@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError, api } from '../src/lib/api.js';
-import { buildManifest, buildTree, deployErrorText, emptyForm, endpointLabel, formOf, manifestPath, summaryOf, writeBody, canApprove, hasOpenRollback, isOpenPlan, sortPlans, type DeployPlan, type DeployTarget } from '../src/lib/deploy.js';
+import { buildTree, compareChoice, deployErrorText, emptyForm, endpointLabel, formOf, sourceText, summaryOf, writeBody, canApprove, hasOpenRollback, isOpenPlan, sortPlans, type DeployPlan, type DeployTarget } from '../src/lib/deploy.js';
 
 const target: DeployTarget = {
 	id: 't1',
@@ -74,32 +74,53 @@ describe('deploy form', () => {
 	});
 });
 
-describe('manifest and tree', () => {
-	it('drops the picked folder name and skips .git and node_modules', () => {
-		expect(manifestPath('kubus/css/app.css')).toBe('css/app.css');
-		expect(manifestPath('kubus/.git/HEAD')).toBeNull();
-		expect(manifestPath('kubus/a/node_modules/x.js')).toBeNull();
-		expect(manifestPath('kubus')).toBeNull();
+describe('compare against GitHub (card A291CAB7)', () => {
+	const source = { repository: 'acme/site', ref: 'feature/neu', commit: '0123456789abcdef0123456789abcdef01234567', defaultBranch: 'main', onDefaultBranch: false };
+
+	it('sends the chosen branch; a typed commit or branch wins', () => {
+		expect(compareChoice('acme/site', 'main', '')).toEqual({ repository: 'acme/site', ref: 'main' });
+		expect(compareChoice('acme/site', 'main', '  0123abc  ')).toEqual({ repository: 'acme/site', ref: '0123abc' });
 	});
 
-	it('reports an empty folder instead of sending an empty manifest', async () => {
-		const none = async () => new ArrayBuffer(0);
-		expect(await buildManifest([{ relativePath: 'only-name.txt', size: 0, bytes: none }])).toBe('empty');
-		expect(await buildManifest([{ relativePath: 'r/.git/HEAD', size: 0, bytes: none }])).toBe('empty');
+	it('names the checked state with repository, branch and short commit', () => {
+		expect(sourceText(source)).toBe('Verglichen mit acme/site, Branch feature/neu, Commit 0123456');
+		expect(sourceText({ ...source, ref: source.commit })).toBe('Verglichen mit acme/site, Commit 0123456');
+		// A typed short or upper case commit id is a commit, not a branch of that name.
+		expect(sourceText({ ...source, ref: '0123456789AB' })).toBe('Verglichen mit acme/site, Commit 0123456');
 	});
 
-	it('hashes files with SHA-256, sorted by path', async () => {
-		const bytes = (s: string) => async () => new TextEncoder().encode(s).buffer as ArrayBuffer;
-		const m = await buildManifest([
-			{ relativePath: 'r/b.txt', size: 3, bytes: bytes('hi\n') },
-			{ relativePath: 'r/a.txt', size: 0, bytes: bytes('') }
+	it('asks GitHub for the choice and compares without sending any file', async () => {
+		const calls: { url: string; method: string; body: unknown }[] = [];
+		vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
+			calls.push({ url: String(url), method: init.method ?? 'GET', body: init.body ? JSON.parse(String(init.body)) : undefined });
+			return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+		});
+		await api.deployGitHub('t 1');
+		await api.deployGitHub('t 1', 'acme/site');
+		await api.compareDeployTarget('t 1', { repository: 'acme/site', ref: 'main' });
+		vi.unstubAllGlobals();
+		expect(calls.map((c) => `${c.method} ${c.url.replace(/^.*\/v1/, '')}`)).toEqual([
+			'GET /deploy-targets/t%201/github',
+			'GET /deploy-targets/t%201/github?repository=acme%2Fsite',
+			'POST /deploy-targets/t%201/compare'
 		]);
-		expect(m).toEqual([
-			{ path: 'a.txt', size: 0, sha256: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855' },
-			{ path: 'b.txt', size: 3, sha256: '98ea6e4f216f2fb4b69fff9b3a44842c38686ca685f3f55dc48c5d3fb1107be4' }
-		]);
+		expect(calls[2].body).toEqual({ repository: 'acme/site', ref: 'main' });
 	});
 
+	it('has an understandable text for every GitHub reason', () => {
+		const codes = ['not_configured', 'config_invalid', 'repository_not_allowed', 'repository_required', 'branch_missing', 'commit_missing', 'commit_foreign', 'ref_invalid',
+			'repository_too_large', 'assignment_revoked', 'installation_removed', 'installation_suspended', 'repository_removed', 'repository_changed', 'repository_access_lost',
+			'auth_failed', 'forbidden', 'not_found', 'unavailable', 'failed'].map((c) => `deploy_github_${c}`);
+		const texts = codes.map((c) => deployErrorText(c));
+		for (const [i, text] of texts.entries()) expect(text, codes[i]).not.toBe(deployErrorText('something_else'));
+		expect(new Set(texts).size).toBe(texts.length);
+		expect(deployErrorText('deploy_github_not_configured')).toContain('GitHub-App');
+		expect(deployErrorText('deploy_github_repository_not_allowed')).toContain('zuordnen');
+		expect(deployErrorText('deploy_github_branch_missing')).toContain('Branch');
+	});
+});
+
+describe('file tree', () => {
 	it('builds folders first with counts; only differences hides same files', () => {
 		const files = [
 			{ path: 'index.php', serverPath: 'index.php', status: 'same' as const },
