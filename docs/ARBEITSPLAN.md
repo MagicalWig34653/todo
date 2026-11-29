@@ -2,7 +2,7 @@
 
 ## Checkpoint 29.11.2026 (spät): Interne Deploy-Ziele (Karte `209CC3F7`)
 
-- Server, PWA, Swarm, E2E und Gegenlesen fertig (`45bc464`), Belege in `docs/STATUS.md`; Anzeige in der Swift-App im Apple-Repository.
+- Abgeschlossen: PR #1 auf `main` (`98c424e`), CI, E2E und Validierung grün; Swift-App-Anzeige im Apple-Repository (`474bfe3`). Belege in `docs/STATUS.md`.
 - Nächster Schritt: Server-Deploy (Lino), dann Freigabe und Ziel für den internen Testserver. Folgearbeit: FTPS-Verbindung auf die geprüfte Adresse festlegen (lokaler Proxy); übrige fehlende Swarm-Variablen.
 
 ## Checkpoint 29.11.2026 (Vormittag): Webhook-Zeittest unter Last (Karte `1CC1B3A5`)
