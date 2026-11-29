@@ -8,6 +8,7 @@
 - **Commits:** Server `b55a5f4` (rot: 9 Tests, 19 Fehler), PWA `2293d80` (rot: `task-move.spec.ts` ohne Menüpunkt, `taskMove.test.ts` 2 von 3), Gegenlesen `5e7b63d` (security-auditor: 0 hoch, 2 mittel, 2 niedrig; rot: 2 Tests, 12 Fehler).
 - **Prüfungen:** `swift test` 1239 Tests, 33 übersprungen, 0 Fehler; MariaDB (betroffene Suiten) 87 Tests grün; vitest 910; `svelte-check` 0 Fehler; E2E `task-move` 4/4 in Chromium, Firefox, WebKit gegen echtes Backend; 15 weitere Karten-Specs grün (`card-detail` gegen die gebaute PWA, mit Vite-Proxy scheitert lokal nur dessen OAuth-Schritt).
 - **Bilder** hell/dunkel, 1280 und 320 px, angesehen: `docs/screenshots/karte-verschieben/`.
+- **CI** auf `e87169e` grün: CI `46222280456`, Docker publish `46222280565` (Tag `sha-e87169e`), E2E `46222386388`. Davor rot und behoben: Absturz des Linux-Compilers an neuen Tests (`24fdec1`), Firefox-Wettlauf in `project-groups` (`e87169e`).
 - **Offen:** nur Karten (Projektkommentare, Meilensteine, Etikett-Definitionen, Spalten, Filter, Deploy-Ziele bleiben beim Projekt; Projekte selbst verschiebt die Seitenleiste schon); keine Mehrfachauswahl; Apple-Apps (Folgenotiz auf der Karte); niedriger Befund Sperrreihenfolge `decideReview` bei Runner-Reviews gegen Runner-Kommandos (bestand vorher, `WorkflowService.swift`); Server-Deploy (Lino).
 
 ## Nachtrag 29.11.2026: Zuständigkeit Teil 2, iOS (Karte `E9300901`, Erwartung f-304ec284; Apple-Repository, kein Server-Code, kein Deploy)

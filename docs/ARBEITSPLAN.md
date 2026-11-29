@@ -2,7 +2,7 @@
 
 ## Checkpoint 29.11.2026 (04:00): Karten verschieben (Karte `B48A82D3`)
 
-- Server, PWA und Gegenlesen fertig (`b55a5f4`, `2293d80`, `5e7b63d`), Belege in `docs/STATUS.md`.
+- Server, PWA und Gegenlesen fertig (`b55a5f4`, `2293d80`, `5e7b63d`), auf `origin/main` `e87169e` mit grüner CI, Docker publish und E2E; Belege in `docs/STATUS.md`.
 - Nächster Schritt: Server-Deploy (Lino); Apple-Apps: „Verschieben nach“ mit `withSubtasks` und Meldung zu `agent_work_open`. Nebenbefund Sperrreihenfolge `decideReview` offen.
 
 ## Checkpoint 29.11.2026: Zuständigkeit Teil 2, iOS (Karte `E9300901`)
