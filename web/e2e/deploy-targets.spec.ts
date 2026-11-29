@@ -378,6 +378,35 @@ test('real SFTP server and GitHub: confirm the host key, test, and compare with 
 	await page.setViewportSize({ width: 320, height: 700 });
 	await noOverflow('real sync view at 320 px');
 	await page.setViewportSize({ width: 1280, height: 860 });
+
+	// A plan the server reads from GitHub names its source for the person who approves, with a warning outside the default branch.
+	const made = await page.request.post(`/v1/projects/${project.id}/deploy-targets`, {
+		...json,
+		data: { name: 'Zweig Upload', stage: 'test', protocol: 'sftp', host: '127.0.0.1', port: Number(SFTP_PORT), basePath: 'site', username: 'deploy', password: 'sftp-Geheim-41d9', rules: { excludes: ['vendor/**'] } }
+	});
+	expect(made.ok(), await made.text()).toBeTruthy();
+	const { id: second } = (await made.json()) as { id: string };
+	const tested = (await (await page.request.post(`/v1/deploy-targets/${second}/test`, { ...json, data: {} })).json()) as { offeredHostKey: { fingerprint: string } };
+	expect((await page.request.post(`/v1/deploy-targets/${second}/host-key`, { ...json, data: { fingerprint: tested.offeredHostKey.fingerprint } })).ok()).toBe(true);
+	const planned = (await (await page.request.post(`/v1/deploy-targets/${second}/plans`, { ...json, data: { ref: 'feature/neu', note: 'Aktionsseite' } })).json()) as { ok: boolean; plan: { id: string } };
+	expect(planned.ok, JSON.stringify(planned)).toBe(true);
+	expect((await page.request.post(`/v1/deploy-plans/${planned.plan.id}/request`, { ...json, data: {} })).ok()).toBe(true);
+	const openSecond = async () => {
+		await openTargets('Kubus Echt');
+		await rows().filter({ hasText: 'Zweig Upload' }).getByTestId('deploy-plans-open').click();
+		await expect(planCard(planned.plan.id).getByTestId('deploy-plan-source')).toHaveText(/^Aus GitHub: alice\/site, Branch feature\/neu, Commit [0-9a-f]{7}$/);
+		await expect(planCard(planned.plan.id).getByTestId('deploy-plan-branch-warning')).toHaveText('Nicht auf dem Standard-Branch main. Vor der Freigabe prüfen.');
+	};
+	await openSecond();
+	if (SHOTS) {
+		for (const mode of ['light', 'dark'] as const) {
+			await theme(mode);
+			await openSecond();
+			await page.screenshot({ path: `${SHOTS}/plan-herkunft-${mode === 'light' ? 'hell' : 'dunkel'}.png` });
+		}
+		await theme('light');
+	}
+	expect((await page.request.delete(`/v1/deploy-targets/${second}`, json)).ok()).toBe(true);
 });
 
 /** The repo state as an agent sends it: manifest with content. */
@@ -418,6 +447,9 @@ test('real SFTP server: a person sees the request, overrides the lock, uploads, 
 	await plans().getByTestId('deploy-plans-reload').click();
 	const card = planCard(id);
 	await expect(card.getByTestId('deploy-plan-state')).toHaveText('wartet auf Freigabe');
+	// Files sent by an agent: the state it names is shown as its claim.
+	await expect(card.getByTestId('deploy-plan-source')).toHaveText('Dateien vom Aufrufer. Angegebener Stand (ungeprüft): main@abc1234');
+	await expect(card.getByTestId('deploy-plan-branch-warning')).toHaveCount(0);
 	await expect(card.getByTestId('deploy-plan-note')).toHaveText('Kontaktseite ist fertig');
 	await expect(card.getByTestId('deploy-plan-counts')).toHaveText('2 hochladen, 0 löschen, 1 unverändert');
 	await expect(card.getByTestId('deploy-plan-file')).toHaveCount(2);
