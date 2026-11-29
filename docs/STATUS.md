@@ -1,5 +1,14 @@
 # Status
 
+## Nachtrag 29.11.2026 (spät): Interne Server als Deploy-Ziel (Karte `209CC3F7`, Erwartung f-b51ce706; kein Deploy)
+
+- **Neu:** Server-Administratoren geben interne Hosts/Netze frei (PWA „Einstellungen → Verwaltung → Sicherheit & interne Ziele“, `DEPLOY_PRIVATE_TARGETS`, auch in `deploy/swarm` und `settings.sh`). Nur Administratoren dürfen diese Ziele nutzen, geprüft beim Speichern und vor jeder Verbindung; Loopback, Link-Local, Metadaten und eigene Adressen immer gesperrt. Webhook-Sperrliste unverändert. Regeln: ADR 0039, Nachtrag.
+- **Gegenlesen** (security-auditor): geschlossen: Admin-Test konnte intern mit der Konfiguration eines anderen Kontos verbinden (`deploy_targets.saved_by`), GCP-IPv6-Metadaten. Widerlegt: FTP-PASV-Umlenkung (`rclone` ignoriert die Adresse; Prüfung in `scripts/test-deploy-servers.sh`). Offen: FTPS-Rebinding zwischen Prüfung und Verbindung (wie bisher).
+- **Commits:** rot `9e9c52d` (11 Tests, 102 Fehlschläge), Umsetzung `45bc464` (Gegenlesen-Tests vorher rot: 12 Tests, 9 Fehlschläge).
+- **Prüfungen:** Deploy-Tests 95/95 gegen echte SFTP/FTP/FTPS-Server; `deploy-e2e`, `deploy-upload-e2e` (94 ok), `deploy-pwa-e2e` 4/4; neue Browser-E2E `deploy-private` 6/6 (echte SFTP-Verbindung auf private Adresse) und `settings-hub` gegen lokales Image; vitest 911, `svelte-check` 0 Fehler; `test-settings.sh` 264/0. Volle Swift-Suite: 1251 Tests, 33 übersprungen, 0 Fehler; MariaDB (Deploy und Einstellungen) 111 Tests grün.
+- **Bilder** hell/dunkel angesehen: `docs/screenshots/deploy-intern/`.
+- **Offen:** Server-Deploy (Lino), danach `intern.brandt-vk.de` freigeben und Ziel anlegen. Swift-App zeigt die Liste nur an. Nebenbefund: `INSTANCE_NAME`, `LIVE_*`, `IDENTITY_*`, `OUTBOUND_TARGET_PROTECTION` stehen in keinem Stack-`environment` (gleiche Fehlerklasse, nicht Teil dieser Karte).
+
 ## Nachtrag 29.11.2026 (Vormittag): Webhook-Zeittest unter Last (Karte `1CC1B3A5`, Erwartung f-5eec1463; kein Deploy)
 
 - **Ursache:** `testTenSlowTargetsAreNotServedOneAfterTheOther` verlangte unter 2,0 s Wanduhr; mit gedrosseltem Testprozess 5 von 5 rot (2,01 bis 2,04 s). Kein Produktfehler.
