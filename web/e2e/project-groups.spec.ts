@@ -241,7 +241,8 @@ async function openConsent(clientID: string): Promise<string> {
 		response_type: 'code', client_id: clientID, redirect_uri: CALLBACK, scope: 'projects:read projects:write tasks:read', state: 's',
 		code_challenge: createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256'
 	});
-	await page.goto(`/oauth/authorize?${query}`);
+	// The navigation to the (unreachable) callback of an earlier consent may still be pending and interrupt this one (Firefox).
+	await expect(() => page.goto(`/oauth/authorize?${query}`)).toPass({ timeout: 20_000 });
 	await expect(page.getByRole('button', { name: 'Erlauben' })).toBeVisible({ timeout: 20_000 });
 	return verifier;
 }
