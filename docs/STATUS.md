@@ -1,5 +1,11 @@
 # Status
 
+## Nachtrag 29.11.2026: Zuständigkeit Teil 2, iOS (Karte `E9300901`, Erwartung f-304ec284; Apple-Repository, kein Server-Code, kein Deploy)
+
+- iOS-Abschnitt von `docs/PLAN-ZUSTAENDIGKEIT-TEIL-2.md` gebaut: „Für mich“ in „Für dich“, Feld „Zuständig“, „Weitergeben“, Push-Tipp öffnet die Karte, Schalter „Zuweisungen“. Gegen lokalen Server `5474554` mit zwei Konten geprüft (hell/dunkel 9/9).
+- TestFlight 0.1.1 (30) iOS und macOS (Apple `67ec6a5`), `VALID`, Gruppe intern. Belege: Apple-Repository `docs/STATUS.md`, `docs/TESTFLIGHT.md`.
+- Offen: Server-Deploy (Lino; vorher blendet die App die Zuständigkeit aus), Gerätetest, Kommentar-Erwähnung, Review mit Folge.
+
 ## Nachtrag 28.11.2026 (Nachmittag): Deploy-Ziele Phase 3 „Upload Test“ (Karte `354ADE12`, ADR 0044) und Absturz beim Beenden (Karte `395200D3`); Erwartung f-5866c672; kein Deploy, kein echter Server
 
 - **Upload (nur Test-Ziele):** Plan → Antrag → Freigabe durch eine Person mit `manage` → Lauf mit verschlüsselter Sicherung und Nachprüfung; Rückweg als eigener Plan. Drift-Sperre gegen den letzten bekannten Stand. MCP `plan_deploy`, `request_deploy`, `get_deploy`, `plan_deploy_rollback` (kein Freigabe-Werkzeug). PWA: je Ziel „Uploads“ (Antrag, Dateien, Sperre mit ausdrücklichem Überschreiben, Ablehnen, Zurücknehmen). Vertrag `deploy.yaml` 1.4.0, `oauth-mcp.yaml` 1.20.0, Handbuch 1.59.0. Migrationen `CreateDeployPlans`, `CreateDeployBlobs` (nur neue Tabellen).

@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 29.11.2026: Zuständigkeit Teil 2, iOS (Karte `E9300901`)
+
+- Im Apple-Repository gebaut und als TestFlight 0.1.1 (30) verteilt (intern). Belege dort in `docs/STATUS.md`.
+- Nächster Schritt: Server-Deploy und Gerätetest (Lino); danach Kommentar-Zuweisung und Review mit Folge.
+
 ## Checkpoint 28.11.2026 (Nachmittag): Deploy Phase 3 „Upload Test“ (Karte `354ADE12`) und `395200D3`
 
 - Upload auf Test-Ziele mit Antrag, Drift-Sperre, Sicherung, Rückweg (Server, MCP, PWA), Gegenlesen behoben (`753a987`); Absturz beim Beenden behoben (`57b4f8b`); GitHub-Secrets per `settings.sh` (`d1bc8f9`). Belege: `docs/STATUS.md` (oberster Nachtrag).
