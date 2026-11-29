@@ -192,7 +192,8 @@ extension PlanningService {
         for chunk in Self.chunked(ids) {
             let rows = try await AgentJob.query(on: db).filter(\.$taskID ~~ chunk).all()
             let replaced = Set(rows.compactMap(\.previousJobID))
-            for job in rows {
+            // Jobs of an earlier project (the card was moved) say nothing about the card's repository any more.
+            for job in rows where page.contains(where: { $0.0.id == job.taskID && $0.0.projectID == job.projectID }) {
                 guard let existing = jobs[job.taskID] else { jobs[job.taskID] = job; continue }
                 let newer = job.taskRevision != existing.taskRevision ? job.taskRevision > existing.taskRevision : !replaced.contains(job.id ?? UUID())
                 if newer { jobs[job.taskID] = job }

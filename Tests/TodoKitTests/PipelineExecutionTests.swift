@@ -618,6 +618,98 @@ final class PipelineExecutionTests: XCTestCase {
         }
     }
 
+    // MARK: Moving a card with runner work (card B48A82D3)
+
+    private func move(_ e: Env, _ task: String, to project: String) async throws -> Reply {
+        let stored = try await TodoTask.find(UUID(uuidString: task), on: e.db)
+        return try await req(e, .PATCH, "/v1/tasks/\(task)", ["version": try XCTUnwrap(stored).version, "projectID": project])
+    }
+
+    private func manualJob(_ e: Env, _ task: String) async throws -> String {
+        let stored = try await TodoTask.find(UUID(uuidString: task), on: e.db)
+        let id = UUID().uuidString
+        expect(try await req(e, .POST, "/v1/agents/jobs", ["id": id, "taskID": task, "bindingID": e.bindingID,
+            "taskRevision": try XCTUnwrap(stored).version, "mode": "implement", "scope": "Manual"]), .ok)
+        return id
+    }
+
+    /// Runner jobs and runs are bound to the card's project: a moved card could never be stopped, reviewed or reconciled
+    /// again, and its repository slot would stay occupied.
+    func testMovingACardWithOpenRunnerWorkIsRefused() async throws {
+        try await run { e in
+            let other = try e.f.other.requireID().uuidString
+            let task = try await newTask(e)
+            let job = try await manualJob(e, task)
+            expect(try await move(e, task, to: other), .conflict, "agent_work_open")
+            let run = try await claim(e, job)
+            expect(try await req(e, .POST, "/v1/agents/jobs/\(job)/stop", [:]), .ok)
+            // Cancelled, but the runner has not confirmed that the process ended.
+            expect(try await move(e, task, to: other), .conflict, "agent_work_open")
+            expect(try await command(e, run, "reconcile", ["generation": 2, "observation": "stopped"]), .ok)
+            expect(try await move(e, task, to: other), .ok)
+
+            let reviewed = try await newTask(e)
+            let second = try await manualJob(e, reviewed)
+            let secondRun = try await claim(e, second)
+            expect(try await submit(e, secondRun, nil), .ok)
+            expect(try await move(e, reviewed, to: other), .conflict, "agent_work_open")
+            expect(try await req(e, .POST, "/v1/agents/jobs/\(second)/review", ["decision": "accept"]), .ok)
+            expect(try await move(e, reviewed, to: other), .ok)
+        }
+    }
+
+    func testActivePipelineBlocksTheMoveAndItsStoppedRunStaysBehind() async throws {
+        try await run { e in
+            let other = try e.f.other.requireID().uuidString
+            let task = try await started(e)
+            expect(try await move(e, task, to: other), .conflict, "agent_work_open")
+            expect(try await stop(e, task), .ok)
+            expect(try await move(e, task, to: other), .ok)
+            let after = try await pipeline(e, task)
+            expect(after, .ok)
+            XCTAssertNil(after.body?["execution"], "the old project's binding and device are not shown on the moved card")
+        }
+    }
+
+    func testMovingASubtaskWithOpenRunnerWorkBlocksTheWholeMove() async throws {
+        try await run { e in
+            let other = try e.f.other.requireID().uuidString
+            let parent = try await newTask(e, title: "Parent"), child = try await newTask(e, title: "Child")
+            expect(try await req(e, .PUT, "/v1/tasks/\(child)/structure", ["parentTaskID": parent]), .ok)
+            _ = try await manualJob(e, child)
+            let stored = try await TodoTask.find(UUID(uuidString: parent), on: e.db)
+            expect(try await req(e, .PATCH, "/v1/tasks/\(parent)", ["version": try XCTUnwrap(stored).version, "projectID": other,
+                "withSubtasks": true]), .conflict, "agent_work_open")
+            let unchanged = try await TodoTask.find(UUID(uuidString: parent), on: e.db)
+            XCTAssertEqual(unchanged?.projectID.uuidString, e.pid)
+        }
+    }
+
+    func testJobHistoryHidesTheTitleOnceTheCardIsOutOfSight() async throws {
+        try await run { e in
+            let boss = User(displayName: "Boss", isAdmin: false)
+            try await boss.save(on: e.db)
+            let hidden = Project(ownerID: try boss.requireID(), parentID: nil, name: "Hidden")
+            try await hidden.save(on: e.db)
+            let grant = ProjectGrant(projectID: try hidden.requireID(), principalType: "person",
+                principalID: try e.f.user.requireID(), role: .edit)
+            try await grant.save(on: e.db)
+            let task = try await newTask(e, title: "Moved away")
+            let job = try await manualJob(e, task)
+            expect(try await req(e, .POST, "/v1/agents/jobs/\(job)/stop", [:]), .ok)
+            expect(try await move(e, task, to: try hidden.requireID().uuidString), .ok)
+            func title() async throws -> String? {
+                let r = try await req(e, .GET, "/v1/agents/jobs?projectID=\(e.pid)")
+                return (r.body?["items"] as? [[String: Any]])?.first?["taskTitle"] as? String
+            }
+            var shown = try await title()
+            XCTAssertEqual(shown, "Moved away", "still readable")
+            try await grant.delete(on: e.db)
+            shown = try await title()
+            XCTAssertEqual(shown, "")
+        }
+    }
+
     // MARK: Start checks and idempotency
 
     func testStartChecksAndIdempotency() async throws {
@@ -748,9 +840,9 @@ final class PipelineExecutionTests: XCTestCase {
         for word in ["/v1/runner/jobs/{id}/hold:", "pipeline_runner_required", "outcome_required", "plan_required", "pipelineStep", "resumeSessionReference"] {
             XCTAssertTrue(agents.contains(word), word)
         }
-        XCTAssertTrue(read("contracts/oauth-mcp.yaml").contains("version: 1.20.0"))
+        XCTAssertTrue(read("contracts/oauth-mcp.yaml").contains("version: 1.21.0"))
         XCTAssertTrue(read("contracts/oauth-mcp.yaml").contains("start_pipeline_execution"))
-        XCTAssertEqual(AgentManual.version, "1.59.0")
+        XCTAssertEqual(AgentManual.version, "1.60.0")
         XCTAssertTrue(AgentManual.markdown.contains("`start_pipeline_execution`"))
         XCTAssertTrue(read("docs/MCP-PARITAET.md").contains("start_pipeline_execution"))
     }

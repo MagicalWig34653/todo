@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Todolino OAuth und MCP
-  version: 1.20.0
+  version: 1.21.0
   description: >-
     OAuth-Consent als JSON-API. Keine Browser-Consent-Seite vorhanden.
     MCP Streamable HTTP mit Initialize-Profil bis 2025-11-25; keine vollständige
@@ -64,6 +64,8 @@ info:
     1.20.0 (Karte 354ADE12, ADR 0044, additiv, Handbuch 1.59.0, contracts/deploy.yaml 1.4.0): neue Werkzeuge plan_deploy, request_deploy,
     plan_deploy_rollback (projects:write, Bearbeiten-Rechte) und get_deploy (projects:read, Lesen) für Test-Ziele. Freigeben und
     Hochladen kann nur eine Person in der PWA; dafür gibt es kein Werkzeug. Keine neuen Scopes.
+    1.21.0 (Karte B48A82D3, additiv, Handbuch 1.60.0): update_task mit projectID wird mit agent_work_open abgelehnt, solange die Karte
+    einen offenen Runner-Auftrag, einen unbestätigten Lauf oder eine aktive Pipeline-Ausführung hat. Keine neuen Scopes.
 servers:
   - url: http://localhost:28080
 paths:
@@ -280,7 +282,7 @@ x-mcp-tools:
   list_tasks: {scope: 'tasks:read', required: [projectID], arguments: {projectID: UUID, overdue: boolean, orphaned: boolean}, result: TaskDTO-Liste mit planning, notes: 'overdue=true: sichtbare nicht erledigte Aufgaben mit planning.dueAt vor Serverzeit; false/fehlend ungefiltert. orphaned=true|false (additiv): nur in_progress-Aufgaben mit/ohne verwaisten Anspruch (kein Lebenszeichen > 24 h), TaskDTO.orphaned gesetzt; fehlend ungefiltert.'}
   get_task: {scope: 'tasks:read', required: [id], arguments: {id: UUID}, result: TaskDTO}
   create_task: {scope: 'tasks:write', required: [projectID, title], arguments: {projectID: UUID, title: string, description: string, columnID: UUID, dueDate: 'ISO 8601 oder YYYY-MM-DD', priority: 'integer 0-3'}, result: TaskDTO, notes: 'Wie POST /v1/tasks (PlanningOperations): Aktivität, Spalte; dueDate/priority über PlanningService.'}
-  update_task: {scope: 'tasks:write', required: [id, version], arguments: {id: UUID, version: integer, title: string, description: string, status: 'open|in_progress|in_review|done', projectID: UUID}, result: TaskDTO}
+  update_task: {scope: 'tasks:write', required: [id, version], arguments: {id: UUID, version: integer, title: string, description: string, status: 'open|in_progress|in_review|done', projectID: UUID}, result: 'TaskDTO; Fehler version_conflict, brain_mandate_required, beim Projektwechsel open_review_or_question und agent_work_open'}
   list_comments: {scope: 'tasks:read', required: [taskID], arguments: {taskID: UUID, questionID: UUID, reviewID: UUID, thread: 'task', authorKind: 'person|agent', since: 'ISO 8601'}, result: 'CommentDTO-Liste (wie GET /v1/tasks/{id}/comments, zusaetzlich Filter authorKind und since); Upload-Eintraege haben kind=attachment und attachments[{id,filename,mediaType,size}]; Anhaenge ohne Chat-Eintrag ergeben am Ende einen Eintrag kind=attachments_note'}
   add_comment: {scope: 'comments:write', required: [taskID, body], arguments: {taskID: UUID, body: 'string, getrimmt, 1-10000 Zeichen', questionID: UUID, reviewID: UUID, agentName: 'string, 1-100 Zeichen', idempotencyKey: 'string, 1-200 ASCII-Zeichen ohne Leerzeichen'}, result: CommentDTO, notes: 'Gleicher Dienst wie POST /v1/tasks/{id}/comments (Rolle comment live geprüft, Idempotenz, Aktivität). Aktivität nennt actorType=Integration mit der Grant-ID; Autor bleibt der Benutzer.'}
   get_progress: {scope: 'agents:read', required: [taskID], arguments: {taskID: UUID}, result: 'Liste {job: AgentJobDTO, runs: [{id, generation, leaseUntil, endedAt, checkpoint: {contextRevision, sessionReference, nextStep}}]}', notes: 'Nur lesend. Nur Projekteigentümer (wie GET /v1/agents/jobs/{id}); Bearbeiter erhalten einen Fehler. Schreiben von Fortschritt/Checkpoints bleibt der Runner-API mit Geräte-Token und Generationsprüfung vorbehalten.'}

@@ -361,6 +361,8 @@ extension AgentService {
         guard origin == .manual || integrationGrant != nil else { throw Abort(.forbidden, reason: "scheduler_requires_connection") }
         guard let initialBinding = try await ProjectRunnerBinding.find(body.bindingID, on: database) else { throw Abort(.notFound) }
         return try await database.transaction { db in
+            // Serialize with moving the card to another project (the sharing lock is always taken before device and card).
+            try await lockSharingGraph(on: db)
             try await lockRow(table: RunnerDevice.schema, id: initialBinding.deviceID, on: db)
             guard let binding = try await ProjectRunnerBinding.find(body.bindingID, on: db) else { throw Abort(.notFound) }
             let access = ProjectAccess(user: user, db: db)

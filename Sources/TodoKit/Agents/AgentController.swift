@@ -205,8 +205,12 @@ struct AgentController: RouteCollection {
             .filter(\.$jobID ~~ jobs.map { try $0.requireID() }).all()
         var createdAt: [UUID: Date] = [:]
         for event in released { createdAt[event.jobID] = min(createdAt[event.jobID] ?? event.createdAt, event.createdAt) }
+        // The history stays with the project; the title of a card moved elsewhere only for those who may still read it.
+        let readable = Set(try await access.visibleProjects().map { try $0.requireID() }).filter { allowed?.contains($0) ?? true }
         let titles = Dictionary(uniqueKeysWithValues: try await TodoTask.query(on: db)
-            .filter(\.$id ~~ Array(Set(jobs.map(\.taskID)))).all().map { (try $0.requireID(), $0.title) })
+            .filter(\.$id ~~ Array(Set(jobs.map(\.taskID)))).all()
+            .filter { names[$0.projectID] != nil || readable.contains($0.projectID) }
+            .map { (try $0.requireID(), $0.title) })
         var rows = try jobs.map { job -> (key: (Double, String), item: AgentJobListItem) in
             let id = try job.requireID()
             let created = createdAt[id]

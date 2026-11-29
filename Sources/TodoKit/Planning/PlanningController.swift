@@ -122,6 +122,8 @@ struct UpdateTaskRequest: Content {
     let description: String?
     let status: String?
     let projectID: UUID?
+    /// Only with a project change: the card's subtasks move along and stay linked (otherwise they are released).
+    var withSubtasks: Bool? = nil
 }
 
 enum TaskStatus {

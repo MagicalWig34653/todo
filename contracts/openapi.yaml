@@ -599,6 +599,15 @@ paths:
       summary: Update or move a task
       tags:
         - Planning
+      description: |
+        A new projectID moves the card. Needs edit rights on both projects (hidden source or target: 404; visible without edit: 403).
+        Comments, attachments, criteria, questions, reviews, progress notes, labels, recurrence and history move with the card.
+        The card gets the target column that matches its status. Dependencies and milestone links to cards that stay behind are
+        removed. A moved subtask is released from its parent. The card's subtasks are released and stay behind, unless
+        withSubtasks is true (then they move along, keep their link and get a new version). The responsible person is kept only
+        if they can see the target project. A plan key is carried over unless the target already uses it.
+        Refused with 409 agent_work_open while the card (or a subtask moving along) has an open runner job (including one
+        awaiting review), a run whose end the runner has not confirmed, or an active pipeline execution.
       requestBody:
         required: true
         content:
@@ -623,7 +632,13 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          $ref: '#/components/responses/VersionConflict'
+          description: >-
+            version_conflict (expected version differs; refetch before retrying) or, for a project change,
+            agent_work_open (stop or decide the card's runner work first).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '500':
           $ref: '#/components/responses/InternalError'
     delete:
@@ -1089,6 +1104,11 @@ components:
           anyOf:
             - type: string
               format: uuid
+            - type: 'null'
+        withSubtasks:
+          anyOf:
+            - type: boolean
+              description: Only with a project change; true moves the card's subtasks along (default false releases them).
             - type: 'null'
       description: Expected version is required. Every successful PATCH increments version, including
         no-op updates. Omitted or null fields are ignored.

@@ -369,6 +369,8 @@ enum PipelineExecution {
 
     static func dto(_ taskID: UUID, viewer: User, on db: any Database) async throws -> PipelineExecutionDTO? {
         guard let execution = try await find(taskID, on: db) else { return nil }
+        // An ended execution stays with the project it ran in: a moved card does not show that binding and device.
+        guard try await TodoTask.find(taskID, on: db)?.projectID == execution.projectID else { return nil }
         let id = try execution.requireID()
         let binding = try await ProjectRunnerBinding.find(execution.bindingID, on: db)
         var device: RunnerDevice?
@@ -432,6 +434,8 @@ extension WorkflowService {
                                      _ body: @escaping @Sendable (TodoTask, any Database) async throws -> T) async throws -> T {
         let user = self.user, allowed = allowedProjects
         return try await db.transaction { tx in
+            // Serialize with moving the card to another project (sharing lock before device and card, as in job release).
+            try await lockSharingGraph(on: tx)
             if let deviceID { try await lockRow(table: RunnerDevice.schema, id: deviceID, on: tx) }
             try await lockRow(table: TodoTask.schema, id: taskID, on: tx)
             let access = ProjectAccess(user: user, db: tx)

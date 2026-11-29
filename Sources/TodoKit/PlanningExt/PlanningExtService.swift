@@ -169,7 +169,6 @@ struct PlanningService: Sendable {
         guard t.version == body.version else { throw Abort(.conflict, reason: "version_conflict") }
         let before = TaskSnapshot(t)
         if integrationGrant != nil {
-            let pendingReviews = try await TaskReview.query(on: db).filter(\.$taskID == id).filter(\.$state == "pending").count()
             // Withdrawing its own review by settling the card stays possible; settling another connection's review is a decision.
             if body.status == "done", t.status != "done", let grant = integrationGrant {
                 let foreign = try await TaskReview.query(on: db).filter(\.$taskID == id).filter(\.$state == "pending").all()
@@ -177,8 +176,13 @@ struct PlanningService: Sendable {
                 if !foreign.isEmpty { throw Abort(.forbidden, reason: "brain_mandate_required") }
             }
             if let target = body.projectID, target != t.projectID {
-                let openQuestions = try await TaskQuestion.query(on: db).filter(\.$taskID == id).filter(\.$state == "open").count()
-                if pendingReviews > 0 || openQuestions > 0 { throw Abort(.forbidden, reason: "open_review_or_question") }
+                var moving = [id]
+                if body.withSubtasks == true {
+                    moving += try await TaskWorkflow.query(on: db).filter(\.$parentTaskID == id).all().compactMap(\.id)
+                }
+                let openQuestions = try await TaskQuestion.query(on: db).filter(\.$taskID ~~ moving).filter(\.$state == "open").count()
+                let openReviews = try await TaskReview.query(on: db).filter(\.$taskID ~~ moving).filter(\.$state == "pending").count()
+                if openReviews > 0 || openQuestions > 0 { throw Abort(.forbidden, reason: "open_review_or_question") }
             }
         }
         let actorType: ActivityActorType = integrationGrant == nil ? .person : .integration
@@ -193,29 +197,18 @@ struct PlanningService: Sendable {
             guard TaskStatus.all.contains(status) else { throw Abort(.badRequest, reason: "invalid_status") }
             t.status = status
         }
+        var subtasks: [TodoTask] = []
         if let project = body.projectID {
             _ = try await access.project(project, role: .edit)
-            // Existing dependency/milestone links must not escape their authorized project scope on move.
             if project != t.projectID {
-                try await PlanningDependency.query(on: db).group(.or) {
-                    $0.filter(\.$taskID == id).filter(\.$prerequisiteID == id)
-                }.delete()
-                try await PlanningMilestoneTask.query(on: db).filter(\.$taskID == id).delete()
-                if let p = try await TaskPlanning.find(id, on: db) { p.position = 0; try await p.save(on: db) }
-                // Subtask links never cross a project: release this task from its parent and its own children from it.
-                if let wf = try await TaskWorkflow.find(id, on: db), wf.parentTaskID != nil { wf.parentTaskID = nil; try await wf.save(on: db) }
-                for child in try await TaskWorkflow.query(on: db).filter(\.$parentTaskID == id).all() { child.parentTaskID = nil; try await child.save(on: db) }
-                // Plan keys are unique per project: carry the key over so a later import_plan finds the task instead of
-                // duplicating it. A key the target already uses for another task wins; the moved task then loses its key.
-                if let row = try await TaskExternalKey.query(on: db).filter(\.$taskID == id).first() {
-                    let taken = try await TaskExternalKey.query(on: db).filter(\.$projectID == project).filter(\.$externalKey == row.externalKey).count() > 0
-                    if taken { try await row.delete(on: db) } else { row.projectID = project; try await row.save(on: db) }
+                if body.withSubtasks == true {
+                    let ids = try await TaskWorkflow.query(on: db).filter(\.$parentTaskID == id).all().compactMap(\.id)
+                    // Only children of the same project (a legacy cross-project link is released below instead).
+                    if !ids.isEmpty {
+                        subtasks = try await TodoTask.query(on: db).filter(\.$id ~~ ids).filter(\.$projectID == t.projectID).sort(\.$id).all()
+                    }
                 }
-                // Columns belong to one project; cleared here, then placed by status below (stays "Ohne Spalte" if the target has no columns).
-                t.columnID = nil; t.boardPosition = 0
-                // The responsible person stays only if they can see the target project (ADR 0043).
-                if let assignee = t.assigneeID,
-                   !(try await ResponsibilityResolver(db: db).isAssignable(assignee, to: .task, projectID: project)) { t.assigneeID = nil }
+                try await prepareMove(t, with: subtasks, to: project)
             }
             t.projectID = project
         }
@@ -232,11 +225,74 @@ struct PlanningService: Sendable {
         t.version += 1
         try await t.save(on: db)
         try await appendTaskChangeActivity(t, from: before, actorID: actorID, actorType: actorType, on: db)
+        for child in subtasks {
+            let childBefore = TaskSnapshot(child)
+            child.projectID = t.projectID
+            try await ColumnService.placeByStatus(child, on: db)
+            try await AutoStartService.contentChanged(taskID: child.requireID(), actorType: actorType, actorID: actorID, on: db)
+            child.version += 1
+            try await child.save(on: db)
+            try await appendTaskChangeActivity(child, from: childBefore, actorID: actorID, actorType: actorType, on: db)
+        }
         if t.status == "done", before.status != "done" {
             try await WorkflowMirror.withdrawPendingReviews(taskID: id, actorType: actorType, actorID: actorID, on: db)
         }
         if t.status == "done", let p = try await TaskPlanning.find(id, on: db) { try await spawnNext(t, planning: p) }
         return try TaskDTO(t)
+    }
+
+    /// Everything bound to the source project, before `task` (and the `subtasks` moving with it) change to `project`.
+    /// Caller holds the sharing lock and saves the rows.
+    private func prepareMove(_ task: TodoTask, with subtasks: [TodoTask], to project: UUID) async throws {
+        let source = task.projectID
+        let id = try task.requireID()
+        let moving = try [id] + subtasks.map { try $0.requireID() }
+        try await requireNoAgentWork(moving, in: source)
+        // Existing dependency/milestone links must not escape their authorized project scope on move; links between
+        // cards that move together stay.
+        let edges = try await PlanningDependency.query(on: db).group(.or) {
+            $0.filter(\.$taskID ~~ moving).filter(\.$prerequisiteID ~~ moving)
+        }.all()
+        for edge in edges where !(moving.contains(edge.taskID) && moving.contains(edge.prerequisiteID)) { try await edge.delete(on: db) }
+        try await PlanningMilestoneTask.query(on: db).filter(\.$taskID ~~ moving).delete()
+        // Subtask links never cross a project: release the card from its parent and every child that stays behind.
+        if let wf = try await TaskWorkflow.find(id, on: db), wf.parentTaskID != nil { wf.parentTaskID = nil; try await wf.save(on: db) }
+        for child in try await TaskWorkflow.query(on: db).filter(\.$parentTaskID == id).all() where !moving.contains(child.id!) {
+            child.parentTaskID = nil
+            try await child.save(on: db)
+        }
+        let resolver = ResponsibilityResolver(db: db)
+        for item in [task] + subtasks {
+            let itemID = try item.requireID()
+            if let p = try await TaskPlanning.find(itemID, on: db) { p.position = 0; try await p.save(on: db) }
+            // Plan keys are unique per project: carry the key over so a later import_plan finds the task instead of
+            // duplicating it. A key the target already uses for another task wins; the moved task then loses its key.
+            if let row = try await TaskExternalKey.query(on: db).filter(\.$taskID == itemID).first() {
+                let taken = try await TaskExternalKey.query(on: db).filter(\.$projectID == project).filter(\.$externalKey == row.externalKey).count() > 0
+                if taken { try await row.delete(on: db) } else { row.projectID = project; try await row.save(on: db) }
+            }
+            // Columns belong to one project; cleared here, then placed by status (stays "Ohne Spalte" if the target has no columns).
+            item.columnID = nil; item.boardPosition = 0
+            // The responsible person stays only if they can see the target project (ADR 0043).
+            if let assignee = item.assigneeID,
+               !(try await resolver.isAssignable(assignee, to: .task, projectID: project)) { item.assigneeID = nil }
+        }
+    }
+
+    /// Runner jobs, runs and pipeline executions are bound to the card's project: after a move they could never be
+    /// stopped, reviewed or reconciled, and the repository slot would stay occupied. They have to end first.
+    private func requireNoAgentWork(_ ids: [UUID], in project: UUID) async throws {
+        let refused = Abort(.conflict, reason: "agent_work_open")
+        let jobs = try await AgentJob.query(on: db).filter(\.$taskID ~~ ids).filter(\.$projectID == project).all()
+        if jobs.contains(where: { PipelineExecution.openJobStates.contains($0.state) || $0.state == "awaiting_review" }) { throw refused }
+        if !jobs.isEmpty {
+            for run in try await AgentRun.query(on: db).filter(\.$jobID ~~ jobs.map { try $0.requireID() }).filter(\.$endedAt == nil).all() {
+                // A revoked device can never confirm the end of its process; that run must not pin the card forever.
+                if try await RunnerDevice.find(run.deviceID, on: db)?.revokedAt == nil { throw refused }
+            }
+        }
+        if try await TaskPipelineExecution.query(on: db).filter(\.$taskID ~~ ids).filter(\.$projectID == project)
+            .filter(\.$state ~~ ExecutionState.active).first() != nil { throw refused }
     }
 
     /// Caller holds the source task row lock. Receipt and successor commit with completion in one transaction.
