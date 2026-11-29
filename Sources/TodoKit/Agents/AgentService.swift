@@ -229,7 +229,11 @@ struct AgentService {
             } else {
                 try await authorized(binding, device: device, on: db)
             }
-            guard let task = try await TodoTask.find(job.taskID, on: db), task.projectID == job.projectID else { throw Abort(.notFound) }
+            // Confirming the end of a process also works for a card that has moved on: it only frees the slot.
+            let confirmsEnd = action == "reconcile" && body.observation == "stopped"
+            guard let task = try await TodoTask.find(job.taskID, on: db), confirmsEnd || task.projectID == job.projectID else {
+                throw Abort(.notFound)
+            }
             guard run.generation == body.generation else { throw Abort(.conflict, reason: "stale_generation") }
             guard run.endedAt == nil else { throw Abort(.gone, reason: "run_ended") }
             // What the pipeline has to do once the job is saved.

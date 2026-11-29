@@ -1319,7 +1319,7 @@ export const de = {
 	'card.move.submit': 'Verschieben',
 	'card.move.subtasks': 'Unteraufgaben ziehen mit ({count}).',
 	'card.move.leavesParent': 'Die Verknüpfung zur übergeordneten Karte wird gelöst.',
-	'card.move.drops': 'Abhängigkeiten und Meilensteine zu Karten, die zurückbleiben, werden entfernt. Die zuständige Person bleibt nur, wenn sie das Zielprojekt sehen darf.',
+	'card.move.drops': 'Abhängigkeiten und Meilensteine zu Karten, die zurückbleiben, werden entfernt. Die zuständige Person bleibt nur, wenn sie das Zielprojekt sehen darf. Verlangt das Zielprojekt eine Planfreigabe, muss ein Plan neu freigegeben werden.',
 	'card.move.done': 'Verschoben nach „{project}“.',
 	'card.move.agentWork': 'Nicht verschoben: Die Karte oder eine Unteraufgabe hat noch offene Runner-Arbeit (Auftrag, Lauf oder Pipeline). Erst stoppen oder abnehmen, dann verschieben.',
 	'card.deleteConfirm': 'Aufgabe „{title}“ samt Unteraufgaben endgültig löschen?',

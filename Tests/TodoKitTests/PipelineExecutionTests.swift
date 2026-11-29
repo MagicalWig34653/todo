@@ -685,6 +685,36 @@ final class PipelineExecutionTests: XCTestCase {
         }
     }
 
+    /// A plan approval counts for the project it was given in: a target that wants an approval asks again.
+    func testMovingACardReopensThePlanApprovalOfTheTargetProject() async throws {
+        try await run { e in
+            let other = try e.f.other.requireID().uuidString
+            try await settings(e, ["steps": ["approval": false]])
+            let parent = try await newTask(e, title: "Parent"), child = try await newTask(e, title: "Child")
+            expect(try await req(e, .PUT, "/v1/tasks/\(child)/structure", ["parentTaskID": parent]), .ok)
+            for id in [parent, child] { expect(try await putPlan(e, id, "Plan"), .ok) }
+            let stored = try await TodoTask.find(UUID(uuidString: parent), on: e.db)
+            expect(try await req(e, .PATCH, "/v1/tasks/\(parent)", ["version": try XCTUnwrap(stored).version, "projectID": other,
+                "withSubtasks": true]), .ok)
+            for id in [parent, child] {
+                let card = try XCTUnwrap(UUID(uuidString: id))
+                let plan = try await TaskPlan.query(on: e.db).filter(\.$taskID == card).first()
+                XCTAssertEqual(plan?.state, "proposed")
+                XCTAssertNil(plan?.decidedAt)
+                let approval = try await TaskPipelineStep.query(on: e.db).filter(\.$taskID == card).filter(\.$step == "approval").first()
+                XCTAssertEqual(approval?.state, "waiting")
+                expect(try await req(e, .PUT, "/v1/tasks/\(id)/pipeline/steps/developer", ["state": "done"]), .conflict, "plan_not_approved")
+            }
+            // A target without an approval step keeps an approved plan.
+            expect(try await decide(e, parent), .ok)
+            let back = try await TodoTask.find(UUID(uuidString: parent), on: e.db)
+            expect(try await req(e, .PATCH, "/v1/tasks/\(parent)", ["version": try XCTUnwrap(back).version, "projectID": e.pid,
+                "withSubtasks": true]), .ok)
+            let kept = try await TaskPlan.query(on: e.db).filter(\.$taskID == XCTUnwrap(UUID(uuidString: parent))).first()
+            XCTAssertEqual(kept?.state, "approved")
+        }
+    }
+
     func testJobHistoryHidesTheTitleOnceTheCardIsOutOfSight() async throws {
         try await run { e in
             let boss = User(displayName: "Boss", isAdmin: false)

@@ -73,6 +73,24 @@ extension WorkflowService {
         return plan
     }
 
+    /// A card moved to a project that wants an approval (card B48A82D3): the approval given (or skipped) in the old project
+    /// does not count there, the same plan version waits again. Caller holds the task row lock.
+    static func reopenPlanApproval(_ task: TodoTask, actorType: ActivityActorType, actorID: UUID, on tx: any Database) async throws {
+        let id = try task.requireID()
+        guard let plan = try await TaskPlan.query(on: tx).filter(\.$taskID == id).first(), plan.state == PlanState.approved,
+              try await PipelineSettingsStore.values(task.projectID, on: tx).enabled(.approval) else { return }
+        plan.state = PlanState.proposed
+        plan.decidedAt = nil; plan.decidedByType = nil; plan.decidedByID = nil; plan.decidedByLabel = nil; plan.decisionComment = nil
+        try await plan.save(on: tx)
+        let actor = WorkflowActor(type: actorType, id: actorID, label: nil, via: actorType == .person ? "rest" : "mcp")
+        let now = Date()
+        let row = try await saveStep(id, .approval, state: PipelineStepState.waiting, note: nil, planVersion: plan.version, label: nil,
+            actor: actor, at: now, on: tx)
+        try await audit(id, action: "step_changed", planVersion: plan.version, step: PipelineStepName.approval.rawValue,
+            state: PipelineStepState.waiting, note: nil, label: nil, actor: actor, at: now, on: tx)
+        try await appendActivity(taskID: id, actorType: actorType, actorID: actorID, kind: "pipeline.step", subjectID: row.id, on: tx)
+    }
+
     /// Persons decide; a connection only under the brain mandate and never on its own plan (same order of refusals as
     /// `decideReview`). The task status and its column stay as they are.
     func decidePlan(_ taskID: UUID, _ request: PlanDecisionRequest, quote: String? = nil, actor: WorkflowActor) async throws -> PipelineDTO {

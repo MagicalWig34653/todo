@@ -452,7 +452,7 @@ Resources: `todo://manual` (this manual, Markdown), `todo://conventions` (JSON),
 
 **Changed in 1.56.0:** responsibility (card 8B4BAC2E, ADR 0043, new `contracts/assignments.yaml` 1.0.0, `command-center.yaml` 1.11.0, `push.yaml` 1.3.0, `oauth-mcp.yaml` 1.19.0), additive and without new scopes: tools `list_assignees`, `set_assignee`, `list_for_me`; `ask_question` and `request_review` take `assigneeID`; cards, questions and reviews carry `assigneeID`. Push goes only to the responsible person when there is one. A reviewer now needs edit rights (before: read). See "Responsibility".
 
-**Changed in 1.60.0:** moving a card to another project (`update_task {projectID}`) is refused with `agent_work_open` while the card has an open runner job (including `awaiting_review`), a run the runner has not confirmed as ended, or an active pipeline execution. Stop or decide that work first.
+**Changed in 1.60.0:** moving a card to another project (`update_task {projectID}`) is refused with `agent_work_open` while the card has an open runner job (including `awaiting_review`), a run the runner has not confirmed as ended, or an active pipeline execution. Stop or decide that work first. If the target project requires a plan approval, an approved plan waits for approval again after the move (`plan_not_approved` for work steps until then).
 
 **Changed in 1.59.0:** upload to test deploy targets, phase 3 (card 354ADE12, ADR 0044, `contracts/deploy.yaml` 1.4.0, `oauth-mcp.yaml` 1.20.0), additive and without new scopes: tools `plan_deploy`, `request_deploy`, `get_deploy`, `plan_deploy_rollback`. Only a person approves in the PWA. Paths in which Unicode joins a `/` with a neighbouring character are now `deploy_manifest_invalid` in every deploy tool.
 

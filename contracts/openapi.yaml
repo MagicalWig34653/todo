@@ -606,8 +606,10 @@ paths:
         removed. A moved subtask is released from its parent. The card's subtasks are released and stay behind, unless
         withSubtasks is true (then they move along, keep their link and get a new version). The responsible person is kept only
         if they can see the target project. A plan key is carried over unless the target already uses it.
+        If the target project requires a plan approval, an approved plan of a moved card waits for approval again.
         Refused with 409 agent_work_open while the card (or a subtask moving along) has an open runner job (including one
-        awaiting review), a run whose end the runner has not confirmed, or an active pipeline execution.
+        awaiting review), a run whose end the runner has not confirmed (unless its device is revoked or its owner no longer
+        owns the source project), or an active pipeline execution.
       requestBody:
         required: true
         content:

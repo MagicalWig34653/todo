@@ -52,4 +52,34 @@ final class AgentOwnershipTransferTests: XCTestCase {
             "taskRevision": 1, "mode": "implement", "scope": "x"], token: bToken)
         XCTAssertEqual(bJob.status, .ok, "\(bJob.body ?? [:])")
     }
+
+    /// Card B48A82D3: the former owner's device never has to confirm the end of its run for the new owner to move the card,
+    /// and it can still do so afterwards (its repository slot is freed).
+    func testUnconfirmedRunOfAFormerOwnerNeverPinsTheCard() async throws {
+        let f = try await AgentFixture.make()
+        defer { Task { await f.app.shutdown() } }
+        let run = try await f.claim(try await f.release())
+        let b = User(displayName: "B", isAdmin: false)
+        try await b.save(on: f.app.app.db)
+        let bID = try b.requireID()
+        let bToken = AuthSupport.randomToken()
+        try await UserSession(userID: bID, tokenHash: AuthSupport.hash(bToken), expiresAt: Date().addingTimeInterval(3600)).save(on: f.app.app.db)
+        let current = try await f.app.json(.GET, "/v1/projects", token: f.human)
+        let version = (current.list?.first?["version"] as? Int) ?? 1
+        let transfer = try await f.app.json(.PUT, "/v1/projects/\(f.projectID)/owner",
+            ["version": version, "ownerType": "person", "ownerID": bID.uuidString], token: f.human)
+        XCTAssertEqual(transfer.status, .ok, "\(transfer.body ?? [:])")
+        let other = try await f.app.json(.POST, "/v1/projects", ["name": "Elsewhere"], token: bToken)
+        let target = try XCTUnwrap(other.body?["id"] as? String)
+        let found = try await TodoTask.find(UUID(uuidString: f.taskID), on: f.app.app.db)
+        let moved = try await f.app.json(.PATCH, "/v1/tasks/\(f.taskID)",
+            ["version": try XCTUnwrap(found).version, "projectID": target], token: bToken)
+        XCTAssertEqual(moved.status, .ok, "\(moved.body ?? [:])")
+        let stored = try await AgentRun.find(UUID(uuidString: run), on: f.app.app.db)
+        let generation = try XCTUnwrap(stored).generation
+        let confirmed = try await f.command(run, "reconcile", ["generation": generation, "observation": "stopped"])
+        XCTAssertEqual(confirmed, .ok)
+        let ended = try await AgentRun.find(UUID(uuidString: run), on: f.app.app.db)
+        XCTAssertNotNil(ended?.endedAt)
+    }
 }

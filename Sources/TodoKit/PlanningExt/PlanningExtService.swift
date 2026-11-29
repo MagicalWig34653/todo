@@ -165,6 +165,8 @@ struct PlanningService: Sendable {
     func update(_ id: UUID, body: UpdateTaskRequest, reconcileColumn: Bool = true, integrationGrant: UUID? = nil) async throws -> TaskDTO {
         try await lock()
         try await lockRow(table: TodoTask.schema, id: id, on: db)
+        // Subtasks that move along are locked before the first consistent read as well (MariaDB snapshot isolation).
+        if body.projectID != nil, body.withSubtasks == true { try await lockSubtaskRows(of: id, on: db) }
         let t = try await task(id, role: .edit)
         guard t.version == body.version else { throw Abort(.conflict, reason: "version_conflict") }
         let before = TaskSnapshot(t)
@@ -234,6 +236,11 @@ struct PlanningService: Sendable {
             try await child.save(on: db)
             try await appendTaskChangeActivity(child, from: childBefore, actorID: actorID, actorType: actorType, on: db)
         }
+        if t.projectID != before.projectID {
+            for moved in [t] + subtasks {
+                try await WorkflowService.reopenPlanApproval(moved, actorType: actorType, actorID: actorID, on: db)
+            }
+        }
         if t.status == "done", before.status != "done" {
             try await WorkflowMirror.withdrawPendingReviews(taskID: id, actorType: actorType, actorID: actorID, on: db)
         }
@@ -287,8 +294,12 @@ struct PlanningService: Sendable {
         if jobs.contains(where: { PipelineExecution.openJobStates.contains($0.state) || $0.state == "awaiting_review" }) { throw refused }
         if !jobs.isEmpty {
             for run in try await AgentRun.query(on: db).filter(\.$jobID ~~ jobs.map { try $0.requireID() }).filter(\.$endedAt == nil).all() {
-                // A revoked device can never confirm the end of its process; that run must not pin the card forever.
-                if try await RunnerDevice.find(run.deviceID, on: db)?.revokedAt == nil { throw refused }
+                // A device that is revoked, or whose owner no longer owns the project, may never confirm the end of its
+                // process; such a run must not pin the card forever (it can still be confirmed after the move).
+                guard let device = try await RunnerDevice.find(run.deviceID, on: db), device.revokedAt == nil,
+                      let owner = try await User.find(device.ownerID, on: db),
+                      let source = try await Project.find(project, on: db) else { continue }
+                if try await SharingAccess(user: owner, db: db).visibility(source).canTransferOwnership { throw refused }
             }
         }
         if try await TaskPipelineExecution.query(on: db).filter(\.$taskID ~~ ids).filter(\.$projectID == project)
