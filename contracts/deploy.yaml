@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Todolino Deploy-Ziele (SFTP, FTP, FTPS) – Phase 1a bis 3 (Schreiben nur auf Test-Ziele, nur nach Freigabe)
-  version: 1.5.0
+  version: 1.6.0
   description: |
     Karte 354ADE12, ADR 0039, Konzept im Orchestrator docs/konzept-deploy-sftp.md (Abschnitt 8 vor 1–7).
 
@@ -49,9 +49,23 @@ info:
     .claude/**, CLAUDE.md, AGENTS.md, phpunit.xml*. mappings ordnet Repo-Pfade Server-Pfaden (relativ zum Basispfad) zu; der längste
     passende Präfix gewinnt; ohne mappings gilt "" -> "". Repo-Dateien außerhalb jeder Zuordnung gehören nicht zum Ziel.
 
-    Abgleich: Der Aufrufer sendet das Manifest des Repo-Stands (path, size, sha256 je Datei, höchstens 50 000; REST-Body höchstens
-    16 MB, sonst 413; 1.0.1, vorher galt die allgemeine Grenze von 256 kB). Die PWA (Phase 1b) bildet das Manifest im Browser aus
-    einem gewählten Ordner. Der Server listet den
+    Repo-Stand (1.6.0, Karte A291CAB7, ADR 0041/0042 Nachtrag): ohne `files` liest der Server das Repository selbst über die
+    GitHub-App, nur lesend (Token mit contents: read, nur dieses Repository, dieselben Zuordnungen und Prüfungen wie beim Pull
+    Request). PWA und Apps gehen immer diesen Weg. `ref` bzw. `baseCommit`: Branch oder Commit-ID (voll oder ab 7 Zeichen),
+    Vorgabe Standard-Branch. Eine Commit-ID muss auf dem Standard-Branch, an der Spitze eines Branches oder in einem der ersten 30
+    weiteren Branches liegen (sonst deploy_github_commit_foreign: GitHub beantwortet auch Commits, die nur ein Fork hat). Nur
+    gewöhnliche Dateien (Modus 100644/100755; Symlinks und Submodule fehlen), höchstens 50 000, abgeschnittene Verzeichnisliste =
+    deploy_github_repository_too_large. Verglichen wird mit den Blob-IDs von git, auch nach CRLF -> LF und LF -> CRLF; für den
+    Abgleich wird kein Dateiinhalt von GitHub geladen. .gitattributes (eol) und Git LFS werden nicht angewandt: es zählen die
+    gespeicherten Bytes. `files` zusammen mit ref oder repository (Holen: baseCommit oder repository) = 400 deploy_source_ambiguous.
+    Codes (200 mit ok=false): deploy_github_not_configured, deploy_github_config_invalid, deploy_github_repository_not_allowed,
+    deploy_github_repository_required, deploy_github_branch_missing, deploy_github_commit_missing, deploy_github_commit_foreign,
+    deploy_github_ref_invalid, deploy_github_repository_too_large und die Zugriffsfehler der Verbindung (unten). Ist GitHub nicht
+    lesbar, wird der Zielserver nicht angesprochen.
+
+    Abgleich: Das Manifest kommt aus GitHub (oben) oder vom Aufrufer (path, size, sha256 je Datei, höchstens 50 000; REST-Body
+    höchstens 16 MB, sonst 413; 1.0.1, vorher galt die allgemeine Grenze von 256 kB), etwa für Instanzen ohne GitHub-App oder
+    einen Stand, den nur ein Agent lokal hat. Der Server listet den
     Basispfad rekursiv und lädt nur Dateien, deren Status vom Inhalt abhängt (gleiche Größe, oder Server-Datei größer und höchstens
     2 MB, weil sie sich nur in Zeilenenden unterscheiden kann). Status: same (gleich; Textdateien bis 2 MB auch nach CRLF -> LF),
     new (nur im Repo), changed, serverOnly (nur auf dem Server, innerhalb der Zuordnung und nicht ausgeschlossen), unverified (zu groß
@@ -99,9 +113,11 @@ info:
 
     Zuordnen: Wer manage am Projekt hat, ordnet ein privates Repository aus einer EIGENEN Verbindung zu, in dem das eigene
     GitHub-Konto schreiben darf. Alle mit Leserecht am Projekt sehen Repository und Name der zuordnenden Person, nie deren
-    Verbindung. Die Zuordnung gibt allen mit edit am Projekt den Weg POST .../pull-request in dieses Repository.
+    Verbindung. Die Zuordnung gibt allen mit edit am Projekt den Weg POST .../pull-request in dieses Repository und (1.6.0) das
+    Lesen daraus für Abgleich, Holen und Upload-Plan: wer so einen Upload plant, kann Dateien dieses Repositorys auf den Zielserver
+    bringen.
 
-    Bei JEDER Nutzung (pull-request) wird neu geprüft: zuordnende Person nicht gesperrt und weiter manage
+    Bei JEDER Nutzung (pull-request und jedes Lesen) wird neu geprüft: zuordnende Person nicht gesperrt und weiter manage
     (deploy_github_assignment_revoked, ohne Aufruf an GitHub), Installation vorhanden (deploy_github_installation_removed) und nicht
     ausgesetzt (deploy_github_installation_suspended), Repository noch ausgewählt (deploy_github_repository_removed), dieselbe
     Repository-ID (deploy_github_repository_changed), Schreibrecht derselben GitHub-Nutzer-ID (deploy_github_repository_access_lost).
@@ -140,19 +156,19 @@ paths:
           application/json:
             schema:
               type: object
-              required: [files]
               properties:
                 files:
                   type: array
                   maxItems: 50000
-                  description: Manifest des Repo-Stands; content nur für Dateien, die hochgeladen werden
+                  description: 'Manifest des Repo-Stands; content nur für Dateien, die hochgeladen werden. Ohne files holt der Server den Stand aus GitHub und lädt nur, was er hochlädt (Grenzen werden vorher an den Größen geprüft).' 
                   items: {type: object, required: [path, size, sha256], properties: {path: {type: string, maxLength: 1024}, size: {type: integer, minimum: 0}, sha256: {type: string}, content: {type: string, format: byte}}}
-                ref: {type: string, maxLength: 200}
+                ref: {type: string, maxLength: 255, description: 'ohne files: Branch oder Commit (Vorgabe Standard-Branch), im Plan steht dann die Commit-ID; mit files: freie Bezeichnung bis 200 Zeichen'}
+                repository: {type: string, description: 'nur ohne files: owner/repo, nötig bei mehreren'}
                 note: {type: string, maxLength: 2000}
                 taskIDs: {type: array, maxItems: 50, items: {type: string, format: uuid}, description: Karten des Projekts}
       responses:
         '200': {description: 'Ergebnis; ok=false mit code (deploy_plan_content_missing, deploy_host_key_unconfirmed oder Fehlercode der Verbindung)', content: {application/json: {schema: {$ref: '#/components/schemas/DeployPlanResult'}}}}
-        '400': {description: 'deploy_manifest_invalid, deploy_plan_invalid, deploy_plan_content_invalid, deploy_plan_too_large, deploy_task_invalid, deploy_stage_not_supported'}
+        '400': {description: 'deploy_manifest_invalid, deploy_source_ambiguous, deploy_plan_invalid, deploy_plan_content_invalid, deploy_plan_too_large, deploy_task_invalid, deploy_stage_not_supported'}
         '401': {description: Keine Personen-Sitzung}
         '403': {description: Nur lesen am Projekt}
         '404': {description: Ziel unbekannt oder nicht sichtbar}
@@ -244,14 +260,33 @@ paths:
       summary: Verbindungstest (Person, edit). MCP test_deploy_target liefert dasselbe ohne offeredHostKey.
       responses:
         '200': {description: Ergebnis, content: {application/json: {schema: {$ref: '#/components/schemas/DeployTestResult'}}}}
+  /v1/deploy-targets/{targetID}/github:
+    parameters: [{name: targetID, in: path, required: true, schema: {type: string, format: uuid}}]
+    get:
+      summary: Repositories und Branches für den Abgleich (Person, edit; 1.6.0). Liest nur GitHub, nicht den Zielserver.
+      parameters: [{name: repository, in: query, required: false, schema: {type: string, maxLength: 140}, description: 'owner/repo (Vorgabe: das erste)'}]
+      responses:
+        '200': {description: 'Ergebnis; ok=false mit code', content: {application/json: {schema: {$ref: '#/components/schemas/DeployGitHubInfo'}}}}
+        '401': {description: Keine Personen-Sitzung}
+        '403': {description: Nur lesen am Projekt}
+        '404': {description: Ziel unbekannt oder nicht sichtbar}
   /v1/deploy-targets/{targetID}/compare:
     parameters: [{name: targetID, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
       summary: Abgleich nur lesen (Person, edit). MCP compare_deploy_target hat dieselben Argumente und dieselbe Antwort.
-      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [files], properties: {files: {type: array, maxItems: 50000, items: {$ref: '#/components/schemas/ManifestEntry'}}}}}}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                files: {type: array, maxItems: 50000, items: {$ref: '#/components/schemas/ManifestEntry'}, description: 'Manifest des Aufrufers; ohne dieses Feld liest der Server GitHub'}
+                ref: {type: string, maxLength: 255, description: 'nur ohne files: Branch oder Commit (Vorgabe Standard-Branch)'}
+                repository: {type: string, description: 'nur ohne files: owner/repo, nötig bei mehreren'}
       responses:
-        '200': {description: Ergebnis, content: {application/json: {schema: {$ref: '#/components/schemas/DeployCompareResult'}}}}
-        '400': {description: deploy_manifest_invalid}
+        '200': {description: 'Ergebnis; ok=false mit code (GitHub oder Verbindung)', content: {application/json: {schema: {$ref: '#/components/schemas/DeployCompareResult'}}}}
+        '400': {description: 'deploy_manifest_invalid, deploy_source_ambiguous'}
   /v1/deploy-targets/{targetID}/pull:
     parameters: [{name: targetID, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -262,15 +297,16 @@ paths:
           application/json:
             schema:
               type: object
-              required: [files]
               properties:
-                files: {type: array, maxItems: 50000, items: {$ref: '#/components/schemas/ManifestEntry'}}
+                files: {type: array, maxItems: 50000, items: {$ref: '#/components/schemas/ManifestEntry'}, description: 'ohne files: Stand aus GitHub'}
+                baseCommit: {type: string, description: 'nur ohne files: volle Commit-ID, z. B. source.commit des Abgleichs (Vorgabe: Spitze des Standard-Branches); geänderte Dateien behalten die Zeilenenden des Repos'}
+                repository: {type: string, description: 'nur ohne files: owner/repo, nötig bei mehreren'}
                 paths: {type: array, maxItems: 5000, items: {type: string}, description: 'nur diese Repo-Pfade (z. B. remaining der letzten Antwort); die Zusammenfassung gilt dann für diese Auswahl'}
                 maxBytes: {type: integer, minimum: 1, maximum: 16777216, description: 'Budget der gelieferten Inhalte, REST Vorgabe 4194304, MCP 262144'}
                 eol: {type: string, enum: [lf, keep], description: 'Zeilenenden für Dateien ohne Manifest-Eintrag (Vorgabe lf)'}
       responses:
         '200': {description: Ergebnis (Verbindungsfehler als ok=false mit code), content: {application/json: {schema: {$ref: '#/components/schemas/DeployPullResult'}}}}
-        '400': {description: 'deploy_manifest_invalid, deploy_pull_invalid'}
+        '400': {description: 'deploy_manifest_invalid, deploy_pull_invalid, deploy_source_ambiguous'}
         '401': {description: Keine Personen-Sitzung}
         '403': {description: Nur lesen am Projekt}
         '404': {description: Ziel unbekannt oder nicht sichtbar}
@@ -284,10 +320,9 @@ paths:
           application/json:
             schema:
               type: object
-              required: [files, baseCommit]
               properties:
-                files: {type: array, maxItems: 50000, items: {$ref: '#/components/schemas/ManifestEntry'}, description: Manifest des Repo-Stands bei baseCommit}
-                baseCommit: {type: string, description: 'volle Commit-ID (40 oder 64 Hex) auf dem Standard-Branch'}
+                files: {type: array, maxItems: 50000, items: {$ref: '#/components/schemas/ManifestEntry'}, description: 'Manifest des Repo-Stands bei baseCommit; ohne files liest der Server GitHub'}
+                baseCommit: {type: string, description: 'volle Commit-ID (40 oder 64 Hex) auf dem Standard-Branch; Pflicht mit files, sonst Vorgabe Spitze des Standard-Branches'}
                 paths: {type: array, maxItems: 5000, items: {type: string}}
                 maxBytes: {type: integer, minimum: 1, maximum: 16777216, description: Vorgabe 4194304}
                 eol: {type: string, enum: [lf, keep]}
@@ -465,6 +500,8 @@ components:
         code: {type: string}
         branch: {type: string, example: server/kubus-test-2026-11-27}
         commitMessage: {type: string}
+        baseCommit: {type: string, description: 'nur beim Stand aus GitHub'}
+        repository: {type: string, description: 'nur beim Stand aus GitHub'}
         summary: {type: object, properties: {changed: {type: integer}, serverOnly: {type: integer}, onlyInRepo: {type: integer}, same: {type: integer}, withheld: {type: integer}, unverified: {type: integer}}}
         files:
           type: array
@@ -561,12 +598,34 @@ components:
         size: {type: integer, minimum: 0}
         sha256: {type: string, pattern: '^[0-9a-fA-F]{64}$'}
         eol: {type: string, enum: [lf, crlf, keep], description: 'nur Holen: Zeilenenden der Datei im Repo (Vorgabe lf); beim Abgleich ignoriert'}
+    DeploySource:
+      type: object
+      description: Der aus GitHub gelesene Stand (1.6.0).
+      required: [repository, ref, commit, defaultBranch, onDefaultBranch]
+      properties:
+        repository: {type: string, example: owner/repo}
+        ref: {type: string, description: 'gewählter Branch oder Commit'}
+        commit: {type: string}
+        defaultBranch: {type: string}
+        onDefaultBranch: {type: boolean, description: nur dann taugt der Commit als Basis eines Pull Requests}
+    DeployGitHubInfo:
+      type: object
+      required: [ok]
+      properties:
+        ok: {type: boolean}
+        code: {type: string}
+        repositories: {type: array, items: {type: string}, description: 'für das Projekt freigegebene (auch bei ok=false, wenn bekannt)'}
+        repository: {type: string}
+        defaultBranch: {type: string}
+        branches: {type: array, items: {type: string}, description: 'Standard-Branch zuerst, höchstens 100 und er'}
+        more: {type: boolean, description: weitere Branches lassen sich eintippen}
     DeployCompareResult:
       type: object
       required: [ok]
       properties:
         ok: {type: boolean}
         code: {type: string}
+        source: {$ref: '#/components/schemas/DeploySource'}
         summary: {type: object, properties: {same: {type: integer}, new: {type: integer}, changed: {type: integer}, serverOnly: {type: integer}, unverified: {type: integer}}}
         files:
           type: array

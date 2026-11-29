@@ -473,7 +473,7 @@ enum GitHubAccess {
     /// 2. the installation exists and is not suspended, 3. the installation still has the repository (the token is limited to it),
     /// 4. it is the same repository (id), not a new one under the old name, 5. the person's GitHub identity may still write there.
     static func open(config: GitHubAppConfig, connection: GitHubConnection, repository: String, expectedRepositoryID: Int?, project: UUID?, assignedBy: UUID?,
-                     app: Application) async throws -> (client: GitHubRepoClient, info: (defaultBranch: String, isPrivate: Bool, id: Int?, fullName: String?)) {
+                     app: Application, readOnly: Bool = false) async throws -> (client: GitHubRepoClient, info: (defaultBranch: String, isPrivate: Bool, id: Int?, fullName: String?)) {
         if let project, let assignedBy {
             guard let p = try await Project.find(project, on: app.db), try await assignerMayManage(assignedBy, project: p, db: app.db) else {
                 throw GitHubError(code: "deploy_github_assignment_revoked", operation: "assignment")
@@ -482,7 +482,8 @@ enum GitHubAccess {
         let transport = app.githubTransport
         let status = try await GitHubRepoClient.installationStatus(config: config, installationID: connection.installationID, transport: transport)
         if status.suspended { throw GitHubError(code: "deploy_github_installation_suspended", operation: "installation") }
-        let client = try await GitHubRepoClient.open(config: config, installationID: connection.installationID, repository: repository, transport: transport)
+        let client = try await GitHubRepoClient.open(config: config, installationID: connection.installationID, repository: repository, transport: transport,
+                                                     readOnly: readOnly)
         let info = try await client.info()
         if let expectedRepositoryID, info.id != expectedRepositoryID { throw GitHubError(code: "deploy_github_repository_changed", operation: "repository") }
         let permission: (permission: String, userID: Int?)

@@ -1,4 +1,3 @@
-import Crypto
 import Fluent
 import Foundation
 import Vapor
@@ -17,8 +16,9 @@ enum DeployPublishLimits {
 }
 
 struct DeployPublishRequest: Decodable {
-    var files: [DeployManifestEntry]
-    /// Commit of the default branch the manifest describes; the new branch starts there.
+    /// Manifest of the caller; without it the repository is read from GitHub at `baseCommit`.
+    var files: [DeployManifestEntry]?
+    /// Commit of the default branch; the new branch starts there. Needed with `files`, otherwise the default is the head.
     var baseCommit: String?
     var paths: [String]?
     var maxBytes: Int?
@@ -83,10 +83,6 @@ extension DeployService {
         return body + "\nErstellt von Todolino über die GitHub-App.\n"
     }
 
-    private static func gitBlobID(_ data: Data) -> String {
-        Insecure.SHA1.hash(data: Data("blob \(data.count)\0".utf8) + data).map { String(format: "%02x", $0) }.joined()
-    }
-
     /// Splits the delivered files into tree changes against the base commit. Left out: files that are already like that in the base
     /// (nothing to commit), pipeline definitions and paths where the repository has a symlink, a submodule or a directory/file
     /// clash (`blocked_path`). Repository names are matched byte by byte, as git does (Swift strings treat NFC and NFD as equal).
@@ -120,7 +116,7 @@ extension DeployService {
                     existing = entry
                 }
             }
-            if existing?.sha == gitBlobID(data) { continue }
+            if existing?.sha == GitHubRepoClient.blobID(data) { continue }
             if kept.count == DeployPublishLimits.maxFiles { overflow.append(file.path); continue }
             var change = GitHubTreeChange(path: file.path, mode: existing?.mode ?? "100644")
             if file.encoding == "utf-8" {
@@ -128,7 +124,7 @@ extension DeployService {
             } else {
                 if binaries == DeployPublishLimits.maxBinaries { overflow.append(file.path); continue }
                 binaries += 1
-                change.sha = Self.gitBlobID(data)   // created right before the tree, see `openPullRequest`
+                change.sha = GitHubRepoClient.blobID(data)   // created right before the tree, see `openPullRequest`
             }
             kept.append(file)
             changes.append(change)
@@ -142,64 +138,47 @@ extension DeployService {
     func openPullRequest(_ id: UUID, request: DeployPublishRequest) async throws -> DeployPublishResult {
         let t = try await target(id, role: .edit)
         if let branch = request.branch, !GitHubBranch.isAllowed(branch) { throw Abort(.badRequest, reason: "deploy_branch_forbidden") }
-        let base = request.baseCommit?.lowercased() ?? ""
-        guard GitHubRepoClient.isObjectID(base) else { throw Abort(.badRequest, reason: "deploy_pull_invalid") }
-        let repo = try Self.validManifest(request.files)
+        let wantedBase = request.baseCommit?.lowercased()
+        guard wantedBase.map(GitHubRepoClient.isObjectID) ?? (request.files == nil) else { throw Abort(.badRequest, reason: "deploy_pull_invalid") }
+        let manifest = try request.files.map(Self.validManifest)
         let options = try Self.validPull(DeployPullRequest(files: [], paths: request.paths, maxBytes: request.maxBytes, eol: request.eol),
                                          defaultBytes: DeployPullLimits.defaultBytesREST)
         let rules = try DeployRulesDTO.decode(t.rules).rules()
 
         func refused(_ code: String) -> DeployPublishResult { DeployPublishResult(code: failure(t, code, "pull-request")) }
         let config: GitHubAppConfig
-        switch app.githubApp {
-        case .disabled: return refused("deploy_github_not_configured")
-        case .invalid: return refused("deploy_github_config_invalid")
-        case .enabled(let c): config = c
-        }
-        // Only repositories that were allowed for exactly this project: by the operator (old variables) or by a person who connected
-        // their own installation and mapped it here. The installation may reach more.
-        struct Route { let repository: String; let mapping: GitHubProjectRepository?; let connection: GitHubConnection? }
-        var allowed: [Route] = config.installationID == nil ? [] : (config.repositories[t.projectID] ?? []).map { Route(repository: $0, mapping: nil, connection: nil) }
-        for mapping in try await GitHubProjectRepository.query(on: db).filter(\.$projectID == t.projectID).sort(\.$createdAt).sort(\.$id).all() {
-            // One repository is one entry; the operator's entry for the same one keeps working as before.
-            guard !allowed.contains(where: { $0.repository.lowercased() == mapping.repository.lowercased() }),
-                  let connection = try await GitHubConnection.find(mapping.connectionID, on: db) else { continue }
-            allowed.append(Route(repository: mapping.repository, mapping: mapping, connection: connection))
-        }
-        let route: Route
-        if let wanted = request.repository {
-            guard let match = allowed.first(where: { $0.repository.lowercased() == wanted.lowercased() }) else { return refused("deploy_github_repository_not_allowed") }
-            route = match
-        } else {
-            guard let first = allowed.first else { return refused("deploy_github_repository_not_allowed") }
-            guard allowed.count == 1 else { return refused("deploy_github_repository_required") }
-            route = first
-        }
+        let route: DeployGitHubRoute
+        do {
+            config = try githubConfig()
+            route = try githubRoute(try await githubRoutes(t.projectID, config: config), wanted: request.repository)
+        } catch let e as GitHubError { return refused(e.code) }
         let repository = route.repository
         guard t.protocolName != DeployProtocol.sftp.rawValue || t.hostKey != nil else { return refused("deploy_host_key_unconfirmed") }
 
         var result = DeployPublishResult(repository: repository)
         do {
-            let client: GitHubRepoClient
-            let remote: (defaultBranch: String, isPrivate: Bool, id: Int?, fullName: String?)
-            if let mapping = route.mapping, let connection = route.connection {
-                // A person's own installation: GitHub and Todolino are asked again, every time (installation, repository, GitHub rights, project rights).
-                (client, remote) = try await GitHubAccess.open(config: config, connection: connection, repository: repository, expectedRepositoryID: mapping.repositoryID,
-                                                               project: t.projectID, assignedBy: mapping.assignedBy, app: app)
-            } else {
-                client = try await GitHubRepoClient.open(config: config, repository: repository, transport: app.githubTransport)
-                remote = try await client.info()
-            }
+            let (client, remote) = try await githubOpen(route, config: config, projectID: t.projectID, readOnly: false)
             // In a public repository whatever the secret heuristic misses would be published at once.
             guard remote.isPrivate else { return refused("deploy_github_repository_public") }
             let baseBranch = remote.defaultBranch
-            guard try await client.branch(baseBranch, contains: base) else { return refused("deploy_github_base_unknown") }
+            let base: String
+            if let wantedBase {
+                guard try await client.branch(baseBranch, contains: wantedBase) else { return refused("deploy_github_base_unknown") }
+                base = wantedBase
+            } else {
+                guard let head = try await client.head(ofBranch: baseBranch) else { return refused("deploy_github_branch_missing") }
+                base = head
+            }
             let rootTree = try await client.tree(ofCommit: base)
+            let fromGitHub = manifest == nil
+            let repo: [String: DeployManifestEntry] = if let manifest { manifest } else { try await client.files(ofTree: rootTree) }
 
             let conn = try connection(t, address: try await connectAddress(t))
             let listed = try await app.deployTransport.list(conn)
             var outcome = try await Self.pull(repo: repo, server: listed, rules: rules, selection: options.selection, maxBytes: options.maxBytes,
-                                              defaultEOL: options.eol) { paths in try await app.deployTransport.read(conn, paths: paths) }
+                                              defaultEOL: options.eol, repoEOL: fromGitHub ? Self.lineEndings(of: client) : nil) { paths in
+                try await app.deployTransport.read(conn, paths: paths)
+            }
             let changes = try await Self.changes(&outcome, root: rootTree, client: client)
             result.summary = outcome.summary
             result.findings = outcome.findings
@@ -253,11 +232,6 @@ extension DeployService {
         } catch let e as any AbortError where DeployRefusal.codes.contains(e.reason) {
             return refused(e.reason)
         }
-    }
-
-    private func logGitHub(_ t: DeployTarget, _ e: GitHubError) {
-        app.logger.warning("deploy github call failed", metadata: ["target": .string(t.id?.uuidString ?? "-"), "operation": .string(e.operation),
-                                                                   "status": .stringConvertible(e.status), "code": .string(e.code)])
     }
 }
 

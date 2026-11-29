@@ -85,6 +85,8 @@ struct DeployCompareResult: Content {
     let code: String?
     let summary: DeployCompareSummary?
     let files: [DeployCompareFile]?
+    /// The repository state when the manifest was read from GitHub.
+    var source: DeploySourceDTO? = nil
 }
 
 struct DeployManifestEntry: Content {
@@ -93,9 +95,16 @@ struct DeployManifestEntry: Content {
     let sha256: String
     /// Line endings of this file in the repo (pull): `lf` (default) | `crlf` | `keep`. Ignored by compare.
     var eol: String? = nil
+    /// Git blob id of a file read from GitHub (then `sha256` is empty); `validManifest` drops it from a caller's manifest.
+    var gitBlob: String? = nil
 }
 
-struct DeployCompareRequest: Content { let files: [DeployManifestEntry] }
+/// Either a manifest of the caller (`files`) or a state of a repository on GitHub (`ref`: branch or commit, default branch).
+struct DeployCompareRequest: Content {
+    var files: [DeployManifestEntry]?
+    var ref: String?
+    var repository: String?
+}
 struct DeployHostKeyRequest: Content { let fingerprint: String }
 
 /// Absent = unchanged, `null` = remove, value = set (only for the optional secrets and the certificate).
@@ -385,21 +394,28 @@ struct DeployService: Sendable {
         return out
     }
 
-    func compare(_ id: UUID, manifest: [DeployManifestEntry]) async throws -> DeployCompareResult {
+    func compare(_ id: UUID, request: DeployCompareRequest) async throws -> DeployCompareResult {
         let t = try await target(id, role: .edit)
-        let repo = try Self.validManifest(manifest)
+        guard request.files == nil || (request.ref == nil && request.repository == nil) else { throw Abort(.badRequest, reason: "deploy_source_ambiguous") }
+        let manifest = try request.files.map(Self.validManifest)
         let rules = try DeployRulesDTO.decode(t.rules).rules()
         guard t.protocolName != DeployProtocol.sftp.rawValue || t.hostKey != nil else {
             return DeployCompareResult(ok: false, code: "deploy_host_key_unconfirmed", summary: nil, files: nil)
         }
         do {
+            // The repository first: the server is not asked while there is nothing to compare it with.
+            let source = manifest == nil ? try await githubSource(t, repository: request.repository, ref: request.ref) : nil
             let conn = try connection(t, address: try await connectAddress(t))
             let listed = try await app.deployTransport.list(conn)
-            let result = try await Self.compare(repo: repo, server: listed, rules: rules) { paths in
+            var result = try await Self.compare(repo: manifest ?? source?.files ?? [:], server: listed, rules: rules) { paths in
                 try await app.deployTransport.read(conn, paths: paths)
             }
+            result.source = source?.info
             app.logger.info("deploy compare ok", metadata: ["target": .string(id.uuidString), "files": .stringConvertible(result.files?.count ?? 0)])
             return result
+        } catch let e as GitHubError {
+            logGitHub(t, e)
+            return DeployCompareResult(ok: false, code: e.code, summary: nil, files: nil)
         } catch let e as DeployTransportError {
             return DeployCompareResult(ok: false, code: failure(t, e.code, "compare"), summary: nil, files: nil)
         } catch let e as any AbortError where DeployRefusal.codes.contains(e.reason) {
@@ -441,7 +457,9 @@ struct DeployService: Sendable {
         var unverified = Set<String>()
         for (serverPath, (_, entry)) in wanted {
             guard let size = onServer[serverPath] else { continue }
-            let mayBeEqual = size == entry.size || (size > entry.size && size <= DeployLimits.textCompareBytes && size <= entry.size * 2 + 2)
+            // A file read from GitHub may be stored with CRLF: then the server copy can also be the smaller one.
+            let mayBeEqual = size == entry.size || (size <= DeployLimits.textCompareBytes && size <= entry.size * 2 + 2
+                && (size > entry.size || (entry.gitBlob != nil && entry.size <= size * 2 + 2)))
             guard mayBeEqual else { continue }
             if size > DeployLimits.maxReadFile || size > readBudget { unverified.insert(serverPath); continue }
             readBudget -= size
@@ -461,7 +479,7 @@ struct DeployService: Sendable {
                 status = "unverified"
             } else if toRead.contains(serverPath) {
                 if let data = contents[serverPath] {
-                    if sha256(data) == entry.sha256 || normalized(data).map(sha256) == entry.sha256 { status = "same" }
+                    if entry.matchesIgnoringLineEndings(data) { status = "same" }
                 } else { status = "unverified" }
             }
             switch status {
@@ -496,6 +514,8 @@ struct DeployController: RouteCollection {
         t.delete(use: remove)
         t.post("host-key", use: hostKey)
         t.post("test", use: test)
+        // Repositories and branches the compare can choose from (persons only).
+        t.get("github", use: github)
         // A whole repo manifest (up to DeployLimits.maxManifest entries, ~100 bytes each) is far above the default 256 kB body
         // limit; 16 MB holds 50 000 entries with paths of up to ~250 characters on average.
         t.on(.POST, "compare", body: .collect(maxSize: "16mb"), use: compare)
@@ -538,6 +558,6 @@ struct DeployController: RouteCollection {
         let s = try await service(req)
         let body: DeployCompareRequest
         do { body = try req.content.decode(DeployCompareRequest.self) } catch { throw Abort(.badRequest, reason: "deploy_manifest_invalid") }
-        return try await s.compare(try id(req, "targetID"), manifest: body.files)
+        return try await s.compare(try id(req, "targetID"), request: body)
     }
 }

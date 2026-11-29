@@ -16,10 +16,14 @@ enum DeployPullLimits {
 }
 
 struct DeployPullRequest: Decodable {
-    var files: [DeployManifestEntry]
+    /// Manifest of the caller; without it the repository is read from GitHub.
+    var files: [DeployManifestEntry]?
     var paths: [String]?
     var maxBytes: Int?
     var eol: String?
+    /// Only without `files`: the commit the answer is based on (default: head of the default branch).
+    var baseCommit: String?
+    var repository: String?
 }
 
 struct DeployPullFile: Content, Equatable {
@@ -61,6 +65,9 @@ struct DeployPullResult: Content {
     let remaining: [String]?
     /// Number of repo paths not delivered yet; `remaining` holds at most 5000 of them.
     let remainingTotal: Int?
+    /// The repository state when the manifest was read from GitHub.
+    var baseCommit: String? = nil
+    var repository: String? = nil
 
     static func failure(_ code: String) -> DeployPullResult {
         DeployPullResult(ok: false, code: code, branch: nil, commitMessage: nil, summary: nil, files: nil, findings: nil, findingsTotal: nil, remaining: nil, remainingTotal: nil)
@@ -127,9 +134,10 @@ extension DeployService {
     /// Pure pull: the server listing against the repo manifest, after rules and mappings. Files named as secrets, in blocked
     /// paths or excluded are never read; files that may only differ in line endings are read to find out; what is left
     /// (changed or only on the server) is read within the byte budget, checked for secret content and delivered with the line
-    /// endings of the repo.
+    /// endings of the repo. `repoEOL` tells them for a repo read from GitHub, where no manifest names them.
     static func pull(repo: [String: DeployManifestEntry], server listed: [DeployRemoteFile], rules: DeployRules, selection: Set<String>?,
-                     maxBytes: Int, defaultEOL: String, read: ([String]) async throws -> [String: Data]) async throws -> DeployPullOutcome {
+                     maxBytes: Int, defaultEOL: String, repoEOL: ((DeployManifestEntry) async throws -> String)? = nil,
+                     read: ([String]) async throws -> [String: Data]) async throws -> DeployPullOutcome {
         var wanted: [String: (repoPath: String, entry: DeployManifestEntry)] = [:]
         for (path, entry) in repo where !rules.isExcluded(path) {
             if let s = rules.serverPath(forRepo: path), rules.repoPath(forServer: s) == path { wanted[s] = (path, entry) }
@@ -159,7 +167,8 @@ extension DeployService {
         func policy(_ c: Candidate) -> String { c.entry?.eol ?? defaultEOL }
         func isSame(_ data: Data, _ c: Candidate) -> Bool {
             guard let entry = c.entry else { return false }
-            return sha256(data) == entry.sha256 || sha256(DeployEOL.apply(policy(c), to: data)) == entry.sha256
+            if entry.gitBlob != nil { return entry.matchesIgnoringLineEndings(data) }
+            return entry.matches(data) || entry.matches(DeployEOL.apply(policy(c), to: data))
         }
 
         // 1. Files that may only differ in line endings are read to tell "same" from "changed".
@@ -206,7 +215,8 @@ extension DeployService {
             if data.count > DeployPullLimits.maxFile { finding(c.repoPath, c.serverPath, "too_large", withheld: false); continue }
             if DeploySecretGuard.containsSecret(path: c.repoPath, data: data) { finding(c.repoPath, c.serverPath, "secret_content"); continue }
             let binary = DeployEOL.isBinary(data)
-            let applied = policy(c)
+            var applied = policy(c)
+            if !binary, let repoEOL, let entry = c.entry { applied = try await repoEOL(entry) }
             let result = DeployEOL.apply(applied, to: data)
             // Text goes as a JSON string. A leading BOM would be lost in some JSON readers (Foundation drops it), so such a file
             // travels as base64, like any file that is not valid UTF-8.
@@ -216,6 +226,15 @@ extension DeployService {
                                             content: text ?? result.base64EncodedString(), size: result.count, sha256: sha256(result)))
         }
         return out
+    }
+
+    /// Line endings of a file as GitHub stores it.
+    static func lineEndings(of client: GitHubRepoClient) -> (DeployManifestEntry) async throws -> String {
+        { entry in
+            guard let id = entry.gitBlob, entry.size <= DeployPullLimits.maxFile else { return "lf" }
+            let data = try await client.blob(id)
+            return !DeployEOL.isBinary(data) && data.range(of: Data("\r\n".utf8)) != nil ? "crlf" : "lf"
+        }
     }
 
     static func branchName(target: String, now: Date = Date()) -> String {
@@ -259,20 +278,31 @@ extension DeployService {
 
     func pull(_ id: UUID, request: DeployPullRequest, defaultBytes: Int) async throws -> DeployPullResult {
         let t = try await target(id, role: .edit)
-        let repo = try Self.validManifest(request.files)
+        guard request.files == nil || (request.baseCommit == nil && request.repository == nil) else { throw Abort(.badRequest, reason: "deploy_source_ambiguous") }
+        let manifest = try request.files.map(Self.validManifest)
+        let base = request.baseCommit?.lowercased()
+        if let base, !GitHubRepoClient.isObjectID(base) { throw Abort(.badRequest, reason: "deploy_pull_invalid") }
         let options = try Self.validPull(request, defaultBytes: defaultBytes)
         let rules = try DeployRulesDTO.decode(t.rules).rules()
         guard t.protocolName != DeployProtocol.sftp.rawValue || t.hostKey != nil else { return .failure("deploy_host_key_unconfirmed") }
         do {
+            let source = manifest == nil ? try await githubSource(t, repository: request.repository, ref: base) : nil
             let conn = try connection(t, address: try await connectAddress(t))
             let listed = try await app.deployTransport.list(conn)
-            let outcome = try await Self.pull(repo: repo, server: listed, rules: rules, selection: options.selection, maxBytes: options.maxBytes,
-                                              defaultEOL: options.eol) { paths in try await app.deployTransport.read(conn, paths: paths) }
+            let outcome = try await Self.pull(repo: manifest ?? source?.files ?? [:], server: listed, rules: rules, selection: options.selection,
+                                              maxBytes: options.maxBytes, defaultEOL: options.eol,
+                                              repoEOL: source.map { Self.lineEndings(of: $0.client) }) { paths in
+                try await app.deployTransport.read(conn, paths: paths)
+            }
             app.logger.info("deploy pull ok", metadata: ["target": .string(id.uuidString), "files": .stringConvertible(outcome.files.count),
                                                          "withheld": .stringConvertible(outcome.summary.withheld)])
             return DeployPullResult(ok: true, code: nil, branch: Self.branchName(target: t.name), commitMessage: Self.commitMessage(target: t.name, outcome: outcome),
                                     summary: outcome.summary, files: outcome.files, findings: outcome.findings,
-                                    findingsTotal: outcome.findings.count + outcome.droppedFindings, remaining: outcome.remaining, remainingTotal: outcome.remainingTotal)
+                                    findingsTotal: outcome.findings.count + outcome.droppedFindings, remaining: outcome.remaining, remainingTotal: outcome.remainingTotal,
+                                    baseCommit: source?.info.commit, repository: source?.info.repository)
+        } catch let e as GitHubError {
+            logGitHub(t, e)
+            return .failure(e.code)
         } catch let e as DeployTransportError {
             return .failure(failure(t, e.code, "pull"))
         } catch let e as any AbortError where DeployRefusal.codes.contains(e.reason) {

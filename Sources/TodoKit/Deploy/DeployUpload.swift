@@ -17,8 +17,12 @@ struct DeployPlanFileRequest: Decodable {
 }
 
 struct DeployPlanRequest: Decodable {
-    var files: [DeployPlanFileRequest]
+    /// Manifest of the caller with the content to upload; without it the repository is read from GitHub.
+    var files: [DeployPlanFileRequest]?
+    /// With `files`: a free label of that state. Without: branch or commit to upload (default branch).
     var ref: String?
+    /// Only without `files`.
+    var repository: String?
     var note: String?
     var taskIDs: [UUID]?
 }
@@ -310,8 +314,9 @@ struct DeployUploadService: Sendable {
     func createPlan(targetID: UUID, _ request: DeployPlanRequest) async throws -> DeployPlanResult {
         let t = try await targets.target(targetID, role: .edit)
         try requireTestTarget(t)
-        let repo = try DeployService.validManifest(request.files.map { DeployManifestEntry(path: $0.path, size: $0.size, sha256: $0.sha256) })
-        let ref = try Self.text(request.ref, max: DeployUploadLimits.maxRef, reason: "deploy_plan_invalid")
+        guard request.files == nil || request.repository == nil else { throw Abort(.badRequest, reason: "deploy_source_ambiguous") }
+        let repo = try request.files.map { try DeployService.validManifest($0.map { DeployManifestEntry(path: $0.path, size: $0.size, sha256: $0.sha256) }) }
+        let ref = repo == nil ? nil : try Self.text(request.ref, max: DeployUploadLimits.maxRef, reason: "deploy_plan_invalid")
         let note = try Self.text(request.note, max: DeployUploadLimits.maxNote, reason: "deploy_plan_invalid")
         let taskIDs = request.taskIDs ?? []
         guard taskIDs.count <= DeployUploadLimits.maxTaskIDs else { throw Abort(.badRequest, reason: "deploy_task_invalid") }
@@ -326,12 +331,13 @@ struct DeployUploadService: Sendable {
                                                                      ref: ref, note: note, taskIDs: taskIDs) }
     }
 
-    private func readAndStore(_ t: DeployTarget, targetID: UUID, request: DeployPlanRequest, repo: [String: DeployManifestEntry],
+    private func readAndStore(_ t: DeployTarget, targetID: UUID, request: DeployPlanRequest, repo manifest: [String: DeployManifestEntry]?,
                               rules: DeployRules, ref: String?, note: String?, taskIDs: [UUID]) async throws -> DeployPlanResult {
         do {
+            let source = manifest == nil ? try await targets.githubSource(t, repository: request.repository, ref: request.ref) : nil
             let conn = try targets.connection(t, address: try await targets.connectAddress(t))
             let baseRun = try await latestRun(targetID, on: db)?.runNumber ?? 0
-            let selected = DeployPlanner.wanted(repo: repo, rules: rules)
+            var selected = DeployPlanner.wanted(repo: manifest ?? source?.files ?? [:], rules: rules)
             // Files that are excluded today are no longer managed, even if an earlier run wrote them.
             let last = try await knowledge(targetID, endpoint: Self.endpointDigest(t)).filter { serverPath, known in
                 selected.files[serverPath] != nil || rules.repoPath(forServer: serverPath).map { !rules.isExcluded($0) && rules.serverPath(forRepo: $0) == serverPath } == true
@@ -339,7 +345,14 @@ struct DeployUploadService: Sendable {
             let listed = try await app.deployTransport.list(conn)
             let relevant = Array(Set(selected.files.keys).union(last.keys))
             guard relevant.count <= DeployLimits.maxManifest else { throw Abort(.badRequest, reason: "deploy_plan_too_large") }
-            let states = try await DeployPlanner.states(of: relevant, listed: listed) { try await app.deployTransport.read(conn, paths: $0) }.states
+            let (states, onServer) = try await DeployPlanner.states(of: relevant, listed: listed) { try await app.deployTransport.read(conn, paths: $0) }
+            // Content by repo path: sent by the caller, or fetched from GitHub for the files that differ.
+            var sent: [String: String] = [:]
+            if let source {
+                sent = try await fetch(&selected.files, from: source.client, server: onServer)
+            } else {
+                for f in request.files ?? [] { if let c = f.content { sent[f.path] = c } }
+            }
             var out = DeployPlanner.upload(wanted: selected.files, last: last, states: states)
             out.findings = selected.findings
             out.summary.skipped = selected.findings.count
@@ -352,8 +365,6 @@ struct DeployUploadService: Sendable {
             try await addLinkBlockers(&out, conn)
 
             // Content: only what the plan uploads, checked against the manifest.
-            var sent: [String: String] = [:]
-            for f in request.files { if let c = f.content { sent[f.path] = c } }
             var contents: [Int: Data] = [:]
             var missing: [String] = []
             var kept: [DeployPlanItem] = []
@@ -375,13 +386,45 @@ struct DeployUploadService: Sendable {
             out.items = kept
             out.summary.upload = kept.count
             out.summary.skipped = out.findings.count
-            let p = try await store(t, kind: "upload", outcome: out, contents: contents, baseRun: baseRun, ref: ref, note: note, taskIDs: taskIDs)
+            let p = try await store(t, kind: "upload", outcome: out, contents: contents, baseRun: baseRun, ref: source?.info.commit ?? ref,
+                                    note: note, taskIDs: taskIDs)
             return DeployPlanResult(ok: true, code: nil, missing: nil, plan: try await dto(p, target: t))
+        } catch let e as GitHubError {
+            targets.logGitHub(t, e)
+            return .failure(e.code)
         } catch let e as DeployTransportError {
             return .failure(targets.failure(t, e.code, "plan"))
         } catch let e as any AbortError where DeployRefusal.codes.contains(e.reason) {
             return .failure(targets.failure(t, e.reason, "plan"))
         }
+    }
+
+    /// Gives the files of a GitHub state their SHA-256: a server file that already is the repo file (in either line ending) stands
+    /// for it; every other one is downloaded, after the limits of a plan were checked on the sizes of the tree. Returns the
+    /// downloaded content (base64) by repo path.
+    private func fetch(_ wanted: inout [String: (path: String, entry: DeployManifestEntry)], from client: GitHubRepoClient,
+                       server: [String: Data]) async throws -> [String: String] {
+        var differing: [(serverPath: String, path: String, entry: DeployManifestEntry)] = []
+        for (serverPath, (path, entry)) in wanted {
+            if let data = server[serverPath], entry.matchesIgnoringLineEndings(data) {
+                wanted[serverPath] = (path, DeployManifestEntry(path: path, size: data.count, sha256: DeployService.sha256(data)))
+            } else {
+                differing.append((serverPath, path, entry))
+            }
+        }
+        guard differing.count <= DeployUploadLimits.maxFiles, differing.allSatisfy({ $0.entry.size <= DeployUploadLimits.maxFile }),
+              differing.reduce(0, { $0 + $1.entry.size }) <= DeployUploadLimits.maxContent else {
+            throw Abort(.badRequest, reason: "deploy_plan_too_large")
+        }
+        var sent: [String: String] = [:]
+        for file in differing.sorted(by: { $0.path < $1.path }) {
+            guard let id = file.entry.gitBlob else { continue }
+            let data = try await client.blob(id)
+            guard data.count == file.entry.size else { throw GitHubError(code: "deploy_github_failed", operation: "blob-read") }
+            wanted[file.serverPath] = (file.path, DeployManifestEntry(path: file.path, size: data.count, sha256: DeployService.sha256(data)))
+            sent[file.path] = data.base64EncodedString()
+        }
+        return sent
     }
 
     func rollback(planID: UUID) async throws -> DeployPlanResult {

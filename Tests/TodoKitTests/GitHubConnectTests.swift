@@ -543,6 +543,33 @@ extension DeployTargetTests {
 
     // MARK: Project rights
 
+    /// Card A291CAB7: reading through a mapping asks for the same checks as a pull request, with a token that can only read.
+    func testCompareThroughAMappingReadsWithAReadOnlyTokenAndChecksTheRightsAgain() async throws {
+        try await hubFixture { f, hub, alice, bob in
+            let a = try await connect(f, hub, alice, as: "alice", installation: 111)
+            let made = try await assign(f, alice, a, "alice/site")
+            XCTAssertEqual(made.status, .created, made.text)
+            hub.clearJournal()
+            let r = try await call(f, .POST, "/v1/deploy-targets/\(alice.targetID)/compare", [:], as: alice)
+            XCTAssertEqual(r.body["ok"] as? Bool, true, r.text)
+            XCTAssertEqual((r.body["source"] as? Obj)?["repository"] as? String, "alice/site", r.text)
+            XCTAssertEqual((r.body["summary"] as? Obj)?["changed"] as? Int, 1, r.text)
+            XCTAssertEqual(hub.tokenScopes, [["contents": "read"]])
+            XCTAssertEqual(hub.installationsUsed, [111])
+            XCTAssertTrue(hub.repositoriesWritten.isEmpty)
+
+            // Bob has no rights on alice's project and learns nothing about its repositories.
+            let foreign = try await call(f, .GET, "/v1/deploy-targets/\(alice.targetID)/github", as: bob)
+            XCTAssertEqual(foreign.status, .notFound, foreign.text)
+
+            // alice may no longer write the repository on GitHub: nothing is read through the mapping.
+            hub.permission("alice/site", "alice", "read")
+            let lost = try await call(f, .POST, "/v1/deploy-targets/\(alice.targetID)/compare", [:], as: alice)
+            XCTAssertEqual(lost.body["code"] as? String, "deploy_github_repository_access_lost", lost.text)
+            XCTAssertNil(lost.body["files"], lost.text)
+        }
+    }
+
     func testMappingNeedsManageAndLastsOnlyWhileItsPersonMayManage() async throws {
         try await hubFixture { f, hub, alice, bob in
             let a = try await connect(f, hub, alice, as: "alice", installation: 111)
@@ -703,7 +730,7 @@ final class FakeGitHubHub: GitHubTransport, @unchecked Sendable {
     private var installations: [Int: Installation] = [:], repositories: [String: Repository] = [:], tokens: [String: Token] = [:]
     private var counter = 0
     private var omitAppID = false
-    private var _used: [Int] = [], _written: [String] = []
+    private var _used: [Int] = [], _written: [String] = [], _scopes: [[String: String]] = []
 
     init(publicKey: _RSA.Signing.PublicKey, appID: Int, clientID: String, clientSecret: String) {
         self.publicKey = publicKey; self.appID = appID; self.clientID = clientID; self.clientSecret = clientSecret
@@ -739,7 +766,9 @@ final class FakeGitHubHub: GitHubTransport, @unchecked Sendable {
 
     // MARK: What happened
 
-    func clearJournal() { lock.withLock { _used = []; _written = [] } }
+    func clearJournal() { lock.withLock { _used = []; _written = []; _scopes = [] } }
+    /// Permissions of the installation tokens that were asked for.
+    var tokenScopes: [[String: String]] { lock.withLock { _scopes } }
     var installationsUsed: [Int] { lock.withLock { Array(Set(_used)).sorted() } }
     var repositoriesWritten: [String] { lock.withLock { Array(Set(_written)).sorted() } }
     func head(_ repository: String, _ branch: String) -> String { lock.withLock { repositories[repository]?.git }?.head(branch) ?? "" }
@@ -826,6 +855,7 @@ final class FakeGitHubHub: GitHubTransport, @unchecked Sendable {
             let token = "ghs_INSTALLtokengeheim\(id)n\(counter)"
             tokens[token] = Token(installation: id, repositories: scope, permissions: json["permissions"] as? [String: String] ?? [:])
             _used.append(id)
+            _scopes.append(json["permissions"] as? [String: String] ?? [:])
             return .done(Self.answer(201, ["token": token]))
         }
         guard let token = tokens[bearer], let i = installations[token.installation] else { return .done(Self.answer(401, ["message": "bad token"])) }

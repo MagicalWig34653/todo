@@ -153,7 +153,7 @@ enum GitHubBranch {
     }
 }
 
-struct GitHubTreeEntry: Decodable, Sendable { let path: String; let mode: String; let type: String; let sha: String }
+struct GitHubTreeEntry: Decodable, Sendable { let path: String; let mode: String; let type: String; let sha: String; var size: Int? }
 
 /// A new or changed file of a tree: text goes inline, other bytes as a blob created before.
 struct GitHubTreeChange: Encodable, Sendable {
@@ -224,16 +224,19 @@ struct GitHubRepoClient: Sendable {
     }
 
     /// With the operator's own installation (old per-instance variables).
-    static func open(config: GitHubAppConfig, repository: String, transport: any GitHubTransport) async throws -> GitHubRepoClient {
+    static func open(config: GitHubAppConfig, repository: String, transport: any GitHubTransport, readOnly: Bool = false) async throws -> GitHubRepoClient {
         guard let installationID = config.installationID else { throw GitHubError(code: "deploy_github_not_configured", operation: "token") }
-        return try await open(config: config, installationID: installationID, repository: repository, transport: transport)
+        return try await open(config: config, installationID: installationID, repository: repository, transport: transport, readOnly: readOnly)
     }
 
-    /// A token for one installation, limited to this one repository and to the rights the write path needs.
-    static func open(config: GitHubAppConfig, installationID: String, repository: String, transport: any GitHubTransport) async throws -> GitHubRepoClient {
+    /// A token for one installation, limited to this one repository and to the rights the call needs: the write path of a pull
+    /// request, or `contents: read` for compare, pull and upload plan.
+    static func open(config: GitHubAppConfig, installationID: String, repository: String, transport: any GitHubTransport,
+                     readOnly: Bool = false) async throws -> GitHubRepoClient {
         let name = String(repository.split(separator: "/").last ?? "")
         let token = try await installationToken(config: config, installationID: installationID, repositories: [name],
-                                                permissions: ["contents": "write", "pull_requests": "write"], transport: transport)
+                                                permissions: readOnly ? ["contents": "read"] : ["contents": "write", "pull_requests": "write"],
+                                                transport: transport)
         return GitHubRepoClient(apiURL: config.apiURL, repository: repository, token: token, transport: transport)
     }
 
@@ -272,7 +275,7 @@ struct GitHubRepoClient: Sendable {
                 (l.total_count ?? l.repositories.count) > l.repositories.count)
     }
 
-    private func request<T: Decodable>(_ method: HTTPMethod, _ path: String, body: (any Encodable)? = nil, operation: String, as type: T.Type) async throws -> T {
+    func request<T: Decodable>(_ method: HTTPMethod, _ path: String, body: (any Encodable)? = nil, operation: String, as type: T.Type) async throws -> T {
         try await Self.call(transport, method, "\(apiURL)/repos/\(repository)\(path)", bearer: token, body: body, operation: operation, as: type)
     }
 

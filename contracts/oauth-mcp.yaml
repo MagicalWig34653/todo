@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Todolino OAuth und MCP
-  version: 1.22.0
+  version: 1.23.0
   description: >-
     OAuth-Consent als JSON-API. Keine Browser-Consent-Seite vorhanden.
     MCP Streamable HTTP mit Initialize-Profil bis 2025-11-25; keine vollständige
@@ -69,6 +69,12 @@ info:
     Planfreigabe, wartet ein freigegebener Plan nach dem Verschieben erneut. Keine neuen Scopes.
     1.22.0 (Karte 209CC3F7, additiv, Handbuch 1.61.0, contracts/deploy.yaml 1.5.0): neuer Fehlercode deploy_target_not_allowed der
     Deploy-Werkzeuge (interne Adresse nicht freigegeben oder Konto ohne Administratorrecht). Kein neues Werkzeug, keine neuen Scopes.
+    1.23.0 (Karte A291CAB7, additiv, Handbuch 1.62.0, contracts/deploy.yaml 1.6.0): files ist bei compare_deploy_target,
+    pull_server_changes, open_server_changes_pr und plan_deploy optional; ohne files liest der Server das zugeordnete Repository
+    über die GitHub-App (nur lesend). Neue Argumente ref (compare, plan), baseCommit (pull; bei pr ohne files optional) und
+    repository; neue Antwortfelder source (compare), baseCommit und repository (pull); neue Codes deploy_github_branch_missing,
+    deploy_github_commit_missing, deploy_github_commit_foreign, deploy_github_ref_invalid, deploy_github_repository_too_large,
+    deploy_source_ambiguous. Kein neues Werkzeug, keine neuen Scopes.
 servers:
   - url: http://localhost:28080
 paths:
