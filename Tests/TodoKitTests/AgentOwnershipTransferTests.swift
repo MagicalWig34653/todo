@@ -72,8 +72,9 @@ final class AgentOwnershipTransferTests: XCTestCase {
         let other = try await f.app.json(.POST, "/v1/projects", ["name": "Elsewhere"], token: bToken)
         let target = try XCTUnwrap(other.body?["id"] as? String)
         let found = try await TodoTask.find(UUID(uuidString: f.taskID), on: f.app.app.db)
-        let moved = try await f.app.json(.PATCH, "/v1/tasks/\(f.taskID)",
-            ["version": try XCTUnwrap(found).version, "projectID": target], token: bToken)
+        let cardVersion = try XCTUnwrap(found).version
+        let body: [String: Any] = ["version": cardVersion, "projectID": target]
+        let moved = try await f.app.json(.PATCH, "/v1/tasks/\(f.taskID)", body, token: bToken)
         XCTAssertEqual(moved.status, .ok, "\(moved.body ?? [:])")
         let stored = try await AgentRun.find(UUID(uuidString: run), on: f.app.app.db)
         let generation = try XCTUnwrap(stored).generation

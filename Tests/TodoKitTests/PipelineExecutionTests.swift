@@ -622,14 +622,18 @@ final class PipelineExecutionTests: XCTestCase {
 
     private func move(_ e: Env, _ task: String, to project: String) async throws -> Reply {
         let stored = try await TodoTask.find(UUID(uuidString: task), on: e.db)
-        return try await req(e, .PATCH, "/v1/tasks/\(task)", ["version": try XCTUnwrap(stored).version, "projectID": project])
+        let version = try XCTUnwrap(stored).version
+        let body: [String: Any] = ["version": version, "projectID": project]
+        return try await req(e, .PATCH, "/v1/tasks/\(task)", body)
     }
 
     private func manualJob(_ e: Env, _ task: String) async throws -> String {
         let stored = try await TodoTask.find(UUID(uuidString: task), on: e.db)
         let id = UUID().uuidString
-        expect(try await req(e, .POST, "/v1/agents/jobs", ["id": id, "taskID": task, "bindingID": e.bindingID,
-            "taskRevision": try XCTUnwrap(stored).version, "mode": "implement", "scope": "Manual"]), .ok)
+        let version = try XCTUnwrap(stored).version
+        let body: [String: Any] = ["id": id, "taskID": task, "bindingID": e.bindingID, "taskRevision": version,
+            "mode": "implement", "scope": "Manual"]
+        expect(try await req(e, .POST, "/v1/agents/jobs", body), .ok)
         return id
     }
 
@@ -678,8 +682,9 @@ final class PipelineExecutionTests: XCTestCase {
             expect(try await req(e, .PUT, "/v1/tasks/\(child)/structure", ["parentTaskID": parent]), .ok)
             _ = try await manualJob(e, child)
             let stored = try await TodoTask.find(UUID(uuidString: parent), on: e.db)
-            expect(try await req(e, .PATCH, "/v1/tasks/\(parent)", ["version": try XCTUnwrap(stored).version, "projectID": other,
-                "withSubtasks": true]), .conflict, "agent_work_open")
+            let version = try XCTUnwrap(stored).version
+            let body: [String: Any] = ["version": version, "projectID": other, "withSubtasks": true]
+            expect(try await req(e, .PATCH, "/v1/tasks/\(parent)", body), .conflict, "agent_work_open")
             let unchanged = try await TodoTask.find(UUID(uuidString: parent), on: e.db)
             XCTAssertEqual(unchanged?.projectID.uuidString, e.pid)
         }
@@ -694,8 +699,9 @@ final class PipelineExecutionTests: XCTestCase {
             expect(try await req(e, .PUT, "/v1/tasks/\(child)/structure", ["parentTaskID": parent]), .ok)
             for id in [parent, child] { expect(try await putPlan(e, id, "Plan"), .ok) }
             let stored = try await TodoTask.find(UUID(uuidString: parent), on: e.db)
-            expect(try await req(e, .PATCH, "/v1/tasks/\(parent)", ["version": try XCTUnwrap(stored).version, "projectID": other,
-                "withSubtasks": true]), .ok)
+            let version = try XCTUnwrap(stored).version
+            let body: [String: Any] = ["version": version, "projectID": other, "withSubtasks": true]
+            expect(try await req(e, .PATCH, "/v1/tasks/\(parent)", body), .ok)
             for id in [parent, child] {
                 let card = try XCTUnwrap(UUID(uuidString: id))
                 let plan = try await TaskPlan.query(on: e.db).filter(\.$taskID == card).first()
@@ -708,9 +714,11 @@ final class PipelineExecutionTests: XCTestCase {
             // A target without an approval step keeps an approved plan.
             expect(try await decide(e, parent), .ok)
             let back = try await TodoTask.find(UUID(uuidString: parent), on: e.db)
-            expect(try await req(e, .PATCH, "/v1/tasks/\(parent)", ["version": try XCTUnwrap(back).version, "projectID": e.pid,
-                "withSubtasks": true]), .ok)
-            let kept = try await TaskPlan.query(on: e.db).filter(\.$taskID == XCTUnwrap(UUID(uuidString: parent))).first()
+            let backVersion = try XCTUnwrap(back).version
+            let backBody: [String: Any] = ["version": backVersion, "projectID": e.pid, "withSubtasks": true]
+            expect(try await req(e, .PATCH, "/v1/tasks/\(parent)", backBody), .ok)
+            let parentID = try XCTUnwrap(UUID(uuidString: parent))
+            let kept = try await TaskPlan.query(on: e.db).filter(\.$taskID == parentID).first()
             XCTAssertEqual(kept?.state, "approved")
         }
     }

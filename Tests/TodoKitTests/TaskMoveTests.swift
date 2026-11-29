@@ -89,7 +89,9 @@ final class TaskMoveTests: XCTestCase {
         try await PlanningDependency(aID, outsideID).save(on: w.t.app.db)
         try await PlanningDependency(outsideID, topID).save(on: w.t.app.db)
         try await TaskExternalKey(taskID: aID, projectID: try XCTUnwrap(UUID(uuidString: w.source)), externalKey: "p/a").save(on: w.t.app.db)
-        let done = try await w.t.json(.PATCH, "/v1/tasks/\(b)", ["version": try await row(w, b).version, "status": "done"], token: w.owner.token)
+        let open = try await row(w, b).version
+        let finish: [String: Any] = ["version": open, "status": "done"]
+        let done = try await w.t.json(.PATCH, "/v1/tasks/\(b)", finish, token: w.owner.token)
         XCTAssertEqual(done.status, .ok)
         let before = try await row(w, a).version
 
