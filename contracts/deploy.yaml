@@ -79,6 +79,8 @@ info:
     geliefert und nur in `findings` genannt (reason secret_name, blocked_path, secret_content, excluded, too_large, unreadable, unverified);
     Namen, Sperr- und Ausschlusspfade werden nicht einmal heruntergeladen. Das Ergebnis ist durch `maxBytes` begrenzt (REST 4 MB,
     MCP 256 kB, höchstens 16 MB; eine Datei geht immer durch), `remaining` nennt die Repo-Pfade für den nächsten Aufruf (`paths`).
+    Aus GitHub gelesen (1.6.0) gilt zusätzlich je Antwort: höchstens 500 Dateien und 64 MB Dateien aus dem Repository (sie werden
+    für die Zeilenenden geladen); der Rest steht in remaining.
     Restrisiko: Der Inhaltsschutz ist eine Heuristik (Zuweisungen in einer Zeile, Konfigurationsdateien bis 2 MiB; Werte über mehrere
     Zeilen, ungewöhnliche Schlüsselnamen in Dateien ohne Konfigurationsnamen werden nicht erkannt). Gehalten wird eher zu viel als zu wenig.
     Symlinks: SFTP listet und liest sie nicht; FTP/FTPS listen sie wie Dateien, deshalb wird vor dem Lesen jedes Verzeichnis auf dem
@@ -429,7 +431,8 @@ components:
         targetName: {type: string}
         kind: {type: string, enum: [upload, rollback]}
         state: {type: string, enum: [planned, requested, rejected, expired, running, succeeded, failed]}
-        ref: {type: string}
+        ref: {type: string, description: 'aus GitHub: Commit-ID; mit files: freie Angabe des Aufrufers, ungeprüft'}
+        source: {$ref: '#/components/schemas/DeploySource', description: 'nur wenn der Server die Dateien selbst aus GitHub gelesen hat (1.6.0); die Oberfläche zeigt Repository, Branch und Commit und warnt außerhalb des Standard-Branches'}
         note: {type: string}
         sourcePlanID: {type: string, format: uuid, description: beim Rückweg der Lauf, den er zurücknimmt}
         taskIDs: {type: array, items: {type: string, format: uuid}}
@@ -595,7 +598,7 @@ components:
       required: [path, size, sha256]
       properties:
         path: {type: string, maxLength: 1024}
-        size: {type: integer, minimum: 0}
+        size: {type: integer, minimum: 0, maximum: 1125899906842624}
         sha256: {type: string, pattern: '^[0-9a-fA-F]{64}$'}
         eol: {type: string, enum: [lf, crlf, keep], description: 'nur Holen: Zeilenenden der Datei im Repo (Vorgabe lf); beim Abgleich ignoriert'}
     DeploySource:

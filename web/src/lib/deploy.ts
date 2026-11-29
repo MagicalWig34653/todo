@@ -312,6 +312,8 @@ export interface DeployPlan {
 	sourcePlanID?: string;
 	/** `planned` | `requested` | `rejected` | `expired` | `running` | `succeeded` | `failed` */
 	state: string;
+	/** Set when the server read the files from GitHub. */
+	source?: DeploySource | null;
 	ref?: string;
 	note?: string;
 	createdAt: string;
@@ -366,6 +368,18 @@ export function sourceText(source: DeploySource): string {
 	const commit = source.commit.slice(0, 7);
 	const byID = source.commit.startsWith(source.ref.toLowerCase());
 	return byID ? t('deploy.sync.source.commit', { repository: source.repository, commit }) : t('deploy.sync.source.branch', { repository: source.repository, ref: source.ref, commit });
+}
+
+/** Where the files of a plan come from, for the person who approves: read from GitHub by the server, or only claimed by the caller. */
+export function planSource(plan: Pick<DeployPlan, 'kind' | 'ref' | 'source'>): { text: string; warning: boolean } | null {
+	const { source, ref } = plan;
+	if (source) {
+		const values = { repository: source.repository, ref: source.ref, commit: source.commit.slice(0, 7) };
+		const byID = source.commit.startsWith(source.ref.toLowerCase());
+		return { text: byID ? t('deploy.plans.source.commit', values) : t('deploy.plans.source.branch', values), warning: !source.onDefaultBranch };
+	}
+	if (!ref) return null;
+	return { text: t(plan.kind === 'rollback' ? 'deploy.plans.ref' : 'deploy.plans.source.caller', { ref }), warning: false };
 }
 
 // ---- file tree of a compare result ------------------------------------------------------------------------------------

@@ -13,6 +13,9 @@ enum DeployPullLimits {
     static let defaultBytesMCP = 256 * 1024
     static let maxSelection = 5_000
     static let maxFindings = 500
+    /// Repo read from GitHub: per answer so many files and so many bytes of repository files (loaded to learn their line endings).
+    static let maxGitHubFiles = 500
+    static let maxGitHubBytes = 64 * 1024 * 1024
 }
 
 struct DeployPullRequest: Decodable {
@@ -198,12 +201,16 @@ extension DeployService {
 
         // 2. Within the budget: too large files are named, the rest of the list waits for the next call.
         var accepted: [Candidate] = []
-        var used = 0, stopped = false
+        var used = 0, repoBytes = 0, stopped = false
         for c in pending {
             if c.size > DeployPullLimits.maxFile { finding(c.repoPath, c.serverPath, "too_large", withheld: false); continue }
             if stopped { out.remainingTotal += 1; if out.remaining.count < DeployPullLimits.maxSelection { out.remaining.append(c.repoPath) }; continue }
-            if !accepted.isEmpty, used + c.size > maxBytes { stopped = true; out.remainingTotal += 1; out.remaining.append(c.repoPath); continue }
+            // The repository file is downloaded too when its line endings have to be learned from GitHub.
+            let fromRepo = repoEOL == nil ? 0 : c.entry.map { $0.size <= DeployPullLimits.maxFile ? $0.size : 0 } ?? 0
+            let full = repoEOL != nil && (accepted.count >= DeployPullLimits.maxGitHubFiles || repoBytes + fromRepo > DeployPullLimits.maxGitHubBytes)
+            if !accepted.isEmpty, used + c.size > maxBytes || full { stopped = true; out.remainingTotal += 1; out.remaining.append(c.repoPath); continue }
             used += c.size
+            repoBytes += fromRepo
             accepted.append(c)
         }
         let missing = accepted.map(\.serverPath).filter { contents[$0] == nil }

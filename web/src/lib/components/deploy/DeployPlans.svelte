@@ -2,12 +2,13 @@
 	import { untrack } from 'svelte';
 	import { api } from '#lib/api.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
-	import { canApprove, deployErrorText, hasOpenRollback, isDecidable, isOpenPlan, sortPlans, stageLabel, type DeployPlan, type DeployTarget } from '#lib/deploy.js';
+	import { canApprove, deployErrorText, hasOpenRollback, isDecidable, isOpenPlan, planSource, sortPlans, stageLabel, type DeployPlan, type DeployTarget } from '#lib/deploy.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import Lock from '@lucide/svelte/icons/lock';
+	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 
 	/**
 	 * Upload plans of one deploy target (card 354ADE12, ADR 0044): a person sees what would change, approves (and with a locked plan
@@ -98,8 +99,14 @@
 					<p class="text-muted-foreground text-xs [overflow-wrap:anywhere]">
 						{plan.requestedBy ? t('deploy.plans.requestedBy', { name: plan.requestedBy }) : t('deploy.plans.createdBy', { name: plan.createdBy ?? '?' })}
 						{#if plan.decidedBy} · {t('deploy.plans.decidedBy', { name: plan.decidedBy })}{/if}
-						{#if plan.ref} · {t('deploy.plans.ref', { ref: plan.ref })}{/if}
 					</p>
+					{#if planSource(plan)}
+						{@const origin = planSource(plan)!}
+						<p class="text-muted-foreground text-xs [overflow-wrap:anywhere]" data-testid="deploy-plan-source">{origin.text}</p>
+						{#if origin.warning && isOpenPlan(plan)}
+							<p class="text-warning flex items-center gap-2 text-xs font-medium" data-testid="deploy-plan-branch-warning"><TriangleAlert class="size-4 shrink-0" aria-hidden="true" />{t('deploy.plans.source.notDefault', { branch: plan.source!.defaultBranch })}</p>
+						{/if}
+					{/if}
 					{#if plan.note}<p class="[overflow-wrap:anywhere]" data-testid="deploy-plan-note">{plan.note}</p>{/if}
 					<p data-testid="deploy-plan-counts">{t('deploy.plans.counts', { upload: plan.summary.upload, delete: plan.summary.delete, unchanged: plan.summary.unchanged })}</p>
 					{#if plan.summary.serverOnly > 0}<p class="text-muted-foreground text-xs">{t('deploy.plans.serverOnly', { n: plan.summary.serverOnly })}</p>{/if}

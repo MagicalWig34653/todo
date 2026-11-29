@@ -387,7 +387,8 @@ struct DeployService: Sendable {
         let hex = Set("0123456789abcdef")
         for f in files {
             let sha = f.sha256.lowercased()
-            guard DeployPath.isSafeRelative(f.path, allowEmpty: false), f.size >= 0, sha.count == 64, sha.allSatisfy({ hex.contains($0) }),
+            // The upper bound keeps every sum and factor of sizes below within Int.
+            guard DeployPath.isSafeRelative(f.path, allowEmpty: false), f.size >= 0, f.size <= DeployLimits.maxFileSize, sha.count == 64, sha.allSatisfy({ hex.contains($0) }),
                   out[f.path] == nil, f.eol.map({ ["lf", "crlf", "keep"].contains($0) }) ?? true else { throw Abort(.badRequest, reason: "deploy_manifest_invalid") }
             out[f.path] = DeployManifestEntry(path: f.path, size: f.size, sha256: sha, eol: f.eol)
         }

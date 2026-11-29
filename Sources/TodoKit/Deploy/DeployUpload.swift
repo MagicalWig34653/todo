@@ -74,6 +74,8 @@ struct DeployPlanDTO: Content {
     let written: [String]
     let code: String?
     let canRollback: Bool
+    /// Where the files come from, when the server read them from GitHub itself.
+    let source: DeploySourceDTO?
 }
 
 struct DeployPlansResponse: Content { let items: [DeployPlanDTO] }
@@ -184,7 +186,7 @@ struct DeployUploadService: Sendable {
             findings: Array(data.findings.prefix(DeployUploadLimits.maxListed)),
             blocked: !data.blockers.isEmpty, overridable: !data.blockers.isEmpty && data.blockers.allSatisfy(\.overridable),
             written: data.written, code: p.code,
-            canRollback: p.wrote && ["succeeded", "failed"].contains(p.state) && p.runNumber == latest)
+            canRollback: p.wrote && ["succeeded", "failed"].contains(p.state) && p.runNumber == latest, source: data.github)
     }
 
     func get(_ id: UUID) async throws -> DeployPlanDTO {
@@ -262,8 +264,10 @@ struct DeployUploadService: Sendable {
 
     private static func requireFits(_ items: [DeployPlanItem]) throws {
         let uploads = items.filter { $0.action == "upload" }
+        // Every size is checked on its own before the sum: a server may name any size.
         guard items.count <= DeployUploadLimits.maxFiles, uploads.allSatisfy({ ($0.newSize ?? 0) <= DeployUploadLimits.maxFile }),
               uploads.reduce(0, { $0 + ($1.newSize ?? 0) }) <= DeployUploadLimits.maxContent,
+              items.allSatisfy({ ($0.baseSize ?? 0) <= DeployUploadLimits.maxBackup }),
               items.reduce(0, { $0 + ($1.baseSize ?? 0) }) <= DeployUploadLimits.maxBackup else {
             throw Abort(.badRequest, reason: "deploy_plan_too_large")
         }
@@ -280,12 +284,14 @@ struct DeployUploadService: Sendable {
     }
 
     private func store(_ t: DeployTarget, kind: String, outcome: DeployPlanOutcome, contents: [Int: Data], baseRun: Int,
-                       source: UUID? = nil, ref: String? = nil, note: String? = nil, taskIDs: [UUID] = []) async throws -> DeployPlan {
+                       source: UUID? = nil, ref: String? = nil, note: String? = nil, taskIDs: [UUID] = [],
+                       github: DeploySourceDTO? = nil) async throws -> DeployPlan {
         var summary = outcome.summary
         summary.blocked = outcome.blockers.count
         let data = DeployPlanData(items: outcome.items, blockers: outcome.blockers, findings: Array(outcome.findings.prefix(DeployUploadLimits.maxListed)),
                                   summary: summary, observed: outcome.observed, manifest: outcome.manifest,
-                                  targetDigest: Self.targetDigest(t), endpointDigest: Self.endpointDigest(t), baseRun: baseRun, taskIDs: taskIDs)
+                                  targetDigest: Self.targetDigest(t), endpointDigest: Self.endpointDigest(t), baseRun: baseRun, taskIDs: taskIDs,
+                                  github: github)
         let p = DeployPlan()
         p.id = UUID(); p.targetID = try t.requireID(); p.kind = kind; p.state = "planned"; p.sourcePlanID = source; p.ref = ref; p.note = note
         try p.setData(data)
@@ -387,7 +393,7 @@ struct DeployUploadService: Sendable {
             out.summary.upload = kept.count
             out.summary.skipped = out.findings.count
             let p = try await store(t, kind: "upload", outcome: out, contents: contents, baseRun: baseRun, ref: source?.info.commit ?? ref,
-                                    note: note, taskIDs: taskIDs)
+                                    note: note, taskIDs: taskIDs, github: source?.info)
             return DeployPlanResult(ok: true, code: nil, missing: nil, plan: try await dto(p, target: t))
         } catch let e as GitHubError {
             targets.logGitHub(t, e)
@@ -458,7 +464,8 @@ struct DeployUploadService: Sendable {
                 try await app.deployTransport.read(conn, paths: $0) }.states
             var (out, backups) = DeployPlanner.rollback(source: sourceData.items, written: Set(sourceData.written), known: known, previous: previous, states: states)
             // The same bound as for an upload on what the run has to back up (the restored content itself comes from a backup).
-            guard out.items.reduce(0, { $0 + ($1.baseSize ?? 0) }) <= DeployUploadLimits.maxBackup else { throw Abort(.badRequest, reason: "deploy_plan_too_large") }
+            guard out.items.allSatisfy({ ($0.baseSize ?? 0) <= DeployUploadLimits.maxBackup }),
+                  out.items.reduce(0, { $0 + ($1.baseSize ?? 0) }) <= DeployUploadLimits.maxBackup else { throw Abort(.badRequest, reason: "deploy_plan_too_large") }
             try await addLinkBlockers(&out, conn)
             var contents: [Int: Data] = [:]
             let store = try blobs()

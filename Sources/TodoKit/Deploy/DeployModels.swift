@@ -21,6 +21,8 @@ enum DeployLimits {
     static let maxRepoPath = 1024
     /// Text files up to this size are compared without line ending differences (CRLF on the server, LF in the repo).
     static let textCompareBytes = 2 * 1024 * 1024
+    /// Largest size a manifest may name (1 PiB).
+    static let maxFileSize = 1 << 50
     /// Per compare run: files above this size are not downloaded (status `unverified`), and the run stops reading at the total.
     static let maxReadFile = 64 * 1024 * 1024
     static let maxReadTotal = 256 * 1024 * 1024

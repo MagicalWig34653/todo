@@ -83,6 +83,8 @@ struct DeployPlanData: Codable, Sendable {
     var baseRun: Int
     var taskIDs: [UUID]
     var written: [String] = []
+    /// The repository state the server read from GitHub; `nil` when the caller sent the files (and for ways back).
+    var github: DeploySourceDTO? = nil
 }
 
 struct DeployStoredManifest: Codable, Sendable { let endpoint: String; let files: [String: DeployManifestState] }
