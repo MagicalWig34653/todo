@@ -39,6 +39,12 @@ an und öffnet PRs“). Aufbauend auf ADR 0041 (Holen). Einrichtung: `docs/GITHU
    - höchstens 500 Dateien, davon 50 Binärdateien je Lauf (`remaining`).
 8. `pull` bleibt unverändert; `deploy-pull-apply.py` bleibt der Weg ohne App.
 
+**Nachtrag 29./30.11.2026 (Karte A291CAB7):** Ohne `files` bildet der Server das Manifest jetzt selbst aus dem Repository (ADR 0041,
+Nachtrag). `baseCommit` ist dann optional (Vorgabe Spitze des Standard-Branches) und muss weiter auf dem Standard-Branch liegen; der
+Satz in Entscheidung 2 „bleibt offen“ ist damit erledigt. Fürs Lesen gibt es einen eigenen Token mit nur `contents: read`
+(Entscheidung 6 gilt für den Schreibweg). Die App braucht keine neuen Rechte. Entscheidung 5 und die Prüfungen je Nutzung gelten auch
+fürs Lesen: ein Projekt liest nur zugeordnete Repositorys.
+
 ## Nachtrag 28.11.2026 (Karte E51E8B8C): eine Betreiber-App, Installation je Nutzer
 
 Auslöser (Lino 28.11.): „Es soll nicht jeder gezwungen sein, eine GitHub-App anzulegen. Ich dachte, das mache ich als Betreiber?“

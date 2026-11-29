@@ -47,8 +47,8 @@ GitHub und keine neuen Zugangsdaten**; er ändert auf dem Zielserver nichts.
 
 ## Nicht Teil von 2a (offen)
 
-- Täglicher Abgleich und die Karte „Server-Änderungen <Ziel> <Datum>“ mit Qualifizierung (8.6); dafür braucht der Server den Repo-Stand
-  ohne Agent.
+- Täglicher Abgleich und die Karte „Server-Änderungen <Ziel> <Datum>“ mit Qualifizierung (8.6). Den Repo-Stand ohne Agent liest der
+  Server seit dem Nachtrag unten; der Zeitplan und die Karte fehlen noch.
 - **Entscheidung Lino (27.11.2026 23:36, Frage 845A8C49):** Der Server bekommt später **Schreibzugriff über eine GitHub-App**, die
   Branches `server/*` anlegt und PRs öffnet. Rechte minimal: nur Branches `server/*`, kein Schreibrecht auf `main`, lesen für das Manifest.
   Die App und ihre Schlüssel legt Lino an; bis dahin wurde nichts gebaut und nichts hinterlegt. 2a bleibt lesend (Dateien und Manifest);
@@ -59,6 +59,44 @@ GitHub und keine neuen Zugangsdaten**; er ändert auf dem Zielserver nichts.
 - GitHub-Konto der Person als Commit-Autor (8.10).
 - PWA-Knopf „Holen“ und Diff je Datei (Sync-Ansicht).
 - Hochladen (Phase 3).
+
+## Nachtrag 29./30.11.2026 (Karte A291CAB7): Abgleich gegen GitHub statt gegen einen lokalen Ordner
+
+Auslöser (Lino 29.11.): „Beim Todolino Deploy Abgleich soll das gegen Github laufen. Nicht gegen einen lokalen Ordner.“
+Entscheidung 2 oben („Repo-Seite = Manifest vom Aufrufer“) ist nur noch der Ausweichweg. Vertrag: `deploy.yaml` 1.6.0,
+`oauth-mcp.yaml` 1.23.0, Handbuch 1.62.0.
+
+1. **Der Server bildet das Manifest selbst.** Ohne `files` lesen Abgleich, Holen, Pull Request und Upload-Plan das Repository über die
+   GitHub-App (ADR 0042), mit einem Token nur für dieses Repository und `contents: read`. Es gelten dieselben Zuordnungen und Prüfungen
+   bei jedem Zugriff. Zuordnung (`mappings`) und Ausschlüsse des Ziels wirken wie beim Manifest vom Aufrufer.
+   `GET /v1/deploy-targets/{id}/github` nennt Repositorys und Branches zur Auswahl (Person, `edit`).
+2. **Welcher Stand.** Branch oder Commit-ID (voll oder ab 7 Zeichen), Vorgabe Standard-Branch. Die Antwort nennt `source` (Repository,
+   Wahl, Commit); Holen, Pull Request und Upload-Plan nehmen genau diesen Commit als Basis. Eine Commit-ID zählt nur, wenn sie auf dem
+   Standard-Branch, an der Spitze eines Branches oder in einem der ersten 30 weiteren Branches liegt (`deploy_github_commit_foreign`),
+   weil GitHub auch Commits beantwortet, die nur ein Fork hat.
+3. **Vergleich über die Blob-IDs von git.** Für den Abgleich wird kein Dateiinhalt von GitHub geladen. Roh, mit LF und mit CRLF
+   gleich zählt als gleich; Holen und Pull Request behalten bei geänderten Dateien die Zeilenenden des Repositorys. Nur Dateien mit
+   Modus 100644/100755; mehr als 50 000 oder eine abgeschnittene Liste ergeben `deploy_github_repository_too_large`.
+4. **Reihenfolge und Fehler.** Erst GitHub, dann der Zielserver: ist der Stand nicht lesbar, wird der Server nicht angesprochen.
+   Ablehnungen sind feste Codes (200 mit `ok=false`), die PWA und App in Worten zeigen (App nicht eingerichtet, Repository nicht
+   zugeordnet, Branch fehlt, …). `files` zusammen mit `ref`, `baseCommit` bzw. `repository` ist `deploy_source_ambiguous`.
+5. **Ordnerwahl entfernt, Manifest bleibt in REST und MCP.** PWA und Swift-App fragen nicht mehr nach einem Ordner. Gründe: Lino hat den
+   Abgleich gegen GitHub verlangt; ein zweiter Weg in der Oberfläche vergliche still einen anderen Stand (ungespeichert, veraltet,
+   falscher Ordner) und ginge nur in manchen Browsern; ohne App sagt die Oberfläche jetzt, was fehlt. `files` bleibt in REST und MCP
+   für Instanzen ohne GitHub-App und für Agenten, die einen Stand prüfen, den es nur lokal gibt (auch `deploy-pull-apply.py`).
+   Nachteil: auf einer Instanz ohne GitHub-App gibt es in der Oberfläche keinen Abgleich mehr.
+
+### Grenzen des Nachtrags
+
+- `.gitattributes` (`eol`) und Git LFS werden nicht angewandt: es zählen die gespeicherten Bytes (LFS-Dateien erscheinen als geändert,
+  ein Upload brächte den Zeiger). Symlinks und Submodule fehlen im Manifest.
+- Mit der Zuordnung eines Repositorys können alle mit Upload-Rechten am Projekt dessen Dateien auf den Zielserver bringen (wie bei den
+  Pull-Request-Rechten so gewollt; Freigabe und Geheimnis-Prüfung von ADR 0044 gelten weiter).
+- Die Branch-Liste hat höchstens 100 Einträge (`more`); ein anderer Branch lässt sich eintippen. Eine Commit-ID, die nur tief in einem
+  31. oder späteren Branch liegt, wird abgelehnt.
+- Nur gegen nachgestellte GitHub-APIs über echten Git-Repositorys geprüft, nie gegen github.com.
+- Tests: `DeployGitHubSourceTests`, E2E `scripts/deploy-e2e.sh` (GitHub-Teil), `scripts/deploy-pwa-e2e.sh`,
+  `web/tests/deploy.test.ts`; Apple-Repository `DeployCompareTests` und `scripts/deploy-ui-e2e.sh`.
 
 ## Folgen
 

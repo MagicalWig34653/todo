@@ -13,7 +13,9 @@ Bis Phase 2 liest Todolino die Zielserver nur. Phase 3 schreibt zum ersten Mal, 
    `manage` (`POST /v1/deploy-plans/{id}/approve`), und nur nach einem Antrag. MCP hat `plan_deploy`, `request_deploy`, `get_deploy`,
    `plan_deploy_rollback`, aber kein Werkzeug, das freigibt oder hochlädt. Nur `stage = test` (geprüft beim Planen, beim Rückweg und
    unter der Sperre bei der Freigabe). Produktion ist Phase 4.
-2. **Inhalte beim Planen.** Der Aufrufer sendet das Manifest und den Inhalt der Dateien, die der Plan hochlädt; Größe und SHA-256
+2. **Inhalte beim Planen** (Nachtrag 30.11.2026, Karte A291CAB7: ohne `files` holt der Server Manifest und die hochzuladenden
+   Dateien selbst aus GitHub, `ref` des Plans ist dann die Commit-ID, Grenzen werden vorher an den Größen geprüft; ADR 0041,
+   Nachtrag). Der Aufrufer sendet das Manifest und den Inhalt der Dateien, die der Plan hochlädt; Größe und SHA-256
    müssen passen. Inhalte und Sicherungen liegen verschlüsselt in der Datenbank (AES-256-GCM mit `SETTINGS_ENCRYPTION_KEY`, Zusatzdaten
    Plan, Rolle, Position, Serverpfad; Blöcke zu 1 MB). Inhalte werden nach Lauf, Ablehnung oder Ablauf gelöscht.
 3. **Was nie hochgeht:** ausgeschlossene Dateien, Namen wie Geheimnisse, `.git`/`.github`, temporäre Namen und Dateien, deren Inhalt wie
