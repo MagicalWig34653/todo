@@ -56,6 +56,17 @@ describe('deploy form', () => {
 		expect(endpointLabel({ ...target, host: '::1', basePath: '' })).toBe('deploy@[::1]:22');
 	});
 
+	it('says who can release an internal target and what stays locked', () => {
+		const notAllowed = deployErrorText(new ApiError(400, 'deploy_target_not_allowed'));
+		expect(notAllowed).toContain('Server-Administrator');
+		expect(notAllowed).toContain('Einstellungen → Verwaltung → Sicherheit & interne Ziele');
+		expect(notAllowed).toContain('Interne Deploy-Ziele');
+		expect(notAllowed).toContain('neu speichern');
+		const blocked = deployErrorText('deploy_target_blocked');
+		expect(blocked).toContain('immer gesperrt');
+		expect(blocked).not.toBe(notAllowed);
+	});
+
 	it('maps reason codes to fixed texts, unknown ones to a generic text', () => {
 		expect(deployErrorText(new ApiError(400, 'deploy_credentials_required'))).toContain('neu eingeben');
 		expect(deployErrorText('deploy_host_key_mismatch')).toContain('anderen Host-Schlüssel');

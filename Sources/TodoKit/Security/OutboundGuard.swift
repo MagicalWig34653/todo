@@ -84,6 +84,11 @@ enum OutboundGuard {
         return allowed
     }
 
+    /// All addresses of `host` as numeric text, unfiltered; empty when it does not resolve.
+    static func addresses(host: String, port: Int) async -> [String] {
+        await Task.detached { lookup(host, port: port) }.value.compactMap(\.ipAddress)
+    }
+
     /// Blocking `getaddrinfo` (A and AAAA), numeric results only.
     private static func lookup(_ host: String, port: Int) -> [SocketAddress] {
         var hints = addrinfo()

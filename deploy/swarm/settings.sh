@@ -262,6 +262,8 @@ validate_text() { # KEY WERT REGEL; Rückgabe 0 = gültig, sonst V_ERR
     mailbox) mailbox_ok "$val" || { V_ERR="gültige E-Mail-Adresse erwartet"; return 1; } ;;
     appleid) [[ $val =~ ^[A-Z0-9]{10}$ ]] || { V_ERR="genau 10 Zeichen A-Z und 0-9"; return 1; } ;;
     list) [[ $val =~ ^[A-Za-z0-9._-]+([[:space:]]*,[[:space:]]*[A-Za-z0-9._-]+)*$ ]] || { V_ERR="kommagetrennte Liste ohne leere Einträge (Buchstaben, Ziffern, . _ -)"; return 1; } ;;
+    netlist) [[ $val =~ ^([A-Za-z0-9._-]+|[0-9A-Fa-f.:]+(/[0-9]{1,3})?)([[:space:]]*,[[:space:]]*([A-Za-z0-9._-]+|[0-9A-Fa-f.:]+(/[0-9]{1,3})?))*$ ]] \
+               || { V_ERR="kommagetrennte Liste aus Hostnamen, IP-Adressen und Netzen (CIDR), ohne leere Einträge"; return 1; } ;;
     httpurl) [[ $val =~ ^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[^[:space:]?#@]*)?$ ]] || { V_ERR="http(s)-Adresse ohne Zugangsdaten, Query und Fragment"; return 1; } ;;
     origin) [[ $val =~ ^https://[a-z0-9][a-z0-9.-]*(:[0-9]{1,5})?$ || $val =~ ^http://localhost(:[0-9]{1,5})?$ ]] \
               || { V_ERR="https://host[:port] in Kleinbuchstaben, ohne Pfad (http nur für localhost)"; return 1; } ;;

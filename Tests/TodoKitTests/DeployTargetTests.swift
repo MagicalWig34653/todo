@@ -61,7 +61,8 @@ final class DeployTargetTests: XCTestCase {
         WebhookFixture.installRuntime(o.test.app, key: key)
         o.test.app.deployTransport = transport
         o.test.app.deployAllowPrivateHosts = allowPrivate
-        o.test.app.webhookResolver = FixedWebhookResolver()
+        o.test.app.deployResolver = DeployPrivateTargetTests.FixedDeployResolver([:], fallback: ["203.0.113.10"])
+        o.test.app.deployOwnAddresses = { [] }
         o.test.app.logger = Logger(label: "deploy-test") { _ in CaptureLogHandler(capture: capture) }
         let f = Fixture(o: o, transport: transport, capture: capture)
         do { try await run(f) } catch { await o.test.shutdown(); throw error }
@@ -136,9 +137,9 @@ final class DeployTargetTests: XCTestCase {
             try await rejected(["host": "bad host"], "deploy_host_invalid")
             try await rejected(["password": NSNull()], "deploy_credentials_required")
             try await rejected(["protocol": "ftps", "tlsCertificate": "not a pem"], "deploy_certificate_invalid")
-            // Private and loopback targets are refused unless the server allows them (DEPLOY_ALLOW_PRIVATE_HOSTS).
+            // Loopback is always refused, private addresses unless an administrator released them (DeployPrivateTargetTests).
             try await rejected(["host": "127.0.0.1"], "deploy_target_blocked")
-            try await rejected(["host": "10.1.2.3"], "deploy_target_blocked")
+            try await rejected(["host": "10.1.2.3"], "deploy_target_not_allowed")
             // Unknown project: 404 as everywhere.
             let unknown = try await f.test.json(.POST, "/v1/projects/\(UUID().uuidString)/deploy-targets",
                                                 ["name": "x", "stage": "test", "protocol": "sftp", "host": "a.example.com", "basePath": "", "username": "u", "password": "p"],

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Todolino OAuth und MCP
-  version: 1.21.0
+  version: 1.22.0
   description: >-
     OAuth-Consent als JSON-API. Keine Browser-Consent-Seite vorhanden.
     MCP Streamable HTTP mit Initialize-Profil bis 2025-11-25; keine vollständige
@@ -67,6 +67,8 @@ info:
     1.21.0 (Karte B48A82D3, additiv, Handbuch 1.60.0): update_task mit projectID wird mit agent_work_open abgelehnt, solange die Karte
     einen offenen Runner-Auftrag, einen unbestätigten Lauf oder eine aktive Pipeline-Ausführung hat. Verlangt das Zielprojekt eine
     Planfreigabe, wartet ein freigegebener Plan nach dem Verschieben erneut. Keine neuen Scopes.
+    1.22.0 (Karte 209CC3F7, additiv, Handbuch 1.61.0, contracts/deploy.yaml 1.5.0): neuer Fehlercode deploy_target_not_allowed der
+    Deploy-Werkzeuge (interne Adresse nicht freigegeben oder Konto ohne Administratorrecht). Kein neues Werkzeug, keine neuen Scopes.
 servers:
   - url: http://localhost:28080
 paths:

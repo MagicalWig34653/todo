@@ -15,10 +15,11 @@ final class DeployPrivateTargetTests: XCTestCase {
     final class FixedDeployResolver: DeployHostResolver, @unchecked Sendable {
         private let lock = NSLock()
         private var map: [String: [String]]
-        init(_ map: [String: [String]]) { self.map = map }
+        private let fallback: [String]?
+        init(_ map: [String: [String]], fallback: [String]? = nil) { self.map = map; self.fallback = fallback }
         func set(_ host: String, _ addresses: [String]) { lock.withLock { map[host] = addresses } }
         func addresses(host: String, port: Int) async throws -> [String] {
-            guard let found = lock.withLock({ map[host] }) else { throw OutboundUnresolvable() }
+            guard let found = lock.withLock({ map[host] }) ?? fallback else { throw OutboundUnresolvable() }
             return found
         }
     }
@@ -179,7 +180,7 @@ final class DeployPrivateTargetTests: XCTestCase {
         let bad: [String: [String]] = [
             "loop.example.org": ["127.0.0.1"], "loop6.example.org": ["::1"], "meta.example.org": ["169.254.169.254"],
             "link6.example.org": ["fe80::1"], "aws6.example.org": ["fd00:ec2::254"], "zero.example.org": ["0.0.0.0"],
-            "mapped.example.org": ["::ffff:10.45.0.3"], "ali.example.org": ["100.100.100.200"],
+            "mapped.example.org": ["::ffff:10.45.0.3"], "ali.example.org": ["100.100.100.200"], "gcp6.example.org": ["fd20:ce::254"],
             "self.example.org": ["10.45.0.9"], "self6.example.org": ["fd12::9"], "localhost": ["127.0.0.1", "::1"],
         ]
         try await fixture(bad) { f in
@@ -188,7 +189,7 @@ final class DeployPrivateTargetTests: XCTestCase {
                                 + ",10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10,fc00::/7")
             for host in bad.keys.sorted() { try await f.expect(host, "deploy_target_blocked") }
             for literal in ["127.0.0.1", "127.9.9.9", "::1", "169.254.169.254", "169.254.1.1", "0.0.0.0", "10.45.0.9", "fd12::9",
-                            "fd00:ec2::254"] {
+                            "fd00:ec2::254", "fd20:ce::254"] {
                 try await f.expect(literal, "deploy_target_blocked")
             }
         }
@@ -198,7 +199,7 @@ final class DeployPrivateTargetTests: XCTestCase {
     func testTheDefaultOwnAddressesCoverTheInterfacesAndThePublicName() async throws {
         try await fixture(["localhost": ["10.45.0.77"]]) { f in
             f.app.deployOwnAddresses = nil
-            let own = await f.app.deployServerAddresses()
+            let own = try await f.app.deployServerAddresses()
             let interfaces = try System.enumerateDevices().compactMap { $0.address?.ipAddress }
             XCTAssertFalse(interfaces.isEmpty)
             for address in interfaces { XCTAssertTrue(own.contains(address), "\(address) missing in \(own)") }
@@ -288,6 +289,47 @@ final class DeployPrivateTargetTests: XCTestCase {
             let good = try await f.call(.POST, "/v1/deploy-targets/\(tls)/test", [:])
             XCTAssertEqual(good.body["ok"] as? Bool, true, "\(good.body)")
             XCTAssertEqual(f.transport.connections.last?.host, "tls.example.org")
+        }
+    }
+
+    // MARK: Whose configuration it is
+
+    /// A manager who is no administrator sets up a target (their credentials, their name) and waits for an administrator to use
+    /// it: an internal address needs a configuration that an administrator saved.
+    func testAnAdministratorDoesNotConnectInternallyForAnotherAccountsConfiguration() async throws {
+        try await fixture(["evil.example.org": ["10.45.0.3", "203.0.113.10"]]) { f in
+            try await f.release("10.45.0.0/24")
+            let guest = try await f.guest()
+            let grant = try await f.call(.PUT, "/v1/projects/\(f.projectID)/grants",
+                                         ["principalType": "person", "principalID": guest.id, "role": "manage"])
+            XCTAssertEqual(grant.status, .ok, "\(grant.body)")
+            let r = try await f.create("evil.example.org", proto: "ftp", session: guest.session)
+            XCTAssertEqual(r.status, .created, "\(r.body)")
+            let id = try XCTUnwrap(r.body["id"] as? String)
+            func adminTest() async throws -> Obj { try await f.call(.POST, "/v1/deploy-targets/\(id)/test", [:]).body }
+
+            // A public and an internal address under one name: only the public one is used.
+            _ = try await adminTest()
+            XCTAssertEqual(f.transport.connections.map(\.host), ["203.0.113.10"])
+            // Later the name points into the released network only.
+            f.resolver.set("evil.example.org", ["10.45.0.3"])
+            let refused = try await adminTest()
+            XCTAssertEqual(refused["code"] as? String, "deploy_target_not_allowed", "\(refused)")
+            XCTAssertEqual(f.transport.connections.count, 1, "no connection")
+            // An administrator who saves the target takes it over.
+            let saved = try await f.call(.PATCH, "/v1/deploy-targets/\(id)", ["name": "Geprüft"])
+            XCTAssertEqual(saved.status, .ok, "\(saved.body)")
+            let ok = try await adminTest()
+            XCTAssertEqual(ok["ok"] as? Bool, true, "\(ok)")
+            XCTAssertEqual(f.transport.connections.last?.host, "10.45.0.3")
+            // The other account changes it again while the name looks public.
+            f.resolver.set("evil.example.org", ["203.0.113.10"])
+            let changed = try await f.call(.PATCH, "/v1/deploy-targets/\(id)", ["basePath": "elsewhere"], session: guest.session)
+            XCTAssertEqual(changed.status, .ok, "\(changed.body)")
+            f.resolver.set("evil.example.org", ["10.45.0.3"])
+            let again = try await adminTest()
+            XCTAssertEqual(again["code"] as? String, "deploy_target_not_allowed", "\(again)")
+            XCTAssertEqual(f.transport.connections.count, 2, "no connection")
         }
     }
 

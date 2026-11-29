@@ -250,8 +250,8 @@ extension DeployService {
             return refused(e.code)
         } catch let e as DeployTransportError {
             return refused(e.code)
-        } catch let e as any AbortError where e.reason == "deploy_target_blocked" {
-            return refused("deploy_target_blocked")
+        } catch let e as any AbortError where DeployRefusal.codes.contains(e.reason) {
+            return refused(e.reason)
         }
     }
 

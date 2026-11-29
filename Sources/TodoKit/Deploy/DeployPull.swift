@@ -275,8 +275,8 @@ extension DeployService {
                                     findingsTotal: outcome.findings.count + outcome.droppedFindings, remaining: outcome.remaining, remainingTotal: outcome.remainingTotal)
         } catch let e as DeployTransportError {
             return .failure(failure(t, e.code, "pull"))
-        } catch let e as any AbortError where e.reason == "deploy_target_blocked" {
-            return .failure(failure(t, "deploy_target_blocked", "pull"))
+        } catch let e as any AbortError where DeployRefusal.codes.contains(e.reason) {
+            return .failure(failure(t, e.reason, "pull"))
         }
     }
 }

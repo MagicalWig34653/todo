@@ -33,8 +33,24 @@ if [ $# -eq 0 ]; then
 fi
 NAME="e2e-ci-$$"
 failed=""; advisory=""; ran=0
+SFTP="e2e-ci-sftp-$$"
 cleanup() { docker rm -f "$NAME" >/dev/null 2>&1 || true; }
-trap cleanup EXIT INT TERM
+cleanup_all() { cleanup; docker rm -f "$SFTP" >/dev/null 2>&1 || true; }
+trap cleanup_all EXIT INT TERM
+
+# deploy-private needs a real SFTP server on a private address: a second container on the same Docker network, no published port.
+start_private_sftp() {
+  docker rm -f "$SFTP" >/dev/null 2>&1 || true
+  docker run -d --name "$SFTP" atmoz/sftp:alpine "deploy:sftp-Geheim-41d9:1001::site" >/dev/null || return 1
+  i=0
+  until docker exec "$SFTP" sh -c 'test -d /home/deploy/site && pgrep sshd >/dev/null' 2>/dev/null; do
+    i=$((i + 1)); [ $i -gt 30 ] && return 1
+    sleep 1
+  done
+  docker exec "$SFTP" sh -c 'printf "hi\n" > /home/deploy/site/index.php && chown 1001 /home/deploy/site/index.php' || return 1
+  E2E_PRIVATE_SFTP_HOST="$(docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$SFTP")"
+  [ -n "$E2E_PRIVATE_SFTP_HOST" ] && export E2E_PRIVATE_SFTP_HOST
+}
 
 # The webhook spec saves an address, which needs the server's settings encryption key (ADR 0035). A throwaway key per run, only
 # in the container environment, never written anywhere.
@@ -58,6 +74,8 @@ for entry in "$@"; do
     ran=$((ran + 1))
     echo "=== $spec [$browser] ==="
     if ! start_backend; then failed="$failed $spec:$browser(start)"; continue; fi
+    unset E2E_PRIVATE_SFTP_HOST
+    if [ "$spec" = deploy-private ] && ! start_private_sftp; then failed="$failed $spec:$browser(sftp)"; continue; fi
     if ! (cd "$(dirname "$0")/../web" && E2E_BASE_URL="$ORIGIN" npx playwright test "e2e/$spec.spec.ts" --project="$browser" --reporter=line --output="test-results/$spec-$browser-$ran"); then
       case "$ADVISORY" in
         *" $spec "*) advisory="$advisory $spec:$browser" ;;

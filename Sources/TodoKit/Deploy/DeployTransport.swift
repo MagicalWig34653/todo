@@ -56,7 +56,7 @@ protocol DeployTransport: Sendable {
     func delete(_ connection: DeployConnection, paths: [String]) async throws
 }
 
-/// All addresses of a host name (A and AAAA), unfiltered; the caller judges them.
+/// All addresses of a host name (A and AAAA), unfiltered; `DeployNetworkPolicy` judges them.
 protocol DeployHostResolver: Sendable { func addresses(host: String, port: Int) async throws -> [String] }
 
 extension Application {
@@ -69,17 +69,12 @@ extension Application {
         set { storage[DeployTransportKey.self] = newValue }
     }
 
-    /// `DEPLOY_ALLOW_PRIVATE_HOSTS=1`: loopback and private targets allowed (tests, own network). Default: refused.
+    /// Test switch `DEPLOY_ALLOW_PRIVATE_HOSTS=1` (local test servers on loopback): skips the address check. Ignored with
+    /// `--env production`, which the container image uses; internal targets there are released in the settings.
     var deployAllowPrivateHosts: Bool {
-        get { storage[DeployPrivateKey.self] ?? (Environment.get("DEPLOY_ALLOW_PRIVATE_HOSTS") == "1") }
+        get { storage[DeployPrivateKey.self] ?? (environment != .production && Environment.get("DEPLOY_ALLOW_PRIVATE_HOSTS") == "1") }
         set { storage[DeployPrivateKey.self] = newValue }
     }
-
-    private struct DeployResolverKey: StorageKey { typealias Value = any DeployHostResolver }
-    private struct DeployOwnKey: StorageKey { typealias Value = @Sendable () async -> [String] }
-    var deployResolver: any DeployHostResolver { get { storage[DeployResolverKey.self]! } set { storage[DeployResolverKey.self] = newValue } }
-    var deployOwnAddresses: (@Sendable () async -> [String])? { get { storage[DeployOwnKey.self] } set { storage[DeployOwnKey.self] = newValue } }
-    func deployServerAddresses() async -> [String] { await deployOwnAddresses?() ?? [] }
 
     /// Parent of the per-run temporary directories (rclone configuration, known_hosts, certificate, copies).
     var deployWorkDirectory: URL {

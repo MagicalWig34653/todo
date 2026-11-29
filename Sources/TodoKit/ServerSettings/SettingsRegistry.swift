@@ -31,6 +31,8 @@ struct SettingDefinition: Sendable {
     var maxLength = 256
     /// Invalid environment values are ignored instead of failing startup (historic behaviour of LIVE_* / IDENTITY_*).
     var lenientEnv = false
+    /// Stored in lower case (host names).
+    var lowercased = false
     var placeholder: String?
 }
 
@@ -151,6 +153,10 @@ enum SettingsRegistry {
               label: "Zielschutz für Mail und S3",
               help: "standard sperrt Link-Local- und Metadaten-Adressen (z. B. 169.254.169.254), lokale Mailserver und MinIO bleiben erlaubt. strict sperrt zusätzlich Loopback und private Netze. off schaltet den Schutz ab.",
               options: ["off", "standard", "strict"]),
+        .init(key: "security.deployPrivateTargets", env: "DEPLOY_PRIVATE_TARGETS", category: "security", type: .stringList,
+              label: "Interne Deploy-Ziele (Erlaubnisliste)",
+              help: "Hostnamen, private IP-Adressen oder Netze (CIDR), komma-getrennt, die Administratoren als Deploy-Ziel verwenden dürfen. Für alle anderen Konten bleiben interne Ziele gesperrt. Loopback, 169.254.0.0/16 und der Todolino-Server selbst bleiben immer gesperrt.",
+              maxLength: 2048, lowercased: true, placeholder: "intern.example.org, 10.45.0.0/24"),
         // Apple
         .init(key: "apple.appIds", env: "AASA_APP_IDS", category: "apple", type: .stringList,
               label: "App-IDs für Passkeys", help: "TeamID.BundleID, komma-getrennt, ausgeliefert unter /.well-known/apple-app-site-association.",
@@ -210,7 +216,7 @@ extension SettingDefinition {
                 s = s.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: ",")
                 guard !s.isEmpty else { throw bad("darf nicht leer sein.") }
             }
-            return s
+            return lowercased ? s.lowercased() : s
         }
     }
 

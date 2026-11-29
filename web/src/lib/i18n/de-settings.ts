@@ -50,6 +50,8 @@ export const deSettings = {
 	'settings.verwaltung-push.description': 'APNs-Schlüssel, Key-ID und Team-ID einstellen; Push testen.',
 	'settings.verwaltung-speicher': 'Speicher & Anhänge',
 	'settings.verwaltung-speicher.description': 'Ablage der Anhänge (Datenbank oder S3) und Größenlimit; Speicher prüfen.',
+	'settings.verwaltung-sicherheit': 'Sicherheit & interne Ziele',
+	'settings.verwaltung-sicherheit.description': 'Interne Server als Deploy-Ziel freigeben; Zielschutz für Mail und S3.',
 	'settings.verwaltung-system': 'System',
 	'settings.verwaltung-system.description': 'Gesundheit, Wartung und Fähigkeiten des Servers.',
 

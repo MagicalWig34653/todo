@@ -168,7 +168,8 @@ for pair in INSTANCE_NAME= PASSWORD_LOGIN_ENABLED=yes PASSWORD_LOGIN_ENABLED=TRU
             BACKEND_MEMORY_LIMIT=lots RP_ID=Bad_Host RP_ORIGIN=http://evil.example RP_ORIGIN=https://todo.example.org/path RP_ORIGIN=todo.example.org \
             OAUTH_ISSUER=ftp://x APNS_KEY_ID=abc APNS_TEAM_ID=abcde12345 APNS_ENVIRONMENT=staging MAIL_FROM=notamail SMTP_HOST='a b' \
             S3_ENDPOINT=ftp://x AASA_APP_IDS=a,,b SETTINGS_KEY_SECRET='bad name' SETTINGS_KEY_ENABLED=1 PINNED_REPLICAS=x UNKNOWN_VAR=1 \
-            OUTBOUND_TARGET_PROTECTION=none; do
+            OUTBOUND_TARGET_PROTECTION=none DEPLOY_PRIVATE_TARGETS=a,,b DEPLOY_PRIVATE_TARGETS=http://a DEPLOY_PRIVATE_TARGETS='a;b' \
+            'DEPLOY_PRIVATE_TARGETS=a b'; do
   S --set "$pair" >/dev/null 2>&1; rc=$?
   check "reject: $pair" bash -c "[ $rc -ne 0 ] && [ '$(sha)' = '$before' ]"
 done
@@ -186,6 +187,12 @@ check "reject: the message names variable and range" bash -c "grep -q 'SMTP_PORT
 out="$(S --set 'ATTACHMENT_STORAGE=ftp' 2>&1)"
 check "reject: choices are listed" has "$out" "database, s3"
 check "set: --set without = is a usage error" bash -c "cd '$DIR' && ./settings.sh --env '$ENVF' --set FOO >/dev/null 2>&1; [ \$? -eq 64 ]"
+
+# internal deploy targets: host names, IPv4/IPv6 addresses and CIDR networks (the server judges the ranges)
+fresh
+S --set 'DEPLOY_PRIVATE_TARGETS=intern.example.org,10.45.0.0/24, 192.168.1.5,fd12:3456::/48' >/dev/null 2>&1; rc=$?
+check "set: DEPLOY_PRIVATE_TARGETS takes hosts, addresses and networks" bash -c "[ $rc -eq 0 ] && grep -q '^DEPLOY_PRIVATE_TARGETS=.*10\.45\.0\.0/24.*fd12:3456::/48' '$ENVF'"
+check "get: DEPLOY_PRIVATE_TARGETS" has "$(S --get DEPLOY_PRIVATE_TARGETS 2>&1)" "10.45.0.0/24"
 
 # conflicts: a change that would create a new error is refused, related values go in one run
 fresh; before="$(sha)"

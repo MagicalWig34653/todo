@@ -1,6 +1,6 @@
 # ADR 0039: Deploy-Ziele, Transport über rclone (Phase 1a)
 
-Status: angenommen (27.11.2026, Karte 354ADE12, Konzept Orchestrator `docs/konzept-deploy-sftp.md`, Abschnitt 8 vor 1–7)
+Status: angenommen (27.11.2026, Karte 354ADE12, Konzept Orchestrator `docs/konzept-deploy-sftp.md`, Abschnitt 8 vor 1–7); Zielschutz geändert am 29.11.2026 (Nachtrag unten, Karte 209CC3F7)
 
 ## Kontext
 
@@ -45,9 +45,9 @@ Begründung:
 - Grenzen in Phase 1a:
   - FTP kennt keine Symlink-Kennzeichnung; dort ist der Käfig die chroot des Servers. Todolino schickt in jedem Fall nur Pfade
     ohne `..` und unterhalb des Basispfads.
-  - Ziel-Host: Literale private Adressen und Namen, die auf private Adressen zeigen, lehnt der Server beim Speichern und vor jeder
-    Verbindung ab (gleiche Sperrliste wie der Webhook, ADR 0035), außer `DEPLOY_ALLOW_PRIVATE_HOSTS=1` (Tests, eigenes Netz).
-    SFTP (auch `ssh-keyscan`) und FTP verbinden zur geprüften Adresse, nicht zu einer zweiten Namensauflösung (kein DNS-Rebinding).
+  - Ziel-Host: Der Server prüft beim Speichern und vor jeder Verbindung, welche Adresse erreicht würde (Regeln seit dem
+    29.11.2026: Nachtrag unten). SFTP (auch `ssh-keyscan`) und FTP verbinden zur geprüften Adresse, nicht zu einer zweiten
+    Namensauflösung (kein DNS-Rebinding).
     FTPS braucht den Namen für die Zertifikatsprüfung; dort bleibt ein Rebinding zwischen Prüfung und Verbindung möglich.
     Agenten können Hosts nicht wählen (nur Personen legen Ziele an).
   - Das Geheimnis ist per Zusatzdaten an Ziel-ID, Protokoll, Host, Port und Benutzer gebunden. Ändert sich der Endpunkt ohne
@@ -75,6 +75,56 @@ Begründung:
 - **Container-Tests nicht in GitHub CI:** `DeployServerTests` laufen lokal mit `scripts/test-deploy-servers.sh` (wie die MariaDB-Suite);
   in CI werden sie übersprungen, die Tests mit Transport-Double laufen dort mit. `atmoz/sftp` gibt es nur für amd64; auf Apple
   Silicon läuft es unter Emulation, pure-ftpd als eigenes arm64-/amd64-Image.
+
+## Nachtrag 29.11.2026: Interne Ziele für Administratoren (Karte 209CC3F7)
+
+**Anlass:** Die pauschale Sperre privater Adressen verhinderte den normalen Fall „Testserver im eigenen Netz“. Die Ausnahme
+`DEPLOY_ALLOW_PRIVATE_HOSTS` galt für alle Konten und erreichte im Swarm den Container gar nicht. Entscheidung des Betreibers
+(29.11.): interne Server mit Rechten erlauben.
+
+**Entscheidung:**
+
+- Einstellung `security.deployPrivateTargets` (Umgebung `DEPLOY_PRIVATE_TARGETS`, ADR 0025): Erlaubnisliste aus Hostnamen,
+  IP-Adressen und CIDR-Netzen. Leer = nichts freigegeben. Nur Server-Administratoren sehen und ändern sie.
+- Ein internes Ziel ist nur erlaubt, wenn **beides** gilt: Das handelnde Konto ist Server-Administrator, **und** die Liste nennt
+  den Hostnamen (wie im Ziel geschrieben) oder ein Netz, das die aufgelöste Adresse enthält. Geprüft beim Speichern und vor
+  **jeder** Verbindung (Test, Host-Schlüssel, Abgleich, Holen, Plan, Upload, Rückweg) mit dem Konto, das die Verbindung auslöst:
+  Entzug des Admin-Rechts oder Streichen aus der Liste wirkt beim nächsten Vorgang. Projekt-Eigentümer können nichts freigeben;
+  andere Konten bleiben auch bei einem Ziel eines Administrators gesperrt, auch mit der Rolle „Verwalten“.
+- **Wessen Konfiguration:** `deploy_targets.saved_by` merkt, wer Verbindung oder Host-Schlüssel zuletzt gespeichert hat. Intern
+  wird nur verbunden, wenn auch dieses Konto ein nicht gesperrter Administrator ist. Sonst könnte ein Konto mit „Verwalten“ ein
+  Ziel mit eigenem DNS-Namen und eigenen Zugangsdaten anlegen, den Namen später nach innen zeigen lassen und auf den Test eines
+  Administrators warten. Ein Administrator übernimmt ein Ziel, indem er es speichert. Bestehende Zeilen haben keinen Wert
+  (intern erst nach erneutem Speichern; bisher waren interne Ziele ohnehin gesperrt).
+- Öffnen lassen sich nur `10/8`, `172.16/12`, `192.168/16`, `100.64/10` (CGNAT, z. B. VPN-Netze) und `fc00::/7`. Einträge außerhalb
+  davon lehnt die Einstellung ab.
+- **Immer gesperrt**, für alle Konten: Loopback, Link-Local (`169.254.0.0/16`, `fe80::/10`), Cloud-Metadaten (auch
+  `fd00:ec2::/32`, `fd20:ce::254` und `100.100.100.200`), reservierte, abgebildete und Übergangs-Adressbereiche sowie **die eigenen Adressen des
+  Servers** (alle Netzwerkschnittstellen und das, worauf `RP_ORIGIN` und `OAUTH_ISSUER` auflösen; auch öffentliche).
+- Codes: `deploy_target_blocked` (nie erlaubt oder nicht auflösbar), `deploy_target_not_allowed` (intern, nicht freigegeben oder
+  kein Administrator; derselbe Code für beide Fälle, damit andere Konten die Liste nicht erfragen können).
+- FTPS verbindet über den Namen (Zertifikatsprüfung): dort muss **jede** Adresse des Namens erlaubt sein.
+- Der Testschalter `DEPLOY_ALLOW_PRIVATE_HOSTS=1` wirkt mit `--env production` (Container-Image) nicht mehr.
+- Die Sperrliste des Webhooks (ADR 0035) und der Zielschutz für Mail und S3 sind unverändert.
+
+**Folgen und Grenzen:**
+
+- Teilt sich der Todolino-Server eine öffentliche Adresse mit einem Deploy-Ziel (NAT, ein Host mit mehreren Diensten), ist dieses
+  Ziel gesperrt.
+- Die Adresse des Docker-Hosts ist im Container nicht sichtbar; sie zählt nur dann als „eigene“, wenn `RP_ORIGIN` oder
+  `OAUTH_ISSUER` auf sie auflösen. Wer sie nicht erreichbar haben will, nennt sie nicht in der Liste (private Adressen sind
+  ohnehin nur gelistet erreichbar).
+- Der Datenbank-Server wird nicht gesondert gesperrt: Er ist nur erreichbar, wenn ein Administrator ihn selbst freigibt.
+- Änderungen der Liste gelten auf weiteren Replikaten nach höchstens etwa 10 Sekunden.
+- FTPS: Zwischen Prüfung und Verbindung bleibt ein Rebinding möglich (wie bisher), auslösen kann es nur, wer den DNS-Namen
+  kontrolliert. Das umgeht für FTPS auch die immer gesperrten Bereiche; zu schließen wäre es mit einem lokalen Verbindungs-Proxy,
+  der nur die geprüfte Adresse wählt (Folgearbeit).
+- FTP-Datenverbindungen: Die vom Server in der PASV-Antwort genannte Adresse wird nicht verwendet (`rclone` 1.76.0 mit
+  `jlaffaye/ftp` 0.2.4 ignoriert sie, `curl` läuft mit `--ftp-skip-pasv-ip`). `scripts/test-deploy-servers.sh` prüft das vor
+  jedem Lauf (`scripts/deploy-test-servers/ftp_pasv_check.py`), damit ein neues `rclone` nicht unbemerkt davon abweicht.
+- Lassen sich `RP_ORIGIN`/`OAUTH_ISSUER` vom Server selbst nicht auflösen, zählen nur die Schnittstellen-Adressen als eigene.
+- Ein Nicht-Administrator erfährt an den beiden Codes, ob ein Name auf einen immer gesperrten oder auf einen internen Bereich
+  zeigt (nicht, ob er in der Liste steht).
 
 ## Verworfen
 

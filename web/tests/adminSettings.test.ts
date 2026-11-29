@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { de } from '../src/lib/i18n/de.js';
 import { draftOf, hintFor, isDirty, refreshAfterRoleChange, saveOrder, toValue, TEST_FOR_CATEGORY, type ServerSetting } from '../src/lib/adminSettings.js';
-import { SERVER_CATEGORY_BY_ENTRY, SETTINGS_GROUPS } from '../src/lib/settingsNav.js';
+import { SERVER_CATEGORY_BY_ENTRY, SETTINGS_GROUPS, slugOfEntry } from '../src/lib/settingsNav.js';
+import { de } from '../src/lib/i18n/de.js';
 
 const base: ServerSetting = {
 	key: 'limits.loginLimit', category: 'limits', label: 'Anmeldungen', help: 'h', type: 'int', env: 'IDENTITY_LOGIN_LIMIT', secret: false, hotReload: true,
@@ -52,6 +52,12 @@ describe('server settings navigation', () => {
 		const admin = SETTINGS_GROUPS.find((g) => g.id === 'admin')!.entries;
 		for (const id of Object.keys(SERVER_CATEGORY_BY_ENTRY)) expect(admin.find((e) => e.id === id)?.adminOnly, id).toBe(true);
 		expect(new Set(Object.values(SERVER_CATEGORY_BY_ENTRY)).size).toBe(Object.keys(SERVER_CATEGORY_BY_ENTRY).length);
+		// The allow list of internal deploy targets lives in the category "security": it needs its own page.
+		expect(SERVER_CATEGORY_BY_ENTRY['verwaltung-sicherheit']).toBe('security');
+		expect(slugOfEntry('verwaltung-sicherheit')).toBe('admin-security');
+		const entry = admin.find((e) => e.id === 'verwaltung-sicherheit');
+		expect(entry?.keywords).toContain('deploy');
+		expect(de['settings.verwaltung-sicherheit']).toBe('Sicherheit & interne Ziele');
 		expect(admin.find((e) => e.id === 'verwaltung-server')).toBeDefined();
 	});
 	it('offers tests for mail, push and storage only', () => {

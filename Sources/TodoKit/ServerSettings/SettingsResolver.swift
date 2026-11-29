@@ -189,6 +189,14 @@ extension SettingValues {
                         protection: outboundProtection())
     }
 
+    func deployPrivateTargets() throws -> DeployPrivateTargets {
+        do { return try DeployPrivateTargets(parsing: string("security.deployPrivateTargets") ?? "") }
+        catch let e as DeployPrivateEntryInvalid {
+            throw SettingsProblem(code: "invalid_setting", key: "security.deployPrivateTargets",
+                                  message: "\(Self.ref("security.deployPrivateTargets")): „\(e.entry)“ ist nicht zulässig. Erlaubt sind Hostnamen sowie private IP-Adressen und Netze innerhalb von 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10 und fc00::/7.")
+        }
+    }
+
     func outboundProtection() -> OutboundProtection {
         string("security.outboundProtection").flatMap(OutboundProtection.init(rawValue:)) ?? .standard
     }
@@ -226,6 +234,7 @@ extension AppSettings {
         mail = try v.mailConfig()
         apns = try v.apnsConfig()
         s3 = try v.s3Config()
+        deployPrivateTargets = try v.deployPrivateTargets()
         if let raw = v.string("attachments.storage"), let kind = AttachmentStorageKind(rawValue: raw) { attachmentStorage = kind }
         if strict, attachmentStorage == .s3, s3 == nil {
             throw SettingsProblem(code: "setting_dependency", key: "attachments.storage",

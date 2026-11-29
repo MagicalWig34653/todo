@@ -6,6 +6,8 @@ public struct AppSettings: Sendable {
     public var relyingPartyID: String
     public var relyingPartyName: String
     public var relyingPartyOrigin: String
+    /// Internal hosts and networks that administrators may use as deploy targets (ADR 0039). Empty: none.
+    var deployPrivateTargets = DeployPrivateTargets()
     /// Public base URL of this server as seen by OAuth/MCP clients (issuer, endpoints, resource indicator, audience).
     /// OAUTH_ISSUER, else RP_ORIGIN when that is not a loopback address, else the dev default.
     public var oauthIssuer: String = AppSettings.defaultOAuthIssuer

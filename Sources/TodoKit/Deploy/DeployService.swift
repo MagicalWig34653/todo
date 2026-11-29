@@ -191,28 +191,39 @@ struct DeployService: Sendable {
         return s
     }
 
-    /// Literal private or loopback addresses and names that resolve to them are refused unless the server allows them.
-    /// Returns the address that passed the check (the host itself when private hosts are allowed or the host is literal).
+    /// Checks every address of the host against `DeployNetworkPolicy` for this account (ADR 0039): at save time and again
+    /// before every connection. Returns the first permitted address; when the connection goes by name (`byName`, FTPS) every
+    /// address must be permitted. Internal addresses need an administrator who acts and, for a saved target, one who saved it
+    /// (`savedByAdministrator`): nobody else's configuration is used inside the network on an administrator's click.
     @discardableResult
-    func checkHostAllowed(_ host: String, port: Int) async throws -> String {
+    func checkHostAllowed(_ host: String, port: Int, byName: Bool, savedByAdministrator: Bool = true) async throws -> String {
         if app.deployAllowPrivateHosts { return host }
         let literal = host.contains(":") || host.allSatisfy({ $0.isNumber || $0 == "." })
-        if literal {
-            guard !WebhookTarget.isBlocked(host) else { throw Abort(.badRequest, reason: "deploy_target_blocked") }
-            return host
+        let addresses: [String], own: [String]
+        do {
+            addresses = literal ? [host] : try await app.deployAddresses(of: host, port: port)
+            own = try await app.deployServerAddresses()
+        } catch { throw Abort(.badRequest, reason: DeployRefusal.blocked) }
+        let released = app.settings.deployPrivateTargets, ownBytes = Set(own.compactMap(DeployNetworkPolicy.octets))
+        let judged = addresses.map { address in
+            (address: address, refusal: DeployNetworkPolicy.refusal(address, host: host, released: released,
+                                                                    administrator: user.isAdmin && savedByAdministrator, own: ownBytes))
         }
-        let address: String
-        do { address = try await WebhookResolution.resolve(app.webhookResolver, host: host, port: port, timeout: app.webhookResolveTimeout) }
-        catch { throw Abort(.badRequest, reason: "deploy_target_blocked") }
-        guard !WebhookTarget.isBlocked(address) else { throw Abort(.badRequest, reason: "deploy_target_blocked") }
-        return address
+        let refusals = judged.compactMap(\.refusal)
+        if let permitted = judged.first(where: { $0.refusal == nil }), !byName || refusals.isEmpty { return permitted.address }
+        // By name one forbidden address spoils the target; otherwise a release (or an administrator) could still help.
+        let hopeless = byName ? refusals.contains(DeployRefusal.blocked) : !refusals.contains(DeployRefusal.notAllowed)
+        throw Abort(.badRequest, reason: hopeless || refusals.isEmpty ? DeployRefusal.blocked : DeployRefusal.notAllowed)
     }
 
     /// Where the transport connects: SFTP and plain FTP use the checked address (no second name lookup by rclone or
     /// ssh-keyscan, no DNS rebinding); FTPS keeps the name because the certificate check needs it (ADR 0039, limit).
     func connectAddress(_ t: DeployTarget) async throws -> String {
-        let checked = try await checkHostAllowed(t.host, port: t.port)
-        return DeployProtocol(rawValue: t.protocolName)?.usesTLS == true ? t.host : checked
+        let byName = DeployProtocol(rawValue: t.protocolName)?.usesTLS == true
+        let saver: User? = if let id = t.savedBy { try await User.find(id, on: db) } else { nil }
+        let checked = try await checkHostAllowed(t.host, port: t.port, byName: byName,
+                                                 savedByAdministrator: saver.map { $0.isAdmin && !$0.isLocked } ?? false)
+        return byName ? t.host : checked
     }
 
     // MARK: Create, change, delete
@@ -292,7 +303,7 @@ struct DeployService: Sendable {
         if creating || endpointChanged {
             guard secretChanged else { throw Abort(.badRequest, reason: "deploy_credentials_required") }
         }
-        try await checkHostAllowed(host, port: port)
+        try await checkHostAllowed(host, port: port, byName: protocolValue.usesTLS)
 
         if secretChanged {
             let ring = try app.requireSettingsRuntime().keyRing
@@ -306,6 +317,7 @@ struct DeployService: Sendable {
         }
         t.name = name; t.stage = stage; t.protocolName = proto; t.host = host; t.port = port; t.basePath = basePath
         t.username = username; t.tlsCertificate = certificate; t.rules = try rulesDTO.encoded()
+        t.savedBy = try user.requireID()
     }
 
     // MARK: Host key
@@ -319,7 +331,7 @@ struct DeployService: Sendable {
         do { offered = try await app.deployTransport.scanHostKey(host: address, port: t.port) }
         catch let e as DeployTransportError { throw Abort(.badGateway, reason: e.code) }
         guard offered.fingerprint == fingerprint else { throw Abort(.conflict, reason: "deploy_host_key_changed") }
-        t.hostKeyType = offered.type; t.hostKeyBase64 = offered.base64; t.updatedAt = Date()
+        t.hostKeyType = offered.type; t.hostKeyBase64 = offered.base64; t.updatedAt = Date(); t.savedBy = try user.requireID()
         try await t.save(on: db)
         app.logger.info("deploy host key confirmed", metadata: ["target": .string(id.uuidString)])
         return t
@@ -355,8 +367,8 @@ struct DeployService: Sendable {
             return DeployTestResult(ok: true, code: nil, files: files.count, offeredHostKey: nil)
         } catch let e as DeployTransportError {
             return DeployTestResult(ok: false, code: failure(t, e.code, "test"), files: nil, offeredHostKey: nil)
-        } catch let e as any AbortError where e.reason == "deploy_target_blocked" {
-            return DeployTestResult(ok: false, code: failure(t, "deploy_target_blocked", "test"), files: nil, offeredHostKey: nil)
+        } catch let e as any AbortError where DeployRefusal.codes.contains(e.reason) {
+            return DeployTestResult(ok: false, code: failure(t, e.reason, "test"), files: nil, offeredHostKey: nil)
         }
     }
 
@@ -390,8 +402,8 @@ struct DeployService: Sendable {
             return result
         } catch let e as DeployTransportError {
             return DeployCompareResult(ok: false, code: failure(t, e.code, "compare"), summary: nil, files: nil)
-        } catch let e as any AbortError where e.reason == "deploy_target_blocked" {
-            return DeployCompareResult(ok: false, code: failure(t, "deploy_target_blocked", "compare"), summary: nil, files: nil)
+        } catch let e as any AbortError where DeployRefusal.codes.contains(e.reason) {
+            return DeployCompareResult(ok: false, code: failure(t, e.reason, "compare"), summary: nil, files: nil)
         }
     }
 

@@ -219,6 +219,8 @@ final class DeployTarget: Model, @unchecked Sendable {
     @Field(key: "created_by") var createdBy: UUID
     @Field(key: "created_at") var createdAt: Date
     @Field(key: "updated_at") var updatedAt: Date
+    /// Who saved the connection configuration last (create, change, host key). Internal addresses need an administrator here.
+    @OptionalField(key: "saved_by") var savedBy: UUID?
     init() {}
 
     var hostKey: DeployHostKey? {
@@ -253,11 +255,17 @@ struct CreateDeployTargets: AsyncMigration {
     func revert(on db: any Database) async throws { try await db.schema(DeployTarget.schema).delete() }
 }
 
+struct AddDeployTargetSavedBy: AsyncMigration {
+    func prepare(on db: any Database) async throws { try await db.schema(DeployTarget.schema).field("saved_by", .uuid).update() }
+    func revert(on db: any Database) async throws { try await db.schema(DeployTarget.schema).deleteField("saved_by").update() }
+}
+
 func configureDeploy(_ app: Application) {
     app.migrations.add(CreateDeployTargets())
     // Upload to test targets (phase 3, ADR 0044).
     app.migrations.add(CreateDeployPlans())
     app.migrations.add(CreateDeployBlobs())
+    app.migrations.add(AddDeployTargetSavedBy())
     configureGitHubConnect(app)
     // GitHub App for pull requests (ADR 0042, environment or Docker secret only). A wrong configuration switches the write path
     // off and is named here without values; the server starts anyway.

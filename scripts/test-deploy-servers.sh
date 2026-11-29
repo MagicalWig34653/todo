@@ -24,6 +24,8 @@ trap cleanup EXIT
 
 command -v rclone >/dev/null || { echo "rclone fehlt (brew install rclone / apt-get install rclone)" >&2; exit 2; }
 command -v ssh-keyscan >/dev/null || { echo "ssh-keyscan fehlt (openssh-client)" >&2; exit 2; }
+# The data connection of plain FTP must not follow the address the server names (SSRF past the address check, ADR 0039).
+python3 -I scripts/deploy-test-servers/ftp_pasv_check.py
 
 docker rm -f "$SFTP" "$FTP" >/dev/null 2>&1 || true
 docker build -q -t todo-deploy-pureftpd:test scripts/deploy-test-servers/pure-ftpd >/dev/null

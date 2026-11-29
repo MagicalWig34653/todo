@@ -379,8 +379,8 @@ struct DeployUploadService: Sendable {
             return DeployPlanResult(ok: true, code: nil, missing: nil, plan: try await dto(p, target: t))
         } catch let e as DeployTransportError {
             return .failure(targets.failure(t, e.code, "plan"))
-        } catch let e as any AbortError where e.reason == "deploy_target_blocked" {
-            return .failure(targets.failure(t, "deploy_target_blocked", "plan"))
+        } catch let e as any AbortError where DeployRefusal.codes.contains(e.reason) {
+            return .failure(targets.failure(t, e.reason, "plan"))
         }
     }
 
@@ -435,8 +435,8 @@ struct DeployUploadService: Sendable {
             return DeployPlanResult(ok: true, code: nil, missing: nil, plan: try await dto(p, target: t))
         } catch let e as DeployTransportError {
             return .failure(targets.failure(t, e.code, "rollback"))
-        } catch let e as any AbortError where e.reason == "deploy_target_blocked" {
-            return .failure(targets.failure(t, "deploy_target_blocked", "rollback"))
+        } catch let e as any AbortError where DeployRefusal.codes.contains(e.reason) {
+            return .failure(targets.failure(t, e.reason, "rollback"))
         }
     }
 
@@ -606,7 +606,7 @@ struct DeployUploadService: Sendable {
             code = "deploy_interrupted"
         } catch let e as DeployTransportError {
             code = e.code
-        } catch let e as any AbortError where e.reason == "deploy_target_blocked" || e.reason == "encryption_key_missing" {
+        } catch let e as any AbortError where DeployRefusal.codes.contains(e.reason) || e.reason == "encryption_key_missing" {
             code = e.reason
         } catch {
             app.logger.error("deploy run failed (\(type(of: error)))", metadata: ["plan": .string(planID.uuidString)])

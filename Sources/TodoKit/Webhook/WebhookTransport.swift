@@ -32,10 +32,15 @@ struct WebhookResolveTimedOut: Error, Sendable {}
 /// request (or the worker) longer than `timeout`.
 enum WebhookResolution {
     static func resolve(_ resolver: any WebhookResolver, host: String, port: Int, timeout: TimeInterval) async throws -> String {
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<String, any Error>) in
+        try await bounded(timeout: timeout) { try await resolver.resolve(host: host, port: port) }
+    }
+
+    /// The same upper bound for any lookup (deploy targets resolve all addresses).
+    static func bounded<T: Sendable>(timeout: TimeInterval, _ lookup: @escaping @Sendable () async throws -> T) async throws -> T {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<T, any Error>) in
             let gate = Gate(continuation)
             gate.add(Task.detached {
-                do { gate.finish(.success(try await resolver.resolve(host: host, port: port))) }
+                do { gate.finish(.success(try await lookup())) }
                 catch { gate.finish(.failure(error)) }
             })
             gate.add(Task.detached {
@@ -46,11 +51,11 @@ enum WebhookResolution {
     }
 
     /// Resumes the continuation exactly once and cancels the other task.
-    private final class Gate: @unchecked Sendable {
+    private final class Gate<T: Sendable>: @unchecked Sendable {
         private let lock = NSLock()
-        private var continuation: CheckedContinuation<String, any Error>?
+        private var continuation: CheckedContinuation<T, any Error>?
         private var tasks: [Task<Void, Never>] = []
-        init(_ continuation: CheckedContinuation<String, any Error>) { self.continuation = continuation }
+        init(_ continuation: CheckedContinuation<T, any Error>) { self.continuation = continuation }
 
         func add(_ task: Task<Void, Never>) {
             lock.lock()
@@ -60,7 +65,7 @@ enum WebhookResolution {
             if done { task.cancel() }
         }
 
-        func finish(_ result: Result<String, any Error>) {
+        func finish(_ result: Result<T, any Error>) {
             lock.lock()
             let c = continuation, pending = tasks
             continuation = nil; tasks = []

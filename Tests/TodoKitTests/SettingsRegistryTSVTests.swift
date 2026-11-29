@@ -30,6 +30,7 @@ final class SettingsRegistryTSVTests: XCTestCase {
         "push.topics": "list",
         "attachments.s3Endpoint": "httpurl",
         "apple.appIds": "list",
+        "security.deployPrivateTargets": "netlist",
     ]
 
     static func row(_ d: SettingDefinition) -> String {
