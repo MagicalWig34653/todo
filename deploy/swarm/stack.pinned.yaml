@@ -31,6 +31,8 @@ x-backend: &backend
     SYNC_RETENTION_DAYS: ${SYNC_RETENTION_DAYS:-}
     AASA_APP_IDS: ${AASA_APP_IDS:-}
     PASSWORD_LOGIN_ENABLED: ${PASSWORD_LOGIN_ENABLED:-}
+    # Internal hosts/CIDRs that administrators may use as deploy targets (ADR 0039).
+    DEPLOY_PRIVATE_TARGETS: ${DEPLOY_PRIVATE_TARGETS:-}
   secrets: [db_password, bootstrap_token]
 x-backend-deploy: &backend-deploy
   resources:
