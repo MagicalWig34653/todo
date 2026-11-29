@@ -56,6 +56,9 @@ protocol DeployTransport: Sendable {
     func delete(_ connection: DeployConnection, paths: [String]) async throws
 }
 
+/// All addresses of a host name (A and AAAA), unfiltered; the caller judges them.
+protocol DeployHostResolver: Sendable { func addresses(host: String, port: Int) async throws -> [String] }
+
 extension Application {
     private struct DeployTransportKey: StorageKey { typealias Value = any DeployTransport }
     private struct DeployPrivateKey: StorageKey { typealias Value = Bool }
@@ -71,6 +74,12 @@ extension Application {
         get { storage[DeployPrivateKey.self] ?? (Environment.get("DEPLOY_ALLOW_PRIVATE_HOSTS") == "1") }
         set { storage[DeployPrivateKey.self] = newValue }
     }
+
+    private struct DeployResolverKey: StorageKey { typealias Value = any DeployHostResolver }
+    private struct DeployOwnKey: StorageKey { typealias Value = @Sendable () async -> [String] }
+    var deployResolver: any DeployHostResolver { get { storage[DeployResolverKey.self]! } set { storage[DeployResolverKey.self] = newValue } }
+    var deployOwnAddresses: (@Sendable () async -> [String])? { get { storage[DeployOwnKey.self] } set { storage[DeployOwnKey.self] = newValue } }
+    func deployServerAddresses() async -> [String] { await deployOwnAddresses?() ?? [] }
 
     /// Parent of the per-run temporary directories (rclone configuration, known_hosts, certificate, copies).
     var deployWorkDirectory: URL {
