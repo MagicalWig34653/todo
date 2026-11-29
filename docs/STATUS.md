@@ -1,5 +1,11 @@
 # Status
 
+## Nachtrag 29.11.2026 (Vormittag): Webhook-Zeittest unter Last (Karte `1CC1B3A5`, Erwartung f-5eec1463; kein Deploy)
+
+- **Ursache:** `testTenSlowTargetsAreNotServedOneAfterTheOther` verlangte unter 2,0 s Wanduhr; mit gedrosseltem Testprozess 5 von 5 rot (2,01 bis 2,04 s). Kein Produktfehler.
+- **Jetzt:** Das Test-Doppel antwortet erst, wenn 8 Zustellungen gleichzeitig unterwegs sind; unter derselben Drosselung 8 von 8 grün, mit nacheinander bedienten Zielen rot. Nur zwei Testdateien geändert.
+- **Prüfungen:** `swift test` 1239 Tests, 33 übersprungen, 0 Fehler. Einzelheiten: `docs/belege/1CC1B3A5-webhook-zeittest.md`.
+
 ## Nachtrag 29.11.2026 (Nacht): Karten in ein anderes Projekt verschieben (Karte `B48A82D3`, Erwartung f-2bb6148a; kein Deploy)
 
 - **Vorher:** Server konnte den Projektwechsel schon (`PATCH /v1/tasks/{id}`, MCP `update_task`), die PWA nicht. Lücken: Unteraufgaben blieben zurück; eine Karte mit offenem Runner-Auftrag ließ sich verschieben und hing dann fest.

@@ -9,7 +9,7 @@ import XCTVapor
 struct WebhookTestError: Error { let what: String }
 
 /// Transport double: records every request and answers with a scripted result. No network is involved. With `delay` it keeps
-/// a request "in flight" for that long and tracks how many ran at the same time (overall and per host).
+/// a request "in flight" for that long; it tracks how many ran at the same time (overall and per host).
 final class RecordingWebhookTransport: WebhookTransport, @unchecked Sendable {
     private let lock = NSLock()
     private var _requests: [WebhookWireRequest] = []
@@ -30,12 +30,29 @@ final class RecordingWebhookTransport: WebhookTransport, @unchecked Sendable {
     var maxInFlight: Int { lock.lock(); defer { lock.unlock() }; return _maxInFlight }
     /// Highest number of requests to one host (`WebhookWireRequest.host`) that were in flight at the same time.
     var maxInFlightPerHost: Int { lock.lock(); defer { lock.unlock() }; return _maxPerHost }
+    /// Proof of concurrency without a clock: while the gate is closed no request finishes. It opens for good as soon as
+    /// `holdUntilInFlight` requests are in flight at once (0 = no gate). A sender that never gets there is let through after
+    /// `gateTimeout`, so the test fails (`gateTimedOut`) instead of hanging.
+    var holdUntilInFlight: Int {
+        get { lock.lock(); defer { lock.unlock() }; return _holdUntil }
+        set { lock.lock(); defer { lock.unlock() }; _holdUntil = newValue }
+    }
+    var gateTimedOut: Bool { lock.lock(); defer { lock.unlock() }; return _gateTimedOut }
+    /// Only reached when the expectation is broken, so it is generous: a loaded machine must never run into it.
+    private let gateTimeout: Duration = .seconds(60)
+    private var _holdUntil = 0, gateOpen = false, _gateTimedOut = false
     private func begin(_ request: WebhookWireRequest) -> (WebhookSendResult, TimeInterval) {
         lock.lock(); defer { lock.unlock() }
         _requests.append(request)
         inFlight += 1; _maxInFlight = max(_maxInFlight, inFlight)
         perHost[request.host, default: 0] += 1; _maxPerHost = max(_maxPerHost, perHost[request.host] ?? 0)
+        if _holdUntil > 0, inFlight >= _holdUntil { gateOpen = true }
         return (_handler(request), _delay)
+    }
+    private func passGate(timedOut: Bool) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        if timedOut, !gateOpen { gateOpen = true; _gateTimedOut = true }
+        return gateOpen || _holdUntil == 0
     }
     private func end(_ request: WebhookWireRequest) {
         lock.lock(); defer { lock.unlock() }
@@ -43,6 +60,8 @@ final class RecordingWebhookTransport: WebhookTransport, @unchecked Sendable {
     }
     func post(_ request: WebhookWireRequest) async -> WebhookSendResult {
         let (result, delay) = begin(request)
+        let deadline = ContinuousClock.now + gateTimeout
+        while !passGate(timedOut: Task.isCancelled || ContinuousClock.now >= deadline) { try? await Task.sleep(nanoseconds: 10_000_000) }
         if delay > 0 { try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000)) }
         end(request)
         return result

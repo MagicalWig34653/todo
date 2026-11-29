@@ -244,16 +244,17 @@ final class WebhookSecurityReviewTests: XCTestCase {
     func testTenSlowTargetsAreNotServedOneAfterTheOther() async throws {
         try await withWebhook { f in
             try await prepareTargets(f, hosts: (0..<10).map { "tarpit\($0).example.test" })
+            // No target answers before the full number of deliveries is in flight at once. No wall clock: a loaded machine
+            // only makes this slower, while a worker that waits for one slow target before the next never gets there.
+            f.transport.holdUntilInFlight = WebhookLimits.maxConcurrentDeliveries
+            // After the gate the answers stay open a little, so a worker that starts more than allowed is seen too.
             f.transport.delay = 0.4
             let renewals = Counter()
-            let started = Date()
             let report = try await f.worker().tick(now: Date(), keepLease: { renewals.bump(); return true })
-            let elapsed = Date().timeIntervalSince(started)
             XCTAssertEqual(report.sent, 10, "\(report)")
             XCTAssertEqual(f.transport.requests.count, 10)
-            XCTAssertLessThan(elapsed, 2.0, "serial would take 4 s; took \(elapsed)")
-            XCTAssertGreaterThan(f.transport.maxInFlight, 1)
-            XCTAssertLessThanOrEqual(f.transport.maxInFlight, WebhookLimits.maxConcurrentDeliveries)
+            XCTAssertFalse(f.transport.gateTimedOut, "slow targets held each other up: at most \(f.transport.maxInFlight) in flight at once")
+            XCTAssertEqual(f.transport.maxInFlight, WebhookLimits.maxConcurrentDeliveries)
             XCTAssertGreaterThanOrEqual(renewals.value, 10, "the lease is renewed before every delivery")
             let rows = try await f.rows()
             XCTAssertTrue(rows.allSatisfy { $0.state == "sent" && $0.attempts == 1 })
