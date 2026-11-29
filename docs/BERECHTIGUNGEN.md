@@ -102,6 +102,19 @@ Verliert die Person Rechte, verliert der Agent sie sofort; er kann seine Rechte 
 
 Eine Verknüpfung Unteraufgabe zu übergeordneter Aufgabe gilt nur innerhalb eines Projekts. Beim Verschieben einer Aufgabe in ein anderes Projekt werden ihre Verknüpfung zum Elternteil und die ihrer Unteraufgaben gelöst. Lesepfade (Aufgabenkontext, Command Center, MCP) vertrauen der Verknüpfung nie allein: Unteraufgaben zählen nur im selben Projekt wie ihr Elternteil, damit ein Leser des alten Projekts nichts aus einem verschobenen Kind erfährt. Bestandsdaten bereinigt die Migration `ClearCrossProjectSubtaskLinks`; bis dahin filtern die Leser.
 
+## Karte in ein anderes Projekt verschieben
+
+(Karte `B48A82D3`; REST `PATCH /v1/tasks/{id}` mit `projectID`, MCP `update_task`, PWA-Kartenmenü „Verschieben nach …“)
+
+- **Rechte:** Bearbeiten in Quelle und Ziel. Unsichtbares Projekt: 404; sichtbar ohne Bearbeiten: 403. Die PWA bietet nur Ziele mit Bearbeiten an, ohne Bearbeiten an der Karte keinen Menüpunkt. MCP zusätzlich: beide Projekte in der Verbindung, keine Karte mit offener Frage oder offenem Review.
+- **Zieht mit:** Beschreibung, Kommentare, Anhänge, Kriterien, Fragen, Reviews, Notizen, Entscheidungen, Aktivität, Etiketten, Termine, Wiederholung, Plan-Text und Planschritte, Plan-Schlüssel (außer im Ziel schon vergeben).
+- **Spalte:** die Spalte des Ziels, die zum Status passt (Ziel ohne Spalten: ohne Spalte).
+- **Unteraufgaben:** mit `withSubtasks: true` (so die PWA) ziehen sie mit und bleiben verknüpft; ohne den Schalter (MCP, Sync, ältere Clients) bleiben sie zurück und werden gelöst. Eine einzeln verschobene Unteraufgabe wird vom Elternteil gelöst.
+- **Wird entfernt:** Abhängigkeiten und Meilensteine zu Karten, die zurückbleiben; Verknüpfungen unter gemeinsam verschobenen Karten bleiben.
+- **Zuständigkeit:** bleibt nur, wenn die Person das Zielprojekt sehen darf (ADR 0043). Die einmalige Erlaubnis zum automatischen Start verfällt.
+- **Planfreigabe:** Verlangt das Ziel eine Freigabe, wartet ein freigegebener Plan dort erneut.
+- **Runner:** 409 `agent_work_open`, solange ein Auftrag offen ist (auch wartend auf Abnahme), ein Lauf nicht als beendet bestätigt ist oder eine Pipeline-Ausführung läuft. Ausgenommen sind Läufe widerrufener Geräte und früherer Besitzer; diese bleiben nach dem Verschieben abschließbar. Der Auftragsverlauf bleibt beim Quellprojekt und zeigt den Titel nur, wer die Karte noch lesen darf.
+
 ## Klassisch und Projektmanagement
 
 Der Modus eines Projekts („Anzeige“) ändert nur die **Darstellung**: Klassisch zeigt reine Aufgabenliste und Board, Projektmanagement zusätzlich Überblick, Meilensteine, Agenten und Sync. Er ändert **keine Rechte**. Die Schaltfläche „Teilen“, die eigene Rolle und die Erklärung fehlender Rechte stehen in beiden Modi.

@@ -1,5 +1,15 @@
 # Status
 
+## Nachtrag 29.11.2026 (Nacht): Karten in ein anderes Projekt verschieben (Karte `B48A82D3`, Erwartung f-2bb6148a; kein Deploy)
+
+- **Vorher:** Server konnte den Projektwechsel schon (`PATCH /v1/tasks/{id}`, MCP `update_task`), die PWA nicht. Lücken: Unteraufgaben blieben zurück; eine Karte mit offenem Runner-Auftrag ließ sich verschieben und hing dann fest.
+- **Jetzt:** PWA-Kartenmenü „Verschieben nach …“ (nur Ziele mit Bearbeiten), Unteraufgaben ziehen mit (`withSubtasks`), 409 `agent_work_open`, Konflikt und Ablehnung sichtbar. Regeln: `docs/BERECHTIGUNGEN.md`, Abschnitt „Karte in ein anderes Projekt verschieben“; Verträge `openapi.yaml`, `oauth-mcp.yaml` 1.21.0, Handbuch 1.60.0. Keine Migration.
+- **Mitgefunden:** Die Projektseite löschte beim Nachladen die Fehlermeldung einer Aktion in der offenen Karte (behoben).
+- **Commits:** Server `b55a5f4` (rot: 9 Tests, 19 Fehler), PWA `2293d80` (rot: `task-move.spec.ts` ohne Menüpunkt, `taskMove.test.ts` 2 von 3), Gegenlesen `5e7b63d` (security-auditor: 0 hoch, 2 mittel, 2 niedrig; rot: 2 Tests, 12 Fehler).
+- **Prüfungen:** `swift test` 1239 Tests, 33 übersprungen, 0 Fehler; MariaDB (betroffene Suiten) 87 Tests grün; vitest 910; `svelte-check` 0 Fehler; E2E `task-move` 4/4 in Chromium, Firefox, WebKit gegen echtes Backend; 15 weitere Karten-Specs grün (`card-detail` gegen die gebaute PWA, mit Vite-Proxy scheitert lokal nur dessen OAuth-Schritt).
+- **Bilder** hell/dunkel, 1280 und 320 px, angesehen: `docs/screenshots/karte-verschieben/`.
+- **Offen:** nur Karten (Projektkommentare, Meilensteine, Etikett-Definitionen, Spalten, Filter, Deploy-Ziele bleiben beim Projekt; Projekte selbst verschiebt die Seitenleiste schon); keine Mehrfachauswahl; Apple-Apps (Folgenotiz auf der Karte); niedriger Befund Sperrreihenfolge `decideReview` bei Runner-Reviews gegen Runner-Kommandos (bestand vorher, `WorkflowService.swift`); Server-Deploy (Lino).
+
 ## Nachtrag 29.11.2026: Zuständigkeit Teil 2, iOS (Karte `E9300901`, Erwartung f-304ec284; Apple-Repository, kein Server-Code, kein Deploy)
 
 - iOS-Abschnitt von `docs/PLAN-ZUSTAENDIGKEIT-TEIL-2.md` gebaut: „Für mich“ in „Für dich“, Feld „Zuständig“, „Weitergeben“, Push-Tipp öffnet die Karte, Schalter „Zuweisungen“. Gegen lokalen Server `5474554` mit zwei Konten geprüft (hell/dunkel 9/9).
