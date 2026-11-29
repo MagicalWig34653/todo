@@ -496,6 +496,13 @@ final class FakeGitHub: GitHubTransport, @unchecked Sendable {
     private var _failure: (String, Int)?
     private var _isPrivate = true
     var isPrivate: Bool { get { lock.withLock { _isPrivate } } set { lock.withLock { _isPrivate = newValue } } }
+    private var _truncates = false, _corrupts = false
+    /// A recursive tree listing is cut off (very large repositories).
+    var truncatesTrees: Bool { get { lock.withLock { _truncates } } set { lock.withLock { _truncates = newValue } } }
+    /// A blob read answers with other bytes than its id says.
+    var corruptsBlobs: Bool { get { lock.withLock { _corrupts } } set { lock.withLock { _corrupts = newValue } } }
+    /// A commit GitHub knows that no branch holds (like a commit of a fork).
+    func orphan(files: [String: File]) -> String { lock.withLock { store(Commit(files: files, parents: [], message: "orphan \(commits.count)")) } }
 
     var requests: [Request] { lock.withLock { _requests } }
     var pulls: [Pull] { lock.withLock { _pulls } }
@@ -556,10 +563,20 @@ final class FakeGitHub: GitHubTransport, @unchecked Sendable {
             else {
                 let sha = Self.blobSHA(file.data)
                 blobs[sha] = file.data
-                out[name] = ["path": name, "mode": file.mode, "type": file.mode == "160000" ? "commit" : "blob", "sha": sha]
+                out[name] = ["path": name, "mode": file.mode, "type": file.mode == "160000" ? "commit" : "blob", "sha": sha, "size": file.data.count]
             }
         }
         return out.keys.sorted().map { out[$0]! }
+    }
+
+    /// Every entry below `prefix` with its full path, like `?recursive=1`.
+    private func recursiveEntries(_ files: [String: File], _ prefix: String) -> [[String: Any]] {
+        entries(files, prefix).flatMap { entry -> [[String: Any]] in
+            guard entry["type"] as? String == "tree", let name = entry["path"] as? String else { return [entry] }
+            return [entry] + recursiveEntries(files, prefix + name + "/").map { child in
+                var c = child; c["path"] = "\(name)/\(child["path"] as? String ?? "")"; return c
+            }
+        }
     }
 
     private func isAncestor(_ base: String, of head: String) -> Bool {
@@ -623,10 +640,26 @@ final class FakeGitHub: GitHubTransport, @unchecked Sendable {
             return answer(200, ["status": ends[0] == head ? "identical" : isAncestor(ends[0], of: head) ? "ahead" : "diverged"])
         case ("GET", _) where path.hasPrefix("/git/commits/"):
             guard let c = commits[String(path.dropFirst("/git/commits/".count))] else { return answer(404, ["message": "Not Found"]) }
-            return answer(200, ["tree": ["sha": treeSHA(c.files, "")]])
+            return answer(200, ["sha": String(path.dropFirst("/git/commits/".count)), "tree": ["sha": treeSHA(c.files, "")]])
+        case ("GET", _) where path.hasPrefix("/git/ref/heads/"):
+            let name = String(path.dropFirst("/git/ref/heads/".count)).removingPercentEncoding ?? ""
+            guard let head = refs[name] else { return answer(404, ["message": "Not Found"]) }
+            return answer(200, ["ref": "refs/heads/\(name)", "object": ["sha": head, "type": "commit"]])
+        case ("GET", _) where path.hasPrefix("/commits/"):
+            let prefix = String(path.dropFirst("/commits/".count))
+            guard prefix.count >= 7, let sha = commits.keys.first(where: { $0.hasPrefix(prefix) }) else { return answer(422, ["message": "No commit found"]) }
+            return answer(200, ["sha": sha])
+        case ("GET", "/branches"):
+            return answer(200, refs.sorted { $0.key < $1.key }.map { ["name": $0.key, "commit": ["sha": $0.value]] as [String: Any] })
+        case ("GET", _) where path.hasPrefix("/git/blobs/"):
+            guard var data = blobs[String(path.dropFirst("/git/blobs/".count))] else { return answer(404, ["message": "Not Found"]) }
+            if _corrupts { data.append(0x21) }
+            // Like GitHub: base64 in lines.
+            return answer(200, ["content": data.base64EncodedString(options: [.lineLength64Characters, .endLineWithLineFeed]), "encoding": "base64"])
         case ("GET", _) where path.hasPrefix("/git/trees/"):
             guard let t = trees[String(path.dropFirst("/git/trees/".count))] else { return answer(404, ["message": "Not Found"]) }
-            return answer(200, ["tree": entries(t.files, t.prefix), "truncated": false])
+            let recursive = r.url.contains("recursive=1")
+            return answer(200, ["tree": recursive ? recursiveEntries(t.files, t.prefix) : entries(t.files, t.prefix), "truncated": recursive && _truncates])
         case ("POST", "/git/blobs"):
             guard json["encoding"] as? String == "base64", let data = (json["content"] as? String).flatMap({ Data(base64Encoded: $0) }) else { return answer(422, [:]) }
             let sha = Self.blobSHA(data)

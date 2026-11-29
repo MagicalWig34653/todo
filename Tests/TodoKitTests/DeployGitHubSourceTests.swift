@@ -1,0 +1,319 @@
+import _CryptoExtras
+import Fluent
+import Foundation
+import XCTVapor
+@testable import TodoKit
+
+/// Deploy compare against GitHub (card A291CAB7, ADR 0041/0042 addendum, contracts/deploy.yaml 1.6.0): without a manifest from
+/// the caller the server reads the repository through the GitHub App (read only) and compare, pull, pull request and upload plan
+/// use that commit. GitHub is the in-memory double; the same flow against a real git repository is `scripts/deploy-e2e.sh`.
+extension DeployTargetTests {
+    private static let sourceKey = try! _RSA.Signing.PrivateKey(keySize: .bits2048)
+
+    private func sourceSetup(_ projectID: String, repositories: [String] = ["acme/site"]) -> GitHubAppSetup {
+        let env = ["GITHUB_APP_ID": "424242", "GITHUB_APP_INSTALLATION_ID": "777", "GITHUB_APP_PRIVATE_KEY": Self.sourceKey.pemRepresentation,
+                   "GITHUB_APP_REPOSITORIES": repositories.map { "\(projectID)=\($0)" }.joined(separator: ",")]
+        return GitHubAppSetup.fromEnvironment { env[$0] }
+    }
+
+    /// A configured server with an FTPS target (no host key step) and a repository whose `main` holds `repo`.
+    private func sourceFixture(_ repo: [String: FakeGitHub.File], rules: Obj = [:], _ run: (Fixture, FakeGitHub, String) async throws -> Void) async throws {
+        try await fixture { f in
+            let github = FakeGitHub(publicKey: Self.sourceKey.publicKey, files: repo)
+            f.app.githubApp = sourceSetup(f.projectID)
+            f.app.githubTransport = github
+            let made = try await f.created(["protocol": "ftps", "port": 21, "rules": rules])
+            try await run(f, github, try XCTUnwrap(made["id"] as? String))
+        }
+    }
+
+    private func post(_ f: Fixture, _ path: String, _ body: Obj, token: String? = nil) async throws -> (status: HTTPStatus, body: Obj, text: String) {
+        let r = try await f.test.json(.POST, path, body, token: token ?? f.session)
+        let out = r.body ?? [:]
+        return (r.status, out, String(decoding: try JSONSerialization.data(withJSONObject: out), as: UTF8.self))
+    }
+
+    private func compare(_ f: Fixture, _ target: String, _ body: Obj = [:]) async throws -> (status: HTTPStatus, body: Obj, text: String) {
+        try await post(f, "/v1/deploy-targets/\(target)/compare", body)
+    }
+
+    private func statuses(_ body: Obj) -> [String: String] {
+        Dictionary((body["files"] as? [Obj] ?? []).map { ($0["serverPath"] as? String ?? "?", $0["status"] as? String ?? "?") }, uniquingKeysWith: { a, _ in a })
+    }
+
+    // MARK: Compare
+
+    func testCompareBuildsTheManifestFromGitHubWithTheTargetRules() async throws {
+        let repo: [String: FakeGitHub.File] = [
+            "public/index.html": .init("<p>a</p>\n<p>b</p>\n"), "public/changed.php": .init("neu\n"), "public/new.css": .init("x\n"),
+            "public/win.bat": .init("a\r\nb\r\n"), "public/sub/deep.txt": .init("tief\n"), "public/app.log": .init("log\n"),
+            "public/link": .init("index.html", mode: "120000"), "public/vendor": .init("sub", mode: "160000"), "notes.md": .init("intern\n"),
+        ]
+        let rules: Obj = ["excludes": ["*.log"], "mappings": [["local": "public", "remote": "htdocs"]]]
+        try await sourceFixture(repo, rules: rules) { f, github, id in
+            f.transport.files = [
+                "htdocs/index.html": Data("<p>a</p>\r\n<p>b</p>\r\n".utf8), "htdocs/changed.php": Data("alt\n".utf8),
+                "htdocs/win.bat": Data("a\nb\n".utf8), "htdocs/sub/deep.txt": Data("tief\n".utf8), "htdocs/extra.txt": Data("nur hier\n".utf8),
+                "htdocs/app.log": Data("server log\n".utf8),
+            ]
+            let r = try await compare(f, id)
+            XCTAssertEqual(r.status, .ok, r.text)
+            XCTAssertEqual(r.body["ok"] as? Bool, true, r.text)
+            XCTAssertEqual(statuses(r.body), ["htdocs/index.html": "same", "htdocs/win.bat": "same", "htdocs/sub/deep.txt": "same",
+                                              "htdocs/changed.php": "changed", "htdocs/new.css": "new", "htdocs/extra.txt": "serverOnly"], r.text)
+            let source = try XCTUnwrap(r.body["source"] as? Obj, r.text)
+            XCTAssertEqual(source["repository"] as? String, "acme/site")
+            XCTAssertEqual(source["ref"] as? String, "main")
+            XCTAssertEqual(source["commit"] as? String, github.head("main"))
+            XCTAssertEqual(source["defaultBranch"] as? String, "main")
+            XCTAssertEqual(source["onDefaultBranch"] as? Bool, true)
+
+            // Read only: one token with `contents: read` for this repository, then nothing but GET; no file content is fetched.
+            let token = try XCTUnwrap(github.requests.first)
+            XCTAssertEqual(token.json["permissions"] as? [String: String], ["contents": "read"])
+            XCTAssertEqual(token.json["repositories"] as? [String], ["site"])
+            XCTAssertEqual(github.requests.filter { $0.method != "GET" }.count, 1, "only the token")
+            XCTAssertFalse(github.requests.contains { $0.url.contains("/git/blobs") })
+            XCTAssertEqual(f.transport.writes, [])
+            for secret in [FakeGitHub.token, "PRIVATE KEY", Self.password] { XCTAssertFalse((r.text + f.capture.lines.joined()).contains(secret), secret) }
+        }
+    }
+
+    func testCompareTakesTheChosenBranchOrCommit() async throws {
+        try await sourceFixture(["about.php": .init("main\n")]) { f, github, id in
+            let first = github.head("main")
+            let second = github.commit(on: "main", files: ["about.php": .init("main zwei\n")])
+            let feature = github.commit(on: "feature/neue-seite", files: ["about.php": .init("zweig\n")])
+            f.transport.files = ["about.php": Data("main\n".utf8)]
+
+            func check(_ ref: String?, _ commit: String, _ status: String, onDefault: Bool, line: UInt = #line) async throws {
+                let r = try await compare(f, id, ref.map { ["ref": $0] } ?? [:])
+                XCTAssertEqual(r.body["ok"] as? Bool, true, r.text, line: line)
+                XCTAssertEqual((r.body["source"] as? Obj)?["commit"] as? String, commit, r.text, line: line)
+                XCTAssertEqual((r.body["source"] as? Obj)?["onDefaultBranch"] as? Bool, onDefault, r.text, line: line)
+                XCTAssertEqual(statuses(r.body)["about.php"], status, r.text, line: line)
+            }
+            try await check(nil, second, "changed", onDefault: true)
+            try await check("feature/neue-seite", feature, "changed", onDefault: false)
+            try await check(first, first, "same", onDefault: true)
+            try await check(first.uppercased(), first, "same", onDefault: true)
+            try await check(String(first.prefix(10)), first, "same", onDefault: true)
+            try await check(feature, feature, "changed", onDefault: false)
+        }
+    }
+
+    func testCompareSaysWhyGitHubCannotBeRead() async throws {
+        try await sourceFixture(["about.php": .init("alt\n")]) { f, github, id in
+            f.transport.files = ["about.php": Data("alt\n".utf8)]
+            func refused(_ body: Obj, _ code: String, line: UInt = #line) async throws {
+                let r = try await compare(f, id, body)
+                XCTAssertEqual(r.status, .ok, r.text, line: line)
+                XCTAssertEqual(r.body["ok"] as? Bool, false, r.text, line: line)
+                XCTAssertEqual(r.body["code"] as? String, code, r.text, line: line)
+                XCTAssertNil(r.body["files"], r.text, line: line)
+            }
+            try await refused(["ref": "gibt-es-nicht"], "deploy_github_branch_missing")
+            try await refused(["ref": String(repeating: "a", count: 40)], "deploy_github_commit_missing")
+            // A commit GitHub knows (for example from a fork) that is on no branch of this repository.
+            let foreign = github.orphan(files: ["about.php": .init("fremd\n")])
+            try await refused(["ref": foreign], "deploy_github_commit_foreign")
+
+            let before = github.requests.count
+            for bad in ["../main", "a/./b", "a//b", "-x", "/main", "main/", "x.lock", "a b", "a\nb", "a\\b", "a~1", "a^", "a:b", "a?b", "a*", "a[0]",
+                        ".hidden", "x@{1}", String(repeating: "a", count: 256)] {
+                try await refused(["ref": bad], "deploy_github_ref_invalid")
+            }
+            XCTAssertEqual(github.requests.count, before, "an invalid name never reaches GitHub")
+
+            try await refused(["repository": "acme/other"], "deploy_github_repository_not_allowed")
+            f.app.githubApp = sourceSetup(f.projectID, repositories: ["acme/site", "acme/second"])
+            try await refused([:], "deploy_github_repository_required")
+            f.app.githubApp = sourceSetup(UUID().uuidString)
+            try await refused([:], "deploy_github_repository_not_allowed")
+            f.app.githubApp = GitHubAppSetup.fromEnvironment { _ in nil }
+            try await refused([:], "deploy_github_not_configured")
+            f.app.githubApp = GitHubAppSetup.fromEnvironment { ["GITHUB_APP_ID": "1"][$0] }
+            try await refused([:], "deploy_github_config_invalid")
+            f.app.githubApp = sourceSetup(f.projectID)
+            github.truncatesTrees = true
+            try await refused([:], "deploy_github_repository_too_large")
+            XCTAssertTrue(f.transport.connections.isEmpty, "the server is not asked while the repository cannot be read")
+
+            // Either a manifest or a GitHub state, never both.
+            let both = try await compare(f, id, ["files": [], "ref": "main"])
+            XCTAssertEqual(both.status, .badRequest, both.text)
+            XCTAssertEqual(both.body["reason"] as? String, "deploy_source_ambiguous", both.text)
+        }
+    }
+
+    func testGitHubInfoOfATargetListsRepositoriesAndBranches() async throws {
+        try await sourceFixture(["about.php": .init("alt\n")]) { f, github, id in
+            _ = github.commit(on: "feature/x", files: ["b.txt": .init("b\n")])
+            let ok = try await f.test.json(.GET, "/v1/deploy-targets/\(id)/github", token: f.session)
+            XCTAssertEqual(ok.status, .ok, "\(ok.body ?? [:])")
+            XCTAssertEqual(ok.body?["ok"] as? Bool, true, "\(ok.body ?? [:])")
+            XCTAssertEqual(ok.body?["repositories"] as? [String], ["acme/site"])
+            XCTAssertEqual(ok.body?["repository"] as? String, "acme/site")
+            XCTAssertEqual(ok.body?["defaultBranch"] as? String, "main")
+            XCTAssertEqual(ok.body?["branches"] as? [String], ["main", "feature/x"], "the default branch comes first")
+            XCTAssertEqual(github.requests.first?.json["permissions"] as? [String: String], ["contents": "read"])
+            XCTAssertTrue(f.transport.connections.isEmpty)
+
+            // Several repositories: all are named, the chosen one (default: the first) is read.
+            f.app.githubApp = sourceSetup(f.projectID, repositories: ["acme/site", "acme/second"])
+            let several = try await f.test.json(.GET, "/v1/deploy-targets/\(id)/github", token: f.session)
+            XCTAssertEqual(several.body?["repositories"] as? [String], ["acme/site", "acme/second"], "\(several.body ?? [:])")
+            XCTAssertEqual(several.body?["repository"] as? String, "acme/site")
+            let foreign = try await f.test.json(.GET, "/v1/deploy-targets/\(id)/github?repository=acme/other", token: f.session)
+            XCTAssertEqual(foreign.body?["code"] as? String, "deploy_github_repository_not_allowed", "\(foreign.body ?? [:])")
+
+            f.app.githubApp = GitHubAppSetup.fromEnvironment { _ in nil }
+            let off = try await f.test.json(.GET, "/v1/deploy-targets/\(id)/github", token: f.session)
+            XCTAssertEqual(off.body?["ok"] as? Bool, false)
+            XCTAssertEqual(off.body?["code"] as? String, "deploy_github_not_configured", "\(off.body ?? [:])")
+
+            // Persons only, and nothing for somebody without rights on the project.
+            let token = try await f.mcpToken()
+            let agent = try await f.test.json(.GET, "/v1/deploy-targets/\(id)/github", token: token)
+            XCTAssertEqual(agent.status, .unauthorized)
+        }
+    }
+
+    func testMCPCompareWithoutFilesReadsGitHub() async throws {
+        try await sourceFixture(["about.php": .init("alt\n")]) { f, github, id in
+            f.transport.files = ["about.php": Data("neu\n".utf8)]
+            let token = try await f.mcpToken()
+            let r = try await f.mcp(token, "compare_deploy_target", ["targetID": id])
+            XCTAssertFalse(r.isError, r.text)
+            XCTAssertEqual((r.json?["source"] as? Obj)?["commit"] as? String, github.head("main"), r.text)
+            XCTAssertEqual((r.json?["summary"] as? Obj)?["changed"] as? Int, 1, r.text)
+            let branch = try await f.mcp(token, "compare_deploy_target", ["targetID": id, "ref": "weg"])
+            XCTAssertEqual(branch.json?["code"] as? String, "deploy_github_branch_missing", branch.text)
+
+            // The schema no longer asks for a manifest.
+            let tools = try await f.o.rpc("tools/list", access: token)
+            let list = (tools.body?["result"] as? Obj)?["tools"] as? [Obj] ?? []
+            let schema = try XCTUnwrap(list.first { $0["name"] as? String == "compare_deploy_target" }?["inputSchema"] as? Obj)
+            XCTAssertEqual(schema["required"] as? [String], ["targetID"])
+            let properties = try XCTUnwrap(schema["properties"] as? Obj)
+            for name in ["files", "ref", "repository"] { XCTAssertNotNil(properties[name], name) }
+        }
+    }
+
+    // MARK: Pull, pull request and upload plan on the checked commit
+
+    func testPullFromGitHubUsesTheCheckedCommit() async throws {
+        try await sourceFixture(["about.php": .init("alt\n"), "win.bat": .init("a\r\nb\r\n"), "same.txt": .init("bleibt\n")]) { f, github, id in
+            let checked = github.head("main")
+            _ = github.commit(on: "main", files: ["same.txt": .init("inzwischen anders\n")])
+            f.transport.files = ["about.php": Data("server\r\n".utf8), "win.bat": Data("a\nc\n".utf8), "same.txt": Data("bleibt\n".utf8)]
+            let r = try await post(f, "/v1/deploy-targets/\(id)/pull", ["baseCommit": checked])
+            XCTAssertEqual(r.body["ok"] as? Bool, true, r.text)
+            XCTAssertEqual(r.body["baseCommit"] as? String, checked, r.text)
+            XCTAssertEqual(r.body["repository"] as? String, "acme/site", r.text)
+            let files = Dictionary((r.body["files"] as? [Obj] ?? []).map { ($0["path"] as? String ?? "?", $0["content"] as? String ?? "?") }, uniquingKeysWith: { a, _ in a })
+            // `same.txt` equals the checked commit; a file with CRLF in the repository keeps CRLF.
+            XCTAssertEqual(files, ["about.php": "server\n", "win.bat": "a\r\nc\r\n"], r.text)
+
+            // Without a commit: the head of the default branch, and the answer names it.
+            let head = try await post(f, "/v1/deploy-targets/\(id)/pull", [:])
+            XCTAssertEqual(head.body["baseCommit"] as? String, github.head("main"), head.text)
+            XCTAssertEqual((head.body["files"] as? [Obj] ?? []).compactMap { $0["path"] as? String }, ["about.php", "same.txt", "win.bat"], head.text)
+
+            // MCP the same way.
+            let token = try await f.mcpToken()
+            let agent = try await f.mcp(token, "pull_server_changes", ["targetID": id, "baseCommit": checked])
+            XCTAssertEqual(agent.json?["baseCommit"] as? String, checked, agent.text)
+            XCTAssertTrue(github.requests.filter { $0.url.hasSuffix("/access_tokens") }.allSatisfy { $0.json["permissions"] as? [String: String] == ["contents": "read"] })
+        }
+    }
+
+    func testPublishFromGitHubUsesTheCheckedCommit() async throws {
+        try await sourceFixture(["about.php": .init("alt\n"), "win.bat": .init("a\r\nb\r\n"), "same.txt": .init("bleibt\n")]) { f, github, id in
+            let checked = github.head("main")
+            let later = github.commit(on: "main", files: ["same.txt": .init("inzwischen anders\n")])
+            f.transport.files = ["about.php": Data("server\n".utf8), "win.bat": Data("a\nc\n".utf8), "same.txt": Data("bleibt\n".utf8)]
+            let r = try await post(f, "/v1/deploy-targets/\(id)/pull-request", ["baseCommit": checked])
+            XCTAssertEqual(r.body["ok"] as? Bool, true, r.text)
+            XCTAssertEqual(r.body["baseCommit"] as? String, checked)
+            let commit = try XCTUnwrap(r.body["commit"] as? String)
+            XCTAssertEqual(github.parents(commit), [checked])
+            let branch = try XCTUnwrap(r.body["branch"] as? String)
+            XCTAssertEqual(github.files(branch), ["about.php": .init("server\n"), "win.bat": .init("a\r\nc\r\n"), "same.txt": .init("bleibt\n")])
+            XCTAssertEqual(github.head("main"), later)
+
+            let head = try await post(f, "/v1/deploy-targets/\(id)/pull-request", [:])
+            XCTAssertEqual(head.body["baseCommit"] as? String, later, head.text)
+
+            // A pull request always goes to the default branch: a commit that only a feature branch holds is refused.
+            let feature = github.commit(on: "feature/x", files: ["about.php": .init("zweig\n")])
+            let refused = try await post(f, "/v1/deploy-targets/\(id)/pull-request", ["baseCommit": feature])
+            XCTAssertEqual(refused.body["code"] as? String, "deploy_github_base_unknown", refused.text)
+
+            let token = try await f.o.tokens(scope: CommandCenterTests.scopes + " projects:write").access
+            let agent = try await f.mcp(token, "open_server_changes_pr", ["targetID": id, "baseCommit": checked])
+            XCTAssertEqual(agent.json?["ok"] as? Bool, true, agent.text)
+            XCTAssertEqual(agent.json?["baseCommit"] as? String, checked, agent.text)
+        }
+    }
+
+    func testUploadPlanFromGitHubUsesTheCheckedCommitAndFetchesOnlyWhatItUploads() async throws {
+        let repo: [String: FakeGitHub.File] = ["index.html": .init("<p>a</p>\n"), "neu.css": .init("body{}\n"), "same.txt": .init("bleibt\n"),
+                                               ".env": .init("T=env-GEHEIM\n"), "config.php": .init("<?php $password = 'sehr-geheim-1234';\n")]
+        try await sourceFixture(repo) { f, github, id in
+            let checked = github.head("main")
+            _ = github.commit(on: "main", files: ["neu.css": .init("body{color:red}\n")])
+            f.transport.files = ["same.txt": Data("bleibt\r\n".utf8)]
+
+            let r = try await post(f, "/v1/deploy-targets/\(id)/plans", ["ref": checked])
+            XCTAssertEqual(r.body["ok"] as? Bool, true, r.text)
+            let plan = try XCTUnwrap(r.body["plan"] as? Obj, r.text)
+            XCTAssertEqual(plan["ref"] as? String, checked, r.text)
+            XCTAssertEqual((plan["files"] as? [Obj] ?? []).compactMap { $0["serverPath"] as? String }, ["index.html", "neu.css"], r.text)
+            XCTAssertEqual((plan["summary"] as? Obj)?["unchanged"] as? Int, 1, r.text)
+            let reasons = Dictionary((plan["findings"] as? [Obj] ?? []).map { ($0["path"] as? String ?? "?", $0["reason"] as? String ?? "?") }, uniquingKeysWith: { a, _ in a })
+            XCTAssertEqual(reasons[".env"], "secret_name", r.text)
+            XCTAssertEqual(reasons["config.php"], "secret_content", r.text)
+            // Content comes from GitHub only for files the plan may upload: never the unchanged one, never a secret name.
+            let fetched = github.requests.filter { $0.url.contains("/git/blobs/") }.map { String($0.url.suffix(40)) }
+            XCTAssertEqual(Set(fetched), Set(["<p>a</p>\n", "body{}\n", "<?php $password = 'sehr-geheim-1234';\n"].map { FakeGitHub.blobSHA(Data($0.utf8)) }))
+            XCTAssertFalse(r.text.contains("sehr-geheim-1234"))
+
+            // The approved run writes exactly the state of the checked commit.
+            let planID = try XCTUnwrap(plan["id"] as? String)
+            _ = try await post(f, "/v1/deploy-plans/\(planID)/request", [:])
+            let done = try await post(f, "/v1/deploy-plans/\(planID)/approve", ["overrideDrift": false])
+            XCTAssertEqual(done.body["state"] as? String, "succeeded", done.text)
+            XCTAssertEqual(f.transport.files["neu.css"], Data("body{}\n".utf8))
+            XCTAssertEqual(f.transport.files["index.html"], Data("<p>a</p>\n".utf8))
+            XCTAssertNil(f.transport.files["config.php"])
+
+            // MCP: a branch name; the plan carries the commit it resolved to.
+            let token = try await f.o.tokens(scope: CommandCenterTests.scopes + " projects:write").access
+            let agent = try await f.mcp(token, "plan_deploy", ["targetID": id, "ref": "main"])
+            XCTAssertEqual((agent.json?["plan"] as? Obj)?["ref"] as? String, github.head("main"), agent.text)
+            let missing = try await f.mcp(token, "plan_deploy", ["targetID": id, "ref": "weg"])
+            XCTAssertEqual(missing.json?["code"] as? String, "deploy_github_branch_missing", missing.text)
+        }
+    }
+
+    func testUploadPlanFromGitHubChecksTheLimitsBeforeFetching() async throws {
+        let big = FakeGitHub.File(data: Data(repeating: 0x61, count: 9 * 1024 * 1024))
+        try await sourceFixture(["gross.bin": big, "klein.txt": .init("k\n")]) { f, github, id in
+            f.transport.files = [:]
+            let r = try await post(f, "/v1/deploy-targets/\(id)/plans", [:])
+            XCTAssertEqual(r.body["reason"] as? String ?? r.body["code"] as? String, "deploy_plan_too_large", r.text)
+            XCTAssertFalse(github.requests.contains { $0.url.contains("/git/blobs/") }, "nothing is fetched for a plan that cannot fit")
+        }
+    }
+
+    func testAChangedBlobFromGitHubIsRefused() async throws {
+        try await sourceFixture(["index.html": .init("<p>a</p>\n")]) { f, github, id in
+            f.transport.files = [:]
+            github.corruptsBlobs = true
+            let r = try await post(f, "/v1/deploy-targets/\(id)/plans", [:])
+            XCTAssertEqual(r.body["code"] as? String, "deploy_github_failed", r.text)
+            XCTAssertEqual(f.transport.writes, [])
+        }
+    }
+}
