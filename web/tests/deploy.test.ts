@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError, api } from '../src/lib/api.js';
-import { buildTree, compareChoice, deployErrorText, emptyForm, endpointLabel, formOf, sourceText, summaryOf, writeBody, canApprove, hasOpenRollback, isOpenPlan, sortPlans, type DeployPlan, type DeployTarget } from '../src/lib/deploy.js';
+import { buildTree, compareChoice, deployErrorText, emptyForm, endpointLabel, formOf, planSource, sourceText, summaryOf, writeBody, canApprove, hasOpenRollback, isOpenPlan, sortPlans, type DeployPlan, type DeployTarget } from '../src/lib/deploy.js';
 
 const target: DeployTarget = {
 	id: 't1',
@@ -87,6 +87,20 @@ describe('compare against GitHub (card A291CAB7)', () => {
 		expect(sourceText({ ...source, ref: source.commit })).toBe('Verglichen mit acme/site, Commit 0123456');
 		// A typed short or upper case commit id is a commit, not a branch of that name.
 		expect(sourceText({ ...source, ref: '0123456789AB' })).toBe('Verglichen mit acme/site, Commit 0123456');
+	});
+
+	it('tells the person who approves where the files of a plan come from', () => {
+		expect(planSource({ kind: 'upload', ref: source.commit, source: { ...source, onDefaultBranch: true } })).toEqual({
+			text: 'Aus GitHub: acme/site, Branch feature/neu, Commit 0123456', warning: false
+		});
+		expect(planSource({ kind: 'upload', ref: source.commit, source: { ...source, onDefaultBranch: false } })).toEqual({
+			text: 'Aus GitHub: acme/site, Branch feature/neu, Commit 0123456', warning: true
+		});
+		// Files sent by the caller: the named state is only their claim.
+		expect(planSource({ kind: 'upload', ref: source.commit })).toEqual({ text: `Dateien vom Aufrufer. Angegebener Stand (ungeprüft): ${source.commit}`, warning: false });
+		expect(planSource({ kind: 'upload' })).toBeNull();
+		// A way back restores backups; it keeps naming the state of the run it takes back.
+		expect(planSource({ kind: 'rollback', ref: 'abc' })).toEqual({ text: 'Stand: abc', warning: false });
 	});
 
 	it('asks GitHub for the choice and compares without sending any file', async () => {

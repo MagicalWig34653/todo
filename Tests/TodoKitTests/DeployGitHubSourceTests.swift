@@ -307,6 +307,73 @@ extension DeployTargetTests {
         }
     }
 
+    // MARK: Review findings
+
+    func testHugeSizesInAManifestAreRefused() async throws {
+        try await sourceFixture(["a.txt": .init("a\n")]) { f, _, id in
+            f.transport.files = ["a.txt": Data("server\n".utf8)]
+            let files: [Obj] = [["path": "a.txt", "size": Int.max, "sha256": String(repeating: "0", count: 64)]]
+            for path in ["compare", "pull", "plans"] {
+                let r = try await post(f, "/v1/deploy-targets/\(id)/\(path)", ["files": files])
+                XCTAssertEqual(r.status, .badRequest, "\(path) \(r.text)")
+                XCTAssertEqual(r.body["reason"] as? String, "deploy_manifest_invalid", "\(path) \(r.text)")
+            }
+        }
+    }
+
+    func testPullFromGitHubAsksForABoundedNumberOfFiles() async throws {
+        let names = (0..<501).map { String(format: "f%03d.txt", $0) }
+        let repo = Dictionary(uniqueKeysWithValues: names.map { ($0, FakeGitHub.File("repo \($0)\n")) })
+        try await sourceFixture(repo) { f, github, id in
+            f.transport.files = Dictionary(uniqueKeysWithValues: names.map { ($0, Data("x\n".utf8)) })
+            let r = try await post(f, "/v1/deploy-targets/\(id)/pull", [:])
+            XCTAssertEqual((r.body["files"] as? [Obj])?.count, 500, String(r.text.prefix(500)))
+            XCTAssertEqual(r.body["remaining"] as? [String], ["f500.txt"])
+            XCTAssertEqual(github.requests.filter { $0.url.contains("/git/blobs/") }.count, 500)
+        }
+    }
+
+    func testPullFromGitHubDownloadsABoundedAmountOfTheRepository() async throws {
+        let names = (0..<10).map { "gross\($0).txt" }
+        let repo = Dictionary(uniqueKeysWithValues: names.enumerated().map { i, n in
+            (n, FakeGitHub.File(data: Data(repeating: 0x61 + UInt8(i), count: 7 * 1024 * 1024))) })
+        try await sourceFixture(repo) { f, github, id in
+            f.transport.files = Dictionary(uniqueKeysWithValues: names.map { ($0, Data("klein\n".utf8)) })
+            let r = try await post(f, "/v1/deploy-targets/\(id)/pull", [:])
+            XCTAssertEqual((r.body["files"] as? [Obj])?.count, 9, String(r.text.prefix(500)))
+            XCTAssertEqual(r.body["remaining"] as? [String], ["gross9.txt"])
+            XCTAssertEqual(github.requests.filter { $0.url.contains("/git/blobs/") }.count, 9)
+        }
+    }
+
+    /// The person who approves sees where the files come from; a state named by the caller is not passed off as one from GitHub.
+    func testAPlanSaysWhereItsStateComesFrom() async throws {
+        try await sourceFixture(["index.html": .init("<p>a</p>\n")]) { f, github, id in
+            f.transport.files = [:]
+            let feature = github.commit(on: "feature/x", files: ["index.html": .init("<p>zweig</p>\n")])
+            let made = try await post(f, "/v1/deploy-targets/\(id)/plans", ["ref": "feature/x"])
+            let plan = try XCTUnwrap(made.body["plan"] as? Obj, made.text)
+            func check(_ source: Obj?, _ text: String) {
+                XCTAssertEqual(source?["repository"] as? String, "acme/site", text)
+                XCTAssertEqual(source?["ref"] as? String, "feature/x", text)
+                XCTAssertEqual(source?["commit"] as? String, feature, text)
+                XCTAssertEqual(source?["defaultBranch"] as? String, "main", text)
+                XCTAssertEqual(source?["onDefaultBranch"] as? Bool, false, text)
+            }
+            check(plan["source"] as? Obj, made.text)
+            let again = try await f.test.json(.GET, "/v1/deploy-plans/\(try XCTUnwrap(plan["id"] as? String))", token: f.session)
+            check(again.body?["source"] as? Obj, "\(again.body ?? [:])")
+
+            let content = Data("<p>anders</p>\n".utf8)
+            let files: [Obj] = [["path": "index.html", "size": content.count, "sha256": DeployService.sha256(content),
+                                 "content": content.base64EncodedString()]]
+            let own = try await post(f, "/v1/deploy-targets/\(id)/plans", ["files": files, "ref": github.head("main")])
+            let ownPlan = try XCTUnwrap(own.body["plan"] as? Obj, own.text)
+            XCTAssertEqual(ownPlan["ref"] as? String, github.head("main"), own.text)
+            XCTAssertNil(ownPlan["source"], own.text)
+        }
+    }
+
     func testAChangedBlobFromGitHubIsRefused() async throws {
         try await sourceFixture(["index.html": .init("<p>a</p>\n")]) { f, github, id in
             f.transport.files = [:]
