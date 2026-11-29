@@ -3,6 +3,7 @@
 ## Checkpoint 29.11.2026 (Vormittag): Webhook-Zeittest unter Last (Karte `1CC1B3A5`)
 
 - Teständerung: Gleichzeitigkeit wird über ein Tor im Test-Doppel nachgewiesen statt über die Wanduhr. Kein Produktcode, kein Deploy. Belege: `docs/belege/1CC1B3A5-webhook-zeittest.md`.
+- Abgeschlossen: `ca34caa` auf `origin/main`, CI, Docker publish, E2E und Brain-Validierung grün.
 - Möglicher nächster Wackelkandidat: `testOneHostIsNeverServedInParallel` verlangt `maxInFlight > 1` über 0,3 s Überlappung (bisher kein roter Lauf bekannt).
 
 ## Checkpoint 29.11.2026 (04:00): Karten verschieben (Karte `B48A82D3`)
