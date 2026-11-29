@@ -8,7 +8,7 @@ import type { PipelineStepName, PlanDecisionInput, RetryInput, TaskPipeline } fr
 import type { PipelineSettings, SettingsPatch } from './pipelineSettings.js';
 import type { ContinueInput, StartInput } from './pipelineExecution.js';
 import type { UpdateWebhook, WebhookDelivery, WebhookSettings } from './webhook.js';
-import type { DeployCompareResult, DeployPlan, DeployPlanResult, DeployTarget, DeployTargetWrite, DeployTestResult, ManifestEntry } from './deploy.js';
+import type { DeployCompareResult, DeployGitHubInfo, DeployPlan, DeployPlanResult, DeployTarget, DeployTargetWrite, DeployTestResult } from './deploy.js';
 import type {
 	GitHubAssignment,
 	GitHubConnectMode,
@@ -1556,7 +1556,12 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		/** The server scans again and stores the key only when the fingerprint still matches (409 deploy_host_key_changed). */
 		confirmDeployHostKey: (id: string, fingerprint: string) => request<DeployTarget>('POST', `/deploy-targets/${encodeURIComponent(id)}/host-key`, { fingerprint }),
 		/** Read-only compare of a repo manifest with the server. */
-		compareDeployTarget: (id: string, files: ManifestEntry[]) => request<DeployCompareResult>('POST', `/deploy-targets/${encodeURIComponent(id)}/compare`, { files }),
+		/** Repositories and branches the compare can choose from; the server asks GitHub, not the target. */
+		deployGitHub: (id: string, repository?: string) =>
+			request<DeployGitHubInfo>('GET', `/deploy-targets/${encodeURIComponent(id)}/github${repository ? `?repository=${encodeURIComponent(repository)}` : ''}`),
+		/** The server reads the repository state from GitHub; nothing from this device is sent. */
+		compareDeployTarget: (id: string, choice: { repository: string; ref: string }) =>
+			request<DeployCompareResult>('POST', `/deploy-targets/${encodeURIComponent(id)}/compare`, choice),
 		/** Upload plans and runs of a target (newest first). Only a person with manage approves; nothing else writes to a server. */
 		deployPlans: (targetID: string) => request<{ items: DeployPlan[] }>('GET', `/deploy-targets/${encodeURIComponent(targetID)}/plans`),
 		requestDeployPlan: (id: string) => request<DeployPlan>('POST', `/deploy-plans/${encodeURIComponent(id)}/request`, {}),

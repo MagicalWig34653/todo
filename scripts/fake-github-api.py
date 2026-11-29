@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """A stand-in for the GitHub REST API, backed by a real bare git repository (card 354ADE12, ADR 0042). Tests only.
 
-Implements just what the write path of Todolino uses, verifies the app's RS256 JWT with openssl and journals every request
+Implements just what Todolino uses to read a repository state and to open pull requests, verifies the app's RS256 JWT with openssl and journals every request
 (JSON lines: method, path, ref). It deliberately does NOT restrict which branch may be written: the backend has to do that,
 and the test reads the journal and the repository to prove it.
 
 Usage: fake-github-api.py PORT BARE_REPO PUBLIC_KEY.pem JOURNAL APP_ID INSTALLATION_ID OWNER/REPO
 scripts/fake-github-hub.py (several users and installations) imports the git part (`git_route`, `valid_jwt`).
 """
-import base64, json, os, subprocess, sys, tempfile, time
+import base64, json, os, subprocess, sys, tempfile, time, urllib.parse
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 TOKEN = "ghs_E2EINSTALLATIONTOKENgeheim0123456789"
@@ -43,8 +43,25 @@ def valid_jwt(jwt, public_key, app_id):
         return False
 
 
-def git_route(bare, repository, pulls, method, rest, body):
+def git_route(bare, repository, pulls, method, rest, body, query=""):
     """The git part of the API for one bare repository: (status, answer). Raises ValueError for requests git refuses."""
+    rest = urllib.parse.unquote(rest)
+    if method == "GET" and rest.startswith("/git/ref/heads/"):
+        name = rest[len("/git/ref/"):]
+        found = git(bare, "rev-parse", "--verify", "-q", "refs/" + name, check=False)
+        if found.returncode != 0: return 404, {"message": "Not Found"}
+        return 200, {"ref": "refs/" + name, "object": {"sha": found.stdout.decode().strip(), "type": "commit"}}
+    if method == "GET" and rest == "/branches":
+        lines = out(bare, "for-each-ref", "--format=%(objectname) %(refname:lstrip=2)", "refs/heads").split("\n")
+        return 200, [{"name": name, "commit": {"sha": sha}} for sha, name in (l.split(" ", 1) for l in lines if l)]
+    if method == "GET" and rest.startswith("/commits/"):
+        found = git(bare, "rev-parse", "--verify", "-q", rest.rsplit("/", 1)[1] + "^{commit}", check=False)
+        if found.returncode != 0: return 422, {"message": "No commit found"}
+        return 200, {"sha": found.stdout.decode().strip()}
+    if method == "GET" and rest.startswith("/git/blobs/"):
+        found = git(bare, "cat-file", "blob", rest.rsplit("/", 1)[1], check=False)
+        if found.returncode != 0: return 404, {"message": "Not Found"}
+        return 200, {"content": base64.encodebytes(found.stdout).decode(), "encoding": "base64"}
     if method == "GET" and rest == "": return 200, {"default_branch": "main", "private": True}
     if method == "GET" and rest.startswith("/compare/"):
         base, head = rest[len("/compare/"):].split("...")
@@ -56,10 +73,13 @@ def git_route(bare, repository, pulls, method, rest, body):
         return 200, {"tree": {"sha": out(bare, "rev-parse", rest.rsplit("/", 1)[1] + "^{tree}")}}
     if method == "GET" and rest.startswith("/git/trees/"):
         entries = []
-        for line in git(bare, "ls-tree", "-z", rest.rsplit("/", 1)[1]).stdout.decode().split("\0"):
+        deep = ["-r"] if "recursive=1" in query else []
+        for line in git(bare, "ls-tree", "-z", "-l", *deep, rest.rsplit("/", 1)[1]).stdout.decode().split("\0"):
             if not line: continue
-            meta, name = line.split("\t", 1); mode, kind, sha = meta.split()
-            entries.append({"path": name, "mode": mode, "type": kind, "sha": sha})
+            meta, name = line.split("\t", 1); mode, kind, sha, size = meta.split()
+            entry = {"path": name, "mode": mode, "type": kind, "sha": sha}
+            if kind == "blob": entry["size"] = int(size)
+            entries.append(entry)
         return 200, {"tree": entries, "truncated": False}
     if method == "POST" and rest == "/git/blobs":
         if body.get("encoding") != "base64": raise ValueError("encoding")
@@ -102,7 +122,7 @@ class Handler(BaseHTTPRequestHandler):
     def handle_request(self):
         length = int(self.headers.get("Content-Length") or 0)
         body = json.loads(self.rfile.read(length) or b"{}")
-        path = self.path.split("?")[0]
+        path, _, query = self.path.partition("?")
         with open(journal, "a") as f:
             f.write(json.dumps({"method": self.command, "path": path, "ref": body.get("ref"), "head": body.get("head"), "base": body.get("base"),
                                 "title": body.get("title"), "body": body.get("body"), "repositories": body.get("repositories"),
@@ -117,7 +137,7 @@ class Handler(BaseHTTPRequestHandler):
         if path != prefix and not path.startswith(prefix + "/"): return self.answer(404, {"message": "Not Found"})
         rest = path[len(prefix):]
         try:
-            return self.answer(*git_route(bare, repository, pulls, self.command, rest, body))
+            return self.answer(*git_route(bare, repository, pulls, self.command, rest, body, query))
         except ValueError as e:
             return self.answer(422, {"message": str(e)[:200]})
 

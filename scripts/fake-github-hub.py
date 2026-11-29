@@ -135,7 +135,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.answer(200, {"permission": repo["permissions"].get(parts[4], "none"), "user": {"id": users[parts[4]], "login": parts[4]}})
         if self.command != "GET" and permissions.get("contents") != "write": return self.answer(403, {"message": "Resource not accessible"})
         try:
-            return self.answer(*api.git_route(repo["bare"], name, pulls.setdefault(name, []), self.command, rest, body))
+            return self.answer(*api.git_route(repo["bare"], name, pulls.setdefault(name, []), self.command, rest, body, url.query))
         except ValueError as e:
             return self.answer(422, {"message": str(e)[:200]})
 

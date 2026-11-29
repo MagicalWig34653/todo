@@ -1,6 +1,6 @@
 /**
  * Deploy targets, phase 1b (card 354ADE12, contracts/deploy.yaml, ADR 0039): types of `/v1/.../deploy-targets` and the pure rules
- * of the PWA pages (form <-> request body, error texts, local folder -> manifest, compare result -> file tree). No DOM.
+ * of the PWA pages (form <-> request body, error texts, choice of the GitHub state, compare result -> file tree). No DOM.
  *
  * The PWA creates and edits targets, confirms the SFTP host key, runs the connection test and the compare, and (phase 3, ADR 0044)
  * shows upload plans: only a person's approval here writes to a server. Passwords and keys are write-only: never returned.
@@ -66,10 +66,27 @@ export interface DeployTestResult {
 	offeredHostKey?: { type?: string; fingerprint?: string };
 }
 
-export interface ManifestEntry {
-	path: string;
-	size: number;
-	sha256: string;
+/** Repositories and branches the compare of one target can choose from (`GET .../github`). */
+export interface DeployGitHubInfo {
+	ok: boolean;
+	code?: string;
+	repositories?: string[];
+	repository?: string;
+	defaultBranch?: string;
+	/** The default branch first. */
+	branches?: string[];
+	/** There are more branches than listed. */
+	more?: boolean;
+}
+
+/** The repository state the server read from GitHub. */
+export interface DeploySource {
+	repository: string;
+	/** The chosen branch or commit. */
+	ref: string;
+	commit: string;
+	defaultBranch: string;
+	onDefaultBranch: boolean;
 }
 
 export interface CompareFile {
@@ -85,6 +102,7 @@ export interface DeployCompareResult {
 	code?: string;
 	summary?: Partial<Record<SyncStatus, number>>;
 	files?: CompareFile[];
+	source?: DeploySource;
 }
 
 export const defaultPort = (protocol: string): number => (protocol === 'sftp' ? 22 : protocol === 'ftps-implicit' ? 990 : 21);
@@ -338,45 +356,16 @@ export function sortPlans(plans: DeployPlan[]): DeployPlan[] {
 	return [...plans.filter((p) => p.state === 'requested'), ...plans.filter((p) => p.state !== 'requested')];
 }
 
-// ---- manifest from a local folder ------------------------------------------------------------------------------------
+// ---- the repository state on GitHub (card A291CAB7) -------------------------------------------------------------------
 
-/** Folders no target ever wants; skipped before hashing so a checkout with dependencies stays fast. The server applies the rules. */
-const SKIP_DIRS = new Set(['.git', 'node_modules']);
-export const MAX_MANIFEST = 50_000;
+/** What the compare asks for: a typed commit (or a branch that is not listed) wins over the chosen branch. */
+export const compareChoice = (repository: string, branch: string, typed: string): { repository: string; ref: string } => ({ repository, ref: typed.trim() || branch });
 
-export interface PickedFile {
-	/** `webkitRelativePath`: the picked folder's name, then the path inside it. */
-	relativePath: string;
-	size: number;
-	bytes: () => Promise<ArrayBuffer>;
-}
-
-/** Repo-relative path of a picked file, or null when it is skipped. */
-export function manifestPath(relativePath: string): string | null {
-	const segs = relativePath.split('/').filter(Boolean).slice(1);
-	if (segs.length === 0 || segs.some((s) => SKIP_DIRS.has(s))) return null;
-	return segs.join('/');
-}
-
-export async function sha256Hex(data: ArrayBuffer): Promise<string> {
-	const digest = await crypto.subtle.digest('SHA-256', data);
-	return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
-}
-
-/** Body limit of POST .../compare on the server (16 MB); checked before sending so the person gets a clear text, not a 413. */
-export const MAX_MANIFEST_BYTES = 16 * 1024 * 1024;
-
-export async function buildManifest(files: PickedFile[], onProgress?: (done: number, total: number) => void): Promise<ManifestEntry[] | 'tooMany' | 'empty'> {
-	const picked = files.map((f) => ({ f, path: manifestPath(f.relativePath) })).filter((x): x is { f: PickedFile; path: string } => x.path !== null);
-	if (picked.length === 0) return 'empty';
-	if (picked.length > MAX_MANIFEST) return 'tooMany';
-	const out: ManifestEntry[] = [];
-	for (const [i, { f, path }] of picked.entries()) {
-		out.push({ path, size: f.size, sha256: await sha256Hex(await f.bytes()) });
-		onProgress?.(i + 1, picked.length);
-	}
-	out.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
-	return new TextEncoder().encode(JSON.stringify({ files: out })).length > MAX_MANIFEST_BYTES ? 'tooMany' : out;
+/** Which state was compared, with the short commit id. */
+export function sourceText(source: DeploySource): string {
+	const commit = source.commit.slice(0, 7);
+	const byID = source.commit.startsWith(source.ref.toLowerCase());
+	return byID ? t('deploy.sync.source.commit', { repository: source.repository, commit }) : t('deploy.sync.source.branch', { repository: source.repository, ref: source.ref, commit });
 }
 
 // ---- file tree of a compare result ------------------------------------------------------------------------------------

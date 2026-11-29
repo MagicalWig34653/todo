@@ -1,23 +1,23 @@
 import { expect, test, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { mkdirSync } from 'node:fs';
 
 // Deploy targets in the PWA, phase 1b (card 354ADE12, contracts/deploy.yaml): persons create, edit and delete targets, confirm the
-// SFTP host key and look at the read-only sync view (file tree with status). Nothing is uploaded, nothing on a server changes.
+// SFTP host key and look at the read-only sync view (file tree with status). The compared state comes from GitHub (card A291CAB7),
+// no local folder. Nothing is uploaded, nothing on a server changes.
 // Needs a fresh backend database with SETTINGS_ENCRYPTION_KEY. Run on its own:
 //   npx playwright test e2e/deploy-targets.spec.ts --project=chromium
-// The last test needs the real SFTP test server of scripts/test-deploy-servers.sh and a backend with DEPLOY_ALLOW_PRIVATE_HOSTS=1;
-// scripts/deploy-pwa-e2e.sh starts all of it. Without E2E_DEPLOY_SFTP_PORT that test is skipped (GitHub CI has no containers).
+// The last tests need the real SFTP test server of scripts/test-deploy-servers.sh, a backend with DEPLOY_ALLOW_PRIVATE_HOSTS=1 and
+// the GitHub stand-in (scripts/fake-github-hub.py over a bare repository); scripts/deploy-pwa-e2e.sh starts all of it. Without
+// E2E_DEPLOY_SFTP_PORT those tests are skipped (GitHub CI has no containers) and the server has no GitHub app.
 // Screenshots (light and dark) go to E2E_SHOTS when set.
 const BOOTSTRAP_TOKEN = process.env.BOOTSTRAP_TOKEN ?? 'dev-bootstrap-only';
 const SFTP_PORT = process.env.E2E_DEPLOY_SFTP_PORT;
+const GITHUB = process.env.E2E_GITHUB_URL;
 const SHOTS = process.env.E2E_SHOTS;
 test.describe.configure({ mode: 'serial' });
 let page: Page;
-const temps: string[] = [];
 const json = { headers: { 'Content-Type': 'application/json' } };
 
 test.beforeAll(async ({ browser }) => {
@@ -67,28 +67,6 @@ async function theme(mode: 'dark' | 'light') {
 	expect(put.status(), await put.text()).toBeLessThan(300);
 	await page.emulateMedia({ colorScheme: mode });
 	await page.evaluate((m) => localStorage.setItem('todo.theme', m), mode);
-}
-
-/** A local folder like a repository checkout: same, changed (CRLF on the server only), new, and files the default rules exclude. */
-function repoFolder(vendorFiles = 0): string {
-	const root = mkdtempSync(join(tmpdir(), 'deploy-pwa-'));
-	temps.push(root);
-	const dir = join(root, 'kubus');
-	const files: Record<string, string> = {
-		'index.php': 'hi\n',
-		'css/app.css': 'a{}\nb{}\n',
-		'about.php': 'neu\n',
-		'kontakt.php': '<?php echo 1;\n',
-		'.env': 'SECRET=1\n',
-		'node_modules/x/index.js': 'x\n'
-	};
-	// Many small files like a vendor/ folder: the manifest is then far above the server's default 256 kB body limit.
-	for (let i = 0; i < vendorFiles; i++) files[`vendor/pkg-${Math.floor(i / 100)}/src/File${i}.php`] = `<?php // ${i}\n`;
-	for (const [path, text] of Object.entries(files)) {
-		mkdirSync(dirname(join(dir, path)), { recursive: true });
-		writeFileSync(join(dir, path), text);
-	}
-	return dir;
 }
 
 test('creates, edits and deletes targets; FTP is marked unencrypted; credentials never come back', async () => {
@@ -194,10 +172,15 @@ test('host key confirmation and the read-only sync view (server answers simulate
 		const current = (await (await page.request.get(`/v1/deploy-targets/${id}`)).json()) as Record<string, unknown>;
 		await r.fulfill({ json: { ...current, hostKey: { confirmed: true, type: 'ssh-ed25519', fingerprint } } });
 	});
+	const commit = '0123456789abcdef0123456789abcdef01234567';
+	await page.route(`**/v1/deploy-targets/${id}/github*`, (r) =>
+		r.fulfill({ json: { ok: true, repositories: ['acme/kubus'], repository: 'acme/kubus', defaultBranch: 'main', branches: ['main', 'feature/neu'], more: false } })
+	);
 	await page.route(`**/v1/deploy-targets/${id}/compare`, (r) =>
 		r.fulfill({
 			json: {
 				ok: true,
+				source: { repository: 'acme/kubus', ref: 'feature/neu', commit, defaultBranch: 'main', onDefaultBranch: false },
 				summary: { same: 2, new: 1, changed: 1, serverOnly: 1, unverified: 0 },
 				files: [
 					{ path: 'index.php', serverPath: 'index.php', status: 'same', repoSize: 3, serverSize: 3 },
@@ -223,12 +206,25 @@ test('host key confirmation and the read-only sync view (server answers simulate
 	await rows().first().getByTestId('deploy-sync').click();
 	const sync = dialog().getByTestId('deploy-sync-view');
 	await expect(sync.getByTestId('deploy-sync-readonly')).toContainText('lädt nichts hoch');
+	// No folder on this device: repository and branch come from GitHub, the default branch is chosen.
+	await expect(sync.locator('input[type="file"]')).toHaveCount(0);
+	const branch = sync.getByLabel('Branch', { exact: true });
+	await expect(sync.getByLabel('Repository', { exact: true })).toHaveValue('acme/kubus');
+	await expect(sync.getByLabel('Repository', { exact: true })).toBeDisabled();
+	await expect(branch).toHaveValue('main');
+	await expect(branch.locator('option')).toHaveText(['main (Standard)', 'feature/neu']);
+	await branch.selectOption('feature/neu');
 	const compare = page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/compare'));
-	await sync.getByTestId('deploy-sync-folder').setInputFiles(repoFolder());
-	// The browser sends paths relative to the folder with size and SHA-256, never contents; node_modules is skipped.
-	const sent = ((await compare).postDataJSON() as { files: { path: string; size: number; sha256: string }[] }).files;
-	expect(sent.map((f) => f.path)).toEqual(['.env', 'about.php', 'css/app.css', 'index.php', 'kontakt.php']);
-	expect(sent.find((f) => f.path === 'index.php')).toEqual({ path: 'index.php', size: 3, sha256: '98ea6e4f216f2fb4b69fff9b3a44842c38686ca685f3f55dc48c5d3fb1107be4' });
+	await sync.getByTestId('deploy-sync-start').click();
+	// Only the choice is sent, nothing about local files.
+	expect((await compare).postDataJSON()).toEqual({ repository: 'acme/kubus', ref: 'feature/neu' });
+	await expect(sync.getByTestId('deploy-sync-source')).toHaveText('Verglichen mit acme/kubus, Branch feature/neu, Commit 0123456');
+	// A typed commit wins over the branch.
+	await sync.getByLabel('Commit oder Branch (optional)').fill(' 0123456789 ');
+	await expect(branch).toBeDisabled();
+	const byCommit = page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/compare'));
+	await sync.getByTestId('deploy-sync-start').click();
+	expect((await byCommit).postDataJSON()).toEqual({ repository: 'acme/kubus', ref: '0123456789' });
 	await expect(sync.getByTestId('deploy-sync-count-same')).toHaveText('2 gleich');
 	await expect(sync.getByTestId('deploy-sync-count-changed')).toHaveText('1 geändert');
 	await expect(sync.getByTestId('deploy-sync-count-new')).toHaveText('1 neu');
@@ -246,11 +242,31 @@ test('host key confirmation and the read-only sync view (server answers simulate
 	await noOverflow('sync view at 320 px');
 	await page.setViewportSize({ width: 1280, height: 860 });
 	await page.unrouteAll();
+
+	// The real server from here on: without a GitHub app (CI) or without a mapped repository it says what is missing.
+	await openTargets('Kubus');
+	await rows().first().getByTestId('deploy-sync').click();
+	await expect(sync.getByTestId('deploy-sync-error')).toContainText(GITHUB ? 'zuordnen' : 'GitHub-App noch nicht eingerichtet');
+	await expect(sync.getByRole('button', { name: 'Erneut versuchen' })).toBeVisible();
+	await expect(sync.getByTestId('deploy-sync-start')).toHaveCount(0);
+	await noOverflow('sync error');
 });
 
-test('real SFTP server: confirm the host key, test, and compare a local folder (read only)', async () => {
+/** Connects the own GitHub account at the stand-in (real redirects) and maps the repository to the project. */
+async function mapRepository(projectID: string, login: string, repository: string) {
+	await page.goto('/settings/github');
+	await page.getByTestId('github-connect').click();
+	await page.getByRole('link', { name: new RegExp(`^Als ${login} `) }).click();
+	await expect(page.getByTestId('github-return-status')).toHaveAttribute('data-phase', 'done');
+	const { connections } = (await (await page.request.get('/v1/github')).json()) as { connections: { id: string }[] };
+	const mapped = await page.request.post(`/v1/projects/${projectID}/github-repositories`, { ...json, data: { connectionID: connections[0].id, repository } });
+	expect(mapped.ok(), await mapped.text()).toBeTruthy();
+}
+
+test('real SFTP server and GitHub: confirm the host key, test, and compare with a branch of the repository (read only)', async () => {
 	test.skip(!SFTP_PORT, 'needs scripts/deploy-pwa-e2e.sh (real SFTP container, DEPLOY_ALLOW_PRIVATE_HOSTS=1)');
-	await createProject('Kubus Echt');
+	test.setTimeout(180_000);
+	const project = await createProject('Kubus Echt');
 	await openTargets('Kubus Echt');
 	await dialog().getByTestId('deploy-add').click();
 	await form().getByLabel('Name', { exact: true }).fill('Kubus Test');
@@ -273,7 +289,45 @@ test('real SFTP server: confirm the host key, test, and compare a local folder (
 
 	await rows().first().getByTestId('deploy-sync').click();
 	const sync = dialog().getByTestId('deploy-sync-view');
-	await sync.getByTestId('deploy-sync-folder').setInputFiles(repoFolder(3000));
+	await expect(sync.getByTestId('deploy-sync-error')).toContainText('zuordnen');
+	/** Light and dark pictures of an error the real server reports. */
+	const errors = async (name: 'fehler-nicht-zugeordnet' | 'fehler-branch') => {
+		if (!SHOTS) return;
+		mkdirSync(SHOTS, { recursive: true });
+		for (const mode of ['light', 'dark'] as const) {
+			await theme(mode);
+			await openTargets('Kubus Echt');
+			await rows().first().getByTestId('deploy-sync').click();
+			if (name === 'fehler-branch') {
+				await sync.getByLabel('Commit oder Branch (optional)').fill('gibt/es-nicht');
+				await sync.getByTestId('deploy-sync-start').click();
+			}
+			await expect(sync.getByTestId('deploy-sync-error')).toBeVisible({ timeout: 30_000 });
+			await page.screenshot({ path: `${SHOTS}/${name}-${mode === 'light' ? 'hell' : 'dunkel'}.png` });
+		}
+		await theme('light');
+	};
+	await errors('fehler-nicht-zugeordnet');
+
+	await mapRepository(project.id, 'alice', 'alice/site');
+	await openTargets('Kubus Echt');
+	await rows().first().getByTestId('deploy-sync').click();
+	const branch = sync.getByLabel('Branch', { exact: true });
+	await expect(sync.getByLabel('Repository', { exact: true })).toHaveValue('alice/site', { timeout: 30_000 });
+	await expect(branch).toHaveValue('main');
+	// A branch that does not exist is named as such.
+	await sync.getByLabel('Commit oder Branch (optional)').fill('gibt/es-nicht');
+	await sync.getByTestId('deploy-sync-start').click();
+	await expect(sync.getByTestId('deploy-sync-error')).toHaveText('Diesen Branch gibt es im Repository nicht (gelöscht oder falsch geschrieben).', { timeout: 30_000 });
+	await sync.getByLabel('Commit oder Branch (optional)').fill('');
+	// Another branch holds one file more.
+	await branch.selectOption('feature/neu');
+	await sync.getByTestId('deploy-sync-start').click();
+	await expect(sync.getByTestId('deploy-sync-count-new')).toHaveText('3002 neu', { timeout: 60_000 });
+	await expect(sync.getByTestId('deploy-sync-source')).toHaveText(/^Verglichen mit alice\/site, Branch feature\/neu, Commit [0-9a-f]{7}$/);
+	await branch.selectOption('main');
+	await sync.getByTestId('deploy-sync-start').click();
+	await expect(sync.getByTestId('deploy-sync-source')).toHaveText(/^Verglichen mit alice\/site, Branch main, Commit [0-9a-f]{7}$/, { timeout: 60_000 });
 	await expect(sync.getByTestId('deploy-sync-summary')).toBeVisible({ timeout: 60_000 });
 	await expect(sync.getByTestId('deploy-sync-count-new')).toHaveText('3001 neu');
 	// A big folder starts collapsed with its counts; small ones are open.
@@ -282,11 +336,11 @@ test('real SFTP server: confirm the host key, test, and compare a local folder (
 	await expect(sync.locator('[data-testid="deploy-sync-dir"][data-path="css"] details').first()).toHaveAttribute('open');
 	const status = async (name: string) => sync.getByTestId('deploy-sync-file').filter({ has: page.getByText(name, { exact: true }) }).getAttribute('data-status');
 	expect(await status('index.php')).toBe('same');
-	expect(await status('app.css')).toBe('same'); // CRLF on the server, LF in the folder
+	expect(await status('app.css')).toBe('same'); // CRLF on the server, LF in the repository
 	expect(await status('about.php')).toBe('changed');
 	expect(await status('kontakt.php')).toBe('new');
 	expect(await status('designer.html')).toBe('serverOnly');
-	// Default excludes: neither .env nor node_modules show up; symlinks on the server are not listed.
+	// Default excludes: neither .env nor node_modules show up although the repository holds them; symlinks on the server are not listed.
 	const fileAt = (path: string) => sync.locator(`[data-testid="deploy-sync-file"][data-path*="${path}"]`);
 	await expect(fileAt('.env')).toHaveCount(0);
 	await expect(fileAt('node_modules')).toHaveCount(0);
@@ -309,14 +363,21 @@ test('real SFTP server: confirm the host key, test, and compare a local folder (
 			await page.screenshot({ path: `${SHOTS}/formular-ftp-${suffix}.png` });
 			await form().getByRole('button', { name: 'Abbrechen' }).click();
 			await rows().first().getByTestId('deploy-sync').click();
-			await dialog().getByTestId('deploy-sync-view').getByTestId('deploy-sync-folder').setInputFiles(repoFolder());
-			await expect(dialog().getByTestId('deploy-sync-summary')).toBeVisible({ timeout: 30_000 });
+			await expect(sync.getByTestId('deploy-sync-start')).toBeEnabled({ timeout: 30_000 });
+			await page.screenshot({ path: `${SHOTS}/auswahl-${suffix}.png` });
+			await sync.getByTestId('deploy-sync-start').click();
+			await expect(dialog().getByTestId('deploy-sync-summary')).toBeVisible({ timeout: 60_000 });
 			await page.screenshot({ path: `${SHOTS}/sync-${suffix}.png` });
 			await page.setViewportSize({ width: 390, height: 844 });
 			await page.screenshot({ path: `${SHOTS}/sync-mobil-${suffix}.png` });
 		}
 		await theme('light');
+		await page.setViewportSize({ width: 1280, height: 860 });
+		await errors('fehler-branch');
 	}
+	await page.setViewportSize({ width: 320, height: 700 });
+	await noOverflow('real sync view at 320 px');
+	await page.setViewportSize({ width: 1280, height: 860 });
 });
 
 /** The repo state as an agent sends it: manifest with content. */
@@ -440,5 +501,4 @@ async function shotPlans(name: string, project: string, planID: string) {
 }
 
 test.afterAll(() => {
-	for (const d of temps) rmSync(d, { recursive: true, force: true });
 });

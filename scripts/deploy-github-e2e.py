@@ -1,5 +1,6 @@
 # Phase 2b of deploy targets (card 354ADE12, ADR 0042): a file changed on a real SFTP server becomes a branch `server/*`, one commit
-# and a pull request in a real git repository behind scripts/fake-github-api.py. Not run on its own: deploy-e2e.py executes it in its
+# and a pull request in a real git repository behind scripts/fake-github-api.py. Then the server reads that repository itself (card
+# A291CAB7): choice, compare, pull, pull request and an upload plan without any local files. Not run on its own: deploy-e2e.py executes it in its
 # "github" mode (it provides http, check, tool, oauth_token, target, session, project, scratch, ...).
 bare = os.path.join(scratch, "github.git")
 journal_path = os.path.join(scratch, "github-journal.jsonl")
@@ -118,6 +119,64 @@ check("only creating requests, only server/* refs and pull request heads",
 check("every ref outside server/ is as before", {k: v for k, v in refs().items() if not k.startswith("refs/heads/server/")}
       == {"refs/heads/main": main_sha, "refs/heads/feature/designer": feature_sha}, refs())
 check("the server was only read", server_sums() == before)
+
+# --- The server reads the repository itself (card A291CAB7) --------------------------------------------------------------
+snapshot, count = refs(), len(journal())
+st, r = http("GET", f"/v1/deploy-targets/{tid}/github", token=session)
+check("choice: allowed repository, default branch first, other branches", st == 200 and r.get("ok") is True and r.get("repositories") == ["acme/kubus"]
+      and r.get("repository") == "acme/kubus" and r.get("defaultBranch") == "main" and r.get("branches", [])[:1] == ["main"]
+      and "feature/designer" in r.get("branches", []), (st, r))
+
+
+def compare(**extra): return http("POST", f"/v1/deploy-targets/{tid}/compare", extra, session)
+def statuses(r): return {f["serverPath"]: f["status"] for f in r.get("files", [])}
+
+
+st, r = compare()
+check("compare without files reads the head of main", st == 200 and r.get("ok") is True and r.get("source") == {"repository": "acme/kubus", "ref": "main",
+      "commit": main_sha, "defaultBranch": "main", "onDefaultBranch": True}, (st, r))
+found = statuses(r)
+check("compare against GitHub: same, changed, only on the server", found.get("index.php") == "same" and found.get("about.php") == "same"
+      and found.get("css/app.css") == "changed" and found.get("neue seite.html") == "serverOnly" and "wip.txt" not in found, found)
+st, r = compare(ref="feature/designer")
+check("a chosen branch is compared", r.get("source", {}).get("commit") == feature_sha and r["source"]["onDefaultBranch"] is False
+      and statuses(r).get("wip.txt") == "new", (st, r))
+st, r = compare(ref=main_sha[:10])
+check("an abbreviated commit is compared", r.get("source", {}).get("commit") == main_sha, (st, r))
+err, text, r = tool(agent, "compare_deploy_target", {"targetID": tid, "ref": "feature/designer"})
+check("agent: compare_deploy_target without files names the commit", not err and r["ok"] is True and r["source"]["commit"] == feature_sha, text)
+st, r = compare(ref="gibt/es-nicht")
+check("a missing branch is said so", st == 200 and r.get("ok") is False and r.get("code") == "deploy_github_branch_missing", (st, r))
+st, r = compare(repository="acme/other")
+check("a repository that is not allowed is said so", st == 200 and r.get("code") == "deploy_github_repository_not_allowed", (st, r))
+st, r = compare(ref="main", files=manifest)
+check("files and ref together are refused", st == 400 and r.get("reason") == "deploy_source_ambiguous", (st, r))
+st, r = http("POST", f"/v1/deploy-targets/{tid}/compare", {}, stranger)
+check("another account cannot compare", st == 404, (st, r))
+
+st, r = http("POST", f"/v1/deploy-targets/{tid}/pull", {"paths": ["css/app.css", "neue seite.html"]}, session)
+check("pull on the checked commit", st == 200 and r.get("ok") is True and r.get("baseCommit") == main_sha and r.get("repository") == "acme/kubus"
+      and {f["path"]: (f["encoding"], f["content"]) for f in r.get("files", [])}
+      == {"css/app.css": ("utf-8", "a{color:red}\nb{}\n"), "neue seite.html": ("utf-8", "<p>@lino neu</p>\n")}, (st, r))
+tokens = [e for e in journal()[count:] if e["path"].endswith("/access_tokens")]
+check("reading asks for a token with contents: read only", tokens and all(e["permissions"] == {"contents": "read"} and e["repositories"] == ["kubus"] for e in tokens), tokens)
+check("reading wrote nothing to GitHub", refs() == snapshot and all(e["method"] == "GET" or e["path"].endswith("/access_tokens") for e in journal()[count:]), journal()[count:])
+
+st, r = http("POST", f"/v1/deploy-targets/{tid}/pull-request", {}, session)
+check("pull request without files starts at the head of main", st == 200 and r.get("ok") is True and r.get("baseCommit") == main_sha
+      and gh("rev-parse", r["commit"] + "~1").strip() == main_sha, (st, r))
+check("its commit is the server content", gh("show", r.get("commit", "") + ":css/app.css") == "a{color:red}\nb{}\n")
+
+st, r = http("POST", f"/v1/deploy-targets/{tid}/plans", {"ref": "feature/designer", "note": "Stand aus GitHub"}, session)
+check("upload plan from GitHub names the commit", st == 200 and r.get("ok") is True and r["plan"]["ref"] == feature_sha, (st, r))
+plan_id = r.get("plan", {}).get("id", "")
+st, r = http("POST", f"/v1/deploy-plans/{plan_id}/request", {}, session)
+check("request the plan", st == 200, (st, r))
+st, r = http("POST", f"/v1/deploy-plans/{plan_id}/approve", {"overrideDrift": True}, session)
+check("approve the plan: exactly the differing files are written", st == 200 and r.get("state") == "succeeded" and sorted(r.get("written", [])) == ["css/app.css", "wip.txt"], (st, r))
+written = run("docker", "exec", SFTP_CONTAINER, "sh", "-c", "cd /home/deploy/site && cat wip.txt css/app.css")
+check("the server holds the bytes of the checked commit", written.replace("\r\n", "\n") == "unfertig\na{}\nb{}\n", written)
+check("main and the foreign branch are still untouched", refs()["refs/heads/main"] == main_sha and refs()["refs/heads/feature/designer"] == feature_sha)
 
 # --- Secrets -------------------------------------------------------------------------------------------------------------
 key_lines = [l for l in open(key_path).read().split("\n") if l and not l.startswith("-----")]
