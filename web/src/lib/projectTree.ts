@@ -1,3 +1,4 @@
+import { can, roleOf } from './access.js';
 import type { Project } from './api.js';
 
 export interface ProjectNode {
@@ -95,6 +96,11 @@ export function planMoveTo(projects: Project[], id: string, parentID: string | n
 	const p = projects.find((x) => x.id === id);
 	if (!p || visibleParent(projects, p) === parentID) return null;
 	return { parentID, index: siblingsOf(projects, parentID, id).length, reparent: true };
+}
+
+/** Projects a card of `currentID` may be moved to: every other one with edit right, as the tree shows them. */
+export function moveTargets(projects: Project[], currentID: string | null): { project: Project; depth: number }[] {
+	return flatten(buildTree(projects)).filter((x) => x.project.id !== currentID && can(roleOf(x.project), 'addTask'));
 }
 
 /** IDs of a project and all its descendants; these are invalid move targets. */

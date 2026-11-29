@@ -8,7 +8,7 @@
 	import RoleChip from './RoleChip.svelte';
 	import ShareButton from './ShareButton.svelte';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
-	import { attempt } from '#lib/notice.svelte.js';
+	import { attempt, attemptLoad, notice } from '#lib/notice.svelte.js';
 	import type { ProjectSub } from '#lib/routing.js';
 	import { ui } from '#lib/ui.svelte.js';
 	import { workspace } from '#lib/workspace.svelte.js';
@@ -115,11 +115,13 @@
 		void projectKey;
 		void ui.changeTick;
 		void viewMode;
-		attempt(reload);
+		// Also runs when data changed behind an open card: a reload must not remove the message of that action (card B48A82D3).
+		attemptLoad(reload);
 	});
 	$effect(() => {
 		// A different project: start from a clean state (no flash of the previous project's tasks).
 		void projectKey;
+		notice.clear();
 		loaded = false;
 		tasks = [];
 		board = null;

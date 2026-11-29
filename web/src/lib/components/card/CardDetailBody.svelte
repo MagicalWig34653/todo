@@ -7,6 +7,7 @@
 	import { buildReport, visibleTabs, type CardTab } from '#lib/cardTabs.js';
 	import { percentOf } from '#lib/commandCenter.js';
 	import { describeError } from '#lib/errors.js';
+	import { moveTargets } from '#lib/projectTree.js';
 	import type { ActionRequest, ForYouConfirmation } from '#lib/forYou.js';
 	import { type MessageKey, t } from '#lib/i18n/index.js';
 	import { startLiveRefresh } from '#lib/liveRefresh.js';
@@ -19,7 +20,9 @@
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import { Select } from '#lib/components/ui/select/index.js';
 	import Check from '@lucide/svelte/icons/check';
+	import FolderInput from '@lucide/svelte/icons/folder-input';
 	import Link2 from '@lucide/svelte/icons/link-2';
 	import SquareArrowOutUpRight from '@lucide/svelte/icons/square-arrow-out-up-right';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -83,6 +86,13 @@
 	let pickDependency = $state(false);
 	let pickMilestone = $state(false);
 	let confirmDelete = $state(false);
+	/** The "Verschieben nach" form of the card menu, and the name of the project the card was just moved to. */
+	let moving = $state(false);
+	let moveTarget = $state('');
+	let moveBusy = $state(false);
+	let movedTo = $state<string | null>(null);
+	let moveSelect = $state<HTMLElement | null>(null);
+	let movedNote = $state<HTMLElement | null>(null);
 	let copied = $state(false);
 
 	async function fetchAll(c: CardRef): Promise<Loaded> {
@@ -118,6 +128,8 @@
 		error = null;
 		decided = null;
 		confirmDelete = false;
+		moving = false;
+		movedTo = null;
 		pickLabel = pickDependency = pickMilestone = false;
 		untrack(() => void load());
 	});
@@ -261,6 +273,37 @@
 			statusBusy = false;
 		}
 	}
+	/** Only projects with edit right; empty (no menu entry) without edit right on the card's own project. */
+	const targets = $derived(canEdit ? moveTargets(workspace.projects, projectID) : []);
+	/** A live refresh may take a target away (rights, deleted project): the button then waits for a new choice. */
+	const chosenTarget = $derived(targets.find((x) => x.project.id === moveTarget)?.project ?? null);
+	async function startMove() {
+		confirmDelete = false;
+		movedTo = null;
+		moveTarget = '';
+		moving = true;
+		await tick();
+		moveSelect?.querySelector('select')?.focus();
+	}
+	async function moveCard(e: SubmitEvent) {
+		e.preventDefault();
+		const target = chosenTarget;
+		if (!task || !target || moveBusy) return;
+		moveBusy = true;
+		try {
+			await attempt(async () => {
+				await api.updateTask(task, { projectID: target.id, withSubtasks: true });
+				moving = false;
+				movedTo = target.name;
+				await changed();
+				await Promise.all([workspace.reloadTasks(), pipelineControl.refresh()]);
+				await tick();
+				movedNote?.focus();
+			}, changed);
+		} finally {
+			moveBusy = false;
+		}
+	}
 	async function copyLink(close: () => void) {
 		try {
 			await navigator.clipboard.writeText(location.href);
@@ -302,8 +345,11 @@
 			{#if projectID}
 				<MenuItem onclick={() => { close(); onopenproject(projectID); }}>{t('card.openProject')}</MenuItem>
 			{/if}
+			{#if task && isTask && targets.length > 0}
+				<MenuItem testid="card-menu-move" onclick={() => { close(); void startMove(); }}><FolderInput class="size-4" aria-hidden="true" />{t('card.move.menu')}</MenuItem>
+			{/if}
 			{#if task && isTask && canEdit}
-				<MenuItem testid="card-menu-delete" danger onclick={() => { close(); confirmDelete = true; }}><Trash2 class="size-4" aria-hidden="true" />{t('card.deleteTask')}</MenuItem>
+				<MenuItem testid="card-menu-delete" danger onclick={() => { close(); moving = false; confirmDelete = true; }}><Trash2 class="size-4" aria-hidden="true" />{t('card.deleteTask')}</MenuItem>
 			{/if}
 		{/snippet}
 	</CardHeader>
@@ -333,6 +379,32 @@
 							<Button size="sm" variant="ghost" onclick={() => (confirmDelete = false)}>{t('common.cancel')}</Button>
 						</span>
 					</div>
+				{/if}
+
+				{#if moving && task && targets.length > 0}
+					<form class="bg-muted/40 flex flex-col gap-2 rounded-xl border p-3" onsubmit={moveCard} data-testid="card-move">
+						<label class="flex min-w-0 flex-col gap-1 font-medium" bind:this={moveSelect}>
+							{t('card.move.target')}
+							<Select bind:value={moveTarget} class="w-full min-w-0 font-normal" data-testid="card-move-target">
+								<option value="">{t('card.move.choose')}</option>
+								{#each targets as x (x.project.id)}
+									<option value={x.project.id}>{'\u2003'.repeat(x.depth)}{x.project.name}</option>
+								{/each}
+							</Select>
+						</label>
+						<ul class="text-muted-foreground flex flex-col gap-1 [overflow-wrap:anywhere]">
+							{#if ctx && ctx.subtasks.length > 0}<li>{t('card.move.subtasks', { count: ctx.subtasks.length })}</li>{/if}
+							{#if ctx?.workflow.parentTaskID}<li>{t('card.move.leavesParent')}</li>{/if}
+							<li>{t('card.move.drops')}</li>
+						</ul>
+						<span class="flex flex-wrap gap-2">
+							<Button type="submit" size="sm" disabled={!chosenTarget || moveBusy} data-testid="card-move-submit">{t('card.move.submit')}</Button>
+							<Button type="button" size="sm" variant="ghost" data-testid="card-move-cancel" onclick={() => { moving = false; notice.clear(); }}>{t('common.cancel')}</Button>
+						</span>
+					</form>
+				{/if}
+				{#if movedTo}
+					<p class="bg-muted/40 rounded-xl border p-3 font-medium [overflow-wrap:anywhere] outline-none" role="status" tabindex="-1" bind:this={movedNote} data-testid="card-move-done">{t('card.move.done', { project: movedTo })}</p>
 				{/if}
 
 				{#if task && isTask}
@@ -541,30 +613,33 @@
 			<!-- Properties sidebar -->
 			<aside class="bg-muted/50 flex min-w-0 flex-col border-t px-4 py-2 md:overflow-y-auto md:overscroll-contain md:border-t-0 md:border-l md:px-5" aria-label={t('card.sidebar')} data-testid="card-side">
 				{#if isTask && task}
-					<SideSection title={t('card.side.project')} testid="side-project">
-						{#if projectID}
-							<button type="button" class="hover:bg-muted -mx-1.5 flex min-h-8 min-w-0 items-center gap-2 rounded-lg px-1.5 text-left" data-testid="side-project-link" aria-label={t('card.side.openProject', { name: pathLabel || (project?.name ?? '') })} onclick={() => onopenproject(projectID)}>
-								<span class="shrink-0 font-semibold" style:color={workspace.colorOf(projectID)} aria-hidden="true">#</span>
-								<span class="min-w-0 [overflow-wrap:anywhere]">{pathLabel || project?.name || t('card.project')}</span>
-							</button>
-						{/if}
-					</SideSection>
-					<AssigneeField {task} onchanged={changed} />
-					<TaskPlanning taskID={task.id} side onsaved={changed}>
-						{#snippet between()}
-							<SideSection title={t('card.side.labels')} addLabel={t('card.side.labelsAdd')} onadd={() => (pickLabel = !pickLabel)} active={pickLabel} testid="side-labels">
-								<TaskLabels taskID={task.id} compact showPicker={pickLabel} />
+					<!-- Assignees, dependencies and milestones belong to the project: after a move they load again. -->
+					{#key task.projectID}
+						<SideSection title={t('card.side.project')} testid="side-project">
+							{#if projectID}
+								<button type="button" class="hover:bg-muted -mx-1.5 flex min-h-8 min-w-0 items-center gap-2 rounded-lg px-1.5 text-left" data-testid="side-project-link" aria-label={t('card.side.openProject', { name: pathLabel || (project?.name ?? '') })} onclick={() => onopenproject(projectID)}>
+									<span class="shrink-0 font-semibold" style:color={workspace.colorOf(projectID)} aria-hidden="true">#</span>
+									<span class="min-w-0 [overflow-wrap:anywhere]">{pathLabel || project?.name || t('card.project')}</span>
+								</button>
+							{/if}
+						</SideSection>
+						<AssigneeField {task} onchanged={changed} />
+						<TaskPlanning taskID={task.id} side onsaved={changed}>
+							{#snippet between()}
+								<SideSection title={t('card.side.labels')} addLabel={t('card.side.labelsAdd')} onadd={() => (pickLabel = !pickLabel)} active={pickLabel} testid="side-labels">
+									<TaskLabels taskID={task.id} compact showPicker={pickLabel} />
+								</SideSection>
+							{/snippet}
+						</TaskPlanning>
+						{#if management}
+							<SideSection title={t('card.side.dependencies')} addLabel={t('card.side.dependenciesAdd')} onadd={() => (pickDependency = !pickDependency)} active={pickDependency} testid="side-dependencies">
+								<TaskDependencies {task} compact adding={pickDependency} onchanged={changed} />
 							</SideSection>
-						{/snippet}
-					</TaskPlanning>
-					{#if management}
-						<SideSection title={t('card.side.dependencies')} addLabel={t('card.side.dependenciesAdd')} onadd={() => (pickDependency = !pickDependency)} active={pickDependency} testid="side-dependencies">
-							<TaskDependencies {task} compact adding={pickDependency} onchanged={changed} />
-						</SideSection>
-						<SideSection title={t('card.side.milestone')} addLabel={t('card.side.milestoneAdd')} onadd={() => (pickMilestone = !pickMilestone)} active={pickMilestone} testid="side-milestone">
-							<TaskMilestone taskID={task.id} projectID={task.projectID} adding={pickMilestone} onchanged={changed} />
-						</SideSection>
-					{/if}
+							<SideSection title={t('card.side.milestone')} addLabel={t('card.side.milestoneAdd')} onadd={() => (pickMilestone = !pickMilestone)} active={pickMilestone} testid="side-milestone">
+								<TaskMilestone taskID={task.id} projectID={task.projectID} adding={pickMilestone} onchanged={changed} />
+							</SideSection>
+						{/if}
+					{/key}
 				{/if}
 
 				<SideSection title={t('card.side.meta')} testid="side-meta">

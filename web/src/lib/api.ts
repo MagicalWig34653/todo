@@ -1170,7 +1170,8 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 			request<Task>('POST', '/tasks', { projectID, title, ...extra }),
 		updateTask: (
 			t: Task,
-			changes: Partial<Pick<Task, 'title' | 'description' | 'status'>>
+			/** `projectID` moves the card; `withSubtasks` takes its subtasks along (contracts/openapi.yaml). */
+			changes: Partial<Pick<Task, 'title' | 'description' | 'status' | 'projectID'>> & { withSubtasks?: boolean }
 		) => request<Task>('PATCH', `/tasks/${t.id}`, { version: t.version, ...changes }),
 		deleteTask: (id: string) => request<void>('DELETE', `/tasks/${id}`),
 
