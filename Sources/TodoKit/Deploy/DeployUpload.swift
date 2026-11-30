@@ -25,6 +25,10 @@ struct DeployPlanRequest: Decodable {
     var repository: String?
     var note: String?
     var taskIDs: [UUID]?
+    /// Card EABB035C (sync view): upload only these server paths of the repository state (default: every differing file).
+    var only: [String]?
+    /// Server paths to delete: files only on the server, inside the target's rules, each chosen by the person.
+    var deletes: [String]?
 }
 
 struct DeployNoteRequest: Content { var note: String? = nil }
@@ -355,7 +359,14 @@ struct DeployUploadService: Sendable {
                 selected.files[serverPath] != nil || rules.repoPath(forServer: serverPath).map { !rules.isExcluded($0) && rules.serverPath(forRepo: $0) == serverPath } == true
             }
             let listed = try await app.deployTransport.list(conn)
-            let relevant = Array(Set(selected.files.keys).union(last.keys))
+            let deletes = try Self.chosenDeletes(request.deletes ?? [], listed: listed, repo: selected.files, rules: rules)
+            if let only = request.only {
+                guard Set(only).count == only.count, only.allSatisfy({ selected.files[$0] != nil }), !(only.isEmpty && deletes.isEmpty) else {
+                    throw Abort(.badRequest, reason: "deploy_selection_invalid")
+                }
+                selected.files = selected.files.filter { only.contains($0.key) }
+            }
+            let relevant = Array(Set(selected.files.keys).union(last.keys).union(deletes))
             guard relevant.count <= DeployLimits.maxManifest else { throw Abort(.badRequest, reason: "deploy_plan_too_large") }
             let (states, onServer) = try await DeployPlanner.states(of: relevant, listed: listed) { try await app.deployTransport.read(conn, paths: $0) }
             // Content by repo path: sent by the caller, or fetched from GitHub for the files that differ.
@@ -367,11 +378,16 @@ struct DeployUploadService: Sendable {
             }
             var modified: [String: Date] = [:]
             for f in listed { if let date = f.modified { modified[f.path] = date } }
-            var out = DeployPlanner.upload(wanted: selected.files, last: last, states: states, modified: modified, since: source?.committedAt)
+            // A chosen selection checks only what it touches; the rest of Todolino's knowledge stays as it is.
+            let checked = request.only == nil ? last : last.filter { selected.files[$0.key] != nil || deletes.contains($0.key) }
+            var out = DeployPlanner.upload(wanted: selected.files, last: checked, states: states, modified: modified, since: source?.committedAt)
+            if request.only != nil { out.manifest = last.filter { checked[$0.key] == nil }.merging(out.manifest) { _, new in new } }
+            DeployPlanner.delete(deletes, states: states, rules: rules, into: &out)
             out.findings = selected.findings
             out.summary.skipped = selected.findings.count
             out.summary.serverOnly = listed.filter { f in
                 guard DeployPath.isSafeRelative(f.path, allowEmpty: false), !DeployPlanner.isTemporary(f.path), selected.files[f.path] == nil,
+                      !deletes.contains(f.path),
                       last[f.path] == nil, let repoPath = rules.repoPath(forServer: f.path), rules.serverPath(forRepo: repoPath) == f.path else { return false }
                 return !rules.isExcluded(repoPath)
             }.count
@@ -383,6 +399,7 @@ struct DeployUploadService: Sendable {
             var missing: [String] = []
             var kept: [DeployPlanItem] = []
             for item in out.items {
+                if item.action == "delete" { kept.append(item); continue }
                 guard let encoded = sent[item.path] else { missing.append(item.path); continue }
                 guard let bytes = Data(base64Encoded: encoded), bytes.count == item.newSize, DeployService.sha256(bytes) == item.newSha else {
                     throw Abort(.badRequest, reason: "deploy_plan_content_invalid")
@@ -398,7 +415,7 @@ struct DeployUploadService: Sendable {
             }
             guard missing.isEmpty else { return .failure("deploy_plan_content_missing", missing: missing.sorted()) }
             out.items = kept
-            out.summary.upload = kept.count
+            out.summary.upload = kept.filter { $0.action == "upload" }.count
             out.summary.skipped = out.findings.count
             let p = try await store(t, kind: "upload", outcome: out, contents: contents, baseRun: baseRun, ref: source?.info.commit ?? ref,
                                     note: note, taskIDs: taskIDs, github: source?.info)
@@ -411,6 +428,22 @@ struct DeployUploadService: Sendable {
         } catch let e as any AbortError where DeployRefusal.codes.contains(e.reason) {
             return .failure(targets.failure(t, e.reason, "plan"))
         }
+    }
+
+    /// The deletes a person chose in the sync view: each a file listed on the server, only there (not in the repository state),
+    /// inside the target's rules and not named like a secret. Anything else refuses the whole plan.
+    static func chosenDeletes(_ paths: [String], listed: [DeployRemoteFile], repo: [String: (path: String, entry: DeployManifestEntry)],
+                              rules: DeployRules) throws -> [String] {
+        let onServer = Set(listed.map(\.path))
+        guard Set(paths).count == paths.count, paths.count <= DeployUploadLimits.maxFiles else { throw Abort(.badRequest, reason: "deploy_selection_invalid") }
+        for p in paths {
+            guard DeployPath.isSafeRelative(p, allowEmpty: false), onServer.contains(p), repo[p] == nil, !DeployPlanner.isTemporary(p),
+                  let repoPath = rules.repoPath(forServer: p), rules.serverPath(forRepo: repoPath) == p, !rules.isExcluded(repoPath),
+                  DeploySecretGuard.pathReason(p) == nil, DeploySecretGuard.pathReason(repoPath) == nil else {
+                throw Abort(.badRequest, reason: "deploy_selection_invalid")
+            }
+        }
+        return paths.sorted()
     }
 
     /// Gives the files of a GitHub state their SHA-256: a server file that already is the repo file (in either line ending) stands

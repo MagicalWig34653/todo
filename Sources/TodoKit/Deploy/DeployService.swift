@@ -80,6 +80,8 @@ struct DeployCompareFile: Content, Equatable {
     let status: String
     let repoSize: Int?
     let serverSize: Int?
+    /// When the server file last changed (ISO 8601), when the server says (card EABB035C).
+    var serverModified: String? = nil
 }
 
 struct DeployCompareSummary: Content, Equatable {
@@ -466,8 +468,12 @@ struct DeployService: Sendable {
             // Overlapping mappings: only the repo file the server path maps back to counts (deterministic, ADR 0039).
             if let s = rules.serverPath(forRepo: path), rules.repoPath(forServer: s) == path { wanted[s] = (path, entry) }
         }
-        var onServer: [String: Int] = [:]
-        for f in listed where DeployPath.isSafeRelative(f.path, allowEmpty: false) { onServer[f.path] = f.size }
+        var onServer: [String: Int] = [:], modified: [String: String] = [:]
+        let iso = ISO8601DateFormatter()
+        for f in listed where DeployPath.isSafeRelative(f.path, allowEmpty: false) {
+            onServer[f.path] = f.size
+            if let date = f.modified { modified[f.path] = iso.string(from: date) }
+        }
 
         var files: [DeployCompareFile] = []
         var toRead = Set<String>()
@@ -505,14 +511,16 @@ struct DeployService: Sendable {
             case "unverified": summary.unverified += 1
             default: summary.changed += 1
             }
-            files.append(DeployCompareFile(path: repoPath, serverPath: serverPath, status: status, repoSize: entry.size, serverSize: size))
+            files.append(DeployCompareFile(path: repoPath, serverPath: serverPath, status: status, repoSize: entry.size, serverSize: size,
+                                           serverModified: modified[serverPath]))
         }
         for (serverPath, size) in onServer where wanted[serverPath] == nil {
             // Only files the target would manage: inside a mapping, not excluded, and mapping back to the same server path.
             guard let repoPath = rules.repoPath(forServer: serverPath), !rules.isExcluded(repoPath),
                   rules.serverPath(forRepo: repoPath) == serverPath, repo[repoPath] == nil else { continue }
             summary.serverOnly += 1
-            files.append(DeployCompareFile(path: repoPath, serverPath: serverPath, status: "serverOnly", repoSize: nil, serverSize: size))
+            files.append(DeployCompareFile(path: repoPath, serverPath: serverPath, status: "serverOnly", repoSize: nil, serverSize: size,
+                                           serverModified: modified[serverPath]))
         }
         files.sort { $0.path < $1.path }
         return DeployCompareResult(ok: true, code: nil, summary: summary, files: files)
@@ -536,6 +544,7 @@ struct DeployController: RouteCollection {
         t.get("github", use: github)
         // Excludes and mappings from PhpStorm's .idea/deployment.xml (card 2A06456E): a preview, persons with manage only.
         t.on(.POST, "phpstorm", body: .collect(maxSize: "2mb"), use: phpStorm)
+        t.post("diff", use: diff)
         // A whole repo manifest (up to DeployLimits.maxManifest entries, ~100 bytes each) is far above the default 256 kB body
         // limit; 16 MB holds 50 000 entries with paths of up to ~250 characters on average.
         t.on(.POST, "compare", body: .collect(maxSize: "16mb"), use: compare)
