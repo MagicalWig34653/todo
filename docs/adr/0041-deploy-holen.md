@@ -86,8 +86,16 @@ Entscheidung 2 oben („Repo-Seite = Manifest vom Aufrufer“) ist nur noch der 
    für Instanzen ohne GitHub-App und für Agenten, die einen Stand prüfen, den es nur lokal gibt (auch `deploy-pull-apply.py`).
    Nachteil: auf einer Instanz ohne GitHub-App gibt es in der Oberfläche keinen Abgleich mehr.
 
+6. **Nach dem Sicherheits-Gegenlesen (30.11.2026).** Größen im Manifest sind begrenzt (`size` höchstens 2^50; vorher brach eine
+   riesige Angabe den Prozess per Zahlenüberlauf ab). Holen und Pull Request laden je Antwort höchstens 500 Dateien bzw. 64 MB aus
+   GitHub, der Rest steht in `remaining`. Ein Upload-Plan speichert seine Herkunft (`plan.source`): die Freigabe zeigt Repository,
+   Branch bzw. Commit und warnt außerhalb des Standard-Branches; bei Dateien vom Aufrufer steht dort, dass der genannte Stand
+   ungeprüft ist.
+
 ### Grenzen des Nachtrags
 
+- Für die Leseanfragen an GitHub (Abgleich, Auswahl) gibt es keine eigene Raten- oder Parallelitätsgrenze: wer Rechte am Ziel hat,
+  kann das GitHub-Kontingent der Installation verbrauchen und Serverzeit binden (Restrisiko aus dem Gegenlesen).
 - `.gitattributes` (`eol`) und Git LFS werden nicht angewandt: es zählen die gespeicherten Bytes (LFS-Dateien erscheinen als geändert,
   ein Upload brächte den Zeiger). Symlinks und Submodule fehlen im Manifest.
 - Mit der Zuordnung eines Repositorys können alle mit Upload-Rechten am Projekt dessen Dateien auf den Zielserver bringen (wie bei den

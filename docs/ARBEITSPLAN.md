@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 30.11.2026: Deploy-Abgleich gegen GitHub (Karte `A291CAB7`)
+
+- Fertig auf Branch `feature/a291cab7-deploy-github-compare`: Server, Verträge, PWA, ADR, Gegenlesen. Apple-Repository: Branch `feature/a291cab7-deploy-compare`.
+- Nächste Schritte: volle Suite, PR, Merge nach grüner CI, Brain-Validierung, Apple-Stand auf `main`, TestFlight-Build über das Upload-Tor. Server-Deploy bleibt bei Lino.
+
 ## Checkpoint 29.11.2026 (spät): Interne Deploy-Ziele (Karte `209CC3F7`)
 
 - Abgeschlossen: PR #1 auf `main` (`98c424e`), CI, E2E und Validierung grün; Swift-App-Anzeige im Apple-Repository (`474bfe3`). Belege in `docs/STATUS.md`.

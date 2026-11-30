@@ -1,5 +1,12 @@
 # Status
 
+## Nachtrag 30.11.2026: Deploy-Abgleich gegen GitHub (Karte `A291CAB7`, Erwartung f-bb96927e; kein Deploy)
+
+- **Neu:** Ohne `files` liest der Server das Repository selbst über die GitHub-App (nur Lesen): Abgleich, Holen, Pull Request und Upload-Plan, Branch oder Commit, Vorgabe Standard-Branch; der geprüfte Commit ist die Basis. PWA und Swift-App ohne Ordnerwahl; REST und MCP behalten `files` als Ausweichweg. Feste Fehlercodes mit Text (App nicht eingerichtet, Repository nicht zugeordnet, Branch fehlt). Regeln und Begründung: ADR 0041/0042, Nachtrag 29./30.11. Verträge `deploy.yaml` 1.6.0, `oauth-mcp.yaml` 1.23.0, Handbuch 1.62.0; keine Migration.
+- **Gegenlesen** (security-auditor): behoben in `ca4e4b4` (Absturz bei riesiger Manifestgröße; Holen aus GitHub ohne Deckel; Freigabe zeigte Herkunft nicht; Aufrufer-Stand nicht als ungeprüft erkennbar). Offen als Restrisiko: keine eigene Ratengrenze für die GitHub-Leseanfragen.
+- **Commits:** rot `be98077` (16 Tests, 135 Fehlschläge), Server `37f00ef`; PWA rot `b4b8314` (4 von 15), PWA `0066606`; Gegenlesen rot und `ca4e4b4`; PWA-E2E Herkunft `dd11671`.
+- **Grenzen:** nur gegen nachgestelltes GitHub über echten Git-Repositorys geprüft, nie gegen github.com. Wirkt erst nach Server-Deploy (Lino) und mit eingerichteter GitHub-App.
+
 ## Nachtrag 29.11.2026 (spät): Interne Server als Deploy-Ziel (Karte `209CC3F7`, Erwartung f-b51ce706; kein Deploy)
 
 - **Neu:** Server-Administratoren geben interne Hosts/Netze frei (PWA „Einstellungen → Verwaltung → Sicherheit & interne Ziele“, `DEPLOY_PRIVATE_TARGETS`, auch in `deploy/swarm` und `settings.sh`). Nur Administratoren dürfen diese Ziele nutzen, geprüft beim Speichern und vor jeder Verbindung; Loopback, Link-Local, Metadaten und eigene Adressen immer gesperrt. Webhook-Sperrliste unverändert. Regeln: ADR 0039, Nachtrag.
