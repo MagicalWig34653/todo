@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { api } from '../src/lib/api.js';
-import { approveLabel, buildTree, eolLabel, folderChoice, nextSyncAction, sideBySide, syncActions, syncSelection, syncVisible, type CompareFile } from '../src/lib/deploy.js';
+import { approveLabel, buildTree, compareBy, eolLabel, folderChoice, nextSyncAction, sideBySide, syncActions, syncSelection, syncVisible, type CompareFile } from '../src/lib/deploy.js';
 
 /** Card EABB035C: the sync view acts like PhpStorm's "Diff Between" (an action per file, deleting only by a click, a diff). */
 const files: CompareFile[] = [
@@ -45,6 +45,23 @@ describe('sync actions (card EABB035C)', () => {
 		expect(files.filter(syncVisible(new Set(['changed'] as const), '')).map((f) => f.serverPath)).toEqual(['index.php', 'gross.bin']);
 		const tree = buildTree(files, syncVisible(new Set(['serverOnly'] as const), ''));
 		expect(tree.total).toBe(1);
+	});
+});
+
+describe('compare by content or size (card EABB035C)', () => {
+	const result = { ok: true, summary: { same: 1, new: 1, changed: 1, serverOnly: 1, unverified: 1 }, files };
+
+	it('keeps the server answer for "content"', () => {
+		expect(compareBy(result, 'content')).toEqual(result);
+	});
+
+	it('takes files of equal size as equal for "size", so they are not proposed', () => {
+		const sized = compareBy(result, 'size');
+		expect(sized.files?.map((f) => f.status)).toEqual(['changed', 'new', 'same', 'serverOnly', 'same']);
+		expect(sized.summary).toEqual({ same: 2, new: 1, changed: 1, serverOnly: 1, unverified: 0 });
+		// A file the contents call different with the same size counts as equal here.
+		const equal = compareBy({ ok: true, files: [{ path: 'a', serverPath: 'a', status: 'changed', repoSize: 4, serverSize: 4 }] }, 'size');
+		expect(syncSelection(equal.files!, {})).toEqual({ only: [], deletes: [], fetch: [] });
 	});
 });
 

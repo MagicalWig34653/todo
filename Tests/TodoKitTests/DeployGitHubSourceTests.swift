@@ -67,6 +67,8 @@ extension DeployTargetTests {
             XCTAssertEqual(source["commit"] as? String, github.head("main"))
             XCTAssertEqual(source["defaultBranch"] as? String, "main")
             XCTAssertEqual(source["onDefaultBranch"] as? Bool, true)
+            // The sync view names how old the repository state is (GitHub carries no date per file).
+            XCTAssertEqual(source["committedAt"] as? String, ISO8601DateFormatter().string(from: github.date(github.head("main"))), r.text)
 
             // Read only: one token with `contents: read` for this repository, then nothing but GET; no file content is fetched.
             let token = try XCTUnwrap(github.requests.first)
