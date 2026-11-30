@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import Timestamp from '../Timestamp.svelte';
 	import { api, type Review } from '#lib/api.js';
 	import { roleOf } from '#lib/access.js';
@@ -9,6 +10,7 @@
 	import { decisionNeedsNote, type ReviewDecision } from '#lib/commandCenter.js';
 	import { t } from '#lib/i18n/index.js';
 	import { attempt } from '#lib/notice.svelte.js';
+	import { decisionLocked, hasReviewText, LOCKED_BUTTON } from '#lib/reviewNoteLock.js';
 	import { reviewUndo } from '#lib/reviewUndo.svelte.js';
 	import { chosenText, variantsOf } from '#lib/reviewVariants.js';
 	import ReviewVariants from './ReviewVariants.svelte';
@@ -43,10 +45,20 @@
 		/** A review of a local runner job: it cannot be handed over. */
 		runner?: boolean;
 		ondecided: () => void | Promise<void>;
+		/** Whether the note field holds text (false again when this entry goes away): the bulk bar locks with it. */
+		onnotetext?: (hasText: boolean) => void;
 	}
-	let { createdAt, decidedAt, taskID, summary, requestedBy, context, brainRecommended = false, markdown = false, onopen, variants: rawVariants, reviewID, projectID, reviewerID, assigneeName, runner = false, ondecided }: Props = $props();
+	let { createdAt, decidedAt, taskID, summary, requestedBy, context, brainRecommended = false, markdown = false, onopen, variants: rawVariants, reviewID, projectID, reviewerID, assigneeName, runner = false, ondecided, onnotetext }: Props = $props();
 
+	const uid = $props.id();
 	let note = $state('');
+	/** Text in the field is a change request: nothing accepts the review then (card 05B87E9E). */
+	const locked = $derived(hasReviewText(note));
+	$effect(() => {
+		const hasText = locked;
+		untrack(() => onnotetext?.(hasText));
+		return () => untrack(() => onnotetext?.(false));
+	});
 	let busy = $state(false);
 	let needNote = $state(false);
 	let choosing = $state<string | null>(null);
@@ -58,7 +70,7 @@
 	});
 
 	async function decide(decision: ReviewDecision, variantID?: string) {
-		if (busy) return;
+		if (busy || decisionLocked(decision, note)) return;
 		if (decisionNeedsNote(decision, note)) {
 			needNote = true;
 			return;
@@ -102,7 +114,7 @@
 		<Responsibility kind="review" id={reviewID} {projectID} assigneeID={reviewerID} {assigneeName} {runner} onchanged={ondecided} />
 	{/if}
 	{#if variants.length > 0}
-		<ReviewVariants {variants} {busy} {choosing} readonly={!mayDecide} onchoose={(id) => decide('accept', id)} />
+		<ReviewVariants {variants} {busy} {choosing} {locked} readonly={!mayDecide} onchoose={(id) => decide('accept', id)} />
 	{/if}
 	{#if mayDecide}
 	<form
@@ -129,7 +141,17 @@
 		<div class="flex flex-wrap items-center justify-between gap-2 px-1">
 			<p class="text-muted-foreground text-xs">{t('cc.review.sendHint')}</p>
 			{#if variants.length === 0}
-				<Button type="button" class="rounded-full max-sm:w-full" disabled={busy} data-testid="review-accept" onclick={() => decide('accept')}>{t('cc.review.accept')}</Button>
+				<div class="flex flex-col items-end max-sm:w-full max-sm:items-center">
+					<Button
+						type="button"
+						class={['rounded-full max-sm:w-full', locked && LOCKED_BUTTON]}
+						disabled={busy || locked}
+						aria-describedby={locked ? `${uid}-lock` : undefined}
+						data-testid="review-accept"
+						onclick={() => decide('accept')}>{t('cc.review.accept')}</Button
+					>
+					<p id="{uid}-lock" class={['text-xs font-medium', locked && 'mt-1']} aria-live="polite" data-testid="review-lock-hint">{locked ? t('cc.review.lock.hint') : ''}</p>
+				</div>
 			{/if}
 		</div>
 	</form>

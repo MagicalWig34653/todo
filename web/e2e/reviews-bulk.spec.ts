@@ -212,7 +212,10 @@ test('accept: confirmation names the count and can be cancelled; confirming acce
 	await openReviews();
 	await page.getByTestId('review-filter-brain').click();
 	await page.getByTestId('review-select-all').check();
+	// A note belongs to a change request: accepting is only possible with an empty field (card 05B87E9E).
 	await page.getByTestId('review-bulk-note').fill('Mündlich freigegeben');
+	await expect(page.getByTestId('review-bulk-accept')).toBeDisabled();
+	await page.getByTestId('review-bulk-note').fill('');
 	await page.getByTestId('review-bulk-accept').click();
 	const confirm = page.getByTestId('review-bulk-confirm');
 	await expect(confirm).toContainText('3 Reviews annehmen?');
@@ -233,7 +236,7 @@ test('accept: confirmation names the count and can be cancelled; confirming acce
 		expect(await status(tasks[n - 1].id)).toBe('done');
 		const r = await reviewState(tasks[n - 1].reviewID);
 		expect(r?.state).toBe('accepted');
-		expect(r?.decisionNote).toBe('Mündlich freigegeben');
+		expect(r?.decisionNote ?? null).toBeNull();
 	}
 	await page.getByTestId('review-filter-all').click();
 	await expect(rows()).toHaveCount(N - BRAIN.length);

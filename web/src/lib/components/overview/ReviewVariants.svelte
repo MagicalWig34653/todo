@@ -3,6 +3,7 @@
 	import { t } from '#lib/i18n/index.js';
 	import { chooseLabel, previewState, roveFocus, variantName, type ReviewVariant } from '#lib/reviewVariants.js';
 	import { REVIEW_UNDO_MINUTES } from '#lib/reviewUndo.js';
+	import { LOCKED_BUTTON } from '#lib/reviewNoteLock.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import ImageOff from '@lucide/svelte/icons/image-off';
 
@@ -24,8 +25,10 @@
 		onchoose: (variantID: string) => void;
 		/** Somebody else decides (named review, ADR 0043): the variants are shown without "Wählen". */
 		readonly?: boolean;
+		/** The review's note field holds text: no variant can be chosen (card 05B87E9E). */
+		locked?: boolean;
 	}
-	let { variants, busy = false, choosing = null, onchoose, readonly = false }: Props = $props();
+	let { variants, busy = false, choosing = null, onchoose, readonly = false, locked = false }: Props = $props();
 
 	const uid = $props.id();
 	let failed = $state<Record<string, boolean>>({});
@@ -91,8 +94,9 @@
 					{#if v.description}<p class="text-muted-foreground flex-1 text-[0.8125rem] leading-snug break-words whitespace-pre-wrap">{v.description}</p>{:else}<span class="flex-1"></span>{/if}
 					{#if !readonly}<Button
 						type="button"
-						class="h-11 w-full text-sm focus-visible:outline-solid max-sm:text-base"
-						disabled={busy}
+						class={['h-11 w-full text-sm focus-visible:outline-solid max-sm:text-base', locked && LOCKED_BUTTON]}
+						disabled={busy || locked}
+						aria-describedby={locked ? `${uid}-lock` : undefined}
 						aria-busy={choosing === v.id}
 						aria-label={chooseLabel(v)}
 						data-testid="review-variant-choose"
@@ -105,4 +109,5 @@
 			</li>
 		{/each}
 	</ul>
+	{#if !readonly}<p id="{uid}-lock" class={['text-xs font-medium', !locked && '-mt-2']} aria-live="polite" data-testid="review-lock-hint">{locked ? t('cc.review.lock.hint') : ''}</p>{/if}
 </div>

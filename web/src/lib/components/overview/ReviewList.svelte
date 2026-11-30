@@ -8,6 +8,7 @@
 	import { decisionNeedsNote } from '#lib/commandCenter.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { attempt } from '#lib/notice.svelte.js';
+	import { bulkAcceptLock, LOCKED_BUTTON } from '#lib/reviewNoteLock.js';
 	import {
 		BATCH_MAX,
 		failureCodes,
@@ -44,6 +45,8 @@
 	let note = $state('');
 	let confirming = $state<Decision | null>(null);
 	let needNote = $state(false);
+	/** Which rows hold text in their own note field, by review ID. */
+	let rowText = $state<Record<string, boolean>>({});
 	let busy = $state(false);
 	let outcome = $state<{ decision: Decision; response: BatchResponse; titles: Record<string, string> } | null>(null);
 	let confirmButton = $state<HTMLButtonElement | null>(null);
@@ -62,6 +65,8 @@
 	const blockedCount = $derived(variantBlockedCount(listed));
 	const selState = $derived(selectionState(selected, listedIDs));
 	const capped = $derived(listedIDs.length > BATCH_MAX);
+	/** Text in the shared note or in a selected row locks accepting, also in the confirmation step (card 05B87E9E). */
+	const acceptLock = $derived(bulkAcceptLock(note, selected, rowText));
 
 	// Rows that vanish (decided elsewhere, refreshed away, filtered out) leave the selection, and an open confirmation
 	// never refers to a different count than the one shown.
@@ -92,7 +97,7 @@
 		needNote = false;
 	}
 	async function ask(decision: Decision) {
-		if (busy || selected.size === 0) return;
+		if (busy || selected.size === 0 || (decision === 'accept' && acceptLock)) return;
 		if (decision === 'changes_requested' && decisionNeedsNote('request_changes', note)) {
 			needNote = true;
 			return;
@@ -104,7 +109,7 @@
 		confirmButton?.focus();
 	}
 	async function run() {
-		if (!confirming || busy) return;
+		if (!confirming || busy || (confirming === 'accept' && acceptLock)) return;
 		const decision = confirming;
 		const ids = listedIDs.filter((id) => selected.has(id));
 		const titles = Object.fromEntries(reviews.filter((r) => selected.has(r.id)).map((r) => [r.id, r.taskTitle ?? '']));
@@ -248,6 +253,7 @@
 						context={t('cc.question.in', { task: r.taskTitle ?? '', project: r.projectName ?? '' })}
 						onopen={() => onopen(r.taskID, r.taskTitle ?? '')}
 						ondecided={onrefresh}
+						onnotetext={(hasText) => (rowText[r.id] = hasText)}
 					/>
 				</div>
 			</li>
@@ -278,7 +284,14 @@
 					</p>
 					<p id="bulk-confirm-hint" class="text-muted-foreground text-xs">{t('cc.review.bulk.confirmHint')}</p>
 					<div class="flex flex-wrap gap-2 max-sm:flex-col">
-						<Button bind:ref={confirmButton} disabled={busy} data-testid="review-bulk-confirm-go" onclick={run}>
+						<Button
+							bind:ref={confirmButton}
+							class={confirming === 'accept' && acceptLock ? LOCKED_BUTTON : ''}
+							disabled={busy || (confirming === 'accept' && !!acceptLock)}
+							aria-describedby={confirming === 'accept' && acceptLock ? 'review-bulk-lock' : undefined}
+							data-testid="review-bulk-confirm-go"
+							onclick={run}
+						>
 							{busy ? t('cc.review.bulk.busy') : t(confirming === 'accept' ? 'cc.review.bulk.confirmGoAccept' : 'cc.review.bulk.confirmGoChanges', { count: selected.size })}
 						</Button>
 						<Button variant="outline" disabled={busy} data-testid="review-bulk-confirm-cancel" onclick={() => (confirming = null)}>{t('cc.review.bulk.cancel')}</Button>
@@ -291,10 +304,19 @@
 				</label>
 				{#if needNote}<p class="text-destructive text-xs" role="alert">{t('cc.review.bulk.noteRequired')}</p>{/if}
 				<div class="flex flex-wrap gap-2 max-sm:flex-col">
-					<Button disabled={busy} data-testid="review-bulk-accept" onclick={() => ask('accept')}>{t('cc.review.bulk.accept')}</Button>
+					<Button
+						class={acceptLock ? LOCKED_BUTTON : ''}
+						disabled={busy || !!acceptLock}
+						aria-describedby={acceptLock ? 'review-bulk-lock' : undefined}
+						data-testid="review-bulk-accept"
+						onclick={() => ask('accept')}>{t('cc.review.bulk.accept')}</Button
+					>
 					<Button variant="outline" disabled={busy} data-testid="review-bulk-changes" onclick={() => ask('changes_requested')}>{t('cc.review.bulk.changes')}</Button>
 				</div>
 			{/if}
+			<p id="review-bulk-lock" class={['text-xs font-medium', (!acceptLock || confirming === 'changes_requested') && '-mt-2']} aria-live="polite" data-testid="review-bulk-lock-hint">
+				{#if confirming !== 'changes_requested' && acceptLock}{t(acceptLock === 'shared' ? 'cc.review.lock.hint' : 'cc.review.lock.row')}{/if}
+			</p>
 		</section>
 	{/if}
 </div>

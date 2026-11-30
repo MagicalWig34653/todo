@@ -13,6 +13,7 @@
 	import { startLiveRefresh, sameList } from '#lib/liveRefresh.js';
 	import { formatWhen } from '#lib/planning.js';
 	import { previewText } from '#lib/previewText.js';
+	import { decisionLocked, hasReviewText, isReviewAccept } from '#lib/reviewNoteLock.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
@@ -156,7 +157,12 @@
 		});
 	});
 
+	/** Text in a review's note field is a change request: "Annehmen" is locked then (card 05B87E9E). */
+	const acceptLocked = (item: ForYouNeed, action: ForYouAction) => isReviewAccept(item.kind, action) && decisionLocked('accept', texts[item.id]);
+	/** A review's field also stays open while it holds text, so the reason for the lock is always in sight. */
+	const noteShown = (item: ForYouNeed) => noteFor === item.id || (item.kind === 'review' && hasReviewText(texts[item.id]));
 	async function run(item: ForYouNeed, action: ForYouAction) {
+		if (acceptLocked(item, action)) return;
 		const req = actionRequest(action, texts[item.id] ?? '');
 		if (!req && needInputKind(action) === 'comment') {
 			missing = new Set(missing).add(item.id);
@@ -191,7 +197,7 @@
 	}
 	function click(item: ForYouNeed, action: ForYouAction) {
 		const kind = needInputKind(action);
-		if ((kind === 'note' || kind === 'comment') && noteFor !== item.id) {
+		if ((kind === 'note' || kind === 'comment') && !noteShown(item)) {
 			noteFor = item.id;
 			if (kind === 'comment') void tick().then(() => document.getElementById(`need-i-${item.id}`)?.focus());
 		} else void run(item, action);
@@ -242,13 +248,14 @@
 					<Button type="submit" disabled={busy.has(item.id) || !(texts[item.id] ?? '').trim()}>{t('forYou.send')}</Button>
 				</form>
 			{:else}
+				{@const locked = item.actions.some((a) => acceptLocked(item, a))}
 				<OptionButtons
 					class="gap-2"
-					items={item.actions.map((a, i) => ({ key: String(i), label: a.label }))}
+					items={item.actions.map((a, i) => ({ key: String(i), label: a.label, disabled: acceptLocked(item, a), describedby: acceptLocked(item, a) ? `need-l-${item.id}` : undefined }))}
 					disabled={busy.has(item.id)}
 					onpick={(i) => click(item, item.actions[Number(i)])}
 				/>
-				{#if noteFor === item.id}
+				{#if noteShown(item)}
 					{@const comment = asksComment(item)}
 					<Input
 						id="need-i-{item.id}"
@@ -256,11 +263,14 @@
 						aria-label={t(comment ? 'forYou.planCommentPlaceholder' : 'forYou.notePlaceholder')}
 						aria-invalid={comment && missing.has(item.id) && !(texts[item.id] ?? '').trim() ? 'true' : undefined}
 						aria-describedby={comment && missing.has(item.id) ? `need-p-${item.id}` : undefined}
-						oninput={() => { if (missing.has(item.id)) { const m = new Set(missing); m.delete(item.id); missing = m; } }}
+						oninput={() => { if (item.kind === 'review') noteFor = item.id; if (missing.has(item.id)) { const m = new Set(missing); m.delete(item.id); missing = m; } }}
 						bind:value={texts[item.id]}
 					/>
 					{#if comment && missing.has(item.id)}
 						<p class="text-destructive text-xs font-medium" role="alert" id="need-p-{item.id}">{t('forYou.planCommentRequired')}</p>
+					{/if}
+					{#if item.kind === 'review'}
+						<p id="need-l-{item.id}" class={['text-xs font-medium', !locked && '-mt-2']} aria-live="polite" data-testid="need-lock-hint">{locked ? t('cc.review.lock.hint') : ''}</p>
 					{/if}
 				{/if}
 			{/if}

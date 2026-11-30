@@ -100,13 +100,16 @@ test('review note field: requesting changes with a multi-line list saves the not
 	await pictures(result.getByTestId('review-note-shown'), 'review-notiz');
 });
 
-test('review note field: accepting with a multi-line note saves the note', async () => {
+test('review note field: a multi-line note locks accepting; emptied, the review is accepted without a note', async () => {
 	const card = await reviewCard('Freigabe mit Notiz');
 	await page.goto(`/for-you?card=review:${card.taskID}`);
 	await dialog().getByTestId('review-note').fill(TEXT);
+	await expect(dialog().getByTestId('review-accept')).toBeDisabled();
+	await dialog().getByTestId('review-note').fill('');
 	const res = await sendAndRead(`/tasks/${card.taskID}/review/decision`, () => dialog().getByTestId('review-accept').click());
 	expect(res.status, `${res.body} | shown: ${await shown(res.status)}`).toBe(200);
-	await expect(dialog().getByTestId('review-note-shown')).toHaveText(TEXT, { useInnerText: true });
+	await expect(dialog().getByTestId('card-review-result')).toContainText('Review angenommen');
+	await expect(dialog().getByTestId('review-note-shown')).toHaveCount(0);
 });
 
 test('review note field: a refused note stays in the field and the reason stays readable', async () => {

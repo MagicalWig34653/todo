@@ -46,6 +46,7 @@ const forceClick = (button: Locator) =>
 	button.evaluate((el: HTMLButtonElement) => {
 		el.disabled = false;
 		el.click();
+		el.disabled = true;
 	});
 const paint = (button: Locator) => button.evaluate((el) => `${getComputedStyle(el).backgroundColor}|${getComputedStyle(el).opacity}`);
 async function locked(button: Locator, hint = HINT) {
