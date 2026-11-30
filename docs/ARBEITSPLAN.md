@@ -2,8 +2,8 @@
 
 ## Checkpoint 30.11.2026: Deploy-Abgleich gegen GitHub (Karte `A291CAB7`)
 
-- Fertig auf Branch `feature/a291cab7-deploy-github-compare`: Server, Verträge, PWA, ADR, Gegenlesen. Apple-Repository: Branch `feature/a291cab7-deploy-compare`.
-- Nächste Schritte: volle Suite, PR, Merge nach grüner CI, Brain-Validierung, Apple-Stand auf `main`, TestFlight-Build über das Upload-Tor. Server-Deploy bleibt bei Lino.
+- Abgeschlossen: PR #2 auf `main` (`d01730c`), CI, E2E und Brain-Validierung grün; Swift-App im Apple-Repository (`3adde7a`), TestFlight 0.1.1 (33) iOS und macOS. Belege in `docs/STATUS.md`.
+- Nächster Schritt: Server-Deploy und Einrichtung der GitHub-App (Lino), danach Abgleich gegen ein echtes Repository auf github.com prüfen. Offen: eigene Ratengrenze für die GitHub-Leseanfragen (ADR 0041).
 
 ## Checkpoint 29.11.2026 (spät): Interne Deploy-Ziele (Karte `209CC3F7`)
 

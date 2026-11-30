@@ -5,6 +5,9 @@
 - **Neu:** Ohne `files` liest der Server das Repository selbst über die GitHub-App (nur Lesen): Abgleich, Holen, Pull Request und Upload-Plan, Branch oder Commit, Vorgabe Standard-Branch; der geprüfte Commit ist die Basis. PWA und Swift-App ohne Ordnerwahl; REST und MCP behalten `files` als Ausweichweg. Feste Fehlercodes mit Text (App nicht eingerichtet, Repository nicht zugeordnet, Branch fehlt). Regeln und Begründung: ADR 0041/0042, Nachtrag 29./30.11. Verträge `deploy.yaml` 1.6.0, `oauth-mcp.yaml` 1.23.0, Handbuch 1.62.0; keine Migration.
 - **Gegenlesen** (security-auditor): behoben in `ca4e4b4` (Absturz bei riesiger Manifestgröße; Holen aus GitHub ohne Deckel; Freigabe zeigte Herkunft nicht; Aufrufer-Stand nicht als ungeprüft erkennbar). Offen als Restrisiko: keine eigene Ratengrenze für die GitHub-Leseanfragen.
 - **Commits:** rot `be98077` (16 Tests, 135 Fehlschläge), Server `37f00ef`; PWA rot `b4b8314` (4 von 15), PWA `0066606`; Gegenlesen rot und `ca4e4b4`; PWA-E2E Herkunft `dd11671`.
+- **Prüfungen:** volle Suite gegen echte SFTP/FTP/FTPS-Server 1266 Tests, 26 übersprungen, 0 Fehler; vitest 913/913, `svelte-check` 0 Fehler; `deploy-pwa-e2e` 4/4, `deploy-e2e` 128 ok, `deploy-upload-e2e` 94 ok, `github-e2e` API 65 ok und PWA 6/6.
+- **Gemergt:** PR #2, `main` = `d01730c` (Fast-Forward). CI `46330407220`, Docker publish `46330407146`, E2E `46331632709`, Pages `46330407129` grün. Brain-Validierung `d01730c` grün (SQLite): 1266 Tests, 33 übersprungen.
+- **Swift-App:** Apple-Repository `3adde7a`, TestFlight 0.1.1 (33) iOS und macOS (VALID, Gruppe intern, nichts extern eingereicht).
 - **Grenzen:** nur gegen nachgestelltes GitHub über echten Git-Repositorys geprüft, nie gegen github.com. Wirkt erst nach Server-Deploy (Lino) und mit eingerichteter GitHub-App.
 
 ## Nachtrag 29.11.2026 (spät): Interne Server als Deploy-Ziel (Karte `209CC3F7`, Erwartung f-b51ce706; kein Deploy)
