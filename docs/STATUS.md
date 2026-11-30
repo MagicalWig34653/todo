@@ -7,7 +7,7 @@
 - **Commits:** rot `be98077` (16 Tests, 135 Fehlschläge), Server `37f00ef`; PWA rot `b4b8314` (4 von 15), PWA `0066606`; Gegenlesen rot und `ca4e4b4`; PWA-E2E Herkunft `dd11671`.
 - **Prüfungen:** volle Suite gegen echte SFTP/FTP/FTPS-Server 1266 Tests, 26 übersprungen, 0 Fehler; vitest 913/913, `svelte-check` 0 Fehler; `deploy-pwa-e2e` 4/4, `deploy-e2e` 128 ok, `deploy-upload-e2e` 94 ok, `github-e2e` API 65 ok und PWA 6/6.
 - **Gemergt:** PR #2, `main` = `d01730c` (Fast-Forward). CI `46330407220`, Docker publish `46330407146`, E2E `46331632709`, Pages `46330407129` grün. Brain-Validierung `d01730c` grün (SQLite): 1266 Tests, 33 übersprungen.
-- **Swift-App:** Apple-Repository `3adde7a`, TestFlight 0.1.1 (33) iOS und macOS (VALID, Gruppe intern, nichts extern eingereicht).
+- **Swift-App:** Apple-Repository `3adde7a`, TestFlight 0.1.1 (33) iOS und macOS (VALID, Gruppe intern, nichts extern eingereicht). Volle iPhone-UI-Suite in zwei Läufen: 137 Tests, 84 bestanden, 53 übersprungen; `RecurrenceUITests/testRecurrenceScreenshotsLightAndDark` erst im zweiten Lauf grün (Einzelheiten im Apple-Status).
 - **Grenzen:** nur gegen nachgestelltes GitHub über echten Git-Repositorys geprüft, nie gegen github.com. Wirkt erst nach Server-Deploy (Lino) und mit eingerichteter GitHub-App.
 
 ## Nachtrag 29.11.2026 (spät): Interne Server als Deploy-Ziel (Karte `209CC3F7`, Erwartung f-b51ce706; kein Deploy)
