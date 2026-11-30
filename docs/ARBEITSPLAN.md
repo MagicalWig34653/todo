@@ -1,5 +1,9 @@
 # Arbeitsplan
 
+## Checkpoint 30.11.2026: Review-Annahme bei Freitext gesperrt (Karten `05B87E9E`, `3694F5FE`)
+- Erledigt: PWA `c672ec2` (PR #3), Swift `ed13a06` (Apple PR #2), TestFlight 0.1.1 (36) iOS+macOS VALID. Details in docs/STATUS.md.
+- Nächster Schritt: Sammelkarte `682BB5C2` (Deploy nachbessern nach Konzept §8): zuerst Soll/Ist-Tabelle an der Karte, dann `A6B8A6E0` (Schreibrecht eigener Fehlercode, Verbindungstest mit Schreibprobe).
+
 ## Checkpoint 30.11.2026: Bild-Anhänge zoomen und in Fotos sichern (Karte `54B1B960`)
 
 - Abgeschlossen: Apple-Repository `f4e350f` (App `15145b1`), TestFlight 0.1.1 (34) iOS intern. Belege in `docs/STATUS.md` und im Apple-Status.

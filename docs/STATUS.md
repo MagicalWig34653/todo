@@ -1,5 +1,13 @@
 # Status
 
+## Nachtrag 30.11.2026: Review-Annahme bei Freitext gesperrt; „Meine Projekte“ im iPhone-Tab (Karten `05B87E9E`, `3694F5FE`, Erwartung f-d6de9c1c; nur Oberfläche, Server-API unverändert, kein Deploy)
+
+- **PWA (`c672ec2`, PR #3, rot `f1ce9f0`):** Steht im Review-Feld nach Trim Text, sind „Annehmen“, „Wählen“ (Varianten), Sammel-„Annehmen“ und „Annehmen“ in „Für dich“ ausgegraut, gesperrt und mit Hinweis versehen; Guard auch in den Handlern, Cmd+Enter fordert nur Änderungen an. Regeln in `web/src/lib/reviewNoteLock.ts`. Tests: vitest 924/924, svelte-check 0, Playwright `review-note-lock` 10/10 plus Review-, Für-dich-, Jetzt- und Karten-Specs grün (Chromium); CI grün (Backend-Job hing beim ersten Lauf 3 h ohne Ausgabe in „Account deletion E2E“, Lauf 46424406915 abgebrochen und neu gestartet, dann grün). Bilder `docs/screenshots/review-freitext/` hell/dunkel angesehen.
+- **Swift-App:** Apple-Repository `ed13a06` (PR #2): gleiches Verhalten iPhone/iPad/Mac (`TodoCore/ReviewNote.allows`), „Abbrechen“ verwirft den Text. 3694F5FE: „Meine Projekte“ im iPhone-Tab nicht mehr einklappbar (Tipp auf die Überschrift klappte zu, Pfeil öffnete „Neues Projekt“). Volle iPhone-UI-Suite 155 Tests, 0 Fehler. PWA nicht betroffen (`Sidebar.svelte`).
+- **TestFlight:** 0.1.1 (36) iOS und macOS aus Apple `90a9464`, VALID, Gruppe intern, extern zuweisbar (nichts eingereicht), „Was testen“ de-DE. Nummer 35 versehentlich verbraucht (`build-number.sh next` reserviert sofort).
+- **Grenzen:** Sperre gilt je Feld (Text in der Listenkarte sperrt das geöffnete Kartenfenster nicht); Review-Chat sperrt nicht; Server nimmt „annehmen + Notiz“ weiter an.
+- **Offen:** iPad-Seitenleiste hat denselben Pfeil neben Plus (eigene Karte empfohlen); bei größter Schrift verdecken Kommentarfeld und Tastatur die Karte; Gerätetest (Lino). Nächste Karte: `682BB5C2` (Deploy nachbessern).
+
 ## Nachtrag 30.11.2026: Bild-Anhänge am iPhone zoomen und in Fotos sichern (Karte `54B1B960`, Erwartung f-80ef534f; nur Apple-Repository, kein Server-Code, kein Deploy)
 
 - **Neu (iOS/iPadOS):** Bild-Anhänge öffnen in einer eigenen Ansicht: Aufziehen, Doppeltipp, Verschieben, Zurücksetzen; „In Fotos sichern“ mit Berechtigung nur zum Hinzufügen; gesichert/kein Zugriff/fehlgeschlagen/abgebrochen sichtbar, jede Anzeige verschwindet. PDF wie bisher. Anlass: TestFlight-Rückmeldung 29.11.
