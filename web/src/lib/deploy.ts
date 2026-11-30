@@ -96,6 +96,21 @@ export interface DeploySource {
 	onDefaultBranch: boolean;
 }
 
+/** Preview of a PhpStorm `.idea/deployment.xml` (card 2A06456E, contracts/deploy.yaml 1.8.0). Changes nothing on the target. */
+export interface DeployPhpStormResult {
+	ok: boolean;
+	code?: string;
+	servers?: string[];
+	server?: string;
+	basePath?: string;
+	skipped?: string[];
+	/** The target's stored rules plus the imported excludes; the imported mappings replace the old ones. */
+	rules?: DeployRules;
+	/** Only from the repository: files the stored rules upload and the new ones would not. */
+	newlyExcluded?: { count: number; paths: string[] };
+	source?: DeploySource;
+}
+
 export interface CompareFile {
 	path: string;
 	serverPath: string;
@@ -280,6 +295,24 @@ const normalRules = (r: DeployRules) => ({
 export const problemKey = (p: FormProblem): MessageKey => `deploy.problem.${p}` as MessageKey;
 
 /** Fixed German text for a reason code; never the server's own text. */
+/** The excludes a PhpStorm preview adds to what the target has stored. */
+export function phpStormAdded(target: DeployTarget, result: DeployPhpStormResult): string[] {
+	const stored = new Set(target.rules.excludes ?? []);
+	return (result.rules?.excludes ?? []).filter((x) => !stored.has(x));
+}
+
+/** Puts a PhpStorm preview into the form: excludes added to the typed ones, mappings replaced, base path only when asked. */
+export function applyPhpStorm(form: DeployForm, target: DeployTarget, result: DeployPhpStormResult, takeBasePath: boolean): DeployForm {
+	const typed = lines(form.excludes);
+	const excludes = [...typed, ...phpStormAdded(target, result).filter((x) => !typed.includes(x))];
+	return {
+		...form,
+		excludes: excludes.join('\n'),
+		mappings: (result.rules?.mappings ?? []).map((m) => `${m.local} -> ${m.remote}`).join('\n'),
+		basePath: takeBasePath && result.basePath !== undefined ? result.basePath : form.basePath
+	};
+}
+
 export function deployErrorText(e: unknown): string {
 	const reason = e instanceof ApiError ? e.reason : typeof e === 'string' ? e : undefined;
 	const key = `deploy.error.${reason}` as MessageKey;

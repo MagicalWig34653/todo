@@ -8,7 +8,7 @@ import type { PipelineStepName, PlanDecisionInput, RetryInput, TaskPipeline } fr
 import type { PipelineSettings, SettingsPatch } from './pipelineSettings.js';
 import type { ContinueInput, StartInput } from './pipelineExecution.js';
 import type { UpdateWebhook, WebhookDelivery, WebhookSettings } from './webhook.js';
-import type { DeployCompareResult, DeployGitHubInfo, DeployPlan, DeployPlanResult, DeployTarget, DeployTargetWrite, DeployTestResult } from './deploy.js';
+import type { DeployCompareResult, DeployGitHubInfo, DeployPhpStormResult, DeployPlan, DeployPlanResult, DeployTarget, DeployTargetWrite, DeployTestResult } from './deploy.js';
 import type {
 	GitHubAssignment,
 	GitHubConnectMode,
@@ -1559,6 +1559,9 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		/** Repositories and branches the compare can choose from; the server asks GitHub, not the target. */
 		deployGitHub: (id: string, repository?: string) =>
 			request<DeployGitHubInfo>('GET', `/deploy-targets/${encodeURIComponent(id)}/github${repository ? `?repository=${encodeURIComponent(repository)}` : ''}`),
+		/** Preview of PhpStorm's deployment.xml, pasted or read from the repository; the target stays unchanged (manage). */
+		importPhpStorm: (id: string, body: { xml: string; server?: string } | { fromRepository: true; server?: string }) =>
+			request<DeployPhpStormResult>('POST', `/deploy-targets/${encodeURIComponent(id)}/phpstorm`, body),
 		/** The server reads the repository state from GitHub; nothing from this device is sent. */
 		compareDeployTarget: (id: string, choice: { repository: string; ref: string }) =>
 			request<DeployCompareResult>('POST', `/deploy-targets/${encodeURIComponent(id)}/compare`, choice),

@@ -63,6 +63,17 @@ async function noOverflow(label: string) {
 	expect(w.doc, `${label}: page overflows horizontally`).toBeLessThanOrEqual(w.inner);
 }
 
+/** For a picture of a state that a reload would lose: the theme as `theme`, applied to the open page at once. */
+async function liveTheme(mode: 'dark' | 'light') {
+	await theme(mode);
+	// The emulated media change reaches the app's theme a moment later and re-applies its stored mode; set the class after that.
+	await page.waitForTimeout(400);
+	await page.evaluate((m) => document.documentElement.classList.toggle('dark', m === 'dark'), mode);
+	await page.waitForTimeout(400);
+	if (mode === 'dark') await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+	else await expect(page.locator('html')).not.toHaveClass(/\bdark\b/);
+}
+
 async function theme(mode: 'dark' | 'light') {
 	const current = (await (await page.request.get('/v1/me/preferences')).json()) as { appearance: Record<string, unknown> };
 	const put = await page.request.put('/v1/me/preferences', { ...json, data: { version: 1, appearance: { ...current.appearance, colorScheme: mode } } });
@@ -195,11 +206,11 @@ test('takes excludes, mappings and the base path over from a PhpStorm deployment
 	if (SHOTS) {
 		mkdirSync(SHOTS, { recursive: true });
 		for (const mode of ['light', 'dark'] as const) {
-			await theme(mode);
+			await liveTheme(mode);
 			await panel.scrollIntoViewIfNeeded();
 			await page.screenshot({ path: `${SHOTS}/phpstorm-vorschau-${mode === 'light' ? 'hell' : 'dunkel'}.png`, fullPage: true });
 		}
-		await theme('light');
+		await liveTheme('light');
 	}
 	await panel.getByLabel('Basispfad übernehmen: test/htdocs').check();
 	await panel.getByTestId('deploy-phpstorm-apply').click();
@@ -230,11 +241,11 @@ test('takes excludes, mappings and the base path over from a PhpStorm deployment
 	await noOverflow('PhpStorm preview at 320 px');
 	if (SHOTS) {
 		for (const mode of ['light', 'dark'] as const) {
-			await theme(mode);
+			await liveTheme(mode);
 			await form().getByTestId('deploy-phpstorm').scrollIntoViewIfNeeded();
 			await page.screenshot({ path: `${SHOTS}/phpstorm-mobil-${mode === 'light' ? 'hell' : 'dunkel'}.png` });
 		}
-		await theme('light');
+		await liveTheme('light');
 	}
 	await page.setViewportSize({ width: 1280, height: 860 });
 	await form().getByRole('button', { name: 'Abbrechen' }).first().click();
@@ -530,11 +541,11 @@ test('real GitHub stand-in: PhpStorm settings from the repository name the files
 	if (SHOTS) {
 		mkdirSync(SHOTS, { recursive: true });
 		for (const mode of ['light', 'dark'] as const) {
-			await theme(mode);
+			await liveTheme(mode);
 			await panel.scrollIntoViewIfNeeded();
 			await page.screenshot({ path: `${SHOTS}/phpstorm-repository-${mode === 'light' ? 'hell' : 'dunkel'}.png`, fullPage: true });
 		}
-		await theme('light');
+		await liveTheme('light');
 	}
 	// Nothing taken over, nothing saved: the later tests keep the target as it was.
 	await panel.getByTestId('deploy-phpstorm-close').click();

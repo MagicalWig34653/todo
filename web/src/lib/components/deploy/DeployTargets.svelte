@@ -5,6 +5,7 @@
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import {
 		DEPLOY_PROTOCOLS,
+		applyPhpStorm,
 		DEPLOY_STAGES,
 		defaultPort,
 		deployErrorText,
@@ -18,6 +19,7 @@
 		stageLabel,
 		writeBody,
 		type DeployForm,
+		type DeployPhpStormResult,
 		type DeployTarget,
 		type DeployTestResult
 	} from '#lib/deploy.js';
@@ -27,6 +29,7 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Select } from '#lib/components/ui/select/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
+	import DeployPhpStorm from './DeployPhpStorm.svelte';
 	import DeployPlans from './DeployPlans.svelte';
 	import DeploySync from './DeploySync.svelte';
 	import GitHubRepositories from './GitHubRepositories.svelte';
@@ -76,8 +79,17 @@
 	const existing = $derived(editing && editing !== 'new' ? editing : undefined);
 	const tls = $derived(form.protocol === 'ftps' || form.protocol === 'ftps-implicit');
 
+	/** "Aus PhpStorm übernehmen" (card 2A06456E): only for a stored target, the preview needs its id. */
+	let phpStorm = $state<'closed' | 'open' | 'applied'>('closed');
+	function takePhpStorm(result: DeployPhpStormResult, takeBasePath: boolean) {
+		if (!existing) return;
+		form = applyPhpStorm(form, existing, result, takeBasePath);
+		phpStorm = 'applied';
+	}
+
 	async function openForm(target?: DeployTarget) {
 		editing = target ?? 'new';
+		phpStorm = 'closed';
 		form = target ? formOf(target) : emptyForm();
 		formError = '';
 		message = '';
@@ -297,6 +309,16 @@
 			<fieldset class="flex min-w-0 flex-col gap-3">
 				<legend class={heading}>{t('deploy.form.rules')}</legend>
 				<p class="text-muted-foreground text-xs">{t('deploy.form.rulesHint')}</p>
+				{#if existing && canManage}
+					{#if phpStorm === 'open'}
+						<DeployPhpStorm target={existing} basePath={form.basePath} onapply={takePhpStorm} onclose={() => (phpStorm = 'closed')} />
+					{:else}
+						<div class="flex flex-wrap items-center gap-2">
+							<Button type="button" size="sm" variant="outline" class="max-sm:w-full" data-testid="deploy-phpstorm-open" onclick={() => (phpStorm = 'open')}>{t('deploy.phpstorm.open')}</Button>
+							{#if phpStorm === 'applied'}<p class="text-sm font-medium" role="status" data-testid="deploy-phpstorm-done">{t('deploy.phpstorm.done')}</p>{/if}
+						</div>
+					{/if}
+				{/if}
 				<div class="grid min-w-0 gap-3 sm:grid-cols-2">
 					<div class="flex min-w-0 flex-col gap-1">
 						<label class="text-sm font-medium" for={fid('inc')}>{t('deploy.form.includes')}</label>
