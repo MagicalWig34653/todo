@@ -84,6 +84,20 @@ extension DeployTargetTests {
             // Only a preview: the target still has its own rules.
             let after = try await f.test.json(.GET, "/v1/deploy-targets/\(id)", token: f.session)
             XCTAssertEqual((after.body?["rules"] as? Obj)?["excludes"] as? [String], ["*.log"])
+
+            // Only who manages the project reads the settings: edit rights and agent tokens are refused.
+            let person = User(displayName: "Editor", isAdmin: false)
+            try await person.save(on: f.app.db)
+            let editorSession = AuthSupport.randomToken()
+            try await UserSession(userID: person.requireID(), tokenHash: AuthSupport.hash(editorSession),
+                                  expiresAt: Date().addingTimeInterval(3600)).save(on: f.app.db)
+            let grant = try await f.test.json(.PUT, "/v1/projects/\(f.projectID)/grants",
+                                              ["principalType": "person", "principalID": try person.requireID().uuidString, "role": "edit"], token: f.session)
+            XCTAssertEqual(grant.status, .ok)
+            let asEditor = try await f.test.json(.POST, "/v1/deploy-targets/\(id)/phpstorm", ["xml": Self.phpStormXML], token: editorSession)
+            XCTAssertEqual(asEditor.status, .forbidden, "\(asEditor.body ?? [:])")
+            let both = try await f.test.json(.POST, "/v1/deploy-targets/\(id)/phpstorm", ["xml": Self.phpStormXML, "fromRepository": true], token: f.session)
+            XCTAssertEqual(both.status, .badRequest)
         }
     }
 
