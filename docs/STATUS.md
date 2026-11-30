@@ -1,5 +1,26 @@
 # Status
 
+## Nachtrag 30.11.2026 (Nacht): E2E-Abnahme Deploy (Karte `682BB5C2`, Punkt 6, Erwartung f-9ad78e5c; kein Deploy, kein echter Server)
+
+`scripts/deploy-pwa-e2e.sh`: PWA im Browser gegen eigene SFTP- und FTPS-Container und den GitHub-Ersatz, 10/10 (`runtime/nachweise/todolino-682bb5c2-abnahme/pwa-e2e.log`). Alle Daten sind erfunden.
+
+| Abnahmepunkt | Test in `web/e2e/deploy-targets.spec.ts` |
+|---|---|
+| Ausschlüsse aus der `deployment.xml` des Repos, ohne Abtippen | „upload with one button, then sync like PhpStorm“ (übernimmt sie in der Oberfläche und lädt danach hoch) |
+| SFTP mit getrennten Rechten | „SFTP server without write permission“ (Benutzer `lesen`) |
+| FTPS und Produktion | „FTPS server: production uploads only after a person confirms it“ |
+| Altstand auf dem Server | „first upload over files PhpStorm put there locks only what changed after the commit“ |
+| Holen, Löschen, Rücknahme | „sync like PhpStorm“ und „overrides the lock, uploads, rejects and takes it back“ |
+| Hell, dunkel, Telefonbreite | Bilder je Schritt über `E2E_SHOTS` |
+
+- **Grenzen:** Der Lauf braucht Container und läuft nicht in der GitHub-CI (dort übersprungen). Swift-App: eigene UI-Suite im Apple-Repository. Kein Lauf gegen einen echten Kundenserver.
+- **Lehre zu den Testlücken:** Warum fehlten diese Fälle?
+  - Die Test-Server hatten nur einen Benutzer mit allen Rechten; ein fehlendes Schreibrecht konnte kein Test sehen.
+  - Der Test-Server war beim Start leer oder passte zum Manifest. Der Normalfall bei Lino ist ein Server mit Altstand aus PhpStorm.
+  - Tests folgten den Phasen der Umsetzung (API, Plan, Freigabe), nicht dem Ablauf einer Person. Dass es keinen Knopf zum Hochladen gab, fiel deshalb nicht auf.
+  - Ausschlüsse wurden in Tests direkt gesetzt; niemand musste sie abtippen oder aus PhpStorm übernehmen.
+  - Ab jetzt: Abnahme als durchgehender Ablauf in der Oberfläche, mit Rechten und Altstand wie beim echten Ziel.
+
 ## Nachtrag 30.11.2026 (Nacht): Produktion mit Pflicht-Freigabe (Teil 4 von `682BB5C2`, ADR 0045, Erwartung f-9ad78e5c; kein Deploy)
 
 - **Prod läuft denselben Weg wie Test** (Plan, Antrag, Sperren, Sicherung, Rückweg). Die Freigabe muss `confirmProd` nennen, bei jedem Lauf und beim Rückweg; sonst `deploy_prod_confirm_required` ohne Schreibzugriff. Freigeben kann nur eine Personen-Sitzung mit „Verwalten“; Agenten planen und beantragen.
