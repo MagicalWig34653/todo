@@ -534,6 +534,8 @@ struct DeployController: RouteCollection {
         t.post("test", use: test)
         // Repositories and branches the compare can choose from (persons only).
         t.get("github", use: github)
+        // Excludes and mappings from PhpStorm's .idea/deployment.xml (card 2A06456E): a preview, persons with manage only.
+        t.on(.POST, "phpstorm", body: .collect(maxSize: "2mb"), use: phpStorm)
         // A whole repo manifest (up to DeployLimits.maxManifest entries, ~100 bytes each) is far above the default 256 kB body
         // limit; 16 MB holds 50 000 entries with paths of up to ~250 characters on average.
         t.on(.POST, "compare", body: .collect(maxSize: "16mb"), use: compare)

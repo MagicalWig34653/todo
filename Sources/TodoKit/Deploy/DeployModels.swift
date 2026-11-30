@@ -72,7 +72,8 @@ enum DeployPath {
 }
 
 /// Includes, excludes and path mappings of a target (8.2). Globs work on repo paths: `*` and `?` stay within one segment, `**`
-/// crosses segments; a pattern without `/` matches the file name at any depth, a pattern with `/` is anchored at the repo root.
+/// crosses segments; a pattern without `/` matches the file name at any depth, a pattern with `/` is anchored at the repo root;
+/// an anchored pattern without `*` or `?` also matches the folder of that name with everything in it.
 struct DeployRules: Sendable {
     /// Always excluded unless the target switches the defaults off: VCS, tooling, tests, docs, dependencies, secrets.
     static let defaultExcludes = [
@@ -134,7 +135,9 @@ struct DeployRules: Sendable {
             }
             i += 1
         }
-        let body = (anchored ? "" : "(?:.*/)?") + out + (directory ? "/.*" : "")
+        // PhpStorm's `/x` (card 2A06456E): an anchored name without wildcards is the file or the folder x with everything in it.
+        let folderToo = anchored && !directory && !p.contains("*") && !p.contains("?")
+        let body = (anchored ? "" : "(?:.*/)?") + out + (directory ? "/.*" : (folderToo ? "(?:/.*)?" : ""))
         return try NSRegularExpression(pattern: "^" + body + "$")
     }
 
