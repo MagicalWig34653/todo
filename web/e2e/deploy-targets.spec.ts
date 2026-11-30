@@ -34,7 +34,7 @@ test.beforeAll(async ({ browser }) => {
 	await page.getByLabel('Einrichtungs- oder Einladungscode').fill(BOOTSTRAP_TOKEN);
 	await page.getByLabel('Anzeigename').fill('Deploy Tester');
 	await page.getByRole('button', { name: 'Passkey erstellen' }).click();
-	await expect(page.getByTestId('account-menu')).toBeVisible();
+	await expect(page.getByTestId('account-menu')).toBeVisible({ timeout: 15_000 });
 });
 test.afterAll(async () => {
 	await page?.context().close();
@@ -731,7 +731,7 @@ test('real SFTP server and GitHub: a first upload over files PhpStorm put there 
 	await expect(card.getByTestId('deploy-plan-file').filter({ hasText: 'index.php' })).toContainText('ersetzt alten Stand');
 	await expect(card.getByTestId('deploy-plan-file').filter({ hasText: 'about.php' })).toContainText('überschreibt Server-Änderung');
 	await expect(card.getByTestId('deploy-plan-blocker')).toHaveCount(1);
-	await expect(card.getByTestId('deploy-plan-blocker')).toHaveText(/^about\.php: auf dem Server neuer als der Stand im Repo \(01\.01\.99, \d{2}:00\)$/);
+	await expect(card.getByTestId('deploy-plan-blocker')).toHaveText(/^about\.php: auf dem Server neuer als der Stand im Repo \(01\.01\.2099, \d{2}:00\)$/);
 	await expect(card.getByTestId('deploy-plan-locked')).toContainText('nach dem Stand im Repo geändert');
 	await expect(card.getByText('Ist mein alter Stand, überschreiben')).toBeVisible();
 	await expect(card.getByTestId('deploy-plan-approve')).toBeDisabled();

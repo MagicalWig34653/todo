@@ -365,7 +365,7 @@ export function blockerText(b: DeployPlanBlocker): string {
 	if (b.reason !== 'server_newer') return t(`deploy.plans.block.${b.reason}` as MessageKey);
 	const when = b.serverModified ? new Date(b.serverModified) : null;
 	if (!when || Number.isNaN(when.getTime())) return t('deploy.plans.block.server_newer');
-	return t('deploy.plans.block.server_newerAt', { date: when.toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) });
+	return t('deploy.plans.block.server_newerAt', { date: when.toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) });
 }
 
 /** Every lock is a file Todolino never wrote: a first upload, where the person may say it is their old state. */

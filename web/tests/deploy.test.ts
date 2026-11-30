@@ -317,7 +317,7 @@ describe('first upload over a server PhpStorm filled (card 2A06456E)', () => {
 	const changed = { path: 'b.php', serverPath: 'b.php', reason: 'server_changed', overridable: true };
 
 	it('names when the server file changed', () => {
-		expect(blockerText(newer)).toMatch(/^auf dem Server neuer als der Stand im Repo \(30\.11\.26, \d{2}:15\)$/);
+		expect(blockerText(newer)).toMatch(/^auf dem Server neuer als der Stand im Repo \(30\.11\.2026, \d{2}:15\)$/);
 		expect(blockerText({ ...newer, serverModified: undefined })).toBe('auf dem Server neuer als der Stand im Repo');
 		expect(blockerText(changed)).toBe('auf dem Server geändert');
 	});
