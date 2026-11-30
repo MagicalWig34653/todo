@@ -485,7 +485,7 @@ final class FakeGitHub: GitHubTransport, @unchecked Sendable {
     }
     struct Request { let method: String; let url: String; let json: [String: Any] }
     struct Pull { let head: String; let base: String; let title: String; let body: String }
-    private struct Commit { let files: [String: File]; let parents: [String]; let message: String }
+    private struct Commit { let files: [String: File]; let parents: [String]; let message: String; var date = Date(timeIntervalSince1970: 1_796_000_000) }
 
     private let lock = NSLock()
     private let publicKey: _RSA.Signing.PublicKey
@@ -514,6 +514,8 @@ final class FakeGitHub: GitHubTransport, @unchecked Sendable {
     func head(_ branch: String) -> String { lock.withLock { refs[branch] ?? "" } }
     func parents(_ sha: String) -> [String] { lock.withLock { commits[sha]?.parents ?? [] } }
     func message(_ sha: String) -> String { lock.withLock { commits[sha]?.message ?? "" } }
+    /// Committer date of a commit (GitHub: `committer.date`).
+    func date(_ sha: String) -> Date { lock.withLock { commits[sha]?.date ?? .distantPast } }
     func files(_ branch: String) -> [String: File] { lock.withLock { refs[branch].flatMap { commits[$0]?.files } ?? [:] } }
 
     /// `owner/name` this double answers for.
@@ -542,6 +544,8 @@ final class FakeGitHub: GitHubTransport, @unchecked Sendable {
 
     private func store(_ c: Commit) -> String {
         let sha = Self.hex(Insecure.SHA1.hash(data: Data("commit \(commits.count) \(c.message)".utf8)))
+        var c = c
+        c.date = Date(timeIntervalSince1970: 1_796_000_000 + Double(commits.count) * 3600)   // one hour per commit
         commits[sha] = c
         return sha
     }
@@ -640,7 +644,8 @@ final class FakeGitHub: GitHubTransport, @unchecked Sendable {
             return answer(200, ["status": ends[0] == head ? "identical" : isAncestor(ends[0], of: head) ? "ahead" : "diverged"])
         case ("GET", _) where path.hasPrefix("/git/commits/"):
             guard let c = commits[String(path.dropFirst("/git/commits/".count))] else { return answer(404, ["message": "Not Found"]) }
-            return answer(200, ["sha": String(path.dropFirst("/git/commits/".count)), "tree": ["sha": treeSHA(c.files, "")]])
+            return answer(200, ["sha": String(path.dropFirst("/git/commits/".count)), "tree": ["sha": treeSHA(c.files, "")],
+                               "committer": ["name": "Seed", "date": ISO8601DateFormatter().string(from: c.date)]])
         case ("GET", _) where path.hasPrefix("/git/ref/heads/"):
             let name = String(path.dropFirst("/git/ref/heads/".count)).removingPercentEncoding ?? ""
             guard let head = refs[name] else { return answer(404, ["message": "Not Found"]) }

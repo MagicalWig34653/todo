@@ -465,6 +465,9 @@ final class FakeDeployTransport: DeployTransport, @unchecked Sendable {
     private var _files: [String: Data] = [:], _hostKey: DeployHostKey?, _failure: String?
     private var _connections: [DeployConnection] = [], _reads: [[String]] = [], _scanned: [String] = []
     private var _unreadable: Set<String> = []
+    private var _modified: [String: Date] = [:]
+    /// Modification times the listing reports (none by default, like a server that does not say).
+    var modified: [String: Date] { get { lock.withLock { _modified } } set { lock.withLock { _modified = newValue } } }
     /// Listed but not delivered by `read` (a symlink on FTP, or a file that vanished between list and read).
     var unreadable: Set<String> { get { lock.withLock { _unreadable } } set { lock.withLock { _unreadable = newValue } } }
     var scannedHosts: [String] { lock.withLock { _scanned } }
@@ -530,7 +533,8 @@ final class FakeDeployTransport: DeployTransport, @unchecked Sendable {
     func list(_ connection: DeployConnection) async throws -> [DeployRemoteFile] {
         lock.withLock { _connections.append(connection) }
         if let failure { throw DeployTransportError(code: failure) }
-        return files.map { DeployRemoteFile(path: $0.key, size: $0.value.count) }
+        let modified = self.modified
+        return files.map { DeployRemoteFile(path: $0.key, size: $0.value.count, modified: modified[$0.key]) }
     }
     func read(_ connection: DeployConnection, paths: [String]) async throws -> [String: Data] {
         lock.withLock { _reads.append(paths) }
