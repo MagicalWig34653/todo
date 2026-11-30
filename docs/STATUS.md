@@ -7,15 +7,18 @@
   - „Ausgewählte synchronisieren“: Geholtes wird ein Pull Request; Hochladen und Löschen werden ein beantragter Plan.
   - Löschen braucht den Klick je Datei oder Ordner. `terminanfrage.css` und `bewerbung-dialog.css` bleiben, solange niemand sie wählt.
   - Dateien, die wie ein Geheimnis aussehen, sind als „gesperrt“ markiert.
+  - „Vergleichen nach“ Inhalt (Server-Vergleich) oder Größe. Klick oder Leertaste wechselt die Aktion, Enter synchronisiert die Auswahl.
+  - Spalten: links Name und Größe, rechts Datum, Größe, Name. Links gibt es kein Datum je Datei (GitHub nennt keins); der Kopf zeigt das Commit-Datum (`source.committedAt`).
+  - Offen: Karten-Zuordnung (`taskIDs`) hat in der Sync-Ansicht keine Bedienung (laut Karte optional).
 - **Backend (Vertrag 1.9.0, ADR 0044 Nachtrag):** `only`, `deletes`, `POST .../diff`, `serverModified`, `held`.
 - **Prod:** noch kein Knopf; er kommt mit der Pflicht-Freigabe (nächster Teil).
 - **Swift:** siehe Apple-Repository.
 - **Prüfungen:**
   - Backend zuerst rot (`backend-rot.log`, `backend-held-rot.log`), dann 131 Deploy-Tests grün, 8 übersprungen (brauchen Test-Server).
-  - PWA zuerst rot (`pwa-vitest-rot.log`), dann vitest 942/942, svelte-check 0.
+  - PWA zuerst rot (`pwa-vitest-rot.log`, `pwa-vitest-rot2.log`; Commit-Datum `backend-date-rot.log`), dann vitest 944/944, svelte-check 0.
   - Playwright `deploy-targets` gegen echten SFTP und den GitHub-Ersatz: 9/9, darunter Hochladen mit einem Knopf, Diff, Holen, Löschen und Rücknahme (`pwa-e2e.log`).
   - Bilder hell, dunkel und mobil unter `runtime/nachweise/todolino-eabb035c/` im Orchestrator angesehen.
-- **Lehre:** Der Abgleich zeigte Dateien, die ein Plan nie nimmt. Eine Auswahl daraus wäre als ungültig abgelehnt worden. Was eine Oberfläche zur Auswahl anbietet, muss der Server selbst als wählbar oder gesperrt kennzeichnen.
+- **Lehre:** Der Abgleich zeigte Dateien, die ein Plan nie nimmt. Eine Auswahl daraus wäre als ungültig abgelehnt worden. Was eine Oberfläche zur Auswahl anbietet, muss der Server selbst als wählbar oder gesperrt kennzeichnen. Eine Vorlage Punkt für Punkt abhaken, bevor der PR aufgeht: „Vergleichen nach“, Enter und die Spalten fielen erst danach auf.
 
 ## Nachtrag 30.11.2026 (spät): Ausschlüsse aus PhpStorm, `/x` trifft Ordner, Erstupload ohne unnötige Sperren (Karte `2A06456E`, Teil 2 von `682BB5C2`, Erwartung f-9ad78e5c; kein Deploy)
 

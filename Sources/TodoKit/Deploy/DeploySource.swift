@@ -25,6 +25,8 @@ struct DeploySourceDTO: Content, Equatable {
     let defaultBranch: String
     /// Only such a commit can be the base of a pull request.
     let onDefaultBranch: Bool
+    /// Committer date of the commit (ISO), when GitHub sent one; GitHub has no date per file.
+    var committedAt: String? = nil
 }
 
 struct DeployGitHubInfo: Content {
@@ -231,7 +233,8 @@ extension DeployService {
         let commit = try await client.read(commit: resolved.commit)
         let files = try await client.files(ofTree: commit.tree)
         return DeployGitSource(info: DeploySourceDTO(repository: route.repository, ref: resolved.ref, commit: resolved.commit,
-                                                     defaultBranch: remote.defaultBranch, onDefaultBranch: resolved.onDefaultBranch),
+                                                     defaultBranch: remote.defaultBranch, onDefaultBranch: resolved.onDefaultBranch,
+                                                     committedAt: commit.date.map { ISO8601DateFormatter().string(from: $0) }),
                                files: files, client: client, committedAt: commit.date)
     }
 

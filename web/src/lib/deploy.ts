@@ -94,6 +94,8 @@ export interface DeploySource {
 	commit: string;
 	defaultBranch: string;
 	onDefaultBranch: boolean;
+	/** Commit date (ISO); GitHub has no date per file. */
+	committedAt?: string;
 }
 
 /** Preview of a PhpStorm `.idea/deployment.xml` (card 2A06456E, contracts/deploy.yaml 1.8.0). Changes nothing on the target. */
@@ -610,6 +612,20 @@ export function syncSelection(files: CompareFile[], chosen: Record<string, SyncA
 export function syncVisible(kinds: ReadonlySet<SyncKind>, filter: string): (f: CompareFile) => boolean {
 	const needle = filter.trim().toLowerCase();
 	return (f) => kinds.has(f.status === 'unverified' ? 'changed' : f.status) && (!needle || (f.serverPath || f.path).toLowerCase().includes(needle));
+}
+
+/** "Vergleichen nach": the server compares contents; by size, files of equal size on both sides count as equal. */
+export type CompareMode = 'content' | 'size';
+export const COMPARE_MODES: CompareMode[] = ['content', 'size'];
+
+export function compareBy(result: DeployCompareResult, mode: CompareMode): DeployCompareResult {
+	if (mode === 'content' || !result.files) return result;
+	const files = result.files.map((f): CompareFile => {
+		if (f.repoSize === undefined || f.serverSize === undefined) return f;
+		return { ...f, status: f.repoSize === f.serverSize ? 'same' : 'changed' };
+	});
+	const summary = Object.fromEntries(SYNC_STATUSES.map((s) => [s, files.filter((f) => f.status === s).length]));
+	return { ...result, files, summary };
 }
 
 export const eolLabel = (eol?: string): string =>

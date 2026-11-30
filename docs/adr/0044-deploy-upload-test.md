@@ -74,4 +74,7 @@ Bis Phase 2 liest Todolino die Zielserver nur. Phase 3 schreibt zum ersten Mal, 
 - Die Sync-Ansicht plant gegen den verglichenen Commit, damit der Plan genau dem gesehenen Stand entspricht.
 - Diff (`POST .../diff`): eine Datei, höchstens 512 KB je Seite, nur lesend, nie für ausgeschlossene oder geheime Dateien. Der
   Abgleich markiert solche Dateien mit `held`.
+- Links in der Sync-Ansicht steht kein Datum je Datei: GitHubs Baum nennt keins, und ein Commit-Abruf je Datei kostet zu viele
+  Anfragen. Der Kopf nennt das Commit-Datum (`DeploySource.committedAt`). „Vergleichen nach Größe“ rechnet der Client aus dem
+  vorhandenen Ergebnis; ein Vergleich nach Datum entfällt aus demselben Grund.
 - Verworfen: eine eigene Sofort-Upload-Route (zweiter Rechte- und Sperrpfad) und ein Spiegeln mit automatischem Löschen.

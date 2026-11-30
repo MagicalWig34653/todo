@@ -274,7 +274,7 @@ test('host key confirmation and the sync view with its actions (server answers s
 		r.fulfill({
 			json: {
 				ok: true,
-				source: { repository: 'acme/kubus', ref: 'feature/neu', commit, defaultBranch: 'main', onDefaultBranch: false },
+				source: { repository: 'acme/kubus', ref: 'feature/neu', commit, defaultBranch: 'main', onDefaultBranch: false, committedAt: '2026-11-29T10:30:00Z' },
 				summary: { same: 2, new: 1, changed: 1, serverOnly: 1, unverified: 0 },
 				files: [
 					{ path: 'index.php', serverPath: 'index.php', status: 'same', repoSize: 3, serverSize: 3 },
@@ -320,6 +320,7 @@ test('host key confirmation and the sync view with its actions (server answers s
 	await sync.getByTestId('deploy-sync-start').click();
 	expect((await byCommit).postDataJSON()).toEqual({ repository: 'acme/kubus', ref: '0123456789' });
 	await expect(sync.getByTestId('deploy-sync-count-same')).toHaveText('2 gleich');
+	await expect(sync.getByTestId('deploy-sync-head-left')).toContainText('Stand vom 29.11.2026');
 	await expect(sync.getByTestId('deploy-sync-count-changed')).toHaveText('1 geändert');
 	await expect(sync.getByTestId('deploy-sync-count-new')).toHaveText('1 neu');
 	await expect(sync.getByTestId('deploy-sync-count-serverOnly')).toHaveText('1 nur Server');
@@ -339,10 +340,26 @@ test('host key confirmation and the sync view with its actions (server answers s
 	await designer.getByTestId('deploy-sync-action').press('Space');
 	await expect(designer).toHaveAttribute('data-action', 'delete');
 	await expect(sync.getByTestId('deploy-sync-delete-warn')).toContainText('designer.html');
-	await designer.getByTestId('deploy-sync-action').press('Enter');
+	await designer.getByTestId('deploy-sync-action').press('Space');
 	await expect(designer).toHaveAttribute('data-action', 'fetch');
 	await expect(sync.getByTestId('deploy-sync-selection')).toHaveText('2 hochladen · 0 löschen · 1 holen');
 	await expect(sync.getByTestId('deploy-sync-delete-warn')).toHaveCount(0);
+	// Enter runs the chosen actions (here the pull request first, answered with a refusal) and keeps the action.
+	await page.route(`**/v1/deploy-targets/${id}/pull-request`, (r) => r.fulfill({ json: { ok: false, code: 'deploy_failed' } }));
+	const run = page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/pull-request'));
+	await designer.getByTestId('deploy-sync-action').press('Enter');
+	expect((await run).postDataJSON()).toEqual({ repository: 'acme/kubus', paths: ['designer.html'] });
+	await expect(designer).toHaveAttribute('data-action', 'fetch');
+	await expect(sync.getByTestId('deploy-sync-run-error')).not.toHaveText('');
+	// Compare by size: about.php (same size, other content) is no longer proposed; app.css (CRLF, bigger) now differs.
+	const row = (name: string) => sync.getByTestId('deploy-sync-file').filter({ hasText: name });
+	await sync.getByLabel('Vergleichen nach').selectOption('size');
+	await expect(row('about.php')).toHaveAttribute('data-status', 'same');
+	await expect(row('about.php')).toHaveAttribute('data-action', 'skip');
+	await expect(row('app.css')).toHaveAttribute('data-status', 'changed');
+	await expect(row('app.css')).toHaveAttribute('data-action', 'upload');
+	await sync.getByLabel('Vergleichen nach').selectOption('content');
+	await expect(sync.getByTestId('deploy-sync-selection')).toHaveText('2 hochladen · 0 löschen · 1 holen');
 
 	await page.setViewportSize({ width: 320, height: 700 });
 	await noOverflow('sync view at 320 px');
