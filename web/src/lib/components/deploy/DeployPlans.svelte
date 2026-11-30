@@ -2,7 +2,7 @@
 	import { untrack } from 'svelte';
 	import { api } from '#lib/api.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
-	import { canApprove, deployErrorText, hasOpenRollback, isDecidable, isOpenPlan, planSource, sortPlans, stageLabel, type DeployPlan, type DeployTarget } from '#lib/deploy.js';
+	import { canApprove, deployErrorText, failureText, hasOpenRollback, isDecidable, isOpenPlan, planSource, sortPlans, stageLabel, type DeployPlan, type DeployTarget } from '#lib/deploy.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
@@ -155,7 +155,7 @@
 					{#if plan.state === 'succeeded'}
 						<p class="text-success font-medium" data-testid="deploy-plan-result">{t('deploy.plans.done', { n: plan.written.length })}</p>
 					{:else if plan.state === 'failed'}
-						<p class="text-destructive font-medium [overflow-wrap:anywhere]" data-testid="deploy-plan-result">{deployErrorText(plan.code ?? 'deploy_failed')}{plan.written.length > 0 ? ` ${t('deploy.plans.failedWritten', { n: plan.written.length })}` : ''}</p>
+						<p class="text-destructive font-medium [overflow-wrap:anywhere]" data-testid="deploy-plan-result">{failureText(plan.code, plan.failedStep, plan.failedFolder)}{plan.written.length > 0 ? ` ${t('deploy.plans.failedWritten', { n: plan.written.length })}` : ''}</p>
 					{/if}
 					{#if plan.state === 'planned' && !isDecidable(plan)}
 						<p class="text-muted-foreground text-xs" data-testid="deploy-plan-unasked">{t('deploy.plans.unasked')}</p>

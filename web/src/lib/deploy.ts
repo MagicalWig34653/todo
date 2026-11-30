@@ -64,6 +64,13 @@ export interface DeployTestResult {
 	code?: string;
 	files?: number;
 	offeredHostKey?: { type?: string; fingerprint?: string };
+	/** Card A6B8A6E0: logged in and read the base path / wrote and removed a probe file; absent before the host key is confirmed. */
+	read?: boolean;
+	write?: boolean;
+	/** `login` | `read` | `write`: the step that failed. */
+	step?: string;
+	/** The folder a write was refused in, `""` = base path. */
+	failedFolder?: string;
 }
 
 /** Repositories and branches the compare of one target can choose from (`GET .../github`). */
@@ -281,6 +288,22 @@ export function deployErrorText(e: unknown): string {
 	return t('deploy.error.generic');
 }
 
+/** Card A6B8A6E0: the error with the step it happened in and, for a refused write, the folder. */
+export function failureText(code: string | null | undefined, step?: string | null, folder?: string | null): string {
+	const text = deployErrorText(code ?? 'deploy_failed');
+	const key = `deploy.step.${step}` as MessageKey;
+	const head = step && key in de ? `${t(key)}: ` : '';
+	const tail = folder == null ? '' : ` ${t('deploy.failedFolder', { folder: folder === '' ? t('deploy.basePathName') : folder })}`;
+	return head + text + tail;
+}
+
+/** Reading and writing of a connection test apart; `undefined` when the test never logged in (host key unconfirmed). */
+export function testRights(r: DeployTestResult): string | undefined {
+	if (r.read === undefined || r.write === undefined) return undefined;
+	const yes = (v: boolean) => t(v ? 'deploy.test.yes' : 'deploy.test.no');
+	return t('deploy.test.rights', { read: yes(r.read), write: yes(r.write) });
+}
+
 // ---- upload plans (phase 3, ADR 0044) --------------------------------------------------------------------------------
 
 export interface DeployPlanFile {
@@ -333,6 +356,10 @@ export interface DeployPlan {
 	overridable: boolean;
 	written: string[];
 	code?: string;
+	/** `login` | `read` | `backup` | `write` | `verify`: where a failed run stopped (card A6B8A6E0). */
+	failedStep?: string;
+	/** The folder a write was refused in, `""` = base path. */
+	failedFolder?: string;
 	canRollback: boolean;
 }
 

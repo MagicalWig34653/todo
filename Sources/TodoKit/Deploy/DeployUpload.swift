@@ -73,6 +73,8 @@ struct DeployPlanDTO: Content {
     let overridable: Bool
     let written: [String]
     let code: String?
+    let failedStep: String?
+    let failedFolder: String?
     let canRollback: Bool
     /// Where the files come from, when the server read them from GitHub itself.
     let source: DeploySourceDTO?
@@ -185,8 +187,10 @@ struct DeployUploadService: Sendable {
                 DeployBlockerDTO(path: $0.path, serverPath: $0.serverPath, reason: $0.reason, overridable: $0.overridable) },
             findings: Array(data.findings.prefix(DeployUploadLimits.maxListed)),
             blocked: !data.blockers.isEmpty, overridable: !data.blockers.isEmpty && data.blockers.allSatisfy(\.overridable),
-            written: data.written, code: p.code,
-            canRollback: p.wrote && ["succeeded", "failed"].contains(p.state) && p.runNumber == latest, source: data.github)
+            written: data.written, code: p.code, failedStep: data.failedStep, failedFolder: data.failedFolder,
+            // Nothing written, nothing to take back (card A6B8A6E0).
+            canRollback: p.wrote && !data.written.isEmpty && ["succeeded", "failed"].contains(p.state) && p.runNumber == latest,
+            source: data.github)
     }
 
     func get(_ id: UUID) async throws -> DeployPlanDTO {
@@ -444,6 +448,7 @@ struct DeployUploadService: Sendable {
             throw Abort(.conflict, reason: "deploy_rollback_not_latest")
         }
         let sourceData = try current.planData()
+        guard !sourceData.written.isEmpty else { throw Abort(.conflict, reason: "deploy_rollback_nothing_written") }
         let endpoint = Self.endpointDigest(t)
         guard sourceData.endpointDigest == endpoint else { throw Abort(.conflict, reason: "deploy_plan_stale") }
         guard t.protocolName != DeployProtocol.sftp.rawValue || t.hostKey != nil else { return .failure("deploy_host_key_unconfirmed") }
@@ -592,6 +597,7 @@ struct DeployUploadService: Sendable {
         var applied: [DeployPlanItem] = []
         var code: String?
         var connection: DeployConnection?
+        var stage = "login"
         let alive = keepAlive(planID)
         defer { alive.cancel() }
         do {
@@ -602,6 +608,7 @@ struct DeployUploadService: Sendable {
             connection = conn
             // 1. The server must still be what the person saw in the plan.
             let listed = try await app.deployTransport.list(conn)
+            stage = "read"
             let now = try await DeployPlanner.states(of: Array(data.observed.keys), listed: listed) { try await app.deployTransport.read(conn, paths: $0) }
             guard data.observed.allSatisfy({ path, sha in (now.states[path] ?? .missing).sha256 == sha }) else {
                 throw DeployTransportError(code: "deploy_plan_stale")
@@ -611,6 +618,7 @@ struct DeployUploadService: Sendable {
             }
             // 2. Content to upload, then the backup of everything that changes. Nothing is written before both are complete.
             let store = try blobs()
+            stage = "backup"
             var uploads: [DeployUploadFile] = []
             for (index, item) in data.items.enumerated() {
                 if item.action == "upload" {
@@ -642,6 +650,7 @@ struct DeployUploadService: Sendable {
             p.runNumber = number
             p.wrote = writes
             var failure: DeployTransportError?
+            stage = "write"
             do {
                 if !uploads.isEmpty { try await app.deployTransport.upload(conn, files: uploads) }
                 let deletes = data.items.filter { $0.action == "delete" }.map(\.serverPath)
@@ -649,6 +658,7 @@ struct DeployUploadService: Sendable {
             } catch let e as DeployTransportError { failure = e }
             if failure != nil { try? await removeLeftovers(of: uploads.map(\.path), conn) }
             // 4. What is really on the server now.
+            if failure == nil { stage = "verify" }
             applied = try await verify(data.items, conn)
             if let failure { throw failure }
             guard applied.count == data.items.count else { throw DeployTransportError(code: "deploy_verify_failed") }
@@ -656,6 +666,8 @@ struct DeployUploadService: Sendable {
             code = "deploy_interrupted"
         } catch let e as DeployTransportError {
             code = e.code
+            data.failedStep = DeployStep.of(e.code, during: stage)
+            data.failedFolder = e.path.map(DeployStep.folder(of:))
         } catch let e as any AbortError where DeployRefusal.codes.contains(e.reason) || e.reason == "encryption_key_missing" {
             code = e.reason
         } catch {

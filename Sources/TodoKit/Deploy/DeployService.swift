@@ -63,6 +63,12 @@ struct DeployTestResult: Content {
     let code: String?
     let files: Int?
     let offeredHostKey: DeployOfferedHostKey?
+    /// Card A6B8A6E0: reading (log in and list) and writing (a probe file, removed again) apart; `nil` before the host key is confirmed.
+    var read: Bool? = nil
+    var write: Bool? = nil
+    /// The step that failed (`login`, `read`, `write`) and, for a refused write, the folder (`""` = base path).
+    var step: String? = nil
+    var failedFolder: String? = nil
 }
 
 struct DeployCompareFile: Content, Equatable {
@@ -371,11 +377,22 @@ struct DeployService: Sendable {
                 return DeployTestResult(ok: false, code: offered == nil ? failure(t, "deploy_unreachable", "test") : "deploy_host_key_unconfirmed", files: nil,
                                         offeredHostKey: forPerson ? offered.map { DeployOfferedHostKey(type: $0.type, fingerprint: $0.fingerprint) } : nil)
             }
-            let files = try await app.deployTransport.list(try connection(t, address: address))
+            let conn = try connection(t, address: address)
+            let files = try await app.deployTransport.list(conn)
+            // Card A6B8A6E0: reading alone proved nothing about uploads. A small file under the base path, removed right away.
+            let probe = ".todolino-schreibtest-\(UUID().uuidString.prefix(8).lowercased()).txt"
+            do {
+                try await app.deployTransport.upload(conn, files: [DeployUploadFile(path: probe, data: Data("Todolino Schreibtest\n".utf8))])
+                try await app.deployTransport.delete(conn, paths: [probe])
+            } catch let e as DeployTransportError {
+                return DeployTestResult(ok: false, code: failure(t, e.code, "test"), files: files.count, offeredHostKey: nil, read: true, write: false,
+                                        step: DeployStep.of(e.code, during: "write"), failedFolder: e.path.map(DeployStep.folder(of:)))
+            }
             app.logger.info("deploy test ok", metadata: ["target": .string(id.uuidString)])
-            return DeployTestResult(ok: true, code: nil, files: files.count, offeredHostKey: nil)
+            return DeployTestResult(ok: true, code: nil, files: files.count, offeredHostKey: nil, read: true, write: true)
         } catch let e as DeployTransportError {
-            return DeployTestResult(ok: false, code: failure(t, e.code, "test"), files: nil, offeredHostKey: nil)
+            return DeployTestResult(ok: false, code: failure(t, e.code, "test"), files: nil, offeredHostKey: nil, read: false, write: false,
+                                    step: DeployStep.of(e.code, during: "login"))
         } catch let e as any AbortError where DeployRefusal.codes.contains(e.reason) {
             return DeployTestResult(ok: false, code: failure(t, e.reason, "test"), files: nil, offeredHostKey: nil)
         }
