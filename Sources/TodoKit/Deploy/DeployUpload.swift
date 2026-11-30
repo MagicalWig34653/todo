@@ -3,8 +3,9 @@ import Fluent
 import Foundation
 import Vapor
 
-// ADR 0044, contracts/deploy.yaml 1.4.0: upload to a test target. Plan -> request -> approval by a person -> run with backup;
-// the way back is a plan of its own. Agents plan and ask; only a person session with the manage role starts a run.
+// ADR 0044/0045, contracts/deploy.yaml: upload to a deploy target. Plan -> request -> approval by a person -> run with backup;
+// the way back is a plan of its own. Agents plan and ask; only a person session with the manage role starts a run, and a run
+// on a production target only when that approval says so (`confirmProd`).
 
 // MARK: - DTOs (no field ever carries host, user, path of the base directory or a credential)
 
@@ -32,7 +33,11 @@ struct DeployPlanRequest: Decodable {
 }
 
 struct DeployNoteRequest: Content { var note: String? = nil }
-struct DeployApproveRequest: Content { var overrideDrift: Bool? = nil }
+struct DeployApproveRequest: Content {
+    var overrideDrift: Bool? = nil
+    /// Production targets only: the person confirms that this run writes to production.
+    var confirmProd: Bool? = nil
+}
 
 struct DeployPlanFileDTO: Content {
     let path: String
@@ -56,6 +61,8 @@ struct DeployPlanDTO: Content {
     let id: UUID
     let targetID: UUID
     let targetName: String
+    /// `test` or `prod`, as the target is now: a production run needs `confirmProd`.
+    let stage: String
     let kind: String
     let state: String
     let ref: String?
@@ -181,7 +188,7 @@ struct DeployUploadService: Sendable {
             return try await User.find(id, on: db)?.displayName
         }
         return DeployPlanDTO(
-            id: try p.requireID(), targetID: p.targetID, targetName: target.name, kind: p.kind,
+            id: try p.requireID(), targetID: p.targetID, targetName: target.name, stage: target.stage, kind: p.kind,
             state: Self.isExpired(p) ? "expired" : p.state, ref: p.ref, note: p.note, sourcePlanID: p.sourcePlanID, taskIDs: data.taskIDs,
             createdAt: p.createdAt, createdBy: try await name(p.createdBy, p.createdLabel),
             requestedAt: p.requestedAt, requestedBy: try await name(p.requestedBy, p.requestedLabel),
@@ -218,9 +225,9 @@ struct DeployUploadService: Sendable {
 
     // MARK: Planning
 
-    /// Upload is only for test targets in this phase (production follows with its own mandatory approval).
-    private func requireTestTarget(_ t: DeployTarget) throws {
-        guard t.stage == "test" else { throw Abort(.badRequest, reason: "deploy_stage_not_supported") }
+    /// Production is only written over an encrypted connection: plain FTP would send the password and the files readable.
+    private func requireWritable(_ t: DeployTarget) throws {
+        guard t.stage != "prod" || t.protocolName != DeployProtocol.ftp.rawValue else { throw Abort(.badRequest, reason: "deploy_prod_unencrypted") }
     }
 
     private func requireRoom(_ targetID: UUID) async throws {
@@ -329,7 +336,7 @@ struct DeployUploadService: Sendable {
 
     func createPlan(targetID: UUID, _ request: DeployPlanRequest) async throws -> DeployPlanResult {
         let t = try await targets.target(targetID, role: .edit)
-        try requireTestTarget(t)
+        try requireWritable(t)
         guard request.files == nil || request.repository == nil else { throw Abort(.badRequest, reason: "deploy_source_ambiguous") }
         let repo = try request.files.map { try DeployService.validManifest($0.map { DeployManifestEntry(path: $0.path, size: $0.size, sha256: $0.sha256) }) }
         let ref = repo == nil ? nil : try Self.text(request.ref, max: DeployUploadLimits.maxRef, reason: "deploy_plan_invalid")
@@ -476,7 +483,7 @@ struct DeployUploadService: Sendable {
 
     func rollback(planID: UUID) async throws -> DeployPlanResult {
         let (source, t) = try await plan(planID, role: .edit)
-        try requireTestTarget(t)
+        try requireWritable(t)
         let targetID = try t.requireID()
         try await closeInterrupted(targetID, on: db)
         guard let current = try await DeployPlan.find(planID, on: db) else { throw Abort(.notFound) }
@@ -589,7 +596,7 @@ struct DeployUploadService: Sendable {
     // MARK: Run
 
     /// The approval of a person: checks that the plan still describes this target, takes the target's lock and runs.
-    func approve(planID: UUID, overrideDrift: Bool) async throws -> DeployPlanDTO {
+    func approve(planID: UUID, overrideDrift: Bool, confirmProd: Bool = false) async throws -> DeployPlanDTO {
         let (found, t) = try await plan(planID, role: .manage)
         try await requireNotExpired(found)
         let targetID = try t.requireID(), userID = try user.requireID()
@@ -604,8 +611,10 @@ struct DeployUploadService: Sendable {
             guard !Self.isExpired(p) else { throw Abort(.gone, reason: "deploy_plan_expired") }
             let data = try p.planData()
             // The target as it is now, read under the lock.
-            guard let target = try await DeployTarget.find(targetID, on: tx), target.stage == "test",
+            guard let target = try await DeployTarget.find(targetID, on: tx),
                   Self.targetDigest(target) == data.targetDigest else { throw Abort(.conflict, reason: "deploy_plan_stale") }
+            // Every production run, every time, also the way back: an approval that does not say "production" decides nothing.
+            guard target.stage != "prod" || confirmProd else { throw Abort(.conflict, reason: "deploy_prod_confirm_required") }
             guard data.blockers.isEmpty || (overrideDrift && data.blockers.allSatisfy(\.overridable)) else {
                 throw Abort(.conflict, reason: "deploy_plan_blocked")
             }
@@ -824,7 +833,8 @@ struct DeployUploadController: RouteCollection {
     }
     @Sendable func approve(_ req: Request) async throws -> DeployPlanDTO {
         let s = try await service(req)
-        return try await s.approve(planID: try id(req, "planID"), overrideDrift: try req.content.decode(DeployApproveRequest.self).overrideDrift ?? false)
+        let body = try req.content.decode(DeployApproveRequest.self)
+        return try await s.approve(planID: try id(req, "planID"), overrideDrift: body.overrideDrift ?? false, confirmProd: body.confirmProd ?? false)
     }
     @Sendable func reject(_ req: Request) async throws -> DeployPlanDTO { try await service(req).reject(planID: try id(req, "planID")) }
     @Sendable func rollback(_ req: Request) async throws -> DeployPlanResult { try await service(req).rollback(planID: try id(req, "planID")) }

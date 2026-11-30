@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -16,6 +16,8 @@ import { fileURLToPath } from 'node:url';
 // Screenshots (light and dark) go to E2E_SHOTS when set.
 const BOOTSTRAP_TOKEN = process.env.BOOTSTRAP_TOKEN ?? 'dev-bootstrap-only';
 const SFTP_PORT = process.env.E2E_DEPLOY_SFTP_PORT;
+const FTPS_PORT = process.env.E2E_DEPLOY_FTPS_PORT;
+const FTPS_CERT = process.env.E2E_DEPLOY_FTPS_CERT;
 const GITHUB = process.env.E2E_GITHUB_URL;
 const SHOTS = process.env.E2E_SHOTS;
 test.describe.configure({ mode: 'serial' });
@@ -945,3 +947,79 @@ async function shotPlans(name: string, project: string, planID: string) {
 
 test.afterAll(() => {
 });
+
+test('real FTPS server: production uploads only after a person confirms it, and so does the way back (card 682BB5C2)', async () => {
+	test.skip(!FTPS_PORT || !GITHUB, 'needs scripts/deploy-pwa-e2e.sh (real FTPS container and GitHub stand-in)');
+	test.setTimeout(300_000);
+	await page.setViewportSize({ width: 1280, height: 860 });
+	const sh = (script: string) => execFileSync('docker', ['exec', 'todo-deploy-test-ftp', 'sh', '-c', script]).toString();
+	sh('rm -rf /home/deploy/prod-pwa && mkdir -p /home/deploy/prod-pwa && chown -R ftpuser:ftpgroup /home/deploy/prod-pwa');
+	const project = await createProject('Produktion');
+	await mapRepository(project.id, 'alice', 'alice/site');
+	const target = async (name: string, protocol: string) => {
+		const made = await page.request.post(`/v1/projects/${project.id}/deploy-targets`, {
+			...json,
+			data: { name, stage: 'prod', protocol, host: '127.0.0.1', port: Number(FTPS_PORT), basePath: 'prod-pwa', username: 'deploy', password: 'ftp-Geheim-83c2', tlsCertificate: protocol === 'ftp' ? undefined : readFileSync(FTPS_CERT!, 'utf8'), rules: { excludes: ['/vendor'] } }
+		});
+		expect(made.ok(), await made.text()).toBeTruthy();
+		return ((await made.json()) as { id: string }).id;
+	};
+	await target('Live', 'ftps');
+	await target('Live unverschluesselt', 'ftp');
+
+	await openTargets('Produktion');
+	const live = rows().filter({ has: page.getByTestId('deploy-name').getByText('Live', { exact: true }) });
+	const plain = rows().filter({ hasText: 'Live unverschluesselt' });
+	await expect(plain.getByTestId('deploy-upload')).toHaveCount(0);
+	await expect(plain.getByTestId('deploy-prod-plain')).toContainText('unverschlüsselt');
+	await expect(live.getByTestId('deploy-upload')).toHaveText('Auf Prod hochladen');
+	if (SHOTS) await shotBoth('prod-ziele', live);
+	await live.getByTestId('deploy-upload').click();
+	await expect(plans()).toBeVisible({ timeout: 90_000 });
+	const first = plans().getByTestId('deploy-plan').first();
+	const id = (await first.getAttribute('data-plan-id'))!;
+	await expect(first.getByTestId('deploy-plan-state')).toHaveText('wartet auf Freigabe');
+	await expect(first.getByTestId('deploy-plan-confirm')).toHaveCount(0);
+	// First click only asks; nothing is written.
+	await planCard(id).getByTestId('deploy-plan-approve').click();
+	const confirm = planCard(id).getByTestId('deploy-plan-confirm');
+	await expect(confirm).toContainText('Produktion');
+	await expect(confirm).toContainText('Live');
+	expect(sh('ls -A /home/deploy/prod-pwa')).toBe('');
+	if (SHOTS) await shotBoth('prod-bestaetigen', confirm);
+	await confirm.getByTestId('deploy-plan-confirm-no').click();
+	await expect(confirm).toHaveCount(0);
+	expect(sh('ls -A /home/deploy/prod-pwa')).toBe('');
+	await planCard(id).getByTestId('deploy-plan-approve').click();
+	await confirm.getByTestId('deploy-plan-confirm-yes').click();
+	await expect(planCard(id).getByTestId('deploy-plan-state')).toHaveText('ausgeführt', { timeout: 60_000 });
+	expect(sh('cat /home/deploy/prod-pwa/index.php /home/deploy/prod-pwa/about.php')).toBe('hi\nneu\n');
+
+	// The way back asks the same way.
+	await planCard(id).getByTestId('deploy-plan-rollback').click();
+	await expect(plans().getByTestId('deploy-plans-status')).toHaveText('Rückweg geplant. Prüfe ihn und gib ihn frei.', { timeout: 60_000 });
+	const back = plans().locator('[data-testid="deploy-plan"][data-kind="rollback"]');
+	const backID = (await back.getAttribute('data-plan-id'))!;
+	await planCard(backID).getByTestId('deploy-plan-approve').click();
+	expect(sh('cat /home/deploy/prod-pwa/index.php')).toBe('hi\n');
+	await expect(planCard(backID).getByTestId('deploy-plan-confirm-yes')).toHaveText('Ja, auf Prod zurücknehmen');
+	await planCard(backID).getByTestId('deploy-plan-confirm-yes').click();
+	await expect(planCard(backID).getByTestId('deploy-plan-state')).toHaveText('ausgeführt', { timeout: 60_000 });
+	expect(sh('find /home/deploy/prod-pwa -type f')).toBe('');
+});
+
+/** Light and dark, desktop and phone, of the open dialog with `focus` in view (a reload would lose the state). */
+async function shotBoth(name: string, focus: Locator) {
+	mkdirSync(SHOTS!, { recursive: true });
+	for (const mode of ['light', 'dark'] as const) {
+		await liveTheme(mode);
+		for (const [size, width, height] of [['', 1280, 900], ['-mobil', 390, 844]] as const) {
+			await page.setViewportSize({ width, height });
+			await focus.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+			await page.screenshot({ path: `${SHOTS}/${name}${size}-${mode === 'light' ? 'hell' : 'dunkel'}.png` });
+			await noOverflow(`${name} ${width}px`);
+		}
+		await page.setViewportSize({ width: 1280, height: 860 });
+	}
+	await liveTheme('light');
+}

@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 30.11.2026 (Nacht): Produktion mit Pflicht-Freigabe (Teil 4 von `682BB5C2`, ADR 0045)
+
+- Erledigt: Backend (`confirmProd`, Prod nur verschlüsselt) und PWA (Knopf „Auf Prod hochladen“, Bestätigungsschritt). Stand und Nachweise in `docs/STATUS.md`. Swift folgt im Apple-Repository.
+- Nächster Schritt: Teil 5, Automatik, Review-Folge und Push (§8.4/8.5/8.9) umsetzen oder als Teilkarten mit Grund ablegen; E2E-Abnahme; TestFlight über das Tor.
+
 ## Checkpoint 30.11.2026 (Nacht): Upload-Knopf und Sync-Ansicht (Karte `EABB035C`, Teil 3 von `682BB5C2`)
 
 - Erledigt: Backend 1.9.0 und PWA (Einzelheiten, Nachweise und Lehre in `docs/STATUS.md`). Swift folgt im Apple-Repository.

@@ -17,6 +17,8 @@
 		problemKey,
 		protocolLabel,
 		stageLabel,
+		isWritable,
+		uploadLabel,
 		writeBody,
 		type DeployForm,
 		type DeployPhpStormResult,
@@ -388,10 +390,13 @@
 						{:else if target.tlsCertificatePinned}
 							<p class="text-success flex items-center gap-1.5 text-xs font-medium"><ShieldCheck class="size-3.5 shrink-0" aria-hidden="true" />{t('deploy.certPinned')}</p>
 						{/if}
+						{#if canManage && target.stage === 'prod' && !isWritable(target)}
+							<p class="text-warning text-xs font-medium" data-testid="deploy-prod-plain">{t('deploy.prod.plain')}</p>
+						{/if}
 						<div class="flex flex-wrap gap-1.5" role="group" aria-label={t('deploy.actions', { name: target.name })}>
-							<!-- Production follows with its own mandatory approval (card EABB035C, part 4). -->
-							{#if canManage && target.stage === 'test'}
-								<Button size="sm" data-testid="deploy-upload" onclick={() => openView(target, true)}>{t('deploy.upload.test')}</Button>
+							<!-- Production runs only after the person's confirmation in the plan (ADR 0045). -->
+							{#if canManage && uploadLabel(target)}
+								<Button size="sm" data-testid="deploy-upload" onclick={() => openView(target, true)}>{uploadLabel(target)}</Button>
 							{/if}
 							{#if canRun}
 								<Button size="sm" variant="outline" class="aria-disabled:opacity-60" aria-disabled={testing === target.id} data-testid="deploy-test" onclick={() => void test(target)}>{testing === target.id ? t('deploy.testing') : t('deploy.test')}</Button>

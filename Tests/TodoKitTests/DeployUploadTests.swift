@@ -279,13 +279,65 @@ extension DeployTargetTests {
         }
     }
 
-    func testProdIsRefusedAndSecretOrExcludedFilesNeverGoUp() async throws {
+    /// Production (card 682BB5C2, concept 8.4/8.9): the same plan and request, but the approval of a person has to name that it
+    /// goes to production; without that nothing is written. The way back needs it too.
+    func testProdNeedsAPersonWhoConfirmsProduction() async throws {
         try await fixture { f in
-            let prod = try await target(f, ["name": "Prod", "stage": "prod"])
-            let refused = try await call(f, .POST, "/v1/deploy-targets/\(prod)/plans", ["files": [Self.upload("a.txt", "a\n")]])
-            XCTAssertEqual(refused.status, .badRequest, refused.text)
-            XCTAssertEqual(refused.body["reason"] as? String, "deploy_stage_not_supported")
+            let t = try await target(f, ["name": "Prod", "stage": "prod"])
+            f.transport.files = [:]
+            let made = try await plan(f, t, [Self.upload("a.txt", "a\n")])
+            XCTAssertEqual(made["stage"] as? String, "prod", "\(made)")
+            _ = try await call(f, .POST, "/v1/deploy-plans/\(id(made))/request", [:])
+            for body in [["overrideDrift": false], ["overrideDrift": true], ["confirmProd": false]] {
+                let plain = try await call(f, .POST, "/v1/deploy-plans/\(id(made))/approve", body)
+                XCTAssertEqual(plain.status, .conflict, plain.text)
+                XCTAssertEqual(plain.body["reason"] as? String, "deploy_prod_confirm_required", plain.text)
+            }
+            let token = try await f.mcpToken()
+            let agent = try await call(f, .POST, "/v1/deploy-plans/\(id(made))/approve", ["confirmProd": true], session: token)
+            XCTAssertEqual(agent.status, .unauthorized, agent.text)
+            XCTAssertEqual(f.transport.writes, [])
+            let still = try await call(f, .GET, "/v1/deploy-plans/\(id(made))")
+            XCTAssertEqual(still.body["state"] as? String, "requested", "a refused approval decides nothing: \(still.text)")
 
+            let done = try await call(f, .POST, "/v1/deploy-plans/\(id(made))/approve", ["confirmProd": true])
+            XCTAssertEqual(done.body["state"] as? String, "succeeded", done.text)
+            XCTAssertEqual(text(f), ["a.txt": "a\n"])
+
+            let back = try await call(f, .POST, "/v1/deploy-plans/\(id(made))/rollback", [:])
+            let rollback = try XCTUnwrap(back.body["plan"] as? Obj, back.text)
+            XCTAssertEqual(rollback["stage"] as? String, "prod")
+            _ = try await call(f, .POST, "/v1/deploy-plans/\(id(rollback))/request", [:])
+            let plain = try await call(f, .POST, "/v1/deploy-plans/\(id(rollback))/approve", ["overrideDrift": false])
+            XCTAssertEqual(plain.body["reason"] as? String, "deploy_prod_confirm_required", plain.text)
+            let undone = try await call(f, .POST, "/v1/deploy-plans/\(id(rollback))/approve", ["confirmProd": true])
+            XCTAssertEqual(undone.body["state"] as? String, "succeeded", undone.text)
+            XCTAssertEqual(text(f), [:])
+        }
+    }
+
+    /// Production only encrypted: plain FTP would send the password and the files readable.
+    func testProdOverPlainFTPIsRefused() async throws {
+        try await fixture { f in
+            let t = try await target(f, ["name": "Prod FTP", "stage": "prod", "protocol": "ftp"])
+            let refused = try await call(f, .POST, "/v1/deploy-targets/\(t)/plans", ["files": [Self.upload("a.txt", "a\n")]])
+            XCTAssertEqual(refused.status, .badRequest, refused.text)
+            XCTAssertEqual(refused.body["reason"] as? String, "deploy_prod_unencrypted")
+
+            // A plan made while the target still was a test target does not run after the switch.
+            let was = try await target(f, ["name": "Wird Prod", "protocol": "ftp"])
+            let made = try await plan(f, was, [Self.upload("a.txt", "a\n")])
+            XCTAssertEqual(made["stage"] as? String, "test")
+            _ = try await call(f, .POST, "/v1/deploy-plans/\(id(made))/request", [:])
+            _ = try await call(f, .PATCH, "/v1/deploy-targets/\(was)", ["stage": "prod"])
+            let late = try await call(f, .POST, "/v1/deploy-plans/\(id(made))/approve", ["confirmProd": true])
+            XCTAssertEqual(late.status, .conflict, late.text)
+            XCTAssertEqual(f.transport.writes, [])
+        }
+    }
+
+    func testSecretOrExcludedFilesNeverGoUp() async throws {
+        try await fixture { f in
             let t = try await target(f, ["rules": ["excludes": ["*.log"]]])
             let made = try await plan(f, t, [Self.upload("a.txt", "a\n"), Self.upload("debug.log", "x\n"), Self.upload(".env", "PASSWORD=1\n"),
                                              Self.upload(".github/workflows/x.yml", "on: push\n"), Self.upload("keys/id_rsa", "k\n"),

@@ -2,7 +2,7 @@
 	import { untrack } from 'svelte';
 	import { api } from '#lib/api.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
-	import { approveLabel, blockerText, canApprove, deployErrorText, isFirstUploadLock, failureText, hasOpenRollback, isDecidable, isOpenPlan, planSource, sortPlans, stageLabel, type DeployPlan, type DeployTarget } from '#lib/deploy.js';
+	import { approveLabel, blockerText, canApprove, deployErrorText, endpointLabel, isFirstUploadLock, failureText, hasOpenRollback, isDecidable, isOpenPlan, isWritable, planSource, prodConfirmLabel, sortPlans, stageLabel, type DeployPlan, type DeployTarget } from '#lib/deploy.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
@@ -13,7 +13,7 @@
 	/**
 	 * Upload plans of one deploy target (card 354ADE12, ADR 0044): a person sees what would change, approves (and with a locked plan
 	 * says explicitly that changes made on the server are overwritten), rejects, or plans the way back. The server checks every
-	 * right and the server state again.
+	 * right and the server state again. On production the approval asks once more and sends the confirmation (ADR 0045).
 	 */
 	let { target, canManage, onback }: { target: DeployTarget; canManage: boolean; onback: () => void } = $props();
 
@@ -24,6 +24,10 @@
 	let override = $state<Record<string, boolean>>({});
 	let errors = $state<Record<string, string>>({});
 	let message = $state('');
+	/** Production: the plan whose approval waits for the confirmation. */
+	let confirming = $state('');
+	const prod = $derived(target.stage === 'prod');
+	const writable = $derived(isWritable(target));
 	const sorted = $derived(sortPlans(plans));
 
 	async function load() {
@@ -39,8 +43,13 @@
 		untrack(() => void load());
 	});
 
-	async function act(plan: DeployPlan, action: 'approve' | 'reject' | 'rollback') {
+	async function act(plan: DeployPlan, action: 'approve' | 'reject' | 'rollback', confirmed = false) {
 		if (busy) return;
+		if (action === 'approve' && prod && !confirmed) {
+			confirming = plan.id;
+			return;
+		}
+		confirming = '';
 		busy = { id: plan.id, action };
 		errors = { ...errors, [plan.id]: '' };
 		message = '';
@@ -53,7 +62,7 @@
 			} else {
 				// A way back planned here has no request yet: the person asks and decides in one step.
 				if (plan.state === 'planned') await api.requestDeployPlan(plan.id);
-				await api.approveDeployPlan(plan.id, plan.blocked && !!override[plan.id]);
+				await api.approveDeployPlan(plan.id, plan.blocked && !!override[plan.id], confirmed);
 			}
 		} catch (e) {
 			errors = { ...errors, [plan.id]: deployErrorText(e) };
@@ -75,7 +84,7 @@
 		<Badge variant={target.stage === 'prod' ? 'warning' : 'accent'}>{stageLabel(target.stage)}</Badge>
 		<Button size="sm" variant="outline" class="ml-auto" data-testid="deploy-plans-reload" onclick={() => void load()}>{t('deploy.plans.reload')}</Button>
 	</div>
-	<p class="text-muted-foreground text-sm">{target.stage === 'prod' ? t('deploy.plans.prod') : t('deploy.plans.intro')}</p>
+	<p class="text-muted-foreground text-sm">{prod ? (writable ? t('deploy.plans.prod') : t('deploy.prod.plain')) : t('deploy.plans.intro')}</p>
 	{#if !canManage}
 		<p class="bg-muted/60 rounded-xl border p-3 text-sm">{t('deploy.plans.needsManage')}</p>
 	{/if}
@@ -162,17 +171,27 @@
 					{/if}
 					<p role="alert" class="text-destructive font-medium [overflow-wrap:anywhere] empty:hidden" data-testid="deploy-plan-error">{errors[plan.id] ?? ''}</p>
 
-					{#if (canManage && isOpenPlan(plan) && target.stage === 'test') || (plan.canRollback && !hasOpenRollback(plans, plan))}
+					{#if confirming === plan.id && isOpenPlan(plan)}
+						<div class="border-warning bg-warning-soft flex min-w-0 flex-col gap-2 rounded-lg border p-3" role="alertdialog" aria-label={t('deploy.plans.confirmTitle')} tabindex="-1" data-testid="deploy-plan-confirm" {@attach (node: HTMLElement) => node.focus()}>
+							<p class="flex items-center gap-2 font-semibold"><TriangleAlert class="size-4 shrink-0" aria-hidden="true" />{t('deploy.plans.confirmTitle')}</p>
+							<p class="[overflow-wrap:anywhere]">{t('deploy.plans.confirmText', { name: target.name, endpoint: endpointLabel(target) })}</p>
+							<p>{t('deploy.plans.counts', { upload: plan.summary.upload, delete: plan.summary.delete, unchanged: plan.summary.unchanged })}</p>
+							<div class="flex flex-wrap gap-2">
+								<Button size="sm" variant="destructive" data-testid="deploy-plan-confirm-yes" disabled={!canApprove(plan) || (plan.blocked && !override[plan.id]) || busy !== null} onclick={() => void act(plan, 'approve', true)}>{prodConfirmLabel(plan)}</Button>
+								<Button size="sm" variant="outline" data-testid="deploy-plan-confirm-no" onclick={() => (confirming = '')}>{t('deploy.cancel')}</Button>
+							</div>
+						</div>
+					{:else if (canManage && isOpenPlan(plan)) || (plan.canRollback && !hasOpenRollback(plans, plan) && writable)}
 						<div class="flex flex-wrap gap-2">
-							{#if canManage && isOpenPlan(plan) && target.stage === 'test'}
-								{#if isDecidable(plan)}
+							{#if canManage && isOpenPlan(plan)}
+								{#if isDecidable(plan) && writable}
 									<Button size="sm" data-testid="deploy-plan-approve" disabled={!canApprove(plan) || (plan.blocked && !override[plan.id]) || busy !== null} onclick={() => void act(plan, 'approve')}>
 										{busy?.id === plan.id && busy.action === 'approve' ? t('deploy.plans.running') : approveLabel(plan)}
 									</Button>
 								{/if}
 								<Button size="sm" variant="outline" data-testid="deploy-plan-reject" disabled={busy !== null} onclick={() => void act(plan, 'reject')}>{t('deploy.plans.reject')}</Button>
 							{/if}
-							{#if plan.canRollback && !hasOpenRollback(plans, plan) && target.stage === 'test'}
+							{#if plan.canRollback && !hasOpenRollback(plans, plan) && writable}
 								<Button size="sm" variant="outline" data-testid="deploy-plan-rollback" disabled={busy !== null} onclick={() => void act(plan, 'rollback')}>
 									{busy?.id === plan.id && busy.action === 'rollback' ? t('deploy.plans.planningRollback') : t('deploy.plans.rollback')}
 								</Button>

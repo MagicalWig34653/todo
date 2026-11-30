@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Todolino Deploy-Ziele (SFTP, FTP, FTPS) – Phase 1a bis 3 (Schreiben nur auf Test-Ziele, nur nach Freigabe)
-  version: 1.9.0
+  version: 1.10.0
   description: |
     Karte 354ADE12, ADR 0039, Konzept im Orchestrator docs/konzept-deploy-sftp.md (Abschnitt 8 vor 1–7).
 
@@ -158,8 +158,12 @@ info:
     meldet keines, oder Dateien vom Aufrufer) bleibt es bei `unknown_server_state`. Was Todolino selbst geschrieben hat, misst wie
     bisher am eigenen Wissen.
 
-    Upload auf Test-Ziele (1.4.0, Phase 3, ADR 0044): Plan -> Antrag -> Freigabe durch eine Person (manage) -> Lauf mit Sicherung;
-    der Rückweg ist ein eigener Plan. Nur stage test (sonst 400 deploy_stage_not_supported). Planen, beantragen, ablehnen und den
+    Produktion (1.10.0, ADR 0045): Ziele mit stage prod laufen denselben Weg. Die Freigabe muss `confirmProd: true` nennen, jedes
+    Mal und auch beim Rückweg (sonst 409 deploy_prod_confirm_required, nichts geschrieben). Nur verschlüsselt: sftp, ftps,
+    ftps-implicit; plain ftp antwortet 400 deploy_prod_unencrypted. Ein Plan nennt `stage`. deploy_stage_not_supported entfällt.
+
+    Upload (1.4.0, Phase 3, ADR 0044): Plan -> Antrag -> Freigabe durch eine Person (manage) -> Lauf mit Sicherung;
+    der Rückweg ist ein eigener Plan. Planen, beantragen, ablehnen und den
     Rückweg planen: edit; lesen: read; freigeben: manage. REST nur Personen (OAuth-Zugriffstoken = 401). MCP plan_deploy,
     request_deploy, get_deploy, plan_deploy_rollback; es gibt kein MCP-Werkzeug zum Freigeben. Planen schreibt nichts auf den Server.
     Fehlende Inhalte nennt ok=false deploy_plan_content_missing (missing = Repo-Pfade). Ausgeschlossenes, Namen und Inhalte wie
@@ -201,7 +205,7 @@ paths:
                 deletes: {type: array, maxItems: 500, items: {type: string}, description: '1.9.0: Server-Pfade löschen; nur Dateien, die nur auf dem Server liegen, innerhalb der Regeln, nicht ausgeschlossen, nicht wie Geheimnisse benannt; sonst 400 deploy_selection_invalid'}
       responses:
         '200': {description: 'Ergebnis; ok=false mit code (deploy_plan_content_missing, deploy_host_key_unconfirmed oder Fehlercode der Verbindung)', content: {application/json: {schema: {$ref: '#/components/schemas/DeployPlanResult'}}}}
-        '400': {description: 'deploy_manifest_invalid, deploy_source_ambiguous, deploy_plan_invalid, deploy_plan_content_invalid, deploy_plan_too_large, deploy_task_invalid, deploy_stage_not_supported'}
+        '400': {description: 'deploy_manifest_invalid, deploy_source_ambiguous, deploy_plan_invalid, deploy_plan_content_invalid, deploy_plan_too_large, deploy_task_invalid, deploy_prod_unencrypted'}
         '401': {description: Keine Personen-Sitzung}
         '403': {description: Nur lesen am Projekt}
         '404': {description: Ziel unbekannt oder nicht sichtbar}
@@ -226,11 +230,11 @@ paths:
     parameters: [{name: planID, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
       summary: Freigeben und ausführen (Person, manage). Die Antwort kommt nach dem Lauf.
-      requestBody: {required: false, content: {application/json: {schema: {type: object, properties: {overrideDrift: {type: boolean, default: false, description: übergehbare Sperren bewusst überschreiben}}}}}}
+      requestBody: {required: false, content: {application/json: {schema: {type: object, properties: {overrideDrift: {type: boolean, default: false, description: übergehbare Sperren bewusst überschreiben}, confirmProd: {type: boolean, default: false, description: 'nur stage prod: die Person bestätigt, dass dieser Lauf auf Produktion schreibt (1.10.0)'}}}}}}
       responses:
         '200': {description: 'Lauf beendet; state succeeded oder failed mit code (deploy_plan_stale, deploy_symlink_in_path, deploy_verify_failed, deploy_content_unreadable, deploy_interrupted, deploy_failed oder Fehlercode der Verbindung)', content: {application/json: {schema: {$ref: '#/components/schemas/DeployPlan'}}}}
         '403': {description: Kein manage}
-        '409': {description: 'deploy_plan_not_requested, deploy_plan_decided, deploy_plan_blocked, deploy_plan_stale, deploy_target_busy'}
+        '409': {description: 'deploy_plan_not_requested, deploy_plan_decided, deploy_plan_blocked, deploy_plan_stale, deploy_prod_confirm_required, deploy_target_busy'}
         '410': {description: deploy_plan_expired}
   /v1/deploy-plans/{planID}/reject:
     parameters: [{name: planID, in: path, required: true, schema: {type: string, format: uuid}}]
@@ -245,7 +249,7 @@ paths:
       summary: Rückweg des letzten schreibenden Laufs planen (Person, edit); schreibt nichts
       responses:
         '200': {description: 'Ergebnis; ok=false mit Fehlercode der Verbindung. Ein neuer Rückweg ersetzt den früher geplanten desselben Laufs (nicht einen beantragten).', content: {application/json: {schema: {$ref: '#/components/schemas/DeployPlanResult'}}}}
-        '400': {description: 'deploy_stage_not_supported, deploy_plan_too_large'}
+        '400': {description: 'deploy_prod_unencrypted, deploy_plan_too_large'}
         '409': {description: 'deploy_rollback_not_latest, deploy_backup_missing, deploy_plan_stale, deploy_plan_limit, deploy_target_busy, deploy_planning_busy'}
   /v1/projects/{id}/deploy-targets:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
@@ -514,11 +518,12 @@ components:
         plan: {$ref: '#/components/schemas/DeployPlan'}
     DeployPlan:
       type: object
-      required: [id, targetID, targetName, kind, state, taskIDs, createdAt, expiresAt, overrideDrift, summary, files, blockers, findings, blocked, overridable, written, canRollback]
+      required: [id, targetID, targetName, stage, kind, state, taskIDs, createdAt, expiresAt, overrideDrift, summary, files, blockers, findings, blocked, overridable, written, canRollback]
       properties:
         id: {type: string, format: uuid}
         targetID: {type: string, format: uuid}
         targetName: {type: string}
+        stage: {type: string, enum: [test, prod], description: 'Stufe des Ziels (1.10.0); prod: Freigabe nur mit confirmProd'}
         kind: {type: string, enum: [upload, rollback]}
         state: {type: string, enum: [planned, requested, rejected, expired, running, succeeded, failed]}
         ref: {type: string, description: 'aus GitHub: Commit-ID; mit files: freie Angabe des Aufrufers, ungeprüft'}
