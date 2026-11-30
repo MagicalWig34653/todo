@@ -756,3 +756,4 @@ components:
               repoSize: {type: integer}
               serverSize: {type: integer}
               serverModified: {type: string, format: date-time, description: '1.9.0: Änderungsdatum auf dem Server, wenn der Server es meldet'}
+              held: {type: string, enum: [secret_name, blocked_path], description: '1.9.0: wird nie hochgeladen, geholt, angezeigt oder gelöscht; die Sync-Ansicht bietet keine Aktion an'}

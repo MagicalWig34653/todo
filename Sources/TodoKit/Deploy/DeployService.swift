@@ -82,6 +82,15 @@ struct DeployCompareFile: Content, Equatable {
     let serverSize: Int?
     /// When the server file last changed (ISO 8601), when the server says (card EABB035C).
     var serverModified: String? = nil
+    /// `secret_name` | `blocked_path`: never uploaded, fetched, shown or deleted (card EABB035C).
+    var held: String? = nil
+}
+
+extension DeployCompareFile {
+    static func heldReason(repo: String, server: String) -> String? {
+        if DeployPlanner.isTemporary(repo) || DeployPlanner.isTemporary(server) { return "blocked_path" }
+        return DeploySecretGuard.pathReason(server) ?? DeploySecretGuard.pathReason(repo)
+    }
 }
 
 struct DeployCompareSummary: Content, Equatable {
@@ -495,7 +504,8 @@ struct DeployService: Sendable {
         for (serverPath, (repoPath, entry)) in wanted {
             guard let size = onServer[serverPath] else {
                 summary.new += 1
-                files.append(DeployCompareFile(path: repoPath, serverPath: serverPath, status: "new", repoSize: entry.size, serverSize: nil))
+                files.append(DeployCompareFile(path: repoPath, serverPath: serverPath, status: "new", repoSize: entry.size, serverSize: nil,
+                                               held: DeployCompareFile.heldReason(repo: repoPath, server: serverPath)))
                 continue
             }
             var status = "changed"
@@ -512,7 +522,7 @@ struct DeployService: Sendable {
             default: summary.changed += 1
             }
             files.append(DeployCompareFile(path: repoPath, serverPath: serverPath, status: status, repoSize: entry.size, serverSize: size,
-                                           serverModified: modified[serverPath]))
+                                           serverModified: modified[serverPath], held: DeployCompareFile.heldReason(repo: repoPath, server: serverPath)))
         }
         for (serverPath, size) in onServer where wanted[serverPath] == nil {
             // Only files the target would manage: inside a mapping, not excluded, and mapping back to the same server path.
@@ -520,7 +530,7 @@ struct DeployService: Sendable {
                   rules.serverPath(forRepo: repoPath) == serverPath, repo[repoPath] == nil else { continue }
             summary.serverOnly += 1
             files.append(DeployCompareFile(path: repoPath, serverPath: serverPath, status: "serverOnly", repoSize: nil, serverSize: size,
-                                           serverModified: modified[serverPath]))
+                                           serverModified: modified[serverPath], held: DeployCompareFile.heldReason(repo: repoPath, server: serverPath)))
         }
         files.sort { $0.path < $1.path }
         return DeployCompareResult(ok: true, code: nil, summary: summary, files: files)

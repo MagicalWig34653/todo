@@ -767,4 +767,18 @@ extension DeployTargetTests {
             XCTAssertNil(files["nur-server.txt"]?["serverModified"])
         }
     }
+
+    /// Files an upload never takes (names like secrets) are marked, so the sync view never proposes an action for them.
+    func testCompareMarksFilesThatAreNeverUploadedOrDeleted() async throws {
+        try await fixture { f in
+            let t = try await target(f)
+            f.transport.files = ["index.php": Data("alt\n".utf8), "secrets.yml": Data("x\n".utf8)]
+            let r = try await call(f, .POST, "/v1/deploy-targets/\(t)/compare",
+                                   ["files": [Self.entry("index.php", "neu\n"), Self.entry("config/secrets.json", "{}\n")]])
+            let files = Dictionary(uniqueKeysWithValues: (r.body["files"] as? [Obj] ?? []).map { ($0["serverPath"] as? String ?? "?", $0) })
+            XCTAssertEqual(files["config/secrets.json"]?["held"] as? String, "secret_name", r.text)
+            XCTAssertEqual(files["secrets.yml"]?["held"] as? String, "secret_name", r.text)
+            XCTAssertNil(files["index.php"]?["held"])
+        }
+    }
 }
