@@ -147,12 +147,18 @@ info:
     bisherigen Regeln hochladen und die neuen nicht). Das Ziel bleibt unverändert, bis die Person speichert. Gelesen werden nur
     Pfade, nie Host, Benutzer oder Passwörter; DOCTYPE und Entitäten werden abgewiesen, höchstens 1 MB. Nur Personen mit manage.
 
+    Erstupload (1.8.0, Karte 2A06456E): Bei einem Plan aus GitHub misst eine abweichende Serverdatei, die Todolino nie geschrieben
+    hat, am Änderungsdatum des Servers gegen das Commit-Datum (committer.date). Nicht neuer: der alte Stand, Grund `older`, keine
+    Sperre. Neuer: blocker `server_newer` mit `serverModified` (ISO 8601), mit overrideDrift=true übergehbar. Ohne Datum (Server
+    meldet keines, oder Dateien vom Aufrufer) bleibt es bei `unknown_server_state`. Was Todolino selbst geschrieben hat, misst wie
+    bisher am eigenen Wissen.
+
     Upload auf Test-Ziele (1.4.0, Phase 3, ADR 0044): Plan -> Antrag -> Freigabe durch eine Person (manage) -> Lauf mit Sicherung;
     der Rückweg ist ein eigener Plan. Nur stage test (sonst 400 deploy_stage_not_supported). Planen, beantragen, ablehnen und den
     Rückweg planen: edit; lesen: read; freigeben: manage. REST nur Personen (OAuth-Zugriffstoken = 401). MCP plan_deploy,
     request_deploy, get_deploy, plan_deploy_rollback; es gibt kein MCP-Werkzeug zum Freigeben. Planen schreibt nichts auf den Server.
     Fehlende Inhalte nennt ok=false deploy_plan_content_missing (missing = Repo-Pfade). Ausgeschlossenes, Namen und Inhalte wie
-    Geheimnisse, .git/.github und *.todolino.tmp stehen nur in findings. blockers sperren: unknown_server_state, server_changed,
+    Geheimnisse, .git/.github und *.todolino.tmp stehen nur in findings. blockers sperren: unknown_server_state, server_newer, server_changed,
     server_deleted sind mit overrideDrift=true übergehbar, symlink und unverified nicht. Uploads löschen nie. Der Lauf liest den
     Server erneut (jede Abweichung: deploy_plan_stale), sichert vor dem Schreiben und liest danach nach. Grenzen: 500 Dateien, 8 MB je
     Datei, 16 MB Inhalt, 64 MB Sicherung, 10 wartende Pläne je Ziel, 2 Planungen gleichzeitig (409 deploy_planning_busy), 24 Stunden
@@ -486,8 +492,8 @@ components:
         expiresAt: {type: string, format: date-time}
         overrideDrift: {type: boolean}
         summary: {type: object, properties: {upload: {type: integer}, delete: {type: integer}, unchanged: {type: integer}, serverOnly: {type: integer}, blocked: {type: integer}, skipped: {type: integer}}}
-        files: {type: array, maxItems: 500, items: {type: object, required: [path, serverPath, action, reason], properties: {path: {type: string}, serverPath: {type: string}, action: {type: string, enum: [upload, delete]}, reason: {type: string, enum: [new, changed, drift, restore, remove]}, oldSize: {type: integer}, newSize: {type: integer}}}}
-        blockers: {type: array, items: {type: object, required: [path, serverPath, reason, overridable], properties: {path: {type: string}, serverPath: {type: string}, reason: {type: string, enum: [unknown_server_state, server_changed, server_deleted, symlink, unverified]}, overridable: {type: boolean}}}}
+        files: {type: array, maxItems: 500, items: {type: object, required: [path, serverPath, action, reason], properties: {path: {type: string}, serverPath: {type: string}, action: {type: string, enum: [upload, delete]}, reason: {type: string, enum: [new, changed, older, drift, restore, remove]}, oldSize: {type: integer}, newSize: {type: integer}}}}
+        blockers: {type: array, items: {type: object, required: [path, serverPath, reason, overridable], properties: {path: {type: string}, serverPath: {type: string}, reason: {type: string, enum: [unknown_server_state, server_newer, server_changed, server_deleted, symlink, unverified]}, overridable: {type: boolean}, serverModified: {type: string, format: date-time}}}}
         findings: {type: array, items: {type: object, required: [path, serverPath, reason], properties: {path: {type: string}, serverPath: {type: string}, reason: {type: string, enum: [secret_name, blocked_path, secret_content, excluded]}}}}
         blocked: {type: boolean}
         overridable: {type: boolean, description: gesperrt, aber jede Sperre ist übergehbar}

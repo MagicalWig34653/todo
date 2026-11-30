@@ -44,6 +44,8 @@ struct DeployBlockerDTO: Content {
     let serverPath: String
     let reason: String
     let overridable: Bool
+    /// `server_newer`: when the server file changed (ISO 8601).
+    var serverModified: String?
 }
 
 struct DeployPlanDTO: Content {
@@ -184,7 +186,7 @@ struct DeployUploadService: Sendable {
             files: data.items.map { DeployPlanFileDTO(path: $0.path, serverPath: $0.serverPath, action: $0.action, reason: $0.reason,
                                                       oldSize: $0.baseSize, newSize: $0.newSize) },
             blockers: data.blockers.prefix(DeployUploadLimits.maxListed).map {
-                DeployBlockerDTO(path: $0.path, serverPath: $0.serverPath, reason: $0.reason, overridable: $0.overridable) },
+                DeployBlockerDTO(path: $0.path, serverPath: $0.serverPath, reason: $0.reason, overridable: $0.overridable, serverModified: $0.serverModified) },
             findings: Array(data.findings.prefix(DeployUploadLimits.maxListed)),
             blocked: !data.blockers.isEmpty, overridable: !data.blockers.isEmpty && data.blockers.allSatisfy(\.overridable),
             written: data.written, code: p.code, failedStep: data.failedStep, failedFolder: data.failedFolder,
@@ -363,7 +365,9 @@ struct DeployUploadService: Sendable {
             } else {
                 for f in request.files ?? [] { if let c = f.content { sent[f.path] = c } }
             }
-            var out = DeployPlanner.upload(wanted: selected.files, last: last, states: states)
+            var modified: [String: Date] = [:]
+            for f in listed { if let date = f.modified { modified[f.path] = date } }
+            var out = DeployPlanner.upload(wanted: selected.files, last: last, states: states, modified: modified, since: source?.committedAt)
             out.findings = selected.findings
             out.summary.skipped = selected.findings.count
             out.summary.serverOnly = listed.filter { f in

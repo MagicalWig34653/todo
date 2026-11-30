@@ -33,6 +33,8 @@ struct DeployRemoteFile: Sendable, Equatable {
     /// Relative to the base path, `/`-separated, never with `..`.
     let path: String
     let size: Int
+    /// Last change on the server as the listing says it; nil when the server does not tell.
+    var modified: Date? = nil
 }
 
 /// One file a run writes: path relative to the base path of the target and its exact bytes.

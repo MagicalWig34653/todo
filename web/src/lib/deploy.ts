@@ -344,7 +344,7 @@ export interface DeployPlanFile {
 	serverPath: string;
 	/** `upload` | `delete` */
 	action: string;
-	/** `new` | `changed` | `drift` | `restore` | `remove` */
+	/** `new` | `changed` | `older` | `drift` | `restore` | `remove` */
 	reason: string;
 	oldSize?: number;
 	newSize?: number;
@@ -353,9 +353,24 @@ export interface DeployPlanFile {
 export interface DeployPlanBlocker {
 	path: string;
 	serverPath: string;
-	/** `unknown_server_state` | `server_changed` | `server_deleted` | `symlink` | `unverified` */
+	/** `unknown_server_state` | `server_newer` | `server_changed` | `server_deleted` | `symlink` | `unverified` */
 	reason: string;
 	overridable: boolean;
+	/** `server_newer`: when the server file changed (ISO 8601). */
+	serverModified?: string;
+}
+
+/** Why one file locks; a file changed on the server after the commit says when (card 2A06456E). */
+export function blockerText(b: DeployPlanBlocker): string {
+	if (b.reason !== 'server_newer') return t(`deploy.plans.block.${b.reason}` as MessageKey);
+	const when = b.serverModified ? new Date(b.serverModified) : null;
+	if (!when || Number.isNaN(when.getTime())) return t('deploy.plans.block.server_newer');
+	return t('deploy.plans.block.server_newerAt', { date: when.toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) });
+}
+
+/** Every lock is a file Todolino never wrote: a first upload, where the person may say it is their old state. */
+export function isFirstUploadLock(blockers: DeployPlanBlocker[]): boolean {
+	return blockers.length > 0 && blockers.every((b) => b.reason === 'server_newer' || b.reason === 'unknown_server_state');
 }
 
 export interface DeployPlan {

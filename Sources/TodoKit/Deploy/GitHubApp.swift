@@ -319,9 +319,14 @@ struct GitHubRepoClient: Sendable {
         } catch let e as GitHubError where e.status == 404 { return false }
     }
 
-    func tree(ofCommit commit: String) async throws -> String {
-        struct Commit: Decodable { let tree: SHA }
-        return try await request(.GET, "/git/commits/\(commit)", operation: "commit-read", as: Commit.self).tree.checked("commit-read")
+    func tree(ofCommit commit: String) async throws -> String { try await read(commit: commit).tree }
+
+    /// Tree and committer date of a commit; the date is nil when GitHub sends none that can be read.
+    func read(commit: String) async throws -> (tree: String, date: Date?) {
+        struct Person: Decodable { let date: String? }
+        struct Commit: Decodable { let tree: SHA; let committer: Person? }
+        let c = try await request(.GET, "/git/commits/\(commit)", operation: "commit-read", as: Commit.self)
+        return (try c.tree.checked("commit-read"), c.committer?.date.flatMap { ISO8601DateFormatter().date(from: $0) })
     }
 
     func entries(ofTree sha: String) async throws -> [GitHubTreeEntry] {

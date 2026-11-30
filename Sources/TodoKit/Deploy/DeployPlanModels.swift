@@ -41,7 +41,7 @@ struct DeployPlanItem: Codable, Sendable, Equatable {
     let serverPath: String
     /// `upload` | `delete`
     let action: String
-    /// `new` | `changed` | `drift` | `restore` | `remove`
+    /// `new` | `changed` | `older` (first upload over a server file older than the commit) | `drift` | `restore` | `remove`
     let reason: String
     /// Server file when the plan was made; nil = absent.
     let baseSha: String?
@@ -56,8 +56,10 @@ struct DeployPlanItem: Codable, Sendable, Equatable {
 struct DeployBlocker: Codable, Sendable, Equatable {
     let path: String
     let serverPath: String
-    /// `unknown_server_state` | `server_changed` | `server_deleted` | `symlink` | `unverified`
+    /// `unknown_server_state` | `server_newer` | `server_changed` | `server_deleted` | `symlink` | `unverified`
     let reason: String
+    /// `server_newer`: when the server file changed (ISO 8601), so the person can tell whether it is their old state.
+    var serverModified: String? = nil
     /// A person may overwrite a change made on the server; a link or a file nobody could check stays locked.
     var overridable: Bool { reason != "symlink" && reason != "unverified" }
 }
