@@ -509,6 +509,58 @@ test('real SFTP server: a person sees the request, overrides the lock, uploads, 
 	expect(onServer('kontakt.php')).toBe('FEHLT\n');
 });
 
+test('real SFTP server without write permission: test and run name the step and the folder, no way back (card A6B8A6E0)', async () => {
+	test.skip(!SFTP_PORT, 'needs scripts/deploy-pwa-e2e.sh (real SFTP container, DEPLOY_ALLOW_PRIVATE_HOSTS=1)');
+	test.setTimeout(240_000);
+	await page.setViewportSize({ width: 1280, height: 860 });
+	await createProject('Nur Lesen');
+	await openTargets('Nur Lesen');
+	await dialog().getByTestId('deploy-add').click();
+	await form().getByLabel('Name', { exact: true }).fill('Lesen Test');
+	await form().getByLabel('Host').fill('127.0.0.1');
+	await form().getByLabel('Port').fill(String(SFTP_PORT));
+	await form().getByLabel('Basispfad').fill('site');
+	await form().getByLabel('Benutzer').fill('lesen');
+	await form().getByLabel('Passwort', { exact: true }).fill('lesen-Geheim-5c27');
+	await form().getByTestId('deploy-save').click();
+	await expect(rows()).toHaveCount(1);
+	await rows().first().getByTestId('deploy-test').click();
+	const offer = dialog().getByTestId('deploy-hostkey-offer');
+	await expect(offer.getByTestId('deploy-fingerprint')).toHaveText(/^SHA256:/, { timeout: 30_000 });
+	await offer.getByTestId('deploy-hostkey-confirm').click();
+	await expect(rows().first().getByTestId('deploy-hostkey')).toHaveText('Host-Schlüssel bestätigt', { timeout: 30_000 });
+
+	// Reading works, writing does not: the test says so instead of "Anmeldung abgelehnt".
+	await rows().first().getByTestId('deploy-test').click();
+	await expect(dialog().getByTestId('deploy-test-result')).toHaveText(/^Beim Schreiben: Kein Schreibrecht\..*Betroffener Ordner: Basispfad$/, { timeout: 60_000 });
+	await expect(dialog().getByTestId('deploy-test-rights')).toHaveText('Lesen: geht · Schreiben: geht nicht');
+	if (SHOTS) {
+		mkdirSync(SHOTS, { recursive: true });
+		for (const mode of ['light', 'dark'] as const) {
+			await theme(mode);
+			await openTargets('Nur Lesen');
+			await rows().first().getByTestId('deploy-test').click();
+			await expect(dialog().getByTestId('deploy-test-rights')).toBeVisible({ timeout: 60_000 });
+			await noOverflow('Schreibrecht-Test');
+			await page.screenshot({ path: `${SHOTS}/schreibrecht-test-${mode === 'light' ? 'hell' : 'dunkel'}.png` });
+		}
+		await theme('light');
+	}
+
+	// A run onto that server fails at the step "write", names the folder, wrote nothing and offers no way back.
+	await openTargets('Nur Lesen');
+	const target = (await rows().first().getAttribute('data-target-id'))!;
+	const id = await planUpload(target, { 'css/neu.css': 'a{}\n' }, 'Neue Datei');
+	await rows().first().getByTestId('deploy-plans-open').click();
+	await expect(planCard(id).getByTestId('deploy-plan-state')).toHaveText('wartet auf Freigabe', { timeout: 30_000 });
+	await planCard(id).getByTestId('deploy-plan-approve').click();
+	await expect(planCard(id).getByTestId('deploy-plan-state')).toHaveText('fehlgeschlagen', { timeout: 60_000 });
+	await expect(planCard(id).getByTestId('deploy-plan-result')).toHaveText(/^Beim Schreiben: Kein Schreibrecht\..*Betroffener Ordner: css$/);
+	await expect(planCard(id).getByTestId('deploy-plan-rollback')).toHaveCount(0);
+	expect(execFileSync('docker', ['exec', 'todo-deploy-test-sftp', 'sh', '-c', 'test -e /home/lesen/site/css/neu.css && echo DA || echo FEHLT']).toString()).toBe('FEHLT\n');
+	if (SHOTS) await shotPlans('schreibrecht-lauf', 'Nur Lesen', id);
+});
+
 /** Light and dark, desktop and phone, scrolled to one plan; no horizontal overflow. */
 async function shotPlans(name: string, project: string, planID: string) {
 	mkdirSync(SHOTS!, { recursive: true });

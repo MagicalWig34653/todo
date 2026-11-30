@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError, api } from '../src/lib/api.js';
-import { buildTree, compareChoice, deployErrorText, emptyForm, endpointLabel, formOf, planSource, sourceText, summaryOf, writeBody, canApprove, hasOpenRollback, isOpenPlan, sortPlans, type DeployPlan, type DeployTarget } from '../src/lib/deploy.js';
+import { buildTree, compareChoice, deployErrorText, failureText, testRights, emptyForm, endpointLabel, formOf, planSource, sourceText, summaryOf, writeBody, canApprove, hasOpenRollback, isOpenPlan, sortPlans, type DeployPlan, type DeployTarget } from '../src/lib/deploy.js';
 
 const target: DeployTarget = {
 	id: 't1',
@@ -231,5 +231,29 @@ describe('deploy upload plans', () => {
 			'POST /deploy-plans/p1/rollback'
 		]);
 		expect(calls[2].body).toEqual({ overrideDrift: true });
+	});
+});
+
+describe('rights on the server (card A6B8A6E0)', () => {
+	it('names a missing write right apart from a refused login, with the step and the folder', () => {
+		expect(deployErrorText('deploy_write_denied')).toBe(
+			'Kein Schreibrecht. Diese Anmeldung darf auf dem Server lesen, aber nicht schreiben. Rechte beim Hoster prüfen oder einen Benutzer mit Schreibrecht eintragen.'
+		);
+		expect(deployErrorText('deploy_read_denied')).toContain('Kein Leserecht');
+		expect(deployErrorText('deploy_auth_failed')).toContain('Anmeldung abgelehnt');
+		expect(failureText('deploy_write_denied', 'write', 'css')).toBe(
+			'Beim Schreiben: Kein Schreibrecht. Diese Anmeldung darf auf dem Server lesen, aber nicht schreiben. Rechte beim Hoster prüfen oder einen Benutzer mit Schreibrecht eintragen. Betroffener Ordner: css'
+		);
+		expect(failureText('deploy_write_denied', 'write', '')).toMatch(/Betroffener Ordner: Basispfad$/);
+		expect(failureText('deploy_auth_failed', 'login')).toBe('Beim Anmelden: Anmeldung abgelehnt: Benutzer, Passwort oder Schlüssel stimmen nicht.');
+		// Old plans have no step: the plain text as before.
+		expect(failureText('deploy_unreachable')).toBe('Der Server ist nicht erreichbar.');
+		expect(failureText(undefined)).toBe(deployErrorText('deploy_failed'));
+	});
+
+	it('shows reading and writing of the connection test apart', () => {
+		expect(testRights({ ok: false, code: 'deploy_write_denied', read: true, write: false })).toBe('Lesen: geht · Schreiben: geht nicht');
+		expect(testRights({ ok: true, read: true, write: true })).toBe('Lesen: geht · Schreiben: geht');
+		expect(testRights({ ok: false, code: 'deploy_host_key_unconfirmed' })).toBeUndefined();
 	});
 });
