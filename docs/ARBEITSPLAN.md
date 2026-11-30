@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 30.11.2026 (Abend): Schreibrecht im Deploy (Karte `A6B8A6E0`, Teil 1 von `682BB5C2`)
+
+- Erledigt: eigener Code `deploy_write_denied`/`deploy_read_denied`, Verbindungstest mit Schreibprobe, Schritt und Ordner im Fehler, kein Zurücknehmen ohne Geschriebenes; PWA und Swift-Texte (Einzelheiten und Lehre in `docs/STATUS.md`).
+- Nächster Schritt (Reihenfolge der Karte `682BB5C2`, Maßstab Orchestrator `docs/konzept-deploy-sftp.md` §8): Erstupload ohne unnötige Sperren plus Ausschlüsse/Zuordnung aus `.idea/deployment.xml` (Repo oder Einfügen), `/x` auch für Ordner (2A06456E); danach Upload-Knopf und Sync-Ansicht mit Löschen in PWA und Swift (EABB035C), Prod über FTPS mit Freigabe, Automatik/Review-Folge/Push.
+
 ## Checkpoint 30.11.2026: Review-Annahme bei Freitext gesperrt (Karten `05B87E9E`, `3694F5FE`)
 - Erledigt: PWA `c672ec2` (PR #3), Swift `ed13a06` (Apple PR #2), TestFlight 0.1.1 (36) iOS+macOS VALID. Details in docs/STATUS.md.
 - Nächster Schritt: Sammelkarte `682BB5C2` (Deploy nachbessern nach Konzept §8): zuerst Soll/Ist-Tabelle an der Karte, dann `A6B8A6E0` (Schreibrecht eigener Fehlercode, Verbindungstest mit Schreibprobe).
