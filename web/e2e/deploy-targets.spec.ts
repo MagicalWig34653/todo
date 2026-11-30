@@ -799,12 +799,26 @@ test('real SFTP server and GitHub: upload with one button, then sync like PhpSto
 	await mapRepository(project.id, 'alice', 'alice/site');
 	const made = await page.request.post(`/v1/projects/${project.id}/deploy-targets`, {
 		...json,
-		data: { name: 'Sync Test', stage: 'test', protocol: 'sftp', host: '127.0.0.1', port: Number(SFTP_PORT), basePath: 'sync', username: 'deploy', password: 'sftp-Geheim-41d9', rules: { excludes: ['/vendor', '/kontakt.php'] } }
+		data: { name: 'Sync Test', stage: 'test', protocol: 'sftp', host: '127.0.0.1', port: Number(SFTP_PORT), basePath: 'sync', username: 'deploy', password: 'sftp-Geheim-41d9' }
 	});
 	expect(made.ok(), await made.text()).toBeTruthy();
 	const { id: target } = (await made.json()) as { id: string };
 	const tested = (await (await page.request.post(`/v1/deploy-targets/${target}/test`, { ...json, data: {} })).json()) as { offeredHostKey: { fingerprint: string } };
 	expect((await page.request.post(`/v1/deploy-targets/${target}/host-key`, { ...json, data: { fingerprint: tested.offeredHostKey.fingerprint } })).ok()).toBe(true);
+
+	// The excludes come from the PhpStorm settings in the repository (acceptance, card 682BB5C2): nothing is typed.
+	await openTargets('Hochladen');
+	await rows().first().getByTestId('deploy-edit').click();
+	await form().getByTestId('deploy-phpstorm-open').click();
+	const phpstorm = form().getByTestId('deploy-phpstorm');
+	await phpstorm.getByTestId('deploy-phpstorm-repository').click();
+	await expect(phpstorm.getByTestId('deploy-phpstorm-added')).toHaveText(['/vendor', '/kontakt.php'], { timeout: 30_000 });
+	await phpstorm.getByTestId('deploy-phpstorm-apply').click();
+	await form().getByTestId('deploy-save').click();
+	await expect(dialog().getByTestId('deploy-status')).toHaveText('Ziel gespeichert.');
+	const taken = (await (await page.request.get(`/v1/deploy-targets/${target}`)).json()) as { basePath: string; rules: { excludes: string[] } };
+	expect(taken.rules.excludes).toEqual(['/vendor', '/kontakt.php']);
+	expect(taken.basePath).toBe('sync');
 
 	// The one-button way: compare, plan the differences, the person approves.
 	await openTargets('Hochladen');
