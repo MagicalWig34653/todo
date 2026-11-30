@@ -70,7 +70,10 @@ def git_route(bare, repository, pulls, method, rest, body, query=""):
         status = "identical" if base == head_sha else "ahead" if git(bare, "merge-base", "--is-ancestor", base, head_sha, check=False).returncode == 0 else "diverged"
         return 200, {"status": status}
     if method == "GET" and rest.startswith("/git/commits/"):
-        return 200, {"tree": {"sha": out(bare, "rev-parse", rest.rsplit("/", 1)[1] + "^{tree}")}}
+        commit = rest.rsplit("/", 1)[1]
+        # Like GitHub: committer date in UTC (a first upload compares server files with it).
+        date = out(bare, "show", "-s", "--format=%cd", "--date=format-local:%Y-%m-%dT%H:%M:%SZ", commit, env={"TZ": "UTC"})
+        return 200, {"tree": {"sha": out(bare, "rev-parse", commit + "^{tree}")}, "committer": {"date": date}}
     if method == "GET" and rest.startswith("/git/trees/"):
         entries = []
         deep = ["-r"] if "recursive=1" in query else []

@@ -682,6 +682,68 @@ test('real SFTP server without write permission: test and run name the step and 
 	if (SHOTS) await shotPlans('schreibrecht-lauf', 'Nur Lesen', id);
 });
 
+test('real SFTP server and GitHub: a first upload over files PhpStorm put there locks only what changed after the commit (card 2A06456E)', async () => {
+	test.skip(!SFTP_PORT || !GITHUB, 'needs scripts/deploy-pwa-e2e.sh (real SFTP container and GitHub stand-in)');
+	test.setTimeout(240_000);
+	await page.setViewportSize({ width: 1280, height: 860 });
+	// The server as PhpStorm left it in its own folder: an old index.php (before the commit), an about.php changed later.
+	const sh = (script: string) => execFileSync('docker', ['exec', 'todo-deploy-test-sftp', 'sh', '-c', script]).toString();
+	sh(
+		[
+			'rm -rf /home/deploy/erst',
+			'mkdir -p /home/deploy/erst',
+			"printf 'alt aus PhpStorm\\n' > /home/deploy/erst/index.php",
+			"touch -d '2020-01-02 03:04:05' /home/deploy/erst/index.php",
+			"printf 'auf dem Server geaendert\\n' > /home/deploy/erst/about.php",
+			"touch -d '2099-01-01 00:00:00' /home/deploy/erst/about.php",
+			'chown -R "$(stat -c %u:%g /home/deploy/site)" /home/deploy/erst'
+		].join(' && ')
+	);
+	const project = await createProject('Erstupload');
+	await mapRepository(project.id, 'alice', 'alice/site');
+	await openTargets('Erstupload');
+	await dialog().getByTestId('deploy-add').click();
+	await form().getByLabel('Name', { exact: true }).fill('Erst Test');
+	await form().getByLabel('Host').fill('127.0.0.1');
+	await form().getByLabel('Port').fill(String(SFTP_PORT));
+	await form().getByLabel('Basispfad').fill('erst');
+	await form().getByLabel('Benutzer').fill('deploy');
+	await form().getByLabel('Passwort', { exact: true }).fill('sftp-Geheim-41d9');
+	await form().getByTestId('deploy-save').click();
+	await expect(rows()).toHaveCount(1);
+	await rows().first().getByTestId('deploy-test').click();
+	const offer = dialog().getByTestId('deploy-hostkey-offer');
+	await expect(offer.getByTestId('deploy-fingerprint')).toHaveText(/^SHA256:/, { timeout: 30_000 });
+	await offer.getByTestId('deploy-hostkey-confirm').click();
+	await expect(rows().first().getByTestId('deploy-hostkey')).toHaveText('Host-Schlüssel bestätigt', { timeout: 30_000 });
+	const target = (await rows().first().getAttribute('data-target-id'))!;
+	const ruled = await page.request.patch(`/v1/deploy-targets/${target}`, { ...json, data: { rules: { excludes: ['/vendor', '/kontakt.php'] } } });
+	expect(ruled.ok(), await ruled.text()).toBeTruthy();
+
+	// The plan from the default branch: index.php is the old state and simply goes up; about.php is newer and locks.
+	const made = await page.request.post(`/v1/deploy-targets/${target}/plans`, { ...json, data: { note: 'Erster Upload aus Todolino' } });
+	const body = (await made.json()) as { ok: boolean; plan: { id: string } };
+	expect(body.ok, JSON.stringify(body)).toBe(true);
+	const id = body.plan.id;
+	expect((await page.request.post(`/v1/deploy-plans/${id}/request`, { ...json, data: {} })).ok()).toBe(true);
+	await openPlans('Erstupload');
+	const card = planCard(id);
+	await expect(card.getByTestId('deploy-plan-file').filter({ hasText: 'index.php' })).toContainText('ersetzt alten Stand');
+	await expect(card.getByTestId('deploy-plan-file').filter({ hasText: 'about.php' })).toContainText('überschreibt Server-Änderung');
+	await expect(card.getByTestId('deploy-plan-blocker')).toHaveCount(1);
+	await expect(card.getByTestId('deploy-plan-blocker')).toHaveText(/^about\.php: auf dem Server neuer als der Stand im Repo \(01\.01\.99, \d{2}:00\)$/);
+	await expect(card.getByTestId('deploy-plan-locked')).toContainText('nach dem Stand im Repo geändert');
+	await expect(card.getByText('Ist mein alter Stand, überschreiben')).toBeVisible();
+	await expect(card.getByTestId('deploy-plan-approve')).toBeDisabled();
+	if (SHOTS) await shotPlans('erstupload', 'Erstupload', id);
+
+	await openPlans('Erstupload');
+	await planCard(id).getByTestId('deploy-plan-override').check();
+	await planCard(id).getByTestId('deploy-plan-approve').click();
+	await expect(planCard(id).getByTestId('deploy-plan-state')).toHaveText('ausgeführt', { timeout: 60_000 });
+	expect(sh('cat /home/deploy/erst/index.php /home/deploy/erst/about.php')).toBe('hi\nneu\n');
+});
+
 /** Light and dark, desktop and phone, scrolled to one plan; no horizontal overflow. */
 async function shotPlans(name: string, project: string, planID: string) {
 	mkdirSync(SHOTS!, { recursive: true });
