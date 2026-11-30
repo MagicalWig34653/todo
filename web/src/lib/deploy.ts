@@ -117,6 +117,8 @@ export interface CompareFile {
 	status: SyncStatus;
 	repoSize?: number;
 	serverSize?: number;
+	/** Change date of the file on the server (ISO), when the listing carried one. */
+	serverModified?: string;
 }
 
 export interface DeployCompareResult {
@@ -468,6 +470,7 @@ export interface TreeFile {
 	status: SyncStatus;
 	repoSize?: number;
 	serverSize?: number;
+	serverModified?: string;
 }
 export interface TreeDir {
 	kind: 'dir';
@@ -482,11 +485,11 @@ export interface TreeDir {
 export type TreeNode = TreeFile | TreeDir;
 
 /** Builds the folder tree along the server paths; folders first, then files, each alphabetically. */
-export function buildTree(files: CompareFile[], onlyDifferences = false): TreeDir {
+export function buildTree(files: CompareFile[], show: boolean | ((f: CompareFile) => boolean) = false): TreeDir {
 	const root: TreeDir = { kind: 'dir', name: '', path: '', children: [], counts: {}, total: 0 };
 	const seen = new Set<string>();
 	for (const f of files) {
-		if (onlyDifferences && f.status === 'same') continue;
+		if (typeof show === 'function' ? !show(f) : show && f.status === 'same') continue;
 		const shown = f.serverPath || f.path;
 		const segs = shown.split('/').filter(Boolean);
 		// One row per server path (several repo files mapped onto the same path would collide).
@@ -506,7 +509,7 @@ export function buildTree(files: CompareFile[], onlyDifferences = false): TreeDi
 			next.total += 1;
 			dir = next;
 		}
-		dir.children.push({ kind: 'file', name: segs[segs.length - 1], path: shown, repoPath: f.path, status: f.status, repoSize: f.repoSize, serverSize: f.serverSize });
+		dir.children.push({ kind: 'file', name: segs[segs.length - 1], path: shown, repoPath: f.path, status: f.status, repoSize: f.repoSize, serverSize: f.serverSize, serverModified: f.serverModified });
 	}
 	sortTree(root);
 	return root;
@@ -533,3 +536,161 @@ export const OPEN_FOLDER_LIMIT = 50;
 
 export const statusKey = (s: SyncStatus): MessageKey => `deploy.sync.status.${s}` as MessageKey;
 export const countKey = (s: SyncStatus): MessageKey => `deploy.sync.count.${s}` as MessageKey;
+
+// ---- actions per file, like "Diff Between" in PhpStorm (card EABB035C) ----------------------------------------------------
+
+export type SyncAction = 'upload' | 'fetch' | 'delete' | 'skip';
+/** The kinds the toggles above the table show or hide ("nur lokal", "verschieden", "gleich", "nur auf dem Server"). */
+export type SyncKind = 'new' | 'changed' | 'same' | 'serverOnly';
+export const SYNC_KINDS: SyncKind[] = ['new', 'changed', 'same', 'serverOnly'];
+
+/** Possible actions per status; the first one is the proposal. Deleting on the server is never the proposal. */
+export function syncActions(status: SyncStatus): SyncAction[] {
+	switch (status) {
+		case 'new':
+			return ['upload', 'skip'];
+		case 'changed':
+			return ['upload', 'fetch', 'skip'];
+		case 'serverOnly':
+			return ['skip', 'delete', 'fetch'];
+		case 'unverified':
+			return ['skip', 'upload'];
+		default:
+			return ['skip'];
+	}
+}
+
+export const defaultSyncAction = (status: SyncStatus): SyncAction => (status === 'new' || status === 'changed' ? 'upload' : 'skip');
+
+/** The action of a file: the choice when it still fits the status, otherwise the proposal. */
+export function chosenAction(f: CompareFile, chosen: Record<string, SyncAction>): SyncAction {
+	const c = chosen[f.serverPath || f.path];
+	return c && syncActions(f.status).includes(c) ? c : defaultSyncAction(f.status);
+}
+
+/** A click or the space bar: the next possible action. */
+export function nextSyncAction(status: SyncStatus, current: SyncAction): SyncAction {
+	const list = syncActions(status);
+	return list[(Math.max(0, list.indexOf(current)) + 1) % list.length];
+}
+
+/** What "Ausgewählte synchronisieren" sends: server paths to upload and delete, repo paths (server path when there is none) to fetch. */
+export function syncSelection(files: CompareFile[], chosen: Record<string, SyncAction>): { only: string[]; deletes: string[]; fetch: string[] } {
+	const out = { only: [] as string[], deletes: [] as string[], fetch: [] as string[] };
+	for (const f of files) {
+		const server = f.serverPath || f.path;
+		const action = chosenAction(f, chosen);
+		if (action === 'upload') out.only.push(server);
+		else if (action === 'delete') out.deletes.push(server);
+		else if (action === 'fetch') out.fetch.push(f.path || server);
+	}
+	return out;
+}
+
+/** Filter of the table: kinds (unverified files count as "verschieden") and a part of the name. */
+export function syncVisible(kinds: ReadonlySet<SyncKind>, filter: string): (f: CompareFile) => boolean {
+	const needle = filter.trim().toLowerCase();
+	return (f) => kinds.has(f.status === 'unverified' ? 'changed' : f.status) && (!needle || (f.serverPath || f.path).toLowerCase().includes(needle));
+}
+
+export const eolLabel = (eol?: string): string =>
+	eol === 'lf' ? 'LF' : eol === 'crlf' ? 'CRLF' : eol === 'mixed' ? 'LF und CRLF gemischt' : eol === 'none' ? 'ohne Zeilenende' : '';
+
+export interface DiffLine {
+	n: number;
+	text: string;
+}
+export interface DiffRow {
+	kind: 'same' | 'changed' | 'removed' | 'added';
+	left?: DiffLine;
+	right?: DiffLine;
+	/** Number of the block of differences this row belongs to; -1 for equal rows. */
+	block: number;
+}
+
+const MAX_DIFF_CELLS = 4_000_000;
+
+function diffLines(text: string | undefined): string[] | undefined {
+	if (text === undefined) return undefined;
+	const out = text.split(/\r\n|\n/);
+	if (out.length > 0 && out[out.length - 1] === '') out.pop();
+	return out;
+}
+
+/**
+ * Line diff of the repo state (left) and the server file (right), line endings ignored (they are shown separately). Common start
+ * and end are cut off, the rest is compared with the longest common subsequence; null when that would take too long.
+ */
+export function sideBySide(left: string | undefined, right: string | undefined): { rows: DiffRow[]; blocks: number } | null {
+	const a = diffLines(left) ?? [];
+	const b = diffLines(right) ?? [];
+	let start = 0;
+	while (start < a.length && start < b.length && a[start] === b[start]) start++;
+	let end = 0;
+	while (end < a.length - start && end < b.length - start && a[a.length - 1 - end] === b[b.length - 1 - end]) end++;
+	const ma = a.slice(start, a.length - end);
+	const mb = b.slice(start, b.length - end);
+	if ((ma.length + 1) * (mb.length + 1) > MAX_DIFF_CELLS) return null;
+
+	// Longest common subsequence of the middle parts.
+	const w = mb.length + 1;
+	const table = new Uint16Array((ma.length + 1) * w);
+	for (let i = ma.length - 1; i >= 0; i--)
+		for (let j = mb.length - 1; j >= 0; j--) table[i * w + j] = ma[i] === mb[j] ? table[(i + 1) * w + j + 1] + 1 : Math.max(table[(i + 1) * w + j], table[i * w + j + 1]);
+	const ops: ('=' | '-' | '+')[] = [];
+	let i = 0;
+	let j = 0;
+	while (i < ma.length || j < mb.length) {
+		if (i < ma.length && j < mb.length && ma[i] === mb[j]) { ops.push('='); i++; j++; }
+		else if (j >= mb.length || (i < ma.length && table[(i + 1) * w + j] >= table[i * w + j + 1])) { ops.push('-'); i++; }
+		else { ops.push('+'); j++; }
+	}
+
+	const rows: DiffRow[] = [];
+	let blocks = 0;
+	let ln = 1;
+	let rn = 1;
+	const same = (text: string) => rows.push({ kind: 'same', left: { n: ln++, text }, right: { n: rn++, text }, block: -1 });
+	for (let k = 0; k < start; k++) same(a[k]);
+	let p = 0;
+	let ai = 0;
+	let bi = 0;
+	while (p < ops.length) {
+		if (ops[p] === '=') { same(ma[ai]); ai++; bi++; p++; continue; }
+		// A run of removed and added lines: paired as changed, the rest removed or added.
+		const dels: string[] = [];
+		const adds: string[] = [];
+		while (p < ops.length && ops[p] !== '=') { if (ops[p] === '-') dels.push(ma[ai++]); else adds.push(mb[bi++]); p++; }
+		const block = blocks++;
+		for (let k = 0; k < Math.max(dels.length, adds.length); k++) {
+			const l = k < dels.length ? { n: ln++, text: dels[k] } : undefined;
+			const r = k < adds.length ? { n: rn++, text: adds[k] } : undefined;
+			rows.push({ kind: l && r ? 'changed' : l ? 'removed' : 'added', left: l, right: r, block });
+		}
+	}
+	for (let k = a.length - end; k < a.length; k++) same(a[k]);
+	return { rows, blocks };
+}
+
+export interface DeployDiffResult {
+	ok: boolean;
+	code?: string;
+	path?: string;
+	serverPath?: string;
+	repoText?: string;
+	serverText?: string;
+	repoEol?: string;
+	serverEol?: string;
+	binary?: boolean;
+	source?: DeploySource;
+}
+
+/** Answer of the pull request for fetched files (`POST .../pull-request`). */
+export interface DeployPullRequestResult {
+	ok: boolean;
+	code?: string;
+	branch?: string;
+	pullRequest?: { number: number; url: string };
+	files?: { path: string; serverPath: string; status: string }[];
+	remainingTotal?: number;
+}

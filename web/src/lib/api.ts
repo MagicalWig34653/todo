@@ -8,7 +8,7 @@ import type { PipelineStepName, PlanDecisionInput, RetryInput, TaskPipeline } fr
 import type { PipelineSettings, SettingsPatch } from './pipelineSettings.js';
 import type { ContinueInput, StartInput } from './pipelineExecution.js';
 import type { UpdateWebhook, WebhookDelivery, WebhookSettings } from './webhook.js';
-import type { DeployCompareResult, DeployGitHubInfo, DeployPhpStormResult, DeployPlan, DeployPlanResult, DeployTarget, DeployTargetWrite, DeployTestResult } from './deploy.js';
+import type { DeployCompareResult, DeployDiffResult, DeployGitHubInfo, DeployPullRequestResult, DeployPhpStormResult, DeployPlan, DeployPlanResult, DeployTarget, DeployTargetWrite, DeployTestResult } from './deploy.js';
 import type {
 	GitHubAssignment,
 	GitHubConnectMode,
@@ -1566,6 +1566,15 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		compareDeployTarget: (id: string, choice: { repository: string; ref: string }) =>
 			request<DeployCompareResult>('POST', `/deploy-targets/${encodeURIComponent(id)}/compare`, choice),
 		/** Upload plans and runs of a target (newest first). Only a person with manage approves; nothing else writes to a server. */
+		/** Plans an upload of the repository state (default branch without `ref`); `only` limits it to server paths, `deletes` names server files to remove (contracts/deploy.yaml 1.9.0). */
+		createDeployPlan: (targetID: string, body: { repository?: string; ref?: string; only?: string[]; deletes?: string[]; note?: string }) =>
+			request<DeployPlanResult>('POST', `/deploy-targets/${encodeURIComponent(targetID)}/plans`, body),
+		/** Repo state against the server for one file, with the line endings of both sides. */
+		deployDiff: (targetID: string, body: { serverPath: string; repository?: string; ref?: string }) =>
+			request<DeployDiffResult>('POST', `/deploy-targets/${encodeURIComponent(targetID)}/diff`, body),
+		/** Opens a pull request that takes the server state of these repo paths into the repository ("← holen"). */
+		deployPullRequest: (targetID: string, body: { paths: string[]; repository?: string }) =>
+			request<DeployPullRequestResult>('POST', `/deploy-targets/${encodeURIComponent(targetID)}/pull-request`, body),
 		deployPlans: (targetID: string) => request<{ items: DeployPlan[] }>('GET', `/deploy-targets/${encodeURIComponent(targetID)}/plans`),
 		requestDeployPlan: (id: string) => request<DeployPlan>('POST', `/deploy-plans/${encodeURIComponent(id)}/request`, {}),
 		approveDeployPlan: (id: string, overrideDrift: boolean) => request<DeployPlan>('POST', `/deploy-plans/${encodeURIComponent(id)}/approve`, { overrideDrift }),
