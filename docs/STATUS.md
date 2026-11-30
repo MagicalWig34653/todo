@@ -1,5 +1,19 @@
 # Status
 
+## Nachtrag 30.11.2026 (Nacht): Produktion mit Pflicht-Freigabe (Teil 4 von `682BB5C2`, ADR 0045, Erwartung f-9ad78e5c; kein Deploy)
+
+- **Prod läuft denselben Weg wie Test** (Plan, Antrag, Sperren, Sicherung, Rückweg). Die Freigabe muss `confirmProd` nennen, bei jedem Lauf und beim Rückweg; sonst `deploy_prod_confirm_required` ohne Schreibzugriff. Freigeben kann nur eine Personen-Sitzung mit „Verwalten“; Agenten planen und beantragen.
+- **Nur verschlüsselt:** Prod über plain FTP wird beim Planen und beim Rückweg abgelehnt (`deploy_prod_unencrypted`).
+- **PWA:** Knopf „Auf Prod hochladen“; „Jetzt hochladen“ öffnet erst „Das ist Produktion“ mit Ziel und Zahlen, dann „Ja, auf Prod hochladen/löschen/zurücknehmen“.
+- **Verträge:** `deploy.yaml` 1.10.0, `oauth-mcp.yaml` 1.24.0, Handbuch 1.63.0; keine Migration.
+- **Swift:** folgt im Apple-Repository.
+- **Prüfungen** (Nachweise im Orchestrator unter `runtime/nachweise/todolino-682bb5c2-prod/`):
+  - Zuerst rot: Backend 2 Tests, 4 Fehlschläge (`backend-rot.log`); echter FTPS-Test (`ftps-rot.log`); vitest 4 Fehlschläge (`pwa-vitest-rot.log`).
+  - Backend gesamt mit Test-Servern: 1290 Tests, 26 übersprungen, 6 Fehlschläge (`backend-gruen.log`): veraltete Versionsnummern in Tests, während des Laufs geänderte Dokumente und ein Fehler im neuen FTPS-Test (las eine Datei in einem Ordner, den es noch nicht gab). Behoben; betroffene Klassen 181/181 (`backend-nachlauf.log`), Test-Server-Klasse 9/9 (`ftps-gruen.log`). Der volle Lauf läuft zusätzlich in der CI des PR.
+  - PWA: vitest 946/946, svelte-check 0, Playwright `deploy-targets` 10/10 gegen echten SFTP und FTPS (`pwa-e2e.log`); Bilder hell, dunkel und mobil in `bilder/` angesehen.
+- **Lehre:** Ein Testlauf zählt nur, wenn währenddessen niemand Dateien ändert, die die Tests lesen. Dokumente und Verträge erst fertig schreiben, dann laufen lassen.
+- **Weiter:** Teil 5 (Automatik, Review-Folge, Push, Konzept §8.4/8.5/8.9), E2E-Abnahme, TestFlight.
+
 ## Nachtrag 30.11.2026 (Nacht): Upload-Knopf und Sync-Ansicht (Karte `EABB035C`, Teil 3 von `682BB5C2`, Erwartung f-9ad78e5c; kein Deploy)
 
 - **Ein Knopf:** Am Test-Ziel plant „Auf Test hochladen“ alle Unterschiede zum Standard-Branch. Die Vorschau startet mit „Jetzt hochladen“. Gelöscht wird dabei nichts.

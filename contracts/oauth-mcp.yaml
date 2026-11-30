@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Todolino OAuth und MCP
-  version: 1.23.0
+  version: 1.24.0
   description: >-
     OAuth-Consent als JSON-API. Keine Browser-Consent-Seite vorhanden.
     MCP Streamable HTTP mit Initialize-Profil bis 2025-11-25; keine vollständige
@@ -75,6 +75,9 @@ info:
     repository; neue Antwortfelder source (compare), baseCommit und repository (pull); neue Codes deploy_github_branch_missing,
     deploy_github_commit_missing, deploy_github_commit_foreign, deploy_github_ref_invalid, deploy_github_repository_too_large,
     deploy_source_ambiguous. Kein neues Werkzeug, keine neuen Scopes.
+    1.24.0 (Karte 682BB5C2, ADR 0045, additiv, Handbuch 1.63.0, contracts/deploy.yaml 1.10.0): plan_deploy und request_deploy gelten auch für
+    Produktionsziele (nur verschlüsselt, sonst deploy_prod_unencrypted). Ausführen kann weiter nur eine Person in der App, die Produktion
+    bestätigt. Keine neuen Werkzeuge und Scopes.
 servers:
   - url: http://localhost:28080
 paths:
@@ -364,7 +367,7 @@ x-mcp-tools:
   compare_deploy_target: {scope: 'projects:read', required: [targetID, files], notes: 'Siehe contracts/deploy.yaml. files = Repo-Manifest [{path, size, sha256}]; Ergebnis DeployCompareResult (same, new, changed, serverOnly, unverified). Nur lesen.'}
   pull_server_changes: {scope: 'projects:read', required: [targetID, files], notes: 'Siehe contracts/deploy.yaml. files = Repo-Manifest [{path, size, sha256, eol?}], optional paths, maxBytes (Vorgabe 262144), eol. Ergebnis DeployPullResult; Geheimnisse und Ausschlüsse nur als findings. Branch und Commit legt der Agent selbst an. Nur lesen.'}
   open_server_changes_pr: {scope: 'projects:write', required: [targetID, files, baseCommit], notes: 'Siehe contracts/deploy.yaml. Argumente und Antwort wie POST /v1/deploy-targets/{targetID}/pull-request (DeployPublishResult). Nur neue Branches server/*, nie main; Schlüssel und Token der GitHub-App nie in der Antwort.'}
-  plan_deploy: {scope: 'projects:write', required: [targetID, files], notes: 'Siehe contracts/deploy.yaml. Argumente und Antwort wie POST /v1/deploy-targets/{targetID}/plans (DeployPlanResult). Nur Test-Ziele; schreibt nichts auf den Server.'}
+  plan_deploy: {scope: 'projects:write', required: [targetID, files], notes: 'Siehe contracts/deploy.yaml. Argumente und Antwort wie POST /v1/deploy-targets/{targetID}/plans (DeployPlanResult). Test- und Produktionsziele (Produktion nur verschlüsselt); schreibt nichts auf den Server.'}
   request_deploy: {scope: 'projects:write', required: [planID], notes: 'Siehe contracts/deploy.yaml. Optional note. Ergebnis DeployPlan mit state requested; freigeben kann nur eine Person.'}
   get_deploy: {scope: 'projects:read', required: [], notes: 'Siehe contracts/deploy.yaml. planID (ein DeployPlan) oder targetID ({items}).'}
   plan_deploy_rollback: {scope: 'projects:write', required: [planID], notes: 'Siehe contracts/deploy.yaml. Plant den Rückweg des letzten Laufs; schreibt nichts.'}

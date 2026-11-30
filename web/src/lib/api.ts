@@ -1577,7 +1577,9 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 			request<DeployPullRequestResult>('POST', `/deploy-targets/${encodeURIComponent(targetID)}/pull-request`, body),
 		deployPlans: (targetID: string) => request<{ items: DeployPlan[] }>('GET', `/deploy-targets/${encodeURIComponent(targetID)}/plans`),
 		requestDeployPlan: (id: string) => request<DeployPlan>('POST', `/deploy-plans/${encodeURIComponent(id)}/request`, {}),
-		approveDeployPlan: (id: string, overrideDrift: boolean) => request<DeployPlan>('POST', `/deploy-plans/${encodeURIComponent(id)}/approve`, { overrideDrift }),
+		/** `confirmProd` only when the person confirmed production; the server refuses a production run without it. */
+		approveDeployPlan: (id: string, overrideDrift: boolean, confirmProd = false) =>
+			request<DeployPlan>('POST', `/deploy-plans/${encodeURIComponent(id)}/approve`, { overrideDrift, ...(confirmProd ? { confirmProd } : {}) }),
 		rejectDeployPlan: (id: string) => request<DeployPlan>('POST', `/deploy-plans/${encodeURIComponent(id)}/reject`, {}),
 		/** Plans the way back of the latest run; writes nothing until approved. */
 		rollbackDeployPlan: (id: string) => request<DeployPlanResult>('POST', `/deploy-plans/${encodeURIComponent(id)}/rollback`, {})

@@ -267,7 +267,7 @@ struct AddDeployTargetSavedBy: AsyncMigration {
 
 func configureDeploy(_ app: Application) {
     app.migrations.add(CreateDeployTargets())
-    // Upload to test targets (phase 3, ADR 0044).
+    // Uploads to deploy targets (ADR 0044/0045).
     app.migrations.add(CreateDeployPlans())
     app.migrations.add(CreateDeployBlobs())
     app.migrations.add(AddDeployTargetSavedBy())

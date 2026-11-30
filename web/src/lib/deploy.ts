@@ -383,6 +383,8 @@ export interface DeployPlan {
 	id: string;
 	targetID: string;
 	targetName: string;
+	/** `test` | `prod`: production runs only with the person's confirmation. */
+	stage?: string;
 	/** `upload` | `rollback` */
 	kind: string;
 	/** For a way back: the run it undoes. */
@@ -437,6 +439,20 @@ export function approveLabel(p: DeployPlan): string {
 	if (p.summary.delete === 0) return t('deploy.plans.approve');
 	return t(p.summary.upload === 0 ? 'deploy.plans.approveDelete' : 'deploy.plans.approveBoth');
 }
+
+/** The second, naming step before a run on production. */
+export function prodConfirmLabel(p: DeployPlan): string {
+	if (p.kind === 'rollback') return t('deploy.plans.confirmRollback');
+	if (p.summary.delete === 0) return t('deploy.plans.confirmUpload');
+	return t(p.summary.upload === 0 ? 'deploy.plans.confirmDelete' : 'deploy.plans.confirmBoth');
+}
+
+/** Test targets always; production only encrypted (ADR 0045). */
+export const isWritable = (target: Pick<DeployTarget, 'stage' | 'protocol'>): boolean => target.stage === 'test' || (target.stage === 'prod' && target.protocol !== 'ftp');
+
+/** The one-button way of a target, if it has one. */
+export const uploadLabel = (target: Pick<DeployTarget, 'stage' | 'protocol'>): string | undefined =>
+	isWritable(target) ? t(target.stage === 'prod' ? 'deploy.upload.prod' : 'deploy.upload.test') : undefined;
 
 /** The way back of this run is already waiting for a decision. */
 export const hasOpenRollback = (plans: DeployPlan[], run: DeployPlan): boolean => plans.some((p) => p.kind === 'rollback' && p.sourcePlanID === run.id && isOpenPlan(p));
