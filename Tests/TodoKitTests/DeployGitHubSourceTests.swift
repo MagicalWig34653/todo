@@ -329,6 +329,40 @@ extension DeployTargetTests {
         }
     }
 
+    /// Card EABB035C: the diff of one file in the sync view, repo (GitHub) against server, with the line endings of each side.
+    func testDiffShowsRepoAndServerTextOfOneFile() async throws {
+        let repo: [String: FakeGitHub.File] = ["index.php": .init("a\nb\nc\n"), "neu.txt": .init("neu\n"), "bild.png": .init(data: Data([0x89, 0x50, 0x00, 0x01])),
+                                               "config.php": .init("<?php $password = 'sehr-geheim-1234';\n")]
+        try await sourceFixture(repo, rules: ["excludes": ["/intern"]]) { f, _, id in
+            f.transport.files = ["index.php": Data("a\r\nB\r\nc\r\n".utf8), "nur-server.txt": Data("x\n".utf8), "bild.png": Data([0x89, 0x50, 0x00, 0x02]),
+                                 "intern/notiz.txt": Data("n\n".utf8)]
+            let d = try await post(f, "/v1/deploy-targets/\(id)/diff", ["serverPath": "index.php"])
+            XCTAssertEqual(d.body["ok"] as? Bool, true, d.text)
+            XCTAssertEqual(d.body["repoText"] as? String, "a\nb\nc\n")
+            XCTAssertEqual(d.body["serverText"] as? String, "a\r\nB\r\nc\r\n")
+            XCTAssertEqual(d.body["repoEol"] as? String, "lf")
+            XCTAssertEqual(d.body["serverEol"] as? String, "crlf")
+            XCTAssertEqual((d.body["source"] as? Obj)?["ref"] as? String, "main", d.text)
+
+            let onlyServer = try await post(f, "/v1/deploy-targets/\(id)/diff", ["serverPath": "nur-server.txt"])
+            XCTAssertEqual(onlyServer.body["serverText"] as? String, "x\n", onlyServer.text)
+            XCTAssertNil(onlyServer.body["repoText"])
+            let onlyRepo = try await post(f, "/v1/deploy-targets/\(id)/diff", ["serverPath": "neu.txt"])
+            XCTAssertEqual(onlyRepo.body["repoText"] as? String, "neu\n", onlyRepo.text)
+            XCTAssertNil(onlyRepo.body["serverText"])
+            let binary = try await post(f, "/v1/deploy-targets/\(id)/diff", ["serverPath": "bild.png"])
+            XCTAssertEqual(binary.body["binary"] as? Bool, true, binary.text)
+            XCTAssertNil(binary.body["repoText"])
+
+            // Never shown: secrets (by name or content), excluded files, and paths outside the target.
+            for path in ["config.php", "intern/notiz.txt", "../x", "fehlt.txt"] {
+                let r = try await post(f, "/v1/deploy-targets/\(id)/diff", ["serverPath": path])
+                XCTAssertEqual(r.body["ok"] as? Bool, false, "\(path): \(r.text)")
+                XCTAssertFalse(r.text.contains("sehr-geheim"), r.text)
+            }
+        }
+    }
+
     func testUploadPlanFromGitHubChecksTheLimitsBeforeFetching() async throws {
         let big = FakeGitHub.File(data: Data(repeating: 0x61, count: 9 * 1024 * 1024))
         try await sourceFixture(["gross.bin": big, "klein.txt": .init("k\n")]) { f, github, id in
