@@ -62,3 +62,19 @@ Bis Phase 2 liest Todolino die Zielserver nur. Phase 3 schreibt zum ersten Mal, 
 - Stirbt der Todolino-Prozess während eines Uploads, können Dateien `*.todolino.tmp` auf dem Server bleiben.
 - Pläne sehr großer Repositories (50 000 Dateien) speichern rund 10 MB JSON; MariaDB braucht dafür die übliche `max_allowed_packet`
   von mindestens 16 MB. Zeilen ausgeführter Läufe werden nicht gelöscht (jede braucht eine Freigabe).
+
+## Nachtrag 30.11.2026: Upload und Sync durch Personen (Karte `EABB035C`, Vertrag 1.9.0)
+
+- Personen planen selbst. Es bleibt bei Plan, Freigabe und Lauf: Der Plan aus der Sync-Ansicht wird sofort beantragt, die Vorschau
+  startet ihn mit „Jetzt hochladen“. So gelten Sperren, Sicherung, Protokoll (wer beantragt und entschieden hat) und Rücknahme
+  für Personen wie für Agenten. Einen zweiten Schreibweg ohne Plan gibt es nicht.
+- Auswahl: `only` (Serverpfade des Repo-Stands) und `deletes`. Gelöscht werden nur einzeln benannte Dateien, die allein auf dem
+  Server liegen, in den Regeln des Ziels sind und nicht wie ein Geheimnis aussehen. Nichts wird vorgeschlagen oder pauschal
+  gelöscht; jede gelöschte Datei wird vorher gesichert. Eine Auswahl prüft und ändert Todolinos Wissen nur für ihre Dateien.
+- Die Sync-Ansicht plant gegen den verglichenen Commit, damit der Plan genau dem gesehenen Stand entspricht.
+- Diff (`POST .../diff`): eine Datei, höchstens 512 KB je Seite, nur lesend, nie für ausgeschlossene oder geheime Dateien. Der
+  Abgleich markiert solche Dateien mit `held`.
+- Links in der Sync-Ansicht steht kein Datum je Datei: GitHubs Baum nennt keins, und ein Commit-Abruf je Datei kostet zu viele
+  Anfragen. Der Kopf nennt das Commit-Datum (`DeploySource.committedAt`). „Vergleichen nach Größe“ rechnet der Client aus dem
+  vorhandenen Ergebnis; ein Vergleich nach Datum entfällt aus demselben Grund.
+- Verworfen: eine eigene Sofort-Upload-Route (zweiter Rechte- und Sperrpfad) und ein Spiegeln mit automatischem Löschen.

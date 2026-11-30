@@ -130,6 +130,20 @@ enum DeployPlanner {
         return out
     }
 
+    /// Delete lines for files only on the server (sync view, card EABB035C). The backup of the run makes each one reversible; a
+    /// file nobody could read stays locked.
+    static func delete(_ paths: [String], states: [String: DeployServerFileState], rules: DeployRules, into out: inout DeployPlanOutcome) {
+        for serverPath in paths {
+            let state = states[serverPath] ?? .missing
+            let path = rules.repoPath(forServer: serverPath) ?? serverPath
+            out.observed[serverPath] = state.sha256
+            if state.unchecked { out.blockers.append(DeployBlocker(path: path, serverPath: serverPath, reason: "unverified")) }
+            out.items.append(DeployPlanItem(path: path, serverPath: serverPath, action: "delete", reason: "remove",
+                                            baseSha: state.absent ? nil : state.sha256, baseSize: state.size, newSha: nil, newSize: nil, after: nil))
+            out.summary.delete += 1
+        }
+    }
+
     /// The way back of one run: every file it touched returns to what it was before (backup or absent). `known` = the knowledge
     /// now, `previous` = the knowledge before that run, `written` = the files the run provably wrote.
     static func rollback(source: [DeployPlanItem], written: Set<String>, known: [String: DeployManifestState],

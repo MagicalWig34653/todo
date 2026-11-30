@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 30.11.2026 (Nacht): Upload-Knopf und Sync-Ansicht (Karte `EABB035C`, Teil 3 von `682BB5C2`)
+
+- Erledigt: Backend 1.9.0 und PWA (Einzelheiten, Nachweise und Lehre in `docs/STATUS.md`). Swift folgt im Apple-Repository.
+- Nächster Schritt: Prod über FTPS mit Pflicht-Freigabe durch eine Person (Knopf „Auf Prod hochladen“), dann Automatik, Review-Folge und Push (§8.4/8.5/8.9), E2E-Abnahme, TestFlight über das Tor.
+
 ## Checkpoint 30.11.2026 (spät): Ausschlüsse aus PhpStorm und Erstupload (Karte `2A06456E`, Teil 2 von `682BB5C2`)
 
 - Erledigt: `/x` trifft auch Ordner; Vorschau „Aus PhpStorm übernehmen“ aus Text, Datei oder Repo (PWA); Ausschlüsse in Swift bearbeiten; Erstupload sperrt nur, was der Server nach dem Commit geändert hat. Einzelheiten und Lehre in `docs/STATUS.md`.

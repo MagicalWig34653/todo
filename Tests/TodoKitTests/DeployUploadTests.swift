@@ -700,3 +700,85 @@ actor DeployGate {
     func waitForArrival() async { if !arrived { await withCheckedContinuation { arrivals.append($0) } } }
     func open() { opened = true; holds.forEach { $0.resume() }; holds = [] }
 }
+
+/// Card EABB035C (sync view, like PhpStorm's "Diff Between"): a plan uploads only the files the person chose and deletes on the
+/// server only the files the person chose, each a line of its own; nothing else on the server is touched.
+extension DeployTargetTests {
+    func testAPlanUploadsOnlyTheChosenFilesAndDeletesOnlyTheChosenServerFiles() async throws {
+        try await fixture { f in
+            let t = try await baseline(f, ["index.php": "v1\n"])
+            f.transport.files.merge(["alt.css": Data("alt{}\n".utf8), "terminanfrage.css": Data("bleibt{}\n".utf8),
+                                     "bewerbung-dialog.css": Data("bleibt{}\n".utf8)]) { a, _ in a }
+            let files = [Self.upload("index.php", "v2\n"), Self.upload("neu.txt", "neu\n")]
+            let r = try await call(f, .POST, "/v1/deploy-targets/\(t)/plans", ["files": files, "only": ["index.php"], "deletes": ["alt.css"]])
+            XCTAssertEqual(r.body["ok"] as? Bool, true, r.text)
+            let made = try XCTUnwrap(r.body["plan"] as? Obj, r.text)
+            XCTAssertEqual(reasons(made), ["index.php": "changed", "alt.css": "remove"])
+            XCTAssertEqual((made["files"] as? [Obj])?.first { $0["serverPath"] as? String == "alt.css" }?["action"] as? String, "delete")
+            XCTAssertEqual((made["summary"] as? Obj)?["delete"] as? Int, 1, r.text)
+            XCTAssertEqual((made["summary"] as? Obj)?["serverOnly"] as? Int, 2, "the other server files stay and are only counted")
+            XCTAssertEqual(made["blocked"] as? Bool, false, r.text)
+
+            let done = try await requestAndApprove(f, made)
+            XCTAssertEqual(done["state"] as? String, "succeeded", "\(done)")
+            XCTAssertEqual(text(f), ["index.php": "v2\n", "terminanfrage.css": "bleibt{}\n", "bewerbung-dialog.css": "bleibt{}\n"])
+
+            // The way back brings the deleted file back from the backup.
+            let back = try await call(f, .POST, "/v1/deploy-plans/\(id(done))/rollback", [:])
+            let rollback = try XCTUnwrap(back.body["plan"] as? Obj, back.text)
+            XCTAssertEqual(reasons(rollback), ["index.php": "restore", "alt.css": "restore"])
+            _ = try await requestAndApprove(f, rollback)
+            XCTAssertEqual(text(f)["alt.css"], "alt{}\n")
+        }
+    }
+
+    func testOnlyFilesThatLiveOnlyOnTheServerCanBeDeleted() async throws {
+        try await fixture { f in
+            let t = try await target(f, ["rules": ["excludes": ["/geschuetzt"]]])
+            f.transport.files = ["index.php": Data("alt\n".utf8), "geschuetzt/x.txt": Data("x\n".utf8), ".env": Data("A=1\n".utf8),
+                                 "weg.txt": Data("weg\n".utf8)]
+            let files = [Self.upload("index.php", "neu\n")]
+            for (deletes, why) in [(["index.php"], "in the repository: an upload, no delete"), (["geschuetzt/x.txt"], "excluded"),
+                                   ([".env"], "looks like a secret"), (["fehlt.txt"], "not on the server"), (["../x"], "unsafe path"),
+                                   (["weg.txt", "weg.txt"], "twice")] {
+                let r = try await call(f, .POST, "/v1/deploy-targets/\(t)/plans", ["files": files, "deletes": deletes])
+                XCTAssertEqual(r.status, .badRequest, "\(why): \(r.text)")
+                XCTAssertEqual(r.body["reason"] as? String, "deploy_selection_invalid", why)
+            }
+            let unknown = try await call(f, .POST, "/v1/deploy-targets/\(t)/plans", ["files": files, "only": ["nicht-im-repo.php"]])
+            XCTAssertEqual(unknown.body["reason"] as? String, "deploy_selection_invalid", unknown.text)
+            // Nothing chosen at all is no plan.
+            let empty = try await call(f, .POST, "/v1/deploy-targets/\(t)/plans", ["files": files, "only": [String](), "deletes": [String]()])
+            XCTAssertEqual(empty.body["reason"] as? String, "deploy_selection_invalid", empty.text)
+            let ok = try await call(f, .POST, "/v1/deploy-targets/\(t)/plans", ["files": files, "only": [String](), "deletes": ["weg.txt"]])
+            XCTAssertEqual(reasons(try XCTUnwrap(ok.body["plan"] as? Obj, ok.text)), ["weg.txt": "remove"])
+        }
+    }
+
+    /// The sync view shows when a server file changed (PhpStorm shows dates next to sizes).
+    func testCompareNamesWhenAServerFileChanged() async throws {
+        try await fixture { f in
+            let t = try await target(f)
+            f.transport.files = ["index.php": Data("alt\n".utf8), "nur-server.txt": Data("x\n".utf8)]
+            f.transport.modified = ["index.php": Date(timeIntervalSince1970: 1_796_000_000)]
+            let r = try await call(f, .POST, "/v1/deploy-targets/\(t)/compare", ["files": [Self.entry("index.php", "neu\n")]])
+            let files = Dictionary(uniqueKeysWithValues: (r.body["files"] as? [Obj] ?? []).map { ($0["serverPath"] as? String ?? "?", $0) })
+            XCTAssertEqual(files["index.php"]?["serverModified"] as? String, "2026-11-30T00:53:20Z", r.text)
+            XCTAssertNil(files["nur-server.txt"]?["serverModified"])
+        }
+    }
+
+    /// Files an upload never takes (names like secrets) are marked, so the sync view never proposes an action for them.
+    func testCompareMarksFilesThatAreNeverUploadedOrDeleted() async throws {
+        try await fixture { f in
+            let t = try await target(f)
+            f.transport.files = ["index.php": Data("alt\n".utf8), "secrets.yml": Data("x\n".utf8)]
+            let r = try await call(f, .POST, "/v1/deploy-targets/\(t)/compare",
+                                   ["files": [Self.entry("index.php", "neu\n"), Self.entry("config/secrets.json", "{}\n")]])
+            let files = Dictionary(uniqueKeysWithValues: (r.body["files"] as? [Obj] ?? []).map { ($0["serverPath"] as? String ?? "?", $0) })
+            XCTAssertEqual(files["config/secrets.json"]?["held"] as? String, "secret_name", r.text)
+            XCTAssertEqual(files["secrets.yml"]?["held"] as? String, "secret_name", r.text)
+            XCTAssertNil(files["index.php"]?["held"])
+        }
+    }
+}
