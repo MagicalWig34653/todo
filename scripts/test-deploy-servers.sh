@@ -58,7 +58,7 @@ links='L=/home/deploy/links; mkdir -p $L/sub /home/deploy/elsewhere; printf "pla
   printf "STRENG-GEHEIM1" > /home/deploy/secret14.tx; ln -sf ../secret14.tx $L/twin.txt;
   printf "STRENG-GEHEIM-2\n" > /home/deploy/elsewhere/in-dir.txt; ln -sf ../elsewhere $L/dirlink;
   ln -sfn ../elsewhere $L/.well-known; ln -sf ../secret14.tx $L/.versteckt.txt'
-docker exec "$FTP" sh -c "$fill; $links; chown -R -h ftpuser:ftpgroup /home/deploy"
+docker exec "$FTP" sh -c "$fill; $links; mkdir -p /home/deploy/prod-upload; chown -R -h ftpuser:ftpgroup /home/deploy"
 docker exec "$FTP" cat /etc/ssl/private/pure-ftpd.pem | openssl x509 > "$DIR/ftp-cert.pem"
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost -keyout "$DIR/other.key" -out "$DIR/other-cert.pem" 2>/dev/null
 for _ in $(seq 1 30); do ssh-keyscan -T 2 -p "$SFTP_PORT" 127.0.0.1 2>/dev/null | grep -q ssh- && break; sleep 1; done

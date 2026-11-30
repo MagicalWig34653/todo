@@ -299,6 +299,46 @@ final class DeployServerTests: XCTestCase {
 
     // MARK: FTPS / FTP (pure-ftpd with TLS)
 
+    /// Production over FTPS against the real server (card 682BB5C2): upload only after the confirming approval, then the way back.
+    func testFTPSProdUploadNeedsTheConfirmationAndCanBeTakenBack() async throws {
+        let cert = try String(contentsOfFile: Self.dir + "/ftp-cert.pem", encoding: .utf8)
+        try await fixture { f in
+            let id = try await f.create(["name": "FTPS Prod", "stage": "prod", "protocol": "ftps", "host": "127.0.0.1", "port": Self.ftpPort,
+                                         "basePath": "prod-upload", "username": "deploy", "password": Self.ftpPassword, "tlsCertificate": cert])
+            let conn = try await connection(f, id, password: Self.ftpPassword)
+            let transport = RcloneDeployTransport(workDirectory: f.work)
+            let before = Data("alt\n".utf8)
+            // css/ exists already: reading a path in a missing folder is an error of the transport, the app only reads listed files.
+            try await transport.upload(conn, files: [DeployUploadFile(path: "index.php", data: before),
+                                                     DeployUploadFile(path: "css/alt.css", data: before)])
+
+            let plan = try await f.post("/v1/deploy-targets/\(id)/plans", ["files": [DeployTargetTests.upload("index.php", "neu live\n"),
+                                                                                  DeployTargetTests.upload("css/neu.css", "b{}\n")]])
+            XCTAssertEqual(plan.body["ok"] as? Bool, true, plan.text)
+            let planID = try XCTUnwrap((plan.body["plan"] as? Obj)?["id"] as? String)
+            _ = try await f.post("/v1/deploy-plans/\(planID)/request", [:])
+            let plain = try await f.post("/v1/deploy-plans/\(planID)/approve", ["overrideDrift": true])
+            XCTAssertEqual(plain.body["reason"] as? String, "deploy_prod_confirm_required", plain.text)
+            let unchanged = try await transport.read(conn, paths: ["index.php", "css/neu.css"])
+            XCTAssertEqual(unchanged, ["index.php": before])
+
+            // The server file is older state Todolino does not know: the person says so, and confirms production.
+            let done = try await f.post("/v1/deploy-plans/\(planID)/approve", ["overrideDrift": true, "confirmProd": true])
+            XCTAssertEqual(done.body["state"] as? String, "succeeded", done.text)
+            let after = try await transport.read(conn, paths: ["index.php", "css/neu.css"])
+            XCTAssertEqual(after, ["index.php": Data("neu live\n".utf8), "css/neu.css": Data("b{}\n".utf8)])
+
+            let back = try await f.post("/v1/deploy-plans/\(planID)/rollback", [:])
+            let rollbackID = try XCTUnwrap((back.body["plan"] as? Obj)?["id"] as? String, back.text)
+            _ = try await f.post("/v1/deploy-plans/\(rollbackID)/request", [:])
+            let undone = try await f.post("/v1/deploy-plans/\(rollbackID)/approve", ["confirmProd": true])
+            XCTAssertEqual(undone.body["state"] as? String, "succeeded", undone.text)
+            let restored = try await transport.read(conn, paths: ["index.php", "css/neu.css"])
+            XCTAssertEqual(restored, ["index.php": before])
+            assertNoSecret(f, [plan.text, done.text, undone.text], Self.ftpPassword)
+        }
+    }
+
     func testFTPSWithPinnedCertificateComparesAndWrongCertificateIsRefused() async throws {
         let cert = try String(contentsOfFile: Self.dir + "/ftp-cert.pem", encoding: .utf8)
         let other = try String(contentsOfFile: Self.dir + "/other-cert.pem", encoding: .utf8)

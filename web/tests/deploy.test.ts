@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError, api } from '../src/lib/api.js';
-import { applyPhpStorm, phpStormAdded, blockerText, isFirstUploadLock, buildTree, compareChoice, deployErrorText, failureText, testRights, emptyForm, endpointLabel, formOf, planSource, sourceText, summaryOf, writeBody, canApprove, hasOpenRollback, isOpenPlan, sortPlans, type DeployPlan, type DeployTarget } from '../src/lib/deploy.js';
+import { applyPhpStorm, phpStormAdded, blockerText, isFirstUploadLock, buildTree, compareChoice, deployErrorText, failureText, testRights, emptyForm, endpointLabel, formOf, planSource, sourceText, summaryOf, writeBody, canApprove, hasOpenRollback, isOpenPlan, sortPlans, uploadLabel, prodConfirmLabel, type DeployPlan, type DeployTarget } from '../src/lib/deploy.js';
 
 const target: DeployTarget = {
 	id: 't1',
@@ -207,7 +207,7 @@ describe('deploy upload plans', () => {
 
 	it('has a text for every reason a person can meet when deciding', () => {
 		const codes = ['blocked', 'stale', 'expired', 'decided', 'not_requested', 'limit', 'too_large'].map((c) => `deploy_plan_${c}`);
-		codes.push('deploy_target_busy', 'deploy_stage_not_supported', 'deploy_rollback_not_latest', 'deploy_backup_missing', 'deploy_interrupted', 'deploy_verify_failed', 'deploy_symlink_in_path', 'deploy_content_unreadable', 'deploy_failed');
+		codes.push('deploy_target_busy', 'deploy_prod_confirm_required', 'deploy_prod_unencrypted', 'deploy_rollback_not_latest', 'deploy_backup_missing', 'deploy_interrupted', 'deploy_verify_failed', 'deploy_symlink_in_path', 'deploy_content_unreadable', 'deploy_failed');
 		for (const code of codes) expect(deployErrorText(code), code).not.toBe(deployErrorText('something_else'));
 	});
 
@@ -220,6 +220,7 @@ describe('deploy upload plans', () => {
 		await api.deployPlans('t 1');
 		await api.requestDeployPlan('p1');
 		await api.approveDeployPlan('p1', true);
+		await api.approveDeployPlan('p1', false, true);
 		await api.rejectDeployPlan('p1');
 		await api.rollbackDeployPlan('p1');
 		vi.unstubAllGlobals();
@@ -227,10 +228,29 @@ describe('deploy upload plans', () => {
 			'GET /deploy-targets/t%201/plans',
 			'POST /deploy-plans/p1/request',
 			'POST /deploy-plans/p1/approve',
+			'POST /deploy-plans/p1/approve',
 			'POST /deploy-plans/p1/reject',
 			'POST /deploy-plans/p1/rollback'
 		]);
 		expect(calls[2].body).toEqual({ overrideDrift: true });
+		// Production is only confirmed when the person said so.
+		expect(calls[3].body).toEqual({ overrideDrift: false, confirmProd: true });
+	});
+});
+
+describe('production (card 682BB5C2, ADR 0045)', () => {
+	it('offers the upload button for test and for encrypted production, never for plain FTP production', () => {
+		expect(uploadLabel({ stage: 'test', protocol: 'sftp' })).toBe('Auf Test hochladen');
+		expect(uploadLabel({ stage: 'test', protocol: 'ftp' })).toBe('Auf Test hochladen');
+		for (const protocol of ['sftp', 'ftps', 'ftps-implicit']) expect(uploadLabel({ stage: 'prod', protocol })).toBe('Auf Prod hochladen');
+		expect(uploadLabel({ stage: 'prod', protocol: 'ftp' })).toBeUndefined();
+	});
+
+	it('names production in the confirmation, with what the run does', () => {
+		expect(prodConfirmLabel(plan())).toBe('Ja, auf Prod hochladen');
+		expect(prodConfirmLabel(plan({ summary: { upload: 0, delete: 2, unchanged: 0, serverOnly: 0, blocked: 0, skipped: 0 } }))).toBe('Ja, auf Prod löschen');
+		expect(prodConfirmLabel(plan({ summary: { upload: 1, delete: 2, unchanged: 0, serverOnly: 0, blocked: 0, skipped: 0 } }))).toBe('Ja, auf Prod hochladen und löschen');
+		expect(prodConfirmLabel(plan({ kind: 'rollback' }))).toBe('Ja, auf Prod zurücknehmen');
 	});
 });
 
