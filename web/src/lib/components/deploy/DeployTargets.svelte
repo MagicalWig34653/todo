@@ -389,8 +389,9 @@
 							<p class="text-success flex items-center gap-1.5 text-xs font-medium"><ShieldCheck class="size-3.5 shrink-0" aria-hidden="true" />{t('deploy.certPinned')}</p>
 						{/if}
 						<div class="flex flex-wrap gap-1.5" role="group" aria-label={t('deploy.actions', { name: target.name })}>
-							{#if canManage}
-								<Button size="sm" data-testid="deploy-upload" onclick={() => openView(target, true)}>{t(target.stage === 'prod' ? 'deploy.upload.prod' : 'deploy.upload.test')}</Button>
+							<!-- Production follows with its own mandatory approval (card EABB035C, part 4). -->
+							{#if canManage && target.stage === 'test'}
+								<Button size="sm" data-testid="deploy-upload" onclick={() => openView(target, true)}>{t('deploy.upload.test')}</Button>
 							{/if}
 							{#if canRun}
 								<Button size="sm" variant="outline" class="aria-disabled:opacity-60" aria-disabled={testing === target.id} data-testid="deploy-test" onclick={() => void test(target)}>{testing === target.id ? t('deploy.testing') : t('deploy.test')}</Button>

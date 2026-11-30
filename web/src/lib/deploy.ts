@@ -429,6 +429,13 @@ export const isDecidable = (p: DeployPlan): boolean => p.state === 'requested' |
 /** A person may approve: decidable, and every lock (if any) can be overridden. */
 export const canApprove = (p: DeployPlan): boolean => isDecidable(p) && (!p.blocked || p.overridable);
 
+/** The approval button says what the run will do on the server. */
+export function approveLabel(p: DeployPlan): string {
+	if (p.kind === 'rollback') return t('deploy.plans.approveRollback');
+	if (p.summary.delete === 0) return t('deploy.plans.approve');
+	return t(p.summary.upload === 0 ? 'deploy.plans.approveDelete' : 'deploy.plans.approveBoth');
+}
+
 /** The way back of this run is already waiting for a decision. */
 export const hasOpenRollback = (plans: DeployPlan[], run: DeployPlan): boolean => plans.some((p) => p.kind === 'rollback' && p.sourcePlanID === run.id && isOpenPlan(p));
 

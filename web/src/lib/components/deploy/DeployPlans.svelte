@@ -2,7 +2,7 @@
 	import { untrack } from 'svelte';
 	import { api } from '#lib/api.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
-	import { blockerText, canApprove, deployErrorText, isFirstUploadLock, failureText, hasOpenRollback, isDecidable, isOpenPlan, planSource, sortPlans, stageLabel, type DeployPlan, type DeployTarget } from '#lib/deploy.js';
+	import { approveLabel, blockerText, canApprove, deployErrorText, isFirstUploadLock, failureText, hasOpenRollback, isDecidable, isOpenPlan, planSource, sortPlans, stageLabel, type DeployPlan, type DeployTarget } from '#lib/deploy.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
@@ -167,7 +167,7 @@
 							{#if canManage && isOpenPlan(plan) && target.stage === 'test'}
 								{#if isDecidable(plan)}
 									<Button size="sm" data-testid="deploy-plan-approve" disabled={!canApprove(plan) || (plan.blocked && !override[plan.id]) || busy !== null} onclick={() => void act(plan, 'approve')}>
-										{busy?.id === plan.id && busy.action === 'approve' ? t('deploy.plans.running') : plan.kind === 'rollback' ? t('deploy.plans.approveRollback') : t('deploy.plans.approve')}
+										{busy?.id === plan.id && busy.action === 'approve' ? t('deploy.plans.running') : approveLabel(plan)}
 									</Button>
 								{/if}
 								<Button size="sm" variant="outline" data-testid="deploy-plan-reject" disabled={busy !== null} onclick={() => void act(plan, 'reject')}>{t('deploy.plans.reject')}</Button>

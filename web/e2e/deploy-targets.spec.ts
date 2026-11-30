@@ -798,6 +798,7 @@ test('real SFTP server and GitHub: upload with one button, then sync like PhpSto
 	await expect(first.getByTestId('deploy-plan-file').filter({ hasText: 'index.php' })).toContainText('ersetzt alten Stand');
 	await expect(first.getByTestId('deploy-plan-file').filter({ hasText: 'terminanfrage.css' })).toHaveCount(0);
 	await expect(first.getByTestId('deploy-plan-counts')).toContainText('0 löschen');
+	await expect(first.getByTestId('deploy-plan-approve')).toHaveText('Jetzt hochladen');
 	await first.getByTestId('deploy-plan-approve').click();
 	await expect(first.getByTestId('deploy-plan-state')).toHaveText('ausgeführt', { timeout: 60_000 });
 	expect(sh('cat /home/deploy/sync/index.php /home/deploy/sync/about.php')).toBe('hi\nneu\n');
@@ -855,6 +856,7 @@ test('real SFTP server and GitHub: upload with one button, then sync like PhpSto
 	const removal = plans().getByTestId('deploy-plan').filter({ hasText: 'wartet auf Freigabe' });
 	await expect(removal.getByTestId('deploy-plan-counts')).toHaveText('0 hochladen, 1 löschen, 0 unverändert');
 	await expect(removal.getByTestId('deploy-plan-file')).toHaveCount(1);
+	await expect(removal.getByTestId('deploy-plan-approve')).toHaveText('Jetzt löschen');
 	const removalID = (await removal.getAttribute('data-plan-id'))!;
 	if (SHOTS) await shotPlans('loeschen', 'Hochladen', removalID);
 	await openPlans('Hochladen');
