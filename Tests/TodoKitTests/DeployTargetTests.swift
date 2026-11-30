@@ -480,6 +480,9 @@ final class FakeDeployTransport: DeployTransport, @unchecked Sendable {
     var links: Set<String> { get { lock.withLock { _links } } set { lock.withLock { _links = newValue } } }
     /// The upload breaks off with `deploy_unreachable` after this many files.
     var failAfterWrites: Int? { get { lock.withLock { _failAfter } } set { lock.withLock { _failAfter = newValue } } }
+    private var _writeDenied = false
+    /// Card A6B8A6E0: the login reads, but every write (upload, mkdir, rename, delete) is refused.
+    var writeDenied: Bool { get { lock.withLock { _writeDenied } } set { lock.withLock { _writeDenied = newValue } } }
     var beforeWrite: (@Sendable () async -> Void)? { get { lock.withLock { _beforeWrite } } set { lock.withLock { _beforeWrite = newValue } } }
     private var _beforeLinkCheck: (@Sendable () async -> Void)?, _leftover: String?
     var beforeLinkCheck: (@Sendable () async -> Void)? { get { lock.withLock { _beforeLinkCheck } } set { lock.withLock { _beforeLinkCheck = newValue } } }
@@ -497,6 +500,7 @@ final class FakeDeployTransport: DeployTransport, @unchecked Sendable {
     func upload(_ connection: DeployConnection, files: [DeployUploadFile]) async throws {
         if let beforeWrite { await beforeWrite() }
         if let failure { throw DeployTransportError(code: failure) }
+        if writeDenied { throw DeployTransportError(code: "deploy_write_denied", path: files.first?.path) }
         lock.withLock { _writes.append(files.map(\.path)) }
         for (index, file) in files.enumerated() {
             if let failAfterWrites, index >= failAfterWrites {
@@ -514,6 +518,7 @@ final class FakeDeployTransport: DeployTransport, @unchecked Sendable {
     func delete(_ connection: DeployConnection, paths: [String]) async throws {
         if let beforeWrite { await beforeWrite() }
         if let failure { throw DeployTransportError(code: failure) }
+        if writeDenied { throw DeployTransportError(code: "deploy_write_denied", path: paths.first) }
         lock.withLock { _writes.append(paths); for p in paths { _files[p] = nil } }
     }
 

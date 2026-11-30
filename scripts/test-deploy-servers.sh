@@ -29,7 +29,9 @@ python3 -I scripts/deploy-test-servers/ftp_pasv_check.py
 
 docker rm -f "$SFTP" "$FTP" >/dev/null 2>&1 || true
 docker build -q -t todo-deploy-pureftpd:test scripts/deploy-test-servers/pure-ftpd >/dev/null
-docker run -d --name "$SFTP" -p "127.0.0.1:$SFTP_PORT:22" atmoz/sftp:alpine "deploy:sftp-Geheim-41d9:1001::site" >/dev/null
+# Second login "lesen" (card A6B8A6E0): reads the same site but may not write anywhere in it (like the WH26 test target).
+docker run -d --name "$SFTP" -p "127.0.0.1:$SFTP_PORT:22" atmoz/sftp:alpine "deploy:sftp-Geheim-41d9:1001::site" \
+  "lesen:lesen-Geheim-5c27:1002::site" >/dev/null
 PASV_END=$((PASV + 9))
 docker run -d --name "$FTP" --cap-add SYS_NICE --cap-add DAC_READ_SEARCH --cap-add SYS_RESOURCE \
   -p "127.0.0.1:$FTP_PORT:21" -p "127.0.0.1:$PASV-$PASV_END:30000-30009" \
@@ -44,6 +46,9 @@ fill='set -e; S=/home/deploy/site; mkdir -p $S/css; printf "hi\n" > $S/index.php
   printf "<?php return [\"password\" => \"E2E-GEHEIM-CFG\"];\n" > $S/inc/config.php'
 for _ in $(seq 1 30); do docker exec "$SFTP" test -d /home/deploy/site 2>/dev/null && break; sleep 1; done
 docker exec "$SFTP" sh -c "$fill; ln -sf ../outside.txt \$S/link.txt; ln -sf /etc \$S/etclink; chown -R 1001 \$S"
+for _ in $(seq 1 30); do docker exec "$SFTP" test -d /home/lesen/site 2>/dev/null && break; sleep 1; done
+docker exec "$SFTP" sh -c 'cp -a /home/deploy/site/. /home/lesen/site/ && rm -f /home/lesen/site/link.txt /home/lesen/site/etclink &&
+  chown -R root:root /home/lesen/site && chmod -R a+rX,go-w /home/lesen/site'
 # OpenSSH 10 penalises a source address after failed logins (PerSourcePenalties); the tests fail logins on purpose.
 docker exec "$SFTP" sh -c 'echo "PerSourcePenalties no" >> /etc/ssh/sshd_config && kill -HUP 1'
 sleep 1

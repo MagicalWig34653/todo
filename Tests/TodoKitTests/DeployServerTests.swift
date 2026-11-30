@@ -13,6 +13,8 @@ final class DeployServerTests: XCTestCase {
     static var ftpPort: Int { Int(env["TODO_TEST_DEPLOY_FTP_PORT"] ?? "") ?? 24821 }
     static let sftpPassword = "sftp-Geheim-41d9"
     static let ftpPassword = "ftp-Geheim-83c2"
+    /// Login that reads the site but may not write (card A6B8A6E0).
+    static let readOnlyPassword = "lesen-Geheim-5c27"
 
     override func setUp() async throws {
         try XCTSkipUnless(Self.env["TODO_TEST_DEPLOY_SERVERS"] == "1", "set TODO_TEST_DEPLOY_SERVERS=1 (scripts/test-deploy-servers.sh)")
@@ -147,6 +149,39 @@ final class DeployServerTests: XCTestCase {
             XCTAssertEqual(missing.status, .ok, "\(missing.body ?? [:])")
             let none = try await f.post("/v1/deploy-targets/\(id)/test")
             XCTAssertEqual(none.body["code"] as? String, "deploy_base_path_missing", none.text)
+        }
+    }
+
+    /// Card A6B8A6E0 (plan 2D45B9DE on "WH26 Test"): connection test, compare and plan worked, the run failed as
+    /// `deploy_auth_failed` with nothing written. A login without write permission now says so, in the test and in the run.
+    func testSFTPWithoutWritePermissionIsWriteDeniedNotALoginFailure() async throws {
+        try await fixture { f in
+            let id = try await f.create(["name": "SFTP lesen", "stage": "test", "protocol": "sftp", "host": "127.0.0.1", "port": Self.sftpPort,
+                                         "basePath": "site", "username": "lesen", "password": Self.readOnlyPassword])
+            let first = try await f.post("/v1/deploy-targets/\(id)/test")
+            let fp = try XCTUnwrap((first.body["offeredHostKey"] as? Obj)?["fingerprint"] as? String)
+            _ = try await f.post("/v1/deploy-targets/\(id)/host-key", ["fingerprint": fp])
+
+            let test = try await f.post("/v1/deploy-targets/\(id)/test")
+            XCTAssertEqual(test.body["ok"] as? Bool, false, test.text)
+            XCTAssertEqual(test.body["code"] as? String, "deploy_write_denied", test.text)
+            XCTAssertEqual(test.body["read"] as? Bool, true, test.text)
+            XCTAssertEqual(test.body["write"] as? Bool, false, test.text)
+            XCTAssertEqual(test.body["step"] as? String, "write", test.text)
+
+            let made = try await f.post("/v1/deploy-targets/\(id)/plans", ["files": [DeployTargetTests.upload("css/neu.css", "a{}\n")]])
+            let plan = try XCTUnwrap(made.body["plan"] as? Obj, made.text)
+            let planID = try XCTUnwrap(plan["id"] as? String)
+            let requested = try await f.post("/v1/deploy-plans/\(planID)/request", [:])
+            XCTAssertEqual(requested.status, .ok, requested.text)
+            let run = try await f.post("/v1/deploy-plans/\(planID)/approve", ["overrideDrift": true])
+            XCTAssertEqual(run.body["state"] as? String, "failed", run.text)
+            XCTAssertEqual(run.body["code"] as? String, "deploy_write_denied", run.text)
+            XCTAssertEqual(run.body["failedStep"] as? String, "write", run.text)
+            XCTAssertEqual(run.body["failedFolder"] as? String, "css", run.text)
+            XCTAssertEqual(run.body["written"] as? [String], [], run.text)
+            XCTAssertEqual(run.body["canRollback"] as? Bool, false, run.text)
+            assertNoSecret(f, [test.text, run.text], Self.readOnlyPassword)
         }
     }
 

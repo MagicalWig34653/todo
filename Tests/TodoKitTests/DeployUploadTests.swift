@@ -558,6 +558,74 @@ extension DeployTargetTests {
         }
     }
 
+    /// Card A6B8A6E0: the server reads but refuses to write. The run fails with its own code, names the step and the folder,
+    /// wrote nothing and therefore offers no way back.
+    func testWriteDeniedNamesStepAndFolderAndOffersNoWayBack() async throws {
+        try await fixture { f in
+            let t = try await target(f)
+            f.transport.files = [:]
+            let made = try await plan(f, t, [Self.upload("css/neu.css", "a{}\n")])
+            f.transport.writeDenied = true
+            let run = try await requestAndApprove(f, made)
+            XCTAssertEqual(run["state"] as? String, "failed", "\(run)")
+            XCTAssertEqual(run["code"] as? String, "deploy_write_denied")
+            XCTAssertEqual(run["failedStep"] as? String, "write")
+            XCTAssertEqual(run["failedFolder"] as? String, "css")
+            XCTAssertEqual(run["written"] as? [String], [])
+            XCTAssertEqual(run["canRollback"] as? Bool, false, "nothing was written, so there is nothing to take back")
+            let back = try await call(f, .POST, "/v1/deploy-plans/\(id(run))/rollback", [:])
+            XCTAssertEqual(back.status, .conflict, back.text)
+            XCTAssertEqual(back.body["reason"] as? String, "deploy_rollback_nothing_written")
+        }
+    }
+
+    /// Card A6B8A6E0: a login that fails names the step as well.
+    func testALoginFailureInARunNamesTheStep() async throws {
+        try await fixture { f in
+            let t = try await target(f)
+            f.transport.files = [:]
+            let made = try await plan(f, t, [Self.upload("a.txt", "a\n")])
+            f.transport.failure = "deploy_auth_failed"
+            let run = try await requestAndApprove(f, made)
+            XCTAssertEqual(run["code"] as? String, "deploy_auth_failed", "\(run)")
+            XCTAssertEqual(run["failedStep"] as? String, "login")
+            XCTAssertNil(run["failedFolder"])
+            XCTAssertEqual(run["canRollback"] as? Bool, false)
+        }
+    }
+
+    /// Card A6B8A6E0: "Verbindung testen" also writes (a temporary file, removed again) and reports reading and writing apart.
+    func testConnectionTestProbesWritingAndReportsReadAndWriteApart() async throws {
+        try await fixture { f in
+            let t = try await target(f)
+            f.transport.files = ["index.php": Data("hi\n".utf8)]
+            let ok = try await call(f, .POST, "/v1/deploy-targets/\(t)/test")
+            XCTAssertEqual(ok.body["ok"] as? Bool, true, ok.text)
+            XCTAssertEqual(ok.body["read"] as? Bool, true)
+            XCTAssertEqual(ok.body["write"] as? Bool, true)
+            XCTAssertEqual(ok.body["files"] as? Int, 1)
+            XCTAssertEqual(Array(f.transport.files.keys), ["index.php"], "the probe file is removed again")
+            XCTAssertEqual(f.transport.writes.count, 2, "one upload and one delete of the probe")
+
+            f.transport.writeDenied = true
+            let denied = try await call(f, .POST, "/v1/deploy-targets/\(t)/test")
+            XCTAssertEqual(denied.body["ok"] as? Bool, false, denied.text)
+            XCTAssertEqual(denied.body["code"] as? String, "deploy_write_denied")
+            XCTAssertEqual(denied.body["read"] as? Bool, true)
+            XCTAssertEqual(denied.body["write"] as? Bool, false)
+            XCTAssertEqual(denied.body["step"] as? String, "write")
+            XCTAssertEqual(denied.body["failedFolder"] as? String, "")
+
+            f.transport.writeDenied = false
+            f.transport.failure = "deploy_auth_failed"
+            let login = try await call(f, .POST, "/v1/deploy-targets/\(t)/test")
+            XCTAssertEqual(login.body["code"] as? String, "deploy_auth_failed", login.text)
+            XCTAssertEqual(login.body["read"] as? Bool, false)
+            XCTAssertEqual(login.body["write"] as? Bool, false)
+            XCTAssertEqual(login.body["step"] as? String, "login")
+        }
+    }
+
     /// Low: a broken upload leaves no half file with a temporary name in the web root.
     func testABrokenUploadRemovesItsTemporaryFiles() async throws {
         try await fixture { f in
