@@ -38,8 +38,29 @@ struct DeployRemoteFile: Sendable, Equatable {
 /// One file a run writes: path relative to the base path of the target and its exact bytes.
 struct DeployUploadFile: Sendable, Equatable { let path: String; let data: Data }
 
-/// A failed transport run as a fixed machine code (`deploy_auth_failed`, ...); never host, path or tool output.
-struct DeployTransportError: Error, Sendable, Equatable { let code: String }
+/// A failed transport run as a fixed machine code (`deploy_auth_failed`, ...); never host or tool output. `path` is at most one of
+/// the relative paths the caller asked to write (the one the server refused), never a name taken from the tool output.
+struct DeployTransportError: Error, Sendable, Equatable {
+    let code: String
+    var path: String? = nil
+}
+
+/// Card A6B8A6E0: the step of a run or connection test that failed, so the person knows where to look:
+/// `login`, `read`, `backup`, `write` or `verify`.
+enum DeployStep {
+    static let loginCodes: Set<String> = ["deploy_host_key_unconfirmed", "deploy_host_key_mismatch", "deploy_tls_untrusted", "deploy_auth_failed"]
+
+    /// A refused login or key is always the login; anything else during the first connection is the login when the server was not
+    /// reached, otherwise reading. Later on, the step that was running.
+    static func of(_ code: String, during stage: String) -> String {
+        if loginCodes.contains(code) { return "login" }
+        if stage == "login" { return ["deploy_unreachable", "deploy_transport_unavailable"].contains(code) ? "login" : "read" }
+        return stage
+    }
+
+    /// The folder of a relative path, `""` for the base path itself.
+    static func folder(of path: String) -> String { path.split(separator: "/").dropLast().joined(separator: "/") }
+}
 
 protocol DeployTransport: Sendable {
     /// SFTP only: the host key the server offers now (first connection, confirmation by a person).

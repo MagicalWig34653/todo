@@ -73,13 +73,16 @@ struct RcloneDeployTransport: DeployTransport {
         return Output(status: status, stdout: stdout, stderr: stderr)
     }
 
-    /// Maps rclone's error text to a fixed code. The text itself is dropped.
-    static func classify(_ stderr: String) -> String {
+    /// Maps rclone's error text to a fixed code. The text itself is dropped. "Permission denied" is a file or folder the login may
+    /// not touch, never a failed login (card A6B8A6E0): `writing` tells which right was missing.
+    static func classify(_ stderr: String, writing: Bool = false) -> String {
         let s = stderr.lowercased()
         if s.contains("knownhosts") || s.contains("key mismatch") || s.contains("host key") { return "deploy_host_key_mismatch" }
         if s.contains("x509") || s.contains("certificate") || s.contains("tls:") { return "deploy_tls_untrusted" }
-        if s.contains("unable to authenticate") || s.contains("message type 51") || s.contains("530 ") || s.contains("login incorrect") || s.contains("authentication failed")
-            || s.contains("permission denied") { return "deploy_auth_failed" }
+        if s.contains("unable to authenticate") || s.contains("message type 51") || s.contains("530 ") || s.contains("login incorrect") || s.contains("authentication failed") {
+            return "deploy_auth_failed"
+        }
+        if s.contains("permission denied") || s.contains("access denied") { return writing ? "deploy_write_denied" : "deploy_read_denied" }
         if s.contains("directory not found") || s.contains("no such file") || s.contains("not found") { return "deploy_base_path_missing" }
         if s.contains("connection refused") || s.contains("timeout") || s.contains("no such host") || s.contains("unreachable")
             || s.contains("dial tcp") || s.contains("eof") { return "deploy_unreachable" }
@@ -419,6 +422,21 @@ struct RcloneDeployTransport: DeployTransport {
     }
 
     /// rclone uploads each file as `<name>.<random>.todolino.tmp` and renames it when complete, so nobody sees half a file.
+    /// The first of `paths` that rclone names in a refused write (`ERROR : <path>: ...`), so the person learns the folder.
+    static func refusedPath(_ stderr: String, among paths: [String]) -> String? {
+        var best: (String.Index, String)?
+        for p in paths {
+            guard let r = stderr.range(of: "ERROR : \(p): ") else { continue }
+            if best == nil || r.lowerBound < best!.0 { best = (r.lowerBound, p) }
+        }
+        return best?.1
+    }
+
+    static func writeError(_ stderr: String, paths: [String]) -> DeployTransportError {
+        let code = classify(stderr, writing: true)
+        return DeployTransportError(code: code, path: code == "deploy_write_denied" ? refusedPath(stderr, among: paths) : nil)
+    }
+
     func upload(_ c: DeployConnection, files: [DeployUploadFile]) async throws {
         try Self.writable(files.map(\.path))
         guard !files.isEmpty else { return }
@@ -439,7 +457,7 @@ struct RcloneDeployTransport: DeployTransport {
         let out = try await Self.run(rclone, args + ["copy", "--files-from-raw", list.path, "--no-traverse", "--ignore-times",
                                                      "--partial-suffix", DeployPlanner.temporarySuffix, staging.path, Self.directoryRemote],
                                      dir: dir, timeout: timeout, remoteDirectory: Self.directory(c))
-        guard out.status == 0 else { throw DeployTransportError(code: Self.classify(out.stderr)) }
+        guard out.status == 0 else { throw Self.writeError(out.stderr, paths: files.map(\.path)) }
     }
 
     func delete(_ c: DeployConnection, paths: [String]) async throws {
@@ -452,6 +470,6 @@ struct RcloneDeployTransport: DeployTransport {
         let list = Self.fileList(paths, dir: dir)
         let out = try await Self.run(rclone, args + ["delete", "--files-from-raw", list.path, Self.directoryRemote], dir: dir, timeout: timeout,
                                      remoteDirectory: Self.directory(c))
-        guard out.status == 0 else { throw DeployTransportError(code: Self.classify(out.stderr)) }
+        guard out.status == 0 else { throw Self.writeError(out.stderr, paths: paths) }
     }
 }

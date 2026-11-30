@@ -129,9 +129,12 @@ def statuses(r): return {f["path"]: f["status"] for f in r.get("files") or []}
 
 
 def server_state():
-    """Names, sizes, times and checksums of everything on both servers: a read-only compare must leave it untouched."""
-    cmd = "cd /home/deploy && find . -path './.ssh' -prune -o -printf '%p %s %T@ %y\\n' 2>/dev/null | sort; find . -type f -exec sha256sum {} + | sort"
-    alpine = "cd /home/deploy && find . | sort | while read f; do stat -c '%n %s %Y %F' \"$f\"; done; find . -type f -exec sha256sum {} + | sort"
+    """Names, sizes, times and checksums of everything on both servers: compare and pull must leave it untouched. Folders only by
+    name: the connection test writes a probe file and removes it right away (card A6B8A6E0), which moves the folder's time."""
+    cmd = ("cd /home/deploy && find . -path './.ssh' -prune -o -type d -printf '%p d\\n' -o -printf '%p %s %T@ %y\\n' 2>/dev/null | sort;"
+           " find . -type f -exec sha256sum {} + | sort")
+    alpine = ("cd /home/deploy && find . | sort | while read f; do if [ -d \"$f\" ]; then echo \"$f d\"; else stat -c '%n %s %Y %F' \"$f\"; fi; done;"
+              " find . -type f -exec sha256sum {} + | sort")
     return (subprocess.run(["docker", "exec", "todo-deploy-test-sftp", "sh", "-c", alpine], check=True, capture_output=True, text=True).stdout,
             subprocess.run(["docker", "exec", "todo-deploy-test-ftp", "sh", "-c", cmd], check=True, capture_output=True, text=True).stdout)
 
@@ -322,7 +325,7 @@ check("without a GitHub App the pull request is switched off", st == 200 and r.g
       and "branch" not in r, (st, r))
 err, text, r = tool(oauth_token("projects:read projects:write"), "open_server_changes_pr", {"targetID": sid, "files": tracked, "baseCommit": base_commit})
 check("agent: switched off as well", not err and r["code"] == "deploy_github_not_configured", text)
-check("servers unchanged after test, compare and pull (read only)", server_state() == before)
+check("servers unchanged after test, compare and pull (files; no probe file left)", server_state() == before and "schreibtest" not in "".join(server_state()))
 
 # --- Refusals -----------------------------------------------------------------------------------------------------------
 st, r = http("PATCH", f"/v1/deploy-targets/{fid}", {"tlsCertificate": other}, session)

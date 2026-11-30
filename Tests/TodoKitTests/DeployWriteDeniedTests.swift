@@ -1,0 +1,33 @@
+import Foundation
+import XCTest
+@testable import TodoKit
+
+/// Card A6B8A6E0: a server that lets Todolino read but not write. rclone says "permission denied" both for a refused login key
+/// and for a folder without write permission; only the second is what happened on the WH26 test target.
+final class DeployWriteDeniedTests: XCTestCase {
+    static let sftpCopy = #"2026/11/30 12:00:00 ERROR : css/app.css: Failed to copy: sftp: "Permission denied" (SSH_FX_PERMISSION_DENIED)"#
+    static let sftpMkdir = #"2026/11/30 12:00:00 ERROR : neu/a.txt: Failed to copy: mkdir "/home/deploy/site/neu" failed: sftp: "Permission denied" (SSH_FX_PERMISSION_DENIED)"#
+    static let ftpStore = "2026/11/30 12:00:00 ERROR : index.php: Failed to copy: update stor: 553 Can't open that file: Permission denied"
+    static let sshLogin = "Failed to create file system: NewFs: couldn't connect SSH: ssh: handshake failed: ssh: unable to authenticate, attempted methods [none password], no supported methods remain"
+    static let ftpLogin = "Failed to create file system: NewFs: 530 Login authentication failed"
+
+    func testPermissionDeniedWhileWritingIsItsOwnCodeAndNoLoginFailure() {
+        for text in [Self.sftpCopy, Self.sftpMkdir, Self.ftpStore] {
+            XCTAssertEqual(RcloneDeployTransport.classify(text, writing: true), "deploy_write_denied", text)
+            XCTAssertEqual(RcloneDeployTransport.classify(text), "deploy_read_denied", text)
+        }
+        for text in [Self.sshLogin, Self.ftpLogin] {
+            XCTAssertEqual(RcloneDeployTransport.classify(text, writing: true), "deploy_auth_failed", text)
+            XCTAssertEqual(RcloneDeployTransport.classify(text), "deploy_auth_failed", text)
+        }
+    }
+
+    /// The refused path comes only from the paths Todolino itself wanted to write, never from the tool output as such.
+    func testTheRefusedPathIsOneOfTheWrittenPaths() {
+        XCTAssertEqual(RcloneDeployTransport.refusedPath(Self.sftpCopy, among: ["index.php", "css/app.css"]), "css/app.css")
+        XCTAssertEqual(RcloneDeployTransport.refusedPath(Self.sftpMkdir, among: ["neu/a.txt"]), "neu/a.txt")
+        XCTAssertNil(RcloneDeployTransport.refusedPath(Self.sftpCopy, among: ["index.php"]))
+        XCTAssertEqual(DeployStep.folder(of: "css/app.css"), "css")
+        XCTAssertEqual(DeployStep.folder(of: "index.php"), "")
+    }
+}

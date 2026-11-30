@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Todolino Deploy-Ziele (SFTP, FTP, FTPS) – Phase 1a bis 3 (Schreiben nur auf Test-Ziele, nur nach Freigabe)
-  version: 1.6.0
+  version: 1.7.0
   description: |
     Karte 354ADE12, ADR 0039, Konzept im Orchestrator docs/konzept-deploy-sftp.md (Abschnitt 8 vor 1–7).
 
@@ -128,6 +128,14 @@ info:
     Fehlercodes der Verbindung: deploy_host_key_unconfirmed, deploy_host_key_mismatch, deploy_tls_untrusted, deploy_auth_failed,
     deploy_base_path_missing, deploy_unreachable, deploy_target_blocked, deploy_target_not_allowed, deploy_transport_unavailable (rclone fehlt),
     deploy_secret_unreadable (Schlüssel rotiert), deploy_failed. Antworten und Logs enthalten nie Zugangsdaten oder Ausgaben von rclone.
+
+    Rechte auf dem Server (1.7.0, Karte A6B8A6E0): "Permission denied" ist nie mehr deploy_auth_failed, sondern deploy_read_denied
+    (Lesen verweigert) oder deploy_write_denied (Schreiben, Ordner anlegen, Umbenennen oder Löschen verweigert). Der Verbindungstest
+    schreibt eine kleine Datei `.todolino-schreibtest-<zufall>.txt` in den Basispfad und löscht sie sofort; die Antwort trennt
+    `read` und `write` und nennt bei einem Fehler den Schritt (`step`: login, read, write) und bei verweigertem Schreiben den Ordner
+    (`failedFolder`, "" = Basispfad). Ein fehlgeschlagener Lauf nennt ebenso `failedStep` (login, read, backup, write, verify) und
+    `failedFolder`. Hat ein Lauf nichts geschrieben (`written` leer), ist `canRollback` false und rollback antwortet 409
+    deploy_rollback_nothing_written.
 
     Upload auf Test-Ziele (1.4.0, Phase 3, ADR 0044): Plan -> Antrag -> Freigabe durch eine Person (manage) -> Lauf mit Sicherung;
     der Rückweg ist ein eigener Plan. Nur stage test (sonst 400 deploy_stage_not_supported). Planen, beantragen, ablehnen und den
@@ -453,7 +461,9 @@ components:
         overridable: {type: boolean, description: gesperrt, aber jede Sperre ist übergehbar}
         written: {type: array, items: {type: string}, description: Serverpfade, die nach dem Lauf nachweislich so dastehen wie geplant}
         code: {type: string}
-        canRollback: {type: boolean}
+        failedStep: {type: string, enum: [login, read, backup, write, verify], description: 'Schritt, an dem der Lauf scheiterte (1.7.0)'}
+        failedFolder: {type: string, description: 'Ordner, in dem das Schreiben verweigert wurde, "" = Basispfad (1.7.0)'}
+        canRollback: {type: boolean, description: 'nur der letzte schreibende Lauf, und nur wenn er etwas geschrieben hat (1.7.0)'}
     GitHubUrl: {type: object, required: [url], properties: {url: {type: string}}}
     GitHubConnections: {type: object, required: [connections], properties: {connections: {type: array, items: {$ref: '#/components/schemas/GitHubConnection'}}}}
     GitHubConnection:
@@ -592,6 +602,10 @@ components:
         ok: {type: boolean}
         code: {type: string}
         files: {type: integer}
+        read: {type: boolean, description: 'angemeldet und den Basispfad gelesen (1.7.0); fehlt, solange der Host-Schlüssel unbestätigt ist'}
+        write: {type: boolean, description: 'Probedatei geschrieben und wieder gelöscht (1.7.0)'}
+        step: {type: string, enum: [login, read, write], description: 'Schritt, der fehlschlug (1.7.0)'}
+        failedFolder: {type: string, description: 'Ordner, in dem das Schreiben verweigert wurde, "" = Basispfad (1.7.0)'}
         offeredHostKey: {type: object, description: 'nur REST, nur solange unbestätigt', properties: {type: {type: string}, fingerprint: {type: string}}}
     ManifestEntry:
       type: object
