@@ -84,9 +84,10 @@ enum DeployPlanner {
     }
 
     /// An upload plan. `last` = what Todolino knows from its runs at this endpoint. Any file that differs from that knowledge is
-    /// a change made on the server and locks the plan; so is a differing file Todolino never wrote.
+    /// a change made on the server and locks the plan. A differing file Todolino never wrote is the old state when the server
+    /// says it is not newer than `since` (the commit date, card 2A06456E); a newer one or one without a date locks.
     static func upload(wanted: [String: (path: String, entry: DeployManifestEntry)], last: [String: DeployManifestState],
-                       states: [String: DeployServerFileState]) -> DeployPlanOutcome {
+                       states: [String: DeployServerFileState], modified: [String: Date] = [:], since: Date? = nil) -> DeployPlanOutcome {
         var out = DeployPlanOutcome()
         out.manifest = last
         for (serverPath, (path, entry)) in wanted.sorted(by: { $0.key < $1.key }) {
@@ -103,7 +104,13 @@ enum DeployPlanner {
             else if state.absent {
                 if known == nil { reason = "new" } else { out.blockers.append(DeployBlocker(path: path, serverPath: serverPath, reason: "server_deleted")) }
             } else if known == nil {
-                out.blockers.append(DeployBlocker(path: path, serverPath: serverPath, reason: "unknown_server_state"))
+                if let since, let changed = modified[serverPath] {
+                    if changed <= since { reason = "older" }
+                    else {
+                        out.blockers.append(DeployBlocker(path: path, serverPath: serverPath, reason: "server_newer",
+                                                          serverModified: ISO8601DateFormatter().string(from: changed)))
+                    }
+                } else { out.blockers.append(DeployBlocker(path: path, serverPath: serverPath, reason: "unknown_server_state")) }
             } else if known?.sha256 == state.sha256 { reason = "changed" }
             else { out.blockers.append(DeployBlocker(path: path, serverPath: serverPath, reason: "server_changed")) }
             out.items.append(DeployPlanItem(path: path, serverPath: serverPath, action: "upload", reason: reason,

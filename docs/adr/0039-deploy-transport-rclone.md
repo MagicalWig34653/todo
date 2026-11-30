@@ -126,6 +126,19 @@ Begründung:
 - Ein Nicht-Administrator erfährt an den beiden Codes, ob ein Name auf einen immer gesperrten oder auf einen internen Bereich
   zeigt (nicht, ob er in der Liste steht).
 
+## Nachtrag 30.11.2026: `/x` wie in PhpStorm, Ausschlüsse aus `.idea/deployment.xml` (Karte 2A06456E)
+
+- **Regel:** Ein Muster mit `/` und ohne `*` oder `?` trifft die Datei oder den Ordner dieses Namens samt Inhalt (`/_archiv` schließt
+  `_archiv/2019/alt.html` aus, `_archiv2/` und `src/_archiv/` nicht). Muster mit Platzhaltern und mit abschließendem `/` behalten ihre
+  Bedeutung. Grund: PhpStorm-Ausschlüsse sind Pfade, keine Globs; wer sie übernimmt, erwartet dasselbe Verhalten. Eine Datei, die
+  bisher genau so hieß, bleibt ausgeschlossen; neu ausgeschlossen werden nur Inhalte gleichnamiger Ordner (Vertrag 1.8.0).
+- **Übernahme:** `POST /v1/deploy-targets/{id}/phpstorm` liest die Datei (eingefügt oder aus GitHub) nur als Vorschau. Gelesen werden
+  `PublishConfigData` → `paths name=…` → `mapping deploy/local` und `excludedPath`. Basispfad ist der kürzeste Server-Pfad der
+  Zuordnungen; die übrigen Zuordnungen werden relativ dazu. Lokale Ausschlüsse werden `/<repo-pfad>`, entfernte über die Zuordnung zu
+  Repo-Pfaden; was keine Zuordnung abdeckt, steht in `skipped`. Zugangsdaten stehen nicht in dieser Datei und werden nie gelesen.
+- **Sicherheit:** DOCTYPE und Entitäten werden vor dem Parsen abgewiesen (kein XXE, keine Entitäten-Bombe), höchstens 1 MB, nur
+  Personen mit manage; der Zielserver wird nicht verbunden, GitHub nur gelesen.
+
 ## Verworfen
 
 - Nativ (Option 1): später möglich, wenn rclone stört (z. B. Prozesskosten bei sehr großen Bäumen). Die Swift-Seite kapselt den

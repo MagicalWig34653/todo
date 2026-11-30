@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Invented example (card 2A06456E): two servers, mappings, local and remote excludes. No customer data. -->
+<project version="4">
+  <component name="PublishConfigData" serverName="Beispiel Test" remoteFilesAllowedToDisappearOnAutoupload="false">
+    <serverData>
+      <paths name="Beispiel Prod">
+        <serverdata>
+          <mappings>
+            <mapping deploy="/www" local="$PROJECT_DIR$" web="/" />
+          </mappings>
+        </serverdata>
+      </paths>
+      <paths name="Beispiel Test">
+        <serverdata>
+          <mappings>
+            <mapping deploy="/test/htdocs" local="$PROJECT_DIR$/public" web="/" />
+            <mapping deploy="/test/htdocs/assets" local="$PROJECT_DIR$/build/assets" web="/assets" />
+          </mappings>
+          <excludedPaths>
+            <excludedPath local="true" path="$PROJECT_DIR$/public/_archiv" />
+            <excludedPath local="true" path="$PROJECT_DIR$/public/robots.txt" />
+            <excludedPath local="true" path="$PROJECT_DIR$/server" />
+            <excludedPath path="/test/htdocs/uploads" />
+            <excludedPath path="/anderswo/log" />
+          </excludedPaths>
+        </serverdata>
+      </paths>
+    </serverData>
+  </component>
+</project>

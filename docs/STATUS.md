@@ -1,5 +1,24 @@
 # Status
 
+## Nachtrag 30.11.2026 (spät): Ausschlüsse aus PhpStorm, `/x` trifft Ordner, Erstupload ohne unnötige Sperren (Karte `2A06456E`, Teil 2 von `682BB5C2`, Erwartung f-9ad78e5c; kein Deploy)
+
+- **`/x` (ADR 0039 Nachtrag):** Ein verankertes Muster ohne `*`, `?` und ohne abschließendes `/` trifft die Datei oder den Ordner `x` samt Inhalt, wie ein Ausschluss in PhpStorm.
+- **Aus PhpStorm übernehmen (Vertrag 1.8.0):** `POST /v1/deploy-targets/{id}/phpstorm` liest `.idea/deployment.xml` als eingefügten Text, als Datei oder aus dem GitHub-Repository des Projekts. Die Antwort ist nur eine Vorschau: Server-Einträge, Ausschlüsse (lokal als `/pfad`, entfernte über die Zuordnung), Zuordnungen, Basispfad, Übersprungenes und, aus dem Repo, „N Dateien würden nicht mehr hochgeladen“. Gelesen werden nur Pfade. DOCTYPE und Entitäten werden abgelehnt (XXE), die Grenze liegt bei 1 MB, nötig ist das Recht manage. Das Ziel ändert sich erst beim Speichern des Formulars. In der PWA steht der Knopf „Aus PhpStorm übernehmen“ im Zielformular. In Swift lassen sich die Ausschlüsse ansehen und bearbeiten (Apple `82b1837`); das Übernehmen aus PhpStorm gibt es dort nur in der Web-App.
+- **Erstupload (Entscheidung 4FCDD4B9):** Ein Plan aus GitHub vergleicht eine unbekannte, abweichende Serverdatei über ihr Änderungsdatum (rclone `lsjson` mit ModTime) mit dem Commit-Datum (`committer.date`).
+  - Nicht neuer: alter Stand, Grund `older`, keine Sperre.
+  - Neuer: Sperre `server_newer` mit Datum. In der PWA hebt ein Klick „Ist mein alter Stand, überschreiben“ sie auf.
+  - Ohne Datum oder bei Dateien vom Aufrufer gilt wie bisher `unknown_server_state`.
+  - Was Todolino selbst geschrieben hat, misst weiter am eigenen Wissen.
+- **Prüfungen:**
+  - Backend: DeployTargetTests 100/100, DeployFirstUploadTests 4/4.
+  - PWA: vitest 931/931, svelte-check 0.
+  - Playwright `deploy-targets` gegen echten SFTP und den GitHub-Ersatz: 8/8 (`pwa-e2e-erstupload.log`). Zwei Läufe davor scheiterten unter Maschinenlast an Wartezeiten: einmal beim Vergleich per Branch, einmal bei der Passkey-Anmeldung. Die Wartezeit der Anmeldung steht jetzt bei 15 s statt 5 s.
+  - Datum der Sperre mit vierstelligem Jahr (vorher „01.01.99“, wie 1999 lesbar).
+  - Swift: TodoCore 593/593, UI DeployCompareUITests 8/8 hell und dunkel.
+  - Bilder im Orchestrator unter `runtime/nachweise/todolino-2a06456e/` angesehen.
+- **Lehre (Testlücken):** Die Testserver kannten kein Änderungsdatum. Das Transport-Double lieferte keines, rclone lief mit `--no-modtime`, und der GitHub-Ersatz gab kein Commit-Datum zurück. Ein „Erstupload nach PhpStorm“ ließ sich deshalb nur als pauschale Sperre testen. Jetzt liefern Double, rclone und beide GitHub-Ersatze Datumsangaben, und der E2E legt die Serverdateien mit `touch -d` alt bzw. neu an.
+- **Weiter:** Teil 3 (EABB035C): Upload-Knopf, Sync-Ansicht mit Aktion je Datei (hochladen, löschen, überspringen) und Diff in PWA und Swift. Backend und Vertrag 1.9.0 sind lokal fertig (diff, only, deletes, serverModified).
+
 ## Nachtrag 30.11.2026 (Abend): Fehlendes Schreibrecht ist kein Anmeldefehler (Karte `A6B8A6E0`, Teil 1 von `682BB5C2`, Erwartung f-9ad78e5c; kein Deploy)
 
 - **Anlass:** Plan 2D45B9DE auf „WH26 Test“ endete mit `deploy_auth_failed` und leerem `written`, obwohl Verbindungstest, Abgleich und Plan mit denselben Zugangsdaten gingen. Ursache: rclone meldet „Permission denied“ beim Anlegen/Umbenennen, `classify` machte daraus pauschal `deploy_auth_failed`; der Verbindungstest las nur.

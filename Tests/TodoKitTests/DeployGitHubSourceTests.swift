@@ -297,6 +297,38 @@ extension DeployTargetTests {
         }
     }
 
+    /// Card 2A06456E: the first upload over a server PhpStorm filled. A differing file older than the commit is the old state and
+    /// goes up without a lock; one changed after the commit locks with its date, and one click overwrites it.
+    func testFirstUploadFromGitHubLocksOnlyWhatTheServerChangedAfterTheCommit() async throws {
+        let repo: [String: FakeGitHub.File] = ["index.php": .init("<?php echo 'neu';\n"), "kontakt.php": .init("<?php echo 'neu';\n")]
+        try await sourceFixture(repo) { f, github, id in
+            let committed = github.date(github.head("main"))
+            f.transport.files = ["index.php": Data("<?php echo 'alt';\n".utf8), "kontakt.php": Data("<?php echo 'auf dem Server';\n".utf8)]
+            // Without dates from the server every unknown differing file locks as before.
+            let undated = try await post(f, "/v1/deploy-targets/\(id)/plans", [:])
+            XCTAssertEqual(((undated.body["plan"] as? Obj)?["blockers"] as? [Obj])?.compactMap { $0["reason"] as? String },
+                           ["unknown_server_state", "unknown_server_state"], undated.text)
+
+            f.transport.modified = ["index.php": committed.addingTimeInterval(-86_400), "kontakt.php": committed.addingTimeInterval(120)]
+            let r = try await post(f, "/v1/deploy-targets/\(id)/plans", [:])
+            let plan = try XCTUnwrap(r.body["plan"] as? Obj, r.text)
+            let reasons = Dictionary(uniqueKeysWithValues: (plan["files"] as? [Obj] ?? []).map { ($0["serverPath"] as? String ?? "?", $0["reason"] as? String ?? "?") })
+            XCTAssertEqual(reasons, ["index.php": "older", "kontakt.php": "drift"], r.text)
+            let blockers = plan["blockers"] as? [Obj] ?? []
+            XCTAssertEqual(blockers.map { $0["serverPath"] as? String }, ["kontakt.php"], r.text)
+            XCTAssertEqual(blockers.first?["reason"] as? String, "server_newer", r.text)
+            XCTAssertEqual(blockers.first?["serverModified"] as? String, ISO8601DateFormatter().string(from: committed.addingTimeInterval(120)), r.text)
+
+            // "Ist mein alter Stand, überschreiben": the same override as for any change on the server.
+            let planID = try XCTUnwrap(plan["id"] as? String)
+            _ = try await post(f, "/v1/deploy-plans/\(planID)/request", [:])
+            let done = try await post(f, "/v1/deploy-plans/\(planID)/approve", ["overrideDrift": true])
+            XCTAssertEqual(done.body["state"] as? String, "succeeded", done.text)
+            XCTAssertEqual(f.transport.files["kontakt.php"], Data("<?php echo 'neu';\n".utf8))
+
+        }
+    }
+
     func testUploadPlanFromGitHubChecksTheLimitsBeforeFetching() async throws {
         let big = FakeGitHub.File(data: Data(repeating: 0x61, count: 9 * 1024 * 1024))
         try await sourceFixture(["gross.bin": big, "klein.txt": .init("k\n")]) { f, github, id in

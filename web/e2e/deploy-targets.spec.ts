@@ -1,7 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 // Deploy targets in the PWA, phase 1b (card 354ADE12, contracts/deploy.yaml): persons create, edit and delete targets, confirm the
 // SFTP host key and look at the read-only sync view (file tree with status). The compared state comes from GitHub (card A291CAB7),
@@ -32,7 +34,7 @@ test.beforeAll(async ({ browser }) => {
 	await page.getByLabel('Einrichtungs- oder Einladungscode').fill(BOOTSTRAP_TOKEN);
 	await page.getByLabel('Anzeigename').fill('Deploy Tester');
 	await page.getByRole('button', { name: 'Passkey erstellen' }).click();
-	await expect(page.getByTestId('account-menu')).toBeVisible();
+	await expect(page.getByTestId('account-menu')).toBeVisible({ timeout: 15_000 });
 });
 test.afterAll(async () => {
 	await page?.context().close();
@@ -59,6 +61,17 @@ const rows = () => dialog().getByTestId('deploy-target');
 async function noOverflow(label: string) {
 	const w = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, inner: window.innerWidth }));
 	expect(w.doc, `${label}: page overflows horizontally`).toBeLessThanOrEqual(w.inner);
+}
+
+/** For a picture of a state that a reload would lose: the theme as `theme`, applied to the open page at once. */
+async function liveTheme(mode: 'dark' | 'light') {
+	await theme(mode);
+	// The emulated media change reaches the app's theme a moment later and re-applies its stored mode; set the class after that.
+	await page.waitForTimeout(400);
+	await page.evaluate((m) => document.documentElement.classList.toggle('dark', m === 'dark'), mode);
+	await page.waitForTimeout(400);
+	if (mode === 'dark') await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+	else await expect(page.locator('html')).not.toHaveClass(/\bdark\b/);
 }
 
 async function theme(mode: 'dark' | 'light') {
@@ -155,6 +168,87 @@ test('creates, edits and deletes targets; FTP is marked unencrypted; credentials
 	await page.setViewportSize({ width: 320, height: 700 });
 	await noOverflow('targets at 320 px');
 	await page.setViewportSize({ width: 1280, height: 860 });
+});
+
+test('takes excludes, mappings and the base path over from a PhpStorm deployment.xml (file or pasted, invented example, card 2A06456E)', async () => {
+	const fixture = resolve(dirname(fileURLToPath(import.meta.url)), 'fixtures/phpstorm-deployment.xml');
+	const p = await createProject('PhpStorm Beispiel');
+	const made = await page.request.post(`/v1/projects/${p.id}/deploy-targets`, {
+		...json,
+		data: { name: 'Beispiel Test', stage: 'test', protocol: 'sftp', host: '203.0.113.20', basePath: 'alt', username: 'deploy', password: 'beispiel-Pass-901', rules: { excludes: ['*.log'] } }
+	});
+	expect(made.status(), await made.text()).toBe(201);
+	const targetID = ((await made.json()) as { id: string }).id;
+	await openTargets('PhpStorm Beispiel');
+	await rows().first().getByTestId('deploy-edit').click();
+	await form().getByTestId('deploy-phpstorm-open').click();
+	const panel = form().getByTestId('deploy-phpstorm');
+	await expect(panel).toContainText('Passwörter stehen nicht darin');
+
+	// Something else than a deployment.xml: a readable error, the form keeps its values.
+	await panel.getByLabel('Inhalt von deployment.xml').fill('kein xml');
+	await panel.getByTestId('deploy-phpstorm-preview').click();
+	await expect(panel.getByTestId('deploy-phpstorm-error')).toHaveText('Das ist keine deployment.xml von PhpStorm (oder sie enthält keine Server).');
+
+	// The file from disk: PhpStorm's default server is chosen, the preview names what changes before anything is taken over.
+	await panel.getByLabel('deployment.xml wählen').setInputFiles(fixture);
+	const server = panel.getByLabel('Server in PhpStorm');
+	await expect(server).toHaveValue('Beispiel Test');
+	await expect(panel.getByTestId('deploy-phpstorm-added')).toHaveText(['/public/_archiv', '/public/robots.txt', '/server', '/public/uploads']);
+	await expect(panel.getByTestId('deploy-phpstorm-mapping')).toHaveText(['public → Basispfad', 'build/assets → assets']);
+	await expect(panel.getByTestId('deploy-phpstorm-skipped')).toContainText('/anderswo/log');
+	await expect(panel.getByLabel('Basispfad übernehmen: test/htdocs')).not.toBeChecked();
+	await server.selectOption('Beispiel Prod');
+	await expect(panel.getByLabel('Basispfad übernehmen: www')).toBeVisible();
+	await expect(panel.getByTestId('deploy-phpstorm-none')).toHaveText('Keine neuen Ausschlüsse.');
+	await server.selectOption('Beispiel Test');
+	await expect(panel.getByTestId('deploy-phpstorm-added')).toHaveCount(4);
+	if (SHOTS) {
+		mkdirSync(SHOTS, { recursive: true });
+		for (const mode of ['light', 'dark'] as const) {
+			await liveTheme(mode);
+			await panel.scrollIntoViewIfNeeded();
+			await page.screenshot({ path: `${SHOTS}/phpstorm-vorschau-${mode === 'light' ? 'hell' : 'dunkel'}.png`, fullPage: true });
+		}
+		await liveTheme('light');
+	}
+	await panel.getByLabel('Basispfad übernehmen: test/htdocs').check();
+	await panel.getByTestId('deploy-phpstorm-apply').click();
+	await expect(form().getByTestId('deploy-phpstorm')).toHaveCount(0);
+	await expect(form().getByTestId('deploy-phpstorm-done')).toHaveText('Aus PhpStorm übernommen. Speichern, damit es gilt.');
+	await expect(form().getByLabel('Basispfad')).toHaveValue('test/htdocs');
+	await expect(form().getByLabel('Ausschlüsse', { exact: true })).toHaveValue('*.log\n/public/_archiv\n/public/robots.txt\n/server\n/public/uploads');
+	await expect(form().getByLabel('Zuordnung Repo → Server')).toHaveValue('public -> \nbuild/assets -> assets');
+	// Only the preview so far: the target is unchanged until the person saves.
+	const before = (await (await page.request.get(`/v1/deploy-targets/${targetID}`)).json()) as { basePath: string; rules: { excludes: string[] } };
+	expect(before.basePath).toBe('alt');
+	expect(before.rules.excludes).toEqual(['*.log']);
+	await form().getByTestId('deploy-save').click();
+	await expect(dialog().getByTestId('deploy-status')).toHaveText('Ziel gespeichert.');
+	const saved = (await (await page.request.get(`/v1/deploy-targets/${targetID}`)).json()) as { basePath: string; rules: { excludes: string[]; mappings: unknown[] } };
+	expect(saved.basePath).toBe('test/htdocs');
+	expect(saved.rules.excludes).toEqual(['*.log', '/public/_archiv', '/public/robots.txt', '/server', '/public/uploads']);
+	expect(saved.rules.mappings).toEqual([{ local: 'public', remote: '' }, { local: 'build/assets', remote: 'assets' }]);
+	expect(await page.content()).not.toContain('beispiel-Pass-901');
+
+	// Pasted text works the same; on a phone the panel stays within the screen.
+	await rows().first().getByTestId('deploy-edit').click();
+	await form().getByTestId('deploy-phpstorm-open').click();
+	await form().getByTestId('deploy-phpstorm').getByLabel('Inhalt von deployment.xml').fill(readFileSync(fixture, 'utf8'));
+	await form().getByTestId('deploy-phpstorm').getByTestId('deploy-phpstorm-preview').click();
+	await expect(form().getByTestId('deploy-phpstorm-none')).toHaveText('Keine neuen Ausschlüsse.');
+	await page.setViewportSize({ width: 320, height: 700 });
+	await noOverflow('PhpStorm preview at 320 px');
+	if (SHOTS) {
+		for (const mode of ['light', 'dark'] as const) {
+			await liveTheme(mode);
+			await form().getByTestId('deploy-phpstorm').scrollIntoViewIfNeeded();
+			await page.screenshot({ path: `${SHOTS}/phpstorm-mobil-${mode === 'light' ? 'hell' : 'dunkel'}.png` });
+		}
+		await liveTheme('light');
+	}
+	await page.setViewportSize({ width: 1280, height: 860 });
+	await form().getByRole('button', { name: 'Abbrechen' }).first().click();
 });
 
 test('host key confirmation and the read-only sync view (server answers simulated)', async () => {
@@ -431,6 +525,33 @@ async function openPlans(project: string) {
 	await expect(plans()).toBeVisible();
 }
 
+test('real GitHub stand-in: PhpStorm settings from the repository name the files that would no longer be uploaded (card 2A06456E)', async () => {
+	test.skip(!SFTP_PORT || !GITHUB, 'needs scripts/deploy-pwa-e2e.sh (GitHub stand-in with .idea/deployment.xml in the seed repository)');
+	await openTargets('Kubus Echt');
+	await rows().first().getByTestId('deploy-edit').click();
+	await form().getByTestId('deploy-phpstorm-open').click();
+	const panel = form().getByTestId('deploy-phpstorm');
+	await panel.getByTestId('deploy-phpstorm-repository').click();
+	await expect(panel.getByLabel('Server in PhpStorm')).toHaveValue('E2E Test', { timeout: 30_000 });
+	await expect(panel.getByTestId('deploy-phpstorm-source')).toHaveText(/^Gelesen aus alice\/site, Branch main, Commit [0-9a-f]{7}$/);
+	await expect(panel.getByTestId('deploy-phpstorm-added')).toHaveText(['/vendor', '/kontakt.php']);
+	// Before/after: what the current rules upload and the new ones would not.
+	await expect(panel.getByTestId('deploy-phpstorm-newly')).toContainText('3001 Dateien würden nicht mehr hochgeladen');
+	await expect(panel.getByTestId('deploy-phpstorm-newly-path').first()).toHaveText('kontakt.php');
+	if (SHOTS) {
+		mkdirSync(SHOTS, { recursive: true });
+		for (const mode of ['light', 'dark'] as const) {
+			await liveTheme(mode);
+			await panel.scrollIntoViewIfNeeded();
+			await page.screenshot({ path: `${SHOTS}/phpstorm-repository-${mode === 'light' ? 'hell' : 'dunkel'}.png`, fullPage: true });
+		}
+		await liveTheme('light');
+	}
+	// Nothing taken over, nothing saved: the later tests keep the target as it was.
+	await panel.getByTestId('deploy-phpstorm-close').click();
+	await form().getByRole('button', { name: 'Abbrechen' }).click();
+});
+
 test('real SFTP server: a person sees the request, overrides the lock, uploads, rejects and takes it back', async () => {
 	test.skip(!SFTP_PORT, 'needs scripts/deploy-pwa-e2e.sh (real SFTP container, DEPLOY_ALLOW_PRIVATE_HOSTS=1)');
 	test.setTimeout(240_000);
@@ -559,6 +680,68 @@ test('real SFTP server without write permission: test and run name the step and 
 	await expect(planCard(id).getByTestId('deploy-plan-rollback')).toHaveCount(0);
 	expect(execFileSync('docker', ['exec', 'todo-deploy-test-sftp', 'sh', '-c', 'test -e /home/lesen/site/css/neu.css && echo DA || echo FEHLT']).toString()).toBe('FEHLT\n');
 	if (SHOTS) await shotPlans('schreibrecht-lauf', 'Nur Lesen', id);
+});
+
+test('real SFTP server and GitHub: a first upload over files PhpStorm put there locks only what changed after the commit (card 2A06456E)', async () => {
+	test.skip(!SFTP_PORT || !GITHUB, 'needs scripts/deploy-pwa-e2e.sh (real SFTP container and GitHub stand-in)');
+	test.setTimeout(240_000);
+	await page.setViewportSize({ width: 1280, height: 860 });
+	// The server as PhpStorm left it in its own folder: an old index.php (before the commit), an about.php changed later.
+	const sh = (script: string) => execFileSync('docker', ['exec', 'todo-deploy-test-sftp', 'sh', '-c', script]).toString();
+	sh(
+		[
+			'rm -rf /home/deploy/erst',
+			'mkdir -p /home/deploy/erst',
+			"printf 'alt aus PhpStorm\\n' > /home/deploy/erst/index.php",
+			"touch -d '2020-01-02 03:04:05' /home/deploy/erst/index.php",
+			"printf 'auf dem Server geaendert\\n' > /home/deploy/erst/about.php",
+			"touch -d '2099-01-01 00:00:00' /home/deploy/erst/about.php",
+			'chown -R "$(stat -c %u:%g /home/deploy/site)" /home/deploy/erst'
+		].join(' && ')
+	);
+	const project = await createProject('Erstupload');
+	await mapRepository(project.id, 'alice', 'alice/site');
+	await openTargets('Erstupload');
+	await dialog().getByTestId('deploy-add').click();
+	await form().getByLabel('Name', { exact: true }).fill('Erst Test');
+	await form().getByLabel('Host').fill('127.0.0.1');
+	await form().getByLabel('Port').fill(String(SFTP_PORT));
+	await form().getByLabel('Basispfad').fill('erst');
+	await form().getByLabel('Benutzer').fill('deploy');
+	await form().getByLabel('Passwort', { exact: true }).fill('sftp-Geheim-41d9');
+	await form().getByTestId('deploy-save').click();
+	await expect(rows()).toHaveCount(1);
+	await rows().first().getByTestId('deploy-test').click();
+	const offer = dialog().getByTestId('deploy-hostkey-offer');
+	await expect(offer.getByTestId('deploy-fingerprint')).toHaveText(/^SHA256:/, { timeout: 30_000 });
+	await offer.getByTestId('deploy-hostkey-confirm').click();
+	await expect(rows().first().getByTestId('deploy-hostkey')).toHaveText('Host-Schlüssel bestätigt', { timeout: 30_000 });
+	const target = (await rows().first().getAttribute('data-target-id'))!;
+	const ruled = await page.request.patch(`/v1/deploy-targets/${target}`, { ...json, data: { rules: { excludes: ['/vendor', '/kontakt.php'] } } });
+	expect(ruled.ok(), await ruled.text()).toBeTruthy();
+
+	// The plan from the default branch: index.php is the old state and simply goes up; about.php is newer and locks.
+	const made = await page.request.post(`/v1/deploy-targets/${target}/plans`, { ...json, data: { note: 'Erster Upload aus Todolino' } });
+	const body = (await made.json()) as { ok: boolean; plan: { id: string } };
+	expect(body.ok, JSON.stringify(body)).toBe(true);
+	const id = body.plan.id;
+	expect((await page.request.post(`/v1/deploy-plans/${id}/request`, { ...json, data: {} })).ok()).toBe(true);
+	await openPlans('Erstupload');
+	const card = planCard(id);
+	await expect(card.getByTestId('deploy-plan-file').filter({ hasText: 'index.php' })).toContainText('ersetzt alten Stand');
+	await expect(card.getByTestId('deploy-plan-file').filter({ hasText: 'about.php' })).toContainText('überschreibt Server-Änderung');
+	await expect(card.getByTestId('deploy-plan-blocker')).toHaveCount(1);
+	await expect(card.getByTestId('deploy-plan-blocker')).toHaveText(/^about\.php: auf dem Server neuer als der Stand im Repo \(01\.01\.2099, \d{2}:00\)$/);
+	await expect(card.getByTestId('deploy-plan-locked')).toContainText('nach dem Stand im Repo geändert');
+	await expect(card.getByText('Ist mein alter Stand, überschreiben')).toBeVisible();
+	await expect(card.getByTestId('deploy-plan-approve')).toBeDisabled();
+	if (SHOTS) await shotPlans('erstupload', 'Erstupload', id);
+
+	await openPlans('Erstupload');
+	await planCard(id).getByTestId('deploy-plan-override').check();
+	await planCard(id).getByTestId('deploy-plan-approve').click();
+	await expect(planCard(id).getByTestId('deploy-plan-state')).toHaveText('ausgeführt', { timeout: 60_000 });
+	expect(sh('cat /home/deploy/erst/index.php /home/deploy/erst/about.php')).toBe('hi\nneu\n');
 });
 
 /** Light and dark, desktop and phone, scrolled to one plan; no horizontal overflow. */

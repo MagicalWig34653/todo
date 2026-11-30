@@ -36,7 +36,13 @@ import json, os, subprocess, sys
 scratch, origin, github, secret = sys.argv[1:5]
 bare, work = os.path.join(scratch, "site.git"), os.path.join(scratch, "site")
 files = {"index.php": "hi\n", "css/app.css": "a{}\nb{}\n", "about.php": "neu\n", "kontakt.php": "<?php echo 1;\n",
-         ".env": "SECRET=1\n", "node_modules/x/index.js": "x\n"}
+         ".env": "SECRET=1\n", "node_modules/x/index.js": "x\n",
+         # Invented PhpStorm settings (card 2A06456E); .idea/** is a default exclude, so the compare does not see it.
+         ".idea/deployment.xml": '<?xml version="1.0" encoding="UTF-8"?>\n<project version="4">\n  <component name="PublishConfigData" serverName="E2E Test">\n'
+             '    <serverData>\n      <paths name="E2E Test">\n        <serverdata>\n          <mappings>\n'
+             '            <mapping deploy="/site" local="$PROJECT_DIR$" web="/" />\n          </mappings>\n          <excludedPaths>\n'
+             '            <excludedPath local="true" path="$PROJECT_DIR$/vendor" />\n            <excludedPath local="true" path="$PROJECT_DIR$/kontakt.php" />\n'
+             '          </excludedPaths>\n        </serverdata>\n      </paths>\n    </serverData>\n  </component>\n</project>\n'}
 files.update({f"vendor/pkg-{i // 100}/src/File{i}.php": f"<?php // {i}\n" for i in range(3000)})
 def git(*args): subprocess.run(["git", "-C", work, "-c", "user.name=E2E", "-c", "user.email=e2e@example.invalid", "-c", "core.autocrlf=false", *args], check=True)
 def write(name, text):

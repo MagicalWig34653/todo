@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 30.11.2026 (spät): Ausschlüsse aus PhpStorm und Erstupload (Karte `2A06456E`, Teil 2 von `682BB5C2`)
+
+- Erledigt: `/x` trifft auch Ordner; Vorschau „Aus PhpStorm übernehmen“ aus Text, Datei oder Repo (PWA); Ausschlüsse in Swift bearbeiten; Erstupload sperrt nur, was der Server nach dem Commit geändert hat. Einzelheiten und Lehre in `docs/STATUS.md`.
+- Nächster Schritt: Teil 3 (EABB035C), Upload-Knopf und Sync-Ansicht nach PhpStorms „Diff Between“ (Aktion je Datei, Löschen auf dem Server, Diff mit LF/CRLF) in PWA und Swift. Danach Prod über FTPS mit Pflicht-Freigabe, dann Automatik, Review-Folge und Push (§8.4/8.5/8.9).
+
 ## Checkpoint 30.11.2026 (Abend): Schreibrecht im Deploy (Karte `A6B8A6E0`, Teil 1 von `682BB5C2`)
 
 - Erledigt: eigener Code `deploy_write_denied`/`deploy_read_denied`, Verbindungstest mit Schreibprobe, Schritt und Ordner im Fehler, kein Zurücknehmen ohne Geschriebenes; PWA und Swift-Texte (Einzelheiten und Lehre in `docs/STATUS.md`).

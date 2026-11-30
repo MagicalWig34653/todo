@@ -2,7 +2,7 @@
 	import { untrack } from 'svelte';
 	import { api } from '#lib/api.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
-	import { canApprove, deployErrorText, failureText, hasOpenRollback, isDecidable, isOpenPlan, planSource, sortPlans, stageLabel, type DeployPlan, type DeployTarget } from '#lib/deploy.js';
+	import { blockerText, canApprove, deployErrorText, isFirstUploadLock, failureText, hasOpenRollback, isDecidable, isOpenPlan, planSource, sortPlans, stageLabel, type DeployPlan, type DeployTarget } from '#lib/deploy.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
@@ -114,17 +114,17 @@
 					{#if plan.blocked && isOpenPlan(plan)}
 						<div class="bg-warning-soft flex min-w-0 flex-col gap-2 rounded-lg p-3" data-testid="deploy-plan-locked">
 							<p class="flex items-center gap-2 font-semibold"><Lock class="size-4 shrink-0" aria-hidden="true" />{t('deploy.plans.lockedTitle')}</p>
-							<p>{t('deploy.plans.lockedText')}</p>
+							<p>{t(isFirstUploadLock(plan.blockers) ? 'deploy.plans.lockedFirst' : 'deploy.plans.lockedText')}</p>
 							<ul class="flex flex-col gap-1">
 								{#each plan.blockers as b (b.serverPath)}
-									<li class="min-w-0 text-xs [overflow-wrap:anywhere]" data-testid="deploy-plan-blocker"><span class="font-mono">{b.serverPath}</span>: {t(`deploy.plans.block.${b.reason}` as MessageKey)}</li>
+									<li class="min-w-0 text-xs [overflow-wrap:anywhere]" data-testid="deploy-plan-blocker"><span class="font-mono">{b.serverPath}</span>: {blockerText(b)}</li>
 								{/each}
 							</ul>
 							{#if !plan.overridable}
 								<p class="font-medium">{t('deploy.plans.hardLocked')}</p>
 							{:else if canManage}
 								<label class="flex min-h-9 cursor-pointer items-center gap-2 font-medium">
-									<Checkbox bind:checked={() => override[plan.id] ?? false, (v) => (override = { ...override, [plan.id]: v === true })} data-testid="deploy-plan-override" class="border-foreground/50" />{t('deploy.plans.override')}
+									<Checkbox bind:checked={() => override[plan.id] ?? false, (v) => (override = { ...override, [plan.id]: v === true })} data-testid="deploy-plan-override" class="border-foreground/50" />{t(isFirstUploadLock(plan.blockers) ? 'deploy.plans.overrideFirst' : 'deploy.plans.override')}
 								</label>
 							{/if}
 						</div>

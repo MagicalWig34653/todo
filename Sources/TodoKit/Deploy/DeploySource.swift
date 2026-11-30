@@ -50,6 +50,8 @@ struct DeployGitSource: Sendable {
     let info: DeploySourceDTO
     let files: [String: DeployManifestEntry]
     let client: GitHubRepoClient
+    /// Committer date of the commit: a first upload takes older server files for the old state (card 2A06456E).
+    var committedAt: Date? = nil
 }
 
 /// Branch names as git allows them; checked before they go into a URL.
@@ -226,10 +228,11 @@ extension DeployService {
         let route = try githubRoute(try await githubRoutes(t.projectID, config: config), wanted: repository)
         let (client, remote) = try await githubOpen(route, config: config, projectID: t.projectID, readOnly: true)
         let resolved = try await Self.resolve(ref ?? remote.defaultBranch, defaultBranch: remote.defaultBranch, client: client)
-        let files = try await client.files(ofTree: try await client.tree(ofCommit: resolved.commit))
+        let commit = try await client.read(commit: resolved.commit)
+        let files = try await client.files(ofTree: commit.tree)
         return DeployGitSource(info: DeploySourceDTO(repository: route.repository, ref: resolved.ref, commit: resolved.commit,
                                                      defaultBranch: remote.defaultBranch, onDefaultBranch: resolved.onDefaultBranch),
-                               files: files, client: client)
+                               files: files, client: client, committedAt: commit.date)
     }
 
     /// For the choice in the clients: the repositories of the target's project and the branches of one of them.

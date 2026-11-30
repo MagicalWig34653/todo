@@ -183,19 +183,35 @@ struct RcloneDeployTransport: DeployTransport {
         return best
     }
 
-    private struct Entry: Decodable { let Path: String; let Size: Int; let IsDir: Bool }
+    private struct Entry: Decodable { let Path: String; let Size: Int; let IsDir: Bool; let ModTime: String? }
+
+    /// Files of an `lsjson` answer, with the modification time when rclone could read one (RFC 3339; fractions are dropped).
+    /// nil = no listing at all.
+    static func remoteFiles(_ json: Data) -> [DeployRemoteFile]? {
+        guard let entries = try? JSONDecoder().decode([Entry].self, from: json) else { return nil }
+        let iso = ISO8601DateFormatter()
+        func date(_ text: String?) -> Date? {
+            guard var text else { return nil }
+            if let dot = text.firstIndex(of: ".") {
+                let end = text[dot...].firstIndex { !"0123456789.".contains($0) } ?? text.endIndex
+                text.removeSubrange(dot..<end)
+            }
+            return iso.date(from: text)
+        }
+        return entries.filter { !$0.IsDir && $0.Size >= 0 && DeployPath.isSafeRelative($0.Path, allowEmpty: false) }
+            .map { DeployRemoteFile(path: $0.Path, size: $0.Size, modified: date($0.ModTime)) }
+    }
 
     func list(_ c: DeployConnection) async throws -> [DeployRemoteFile] {
         let rclone = try rclone()
         let dir = try makeRunDirectory()
         defer { try? FileManager.default.removeItem(at: dir) }
         let args = try await configure(c, rclone: rclone, dir: dir)
-        let out = try await Self.run(rclone, args + ["lsjson", "-R", "--files-only", "--no-mimetype", "--no-modtime", Self.directoryRemote], dir: dir,
+        let out = try await Self.run(rclone, args + ["lsjson", "-R", "--files-only", "--no-mimetype", Self.directoryRemote], dir: dir,
                                      timeout: timeout, remoteDirectory: Self.directory(c))
         guard out.status == 0 else { throw DeployTransportError(code: Self.classify(out.stderr)) }
-        guard let entries = try? JSONDecoder().decode([Entry].self, from: out.stdout) else { throw DeployTransportError(code: "deploy_failed") }
-        return entries.filter { !$0.IsDir && $0.Size >= 0 && DeployPath.isSafeRelative($0.Path, allowEmpty: false) }
-            .map { DeployRemoteFile(path: $0.Path, size: $0.Size) }
+        guard let files = Self.remoteFiles(out.stdout) else { throw DeployTransportError(code: "deploy_failed") }
+        return files
     }
 
     // MARK: FTP symlinks (ADR 0041)

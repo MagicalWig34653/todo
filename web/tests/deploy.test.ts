@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError, api } from '../src/lib/api.js';
-import { buildTree, compareChoice, deployErrorText, failureText, testRights, emptyForm, endpointLabel, formOf, planSource, sourceText, summaryOf, writeBody, canApprove, hasOpenRollback, isOpenPlan, sortPlans, type DeployPlan, type DeployTarget } from '../src/lib/deploy.js';
+import { applyPhpStorm, phpStormAdded, blockerText, isFirstUploadLock, buildTree, compareChoice, deployErrorText, failureText, testRights, emptyForm, endpointLabel, formOf, planSource, sourceText, summaryOf, writeBody, canApprove, hasOpenRollback, isOpenPlan, sortPlans, type DeployPlan, type DeployTarget } from '../src/lib/deploy.js';
 
 const target: DeployTarget = {
 	id: 't1',
@@ -255,5 +255,76 @@ describe('rights on the server (card A6B8A6E0)', () => {
 		expect(testRights({ ok: false, code: 'deploy_write_denied', read: true, write: false })).toBe('Lesen: geht · Schreiben: geht nicht');
 		expect(testRights({ ok: true, read: true, write: true })).toBe('Lesen: geht · Schreiben: geht');
 		expect(testRights({ ok: false, code: 'deploy_host_key_unconfirmed' })).toBeUndefined();
+	});
+});
+
+describe('take over from PhpStorm (card 2A06456E)', () => {
+	const result = {
+		ok: true,
+		servers: ['Beispiel Prod', 'Beispiel Test'],
+		server: 'Beispiel Test',
+		basePath: 'test/htdocs',
+		skipped: ['/anderswo/log'],
+		rules: {
+			includes: [],
+			excludes: ['cache/**', '/public/_archiv', '/server'],
+			mappings: [
+				{ local: 'public', remote: '' },
+				{ local: 'build/assets', remote: 'assets' }
+			],
+			defaultExcludes: true
+		}
+	};
+
+	it('names only the excludes that PhpStorm adds to the stored ones', () => {
+		expect(phpStormAdded(target, result)).toEqual(['/public/_archiv', '/server']);
+		expect(phpStormAdded(target, { ok: false, code: 'deploy_phpstorm_invalid' })).toEqual([]);
+	});
+
+	it('adds them to the form, replaces the mappings and takes the base path only when asked', () => {
+		const form = { ...formOf(target), excludes: 'cache/**\n*.bak\n/server' };
+		const kept = applyPhpStorm(form, target, result, false);
+		expect(kept.excludes).toBe('cache/**\n*.bak\n/server\n/public/_archiv');
+		expect(kept.mappings).toBe('public -> \nbuild/assets -> assets');
+		expect(kept.basePath).toBe('site');
+		expect(applyPhpStorm(form, target, result, true).basePath).toBe('test/htdocs');
+		// The form stays valid: the mappings parse, nothing else changed.
+		expect(writeBody(kept, target)).toEqual({
+			body: { rules: { includes: [], excludes: ['cache/**', '*.bak', '/server', '/public/_archiv'], mappings: result.rules.mappings, defaultExcludes: true } }
+		});
+	});
+
+	it('sends the pasted file or asks for the repository, and has texts for every reason', async () => {
+		const calls: { url: string; body: unknown }[] = [];
+		vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
+			calls.push({ url: String(url), body: init.body ? JSON.parse(String(init.body)) : undefined });
+			return new Response(JSON.stringify(result), { status: 200, headers: { 'Content-Type': 'application/json' } });
+		});
+		await api.importPhpStorm('t 1', { xml: '<project/>' });
+		await api.importPhpStorm('t 1', { fromRepository: true, server: 'Beispiel Prod' });
+		vi.unstubAllGlobals();
+		expect(calls.map((c) => c.url.replace(/^.*\/v1/, ''))).toEqual(['/deploy-targets/t%201/phpstorm', '/deploy-targets/t%201/phpstorm']);
+		expect(calls[1].body).toEqual({ fromRepository: true, server: 'Beispiel Prod' });
+		for (const code of ['deploy_phpstorm_invalid', 'deploy_phpstorm_missing', 'deploy_phpstorm_server_missing']) {
+			expect(deployErrorText(code)).not.toBe(deployErrorText('deploy_failed'));
+		}
+	});
+});
+
+describe('first upload over a server PhpStorm filled (card 2A06456E)', () => {
+	const newer = { path: 'kontakt.php', serverPath: 'kontakt.php', reason: 'server_newer', overridable: true, serverModified: '2026-11-30T09:15:00Z' };
+	const unknown = { path: 'a.php', serverPath: 'a.php', reason: 'unknown_server_state', overridable: true };
+	const changed = { path: 'b.php', serverPath: 'b.php', reason: 'server_changed', overridable: true };
+
+	it('names when the server file changed', () => {
+		expect(blockerText(newer)).toMatch(/^auf dem Server neuer als der Stand im Repo \(30\.11\.2026, \d{2}:15\)$/);
+		expect(blockerText({ ...newer, serverModified: undefined })).toBe('auf dem Server neuer als der Stand im Repo');
+		expect(blockerText(changed)).toBe('auf dem Server geändert');
+	});
+
+	it('offers "Ist mein alter Stand" only when Todolino never wrote the locked files', () => {
+		expect(isFirstUploadLock([newer, unknown])).toBe(true);
+		expect(isFirstUploadLock([newer, changed])).toBe(false);
+		expect(isFirstUploadLock([])).toBe(false);
 	});
 });
