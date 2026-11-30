@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 30.11.2026: Bild-Anhänge zoomen und in Fotos sichern (Karte `54B1B960`)
+
+- Abgeschlossen: Apple-Repository `f4e350f` (App `15145b1`), TestFlight 0.1.1 (34) iOS intern. Belege in `docs/STATUS.md` und im Apple-Status.
+- Nächster Schritt: Gerätetest durch Lino („Was testen“ 1–8).
+
 ## Checkpoint 30.11.2026: Deploy-Abgleich gegen GitHub (Karte `A291CAB7`)
 
 - Abgeschlossen: PR #2 auf `main` (`d01730c`), CI, E2E und Brain-Validierung grün; Swift-App im Apple-Repository (`3adde7a`), TestFlight 0.1.1 (33) iOS und macOS. Belege in `docs/STATUS.md`.

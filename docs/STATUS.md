@@ -1,5 +1,12 @@
 # Status
 
+## Nachtrag 30.11.2026: Bild-Anhänge am iPhone zoomen und in Fotos sichern (Karte `54B1B960`, Erwartung f-80ef534f; nur Apple-Repository, kein Server-Code, kein Deploy)
+
+- **Neu (iOS/iPadOS):** Bild-Anhänge öffnen in einer eigenen Ansicht: Aufziehen, Doppeltipp, Verschieben, Zurücksetzen; „In Fotos sichern“ mit Berechtigung nur zum Hinzufügen; gesichert/kein Zugriff/fehlgeschlagen/abgebrochen sichtbar, jede Anzeige verschwindet. PDF wie bisher. Anlass: TestFlight-Rückmeldung 29.11.
+- **Swift-App:** Apple-Repository `5ac83c4` (App-Code `15145b1`), TestFlight 0.1.1 (34) nur iOS (VALID, Gruppe intern, nichts extern eingereicht). Danach Test-Fix `cc2e1b8`, Doku `f4e350f`.
+- **Prüfungen:** TodoCore 585 Tests, 0 Fehler; AttachmentViewerUITests 12/12 gegen echtes lokales Backend, hell/dunkel angesehen; volle iPhone-UI-Suite 137 Tests, 81 bestanden, 55 übersprungen, 1 rot (`RecurrenceUITests`, Ursache im Test: blindes Wischen am LazyVGrid nach Schriftwechsel; per A/B App-Layout gleich; Test robust gemacht, 3×3 grün). Einzelheiten im Apple-Status.
+- **Grenzen:** kein Gerätetest, kein iPad-Lauf; Mac unverändert.
+
 ## Nachtrag 30.11.2026: Deploy-Abgleich gegen GitHub (Karte `A291CAB7`, Erwartung f-bb96927e; kein Deploy)
 
 - **Neu:** Ohne `files` liest der Server das Repository selbst über die GitHub-App (nur Lesen): Abgleich, Holen, Pull Request und Upload-Plan, Branch oder Commit, Vorgabe Standard-Branch; der geprüfte Commit ist die Basis. PWA und Swift-App ohne Ordnerwahl; REST und MCP behalten `files` als Ausweichweg. Feste Fehlercodes mit Text (App nicht eingerichtet, Repository nicht zugeordnet, Branch fehlt). Regeln und Begründung: ADR 0041/0042, Nachtrag 29./30.11. Verträge `deploy.yaml` 1.6.0, `oauth-mcp.yaml` 1.23.0, Handbuch 1.62.0; keine Migration.
