@@ -1,40 +1,61 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { api } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
 	import {
 		OPEN_FOLDER_LIMIT,
+		SYNC_KINDS,
 		SYNC_STATUSES,
 		buildTree,
+		chosenAction,
 		compareChoice,
 		countKey,
 		deployErrorText,
+		endpointLabel,
+		folderChoice,
+		nextSyncAction,
 		sourceText,
 		statusKey,
 		summaryOf,
+		syncActions,
+		syncSelection,
+		syncVisible,
 		type DeployCompareResult,
 		type DeployGitHubInfo,
+		type DeployPullRequestResult,
 		type DeployTarget,
+		type SyncAction,
+		type SyncKind,
 		type SyncStatus,
-		type TreeDir
+		type TreeDir,
+		type TreeFile
 	} from '#lib/deploy.js';
 	import { Button } from '#lib/components/ui/button/index.js';
-	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
 	import { Select } from '#lib/components/ui/select/index.js';
+	import DeployDiffPanel from './DeployDiffPanel.svelte';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+	import ArrowRight from '@lucide/svelte/icons/arrow-right';
 	import Eye from '@lucide/svelte/icons/eye';
-	import FileIcon from '@lucide/svelte/icons/file';
+	import Minus from '@lucide/svelte/icons/minus';
+	import X from '@lucide/svelte/icons/x';
 	import Folder from '@lucide/svelte/icons/folder';
 	import FolderOpen from '@lucide/svelte/icons/folder-open';
 
 	/**
-	 * Read-only sync view of one deploy target (card 354ADE12, concept 8.2; card A291CAB7): the person chooses repository, branch or
-	 * commit, the server reads that state from GitHub, lists the target and compares. Shown as a file tree with a status per file,
-	 * like "Sync with Deployed" in PhpStorm, but without any action on the server.
+	 * Sync view of one deploy target (cards 354ADE12, A291CAB7, EABB035C; concept 8.2), like "Diff Between" in PhpStorm: repo state
+	 * from GitHub left, server right, an action per file or folder (upload, fetch, delete, skip) and a diff. Uploading and deleting
+	 * only make a plan that a person approves; fetching opens a pull request. With `upload` ("Auf Test hochladen") the view compares
+	 * and plans the proposal right away.
 	 */
-	let { target, onback }: { target: DeployTarget; onback: () => void } = $props();
+	let {
+		target,
+		canManage = false,
+		upload = false,
+		onback,
+		onplanned
+	}: { target: DeployTarget; canManage?: boolean; upload?: boolean; onback: () => void; onplanned: () => void } = $props();
 
 	let phase = $state<'loading' | 'ready' | 'comparing'>('loading');
 	let info = $state<DeployGitHubInfo | null>(null);
@@ -43,11 +64,22 @@
 	let typed = $state('');
 	let error = $state('');
 	let result = $state<DeployCompareResult | null>(null);
-	let onlyDiff = $state(false);
+	let kinds = $state<SyncKind[]>(['new', 'changed', 'serverOnly']);
+	let filter = $state('');
+	let chosen = $state<Record<string, SyncAction>>({});
+	let opened = $state('');
+	let syncing = $state(false);
+	let syncError = $state('');
+	let notice = $state('');
+	let pr = $state<DeployPullRequestResult | null>(null);
+	/** "Auf Test hochladen" plans once, right after the first compare. */
+	let autoPlan = untrack(() => upload);
 	/** Only the answer to the latest question for branches counts (the repository may be switched meanwhile). */
 	let asked = 0;
 
-	const tree = $derived<TreeDir | null>(result?.files ? buildTree(result.files, onlyDiff) : null);
+	const tree = $derived<TreeDir | null>(result?.files ? buildTree(result.files, syncVisible(new Set(kinds), filter)) : null);
+	const selection = $derived(syncSelection(result?.files ?? [], chosen));
+	const selected = $derived(selection.only.length + selection.deletes.length + selection.fetch.length);
 	const counts = $derived(result ? summaryOf(result) : null);
 	const repositories = $derived(info?.repositories ?? []);
 	const ready = $derived(info?.ok === true && info.repository === repository);
@@ -71,6 +103,7 @@
 			error = deployErrorText(err);
 		}
 		phase = 'ready';
+		if (autoPlan && ready) void run();
 	}
 
 	onMount(() => void load());
@@ -80,6 +113,11 @@
 		if (phase !== 'ready' || !ready) return;
 		error = '';
 		result = null;
+		chosen = {};
+		opened = '';
+		syncError = '';
+		notice = '';
+		pr = null;
 		phase = 'comparing';
 		try {
 			const r = await api.compareDeployTarget(target.id, compareChoice(repository, branch, typed));
@@ -89,15 +127,59 @@
 			error = deployErrorText(err);
 		}
 		phase = 'ready';
+		if (autoPlan && result && canManage) {
+			autoPlan = false;
+			if (selection.only.length > 0) await sync();
+			else notice = t('deploy.sync.nothingToUpload');
+		}
 	}
 
-	const tone: Record<SyncStatus, string> = {
-		same: 'text-muted-foreground',
-		new: 'text-success',
-		changed: 'text-warning',
-		serverOnly: 'text-destructive',
-		unverified: 'text-muted-foreground italic'
-	};
+	/** Fetched files first (a pull request, nothing on the server changes), then one plan for uploads and deletions. */
+	async function sync() {
+		if (syncing || !result?.source || selected === 0) return;
+		syncing = true;
+		syncError = '';
+		notice = '';
+		const { only, deletes, fetch } = selection;
+		const source = result.source;
+		try {
+			if (fetch.length > 0) {
+				const r = await api.deployPullRequest(target.id, { repository, paths: fetch });
+				if (!r.ok) {
+					syncError = deployErrorText(r.code ?? 'deploy_failed');
+					return;
+				}
+				pr = r;
+				// Done: these files are not fetched a second time by the next click.
+				const done = new Set((result.files ?? []).filter((f) => chosenAction(f, chosen) === 'fetch').map((f) => f.serverPath || f.path));
+				chosen = { ...chosen, ...Object.fromEntries([...done].map((path) => [path, 'skip' as const])) };
+			}
+			if (only.length === 0 && deletes.length === 0) return;
+			// The compared commit, so the plan is exactly what the person saw.
+			const planned = await api.createDeployPlan(target.id, { repository, ref: source.commit, only, deletes });
+			if (!planned.ok || !planned.plan) {
+				syncError = deployErrorText(planned.code ?? 'deploy_failed');
+				return;
+			}
+			if (planned.plan.files.length === 0) {
+				notice = t('deploy.sync.nothingToUpload');
+				return;
+			}
+			await api.requestDeployPlan(planned.plan.id);
+			// With a pull request to show the person stays; the plan waits under "Uploads".
+			if (!pr) onplanned();
+		} catch (err) {
+			syncError = deployErrorText(err);
+		} finally {
+			syncing = false;
+		}
+	}
+
+	const toggleKind = (kind: SyncKind) => (kinds = kinds.includes(kind) ? kinds.filter((k) => k !== kind) : [...kinds, kind]);
+	const asFile = (f: TreeFile) => ({ path: f.repoPath, serverPath: f.path, status: f.status, held: f.held });
+	const actionOf = (f: TreeFile) => chosenAction(asFile(f), chosen);
+	const cycle = (f: TreeFile) => (chosen = { ...chosen, [f.path]: nextSyncAction(f.status, actionOf(f)) });
+
 	const chip: Record<SyncStatus, string> = {
 		same: 'bg-muted text-muted-foreground',
 		new: 'bg-success-soft text-success',
@@ -105,41 +187,89 @@
 		serverOnly: 'bg-destructive/10 text-destructive',
 		unverified: 'bg-muted text-muted-foreground'
 	};
-	const sizes = (repo?: number, server?: number) =>
-		[repo !== undefined ? `${t('deploy.sync.repo')} ${t('deploy.sync.bytes', { n: repo })}` : '', server !== undefined ? `${t('deploy.sync.server')} ${t('deploy.sync.bytes', { n: server })}` : '']
-			.filter(Boolean)
-			.join(' · ');
+	const size = (n?: number) => (n === undefined ? '' : t('deploy.sync.bytes', { n }));
+	const when = (iso?: string) => (iso ? new Date(iso).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
+	const actionIcon = { upload: ArrowRight, fetch: ArrowLeft, delete: X, skip: Minus };
+	const actionTone: Record<SyncAction, string> = {
+		upload: 'border-success/50 bg-success-soft text-success',
+		fetch: 'border-primary/50 bg-primary/10 text-primary',
+		delete: 'border-destructive/60 bg-destructive/10 text-destructive',
+		skip: 'text-muted-foreground'
+	};
+	const FOLDER_ACTIONS: SyncAction[] = ['upload', 'fetch', 'delete', 'skip'];
+	const columns = 'sm:grid sm:grid-cols-[minmax(0,1fr)_2.75rem_minmax(0,1fr)] sm:items-center sm:gap-2';
 </script>
 
 {#snippet dirNode(dir: TreeDir, depth: number)}
-	<ul class={depth === 0 ? 'flex flex-col' : 'flex flex-col border-l pl-3'} aria-label={depth === 0 ? t('deploy.sync.tree') : undefined}>
+	<ul class={depth === 0 ? 'flex flex-col' : 'flex flex-col border-l pl-2 sm:pl-3'} aria-label={depth === 0 ? t('deploy.sync.tree') : undefined}>
 		{#each dir.children as node (`${node.kind}:${node.path}`)}
 			{#if node.kind === 'dir'}
 				<li data-testid="deploy-sync-dir" data-path={node.path}>
 					<details open={node.total <= OPEN_FOLDER_LIMIT} class="group">
-						<summary class="hover:bg-muted flex min-h-8 cursor-pointer list-none items-center gap-1.5 rounded-md px-1.5 text-sm font-medium">
+						<summary class="hover:bg-muted flex min-h-9 cursor-pointer list-none flex-wrap items-center gap-1.5 rounded-md px-1.5 text-sm font-medium">
 							<Folder class="text-muted-foreground size-4 shrink-0 group-open:hidden" aria-hidden="true" />
 							<FolderOpen class="text-muted-foreground hidden size-4 shrink-0 group-open:block" aria-hidden="true" />
 							<span class="min-w-0 [overflow-wrap:anywhere]">{node.name}</span>
-							<span class="ml-auto flex shrink-0 gap-1">
+							<span class="flex shrink-0 gap-1">
 								{#each SYNC_STATUSES as s (s)}
 									{#if s !== 'same' && node.counts[s]}<span class={['rounded-full px-1.5 text-[11px] font-semibold', chip[s]]} title={t(statusKey(s))} data-tabular>{node.counts[s]}</span>{/if}
 								{/each}
 							</span>
+							{#if canManage}
+								<span class="ml-auto flex shrink-0 gap-1">
+									{#each FOLDER_ACTIONS as a (a)}
+										{@const set = folderChoice(node, a)}
+										{#if Object.keys(set).length > 0 && (a !== 'skip' || node.total > (node.counts.same ?? 0))}
+											{@const Icon = actionIcon[a]}
+											<button type="button" class={['focus-visible:ring-ring flex size-7 items-center justify-center rounded-md border focus-visible:ring-2 focus-visible:outline-none', actionTone[a]]} data-testid="deploy-sync-folder-action" data-action={a} aria-label={t('deploy.sync.folderFor', { name: node.path, action: t(`deploy.sync.action.${a}`) })} title={t('deploy.sync.folderFor', { name: node.path, action: t(`deploy.sync.action.${a}`) })} onclick={(e) => { e.preventDefault(); e.stopPropagation(); chosen = { ...chosen, ...set }; }}><Icon class="size-3.5" aria-hidden="true" /></button>
+										{/if}
+									{/each}
+								</span>
+							{/if}
 						</summary>
 						{@render dirNode(node, depth + 1)}
 					</details>
 				</li>
 			{:else}
-				<li class="flex min-h-8 min-w-0 flex-wrap items-center gap-x-1.5 rounded-md px-1.5 py-1 text-sm" data-testid="deploy-sync-file" data-status={node.status} data-path={node.path}>
-					<FileIcon class={['size-4 shrink-0', tone[node.status]]} aria-hidden="true" />
-					<span class={['min-w-0 [overflow-wrap:anywhere]', node.status === 'same' ? 'text-muted-foreground' : 'font-medium']}>{node.name}</span>
-					<span class={['rounded-full px-2 py-0.5 text-[11px] font-semibold', chip[node.status]]}>{t(statusKey(node.status))}</span>
-					{#if node.status !== 'same'}<span class="text-muted-foreground ml-auto text-xs" data-tabular>{sizes(node.repoSize, node.serverSize)}</span>{/if}
-				</li>
+				{@render fileRow(node)}
 			{/if}
 		{/each}
 	</ul>
+{/snippet}
+
+{#snippet side(file: TreeFile, label: string, present: boolean, bytes: number | undefined, date: string)}
+	<div class={['flex min-w-0 flex-wrap items-baseline gap-x-2', !present && 'max-sm:hidden']}>
+		{#if present}
+			<span class="text-muted-foreground text-[11px] font-semibold uppercase sm:sr-only">{label}</span>
+			<span class={['min-w-0 [overflow-wrap:anywhere]', file.status === 'same' ? 'text-muted-foreground' : 'font-medium']}>{file.name}</span>
+			<span class="text-muted-foreground ml-auto text-xs whitespace-nowrap" data-tabular>{size(bytes)}{date ? ` · ${date}` : ''}</span>
+		{/if}
+	</div>
+{/snippet}
+
+{#snippet fileRow(node: TreeFile)}
+	{@const action = actionOf(node)}
+	{@const Icon = actionIcon[action]}
+	<li class={['flex min-w-0 flex-col gap-1 rounded-md px-1.5 py-1.5 text-sm', columns, opened === node.path && 'bg-muted']} data-testid="deploy-sync-file" data-status={node.status} data-path={node.path} data-action={action}>
+		<button type="button" class="focus-visible:ring-ring min-w-0 cursor-pointer rounded-sm text-left focus-visible:ring-2 focus-visible:outline-none" data-testid="deploy-sync-open" title={t('deploy.sync.diffOpen', { name: node.path })} onclick={() => (opened = node.path)}>
+			{@render side(node, t('deploy.sync.repo'), node.status !== 'serverOnly', node.repoSize, '')}
+			<span class="sr-only">{t(statusKey(node.status))}</span>
+		</button>
+		<div class="flex items-center gap-2 sm:justify-center">
+			{#if node.held}
+				<span class="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap" data-testid="deploy-sync-held" title={t('deploy.sync.heldHint')}>{t('deploy.sync.held')}</span>
+			{:else if canManage && syncActions(node.status).length > 1}
+				<button type="button" class={['focus-visible:ring-ring flex h-8 min-w-9 items-center justify-center gap-1.5 rounded-md border px-2 focus-visible:ring-2 focus-visible:outline-none', actionTone[action]]} data-testid="deploy-sync-action" aria-label={t('deploy.sync.actionFor', { name: node.path, action: t(`deploy.sync.action.${action}`) })} title={t(`deploy.sync.action.${action}`)} onclick={() => cycle(node)}>
+					<Icon class="size-4 shrink-0" aria-hidden="true" /><span class="text-xs font-medium sm:hidden">{t(`deploy.sync.action.${action}`)}</span>
+				</button>
+			{:else}
+				<span class={['rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap', chip[node.status]]} title={t(statusKey(node.status))}>{node.status === 'same' ? '=' : t(statusKey(node.status))}</span>
+			{/if}
+		</div>
+		<button type="button" tabindex="-1" class="min-w-0 cursor-pointer text-left" onclick={() => (opened = node.path)}>
+			{@render side(node, t('deploy.sync.server'), node.status !== 'new', node.serverSize, when(node.serverModified))}
+		</button>
+	</li>
 {/snippet}
 
 <section class="flex min-w-0 flex-col gap-4" data-testid="deploy-sync-view" aria-labelledby="deploy-sync-h">
@@ -147,9 +277,13 @@
 		<Button size="sm" variant="ghost" onclick={onback}><ArrowLeft aria-hidden="true" />{t('deploy.sync.back')}</Button>
 	</div>
 	<h3 class="font-semibold [overflow-wrap:anywhere]" id="deploy-sync-h">{t('deploy.sync.title', { name: target.name })}</h3>
-	<p class="bg-muted/60 flex items-start gap-2 rounded-xl border p-3 text-sm" data-testid="deploy-sync-readonly">
-		<Eye class="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden="true" />{t('deploy.sync.readonly')}
-	</p>
+	{#if canManage}
+		<p class="text-sm" data-testid="deploy-sync-intro">{t('deploy.sync.intro')}</p>
+	{:else}
+		<p class="bg-muted/60 flex items-start gap-2 rounded-xl border p-3 text-sm" data-testid="deploy-sync-readonly">
+			<Eye class="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden="true" />{t('deploy.sync.readonly')}
+		</p>
+	{/if}
 
 	<p class="text-muted-foreground text-xs">{t('deploy.sync.hint')}</p>
 	{#if repositories.length > 0 || info?.ok}
@@ -196,16 +330,51 @@
 					{/if}
 				{/each}
 			</ul>
-			<label class="flex min-h-9 w-fit cursor-pointer items-center gap-2 text-sm">
-				<Checkbox bind:checked={onlyDiff} data-testid="deploy-sync-only-diff" />{t('deploy.sync.onlyDiff')}
-			</label>
+			<div class="flex min-w-0 flex-wrap items-center gap-1.5" role="group" aria-label={t('deploy.sync.kinds')}>
+				{#each SYNC_KINDS as kind (kind)}
+					<Button size="sm" variant={kinds.includes(kind) ? 'default' : 'outline'} aria-pressed={kinds.includes(kind)} data-testid="deploy-sync-kind-{kind}" onclick={() => toggleKind(kind)}>{t(`deploy.sync.kind.${kind}`)}</Button>
+				{/each}
+				<Input class="h-8 min-w-40 flex-1 max-sm:basis-full" type="search" data-testid="deploy-sync-filter" aria-label={t('deploy.sync.filter')} placeholder={t('deploy.sync.filter')} bind:value={filter} />
+			</div>
 		</div>
-		<div class="min-w-0 rounded-xl border p-2">
-			{#if tree.children.length === 0}
-				<p class="text-muted-foreground p-2 text-sm">{t('deploy.sync.noDiff')}</p>
-			{:else}
-				{@render dirNode(tree, 0)}
-			{/if}
+		<div class="min-w-0 rounded-xl border">
+			<div class={['bg-muted/60 text-muted-foreground hidden rounded-t-xl border-b px-3.5 py-1.5 text-xs font-semibold', columns]}>
+				<span class="min-w-0 [overflow-wrap:anywhere]">{t('deploy.sync.left')}: {result.source?.repository} ({result.source?.ref.slice(0, 40)})</span>
+				<span></span>
+				<span class="min-w-0 [overflow-wrap:anywhere]">{t('deploy.sync.right')}: {endpointLabel(target)}</span>
+			</div>
+			<div class="p-2">
+				{#if tree.children.length === 0}
+					<p class="text-muted-foreground p-2 text-sm">{t('deploy.sync.noDiff')}</p>
+				{:else}
+					{@render dirNode(tree, 0)}
+				{/if}
+			</div>
 		</div>
+
+		{#if canManage}
+			<div class="bg-background sticky bottom-0 flex min-w-0 flex-col gap-2 rounded-xl border p-3" data-testid="deploy-sync-bar">
+				<div class="flex min-w-0 flex-wrap items-center gap-2">
+					<p class="text-sm" data-testid="deploy-sync-selection" data-tabular>{t('deploy.sync.selection', { upload: selection.only.length, delete: selection.deletes.length, fetch: selection.fetch.length })}</p>
+					<Button class="ml-auto max-sm:w-full" data-testid="deploy-sync-run" disabled={syncing || selected === 0} onclick={() => void sync()}>{syncing ? t('deploy.sync.running') : t('deploy.sync.run')}</Button>
+				</div>
+				{#if selection.deletes.length > 0}
+					<p class="text-destructive text-xs font-medium [overflow-wrap:anywhere]" data-testid="deploy-sync-delete-warn">{t('deploy.sync.deleteWarn', { names: selection.deletes.slice(0, 5).join(', ') + (selection.deletes.length > 5 ? ' …' : '') })}</p>
+				{/if}
+				{#if pr?.pullRequest}
+					<p class="text-sm" role="status" data-testid="deploy-sync-pr">
+						{t('deploy.sync.prOpened', { n: pr.pullRequest.number })}
+						<a class="text-primary underline" href={pr.pullRequest.url} target="_blank" rel="noopener noreferrer">{t('deploy.sync.prLink')}</a>
+						{#if pr.remainingTotal}{t('deploy.sync.prRest', { n: pr.remainingTotal })}{/if}
+					</p>
+				{/if}
+				<p role="status" class="text-sm font-medium empty:hidden" data-testid="deploy-sync-notice">{notice}</p>
+				<p role="alert" class="text-destructive text-sm font-medium [overflow-wrap:anywhere] empty:hidden" data-testid="deploy-sync-run-error">{syncError}</p>
+			</div>
+		{/if}
+
+		{#if opened}
+			<DeployDiffPanel targetID={target.id} serverPath={opened} {repository} commit={result.source?.commit} onclose={() => (opened = '')} />
+		{/if}
 	{/if}
 </section>

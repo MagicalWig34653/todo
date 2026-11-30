@@ -251,7 +251,7 @@ test('takes excludes, mappings and the base path over from a PhpStorm deployment
 	await form().getByRole('button', { name: 'Abbrechen' }).first().click();
 });
 
-test('host key confirmation and the read-only sync view (server answers simulated)', async () => {
+test('host key confirmation and the sync view with its actions (server answers simulated)', async () => {
 	await openTargets('Kubus');
 	const target = rows().first();
 	const id = await target.getAttribute('data-target-id');
@@ -299,7 +299,7 @@ test('host key confirmation and the read-only sync view (server answers simulate
 
 	await rows().first().getByTestId('deploy-sync').click();
 	const sync = dialog().getByTestId('deploy-sync-view');
-	await expect(sync.getByTestId('deploy-sync-readonly')).toContainText('lädt nichts hoch');
+	await expect(sync.getByTestId('deploy-sync-intro')).toContainText('Gelöscht wird nur, was du selbst anklickst');
 	// No folder on this device: repository and branch come from GitHub, the default branch is chosen.
 	await expect(sync.locator('input[type="file"]')).toHaveCount(0);
 	const branch = sync.getByLabel('Branch', { exact: true });
@@ -325,12 +325,24 @@ test('host key confirmation and the read-only sync view (server answers simulate
 	await expect(sync.getByTestId('deploy-sync-count-serverOnly')).toHaveText('1 nur Server');
 	const designer = sync.getByTestId('deploy-sync-file').filter({ hasText: 'designer.html' });
 	await expect(designer).toHaveAttribute('data-status', 'serverOnly');
-	await expect(sync.getByTestId('deploy-sync-file').filter({ hasText: 'app.css' })).toHaveAttribute('data-status', 'same');
-	// Filter: only differences.
-	await sync.getByTestId('deploy-sync-only-diff').check();
+	// Equal files are hidden until asked for.
 	await expect(sync.getByTestId('deploy-sync-file')).toHaveCount(3);
-	// Read only: no upload, download or delete actions anywhere.
-	await expect(sync.getByRole('button', { name: /hochladen|herunterladen|löschen/i })).toHaveCount(0);
+	await sync.getByTestId('deploy-sync-kind-same').click();
+	await expect(sync.getByTestId('deploy-sync-file')).toHaveCount(5);
+	await expect(sync.getByTestId('deploy-sync-file').filter({ hasText: 'app.css' })).toHaveAttribute('data-status', 'same');
+	await sync.getByTestId('deploy-sync-filter').fill('APP');
+	await expect(sync.getByTestId('deploy-sync-file')).toHaveCount(1);
+	await sync.getByTestId('deploy-sync-filter').fill('');
+	// Proposal: differences go up, nothing on the server is deleted without a click (button or keyboard).
+	await expect(sync.getByTestId('deploy-sync-selection')).toHaveText('2 hochladen · 0 löschen · 0 holen');
+	await expect(designer).toHaveAttribute('data-action', 'skip');
+	await designer.getByTestId('deploy-sync-action').press('Space');
+	await expect(designer).toHaveAttribute('data-action', 'delete');
+	await expect(sync.getByTestId('deploy-sync-delete-warn')).toContainText('designer.html');
+	await designer.getByTestId('deploy-sync-action').press('Enter');
+	await expect(designer).toHaveAttribute('data-action', 'fetch');
+	await expect(sync.getByTestId('deploy-sync-selection')).toHaveText('2 hochladen · 0 löschen · 1 holen');
+	await expect(sync.getByTestId('deploy-sync-delete-warn')).toHaveCount(0);
 
 	await page.setViewportSize({ width: 320, height: 700 });
 	await noOverflow('sync view at 320 px');
@@ -424,6 +436,7 @@ test('real SFTP server and GitHub: confirm the host key, test, and compare with 
 	await expect(sync.getByTestId('deploy-sync-source')).toHaveText(/^Verglichen mit alice\/site, Branch main, Commit [0-9a-f]{7}$/, { timeout: 60_000 });
 	await expect(sync.getByTestId('deploy-sync-summary')).toBeVisible({ timeout: 60_000 });
 	await expect(sync.getByTestId('deploy-sync-count-new')).toHaveText('3001 neu');
+	await sync.getByTestId('deploy-sync-kind-same').click();
 	// A big folder starts collapsed with its counts; small ones are open.
 	const vendor = sync.locator('[data-testid="deploy-sync-dir"][data-path="vendor"]');
 	await expect(vendor.locator('details').first()).not.toHaveAttribute('open');
@@ -743,6 +756,150 @@ test('real SFTP server and GitHub: a first upload over files PhpStorm put there 
 	await expect(planCard(id).getByTestId('deploy-plan-state')).toHaveText('ausgeführt', { timeout: 60_000 });
 	expect(sh('cat /home/deploy/erst/index.php /home/deploy/erst/about.php')).toBe('hi\nneu\n');
 });
+
+test('real SFTP server and GitHub: upload with one button, then sync like PhpStorm: diff, fetch, delete and take back (card EABB035C)', async () => {
+	test.skip(!SFTP_PORT || !GITHUB, 'needs scripts/deploy-pwa-e2e.sh (real SFTP container and GitHub stand-in)');
+	test.setTimeout(300_000);
+	await page.setViewportSize({ width: 1280, height: 860 });
+	const sh = (script: string) => execFileSync('docker', ['exec', 'todo-deploy-test-sftp', 'sh', '-c', script]).toString();
+	const old = (path: string, text: string) => [`printf '${text}' > /home/deploy/sync/${path}`, `touch -d '2020-01-02 03:04:05' /home/deploy/sync/${path}`];
+	sh(
+		[
+			'rm -rf /home/deploy/sync',
+			'mkdir -p /home/deploy/sync/css',
+			...old('index.php', 'alt aus PhpStorm\\n'),
+			...old('css/terminanfrage.css', '.t{}\\n'),
+			...old('css/bewerbung-dialog.css', '.b{}\\n'),
+			...old('css/alt.css', '.weg{}\\n'),
+			...old('designer.php', '<?php // am Server gebaut\\n'),
+			...old('secrets.yml', 'kein: echter Schluessel\\n'),
+			'chown -R "$(stat -c %u:%g /home/deploy/site)" /home/deploy/sync'
+		].join(' && ')
+	);
+	const project = await createProject('Hochladen');
+	await mapRepository(project.id, 'alice', 'alice/site');
+	const made = await page.request.post(`/v1/projects/${project.id}/deploy-targets`, {
+		...json,
+		data: { name: 'Sync Test', stage: 'test', protocol: 'sftp', host: '127.0.0.1', port: Number(SFTP_PORT), basePath: 'sync', username: 'deploy', password: 'sftp-Geheim-41d9', rules: { excludes: ['/vendor', '/kontakt.php'] } }
+	});
+	expect(made.ok(), await made.text()).toBeTruthy();
+	const { id: target } = (await made.json()) as { id: string };
+	const tested = (await (await page.request.post(`/v1/deploy-targets/${target}/test`, { ...json, data: {} })).json()) as { offeredHostKey: { fingerprint: string } };
+	expect((await page.request.post(`/v1/deploy-targets/${target}/host-key`, { ...json, data: { fingerprint: tested.offeredHostKey.fingerprint } })).ok()).toBe(true);
+
+	// The one-button way: compare, plan the differences, the person approves.
+	await openTargets('Hochladen');
+	await rows().first().getByRole('button', { name: 'Auf Test hochladen' }).click();
+	await expect(plans()).toBeVisible({ timeout: 90_000 });
+	const first = plans().getByTestId('deploy-plan').first();
+	await expect(first.getByTestId('deploy-plan-state')).toHaveText('wartet auf Freigabe');
+	await expect(first.getByTestId('deploy-plan-source')).toContainText('Aus GitHub: alice/site');
+	await expect(first.getByTestId('deploy-plan-locked')).toHaveCount(0);
+	await expect(first.getByTestId('deploy-plan-file').filter({ hasText: 'index.php' })).toContainText('ersetzt alten Stand');
+	await expect(first.getByTestId('deploy-plan-file').filter({ hasText: 'terminanfrage.css' })).toHaveCount(0);
+	await expect(first.getByTestId('deploy-plan-counts')).toContainText('0 löschen');
+	await first.getByTestId('deploy-plan-approve').click();
+	await expect(first.getByTestId('deploy-plan-state')).toHaveText('ausgeführt', { timeout: 60_000 });
+	expect(sh('cat /home/deploy/sync/index.php /home/deploy/sync/about.php')).toBe('hi\nneu\n');
+	expect(sh('ls /home/deploy/sync/css')).toBe('alt.css\napp.css\nbewerbung-dialog.css\nterminanfrage.css\n');
+
+	// Now somebody changes about.php on the server (Windows line endings).
+	sh("printf 'neu\\r\\nvom Server\\r\\n' > /home/deploy/sync/about.php");
+	const sync = dialog().getByTestId('deploy-sync-view');
+	const file = (path: string) => sync.locator(`[data-testid="deploy-sync-file"][data-path="${path}"]`);
+	const compare = async () => {
+		await openTargets('Hochladen');
+		await rows().first().getByTestId('deploy-sync').click();
+		await expect(sync.getByTestId('deploy-sync-start')).toBeEnabled({ timeout: 30_000 });
+		await sync.getByTestId('deploy-sync-start').click();
+		await expect(sync.getByTestId('deploy-sync-summary')).toBeVisible({ timeout: 60_000 });
+	};
+	await compare();
+	await expect(file('about.php')).toHaveAttribute('data-status', 'changed');
+	await expect(file('about.php')).toHaveAttribute('data-action', 'upload');
+	await expect(file('index.php')).toHaveCount(0);
+	for (const path of ['css/terminanfrage.css', 'css/bewerbung-dialog.css', 'css/alt.css', 'designer.php']) {
+		await expect(file(path)).toHaveAttribute('data-status', 'serverOnly');
+		await expect(file(path)).toHaveAttribute('data-action', 'skip');
+	}
+	await expect(file('secrets.yml').getByTestId('deploy-sync-held')).toHaveText('gesperrt');
+	await expect(file('secrets.yml').getByTestId('deploy-sync-action')).toHaveCount(0);
+
+	// The diff of one file: repo left, server right, line endings named, jump to the difference.
+	await file('about.php').getByTestId('deploy-sync-open').click();
+	const diff = sync.getByTestId('deploy-diff');
+	await expect(diff.getByTestId('deploy-diff-count')).toHaveText('Unterschiede: 1', { timeout: 60_000 });
+	await expect(diff.getByTestId('deploy-diff-eol')).toHaveText('Zeilenenden: Repo LF, Server CRLF');
+	await expect(diff.locator('[data-testid="deploy-diff-row"][data-kind="added"]')).toContainText('vom Server');
+	await diff.getByTestId('deploy-diff-next').click();
+
+	// about.php comes from the server (pull request), alt.css is deleted by a click; the other server files stay.
+	await file('about.php').getByTestId('deploy-sync-action').click();
+	await expect(file('about.php')).toHaveAttribute('data-action', 'fetch');
+	await file('css/alt.css').getByTestId('deploy-sync-action').click();
+	await expect(file('css/alt.css')).toHaveAttribute('data-action', 'delete');
+	await expect(sync.getByTestId('deploy-sync-selection')).toHaveText('0 hochladen · 1 löschen · 1 holen');
+	await expect(sync.getByTestId('deploy-sync-delete-warn')).toContainText('css/alt.css');
+	if (SHOTS) await shotSync('Hochladen');
+	await compare();
+	await file('about.php').getByTestId('deploy-sync-action').click();
+	await file('css/alt.css').getByTestId('deploy-sync-action').click();
+	await sync.getByTestId('deploy-sync-run').click();
+	await expect(sync.getByTestId('deploy-sync-pr')).toContainText('Pull Request #', { timeout: 90_000 });
+	await expect(sync.getByTestId('deploy-sync-run')).toBeEnabled();
+	await expect(sync.getByTestId('deploy-sync-run-error')).toHaveText('');
+	// Nothing changed on the server yet.
+	expect(sh('test -e /home/deploy/sync/css/alt.css && echo DA')).toBe('DA\n');
+
+	await openPlans('Hochladen');
+	const removal = plans().getByTestId('deploy-plan').filter({ hasText: 'wartet auf Freigabe' });
+	await expect(removal.getByTestId('deploy-plan-counts')).toHaveText('0 hochladen, 1 löschen, 0 unverändert');
+	await expect(removal.getByTestId('deploy-plan-file')).toHaveCount(1);
+	const removalID = (await removal.getAttribute('data-plan-id'))!;
+	if (SHOTS) await shotPlans('loeschen', 'Hochladen', removalID);
+	await openPlans('Hochladen');
+	await planCard(removalID).getByTestId('deploy-plan-approve').click();
+	await expect(planCard(removalID).getByTestId('deploy-plan-state')).toHaveText('ausgeführt', { timeout: 60_000 });
+	expect(sh('ls /home/deploy/sync/css')).toBe('app.css\nbewerbung-dialog.css\nterminanfrage.css\n');
+	expect(sh('cat /home/deploy/sync/about.php')).toBe('neu\r\nvom Server\r\n');
+
+	// The way back restores the deleted file.
+	await planCard(removalID).getByTestId('deploy-plan-rollback').click();
+	await expect(plans().getByTestId('deploy-plans-status')).toHaveText('Rückweg geplant. Prüfe ihn und gib ihn frei.', { timeout: 60_000 });
+	await plans().locator('[data-testid="deploy-plan"][data-kind="rollback"]').getByTestId('deploy-plan-approve').click();
+	await expect.poll(() => sh('cat /home/deploy/sync/css/alt.css 2>/dev/null || echo FEHLT'), { timeout: 60_000 }).toBe('.weg{}\n');
+});
+
+/** Light and dark, desktop and phone, of the sync view with chosen actions and an open diff; no horizontal overflow. */
+async function shotSync(project: string) {
+	mkdirSync(SHOTS!, { recursive: true });
+	const sync = dialog().getByTestId('deploy-sync-view');
+	const file = (path: string) => sync.locator(`[data-testid="deploy-sync-file"][data-path="${path}"]`);
+	for (const mode of ['light', 'dark'] as const) {
+		const suffix = mode === 'light' ? 'hell' : 'dunkel';
+		await theme(mode);
+		await page.setViewportSize({ width: 1280, height: 900 });
+		await openTargets(project);
+		await rows().first().getByTestId('deploy-sync').click();
+		await expect(sync.getByTestId('deploy-sync-start')).toBeEnabled({ timeout: 30_000 });
+		await sync.getByTestId('deploy-sync-start').click();
+		await expect(sync.getByTestId('deploy-sync-summary')).toBeVisible({ timeout: 60_000 });
+		await file('about.php').getByTestId('deploy-sync-action').click();
+		await file('css/alt.css').getByTestId('deploy-sync-action').click();
+		await file('about.php').getByTestId('deploy-sync-open').click();
+		await expect(sync.getByTestId('deploy-diff-count')).toBeVisible({ timeout: 60_000 });
+		for (const [size, width, height] of [['', 1280, 900], ['-mobil', 390, 844], ['-schmal', 320, 700]] as const) {
+			await page.setViewportSize({ width, height });
+			await noOverflow(`sync actions ${width}`);
+			await sync.getByTestId('deploy-sync-summary').evaluate((e) => e.scrollIntoView({ block: 'start' }));
+			if (width > 320) await page.screenshot({ path: `${SHOTS}/sync-aktionen${size}-${suffix}.png` });
+			await sync.getByTestId('deploy-diff').evaluate((e) => e.scrollIntoView({ block: 'end' }));
+			if (width > 320) await page.screenshot({ path: `${SHOTS}/sync-diff${size}-${suffix}.png` });
+		}
+	}
+	await theme('light');
+	await page.setViewportSize({ width: 1280, height: 860 });
+}
 
 /** Light and dark, desktop and phone, scrolled to one plan; no horizontal overflow. */
 async function shotPlans(name: string, project: string, planID: string) {

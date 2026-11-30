@@ -190,10 +190,13 @@
 
 	// ---- sync view ----------------------------------------------------------------------------------------------------
 	let viewing = $state<DeployTarget | null>(null);
-	function openView(target: DeployTarget) {
+	/** "Auf Test hochladen": the view compares and plans the upload right away. */
+	let uploadNow = $state(false);
+	function openView(target: DeployTarget, upload = false) {
 		closeForm();
 		deleting = null;
 		message = '';
+		uploadNow = upload;
 		viewing = target;
 	}
 	function closeView() {
@@ -215,7 +218,7 @@
 
 <div class="flex min-w-0 flex-col gap-4" data-testid="deploy-targets">
 	{#if viewing}
-		<DeploySync target={viewing} onback={closeView} />
+		<DeploySync target={viewing} {canManage} upload={uploadNow} onback={closeView} onplanned={() => { const target = viewing; viewing = null; if (target) openPlans(target); }} />
 	{:else if uploading}
 		<DeployPlans target={uploading} {canManage} onback={() => (uploading = null)} />
 	{:else if status === 'loading'}
@@ -386,6 +389,9 @@
 							<p class="text-success flex items-center gap-1.5 text-xs font-medium"><ShieldCheck class="size-3.5 shrink-0" aria-hidden="true" />{t('deploy.certPinned')}</p>
 						{/if}
 						<div class="flex flex-wrap gap-1.5" role="group" aria-label={t('deploy.actions', { name: target.name })}>
+							{#if canManage}
+								<Button size="sm" data-testid="deploy-upload" onclick={() => openView(target, true)}>{t(target.stage === 'prod' ? 'deploy.upload.prod' : 'deploy.upload.test')}</Button>
+							{/if}
 							{#if canRun}
 								<Button size="sm" variant="outline" class="aria-disabled:opacity-60" aria-disabled={testing === target.id} data-testid="deploy-test" onclick={() => void test(target)}>{testing === target.id ? t('deploy.testing') : t('deploy.test')}</Button>
 								<Button size="sm" variant="outline" data-testid="deploy-sync" onclick={() => openView(target)}>{t('deploy.sync')}</Button>

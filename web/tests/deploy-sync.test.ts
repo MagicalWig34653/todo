@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { api } from '../src/lib/api.js';
-import { buildTree, eolLabel, nextSyncAction, sideBySide, syncActions, syncSelection, syncVisible, type CompareFile } from '../src/lib/deploy.js';
+import { buildTree, eolLabel, folderChoice, nextSyncAction, sideBySide, syncActions, syncSelection, syncVisible, type CompareFile } from '../src/lib/deploy.js';
 
 /** Card EABB035C: the sync view acts like PhpStorm's "Diff Between" (an action per file, deleting only by a click, a diff). */
 const files: CompareFile[] = [
@@ -45,6 +45,27 @@ describe('sync actions (card EABB035C)', () => {
 		expect(files.filter(syncVisible(new Set(['changed'] as const), '')).map((f) => f.serverPath)).toEqual(['index.php', 'gross.bin']);
 		const tree = buildTree(files, syncVisible(new Set(['serverOnly'] as const), ''));
 		expect(tree.total).toBe(1);
+	});
+});
+
+describe('files that are never transferred (card EABB035C)', () => {
+	it('offers no action for them, not even through a folder or a stale choice', () => {
+		const held: CompareFile = { path: 'css/id_rsa', serverPath: 'css/id_rsa', status: 'new', repoSize: 1, held: 'secret_name' };
+		expect(syncSelection([held], { 'css/id_rsa': 'upload' })).toEqual({ only: [], deletes: [], fetch: [] });
+		const css = buildTree([held]).children[0];
+		if (css.kind !== 'dir') throw new Error('no folder');
+		expect(folderChoice(css, 'upload')).toEqual({});
+		expect(css.children[0]).toMatchObject({ held: 'secret_name' });
+	});
+});
+
+describe('folder actions (card EABB035C)', () => {
+	it('sets an action for every file below the folder it can apply to', () => {
+		const css = buildTree(files).children.find((c) => c.name === 'css');
+		if (css?.kind !== 'dir') throw new Error('no folder');
+		expect(folderChoice(css, 'delete')).toEqual({ 'css/terminanfrage.css': 'delete' });
+		expect(folderChoice(css, 'skip')).toEqual({ 'css/app.css': 'skip', 'css/terminanfrage.css': 'skip' });
+		expect(folderChoice(css, 'upload')).toEqual({});
 	});
 });
 

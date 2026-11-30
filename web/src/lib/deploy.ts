@@ -119,6 +119,8 @@ export interface CompareFile {
 	serverSize?: number;
 	/** Change date of the file on the server (ISO), when the listing carried one. */
 	serverModified?: string;
+	/** Never uploaded, fetched or deleted (looks like a secret, or a blocked path). */
+	held?: string;
 }
 
 export interface DeployCompareResult {
@@ -471,6 +473,7 @@ export interface TreeFile {
 	repoSize?: number;
 	serverSize?: number;
 	serverModified?: string;
+	held?: string;
 }
 export interface TreeDir {
 	kind: 'dir';
@@ -509,7 +512,7 @@ export function buildTree(files: CompareFile[], show: boolean | ((f: CompareFile
 			next.total += 1;
 			dir = next;
 		}
-		dir.children.push({ kind: 'file', name: segs[segs.length - 1], path: shown, repoPath: f.path, status: f.status, repoSize: f.repoSize, serverSize: f.serverSize, serverModified: f.serverModified });
+		dir.children.push({ kind: 'file', name: segs[segs.length - 1], path: shown, repoPath: f.path, status: f.status, repoSize: f.repoSize, serverSize: f.serverSize, serverModified: f.serverModified, held: f.held });
 	}
 	sortTree(root);
 	return root;
@@ -529,6 +532,14 @@ export function summaryOf(result: DeployCompareResult): Record<SyncStatus, numbe
 	}
 	for (const f of result.files ?? []) if (f.status in out) out[f.status] += 1;
 	return out;
+}
+
+/** All files below a folder (for the folder actions). */
+export const treeFiles = (dir: TreeDir): TreeFile[] => dir.children.flatMap((c) => (c.kind === 'dir' ? treeFiles(c) : [c]));
+
+/** The folder action: sets it for every file below it can apply to. */
+export function folderChoice(dir: TreeDir, action: SyncAction): Record<string, SyncAction> {
+	return Object.fromEntries(treeFiles(dir).filter((f) => !f.held && syncActions(f.status).includes(action)).map((f) => [f.path, action]));
 }
 
 /** Folders with more files than this start collapsed (a vendor/ folder would otherwise fill the view). */
@@ -564,6 +575,7 @@ export const defaultSyncAction = (status: SyncStatus): SyncAction => (status ===
 
 /** The action of a file: the choice when it still fits the status, otherwise the proposal. */
 export function chosenAction(f: CompareFile, chosen: Record<string, SyncAction>): SyncAction {
+	if (f.held) return 'skip';
 	const c = chosen[f.serverPath || f.path];
 	return c && syncActions(f.status).includes(c) ? c : defaultSyncAction(f.status);
 }
