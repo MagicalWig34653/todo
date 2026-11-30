@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Todolino Deploy-Ziele (SFTP, FTP, FTPS) – Phase 1a bis 3 (Schreiben nur auf Test-Ziele, nur nach Freigabe)
-  version: 1.7.0
+  version: 1.8.0
   description: |
     Karte 354ADE12, ADR 0039, Konzept im Orchestrator docs/konzept-deploy-sftp.md (Abschnitt 8 vor 1–7).
 
@@ -43,7 +43,9 @@ info:
     nur zusammen mit privateKey (sonst deploy_private_key_invalid).
 
     Regeln (Globs auf Repo-Pfaden): `*` und `?` innerhalb eines Segments, `**` über Segmente; ohne `/` passt das Muster auf den
-    Dateinamen in jeder Tiefe, mit `/` ab Repo-Wurzel; ein abschließendes `/` meint ein Verzeichnis. includes leer = alles.
+    Dateinamen in jeder Tiefe, mit `/` ab Repo-Wurzel; ein abschließendes `/` meint ein Verzeichnis. Ab 1.8.0 (Karte 2A06456E)
+    trifft ein Muster mit `/` und ohne `*` oder `?` wie in PhpStorm die Datei oder den Ordner dieses Namens samt Inhalt
+    (`/_archiv` schließt `_archiv/2019/alt.html` aus, nicht `_archiv2/...`). includes leer = alles.
     defaultExcludes (Vorgabe true) schließt zusätzlich aus: **/.git/**, .github/**, .idea/**, .vscode/**, **/node_modules/**,
     **/tests/**, docs/**, .env, .env.*, *.pem, *.key, id_rsa*, id_ed25519*, .DS_Store, .todolino.json, .todolino-deploy.json,
     .claude/**, CLAUDE.md, AGENTS.md, phpunit.xml*. mappings ordnet Repo-Pfade Server-Pfaden (relativ zum Basispfad) zu; der längste
@@ -136,6 +138,14 @@ info:
     (`failedFolder`, "" = Basispfad). Ein fehlgeschlagener Lauf nennt ebenso `failedStep` (login, read, backup, write, verify) und
     `failedFolder`. Hat ein Lauf nichts geschrieben (`written` leer), ist `canRollback` false und rollback antwortet 409
     deploy_rollback_nothing_written.
+
+    Aus PhpStorm übernehmen (1.8.0, Karte 2A06456E): POST .../phpstorm liest `.idea/deployment.xml` (eingefügt als `xml` oder mit
+    `fromRepository` aus dem Repository des Projekts) und liefert eine Vorschau: Server-Einträge, gewählter Eintrag (Vorgabe
+    serverName der Datei), basePath (kürzester Server-Pfad der Zuordnungen), die Regeln des Ziels mit den übernommenen Ausschlüssen
+    (vorhandene zuerst, lokale excludedPath als `/<pfad>`, entfernte über die Zuordnung auf Repo-Pfade) und den übernommenen
+    Zuordnungen, `skipped` (Ausschlüsse ohne passende Zuordnung) und nur aus dem Repository `newlyExcluded` (Dateien, die die
+    bisherigen Regeln hochladen und die neuen nicht). Das Ziel bleibt unverändert, bis die Person speichert. Gelesen werden nur
+    Pfade, nie Host, Benutzer oder Passwörter; DOCTYPE und Entitäten werden abgewiesen, höchstens 1 MB. Nur Personen mit manage.
 
     Upload auf Test-Ziele (1.4.0, Phase 3, ADR 0044): Plan -> Antrag -> Freigabe durch eine Person (manage) -> Lauf mit Sicherung;
     der Rückweg ist ein eigener Plan. Nur stage test (sonst 400 deploy_stage_not_supported). Planen, beantragen, ablehnen und den
@@ -279,6 +289,28 @@ paths:
         '200': {description: 'Ergebnis; ok=false mit code', content: {application/json: {schema: {$ref: '#/components/schemas/DeployGitHubInfo'}}}}
         '401': {description: Keine Personen-Sitzung}
         '403': {description: Nur lesen am Projekt}
+        '404': {description: Ziel unbekannt oder nicht sichtbar}
+  /v1/deploy-targets/{targetID}/phpstorm:
+    parameters: [{name: targetID, in: path, required: true, schema: {type: string, format: uuid}}]
+    post:
+      summary: Ausschlüsse und Zuordnungen aus PhpStorms .idea/deployment.xml als Vorschau (Person, manage; 1.8.0). Ändert das Ziel nicht, verbindet sich nicht mit dem Server.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                xml: {type: string, maxLength: 1000000, description: 'Inhalt der Datei; genau eines von xml und fromRepository'}
+                fromRepository: {type: boolean, description: 'liest .idea/deployment.xml aus GitHub'}
+                repository: {type: string, description: 'nur mit fromRepository: owner/repo, nötig bei mehreren'}
+                ref: {type: string, maxLength: 255, description: 'nur mit fromRepository: Branch oder Commit (Vorgabe Standard-Branch)'}
+                server: {type: string, description: 'Name des PhpStorm-Servers (Vorgabe: serverName der Datei, sonst der erste)'}
+      responses:
+        '200': {description: 'Vorschau; ok=false mit code deploy_phpstorm_invalid, deploy_phpstorm_missing, deploy_phpstorm_server_missing, deploy_rules_invalid oder einem GitHub-Code', content: {application/json: {schema: {$ref: '#/components/schemas/DeployPhpStormResult'}}}}
+        '400': {description: 'deploy_source_ambiguous, deploy_phpstorm_invalid (Body)'}
+        '401': {description: Keine Personen-Sitzung}
+        '403': {description: Ohne manage am Projekt}
         '404': {description: Ziel unbekannt oder nicht sichtbar}
   /v1/deploy-targets/{targetID}/compare:
     parameters: [{name: targetID, in: path, required: true, schema: {type: string, format: uuid}}]
@@ -625,6 +657,24 @@ components:
         commit: {type: string}
         defaultBranch: {type: string}
         onDefaultBranch: {type: boolean, description: nur dann taugt der Commit als Basis eines Pull Requests}
+    DeployPhpStormResult:
+      type: object
+      required: [ok]
+      properties:
+        ok: {type: boolean}
+        code: {type: string}
+        servers: {type: array, items: {type: string}}
+        server: {type: string}
+        basePath: {type: string, description: 'relativ zum Anmeldeordner, ohne führendes /'}
+        skipped: {type: array, items: {type: string}, description: 'Ausschlüsse, die keine Zuordnung abdeckt'}
+        rules: {$ref: '#/components/schemas/Rules'}
+        newlyExcluded:
+          type: object
+          description: nur aus dem Repository
+          properties:
+            count: {type: integer}
+            paths: {type: array, maxItems: 500, items: {type: string}}
+        source: {$ref: '#/components/schemas/DeploySource'}
     DeployGitHubInfo:
       type: object
       required: [ok]
