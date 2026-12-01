@@ -51,16 +51,19 @@ for (const width of [960, 1024, 1280, 1536]) {
 						const r = l.getBoundingClientRect();
 						return { name: l.getAttribute('data-name'), left: Math.round(r.left), right: Math.round(r.right), width: Math.round(r.width) };
 					}),
-					add: Math.round((document.querySelector('[data-testid="board-add-column"]') as HTMLElement).getBoundingClientRect().right)
+					add: Math.round((document.querySelector('[data-testid="board-add-column"]') as HTMLElement).getBoundingClientRect().right),
+					spare: Math.round((document.querySelector('[data-testid="board-add-column"]') as HTMLElement).getBoundingClientRect().width - 36)
 				};
 			});
 			const label = `${width} ${colorScheme}: ${JSON.stringify(m)}`;
 			for (const lane of m.lanes) {
 				expect(lane.right, `lane ${lane.name} cut off at ${label}`).toBeLessThanOrEqual(m.window);
-				expect(lane.width, `lane ${lane.name} too narrow at ${label}`).toBeGreaterThanOrEqual(176);
+				expect(lane.width, `lane ${lane.name} too narrow at ${label}`).toBeGreaterThanOrEqual(158);
 			}
 			expect(m.add, `add-column slot cut off at ${label}`).toBeLessThanOrEqual(m.window);
 			expect(m.scroll, `board scrolls sideways at ${label}`).toBeLessThanOrEqual(1);
+			// Room to spare (width of the add-column slot above its 36 px minimum): Linux runners (CI) lose a few pixels to scrollbars and font metrics, the layout must not sit on the edge.
+			expect(m.spare, `no room to spare at ${label}`).toBeGreaterThanOrEqual(40);
 			expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `page overflows at ${label}`).toBeLessThanOrEqual(0);
 			// The text of the cards is still readable: the title of each card is visible inside its column.
 			for (const name of COLUMNS) {
@@ -83,7 +86,7 @@ test('768 px: too narrow for three columns, so the board scrolls sideways and th
 		await page.waitForTimeout(400);
 		const box = (await last.boundingBox())!;
 		expect(box.x + box.width, `last column cut off at 768 ${colorScheme}`).toBeLessThanOrEqual(768);
-		expect(box.width).toBeGreaterThanOrEqual(176);
+		expect(box.width).toBeGreaterThanOrEqual(158);
 		expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 'page itself must not overflow').toBeLessThanOrEqual(0);
 		await page.screenshot({ path: shot(768, colorScheme), animations: 'disabled' });
 	}

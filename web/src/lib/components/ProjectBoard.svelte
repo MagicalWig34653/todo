@@ -414,7 +414,7 @@
 	{#each lanes as lane (lane.laneKey)}
 		{#if columnIndicatorBefore(lane)}<div class="bg-ui-accent h-40 w-0.5 shrink-0 self-stretch rounded-full" aria-hidden="true"></div>{/if}
 		<section
-			class="flex w-[82vw] max-w-72 shrink-0 snap-start flex-col gap-2 menu:w-72 menu:min-w-44 menu:shrink"
+			class="flex w-[82vw] max-w-72 shrink-0 snap-start flex-col gap-2 menu:w-72 menu:min-w-40 menu:shrink"
 			aria-label={laneTitle(lane)}
 			data-testid="board-lane"
 			data-name={laneTitle(lane)}
@@ -494,7 +494,7 @@
 				<form class="flex items-center gap-1.5" onsubmit={(e) => addTask(e, lane)}>
 					<Plus class="text-muted-foreground ml-1 size-4 shrink-0" aria-hidden="true" />
 					<input
-						class="placeholder:text-muted-foreground h-8 min-w-0 flex-1 rounded-md bg-transparent px-1 text-sm outline-none focus-visible:ring-2"
+						class="placeholder:text-muted-foreground h-8 min-w-0 flex-1 text-ellipsis rounded-md bg-transparent px-1 text-sm outline-none focus-visible:ring-2"
 						placeholder={t('board.addTask')}
 						aria-label={t('board.addTaskIn', { name: laneTitle(lane) })}
 						disabled={!canEdit}
@@ -520,13 +520,14 @@
 		{:else}
 			<button
 				type="button"
-				class="text-muted-foreground hover:bg-muted flex h-9 items-center gap-2 rounded-lg px-2.5 text-sm"
+				class="text-muted-foreground hover:bg-muted flex h-9 w-9 items-center justify-center gap-2 rounded-lg text-sm xl:w-auto xl:justify-start xl:px-2.5"
 				data-testid="add-column"
 				disabled={!canEdit}
-				title={needEdit}
+				title={needEdit ?? t('board.addColumn')}
+				aria-label={t('board.addColumn')}
 				onclick={() => (addingColumn = true)}
 			>
-				<Plus class="size-4 shrink-0" aria-hidden="true" /><span class="truncate">{t('board.addColumn')}</span>
+				<Plus class="size-4 shrink-0" aria-hidden="true" /><span class="hidden truncate xl:inline">{t('board.addColumn')}</span>
 			</button>
 		{/if}
 	</div>
