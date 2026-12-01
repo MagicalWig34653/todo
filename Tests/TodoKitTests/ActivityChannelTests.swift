@@ -51,6 +51,13 @@ final class ActivityChannelTests: XCTestCase {
             let creation = try entry(feed, id, "task.created")
             XCTAssertEqual(creation["actorType"] as? String, "Person")
             XCTAssertEqual(creation["actorID"] as? String, f.userID.uuidString)
+            // The command center card (overview in the PWA) carries it as well.
+            let center = try await f.test.json(.GET, "/v1/command-center?projectID=\(project)", token: f.session)
+            let lanes = try XCTUnwrap(center.body?["lanes"] as? [[String: Any]], "\(center.body ?? [:])")
+            let cards = lanes.flatMap { ($0["cards"] as? [[String: Any]]) ?? [] }.compactMap { $0["task"] as? [String: Any] }
+            let own = try XCTUnwrap(cards.first { ($0["id"] as? String) == id }, "\(center.body ?? [:])")
+            XCTAssertEqual(own["createdVia"] as? String, "mcp")
+            XCTAssertEqual(own["createdViaName"] as? String, "Test Client")
             // The timeline of the card says the same.
             let timeline = try await f.test.json(.GET, "/v1/tasks/\(id)/activity", token: f.session)
             let events = try XCTUnwrap(timeline.body?["items"] as? [[String: Any]])

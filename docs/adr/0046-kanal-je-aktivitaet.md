@@ -24,7 +24,9 @@ gehandelt hat. Der Wächter des Brains konnte deshalb nicht verlässlich auf neu
   aus alten Zeilen ließe er sich nur raten. Empfänger lesen „fehlt“ als „unbekannt“, nicht als „Person“.
 - Der Verbindungsname ist für alle sichtbar, die die Karte lesen dürfen, wie heute schon der Agentenname an Kommentaren und
   Fortschritt.
-- PWA: kleines Agenten-Symbol bei `mcp` an der Karte (Liste, Board, Planung, Kartenfenster) und am Aktivitätseintrag.
+- PWA: kleines Agenten-Symbol bei `mcp` an der Karte (Liste, Board, Planung, Kartenfenster, Überblick) und am
+  Aktivitätseintrag. Damit der Überblick es zeigen kann, trägt auch die Karte der Kommandozentrale `createdVia` und
+  `createdViaName` (`command-center.yaml` 1.13.0).
   Die Swift-Oberfläche ist nicht Teil dieses Schritts.
 
 ## Verworfen

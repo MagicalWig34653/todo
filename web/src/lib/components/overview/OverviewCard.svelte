@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ViaMark from '../ViaMark.svelte';
 	import Timestamp from '../Timestamp.svelte';
 	import type { CommandCard } from '#lib/api.js';
 	import { percentOf, progressCounter } from '#lib/commandCenter.js';
@@ -43,6 +44,7 @@
 				<span class="size-2 shrink-0 rounded-full" style:background-color={workspace.colorOf(card.project.id)} aria-hidden="true"></span>
 				<span class="text-muted-foreground truncate">{card.project.name}</span>
 			</span>
+			<ViaMark via={card.task.createdVia} name={card.task.createdViaName} />
 			{#if card.isFeature}<Badge variant="accent"><Layers aria-hidden="true" />{t('cc.card.feature')}</Badge>{/if}
 			{#if showLane}<Badge data-testid="oc-lane">{t(`cc.lane.${card.lane}` as MessageKey)}</Badge>{/if}
 		</div>

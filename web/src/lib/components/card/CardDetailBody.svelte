@@ -49,6 +49,7 @@
 	import CardSubtasks from './CardSubtasks.svelte';
 	import ImageGallery from './ImageGallery.svelte';
 	import InlineEdit from './InlineEdit.svelte';
+	import ViaMark from '../ViaMark.svelte';
 	import Markdown from './Markdown.svelte';
 	import SideSection from './SideSection.svelte';
 	import TaskMilestone from './TaskMilestone.svelte';
@@ -661,6 +662,12 @@
 						{#if task?.createdAt && !isTask}
 							<dt class="text-muted-foreground">{t('time.created')}</dt>
 							<dd data-tabular data-testid="card-created"><Timestamp value={task.createdAt} /></dd>
+						{/if}
+						{#if task?.createdVia === 'mcp'}
+							<dt class="text-muted-foreground">{t('card.side.via')}</dt>
+							<dd class="flex min-w-0 items-center gap-1.5 [overflow-wrap:anywhere]" data-testid="card-created-via">
+								<ViaMark via={task.createdVia} name={task.createdViaName} />{task.createdViaName ?? t('card.side.viaAgent')}
+							</dd>
 						{/if}
 						{#if task?.updatedAt}
 							<dt class="text-muted-foreground">{t('time.updated')}</dt>

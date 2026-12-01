@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ViaMark from './ViaMark.svelte';
 	import { onDestroy, onMount, tick, untrack } from 'svelte';
 	import { api, type FeedItem } from '#lib/api.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
@@ -148,6 +149,7 @@
 			<li class="flex flex-col gap-0.5 px-3 py-2.5 text-sm" data-testid="feed-item" data-kind={a.kind} data-source={a.source}>
 				<div class="flex flex-wrap items-baseline gap-x-1.5">
 					<span class="font-medium" data-testid="feed-actor">{actor(a)}</span>
+					<span class="self-center empty:hidden"><ViaMark via={a.via} name={a.viaName} kind="event" /></span>
 					<span data-testid="feed-label">{label(a)}</span>
 				</div>
 				<div class="text-muted-foreground flex flex-wrap items-center gap-x-2 text-xs">

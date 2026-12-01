@@ -20,6 +20,7 @@
 	import Popover from './app/Popover.svelte';
 	import IdChip from './IdChip.svelte';
 	import AssigneeChip from './AssigneeChip.svelte';
+	import ViaMark from './ViaMark.svelte';
 	import CalendarDays from '@lucide/svelte/icons/calendar-days';
 	import Check from '@lucide/svelte/icons/check';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
@@ -336,6 +337,7 @@
 				<div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
 					<IdChip id={task.id} subtle testid="board-card-id" />
 					<AssigneeChip {task} />
+					<ViaMark via={task.createdVia} name={task.createdViaName} />
 					{#if pl?.dueAt}
 						<span class={['inline-flex items-center gap-1', dueTone(pl.dueAt, task.status === 'done')]} data-testid="card-due"><CalendarDays class="size-3.5" aria-hidden="true" />{formatWhen(pl.dueAt)}</span>
 					{/if}

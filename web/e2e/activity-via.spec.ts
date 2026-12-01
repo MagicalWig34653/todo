@@ -24,7 +24,9 @@ async function shot(name: string) {
 	if (!SHOTS) return;
 	for (const scheme of ['light', 'dark'] as const) {
 		await page.emulateMedia({ colorScheme: scheme });
-		await page.screenshot({ path: join(SHOTS, `${name}-${scheme}.png`) });
+		// The scheme switch starts colour transitions; the picture is only true after they have ended.
+		await page.waitForTimeout(600);
+		await page.screenshot({ path: join(SHOTS, `${name}-${scheme}.png`), animations: 'disabled' });
 	}
 	await page.emulateMedia({ colorScheme: 'light' });
 }
@@ -74,6 +76,7 @@ test('the agent symbol sits on the card the agent created, in list, board and ca
 	await page.goto(`/project/${ids.project}?card=task:${ids.agent}`);
 	const dialog = page.getByTestId('card-dialog');
 	await expect(dialog.getByTestId('card-tabpanel')).toBeVisible();
+	await dialog.getByTestId('card-updated').scrollIntoViewIfNeeded();
 	await shot('karte-agent');
 	await expect.soft(dialog.getByTestId('card-created-via')).toContainText(CONNECTION);
 	await page.goto(`/project/${ids.project}?card=task:${ids.own}`);

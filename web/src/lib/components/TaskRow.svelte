@@ -11,6 +11,7 @@
 	import Maximize2 from '@lucide/svelte/icons/maximize-2';
 	import TaskChips from './TaskChips.svelte';
 	import AssigneeChip from './AssigneeChip.svelte';
+	import ViaMark from './ViaMark.svelte';
 	import TaskDetail from './TaskDetail.svelte';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 
@@ -50,7 +51,7 @@
 <li class="bg-card rounded-xl border p-3 shadow-card" data-testid={testid}>
 	<div class="flex flex-wrap items-center gap-2">
 		<Checkbox class="size-5" checked={done} disabled={busy} aria-label={done ? t('tasks.reopen') : t('tasks.done')} onchange={toggle} />
-		<span class={['min-w-0 flex-1 basis-40 text-sm font-medium break-words', done && 'text-muted-foreground line-through']}>{task.title} <AssigneeChip {task} /></span>
+		<span class={['min-w-0 flex-1 basis-40 text-sm font-medium break-words', done && 'text-muted-foreground line-through']}>{task.title} <AssigneeChip {task} /> <ViaMark via={task.createdVia} name={task.createdViaName} /></span>
 		{#if chips}<TaskChips pt={chips} status={task.status} />{/if}
 		{#if project}
 			<a
