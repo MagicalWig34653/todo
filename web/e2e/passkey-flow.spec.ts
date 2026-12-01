@@ -399,6 +399,8 @@ test('recurrence, reminders, dependencies, milestones and filter changes', async
 	await again.getByRole('button', { name: 'Voraussetzung hinzufügen' }).click();
 	await expect(again.getByTestId('dependency')).toContainText('Einkaufen');
 	await again.getByRole('button', { name: 'Details' }).click();
+	// The details slide shut (card E6895483); until then the card still lists "Einkaufen" as its dependency.
+	await expect(again.getByTestId('dependency')).toHaveCount(0);
 	const shop = page.getByTestId('task-item').filter({ hasText: 'Einkaufen' });
 	await shop.getByRole('button', { name: 'Details' }).click();
 	await shop.getByLabel('Voraussetzung wählen').selectOption({ label: 'Putzen' });

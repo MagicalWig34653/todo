@@ -170,7 +170,7 @@
 }
 
 /*
- * Calm motion (card E6895483): short (150–250 ms), only opacity and a few pixels, never on the first paint of a page.
+ * Calm motion (card E6895483): short (150–250 ms), only opacity, never on the first paint of a page.
  * Svelte transitions use motionMs() (lib/settle.svelte.ts), which gives 0 with reduced motion.
  */
 :root {
@@ -184,9 +184,9 @@
 	}
 }
 @keyframes motion-rise {
+	/* Opacity only: a transform would change the measured size and position of the dialog while it opens. */
 	from {
 		opacity: 0;
-		transform: translateY(6px) scale(0.985);
 	}
 }
 @keyframes skeleton-appear {
