@@ -4,6 +4,7 @@
 	import { validateAnswer } from '#lib/commandCenter.js';
 	import { t } from '#lib/i18n/index.js';
 	import { attempt } from '#lib/notice.svelte.js';
+	import { settle, settleKey } from '#lib/settle.svelte.js';
 	import ChatField from '../card/ChatField.svelte';
 	import Markdown from '../card/Markdown.svelte';
 	import OptionButtons from './OptionButtons.svelte';
@@ -34,7 +35,8 @@
 		assigneeName?: string | null;
 		/** A question of a local runner job: it cannot be handed over. */
 		runner?: boolean;
-		onanswered: () => void | Promise<void>;
+		/** `answered`: false after a refused answer (the card shows again, the notice says why). */
+		onanswered: (answered: boolean) => void | Promise<void>;
 	}
 	let { createdAt, answeredAt, id, prompt, options, blocking = false, askedBy, context, size = 'sm', onopen, bare = false, projectID, assigneeID, assigneeName, runner = false, onanswered }: Props = $props();
 
@@ -47,11 +49,14 @@
 		const value = validateAnswer(options, answer, own || options.length === 0);
 		if (!value || busy) return;
 		busy = true;
-		const ok = await attempt(() => api.answerQuestion(id, value, own && options.length > 0));
+		// Confirmed at once, the card collapses while the server answers; a failure brings it back (card E6895483).
+		const key = settleKey.question(id);
+		const ok = await settle.run(key, t('settle.answered', { answer: value }), () => attempt(() => api.answerQuestion(id, value, own && options.length > 0)));
 		busy = false;
 		if (ok) text = '';
 		// Also after a conflict (answered elsewhere first): show the real state.
-		await onanswered();
+		await onanswered(ok);
+		settle.release(key);
 	}
 </script>
 
@@ -67,7 +72,7 @@
 		</div>
 	</div>
 	{/if}
-	<Responsibility kind="question" {id} {projectID} {assigneeID} {assigneeName} {runner} onchanged={onanswered} />
+	<Responsibility kind="question" {id} {projectID} {assigneeID} {assigneeName} {runner} onchanged={() => onanswered(true)} />
 	{#if options.length > 0}
 		<OptionButtons {size} items={options.map((o) => ({ key: o, label: o }))} onpick={(o) => send(o)} disabled={busy} label={t('cc.question.pick')} testid="question-option" />
 	{/if}

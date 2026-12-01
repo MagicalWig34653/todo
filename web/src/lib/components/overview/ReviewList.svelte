@@ -28,6 +28,8 @@
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import EmptyState from '../app/EmptyState.svelte';
 	import ReviewDecision from './ReviewDecision.svelte';
+	import SettleSlot from '../SettleSlot.svelte';
+	import { settleKey } from '#lib/settle.svelte.js';
 	import Gauge from '@lucide/svelte/icons/gauge';
 	import X from '@lucide/svelte/icons/x';
 
@@ -225,7 +227,7 @@
 
 	<ul class="flex flex-col gap-3" data-testid="cc-reviews">
 		{#each listed as r (r.id)}
-			<li class="flex items-start gap-2" data-testid="review-row" data-review-id={r.id}>
+			<SettleSlot as="li" keys={[settleKey.review(r.taskID)]}><div class="flex items-start gap-2" data-testid="review-row" data-review-id={r.id}>
 				<label class="flex min-h-9 min-w-9 shrink-0 cursor-pointer items-center justify-center">
 					<Checkbox
 						checked={selected.has(r.id)}
@@ -256,7 +258,7 @@
 						onnotetext={(hasText) => (rowText[r.id] = hasText)}
 					/>
 				</div>
-			</li>
+			</div></SettleSlot>
 		{/each}
 	</ul>
 

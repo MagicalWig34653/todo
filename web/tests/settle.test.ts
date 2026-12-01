@@ -1,0 +1,56 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { COLLAPSE_MS, CONFIRM_MS, settle } from '../src/lib/settle.svelte.js';
+
+// Card E6895483: optimistic answer, collapse after the confirmation, rollback on failure.
+describe('settle', () => {
+	beforeEach(() => vi.useFakeTimers());
+	afterEach(() => vi.useRealTimers());
+
+	it('confirms at once, collapses after the confirmation and resolves only after the collapse', async () => {
+		let answer!: (ok: boolean) => void;
+		const run = settle.run('question:a', 'Beantwortet', () => new Promise<boolean>((r) => (answer = r)));
+		let done = false;
+		void run.then(() => (done = true));
+		expect(settle.status(['question:a'])).toBe('Beantwortet');
+		expect(settle.gone(['question:a'])).toBe(false);
+		await vi.advanceTimersByTimeAsync(CONFIRM_MS);
+		// The server has not answered yet: the card is already collapsing (optimistic).
+		expect(settle.gone(['other', 'question:a'])).toBe(true);
+		answer(true);
+		await vi.advanceTimersByTimeAsync(COLLAPSE_MS - 1);
+		expect(done).toBe(false);
+		await vi.advanceTimersByTimeAsync(1);
+		expect(await run).toBe(true);
+		// Stays hidden until the list reloaded, then the key is free again.
+		expect(settle.gone(['question:a'])).toBe(true);
+		settle.release('question:a');
+		expect(settle.status(['question:a'])).toBeNull();
+	});
+
+	it('rolls back after a failure that comes after the collapse', async () => {
+		let answer!: (ok: boolean) => void;
+		const run = settle.run('review:b', 'Freigegeben', () => new Promise<boolean>((r) => (answer = r)));
+		await vi.advanceTimersByTimeAsync(CONFIRM_MS);
+		expect(settle.gone(['review:b'])).toBe(true);
+		answer(false);
+		expect(await run).toBe(false);
+		expect(settle.gone(['review:b'])).toBe(false);
+		expect(settle.status(['review:b'])).toBeNull();
+	});
+
+	it('never collapses when the request fails during the confirmation', async () => {
+		const run = settle.run('need:c', 'Erledigt', async () => false);
+		await vi.advanceTimersByTimeAsync(CONFIRM_MS);
+		expect(await run).toBe(false);
+		expect(settle.gone(['need:c'])).toBe(false);
+		expect(settle.status(['need:c'])).toBeNull();
+	});
+
+	it('ignores a second run for a key that is still settling', async () => {
+		const first = settle.run('question:d', 'Eins', () => new Promise<boolean>(() => {}));
+		expect(await settle.run('question:d', 'Zwei', async () => true)).toBe(false);
+		expect(settle.status(['question:d'])).toBe('Eins');
+		settle.release('question:d');
+		void first;
+	});
+});

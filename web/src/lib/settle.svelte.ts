@@ -1,0 +1,65 @@
+// Answering without jumping (card E6895483, step 1). An answered question or decided review confirms at once (optimistic),
+// then its slot collapses smoothly so the cards below glide up; the server confirms in the background. A failure rolls the
+// card back (the caller's notice explains it). Slots are keyed, so every list showing the same question or review agrees.
+
+/** How long the confirmation stays in sight before the card collapses (the collapse itself is CSS, see SettleSlot). */
+export const CONFIRM_MS = 200;
+/** Length of the collapse transition in SettleSlot: a card leaves the list only after it, so nothing below moves at once. */
+export const COLLAPSE_MS = 200;
+
+export const settleKey = {
+	question: (id: string) => `question:${id}`,
+	review: (taskID: string) => `review:${taskID}`,
+	need: (id: string) => `need:${id}`
+};
+
+/** The person asked the system for less motion: JS transitions (which CSS cannot shorten) then take no time. */
+export const calm = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** Duration for a Svelte transition: `ms`, or 0 with reduced motion. */
+export const motionMs = (ms: number) => (calm() ? 0 : ms);
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+type Entry = { text: string; gone: boolean };
+
+class Settle {
+	#entries = $state<Record<string, Entry>>({});
+
+	/** The confirmation shown over the first matching slot key, or null. */
+	status(keys: readonly string[]): string | null {
+		for (const k of keys) if (this.#entries[k]) return this.#entries[k].text;
+		return null;
+	}
+
+	gone(keys: readonly string[]): boolean {
+		return keys.some((k) => this.#entries[k]?.gone);
+	}
+
+	/**
+	 * Shows `text` over the slot at once, collapses it after `CONFIRM_MS` unless `request` already failed, and rolls back
+	 * when it fails. The entry stays after success until `release`, so a slow reload never brings the card back.
+	 */
+	async run(key: string, text: string, request: () => Promise<boolean>, confirmMs = CONFIRM_MS): Promise<boolean> {
+		if (this.#entries[key]) return false;
+		this.#entries[key] = { text, gone: false };
+		let result: boolean | undefined;
+		const pending = request().then((ok) => (result = ok));
+		await wait(confirmMs);
+		if (result !== false && this.#entries[key]) this.#entries[key] = { text, gone: true };
+		const ok = await pending;
+		if (!ok) {
+			this.release(key);
+			return false;
+		}
+		// The slot is collapsed: wait for the end of the transition before the caller drops the card from its list.
+		await wait(COLLAPSE_MS);
+		return true;
+	}
+
+	/** After the list reloaded: the key may show again (for example a review whose decision was undone). */
+	release(key: string) {
+		delete this.#entries[key];
+	}
+}
+
+export const settle = new Settle();
