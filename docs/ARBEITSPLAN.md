@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 01.12.2026: Neues Projekt für Brain und Wächter freigeben (`72C56880`)
+
+- Erledigt: PWA-Dialog „Projekt hinzufügen“ mit „Freigeben für“; Nachweise in `docs/STATUS.md`.
+- Nächster Schritt: CI auf dem PR, Merge auf `main`, E2E auf dem gebauten Image. Danach Deploy durch Lino.
+
 ## Checkpoint 01.12.2026 (Nacht): Kanal je Aktivität und Karte (`D2C92F5A`, ADR 0046)
 
 - Erledigt: Backend, Verträge, PWA-Symbol; Nachweise in `docs/STATUS.md`.

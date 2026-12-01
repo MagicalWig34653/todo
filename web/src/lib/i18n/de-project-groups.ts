@@ -68,5 +68,11 @@ export const deProjectGroups = {
 	'projectGroups.rule.groups': 'Gruppen: {groups}',
 	'projectGroups.rule.groupsExcept': 'Gruppen: {groups}; ausgeschlossen: {excluded}',
 	'projectGroups.rule.selectedExcept': 'Ausgeschlossen: {excluded}',
-	'projectGroups.unknownGroup': 'unbekannte Gruppe'
+	'projectGroups.unknownGroup': 'unbekannte Gruppe',
+
+	// Card 72C56880: "Projekt anlegen" shares the new project with own connections (lib/newProjectAccess.ts).
+	'newProjectAccess.title': 'Freigeben für',
+	'newProjectAccess.hint': 'Diese Verbindungen sehen das Projekt sofort. Beim nächsten Projekt ist deine Wahl wieder vorbelegt.',
+	'newProjectAccess.brain': 'mit Brain-Vollmacht',
+	'newProjectAccess.automatic': 'bekommt neue Projekte automatisch'
 } as const;
