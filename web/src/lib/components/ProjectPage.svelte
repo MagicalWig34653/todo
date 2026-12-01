@@ -10,6 +10,7 @@
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { attempt, attemptLoad, notice } from '#lib/notice.svelte.js';
 	import type { ProjectSub } from '#lib/routing.js';
+	import { initialProjectTab, rememberProjectTab, type ProjectTab } from '#lib/projectTabs.js';
 	import { ui } from '#lib/ui.svelte.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -53,7 +54,12 @@
 	let { project, trail, onselect, onshare, sub, taskID, onroute }: Props = $props();
 
 	/** `tasks` = list/board of the project, `overview` = command center of the project (ADR 0014). */
-	let tab = $state<'tasks' | 'overview'>('tasks');
+	let tab = $state<ProjectTab>('tasks');
+	const tabScope = () => ({ accountID: auth.user?.id, projectID: project.id });
+	function selectTab(next: ProjectTab) {
+		tab = next;
+		rememberProjectTab(tabScope(), next);
+	}
 	/** Task graph (git-log style) instead of list/board; route `/project/<id>/graph`. */
 	let graphOpen = $state(false);
 	/** Classic = plain todo list/board; management = overview, agents, sync, milestones (per project and account). */
@@ -227,8 +233,9 @@
 	$effect(() => {
 		if (routeApplied || !workspace.prefsLoaded) return;
 		routeApplied = true;
-		if (sub === 'overview') tab = 'overview';
-		else if (sub === 'comments') commentsOpen = true;
+		// A task link without a subpath still opens on the task view.
+		tab = initialProjectTab(tabScope(), management, sub ?? (taskID ? 'list' : undefined));
+		if (sub === 'comments') commentsOpen = true;
 		else if (sub === 'pipeline') pipelineOpen = true;
 		else if (sub === 'deploy') deployOpen = true;
 		else if (sub === 'graph') graphOpen = true;
@@ -422,7 +429,7 @@
 		</div>
 	{/if}
 
-	{#if management}
+	{#if management && routeApplied}
 	<div class="mb-4 flex gap-4 border-b" role="tablist" aria-label={t('cc.projectTabs')} data-testid="project-tabs">
 		{#each ['tasks', 'overview'] as const as id (id)}
 			<button
@@ -434,7 +441,7 @@
 					'-mb-px min-h-9 border-b-2 px-1 text-sm font-medium transition-colors',
 					tab === id ? 'border-ui-accent text-foreground' : 'text-muted-foreground hover:text-foreground border-transparent'
 				]}
-				onclick={() => (tab = id)}
+				onclick={() => selectTab(id)}
 			>
 				{t(id === 'tasks' ? 'cc.tab.tasks' : 'cc.tab.overview')}
 			</button>

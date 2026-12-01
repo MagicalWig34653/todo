@@ -52,13 +52,17 @@ test('remembers each project tab across navigation and reload, with direct links
 				await page.emulateMedia({ colorScheme });
 				if (colorScheme === 'dark') await expect(page.locator('html')).toHaveClass(/\bdark\b/);
 				else await expect(page.locator('html')).not.toHaveClass(/\bdark\b/);
-				await page.screenshot({ path: join(shots, `project-tabs-${colorScheme}.png`) });
+				await page.screenshot({ animations: 'disabled', path: join(shots, `project-tabs-${colorScheme}.png`) });
 			}
 		}
 
 		await page.goto(`${alphaPath}/list`);
 		await expect(tasks).toHaveAttribute('aria-selected', 'true');
-		await page.goto(alphaPath);
+		await openProject(alpha);
+		await expect(overview).toHaveAttribute('aria-selected', 'true');
+		await page.goBack();
+		await expect(tasks).toHaveAttribute('aria-selected', 'true');
+		await page.goForward();
 		await expect(overview).toHaveAttribute('aria-selected', 'true');
 
 		// In classic mode the saved overview tab is unavailable.
