@@ -1586,6 +1586,12 @@ export const de = {
 	'time.answered': 'beantwortet',
 	'time.requested': 'angefragt',
 	'time.decided': 'entschieden',
+	// Confirmation over an answered card before it collapses (card E6895483).
+	'settle.answered': 'Beantwortet: „{answer}“',
+	'settle.accepted': 'Freigegeben',
+	'settle.changes': 'Änderungen angefordert',
+	'settle.chosen': 'Gewählt: {variant}',
+	'settle.action': 'Erledigt: {action}',
 } as const;
 
 export type MessageKey = keyof typeof de;

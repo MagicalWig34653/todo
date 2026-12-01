@@ -37,6 +37,8 @@
 	import AgentBriefPanel from './overview/AgentBriefPanel.svelte';
 	import OverviewCard from './overview/OverviewCard.svelte';
 	import QuestionAnswer from './overview/QuestionAnswer.svelte';
+	import SettleSlot from './SettleSlot.svelte';
+	import { settleKey } from '#lib/settle.svelte.js';
 	import SyncChip from './overview/SyncChip.svelte';
 	import SystemStatusBar from './overview/SystemStatusBar.svelte';
 	import RepositoryLine from './overview/RepositoryLine.svelte';
@@ -462,7 +464,7 @@
 		{/if}
 		<ul class="flex max-w-3xl flex-col gap-3" data-testid="cc-questions">
 			{#each visibleQuestions as q (q.id)}
-				<li class="flex flex-col gap-1">
+				<SettleSlot as="li" keys={[settleKey.question(q.id)]}>
 					<QuestionAnswer
 						createdAt={q.createdAt}
 						answeredAt={q.answeredAt}
@@ -479,7 +481,7 @@
 						runner={!!q.agentQuestionID}
 						onanswered={refresh}
 					/>
-				</li>
+				</SettleSlot>
 			{/each}
 		</ul>
 	{:else if section === 'reviews'}

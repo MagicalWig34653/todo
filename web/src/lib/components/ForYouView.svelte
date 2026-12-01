@@ -15,6 +15,9 @@
 	import { previewText } from '#lib/previewText.js';
 	import { decisionLocked, hasReviewText, isReviewAccept } from '#lib/reviewNoteLock.js';
 	import { workspace } from '#lib/workspace.svelte.js';
+	import { motionMs, settle, settleKey } from '#lib/settle.svelte.js';
+	import { slide } from 'svelte/transition';
+	import SettleSlot from './SettleSlot.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import PageHeader from './app/PageHeader.svelte';
@@ -171,29 +174,39 @@
 		}
 		if (!req || busy.has(item.id)) return;
 		busy = new Set(busy).add(item.id);
-		await attempt(async () => {
-			try {
-				await api.performAction(req.method, req.path, req.body);
-				needs = needs.filter((n) => n.id !== item.id);
-				needsTotal = Math.max(0, needsTotal - 1);
-				texts[item.id] = '';
-				noteFor = null;
-			} finally {
-				const b = new Set(busy);
-				b.delete(item.id);
-				busy = b;
-			}
-		});
+		// Confirmed at once, the card collapses while the server works; a failure brings it back (card E6895483).
+		const key = settleKey.need(item.id);
+		const ok = await settle.run(key, t('settle.action', { action: action.label }), () =>
+			attempt(async () => {
+				try {
+					await api.performAction(req.method, req.path, req.body);
+				} finally {
+					const b = new Set(busy);
+					b.delete(item.id);
+					busy = b;
+				}
+			})
+		);
+		if (ok) {
+			needs = needs.filter((n) => n.id !== item.id);
+			needsTotal = Math.max(0, needsTotal - 1);
+			texts[item.id] = '';
+			noteFor = null;
+		}
 		// Not `attempt`: it would wipe the message of a refused action (for example a plan that changed in the meantime).
 		await attemptLoad(load);
 		void attemptLoad(() => workspace.refreshLive());
+		settle.release(key);
 	}
 	/** Answered through the shared question controls (options or own text): drop the card, then reload. */
-	async function answered(item: ForYouNeed) {
-		needs = needs.filter((n) => n.id !== item.id);
-		needsTotal = Math.max(0, needsTotal - 1);
-		await attempt(load);
-		void attempt(() => workspace.refreshLive());
+	async function answered(item: ForYouNeed, ok: boolean) {
+		if (ok) {
+			needs = needs.filter((n) => n.id !== item.id);
+			needsTotal = Math.max(0, needsTotal - 1);
+		}
+		// Not `attempt`: it would wipe the message of a refused answer.
+		await attemptLoad(load);
+		void attemptLoad(() => workspace.refreshLive());
 	}
 	function click(item: ForYouNeed, action: ForYouAction) {
 		const kind = needInputKind(action);
@@ -215,6 +228,8 @@
 		void attempt(load);
 		void attempt(() => workspace.refreshLive());
 	}
+	/** A feed entry hides with its own action and with the question or review it stands for. */
+	const needKeys = (item: ForYouNeed) => [settleKey.need(item.id), item.questionID && settleKey.question(item.questionID), item.kind === 'review' && item.taskID && settleKey.review(item.taskID)];
 	function actor(p: ForYouPost): string {
 		return p.actor.name ?? (p.actor.type === 'Person' ? '' : t('forYou.agent'));
 	}
@@ -241,7 +256,7 @@
 		{#if item.actions.length > 0 && (who?.kind !== 'review' || mayDecideReview(who.assigneeID, auth.user?.id, roleIn(item.projectID)))}
 			{@const free = item.actions.length === 1 && item.actions[0].requiresInput && item.actions[0].inputField === 'answer'}
 			{#if item.kind === 'question' && item.questionID && item.options.length > 0}
-				<QuestionAnswer bare id={item.questionID} prompt={item.title} options={item.options} onanswered={() => answered(item)} />
+				<QuestionAnswer bare id={item.questionID} prompt={item.title} options={item.options} onanswered={(ok) => answered(item, ok)} />
 			{:else if free}
 				<form class="flex gap-2" onsubmit={(e) => { e.preventDefault(); void run(item, item.actions[0]); }}>
 					<Input class="min-w-0 flex-1" placeholder={t('forYou.answerPlaceholder')} aria-label={t('forYou.answerPlaceholder')} bind:value={texts[item.id]} />
@@ -320,17 +335,17 @@
 							<p class="text-muted-foreground bg-card rounded-xl border p-4 text-center text-sm">{t('forYou.mineEmpty')}</p>
 						{/if}
 						{#each mine.questions as q (q.id)}
-							<div class="min-w-0" data-testid="for-me-card" data-kind="question">
+							<SettleSlot keys={[settleKey.question(q.id)]}><div class="min-w-0" data-testid="for-me-card" data-kind="question">
 								<QuestionAnswer createdAt={q.createdAt} id={q.id} prompt={q.prompt} options={q.options} blocking={q.blocking} askedBy={q.askedByLabel ?? q.askedByName} context={contextOf(q)} projectID={q.projectID} assigneeID={q.assigneeID} assigneeName={q.assigneeName} runner={!!q.agentQuestionID} onopen={() => cardDetail.open({ type: 'question', id: q.id }, orderedCards)} onanswered={changed} />
-							</div>
+							</div></SettleSlot>
 						{/each}
 						{#each mine.reviews as r (r.id)}
-							<div class="min-w-0" data-testid="for-me-card" data-kind="review">
+							<SettleSlot keys={[settleKey.review(r.taskID)]}><div class="min-w-0" data-testid="for-me-card" data-kind="review">
 								<ReviewDecision createdAt={r.createdAt} taskID={r.taskID} summary={r.summary} requestedBy={r.requestedByLabel} brainRecommended={r.brainRecommended} variants={r.variants} reviewID={r.id} projectID={r.projectID} reviewerID={r.reviewerID} assigneeName={r.assigneeName} runner={!!r.agentJobID} context={contextOf(r)} onopen={() => cardDetail.open({ type: 'review', id: r.taskID }, orderedCards)} ondecided={changed} />
-							</div>
+							</div></SettleSlot>
 						{/each}
 						{#each myPlans as item (item.id)}
-							{@render needCard(item)}
+							<SettleSlot keys={needKeys(item)}>{@render needCard(item)}</SettleSlot>
 						{/each}
 						{#each mine.tasks as task (task.id)}
 							<article class="bg-card flex min-w-0 flex-col rounded-xl border p-3" data-testid="for-me-card" data-kind="task">
@@ -345,7 +360,7 @@
 					</div>
 				{/if}
 				{#each segment === 'all' ? needs : [] as item (item.id)}
-					{@render needCard(item)}
+					<SettleSlot keys={needKeys(item)}>{@render needCard(item)}</SettleSlot>
 				{/each}
 			</div>
 		{/if}
@@ -354,7 +369,8 @@
 			<div class="flex flex-col gap-2" data-testid="posts">
 				<h3 class="text-muted-foreground text-xs font-semibold tracking-wide uppercase">{t('forYou.posts')}</h3>
 				{#each posts as post (post.id)}
-					<article class="bg-card flex flex-col gap-2 rounded-xl border p-3" data-testid="post-card" data-kind={post.kind}>
+					<!-- A new post (for example the one an answer creates) slides in instead of pushing the feed down at once (card E6895483). -->
+					<article class="bg-card flex flex-col gap-2 rounded-xl border p-3" data-testid="post-card" data-kind={post.kind} in:slide={{ duration: motionMs(200) }}>
 						<button type="button" class="flex w-full min-w-0 flex-col items-start gap-0.5 text-left [overflow-wrap:anywhere]" aria-labelledby="post-t-{post.id}" aria-describedby="post-d-{post.id}" onclick={() => cardDetail.open(cardOfPost(post), orderedCards, cardTabOfPost(post))}>
 							<span id="post-t-{post.id}" class="text-sm font-semibold">{actor(post)} {t(postTitleKey(post) as MessageKey)}</span>
 							{#if post.event === 'build.status_changed' && buildStatusOf(post.status)}

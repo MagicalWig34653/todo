@@ -10,6 +10,7 @@
 	import { decisionNeedsNote, type ReviewDecision } from '#lib/commandCenter.js';
 	import { t } from '#lib/i18n/index.js';
 	import { attempt } from '#lib/notice.svelte.js';
+	import { settle, settleKey } from '#lib/settle.svelte.js';
 	import { decisionLocked, hasReviewText, LOCKED_BUTTON } from '#lib/reviewNoteLock.js';
 	import { reviewUndo } from '#lib/reviewUndo.svelte.js';
 	import { chosenText, variantsOf } from '#lib/reviewVariants.js';
@@ -79,18 +80,24 @@
 		busy = true;
 		choosing = variantID ?? null;
 		let decided: Review | undefined;
-		const ok = await attempt(async () => {
-			decided = await api.decideReview(taskID, decision, note.trim(), variantID);
-		});
+		const picked = variantID ? variants.find((v) => v.id === variantID) : undefined;
+		const confirmation = picked ? t('settle.chosen', { variant: picked.label }) : t(decision === 'accept' ? 'settle.accepted' : 'settle.changes');
+		// Confirmed at once, the card collapses while the server decides; a failure brings it back (card E6895483).
+		const key = settleKey.review(taskID);
+		const ok = await settle.run(key, confirmation, () =>
+			attempt(async () => {
+				decided = await api.decideReview(taskID, decision, note.trim(), variantID);
+			})
+		);
 		busy = false;
 		choosing = null;
 		if (ok) {
 			note = '';
-			const picked = variantID ? variants.find((v) => v.id === variantID) : undefined;
 			reviewUndo.offer(taskID, decided?.undoUntil, picked ? chosenText({ variants, chosenVariantID: picked.id }) : null);
 		}
 		// Also after a conflict (already decided elsewhere): show the real state.
 		await ondecided();
+		settle.release(key);
 	}
 </script>
 

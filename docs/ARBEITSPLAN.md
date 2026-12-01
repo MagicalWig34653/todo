@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 01.12.2026: Karten ohne Springen (`E6895483`, Schritt 1)
+
+- Erledigt: Bestätigung sofort, weiches Einklappen, Zurücknahme bei Fehler in „Für dich“ und Kommandozentrale; Messung und Nachweise in `docs/STATUS.md`.
+- Nächster Schritt: PR, CI, Merge. Danach Schritt 2 der Karte (Skelette, Animationen allgemein, Tempo-Messung, Kartenfenster und Karten-Raster).
+
 ## Checkpoint 01.12.2026: Neues Projekt für Brain und Wächter freigeben (`72C56880`)
 
 - Erledigt: PWA-Dialog „Projekt hinzufügen“ mit „Freigeben für“; Nachweise in `docs/STATUS.md`.
