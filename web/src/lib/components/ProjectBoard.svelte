@@ -405,7 +405,7 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
 	bind:this={boardEl}
-	class="-mx-4 flex snap-x snap-mandatory items-start gap-3 overflow-x-auto px-4 pb-6 menu:-mx-8 menu:snap-none menu:gap-4 menu:px-8"
+	class="-mx-4 flex snap-x snap-mandatory items-start gap-3 overflow-x-auto px-4 pb-6 menu:-mx-8 menu:snap-none menu:gap-3 menu:px-8 xl:gap-4"
 	data-testid="board"
 	data-mode={board.mode}
 	ondragover={overBoard}
@@ -414,7 +414,7 @@
 	{#each lanes as lane (lane.laneKey)}
 		{#if columnIndicatorBefore(lane)}<div class="bg-ui-accent h-40 w-0.5 shrink-0 self-stretch rounded-full" aria-hidden="true"></div>{/if}
 		<section
-			class="flex w-[82vw] max-w-72 shrink-0 snap-start flex-col gap-2 menu:w-72"
+			class="flex w-[82vw] max-w-72 shrink-0 snap-start flex-col gap-2 menu:w-72 menu:min-w-44 menu:shrink"
 			aria-label={laneTitle(lane)}
 			data-testid="board-lane"
 			data-name={laneTitle(lane)}
@@ -508,7 +508,7 @@
 	{/each}
 	{#if columnIndicatorEnd()}<div class="bg-ui-accent h-40 w-0.5 shrink-0 self-stretch rounded-full" aria-hidden="true"></div>{/if}
 
-	<div class="flex w-[82vw] max-w-72 shrink-0 snap-start flex-col gap-2 menu:w-72">
+	<div class="flex w-[82vw] max-w-72 shrink-0 snap-start flex-col gap-2 menu:w-72 menu:min-w-9 menu:shrink menu:overflow-hidden" data-testid="board-add-column">
 		{#if addingColumn}
 			<form class="flex flex-col gap-2" onsubmit={addColumn}>
 				<Input data-autofocus bind:value={columnName} placeholder={t('board.columnName')} aria-label={t('board.columnName')} />
@@ -526,7 +526,7 @@
 				title={needEdit}
 				onclick={() => (addingColumn = true)}
 			>
-				<Plus class="size-4" aria-hidden="true" />{t('board.addColumn')}
+				<Plus class="size-4 shrink-0" aria-hidden="true" /><span class="truncate">{t('board.addColumn')}</span>
 			</button>
 		{/if}
 	</div>

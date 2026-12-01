@@ -1,5 +1,13 @@
 # Status
 
+## Nachtrag 01.12.2026: Board bei ca. 960 px ohne abgeschnittene Spalte (Karte `FB89211B`, Erwartung f-6555bd6d; nur PWA, kein Deploy)
+
+- Ursache: Spalten waren ab 768 px fest 288 px breit (`menu:w-72`, `shrink-0`). Bei 960 px bleiben neben der Seitenleiste (288 px) nur etwa 590 px, drei Spalten plus „Spalte hinzufügen“ brauchten über 1200 px, die dritte Spalte „In Prüfung“ lief aus dem Fenster.
+- Umsetzung (`ProjectBoard.svelte`): ab 768 px dürfen Spalten und der Slot „Spalte hinzufügen“ schrumpfen (`menu:shrink`, Mindestbreite 176 px bzw. 36 px, Spaltenabstand 12 px, ab `xl` 16 px). Bei 960 px sind die drei Spalten voll sichtbar, die Karten brechen den Titel um, nichts ist abgeschnitten. Unter etwa 900 px (bei 768 px) reicht der Platz für drei Spalten nicht; dort scrollt das Board wie bisher seitlich, die letzte Spalte lässt sich vollständig heranholen (Test).
+- Test zuerst rot (`e2e/board-columns-width.spec.ts`, 960 px: Spalte „In Prüfung“ rechts bei 1216 px bei Fensterbreite 960, danach grün): 960, 1024, 1280, 1536 px hell und dunkel (Spalten im Fenster, Mindestbreite, Slot „Spalte hinzufügen“, kein seitliches Scrollen der Seite, Karten im Fenster) plus 768 px (Scroll bis zur letzten Spalte).
+- Läufe: Playwright Chromium, Firefox und WebKit je 6/6 grün; svelte-check 0 Fehler; Vitest 966 grün; alle 77 Playwright-Specs (Chromium, je eigene Datenbank) grün bis auf `card-detail` (Erinnerung im Kartenfenster, 1x unter Volllast rot, danach einzeln 2x 15/15 grün: Flake, bereits zuvor einmal beobachtet). Swift unverändert seit 113f3e0.
+- Offen: Handy-CLS (0,040) und die 20 API-Anfragen beim Kaltstart (Folgeschritte dieses Auftrags, siehe unten, falls bearbeitet); Abstimmung mit dem Bedienkonzept 03BA5012 nicht nötig (nur Breite der Spalten, keine Bedienung geändert).
+
 ## Nachtrag 01.12.2026: Skelette, ruhige Animationen und Tempo (Karte `E6895483`, Schritt 2, Erwartung f-a1d754af; nur PWA, kein Deploy)
 
 - **Abstimmung:** Bedienkonzept `03BA5012` (PR #12, nur Konzept) wird nicht vorweggenommen: keine neuen Bedienelemente, nur Bewegung, Platzhalter und Auslieferung bestehender Oberflächen.

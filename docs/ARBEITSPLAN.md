@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 01.12.2026: Board bei ca. 960 px (`FB89211B`)
+
+- Stand: Spalten schrumpfen ab 768 px bis 176 px, dritte Spalte bei 960 px sichtbar. Test `board-columns-width.spec.ts` (rot, dann grün), Chromium/Firefox/WebKit grün. Details in STATUS.md.
+- Nächster Schritt: Handy-CLS (0,040) und Kaltstart-Anfragen (20 API-Aufrufe) aus `E6895483`, falls die Frist reicht.
+
 ## Checkpoint 01.12.2026: Skelette, Animationen, Tempo (`E6895483`, Schritt 2)
 
 - Erledigt: PR #13 gemergt (`7f1e39d`); Skelette nach 150 ms, ruhige Animationen mit reduced-motion, Brotli/gzip-Auslieferung (`91e7e2d`); Messung vorher/nachher in `docs/STATUS.md`.
