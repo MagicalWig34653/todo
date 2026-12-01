@@ -1,4 +1,4 @@
-<!-- manual-version: 1.63.0 -->
+<!-- manual-version: 1.64.0 -->
 # Todolino agent manual
 
 This manual is written for coding agents (Claude Code and others) that work for a person through the Todolino MCP server. It is served by the MCP tool `get_manual`, the MCP resource `todo://manual` and `GET /v1/manual`. Fetch it once at the start of a session and re-read the section you need when unsure. The manual is versioned (see the first line); `get_manual` returns the version and a structured `conventions` object.
@@ -304,7 +304,7 @@ All tool arguments are JSON objects; unknown fields are rejected. Ids are UUID s
 | `get_overview_now` | tasks:read | What is happening now across your projects: block `now` (running, waiting, recentlyDone, silent) first, then per project cards, sessions, jobs, builds, questions, reviews, activity. `compact: true` returns only `now`, short. |
 | `get_daily_brief` | tasks:read | Daily brief: what waits for the person, orphaned claims, stale projects, running, done since a date; `format=line` gives one short line. |
 | `list_tasks` | tasks:read | Tasks of a project with planning; optional `overdue: true` for unfinished overdue tasks, `orphaned: true` for in-progress tasks with a claim that shows no sign of life for over 24 hours. |
-| `get_task` | tasks:read | One task. |
+| `get_task` | tasks:read | One task (`createdVia` says whether the app, the web app or an agent created it). |
 | `get_task_context` | tasks:read | Task plus subtasks, criteria, comments, questions, review, builds, progress. |
 | `create_task` | tasks:write | New task in a project; optional `columnID`, `dueDate`, `priority`. Runs the same rules as the app (activity, recurrence, clean-up on project change). |
 | `update_task` | tasks:write | Edit title, description, status, project (needs `version`). Moving releases the card from its parent and its subtasks; it fails with `agent_work_open` while a runner job, an unconfirmed run or a pipeline execution of the card is open. |
@@ -403,7 +403,7 @@ All tool arguments are JSON objects; unknown fields are rejected. Ids are UUID s
 | `add_project_comment` | comments:write | Comment on a project. |
 | `update_project_comment` | comments:write | Edit one of your own project comments. |
 | `delete_project_comment` | comments:write | Class C: asks the person to confirm deleting a project comment. |
-| `list_activity` | tasks:read | Activity feed, only from the projects of this connection. |
+| `list_activity` | tasks:read | Activity feed, only from the projects of this connection; each entry says its channel (`via`). |
 | `read_attachment` | attachments:read | Attachment metadata, build info and an inline preview only for tiny images (up to 45000 bytes); bigger ones return `previewOmitted: preview_unavailable` and a hint. |
 | `get_attachment_download` | attachments:read | Signed URL (5 minutes, one attachment, GET) to download a file. Run `scripts/fetch-attachment.sh <url> [dir]` of the plugin and `Read` the printed path to look at a screenshot. Never post the URL on the board. |
 | `register_build` | attachments:write | Turn a finished attachment into a build screenshot (idempotent). |
@@ -451,6 +451,8 @@ Resources: `todo://manual` (this manual, Markdown), `todo://conventions` (JSON),
 **Changed in 1.49.0:** project groups (card BEF08998, ADR 0037, `connections.yaml` 1.8.0, `oauth-mcp.yaml` 1.13.0). The person can give a connection or a brain mandate whole project groups or "all my projects except …"; what you reach is resolved on every call, so it can grow or shrink at any time (a project leaving a group is `not_found` / `outside_brain_mandate` at once). New read-only tool `list_project_groups`; `get_connection` gains `selection` and mandate `mode`/`groups`. No tool writes groups or mandates. Projects you create with `create_project` are yours alone: "all except" of other connections and of mandates does not include them until the person chooses them. `set_connection_projects` may now also answer `excluded_by_group` (409).
 
 **Changed in 1.56.0:** responsibility (card 8B4BAC2E, ADR 0043, new `contracts/assignments.yaml` 1.0.0, `command-center.yaml` 1.11.0, `push.yaml` 1.3.0, `oauth-mcp.yaml` 1.19.0), additive and without new scopes: tools `list_assignees`, `set_assignee`, `list_for_me`; `ask_question` and `request_review` take `assigneeID`; cards, questions and reviews carry `assigneeID`. Push goes only to the responsible person when there is one. A reviewer now needs edit rights (before: read). See "Responsibility".
+
+**Changed in 1.64.0:** channel of every write (ADR 0046, card D2C92F5A), additive, no new tool, parameter or scope. `list_activity` entries and the card timeline carry `via` (`web` browser session, `app` native app session, `mcp` agent connection); for `mcp` also `viaName` (connection name at that time) and `viaConnectionID` (as in `list_connections`). Task objects (`get_task`, lists, `create_task`) carry `createdVia`, `createdViaName`, `createdViaConnectionID`; command center cards carry `createdVia` and `createdViaName` in `task` (`contracts/command-center.yaml` 1.13.0). The actor fields are unchanged: several MCP writes still book the person as actor, so tell person and agent apart by `via`, not by `actorType`. Older rows, background jobs and the runner have no channel (field absent): treat that as unknown, not as a person. The outgoing webhook payload adds `via` (`app`, `web`). New migrations `AddActivityChannel` and `AddProjectActivityChannel` (nullable columns).
 
 **Changed in 1.63.0:** upload to production targets (card 682BB5C2, ADR 0045, `contracts/deploy.yaml` 1.10.0, `oauth-mcp.yaml` 1.24.0), without new tools or scopes: `plan_deploy`, `request_deploy` and `plan_deploy_rollback` work on `stage: prod`; `deploy_stage_not_supported` is gone, plain FTP production answers `deploy_prod_unencrypted`. Only a person approves, and confirms production every time.
 

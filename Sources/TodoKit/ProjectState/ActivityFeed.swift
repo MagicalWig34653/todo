@@ -15,6 +15,10 @@ struct ActivityFeedItem: Content {
     var actorName: String?
     let kind: String
     let subjectID: UUID?
+    /// Channel of the write (ADR 0046), see `ActivityDTO`.
+    let via: String?
+    let viaConnectionID: UUID?
+    let viaName: String?
     let createdAt: Date?
 }
 
@@ -100,7 +104,7 @@ struct ActivityFeedService: Sendable {
                 id: try event.requireID(), source: "task", projectID: task.projectID, projectName: project?.name ?? "",
                 taskID: task.id, taskTitle: task.title, sequence: event.sequence, actorType: event.actorType,
                 actorID: event.actorID, actorName: nil, kind: event.kind, subjectID: event.subjectID,
-                createdAt: event.createdAt)))
+                via: event.via, viaConnectionID: event.viaConnectionID, viaName: event.viaName, createdAt: event.createdAt)))
         }
 
         var projectQuery = ProjectActivityEvent.query(on: db).filter(\.$projectID ~~ ids)
@@ -120,7 +124,8 @@ struct ActivityFeedService: Sendable {
                 id: try event.requireID(), source: "project", projectID: event.projectID,
                 projectName: projects[event.projectID]?.name ?? "", taskID: nil, taskTitle: nil, sequence: event.sequence,
                 actorType: event.actorType, actorID: event.actorID, actorName: nil, kind: event.kind,
-                subjectID: event.subjectID, createdAt: event.createdAt)))
+                subjectID: event.subjectID, via: event.via, viaConnectionID: event.viaConnectionID, viaName: event.viaName,
+                createdAt: event.createdAt)))
         }
 
         rows.sort { a, b in a.key.0 != b.key.0 ? a.key.0 > b.key.0 : a.key.1 > b.key.1 }

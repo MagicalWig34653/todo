@@ -67,7 +67,13 @@ export interface TaskPlanningSummary {
 	hasRecurrence: boolean;
 	reminderCount: number;
 }
+/** ADR 0046: the channel of a write. `mcp` = an agent connection; absent on older data. */
+export type Channel = 'app' | 'web' | 'mcp';
 export interface Task {
+	createdVia?: Channel | null;
+	/** Connection name and id, only for `mcp`. */
+	createdViaName?: string | null;
+	createdViaConnectionID?: string | null;
 	createdAt?: string | null;
 	updatedAt?: string | null;
 	id: string;
@@ -155,6 +161,9 @@ export interface FeedItem {
 	actorName?: string | null;
 	kind: string;
 	subjectID?: string | null;
+	via?: Channel | null;
+	viaName?: string | null;
+	viaConnectionID?: string | null;
 	createdAt?: string | null;
 }
 export interface FeedPage {
@@ -413,6 +422,9 @@ export interface Activity {
 	actorName?: string | null;
 	kind: string;
 	subjectID?: string | null;
+	via?: Channel | null;
+	viaName?: string | null;
+	viaConnectionID?: string | null;
 	createdAt?: string | null;
 }
 
@@ -662,7 +674,7 @@ export interface SubtaskBrief {
 	progressPercent: number;
 }
 export interface CommandCard {
-	task: { id: string; title: string; status: TaskStatus; version: number; columnID?: string | null; columnName?: string | null; createdAt?: string | null; updatedAt?: string | null };
+	task: { id: string; title: string; status: TaskStatus; version: number; columnID?: string | null; columnName?: string | null; createdAt?: string | null; updatedAt?: string | null; createdVia?: Channel | null; createdViaName?: string | null };
 	project: { id: string; name: string; color?: string | null; parentID?: string | null };
 	kind: 'task' | 'feature';
 	isFeature: boolean;

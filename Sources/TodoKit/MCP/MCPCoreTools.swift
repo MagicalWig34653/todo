@@ -14,7 +14,7 @@ extension MCPController {
                           "overdue": Schema.boolean("Only unfinished tasks with planning.dueAt before server time (default false, no filter)." ),
                           "orphaned": Schema.boolean("true: only in-progress tasks whose claim has had no sign of life (progress, comment, activity, runner event) for over 24 hours; false: the others. Omitted: no filter.")], required: ["projectID"]),
         Tool(name: "get_task", scope: "tasks:read",
-             description: "Read one task (title, description, status open|in_progress|in_review|done, version, columnID). For comments, questions, reviews and progress use get_task_context.",
+             description: "Read one task (title, description, status open|in_progress|in_review|done, version, columnID, createdVia app|web|mcp with createdViaName and createdViaConnectionID for mcp; omitted for older cards). For comments, questions, reviews and progress use get_task_context.",
              properties: ["id": Schema.uuid("Task id.")], required: ["id"]),
         Tool(name: "create_task", scope: "tasks:write",
              description: "Create a task in a project (status open). Use set_task_structure afterwards to mark it a feature or attach it to a parent feature. Requires edit rights on the project.",

@@ -75,6 +75,9 @@ struct CardTask: Content {
     let columnName: String?
     let createdAt: Date?
     let updatedAt: Date?
+    /// Channel the card was created through (ADR 0046), omitted when unknown.
+    let createdVia: String?
+    let createdViaName: String?
 }
 
 struct CardProject: Content {
@@ -496,7 +499,8 @@ struct CommandCenterService: Sendable {
             let kind = (s.wf?.kind == "feature" || !kids.isEmpty) ? "feature" : "task"
             return CommandCard(
                 task: CardTask(id: id, title: task.title, status: task.status, version: task.version, columnID: task.columnID,
-                    columnName: column?.name, createdAt: task.createdAt, updatedAt: task.updatedAt),
+                    columnName: column?.name, createdAt: task.createdAt, updatedAt: task.updatedAt,
+                    createdVia: task.createdVia, createdViaName: task.createdViaName),
                 project: CardProject(id: task.projectID, name: project.name, color: project.color, parentID: project.parentID),
                 kind: kind, isFeature: kind == "feature", parentTaskID: s.wf?.parentTaskID, lane: lane, progress: progress(task), agent: agent,
                 openQuestionCount: allQuestions.count,

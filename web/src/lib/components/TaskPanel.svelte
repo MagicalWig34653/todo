@@ -14,6 +14,7 @@
 	import Maximize2 from '@lucide/svelte/icons/maximize-2';
 	import TaskDetail from './TaskDetail.svelte';
 	import TaskChips from './TaskChips.svelte';
+	import ViaMark from './ViaMark.svelte';
 	import AssigneeChip from './AssigneeChip.svelte';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import { Select } from '#lib/components/ui/select/index.js';
@@ -150,6 +151,7 @@
 							<span class={['min-w-0 flex-1 basis-40 text-sm break-words', task.status === 'done' && 'text-muted-foreground line-through']}>
 								{task.title}
 								<AssigneeChip {task} />
+								<ViaMark via={task.createdVia} name={task.createdViaName} />
 							</span>
 							<Select
 								class="w-32 [&_select]:h-8 [&_select]:text-xs"

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Todolino – Ausgehender Webhook für Personenaktionen
-  version: 1.1.0
+  version: 1.2.0
   description: 'ADR 0035 (Karte 06EB19A3). Ein Webhook je Person: Todolino ruft eine vom Menschen gesetzte https-Adresse auf, sobald die Person selbst
     etwas tut (Antwort auf eine Frage, Entscheidung über ein Review, Kommentar, Aufgabe angelegt/verschoben/Status geändert), damit ein wartender Empfänger
     (z. B. ein Orchestrator) nachsieht. Der Aufruf trägt keinen Text: nur eine Anzahl und die Art der Aktionen.
@@ -33,7 +33,9 @@ info:
     der Sender, dass der Host der Anfrage dem Schlüssel der festgenagelten Adresse entspricht (sonst target_blocked, nichts wird gesendet). Keine Weiterleitungen (3xx ist ein Fehler), Verbindungs-Timeout 3 s, Gesamt-Timeout 10 s, der Antworttext wird nicht gelesen, kein
     Authorization-Header, keine Cookies, kein Proxy, keine Zugangsdaten in der URL.
 
-    Nutzlast (JSON, vom Encoder erzeugt, Schlüssel alphabetisch): {"anzahl":n,"event":"person_action","kinds":[...sortiert...]}; Test: {"anzahl":0,"event":"test","kinds":[]}.
+    Nutzlast (JSON, vom Encoder erzeugt, Schlüssel alphabetisch): {"anzahl":n,"event":"person_action","kinds":[...sortiert...],"via":[...sortiert...]}; Test: {"anzahl":0,"event":"test","kinds":[]}.
+    via (1.2.0, ADR 0046) ist die Menge der Kanäle der gebündelten Aktionen ("app", "web"); "mcp" kommt nie vor, weil Agentenarbeit nichts auslöst.
+    Das Feld fehlt, wenn kein Kanal bekannt ist (z. B. Bündel aus der Zeit vor 1.2.0) und beim Test. Empfänger müssen unbekannte Felder ignorieren.
     Header Content-Type application/json, User-Agent Todolino-Webhook/1. Mit Signaturgeheimnis zusätzlich X-Todolino-Timestamp (Unix-Sekunden) und
     X-Todolino-Signature: sha256=<hex> = HMAC-SHA256(Geheimnis, "<timestamp>.<body>"); der Zeitstempel ist der Sendezeitpunkt dieses Versuchs.
 

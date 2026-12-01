@@ -1020,6 +1020,22 @@ components:
         assigneeName:
           type: string
           description: Anzeigename dazu, nur in den in assignments.yaml 1.1.0 genannten Antworten und nur solange das Konto Zugriff hat.
+        createdVia:
+          type: string
+          enum: [app, web, mcp]
+          nullable: true
+          description: >-
+            Channel the card was created through (ADR 0046), never changes. web = browser session (cookie), app = bearer
+            session (native apps), mcp = agent connection. Absent or null on older cards; clients must tolerate that.
+        createdViaConnectionID:
+          type: string
+          format: uuid
+          nullable: true
+          description: Only for createdVia mcp, the connection (grant).
+        createdViaName:
+          type: string
+          nullable: true
+          description: Only for createdVia mcp, the connection name when the card was created.
         version:
           type: integer
         createdAt:

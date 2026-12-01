@@ -29,8 +29,8 @@ final class WebhookDeliveryTests: XCTestCase {
             for name in ["Authorization", "Cookie", "Proxy-Authorization", "X-Todolino-Signature", "X-Todolino-Timestamp"] {
                 XCTAssertNil(f.transport.header(name, in: r), name)
             }
-            // Exactly the three fixed keys; the encoder, not string assembly, produced them.
-            XCTAssertEqual(String(decoding: r.body, as: UTF8.self), #"{"anzahl":1,"event":"person_action","kinds":["comment.created"]}"#)
+            // Exactly the fixed keys (via since ADR 0046); the encoder, not string assembly, produced them.
+            XCTAssertEqual(String(decoding: r.body, as: UTF8.self), #"{"anzahl":1,"event":"person_action","kinds":["comment.created"],"via":["app"]}"#)
             // The pending bundle is not sent a second time.
             let again = try await f.worker().tick(now: Date())
             XCTAssertEqual(again.sent, 0)

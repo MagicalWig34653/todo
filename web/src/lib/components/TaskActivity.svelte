@@ -9,6 +9,7 @@
 	import { personName } from '#lib/people.js';
 	import { newerThan, startLiveRefresh } from '#lib/liveRefresh.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import ViaMark from './ViaMark.svelte';
 
 	import { choiceActivity, type VariantReview } from '#lib/reviewVariants.js';
 
@@ -63,6 +64,7 @@
 			<span class="text-muted-foreground" data-testid="activity-actor">
 				({a.actorType === 'Person' ? personName(a.actorName, t('activity.actor.Person')) : t(`activity.actor.${a.actorType}` as MessageKey)})
 			</span>
+			<ViaMark via={a.via} name={a.viaName} kind="event" />
 		</li>
 	{/each}
 </ol>

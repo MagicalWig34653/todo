@@ -162,12 +162,14 @@ struct TestApp {
     }
 
     func json(
-        _ method: HTTPMethod, _ path: String, _ body: [String: Any]? = nil, token: String? = nil,
+        _ method: HTTPMethod, _ path: String, _ body: [String: Any]? = nil, token: String? = nil, cookie: String? = nil,
         file: StaticString = #filePath, line: UInt = #line
     ) async throws -> (status: HTTPStatus, body: [String: Any]?, list: [[String: Any]]?, cookie: String?) {
         var out: (HTTPStatus, [String: Any]?, [[String: Any]]?, String?) = (.ok, nil, nil, nil)
         try await app.test(method, path, beforeRequest: { req in
             if let token { req.headers.bearerAuthorization = .init(token: token) }
+            // Browser style: the session travels as cookie (the PWA), not as bearer (the Apple app).
+            if let cookie { req.headers.cookie = [AuthSupport.cookieName: .init(string: cookie)] }
             if let body {
                 req.headers.contentType = .json
                 req.body = ByteBuffer(data: try JSONSerialization.data(withJSONObject: body))

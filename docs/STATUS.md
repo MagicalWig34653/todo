@@ -1,5 +1,20 @@
 # Status
 
+## Nachtrag 01.12.2026 (Nacht): Kanal je Aktivität und Karte (`D2C92F5A`, ADR 0046, Erwartung f-3cb5488b; kein Deploy)
+
+- **Stand:** Jedes neue Ereignis und jede neue Karte trägt `via` (`web` = Cookie-Sitzung, `app` = Bearer-Sitzung, `mcp` = OAuth-Verbindung mit ID und Namen). Die Person bleibt Akteur. Altdaten, Jobs und Runner: Feld fehlt.
+- **Ausgeliefert:** `list_activity`, `/v1/activity`, Karten-Verlauf, jedes Aufgabenobjekt (`createdVia…`), Kommandozentrale, Push-Webhook (`via`: `app`/`web`).
+- **PWA:** Agenten-Symbol bei `mcp` an der Karte (Liste, Board, Planung, Überblick, Kartenfenster mit „Angelegt über“) und am Aktivitätseintrag.
+- **Verträge:** `collaboration.yaml` 1.1.0, `project-state.yaml` 1.1.0, `webhook.yaml` 1.2.0, `command-center.yaml` 1.13.0, `oauth-mcp.yaml` 1.25.0, Handbuch 1.64.0.
+- **Migrationen:** `AddActivityChannel`, `AddProjectActivityChannel` (additive, leere Spalten); vor `serve` `App migrate --yes`.
+- **Nachweise** (`runtime/nachweise/todolino-d2c92f5a/` im Orchestrator):
+  - rot: `b8020e0` (`ActivityChannelTests`, `rot-ActivityChannelTests.log`), `8b898fd` (`web/e2e/activity-via.spec.ts`, `rot-e2e.log`)
+  - grün: volle Swift-Suite auf `76268f1` 1295 Tests, 35 übersprungen, 0 Fehler; MariaDB (Dev-Container) 60 Tests der betroffenen Klassen, 0 Fehler
+  - Web: `svelte-check` 0 Fehler, 948 Unit-Tests, Build; `activity-via` 3/3; verwandte Specs `card-detail`, `card-tabs`, `overview-pages`, `task-move`, `readability`, `short-id`, `timestamps`, `assignment`, `pipeline-overview` grün
+  - Bilder vorher/nachher hell und dunkel: `vorher-nachher-hell.png`, `-dunkel.png` (auch an der Karte)
+- **Offen:** Swift-Oberfläche zeigt den Kanal noch nicht. `ui-lists` (erster Test) wackelt lokal gegen Vite, auch mit unveränderter PWA von `main` (3 von 6 Läufen rot; Zweig 4 von 10); nicht Teil dieser Karte.
+- **Lehre:** Bilder nach dem Farbschemawechsel erst nach Ende der Übergänge machen (sonst weiße Flächen im Dunkelbild). `card-detail` verlangt Port 25173. Browser-Specs nicht neben einem Swift-Testlauf starten (falsche rote Läufe).
+
 ## Nachtrag 30.11.2026 (Nacht): E2E-Abnahme Deploy (Karte `682BB5C2`, Punkt 6, Erwartung f-9ad78e5c; kein Deploy, kein echter Server)
 
 `scripts/deploy-pwa-e2e.sh`: PWA im Browser gegen eigene SFTP- und FTPS-Container und den GitHub-Ersatz, 10/10 (`runtime/nachweise/todolino-682bb5c2-abnahme/pwa-e2e.log`). Alle Daten sind erfunden.

@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 01.12.2026 (Nacht): Kanal je Aktivität und Karte (`D2C92F5A`, ADR 0046)
+
+- Erledigt: Backend, Verträge, PWA-Symbol; Nachweise in `docs/STATUS.md`.
+- Nächster Schritt: Merge auf `main` und CI prüfen. Danach Deploy durch Lino (`App migrate --yes` vor `serve`); Swift-Anzeige im Apple-Repository, falls gewünscht.
+
 ## Checkpoint 30.11.2026 (Nacht): Produktion mit Pflicht-Freigabe (Teil 4 von `682BB5C2`, ADR 0045)
 
 - Erledigt: Backend (`confirmProd`, Prod nur verschlüsselt) und PWA (Knopf „Auf Prod hochladen“, Bestätigungsschritt). Stand und Nachweise in `docs/STATUS.md`. Swift folgt im Apple-Repository.

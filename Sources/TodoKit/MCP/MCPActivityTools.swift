@@ -42,7 +42,7 @@ extension MCPController {
                           "version": Schema.integer("Optional current comment version.", min: 1)],
              required: ["projectID", "commentID"]),
         Tool(name: "list_activity", scope: "tasks:read",
-             description: "Activity feed (newest first) over task and project events, limited to projects this connection lists and you can read. Each item has kind, actor, project, task and time. Page with nextCursor passed as before.",
+             description: "Activity feed (newest first) over task and project events, limited to projects this connection lists and you can read. Each item has kind, actor, project, task and time, plus via (app|web|mcp: the channel of the write; for mcp also viaName and viaConnectionID; omitted for older entries). The actor can be the person even for agent work: use via to tell them apart. Page with nextCursor passed as before.",
              properties: ["projectID": Schema.uuid("Optional: only this project (must be in the grant)."),
                           "limit": Schema.integer("Items per page (default 50).", min: 1, max: 100),
                           "before": Schema.string("nextCursor of the previous page.", maxLength: 100)]),

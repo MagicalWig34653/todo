@@ -21,6 +21,7 @@ struct MCPController: RouteCollection {
         // Everything an MCP connection does counts as agent work for the outgoing webhook (ADR 0035), even where the shared
         // write path records the person as actor. Must happen before the first `req.db`.
         WebhookAgentContext.mark(req)
+        RequestChannel.mark(req, .mcp)
         try Self.validateOrigin(req)
         guard let raw = req.headers.bearerAuthorization?.token,
               let secret = try await OAuthSecret.query(on: req.db).filter(\.$hash == AuthSupport.hash(raw)).first(),
@@ -30,6 +31,7 @@ struct MCPController: RouteCollection {
               let user = try await User.find(grant.userID, on: req.db), !user.isLocked else {
             return Response(status: .unauthorized, headers: ["WWW-Authenticate": "Bearer resource_metadata=\"\(req.application.settings.oauthIssuer)/.well-known/oauth-protected-resource/mcp\", scope=\"\(OAuthController.scopes.joined(separator: " "))\""])
         }
+        RequestChannel.markConnection(req, grantID: gid)
         await ConnectionService.touch(grant, db: req.db)
         // ADR 0037: what this connection reaches is resolved once per request (explicit list, groups, "all except", the
         // person's read right); every tool reads `effectiveProjects`.

@@ -62,6 +62,10 @@ public func configureDatabase(_ app: Application, settings: DatabaseSettings) th
             ), as: .mysql)
     }
     // Change log hooks apply to every save/delete of projects and tasks, whichever route performs it.
+    // Channel of a write (ADR 0046), stamped on new cards and activity events before anything else sees them.
+    app.databases.middleware.use(ChannelStampMiddleware<TodoTask>())
+    app.databases.middleware.use(ChannelStampMiddleware<ActivityEvent>())
+    app.databases.middleware.use(ChannelStampMiddleware<ProjectActivityEvent>())
     app.databases.middleware.use(SyncProjectMiddleware())
     app.databases.middleware.use(SyncTaskMiddleware())
     app.databases.middleware.use(SyncColumnMiddleware())
@@ -100,11 +104,13 @@ public func configureMigrations(_ app: Application) {
     // Before the sync backfill: that migration reads tasks through the model, which now includes column_id.
     app.migrations.add(CreateProjectColumns())
     app.migrations.add(AddTaskAssignee())
+    app.migrations.add(AddActivityChannel())
     app.migrations.add(AddProjectDetails())
     app.migrations.add(CreateSyncSchema())
     app.migrations.add(AddSyncRetentionSchema())
     app.migrations.add(WidenLongTextColumns())
     configureProjectState(app)
+    app.migrations.add(AddProjectActivityChannel())
     configureCommandCenter(app)
     configureProjectSync(app)
     configurePush(app)
