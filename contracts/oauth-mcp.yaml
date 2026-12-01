@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Todolino OAuth und MCP
-  version: 1.24.0
+  version: 1.25.0
   description: >-
     OAuth-Consent als JSON-API. Keine Browser-Consent-Seite vorhanden.
     MCP Streamable HTTP mit Initialize-Profil bis 2025-11-25; keine vollständige
@@ -292,7 +292,7 @@ x-mcp-tools:
   list_projects: {scope: 'projects:read', arguments: {}, result: ProjectDTO-Liste explizit freigegebener Projekte}
   update_project: {scope: 'projects:write', required: [projectID, version], arguments: {projectID: UUID, version: integer, name: 'string 1-200', description: 'string bis 10000, leer/null löscht', color: '#RRGGBB'}, result: '{id, name, description, color, version, parentID}; Fehler version_conflict, invalid_name, not_found (außerhalb des Grants), Rolle Verwalten wie PATCH /v1/projects/{id}'}
   list_tasks: {scope: 'tasks:read', required: [projectID], arguments: {projectID: UUID, overdue: boolean, orphaned: boolean}, result: TaskDTO-Liste mit planning, notes: 'overdue=true: sichtbare nicht erledigte Aufgaben mit planning.dueAt vor Serverzeit; false/fehlend ungefiltert. orphaned=true|false (additiv): nur in_progress-Aufgaben mit/ohne verwaisten Anspruch (kein Lebenszeichen > 24 h), TaskDTO.orphaned gesetzt; fehlend ungefiltert.'}
-  get_task: {scope: 'tasks:read', required: [id], arguments: {id: UUID}, result: TaskDTO}
+  get_task: {scope: 'tasks:read', required: [id], arguments: {id: UUID}, result: TaskDTO, notes: 'TaskDTO enthaelt seit 1.25.0 createdVia (app|web|mcp) und bei mcp createdViaName, createdViaConnectionID (ADR 0046); fehlt bei Altdaten.'}
   create_task: {scope: 'tasks:write', required: [projectID, title], arguments: {projectID: UUID, title: string, description: string, columnID: UUID, dueDate: 'ISO 8601 oder YYYY-MM-DD', priority: 'integer 0-3'}, result: TaskDTO, notes: 'Wie POST /v1/tasks (PlanningOperations): Aktivität, Spalte; dueDate/priority über PlanningService.'}
   update_task: {scope: 'tasks:write', required: [id, version], arguments: {id: UUID, version: integer, title: string, description: string, status: 'open|in_progress|in_review|done', projectID: UUID}, result: 'TaskDTO; Fehler version_conflict, brain_mandate_required, beim Projektwechsel open_review_or_question und agent_work_open'}
   list_comments: {scope: 'tasks:read', required: [taskID], arguments: {taskID: UUID, questionID: UUID, reviewID: UUID, thread: 'task', authorKind: 'person|agent', since: 'ISO 8601'}, result: 'CommentDTO-Liste (wie GET /v1/tasks/{id}/comments, zusaetzlich Filter authorKind und since); Upload-Eintraege haben kind=attachment und attachments[{id,filename,mediaType,size}]; Anhaenge ohne Chat-Eintrag ergeben am Ende einen Eintrag kind=attachments_note'}
@@ -326,7 +326,7 @@ x-mcp-tools:
   add_project_comment: {scope: 'comments:write', notes: 'Siehe docs/MCP-PARITAET.md, Stapel 4; Argumente: projectID, body, idempotencyKey?; Löschungen nur als Bestätigungsanfrage.'}
   update_project_comment: {scope: 'comments:write', notes: 'Siehe docs/MCP-PARITAET.md, Stapel 4; Argumente: projectID, commentID, version, body; Löschungen nur als Bestätigungsanfrage.'}
   delete_project_comment: {scope: 'comments:write', notes: 'Siehe docs/MCP-PARITAET.md, Stapel 4; Argumente: projectID, commentID, version?; Löschungen nur als Bestätigungsanfrage.'}
-  list_activity: {scope: 'tasks:read', notes: 'Siehe docs/MCP-PARITAET.md, Stapel 4; Argumente: projectID?, limit?, before?; Löschungen nur als Bestätigungsanfrage.'}
+  list_activity: {scope: 'tasks:read', notes: 'Eintraege tragen seit 1.25.0 via (app|web|mcp) und bei mcp viaName, viaConnectionID (ADR 0046); fehlt bei Altdaten. Siehe docs/MCP-PARITAET.md, Stapel 4; Argumente: projectID?, limit?, before?; Löschungen nur als Bestätigungsanfrage.'}
   read_attachment: {scope: 'attachments:read', notes: 'Siehe docs/MCP-PARITAET.md, Stapel 4; Argumente: id, preview?; Vorschau nur bis 45000 Byte, sonst previewOmitted=preview_unavailable mit hint; Löschungen nur als Bestätigungsanfrage.'}
   register_build: {scope: 'attachments:write', notes: 'Siehe docs/MCP-PARITAET.md, Stapel 4; Argumente: attachmentID, buildID, label?, platform?, status? (building|succeeded|failed, sonst 400 invalid_status), commit? (7-40 Hex-Kleinbuchstaben, sonst 400 invalid_commit; seit 1.6.0, additiv); erneuter Aufruf mit anderem status aktualisiert ihn (Aktivität build.status_changed), ohne status bleibt er; Ergebnis BuildArtifactDTO mit status?/commit?; Löschungen nur als Bestätigungsanfrage.'}
   begin_task_upload: {scope: 'attachments:write', notes: 'Siehe docs/MCP-PARITAET.md, Stapel 4; Argumente: taskID, filename, role, mediaType, size, checksum; Löschungen nur als Bestätigungsanfrage.'}

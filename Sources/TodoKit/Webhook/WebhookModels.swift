@@ -130,6 +130,11 @@ enum WebhookKinds {
     static func mask(_ kind: String) -> Int? { bits[kind].map { 1 << $0 } }
     /// Kinds in the mask, sorted and unique.
     static func kinds(_ mask: Int) -> [String] { bits.filter { mask & (1 << $0.value) != 0 }.map(\.key).sorted() }
+    /// Person channels of a bundle (ADR 0046) share the mask, above the kind bits. There is no `mcp` bit: MCP work
+    /// never wakes the webhook (ADR 0035).
+    static let channelBits: [String: Int] = ["app": 16, "web": 17]
+    static func channelMask(_ via: String?) -> Int { via.flatMap { channelBits[$0] }.map { 1 << $0 } ?? 0 }
+    static func channels(_ mask: Int) -> [String] { channelBits.filter { mask & (1 << $0.value) != 0 }.map(\.key).sorted() }
 }
 
 /// The request body. Fixed keys, values only from the whitelist and a counter; encoded, never assembled by hand.
@@ -137,8 +142,13 @@ struct WebhookPayload: Encodable, Equatable, Sendable {
     let event: String
     let anzahl: Int
     let kinds: [String]
+    /// Channels of the bundled actions (`app`, `web`); omitted when none is known and on test calls.
+    var via: [String]? = nil
 
-    static func person(count: Int, mask: Int) -> WebhookPayload { WebhookPayload(event: "person_action", anzahl: count, kinds: WebhookKinds.kinds(mask)) }
+    static func person(count: Int, mask: Int) -> WebhookPayload {
+        let channels = WebhookKinds.channels(mask)
+        return WebhookPayload(event: "person_action", anzahl: count, kinds: WebhookKinds.kinds(mask), via: channels.isEmpty ? nil : channels)
+    }
     static let test = WebhookPayload(event: "test", anzahl: 0, kinds: [])
 
     func encoded() throws -> Data {

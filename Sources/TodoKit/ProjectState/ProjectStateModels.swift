@@ -80,6 +80,10 @@ final class ProjectActivityEvent: Model, @unchecked Sendable {
     @Field(key: "actor_id") var actorID: UUID
     @Field(key: "kind") var kind: String
     @OptionalField(key: "subject_id") var subjectID: UUID?
+    /// Channel of the write (ADR 0046); nil on old rows and outside person or MCP requests.
+    @OptionalField(key: "via") var via: String?
+    @OptionalField(key: "via_connection_id") var viaConnectionID: UUID?
+    @OptionalField(key: "via_name") var viaName: String?
     @Timestamp(key: "created_at", on: .create) var createdAt: Date?
     init() {}
 }

@@ -331,7 +331,7 @@ final class WebhookTriggerTests: XCTestCase {
             XCTAssertFalse(body.contains(project.id!.uuidString))
             XCTAssertFalse(body.contains(f.userID.uuidString))
             let object = try XCTUnwrap(try JSONSerialization.jsonObject(with: request.body) as? [String: Any])
-            XCTAssertEqual(Set(object.keys), ["event", "anzahl", "kinds"])
+            XCTAssertEqual(Set(object.keys), ["event", "anzahl", "kinds", "via"])
             XCTAssertEqual(object["event"] as? String, "person_action")
             XCTAssertEqual(object["anzahl"] as? Int, 2)
             XCTAssertEqual(object["kinds"] as? [String], ["comment.created", "task.created"])

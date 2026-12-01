@@ -47,6 +47,10 @@ final class ActivityEvent: Model, @unchecked Sendable {
     @Field(key: "actor_id") var actorID: UUID
     @Field(key: "kind") var kind: String
     @OptionalField(key: "subject_id") var subjectID: UUID?
+    /// Channel of the write (ADR 0046); nil on old rows and outside person or MCP requests.
+    @OptionalField(key: "via") var via: String?
+    @OptionalField(key: "via_connection_id") var viaConnectionID: UUID?
+    @OptionalField(key: "via_name") var viaName: String?
     @Timestamp(key: "created_at", on: .create) var createdAt: Date?
     init() {}
 }
@@ -114,9 +118,14 @@ struct ActivityDTO: Content {
     var actorName: String?
     let kind: String
     let subjectID: UUID?
+    /// `app` | `web` | `mcp` (ADR 0046); omitted when unknown. Connection id and name only for `mcp`.
+    let via: String?
+    let viaConnectionID: UUID?
+    let viaName: String?
     let createdAt: Date?
     init(_ e: ActivityEvent) throws {
         id = try e.requireID(); sequence = e.sequence; actorType = e.actorType; actorID = e.actorID
         kind = e.kind; subjectID = e.subjectID; createdAt = e.createdAt
+        via = e.via; viaConnectionID = e.viaConnectionID; viaName = e.viaName
     }
 }

@@ -32,7 +32,7 @@ struct WebhookTriggerMiddleware: AsyncModelMiddleware {
               // Follow-up cards created by the system (recurrence) carry the source card as subject; nobody acted on them.
               !(model.kind == "task.created" && model.subjectID != nil)
         else { return }
-        do { try await WebhookBundler.record(userID: model.actorID, taskID: model.taskID, mask: mask, on: db) }
+        do { try await WebhookBundler.record(userID: model.actorID, taskID: model.taskID, mask: mask | WebhookKinds.channelMask(model.via), on: db) }
         catch { db.logger.warning("webhook: could not buffer an event (\(type(of: error)))") }
     }
 }

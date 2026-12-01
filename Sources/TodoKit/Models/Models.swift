@@ -131,6 +131,10 @@ final class TodoTask: Model, @unchecked Sendable {
     @Field(key: "board_position") var boardPosition: Int
     /// The one person responsible for the card (ADR 0043); has no effect while that person has no access.
     @OptionalField(key: "assignee_id") var assigneeID: UUID?
+    /// Channel the card was created through (ADR 0046); never changes afterwards.
+    @OptionalField(key: "created_via") var createdVia: String?
+    @OptionalField(key: "created_via_connection_id") var createdViaConnectionID: UUID?
+    @OptionalField(key: "created_via_name") var createdViaName: String?
     @Timestamp(key: "created_at", on: .create) var createdAt: Date?
     @Timestamp(key: "updated_at", on: .update) var updatedAt: Date?
     init() {}

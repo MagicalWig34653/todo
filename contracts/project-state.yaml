@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Todolino – Projektzustand je Konto, Projektkommentare, Aktivitätsfeed
-  version: 1.0.0
+  version: 1.1.0
   description: 'Persönliche Projektreihenfolge, Favoriten und Anzeigeeinstellungen (je Konto, ADR 0012), Kommentare an
     Projekten und ein aggregierter Aktivitätsfeed. Rechte ausschließlich über ProjectAccess: Lesen = read, Kommentieren =
     comment, Umhängen (neuer Elternknoten) = manage; Unsichtbares 404, zu geringe Rolle 403, veraltete Version/Revision 409.
@@ -250,5 +250,8 @@ components:
               actorName: {type: string}
               kind: {type: string, description: 'z. B. task.created, task.updated, task.status_changed, task.moved, comment.created, comment.updated, comment.deleted, criterion.*, agent.*'}
               subjectID: {type: string, format: uuid}
+              via: {type: [string, 'null'], enum: [app, web, mcp, null], description: 'Kanal (ADR 0046, 1.1.0): web = Browser-Sitzung, app = Bearer-Sitzung (native Apps), mcp = Agentenverbindung; fehlt bzw. null bei Altdaten. Der Akteur bleibt unverändert.'}
+              viaConnectionID: {type: [string, 'null'], format: uuid, description: 'Nur bei via=mcp die Verbindung'}
+              viaName: {type: [string, 'null'], description: 'Nur bei via=mcp der Verbindungsname zum Zeitpunkt des Ereignisses'}
               createdAt: {type: string, format: date-time}
         nextCursor: {type: string}

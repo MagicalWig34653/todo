@@ -100,6 +100,8 @@ extension Request {
         if renewing { try await renew(session, presented: presented.token, viaCookie: presented.viaCookie) }
         // Person session verified: from here on the database handles of this request may wake the outgoing webhook (ADR 0035).
         WebhookAgentContext.markPersonSession(self, userID: try user.requireID())
+        // ADR 0046: the browser presents its session as cookie, the native apps as bearer token.
+        RequestChannel.mark(self, presented.viaCookie ? .web : .app)
         return user
     }
 

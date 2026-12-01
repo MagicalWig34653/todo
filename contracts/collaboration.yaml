@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Todolino Zusammenarbeit
-  version: 1.0.0
+  version: 1.1.0
   description: 'Etappe 2: Kommentare, Verlauf und Abnahmekriterien. Alle Ressourcen werden über ProjectAccess geprüft;
     Fremdes ist 404. Verschachtelte Ressourcen müssen zur Aufgabe gehören. Texte werden außen getrimmt und dürfen
     danach 1–10000 Zeichen enthalten. Jede erfolgreiche Mutation erzeugt atomar ein Ereignis; Konflikte und Idempotenzwiederholungen
@@ -638,6 +638,23 @@ components:
           type: string
           nullable: true
           description: Anzeigename, nur für Akteure vom Typ Person und solange das Konto existiert.
+        via:
+          type: string
+          nullable: true
+          enum: [app, web, mcp]
+          description: >-
+            Kanal des Schreibzugriffs (ADR 0046, 1.1.0): web = Browser-Sitzung (Cookie), app = Bearer-Sitzung (native Apps),
+            mcp = Agentenverbindung. Fehlt (bzw. null) bei Altdaten und bei Ereignissen ohne solche Anfrage (Hintergrundjob, Runner).
+            Ändert nichts an actorType/actorID: die Person bleibt Akteur, wo sie es bisher war.
+        viaConnectionID:
+          type: string
+          format: uuid
+          nullable: true
+          description: Nur bei via=mcp die Verbindung (Grant, wie in list_connections).
+        viaName:
+          type: string
+          nullable: true
+          description: Nur bei via=mcp der Name der Verbindung zum Zeitpunkt des Ereignisses.
         kind:
           type: string
           description: >-

@@ -70,6 +70,10 @@ struct TaskDTO: Content {
     let assigneeID: UUID?
     /// Display name of `assigneeID`, only in the answers of the views of responsibility (see `AssigneeNames`).
     var assigneeName: String? = nil
+    /// Channel the card was created through (ADR 0046): `app` | `web` | `mcp`; omitted when unknown.
+    let createdVia: String?
+    let createdViaConnectionID: UUID?
+    let createdViaName: String?
     /// Creation and last change of the task (the PWA and the app show them as "erstellt" / "zuletzt geändert").
     let createdAt: Date?
     let updatedAt: Date?
@@ -87,6 +91,7 @@ struct TaskDTO: Content {
         description = t.details
         status = t.status
         version = t.version
+        createdVia = t.createdVia; createdViaConnectionID = t.createdViaConnectionID; createdViaName = t.createdViaName
         columnID = t.columnID
         boardPosition = t.boardPosition
         assigneeID = t.assigneeID
