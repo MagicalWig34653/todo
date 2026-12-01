@@ -104,6 +104,25 @@ test('fast load: no placeholder flashes up', async () => {
 	expect(Math.max(0, ...s.map((x) => x.opacity))).toBeLessThan(0.05);
 });
 
+test('failed load: the placeholder goes away and the message stays (list and board)', async () => {
+	for (const view of ['list', 'board']) {
+		await page.route('**/v1/tasks?**', async (route) => {
+			await new Promise((r) => setTimeout(r, 400));
+			await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ reason: 'kaputt' }) });
+		});
+		await page.route(`**/v1/projects/${project.id}/board`, (route) => route.abort());
+		try {
+			await page.goto(`/project/${project.id}/${view}`);
+			await expect(page.getByTestId('notice').first()).toBeVisible({ timeout: 10_000 });
+			await expect(page.getByTestId('card-skeleton'), `${view}: no endless placeholder after the failure`).toHaveCount(0, { timeout: 3000 });
+			await expect(page.getByText('Erste Karte')).toHaveCount(0);
+		} finally {
+			await page.unroute('**/v1/tasks?**');
+			await page.unroute(`**/v1/projects/${project.id}/board`);
+		}
+	}
+});
+
 async function viewAs(p: Page, name: 'Liste' | 'Board') {
 	await p.getByTestId('display-menu').click();
 	await p.getByRole('dialog', { name: 'Anzeige' }).getByRole('button', { name, exact: true }).click();
