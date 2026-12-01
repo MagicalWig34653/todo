@@ -3,6 +3,7 @@ import { defineConfig, devices } from '@playwright/test';
 // Override with E2E_PORT (and BACKEND_URL for the dev proxy) to run beside another stack; RP_ORIGIN of the backend must match.
 const port = process.env.E2E_PORT ?? '25173';
 
+// Reproducible full check from a clean checkout (starts backend and built PWA): scripts/web-check.sh <spec ...>.
 // E2E runs against the real backend (docker compose up -d --wait backend, fresh database,
 // BOOTSTRAP_TOKEN=dev-bootstrap-only). RP_ORIGIN defaults to http://localhost:25173, so the PWA must use that port.
 export default defineConfig({

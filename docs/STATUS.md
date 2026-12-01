@@ -1,5 +1,13 @@
 # Status
 
+## Nachtrag 01.12.2026: Prüfbefehl für Web-Änderungen aus sauberem Checkout (Karte `E6895483`, Erwartung f-29448c3d; nur Testwerkzeug, kein Deploy)
+
+- **Befund (unabhängige Validierung von `d5f8868` rot, Abbruch in `e2e/support/session.ts:54`):** Der Prüfbefehl startete kein Backend (`ECONNREFUSED 127.0.0.1:28080`) und lief ohne `--project` in allen 5 Browser-Projekten (Erstkonto nur einmal anlegbar). Kein Produktfehler; CI-E2E für `d5f8868` war grün.
+- **Zweiter Befund:** Auch mit Backend ist ein Lauf gegen `vite dev` wackelig: Vite lädt offene Seiten kurz nach dem Start neu (`page reload .svelte-kit/generated/dev/app-manifest.js`), Abbruch je nach Zeitpunkt bei der Anmeldung (`session.ts:54`) oder in der Bewegungsmessung (`__tops` weg).
+- **Befehl:** `scripts/web-check.sh answer-no-jump` (neu): `npm ci`, `check`, Vitest, Build, `swift build`, je Spec ein eigenes natives Backend mit leerer SQLite, das die gebaute PWA ausliefert (`WEB_ROOT`, wie Produktion/CI).
+- **Tests:** rot mit dem alten Befehl (5 failed, 15 nicht gelaufen) und gegen `vite dev` mit Backend 2 von 3 Läufen; grün aus leerem Zustand (ohne `node_modules`, `.svelte-kit`, `.build`): svelte-check 0, vitest 963/963, `answer-no-jump` 3× 4/4, `for-you` 3/3.
+- **Lehre:** Ein E2E-Prüfbefehl muss Backend, frische Datenbank und die gebaute PWA selbst mitbringen; sonst ist er nur auf dem Rechner grün, auf dem zufällig ein Stack läuft.
+
 ## Nachtrag 01.12.2026: Karten ohne Springen beim Beantworten (Karte `E6895483`, Schritt 1, Erwartung f-29448c3d; nur PWA, kein Deploy)
 
 - **Stand:** Beim Beantworten einer Frage oder Entscheiden eines Reviews zeigt die Karte sofort die Bestätigung („Beantwortet: „Ja““, „Freigegeben“, „Änderungen angefordert“, „Gewählt: …“, „Erledigt: …“). Nach 200 ms klappt sie in 200 ms weich ein (Höhe, Deckkraft, Abstand), die Karten darunter gleiten nach. Der Server bestätigt im Hintergrund. Bei einem Fehler kommt die Karte mit Eingaben zurück und die Meldung bleibt stehen. `prefers-reduced-motion`: kein Gleiten, die Bestätigung bleibt. Neue Feed-Einträge gleiten ein, statt den Feed auf einmal zu verschieben.

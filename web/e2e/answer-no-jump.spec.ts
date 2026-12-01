@@ -3,8 +3,8 @@ import { signedInPage } from './support/session';
 
 // Card E6895483 (step 1): answering a question or deciding a review must not make the cards below jump. The answered card
 // confirms at once (optimistic), collapses smoothly while the server confirms, and comes back with a message on failure.
-// Needs a fresh backend database (bootstrap happens here). Run on its own:
-//   npx playwright test e2e/answer-no-jump.spec.ts --project=chromium
+// Needs a backend with a fresh database (bootstrap happens here). Run on its own, from the repository root:
+//   scripts/web-check.sh answer-no-jump
 test.describe.configure({ mode: 'serial' });
 let page: Page;
 const json = { headers: { 'Content-Type': 'application/json' } };

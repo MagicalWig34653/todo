@@ -1,0 +1,44 @@
+#!/bin/sh
+# Full check for web changes from a clean checkout: npm ci, svelte-check, vitest, build and the named Playwright specs
+# (Chromium). The specs need a real backend with a FRESH database (the bootstrap account is single use), so every spec gets
+# its own native backend (empty SQLite) that serves the built PWA like the production image (WEB_ROOT), the same setup as CI.
+# Plain `npx playwright test` starts no backend and fails at the passkey sign-in; the Vite dev server is not used here because
+# it reloads open pages shortly after its start (rewritten .svelte-kit files), which breaks a running test at random.
+# Usage: scripts/web-check.sh <spec> [spec ...]        e.g. scripts/web-check.sh answer-no-jump for-you
+#   E2E_NATIVE  ready App binary (default: builds .build/debug/App with swift build)     E2E_PORT  port (default 25193)
+# With a published backend image instead (Docker): scripts/e2e-ci.sh <image> answer-no-jump:chromium
+set -eu
+cd "$(dirname "$0")/.."
+[ $# -gt 0 ] || { echo "usage: scripts/web-check.sh <spec> [spec ...]" >&2; exit 2; }
+for spec in "$@"; do [ -f "web/e2e/$spec.spec.ts" ] || { echo "unknown spec: $spec" >&2; exit 2; }; done
+port="${E2E_PORT:-25193}"
+# A server already listening would answer instead of ours (old code, used database).
+if lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1; then echo "port $port is in use, set E2E_PORT" >&2; exit 2; fi
+
+(cd web && npm ci --no-audit --no-fund && npm run check && npx vitest run && npm run build && npx playwright install chromium)
+native="${E2E_NATIVE:-.build/debug/App}"
+[ -n "${E2E_NATIVE:-}" ] || swift build --product App
+
+scratch="$(mktemp -d "${TMPDIR:-/tmp}/web-check.XXXXXX")"
+backend_pid=
+stop_backend() { [ -z "$backend_pid" ] || { kill "$backend_pid" 2>/dev/null || true; wait "$backend_pid" 2>/dev/null || true; backend_pid=; }; }
+trap 'stop_backend; rm -rf "$scratch"' EXIT
+trap 'exit 130' INT TERM
+export DATABASE_DRIVER=sqlite RP_ID=localhost RP_NAME=Todolino RP_ORIGIN="http://localhost:$port" OAUTH_ISSUER="http://localhost:$port"
+export BOOTSTRAP_TOKEN=dev-bootstrap-only WEB_ROOT="$PWD/web/build"
+SETTINGS_ENCRYPTION_KEY="$(head -c 32 /dev/urandom | base64)"; export SETTINGS_ENCRYPTION_KEY
+
+failed=
+for spec in "$@"; do
+  export DB_NAME="$scratch/$spec.sqlite"; rm -f "$DB_NAME"
+  "$native" migrate --yes >/dev/null
+  "$native" serve --hostname 127.0.0.1 --port "$port" >"$scratch/backend.log" 2>&1 & backend_pid=$!
+  ready=
+  for _ in $(seq 1 60); do curl -fs "http://127.0.0.1:$port/health/ready" >/dev/null 2>&1 && { ready=1; break; }; sleep 1; done
+  [ -n "$ready" ] || { echo "FAIL backend not ready"; cat "$scratch/backend.log"; exit 1; }
+  (cd web && E2E_BASE_URL="http://localhost:$port" npx playwright test "e2e/$spec.spec.ts" --project=chromium --reporter=line) ||
+    { failed="$failed $spec"; tail -15 "$scratch/backend.log"; }
+  stop_backend
+done
+[ -z "$failed" ] || { echo "web-check FAILED:$failed"; exit 1; }
+echo "web-check OK ($*)"
