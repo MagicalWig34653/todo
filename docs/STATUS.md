@@ -1,5 +1,13 @@
 # Status
 
+## Nachtrag 01.12.2026: Handy-CLS beim Öffnen einer langen Liste (Karte `FB89211B`, Folgeschritt, Erwartung f-6555bd6d; nur PWA)
+
+- Ursache (per `layout-shift`-Quellen gemessen, 390 px, 4x CPU, 1,6 Mbit/s): Die Schnell-Hinzufügen-Zeile stand unter dem Skelett (y = 458 px) und sprang aus dem Bild, sobald die 40 Karten das Skelett ersetzten: 0,039 von 0,040. Der Rest (0,0006 und ein Leerzustand auf „Für dich“, 0,007) ist vernachlässigbar.
+- Umsetzung (`TaskPanel.svelte`): die Zeile „Neue Aufgabe, Enter zum Anlegen“ erscheint erst, wenn die Karten geladen sind oder das Laden gescheitert ist.
+- Test zuerst rot (`e2e/cls-list-load.spec.ts`: 40 Karten, `/v1/tasks` 1,5 s verzögert, Handy-Fenster; CLS 0,0392 gegen Grenze 0,01), dann grün. Chromium only (layout-shift).
+- Messung vorher/nachher (`perf-measure`, Handy gedrosselt): CLS 0,040 → 0,0006 (hell) und 0 (dunkel); Desktop 0 → 0. Läufe mit alter Backend-Binary (ohne Kompression) und Maschinenlast 200+ sind für LCP/INP nicht vergleichbar, die Werte aus E6895483 Schritt 2 bleiben gültig.
+- Kaltstart-Anfragen (20 API-Aufrufe): nicht angefasst, siehe offene Punkte.
+
 ## Nachtrag 01.12.2026: Board bei ca. 960 px ohne abgeschnittene Spalte (Karte `FB89211B`, Erwartung f-6555bd6d; nur PWA, kein Deploy)
 
 - Ursache: Spalten waren ab 768 px fest 288 px breit (`menu:w-72`, `shrink-0`). Bei 960 px bleiben neben der Seitenleiste (288 px) nur etwa 590 px, drei Spalten plus „Spalte hinzufügen“ brauchten über 1200 px, die dritte Spalte „In Prüfung“ lief aus dem Fenster.

@@ -224,7 +224,8 @@
 		</div>
 	{/each}
 
-	{#if !realColumns || display.grouping !== 'column'}
+	<!-- Not while the placeholder stands in for the cards: the row would jump out of the screen when they arrive (phone CLS). -->
+	{#if (loaded || failed) && (!realColumns || display.grouping !== 'column')}
 		{@render addRow('__main', null, t('tasks.quickPlaceholder'))}
 	{/if}
 </section>

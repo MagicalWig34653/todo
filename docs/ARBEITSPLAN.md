@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 01.12.2026: Handy-CLS (`FB89211B`, Folgeschritt)
+
+- Stand: Handy-CLS 0,040 → ≈0 (Schnell-Hinzufügen-Zeile erst nach dem Laden). Test `cls-list-load.spec.ts` rot, dann grün. Details in STATUS.md.
+- Nächster Schritt: Kaltstart-Anfragen bündeln (20 API-Aufrufe beim ersten Öffnen), eigene Karte.
+
 ## Checkpoint 01.12.2026: Board bei ca. 960 px (`FB89211B`)
 
 - Stand: Spalten schrumpfen ab 768 px bis 176 px, dritte Spalte bei 960 px sichtbar. Test `board-columns-width.spec.ts` (rot, dann grün), Chromium/Firefox/WebKit grün. Details in STATUS.md.
