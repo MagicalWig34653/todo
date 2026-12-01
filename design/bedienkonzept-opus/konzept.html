@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Bedienkonzept Todolino – Opus-Entwurf</title>
+<style>
+	@page { size: A4; margin: 14mm 14mm 16mm; }
+	:root { --ink: #17171c; --muted: #555563; --line: #d6d6de; --acc: #4f46e5; --soft: #eeedfd; --ok: #146c2e; --warn: #8a4b00; }
+	* { box-sizing: border-box; }
+	body { margin: 0; color: var(--ink); font: 9.6pt/1.42 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+	h1 { font-size: 22pt; margin: 0 0 4pt; letter-spacing: -.01em; }
+	h2 { font-size: 15pt; margin: 0 0 8pt; padding-bottom: 4pt; border-bottom: 2px solid var(--acc); break-after: avoid; }
+	h3 { font-size: 11pt; margin: 12pt 0 5pt; break-after: avoid; }
+	p { margin: 0 0 6pt; }
+	ul, ol { margin: 0 0 6pt; padding-left: 15pt; }
+	li { margin-bottom: 2pt; }
+	code { font: 8.3pt ui-monospace, Menlo, monospace; background: #f1f1f5; padding: 0 2pt; border-radius: 2pt; word-break: break-word; }
+	table { width: 100%; border-collapse: collapse; margin: 4pt 0 8pt; font-size: 8.4pt; break-inside: auto; }
+	th, td { border: 1px solid var(--line); padding: 3pt 4pt; text-align: left; vertical-align: top; }
+	th { background: #f1f1f6; font-weight: 700; }
+	tr { break-inside: avoid; }
+	table.tight { font-size: 7.9pt; line-height: 1.3; }
+	table.tight td, table.tight th { padding: 2pt 3pt; }
+	td.n, th.n { text-align: center; white-space: nowrap; }
+	.new { color: var(--ok); font-weight: 700; }
+	.gap { color: #b42318; font-weight: 700; }
+	.page { break-before: page; }
+	.muted { color: var(--muted); }
+	.lead { font-size: 11pt; color: var(--muted); margin-bottom: 10pt; }
+	.box { border: 1px solid var(--line); border-left: 4px solid var(--acc); background: #fafaff; padding: 7pt 9pt; border-radius: 4pt; margin: 6pt 0 8pt; break-inside: avoid; }
+	.kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6pt; margin: 8pt 0; }
+	.kpi { border: 1px solid var(--line); border-radius: 6pt; padding: 6pt 8pt; break-inside: avoid; }
+	.kpi b { display: block; font-size: 15pt; color: var(--acc); }
+	.kpi span { font-size: 8pt; color: var(--muted); }
+	.tree { font: 8.2pt/1.45 ui-monospace, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; background: #f7f7fa; border: 1px solid var(--line); border-radius: 4pt; padding: 6pt 8pt; margin: 4pt 0 8pt; break-inside: avoid; overflow: hidden; }
+	.toc { columns: 2; column-gap: 18pt; font-size: 10pt; }
+	.toc a { color: var(--ink); text-decoration: none; }
+	.toc li { margin-bottom: 3pt; }
+	figure { margin: 0; break-inside: avoid; }
+	figcaption { font-size: 7.6pt; color: var(--muted); margin-top: 2pt; }
+	.shots { display: grid; grid-template-columns: 1fr 1fr 1.72fr; gap: 6pt; align-items: start; margin: 2pt 0 6pt; break-inside: avoid; }
+	.shots img { width: 100%; border: 1px solid var(--line); border-radius: 4pt; display: block; }
+	.shots .dk { display: grid; grid-template-rows: auto auto; gap: 6pt; }
+	.today { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8pt; }
+	.today img { width: 100%; border: 1px solid var(--line); border-radius: 4pt; max-height: 112mm; object-fit: cover; object-position: top; }
+	.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12pt; }
+	.tag { display: inline-block; font-size: 7.5pt; font-weight: 700; padding: 0 4pt; border-radius: 3pt; background: var(--soft); color: #3730a3; }
+	a { color: #3730a3; }
+</style>
+</head>
+<body>
+
+<!-- ============ Seite 1: Kurzfassung ============ -->
+<section>
+	<p class="muted">Todolino · Karte 03BA5012 · Opus-Entwurf · 01.12.2026</p>
+	<h1>Bedienkonzept PWA und Swift-App</h1>
+	<p class="lead">Drei Orte statt sechzehn Einträgen: <b>Eingang</b> (was mich braucht), <b>Projekte</b>, <b>Planen</b> – dazu <b>Agenten</b> als Lagebild und zwei Werkzeuge, die überall gleich sind: <b>Neu</b> und <b>Suche/Befehle</b>. Ein Modell für PWA und SwiftUI, iPhone mindestens gleichwertig.</p>
+
+	<div class="kpis">
+		<div class="kpi"><b>16 → 4</b><span>Hauptziele in der PWA-Seitenleiste (ohne Projekte)</span></div>
+		<div class="kpi"><b>30 → 11</b><span>Einstellungsseiten PWA (16 + 14 Verwaltung) → 9 + 2 Verwaltung</span></div>
+		<div class="kpi"><b>3 → 1</b><span>Kartendetail-Formen in der PWA (Fenster, Dialog, Zeile)</span></div>
+		<div class="kpi"><b>k+1 → 1</b><span>Klicks „Wächter zulassen“ (k = Projekte, bei 12: 13 → 1)</span></div>
+	</div>
+
+	<h3>Klicks heute → neu (Auszug, volle Tabelle Kapitel 2)</h3>
+	<table>
+		<tr><th>Aufgabe</th><th class="n">PWA Desktop</th><th class="n">iPhone PWA</th><th class="n">iPhone Swift</th></tr>
+		<tr><td>Verbindung (Wächter/Brain) zulassen</td><td class="n">13 → <span class="new">1</span></td><td class="n">13 → <span class="new">1</span></td><td class="n">Zugriffsanfrage: <span class="gap">fehlt</span> → <span class="new">2</span></td></tr>
+		<tr><td>Agenten-Auftrag starten</td><td class="n">4–6 → <span class="new">3</span></td><td class="n">5–7 → <span class="new">4</span></td><td class="n">4–5 → <span class="new">4</span></td></tr>
+		<tr><td>Brain-Vollmacht für ein Projekt ändern</td><td class="n">6 → <span class="new">3</span></td><td class="n">6 → <span class="new">4</span></td><td class="n">5 → <span class="new">4</span></td></tr>
+		<tr><td>Fortschritt einer Karte ansehen</td><td class="n">3 → <span class="new">2</span></td><td class="n">4 → <span class="new">3</span></td><td class="n">3 → <span class="new">3</span></td></tr>
+		<tr><td>Was läuft gerade?</td><td class="n">1 → <span class="new">0</span></td><td class="n">2 → <span class="new">0–1</span></td><td class="n">1 → <span class="new">0–1</span></td></tr>
+		<tr><td>Rückfrage / Review aus Push (iPhone)</td><td class="n">–</td><td class="n">–</td><td class="n">3 → <span class="new">1</span></td></tr>
+	</table>
+	<div class="box"><b>Ehrlich gezählt:</b> Rückfrage beantworten, Review freigeben und Neue Aufgabe sind heute schon kurz (2 Klicks). Dort gewinnt das Konzept nicht an Klicks, sondern an Eindeutigkeit: ein Startort statt drei („Für dich“, „Überblick“, „Jetzt“ zeigen heute denselben Zähler), eine Erfassung statt zwei, eine Kartendarstellung statt drei. Die großen Gewinne liegen bei Verbindungen, Vollmacht, Agentenaufträgen und auf dem iPhone.</div>
+
+	<h3>Die fünf Entscheidungen</h3>
+	<ol>
+		<li><b>Eingang</b> wird Startpunkt und vereint „Für dich“, die Entscheidungen der Kommandozentrale und Zugriffsanfragen. Das heutige „Eingang“ (Aufgaben ohne Datum) heißt künftig <b>Planen › Ohne Datum</b>.</li>
+		<li><b>Agenten</b> bündelt Jetzt, Läufe, Brain-Kanal und Kosten. Geräte koppeln wandert in die Einstellungen.</li>
+		<li><b>Verbindungen</b> sind der eine Ort für Brain, Wächter, Claude Code: Projekte, Rolle und Brain-Vollmacht je Verbindung. Zustimmung mit Vorauswahl (Gruppe bzw. „wie Brain“).</li>
+		<li><b>Karte</b> öffnet auf Desktop als Inspektor rechts (Board bleibt sichtbar), auf dem iPhone als Sheet; oben steht immer „Was wartet“ und „Stand“ mit Bildern.</li>
+		<li><b>Gleiche Tabs</b> auf iPhone in PWA und Swift: Eingang · Projekte · Planen · Agenten · Suche; „+“ und Avatar (Einstellungen) in der Navigationsleiste.</li>
+	</ol>
+</section>
+
+<!-- ============ Inhalt ============ -->
+<section class="page">
+	<h2>Inhalt</h2>
+	<ol class="toc">
+		<li><a href="#k1">Bestandsaufnahme heute (PWA und Swift)</a></li>
+		<li><a href="#k2">Die 10 häufigsten Aufgaben: Klicks heute → neu</a></li>
+		<li><a href="#k3">Neue Informationsarchitektur</a></li>
+		<li><a href="#k4">Einstellungen: alt → neu</a></li>
+		<li><a href="#k5">Funktionsparität PWA ↔ Swift (iPhone)</a></li>
+		<li><a href="#k6">Klickdummies und Screenshots</a></li>
+		<li><a href="#k7">Migrationsreihenfolge</a></li>
+		<li><a href="#k8">Annahmen und offene Fragen</a></li>
+	</ol>
+	<div class="box">Quellen: Code im Worktree <code>bedienkonzept-opus</code> (Stand <code>d5f8868</code>), Apple-Repo <code>~/Development/Xcode/todo</code>, Wächter-Repo, <code>docs/STATUS.md</code>. Klickdummies: <code>design/bedienkonzept-opus/dummies/iphone.html</code> und <code>desktop.html</code> (klickbar, <code>?theme=hell|dunkel</code>). Das ältere Konzept <code>design/ux-konzept/</code> wurde gelesen; dieser Entwurf weicht bewusst ab (u. a. kein eigener Zeitleisten-Hauptort, Agenten als eigener Ort, Inspektor statt Großfenster).</div>
+
+	<h2 id="k1" style="margin-top:14pt">1. Bestandsaufnahme heute</h2>
+	<h3>1.1 PWA – Navigationsbaum (Ebenen)</h3>
+	<div class="tree">E0 Shell  Workspace.svelte
+ ├ Kopfzeile: [☰ mobil] Projekt-Werkzeugleiste · [+ mobil] · Hilfe-Menü (Desktop) · Konto-Menü
+ ├ Tab-Leiste mobil (Workspace.svelte:412-421): Für dich · Heute · Anstehend · Suche · Menü(=☰)
+ └ Seitenleiste / Schublade (Sidebar.svelte:286-390)
+E1   „Neue Karte“ · Für dich · Suche · Überblick · Jetzt · Kosten · Eingang · Heute · Anstehend
+     · Kalender · Filter und Labels · Teams · Mehr ▸ (Als Nächstes, Agenten, Brain, Aktivität,
+     Einstellungen)  = 16 Ansichten + Glocke (Einladungen)
+     Favoriten · Meine Projekte (Baum, beliebig tief) · Mit mir geteilt · Teams
+E2   Projekt  /project/:id/{list|board|overview|graph|comments|pipeline|deploy}   (routing.ts:11)
+       Dialoge: Kommentare, Pipeline, Deploy, Gruppen, Farbe, Meilensteine, Aufgabe (ProjectPage.svelte:458-493)
+     Einstellungen /settings/:slug   8 Gruppen, 16 Seiten + 14 Verwaltung   (settingsNav.ts:29-110)
+     Hilfe /help/:slug   5 Seiten (helpNav.ts:10)
+E3   Karte  ?card=typ:id&amp;tab=  Reiter Übersicht · Aktivität · Bericht · Pipeline · Änderungen · Tests
+       (cardTabs.ts:4)  – zusätzlich Aufgaben-Dialog (ProjectPage.svelte:493) und Inline-Detail
+       in der Zeile (TaskRow.svelte:67)
+E4   In der Karte: Konversation, Anhänge/Zoom (CardDetailBody.svelte:524), Pipeline-Ausführung</div>
+	<p>Menüs: Konto-Menü (<code>UserMenu.svelte</code>: Einstellungen, Berechtigungen, Verwaltung, Darstellung, Hilfe, Abmelden), Hilfe-Menü (<code>HelpMenu.svelte</code>), Glocke (<code>Sidebar.svelte:251</code>), Projekt-Kontextmenü (<code>ProjectItem.svelte</code>), Karten-Menü im Board (<code>ProjectBoard.svelte:358</code>). Erfassung: Kartenentwurf („Neue Karte“/„+“, <code>cardDetail.openDraft</code>) <i>und</i> Schnellerfassung per Taste <kbd>q</kbd> (<code>QuickAdd.svelte</code>, <code>Workspace.svelte:240</code>). Zustimmung für neue Verbindungen: eigene Seite <code>/consent</code> mit einem Haken je Projekt, ohne Vorauswahl (<code>routes/consent/+page.svelte:92-104</code>).</p>
+
+	<h3>1.2 Swift-App – Navigationsbaum</h3>
+	<div class="tree">iPhone (compact)  MainView.swift:241-320  PhoneTabs
+ ├ Tab Für dich (FeedView, Badge attentionCount) – Toolbar: Brain (FeedView.swift:86), Kommandozentrale (:227)
+ ├ Tab Jetzt (OverviewNowView, Badge attentionCount – derselbe Zähler)
+ ├ Tab Projekte (ProjectsHome → Projekt: Liste | Board | Agentenansicht, ProjectPage.swift:103-109)
+ ├ Tab Planen (Segmente Heute · Anstehend · Eingang; Toolbar Kalender, Labels; MainView.swift:337-367)
+ └ Tab Suche (SearchView.swift)
+ Avatar oben links je Tab-Wurzel (Sidebar.swift:247-280) → Menü: Einstellungen · Teams · Runner ·
+   Aktivität · Hilfe (Sheet) · Abmelden   (Sidebar.swift:227-243)
+ Sheets: Schnellerfassung, Karte (iPhone als Sheet), Teilen, Neues Projekt (MainView.swift:69-91)
+ Einstellungen: EINE Seite mit Abschnitten (SettingsHub.swift:147-265): Darstellung · Mitteilungen ·
+   Stimme · Passkeys · Sitzungen · Projektgruppen/Vollmacht · Verbindungen · Runner · (Admin) Deploy-Liste
+iPad/Mac: NavigationSplitView mit Seitenleiste (SidebarItem, AppModel.swift:5-18) und Inspektor
+Push: Rückfrage „Antworten“ und Review „Öffnen“ öffnen nur die App (PushDelegate.swift:17-33)</div>
+
+	<h3>1.3 Doppelungen und Inkonsistenzen</h3>
+	<table>
+		<tr><th>#</th><th>Befund</th><th>Beleg</th></tr>
+		<tr><td>1</td><td>Drei „Was braucht mich?“-Orte: Für dich, Überblick, Jetzt. Für dich und Überblick tragen denselben Zähler; in Swift tragen Für dich und Jetzt denselben Badge.</td><td><code>Sidebar.svelte:297-300</code>, <code>MainView.swift:308-312</code></td></tr>
+		<tr><td>2</td><td>Mobile PWA öffnet die Schublade doppelt: ☰ im Kopf und Tab „Menü“.</td><td><code>Workspace.svelte:287-295, 420</code></td></tr>
+		<tr><td>3</td><td>Unterschiedliche iPhone-Tabs: PWA Für dich/Heute/Anstehend/Suche/Menü, Swift Für dich/Jetzt/Projekte/Planen/Suche. Projekte in der PWA nur über die Schublade.</td><td><code>Workspace.svelte:416-420</code>, <code>MainView.swift:306-320</code></td></tr>
+		<tr><td>4</td><td>Startansicht: <code>/</code> → Für dich, unbekannte Route und Fallback → Heute.</td><td><code>routing.ts:61, 85</code>, <code>Workspace.svelte:367</code></td></tr>
+		<tr><td>5</td><td>Drei Kartendetails in der PWA: Kartenfenster (<code>?card=</code>), Aufgaben-Dialog, Inline-Detail in der Zeile.</td><td><code>CardDetailDialog.svelte</code>, <code>ProjectPage.svelte:493</code>, <code>TaskRow.svelte:67</code></td></tr>
+		<tr><td>6</td><td>Zwei Erfassungen: Kartenentwurf und Schnellerfassung (<kbd>q</kbd>) mit unterschiedlichen Feldern.</td><td><code>Sidebar.svelte:286-294</code>, <code>QuickAdd.svelte</code></td></tr>
+		<tr><td>7</td><td>Runner koppeln an zwei Stellen (Einstellungen › Runner und Ansicht Agenten); Swift: Einstellungen-Abschnitt und Konto-Menü › Runner.</td><td><code>settingsNav.ts:71</code>, <code>AgentsView.svelte:167</code>, <code>SettingsHub.swift:236-250</code></td></tr>
+		<tr><td>8</td><td>Brain-Vollmacht ist eine eigene Seite, obwohl sie je Verbindung gilt; Projektzugriff steht zusätzlich in „Verbindungen“, im Projekt („Verbindungen mit Zugriff“) und beim Anlegen.</td><td><code>settingsNav.ts:67-69</code>, <code>STATUS.md</code> (72C56880)</td></tr>
+		<tr><td>9</td><td>Konto-Menüs verschieden: PWA Einstellungen/Berechtigungen/Verwaltung/Darstellung; Swift Einstellungen/Teams/Runner/Aktivität.</td><td><code>UserMenu.svelte:36-57</code>, <code>Sidebar.swift:233-242</code></td></tr>
+		<tr><td>10</td><td>Teams an drei Stellen in der PWA (Hauptliste, eigener Abschnitt, Glocke).</td><td><code>Sidebar.svelte:251, 307, 376</code></td></tr>
+		<tr><td>11</td><td>Hilfe: PWA 5 Seiten + Menü, Swift ein Tipp-Sheet.</td><td><code>helpNav.ts</code>, <code>Sidebar.swift:296-316</code></td></tr>
+		<tr><td>12</td><td>Agentenauftrag in der PWA über ein Formular in „Mehr › Agenten“ (Aufgabe, Bindung, Modus, Umfang) oder über Pipeline in der Karte; Swift nur über Pipeline.</td><td><code>AgentsView.svelte:134-282</code>, <code>TaskDetailView.swift:147</code></td></tr>
+	</table>
+	<h3 class="page">1.4 Heute (echte Aufnahmen, <code>design/ux-konzept/ist</code>, 26.11.2026)</h3>
+	<div class="today">
+		<figure><img src="heute/menu-schublade-handy-hell.jpg" alt=""><figcaption>iPhone PWA: Schublade mit 11 Einträgen + Mehr vor den Projekten</figcaption></figure>
+		<figure><img src="heute/einstellungen-handy-hell.jpg" alt=""><figcaption>iPhone PWA: Einstellungen</figcaption></figure>
+		<figure><img src="heute/projekt-board-handy-dunkel.jpg" alt=""><figcaption>iPhone PWA: Board dunkel</figcaption></figure>
+	</div>
+	<div class="two" style="margin-top:8pt">
+		<figure><img src="heute/fuer-dich-desktop-hell.jpg" alt="" style="width:100%;border:1px solid var(--line);border-radius:4pt"><figcaption>Desktop: Für dich</figcaption></figure>
+		<figure><img src="heute/einstellungen-desktop-dunkel.jpg" alt="" style="width:100%;border:1px solid var(--line);border-radius:4pt"><figcaption>Desktop: Einstellungen dunkel</figcaption></figure>
+	</div>
+</section>
+
+<!-- ============ 2 Top 10 ============ -->
+<section class="page">
+	<h2 id="k2">2. Die 10 häufigsten Aufgaben</h2>
+	<p style="font-size:8.8pt">Auswahl abgeleitet aus Code und Doku: Inhalte von „Für dich“ (<code>forYou.ts:51</code>: question, review, plan, blocked), Zugriffsanfragen (<code>AccessRequestCard.svelte</code>), Push-Kategorien (<code>PushDelegate.swift</code>), den jüngsten Karten in <code>STATUS.md</code> (Vollmacht, Projekt-Freigabe, Pipeline-Ausführung) und dem Produktkern in <code>CLAUDE.md</code>. <b>Zählregel:</b> Start = App offen in irgendeinem Projekt (nicht auf der Startansicht). Gezählt werden Klicks/Taps, nicht Tippen von Text und nicht Scrollen. Desktop-Tastenkürzel separat erwähnt. <span class="tag">A</span> = Annahme.</p>
+	<table class="tight">
+		<tr><th>#</th><th>Aufgabe</th><th class="n">PWA Desktop<br>heute → neu</th><th class="n">iPhone PWA<br>heute → neu</th><th class="n">iPhone Swift<br>heute → neu</th><th>Weg heute</th><th>Weg neu</th></tr>
+		<tr><td>1</td><td>Rückfrage beantworten (Option)</td><td class="n">2 → 2</td><td class="n">2 → 2</td><td class="n">2 → 2<br>Push: 3 → <span class="new">1</span></td><td>Für dich (Seitenleiste/Tab) → Option. Swift-Push: „Antworten“ öffnet App → Option <span class="tag">A</span></td><td>Eingang → Option. Push mit Antwort-Aktionen (Optionen + Textfeld)</td></tr>
+		<tr><td>2</td><td>Review freigeben / Änderungen anfordern</td><td class="n">2 / 3 → 2 / 3</td><td class="n">2 / 3 → 2 / 3</td><td class="n">2 / 3 → 2 / 3<br>Push: 3 → <span class="new">1</span></td><td>Für dich → Freigeben; Änderungen: Feld, Text, Senden</td><td>Eingang → Freigeben; Push „Freigeben“ (mit Face ID)</td></tr>
+		<tr><td>3a</td><td>Wächter/Brain neu zulassen (OAuth-Zustimmung)</td><td class="n">k+1 → <span class="new">1</span></td><td class="n">k+1 → <span class="new">1</span></td><td class="n">im Browser</td><td>/consent: je Projekt ein Haken (keine Vorauswahl, <code>consent/+page.svelte:40-44</code>) → Zulassen. Bei 12 Projekten 13</td><td>Gruppe bzw. „wie Brain“ vorausgewählt → Zulassen</td></tr>
+		<tr><td>3b</td><td>Zugriffsanfrage einer Verbindung zulassen</td><td class="n">2 → 2</td><td class="n">2 → 2</td><td class="n"><span class="gap">fehlt</span> → <span class="new">2</span></td><td>Für dich → Zulassen. Swift: keine Anzeige (kein AccessRequest in <code>App/Shared</code>)</td><td>Eingang → Zulassen (auch Swift)</td></tr>
+		<tr><td>4</td><td>Fortschritt einer Karte ansehen</td><td class="n">3 → <span class="new">2</span></td><td class="n">4 → <span class="new">3</span></td><td class="n">3 → 3</td><td>Projekt → Karte → Reiter Aktivität (Swift: Projekte → Projekt → Karte, scrollen)</td><td>Projekt → Karte; „Stand“ steht oben im Inspektor/Sheet. iPhone: Projekte (Zuletzt) → Projekt → Karte</td></tr>
+		<tr><td>5</td><td>Neue Aufgabe anlegen</td><td class="n">2 → 2<br>(<kbd>q</kbd>/<kbd>N</kbd>: 0)</td><td class="n">2 → 2</td><td class="n">2 → 2</td><td>„Neue Karte“ bzw. „+“ → Anlegen; daneben zweite Erfassung über <kbd>q</kbd></td><td>Eine Erfassung „Neu“ (Text erkennt Projekt/Datum/Priorität, optional „An Agent geben“)</td></tr>
+		<tr><td>6</td><td>Projekt wechseln</td><td class="n">1 (+1 je Ebene) → 1</td><td class="n">2 (+1 je Ebene) → 2</td><td class="n">2 (+1 je Ebene) → 2</td><td>Seitenleiste/Schublade bzw. Tab Projekte; Unterprojekte aufklappen bzw. hineintippen</td><td>„Zuletzt geöffnet“ flach mit Pfad; <kbd>⌘K</kbd> Projektname. Ebene 3: 3–4 → 2</td></tr>
+		<tr><td>7</td><td>Screenshot/Anhang ansehen</td><td class="n">3 → <span class="new">2</span></td><td class="n">4 → <span class="new">3</span></td><td class="n">4 → <span class="new">3</span></td><td>Projekt → Karte → Bild (Galerie im Reiter Übersicht) <span class="tag">A</span></td><td>Vorschaubild direkt auf der Board-Karte und im Eingang antippbar</td></tr>
+		<tr><td>8</td><td>Agenten-Auftrag starten</td><td class="n">4–6 → <span class="new">3</span></td><td class="n">5–7 → <span class="new">4</span></td><td class="n">4–5 → 4</td><td>Karte → Pipeline → Ausführen (+Runner) oder Mehr → Agenten → Formular (Aufgabe, Bindung, Modus) → Freigeben</td><td>Projekt → Karte → „An Agent geben“ (Runner/Repo vorgewählt); beim Anlegen als Schalter: +0</td></tr>
+		<tr><td>9</td><td>Was läuft gerade?</td><td class="n">1 → <span class="new">0</span></td><td class="n">2 → <span class="new">0–1</span></td><td class="n">1 → <span class="new">0–1</span></td><td>Jetzt (PWA mobil: Menü → Jetzt; Swift: Tab Jetzt)</td><td>Leiste „Läuft gerade“ im Eingang (0), Tab/Ort Agenten (1)</td></tr>
+		<tr><td>10</td><td>Brain-Vollmacht für ein Projekt ändern</td><td class="n">6 → <span class="new">3</span></td><td class="n">6 → <span class="new">4</span></td><td class="n">5 → 4</td><td>Avatar → Einstellungen → Brain-Vollmacht → Bearbeiten → Haken → Speichern <span class="tag">A</span></td><td>Projekt → Zugriff → Schalter „Brain“ (sofort gespeichert). Alternativ Einstellungen › Verbindungen › Brain</td></tr>
+	</table>
+	<div class="box"><b>Summe der 10 Aufgaben</b> (Spannen gemittelt, 3a mit 12 Projekten): PWA Desktop 40 → 20; iPhone PWA 45 → 26; iPhone Swift (ohne 3a, 3b heute mit 3 Taps über Safari gezählt) 29 → 25 – dazu aus Mitteilungen je Rückfrage/Review 3 → 1. Gewinne stammen überwiegend aus Vorauswahl, kürzeren Wegen zur Karte und dem Zusammenlegen von Orten.</div>
+	<p class="muted">Zählbasis im Code: Seitenleiste <code>Sidebar.svelte:296-317</code>; Tab-Leiste mobil <code>Workspace.svelte:412-421</code>; Für-dich-Karten mit Inline-Aktionen <code>ForYouView.svelte:326-349</code>, <code>QuestionAnswer.svelte:76-89</code>, <code>ReviewDecision.svelte:122-166</code>; Swift-Feed <code>ForMeSection.swift:61-81</code>; Swift-Einstellungen <code>SettingsHub.swift</code>; Agenten-Formular <code>AgentsView.svelte:243-282</code>.</p>
+</section>
+
+<!-- ============ 3 IA ============ -->
+<section style="margin-top:16pt">
+	<h2 id="k3">3. Neue Informationsarchitektur</h2>
+	<h3>3.1 Leitprinzipien</h3>
+	<ol>
+		<li><b>Ein Startpunkt.</b> Alles, was eine Entscheidung von Lino braucht, steht im Eingang – unabhängig davon, ob ein Agent, Brain, eine Verbindung oder ein Mensch fragt.</li>
+		<li><b>Orte für Dinge, Werkzeuge für Tätigkeiten.</b> Vier Orte (Eingang, Projekte, Planen, Agenten); zwei Werkzeuge, die überall gleich erreichbar sind: Neu (<kbd>N</kbd>, „+“) und Suche/Befehle (<kbd>⌘K</kbd>, Tab Suche).</li>
+		<li><b>Eine Karte, eine Darstellung.</b> Oben „Wartet auf dich“ (Rückfrage/Review), darunter „Stand“ (Schritt, Fortschritt, neueste Bilder), dann Verlauf/Bericht/Pipeline/Details.</li>
+		<li><b>Rechte dort ändern, wo man sie braucht.</b> Zugriff einer Verbindung im Projekt („Zugriff“) und in Einstellungen › Verbindungen – beides dieselbe Komponente.</li>
+		<li><b>Vorauswahl statt Haken-Listen.</b> Neue Verbindungen übernehmen Gruppe oder Rechte einer bestehenden Verbindung.</li>
+		<li><b>Ein Modell, zwei Oberflächen.</b> Gleiche Namen, gleiche Reihenfolge, gleiche Tabs; SwiftUI nutzt native Muster (TabView, NavigationStack, Sheets mit Detents, Push-Aktionen).</li>
+	</ol>
+	<h3>3.2 Navigationsmodell</h3>
+	<div class="tree">                 Desktop (Seitenleiste)            iPhone (Tab-Leiste, PWA und Swift)
+Werkzeuge        [+ Neu  N]  [⌘K Suche/Befehle]        „+“ rechts in der Navigationsleiste · Tab Suche
+Orte             Eingang (Badge)                       Tab 1 Eingang (Badge = nur Für mich)
+                 Planen (Heute·Anstehend·Kalender·      Tab 3 Planen (Segmente)
+                   Ohne Datum·Als Nächstes)
+                 Agenten (Jetzt·Läufe·Brain·Kosten)     Tab 4 Agenten (Segmente)
+                 Favoriten · Projekte (Baum) · Geteilt  Tab 2 Projekte (Zuletzt · Alle · Geteilt)
+Konto            Avatar unten → Einstellungen          Avatar links → Einstellungen (Sheet)
+Karte            Inspektor rechts (⌘↵), Großansicht    Sheet (mittel/groß), Wischen zur nächsten Karte
+Tiefe max.       Ort → Projekt → Karte (3)             Tab → Projekt → Karte (3)</div>
+	<h3>3.3 Ansichten alt → neu</h3>
+	<table>
+		<tr><th>Heute (PWA / Swift)</th><th>Neu</th><th>Bemerkung</th></tr>
+		<tr><td>Für dich / Tab Für dich</td><td>Eingang · Für mich</td><td>Startpunkt</td></tr>
+		<tr><td>Überblick (Kommandozentrale)</td><td>Eingang (Entscheidungen) + Projekt › Überblick</td><td>Projektübergreifendes Karten-Raster als Filter „Alles“</td></tr>
+		<tr><td>Jetzt / Tab Jetzt</td><td>Agenten › Jetzt; Leiste „Läuft gerade“ im Eingang</td><td>Ein Badge weniger</td></tr>
+		<tr><td>Agenten (Mehr), Runner (Konto-Menü Swift)</td><td>Agenten › Läufe; Geräte → Einstellungen</td><td>Freigabe-Formular entfällt, „An Agent geben“ an der Karte</td></tr>
+		<tr><td>Brain (Mehr / Feed-Toolbar)</td><td>Agenten › Brain; Befehl „Nachricht an Brain“</td><td></td></tr>
+		<tr><td>Kosten</td><td>Agenten › Kosten</td><td>Neu auch in Swift</td></tr>
+		<tr><td>Eingang (ohne Datum) / Planen › Eingang</td><td>Planen › Ohne Datum</td><td>Name frei für den neuen Eingang</td></tr>
+		<tr><td>Heute, Anstehend, Kalender, Als Nächstes</td><td>Planen › Segmente</td><td>Swift hat das Muster schon</td></tr>
+		<tr><td>Suche, Filter und Labels</td><td>Suche (Karten, Projekte, Einstellungen, Befehle, gespeicherte Filter)</td><td>Labels verwalten: Suche › Filter › Bearbeiten</td></tr>
+		<tr><td>Aktivität</td><td>Eingang › Alles (Verlauf)</td><td></td></tr>
+		<tr><td>Teams (3 Stellen)</td><td>Einstellungen › Teams und Freigaben; Einladungen im Eingang</td><td>Glocke entfällt</td></tr>
+		<tr><td>Hilfe-Menü + Hilfe-Seiten / Hilfe-Sheet</td><td>Einstellungen › Hilfe und Handbuch; <kbd>?</kbd>; Befehl „Hilfe“</td><td>Gleiche Seiten in Swift</td></tr>
+		<tr><td>Kartenfenster, Aufgaben-Dialog, Inline-Detail</td><td>Karte (Inspektor/Sheet) + Großansicht</td><td>Alte <code>?card=</code>/<code>?task=</code>-Links bleiben gültig</td></tr>
+		<tr><td>Kartenentwurf + Schnellerfassung</td><td>Neu (eine Erfassung)</td><td><kbd>q</kbd> bleibt als Alias</td></tr>
+	</table>
+	<p><b>Entfällt:</b> Abschnitt „Mehr“, Schublade auf dem iPhone, Glocke, eigener Hilfe-Knopf im Kopf, doppelte Badges, das Agenten-Freigabeformular, der Aufgaben-Dialog und das Inline-Detail. <b>Neu:</b> Befehlspalette mit Einstellungen und Befehlen, Vorauswahl bei der Zustimmung, „Zugriff“ im Projektkopf, Push-Aktionen.</p>
+</section>
+
+<!-- ============ 4 Einstellungen ============ -->
+<section style="margin-top:16pt">
+	<h2 id="k4">4. Einstellungen: alt → neu</h2>
+	<p>Heute: PWA 16 Seiten in 7 Gruppen + 14 Verwaltungsseiten (<code>settingsNav.ts</code>), Swift eine lange Seite mit 9 Abschnitten (<code>SettingsHub.swift</code>). Neu: <b>5 Gruppen, 9 Seiten + 2 Verwaltungsseiten</b>, in PWA und Swift gleich benannt (Swift: Liste → Unterseite, wie iOS-Einstellungen). Alte URLs leiten weiter (Muster <code>LEGACY_AREAS</code> existiert bereits).</p>
+	<table>
+		<tr><th>Alte Stelle (PWA <code>/settings/…</code> · Swift-Abschnitt)</th><th>Neue Stelle</th></tr>
+		<tr><td>profile · passkeys · recovery · sessions (Swift: Passkeys, Sitzungen)</td><td>Konto › <b>Profil und Anmeldung</b> (Abschnitte)</td></tr>
+		<tr><td>data</td><td>Konto › <b>Daten und Datenschutz</b></td></tr>
+		<tr><td>connections · brain-mandate (Swift: Verbindungen, Vollmacht in Projektgruppen)</td><td>Agenten und Verbindungen › <b>Verbindungen</b> (je Verbindung: Projekte, Rolle, Vollmacht, Widerrufen)</td></tr>
+		<tr><td>runner · Ansicht Agenten „Koppeln“ (Swift: Runner-Abschnitt, Konto-Menü Runner)</td><td>Agenten und Verbindungen › <b>Geräte (Runner)</b></td></tr>
+		<tr><td>project-groups (Swift: Projektgruppen)</td><td>Agenten und Verbindungen › <b>Projektgruppen</b></td></tr>
+		<tr><td>mcp · github · webhook</td><td>Agenten und Verbindungen › <b>Einrichten</b> (drei Abschnitte)</td></tr>
+		<tr><td>appearance + Darstellung im Konto-Menü (Swift: Darstellung)</td><td>App › <b>Darstellung</b> (Schnellumschalter bleibt im Konto-Menü)</td></tr>
+		<tr><td>notifications · email (Swift: Mitteilungen) + Stimme (Swift)</td><td>App › <b>Mitteilungen und E-Mail</b>; App › <b>Sprache und Stimme</b></td></tr>
+		<tr><td>permissions · Ansicht Teams (Swift: Teams im Konto-Menü)</td><td>Zusammenarbeit › <b>Teams und Freigaben</b></td></tr>
+		<tr><td>admin-accounts · admin-invitations</td><td>Verwaltung › <b>Konten und Einladungen</b></td></tr>
+		<tr><td>admin-server, -mail, -push, -storage, -security, -sign-in, -limits, -live, -cleanup, -instance, -apple, -system (Swift: Deploy-Erlaubnisliste)</td><td>Verwaltung › <b>Server und System</b> (ein generiertes Formular je Kategorie als Abschnitt, Suchfeld; ADR 0025 bleibt)</td></tr>
+		<tr><td>Hilfe (5 Seiten, eigenes Menü) · Swift Hilfe-Sheet</td><td><b>Hilfe und Handbuch</b> (letzter Eintrag)</td></tr>
+	</table>
+	<div class="box">Die Einstellungssuche (<code>searchSettings</code>) wird Teil der globalen Suche: „vollmacht“, „passkey“ oder „webhook“ führen aus <kbd>⌘K</kbd> bzw. dem Suche-Tab direkt zur Stelle – auch in Swift.</div>
+
+	<h2 id="k5" style="margin-top:14pt">5. Funktionsparität PWA ↔ Swift (iPhone)</h2>
+	<table>
+		<tr><th>Funktion</th><th class="n">PWA</th><th class="n">Swift heute</th><th>Beleg / Ziel</th></tr>
+		<tr><td>Rückfrage/Review im Feed beantworten</td><td class="n">ja</td><td class="n">ja</td><td><code>ForMeSection.swift</code></td></tr>
+		<tr><td>Zugriffsanfrage zulassen</td><td class="n">ja</td><td class="n gap">nein</td><td>kein AccessRequest in <code>App/Shared</code> → Eingang-Karte</td></tr>
+		<tr><td>Brain-Vollmacht bearbeiten</td><td class="n">ja</td><td class="n">teilweise</td><td>in <code>ProjectGroupsViews.swift</code> → Verbindungen</td></tr>
+		<tr><td>Webhook, GitHub, MCP einrichten</td><td class="n">ja</td><td class="n gap">nein</td><td>kein Treffer in <code>App/Shared</code> → Einrichten (lesen + Befehl kopieren)</td></tr>
+		<tr><td>E-Mail, Wiederherstellung, Daten-Export</td><td class="n">ja</td><td class="n gap">nein</td><td>nur Login kennt Recovery → Konto</td></tr>
+		<tr><td>Teams und Freigaben</td><td class="n">ja</td><td class="n">ja</td><td><code>TeamsView.swift</code>, <code>ShareView</code></td></tr>
+		<tr><td>Kosteneffizienz</td><td class="n">ja</td><td class="n gap">nein</td><td>→ Agenten › Kosten</td></tr>
+		<tr><td>Agentenauftrag starten</td><td class="n">ja (2 Wege)</td><td class="n">Pipeline</td><td><code>TaskDetailView.swift:147</code> → „An Agent geben“</td></tr>
+		<tr><td>Abhängigkeitsgraph, Projekt-Deploy</td><td class="n">ja</td><td class="n">Deploy-Vergleich</td><td><code>DeployCompareViews.swift</code>; Graph bleibt Desktop/iPad</td></tr>
+		<tr><td>Gespeicherte Filter</td><td class="n">ja</td><td class="n">Labels</td><td>→ Suche › Filter</td></tr>
+		<tr><td>Kalender, Jetzt, Brain-Kanal, Kommandozentrale</td><td class="n">ja</td><td class="n">ja</td><td><code>CalendarView.swift</code>, <code>OverviewNowView.swift</code>, <code>BrainView.swift</code></td></tr>
+		<tr><td>Hilfe/Handbuch</td><td class="n">5 Seiten</td><td class="n">Tipps</td><td>→ gleiche Seiten (WebView oder Markdown)</td></tr>
+		<tr><td>Push mit Antwort/Freigabe ohne App-Start</td><td class="n">–</td><td class="n">nur Öffnen</td><td><code>PushDelegate.swift:22-29</code> → Text- und Freigabe-Aktion (Swift-Vorteil)</td></tr>
+		<tr><td>Kanal „via“ an Karten, Projekt-Freigabe beim Anlegen</td><td class="n">ja</td><td class="n gap">nein</td><td><code>STATUS.md</code> (D2C92F5A, 72C56880): „Swift noch offen“</td></tr>
+	</table>
+</section>
+
+<!-- ============ 6 Dummies ============ -->
+<section class="page">
+	<h2 id="k6">6. Klickdummies und Screenshots</h2>
+	<p>Je Bildschirm: iPhone hell, iPhone dunkel, Desktop hell (oben) und dunkel (unten). Gerendert mit Playwright/Chromium, iPhone 390×844 @2x, Desktop 1440×900. Im PDF als verkleinerte JPEGs; die PNGs liegen in <code>screenshots/</code>.</p>
+	<div style="break-inside:avoid"><h3>Eingang (Start)</h3><p class="muted" style="font-size:8.4pt">Rückfrage, Review und Zugriffsanfrage mit Inline-Aktionen; „Läuft gerade“ als Leiste bzw. rechte Spalte.</p>
+	<div class="shots">
+		<figure><img src="screenshots/pdf/eingang-iphone-hell.jpg" alt=""><figcaption>iPhone hell</figcaption></figure>
+		<figure><img src="screenshots/pdf/eingang-iphone-dunkel.jpg" alt=""><figcaption>iPhone dunkel</figcaption></figure>
+		<div class="dk"><figure><img src="screenshots/pdf/eingang-desktop-hell.jpg" alt=""><figcaption>Desktop hell</figcaption></figure><figure><img src="screenshots/pdf/eingang-desktop-dunkel.jpg" alt=""><figcaption>Desktop dunkel</figcaption></figure></div>
+	</div></div>
+	<div style="break-inside:avoid"><h3>Projekt / Board</h3><p class="muted" style="font-size:8.4pt">Zugriff im Projektkopf; Board/Liste/Überblick als Segmente; Karte hinzufügen in der Spalte.</p>
+	<div class="shots">
+		<figure><img src="screenshots/pdf/projekt-iphone-hell.jpg" alt=""><figcaption>iPhone hell</figcaption></figure>
+		<figure><img src="screenshots/pdf/projekt-iphone-dunkel.jpg" alt=""><figcaption>iPhone dunkel</figcaption></figure>
+		<div class="dk"><figure><img src="screenshots/pdf/projekt-desktop-hell.jpg" alt=""><figcaption>Desktop hell</figcaption></figure><figure><img src="screenshots/pdf/projekt-desktop-dunkel.jpg" alt=""><figcaption>Desktop dunkel</figcaption></figure></div>
+	</div></div>
+	<div style="break-inside:avoid"><h3>Karte mit Review</h3><p class="muted" style="font-size:8.4pt">Oben „Review wartet auf dich“, darunter „Stand“ mit Bildern, dann Verlauf; „An Agent geben“. Desktop: Inspektor rechts.</p>
+	<div class="shots">
+		<figure><img src="screenshots/pdf/karte-iphone-hell.jpg" alt=""><figcaption>iPhone hell</figcaption></figure>
+		<figure><img src="screenshots/pdf/karte-iphone-dunkel.jpg" alt=""><figcaption>iPhone dunkel</figcaption></figure>
+		<div class="dk"><figure><img src="screenshots/pdf/karte-desktop-hell.jpg" alt=""><figcaption>Desktop hell</figcaption></figure><figure><img src="screenshots/pdf/karte-desktop-dunkel.jpg" alt=""><figcaption>Desktop dunkel</figcaption></figure></div>
+	</div></div>
+	<div style="break-inside:avoid"><h3>Verbindung freigeben</h3><p class="muted" style="font-size:8.4pt">Zustimmung mit Vorauswahl (Gruppe/„wie Brain“), Vollmacht als Schalter; iPhone als Sheet aus der Zugriffsanfrage.</p>
+	<div class="shots">
+		<figure><img src="screenshots/pdf/verbindung-iphone-hell.jpg" alt=""><figcaption>iPhone hell</figcaption></figure>
+		<figure><img src="screenshots/pdf/verbindung-iphone-dunkel.jpg" alt=""><figcaption>iPhone dunkel</figcaption></figure>
+		<div class="dk"><figure><img src="screenshots/pdf/verbindung-desktop-hell.jpg" alt=""><figcaption>Desktop hell</figcaption></figure><figure><img src="screenshots/pdf/verbindung-desktop-dunkel.jpg" alt=""><figcaption>Desktop dunkel</figcaption></figure></div>
+	</div></div>
+	<div style="break-inside:avoid"><h3>Einstellungen</h3><p class="muted" style="font-size:8.4pt">5 Gruppen; Verbindungen mit Vollmacht je Verbindung; Suchfeld für Einstellungen.</p>
+	<div class="shots">
+		<figure><img src="screenshots/pdf/einstellungen-iphone-hell.jpg" alt=""><figcaption>iPhone hell</figcaption></figure>
+		<figure><img src="screenshots/pdf/einstellungen-iphone-dunkel.jpg" alt=""><figcaption>iPhone dunkel</figcaption></figure>
+		<div class="dk"><figure><img src="screenshots/pdf/einstellungen-desktop-hell.jpg" alt=""><figcaption>Desktop hell</figcaption></figure><figure><img src="screenshots/pdf/einstellungen-desktop-dunkel.jpg" alt=""><figcaption>Desktop dunkel</figcaption></figure></div>
+	</div></div>
+	<div style="break-inside:avoid"><h3>Neu / Schnellerfassung</h3><p class="muted" style="font-size:8.4pt">Eine Erfassung: Text erkennt Projekt, Datum, Priorität; Schalter „An Agent geben“.</p>
+	<div class="shots">
+		<figure><img src="screenshots/pdf/neu-iphone-hell.jpg" alt=""><figcaption>iPhone hell</figcaption></figure>
+		<figure><img src="screenshots/pdf/neu-iphone-dunkel.jpg" alt=""><figcaption>iPhone dunkel</figcaption></figure>
+		<div class="dk"><figure><img src="screenshots/pdf/neu-desktop-hell.jpg" alt=""><figcaption>Desktop hell</figcaption></figure><figure><img src="screenshots/pdf/neu-desktop-dunkel.jpg" alt=""><figcaption>Desktop dunkel</figcaption></figure></div>
+	</div></div>
+	<div style="break-inside:avoid"><h3>Suche und Befehle</h3><p class="muted" style="font-size:8.4pt">Karten, Projekte, Einstellungen, Befehle und gespeicherte Filter in einer Liste (⌘K bzw. Tab Suche).</p>
+	<div class="shots">
+		<figure><img src="screenshots/pdf/suche-iphone-hell.jpg" alt=""><figcaption>iPhone hell</figcaption></figure>
+		<figure><img src="screenshots/pdf/suche-iphone-dunkel.jpg" alt=""><figcaption>iPhone dunkel</figcaption></figure>
+		<div class="dk"><figure><img src="screenshots/pdf/suche-desktop-hell.jpg" alt=""><figcaption>Desktop hell</figcaption></figure><figure><img src="screenshots/pdf/suche-desktop-dunkel.jpg" alt=""><figcaption>Desktop dunkel</figcaption></figure></div>
+	</div></div>
+	<div style="break-inside:avoid"><h3>Agenten</h3><p class="muted" style="font-size:8.4pt">Jetzt · Läufe · Brain · Kosten; Wächter-Status; Verweis auf wartende Entscheidungen.</p>
+	<div class="shots">
+		<figure><img src="screenshots/pdf/agenten-iphone-hell.jpg" alt=""><figcaption>iPhone hell</figcaption></figure>
+		<figure><img src="screenshots/pdf/agenten-iphone-dunkel.jpg" alt=""><figcaption>iPhone dunkel</figcaption></figure>
+		<div class="dk"><figure><img src="screenshots/pdf/agenten-desktop-hell.jpg" alt=""><figcaption>Desktop hell</figcaption></figure><figure><img src="screenshots/pdf/agenten-desktop-dunkel.jpg" alt=""><figcaption>Desktop dunkel</figcaption></figure></div>
+	</div></div>
+	<div style="break-inside:avoid"><h3>Planen</h3><p class="muted" style="font-size:8.4pt">Heute · Anstehend · Kalender · Ohne Datum (früher „Eingang“).</p>
+	<div class="shots">
+		<figure><img src="screenshots/pdf/planen-iphone-hell.jpg" alt=""><figcaption>iPhone hell</figcaption></figure>
+		<figure><img src="screenshots/pdf/planen-iphone-dunkel.jpg" alt=""><figcaption>iPhone dunkel</figcaption></figure>
+		<div class="dk"><figure><img src="screenshots/pdf/planen-desktop-hell.jpg" alt=""><figcaption>Desktop hell</figcaption></figure><figure><img src="screenshots/pdf/planen-desktop-dunkel.jpg" alt=""><figcaption>Desktop dunkel</figcaption></figure></div>
+	</div></div>
+	<div style="break-inside:avoid"><h3>Projekte (nur iPhone, Tab-Wurzel)</h3><p class="muted" style="font-size:8.4pt">Zuletzt geöffnet flach mit Pfad, darunter alle Projekte und geteilte Projekte.</p>
+	<div class="shots" style="grid-template-columns:1fr 1fr 1.72fr">
+		<figure><img src="screenshots/pdf/projekte-iphone-hell.jpg" alt=""><figcaption>iPhone hell</figcaption></figure>
+		<figure><img src="screenshots/pdf/projekte-iphone-dunkel.jpg" alt=""><figcaption>iPhone dunkel</figcaption></figure><div></div>
+	</div></div>
+</section>
+
+<!-- ============ 7 Migration ============ -->
+<section class="page">
+	<h2 id="k7">7. Migrationsreihenfolge (vertikale Schritte, noch nichts umgebaut)</h2>
+	<p>Jeder Schritt ist einzeln auslieferbar, hat alte URLs als Weiterleitung und gilt für PWA und Swift im selben Schritt (Swift darf einen Tag nachziehen, nicht eine Version).</p>
+	<table>
+		<tr><th>#</th><th>Schritt</th><th>Inhalt</th><th>Nachweis</th></tr>
+		<tr><td>1</td><td>Verbindung zulassen mit Vorauswahl</td><td>/consent: Gruppe bzw. „wie Brain“ vorausgewählt, „Einzelne Projekte“ einklappbar; Swift: Zugriffsanfragen im Feed</td><td>E2E consent, XCTest Feed; Klickzahl 13 → 1</td></tr>
+		<tr><td>2</td><td>Eingang statt Für dich + Überblick</td><td>Route <code>/inbox</code> neu belegt, <code>/for-you</code> und <code>/overview</code> leiten weiter; altes Eingang → <code>/plan/no-date</code>; ein Badge</td><td>Routing-Tests, Screenshots</td></tr>
+		<tr><td>3</td><td>iPhone-Tabs vereinheitlichen</td><td>PWA mobil: Eingang · Projekte · Planen · Agenten · Suche, Schublade entfällt; Swift: Jetzt-Tab → Agenten</td><td>E2E mobile Navigation, UI-Test Tabs</td></tr>
+		<tr><td>4</td><td>Karte: eine Darstellung</td><td>Inspektor rechts auf Desktop, Stand-Block oben, Aufgaben-Dialog und Inline-Detail entfernen</td><td>card-detail, card-tabs; Messung Klicks</td></tr>
+		<tr><td>5</td><td>Eine Erfassung „Neu“</td><td>Entwurf + Schnellerfassung zusammenführen, Schalter „An Agent geben“</td><td>quick-add, karte-anlegen</td></tr>
+		<tr><td>6</td><td>Agenten-Ort</td><td>Jetzt, Läufe, Brain, Kosten als Segmente; „An Agent geben“ an der Karte; Freigabe-Formular weg; Kosten in Swift</td><td>agents, now, costs</td></tr>
+		<tr><td>7</td><td>Einstellungen neu ordnen</td><td>5 Gruppen, Verbindungen mit Vollmacht, Geräte, Einrichten; Verwaltung 2 Seiten; Swift Unterseiten statt einer Liste</td><td>settings-hub, brain-mandate, Weiterleitungen</td></tr>
+		<tr><td>8</td><td>Suche + Befehle</td><td><kbd>⌘K</kbd>-Palette mit Karten, Projekten, Einstellungen, Befehlen, Filtern; Swift Suche-Tab mit Segmenten</td><td>search, Tastatur-E2E</td></tr>
+		<tr><td>9</td><td>Push-Aktionen (Swift)</td><td>Antworten mit Text/Option, Review freigeben aus der Mitteilung</td><td>PushDelegate-Tests, Gerät</td></tr>
+	</table>
+</section>
+
+<!-- ============ 8 Annahmen ============ -->
+<section>
+	<h2 id="k8" style="margin-top:14pt">8. Annahmen und offene Fragen</h2>
+	<h3>Annahmen</h3>
+	<ul>
+		<li>Lino hat ca. 12 eigene Projekte (Schublade-Aufnahme zeigt 8 sichtbare Wurzeln + Unterprojekte); Zustimmung zählt ohne vorbelegte Haken.</li>
+		<li>Bilder einer Karte liegen im Reiter Übersicht (<code>CardDetailBody.svelte:524</code>); Swift zeigt Anhänge im Kartendetail.</li>
+		<li>Brain-Vollmacht wird über „Bearbeiten“ und Speichern geändert (<code>BrainMandatePage.svelte:364</code>); Swift über das Bearbeiten-Sheet der Gruppen.</li>
+		<li>Push-Aktionen mit variablen Optionen sind über dynamisch registrierte Kategorien bzw. <code>UNTextInputNotificationAction</code> machbar (nicht geprüft).</li>
+		<li>Die „heute“-Bilder stammen vom 26.11.2026; seither kam „Kosten“ in die Seitenleiste.</li>
+	</ul>
+	<h3>Offene Fragen an Lino</h3>
+	<ol>
+		<li>Soll „Agenten“ ein eigener Tab auf dem iPhone sein (5 Tabs) oder in den Eingang wandern (4 Tabs, Agenten über die Leiste „Läuft gerade“)?</li>
+		<li>Darf der Name „Eingang“ umgedeutet werden (heute: Aufgaben ohne Datum → künftig „Ohne Datum“)?</li>
+		<li>Karte auf dem Desktop: Inspektor rechts (Vorschlag) oder weiter großes Fenster als Standard?</li>
+		<li>Welche Vorauswahl bei neuen Verbindungen: „wie Brain“, eine feste Projektgruppe oder die letzte Wahl?</li>
+		<li>Soll „Review freigeben“ aus der Mitteilung ohne App-Start erlaubt sein (mit Face ID), oder nur Rückfragen?</li>
+	</ol>
+</section>
+</body>
+</html>
