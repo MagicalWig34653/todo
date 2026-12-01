@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 01.12.2026: Skelette, Animationen, Tempo (`E6895483`, Schritt 2)
+
+- Erledigt: PR #13 gemergt (`7f1e39d`); Skelette nach 150 ms, ruhige Animationen mit reduced-motion, Brotli/gzip-Auslieferung (`91e7e2d`); Messung vorher/nachher in `docs/STATUS.md`.
+- Nächster Schritt: Review durch Lino abwarten; danach Kaltstart-Anfragen bündeln (20 API-Anfragen) und Handy-CLS 0,040 eingrenzen. Abstimmung mit Bedienkonzept `03BA5012` bleibt Voraussetzung für neue Bedienelemente.
+
 ## Checkpoint 01.12.2026: Gewählten Reiter je Projekt im Browser merken
 
 - Implementierung und lokale Prüfung abgeschlossen, einschließlich zweier Browser. Verhalten und Nachweise stehen in `docs/STATUS.md`.

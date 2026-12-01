@@ -1,5 +1,28 @@
 # Status
 
+## Nachtrag 01.12.2026: Skelette, ruhige Animationen und Tempo (Karte `E6895483`, Schritt 2, Erwartung f-a1d754af; nur PWA, kein Deploy)
+
+- **Abstimmung:** Bedienkonzept `03BA5012` (PR #12, nur Konzept) wird nicht vorweggenommen: keine neuen Bedienelemente, nur Bewegung, Platzhalter und Auslieferung bestehender Oberflächen.
+- **Skelette:** `CardSkeleton.svelte` (Zeilen in Kartengröße für die Liste, drei Spalten für das Board) und die bestehenden Platzhalter (`project-loading`, `view-loading`) bleiben 150 ms unsichtbar (`.skeleton-wait` in `layout.css`, gilt auch mit reduzierter Bewegung), reservieren aber schon den Platz; die Karten ersetzen sie ohne Sprung. Die Liste zeigt vorher gar nichts, das Board erst nach dem Laden.
+- **Animationen (150–250 ms, nur Deckkraft und wenige Pixel):** Dialog (Hintergrund 150 ms, Fenster 200 ms), Inhaltswechsel Liste/Board/Graph/Überblick im Projekt (`.motion-view`, 200 ms), „Details“ in der Liste klappt per `slide` auf/zu, Karten im Board gleiten (`animate:flip`) und blenden in der Zielspalte ein. Svelte-Übergänge nutzen `motionMs()` (0 bei `prefers-reduced-motion`), CSS-Klassen schalten sich per Media Query ab, die globale Regel kürzt den Rest auf 0,01 ms.
+- **Größte Bremse:** Der Server lieferte die PWA unkomprimiert (1,24 MB JavaScript beim Öffnen). Jetzt baut `adapter-static` mit `precompress` Brotli- und gzip-Kopien, `WebRootMiddleware` liefert die beste vom Browser akzeptierte Kopie (`Content-Encoding`, `Vary: Accept-Encoding`, ursprünglicher Content-Type und Cache-Control, auch für den SPA-Fallback). Ältere Builds ohne Kopien funktionieren unverändert.
+- **Messung** (`e2e/perf-measure.spec.ts`, gebaute PWA, 40 Karten, Chromium; Handy = 390 px, 4× CPU-Drosselung, 1,6 Mbit/s, 150 ms Latenz; hell und dunkel gleich, weil die Farbe nichts am Laden ändert):
+
+  | | vorher | nachher |
+  |---|---|---|
+  | Handy LCP | 6,71 s | 2,83 s |
+  | JavaScript übertragen (39 Dateien) | 1236 KB | 302 KB |
+  | Desktop LCP | 0,11–0,16 s | 0,11 s |
+  | Desktop CLS | 0,024 | 0 |
+  | Handy CLS | 0,040 | 0,040 (offen) |
+  | INP Desktop / Handy | 48 / 88–104 ms | 40 / 88–96 ms |
+  | Anfragen kalt (API / gesamt) | 20 / 62 | 20 / 62 |
+  | Projekt aus der Seitenleiste öffnen (API) | 4 | 4 |
+
+- **Tests:** rot `9a1217e` (kein Platzhalter beim langsamen Laden, Dialog 0 ms) und `WebRootTests.testPrecompressedFilesAreServedWhenAccepted` (8 Fehler, kein `Content-Encoding`); grün `91e7e2d`: `e2e/motion-loading.spec.ts` 4/4 (Platzhalter erst nach ~150 ms in Kartengröße, kein Flackern bei schneller Antwort, Dialog/Reiterwechsel/Details/Spaltenwechsel 150–250 ms, mit `prefers-reduced-motion` ≤ 1 ms), WebRootTests 11/11. Verwandte Specs (answer-no-jump, for-you, project-tabs, menus-and-modes, card-detail, task-move, ui-nav, ui-lists, assignment, review-undo, notice-stability, board-single-fetch) und Vitest grün; `card-detail` 320 px war in einem gleichzeitig belasteten Lauf einmal rot, danach einzeln und in der ganzen Spec 15/15 grün (Lastflake, kein Befund). Befehl: `scripts/web-check.sh motion-loading`.
+- **Offen:** Handy-CLS 0,040 (Quelle nicht eingegrenzt, nicht durch diese Änderung verursacht); 20 API-Anfragen beim Kaltstart (Workspace lädt Projekte, Labels, Zähler u. a. getrennt); Vorladen beim Hover und Code-Splitting je Reiter nicht gebaut (nach der Kompression sind es nur noch 302 KB JavaScript; die Anfragezahl ist der nächste Hebel). Nachweise: Orchestrator `runtime/nachweise/todolino-e6895483/schritt2/`.
+- **Lehre:** Erst messen, dann bauen: die größte Bremse war keine Animation, sondern fehlende Kompression im Server; Messungen immer gegen die gebaute PWA und mit gedrosseltem Handy-Profil.
+
 ## Nachtrag 01.12.2026: Prüfbefehl für Web-Änderungen aus sauberem Checkout (Karte `E6895483`, Erwartung f-29448c3d; nur Testwerkzeug, kein Deploy)
 
 - **Befund (unabhängige Validierung von `d5f8868` rot, Abbruch in `e2e/support/session.ts:54`):** Der Prüfbefehl startete kein Backend (`ECONNREFUSED 127.0.0.1:28080`) und lief ohne `--project` in allen 5 Browser-Projekten (Erstkonto nur einmal anlegbar). Kein Produktfehler; CI-E2E für `d5f8868` war grün.
