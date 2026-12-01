@@ -1,5 +1,27 @@
 # Status
 
+## Nachtrag 01.12.2026: Karten ohne Springen beim Beantworten (Karte `E6895483`, Schritt 1, Erwartung f-29448c3d; nur PWA, kein Deploy)
+
+- **Stand:** Beim Beantworten einer Frage oder Entscheiden eines Reviews zeigt die Karte sofort die Bestätigung („Beantwortet: „Ja““, „Freigegeben“, „Änderungen angefordert“, „Gewählt: …“, „Erledigt: …“). Nach 200 ms klappt sie in 200 ms weich ein (Höhe, Deckkraft, Abstand), die Karten darunter gleiten nach. Der Server bestätigt im Hintergrund. Bei einem Fehler kommt die Karte mit Eingaben zurück und die Meldung bleibt stehen. `prefers-reduced-motion`: kein Gleiten, die Bestätigung bleibt. Neue Feed-Einträge gleiten ein, statt den Feed auf einmal zu verschieben.
+- **Wo:** „Für dich“ (Alle und Für mich: Fragen, Reviews, Pläne, Aktionen), Kommandozentrale (Fragen, Reviews). Kartenfenster und Karten-Raster der Kommandozentrale noch ohne diese Anzeige.
+- **Code:** `web/src/lib/settle.svelte.ts` (Zustand je Schlüssel `question:`/`review:`/`need:`, Zeiten, Zurücknahme), `web/src/lib/components/SettleSlot.svelte` (Einklappen über `grid-template-rows`, gibt den Listenabstand mit zurück, Bestätigung als `role=status`). Nebenbefund behoben: In „Für dich/Alle“ verschwand eine Frage nach einer abgelehnten Antwort trotzdem, und das Neuladen löschte die Fehlermeldung.
+- **Entscheidung:** Einklappen statt FLIP/View Transitions. Grund: Die Karte verschwindet nur aus der eigenen Liste; Einklappen bewegt auch Inhalte unter der Liste (Feed) gleichmäßig und braucht keine Positionsmessung. FLIP für Umsortieren beim Neuladen kommt mit Schritt 2.
+- **Messung** (Chromium, 1280×900, gebaute PWA über `vite preview`, Antwort des Servers um 600 ms verzögert, je 3 Läufe gleich):
+
+| | Sprung der Karte darunter (größter Schritt je Bild) | CLS (ohne Eingabe-Fenster) | Verschiebung gesamt |
+|---|---|---|---|
+| Frage vorher | 242 px in einem Bild | 0,0688 | 0,0688 |
+| Frage nachher | 33 px (242 px über ~12 Bilder) | 0 | 0,0381 |
+| Review vorher | 192 px in einem Bild | 0,0586 | 0,0586 |
+| Review nachher | 26 px | 0,0145 | 0,0481 |
+
+  Die verbleibende CLS beim Review kommt von den neuen Feed-Einträgen („Aufgabe erledigt“) nach dem Neuladen, nicht von den Karten; sie gleiten jetzt ein (kein Sprung sichtbar), zählen aber als Verschiebung.
+- **Tests:** rot `4d84bc3` (`web/e2e/answer-no-jump.spec.ts`: keine Bestätigung nach dem Tippen), grün `524959f`: `answer-no-jump` 4/4 (Frage, Review, Zurücknahme bei Serverfehler, reduzierte Bewegung), dreimal hintereinander; vitest 963/963 (neu `tests/settle.test.ts` 4); `svelte-check` 0 Fehler. Verwandte Specs gegen die gebaute PWA (Chromium, je frisches Backend) grün: `for-you` 3, `freetext-review` 5, `review-note-lock` 9 (1 nur mit `E2E_SHOT_DIR`), `review-undo` 2, `reviews-bulk` 9, `review-variants` 15, `review-withdraw` 3, `review-note-multiline` 6, `question-overflow` 7, `notice-stability` 2, `assignment` 18, `overview-pages` 1, `now` 15.
+- **Nachweise** (`runtime/nachweise/todolino-e6895483/` im Orchestrator): `rot-e2e.log`, `gruen-e2e-*.log`, Messläufe `vorher-mess-*.log`/`nachher-mess-*.log` mit den Mess-Specs (`zz-measure.spec.ts`, `zz-video.spec.ts`, nicht im Repo), GIFs `vorher-hell/-dunkel.gif`, `nachher-hell/-dunkel.gif`, Filmstreifen und Bestätigungsbilder hell und dunkel (angesehen; auch an der Karte).
+- **Lokaler Testaufbau:** Backend-Image `sha-995ab04` im eigenen Container (Port 28091, `RP_ORIGIN=http://localhost:25174`), PWA gebaut und mit `BACKEND_URL=… npx vite preview --port 25174` bereitgestellt. Gegen `vite dev` riss die Abhängigkeits-Optimierung Seiten mitten im Test neu auf (Anmeldung und Messung brachen ab).
+- **Offen für Schritt 2:** Skelette, allgemeine Animationen (Reiter, Dialoge, Spaltenwechsel), Tempo-Messung (LCP/INP, Bundle, Anfragen), FLIP beim Umsortieren, Bestätigung im Kartenfenster und im Karten-Raster der Kommandozentrale, Feed-Einträge ohne CLS. Mit dem Bedienkonzept `03BA5012` vereinbar: Die Änderung sitzt in den Listen-Bausteinen, nicht in der Navigation.
+- **Lehre:** Messungen und Videos gegen die gebaute PWA fahren, nicht gegen `vite dev`. Ohne Serververzögerung war die CLS schon vorher 0 (Sprung innerhalb von 500 ms nach dem Tippen), erst mit realistischer Verzögerung zeigt sie den Unterschied.
+
 ## Nachtrag 01.12.2026: Neues Projekt für Brain und Wächter freigeben (`72C56880`, Erwartung f-c22d3ed1; kein Deploy)
 
 - **Stand (nur PWA, kein Vertrag, keine Migration):** Der Dialog „Projekt hinzufügen“ zeigt „Freigeben für“ mit einem Haken je eigener, nicht widerrufener Verbindung.
