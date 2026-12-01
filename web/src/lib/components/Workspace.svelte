@@ -353,7 +353,7 @@
 						<ProjectPage project={selected} {trail} onselect={openProject} onshare={share} sub={routeSub} taskID={routeTask} onroute={projectRoute} />
 					{/key}
 				{:else if selectedID && !workspace.projectsLoaded && !workspace.projectsFailed}
-					<div class="mx-auto flex max-w-3xl flex-col gap-3" data-testid="project-loading" role="status" aria-busy="true" aria-label={t('common.loading')}>
+					<div class="skeleton-wait mx-auto flex max-w-3xl flex-col gap-3" data-testid="project-loading" role="status" aria-busy="true" aria-label={t('common.loading')}>
 						<div class="bg-muted h-9 w-1/2 animate-pulse rounded-lg"></div>
 						<div class="bg-muted h-24 animate-pulse rounded-xl"></div>
 						<div class="bg-muted h-24 animate-pulse rounded-xl"></div>
@@ -433,7 +433,7 @@
 </div>
 
 {#snippet viewSkeleton()}
-	<div class="flex flex-col gap-3" role="status" aria-busy="true" aria-label={t('common.loading')} data-testid="view-loading">
+	<div class="skeleton-wait flex flex-col gap-3" role="status" aria-busy="true" aria-label={t('common.loading')} data-testid="view-loading">
 		<div class="bg-muted h-9 w-1/2 motion-safe:animate-pulse rounded-lg"></div>
 		<div class="bg-muted h-24 motion-safe:animate-pulse rounded-xl"></div>
 		<div class="bg-muted h-24 motion-safe:animate-pulse rounded-xl"></div>

@@ -1,5 +1,8 @@
 <script lang="ts">
 	import { uniqueKeys } from '#lib/keys.js';
+	import { fade } from 'svelte/transition';
+	import { flip } from 'svelte/animate';
+	import { motionMs } from '#lib/settle.svelte.js';
 	import Timestamp from './Timestamp.svelte';
 	import { api, type BoardResponse, type ProjectColumn, type Project, type Task, type TaskStatus } from '#lib/api.js';
 	import { applyMove, PROJECT_COLORS, reorderKeys, snippet, toLanes, type Lane } from '#lib/boardLogic.js';
@@ -481,7 +484,7 @@
 
 			<div class="flex min-h-12 flex-col gap-2" data-cards>
 				{#each visible(lane) as task (task.id)}
-					{@render card(lane, task)}
+					<div animate:flip={{ duration: motionMs(200) }} in:fade={{ duration: motionMs(200) }} data-testid="board-card-motion">{@render card(lane, task)}</div>
 				{/each}
 				{#if cardIndicatorEnd(lane)}<div class="bg-ui-accent h-0.5 rounded-full" aria-hidden="true"></div>{/if}
 				{#if visible(lane).length === 0 && !drag}<p class="text-muted-foreground px-1 text-xs">{t('board.empty')}</p>{/if}

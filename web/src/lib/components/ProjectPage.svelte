@@ -22,6 +22,7 @@
 	import Dialog from './app/Dialog.svelte';
 	import MenuItem from './app/MenuItem.svelte';
 	import Popover from './app/Popover.svelte';
+	import CardSkeleton from './app/CardSkeleton.svelte';
 	import CommandCenter from './CommandCenter.svelte';
 	import MilestonesPanel from './MilestonesPanel.svelte';
 	import ProjectComments from './ProjectComments.svelte';
@@ -449,6 +450,8 @@
 	</div>
 	{/if}
 
+	{#key `${management && tab === 'overview' ? 'overview' : graphOpen ? 'graph' : display.view}`}
+	<div class="motion-view" data-testid="project-content">
 	{#if management && tab === 'overview'}
 		<CommandCenter projectID={project.id} />
 	{:else if graphOpen}
@@ -456,10 +459,14 @@
 	{:else if display.view === 'board'}
 		{#if board}
 			<ProjectBoard {project} {board} {tasks} {onlyMine} {added} oncreated={keepVisible} {labelsByTask} showDone={display.showDone} {reload} onopen={(task, siblings) => cardDetail.open({ type: 'task', id: task.id }, (siblings ?? [task]).map((x) => ({ type: 'task' as const, id: x.id })))} />
+		{:else}
+			<CardSkeleton variant="board" />
 		{/if}
 	{:else}
 		<TaskPanel {project} tasks={listTasks} {board} {display} {loaded} {reload} oncreated={keepVisible} emptyTitle={onlyMine ? t('assign.emptyMine') : undefined} />
 	{/if}
+	</div>
+	{/key}
 </div>
 
 <Dialog bind:open={commentsOpen} title={t('project.commentsTitle', { name: project.name })} class="max-w-xl" testid="project-comments-dialog">

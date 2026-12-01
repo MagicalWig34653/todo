@@ -96,7 +96,12 @@ struct WebRootMiddleware: AsyncMiddleware {
 
     private func serve(_ file: String, immutable: Bool, _ request: Request) async throws -> Response? {
         guard FileManager.default.isReadableFile(atPath: file) else { return nil }
-        let response = try await request.fileio.asyncStreamFile(at: file)
+        // The build ships Brotli and gzip copies next to the files (adapter-static `precompress`); hand out the best one the
+        // browser accepts. A missing copy (older build) just serves the plain file.
+        let encoding = Self.compressedCopy(of: file, accepting: request.headers[.acceptEncoding])
+        let response = try await request.fileio.asyncStreamFile(at: encoding.map { file + $0.suffix } ?? file)
+        if let encoding { response.headers.replaceOrAdd(name: .contentEncoding, value: encoding.token) }
+        response.headers.replaceOrAdd(name: .vary, value: "Accept-Encoding")
         if let type = Self.contentType(for: file) { response.headers.replaceOrAdd(name: .contentType, value: type) }
         response.headers.replaceOrAdd(
             name: .cacheControl, value: immutable ? "public, max-age=31536000, immutable" : "no-cache")
@@ -109,6 +114,20 @@ struct WebRootMiddleware: AsyncMiddleware {
             response.headers.replaceOrAdd(name: "X-Frame-Options", value: "DENY")
         }
         return response
+    }
+
+    /// `br` before `gzip`; an encoding the browser refused (`q=0`) or whose copy does not exist is skipped.
+    static func compressedCopy(of file: String, accepting header: [String]) -> (token: String, suffix: String)? {
+        var accepted = Set<String>()
+        for item in header.joined(separator: ",").split(separator: ",") {
+            let parts = item.split(separator: ";").map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
+            guard let name = parts.first, !name.isEmpty else { continue }
+            let q = parts.dropFirst().first { $0.hasPrefix("q=") }.flatMap { Double($0.dropFirst(2)) } ?? 1
+            if q > 0 { accepted.insert(name) }
+        }
+        let known = [("br", ".br"), ("gzip", ".gz")]
+        return known.first { accepted.contains($0.0) && FileManager.default.isReadableFile(atPath: file + $0.1) }
+            .map { (token: $0.0, suffix: $0.1) }
     }
 
     static func contentType(for file: String) -> String? {

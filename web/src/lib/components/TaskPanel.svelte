@@ -20,6 +20,9 @@
 	import { Select } from '#lib/components/ui/select/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import EmptyState from './app/EmptyState.svelte';
+	import CardSkeleton from './app/CardSkeleton.svelte';
+	import { slide } from 'svelte/transition';
+	import { motionMs } from '#lib/settle.svelte.js';
 	import ListTodo from '@lucide/svelte/icons/list-todo';
 	import Plus from '@lucide/svelte/icons/plus';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
@@ -127,6 +130,8 @@
 		<EmptyState title={emptyTitle ?? t('tasks.empty')} icon={ListTodo} />
 	{/if}
 
+	{#if !loaded}<CardSkeleton count={4} />{/if}
+
 	{#each groups as group (group.key)}
 		<div class="flex flex-col gap-2" data-testid="task-group" data-group={group.key}>
 			{#if group.title || group.titleKey}
@@ -185,7 +190,7 @@
 						{/if}
 
 						{#if detailID === task.id}
-							<TaskDetail {task} onplanned={reload} />
+							<div transition:slide={{ duration: motionMs(200) }} data-testid="expand-motion"><TaskDetail {task} onplanned={reload} /></div>
 						{/if}
 
 						{#if editingID === task.id}

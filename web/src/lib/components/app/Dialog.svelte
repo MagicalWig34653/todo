@@ -70,12 +70,13 @@
 	<div
 		bind:this={overlay}
 		class={[
-			'fixed inset-0 z-[60] flex justify-center',
+			'motion-fade fixed inset-0 z-[60] flex justify-center',
 			large
 				? 'items-stretch bg-black/40 p-0 backdrop-blur-md md:items-center md:p-6 dark:bg-black/65'
 				: ['overflow-y-auto bg-black/50 backdrop-blur-[2px]', sheet ? 'items-end p-0 sm:items-start sm:p-4 sm:pt-[12vh]' : 'items-start p-4 pt-[12vh]']
 		]}
 		data-large={large || undefined}
+		data-testid="dialog-backdrop"
 		role="presentation"
 	>
 		<button type="button" class="absolute inset-0 cursor-default" tabindex="-1" aria-label={t('common.close')} onclick={() => (open = false)}></button>
@@ -87,7 +88,7 @@
 			tabindex="-1"
 			data-testid={testid}
 			class={cn(
-				'bg-popover text-popover-foreground shadow-pop relative w-full max-w-lg rounded-2xl border p-4 sm:p-5',
+				'motion-rise bg-popover text-popover-foreground shadow-pop relative w-full max-w-lg rounded-2xl border p-4 sm:p-5',
 				large && 'card-window flex max-w-none min-w-0 flex-col overflow-hidden rounded-none border-0 p-0 md:h-[min(88vh,840px)] md:max-w-[1080px] md:rounded-2xl md:border',
 				sheet && 'rounded-b-none pb-[max(1rem,env(safe-area-inset-bottom))] sm:rounded-b-2xl', className)
 			}

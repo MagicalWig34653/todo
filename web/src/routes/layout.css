@@ -169,6 +169,56 @@
 	}
 }
 
+/*
+ * Calm motion (card E6895483): short (150–250 ms), only opacity and a few pixels, never on the first paint of a page.
+ * Svelte transitions use motionMs() (lib/settle.svelte.ts), which gives 0 with reduced motion.
+ */
+:root {
+	--motion-fast: 150ms;
+	--motion-base: 200ms;
+	--motion-ease: cubic-bezier(0.2, 0, 0, 1);
+}
+@keyframes motion-fade {
+	from {
+		opacity: 0;
+	}
+}
+@keyframes motion-rise {
+	from {
+		opacity: 0;
+		transform: translateY(6px) scale(0.985);
+	}
+}
+@keyframes skeleton-appear {
+	to {
+		opacity: 1;
+	}
+}
+/* Backdrop of a dialog. */
+.motion-fade {
+	animation: motion-fade var(--motion-fast) var(--motion-ease) backwards;
+}
+/* A dialog or popover box. */
+.motion-rise {
+	animation: motion-rise var(--motion-base) var(--motion-ease) backwards;
+}
+/* Content after a tab or view change. */
+.motion-view {
+	animation: motion-fade var(--motion-base) var(--motion-ease) backwards;
+}
+/* Loading placeholders: invisible for 150 ms, so a fast answer never flashes one (also with reduced motion). */
+.skeleton-wait {
+	opacity: 0;
+	animation: skeleton-appear var(--motion-fast) ease-out 150ms forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+	.motion-fade,
+	.motion-rise,
+	.motion-view {
+		animation: none;
+	}
+}
+
 /* Check mark of the checkbox component (kept here: tailwind-merge would drop the colour utility next to an arbitrary background image). */
 input[data-slot='checkbox']:checked {
 	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E");
