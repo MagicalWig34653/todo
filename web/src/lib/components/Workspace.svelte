@@ -42,6 +42,7 @@
 	let routeSub = $state<ProjectSub | undefined>(initialRoute.sub);
 	let routeTask = $state<string | undefined>(initialRoute.taskID);
 	let routeArea = $state<string | undefined>(initialRoute.area);
+	let projectVisit = $state(0);
 	let selectedID = $state<string | null>(initialRoute.view === 'project' ? (initialRoute.projectID ?? null) : null);
 	let drawerOpen = $state(false);
 	let searchInitial = $state<{ labelID?: string; filterID?: string }>({});
@@ -109,7 +110,15 @@
 		const initial = initialRoute;
 		applyRoute(initial);
 		if (initial.view !== 'notfound') syncUrl(false);
-		const pop = () => applyRoute(parseRoute(location.pathname, location.search));
+		const pop = () => {
+			const route = parseRoute(location.pathname, location.search);
+			// A tab route can change within the same project. Card-only history keeps the current page mounted.
+			if (
+				route.view === 'project' && view === 'project' && route.projectID === selectedID &&
+				(route.sub !== routeSub || route.taskID !== routeTask)
+			) projectVisit++;
+			applyRoute(route);
+		};
 		window.addEventListener('popstate', pop);
 		onDestroy(() => window.removeEventListener('popstate', pop));
 		// Rarely used views are separate chunks; once the first data is in and the browser is idle, fetch them so the first visit is instant, too.
@@ -140,6 +149,7 @@
 		syncUrl(true);
 	}
 	function openProject(id: string) {
+		if (view === 'project' && id === selectedID) projectVisit++;
 		selectedID = id;
 		view = 'project';
 		routeSub = undefined;
@@ -339,7 +349,7 @@
 		<main class="w-full min-w-0 flex-1 px-4 pt-6 pb-24 menu:px-8 menu:pt-8 menu:pb-12">
 			{#if view === 'project'}
 				{#if selected}
-					{#key selected.id}
+					{#key `${selected.id}:${projectVisit}`}
 						<ProjectPage project={selected} {trail} onselect={openProject} onshare={share} sub={routeSub} taskID={routeTask} onroute={projectRoute} />
 					{/key}
 				{:else if selectedID && !workspace.projectsLoaded && !workspace.projectsFailed}

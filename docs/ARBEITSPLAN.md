@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 01.12.2026: Gewählten Reiter je Projekt im Browser merken
+
+- Implementierung und lokale Prüfung abgeschlossen, einschließlich zweier Browser. Verhalten und Nachweise stehen in `docs/STATUS.md`.
+- Nächster Schritt der Hauptsession: den Branch `pwa-remember-project-tab` als PR nach `main` bringen, GitHub-CI prüfen und den Merge verifizieren.
+
 ## Checkpoint 01.12.2026: Karten ohne Springen (`E6895483`, Schritt 1)
 
 - Erledigt: Bestätigung sofort, weiches Einklappen, Zurücknahme bei Fehler in „Für dich“ und Kommandozentrale; Messung und Nachweise in `docs/STATUS.md`.
