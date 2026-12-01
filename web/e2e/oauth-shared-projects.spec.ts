@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { mcp, mcpCall } from './support/oauth';
 import { signedInPage } from './support/session';
 
@@ -41,12 +41,20 @@ async function startConsent(page: Page, name: string) {
 	};
 }
 
-async function capture(page: Page, name: string) {
+async function capture(page: Page, name: string, panel?: Locator) {
 	if (!SHOTS) return;
 	mkdirSync(SHOTS, { recursive: true });
+	await page.setViewportSize({ width: 1280, height: 1250 });
+	await page.mouse.move(0, 0);
 	for (const scheme of ['light', 'dark'] as const) {
 		await page.emulateMedia({ colorScheme: scheme });
-		await page.screenshot({ path: `${SHOTS}/${name}-${scheme}.png`, fullPage: true });
+		const options = { path: `${SHOTS}/${name}-${scheme}.png`, animations: 'disabled' as const };
+		if (panel) {
+			await expect(page.locator('html')).toHaveCSS('color-scheme', scheme);
+			await panel.screenshot(options);
+		} else {
+			await page.screenshot({ ...options, fullPage: true });
+		}
 	}
 }
 
@@ -74,10 +82,13 @@ test('consent and connected-app settings select readable projects without extend
 		await expect(person.getByRole('checkbox', { name: /Heizung/ })).toBeVisible();
 		const ownGroup = person.getByRole('group', { name: 'Eigene', exact: true });
 		const sharedGroup = person.getByRole('group', { name: 'Mit mir geteilt', exact: true });
-		const ownBox = ownGroup.getByRole('checkbox', { name: /Meine Planung.*Eigentümer/ });
-		const editBox = sharedGroup.getByRole('checkbox', { name: /Heizung.*Bearbeiten/ });
-		const readBox = sharedGroup.getByRole('checkbox', { name: /Dokumentation.*Lesen/ });
-		await expect(sharedGroup.getByRole('checkbox', { name: /Teamplanung.*Lesen/ })).toBeVisible();
+		const ownBox = ownGroup.getByRole('checkbox', { name: 'Meine Planung', exact: true });
+		const editBox = sharedGroup.getByRole('checkbox', { name: 'Heizung', exact: true });
+		const readBox = sharedGroup.getByRole('checkbox', { name: 'Dokumentation', exact: true });
+		await expect(ownBox).toHaveAccessibleDescription('Eigentümer');
+		await expect(editBox).toHaveAccessibleDescription('Bearbeiten');
+		await expect(readBox).toHaveAccessibleDescription('Lesen');
+		await expect(sharedGroup.getByRole('checkbox', { name: 'Teamplanung', exact: true })).toHaveAccessibleDescription('Lesen');
 		await expect(person.getByRole('checkbox', { name: /Privates Projekt/ })).toHaveCount(0);
 		await ownBox.check();
 		await readBox.check();
@@ -95,20 +106,24 @@ test('consent and connected-app settings select readable projects without extend
 		await person.goto('/settings/connections');
 		await person.getByTestId('oauth-grant').filter({ hasText: 'Projekt-Assistent' }).getByRole('button', { name: 'Projekte ändern' }).click();
 		const panel = person.getByTestId('oauth-edit-panel');
-		await expect(panel.getByRole('group', { name: 'Eigene', exact: true }).getByRole('checkbox', { name: /Meine Planung.*Eigentümer/ })).toBeChecked();
+		const ownSetting = panel.getByRole('group', { name: 'Eigene', exact: true }).getByRole('checkbox', { name: 'Meine Planung', exact: true });
+		await expect(ownSetting).toBeChecked();
+		await expect(ownSetting).toHaveAccessibleDescription('Eigentümer');
 		const shared = panel.getByRole('group', { name: 'Mit mir geteilt', exact: true });
-		await expect(shared.getByRole('checkbox', { name: /Dokumentation.*Lesen/ })).toBeChecked();
-		await expect(shared.getByRole('checkbox', { name: /Teamplanung.*Lesen/ })).toBeVisible();
+		await expect(shared.getByRole('checkbox', { name: 'Dokumentation', exact: true })).toBeChecked();
+		await expect(shared.getByRole('checkbox', { name: 'Dokumentation', exact: true })).toHaveAccessibleDescription('Lesen');
+		await expect(shared.getByRole('checkbox', { name: 'Teamplanung', exact: true })).toHaveAccessibleDescription('Lesen');
+		await expect(shared.getByRole('checkbox', { name: 'Heizung', exact: true })).toHaveAccessibleDescription('Bearbeiten');
 		await expect(panel.getByRole('checkbox', { name: /Privates Projekt/ })).toHaveCount(0);
-		await shared.getByRole('checkbox', { name: /Heizung.*Bearbeiten/ }).check();
+		await shared.getByRole('checkbox', { name: 'Heizung', exact: true }).check();
 		await expect(panel.getByTestId('oauth-edit-diff-added')).toContainText('Heizung');
-		await capture(person, 'oauth-projekte-aendern');
+		await capture(person, 'oauth-projekte-aendern', person.getByTestId('oauth-grants'));
 		await panel.getByRole('button', { name: 'Speichern' }).click();
 		await expect(person.getByTestId('oauth-info')).toHaveText('Die Projekte wurden aktualisiert.');
 		expect((await mcp(agent, access, 'create_task', createTask(editable.id))).title).toBe('Aus MCP angelegt');
 
 		const approveShared = await startConsent(person, 'Geteilter Projekt-Assistent');
-		await sharedGroup.getByRole('checkbox', { name: /Heizung.*Bearbeiten/ }).check();
+		await sharedGroup.getByRole('checkbox', { name: 'Heizung', exact: true }).check();
 		const directAccess = await approveShared();
 		expect((await mcp(agent, directAccess, 'create_task', createTask(editable.id))).title).toBe('Aus MCP angelegt');
 	} finally {

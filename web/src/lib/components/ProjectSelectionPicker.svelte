@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { api, type Project } from '#lib/api.js';
+	import { isOwner, roleOf } from '#lib/access.js';
 	import { projectLabels } from '#lib/brainMandate.js';
 	import { t } from '#lib/i18n/index.js';
 	import {
@@ -46,6 +47,7 @@
 		before?: readonly string[];
 	} = $props();
 
+	const componentID = $props.id();
 	let query = $state('');
 	let excludedQuery = $state('');
 	let preview = $state<SelectionPreview | null>(null);
@@ -59,6 +61,12 @@
 		const words = text.toLowerCase().split(/\s+/).filter(Boolean);
 		return projects.filter((p) => words.every((w) => label(p.id).toLowerCase().includes(w))).sort((a, b) => label(a.id).localeCompare(label(b.id), 'de'));
 	}
+	const personallyOwned = (p: Project) => p.ownerType !== 'team' && isOwner(p);
+	const matches = $derived(matching(query));
+	const projectSections = $derived([
+		{ title: t('projectGroups.selection.own'), projects: matches.filter(personallyOwned) },
+		{ title: t('sidebar.shared'), projects: matches.filter((p) => !personallyOwned(p)) }
+	]);
 	const hint = $derived(selectionSummaryKey(selection));
 	const allExcept = $derived(selection.mode === 'all_except');
 	const diff = $derived(before && effective ? diffIDs(before, effective) : null);
@@ -164,18 +172,32 @@
 	{/if}
 
 	<Input type="search" bind:value={query} placeholder={t('projectGroups.selection.search')} aria-label={t('projectGroups.selection.search')} data-testid="{testid}-project-search" />
-	<ul class={box} data-testid="{testid}-project-list">
-		{#each matching(query) as p (p.id)}
-			<li>
-				<label class={row}>
-					<Checkbox checked={hasID(selection.projectIDs, p.id)} disabled={!hasID(selection.projectIDs, p.id) && selection.projectIDs.length >= max} onchange={() => flip('projectIDs', p.id)} data-testid={perID ? `${testid}-project-${p.id}` : `${testid}-project`} />
-					<span class="min-w-0 break-words">{label(p.id)}</span>
-				</label>
-			</li>
-		{:else}
-			<li class="text-muted-foreground px-2 py-2 text-sm">{projects.length === 0 ? t('brainMandate.form.noProjects') : t('projectGroups.selection.noMatch')}</li>
+	<div class={box} data-testid="{testid}-project-list">
+		{#each projectSections as section (section.title)}
+			{#if section.projects.length}
+				<div role="group" aria-label={section.title}>
+					<p class="bg-muted text-muted-foreground rounded-md px-2 py-1 text-xs font-semibold">{section.title}</p>
+					<ul>
+						{#each section.projects as p (p.id)}
+							{@const nameID = `${componentID}-project-${p.id}`}
+							<li>
+								<label class={row}>
+									<Checkbox checked={hasID(selection.projectIDs, p.id)} disabled={!hasID(selection.projectIDs, p.id) && selection.projectIDs.length >= max} onchange={() => flip('projectIDs', p.id)} aria-labelledby={nameID} aria-describedby={`${nameID}-role`} data-testid={perID ? `${testid}-project-${p.id}` : `${testid}-project`} />
+									<span class="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-3">
+										<span id={nameID} class="min-w-0 break-words">{label(p.id)}</span>
+										<span id={`${nameID}-role`} class="text-muted-foreground text-xs">{personallyOwned(p) ? t('share.owner') : t(`sharing.role.${roleOf(p)}`)}</span>
+									</span>
+								</label>
+							</li>
+						{/each}
+					</ul>
+				</div>
+			{/if}
 		{/each}
-	</ul>
+		{#if matches.length === 0}
+			<p class="text-muted-foreground px-2 py-2 text-sm">{projects.length === 0 ? t('brainMandate.form.noProjects') : t('projectGroups.selection.noMatch')}</p>
+		{/if}
+	</div>
 	<div class="flex flex-wrap items-center justify-between gap-2">
 		<p class="text-muted-foreground text-xs" aria-live="polite" data-testid="{testid}-selected-count">{t('projectGroups.selection.picked', { count: selection.projectIDs.length, max })}</p>
 		{#if selection.projectIDs.length > 0 || selection.groupIDs.length > 0}

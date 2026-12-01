@@ -141,6 +141,7 @@ enum ConsentPage {
       const pc = el('fieldset', '', root, 'card');
       el('legend', 'Projekte freigeben', pc);
       el('p', 'Freigegeben wird nur, was du hier wählst: einzelne Projekte, deine Projektgruppen oder alle deine Projekte mit Ausnahmen. Unterprojekte gehören nicht automatisch dazu.', pc, 'muted');
+      el('p', 'Für jedes Projekt gelten die Rechte deiner Rolle.', pc, 'muted');
       if (d.scopes.includes('projects:write')) el('p', 'Projekte, die über diese Verbindung neu angelegt werden, sind automatisch freigegeben.', pc, 'muted');
       // ADR 0037: the choice is explicit projects and groups, or all own projects except some. The server computes what it reaches.
       const groups = d.groups || [];
@@ -170,6 +171,8 @@ enum ConsentPage {
         });
         return { wrap: wrap, boxes: out };
       };
+      const roleNames = { read: 'Lesen', comment: 'Kommentieren', edit: 'Bearbeiten', manage: 'Verwalten' };
+      const personallyOwned = p => p.isOwner && p.ownerType === 'person';
       const sorted = d.projects.slice().sort((a, b) => a.name.localeCompare(b.name, 'de'));
       const inGroups = groups.length ? checkList('Gruppen freigeben', 'grouplist', groups, pc) : { wrap: null, boxes: [] };
       const exGroups = groups.length ? checkList('Gruppen ausschließen', 'exgrouplist', groups, pc) : { wrap: null, boxes: [] };
@@ -179,7 +182,7 @@ enum ConsentPage {
       const count = el('p', '', pc, 'count'); count.setAttribute('aria-live', 'polite');
       const msg = el('p', '', root, 'msg'); msg.setAttribute('role', 'alert');
       if (d.projects.length === 0) {
-        el('p', 'Keine eigenen Projekte vorhanden.', pc, 'muted');
+        el('p', 'Keine lesbaren Projekte vorhanden.', pc, 'muted');
       } else {
         const tools = el('div', '', pc, 'tools');
         const sl = el('label', 'Projekte suchen', tools, 'sr'); sl.htmlFor = 'psearch';
@@ -187,30 +190,52 @@ enum ConsentPage {
         const all = el('button', 'Alle', tools, 'btn small'); all.type = 'button';
         const none = el('button', 'Keine', tools, 'btn small'); none.type = 'button';
         const list = el('div', '', pc, 'plist');
-        const ids = new Set(d.projects.map(p => p.id));
-        const kids = {};
-        d.projects.forEach(p => { const k = (p.parentID && ids.has(p.parentID)) ? p.parentID : ''; (kids[k] = kids[k] || []).push(p); });
-        const seen = new Set();
-        const walk = (key, depth) => (kids[key] || []).slice().sort((a, b) => a.name.localeCompare(b.name, 'de')).forEach(p => {
-          if (seen.has(p.id)) return; seen.add(p.id);
-          const row = el('label', '', list, 'prow');
-          row.style.paddingLeft = (0.75 + Math.min(depth, 4) * 0.75) + 'rem';
-          const cb = el('input', '', row); cb.type = 'checkbox'; cb.value = p.id;
-          el('span', p.name, row, 'pname');
-          row.dataset.name = p.name.toLowerCase();
-          cb.addEventListener('change', () => { exclusionFollows(cb); update(); });
-          boxes.push(cb);
-          walk(p.id, depth + 1);
-        });
-        walk('', 0);
-        const rows = () => Array.from(list.children);
+        const sections = [];
+        const rows = [];
+        const addSection = (title, projects) => {
+          if (!projects.length) return;
+          const section = el('div', '', list, 'project-section');
+          section.setAttribute('role', 'group'); section.setAttribute('aria-label', title);
+          el('p', title, section, 'project-section-title');
+          const ids = new Set(projects.map(p => p.id));
+          const kids = new Map();
+          projects.forEach(p => {
+            const parent = ids.has(p.parentID) ? p.parentID : '';
+            if (!kids.has(parent)) kids.set(parent, []);
+            kids.get(parent).push(p);
+          });
+          const seen = new Set();
+          const sectionRows = [];
+          const walk = (key, depth) => (kids.get(key) || []).forEach(p => {
+            if (seen.has(p.id)) return; seen.add(p.id);
+            const row = el('label', '', section, 'prow');
+            row.style.paddingLeft = (0.75 + Math.min(depth, 4) * 0.75) + 'rem';
+            const cb = el('input', '', row); cb.type = 'checkbox'; cb.value = p.id;
+            const text = el('span', '', row, 'project-text');
+            const name = el('span', p.name, text, 'pname'); name.id = 'project-name-' + p.id;
+            const role = el('span', personallyOwned(p) ? 'Eigentümer' : roleNames[p.role], text, 'project-role');
+            role.id = 'project-role-' + p.id;
+            cb.setAttribute('aria-labelledby', name.id); cb.setAttribute('aria-describedby', role.id);
+            row.dataset.name = p.name.toLowerCase();
+            cb.addEventListener('change', () => { exclusionFollows(cb); update(); });
+            boxes.push(cb);
+            rows.push(row);
+            sectionRows.push(row);
+            walk(p.id, depth + 1);
+          });
+          walk('', 0);
+          sections.push({ section, rows: sectionRows });
+        };
+        addSection('Eigene', sorted.filter(personallyOwned));
+        addSection('Mit mir geteilt', sorted.filter(p => !personallyOwned(p)));
         const none0 = el('p', 'Kein Projekt gefunden.', pc, 'muted'); none0.hidden = true;
         search.addEventListener('input', () => {
-          const t = search.value.trim().toLowerCase(); let n = 0;
-          rows().forEach(row => { const hit = !t || row.dataset.name.includes(t); row.hidden = !hit; if (hit) n++; });
-          none0.hidden = n > 0;
+          const t = search.value.trim().toLowerCase();
+          rows.forEach(row => { row.hidden = t !== '' && !row.dataset.name.includes(t); });
+          sections.forEach(group => { group.section.hidden = group.rows.every(row => row.hidden); });
+          none0.hidden = rows.some(row => !row.hidden);
         });
-        const setVisible = (v) => { rows().forEach(row => { if (!row.hidden) row.querySelector('input').checked = v; }); update(); };
+        const setVisible = (v) => { rows.forEach(row => { if (!row.hidden) row.querySelector('input').checked = v; }); update(); };
         all.onclick = () => setVisible(true);
         none.onclick = () => setVisible(false);
       }
@@ -371,6 +396,11 @@ enum ConsentPage {
     .prow+.prow{border-top:1px solid var(--border)}
     .prow:hover{background:var(--secondary)}
     .prow input{flex:none;width:1.25rem;height:1.25rem;accent-color:var(--accent)}
+    .project-section+.project-section{border-top:1px solid var(--border)}
+    .project-section-title{margin:0;padding:.35rem .75rem;background:var(--secondary);color:var(--muted);font-size:.8rem;font-weight:600}
+    .project-text{display:flex;flex:1;min-width:0;align-items:baseline;flex-wrap:wrap;column-gap:.75rem}
+    .project-text .pname{flex:1 1 8ch}
+    .project-role{color:var(--muted);font-size:.8rem;max-width:100%;overflow-wrap:anywhere}
     .pname{min-width:0;overflow-wrap:break-word;hyphens:auto}
     .takerow{padding-left:0;font-weight:600}
     .takerow:hover{background:none}

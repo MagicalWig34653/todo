@@ -34,6 +34,7 @@ export const deProjectGroups = {
 	'projectGroups.ofProjectHint': 'In welchen deiner Gruppen ist dieses Projekt? Vollmachten und Verbindungen mit diesen Gruppen gelten sofort auch hier.',
 	'projectGroups.ofProjectNone': 'Lege Gruppen in den Einstellungen unter „Projektgruppen“ an.',
 
+	'projectGroups.selection.own': 'Eigene',
 	'projectGroups.selection.legend': 'Umfang',
 	'projectGroups.selection.selected': 'Gewählte Projekte und Gruppen',
 	'projectGroups.selection.allExcept': 'Alle meine Projekte außer …',

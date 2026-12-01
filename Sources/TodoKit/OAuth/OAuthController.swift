@@ -128,16 +128,13 @@ struct OAuthController: RouteCollection {
         }
         let raw = AuthSupport.randomToken()
         try await OAuthSecret(raw: raw, kind: "consent", payload: Self.pack(Pending(userID: try user.requireID(), request: b, takeover: offer)), lifetime: 300).save(on: req.db)
-        var projects = try await Project.query(on: req.db).filter(\.$ownerID == user.requireID()).all()
+        let projects = try await ProjectAccess(user: user, db: req.db).listDTOs(states: [:])
         var body: [String: JSONValue] = ["consent_token": .string(raw), "client_name": .string(c.name), "client_id": .string(b.client_id.uuidString), "default_name": .string(ConnectionNames.defaultName(c.name)),
             "redirect_uri": .string(b.redirect_uri), "scopes": .strings(scope.split(separator: " ").map(String.init))]
         switch found {
         case .none: break
         case .ambiguous: body["takeover_ambiguous"] = .bool(true)
         case .one(let candidate):
-            // Shared projects of the old connection have to be visible (and uncheckable) too.
-            let listed = Set(projects.compactMap(\.id))
-            projects += candidate.projects.filter { p in p.id.map { !listed.contains($0) } ?? false }
             body["takeover"] = .object(["grant_id": .string(try candidate.grant.requireID().uuidString), "name": .string(candidate.name),
                 "match": .string(candidate.match.rawValue), "reason": .string(candidate.grant.revoked ? "replay" : "active"),
                 "project_ids": .strings(try candidate.projects.map { try $0.requireID().uuidString }),
@@ -149,7 +146,7 @@ struct OAuthController: RouteCollection {
                     "project_names": .strings(candidate.mandateProjects.map(\.name)),
                     "selection": try SelectionDTO(explicit: candidate.mandate?.explicitProjects ?? [], rule: candidate.mandateRule).map { try .encoded($0) } ?? .null])])
         }
-        body["projects"] = try .encoded(projects.map(ProjectDTO.init))
+        body["projects"] = try .encoded(projects)
         // ADR 0037: the person's groups (members as far as readable now) for the choice on the consent page.
         var groups: [JSONValue] = []
         for g in try await ProjectGroupService.list(user: user, db: req.db) {
