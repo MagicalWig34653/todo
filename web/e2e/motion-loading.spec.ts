@@ -108,7 +108,7 @@ test('failed load: the placeholder goes away and the message stays (list and boa
 	for (const view of ['list', 'board']) {
 		await page.route('**/v1/tasks?**', async (route) => {
 			await new Promise((r) => setTimeout(r, 400));
-			await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ reason: 'kaputt' }) });
+			await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ reason: 'kaputt' }) }).catch(() => {});
 		});
 		await page.route(`**/v1/projects/${project.id}/board`, (route) => route.abort());
 		try {
@@ -120,6 +120,7 @@ test('failed load: the placeholder goes away and the message stays (list and boa
 			await page.unroute('**/v1/tasks?**');
 			await page.unroute(`**/v1/projects/${project.id}/board`);
 		}
+		await page.waitForTimeout(500); // the delayed answers of this round are gone before the next one
 	}
 });
 

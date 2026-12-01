@@ -34,13 +34,15 @@
 		board: BoardResponse | null;
 		display: Display;
 		loaded: boolean;
+		/** The first load failed: show no placeholder. */
+		failed?: boolean;
 		reload: () => Promise<void>;
 		/** Replaces the empty-list message while a filter is active (shown with own columns too). */
 		emptyTitle?: string;
 		/** A card was added through a quick-add line (told before the reload). */
 		oncreated?: (taskID: string) => void;
 	}
-	let { project, tasks, board, display, loaded, reload, emptyTitle, oncreated }: Props = $props();
+	let { project, tasks, board, display, loaded, failed = false, reload, emptyTitle, oncreated }: Props = $props();
 
 	const STATUSES: TaskStatus[] = ['open', 'in_progress', 'in_review', 'done'];
 
@@ -130,7 +132,7 @@
 		<EmptyState title={emptyTitle ?? t('tasks.empty')} icon={ListTodo} />
 	{/if}
 
-	{#if !loaded}<CardSkeleton count={4} />{/if}
+	{#if !loaded && !failed}<CardSkeleton count={4} />{/if}
 
 	{#each groups as group (group.key)}
 		<div class="flex flex-col gap-2" data-testid="task-group" data-group={group.key}>

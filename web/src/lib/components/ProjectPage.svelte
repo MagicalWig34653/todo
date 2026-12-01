@@ -86,6 +86,8 @@
 	let board = $state<BoardResponse | null>(null);
 	let labelsByTask = $state<Record<string, string[]>>({});
 	let loaded = $state(false);
+	/** The first load failed: no placeholder any more (the notice says what happened); a retry clears it. */
+	let loadFailed = $state(false);
 	let seq = 0;
 
 	const labelsOf = (ts: Task[]) => Object.fromEntries(ts.filter((t) => t.labels?.length).map((t) => [t.id, t.labels!]));
@@ -123,13 +125,14 @@
 		void ui.changeTick;
 		void viewMode;
 		// Also runs when data changed behind an open card: a reload must not remove the message of that action (card B48A82D3).
-		attemptLoad(reload);
+		attemptLoad(reload).then((ok) => (loadFailed = !ok && !loaded));
 	});
 	$effect(() => {
 		// A different project: start from a clean state (no flash of the previous project's tasks).
 		void projectKey;
 		notice.clear();
 		loaded = false;
+		loadFailed = false;
 		tasks = [];
 		board = null;
 		labelsByTask = {};
@@ -460,10 +463,10 @@
 		{#if board}
 			<ProjectBoard {project} {board} {tasks} {onlyMine} {added} oncreated={keepVisible} {labelsByTask} showDone={display.showDone} {reload} onopen={(task, siblings) => cardDetail.open({ type: 'task', id: task.id }, (siblings ?? [task]).map((x) => ({ type: 'task' as const, id: x.id })))} />
 		{:else}
-			<CardSkeleton variant="board" />
+			{#if !loadFailed}<CardSkeleton variant="board" />{/if}
 		{/if}
 	{:else}
-		<TaskPanel {project} tasks={listTasks} {board} {display} {loaded} {reload} oncreated={keepVisible} emptyTitle={onlyMine ? t('assign.emptyMine') : undefined} />
+		<TaskPanel {project} tasks={listTasks} {board} {display} {loaded} failed={loadFailed} {reload} oncreated={keepVisible} emptyTitle={onlyMine ? t('assign.emptyMine') : undefined} />
 	{/if}
 	</div>
 	{/key}
