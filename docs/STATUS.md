@@ -1,5 +1,12 @@
 # Status
 
+## Nachtrag 01.12.2026: Gewählten Reiter je Projekt im Browser merken
+
+- Die PWA speichert den letzten Klick auf „Aufgaben“ oder „Überblick“ im Browserspeicher je Server, Konto und Projekt. Beim Öffnen ohne Unterpfad wird der Reiter nach dem Laden des Projektmodus ausgewählt. Ein Direktlink gilt für den aktuellen Besuch. Bei einem fehlenden oder ungültigen Eintrag, gesperrtem Speicher oder im klassischen Modus öffnet die Aufgabenansicht. Die Listen-/Board-Auswahl bleibt Teil der vorhandenen Anzeigeeinstellungen.
+- Die Änderung liegt in `web/src/lib/projectTabs.ts`, `ProjectPage.svelte` und `Workspace.svelte`. Sie benötigt keine API-Änderung oder Datenbankmigration.
+- Rot auf `b19a139` beim Rückwechsel zum ersten Projekt. Grün auf `92e1a84`: `project-tabs.spec.ts` in Chromium und WebKit, `menus-and-modes` 11, `overview-pages` 1 und `card-detail` 15 in Chromium. Getestet mit der gebauten PWA und einem lokalen SQLite-Backend (Image `sha-995ab04`). Screenshots hell und dunkel wurden angesehen und an die Karte gehängt.
+- `npm run check` ohne Fehler oder Warnungen, `npm test` mit 966 bestandenen Tests, `npm run build` erfolgreich, jeweils in `web/`. Nachweise im Orchestrator unter `runtime/nachweise/todolino-a7018af0/`. Offener Schritt der Hauptsession: PR und GitHub-CI, Merge auf `main`.
+
 ## Nachtrag 01.12.2026: Karten ohne Springen beim Beantworten (Karte `E6895483`, Schritt 1, Erwartung f-29448c3d; nur PWA, kein Deploy)
 
 - **Stand:** Beim Beantworten einer Frage oder Entscheiden eines Reviews zeigt die Karte sofort die Bestätigung („Beantwortet: „Ja““, „Freigegeben“, „Änderungen angefordert“, „Gewählt: …“, „Erledigt: …“). Nach 200 ms klappt sie in 200 ms weich ein (Höhe, Deckkraft, Abstand), die Karten darunter gleiten nach. Der Server bestätigt im Hintergrund. Bei einem Fehler kommt die Karte mit Eingaben zurück und die Meldung bleibt stehen. `prefers-reduced-motion`: kein Gleiten, die Bestätigung bleibt. Neue Feed-Einträge gleiten ein, statt den Feed auf einmal zu verschieben.
