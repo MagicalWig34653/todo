@@ -1,5 +1,21 @@
 # Status
 
+## Nachtrag 01.12.2026: Neues Projekt für Brain und Wächter freigeben (`72C56880`, Erwartung f-c22d3ed1; kein Deploy)
+
+- **Stand (nur PWA, kein Vertrag, keine Migration):** Der Dialog „Projekt hinzufügen“ zeigt „Freigeben für“ mit einem Haken je eigener, nicht widerrufener Verbindung.
+  - Beim ersten Mal sind nur Verbindungen mit aktiver Brain-Vollmacht angehakt (kein Recht ohne Zutun). Danach gilt die letzte Wahl dieses Browsers; eine neue Anmeldung (neue ID) startet wieder mit dem Standard.
+  - „Projekt anlegen“ trägt das Projekt in die angehakten Verbindungen ein und bei angehaktem Brain auch in seine Vollmacht (Gruppenregel bleibt). „Alle meine Projekte außer …“ ist als „bekommt neue Projekte automatisch“ markiert.
+  - Brain und Wächter: beim ersten Mal ein Haken (Wächter) und „Projekt anlegen“, danach kein Haken mehr.
+  - Gelöschte oder entzogene Projekte in einer Vollmacht fallen beim Speichern heraus (der Server lehnt sie sonst mit 404 ab).
+  - Bestehende Projekte: weiter über „Verbindungen mit Zugriff“ im Projekt und Einstellungen → Brain-Vollmacht.
+- **Dateien:** `web/src/lib/newProjectAccess.ts`, `web/src/lib/components/NewProjectAccess.svelte`, `Sidebar.svelte`.
+- **Nachweise:**
+  - rot: `7d4e977` (vitest `newProjectAccess` 7 rot; E2E `new-project-access` ohne Haken); danach rot→grün für gelöschtes Projekt in der Vollmacht (`PUT /v1/settings/brain-mandate` 404) und für die neu angemeldete Verbindung (vitest)
+  - grün (lokal, natives Backend, SQLite): `npm run check` 0 Fehler, 959 Unit-Tests, Build; `new-project-access` 4/4 (Chromium 5 Läufe, WebKit 1), `project-groups` 9/9, `menus-and-modes` 11/11, `brain-mandate` 10/10, `passkey-flow` 21/21
+  - Bilder: `docs/screenshots/projekt-freigeben/dialog-hell.png`, `-dunkel.png`
+- **Offen:** `live-refresh` wackelt lokal gegen Vite, auch ohne diese Änderung (alter Stand 1 von 6 Läufen rot, Zeile „kein Neuladen“). Swift-App legt Projekte noch ohne diese Auswahl an.
+- **Lehre:** Eine Vollmacht lässt sich nur speichern, wenn alle genannten Projekte noch lesbar sind; jeder neue Schreibweg muss das filtern, und der E2E-Test braucht dafür ein gelöschtes Projekt als Altstand.
+
 ## Nachtrag 01.12.2026 (Nacht): Kanal je Aktivität und Karte (`D2C92F5A`, ADR 0046, Erwartung f-3cb5488b; kein Deploy)
 
 - **Stand:** Jedes neue Ereignis und jede neue Karte trägt `via` (`web` = Cookie-Sitzung, `app` = Bearer-Sitzung, `mcp` = OAuth-Verbindung mit ID und Namen). Die Person bleibt Akteur. Altdaten, Jobs und Runner: Feld fehlt.

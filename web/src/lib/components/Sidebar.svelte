@@ -1,5 +1,6 @@
 <script lang="ts" module>
 	import ProjectGroupChecks from './ProjectGroupChecks.svelte';
+	import NewProjectAccess from './NewProjectAccess.svelte';
 	import type { ProjectGroup } from '#lib/projectGroups.js';
 export type View =
 	| 'project'
@@ -29,6 +30,7 @@ export type View =
 	import { attempt } from '#lib/notice.svelte.js';
 	import { buildTree, flatten, type DropPlan } from '#lib/projectTree.js';
 	import { isOwner } from '#lib/access.js';
+	import { accessChoices, checkedByDefault, sharePlan, type AccessChoice, type RememberedAccess } from '#lib/newProjectAccess.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { ui } from '#lib/ui.svelte.js';
 	import { workspace } from '#lib/workspace.svelte.js';
@@ -96,6 +98,25 @@ export type View =
 	// ADR 0037: the person's groups for the new project (loaded when the dialog opens; without them the dialog works as before).
 	let addGroups = $state<ProjectGroup[]>([]);
 	let addGroupIDs = $state<string[]>([]);
+	// Card 72C56880: own connections that get the new project; the last choice is remembered in this browser.
+	let addAccess = $state<AccessChoice[]>([]);
+	let addAccessIDs = $state<string[]>([]);
+	const ACCESS_KEY = 'todo.newProjectAccess';
+	function rememberedAccess(): RememberedAccess | null {
+		try {
+			const v = JSON.parse(localStorage.getItem(ACCESS_KEY) ?? 'null');
+			return Array.isArray(v?.known) && Array.isArray(v?.checked) ? v : null;
+		} catch {
+			return null;
+		}
+	}
+	function rememberAccess(choice: RememberedAccess) {
+		try {
+			localStorage.setItem(ACCESS_KEY, JSON.stringify(choice));
+		} catch {
+			// Private window: the default comes back next time.
+		}
+	}
 	let bellOpen = $state(false);
 
 	// "Mehr" opens when the user navigates to one of its pages; afterwards the explicit toggle state is respected.
@@ -124,6 +145,15 @@ export type View =
 			(g) => (addGroups = g),
 			() => (addGroups = [])
 		);
+		addAccess = [];
+		addAccessIDs = [];
+		Promise.all([api.listOAuthGrants(), api.listBrainMandates()]).then(
+			([grants, mandates]) => {
+				addAccess = accessChoices(grants, mandates);
+				addAccessIDs = checkedByDefault(addAccess, rememberedAccess());
+			},
+			() => (addAccess = [])
+		);
 	}
 	async function createProject(e: Event) {
 		e.preventDefault();
@@ -135,12 +165,24 @@ export type View =
 			created = project;
 			workspace.projects = [...workspace.projects, project];
 			if (addGroupIDs.length) await api.setGroupsOfProject(project.id, $state.snapshot(addGroupIDs));
+			if (addAccess.length) await share(project.id, { known: addAccess.map((c) => c.grantID), checked: $state.snapshot(addAccessIDs) });
 		});
 		// The project exists even when assigning its groups failed (the error is shown); never create it twice.
 		if (ok || created) {
 			addOpen = false;
 			if (created) onproject((created as Project).id);
 		}
+	}
+
+	/** Fresh state of the connections and mandates, so a change made meanwhile elsewhere is not overwritten. */
+	async function share(projectID: string, choice: RememberedAccess) {
+		rememberAccess(choice);
+		const { checked } = choice;
+		if (!checked.length) return;
+		const [grants, mandates, projects] = await Promise.all([api.listOAuthGrants(), api.listBrainMandates(), api.listProjects()]);
+		const plan = sharePlan(projectID, checked, grants, mandates, projects.map((p) => p.id));
+		for (const grantID of plan.connect) await api.addProjectConnection(projectID, grantID);
+		for (const m of plan.mandates) await api.putBrainMandateSelection(m.grantID, m.selection);
 	}
 
 	const patch = (updated: Project) => (workspace.projects = workspace.projects.map((p) => (p.id === updated.id ? updated : p)));
@@ -364,6 +406,7 @@ export type View =
 			</Select>
 		</label>
 		{#if addGroups.length}<ProjectGroupChecks groups={addGroups} bind:selected={addGroupIDs} testid="add-project-groups" />{/if}
+		{#if addAccess.length}<NewProjectAccess choices={addAccess} bind:selected={addAccessIDs} />{/if}
 		<div class="flex justify-end gap-2">
 			<Button type="button" variant="ghost" onclick={() => (addOpen = false)}>{t('common.cancel')}</Button>
 			<Button type="submit" disabled={!addName.trim()}>{t('projects.add')}</Button>

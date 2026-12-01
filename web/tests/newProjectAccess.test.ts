@@ -41,36 +41,44 @@ describe('checkedByDefault', () => {
 		expect(checkedByDefault(choices, null)).toEqual(['B']);
 	});
 	it('afterwards the last choice, as far as the connections still exist', () => {
-		expect(checkedByDefault(choices, ['W', 'B', 'gone'])).toEqual(['B', 'W']);
-		expect(checkedByDefault(choices, []), 'nothing chosen last time stays nothing').toEqual([]);
+		expect(checkedByDefault(choices, { known: ['B', 'C', 'W', 'gone'], checked: ['W', 'B', 'gone'] })).toEqual(['B', 'W']);
+		expect(checkedByDefault(choices, { known: ['B', 'C', 'W'], checked: [] }), 'nothing chosen last time stays nothing').toEqual([]);
+	});
+	it('a connection that is new since then starts like the first time: a brain that signed in again stays checked', () => {
+		expect(checkedByDefault(choices, { known: ['B-before', 'C', 'W'], checked: ['B-before', 'W'] })).toEqual(['B', 'W']);
 	});
 });
 
 describe('sharePlan', () => {
 	it('adds the project to every checked connection and to the mandate of a checked brain', () => {
-		const plan = sharePlan('new', ['B', 'W'], [brain, waechter, codex], [mandate('B', { explicitProjectIDs: ['old'] })]);
+		const plan = sharePlan('new', ['B', 'W'], [brain, waechter, codex], [mandate('B', { explicitProjectIDs: ['old'] })], ['old', 'new']);
 		expect(plan.connect).toEqual(['B', 'W']);
 		expect(plan.mandates).toEqual([{ grantID: 'B', selection: { mode: 'selected', projectIDs: ['old', 'new'], groupIDs: [], excludedProjectIDs: [], excludedGroupIDs: [] } }]);
 	});
 
+	it('leaves out projects of the mandate the person can no longer read (the server refuses the whole mandate with them)', () => {
+		const plan = sharePlan('new', ['B'], [brain], [mandate('B', { explicitProjectIDs: ['OLD', 'deleted'] })], ['old', 'new']);
+		expect(plan.mandates[0].selection.projectIDs).toEqual(['OLD', 'new']);
+	});
+
 	it('keeps the rule of the mandate and leaves out what covers the project anyway', () => {
 		const groups = mandate('B', { explicitProjectIDs: ['old'], selection: { mode: 'selected', projectIDs: ['old'], groupIDs: ['g'], excludedProjectIDs: [], excludedGroupIDs: [] } });
-		const plan = sharePlan('new', ['B', 'A'], [brain, everything], [groups, mandate('A', { selection: { mode: 'all_except', projectIDs: [], groupIDs: [], excludedProjectIDs: [], excludedGroupIDs: [] } })]);
+		const plan = sharePlan('new', ['B', 'A'], [brain, everything], [groups, mandate('A', { selection: { mode: 'all_except', projectIDs: [], groupIDs: [], excludedProjectIDs: [], excludedGroupIDs: [] } })], ['old', 'new']);
 		expect(plan.connect, '"alle außer …" gets the project anyway').toEqual(['B']);
 		expect(plan.mandates).toEqual([{ grantID: 'B', selection: { mode: 'selected', projectIDs: ['old', 'new'], groupIDs: ['g'], excludedProjectIDs: [], excludedGroupIDs: [] } }]);
 	});
 
 	it('nothing checked or only unknown and revoked connections: nothing to do', () => {
-		expect(sharePlan('new', [], [brain], [mandate('B')])).toEqual({ connect: [], mandates: [] });
-		expect(sharePlan('new', ['X', 'zz'], [gone], [])).toEqual({ connect: [], mandates: [] });
+		expect(sharePlan('new', [], [brain], [mandate('B')], ['new'])).toEqual({ connect: [], mandates: [] });
+		expect(sharePlan('new', ['X', 'zz'], [gone], [], ['new'])).toEqual({ connect: [], mandates: [] });
 	});
 
 	it('an inactive mandate is not brought back by creating a project', () => {
-		expect(sharePlan('new', ['B'], [brain], [mandate('B', { active: false, revokedAt: 'x' })]).mandates).toEqual([]);
+		expect(sharePlan('new', ['B'], [brain], [mandate('B', { active: false, revokedAt: 'x' })], ['new']).mandates).toEqual([]);
 	});
 });
 
 it('German texts of the dialog exist', () => {
-	for (const key of ['newProjectAccess.title', 'newProjectAccess.hint', 'newProjectAccess.none', 'newProjectAccess.brain', 'newProjectAccess.automatic', 'newProjectAccess.failed'])
+	for (const key of ['newProjectAccess.title', 'newProjectAccess.hint', 'newProjectAccess.brain', 'newProjectAccess.automatic'])
 		expect(de[key as keyof typeof de], key).toBeTruthy();
 });
