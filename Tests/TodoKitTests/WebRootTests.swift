@@ -112,6 +112,44 @@ final class WebRootTests: XCTestCase {
         try await app.asyncShutdown()
     }
 
+    /// Card E6895483: the build ships Brotli and gzip copies (adapter-static `precompress`); the server hands them out to
+    /// browsers that accept them, so the phone downloads about a third of the JavaScript.
+    func testPrecompressedFilesAreServedWhenAccepted() async throws {
+        try "BROTLI".write(toFile: dir + "/_app/immutable/chunks/a.js.br", atomically: true, encoding: .utf8)
+        try "GZIP".write(toFile: dir + "/_app/immutable/chunks/a.js.gz", atomically: true, encoding: .utf8)
+        try "HTMLGZ".write(toFile: dir + "/index.html.gz", atomically: true, encoding: .utf8)
+        let app = try await makeApp(webRoot: dir)
+        let path = "/_app/immutable/chunks/a.js"
+        try await app.test(.GET, path, headers: ["Accept-Encoding": "gzip, deflate, br, zstd"]) { res async in
+            XCTAssertEqual(res.status, .ok)
+            XCTAssertEqual(res.headers.first(name: .contentEncoding), "br")
+            XCTAssertEqual(res.headers.first(name: .contentType), "text/javascript; charset=utf-8")
+            XCTAssertEqual(res.headers.first(name: .cacheControl), "public, max-age=31536000, immutable")
+            XCTAssertEqual(res.headers.first(name: .vary), "Accept-Encoding")
+            XCTAssertEqual(String(buffer: res.body), "BROTLI")
+        }
+        try await app.test(.GET, path, headers: ["Accept-Encoding": "gzip, br;q=0"]) { res async in
+            XCTAssertEqual(res.headers.first(name: .contentEncoding), "gzip")
+            XCTAssertEqual(String(buffer: res.body), "GZIP")
+        }
+        try await app.test(.GET, path) { res async in
+            XCTAssertNil(res.headers.first(name: .contentEncoding))
+            XCTAssertEqual(res.headers.first(name: .vary), "Accept-Encoding")
+            XCTAssertEqual(String(buffer: res.body), "console.log(1)")
+        }
+        // The SPA fallback (a deep link) gets the compressed index too, still as HTML that must not be framed.
+        var headers = html
+        headers.add(name: "Accept-Encoding", value: "gzip")
+        try await app.test(.GET, "/project/abc", headers: headers) { res async in
+            XCTAssertEqual(res.status, .ok)
+            XCTAssertEqual(res.headers.first(name: .contentEncoding), "gzip")
+            XCTAssertEqual(res.headers.first(name: .contentType), "text/html; charset=utf-8")
+            XCTAssertEqual(res.headers.first(name: "X-Frame-Options"), "DENY")
+            XCTAssertEqual(String(buffer: res.body), "HTMLGZ")
+        }
+        try await app.asyncShutdown()
+    }
+
     func testSPAFallbackOnlyForHTMLNavigation() async throws {
         let app = try await makeApp(webRoot: dir)
         try await app.test(.GET, "/inbox", headers: html) { res async in
