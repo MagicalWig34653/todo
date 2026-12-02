@@ -397,6 +397,8 @@
 						<CommandCenter />
 					{:else if view === 'now'}
 						{#await import('./NowView.svelte')}{@render viewSkeleton()}{:then m}<m.default />{/await}
+					{:else if view === 'seats'}
+						{#await import('./seats/SeatsView.svelte')}{@render viewSkeleton()}{:then m}<m.default />{/await}
 					{:else if view === 'costs'}
 						{#await import('./CostsView.svelte')}{@render viewSkeleton()}{:then m}<m.default />{/await}
 					{:else if view === 'inbox'}

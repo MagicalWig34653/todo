@@ -13,6 +13,7 @@ import { deGitHub } from './de-github.js';
 import { deVoicePrivacy } from './de-voice-privacy.js';
 import { dePipeline } from './de-pipeline.js';
 import { deUsage } from './de-usage.js';
+import { deSeats } from './de-seats.js';
 
 export const de = {
 	...deVoicePrivacy,
@@ -29,6 +30,7 @@ export const de = {
 	...deGitHub,
 	...dePipeline,
 	...deUsage,
+	...deSeats,
 	'app.name': 'Todolino',
 	'common.loading': 'Wird geladen …',
 	'common.save': 'Speichern',
