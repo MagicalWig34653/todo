@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Todolino OAuth und MCP
-  version: 1.26.0
+  version: 1.27.0
   description: >-
     OAuth-Zustimmung als Browserseite und JSON-API.
     MCP Streamable HTTP mit Initialize-Profil bis 2025-11-25; keine vollständige
@@ -80,6 +80,8 @@ info:
     bestätigt. Keine neuen Werkzeuge und Scopes.
     1.26.0 (additiv): GET /oauth/authorize liefert die aktuell lesbaren eigenen und geteilten Projekte einschließlich Teamprojekten
     mit der effektiven Rolle der angemeldeten Person. Die Auswahl bleibt an die aktuellen Projektrechte gebunden.
+    1.27.0 (Karte 2E48429F, additiv, Handbuch 1.65.0, contracts/seats.yaml 1.0.0): neue Werkzeuge report_seats (tasks:write) und get_seats
+    (tasks:read); ein Schnappschuss der Arbeitsplätze je Konto, ohne Projektbezug. Keine neuen Scopes.
 servers:
   - url: http://localhost:28080
 paths:
@@ -363,6 +365,8 @@ x-mcp-tools:
   list_channel_messages: {scope: 'channels:read', required: [], notes: 'Siehe docs/MCP-PARITAET.md, Kanal #brain und contracts/voice.yaml. Kontobezogen, kein Projekt-Grant.'}
   post_channel_message: {scope: 'channels:write', required: [], notes: 'Siehe docs/MCP-PARITAET.md, Kanal #brain. Arten text, voice_out, status; voice_in nur durch die Person; Idempotenz über clientUUID.'}
   report_session_step: {scope: 'tasks:write', required: [taskID], notes: 'Siehe docs/MCP-PARITAET.md, Live-Ansicht und contracts/live-session.yaml. Rolle edit; Secrets werden vor dem Speichern maskiert.'}
+  report_seats: {scope: 'tasks:write', required: [seats], notes: 'Siehe contracts/seats.yaml. Argumente header?, seats (max. 24); Upsert je Konto, höchstens ein Schreibvorgang je 5 s (rate_limited), invalid_seats. REST PUT /v1/seats.'}
+  get_seats: {scope: 'tasks:read', notes: 'Siehe contracts/seats.yaml. Ergebnis {serverTime, snapshot|null}; stale nach 15 Minuten. REST GET /v1/seats.'}
   report_session_event: {scope: 'tasks:write', required: [taskID, kind, text], notes: 'Siehe docs/MCP-PARITAET.md, Live-Ansicht. Arten tool, note, question, progress; Text bis 280 Zeichen; Idempotenz über clientUUID.'}
   list_deploy_targets: {scope: 'projects:read', required: [projectID], notes: 'Siehe contracts/deploy.yaml. Ergebnis {targets: [DeployTargetSummary]}: id, name, stage, protocol, hostKeyConfirmed; nie Host oder Zugangsdaten.'}
   test_deploy_target: {scope: 'projects:read', required: [targetID], notes: 'Siehe contracts/deploy.yaml. Bearbeiten-Rechte am Projekt. Ergebnis {ok, code?, files?}; ändert nichts am Server.'}

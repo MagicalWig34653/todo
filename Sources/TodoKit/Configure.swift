@@ -127,6 +127,7 @@ public func configureMigrations(_ app: Application) {
     configureVoice(app)
     configureLiveSessions(app)
     configureSessionStatuses(app)
+    configureSeats(app)
     configureWebhook(app)
     app.migrations.add(AddAccountLock())
     app.migrations.add(AddPerformanceIndexes())

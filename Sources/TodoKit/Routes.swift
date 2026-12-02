@@ -61,6 +61,7 @@ public func routes(_ app: Application) throws {
     try app.register(collection: ChannelController())
     try app.register(collection: LiveSessionController())
     try app.register(collection: SessionStatusController())
+    try app.register(collection: SeatsController())
     try app.register(collection: PipelineController())
     try app.register(collection: UsageController())
     // Apple app-site-association for passkeys in native apps: public, no redirect, JSON.

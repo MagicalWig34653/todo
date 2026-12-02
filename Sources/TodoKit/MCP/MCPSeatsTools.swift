@@ -1,0 +1,28 @@
+import Fluent
+import Vapor
+
+/// Seats overview (card 2E48429F, contracts/seats.yaml). Same service as REST (`SeatsService`); the snapshot belongs to
+/// the account, so there is no project or grant check (the OAuth scope is the gate).
+extension MCPController {
+    static let seatsTools: [Tool] = [
+        Tool(name: "report_seats", scope: "tasks:write",
+             description: "Report the state of your work seats as ONE snapshot per account (every call overwrites the previous one; at most one write per 5 seconds, 429 rate_limited). Used by the orchestrator so the person sees on the Seats page who works on what. Never report job texts, paths or transcripts. Texts are single line, shortened and masked ([gefiltert]). Limits: at most 24 seats with unique ids, at most 4 tags per seat; anything else is 400 invalid_seats. Answer {updatedAt, stale:false, header, seats}.",
+             properties: ["header": .object(["type": .string("object"), "description": .string("Optional summary: ampel (gruen|gelb|rot), freeForBrain (number), codexUsedPct and codexAllowedPct (0 to 100), nextReset (ISO 8601), note (one sentence, up to 200 characters). All fields optional.")]),
+                          "seats": .object(["type": .string("array"), "maxItems": .number(Double(SeatsService.maxSeats)),
+                                            "description": .string("The seats: {id (1 to 60, unique), kind claude|codex|instant, state running|free|blocked, blockReason?, project?, projectID?, card?, taskID?, job?, since?, deadline?, lastSign?, tags? (up to 4)}. Dates are ISO 8601."),
+                                            "items": .object(["type": .string("object")])])],
+             required: ["seats"]),
+        Tool(name: "get_seats", scope: "tasks:read",
+             description: "Read your last seats snapshot: {serverTime, snapshot:{updatedAt, stale, header, seats}|null}. snapshot is null while nothing was reported; stale is true when it is older than 15 minutes (set by the server).",
+             properties: [:]),
+    ]
+
+    func callSeats(_ name: String, _ a: JSONValue, user: User, db: any Database) async throws -> JSONValue {
+        let service = SeatsService(user: user, db: db)
+        switch name {
+        case "report_seats": return try .encoded(try await service.report(a))
+        case "get_seats": return try .encoded(try await service.read())
+        default: throw Abort(.badRequest, reason: "invalid_arguments")
+        }
+    }
+}
