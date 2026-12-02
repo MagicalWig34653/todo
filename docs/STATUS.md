@@ -1,5 +1,17 @@
 # Status
 
+## Nachtrag 02.12.2026: Plätze-Übersicht, erster Schritt (Karte `2E48429F`, Erwartung f-ab7c14ce; nur PWA + additive Schnittstelle, kein Deploy, kein TestFlight)
+
+- Vorgefunden: Das Brain kennt Plätze nur als Zähler (`brain-status`: `plaetze.grenze/belegt/frei`, `codex`, Kontingent) und als Wächter-Meldungen je Auftrag (`report_session_status`); Zeilen je Platz fehlten. Entscheidung: ADR 0047, ein Schnappschuss je Konto.
+- Umgesetzt (Backend): `PUT/GET /v1/seats`, MCP `report_seats` (tasks:write) und `get_seats` (tasks:read), Tabelle `seat_snapshots` (eine Zeile je Konto), Validierung (höchstens 24 Plätze, eindeutige ids, Enums, Längen, `invalid_seats`), Secrets-Filter, 1 Schreibvorgang je 5 s, `stale` nach 15 min vom Server, nur für das eigene Konto, Live-Token ändert sich je Meldung. Vertrag `contracts/seats.yaml` 1.0.0, `oauth-mcp.yaml` 1.27.0, Handbuch 1.65.0, `docs/MCP-PARITAET.md`.
+- Umgesetzt (PWA): Ansicht „Plätze“ (Sidebar unter „Jetzt“, Pfad `/seats`), nur lesend: Kopf mit Kontingent-Ampel, frei für das Brain, Codex (verbraucht/erlaubt), nächster Reset, Hinweis; Kacheln je Platz in Gruppen Claude, Codex, Sofort; belegt (Projekt, Karte als Link, Auftrag, seit, Frist, Lebenszeichen, Marken wie „Kubus-Vorrang“), frei, gesperrt mit Grund; Leerzustand, „Letzte Meldung vor …“, Fehler mit Wiederholen. Statusfarben immer mit Text und Symbol.
+- Tests zuerst rot: `SeatsTests` (Kompilierfehler `SeatSnapshot` fehlte, dann 2 Fehler in den eigenen Tests), `web/tests/seats.test.ts` (seats.ts fehlte). Grün: `SeatsTests` 13/13; vitest 75 Dateien, 988 Tests; svelte-check 0; `seats.spec.ts` 12/12 in Chromium, Firefox und WebKit mit Double, dann mit echtem PUT/GET gegen lokal gebautes Image (`SEATS_REAL=1`) 12/12 in allen drei; `ui-nav`, `overview-pages`, `now-redesign` grün.
+- Bilder: `docs/screenshots/plaetze-uebersicht/` (Übersicht hell/dunkel 320/390/1280, außerdem veraltet und leer hell), alle sechs Übersichtsbilder angesehen.
+- Nicht Teil: Drag-and-drop (Zuweisen, Verschieben, Zurückziehen), Sofort-Platz als Ziel, Meldung durch das Brain (Gegenstück Vibecoding-Karte), Apple, Animation als GIF. Ein Platz mit `kind: instant` wird schon angezeigt.
+- Grenzen: Migration auf Linux/MariaDB nur über die CI geprüft. Der Eintrag „Plätze“ ist immer sichtbar, auch ohne Schnappschuss. `freeForBrain` zeigt bis zu 2 Nachkommastellen.
+- Nächster Schritt: Das Brain meldet per Wächter `report_seats` (Orchestrator-Karte); danach Drag-and-drop als Ereignis an das Brain, dann Sofort-Platz.
+- **Lehre:** Der Feldvertrag vorab (`seats.yaml`) ließ Backend und PWA parallel in getrennten Worktrees laufen; die PWA-Tests gegen ein Double fanden die Form, der echte Lauf gegen das lokal gebaute Image bestätigte sie ohne Nacharbeit. Das Backend-Agent brauchte 41 min, der volle `swift test` weitere Zeit: Backend-Teil künftig kleiner schneiden.
+
 ## Nachtrag 02.12.2026: Deploy als dritter Reiter, erster Schritt (Karte `E3A96243`, Erwartung f-251142c2; nur PWA, kein Upload, kein Deploy)
 
 - Vorgefunden: Backend und PWA hatten schon Ziele, `compare` (GitHub gegen Server), `diff` (eine Datei nebeneinander), Pläne und Holen (`DeploySync.svelte`, `DeployDiffPanel.svelte`), nur im Dialog „Deploy-Ziele“. Backend/Vertrag bleiben unverändert (`contracts/deploy.yaml`).

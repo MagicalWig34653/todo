@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 02.12.2026: Plätze-Übersicht, erster Schritt (`2E48429F`)
+
+- Stand: `PUT/GET /v1/seats` und MCP `report_seats`/`get_seats` (ADR 0047), PWA-Ansicht „Plätze“ nur lesend; Tests rot, dann grün, echter E2E in drei Browsern, Bilder hell/dunkel 320/390/1280.
+- Nächster Schritt: Review von Lino (Aussehen); Brain-Gegenstück (Wächter ruft `report_seats` auf); danach Drag-and-drop (Zuweisung als Ereignis an das Brain) und Sofort-Platz.
+
 ## Checkpoint 02.12.2026: Deploy-Reiter, erster Schritt (`E3A96243`)
 
 - Stand: Reiter „Deploy“ (nur mit Ziel), Vergleichsliste, Detail nebeneinander, nur Ansicht. `deploy-tab.spec.ts` rot, dann grün in drei Browsern; E2E-Rot auf `a566e22` behoben (Tests, `18792da`). Details in STATUS.md.
