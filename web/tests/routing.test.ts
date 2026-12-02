@@ -42,6 +42,8 @@ describe('costs page', () => {
 	it('has an English path, a German title and no legacy alias', () => {
 		expect(parseRoute('/costs')).toEqual({ view: 'costs' });
 		expect(buildPath({ view: 'costs' })).toBe('/costs');
+		expect(parseRoute('/seats')).toEqual({ view: 'seats' });
+		expect(buildPath({ view: 'seats' })).toBe('/seats');
 		expect(ROUTE_TITLES.costs).toBe('Kosteneffizienz');
 		for (const p of ['/kosten', '/kosteneffizienz', '/costs/x']) expect(parseRoute(p).view).toBe('notfound');
 	});

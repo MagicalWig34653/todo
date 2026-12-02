@@ -999,6 +999,36 @@ export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>
 /** How long a prefetched answer waits for its first reader. */
 export const PRIME_TTL_MS = 4_000;
 
+/** Seat overview (contracts/seats.yaml 1.0.0): the Brain reports its seats, the PWA reads the last snapshot. */
+export type SeatKind = 'claude' | 'codex' | 'instant';
+export type SeatState = 'running' | 'free' | 'blocked';
+export type SeatAmpel = 'gruen' | 'gelb' | 'rot';
+export interface SeatsHeader {
+	ampel?: SeatAmpel | null;
+	freeForBrain?: number | null;
+	codexUsedPct?: number | null;
+	codexAllowedPct?: number | null;
+	nextReset?: string | null;
+	note?: string | null;
+}
+export interface Seat {
+	id: string;
+	kind: SeatKind;
+	state: SeatState;
+	blockReason?: string | null;
+	project?: string | null;
+	projectID?: string | null;
+	card?: string | null;
+	taskID?: string | null;
+	job?: string | null;
+	since?: string | null;
+	deadline?: string | null;
+	lastSign?: string | null;
+	tags?: string[];
+}
+export interface SeatsSnapshot { updatedAt: string; stale: boolean; header: SeatsHeader; seats: Seat[] }
+export interface SeatsResponse { serverTime: string; snapshot: SeatsSnapshot | null }
+
 export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base = '/v1') {
 	/**
 	 * Identical GETs that overlap share one request (several views ask for the same list at the same time). Any write clears
@@ -1204,6 +1234,8 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		putUsageSettings: (body: SettingsUpdate) => request<UsageSettings>('PUT', '/usage/settings', body),
 		overviewNow: (opts: { compact?: boolean; limit?: number } = {}) =>
 			request<OverviewNow>('GET', `/overview/now${query({ compact: opts.compact ? 'true' : undefined, limit: opts.compact ? opts.limit : undefined })}`),
+		/** Last snapshot of the Brain's seats; `snapshot` is null before the first report. */
+		seats: () => request<SeatsResponse>('GET', '/seats'),
 		feed: (params: { projectID?: string; before?: string | null; limit?: number } = {}) =>
 			request<FeedPage>('GET', `/activity${query({ projectID: params.projectID, before: params.before, limit: params.limit })}`),
 
