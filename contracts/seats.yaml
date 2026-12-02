@@ -1,0 +1,108 @@
+openapi: 3.0.3
+info:
+  title: Todolino Plätze-Übersicht (Brain meldet Plätze, PWA zeigt sie)
+  version: 1.0.0
+  description: 'Karte 2E48429F, ADR 0036. Erster Schritt, nur lesend. Der Orchestrator ("Brain") meldet den Zustand seiner Arbeitsplätze als einen
+    Schnappschuss je Konto (Upsert, jeder Aufruf überschreibt); die PWA liest ihn. Schreiben: REST PUT /v1/seats (Sitzung/Bearer) oder MCP
+    report_seats (Scope tasks:write). Lesen: REST GET /v1/seats und MCP get_seats (Scope tasks:read). Der Schnappschuss gehört dem Konto, das ihn
+    schreibt, und ist nur für dieses Konto lesbar (kein Projektbezug, keine Freigabe an andere). Texte laufen vor dem Speichern durch den
+    Secrets-Filter ([gefiltert]), einzeilig und gekürzt; nie Auftragstexte, Pfade oder Transkripte melden. Rate-Limit: höchstens ein Schreibvorgang
+    je 5 s und Konto (429 rate_limited, Retry-After 5). Live (ADR 0022): jede Meldung ändert das Live-Token. Ohne Schnappschuss liefert GET
+    {"snapshot": null}. "stale": der Schnappschuss ist älter als 15 Minuten (wird vom Server gesetzt, nicht gemeldet).
+    Zuweisen per Drag-and-drop und der Sofort-Platz als Zuweisungsziel folgen als eigene, additive Schritte; ein Platz mit kind "instant" wird schon
+    jetzt angezeigt.'
+security:
+- bearerAuth: []
+- sessionCookie: []
+paths:
+  /v1/seats:
+    put:
+      operationId: putSeats
+      summary: Plätze melden (Upsert je Konto)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SeatsReport'}
+      responses:
+        '200':
+          description: gespeichert
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SeatsSnapshot'}
+        '400': {description: 'invalid_seats (Form oder Grenze verletzt, z. B. mehr als 24 Plätze, unbekannte kind/state)'}
+        '401': {description: nicht angemeldet}
+        '429': {description: 'rate_limited (Retry-After 5)'}
+    get:
+      operationId: getSeats
+      summary: Letzten Schnappschuss der Plätze lesen
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SeatsResponse'}
+        '401': {description: nicht angemeldet}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer}
+    sessionCookie: {type: apiKey, in: cookie, name: todo_session}
+  schemas:
+    SeatsReport:
+      type: object
+      required: [seats]
+      properties:
+        header: {$ref: '#/components/schemas/SeatsHeader'}
+        seats:
+          type: array
+          maxItems: 24
+          items: {$ref: '#/components/schemas/Seat'}
+    SeatsHeader:
+      type: object
+      description: 'Alle Felder optional (null = unbekannt).'
+      properties:
+        ampel: {type: string, enum: [gruen, gelb, rot], nullable: true, description: 'Kontingent-Ampel des Brain.'}
+        freeForBrain: {type: number, nullable: true, description: 'Frei nutzbare Konten für das Brain (z. B. 1.52).'}
+        codexUsedPct: {type: number, nullable: true, minimum: 0, maximum: 100}
+        codexAllowedPct: {type: number, nullable: true, minimum: 0, maximum: 100, description: 'Bis jetzt erlaubter Anteil.'}
+        nextReset: {type: string, format: date-time, nullable: true, description: 'Nächster Reset des Kontingents.'}
+        note: {type: string, maxLength: 200, nullable: true, description: 'Ein Satz, z. B. Hinweis zur Wochenziel-Bremse.'}
+    Seat:
+      type: object
+      required: [id, kind, state]
+      properties:
+        id: {type: string, minLength: 1, maxLength: 60, description: 'Stabiler Name des Platzes (eindeutig im Schnappschuss), z. B. claude-1, codex-1, sofort.'}
+        kind: {type: string, enum: [claude, codex, instant], description: '"instant" = Sofort-Platz (nur von Personen belegt).'}
+        state: {type: string, enum: [running, free, blocked]}
+        blockReason: {type: string, maxLength: 160, nullable: true, description: 'Nur bei blocked, z. B. "Wochenziel", "5-h-Fenster", "Maschine belastet", "Platte".'}
+        project: {type: string, maxLength: 120, nullable: true, description: 'Projektname (Anzeige).'}
+        projectID: {type: string, format: uuid, nullable: true}
+        card: {type: string, maxLength: 200, nullable: true, description: 'Kartentitel (Anzeige).'}
+        taskID: {type: string, format: uuid, nullable: true}
+        job: {type: string, maxLength: 160, nullable: true, description: 'Auftrag, z. B. Auftrags-ID oder Kurzname.'}
+        since: {type: string, format: date-time, nullable: true}
+        deadline: {type: string, format: date-time, nullable: true}
+        lastSign: {type: string, format: date-time, nullable: true, description: 'Letztes Lebenszeichen.'}
+        tags:
+          type: array
+          maxItems: 4
+          items: {type: string, maxLength: 40}
+          description: 'Kurze Marken, z. B. "Kubus-Vorrang".'
+    SeatsSnapshot:
+      type: object
+      required: [updatedAt, stale, header, seats]
+      properties:
+        updatedAt: {type: string, format: date-time}
+        stale: {type: boolean}
+        header: {$ref: '#/components/schemas/SeatsHeader'}
+        seats:
+          type: array
+          items: {$ref: '#/components/schemas/Seat'}
+    SeatsResponse:
+      type: object
+      required: [serverTime, snapshot]
+      properties:
+        serverTime: {type: string, format: date-time}
+        snapshot:
+          nullable: true
+          allOf: [{$ref: '#/components/schemas/SeatsSnapshot'}]
