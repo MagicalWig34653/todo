@@ -118,8 +118,8 @@ test('mode switch: classic hides project-management UI, management shows it, cho
 	await page.getByTestId('project-item').getByRole('button', { name: 'Menüprojekt', exact: true }).first().click();
 	await expect(page.getByTestId('task-heading')).toHaveText('Menüprojekt');
 
-	// New project without agent relation defaults to classic.
-	await expect(page.getByTestId('project-tabs')).toHaveCount(0);
+	// New project without agent relation defaults to classic: no overview tab (the Deploy tab is always there).
+	await expect(page.getByTestId('project-tab-overview')).toHaveCount(0);
 	await page.getByTestId('project-more').click();
 	await expect(page.getByTestId('milestones-open')).toHaveCount(0);
 	await page.keyboard.press('Escape');
@@ -146,7 +146,7 @@ test('mode switch: classic hides project-management UI, management shows it, cho
 	await page.getByTestId('display-menu').click();
 	await page.getByTestId('mode-classic').click();
 	await page.keyboard.press('Escape');
-	await expect(page.getByTestId('project-tabs')).toHaveCount(0);
+	await expect(page.getByTestId('project-tab-overview')).toHaveCount(0);
 });
 
 test('quick add: Q opens, chips appear live, Enter keeps the field open, Esc closes', async () => {

@@ -67,7 +67,7 @@ test('remembers each project tab across navigation and reload, with direct links
 
 		// In classic mode the saved overview tab is unavailable.
 		await chooseMode(page, 'classic');
-		await expect(page.getByTestId('project-tabs')).toHaveCount(0);
+		await expect(page.getByTestId('project-tab-overview')).toHaveCount(0);
 		await page.goto(alphaPath);
 		await expect(page).toHaveURL(/\/list$/);
 		await expect(page.getByTestId('command-center')).toHaveCount(0);

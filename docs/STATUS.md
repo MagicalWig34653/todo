@@ -1,5 +1,13 @@
 # Status
 
+## Nachtrag 02.12.2026 – Deploy-Reiter Variante A auf main (Karte `E3A96243`, Erwartung f-a5b894fb; kein Deploy)
+
+- Abnahme f-3dd20bdc: „Urteil: ja“. Branch `codex/todolino-deploy-variant-a` (`c1269a7`) lag linear auf `origin/main` (`6870216`), Fast-Forward nach `main`.
+- Beim Gesamtlauf der PWA-E2E waren `menus-and-modes` (3 Browser) und `project-tabs` rot: Der Deploy-Reiter ist jetzt immer da, die Reiterleiste fehlt daher im klassischen Modus nicht mehr. Die Specs prüfen jetzt, dass dort der Reiter „Überblick“ fehlt (`project-tab-overview`), nicht die ganze Leiste. Danach grün (menus-and-modes 11/11 in Chromium, Firefox, WebKit; project-tabs 1/1).
+- Lokal grün: `svelte-check` 0 Fehler, Vitest 76 Dateien / 995 Tests, volle Swift-Suite (SQLite) 1317 Tests, 35 übersprungen, 0 Fehler; PWA-E2E (gesamte Liste aus `scripts/e2e-ci.sh`, gegen das native Debug-Backend mit gebauter PWA, weil der Docker-Build in der 3,8-GB-VM am Speicher scheiterte) außer den zwei angepassten Specs grün. `deploy-private` braucht eine vom Host erreichbare SFTP-Adresse im Docker-Netz und lief lokal nicht; das deckt die CI mit dem Image ab.
+- Folgekarten für die drei Nits der Abnahme: `C87498A4` (voller Commit-Hash bei „Wiederherstellen“), `8BA4DF22` (Verlauf optisch wie Abgleich), `D59D1C73` (Ladebalken bei Schritt 2 von 2).
+- **Lehre:** Neue immer sichtbare Oberfläche (hier der Reiter) gegen die gesamte E2E-Liste laufen lassen, nicht nur gegen die eigenen Specs; zwei ältere Specs hatten „keine Reiterleiste im klassischen Modus“ festgeschrieben. Der Docker-Build gleichzeitig mit `swift test` läuft in der VM in den Speicher; nacheinander starten oder nativ testen.
+
 ## Nachtrag 02.12.2026 – Deploy-Reiter nach der zweiten Abnahme
 
 - Lino hat „Synchronisieren“, die eigene Prod-Freigabeseite mit rotem Knopf und die im Ziel abschaltbare, voreingestellte Prüfkarte beim Holen bestätigt.
