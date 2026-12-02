@@ -67,7 +67,8 @@ async function scheme(mode: 'light' | 'dark') {
 	const current = (await (await page.request.get('/v1/me/preferences')).json()) as { appearance: Record<string, unknown> };
 	const put = await page.request.put('/v1/me/preferences', { ...json, data: { version: 1, appearance: { ...current.appearance, colorScheme: mode } } });
 	expect(put.status(), await put.text()).toBeLessThan(300);
-	await page.emulateMedia({ colorScheme: mode });
+	// No fade-in running while the picture is taken (a picture in the middle of it looks washed out).
+	await page.emulateMedia({ colorScheme: mode, reducedMotion: 'reduce' });
 	await page.evaluate((m) => localStorage.setItem('todo.theme', m), mode);
 	await page.reload();
 	await expect(view()).toBeVisible();
