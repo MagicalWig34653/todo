@@ -2,6 +2,7 @@
 	import { onDestroy, onMount } from 'svelte';
 	import { sameList, startLiveRefresh } from '#lib/liveRefresh.js';
 	import { api, type BoardResponse, type Project, type ProjectMode, type Task } from '#lib/api.js';
+	import type { DeployTarget } from '#lib/deploy.js';
 	import { type Display, type Grouping, type Sort } from '#lib/listLogic.js';
 	import { PROJECT_COLORS } from '#lib/boardLogic.js';
 	import { can, isOwner, missingRole, roleOf } from '#lib/access.js';
@@ -54,7 +55,7 @@
 	}
 	let { project, trail, onselect, onshare, sub, taskID, onroute }: Props = $props();
 
-	/** `tasks` = list/board of the project, `overview` = command center of the project (ADR 0014). */
+	/** `tasks` = list/board of the project, `overview` = command center of the project (ADR 0014), `deploy` = compare with the server (card E3A96243). */
 	let tab = $state<ProjectTab>('tasks');
 	const tabScope = () => ({ accountID: auth.user?.id, projectID: project.id });
 	function selectTab(next: ProjectTab) {
@@ -78,8 +79,51 @@
 		void workspace.refreshPrefs();
 	});
 	$effect(() => {
-		if (!management) tab = 'tasks';
+		if (!management && tab === 'overview') tab = 'tasks';
 	});
+
+	// ---- deploy tab (card E3A96243): only while the project has a deploy target ----------------------------------------
+	/** `null` = not asked yet (after the first content, so the cold start keeps its few calls; at once on `/deploy`). */
+	let deployTargets = $state<DeployTarget[] | null>(null);
+	const hasDeploy = $derived((deployTargets?.length ?? 0) > 0);
+	let deployAsked = '';
+	async function loadDeployTargets() {
+		const id = project.id;
+		try {
+			const items = await api.listDeployTargets(id);
+			if (id === project.id) deployTargets = items;
+		} catch {
+			// No tab without a readable target list; the menu entry "Deploy-Ziele" still works.
+			if (id === project.id) deployTargets = [];
+		}
+	}
+	$effect(() => {
+		if (deployAsked === projectKey || !(loaded || sub === 'deploy')) return;
+		deployAsked = projectKey;
+		deployTargets = null;
+		void loadDeployTargets();
+	});
+	/** The route `/deploy` shows the tab, or the dialog while there is no target to compare with. */
+	let deployRoute = $state(false);
+	$effect(() => {
+		if (!deployRoute || deployTargets === null) return;
+		deployRoute = false;
+		if (deployTargets.length > 0) tab = 'deploy';
+		else deployOpen = true;
+	});
+	$effect(() => {
+		if (tab === 'deploy' && deployTargets && deployTargets.length === 0) tab = 'tasks';
+	});
+	// Targets may have been added or deleted in the dialog.
+	let deployWasOpen = false;
+	$effect(() => {
+		if (deployOpen) deployWasOpen = true;
+		else if (deployWasOpen) {
+			deployWasOpen = false;
+			void loadDeployTargets();
+		}
+	});
+	const tabs = $derived((['tasks', ...(management ? ['overview'] : []), ...(hasDeploy ? ['deploy'] : [])] as ProjectTab[]));
 
 	// ---- data -------------------------------------------------------------------------------------------------
 	let tasks = $state<Task[]>([]);
@@ -242,7 +286,7 @@
 		tab = initialProjectTab(tabScope(), management, sub ?? (taskID ? 'list' : undefined));
 		if (sub === 'comments') commentsOpen = true;
 		else if (sub === 'pipeline') pipelineOpen = true;
-		else if (sub === 'deploy') deployOpen = true;
+		else if (sub === 'deploy') deployRoute = true;
 		else if (sub === 'graph') graphOpen = true;
 		else if ((sub === 'board' || sub === 'list') && (sub === 'board') !== (display.view === 'board')) setDisplay({ view: sub === 'board' ? 'board' : 'list' });
 	});
@@ -255,7 +299,7 @@
 	});
 	$effect(() => {
 		if (!routeApplied) return;
-		const current: ProjectSub = commentsOpen ? 'comments' : pipelineOpen ? 'pipeline' : deployOpen ? 'deploy' : graphOpen && !(management && tab === 'overview') ? 'graph' : tab === 'overview' ? 'overview' : display.view === 'board' ? 'board' : 'list';
+		const current: ProjectSub = commentsOpen ? 'comments' : pipelineOpen ? 'pipeline' : deployOpen || deployRoute || (tab === 'deploy' && hasDeploy) ? 'deploy' : graphOpen && !(management && tab === 'overview') ? 'graph' : tab === 'overview' ? 'overview' : display.view === 'board' ? 'board' : 'list';
 		const task = detailOpen ? detail?.id : undefined;
 		// Deep link to a task still loading: keep ?task= until it was applied or is known to be missing.
 		const keep = taskID && !taskApplied ? taskID : task;
@@ -384,7 +428,7 @@
 	</div>
 {/snippet}
 
-<div class={display.view === 'board' || graphOpen || tab === 'overview' ? '' : 'mx-auto max-w-3xl'}>
+<div class={display.view === 'board' || graphOpen || tab !== 'tasks' ? '' : 'mx-auto max-w-3xl'}>
 	<header class="mb-4 max-w-3xl">
 		<h2 class="text-[28px] leading-tight font-bold tracking-tight sm:text-[32px]" data-testid="task-heading">
 			{#if editingTitle}
@@ -434,9 +478,9 @@
 		</div>
 	{/if}
 
-	{#if management && routeApplied}
+	{#if (management || hasDeploy) && routeApplied}
 	<div class="mb-4 flex gap-4 border-b" role="tablist" aria-label={t('cc.projectTabs')} data-testid="project-tabs">
-		{#each ['tasks', 'overview'] as const as id (id)}
+		{#each tabs as id (id)}
 			<button
 				type="button"
 				role="tab"
@@ -448,15 +492,17 @@
 				]}
 				onclick={() => selectTab(id)}
 			>
-				{t(id === 'tasks' ? 'cc.tab.tasks' : 'cc.tab.overview')}
+				{t(id === 'tasks' ? 'cc.tab.tasks' : id === 'overview' ? 'cc.tab.overview' : 'cc.tab.deploy')}
 			</button>
 		{/each}
 	</div>
 	{/if}
 
-	{#key `${management && tab === 'overview' ? 'overview' : graphOpen ? 'graph' : display.view}`}
+	{#key `${tab === 'deploy' && hasDeploy ? 'deploy' : management && tab === 'overview' ? 'overview' : graphOpen ? 'graph' : display.view}`}
 	<div class="motion-view" data-testid="project-content">
-	{#if management && tab === 'overview'}
+	{#if tab === 'deploy' && hasDeploy}
+		{#await import('./deploy/DeployTab.svelte') then m}<m.default targets={deployTargets ?? []} onmanage={() => (deployOpen = true)} />{/await}
+	{:else if management && tab === 'overview'}
 		<CommandCenter projectID={project.id} />
 	{:else if graphOpen}
 		<TaskGraph {project} />

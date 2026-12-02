@@ -840,6 +840,7 @@ export const de = {
 	'cc.hint': 'Laufende Features, Rückfragen, Reviews und Updates deiner Agenten an einem Ort.',
 	'cc.tab.tasks': 'Aufgaben',
 	'cc.tab.overview': 'Überblick',
+	'cc.tab.deploy': 'Deploy',
 	'cc.sections': 'Bereiche des Überblicks',
 	'cc.section.board': 'Board',
 	'cc.section.questions': 'Offene Fragen',

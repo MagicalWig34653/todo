@@ -36,6 +36,13 @@ describe('project tab preference', () => {
 		expect(initialProjectTab(scope, true)).toBe('tasks');
 	});
 
+	it('never remembers the deploy tab (it only exists while the project has a target)', () => {
+		rememberProjectTab(scope, 'overview');
+		rememberProjectTab(scope, 'deploy');
+		expect(initialProjectTab(scope, true)).toBe('overview');
+		expect(initialProjectTab(scope, true, 'deploy')).toBe('tasks');
+	});
+
 	it('falls back to tasks for missing or unavailable tabs and when writing or reading fails', () => {
 		expect(initialProjectTab(scope, true)).toBe('tasks');
 		rememberProjectTab(scope, 'overview');

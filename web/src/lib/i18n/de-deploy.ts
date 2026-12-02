@@ -174,6 +174,10 @@ export const deDeploy = {
 	'deploy.error.deploy_github_failed': 'GitHub hat unerwartet geantwortet. Bitte erneut versuchen.',
 	'deploy.error.deploy_failed': 'Der Vorgang ist fehlgeschlagen.',
 
+	'deploy.tab.label': 'Deploy',
+	'deploy.tab.target': 'Ziel',
+	'deploy.tab.manage': 'Ziele und Uploads',
+	'deploy.tab.note': 'Hier siehst du, was sich zwischen Repository (GitHub) und Server unterscheidet; es wird nichts hochgeladen. Hochladen und einzelne Änderungen übernehmen folgen, bis dahin geht das über „Ziele und Uploads“.',
 	'deploy.sync.title': 'Abgleich: {name}',
 	'deploy.sync.back': 'Zurück zu den Zielen',
 	'deploy.sync.readonly': 'Nur Ansicht: Hochladen, Holen und Löschen darf, wer das Projekt verwaltet.',

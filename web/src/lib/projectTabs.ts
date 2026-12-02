@@ -1,6 +1,7 @@
 import type { ProjectSub } from './routing.js';
 
-export type ProjectTab = 'tasks' | 'overview';
+/** `deploy` only exists while the project has a deploy target (card E3A96243); it is never remembered. */
+export type ProjectTab = 'tasks' | 'overview' | 'deploy';
 
 interface ProjectTabScope {
 	accountID: string | undefined;
@@ -25,7 +26,7 @@ export function initialProjectTab({ accountID, projectID }: ProjectTabScope, man
 }
 
 export function rememberProjectTab({ accountID, projectID }: ProjectTabScope, tab: ProjectTab) {
-	if (!accountID) return;
+	if (!accountID || tab === 'deploy') return;
 	try {
 		localStorage.setItem(storageKey(accountID, projectID), tab);
 	} catch {

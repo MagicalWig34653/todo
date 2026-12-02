@@ -50,15 +50,18 @@
 	 * Sync view of one deploy target (cards 354ADE12, A291CAB7, EABB035C; concept 8.2), like "Diff Between" in PhpStorm: repo state
 	 * from GitHub left, server right, an action per file or folder (upload, fetch, delete, skip) and a diff. Uploading and deleting
 	 * only make a plan that a person approves; fetching opens a pull request. With `upload` ("Auf Test hochladen") the view compares
-	 * and plans the proposal right away.
+	 * and plans the proposal right away. In the project's Deploy tab (card E3A96243) the view is `embedded` (no back button, title or
+	 * intro: the tab has its own header) and `autoCompare` compares as soon as GitHub answered.
 	 */
 	let {
 		target,
 		canManage = false,
 		upload = false,
+		embedded = false,
+		autoCompare = false,
 		onback,
 		onplanned
-	}: { target: DeployTarget; canManage?: boolean; upload?: boolean; onback: () => void; onplanned: () => void } = $props();
+	}: { target: DeployTarget; canManage?: boolean; upload?: boolean; embedded?: boolean; autoCompare?: boolean; onback: () => void; onplanned: () => void } = $props();
 
 	let phase = $state<'loading' | 'ready' | 'comparing'>('loading');
 	let info = $state<DeployGitHubInfo | null>(null);
@@ -109,7 +112,7 @@
 			error = deployErrorText(err);
 		}
 		phase = 'ready';
-		if (autoPlan && ready) void run();
+		if ((autoPlan || autoCompare) && ready) void run();
 	}
 
 	onMount(() => void load());
@@ -287,12 +290,16 @@
 	</li>
 {/snippet}
 
-<section class="flex min-w-0 flex-col gap-4" data-testid="deploy-sync-view" aria-labelledby="deploy-sync-h">
-	<div class="flex min-w-0 flex-wrap items-center gap-2">
-		<Button size="sm" variant="ghost" onclick={onback}><ArrowLeft aria-hidden="true" />{t('deploy.sync.back')}</Button>
-	</div>
-	<h3 class="font-semibold [overflow-wrap:anywhere]" id="deploy-sync-h">{t('deploy.sync.title', { name: target.name })}</h3>
-	{#if canManage}
+<section class="flex min-w-0 flex-col gap-4" data-testid="deploy-sync-view" aria-labelledby={embedded ? undefined : 'deploy-sync-h'} aria-label={embedded ? t('deploy.sync.title', { name: target.name }) : undefined}>
+	{#if !embedded}
+		<div class="flex min-w-0 flex-wrap items-center gap-2">
+			<Button size="sm" variant="ghost" onclick={onback}><ArrowLeft aria-hidden="true" />{t('deploy.sync.back')}</Button>
+		</div>
+		<h3 class="font-semibold [overflow-wrap:anywhere]" id="deploy-sync-h">{t('deploy.sync.title', { name: target.name })}</h3>
+	{/if}
+	{#if embedded}
+		<!-- The tab explains itself. -->
+	{:else if canManage}
 		<p class="text-sm" data-testid="deploy-sync-intro">{t('deploy.sync.intro')}</p>
 	{:else}
 		<p class="bg-muted/60 flex items-start gap-2 rounded-xl border p-3 text-sm" data-testid="deploy-sync-readonly">
@@ -300,10 +307,11 @@
 		</p>
 	{/if}
 
-	<p class="text-muted-foreground text-xs">{t('deploy.sync.hint')}</p>
+	{#if !embedded}<p class="text-muted-foreground text-xs">{t('deploy.sync.hint')}</p>{/if}
 	{#if repositories.length > 0 || info?.ok}
-		<form class="flex min-w-0 flex-col gap-3" onsubmit={run}>
-			<div class="grid min-w-0 gap-3 sm:grid-cols-2">
+		<!-- In the tab the choice is one row (the list is what matters), the hints are for screen readers only. -->
+		<form class={['flex min-w-0 flex-col gap-3', embedded && 'sm:grid sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_auto] sm:items-end']} onsubmit={run}>
+			<div class={['grid min-w-0 gap-3 sm:grid-cols-2', embedded && 'sm:contents']}>
 				<div class="flex min-w-0 flex-col gap-1.5">
 					<Label for="deploy-sync-repository">{t('deploy.sync.repository')}</Label>
 					<Select id="deploy-sync-repository" data-testid="deploy-sync-repository" value={repository} disabled={phase !== 'ready' || repositories.length < 2} onchange={(e: Event & { currentTarget: HTMLSelectElement }) => void load(e.currentTarget.value)}>
@@ -320,7 +328,7 @@
 			<div class="flex min-w-0 flex-col gap-1.5">
 				<Label for="deploy-sync-ref">{t('deploy.sync.ref')}</Label>
 				<Input id="deploy-sync-ref" data-testid="deploy-sync-ref" bind:value={typed} maxlength={255} autocomplete="off" autocapitalize="off" spellcheck={false} disabled={phase === 'comparing'} aria-describedby="deploy-sync-ref-hint" class="font-mono" />
-				<p class="text-muted-foreground text-xs" id="deploy-sync-ref-hint">{t('deploy.sync.refHint')}</p>
+				<p class={['text-muted-foreground text-xs', embedded && 'sr-only']} id="deploy-sync-ref-hint">{t('deploy.sync.refHint')}</p>
 			</div>
 			<Button type="submit" class="max-sm:w-full sm:w-fit" disabled={phase !== 'ready' || !ready} data-testid="deploy-sync-start">{t(result ? 'deploy.sync.again' : 'deploy.sync.start')}</Button>
 		</form>

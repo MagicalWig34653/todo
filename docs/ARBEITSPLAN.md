@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 02.12.2026: Deploy-Reiter, erster Schritt (`E3A96243`)
+
+- Stand: Reiter „Deploy“ (nur mit Ziel), Vergleichsliste, Detail nebeneinander, nur Ansicht. `deploy-tab.spec.ts` rot, dann grün in drei Browsern; E2E-Rot auf `a566e22` behoben (Tests, `18792da`). Details in STATUS.md.
+- Nächster Schritt: Review von Lino (Aussehen); danach Teil-Upload je Änderungsblock mit Vorschau, dann Upload aus dem Reiter.
+
 ## Checkpoint 01.12.2026: Handy-CLS (`FB89211B`, Folgeschritt)
 
 - Stand: Handy-CLS 0,040 → ≈0 (Schnell-Hinzufügen-Zeile erst nach dem Laden). Test `cls-list-load.spec.ts` rot, dann grün. Details in STATUS.md.
