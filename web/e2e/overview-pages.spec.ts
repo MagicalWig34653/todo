@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { recordPageErrors } from './support/pageErrors';
 import { signedInPage } from './support/session';
 
 // Needs a fresh backend database. Run on its own:
@@ -133,7 +134,7 @@ async function seed() {
 /** Everything that must never happen on any page; collected from the first navigation on. */
 function watch(p: Page) {
 	p.on('response', (r) => { if (r.status() >= 500) problems.push(`HTTP ${r.status()} ${r.url()}`); });
-	p.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
+	recordPageErrors(p, problems);
 	// Visiting ten pages within seconds leaves the long polls of the pages before still open on the server, so the live
 	// wait (/v1/sync/wait) of the next page may be refused with 429 (a limit on parallel waiters, not a defect of the page).
 	p.on('console', (m) => { if (m.type() === 'error' && !/status of 429/.test(m.text())) problems.push(`console: ${m.text()}`); });

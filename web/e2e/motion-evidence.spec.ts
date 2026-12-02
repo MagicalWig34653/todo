@@ -33,7 +33,8 @@ test('film the loading and motion sequence', async ({ browser }) => {
 		await page.waitForTimeout(700); // placeholders are in sight
 		await page.screenshot({ path: join(OUT, `${LABEL}-ladezustand-${scheme}.png`) });
 		await expect(page.getByText('Skelette bauen')).toBeVisible();
-		await page.unroute('**/v1/tasks?**');
+		// Wait for a delayed request still inside the handler, else its `route.continue()` finds the route gone ("Route is already handled").
+		await page.unrouteAll({ behavior: 'wait' });
 		await page.waitForTimeout(500);
 		await page.getByRole('button', { name: 'Details', exact: true }).first().click(); // expand
 		await page.waitForTimeout(700);

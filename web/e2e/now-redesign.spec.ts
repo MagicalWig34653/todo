@@ -2,6 +2,7 @@ import { expect, request, test, type APIRequestContext, type Locator, type Page 
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { recordPageErrors } from './support/pageErrors';
 import { signedInPage } from './support/session';
 import { NOW_SEED, defaultRewrite, rewriteOverview, seedNow, type NowIds, type Rewrite } from './support/nowSeed';
 
@@ -51,7 +52,7 @@ test.beforeAll(async ({ browser }) => {
 	helper = await request.newContext({ baseURL: test.info().project.use.baseURL, ignoreHTTPSErrors: test.info().project.use.ignoreHTTPSErrors });
 	ids = await seedNow(page, helper);
 	rewrite = await rewriteOverview(page, ids);
-	page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
+	recordPageErrors(page, problems);
 });
 test.afterAll(async () => {
 	await helper?.dispose();
