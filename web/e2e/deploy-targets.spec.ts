@@ -390,6 +390,13 @@ async function planUpload(targetID: string, files: Record<string, string>, note:
 const onServer = (path: string) => execFileSync('docker', ['exec', 'todo-deploy-test-sftp', 'sh', '-c', `cat "/home/deploy/site/${path}" 2>/dev/null || echo FEHLT`]).toString();
 const plans = () => page.getByTestId('deploy-plans');
 const planCard = (id: string) => plans().locator(`[data-testid="deploy-plan"][data-plan-id="${id}"]`);
+const approval = () => page.getByTestId('deploy-approval');
+const confirmPlan = () => approval().getByTestId('deploy-approval-confirm');
+async function reviewPlan(id: string) {
+	await planCard(id).getByTestId('deploy-plan-review').click();
+	await expect(approval()).toBeVisible();
+}
+
 
 async function openPlans(project: string) {
 	await openTargets(project);
@@ -449,13 +456,16 @@ test('real SFTP server: a person sees the request, overrides the lock, uploads, 
 	await expect(card.getByTestId('deploy-plan-file').filter({ hasText: 'about.php' })).toContainText('überschreibt Server-Änderung');
 	// The server file is not Todolino's: locked until the person says so.
 	await expect(card.getByTestId('deploy-plan-blocker')).toContainText('about.php');
-	await expect(card.getByTestId('deploy-plan-approve')).toBeDisabled();
+	await reviewPlan(id);
+	await expect(confirmPlan()).toBeDisabled();
+	await approval().getByRole('button', { name: 'Zurück', exact: true }).click();
 	expect(onServer('kontakt.php')).toBe('FEHLT\n');
 
 	if (SHOTS) await shotPlans('gesperrt', 'Kubus Echt', id);
 	await openPlans('Kubus Echt');
-	await planCard(id).getByTestId('deploy-plan-override').check();
-	await planCard(id).getByTestId('deploy-plan-approve').click();
+	await reviewPlan(id);
+	await approval().getByTestId('deploy-plan-override').check();
+	await confirmPlan().click();
 	await expect(planCard(id).getByTestId('deploy-plan-state')).toHaveText('ausgeführt', { timeout: 60_000 });
 	await expect(planCard(id).getByTestId('deploy-plan-result')).toHaveText('2 Dateien geschrieben.');
 	expect(onServer('about.php')).toBe('neu aus dem Repo\n');
@@ -465,24 +475,27 @@ test('real SFTP server: a person sees the request, overrides the lock, uploads, 
 	const unasked = await planUpload(target, { ...files, 'about.php': 'noch nicht beantragt\n' }, 'Nur geplant', false);
 	await plans().getByTestId('deploy-plans-reload').click();
 	await expect(planCard(unasked).getByTestId('deploy-plan-state')).toHaveText('geplant');
-	await expect(planCard(unasked).getByTestId('deploy-plan-approve')).toHaveCount(0);
 	await expect(planCard(unasked).getByTestId('deploy-plan-unasked')).toBeVisible();
-	await planCard(unasked).getByTestId('deploy-plan-reject').click();
-	await expect(planCard(unasked).getByTestId('deploy-plan-state')).toHaveText('abgelehnt');
+	await reviewPlan(unasked);
+	await expect(confirmPlan()).toHaveCount(0);
+	await approval().getByRole('button', { name: 'Abbrechen' }).click();
+	await expect(planCard(unasked).getByTestId('deploy-plan-state')).toHaveText('abgebrochen');
 
 	// A second request is rejected: nothing changes.
 	const second = await planUpload(target, { ...files, 'about.php': 'unerwünscht\n' }, 'Bitte nicht');
 	await plans().getByTestId('deploy-plans-reload').click();
-	await planCard(second).getByTestId('deploy-plan-reject').click();
-	await expect(planCard(second).getByTestId('deploy-plan-state')).toHaveText('abgelehnt');
-	await expect(planCard(second).getByTestId('deploy-plan-approve')).toHaveCount(0);
+	await reviewPlan(second);
+	await approval().getByRole('button', { name: 'Abbrechen' }).click();
+	await expect(planCard(second).getByTestId('deploy-plan-state')).toHaveText('abgebrochen');
+	await expect(planCard(second).getByTestId('deploy-plan-review')).toHaveCount(0);
 	expect(onServer('about.php')).toBe('neu aus dem Repo\n');
 
 	// A change on the server after the request stops the run with a readable reason.
 	const third = await planUpload(target, { ...files, 'index.php': 'HI\n' }, 'Startseite');
 	execFileSync('docker', ['exec', 'todo-deploy-test-sftp', 'sh', '-c', 'echo dazwischen >> /home/deploy/site/index.php']);
 	await plans().getByTestId('deploy-plans-reload').click();
-	await planCard(third).getByTestId('deploy-plan-approve').click();
+	await reviewPlan(third);
+	await confirmPlan().click();
 	await expect(planCard(third).getByTestId('deploy-plan-result')).toContainText('veraltet', { timeout: 60_000 });
 	execFileSync('docker', ['exec', 'todo-deploy-test-sftp', 'sh', '-c', "printf 'hi\\n' > /home/deploy/site/index.php"]);
 
@@ -496,7 +509,8 @@ test('real SFTP server: a person sees the request, overrides the lock, uploads, 
 	const backID = (await back.getAttribute('data-plan-id'))!;
 	if (SHOTS) await shotPlans('rueckweg', 'Kubus Echt', backID);
 	await openPlans('Kubus Echt');
-	await planCard(backID).getByTestId('deploy-plan-approve').click();
+	await reviewPlan(backID);
+	await confirmPlan().click();
 	await expect(planCard(backID).getByTestId('deploy-plan-state')).toHaveText('ausgeführt', { timeout: 60_000 });
 	expect(onServer('about.php')).toBe('alt\n');
 	expect(onServer('kontakt.php')).toBe('FEHLT\n');
@@ -546,7 +560,8 @@ test('real SFTP server without write permission: test and run name the step and 
 	const id = await planUpload(target, { 'css/neu.css': 'a{}\n' }, 'Neue Datei');
 	await rows().first().getByTestId('deploy-plans-open').click();
 	await expect(planCard(id).getByTestId('deploy-plan-state')).toHaveText('wartet auf Freigabe', { timeout: 30_000 });
-	await planCard(id).getByTestId('deploy-plan-approve').click();
+	await reviewPlan(id);
+	await confirmPlan().click();
 	await expect(planCard(id).getByTestId('deploy-plan-state')).toHaveText('fehlgeschlagen', { timeout: 60_000 });
 	await expect(planCard(id).getByTestId('deploy-plan-result')).toHaveText(/^Beim Schreiben: Kein Schreibrecht\..*Betroffener Ordner: css$/);
 	await expect(planCard(id).getByTestId('deploy-plan-rollback')).toHaveCount(0);
@@ -605,13 +620,16 @@ test('real SFTP server and GitHub: a first upload over files PhpStorm put there 
 	await expect(card.getByTestId('deploy-plan-blocker')).toHaveCount(1);
 	await expect(card.getByTestId('deploy-plan-blocker')).toHaveText(/^about\.php: auf dem Server neuer als der Stand im Repo \(01\.01\.2099, \d{2}:00\)$/);
 	await expect(card.getByTestId('deploy-plan-locked')).toContainText('nach dem Stand im Repo geändert');
-	await expect(card.getByText('Ist mein alter Stand, überschreiben')).toBeVisible();
-	await expect(card.getByTestId('deploy-plan-approve')).toBeDisabled();
+	await reviewPlan(id);
+	await expect(approval().getByText('Ist mein alter Stand, überschreiben')).toBeVisible();
+	await expect(confirmPlan()).toBeDisabled();
+	await approval().getByRole('button', { name: 'Zurück', exact: true }).click();
 	if (SHOTS) await shotPlans('erstupload', 'Erstupload', id);
 
 	await openPlans('Erstupload');
-	await planCard(id).getByTestId('deploy-plan-override').check();
-	await planCard(id).getByTestId('deploy-plan-approve').click();
+	await reviewPlan(id);
+	await approval().getByTestId('deploy-plan-override').check();
+	await confirmPlan().click();
 	await expect(planCard(id).getByTestId('deploy-plan-state')).toHaveText('ausgeführt', { timeout: 60_000 });
 	expect(sh('cat /home/deploy/erst/index.php /home/deploy/erst/about.php')).toBe('hi\nneu\n');
 });
@@ -712,19 +730,17 @@ test('real FTPS server: production uploads only after a person confirms it, and 
 	await expect(plans()).toBeVisible({ timeout: 90_000 });
 	const first = planCard(id);
 	await expect(first.getByTestId('deploy-plan-state')).toHaveText('wartet auf Freigabe');
-	await expect(first.getByTestId('deploy-plan-confirm')).toHaveCount(0);
-	// First click only asks; nothing is written.
-	await planCard(id).getByTestId('deploy-plan-approve').click();
-	const confirm = planCard(id).getByTestId('deploy-plan-confirm');
-	await expect(confirm).toContainText('Produktion');
-	await expect(confirm).toContainText('Live');
+	await expect(approval()).toHaveCount(0);
+	await reviewPlan(id);
+	await expect(approval()).toContainText('sofort live');
+	await expect(approval()).toContainText('Live');
 	expect(sh('ls -A /home/deploy/prod-pwa')).toBe('');
-	if (SHOTS) await shotBoth('prod-bestaetigen', confirm);
-	await confirm.getByTestId('deploy-plan-confirm-no').click();
-	await expect(confirm).toHaveCount(0);
+	if (SHOTS) await shotBoth('prod-bestaetigen', approval());
+	await approval().getByRole('button', { name: 'Zurück', exact: true }).click();
+	await expect(approval()).toHaveCount(0);
 	expect(sh('ls -A /home/deploy/prod-pwa')).toBe('');
-	await planCard(id).getByTestId('deploy-plan-approve').click();
-	await confirm.getByTestId('deploy-plan-confirm-yes').click();
+	await reviewPlan(id);
+	await confirmPlan().click();
 	await expect(planCard(id).getByTestId('deploy-plan-state')).toHaveText('ausgeführt', { timeout: 60_000 });
 	expect(sh('cat /home/deploy/prod-pwa/index.php /home/deploy/prod-pwa/about.php')).toBe('hi\nneu\n');
 
@@ -733,10 +749,10 @@ test('real FTPS server: production uploads only after a person confirms it, and 
 	await expect(plans().getByTestId('deploy-plans-status')).toHaveText('Rückweg geplant. Prüfe ihn und gib ihn frei.', { timeout: 60_000 });
 	const back = plans().locator('[data-testid="deploy-plan"][data-kind="rollback"]');
 	const backID = (await back.getAttribute('data-plan-id'))!;
-	await planCard(backID).getByTestId('deploy-plan-approve').click();
+	await reviewPlan(backID);
 	expect(sh('cat /home/deploy/prod-pwa/index.php')).toBe('hi\n');
-	await expect(planCard(backID).getByTestId('deploy-plan-confirm-yes')).toHaveText('Ja, auf Prod zurücknehmen');
-	await planCard(backID).getByTestId('deploy-plan-confirm-yes').click();
+	await expect(confirmPlan()).toHaveText('Freigeben: auf Live zurücknehmen');
+	await confirmPlan().click();
 	await expect(planCard(backID).getByTestId('deploy-plan-state')).toHaveText('ausgeführt', { timeout: 60_000 });
 	expect(sh('find /home/deploy/prod-pwa -type f')).toBe('');
 });

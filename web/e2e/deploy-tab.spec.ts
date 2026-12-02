@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { installMocks, sentBodies, setMocks, type MockRule } from './support/fetchMock';
+import { textContrast } from './support/contrast';
 import { signedInPage } from './support/session';
 
 // Browser coverage for the project Deploy tab. The authenticated project and its settings are real. GitHub and SFTP
@@ -85,7 +86,7 @@ test('a project without a target offers setup from Deploy', async () => {
 	await page.goto(`/project/${project.id}`);
 	await expect(deployTab()).toBeVisible();
 	await deployTab().click();
-	await expect(view().getByRole('heading', { name: /Wohin soll.*hochgeladen werden/ })).toBeVisible();
+	await expect(view().getByRole('heading', { name: /Mit welchem Server.*synchronisiert werden/ })).toBeVisible();
 	await view().getByRole('button', { name: 'Ziel einrichten' }).click();
 	await expect(page.getByTestId('deploy-targets-dialog')).toBeVisible();
 	await page.keyboard.press('Escape');
@@ -131,7 +132,7 @@ test('with a target Deploy is the third tab and compares without a separate dial
 	await expect(row('about.php')).toContainText('Konflikt');
 	await expect(row('about.php').getByRole('combobox')).toHaveValue('skip');
 	await expect(row('designer.html').getByRole('combobox')).toHaveValue('skip');
-	await expect(view().getByTestId('deploy-transfer')).toHaveText('1 Änderung auf Beispiel Test übertragen');
+	await expect(view().getByTestId('deploy-transfer')).toHaveText('1 Änderung mit Beispiel Test synchronisieren');
 	await expect(page.getByTestId('deploy-targets-dialog')).toHaveCount(0);
 	await row('about.php').getByTestId('deploy-sync-open').click();
 	await expect(view().getByTestId('deploy-diff')).toContainText('Grün kommt auf den Server');
@@ -174,7 +175,7 @@ test('Holen uses the main action and creates the review card by default', async 
 	await row('kontakt.php').getByRole('combobox').selectOption('skip');
 	await row('about.php').getByRole('combobox').selectOption('fetch');
 	const transfer = view().getByTestId('deploy-transfer');
-	await expect(transfer).toHaveText('1 Änderung holen');
+	await expect(transfer).toHaveText('1 Änderung mit Beispiel Test synchronisieren');
 	await transfer.click();
 	const result = view().getByTestId('deploy-branch-result');
 	await expect(result).toContainText('Pull Request #12');
@@ -222,20 +223,22 @@ test('production uses the dedicated approval view and never submits from the mai
 	try {
 		await mockServer([
 			{ url: `/v1/deploy-targets/${targetID}/plans`, method: 'POST', json: { ok: true, plan } },
-			{ url: `/v1/deploy-plans/${id}/request`, method: 'POST', json: { ...plan, state: 'requested' } },
+			{ url: `/v1/deploy-plans/${id}/request`, method: 'POST', record: true, json: { ...plan, state: 'requested' } },
 			{ url: `/v1/deploy-plans/${id}/approve`, method: 'POST', record: true,
 				json: { ...plan, state: 'succeeded', written: ['kontakt.php'], healthStatus: 200 } }
 		]);
 		await page.goto(`/project/${project.id}/deploy`);
 		await view().getByRole('button', { name: 'Prod', exact: true }).click();
 		const transfer = view().getByTestId('deploy-transfer');
-		await expect(transfer).toHaveText('1 Änderung zur Freigabe');
+		await expect(transfer).toHaveText('Synchronisieren · 1 Änderung zur Freigabe');
 		await transfer.click();
 		const approval = view().getByTestId('deploy-approval');
-		await expect(approval.getByRole('heading')).toHaveText('1 Änderung auf Prod übertragen?');
+		await expect(approval.getByRole('heading')).toHaveText('1 Änderung mit Prod synchronisieren?');
 		await expect(approval.getByRole('heading')).toBeFocused();
+		await expect(approval.getByRole('button', { name: 'Abbrechen' })).toBeVisible();
+		expect(await sentBodies(page, '/request')).toEqual([]);
 		expect(await sentBodies(page, '/approve')).toEqual([]);
-		await approval.getByRole('button', { name: 'Freigeben: 1 Änderung auf Prod' }).click();
+		await approval.getByRole('button', { name: 'Freigeben: 1 Änderung mit Prod synchronisieren' }).click();
 		await expect(view().getByTestId('deploy-result')).toContainText('Die geprüften Seiten sind erreichbar.');
 		expect(await sentBodies(page, '/approve')).toEqual([{ overrideDrift: false, confirmProd: true }]);
 	} finally {
@@ -286,25 +289,7 @@ test('the conflict chip reaches 4.5:1 in light mode', async () => {
 	await mockServer();
 	await page.goto(`/project/${project.id}/deploy`);
 	await scheme('light');
-	const ratio = await row('about.php').getByText('Konflikt', { exact: true }).evaluate((chip) => {
-		const canvas = document.createElement('canvas');
-		canvas.width = canvas.height = 1;
-		const ctx = canvas.getContext('2d')!;
-		function fill(color: string) { ctx.fillStyle = color; ctx.fillRect(0, 0, 1, 1); }
-		function luminance() {
-			const srgb = Array.from(ctx.getImageData(0, 0, 1, 1).data).slice(0, 3).map((v) => {
-				const x = v / 255;
-				return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
-			});
-			return 0.2126 * srgb[0] + 0.7152 * srgb[1] + 0.0722 * srgb[2];
-		}
-		fill(getComputedStyle(chip.closest('[role=table]')!).backgroundColor);
-		fill(getComputedStyle(chip).backgroundColor);
-		const background = luminance();
-		fill(getComputedStyle(chip).color);
-		const foreground = luminance();
-		return (Math.max(background, foreground) + 0.05) / (Math.min(background, foreground) + 0.05);
-	});
+	const ratio = await textContrast(row('about.php').getByText('Konflikt', { exact: true }));
 	expect(ratio).toBeGreaterThanOrEqual(4.5);
 });
 
@@ -325,6 +310,39 @@ test('the CSS view groups changed declarations by nested rule', async () => {
 	await expect(diff).toContainText('@media (min-width: 20px) › main { color: red; }');
 });
 
+const proposalID = '896443cb-4d70-4c64-b527-ac2dcb554904';
+
+function agentProposal() {
+	return {
+		id: proposalID, targetID, targetName: 'Beispiel Test', stage: 'test', kind: 'upload',
+		state: 'requested', ownProposal: false, requestedBy: 'Beispiel-Agent',
+		createdAt: '2026-12-02T10:00:00Z', note: 'Kontaktseite aktualisieren',
+		files: [{ path: 'kontakt.php', serverPath: 'kontakt.php', action: 'upload', reason: 'new' }],
+		summary: { upload: 1, delete: 0, unchanged: 0, serverOnly: 0 },
+		blockers: [], findings: [], blocked: false, written: []
+	};
+}
+
+test('a pending agent proposal opens the same approval from the comparison and history', async () => {
+	const proposal = agentProposal();
+	await mockServer([{ url: `/v1/deploy-targets/${targetID}/plans`, method: 'GET', json: { items: [proposal] } }]);
+	await page.goto(`/project/${project.id}/deploy`);
+	const pending = view().getByTestId('deploy-pending');
+	await expect(pending).toContainText('1 Vorschlag wartet auf Freigabe');
+	await expect(pending).toContainText('Beispiel-Agent');
+	await pending.getByRole('button', { name: 'Vorschlag prüfen' }).click();
+	const approval = view().getByTestId('deploy-approval');
+	await expect(approval.getByRole('button', { name: 'Ablehnen' })).toBeVisible();
+	await approval.getByRole('button', { name: 'Zurück', exact: true }).click();
+	await view().getByRole('button', { name: 'Verlauf', exact: true }).click();
+	const history = view().getByTestId('deploy-plans');
+	await expect(history).toContainText('wartet auf Freigabe');
+	await expect(history.getByRole('button', { name: 'Ablehnen' })).toHaveCount(0);
+	await history.getByRole('button', { name: 'Vorschlag prüfen' }).click();
+	await expect(approval.getByRole('heading')).toHaveText('1 Änderung mit Beispiel Test synchronisieren?');
+	await expect(approval.getByRole('button', { name: 'Ablehnen' })).toBeVisible();
+});
+
 test('capture the Deploy states at phone and desktop sizes in both themes', async ({ browser }) => {
 	const directory = process.env.E2E_REVIEW_SHOTS;
 	test.skip(!directory, 'evidence run only');
@@ -340,6 +358,10 @@ test('capture the Deploy states at phone and desktop sizes in both themes', asyn
 		data: { principalType: 'person', principalID: readerID, role: 'read' }
 	});
 	expect(grant.ok(), await grant.text()).toBe(true);
+	const editGrant = await page.request.put(`/v1/projects/${empty.id}/grants`, {
+		data: { principalType: 'person', principalID: readerID, role: 'edit' }
+	});
+	expect(editGrant.ok(), await editGrant.text()).toBe(true);
 	const targetList = (await (await page.request.get(`/v1/projects/${project.id}/deploy-targets`)).json()).items;
 	const original = targetList.find((target: { id: string }) => target.id === targetID);
 	expect(original).toBeDefined();
@@ -360,8 +382,11 @@ test('capture the Deploy states at phone and desktop sizes in both themes', asyn
 				await page.screenshot({ path: join(directory!, `${state}-${width}-${mode}.png`), fullPage: true, animations: 'disabled' });
 			}
 			await page.goto(`/project/${empty.id}/deploy`);
-			await expect(view().getByRole('heading', { name: /Wohin soll/ })).toBeVisible();
+			await expect(view().getByRole('heading', { name: /Mit welchem Server/ })).toBeVisible();
 			await shot('erststart');
+			await view().getByRole('button', { name: 'Ziel einrichten' }).click();
+			await expect(page.getByTestId('deploy-form')).toBeVisible();
+			await shot('ziel-einrichten');
 
 			await mockServer([{ url: projectTargets, json: { items: [{ ...original, healthURL: null, healthURLs: [] }] } }]);
 			await page.goto(route);
@@ -397,6 +422,16 @@ test('capture the Deploy states at phone and desktop sizes in both themes', asyn
 			await shot('nur-server-loeschen');
 			await view().getByTestId('deploy-transfer').click();
 			await expect(view().getByTestId('deploy-approval')).toContainText('werden auf dem Server gelöscht');
+			const deleteConfirm = view().getByTestId('deploy-approval-confirm');
+			await expect.poll(async () => {
+				const button = await deleteConfirm.boundingBox();
+				const panel = await view().getByTestId('deploy-approval').boundingBox();
+				return !!(button && panel && button.x >= panel.x && button.x + button.width <= panel.x + panel.width);
+			}).toBe(true);
+			const ratio = await textContrast(deleteConfirm);
+			expect(ratio).toBeGreaterThanOrEqual(4.5);
+			console.log(`KONTRAST Löschen ${width}px ${mode} ${ratio.toFixed(2)}:1`);
+			await expect(view().getByTestId('deploy-approval-cancel')).toHaveText('Abbrechen');
 			await shot('loeschen-bestaetigen');
 
 			const production = { ...deleted, targetName: 'Prod', stage: 'prod',
@@ -408,8 +443,16 @@ test('capture the Deploy states at phone and desktop sizes in both themes', asyn
 			]);
 			await page.goto(route);
 			await view().getByTestId('deploy-transfer').click();
-			await expect(view().getByRole('button', { name: 'Freigeben: 1 Änderung auf Prod' })).toBeVisible();
+			await expect(view().getByRole('button', { name: 'Freigeben: 1 Änderung mit Prod synchronisieren' })).toBeVisible();
 			await shot('prod-freigabe');
+
+			await mockServer([{ url: `${base}/plans`, method: 'GET', json: { items: [agentProposal()] } }]);
+			await page.goto(route);
+			await expect(view().getByTestId('deploy-pending')).toContainText('1 Vorschlag wartet auf Freigabe');
+			await shot('agent-vorschlag-abgleich');
+			await view().getByRole('button', { name: 'Verlauf', exact: true }).click();
+			await expect(view().getByTestId('deploy-plans')).toContainText('Beispiel-Agent');
+			await shot('verlauf-agent-vorschlag');
 
 			await mockServer([pullRequestRule(branchPr)]);
 			await page.goto(route);
@@ -435,6 +478,11 @@ test('capture the Deploy states at phone and desktop sizes in both themes', asyn
 			await expect(reader.locator('html')).toHaveCSS('color-scheme', mode);
 			await reader.screenshot({ path: join(directory!, `ohne-bearbeitungsrecht-${width}-${mode}.png`), fullPage: true, animations: 'disabled' });
 
+			await reader.goto(`/project/${empty.id}/deploy`);
+			await expect(reader.getByTestId('deploy-tab')).toContainText('Bitte jemanden mit der Rolle „Verwalten“');
+			await expect(reader.getByRole('button', { name: 'Ziel einrichten' })).toHaveCount(0);
+			await reader.screenshot({ path: join(directory!, `bearbeiterin-ohne-ziel-${width}-${mode}.png`), fullPage: true, animations: 'disabled' });
+
 			const long = Array.from({ length: 84 }, (_, i) => {
 				const path = `unterordner/archiv/versionsvergleich/langer-dateiname-mit-mehreren-unterschiedlichen-abschnitten-${i}.php`;
 				return { path, serverPath: path, status: 'new', repoSize: 1200 };
@@ -442,8 +490,15 @@ test('capture the Deploy states at phone and desktop sizes in both themes', asyn
 			await mockServer([{ url: `${base}/compare`, json: compared(long) }]);
 			await page.goto(route);
 			await expect(view().getByTestId('deploy-filter-new')).toContainText('84');
-			await expect(view().getByRole('button', { name: 'Weitere Dateien anzeigen' })).toBeVisible();
-			await shot('viele-lange-pfade');
+			await expect(view().getByRole('button', { name: 'Weitere Dateien anzeigen (24)' })).toBeVisible();
+			await expect(view().getByTestId('deploy-action-bar')).toContainText('24 ausgewählt außerhalb der sichtbaren Liste');
+			await expect(view().getByTestId('deploy-transfer')).toBeInViewport();
+			await page.screenshot({ path: join(directory!, `viele-lange-pfade-${width}-${mode}.png`), animations: 'disabled' });
+			if (width === 390) {
+				await page.evaluate(() => window.scrollTo(0, 2500));
+				await expect(view().getByTestId('deploy-transfer')).toBeInViewport({ ratio: 1 });
+				await page.screenshot({ path: join(directory!, `viele-lange-pfade-gescrollt-${width}-${mode}.png`), animations: 'disabled' });
+			}
 		}
 	}
 	await reader.context().close();

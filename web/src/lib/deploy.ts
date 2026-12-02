@@ -424,6 +424,7 @@ export interface DeployPlan {
 	createdBy?: string;
 	requestedAt?: string;
 	requestedBy?: string;
+	ownProposal?: boolean;
 	decidedAt?: string;
 	decidedBy?: string;
 	finishedAt?: string;
@@ -467,20 +468,6 @@ export const isDecidable = (p: DeployPlan): boolean => p.state === 'requested' |
 
 /** A person may approve: decidable, and every lock (if any) can be overridden. */
 export const canApprove = (p: DeployPlan): boolean => isDecidable(p) && (!p.blocked || p.overridable);
-
-/** The approval button says what the run will do on the server. */
-export function approveLabel(p: DeployPlan): string {
-	if (p.kind === 'rollback') return t('deploy.plans.approveRollback');
-	if (p.summary.delete === 0) return t('deploy.plans.approve');
-	return t(p.summary.upload === 0 ? 'deploy.plans.approveDelete' : 'deploy.plans.approveBoth');
-}
-
-/** The second, naming step before a run on production. */
-export function prodConfirmLabel(p: DeployPlan): string {
-	if (p.kind === 'rollback') return t('deploy.plans.confirmRollback');
-	if (p.summary.delete === 0) return t('deploy.plans.confirmUpload');
-	return t(p.summary.upload === 0 ? 'deploy.plans.confirmDelete' : 'deploy.plans.confirmBoth');
-}
 
 /** Test targets always; production only encrypted (ADR 0045). */
 export const isWritable = (target: Pick<DeployTarget, 'stage' | 'protocol'>): boolean => target.stage === 'test' || (target.stage === 'prod' && target.protocol !== 'ftp');

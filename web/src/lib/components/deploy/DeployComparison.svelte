@@ -3,11 +3,13 @@
 	import { api } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
 	import {
-		blockerText, compareChoice, deployErrorText, isWritable, transferFailureText,
+		blockerText, canApprove, compareChoice, deployErrorText, endpointLabel, isDecidable, isFirstUploadLock, isWritable, planSource, transferFailureText,
 		type CompareFile, type DeployPartialUpload, type DeployCompareResult, type DeployGitHubInfo, type DeployPlan, type DeployTarget
 	} from '#lib/deploy.js';
 	import { branchPullable, fetchToBranch, type BranchOutcome } from '#lib/deployBranch.js';
 	import { buildPath } from '#lib/routing.js';
+	import DeployPlans from './DeployPlans.svelte';
+	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Select } from '#lib/components/ui/select/index.js';
@@ -18,13 +20,14 @@
 	import Search from '@lucide/svelte/icons/search';
 	import Settings from '@lucide/svelte/icons/settings';
 
-	let { target, targetPicker, canEdit, canManage, onmanage, onhistory }: {
+	let { target, targetPicker, canEdit, canManage, onmanage, onhistory, historyOpen }: {
 		target: DeployTarget;
 		targetPicker: Snippet<[boolean]>;
 		canEdit: boolean;
 		canManage: boolean;
 		onmanage: () => void;
 		onhistory: () => void;
+		historyOpen: boolean;
 	} = $props();
 
 	type Action = 'upload' | 'overwrite' | 'fetch' | 'delete' | 'skip';
@@ -56,7 +59,13 @@
 	let verificationStale = $state(false);
 	let run = $state<DeployPlan | null>(null);
 	let pull = $state<BranchOutcome | null>(null);
-	let approval = $state<{ plan: DeployPlan; overwrite: boolean; fetch: CompareFile[] } | null>(null);
+	let approval = $state<{ plan: DeployPlan; overwrite: boolean; fetch: CompareFile[]; draft: boolean; own: boolean; restoresRemoved: boolean } | null>(null);
+	let plans = $state<DeployPlan[]>([]);
+	let plansStatus = $state<'loading' | 'failed' | 'ready'>('loading');
+	let plansMessage = $state('');
+	let plansLoad = 0;
+	const pending = $derived(plans.filter((plan) => plan.state === 'requested'));
+	const warningButton = 'bg-red-800 text-white hover:bg-red-900 dark:bg-red-800 dark:hover:bg-red-900';
 	let approvalHeading = $state<HTMLHeadingElement>();
 	let mainButton = $state<HTMLButtonElement | null>(null);
 	let sourceSettings = $state<HTMLDetailsElement | null>(null);
@@ -73,6 +82,10 @@
 	const fetches = $derived(files.filter((file) => action(file) === 'fetch'));
 	const conflicts = $derived(files.filter((file) => stateOf(file) === 'conflict' && action(file) === 'skip').length);
 	const chosenUploads = $derived(new Set(uploads.map(key)));
+	const shown = $derived(new Set(visible.slice(0, limit).map(key)));
+	const selectedOutsideView = $derived([...uploads, ...deletes, ...fetches].filter((file) => !shown.has(key(file))).length);
+	const skippedCount = $derived(files.filter((file) => stateOf(file) !== 'same' && action(file) === 'skip').length);
+	const siteLink = $derived(run?.failedHealthURL ?? healthURLs[0]);
 	const missingByFile = $derived.by(() => {
 		const missing = new Map<string, string[]>();
 		for (const file of uploads) {
@@ -95,8 +108,7 @@
 	const missingPath = $derived(missingByFile.values().next().value?.[0]);
 	const count = $derived(uploads.length + deletes.length + fetches.length);
 	const prodWrite = $derived(target.stage === 'prod' && uploads.length + deletes.length > 0);
-	const transferLabel = $derived(count === 0 ? t('deploy.variant.noTransfer') : t(prodWrite ? 'deploy.variant.release' : uploads.length + deletes.length === 0
-		? 'deploy.variant.fetchOnly' : 'deploy.variant.transfer', { changes: changes(count), target: target.name }));
+	const transferLabel = $derived(count === 0 ? t('deploy.variant.noTransfer') : t(prodWrite ? 'deploy.variant.release' : 'deploy.variant.transfer', { changes: changes(count), target: target.name }));
 
 	function belongs(file: CompareFile, which: Filter) {
 		const state = file.uploadState ?? file.status;
@@ -179,8 +191,12 @@
 	}
 
 	onMount(() => {
-		if (canEdit) void readComparison();
-		const timer = setInterval(() => (clock = Date.now()), 30000);
+		if (canEdit && !historyOpen) void readComparison();
+		if (canEdit) void readPlans();
+		const timer = setInterval(() => {
+			clock = Date.now();
+			if (canEdit && !transferring && !approval) void readPlans();
+		}, 30000);
 		return () => clearInterval(timer);
 	});
 	onDestroy(() => activeComparison?.abort());
@@ -206,8 +222,31 @@
 		for (const file of selected) actions[key(file)] = 'skip';
 	}
 
+	async function readPlans() {
+		const load = ++plansLoad;
+		try {
+			const result = await api.deployPlans(target.id);
+			if (load !== plansLoad) return;
+			plans = result.items;
+			plansStatus = 'ready';
+		} catch {
+			if (load === plansLoad) plansStatus = 'failed';
+		}
+	}
+
+	function toggleHistory() {
+		if (!historyOpen) void readPlans();
+		else if (canEdit && (!comparison || verificationStale)) void readComparison(false, true);
+		onhistory();
+	}
+
 	async function approve(plan: DeployPlan, overwrite: boolean, toFetch: CompareFile[]) {
+		if (plan.state === 'planned') await api.requestDeployPlan(plan.id);
 		run = await api.approveDeployPlan(plan.id, overwrite, plan.stage === 'prod');
+		if (historyOpen) {
+			verificationStale = true;
+			return;
+		}
 		if (run.state !== 'succeeded') {
 			if (run.written.length > 0) {
 				await readComparison(false, true);
@@ -219,14 +258,16 @@
 		await fetchFiles(toFetch);
 	}
 
-	async function showApproval(plan: DeployPlan, overwrite: boolean, toFetch: CompareFile[]) {
-		approval = { plan, overwrite, fetch: toFetch };
+	async function showApproval(plan: DeployPlan, options: { overwrite?: boolean; fetch?: CompareFile[]; draft?: boolean; restoresRemoved?: boolean } = {}) {
+		const { overwrite = false, fetch = [], draft = false, restoresRemoved = false } = options;
+		transferError = '';
+		approval = { plan, overwrite, fetch, draft, own: draft || plan.ownProposal === true, restoresRemoved };
 		await tick();
 		approvalHeading?.focus();
 	}
 
 	async function transfer() {
-		if (transferring || loading || compareError || missingPath || !source || !count) return;
+		if (transferring || loading || verificationStale || compareError || missingPath || !source || !count) return;
 		transferring = true;
 		transferError = '';
 		run = null;
@@ -257,11 +298,12 @@
 				transferError = t('deploy.variant.skipped');
 				return;
 			}
-			const requested = await api.requestDeployPlan(plan.id);
-			if (requested.stage === 'prod' || target.stage === 'prod' || deletes.length || overrides.size) {
-				await showApproval(requested, plan.blocked, toFetch);
+			const draft = { ...plan, state: 'planned' };
+			if (plan.stage === 'prod' || target.stage === 'prod' || deletes.length || overrides.size) {
+				await showApproval(draft, { overwrite: plan.blocked, fetch: toFetch, draft: true });
 			} else {
-				await approve(requested, false, toFetch);
+				await approve(draft, false, toFetch);
+				await readPlans();
 			}
 		} catch (error) {
 			transferError = deployErrorText(error);
@@ -270,17 +312,20 @@
 		}
 	}
 
-	async function settleApproval(reject: boolean) {
+	async function settleApproval(action: 'approve' | 'cancel' | 'back') {
 		if (!approval || transferring) return;
-		const { plan, overwrite, fetch } = approval;
+		const { plan, overwrite, fetch, draft } = approval;
 		transferring = true;
 		transferError = '';
 		try {
-			if (reject) await api.rejectDeployPlan(plan.id);
-			else await approve(plan, overwrite, fetch);
+			if (action === 'cancel') await api.rejectDeployPlan(plan.id);
+			else if (action === 'approve' && (draft ? !plan.blocked || plan.overridable : canApprove(plan))) {
+				await approve(plan, overwrite, fetch);
+			}
+			if (action !== 'back') await readPlans();
 			approval = null;
 			await tick();
-			mainButton?.focus();
+			if (!historyOpen) mainButton?.focus();
 		} catch (error) {
 			transferError = deployErrorText(error);
 		} finally {
@@ -288,23 +333,29 @@
 		}
 	}
 
-	async function undo() {
-		if (!run?.canRollback || transferring) return;
+	async function undo(previous: DeployPlan, fromHistory = false) {
+		if (!previous.canRollback || transferring) return;
 		transferring = true;
 		transferError = '';
+		plansMessage = '';
 		try {
-			const result = await api.rollbackDeployPlan(run.id);
+			const result = await api.rollbackDeployPlan(previous.id);
 			if (!result.ok || !result.plan) {
 				transferError = deployErrorText(result.code);
 				return;
 			}
-			const plan = await api.requestDeployPlan(result.plan.id);
-			if (plan.blocked && !plan.overridable) {
+			const plan = result.plan;
+			if (fromHistory) {
+				plansMessage = t('deploy.plans.rollbackPlanned');
+				await readPlans();
+				if (previous.kind === 'rollback' && canManage) await showApproval(plan, { draft: true, restoresRemoved: true });
+			} else if (plan.blocked && !plan.overridable) {
 				transferError = t('deploy.variant.changedSinceCompare');
-			} else if (plan.stage === 'prod' || plan.blocked || run.kind === 'rollback') {
-				await showApproval(plan, plan.blocked, []);
+			} else if (plan.stage === 'prod' || plan.blocked || previous.kind === 'rollback') {
+				await showApproval(plan, { draft: true, restoresRemoved: previous.kind === 'rollback' });
 			} else {
 				await approve(plan, false, []);
+				await readPlans();
 			}
 		} catch (error) {
 			transferError = deployErrorText(error);
@@ -317,7 +368,10 @@
 {#if approval}
 	{@const plan = approval.plan}
 	{@const undoing = plan.kind === 'rollback'}
-	{@const reapplying = undoing && run?.kind === 'rollback'}
+	{@const reapplying = undoing && (approval.restoresRemoved || plans.some((previous) => previous.id === plan.sourcePlanID && previous.kind === 'rollback'))}
+	{@const red = plan.stage === 'prod' || plan.summary.delete > 0 || reapplying}
+	{@const mayConfirm = writeEnabled && (approval.draft ? !plan.blocked || plan.overridable : canApprove(plan))}
+	{@const origin = planSource(plan)}
 	<div class="bg-card flex flex-col gap-4 rounded-xl border p-4 sm:p-5" data-testid="deploy-approval">
 		<h2 bind:this={approvalHeading} tabindex="-1" class="text-xl font-semibold">
 			{undoing ? t(reapplying ? 'deploy.variant.reapplyQuestion' : 'deploy.variant.undoQuestion', { target: plan.targetName })
@@ -327,12 +381,19 @@
 		{#if reapplying}
 			<p class="text-destructive text-sm">{t('deploy.variant.restoreWarning')}</p>
 		{/if}
-		{#if !undoing && source}
-			<p class="text-muted-foreground text-sm">{t('deploy.variant.approvalSource', { ref: source.ref, commit: source.commit.slice(0, 7) })}</p>
-			{#if !source.onDefaultBranch}
-				<p class="text-warning text-sm">{t('deploy.plans.source.notDefault', { branch: source.defaultBranch })}</p>
+		{#if plan.stage === 'prod'}
+			<p class="text-sm font-semibold [overflow-wrap:anywhere]">{t('deploy.plans.confirmText', { name: target.name, endpoint: endpointLabel(target) })}</p>
+		{/if}
+		{#if plan.requestedBy ?? plan.createdBy}
+			<p class="text-muted-foreground text-sm">{t(plan.requestedBy ? 'deploy.plans.requestedBy' : 'deploy.plans.createdBy', { name: (plan.requestedBy ?? plan.createdBy)! })}</p>
+		{/if}
+		{#if origin}
+			<p class="text-muted-foreground text-sm [overflow-wrap:anywhere]" data-testid="deploy-approval-source">{origin.text}</p>
+			{#if origin.warning && plan.source}
+				<p class="text-warning text-sm">{t('deploy.plans.source.notDefault', { branch: plan.source.defaultBranch })}</p>
 			{/if}
 		{/if}
+		{#if plan.note}<p class="text-sm [overflow-wrap:anywhere]">{plan.note}</p>{/if}
 		{#if plan.summary.delete}<p class="text-destructive text-sm font-medium">{t('deploy.variant.deleteConfirm')}</p>{/if}
 		<ul class="divide-y rounded-lg border" aria-label={t('deploy.variant.action')}>
 			{#each plan.files as file (file.serverPath)}
@@ -345,19 +406,38 @@
 			{/each}
 		</ul>
 		{#each plan.blockers as blocker (blocker.serverPath)}
-			<p class="text-destructive text-sm">{blocker.serverPath}: {blockerText(blocker)}</p>
+			<p class="text-red-800 dark:text-red-300 text-sm [overflow-wrap:anywhere]">{blocker.serverPath}: {blockerText(blocker)}</p>
 		{/each}
+		{#if plan.blocked && plan.overridable}
+			<label class="flex items-center gap-2 text-sm">
+				<Checkbox bind:checked={approval.overwrite} data-testid="deploy-plan-override" />
+				{t(isFirstUploadLock(plan.blockers) ? 'deploy.plans.overrideFirst' : 'deploy.plans.override')}
+			</label>
+		{:else if plan.blocked}
+			<p class="text-sm">{t('deploy.plans.hardLocked')}</p>
+		{/if}
+		{#if !approval.draft && !isDecidable(plan)}
+			<p class="text-muted-foreground text-sm">{t('deploy.plans.unasked')}</p>
+		{/if}
 		{#if transferError}<p class="text-destructive text-sm" role="alert">{transferError}</p>{/if}
 		<div class="flex flex-wrap justify-end gap-2">
-			<Button variant="outline" disabled={transferring} onclick={() => void settleApproval(true)}>{t('deploy.plans.reject')}</Button>
-			<Button variant={plan.stage === 'prod' || plan.summary.delete || reapplying ? 'destructive' : 'default'} disabled={transferring}
-				class={plan.stage === 'prod' ? 'bg-red-800 text-white hover:bg-red-900 dark:bg-red-800 dark:hover:bg-red-900' : undefined}
-				onclick={() => void settleApproval(false)}>
-				{transferring ? t('deploy.variant.busy') : undoing ? t(reapplying ? 'deploy.variant.approveReapply' : 'deploy.variant.approveUndo', { target: plan.targetName })
-					: t('deploy.variant.approve', { changes: changes(plan.files.length), target: plan.targetName })}
-			</Button>
+			{#if !approval.draft}
+				<Button variant="ghost" disabled={transferring} onclick={() => void settleApproval('back')}>{t('deploy.variant.back')}</Button>
+			{/if}
+			<Button variant="outline" disabled={transferring} data-testid="deploy-approval-cancel" onclick={() => void settleApproval('cancel')}>{t(approval.own ? 'common.cancel' : 'deploy.plans.reject')}</Button>
+			{#if mayConfirm}
+				<Button variant={red ? 'destructive' : 'default'} disabled={transferring || (plan.blocked && !approval.overwrite)}
+					class={['h-auto min-h-9 max-w-full whitespace-normal px-3 py-2 [overflow-wrap:anywhere]', red && warningButton]} data-testid="deploy-approval-confirm" onclick={() => void settleApproval('approve')}>
+					{transferring ? t('deploy.variant.busy') : undoing ? t(reapplying ? 'deploy.variant.approveReapply' : 'deploy.variant.approveUndo', { target: plan.targetName })
+						: t('deploy.variant.approve', { changes: changes(plan.files.length), target: plan.targetName })}
+				</Button>
+			{/if}
 		</div>
 	</div>
+{:else if historyOpen}
+	{#if transferError}<p class="text-destructive mb-3 text-sm" role="alert">{transferError}</p>{/if}
+	<DeployPlans {target} {canManage} {plans} status={plansStatus} busy={transferring} message={plansMessage}
+		onback={toggleHistory} onreload={() => void readPlans()} onreview={(plan) => void showApproval(plan)} onrollback={(plan) => void undo(plan, true)} />
 {:else}
 	<div class="flex min-w-0 flex-col gap-3">
 		<div class="bg-card flex min-w-0 flex-wrap items-center gap-3 rounded-xl border px-3 py-3 sm:px-4">
@@ -374,7 +454,7 @@
 				{/if}
 			</div>
 			{#if canEdit}
-				<Button size="sm" variant="ghost" disabled={transferring} onclick={onhistory}>{t('deploy.plans.open')}</Button>
+				<Button size="sm" variant="ghost" disabled={transferring} onclick={toggleHistory}>{t('deploy.plans.open')}</Button>
 				<Button size="sm" variant="ghost" disabled={loading || transferring} onclick={() => void readComparison()}>
 					<RefreshCw aria-hidden="true" />{t('deploy.variant.refresh')}
 				</Button>
@@ -386,6 +466,26 @@
 			{/if}
 		</div>
 
+		{#if canEdit && plansStatus === 'failed'}
+			<div class="flex flex-wrap items-center gap-2 text-sm" role="status">
+				<p>{t('deploy.plans.loadFailed')}</p>
+				<Button size="sm" variant="outline" onclick={() => void readPlans()}>{t('deploy.plans.reload')}</Button>
+			</div>
+		{/if}
+		{#if pending.length}
+			<section class="bg-card rounded-xl border p-3" aria-labelledby="deploy-pending-title" data-testid="deploy-pending">
+				<h3 id="deploy-pending-title" class="text-sm font-semibold">{t(pending.length === 1 ? 'deploy.variant.pendingOne' : 'deploy.variant.pendingMany', { n: pending.length })}</h3>
+				<ul class="mt-1 divide-y">
+					{#each pending as plan (plan.id)}
+						<li class="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+							<span class="min-w-0 [overflow-wrap:anywhere]">{plan.requestedBy ?? plan.createdBy ?? t('deploy.variant.proposal')} · {changes(plan.files.length)}</span>
+							{#if canManage}<Button variant="outline" size="sm" disabled={transferring} onclick={() => void showApproval(plan)}>{t('deploy.variant.reviewPlan')}</Button>{/if}
+						</li>
+					{/each}
+				</ul>
+				{#if !canManage}<p class="text-muted-foreground text-sm">{t('deploy.plans.needsManage')}</p>{/if}
+			</section>
+		{/if}
 		{#if !canEdit}
 			<p class="text-muted-foreground text-sm">{t('deploy.variant.readOnly')}</p>
 		{/if}
@@ -393,7 +493,7 @@
 			<div class="bg-card flex flex-wrap items-center gap-3 rounded-xl border p-3" data-testid="deploy-compare-loading">
 				<div class="min-w-0 flex-1">
 					<p role="status" class="text-sm">{t(compareStep === 1 ? 'deploy.variant.progressSource' : 'deploy.variant.progressServer')}</p>
-					<progress class="w-full accent-[var(--ui-accent)]" max="2" value={compareStep - 1} aria-label={t('deploy.sync.comparing')}></progress>
+					<progress class="comparison-progress w-full rounded-full" max="2" value={compareStep} aria-label={t('deploy.sync.comparing')}></progress>
 				</div>
 				<Button variant="outline" onclick={cancelComparison}>{t('common.cancel')}</Button>
 			</div>
@@ -435,23 +535,47 @@
 						</div>
 					{/if}
 				</div>
-				{#if target.healthURL && run.written.length}
-					<a class="text-ui-accent-ink text-sm font-medium underline underline-offset-2" href={target.healthURL} target="_blank" rel="noopener noreferrer">{t('deploy.variant.openSite')}</a>
+				{#if siteLink && run.written.length}
+					<a class="text-ui-accent-ink text-sm font-medium underline underline-offset-2" href={siteLink} target="_blank" rel="noopener noreferrer">{t('deploy.variant.openSite')}</a>
 				{/if}
 				{#if canManage && run.canRollback}
-					<Button size="sm" variant="outline" disabled={transferring} onclick={() => void undo()}>{t(run.kind === 'rollback' ? 'deploy.variant.returnToRemovedVersion' : 'deploy.variant.undo')}</Button>
+					<Button size="sm" variant="outline" disabled={transferring} onclick={() => run && void undo(run)}>{t(run.kind === 'rollback' ? 'deploy.variant.returnToRemovedVersion' : 'deploy.variant.undo')}</Button>
 				{/if}
 			</div>
 		{/if}
 		{#if pull?.ok && pull.pr?.pullRequest}
 			<div role="status" class="bg-card flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3 text-sm" data-testid="deploy-branch-result">
-				<span class="font-semibold">{t('deploy.branch.opened', { n: pull.pr.pullRequest.number, count: pull.pr.files?.length ?? 0 })}</span>
+				<span class="font-semibold">{t(pull.pr.files?.length === 1 ? 'deploy.branch.openedOne' : 'deploy.branch.opened', { n: pull.pr.pullRequest.number, count: pull.pr.files?.length ?? 0 })}</span>
 				<a class="text-ui-accent-ink underline" href={pull.pr.pullRequest.url} target="_blank" rel="noopener noreferrer">{t('deploy.sync.prLink')}</a>
 				{#if pull.card}<a class="text-ui-accent-ink underline" href={buildPath({ view: 'project', projectID: target.projectID, sub: 'deploy', card: { type: 'task', id: pull.card.id } })}>{t('deploy.branch.cardLink')}</a>{/if}
 				{#if pull.cardFailed}<span>{t('deploy.branch.cardFailed')}</span>{/if}
 			</div>
 		{/if}
 		{#if comparison}
+			<div class="bg-card sticky top-12 z-10 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border px-3 py-2 sm:static sm:px-4" data-testid="deploy-action-bar">
+				<div class="text-muted-foreground flex min-w-0 flex-1 flex-wrap gap-x-3 gap-y-1 text-sm">
+					<span>{t('deploy.variant.uploadCount', { n: uploads.length })}</span>
+					{#if deletes.length}<span class="text-destructive">{t('deploy.variant.deleteCount', { n: deletes.length })}</span>{/if}
+					{#if fetches.length}<span>{t('deploy.variant.fetchCount', { n: fetches.length })}</span>{/if}
+					{#if conflicts}<span class="text-warning">{t(conflicts === 1 ? 'deploy.variant.conflictOne' : 'deploy.variant.conflicts', { n: conflicts })}</span>{/if}
+					{#if skippedCount}<span>{t('deploy.variant.skippedCount', { n: skippedCount })}</span>{/if}
+					{#if selectedOutsideView}<span class="font-medium">{t('deploy.variant.outsideSelection', { n: selectedOutsideView })}</span>{/if}
+				</div>
+				{#if canManage || fetches.length}
+					<Button bind:ref={mainButton} variant={prodWrite ? 'destructive' : 'default'} disabled={!count || transferring || loading || !!compareError || !!missingPath || verificationStale}
+						class={['max-sm:w-full h-auto min-h-10 whitespace-normal [overflow-wrap:anywhere]', prodWrite && warningButton]} data-testid="deploy-transfer" onclick={() => void transfer()}>
+						<ArrowRight aria-hidden="true" class="hidden min-[360px]:inline-block" />{transferring ? t('deploy.variant.busy') : transferLabel}
+					</Button>
+				{/if}
+			</div>
+			{#if missingPath}<p class="text-red-800 text-sm [overflow-wrap:anywhere] dark:text-red-300" role="alert">{t('deploy.variant.missingDependency', { path: missingPath })}</p>{/if}
+			{#if writeEnabled && healthURLs.length === 0}
+				<p class="text-muted-foreground text-sm">{t('deploy.variant.missingHealth')}</p>
+			{:else if !canManage}
+				<p class="text-muted-foreground text-sm">{t('deploy.variant.noWriteRole')}</p>
+			{:else if !isWritable(target)}
+				<p class="text-muted-foreground text-sm">{t('deploy.prod.plain')}</p>
+			{/if}
 			<div class="flex min-w-0 flex-wrap items-center gap-2">
 				<div class="bg-muted flex flex-wrap gap-1 rounded-lg p-1" role="group" aria-label={t('deploy.sync.filter')}>
 					{#each filters as option (option)}
@@ -500,7 +624,7 @@
 							{#if partial[key(file)]}<p class="text-muted-foreground text-xs">{t('deploy.variant.partialSelected')}</p>{/if}
 							{#if file.status !== 'serverOnly'}
 								<p class="text-muted-foreground mt-1 text-xs tabular-nums">
-									<span class="sm:hidden">{t('deploy.variant.local', { ref: source?.ref ?? '–' })} ·&nbsp;</span>
+									<span class="block sm:hidden">{t('deploy.variant.local', { ref: source?.ref ?? '–' })}</span>
 									{file.repoSize == null ? t('deploy.variant.absent') : fmtSize(file.repoSize)}
 									{#if file.repoModified} · {t('deploy.variant.localChanged', { date: fmtDate(file.repoModified) })}
 									{:else if source?.committedAt && file.repoSize != null} · {t('deploy.variant.snapshotDate', { date: fmtDate(source.committedAt) })}{/if}
@@ -534,12 +658,12 @@
 								{:else if !file.held}
 									<p class="hidden text-sm font-medium [overflow-wrap:anywhere] sm:block">{file.serverPath}</p>
 								{/if}
-								<p class={['text-xs tabular-nums', state === 'conflict' ? 'text-destructive' : 'text-muted-foreground']}>
-									<span class="sm:hidden">{t('deploy.variant.server', { target: target.name })} ·&nbsp;</span>{fmtSize(file.serverSize)}
+								<p class="text-muted-foreground text-xs tabular-nums">
+									<span class="block sm:hidden">{t('deploy.variant.server', { target: target.name })}</span>{fmtSize(file.serverSize)}
 									{#if file.serverModified} · {fmtDate(file.serverModified)}{/if}
 								</p>
 							{:else}
-								<p class="text-muted-foreground text-xs"><span class="sm:hidden">{t('deploy.variant.server', { target: target.name })} ·&nbsp;</span>{t('deploy.variant.absent')}</p>
+								<p class="text-muted-foreground text-xs"><span class="block sm:hidden">{t('deploy.variant.server', { target: target.name })}</span>{t('deploy.variant.absent')}</p>
 							{/if}
 						</div>
 					</div>
@@ -550,7 +674,7 @@
 				{/each}
 			</div>
 			{#if visible.length > limit}
-				<Button size="sm" variant="outline" class="self-start" onclick={() => (limit += 60)}>{t('deploy.variant.more')}</Button>
+				<Button size="sm" variant="outline" class="self-start" onclick={() => (limit += 60)}>{t('deploy.variant.nextFiles', { n: visible.length - limit })}</Button>
 			{/if}
 
 			{#if opened && source}
@@ -567,28 +691,7 @@
 				</details>
 			{/if}
 			{#if comparison.dependencyInspectionIncomplete}<p class="text-muted-foreground text-sm">{t('deploy.variant.dependenciesIncomplete')}</p>{/if}
-			{#if missingPath}<p class="text-red-800 text-sm [overflow-wrap:anywhere] dark:text-red-300" role="alert">{t('deploy.variant.missingDependency', { path: missingPath })}</p>{/if}
-			<div class="flex flex-wrap items-center gap-3 rounded-xl border px-3 py-3 sm:px-4">
-				<div class="text-muted-foreground flex min-w-0 flex-1 flex-wrap gap-x-3 gap-y-1 text-sm">
-					<span>{t('deploy.variant.uploadCount', { n: uploads.length })}</span>
-					{#if deletes.length}<span class="text-destructive">{t('deploy.variant.deleteCount', { n: deletes.length })}</span>{/if}
-					{#if fetches.length}<span>{t('deploy.variant.fetchCount', { n: fetches.length })}</span>{/if}
-					{#if conflicts}<span class="text-warning">{t('deploy.variant.openCount', { n: conflicts })}</span>{/if}
-				</div>
-				{#if canManage || fetches.length}
-					<Button bind:ref={mainButton} variant={prodWrite ? 'destructive' : 'default'} disabled={!count || transferring || loading || !!compareError || !!missingPath || verificationStale}
-						class="max-sm:w-full h-auto min-h-10 whitespace-normal" data-testid="deploy-transfer" onclick={() => void transfer()}>
-						<ArrowRight aria-hidden="true" />{transferring ? t('deploy.variant.busy') : transferLabel}
-					</Button>
-				{/if}
-				{#if writeEnabled && healthURLs.length === 0}
-					<p class="text-muted-foreground w-full text-sm">{t('deploy.variant.missingHealth')}</p>
-				{:else if !canManage}
-					<p class="text-muted-foreground w-full text-sm">{t('deploy.variant.noWriteRole')}</p>
-				{:else if !isWritable(target)}
-					<p class="text-muted-foreground w-full text-sm">{t('deploy.prod.plain')}</p>
-				{/if}
-			</div>
+
 		{/if}
 
 		{#if info?.repositories?.length}
@@ -617,6 +720,10 @@
 {/if}
 
 <style>
+	.comparison-progress { appearance: none; background: var(--muted); height: 0.5rem; overflow: hidden; }
+	.comparison-progress::-webkit-progress-bar { background: var(--muted); }
+	.comparison-progress::-webkit-progress-value { background: var(--ui-accent); }
+	.comparison-progress::-moz-progress-bar { background: var(--ui-accent); }
 	.files-grid {
 		grid-template-columns: minmax(0, 1fr) auto;
 		grid-template-areas: 'local action' 'server action';

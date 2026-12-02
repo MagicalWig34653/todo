@@ -87,9 +87,10 @@
 		<h4 id="deploy-diff-h" class="min-w-0 text-sm font-semibold [overflow-wrap:anywhere]">{t('deploy.sync.diff.title', { name: serverPath })}</h4>
 		<div class="ml-auto flex flex-wrap gap-2">
 			{#if isCSS && result && !result.binary}
-				<Button size="sm" variant="outline" aria-pressed={cssMode} onclick={() => { cssMode = !cssMode; current = 0; }}>
-					{t(cssMode ? 'deploy.variant.lineDiff' : 'deploy.variant.cssRules')}
-				</Button>
+				<div class="flex flex-wrap gap-1" role="group" aria-label={t('deploy.variant.diffMode')}>
+					<Button size="sm" variant={cssMode ? 'ghost' : 'secondary'} aria-pressed={!cssMode} onclick={() => { cssMode = false; current = 0; }}>{t('deploy.variant.lineDiff')}</Button>
+					<Button size="sm" variant={cssMode ? 'secondary' : 'ghost'} aria-pressed={cssMode} onclick={() => { cssMode = true; current = 0; }}>{t('deploy.variant.cssRules')}</Button>
+				</div>
 			{/if}
 			{#if diff && diff.blocks > 0}
 				<Button size="sm" variant="outline" data-testid="deploy-diff-next" onclick={next}>{t('deploy.sync.diff.next')}</Button>

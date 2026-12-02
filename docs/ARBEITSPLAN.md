@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 02.12.2026 – Deploy-Reiter, zweite Nachforderung
+
+- Linos Entscheidungen sind umgesetzt. Die Freigabeseite gilt für eigene Aktionen und Vorschläge. Der Reiter zeigt den Verlauf, die betroffene Prüfseite und die Zahl ausgewählter Dateien außerhalb der sichtbaren Liste.
+- Lokale Prüfungen am Wegwerfziel und Bildbelege sind im Nachweisordner der zweiten Nachforderung abgelegt. Danach prüft die Hauptsession den Commit und übernimmt Integration und CI.
+
 ## Checkpoint 02.12.2026 – Deploy-Reiter, Variante A
 
 - Ziel: Dateien im Projekt vergleichen und übertragen. Die vier Pflichtfälle decken neue Dateien, PHP-Reihenfolge, HTTP-Fehler mit Rückweg und eine fehlende Datei vor dem ersten Schreiben ab.

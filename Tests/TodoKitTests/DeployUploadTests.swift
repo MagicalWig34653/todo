@@ -575,6 +575,9 @@ extension DeployTargetTests {
             // The person sees the request in the list of the target.
             let list = try await call(f, .GET, "/v1/deploy-targets/\(t)/plans")
             XCTAssertEqual((list.body["items"] as? [Obj] ?? []).map { $0["state"] as? String }, ["requested"], list.text)
+            XCTAssertEqual((list.body["items"] as? [Obj])?.first?["ownProposal"] as? Bool, false)
+            let own = try await self.plan(f, t, [Self.upload("b.txt", "b\n")])
+            XCTAssertEqual(own["ownProposal"] as? Bool, true)
         }
     }
 }

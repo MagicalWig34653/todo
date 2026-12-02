@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { textContrast } from './support/contrast';
 import { signedInPage } from './support/session';
 
 const sftpPort = process.env.E2E_VARIANT_SFTP_PORT;
@@ -53,8 +54,8 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 	await exclusions.click();
 	await expect(view.getByText('docs/example.txt', { exact: true })).toBeVisible();
 	await exclusions.click();
-	await expect(transfer).toHaveText('5 Änderungen auf Test übertragen');
-	async function capture(name: string, widths = [390, 1280]) {
+	await expect(transfer).toHaveText('5 Änderungen mit Test synchronisieren');
+	async function capture(name: string, widths = [390, 1280], contrast = false) {
 		if (!screenshots) return;
 		mkdirSync(screenshots, { recursive: true });
 		for (const width of widths) {
@@ -66,6 +67,11 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 				if (width < 600 && height > 1280) await page.setViewportSize({ width, height });
 				await page.evaluate(() => window.scrollTo(0, 0));
 				await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+				if (contrast) {
+					const ratio = await textContrast(view.getByTestId('deploy-approval-confirm'));
+					expect(ratio).toBeGreaterThanOrEqual(4.5);
+					console.log(`KONTRAST Wiederherstellen ${width}px ${colorScheme} ${ratio.toFixed(2)}:1`);
+				}
 				await page.screenshot({ path: join(screenshots, `${name}-${width}-${colorScheme}.png`), fullPage: true, animations: 'disabled' });
 			}
 		}
@@ -97,10 +103,19 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 	await expect(branch).toHaveValue('broken');
 	await refresh.click();
 	await expect(view.getByTestId('deploy-sync-source')).toHaveText('Lokal: GitHub alice/site, broken', { timeout: 25_000 });
-	await expect(transfer).toHaveText('1 Änderung auf Test übertragen');
+	await expect(transfer).toHaveText('1 Änderung mit Test synchronisieren');
 	await transfer.click();
 	await expect(result.getByRole('alert')).toContainText('HTTP 500', { timeout: 35_000 });
 	expect((await request.get(site)).status()).toBe(500);
+	const healthyPage = new URL('/api/status.php', site).href;
+	expect((await request.get(healthyPage)).status()).toBe(200);
+	const affected = result.getByRole('link', { name: 'Seite öffnen' });
+	await expect(affected).toHaveAttribute('href', site);
+	const [failedPage] = await Promise.all([page.waitForEvent('popup'), affected.click()]);
+	await failedPage.waitForLoadState();
+	expect(failedPage.url()).toBe(site);
+	await failedPage.close();
+	console.log('LINKZIEL Erste Prüfadresse antwortet 200, „Seite öffnen“ öffnet die zweite Adresse mit 500.');
 	await expect(refresh).toBeEnabled();
 	await capture('http-500');
 	await view.getByRole('button', { name: 'Rückgängig', exact: true }).click();
@@ -108,12 +123,13 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 	expect(await (await request.get(site)).text()).toBe('ready');
 	await expect(refresh).toBeEnabled();
 	await expect(view.getByText('Wegen eines Seitenfehlers zurückgenommen.', { exact: false })).toBeVisible();
-	await expect(transfer).toHaveText('Nichts zu übertragen');
+	await expect(transfer).toHaveText('Nichts zu synchronisieren');
 	await expect(view.getByRole('button', { name: 'Zurückgenommenen Stand wiederherstellen' })).toBeVisible();
 	await capture('rueckweg');
 	await view.getByRole('button', { name: 'Zurückgenommenen Stand wiederherstellen' }).click();
 	await expect(view.getByTestId('deploy-approval')).toContainText('Zurückgenommenen Stand auf Test wiederherstellen?');
-	await view.getByRole('button', { name: 'Ablehnen' }).click();
+	await capture('wiederherstellen-bestaetigen', [390, 1280], true);
+	await view.getByRole('button', { name: 'Abbrechen' }).click();
 	await expect(view.getByTestId('deploy-approval')).toHaveCount(0);
 	expect(await (await request.get(site)).text()).toBe('ready');
 
@@ -125,11 +141,13 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 	await css.getByTestId('deploy-sync-open').click();
 	const diff = view.getByTestId('deploy-diff');
 	await diff.getByRole('button', { name: 'CSS-Regeln' }).click();
+	await expect(diff.getByRole('button', { name: 'CSS-Regeln' })).toHaveAttribute('aria-pressed', 'true');
 	await expect(diff).toContainText('body { color: green; }');
 	await capture('css-regeln');
 	await diff.getByRole('button', { name: 'Zeilen' }).click();
 	await diff.getByRole('button', { name: 'Nur diesen Abschnitt übernehmen' }).click();
 	await expect(css).toContainText('Ein Abschnitt ausgewählt');
+	await capture('abschnitt-ausgewaehlt');
 	await transfer.click();
 	await expect(result.getByRole('status')).toContainText('Die geprüften Seiten sind erreichbar', { timeout: 35_000 });
 	const transferredCSS = await (await request.get(new URL('/style.css', site).href)).text();
@@ -143,7 +161,7 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 	await view.getByText('Stand ändern', { exact: true }).click();
 	await branch.selectOption('partial');
 	await refresh.click();
-	await expect(transfer).toHaveText('1 Änderung auf Test übertragen');
+	await expect(transfer).toHaveText('1 Änderung mit Test synchronisieren');
 	await transfer.click();
 	await expect(result.getByRole('status')).toContainText('Ohne Prüfadresse prüft Todolino', { timeout: 35_000 });
 	expect(await (await request.get(new URL('/style.css', site).href)).text()).toContain('footer { color: green; }');

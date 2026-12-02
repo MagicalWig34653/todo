@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { api } from '../src/lib/api.js';
-import { approveLabel, buildTree, compareBy, eolLabel, folderChoice, nextSyncAction, sideBySide, syncActions, syncSelection, syncVisible, type CompareFile } from '../src/lib/deploy.js';
+import { buildTree, compareBy, eolLabel, folderChoice, nextSyncAction, sideBySide, syncActions, syncSelection, syncVisible, type CompareFile } from '../src/lib/deploy.js';
 
 /** Card EABB035C: the sync view acts like PhpStorm's "Diff Between" (an action per file, deleting only by a click, a diff). */
 const files: CompareFile[] = [
@@ -140,15 +140,5 @@ describe('sync calls (contracts/deploy.yaml 1.9.0)', () => {
 		expect(calls[1].body).toEqual({});
 		expect(calls[2].body).toEqual({ serverPath: 'index.php', repository: 'acme/site', ref: 'main' });
 		expect(calls[3].body).toEqual({ repository: 'acme/site', paths: ['index.php'] });
-	});
-});
-
-describe('what the approval button does (card EABB035C)', () => {
-	const plan = (kind: string, upload: number, del: number) => ({ kind, summary: { upload, delete: del, unchanged: 0, serverOnly: 0 } }) as Parameters<typeof approveLabel>[0];
-	it('names upload, deletion or both', () => {
-		expect(approveLabel(plan('upload', 3, 0))).toBe('Jetzt hochladen');
-		expect(approveLabel(plan('upload', 0, 1))).toBe('Jetzt löschen');
-		expect(approveLabel(plan('upload', 2, 1))).toBe('Jetzt hochladen und löschen');
-		expect(approveLabel(plan('rollback', 2, 0))).toBe('Freigeben und zurücknehmen');
 	});
 });

@@ -74,6 +74,7 @@ struct DeployPlanDTO: Content {
     let createdBy: String?
     let requestedAt: Date?
     let requestedBy: String?
+    let ownProposal: Bool
     let decidedAt: Date?
     let decidedBy: String?
     let finishedAt: Date?
@@ -206,6 +207,8 @@ struct DeployUploadService: Sendable {
             state: Self.isExpired(p) ? "expired" : p.state, ref: p.ref, note: p.note, sourcePlanID: p.sourcePlanID, taskIDs: data.taskIDs,
             createdAt: p.createdAt, createdBy: try await name(p.createdBy, p.createdLabel),
             requestedAt: p.requestedAt, requestedBy: try await name(p.requestedBy, p.requestedLabel),
+            ownProposal: p.createdBy == user.id && p.createdLabel == nil
+                && p.requestedLabel == nil && (p.requestedBy == nil || p.requestedBy == user.id),
             decidedAt: p.decidedAt, decidedBy: try await name(p.decidedBy, nil), finishedAt: p.finishedAt, expiresAt: p.expiresAt,
             overrideDrift: p.overrideDrift, summary: data.summary,
             files: data.items.map { DeployPlanFileDTO(path: $0.path, serverPath: $0.serverPath, action: $0.action, reason: $0.reason,

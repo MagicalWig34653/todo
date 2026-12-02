@@ -1,5 +1,13 @@
 # Status
 
+## Nachtrag 02.12.2026 – Deploy-Reiter nach der zweiten Abnahme
+
+- Lino hat „Synchronisieren“, die eigene Prod-Freigabeseite mit rotem Knopf und die im Ziel abschaltbare, voreingestellte Prüfkarte beim Holen bestätigt.
+- Wartende Vorschläge stehen mit Anzahl im Abgleich. Der Verlauf zeigt Details und führt zur selben Freigabeseite. Eigene Entwürfe bleiben bis zur Bestätigung ungefragt und lassen sich mit „Abbrechen“ verwerfen. „Ablehnen“ gilt für Vorschläge anderer Personen oder Agenten.
+- Bei einer fehlgeschlagenen Seitenprüfung führt „Seite öffnen“ zur betroffenen Adresse. Löschen und Wiederherstellen haben einen roten Bestätigungsknopf mit weißer Schrift. Auf schmalen Bildschirmen bleiben Summe und Hauptaktion beim Scrollen erreichbar. Die Summe nennt ausgewählte Dateien außerhalb der sichtbaren Liste und übersprungene Dateien.
+- REST ergänzt `ownProposal` am Plan. Die Kennzeichnung unterscheidet den Antrag der Person vom Antrag ihrer Agenten-Verbindung. Das Datenbankschema bleibt gleich.
+- Die Nachweise stehen im Orchestrator unter `runtime/nachweise/todolino-deploy-variant-a/nachforderung-2/`. Branch `codex/todolino-deploy-variant-a`. Prüfung und Integration liegen bei der Hauptsession.
+
 ## Nachtrag 02.12.2026 – Deploy-Reiter, Variante A nach der ersten Abnahme
 
 - Der Reiter führt beim ersten Aufruf zur Zieleinrichtung. Ziele ohne Prüfadresse unterstützen Übertragungen und weisen auf die ausbleibende Seitenprüfung hin. Der Reiter zeigt den Zeitpunkt des letzten Vergleichs, Fortschritt, Abbruch und einen Handlungsweg bei Verbindungsfehlern. Freigabe, Ablehnung und Rückweg liegen im Reiter unter „Uploads“.

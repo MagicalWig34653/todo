@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError, api } from '../src/lib/api.js';
-import { applyPhpStorm, phpStormAdded, blockerText, isFirstUploadLock, buildTree, compareChoice, deployErrorText, failureText, testRights, emptyForm, endpointLabel, formOf, planSource, sourceText, summaryOf, writeBody, canApprove, hasOpenRollback, isOpenPlan, sortPlans, uploadLabel, prodConfirmLabel, type DeployPlan, type DeployTarget } from '../src/lib/deploy.js';
+import { applyPhpStorm, phpStormAdded, blockerText, isFirstUploadLock, buildTree, compareChoice, deployErrorText, failureText, testRights, emptyForm, endpointLabel, formOf, planSource, sourceText, summaryOf, writeBody, canApprove, hasOpenRollback, isOpenPlan, sortPlans, uploadLabel, type DeployPlan, type DeployTarget } from '../src/lib/deploy.js';
 
 const target: DeployTarget = {
 	id: 't1',
@@ -246,12 +246,6 @@ describe('production (card 682BB5C2, ADR 0045)', () => {
 		expect(uploadLabel({ stage: 'prod', protocol: 'ftp' })).toBeUndefined();
 	});
 
-	it('names production in the confirmation, with what the run does', () => {
-		expect(prodConfirmLabel(plan())).toBe('Ja, auf Prod hochladen');
-		expect(prodConfirmLabel(plan({ summary: { upload: 0, delete: 2, unchanged: 0, serverOnly: 0, blocked: 0, skipped: 0 } }))).toBe('Ja, auf Prod löschen');
-		expect(prodConfirmLabel(plan({ summary: { upload: 1, delete: 2, unchanged: 0, serverOnly: 0, blocked: 0, skipped: 0 } }))).toBe('Ja, auf Prod hochladen und löschen');
-		expect(prodConfirmLabel(plan({ kind: 'rollback' }))).toBe('Ja, auf Prod zurücknehmen');
-	});
 });
 
 describe('rights on the server (card A6B8A6E0)', () => {

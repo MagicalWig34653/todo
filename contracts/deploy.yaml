@@ -558,6 +558,7 @@ components:
         createdBy: {type: string, description: Name der Person oder Verbindung}
         requestedAt: {type: string, format: date-time}
         requestedBy: {type: string}
+        ownProposal: {type: boolean, description: 'Die aufrufende Person hat selbst geplant und einen etwaigen Antrag selbst gestellt.'}
         decidedAt: {type: string, format: date-time}
         decidedBy: {type: string}
         finishedAt: {type: string, format: date-time}
