@@ -288,6 +288,8 @@ test('comparison cancels with a pending server request and can restart', async (
 test('the conflict chip reaches 4.5:1 in light mode', async () => {
 	await mockServer();
 	await page.goto(`/project/${project.id}/deploy`);
+	// Reloading while the app is still booting fails in Firefox (NS_ERROR_FAILURE): wait for the comparison first.
+	await expect(view().getByTestId('deploy-sync-file')).toHaveCount(3);
 	await scheme('light');
 	const ratio = await textContrast(row('about.php').getByText('Konflikt', { exact: true }));
 	expect(ratio).toBeGreaterThanOrEqual(4.5);
