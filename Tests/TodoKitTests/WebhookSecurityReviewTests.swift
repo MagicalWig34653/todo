@@ -27,20 +27,22 @@ final class WebhookSecurityReviewTests: XCTestCase {
     }
 
     func testDeliveryPinsTheAddressForMixedCaseAndTrailingDotHostsAndResolvesOnce() async throws {
-        try await withWebhook { f in
-            let cases: [(stored: String, wire: String)] = [
-                ("https://Example.COM/x", "https://example.com/x"),
-                ("https://EXAMPLE.com./x?y=1", "https://example.com/x?y=1"),
-                ("https://Example.COM:443/x", "https://example.com/x"),
-            ]
-            for (stored, wire) in cases {
-                f.app.webhookResolver = FixedWebhookResolver()
+        let cases: [(stored: String, wire: String)] = [
+            ("https://Example.COM/x", "https://example.com/x"),
+            ("https://EXAMPLE.com./x?y=1", "https://example.com/x?y=1"),
+            ("https://Example.COM:443/x", "https://example.com/x"),
+        ]
+        // Model setup finishing after the worker's clock was captured.
+        let workerTime = Date().addingTimeInterval(-WebhookLimits.bundleWindow)
+        for (stored, wire) in cases {
+            try await withWebhook { f in
                 try await f.configure(url: stored)
                 // The first answer is the checked one; a second lookup (what an unpinned client would do) would be internal.
                 let flipping = FlippingWebhookResolver(first: "203.0.113.10", later: "10.0.0.8")
                 f.app.webhookResolver = flipping
-                let row = try await f.bundleAndSend()
+                let row = try await f.bundleAndSend(at: workerTime)
                 XCTAssertEqual(row.state, "sent", stored)
+                XCTAssertEqual(f.transport.requests.count, 1, stored)
                 let r = try request(f)
                 XCTAssertEqual(r.url, wire, stored)
                 XCTAssertEqual(r.host, "example.com", stored)

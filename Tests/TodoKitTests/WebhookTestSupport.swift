@@ -247,7 +247,7 @@ struct WebhookFixture {
     func bundleAndSend(at now: Date = Date()) async throws -> WebhookDelivery {
         let task = try await existingTask()
         try await comment(task)
-        try await makeDue()
+        try await makeDue(now)
         _ = try await worker().tick(now: now)
         return try await last()
     }
