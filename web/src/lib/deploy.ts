@@ -37,6 +37,8 @@ export interface DeployTarget {
 	authMethod: 'password' | 'key';
 	hostKey: { confirmed: boolean; type?: string; fingerprint?: string };
 	tlsCertificatePinned: boolean;
+	healthURL?: string;
+	reviewCardOnFetch?: boolean;
 	rules: DeployRules;
 	effectiveExcludes: string[];
 	createdAt: string;
@@ -56,6 +58,8 @@ export interface DeployTargetWrite {
 	privateKey?: string | null;
 	privateKeyPassphrase?: string | null;
 	tlsCertificate?: string | null;
+	healthURL?: string | null;
+	reviewCardOnFetch?: boolean;
 	rules?: DeployRules;
 }
 
@@ -117,6 +121,7 @@ export interface CompareFile {
 	path: string;
 	serverPath: string;
 	status: SyncStatus;
+	uploadState?: 'new' | 'changed' | 'older' | 'conflict' | 'unverified';
 	repoSize?: number;
 	serverSize?: number;
 	/** Change date of the file on the server (ISO), when the listing carried one. */
@@ -161,6 +166,8 @@ export interface DeployForm {
 	privateKey: string;
 	passphrase: string;
 	tlsCertificate: string;
+	healthURL: string;
+	reviewCardOnFetch: boolean;
 	/** One glob per line. */
 	includes: string;
 	excludes: string;
@@ -184,6 +191,8 @@ export const emptyForm = (): DeployForm => ({
 	privateKey: '',
 	passphrase: '',
 	tlsCertificate: '',
+	healthURL: '',
+	reviewCardOnFetch: true,
 	includes: '',
 	excludes: '',
 	mappings: '',
@@ -203,6 +212,8 @@ export function formOf(target: DeployTarget): DeployForm {
 		host: target.host,
 		port: target.port === defaultPort(protocol) ? '' : String(target.port),
 		basePath: target.basePath,
+		healthURL: target.healthURL ?? '',
+		reviewCardOnFetch: target.reviewCardOnFetch ?? true,
 		username: target.username,
 		auth: target.authMethod === 'key' ? 'key' : 'password',
 		includes: (target.rules.includes ?? []).join('\n'),
@@ -260,6 +271,8 @@ export function writeBody(form: DeployForm, existing?: DeployTarget): { body: De
 		if (form.tlsCertificate.trim()) full.tlsCertificate = form.tlsCertificate.trim();
 	}
 	if (!existing) {
+		if (form.healthURL.trim()) full.healthURL = form.healthURL.trim();
+		if (!form.reviewCardOnFetch) full.reviewCardOnFetch = false;
 		if (auth === 'key') {
 			full.privateKey = secret;
 			if (form.passphrase) full.privateKeyPassphrase = form.passphrase;
@@ -268,6 +281,8 @@ export function writeBody(form: DeployForm, existing?: DeployTarget): { body: De
 	}
 
 	const body: DeployTargetWrite = {};
+	if (form.healthURL.trim() !== (existing.healthURL ?? '')) body.healthURL = form.healthURL.trim() || null;
+	if (form.reviewCardOnFetch !== (existing.reviewCardOnFetch ?? true)) body.reviewCardOnFetch = form.reviewCardOnFetch;
 	if (name !== existing.name) body.name = name;
 	if (form.stage !== existing.stage) body.stage = form.stage;
 	if (form.protocol !== existing.protocol) body.protocol = form.protocol;
@@ -412,11 +427,18 @@ export interface DeployPlan {
 	overridable: boolean;
 	written: string[];
 	code?: string;
-	/** `login` | `read` | `backup` | `write` | `verify`: where a failed run stopped (card A6B8A6E0). */
+	healthStatus?: number | null;
+	/** Which step a failed transfer reached. */
 	failedStep?: string;
-	/** The folder a write was refused in, `""` = base path. */
+	/** Relative directory involved in the failure, or "" for the base path. */
 	failedFolder?: string;
 	canRollback: boolean;
+}
+
+export function transferFailureText(plan: DeployPlan): string {
+	if (plan.code === 'deploy_health_status') return t('deploy.variant.httpFailed', { status: plan.healthStatus ?? '–' });
+	if (plan.code === 'deploy_health_unreachable') return t('deploy.variant.httpUnavailable');
+	return failureText(plan.code, plan.failedStep, plan.failedFolder);
 }
 
 export interface DeployPlanResult {

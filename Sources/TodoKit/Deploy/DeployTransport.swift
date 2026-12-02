@@ -77,6 +77,13 @@ protocol DeployTransport: Sendable {
     func upload(_ connection: DeployConnection, files: [DeployUploadFile]) async throws
     /// Removes exactly these files.
     func delete(_ connection: DeployConnection, paths: [String]) async throws
+    func healthCheck(_ url: URL, address: String) async throws -> Int
+}
+
+extension DeployTransport {
+    func healthCheck(_ url: URL, address: String) async throws -> Int {
+        try await DeployHealthCheck.status(url, address: address)
+    }
 }
 
 /// All addresses of a host name (A and AAAA), unfiltered; `DeployNetworkPolicy` judges them.

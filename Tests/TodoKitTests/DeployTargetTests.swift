@@ -492,6 +492,11 @@ final class FakeDeployTransport: DeployTransport, @unchecked Sendable {
     /// An upload that breaks off leaves this suffix behind, like an interrupted rclone transfer.
     var leftoverSuffix: String? { get { lock.withLock { _leftover } } set { lock.withLock { _leftover = newValue } } }
 
+    private var _healthResponse = 200
+    var healthResponse: Int { get { lock.withLock { _healthResponse } } set { lock.withLock { _healthResponse = newValue } } }
+
+    func healthCheck(_ url: URL, address: String) async throws -> Int { healthResponse }
+
     func linkedPaths(_ connection: DeployConnection, paths: [String]) async throws -> Set<String> {
         if let beforeLinkCheck { await beforeLinkCheck() }
         let links = self.links

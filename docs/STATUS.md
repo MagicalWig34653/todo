@@ -1,5 +1,12 @@
 # Status
 
+## Nachtrag 02.12.2026: Deploy-Reiter, Variante A, Stufe 1
+
+- PWA: Bei eingerichteten Zielen vergleicht der Projekt-Reiter beim Öffnen. Lokal, Aktion und Server stehen am Desktop nebeneinander und am Handy in derselben Zeile untereinander. Filter zeigen ihre Anzahl, Dateiauswahl öffnet den Diff darunter. Der eine Hauptknopf führt die ausgewählten Aktionen aus. Konflikte sind sichtbar und vorerst abgewählt. Überschreiben und Löschen erfordern eine sichtbare Bestätigung, Prod eine eigene Freigabe mit rotem Knopf. Die Zielverwaltung enthält Verbindung, Prüfadresse, Prüfkarte und Verlauf.
+- Backend: Neue Dateien werden übernommen. Statisch erkennbare PHP-Abhängigkeiten werden vor den Verbrauchern geschrieben und geprüft. Fehlende Voraussetzungen stoppen vor dem ersten Schreiben. Nach der Dateiüberprüfung prüft Todolino eine im Ziel hinterlegte HTTPS-Seite. HTTP 500 erscheint mit Status und Rückweg. Der Rückweg wird ebenfalls geprüft. Zwei additive Migrationen und Vertrag Deploy 1.11.0, siehe ADR 0048.
+- Red/Green: Browser-Test für die neue Datei im Reiter zuerst rot wegen fehlender Aktion. Swift-Tests `testUploadsPHPDependenciesBeforeConsumers`, `testMissingPHPDependencyStopsBeforeWriting` und `testHealthCheckFailureKeepsRollbackAvailable` zuerst rot (8 Assertions), danach grün. `scripts/deploy-variant-a-e2e.sh` prüft die vier Fälle mit isoliertem SFTP, laufendem PHP und einer lokalen GitHub-Testinstanz. Chromium, Firefox und WebKit prüfen außerdem die Auswahl, die Prod-Freigabe, Holen und die sechs Größen-/Farbschema-Kombinationen.
+- Bedienvorgaben aus dem Konzept bis zur Entscheidung: „übertragen“, eigene Prod-Freigabe, Prüfkarte beim Holen voreingestellt. Der Testlauf berührt ausschließlich Wegwerf-Ziele. Einzelne Diff-Blöcke und CSS-Regeln sind spätere Schritte. Die Umsetzung folgt Linos Festlegung auf die PWA.
+
 ## Nachtrag 02.12.2026: Server-Änderungen per Branch ins Repo holen (Karte `D784060E`, Erwartung f-1076e761; nur PWA + Handbuch, kein Deploy)
 
 - Vorgefunden: `POST /v1/deploy-targets/{id}/pull-request` und MCP `open_server_changes_pr` (ADR 0042) legen schon Branch `server/*` und PR an; der Dialog „Sync“ hatte „holen“, der Deploy-Reiter (`E3A96243`) war nur Ansicht. Kein neuer Backend-Weg nötig.

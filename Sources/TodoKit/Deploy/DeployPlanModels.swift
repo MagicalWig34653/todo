@@ -87,6 +87,7 @@ struct DeployPlanData: Codable, Sendable {
     var written: [String] = []
     /// Card A6B8A6E0: the step a failed run stopped at (`login`, `read`, `backup`, `write`, `verify`) and, for a refused write, the
     /// folder (`""` = base path).
+    var healthStatus: Int? = nil
     var failedStep: String? = nil
     var failedFolder: String? = nil
     /// The repository state the server read from GitHub; `nil` when the caller sent the files (and for ways back).

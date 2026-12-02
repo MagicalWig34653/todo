@@ -60,6 +60,88 @@ extension DeployTargetTests {
         return t
     }
 
+    func testUploadsPHPDependenciesBeforeConsumers() async throws {
+        try await fixture { f in
+            let t = try await target(f)
+            let made = try await plan(f, t, [
+                Self.upload("index.php", "<?php require_once __DIR__ . '/z/helper.php';"),
+                Self.upload("z/helper.php", "<?php require_once dirname(__FILE__) . '/tail.php';"),
+                Self.upload("z/tail.php", "<?php function ready() { return true; }")
+            ])
+            let done = try await requestAndApprove(f, made)
+            XCTAssertEqual(done["state"] as? String, "succeeded", "\(done)")
+            XCTAssertEqual(f.transport.writes, [["z/tail.php"], ["z/helper.php"], ["index.php"]])
+        }
+    }
+
+    func testStaticPHPCheckIgnoresDynamicExpressionsAndText() {
+        let contents = """
+        <?php
+        // require __DIR__ . '/comment.php';
+        $example = "require __DIR__ . '/string.php'";
+        require dirname('unresolved') . '/dynamic.php';
+        $renderer->require('method.php');
+        REQUIRE_ONCE (dirname(__FILE__) . '/../common/real.php');
+        """
+        let file = DeployUploadFile(path: "pages/index.php", data: Data(contents.utf8))
+        XCTAssertEqual(DeployPHPDependencies.requiredPaths(in: file), [["common/real.php"]])
+    }
+
+    func testMissingPHPDependencyStopsBeforeWriting() async throws {
+        try await fixture { f in
+            let t = try await target(f)
+            let old = "<?php echo 'old';"
+            f.transport.files = ["index.php": Data(old.utf8)]
+            let made = try await plan(f, t, [
+                Self.upload("index.php", "<?php require_once __DIR__ . '/includes/missing.php';"),
+                Self.upload("notes.txt", "a different file")
+            ])
+            let done = try await requestAndApprove(f, made, override: true)
+            XCTAssertEqual(done["state"] as? String, "failed", "\(done)")
+            XCTAssertEqual(done["code"] as? String, "deploy_dependency_missing")
+            XCTAssertEqual(done["failedFolder"] as? String, "includes")
+            XCTAssertEqual(done["canRollback"] as? Bool, false)
+            XCTAssertEqual(f.transport.writes, [])
+            XCTAssertEqual(text(f), ["index.php": old])
+        }
+    }
+
+    func testHealthCheckFailureKeepsRollbackAvailable() async throws {
+        try await fixture { f in
+            let t = try await baseline(f, ["index.php": "<?php echo 'ok';"])
+            let settings = try await call(f, .PATCH, "/v1/deploy-targets/\(t)", ["healthURL": "https://test.example.com/index.php"])
+            XCTAssertEqual(settings.body["healthURL"] as? String, "https://test.example.com/index.php")
+            f.transport.healthResponse = 500
+            let made = try await plan(f, t, [Self.upload("index.php", "<?php http_response_code(500);")])
+            let done = try await requestAndApprove(f, made)
+            XCTAssertEqual(done["state"] as? String, "failed", "\(done)")
+            XCTAssertEqual(done["code"] as? String, "deploy_health_status")
+            XCTAssertEqual(done["healthStatus"] as? Int, 500)
+            XCTAssertEqual(done["written"] as? [String], ["index.php"])
+            XCTAssertEqual(done["canRollback"] as? Bool, true)
+
+            f.transport.healthResponse = 200
+            let rollback = try await call(f, .POST, "/v1/deploy-plans/\(id(done))/rollback", [:])
+            let recovery = try XCTUnwrap(rollback.body["plan"] as? Obj)
+            let restored = try await requestAndApprove(f, recovery)
+            XCTAssertEqual(restored["state"] as? String, "succeeded", "\(restored)")
+            XCTAssertEqual(restored["healthStatus"] as? Int, 200)
+            XCTAssertEqual(text(f), ["index.php": "<?php echo 'ok';"])
+        }
+    }
+
+    func testHealthURLAcceptsOnlyAnUncredentialedHTTPSAddress() async throws {
+        try await fixture { f in
+            let t = try await target(f)
+            for url in ["file:///etc/hosts", "http://example.org/", "https://user:pass@example.org/",
+                        "https://example.org/?token=dev", "https://example.org/#test", "https://0x7f000001/"] {
+                let rejected = try await call(f, .PATCH, "/v1/deploy-targets/\(t)", ["healthURL": url])
+                XCTAssertEqual(rejected.status, .badRequest, rejected.text)
+                XCTAssertEqual(rejected.body["reason"] as? String, "deploy_health_url_invalid")
+            }
+        }
+    }
+
     func testPlanNamesMissingContentThenListsUploadsAndLocksOnUnknownServerState() async throws {
         try await fixture { f in
             let t = try await target(f)

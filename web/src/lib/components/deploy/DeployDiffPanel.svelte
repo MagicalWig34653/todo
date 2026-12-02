@@ -1,20 +1,20 @@
 <script lang="ts">
 	import { api } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
-	import { deployErrorText, eolLabel, sideBySide, type DeployDiffResult } from '#lib/deploy.js';
+	import { deployErrorText, sideBySide, type DeployDiffResult } from '#lib/deploy.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 
 	/**
-	 * One file of the sync view side by side (card EABB035C): repo state left, server right, line endings named, the number of
-	 * differences and a jump to the next one. Read only.
+	 * A read-only diff with the effect on the server. Desktop shows both sides and mobile uses a single column.
 	 */
 	let {
 		targetID,
 		serverPath,
 		repository,
 		commit,
+		serverLabel = '',
 		onclose
-	}: { targetID: string; serverPath: string; repository: string; commit?: string; onclose: () => void } = $props();
+	}: { targetID: string; serverPath: string; repository: string; commit?: string; serverLabel?: string; onclose: () => void } = $props();
 
 	let result = $state<DeployDiffResult | null>(null);
 	let error = $state('');
@@ -48,11 +48,12 @@
 	function next() {
 		if (!diff || diff.blocks === 0) return;
 		current = (current + 1) % diff.blocks;
-		body?.querySelector(`[data-block="${current}"]`)?.scrollIntoView({ block: 'center' });
+		Array.from(body?.querySelectorAll(`[data-block="${current}"]`) ?? [])
+			.find((row) => row.getClientRects().length > 0)?.scrollIntoView({ block: 'center' });
 	}
 
-	const left = { same: '', changed: 'bg-warning-soft', removed: 'bg-destructive/10', added: 'bg-muted/60' };
-	const right = { same: '', changed: 'bg-warning-soft', removed: 'bg-muted/60', added: 'bg-success-soft' };
+	const serverEffect = { same: '', changed: 'bg-destructive/10', removed: 'bg-muted/60', added: 'bg-destructive/10' };
+	const localEffect = { same: '', changed: 'bg-success-soft', removed: 'bg-success-soft', added: 'bg-muted/60' };
 </script>
 
 <section class="flex min-w-0 flex-col gap-2 rounded-xl border p-3" data-testid="deploy-diff" aria-labelledby="deploy-diff-h" bind:this={panel}>
@@ -75,29 +76,46 @@
 	{:else}
 		<p class="text-muted-foreground flex flex-wrap gap-x-4 text-xs" data-tabular>
 			{#if diff}<span class="font-semibold" data-testid="deploy-diff-count">{t('deploy.sync.diff.count', { n: diff.blocks })}</span>{/if}
-			<span data-testid="deploy-diff-eol">{t('deploy.sync.diff.eol', { repo: eolLabel(result.repoEol) || t('deploy.sync.diff.missing'), server: eolLabel(result.serverEol) || t('deploy.sync.diff.missing') })}</span>
+			<span>{t('deploy.variant.diffLegend')}</span>
 		</p>
 		{#if !diff}
 			<p class="text-muted-foreground text-sm">{t('deploy.sync.diff.tooLarge')}</p>
 		{:else}
 			<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 			<div class="bg-background max-h-96 overflow-auto rounded-lg border" bind:this={body} tabindex="0" role="region" aria-label={t('deploy.sync.diff.title', { name: serverPath })}>
-				<table class="w-full min-w-[36rem] table-fixed border-collapse font-mono text-xs">
+				<table class="hidden w-full table-fixed border-collapse font-mono text-xs sm:table">
 					<colgroup><col class="w-10" /><col /><col class="w-10" /><col /></colgroup>
 					<thead class="bg-muted sticky top-0 text-left font-sans">
-						<tr><th class="px-2 py-1" colspan="2" scope="colgroup">{t('deploy.sync.left')}</th><th class="border-l px-2 py-1" colspan="2" scope="colgroup">{t('deploy.sync.right')}</th></tr>
+						<tr><th class="px-2 py-1" colspan="2" scope="colgroup">{t('deploy.variant.diffLocal')}</th><th class="border-l px-2 py-1" colspan="2" scope="colgroup">{t('deploy.variant.server', { target: serverLabel })}</th></tr>
 					</thead>
 					<tbody>
 						{#each diff.rows as row, i (i)}
 							<tr data-testid="deploy-diff-row" data-kind={row.kind} data-block={row.block >= 0 && diff.rows[i - 1]?.block !== row.block ? row.block : undefined} class={row.block >= 0 && row.block === current ? 'outline-ring outline-1' : ''}>
-								<td class={['text-muted-foreground px-2 text-right align-top select-none', left[row.kind]]}>{row.left?.n ?? ''}</td>
-								<td class={['px-1 align-top break-all whitespace-pre-wrap', left[row.kind]]}>{row.left?.text ?? ''}</td>
-								<td class={['text-muted-foreground border-l px-2 text-right align-top select-none', right[row.kind]]}>{row.right?.n ?? ''}</td>
-								<td class={['px-1 align-top break-all whitespace-pre-wrap', right[row.kind]]}>{row.right?.text ?? ''}</td>
+								<td class={['text-muted-foreground px-2 text-right align-top select-none', localEffect[row.kind]]}>{row.left?.n ?? ''}</td>
+								<td class={['px-1 align-top break-all whitespace-pre-wrap', localEffect[row.kind]]}>{row.left?.text ?? ''}</td>
+								<td class={['text-muted-foreground border-l px-2 text-right align-top select-none', serverEffect[row.kind]]}>{row.right?.n ?? ''}</td>
+								<td class={['px-1 align-top break-all whitespace-pre-wrap', serverEffect[row.kind]]}>{row.right?.text ?? ''}</td>
 							</tr>
 						{/each}
 					</tbody>
 				</table>
+				<div class="font-mono text-xs sm:hidden">
+					{#each diff.rows as row, i (i)}
+						<div data-block={row.block >= 0 && diff.rows[i - 1]?.block !== row.block ? row.block : undefined}
+							class={row.block >= 0 && row.block === current ? 'outline-ring outline-1' : ''}>
+							{#if row.right && row.kind !== 'same'}
+								<p class="bg-destructive/10 px-2 py-0.5 whitespace-pre-wrap [overflow-wrap:anywhere]">
+									<span aria-label={t('deploy.variant.diffRemoved')}>− </span>{row.right.text}
+								</p>
+							{/if}
+							{#if row.left}
+								<p class={['px-2 py-0.5 whitespace-pre-wrap [overflow-wrap:anywhere]', row.kind !== 'same' && 'bg-success-soft']}>
+									{#if row.kind !== 'same'}<span aria-label={t('deploy.variant.diffAdded')}>+ </span>{:else}<span aria-hidden="true">  </span>{/if}{row.left.text}
+								</p>
+							{/if}
+						</div>
+					{/each}
+				</div>
 			</div>
 		{/if}
 	{/if}

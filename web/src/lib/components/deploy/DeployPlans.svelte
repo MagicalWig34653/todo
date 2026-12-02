@@ -2,7 +2,7 @@
 	import { untrack } from 'svelte';
 	import { api } from '#lib/api.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
-	import { approveLabel, blockerText, canApprove, deployErrorText, endpointLabel, isFirstUploadLock, failureText, hasOpenRollback, isDecidable, isOpenPlan, isWritable, planSource, prodConfirmLabel, sortPlans, stageLabel, type DeployPlan, type DeployTarget } from '#lib/deploy.js';
+	import { approveLabel, blockerText, canApprove, deployErrorText, endpointLabel, isFirstUploadLock, transferFailureText, hasOpenRollback, isDecidable, isOpenPlan, isWritable, planSource, prodConfirmLabel, sortPlans, stageLabel, type DeployPlan, type DeployTarget } from '#lib/deploy.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
@@ -105,10 +105,13 @@
 						<Badge variant={stateVariant(plan.state)} data-testid="deploy-plan-state">{t(`deploy.plans.state.${plan.state}` as MessageKey)}</Badge>
 						<span class="text-muted-foreground text-xs">{when(plan.createdAt)}</span>
 					</div>
-					<p class="text-muted-foreground text-xs [overflow-wrap:anywhere]">
-						{plan.requestedBy ? t('deploy.plans.requestedBy', { name: plan.requestedBy }) : t('deploy.plans.createdBy', { name: plan.createdBy ?? '?' })}
-						{#if plan.decidedBy} · {t('deploy.plans.decidedBy', { name: plan.decidedBy })}{/if}
-					</p>
+					{#if plan.requestedBy || plan.createdBy || plan.decidedBy}
+						<p class="text-muted-foreground text-xs [overflow-wrap:anywhere]">
+							{#if plan.requestedBy}{t('deploy.plans.requestedBy', { name: plan.requestedBy })}
+							{:else if plan.createdBy}{t('deploy.plans.createdBy', { name: plan.createdBy })}{/if}
+							{#if plan.decidedBy}{plan.requestedBy || plan.createdBy ? ' · ' : ''}{t('deploy.plans.decidedBy', { name: plan.decidedBy })}{/if}
+						</p>
+					{/if}
 					{#if planSource(plan)}
 						{@const origin = planSource(plan)!}
 						<p class="text-muted-foreground text-xs [overflow-wrap:anywhere]" data-testid="deploy-plan-source">{origin.text}</p>
@@ -164,7 +167,7 @@
 					{#if plan.state === 'succeeded'}
 						<p class="text-success font-medium" data-testid="deploy-plan-result">{t('deploy.plans.done', { n: plan.written.length })}</p>
 					{:else if plan.state === 'failed'}
-						<p class="text-destructive font-medium [overflow-wrap:anywhere]" data-testid="deploy-plan-result">{failureText(plan.code, plan.failedStep, plan.failedFolder)}{plan.written.length > 0 ? ` ${t('deploy.plans.failedWritten', { n: plan.written.length })}` : ''}</p>
+						<p class="text-destructive font-medium [overflow-wrap:anywhere]" data-testid="deploy-plan-result">{transferFailureText(plan)}{plan.written.length > 0 && plan.failedStep !== 'health' ? ` ${t('deploy.plans.failedWritten', { n: plan.written.length })}` : ''}</p>
 					{/if}
 					{#if plan.state === 'planned' && !isDecidable(plan)}
 						<p class="text-muted-foreground text-xs" data-testid="deploy-plan-unasked">{t('deploy.plans.unasked')}</p>

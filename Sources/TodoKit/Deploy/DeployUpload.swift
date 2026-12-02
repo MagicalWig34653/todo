@@ -86,6 +86,7 @@ struct DeployPlanDTO: Content {
     let overridable: Bool
     let written: [String]
     let code: String?
+    let healthStatus: Int?
     let failedStep: String?
     let failedFolder: String?
     let canRollback: Bool
@@ -121,7 +122,8 @@ struct DeployUploadService: Sendable {
     }
     static func endpointDigest(_ t: DeployTarget) -> String { digest([t.protocolName, t.host, String(t.port), t.username, t.basePath]) }
     static func targetDigest(_ t: DeployTarget) -> String {
-        digest([endpointDigest(t), t.stage, t.rules, t.hostKeyType ?? "", t.hostKeyBase64 ?? "", t.tlsCertificate ?? ""])
+        let fields = [endpointDigest(t), t.stage, t.rules, t.hostKeyType ?? "", t.hostKeyBase64 ?? "", t.tlsCertificate ?? ""]
+        return digest(fields + (t.healthURL.map { [$0] } ?? []))
     }
 
     // MARK: Reading plans
@@ -165,7 +167,7 @@ struct DeployUploadService: Sendable {
     }
 
     /// What Todolino knows about the server from the latest finished run at this endpoint (before `run`, if given).
-    private func knowledge(_ targetID: UUID, endpoint: String, before run: Int? = nil) async throws -> [String: DeployManifestState] {
+    func knowledge(_ targetID: UUID, endpoint: String, before run: Int? = nil) async throws -> [String: DeployManifestState] {
         var query = DeployPlan.query(on: db).filter(\.$targetID == targetID).filter(\.$runNumber > 0).filter(\.$manifest != nil)
         if let run { query = query.filter(\.$runNumber < run) }
         for p in try await query.sort(\.$runNumber, .descending).limit(20).all() {
@@ -200,7 +202,7 @@ struct DeployUploadService: Sendable {
                 DeployBlockerDTO(path: $0.path, serverPath: $0.serverPath, reason: $0.reason, overridable: $0.overridable, serverModified: $0.serverModified) },
             findings: Array(data.findings.prefix(DeployUploadLimits.maxListed)),
             blocked: !data.blockers.isEmpty, overridable: !data.blockers.isEmpty && data.blockers.allSatisfy(\.overridable),
-            written: data.written, code: p.code, failedStep: data.failedStep, failedFolder: data.failedFolder,
+            written: data.written, code: p.code, healthStatus: data.healthStatus, failedStep: data.failedStep, failedFolder: data.failedFolder,
             // Nothing written, nothing to take back (card A6B8A6E0).
             canRollback: p.wrote && !data.written.isEmpty && ["succeeded", "failed"].contains(p.state) && p.runNumber == latest,
             source: data.github)
@@ -677,6 +679,11 @@ struct DeployUploadService: Sendable {
                     try await store.put(old, plan: planID, role: "backup", item: index, serverPath: item.serverPath, on: db)
                 }
             }
+            let deletes = data.items.filter { $0.action == "delete" }.map(\.serverPath)
+            stage = "dependencies"
+            let available = Set(listed.map(\.path)).subtracting(deletes)
+            let waves = try DeployPHPDependencies.waves(uploads, existing: available)
+            let items = Dictionary(uniqueKeysWithValues: data.items.map { ($0.serverPath, $0) })
             // 3. From here on the run counts as writing (also if the server goes down).
             // Only while the run still holds its target: one closed as interrupted writes nothing. The plan row stays locked until
             // the commit, so closing it cannot slip in between the check and the record that this run writes.
@@ -698,8 +705,15 @@ struct DeployUploadService: Sendable {
             var failure: DeployTransportError?
             stage = "write"
             do {
-                if !uploads.isEmpty { try await app.deployTransport.upload(conn, files: uploads) }
-                let deletes = data.items.filter { $0.action == "delete" }.map(\.serverPath)
+                for (index, wave) in waves.enumerated() {
+                    try await app.deployTransport.upload(conn, files: wave)
+                    if index < waves.count - 1 {
+                        let prerequisites = wave.compactMap { items[$0.path] }
+                        guard try await verify(prerequisites, conn).count == prerequisites.count else {
+                            throw DeployTransportError(code: "deploy_verify_failed")
+                        }
+                    }
+                }
                 if !deletes.isEmpty { try await app.deployTransport.delete(conn, paths: deletes) }
             } catch let e as DeployTransportError { failure = e }
             if failure != nil { try? await removeLeftovers(of: uploads.map(\.path), conn) }
@@ -708,6 +722,14 @@ struct DeployUploadService: Sendable {
             applied = try await verify(data.items, conn)
             if let failure { throw failure }
             guard applied.count == data.items.count else { throw DeployTransportError(code: "deploy_verify_failed") }
+            if writes, let url = t.healthURL {
+                stage = "health"
+                do { data.healthStatus = try await targets.healthCheck(t, url: url) }
+                catch { throw DeployTransportError(code: "deploy_health_unreachable") }
+                guard let status = data.healthStatus, (200..<300).contains(status) else {
+                    throw DeployTransportError(code: "deploy_health_status")
+                }
+            }
         } catch is DeployRunSuperseded {
             code = "deploy_interrupted"
         } catch let e as DeployTransportError {

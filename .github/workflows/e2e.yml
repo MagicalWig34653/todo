@@ -66,6 +66,8 @@ jobs:
         run: npx playwright install --with-deps chromium firefox webkit
       - name: Run the specs (fresh database per spec and browser)
         run: scripts/e2e-ci.sh "$IMAGE"
+      - name: Deploy tab against disposable SFTP and PHP servers
+        run: E2E_IMAGE="$IMAGE" scripts/deploy-variant-a-e2e.sh
       - name: Keep traces and screenshots of failed tests
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

@@ -220,6 +220,8 @@ final class DeployTarget: Model, @unchecked Sendable {
     @OptionalField(key: "host_key_base64") var hostKeyBase64: String?
     /// FTPS: PEM of the only trusted certificate (public data); `nil` = system trust.
     @OptionalField(key: "tls_certificate") var tlsCertificate: String?
+    @OptionalField(key: "health_url") var healthURL: String?
+    @OptionalField(key: "review_card_on_fetch") var reviewCardOnFetch: Bool?
     @Field(key: "rules") var rules: String
     @Field(key: "created_by") var createdBy: UUID
     @Field(key: "created_at") var createdAt: Date
@@ -265,12 +267,32 @@ struct AddDeployTargetSavedBy: AsyncMigration {
     func revert(on db: any Database) async throws { try await db.schema(DeployTarget.schema).deleteField("saved_by").update() }
 }
 
+struct AddDeployTargetHealthURL: AsyncMigration {
+    func prepare(on db: any Database) async throws {
+        try await db.schema(DeployTarget.schema).field("health_url", .sql(unsafeRaw: "TEXT")).update()
+    }
+    func revert(on db: any Database) async throws {
+        try await db.schema(DeployTarget.schema).deleteField("health_url").update()
+    }
+}
+
+struct AddDeployTargetReviewCard: AsyncMigration {
+    func prepare(on db: any Database) async throws {
+        try await db.schema(DeployTarget.schema).field("review_card_on_fetch", .bool).update()
+    }
+    func revert(on db: any Database) async throws {
+        try await db.schema(DeployTarget.schema).deleteField("review_card_on_fetch").update()
+    }
+}
+
 func configureDeploy(_ app: Application) {
     app.migrations.add(CreateDeployTargets())
     // Uploads to deploy targets (ADR 0044/0045).
     app.migrations.add(CreateDeployPlans())
     app.migrations.add(CreateDeployBlobs())
     app.migrations.add(AddDeployTargetSavedBy())
+    app.migrations.add(AddDeployTargetHealthURL())
+    app.migrations.add(AddDeployTargetReviewCard())
     configureGitHubConnect(app)
     // GitHub App for pull requests (ADR 0042, environment or Docker secret only). A wrong configuration switches the write path
     // off and is named here without values; the server starts anyway.

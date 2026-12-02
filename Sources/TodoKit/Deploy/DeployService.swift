@@ -24,6 +24,8 @@ struct DeployTargetDTO: Content {
     let authMethod: String
     let hostKey: DeployHostKeyDTO
     let tlsCertificatePinned: Bool
+    let healthURL: String?
+    let reviewCardOnFetch: Bool
     let rules: DeployRulesDTO
     let effectiveExcludes: [String]
     let createdAt: Date
@@ -34,6 +36,8 @@ struct DeployTargetDTO: Content {
         host = t.host; port = t.port; basePath = t.basePath; username = t.username; authMethod = t.authMethod
         hostKey = DeployHostKeyDTO(confirmed: t.hostKey != nil, type: t.hostKeyType, fingerprint: t.hostKey?.fingerprint)
         tlsCertificatePinned = t.tlsCertificate != nil
+        healthURL = t.healthURL
+        reviewCardOnFetch = t.reviewCardOnFetch ?? true
         rules = DeployRulesDTO.decode(t.rules)
         effectiveExcludes = (try? rules.rules().effectiveExcludes) ?? rules.excludes
         createdAt = t.createdAt; updatedAt = t.updatedAt
@@ -84,6 +88,8 @@ struct DeployCompareFile: Content, Equatable {
     var serverModified: String? = nil
     /// `secret_name` | `blocked_path`: never uploaded, fetched, shown or deleted (card EABB035C).
     var held: String? = nil
+    /// The upload safety assessment of a differing file, before it is selected in the project tab.
+    var uploadState: String? = nil
 }
 
 extension DeployCompareFile {
@@ -139,10 +145,12 @@ struct DeployTargetRequest: Decodable {
     var privateKey: DeployChange<String> = .keep
     var privateKeyPassphrase: DeployChange<String> = .keep
     var tlsCertificate: DeployChange<String> = .keep
+    var healthURL: DeployChange<String> = .keep
+    var reviewCardOnFetch: Bool?
     var rules: DeployRulesDTO?
 
     private enum Keys: String, CodingKey {
-        case name, stage, `protocol`, host, port, basePath, username, password, privateKey, privateKeyPassphrase, tlsCertificate, rules
+        case name, stage, `protocol`, host, port, basePath, username, password, privateKey, privateKeyPassphrase, tlsCertificate, healthURL, reviewCardOnFetch, rules
     }
 
     init(from decoder: any Decoder) throws {
@@ -161,6 +169,8 @@ struct DeployTargetRequest: Decodable {
         username = try c.decodeIfPresent(String.self, forKey: .username)
         password = try change(.password); privateKey = try change(.privateKey)
         privateKeyPassphrase = try change(.privateKeyPassphrase); tlsCertificate = try change(.tlsCertificate)
+        healthURL = try change(.healthURL)
+        reviewCardOnFetch = try c.decodeIfPresent(Bool.self, forKey: .reviewCardOnFetch)
         rules = try c.decodeIfPresent(DeployRulesDTO.self, forKey: .rules)
     }
 }
@@ -252,6 +262,16 @@ struct DeployService: Sendable {
         return byName ? t.host : checked
     }
 
+    func healthCheck(_ t: DeployTarget, url value: String) async throws -> Int {
+        let url = try DeployHealthCheck.url(value, allowHTTP: app.deployAllowPrivateHosts && t.stage == "test")
+        guard let host = DeployHealthCheck.host(url) else { throw DeployTransportError(code: "deploy_health_unreachable") }
+        let saver: User? = if let id = t.savedBy { try await User.find(id, on: db) } else { nil }
+        let port = url.port ?? (url.scheme == "https" ? 443 : 80)
+        let address = try await checkHostAllowed(host, port: port, byName: false,
+                                                 savedByAdministrator: saver.map { $0.isAdmin && !$0.isLocked } ?? false)
+        return try await app.deployTransport.healthCheck(url, address: address)
+    }
+
     // MARK: Create, change, delete
 
     func create(projectID: UUID, _ r: DeployTargetRequest) async throws -> DeployTarget {
@@ -311,6 +331,15 @@ struct DeployService: Sendable {
         }
         if !protocolValue.usesTLS { certificate = nil }
 
+        var healthURL = creating ? nil : t.healthURL
+        switch r.healthURL {
+        case .keep: break
+        case .clear: healthURL = nil
+        case .set(let value):
+            healthURL = try DeployHealthCheck.url(value, allowHTTP: app.deployAllowPrivateHosts && stage == "test").absoluteString
+        }
+        if let healthURL { _ = try DeployHealthCheck.url(healthURL, allowHTTP: app.deployAllowPrivateHosts && stage == "test") }
+
         // Secrets: the new state of password / key.
         var secret = DeploySecret()
         var secretChanged = false
@@ -342,6 +371,8 @@ struct DeployService: Sendable {
             t.hostKeyType = nil; t.hostKeyBase64 = nil
         }
         t.name = name; t.stage = stage; t.protocolName = proto; t.host = host; t.port = port; t.basePath = basePath
+        t.healthURL = healthURL
+        if let value = r.reviewCardOnFetch { t.reviewCardOnFetch = value }
         t.username = username; t.tlsCertificate = certificate; t.rules = try rulesDTO.encoded()
         t.savedBy = try user.requireID()
     }
@@ -436,7 +467,9 @@ struct DeployService: Sendable {
             let source = manifest == nil ? try await githubSource(t, repository: request.repository, ref: request.ref) : nil
             let conn = try connection(t, address: try await connectAddress(t))
             let listed = try await app.deployTransport.list(conn)
-            var result = try await Self.compare(repo: manifest ?? source?.files ?? [:], server: listed, rules: rules) { paths in
+            let last = try await DeployUploadService(app: app, user: user).knowledge(id, endpoint: DeployUploadService.endpointDigest(t))
+            var result = try await Self.compare(repo: manifest ?? source?.files ?? [:], server: listed, rules: rules,
+                                               last: last, since: source?.committedAt) { paths in
                 try await app.deployTransport.read(conn, paths: paths)
             }
             result.source = source?.info
@@ -471,29 +504,30 @@ struct DeployService: Sendable {
     /// Pure compare: repo manifest against the server listing, after rules and mappings. Reads only files whose status
     /// depends on the content (equal size, or a server file that may only differ in line endings).
     static func compare(repo: [String: DeployManifestEntry], server listed: [DeployRemoteFile], rules: DeployRules,
+                        last: [String: DeployManifestState] = [:], since: Date? = nil,
                         read: ([String]) async throws -> [String: Data]) async throws -> DeployCompareResult {
         var wanted: [String: (repoPath: String, entry: DeployManifestEntry)] = [:]   // server path -> repo file
         for (path, entry) in repo where !rules.isExcluded(path) {
             // Overlapping mappings: only the repo file the server path maps back to counts (deterministic, ADR 0039).
             if let s = rules.serverPath(forRepo: path), rules.repoPath(forServer: s) == path { wanted[s] = (path, entry) }
         }
-        var onServer: [String: Int] = [:], modified: [String: String] = [:]
+        var onServer: [String: Int] = [:], modified: [String: Date] = [:]
         let iso = ISO8601DateFormatter()
         for f in listed where DeployPath.isSafeRelative(f.path, allowEmpty: false) {
             onServer[f.path] = f.size
-            if let date = f.modified { modified[f.path] = iso.string(from: date) }
+            if let date = f.modified { modified[f.path] = date }
         }
 
         var files: [DeployCompareFile] = []
         var toRead = Set<String>()
         var readBudget = DeployLimits.maxReadTotal
         var unverified = Set<String>()
-        for (serverPath, (_, entry)) in wanted {
+        for (serverPath, (_, entry)) in wanted.sorted(by: { $0.key < $1.key }) {
             guard let size = onServer[serverPath] else { continue }
             // A file read from GitHub may be stored with CRLF: then the server copy can also be the smaller one.
             let mayBeEqual = size == entry.size || (size <= DeployLimits.textCompareBytes && size <= entry.size * 2 + 2
                 && (size > entry.size || (entry.gitBlob != nil && entry.size <= size * 2 + 2)))
-            guard mayBeEqual else { continue }
+            guard mayBeEqual || last[serverPath] != nil else { continue }
             if size > DeployLimits.maxReadFile || size > readBudget { unverified.insert(serverPath); continue }
             readBudget -= size
             toRead.insert(serverPath)
@@ -505,7 +539,8 @@ struct DeployService: Sendable {
             guard let size = onServer[serverPath] else {
                 summary.new += 1
                 files.append(DeployCompareFile(path: repoPath, serverPath: serverPath, status: "new", repoSize: entry.size, serverSize: nil,
-                                               held: DeployCompareFile.heldReason(repo: repoPath, server: serverPath)))
+                                               held: DeployCompareFile.heldReason(repo: repoPath, server: serverPath),
+                                               uploadState: last[serverPath] == nil ? "new" : "conflict"))
                 continue
             }
             var status = "changed"
@@ -521,8 +556,22 @@ struct DeployService: Sendable {
             case "unverified": summary.unverified += 1
             default: summary.changed += 1
             }
+            let uploadState: String?
+            switch status {
+            case "same": uploadState = nil
+            case "unverified": uploadState = "unverified"
+            default:
+                if let known = last[serverPath] {
+                    uploadState = contents[serverPath].map(sha256) == known.sha256 ? "changed" : "conflict"
+                } else if let date = modified[serverPath], let since, date <= since {
+                    uploadState = "older"
+                } else {
+                    uploadState = "conflict"
+                }
+            }
             files.append(DeployCompareFile(path: repoPath, serverPath: serverPath, status: status, repoSize: entry.size, serverSize: size,
-                                           serverModified: modified[serverPath], held: DeployCompareFile.heldReason(repo: repoPath, server: serverPath)))
+                                           serverModified: modified[serverPath].map(iso.string(from:)),
+                                           held: DeployCompareFile.heldReason(repo: repoPath, server: serverPath), uploadState: uploadState))
         }
         for (serverPath, size) in onServer where wanted[serverPath] == nil {
             // Only files the target would manage: inside a mapping, not excluded, and mapping back to the same server path.
@@ -530,7 +579,7 @@ struct DeployService: Sendable {
                   rules.serverPath(forRepo: repoPath) == serverPath, repo[repoPath] == nil else { continue }
             summary.serverOnly += 1
             files.append(DeployCompareFile(path: repoPath, serverPath: serverPath, status: "serverOnly", repoSize: nil, serverSize: size,
-                                           serverModified: modified[serverPath], held: DeployCompareFile.heldReason(repo: repoPath, server: serverPath)))
+                                           serverModified: modified[serverPath].map(iso.string(from:)), held: DeployCompareFile.heldReason(repo: repoPath, server: serverPath)))
         }
         files.sort { $0.path < $1.path }
         return DeployCompareResult(ok: true, code: nil, summary: summary, files: files)

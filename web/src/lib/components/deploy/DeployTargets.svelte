@@ -18,7 +18,6 @@
 		protocolLabel,
 		stageLabel,
 		isWritable,
-		uploadLabel,
 		writeBody,
 		type DeployForm,
 		type DeployPhpStormResult,
@@ -33,7 +32,6 @@
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import DeployPhpStorm from './DeployPhpStorm.svelte';
 	import DeployPlans from './DeployPlans.svelte';
-	import DeploySync from './DeploySync.svelte';
 	import GitHubRepositories from './GitHubRepositories.svelte';
 	import Server from '@lucide/svelte/icons/server';
 	import ShieldAlert from '@lucide/svelte/icons/shield-alert';
@@ -95,7 +93,6 @@
 		form = target ? formOf(target) : emptyForm();
 		formError = '';
 		message = '';
-		closeView();
 		await tick();
 		formEl?.querySelector<HTMLInputElement>('input')?.focus();
 	}
@@ -190,21 +187,6 @@
 		}
 	}
 
-	// ---- sync view ----------------------------------------------------------------------------------------------------
-	let viewing = $state<DeployTarget | null>(null);
-	/** "Auf Test hochladen": the view compares and plans the upload right away. */
-	let uploadNow = $state(false);
-	function openView(target: DeployTarget, upload = false) {
-		closeForm();
-		deleting = null;
-		message = '';
-		uploadNow = upload;
-		viewing = target;
-	}
-	function closeView() {
-		viewing = null;
-	}
-
 	// ---- upload plans -------------------------------------------------------------------------------------------------
 	let uploading = $state<DeployTarget | null>(null);
 	function openPlans(target: DeployTarget) {
@@ -219,9 +201,7 @@
 </script>
 
 <div class="flex min-w-0 flex-col gap-4" data-testid="deploy-targets">
-	{#if viewing}
-		<DeploySync target={viewing} {canManage} upload={uploadNow} onback={closeView} onplanned={() => { const target = viewing; viewing = null; if (target) openPlans(target); }} />
-	{:else if uploading}
+	{#if uploading}
 		<DeployPlans target={uploading} {canManage} onback={() => (uploading = null)} />
 	{:else if status === 'loading'}
 		<p class="text-muted-foreground min-h-16 text-sm" role="status">{t('deploy.loading')}</p>
@@ -272,6 +252,14 @@
 					<label class="text-sm font-medium" for={fid('user')}>{t('deploy.form.username')}</label>
 					<Input id={fid('user')} autocomplete="off" autocapitalize="none" spellcheck={false} bind:value={form.username} />
 				</div>
+				<div class="flex flex-col gap-1.5 sm:col-span-2">
+					<label class="text-sm font-medium" for={fid('health')}>{t('deploy.form.healthURL')}</label>
+					<Input id={fid('health')} type="url" autocomplete="off" maxlength={1024} aria-describedby={fid('health-h')} bind:value={form.healthURL} />
+					<p class="text-muted-foreground text-xs" id={fid('health-h')}>{t('deploy.form.healthURLHint')}</p>
+				</div>
+				<label class="flex items-center gap-2 text-sm sm:col-span-2">
+					<Checkbox bind:checked={form.reviewCardOnFetch} />{t('deploy.form.reviewCardOnFetch')}
+				</label>
 				{#if form.protocol === 'sftp'}
 					<div class="flex min-w-0 flex-col gap-1">
 						<label class="text-sm font-medium" for={fid('auth')}>{t('deploy.form.auth')}</label>
@@ -394,13 +382,8 @@
 							<p class="text-warning text-xs font-medium" data-testid="deploy-prod-plain">{t('deploy.prod.plain')}</p>
 						{/if}
 						<div class="flex flex-wrap gap-1.5" role="group" aria-label={t('deploy.actions', { name: target.name })}>
-							<!-- Production runs only after the person's confirmation in the plan (ADR 0045). -->
-							{#if canManage && uploadLabel(target)}
-								<Button size="sm" data-testid="deploy-upload" onclick={() => openView(target, true)}>{uploadLabel(target)}</Button>
-							{/if}
 							{#if canRun}
 								<Button size="sm" variant="outline" class="aria-disabled:opacity-60" aria-disabled={testing === target.id} data-testid="deploy-test" onclick={() => void test(target)}>{testing === target.id ? t('deploy.testing') : t('deploy.test')}</Button>
-								<Button size="sm" variant="outline" data-testid="deploy-sync" onclick={() => openView(target)}>{t('deploy.sync')}</Button>
 								<Button size="sm" variant="outline" data-testid="deploy-plans-open" onclick={() => openPlans(target)}>{t('deploy.plans.open')}</Button>
 							{/if}
 							{#if canManage}
@@ -449,5 +432,5 @@
 		{/if}
 		<GitHubRepositories {project} />
 	{/if}
-	<p role="status" aria-live="polite" class="text-success text-sm font-medium empty:hidden" data-testid="deploy-status">{viewing || uploading || editing ? '' : message}</p>
+	<p role="status" aria-live="polite" class="text-success text-sm font-medium empty:hidden" data-testid="deploy-status">{uploading || editing ? '' : message}</p>
 </div>

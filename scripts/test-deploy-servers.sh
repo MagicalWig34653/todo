@@ -16,8 +16,13 @@ FTP=todo-deploy-test-ftp
 DIR="$(mktemp -d "${TMPDIR:-/tmp}/todo-deploy-test.XXXXXX")"
 SWIFT="${SWIFT:-swift}"  # may be a command with arguments, e.g. "sparsam swift"
 
+sftp_id=
+ftp_id=
 cleanup() {
-  if [ "${KEEP:-0}" != 1 ]; then docker rm -f "$SFTP" "$FTP" >/dev/null 2>&1 || true; fi
+  if [ "${KEEP:-0}" != 1 ]; then
+    if [ -n "$sftp_id" ]; then docker rm -f "$sftp_id" >/dev/null 2>&1 || true; fi
+    if [ -n "$ftp_id" ]; then docker rm -f "$ftp_id" >/dev/null 2>&1 || true; fi
+  fi
   rm -rf "$DIR"
 }
 trap cleanup EXIT
@@ -27,15 +32,14 @@ command -v ssh-keyscan >/dev/null || { echo "ssh-keyscan fehlt (openssh-client)"
 # The data connection of plain FTP must not follow the address the server names (SSRF past the address check, ADR 0039).
 python3 -I scripts/deploy-test-servers/ftp_pasv_check.py
 
-docker rm -f "$SFTP" "$FTP" >/dev/null 2>&1 || true
 docker build -q -t todo-deploy-pureftpd:test scripts/deploy-test-servers/pure-ftpd >/dev/null
 # Second login "lesen" (card A6B8A6E0): reads the same site but may not write anywhere in it (like the WH26 test target).
-docker run -d --name "$SFTP" -p "127.0.0.1:$SFTP_PORT:22" atmoz/sftp:alpine "deploy:sftp-Geheim-41d9:1001::site" \
-  "lesen:lesen-Geheim-5c27:1002::site" >/dev/null
+sftp_id="$(docker run -d --name "$SFTP" -p "127.0.0.1:$SFTP_PORT:22" atmoz/sftp:alpine "deploy:sftp-Geheim-41d9:1001::site" \
+  "lesen:lesen-Geheim-5c27:1002::site")"
 PASV_END=$((PASV + 9))
-docker run -d --name "$FTP" --cap-add SYS_NICE --cap-add DAC_READ_SEARCH --cap-add SYS_RESOURCE \
+ftp_id="$(docker run -d --name "$FTP" --cap-add SYS_NICE --cap-add DAC_READ_SEARCH --cap-add SYS_RESOURCE \
   -p "127.0.0.1:$FTP_PORT:21" -p "127.0.0.1:$PASV-$PASV_END:30000-30009" \
-  -e FTP_USER=deploy -e FTP_PASS=ftp-Geheim-83c2 -e TLS_MODE=1 todo-deploy-pureftpd:test >/dev/null
+  -e FTP_USER=deploy -e FTP_PASS=ftp-Geheim-83c2 -e TLS_MODE=1 todo-deploy-pureftpd:test)"
 [ "$PASV" = 30000 ] || { echo "Passive Ports müssen 30000-30009 sein (pure-ftpd meldet diese Ports)" >&2; exit 2; }
 
 # Same site on both servers: index.php and css/app.css (CRLF) equal to the manifest, about.php changed, designer.html only on the server,
@@ -49,9 +53,23 @@ docker exec "$SFTP" sh -c "$fill; ln -sf ../outside.txt \$S/link.txt; ln -sf /et
 for _ in $(seq 1 30); do docker exec "$SFTP" test -d /home/lesen/site 2>/dev/null && break; sleep 1; done
 docker exec "$SFTP" sh -c 'cp -a /home/deploy/site/. /home/lesen/site/ && rm -f /home/lesen/site/link.txt /home/lesen/site/etclink &&
   chown -R root:root /home/lesen/site && chmod -R a+rX,go-w /home/lesen/site'
-# OpenSSH 10 penalises a source address after failed logins (PerSourcePenalties); the tests fail logins on purpose.
-docker exec "$SFTP" sh -c 'echo "PerSourcePenalties no" >> /etc/ssh/sshd_config && kill -HUP 1'
-sleep 1
+wait_for_sftp() {
+  for _ in $(seq 1 30); do
+    if ssh-keyscan -T 2 -p "$SFTP_PORT" 127.0.0.1 2>/dev/null | grep -q ssh-; then return; fi
+    sleep 1
+  done
+  docker logs "$SFTP" >&2
+  return 2
+}
+
+# The entry point creates host keys before starting sshd; only reload a running daemon.
+wait_for_sftp
+# New OpenSSH versions can penalise a source address after the deliberate failed logins in the tests.
+# Test images with older sshd versions must keep their original configuration.
+if docker exec "$SFTP" sh -c 'sshd -T 2>/dev/null | grep -q "^persourcepenalties "'; then
+  docker exec "$SFTP" sh -ec 'echo "PerSourcePenalties no" >> /etc/ssh/sshd_config; sshd -t; kill -HUP 1'
+  wait_for_sftp
+fi
 for _ in $(seq 1 30); do docker exec "$FTP" test -f /etc/pure-ftpd/pureftpd.pdb 2>/dev/null && break; sleep 1; done
 # Pull cage over FTP (ADR 0041): symlinks out of the base path "links"; FTP lists them like files and the server follows them.
 links='L=/home/deploy/links; mkdir -p $L/sub /home/deploy/elsewhere; printf "plain\n" > $L/plain.txt; printf "deep\n" > "$L/sub/deep file #1.txt";
@@ -61,7 +79,7 @@ links='L=/home/deploy/links; mkdir -p $L/sub /home/deploy/elsewhere; printf "pla
 docker exec "$FTP" sh -c "$fill; $links; mkdir -p /home/deploy/prod-upload; chown -R -h ftpuser:ftpgroup /home/deploy"
 docker exec "$FTP" cat /etc/ssl/private/pure-ftpd.pem | openssl x509 > "$DIR/ftp-cert.pem"
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost -keyout "$DIR/other.key" -out "$DIR/other-cert.pem" 2>/dev/null
-for _ in $(seq 1 30); do ssh-keyscan -T 2 -p "$SFTP_PORT" 127.0.0.1 2>/dev/null | grep -q ssh- && break; sleep 1; done
+
 
 export TODO_TEST_DEPLOY_SERVERS=1 TODO_TEST_DEPLOY_DIR="$DIR" TODO_TEST_DEPLOY_SFTP_PORT="$SFTP_PORT" TODO_TEST_DEPLOY_FTP_PORT="$FTP_PORT"
 if [ "${1:-}" = --exec ]; then shift; "$@"; else
