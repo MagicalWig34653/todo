@@ -82,6 +82,8 @@ info:
     mit der effektiven Rolle der angemeldeten Person. Die Auswahl bleibt an die aktuellen Projektrechte gebunden.
     1.27.0 (Karte 2E48429F, additiv, Handbuch 1.65.0, contracts/seats.yaml 1.0.0): neue Werkzeuge report_seats (tasks:write) und get_seats
     (tasks:read); ein Schnappschuss der Arbeitsplätze je Konto, ohne Projektbezug. Keine neuen Scopes.
+    Handbuch 1.66.0 (Karte D784060E, ohne Vertragsänderung): beschreibt die Prüfkarte „Server-Änderungen prüfen: <Ziel>“, die die PWA
+    nach „In Branch holen“ (open_server_changes_pr) über POST /v1/tasks anlegt. Keine neuen Werkzeuge, Parameter oder Scopes.
 servers:
   - url: http://localhost:28080
 paths:

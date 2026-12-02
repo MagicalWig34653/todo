@@ -37,6 +37,10 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
 	import { Select } from '#lib/components/ui/select/index.js';
+	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
+	import { branchPullable, branchSelection, fetchToBranch, type BranchOutcome } from '#lib/deployBranch.js';
+	import { buildPath } from '#lib/routing.js';
+	import { openTaskRoute } from '#lib/navigate.js';
 	import DeployDiffPanel from './DeployDiffPanel.svelte';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
@@ -59,9 +63,20 @@
 		upload = false,
 		embedded = false,
 		autoCompare = false,
+		branch: branchMode = false,
 		onback,
 		onplanned
-	}: { target: DeployTarget; canManage?: boolean; upload?: boolean; embedded?: boolean; autoCompare?: boolean; onback: () => void; onplanned: () => void } = $props();
+	}: {
+		target: DeployTarget;
+		canManage?: boolean;
+		upload?: boolean;
+		embedded?: boolean;
+		autoCompare?: boolean;
+		/** The tab's "In Branch holen" (card D784060E): pick files, open a branch and pull request, optionally a review card. */
+		branch?: boolean;
+		onback: () => void;
+		onplanned: () => void;
+	} = $props();
 
 	let phase = $state<'loading' | 'ready' | 'comparing'>('loading');
 	let info = $state<DeployGitHubInfo | null>(null);
@@ -79,6 +94,13 @@
 	let syncError = $state('');
 	let notice = $state('');
 	let pr = $state<DeployPullRequestResult | null>(null);
+	// "In Branch holen": picked server paths, the card switch (on unless the person says no), the running call and its outcome.
+	let picked = $state<Record<string, boolean>>({});
+	let reviewCard = $state(true);
+	let fetching = $state(false);
+	let outcome = $state<BranchOutcome | null>(null);
+	let fetchedCount = $state(0);
+	let fetchError = $state('');
 	/** "Auf Test hochladen" plans once, right after the first compare. */
 	let autoPlan = untrack(() => upload);
 	/** Only the answer to the latest question for branches counts (the repository may be switched meanwhile). */
@@ -90,6 +112,7 @@
 	const selection = $derived(syncSelection(view?.files ?? [], chosen));
 	const selected = $derived(selection.only.length + selection.deletes.length + selection.fetch.length);
 	const counts = $derived(view ? summaryOf(view) : null);
+	const pickedPaths = $derived(branchSelection(view?.files ?? [], picked));
 	const repositories = $derived(info?.repositories ?? []);
 	const ready = $derived(info?.ok === true && info.repository === repository);
 
@@ -127,6 +150,9 @@
 		syncError = '';
 		notice = '';
 		pr = null;
+		picked = {};
+		outcome = null;
+		fetchError = '';
 		phase = 'comparing';
 		try {
 			const r = await api.compareDeployTarget(target.id, compareChoice(repository, branch, typed));
@@ -182,6 +208,38 @@
 		} finally {
 			syncing = false;
 		}
+	}
+
+	/** "In Branch holen": a pull request for the picked files, then (switch on) the review card. Nothing on the server changes. */
+	async function toBranch() {
+		if (fetching || pickedPaths.length === 0) return;
+		fetching = true;
+		fetchError = '';
+		outcome = null;
+		const paths = pickedPaths;
+		try {
+			const r = await fetchToBranch(api, { target, repository, paths, reviewCard });
+			if (!r.ok) {
+				fetchError = deployErrorText(r.code ?? 'deploy_failed');
+				return;
+			}
+			outcome = r;
+			fetchedCount = paths.length;
+			// Done: these files are not fetched a second time by the next click.
+			picked = {};
+		} catch (err) {
+			fetchError = deployErrorText(err);
+		} finally {
+			fetching = false;
+		}
+	}
+	const pickable = (f: { status: SyncStatus; held?: string }) => branchPullable({ path: '', serverPath: '', ...f });
+	/** Selects (or clears) every file of the list that can be fetched and is not hidden by the filters. */
+	function pickAll() {
+		const shown = syncVisible(new Set(kinds), filter);
+		const all = (view?.files ?? []).filter((f) => branchPullable(f) && shown(f));
+		const everyPicked = all.every((f) => picked[f.serverPath || f.path]);
+		picked = { ...picked, ...Object.fromEntries(all.map((f) => [f.serverPath || f.path, !everyPicked])) };
 	}
 
 	const toggleKind = (kind: SyncKind) => (kinds = kinds.includes(kind) ? kinds.filter((k) => k !== kind) : [...kinds, kind]);
@@ -276,6 +334,11 @@
 		<div class="flex items-center gap-2 max-sm:order-last sm:justify-center">
 			{#if node.held}
 				<span class="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap" data-testid="deploy-sync-held" title={t('deploy.sync.heldHint')}>{t('deploy.sync.held')}</span>
+			{:else if branchMode && pickable(node)}
+				<label class="flex h-8 min-w-9 cursor-pointer items-center justify-center gap-2 rounded-md border px-2 {picked[node.path] ? actionTone.fetch : 'text-muted-foreground'}">
+					<Checkbox data-testid="deploy-branch-pick" checked={!!picked[node.path]} onchange={(e) => (picked = { ...picked, [node.path]: e.currentTarget.checked })} aria-label={t('deploy.branch.pick', { name: node.path })} />
+					<span class="text-xs font-medium sm:hidden">{t('deploy.branch.pickShort')}</span>
+				</label>
 			{:else if canManage && syncActions(node.status).length > 1}
 				<button type="button" class={['focus-visible:ring-ring flex h-8 min-w-9 items-center justify-center gap-1.5 rounded-md border px-2 focus-visible:ring-2 focus-visible:outline-none', actionTone[action]]} data-testid="deploy-sync-action" aria-label={t('deploy.sync.actionFor', { name: node.path, action: t(`deploy.sync.action.${action}`) })} title={t(`deploy.sync.action.${action}`)} onclick={() => cycle(node)} onkeydown={onEnter}>
 					<Icon class="size-4 shrink-0" aria-hidden="true" /><span class="text-xs font-medium sm:hidden">{t(`deploy.sync.action.${action}`)}</span>
@@ -399,6 +462,38 @@
 				{/if}
 				<p role="status" class="text-sm font-medium empty:hidden" data-testid="deploy-sync-notice">{notice}</p>
 				<p role="alert" class="text-destructive text-sm font-medium [overflow-wrap:anywhere] empty:hidden" data-testid="deploy-sync-run-error">{syncError}</p>
+			</div>
+		{/if}
+
+		{#if branchMode}
+			<div class="bg-background sticky bottom-0 flex min-w-0 flex-col gap-2 rounded-xl border p-3" data-testid="deploy-branch-bar">
+				<div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+					<p class="text-sm" data-testid="deploy-branch-selection" data-tabular>{pickedPaths.length === 0 ? t('deploy.branch.none') : t(pickedPaths.length === 1 ? 'deploy.branch.one' : 'deploy.branch.many', { n: pickedPaths.length })}</p>
+					<Button size="sm" variant="ghost" data-testid="deploy-branch-all" onclick={pickAll}>{t('deploy.branch.all')}</Button>
+					<Button class="ml-auto max-sm:w-full" data-testid="deploy-branch-run" disabled={fetching || pickedPaths.length === 0} onclick={() => void toBranch()}>{fetching ? t('deploy.branch.running') : t('deploy.branch.run')}</Button>
+				</div>
+				<label class="flex min-w-0 cursor-pointer items-start gap-2 text-sm">
+					<Checkbox class="mt-0.5" data-testid="deploy-branch-card" bind:checked={reviewCard} aria-describedby="deploy-branch-card-hint" />
+					<span class="min-w-0"><span class="font-medium">{t('deploy.branch.card')}</span> <span class="text-muted-foreground block text-xs" id="deploy-branch-card-hint">{t('deploy.branch.cardHint')}</span></span>
+				</label>
+				{#if outcome?.pr?.pullRequest}
+					<div class="text-sm" role="status" data-testid="deploy-branch-result">
+						<p class="[overflow-wrap:anywhere]">
+							{t('deploy.branch.opened', { n: outcome.pr.pullRequest.number, count: fetchedCount })}
+							{#if outcome.pr.branch}<span class="font-mono text-xs" data-testid="deploy-branch-name">{outcome.pr.branch}</span>{/if}
+						</p>
+						<p class="flex flex-wrap gap-x-4 gap-y-1">
+							<a class="text-primary underline" href={outcome.pr.pullRequest.url} target="_blank" rel="noopener noreferrer">{t('deploy.sync.prLink')}</a>
+							{#if outcome.card}
+								{@const cardID = outcome.card.id}
+								<a class="text-primary underline" data-testid="deploy-branch-card-link" href={buildPath({ view: 'project', projectID: target.projectID, taskID: cardID })} onclick={(e) => { e.preventDefault(); openTaskRoute(target.projectID, cardID); }}>{t('deploy.branch.cardLink')}</a>
+							{/if}
+						</p>
+						{#if outcome.pr.remainingTotal}<p class="text-muted-foreground text-xs">{t('deploy.sync.prRest', { n: outcome.pr.remainingTotal })}</p>{/if}
+						{#if outcome.cardFailed}<p class="text-destructive text-xs font-medium" role="alert" data-testid="deploy-branch-card-failed">{t('deploy.branch.cardFailed')}</p>{/if}
+					</div>
+				{/if}
+				<p role="alert" class="text-destructive text-sm font-medium [overflow-wrap:anywhere] empty:hidden" data-testid="deploy-branch-error">{fetchError}</p>
 			</div>
 		{/if}
 

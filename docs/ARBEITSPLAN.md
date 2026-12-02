@@ -5,6 +5,11 @@
 - Stand: `PUT/GET /v1/seats` und MCP `report_seats`/`get_seats` (ADR 0047), PWA-Ansicht „Plätze“ nur lesend; Tests rot, dann grün, echter E2E in drei Browsern, Bilder hell/dunkel 320/390/1280.
 - Nächster Schritt: Review von Lino (Aussehen); Brain-Gegenstück (Wächter ruft `report_seats` auf); danach Drag-and-drop (Zuweisung als Ereignis an das Brain) und Sofort-Platz.
 
+## Checkpoint 02.12.2026: Server-Änderungen in einen Branch holen (`D784060E`)
+
+- Stand: Im Deploy-Reiter wählt man Dateien „nur auf dem Server“ oder „verschieden“ und drückt „In Branch holen“ (Branch `server/*` und Pull Request über den vorhandenen Weg, Schalter „Prüfkarte für einen Agenten anlegen“, Standard an). Handbuch 1.66.0. Tests zuerst rot (vitest `deploy-branch`, E2E `deploy-tab`, Swift `AgentManualTests`), dann grün. Details in STATUS.md.
+- Nächster Schritt: Review von Lino (Aussehen, Prüfkarte ohne Verbindungs-Zuweisung); danach Teil-Upload je Änderungsblock, dann Upload aus dem Reiter.
+
 ## Checkpoint 02.12.2026: Deploy-Reiter, erster Schritt (`E3A96243`)
 
 - Stand: Reiter „Deploy“ (nur mit Ziel), Vergleichsliste, Detail nebeneinander, nur Ansicht. `deploy-tab.spec.ts` rot, dann grün in drei Browsern; E2E-Rot auf `a566e22` behoben (Tests, `18792da`). Details in STATUS.md.

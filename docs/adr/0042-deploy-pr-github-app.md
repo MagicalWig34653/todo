@@ -100,6 +100,13 @@ Entscheidung 4 und 5 oben (eine Installation je Instanz, Zuordnung nur durch den
 - Tests: `GitHubConnectTests` (14), E2E `scripts/github-e2e.sh api` (zwei Nutzer, echte SFTP-Server, echte Git-Repositorys) und
   `pwa` (Browser, hell/dunkel, `web/e2e/github-connect.spec.ts`), `web/tests/github.test.ts`.
 
+## Nachtrag 02.12.2026 (Karte D784060E): „In Branch holen“ im Deploy-Reiter, Prüfkarte
+
+- **Oberfläche, kein neuer Weg:** Der Reiter „Deploy“ bietet Personen mit `edit` bei Dateien „verschieden“ und „nur auf dem Server“ ein Auswahlfeld und den Knopf „In Branch holen“. Er ruft `POST /v1/deploy-targets/{id}/pull-request` mit den gewählten Repo-Pfaden auf (bei Dateien nur auf dem Server: Serverpfad). Neue Dateien, gleiche und gesperrte (`held`) Dateien lassen sich nicht wählen. Geheimnisse bleiben wie bisher auf dem Server (nur in `findings` genannt).
+- **Prüfkarte (Schalter, Standard an):** Nach erfolgreichem Pull Request legt die PWA über `POST /v1/tasks` die Karte „Server-Änderungen prüfen: <Ziel>“ an: Link zum Pull Request, Branch, Dateiliste (höchstens 20), Prüfliste (Code ansehen, Tests, Konflikte mit `main` melden), „Merge entscheidet die Person“. Name und Stufe des Ziels, nie Host, Benutzer, Pfad oder Zugangsdaten. Scheitert nur die Karte, bleibt der Pull Request bestehen und die Oberfläche sagt es.
+- **Entscheidung (Annahme, reversibel):** Die Karte bekommt **keine** Zuständigkeit. Zuweisbar sind nur Konten (ADR 0043), eine Agenten-Verbindung ist kein Konto; die Karte ist eine offene Karte, die ein Agent mit `claim_task` übernimmt (Handbuch 1.66.0). Wer sie einer Person zuweisen will, tut das wie bei jeder Karte. Eine serverseitige Zuweisung an die Verbindung bräuchte ein neues Modell und ist nicht Teil dieses Schritts.
+- **Warum in der PWA und nicht im Backend:** Pull Request und Karte sind zwei getrennte Rechte (`edit` am Ziel, `addTask`); beide Wege (REST, MCP) bleiben unverändert, ein Agent über MCP legt die Karte selbst an. Keine Migration, kein neuer Vertrag.
+
 ## Grenzen (Restrisiko)
 
 - `contents: write` erlaubt technisch jeden Branch; die Beschränkung liegt im Server. Rulesets im Repository sind die zweite

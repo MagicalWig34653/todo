@@ -503,7 +503,7 @@
 	{#key `${tab === 'deploy' && hasDeploy ? 'deploy' : management && tab === 'overview' ? 'overview' : graphOpen ? 'graph' : display.view}`}
 	<div class="motion-view" data-testid="project-content">
 	{#if tab === 'deploy' && hasDeploy}
-		{#await import('./deploy/DeployTab.svelte') then m}<m.default targets={deployTargets ?? []} onmanage={() => (deployOpen = true)} />{/await}
+		{#await import('./deploy/DeployTab.svelte') then m}<m.default targets={deployTargets ?? []} onmanage={() => (deployOpen = true)} canEdit={can(role, 'editTask')} />{/await}
 	{:else if management && tab === 'overview'}
 		<CommandCenter projectID={project.id} />
 	{:else if graphOpen}

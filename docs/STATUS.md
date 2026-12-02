@@ -1,5 +1,18 @@
 # Status
 
+## Nachtrag 02.12.2026: Server-Änderungen per Branch ins Repo holen (Karte `D784060E`, Erwartung f-1076e761; nur PWA + Handbuch, kein Deploy)
+
+- Vorgefunden: `POST /v1/deploy-targets/{id}/pull-request` und MCP `open_server_changes_pr` (ADR 0042) legen schon Branch `server/*` und PR an; der Dialog „Sync“ hatte „holen“, der Deploy-Reiter (`E3A96243`) war nur Ansicht. Kein neuer Backend-Weg nötig.
+- Umgesetzt (PWA): Im Reiter Deploy (nur mit Recht „Bearbeiten“) Auswahlfeld bei Dateien „verschieden“ und „nur auf dem Server“ (neue, gleiche und gesperrte Dateien nicht wählbar), „Alle auswählen“, Knopf „In Branch holen“, Schalter „Prüfkarte für einen Agenten anlegen“ (Standard an). Ergebnis: Branchname, Link zum Pull Request, Link zur Prüfkarte; gewählte Dateien werden nicht ein zweites Mal geholt; Fehler von GitHub erscheinen als Text ohne Karte. Neu: `web/src/lib/deployBranch.ts` (Auswahl, Kartenentwurf, Ablauf), `DeploySync.svelte` (Prop `branch`), `DeployTab.svelte` (`canEdit`).
+- Prüfkarte: „Server-Änderungen prüfen: <Ziel>“ über `POST /v1/tasks` mit PR-Link, Branch, Dateiliste (höchstens 20), Prüfliste (Code ansehen, Tests, Konflikte mit main melden), „Merge entscheidet die Person“. Nur Name und Stufe des Ziels, nie Host, Benutzer, Pfad oder Zugangsdaten. Scheitert nur die Karte, bleibt der PR und die Oberfläche sagt es.
+- Entscheidung (Annahme, `record_decision`, ADR 0042 Nachtrag): Die Karte hat keine Zuständigkeit; zuweisbar sind nur Konten (ADR 0043), kein Verbindungs-Modell. Ein Agent übernimmt sie mit `claim_task`. Vorgabe „zugewiesen an die Agenten-Verbindung“ damit nicht erfüllt, Entscheidung bei Lino.
+- Handbuch 1.66.0 (Agentenablauf für die Prüfkarte), `oauth-mcp.yaml` nur Vermerk; keine Vertragsänderung, keine Migration.
+- Tests zuerst rot: vitest `deploy-branch` (Modul fehlte), E2E `deploy-tab` (1 rot, 14 nicht gelaufen), Swift `AgentManualTests` (5 Fehler). Grün: vitest 76 Dateien, 997 Tests; svelte-check 0; `deploy-tab` 19/19 in Chromium, Firefox und WebKit gegen echtes Backend (GitHub-Antwort `pull-request` per `fetchMock` simuliert, Karte und Projekt echt, Anfrage-Körper mitgeschrieben); voller `swift test` einmal: 1310 Tests, 35 übersprungen, 2 Fehler (zwei Tests mit fester Handbuchversion 1.65.0), danach behoben und die betroffenen Tests (Handbuch, Pipeline, Chat) 9/9 grün. Nicht gelaufen: MariaDB (keine Schemaänderung).
+- Bilder: `docs/screenshots/deploy-reiter/branch-auswahl-*` und `branch-ergebnis-*` (hell/dunkel 320/390/1280), alle zwölf angesehen und an der Karte. `liste-*` und `vergleich-*` neu erzeugt (Auswahlfelder sichtbar).
+- Testlehre: Ein Bild zeigte das zuletzt gewählte Feld halbleer (Einblenden läuft noch); der Test wartet jetzt auf Animationen. Firefox brach zweimal mit `NS_BINDING_ABORTED` ab, weil der Test neu lud, bevor die Seite fertig war; jetzt erst die Liste abwarten, dann neu laden (3 von 3 grün).
+- Nächster Schritt: Review von Lino (Aussehen, Prüfkarte ohne Zuständigkeit); danach Teil-Upload je Änderungsblock.
+- **Lehre:** Suche nach vorhandenen Wegen zuerst (Backend war fertig, es fehlte nur die Oberfläche) sparte den ganzen Backend-Teil; Versionsnummern des Handbuchs stehen in sechs Tests, beim nächsten Mal `grep` darauf vor dem Volllauf, sonst kostet jeder Rest einen zweiten Lauf.
+
 ## Nachtrag 02.12.2026: Plätze-Übersicht, erster Schritt (Karte `2E48429F`, Erwartung f-ab7c14ce; nur PWA + additive Schnittstelle, kein Deploy, kein TestFlight)
 
 - Vorgefunden: Das Brain kennt Plätze nur als Zähler (`brain-status`: `plaetze.grenze/belegt/frei`, `codex`, Kontingent) und als Wächter-Meldungen je Auftrag (`report_session_status`); Zeilen je Platz fehlten. Entscheidung: ADR 0047, ein Schnappschuss je Konto.

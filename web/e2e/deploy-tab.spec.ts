@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { installMocks, setMocks } from './support/fetchMock';
+import { installMocks, sentBodies, setMocks, type MockRule } from './support/fetchMock';
 import { signedInPage } from './support/session';
 
 // Card E3A96243: "Deploy" is the third tab of a project next to "Aufgaben" and "Überblick", visible only when the project has a
@@ -35,9 +35,10 @@ const deployTab = () => page.getByTestId('project-tab-deploy');
 const view = () => page.getByTestId('deploy-tab');
 
 /** Answers of GitHub, compare and diff, inside the page (`page.route` does not reliably see the PWA's requests in WebKit). */
-async function mockServer() {
+async function mockServer(extra: MockRule[] = []) {
 	const base = `/v1/deploy-targets/${targetID}`;
 	await setMocks(page, [
+		...extra,
 		{ url: `${base}/github`, json: { ok: true, repositories: ['acme/kubus'], repository: 'acme/kubus', defaultBranch: 'main', branches: ['main'], more: false } },
 		{
 			url: `${base}/compare`,
@@ -149,6 +150,117 @@ test('the tab is a route, survives a reload and the other tabs still work', asyn
 	await expect(page.getByTestId('project-content')).toBeVisible();
 	await expect(view()).toHaveCount(0);
 });
+
+// Card D784060E: pick files "nur auf dem Server" / "verschieden", "In Branch holen" opens a branch and a pull request (GitHub is
+// simulated: it needs the operator's GitHub App), and a review card follows when the switch is on (the real backend creates it).
+const branchPr = {
+	ok: true,
+	branch: 'server/kubus-test-2026-12-02',
+	pullRequest: { number: 12, url: 'https://github.com/acme/kubus/pull/12' },
+	files: [
+		{ path: 'about.php', serverPath: 'about.php', status: 'changed' },
+		{ path: 'designer.html', serverPath: 'designer.html', status: 'serverOnly' }
+	]
+};
+const pullRequestRule = (json: unknown): MockRule => ({ url: `/v1/deploy-targets/${targetID}/pull-request`, method: 'POST', record: true, json });
+const reviewCards = async () => {
+	const r = await page.request.get(`/v1/tasks?projectID=${project.id}`);
+	expect(r.ok()).toBeTruthy();
+	const body = (await r.json()) as { id: string; title: string; description?: string }[] | { items: { id: string; title: string; description?: string }[] };
+	return (Array.isArray(body) ? body : body.items).filter((x) => x.title === 'Server-Änderungen prüfen: Kubus Test');
+};
+
+test('pick server changes, fetch them into a branch and get a review card', async () => {
+	await mockServer([pullRequestRule(branchPr)]);
+	await page.setViewportSize({ width: 1280, height: 1100 });
+	await page.goto(`/project/${project.id}/deploy`);
+	const rows = view().getByTestId('deploy-sync-file');
+	await expect(rows).toHaveCount(3);
+	// Only "verschieden" and "nur auf dem Server" can be picked; a new file (only in the repo) cannot.
+	await expect(rows.filter({ hasText: 'about.php' }).getByTestId('deploy-branch-pick')).toBeVisible();
+	await expect(rows.filter({ hasText: 'designer.html' }).getByTestId('deploy-branch-pick')).toBeVisible();
+	await expect(rows.filter({ hasText: 'kontakt.php' }).getByTestId('deploy-branch-pick')).toHaveCount(0);
+	const bar = view().getByTestId('deploy-branch-bar');
+	await expect(bar.getByTestId('deploy-branch-selection')).toHaveText('Nichts ausgewählt');
+	await expect(bar.getByTestId('deploy-branch-run')).toBeDisabled();
+	// The card is wanted unless the person says no.
+	await expect(bar.getByTestId('deploy-branch-card')).toBeChecked();
+
+	await rows.filter({ hasText: 'about.php' }).getByTestId('deploy-branch-pick').check();
+	await rows.filter({ hasText: 'designer.html' }).getByTestId('deploy-branch-pick').check();
+	await expect(bar.getByTestId('deploy-branch-selection')).toHaveText('2 Dateien ausgewählt');
+	await bar.getByTestId('deploy-branch-run').click();
+
+	const result = view().getByTestId('deploy-branch-result');
+	await expect(result).toContainText('Pull Request #12');
+	await expect(result).toContainText('server/kubus-test-2026-12-02');
+	await expect(result.getByRole('link', { name: 'Pull Request ansehen' })).toHaveAttribute('href', 'https://github.com/acme/kubus/pull/12');
+	await expect(result.getByTestId('deploy-branch-card-link')).toBeVisible();
+	// The picked files are done: not fetched a second time.
+	await expect(bar.getByTestId('deploy-branch-selection')).toHaveText('Nichts ausgewählt');
+
+	// Exactly the picked repo paths went to the server (the file only on the server by its server path).
+	expect(await sentBodies(page, '/pull-request')).toEqual([{ repository: 'acme/kubus', paths: ['about.php', 'designer.html'] }]);
+	// The real backend holds the card, with branch, pull request and files, and without anything of the server login.
+	const cards = await reviewCards();
+	expect(cards).toHaveLength(1);
+	expect(cards[0].description).toContain('https://github.com/acme/kubus/pull/12');
+	expect(cards[0].description).toContain('server/kubus-test-2026-12-02');
+	expect(cards[0].description).toContain('designer.html');
+	expect(cards[0].description).not.toContain('tab-Geheim-9931');
+	expect(cards[0].description).not.toContain('203.0.113.10');
+});
+
+test('with the switch off no card is created', async () => {
+	await mockServer([pullRequestRule({ ...branchPr, pullRequest: { number: 13, url: 'https://github.com/acme/kubus/pull/13' } })]);
+	await page.goto(`/project/${project.id}/deploy`);
+	const bar = view().getByTestId('deploy-branch-bar');
+	await view().getByTestId('deploy-sync-file').filter({ hasText: 'designer.html' }).getByTestId('deploy-branch-pick').check();
+	await bar.getByTestId('deploy-branch-card').uncheck();
+	await bar.getByTestId('deploy-branch-run').click();
+	await expect(view().getByTestId('deploy-branch-result')).toContainText('Pull Request #13');
+	await expect(view().getByTestId('deploy-branch-card-link')).toHaveCount(0);
+	expect(await reviewCards()).toHaveLength(1);
+});
+
+test('a refusal by GitHub is shown and creates no card', async () => {
+	await mockServer([pullRequestRule({ ok: false, code: 'deploy_github_not_configured' })]);
+	await page.goto(`/project/${project.id}/deploy`);
+	await view().getByTestId('deploy-sync-file').filter({ hasText: 'about.php' }).getByTestId('deploy-branch-pick').check();
+	await view().getByTestId('deploy-branch-run').click();
+	await expect(view().getByTestId('deploy-branch-error')).toBeVisible();
+	await expect(view().getByTestId('deploy-branch-result')).toHaveCount(0);
+	expect(await reviewCards()).toHaveLength(1);
+});
+
+for (const width of [320, 390, 1280]) {
+	for (const mode of ['light', 'dark'] as const) {
+		test(`${width} px, ${mode}: picking and the result fit the screen`, async () => {
+			await mockServer([pullRequestRule(branchPr)]);
+			await page.setViewportSize({ width, height: width === 1280 ? 1100 : 1800 });
+			await page.goto(`/project/${project.id}/deploy`);
+			// Loaded before the reload of `scheme` (Firefox aborts a reload that meets a page still loading: NS_BINDING_ABORTED).
+			const rows = view().getByTestId('deploy-sync-file');
+			await expect(rows).toHaveCount(3);
+			await scheme(mode);
+			await expect(rows).toHaveCount(3);
+			const name = `${width}-${mode === 'light' ? 'hell' : 'dunkel'}`;
+			await rows.filter({ hasText: 'about.php' }).getByTestId('deploy-branch-pick').check();
+			await rows.filter({ hasText: 'designer.html' }).getByTestId('deploy-branch-pick').check();
+			await expect(view().getByTestId('deploy-branch-selection')).toHaveText('2 Dateien ausgewählt');
+			await expect(rows.filter({ hasText: 'about.php' }).getByTestId('deploy-branch-pick')).toBeChecked();
+			await expect(rows.filter({ hasText: 'designer.html' }).getByTestId('deploy-branch-pick')).toBeChecked();
+			await noOverflow(`${width} px ${mode} picked`);
+			// The check mark fades in (transition): wait for it, or the picture shows the box half empty.
+			await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+			if (test.info().project.name === 'chromium') await page.screenshot({ path: `${SHOTS}/branch-auswahl-${name}.png`, fullPage: false });
+			await view().getByTestId('deploy-branch-run').click();
+			await expect(view().getByTestId('deploy-branch-result')).toContainText('Pull Request #12');
+			await noOverflow(`${width} px ${mode} result`);
+			if (test.info().project.name === 'chromium') await page.screenshot({ path: `${SHOTS}/branch-ergebnis-${name}.png`, fullPage: false });
+		});
+	}
+}
 
 for (const width of [320, 390, 1280]) {
 	for (const mode of ['light', 'dark'] as const) {

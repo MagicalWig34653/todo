@@ -9,10 +9,9 @@
 
 	/**
 	 * The "Deploy" tab of a project (card E3A96243), shown only when the project has a deploy target: choose a target, see the
-	 * compare of the repository (GitHub) with the server file by file, open one file side by side. Step 1 is read only: nothing is
-	 * planned or uploaded here; targets and uploads stay in the dialog "Deploy-Ziele" (`onmanage`).
+	 * compare of the repository (GitHub) with the server file by file, open one file side by side. Nothing is planned or uploaded here; with edit rights files can be picked and fetched into a branch (card D784060E); targets and uploads stay in the dialog "Deploy-Ziele" (`onmanage`).
 	 */
-	let { targets, onmanage }: { targets: DeployTarget[]; onmanage: () => void } = $props();
+	let { targets, onmanage, canEdit = false }: { targets: DeployTarget[]; onmanage: () => void; canEdit?: boolean } = $props();
 
 	let chosenID = $state('');
 	/** The chosen target, or the first one when it was deleted meanwhile. */
@@ -38,10 +37,10 @@
 		</div>
 		<Button size="sm" variant="outline" class="sm:ml-auto max-sm:w-full" data-testid="deploy-tab-manage" onclick={onmanage}><Settings aria-hidden="true" />{t('deploy.tab.manage')}</Button>
 	</div>
-	<p class="bg-muted/60 rounded-xl border p-3 text-sm" data-testid="deploy-tab-note">{t('deploy.tab.note')}</p>
+	<p class="bg-muted/60 rounded-xl border p-3 text-sm" data-testid="deploy-tab-note">{t(canEdit ? 'deploy.tab.note' : 'deploy.tab.noteReadonly')}</p>
 	{#if target}
 		{#key target.id}
-			<DeploySync {target} canManage={false} embedded autoCompare onback={() => {}} onplanned={() => {}} />
+			<DeploySync {target} canManage={false} branch={canEdit} embedded autoCompare onback={() => {}} onplanned={() => {}} />
 		{/key}
 	{/if}
 </section>
