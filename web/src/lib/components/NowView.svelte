@@ -57,8 +57,15 @@
 	onMount(() => {
 		void load();
 		const unsubscribe = startLiveRefresh(refresh);
+		// The handshake can finish after the first load (it starts once the page is quiet): keep the badge in step.
+		const unmode = liveRefresh.onMode((m) => {
+			if (data) live = m === 'live';
+		});
 		ticker = setInterval(() => (now = new Date()), 30_000);
-		return unsubscribe;
+		return () => {
+			unsubscribe();
+			unmode();
+		};
 	});
 	onDestroy(() => clearInterval(ticker));
 

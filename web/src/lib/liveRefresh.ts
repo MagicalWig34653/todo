@@ -107,6 +107,12 @@ export function createLiveRefresh(overrides: Partial<LiveEnv> = {}) {
 	const subs = new Set<Sub>();
 	let started = false;
 	let mode: LiveMode = 'idle';
+	const modeSubs = new Set<(m: LiveMode) => void>();
+	function setMode(next: LiveMode) {
+		if (mode === next) return;
+		mode = next;
+		for (const fn of [...modeSubs]) fn(next);
+	}
 	let generation = 0;
 	let token: string | null = null;
 	/** Token read before the handshake (see `primeBaseline`); a change since then is caught up when the handshake finishes. */
@@ -239,7 +245,7 @@ export function createLiveRefresh(overrides: Partial<LiveEnv> = {}) {
 
 	function unauthorized() {
 		stopInternal();
-		mode = 'unauthorized';
+		setMode('unauthorized');
 		env.onUnauthorized();
 	}
 	function broadcast() {
@@ -332,7 +338,7 @@ export function createLiveRefresh(overrides: Partial<LiveEnv> = {}) {
 	function enterPoll() {
 		if (!started || mode === 'poll') return;
 		stopLeading();
-		mode = 'poll';
+		setMode('poll');
 		syncPoll();
 	}
 	function syncPoll() {
@@ -387,13 +393,13 @@ export function createLiveRefresh(overrides: Partial<LiveEnv> = {}) {
 		if (gen !== generation) return;
 		const lr = r.status === 200 ? (r.body?.liveRefresh as { head?: boolean; wait?: boolean; pollSeconds?: number; waitMaxSeconds?: number } | undefined) : undefined;
 		if (!lr || !lr.head || !lr.wait) {
-			mode = 'poll';
+			setMode('poll');
 			syncPoll();
 			return;
 		}
 		headSeconds = lr.pollSeconds && lr.pollSeconds > 0 ? lr.pollSeconds : 5;
 		waitSeconds = Math.max(1, Math.min(WAIT_SECONDS, lr.waitMaxSeconds ?? WAIT_SECONDS));
-		mode = 'live';
+		setMode('live');
 		const head = await headCheck(); // baseline token; views load their data themselves on mount
 		if (gen !== generation || mode !== 'live') return;
 		if (head === 'changed') requestRefresh(); // changed since the early baseline read
@@ -403,7 +409,7 @@ export function createLiveRefresh(overrides: Partial<LiveEnv> = {}) {
 	function start() {
 		if (started) return;
 		started = true;
-		mode = 'idle';
+		setMode('idle');
 		token = null;
 		const gen = ++generation;
 		env.doc.addEventListener('visibilitychange', visibilityHandler);
@@ -448,13 +454,18 @@ export function createLiveRefresh(overrides: Partial<LiveEnv> = {}) {
 	}
 	function stop() {
 		stopInternal();
-		mode = 'idle';
+		setMode('idle');
 	}
 
 	return {
 		start,
 		stop,
 		primeBaseline,
+		/** Called when the mode changes (the handshake may finish after a view mounted); returns the unsubscribe function. */
+		onMode(fn: (m: LiveMode) => void) {
+			modeSubs.add(fn);
+			return () => void modeSubs.delete(fn);
+		},
 		subscribe,
 		/** Asks all subscribers to refetch now (still bundled), e.g. after the user's own write. */
 		poke: requestRefresh,

@@ -133,6 +133,18 @@ describe('long-poll loop', () => {
 		expect(server.calls.filter((c) => c.url.startsWith('/v1/sync/wait'))[0].url).toContain('since=l1.2.1');
 		live.stop();
 	});
+	it('tells mode listeners when a late handshake finishes, and not after unsubscribing', async () => {
+		const server = fakeServer({ '/v1/capabilities': [caps()], '/v1/sync/head': [() => json(200, { cursor: 'c1', token: 'l1.1.1' })], '/v1/sync/wait': [hang] });
+		const live = make(server);
+		const seen: string[] = [];
+		const off = live.onMode((m) => seen.push(m));
+		live.start();
+		await tick(200);
+		expect(seen).toEqual(['live']);
+		off();
+		live.stop();
+		expect(seen).toEqual(['live']);
+	});
 	it('without an early baseline the first head read only sets the baseline (no refresh)', async () => {
 		const server = fakeServer({ '/v1/capabilities': [caps()], '/v1/sync/head': [() => json(200, { cursor: 'c1', token: 'l1.1.1' })], '/v1/sync/wait': [hang] });
 		const live = make(server);
