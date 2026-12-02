@@ -112,6 +112,37 @@ describe('long-poll loop', () => {
 		expect(n).toBe(1);
 		live.stop();
 	});
+	it('a late start catches up a change made after the early baseline read (card 2DAB7BBE)', async () => {
+		let heads = 0;
+		const server = fakeServer({
+			'/v1/capabilities': [caps()],
+			'/v1/sync/head': [() => json(200, { cursor: 'c1', token: heads++ === 0 ? 'l1.1.1' : 'l1.2.1' })],
+			'/v1/sync/wait': [hang]
+		});
+		const live = make(server);
+		const fn = vi.fn();
+		live.subscribe(fn);
+		live.primeBaseline();
+		await tick();
+		expect(server.count('/v1/sync/head')).toBe(1);
+		expect(server.count('/v1/capabilities')).toBe(0); // the rest of the handshake waits for the start
+		live.start();
+		await tick(200);
+		expect(server.calls.filter((c) => c.url.startsWith('/v1/sync/head'))[1].headers['If-None-Match']).toBe('"l1.1.1"');
+		expect(fn).toHaveBeenCalledTimes(1);
+		expect(server.calls.filter((c) => c.url.startsWith('/v1/sync/wait'))[0].url).toContain('since=l1.2.1');
+		live.stop();
+	});
+	it('without an early baseline the first head read only sets the baseline (no refresh)', async () => {
+		const server = fakeServer({ '/v1/capabilities': [caps()], '/v1/sync/head': [() => json(200, { cursor: 'c1', token: 'l1.1.1' })], '/v1/sync/wait': [hang] });
+		const live = make(server);
+		const fn = vi.fn();
+		live.subscribe(fn);
+		live.start();
+		await tick(200);
+		expect(fn).not.toHaveBeenCalled();
+		live.stop();
+	});
 	it('re-waits at once on changed:false without notifying', async () => {
 		const server = fakeServer({
 			'/v1/capabilities': [caps()],

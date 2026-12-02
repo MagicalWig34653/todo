@@ -109,6 +109,9 @@ export function createLiveRefresh(overrides: Partial<LiveEnv> = {}) {
 	let mode: LiveMode = 'idle';
 	let generation = 0;
 	let token: string | null = null;
+	/** Token read before the handshake (see `primeBaseline`); a change since then is caught up when the handshake finishes. */
+	let baseline: string | null = null;
+	let baselineRead: Promise<void> | null = null;
 	let headSeconds = 5;
 	let waitSeconds = WAIT_SECONDS;
 	let lead: AbortController | null = null;
@@ -365,7 +368,21 @@ export function createLiveRefresh(overrides: Partial<LiveEnv> = {}) {
 	};
 	const visibilityHandler = () => void onVisibility();
 
+	/**
+	 * One cheap head read right when the page opens. The rest of the handshake (capabilities, long poll) may start later
+	 * (card 2DAB7BBE); a change made in between shows up against this token, so nothing is missed.
+	 */
+	function primeBaseline() {
+		if (started || baselineRead) return;
+		baselineRead = call('/v1/sync/head', { timeoutMs: 10_000 }).then((r) => {
+			if (r.status === 200 && typeof r.body?.token === 'string' && baseline === null) baseline = r.body.token;
+		});
+	}
+
 	async function init(gen: number) {
+		await baselineRead;
+		if (gen !== generation) return;
+		if (token === null) token = baseline;
 		const r = await call('/v1/capabilities', { timeoutMs: 10_000 });
 		if (gen !== generation) return;
 		const lr = r.status === 200 ? (r.body?.liveRefresh as { head?: boolean; wait?: boolean; pollSeconds?: number; waitMaxSeconds?: number } | undefined) : undefined;
@@ -377,8 +394,9 @@ export function createLiveRefresh(overrides: Partial<LiveEnv> = {}) {
 		headSeconds = lr.pollSeconds && lr.pollSeconds > 0 ? lr.pollSeconds : 5;
 		waitSeconds = Math.max(1, Math.min(WAIT_SECONDS, lr.waitMaxSeconds ?? WAIT_SECONDS));
 		mode = 'live';
-		await headCheck(); // baseline token; views load their data themselves on mount
+		const head = await headCheck(); // baseline token; views load their data themselves on mount
 		if (gen !== generation || mode !== 'live') return;
+		if (head === 'changed') requestRefresh(); // changed since the early baseline read
 		startLeading();
 	}
 
@@ -436,6 +454,7 @@ export function createLiveRefresh(overrides: Partial<LiveEnv> = {}) {
 	return {
 		start,
 		stop,
+		primeBaseline,
 		subscribe,
 		/** Asks all subscribers to refetch now (still bundled), e.g. after the user's own write. */
 		poke: requestRefresh,

@@ -133,6 +133,7 @@
 			auth.user = null;
 		};
 		// The handshake (capabilities, sync/head, sync/wait) starts once the first screen's reads are done (card 2DAB7BBE).
+		liveRefresh.primeBaseline();
 		let stopped = false;
 		void api.whenQuiet().then(() => {
 			if (!stopped) liveRefresh.start();
