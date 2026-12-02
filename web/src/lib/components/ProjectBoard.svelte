@@ -195,6 +195,7 @@
 		const title = (addTitles[lane.laneKey] ?? '').trim();
 		if (!title) return;
 		const ok = await attempt(async () => {
+			await workspace.ensureMeta();
 			const out = await createQuickTask(api, parseQuickAdd(title), { projects: workspace.projects, labels: workspace.labels, defaultProjectID: project.id, columnID: lane.id });
 			oncreated?.(out.task.id);
 		});

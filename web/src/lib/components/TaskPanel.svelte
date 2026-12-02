@@ -84,6 +84,7 @@
 		const title = (addTitles[key] ?? '').trim();
 		if (!title) return;
 		const create = async () => {
+			await workspace.ensureMeta();
 			const out = await createQuickTask(api, parseQuickAdd(title), { projects: workspace.projects, labels: workspace.labels, defaultProjectID: project.id, columnID });
 			oncreated?.(out.task.id);
 		};

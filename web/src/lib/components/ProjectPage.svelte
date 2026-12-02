@@ -91,7 +91,8 @@
 	let seq = 0;
 
 	const labelsOf = (ts: Task[]) => Object.fromEntries(ts.filter((t) => t.labels?.length).map((t) => [t.id, t.labels!]));
-	const wantLabels = () => display.view === 'board' && workspace.labels.length > 0;
+	// Labels of the account load after the first content, so the board always asks for the label names of its cards.
+	const wantLabels = () => display.view === 'board';
 	async function reload() {
 		const my = ++seq;
 		const id = project.id;

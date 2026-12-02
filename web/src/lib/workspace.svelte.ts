@@ -57,6 +57,9 @@ class Workspace {
 		this.prefsLoaded = false;
 		this.#tasksAt = 0;
 		this.#prefsAt = 0;
+		this.#metaLoaded = false;
+		this.#metaLoading = null;
+		this.#deferredAt = -1;
 		this.#imported = false;
 		this.#saving.clear();
 		this.#wroteAt.clear();
@@ -89,16 +92,14 @@ class Workspace {
 		if (this.#tasksAt > 0 && Date.now() - this.#tasksAt < maxAgeMs) return;
 		await this.reloadTasks();
 	}
-	/** Starts the first reads of the workspace while the session check is still running (same requests as `reloadAll`). */
+	/**
+	 * Starts the reads the first screen needs while the session check is still running (same requests as `reloadAll`). Teams,
+	 * labels, filters and the badge are not primed: they load after the first content (card 2DAB7BBE).
+	 */
 	prime() {
 		api.prime([
 			() => api.listProjects(),
-			() => api.listTeams(),
-			() => api.teamInvitations(),
 			() => api.listProjectPrefs(true),
-			() => api.commandCenter({ scope: 'account', view: 'list', limit: 1, updatesLimit: 1 }),
-			() => api.listLabels(),
-			() => api.listFilters(),
 			() => api.getPreferences()
 		]);
 	}
@@ -117,6 +118,18 @@ class Workspace {
 		const [labels, filters] = await Promise.all([collectAll((c) => api.listLabels(c)), collectAll((c) => api.listFilters(c))]);
 		if (gen !== this.#gen) return;
 		[this.labels, this.filters] = [labels, filters];
+		this.#metaLoaded = true;
+	}
+	#metaLoaded = false;
+	#metaLoading: Promise<void> | null = null;
+	/** Labels are loaded after the first content; anything that needs them (quick add parses `@label`) waits for them here. */
+	ensureMeta(): Promise<void> {
+		if (this.#metaLoaded) return Promise.resolve();
+		const run = (this.#metaLoading ??= this.reloadMeta().finally(() => {
+			this.#metaLoading = null;
+		}));
+		// A failed load must not block adding a task; the caller then works with what it has.
+		return run.catch(() => undefined);
 	}
 	/** Cheap list-view call: only the summary is used. Failures are ignored (the badge just stays stale). */
 	async reloadAttention() {
@@ -193,11 +206,23 @@ class Workspace {
 	}
 	/** Everything the sidebar shows; failures of the optional parts must not break the app. */
 	async reloadAll() {
-		// Everything starts at once (the optional parts used to wait for projects and tasks); each part renders when it arrives.
-		const optional = Promise.allSettled([this.reloadTeams(), this.reloadMeta(), this.reloadPrefs(), this.reloadAttention()]);
+		// What the first screen needs starts at once; each part renders when it arrives. Teams, labels, filters and the badge
+		// follow once nothing else is outstanding (card 2DAB7BBE: 16 to 20 calls on a cold open).
+		const first = Promise.allSettled([this.reloadPrefs()]);
 		await Promise.all([this.reloadProjects(), this.reloadTasks()]);
-		await optional;
+		await first;
 		await this.importLegacy();
+		void this.loadDeferred();
+	}
+	#deferredAt = -1;
+	/** Teams, invitations, labels, filters and the sidebar badge: not needed for the first content, loaded when the page is quiet. */
+	async loadDeferred() {
+		const gen = this.#gen;
+		if (this.#deferredAt === gen) return;
+		this.#deferredAt = gen;
+		await api.whenQuiet();
+		if (gen !== this.#gen) return;
+		await Promise.allSettled([this.reloadTeams(), this.ensureMeta(), this.reloadAttention()]);
 	}
 
 	/** Moves values that older PWA versions kept in localStorage to the server, once per start while any remain. */

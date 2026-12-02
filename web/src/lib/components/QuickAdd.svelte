@@ -93,6 +93,7 @@
 		busy = true;
 		error = '';
 		try {
+			await workspace.ensureMeta();
 			const out = await createQuickTask(api, p, {
 				projects: workspace.projects,
 				labels: workspace.labels,

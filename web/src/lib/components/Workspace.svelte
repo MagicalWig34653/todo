@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onDestroy, onMount, tick } from 'svelte';
 	import type { Component } from 'svelte';
-	import type { Project } from '#lib/api.js';
+	import { api, type Project } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
 	import { auth } from '#lib/auth.svelte.js';
 	import { liveRefresh } from '#lib/liveRefresh.js';
@@ -132,8 +132,13 @@
 		liveRefresh.onUnauthorized = () => {
 			auth.user = null;
 		};
-		liveRefresh.start();
+		// The handshake (capabilities, sync/head, sync/wait) starts once the first screen's reads are done (card 2DAB7BBE).
+		let stopped = false;
+		void api.whenQuiet().then(() => {
+			if (!stopped) liveRefresh.start();
+		});
 		return () => {
+			stopped = true;
 			unsubscribe();
 			liveRefresh.stop();
 		};

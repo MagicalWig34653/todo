@@ -1007,6 +1007,8 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 	 */
 	const shared = new Map<string, { promise: Promise<unknown>; primed: boolean; expires: number }>();
 	let priming = false;
+	/** Requests currently on their way; `whenQuiet` waits for this to drop to 0. */
+	let pending = 0;
 	const copy = <T>(v: T): T => (v !== null && typeof v === 'object' ? structuredClone(v) : v);
 
 	/** `bearer` replaces the cookie session (recovery token); cookies are then not sent at all. */
@@ -1040,6 +1042,21 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 	}
 
 	async function send<T>(
+		method: string,
+		path: string,
+		body?: unknown,
+		bearer?: string,
+		extraHeaders?: Record<string, string>
+	): Promise<T> {
+		pending++;
+		try {
+			return await sendNow<T>(method, path, body, bearer, extraHeaders);
+		} finally {
+			pending--;
+		}
+	}
+
+	async function sendNow<T>(
 		method: string,
 		path: string,
 		body?: unknown,
@@ -1085,6 +1102,20 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 				for (const read of reads) read().catch(() => undefined);
 			} finally {
 				priming = false;
+			}
+		},
+		/**
+		 * Resolves once no API request is outstanding and the browser is idle (or after `maxMs`): the point from which
+		 * reads the first screen does not need (teams, labels, live refresh) may start without competing with it.
+		 */
+		whenQuiet: async (maxMs = 3_000) => {
+			const end = Date.now() + maxMs;
+			for (;;) {
+				await new Promise<void>((resolve) =>
+					typeof requestIdleCallback === 'function' ? requestIdleCallback(() => resolve(), { timeout: 300 }) : setTimeout(resolve, 50)
+				);
+				if (pending === 0 || Date.now() >= end) return;
+				await new Promise((resolve) => setTimeout(resolve, 50));
 			}
 		},
 		capabilities: () => request<Capabilities>('GET', '/capabilities'),
