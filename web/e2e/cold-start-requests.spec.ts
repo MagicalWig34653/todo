@@ -1,0 +1,58 @@
+import { expect, test } from '@playwright/test';
+import { signedInPage } from './support/session';
+
+// Card 2DAB7BBE: a cold open (direct link, no cache) of a project list used to fire 16 API calls, 20 with 40 cards. Teams,
+// team invitations, labels, filters, the account command center and the live-refresh handshake (capabilities, sync/head,
+// sync/wait) are not needed to show the first project content, so they must be requested only after that content is
+// visible, and still be requested afterwards (sidebar teams, label chips, live refresh keep working).
+//   scripts/web-check.sh cold-start-requests
+const json = { headers: { 'Content-Type': 'application/json' } };
+const DEFERRED = ['/v1/teams', '/v1/team-invitations', '/v1/labels', '/v1/filters', '/v1/command-center', '/v1/capabilities'];
+const FIRST_PAINT_LIMIT = 9;
+
+test('a cold project open defers everything the first content does not need', async ({ browser }) => {
+	test.setTimeout(120_000);
+	const setup = await signedInPage(browser, 'Kaltstart Tester');
+	const project = await (await setup.request.post('/v1/projects', { ...json, data: { name: 'Kaltstart' } })).json();
+	for (let i = 1; i <= 5; i++) {
+		expect((await setup.request.post('/v1/tasks', { ...json, data: { projectID: project.id, title: `Karte ${i}` } })).ok()).toBe(true);
+	}
+	const state = await setup.context().storageState();
+	await setup.context().close();
+
+	const ctx = await browser.newContext({ storageState: state, viewport: { width: 1280, height: 900 }, serviceWorkers: 'block' });
+	// Log every API call by start order; remember how many had started when the first card appeared in the page.
+	await ctx.addInitScript(() => {
+		const w = window as unknown as { __log: string[]; __atContent: number };
+		w.__log = [];
+		w.__atContent = -1;
+		const native = window.fetch.bind(window);
+		window.fetch = (input, init) => {
+			const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url, location.href);
+			if (url.pathname.startsWith('/v1/')) w.__log.push(url.pathname);
+			return native(input, init);
+		};
+		new MutationObserver(() => {
+			if (w.__atContent < 0 && document.body?.innerText.includes('Karte 5')) w.__atContent = w.__log.length;
+		}).observe(document, { childList: true, subtree: true, characterData: true });
+	});
+	const page = await ctx.newPage();
+	await page.goto(`/project/${project.id}/list`);
+	await expect(page.getByText('Karte 5', { exact: true })).toBeVisible({ timeout: 30_000 });
+	// Later: the deferred reads still happen (sidebar teams, label chips, live refresh).
+	await expect
+		.poll(async () => page.evaluate(() => (window as unknown as { __log: string[] }).__log.filter((p) => p === '/v1/capabilities').length), { timeout: 15_000, message: 'live refresh starts after the first content' })
+		.toBeGreaterThan(0);
+	await page.waitForTimeout(1500);
+	const { log, atContent } = await page.evaluate(() => {
+		const w = window as unknown as { __log: string[]; __atContent: number };
+		return { log: w.__log, atContent: w.__atContent };
+	});
+	expect(atContent, 'first content seen').toBeGreaterThan(0);
+	const early = log.slice(0, atContent);
+	const eager = early.filter((p) => DEFERRED.includes(p));
+	expect(eager, `deferred reads started before the first content: ${early.join(' ')}`).toEqual([]);
+	expect(early.length, `API calls before the first content: ${early.join(' ')}`).toBeLessThanOrEqual(FIRST_PAINT_LIMIT);
+	for (const path of DEFERRED) expect(log, `${path} is still loaded afterwards: ${log.join(' ')}`).toContain(path);
+	await ctx.close();
+});
