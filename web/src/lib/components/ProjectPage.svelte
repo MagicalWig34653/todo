@@ -101,7 +101,9 @@
 		if (deployAsked === projectKey || !(loaded || sub === 'deploy')) return;
 		deployAsked = projectKey;
 		deployTargets = null;
-		void loadDeployTargets();
+		// On the route `/deploy` at once; otherwise once the first screen's reads are done (card 2DAB7BBE: no extra call before the first content).
+		if (sub === 'deploy') void loadDeployTargets();
+		else void api.whenQuiet().then(() => (projectKey === project.id ? loadDeployTargets() : undefined));
 	});
 	/** The route `/deploy` shows the tab, or the dialog while there is no target to compare with. */
 	let deployRoute = $state(false);

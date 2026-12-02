@@ -53,9 +53,11 @@ test('a cold project open defers everything the first content does not need', as
 	expect(atContent, 'first content seen').toBeGreaterThan(0);
 	const early = log.slice(0, atContent);
 	console.log(`COLD-START before first content (${early.length}): ${early.join(' ')} | after (${log.length - early.length}): ${log.slice(atContent).join(' ')}`);
-	const eager = early.filter((p) => DEFERRED.includes(p));
+	// The project's deploy targets (card E3A96243: tab "Deploy" only with a target) are one of the deferred reads too.
+	const eager = early.filter((p) => DEFERRED.includes(p) || p.endsWith('/deploy-targets'));
 	expect(eager, `deferred reads started before the first content: ${early.join(' ')}`).toEqual([]);
 	expect(early.length, `API calls before the first content: ${early.join(' ')}`).toBeLessThanOrEqual(FIRST_PAINT_LIMIT);
 	for (const path of DEFERRED) expect(log, `${path} is still loaded afterwards: ${log.join(' ')}`).toContain(path);
+	expect(log.some((p) => p.endsWith('/deploy-targets')), `deploy targets are still loaded afterwards: ${log.join(' ')}`).toBe(true);
 	await ctx.close();
 });
