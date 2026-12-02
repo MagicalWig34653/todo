@@ -154,9 +154,13 @@ test('running work is a grid of cards with project mark, percent, due chip and s
 	await open();
 	const cards = block().getByTestId('now-running').getByTestId('now-running-item');
 	await expect(cards).toHaveCount(RUNNING);
-	const [a, b] = [await boxOf(cards.nth(0)), await boxOf(cards.nth(1))];
-	expect(Math.round(a.y)).toBe(Math.round(b.y));
-	expect(b.x).toBeGreaterThan(a.x);
+	// Both boxes in one go and polled: a late layout shift above the grid (seen once in WebKit CI, 20 px) must not split the measurement.
+	const sideBySide = () =>
+		cards.evaluateAll((els) => {
+			const [a, b] = els.slice(0, 2).map((e) => e.getBoundingClientRect());
+			return Math.round(a.y) === Math.round(b.y) && b.x > a.x;
+		});
+	await expect.poll(sideBySide).toBe(true);
 
 	const passkey = cards.filter({ hasText: 'Passkey-Anmeldung absichern' });
 	await expect(passkey.getByTestId('now-project-mark')).toHaveText('#');
