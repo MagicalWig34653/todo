@@ -8,7 +8,7 @@ import type { PipelineStepName, PlanDecisionInput, RetryInput, TaskPipeline } fr
 import type { PipelineSettings, SettingsPatch } from './pipelineSettings.js';
 import type { ContinueInput, StartInput } from './pipelineExecution.js';
 import type { UpdateWebhook, WebhookDelivery, WebhookSettings } from './webhook.js';
-import type { DeployCompareResult, DeployDiffResult, DeployGitHubInfo, DeployPullRequestResult, DeployPhpStormResult, DeployPlan, DeployPlanResult, DeployTarget, DeployTargetWrite, DeployTestResult } from './deploy.js';
+import type { DeployCompareResult, DeployDiffResult, DeployGitHubInfo, DeployPullRequestResult, DeployPhpStormResult, DeployPlan, DeployPartialUpload, DeployPlanResult, DeployTarget, DeployTargetWrite, DeployTestResult } from './deploy.js';
 import type {
 	GitHubAssignment,
 	GitHubConnectMode,
@@ -1047,13 +1047,14 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		path: string,
 		body?: unknown,
 		bearer?: string,
-		extraHeaders?: Record<string, string>
+		extraHeaders?: Record<string, string>,
+		signal?: AbortSignal
 	): Promise<T> {
 		if (method !== 'GET') {
 			shared.clear();
-			return send<T>(method, path, body, bearer, extraHeaders).finally(() => shared.clear());
+			return send<T>(method, path, body, bearer, extraHeaders, signal).finally(() => shared.clear());
 		}
-		if (bearer || extraHeaders) return send<T>(method, path, body, bearer, extraHeaders);
+		if (bearer || extraHeaders || signal) return send<T>(method, path, body, bearer, extraHeaders, signal);
 		const hit = shared.get(path);
 		if (hit && hit.expires > Date.now()) {
 			hit.primed = false;
@@ -1076,11 +1077,12 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		path: string,
 		body?: unknown,
 		bearer?: string,
-		extraHeaders?: Record<string, string>
+		extraHeaders?: Record<string, string>,
+		signal?: AbortSignal
 	): Promise<T> {
 		pending++;
 		try {
-			return await sendNow<T>(method, path, body, bearer, extraHeaders);
+			return await sendNow<T>(method, path, body, bearer, extraHeaders, signal);
 		} finally {
 			pending--;
 		}
@@ -1091,7 +1093,8 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		path: string,
 		body?: unknown,
 		bearer?: string,
-		extraHeaders?: Record<string, string>
+		extraHeaders?: Record<string, string>,
+		signal?: AbortSignal
 	): Promise<T> {
 		let response: Response;
 		try {
@@ -1099,6 +1102,7 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 			response = await fetchFn(path.startsWith('/oauth/') ? path : base + path, {
 				method,
 				credentials: bearer ? 'omit' : 'same-origin',
+				signal,
 				// The backend requires JSON for cookie-authenticated writes (CSRF protection).
 				headers: {
 					'Content-Type': 'application/json',
@@ -1632,17 +1636,17 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		confirmDeployHostKey: (id: string, fingerprint: string) => request<DeployTarget>('POST', `/deploy-targets/${encodeURIComponent(id)}/host-key`, { fingerprint }),
 		/** Read-only compare of a repo manifest with the server. */
 		/** Repositories and branches the compare can choose from; the server asks GitHub, not the target. */
-		deployGitHub: (id: string, repository?: string) =>
-			request<DeployGitHubInfo>('GET', `/deploy-targets/${encodeURIComponent(id)}/github${repository ? `?repository=${encodeURIComponent(repository)}` : ''}`),
+		deployGitHub: (id: string, repository?: string, signal?: AbortSignal) =>
+			request<DeployGitHubInfo>('GET', `/deploy-targets/${encodeURIComponent(id)}/github${repository ? `?repository=${encodeURIComponent(repository)}` : ''}`, undefined, undefined, undefined, signal),
 		/** Preview of PhpStorm's deployment.xml, pasted or read from the repository; the target stays unchanged (manage). */
 		importPhpStorm: (id: string, body: { xml: string; server?: string } | { fromRepository: true; server?: string }) =>
 			request<DeployPhpStormResult>('POST', `/deploy-targets/${encodeURIComponent(id)}/phpstorm`, body),
 		/** The server reads the repository state from GitHub; nothing from this device is sent. */
-		compareDeployTarget: (id: string, choice: { repository: string; ref: string }) =>
-			request<DeployCompareResult>('POST', `/deploy-targets/${encodeURIComponent(id)}/compare`, choice),
+		compareDeployTarget: (id: string, choice: { repository: string; ref: string; inspectDependencies?: boolean }, signal?: AbortSignal) =>
+			request<DeployCompareResult>('POST', `/deploy-targets/${encodeURIComponent(id)}/compare`, choice, undefined, undefined, signal),
 		/** Upload plans and runs of a target (newest first). Only a person with manage approves; nothing else writes to a server. */
 		/** Plans an upload of the repository state (default branch without `ref`); `only` limits it to server paths, `deletes` names server files to remove (contracts/deploy.yaml 1.9.0). */
-		createDeployPlan: (targetID: string, body: { repository?: string; ref?: string; only?: string[]; deletes?: string[]; note?: string }) =>
+		createDeployPlan: (targetID: string, body: { repository?: string; ref?: string; only?: string[]; deletes?: string[]; note?: string; partial?: DeployPartialUpload[] }) =>
 			request<DeployPlanResult>('POST', `/deploy-targets/${encodeURIComponent(targetID)}/plans`, body),
 		/** Repo state against the server for one file, with the line endings of both sides. */
 		deployDiff: (targetID: string, body: { serverPath: string; repository?: string; ref?: string }) =>

@@ -25,6 +25,7 @@ struct DeployTargetDTO: Content {
     let hostKey: DeployHostKeyDTO
     let tlsCertificatePinned: Bool
     let healthURL: String?
+    let healthURLs: [String]
     let reviewCardOnFetch: Bool
     let rules: DeployRulesDTO
     let effectiveExcludes: [String]
@@ -36,7 +37,8 @@ struct DeployTargetDTO: Content {
         host = t.host; port = t.port; basePath = t.basePath; username = t.username; authMethod = t.authMethod
         hostKey = DeployHostKeyDTO(confirmed: t.hostKey != nil, type: t.hostKeyType, fingerprint: t.hostKey?.fingerprint)
         tlsCertificatePinned = t.tlsCertificate != nil
-        healthURL = t.healthURL
+        healthURLs = t.healthURLs
+        healthURL = healthURLs.first
         reviewCardOnFetch = t.reviewCardOnFetch ?? true
         rules = DeployRulesDTO.decode(t.rules)
         effectiveExcludes = (try? rules.rules().effectiveExcludes) ?? rules.excludes
@@ -46,15 +48,17 @@ struct DeployTargetDTO: Content {
 
 struct DeployTargetsResponse: Content { let items: [DeployTargetDTO] }
 
-/// Agents (MCP): id, name, stage, protocol and whether the host key is confirmed. Never host, port, path, user or secret.
+/// Agents (MCP): target metadata and the number of HTTP checks, without connection details.
 struct DeployTargetSummary: Content, Equatable {
     let id: UUID
     let name: String
     let stage: String
     let `protocol`: String
     let hostKeyConfirmed: Bool
+    let healthCheckCount: Int
     init(_ t: DeployTarget) throws {
         id = try t.requireID(); name = t.name; stage = t.stage; self.protocol = t.protocolName; hostKeyConfirmed = t.hostKey != nil
+        healthCheckCount = t.healthURLs.count
     }
 }
 
@@ -84,12 +88,16 @@ struct DeployCompareFile: Content, Equatable {
     let status: String
     let repoSize: Int?
     let serverSize: Int?
+    /// Date of the last Git commit that changed the file in the pinned source history.
+    var repoModified: String? = nil
     /// When the server file last changed (ISO 8601), when the server says (card EABB035C).
     var serverModified: String? = nil
     /// `secret_name` | `blocked_path`: never uploaded, fetched, shown or deleted (card EABB035C).
     var held: String? = nil
     /// The upload safety assessment of a differing file, before it is selected in the project tab.
     var uploadState: String? = nil
+    var requiredUploads: [String]? = nil
+    var wasRolledBack: Bool? = nil
 }
 
 extension DeployCompareFile {
@@ -107,9 +115,12 @@ struct DeployCompareResult: Content {
     let ok: Bool
     let code: String?
     let summary: DeployCompareSummary?
-    let files: [DeployCompareFile]?
+    var files: [DeployCompareFile]?
     /// The repository state when the manifest was read from GitHub.
     var source: DeploySourceDTO? = nil
+    var excludedCount: Int? = nil
+    var excludedPaths: [String]? = nil
+    var dependencyInspectionIncomplete: Bool? = nil
 }
 
 struct DeployManifestEntry: Content {
@@ -127,6 +138,7 @@ struct DeployCompareRequest: Content {
     var files: [DeployManifestEntry]?
     var ref: String?
     var repository: String?
+    var inspectDependencies: Bool? = nil
 }
 struct DeployHostKeyRequest: Content { let fingerprint: String }
 
@@ -147,10 +159,11 @@ struct DeployTargetRequest: Decodable {
     var tlsCertificate: DeployChange<String> = .keep
     var healthURL: DeployChange<String> = .keep
     var reviewCardOnFetch: Bool?
+    var healthURLs: [String]?
     var rules: DeployRulesDTO?
 
     private enum Keys: String, CodingKey {
-        case name, stage, `protocol`, host, port, basePath, username, password, privateKey, privateKeyPassphrase, tlsCertificate, healthURL, reviewCardOnFetch, rules
+        case name, stage, `protocol`, host, port, basePath, username, password, privateKey, privateKeyPassphrase, tlsCertificate, healthURL, healthURLs, reviewCardOnFetch, rules
     }
 
     init(from decoder: any Decoder) throws {
@@ -170,6 +183,7 @@ struct DeployTargetRequest: Decodable {
         password = try change(.password); privateKey = try change(.privateKey)
         privateKeyPassphrase = try change(.privateKeyPassphrase); tlsCertificate = try change(.tlsCertificate)
         healthURL = try change(.healthURL)
+        healthURLs = try c.decodeIfPresent([String].self, forKey: .healthURLs)
         reviewCardOnFetch = try c.decodeIfPresent(Bool.self, forKey: .reviewCardOnFetch)
         rules = try c.decodeIfPresent(DeployRulesDTO.self, forKey: .rules)
     }
@@ -331,14 +345,16 @@ struct DeployService: Sendable {
         }
         if !protocolValue.usesTLS { certificate = nil }
 
-        var healthURL = creating ? nil : t.healthURL
+        var checks = creating ? [] : t.healthURLs
         switch r.healthURL {
         case .keep: break
-        case .clear: healthURL = nil
-        case .set(let value):
-            healthURL = try DeployHealthCheck.url(value, allowHTTP: app.deployAllowPrivateHosts && stage == "test").absoluteString
+        case .clear: checks = []
+        case .set(let value): checks = [value]
         }
-        if let healthURL { _ = try DeployHealthCheck.url(healthURL, allowHTTP: app.deployAllowPrivateHosts && stage == "test") }
+        if let configured = r.healthURLs { checks = configured }
+        guard checks.count <= 8, Set(checks).count == checks.count else { throw Abort(.badRequest, reason: "deploy_health_url_invalid") }
+        let addresses = try checks.map { try DeployHealthCheck.url($0, allowHTTP: app.deployAllowPrivateHosts && stage == "test").absoluteString }
+        let healthURL = addresses.isEmpty ? nil : addresses.joined(separator: "\n")
 
         // Secrets: the new state of password / key.
         var secret = DeploySecret()
@@ -473,6 +489,56 @@ struct DeployService: Sendable {
                 try await app.deployTransport.read(conn, paths: paths)
             }
             result.source = source?.info
+            if let source {
+                let excluded = source.files.keys.filter { rules.isExcluded($0) }
+                result.excludedCount = excluded.count
+                result.excludedPaths = Array(excluded.sorted().prefix(12))
+                if request.inspectDependencies == true {
+                    let recovered = try await DeployUploadService(app: app, user: user)
+                        .rolledBackHealthPaths(id, endpoint: DeployUploadService.endpointDigest(t), commit: source.info.commit)
+                    let available = Set(listed.map(\.path))
+                    var remainingBytes = 2 * 1024 * 1024
+                    var remainingFiles = 100
+                    var files = result.files ?? []
+                    for i in files.indices where files[i].status != "same" && files[i].held == nil {
+                        if recovered.contains(files[i].serverPath) { files[i].wasRolledBack = true }
+                        guard files[i].serverPath.lowercased().hasSuffix(".php"),
+                              let entry = source.files[files[i].path], let blob = entry.gitBlob else { continue }
+                        guard remainingFiles > 0, entry.size <= min(remainingBytes, DeployDiff.maxBytes) else {
+                            result.dependencyInspectionIncomplete = true
+                            continue
+                        }
+                        remainingFiles -= 1
+                        remainingBytes -= entry.size
+                        try Task.checkCancellation()
+                        guard let content = try? await source.client.blob(blob) else {
+                            try Task.checkCancellation()
+                            result.dependencyInspectionIncomplete = true
+                            continue
+                        }
+                        let file = DeployUploadFile(path: files[i].serverPath, data: content)
+                        let missing = DeployPHPDependencies.requiredPaths(in: file).compactMap { candidates in
+                            candidates.contains(where: available.contains) ? nil : candidates.first
+                        }
+                        if !missing.isEmpty { files[i].requiredUploads = Array(Set(missing)).sorted() }
+                    }
+                    // Bound optional history requests. GitHub may also omit history for a path.
+                    let dated = files.indices.filter { files[$0].status != "same" && files[$0].repoSize != nil && files[$0].held == nil }.prefix(24)
+                    let client = source.client
+                    let commit = source.info.commit
+                    let dates = await withTaskGroup(of: (Int, String?).self) { group in
+                        for i in dated {
+                            let path = files[i].path
+                            group.addTask { (i, try? await client.lastChange(of: path, at: commit)) }
+                        }
+                        var dates: [(Int, String?)] = []
+                        for await date in group { dates.append(date) }
+                        return dates
+                    }
+                    for (i, date) in dates { files[i].repoModified = date }
+                    result.files = files
+                }
+            }
             app.logger.info("deploy compare ok", metadata: ["target": .string(id.uuidString), "files": .stringConvertible(result.files?.count ?? 0)])
             return result
         } catch let e as GitHubError {

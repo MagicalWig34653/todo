@@ -48,7 +48,11 @@ done
 docker exec "$sftp" sh -ec '
   site=/home/deploy/site
   printf "<?php echo \"before\";" > "$site/index.php"
-  touch -t 202001020304 "$site/index.php"
+  mkdir -p "$site/api" "$site/dialog"
+  printf "<?php echo \"before\";" > "$site/api/status.php"
+  printf "<?php echo \"before\";" > "$site/dialog/index.php"
+  printf "body { color: red; }\n\nmain { padding: 1px; }\n\nfooter { color: red; }\n" > "$site/style.css"
+  touch -t 202001020304 "$site/index.php" "$site/api/status.php" "$site/dialog/index.php" "$site/style.css"
   chown -R 1001 "$site"
 '
 owned_http="$(docker run -d --name "$http" -p '127.0.0.1::8080' -v "$volume:/site:ro" \
@@ -82,10 +86,15 @@ def git(*args):
     subprocess.run(["git", "-C", str(tree), "-c", "user.name=E2E",
                     "-c", "user.email=e2e@example.invalid", *args], check=True)
 
-(tree / "z").mkdir()
-(tree / "z/feature.php").write_text("<?php function feature() { return 'ready'; }\n")
+for folder in ("z", "api", "dialog", "docs"):
+    (tree / folder).mkdir()
+(tree / "z/output.php").write_text("<?php function output() { return 'ready'; }\n")
+(tree / "z/feature.php").write_text("<?php include_once __DIR__ . '/output.php';\nfunction feature() { return output(); }\n")
 (tree / "index.php").write_text("<?php require_once __DIR__ . '/z/feature.php';\necho feature();\n")
-git("add", "index.php", "z/feature.php")
+(tree / "api/status.php").write_text("<?php include dirname(__DIR__) . '/z/output.php';\necho output();\n")
+(tree / "dialog/index.php").write_text("<?php include_once dirname(__DIR__) . '/z/feature.php';\necho feature();\n")
+(tree / "docs/example.txt").write_text("This file is excluded by the default deploy rules.\n")
+git("add", "index.php", "z", "api", "dialog", "docs")
 git("commit", "-qm", "Require the new feature")
 git("push", "-q", str(bare), "main")
 git("switch", "-qc", "broken")
@@ -93,6 +102,11 @@ git("switch", "-qc", "broken")
 git("add", "index.php")
 git("commit", "-qm", "Exercise HTTP failure and recovery")
 git("push", "-q", str(bare), "broken")
+git("switch", "-qc", "partial", "main")
+(tree / "style.css").write_text("body { color: green; }\n\nmain { padding: 1px; }\n\nfooter { color: green; }\n")
+git("add", "style.css")
+git("commit", "-qm", "Two independent CSS changes")
+git("push", "-q", str(bare), "partial")
 config = {
     "appID": "424242", "slug": "todolino-e2e", "clientID": "Iv23liE2ECLIENT",
     "clientSecret": os.environ["GITHUB_APP_CLIENT_SECRET"], "githubURL": os.environ["GITHUB_API_URL"],

@@ -54,6 +54,14 @@ def git_route(bare, repository, pulls, method, rest, body, query=""):
     if method == "GET" and rest == "/branches":
         lines = out(bare, "for-each-ref", "--format=%(objectname) %(refname:lstrip=2)", "refs/heads").split("\n")
         return 200, [{"name": name, "commit": {"sha": sha}} for sha, name in (l.split(" ", 1) for l in lines if l)]
+    if method == "GET" and rest == "/commits":
+        args = urllib.parse.parse_qs(query)
+        commit, path = args.get("sha", [""])[0], args.get("path", [""])[0]
+        if not commit or not path or git(bare, "cat-file", "-e", commit + "^{commit}", check=False).returncode != 0:
+            return 404, {"message": "Not Found"}
+        date = out(bare, "--literal-pathspecs", "log", "-1", "--format=%cd", "--date=format-local:%Y-%m-%dT%H:%M:%SZ",
+                   commit, "--", path, env={"TZ": "UTC"})
+        return 200, [{"commit": {"committer": {"date": date}}}] if date else []
     if method == "GET" and rest.startswith("/commits/"):
         found = git(bare, "rev-parse", "--verify", "-q", rest.rsplit("/", 1)[1] + "^{commit}", check=False)
         if found.returncode != 0: return 422, {"message": "No commit found"}

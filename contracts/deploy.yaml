@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Todolino Deploy-Ziele (SFTP, FTP, FTPS) – Phase 1a bis 3 (Schreiben nur auf Test-Ziele, nur nach Freigabe)
-  version: 1.11.0
+  version: 1.12.0
   description: |
     Karte 354ADE12, ADR 0039, Konzept im Orchestrator docs/konzept-deploy-sftp.md (Abschnitt 8 vor 1–7).
 
@@ -58,8 +58,9 @@ info:
     weiteren Branches liegen (sonst deploy_github_commit_foreign: GitHub beantwortet auch Commits, die nur ein Fork hat). Nur
     gewöhnliche Dateien (Modus 100644/100755; Symlinks und Submodule fehlen), höchstens 50 000, abgeschnittene Verzeichnisliste =
     deploy_github_repository_too_large. Verglichen wird mit den Blob-IDs von git, auch nach CRLF -> LF und LF -> CRLF; für den
-    Abgleich wird kein Dateiinhalt von GitHub geladen. .gitattributes (eol) und Git LFS werden nicht angewandt: es zählen die
-    gespeicherten Bytes. `files` zusammen mit ref oder repository (Holen: baseCommit oder repository) = 400 deploy_source_ambiguous.
+    herkömmlichen Abgleich genügen die Blob-IDs. .gitattributes (eol) und Git LFS werden nicht angewandt. Der optionale
+    Prüfhinweis `inspectDependencies` liest abweichende PHP-Dateien bis zu einem festen Budget.
+    `files` zusammen mit ref oder repository (Holen: baseCommit oder repository) = 400 deploy_source_ambiguous.
     Codes (200 mit ok=false): deploy_github_not_configured, deploy_github_config_invalid, deploy_github_repository_not_allowed,
     deploy_github_repository_required, deploy_github_branch_missing, deploy_github_commit_missing, deploy_github_commit_foreign,
     deploy_github_ref_invalid, deploy_github_repository_too_large und die Zugriffsfehler der Verbindung (unten). Ist GitHub nicht
@@ -171,7 +172,10 @@ info:
     server_deleted sind mit overrideDrift=true übergehbar, symlink und unverified nicht. Uploads löschen nur mit deletes (1.9.0). Der Lauf liest den
     Server erneut (jede Abweichung: deploy_plan_stale), sichert vor dem Schreiben und liest danach nach. Grenzen: 500 Dateien, 8 MB je
     Datei, 16 MB Inhalt, 64 MB Sicherung, 10 wartende Pläne je Ziel, 2 Planungen gleichzeitig (409 deploy_planning_busy), 24 Stunden
-    Gültigkeit, Sicherungen der letzten 5 Läufe. Pfade, in denen Unicode ein "/" mit dem Nachbarzeichen verbindet, sind ungültig
+    Gültigkeit, Sicherungen der letzten 5 Läufe. Statisch erkennbare PHP-Voraussetzungen müssen vor dem ersten Schreiben vorhanden
+    oder im Plan enthalten sein. Todolino schreibt und prüft sie vor ihren Verbrauchern. Danach werden bis zu acht optionale
+    HTTPS-Adressen per GET geprüft, auch beim Rückweg. Ziele ohne Prüfadresse bleiben für Personen und Agenten nach denselben
+    Freigaberegeln nutzbar. Es findet dann nur die Dateiüberprüfung statt. Pfade, in denen Unicode ein "/" mit dem Nachbarzeichen verbindet, sind ungültig
     (deploy_manifest_invalid, auch bei Abgleich, Holen und Pull Request). FTP-Links werden mit LIST -a geprüft.
 servers:
   - url: http://localhost:28080
@@ -203,6 +207,11 @@ paths:
                 taskIDs: {type: array, maxItems: 50, items: {type: string, format: uuid}, description: Karten des Projekts}
                 only: {type: array, maxItems: 500, items: {type: string}, description: '1.9.0: nur diese Server-Pfade des Repo-Stands hochladen (Vorgabe alle abweichenden)'}
                 deletes: {type: array, maxItems: 500, items: {type: string}, description: '1.9.0: Server-Pfade löschen; nur Dateien, die nur auf dem Server liegen, innerhalb der Regeln, nicht ausgeschlossen, nicht wie Geheimnisse benannt; sonst 400 deploy_selection_invalid'}
+                partial:
+                  type: array
+                  maxItems: 500
+                  description: 'Ein Textabschnitt je ausgewähltem Server-Pfad, nur mit GitHub als Quelle und im Feld only. Geänderte Fassungen liefern 409 deploy_plan_stale.'
+                  items: {$ref: '#/components/schemas/DeployPartialUpload'}
       responses:
         '200': {description: 'Ergebnis; ok=false mit code (deploy_plan_content_missing, deploy_host_key_unconfirmed oder Fehlercode der Verbindung)', content: {application/json: {schema: {$ref: '#/components/schemas/DeployPlanResult'}}}}
         '400': {description: 'deploy_manifest_invalid, deploy_source_ambiguous, deploy_plan_invalid, deploy_plan_content_invalid, deploy_plan_too_large, deploy_task_invalid, deploy_prod_unencrypted'}
@@ -362,6 +371,8 @@ paths:
                   repoEol: {type: string, enum: [lf, crlf, mixed, none]}
                   serverEol: {type: string, enum: [lf, crlf, mixed, none]}
                   binary: {type: boolean}
+                  repoSHA: {type: string, description: 'SHA-256 der lokalen Textfassung für den Teil-Upload'}
+                  serverSHA: {type: string, description: 'SHA-256 der Serverfassung für den Teil-Upload'}
                   source: {$ref: '#/components/schemas/DeploySource'}
         '401': {description: Keine Personen-Sitzung}
         '403': {description: Ohne edit am Projekt}
@@ -380,6 +391,7 @@ paths:
                 files: {type: array, maxItems: 50000, items: {$ref: '#/components/schemas/ManifestEntry'}, description: 'Manifest des Aufrufers; ohne dieses Feld liest der Server GitHub'}
                 ref: {type: string, maxLength: 255, description: 'nur ohne files: Branch oder Commit (Vorgabe Standard-Branch)'}
                 repository: {type: string, description: 'nur ohne files: owner/repo, nötig bei mehreren'}
+                inspectDependencies: {type: boolean, default: false, description: 'REST, nur ohne files: PHP-Voraussetzungen vorab markieren und Änderungsdaten ausgewählter Dateien laden'}
       responses:
         '200': {description: 'Ergebnis; ok=false mit code (GitHub oder Verbindung)', content: {application/json: {schema: {$ref: '#/components/schemas/DeployCompareResult'}}}}
         '400': {description: 'deploy_manifest_invalid, deploy_source_ambiguous'}
@@ -516,6 +528,17 @@ components:
         code: {type: string}
         missing: {type: array, items: {type: string}}
         plan: {$ref: '#/components/schemas/DeployPlan'}
+    DeployPartialUpload:
+      type: object
+      required: [path, repoSHA, serverSHA, repoStart, repoCount, serverStart, serverCount]
+      properties:
+        path: {type: string, description: 'Server-Pfad aus dem Abgleich'}
+        repoSHA: {type: string}
+        serverSHA: {type: string}
+        repoStart: {type: integer, minimum: 0, description: 'Nullbasierter Anfang der Zeilen im Repo'}
+        repoCount: {type: integer, minimum: 0}
+        serverStart: {type: integer, minimum: 0, description: 'Nullbasierter Anfang des zu ersetzenden Texts'}
+        serverCount: {type: integer, minimum: 0}
     DeployPlan:
       type: object
       required: [id, targetID, targetName, stage, kind, state, taskIDs, createdAt, expiresAt, overrideDrift, summary, files, blockers, findings, blocked, overridable, written, canRollback]
@@ -548,8 +571,10 @@ components:
         overridable: {type: boolean, description: gesperrt, aber jede Sperre ist übergehbar}
         written: {type: array, items: {type: string}, description: Serverpfade, die nach dem Lauf nachweislich so dastehen wie geplant}
         code: {type: string}
-        healthStatus: {type: integer, minimum: 100, maximum: 599, description: 'HTTP-Status der Prüfadresse nach Übertragung oder Rückweg (1.11.0)'}
+        healthStatus: {type: integer, minimum: 100, maximum: 599, description: 'HTTP-Status der ersten fehlgeschlagenen oder letzten erfolgreichen Prüfung der Seite'}
+        failedHealthURL: {type: string, format: uri, description: 'Erste fehlgeschlagene Prüfadresse, nur REST'}
         failedStep: {type: string, enum: [login, read, backup, dependencies, write, verify, health], description: 'Schritt, an dem der Lauf scheiterte'}
+        failedPath: {type: string, description: 'Fehlende PHP-Voraussetzung als Server-Pfad'}
         failedFolder: {type: string, description: 'Ordner, in dem der Schritt fehlgeschlagen ist, "" = Basispfad'}
         canRollback: {type: boolean, description: 'nur der letzte schreibende Lauf, und nur wenn er etwas geschrieben hat (1.7.0)'}
     GitHubUrl: {type: object, required: [url], properties: {url: {type: string}}}
@@ -652,7 +677,8 @@ components:
         privateKey: {type: string, nullable: true, writeOnly: true, description: 'nur sftp, PEM/OpenSSH'}
         privateKeyPassphrase: {type: string, nullable: true, writeOnly: true}
         tlsCertificate: {type: string, nullable: true, description: 'PEM, nur ftps'}
-        healthURL: {type: string, format: uri, nullable: true, description: 'HTTPS-Adresse ohne Zugangsdaten, Parameter oder Sprungmarke. Fehlt bei unveränderten Zielen und wird per null gelöscht.'}
+        healthURL: {type: string, format: uri, nullable: true, description: 'Legacy-Einstellung für eine HTTPS-Adresse; null entfernt die Prüfadressen.'}
+        healthURLs: {type: array, maxItems: 8, uniqueItems: true, items: {type: string, format: uri}, description: 'HTTPS ohne Zugangsdaten, Parameter oder Sprungmarke. Ersetzt healthURL, eine leere Liste entfernt die Prüfadressen.'}
         reviewCardOnFetch: {type: boolean, default: true, description: 'Beim Holen in der PWA eine Prüfkarte anlegen. Fehlt bei unveränderter Einstellung.'}
         rules: {$ref: '#/components/schemas/Rules'}
     DeployTarget:
@@ -671,7 +697,8 @@ components:
         authMethod: {type: string, enum: [password, key]}
         hostKey: {type: object, required: [confirmed], properties: {confirmed: {type: boolean}, type: {type: string}, fingerprint: {type: string}}}
         tlsCertificatePinned: {type: boolean}
-        healthURL: {type: string, format: uri}
+        healthURL: {type: string, format: uri, description: 'Erste Prüfadresse für ältere Clients'}
+        healthURLs: {type: array, maxItems: 8, items: {type: string, format: uri}}
         reviewCardOnFetch: {type: boolean, default: true}
         rules: {$ref: '#/components/schemas/Rules'}
         effectiveExcludes: {type: array, items: {type: string}}
@@ -680,13 +707,14 @@ components:
     DeployTargetSummary:
       type: object
       description: Sicht der Agenten (MCP list_deploy_targets)
-      required: [id, name, stage, protocol, hostKeyConfirmed]
+      required: [id, name, stage, protocol, hostKeyConfirmed, healthCheckCount]
       properties:
         id: {type: string, format: uuid}
         name: {type: string}
         stage: {type: string}
         protocol: {type: string}
         hostKeyConfirmed: {type: boolean}
+        healthCheckCount: {type: integer, minimum: 0, maximum: 8}
     DeployTestResult:
       type: object
       required: [ok]
@@ -754,6 +782,9 @@ components:
         ok: {type: boolean}
         code: {type: string}
         source: {$ref: '#/components/schemas/DeploySource'}
+        excludedCount: {type: integer, description: 'Anzahl der durch Zielregeln ausgeschlossenen Repo-Dateien'}
+        excludedPaths: {type: array, maxItems: 12, items: {type: string}, description: 'Beispiele aus den ausgeschlossenen Dateien'}
+        dependencyInspectionIncomplete: {type: boolean, description: 'Die Vorschau zur Dateiauswahl hat ihr Lesebudget erreicht'}
         summary: {type: object, properties: {same: {type: integer}, new: {type: integer}, changed: {type: integer}, serverOnly: {type: integer}, unverified: {type: integer}}}
         files:
           type: array
@@ -766,6 +797,9 @@ components:
               status: {type: string, enum: [same, new, changed, serverOnly, unverified]}
               uploadState: {type: string, enum: [new, changed, older, conflict, unverified], description: 'Einstufung für die Vorauswahl anhand des letzten bekannten Serverstands und Commit-Datums (1.11.0)'}
               repoSize: {type: integer}
+              repoModified: {type: string, format: date-time, description: 'Letzter Git-Commit der Datei im verglichenen Stand, soweit im Vorschau-Budget ermittelbar'}
               serverSize: {type: integer}
+              requiredUploads: {type: array, items: {type: string}, description: 'Noch nicht auf dem Server vorhandene PHP-Voraussetzungen'}
+              wasRolledBack: {type: boolean, description: 'Datei des gleichen Commits, die der letzte Rückweg nach einer fehlgeschlagenen HTTP-Prüfung zurückgenommen hat'}
               serverModified: {type: string, format: date-time, description: '1.9.0: Änderungsdatum auf dem Server, wenn der Server es meldet'}
               held: {type: string, enum: [secret_name, blocked_path], description: '1.9.0: wird nie hochgeladen, geholt, angezeigt oder gelöscht; die Sync-Ansicht bietet keine Aktion an'}

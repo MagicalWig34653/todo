@@ -6,7 +6,7 @@ import Vapor
 extension MCPController {
     static let deployTools: [Tool] = [
         Tool(name: "list_deploy_targets", scope: "projects:read",
-             description: "List the deploy targets (SFTP, FTP, FTPS servers) of a project: {targets: [{id, name, stage, protocol, hostKeyConfirmed}]}. Never host, user, path or credentials. Targets are created and changed only by persons in the PWA.",
+             description: "List the deploy targets (SFTP, FTP, FTPS servers) of a project: {targets: [{id, name, stage, protocol, hostKeyConfirmed, healthCheckCount}]}. With zero HTTP checks a person can still approve a transfer; Todolino verifies the written files and skips HTTP checks. Never host, user, path or credentials. Targets are created and changed only by persons in the PWA.",
              properties: ["projectID": Schema.uuid("Project whose targets to list; must be in your grant.")], required: ["projectID"]),
         Tool(name: "test_deploy_target", scope: "projects:read",
              description: "Connection test of a deploy target with its stored credentials (needs edit rights on the project). Answer {ok, code?, files?}: files = number of files below the base path. Codes: deploy_host_key_unconfirmed (a person must confirm the SFTP host key first), deploy_host_key_mismatch, deploy_tls_untrusted, deploy_auth_failed, deploy_base_path_missing, deploy_unreachable, deploy_target_blocked (never allowed: loopback, link-local, the server itself, unknown name), deploy_target_not_allowed (internal address: an administrator must release it under server settings, security, and only administrator accounts may use it), deploy_transport_unavailable, deploy_failed. Changes nothing on the server.",

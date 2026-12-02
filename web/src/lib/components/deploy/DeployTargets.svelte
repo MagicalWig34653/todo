@@ -31,7 +31,6 @@
 	import { Select } from '#lib/components/ui/select/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import DeployPhpStorm from './DeployPhpStorm.svelte';
-	import DeployPlans from './DeployPlans.svelte';
 	import GitHubRepositories from './GitHubRepositories.svelte';
 	import Server from '@lucide/svelte/icons/server';
 	import ShieldAlert from '@lucide/svelte/icons/shield-alert';
@@ -43,7 +42,7 @@
 	 * confirmation, and the read-only sync view. Persons with manage edit targets; edit runs test and compare. The server checks
 	 * every right again. Secrets are write-only: the form never shows a stored password, key or passphrase.
 	 */
-	let { project }: { project: Project } = $props();
+	let { project, startCreate = false, onhistory }: { project: Project; startCreate?: boolean; onhistory: (target: string) => void } = $props();
 
 	const role = $derived(roleOf(project));
 	const canManage = $derived(can(role, 'editProject'));
@@ -72,6 +71,7 @@
 
 	// ---- form ---------------------------------------------------------------------------------------------------------
 	let editing = $state<DeployTarget | 'new' | null>(null);
+	$effect(() => { if (startCreate && canManage) untrack(() => void openForm()); });
 	let form = $state<DeployForm>(emptyForm());
 	let formError = $state('');
 	let saving = $state(false);
@@ -187,23 +187,12 @@
 		}
 	}
 
-	// ---- upload plans -------------------------------------------------------------------------------------------------
-	let uploading = $state<DeployTarget | null>(null);
-	function openPlans(target: DeployTarget) {
-		closeForm();
-		deleting = null;
-		message = '';
-		uploading = target;
-	}
-
 	const heading = 'text-muted-foreground text-xs font-semibold tracking-wide uppercase';
 	const fid = (name: string) => `deploy-f-${name}`;
 </script>
 
 <div class="flex min-w-0 flex-col gap-4" data-testid="deploy-targets">
-	{#if uploading}
-		<DeployPlans target={uploading} {canManage} onback={() => (uploading = null)} />
-	{:else if status === 'loading'}
+	{#if status === 'loading'}
 		<p class="text-muted-foreground min-h-16 text-sm" role="status">{t('deploy.loading')}</p>
 	{:else if status === 'failed'}
 		<div class="flex flex-wrap items-center gap-2" role="alert">
@@ -254,7 +243,7 @@
 				</div>
 				<div class="flex flex-col gap-1.5 sm:col-span-2">
 					<label class="text-sm font-medium" for={fid('health')}>{t('deploy.form.healthURL')}</label>
-					<Input id={fid('health')} type="url" autocomplete="off" maxlength={1024} aria-describedby={fid('health-h')} bind:value={form.healthURL} />
+					<Textarea id={fid('health')} rows={3} autocomplete="off" maxlength={8192} aria-describedby={fid('health-h')} bind:value={form.healthURL} />
 					<p class="text-muted-foreground text-xs" id={fid('health-h')}>{t('deploy.form.healthURLHint')}</p>
 				</div>
 				<label class="flex items-center gap-2 text-sm sm:col-span-2">
@@ -384,7 +373,7 @@
 						<div class="flex flex-wrap gap-1.5" role="group" aria-label={t('deploy.actions', { name: target.name })}>
 							{#if canRun}
 								<Button size="sm" variant="outline" class="aria-disabled:opacity-60" aria-disabled={testing === target.id} data-testid="deploy-test" onclick={() => void test(target)}>{testing === target.id ? t('deploy.testing') : t('deploy.test')}</Button>
-								<Button size="sm" variant="outline" data-testid="deploy-plans-open" onclick={() => openPlans(target)}>{t('deploy.plans.open')}</Button>
+								<Button size="sm" variant="outline" data-testid="deploy-plans-open" onclick={() => onhistory(target.id)}>{t('deploy.plans.open')}</Button>
 							{/if}
 							{#if canManage}
 								<Button size="sm" variant="ghost" data-testid="deploy-edit" onclick={() => void openForm(target)}>{t('deploy.edit')}</Button>
@@ -432,5 +421,5 @@
 		{/if}
 		<GitHubRepositories {project} />
 	{/if}
-	<p role="status" aria-live="polite" class="text-success text-sm font-medium empty:hidden" data-testid="deploy-status">{uploading || editing ? '' : message}</p>
+	<p role="status" aria-live="polite" class="text-success text-sm font-medium empty:hidden" data-testid="deploy-status">{editing ? '' : message}</p>
 </div>

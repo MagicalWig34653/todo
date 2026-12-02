@@ -22,6 +22,8 @@ struct DeployDiffResult: Content {
     var repoEol: String?
     var serverEol: String?
     var binary: Bool?
+    var repoSHA: String?
+    var serverSHA: String?
     var source: DeploySourceDTO?
 }
 
@@ -79,7 +81,8 @@ extension DeployService {
             let binary = (repo != nil && repoText == nil) || (server != nil && serverText == nil)
             return DeployDiffResult(ok: true, path: repoPath, serverPath: r.serverPath, repoText: binary ? nil : repoText,
                                     serverText: binary ? nil : serverText, repoEol: binary ? nil : repoText.map(DeployDiff.eol),
-                                    serverEol: binary ? nil : serverText.map(DeployDiff.eol), binary: binary, source: source.info)
+                                    serverEol: binary ? nil : serverText.map(DeployDiff.eol), binary: binary, repoSHA: binary ? nil : repo.map(Self.sha256),
+                                    serverSHA: binary ? nil : server.map(Self.sha256), source: source.info)
         } catch let e as GitHubError {
             logGitHub(t, e)
             return refused(e.code)

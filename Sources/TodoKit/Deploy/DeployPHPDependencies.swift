@@ -1,6 +1,6 @@
 import Foundation
 
-/// Extracts static paths from PHP require statements. Dynamic requires, absolute paths and PHP's custom include_path
+/// Extracts static paths from PHP include and require statements. Dynamic references, absolute paths and PHP's custom include_path
 /// are outside this check. The HTTP probe exercises runtime dependencies when a target has a check URL.
 enum DeployPHPDependencies {
     private static let tokens = try! NSRegularExpression(
@@ -24,7 +24,7 @@ enum DeployPHPDependencies {
         }
         let folder = file.path.split(separator: "/").dropLast().map(String.init)
         return parts.indices.compactMap { index in
-            guard ["require", "require_once"].contains(parts[index].lowercased()),
+            guard ["require", "require_once", "include", "include_once"].contains(parts[index].lowercased()),
                   index == 0 || !["->", "::", "$"].contains(parts[index - 1]) else { return nil }
             var i = index + 1
             func take(_ expected: String) -> Bool {
@@ -34,9 +34,18 @@ enum DeployPHPDependencies {
             }
             let parenthesized = take("(")
             let expressionStart = i
-            let anchored = take("__dir__") || (take("dirname") && take("(") && take("__file__") && take(")"))
-            if anchored && !take(".") { return nil }
-            if !anchored { i = expressionStart }
+            var root: [String]? = nil
+            if take("__dir__") {
+                root = folder
+            } else if take("dirname") && take("(") {
+                if take("__file__") && take(")") {
+                    root = folder
+                } else if take("__dir__") && take(")"), !folder.isEmpty {
+                    root = Array(folder.dropLast())
+                }
+            }
+            if root != nil && !take(".") { return nil }
+            if root == nil { i = expressionStart }
             guard i < parts.count else { return nil }
             let literal = parts[i]
             guard literal.count >= 3, let quote = literal.first, quote == "'" || quote == "\"", literal.last == quote else { return nil }
@@ -45,9 +54,9 @@ enum DeployPHPDependencies {
             i += 1
             if parenthesized && !take(")") { return nil }
             guard i == parts.count || [";", ")", ",", "}"].contains(parts[i]) else { return nil }
-            if anchored {
+            if let root {
                 guard path.hasPrefix("/") else { return nil }
-                return normalize(folder, String(path.dropFirst())).map { [$0] }
+                return normalize(root, String(path.dropFirst())).map { [$0] }
             }
             guard !path.hasPrefix("/") else { return nil }
             let roots = path.hasPrefix("./") || path.hasPrefix("../") ? [folder] : [folder, []]

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { api } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
-	import { deployErrorText, sideBySide, type DeployDiffResult } from '#lib/deploy.js';
+	import { deployErrorText, partialDiffSelection, sideBySide, type DeployDiffResult, type DeployPartialUpload } from '#lib/deploy.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 
 	/**
@@ -13,22 +13,48 @@
 		repository,
 		commit,
 		serverLabel = '',
+		selection,
+		onsection,
 		onclose
-	}: { targetID: string; serverPath: string; repository: string; commit?: string; serverLabel?: string; onclose: () => void } = $props();
+	}: { targetID: string; serverPath: string; repository: string; commit?: string; serverLabel?: string; selection?: DeployPartialUpload; onsection?: (selection: DeployPartialUpload | null) => void; onclose: () => void } = $props();
 
 	let result = $state<DeployDiffResult | null>(null);
 	let error = $state('');
-	let current = $state(-1);
+	let current = $state(0);
+	let cssMode = $state(false);
 	let body = $state<HTMLElement | null>(null);
 	let panel = $state<HTMLElement | null>(null);
-	const diff = $derived(result?.ok && !result.binary ? sideBySide(result.repoText, result.serverText) : null);
+	const isCSS = $derived(serverPath.toLowerCase().endsWith('.css'));
+	const diff = $derived(result?.ok && !result.binary
+		? sideBySide(cssMode ? rules(result.repoText) : result.repoText, cssMode ? rules(result.serverText) : result.serverText)
+		: null);
+	const section = $derived(!cssMode && diff && result ? partialDiffSelection(diff, current, result) : null);
+
+	function rules(text?: string): string | undefined {
+		if (text == null) return undefined;
+		const sheet = new CSSStyleSheet();
+		sheet.replaceSync(text);
+		const rows: string[] = [];
+		function visit(list: CSSRuleList, parents: string[]) {
+			for (const rule of list) {
+				const serialized = rule.cssText;
+				if (rule instanceof CSSGroupingRule && rule.cssRules.length) {
+					const label = serialized.slice(0, serialized.indexOf('{')).trim();
+					visit(rule.cssRules, [...parents, label]);
+				} else rows.push([...parents, serialized.replace(/\s*\r?\n\s*/g, ' ')].join(' › '));
+			}
+		}
+		visit(sheet.cssRules, []);
+		return rows.join('\n');
+	}
 
 	$effect(() => {
 		const wanted = serverPath;
 		let stale = false;
 		result = null;
 		error = '';
-		current = -1;
+		current = 0;
+		cssMode = false;
 		panel?.scrollIntoView({ block: 'nearest' });
 		api
 			.deployDiff(targetID, { serverPath: wanted, repository, ref: commit })
@@ -59,7 +85,12 @@
 <section class="flex min-w-0 flex-col gap-2 rounded-xl border p-3" data-testid="deploy-diff" aria-labelledby="deploy-diff-h" bind:this={panel}>
 	<div class="flex min-w-0 flex-wrap items-center gap-2">
 		<h4 id="deploy-diff-h" class="min-w-0 text-sm font-semibold [overflow-wrap:anywhere]">{t('deploy.sync.diff.title', { name: serverPath })}</h4>
-		<div class="ml-auto flex gap-2">
+		<div class="ml-auto flex flex-wrap gap-2">
+			{#if isCSS && result && !result.binary}
+				<Button size="sm" variant="outline" aria-pressed={cssMode} onclick={() => { cssMode = !cssMode; current = 0; }}>
+					{t(cssMode ? 'deploy.variant.lineDiff' : 'deploy.variant.cssRules')}
+				</Button>
+			{/if}
 			{#if diff && diff.blocks > 0}
 				<Button size="sm" variant="outline" data-testid="deploy-diff-next" onclick={next}>{t('deploy.sync.diff.next')}</Button>
 			{/if}
@@ -92,9 +123,9 @@
 						{#each diff.rows as row, i (i)}
 							<tr data-testid="deploy-diff-row" data-kind={row.kind} data-block={row.block >= 0 && diff.rows[i - 1]?.block !== row.block ? row.block : undefined} class={row.block >= 0 && row.block === current ? 'outline-ring outline-1' : ''}>
 								<td class={['text-muted-foreground px-2 text-right align-top select-none', localEffect[row.kind]]}>{row.left?.n ?? ''}</td>
-								<td class={['px-1 align-top break-all whitespace-pre-wrap', localEffect[row.kind]]}>{row.left?.text ?? ''}</td>
+								<td class={['px-1 align-top break-all whitespace-pre-wrap', localEffect[row.kind]]}>{#if row.left && row.kind !== 'same'}<span aria-label={t('deploy.variant.diffAdded')}>+ </span>{/if}{row.left?.text ?? ''}</td>
 								<td class={['text-muted-foreground border-l px-2 text-right align-top select-none', serverEffect[row.kind]]}>{row.right?.n ?? ''}</td>
-								<td class={['px-1 align-top break-all whitespace-pre-wrap', serverEffect[row.kind]]}>{row.right?.text ?? ''}</td>
+								<td class={['px-1 align-top break-all whitespace-pre-wrap', serverEffect[row.kind]]}>{#if row.right && row.kind !== 'same'}<span aria-label={t('deploy.variant.diffRemoved')}>− </span>{/if}{row.right?.text ?? ''}</td>
 							</tr>
 						{/each}
 					</tbody>
@@ -117,6 +148,13 @@
 					{/each}
 				</div>
 			</div>
+			{#if onsection && section}
+				<div class="flex flex-wrap items-center gap-2 text-sm">
+					<span class="text-muted-foreground">{current + 1} / {diff.blocks}</span>
+					<Button size="sm" variant="outline" onclick={() => onsection?.(section)}>{t('deploy.variant.partialSection')}</Button>
+					{#if selection}<Button size="sm" variant="ghost" onclick={() => onsection?.(null)}>{t('deploy.variant.partialClear')}</Button>{/if}
+				</div>
+			{/if}
 		{/if}
 	{/if}
 </section>

@@ -329,6 +329,20 @@ struct GitHubRepoClient: Sendable {
         return (try c.tree.checked("commit-read"), c.committer?.date.flatMap { ISO8601DateFormatter().date(from: $0) })
     }
 
+    /// The last commit that touched this path in the history of the pinned repository state.
+    func lastChange(of path: String, at commit: String) async throws -> String? {
+        struct Person: Decodable { let date: String? }
+        struct Commit: Decodable { let committer: Person? }
+        struct Entry: Decodable { let commit: Commit }
+        var query = URLComponents()
+        query.queryItems = [.init(name: "sha", value: commit), .init(name: "path", value: path), .init(name: "per_page", value: "1")]
+        guard let encoded = query.percentEncodedQuery else { return nil }
+        let entries = try await request(.GET, "/commits?\(encoded.replacingOccurrences(of: "+", with: "%2B"))",
+                                        operation: "file-history", as: [Entry].self)
+        guard let date = entries.first?.commit.committer?.date, ISO8601DateFormatter().date(from: date) != nil else { return nil }
+        return date
+    }
+
     func entries(ofTree sha: String) async throws -> [GitHubTreeEntry] {
         struct Tree: Decodable { let tree: [GitHubTreeEntry]; let truncated: Bool? }
         let t = try await request(.GET, "/git/trees/\(sha)", operation: "tree-read", as: Tree.self)

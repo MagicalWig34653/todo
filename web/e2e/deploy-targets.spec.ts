@@ -388,7 +388,7 @@ async function planUpload(targetID: string, files: Record<string, string>, note:
 }
 
 const onServer = (path: string) => execFileSync('docker', ['exec', 'todo-deploy-test-sftp', 'sh', '-c', `cat "/home/deploy/site/${path}" 2>/dev/null || echo FEHLT`]).toString();
-const plans = () => dialog().getByTestId('deploy-plans');
+const plans = () => page.getByTestId('deploy-plans');
 const planCard = (id: string) => plans().locator(`[data-testid="deploy-plan"][data-plan-id="${id}"]`);
 
 async function openPlans(project: string) {

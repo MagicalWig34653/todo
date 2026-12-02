@@ -1,6 +1,14 @@
 # Status
 
-## Nachtrag 02.12.2026: Deploy-Reiter, Variante A, Stufe 1
+## Nachtrag 02.12.2026 – Deploy-Reiter, Variante A nach der ersten Abnahme
+
+- Der Reiter führt beim ersten Aufruf zur Zieleinrichtung. Ziele ohne Prüfadresse unterstützen Übertragungen und weisen auf die ausbleibende Seitenprüfung hin. Der Reiter zeigt den Zeitpunkt des letzten Vergleichs, Fortschritt, Abbruch und einen Handlungsweg bei Verbindungsfehlern. Freigabe, Ablehnung und Rückweg liegen im Reiter unter „Uploads“.
+- Die Tabelle markiert fehlende PHP-Dateien vor der Übertragung, zeigt Ausschlüsse und das Git-Änderungsdatum im Rahmen der Vorschau. Die übrigen Dateien zeigen das Datum des verglichenen Git-Stands. Der Dateiname öffnet den Diff mit Plus und Minus, CSS-Regelansicht und einem auswählbaren Textabschnitt je Datei. Der Plan prüft die Prüfsummen beider Fassungen und sichert vor dem Schreiben.
+- Der Dienst berücksichtigt statisch auflösbare `include`- und `require`-Formen auch aus Unterordnern und prüft bis zu acht HTTPS-Adressen. HTTP-Fehler nennen betroffene Seite, geschriebene Dateien, Sicherung und Rückweg. Der zurückgenommene fehlerhafte Stand bleibt zunächst abgewählt. Vertrag Deploy 1.12.0 und ADR 0048, bestehendes Schema.
+- Prüfungen: vier Pflichtfälle mit gesicherten Rotläufen, zusätzlich Erststart und mehrstufige PHP-Abhängigkeiten. Swift meldete 1.317 Tests mit 35 Übersprüngen und 0 Fehlern. Sechs gezielte MariaDB-Tests, 997 Vitest-Tests, Svelte-Check und Produktions-Build waren grün. Browserprüfungen in Chromium, Firefox und WebKit, zehn SFTP-/FTPS-Regressionen und der Browserlauf gegen Wegwerf-SFTP und PHP waren grün. Die Belege liegen unter `runtime/nachweise/todolino-deploy-variant-a/nachforderung/` im Orchestrator.
+- Offen für die Sichtung: „übertragen“, rote Prod-Freigabe auf eigener Seite und vorausgewählte Prüfkarte beim Holen. Die Nachprüfung und Übernahme liegen bei der Hauptsession. Branch `codex/todolino-deploy-variant-a`.
+
+## Nachtrag 02.12.2026: Deploy-Reiter, Variante A, erste Umsetzung
 
 - PWA: Bei eingerichteten Zielen vergleicht der Projekt-Reiter beim Öffnen. Lokal, Aktion und Server stehen am Desktop nebeneinander und am Handy in derselben Zeile untereinander. Filter zeigen ihre Anzahl, Dateiauswahl öffnet den Diff darunter. Der eine Hauptknopf führt die ausgewählten Aktionen aus. Konflikte sind sichtbar und vorerst abgewählt. Überschreiben und Löschen erfordern eine sichtbare Bestätigung, Prod eine eigene Freigabe mit rotem Knopf. Die Zielverwaltung enthält Verbindung, Prüfadresse, Prüfkarte und Verlauf.
 - Backend: Neue Dateien werden übernommen. Statisch erkennbare PHP-Abhängigkeiten werden vor den Verbrauchern geschrieben und geprüft. Fehlende Voraussetzungen stoppen vor dem ersten Schreiben. Nach der Dateiüberprüfung prüft Todolino eine im Ziel hinterlegte HTTPS-Seite. HTTP 500 erscheint mit Status und Rückweg. Der Rückweg wird ebenfalls geprüft. Zwei additive Migrationen und Vertrag Deploy 1.11.0, siehe ADR 0048.

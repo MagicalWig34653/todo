@@ -10,7 +10,7 @@ export interface MockRule {
 	url: string;
 	method?: string;
 	/** Network failure instead of an answer. */
-	abort?: boolean;
+	abort?: boolean; delayMs?: number;
 	status?: number;
 	json?: unknown;
 	/** The rule ends as soon as a request with this substring in its URL is sent (that request already sees no rule). */
@@ -27,7 +27,7 @@ export async function installMocks(page: Page): Promise<void> {
 		window.fetch = async (input, init) => {
 			const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
 			const method = (init?.method ?? (typeof input === 'object' && 'method' in input ? input.method : 'GET')).toUpperCase();
-			let rules: { url: string; method?: string; abort?: boolean; status?: number; json?: unknown; until?: string; record?: boolean }[] = [];
+			let rules: { url: string; method?: string; abort?: boolean; delayMs?: number; status?: number; json?: unknown; until?: string; record?: boolean }[] = [];
 			try {
 				rules = JSON.parse(sessionStorage.getItem(key) ?? '[]');
 			} catch {
@@ -46,6 +46,16 @@ export async function installMocks(page: Page): Promise<void> {
 					/* not recorded */
 				}
 			}
+			if (rule.delayMs) await new Promise<void>((resolve, reject) => {
+				const signal = init?.signal;
+				function abort() {
+					clearTimeout(timer);
+					reject(new DOMException('Aborted', 'AbortError'));
+				}
+				const timer = setTimeout(() => { signal?.removeEventListener('abort', abort); resolve(); }, rule.delayMs);
+				if (signal?.aborted) abort();
+				else signal?.addEventListener('abort', abort, { once: true });
+			});
 			if (rule.abort) throw new TypeError('Failed to fetch');
 			return new Response(JSON.stringify(rule.json ?? {}), { status: rule.status ?? 200, headers: { 'Content-Type': 'application/json' } });
 		};

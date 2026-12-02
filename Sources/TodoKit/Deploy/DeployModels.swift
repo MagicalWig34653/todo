@@ -220,7 +220,9 @@ final class DeployTarget: Model, @unchecked Sendable {
     @OptionalField(key: "host_key_base64") var hostKeyBase64: String?
     /// FTPS: PEM of the only trusted certificate (public data); `nil` = system trust.
     @OptionalField(key: "tls_certificate") var tlsCertificate: String?
+    // Newline-delimited canonical URLs. Existing rows contain a single address.
     @OptionalField(key: "health_url") var healthURL: String?
+    var healthURLs: [String] { healthURL?.split(separator: "\n").map(String.init) ?? [] }
     @OptionalField(key: "review_card_on_fetch") var reviewCardOnFetch: Bool?
     @Field(key: "rules") var rules: String
     @Field(key: "created_by") var createdBy: UUID

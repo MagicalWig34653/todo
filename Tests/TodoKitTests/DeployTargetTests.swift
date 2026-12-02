@@ -344,7 +344,8 @@ final class DeployTargetTests: XCTestCase {
             XCTAssertFalse(list.isError, list.text)
             let targets = try XCTUnwrap(list.json?["targets"] as? [Obj])
             XCTAssertEqual(targets.count, 1)
-            XCTAssertEqual(Set(targets[0].keys), ["id", "name", "stage", "protocol", "hostKeyConfirmed"])
+            XCTAssertEqual(Set(targets[0].keys), ["id", "name", "stage", "protocol", "hostKeyConfirmed", "healthCheckCount"])
+            XCTAssertEqual(targets[0]["healthCheckCount"] as? Int, 0)
 
             let test = try await f.mcp(token, "test_deploy_target", ["targetID": id])
             XCTAssertFalse(test.isError, test.text)
@@ -493,9 +494,16 @@ final class FakeDeployTransport: DeployTransport, @unchecked Sendable {
     var leftoverSuffix: String? { get { lock.withLock { _leftover } } set { lock.withLock { _leftover = newValue } } }
 
     private var _healthResponse = 200
+    private var _healthAddresses: [URL] = []
     var healthResponse: Int { get { lock.withLock { _healthResponse } } set { lock.withLock { _healthResponse = newValue } } }
+    var healthAddresses: [URL] { lock.withLock { _healthAddresses } }
 
-    func healthCheck(_ url: URL, address: String) async throws -> Int { healthResponse }
+    func healthCheck(_ url: URL, address: String) async throws -> Int {
+        lock.withLock {
+            _healthAddresses.append(url)
+            return _healthResponse
+        }
+    }
 
     func linkedPaths(_ connection: DeployConnection, paths: [String]) async throws -> Set<String> {
         if let beforeLinkCheck { await beforeLinkCheck() }

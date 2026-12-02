@@ -25,7 +25,7 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 	const made = await api.post(`/v1/projects/${project.id}/deploy-targets`, {
 		data: {
 			name: 'Test', stage: 'test', protocol: 'sftp', host: '127.0.0.1', port: Number(sftpPort),
-			basePath: 'site', username: 'deploy', password: 'local-e2e-password', healthURL: site
+			basePath: 'site', username: 'deploy', password: 'local-e2e-password', healthURLs: [new URL('/api/status.php', site).href, site]
 		}
 	});
 	expect(made.status(), await made.text()).toBe(201);
@@ -46,46 +46,51 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 	const transfer = view.getByTestId('deploy-transfer');
 	const result = view.getByTestId('deploy-result');
 	const refresh = view.getByRole('button', { name: 'Neu vergleichen' });
-	const dependency = view.getByTestId('deploy-sync-file').filter({ hasText: 'z/feature.php' });
+	const dependency = view.locator('[data-testid="deploy-sync-file"][data-path="z/feature.php"]');
 	await expect(dependency).toHaveAttribute('data-status', 'new', { timeout: 15_000 });
-	await expect(transfer).toHaveText('2 Änderungen auf Test übertragen');
-	if (screenshots) {
+	await expect(dependency).toContainText('Geändert am');
+	const exclusions = view.getByText('1 Datei ausgeschlossen', { exact: true });
+	await exclusions.click();
+	await expect(view.getByText('docs/example.txt', { exact: true })).toBeVisible();
+	await exclusions.click();
+	await expect(transfer).toHaveText('5 Änderungen auf Test übertragen');
+	async function capture(name: string, widths = [390, 1280]) {
+		if (!screenshots) return;
 		mkdirSync(screenshots, { recursive: true });
-		const current = await (await api.get('/v1/me/preferences')).json();
-		for (const width of [320, 390, 1280]) {
+		for (const width of widths) {
 			for (const colorScheme of ['light', 'dark'] as const) {
-				const preferences = await api.put('/v1/me/preferences', {
-					data: { version: 1, appearance: { ...current.appearance, colorScheme } }
-				});
-				expect(preferences.ok()).toBe(true);
 				await page.setViewportSize({ width, height: width < 600 ? 1280 : 900 });
 				await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
-				await page.evaluate((mode) => localStorage.setItem('todo.theme', mode), colorScheme);
-				await page.reload();
 				await expect(page.locator('html')).toHaveClass(colorScheme === 'dark' ? /\bdark\b/ : /^(?!.*\bdark\b)/);
-				const index = view.locator('[data-testid="deploy-sync-file"][data-path="index.php"]');
-				await index.getByTestId('deploy-sync-open').click();
-				await expect(view.getByTestId('deploy-diff')).toContainText('Grün kommt auf den Server');
+				const height = await page.evaluate(() => document.documentElement.scrollHeight);
+				if (width < 600 && height > 1280) await page.setViewportSize({ width, height });
+				await page.evaluate(() => window.scrollTo(0, 0));
 				await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-				await page.screenshot({ path: join(screenshots, `abgleich-${width}-${colorScheme}.png`), fullPage: true, animations: 'disabled' });
+				await page.screenshot({ path: join(screenshots, `${name}-${width}-${colorScheme}.png`), fullPage: true, animations: 'disabled' });
 			}
 		}
+	}
+	if (screenshots) {
+		const index = view.locator('[data-testid="deploy-sync-file"][data-path="index.php"]');
+		await index.getByTestId('deploy-sync-open').click();
+		await expect(view.getByTestId('deploy-diff')).toContainText('Grün kommt auf den Server');
+		await capture('abgleich', [320, 390, 1280]);
 		await view.getByTestId('deploy-diff-close').click();
 	}
 
-
 	const action = dependency.getByRole('combobox');
 	await action.selectOption('skip');
-	await transfer.click();
-	await expect(view.getByRole('alert')).toContainText('benötigte Datei', { timeout: 25_000 });
+	await expect(transfer).toBeDisabled();
+	await expect(view.getByRole('alert')).toContainText('z/feature.php');
+	await capture('fehlende-abhaengigkeit-sftp');
 	expect(await (await request.get(site)).text()).toBe('before');
 	await action.selectOption('upload');
 	await transfer.click();
-	await expect(result.getByRole('status')).toContainText('HTTP 200', { timeout: 35_000 });
+	await expect(result.getByRole('status')).toContainText('Die geprüften Seiten sind erreichbar', { timeout: 35_000 });
 	expect(await (await request.get(site)).text()).toBe('ready');
 	await expect(view.getByTestId('deploy-sync-source')).toHaveText('Lokal: GitHub alice/site, main');
 	await expect(refresh).toBeEnabled();
-	if (screenshots) await page.screenshot({ path: join(screenshots, 'http-200.png'), fullPage: true });
+	await capture('http-200');
 	await view.getByText('Stand ändern', { exact: true }).click();
 	const branch = view.getByTestId('deploy-source-branch');
 	await branch.selectOption('broken', { timeout: 10_000 });
@@ -97,11 +102,59 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 	await expect(result.getByRole('alert')).toContainText('HTTP 500', { timeout: 35_000 });
 	expect((await request.get(site)).status()).toBe(500);
 	await expect(refresh).toBeEnabled();
-	if (screenshots) await page.screenshot({ path: join(screenshots, 'http-500.png'), fullPage: true });
+	await capture('http-500');
 	await view.getByRole('button', { name: 'Rückgängig', exact: true }).click();
 	await expect(result.getByRole('status')).toContainText('zurückgenommen', { timeout: 35_000 });
 	expect(await (await request.get(site)).text()).toBe('ready');
 	await expect(refresh).toBeEnabled();
-	if (screenshots) await page.screenshot({ path: join(screenshots, 'rueckweg.png'), fullPage: true });
+	await expect(view.getByText('Wegen eines Seitenfehlers zurückgenommen.', { exact: false })).toBeVisible();
+	await expect(transfer).toHaveText('Nichts zu übertragen');
+	await expect(view.getByRole('button', { name: 'Zurückgenommenen Stand wiederherstellen' })).toBeVisible();
+	await capture('rueckweg');
+	await view.getByRole('button', { name: 'Zurückgenommenen Stand wiederherstellen' }).click();
+	await expect(view.getByTestId('deploy-approval')).toContainText('Zurückgenommenen Stand auf Test wiederherstellen?');
+	await view.getByRole('button', { name: 'Ablehnen' }).click();
+	await expect(view.getByTestId('deploy-approval')).toHaveCount(0);
+	expect(await (await request.get(site)).text()).toBe('ready');
+
+	await view.getByText('Stand ändern', { exact: true }).click();
+	await branch.selectOption('partial');
+	await refresh.click();
+	await expect(view.getByTestId('deploy-sync-source')).toHaveText('Lokal: GitHub alice/site, partial');
+	const css = view.locator('[data-testid="deploy-sync-file"][data-path="style.css"]');
+	await css.getByTestId('deploy-sync-open').click();
+	const diff = view.getByTestId('deploy-diff');
+	await diff.getByRole('button', { name: 'CSS-Regeln' }).click();
+	await expect(diff).toContainText('body { color: green; }');
+	await capture('css-regeln');
+	await diff.getByRole('button', { name: 'Zeilen' }).click();
+	await diff.getByRole('button', { name: 'Nur diesen Abschnitt übernehmen' }).click();
+	await expect(css).toContainText('Ein Abschnitt ausgewählt');
+	await transfer.click();
+	await expect(result.getByRole('status')).toContainText('Die geprüften Seiten sind erreichbar', { timeout: 35_000 });
+	const transferredCSS = await (await request.get(new URL('/style.css', site).href)).text();
+	expect(transferredCSS).toContain('body { color: green; }');
+	expect(transferredCSS).toContain('footer { color: red; }');
+
+	const unchecked = await api.patch(`/v1/deploy-targets/${id}`, { data: { healthURLs: [] } });
+	expect(unchecked.ok(), await unchecked.text()).toBe(true);
+	await page.reload();
+	await expect(view).toContainText('Ohne Prüfadresse prüft Todolino');
+	await view.getByText('Stand ändern', { exact: true }).click();
+	await branch.selectOption('partial');
+	await refresh.click();
+	await expect(transfer).toHaveText('1 Änderung auf Test übertragen');
+	await transfer.click();
+	await expect(result.getByRole('status')).toContainText('Ohne Prüfadresse prüft Todolino', { timeout: 35_000 });
+	expect(await (await request.get(new URL('/style.css', site).href)).text()).toContain('footer { color: green; }');
+
+	await page.reload();
+	await expect(view.getByTestId('deploy-sync-source')).toHaveText('Lokal: GitHub alice/site, main');
+	await css.getByRole('combobox').selectOption('fetch');
+	await transfer.click();
+	const pull = view.getByTestId('deploy-branch-result');
+	await expect(pull).toContainText('Pull Request #1', { timeout: 35_000 });
+	await expect(pull.getByRole('link', { name: /Prüfkarte/ })).toBeVisible();
+	await capture('holen-pull-request-sftp');
 	await page.context().close();
 });

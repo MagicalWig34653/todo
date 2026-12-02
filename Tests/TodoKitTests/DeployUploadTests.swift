@@ -74,6 +74,21 @@ extension DeployTargetTests {
         }
     }
 
+    func testSeveralPHPConsumersWaitForTwoNewFiles() throws {
+        let uploads = [
+            ("api/mail.php", "<?php include_once dirname(__DIR__) . '/shared/mail.php';"),
+            ("dialog/index.php", "<?php include dirname(__DIR__) . '/shared/layout.php';"),
+            ("index.php", "<?php require_once __DIR__ . '/shared/layout.php';"),
+            ("shared/layout.php", "<?php include __DIR__ . '/mail.php';"),
+            ("shared/mail.php", "<?php return true;")
+        ].map { DeployUploadFile(path: $0.0, data: Data($0.1.utf8)) }
+        let waves = try DeployPHPDependencies.waves(uploads, existing: [])
+        XCTAssertEqual(waves.map { $0.map(\.path) }, [["shared/mail.php"], ["api/mail.php", "shared/layout.php"], ["dialog/index.php", "index.php"]])
+        XCTAssertThrowsError(try DeployPHPDependencies.waves(Array(uploads.dropLast()), existing: [])) {
+            XCTAssertEqual(($0 as? DeployTransportError)?.path, "shared/mail.php")
+        }
+    }
+
     func testStaticPHPCheckIgnoresDynamicExpressionsAndText() {
         let contents = """
         <?php
@@ -99,6 +114,7 @@ extension DeployTargetTests {
             let done = try await requestAndApprove(f, made, override: true)
             XCTAssertEqual(done["state"] as? String, "failed", "\(done)")
             XCTAssertEqual(done["code"] as? String, "deploy_dependency_missing")
+            XCTAssertEqual(done["failedPath"] as? String, "includes/missing.php")
             XCTAssertEqual(done["failedFolder"] as? String, "includes")
             XCTAssertEqual(done["canRollback"] as? Bool, false)
             XCTAssertEqual(f.transport.writes, [])
@@ -111,12 +127,18 @@ extension DeployTargetTests {
             let t = try await baseline(f, ["index.php": "<?php echo 'ok';"])
             let settings = try await call(f, .PATCH, "/v1/deploy-targets/\(t)", ["healthURL": "https://test.example.com/index.php"])
             XCTAssertEqual(settings.body["healthURL"] as? String, "https://test.example.com/index.php")
+            XCTAssertEqual(f.transport.healthAddresses, [], "a target without check addresses still accepts an authorized transfer")
+            let addresses = ["https://test.example.com/index.php", "https://test.example.com/api/status.php"]
+            let multiple = try await call(f, .PATCH, "/v1/deploy-targets/\(t)", ["healthURLs": addresses])
+            XCTAssertEqual(multiple.body["healthURLs"] as? [String], addresses)
             f.transport.healthResponse = 500
             let made = try await plan(f, t, [Self.upload("index.php", "<?php http_response_code(500);")])
             let done = try await requestAndApprove(f, made)
             XCTAssertEqual(done["state"] as? String, "failed", "\(done)")
             XCTAssertEqual(done["code"] as? String, "deploy_health_status")
             XCTAssertEqual(done["healthStatus"] as? Int, 500)
+            XCTAssertEqual(done["failedHealthURL"] as? String, addresses[0])
+            XCTAssertEqual(f.transport.healthAddresses.map(\.absoluteString), addresses)
             XCTAssertEqual(done["written"] as? [String], ["index.php"])
             XCTAssertEqual(done["canRollback"] as? Bool, true)
 
@@ -126,8 +148,23 @@ extension DeployTargetTests {
             let restored = try await requestAndApprove(f, recovery)
             XCTAssertEqual(restored["state"] as? String, "succeeded", "\(restored)")
             XCTAssertEqual(restored["healthStatus"] as? Int, 200)
+            XCTAssertEqual(f.transport.healthAddresses.map(\.absoluteString), addresses + addresses)
             XCTAssertEqual(text(f), ["index.php": "<?php echo 'ok';"])
         }
+    }
+
+    func testPartialUploadPreservesUntouchedBytesAndRefusesAnOldDiff() throws {
+        let repo = Data("before\nlocal\nnew last line".utf8)
+        let server = Data("before\r\nremote\r\nlast line".utf8)
+        let section = DeployPartialUpload(path: "style.css", repoSHA: DeployService.sha256(repo), serverSHA: DeployService.sha256(server),
+                                          repoStart: 1, repoCount: 1, serverStart: 1, serverCount: 1)
+        XCTAssertEqual(try section.apply(repo: repo, server: server), Data("before\r\nlocal\r\nlast line".utf8))
+        XCTAssertThrowsError(try section.apply(repo: repo, server: Data("changed after comparison".utf8))) {
+            XCTAssertEqual(($0 as? any AbortError)?.reason, "deploy_plan_stale")
+        }
+        let append = DeployPartialUpload(path: "style.css", repoSHA: DeployService.sha256(repo), serverSHA: DeployService.sha256(server),
+                                         repoStart: 2, repoCount: 1, serverStart: 3, serverCount: 0)
+        XCTAssertEqual(try append.apply(repo: repo, server: server), Data("before\r\nremote\r\nlast line\r\nnew last line".utf8))
     }
 
     func testHealthURLAcceptsOnlyAnUncredentialedHTTPSAddress() async throws {

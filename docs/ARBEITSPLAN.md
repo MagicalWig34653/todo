@@ -1,10 +1,10 @@
 # Arbeitsplan
 
-## Checkpoint 02.12.2026: Deploy-Reiter, Variante A, Stufe 1
+## Checkpoint 02.12.2026 – Deploy-Reiter, Variante A
 
 - Ziel: Dateien im Projekt vergleichen und übertragen. Die vier Pflichtfälle decken neue Dateien, PHP-Reihenfolge, HTTP-Fehler mit Rückweg und eine fehlende Datei vor dem ersten Schreiben ab.
-- Stand und Prüfbelege stehen im jüngsten Deploy-Checkpoint in `STATUS.md`. Prüfadresse und Rückweg siehe ADR 0048.
-- Nächste Schritte: unabhängige Abnahme des Reiters und Klärung der drei offenen Details aus dem Konzept. Einzelne Diff-Blöcke und CSS-Regeln sind Folgestufen.
+- Stand und Prüfbelege für die nachgearbeiteten Befunde stehen im jüngsten Deploy-Checkpoint in `STATUS.md`. Mehrere Prüfseiten, PHP-Pfade, Teil-Upload und Rückweg sind in ADR 0048 dokumentiert.
+- Nächste Schritte: erneute unabhängige Abnahme des Reiters und Klärung von Wortwahl, Prod-Freigabe und voreingestellter Prüfkarte. Integration und CI-Prüfung übernimmt die Hauptsession.
 
 ## Checkpoint 02.12.2026: Plätze-Übersicht, erster Schritt (`2E48429F`)
 

@@ -85,6 +85,9 @@
 		<Button size="sm" variant="outline" class="ml-auto" data-testid="deploy-plans-reload" onclick={() => void load()}>{t('deploy.plans.reload')}</Button>
 	</div>
 	<p class="text-muted-foreground text-sm">{prod ? (writable ? t('deploy.plans.prod') : t('deploy.prod.plain')) : t('deploy.plans.intro')}</p>
+	{#if (target.healthURLs?.length ?? Number(!!target.healthURL)) === 0}
+		<p class="text-muted-foreground text-sm">{t('deploy.variant.missingHealth')}</p>
+	{/if}
 	{#if !canManage}
 		<p class="bg-muted/60 rounded-xl border p-3 text-sm">{t('deploy.plans.needsManage')}</p>
 	{/if}
@@ -196,7 +199,8 @@
 							{/if}
 							{#if plan.canRollback && !hasOpenRollback(plans, plan) && writable}
 								<Button size="sm" variant="outline" data-testid="deploy-plan-rollback" disabled={busy !== null} onclick={() => void act(plan, 'rollback')}>
-									{busy?.id === plan.id && busy.action === 'rollback' ? t('deploy.plans.planningRollback') : t('deploy.plans.rollback')}
+									{busy?.id === plan.id && busy.action === 'rollback' ? t('deploy.plans.planningRollback')
+										: t(plan.kind === 'rollback' ? 'deploy.plans.rollbackAgain' : 'deploy.plans.rollback')}
 								</Button>
 							{/if}
 						</div>

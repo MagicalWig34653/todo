@@ -30,6 +30,7 @@ struct DeployPlanRequest: Decodable {
     var only: [String]?
     /// Server paths to delete: files only on the server, inside the target's rules, each chosen by the person.
     var deletes: [String]?
+    var partial: [DeployPartialUpload]?
 }
 
 struct DeployNoteRequest: Content { var note: String? = nil }
@@ -87,6 +88,8 @@ struct DeployPlanDTO: Content {
     let written: [String]
     let code: String?
     let healthStatus: Int?
+    let failedHealthURL: String?
+    let failedPath: String?
     let failedStep: String?
     let failedFolder: String?
     let canRollback: Bool
@@ -166,6 +169,15 @@ struct DeployUploadService: Sendable {
         return try await query.sort(\.$runNumber, .descending).first()
     }
 
+    func rolledBackHealthPaths(_ targetID: UUID, endpoint: String, commit: String) async throws -> Set<String> {
+        guard let latest = try await latestRun(targetID, wroteOnly: true, on: db), latest.kind == "rollback",
+              latest.state == "succeeded", let id = latest.sourcePlanID,
+              let original = try await DeployPlan.find(id, on: db), original.ref == commit,
+              let originalData = try? original.planData(), originalData.endpointDigest == endpoint, originalData.failedStep == "health"
+        else { return [] }
+        return Set(originalData.written)
+    }
+
     /// What Todolino knows about the server from the latest finished run at this endpoint (before `run`, if given).
     func knowledge(_ targetID: UUID, endpoint: String, before run: Int? = nil) async throws -> [String: DeployManifestState] {
         var query = DeployPlan.query(on: db).filter(\.$targetID == targetID).filter(\.$runNumber > 0).filter(\.$manifest != nil)
@@ -202,7 +214,8 @@ struct DeployUploadService: Sendable {
                 DeployBlockerDTO(path: $0.path, serverPath: $0.serverPath, reason: $0.reason, overridable: $0.overridable, serverModified: $0.serverModified) },
             findings: Array(data.findings.prefix(DeployUploadLimits.maxListed)),
             blocked: !data.blockers.isEmpty, overridable: !data.blockers.isEmpty && data.blockers.allSatisfy(\.overridable),
-            written: data.written, code: p.code, healthStatus: data.healthStatus, failedStep: data.failedStep, failedFolder: data.failedFolder,
+            written: data.written, code: p.code, healthStatus: data.healthStatus, failedHealthURL: label == nil ? data.failedHealthURL : nil,
+            failedPath: data.failedPath, failedStep: data.failedStep, failedFolder: data.failedFolder,
             // Nothing written, nothing to take back (card A6B8A6E0).
             canRollback: p.wrote && !data.written.isEmpty && ["succeeded", "failed"].contains(p.state) && p.runNumber == latest,
             source: data.github)
@@ -384,6 +397,24 @@ struct DeployUploadService: Sendable {
                 sent = try await fetch(&selected.files, from: source.client, server: onServer)
             } else {
                 for f in request.files ?? [] { if let c = f.content { sent[f.path] = c } }
+            }
+            if let partial = request.partial {
+                guard source != nil, let only = request.only, partial.count <= only.count,
+                      Set(partial.map(\.path)).count == partial.count else {
+                    throw Abort(.badRequest, reason: "deploy_selection_invalid")
+                }
+                for selection in partial {
+                    guard only.contains(selection.path), let file = selected.files[selection.path],
+                          let encoded = sent[file.path], let repo = Data(base64Encoded: encoded),
+                          let server = onServer[selection.path] else {
+                        throw Abort(.conflict, reason: "deploy_plan_stale")
+                    }
+                    let bytes = try selection.apply(repo: repo, server: server)
+                    selected.files[selection.path] = (
+                        file.path, DeployManifestEntry(path: file.path, size: bytes.count, sha256: DeployService.sha256(bytes))
+                    )
+                    sent[file.path] = bytes.base64EncodedString()
+                }
             }
             var modified: [String: Date] = [:]
             for f in listed { if let date = f.modified { modified[f.path] = date } }
@@ -722,19 +753,28 @@ struct DeployUploadService: Sendable {
             applied = try await verify(data.items, conn)
             if let failure { throw failure }
             guard applied.count == data.items.count else { throw DeployTransportError(code: "deploy_verify_failed") }
-            if writes, let url = t.healthURL {
+            if writes, !t.healthURLs.isEmpty {
                 stage = "health"
-                do { data.healthStatus = try await targets.healthCheck(t, url: url) }
-                catch { throw DeployTransportError(code: "deploy_health_unreachable") }
-                guard let status = data.healthStatus, (200..<300).contains(status) else {
-                    throw DeployTransportError(code: "deploy_health_status")
+                // Check every configured route, even when one has already failed.
+                var failed: DeployTransportError?
+                for url in t.healthURLs {
+                    let status = try? await targets.healthCheck(t, url: url)
+                    if let status, (200..<300).contains(status) {
+                        if failed == nil { data.healthStatus = status }
+                    } else if failed == nil {
+                        data.healthStatus = status
+                        data.failedHealthURL = url
+                        failed = DeployTransportError(code: status == nil ? "deploy_health_unreachable" : "deploy_health_status")
+                    }
                 }
+                if let failed { throw failed }
             }
         } catch is DeployRunSuperseded {
             code = "deploy_interrupted"
         } catch let e as DeployTransportError {
             code = e.code
             data.failedStep = DeployStep.of(e.code, during: stage)
+            if e.code == "deploy_dependency_missing" { data.failedPath = e.path }
             data.failedFolder = e.path.map(DeployStep.folder(of:))
         } catch let e as any AbortError where DeployRefusal.codes.contains(e.reason) || e.reason == "encryption_key_missing" {
             code = e.reason

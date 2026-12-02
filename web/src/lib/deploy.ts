@@ -38,6 +38,7 @@ export interface DeployTarget {
 	hostKey: { confirmed: boolean; type?: string; fingerprint?: string };
 	tlsCertificatePinned: boolean;
 	healthURL?: string;
+	healthURLs?: string[];
 	reviewCardOnFetch?: boolean;
 	rules: DeployRules;
 	effectiveExcludes: string[];
@@ -59,6 +60,7 @@ export interface DeployTargetWrite {
 	privateKeyPassphrase?: string | null;
 	tlsCertificate?: string | null;
 	healthURL?: string | null;
+	healthURLs?: string[];
 	reviewCardOnFetch?: boolean;
 	rules?: DeployRules;
 }
@@ -121,8 +123,11 @@ export interface CompareFile {
 	path: string;
 	serverPath: string;
 	status: SyncStatus;
+	requiredUploads?: string[];
+	wasRolledBack?: boolean;
 	uploadState?: 'new' | 'changed' | 'older' | 'conflict' | 'unverified';
 	repoSize?: number;
+	repoModified?: string;
 	serverSize?: number;
 	/** Change date of the file on the server (ISO), when the listing carried one. */
 	serverModified?: string;
@@ -136,6 +141,9 @@ export interface DeployCompareResult {
 	summary?: Partial<Record<SyncStatus, number>>;
 	files?: CompareFile[];
 	source?: DeploySource;
+	excludedCount?: number;
+	excludedPaths?: string[];
+	dependencyInspectionIncomplete?: boolean;
 }
 
 export const defaultPort = (protocol: string): number => (protocol === 'sftp' ? 22 : protocol === 'ftps-implicit' ? 990 : 21);
@@ -212,7 +220,7 @@ export function formOf(target: DeployTarget): DeployForm {
 		host: target.host,
 		port: target.port === defaultPort(protocol) ? '' : String(target.port),
 		basePath: target.basePath,
-		healthURL: target.healthURL ?? '',
+		healthURL: (target.healthURLs ?? (target.healthURL ? [target.healthURL] : [])).join('\n'),
 		reviewCardOnFetch: target.reviewCardOnFetch ?? true,
 		username: target.username,
 		auth: target.authMethod === 'key' ? 'key' : 'password',
@@ -271,7 +279,7 @@ export function writeBody(form: DeployForm, existing?: DeployTarget): { body: De
 		if (form.tlsCertificate.trim()) full.tlsCertificate = form.tlsCertificate.trim();
 	}
 	if (!existing) {
-		if (form.healthURL.trim()) full.healthURL = form.healthURL.trim();
+		if (form.healthURL.trim()) full.healthURLs = lines(form.healthURL);
 		if (!form.reviewCardOnFetch) full.reviewCardOnFetch = false;
 		if (auth === 'key') {
 			full.privateKey = secret;
@@ -281,7 +289,9 @@ export function writeBody(form: DeployForm, existing?: DeployTarget): { body: De
 	}
 
 	const body: DeployTargetWrite = {};
-	if (form.healthURL.trim() !== (existing.healthURL ?? '')) body.healthURL = form.healthURL.trim() || null;
+	if (form.healthURL.trim() !== (existing.healthURLs ?? (existing.healthURL ? [existing.healthURL] : [])).join('\n')) {
+		body.healthURLs = lines(form.healthURL);
+	}
 	if (form.reviewCardOnFetch !== (existing.reviewCardOnFetch ?? true)) body.reviewCardOnFetch = form.reviewCardOnFetch;
 	if (name !== existing.name) body.name = name;
 	if (form.stage !== existing.stage) body.stage = form.stage;
@@ -428,6 +438,8 @@ export interface DeployPlan {
 	written: string[];
 	code?: string;
 	healthStatus?: number | null;
+	failedHealthURL?: string;
+	failedPath?: string;
 	/** Which step a failed transfer reached. */
 	failedStep?: string;
 	/** Relative directory involved in the failure, or "" for the base path. */
@@ -437,6 +449,7 @@ export interface DeployPlan {
 
 export function transferFailureText(plan: DeployPlan): string {
 	if (plan.code === 'deploy_health_status') return t('deploy.variant.httpFailed', { status: plan.healthStatus ?? '–' });
+	if (plan.code === 'deploy_dependency_missing' && plan.failedPath) return t('deploy.variant.missingDependency', { path: plan.failedPath });
 	if (plan.code === 'deploy_health_unreachable') return t('deploy.variant.httpUnavailable');
 	return failureText(plan.code, plan.failedStep, plan.failedFolder);
 }
@@ -745,6 +758,29 @@ export function sideBySide(left: string | undefined, right: string | undefined):
 	return { rows, blocks };
 }
 
+export interface DeployPartialUpload {
+	path: string;
+	repoSHA: string;
+	serverSHA: string;
+	repoStart: number;
+	repoCount: number;
+	serverStart: number;
+	serverCount: number;
+}
+
+export function partialDiffSelection(diff: { rows: DiffRow[] }, block: number, snapshot: DeployDiffResult): DeployPartialUpload | null {
+	if (!snapshot.serverPath || !snapshot.repoSHA || !snapshot.serverSHA) return null;
+	const first = diff.rows.findIndex((row) => row.block === block);
+	if (first < 0) return null;
+	const preceding = diff.rows.slice(0, first);
+	const section = diff.rows.filter((row) => row.block === block);
+	return {
+		path: snapshot.serverPath, repoSHA: snapshot.repoSHA, serverSHA: snapshot.serverSHA,
+		repoStart: preceding.filter((row) => row.left).length, repoCount: section.filter((row) => row.left).length,
+		serverStart: preceding.filter((row) => row.right).length, serverCount: section.filter((row) => row.right).length
+	};
+}
+
 export interface DeployDiffResult {
 	ok: boolean;
 	code?: string;
@@ -754,6 +790,8 @@ export interface DeployDiffResult {
 	serverText?: string;
 	repoEol?: string;
 	serverEol?: string;
+	repoSHA?: string;
+	serverSHA?: string;
 	binary?: boolean;
 	source?: DeploySource;
 }
