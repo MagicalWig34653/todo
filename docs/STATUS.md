@@ -1,12 +1,21 @@
 # Status
 
+## Nachtrag 02.12.2026: Kaltstart schlanker (Karte `2DAB7BBE`, Erwartung f-2b3292a1; nur PWA, kein Deploy)
+
+- Befund: Direktlink auf `/project/<id>/list` löste 15 API-Aufrufe aus, bevor der erste Karteninhalt zu sehen war (20 insgesamt mit 40 Karten).
+- Umsetzung: Teams, Einladungen, Labels, Filter, Badge (command-center) und der Live-Handshake (capabilities, sync/wait) starten erst, wenn keine Anfrage mehr offen ist (`api.whenQuiet`, `workspace.loadDeferred`); `prime()` liest nur noch projects, project-prefs, preferences. Ein früher `sync/head`-Aufruf (`liveRefresh.primeBaseline`) hält das Basistoken, damit Änderungen vor dem späten Handshake nachgeholt werden. Quick-Add wartet per `workspace.ensureMeta()` auf die Labels; das Board fragt Label-Namen immer mit. Die Jetzt-Ansicht folgt dem späten Handshake über `liveRefresh.onMode`.
+- Test zuerst rot (`e2e/cold-start-requests.spec.ts`: 15 Aufrufe vor dem Inhalt, davon 7 aufschiebbare), dann grün. Messung vorher → nachher: 15 → 9 (10 Grenze) Aufrufe vor dem ersten Inhalt; gesamt nach Leerlauf unverändert (16), weil nachgeladen statt gestrichen. `perf-measure` (40 Karten): Handy hell LCP 5344 → 2728 ms, Desktop hell 344 → 172 ms, übrige Werte im Rauschen.
+- Gefunden durch die volle Suite: `ui-lists` (Änderung zwischen Laden und spätem Basistoken ging verloren) und `now` (Live-Badge las den Modus nur beim Laden). Beide behoben, Vitest-Fälle ergänzt.
+- Nicht gemacht (Idee 2): gebündelter Start-Endpoint, braucht Vertragsversion.
+- Nachweis: svelte-check, Vitest 969, volle Playwright-Suite lokal (Chromium), CI/E2E/Docker publish auf `a2ce708` grün.
+
 ## Nachtrag 01.12.2026: Handy-CLS beim Öffnen einer langen Liste (Karte `FB89211B`, Folgeschritt, Erwartung f-6555bd6d; nur PWA)
 
 - Ursache (per `layout-shift`-Quellen gemessen, 390 px, 4x CPU, 1,6 Mbit/s): Die Schnell-Hinzufügen-Zeile stand unter dem Skelett (y = 458 px) und sprang aus dem Bild, sobald die 40 Karten das Skelett ersetzten: 0,039 von 0,040. Der Rest (0,0006 und ein Leerzustand auf „Für dich“, 0,007) ist vernachlässigbar.
 - Umsetzung (`TaskPanel.svelte`): die Zeile „Neue Aufgabe, Enter zum Anlegen“ erscheint erst, wenn die Karten geladen sind oder das Laden gescheitert ist.
 - Test zuerst rot (`e2e/cls-list-load.spec.ts`: 40 Karten, `/v1/tasks` 1,5 s verzögert, Handy-Fenster; CLS 0,0392 gegen Grenze 0,01), dann grün. Chromium only (layout-shift).
 - Messung vorher/nachher (`perf-measure`, Handy gedrosselt): CLS 0,040 → 0,0006 (hell) und 0 (dunkel); Desktop 0 → 0. Läufe mit alter Backend-Binary (ohne Kompression) und Maschinenlast 200+ sind für LCP/INP nicht vergleichbar, die Werte aus E6895483 Schritt 2 bleiben gültig.
-- Kaltstart-Anfragen (20 API-Aufrufe): nicht angefasst, siehe offene Punkte.
+- Kaltstart-Anfragen (20 API-Aufrufe): nicht angefasst, siehe offene Punkte (inzwischen Karte `2DAB7BBE`, erledigt am 02.12.2026).
 
 ## Nachtrag 01.12.2026: Board bei ca. 960 px ohne abgeschnittene Spalte (Karte `FB89211B`, Erwartung f-6555bd6d; nur PWA, kein Deploy)
 
