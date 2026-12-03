@@ -265,7 +265,8 @@
 	>
 		<span class="relative">
 			<Ic class="size-5" aria-hidden="true" />
-			{#if mark}<AttentionMark class="absolute -top-2 left-3 h-4 min-w-4 px-1 text-[10px]" {mark} testid="tab-attention" all />{/if}
+			<!-- Beside the icon, not on it (acceptance round 1). -->
+			{#if mark}<AttentionMark class="absolute -top-1.5 left-[calc(100%-3px)]" {mark} testid="tab-attention" all small />{/if}
 		</span>
 		<span>{label}</span>
 	</button>
@@ -419,7 +420,7 @@
 		class="bg-background/95 fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t pb-[env(safe-area-inset-bottom)] backdrop-blur menu:hidden"
 		aria-label={t('nav.main')}
 	>
-		{@render tabButton(t('nav.forYou'), Sparkles, view === 'forYou', () => go('forYou'), undefined, undefined, { count: workspace.attentionCount, blocking: workspace.blockingCount })}
+		{@render tabButton(t('nav.forYou'), Sparkles, view === 'forYou', () => go('forYou'), undefined, undefined, { count: workspace.attentionCount, blocking: workspace.blockingCount, reviews: 0 })}
 		{@render tabButton(t('nav.today'), CalendarCheck, view === 'today', () => go('today'))}
 		{@render tabButton(t('nav.upcoming'), CalendarClock, view === 'upcoming', () => go('upcoming'))}
 		{@render tabButton(t('nav.search'), Search, view === 'search', () => go('search'))}

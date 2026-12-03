@@ -18,6 +18,15 @@
 - Kachel nach Linos Wortlaut: Karten-ID als Link (auch bei den Plätzen wieder), Titel, Projekt, Frist, Prio (Kubus „Prio 1 · Kubus“ orange gefüllt), geplantes Modell, Grund. Vergabe-Reihenfolge sichtbar (Nummern plus Satz „Prio zuerst, dann Wartezeit“). Codex-Text eindeutig (58 % verbraucht, nach Plan erst 6 %, Balken). Zustände je Variante in 390 und 1280 px, hell und dunkel, inkl. Erfolg und Mitglieder-Kopf.
 - Abarbeitung der Befunde und Selbstabnahme: `design/plaetze-warteschlange/vergleich.md`, Inventar: `design/plaetze-warteschlange/inventar.md`. Todolino nicht angemeldet: PDF und Bilder hängt das Brain an.
 
+## Nachtrag 03.12.2026 (11): Seitenleiste, Nachforderung nach Abnahme R1 (Karte `24F7DABC`, Erwartung f-0354720d; nur PWA, kein Deploy)
+
+- Anlass: Abnahme R1 „Needs changes“ (`orchestrator/runtime/abnahmen/f-0354720d.md`): rote Zahl im gemischten Projekt las sich als „alle blockierend“; kein Beleg für geteilte Projekte; Politur (Review-Symbol, „Für dich“ unterscheidbar, Reiter-Symbol verdeckt, stiller Altstand nach Ladefehler).
+- Neu: `AttentionMark` zeigt zwei Teile: rot mit Warnsymbol nur die blockierenden, daneben dezent der Rest mit Symbol je Art (Sprechblase Fragen, Klemmbrett Reviews wie auf den Review-Karten, zwei Sprechblasen gemischt); `markParts` in `sidebarAttention.ts`, `Mark.reviews` neu. „Für dich“ und Reiter: Rest gefüllt ohne Symbol (zählt auch Pläne, Bestätigungen, Zugriffsanfragen). Reiter-Abzeichen steht neben dem Symbol, auch dort mit Warnsymbol. `workspace.attentionStale`: schlägt das Nachladen fehl, sind die Abzeichen blass und unter „Für dich“ steht „Hinweise nicht aktuell · Neu laden“.
+- Geteilte Zeile („Mit mir geteilt“, Besitzername): Name wurde um 6 px abgekürzt; Abzeichen-Teile `px-1` statt `px-1.5`, kein Extra-Abstand hinter dem Namen. E2E prüft bei 1280 und 390, hell und dunkel: eine Zeile, Reihenfolge Name, Abzeichen, Aufgabenzahl, nichts abgekürzt oder überlappt.
+- Prüfung: zuerst rot (Vitest `sidebarAttention.test.ts` 4 Fehler: `reviews` fehlt, `markParts` fehlt; E2E `sidebar-attention` rot an `data-count`). Danach grün: `sidebar-attention` 6/6 (inkl. Bilder), `assignment` 18/18, `connections` 5/5, `passkey-flow` 21/21 (ein Lauf davor rot im Schnellanlegen-Test, nicht berührt); Vitest 1014/1014; svelte-check 0.
+- Bilder: 14 Bilder neu in `~/Development/orchestrator/runtime/nachweise/todolino-seitenleiste-markierung/` (`BILDER.md`, `INVENTAR.md`).
+- Offen: Abnahme R2; Swift-App laut Lino 1.12. zurückgestellt; Server-Deploy bei Lino.
+
 ## Nachtrag 03.12.2026 (10): Plätze-Ansicht, Warteschlange rechts: Gestaltungsvorschläge (Karte `15E7AF83`, Erwartung f-266f6c13; nur Gestaltung, nichts gebaut)
 
 - Drei Varianten (A Spalte rechts, B Liste und Spalte, C drei Spalten), je hell und dunkel in 390 und 1280 px, dazu ein Bild mit den Zuständen (leer, Laden, Fehler, Mitglied). Vergleich und Empfehlung A: `design/plaetze-warteschlange/vergleich.md`, Bilder in `design/plaetze-warteschlange/bilder/`, Erzeugung mit `node design/plaetze-warteschlange/aufnahme.mjs`.
@@ -30,7 +39,7 @@
 - Neu: `GET /v1/planning/timeline?from&to&projectID|groupID&timeZone&limit&cursor` mit Beginn, Ende, Fortschritt, Meilensteinen, Kanten nur der Seite und Konflikten `after_due`, `prerequisite_open`, `prerequisite_later` samt `lateDays`; Fenster höchstens 400 Tage, seitenweise. `PATCH /v1/planning/milestones/{id}` (Titel, Datum).
 - Zeitzonenregel (ADR `Sources/TodoKit/PlanningExt/ADR.md`, Nachtrag 03.12.): Datum ohne Uhrzeit hat keine Zeitzone; Zeitpunkte werden auf ihren Kalendertag in `timeZone` (Standard UTC) abgebildet.
 - Verträge: `planning-ext.yaml` 1.4.0, `oauth-mcp.yaml` 1.29.0, Handbuch 1.71.0. Keine PWA-Oberfläche (Schritt 8).
-- Tests zuerst rot (Commit `4061b5a4` „Specify start_on …“: Kompilierfehler, nach Modellfeld 52 Fehlschläge in 20 Tests), dann grün: `TimelineTests` (8) und `MCPPlanningToolsTests` (13). MariaDB (eigene Wegwerf-Instanz 13.1.2): `TimelineTests` 8/8 grün inkl. Migrationstest. Volle Swift-Suite (SQLite) nach Rebase: 1.355 Fälle, 37 übersprungen, 0 Fehler.
+- Tests zuerst rot (Commit `4061b5a4` „Specify start_on …“: Kompilierfehler, nach Modellfeld 52 Fehlschläge in 20 Tests), dann grün: `TimelineTests` (8) und `MCPPlanningToolsTests` (13). MariaDB (eigene Wegwerf-Instanz 13.1.2): `TimelineTests` 8/8 grün inkl. Migrationstest, dazu `MCPPlanningToolsTests`, `PlanningExtTests`, `ScheduleTests` 41/41 (Instanz danach entfernt). Volle Swift-Suite (SQLite) nach Rebase: 1.355 Fälle, 37 übersprungen, 0 Fehler. GitHub-CI grün (Lauf 47192568981 auf `f3d759a0`, enthält `1dd3b2f8`).
 - Offen: Sync (`task.planning`, Feed) trägt `startOn` noch nicht (Apple braucht es erst mit der Zeitleiste); kein MCP-Werkzeug für Zeitleiste und Meilenstein-Ändern.
 
 ## Checkpoint 03.12.2026 – UX-Umbau Schritt 2 „Ein Kartenfenster“ (Karte `5D791330`, Erwartung f-a117e8e4; nur PWA, kein Deploy)
@@ -94,6 +103,15 @@ Annahmen der Sitzung (im Konzept markiert): ein Runner bedient alle Konten; eine
 Kommentar und Auftrag gehen erst nach einem Tipp hinaus. Der Wortlaut von `EA8FE21C` stammt aus dem Abnahmebericht, die Sitzung war
 nicht bei Todolino angemeldet. Offen: Fragen, Review und Anhänge trägt das Brain an Karte `8085EBED` ein; alte Anhänge dort sind
 überholt. Nächster Schritt: Linos Antworten abwarten, dann 10a.
+
+**Fassung 4 (dritte Abnahme „Needs changes, kein Blocker“, weiter nur Konzept):** Linos Satz „Vaty zahlt Ultra und darf ihn voll
+nutzen; keine weiteren Nutzer“ ist jetzt vollständig eingearbeitet: Den Assistenten haben nur Lino und Vaty; eine dritte Person
+sieht „Der Assistent ist vorerst nur für Lino und Vaty da.“ (Bild `assistent-nicht-frei-*-r4.png`). Die Schreibrolle „Bearbeiten“
+im Projekt-Chat ist als **Auslegung** gekennzeichnet, nicht als entschieden: Sie nähme der Rolle „Kommentieren“ das heutige Recht
+auf Projekt-Kommentare. Offene Fragen jetzt sieben (neu: späterer Zugang weiterer Personen, Schreibrolle im Projekt-Chat), fertig
+formuliert in `design/ux-konzept/chat/kartentexte.md`. Gültige Dateien: `chat/kurzfassung-r4.pdf`, `assistent-nicht-frei-*-r4.png`,
+übrige Bilder `-r3` (unverändert). Prüfung: Render-Skript 0 Befunde, `check.test.mjs` 6 von 6 grün, PDF 10 Seiten. Offen: Fragen,
+Review und neue Anhänge trägt das Brain an Karte `8085EBED` ein. Nächster Schritt: Linos Antworten abwarten, dann 10a.
 
 ## Nachtrag 03.12.2026 (8): Telefon T1-4 Runner-Sprach-Worker (Karte `044F3620`, Erwartung f-034eb903; nur Doku hier, Code im Apple-Repo)
 
