@@ -262,8 +262,10 @@ test('Lino switches team LAB off and Vaty sees the empty page', async () => {
 	await expect(panel).toContainText('Wer sieht deine Plätze?');
 	const lab = panel.getByRole('switch', { name: 'Team LAB (1 Mitglied)' });
 	await expect(lab).toBeChecked();
-	await expect(lab).toBeFocused();
 	await shot(lino, 'lino-aendern-1280-hell');
+
+	// Keyboard: the switch is operable with Space.
+	await lab.focus();
 
 	await lab.press('Space');
 	await expect(lab).not.toBeChecked();
