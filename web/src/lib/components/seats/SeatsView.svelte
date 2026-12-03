@@ -1,16 +1,18 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
-	import { api, type SeatsResponse } from '#lib/api.js';
+	import { api, type SeatsResponse, type SeatsTeamVisibility } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
 	import { liveRefresh, startLiveRefresh } from '#lib/liveRefresh.js';
 	import { allowRefetch, serverClock } from '#lib/now.js';
-	import { groupSeats, groupTitle, lastReportText, seatCounts, seatsView } from '#lib/seats.js';
+	import { groupSeats, lastReportText, seatCounts, seatsLayout, seatsView, sharedIntroText } from '#lib/seats.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import PageHeader from '../app/PageHeader.svelte';
 	import EmptyState from '../app/EmptyState.svelte';
 	import SeatsHeader from './SeatsHeader.svelte';
-	import SeatTile from './SeatTile.svelte';
+	import SeatGroups from './SeatGroups.svelte';
+	import SeatsVisibility from './SeatsVisibility.svelte';
+	import SharedSeatsBlock from './SharedSeatsBlock.svelte';
 	import Armchair from '@lucide/svelte/icons/armchair';
 	import Radio from '@lucide/svelte/icons/radio';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
@@ -25,8 +27,16 @@
 
 	/** Relative texts follow the server clock (kept running between fetches), not the device clock. */
 	const ref = $derived(data && lastFetchAt !== null ? serverClock(data.serverTime, lastFetchAt, now.getTime()) : now);
-	const snapshot = $derived(data?.snapshot ?? null);
+	/** Own seats on top, then the seats team members share (ADR 0049); without own seats the first shared block takes the page head. */
+	const layout = $derived(seatsLayout(data ?? { snapshot: null }));
+	const snapshot = $derived(layout.own);
+	const primary = $derived(layout.primary);
 	const mode = $derived(seatsView(snapshot, ref));
+	const reportedAt = $derived(snapshot?.updatedAt ?? primary?.updatedAt ?? null);
+	const visibleTo = $derived(snapshot ? (data?.visibleTo ?? []) : []);
+	function setVisibleTo(next: SeatsTeamVisibility[]) {
+		if (data) data = { ...data, visibleTo: next };
+	}
 	const groups = $derived(snapshot ? groupSeats(snapshot.seats) : []);
 	const counts = $derived(seatCounts(snapshot?.seats ?? []));
 
@@ -66,14 +76,17 @@
 </script>
 
 <div class="@container" data-testid="seats-view">
-	<PageHeader title={t('seats.title')} description={t('seats.hint')} testid="view-heading">
+	<PageHeader title={t('seats.title')} description={primary ? sharedIntroText(primary) : t('seats.hint')} testid="view-heading">
 		{#snippet actions()}
-			{#if snapshot}
+			{#if reportedAt}
 				<span class="inline-flex flex-wrap items-center gap-1.5" role="status" aria-live="polite">
 					<Badge variant="success" data-testid="seats-live"><Radio class="size-3" aria-hidden="true" />{live ? t('seats.live') : t('seats.liveAuto')}</Badge>
-					<span class="text-muted-foreground text-[13px]" data-testid="seats-last-report">{lastReportText(snapshot.updatedAt, ref)}</span>
+					<span class="text-muted-foreground text-[13px]" data-testid="seats-last-report">{lastReportText(reportedAt, ref)}</span>
 				</span>
 			{/if}
+		{/snippet}
+		{#snippet below()}
+			{#if visibleTo.length > 0}<SeatsVisibility list={visibleTo} onchange={setVisibleTo} />{/if}
 		{/snippet}
 	</PageHeader>
 
@@ -86,11 +99,13 @@
 		</div>
 	{:else}
 		{#if failed}<p class="text-warning mb-3 text-sm" role="alert" data-testid="seats-refresh-failed">{t('seats.errorStale')}</p>{/if}
-		{#if !snapshot}
+		{#if layout.empty}
 			<div data-testid="seats-empty">
 				<EmptyState title={t('seats.empty')} icon={Armchair}><p>{t('seats.emptyHint')}</p></EmptyState>
 			</div>
-		{:else}
+		{:else if primary}
+			<SharedSeatsBlock block={primary} {ref} primary />
+		{:else if snapshot}
 			{#if mode === 'stale'}
 				<div class="bg-warning-soft text-warning border-warning/40 mb-4 flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-sm" role="status" data-testid="seats-stale">
 					<TriangleAlert class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
@@ -101,17 +116,13 @@
 			{#if groups.length === 0}
 				<p class="text-muted-foreground text-sm" data-testid="seats-none">{t('seats.noSeats')}</p>
 			{:else}
-				<div class="flex flex-col gap-6" data-testid="seats-groups">
-					{#each groups as g (g.kind)}
-						<section aria-labelledby="seats-group-{g.kind}" data-testid="seats-group" data-kind={g.kind}>
-							<h3 id="seats-group-{g.kind}" class="mb-2 text-base font-semibold">{groupTitle(g.kind, g.seats.length)}<span class="text-muted-foreground ml-2 text-sm font-normal">({g.seats.length})</span></h3>
-							<ul class="grid grid-cols-1 gap-3 @xl:grid-cols-2" aria-labelledby="seats-group-{g.kind}">
-								{#each g.seats as seat (seat.id)}<SeatTile {seat} {ref} />{/each}
-							</ul>
-						</section>
-					{/each}
-				</div>
+				<SeatGroups {groups} {ref} />
 			{/if}
+		{/if}
+		{#if layout.sections.length > 0}
+			<div class="mt-8 flex flex-col gap-8">
+				{#each layout.sections as block (block.ownerID)}<SharedSeatsBlock {block} {ref} />{/each}
+			</div>
 		{/if}
 	{/if}
 </div>

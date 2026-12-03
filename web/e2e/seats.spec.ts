@@ -120,8 +120,8 @@ test('without a snapshot the page says what is missing', async () => {
 	await publish(null);
 	await page.goto('/seats');
 	await expect(page.getByTestId('view-heading')).toHaveText('Plätze');
-	await expect(page.getByTestId('seats-empty')).toContainText('Noch keine Meldung vom Brain');
-	await expect(page.getByTestId('seats-empty')).toContainText('report_seats');
+	await expect(page.getByTestId('seats-empty')).toContainText('Noch keine Plätze');
+	await expect(page.getByTestId('seats-empty')).toContainText('sobald du welche meldest oder jemand aus deinen Teams seine Plätze mit dir teilt');
 	await expect(page.getByTestId('seat-tile')).toHaveCount(0);
 	await expect(page.getByTestId('seats-stale')).toHaveCount(0);
 });
@@ -150,7 +150,7 @@ test('header, groups and tiles show what the Brain reported', async () => {
 	await expect(page.getByTestId('seats-codex')).toContainText('34 % verbraucht · 50 % erlaubt');
 	await expect(page.getByTestId('seats-reset')).toContainText(/\d\d\.\d\d\., \d\d:\d\d \(in [23] Std\.\)/);
 	await expect(page.getByTestId('seats-note')).toContainText('Wochenziel-Bremse');
-	await expect(page.getByTestId('seats-summary')).toHaveText('2 belegt · 2 frei · 1 gesperrt');
+	await expect(page.getByTestId('seats-summary')).toHaveText('2 von 5 Plätzen frei · 2 belegt · 1 gesperrt');
 	await expect(page.getByTestId('seats-last-report')).toContainText('Letzte Meldung');
 	await expect(page.getByTestId('seats-stale')).toHaveCount(0);
 

@@ -1001,7 +1001,7 @@ export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>
 /** How long a prefetched answer waits for its first reader. */
 export const PRIME_TTL_MS = 4_000;
 
-/** Seat overview (contracts/seats.yaml 1.0.0): the Brain reports its seats, the PWA reads the last snapshot. */
+/** Seat overview (contracts/seats.yaml 1.1.0): the Brain reports its seats, the PWA reads the last snapshot and the seats team members share (ADR 0049). */
 export type SeatKind = 'claude' | 'codex' | 'instant';
 export type SeatState = 'running' | 'free' | 'blocked';
 export type SeatAmpel = 'gruen' | 'gelb' | 'rot';
@@ -1029,7 +1029,37 @@ export interface Seat {
 	tags?: string[];
 }
 export interface SeatsSnapshot { updatedAt: string; stale: boolean; header: SeatsHeader; seats: Seat[] }
-export interface SeatsResponse { serverTime: string; snapshot: SeatsSnapshot | null }
+/** Fixed word for a blocked shared seat; the Brain's free text never reaches members. */
+export type SeatBlockCategory = 'weeklyGoal' | 'timeWindow' | 'machineLoad' | 'disk' | 'other';
+/** A team the owner belongs to and whether it sees the owner's seats (`isDefault`: no own setting saved yet). */
+export interface SeatsTeamVisibility { teamID: string; teamName: string; memberCount: number; visible: boolean; isDefault: boolean }
+/** A seat filtered by the server: project, card and times only when the reader may read the project, otherwise `otherProject`. */
+export interface SharedSeat {
+	id: string;
+	kind: Exclude<SeatKind, 'instant'>;
+	state: SeatState;
+	blockCategory?: SeatBlockCategory | null;
+	otherProject: boolean;
+	project?: string | null;
+	projectID?: string | null;
+	card?: string | null;
+	taskID?: string | null;
+	since?: string | null;
+	deadline?: string | null;
+	lastSign?: string | null;
+}
+export interface SharedSeats {
+	ownerID: string;
+	ownerName: string;
+	teamID: string;
+	teamName: string;
+	updatedAt: string;
+	stale: boolean;
+	counts: { total: number; free: number; running: number; blocked: number };
+	seats: SharedSeat[];
+}
+/** `visibleTo` and `shared` are missing on servers before 1.1.0. */
+export interface SeatsResponse { serverTime: string; snapshot: SeatsSnapshot | null; visibleTo?: SeatsTeamVisibility[]; shared?: SharedSeats[] }
 
 export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base = '/v1') {
 	/**
@@ -1244,6 +1274,9 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 			request<OverviewNow>('GET', `/overview/now${query({ compact: opts.compact ? 'true' : undefined, limit: opts.compact ? opts.limit : undefined })}`),
 		/** Last snapshot of the Brain's seats; `snapshot` is null before the first report. */
 		seats: () => request<SeatsResponse>('GET', '/seats'),
+		/** Shows or hides the own seats for one team; the answer is the new list. */
+		setSeatsVisibility: (teamID: string, visible: boolean) =>
+			request<{ visibleTo: SeatsTeamVisibility[] }>('PUT', '/seats/visibility', { teamID, visible }),
 		feed: (params: { projectID?: string; before?: string | null; limit?: number } = {}) =>
 			request<FeedPage>('GET', `/activity${query({ projectID: params.projectID, before: params.before, limit: params.limit })}`),
 
