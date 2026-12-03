@@ -3,7 +3,8 @@ import { de } from '../src/lib/i18n/de.js';
 import { usageView, type AssistantStatus } from '../src/lib/assistantUsage.js';
 import { findEntry, SERVER_CATEGORY_BY_ENTRY, settingsPath } from '../src/lib/settingsNav.js';
 import { showsDefault, type ServerSetting } from '../src/lib/adminSettings.js';
-import { assistantNote } from '../src/lib/assistantUsage.js';
+import { assistantNote, modelName, releaseValue, releaseView } from '../src/lib/assistantUsage.js';
+import { deAssistant } from '../src/lib/i18n/de-assistant.js';
 
 const base: AssistantStatus = {
 	enabled: true,
@@ -17,6 +18,10 @@ const base: AssistantStatus = {
 	warning: false,
 	limitReached: false,
 	projectIDs: ['A53494A1-2866-449C-970D-B978BE4D5816'],
+	projects: [
+		{ id: 'A53494A1-2866-449C-970D-B978BE4D5816', name: 'Todolino', path: 'Todolino', owner: 'Lino', released: true },
+		{ id: 'B0000000-0000-0000-0000-000000000001', name: 'Kubus', path: 'Kunden › Kubus', owner: 'Lino', released: false }
+	],
 	answered: 12,
 	forwarded: 3,
 	models: ['claude-haiku-5-5']
@@ -56,7 +61,7 @@ describe('assistant usage view (A3402FAD)', () => {
 			expect(de[key], key).toMatch(/\S/);
 		}
 	});
-	it('lives under Verwaltung as "Claude-API" with the generated form of the category assistant', () => {
+	it('lives under Verwaltung as "Claude-API" (settings of the category assistant)', () => {
 		const entry = findEntry('verwaltung-claude-api');
 		expect(entry?.adminOnly).toBe(true);
 		expect(de[entry!.label]).toBe('Claude-API');
@@ -69,10 +74,43 @@ describe('assistant usage view (A3402FAD)', () => {
 		expect(showsDefault({ ...setting, key: 'assistant.monthlyLimitUSD', type: 'int', defaultValue: 200 } as unknown as ServerSetting)).toBe(true);
 		expect(showsDefault({ ...setting, secret: true, defaultValue: undefined } as unknown as ServerSetting)).toBe(false);
 	});
-	it('marks a message the server left for the brain', () => {
-		expect(assistantNote({ assistantState: 'brain' })).toBe('comments.assistant.brain');
-		expect(assistantNote({ assistantState: 'answered' })).toBeNull();
-		expect(assistantNote({})).toBeNull();
-		expect(de['comments.assistant.brain']).toBe('An das Brain weitergegeben');
+	it('tells the writer about the hand-over in plain words and what happens next (f-b9ea9a80 B3, B4)', () => {
+		const mine = { id: 'm1', authorKind: 'person', assistantState: 'brain' as const };
+		expect(assistantNote(mine, [mine])).toBe('comments.assistant.forwarded');
+		expect(de['comments.assistant.forwarded']).toBe('Weitergegeben. Die Antwort kommt später hier im Chat.');
+		const pending = { id: 'm2', authorKind: 'person', assistantState: 'pending' as const };
+		expect(assistantNote(pending, [pending])).toBe('comments.assistant.pending');
+		expect(de['comments.assistant.pending']).toMatch(/\S/);
+		expect(assistantNote({ id: 'm3', authorKind: 'person', assistantState: 'answered' as const }, [])).toBeNull();
+		expect(assistantNote({ id: 'm4', authorKind: 'person' }, [])).toBeNull();
+		// Once someone answered in the chat, the note has done its job.
+		const reply = { id: 'r1', authorKind: 'agent' };
+		expect(assistantNote(mine, [mine, reply])).toBeNull();
+		expect(assistantNote(mine, [reply, mine])).toBe('comments.assistant.forwarded');
+	});
+	it('uses no technical terms in what people read (f-b9ea9a80 B4)', () => {
+		for (const [key, text] of Object.entries(deAssistant)) {
+			if (key === 'settings.verwaltung-claude-api') continue;
+			expect(text, key).not.toMatch(/Brain|Docker|Secret|ANTHROPIC|_FILE|claude-|Projekt-ID|komma-getrennt|Datenbank/);
+		}
+		expect(modelName('claude-haiku-5-5')).toBe('Claude Haiku 5.5');
+		expect(modelName('claude-sonnet-5-5')).toBe('Claude Sonnet 5.5');
+		expect(modelName('something-else')).toBe('something-else');
+	});
+	it('releases projects by name and shows which are released (f-b9ea9a80 B1)', () => {
+		const gonelabel = de['assistant.project.gone'];
+		expect(gonelabel).toBe('Gelöschtes Projekt');
+		const v = releaseView(base.projects, gonelabel);
+		expect(v.released).toEqual(['Todolino']);
+		expect(v.rows.map((r) => [r.label, r.owner, r.released])).toEqual([
+			['Todolino', 'Lino', true],
+			['Kunden › Kubus', 'Lino', false]
+		]);
+		const gone = releaseView([{ id: 'C0000000-0000-0000-0000-000000000002', name: null, path: null, owner: null, released: true }], gonelabel);
+		expect(gone.rows[0].label).toBe('Gelöschtes Projekt');
+		expect(gone.released).toEqual(['Gelöschtes Projekt']);
+		expect(releaseValue(new Set(['b', 'a']))).toBe('a,b');
+		expect(releaseValue(new Set())).toBe('');
 	});
 });
+
