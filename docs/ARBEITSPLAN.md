@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 03.12.2026: Seitenleiste, Nachforderung R1 (`24F7DABC`, f-0354720d)
+
+- Stand: getrennte Teilzahlen (rot blockierend, dezent Rest), Review-Symbol, „Für dich“ gefüllt, Reiter-Abzeichen neben dem Symbol, Hinweis nach Ladefehler, geteilte Zeile passt in eine Zeile; Details STATUS 03.12. (11).
+- Nächster Schritt: Abnahme R2 mit den 14 neuen Bildern; Server-Deploy bei Lino.
+
 ## Checkpoint 03.12.2026 – UX-Umbau Schritt 7: Zeitleiste, Daten (`7CF265B4`, f-131cbb00)
 
 - Stand: `start_on`, Timeline-Endpunkt, Meilenstein-PATCH, MCP-Feld, Verträge und Handbuch umgesetzt (Details STATUS 03.12.).

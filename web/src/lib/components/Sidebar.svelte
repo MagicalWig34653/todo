@@ -220,7 +220,7 @@ export type View =
 			<Ic class="size-[18px] shrink-0 opacity-80" aria-hidden="true" />
 			<span class="truncate">{label}</span>
 			{#if count > 0 && attention}
-				<AttentionMark class="ml-auto" mark={{ count, blocking: workspace.blockingCount }} testid="nav-mark-{v}" countTestid="nav-count-{v}" all />
+				<AttentionMark class="ml-auto" mark={{ count, blocking: workspace.blockingCount, reviews: 0 }} testid="nav-mark-{v}" all />
 			{:else if count > 0 && badge}
 				<span class="bg-ui-accent text-ui-accent-foreground ml-auto inline-flex min-w-5 items-center justify-center rounded-full px-1.5 text-xs font-semibold" data-tabular data-testid="nav-badge-{v}" title={t('sidebar.teamsBadge', { count })}>{count}</span>
 			{:else if count > 0}
@@ -300,6 +300,13 @@ export type View =
 
 		<ul class="flex flex-col gap-0.5" aria-label={t('nav.views')}>
 			{@render navRow('forYou', Sparkles, t('nav.forYou'), workspace.attentionCount, '', false, true)}
+			{#if workspace.attentionStale}
+				<!-- Acceptance round 1: a failed reload is said quietly instead of leaving old marks without a word. -->
+				<li class="text-muted-foreground flex items-center gap-1.5 px-3 pb-1 pl-10 text-xs" data-testid="attention-stale">
+					<span role="status">{t('sidebar.attention.stale')}</span>
+					<button type="button" class="text-ui-accent-ink hover:underline" onclick={() => workspace.reloadAttention()}>{t('sidebar.attention.reload')}</button>
+				</li>
+			{/if}
 			{@render navRow('search', Search, t('nav.search'))}
 			{@render navRow('overview', Gauge, t('nav.overview'))}
 			{@render navRow('now', Radio, t('nav.now'))}

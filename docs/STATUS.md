@@ -1,5 +1,14 @@
 # Status
 
+## Nachtrag 03.12.2026 (11): Seitenleiste, Nachforderung nach Abnahme R1 (Karte `24F7DABC`, Erwartung f-0354720d; nur PWA, kein Deploy)
+
+- Anlass: Abnahme R1 „Needs changes“ (`orchestrator/runtime/abnahmen/f-0354720d.md`): rote Zahl im gemischten Projekt las sich als „alle blockierend“; kein Beleg für geteilte Projekte; Politur (Review-Symbol, „Für dich“ unterscheidbar, Reiter-Symbol verdeckt, stiller Altstand nach Ladefehler).
+- Neu: `AttentionMark` zeigt zwei Teile: rot mit Warnsymbol nur die blockierenden, daneben dezent der Rest mit Symbol je Art (Sprechblase Fragen, Klemmbrett Reviews wie auf den Review-Karten, zwei Sprechblasen gemischt); `markParts` in `sidebarAttention.ts`, `Mark.reviews` neu. „Für dich“ und Reiter: Rest gefüllt ohne Symbol (zählt auch Pläne, Bestätigungen, Zugriffsanfragen). Reiter-Abzeichen steht neben dem Symbol, auch dort mit Warnsymbol. `workspace.attentionStale`: schlägt das Nachladen fehl, sind die Abzeichen blass und unter „Für dich“ steht „Hinweise nicht aktuell · Neu laden“.
+- Geteilte Zeile („Mit mir geteilt“, Besitzername): Name wurde um 6 px abgekürzt; Abzeichen-Teile `px-1` statt `px-1.5`, kein Extra-Abstand hinter dem Namen. E2E prüft bei 1280 und 390, hell und dunkel: eine Zeile, Reihenfolge Name, Abzeichen, Aufgabenzahl, nichts abgekürzt oder überlappt.
+- Prüfung: zuerst rot (Vitest `sidebarAttention.test.ts` 4 Fehler: `reviews` fehlt, `markParts` fehlt; E2E `sidebar-attention` rot an `data-count`). Danach grün: `sidebar-attention` 6/6 (inkl. Bilder), `assignment` 18/18, `connections` 5/5, `passkey-flow` 21/21 (ein Lauf davor rot im Schnellanlegen-Test, nicht berührt); Vitest 1014/1014; svelte-check 0.
+- Bilder: 14 Bilder neu in `~/Development/orchestrator/runtime/nachweise/todolino-seitenleiste-markierung/` (`BILDER.md`, `INVENTAR.md`).
+- Offen: Abnahme R2; Swift-App laut Lino 1.12. zurückgestellt; Server-Deploy bei Lino.
+
 ## Nachtrag 03.12.2026 (10): Plätze-Ansicht, Warteschlange rechts: Gestaltungsvorschläge (Karte `15E7AF83`, Erwartung f-266f6c13; nur Gestaltung, nichts gebaut)
 
 - Drei Varianten (A Spalte rechts, B Liste und Spalte, C drei Spalten), je hell und dunkel in 390 und 1280 px, dazu ein Bild mit den Zuständen (leer, Laden, Fehler, Mitglied). Vergleich und Empfehlung A: `design/plaetze-warteschlange/vergleich.md`, Bilder in `design/plaetze-warteschlange/bilder/`, Erzeugung mit `node design/plaetze-warteschlange/aufnahme.mjs`.

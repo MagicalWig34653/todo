@@ -168,7 +168,8 @@
 					{#if project.ownerName}<span class="max-w-20 truncate">{project.ownerName}</span>{/if}
 				</span>
 			{/if}
-			<AttentionMark class={!mine && depth === 0 ? 'ml-1' : 'ml-auto'} {mark} testid="project-attention" />
+			<!-- Shared rows: the owner name already pushes it right (ml-auto); no extra margin, so name, mark and count fit in one line. -->
+			<AttentionMark class={!mine && depth === 0 ? '' : 'ml-auto'} {mark} testid="project-attention" />
 		</button>
 		{#if count > 0}<span class="text-muted-foreground group-hover:hidden group-focus-within:hidden ml-1.5 pr-1.5 text-xs" data-tabular data-testid="project-count">{count}</span>{/if}
 		<Popover
