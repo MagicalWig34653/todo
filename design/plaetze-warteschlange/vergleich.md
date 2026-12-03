@@ -1,8 +1,8 @@
-# Plätze-Ansicht: Warteschlange rechts, Gestaltungsvorschläge (Runde 2)
+# Plätze-Ansicht: Warteschlange rechts, Gestaltungsvorschläge (Runde 3)
 
-Karte `15E7AF83`, Auftrag f-266f6c13, Stand 3.12.2026, Runde 2 nach der Abnahme R1 („Block“). **Nur Gestaltung, noch nichts gebaut.**
+Karte `15E7AF83`, Auftrag f-266f6c13, Stand 3.12.2026, Runde 3 nach der Abnahme R2 („Needs changes“). **Nur Gestaltung, noch nichts gebaut.**
 
-**Für Lino: `plaetze-warteschlange-vorschlaege.pdf`** (Seite 1–2 zum Entscheiden, danach alle Bilder). Diese Datei ist die Textfassung derselben Vorlage plus Abarbeitung der Befunde.
+**Für Lino: `r3-plaetze-warteschlange-vorschlaege.pdf`** (Seite 1–2 zum Entscheiden, danach alle 36 Bilder). Es gelten nur Dateien mit Präfix `r3-`. Fragen an Lino (stellt das Brain): `fragen.md`. Diese Datei ist die Textfassung derselben Vorlage plus Abarbeitung der Befunde.
 
 Bilder und PDF neu erzeugen: `node design/plaetze-warteschlange/aufnahme.mjs` (Playwright aus `web/node_modules` oder dem Hauptrepository; PDF-Aufbau in `vorlage.mjs`).
 
@@ -10,14 +10,15 @@ Bilder und PDF neu erzeugen: `node design/plaetze-warteschlange/aufnahme.mjs` (P
 
 - A setzt Linos Skizze („Que: Task 1, Task 2 … als Kacheln“) wörtlich um: große Nummer pro Kachel, Kubus orange und oben.
 - Alles zum Entscheiden steht ohne Aufklappen auf der Kachel: Karten-ID als Link, Frist, Prio, geplantes Modell, Grund.
-- Zwei klare Startwege: Kachel auf den Kasten „Sofort-Platz“ ziehen oder „Sofort starten“ klicken (1 Klick, Handy 2 Tipps).
+- Zwei klare Startwege: Kachel auf den Kasten „Sofort-Platz“ ziehen oder „Sofort starten“ klicken (1 Klick, Handy 2 Tipps). Ist der Sofort-Platz belegt, heißt der Knopf „Auf Nr. 1 setzen“.
 
 | | **A · Rangliste** (Empfehlung) | B · Tabelle | C · Zeitleiste |
 |---|---|---|---|
-| Kachel | Karte mit großer Nummer, alle Angaben sichtbar | eine Tabellenzeile, Titel einzeilig gekürzt | Karte auf einer Zeitleiste, Grund und Knöpfe erst nach dem Aufklappen |
+| Kachel | Karte mit großer Nummer, alle Angaben sichtbar | eine Tabellenzeile, Titel einzeilig gekürzt, Grund klein darunter | Karte auf einer Zeitleiste, Grund und Knöpfe erst nach dem Aufklappen |
 | Reihenfolge der Vergabe | Nummer 1, 2, 3 im Kreis | Spalte # | Punkte auf der Linie, „Als Nächstes“, „Danach“ |
 | Zieh-Ziel | Kasten „Sofort-Platz“ über der Liste | Zeile „Sofort-Platz“ links bei den Plätzen | Linie „Jetzt“ oben in der Zeitleiste |
-| Knopf | „Sofort starten“ mit Text in jeder startbaren Kachel | runder ▶-Knopf in der Spalte „Start“ | „Jetzt starten“ nach dem Aufklappen, dazu „Karte öffnen“ |
+| Knopf | „Sofort starten“ mit Text in jeder startbaren Kachel | kleiner Knopf „▶ Start“ am Zeilenende | „Jetzt starten“ nach dem Aufklappen, dazu „Karte öffnen“ |
+| Sofort-Platz schon belegt | Knopf „Auf Nr. 1 setzen“, Ziehen auf den Kasten tut dasselbe | Knopf „Nr. 1“, Ziehen auf die Zeile tut dasselbe | „Auf Nr. 1 setzen“ nach dem Aufklappen, Ziehen auf die Linie tut dasselbe |
 | Klicks bis zum Start | 1 (Handy 2 mit Sprung) | 1 (Handy 2 mit Reiter) | 2 (aufklappen, starten) oder ziehen |
 | Handy 390 px | auffällige Plätze, dann Warteschlange, Sprunglink | Reiter „Plätze / Warteschlange“ | Plätze als eine Übersicht, darunter die Zeitleiste |
 | 20+ Aufträge | mittel | am besten | schwächer |
@@ -25,15 +26,17 @@ Bilder und PDF neu erzeugen: `node design/plaetze-warteschlange/aufnahme.mjs` (P
 
 **Vor- und Nachteile**
 - **A:** + Skizze wörtlich, Nummer sofort lesbar; + Zieh-Ziel direkt über der Liste; + Knopf mit Text (Tastatur, Bildschirmleser); + gleiche Kachelform wie die Plätze. − viel Höhe; − mehrere gleiche Knöpfe untereinander.
-- **B:** + am dichtesten; + Sofort-Platz steht bei den Plätzen; + Handy ohne lange Seite. − Titel gekürzt; − langer Zieh-Weg; − ▶ ohne eigenes Wort leichter zu übersehen; Handy zeigt Plätze und Warteschlange nie zusammen (weicht von „unter den Plätzen“ ab).
+- **B:** + am dichtesten; + Sofort-Platz steht bei den Plätzen; + Handy ohne lange Seite. − Titel gekürzt; − langer Zieh-Weg; − kleiner Knopf, leichter zu übersehen; Handy zeigt Plätze und Warteschlange nie zusammen (weicht von „unter den Plätzen“ ab).
 - **C:** + zeigt am klarsten „was kommt wann“; + großes Zieh-Ziel; + ruhig, ein Hauptknopf. − Start braucht 2 Klicks; − Grund erst nach dem Aufklappen; − neue Form in der App.
 
 ## In allen Varianten gleich
 
-- **Kachelinhalt nach Linos Wortlaut:** Karten-ID als Link (unterstrichen, wie bisher), darunter klein der Titel, Projekt, Frist, Prio (Kubus „Prio 1 · Kubus“ orange gefüllt mit Stern und orangem Rand; Prio 2 umrandet; Prio 3 grau), geplantes Modell, Grund in Klartext. Auch die belegten Plätze zeigen wieder die Karten-ID als Link; der Kubus-Platz ist orange markiert.
+- **Kachelinhalt nach Linos Wortlaut:** Karten-ID als Link (unterstrichen, wie bisher), darunter klein der Titel, Projekt, Frist, Prio (Kubus „Prio 1 · Kubus“ orange gefüllt mit Stern und orangem Rand; Prio 2 umrandet; Prio 3 grau), geplantes Modell, Grund in Klartext (A und B immer sichtbar, C nach dem Aufklappen; z. B. „Bekommt den zweiten Platz, der frei wird (nach Nr. 1).“). Auch die belegten Plätze zeigen wieder die Karten-ID als Link; der Kubus-Platz ist orange markiert.
+- **Zahlen stimmen überein:** „12 Plätze: 9 belegt · 0 frei · 2 gesperrt · Codex pausiert“, „3 warten auf einen Platz · 2 hängen fest“; Überschriften zählen genauso.
+- **Sofort-Platz schon belegt:** Knopf und Ziehen setzen den Auftrag auf Nr. 1 (nächster freier Platz); Kasten/Zeile/Linie sagen das, Nr. 1 selbst hat dann keinen Knopf. Bilder `r3-sofort-*`; als Frage 2 in `fragen.md`.
 - **Reihenfolge der Vergabe:** Satz über der Liste „Zuerst nach Prio (Kubus vor allem anderen), bei gleicher Prio, wer länger wartet. Nr. 1 bekommt den nächsten freien Platz.“ (BRIEFING: Kubus höchster Vorrang; `seats.py _wartende`: älteste zuerst). Aufträge, die auf Lino oder einen Testlauf warten, stehen getrennt unter „Hängt fest“ ohne Nummer.
-- **Codex-Platz:** „Pausiert bis Do 10.12., 10:59. Diese Woche sind schon 58 % des Codex-Kontingents verbraucht. Nach Plan wären es bis jetzt erst 6 %.“ plus Balken mit Plan-Strich. Hintergrund: `budget.py` meldet `erlaubt_bis_jetzt_pct` = Ziel × vergangener Wochenanteil, also „nach Plan bis jetzt“, nicht „noch frei“.
-- **Zustände je Variante (390 und 1280, hell und dunkel):** leer, Laden, Fehler beim Start (bleibt an seiner Stelle, „Erneut versuchen“), Erfolg (Sofort-Platz arbeitet, Meldung als Status, die übrigen rücken auf), Mitglied mit Kopf.
+- **Codex-Platz:** „Pausiert bis Do 10.12., 10:59: diese Woche 58 % verbraucht, nach Plan wären es erst 6 %.“ plus Balken mit Plan-Strich. Hintergrund: `budget.py` meldet `erlaubt_bis_jetzt_pct` = Ziel × vergangener Wochenanteil, also „nach Plan bis jetzt“, nicht „noch frei“.
+- **Zustände je Variante (390 und 1280, hell und dunkel):** leer, Laden, Fehler beim Start mit Ursache („Der Mac-Runner antwortet gerade nicht“, bleibt an seiner Stelle, „Erneut versuchen“), Erfolg (Sofort-Platz arbeitet, Meldung als Status, die übrigen rücken auf), Mitglied mit Kopf.
 - **Mitglieder (C10D41E1 Kap. 3):** Kopf ohne Ampel/Kontingent/Codex: „Plätze von Lino. Du siehst sie, weil du im Team … bist.“, „0 von 11 Plätzen frei · 9 belegt · 2 gesperrt“, „Kontingent, Codex und Sofort-Platz sieht nur Lino.“ Warteschlange mit Nummer, Karte, Frist, Prio; ohne Modell, ohne Brain-Grund, ohne Start und Ziehen; nicht lesbare Projekte als „Anderes Projekt“.
 
 ## Folgen für den Bau (erst nach Linos Wahl)
@@ -43,6 +46,22 @@ Bilder und PDF neu erzeugen: `node design/plaetze-warteschlange/aufnahme.mjs` (P
 - Server filtert für Mitglieder (Modell, Grund, Sofort-Platz nur für Lino).
 
 Beispieldaten: Plätze-Meldung 3.12. ~20:40, gekürzt; Karten-IDs, Fristen, Prio und Modell der Warteschlange sind Beispiele.
+
+## Abarbeitung Abnahme R2 (Befund → Beleg)
+
+| Befund R2 | Beleg |
+|---|---|
+| B1 Frage an Lino fehlt | `fragen.md`: Frage 1 Variante (Empfehlung A), Frage 2 Verhalten bei belegtem Sofort-Platz; das Brain stellt sie an die Karte |
+| B2 Grund fehlt in B | `B.row`: Zeile `bwhy` mit `whyOf(q)` unter dem Titel, auch bei „Hängt fest“; PDF-Satz „A und B immer sichtbar, C nach dem Aufklappen“ |
+| B3 alte Bilder ohne Kennzeichnung | alle neuen Dateien mit Präfix `r3-`, alte PNG/PDF aus dem Ordner entfernt; Hinweis in PDF S. 1 und `inventar.md`; das Brain markiert die R1/R2-Anhänge als überholt |
+| B4 Zählungen widersprüchlich | `countLine`: „12 Plätze: 9 belegt · 0 frei · 2 gesperrt · Codex pausiert · 3 warten auf einen Platz · 2 hängen fest“; `qCount()` in allen Überschriften, Handy-Reiter „Warteschlange (3)“ |
+| B5 „Danach; sonst sobald …“ | `whyOf()`: „Bekommt den zweiten Platz, der frei wird (nach Nr. 1).“; nach dem Aufrücken „Bekommt den nächsten freien Platz.“ |
+| B6 Zieh-Zustand A/B, Sofort-Platz belegt | `A.sofort`, `B.sofort`, `C.sofort`: Bilder `r3-sofort-{a,b,c}-{1280,390}-{hell,dunkel}.png` (Ziehen frei, belegt, Ziehen auf belegt, danach); Erfolg-Zustand zeigt „Auf Nr. 1 setzen“ statt aktiver Startknöpfe |
+| B7 ▶ ohne Wort | Knopf „▶ Start“ bzw. „^ Nr. 1“ mit Wort, auch am Handy |
+| B8 Fehler ohne Ursache | „Der Mac-Runner antwortet gerade nicht.“ in A, B, C |
+| B9 Mitglied C erklärt den Entwurf | nur noch „Starten kann nur Lino.“ |
+| B10 Codex zu lang | ein Satz plus Balken („Strich = Plan bis jetzt“) |
+| B11 Prüfmarken dunkel 2,6:1 | `--mark` dunkel `oklch(0.5 0.2 300)`, Beschriftung der Zustände dunkel eigene hellere Farbe |
 
 ## Abarbeitung Abnahme R1 (Befund → Beleg)
 
@@ -60,14 +79,14 @@ Beispieldaten: Plätze-Meldung 3.12. ~20:40, gekürzt; Karten-IDs, Fristen, Prio
 | B10 doppeltes „erneut versuchen“ | Fehlertext ohne „Später erneut versuchen“ |
 | B11 Handy-Bilder zu lang | Handy kürzer (A 3000, B 1325, C 1965 px), in der PDF in lesbare Abschnitte geteilt |
 
-## Selbstabnahme (Soll/Ist, Runde 2)
+## Selbstabnahme (Soll/Ist, Runde 2, in Runde 3 ergänzt)
 
 | Kartenpunkt / Linos Wortlaut | Ist |
 |---|---|
 | Warteschlange rechts als Kacheln | A, B, C: rechte Spalte am Desktop |
 | Reihenfolge, in der das Brain vergibt | Nummern + Satz in allen Varianten |
-| Auf manuellen Platz ziehen | A Kasten, B Zeile bei den Plätzen, C Linie „Jetzt“ (Zieh-Zustand im Bild C-Desktop) |
-| Plus Knopf | A „Sofort starten“, B ▶ (Spalte „Start“, `aria-label`), C „Jetzt starten“ |
+| Auf manuellen Platz ziehen | A Kasten, B Zeile bei den Plätzen, C Linie „Jetzt“; Zieh-Zustand frei und belegt je Variante in `r3-sofort-*-1280-*` |
+| Plus Knopf | A „Sofort starten“, B „▶ Start“ (`aria-label`), C „Jetzt starten“; bei belegtem Sofort-Platz „Auf Nr. 1 setzen“ |
 | Handy unter den Plätzen | A, C ja; B bewusst Reiter (als Nachteil genannt) |
 | Kachel: Karten-ID als Link, Projekt, Frist, Prio mit Kubus, Modell | alle Varianten |
 | Klartext statt frist_ueber/folge | ja, keine Rohwörter |
@@ -76,6 +95,6 @@ Beispieldaten: Plätze-Meldung 3.12. ~20:40, gekürzt; Karten-IDs, Fristen, Prio
 | Berechtigungskonzept Kap. Plätze | Mitglied-Zustand mit Kopf je Variante |
 | Zustände leer, Laden, Fehler, Erfolg, ohne Rechte | je Variante, 390 und 1280, hell und dunkel |
 | Kontrast (berechnet aus Tokens) | Prio-Marke hell 6,4 / dunkel 9,4; Hauptknopf jetzt auf Prio-Farbe (vorher 4,24 hell); muted auf accent-soft 6,0 / 5,8 |
-| Kein waagrechtes Scrollen | `aufnahme.mjs` prüft `scrollWidth`: keine Meldung bei allen 24 Bildern |
+| Kein waagrechtes Scrollen | `aufnahme.mjs` prüft `scrollWidth`: keine Meldung bei allen 36 Bildern |
 
 Offen bzw. bewusst nicht gezeigt: Zwischengröße 768 px; Bedienung per Tastatur nur als Entwurf (Knopf und `aria-label` vorgesehen, im Bau per E2E nachzuweisen).

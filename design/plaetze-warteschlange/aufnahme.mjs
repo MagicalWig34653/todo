@@ -1,9 +1,10 @@
-// Gestaltungsvorschläge „Plätze-Ansicht mit Warteschlange rechts“ (Karte 15E7AF83, Auftrag f-266f6c13), Runde 2 nach Abnahme R1.
+// Gestaltungsvorschläge „Plätze-Ansicht mit Warteschlange rechts“ (Karte 15E7AF83, Auftrag f-266f6c13), Runde 3 nach Abnahme R2.
 //   node design/plaetze-warteschlange/aufnahme.mjs
 // Schreibt je Variante (a, b, c):
-//   bilder/<v>-<390|1280>-<hell|dunkel>.png            Seite mit gefüllter Warteschlange
-//   bilder/zustaende-<v>-<390|1280>-<hell|dunkel>.png  leer, Laden, Fehler, Erfolg (gestartet), Mitglied mit Kopf
-// und daraus die Entscheidungsvorlage plaetze-warteschlange-vorschlaege.pdf (Vergleich, Empfehlung, alle Bilder).
+//   bilder/r3-<v>-<390|1280>-<hell|dunkel>.png            Seite mit gefüllter Warteschlange
+//   bilder/r3-zustaende-<v>-<390|1280>-<hell|dunkel>.png  leer, Laden, Fehler, Erfolg (gestartet), Mitglied mit Kopf
+//   bilder/r3-sofort-<v>-<390|1280>-<hell|dunkel>.png     Ziehen (Desktop), Sofort-Platz belegt, Ziehen auf belegt, danach
+// und daraus die Entscheidungsvorlage r3-plaetze-warteschlange-vorschlaege.pdf (Vergleich, Empfehlung, alle Bilder).
 // Nur Gestaltung: nichts davon ist gebaut. Daten: Plätze-Meldung 3.12. ~20:40, gekürzt; Karten-IDs, Fristen, Prio und Modell als Beispiel.
 // Playwright kommt aus PW_ROOT (Ordner mit node_modules), sonst aus web/ oder dem Hauptrepository.
 import { createRequire } from 'node:module';
@@ -79,9 +80,9 @@ const CODEX = { used: 58, plan: 6, until: 'Do 10.12., 10:59' };
 const NEXT_RESET = '22:59 (in 2 Std.)';
 // In Vergabe-Reihenfolge des Brain: erst Prio, bei gleicher Prio wer länger wartet.
 const QUEUE = [
-	{ rang: 1, pj: 'Kubus Website', id: '7C21D0E4', tt: 'Impressum: neue Adresse und Öffnungszeiten', prio: 1, frist: 'heute 22:30', mo: 'Sonnet 5.5', why: 'Kubus geht vor: bekommt den nächsten freien Platz.', seit: 'wartet seit 15 Min.', fid: 'f-71c2a0d4', start: true, when: 'Als Nächstes' },
-	{ rang: 2, pj: 'thermoctl', id: '3F9A61B2', tt: 'Zigbee-Netzkarte mit Empfangsstärken', prio: 2, frist: 'Fr 5.12., 12:00', mo: 'Opus 5.5', why: 'Danach; sonst sobald Platz 1 (thermoctl-fleet) fertig ist.', seit: 'wartet seit 1 Std.', fid: 'f-ce00af9c', start: true, when: 'Danach' },
-	{ rang: 3, pj: 'cluster-manager', id: '9B04E7C5', tt: 'Ungeprüfte Bereiche prüfen: SFTP-Kopie, Restore', prio: 3, frist: 'keine', mo: 'Sonnet 5.5', why: 'Beim übernächsten freien Platz.', seit: 'wartet seit 40 Min.', fid: 'f-5c98cc22', start: true, when: 'Danach' }
+	{ rang: 1, pj: 'Kubus Website', id: '7C21D0E4', tt: 'Impressum: neue Adresse und Öffnungszeiten', prio: 1, frist: 'heute 22:30', mo: 'Sonnet 5.5', seit: 'wartet seit 15 Min.', fid: 'f-71c2a0d4', start: true, when: 'Als Nächstes' },
+	{ rang: 2, pj: 'thermoctl', id: '3F9A61B2', tt: 'Zigbee-Netzkarte mit Empfangsstärken', prio: 2, frist: 'Fr 5.12., 12:00', mo: 'Opus 5.5', seit: 'wartet seit 1 Std.', fid: 'f-ce00af9c', start: true, when: 'Danach' },
+	{ rang: 3, pj: 'cluster-manager', id: '9B04E7C5', tt: 'Ungeprüfte Bereiche prüfen: SFTP-Kopie, Restore', prio: 3, frist: 'keine', mo: 'Sonnet 5.5', seit: 'wartet seit 40 Min.', fid: 'f-5c98cc22', start: true, when: 'Danach' }
 ];
 // Hängt fest: nicht in der Vergabe, bis der Grund weg ist.
 const STUCK = [
@@ -97,7 +98,11 @@ const CHECKS = [
 	{ pj: 'Orchestrator', id: '8A043320', tt: 'Platz-Prüfer: tote Plätze erkennen', seit: 'vor 1 Std.' }
 ];
 const nRun = SEATS.length;
-const nWait = QUEUE.length + STUCK.length;
+// Grund in Klartext aus der Nummer: welcher frei werdende Platz es wird.
+const NTH = ['', 'nächsten', 'zweiten', 'dritten', 'vierten'];
+const whyOf = (q) => (!q.rang ? q.why : q.manual ? 'Von dir auf Nr. 1 gesetzt: bekommt den nächsten freien Platz.' : q.rang === 1 ? `${q.prio === 1 ? 'Kubus geht vor: bekommt' : 'Bekommt'} den nächsten freien Platz.` : `Bekommt den ${NTH[q.rang]} Platz, der frei wird (nach Nr. ${q.rang - 1}).`);
+const nPl = nRun + BLOCKED.n + 1; // 9 belegt + 2 gesperrt + Codex
+const qCount = (w = QUEUE.length, st = STUCK.length) => `(${w} warten${st ? ` · ${st} hängen fest` : ''})`;
 const ORDER = '<b>So vergibt das Brain:</b> zuerst nach Prio (Kubus vor allem anderen), bei gleicher Prio, wer länger wartet. Nr. 1 bekommt den nächsten freien Platz.';
 
 // ---------- Gemeinsame Bausteine ----------
@@ -124,7 +129,7 @@ const strip = ({ reset = true } = {}) => `<div class="strip">
 	${reset ? `<span class="it"><span class="lb">Nächster Reset</span><span class="v">${NEXT_RESET}</span></span>` : ''}
 </div>`;
 
-const countLine = () => `<p class="count">${nRun} belegt · 0 frei · ${BLOCKED.n} gesperrt <span class="muted">· ${nWait} warten auf einen Platz · ${CHECKS.length} fertig, in Prüfung</span></p>`;
+const countLine = () => `<p class="count">${nPl} Plätze: ${nRun} belegt · 0 frei · ${BLOCKED.n} gesperrt · Codex pausiert <span class="muted">· ${QUEUE.length} warten auf einen Platz · ${STUCK.length} hängen fest · ${CHECKS.length} fertig, in Prüfung</span></p>`;
 
 const seatState = (s) =>
 	s.z === 'still' ? `<span class="badge b-warn">${I('pause', 's')}${s.still}</span>` : s.z === 'spaet' ? `<span class="badge b-bad">${I('alert', 's')}Überfällig</span>` : `<span class="badge b-ok">${I('activity', 's')}Arbeitet</span>`;
@@ -140,9 +145,9 @@ const seatTile = (s) => `<div class="tile ${s.prio === 1 ? 'kubus' : s.z === 'st
 const blockedTile = () => `<div class="tile soft blk"><div class="top"><span class="pr" style="color:var(--foreground);font-weight:600;font-size:14px">${I('ban', 's')}${BLOCKED.n} Plätze gesperrt</span><span class="badge b-mut">Gesperrt</span></div><p class="muted" style="font-size:13px">${BLOCKED.why}, ${BLOCKED.until}.</p></div>`;
 
 // Codex eindeutig: was verbraucht ist, wie viel nach Plan dran wäre, was daraus folgt.
-const codexBody = () => `<p style="font-size:13px"><b>Pausiert bis ${CODEX.until}.</b> Diese Woche sind schon ${CODEX.used} % des Codex-Kontingents verbraucht. Nach Plan wären es bis jetzt erst ${CODEX.plan} %.</p>
+const codexBody = () => `<p style="font-size:13px"><b>Pausiert bis ${CODEX.until}:</b> diese Woche ${CODEX.used} % verbraucht, nach Plan wären es erst ${CODEX.plan} %.</p>
 	<div class="bar" aria-hidden="true"><span class="fill" style="width:${CODEX.used}%"></span><span class="plan" style="left:${CODEX.plan}%"></span></div>
-	<div class="barlbl"><span>Plan bis jetzt ${CODEX.plan} %</span><span>verbraucht ${CODEX.used} %</span></div>`;
+	<div class="barlbl"><span>Strich = Plan bis jetzt</span><span>${CODEX.used} % verbraucht</span></div>`;
 const codexTile = (mk = '') => `<div class="tile soft">${mk}<div class="top"><span class="pr" style="color:var(--foreground);font-weight:600;font-size:14px">Codex-Platz</span><span class="badge b-mut">${I('lock', 's')}Pausiert</span></div>${codexBody()}</div>`;
 
 const caption = (title, where, check, items) => `<div class="cap"><b>${title}</b> · ${where}<span class="chk">Hier prüfen: ${check}</span>${items.length ? `<ol>${items.map((t, i) => `<li><span class="mk">${i + 1}</span>${t}</li>`).join('')}</ol>` : ''}</div>`;
@@ -156,12 +161,19 @@ const seatsFor = (m) => (m ? SEATS.filter((s) => s.z !== 'arbeitet' || s.prio ==
 
 // ========== Variante A · Rangliste, Sofort-Platz-Kasten oben, Knopf in jeder Kachel ==========
 const A = {};
-A.drop = ({ m = false, busy = false, mk = '' } = {}) => busy
-	? `<div class="drop busy">${mk}<div class="h"><span style="display:inline-flex;gap:6px;align-items:center">${I('zap')}Sofort-Platz</span><span class="badge b-ok">${I('activity', 's')}Arbeitet</span></div>
-		<div style="display:flex;gap:8px;align-items:center">${cid('7C21D0E4')}${prioBadge(1)}</div><span class="ttl">Impressum: neue Adresse und Öffnungszeiten</span><div class="facts"><span>seit gerade eben</span>${frist('heute 22:30')}${model('Sonnet 5.5')}</div></div>`
-	: `<div class="drop">${mk}<div class="h"><span style="display:inline-flex;gap:6px;align-items:center">${I('zap')}Sofort-Platz</span><span class="badge b-ok">Frei</span></div>
+// hot = ID der Kachel, die gerade über dem Kasten gezogen wird. Belegt: Knopf und Ziehen setzen auf Nr. 1 (startet am nächsten freien Platz).
+A.drop = ({ m = false, busy = false, hot = '', mk = '' } = {}) => {
+	const head = (badge) => `<div class="h"><span style="display:inline-flex;gap:6px;align-items:center">${I('zap')}Sofort-Platz</span>${badge}</div>`;
+	if (busy) return `<div class="drop busy ${hot ? 'hot' : ''}">${mk}${head(`<span class="badge b-ok">${I('activity', 's')}Arbeitet</span>`)}
+		<div style="display:flex;gap:8px;align-items:center">${cid('7C21D0E4')}${prioBadge(1)}</div><span class="ttl">Impressum: neue Adresse und Öffnungszeiten</span><div class="facts"><span>seit gerade eben</span>${frist('heute 22:30')}${model('Sonnet 5.5')}</div>
+		${hot ? `<p class="dropmsg"><b>Loslassen: ${hot} wird Nr. 1</b> und bekommt den nächsten freien Platz. 7C21D0E4 läuft weiter.</p>` : `<p class="dropmsg">Belegt, bis 7C21D0E4 fertig ist. ${m ? '„Auf Nr. 1 setzen“' : 'Hierher ziehen oder „Auf Nr. 1 setzen“'} bringt einen Auftrag an die Spitze der Reihenfolge.</p>`}</div>`;
+	if (hot) return `<div class="drop hot">${mk}${head('<span class="badge b-ok">Frei</span>')}<p><b>Loslassen: ${hot} startet jetzt</b> auf dem Sofort-Platz, ohne zu warten.</p></div>`;
+	return `<div class="drop">${mk}${head('<span class="badge b-ok">Frei</span>')}
 		<p>${m ? 'Bei einem Auftrag „Sofort starten“ tippen.' : 'Kachel hierher ziehen oder „Sofort starten“ klicken.'} Er startet dann gleich, auch wenn alle Plätze belegt sind.</p></div>`;
-A.tile = (q, { m = false, member = false, mkRank = '', mkTile = '', mkBtn = '', ghost = false, anon = false } = {}) => {
+};
+// Kopie der gezogenen Kachel (Zieh-Zustand).
+const dragCopy = (q) => `<div class="dragcopy" aria-hidden="true"><span>${cid(q.id, false)} <span class="muted" style="font-size:12px"><span class="hash">#</span>${esc(q.pj)}</span></span><span class="ttl">${esc(q.tt)}</span></div>`;
+A.tile = (q, { m = false, member = false, mkRank = '', mkTile = '', mkBtn = '', ghost = false, anon = false, busy = false } = {}) => {
 	if (anon) return `<div class="qa"><span class="rank">${q.rang}</span><div class="b"><span class="muted" style="font-weight:600">Anderes Projekt</span><span class="ttl">Du darfst dieses Projekt nicht lesen.</span></div></div>`;
 	const stuck = !q.rang;
 	return `<div class="qa ${q.prio === 1 ? 'kubus' : ''} ${ghost ? 'ghost' : ''}">${mkTile}
@@ -171,15 +183,15 @@ A.tile = (q, { m = false, member = false, mkRank = '', mkTile = '', mkBtn = '', 
 		<span class="ttl">${esc(q.tt)}</span>
 		<div class="facts">${frist(q.frist)}${prioBadge(q.prio)}${member ? '' : model(q.mo)}</div>
 		${stuck ? `<div><span class="badge ${q.badge[0]}">${q.badge[1]}</span></div>` : ''}
-		${member ? '' : `<p class="why">${esc(q.why)}</p>`}
-		${member ? '' : q.start ? `<div class="act rel">${mkBtn}<span class="btn acc" role="button">${I('play', 's')}Sofort starten</span></div>` : q.open ? `<div class="act"><span class="btn" role="button">${I('ask', 's')}${q.open}</span></div>` : ''}
+		${member ? '' : `<p class="why">${esc(whyOf(q))}</p>`}
+		${member ? '' : q.start && busy ? (q.rang === 1 ? '' : `<div class="act"><span class="btn" role="button">${I('chevu', 's')}Auf Nr. 1 setzen</span></div>`) : q.start ? `<div class="act rel">${mkBtn}<span class="btn acc" role="button">${I('play', 's')}Sofort starten</span></div>` : q.open ? `<div class="act"><span class="btn" role="button">${I('ask', 's')}${q.open}</span></div>` : ''}
 	</div>
 </div>`;
 };
 A.checks = (n = 3) => `<h3 class="g">${I('clip', 's')}Fertig, Prüfung durch das Brain <span>(${CHECKS.length})</span></h3>
 	${CHECKS.slice(0, n).map((c) => `<div class="flat"><span>${cid(c.id, false)} <span class="muted">· <span class="hash">#</span>${esc(c.pj)} · fertig ${c.seit}</span></span><span class="ttl">${esc(c.tt)}</span></div>`).join('')}
 	<a class="more">${I('chev', 's')}${CHECKS.length - n} weitere anzeigen</a>`;
-A.queue = (m, pins = true) => `<h2>Warteschlange <span class="n">(${nWait})</span></h2>
+A.queue = (m, pins = true) => `<h2>Warteschlange <span class="n">${qCount()}</span></h2>
 	<div class="rel" style="margin-top:4px">${A.drop({ m, mk: pins ? pin(2) : '' })}</div>
 	<h3 class="g">${I('hourglass', 's')}Reihenfolge der Vergabe <span>(${QUEUE.length})</span></h3>
 	<p class="order rel">${pins ? pin(4) : ''}${ORDER}</p>
@@ -188,92 +200,121 @@ A.queue = (m, pins = true) => `<h2>Warteschlange <span class="n">(${nWait})</spa
 	${STUCK.map((q) => A.tile(q, { m })).join('')}
 	${A.checks()}`;
 A.page = (m) => {
-	const seats = `<section><h2>Plätze <span class="n">(${nRun + BLOCKED.n + 1})</span></h2>
+	const seats = `<section><h2>Plätze <span class="n">(${nPl})</span></h2>
 		<div class="${m ? 'grid1' : 'grid2'}" style="margin-top:8px">${seatsFor(m).map(seatTile).join('')}${m ? foldTile() : ''}${blockedTile()}${codexTile(pin(1))}</div></section>`;
 	const queue = `<section class="${m ? '' : 'qcol'}" id="ws" ${m ? 'style="margin-top:24px;display:flex;flex-direction:column;gap:8px"' : ''}>${A.queue(m)}</section>`;
-	return `${pageHead()}${strip()}${countLine()}${m ? `<a class="more">${I('chev', 's')}Zur Warteschlange (${nWait})</a>` : ''}<div class="${m ? '' : 'cols'}" ${m ? 'style="margin-top:12px"' : ''}>${seats}${queue}</div>`;
+	return `${pageHead()}${strip()}${countLine()}${m ? `<a class="more">${I('chev', 's')}Zur Warteschlange ${qCount()}</a>` : ''}<div class="${m ? '' : 'cols'}" ${m ? 'style="margin-top:12px"' : ''}>${seats}${queue}</div>`;
 };
 A.states = (m) => {
 	const two = QUEUE.slice(1).map((q, i) => ({ ...q, rang: i + 1 }));
 	return [
 		['Leer', `<h2>Warteschlange <span class="n">(0)</span></h2>${A.drop({ m })}<div class="empty"><b>Nichts wartet.</b>Alle Aufträge haben einen Platz. Neue Aufträge ohne Platz erscheinen hier in der Reihenfolge, in der das Brain sie vergibt.</div>`],
 		['Laden', `<h2>Warteschlange</h2><p class="hint" role="status">Warteschlange wird geladen …</p><div class="skel"></div><div class="skel"></div><div class="skel"></div>`],
-		['Fehler beim Sofort-Start', `<h2>Warteschlange <span class="n">(${nWait})</span></h2>${A.drop({ m })}
-			<div class="err" role="alert"><p><b>Sofort starten hat nicht geklappt.</b> Das Brain hat 7C21D0E4 nicht angenommen. Der Auftrag bleibt Nr. 1 der Reihenfolge.</p><span class="btn">${I('refresh', 's')}Erneut versuchen</span></div>${A.tile(QUEUE[0], { m })}`],
-		['Erfolg: gestartet', `<h2>Warteschlange <span class="n">(${nWait - 1})</span></h2><div class="ok" role="status">${I('check')}<span><b>7C21D0E4 läuft jetzt auf dem Sofort-Platz.</b> Die übrigen rücken auf.</span></div>${A.drop({ m, busy: true })}
-			<h3 class="g">${I('hourglass', 's')}Reihenfolge der Vergabe <span>(2)</span></h3>${two.map((q) => A.tile(q, { m })).join('')}`],
-		['Mitglied (z. B. Vaty), mit Kopf', memberHead(m) + `<h2 style="margin-top:12px">Warteschlange <span class="n">(${nWait})</span></h2><p class="hint">Starten und Ziehen kann nur Lino.</p>
+		['Fehler beim Sofort-Start', `<h2>Warteschlange <span class="n">${qCount()}</span></h2>${A.drop({ m })}
+			<div class="err" role="alert"><p><b>Sofort starten hat nicht geklappt.</b> Der Mac-Runner antwortet gerade nicht. 7C21D0E4 bleibt Nr. 1.</p><span class="btn">${I('refresh', 's')}Erneut versuchen</span></div>${A.tile(QUEUE[0], { m })}`],
+		['Erfolg: gestartet', `<h2>Warteschlange <span class="n">${qCount(QUEUE.length - 1, 0)}</span></h2><div class="ok" role="status">${I('check')}<span><b>7C21D0E4 läuft jetzt auf dem Sofort-Platz.</b> Die übrigen rücken auf.</span></div>${A.drop({ m, busy: true })}
+			<h3 class="g">${I('hourglass', 's')}Reihenfolge der Vergabe <span>(2)</span></h3>${two.map((q) => A.tile(q, { m, busy: true })).join('')}`],
+		['Mitglied (z. B. Vaty), mit Kopf', memberHead(m) + `<h2 style="margin-top:12px">Warteschlange <span class="n">${qCount()}</span></h2><p class="hint">Starten und Ziehen kann nur Lino.</p>
 			${A.tile(QUEUE[0], { m, member: true, anon: true })}${A.tile(QUEUE[1], { m, member: true })}${A.tile(QUEUE[2], { m, member: true })}
 			<div class="flat"><span>${STUCK.length} hängen fest · ${CHECKS.length} fertig, in Prüfung</span></div>`, true]
 	];
 };
 
-// ========== Variante B · Tabelle, Sofort-Platz als Zeile bei den Plätzen, runder ▶-Knopf ==========
+// Sofort-Platz frei und belegt: Ziehen (Desktop) und was Knopf und Ziehen tun, wenn der Sofort-Platz schon arbeitet.
+const TWO = QUEUE.slice(1).map((q, i) => ({ ...q, rang: i + 1, when: i === 0 ? 'Als Nächstes' : 'Danach' }));
+const MOVED = [{ ...QUEUE[2], rang: 1, manual: true, when: 'Als Nächstes' }, { ...QUEUE[1], rang: 2, when: 'Danach' }];
+const okMsg = (b, t) => `<div class="ok" role="status">${I('check')}<span><b>${b}</b> ${t}</span></div>`;
+const MOVED_MSG = () => okMsg('9B04E7C5 ist jetzt Nr. 1.', 'Er bekommt den nächsten freien Platz. 7C21D0E4 läuft weiter.');
+A.sofort = (m) => [
+	...(m ? [] : [['1 · Ziehen auf den freien Sofort-Platz', `<h2>Warteschlange <span class="n">${qCount()}</span></h2>
+		<div class="rel">${A.drop({ hot: '3F9A61B2' })}${dragCopy(QUEUE[1])}</div>${A.tile(QUEUE[0])}${A.tile(QUEUE[1], { ghost: true })}`]]),
+	[`${m ? '1' : '2'} · Sofort-Platz belegt: Knopf heißt „Auf Nr. 1 setzen“`, `<h2>Warteschlange <span class="n">${qCount(2, 0)}</span></h2>${A.drop({ m, busy: true })}${TWO.map((q) => A.tile(q, { m, busy: true })).join('')}`],
+	...(m ? [] : [['3 · Ziehen auf den belegten Sofort-Platz', `<h2>Warteschlange <span class="n">${qCount(2, 0)}</span></h2>
+		<div class="rel">${A.drop({ busy: true, hot: '9B04E7C5' })}${dragCopy(QUEUE[2])}</div>${A.tile(TWO[0], { busy: true })}${A.tile(TWO[1], { busy: true, ghost: true })}`]]),
+	[`${m ? '2' : '4'} · Danach: 9B04E7C5 ist Nr. 1`, `<h2>Warteschlange <span class="n">${qCount(2, 0)}</span></h2>${MOVED_MSG()}${A.drop({ m, busy: true })}${MOVED.map((q) => A.tile(q, { m, busy: true })).join('')}`]
+];
+
+// ========== Variante B · Tabelle, Sofort-Platz als Zeile bei den Plätzen, Knopf „Start“ am Zeilenende ==========
 const B = {};
 B.seatRow = (s) => `<div class="row ${s.prio === 1 ? 'kubus' : ''}">
 	<span class="nm">${esc(s.n)}</span>
 	<div class="c"><span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">${cid(s.id, false)}<span class="muted" style="font-size:12.5px"><span class="hash">#</span>${esc(s.pj)}</span>${s.prio === 1 ? prioBadge(1) : ''}</span><span class="ttl">${esc(s.tt)}</span></div>
 	<div class="r">${seatState(s)}<span class="${s.z === 'arbeitet' ? '' : 'late'}">${s.frist.replace(/Frist überschritten seit (.*)/, 'Frist vor $1 abgelaufen')}</span></div>
 </div>`;
-B.dropRow = ({ busy = false, mk = '', m = false } = {}) => busy
-	? `<div class="row busyrow">${mk}<span class="nm">${I('zap', 's')}Sofort-Platz</span><div class="c"><span style="display:flex;gap:6px;align-items:center">${cid('7C21D0E4', false)}${prioBadge(1)}</span><span class="ttl">läuft seit gerade eben · Sonnet 5.5</span></div><div class="r"><span class="badge b-ok">${I('activity', 's')}Arbeitet</span></div></div>`
-	: `<div class="row droprow">${mk}<span class="nm">${I('zap', 's')}Sofort-Platz</span><div class="c"><b style="font-size:13px">Frei</b><span class="ttl" style="white-space:normal;color:var(--foreground)">${m ? 'Mit ▶ in der Warteschlange startet ein Auftrag hier.' : 'Zeile aus der Warteschlange hierher ziehen oder ▶ klicken. Startet sofort, auch wenn alle Plätze belegt sind.'}</span></div><div class="r"></div></div>`;
+B.dropRow = ({ busy = false, hot = '', mk = '', m = false } = {}) => busy
+	? `<div class="row busyrow ${hot ? 'hot' : ''}">${mk}<span class="nm">${I('zap', 's')}Sofort-Platz</span><div class="c"><span style="display:flex;gap:6px;align-items:center">${cid('7C21D0E4', false)}${prioBadge(1)}</span><span class="ttl">läuft seit gerade eben · Sonnet 5.5</span>
+		<span class="dropmsg">${hot ? `<b>Loslassen: ${hot} wird Nr. 1</b> und bekommt den nächsten freien Platz.` : 'Belegt, bis 7C21D0E4 fertig ist. Zeile hierher ziehen oder „Nr. 1“ klicken setzt einen Auftrag an die Spitze.'}</span></div><div class="r"><span class="badge b-ok">${I('activity', 's')}Arbeitet</span></div></div>`
+	: `<div class="row droprow ${hot ? 'hot' : ''}">${mk}<span class="nm">${I('zap', 's')}Sofort-Platz</span><div class="c"><b style="font-size:13px">Frei</b><span class="ttl" style="white-space:normal;color:var(--foreground)">${hot ? `<b>Loslassen: ${hot} startet jetzt</b> hier, ohne zu warten.` : m ? '„Start“ in der Warteschlange startet einen Auftrag hier.' : 'Zeile aus der Warteschlange hierher ziehen oder „Start“ klicken. Startet sofort, auch wenn alle Plätze belegt sind.'}</span></div><div class="r"></div></div>`;
 B.head = (member = false, mk = '') => `<div class="tr th"><span class="rel">${mk}#</span><span>Karte</span><span>Frist</span><span>${member ? 'Prio' : 'Prio · Modell'}</span><span>${member ? '' : 'Start'}</span></div>`;
-B.row = (q, { m = false, member = false, anon = false, mkNo = '', mkRow = '', mkBtn = '', err = false } = {}) => {
+B.row = (q, { m = false, member = false, anon = false, mkNo = '', mkRow = '', mkBtn = '', err = false, busy = false } = {}) => {
 	if (anon) return `<div class="tr"><span class="no">${q.rang}</span><div class="k"><span class="muted" style="font-weight:600">Anderes Projekt</span><span class="ttl">Du darfst dieses Projekt nicht lesen.</span></div><span></span><span></span><span></span></div>`;
 	const stuck = !q.rang;
-	const go = q.start && !member ? `<span class="btn icon go rel" role="button" aria-label="${q.id} sofort starten" title="Sofort starten">${mkBtn}${I('play', 's')}</span>` : q.open && !member ? `<span class="btn icon go" role="button" aria-label="Frage öffnen" title="Frage öffnen" style="background:var(--warning-soft);color:var(--warning)">${I('ask', 's')}</span>` : '<span></span>';
-	const k = `<div class="k rel">${mkRow}<span class="l1">${cid(q.id, false)}<span class="muted" style="font-size:12px"><span class="hash">#</span>${esc(q.pj)}</span>${stuck ? `<span class="badge ${q.badge[0]}" style="font-size:11.5px">${q.badge[1]}</span>` : ''}</span><span class="ttl">${esc(q.tt)}</span></div>`;
+	// Knopf mit kurzem Wort (Handy hat keinen Spaltenkopf): „Start“, bei belegtem Sofort-Platz „Nr. 1“ (setzt an die Spitze).
+	const go = q.start && !member && busy ? (q.rang === 1 ? '<span class="go muted" style="font-size:12px">ist Nr. 1</span>' : `<span class="btn go" role="button" aria-label="${q.id} auf Nr. 1 setzen" title="Auf Nr. 1 setzen">${I('chevu', 's')}Nr. 1</span>`)
+		: q.start && !member ? `<span class="btn go gostart rel" role="button" aria-label="${q.id} sofort starten" title="Sofort starten">${mkBtn}${I('play', 's')}Start</span>` : q.open && !member ? `<span class="btn go" role="button" aria-label="Frage öffnen" title="Frage öffnen" style="background:var(--warning-soft);color:var(--warning);border-color:transparent">${I('ask', 's')}Frage</span>` : '<span></span>';
+	const k = `<div class="k rel">${mkRow}<span class="l1">${cid(q.id, false)}<span class="muted" style="font-size:12px"><span class="hash">#</span>${esc(q.pj)}</span>${stuck ? `<span class="badge ${q.badge[0]}" style="font-size:11.5px">${q.badge[1]}</span>` : ''}</span><span class="ttl">${esc(q.tt)}</span>${member ? '' : `<span class="bwhy">${esc(whyOf(q))}</span>`}</div>`;
 	const no = `<span class="no rel">${mkNo}${stuck ? I(q.ic, 's') : q.rang}</span>`;
-	const e = err ? `<div class="err" role="alert" style="grid-column:2 / -1"><p><b>Start hat nicht geklappt.</b> Das Brain hat ${q.id} nicht angenommen. Er bleibt Nr. ${q.rang}.</p><span class="btn">${I('refresh', 's')}Erneut versuchen</span></div>` : '';
+	const e = err ? `<div class="err" role="alert" style="grid-column:2 / -1"><p><b>Start hat nicht geklappt.</b> Der Mac-Runner antwortet gerade nicht. ${q.id} bleibt Nr. ${q.rang}.</p><span class="btn">${I('refresh', 's')}Erneut versuchen</span></div>` : '';
 	if (m) return `<div class="tr ${q.prio === 1 ? 'kubus' : ''} ${stuck ? 'blocked' : ''}">${no}${k}${go}<div class="facts">${frist(q.frist)}${prioBadge(q.prio)}${member ? '' : model(q.mo)}</div>${e}</div>`;
 	return `<div class="tr ${q.prio === 1 ? 'kubus' : ''} ${stuck ? 'blocked' : ''}">${no}${k}<span style="font-size:12.5px">${q.frist === 'keine' ? 'ohne Frist' : esc(q.frist)}</span><span class="pm">${prioBadge(q.prio)}${member ? '' : model(q.mo)}</span>${go}${e}</div>`;
 };
-B.table = (m, { pins = false, rows = QUEUE, stuck = true, member = false, errFirst = false, anonFirst = false } = {}) => `<div class="tbl rel">${m ? '' : B.head(member, pins ? pin(4) : '')}
-	${rows.map((q, i) => B.row(q, { m, member, anon: anonFirst && i === 0, err: errFirst && i === 0, mkNo: '', mkRow: pins && i === 0 ? pinR(3) : '', mkBtn: pins && i === 1 ? pin(5) : '' })).join('')}
+B.table = (m, { pins = false, rows = QUEUE, stuck = true, member = false, errFirst = false, anonFirst = false, busy = false } = {}) => `<div class="tbl rel">${m ? '' : B.head(member, pins ? pin(4) : '')}
+	${rows.map((q, i) => B.row(q, { m, member, busy, anon: anonFirst && i === 0, err: errFirst && i === 0, mkNo: '', mkRow: pins && i === 0 ? pinR(3) : '', mkBtn: pins && i === 1 ? pin(5) : '' })).join('')}
 	${stuck ? `<div class="tr sep">Hängt fest, nicht in der Reihenfolge (${STUCK.length})</div>${STUCK.map((q) => B.row(q, { m, member })).join('')}` : ''}
 	${stuck ? `<div class="tr sep" style="display:flex;justify-content:space-between;align-items:center">Fertig, Prüfung durch das Brain (${CHECKS.length})<a class="more" style="padding:0">${I('chev', 's')}anzeigen</a></div>` : ''}
 </div>`;
 B.page = (m) => {
-	const seats = `<section><h2>Plätze <span class="n">(${nRun + BLOCKED.n + 1})</span></h2>
+	const seats = `<section><h2>Plätze <span class="n">(${nPl})</span></h2>
 		<div class="rows" style="margin-top:8px">${SEATS.map(B.seatRow).join('')}
 			<div class="row mut"><span class="nm">${I('ban', 's')} ${BLOCKED.n} Plätze</span><div class="c"><b style="font-size:13px">Gesperrt: ${BLOCKED.why}</b><span class="ttl">${BLOCKED.until}</span></div><div class="r"><span class="badge b-mut">Gesperrt</span></div></div>
 			<div class="row mut rel">${pin(1)}<span class="nm">Codex-Platz</span><div class="c">${codexBody()}</div><div class="r"><span class="badge b-mut">${I('lock', 's')}Pausiert</span></div></div>
 			${B.dropRow({ mk: pin(2) })}
 		</div></section>`;
-	const queue = `<section><h2>Warteschlange <span class="n">(${nWait})</span></h2><p class="order rel" style="margin:6px 0 8px">${ORDER}</p>${B.table(m, { pins: true })}</section>`;
+	const queue = `<section><h2>Warteschlange <span class="n">${qCount()}</span></h2><p class="order rel" style="margin:6px 0 8px">${ORDER}</p>${B.table(m, { pins: true })}</section>`;
 	if (m) {
 		// Handy: Reiter statt langer Seite. Gezeigt: Reiter „Warteschlange“ ist offen.
 		return `${pageHead()}${strip({ reset: false })}${countLine()}
-		<div class="tabs" role="tablist"><span role="tab">Plätze (${nRun + BLOCKED.n + 1})</span><span role="tab" class="on">Warteschlange (${nWait})</span></div>
+		<div class="tabs" role="tablist"><span role="tab">Plätze (${nPl})</span><span role="tab" class="on">Warteschlange (${QUEUE.length})</span></div>
 		<div style="margin-top:14px;display:flex;flex-direction:column;gap:8px">
-			<div class="sofortbar rel">${pin(2)}<span style="display:inline-flex;gap:6px;align-items:center">${I('zap', 's')}Sofort-Platz frei</span><span style="font-weight:500;color:var(--foreground)">▶ startet dort</span></div>
+			<div class="sofortbar rel">${pin(2)}<span style="display:inline-flex;gap:6px;align-items:center">${I('zap', 's')}Sofort-Platz frei</span><span style="font-weight:500;color:var(--foreground)">„Start“ startet dort</span></div>
 			<p class="order rel">${pin(4)}${ORDER}</p>${B.table(m, { pins: true })}
-			<p class="hint rel" style="margin-top:6px">${pin(1)}Codex-Platz, gesperrte Plätze und alle laufenden Aufträge stehen im Reiter „Plätze“.</p>
+			<p class="hint rel" style="margin-top:6px;padding-left:20px">${pin(1)}Codex-Platz, gesperrte Plätze und alle laufenden Aufträge stehen im Reiter „Plätze“.</p>
 		</div>`;
 	}
 	return `${pageHead()}${strip({ reset: false })}${countLine()}<div class="colsb">${seats}${queue}</div>`;
 };
+// Handy: Leiste oben statt Zeile bei den Plätzen.
+B.bar = (busy) => `<div class="sofortbar" ${busy ? 'style="background:var(--success-soft);color:var(--success);flex-direction:column;align-items:flex-start;gap:2px"' : ''}>${busy ? `<span>${I('activity', 's')} Sofort-Platz: 7C21D0E4 arbeitet</span><span style="font-weight:500;color:var(--foreground)">„Nr. 1“ setzt einen Auftrag an die Spitze.</span>` : `<span>${I('zap', 's')} Sofort-Platz frei</span><span style="font-weight:500;color:var(--foreground)">„Start“ startet dort</span>`}</div>`;
+B.sofort = (m) => {
+	const tgt = (o) => (m ? B.bar(o.busy) : `<div class="rows rel">${B.dropRow(o)}${o.hot ? dragCopy(o.hot === '3F9A61B2' ? QUEUE[1] : QUEUE[2]) : ''}</div>`);
+	return [
+		...(m ? [] : [['1 · Ziehen auf den freien Sofort-Platz', `<h2>Warteschlange <span class="n">${qCount()}</span></h2>${tgt({ hot: '3F9A61B2' })}${B.table(m, { stuck: false })}`]]),
+		[`${m ? '1' : '2'} · Sofort-Platz belegt: Knopf heißt „Nr. 1“`, `<h2>Warteschlange <span class="n">${qCount(2, 0)}</span></h2>${tgt({ busy: true })}${B.table(m, { stuck: false, rows: TWO, busy: true })}`],
+		...(m ? [] : [['3 · Ziehen auf den belegten Sofort-Platz', `<h2>Warteschlange <span class="n">${qCount(2, 0)}</span></h2>${tgt({ busy: true, hot: '9B04E7C5' })}${B.table(m, { stuck: false, rows: TWO, busy: true })}`]]),
+		[`${m ? '2' : '4'} · Danach: 9B04E7C5 ist Nr. 1`, `<h2>Warteschlange <span class="n">${qCount(2, 0)}</span></h2>${MOVED_MSG()}${tgt({ busy: true })}${B.table(m, { stuck: false, rows: MOVED, busy: true })}`]
+	];
+};
 B.states = (m) => {
-	const two = QUEUE.slice(1).map((q, i) => ({ ...q, rang: i + 1 }));
-	const tgt = (busy) => (m ? `<div class="sofortbar" ${busy ? 'style="background:var(--success-soft);color:var(--success)"' : ''}>${busy ? `<span>${I('activity', 's')} Sofort-Platz: 7C21D0E4 arbeitet</span>` : `<span>${I('zap', 's')} Sofort-Platz frei</span><span style="font-weight:500;color:var(--foreground)">▶ startet dort</span>`}</div>` : `<div class="rows">${B.dropRow({ busy, m })}</div>`);
+	const two = TWO;
+	const tgt = (busy) => (m ? B.bar(busy) : `<div class="rows">${B.dropRow({ busy, m })}</div>`);
 	return [
 		['Leer', `<h2>Warteschlange <span class="n">(0)</span></h2>${tgt(false)}<div class="tbl">${m ? '' : B.head()}<div class="tr" style="grid-template-columns:1fr;padding:14px"><span class="muted"><b style="color:var(--foreground)">Nichts wartet.</b> Alle Aufträge haben einen Platz. Neue Aufträge erscheinen hier mit ihrer Nummer in der Reihenfolge.</span></div></div>`],
 		['Laden', `<h2>Warteschlange</h2><p class="hint" role="status">Warteschlange wird geladen …</p><div class="tbl">${m ? '' : B.head()}${[1, 2, 3].map(() => `<div class="tr"><span class="no muted">·</span><span style="height:12px;background:var(--muted);border-radius:4px"></span><span></span><span></span><span></span></div>`).join('')}</div>`],
-		['Fehler beim Sofort-Start', `<h2>Warteschlange <span class="n">(${nWait})</span></h2>${tgt(false)}${B.table(m, { stuck: false, errFirst: true })}`],
-		['Erfolg: gestartet', `<h2>Warteschlange <span class="n">(${nWait - 1})</span></h2><div class="ok" role="status">${I('check')}<span><b>7C21D0E4 läuft jetzt auf dem Sofort-Platz.</b> Die übrigen rücken auf.</span></div>${tgt(true)}${B.table(m, { stuck: false, rows: two })}`],
-		['Mitglied (z. B. Vaty), mit Kopf', memberHead(m) + `<h2 style="margin-top:12px">Warteschlange <span class="n">(${nWait})</span></h2><p class="hint">Starten kann nur Lino.</p>${B.table(m, { stuck: false, member: true, anonFirst: true })}`, true]
+		['Fehler beim Sofort-Start', `<h2>Warteschlange <span class="n">${qCount()}</span></h2>${tgt(false)}${B.table(m, { stuck: false, errFirst: true })}`],
+		['Erfolg: gestartet', `<h2>Warteschlange <span class="n">${qCount(QUEUE.length - 1, 0)}</span></h2><div class="ok" role="status">${I('check')}<span><b>7C21D0E4 läuft jetzt auf dem Sofort-Platz.</b> Die übrigen rücken auf.</span></div>${tgt(true)}${B.table(m, { stuck: false, rows: two, busy: true })}`],
+		['Mitglied (z. B. Vaty), mit Kopf', memberHead(m) + `<h2 style="margin-top:12px">Warteschlange <span class="n">${qCount()}</span></h2><p class="hint">Starten kann nur Lino.</p>${B.table(m, { stuck: false, member: true, anonFirst: true })}`, true]
 	];
 };
 
 // ========== Variante C · Zeitleiste ab „Jetzt“, Ziehen auf die Linie, Aufklappen und „Jetzt starten“ ==========
 const C = {};
-C.now = ({ m = false, hot = false, busy = false, mk = '' } = {}) => busy
-	? `<div class="now busy">${mk}<span>Jetzt · Sofort-Platz arbeitet</span><small>7C21D0E4 · seit gerade eben · Sonnet 5.5</small></div>`
+C.now = ({ m = false, hot = '', busy = false, mk = '' } = {}) => busy
+	? `<div class="now busy ${hot ? 'hot' : ''}">${mk}<span>Jetzt · Sofort-Platz arbeitet</span><small>7C21D0E4 · seit gerade eben · Sonnet 5.5</small>
+		<small>${hot ? `<b>Loslassen: ${hot} wird Nr. 1</b> und bekommt den nächsten freien Platz.` : `Belegt, bis 7C21D0E4 fertig ist. ${m ? 'Aufklappen und „Auf Nr. 1 setzen“' : 'Auf diese Linie ziehen oder „Auf Nr. 1 setzen“'} bringt einen Auftrag an die Spitze.`}</small></div>`
 	: hot
-		? `<div class="now hot">${mk}<span>Loslassen: 3F9A61B2 startet jetzt</span><small>auf dem Sofort-Platz, ohne zu warten</small></div>`
+		? `<div class="now hot">${mk}<span>Loslassen: ${hot} startet jetzt</span><small>auf dem Sofort-Platz, ohne zu warten</small></div>`
 		: `<div class="now">${mk}<span>Jetzt · Sofort-Platz frei</span><small>${m ? 'Auftrag antippen, dann „Jetzt starten“.' : 'Auftrag auf diese Linie ziehen oder aufklappen und „Jetzt starten“.'}</small></div>`;
-C.item = (q, { m = false, open = false, member = false, anon = false, mkNode = '', mkCard = '', mkBtn = '', placeholder = false, err = false } = {}) => {
+C.item = (q, { m = false, open = false, member = false, anon = false, mkNode = '', mkCard = '', mkBtn = '', placeholder = false, err = false, busy = false } = {}) => {
 	const stuck = !q.rang;
 	if (anon) return `<div class="ti"><span class="node">${q.rang}</span><div class="when">${q.when}</div><div class="card"><span class="muted" style="font-weight:600">Anderes Projekt</span><span class="ttl">Du darfst dieses Projekt nicht lesen.</span></div></div>`;
 	if (placeholder) return `<div class="ti placeholder"><span class="node">${q.rang}</span><div class="when">${q.when}</div><div class="card">${q.id} wird gezogen …</div></div>`;
@@ -284,14 +325,14 @@ C.item = (q, { m = false, open = false, member = false, anon = false, mkNode = '
 		<div class="l1"><span style="display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap">${cid(q.id)}<span class="muted" style="font-size:12.5px"><span class="hash">#</span>${esc(q.pj)}</span></span>${member ? '' : I(open ? 'chevu' : 'chev')}</div>
 		<span class="ttl">${esc(q.tt)}</span>
 		<div class="facts">${frist(q.frist)}${prioBadge(q.prio)}${member ? '' : model(q.mo)}</div>
-		${open ? `<div class="open-area"><p class="why">${esc(q.why)} <span class="muted">(${q.seit})</span></p>
-			${err ? `<div class="err" role="alert"><p><b>Jetzt starten hat nicht geklappt.</b> Das Brain hat ${q.id} nicht angenommen. Er bleibt an seiner Stelle.</p><span class="btn">${I('refresh', 's')}Erneut versuchen</span></div>` : ''}
-			<div class="act rel">${mkBtn}${q.start ? `<span class="btn pri ${m ? 'full' : ''}" role="button">${I('play', 's')}Jetzt starten</span>` : `<span class="btn ${m ? 'full' : ''}" role="button">${I('ask', 's')}${q.open}</span>`}${m ? '' : `<span class="btn" role="button">${I('ext', 's')}Karte öffnen</span>`}</div></div>` : ''}
+		${open ? `<div class="open-area"><p class="why">${esc(whyOf(q))} <span class="muted">(${q.seit})</span></p>
+			${err ? `<div class="err" role="alert"><p><b>Jetzt starten hat nicht geklappt.</b> Der Mac-Runner antwortet gerade nicht. ${q.id} bleibt an seiner Stelle.</p><span class="btn">${I('refresh', 's')}Erneut versuchen</span></div>` : ''}
+			<div class="act rel">${mkBtn}${q.start && busy ? (q.rang === 1 ? '' : `<span class="btn ${m ? 'full' : ''}" role="button">${I('chevu', 's')}Auf Nr. 1 setzen</span>`) : q.start ? `<span class="btn pri ${m ? 'full' : ''}" role="button">${I('play', 's')}Jetzt starten</span>` : `<span class="btn ${m ? 'full' : ''}" role="button">${I('ask', 's')}${q.open}</span>`}${m && !(busy && q.rang === 1) ? '' : `<span class="btn ${m ? 'full' : ''}" role="button">${I('ext', 's')}Karte öffnen</span>`}</div></div>` : ''}
 	</div>
 </div>`;
 };
 C.timeline = (m, { pins = false, drag = false } = {}) => `<div class="tl">
-	<div class="rel">${C.now({ m, hot: drag, mk: pins ? pin(2) : '' })}${drag ? `<div class="dragcopy"><span>${cid('3F9A61B2', false)} <span class="muted" style="font-size:12px">#thermoctl</span></span><span class="ttl">Zigbee-Netzkarte mit Empfangsstärken</span></div>` : ''}</div>
+	<div class="rel">${C.now({ m, hot: drag ? '3F9A61B2' : '', mk: pins ? pin(2) : '' })}${drag ? dragCopy(QUEUE[1]) : ''}</div>
 	${C.item(QUEUE[0], { m, open: true, mkCard: pins ? pinR(3) : '', mkBtn: pins ? pin(5) : '', mkNode: pins ? '<span class="mk" aria-hidden="true">4</span>' : '' })}
 	${drag ? C.item(QUEUE[1], { m, placeholder: true }) : C.item(QUEUE[1], { m })}
 	${C.item(QUEUE[2], { m })}
@@ -300,11 +341,11 @@ C.timeline = (m, { pins = false, drag = false } = {}) => `<div class="tl">
 	<div class="ti"><span class="node off">${I('clip', 's')}</span><div class="when">Fertig, Prüfung durch das Brain (${CHECKS.length})</div><a class="more" style="padding:0">${I('chev', 's')}anzeigen</a></div>
 </div>`;
 C.page = (m) => {
-	const queue = `<section><h2>Als Nächstes <span class="n">(${nWait} warten)</span></h2><p class="order rel" style="margin:6px 0 12px">${ORDER}</p>${C.timeline(m, { pins: true, drag: !m })}</section>`;
+	const queue = `<section><h2>Als Nächstes <span class="n">${qCount()}</span></h2><p class="order rel" style="margin:6px 0 12px">${ORDER}</p>${C.timeline(m, { pins: true, drag: !m })}</section>`;
 	if (m) {
 		// Handy: Plätze als eine Übersicht oben, darunter die Zeitleiste.
 		const odd = SEATS.filter((s) => s.z !== 'arbeitet');
-		const seats = `<section class="seatsum"><h2>Plätze <span class="n">(${nRun + BLOCKED.n + 1})</span></h2>
+		const seats = `<section class="seatsum"><h2>Plätze <span class="n">(${nPl})</span></h2>
 			<div class="tile soft"><div class="top"><span class="pr" style="color:var(--foreground);font-weight:600;font-size:14px">${nRun} belegt · ${odd.length} brauchen Aufmerksamkeit</span><span class="more" style="padding:0">${I('chev', 's')}Alle</span></div>
 			${odd.map((s) => `<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;margin-top:4px"><span>${cid(s.id, false)} <span class="muted" style="font-size:12.5px">${esc(s.n)}</span></span>${seatState(s)}</div>`).join('')}
 			<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;margin-top:4px"><span>${cid('2D5C8F31', false)} <span class="muted" style="font-size:12.5px">Platz 6</span></span>${prioBadge(1)}</div></div>
@@ -312,18 +353,24 @@ C.page = (m) => {
 			<p class="hint">${BLOCKED.n} Plätze gesperrt: ${BLOCKED.why}, ${BLOCKED.until}.</p></section>`;
 		return `${pageHead()}${strip()}${countLine()}<div style="margin-top:14px;display:flex;flex-direction:column;gap:22px">${seats}${queue}</div>`;
 	}
-	const seats = `<section><h2>Plätze <span class="n">(${nRun + BLOCKED.n + 1})</span></h2>
+	const seats = `<section><h2>Plätze <span class="n">(${nPl})</span></h2>
 		<div class="grid2" style="margin-top:8px">${SEATS.map(seatTile).join('')}${blockedTile()}${codexTile(pin(1))}</div></section>`;
 	return `${pageHead()}${strip()}${countLine()}<div class="colsc">${seats}${queue}</div>`;
 };
+C.sofort = (m) => [
+	...(m ? [] : [['1 · Ziehen auf die freie Linie „Jetzt“', `<h2>Als Nächstes <span class="n">${qCount()}</span></h2><div class="tl"><div class="rel">${C.now({ hot: '3F9A61B2' })}${dragCopy(QUEUE[1])}</div>${C.item(QUEUE[0])}${C.item(QUEUE[1], { placeholder: true })}</div>`]]),
+	[`${m ? '1' : '2'} · Sofort-Platz belegt: Knopf heißt „Auf Nr. 1 setzen“`, `<h2>Als Nächstes <span class="n">${qCount(2, 0)}</span></h2><div class="tl">${C.now({ m, busy: true })}${C.item(TWO[0], { m })}${C.item(TWO[1], { m, open: true, busy: true })}</div>`],
+	...(m ? [] : [['3 · Ziehen auf die belegte Linie „Jetzt“', `<h2>Als Nächstes <span class="n">${qCount(2, 0)}</span></h2><div class="tl"><div class="rel">${C.now({ busy: true, hot: '9B04E7C5' })}${dragCopy(QUEUE[2])}</div>${C.item(TWO[0])}${C.item(TWO[1], { placeholder: true })}</div>`]]),
+	[`${m ? '2' : '4'} · Danach: 9B04E7C5 ist Nr. 1`, `<h2>Als Nächstes <span class="n">${qCount(2, 0)}</span></h2>${MOVED_MSG()}<div class="tl">${C.now({ m, busy: true })}${C.item(MOVED[0], { m, open: true, busy: true })}${C.item(MOVED[1], { m })}</div>`]
+];
 C.states = (m) => {
-	const two = QUEUE.slice(1).map((q, i) => ({ ...q, rang: i + 1, when: i === 0 ? 'Als Nächstes' : 'Danach' }));
+	const two = TWO;
 	return [
 		['Leer', `<h2>Als Nächstes <span class="n">(0)</span></h2><div class="tl">${C.now({ m })}<div class="ti"><div class="empty"><b>Nichts wartet.</b>Alle Aufträge haben einen Platz. Neue Aufträge reihen sich hier ein, Nr. 1 oben.</div></div></div>`],
 		['Laden', `<h2>Als Nächstes</h2><p class="hint" role="status">Warteschlange wird geladen …</p><div class="tl">${[1, 2, 3].map(() => `<div class="ti"><span class="node off"></span><div class="skel"></div></div>`).join('')}</div>`],
-		['Fehler beim Jetzt-Start', `<h2>Als Nächstes <span class="n">(${nWait})</span></h2><div class="tl">${C.now({ m })}${C.item(QUEUE[0], { m, open: true, err: true })}</div>`],
-		['Erfolg: gestartet', `<h2>Als Nächstes <span class="n">(${nWait - 1})</span></h2><div class="ok" role="status">${I('check')}<span><b>7C21D0E4 läuft jetzt auf dem Sofort-Platz.</b> Die übrigen rücken auf.</span></div><div class="tl">${C.now({ m, busy: true })}${two.map((q) => C.item(q, { m })).join('')}</div>`],
-		['Mitglied (z. B. Vaty), mit Kopf', memberHead(m) + `<h2 style="margin-top:12px">Als Nächstes <span class="n">(${nWait})</span></h2><p class="hint">Starten kann nur Lino; die Linie „Jetzt“ fehlt deshalb.</p>
+		['Fehler beim Jetzt-Start', `<h2>Als Nächstes <span class="n">${qCount()}</span></h2><div class="tl">${C.now({ m })}${C.item(QUEUE[0], { m, open: true, err: true })}</div>`],
+		['Erfolg: gestartet', `<h2>Als Nächstes <span class="n">${qCount(QUEUE.length - 1, 0)}</span></h2><div class="ok" role="status">${I('check')}<span><b>7C21D0E4 läuft jetzt auf dem Sofort-Platz.</b> Die übrigen rücken auf.</span></div><div class="tl">${C.now({ m, busy: true })}${C.item(two[0], { m })}${C.item(two[1], { m, open: true, busy: true })}</div>`],
+		['Mitglied (z. B. Vaty), mit Kopf', memberHead(m) + `<h2 style="margin-top:12px">Als Nächstes <span class="n">${qCount()}</span></h2><p class="hint">Starten kann nur Lino.</p>
 			<div class="tl">${C.item(QUEUE[0], { m, member: true, anon: true })}${C.item(QUEUE[1], { m, member: true })}${C.item(QUEUE[2], { m, member: true })}</div>`, true]
 	];
 };
@@ -337,18 +384,18 @@ function memberHead(m) {
 }
 
 const VARIANTS = {
-	a: { name: 'Variante A · Rangliste', fn: A.page, st: A.states,
+	a: { name: 'Variante A · Rangliste', fn: A.page, st: A.states, so: A.sofort,
 		check: 'Nummern 1–3 zeigen, wen das Brain zuerst startet; Kubus ist orange hervorgehoben; Kachel mit Karten-ID, Frist, Prio und Modell.',
 		legend: ['Codex-Platz: verbraucht gegen Plan', 'Zieh-Ziel: Kasten „Sofort-Platz“ über der Liste', 'Kachel: Karten-ID, Titel, Frist, Prio, Modell', 'Nummer = Reihenfolge der Vergabe', 'Knopf „Sofort starten“ in jeder Kachel'] },
-	b: { name: 'Variante B · Tabelle', fn: B.page, st: B.states,
-		check: 'Spalte # zeigt die Reihenfolge; Sofort-Platz ist eine Zeile bei den Plätzen; ▶ am Zeilenende startet. Handy: Reiter statt langer Seite.',
-		legend: ['Codex-Platz: verbraucht gegen Plan', 'Zieh-Ziel: Zeile „Sofort-Platz“ bei den Plätzen (Handy: Leiste oben)', 'Tabellenzeile: Karten-ID, Titel, Frist, Prio, Modell', 'Spalte # = Reihenfolge der Vergabe', 'Runder Knopf ▶ am Zeilenende'] },
-	c: { name: 'Variante C · Zeitleiste', fn: C.page, st: C.states,
+	b: { name: 'Variante B · Tabelle', fn: B.page, st: B.states, so: B.sofort,
+		check: 'Spalte # zeigt die Reihenfolge; Sofort-Platz ist eine Zeile bei den Plätzen; „Start“ am Zeilenende startet; Grund in jeder Zeile. Handy: Reiter statt langer Seite.',
+		legend: ['Codex-Platz: verbraucht gegen Plan', 'Zieh-Ziel: Zeile „Sofort-Platz“ bei den Plätzen (Handy: Leiste oben)', 'Tabellenzeile: Karten-ID, Titel, Grund, Frist, Prio, Modell', 'Spalte # = Reihenfolge der Vergabe', 'Knopf „Start“ am Zeilenende'] },
+	c: { name: 'Variante C · Zeitleiste', fn: C.page, st: C.states, so: C.sofort,
 		check: 'Zeitleiste von „Jetzt“ abwärts; am Desktop wird 3F9A61B2 gerade auf die Linie gezogen; Nr. 1 ist aufgeklappt mit „Jetzt starten“.',
 		legend: ['Codex-Platz: verbraucht gegen Plan', 'Zieh-Ziel: Linie „Jetzt“ oben in der Zeitleiste', 'Kachel: Karten-ID, Titel, Frist, Prio, Modell', 'Punkte auf der Linie = Reihenfolge der Vergabe', 'Aufklappen, dann „Jetzt starten“'] }
 };
 
-const statesSheet = (m, cells) => `<div class="states">${cells.map(([lbl, body, wide]) => `<div class="st ${wide ? 'wide' : ''}"><span class="lbl">${lbl}</span>${body}</div>`).join('')}</div>`;
+const statesSheet = (m, cells, cls = '') => `<div class="states ${cls}">${cells.map(([lbl, body, wide]) => `<div class="st ${wide ? 'wide' : ''}"><span class="lbl">${lbl}</span>${body}</div>`).join('')}</div>`;
 
 // ---------- Aufnahme ----------
 const browser = await chromium.launch();
@@ -358,16 +405,21 @@ for (const [key, v] of Object.entries(VARIANTS)) {
 		const m = width === 390;
 		for (const theme of ['hell', 'dunkel']) {
 			const where = `Plätze-Ansicht der PWA · ${m ? 'Handy 390 px' : 'Desktop 1280 px'} · ${theme} · Entwurf, nicht gebaut`;
-			const name = `${key}-${width}-${theme}`;
+			const name = `r3-${key}-${width}-${theme}`;
 			const file = resolve(html, `${name}.html`);
 			writeFileSync(file, shell(theme, m, caption(v.name, where, v.check, v.legend) + frame(m, v.fn(m))));
 			shots.push({ key, kind: 'seite', m, theme, file, width, name, png: resolve(out, `${name}.png`) });
 
-			const sname = `zustaende-${key}-${width}-${theme}`;
+			const sname = `r3-zustaende-${key}-${width}-${theme}`;
 			const sfile = resolve(html, `${sname}.html`);
 			const swhere = `Warteschlange · ${m ? 'Handy 390 px' : 'Desktop 1280 px'} · ${theme}`;
-			writeFileSync(sfile, shell(theme, m, caption(`${v.name}: Zustände`, swhere, 'leer, Laden, Fehler beim Start, Erfolg nach dem Start (Sofort-Platz belegt) und Sicht eines Mitglieds samt Kopf.', []) + statesSheet(m, v.st(m))));
+			writeFileSync(sfile, shell(theme, m, caption(`${v.name}: Zustände`, swhere, 'leer, Laden, Fehler beim Start, Erfolg nach dem Start (Sofort-Platz belegt) und Sicht eines Mitglieds samt Kopf.', []) + statesSheet(m, v.st(m), key === 'b' ? 'two' : '')));
 			shots.push({ key, kind: 'zustaende', m, theme, file: sfile, width, name: sname, png: resolve(out, `${sname}.png`) });
+
+			const oname = `r3-sofort-${key}-${width}-${theme}`;
+			const ofile = resolve(html, `${oname}.html`);
+			writeFileSync(ofile, shell(theme, m, caption(`${v.name}: Sofort-Platz frei und belegt`, swhere, m ? 'Handy ohne Ziehen: ist der Sofort-Platz belegt, setzt der Knopf einen Auftrag auf Nr. 1; er startet am nächsten freien Platz.' : 'Ziehen auf den freien Sofort-Platz startet sofort. Ist er belegt, setzen Ziehen und Knopf den Auftrag auf Nr. 1; er startet am nächsten freien Platz.', []) + statesSheet(m, v.so(m), 'two')));
+			shots.push({ key, kind: 'sofort', m, theme, file: ofile, width, name: oname, png: resolve(out, `${oname}.png`) });
 		}
 	}
 }
@@ -390,7 +442,7 @@ writeFileSync(pdfFile, pdfHtml(shots, { here, VARIANTS }));
 const page = await browser.newPage();
 await page.goto(pathToFileURL(pdfFile).href, { waitUntil: 'load' });
 await page.evaluate(() => document.fonts.ready);
-const pdfPath = resolve(here, 'plaetze-warteschlange-vorschlaege.pdf');
+const pdfPath = resolve(here, 'r3-plaetze-warteschlange-vorschlaege.pdf');
 await page.pdf({ path: pdfPath, format: 'A4', printBackground: true, margin: { top: '12mm', bottom: '12mm', left: '12mm', right: '12mm' } });
 await page.close();
 console.log(pdfPath);

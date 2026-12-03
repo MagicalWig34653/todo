@@ -1,5 +1,16 @@
 # Status
 
+## Nachtrag 03.12.2026 (12): Plätze-Warteschlange, Runde 3 nach Abnahme R2 „Needs changes“ (Karte `15E7AF83`, f-266f6c13; nur Gestaltung)
+
+- Neue Vorlage `design/plaetze-warteschlange/r3-plaetze-warteschlange-vorschlaege.pdf` (33 Seiten, Empfehlung A) und 36 Bilder `bilder/r3-*`. Bilder und PDF aus Runde 1 und 2 wurden aus dem Ordner entfernt; es gilt nur `r3-`.
+- Behoben:
+  - Grund in Klartext auch in B. Nr. 2 heißt jetzt „Bekommt den zweiten Platz, der frei wird (nach Nr. 1).“
+  - Zählungen stimmen: „12 Plätze: 9 belegt · 0 frei · 2 gesperrt · Codex pausiert · 3 warten · 2 hängen fest“.
+  - Neue Bilder `r3-sofort-*`: Ziehen auf den freien und den belegten Sofort-Platz für A, B und C. Bei belegtem Sofort-Platz heißen Knopf und Ziehen „Auf Nr. 1 setzen“; der Auftrag bekommt dann den nächsten freien Platz.
+  - B-Knopf mit Wort („▶ Start“), Fehlermeldung nennt die Ursache, Codex-Text in einem Satz, Prüfmarken dunkel mit besserem Kontrast.
+- Offen für Lino: `design/plaetze-warteschlange/fragen.md` (welche Variante; Verhalten bei belegtem Sofort-Platz). Das Brain stellt beide Fragen an die Karte, weil hier keine Todolino-Anmeldung vorliegt.
+- Belege: `vergleich.md` (Tabelle „Abarbeitung Abnahme R2“) und `inventar.md` (Anhang „Brain“).
+
 ## Nachtrag 03.12.2026 (11): Plätze-Warteschlange, Runde 2 nach Abnahme R1 „Block“ (Karte `15E7AF83`, f-266f6c13; nur Gestaltung)
 
 - Entscheidungsvorlage als PDF: `design/plaetze-warteschlange/plaetze-warteschlange-vorschlaege.pdf` (Seite 1–2: Empfehlung A, Vergleich, Vor- und Nachteile; danach alle Bilder). Erzeugung samt Bildern mit `node design/plaetze-warteschlange/aufnahme.mjs` (PDF-Aufbau in `vorlage.mjs`).
