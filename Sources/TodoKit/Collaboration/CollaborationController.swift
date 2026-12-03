@@ -86,6 +86,8 @@ struct CollaborationController: RouteCollection {
         guard keys.count <= 1 else { throw Abort(.badRequest, reason: "invalid_idempotency_key") }
         let dto = try await CommentService.create(taskID: parameter(req, "id"), user: req.requireUser(),
             body: input.body, idempotencyKey: keys.first, target: .init(questionID: input.questionID, reviewID: input.reviewID), on: req.db)
+        // ADR 0049: the server may answer the person itself (released projects only, key configured).
+        ChatAssistant.schedule(commentID: dto.id, app: req.application)
         return try await named([dto], on: req.db)[0].encodeResponse(status: .created, for: req)
     }
     @Sendable func editComment(_ req: Request) async throws -> CommentDTO {

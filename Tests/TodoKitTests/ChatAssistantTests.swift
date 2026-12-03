@@ -10,6 +10,9 @@ private final class FakeAnthropic: AnthropicTransport, @unchecked Sendable {
     init(_ responses: [AnthropicHTTPResponse]) { queue = responses }
 
     func messages(_ body: Data, config: AnthropicConfig) async throws -> AnthropicHTTPResponse {
+        next(body)
+    }
+    private func next(_ body: Data) -> AnthropicHTTPResponse {
         lock.lock(); defer { lock.unlock() }
         sent.append((try? JSONSerialization.jsonObject(with: body)) as? [String: Any] ?? [:])
         guard !queue.isEmpty else { return AnthropicHTTPResponse(status: 500, body: Data("{}".utf8)) }

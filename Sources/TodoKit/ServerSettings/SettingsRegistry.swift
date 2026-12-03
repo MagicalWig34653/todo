@@ -56,6 +56,7 @@ enum SettingsRegistry {
         .init(id: "limits", label: "Limits", help: "Ratenbegrenzung der Anmeldung und Gültigkeit von Recovery-Codes."),
         .init(id: "apple", label: "Apple-Apps", help: "Eintrag für Passkeys in den nativen Apps."),
         .init(id: "security", label: "Sicherheit", help: "Schutz vor Verbindungen des Servers zu internen Zielen."),
+        .init(id: "assistant", label: "Claude-API", help: "Antworten des Servers im Karten-Chat über die Anthropic-API. Der API-Schlüssel kommt nur als Docker-Secret (ANTHROPIC_API_KEY_FILE)."),
     ]
 
     static let definitions: [SettingDefinition] = [
@@ -157,6 +158,15 @@ enum SettingsRegistry {
               label: "Interne Deploy-Ziele (ohne Wirkung)",
               help: "Nicht mehr nötig: Interne Adressen (10/8, 172.16/12, 192.168/16, 100.64/10, fc00::/7) sind für jedes Konto mit Deploy-Recht offen. Der Eintrag wird weiter angenommen und bleibt wirkungslos. Gesperrt bleiben immer Loopback, Link-Local (169.254.0.0/16), Cloud-Metadaten und der Todolino-Server selbst.",
               maxLength: 2048, lowercased: true, placeholder: "intern.example.org, 10.45.0.0/24"),
+        // Claude API (ADR 0049)
+        .init(key: "assistant.projects", env: "ASSISTANT_PROJECTS", category: "assistant", type: .stringList, defaultValue: "",
+              label: "Freigegebene Projekte",
+              help: "Nur in diesen Projekten beantwortet der Server Chat-Nachrichten über die Anthropic-API; Karte, Chat und Fortschritt gehen dafür an Anthropic. Projekt-IDs, komma-getrennt. Leer: kein Projekt. Kundenprojekte erst nach eigener Freigabe eintragen.",
+              maxLength: 4096, lowercased: true, placeholder: "a53494a1-2866-449c-970d-b978be4d5816"),
+        .init(key: "assistant.monthlyLimitUSD", env: "ASSISTANT_MONTHLY_LIMIT_USD", category: "assistant", type: .int, defaultValue: "200",
+              label: "Monatslimit (US-Dollar)",
+              help: "Ab 80 % warnt die Verbrauchsanzeige, ab 100 % fragt der Server die API in diesem Monat nicht mehr und alles geht an das Brain. Zusätzlich das Limit in der Anthropic Console setzen.",
+              min: 1, max: 100_000),
         // Apple
         .init(key: "apple.appIds", env: "AASA_APP_IDS", category: "apple", type: .stringList,
               label: "App-IDs für Passkeys", help: "TeamID.BundleID, komma-getrennt, ausgeliefert unter /.well-known/apple-app-site-association.",
