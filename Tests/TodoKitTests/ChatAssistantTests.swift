@@ -8,9 +8,12 @@ private final class FakeAnthropic: AnthropicTransport, @unchecked Sendable {
     private var queue: [AnthropicHTTPResponse]
     private var sent: [[String: Any]] = []
     init(_ responses: [AnthropicHTTPResponse]) { queue = responses }
+    /// Simulated API latency (the window in which the Mac watcher could pick the message up).
+    var delayNanoseconds: UInt64 = 0
 
     func messages(_ body: Data, config: AnthropicConfig) async throws -> AnthropicHTTPResponse {
-        next(body)
+        if delayNanoseconds > 0 { try await Task.sleep(nanoseconds: delayNanoseconds) }
+        return next(body)
     }
     private func next(_ body: Data) -> AnthropicHTTPResponse {
         lock.lock(); defer { lock.unlock() }
@@ -96,8 +99,15 @@ final class ChatAssistantTests: XCTestCase, @unchecked Sendable {
         defer { Task { await f.test.shutdown() } }
         let id = try await personMessage(f, "Wie weit ist die Login-Seite?")
         let outcome = await ChatAssistant.handle(commentID: id, app: f.app)
-        XCTAssertEqual(outcome, .skipped("project_not_released"))
+        XCTAssertEqual(outcome, .brain("project_not_released"))
         XCTAssertTrue(fake.requests.isEmpty, "no data of a project without release may leave the server")
+        // Visible as forwarded (abnahme f-b9ea9a80 B3), without any cost.
+        let found = try await AssistantRun.query(on: f.app.db).filter(\.$commentID == id).first()
+        let run = try XCTUnwrap(found)
+        XCTAssertEqual(run.outcome, "brain")
+        XCTAssertEqual(run.reason, "project_not_released")
+        XCTAssertEqual(run.costMicroUSD, 0)
+        XCTAssertEqual(run.models, "")
     }
 
     func testAgentMessagesAreIgnored() async throws {
@@ -266,8 +276,11 @@ final class ChatAssistantTests: XCTestCase, @unchecked Sendable {
         try await extra.save(on: f.app.db)
         let id = try await personMessage(f, "Noch eine Frage")
         let outcome = await ChatAssistant.handle(commentID: id, app: f.app)
-        XCTAssertEqual(outcome, .skipped("limit_reached"))
+        XCTAssertEqual(outcome, .brain("limit_reached"))
         XCTAssertTrue(fake.requests.isEmpty)
+        let limited = try await AssistantRun.query(on: f.app.db).filter(\.$commentID == id).first()
+        XCTAssertEqual(limited?.outcome, "brain")
+        XCTAssertEqual(limited?.reason, "limit_reached")
         let after = try await ChatAssistant.status(app: f.app, db: f.app.db)
         XCTAssertTrue(after.limitReached)
         XCTAssertEqual(after.reason, "limit_reached")
@@ -400,5 +413,113 @@ final class ChatAssistantTests: XCTestCase, @unchecked Sendable {
         XCTAssertEqual(run.outcome, "brain")
         XCTAssertEqual(run.reason, "error")
         XCTAssertEqual(run.inputTokens, 300)
+    }
+
+    // MARK: Nachforderung f-b9ea9a80 (B1, B3, B5)
+
+    /// B3: every message the server does not answer itself carries "brain", also without release and at the limit.
+    func testForwardedStateWithoutReleaseAndAtTheLimit() async throws {
+        let (f, _) = try await fixture(released: false)
+        defer { Task { await f.test.shutdown() } }
+        let notReleased = try await personMessage(f, "Wie weit ist die Login-Seite?")
+        _ = await ChatAssistant.handle(commentID: notReleased, app: f.app)
+        f.app.settings.assistantProjects = [f.projectID]
+        f.app.settings.assistantMonthlyLimitUSD = 1
+        let spent = AssistantRun()
+        spent.commentID = UUID(); spent.taskID = f.taskID; spent.projectID = f.projectID; spent.outcome = "answered"
+        spent.models = "claude-haiku-5-5"; spent.costMicroUSD = 1_000_000
+        try await spent.save(on: f.app.db)
+        let atLimit = try await personMessage(f, "Und jetzt?")
+        _ = await ChatAssistant.handle(commentID: atLimit, app: f.app)
+
+        let reply = try await f.test.rawReply(.GET, "/v1/tasks/\(f.taskID)/comments", body: Data(), token: f.token)
+        let list = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(reply.text.utf8)) as? [[String: Any]])
+        func state(_ id: UUID) -> String? { list.first { ($0["id"] as? String) == id.uuidString }?["assistantState"] as? String }
+        XCTAssertEqual(state(notReleased), "brain")
+        XCTAssertEqual(state(atLimit), "brain")
+        // The usage page counts only what concerned the API: the limit case, not the project without release.
+        let status = try await ChatAssistant.status(app: f.app, db: f.app.db)
+        XCTAssertEqual(status.forwarded, 1)
+    }
+
+    /// B5: the server claims a message before the REST answer, so the Mac watcher sees "pending" at once and waits.
+    func testRESTMessageIsPendingUntilTheServerDecided() async throws {
+        let (f, fake) = try await fixture(responses: [FakeAnthropic.reply(model: "claude-haiku-5-5", art: "antwort", text: "Gleich.")])
+        defer { Task { await f.test.shutdown() } }
+        fake.delayNanoseconds = 1_500_000_000
+        let created = try await f.test.json(.POST, "/v1/tasks/\(f.taskID)/comments", ["body": "Ist das angekommen?"], token: f.token)
+        XCTAssertEqual(created.status, .created)
+        XCTAssertEqual(created.body?["assistantState"] as? String, "pending")
+        let id = try XCTUnwrap(created.body?["id"] as? String)
+        let runs = try await AssistantRun.query(on: f.app.db).all()
+        XCTAssertEqual(runs.map(\.commentID.uuidString), [id])
+        var state: String?
+        for _ in 0..<60 where state != "answered" {
+            try await Task.sleep(nanoseconds: 100_000_000)
+            let reply = try await f.test.rawReply(.GET, "/v1/tasks/\(f.taskID)/comments", body: Data(), token: f.token)
+            let list = try JSONSerialization.jsonObject(with: Data(reply.text.utf8)) as? [[String: Any]] ?? []
+            state = list.first { ($0["id"] as? String) == id }?["assistantState"] as? String
+        }
+        XCTAssertEqual(state, "answered")
+    }
+
+    /// B3: without release the REST answer already says "brain"; without a key nothing changes (no state, no row).
+    func testRESTMessageWithoutReleaseIsForwardedAtOnceAndWithoutKeyUnchanged() async throws {
+        let (f, _) = try await fixture(released: false)
+        defer { Task { await f.test.shutdown() } }
+        let created = try await f.test.json(.POST, "/v1/tasks/\(f.taskID)/comments", ["body": "Hallo?"], token: f.token)
+        XCTAssertEqual(created.body?["assistantState"] as? String, "brain")
+
+        let (g, _) = try await fixture(key: false)
+        defer { Task { await g.test.shutdown() } }
+        let plain = try await g.test.json(.POST, "/v1/tasks/\(g.taskID)/comments", ["body": "Hallo?"], token: g.token)
+        XCTAssertNil(plain.body?["assistantState"])
+        let rows = try await AssistantRun.query(on: g.app.db).count()
+        XCTAssertEqual(rows, 0)
+    }
+
+    /// B5: the Mac watcher reads chats through MCP list_comments; it needs the same state to skip what the server handles.
+    func testMCPListCommentsCarriesTheState() async throws {
+        let f = try await OAuthFixture.make()
+        do {
+            let access = try await f.tokens(scope: "tasks:read").access
+            let task = TodoTask(ownerID: try f.user.requireID(), projectID: try f.project.requireID(), title: "Karte", details: "")
+            try await task.save(on: f.test.app.db)
+            let message = try await CommentService.create(taskID: try task.requireID(), user: f.user, body: "Frage", idempotencyKey: nil, on: f.test.app.db)
+            let run = AssistantRun()
+            run.commentID = message.id; run.taskID = try task.requireID(); run.projectID = try f.project.requireID()
+            try await run.save(on: f.test.app.db)
+            let r = try await f.rpc("tools/call", ["name": "list_comments", "arguments": ["taskID": try task.requireID().uuidString, "authorKind": "person"]], access: access)
+            let result = try XCTUnwrap(r.body?["result"] as? [String: Any])
+            let text = try XCTUnwrap((result["content"] as? [[String: Any]])?.first?["text"] as? String)
+            let list = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [[String: Any]])
+            XCTAssertEqual(list.first?["assistantState"] as? String, "pending")
+        } catch { await f.test.shutdown(); throw error }
+        await f.test.shutdown()
+    }
+
+    /// B1: the status names the projects (with path and owner) and which of them are released, so nobody needs ids.
+    func testStatusNamesTheProjectsAndTheReleasedOnes() async throws {
+        let (f, _) = try await fixture(released: false)
+        defer { Task { await f.test.shutdown() } }
+        let customers = Project(ownerID: f.userID, parentID: nil, name: "Kunden")
+        try await customers.save(on: f.app.db)
+        let kubus = Project(ownerID: f.userID, parentID: try customers.requireID(), name: "Kubus")
+        try await kubus.save(on: f.app.db)
+        let gone = UUID()
+        f.app.settings.assistantProjects = [f.projectID, gone]
+
+        let reply = try await f.test.json(.GET, "/v1/admin/assistant", token: f.token)
+        let projects = try XCTUnwrap(reply.body?["projects"] as? [[String: Any]])
+        func entry(_ id: UUID) -> [String: Any]? { projects.first { ($0["id"] as? String) == id.uuidString } }
+        XCTAssertEqual(entry(f.projectID)?["name"] as? String, "Todolino")
+        XCTAssertEqual(entry(f.projectID)?["released"] as? Bool, true)
+        XCTAssertEqual(entry(f.projectID)?["owner"] as? String, "Lino")
+        let k = try XCTUnwrap(entry(try kubus.requireID()))
+        XCTAssertEqual(k["path"] as? String, "Kunden › Kubus")
+        XCTAssertEqual(k["released"] as? Bool, false)
+        XCTAssertEqual(entry(gone)?["released"] as? Bool, true, "a released id without project stays visible")
+        XCTAssertNil(entry(gone)?["name"] as? String)
+        XCTAssertEqual(projects.filter { $0["released"] as? Bool == true }.count, 2)
     }
 }
