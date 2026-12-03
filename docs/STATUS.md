@@ -54,9 +54,15 @@
   - B12 Wächter-Teil: Branch auf Orchestrator-main rebased (60/60), PR MagicalWig34653/orchestrator#1; im ADR als Bedingung vor dem Betrieb mit Schlüssel.
   - B11 Bilder an der Karte: braucht die Todolino-Anmeldung, die dieser Session fehlt; Bilder und „Hier prüfen“ liegen im Nachweis-Ordner des Orchestrators (`nachforderung-2/`), das Brain hängt sie an.
   - Neues E2E „people talk in a project without release“ (Lina und Ben im Projekt „Team E2E“).
+- **Abnahme f-b9ea9a80 Runde 3 (Needs changes auf `95ed5b9f`, umgesetzt):**
+  - B16 Keine Zusage, die niemand einlöst: Der Hinweis am Beitrag sagt nur „Der Assistent hat das nicht selbst beantwortet.“ bzw. „Der Assistent prüft die Nachricht …“. Die Zusage einer Antwort gibt der Empfänger selbst (Eingangsbestätigung des Mac-Wächters „… Die Antwort folgt hier im Chat.“). Der Text über der Freigabeliste nennt die Folge: „Nur Projekte anhaken, die deine Agenten betreuen: Was der Server nicht selbst beantwortet, bleibt sonst ohne Antwort. Kundenprojekte nicht anhaken.“ Server-Hilfe, Registry-TSV, ADR 0049 und KONFIGURATION angeglichen.
+  - B15 „keine“ statt „keins“. B17 Bild „nicht freigegeben“ zeigt die Karte im Kundenprojekt Kunden › Kubus (`assistant-chat-not-released-*`).
+  - B6 Einstellungsliste bei 1280: aktiver Eintrag scrollt ins Bild; die Liste hat unten Polster, weil sie vor dem Scrollen tiefer beginnt als ihre Haftposition (vorher war der letzte Eintrag nie erreichbar).
+  - B7 Dateiauswahl der Anhänge mit eigenem Knopf „Datei auswählen“ statt „Choose File“.
+  - Prüfung: Vitest 79/1026, `svelte-check` 0, E2E `assistant-chat` 8/8, `assistant-off` 2/2, `attachment-upload` 9/9.
 - **Offen:**
   - Merge von orchestrator#1 (Brain/Lino) vor dem Einrichten des Schlüssels.
-  - B6, B7, B14, B15 (Nits) nicht in dieser Runde.
+  - B14 Merkmal „Kundenprojekt“ hängt an Linos Entscheidung C10D41E1.
   - Stufe 2 (Sofortbestätigung Sprache).
   - Schlüssel und Deploy bei Lino.
 ## Nachtrag 04.12.2026 (23): Telefon T1-5, OpenAI-Stimme vom Server (Karte `E0D21E27`, Erwartung f-af159cb8; Backend, kein Deploy)
