@@ -2,9 +2,8 @@
 
 ## Checkpoint 03.12.2026 – Drei Korrekturen am Deploy-Reiter
 
-- Stand: Wiederherstellen-Text, Dateizeilen im Verlauf und Fortschrittsanzeige implementiert. Die Rotläufe sind belegt. Details und Vertrag unter STATUS und ADR 0048.
-- Nächster Schritt: Web-Check und Browserlauf gegen das isolierte SFTP-Ziel abschließen, Bilder prüfen und anhängen, danach Integration und CI prüfen. Server-Deploy bei Lino.
-
+- Stand: Wiederherstellen-Text, Dateizeilen im Verlauf und Fortschrittsanzeige implementiert. Die roten und grünen Browserläufe sind belegt. Die Bilder hängen an den drei Karten. Lokale Swift- und Web-Prüfungen sowie die unabhängige Nachabnahme sind grün. Details und Vertrag unter STATUS und ADR 0048.
+- Nächster Schritt: Nach der Integration GitHub-CI und Browser-E2E auf main prüfen. Server-Deploy bei Lino.
 
 ## Checkpoint 03.12.2026 (3): Nachforderung f-6b118920, Runde 2 (`E3A96243`)
 

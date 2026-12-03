@@ -5,8 +5,10 @@
 - Wiederherstellen zeigt den kurzen Commit-Hash und den bei GitHub-Uploads gespeicherten Titel. Bei eigenen Aktionen entfällt die Angabe zur planenden Person. Alte Pläne mit Commit-ID und ohne Titel zeigen den kurzen Hash. Der Rückweg nutzt seine Sicherung auch ohne GitHub. Vertrag Deploy 1.16.0, ADR 0048, keine Datenbankmigration.
 - Verlauf und Abgleich verwenden dieselben Chips und Dateischriften. „Dateien“ steht in normaler Schreibweise und „Vorschlag prüfen“ ist in beiden Ansichten umrandet.
 - Der Ladebalken zählt abgeschlossene Schritte. Während „Schritt 2 von 2“ zeigt er 1 von 2 und wechselt erst mit dem Ergebnis zur Dateiliste.
-- Rot belegt mit Vitest für den Referenztext und mit echtem Browser-/SFTP-Lauf für Verlauf und Ladebalken. Test-Commit `14eae2a`. Die vollständige Gegenprobe läuft im Worktree `codex/deploy-reiter-nits`.
-
+- Rot belegt mit Vitest und mit dem echten Browserablauf gegen Wegwerf-SFTP und PHP für alle drei Kartenpunkte. Regressionstests im Git-Verlauf vor der Umsetzung. Der Wiederherstellen-Test prüft auch den Titel ohne Commit-Nachrichtentext sowie das Ausblenden der Angabe bei der eigenen Aktion.
+- Lokal grün: vollständige Swift-Suite (1.334 Fälle in vier Gruppen, 37 übersprungen, 0 Fehler), Svelte-Check ohne Fehler oder Warnungen, 1.002 Vitest-Tests, `scripts/web-check.sh deploy-tab deploy-targets`, alle 13 Chromium-Tests mit echten SFTP-/FTPS-Zielen und der vollständige Ablauf `scripts/deploy-variant-a-e2e.sh`. Vier gezielte MariaDB-Tests zu GitHub-Plänen und Rückwegen grün.
+- Vier gesichtete Bilder je Karte in 390 und 1280 Pixeln, jeweils hell und dunkel. Die Test- und Bildnachweise liegen im Orchestrator unter `runtime/nachweise/todolino-deploy-reiter-nits/`. Kein Server-Deploy.
+- Unabhängige Nachabnahme mit Urteil „ja“. Tastaturweg, Accessibility-Tree und 200 Prozent Browserzoom geprüft. Der einzige Konsoleneintrag kam vom Favicon des lokalen GitHub-Testservers.
 
 ## Nachtrag 03.12.2026 (3): Abnahme-Nachforderung f-6b118920, Runde 2 (Karte `E3A96243`; Backend + PWA + Verträge, kein Deploy, kein TestFlight)
 
