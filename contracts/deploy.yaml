@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Todolino Deploy-Ziele (SFTP, FTP, FTPS) – Phase 1a bis 3 (Schreiben nur auf Test-Ziele, nur nach Freigabe)
-  version: 1.15.0
+  version: 1.16.0
   description: |
     Karte 354ADE12, ADR 0039, Konzept im Orchestrator docs/konzept-deploy-sftp.md (Abschnitt 8 vor 1–7).
 
@@ -568,6 +568,7 @@ components:
         kind: {type: string, enum: [upload, rollback]}
         state: {type: string, enum: [planned, requested, rejected, expired, running, succeeded, failed]}
         ref: {type: string, description: 'aus GitHub: Commit-ID; mit files: freie Angabe des Aufrufers, ungeprüft'}
+        commitTitle: {type: string, description: 'Optionaler Titel des GitHub-Commits in ref. Mit dem Upload-Plan gespeichert und bei Rückwegen übernommen (1.16.0).'}
         source: {$ref: '#/components/schemas/DeploySource', description: 'nur wenn der Server die Dateien selbst aus GitHub gelesen hat (1.6.0); die Oberfläche zeigt Repository, Branch und Commit und warnt außerhalb des Standard-Branches'}
         note: {type: string}
         sourcePlanID: {type: string, format: uuid, description: beim Rückweg der Lauf, den er zurücknimmt}

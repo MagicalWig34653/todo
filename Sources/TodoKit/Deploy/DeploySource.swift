@@ -54,6 +54,7 @@ struct DeployGitSource: Sendable {
     let client: GitHubRepoClient
     /// Committer date of the commit: a first upload takes older server files for the old state (card 2A06456E).
     var committedAt: Date? = nil
+    var commitTitle: String? = nil
 }
 
 /// Branch names as git allows them; checked before they go into a URL.
@@ -235,7 +236,7 @@ extension DeployService {
         return DeployGitSource(info: DeploySourceDTO(repository: route.repository, ref: resolved.ref, commit: resolved.commit,
                                                      defaultBranch: remote.defaultBranch, onDefaultBranch: resolved.onDefaultBranch,
                                                      committedAt: commit.date.map { ISO8601DateFormatter().string(from: $0) }),
-                               files: files, client: client, committedAt: commit.date)
+                               files: files, client: client, committedAt: commit.date, commitTitle: commit.title)
     }
 
     /// For the choice in the clients: the repositories of the target's project and the branches of one of them.
