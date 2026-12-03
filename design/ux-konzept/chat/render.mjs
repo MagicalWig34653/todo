@@ -15,6 +15,8 @@ const VIEWS = ['assistent', 'assistent-erfolg', 'assistent-kommentar', 'assisten
 const ONLY = { desktop: ['varianten'], handy: ['neues-projekte'], iphone: ['apple-iphone-chat', 'apple-iphone-assistent'], ipad: ['apple-ipad-chat'], mac: ['apple-mac-assistent'] };
 // Revision suffix: the card holds older attachments, so every file name says which round it belongs to.
 const REV = 'r3';
+// Views (and the PDF) that changed after r3 carry their own revision.
+const REV_OF = { 'assistent-nicht-frei': 'r4' }, PDF_REV = 'r4';
 const browser = await chromium.launch();
 let problems = 0;
 for (const [device, viewport] of [['desktop', { width: 1280, height: 860 }], ['handy', { width: 390, height: 920 }], ['iphone', { width: 393, height: 940 }], ['ipad', { width: 1180, height: 880 }], ['mac', { width: 1280, height: 870 }]]) {
@@ -23,7 +25,7 @@ for (const [device, viewport] of [['desktop', { width: 1280, height: 860 }], ['h
 	for (const view of [...(['desktop', 'handy'].includes(device) ? VIEWS : []), ...ONLY[device]])
 		for (const theme of ['hell', 'dunkel']) {
 			await page.goto(`${pathToFileURL(join(dir, 'mockups.html'))}?view=${view}&theme=${theme}`);
-			await page.locator('body').screenshot({ path: join(dir, 'png', view.startsWith('apple-') ? `${view}-${theme}-${REV}.png` : `${view}-${device}-${theme}-${REV}.png`) });
+			await page.locator('body').screenshot({ path: join(dir, 'png', view.startsWith('apple-') ? `${view}-${theme}-${REV}.png` : `${view}-${device}-${theme}-${REV_OF[view] || REV}.png`) });
 			const found = await page.evaluate(() => {
 				const out = [];
 				const app = document.getElementById('app').getBoundingClientRect();
@@ -52,7 +54,7 @@ for (const [device, viewport] of [['desktop', { width: 1280, height: 860 }], ['h
 // Short version for Lino as PDF (at most 10 pages).
 const doc = await browser.newPage();
 await doc.goto(String(pathToFileURL(join(dir, 'kurzfassung.html'))));
-await doc.pdf({ path: join(dir, `kurzfassung-${REV}.pdf`), format: 'A4', printBackground: true, displayHeaderFooter: true, headerTemplate: '<span></span>',
+await doc.pdf({ path: join(dir, `kurzfassung-${PDF_REV}.pdf`), format: 'A4', printBackground: true, displayHeaderFooter: true, headerTemplate: '<span></span>',
 	footerTemplate: '<div style="font-size:8px;width:100%;text-align:center;color:#555">Todolino · Chat sichtbarer machen · Seite <span class="pageNumber"></span> von <span class="totalPages"></span></div>' });
 await browser.close();
 console.log(`problems: ${problems}`);

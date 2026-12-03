@@ -86,6 +86,15 @@ Kommentar und Auftrag gehen erst nach einem Tipp hinaus. Der Wortlaut von `EA8FE
 nicht bei Todolino angemeldet. Offen: Fragen, Review und Anhänge trägt das Brain an Karte `8085EBED` ein; alte Anhänge dort sind
 überholt. Nächster Schritt: Linos Antworten abwarten, dann 10a.
 
+**Fassung 4 (dritte Abnahme „Needs changes, kein Blocker“, weiter nur Konzept):** Linos Satz „Vaty zahlt Ultra und darf ihn voll
+nutzen; keine weiteren Nutzer“ ist jetzt vollständig eingearbeitet: Den Assistenten haben nur Lino und Vaty; eine dritte Person
+sieht „Der Assistent ist vorerst nur für Lino und Vaty da.“ (Bild `assistent-nicht-frei-*-r4.png`). Die Schreibrolle „Bearbeiten“
+im Projekt-Chat ist als **Auslegung** gekennzeichnet, nicht als entschieden: Sie nähme der Rolle „Kommentieren“ das heutige Recht
+auf Projekt-Kommentare. Offene Fragen jetzt sieben (neu: späterer Zugang weiterer Personen, Schreibrolle im Projekt-Chat), fertig
+formuliert in `design/ux-konzept/chat/kartentexte.md`. Gültige Dateien: `chat/kurzfassung-r4.pdf`, `assistent-nicht-frei-*-r4.png`,
+übrige Bilder `-r3` (unverändert). Prüfung: Render-Skript 0 Befunde, `check.test.mjs` 6 von 6 grün, PDF 10 Seiten. Offen: Fragen,
+Review und neue Anhänge trägt das Brain an Karte `8085EBED` ein. Nächster Schritt: Linos Antworten abwarten, dann 10a.
+
 ## Nachtrag 03.12.2026 (8): Telefon T1-4 Runner-Sprach-Worker (Karte `044F3620`, Erwartung f-034eb903; nur Doku hier, Code im Apple-Repo)
 
 - Umsetzung im Apple-Repo (`TodoRunner`, PR magicalwig34653/todo-apple#5 und #6 (CI-Fix: AVSpeech-Timeout-Wettlauf), gemergt; `voice-live.sh` 4/4 grün in Loopback-Sandbox inkl. echter WhisperKit-Transkription): Runner ruft `/v1/runner/voice/jobs/{id}/transcript` vor der Sprachausgabe, spricht die Serverantwort; optionale OpenAI-Stimme mit Monatsdeckel, Sperrbegriff `kubus` und lokalem Rückfall (Lino 03.12.); whisper.cpp-Rückfall; Doku Loopback/API-Key in `docs/RUNNER-SPRACHE.md` (Apple).

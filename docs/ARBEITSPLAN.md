@@ -42,6 +42,9 @@ stellt die acht Fragen und das Review an Karte `8085EBED`, Lino antwortet. Danac
 Rolle „Bearbeiten“. Dateien enden auf `-r3`. Fünf offene Fragen in `design/ux-konzept/chat/kartentexte.md`. Wartet auf: Brain
 stellt Fragen und Review an Karte `8085EBED`, Lino antwortet. Danach Schritt 10a laut `design/ux-konzept/konzept.md` §7.
 
+**Fassung 4:** „keine weiteren Nutzer“ eingearbeitet (Assistent nur Lino und Vaty), Schreibrolle im Projekt-Chat als Auslegung
+mit Frage; sieben fertige Rückfragen in `design/ux-konzept/chat/kartentexte.md`. Wartet auf Brain (Fragen stellen) und Lino.
+
 ## Checkpoint 03.12.2026 (7): Brain verwaltet Verbindungen (`5DE65616`)
 
 - Stand: `revoke_connection`, `request_connection` mit Bestätigung `connect_service` und Gerätecode, PWA „Wartet auf deine Bestätigung“ und „Doppelt“; Details in STATUS 03.12. (7). Kein Deploy.
