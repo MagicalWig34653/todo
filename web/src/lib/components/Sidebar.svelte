@@ -41,6 +41,7 @@ export type View =
 	import Dialog from './app/Dialog.svelte';
 	import Popover from './app/Popover.svelte';
 	import ProjectItem from './ProjectItem.svelte';
+	import AttentionMark from './AttentionMark.svelte';
 	import Bell from '@lucide/svelte/icons/bell';
 	import ChartColumn from '@lucide/svelte/icons/chart-column';
 	import CalendarCheck from '@lucide/svelte/icons/calendar-check';
@@ -213,12 +214,14 @@ export type View =
 		});
 </script>
 
-{#snippet navRow(v: View, Ic: Icon, label: string, count = 0, cls = '', badge = false)}
+{#snippet navRow(v: View, Ic: Icon, label: string, count = 0, cls = '', badge = false, attention = false)}
 	<li>
 		<button class={[row, cls]} aria-current={view === v ? 'page' : undefined} onclick={go(v)}>
 			<Ic class="size-[18px] shrink-0 opacity-80" aria-hidden="true" />
 			<span class="truncate">{label}</span>
-			{#if count > 0 && badge}
+			{#if count > 0 && attention}
+				<AttentionMark class="ml-auto" mark={{ count, blocking: workspace.blockingCount }} testid="nav-mark-{v}" countTestid="nav-count-{v}" all />
+			{:else if count > 0 && badge}
 				<span class="bg-ui-accent text-ui-accent-foreground ml-auto inline-flex min-w-5 items-center justify-center rounded-full px-1.5 text-xs font-semibold" data-tabular data-testid="nav-badge-{v}" title={t('sidebar.teamsBadge', { count })}>{count}</span>
 			{:else if count > 0}
 				<span class="text-muted-foreground ml-auto text-xs font-normal" data-tabular data-testid="nav-count-{v}">{count}</span>
@@ -296,9 +299,9 @@ export type View =
 		</button>
 
 		<ul class="flex flex-col gap-0.5" aria-label={t('nav.views')}>
-			{@render navRow('forYou', Sparkles, t('nav.forYou'), workspace.attentionCount)}
+			{@render navRow('forYou', Sparkles, t('nav.forYou'), workspace.attentionCount, '', false, true)}
 			{@render navRow('search', Search, t('nav.search'))}
-			{@render navRow('overview', Gauge, t('nav.overview'), workspace.attentionCount)}
+			{@render navRow('overview', Gauge, t('nav.overview'))}
 			{@render navRow('now', Radio, t('nav.now'))}
 			{@render navRow('seats', Armchair, t('nav.seats'))}
 			{@render navRow('costs', ChartColumn, t('nav.costs'))}

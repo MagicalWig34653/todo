@@ -61,9 +61,9 @@ describe('needs-you entry of kind plan', () => {
 		expect(actionRequest(act({ requiresInput: true, inputField: 'note', body: { decision: 'request_changes' } }), '')?.body).toEqual({ decision: 'request_changes' });
 	});
 
-	it('opens the task on the Pipeline tab', () => {
+	it('opens the task on the Technik tab (pipeline)', () => {
 		expect(cardOfNeed(planNeed())).toEqual({ type: 'task', id: ID });
-		expect(cardTabOfNeed(planNeed())).toBe('pipeline');
+		expect(cardTabOfNeed(planNeed())).toBe('tech');
 		expect(cardTabOfNeed({ kind: 'review' })).toBeUndefined();
 		expect(cardTabOfNeed({ kind: 'question' })).toBeUndefined();
 	});
@@ -92,9 +92,9 @@ describe('feed posts of kind plan', () => {
 		expect(de['forYou.post.other']).toBe('Aktivität');
 	});
 
-	it('opens the task on the Pipeline tab', () => {
+	it('opens the task on the Technik tab (pipeline)', () => {
 		expect(cardOfPost(post({}))).toEqual({ type: 'task', id: ID });
-		expect(cardTabOfPost(post({}))).toBe('pipeline');
+		expect(cardTabOfPost(post({}))).toBe('tech');
 		expect(cardTabOfPost(post({ kind: 'progress' }))).toBeUndefined();
 	});
 });

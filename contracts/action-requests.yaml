@@ -1,13 +1,17 @@
 openapi: 3.0.3
 info:
   title: Todolino Bestätigungsanfragen
-  version: 1.0.0
+  version: 1.1.0
   description: 'ADR 0026. Große oder unumkehrbare MCP-Aktionen (delete_project, delete_task, transfer_project_owner) werden nicht ausgeführt,
     sondern als Anfrage gespeichert. Nur der Kontoinhaber, dessen Verbindung sie ausgelöst hat, sieht und entscheidet sie (fremde Konten: 404).
     Bestätigen führt die Aktion mit den aktuellen Rechten des Kontos und den Grenzen der Verbindung aus (OAuth-Grant: nicht widerrufen, alle
     betroffenen Projekte enthalten); schlägt das fehl, ist state=failed mit result.code. Zweites Bestätigen liefert dasselbe Ergebnis ohne
     erneute Ausführung. Anfragen laufen nach 7 Tagen ab (410 beim Entscheiden); abgelaufene und alte entschiedene Zeilen räumt cleanup-expired auf.
-    Der Feed (GET /v1/feed) liefert offene Anfragen zusätzlich im Feld confirmations[]; GET /v1/command-center summary.pendingConfirmations zählt sie.'
+    Der Feed (GET /v1/feed) liefert offene Anfragen zusätzlich im Feld confirmations[]; GET /v1/command-center summary.pendingConfirmations zählt sie.
+    1.1.0 (Karte 5DE65616, ADR 0032 Nachtrag 3.12.2026, additiv): tool connect_service (MCP request_connection der Verbindung mit Vollmacht),
+    impact.targetType connection, destructive=false (ein Tipp genügt). result.code connection_renewed|connection_created; Fehlschläge u. a.
+    brain_mandate_required, outside_brain_mandate, grant_revoked, connection_exists. Ablehnen oder Ablauf meldet dem Dienst access_denied bzw.
+    expired_token beim Gerätecode. Ablauf wie alle Anfragen nach 7 Tagen; nach dem Bestätigen hat der Dienst 1 Stunde zum Abholen.'
 security:
 - bearerAuth: []
 - sessionCookie: []
@@ -65,7 +69,7 @@ components:
       required: [id, tool, state, summary, impact, expiresAt]
       properties:
         id: {type: string, format: uuid}
-        tool: {type: string, enum: [delete_project, delete_task, transfer_project_owner, delete_column, delete_criterion]}
+        tool: {type: string, enum: [delete_project, delete_task, transfer_project_owner, delete_column, delete_criterion, connect_service]}
         state: {type: string, enum: [pending, confirmed, rejected, expired, executed, failed]}
         summary: {type: string, description: 'Deutscher Satz, was passieren würde.'}
         impact: {$ref: '#/components/schemas/ActionImpact'}
@@ -79,7 +83,7 @@ components:
       type: object
       required: [targetType, targetID, targetName, subprojects, tasks, destructive]
       properties:
-        targetType: {type: string, enum: [project, task]}
+        targetType: {type: string, enum: [project, task, connection]}
         targetID: {type: string, format: uuid}
         targetName: {type: string}
         subprojects: {type: integer}

@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Update a running Swarm stack to the newest published backend image: find the newest `sha-<commit>` tag on GHCR,
-# write it into the env file (TODO_IMAGE_TAG), run the migration job with the new image (scripts/swarm-deploy.sh,
-# which holds the cross-host deployment lock), then watch the rolling update and the readiness check.
+# show what is new since the running image (change list in the image, see changes.sh), write the tag into the env file
+# (TODO_IMAGE_TAG), run the migration job with the new image (scripts/swarm-deploy.sh, which holds the cross-host
+# deployment lock), then watch the rolling update and the readiness check.
 #
 # Usage: deploy/swarm/update.sh [options]
 #   --env-file FILE   stack variables (default: ./.env, else stack.env next to this script)
 #   --tag TAG         use this tag (e.g. sha-6c074f7 or 0.1.0) instead of looking up the newest sha- tag
 #   --stack NAME      stack name (default: todo)
-#   --dry-run         only show what would happen (no file change, no docker calls)
+#   --dry-run         only show what would happen and what is new (no file change, no docker calls)
 #   --force           also redeploy when the tag did not change
 #   --yes             do not ask for confirmation
 #
@@ -37,7 +38,7 @@ while [ $# -gt 0 ]; do
     --dry-run) DRY=1; shift ;;
     --force) FORCE=1; shift ;;
     --yes|-y) YES=1; shift ;;
-    -h|--help) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown option: $1 (see --help)" >&2; exit 64 ;;
   esac
 done
@@ -70,6 +71,8 @@ fi
 # Image repository: ghcr.io/magicalwig34653/todo-backend (the same name as in stack.yaml).
 # shellcheck source=lib.sh
 . "$SCRIPT_DIR/lib.sh"
+# shellcheck source=changes.sh
+. "$SCRIPT_DIR/changes.sh"
 IMAGE_BASE="$(stack_image_base)"
 [ -n "$IMAGE_BASE" ] || die "cannot read the ghcr.io image name from stack.yaml"
 REPO="${IMAGE_BASE#ghcr.io/}"
@@ -94,6 +97,26 @@ if [ "$TAG" = "$CURRENT_TAG" ] && [ "$FORCE" = 0 ]; then
   echo "Already on the newest tag. Nothing to do (use --force to redeploy anyway)."
   exit 0
 fi
+# What is new: the change list the CI put into the new image (public registry, no GitHub token), from the running
+# revision on (its label, else its sha- tag). Without a list the update goes on.
+show_whats_new() {
+  local config list running=""
+  [ -n "${TOKEN:-}" ] || TOKEN="$(registry_token 2>/dev/null || true)"
+  config="$(image_config_of "$TAG" 2>/dev/null || true)"
+  if ! list="$(changes_from_config "$config")"; then
+    echo "Was ist neu: keine Änderungsliste im Image ${NEW_IMAGE} (das Update geht trotzdem weiter)."
+    return 0
+  fi
+  config="$(image_config_of "$CURRENT_TAG" 2>/dev/null || true)"
+  running="$(revision_in_config "$config")"
+  if [ -z "$running" ] && [[ "$CURRENT_TAG" =~ ^sha-[0-9a-f]{7,40}$ ]]; then running="${CURRENT_TAG#sha-}"; fi
+  echo "Was ist neu (${CURRENT_TAG} -> ${TAG}):"
+  print_changes "$list" "$running"
+}
+echo
+show_whats_new || echo "Was ist neu: keine Änderungsliste im Image ${NEW_IMAGE} (das Update geht trotzdem weiter)."
+echo
+
 if [ "$DRY" = 1 ]; then
   echo "Dry run: would set TODO_IMAGE_TAG=${TAG}, run the migration job, then roll ${STACK}_backend."
   exit 0

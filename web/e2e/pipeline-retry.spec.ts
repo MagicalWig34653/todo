@@ -52,7 +52,7 @@ async function failedTester(id: string) {
 }
 
 const dialog = () => page.getByTestId('card-dialog');
-const tab = () => dialog().getByTestId('card-tab-pipeline');
+const tab = () => dialog().getByTestId('card-tab-tech');
 const panel = () => dialog().getByRole('tabpanel');
 const step = (name: string) => panel().getByTestId('pipeline-step').nth(STEPS.indexOf(name));
 const stepState = (name: string) => step(name).getByTestId('pipeline-step-state');
@@ -176,8 +176,8 @@ test('approval switched off: the plan is released at once, the step says "Aus" a
 	await expect(stepState('Freigabe')).toHaveText('Aus');
 	await expect(panel().getByTestId('pipeline-plan-decided')).toContainText('Automatisch freigegeben');
 	await expect(panel().getByRole('button', { name: 'Plan freigeben', exact: true })).toHaveCount(0);
-	await expect(tab()).toHaveAccessibleName('Pipeline');
-	await expect(dialog().getByTestId('card-tab-hint-pipeline')).toHaveCount(0);
+	await expect(tab()).toHaveAccessibleName('Technik');
+	await expect(dialog().getByTestId('card-tab-hint-tech')).toHaveCount(0);
 });
 
 test('planner switched off: an untouched card still shows the empty state and says what is off', async () => {

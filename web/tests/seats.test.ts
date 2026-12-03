@@ -100,11 +100,14 @@ describe('stale', () => {
 });
 
 describe('card link', () => {
-	it('links only with card and project known', () => {
-		expect(seatCardRef(seat('a', { taskID: 't1', projectID: 'p1' }))).toEqual({ type: 'task', id: 't1' });
-		expect(seatCardRef(seat('a', { taskID: 't1' }))).toBeNull();
-		expect(seatCardRef(seat('a', { projectID: 'p1' }))).toBeNull();
-		expect(seatCardRef(seat('a', { taskID: '', projectID: 'p1' }))).toBeNull();
+	it('links a reported card by task ID even without a project ID', () => {
+		expect(seatCardRef(seat('a', { card: 'Newsletter', taskID: 't1', projectID: 'p1' }))).toEqual({ type: 'task', id: 't1' });
+		expect(seatCardRef(seat('a', { card: 'Newsletter', taskID: 't1' }))).toEqual({ type: 'task', id: 't1' });
+	});
+	it('does not link without a card label or task ID', () => {
+		expect(seatCardRef(seat('a', { taskID: 't1', projectID: 'p1' }))).toBeNull();
+		expect(seatCardRef(seat('a', { card: 'Newsletter', projectID: 'p1' }))).toBeNull();
+		expect(seatCardRef(seat('a', { card: 'Newsletter', taskID: '', projectID: 'p1' }))).toBeNull();
 	});
 });
 

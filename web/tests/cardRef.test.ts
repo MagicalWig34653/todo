@@ -15,13 +15,13 @@ describe('card reference in the URL', () => {
 		for (const bad of ['', 'x', 'task:', 'foo:' + ID, 'task:a b', 'task:../../etc', `task:${ID}:more`, ':' + ID]) expect(parseCardParam(bad)).toBeNull();
 		expect(parseCardParam(null)).toBeNull();
 	});
-	it('routing carries ?card= next to ?task=', () => {
+	it('routing carries ?card=; an old ?task= next to it gives way (UX step 2)', () => {
 		const r = parseRoute('/for-you', `?card=question:${ID}`);
 		expect(r.view).toBe('forYou');
 		expect(r.card).toEqual({ type: 'question', id: ID });
 		expect(buildPath(r)).toBe(`/for-you?card=question:${ID}`);
 		const both = parseRoute(`/project/${ID}`, `?task=${ID}&card=task:${ID}`);
-		expect(buildPath(both)).toBe(`/project/${ID}?task=${ID}&card=task:${ID}`);
+		expect(buildPath(both)).toBe(`/project/${ID}?card=task:${ID}`);
 	});
 	it('flags an invalid card parameter instead of dropping it silently', () => {
 		const r = parseRoute('/for-you', '?card=nonsense');

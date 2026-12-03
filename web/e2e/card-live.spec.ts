@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 // Needs a fresh backend database (native backend, scratch SQLite) and E2E_SQLITE = absolute path of that SQLite file
 // (used to move last_seen_at back for the "still" hint). Run on its own:
 //   E2E_SQLITE=/abs/e2e.sqlite npx playwright test e2e/card-live.spec.ts --project=chromium   (also --project=webkit)
-// Card CCCFFB78 (ADR 0031, contracts/live-session.yaml): the Aktivität tab shows the live view of the card: running sessions
+// Card CCCFFB78 (ADR 0031, contracts/live-session.yaml): the Technik tab (UX step 2; before: Aktivität) shows the live view of the card: running sessions
 // with the current step, the compact event history, and below it the previous activity list. Events are reported through the
 // REAL MCP tools (report_session_step / report_session_event) with a real OAuth token, exactly like an agent does.
 const SHOTS = resolve(dirname(fileURLToPath(import.meta.url)), '../../docs/screenshots/live-ansicht');
@@ -59,9 +59,9 @@ const dialog = () => page.getByTestId('card-dialog');
 const panel = () => dialog().getByRole('tabpanel');
 const live = () => panel().getByTestId('card-live');
 const open = async (id: string) => {
-	await page.goto(`/for-you?card=task:${id}&tab=activity`);
+	await page.goto(`/for-you?card=task:${id}&tab=tech`);
 	await expect(dialog()).toBeVisible();
-	await expect(dialog().getByRole('tab', { name: 'Aktivität', exact: true })).toHaveAttribute('aria-selected', 'true');
+	await expect(dialog().getByRole('tab', { name: 'Technik', exact: true })).toHaveAttribute('aria-selected', 'true');
 };
 const noOverflow = async (label: string) => {
 	const w = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, inner: window.innerWidth }));
@@ -96,12 +96,11 @@ test.afterAll(async () => {
 	await page?.context().close();
 });
 
-test('empty state: no session has reported yet, the previous activity list stays', async () => {
+test('empty state: no session has reported yet', async () => {
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await open(cards.empty);
 	await expect(live().getByTestId('live-empty')).toHaveText('Noch keine Sitzung hat gemeldet.');
 	await expect(live().getByTestId('live-session')).toHaveCount(0);
-	await expect(panel().getByTestId('activity').first()).toBeVisible();
 	// No error and no half-finished list in the empty state.
 	await expect(live().getByTestId('live-error')).toHaveCount(0);
 	await expect(live().getByTestId('live-event')).toHaveCount(0);
@@ -143,10 +142,8 @@ test('session with current step and the compact history, newest first, plain tex
 	await expect(rows.filter({ hasText: 'onerror' })).toContainText('<img src=x onerror=');
 	await expect(live().locator('img, b')).toHaveCount(0);
 	expect(await page.title()).not.toBe('pwned');
-	// The previous activity list is still there, below the live view.
-	const liveBox = (await live().boundingBox())!;
-	const act = (await panel().getByTestId('activity').first().boundingBox())!;
-	expect(act.y).toBeGreaterThanOrEqual(liveBox.y + liveBox.height - 1);
+	// UX step 2: the event list of the card lives in Verlauf, the Technik tab shows only the live view.
+	await expect(panel().getByTestId('card-activity-all')).toHaveCount(0);
 });
 
 test('a new step appears without a reload and without layout jump or re-mount', async () => {

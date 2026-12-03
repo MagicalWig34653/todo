@@ -32,6 +32,7 @@ struct PlanningExtController: RouteCollection {
         r.get("upcoming", use: upcoming)
         r.get("up-next", use: upNext)
         r.get("schedule", use: schedule)
+        r.get("timeline", use: timeline)
         r.get("unscheduled", use: unscheduled)
         routes.patch("v1", "tasks", ":id", "schedule", use: patchSchedule)
         routes.put("v1", "tasks", ":id", "auto-start", use: putAutoStart)
@@ -46,6 +47,7 @@ struct PlanningExtController: RouteCollection {
         r.post("milestones", use: createMilestone)
         r.get("milestones", use: milestones)
         r.delete("milestones", ":id", use: deleteMilestone)
+        r.patch("milestones", ":id", use: patchMilestone)
         r.put("milestones", ":id", "tasks", ":other", use: attach)
         r.delete("milestones", ":id", "tasks", ":other", use: detach)
     }
@@ -73,6 +75,26 @@ struct PlanningExtController: RouteCollection {
             throw Abort(.badRequest, reason: "invalid_window")
         }
         return try await s.scheduleWindow(from: from, to: to, projectID: req.query.get(UUID?.self, at: "projectID"), limit: req.query.get(Int?.self, at: "limit"))
+    }
+    /// UX step 7: `from`/`to` are calendar dates (`YYYY-MM-DD`, `to` exclusive), days are read in `timeZone` (default UTC).
+    @Sendable func timeline(_ req: Request) async throws -> TimelineResponse {
+        let s = try await service(req)
+        guard let from = try? req.query.get(String.self, at: "from"), let to = try? req.query.get(String.self, at: "to") else {
+            throw Abort(.badRequest, reason: "invalid_window")
+        }
+        func uuid(_ key: String) throws -> UUID? {
+            guard let raw = try? req.query.get(String.self, at: key) else { return nil }
+            guard let id = UUID(uuidString: raw) else { throw Abort(.badRequest, reason: "invalid_\(key)") }
+            return id
+        }
+        var limit: Int?
+        if let raw = try? req.query.get(String.self, at: "limit") {
+            guard let n = Int(raw) else { throw Abort(.badRequest, reason: "invalid_limit") }
+            limit = n
+        }
+        return try await s.timeline(TimelineQuery(
+            from: from, to: to, timeZone: (try? req.query.get(String.self, at: "timeZone")) ?? "UTC",
+            projectID: uuid("projectID"), groupID: uuid("groupID"), limit: limit, cursor: try? req.query.get(String.self, at: "cursor")))
     }
     static func isoDate(_ text: String?) -> Date? {
         guard let text else { return nil }
@@ -148,6 +170,10 @@ struct PlanningExtController: RouteCollection {
     }
     @Sendable func milestones(_ req: Request) async throws -> [PlanningMilestoneDTO] {
         try await service(req).milestones(req.query.get(UUID.self, at: "projectID"))
+    }
+    @Sendable func patchMilestone(_ req: Request) async throws -> PlanningMilestone {
+        let s = try await service(req), id = try param(req), body = try req.content.decode(PlanningMilestonePatch.self)
+        return try await req.db.transaction { db in try await PlanningService(user: s.user, db: db).updateMilestone(id, patch: body) }
     }
     @Sendable func deleteMilestone(_ req: Request) async throws -> HTTPStatus {
         try await service(req).deleteMilestone(param(req)); return .noContent

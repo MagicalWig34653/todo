@@ -41,3 +41,18 @@ test('every image name pattern in the survey has a file', () => {
 	const missing = names.filter((n) => !have.some((h) => new RegExp(`^${n.replace(/\*/g, '.*')}\\.jpg$`).test(h)));
 	assert.deepEqual(missing, []);
 });
+
+// Step 10 (card 8085EBED): chat mockups, the short version for Lino and the texts for the board.
+const CHAT = ['assistent', 'assistent-erfolg', 'assistent-leer', 'assistent-laden', 'assistent-mac-aus', 'assistent-kontingent', 'assistent-fehler', 'assistent-nicht-frei',
+	'assistent-gespraeche', 'assistent-mac-aus-online',
+	'projekt-chat', 'projekt-chat-karte', 'projekt-chat-leer', 'projekt-chat-nur-lesen', 'projekt-chat-fehler', 'projekt-chat-offline', 'projekt-chat-laden', 'neues-fuer-dich'];
+// Round 2: phone-only project list and the Apple app (iPhone, iPad, Mac), each light and dark.
+const CHAT_SINGLE = ['neues-projekte-handy', 'apple-iphone-chat', 'apple-iphone-assistent', 'apple-ipad-chat', 'apple-mac-assistent'];
+test('chat mockups exist in light and dark, desktop and phone, plus the variants board and the short PDF', () => {
+	const expected = [...CHAT.flatMap((v) => ['desktop', 'handy'].flatMap((d) => ['hell', 'dunkel'].map((s) => `chat/png/${v}-${d}-${s}.png`))),
+		...CHAT_SINGLE.flatMap((v) => ['hell', 'dunkel'].map((s) => `chat/png/${v}-${s}.png`)),
+		'chat/png/varianten-desktop-hell.png', 'chat/png/varianten-desktop-dunkel.png', 'chat/kurzfassung.pdf', 'chat/kartentexte.md'];
+	assert.deepEqual(expected.filter((f) => !existsSync(join(root, f)) || statSync(join(root, f)).size < 2000), []);
+	assert.doesNotMatch(readFileSync(join(root, 'chat/mockups.html'), 'utf8'), /https?:\/\/|@import/);
+	assert.match(readFileSync(join(root, 'konzept.md'), 'utf8'), /^## 10\. Chat/m);
+});

@@ -97,8 +97,8 @@ test('the entry opens the card on the Pipeline tab', async () => {
 	await page.goto('/for-you');
 	await needCard('Plan zum Freigeben').getByRole('button').first().click();
 	await expect(page.getByTestId('card-dialog')).toBeVisible();
-	await expect(page).toHaveURL(/tab=pipeline/);
-	await expect(page.getByTestId('card-dialog').getByTestId('card-tab-pipeline')).toHaveAttribute('aria-selected', 'true');
+	await expect(page).toHaveURL(/tab=tech/);
+	await expect(page.getByTestId('card-dialog').getByTestId('card-tab-tech')).toHaveAttribute('aria-selected', 'true');
 	await expect(page.getByTestId('card-dialog').getByTestId('pipeline-plan')).toContainText('Version 1');
 	await page.keyboard.press('Escape');
 	await expect(page.getByTestId('card-dialog')).toHaveCount(0);
@@ -193,7 +193,7 @@ test('the overview marks the card of a plan waiting for approval and counts it; 
 	await expect(page.getByTestId('cc-plans-waiting')).toContainText('Pläne');
 	// The marker opens the card on the Pipeline tab.
 	await card.getByTestId('oc-plan-waiting').click();
-	await expect(page.getByTestId('card-dialog').getByTestId('card-tab-pipeline')).toHaveAttribute('aria-selected', 'true');
+	await expect(page.getByTestId('card-dialog').getByTestId('card-tab-tech')).toHaveAttribute('aria-selected', 'true');
 	await page.keyboard.press('Escape');
 	// Updates.
 	await page.getByTestId('cc-section-updates').click();

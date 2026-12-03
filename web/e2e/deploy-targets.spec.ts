@@ -796,6 +796,26 @@ async function shotBoth(name: string, focus: Locator) {
 }
 
 
+/** Light and dark, 1280 and 390 px, of another signed-in page as it is now (`focus` scrolled into view), abnahme f-6b118920. */
+async function shotPage(p: Page, name: string, focus?: Locator) {
+	mkdirSync(SHOTS!, { recursive: true });
+	for (const [mode, scheme] of [['hell', 'light'], ['dunkel', 'dark']] as const) {
+		await p.emulateMedia({ colorScheme: scheme });
+		await p.evaluate((dark) => document.documentElement.classList.toggle('dark', dark), scheme === 'dark');
+		for (const [size, width, height] of [['', 1280, 900], ['-mobil', 390, 844]] as const) {
+			await p.setViewportSize({ width, height });
+			await p.waitForTimeout(400);
+			await focus?.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+			await p.screenshot({ path: `${SHOTS}/${name}${size}-${mode}.png` });
+			const w = await p.evaluate(() => ({ doc: document.documentElement.scrollWidth, inner: window.innerWidth }));
+			expect(w.doc, `${name} ${width}px overflows`).toBeLessThanOrEqual(w.inner);
+		}
+	}
+	await p.emulateMedia({ colorScheme: 'light' });
+	await p.evaluate(() => document.documentElement.classList.remove('dark'));
+	await p.setViewportSize({ width: 1280, height: 860 });
+}
+
 /** Saves a target for the real SFTP test server under `login` and confirms its host key (as the signed-in `page`). */
 async function realTarget(project: string, name: string, login: string, password: string) {
 	await createProject(project);
@@ -850,6 +870,7 @@ test('real SFTP server: a person with the role Bearbeiten (like Vaty) approves, 
 		await expect(vdialog.getByTestId('deploy-add')).toHaveCount(0);
 		await expect(vdialog.getByText(/Ziele anlegen und ändern dürfen nur Personen mit der Rolle „Verwalten“/)).toBeVisible();
 		await expect(vdialog.getByText(/Hochladen, Freigeben, Holen und Löschen dürfen Personen mit der Rolle „Bearbeiten“/)).toBeVisible();
+		if (SHOTS) await shotPage(vaty, 'deploy-recht-nur-ansicht', vdialog.getByTestId('deploy-readonly'));
 
 		// The history opens in the project's Deploy tab: review page, confirm, done.
 		await vrow.getByTestId('deploy-plans-open').click();
@@ -871,14 +892,7 @@ test('real SFTP server: a person with the role Bearbeiten (like Vaty) approves, 
 		await approve(back);
 		await expect(back.getByTestId('deploy-plan-state')).toHaveText('ausgeführt', { timeout: 60_000 });
 		expect(serverFile('deploy', 'vaty/neu.php')).toBe('FEHLT\n');
-		if (SHOTS) {
-			mkdirSync(SHOTS, { recursive: true });
-			await vaty.screenshot({ path: `${SHOTS}/deploy-recht-bearbeiter-hell.png` });
-			await vaty.emulateMedia({ colorScheme: 'dark' });
-			await vaty.evaluate(() => document.documentElement.classList.add('dark'));
-			await vaty.waitForTimeout(400);
-			await vaty.screenshot({ path: `${SHOTS}/deploy-recht-bearbeiter-dunkel.png` });
-		}
+		if (SHOTS) await shotPage(vaty, 'deploy-recht-bearbeiter-verlauf', vplan);
 		// The target itself stays with the people who manage the project: the server says no to the PATCH.
 		const patch = await vaty.request.patch(`/v1/deploy-targets/${target}`, { ...json, data: { name: 'Umbenannt' } });
 		expect(patch.ok()).toBe(false);
@@ -891,14 +905,9 @@ test('real SFTP server: a person with the role Bearbeiten (like Vaty) approves, 
 		await expect(tab.getByTestId('deploy-transfer')).toBeVisible({ timeout: 60_000 });
 		await expect(tab.getByText('Mit deinen Projekt-Rechten kannst du den Stand ansehen')).toHaveCount(0);
 		await expect(tab.getByTestId('deploy-tab-manage')).toHaveCount(0);
-		if (SHOTS) {
-			for (const [mode, scheme] of [['hell', 'light'], ['dunkel', 'dark']] as const) {
-				await vaty.emulateMedia({ colorScheme: scheme });
-				await vaty.evaluate((dark) => document.documentElement.classList.toggle('dark', dark), scheme === 'dark');
-				await vaty.waitForTimeout(400);
-				await vaty.screenshot({ path: `${SHOTS}/deploy-recht-abgleich-${mode}.png` });
-			}
-		}
+		// Abnahme f-6b118920: „Synchronisieren“ and „Prüfen“ are theirs, in the comparison and on the phone.
+		await expect(tab.getByTestId('deploy-transfer')).toContainText('synchronisieren');
+		if (SHOTS) await shotPage(vaty, 'deploy-recht-abgleich', tab.getByTestId('deploy-transfer'));
 	} finally {
 		await vaty.context().close();
 	}
@@ -912,7 +921,8 @@ test('real SFTP server that refuses to set the modification time (chtimes): test
 	await rows().first().getByTestId('deploy-test').click();
 	await expect(dialog().getByTestId('deploy-test-result')).toHaveText(/^Verbindung ok: \d+ Dateien im Basispfad\.$/, { timeout: 60_000 });
 	await expect(dialog().getByTestId('deploy-test-timenote')).toContainText('Änderungszeit');
-	await expect(dialog().getByTestId('deploy-test-rights')).toHaveText('Lesen: geht · Schreiben: geht');
+	await expect(dialog().getByTestId('deploy-test-rights')).toHaveText('Lesen: geht · Schreiben: geht · Löschen: geht');
+	if (SHOTS) await shotBoth('chtimes-verbindungstest', dialog().getByTestId('deploy-test-timenote'));
 
 	const first = await planUpload(target, { 'index.php': 'hi\n', 'zeit/neu.php': '<?php echo 1;\n' }, 'Erster Lauf');
 	await rows().first().getByTestId('deploy-plans-open').click();
@@ -940,4 +950,37 @@ test('real SFTP server that refuses to set the modification time (chtimes): test
 	const third = await planUpload(target, { 'index.php': 'hi\n', 'zeit/neu.php': '<?php echo 3;\n' }, 'Dritter Lauf');
 	await plans().getByTestId('deploy-plans-reload').click();
 	await expect(planCard(third).getByTestId('deploy-plan-blocker')).toContainText('zeit/neu.php');
+});
+
+test('real SFTP server that refuses to delete: test and run say „Löschen“, not „Dateien anlegen“ (abnahme f-6b118920)', async () => {
+	test.skip(!SFTP_PORT, 'needs scripts/deploy-pwa-e2e.sh (real SFTP container, DEPLOY_ALLOW_PRIVATE_HOSTS=1)');
+	test.setTimeout(240_000);
+	await page.setViewportSize({ width: 1280, height: 860 });
+	const target = await realTarget('Ohne Löschen', 'Ohne Löschen Test', 'keinloeschen', 'keinloeschen-Geheim-6e14');
+	await rows().first().getByTestId('deploy-test').click();
+	const result = dialog().getByTestId('deploy-test-result');
+	// Runde 2: the probe file was written, only removing it failed.
+	await expect(result).toContainText('Beim Löschen: Löschen ist nicht erlaubt.', { timeout: 60_000 });
+	await expect(result).not.toContainText('anlegen ist nicht erlaubt');
+	await expect(result).toContainText('.todolino-schreibtest-');
+	await expect(dialog().getByTestId('deploy-test-rights')).toHaveText('Lesen: geht · Schreiben: geht · Löschen: geht nicht');
+	if (SHOTS) await shotBoth('loeschen-verweigert-verbindungstest', result);
+
+	// A run that deletes a file the server keeps: the history names the refused delete.
+	const made = await page.request.post(`/v1/deploy-targets/${target}/plans`, { ...json, data: {
+		files: manifestOf({ [`neu-${Date.now()}.php`]: 'neu\n' }), deletes: ['designer.html'], note: 'Löschen', ref: 'main@abc1234' } });
+	expect(made.ok(), await made.text()).toBeTruthy();
+	const plan = ((await made.json()) as { plan: { id: string } }).plan;
+	expect((await page.request.post(`/v1/deploy-plans/${plan.id}/request`, { ...json, data: {} })).ok()).toBeTruthy();
+	await rows().first().getByTestId('deploy-plans-open').click();
+	await expect(planCard(plan.id).getByTestId('deploy-plan-state')).toHaveText('wartet auf Freigabe', { timeout: 30_000 });
+	await reviewPlan(plan.id);
+	await confirmPlan().click();
+	await expect(planCard(plan.id).getByTestId('deploy-plan-state')).toHaveText('fehlgeschlagen', { timeout: 60_000 });
+	await expect(planCard(plan.id)).toContainText('Beim Löschen: Löschen ist nicht erlaubt.');
+	await expect(planCard(plan.id)).toContainText('„designer.html“ liegt weiter auf dem Server.');
+	await expect(planCard(plan.id)).toContainText('1 Datei wurde trotzdem geändert.');
+	await expect(planCard(plan.id)).not.toContainText('Verbindungstest');
+	expect(serverFile('keinloeschen', 'designer.html')).toBe('<p>vom Designer</p>\n');
+	if (SHOTS) await shotPlans('loeschen-verweigert-lauf', 'Ohne Löschen', plan.id);
 });

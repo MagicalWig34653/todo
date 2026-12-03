@@ -47,16 +47,14 @@ test('a change in browser A appears in browser B without reload', async ({ brows
 	await expect(b.getByTestId('task-item').filter({ hasText: 'Zweite Aufgabe' })).toBeVisible({ timeout: 6_000 });
 	console.log(`task propagated in ${Date.now() - t0} ms`);
 
-	// Comment in A on an open task -> visible in B's open detail (comments have no sync feed, only the live hint).
-	const taskB = b.getByTestId('task-item').filter({ hasText: 'Erste Aufgabe' });
-	await taskB.getByRole('button', { name: 'Details' }).click();
-	const taskA = a.getByTestId('task-item').filter({ hasText: 'Erste Aufgabe' });
-	await taskA.getByRole('button', { name: 'Details' }).click();
-	const detailA = taskA.getByTestId('task-detail');
-	await detailA.getByLabel('Kommentar schreiben').fill('Hallo aus A');
-	await detailA.getByRole('button', { name: 'Kommentieren' }).click();
-	await expect(detailA.getByTestId('comment')).toContainText('Hallo aus A');
-	await expect(taskB.getByTestId('task-detail').getByTestId('comment')).toContainText('Hallo aus A', { timeout: 6_000 });
+	// Comment in A on an open card -> visible in B's open card window (comments have no sync feed, only the live hint).
+	const chat = (p: Page) => p.getByTestId('card-dialog').locator('[data-testid="card-conversation"][data-thread="task"]');
+	await b.getByTestId('task-item').filter({ hasText: 'Erste Aufgabe' }).getByTestId('task-title').click();
+	await a.getByTestId('task-item').filter({ hasText: 'Erste Aufgabe' }).getByTestId('task-title').click();
+	await chat(a).getByLabel('Kommentar schreiben').fill('Hallo aus A');
+	await chat(a).getByLabel('Kommentar schreiben').press('Control+Enter');
+	await expect(chat(a).getByTestId('comment')).toContainText('Hallo aus A');
+	await expect(chat(b).getByTestId('comment')).toContainText('Hallo aus A', { timeout: 6_000 });
 
 	// Never reloaded, and B used the long poll instead of timers.
 	expect(await b.evaluate(() => (window as unknown as { __noReload?: boolean }).__noReload)).toBe(true);

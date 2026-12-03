@@ -1,12 +1,12 @@
 openapi: 3.1.0
 info:
   title: Todolino – Planungserweiterung
-  version: 1.3.0
+  version: 1.4.0
   description: 'Erweiterung des bestehenden Vertrags. ISO-8601-Zeitpunkte; Priorität 0 (keine) bis 3 (hoch). PUT
     ersetzt alle Planungsdaten. Wiederholungen benötigen dueAt oder plannedAt und erzeugen höchstens eine Folgeinstanz
     je Ursprungsaufgabe, auch nach Wiederöffnung. Datum und Erinnerungen werden je Kalenderintervall verschoben;
     until ist inklusive. Keine Pushzustellung. Beim Projektwechsel werden Abhängigkeiten und Meilensteinzuordnungen
-    entfernt. Alle Ansichten prüfen ProjectAccess. Details: Sources/TodoKit/PlanningExt/ADR.md. Ab 1.1.0 (ADR 0033): plannedAt ist der geplante Start (Anzeigename Geplanter Start), dazu plannedMinutes (5 bis 1440) und plannedAllDay; PATCH /v1/tasks/{id}/schedule ist der einzige Teilschreibweg für Kalender-Drag&Drop, GET /v1/planning/schedule liefert das Kalenderfenster. PUT übernimmt plannedMinutes/plannedAllDay nur, wenn der Schlüssel im Body steht (fehlt er, bleibt der Wert; null löscht). Ab 1.2.0 (ADR 0033 Stufe C): autoStart/autoStartedAt in Planungsantworten und ScheduleEntry mit echten Werten; PUT /v1/tasks/{id}/auto-start (nur Sitzung, Projekteigentümer) und GET/PUT /v1/settings/auto-start (Kontoschalter, Standard aus). Änderungen an Titel, Beschreibung, Projekt oder plannedAt löschen autoStart (Aktivität agent.auto_start_revoked), plannedMinutes nur bei Änderung durch jemand anderen als den Eigentümer in Person. Ab 1.3.0 (Karte 21CF716D, rein additiv): RecurrenceRule trägt optional weekdays (ISO-Wochentage 1 Montag bis 7 Sonntag, nur mit weekly, eindeutig, nicht leer), basis (due = Standard, Zählung ab Fälligkeit; completion = ab dem Kalendertag der Erledigung in timeZone, die Uhrzeit der bisherigen Fälligkeit/Planung bleibt) und monthDay (1 bis 31, nur mit monthly; kurze Monate nehmen ihren letzten Tag, der Stichtag driftet nicht). Fehlende Felder werden nicht ausgegeben (nil nicht kodiert): Regeln ohne die neuen Felder und ihre Folgeinstanzen sind byte-gleich zu 1.2.0. Ungültige Kombinationen und Werte: 400 invalid_recurrence. Nächstes Vorkommen mit weekdays: vom Basis-Kalendertag (Woche Montag bis Sonntag) der nächste größere gewählte Wochentag derselben Woche, sonst der kleinste gewählte Wochentag der Woche +interval. Erinnerungen der Folgeinstanz: hat die Regel mindestens eines der neuen Felder, verschieben sie sich um dieselbe Zeitdifferenz wie Fälligkeit (sonst Planung); sonst wie bisher je Erinnerung um ein Intervall. Es ist keine Migration nötig, die Regel liegt in einer JSON-Spalte. Ältere Clients (Apple vor Folgekarte A18F3FF7) kennen die Felder nicht und verlieren sie, wenn sie eine Regel vollständig neu schreiben.'
+    entfernt. Alle Ansichten prüfen ProjectAccess. Details: Sources/TodoKit/PlanningExt/ADR.md. Ab 1.1.0 (ADR 0033): plannedAt ist der geplante Start (Anzeigename Geplanter Start), dazu plannedMinutes (5 bis 1440) und plannedAllDay; PATCH /v1/tasks/{id}/schedule ist der einzige Teilschreibweg für Kalender-Drag&Drop, GET /v1/planning/schedule liefert das Kalenderfenster. PUT übernimmt plannedMinutes/plannedAllDay nur, wenn der Schlüssel im Body steht (fehlt er, bleibt der Wert; null löscht). Ab 1.2.0 (ADR 0033 Stufe C): autoStart/autoStartedAt in Planungsantworten und ScheduleEntry mit echten Werten; PUT /v1/tasks/{id}/auto-start (nur Sitzung, Projekteigentümer) und GET/PUT /v1/settings/auto-start (Kontoschalter, Standard aus). Änderungen an Titel, Beschreibung, Projekt oder plannedAt löschen autoStart (Aktivität agent.auto_start_revoked), plannedMinutes nur bei Änderung durch jemand anderen als den Eigentümer in Person. Ab 1.3.0 (Karte 21CF716D, rein additiv): RecurrenceRule trägt optional weekdays (ISO-Wochentage 1 Montag bis 7 Sonntag, nur mit weekly, eindeutig, nicht leer), basis (due = Standard, Zählung ab Fälligkeit; completion = ab dem Kalendertag der Erledigung in timeZone, die Uhrzeit der bisherigen Fälligkeit/Planung bleibt) und monthDay (1 bis 31, nur mit monthly; kurze Monate nehmen ihren letzten Tag, der Stichtag driftet nicht). Fehlende Felder werden nicht ausgegeben (nil nicht kodiert): Regeln ohne die neuen Felder und ihre Folgeinstanzen sind byte-gleich zu 1.2.0. Ungültige Kombinationen und Werte: 400 invalid_recurrence. Nächstes Vorkommen mit weekdays: vom Basis-Kalendertag (Woche Montag bis Sonntag) der nächste größere gewählte Wochentag derselben Woche, sonst der kleinste gewählte Wochentag der Woche +interval. Erinnerungen der Folgeinstanz: hat die Regel mindestens eines der neuen Felder, verschieben sie sich um dieselbe Zeitdifferenz wie Fälligkeit (sonst Planung); sonst wie bisher je Erinnerung um ein Intervall. Es ist keine Migration nötig, die Regel liegt in einer JSON-Spalte. Ältere Clients (Apple vor Folgekarte A18F3FF7) kennen die Felder nicht und verlieren sie, wenn sie eine Regel vollständig neu schreiben. Ab 1.4.0 (UX-Umbau Schritt 7, rein additiv, Migration AddStartOnToTaskPlanning): optionales Kalenderdatum startOn (YYYY-MM-DD) als Balkenbeginn der Zeitleiste; plannedAt behält seine Bedeutung (Kalender, automatischer Start) und wird von startOn nie berührt. PUT, PATCH /v1/tasks/{id}/schedule und MCP update_task_planning übernehmen startOn nur, wenn der Schlüssel gesendet wird (null löscht, ungültig 400 invalid_start_on). Wiederholungen verschieben startOn um dieselbe Zahl Kalendertage wie den Anker (Fälligkeit, sonst Planung) in der Zeitzone der Regel. Zeitzonenregel: ein Datum ohne Uhrzeit gehört zu keiner Zeitzone; zum Vergleich mit Zeitpunkten wird der Zeitpunkt auf seinen Kalendertag in timeZone des Aufrufs abgebildet (Standard UTC). Neu GET /v1/planning/timeline und PATCH /v1/planning/milestones/{id}. Sync (task.planning, Feed) trägt startOn noch nicht; ein task.planning-Schreiben lässt startOn unverändert.'
 security:
 - bearerAuth: []
 - sessionCookie: []
@@ -356,6 +356,23 @@ paths:
       schema:
         type: string
         format: uuid
+    patch:
+      summary: Meilenstein ändern (Titel, Datum), ab 1.4.0
+      description: Nur gesendete Schlüssel ändern sich; dueAt null löscht das Datum. Rolle edit im Meilensteinprojekt. Ohne Schlüssel 400 invalid_milestone_patch, leerer oder zu langer Titel 400 invalid_title.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MilestonePatch'}
+      responses:
+        '200':
+          description: Geänderter Meilenstein
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Milestone'}
+        '400': {description: invalid_milestone_patch oder invalid_title}
+        '401': {description: Sitzung erforderlich}
+        '404': {description: Fehlender, fremder oder nur lesbarer Meilenstein}
     delete:
       summary: Meilenstein löschen
       responses:
@@ -579,6 +596,40 @@ paths:
         '400': {description: invalid_window, window_too_large oder ungültige Parameter}
         '401': {description: Sitzung erforderlich}
         '404': {description: Fehlendes oder fremdes Projekt}
+  /v1/planning/timeline:
+    get:
+      summary: Zeitleiste, Zeilen mit Beginn, Fällig, Fortschritt, Meilensteinen, Kanten und Konflikten (ab 1.4.0)
+      description: >-
+        Auswahl: projectID (mit Unterprojekten) oder groupID (eigene Projektgruppe, genau ihre Mitgliedsprojekte) oder keins (alle
+        lesbaren Projekte); beide zusammen 400 invalid_scope. Fremde Projekte und Gruppen 404. Rolle read, ProjectAccess wie alle
+        Planungsansichten. Balkenbeginn start = startOn, sonst Kalendertag von plannedAt; Balkenende end = Kalendertag von dueAt,
+        sonst Tag des Endes von plannedAt+plannedMinutes (Standard 30). Nur Fälligkeit = Punkt (ohne start), nur Beginn = offener
+        Balken (ohne end). Zeile, wenn [start, end] das Fenster [from, to) berührt; Karten ohne beides zählen in unscheduledCount
+        (nur offene). Tage werden in timeZone gebildet (IANA, Standard UTC). Fenster höchstens 400 Tage (sonst 400
+        window_too_large), to nach from (400 invalid_window), nur Kalenderdaten. Sortierung Balkenanfang, dann id; seitenweise mit
+        limit (1 bis 500, Standard 200) und cursor (nextCursor der Vorseite). Kanten nur für Karten der Seite, unsichtbare
+        Vorgänger erscheinen nie (blockieren aber, blocked). Konflikte serverseitig, nie verhindernd: after_due (start nach dem
+        Fälligkeitstag, lateDays Tage), prerequisite_open (sichtbarer Vorgänger offen), prerequisite_later (offener Vorgänger endet am
+        oder nach dem Beginn; Ende → Start ohne Puffer, lateDays = Vorgängerende − Beginn + 1). Meilensteine der gewählten Projekte
+        (frühestes Datum zuerst) mit sichtbaren Karten der Auswahl; milestoneIDs je Zeile in derselben Reihenfolge.
+      parameters:
+      - {name: from, in: query, required: true, schema: {type: string, format: date}}
+      - {name: to, in: query, required: true, schema: {type: string, format: date}, description: exklusiv}
+      - {name: timeZone, in: query, required: false, schema: {type: string, default: UTC}, description: IANA-Zeitzone für Kalendertage}
+      - {name: projectID, in: query, required: false, schema: {type: string, format: uuid}}
+      - {name: groupID, in: query, required: false, schema: {type: string, format: uuid}}
+      - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 500, default: 200}}
+      - {name: cursor, in: query, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: Zeitleistenseite
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TimelineResponse'}
+        '400': {description: invalid_window, window_too_large, invalid_time_zone, invalid_scope, invalid_limit oder invalid_cursor}
+        '401': {description: Sitzung erforderlich}
+        '404': {description: Fehlendes oder fremdes Projekt bzw. fremde Gruppe}
+        '429': {description: rate_limited (120 je Minute)}
   /v1/planning/unscheduled:
     get:
       summary: Ungeplante Karten für die Kalender-Seitenleiste (nicht erledigt, ohne plannedAt)
@@ -719,6 +770,12 @@ components:
           type: boolean
           default: false
           description: Ganztägig, ohne Uhrzeit. Additiv ab 1.1.0; Antworten enthalten das Feld immer.
+        startOn:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: Kalenderdatum YYYY-MM-DD ohne Zeitzone (Balkenbeginn der Zeitleiste), ab 1.4.0. PUT übernimmt es nur, wenn der Schlüssel gesendet wird (fehlt er, bleibt der Wert; null löscht). Antworten lassen es weg, wenn nicht gesetzt. Unabhängig von plannedAt.
         priority:
           type: integer
           minimum: 0
@@ -744,6 +801,7 @@ components:
         plannedAt: {type: [string, 'null'], format: date-time}
         plannedMinutes: {type: [integer, 'null'], minimum: 5, maximum: 1440}
         plannedAllDay: {type: boolean}
+        startOn: {type: [string, 'null'], format: date, description: 'Ab 1.4.0; berührt plannedAt und autoStart nicht'}
       required: [version]
     ScheduleEntry:
       type: object
@@ -780,6 +838,78 @@ components:
           type: array
           items: {$ref: '#/components/schemas/ScheduleEntry'}
       required: [from, to, truncated, items]
+    TimelineConflict:
+      type: object
+      properties:
+        kind: {type: string, enum: [after_due, prerequisite_open, prerequisite_later]}
+        lateDays: {type: integer, minimum: 1, description: Bei after_due und prerequisite_later, ganze Kalendertage}
+        prerequisiteID: {type: string, format: uuid, description: Bei prerequisite_open und prerequisite_later}
+      required: [kind]
+    TimelineRow:
+      type: object
+      properties:
+        taskID: {type: string, format: uuid}
+        projectID: {type: string, format: uuid}
+        title: {type: string}
+        status: {type: string, enum: [open, in_progress, in_review, done]}
+        version: {type: integer}
+        startOn: {type: string, format: date}
+        plannedAt: {type: string, format: date-time}
+        plannedMinutes: {type: integer}
+        plannedAllDay: {type: boolean}
+        dueAt: {type: string, format: date-time}
+        start: {type: string, format: date, description: Effektiver Balkenbeginn; fehlt bei nur Fälligkeit}
+        end: {type: string, format: date, description: Effektives Balkenende; fehlt bei nur Beginn}
+        progress:
+          type: object
+          description: Wie im Kartenkontext; source none = keine Angabe (kein Anteil zeichnen)
+          properties:
+            percent: {type: integer, minimum: 0, maximum: 100}
+            source: {type: string, enum: [status, subtasks, criteria, agent, none]}
+            subtasksDone: {type: integer}
+            subtasksTotal: {type: integer}
+            criteriaDone: {type: integer}
+            criteriaTotal: {type: integer}
+          required: [percent, source]
+        milestoneIDs: {type: array, items: {type: string, format: uuid}}
+        blocked: {type: boolean}
+        canEdit: {type: boolean}
+        conflicts: {type: array, items: {$ref: '#/components/schemas/TimelineConflict'}}
+      required: [taskID, projectID, title, status, version, plannedAllDay, progress, milestoneIDs, blocked, canEdit, conflicts]
+    TimelineMilestone:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        projectID: {type: string, format: uuid}
+        title: {type: string}
+        dueAt: {type: string, format: date-time}
+        taskIDs: {type: array, items: {type: string, format: uuid}}
+      required: [id, projectID, title, taskIDs]
+    TimelineResponse:
+      type: object
+      properties:
+        from: {type: string, format: date}
+        to: {type: string, format: date}
+        timeZone: {type: string}
+        rows: {type: array, items: {$ref: '#/components/schemas/TimelineRow'}}
+        edges:
+          type: array
+          items:
+            type: object
+            properties:
+              taskID: {type: string, format: uuid}
+              prerequisiteID: {type: string, format: uuid}
+            required: [taskID, prerequisiteID]
+        milestones: {type: array, items: {$ref: '#/components/schemas/TimelineMilestone'}}
+        unscheduledCount: {type: integer}
+        nextCursor: {type: string}
+      required: [from, to, timeZone, rows, edges, milestones, unscheduledCount]
+    MilestonePatch:
+      type: object
+      description: Mindestens ein Schlüssel
+      properties:
+        title: {type: string, minLength: 1, maxLength: 200}
+        dueAt: {type: [string, 'null'], format: date-time}
     RecurrenceRule:
       type: object
       properties:

@@ -9,28 +9,34 @@ const question = (id: string, createdAt: string, state: Question['state']): Ques
 const review = (state: Review['state']): Review => ({ id: 'r', taskID: 't', state, requestedByType: 'Integration', summary: 'S', version: 1 });
 
 describe('card tabs', () => {
-	it('knows the six tabs in order, default first', () => {
-		expect(CARD_TABS).toEqual(['overview', 'activity', 'report', 'pipeline', 'changes', 'tests']);
-		expect(DATA_TABS).toEqual(['pipeline', 'changes', 'tests']);
+	it('knows the three tabs of UX step 2 in order, default first', () => {
+		expect(CARD_TABS).toEqual(['overview', 'history', 'tech']);
+		expect(DATA_TABS).toEqual(['tech']);
 	});
-	it('parses only known tab names', () => {
-		expect(parseCardTab('report')).toBe('report');
+	it('parses only known tab names and maps the six old names onto the three new tabs', () => {
+		expect(parseCardTab('history')).toBe('history');
+		expect(parseCardTab('tech')).toBe('tech');
+		expect(parseCardTab('activity')).toBe('history');
+		expect(parseCardTab('report')).toBe('history');
+		for (const old of ['pipeline', 'changes', 'tests']) expect(parseCardTab(old)).toBe('tech');
 		for (const bad of ['', 'Report', 'x', '../', null, undefined]) expect(parseCardTab(bad)).toBeNull();
 	});
 	it('moves with arrows (wrapping), Home and End; ignores other keys', () => {
-		expect(tabAfterKey('overview', 'ArrowRight')).toBe('activity');
-		expect(tabAfterKey('tests', 'ArrowRight')).toBe('overview');
-		expect(tabAfterKey('overview', 'ArrowLeft')).toBe('tests');
-		expect(tabAfterKey('report', 'Home')).toBe('overview');
-		expect(tabAfterKey('report', 'End')).toBe('tests');
-		expect(tabAfterKey('report', 'Enter')).toBeNull();
+		expect(tabAfterKey('overview', 'ArrowRight')).toBe('history');
+		expect(tabAfterKey('tech', 'ArrowRight')).toBe('overview');
+		expect(tabAfterKey('overview', 'ArrowLeft')).toBe('tech');
+		expect(tabAfterKey('history', 'Home')).toBe('overview');
+		expect(tabAfterKey('history', 'End')).toBe('tech');
+		expect(tabAfterKey('history', 'Enter')).toBeNull();
 	});
-	it('carries ?tab= next to ?card= in the route, default tab stays out of the URL', () => {
-		const r = parseRoute('/for-you', `?card=task:${ID}&tab=activity`);
+	it('carries ?tab= next to ?card= in the route, default tab stays out of the URL, old tab names are rewritten', () => {
+		const r = parseRoute('/for-you', `?card=task:${ID}&tab=history`);
 		expect(r.card).toEqual({ type: 'task', id: ID });
-		expect(r.cardTab).toBe('activity');
-		expect(buildPath(r)).toBe(`/for-you?card=task:${ID}&tab=activity`);
+		expect(r.cardTab).toBe('history');
+		expect(buildPath(r)).toBe(`/for-you?card=task:${ID}&tab=history`);
 		expect(buildPath({ ...r, cardTab: 'overview' })).toBe(`/for-you?card=task:${ID}`);
+		expect(buildPath(parseRoute('/for-you', `?card=task:${ID}&tab=report`))).toBe(`/for-you?card=task:${ID}&tab=history`);
+		expect(buildPath(parseRoute('/for-you', `?card=task:${ID}&tab=pipeline`))).toBe(`/for-you?card=task:${ID}&tab=tech`);
 		expect(parseRoute('/for-you', `?card=task:${ID}&tab=nonsense`).cardTab).toBeUndefined();
 		expect(parseRoute('/for-you', `?tab=report`).cardTab).toBeUndefined();
 	});

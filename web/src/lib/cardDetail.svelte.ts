@@ -10,6 +10,14 @@ class CardDetailState {
 	ref = $state<CardRef | null>(null);
 	/** `?card=` was present but invalid: the window shows a friendly message. */
 	invalid = $state(false);
+	/** A card menu outside the window chose "Verschieben nach …" or "Löschen": the window opens with that form. */
+	pendingAction = $state<{ id: string; action: 'move' | 'delete' } | null>(null);
+	/** Opens the card window of a task with the move form or the delete question. */
+	openWith(id: string, action: 'move' | 'delete'): void {
+		this.pendingAction = { id, action };
+		if (this.ref?.type === 'task' && this.ref.id === id) return;
+		this.open({ type: 'task', id });
+	}
 	/** Selected tab (`?tab=`, default overview). A tab change rewrites the URL without a new history entry. */
 	tab = $state<CardTab>(DEFAULT_TAB);
 	/** The cards of the list or column the window was opened from, in display order (for the up/down navigation). */
@@ -65,6 +73,19 @@ class CardDetailState {
 		this.ref = target;
 		const url = new URL(location.href);
 		url.searchParams.set('card', buildCardParam(target));
+		history.replaceState(history.state, '', url.pathname + url.search.replace(/%3A/gi, ':'));
+	}
+
+	/** Shows another card in the open window without a new history entry (question/review card → its task card). */
+	switchTo(ref: CardRef): void {
+		if (!this.ref) return this.open(ref);
+		if (sameCard(this.ref, ref)) return;
+		this.ref = ref;
+		this.siblings = [];
+		this.tab = DEFAULT_TAB;
+		const url = new URL(location.href);
+		url.searchParams.set('card', buildCardParam(ref));
+		url.searchParams.delete('tab');
 		history.replaceState(history.state, '', url.pathname + url.search.replace(/%3A/gi, ':'));
 	}
 

@@ -13,24 +13,28 @@ import { signedInPage } from './support/session';
 // route). Without it the page's GET /v1/seats is answered by a double inside the page (fetchMock), built from the same report.
 // "Stale" and "load error" are always simulated: the server sets `stale` itself after 15 minutes, which a test cannot wait for.
 const REAL = process.env.SEATS_REAL === '1';
-const SHOTS = resolve(dirname(fileURLToPath(import.meta.url)), '../../docs/screenshots/plaetze-uebersicht');
+const SHOTS = process.env.E2E_SEATS_SHOTS ?? resolve(dirname(fileURLToPath(import.meta.url)), '../../docs/screenshots/plaetze-uebersicht');
+const WALKTHROUGH = process.env.E2E_SEATS_WALKTHROUGH === '1';
 test.describe.configure({ mode: 'serial' });
 test.use({ serviceWorkers: 'block' });
 let page: Page;
-let project = { id: '', name: 'Kubus Relaunch' };
-let task = { id: '', title: 'Plätze Testkarte' };
+let project = { id: '', name: 'Newsletter' };
+let task = { id: '', title: 'Newsletter-Anmeldung prüfen' };
+const description = 'Anmeldeformular öffnen und Bestätigungsmail prüfen.';
 const problems: string[] = [];
 const json = { headers: { 'Content-Type': 'application/json' } };
 const MIN = 60_000;
+// Stay inside minute 47 even if the two timestamps are created on different milliseconds.
+const STALE_REPORT_AGE = 47 * MIN + MIN / 2;
 const at = (offsetMs: number) => new Date(Date.now() + offsetMs).toISOString();
 
 interface Report { header: Record<string, unknown>; seats: Record<string, unknown>[] }
 const report = (): Report => ({
-	header: { ampel: 'gelb', freeForBrain: 1.52, codexUsedPct: 34, codexAllowedPct: 50, nextReset: at(3 * 60 * MIN), note: 'Wochenziel-Bremse: nur noch Kubus-Aufträge.' },
+	header: { ampel: 'gelb', freeForBrain: 1.52, codexUsedPct: 34, codexAllowedPct: 50, nextReset: at(3 * 60 * MIN), note: 'Wochenziel-Bremse: Vorrang für laufende Aufträge.' },
 	seats: [
 		{
-			id: 'claude-1', kind: 'claude', state: 'running', project: project.name, projectID: project.id, card: task.title, taskID: task.id, job: 'job-4711 Startseite',
-			since: at(-40 * MIN), deadline: at(26 * 60 * MIN), lastSign: at(-3 * MIN), tags: ['Kubus-Vorrang']
+			id: 'claude-1', kind: 'claude', state: 'running', project: project.name, projectID: project.id, card: task.title, taskID: task.id, job: 'Newsletter prüfen',
+			since: at(-40 * MIN), deadline: at(26 * 60 * MIN), lastSign: at(-3 * MIN), tags: ['Vorrang']
 		},
 		{ id: 'claude-2', kind: 'claude', state: 'free' },
 		{ id: 'claude-3', kind: 'claude', state: 'blocked', blockReason: 'Wochenziel', tags: ['pausiert'] },
@@ -39,17 +43,26 @@ const report = (): Report => ({
 	]
 });
 
+const cardID = () => task.id.slice(0, 8).toUpperCase();
+function reportWithoutCardProject(): Report {
+	const r = report();
+	r.seats[0] = { ...r.seats[0], projectID: undefined, card: cardID() };
+	r.seats[1] = { ...r.seats[1], state: 'running', project: project.name, projectID: project.id, taskID: task.id };
+	r.seats[3] = { ...r.seats[3], card: 'ABCD1234' };
+	return r;
+}
+
 /** What the page should see: with the real route a PUT first, otherwise a double that answers GET /v1/seats from the same report. */
 let lastPut = 0;
 async function publish(r: Report | null, over: { stale?: boolean; ageMs?: number } = {}) {
 	if (REAL) {
 		await setMocks(page, []);
 		if (r) {
-			// The server accepts one report per 5 s and account.
+			// Wait from the previous response so the server always has a full 5 s between reports.
 			await page.waitForTimeout(Math.max(0, lastPut + 5_200 - Date.now()));
-			lastPut = Date.now();
 			const res = await page.request.put('/v1/seats', { ...json, data: r });
 			expect(res.status(), await res.text()).toBe(200);
+			lastPut = Date.now();
 		}
 		return;
 	}
@@ -92,7 +105,7 @@ test.beforeAll(async ({ browser }) => {
 	const made = await page.request.post('/v1/projects', { ...json, data: { name: project.name } });
 	expect(made.ok()).toBeTruthy();
 	project = { ...project, ...((await made.json()) as { id: string }) };
-	const card = await page.request.post('/v1/tasks', { ...json, data: { projectID: project.id, title: task.title } });
+	const card = await page.request.post('/v1/tasks', { ...json, data: { projectID: project.id, title: task.title, description } });
 	expect(card.ok()).toBeTruthy();
 	task = { ...task, ...((await card.json()) as { id: string }) };
 });
@@ -153,11 +166,11 @@ test('header, groups and tiles show what the Brain reported', async () => {
 	await expect(busy.getByTestId('seat-state')).toHaveText('Belegt');
 	await expect(busy.getByTestId('seat-project')).toContainText(project.name);
 	await expect(busy.getByTestId('seat-card')).toContainText(task.title);
-	await expect(busy.getByTestId('seat-job')).toContainText('job-4711 Startseite');
+	await expect(busy.getByTestId('seat-job')).toContainText('Newsletter prüfen');
 	await expect(busy.getByTestId('seat-since')).toHaveText(/^seit (39|40|41) Min\.$/);
 	await expect(busy.getByTestId('seat-last-sign')).toHaveText(/^Lebenszeichen vor [234] Min\.$/);
 	await expect(busy.getByTestId('seat-deadline')).toHaveText(/^\s*Frist \d\d\.\d\d\., \d\d:\d\d\s*$/);
-	await expect(busy.getByTestId('seat-tag')).toHaveText('Kubus-Vorrang');
+	await expect(busy.getByTestId('seat-tag')).toHaveText('Vorrang');
 
 	await expect(tile('claude-2')).toHaveAttribute('data-state', 'free');
 	await expect(tile('claude-2').getByTestId('seat-state')).toHaveText('Frei');
@@ -166,8 +179,9 @@ test('header, groups and tiles show what the Brain reported', async () => {
 	await expect(tile('claude-3').getByTestId('seat-state')).toHaveText('Gesperrt');
 	await expect(tile('claude-3').getByTestId('seat-reason')).toHaveText('Grund: Wochenziel');
 	await expect(tile('codex-1').getByTestId('seat-project')).toContainText('Interne Werkzeuge');
-	// Without card and project ID the card title is plain text, not a button.
-	await expect(tile('codex-1').getByTestId('seat-card')).toContainText('Lint-Regeln prüfen');
+	// A reported title without a task ID is shown with its link status.
+	await expect(tile('codex-1').getByTestId('seat-card')).toContainText('Gemeldete Karte: Lint-Regeln prüfen');
+	await expect(tile('codex-1').getByTestId('seat-card')).toContainText('Die Meldung enthält keinen Link zur Karte.');
 	await expect(tile('codex-1').getByRole('button')).toHaveCount(0);
 	await expect(tile('sofort')).toHaveAttribute('data-kind', 'instant');
 });
@@ -176,6 +190,7 @@ test('a seat with card and project opens its card', async () => {
 	await publish(report());
 	await page.goto('/seats');
 	const open = tile('claude-1').getByRole('button', { name: `Karte öffnen: ${task.title}` });
+	await expect(open).toHaveText(`Karte öffnen: ${task.title}`);
 	await open.focus();
 	await page.keyboard.press('Enter');
 	await expect(page.getByTestId('card-dialog')).toBeVisible();
@@ -184,8 +199,29 @@ test('a seat with card and project opens its card', async () => {
 	await expect(page.getByTestId('card-dialog')).toHaveCount(0);
 });
 
+test('a seat opens its card by task ID without a project ID and omits the action without a card', async () => {
+	await publish(reportWithoutCardProject());
+	await page.goto('/seats');
+	await expect(tile('claude-2').getByTestId('seat-project')).toContainText(project.name);
+	await expect(tile('claude-2').getByTestId('seat-card')).toHaveCount(0);
+	await expect(tile('claude-2').getByRole('link').or(tile('claude-2').getByRole('button'))).toHaveCount(0);
+
+	const open = tile('claude-1').getByRole('button', { name: `Karte öffnen: ${cardID()}` });
+	await expect(open).toBeVisible();
+	await expect(open).toHaveText(`Karte öffnen: ${cardID()}`);
+	const action = (await open.boundingBox())!;
+	const row = (await tile('claude-1').getByTestId('seat-card').boundingBox())!;
+	expect(action.width, 'blank space beside the action stays outside its hit target').toBeLessThan(row.width);
+	await open.click();
+	const dialog = page.getByTestId('card-dialog');
+	await expect(dialog).toHaveAttribute('aria-label', task.title);
+	// UX step 2: the card window is the task window; its project link leads into the project.
+	await dialog.getByTestId('side-project-link').click();
+	await expect(page).toHaveURL(new RegExp(`/project/${project.id}(/list|/overview)?$`));
+});
+
 test('a stale snapshot says when the Brain last reported', async () => {
-	await simulate({ json: { serverTime: at(0), snapshot: { updatedAt: at(-47 * MIN), stale: true, ...report() } } });
+	await simulate({ json: { serverTime: at(0), snapshot: { updatedAt: at(-STALE_REPORT_AGE), stale: true, ...report() } } });
 	await page.goto('/seats');
 	const note = page.getByTestId('seats-stale');
 	await expect(note).toContainText('Letzte Meldung vor 47 Min.');
@@ -194,10 +230,13 @@ test('a stale snapshot says when the Brain last reported', async () => {
 });
 
 test('a failed load shows an error with retry, then the data', async () => {
+	// Publish before opening the page so live refresh cannot clear the error before the retry click.
+	if (REAL) await publish(report());
 	await simulate({ abort: true });
 	await page.goto('/seats');
 	await expect(page.getByTestId('seats-error')).toContainText('Die Plätze konnten nicht geladen werden.');
-	await publish(report());
+	if (REAL) await setMocks(page, []);
+	else await publish(report());
 	await page.getByTestId('seats-error').getByRole('button', { name: 'Erneut versuchen' }).click();
 	await expect(page.getByTestId('seat-tile')).toHaveCount(5);
 	await expect(page.getByTestId('seats-error')).toHaveCount(0);
@@ -208,11 +247,15 @@ for (const width of [320, 390, 1280]) {
 		test(`${width} px, ${mode}: the view fits the screen`, async () => {
 			// Tall enough for the whole view in one picture.
 			await page.setViewportSize({ width, height: width === 1280 ? 1250 : 2300 });
-			await publish(report());
+			await publish(reportWithoutCardProject());
 			await page.goto('/seats');
 			await expect(page.getByTestId('seat-tile')).toHaveCount(5);
 			await scheme(mode);
 			await expect(page.getByTestId('seat-tile')).toHaveCount(5);
+			const unlinked = tile('codex-1').getByTestId('seat-card');
+			await expect(unlinked).toContainText('Gemeldete Karte: ABCD1234');
+			await expect(unlinked).toContainText('Die Meldung enthält keinen Link zur Karte.');
+			await expect(unlinked.getByRole('link').or(unlinked.getByRole('button'))).toHaveCount(0);
 			await noOverflow(`${width} px ${mode}`);
 			// One column on a phone, two on a wide screen.
 			const a = (await tile('claude-1').boundingBox())!;
@@ -221,9 +264,12 @@ for (const width of [320, 390, 1280]) {
 			else expect(b.x, 'two columns').toBeGreaterThan(a.x + a.width / 2);
 			const name = `${width}-${mode === 'light' ? 'hell' : 'dunkel'}`;
 			if (test.info().project.name === 'chromium') await page.screenshot({ path: `${SHOTS}/uebersicht-${name}.png`, fullPage: false });
+			if (process.env.E2E_SEATS_SHOTS && width !== 320 && test.info().project.name === 'chromium') {
+				await tile('codex-1').screenshot({ path: `${SHOTS}/codex-${name}.png` });
+			}
 			// Stale and empty variant once per size in the light scheme.
 			if (mode === 'light') {
-				await simulate({ json: { serverTime: at(0), snapshot: { updatedAt: at(-47 * MIN), stale: true, ...report() } } });
+				await simulate({ json: { serverTime: at(0), snapshot: { updatedAt: at(-STALE_REPORT_AGE), stale: true, ...report() } } });
 				await page.reload();
 				await expect(page.getByTestId('seats-stale')).toBeVisible();
 				await noOverflow(`${width} px stale`);
@@ -233,6 +279,32 @@ for (const width of [320, 390, 1280]) {
 				await expect(page.getByTestId('seats-empty')).toBeVisible();
 				await noOverflow(`${width} empty`);
 				if (test.info().project.name === 'chromium') await page.screenshot({ path: `${SHOTS}/leer-${name}.png`, fullPage: false });
+			}
+			if (WALKTHROUGH && width !== 320 && test.info().project.name === 'chromium') {
+				await publish(reportWithoutCardProject());
+				await page.goto('/seats');
+				await page.setViewportSize({ width, height: 1100 });
+				const open = tile('claude-1').getByRole('button', { name: `Karte öffnen: ${cardID()}` });
+				await expect(open).toBeVisible();
+				await page.screenshot({ path: `${SHOTS}/aktion-${name}.png` });
+				await open.click();
+				const dialog = page.getByTestId('card-dialog');
+				await expect(dialog).toHaveAttribute('aria-label', task.title);
+				await expect(dialog.getByTestId('card-description')).toHaveText(description);
+				await expect(dialog.getByText('Keine Anhänge.', { exact: true })).toBeVisible();
+				await expect(dialog.getByText('Noch keine Nachrichten. Schreib die erste.', { exact: true })).toBeVisible();
+				if (width === 390) await page.screenshot({ path: `${SHOTS}/dialog-${name}.png` });
+				// UX step 2: the card window is the task window; its project link leads into the project.
+				const toProject = dialog.getByTestId('side-project-link');
+				await toProject.click({ trial: true });
+				const stage = width === 390 ? 'zur-aufgabe' : 'dialog';
+				await page.screenshot({ path: `${SHOTS}/${stage}-${name}.png` });
+				await toProject.click();
+				await expect(page).toHaveURL(new RegExp(`/project/${project.id}(/list|/overview)?$`));
+				await expect(page.getByTestId('task-heading')).toHaveText(project.name);
+				await expect(dialog).toHaveCount(0);
+				await expect(page.getByTestId('task-item').filter({ hasText: task.title })).toBeVisible();
+				await page.screenshot({ path: `${SHOTS}/projekt-${name}.png` });
 			}
 		});
 	}

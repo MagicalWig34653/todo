@@ -3,12 +3,13 @@
 	import { api } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
 	import {
-		blockerText, canApprove, compareChoice, deployErrorText, endpointLabel, isDecidable, isFirstUploadLock, isWritable, planSource, transferFailureText,
+		blockerText, canApprove, changedAnywayText, compareChoice, deployErrorText, endpointLabel, isDecidable, isFirstUploadLock, isOpenPlan, isWritable, planSource, transferFailureText,
 		type CompareFile, type DeployPartialUpload, type DeployCompareResult, type DeployGitHubInfo, type DeployPlan, type DeployTarget
 	} from '#lib/deploy.js';
 	import { branchPullable, fetchToBranch, type BranchOutcome } from '#lib/deployBranch.js';
 	import { buildPath } from '#lib/routing.js';
 	import DeployPlans from './DeployPlans.svelte';
+	import DeployFileStatus from './DeployFileStatus.svelte';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
@@ -120,16 +121,6 @@
 	}
 	function changes(n: number) { return t(n === 1 ? 'deploy.variant.changesOne' : 'deploy.variant.changesMany', { n }); }
 	const stateOf = (file: CompareFile) => file.held ? 'held' : file.uploadState ?? file.status;
-	const pillClass = (file: CompareFile) => ({
-		held: 'bg-muted text-muted-foreground',
-		same: 'bg-muted text-muted-foreground',
-		new: 'bg-success-soft text-success',
-		changed: 'bg-warning-soft text-warning',
-		unverified: 'bg-warning-soft text-warning',
-		conflict: 'bg-destructive/10 text-red-800 dark:text-red-300',
-		serverOnly: 'bg-ui-accent/10 text-ui-accent-ink',
-		older: 'bg-muted text-muted-foreground'
-	})[stateOf(file)];
 	const fmtSize = (size: number) => `${(size / 1024).toLocaleString('de-DE', { maximumFractionDigits: 2 })} KB`;
 	const fmtDate = (date: string) => new Date(date).toLocaleString('de-DE', {
 		day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'
@@ -231,6 +222,8 @@
 			if (load !== plansLoad) return;
 			plans = result.items;
 			plansStatus = 'ready';
+			// "Rückweg geplant" only while that way back is still open (abnahme f-6b118920, Befund 6).
+			if (plansMessage === t('deploy.plans.rollbackPlanned') && !plans.some((p) => p.kind === 'rollback' && isOpenPlan(p))) plansMessage = '';
 		} catch {
 			if (load === plansLoad) plansStatus = 'failed';
 		}
@@ -386,7 +379,7 @@
 		{#if plan.stage === 'prod'}
 			<p class="text-sm font-semibold [overflow-wrap:anywhere]">{t('deploy.plans.confirmText', { name: target.name, endpoint: endpointLabel(target) })}</p>
 		{/if}
-		{#if plan.requestedBy ?? plan.createdBy}
+		{#if !approval.own && (plan.requestedBy ?? plan.createdBy)}
 			<p class="text-muted-foreground text-sm">{t(plan.requestedBy ? 'deploy.plans.requestedBy' : 'deploy.plans.createdBy', { name: (plan.requestedBy ?? plan.createdBy)! })}</p>
 		{/if}
 		{#if origin}
@@ -495,7 +488,7 @@
 			<div class="bg-card flex flex-wrap items-center gap-3 rounded-xl border p-3" data-testid="deploy-compare-loading">
 				<div class="min-w-0 flex-1">
 					<p role="status" class="text-sm">{t(compareStep === 1 ? 'deploy.variant.progressSource' : 'deploy.variant.progressServer')}</p>
-					<progress class="comparison-progress w-full rounded-full" max="2" value={compareStep} aria-label={t('deploy.sync.comparing')}></progress>
+					<progress class="comparison-progress w-full rounded-full" max="2" value={compareStep - 1} aria-label={t('deploy.sync.comparing')}></progress>
 				</div>
 				<Button variant="outline" onclick={cancelComparison}>{t('common.cancel')}</Button>
 			</div>
@@ -533,7 +526,7 @@
 								{#if run.canRollback}<p>{t('deploy.variant.failureBackup')}</p>{/if}
 							{/if}
 							{#if run.written.length && run.failedStep !== 'health'}
-								<p>{t('deploy.variant.partial', { n: run.written.length })}</p>
+								<p>{changedAnywayText(run.written.length, true)}</p>
 							{/if}
 						</div>
 					{/if}
@@ -610,7 +603,7 @@
 					<div role="row" class={['files-grid grid items-center gap-x-2 gap-y-1 border-b px-3 py-2.5 last:border-b-0 sm:gap-x-4', opened === key(file) && 'bg-ui-accent/10']}
 						data-testid="deploy-sync-file" data-path={file.path} data-status={file.status}>
 						<div role="cell" class="file-local min-w-0">
-							<span class={['mr-1 inline-block rounded-full px-2 py-0.5 text-xs font-medium', pillClass(file)]}>{t(`deploy.variant.${state}`)}</span>
+							<DeployFileStatus status={state} />
 							{#if !file.held}
 								<button type="button" class={['text-left text-sm font-medium [overflow-wrap:anywhere] underline underline-offset-2', file.status === 'serverOnly' && 'sm:hidden']}
 									aria-label={`${pathLabel(file)} · ${t('deploy.variant.showDiff')}`} aria-expanded={opened === key(file)} data-testid="deploy-sync-open" onclick={() => (opened = opened === key(file) ? '' : key(file))}>

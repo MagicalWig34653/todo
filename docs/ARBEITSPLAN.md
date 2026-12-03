@@ -1,5 +1,15 @@
 # Arbeitsplan
 
+## Checkpoint 03.12.2026 – UX-Umbau Schritt 7: Zeitleiste, Daten (`7CF265B4`, f-131cbb00)
+
+- Stand: `start_on`, Timeline-Endpunkt, Meilenstein-PATCH, MCP-Feld, Verträge und Handbuch umgesetzt (Details STATUS 03.12.).
+- Nächster Schritt: Schritt 8 „Zeitleiste, lesen“ in der PWA auf `GET /v1/planning/timeline`; danach Sync-Feld `startOn` für Apple (Folgekarte).
+
+## Checkpoint 03.12.2026 – UX-Umbau Schritt 2 „Ein Kartenfenster“ (`5D791330`, f-a117e8e4)
+
+- Stand: Das Kartenfenster ersetzt das Aufgabenfenster. Es hat drei Reiter, schlanke Zeilen mit Menü „⋯“ und leitet alte Adressen weiter. Klickwege und Bilder liegen in `design/ux-konzept/schritt-2/`, Details in STATUS 03.12. Kein Deploy.
+- Nächster Schritt: Lino probiert es auf dem Handy aus (Review an der Karte). Schritt 3 „Navigation“ gibt es nur auf Auftrag.
+
 ## Checkpoint 03.12.2026: Konzept Berechtigungen und Sichtbarkeit (`C10D41E1`, f-6f70df6f)
 
 - Stand: Konzept als PDF mit Bildern unter `design/berechtigungskonzept/` (siehe STATUS 03.12.). Nichts umgebaut. Teil-Review Plätze `0868A127` auf `EF38C247` angenommen, Gesamt-Review auf `C10D41E1`.
@@ -13,6 +23,45 @@
 - Entscheidungen in die lange Fassung übernommen (3.12., Commit `636ff45`): Tabelle in `teile/00-kurzfassung.html` mit Spalte „Entschieden“, Blöcke in `teile/30-plaetze.html` (P2), `teile/40-bestandsaufnahme.html` (G2) und `teile/60-faelle.html` (neun Blöcke) tragen „Entschieden 3.12. (wie empfohlen)“, Kapitel 7 sagt, dass keine Karte mehr auf eine Entscheidung wartet. Geprüft: `zaehle.py` unverändert (189 Fundstellen, 69 Zeilen), PDF 88 Seiten, Markierung auf S. 1–2, 42, 66–69. An der Karte: `berechtigungskonzept-636ff45.pdf` (Anhang `C1BBD04A`). **Offen bei Lino:** zwei Löschungen bestätigen, altes PDF `3419f28` (Anfrage `89C2CB1A`) und erste Kurzfassung `87BBED55` (Anfrage `4147BDB2`). Die Kurzfassung `kapitel-lino.pdf` ist bewusst unverändert: Sie ist die angenommene Fassung und zeigt die Fragen so, wie Lino sie beantwortet hat. **Nächster Schritt:** nichts am Konzept; Umsetzungskarten nach Kapitel 7 legt das Brain mit eigenem Auftrag an.
 - Nächster Schritt: `EF38C247` bauen (P1–P3 am 3.12. entschieden; den Bauauftrag vergibt das Brain) (Folge-ADR 0049, `contracts/seats.yaml` additiv, Testliste in Abschnitt 3.7). Alle Entscheidungen sind gefallen; die Reihenfolge der weiteren Karten steht in Kapitel 7 (Karte 2 „Klartext statt Forbidden“, Karte 3 „Sonderregeln öffnen, Papierkorb“ mit G1 und G2).
 - Umsetzungskarten nach Kapitel 7 (3.12. abends, f-d46211c8): Texte für alle dreizehn Karten mit Ziel, Vorgaben, Erledigt-wenn und Abhängigkeiten stehen in `design/berechtigungskonzept/umsetzungskarten.md`. **Am Board ist noch nichts angelegt**, weil die Todolino-Verbindung der Sitzung nicht angemeldet war. Offen: elf neue Karten anlegen (2 bis 10, 12, 13), `EF38C247`, `F96206D5`, `5364575A` und `5DE65616` verknüpfen, vorher `search_tasks` gegen Dubletten, danach die Übersicht als Fortschritt an `C10D41E1`.
+
+## Checkpoint 03.12.2026 (9): Konzept „Chat sichtbarer machen“ (`8085EBED`)
+
+- Stand: UX-Konzept §10 mit Mockups und Kurzfassung (PDF) auf `main`, nichts gebaut; Details in STATUS 03.12. (9).
+- Nächster Schritt: Das Brain trägt Fragen, Review und Anhänge aus `design/ux-konzept/chat/kartentexte.md` und `inventar.md` an die Karte; nach Linos Antworten Schritt 10a (Reiter „Chat“) schneiden.
+
+**Runde 2 (Commit `3c102dc2`):** Befunde der Abnahme eingearbeitet (Tabelle „Befunde der Abnahme“ in
+`design/ux-konzept/chat/kartentexte.md`). Stand: 84 Bilder, PDF 10 Seiten, Tests 6 von 6 grün. Nichts gebaut. Wartet auf: Brain
+stellt die acht Fragen und das Review an Karte `8085EBED`, Lino antwortet. Danach Schritt 10a laut `design/ux-konzept/konzept.md` §7.
+
+## Checkpoint 03.12.2026 (7): Brain verwaltet Verbindungen (`5DE65616`)
+
+- Stand: `revoke_connection`, `request_connection` mit Bestätigung `connect_service` und Gerätecode, PWA „Wartet auf deine Bestätigung“ und „Doppelt“; Details in STATUS 03.12. (7). Kein Deploy.
+- Nächster Schritt: Review durch Lino; danach Wächter-/Einrichtungsskripte auf `request_connection` umstellen (Gerätecode abholen statt Browser-Anmeldung) und die offenen Punkte aus STATUS (7).
+
+## Checkpoint 03.12.2026 (6): Seitenleiste markiert offene Fragen und Reviews (`24F7DABC`)
+
+- Stand: `summary.concerningByProject` (command-center.yaml 1.14.0) und Abzeichen in der PWA-Seitenleiste, blockierend rot mit Symbol; Details und Prüfungen in STATUS 03.12. (4). Kein Deploy.
+- Nächster Schritt: Abnahme; native App als Folgekarte (dasselbe Feld nutzen); Server-Deploy bei Lino.
+
+## Checkpoint 03.12.2026 (5): Was ist neu in update.sh (`1A69D7DF`, f-b9ec0d6d)
+
+- Stand: Änderungsliste im Image-Label, Anzeige vor der Bestätigung, Fallback ohne Liste; Details in STATUS 03.12. (5). Kein Deploy.
+- Nächster Schritt: nach dem Merge `update.sh --dry-run --tag sha-<neu>` gegen GHCR als Echtprobe; Server-Update bei Lino.
+
+## Checkpoint 03.12.2026 – Drei Korrekturen am Deploy-Reiter
+
+- Stand: Wiederherstellen-Text, Dateizeilen im Verlauf und Fortschrittsanzeige implementiert. Die roten und grünen Browserläufe sind belegt. Die Bilder hängen an den drei Karten. Lokale Swift- und Web-Prüfungen sowie die unabhängige Nachabnahme sind grün. Details und Vertrag unter STATUS und ADR 0048.
+- Nächster Schritt: Nach der Integration GitHub-CI und Browser-E2E auf main prüfen. Server-Deploy bei Lino.
+
+## Checkpoint 03.12.2026 (3): Nachforderung f-6b118920, Runde 2 (`E3A96243`)
+
+- Stand: Löschen als eigener Schritt (Test `delete`, Lauf `failedPath`), Sperrcodes je Grund plus `deploy_target_unresolvable`, Host in der Sperrmeldung, Befunde 5 und 6, Bilder mit „Hier prüfen“-Zeilen; Details in STATUS 03.12. (3). Kein Deploy.
+- Nächster Schritt: erneute Abnahme durch das Brain; Server-Deploy bei Lino.
+
+## Checkpoint 03.12.2026 (2): Nachforderung f-6b118920 (`E3A96243`)
+
+- Stand: Löschcode `deploy_delete_denied`, Betriebsschalter `DEPLOY_ALLOW_OWN_SERVER` mit eigenem Code `deploy_target_own_server`, Bilder 390/1280 hell/dunkel; Details und Testnachweise in STATUS 03.12. (2). Kein Deploy.
+- Nächster Schritt: erneute Abnahme; Lino entscheidet, ob die eigene Serveradresse ab Werk gesperrt bleibt; Server-Deploy bei Lino.
 
 ## Checkpoint 03.12.2026: Deploy-Sperren und chtimes (`E3A96243`, f-6b118920)
 

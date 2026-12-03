@@ -121,7 +121,7 @@ const retry = (name: string, on: Page = page) => step(name, on).getByRole('butto
 async function open(c: Card, on: Page = page) {
 	await on.goto(`/for-you?card=task:${c.task}&tab=pipeline`);
 	await expect(dialog(on)).toBeVisible();
-	await expect(panel(on).getByTestId('pipeline-step').first().or(panel(on).getByTestId('tab-empty'))).toBeVisible();
+	await expect(panel(on).getByTestId('pipeline-step').first().or(panel(on).getByTestId('tab-empty')).or(panel(on).getByTestId('live-empty')).first()).toBeVisible();
 }
 /** Bodies of the execution requests the browser sends while `action` runs. */
 async function sent(suffix: string, action: () => Promise<unknown>): Promise<unknown[]> {
@@ -241,7 +241,7 @@ test('a failed step blocks; "Wiederholen" says that it runs again, and the run f
 	await expect(dialog().getByTestId('card-tab-overview')).toHaveAttribute('aria-selected', 'true');
 	await expect(dialog().getByTestId('card-tab-overview')).toBeFocused();
 	await expect(dialog().getByTestId('card-decide')).toBeVisible();
-	await dialog().getByTestId('card-tab-activity').click();
+	await dialog().getByTestId('card-tab-history').click();
 	await expect(dialog().getByTestId('card-activity-all')).toContainText('Pipeline-Ausführung geändert');
 });
 

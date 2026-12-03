@@ -97,7 +97,7 @@ test('activity entries of the agent carry the symbol, entries of the person do n
 	// The timeline inside the card.
 	await page.goto(`/project/${ids.project}?card=task:${ids.own}`);
 	const dialog = page.getByTestId('card-dialog');
-	await dialog.getByRole('tab', { name: 'Aktivität' }).click();
+	await dialog.getByRole('tab', { name: 'Verlauf' }).click();
 	const timeline = dialog.getByTestId('card-activity-all');
 	const rows = timeline.getByTestId('activity');
 	await expect(rows).toHaveCount(2);

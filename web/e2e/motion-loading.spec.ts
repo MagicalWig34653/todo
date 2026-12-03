@@ -130,7 +130,7 @@ async function viewAs(p: Page, name: 'Liste' | 'Board') {
 	await p.keyboard.press('Escape');
 }
 
-/** Opens the shortcuts dialog, switches list → board, moves a card to another column and expands task details. */
+/** Opens the shortcuts dialog, switches list → board and moves a card to another column (rows no longer expand, UX step 2). */
 async function exercise(p: Page, mover: string) {
 	const seen: Record<string, number> = {};
 	await openProject(p);
@@ -145,11 +145,6 @@ async function exercise(p: Page, mover: string) {
 	await p.keyboard.press('Escape');
 
 	await clearMotions(p);
-	await p.getByRole('button', { name: 'Details', exact: true }).first().click();
-	await p.waitForTimeout(300);
-	seen.expand = await longest(p, 'expand-motion');
-
-	await clearMotions(p);
 	await viewAs(p, 'Board');
 	await expect(p.getByTestId('board')).toBeVisible();
 	await p.waitForTimeout(300);
@@ -158,7 +153,7 @@ async function exercise(p: Page, mover: string) {
 	await clearMotions(p);
 	const card = p.getByTestId('board-card').filter({ hasText: mover });
 	await card.hover();
-	await card.getByRole('button', { name: `Aufgabenmenü: ${mover}` }).click();
+	await card.getByRole('button', { name: `Aktionen für „${mover}“` }).click();
 	await p.getByRole('menuitem', { name: 'In Arbeit' }).or(p.getByRole('button', { name: 'In Arbeit', exact: true })).last().click();
 	await expect(p.getByTestId('board-lane').filter({ hasText: 'In Arbeit' }).getByText(mover)).toBeVisible();
 	await p.waitForTimeout(300);

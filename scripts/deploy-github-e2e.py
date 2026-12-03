@@ -133,8 +133,10 @@ def statuses(r): return {f["serverPath"]: f["status"] for f in r.get("files", []
 
 
 st, r = compare()
-check("compare without files reads the head of main", st == 200 and r.get("ok") is True and r.get("source") == {"repository": "acme/kubus", "ref": "main",
-      "commit": main_sha, "defaultBranch": "main", "onDefaultBranch": True}, (st, r))
+# The source also carries committedAt since 2a401e8 (commit date for the first upload); only these fields are checked here.
+want_source = {"repository": "acme/kubus", "ref": "main", "commit": main_sha, "defaultBranch": "main", "onDefaultBranch": True}
+check("compare without files reads the head of main", st == 200 and r.get("ok") is True
+      and {k: (r.get("source") or {}).get(k) for k in want_source} == want_source and bool((r.get("source") or {}).get("committedAt")), (st, r))
 found = statuses(r)
 check("compare against GitHub: same, changed, only on the server", found.get("index.php") == "same" and found.get("about.php") == "same"
       and found.get("css/app.css") == "changed" and found.get("neue seite.html") == "serverOnly" and "wip.txt" not in found, found)

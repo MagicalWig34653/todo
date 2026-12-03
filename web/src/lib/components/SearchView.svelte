@@ -3,7 +3,6 @@
 	import { api, type Criteria, type Label, type Project, type SavedFilter, type SearchHit, type TaskStatus } from '#lib/api.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { attempt } from '#lib/notice.svelte.js';
-	import { openTaskRoute } from '#lib/navigate.js';
 	import { STATUSES, collectAll } from '#lib/planning.js';
 	import { findByShortID, parseShortIdQuery, shortID, type IdHit } from '#lib/shortId.js';
 	import { workspace } from '#lib/workspace.svelte.js';

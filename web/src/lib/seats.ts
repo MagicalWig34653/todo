@@ -107,7 +107,7 @@ export function isStale(snapshot: Pick<SeatsSnapshot, 'stale' | 'updatedAt'>, re
 export const seatsView = (snapshot: SeatsSnapshot | null, ref: Date): 'empty' | 'fresh' | 'stale' =>
 	!snapshot ? 'empty' : isStale(snapshot, ref) ? 'stale' : 'fresh';
 
-/** A seat opens its card only when card and project are both known. */
-export function seatCardRef(s: Pick<Seat, 'taskID' | 'projectID'>): CardRef | null {
-	return s.taskID && s.projectID ? { type: 'task', id: s.taskID } : null;
+/** The card dialog loads the task and its project from the task ID. */
+export function seatCardRef(s: Pick<Seat, 'card' | 'taskID'>): CardRef | null {
+	return s.card && s.taskID ? { type: 'task', id: s.taskID } : null;
 }

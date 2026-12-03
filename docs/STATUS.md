@@ -1,5 +1,34 @@
 # Status
 
+## Nachtrag 03.12.2026 (10): Plätze-Ansicht, Warteschlange rechts: Gestaltungsvorschläge (Karte `15E7AF83`, Erwartung f-266f6c13; nur Gestaltung, nichts gebaut)
+
+- Drei Varianten (A Spalte rechts, B Liste und Spalte, C drei Spalten), je hell und dunkel in 390 und 1280 px, dazu ein Bild mit den Zuständen (leer, Laden, Fehler, Mitglied). Vergleich und Empfehlung A: `design/plaetze-warteschlange/vergleich.md`, Bilder in `design/plaetze-warteschlange/bilder/`, Erzeugung mit `node design/plaetze-warteschlange/aufnahme.mjs`.
+- Gemeinsam: Kopfleiste statt vier Kacheln (Reset nur, wenn gemeldet), knappe Codex-Kachel, Klartext statt `frist_ueber`/`folge`, Sofort-Platz als Ziel (Ziehen plus Knopf „Sofort starten“), am Handy unter den Plätzen; Mitglieder-Sicht nach Berechtigungskonzept Kap. 3.
+- Offen: Linos Wahl der Variante (Frage an `15E7AF83`). Danach Bau in der PWA (Vertrag `queue`, Klartext-Zuordnung in `seats.ts`, E2E). Der Orchestrator-Teil f-079be8dc ist getrennt.
+- Todolino-Werkzeuge waren in dieser Session nicht angemeldet; Board-Texte stehen in der Rückmeldung an das Brain.
+## Checkpoint 03.12.2026 – UX-Umbau Schritt 7: Zeitleiste, Daten (Karte `7CF265B4`, Erwartung f-131cbb00; nur Server, kein Deploy)
+
+- Neu: optionales Kalenderdatum `start_on` (`task_planning.start_on`, Migration `AddStartOnToTaskPlanning`, Text `YYYY-MM-DD`); PUT, `PATCH /v1/tasks/{id}/schedule` und MCP `update_task_planning` schreiben es nur, wenn der Schlüssel gesendet wird. `planned_at` unverändert (Kalender, automatischer Start). Wiederholungen verschieben `start_on` mit.
+- Neu: `GET /v1/planning/timeline?from&to&projectID|groupID&timeZone&limit&cursor` mit Beginn, Ende, Fortschritt, Meilensteinen, Kanten nur der Seite und Konflikten `after_due`, `prerequisite_open`, `prerequisite_later` samt `lateDays`; Fenster höchstens 400 Tage, seitenweise. `PATCH /v1/planning/milestones/{id}` (Titel, Datum).
+- Zeitzonenregel (ADR `Sources/TodoKit/PlanningExt/ADR.md`, Nachtrag 03.12.): Datum ohne Uhrzeit hat keine Zeitzone; Zeitpunkte werden auf ihren Kalendertag in `timeZone` (Standard UTC) abgebildet.
+- Verträge: `planning-ext.yaml` 1.4.0, `oauth-mcp.yaml` 1.29.0, Handbuch 1.71.0. Keine PWA-Oberfläche (Schritt 8).
+- Tests zuerst rot (Commit `4061b5a4` „Specify start_on …“: Kompilierfehler, nach Modellfeld 52 Fehlschläge in 20 Tests), dann grün: `TimelineTests` (8) und `MCPPlanningToolsTests` (13). MariaDB (eigene Wegwerf-Instanz 13.1.2): `TimelineTests` 8/8 grün inkl. Migrationstest. Volle Swift-Suite (SQLite) nach Rebase: 1.355 Fälle, 37 übersprungen, 0 Fehler.
+- Offen: Sync (`task.planning`, Feed) trägt `startOn` noch nicht (Apple braucht es erst mit der Zeitleiste); kein MCP-Werkzeug für Zeitleiste und Meilenstein-Ändern.
+
+## Checkpoint 03.12.2026 – UX-Umbau Schritt 2 „Ein Kartenfenster“ (Karte `5D791330`, Erwartung f-a117e8e4; nur PWA, kein Deploy)
+
+- Das Aufgabenfenster (`TaskDetail`, „Details“ in Listen, `?task=` der Projektseite) ist im Kartenfenster aufgegangen. Planung, Etiketten, Erinnerungen, Wiederholung und Abhängigkeiten speichern sofort in der Seitenspalte. Die Seitenspalte übernimmt Änderungen anderer live, auch bei offenem Fenster.
+- `?task=<id>`, `/task/<id>` und `/aufgabe/<id>` werden zu `?card=task:<id>`. Alte Reiter: `activity`/`report` führen zu `history`, `pipeline`/`changes`/`tests` zu `tech`.
+- Reiter Übersicht · Verlauf (Bericht und Ereignisse) · Technik (Pipeline und Live, nur mit Daten oder als aktueller Reiter).
+- Zeilen (Projektliste, Heute/Anstehend/Als Nächstes, Eingang) zeigen Häkchen, Titel und einen Statushinweis bei „In Arbeit“/„In Prüfung“. Dazu kommt ein Menü „⋯“ (`TaskMenu.svelte`, auch auf dem Board), das auch per Rechtsklick und langem Druck aufgeht: Öffnen, Link, Status, Verschieben, Löschen mit Rückfrage. Neue Bausteine `TaskLine.svelte` und `TaskMenu.svelte`. `TaskDetail.svelte` und `TaskRow.svelte` sind entfernt.
+- Klickwege (`design/ux-konzept/ist/klickwege.spec.ts`, K1–K6) und Bilder vorher/nachher stehen in `design/ux-konzept/schritt-2/README.md`. Status setzen kostet einen Klick mehr (1 → 2), Titel und Fälligkeit brauchen kein Scrollen mehr, je Zeile gibt es 2 statt 5 Bedienelemente.
+- Prüfung:
+  - Zuerst rot: Vitest mit 10 Fehlern; `card-window.spec.ts` auf dem alten Build.
+  - Danach grün: Vitest mit 1.002 Tests, svelte-check mit 0 Fehlern, die neue Spec `card-window` (8 Tests) und die angepassten Browser-Specs gegen das native Backend.
+  - In `card-tabs` und `card-detail` warten zwei Speicher-Prüfungen jetzt auf den Server statt mit ihm zu wetteifern.
+  - Fehler gefunden und behoben: Titel und Beschreibung, kurz nacheinander gespeichert, meldeten „Zwischenzeitlich geändert“. `InlineEdit.svelte` speichert sie jetzt nacheinander.
+- Offen: Schritt 3 (Navigation) gibt es nur auf Auftrag. Die E2E-Specs `seats`, `pipeline-retry`, `pipeline-execution` und `answer-no-jump` waren auf main schon vorher rot.
+
 ## Nachtrag 03.12.2026: Konzept Berechtigungen und Sichtbarkeit (Karte `C10D41E1`, Erwartung f-6f70df6f; nur Doku, nichts umgebaut)
 
 - Anlass: Lino 2.12. („Warum sieht Vaty die Plätze nicht? … Überall ein Schloss ist nicht geil, alles offen auch nicht“) und 3.12. (Plätze-Sichtbarkeit gehört ins Konzept).
@@ -14,6 +43,106 @@
 - Linos Rückmeldung 3.12. 14:38: Kurzfassung mit höchstens 10 Seiten und alle Entscheidungen als Rückfragen in Todolino. Erledigt mit `13721cb`: `kapitel-lino.pdf` (9 Seiten) und 13 Rückfragen an Karte `C10D41E1`. Merke für künftige Konzepte: Lino liest eine Kurzfassung, Entscheidungen laufen als einzelne Rückfragen; die lange Fassung ist für Agenten.
 - 3.12. nachmittags: Lino hat alle 13 Rückfragen wie empfohlen beantwortet und das Review `41EB6EFE` zur Kurzfassung angenommen. Damit sind alle vierzehn Entscheidungen (P1–P3, G1, G2, O1, O2, D1, S1, S2, M1, M2, K1, A1) gefallen und mit `636ff45` in der langen Fassung als „Entschieden 3.12.“ eingetragen (`konzept.pdf`, 88 Seiten; an der Karte als `berechtigungskonzept-636ff45.pdf`). Weiterhin nichts umgebaut.
 - Offen: Linos elf übrige Entscheidungen (G1, G2, O1, O2, D1, S1, S2, M1, M2, K1, A1); danach Umsetzungskarten in der Reihenfolge aus Kapitel 7 (zuerst `EF38C247` mit Folge-ADR 0049 zu ADR 0047).
+
+## Nachtrag 03.12.2026 (9): Konzept „Chat sichtbarer machen“ (Karte `8085EBED`, Erwartung f-c0b57a81; nur Konzept, nichts gebaut)
+
+- Anlass (Lino 3.12. 19:40): Chat soll präsenter werden; zu prüfen waren ein persönlicher Assistent in der Seitenleiste und ein Reiter „Chat“ je Projekt.
+- Ergebnis: `design/ux-konzept/konzept.md` §10 (Varianten A–D, Empfehlung C „ein Chat-Kern, zwei Einstiege“, Abgrenzung Assistent/Brain/Agenten, Laufzeit Mac oder Online-Dienst mit Rückfall, Kontingent je Konto, Rechte und Datenschutz, gemeinsame Basis mit Telefon T2, Mitteilungen, Apple und Web, Zustände und Wortlaut, fehlende Bausteine) und Schritte 10a–10d in §7 (13–17 Agententage).
+- Bilder: `design/ux-konzept/chat/png/` (14 Ansichten × Handy 390/Computer 1280 × hell/dunkel = 56, dazu Variantentafel hell/dunkel), Quelle `chat/mockups.html`, neu rendern aus `web/` mit `node ../design/ux-konzept/chat/render.mjs` (prüft Kontrast und Überlauf: 0 Befunde; baut auch `chat/kurzfassung.pdf`, 9 Seiten).
+- Prüfung: `node --test design/ux-konzept/check.test.mjs` zuerst rot (Bilder, PDF, §10 fehlten), danach 6/6 grün. Kein Produktcode, keine Verträge, keine Migration, kein Deploy.
+- Offen: Die Todolino-Verbindung war nicht angemeldet. Acht Rückfragen, Review-Text, Fortschritt und Selbstabnahme stehen in `design/ux-konzept/chat/kartentexte.md`, die Anhangsliste in `chat/inventar.md`; das Brain trägt sie an Karte `8085EBED` ein. Bezüge: Karte `A3402FAD` (Claude-API), Berechtigungskonzept `C10D41E1` (neues Kapitel „Chat und Assistent“).
+- Nächstes: Linos Antworten auf die acht Fragen; erst danach Schritt 10a (Reiter „Chat“) als eigene Karte mit Vertrag `contracts/chat.yaml` und ADR „Chat-Kern und Assistent“.
+
+**Runde 2 (Abnahme „Needs changes“, Commit `3c102dc2`, weiter nur Konzept):** Neues außerhalb des Projekts entschieden und gezeigt
+(„n neu“ am Projekt in Seitenleiste und Projektliste, Summe am Handy-Reiter „Projekte“, Abschnitt „Neue Nachrichten an dich“ in
+„Für dich“; §3 und §10.10 angeglichen). Apple-Bilder für iPhone, iPad und Mac (Entwürfe, keine Aufnahmen). Rückfrage eines Agenten
+im Kartengespräch als eigener Kasten mit „An der Karte beantworten“. Mac aus: erst die Wahl (warten oder online), dann die Antwort,
+dazu Einstellung „Wenn mein Mac aus ist“. Frühere Assistenten-Gespräche über „Gespräche“; der Assistent ist in der Seitenleiste
+ein Umschalter, markiert bleibt nur der Ort. Fehler „Nicht gesendet“ und „Keine Verbindung“ getrennt. Prüfung: 84 Bilder,
+Render-Skript 0 Befunde, `node --test design/ux-konzept/check.test.mjs` 6 von 6 grün, PDF 10 Seiten. Offen: Die acht Fragen, das
+Review und die Anhänge trägt das Brain an Karte `8085EBED` ein (keine Todolino-Anmeldung in der Sitzung; Texte in
+`design/ux-konzept/chat/kartentexte.md`, Bilderliste in `chat/inventar.md`); Handybilder im PDF bleiben klein. Nächster Schritt:
+Linos Antworten abwarten, dann 10a (Reiter „Chat“).
+
+## Nachtrag 03.12.2026 (8): Telefon T1-4 Runner-Sprach-Worker (Karte `044F3620`, Erwartung f-034eb903; nur Doku hier, Code im Apple-Repo)
+
+- Umsetzung im Apple-Repo (`TodoRunner`, PR magicalwig34653/todo-apple#5 und #6 (CI-Fix: AVSpeech-Timeout-Wettlauf), gemergt; `voice-live.sh` 4/4 grün in Loopback-Sandbox inkl. echter WhisperKit-Transkription): Runner ruft `/v1/runner/voice/jobs/{id}/transcript` vor der Sprachausgabe, spricht die Serverantwort; optionale OpenAI-Stimme mit Monatsdeckel, Sperrbegriff `kubus` und lokalem Rückfall (Lino 03.12.); whisper.cpp-Rückfall; Doku Loopback/API-Key in `docs/RUNNER-SPRACHE.md` (Apple).
+- Hier: ADR 0030 Nachtrag Schritt 4 (beantwortet offene Frage 5, hält die TTS-Lockerung fest), `PLAN-TELEFON-T1.md` Schritt 4 umgesetzt. Keine Server- oder Vertragsänderung (`contracts/voice.yaml` 1.3.0 unverändert).
+- Nächstes: T2 (Echtzeit-Gespräch) und T3 (CallKit + VoIP-Push) als eigene Karten; Schritt 6 (App) offen.
+
+## Nachtrag 03.12.2026 (7): Brain verwaltet Verbindungen, Neuanmeldung mit einem Tipp (Karte `5DE65616`; Backend + PWA + Verträge, kein Deploy, kein TestFlight)
+
+- Anlass (Lino 3.12.): Einrichtungs- und Anmeldeskripte legten doppelte Verbindungen an („Wächter (Mac)“ zweimal), für eine fehlende Freigabe (Newsletter) musste Lino sich neu im Browser anmelden.
+- Umgesetzt: MCP `revoke_connection` (Dublette sofort beenden, Zitat, Protokoll `connection.revoked`) und `request_connection` (Bestätigungsanfrage `connect_service`: gleichnamige Verbindung erneuern statt verdoppeln, sonst neue anlegen; Projekte nur aus der Vollmacht). Lino bestätigt mit einem Tipp (Push, Für dich, Verbundene Apps); danach holt der Dienst seine Tokens per Gerätecode (`/oauth/token`, RFC 8628). Erneuern: gleiche Grant-ID, Scopes und Projekte vereinigt, alte Tokens gelöscht, Replay-Widerruf aufgehoben; von Lino widerrufene Verbindungen bleiben widerrufen. Mehrdeutiger Name: `connection_ambiguous`.
+- PWA: „Verbundene Apps“ zeigt „Wartet auf deine Bestätigung“ mit der Karte (Ergebnis bleibt nach dem Tipp sichtbar) und markiert gleichnamige Verbindungen mit „Doppelt“. Rechte heißen deutsch (auch in der Server-Zusammenfassung).
+- Verträge: `connections.yaml` 1.10.0, `oauth-mcp.yaml` 1.28.0, `action-requests.yaml` 1.1.0, Handbuch 1.70.0, ADR 0032 Nachtrag 3.12.2026, `BRAIN-VERBINDUNG.md` Abschnitt 6.
+- Prüfung: zuerst rot (`ConnectionRequestTests` 9 von 9 ohne Implementierung, Vitest `connectionRequests.test.ts`), danach grün: `ConnectionRequestTests` 9/9, `swift test` gesamt, Vitest 1006/1006, `svelte-check` 0 Fehler, E2E `connection-requests.spec.ts` Chromium, WebKit und Firefox je 4/4, in CI in allen drei Browsern (echtes Backend, echte MCP-Aufrufe, Gerätecode-Abholung).
+- Bilder: `docs/screenshots/verbindungsantrag/` (1-dubletten, 2-antrag, 2-antrag-390, 3-erneuert; je hell/dunkel).
+- Bildsichtung Brain (Needs changes) umgesetzt: widerrufene Verbindungen stehen nur noch eingeklappt unter „1 widerrufene Verbindung anzeigen“ (Replay-Fälle bleiben sichtbar, sie bieten einen Schritt), Hinweis sagt „Diese Anmeldung passiert erst nach deinem Tipp“ (das Beenden der Dublette ist ein eigener, sofort wirksamer Schritt), Rechte in fester Reihenfolge, „Läuft ab“ verschwindet nach der Entscheidung; Vitest 7/7 der Datei, E2E Chromium/WebKit/Firefox je 4/4.
+- Offen: Projekte außerhalb der Vollmacht entfernen und in `list_connections` zeigen, Vorschläge aus Portfolio/Sperrliste, eigene Rückgängig-Schaltfläche (heute: Projekte ändern oder widerrufen), Kapitel im Berechtigungskonzept `C10D41E1`.
+
+## Nachtrag 03.12.2026 (6): Seitenleiste markiert offene Fragen und Reviews (Karte `24F7DABC`, Erwartung f-0354720d; Backend + PWA + Vertrag, kein Deploy)
+
+- Anlass: Lino 3.12.: „Falls ein Review oder Fragen offen sind soll in der Seitenleiste das gekennzeichnet werden. Auch stärker wenn es was blockierendes ist.“
+- Server: `summary.concerningByProject [{projectID, questions, reviews, blocking}]` in `GET /v1/command-center` (Vertrag `command-center.yaml` 1.14.0). Gleiche Regel wie `concerningQuestions/-Reviews` (ADR 0043: für das Konto benannt oder für niemanden, Recht und Sperre geprüft); `blocking` = Fragen mit `blocking=true`. Nur bei Anfragen einer Person; bei Verbindungen (MCP) fehlt das Feld, Handbuch unverändert.
+- PWA: `AttentionMark` an jeder Projektzeile (eingeklappte Eltern zählen ihre Unterprojekte mit), an „Für dich“ (Gesamtzahl) und am Handy-Reiter „Für dich“; „Überblick“ zeigt nach der Bildsichtung keine Zahl mehr (war dieselbe Zahl doppelt). Blockierend: rot mit Warnsymbol und eigenem Text für Tooltip und Screenreader („3 offen, davon 1 blockierend“); sonst dezent umrandet mit Sprechblase. Aktualisierung über die bestehende Live-Aktualisierung (`workspace.refreshLive`), im E2E nach Beantworten unter 4 s.
+- Entscheidungen (sonst Lino gefragt): Reviews haben kein Blockier-Merkmal und zählen dezent; Fragen sind ohne Angabe blockierend (bestehender Standard `blocking ?? true`); Pläne, Bestätigungen und Zugriffsanfragen bleiben nur in der Zahl bei „Für dich“, nicht an Projekten.
+- Prüfung: zuerst rot (`SidebarAttentionTests`: `concerningByProject missing`, Vertrag 1.13.0; Vitest `sidebarAttention.test.ts`: Modul fehlt), danach grün. Swift: `SidebarAttentionTests`, `AssignmentViewDataTests`, `PipelineStage2Tests` 28/28. Vitest 1005/1005, svelte-check 0 Fehler. E2E `sidebar-attention` 4/4 (Markierung, Beantworten → sofort dezent bzw. weg, fremdes Projekt zählt nicht, eingeklappter Elternteil), `assignment` 18/18 (im ersten Lauf unter Last einmal rot in der „Für mich“-Vorauswahl, im zweiten Lauf grün).
+- Kontrast (aus Farbwerten berechnet): blockierend hell 4,76, dunkel 6,88; dezent hell 6,41, dunkel 8,43.
+- Bilder: `~/Development/orchestrator/runtime/nachweise/todolino-seitenleiste-markierung/` mit `BILDER.md`.
+- Nach der Bildsichtung des Brains (03.12.): Zahl an „Überblick“ entfernt, Text „n offen, davon m blockierend“, 6 px Abstand zur grauen Aufgabenzahl. E2E zuerst rot (Name „3, davon blockierend: 1“), danach grün (`sidebar-attention` 3/3, `assignment` 18/18); Vitest 1006/1006, svelte-check 0; Bilder neu aufgenommen.
+- E2E auf `main` nach #17 rot: `passkey-flow` erwartete „Überblick 4“, `connections` „Für dich 2“ (die Zahl ist jetzt ein Abzeichen mit eigenem Text). Behoben; dabei „Für dich“ und Handy-Reiter mit eigenem Text „n warten auf dich, davon m blockierend“, weil dort auch Pläne, Bestätigungen und Zugriffsanfragen zählen. Rot zuerst (`sidebar-attention`), danach `sidebar-attention` 3/3, `assignment` 18/18, `connections` 5/5, `passkey-flow` 21/21 (zwei Läufe davor bei Last 50–70 an anderen Stellen rot, Favoriten bzw. Projekt-Reiter).
+- Offen: native App (Todolino Apple) als Folgekarte; Server-Deploy bei Lino.
+
+## Nachtrag 03.12.2026 (5): update.sh zeigt vor dem Update, was neu ist (Karte `1A69D7DF`, Erwartung f-b9ec0d6d; Betriebsskripte + CI, kein Deploy, kein Image-Push von Hand)
+
+- `deploy/swarm/update.sh` zeigt vor der Bestätigung, auch bei `--dry-run`, „Was ist neu (<laufend> -> <neu>):“ mit den Stichpunkten zwischen laufender und neuer Revision; ohne Liste „keine Änderungsliste im Image“, das Update läuft weiter. Anzeige in `deploy/swarm/changes.sh` (neu, im Deploy-Branch gelistet), Registry-Zugriff `image_config_of`/`revision_in_config` in `lib.sh`.
+- CI: `docker-publish.yml` erzeugt die Liste mit `scripts/image-changes.sh --label` (neu; Checkout mit Tiefe 250) und legt sie als Label `org.todolino.changes` (gzip + base64, rund 17 KB) ins Image. Kein GitHub-Token auf dem Server; Label anonym aus der öffentlichen Registry.
+- Entscheidung (eigene, Routine): Label statt Datei im Image, weil nur so `--dry-run` ohne `docker pull` und ohne Docker auskommt; Stichpunkte aus `Neu:`-Zeilen im Commit-Text (Regel in `AGENTS.md`), sonst Betreffzeile.
+- Prüfung: `scripts/test-update.sh` zuerst 10 FAIL (nur die 4 alten Fälle grün), danach 15/15 grün; jetzt im CI-Job „Deploy scripts“. `scripts/test-deploy-branch.sh` und `scripts/test-settings.sh` grün.
+- Offen: Ein Echtlauf gegen GHCR geht erst, wenn das erste Image mit Label gebaut ist (nach dem Merge); Server-Update bei Lino.
+
+## Nachtrag 03.12.2026 (4): Anhänge, Download nach complete_attachment (Karte `A0C2F574`, Erwartung f-ace7f7db; nur Test + Doku, kein Deploy)
+
+- Anlass: Karte „Anhänge: Download liefert 404 nach complete_attachment“. Ursache war ein Link-Schlüssel je Prozess (Link einer Replik war auf der anderen ein 404); behoben in `c9d2a8c` (18.11., gemeinsamer Schlüssel in `server_settings`), bisher nur mit einem Schlüssel-Test belegt.
+- Neu: Ende-zu-Ende-Regressionstest `MCPActivityToolsTests.testUploadedAttachmentOpensThroughSignedDownloadLink` über echten HTTP-Server: MCP `begin_attachment` bzw. `begin_task_upload` → `PUT` auf die zurückgegebene `uploadURL` → `complete_attachment` bzw. `complete_task_upload` → `get_attachment_download` → `GET` der URL ohne Sitzung (200, gleiche Bytes, `image/png`), zusätzlich auf einer zweiten App-Instanz an derselben Datenbank.
+- Befund: auf `main` (`885befe`) nicht mehr reproduzierbar, Test sofort grün (kein Rot möglich, da der Fix schon drin ist). Grenze: beide Instanzen laufen in einem Prozess und teilen den Schlüssel-Cache; den echten Mehrprozess-Fall deckt weiter `AttachmentVisionTests.testSignedLinkKeyIsSharedAcrossReplicas` (`useCache: false`).
+- Prüfung: neuer Test grün (SQLite und MariaDB mit eigener Datenbank, zusammen mit beiden `testSignedLink*`); volle Suite SQLite 1335 Tests, 37 übersprungen, 0 Fehler (erster Lauf bei Load ~140 nach 60 min abgebrochen mit 1058 bestanden/0 Fehler, Rest 242 Tests, 2 übersprungen, 0 Fehler im zweiten Lauf).
+- Commit `f25e52a` auf `main`. CI-Lauf auf `f25e52a` durch spätere Pushes abgebrochen (Concurrency); CI `47163903547` auf `0bdee3e` (enthält `f25e52a`) grün, Backend 1335 Tests, 37 übersprungen, 0 Fehler; E2E `47162493909`, Docker publish, Pages auf `f25e52a` grün.
+- Nächster Schritt: keiner; Karte `A0C2F574` mit diesem Beleg schließen.
+## Checkpoint 03.12.2026 – Drei Korrekturen am Deploy-Reiter
+
+- Wiederherstellen zeigt den kurzen Commit-Hash und den bei GitHub-Uploads gespeicherten Titel. Bei eigenen Aktionen entfällt die Angabe zur planenden Person. Alte Pläne mit Commit-ID und ohne Titel zeigen den kurzen Hash. Der Rückweg nutzt seine Sicherung auch ohne GitHub. Vertrag Deploy 1.16.0, ADR 0048, keine Datenbankmigration.
+- Verlauf und Abgleich verwenden dieselben Chips und Dateischriften. „Dateien“ steht in normaler Schreibweise und „Vorschlag prüfen“ ist in beiden Ansichten umrandet.
+- Der Ladebalken zählt abgeschlossene Schritte. Während „Schritt 2 von 2“ zeigt er 1 von 2 und wechselt erst mit dem Ergebnis zur Dateiliste.
+- Rot belegt mit Vitest und mit dem echten Browserablauf gegen Wegwerf-SFTP und PHP für alle drei Kartenpunkte. Regressionstests im Git-Verlauf vor der Umsetzung. Der Wiederherstellen-Test prüft auch den Titel ohne Commit-Nachrichtentext sowie das Ausblenden der Angabe bei der eigenen Aktion.
+- Lokal grün: vollständige Swift-Suite (1.334 Fälle in vier Gruppen, 37 übersprungen, 0 Fehler), Svelte-Check ohne Fehler oder Warnungen, 1.002 Vitest-Tests, `scripts/web-check.sh deploy-tab deploy-targets`, alle 13 Chromium-Tests mit echten SFTP-/FTPS-Zielen und der vollständige Ablauf `scripts/deploy-variant-a-e2e.sh`. Vier gezielte MariaDB-Tests zu GitHub-Plänen und Rückwegen grün.
+- Vier gesichtete Bilder je Karte in 390 und 1280 Pixeln, jeweils hell und dunkel. Die Test- und Bildnachweise liegen im Orchestrator unter `runtime/nachweise/todolino-deploy-reiter-nits/`. Kein Server-Deploy.
+- Unabhängige Nachabnahme mit Urteil „ja“. Tastaturweg, Accessibility-Tree und 200 Prozent Browserzoom geprüft. Der einzige Konsoleneintrag kam vom Favicon des lokalen GitHub-Testservers.
+
+## Nachtrag 03.12.2026 (3): Abnahme-Nachforderung f-6b118920, Runde 2 (Karte `E3A96243`; Backend + PWA + Verträge, kein Deploy, kein TestFlight)
+
+- Anlass: Abnahme Runde 2 auf `e4ad286` „Needs changes, kein Blocker“ (Bericht `~/Development/orchestrator/runtime/abnahmen/f-6b118920.md`).
+- (1) Löschen verweigert nennt die echte Ursache: Der Verbindungstest trennt Schreiben und Löschen (`write: true`, `delete: false`, `step: delete`), die PWA zeigt „Beim Löschen: Löschen ist nicht erlaubt … Die Probedatei des Verbindungstests … liegt noch im Basispfad“ und „Lesen: geht · Schreiben: geht · Löschen: geht nicht“. Ein Lauf meldet `failedStep: delete` und `failedPath`; die PWA sagt „„designer.html“ liegt weiter auf dem Server.“ statt von der Probedatei zu sprechen (`DeployService.swift`, `DeployUpload.swift`, `web/src/lib/deploy.ts`).
+- (2) Sperren je Grund: `deploy_target_loopback`, `deploy_target_metadata`, `deploy_target_link_local`, `deploy_target_blocked` (nur reservierte Bereiche), dazu `deploy_target_unresolvable` (Name nicht auflösbar, eigene Meldung mit Tippfehler-Hinweis, keine Sperre). Mehrere Gründe eines Namens: metadata, loopback, link_local, blocked, own_server (`DeployNetworkPolicy.swift`). Die PWA stellt „Host „…“: “ vor jede Adressmeldung.
+- (3) Bilder: Abgleich nach „1 Änderung … synchronisiert“ liest den Abgleich neu und zeigt `kontakt.php` unter „Gleich“ (Mock in `deploy-tab.spec.ts` korrigiert; die App las schon neu, nur der Mock lieferte den alten Stand). Sperrbilder zeigen den Host. Je Bild eine Zeile „Hier prüfen: …“ in `~/Development/orchestrator/runtime/nachweise/todolino-deploy-sperren-nachforderung/runde-2/BILDER.md`.
+- Befund 5: `remove /…` allein ist kein verweigertes Löschen mehr (rclone räumt so eine Zwischendatei nach gescheitertem Anlegen auf); nur `Couldn't delete`. Befund 6: Ergebnis zählt „gelöscht“ getrennt von „geschrieben“ (`doneText`), „Rückweg geplant“ verschwindet, sobald kein Rückweg mehr offen ist; „1 Datei wurde trotzdem/bereits geändert“ statt „1 Dateien wurden …“ (`changedAnywayText`).
+- Verträge: `contracts/deploy.yaml` 1.15.0, `oauth-mcp.yaml` (Notiz), Handbuch 1.69.0, ADR 0039 Nachtrag (3), `KONFIGURATION.md`, `scripts/deploy-e2e.py` (Loopback-Code).
+- Prüfung: zuerst rot (Swift 49 Fehler in Deploy-Tests, Vitest 4 bzw. 1 Fehler), danach grün: `swift test` 1334 (37 übersprungen, 0 Fehler); echte SFTP/FTPS-Server `scripts/test-deploy-servers.sh` 158 Tests, ein Fehler in der eigenen neuen Erwartung (index.php lag schon mit gleichem Inhalt), korrigiert, `DeployServerTests` 11/11; Vitest 76 Dateien / 999 Tests; `svelte-check` 0; `deploy-tab.spec` 17/17; `deploy-private.spec` 3/3 (+1 übersprungen) gegen das native Backend mit eigener Adresse 192.168.0.127. Echte PWA-E2E `scripts/deploy-pwa-e2e.sh` 13/13 (SFTP/FTPS-Container, kein Geheimnis im Backend-Log). `scripts/deploy-e2e.sh` 129 ok / 0 FAIL; dabei zwei ältere, nicht von dieser Runde verursachte Skriptfehler nachgezogen (`healthCheckCount` in der Agentenliste seit `1c62140`, `committedAt` in der Quelle seit `2a401e8`).
+- CI auf `0e88f92` grün: CI `47114475340`, Docker publish `47114475345`, Pages `47114475357`, E2E `47116877756` (im ersten Versuch).
+- Bilder: 180 Stück (deploy-tab 102, deploy-private 20, echt-pwa 58), je Bild eine Zeile in `BILDER.md` (Pfad siehe oben).
+
+## Nachtrag 03.12.2026 (2): Abnahme-Nachforderung f-6b118920 (Karte `E3A96243`; Backend + PWA + Verträge, kein Deploy, kein TestFlight)
+
+- Anlass: Abnahme „Needs changes“ mit drei Punkten; Kern erfüllt, kein Rückbau.
+- (1) Löschen verweigert: eigener Code `deploy_delete_denied` mit Klartext („Löschen ist nicht erlaubt …“, Probedatei des Verbindungstests bleibt liegen). Erkannt an rclones „Couldn't delete …“ (gemessen gegen atmoz/sftp mit `internal-sftp -P remove`); `RcloneDeployTransport.delete` meldet einen allgemeinen Schreibfehler ebenfalls als Löschfehler. Vierter Testlogin `keinloeschen` in `scripts/test-deploy-servers.sh`.
+- (2) Weg aus der Sperre: zwei Codes. `deploy_target_blocked` (Loopback, Link-Local, Metadaten, reserviert, nicht auflösbar) sagt jetzt ehrlich „Niemand kann diese Sperre aufheben, auch nicht der Betrieb“. Neu `deploy_target_own_server` für Adressen des Todolino-Servers selbst: der Betrieb öffnet sie mit `DEPLOY_ALLOW_OWN_SERVER=true` (wirkt auch in Produktion; Swarm `config-extra.tsv`, `config-help.tsv`, `stack*.yaml`, `stack.env.example`, KONFIGURATION.md). ADR 0039 Nachtrag (2), `deploy.yaml` 1.14.0, Handbuch 1.68.0. `deploy_time_denied` nennt die Wiederholung nur noch für SFTP.
+- (3) Bilder 390/1280 hell/dunkel: Abgleich, Verlauf und Verbindungstest mit Änderungszeit-Hinweis, Nur-Ansicht-Kasten mit Deploy-Recht, Bearbeiter mit „Synchronisieren“/„Prüfen“, Löschen verweigert (Verbindungstest und Lauf, echt und gemockt), beide Sperrmeldungen. Ablage: Orchestrator `runtime/nachweise/todolino-deploy-sperren-nachforderung/`.
+- Testcode: `deploy-private.spec.ts` wartete beim Bild ohne Fehlerkasten bis zum Timeout auf `deploy-form-error`; jetzt nur `querySelector`. `E2E_OWN_SERVER_HOST` (in `scripts/e2e-ci.sh` die Container-Adresse) prüft die Sperre der eigenen Adresse im echten Backend.
+- Oberfläche: Der Knopf „Wiederherstellung des zurückgenommenen Stands planen“ im Verlauf lief bei 390 px über den Rand (409 px, neues Bild mit Überlaufprüfung zeigte es); er bricht jetzt um.
+- Prüfung: zuerst rot (Swift `DeployChtimesTests` 3 Fehler, `DeployPrivateTargetTests` ohne Schalter nicht übersetzbar, Vitest 2 Fehler, PWA-E2E Überlauf 409 > 390), danach grün: `swift test` 1334 (37 übersprungen; zwei Tests mit fester Handbuchversion 1.67.0 nachgezogen und einzeln grün), Deploy mit echten Servern 158, Vitest 997, `svelte-check` 0, `scripts/test-settings.sh` 264, `scripts/deploy-pwa-e2e.sh` 13/13, `deploy-tab` 17/17, `deploy-private` 3 (1 übersprungen, eigene Adresse über `E2E_OWN_SERVER_HOST`); Bilder hell/dunkel angesehen.
+- CI auf `c6a2497` grün: CI `47092970891`, Docker publish `47092971058`, Pages, Deploy branch; E2E `47095290407` (darin `deploy-private` 4/4 mit der eigenen Container-Adresse) im zweiten Versuch grün, im ersten rot nur `pipeline-overview` in WebKit (Hinweis „Plan geändert“ nicht gefunden, nicht vom Deploy berührt, wiederholt grün).
+- Offen für Lino: Soll die eigene Adresse ab Werk gesperrt bleiben (jetzt: ja, Betrieb kann sie öffnen)?
 
 ## Nachtrag 03.12.2026: Deploy ohne künstliche Sperren und ohne chtimes-Abbruch (Karte `E3A96243`, Erwartung f-6b118920; Backend + PWA + Verträge, kein Deploy, kein TestFlight)
 

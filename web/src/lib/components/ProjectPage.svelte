@@ -32,7 +32,6 @@
 	import ProjectBoard from './ProjectBoard.svelte';
 	import TaskGraph from './TaskGraph.svelte';
 	import Workflow from '@lucide/svelte/icons/workflow';
-	import TaskDetail from './TaskDetail.svelte';
 	import TaskPanel from './TaskPanel.svelte';
 	import Columns3 from '@lucide/svelte/icons/columns-3';
 	import List from '@lucide/svelte/icons/list';
@@ -45,15 +44,14 @@
 	interface Props {
 		/** URL state (see routing.ts): sub path and open task, reported back through `onroute`. */
 		sub?: ProjectSub;
-		taskID?: string;
-		onroute?: (sub: ProjectSub | undefined, taskID: string | undefined) => void;
+		onroute?: (sub: ProjectSub | undefined) => void;
 		project: Project;
 		/** Names and ids of the ancestors, outermost first. */
 		trail: { id: string; name: string }[];
 		onselect: (id: string) => void;
 		onshare: (p: Project) => void;
 	}
-	let { project, trail, onselect, onshare, sub, taskID, onroute }: Props = $props();
+	let { project, trail, onselect, onshare, sub, onroute }: Props = $props();
 
 	/** `tasks` = list/board of the project, `overview` = command center of the project (ADR 0014), `deploy` = compare with the server (card E3A96243). */
 	let tab = $state<ProjectTab>('tasks');
@@ -175,7 +173,6 @@
 		tasks = [];
 		board = null;
 		labelsByTask = {};
-		detail = null;
 		editingTitle = false;
 		setOnlyMine(false);
 	});
@@ -266,43 +263,23 @@
 	let deployOpen = $state(false);
 	let colorOpen = $state(false);
 	let groupsOpen = $state(false);
-	let detail = $state<Task | null>(null);
-	let detailOpen = $state(false);
-	$effect(() => {
-		if (!detailOpen) detail = null;
-	});
-	// ---- URL state: /project/<id>/<list|board|overview|comments>?task=<id> -------------------------------------
+	// ---- URL state: /project/<id>/<list|board|overview|comments> (cards open in the card window, ?card=) -------------------------------------
 	let routeApplied = $state(false);
 	$effect(() => {
 		if (routeApplied || !workspace.prefsLoaded) return;
 		routeApplied = true;
-		// A task link without a subpath still opens on the task view.
-		tab = initialProjectTab(tabScope(), management, sub ?? (taskID ? 'list' : undefined));
+		tab = initialProjectTab(tabScope(), management, sub);
 		if (sub === 'comments') commentsOpen = true;
 		else if (sub === 'pipeline') pipelineOpen = true;
 		else if (sub === 'deploy') tab = 'deploy';
 		else if (sub === 'graph') graphOpen = true;
 		else if ((sub === 'board' || sub === 'list') && (sub === 'board') !== (display.view === 'board')) setDisplay({ view: sub === 'board' ? 'board' : 'list' });
 	});
-	let taskApplied = $state(false);
-	$effect(() => {
-		if (taskApplied || !loaded || !taskID) return;
-		taskApplied = true;
-		const found = tasks.find((x) => x.id === taskID);
-		if (found) openDetail(found);
-	});
 	$effect(() => {
 		if (!routeApplied) return;
 		const current: ProjectSub = commentsOpen ? 'comments' : pipelineOpen ? 'pipeline' : deployOpen || tab === 'deploy' ? 'deploy' : graphOpen && !(management && tab === 'overview') ? 'graph' : tab === 'overview' ? 'overview' : display.view === 'board' ? 'board' : 'list';
-		const task = detailOpen ? detail?.id : undefined;
-		// Deep link to a task still loading: keep ?task= until it was applied or is known to be missing.
-		const keep = taskID && !taskApplied ? taskID : task;
-		onroute?.(current, keep);
+		onroute?.(current);
 	});
-	const openDetail = (task: Task) => {
-		detail = task;
-		detailOpen = true;
-	};
 	const fav = $derived(!!project.isFavorite);
 
 	// The header toolbar belongs to this page.
@@ -548,6 +525,3 @@
 		<MilestonesPanel {project} />
 	</Dialog>
 {/if}
-<Dialog bind:open={detailOpen} title={detail?.title ?? t('task.details')} class="max-w-2xl" testid="task-dialog">
-	{#if detail}<TaskDetail task={detail} onplanned={reload} />{/if}
-</Dialog>

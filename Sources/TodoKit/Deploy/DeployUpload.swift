@@ -67,6 +67,7 @@ struct DeployPlanDTO: Content {
     let kind: String
     let state: String
     let ref: String?
+    let commitTitle: String?
     let note: String?
     let sourcePlanID: UUID?
     let taskIDs: [UUID]
@@ -206,7 +207,8 @@ struct DeployUploadService: Sendable {
         }
         return DeployPlanDTO(
             id: try p.requireID(), targetID: p.targetID, targetName: target.name, stage: target.stage, kind: p.kind,
-            state: Self.isExpired(p) ? "expired" : p.state, ref: p.ref, note: p.note, sourcePlanID: p.sourcePlanID, taskIDs: data.taskIDs,
+            state: Self.isExpired(p) ? "expired" : p.state, ref: p.ref, commitTitle: data.commitTitle,
+            note: p.note, sourcePlanID: p.sourcePlanID, taskIDs: data.taskIDs,
             createdAt: p.createdAt, createdBy: try await name(p.createdBy, p.createdLabel),
             requestedAt: p.requestedAt, requestedBy: try await name(p.requestedBy, p.requestedLabel),
             ownProposal: p.createdBy == user.id && p.createdLabel == nil
@@ -322,13 +324,13 @@ struct DeployUploadService: Sendable {
 
     private func store(_ t: DeployTarget, kind: String, outcome: DeployPlanOutcome, contents: [Int: Data], baseRun: Int,
                        source: UUID? = nil, ref: String? = nil, note: String? = nil, taskIDs: [UUID] = [],
-                       github: DeploySourceDTO? = nil) async throws -> DeployPlan {
+                       github: DeploySourceDTO? = nil, commitTitle: String? = nil) async throws -> DeployPlan {
         var summary = outcome.summary
         summary.blocked = outcome.blockers.count
         let data = DeployPlanData(items: outcome.items, blockers: outcome.blockers, findings: Array(outcome.findings.prefix(DeployUploadLimits.maxListed)),
                                   summary: summary, observed: outcome.observed, manifest: outcome.manifest,
                                   targetDigest: Self.targetDigest(t), endpointDigest: Self.endpointDigest(t), baseRun: baseRun, taskIDs: taskIDs,
-                                  github: github)
+                                  github: github, commitTitle: commitTitle)
         let p = DeployPlan()
         p.id = UUID(); p.targetID = try t.requireID(); p.kind = kind; p.state = "planned"; p.sourcePlanID = source; p.ref = ref; p.note = note
         try p.setData(data)
@@ -463,7 +465,7 @@ struct DeployUploadService: Sendable {
             out.summary.upload = kept.filter { $0.action == "upload" }.count
             out.summary.skipped = out.findings.count
             let p = try await store(t, kind: "upload", outcome: out, contents: contents, baseRun: baseRun, ref: source?.info.commit ?? ref,
-                                    note: note, taskIDs: taskIDs, github: source?.info)
+                                    note: note, taskIDs: taskIDs, github: source?.info, commitTitle: source?.commitTitle)
             return DeployPlanResult(ok: true, code: nil, missing: nil, plan: try await dto(p, target: t))
         } catch let e as GitHubError {
             targets.logGitHub(t, e)
@@ -568,7 +570,8 @@ struct DeployUploadService: Sendable {
                 try await DeployPlan.query(on: db).filter(\.$id == id).filter(\.$state == "planned").set(\.$state, to: "rejected").update()
                 if try await DeployPlan.find(id, on: db)?.state == "rejected" { try await DeployBlobStore.delete(plan: id, role: "content", on: db) }
             }
-            let p = try await self.store(t, kind: "rollback", outcome: out, contents: contents, baseRun: baseRun, source: planID, ref: source.ref)
+            let p = try await self.store(t, kind: "rollback", outcome: out, contents: contents, baseRun: baseRun,
+                                         source: planID, ref: source.ref, commitTitle: sourceData.commitTitle)
             return DeployPlanResult(ok: true, code: nil, missing: nil, plan: try await dto(p, target: t))
         } catch let e as DeployTransportError {
             return .failure(targets.failure(t, e.code, "rollback"))
@@ -755,7 +758,8 @@ struct DeployUploadService: Sendable {
                         }
                     }
                 }
-                if !deletes.isEmpty { try await app.deployTransport.delete(conn, paths: deletes) }
+                // Its own step: a refused delete names the file of this run, not a write (abnahme f-6b118920, Runde 2).
+                if !deletes.isEmpty { stage = "delete"; try await app.deployTransport.delete(conn, paths: deletes) }
             } catch let e as DeployTransportError { failure = e }
             if failure != nil { try? await removeLeftovers(of: uploads.map(\.path), conn) }
             // 4. What is really on the server now.
@@ -784,7 +788,7 @@ struct DeployUploadService: Sendable {
         } catch let e as DeployTransportError {
             code = e.code
             data.failedStep = DeployStep.of(e.code, during: stage)
-            if e.code == "deploy_dependency_missing" { data.failedPath = e.path }
+            if e.code == "deploy_dependency_missing" || e.code == "deploy_delete_denied" { data.failedPath = e.path }
             data.failedFolder = e.path.map(DeployStep.folder(of:))
         } catch let e as any AbortError where DeployRefusal.codes.contains(e.reason) || e.reason == "encryption_key_missing" {
             code = e.reason

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Todolino OAuth und MCP
-  version: 1.27.0
+  version: 1.29.0
   description: >-
     OAuth-Zustimmung als Browserseite und JSON-API.
     MCP Streamable HTTP mit Initialize-Profil bis 2025-11-25; keine vollständige
@@ -87,6 +87,19 @@ info:
     Handbuch 1.67.0 (Karte E3A96243, ADR 0039 Nachtrag 3.12.2026, contracts/deploy.yaml 1.13.0, ohne Änderung der Werkzeuge): Freigeben, Hochladen, Holen,
     Löschen und Rückweg verlangen die Rolle edit statt manage; interne Zieladressen sind für jedes Konto offen; neue Codes deploy_folder_denied,
     deploy_rename_denied, deploy_time_denied; deploy_target_not_allowed wird nicht mehr ausgegeben. Keine neuen Werkzeuge, Parameter oder Scopes.
+    Handbuch 1.68.0 (Abnahme f-6b118920, contracts/deploy.yaml 1.14.0, ohne Änderung der Werkzeuge): neue Codes deploy_delete_denied
+    (Löschen verweigert) und deploy_target_own_server (Adresse des Todolino-Servers, Betreiberschalter DEPLOY_ALLOW_OWN_SERVER=true).
+    Handbuch 1.69.0 (Abnahme f-6b118920 Runde 2, contracts/deploy.yaml 1.15.0, ohne Änderung der Werkzeuge): Verbindungstest mit delete und
+    step delete; deploy_target_blocked aufgeteilt in deploy_target_loopback, _metadata, _link_local, _blocked (reserviert) und
+    deploy_target_unresolvable (Name nicht auflösbar, keine Sperre).
+    1.28.0 (Karte 5DE65616, ADR 0032 Nachtrag 3.12.2026, additiv, Handbuch 1.70.0, contracts/connections.yaml 1.10.0): neue Werkzeuge
+    request_connection und revoke_connection (projects:write, nur mit Brain-Vollmacht). POST /oauth/token kennt grant_type
+    urn:ietf:params:oauth:grant-type:device_code (RFC 8628, Abholen nach Bestätigung): client_id und device_code aus request_connection, kein
+    resource. Antworten 400 authorization_pending (warten, interval 5 s), access_denied (abgelehnt), expired_token (Anfrage nach 7 Tagen oder Abholfrist 1 Stunde nach dem Tipp abgelaufen), invalid_grant
+    (unbekannt, falscher Client, schon abgeholt); 200 einmalig das Token-Paar wie beim Code. Metadaten grant_types_supported nennt ihn.
+    1.29.0 (UX-Umbau Schritt 7, additiv, Handbuch 1.71.0, contracts/planning-ext.yaml 1.4.0): update_task_planning und get_task_planning
+    tragen optional startOn (Kalenderdatum YYYY-MM-DD ohne Zeitzone); geschrieben nur, wenn der Schlüssel im Aufruf steht (null löscht,
+    ungültig invalid_start_on), plannedAt und autoStart bleiben unberührt. Keine neuen Werkzeuge oder Scopes.
 servers:
   - url: http://localhost:28080
 paths:
@@ -287,9 +300,11 @@ components:
   schemas:
     TokenRequest:
       type: object
-      required: [grant_type, client_id, resource]
+      required: [grant_type, client_id]
+      description: resource ist Pflicht außer beim Gerätecode (seit 1.28.0).
       properties:
-        grant_type: {enum: [authorization_code, refresh_token]}
+        grant_type: {enum: [authorization_code, refresh_token, 'urn:ietf:params:oauth:grant-type:device_code']}
+        device_code: {type: string, description: 'Seit 1.28.0, nur beim Gerätecode.'}
         client_id: {type: string, format: uuid}
         resource: {type: string, format: uri}
         code: {type: string}
@@ -317,7 +332,7 @@ x-mcp-tools:
   delete_column: {scope: 'tasks:write', required: [id], arguments: {id: UUID, version: integer, moveTo: 'UUID oder none'}, result: 'Bestätigungsanfrage (confirmation_required), Klasse C'}
 
   get_task_planning: {scope: 'tasks:read', required: [taskID], result: PlanningTaskDTO}
-  update_task_planning: {scope: 'tasks:write', required: [taskID], optional: [version, dueDate, dueTime, dueAt, plannedAt, plannedMinutes, plannedAllDay, priority, recurrence, reminders], result: PlanningTaskDTO}
+  update_task_planning: {scope: 'tasks:write', required: [taskID], optional: [version, dueDate, dueTime, dueAt, plannedAt, plannedMinutes, plannedAllDay, startOn, priority, recurrence, reminders], result: PlanningTaskDTO}
   list_schedule: {scope: 'tasks:read', required: [from, to], optional: [projectID, limit], result: ScheduleResponse, note: 'Fenster höchstens 62 Tage, limit höchstens 500, nur Projekte im Grant'}
   list_planned_tasks: {scope: 'tasks:read', required: [view], optional: [projectID, limit], views: [today, upcoming, up_next]}
   set_dependencies: {scope: 'tasks:write', class: B, required: [taskID, blockedBy]}

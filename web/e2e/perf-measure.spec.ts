@@ -81,7 +81,8 @@ test('measure opening a project (desktop and phone, light and dark)', async ({ b
 			await page.goto(`/project/${project.id}/list`);
 			await expect(page.getByText('Karte 40', { exact: true })).toBeVisible({ timeout: 60_000 });
 			await page.waitForTimeout(1500);
-			await page.getByRole('button', { name: 'Details', exact: true }).first().click();
+			await page.getByTestId('task-title').first().click(); // the card window (UX step 2: no inline details)
+			await page.getByTestId('card-dialog').waitFor();
 			await page.waitForTimeout(800);
 			const cold = await collect(page);
 			await page.screenshot({ path: join(OUT, `${LABEL}-${name}-${scheme}.png`) });

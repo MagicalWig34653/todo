@@ -33,6 +33,8 @@ x-backend: &backend
     PASSWORD_LOGIN_ENABLED: ${PASSWORD_LOGIN_ENABLED:-}
     # Internal hosts/CIDRs that administrators may use as deploy targets (ADR 0039).
     DEPLOY_PRIVATE_TARGETS: ${DEPLOY_PRIVATE_TARGETS:-}
+    # true: the server's own addresses may be deploy targets (sites on the same host; ADR 0039 addendum 2).
+    DEPLOY_ALLOW_OWN_SERVER: ${DEPLOY_ALLOW_OWN_SERVER:-}
   secrets: [db_password, bootstrap_token]
 x-backend-deploy: &backend-deploy
   resources:

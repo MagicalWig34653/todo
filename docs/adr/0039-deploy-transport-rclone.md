@@ -179,6 +179,38 @@ Betreibers (2.12.): eine Sperre nur bei echtem Schaden; keine bestehende Funktio
 **Folgen:** Ein Mitglied mit „Bearbeiten“ kann veröffentlichen und zurücknehmen, aber weder Ziel noch Zugangsdaten ändern. Die internen
 Netze sind für jedes Konto erreichbar, die genannten Bereiche nicht. Der Testschalter `DEPLOY_ALLOW_PRIVATE_HOSTS=1` bleibt ein reiner Testschalter.
 
+### Nachtrag 3.12.2026 (2): Weg aus der Sperre der eigenen Adresse, Löschen verweigert (Abnahme f-6b118920)
+
+**Anlass:** Die Sperrmeldung nannte „wer den Todolino-Server betreibt“ als Zuständigen, aber dieser hatte keinen Weg; Webseiten auf demselben
+Host wie Todolino (Linos Fall) ließen sich nicht als Ziel anlegen. Verweigerte ein Server das Löschen, hieß es „Dateien anlegen ist nicht erlaubt“.
+
+1. **Zwei Codes statt einem.** `deploy_target_blocked` bleibt für das, was niemand öffnen kann (Loopback, Link-Local, Cloud-Metadaten,
+   reservierte Bereiche, unbekannte Namen); die Meldung sagt das ausdrücklich. Neu `deploy_target_own_server` für die Adressen des
+   Todolino-Servers selbst (Schnittstellen, Namen aus RP_ORIGIN/OAUTH_ISSUER). Trifft ein Name beides, gilt `deploy_target_blocked`.
+2. **Betreiberschalter `DEPLOY_ALLOW_OWN_SERVER=true`** (Umgebung, wirkt auch mit `--env production`, Standard aus): die eigenen Adressen
+   gelten dann wie jede andere Adresse (öffentlich oder intern = offen). Loopback, Link-Local und Metadaten bleiben gesperrt. Kein Schalter
+   in der PWA: Die Entscheidung gehört dem Betrieb, nicht einem Konto mit Admin-Recht in der App. Restrisiko mit Schalter: Ein Verwalter
+   eines Projekts kann SFTP/FTP auf Ports des eigenen Hosts richten (z. B. den sshd des Hosts); Todolino selbst spricht kein SFTP/FTP, die
+   Prüfadressen bleiben bei https-GET. Ob die Sperre ab Werk bleibt, entscheidet Lino (Karte E3A96243).
+3. **`deploy_delete_denied`:** rclone meldet `Couldn't delete: remove …: permission denied` (gemessen gegen atmoz/sftp mit
+   `internal-sftp -P remove`, Login `keinloeschen`); jede Verweigerung aus `delete` ist ein verweigertes Löschen, nie ein verweigertes Anlegen.
+   Der Verbindungstest nennt dann seine liegen gebliebene Probedatei.
+
+### Nachtrag 3.12.2026 (3): Ursache statt Sammelcode (Abnahme f-6b118920, Runde 2)
+
+**Anlass:** Verweigerte der Server nur das Löschen, zeigte der Verbindungstest „Schreiben: geht nicht“, obwohl die Probedatei angelegt war;
+im Lauf sprach die Meldung von der Probedatei des Tests. `deploy_target_blocked` sagte bei einem Tippfehler „Niemand kann diese Sperre aufheben“.
+
+1. **Löschen ist ein eigener Schritt.** Der Verbindungstest meldet `write: true, delete: false, step: delete`; ein Lauf meldet
+   `failedStep: delete` und in `failedPath` die Datei, die auf dem Server bleibt. Die PWA nennt im Test die Probedatei, im Lauf die Datei
+   des Laufs, und die Rechtezeile zeigt „Löschen: geht nicht“.
+2. **Ein Code je Grund:** `deploy_target_loopback`, `deploy_target_metadata`, `deploy_target_link_local`, `deploy_target_blocked` (nur noch
+   reservierte Bereiche und Übergangsschreibweisen). Treffen mehrere Adressen eines Namens verschiedene Gründe, gilt metadata, loopback,
+   link_local, blocked, own_server. Ein Name ohne Adresse ist `deploy_target_unresolvable`, keine Sperre, mit Hinweis auf Tippfehler.
+   Die PWA stellt den eingegebenen Host vor die Meldung.
+3. **Klassifizierung:** `remove /…` allein ist kein verweigertes Löschen mehr (rclone räumt so auch eine Zwischendatei nach einem
+   gescheiterten Anlegen auf); nur `Couldn't delete` zählt.
+
 ## Verworfen
 
 - Nativ (Option 1): später möglich, wenn rclone stört (z. B. Prozesskosten bei sehr großen Bäumen). Die Swift-Seite kapselt den
