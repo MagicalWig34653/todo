@@ -1,8 +1,8 @@
 # Arbeitsplan
 
-## Checkpoint 03.12.2026 (4): Was ist neu in update.sh (`1A69D7DF`, f-b9ec0d6d)
+## Checkpoint 03.12.2026 (5): Was ist neu in update.sh (`1A69D7DF`, f-b9ec0d6d)
 
-- Stand: Änderungsliste im Image-Label, Anzeige vor der Bestätigung, Fallback ohne Liste; Details in STATUS 03.12. (4). Kein Deploy.
+- Stand: Änderungsliste im Image-Label, Anzeige vor der Bestätigung, Fallback ohne Liste; Details in STATUS 03.12. (5). Kein Deploy.
 - Nächster Schritt: nach dem Merge `update.sh --dry-run --tag sha-<neu>` gegen GHCR als Echtprobe; Server-Update bei Lino.
 
 ## Checkpoint 03.12.2026 – Drei Korrekturen am Deploy-Reiter

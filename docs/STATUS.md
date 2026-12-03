@@ -1,6 +1,6 @@
 # Status
 
-## Nachtrag 03.12.2026 (4): update.sh zeigt vor dem Update, was neu ist (Karte `1A69D7DF`, Erwartung f-b9ec0d6d; Betriebsskripte + CI, kein Deploy, kein Image-Push von Hand)
+## Nachtrag 03.12.2026 (5): update.sh zeigt vor dem Update, was neu ist (Karte `1A69D7DF`, Erwartung f-b9ec0d6d; Betriebsskripte + CI, kein Deploy, kein Image-Push von Hand)
 
 - `deploy/swarm/update.sh` zeigt vor der Bestätigung, auch bei `--dry-run`, „Was ist neu (<laufend> -> <neu>):“ mit den Stichpunkten zwischen laufender und neuer Revision; ohne Liste „keine Änderungsliste im Image“, das Update läuft weiter. Anzeige in `deploy/swarm/changes.sh` (neu, im Deploy-Branch gelistet), Registry-Zugriff `image_config_of`/`revision_in_config` in `lib.sh`.
 - CI: `docker-publish.yml` erzeugt die Liste mit `scripts/image-changes.sh --label` (neu; Checkout mit Tiefe 250) und legt sie als Label `org.todolino.changes` (gzip + base64, rund 17 KB) ins Image. Kein GitHub-Token auf dem Server; Label anonym aus der öffentlichen Registry.
