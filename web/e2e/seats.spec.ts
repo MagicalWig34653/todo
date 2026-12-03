@@ -53,11 +53,11 @@ async function publish(r: Report | null, over: { stale?: boolean; ageMs?: number
 	if (REAL) {
 		await setMocks(page, []);
 		if (r) {
-			// The server accepts one report per 5 s and account.
+			// Wait from the previous response so the server always has a full 5 s between reports.
 			await page.waitForTimeout(Math.max(0, lastPut + 5_200 - Date.now()));
-			lastPut = Date.now();
 			const res = await page.request.put('/v1/seats', { ...json, data: r });
 			expect(res.status(), await res.text()).toBe(200);
+			lastPut = Date.now();
 		}
 		return;
 	}
