@@ -17,6 +17,7 @@ import type {
 	GitHubRepositoryList,
 	GitHubSetupAnswer
 } from './github.js';
+import type { AssistantStatus } from './assistantUsage.js';
 import type { SettingsUpdate, UsageDays, UsageSettings, UsageSummary } from './usage.js';
 import { selectionBody, type ProjectGroup, type Selection, type SelectionChange, type SelectionDTO, type SelectionPreview } from './projectGroups.js';
 
@@ -1567,6 +1568,7 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 
 		// Situation lights (contracts/system-status.yaml)
 		systemStatus: () => request<SystemStatusResponse>('GET', '/system-status'),
+		assistantStatus: () => request<AssistantStatus>('GET', '/admin/assistant'),
 
 		// Command center (contracts/command-center.yaml)
 		commandCenter: (p: CommandCenterParams) =>

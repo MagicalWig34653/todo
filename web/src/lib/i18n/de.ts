@@ -14,8 +14,10 @@ import { deVoicePrivacy } from './de-voice-privacy.js';
 import { dePipeline } from './de-pipeline.js';
 import { deUsage } from './de-usage.js';
 import { deSeats } from './de-seats.js';
+import { deAssistant } from './de-assistant.js';
 
 export const de = {
+	...deAssistant,
 	...deVoicePrivacy,
 	...deNotify,
 	...deAssign,

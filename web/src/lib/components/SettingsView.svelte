@@ -26,6 +26,7 @@
 	import AdminInfo from './settings/AdminInfo.svelte';
 	import ServerOverview from './settings/ServerOverview.svelte';
 	import ServerSettingsPage from './settings/ServerSettingsPage.svelte';
+	import AssistantUsage from './settings/AssistantUsage.svelte';
 	import ClaudeConnect from './help/ClaudeConnect.svelte';
 
 	/**
@@ -160,6 +161,7 @@
 			{:else if id === 'verwaltung-server'}
 				<ServerOverview />
 			{:else if id && SERVER_CATEGORY_BY_ENTRY[id]}
+				{#if id === 'verwaltung-claude-api'}<AssistantUsage />{/if}
 				<ServerSettingsPage category={SERVER_CATEGORY_BY_ENTRY[id]} />
 			{:else if id === 'verwaltung-system'}
 				<AdminInfo kind="system" />
