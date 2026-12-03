@@ -51,6 +51,22 @@
 		query = '';
 		onarea(to);
 	}
+	// Long lists (admins see every group): keep the active entry in view, not below the list's edge (f-b9ea9a80 B6).
+	// Until the page scrolls, the list starts lower than where it sticks; the bottom padding lets the last entries scroll up into view.
+	let nav: HTMLElement | undefined = $state();
+	$effect(() => {
+		void id;
+		void groups;
+		const el = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+		if (!nav || !el || nav.scrollHeight <= nav.clientHeight) return;
+		const box = nav.getBoundingClientRect();
+		const r = el.getBoundingClientRect();
+		// What one sees of the list ends at the window or at a scrolling area around it, whichever is higher.
+		let bottom = Math.min(box.bottom, window.innerHeight);
+		for (let n = nav.parentElement; n; n = n.parentElement)
+			if (getComputedStyle(n).overflowY !== 'visible') bottom = Math.min(bottom, n.getBoundingClientRect().bottom);
+		if (r.top < box.top || r.bottom > bottom) nav.scrollTop += r.top - box.top - (bottom - box.top - r.height) / 2;
+	});
 	const item = 'flex min-h-10 w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm transition-colors hover:bg-muted aria-[current=page]:bg-ui-accent-soft aria-[current=page]:text-ui-accent-ink aria-[current=page]:font-medium';
 </script>
 
@@ -62,7 +78,7 @@
 	/>
 
 	<div class="grid gap-6 md:grid-cols-[15rem_minmax(0,1fr)]">
-		<nav class={['flex-col gap-3 md:sticky md:top-16 md:max-h-[calc(100dvh-5rem)] md:self-start md:overflow-y-auto', id !== undefined ? 'hidden md:flex' : 'flex']} aria-label={t('settings.nav')} data-testid="settings-nav">
+		<nav bind:this={nav} class={['flex-col gap-3 md:sticky md:top-16 md:max-h-[calc(100dvh-5rem)] md:self-start md:overflow-y-auto md:pb-32', id !== undefined ? 'hidden md:flex' : 'flex']} aria-label={t('settings.nav')} data-testid="settings-nav">
 			<Input type="search" bind:value={query} placeholder={t('settings.search')} aria-label={t('settings.search')} data-testid="settings-search" />
 			{#if query.trim()}
 				<ul class="flex flex-col gap-0.5" data-testid="settings-search-results">
