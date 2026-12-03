@@ -1,5 +1,12 @@
 # Status
 
+## Nachtrag 03.12.2026 (13): Plätze-Warteschlange, Runde 4 nach Abnahme R3 „Needs changes“ (Karte `15E7AF83`, f-266f6c13; nur Gestaltung)
+
+- Stand: Build `f-266f6c13-r4` hängt an der Karte (PDF 572EDFFA, 40 Bilder `r4-*`), Kommentar 02DE6A14 erklärt r1 bis r3 für überholt. Zwei Fragen an Lino an der Karte: 0433591A (Variante, Empfehlung A), 1BB8EFC2 (Sofort-Platz belegt, Empfehlung „Auf Nr. 1, Kubus bleibt vorn“).
+- Abgearbeitet N1–N7: Fragen gestellt; Sofort-Bilder als ein Ablauf (7C21D0E4 gezogen und arbeitet, danach 9B04E7C5 auf Nr. 1); Kubus-Fall `r4-kubus-a-*` (Knopf „Auf Nr. 2 setzen“); belegtes Ziel heißt „Sofort-Platz belegt“/„Ablegen: auf Nr. 1 setzen“; Zählung behält „2 hängen fest“; Labels mit vollständigem Ablauf. Belege: `design/plaetze-warteschlange/vergleich.md` Abschnitt „Abarbeitung Abnahme R3“, `inventar.md`.
+- PDF mit JPEG-Kopien auf 9,8 MiB verkleinert (Anhang-Grenze 10 MiB).
+- Nächster Schritt: Linos Antworten auf 0433591A und 1BB8EFC2 abwarten, dann Bau der gewählten Variante planen (Vertrag `contracts/seats.yaml` `queue` mit `rank`, `priority`, `due`, `model`). Nichts gebaut.
+
 ## Nachtrag 03.12.2026 (12): Plätze-Warteschlange, Runde 3 nach Abnahme R2 „Needs changes“ (Karte `15E7AF83`, f-266f6c13; nur Gestaltung)
 
 - Neue Vorlage `design/plaetze-warteschlange/r3-plaetze-warteschlange-vorschlaege.pdf` (33 Seiten, Empfehlung A) und 36 Bilder `bilder/r3-*`. Bilder und PDF aus Runde 1 und 2 wurden aus dem Ordner entfernt; es gilt nur `r3-`.
