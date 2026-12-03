@@ -50,7 +50,7 @@
 <tr><td>Zahl frei, belegt, gesperrt</td><td class="ja">ja</td><td class="ja">ja</td><td class="ja">ja</td><td class="nein">nein</td></tr>
 <tr><td>Platzname und Art (claude-1, Codex)</td><td class="ja">ja</td><td class="ja">ja</td><td class="ja">ja</td><td class="nein">nein</td></tr>
 <tr><td>Zustand frei, belegt, gesperrt</td><td class="ja">ja</td><td class="ja">ja</td><td class="ja">ja</td><td class="nein">nein</td></tr>
-<tr><td>Sperrgrund („Wochenziel“)</td><td class="ja">ja</td><td class="teil">ja</td><td class="teil">ja</td><td class="nein">nein</td></tr>
+<tr><td>Sperrgrund als festes Wort („Wochenziel“)</td><td class="ja">ja</td><td class="teil">ja</td><td class="teil">ja</td><td class="nein">nein</td></tr>
 <tr><td>Projekt und Karte, mit Link</td><td class="ja">ja</td><td class="ja">ja</td><td class="nein">nein, „Anderes Projekt“ mit Grund</td><td class="nein">nein</td></tr>
 <tr><td>Seit wann, Lebenszeichen, Frist</td><td class="ja">ja</td><td class="ja">ja</td><td class="nein">nein</td><td class="nein">nein</td></tr>
 <tr><td>Auftrag und Marken (freie Texte des Brain)</td><td class="ja">ja</td><td class="nein">nein</td><td class="nein">nein</td><td class="nein">nein</td></tr>
@@ -64,9 +64,9 @@
 
 <h2>3.4 Regeln, damit über „Anderes Projekt“ nichts durchsickert</h2>
 <ol>
-<li><b>Der Server filtert, nicht die Oberfläche.</b> Was eine Person nicht sehen darf, verlässt den Server nicht. Die PWA bekommt für einen anonymen Platz nur Platzname, Art und Zustand.</li>
+<li><b>Der Server filtert, nicht die Oberfläche.</b> Was eine Person nicht sehen darf, verlässt den Server nicht. Die PWA bekommt für einen anonymen Platz nur Platzname, Art, Zustand und bei gesperrten Plätzen ein festes Wort für den Grund.</li>
 <li><b>Maßgeblich ist die Projekt-ID des Platzes.</b> Der Server prüft damit bei jeder Abfrage neu, ob die Person das Projekt lesen darf. Wird ihr das Recht entzogen, ist der Platz bei der nächsten Abfrage anonym.</li>
-<li><b>Namen kommen aus Todolino, nicht aus der Meldung.</b> Projektname und Kartentitel nimmt der Server für Mitglieder aus der eigenen Datenbank. Die Anzeigetexte des Brain (Projekt, Karte, Auftrag, Marken) sieht nur Lino. So kann ein veralteter oder zu ausführlicher Brain-Text nichts verraten.</li>
+<li><b>Namen kommen aus Todolino, nicht aus der Meldung.</b> Projektname und Kartentitel nimmt der Server für Mitglieder aus der eigenen Datenbank. Die Anzeigetexte des Brain (Projekt, Karte, Auftrag, Marken) sieht nur Lino. So kann ein veralteter oder zu ausführlicher Brain-Text nichts verraten. <b>Das gilt auch für Sperrgrund und Platzname,</b> denn beide sind freier Text des Brain: Mitglieder bekommen statt des Wortlauts eines von fünf festen Wörtern (Wochenziel, Zeitfenster, Maschine belastet, Platte, Sonstiges); den Wortlaut sieht nur Lino. Den Platznamen gibt der Server nur weiter, wenn er die Form „Art-Nummer“ hat (claude-2), sonst steht „Platz 3“.</li>
 <li><b>Platz ohne Projekt-ID ist für Mitglieder immer anonym</b>, auch wenn das Brain einen Projektnamen als Text mitschickt.</li>
 <li><b>Fremde bekommen nichts,</b> auch keine Zahlen. Die Antwort unterscheidet nicht zwischen „es gibt keine Plätze“ und „du darfst sie nicht sehen“.</li>
 <li><b>Nur angenommene Mitglieder zählen.</b> Eine offene Einladung reicht nicht. Wer das Team verlässt, sieht die Plätze sofort nicht mehr.</li>
@@ -86,7 +86,7 @@
 <div class="entscheidung">
 <h4>P2 · Sehen Mitglieder den Sperrgrund („Gesperrt · Wochenziel“)?</h4>
 <ol>
-<li class="empf">Gilt: ja. Der Grund erklärt, warum kein Platz frei wird, und enthält keine Zahlen.</li>
+<li class="empf">Gilt: ja. Der Grund erklärt, warum kein Platz frei wird. Präzisierung nach der Abnahme (Prüfung vom 3.12.): Mitglieder sehen ihn als eines von fünf festen Wörtern, nicht als freien Text des Brain, weil der freie Text Zahlen oder Namen enthalten kann (Regel 3).</li>
 <li>Nein, nur „Gesperrt“; den Grund sieht nur Lino.</li>
 </ol>
 </div>
@@ -127,7 +127,7 @@
 <ol>
 <li>Lino sieht alles wie bisher.</li>
 <li>Mitglied mit Leserecht: Projekt und Karte aus der Datenbank, kein Auftrag, keine Marken, kein Kopf.</li>
-<li>Mitglied ohne Leserecht: Die Antwort enthält weder Projektname, Kartentitel, Auftrag, Marken noch deren IDs (Prüfung auf der rohen Antwort).</li>
+<li>Mitglied ohne Leserecht: Die Antwort enthält weder Projektname, Kartentitel, Auftrag, Marken noch deren IDs, auch nicht im Sperrgrund oder im Platznamen: Ein Platz mit freiem Sperrgrund „Kubus bis 14 Uhr“ und Name „kubus-fix“ kommt als „Sonstiges“ und „Platz 1“ an (Prüfung auf der rohen Antwort).</li>
 <li>Platz ohne Projekt-ID ist für Mitglieder anonym.</li>
 <li>Team abgeschaltet, Einladung offen oder Team verlassen: keine Plätze.</li>
 <li>Fremde: leere Antwort wie heute.</li>

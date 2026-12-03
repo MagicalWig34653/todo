@@ -151,6 +151,7 @@ Alle über `requireAdmin` (`Auth/AuthSupport.swift:108-112`): bares 403 "Forbidd
 | 8.9 | Eigene Pläne entscheiden | Urheber (Verbindung) | `cannot_decide_own_plan` | Vier-Augen | `Pipeline/PipelineService.swift:111` | fachlich nötig |
 | 8.10 | Bestätigungsanfragen bestätigen | Nicht Berechtigte | Fehlercodes forbidden, not_found, version_conflict, connection_revoked, insufficient_scope | ADR 0026 | `ActionRequests/ActionRequestService.swift:76-143` | fachlich nötig |
 | 8.11 | Review-Undo, Sammelfreigabe | Verbindungen | Nicht per MCP; `already_acted_on` | MCP-PARITAET.md | `docs/MCP-PARITAET.md` | unklar |
+| 8.12 | Eigene Entscheidung prüfen (Entscheidungsjournal) | Verbindung, die die Entscheidung selbst eingetragen hat | 403 `cannot_review_own_decision` | Vier-Augen | `CommandCenter/DecisionJournal.swift:160` | fachlich nötig |
 
 ## 9. Sonstiges
 
