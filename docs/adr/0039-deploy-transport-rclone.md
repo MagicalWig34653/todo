@@ -196,6 +196,21 @@ Host wie Todolino (Linos Fall) ließen sich nicht als Ziel anlegen. Verweigerte 
    `internal-sftp -P remove`, Login `keinloeschen`); jede Verweigerung aus `delete` ist ein verweigertes Löschen, nie ein verweigertes Anlegen.
    Der Verbindungstest nennt dann seine liegen gebliebene Probedatei.
 
+### Nachtrag 3.12.2026 (3): Ursache statt Sammelcode (Abnahme f-6b118920, Runde 2)
+
+**Anlass:** Verweigerte der Server nur das Löschen, zeigte der Verbindungstest „Schreiben: geht nicht“, obwohl die Probedatei angelegt war;
+im Lauf sprach die Meldung von der Probedatei des Tests. `deploy_target_blocked` sagte bei einem Tippfehler „Niemand kann diese Sperre aufheben“.
+
+1. **Löschen ist ein eigener Schritt.** Der Verbindungstest meldet `write: true, delete: false, step: delete`; ein Lauf meldet
+   `failedStep: delete` und in `failedPath` die Datei, die auf dem Server bleibt. Die PWA nennt im Test die Probedatei, im Lauf die Datei
+   des Laufs, und die Rechtezeile zeigt „Löschen: geht nicht“.
+2. **Ein Code je Grund:** `deploy_target_loopback`, `deploy_target_metadata`, `deploy_target_link_local`, `deploy_target_blocked` (nur noch
+   reservierte Bereiche und Übergangsschreibweisen). Treffen mehrere Adressen eines Namens verschiedene Gründe, gilt metadata, loopback,
+   link_local, blocked, own_server. Ein Name ohne Adresse ist `deploy_target_unresolvable`, keine Sperre, mit Hinweis auf Tippfehler.
+   Die PWA stellt den eingegebenen Host vor die Meldung.
+3. **Klassifizierung:** `remove /…` allein ist kein verweigertes Löschen mehr (rclone räumt so auch eine Zwischendatei nach einem
+   gescheiterten Anlegen auf); nur `Couldn't delete` zählt.
+
 ## Verworfen
 
 - Nativ (Option 1): später möglich, wenn rclone stört (z. B. Prozesskosten bei sehr großen Bäumen). Die Swift-Seite kapselt den

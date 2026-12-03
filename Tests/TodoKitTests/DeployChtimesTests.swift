@@ -15,10 +15,13 @@ final class DeployChtimesTests: XCTestCase {
     static let createDenied = "2026/12/03 02:56:01 ERROR : a.txt: Failed to copy: Update Create failed: permission denied\n2026/12/03 02:56:01 NOTICE: Failed to copy with 2 errors: last error was: Update Create failed: permission denied"
 
     /// Abnahme f-6b118920, Befund 1: real text of atmoz/sftp with `internal-sftp -P remove` (`rclone delete`).
+    static let createWithCleanup = "2026/12/03 13:40:00 ERROR : css/a.txt: Failed to copy: open /site/css/a.txt.partial: permission denied; remove /site/css/a.txt.partial: no such file or directory"
     static let deleteDenied = "2026/12/03 11:12:37 ERROR : probe.txt: Couldn't delete: remove /site/probe.txt: permission denied\n2026/12/03 11:12:37 ERROR : Attempt 3/3 failed with 2 errors and: failed to delete 1 files\n2026/12/03 11:12:37 NOTICE: Failed to delete with 2 errors: last error was: failed to delete 1 files"
 
     func testEachRefusedStepOfAWriteHasItsOwnCode() {
         XCTAssertEqual(RcloneDeployTransport.classify(Self.deleteDenied, writing: true), "deploy_delete_denied")
+        // Abnahme f-6b118920, Befund 5: "remove /" alone (rclone cleaning up a partial file after a refused create) is no refused delete.
+        XCTAssertEqual(RcloneDeployTransport.classify(Self.createWithCleanup, writing: true), "deploy_write_denied")
         XCTAssertEqual(RcloneDeployTransport.classify(Self.timeDenied, writing: true), "deploy_time_denied")
         XCTAssertEqual(RcloneDeployTransport.classify(Self.renameDenied, writing: true), "deploy_rename_denied")
         XCTAssertEqual(RcloneDeployTransport.classify(Self.folderDenied, writing: true), "deploy_folder_denied")

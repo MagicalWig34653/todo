@@ -921,7 +921,7 @@ test('real SFTP server that refuses to set the modification time (chtimes): test
 	await rows().first().getByTestId('deploy-test').click();
 	await expect(dialog().getByTestId('deploy-test-result')).toHaveText(/^Verbindung ok: \d+ Dateien im Basispfad\.$/, { timeout: 60_000 });
 	await expect(dialog().getByTestId('deploy-test-timenote')).toContainText('Änderungszeit');
-	await expect(dialog().getByTestId('deploy-test-rights')).toHaveText('Lesen: geht · Schreiben: geht');
+	await expect(dialog().getByTestId('deploy-test-rights')).toHaveText('Lesen: geht · Schreiben: geht · Löschen: geht');
 	if (SHOTS) await shotBoth('chtimes-verbindungstest', dialog().getByTestId('deploy-test-timenote'));
 
 	const first = await planUpload(target, { 'index.php': 'hi\n', 'zeit/neu.php': '<?php echo 1;\n' }, 'Erster Lauf');
@@ -959,15 +959,16 @@ test('real SFTP server that refuses to delete: test and run say „Löschen“, 
 	const target = await realTarget('Ohne Löschen', 'Ohne Löschen Test', 'keinloeschen', 'keinloeschen-Geheim-6e14');
 	await rows().first().getByTestId('deploy-test').click();
 	const result = dialog().getByTestId('deploy-test-result');
-	await expect(result).toContainText('Beim Schreiben: Löschen ist nicht erlaubt.', { timeout: 60_000 });
+	// Runde 2: the probe file was written, only removing it failed.
+	await expect(result).toContainText('Beim Löschen: Löschen ist nicht erlaubt.', { timeout: 60_000 });
 	await expect(result).not.toContainText('anlegen ist nicht erlaubt');
 	await expect(result).toContainText('.todolino-schreibtest-');
-	await expect(dialog().getByTestId('deploy-test-rights')).toHaveText('Lesen: geht · Schreiben: geht nicht');
+	await expect(dialog().getByTestId('deploy-test-rights')).toHaveText('Lesen: geht · Schreiben: geht · Löschen: geht nicht');
 	if (SHOTS) await shotBoth('loeschen-verweigert-verbindungstest', result);
 
 	// A run that deletes a file the server keeps: the history names the refused delete.
 	const made = await page.request.post(`/v1/deploy-targets/${target}/plans`, { ...json, data: {
-		files: manifestOf({ 'index.php': 'hi\n' }), deletes: ['designer.html'], note: 'Löschen', ref: 'main@abc1234' } });
+		files: manifestOf({ [`neu-${Date.now()}.php`]: 'neu\n' }), deletes: ['designer.html'], note: 'Löschen', ref: 'main@abc1234' } });
 	expect(made.ok(), await made.text()).toBeTruthy();
 	const plan = ((await made.json()) as { plan: { id: string } }).plan;
 	expect((await page.request.post(`/v1/deploy-plans/${plan.id}/request`, { ...json, data: {} })).ok()).toBeTruthy();
@@ -976,7 +977,10 @@ test('real SFTP server that refuses to delete: test and run say „Löschen“, 
 	await reviewPlan(plan.id);
 	await confirmPlan().click();
 	await expect(planCard(plan.id).getByTestId('deploy-plan-state')).toHaveText('fehlgeschlagen', { timeout: 60_000 });
-	await expect(planCard(plan.id)).toContainText('Beim Schreiben: Löschen ist nicht erlaubt.');
+	await expect(planCard(plan.id)).toContainText('Beim Löschen: Löschen ist nicht erlaubt.');
+	await expect(planCard(plan.id)).toContainText('„designer.html“ liegt weiter auf dem Server.');
+	await expect(planCard(plan.id)).toContainText('1 Datei wurde trotzdem geändert.');
+	await expect(planCard(plan.id)).not.toContainText('Verbindungstest');
 	expect(serverFile('keinloeschen', 'designer.html')).toBe('<p>vom Designer</p>\n');
 	if (SHOTS) await shotPlans('loeschen-verweigert-lauf', 'Ohne Löschen', plan.id);
 });

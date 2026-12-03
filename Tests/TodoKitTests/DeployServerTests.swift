@@ -238,9 +238,13 @@ final class DeployServerTests: XCTestCase {
             XCTAssertEqual(test.body["ok"] as? Bool, false, test.text)
             XCTAssertEqual(test.body["code"] as? String, "deploy_delete_denied", test.text)
             XCTAssertEqual(test.body["read"] as? Bool, true, test.text)
-            XCTAssertEqual(test.body["step"] as? String, "write", test.text)
+            // Abnahme f-6b118920, Runde 2: the probe file was written, only removing it failed. Writing works, deleting does not.
+            XCTAssertEqual(test.body["write"] as? Bool, true, test.text)
+            XCTAssertEqual(test.body["delete"] as? Bool, false, test.text)
+            XCTAssertEqual(test.body["step"] as? String, "delete", test.text)
 
-            let made = try await f.post("/v1/deploy-targets/\(id)/plans", ["files": [DeployTargetTests.upload("index.php", "hi\n")], "deletes": ["designer.html"]])
+            let made = try await f.post("/v1/deploy-targets/\(id)/plans", ["files": [DeployTargetTests.upload("index.php", "neu \(UUID().uuidString)\n")],
+                                                                                 "deletes": ["designer.html"]])
             let plan = try XCTUnwrap(made.body["plan"] as? Obj, made.text)
             XCTAssertEqual((plan["summary"] as? Obj)?["delete"] as? Int, 1, made.text)
             let planID = try XCTUnwrap(plan["id"] as? String)
@@ -248,7 +252,11 @@ final class DeployServerTests: XCTestCase {
             let run = try await f.post("/v1/deploy-plans/\(planID)/approve", ["overrideDrift": true])
             XCTAssertEqual(run.body["state"] as? String, "failed", run.text)
             XCTAssertEqual(run.body["code"] as? String, "deploy_delete_denied", run.text)
-            XCTAssertEqual(run.body["failedStep"] as? String, "write", run.text)
+            // The run names its own file, not the probe file of the connection test.
+            XCTAssertEqual(run.body["failedStep"] as? String, "delete", run.text)
+            XCTAssertEqual(run.body["failedPath"] as? String, "designer.html", run.text)
+            // New content (an earlier run may have left index.php behind): the upload before the refused delete went through.
+            XCTAssertEqual(run.body["written"] as? [String], ["index.php"], run.text)
             assertNoSecret(f, [test.text, run.text], Self.noDeletePassword)
         }
     }

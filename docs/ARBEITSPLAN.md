@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 03.12.2026 (3): Nachforderung f-6b118920, Runde 2 (`E3A96243`)
+
+- Stand: Löschen als eigener Schritt (Test `delete`, Lauf `failedPath`), Sperrcodes je Grund plus `deploy_target_unresolvable`, Host in der Sperrmeldung, Befunde 5 und 6, Bilder mit „Hier prüfen“-Zeilen; Details in STATUS 03.12. (3). Kein Deploy.
+- Nächster Schritt: erneute Abnahme durch das Brain; Server-Deploy bei Lino.
+
 ## Checkpoint 03.12.2026 (2): Nachforderung f-6b118920 (`E3A96243`)
 
 - Stand: Löschcode `deploy_delete_denied`, Betriebsschalter `DEPLOY_ALLOW_OWN_SERVER` mit eigenem Code `deploy_target_own_server`, Bilder 390/1280 hell/dunkel; Details und Testnachweise in STATUS 03.12. (2). Kein Deploy.

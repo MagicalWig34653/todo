@@ -755,7 +755,8 @@ struct DeployUploadService: Sendable {
                         }
                     }
                 }
-                if !deletes.isEmpty { try await app.deployTransport.delete(conn, paths: deletes) }
+                // Its own step: a refused delete names the file of this run, not a write (abnahme f-6b118920, Runde 2).
+                if !deletes.isEmpty { stage = "delete"; try await app.deployTransport.delete(conn, paths: deletes) }
             } catch let e as DeployTransportError { failure = e }
             if failure != nil { try? await removeLeftovers(of: uploads.map(\.path), conn) }
             // 4. What is really on the server now.
@@ -784,7 +785,7 @@ struct DeployUploadService: Sendable {
         } catch let e as DeployTransportError {
             code = e.code
             data.failedStep = DeployStep.of(e.code, during: stage)
-            if e.code == "deploy_dependency_missing" { data.failedPath = e.path }
+            if e.code == "deploy_dependency_missing" || e.code == "deploy_delete_denied" { data.failedPath = e.path }
             data.failedFolder = e.path.map(DeployStep.folder(of:))
         } catch let e as any AbortError where DeployRefusal.codes.contains(e.reason) || e.reason == "encryption_key_missing" {
             code = e.reason

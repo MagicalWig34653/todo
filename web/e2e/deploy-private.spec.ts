@@ -11,10 +11,18 @@ const SFTP_HOST = process.env.E2E_PRIVATE_SFTP_HOST;
 const HOST = SFTP_HOST ?? '10.213.0.9';
 const SHOTS = process.env.E2E_SHOTS;
 const SETTING = 'security.deployPrivateTargets';
-// What is locked, why, and who can change it.
-const BLOCKED = /^Diese Adresse ist als Ziel gesperrt:.*Grund:.*Todolino selbst.*Niemand kann diese Sperre aufheben/s;
+// What is locked, why, and who can change it; the message names the typed host and the one reason that applies (Runde 2).
+const locked = (host: string, what: string) => new RegExp(`^Host „${host.replace(/\./g, '\\.')}“: ${what}.*Grund:.*Niemand kann diese Sperre aufheben`, 's');
+const LOCKS: [string, RegExp][] = [
+	['127.0.0.1', locked('127.0.0.1', 'Loopback-Adresse')],
+	['169.254.169.254', locked('169.254.169.254', 'Adresse eines Cloud-Metadatendienstes')],
+	['100.100.100.200', locked('100.100.100.200', 'Adresse eines Cloud-Metadatendienstes')]
+];
+// A typo is no lock: its own message with a hint (.invalid never resolves, RFC 6761).
+const TYPO_HOST = 'sftp.tippfehler.invalid';
+const TYPO = /^Host „sftp\.tippfehler\.invalid“: Dieser Name lässt sich nicht auflösen\..*Tippfehler/s;
 // Abnahme f-6b118920: an address of the server itself names the operator and the concrete way (DEPLOY_ALLOW_OWN_SERVER=true).
-const OWN = /^Diese Adresse gehört zum Todolino-Server selbst\..*Grund:.*Wer den Todolino-Server betreibt.*DEPLOY_ALLOW_OWN_SERVER=true/s;
+const OWN = /Diese Adresse gehört zum Todolino-Server selbst\..*Grund:.*Wer den Todolino-Server betreibt.*DEPLOY_ALLOW_OWN_SERVER=true/s;
 // An address of the backend under test (scripts/e2e-ci.sh: the container's own address); without it that check is skipped.
 const OWN_HOST = process.env.E2E_OWN_SERVER_HOST;
 const json = { headers: { 'Content-Type': 'application/json' } };
@@ -93,9 +101,14 @@ test('an administrator saves an internal address without any release; loopback, 
 	targetID = (await rows(admin).first().getAttribute('data-target-id')) ?? '';
 	expect(targetID).toBeTruthy();
 	await shots(admin, '1-interne-adresse-gespeichert');
-	for (const host of ['127.0.0.1', '169.254.169.254', '100.100.100.200']) await refusedOnSave(admin, host, BLOCKED);
+	for (const [host, message] of LOCKS) await refusedOnSave(admin, host, message);
 	await fillTarget(admin, 'Gesperrt', '127.0.0.1');
 	await shots(admin, '2-gesperrt-mit-klartext');
+	await form(admin).getByRole('button', { name: 'Abbrechen' }).click();
+	await fillTarget(admin, 'Vertippt', TYPO_HOST);
+	await expect(form(admin).getByTestId('deploy-form-error')).toHaveText(TYPO);
+	await expect(form(admin).getByTestId('deploy-form-error')).not.toContainText('Sperre');
+	await shots(admin, '2b-name-nicht-aufloesbar');
 	await form(admin).getByRole('button', { name: 'Abbrechen' }).click();
 	if (OWN_HOST) {
 		await refusedOnSave(admin, OWN_HOST, OWN);
@@ -145,8 +158,8 @@ test('another account without administrator rights saves and uses internal targe
 	await openTargets(guest);
 	await fillTarget(guest, 'Gabis Server', HOST);
 	await expect(dialog(guest).getByTestId('deploy-status')).toHaveText('Ziel gespeichert.');
-	await refusedOnSave(guest, '127.0.0.1', BLOCKED);
-	await refusedOnSave(guest, '169.254.169.254', BLOCKED);
+	await refusedOnSave(guest, ...LOCKS[0]);
+	await refusedOnSave(guest, ...LOCKS[1]);
 	await shots(guest, '4-anderes-konto-intern');
 	if (SFTP_HOST) {
 		// The administrator's target: the connection is made for them as well.

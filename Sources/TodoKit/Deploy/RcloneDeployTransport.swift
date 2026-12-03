@@ -87,7 +87,8 @@ struct RcloneDeployTransport: DeployTransport {
             // Which step of a write the server refused (abnahme f-a5b894fb): folder, rename, time, or the file itself.
             if s.contains("mkparentdir failed") || s.contains("mkdir ") { return "deploy_folder_denied" }
             // Abnahme f-6b118920: a refused delete is no refused create.
-            if s.contains("couldn't delete") || s.contains("remove /") { return "deploy_delete_denied" }
+            // Only rclone's own words for a delete: "remove /…" also appears when it cleans up after a refused create (Befund 5).
+            if s.contains("couldn't delete") { return "deploy_delete_denied" }
             if s.contains("rename failed") { return "deploy_rename_denied" }
             if isTimeRefusal(stderr) { return "deploy_time_denied" }
             return "deploy_write_denied"

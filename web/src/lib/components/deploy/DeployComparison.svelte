@@ -3,7 +3,7 @@
 	import { api } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
 	import {
-		blockerText, canApprove, compareChoice, deployErrorText, endpointLabel, isDecidable, isFirstUploadLock, isWritable, planSource, transferFailureText,
+		blockerText, canApprove, changedAnywayText, compareChoice, deployErrorText, endpointLabel, isDecidable, isFirstUploadLock, isOpenPlan, isWritable, planSource, transferFailureText,
 		type CompareFile, type DeployPartialUpload, type DeployCompareResult, type DeployGitHubInfo, type DeployPlan, type DeployTarget
 	} from '#lib/deploy.js';
 	import { branchPullable, fetchToBranch, type BranchOutcome } from '#lib/deployBranch.js';
@@ -231,6 +231,8 @@
 			if (load !== plansLoad) return;
 			plans = result.items;
 			plansStatus = 'ready';
+			// "Rückweg geplant" only while that way back is still open (abnahme f-6b118920, Befund 6).
+			if (plansMessage === t('deploy.plans.rollbackPlanned') && !plans.some((p) => p.kind === 'rollback' && isOpenPlan(p))) plansMessage = '';
 		} catch {
 			if (load === plansLoad) plansStatus = 'failed';
 		}
@@ -533,7 +535,7 @@
 								{#if run.canRollback}<p>{t('deploy.variant.failureBackup')}</p>{/if}
 							{/if}
 							{#if run.written.length && run.failedStep !== 'health'}
-								<p>{t('deploy.variant.partial', { n: run.written.length })}</p>
+								<p>{changedAnywayText(run.written.length, true)}</p>
 							{/if}
 						</div>
 					{/if}

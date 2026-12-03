@@ -104,6 +104,7 @@ export const deDeploy = {
 	'deploy.variant.httpFailed': 'Die Seite funktioniert gerade nicht (HTTP {status}).',
 	'deploy.variant.httpUnavailable': 'Todolino konnte die Seite nach der Synchronisierung nicht erreichen.',
 	'deploy.variant.partial': '{n} Dateien wurden bereits geändert.',
+	'deploy.variant.partialOne': '1 Datei wurde bereits geändert.',
 	'deploy.variant.openSite': 'Seite öffnen',
 	'deploy.variant.undo': 'Rückgängig',
 	'deploy.variant.restored': 'Änderungen auf {target} zurückgenommen.',
@@ -150,6 +151,10 @@ export const deDeploy = {
 	'deploy.test.ok': 'Verbindung ok: {files} Dateien im Basispfad.',
 	'deploy.test.okNoCount': 'Verbindung ok.',
 	'deploy.test.rights': 'Lesen: {read} · Schreiben: {write}',
+	'deploy.test.rightsDelete': 'Lesen: {read} · Schreiben: {write} · Löschen: {delete}',
+	'deploy.test.probeLeft': 'Die Probedatei des Verbindungstests (.todolino-schreibtest-….txt) liegt noch im Basispfad; sie kann weg.',
+	'deploy.run.deleteLeft': '„{path}“ liegt weiter auf dem Server.',
+	'deploy.hostPrefix': 'Host „{host}“: ',
 	'deploy.test.yes': 'geht',
 	'deploy.test.no': 'geht nicht',
 	'deploy.step.login': 'Beim Anmelden',
@@ -157,6 +162,7 @@ export const deDeploy = {
 	'deploy.step.backup': 'Beim Sichern',
 	'deploy.step.write': 'Beim Schreiben',
 	'deploy.step.verify': 'Beim Prüfen',
+	'deploy.step.delete': 'Beim Löschen',
 	'deploy.failedFolder': 'Betroffener Ordner: {folder}',
 	'deploy.basePathName': 'Basispfad',
 	'deploy.hostKey.offerTitle': 'Host-Schlüssel prüfen',
@@ -227,8 +233,16 @@ export const deDeploy = {
 	'deploy.error.deploy_private_key_invalid': 'Der SSH-Schlüssel ist ungültig (PEM oder OpenSSH, nur für SFTP).',
 	'deploy.error.deploy_certificate_invalid': 'Das Zertifikat ist kein gültiges PEM (nur für FTPS).',
 	'deploy.error.deploy_rules_invalid': 'Die Regeln sind ungültig (Muster, Anzahl oder Zuordnung).',
+	'deploy.error.deploy_target_loopback':
+		'Loopback-Adresse (127.x.x.x, ::1, 0.0.0.0 oder localhost): Sie zeigt auf den Rechner, auf dem Todolino läuft. Grund: Über so ein Ziel käme ein Projektmitglied an Todolino selbst und an dessen Daten. Niemand kann diese Sperre aufheben, auch nicht der Betrieb. Interne Adressen wie 192.168.x.x oder 10.x.x.x sind erlaubt.',
+	'deploy.error.deploy_target_metadata':
+		'Adresse eines Cloud-Metadatendienstes (etwa 169.254.169.254 oder 100.100.100.200): Dort holt sich ein Cloud-Server seine Zugangsdaten. Grund: Über so ein Ziel käme ein Projektmitglied an die Zugangsdaten des Servers. Niemand kann diese Sperre aufheben, auch nicht der Betrieb.',
+	'deploy.error.deploy_target_link_local':
+		'Link-Local-Adresse (169.254.x.x oder fe80::): Sie gilt nur im Netzsegment des Servers, dort liegen oft Metadaten- und Verwaltungsdienste. Grund: Über so ein Ziel käme ein Projektmitglied an Dienste des Servers selbst. Niemand kann diese Sperre aufheben, auch nicht der Betrieb.',
 	'deploy.error.deploy_target_blocked':
-		'Diese Adresse ist als Ziel gesperrt: Loopback (127.x.x.x, ::1), 169.254.x.x, Cloud-Metadaten oder ein reservierter Bereich, oder der Name lässt sich nicht auflösen. Grund: Über so ein Ziel käme ein Projektmitglied an Todolino selbst oder an die Zugangsdaten des Servers. Niemand kann diese Sperre aufheben, auch nicht der Betrieb. Interne Adressen wie 192.168.x.x oder 10.x.x.x sind erlaubt; bei einem Tippfehler im Namen bitte den Host prüfen.',
+		'Reservierter Adressbereich (Multicast, Dokumentations- und Testnetze oder eine umverpackte IPv6-Schreibweise): Unter so einer Adresse steht kein normaler Server. Grund: Solche Schreibweisen dienen dazu, die übrigen Sperren zu umgehen. Niemand kann diese Sperre aufheben, auch nicht der Betrieb.',
+	'deploy.error.deploy_target_unresolvable':
+		'Dieser Name lässt sich nicht auflösen. Der Server findet zu diesem Host keine Adresse; meist ist es ein Tippfehler. Bitte den Host prüfen, etwa sftp.example.org statt sftp.exmple.org, oder die IP-Adresse eintragen.',
 	'deploy.error.deploy_target_own_server':
 		'Diese Adresse gehört zum Todolino-Server selbst. Grund: Über so ein Ziel käme ein Projektmitglied an Todolino und dessen Daten, deshalb ist das ab Werk gesperrt. Wer den Todolino-Server betreibt, kann solche Ziele freigeben, wenn Webseiten auf demselben Server liegen: Umgebungsvariable DEPLOY_ALLOW_OWN_SERVER=true setzen und Todolino neu starten. In der App gibt es dafür keinen Schalter.',
 	'deploy.error.deploy_target_not_allowed': 'Interne Adressen sind für alle Konten erlaubt. Diese Meldung kommt nur noch von Plänen aus älteren Versionen; bitte erneut planen.',
@@ -248,7 +262,7 @@ export const deDeploy = {
 	'deploy.error.deploy_time_denied':
 		'Die Änderungszeit lässt sich nicht setzen. Bei SFTP hat Todolino es noch einmal ohne Änderungszeit versucht, auch das ist gescheitert. Rechte beim Hoster prüfen oder einen anderen Benutzer eintragen.',
 	'deploy.error.deploy_delete_denied':
-		'Löschen ist nicht erlaubt. Der Server verbietet dieser Anmeldung, Dateien zu löschen. Der Verbindungstest lässt dann seine Probedatei (.todolino-schreibtest-….txt) im Basispfad liegen; sie kann weg. Beim Hoster das Löschen erlauben oder einen Benutzer mit Löschrecht eintragen.',
+		'Löschen ist nicht erlaubt. Der Server verbietet dieser Anmeldung, Dateien zu löschen; Anlegen und Überschreiben gehen. Beim Hoster das Löschen erlauben oder einen Benutzer mit Löschrecht eintragen.',
 	'deploy.error.deploy_read_denied': 'Kein Leserecht. Diese Anmeldung darf den Basispfad auf dem Server nicht lesen.',
 	'deploy.error.deploy_phpstorm_invalid': 'Das ist keine deployment.xml von PhpStorm (oder sie enthält keine Server).',
 	'deploy.error.deploy_phpstorm_missing': 'Im Repository gibt es keine .idea/deployment.xml. Datei wählen oder Inhalt einfügen.',
@@ -488,7 +502,10 @@ export const deDeploy = {
 	'deploy.plans.rollbackAgain': 'Wiederherstellung des zurückgenommenen Stands planen',
 	'deploy.plans.planningRollback': 'Rückweg wird geplant …',
 	'deploy.plans.rollbackPlanned': 'Rückweg geplant. Prüfe ihn und gib ihn frei.',
-	'deploy.plans.done': '{n} Dateien geschrieben.',
-	'deploy.plans.doneOne': '1 Datei geschrieben.',
-	'deploy.plans.failedWritten': '{n} Dateien wurden trotzdem geändert.'
+	'deploy.plans.wroteOne': '1 Datei geschrieben',
+	'deploy.plans.wrote': '{n} Dateien geschrieben',
+	'deploy.plans.deletedOne': '1 Datei gelöscht',
+	'deploy.plans.deleted': '{n} Dateien gelöscht',
+	'deploy.plans.failedWritten': '{n} Dateien wurden trotzdem geändert.',
+	'deploy.plans.failedWrittenOne': '1 Datei wurde trotzdem geändert.'
 } as const;

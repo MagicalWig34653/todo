@@ -74,7 +74,10 @@ struct DeployTestResult: Content {
     /// Card A6B8A6E0: reading (log in and list) and writing (a probe file, removed again) apart; `nil` before the host key is confirmed.
     var read: Bool? = nil
     var write: Bool? = nil
-    /// The step that failed (`login`, `read`, `write`) and, for a refused write, the folder (`""` = base path).
+    /// Abnahme f-6b118920, Runde 2: removing the probe file again, apart from writing it. `false` with `write` true: the server lets
+    /// this login create and overwrite files but not delete them. `nil` when it was not tried.
+    var delete: Bool? = nil
+    /// The step that failed (`login`, `read`, `write`, `delete`) and, for a refused write, the folder (`""` = base path).
     var step: String? = nil
     var failedFolder: String? = nil
     /// Abnahme f-a5b894fb: `false` when the server refuses to set the modification time (chtimes). Uploads work anyway; the files then
@@ -254,18 +257,21 @@ struct DeployService: Sendable {
         if app.deployAllowPrivateHosts { return host }
         let literal = host.contains(":") || host.allSatisfy({ $0.isNumber || $0 == "." })
         let addresses: [String], own: [String]
-        do {
-            addresses = literal ? [host] : try await app.deployAddresses(of: host, port: port)
-            // The operator opened the server's own addresses (DEPLOY_ALLOW_OWN_SERVER=true): they count like any other address.
-            own = app.deployAllowOwnServer ? [] : try await app.deployServerAddresses()
-        } catch { throw Abort(.badRequest, reason: DeployRefusal.blocked) }
+        // A name without an address is no lock but most often a typo (abnahme f-6b118920, Runde 2).
+        do { addresses = literal ? [host] : try await app.deployAddresses(of: host, port: port) }
+        catch { throw Abort(.badRequest, reason: DeployRefusal.unresolvable) }
+        guard !addresses.isEmpty else { throw Abort(.badRequest, reason: DeployRefusal.unresolvable) }
+        // The operator opened the server's own addresses (DEPLOY_ALLOW_OWN_SERVER=true): they count like any other address. Without
+        // the list of its own addresses nothing connects; that switch is then the way out, so the code is the operator's.
+        do { own = app.deployAllowOwnServer ? [] : try await app.deployServerAddresses() }
+        catch { throw Abort(.badRequest, reason: DeployRefusal.ownServer) }
         let ownBytes = Set(own.compactMap(DeployNetworkPolicy.octets))
         let refusals = addresses.map { DeployNetworkPolicy.refusal($0, own: ownBytes) }
         let permitted = zip(addresses, refusals).filter { $0.1 == nil }.map(\.0)
         // By name one forbidden address spoils the target.
         if let first = permitted.first, !byName || permitted.count == addresses.count { return first }
         // What nobody can open wins over what the operator could open.
-        throw Abort(.badRequest, reason: refusals.contains(DeployRefusal.blocked) || refusals.allSatisfy({ $0 == nil }) ? DeployRefusal.blocked : DeployRefusal.ownServer)
+        throw Abort(.badRequest, reason: DeployRefusal.order.first(where: { refusals.contains($0) }) ?? DeployRefusal.blocked)
     }
 
     /// Where the transport connects: SFTP and plain FTP use the checked address (no second name lookup by rclone or
@@ -440,13 +446,19 @@ struct DeployService: Sendable {
             var timeKept = true
             do {
                 timeKept = try await app.deployTransport.upload(conn, files: [DeployUploadFile(path: probe, data: Data("Todolino Schreibtest\n".utf8))]).timeKept
-                try await app.deployTransport.delete(conn, paths: [probe])
             } catch let e as DeployTransportError {
                 return DeployTestResult(ok: false, code: failure(t, e.code, "test"), files: files.count, offeredHostKey: nil, read: true, write: false,
                                         step: DeployStep.of(e.code, during: "write"), failedFolder: e.path.map(DeployStep.folder(of:)))
             }
+            // Writing worked; removing the probe again is its own step (abnahme f-6b118920, Runde 2).
+            do {
+                try await app.deployTransport.delete(conn, paths: [probe])
+            } catch let e as DeployTransportError {
+                return DeployTestResult(ok: false, code: failure(t, e.code, "test"), files: files.count, offeredHostKey: nil, read: true, write: true,
+                                        delete: false, step: "delete", failedFolder: e.path.map(DeployStep.folder(of:)), timeKept: timeKept)
+            }
             app.logger.info("deploy test ok", metadata: ["target": .string(id.uuidString)])
-            return DeployTestResult(ok: true, code: nil, files: files.count, offeredHostKey: nil, read: true, write: true, timeKept: timeKept)
+            return DeployTestResult(ok: true, code: nil, files: files.count, offeredHostKey: nil, read: true, write: true, delete: true, timeKept: timeKept)
         } catch let e as DeployTransportError {
             return DeployTestResult(ok: false, code: failure(t, e.code, "test"), files: nil, offeredHostKey: nil, read: false, write: false,
                                     step: DeployStep.of(e.code, during: "login"))

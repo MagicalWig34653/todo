@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { t, type MessageKey } from '#lib/i18n/index.js';
-	import { blockerText, isFirstUploadLock, transferFailureText, hasOpenRollback, isDecidable, isOpenPlan, isWritable, planSource, sortPlans, stageLabel, type DeployPlan, type DeployTarget } from '#lib/deploy.js';
+	import { blockerText, changedAnywayText, doneText, isFirstUploadLock, transferFailureText, hasOpenRollback, isDecidable, isOpenPlan, isWritable, planSource, sortPlans, stageLabel, type DeployPlan, type DeployTarget } from '#lib/deploy.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
@@ -116,10 +116,10 @@
 					{/if}
 
 					{#if plan.state === 'succeeded'}
-						<p class="text-success font-medium" data-testid="deploy-plan-result">{t(plan.written.length === 1 ? 'deploy.plans.doneOne' : 'deploy.plans.done', { n: plan.written.length })}</p>
+						<p class="text-success font-medium" data-testid="deploy-plan-result">{doneText(plan)}</p>
 						{#if plan.timeKept === false}<p class="text-muted-foreground text-xs" data-testid="deploy-plan-timenote">{t('deploy.timeNote')}</p>{/if}
 					{:else if plan.state === 'failed'}
-						<p class="text-destructive font-medium [overflow-wrap:anywhere]" data-testid="deploy-plan-result">{transferFailureText(plan)}{plan.written.length > 0 && plan.failedStep !== 'health' ? ` ${t('deploy.plans.failedWritten', { n: plan.written.length })}` : ''}</p>
+						<p class="text-destructive font-medium [overflow-wrap:anywhere]" data-testid="deploy-plan-result">{transferFailureText(plan)}{plan.written.length > 0 && plan.failedStep !== 'health' ? ` ${changedAnywayText(plan.written.length)}` : ''}</p>
 					{/if}
 					{#if plan.state === 'planned' && !isDecidable(plan)}
 						<p class="text-muted-foreground text-xs" data-testid="deploy-plan-unasked">{t('deploy.plans.unasked')}</p>

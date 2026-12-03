@@ -73,7 +73,9 @@ export interface DeployTestResult {
 	/** Card A6B8A6E0: logged in and read the base path / wrote and removed a probe file; absent before the host key is confirmed. */
 	read?: boolean;
 	write?: boolean;
-	/** `login` | `read` | `write`: the step that failed. */
+	/** Abnahme f-6b118920: the probe file was removed again; `false` = writing works, deleting is refused. */
+	delete?: boolean;
+	/** `login` | `read` | `write` | `delete`: the step that failed. */
 	step?: string;
 	/** The folder a write was refused in, `""` = base path. */
 	failedFolder?: string;
@@ -346,20 +348,34 @@ export function applyPhpStorm(form: DeployForm, target: DeployTarget, result: De
 	};
 }
 
-export function deployErrorText(e: unknown): string {
+/** Refusals of the address itself; the message then names the host that was typed (abnahme f-6b118920). */
+const addressRefusals = new Set([
+	'deploy_target_loopback',
+	'deploy_target_metadata',
+	'deploy_target_link_local',
+	'deploy_target_blocked',
+	'deploy_target_unresolvable',
+	'deploy_target_own_server'
+]);
+
+export function deployErrorText(e: unknown, host?: string | null): string {
 	const reason = e instanceof ApiError ? e.reason : typeof e === 'string' ? e : undefined;
 	const key = `deploy.error.${reason}` as MessageKey;
-	if (reason && key in de) return t(key);
+	if (reason && key in de) {
+		const prefix = host?.trim() && addressRefusals.has(reason) ? t('deploy.hostPrefix', { host: host.trim() }) : '';
+		return prefix + t(key);
+	}
 	if (e instanceof ApiError && e.status === 404) return t('deploy.error.notFound');
 	return t('deploy.error.generic');
 }
 
 /** Card A6B8A6E0: the error with the step it happened in and, for a refused write, the folder. */
-export function failureText(code: string | null | undefined, step?: string | null, folder?: string | null): string {
-	const text = deployErrorText(code ?? 'deploy_failed');
+export function failureText(code: string | null | undefined, step?: string | null, folder?: string | null, host?: string | null): string {
+	const text = deployErrorText(code ?? 'deploy_failed', host);
 	const key = `deploy.step.${step}` as MessageKey;
 	const head = step && key in de ? `${t(key)}: ` : '';
-	const tail = folder == null ? '' : ` ${t('deploy.failedFolder', { folder: folder === '' ? t('deploy.basePathName') : folder })}`;
+	// A refused delete concerns one file, not a folder; the caller names it.
+	const tail = folder == null || step === 'delete' ? '' : ` ${t('deploy.failedFolder', { folder: folder === '' ? t('deploy.basePathName') : folder })}`;
 	return head + text + tail;
 }
 
@@ -367,7 +383,14 @@ export function failureText(code: string | null | undefined, step?: string | nul
 export function testRights(r: DeployTestResult): string | undefined {
 	if (r.read === undefined || r.write === undefined) return undefined;
 	const yes = (v: boolean) => t(v ? 'deploy.test.yes' : 'deploy.test.no');
+	if (r.delete !== undefined) return t('deploy.test.rightsDelete', { read: yes(r.read), write: yes(r.write), delete: yes(r.delete) });
 	return t('deploy.test.rights', { read: yes(r.read), write: yes(r.write) });
+}
+
+/** A failed connection test: a refused delete leaves the probe file behind, and the text says so (abnahme f-6b118920). */
+export function testFailureText(r: DeployTestResult, host?: string | null): string {
+	const text = failureText(r.code, r.step, r.failedFolder, host);
+	return r.code === 'deploy_delete_denied' ? `${text} ${t('deploy.test.probeLeft')}` : text;
 }
 
 // ---- upload plans (phase 3, ADR 0044) --------------------------------------------------------------------------------
@@ -456,7 +479,26 @@ export function transferFailureText(plan: DeployPlan): string {
 	if (plan.code === 'deploy_health_status') return t('deploy.variant.httpFailed', { status: plan.healthStatus ?? '–' });
 	if (plan.code === 'deploy_dependency_missing' && plan.failedPath) return t('deploy.variant.missingDependency', { path: plan.failedPath });
 	if (plan.code === 'deploy_health_unreachable') return t('deploy.variant.httpUnavailable');
-	return failureText(plan.code, plan.failedStep, plan.failedFolder);
+	const text = failureText(plan.code, plan.failedStep, plan.failedFolder);
+	// A refused delete in a run names the file of the run that is still on the server (abnahme f-6b118920).
+	return plan.code === 'deploy_delete_denied' && plan.failedPath ? `${text} ${t('deploy.run.deleteLeft', { path: plan.failedPath })}` : text;
+}
+
+/** What a finished run did: uploads are "geschrieben", deletes "gelöscht" (abnahme f-6b118920, Runde 2). */
+export function doneText(plan: DeployPlan): string {
+	const written = new Set(plan.written);
+	const deleted = plan.files.filter((f) => f.action === 'delete' && written.has(f.serverPath)).length;
+	const wrote = plan.written.length - deleted;
+	const parts: string[] = [];
+	if (wrote > 0 || deleted === 0) parts.push(wrote === 1 ? t('deploy.plans.wroteOne') : t('deploy.plans.wrote', { n: wrote }));
+	if (deleted > 0) parts.push(deleted === 1 ? t('deploy.plans.deletedOne') : t('deploy.plans.deleted', { n: deleted }));
+	return `${parts.join(', ')}.`;
+}
+
+/** Files a failed run changed anyway; `already` = the wording of the compare view ("bereits"). */
+export function changedAnywayText(n: number, already = false): string {
+	if (already) return n === 1 ? t('deploy.variant.partialOne') : t('deploy.variant.partial', { n });
+	return n === 1 ? t('deploy.plans.failedWrittenOne') : t('deploy.plans.failedWritten', { n });
 }
 
 export interface DeployPlanResult {

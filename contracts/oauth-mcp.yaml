@@ -89,6 +89,9 @@ info:
     deploy_rename_denied, deploy_time_denied; deploy_target_not_allowed wird nicht mehr ausgegeben. Keine neuen Werkzeuge, Parameter oder Scopes.
     Handbuch 1.68.0 (Abnahme f-6b118920, contracts/deploy.yaml 1.14.0, ohne Änderung der Werkzeuge): neue Codes deploy_delete_denied
     (Löschen verweigert) und deploy_target_own_server (Adresse des Todolino-Servers, Betreiberschalter DEPLOY_ALLOW_OWN_SERVER=true).
+    Handbuch 1.69.0 (Abnahme f-6b118920 Runde 2, contracts/deploy.yaml 1.15.0, ohne Änderung der Werkzeuge): Verbindungstest mit delete und
+    step delete; deploy_target_blocked aufgeteilt in deploy_target_loopback, _metadata, _link_local, _blocked (reserviert) und
+    deploy_target_unresolvable (Name nicht auflösbar, keine Sperre).
 servers:
   - url: http://localhost:28080
 paths:

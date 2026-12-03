@@ -9,7 +9,7 @@
 		DEPLOY_STAGES,
 		defaultPort,
 		deployErrorText,
-		failureText,
+		testFailureText,
 		testRights,
 		emptyForm,
 		endpointLabel,
@@ -122,7 +122,7 @@
 			editing = null;
 			message = t('deploy.saved');
 		} catch (e) {
-			formError = deployErrorText(e);
+			formError = deployErrorText(e, form.host);
 		} finally {
 			saving = false;
 			form.password = '';
@@ -144,7 +144,7 @@
 		try {
 			tested = { id: target.id, result: await api.testDeployTarget(target.id) };
 		} catch (e) {
-			tested = { id: target.id, error: deployErrorText(e) };
+			tested = { id: target.id, error: deployErrorText(e, target.host) };
 		} finally {
 			testing = null;
 		}
@@ -161,9 +161,9 @@
 			confirming = false;
 		}
 	}
-	function testText(r: DeployTestResult): string {
+	function testText(r: DeployTestResult, host: string): string {
 		if (r.ok) return typeof r.files === 'number' ? t('deploy.test.ok', { files: r.files }) : t('deploy.test.okNoCount');
-		return failureText(r.code, r.step, r.failedFolder);
+		return testFailureText(r, host);
 	}
 
 	// ---- delete -------------------------------------------------------------------------------------------------------
@@ -397,7 +397,7 @@
 								role="status"
 								class={['text-sm font-medium [overflow-wrap:anywhere]', tested.result?.ok ? 'text-success' : 'text-destructive']}
 								data-testid="deploy-test-result"
-							>{tested.result ? testText(tested.result) : tested.error}</p>
+							>{tested.result ? testText(tested.result, target.host) : tested.error}</p>
 							{#if tested.result && testRights(tested.result)}<p class="text-muted-foreground text-sm" data-testid="deploy-test-rights">{testRights(tested.result)}</p>{/if}
 							{#if tested.result?.ok && tested.result.timeKept === false}<p class="text-muted-foreground text-sm" data-testid="deploy-test-timenote">{t('deploy.timeNote')}</p>{/if}
 						{/if}

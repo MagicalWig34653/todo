@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Todolino Deploy-Ziele (SFTP, FTP, FTPS) – Phase 1a bis 3 (Schreiben nur auf Test-Ziele, nur nach Freigabe)
-  version: 1.14.0
+  version: 1.15.0
   description: |
     Karte 354ADE12, ADR 0039, Konzept im Orchestrator docs/konzept-deploy-sftp.md (Abschnitt 8 vor 1–7).
 
@@ -30,12 +30,15 @@ info:
     Öffentliche und interne Adressen (10/8, 172.16/12, 192.168/16, 100.64/10, fc00::/7): alle Konten, ohne Freigabe (1.13.0, ADR 0039
     Nachtrag 3.12.2026). deploy_target_not_allowed wird nicht mehr ausgegeben (nur noch in Plänen und Clients älterer Versionen lesbar); die
     Servereinstellung security.deployPrivateTargets wird weiter angenommen und hat keine Wirkung; saved_by wird nicht mehr geprüft.
-    Immer abgelehnt (deploy_target_blocked; Klartext: was, warum, und dass niemand es aufheben kann):
-    Loopback, 169.254.0.0/16 und fe80::/10, Cloud-Metadaten, reservierte Bereiche, IPv4-mapped und andere Übergangsformen, unbekannte Namen.
+    Immer abgelehnt (Klartext: was, warum, und dass niemand es aufheben kann), ab 1.15.0 (Abnahme f-6b118920 Runde 2) je Grund ein Code:
+    deploy_target_loopback (127/8, 0/8, ::1, ::, localhost), deploy_target_metadata (Cloud-Metadaten, etwa 169.254.169.254, 100.100.100.200,
+    fd00:ec2::254), deploy_target_link_local (169.254.0.0/16, fe80::/10), deploy_target_blocked (nur noch reservierte Bereiche: Multicast,
+    Dokumentations- und Testnetze, IPv4-mapped und andere Übergangsformen). Nennt ein Name mehrere, gilt die Reihenfolge metadata, loopback,
+    link_local, blocked, own_server. Ein Name ohne Adresse ist keine Sperre: deploy_target_unresolvable (meist ein Tippfehler).
     Ab Werk abgelehnt (deploy_target_own_server, 1.14.0, Abnahme f-6b118920): die Adressen des Todolino-Servers selbst
     (Netzwerkschnittstellen und die Namen aus RP_ORIGIN/OAUTH_ISSUER). Wer den Server betreibt, öffnet sie mit der Umgebungsvariable
     DEPLOY_ALLOW_OWN_SERVER=true (wirkt auch mit --env production; für Webseiten auf demselben Host). Trifft ein Name beides, gilt
-    deploy_target_blocked. FTPS verbindet über den Namen; dort muss jede Adresse des Namens erlaubt sein. Der Testschalter DEPLOY_ALLOW_PRIVATE_HOSTS=1
+    die feste Sperre. FTPS verbindet über den Namen; dort muss jede Adresse des Namens erlaubt sein. Der Testschalter DEPLOY_ALLOW_PRIVATE_HOSTS=1
     wirkt nur ohne --env production.
 
     Käfig: basePath ohne `..`, `.` und leere Segmente ("/" = Wurzel, "" = Login-Verzeichnis); Symlinks auf SFTP werden weder gelistet
@@ -132,7 +135,7 @@ info:
     Der Zielserver wird erst danach gelesen. Ein Webhook ist nicht nötig. Konto löschen entfernt Verbindungen und Zuordnungen.
 
     Fehlercodes der Verbindung: deploy_host_key_unconfirmed, deploy_host_key_mismatch, deploy_tls_untrusted, deploy_auth_failed,
-    deploy_base_path_missing, deploy_unreachable, deploy_target_blocked, deploy_target_own_server, deploy_target_not_allowed (veraltet), deploy_transport_unavailable (rclone fehlt),
+    deploy_base_path_missing, deploy_unreachable, deploy_target_loopback, deploy_target_metadata, deploy_target_link_local, deploy_target_blocked, deploy_target_unresolvable, deploy_target_own_server, deploy_target_not_allowed (veraltet), deploy_transport_unavailable (rclone fehlt),
     deploy_secret_unreadable (Schlüssel rotiert), deploy_failed. Antworten und Logs enthalten nie Zugangsdaten oder Ausgaben von rclone.
 
     Rechte auf dem Server (1.7.0, Karte A6B8A6E0): "Permission denied" ist nie mehr deploy_auth_failed, sondern deploy_read_denied
@@ -167,7 +170,9 @@ info:
     (die Dateien tragen die Zeit des Hochladens). Scheitert auch das, antwortet er deploy_time_denied. Neue Codes statt eines pauschalen
     deploy_write_denied: deploy_folder_denied (Ordner anlegen), deploy_rename_denied (Umbenennen der Zwischendatei), deploy_time_denied
     (Änderungszeit); deploy_write_denied bleibt für das Anlegen einer Datei. 1.14.0 (Abnahme f-6b118920): deploy_delete_denied, wenn der
-    Server das Löschen verweigert (Lauf mit Löschungen, Probedatei des Verbindungstests; die Probedatei bleibt dann liegen). Den zweiten
+    Server das Löschen verweigert (Lauf mit Löschungen, Probedatei des Verbindungstests; die Probedatei bleibt dann liegen). 1.15.0: der
+    Verbindungstest trennt das Löschen vom Schreiben (`write: true`, `delete: false`, `step: delete`); ein Lauf nennt `failedStep: delete`
+    und in `failedPath` die Datei, die auf dem Server bleibt. Den zweiten
     Versuch ohne Änderungszeit gibt es nur bei SFTP. Der Abgleich der Änderungen prüft gegen den gespeicherten Serverstand
     (Hash, Größe und Änderungszeit des Servers nach dem eigenen Lauf), nicht gegen Zeitstempel; Zeitstempel des Repos gelten nur für
     Dateien, die Todolino nie geschrieben hat.
@@ -285,7 +290,7 @@ paths:
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/DeployTargetWrite'}}}}
       responses:
         '201': {description: Angelegt, content: {application/json: {schema: {$ref: '#/components/schemas/DeployTarget'}}}}
-        '400': {description: 'deploy_name_invalid, deploy_stage_invalid, deploy_protocol_invalid, deploy_host_invalid, deploy_port_invalid, deploy_base_path_invalid, deploy_username_invalid, deploy_credentials_required, deploy_credentials_ambiguous, deploy_private_key_invalid, deploy_certificate_invalid, deploy_rules_invalid, deploy_target_blocked, deploy_target_own_server, deploy_target_not_allowed, deploy_target_limit'}
+        '400': {description: 'deploy_name_invalid, deploy_stage_invalid, deploy_protocol_invalid, deploy_host_invalid, deploy_port_invalid, deploy_base_path_invalid, deploy_username_invalid, deploy_credentials_required, deploy_credentials_ambiguous, deploy_private_key_invalid, deploy_certificate_invalid, deploy_rules_invalid, deploy_target_loopback, deploy_target_metadata, deploy_target_link_local, deploy_target_blocked, deploy_target_unresolvable, deploy_target_own_server, deploy_target_not_allowed, deploy_target_limit'}
         '401': {description: Keine Personen-Sitzung}
         '404': {description: Projekt unbekannt oder ohne manage}
         '409': {description: encryption_key_missing}
@@ -587,8 +592,8 @@ components:
         code: {type: string}
         healthStatus: {type: integer, minimum: 100, maximum: 599, description: 'HTTP-Status der ersten fehlgeschlagenen oder letzten erfolgreichen Prüfung der Seite'}
         failedHealthURL: {type: string, format: uri, description: 'Erste fehlgeschlagene Prüfadresse, nur REST'}
-        failedStep: {type: string, enum: [login, read, backup, dependencies, write, verify, health], description: 'Schritt, an dem der Lauf scheiterte'}
-        failedPath: {type: string, description: 'Fehlende PHP-Voraussetzung als Server-Pfad'}
+        failedStep: {type: string, enum: [login, read, backup, dependencies, write, delete, verify, health], description: 'Schritt, an dem der Lauf scheiterte (delete: 1.15.0)'}
+        failedPath: {type: string, description: 'Fehlende PHP-Voraussetzung als Server-Pfad; bei deploy_delete_denied die Datei, die der Server nicht löschen ließ (1.15.0)'}
         failedFolder: {type: string, description: 'Ordner, in dem der Schritt fehlgeschlagen ist, "" = Basispfad'}
         timeKept: {type: boolean, description: 'false = der Server verweigerte das Setzen der Änderungszeit; die Dateien tragen die Zeit des Hochladens (1.13.0)'}
         canRollback: {type: boolean, description: 'nur der letzte schreibende Lauf, und nur wenn er etwas geschrieben hat (1.7.0)'}
@@ -738,8 +743,9 @@ components:
         code: {type: string}
         files: {type: integer}
         read: {type: boolean, description: 'angemeldet und den Basispfad gelesen (1.7.0); fehlt, solange der Host-Schlüssel unbestätigt ist'}
-        write: {type: boolean, description: 'Probedatei geschrieben und wieder gelöscht (1.7.0)'}
-        step: {type: string, enum: [login, read, write], description: 'Schritt, der fehlschlug (1.7.0)'}
+        write: {type: boolean, description: 'Probedatei geschrieben (1.7.0; bis 1.14.0: geschrieben und wieder gelöscht)'}
+        delete: {type: boolean, description: 'Probedatei wieder gelöscht; false = Schreiben geht, Löschen nicht (1.15.0); fehlt, wenn es nicht so weit kam'}
+        step: {type: string, enum: [login, read, write, delete], description: 'Schritt, der fehlschlug (1.7.0; delete: 1.15.0)'}
         timeKept: {type: boolean, description: 'false = der Server verweigert das Setzen der Änderungszeit, der Test lief ohne sie durch (1.13.0)'}
         failedFolder: {type: string, description: 'Ordner, in dem das Schreiben verweigert wurde, "" = Basispfad (1.7.0)'}
         offeredHostKey: {type: object, description: 'nur REST, nur solange unbestätigt', properties: {type: {type: string}, fingerprint: {type: string}}}

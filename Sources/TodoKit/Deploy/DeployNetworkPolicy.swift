@@ -12,13 +12,22 @@ enum DeployAddressClass: Equatable, Sendable { case open, internalAddress, forbi
 
 /// The reason codes of a refused target.
 enum DeployRefusal {
-    /// Never allowed (or the name does not resolve): loopback, link-local, cloud metadata, reserved ranges. Nobody can open it.
+    /// Never allowed, nobody can open them; each names its reason (abnahme f-6b118920, Runde 2): loopback (127/8, 0/8, ::1, ::),
+    /// cloud metadata, link-local (169.254/16, fe80::/10) and everything else that is reserved (`blocked`: multicast, documentation
+    /// and test ranges, IPv6 forms that hide an IPv4 address).
+    static let loopback = "deploy_target_loopback"
+    static let metadata = "deploy_target_metadata"
+    static let linkLocal = "deploy_target_link_local"
     static let blocked = "deploy_target_blocked"
+    /// The name does not resolve (often a typo). No lock: the person fixes the host.
+    static let unresolvable = "deploy_target_unresolvable"
     /// An address of the Todolino server itself. Its operator can open these with `DEPLOY_ALLOW_OWN_SERVER=true` (abnahme f-6b118920).
     static let ownServer = "deploy_target_own_server"
     /// No longer given (internal addresses are open); kept so that clients and stored plans of older versions still read.
     static let notAllowed = "deploy_target_not_allowed"
-    static let codes: Set<String> = [blocked, ownServer, notAllowed]
+    static let codes: Set<String> = [loopback, metadata, linkLocal, blocked, unresolvable, ownServer, notAllowed]
+    /// For a name with several refused addresses: what nobody can open before what the operator could open.
+    static let order = [metadata, loopback, linkLocal, blocked, ownServer]
 }
 
 struct DeployNetwork: Sendable, Equatable {
@@ -105,7 +114,27 @@ enum DeployNetworkPolicy {
     /// open is `ownServer`; what is forbidden anyway stays `blocked`.
     static func refusal(_ address: String, own: Set<[UInt8]>) -> String? {
         guard classify(address, own: own) == .forbidden else { return nil }
-        return classify(address, own: []) == .forbidden ? DeployRefusal.blocked : DeployRefusal.ownServer
+        return classify(address, own: []) == .forbidden ? fixedReason(address) : DeployRefusal.ownServer
+    }
+
+    /// Which fixed lock a forbidden address falls under. An IPv4-mapped address (::ffff:a.b.c.d) counts as the address it maps.
+    static func fixedReason(_ address: String) -> String {
+        guard var b = octets(address) else { return DeployRefusal.blocked }
+        if b.count == 16, b[0..<10].allSatisfy({ $0 == 0 }), b[10] == 0xff, b[11] == 0xff {
+            let v4 = Array(b[12...])
+            // A mapped internal or public address is no loopback or link-local; it stays a reserved spelling.
+            guard v4[0] == 127 || v4[0] == 0 || (v4[0] == 169 && v4[1] == 254) || metadata.contains(where: { $0.contains(v4) }) else { return DeployRefusal.blocked }
+            b = v4
+        }
+        if metadata.contains(where: { $0.contains(b) }) || b == [169, 254, 169, 254] { return DeployRefusal.metadata }
+        if b.count == 4 {
+            if b[0] == 127 || b[0] == 0 { return DeployRefusal.loopback }
+            if b[0] == 169, b[1] == 254 { return DeployRefusal.linkLocal }
+        } else {
+            if b[0..<15].allSatisfy({ $0 == 0 }), b[15] <= 1 { return DeployRefusal.loopback }
+            if b[0] == 0xfe, (b[1] & 0xc0) == 0x80 { return DeployRefusal.linkLocal }
+        }
+        return DeployRefusal.blocked
     }
 
     static func octets(_ ip: String) -> [UInt8]? {

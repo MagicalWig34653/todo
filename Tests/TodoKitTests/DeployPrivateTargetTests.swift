@@ -141,9 +141,10 @@ final class DeployPrivateTargetTests: XCTestCase {
                 let r = try await f.create(host, session: guest.session, project: guest.project)
                 XCTAssertEqual(r.status, .created, "\(host): \(r.body)")
             }
-            // What nobody needs as a target stays refused, with the code that names the reason.
-            try await f.expect("unknown.example.org", "deploy_target_blocked")
-            try await f.expect("127.0.0.1", "deploy_target_blocked", session: guest.session, project: guest.project)
+            // What nobody needs as a target stays refused, with the code that names the reason. A name that does not resolve is
+            // no lock (abnahme f-6b118920, Runde 2): it has its own code, a typo is fixed by the person.
+            try await f.expect("unknown.example.org", "deploy_target_unresolvable")
+            try await f.expect("127.0.0.1", "deploy_target_loopback", session: guest.session, project: guest.project)
         }
     }
 
@@ -170,10 +171,10 @@ final class DeployPrivateTargetTests: XCTestCase {
             // "edit" (the deploy right) tests and compares; the target is the administrator's, so settings stay closed.
             let test = try await f.call(.POST, "/v1/deploy-targets/\(id)/test", [:], session: guest.session)
             XCTAssertNotEqual(test.body["code"] as? String, "deploy_target_not_allowed", "\(test.body)")
-            XCTAssertNotEqual(test.body["code"] as? String, "deploy_target_blocked", "\(test.body)")
+            XCTAssertNil(test.body["code"].flatMap { $0 as? String }.flatMap { $0.hasPrefix("deploy_target_") ? $0 : nil }, "\(test.body)")
             let compare = try await f.call(.POST, "/v1/deploy-targets/\(id)/compare", ["files": [Obj]()], session: guest.session)
             XCTAssertNotEqual(compare.body["code"] as? String, "deploy_target_not_allowed", "\(compare.body)")
-            XCTAssertNotEqual(compare.body["code"] as? String, "deploy_target_blocked", "\(compare.body)")
+            XCTAssertNil(compare.body["code"].flatMap { $0 as? String }.flatMap { $0.hasPrefix("deploy_target_") ? $0 : nil }, "\(compare.body)")
             let renamed = try await f.call(.PATCH, "/v1/deploy-targets/\(id)", ["basePath": "elsewhere"], session: guest.session)
             XCTAssertTrue([HTTPStatus.forbidden, .notFound].contains(renamed.status), "\(renamed.body)")
         }
@@ -193,11 +194,24 @@ final class DeployPrivateTargetTests: XCTestCase {
             try await f.release(bad.keys.filter { $0 != "localhost" }.sorted().joined(separator: ",")
                                 + ",10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10,fc00::/7")
             // The server itself has its own code (abnahme f-6b118920): its operator can open it, nobody can open the rest.
-            func code(_ host: String) -> String { ["self.example.org", "self6.example.org", "10.45.0.9", "fd12::9"].contains(host) ? "deploy_target_own_server" : "deploy_target_blocked" }
+            // Abnahme f-6b118920, Runde 2: each fixed lock names its reason (loopback, metadata, link-local, reserved).
+            let codes: [String: String] = [
+                "self.example.org": "deploy_target_own_server", "self6.example.org": "deploy_target_own_server", "10.45.0.9": "deploy_target_own_server",
+                "fd12::9": "deploy_target_own_server",
+                "loop.example.org": "deploy_target_loopback", "loop6.example.org": "deploy_target_loopback", "localhost": "deploy_target_loopback",
+                "zero.example.org": "deploy_target_loopback", "127.0.0.1": "deploy_target_loopback", "127.9.9.9": "deploy_target_loopback",
+                "::1": "deploy_target_loopback", "0.0.0.0": "deploy_target_loopback", "::ffff:127.0.0.1": "deploy_target_loopback",
+                "meta.example.org": "deploy_target_metadata", "aws6.example.org": "deploy_target_metadata", "ali.example.org": "deploy_target_metadata",
+                "gcp6.example.org": "deploy_target_metadata", "169.254.169.254": "deploy_target_metadata", "fd00:ec2::254": "deploy_target_metadata",
+                "fd20:ce::254": "deploy_target_metadata",
+                "link6.example.org": "deploy_target_link_local", "169.254.1.1": "deploy_target_link_local", "fe80::1": "deploy_target_link_local",
+                "mapped.example.org": "deploy_target_blocked", "224.0.0.1": "deploy_target_blocked", "2001:db8::1": "deploy_target_blocked",
+            ]
+            func code(_ host: String) -> String { codes[host] ?? "missing" }
             for host in bad.keys.sorted() { try await f.expect(host, code(host)) }
             let guest = try await f.guest()
             for literal in ["127.0.0.1", "127.9.9.9", "::1", "169.254.169.254", "169.254.1.1", "0.0.0.0", "10.45.0.9", "fd12::9",
-                            "fd00:ec2::254", "fd20:ce::254"] {
+                            "fd00:ec2::254", "fd20:ce::254", "::ffff:127.0.0.1", "fe80::1", "224.0.0.1", "2001:db8::1"] {
                 try await f.expect(literal, code(literal))
                 try await f.expect(literal, code(literal), session: guest.session, project: guest.project)
             }
@@ -231,8 +245,8 @@ final class DeployPrivateTargetTests: XCTestCase {
         try await fixture(names) { f in
             XCTAssertFalse(f.app.deployAllowOwnServer)
             try await f.expect("self.example.org", "deploy_target_own_server")
-            // A name that also points at loopback stays blocked by the rule nobody can open (FTPS: every address counts).
-            try await f.expect("mixed.example.org", "deploy_target_blocked", proto: "ftps")
+            // A name that also points at loopback stays refused by the rule nobody can open (FTPS: every address counts).
+            try await f.expect("mixed.example.org", "deploy_target_loopback", proto: "ftps")
 
             setenv("DEPLOY_ALLOW_OWN_SERVER", "true", 1)
             defer { unsetenv("DEPLOY_ALLOW_OWN_SERVER") }
@@ -244,8 +258,9 @@ final class DeployPrivateTargetTests: XCTestCase {
                 let r = try await f.create(host, proto: proto, session: guest.session, project: guest.project)
                 XCTAssertEqual(r.status, .created, "\(host): \(r.body)")
             }
-            for host in ["loop.example.org", "127.0.0.1", "169.254.169.254", "fd00:ec2::254"] { try await f.expect(host, "deploy_target_blocked") }
-            try await f.expect("mixed.example.org", "deploy_target_blocked", proto: "ftps")
+            for (host, code) in [("loop.example.org", "deploy_target_loopback"), ("127.0.0.1", "deploy_target_loopback"),
+                                 ("169.254.169.254", "deploy_target_metadata"), ("fd00:ec2::254", "deploy_target_metadata")] { try await f.expect(host, code) }
+            try await f.expect("mixed.example.org", "deploy_target_loopback", proto: "ftps")
             XCTAssertEqual(f.transport.scannedHosts, [])
         }
     }
@@ -276,9 +291,12 @@ final class DeployPrivateTargetTests: XCTestCase {
             }
             // DNS rebinding to something that is never allowed, for a target an administrator saved or not.
             f.resolver.set("intern.example.org", ["127.0.0.1"])
-            try await refused("deploy_target_blocked")
+            try await refused("deploy_target_loopback")
             f.resolver.set("intern.example.org", ["169.254.169.254"])
-            try await refused("deploy_target_blocked")
+            try await refused("deploy_target_metadata")
+            // The name vanished from DNS: no lock, its own code.
+            f.resolver.set("intern.example.org", [])
+            try await refused("deploy_target_unresolvable")
             // Back to an internal address, and the account is no administrator (never needed): it connects again.
             f.resolver.set("intern.example.org", ["10.45.0.3"])
             let user = try await User.find(f.o.user.requireID(), on: f.app.db)
@@ -296,7 +314,7 @@ final class DeployPrivateTargetTests: XCTestCase {
             let r = try await f.create("evil.example.org", session: guest.session, project: guest.project)
             XCTAssertEqual(r.status, .created, "\(r.body)")
             let id = try XCTUnwrap(r.body["id"] as? String)
-            for (bad, code) in [("10.45.0.9", "deploy_target_own_server"), ("127.0.0.1", "deploy_target_blocked"), ("169.254.169.254", "deploy_target_blocked")] {
+            for (bad, code) in [("10.45.0.9", "deploy_target_own_server"), ("127.0.0.1", "deploy_target_loopback"), ("169.254.169.254", "deploy_target_metadata")] {
                 f.resolver.set("evil.example.org", [bad])
                 let test = try await f.call(.POST, "/v1/deploy-targets/\(id)/test", [:], session: guest.session)
                 XCTAssertEqual(test.body["code"] as? String, code, "\(bad): \(test.body)")
@@ -313,7 +331,7 @@ final class DeployPrivateTargetTests: XCTestCase {
             XCTAssertEqual(ok.body["ok"] as? Bool, true, "\(ok.body)")
             XCTAssertEqual(f.transport.connections.map(\.host), ["10.47.0.1"], "the first permitted address, never loopback")
             // FTPS connects by name (certificate), so every address of the name must be permitted.
-            try await f.expect("tls.example.org", "deploy_target_blocked", proto: "ftps")
+            try await f.expect("tls.example.org", "deploy_target_loopback", proto: "ftps")
             f.resolver.set("tls.example.org", ["10.45.0.3", "10.47.0.1"])
             let tls = try await f.created("tls.example.org", proto: "ftps")
             let good = try await f.call(.POST, "/v1/deploy-targets/\(tls)/test", [:])

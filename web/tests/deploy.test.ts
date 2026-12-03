@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError, api } from '../src/lib/api.js';
-import { applyPhpStorm, phpStormAdded, blockerText, isFirstUploadLock, buildTree, compareChoice, deployErrorText, failureText, testRights, emptyForm, endpointLabel, formOf, planSource, sourceText, summaryOf, writeBody, canApprove, hasOpenRollback, isOpenPlan, sortPlans, uploadLabel, type DeployPlan, type DeployTarget } from '../src/lib/deploy.js';
+import { applyPhpStorm, phpStormAdded, blockerText, isFirstUploadLock, buildTree, compareChoice, deployErrorText, doneText, changedAnywayText, failureText, testFailureText, transferFailureText, testRights, emptyForm, endpointLabel, formOf, planSource, sourceText, summaryOf, writeBody, canApprove, hasOpenRollback, isOpenPlan, sortPlans, uploadLabel, type DeployPlan, type DeployTarget } from '../src/lib/deploy.js';
 
 const target: DeployTarget = {
 	id: 't1',
@@ -58,20 +58,35 @@ describe('deploy form', () => {
 
 	it('says what is locked, why, and who can change it; internal addresses are no longer refused', () => {
 		const blocked = deployErrorText('deploy_target_blocked');
-		// What: the Todolino server itself, loopback, link-local, metadata. Why: access to Todolino and its data. Who: the operator.
-		expect(blocked).toContain('Loopback');
-		expect(blocked).toContain('169.254');
-		expect(blocked).toContain('Grund:');
-		// Abnahme f-6b118920: nobody can open these, and the text says so instead of naming someone without a way.
-		expect(blocked).toContain('Niemand kann diese Sperre aufheben');
+		// Abnahme f-6b118920, Runde 2: each fixed lock names the one reason that applies, the typo is no lock.
+		const fixed = ['deploy_target_loopback', 'deploy_target_metadata', 'deploy_target_link_local', 'deploy_target_blocked'].map((c) => deployErrorText(c));
+		expect(new Set(fixed).size).toBe(4);
+		for (const text of fixed) {
+			expect(text).toContain('Grund:');
+			expect(text).toContain('Niemand kann diese Sperre aufheben');
+			expect(text).not.toContain('Tippfehler');
+		}
+		const [loopback, metadata, linkLocal] = fixed;
+		expect(loopback).toMatch(/^Loopback-Adresse/);
+		expect(loopback).not.toContain('169.254');
+		expect(metadata).toMatch(/^Adresse eines Cloud-Metadatendienstes/);
+		expect(linkLocal).toMatch(/^Link-Local-Adresse/);
+		expect(blocked).toMatch(/^Reservierter Adressbereich/);
 		expect(blocked).not.toContain('Todolino-Server selbst');
+		const typo = deployErrorText('deploy_target_unresolvable');
+		expect(typo).toMatch(/^Dieser Name lässt sich nicht auflösen\./);
+		expect(typo).toContain('Tippfehler');
+		expect(typo).not.toContain('Sperre');
+		// The address the person typed stands in front, so the message says which entry it is about.
+		expect(deployErrorText(new ApiError(400, 'deploy_target_loopback'), 'localhost')).toBe(`Host „localhost“: ${loopback}`);
+		expect(deployErrorText(new ApiError(400, 'deploy_auth_failed'), 'localhost')).toBe(deployErrorText('deploy_auth_failed'));
 		const own = deployErrorText('deploy_target_own_server');
 		// What, why, and who changes it with which concrete step.
 		expect(own).toContain('Todolino-Server selbst');
 		expect(own).toContain('Grund:');
 		expect(own).toContain('DEPLOY_ALLOW_OWN_SERVER=true');
 		expect(own).toContain('Wer den Todolino-Server betreibt');
-		expect(blocked).toContain('192.168.x.x');
+		expect(loopback).toContain('192.168.x.x');
 		// The old code is no longer returned; it only reads as a hint for plans of older versions.
 		const old = deployErrorText(new ApiError(400, 'deploy_target_not_allowed'));
 		expect(old).toContain('für alle Konten erlaubt');
@@ -283,10 +298,10 @@ describe('rights on the server (card A6B8A6E0)', () => {
 		expect(deployErrorText('deploy_folder_denied')).toContain('Ordner anlegen');
 		expect(deployErrorText('deploy_rename_denied')).toContain('Umbenennen');
 		expect(deployErrorText('deploy_time_denied')).toContain('Änderungszeit');
-		// Abnahme f-6b118920: a refused delete never says "Dateien anlegen"; the connection test's probe file is named.
+		// Abnahme f-6b118920: a refused delete never says "Dateien anlegen"; creating and overwriting still work.
 		expect(deployErrorText('deploy_delete_denied')).toMatch(/^Löschen ist nicht erlaubt\./);
 		expect(deployErrorText('deploy_delete_denied')).not.toContain('anlegen ist nicht erlaubt');
-		expect(deployErrorText('deploy_delete_denied')).toContain('.todolino-schreibtest-');
+		expect(deployErrorText('deploy_delete_denied')).toContain('Anlegen und Überschreiben gehen');
 		// Only SFTP tries a second time without the time.
 		expect(deployErrorText('deploy_time_denied')).toContain('Bei SFTP');
 		expect(failureText('deploy_rename_denied', 'write', 'css')).toMatch(/^Beim Schreiben: Umbenennen ist nicht erlaubt\..*Betroffener Ordner: css$/);
@@ -296,6 +311,27 @@ describe('rights on the server (card A6B8A6E0)', () => {
 		expect(testRights({ ok: false, code: 'deploy_write_denied', read: true, write: false })).toBe('Lesen: geht · Schreiben: geht nicht');
 		expect(testRights({ ok: true, read: true, write: true })).toBe('Lesen: geht · Schreiben: geht');
 		expect(testRights({ ok: false, code: 'deploy_host_key_unconfirmed' })).toBeUndefined();
+		// Abnahme f-6b118920, Runde 2: the probe was written, only deleting it failed. Writing works, deleting does not.
+		expect(testRights({ ok: false, code: 'deploy_delete_denied', read: true, write: true, delete: false })).toBe('Lesen: geht · Schreiben: geht · Löschen: geht nicht');
+		expect(testRights({ ok: true, read: true, write: true, delete: true })).toBe('Lesen: geht · Schreiben: geht · Löschen: geht');
+	});
+
+	it('names the real cause of a refused delete: the probe file in the test, the file of the run in a run (abnahme f-6b118920, Runde 2)', () => {
+		const test = testFailureText({ ok: false, code: 'deploy_delete_denied', read: true, write: true, delete: false, step: 'delete', failedFolder: '' });
+		expect(test).toMatch(/^Beim Löschen: Löschen ist nicht erlaubt\./);
+		expect(test).toContain('Die Probedatei des Verbindungstests (.todolino-schreibtest-….txt) liegt noch im Basispfad');
+		expect(test).not.toContain('Betroffener Ordner');
+		const plan = { code: 'deploy_delete_denied', failedStep: 'delete', failedPath: 'designer.html', failedFolder: '' } as DeployPlan;
+		const run = transferFailureText(plan);
+		expect(run).toMatch(/^Beim Löschen: Löschen ist nicht erlaubt\./);
+		expect(run).toContain('„designer.html“ liegt weiter auf dem Server.');
+		expect(run).not.toContain('Verbindungstest');
+		expect(run).not.toContain('Probedatei');
+		expect(run).not.toContain('Betroffener Ordner');
+		// Other test failures read as before.
+		expect(testFailureText({ ok: false, code: 'deploy_write_denied', read: true, write: false, step: 'write', failedFolder: 'css' })).toBe(
+			failureText('deploy_write_denied', 'write', 'css')
+		);
 	});
 });
 
@@ -367,5 +403,24 @@ describe('first upload over a server PhpStorm filled (card 2A06456E)', () => {
 		expect(isFirstUploadLock([newer, unknown])).toBe(true);
 		expect(isFirstUploadLock([newer, changed])).toBe(false);
 		expect(isFirstUploadLock([])).toBe(false);
+	});
+});
+
+describe('result of a finished run (abnahme f-6b118920, Runde 2, Befund 6)', () => {
+	const file = (serverPath: string, action: string) => ({ path: serverPath, serverPath, action, reason: action === 'delete' ? 'remove' : 'new' });
+	const plan = (files: ReturnType<typeof file>[], written: string[]) => ({ files, written }) as unknown as DeployPlan;
+	it('says what was uploaded and what was deleted instead of calling a delete "geschrieben"', () => {
+		expect(doneText(plan([file('designer.html', 'delete')], ['designer.html']))).toBe('1 Datei gelöscht.');
+		expect(doneText(plan([file('a.php', 'upload'), file('b.php', 'upload')], ['a.php', 'b.php']))).toBe('2 Dateien geschrieben.');
+		expect(doneText(plan([file('a.php', 'upload'), file('x.html', 'delete'), file('y.html', 'delete')], ['a.php', 'x.html', 'y.html']))).toBe(
+			'1 Datei geschrieben, 2 Dateien gelöscht.'
+		);
+		expect(doneText(plan([], []))).toBe('0 Dateien geschrieben.');
+	});
+	it('says „1 Datei wurde“ for one file that changed despite the failure', () => {
+		expect(changedAnywayText(1)).toBe('1 Datei wurde trotzdem geändert.');
+		expect(changedAnywayText(3)).toBe('3 Dateien wurden trotzdem geändert.');
+		expect(changedAnywayText(1, true)).toBe('1 Datei wurde bereits geändert.');
+		expect(changedAnywayText(2, true)).toBe('2 Dateien wurden bereits geändert.');
 	});
 });

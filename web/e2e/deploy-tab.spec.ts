@@ -476,7 +476,10 @@ test('capture the Deploy states at phone and desktop sizes in both themes', asyn
 			// Abnahme f-6b118920: the new texts of the Deploy right, the modification time, a refused delete and the locks.
 			const upload = { ...deleted, files: [{ path: 'kontakt.php', serverPath: 'kontakt.php', action: 'upload', reason: 'new' }],
 				summary: { upload: 1, delete: 0 } };
+			// Runde 2: after the sync the compare is read again and finds kontakt.php on the server, so nothing is open any more.
 			await mockServer([
+				{ url: `${base}/compare`, json: compared(), until: '/approve' },
+				{ url: `${base}/compare`, json: compared([displayFiles[0], displayFiles[1], { ...displayFiles[2], status: 'same', serverSize: 14 }, displayFiles[3]]) },
 				{ url: `${base}/plans`, method: 'POST', json: { ok: true, plan: upload } },
 				{ url: requestURL, method: 'POST', json: { ...upload, state: 'requested' } },
 				{ url: `/v1/deploy-plans/${planID}/approve`, method: 'POST', json: { ...upload, state: 'succeeded', written: ['kontakt.php'], timeKept: false } }
@@ -484,6 +487,8 @@ test('capture the Deploy states at phone and desktop sizes in both themes', asyn
 			await page.goto(route);
 			await view().getByTestId('deploy-transfer').click();
 			await expect(view().getByTestId('deploy-result').getByTestId('deploy-plan-timenote')).toContainText('Änderungszeit');
+			await expect(row('kontakt.php')).toHaveCount(0);
+			await expect(view().getByRole('button', { name: 'Neu 0' })).toBeVisible();
 			await view().getByTestId('deploy-result').evaluate((e) => e.scrollIntoView({ block: 'center' }));
 			await shot('abgleich-ohne-aenderungszeit');
 
@@ -491,14 +496,17 @@ test('capture the Deploy states at phone and desktop sizes in both themes', asyn
 				{ url: `${base}/plans`, method: 'POST', json: { ok: true, plan: deleted } },
 				{ url: requestURL, method: 'POST', json: { ...deleted, state: 'requested' } },
 				{ url: `/v1/deploy-plans/${planID}/approve`, method: 'POST',
-					json: { ...deleted, state: 'failed', code: 'deploy_delete_denied', failedStep: 'write', failedFolder: '', written: [] } }
+					json: { ...deleted, state: 'failed', code: 'deploy_delete_denied', failedStep: 'delete', failedPath: 'designer.html', failedFolder: '', written: [] } }
 			]);
 			await page.goto(route);
 			await row('kontakt.php').getByRole('combobox').selectOption('skip');
 			await row('designer.html').getByRole('combobox').selectOption('delete');
 			await view().getByTestId('deploy-transfer').click();
 			await view().getByTestId('deploy-approval-confirm').click();
-			await expect(view().getByTestId('deploy-result')).toContainText('Beim Schreiben: Löschen ist nicht erlaubt.');
+			// Runde 2: the run names its own file, not the probe file of the connection test.
+			await expect(view().getByTestId('deploy-result')).toContainText('Beim Löschen: Löschen ist nicht erlaubt.');
+			await expect(view().getByTestId('deploy-result')).toContainText('„designer.html“ liegt weiter auf dem Server.');
+			await expect(view().getByTestId('deploy-result')).not.toContainText('Verbindungstest');
 			await view().getByTestId('deploy-result').evaluate((e) => e.scrollIntoView({ block: 'center' }));
 			await shot('abgleich-loeschen-verweigert');
 
@@ -521,14 +529,23 @@ test('capture the Deploy states at phone and desktop sizes in both themes', asyn
 			await shot('verbindungstest-ohne-aenderungszeit');
 
 			await mockServer([
-				{ url: `${base}/test`, method: 'POST', json: { ok: false, code: 'deploy_delete_denied', files: 12, read: true, write: false, step: 'write', failedFolder: '' } }
+				{ url: `${base}/test`, method: 'POST', json: { ok: false, code: 'deploy_delete_denied', files: 12, read: true, write: true, delete: false, step: 'delete', failedFolder: '' } }
 			]);
 			await targetsDialog.getByTestId('deploy-target').first().getByTestId('deploy-test').click();
-			await expect(targetsDialog.getByTestId('deploy-test-result')).toContainText('Löschen ist nicht erlaubt');
+			await expect(targetsDialog.getByTestId('deploy-test-result')).toContainText('Beim Löschen: Löschen ist nicht erlaubt');
+			await expect(targetsDialog.getByTestId('deploy-test-result')).toContainText('Probedatei des Verbindungstests');
+			await expect(targetsDialog.getByTestId('deploy-test-rights')).toHaveText('Lesen: geht · Schreiben: geht · Löschen: geht nicht');
 			await targetsDialog.getByTestId('deploy-test-result').evaluate((e) => e.scrollIntoView({ block: 'center' }));
 			await shot('verbindungstest-loeschen-verweigert');
 
-			for (const [code, host, name] of [['deploy_target_own_server', '203.0.113.50', 'sperre-eigener-server'], ['deploy_target_blocked', '127.0.0.1', 'sperre-loopback']] as const) {
+			// Runde 2: every lock names the typed host and the one reason that applies; a typo is no lock.
+			const locks = [
+				['deploy_target_own_server', '203.0.113.50', 'sperre-eigener-server', 'DEPLOY_ALLOW_OWN_SERVER=true'],
+				['deploy_target_loopback', '127.0.0.1', 'sperre-loopback', 'Loopback-Adresse'],
+				['deploy_target_metadata', '169.254.169.254', 'sperre-metadaten', 'Cloud-Metadatendienstes'],
+				['deploy_target_unresolvable', 'sftp.exmple.org', 'name-nicht-aufloesbar', 'Tippfehler']
+			] as const;
+			for (const [code, host, name, says] of locks) {
 				await mockServer([{ url: projectTargets, method: 'POST', status: 400, json: { error: true, reason: code } }]);
 				await page.goto(route);
 				await view().getByTestId('deploy-tab-manage').click();
@@ -540,7 +557,9 @@ test('capture the Deploy states at phone and desktop sizes in both themes', asyn
 				await targetForm.getByLabel('Benutzer').fill('deploy');
 				await targetForm.getByLabel('Passwort', { exact: true }).fill('form-Geheim-1');
 				await targetForm.getByTestId('deploy-save').click();
-				await expect(targetForm.getByTestId('deploy-form-error')).toContainText(code === 'deploy_target_own_server' ? 'DEPLOY_ALLOW_OWN_SERVER=true' : 'Niemand kann diese Sperre aufheben');
+				await expect(targetForm.getByTestId('deploy-form-error')).toContainText(`Host „${host}“: `);
+				await expect(targetForm.getByTestId('deploy-form-error')).toContainText(says);
+				if (code === 'deploy_target_unresolvable') await expect(targetForm.getByTestId('deploy-form-error')).not.toContainText('Sperre');
 				await targetForm.getByTestId('deploy-form-error').evaluate((e) => e.scrollIntoView({ block: 'center' }));
 				await shot(name);
 			}
