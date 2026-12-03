@@ -1,5 +1,14 @@
 # Status
 
+## Nachtrag 03.12.2026: Konzept Berechtigungen und Sichtbarkeit (Karte `C10D41E1`, Erwartung f-6f70df6f; nur Doku, nichts umgebaut)
+
+- Anlass: Lino 2.12. („Warum sieht Vaty die Plätze nicht? … Überall ein Schloss ist nicht geil, alles offen auch nicht“) und 3.12. (Plätze-Sichtbarkeit gehört ins Konzept).
+- Ergebnis unter `design/berechtigungskonzept/`: Quelle `teile/*.html` (Kurzfassung, Leitlinie, Rollenmodell, Plätze, Bestandsaufnahme, Zugriff-Seite, Fälle, Reihenfolge, Anhang), Rohlisten `inventar/*.md` (188 Stellen aus Code, Verträgen, ADRs), Bilder `bilder/`, PDFs `kapitel-plaetze.pdf` und `konzept.pdf`. Bauen: `python3 anhang.py`, dann `PW_ROOT=<web mit node_modules> node render.mjs [plaetze]`.
+- Kern: vier Sperrgründe (fremder Inhalt, Geld/Kontingent, Geheimnisse, Unumkehrbares), Konto-Freigabe „sehen/nutzen“ neben der Projekt-Freigabe, Bausteine „Wer hat Zugriff“, „Sperre mit Satz“, „Zugriff anfragen“, Seite „Zugriff“ mit „Ansehen als“. 13 Entscheidungen für Lino (P1–P3, G1, O1, O2, D1, S1, S2, M1, M2, K1, A1), je mit Empfehlung.
+- Kapitel Plätze: Teil-Review `0868A127` auf Karte `EF38C247` (PDF und vier Bilder aus Linos und Vatys Sicht), von Lino am 3.12. 11:45 ohne Notiz angenommen; P1–P3 gelten wie empfohlen. Die Vorschlagsbilder stammen aus Wegwerf-Prototypen auf eigenen Branches (nicht gemergt, nicht für die Umsetzung gedacht).
+- Befund, der Doku betrifft: `docs/BERECHTIGUNGEN.md` sagt, der Reiter „Verwaltung“ sei für Nicht-Administratoren sichtbar und fehlende Rechte würden „erklärt, nicht versteckt“. Laut Code ist die Gruppe ausgeblendet, und viele Erklärungen stehen nur im Tooltip (Anhang N1, P3–P12). Berichtigung erst mit der Umsetzung (Karte „Klartext statt Forbidden“).
+- Offen: Linos zehn übrige Entscheidungen; danach Umsetzungskarten in der Reihenfolge aus Kapitel 7 (zuerst `EF38C247` mit Folge-ADR 0049 zu ADR 0047).
+
 ## Nachtrag 03.12.2026: Deploy ohne künstliche Sperren und ohne chtimes-Abbruch (Karte `E3A96243`, Erwartung f-6b118920; Backend + PWA + Verträge, kein Deploy, kein TestFlight)
 
 - Anlass: Abnahme f-a5b894fb (Needs changes): Upload scheiterte an einem Hoster ohne chtimes, Meldung „Kein Schreibrecht“; Vaty (Bearbeiten) konnte nicht freigeben; interne Ziele nur für Administratoren.

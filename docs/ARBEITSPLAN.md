@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 03.12.2026: Konzept Berechtigungen und Sichtbarkeit (`C10D41E1`, f-6f70df6f)
+
+- Stand: Konzept als PDF mit Bildern unter `design/berechtigungskonzept/` (siehe STATUS 03.12.). Nichts umgebaut. Teil-Review Plätze `0868A127` auf `EF38C247` angenommen, Gesamt-Review auf `C10D41E1`.
+- Nächster Schritt: `EF38C247` bauen (P1–P3 am 3.12. entschieden; den Bauauftrag vergibt das Brain) (Folge-ADR 0049, `contracts/seats.yaml` additiv, Testliste in Abschnitt 3.7). Ohne Entscheidung startbar: „Klartext statt Forbidden“ und „Kleine Sonderregeln öffnen“ (Kapitel 7, Karte 2; Karte 3 braucht G1).
+
 ## Checkpoint 03.12.2026: Deploy-Sperren und chtimes (`E3A96243`, f-6b118920)
 
 - Stand: umgesetzt, auf Variante A zusammengeführt, gepusht (`00c7fa7`), CI und E2E grün (siehe STATUS 03.12.), ADR 0039 Nachtrag, `deploy.yaml` 1.13.0, Handbuch 1.67.0. Kein Deploy.

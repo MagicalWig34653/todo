@@ -38,3 +38,21 @@ code { font-family: ui-monospace, Menlo, monospace; font-size: 8.8pt; }
 a { color: inherit; }
 
 .mittel img { max-width: 80%; }
+
+/* appendix: dense reference tables */
+table.anhang { font-size: 6.9pt; line-height: 1.25; table-layout: auto; }
+table.anhang th, table.anhang td { padding: 0.8mm 1mm; overflow-wrap: anywhere; }
+table.anhang code { font-size: 6.4pt; }
+
+/* wireframe sketches: content and order only, deliberately not a design */
+.skizze { border: 0.6pt dashed #555; padding: 2.5mm 3.5mm; margin: 2.5mm 0 4mm; break-inside: avoid; font-size: 9.2pt; }
+.sk-titel { font-size: 7.8pt; text-transform: uppercase; letter-spacing: 0.04em; color: #666; margin-bottom: 1.8mm; }
+.sk-block { border-top: 0.4pt solid #bdbdbd; padding: 1.6mm 0 0.6mm; }
+.sk-block:first-of-type { border-top: 0; }
+.sk-zeile { padding: 0.9mm 0; }
+.sk-knopf { display: inline-block; border: 0.5pt solid #1a1a1a; border-radius: 1.2mm; padding: 0 1.6mm; margin-left: 1.5mm; font-size: 8.4pt; white-space: nowrap; }
+.sk-kreis { display: inline-block; width: 4.6mm; height: 4.6mm; line-height: 4.4mm; text-align: center; border: 0.5pt solid #1a1a1a; border-radius: 50%; font-size: 7.4pt; margin-right: -0.8mm; background: #fff; }
+table.sk-tab { margin: 0 0 1mm; font-size: 9pt; }
+table.sk-tab td { border-bottom: 0.3pt solid #d0d0d0; }
+table.anhang td:first-child, table.anhang th:first-child { white-space: nowrap; overflow-wrap: normal; }
+.klein-bild img { max-width: 42mm; }

@@ -1,0 +1,132 @@
+<section class="kapitel" id="bestandsaufnahme">
+<h1>Kapitel 4 · Bestandsaufnahme</h1>
+<p class="unterzeile">Jede Stelle in PWA, Apple-App, REST und MCP, an der etwas versteckt, gesperrt oder nur lesbar ist. Gelesen aus Code, Verträgen und ADRs am 3.12.2026. Die Rohlisten mit Fundstelle je Eintrag stehen im Anhang (188 Einträge: 73 Oberfläche, 115 Server und MCP); die Nummern in der letzten Spalte verweisen dorthin.</p>
+
+<div class="kurz">
+<p><b>Befund in vier Sätzen</b></p>
+<ul>
+<li>Die vier Projektstufen selbst sind in Ordnung. Stören tun die Sonderregeln daneben („nur Eigentümer“, „nur dieses Konto“).</li>
+<li>Die Erklärung steht fast überall nur im Tooltip. Auf dem Handy sieht man sie nie. Viele Felder sind ohne jeden Text schreibgeschützt.</li>
+<li>Wo der Server ablehnt, kommt „Dafür fehlt dir die Berechtigung.“ ohne Grund und ohne Namen, wen man fragen kann. Mehrere fertige Erklärtexte liegen ungenutzt im Code.</li>
+<li>Eine Zugriffsanfrage gibt es nur für Agenten-Verbindungen, nicht für Personen.</li>
+</ul>
+</div>
+
+<h2>4.0 So ist die Tabelle zu lesen</h2>
+<table>
+<tr><th style="width:16%">Urteil</th><th>Bedeutung</th></tr>
+<tr><td class="ja"><b>öffnen</b></td><td>Die Sperre passt zu keinem der vier Gründe aus Kapitel 1 und fällt weg. Danach entscheidet die Projektrolle oder eine Freigabe.</td></tr>
+<tr><td class="teil"><b>erklären</b></td><td>Die Sperre bleibt, bekommt aber den Satz „was fehlt, warum, wer es ändern kann“ und den Knopf „anfragen“ (Baustein aus Kapitel 5).</td></tr>
+<tr><td class="nein"><b>bleibt</b></td><td>Die Sperre bleibt mit einem Satz, aber ohne Anfrage-Knopf. Der Grund steht dabei (Ausnahme nach Regel 2: Geld, Geheimnis, unumkehrbar, geht die Person nichts an).</td></tr>
+</table>
+
+<h2>4.1 Projekt, Board und Karte</h2>
+<figure class="mittel"><img src="bilder/inventar/01-projekt-lesen-banner.png" alt=""><figcaption><b>Bild 4.1 · Vatys Sicht, Projekt mit Rolle Lesen.</b> Das Banner erklärt die Rolle gut. Es fehlt der Weg: kein Knopf, um eine höhere Rolle anzufragen. „Bearbeiten“ und „Aufgabe hinzufügen“ sind grau ohne sichtbaren Grund.</figcaption></figure>
+<figure class="mittel"><img src="bilder/inventar/02-karte-lesen.png" alt=""><figcaption><b>Bild 4.2 · Vatys Sicht, Karte mit Rolle Lesen.</b> Achte auf „Hochladen“ und „Nachricht schreiben“: Beide sehen benutzbar aus, obwohl Lesen weder Anhänge noch Nachrichten erlaubt. Rechts unten steht der einzige erklärende Satz der Karte.</figcaption></figure>
+<figure><img src="bilder/inventar/03-karte-loeschen-fehler.png" alt=""><figcaption><b>Bild 4.3 · Vatys Sicht, Rolle Bearbeiten, Karte löschen.</b> Der Menüpunkt ist da, die Rückfrage erscheint, erst nach „Löschen“ kommt oben die Meldung „Dafür fehlt dir die Berechtigung.“ Sie sagt nicht, was fehlt und wer es ändert.</figcaption></figure>
+<figure class="schmal"><img src="bilder/inventar/04-projektmenue-loeschen.png" alt=""><figcaption><b>Bild 4.4 · Vatys Sicht, Projektmenü.</b> Graue Punkte ohne Text; „Löschen“ blassrot. Der Grund steht nur im Tooltip.</figcaption></figure>
+<table>
+<tr><th style="width:23%">Stelle</th><th style="width:25%">Heute</th><th style="width:9%">Urteil</th><th>Vorschlag</th><th style="width:9%">Anhang</th></tr>
+<tr><td>Projekt mit Rolle Lesen oder Kommentieren</td><td>Banner erklärt die Rolle und sagt, wer eine höhere geben kann. Kein Knopf.</td><td class="teil">erklären</td><td>Im Banner der Knopf „Höhere Rolle anfragen“. Die Anfrage geht an alle, die das Projekt verwalten.</td><td>P1</td></tr>
+<tr><td>Gesperrte Knöpfe: Aufgabe anlegen, Bearbeiten, Karten- und Spaltenmenü, Umbenennen</td><td>Grau. Der Grund steht nur im Tooltip, auf dem Handy also nirgends (Bild 4.1, 4.4).</td><td class="teil">erklären</td><td>Antippen zeigt ein kleines Feld mit Satz und Knopf: „Dafür brauchst du Bearbeiten. Rolle anfragen“.</td><td>P2, P4, P6, P8, N3</td></tr>
+<tr><td>Schreibgeschützte Felder: Projektname, Beschreibung, Kartentitel, Status, Zuständig, Karten ziehen, Spalten anlegen, Termine</td><td>Lassen sich nicht ändern, ohne jeden Text. „Hochladen“ und „Nachricht schreiben“ sehen bei Lesen sogar benutzbar aus (Bild 4.2).</td><td class="teil">erklären</td><td>Derselbe Baustein: beim ersten Versuch erscheint der Satz mit Knopf.</td><td>P3, P5, P7, P9, P10, P12, P15</td></tr>
+<tr><td>Karte löschen</td><td>Der Menüpunkt ist da. Nach dem Klick: „Dafür fehlt dir die Berechtigung.“ Nur der Eigentümer darf löschen, auch Verwalten reicht nicht.</td><td class="ja">öffnen</td><td>Ab Bearbeiten, mit Papierkorb (30 Tage wiederherstellbar). Kein Sperrgrund trifft zu, wenn sich das Löschen zurücknehmen lässt.</td><td>P11, 2.2</td></tr>
+<tr><td>Projekt löschen, Eigentum übertragen</td><td>„Löschen“ steht blassrot im Projektmenü, der Grund nur im Tooltip (mit falschem Text). „Eigentum übertragen“ steht nur im Teilen-Fenster, dort mit Satz (Bild 4.5).</td><td class="nein">bleibt</td><td>Unumkehrbar. Satz: „Löschen und übertragen kann nur Lino (Eigentümer).“ Kein Anfrage-Knopf.</td><td>N4, N5, T5, 2.1, 2.3</td></tr>
+<tr><td>Projekt umbenennen, verschieben, Unterprojekt anlegen</td><td>Ab Verwalten; Tooltip.</td><td class="teil">erklären</td><td>Projektrolle, wie die gesperrten Knöpfe oben.</td><td>N3, 9.8</td></tr>
+<tr><td>Projektkommentar schreiben</td><td>Erklärt: „Mit deiner Rolle kannst du Kommentare lesen, aber nicht schreiben.“</td><td class="teil">erklären</td><td>Satz bleibt, Knopf „Rolle anfragen“ dazu.</td><td>P14</td></tr>
+<tr><td>Kommentar eines anderen ändern</td><td>Nur der Autor; Löschen auch mit Verwalten.</td><td class="nein">bleibt</td><td>Nachvollziehbarkeit: Niemand ändert fremde Worte. Der Menüpunkt fehlt bei fremden Kommentaren, das genügt.</td><td>9.1 bis 9.4</td></tr>
+<tr><td>Briefing für Agenten bearbeiten</td><td>Gesperrt ohne Text. Der passende Satz liegt ungenutzt im Code.</td><td class="teil">erklären</td><td>Vorhandenen Satz anzeigen, Knopf dazu.</td><td>P21</td></tr>
+</table>
+
+<h2>4.2 Teilen und Teams</h2>
+<figure class="mittel"><img src="bilder/inventar/05-teilen-als-bearbeiter.png" alt=""><figcaption><b>Bild 4.5 · Vatys Sicht, Teilen-Fenster mit Rolle Bearbeiten.</b> Unter „Wer kann was sehen?“ steht nur Lino. Vaty selbst und das Team LAB fehlen, obwohl er über das Team Zugriff hat. Der Zähler am Projekt zeigt deshalb 1.</figcaption></figure>
+<figure class="mittel"><img src="bilder/inventar/10-teams-als-mitglied.png" alt=""><figcaption><b>Bild 4.6 · Vatys Sicht, Team LAB als Mitglied.</b> Die Rolle ist erklärt, Einladen fehlt ohne Hinweis. Das ist in Ordnung und bleibt so, mit einem Satz, wer einladen kann.</figcaption></figure>
+<table>
+<tr><th style="width:23%">Stelle</th><th style="width:25%">Heute</th><th style="width:9%">Urteil</th><th>Vorschlag</th><th style="width:9%">Anhang</th></tr>
+<tr><td>Wer hat Zugriff auf das Projekt?</td><td>Sieht nur, wer Verwalten hat. Alle anderen sehen im Teilen-Fenster und am Zähler nur den Eigentümer. Die Zahl ist also falsch.</td><td class="ja">öffnen</td><td>Ab Lesen sichtbar: Namen, Rolle, Herkunft (direkt, Team, geerbt). Wer ohnehin mit den Leuten im Projekt arbeitet, darf wissen, wer dabei ist.</td><td>T1 bis T3, 7.10</td></tr>
+<tr><td>Rollen ändern, Personen hinzufügen</td><td>Ab Verwalten; für andere fehlt der Bereich ganz.</td><td class="teil">erklären</td><td>Satz „Freigaben ändert, wer verwaltet: Lino.“ und Knopf „Jemanden vorschlagen“.</td><td>T2</td></tr>
+<tr><td>Team: einladen, entfernen, Administration vergeben</td><td>Nur Team-Admins; für Mitglieder ausgeblendet.</td><td class="teil">erklären</td><td>Satz „Mitglieder lädt Lino ein (Administration).“ und Knopf „Einladung vorschlagen“.</td><td>T6, 7.2, 7.4</td></tr>
+<tr><td>Projektliste eines Teams</td><td>Zeigt nur Projekte, die ich sehen darf. Kein Hinweis, dass es mehr gibt.</td><td class="nein">bleibt</td><td>Fremder Inhalt. Satz unter der Liste: „Du siehst hier nur Projekte, die du lesen darfst.“</td><td>T7</td></tr>
+<tr><td>Teamprojekt: Mitglieder haben Lesen</td><td>Standardwert; mehr gibt die Administration.</td><td class="teil">erklären</td><td>Wie jede Projektrolle.</td><td>7.9</td></tr>
+<tr><td>Personen suchen und einladen</td><td>Suche findet nur bekannte Personen; Einladung nur an bestehende Konten.</td><td class="nein">bleibt</td><td>Datenschutz: Die Nutzerliste ist kein Telefonbuch. Der Satz im Suchfeld sagt, wie man jemanden über die Konto-ID einlädt.</td><td>7.3, 7.6</td></tr>
+<tr><td>Projekt an ein Team freigeben, in dem ich nicht bin</td><td>Geht nicht.</td><td class="nein">bleibt</td><td>Sonst könnte jeder fremden Teams Projekte unterschieben.</td><td>7.7</td></tr>
+<tr><td>„Von mir geteilt“ im Konto</td><td>Bricht nach 40 Projekten ab, ohne Hinweis.</td><td class="ja">öffnen</td><td>Fehler. Wird mit der Seite „Zugriff“ behoben.</td><td>T8</td></tr>
+</table>
+<p class="klein">Nebenbefund ohne Rechtebezug: Ein Team lässt sich nicht umbenennen oder auflösen, eine Administration nicht zurücknehmen (Anhang 7.5, unsicher). Das ist eine fehlende Funktion und bekommt eine eigene kleine Karte.</p>
+
+<h2>4.3 Agenten, Läufe, Pipeline und Macs</h2>
+<figure class="schmal"><img src="bilder/inventar/07-autostart-hinweis.png" alt=""><figcaption><b>Bild 4.7 · Vatys Sicht, Karte rechts unten.</b> Ein Beispiel, das schon erklärt: Kästchen grau, Satz darunter. Es fehlt nur der Weg (Anfragen).</figcaption></figure>
+<figure class="mittel"><img src="bilder/inventar/11-agenten-als-vaty.png" alt=""><figcaption><b>Bild 4.8 · Vatys Sicht, Seite „Agenten“.</b> Die Seite gilt nur für das eigene Konto: „Noch kein Gerät gekoppelt“. Linos Macs kommen nicht vor, auch nicht als gesperrte Zeile. Vaty erfährt nicht, dass es sie gibt.</figcaption></figure>
+<table>
+<tr><th style="width:23%">Stelle</th><th style="width:25%">Heute</th><th style="width:9%">Urteil</th><th>Vorschlag</th><th style="width:9%">Anhang</th></tr>
+<tr><td>Agentenläufe und Ausführung an der Karte sehen</td><td>Für alle außer dem Eigentümer ausgeblendet: kein Abschnitt, kein Grund. Vaty sieht nicht, dass an seiner Karte gearbeitet wird. Beleg ist der Code (Anhang), kein Bild: Im Testprojekt ohne Repository fehlt der Abschnitt auch bei Lino.</td><td class="ja">öffnen</td><td>Ab Lesen sichtbar: läuft, wartet, fertig, mit Fortschritt.</td><td>P17, V4, 2.5, M1</td></tr>
+<tr><td>Agentenlauf oder Pipeline starten, fortsetzen, stoppen</td><td>Nur Eigentümer. Sonst kein Knopf, vom Server „Forbidden“.</td><td class="teil">erklären</td><td>Je Projekt einstellbar (Entscheidung M2). Wer nicht darf, sieht den Knopf mit Satz: „Agenten startet hier nur Lino. Anfragen“.</td><td>2.4, 2.7, P17, P18</td></tr>
+<tr><td>Automatischer Start einer Karte</td><td>Erklärt: „Nur der Eigentümer des Projekts kann automatische Starts erlauben.“ Kein Weg.</td><td class="teil">erklären</td><td>Bleibt bei denen, die Agenten starten dürfen (Code läuft ohne Mensch). Knopf „Anfragen“ dazu.</td><td>P19, 2.8</td></tr>
+<tr><td>Rückfragen und Reviews aus Agentenläufen</td><td>Nur der Eigentümer kann antworten und entscheiden. Weitergeben ist gesperrt. Das widerspricht der Regel für alle anderen Fragen (ADR 0043).</td><td class="ja">öffnen</td><td>Wie jede Frage: antworten ab Kommentieren, entscheiden ab Bearbeiten, weitergeben möglich. Vaty beantwortet Rückfragen zu Kubus selbst.</td><td>2.10, 8.7</td></tr>
+<tr><td>Repository oder Mac an ein Projekt binden</td><td>Nur Eigentümer, nur der eigene Mac.</td><td class="nein">bleibt</td><td>Hier wird festgelegt, wo Code läuft. Satz nennt den Eigentümer. Fremde Macs kommen über die Freigabe aus 6.4.</td><td>2.6, 6.2</td></tr>
+<tr><td>Macs anderer Personen</td><td>Existieren für mich nicht.</td><td class="ja">öffnen</td><td>Konto-Freigabe sehen und nutzen (6.4).</td><td>6.1</td></tr>
+<tr><td>Pipeline-Einstellungen des Projekts</td><td>Ab Verwalten, erklärt.</td><td class="teil">erklären</td><td>Satz bleibt, Knopf dazu.</td><td>P20, 9.9</td></tr>
+<tr><td>Pipeline-Schritte entscheiden</td><td>Ab Bearbeiten, erklärt. Eigene Pläne entscheidet man nicht selbst.</td><td class="nein">bleibt</td><td>Projektrolle und Vier-Augen bei Plänen von Agenten. Satz ist da.</td><td>P16, 8.9</td></tr>
+<tr><td>Agent meldet Sitzungsstatus ohne Recht</td><td>Jeder Rechtefehler wird zu „nicht gefunden“.</td><td class="teil">erklären</td><td>Klartext an den Agenten: „braucht Bearbeiten im Projekt“.</td><td>1.5</td></tr>
+</table>
+
+<h2>4.4 Verbindungen und OAuth</h2>
+<figure class="mittel"><img src="bilder/inventar/13-oauth-zustimmung.png" alt=""><figcaption><b>Bild 4.9 · Vatys Sicht, Verbindung erlauben (OAuth).</b> Achte auf den Satz „Unterprojekte gehören nicht automatisch dazu.“ Wer ein Projekt mit Unterprojekten freigibt, muss jedes einzeln anhaken (Entscheidung O1).</figcaption></figure>
+<table>
+<tr><th style="width:23%">Stelle</th><th style="width:25%">Heute</th><th style="width:9%">Urteil</th><th>Vorschlag</th><th style="width:9%">Anhang</th></tr>
+<tr><td>Projekt ist für die Verbindung nicht freigegeben</td><td>Agent bekommt „not_found“. Die Person sieht „Zugriff erlauben“ unter „Für dich“.</td><td class="teil">erklären</td><td>Klartext an den Agenten (Entscheidung O2).</td><td>5.3, 5.17, V3</td></tr>
+<tr><td>Unterprojekte, selbst angelegte Projekte, Teamprojekte</td><td>Gehören nicht automatisch zur Auswahl der Verbindung.</td><td class="ja">öffnen</td><td>Abschnitt 6.1 (Entscheidung O1).</td><td>5.4 bis 5.6</td></tr>
+<tr><td>Rechtegruppe „Verwaltung lesen“</td><td>Wird jedem angeboten, wirkt nur bei Server-Admins.</td><td class="ja">öffnen</td><td>Fehler: nur Admins anbieten.</td><td>5.16, 3.10</td></tr>
+<tr><td>Verbindung an ein Projekt binden</td><td>Die Liste zeigt alle Projekte; der Fehler kommt erst nach der Wahl.</td><td class="teil">erklären</td><td>Nur erlaubte Projekte wählbar, die anderen mit Satz.</td><td>V1</td></tr>
+<tr><td>Welche Verbindungen haben Zugriff auf das Projekt?</td><td>Sieht nur, wer Verwalten hat.</td><td class="ja">öffnen</td><td>Ab Lesen sichtbar, Name der Verbindung und ihrer Person. Entfernen bleibt bei Verwalten und beim Besitzer.</td><td>5.22</td></tr>
+<tr><td>Agent löscht, überträgt Eigentum, ändert Freigaben</td><td>Geht nur als Bestätigungsanfrage an einen Menschen.</td><td class="nein">bleibt</td><td>Unumkehrbar oder Selbstermächtigung. Kleines (Spalte, Etikett) lässt sich über Dauerfreigaben abkürzen (6.6).</td><td>5.8 bis 5.10</td></tr>
+<tr><td>Agent entscheidet Reviews, beantwortet Fragen</td><td>Nur mit Brain-Vollmacht, nie die eigenen. Die Vollmacht vergibt nur ein Mensch.</td><td class="nein">bleibt</td><td>Entscheidungen trifft ein Mensch. Der Fehlertext sagt das schon im Klartext.</td><td>5.11 bis 5.14</td></tr>
+<tr><td>Nicht für Agenten: Passkeys, Webhook, Vollmacht, Deploy freigeben, Server-Einstellungen</td><td>Kein Werkzeug vorhanden.</td><td class="nein">bleibt</td><td>Geheimnisse und Selbstermächtigung.</td><td>5.15, 1.8</td></tr>
+</table>
+
+<h2>4.5 Deploy</h2>
+<figure><img src="bilder/inventar/08-deploy-reiter-lesen.png" alt=""><figcaption><b>Bild 4.10 · Vatys Sicht, Reiter Deploy mit Rolle Lesen.</b> Der Satz nennt das fehlende Recht. Es fehlt, wer es geben kann, und der Knopf dazu.</figcaption></figure>
+<figure class="mittel"><img src="bilder/inventar/08b-deploy-ziele-bearbeiter.png" alt=""><figcaption><b>Bild 4.11 · Vatys Sicht, Deploy-Ziele mit Rolle Bearbeiten.</b> So sieht eine gute Erklärung aus: wer anlegen darf, wer hochladen darf, was Agenten nie sehen.</figcaption></figure>
+<table>
+<tr><th style="width:23%">Stelle</th><th style="width:25%">Heute</th><th style="width:9%">Urteil</th><th>Vorschlag</th><th style="width:9%">Anhang</th></tr>
+<tr><td>Vergleichen, hochladen, freigeben, zurückrollen</td><td>Ab Bearbeiten. Wer weniger hat, liest einen Hinweis; die Knöpfe fehlen.</td><td class="teil">erklären</td><td>Hinweis bleibt, Knopf „Rolle anfragen“ dazu.</td><td>D3 bis D6, 4.4</td></tr>
+<tr><td>Ziele anlegen und ändern, Host-Schlüssel bestätigen</td><td>Ab Verwalten, erklärt; „Ziel hinzufügen“ ausgeblendet.</td><td class="nein">bleibt</td><td>Zugangsdaten sind Geheimnisse. Der Satz steht da.</td><td>D1, D2, 4.1, 4.2</td></tr>
+<tr><td>Zugangsdaten ansehen</td><td>Niemand, auch nicht der Eigentümer.</td><td class="nein">bleibt</td><td>Geheimnis.</td><td>4.5, 4.15</td></tr>
+<tr><td>Produktiv-Deploy, unverschlüsseltes FTP für Produktiv, gesperrte Netzadressen</td><td>Eigene Bestätigung; Klartext-FTP und Server-eigene Adressen abgelehnt.</td><td class="nein">bleibt</td><td>Schritt nach außen und Schutz des Servers. Meldungen sind seit 3.12. Klartext.</td><td>4.9 bis 4.11</td></tr>
+<tr><td>Agent sieht Host und Pfad eines Ziels nicht</td><td>Die Person sieht sie ab Lesen, ihre Verbindung nie.</td><td class="ja">öffnen</td><td>Angleichen: Die Verbindung sieht, was ihre Person sieht.</td><td>4.5, 4.6</td></tr>
+<tr><td>Hinweis „Nur Ansicht“ im Abgleich</td><td>Text liegt im Code, wird nicht gezeigt.</td><td class="teil">erklären</td><td>Anzeigen.</td><td>D7</td></tr>
+</table>
+
+<h2>4.6 Was am Konto hängt</h2>
+<table>
+<tr><th style="width:23%">Stelle</th><th style="width:25%">Heute</th><th style="width:9%">Urteil</th><th>Vorschlag</th><th style="width:9%">Anhang</th></tr>
+<tr><td>Plätze</td><td>Nur das meldende Konto.</td><td class="ja">öffnen</td><td>Kapitel 3.</td><td>S1, 1.1, 1.2</td></tr>
+<tr><td>Kosten, Kontingent, Preise</td><td>Nur das eigene Konto.</td><td class="nein">bleibt</td><td>Geld. Wo ein Mitglied darauf stößt (Kopf der Plätze), steht der Satz, wer es sieht.</td><td>S2, 1.3, 1.4</td></tr>
+<tr><td>„Jetzt“</td><td>Zeigt nur lesbare Projekte, ohne Hinweis.</td><td class="nein">bleibt</td><td>Fremder Inhalt. Ein Satz unter der Liste.</td><td>S3, 1.6</td></tr>
+<tr><td>Brain-Kanal, Sprachmemos ohne Karte</td><td>Persönlich.</td><td class="nein">bleibt</td><td>Geht andere nichts an.</td><td>S4, 1.7, 6.7</td></tr>
+<tr><td>Webhook, Benachrichtigungen, Favoriten, Export</td><td>Persönlich.</td><td class="nein">bleibt</td><td>Eigene Einstellungen, keine Sperre im eigentlichen Sinn.</td><td>1.8 bis 1.13</td></tr>
+<tr><td>Etiketten und Filter</td><td>Privat, nicht mit dem Team teilbar.</td><td class="nein">bleibt</td><td>Vorerst. Kein Fall verlangt geteilte Filter; später als Konto-Freigabe möglich.</td><td>1.12</td></tr>
+</table>
+
+<h2>4.7 Reviews, Fragen und Zuständigkeit</h2>
+<table>
+<tr><th style="width:23%">Stelle</th><th style="width:25%">Heute</th><th style="width:9%">Urteil</th><th>Vorschlag</th><th style="width:9%">Anhang</th></tr>
+<tr><td>Frage beantworten, Review entscheiden</td><td>Ab Kommentieren bzw. Bearbeiten, nie die eigene. Wer nicht darf, erfährt es erst nach dem Klick.</td><td class="teil">erklären</td><td>Knöpfe vorher grau mit Satz und „Rolle anfragen“.</td><td>R1, 8.1 bis 8.3</td></tr>
+<tr><td>Review ist für eine bestimmte Person</td><td>Nur sie oder Verwalten; Fehlercode.</td><td class="teil">erklären</td><td>Satz „Diese Review ist für Vaty.“ und Knopf „Übernehmen anfragen“.</td><td>8.4</td></tr>
+<tr><td>„Weitergeben“</td><td>Für Unberechtigte ausgeblendet.</td><td class="teil">erklären</td><td>Grau mit Satz.</td><td>P13, R3, 8.6</td></tr>
+<tr><td>Listen „Für dich“ und Reviews</td><td>Zeigen nur, was mir zugewiesen und für mich lesbar ist.</td><td class="nein">bleibt</td><td>Fremder Inhalt.</td><td>R2</td></tr>
+</table>
+
+<h2>4.8 Server-Verwaltung, Sprache, Apple-App</h2>
+<figure class="klein-bild"><img src="bilder/inventar/09-einstellungen-ohne-verwaltung.png" alt=""><figcaption><b>Bild 4.12 · Vatys Sicht, Einstellungen.</b> Die Gruppe „Verwaltung“ fehlt ganz. Das bleibt so.</figcaption></figure>
+<figure><img src="bilder/inventar/09b-verwaltung-direkt.png" alt=""><figcaption><b>Bild 4.13 · Vatys Sicht, Direktaufruf der Verwaltung.</b> Ein Satz ohne Namen. Künftig nennt er den Admin.</figcaption></figure>
+<table>
+<tr><th style="width:23%">Stelle</th><th style="width:25%">Heute</th><th style="width:9%">Urteil</th><th>Vorschlag</th><th style="width:9%">Anhang</th></tr>
+<tr><td>Einstellungen, Gruppe „Verwaltung“</td><td>Für Nicht-Admins ausgeblendet. Der Direktaufruf sagt: „Dieser Bereich ist nur für Administratoren.“</td><td class="nein">bleibt</td><td>Geht andere nichts an und lässt sich nicht anfragen. Der Satz beim Direktaufruf nennt künftig den Admin. <code>docs/BERECHTIGUNGEN.md</code> behauptet das Gegenteil und wird berichtigt.</td><td>N1, N2, A1, A2, 3.1 bis 3.9</td></tr>
+<tr><td>Riskante Sprachbefehle</td><td>Werden nie ausgeführt.</td><td class="nein">bleibt</td><td>Unumkehrbar. Die Sprache sagt warum und wo es geht (6.3).</td><td>6.5</td></tr>
+<tr><td>Apple-App insgesamt</td><td>Prüft fast nichts vorab. Der Fehler kommt nach dem Antippen; Pipeline-Ausführung fehlt für Nicht-Eigentümer.</td><td class="teil">erklären</td><td>Derselbe Baustein wie in der PWA. Kommt mit der neuen App-Oberfläche (03BA5012), nicht vorher.</td><td>M1 bis M7</td></tr>
+</table>
+
+<h2>4.9 Zählung</h2>
+<p>Kapitel 4 fasst die 188 erfassten Stellen zu 53 Zeilen zusammen: <b>11 öffnen</b>, <b>21 erklären</b> (Satz und Anfrage-Knopf), <b>21 bleiben</b> (Satz, kein Knopf, mit Grund). Zusammengefasst sind Stellen, die sich nur im Ort unterscheiden, etwa derselbe gesperrte Knopf in Liste, Board und Karte, oder dieselbe Regel in REST und MCP. Einträge der Rohlisten, die keine Sperre sind (Leerzustände, Formatgrenzen, Ratenbegrenzung), stehen nur im Anhang.</p>
+</section>
