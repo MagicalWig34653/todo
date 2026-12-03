@@ -174,8 +174,9 @@ test('header, groups and tiles show what the Brain reported', async () => {
 	await expect(tile('claude-3').getByTestId('seat-state')).toHaveText('Gesperrt');
 	await expect(tile('claude-3').getByTestId('seat-reason')).toHaveText('Grund: Wochenziel');
 	await expect(tile('codex-1').getByTestId('seat-project')).toContainText('Interne Werkzeuge');
-	// Without card and project ID the card title is plain text, not a button.
+	// A reported title without a task ID is shown with its link status.
 	await expect(tile('codex-1').getByTestId('seat-card')).toContainText('Lint-Regeln prüfen');
+	await expect(tile('codex-1').getByTestId('seat-card')).toContainText('Keine Karte verknüpft');
 	await expect(tile('codex-1').getByRole('button')).toHaveCount(0);
 	await expect(tile('sofort')).toHaveAttribute('data-kind', 'instant');
 });
@@ -184,6 +185,7 @@ test('a seat with card and project opens its card', async () => {
 	await publish(report());
 	await page.goto('/seats');
 	const open = tile('claude-1').getByRole('button', { name: `Karte öffnen: ${task.title}` });
+	await expect(open).toHaveText(`Karte öffnen: ${task.title}`);
 	await open.focus();
 	await page.keyboard.press('Enter');
 	await expect(page.getByTestId('card-dialog')).toBeVisible();
@@ -201,6 +203,10 @@ test('a seat opens its card by task ID without a project ID and omits the action
 
 	const open = tile('claude-1').getByRole('button', { name: `Karte öffnen: ${cardID()}` });
 	await expect(open).toBeVisible();
+	await expect(open).toHaveText(`Karte öffnen: ${cardID()}`);
+	const action = (await open.boundingBox())!;
+	const row = (await tile('claude-1').getByTestId('seat-card').boundingBox())!;
+	expect(action.width, 'blank space beside the action stays outside its hit target').toBeLessThan(row.width);
 	await open.click();
 	const dialog = page.getByTestId('card-dialog');
 	await expect(dialog).toHaveAttribute('aria-label', task.title);
