@@ -162,7 +162,7 @@ struct MCPController: RouteCollection {
             return try await callDeploy(name, a, user: user, grant: grant, db: db, app: app)
         }
         if Self.connectionTools.contains(where: { $0.name == name }) {
-            return try await callConnection(name, a, user: user, grant: grant, db: db)
+            return try await callConnection(name, a, user: user, grant: grant, db: db, issuer: settings.oauthIssuer)
         }
         if Self.pipelineTools.contains(where: { $0.name == name }) {
             return try await callPipeline(name, a, user: user, grant: grant, db: db)

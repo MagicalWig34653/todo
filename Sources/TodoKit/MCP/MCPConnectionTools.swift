@@ -17,9 +17,21 @@ extension MCPController {
                           "removeProjectIDs": Schema.stringArray("Project ids to remove from the target connection (up to 50).", maxItems: 50),
                           "quote": Schema.string("The person's own words that authorise this change (required, up to 2000 characters).", maxLength: 2000)],
              required: ["grantID"]),
+        Tool(name: "request_connection", scope: "projects:write",
+             description: "On behalf of the person, ask for a (new) sign-in of a service connection (for example the chat watcher) without a browser login. Nothing changes until the person confirms with one tap in Todolino (confirmation request, push). No duplicates: name the connection with grantID or by its name; an existing connection of the person with that name (alive or ended by replay detection) is renewed in place (same grantID, addProjectIDs and scopes are added, its old tokens end), otherwise a new connection is created (then scopes are required). Several connections with the name: connection_ambiguous (end the duplicates with revoke_connection first). Answer: {actionRequestID, state: pending, mode: renew|create, grantID?, name, clientID, deviceCode, grantType, tokenEndpoint, interval, expiresIn, summary}. Hand clientID and deviceCode to the service only (never into a card, comment or log); it polls POST tokenEndpoint with grant_type=grantType, client_id, device_code every `interval` seconds: authorization_pending until the tap, access_denied if rejected, then access and refresh token once. Needs the person's brain mandate (brain_mandate_required), projects inside it (outside_brain_mandate) and a quote (quote_required). Never this connection itself (cannot_change_own_connection); a connection the person revoked is grant_revoked. Wait for the decision with get_action_request or wait_for_events.",
+             properties: ["grantID": Schema.uuid("Optional id of the connection to renew (from list_connections)."),
+                          "name": Schema.string("Name of the connection, for example \"Wächter (Mac)\". Without grantID it finds the connection to renew; it names a new one.", maxLength: 80),
+                          "scopes": Schema.stringArray("Scopes the connection needs (required for a new connection; for a renewal they are added to the existing ones).", maxItems: 30),
+                          "addProjectIDs": Schema.stringArray("Project ids of your mandate the connection should reach (added to its list, up to 50).", maxItems: 50),
+                          "quote": Schema.string("The person's own words that authorise this request (required, up to 2000 characters).", maxLength: 2000)]),
+        Tool(name: "revoke_connection", scope: "projects:write",
+             description: "On behalf of the person, end another connection of the same person (for example a duplicate left by a setup script). Takes effect at once and counts as the person's own revocation (it is never taken over by a later sign-in). Needs the person's brain mandate (brain_mandate_required) and a quote (quote_required); never this connection itself (cannot_change_own_connection); a connection of another person is not_found. Audited (connection.revoked). Answer: {grantID, name, revoked, wasLive}.",
+             properties: ["grantID": Schema.uuid("Id of the connection to end (from list_connections)."),
+                          "quote": Schema.string("The person's own words that authorise this (required, up to 2000 characters).", maxLength: 2000)],
+             required: ["grantID"]),
     ]
 
-    func callConnection(_ name: String, _ a: JSONValue, user: User, grant: OAuthGrant, db: any Database) async throws -> JSONValue {
+    func callConnection(_ name: String, _ a: JSONValue, user: User, grant: OAuthGrant, db: any Database, issuer: String = "") async throws -> JSONValue {
         switch name {
         case "list_project_groups":
             let reach = Set(grant.effectiveProjects)
@@ -39,6 +51,18 @@ extension MCPController {
             let add = try projectIDs(a, "addProjectIDs"), remove = try projectIDs(a, "removeProjectIDs")
             return try .encoded(try await MandatedConnectionService.set(user: user, caller: grant, target: target, add: add, remove: remove,
                 quote: try optionalString(a, "quote"), db: db))
+        case "request_connection":
+            let grantID = a["grantID"].isNull ? nil : try uuid(a["grantID"])
+            var scopes: [String]?
+            if !a["scopes"].isNull {
+                guard case .array(let items) = a["scopes"], items.count <= 30 else { throw Abort(.badRequest, reason: "invalid_scope") }
+                scopes = try items.map { guard let s = $0.string else { throw Abort(.badRequest, reason: "invalid_scope") }; return s }
+            }
+            return try await ConnectionRequestService.request(user: user, caller: grant, grantID: grantID, name: try optionalString(a, "name"),
+                scopes: scopes, adds: try projectIDs(a, "addProjectIDs"), quote: try optionalString(a, "quote"), issuer: issuer, db: db)
+        case "revoke_connection":
+            return try await ConnectionRequestService.revoke(user: user, caller: grant, target: try uuid(a["grantID"]),
+                quote: try optionalString(a, "quote"), db: db)
         default: throw Abort(.notFound)
         }
     }

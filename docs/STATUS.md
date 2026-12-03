@@ -1,5 +1,22 @@
 # Status
 
+## Nachtrag 03.12.2026 (8): Telefon T1-4 Runner-Sprach-Worker (Karte `044F3620`, Erwartung f-034eb903; nur Doku hier, Code im Apple-Repo)
+
+- Umsetzung im Apple-Repo (`TodoRunner`, PR magicalwig34653/todo-apple#5 und #6 (CI-Fix: AVSpeech-Timeout-Wettlauf), gemergt; `voice-live.sh` 4/4 grün in Loopback-Sandbox inkl. echter WhisperKit-Transkription): Runner ruft `/v1/runner/voice/jobs/{id}/transcript` vor der Sprachausgabe, spricht die Serverantwort; optionale OpenAI-Stimme mit Monatsdeckel, Sperrbegriff `kubus` und lokalem Rückfall (Lino 03.12.); whisper.cpp-Rückfall; Doku Loopback/API-Key in `docs/RUNNER-SPRACHE.md` (Apple).
+- Hier: ADR 0030 Nachtrag Schritt 4 (beantwortet offene Frage 5, hält die TTS-Lockerung fest), `PLAN-TELEFON-T1.md` Schritt 4 umgesetzt. Keine Server- oder Vertragsänderung (`contracts/voice.yaml` 1.3.0 unverändert).
+- Nächstes: T2 (Echtzeit-Gespräch) und T3 (CallKit + VoIP-Push) als eigene Karten; Schritt 6 (App) offen.
+
+## Nachtrag 03.12.2026 (7): Brain verwaltet Verbindungen, Neuanmeldung mit einem Tipp (Karte `5DE65616`; Backend + PWA + Verträge, kein Deploy, kein TestFlight)
+
+- Anlass (Lino 3.12.): Einrichtungs- und Anmeldeskripte legten doppelte Verbindungen an („Wächter (Mac)“ zweimal), für eine fehlende Freigabe (Newsletter) musste Lino sich neu im Browser anmelden.
+- Umgesetzt: MCP `revoke_connection` (Dublette sofort beenden, Zitat, Protokoll `connection.revoked`) und `request_connection` (Bestätigungsanfrage `connect_service`: gleichnamige Verbindung erneuern statt verdoppeln, sonst neue anlegen; Projekte nur aus der Vollmacht). Lino bestätigt mit einem Tipp (Push, Für dich, Verbundene Apps); danach holt der Dienst seine Tokens per Gerätecode (`/oauth/token`, RFC 8628). Erneuern: gleiche Grant-ID, Scopes und Projekte vereinigt, alte Tokens gelöscht, Replay-Widerruf aufgehoben; von Lino widerrufene Verbindungen bleiben widerrufen. Mehrdeutiger Name: `connection_ambiguous`.
+- PWA: „Verbundene Apps“ zeigt „Wartet auf deine Bestätigung“ mit der Karte (Ergebnis bleibt nach dem Tipp sichtbar) und markiert gleichnamige Verbindungen mit „Doppelt“. Rechte heißen deutsch (auch in der Server-Zusammenfassung).
+- Verträge: `connections.yaml` 1.10.0, `oauth-mcp.yaml` 1.28.0, `action-requests.yaml` 1.1.0, Handbuch 1.70.0, ADR 0032 Nachtrag 3.12.2026, `BRAIN-VERBINDUNG.md` Abschnitt 6.
+- Prüfung: zuerst rot (`ConnectionRequestTests` 9 von 9 ohne Implementierung, Vitest `connectionRequests.test.ts`), danach grün: `ConnectionRequestTests` 9/9, `swift test` gesamt, Vitest 1006/1006, `svelte-check` 0 Fehler, E2E `connection-requests.spec.ts` Chromium, WebKit und Firefox je 4/4, in CI in allen drei Browsern (echtes Backend, echte MCP-Aufrufe, Gerätecode-Abholung).
+- Bilder: `docs/screenshots/verbindungsantrag/` (1-dubletten, 2-antrag, 2-antrag-390, 3-erneuert; je hell/dunkel).
+- Bildsichtung Brain (Needs changes) umgesetzt: widerrufene Verbindungen stehen nur noch eingeklappt unter „1 widerrufene Verbindung anzeigen“ (Replay-Fälle bleiben sichtbar, sie bieten einen Schritt), Hinweis sagt „Diese Anmeldung passiert erst nach deinem Tipp“ (das Beenden der Dublette ist ein eigener, sofort wirksamer Schritt), Rechte in fester Reihenfolge, „Läuft ab“ verschwindet nach der Entscheidung; Vitest 7/7 der Datei, E2E Chromium/WebKit/Firefox je 4/4.
+- Offen: Projekte außerhalb der Vollmacht entfernen und in `list_connections` zeigen, Vorschläge aus Portfolio/Sperrliste, eigene Rückgängig-Schaltfläche (heute: Projekte ändern oder widerrufen), Kapitel im Berechtigungskonzept `C10D41E1`.
+
 ## Nachtrag 03.12.2026 (6): Seitenleiste markiert offene Fragen und Reviews (Karte `24F7DABC`, Erwartung f-0354720d; Backend + PWA + Vertrag, kein Deploy)
 
 - Anlass: Lino 3.12.: „Falls ein Review oder Fragen offen sind soll in der Seitenleiste das gekennzeichnet werden. Auch stärker wenn es was blockierendes ist.“
@@ -26,6 +43,7 @@
 - Neu: Ende-zu-Ende-Regressionstest `MCPActivityToolsTests.testUploadedAttachmentOpensThroughSignedDownloadLink` über echten HTTP-Server: MCP `begin_attachment` bzw. `begin_task_upload` → `PUT` auf die zurückgegebene `uploadURL` → `complete_attachment` bzw. `complete_task_upload` → `get_attachment_download` → `GET` der URL ohne Sitzung (200, gleiche Bytes, `image/png`), zusätzlich auf einer zweiten App-Instanz an derselben Datenbank.
 - Befund: auf `main` (`885befe`) nicht mehr reproduzierbar, Test sofort grün (kein Rot möglich, da der Fix schon drin ist). Grenze: beide Instanzen laufen in einem Prozess und teilen den Schlüssel-Cache; den echten Mehrprozess-Fall deckt weiter `AttachmentVisionTests.testSignedLinkKeyIsSharedAcrossReplicas` (`useCache: false`).
 - Prüfung: neuer Test grün (SQLite und MariaDB mit eigener Datenbank, zusammen mit beiden `testSignedLink*`); volle Suite SQLite 1335 Tests, 37 übersprungen, 0 Fehler (erster Lauf bei Load ~140 nach 60 min abgebrochen mit 1058 bestanden/0 Fehler, Rest 242 Tests, 2 übersprungen, 0 Fehler im zweiten Lauf).
+- Commit `f25e52a` auf `main`. CI-Lauf auf `f25e52a` durch spätere Pushes abgebrochen (Concurrency); CI `47163903547` auf `0bdee3e` (enthält `f25e52a`) grün, Backend 1335 Tests, 37 übersprungen, 0 Fehler; E2E `47162493909`, Docker publish, Pages auf `f25e52a` grün.
 - Nächster Schritt: keiner; Karte `A0C2F574` mit diesem Beleg schließen.
 ## Checkpoint 03.12.2026 – Drei Korrekturen am Deploy-Reiter
 
