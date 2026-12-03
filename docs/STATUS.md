@@ -1,6 +1,6 @@
 # Status
 
-## Nachtrag 03.12.2026 (5): Seitenleiste markiert offene Fragen und Reviews (Karte `24F7DABC`, Erwartung f-0354720d; Backend + PWA + Vertrag, kein Deploy)
+## Nachtrag 03.12.2026 (6): Seitenleiste markiert offene Fragen und Reviews (Karte `24F7DABC`, Erwartung f-0354720d; Backend + PWA + Vertrag, kein Deploy)
 
 - Anlass: Lino 3.12.: „Falls ein Review oder Fragen offen sind soll in der Seitenleiste das gekennzeichnet werden. Auch stärker wenn es was blockierendes ist.“
 - Server: `summary.concerningByProject [{projectID, questions, reviews, blocking}]` in `GET /v1/command-center` (Vertrag `command-center.yaml` 1.14.0). Gleiche Regel wie `concerningQuestions/-Reviews` (ADR 0043: für das Konto benannt oder für niemanden, Recht und Sperre geprüft); `blocking` = Fragen mit `blocking=true`. Nur bei Anfragen einer Person; bei Verbindungen (MCP) fehlt das Feld, Handbuch unverändert.
@@ -10,6 +10,14 @@
 - Kontrast (aus Farbwerten berechnet): blockierend hell 4,76, dunkel 6,88; dezent hell 6,41, dunkel 8,43.
 - Bilder: `~/Development/orchestrator/runtime/nachweise/todolino-seitenleiste-markierung/` mit `BILDER.md`.
 - Offen: native App (Todolino Apple) als Folgekarte; Server-Deploy bei Lino.
+
+## Nachtrag 03.12.2026 (5): update.sh zeigt vor dem Update, was neu ist (Karte `1A69D7DF`, Erwartung f-b9ec0d6d; Betriebsskripte + CI, kein Deploy, kein Image-Push von Hand)
+
+- `deploy/swarm/update.sh` zeigt vor der Bestätigung, auch bei `--dry-run`, „Was ist neu (<laufend> -> <neu>):“ mit den Stichpunkten zwischen laufender und neuer Revision; ohne Liste „keine Änderungsliste im Image“, das Update läuft weiter. Anzeige in `deploy/swarm/changes.sh` (neu, im Deploy-Branch gelistet), Registry-Zugriff `image_config_of`/`revision_in_config` in `lib.sh`.
+- CI: `docker-publish.yml` erzeugt die Liste mit `scripts/image-changes.sh --label` (neu; Checkout mit Tiefe 250) und legt sie als Label `org.todolino.changes` (gzip + base64, rund 17 KB) ins Image. Kein GitHub-Token auf dem Server; Label anonym aus der öffentlichen Registry.
+- Entscheidung (eigene, Routine): Label statt Datei im Image, weil nur so `--dry-run` ohne `docker pull` und ohne Docker auskommt; Stichpunkte aus `Neu:`-Zeilen im Commit-Text (Regel in `AGENTS.md`), sonst Betreffzeile.
+- Prüfung: `scripts/test-update.sh` zuerst 10 FAIL (nur die 4 alten Fälle grün), danach 15/15 grün; jetzt im CI-Job „Deploy scripts“. `scripts/test-deploy-branch.sh` und `scripts/test-settings.sh` grün.
+- Offen: Ein Echtlauf gegen GHCR geht erst, wenn das erste Image mit Label gebaut ist (nach dem Merge); Server-Update bei Lino.
 
 ## Nachtrag 03.12.2026 (4): Anhänge, Download nach complete_attachment (Karte `A0C2F574`, Erwartung f-ace7f7db; nur Test + Doku, kein Deploy)
 
