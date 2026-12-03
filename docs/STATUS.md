@@ -8,6 +8,14 @@
 - Prüfung: `scripts/test-update.sh` zuerst 10 FAIL (nur die 4 alten Fälle grün), danach 15/15 grün; jetzt im CI-Job „Deploy scripts“. `scripts/test-deploy-branch.sh` und `scripts/test-settings.sh` grün.
 - Offen: Ein Echtlauf gegen GHCR geht erst, wenn das erste Image mit Label gebaut ist (nach dem Merge); Server-Update bei Lino.
 
+
+## Nachtrag 03.12.2026 (4): Anhänge, Download nach complete_attachment (Karte `A0C2F574`, Erwartung f-ace7f7db; nur Test + Doku, kein Deploy)
+
+- Anlass: Karte „Anhänge: Download liefert 404 nach complete_attachment“. Ursache war ein Link-Schlüssel je Prozess (Link einer Replik war auf der anderen ein 404); behoben in `c9d2a8c` (18.11., gemeinsamer Schlüssel in `server_settings`), bisher nur mit einem Schlüssel-Test belegt.
+- Neu: Ende-zu-Ende-Regressionstest `MCPActivityToolsTests.testUploadedAttachmentOpensThroughSignedDownloadLink` über echten HTTP-Server: MCP `begin_attachment` bzw. `begin_task_upload` → `PUT` auf die zurückgegebene `uploadURL` → `complete_attachment` bzw. `complete_task_upload` → `get_attachment_download` → `GET` der URL ohne Sitzung (200, gleiche Bytes, `image/png`), zusätzlich auf einer zweiten App-Instanz an derselben Datenbank.
+- Befund: auf `main` (`885befe`) nicht mehr reproduzierbar, Test sofort grün (kein Rot möglich, da der Fix schon drin ist). Grenze: beide Instanzen laufen in einem Prozess und teilen den Schlüssel-Cache; den echten Mehrprozess-Fall deckt weiter `AttachmentVisionTests.testSignedLinkKeyIsSharedAcrossReplicas` (`useCache: false`).
+- Prüfung: neuer Test grün (SQLite und MariaDB mit eigener Datenbank, zusammen mit beiden `testSignedLink*`); volle Suite SQLite 1335 Tests, 37 übersprungen, 0 Fehler (erster Lauf bei Load ~140 nach 60 min abgebrochen mit 1058 bestanden/0 Fehler, Rest 242 Tests, 2 übersprungen, 0 Fehler im zweiten Lauf).
+- Nächster Schritt: keiner; Karte `A0C2F574` mit diesem Beleg schließen.
 ## Checkpoint 03.12.2026 – Drei Korrekturen am Deploy-Reiter
 
 - Wiederherstellen zeigt den kurzen Commit-Hash und den bei GitHub-Uploads gespeicherten Titel. Bei eigenen Aktionen entfällt die Angabe zur planenden Person. Alte Pläne mit Commit-ID und ohne Titel zeigen den kurzen Hash. Der Rückweg nutzt seine Sicherung auch ohne GitHub. Vertrag Deploy 1.16.0, ADR 0048, keine Datenbankmigration.
