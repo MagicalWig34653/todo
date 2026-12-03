@@ -113,6 +113,8 @@ struct DeployPlanData: Codable, Sendable {
     var timeKept: Bool? = nil
     /// The repository state the server read from GitHub; `nil` when the caller sent the files (and for ways back).
     var github: DeploySourceDTO? = nil
+    /// The title of the commit named by ref, kept with the plan so a rollback can use it without GitHub.
+    var commitTitle: String? = nil
 }
 
 struct DeployStoredManifest: Codable, Sendable { let endpoint: String; let files: [String: DeployManifestState] }

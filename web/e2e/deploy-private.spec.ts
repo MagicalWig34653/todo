@@ -11,11 +11,23 @@ const SFTP_HOST = process.env.E2E_PRIVATE_SFTP_HOST;
 const HOST = SFTP_HOST ?? '10.213.0.9';
 const SHOTS = process.env.E2E_SHOTS;
 const SETTING = 'security.deployPrivateTargets';
-// What is locked, why, and who can change it.
-const BLOCKED = /^Diese Adresse ist als Ziel gesperrt\..*Todolino selbst.*Wer den Todolino-Server betreibt, kann das ändern/s;
+// What is locked, why, and who can change it; the message names the typed host and the one reason that applies (Runde 2).
+const locked = (host: string, what: string) => new RegExp(`^Host „${host.replace(/\./g, '\\.')}“: ${what}.*Grund:.*Niemand kann diese Sperre aufheben`, 's');
+const LOCKS: [string, RegExp][] = [
+	['127.0.0.1', locked('127.0.0.1', 'Loopback-Adresse')],
+	['169.254.169.254', locked('169.254.169.254', 'Adresse eines Cloud-Metadatendienstes')],
+	['100.100.100.200', locked('100.100.100.200', 'Adresse eines Cloud-Metadatendienstes')]
+];
+// A typo is no lock: its own message with a hint (.invalid never resolves, RFC 6761).
+const TYPO_HOST = 'sftp.tippfehler.invalid';
+const TYPO = /^Host „sftp\.tippfehler\.invalid“: Dieser Name lässt sich nicht auflösen\..*Tippfehler/s;
+// Abnahme f-6b118920: an address of the server itself names the operator and the concrete way (DEPLOY_ALLOW_OWN_SERVER=true).
+const OWN = /Diese Adresse gehört zum Todolino-Server selbst\..*Grund:.*Wer den Todolino-Server betreibt.*DEPLOY_ALLOW_OWN_SERVER=true/s;
+// An address of the backend under test (scripts/e2e-ci.sh: the container's own address); without it that check is skipped.
+const OWN_HOST = process.env.E2E_OWN_SERVER_HOST;
 const json = { headers: { 'Content-Type': 'application/json' } };
 
-test.describe.configure({ mode: 'serial' });
+test.describe.configure({ mode: 'serial', ...(SHOTS ? { timeout: 90_000 } : {}) });
 let admin: Page;
 let guest: Page;
 let projectID = '';
@@ -63,15 +75,21 @@ async function refusedOnSave(p: Page, host: string, message: RegExp) {
 	await form(p).getByRole('button', { name: 'Abbrechen' }).click();
 }
 
-/** Light and dark picture of what is on screen now. */
+/** Light and dark picture of what is on screen now, at 1280 and 390 px (abnahme f-6b118920). */
 async function shots(p: Page, name: string) {
 	if (!SHOTS) return;
 	for (const mode of ['light', 'dark'] as const) {
 		await p.emulateMedia({ colorScheme: mode });
 		await p.evaluate((m) => document.documentElement.classList.toggle('dark', m === 'dark'), mode);
-		await p.waitForTimeout(300);
-		await p.screenshot({ path: `${SHOTS}/${name}-${mode === 'light' ? 'hell' : 'dunkel'}.png` });
+		for (const [size, width, height] of [['', 1280, 900], ['-mobil', 390, 844]] as const) {
+			await p.setViewportSize({ width, height });
+			await p.waitForTimeout(300);
+			// Only when an error is shown; a locator would wait for it until the test times out.
+			await p.evaluate(() => document.querySelector('[data-testid="deploy-form-error"]')?.scrollIntoView({ block: 'center' }));
+			await p.screenshot({ path: `${SHOTS}/${name}${size}-${mode === 'light' ? 'hell' : 'dunkel'}.png`, animations: 'disabled' });
+		}
 	}
+	await p.setViewportSize({ width: 1280, height: 900 });
 	await p.emulateMedia({ colorScheme: 'light' });
 	await p.evaluate(() => document.documentElement.classList.remove('dark'));
 }
@@ -83,10 +101,22 @@ test('an administrator saves an internal address without any release; loopback, 
 	targetID = (await rows(admin).first().getAttribute('data-target-id')) ?? '';
 	expect(targetID).toBeTruthy();
 	await shots(admin, '1-interne-adresse-gespeichert');
-	for (const host of ['127.0.0.1', '169.254.169.254', '100.100.100.200']) await refusedOnSave(admin, host, BLOCKED);
+	for (const [host, message] of LOCKS) await refusedOnSave(admin, host, message);
 	await fillTarget(admin, 'Gesperrt', '127.0.0.1');
 	await shots(admin, '2-gesperrt-mit-klartext');
 	await form(admin).getByRole('button', { name: 'Abbrechen' }).click();
+	await fillTarget(admin, 'Vertippt', TYPO_HOST);
+	await expect(form(admin).getByTestId('deploy-form-error')).toHaveText(TYPO);
+	await expect(form(admin).getByTestId('deploy-form-error')).not.toContainText('Sperre');
+	await shots(admin, '2b-name-nicht-aufloesbar');
+	await form(admin).getByRole('button', { name: 'Abbrechen' }).click();
+	if (OWN_HOST) {
+		await refusedOnSave(admin, OWN_HOST, OWN);
+		await fillTarget(admin, 'Eigener Server', OWN_HOST);
+		await expect(form(admin).getByTestId('deploy-form-error')).toHaveText(OWN);
+		await shots(admin, '3-eigener-server-mit-weg');
+		await form(admin).getByRole('button', { name: 'Abbrechen' }).click();
+	}
 	// Other internal ranges are open too.
 	await fillTarget(admin, 'Zweiter', '192.168.77.77');
 	await expect(dialog(admin).getByTestId('deploy-status')).toHaveText('Ziel gespeichert.');
@@ -128,8 +158,8 @@ test('another account without administrator rights saves and uses internal targe
 	await openTargets(guest);
 	await fillTarget(guest, 'Gabis Server', HOST);
 	await expect(dialog(guest).getByTestId('deploy-status')).toHaveText('Ziel gespeichert.');
-	await refusedOnSave(guest, '127.0.0.1', BLOCKED);
-	await refusedOnSave(guest, '169.254.169.254', BLOCKED);
+	await refusedOnSave(guest, ...LOCKS[0]);
+	await refusedOnSave(guest, ...LOCKS[1]);
 	await shots(guest, '4-anderes-konto-intern');
 	if (SFTP_HOST) {
 		// The administrator's target: the connection is made for them as well.

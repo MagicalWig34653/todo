@@ -179,6 +179,16 @@ struct SummaryDTO: Content {
     var concerningQuestions: Int = 0
     var concerningReviews: Int = 0
     var concerningPlans: Int = 0
+    /// `concerningQuestions` and `concerningReviews` per project, `blocking` = blocking questions among them (card 24F7DABC,
+    /// sidebar marks). Only for a person's own request (REST/PWA), absent for connections (MCP).
+    var concerningByProject: [ProjectAttentionDTO]? = nil
+}
+
+struct ProjectAttentionDTO: Content, Equatable {
+    let projectID: UUID
+    var questions: Int = 0
+    var reviews: Int = 0
+    var blocking: Int = 0
 }
 
 struct UpdateItem: Content {
@@ -452,15 +462,23 @@ struct CommandCenterService: Sendable {
         var reviewNames: [UUID: String] = [:]
         var concerningQuestions = 0, concerningReviews = 0
         var concerningPlanTasks = Set<UUID>()
+        var attention: [UUID: ProjectAttentionDTO] = [:]
         for q in questions {
             guard let task = tasksByID[q.taskID] else { continue }
             questionNames[try q.requireID()] = try await resolver.visibleName(of: q.assigneeID, projectID: task.projectID)
-            if try await resolver.concerns(resolver.audience(of: q, task: task), userID: me, projectID: task.projectID) { concerningQuestions += 1 }
+            if try await resolver.concerns(resolver.audience(of: q, task: task), userID: me, projectID: task.projectID) {
+                concerningQuestions += 1
+                attention[task.projectID, default: ProjectAttentionDTO(projectID: task.projectID)].questions += 1
+                if q.blocking { attention[task.projectID]?.blocking += 1 }
+            }
         }
         for r in reviews {
             guard let task = tasksByID[r.taskID] else { continue }
             reviewNames[try r.requireID()] = try await resolver.visibleName(of: r.reviewerID, projectID: task.projectID)
-            if try await resolver.concerns(resolver.audience(of: r, task: task), userID: me, projectID: task.projectID) { concerningReviews += 1 }
+            if try await resolver.concerns(resolver.audience(of: r, task: task), userID: me, projectID: task.projectID) {
+                concerningReviews += 1
+                attention[task.projectID, default: ProjectAttentionDTO(projectID: task.projectID)].reviews += 1
+            }
         }
         for p in waitingPlans {
             guard let task = tasksByID[p.taskID] else { continue }
@@ -544,7 +562,8 @@ struct CommandCenterService: Sendable {
             pendingConfirmations: q.projectID == nil && allowedProjects == nil ? try await ActionRequestService.pending(of: user.requireID(), limit: 1, on: db).total : 0,
             pendingAccessRequests: q.projectID == nil && allowedProjects == nil ? try await ConnectionService.openRequests(user: user, scopeProjects: scope.projects, db: db).count : 0,
             orphanedClaims: orphanedIDs.count, plansWaiting: planWaitingIDs.count, concerningQuestions: concerningQuestions,
-            concerningReviews: concerningReviews, concerningPlans: concerningPlanTasks.count)
+            concerningReviews: concerningReviews, concerningPlans: concerningPlanTasks.count,
+            concerningByProject: allowedProjects == nil ? attention.values.sorted { $0.projectID.uuidString < $1.projectID.uuidString } : nil)
 
         let updates = q.updatesLimit == 0 ? [] : try await self.updates(scope: scope, limit: q.updatesLimit)
         let buildGroups = Self.groups(builds, limit: 10)

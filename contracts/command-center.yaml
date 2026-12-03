@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Todolino – Steuerzentrale, Agentenhandbuch, Fragen, Reviews, Fortschritt, Build-Screenshots
-  version: 1.13.0
+  version: 1.14.0
   description: 'Seit 1.13.0 (ADR 0046) trägt card.task zusätzlich createdVia (app|web|mcp) und bei mcp createdViaName; fehlt bei Altdaten.
 
     ADR 0014. Alle Pfade außer /v1/manual verlangen Sitzung oder Bearer. Unsichtbare/fremde Objekte: 404, zu geringe Rolle: 403,
@@ -25,7 +25,13 @@ info:
     für niemanden, direkt oder über die Karte; Regel des Push-Abzeichens); die bisherigen Zahlen bleiben. Kartenfragen (questions[]) tragen
     optional assigneeID und assigneeName, pendingReview optional assigneeID (= reviewerID) und assigneeName. assigneeName steht außerdem in
     den REST-Antworten mit TaskDTO, QuestionDTO und ReviewDTO laut assignments.yaml; nicht bei MCP, außer in den neuen Feldern von
-    get_command_center (die drei Zähler und die Kurzfassungen der Karten).'
+    get_command_center (die drei Zähler und die Kurzfassungen der Karten).
+
+    1.14.0 (Karte 24F7DABC, additiv): summary.concerningByProject [{projectID, questions, reviews, blocking}] schlüsselt
+    concerningQuestions und concerningReviews je Projekt auf (nur Projekte mit mindestens einem Eintrag; blocking = davon Fragen mit
+    blocking=true). Dieselbe Regel wie die Zähler (benannt für das Konto oder für niemanden, Recht und Sperre geprüft); Projekte ohne
+    Zugriff erscheinen nie. Nur bei Anfragen einer Person (Sitzung/REST, PWA-Seitenleiste); bei Verbindungen (MCP get_command_center)
+    fehlt das Feld, das Handbuch bleibt unverändert.'
 security:
 - bearerAuth: []
 - sessionCookie: []

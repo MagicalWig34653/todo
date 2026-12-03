@@ -12,7 +12,7 @@ ORIGIN="http://localhost:$PORT"
 # only browser the rest supports, see web/playwright.config.ts). New specs join (2) automatically; each run gets its own database.
 # Not run: mail and server-settings (need an SMTP sink and a specially configured backend), review-variants-demo (only produces
 # example pictures for the owner's review).
-MULTI="timestamps repo-line-refresh comment-limits comment-compare menus-and-modes review-note-multiline review-withdraw recurrence-rules plan-approval pipeline-settings pipeline-retry pipeline-overview pipeline-execution overview-pages now-redesign app-icons mandate-relogin project-groups task-move deploy-tab seats"
+MULTI="timestamps repo-line-refresh comment-limits comment-compare menus-and-modes review-note-multiline review-withdraw recurrence-rules plan-approval pipeline-settings pipeline-retry pipeline-overview pipeline-execution overview-pages now-redesign app-icons mandate-relogin project-groups task-move deploy-tab seats connection-requests"
 SKIP=" mail server-settings review-variants-demo repo-line-stability deploy-variant-a "
 # Advisory: run and reported, but a red result does not fail the run. Only passkey-flow is left: its "invited person" test hangs
 # for 90 s in the guest browser in roughly 1 of 20 Linux runs (cause not proven, cards CB70D313 and 188D611F). calendar and
@@ -74,8 +74,13 @@ for entry in "$@"; do
     ran=$((ran + 1))
     echo "=== $spec [$browser] ==="
     if ! start_backend; then failed="$failed $spec:$browser(start)"; continue; fi
-    unset E2E_PRIVATE_SFTP_HOST
+    unset E2E_PRIVATE_SFTP_HOST E2E_OWN_SERVER_HOST
     if [ "$spec" = deploy-private ] && ! start_private_sftp; then failed="$failed $spec:$browser(sftp)"; continue; fi
+    # The backend container's own address: a target there is the Todolino server itself (deploy_target_own_server).
+    if [ "$spec" = deploy-private ]; then
+      E2E_OWN_SERVER_HOST="$(docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$NAME")"
+      [ -n "$E2E_OWN_SERVER_HOST" ] && export E2E_OWN_SERVER_HOST
+    fi
     if ! (cd "$(dirname "$0")/../web" && E2E_BASE_URL="$ORIGIN" npx playwright test "e2e/$spec.spec.ts" --project="$browser" --reporter=line --output="test-results/$spec-$browser-$ran"); then
       case "$ADVISORY" in
         *" $spec "*) advisory="$advisory $spec:$browser" ;;

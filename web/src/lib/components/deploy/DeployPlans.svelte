@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { t, type MessageKey } from '#lib/i18n/index.js';
-	import { blockerText, isFirstUploadLock, transferFailureText, hasOpenRollback, isDecidable, isOpenPlan, isWritable, planSource, sortPlans, stageLabel, type DeployPlan, type DeployTarget } from '#lib/deploy.js';
+	import { blockerText, changedAnywayText, doneText, isFirstUploadLock, transferFailureText, hasOpenRollback, isDecidable, isOpenPlan, isWritable, planSource, sortPlans, stageLabel, type DeployPlan, type DeployTarget } from '#lib/deploy.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import DeployFileStatus from './DeployFileStatus.svelte';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import Lock from '@lucide/svelte/icons/lock';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
@@ -26,7 +27,6 @@
 
 	const stateVariant = (state: string) => (state === 'succeeded' ? 'success' : state === 'failed' ? 'destructive' : state === 'requested' || state === 'running' ? 'warning' : 'outline');
 	const when = (iso: string) => new Date(iso).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
-	const heading = 'text-muted-foreground text-xs font-semibold tracking-wide uppercase';
 </script>
 
 <section class="flex min-w-0 flex-col gap-3" data-testid="deploy-plans" aria-labelledby="deploy-plans-title">
@@ -54,7 +54,7 @@
 	{:else}
 		<ul class="flex flex-col gap-3">
 			{#each sorted as plan (plan.id)}
-				<li class="flex min-w-0 flex-col gap-2 rounded-xl border p-3 text-sm" data-testid="deploy-plan" data-plan-id={plan.id} data-state={plan.state} data-kind={plan.kind}>
+				<li class="bg-card flex min-w-0 flex-col gap-2 rounded-xl border p-3 text-sm" data-testid="deploy-plan" data-plan-id={plan.id} data-state={plan.state} data-kind={plan.kind}>
 					<div class="flex min-w-0 flex-wrap items-center gap-2">
 						<span class="font-medium">{t(`deploy.plans.kind.${plan.kind}` as MessageKey)}</span>
 						<Badge variant={stateVariant(plan.state)} data-testid="deploy-plan-state">{t(plan.state === 'rejected' && plan.ownProposal ? 'deploy.plans.cancelled' : `deploy.plans.state.${plan.state}` as MessageKey)}</Badge>
@@ -95,12 +95,15 @@
 
 					{#if plan.files.length > 0}
 						<details open={isOpenPlan(plan) && plan.files.length <= 20}>
-							<summary class="{heading} min-h-9 cursor-pointer py-2">{t('deploy.plans.files', { n: plan.files.length })}</summary>
-							<ul class="flex flex-col divide-y rounded-lg border">
+							<summary class="min-h-9 cursor-pointer py-2 text-sm font-semibold">{t('deploy.plans.files', { n: plan.files.length })}</summary>
+							<ul class="bg-card divide-y overflow-hidden rounded-xl border">
 								{#each plan.files as f (f.serverPath)}
-									<li class="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 px-2 py-1.5" data-testid="deploy-plan-file">
-										<span class="min-w-0 font-mono text-xs [overflow-wrap:anywhere]">{f.serverPath}</span>
-										<span class={['text-xs font-medium', f.reason === 'drift' || f.reason === 'remove' ? 'text-warning' : 'text-muted-foreground']}>{t(`deploy.plans.reason.${f.reason}` as MessageKey)}</span>
+									<li class="min-w-0 px-3 py-2.5 text-sm" data-testid="deploy-plan-file">
+										<DeployFileStatus status={f.reason} />
+										<span class="font-medium [overflow-wrap:anywhere]">{f.serverPath}</span>
+										{#if f.reason === 'older' || f.reason === 'drift'}
+											<p class="text-muted-foreground mt-1 text-xs">{t(`deploy.plans.reason.${f.reason}`)}</p>
+										{/if}
 									</li>
 								{/each}
 							</ul>
@@ -116,10 +119,10 @@
 					{/if}
 
 					{#if plan.state === 'succeeded'}
-						<p class="text-success font-medium" data-testid="deploy-plan-result">{t(plan.written.length === 1 ? 'deploy.plans.doneOne' : 'deploy.plans.done', { n: plan.written.length })}</p>
+						<p class="text-success font-medium" data-testid="deploy-plan-result">{doneText(plan)}</p>
 						{#if plan.timeKept === false}<p class="text-muted-foreground text-xs" data-testid="deploy-plan-timenote">{t('deploy.timeNote')}</p>{/if}
 					{:else if plan.state === 'failed'}
-						<p class="text-destructive font-medium [overflow-wrap:anywhere]" data-testid="deploy-plan-result">{transferFailureText(plan)}{plan.written.length > 0 && plan.failedStep !== 'health' ? ` ${t('deploy.plans.failedWritten', { n: plan.written.length })}` : ''}</p>
+						<p class="text-destructive font-medium [overflow-wrap:anywhere]" data-testid="deploy-plan-result">{transferFailureText(plan)}{plan.written.length > 0 && plan.failedStep !== 'health' ? ` ${changedAnywayText(plan.written.length)}` : ''}</p>
 					{/if}
 					{#if plan.state === 'planned' && !isDecidable(plan)}
 						<p class="text-muted-foreground text-xs" data-testid="deploy-plan-unasked">{t('deploy.plans.unasked')}</p>
@@ -127,9 +130,9 @@
 					{#if (canDeploy && isOpenPlan(plan)) || (plan.canRollback && !hasOpenRollback(plans, plan) && writable)}
 						<div class="flex flex-wrap gap-2">
 							{#if canDeploy && isOpenPlan(plan)}
-								<Button size="sm" data-testid="deploy-plan-review" disabled={busy} onclick={() => onreview(plan)}>{t('deploy.variant.reviewPlan')}</Button>
+								<Button size="sm" variant="outline" data-testid="deploy-plan-review" disabled={busy} onclick={() => onreview(plan)}>{t('deploy.variant.reviewPlan')}</Button>
 							{:else}
-								<Button size="sm" variant="outline" data-testid="deploy-plan-rollback" disabled={busy} onclick={() => onrollback(plan)}>
+								<Button size="sm" variant="outline" class="h-auto min-h-8 max-w-full whitespace-normal py-1.5 text-left [overflow-wrap:anywhere]" data-testid="deploy-plan-rollback" disabled={busy} onclick={() => onrollback(plan)}>
 									{t(plan.kind === 'rollback' ? 'deploy.plans.rollbackAgain' : 'deploy.plans.rollback')}
 								</Button>
 							{/if}

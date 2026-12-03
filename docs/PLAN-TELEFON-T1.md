@@ -1,6 +1,6 @@
 # Plan Telefon T1: Sprachnachrichten an das Brain
 
-Stand 11.11.2026, Vorschlag. Grundlage: [ADR 0030](adr/0030-telefon-t1-sprachnachrichten.md) (Status Vorschlag). Umgesetzt: Schritte 1, 2, 3, 5, 7, 8; offen: 4 (Runner-Repo) und 6 (App). Worker-Typen: swift (Backend/Runner), svelte (PWA), swiftui (App). Der Mac-Runner liegt außerhalb dieses Repos; Schritt 4 wird dort umgesetzt (anderes Repo, vorher klären).
+Stand 11.11.2026, Vorschlag. Grundlage: [ADR 0030](adr/0030-telefon-t1-sprachnachrichten.md) (Status Vorschlag). Umgesetzt: Schritte 1, 2, 3, 4, 5, 7, 8; offen: 6 (App). Worker-Typen: swift (Backend/Runner), svelte (PWA), swiftui (App). Der Mac-Runner liegt im Apple-Repo (`TodoRunner/`); Schritt 4 ist dort umgesetzt.
 
 Vorbedingung: ADR 0030 angenommen, offene Fragen 1 bis 4 beantwortet.
 
@@ -24,11 +24,12 @@ Worker: swift. Aufwand: L. Abhängigkeiten: 2.
 - Runner-API `/v1/runner/voice/*` (Claim, Heartbeat, Audio-Download, Ergebnis) mit Geräte-Token, Lease 60 s und Generation (falsche Generation 409, abgelaufen 410); Test: ein zweiter Runner kann denselben Auftrag nicht übernehmen.
 - Ohne Gerät mit „sprache“ und frischem Heartbeat entsteht sofort eine `status`-Nachricht „Brain gerade nur per Text erreichbar“; Aufträge verfallen nach 10 Minuten; Limits (1 laufender Auftrag, Rate-Limit) sind getestet.
 
-### 4. Runner-Sprach-Worker (Mac, Engine-Adapter)
+### 4. Runner-Sprach-Worker (Mac, Engine-Adapter) – umgesetzt 13.11./03.12.2026 (Apple-Repo `TodoRunner`, Karte 044F3620, ADR 0030 Nachtrag Schritt 4)
 Worker: swift (Runner-Repo). Aufwand: L. Abhängigkeiten: 3.
 - Runner meldet „sprache“ nur, wenn STT-Modell und TTS verfügbar sind; Audio wird lokal transkribiert (Deutsch, whisper.cpp oder WhisperKit) und mit lokaler deutscher Stimme gesprochen (AVSpeechSynthesizer, optional Piper); ein Test belegt, dass für Audio kein Netzwerkzugriff erfolgt.
 - Ergebnis (Transkript, Antworttext, Antwortaudio) wird hochgeladen; Eingangs- und Zwischendateien sind nach Abschluss oder Fehler gelöscht (Test).
 - Engine-Adapter ist austauschbar (HTTP/Prozess); VoiceStudio nur optional und nicht gebündelt; Dokumentation nennt Loopback-Bindung und API-Key.
+- Umgesetzt mit `/transcript` vor der Sprachausgabe, whisper.cpp-Rückfall und optionaler OpenAI-Stimme (Lino 03.12.: Kostendeckel, Sperrbegriff `kubus`, lokaler Rückfall); Doku Apple-Repo `docs/RUNNER-SPRACHE.md`.
 
 ### 5. Antwortlogik Brain (Text, T1-Minimum) – umgesetzt 27.11.2026 (Karte 580E4644, ADR 0030 Nachtrag Schritt 5)
 Worker: swift. Aufwand: M. Abhängigkeiten: 3 (parallel zu 4 vorbereitbar).

@@ -81,7 +81,8 @@ def git_route(bare, repository, pulls, method, rest, body, query=""):
         commit = rest.rsplit("/", 1)[1]
         # Like GitHub: committer date in UTC (a first upload compares server files with it).
         date = out(bare, "show", "-s", "--format=%cd", "--date=format-local:%Y-%m-%dT%H:%M:%SZ", commit, env={"TZ": "UTC"})
-        return 200, {"tree": {"sha": out(bare, "rev-parse", commit + "^{tree}")}, "committer": {"date": date}}
+        return 200, {"tree": {"sha": out(bare, "rev-parse", commit + "^{tree}")}, "committer": {"date": date},
+                     "message": out(bare, "show", "-s", "--format=%B", commit)}
     if method == "GET" and rest.startswith("/git/trees/"):
         entries = []
         deep = ["-r"] if "recursive=1" in query else []

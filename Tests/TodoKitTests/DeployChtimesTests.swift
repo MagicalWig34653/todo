@@ -14,7 +14,14 @@ final class DeployChtimesTests: XCTestCase {
         + "2026/12/03 02:55:59 ERROR : neu: Failed to update directory timestamp or metadata: SetModTime failed: file does not exist"
     static let createDenied = "2026/12/03 02:56:01 ERROR : a.txt: Failed to copy: Update Create failed: permission denied\n2026/12/03 02:56:01 NOTICE: Failed to copy with 2 errors: last error was: Update Create failed: permission denied"
 
+    /// Abnahme f-6b118920, Befund 1: real text of atmoz/sftp with `internal-sftp -P remove` (`rclone delete`).
+    static let createWithCleanup = "2026/12/03 13:40:00 ERROR : css/a.txt: Failed to copy: open /site/css/a.txt.partial: permission denied; remove /site/css/a.txt.partial: no such file or directory"
+    static let deleteDenied = "2026/12/03 11:12:37 ERROR : probe.txt: Couldn't delete: remove /site/probe.txt: permission denied\n2026/12/03 11:12:37 ERROR : Attempt 3/3 failed with 2 errors and: failed to delete 1 files\n2026/12/03 11:12:37 NOTICE: Failed to delete with 2 errors: last error was: failed to delete 1 files"
+
     func testEachRefusedStepOfAWriteHasItsOwnCode() {
+        XCTAssertEqual(RcloneDeployTransport.classify(Self.deleteDenied, writing: true), "deploy_delete_denied")
+        // Abnahme f-6b118920, Befund 5: "remove /" alone (rclone cleaning up a partial file after a refused create) is no refused delete.
+        XCTAssertEqual(RcloneDeployTransport.classify(Self.createWithCleanup, writing: true), "deploy_write_denied")
         XCTAssertEqual(RcloneDeployTransport.classify(Self.timeDenied, writing: true), "deploy_time_denied")
         XCTAssertEqual(RcloneDeployTransport.classify(Self.renameDenied, writing: true), "deploy_rename_denied")
         XCTAssertEqual(RcloneDeployTransport.classify(Self.folderDenied, writing: true), "deploy_folder_denied")
@@ -22,7 +29,7 @@ final class DeployChtimesTests: XCTestCase {
         // Reading stays reading, whatever the text says.
         XCTAssertEqual(RcloneDeployTransport.classify(Self.createDenied), "deploy_read_denied")
         XCTAssertTrue(RcloneDeployTransport.isTimeRefusal(Self.timeDenied))
-        for other in [Self.renameDenied, Self.folderDenied, Self.createDenied] { XCTAssertFalse(RcloneDeployTransport.isTimeRefusal(other), other) }
+        for other in [Self.renameDenied, Self.folderDenied, Self.createDenied, Self.deleteDenied] { XCTAssertFalse(RcloneDeployTransport.isTimeRefusal(other), other) }
     }
 
     // MARK: Simulated server
@@ -117,5 +124,28 @@ final class DeployChtimesTests: XCTestCase {
             XCTFail("expected an error")
         } catch let e as DeployTransportError { XCTAssertEqual(e.code, "deploy_time_denied") }
         XCTAssertEqual(copies(dir), ["default", "nomod"])
+    }
+
+    /// Abnahme f-6b118920, Befund 1: a server that lets the login write but not delete said "Dateien anlegen ist nicht erlaubt". A
+    /// refused delete has its own code, also when the server's text names no step (plain FTP: "550 …: Permission denied").
+    func testARefusedDeleteSaysDeleteNotCreate() async throws {
+        for text in [Self.deleteDenied.replacingOccurrences(of: "probe.txt", with: "css/a.txt"),
+                     "2026/12/03 11:20:00 ERROR : css/a.txt: Couldn't delete: 550 css/a.txt: Permission denied"] {
+            let dir = try scratch()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let script = dir.appendingPathComponent("rclone-nodelete")
+            let body = text.replacingOccurrences(of: "'", with: "'\\''")
+            try Data("#!/bin/sh\ncase \"$*\" in *obscure*) cat > /dev/null; echo obscured; exit 0 ;; esac\ncase \"$*\" in *\" delete \"*) printf '%s\\n' '\(body)' >&2; exit 1 ;; esac\nexit 0\n".utf8).write(to: script)
+            try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: script.path)
+            setenv("DEPLOY_RCLONE_PATH", script.path, 1)
+            defer { unsetenv("DEPLOY_RCLONE_PATH") }
+            do {
+                try await RcloneDeployTransport(workDirectory: dir).delete(connection(), paths: ["css/a.txt"])
+                XCTFail("expected an error")
+            } catch let e as DeployTransportError {
+                XCTAssertEqual(e.code, "deploy_delete_denied", text)
+                XCTAssertEqual(e.path, "css/a.txt", "the refused file names its folder")
+            }
+        }
     }
 }

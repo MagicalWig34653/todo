@@ -119,13 +119,15 @@ export function outcomeKey(r: Pick<ActionRequest, 'tool' | 'state' | 'result'>):
 	if (r.state === 'expired') return 'confirm.done.expired';
 	if (r.state === 'failed') return 'confirm.done.failed';
 	if (r.state === 'executed') {
-		return ({ delete_project: 'confirm.done.projectDeleted', delete_task: 'confirm.done.taskDeleted', transfer_project_owner: 'confirm.done.ownerChanged' } as Record<string, string>)[r.tool] ?? 'confirm.done.executed';
+		return ({ delete_project: 'confirm.done.projectDeleted', delete_task: 'confirm.done.taskDeleted', transfer_project_owner: 'confirm.done.ownerChanged' } as Record<string, string>)[r.tool]
+			?? ({ connection_renewed: 'confirm.done.connectionRenewed', connection_created: 'confirm.done.connectionCreated' } as Record<string, string>)[r.result?.code ?? '']
+			?? 'confirm.done.executed';
 	}
 	return 'confirm.done.executed';
 }
 /** i18n key of a failure reason (`result.code`); unknown codes fall back to a generic text. */
 export function failureKey(code: string | undefined): string {
-	return ({ forbidden: 'confirm.fail.forbidden', not_found: 'confirm.fail.notFound', version_conflict: 'confirm.fail.conflict', connection_revoked: 'confirm.fail.revoked' } as Record<string, string>)[code ?? ''] ?? 'confirm.fail.other';
+	return ({ forbidden: 'confirm.fail.forbidden', not_found: 'confirm.fail.notFound', version_conflict: 'confirm.fail.conflict', connection_revoked: 'confirm.fail.revoked', brain_mandate_required: 'confirm.fail.mandate', outside_brain_mandate: 'confirm.fail.mandate', connection_exists: 'confirm.fail.connectionExists', grant_revoked: 'confirm.fail.revoked' } as Record<string, string>)[code ?? ''] ?? 'confirm.fail.other';
 }
 
 export interface ForYouPage {

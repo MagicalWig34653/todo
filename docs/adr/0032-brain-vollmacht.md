@@ -104,3 +104,16 @@ Plan: `docs/PLAN-PIPELINE-STUFE-2.md`, Vertrag `contracts/pipeline.yaml` 1.1.0. 
 
 Entscheidung 1 bleibt (Identität = Grant-ID). Die Person kann beim erneuten Zustimmen eine Vollmacht von der früheren auf die neue Verbindung übertragen; eigene Anfragen der Vorgänger bleiben gesperrt. Details und Abwägung: [ADR 0036](0036-oauth-nachlauffenster-uebernahme.md).
 
+
+## Nachtrag 3.12.2026: Verbindungen verwalten und neu anmelden lassen (Karte `5DE65616`)
+
+Anlass: Einrichtungsskripte legten doppelte Verbindungen an („Wächter (Mac)“ zweimal) und Lino musste sich für jede fehlende Freigabe (z. B. Projekt Newsletter) neu im Browser anmelden.
+
+Entscheidungen:
+1. `revoke_connection` (MCP, `projects:write`, Vollmacht und Zitat Pflicht) widerruft eine andere Verbindung derselben Person sofort, ohne Bestätigung: Widerrufen nimmt nur Rechte weg und ist der Weg für Dubletten. Grund `person`, also nie durch eine Neuanmeldung übernehmbar (ADR 0036).
+2. `request_connection` legt eine Bestätigungsanfrage `connect_service` an (ADR 0026, Push, Karte in Für dich und in „Verbundene Apps“), statt etwas sofort zu ändern: Rechte dazuzugeben bleibt Linos Entscheidung, aber ein Tipp genügt (`destructive=false`). Ablauf wie jede Anfrage nach 7 Tagen.
+3. Neu anmelden erneuert die bestehende Verbindung (gleiche Grant-ID, Name, Vollmacht): Scopes und Projekte werden vereinigt, alte Access-, Refresh- und Code-Geheimnisse gelöscht. So entsteht nie eine Dublette. Der Name passt ohne Groß-/Kleinschreibung; mehrere Treffer sind `connection_ambiguous` (das Brain räumt zuerst auf). Eine per Replay widerrufene Verbindung wird dabei wiederbelebt, eine von der Person widerrufene nie.
+4. Die Tokens holt der Dienst selbst mit einem Gerätecode (RFC 8628, `grant_type=urn:ietf:params:oauth:grant-type:device_code`). Der Code ist als Hash gespeichert, an den Client gebunden, nach der Bestätigung 1 Stunde gültig und einmal einlösbar. Das Brain sieht den Code, die Tokens nicht.
+5. Prüfreihenfolge wie bei `set_connection_projects`: Vollmacht, Projekte innerhalb der Vollmacht, Zitat; beim Bestätigen erneut (Vollmacht inzwischen widerrufen: `failed` mit `brain_mandate_required`). Protokoll `connection.renewed`, `connection.created`, `connection.revoked` mit Zitat.
+
+Offen (nicht in diesem Schritt): Projekte außerhalb der Vollmacht entfernen, Vorschläge aus Portfolio und Sperrliste, eigene Rückgängig-Schaltfläche (heute: Projekte bearbeiten oder widerrufen in „Verbundene Apps“), Kapitel im Berechtigungskonzept `C10D41E1`.

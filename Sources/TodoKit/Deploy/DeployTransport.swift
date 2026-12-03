@@ -97,6 +97,7 @@ protocol DeployHostResolver: Sendable { func addresses(host: String, port: Int) 
 extension Application {
     private struct DeployTransportKey: StorageKey { typealias Value = any DeployTransport }
     private struct DeployPrivateKey: StorageKey { typealias Value = Bool }
+    private struct DeployOwnServerKey: StorageKey { typealias Value = Bool }
     private struct DeployWorkKey: StorageKey { typealias Value = URL }
 
     var deployTransport: any DeployTransport {
@@ -109,6 +110,13 @@ extension Application {
     var deployAllowPrivateHosts: Bool {
         get { storage[DeployPrivateKey.self] ?? (environment != .production && Environment.get("DEPLOY_ALLOW_PRIVATE_HOSTS") == "1") }
         set { storage[DeployPrivateKey.self] = newValue }
+    }
+
+    /// Operator switch `DEPLOY_ALLOW_OWN_SERVER=true` (or `1`; abnahme f-6b118920, ADR 0039): the server's own addresses become ordinary
+    /// targets, for sites on the same host as Todolino. Works in production. Loopback, link-local and metadata stay refused.
+    var deployAllowOwnServer: Bool {
+        get { storage[DeployOwnServerKey.self] ?? (["true", "1"].contains(Environment.get("DEPLOY_ALLOW_OWN_SERVER")?.lowercased() ?? "")) }
+        set { storage[DeployOwnServerKey.self] = newValue }
     }
 
     /// Parent of the per-run temporary directories (rclone configuration, known_hosts, certificate, copies).

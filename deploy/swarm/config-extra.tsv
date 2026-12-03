@@ -40,3 +40,4 @@ EXCLUDE_LABEL	Platzierung	text:free?				64		envOnly	0	Knoten mit <Label>=true be
 PINNED_NODE	Platzierung	text:free?				253		envOnly	0	Hostname des Knotens, auf dem der Zusatzdienst backend-pinned läuft. Ohne Wert gibt es den Dienst nicht.
 PINNED_REPLICAS	Platzierung	int			0	50		envOnly	0	Replikate von backend-pinned (Standard 1, nur mit PINNED_NODE).
 BACKEND_PINNED_PORT	Platzierung	int			1	65535		envOnly	0	Zusätzlich veröffentlichter Port von backend-pinned (nur mit PINNED_NODE; ungleich BACKEND_PORT).
+DEPLOY_ALLOW_OWN_SERVER	Sicherheit	bool	false					envOnly	0	Deploy-Ziele auf dem Todolino-Server selbst erlauben: true öffnet die eigenen Adressen (Netzwerkschnittstellen, RP_ORIGIN/OAUTH_ISSUER) als Deploy-Ziel, für Webseiten auf demselben Host. Loopback, Link-Local und Cloud-Metadaten bleiben gesperrt. Wirkt nach dem Neustart des Dienstes (ADR 0039 Nachtrag 2).

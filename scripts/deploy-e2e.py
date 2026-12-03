@@ -81,7 +81,7 @@ def target(name, protocol, port, password, **extra):
 
 if mode == "blocked":
     st, r = http("POST", f"/v1/projects/{project}/deploy-targets", target("SFTP", "sftp", SFTP_PORT, SFTP_PASSWORD), session)
-    check("default server refuses a loopback target", st == 400 and r["reason"] == "deploy_target_blocked", r)
+    check("default server refuses a loopback target", st == 400 and r["reason"] == "deploy_target_loopback", r)
     sys.exit(1 if failures else 0)
 
 
@@ -177,7 +177,8 @@ check("FTPS compare statuses", r.get("ok") is True and all(statuses_ftps.get(k) 
 agent = oauth_token("projects:read tasks:read")
 agent_texts = []
 err, text, r = tool(agent, "list_deploy_targets", {"projectID": project}); agent_texts.append(text)
-check("agent lists id, name, stage, protocol only", not err and sorted(r["targets"][0]) == ["hostKeyConfirmed", "id", "name", "protocol", "stage"], text)
+# healthCheckCount (1c62140) is a number only, never an address; host, user and credentials stay out.
+check("agent lists id, name, stage, protocol only", not err and sorted(r["targets"][0]) == ["healthCheckCount", "hostKeyConfirmed", "id", "name", "protocol", "stage"], text)
 for tid, label in ((sid, "SFTP"), (fid, "FTPS")):
     err, text, r = tool(agent, "test_deploy_target", {"targetID": tid}); agent_texts.append(text)
     check(f"agent connection test {label}", not err and r["ok"] is True, text)

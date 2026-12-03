@@ -45,8 +45,9 @@ export const deSeats = {
 	'seats.blockedText': 'Grund: {reason}',
 	'seats.blockedNoReason': 'Kein Grund gemeldet.',
 	'seats.project': 'Projekt',
-	'seats.card': 'Karte',
+	'seats.reportedCard': 'Gemeldete Karte: {title}',
 	'seats.job': 'Auftrag',
 	'seats.openCard': 'Karte öffnen: {title}',
+	'seats.cardWithoutLink': 'Die Meldung enthält keinen Link zur Karte.',
 	'seats.tags': 'Marken'
 } as const;

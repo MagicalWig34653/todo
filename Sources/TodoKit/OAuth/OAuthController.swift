@@ -25,7 +25,7 @@ struct OAuthController: RouteCollection {
     @Sendable func metadata(_ req: Request) -> [String: JSONValue] {
         ["issuer": .string(req.application.settings.oauthIssuer), "authorization_endpoint": .string(req.application.settings.oauthIssuer + "/oauth/authorize"),
          "token_endpoint": .string(req.application.settings.oauthIssuer + "/oauth/token"), "registration_endpoint": .string(req.application.settings.oauthIssuer + "/oauth/register"),
-         "response_types_supported": .strings(["code"]), "grant_types_supported": .strings(["authorization_code", "refresh_token"]),
+         "response_types_supported": .strings(["code"]), "grant_types_supported": .strings(["authorization_code", "refresh_token", ConnectionRequestService.deviceGrantType]),
          "token_endpoint_auth_methods_supported": .strings(["none"]), "code_challenge_methods_supported": .strings(["S256"]),
          "scopes_supported": .strings(Self.scopes), "authorization_response_iss_parameter_supported": .bool(true),
          "client_id_metadata_document_supported": .bool(false)]
@@ -232,11 +232,27 @@ struct OAuthController: RouteCollection {
     struct TokenRequest: Content {
         var grant_type: String; var client_id: UUID; var resource: String?
         var code: String?; var redirect_uri: String?; var code_verifier: String?; var refresh_token: String?; var scope: String?
+        /// Card 5DE65616: the device code a brain request handed to the service (grant type `ConnectionRequestService.deviceGrantType`).
+        var device_code: String?
     }
     @Sendable func token(_ req: Request) async throws -> Response {
         var decoded = try req.content.decode(TokenRequest.self)
         if decoded.resource == nil { decoded.resource = req.application.settings.oauthResource }
         let b = decoded
+        if b.grant_type == ConnectionRequestService.deviceGrantType {
+            guard b.resource == req.application.settings.oauthResource, let raw = b.device_code else { return try await tokenError(req) }
+            switch try await ConnectionRequestService.poll(deviceCode: raw, clientID: b.client_id, on: req.db) {
+            case .pending: return try await tokenError(req, "authorization_pending")
+            case .denied: return try await tokenError(req, "access_denied")
+            case .expired: return try await tokenError(req, "expired_token")
+            case .invalid: return try await tokenError(req)
+            case .tokens(let json):
+                let response = try await json.encodeResponse(for: req)
+                response.headers.replaceOrAdd(name: .cacheControl, value: "no-store")
+                response.headers.replaceOrAdd(name: .pragma, value: "no-cache")
+                return response
+            }
+        }
         guard ["authorization_code", "refresh_token"].contains(b.grant_type), b.resource == req.application.settings.oauthResource,
               let raw = b.grant_type == "authorization_code" ? b.code : b.refresh_token else { return try await tokenError(req) }
         // Return errors after committing: throwing inside this transaction would undo reuse revocation.
@@ -301,8 +317,8 @@ struct OAuthController: RouteCollection {
         response.headers.replaceOrAdd(name: .pragma, value: "no-cache")
         return response
     }
-    private func tokenError(_ req: Request) async throws -> Response {
-        let r = try await JSONValue.object(["error": .string("invalid_grant")]).encodeResponse(status: .badRequest, for: req)
+    private func tokenError(_ req: Request, _ code: String = "invalid_grant") async throws -> Response {
+        let r = try await JSONValue.object(["error": .string(code)]).encodeResponse(status: .badRequest, for: req)
         r.headers.replaceOrAdd(name: .cacheControl, value: "no-store"); return r
     }
     /// ADR 0037: `project_ids` is what the connection reaches now; `explicit_project_ids` and `selection` are the choice.
