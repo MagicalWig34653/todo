@@ -36,6 +36,32 @@ final class MCPPlanningToolsTests: XCTestCase {
         } catch { await f.test.shutdown(); throw error }
         await f.test.shutdown()
     }
+    func testStartOnIsWrittenOnlyWhenTheKeyIsSent() async throws {
+        let f = try await OAuthFixture.make()
+        do {
+            let token = try await f.tokens().access
+            let task = TodoTask(ownerID: try f.user.requireID(), projectID: try f.project.requireID(), title: "Plan", details: "")
+            try await task.save(on: f.test.app.db)
+            let id = try task.requireID().uuidString
+            let set = try await call(f, "update_task_planning", ["taskID": id, "startOn": "2027-03-02", "dueDate": "2027-03-10"], token)
+            XCTAssertFalse(set.0, set.1)
+            XCTAssertEqual((set.2 as? [String: Any])?["startOn"] as? String, "2027-03-02")
+            let kept = try await call(f, "update_task_planning", ["taskID": id, "priority": 2], token)
+            XCTAssertEqual((kept.2 as? [String: Any])?["startOn"] as? String, "2027-03-02")
+            XCTAssertNil((kept.2 as? [String: Any])?["plannedAt"] as? String, "start_on never fills planned_at")
+            let cleared = try await call(f, "update_task_planning", ["taskID": id, "startOn": NSNull()], token)
+            XCTAssertFalse(cleared.0, cleared.1)
+            XCTAssertNil((cleared.2 as? [String: Any])?["startOn"] as? String)
+            for bad: Any in ["2027-02-30", "2027-03-02T00:00:00Z", 20270302] {
+                let r = try await call(f, "update_task_planning", ["taskID": id, "startOn": bad], token)
+                XCTAssertTrue(r.0, "\(bad)"); XCTAssertEqual(r.1, "invalid_start_on")
+            }
+            let tool = try XCTUnwrap(MCPController.tools.first { $0.name == "update_task_planning" })
+            XCTAssertTrue(String(describing: tool).contains("startOn"))
+        } catch { await f.test.shutdown(); throw error }
+        await f.test.shutdown()
+    }
+
     func testScheduleFieldsAndListScheduleRespectGrant() async throws {
         let f = try await OAuthFixture.make()
         do {
