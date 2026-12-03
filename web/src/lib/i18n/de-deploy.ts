@@ -477,6 +477,8 @@ export const deDeploy = {
 	'deploy.plans.counts': '{upload} hochladen, {delete} löschen, {unchanged} unverändert',
 	'deploy.plans.serverOnly': '{n} Dateien liegen nur auf dem Server und bleiben.',
 	'deploy.plans.files': 'Dateien ({n})',
+	'deploy.plans.reason.older': 'ersetzt alten Stand',
+	'deploy.plans.reason.drift': 'überschreibt Server-Änderung',
 	'deploy.plans.reason.restore': 'Wiederherstellen',
 	'deploy.plans.reason.remove': 'Löschen',
 	'deploy.plans.lockedTitle': 'Gesperrt: Änderungen auf dem Server',

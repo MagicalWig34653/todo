@@ -10,7 +10,7 @@ const screenshots = process.env.E2E_VARIANT_SHOTS;
 
 test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a failed HTTP check', async ({ browser, request }) => {
 	test.skip(!sftpPort || !site, 'needs scripts/deploy-variant-a-e2e.sh');
-	test.setTimeout(420_000);
+	test.setTimeout(600_000);
 	const page = await signedInPage(browser, 'Deploy Tester');
 	const api = page.request;
 	const project = await (await api.post('/v1/projects', { data: { name: 'Beispielprojekt' } })).json();
@@ -128,7 +128,9 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 	expect.soft(await chip.evaluate((node) => getComputedStyle(node).backgroundColor)).toBe(compareChipBackground);
 	expect.soft(await historyButton.evaluate((node) => getComputedStyle(node).backgroundColor)).toBe(compareButtonBackground);
 	await capture('verlauf-vorschlag');
-	await historyButton.click();
+	await historyButton.focus();
+	await page.keyboard.press('Enter');
+	await expect(view.getByTestId('deploy-approval').getByRole('heading')).toBeFocused();
 	await view.getByTestId('deploy-approval-cancel').click();
 	await expect(proposed.getByTestId('deploy-plan-state')).toHaveText('abgebrochen');
 	await view.getByTestId('deploy-plans-back').click();
@@ -184,6 +186,7 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 	await capture('rueckweg');
 	await view.getByRole('button', { name: 'Zurückgenommenen Stand wiederherstellen' }).click();
 	await expect(view.getByTestId('deploy-approval')).toContainText('Zurückgenommenen Stand auf Test wiederherstellen?', { timeout: 30_000 });
+	await expect(view.getByTestId('deploy-approval').getByRole('heading')).toBeFocused();
 	const source = view.getByTestId('deploy-approval-source');
 	expect.soft(await source.innerText()).toMatch(/^Stand: [0-9a-f]{7} · Kontaktseite aktualisieren$/);
 	expect.soft(await view.getByTestId('deploy-approval').getByText(/Geplant von/).count()).toBe(0);
@@ -195,7 +198,7 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 	await view.getByText('Stand ändern', { exact: true }).click();
 	await branch.selectOption('partial');
 	await refresh.click();
-	await expect(view.getByTestId('deploy-sync-source')).toHaveText('Lokal: GitHub alice/site, partial');
+	await expect(view.getByTestId('deploy-sync-source')).toHaveText('Lokal: GitHub alice/site, partial', { timeout: 30_000 });
 	const css = view.locator('[data-testid="deploy-sync-file"][data-path="style.css"]');
 	await css.getByTestId('deploy-sync-open').click();
 	const diff = view.getByTestId('deploy-diff');

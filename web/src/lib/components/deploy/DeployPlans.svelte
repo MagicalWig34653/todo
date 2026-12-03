@@ -101,6 +101,9 @@
 									<li class="min-w-0 px-3 py-2.5 text-sm" data-testid="deploy-plan-file">
 										<DeployFileStatus status={f.reason} />
 										<span class="font-medium [overflow-wrap:anywhere]">{f.serverPath}</span>
+										{#if f.reason === 'older' || f.reason === 'drift'}
+											<p class="text-muted-foreground mt-1 text-xs">{t(`deploy.plans.reason.${f.reason}`)}</p>
+										{/if}
 									</li>
 								{/each}
 							</ul>
