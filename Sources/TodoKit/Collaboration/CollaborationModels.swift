@@ -80,6 +80,8 @@ struct CommentDTO: Content {
     var authorKind: String = "person"
     var authorLabel: String?
     var createdAt: Date?
+    /// Additive (ADR 0049): what the server's Claude API connection did with a person's message, `answered` or `brain`.
+    var assistantState: String?
     /// Additive. `attachment` = chat entry for an upload, `attachments_note` = synthetic hint (list_comments only).
     var kind: String?
     var attachmentID: UUID?

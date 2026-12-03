@@ -55,3 +55,8 @@ export function usageView(s: AssistantStatus): UsageView {
 		warningKey: s.limitReached ? 'assistant.warn.reached' : s.warning ? 'assistant.warn.near' : null
 	};
 }
+
+/** Note under a person's chat message: shown when the server left it for the brain (ADR 0049). Answered needs none. */
+export function assistantNote(c: { assistantState?: 'answered' | 'brain' | null }): MessageKey | null {
+	return c.assistantState === 'brain' ? 'comments.assistant.brain' : null;
+}

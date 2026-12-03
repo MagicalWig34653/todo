@@ -76,10 +76,8 @@ test('a person message gets the server answer in the card chat', async () => {
 	await expect.poll(async () => (await answers()).length, { timeout: 20_000 }).toBe(1);
 	await page.goto(`/for-you?card=task:${taskID}`);
 	const dialog = page.getByTestId('card-dialog');
-	await expect(dialog.getByText('Gern: Die Karte ist noch offen und wartet auf den Test.')).toBeVisible();
+	await expect(dialog.getByText('Die Karte ist noch offen und wartet auf den Test.')).toBeVisible();
 	await expect(dialog.getByText(LABEL).first()).toBeVisible();
-	for (const w of [390, 1280]) for (const s of ['light', 'dark'] as const) await shot('assistant-chat', w, s, 'Gern: Die Karte ist noch offen und wartet auf den Test.');
-	await page.emulateMedia({ colorScheme: 'light' });
 });
 
 test('an unclear message stays for the brain: no server answer', async () => {
@@ -89,6 +87,14 @@ test('an unclear message stays for the brain: no server answer', async () => {
 	const status = await (await page.request.get('/v1/admin/assistant')).json();
 	expect(status.forwarded).toBe(1);
 	expect(status.answered).toBe(1);
+	// The person sees that the message went on to the brain (image review A3402FAD).
+	await page.goto(`/for-you?card=task:${taskID}`);
+	const dialog = page.getByTestId('card-dialog');
+	const forwarded = dialog.getByTestId('comment').filter({ hasText: 'Das ist mir unklar' });
+	await expect(forwarded.getByTestId('comment-assistant-state')).toHaveText('An das Brain weitergegeben');
+	await expect(dialog.getByTestId('comment-assistant-state')).toHaveCount(1);
+	for (const w of [390, 1280]) for (const s of ['light', 'dark'] as const) await shot('assistant-chat', w, s, 'An das Brain weitergegeben');
+	await page.emulateMedia({ colorScheme: 'light' });
 });
 
 test('a hard question is answered by the larger model', async () => {
@@ -111,4 +117,16 @@ test('usage page warns from 80 % of the monthly limit', async () => {
 	const doc = await page.evaluate(() => ({ w: document.documentElement.scrollWidth, inner: window.innerWidth }));
 	expect(doc.w).toBeLessThanOrEqual(doc.inner);
 	for (const w of [390, 1280]) for (const s of ['light', 'dark'] as const) await shot('assistant-usage', w, s);
+	// 390: the last field and the save button stay reachable above the bottom tab bar when scrolled to the end.
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+	await page.waitForTimeout(300);
+	const save = await page.getByTestId('srv-save').boundingBox();
+	const bar = await page.locator('nav.fixed.bottom-0').boundingBox();
+	expect(save && bar && save.y + save.height <= bar.y, `save button ${JSON.stringify(save)} hidden by tab bar ${JSON.stringify(bar)}`).toBe(true);
+	if (SHOTS) for (const s of ['light', 'dark'] as const) {
+		await page.emulateMedia({ colorScheme: s });
+		await page.waitForTimeout(300);
+		await page.screenshot({ path: `${SHOTS}/assistant-usage-end-390-${s}.png` });
+	}
 });

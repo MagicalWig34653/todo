@@ -56,7 +56,7 @@ enum SettingsRegistry {
         .init(id: "limits", label: "Limits", help: "Ratenbegrenzung der Anmeldung und Gültigkeit von Recovery-Codes."),
         .init(id: "apple", label: "Apple-Apps", help: "Eintrag für Passkeys in den nativen Apps."),
         .init(id: "security", label: "Sicherheit", help: "Schutz vor Verbindungen des Servers zu internen Zielen."),
-        .init(id: "assistant", label: "Claude-API", help: "Antworten des Servers im Karten-Chat über die Anthropic-API. Der API-Schlüssel kommt nur als Docker-Secret (ANTHROPIC_API_KEY_FILE)."),
+        .init(id: "assistant", label: "Freigabe und Limit", help: "Der API-Schlüssel kommt nur als Docker-Secret (ANTHROPIC_API_KEY_FILE)."),
     ]
 
     static let definitions: [SettingDefinition] = [

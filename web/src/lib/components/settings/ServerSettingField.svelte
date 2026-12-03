@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { t } from '#lib/i18n/index.js';
-	import { hintFor, type ServerSetting, type SettingValue } from '#lib/adminSettings.js';
+	import { hintFor, showsDefault, type ServerSetting, type SettingValue } from '#lib/adminSettings.js';
 	import { formatWhen } from '#lib/planning.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -99,7 +99,7 @@
 	{#if hint}<p class="text-destructive text-xs" role="alert" data-testid="srv-hint-{setting.key}">{t(hint.key, hint.params)}</p>{/if}
 
 	<div class="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-		{#if !setting.secret}<span>{defaultText}</span>{/if}
+		{#if showsDefault(setting)}<span>{defaultText}</span>{/if}
 		{#if setting.updatedAt && setting.origin === 'db'}<span>{t('admin.server.updated', { who: setting.updatedBy ?? '–', when: formatWhen(setting.updatedAt) })}</span>{/if}
 		{#if setting.origin === 'db' && !setting.locked}
 			<Button size="sm" variant="ghost" disabled={busy} title={t('admin.server.reset.title')} onclick={onreset} data-testid="srv-reset-{setting.key}">{t('admin.server.reset')}</Button>

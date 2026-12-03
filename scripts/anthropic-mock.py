@@ -70,7 +70,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, reply(model, "antwort", "Gründlich geprüft: Die Karte ist offen, als Nächstes kommt der Test."))
         if "teuer" in text:
             return self.send(200, reply(model, "antwort", "Erledigt, das war eine lange Antwort.", input_tokens=8_200_000))
-        return self.send(200, reply(model, "antwort", "Gern: Die Karte ist noch offen und wartet auf den Test."))
+        return self.send(200, reply(model, "antwort", "Die Karte ist noch offen und wartet auf den Test."))
 
 
 ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()

@@ -405,6 +405,8 @@ export interface Comment {
 	authorKind?: 'person' | 'agent';
 	authorLabel?: string | null;
 	createdAt?: string | null;
+	/** What the server's Claude API connection did with a person's message (ADR 0049): answered, or left for the brain. */
+	assistantState?: 'answered' | 'brain' | null;
 	/** `attachment` = announces an upload (see `attachments`). */
 	kind?: string | null;
 	attachments?: { id: string; filename: string; mediaType: string; size: number }[] | null;

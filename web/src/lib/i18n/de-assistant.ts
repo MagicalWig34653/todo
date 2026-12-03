@@ -19,5 +19,6 @@ export const deAssistant = {
 	'assistant.answered': 'Beantwortet',
 	'assistant.forwarded': 'An das Brain',
 	'assistant.projects': 'Freigegebene Projekte',
-	'assistant.models': 'Modelle'
+	'assistant.models': 'Modelle',
+	'comments.assistant.brain': 'An das Brain weitergegeben'
 };

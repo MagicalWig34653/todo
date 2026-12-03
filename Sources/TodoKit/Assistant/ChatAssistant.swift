@@ -162,6 +162,18 @@ enum ChatAssistant {
         record.commentID = commentID; record.taskID = task.id!; record.projectID = task.projectID
         do { try await record.create(on: db) } catch { return .skipped("already_handled") }   // another replica was faster
 
+        do {
+            return try await answer(comment: comment, task: task, record: record, config: config, app: app)
+        } catch {
+            // The run was claimed: close it with what was counted, the message stays for the brain.
+            _ = try? await finish(record, .brain("error"), db: db)
+            throw error
+        }
+    }
+
+    private static func answer(comment: TaskComment, task: TodoTask, record: AssistantRun, config: AnthropicConfig,
+                               app: Application) async throws -> AssistantOutcome {
+        let db = app.db, commentID = try comment.requireID()
         let input = try await context(comment: comment, task: task, db: db)
         let transport = app.anthropicTransport
         var reply = try await ask(simpleModel, allowHard: true, input: input, config: config, transport: transport, record: record)
@@ -195,6 +207,16 @@ enum ChatAssistant {
         }
         try await record.update(on: db)
         return outcome
+    }
+
+    /// Sets `assistantState` on person messages the server handled (answered or left for the brain; pending stays empty).
+    static func decorate(_ comments: [CommentDTO], on db: any Database) async throws -> [CommentDTO] {
+        let ids = comments.filter { $0.authorKind != "agent" }.map(\.id)
+        guard !ids.isEmpty else { return comments }
+        let runs = try await AssistantRun.query(on: db).filter(\.$commentID ~~ ids).filter(\.$outcome != "pending").all()
+        guard !runs.isEmpty else { return comments }
+        let state = Dictionary(runs.map { ($0.commentID, $0.outcome) }, uniquingKeysWith: { first, _ in first })
+        return comments.map { var c = $0; c.assistantState = state[c.id]; return c }
     }
 
     // MARK: Model call
