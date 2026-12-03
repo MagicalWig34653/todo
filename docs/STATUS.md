@@ -15,6 +15,7 @@
 - Neu: Ende-zu-Ende-Regressionstest `MCPActivityToolsTests.testUploadedAttachmentOpensThroughSignedDownloadLink` über echten HTTP-Server: MCP `begin_attachment` bzw. `begin_task_upload` → `PUT` auf die zurückgegebene `uploadURL` → `complete_attachment` bzw. `complete_task_upload` → `get_attachment_download` → `GET` der URL ohne Sitzung (200, gleiche Bytes, `image/png`), zusätzlich auf einer zweiten App-Instanz an derselben Datenbank.
 - Befund: auf `main` (`885befe`) nicht mehr reproduzierbar, Test sofort grün (kein Rot möglich, da der Fix schon drin ist). Grenze: beide Instanzen laufen in einem Prozess und teilen den Schlüssel-Cache; den echten Mehrprozess-Fall deckt weiter `AttachmentVisionTests.testSignedLinkKeyIsSharedAcrossReplicas` (`useCache: false`).
 - Prüfung: neuer Test grün (SQLite und MariaDB mit eigener Datenbank, zusammen mit beiden `testSignedLink*`); volle Suite SQLite 1335 Tests, 37 übersprungen, 0 Fehler (erster Lauf bei Load ~140 nach 60 min abgebrochen mit 1058 bestanden/0 Fehler, Rest 242 Tests, 2 übersprungen, 0 Fehler im zweiten Lauf).
+- Commit `f25e52a` auf `main`. CI-Lauf auf `f25e52a` durch spätere Pushes abgebrochen (Concurrency); CI `47163903547` auf `0bdee3e` (enthält `f25e52a`) grün, Backend 1335 Tests, 37 übersprungen, 0 Fehler; E2E `47162493909`, Docker publish, Pages auf `f25e52a` grün.
 - Nächster Schritt: keiner; Karte `A0C2F574` mit diesem Beleg schließen.
 ## Checkpoint 03.12.2026 – Drei Korrekturen am Deploy-Reiter
 
