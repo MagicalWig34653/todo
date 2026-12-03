@@ -94,6 +94,26 @@ test('an unclear message stays for the brain: no server answer', async () => {
 	await expect(forwarded.getByTestId('comment-assistant-state')).toHaveText('An das Brain weitergegeben');
 	await expect(dialog.getByTestId('comment-assistant-state')).toHaveCount(1);
 	for (const w of [390, 1280]) for (const s of ['light', 'dark'] as const) await shot('assistant-chat', w, s, 'An das Brain weitergegeben');
+	// 390: the composer below the last message stays visible and is not covered (tab bar or anything else).
+	await page.setViewportSize({ width: 390, height: 844 });
+	const composer = dialog.getByTestId('comment-composer');
+	await composer.scrollIntoViewIfNeeded();
+	// The chat history scrolls on its own: to its end, so the actions of the last message show too.
+	await dialog.getByTestId('chat-history').evaluate((el) => el.scrollTo(0, el.scrollHeight));
+	await page.waitForTimeout(300);
+	await expect(composer).toBeInViewport();
+	await expect(dialog.getByTestId('comment').last().getByRole('button', { name: 'Löschen' })).toBeInViewport();
+	const onTop = await composer.evaluate((el) => {
+		const r = el.getBoundingClientRect();
+		const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+		return !!hit && el.contains(hit);
+	});
+	expect(onTop, 'composer covered by another element at 390').toBe(true);
+	if (SHOTS) for (const s of ['light', 'dark'] as const) {
+		await page.emulateMedia({ colorScheme: s });
+		await page.waitForTimeout(300);
+		await page.screenshot({ path: `${SHOTS}/assistant-chat-end-390-${s}.png` });
+	}
 	await page.emulateMedia({ colorScheme: 'light' });
 });
 
