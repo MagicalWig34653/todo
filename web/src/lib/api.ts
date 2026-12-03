@@ -727,6 +727,8 @@ export interface CommandSummary {
 	concerningQuestions?: number;
 	concerningReviews?: number;
 	concerningPlans?: number;
+	/** concerningQuestions/-Reviews per project, `blocking` = blocking questions among them (card 24F7DABC); absent on older servers. */
+	concerningByProject?: { projectID: string; questions: number; reviews: number; blocking: number }[];
 }
 /** contracts/project-sync.yaml */
 export type SyncState = 'fresh' | 'stale' | 'never';

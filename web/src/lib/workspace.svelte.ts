@@ -1,6 +1,7 @@
 import { api, type ProjectMode, type ProjectPrefsChange, type CommandSummary, type Label, type Project, type ProjectPrefs, type SavedFilter, type Task, type Team, type TeamMembership } from './api.js';
 import { directory } from './assignees.svelte.js';
 import { attentionCount } from './commandCenter.js';
+import { attentionByProject, markOf } from './sidebarAttention.js';
 import { inboxTasks, openCounts, todayTasks } from './counts.js';
 import type { Display } from './listLogic.js';
 import { KEYS, readJSON, writeJSON } from './localPrefs.js';
@@ -29,6 +30,9 @@ class Workspace {
 	todayCount = $derived(todayTasks(this.tasks).length);
 	favorites = $derived(favoriteProjects(this.projects));
 	attentionCount = $derived(attentionCount(this.attention));
+	/** Questions and reviews waiting for this account per project, blocking ones apart (card 24F7DABC). */
+	projectAttention = $derived(attentionByProject(this.attention));
+	blockingCount = $derived(markOf(this.projectAttention, this.projectAttention.keys()).blocking);
 
 	#saving = new Map<string, Promise<unknown>>();
 	#imported = false;
