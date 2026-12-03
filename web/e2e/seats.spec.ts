@@ -215,8 +215,9 @@ test('a seat opens its card by task ID without a project ID and omits the action
 	await open.click();
 	const dialog = page.getByTestId('card-dialog');
 	await expect(dialog).toHaveAttribute('aria-label', task.title);
-	await dialog.getByTestId('card-open-task').click();
-	await expect(page).toHaveURL(new RegExp(`/project/${project.id}(/list)?\\?task=${task.id}$`));
+	// UX step 2: the card window is the task window; its project link leads into the project.
+	await dialog.getByTestId('side-project-link').click();
+	await expect(page).toHaveURL(new RegExp(`/project/${project.id}(/list|/overview)?$`));
 });
 
 test('a stale snapshot says when the Brain last reported', async () => {
@@ -293,17 +294,15 @@ for (const width of [320, 390, 1280]) {
 				await expect(dialog.getByText('Keine Anhänge.', { exact: true })).toBeVisible();
 				await expect(dialog.getByText('Noch keine Nachrichten. Schreib die erste.', { exact: true })).toBeVisible();
 				if (width === 390) await page.screenshot({ path: `${SHOTS}/dialog-${name}.png` });
-				const toTask = dialog.getByTestId('card-open-task');
-				await toTask.click({ trial: true });
+				// UX step 2: the card window is the task window; its project link leads into the project.
+				const toProject = dialog.getByTestId('side-project-link');
+				await toProject.click({ trial: true });
 				const stage = width === 390 ? 'zur-aufgabe' : 'dialog';
 				await page.screenshot({ path: `${SHOTS}/${stage}-${name}.png` });
-				await toTask.click();
-				await expect(page).toHaveURL(new RegExp(`/project/${project.id}(/list)?\\?task=${task.id}$`));
+				await toProject.click();
+				await expect(page).toHaveURL(new RegExp(`/project/${project.id}(/list|/overview)?$`));
 				await expect(page.getByTestId('task-heading')).toHaveText(project.name);
-				const taskDialog = page.getByTestId('task-dialog');
-				await expect(taskDialog).toHaveAttribute('aria-label', task.title);
-				await taskDialog.getByRole('button', { name: 'Schließen', exact: true }).click();
-				await expect(taskDialog).toHaveCount(0);
+				await expect(dialog).toHaveCount(0);
 				await expect(page.getByTestId('task-item').filter({ hasText: task.title })).toBeVisible();
 				await page.screenshot({ path: `${SHOTS}/projekt-${name}.png` });
 			}

@@ -60,7 +60,7 @@ const setStep = (id: string, step: string, state: string, note?: string) =>
 const read = async (id: string) => (await (await page.request.get(`/v1/tasks/${id}/pipeline`)).json()) as Pipeline;
 
 const dialog = () => page.getByTestId('card-dialog');
-const tab = () => dialog().getByTestId('card-tab-pipeline');
+const tab = () => dialog().getByTestId('card-tab-tech');
 const panel = () => dialog().getByRole('tabpanel');
 const step = (name: string) => panel().getByTestId('pipeline-step').nth(STEPS.indexOf(name));
 const stepState = (name: string) => step(name).getByTestId('pipeline-step-state');
@@ -111,8 +111,8 @@ test('a card without a plan shows the empty state and no approval hint', async (
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await open(ids.empty);
 	await expect(panel().getByTestId('tab-empty')).toContainText('Noch keine Pipeline');
-	await expect(tab()).toHaveAccessibleName('Pipeline');
-	await expect(dialog().getByTestId('card-tab-hint-pipeline')).toHaveCount(0);
+	await expect(tab()).toHaveAccessibleName('Technik');
+	await expect(dialog().getByTestId('card-tab-hint-tech')).toHaveCount(0);
 	await expect(panel().getByRole('alert')).toHaveCount(0);
 });
 
@@ -133,8 +133,8 @@ test('a written plan appears live, the tab announces the waiting approval and th
 	await expect(tab()).toHaveCount(0);
 	await writePlan(ids.main, PLAN_1);
 	// Without a reload: the tab and its hint reach the open card while another tab is selected.
-	await expect(tab()).toHaveAccessibleName('Pipeline, Freigabe wartet', LIVE);
-	await expect(dialog().getByTestId('card-tab-hint-pipeline')).toBeVisible();
+	await expect(tab()).toHaveAccessibleName('Technik, Freigabe wartet', LIVE);
+	await expect(dialog().getByTestId('card-tab-hint-tech')).toBeVisible();
 	await tab().click();
 	await expect(panel().getByTestId('pipeline-step')).toHaveCount(6);
 	for (const [i, name] of STEPS.entries()) await expect(panel().getByTestId('pipeline-step').nth(i)).toContainText(name);
@@ -227,7 +227,7 @@ test('asking for changes sends one request and shows the decision with its comme
 	await expect(feedback()).toBeFocused();
 	await expect(comment()).toHaveCount(0);
 	await expect(approve()).toHaveCount(0);
-	await expect(tab()).toHaveAccessibleName('Pipeline');
+	await expect(tab()).toHaveAccessibleName('Technik');
 	const server = await read(ids.main);
 	expect(server.plan).toMatchObject({ version: 3, state: 'changes_requested', decisionComment: 'Bitte die Tests zuerst.' });
 });
@@ -239,7 +239,7 @@ test('a new plan returns live; approval works with the keyboard and step states 
 	await writePlan(ids.main, '1. Tests zuerst\n2. Umsetzung');
 	await expect(plan()).toContainText('Version 4', LIVE);
 	await expect(stepState('Freigabe')).toHaveText('Wartet auf Freigabe');
-	await expect(tab()).toHaveAccessibleName('Pipeline, Freigabe wartet');
+	await expect(tab()).toHaveAccessibleName('Technik, Freigabe wartet');
 	await comment().focus();
 	// WebKit on macOS tabs to buttons only with Option+Tab (system keyboard setting).
 	const macWebKit = process.platform === 'darwin' && page.context().browser()?.browserType().name() === 'webkit';
@@ -260,7 +260,7 @@ test('a new plan returns live; approval works with the keyboard and step states 
 	await expect(feedback()).toContainText('Plan freigegeben');
 	await expect(stepState('Freigabe')).toHaveText('Fertig');
 	await expect(approve()).toHaveCount(0);
-	await expect(tab()).toHaveAccessibleName('Pipeline');
+	await expect(tab()).toHaveAccessibleName('Technik');
 	// The agent reports the steps after the approval.
 	await setStep(ids.main, 'developer', 'running', 'Baut die Oberfläche');
 	await expect(stepState('Entwickler')).toHaveText('Läuft', LIVE);

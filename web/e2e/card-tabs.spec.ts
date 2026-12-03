@@ -6,19 +6,19 @@ import { fileURLToPath } from 'node:url';
 
 // Needs a fresh backend database. Run on its own:
 //   npx playwright test e2e/card-tabs.spec.ts --project=chromium   (also --project=webkit)
-// Card 378554C5: the card detail window has tabs (Übersicht, Aktivität, Bericht, Pipeline, Änderungen, Tests). The tab is
-// part of the URL (?card=task:<id>&tab=<name>), the tab bar follows the ARIA tabs pattern, Aktivität and Bericht show real
-// data of the card, Pipeline/Änderungen/Tests show an honest empty state (no data source yet).
+// Card 378554C5, since UX step 2 (card 5D791330) three tabs: Übersicht, Verlauf (report + activity), Technik (pipeline + live,
+// only with data). The tab is part of the URL (?card=task:<id>&tab=<name>, old names lead to the new tabs), the tab bar follows
+// the ARIA tabs pattern, Verlauf shows real data of the card, Technik without data an honest empty state.
 const SHOTS = resolve(dirname(fileURLToPath(import.meta.url)), '../../docs/screenshots/karten-tabs');
 test.describe.configure({ mode: 'serial' });
 let page: Page;
 const json = { headers: { 'Content-Type': 'application/json' } };
 const DESC_END = 'ENDE-DER-BESCHREIBUNG';
 const LONG_DESC = `${'Ausführliche Beschreibung der Aufgabe mit viel Text, damit die Übersicht länger als das Fenster wird. '.repeat(30)}${DESC_END}`;
-const TABS = ['Übersicht', 'Aktivität', 'Bericht', 'Pipeline', 'Änderungen', 'Tests'];
-const SLUGS = ['overview', 'activity', 'report', 'pipeline', 'changes', 'tests'];
-// UX step 1 (card 8B820AA8): tabs without data are hidden. The full card has a report but no pipeline, changes or tests.
-const VISIBLE = TABS.slice(0, 3);
+const TABS = ['Übersicht', 'Verlauf', 'Technik'];
+const SLUGS = ['overview', 'history', 'tech'];
+// Technik appears only with pipeline or live data; the full card has a report but neither.
+const VISIBLE = TABS.slice(0, 2);
 
 let ids = { full: '', empty: '', questionID: '' };
 
@@ -69,10 +69,10 @@ test('tabs are visible, follow the ARIA tabs pattern and the overview keeps the 
 	await expect(tablist()).toHaveAttribute('aria-orientation', 'horizontal');
 	await expect(dialog().getByRole('tab')).toHaveText(VISIBLE);
 	await expect(tab('Übersicht')).toHaveAttribute('aria-selected', 'true');
-	await expect(tab('Aktivität')).toHaveAttribute('aria-selected', 'false');
+	await expect(tab('Verlauf')).toHaveAttribute('aria-selected', 'false');
 	// Roving tabindex: only the selected tab is in the Tab order.
 	await expect(tab('Übersicht')).toHaveAttribute('tabindex', '0');
-	await expect(tab('Bericht')).toHaveAttribute('tabindex', '-1');
+	await expect(tab('Verlauf')).toHaveAttribute('tabindex', '-1');
 	// Exactly one panel, labelled by the selected tab, and each tab points at it.
 	await expect(dialog().getByRole('tabpanel')).toHaveCount(1);
 	const panelID = await panel().getAttribute('id');
@@ -84,7 +84,7 @@ test('tabs are visible, follow the ARIA tabs pattern and the overview keeps the 
 	await expect(panel().getByTestId('card-attachments')).toBeVisible();
 	await expect(panel().getByTestId('detail-notes')).toContainText('Zweiter Schritt läuft');
 	// The sidebar stays in every tab.
-	await tab('Bericht').click();
+	await tab('Verlauf').click();
 	await expect(dialog().getByTestId('card-side')).toBeVisible();
 });
 
@@ -92,19 +92,21 @@ test('keyboard: arrows, Home and End move and activate tabs; focus stays on the 
 	await open(ids.full);
 	await tab('Übersicht').focus();
 	await page.keyboard.press('ArrowRight');
-	await expect(tab('Aktivität')).toBeFocused();
-	await expect(tab('Aktivität')).toHaveAttribute('aria-selected', 'true');
-	await expect(tab('Aktivität')).toHaveAttribute('tabindex', '0');
+	await expect(tab('Verlauf')).toBeFocused();
+	await expect(tab('Verlauf')).toHaveAttribute('aria-selected', 'true');
+	await expect(tab('Verlauf')).toHaveAttribute('tabindex', '0');
 	await expect(tab('Übersicht')).toHaveAttribute('tabindex', '-1');
-	await expect(page).toHaveURL(new RegExp(`card=task:${ids.full}&tab=activity$`));
+	await expect(page).toHaveURL(new RegExp(`card=task:${ids.full}&tab=history$`));
+	await page.keyboard.press('Home');
+	await expect(tab('Übersicht')).toBeFocused();
 	await page.keyboard.press('End');
-	await expect(tab('Bericht')).toBeFocused();
-	await expect(panel()).toHaveAccessibleName('Bericht');
+	await expect(tab('Verlauf')).toBeFocused();
+	await expect(panel()).toHaveAccessibleName('Verlauf');
 	await page.keyboard.press('ArrowRight');
 	await expect(tab('Übersicht')).toBeFocused();
 	await expect(page).toHaveURL(new RegExp(`card=task:${ids.full}$`));
 	await page.keyboard.press('ArrowLeft');
-	await expect(tab('Bericht')).toBeFocused();
+	await expect(tab('Verlauf')).toBeFocused();
 	await page.keyboard.press('Home');
 	await expect(tab('Übersicht')).toBeFocused();
 	await expect(tab('Übersicht')).toHaveAttribute('aria-selected', 'true');
@@ -112,25 +114,25 @@ test('keyboard: arrows, Home and End move and activate tabs; focus stays on the 
 	const ring = await tab('Übersicht').evaluate((el) => { const s = getComputedStyle(el); return `${s.outlineStyle} ${s.outlineWidth} ${s.boxShadow}`; });
 	expect(ring).not.toBe('none 0px none');
 	// Tab leaves the tab bar (does not cycle through the other tabs).
-	await tab('Aktivität').click();
-	await tab('Aktivität').focus();
+	await tab('Verlauf').click();
+	await tab('Verlauf').focus();
 	await page.keyboard.press('Tab');
-	await expect(tab('Bericht')).not.toBeFocused();
+	await expect(tab('Übersicht')).not.toBeFocused();
 	expect(await dialog().locator(':focus').evaluate((el) => el.getAttribute('role'))).not.toBe('tab');
 	// Escape still closes the window from the tab bar.
-	await tab('Aktivität').focus();
+	await tab('Verlauf').focus();
 	await page.keyboard.press('Escape');
 	await expect(dialog()).toHaveCount(0);
 });
 
 test('deep link: ?tab= opens the right tab, reload keeps it, tab changes do not add history entries, unknown tab falls back', async () => {
+	// An old tab name (Bericht) opens the new tab that holds it, and the address names the new tab.
 	await open(ids.full, 'report');
-	await expect(tab('Bericht')).toHaveAttribute('aria-selected', 'true');
-	await expect(panel()).toHaveAccessibleName('Bericht');
+	await expect(tab('Verlauf')).toHaveAttribute('aria-selected', 'true');
+	await expect(panel()).toHaveAccessibleName('Verlauf');
+	await expect(page).toHaveURL(/tab=history$/);
 	await page.reload();
-	await expect(tab('Bericht')).toHaveAttribute('aria-selected', 'true');
-	await tab('Aktivität').click();
-	await expect(page).toHaveURL(/tab=activity$/);
+	await expect(tab('Verlauf')).toHaveAttribute('aria-selected', 'true');
 	await tab('Übersicht').click();
 	await expect(page).toHaveURL(/card=task:[A-Za-z0-9-]+$/);
 	await open(ids.full, 'nonsense');
@@ -140,22 +142,21 @@ test('deep link: ?tab= opens the right tab, reload keeps it, tab changes do not 
 	await page.getByTestId('feed-task').filter({ hasText: 'Aufgabe mit Verlauf' }).first().click();
 	await expect(dialog()).toBeVisible();
 	await expect(tab('Übersicht')).toHaveAttribute('aria-selected', 'true');
-	await tab('Bericht').click();
-	await expect(page).toHaveURL(/card=task:[A-Za-z0-9-]+&tab=report$/);
-	await tab('Aktivität').click();
+	await tab('Verlauf').click();
+	await expect(page).toHaveURL(/card=task:[A-Za-z0-9-]+&tab=history$/);
 	// One history entry for the whole card: Back (here: the close button) returns to the list, not to the previous tab.
 	await dialog().getByRole('button', { name: 'Schließen' }).click();
 	await expect(dialog()).toHaveCount(0);
 	await expect(page).toHaveURL(/\/activity$/);
 	await page.goForward();
 	await expect(dialog()).toBeVisible();
-	await expect(tab('Aktivität')).toHaveAttribute('aria-selected', 'true');
+	await expect(tab('Verlauf')).toHaveAttribute('aria-selected', 'true');
 	await page.goBack();
 	await expect(dialog()).toHaveCount(0);
 });
 
-test('Aktivität shows the real events of the card, newest first, with German labels', async () => {
-	await open(ids.full, 'activity');
+test('Verlauf shows the real events of the card, newest first, with German labels', async () => {
+	await open(ids.full, 'history');
 	const items = panel().getByTestId('activity');
 	await expect(items.first()).toBeVisible();
 	expect(await items.count()).toBeGreaterThanOrEqual(5);
@@ -167,12 +168,12 @@ test('Aktivität shows the real events of the card, newest first, with German la
 	expect(text).toContain('Review angenommen');
 	expect(text).not.toMatch(/progress\.posted|question\.asked|review\.requested|task\.claimed/);
 	// Empty card: friendly empty state or only its creation event, never raw kinds.
-	await open(ids.empty, 'activity');
+	await open(ids.empty, 'history');
 	await expect(panel()).not.toContainText('progress.posted');
 });
 
-test('Bericht shows progress notes, question and answer, review and the completion summary from real data', async () => {
-	await open(ids.full, 'report');
+test('Verlauf shows the report: progress notes, question and answer, review and the completion summary from real data', async () => {
+	await open(ids.full, 'history');
 	const p = panel();
 	await expect(p.getByTestId('report-notes')).toContainText('Erster Schritt erledigt');
 	await expect(p.getByTestId('report-notes')).toContainText('Zweiter Schritt läuft');
@@ -185,28 +186,24 @@ test('Bericht shows progress notes, question and answer, review and the completi
 	await expect(p.getByTestId('report-completion')).toContainText('Neu: Tabs');
 	await expect(p.getByTestId('report-completion')).toContainText('Geprüft: 3 Tests');
 	await expect(p.getByTestId('tab-empty')).toHaveCount(0);
-	// A card without any of this: honest empty state.
-	await open(ids.empty, 'report');
-	await expect(panel().getByTestId('tab-empty')).toContainText('Noch kein Bericht');
+	// A card without any of this: no report block, only the events.
+	await open(ids.empty, 'history');
+	await expect(panel().getByTestId('card-report')).toHaveCount(0);
 	await expect(panel().getByTestId('report-notes')).toHaveCount(0);
+	await expect(panel().getByTestId('card-activity-all')).toBeVisible();
 });
 
-test('Pipeline, Änderungen and Tests show an honest empty state and no invented content', async () => {
-	for (const [name, slug, title] of [
-		['Pipeline', 'pipeline', 'Noch keine Pipeline'],
-		['Änderungen', 'changes', 'Noch keine Änderungen'],
-		['Tests', 'tests', 'Noch keine Testergebnisse']
-	] as const) {
+test('Technik without pipeline or live data: honest empty pipeline and live view, also for the old names Pipeline, Änderungen and Tests', async () => {
+	for (const slug of ['tech', 'pipeline', 'changes', 'tests']) {
 		for (const id of [ids.empty, ids.full]) {
 			await open(id, slug);
-			const empty = panel().getByTestId('tab-empty');
-			await expect(empty, `${name} on ${id}`).toBeVisible();
-			await expect(empty).toContainText(title);
-			await expect(empty).toContainText('Agent');
-			await expect(panel().getByRole('heading', { name: title })).toBeVisible();
-			// Nothing but the empty state: no list, table or fake rows.
-			await expect(panel().locator('table, ol, ul')).toHaveCount(0);
-			await expect(panel()).toHaveAccessibleName(name);
+			await expect(tab('Technik'), `${slug} on ${id}`).toHaveAttribute('aria-selected', 'true');
+			await expect(panel().getByTestId('tab-empty')).toContainText('Noch keine Pipeline');
+			await expect(panel().getByTestId('live-empty')).toHaveText('Noch keine Sitzung hat gemeldet.');
+			// Nothing invented: no pipeline steps, no events.
+			await expect(panel().getByTestId('live-event')).toHaveCount(0);
+			await expect(panel().getByTestId('pipeline-step')).toHaveCount(0);
+			await expect(panel()).toHaveAccessibleName('Technik');
 		}
 	}
 });
@@ -251,18 +248,18 @@ for (const [label, size] of [['desktop', { width: 1280, height: 800 }], ['mobile
 				const tb = (await tab(name).boundingBox())!;
 				expect(tb.x).toBeGreaterThanOrEqual(list.x - 1);
 				expect(tb.x + tb.width).toBeLessThanOrEqual(list.x + list.width + 1);
-				if (name === 'Aktivität') await expect(panel().getByTestId('activity').first()).toBeVisible();
-				if (['Aktivität', 'Bericht'].includes(name)) await page.waitForTimeout(300); // colour transition of the tab
-				if (['Aktivität', 'Bericht'].includes(name)) await page.screenshot({ path: `${SHOTS}/${label}-${scheme}-${SLUGS[i]}.png` });
+				if (name === 'Verlauf') await expect(panel().getByTestId('activity').first()).toBeVisible();
+				if (name === 'Verlauf') await page.waitForTimeout(300); // colour transition of the tab
+				if (name === 'Verlauf') await page.screenshot({ path: `${SHOTS}/${label}-${scheme}-${SLUGS[i]}.png` });
 			}
 		}
 		await page.emulateMedia({ colorScheme: 'light' });
 		if (label === 'mobile') {
 			// 390 px: a deep-linked tab at the far end is shown and fully visible; the bar scrolls inside itself if it must, the page does not.
 			await open(ids.full, 'tests');
-			await expect(dialog().getByRole('tab')).toHaveText([...VISIBLE, 'Tests']);
+			await expect(dialog().getByRole('tab')).toHaveText([...VISIBLE, 'Technik']);
 			const list = (await tablist().boundingBox())!;
-			const tb = (await tab('Tests').boundingBox())!;
+			const tb = (await tab('Technik').boundingBox())!;
 			expect(tb.x + tb.width).toBeLessThanOrEqual(list.x + list.width + 1);
 			await noOverflow('mobile tests deep link');
 		}
@@ -275,7 +272,7 @@ test('switching tabs while scrolled down brings the tab bar back to the top of t
 	const scroller = dialog().getByTestId('card-main');
 	await scroller.evaluate((el) => { el.scrollTop = el.scrollHeight; });
 	expect(await scroller.evaluate((el) => el.scrollTop)).toBeGreaterThan(100);
-	await tab('Bericht').click();
+	await tab('Verlauf').click();
 	await expect(panel().getByTestId('report-notes')).toBeInViewport();
 	await expect(tablist()).toBeInViewport();
 	// And back: the overview starts at its own top, not in the middle of the description.
@@ -290,9 +287,9 @@ test('overview behaviour is unchanged: inline title edit saves, tab state surviv
 	const title = dialog().getByTestId('card-title');
 	await title.fill('Leere Aufgabe umbenannt');
 	await title.press('Enter');
-	await tab('Aktivität').click();
+	await tab('Verlauf').click();
 	await tab('Übersicht').click();
 	await expect(dialog().getByTestId('card-title')).toHaveValue('Leere Aufgabe umbenannt');
-	const saved = (await (await page.request.get(`/v1/tasks/${ids.empty}/context`)).json()) as { task: { title: string } };
-	expect(saved.task.title).toBe('Leere Aufgabe umbenannt');
+	// The save is asynchronous; wait for the server instead of racing it.
+	await expect.poll(async () => ((await (await page.request.get(`/v1/tasks/${ids.empty}/context`)).json()) as { task: { title: string } }).task.title).toBe('Leere Aufgabe umbenannt');
 });
