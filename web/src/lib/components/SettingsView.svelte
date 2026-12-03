@@ -161,8 +161,12 @@
 			{:else if id === 'verwaltung-server'}
 				<ServerOverview />
 			{:else if id && SERVER_CATEGORY_BY_ENTRY[id]}
-				{#if id === 'verwaltung-claude-api'}<AssistantUsage />{/if}
-				<ServerSettingsPage category={SERVER_CATEGORY_BY_ENTRY[id]} />
+				{#if id === 'verwaltung-claude-api'}
+					<!-- Projects are released by name here, not as IDs in the generated form (f-b9ea9a80 B1). -->
+					<AssistantUsage />
+				{:else}
+					<ServerSettingsPage category={SERVER_CATEGORY_BY_ENTRY[id]} />
+				{/if}
 			{:else if id === 'verwaltung-system'}
 				<AdminInfo kind="system" />
 			{/if}

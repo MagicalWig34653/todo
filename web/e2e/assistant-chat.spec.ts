@@ -25,9 +25,12 @@ async function send(text: string) {
 	expect(r.status(), await r.text()).toBeLessThan(300);
 }
 
-async function shot(name: string, width: number, scheme: 'light' | 'dark', focus?: string) {
+const FORWARDED = 'Weitergegeben. Die Antwort kommt später hier im Chat.';
+
+/** Screenshot for the image review. `top` keeps the viewport only (what one sees first), otherwise the whole page. */
+async function shot(name: string, width: number, scheme: 'light' | 'dark', focus?: string, top = false) {
 	if (!SHOTS) return;
-	await page.setViewportSize({ width, height: 900 });
+	await page.setViewportSize({ width, height: top ? 844 : 900 });
 	await page.emulateMedia({ colorScheme: scheme });
 	await page.evaluate(() => {
 		if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
@@ -36,7 +39,18 @@ async function shot(name: string, width: number, scheme: 'light' | 'dark', focus
 	// The card dialog scrolls on its own: bring the server answer into view.
 	if (focus) await page.getByTestId('card-dialog').getByText(focus).last().scrollIntoViewIfNeeded();
 	await page.waitForTimeout(400);
-	await page.screenshot({ path: `${SHOTS}/${name}-${width}-${scheme}.png`, fullPage: true });
+	await page.screenshot({ path: `${SHOTS}/${name}-${width}-${scheme}.png`, fullPage: !top });
+}
+const shots = async (name: string, focus?: string) => {
+	for (const w of [390, 1280]) for (const s of ['light', 'dark'] as const) await shot(name, w, s, focus);
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await page.emulateMedia({ colorScheme: 'light' });
+};
+
+/** The note under the person's message in the card chat (f-b9ea9a80 B3). */
+async function noteOf(text: string) {
+	await page.goto(`/for-you?card=task:${taskID}`);
+	return page.getByTestId('card-dialog').getByTestId('comment').filter({ hasText: text }).getByTestId('comment-assistant-state');
 }
 
 test.beforeAll(async ({ browser }) => {
@@ -46,29 +60,49 @@ test.beforeAll(async ({ browser }) => {
 	const task = await (await page.request.post('/v1/tasks', { ...json, data: { projectID: project.id, title: 'Login-Seite' } })).json();
 	projectID = project.id;
 	taskID = task.id;
+	// A customer project under a parent: shown with its path and never released here (f-b9ea9a80 B1).
+	const parent = await (await page.request.post('/v1/projects', { ...json, data: { name: 'Kunden' } })).json();
+	await page.request.post('/v1/projects', { ...json, data: { name: 'Kubus', parentID: parent.id } });
 });
 test.afterAll(async () => {
 	await page?.context().close();
 });
 
-test('without released project nothing goes to the API', async () => {
+test('without released project nothing goes to the API, the writer still sees the hand-over', async () => {
 	await page.goto('/settings/admin-claude-api');
 	await expect(page.getByTestId('assistant-state')).toContainText('noch kein Projekt freigegeben');
+	await expect(page.getByTestId('assistant-released')).toHaveText('Noch kein Projekt freigegeben.');
+	await shots('assistant-no-projects');
 	await send('Ist die Karte schon offen?');
 	await page.waitForTimeout(2500);
 	expect(await answers()).toEqual([]);
+	await expect(await noteOf('Ist die Karte schon offen?')).toHaveText(FORWARDED);
+	await shots('assistant-chat-not-released', 'Ist die Karte schon offen?');
 });
 
-test('admin releases the project and sets a 1 $ limit in the generated form', async () => {
+test('admin releases the project by name and sets a 1 $ limit', async () => {
 	await page.goto('/settings/admin-claude-api');
-	await page.getByTestId('srv-input-assistant.projects').fill(projectID);
-	await page.getByTestId('srv-input-assistant.monthlyLimitUSD').fill('1');
-	await page.getByTestId('srv-save').click();
-	await expect(page.getByTestId('srv-message')).toHaveText('Gespeichert.');
+	const row = page.getByTestId('assistant-project').filter({ hasText: 'Assistent E2E' });
+	await expect(row).toContainText('gehört Lina Admin');
+	// No IDs anywhere on the page (f-b9ea9a80 B1).
+	await expect(page.locator('main')).not.toContainText(projectID);
+	const customer = page.getByTestId('assistant-project').filter({ hasText: 'Kunden › Kubus' });
+	await expect(customer.getByRole('checkbox')).not.toBeChecked();
+	await row.getByRole('checkbox').check();
+	await page.getByTestId('assistant-limit').fill('1');
+	await page.getByTestId('assistant-save').click();
+	await expect(page.getByTestId('assistant-saved')).toHaveText('Gespeichert.');
+	await expect(page.getByTestId('assistant-released')).toHaveText('Freigegeben: Assistent E2E');
 	await page.reload();
-	await expect(page.getByTestId('srv-input-assistant.monthlyLimitUSD')).toHaveValue('1');
+	await expect(page.getByTestId('assistant-limit')).toHaveValue('1');
+	await expect(row.getByRole('checkbox')).toBeChecked();
+	await expect(customer.getByRole('checkbox')).not.toBeChecked();
+	// Released projects come first.
+	await expect(page.getByTestId('assistant-project').first()).toContainText('Assistent E2E');
+	await expect(page.getByTestId('assistant-projects')).toHaveText('Assistent E2E');
 	await expect(page.getByTestId('assistant-state')).toContainText('Aktiv');
 	await expect(page.getByTestId('assistant-usage')).toHaveAttribute('data-tone', 'ok');
+	await shots('assistant-release');
 });
 
 test('a person message gets the server answer in the card chat', async () => {
@@ -80,20 +114,19 @@ test('a person message gets the server answer in the card chat', async () => {
 	await expect(dialog.getByText(LABEL).first()).toBeVisible();
 });
 
-test('an unclear message stays for the brain: no server answer', async () => {
+test('an unclear message is handed over: no server answer, the writer sees it', async () => {
 	await send('Das ist mir unklar, wer entscheidet das?');
 	await page.waitForTimeout(3000);
 	expect((await answers()).length).toBe(1);
 	const status = await (await page.request.get('/v1/admin/assistant')).json();
 	expect(status.forwarded).toBe(1);
 	expect(status.answered).toBe(1);
-	// The person sees that the message went on to the brain (image review A3402FAD).
-	await page.goto(`/for-you?card=task:${taskID}`);
+	// The person sees that the message was handed over and that the answer comes later (f-b9ea9a80 B3).
+	await expect(await noteOf('Das ist mir unklar')).toHaveText(FORWARDED);
 	const dialog = page.getByTestId('card-dialog');
-	const forwarded = dialog.getByTestId('comment').filter({ hasText: 'Das ist mir unklar' });
-	await expect(forwarded.getByTestId('comment-assistant-state')).toHaveText('An das Brain weitergegeben');
+	// The earlier note is gone: the server answered after it.
 	await expect(dialog.getByTestId('comment-assistant-state')).toHaveCount(1);
-	for (const w of [390, 1280]) for (const s of ['light', 'dark'] as const) await shot('assistant-chat', w, s, 'An das Brain weitergegeben');
+	await shots('assistant-chat', FORWARDED);
 	// 390: the composer below the last message stays visible and is not covered (tab bar or anything else).
 	await page.setViewportSize({ width: 390, height: 844 });
 	const composer = dialog.getByTestId('comment-composer');
@@ -137,11 +170,13 @@ test('usage page warns from 80 % of the monthly limit', async () => {
 	const doc = await page.evaluate(() => ({ w: document.documentElement.scrollWidth, inner: window.innerWidth }));
 	expect(doc.w).toBeLessThanOrEqual(doc.inner);
 	for (const w of [390, 1280]) for (const s of ['light', 'dark'] as const) await shot('assistant-usage', w, s);
+	// What one sees first at 390: the usage panel on top (f-b9ea9a80 B2).
+	for (const s of ['light', 'dark'] as const) await shot('assistant-usage-top', 390, s, undefined, true);
 	// 390: the last field and the save button stay reachable above the bottom tab bar when scrolled to the end.
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
 	await page.waitForTimeout(300);
-	const save = await page.getByTestId('srv-save').boundingBox();
+	const save = await page.getByTestId('assistant-save').boundingBox();
 	const bar = await page.locator('nav.fixed.bottom-0').boundingBox();
 	expect(save && bar && save.y + save.height <= bar.y, `save button ${JSON.stringify(save)} hidden by tab bar ${JSON.stringify(bar)}`).toBe(true);
 	if (SHOTS) for (const s of ['light', 'dark'] as const) {
@@ -149,4 +184,22 @@ test('usage page warns from 80 % of the monthly limit', async () => {
 		await page.waitForTimeout(300);
 		await page.screenshot({ path: `${SHOTS}/assistant-usage-end-390-${s}.png` });
 	}
+});
+
+test('at the limit every message is handed over and the writer sees it', async () => {
+	await send('Noch einmal teuer zusammenfassen');
+	await expect.poll(async () => (await answers()).length, { timeout: 20_000 }).toBe(4);
+	await page.goto('/settings/admin-claude-api');
+	await expect(page.getByTestId('assistant-usage')).toHaveAttribute('data-tone', 'over');
+	await expect(page.getByTestId('assistant-state')).toContainText('Pausiert: Monatslimit erreicht');
+	await expect(page.getByTestId('assistant-warning')).toContainText('Monatslimit erreicht');
+	for (const w of [390, 1280]) for (const s of ['light', 'dark'] as const) await shot('assistant-limit', w, s);
+	for (const s of ['light', 'dark'] as const) await shot('assistant-limit-top', 390, s, undefined, true);
+	await send('Wie ist der Stand jetzt?');
+	await page.waitForTimeout(2500);
+	expect((await answers()).length).toBe(4);
+	await expect(await noteOf('Wie ist der Stand jetzt?')).toHaveText(FORWARDED);
+	await shots('assistant-chat-limit', FORWARDED);
+	const status = await (await page.request.get('/v1/admin/assistant')).json();
+	expect(status).toMatchObject({ limitReached: true, reason: 'limit_reached', forwarded: 2, answered: 4 });
 });

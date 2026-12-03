@@ -50,9 +50,18 @@ components:
       in: cookie
       name: todo_session
   schemas:
+    AssistantProject:
+      type: object
+      required: [id, released]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string, nullable: true}
+        path: {type: string, nullable: true, description: 'Eltern › Kind'}
+        owner: {type: string, nullable: true, description: Anzeigename des Besitzers.}
+        released: {type: boolean}
     AssistantStatus:
       type: object
-      required: [enabled, keyConfigured, month, costUSD, limitUSD, percent, warnPercent, warning, limitReached, projectIDs, answered, forwarded, models]
+      required: [enabled, keyConfigured, month, costUSD, limitUSD, percent, warnPercent, warning, limitReached, projectIDs, projects, answered, forwarded, models]
       properties:
         enabled:
           type: boolean
@@ -84,12 +93,16 @@ components:
         projectIDs:
           type: array
           items: {type: string, format: uuid}
+        projects:
+          type: array
+          description: Alle Projekte des Servers für die Freigabe nach Namen, freigegebene zuerst, dann nach Pfad. Freigegebene IDs ohne Projekt erscheinen mit name null.
+          items: {$ref: '#/components/schemas/AssistantProject'}
         answered:
           type: integer
           description: Nachrichten dieses Monats mit Server-Antwort.
         forwarded:
           type: integer
-          description: Nachrichten dieses Monats, die für das Brain geblieben sind.
+          description: Nachrichten dieses Monats, die weitergegeben wurden (ohne nicht freigegebene Projekte).
         models:
           type: array
           items: {type: string}

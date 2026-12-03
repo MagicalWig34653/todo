@@ -15,9 +15,21 @@ export interface AssistantStatus {
 	warning: boolean;
 	limitReached: boolean;
 	projectIDs: string[];
+	/** Every project the server knows, released ones first (f-b9ea9a80 B1: chosen and shown by name). */
+	projects: AssistantProject[];
 	answered: number;
 	forwarded: number;
 	models: string[];
+}
+
+export interface AssistantProject {
+	id: string;
+	/** null for a released ID whose project no longer exists. */
+	name: string | null;
+	/** "Parent › Child". */
+	path: string | null;
+	owner: string | null;
+	released: boolean;
 }
 
 export type UsageTone = 'ok' | 'warning' | 'over' | 'off';
@@ -56,7 +68,42 @@ export function usageView(s: AssistantStatus): UsageView {
 	};
 }
 
-/** Note under a person's chat message: shown when the server left it for the brain (ADR 0049). Answered needs none. */
-export function assistantNote(c: { assistantState?: 'answered' | 'brain' | null }): MessageKey | null {
-	return c.assistantState === 'brain' ? 'comments.assistant.brain' : null;
+/** Readable model names ("claude-haiku-5-5" → "Claude Haiku 5.5"); unknown IDs stay as they are. */
+export function modelName(id: string): string {
+	const m = /^claude-([a-z]+)-(\d+)(?:-(\d+))?$/.exec(id);
+	if (!m) return id;
+	return `Claude ${m[1][0].toUpperCase()}${m[1].slice(1)} ${m[2]}${m[3] ? `.${m[3]}` : ''}`;
+}
+
+export interface ReleaseRow {
+	id: string;
+	label: string;
+	owner: string | null;
+	released: boolean;
+}
+
+/** Projects for the release list, labelled by path or name (never by ID), plus the labels of the released ones. */
+export function releaseView(projects: AssistantProject[], goneLabel: string): { released: string[]; rows: ReleaseRow[] } {
+	const rows = projects.map((p) => ({ id: p.id, label: p.path ?? p.name ?? goneLabel, owner: p.owner, released: p.released }));
+	return { released: rows.filter((r) => r.released).map((r) => r.label), rows };
+}
+
+/** Value for the setting assistant.projects: the chosen IDs, sorted and comma-separated. */
+export const releaseValue = (ids: Set<string>) => [...ids].sort().join(',');
+
+type AssistantState = 'pending' | 'answered' | 'brain' | null;
+
+/**
+ * Note under a person's chat message (ADR 0049, f-b9ea9a80 B3): "answer comes in a moment" while the server works on it,
+ * "handed over, the answer comes later here" when it did not answer itself, until anyone answered after the message.
+ */
+export function assistantNote(
+	c: { id: string; authorKind?: string; assistantState?: AssistantState },
+	list: { id: string; authorKind?: string }[]
+): MessageKey | null {
+	if (c.assistantState === 'pending') return 'comments.assistant.pending';
+	if (c.assistantState !== 'brain') return null;
+	const at = list.findIndex((x) => x.id === c.id);
+	if (at >= 0 && list.slice(at + 1).some((x) => x.authorKind === 'agent')) return null;
+	return 'comments.assistant.forwarded';
 }

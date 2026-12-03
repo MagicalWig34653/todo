@@ -83,9 +83,23 @@ struct AssistantStatus: Content, Equatable {
     let warning: Bool
     let limitReached: Bool
     let projectIDs: [UUID]
+    /// Every project of the server with name, path and owner, plus released ids without project (name nil), so the
+    /// release works by name and shows what goes to Anthropic (abnahme f-b9ea9a80 B1).
+    let projects: [AssistantProject]
     let answered: Int
+    /// Messages the server handed over after looking at them (API or limit); projects without release do not count.
     let forwarded: Int
     let models: [String]
+}
+
+struct AssistantProject: Content, Equatable {
+    let id: UUID
+    /// nil = released id whose project no longer exists.
+    let name: String?
+    /// Parent names and the name, joined with " › ".
+    let path: String?
+    let owner: String?
+    let released: Bool
 }
 
 enum ChatAssistant {
@@ -132,42 +146,70 @@ enum ChatAssistant {
 
     // MARK: Trigger
 
-    /// Called after a person wrote a message through REST. Returns at once; the answer arrives in the chat later.
-    static func schedule(commentID: UUID, app: Application) {
+    /// Called after a person wrote a message through REST, before the REST answer: the claim (`pending`) or the hand-over
+    /// (`brain` without release or at the limit) is stored at once, so the Mac watcher never sees an undecided message
+    /// (abnahme f-b9ea9a80 B5). The API call runs in the background; the answer arrives in the chat later.
+    static func schedule(commentID: UUID, app: Application) async {
         guard app.anthropic != nil else { return }
-        Task.detached { _ = await handle(commentID: commentID, app: app) }
+        do {
+            guard case .claimed(let claim) = try await claim(commentID: commentID, app: app) else { return }
+            Task.detached { _ = await process(claim, app: app) }
+        } catch {
+            app.logger.warning("chat assistant claim failed", metadata: ["comment": .string(commentID.uuidString), "error": .string(String(describing: type(of: error)))])
+        }
     }
 
-    /// One message, at most once. Never throws: a failure leaves the message to the watcher and the brain.
+    /// One message, at most once (claim and answer in one go). Never throws: a failure leaves the message to the watcher and the brain.
     static func handle(commentID: UUID, app: Application) async -> AssistantOutcome {
         do {
-            return try await run(commentID: commentID, app: app)
+            switch try await claim(commentID: commentID, app: app) {
+            case .done(let outcome): return outcome
+            case .claimed(let claim): return await process(claim, app: app)
+            }
         } catch {
             app.logger.warning("chat assistant failed", metadata: ["comment": .string(commentID.uuidString), "error": .string(String(describing: type(of: error)))])
             return .brain("error")
         }
     }
 
-    private static func run(commentID: UUID, app: Application) async throws -> AssistantOutcome {
-        guard let config = app.anthropic else { return .skipped("disabled") }
+    struct Claim: Sendable {
+        let comment: TaskComment
+        let task: TodoTask
+        let record: AssistantRun
+        let config: AnthropicConfig
+    }
+    enum Claimed: Sendable { case done(AssistantOutcome), claimed(Claim) }
+
+    /// Decides without the API: skipped (no row: off, not a person, handled), forwarded (row `brain`: no release, limit)
+    /// or claimed (row `pending`, the API call follows).
+    static func claim(commentID: UUID, app: Application) async throws -> Claimed {
+        guard let config = app.anthropic else { return .done(.skipped("disabled")) }
         let db = app.db
-        guard let comment = try await TaskComment.find(commentID, on: db) else { return .skipped("not_found") }
-        guard comment.authorKind != "agent" else { return .skipped("not_person") }
-        guard let task = try await TodoTask.find(comment.taskID, on: db) else { return .skipped("not_found") }
-        guard app.settings.assistantProjects.contains(task.projectID) else { return .skipped("project_not_released") }
-        if try await AssistantRun.query(on: db).filter(\.$commentID == commentID).first() != nil { return .skipped("already_handled") }
-        if try await monthCostMicroUSD(db: db) >= Int64(app.settings.assistantMonthlyLimitUSD) * 1_000_000 { return .skipped("limit_reached") }
+        guard let comment = try await TaskComment.find(commentID, on: db) else { return .done(.skipped("not_found")) }
+        guard comment.authorKind != "agent" else { return .done(.skipped("not_person")) }
+        guard let task = try await TodoTask.find(comment.taskID, on: db) else { return .done(.skipped("not_found")) }
+        if try await AssistantRun.query(on: db).filter(\.$commentID == commentID).first() != nil { return .done(.skipped("already_handled")) }
 
         let record = AssistantRun()
-        record.commentID = commentID; record.taskID = task.id!; record.projectID = task.projectID
-        do { try await record.create(on: db) } catch { return .skipped("already_handled") }   // another replica was faster
+        record.commentID = commentID; record.taskID = try task.requireID(); record.projectID = task.projectID
+        // Without release or at the limit nothing goes to the API, but the person sees the hand-over (B3).
+        var forward: String?
+        if !app.settings.assistantProjects.contains(task.projectID) { forward = "project_not_released" }
+        else if try await monthCostMicroUSD(db: db) >= Int64(app.settings.assistantMonthlyLimitUSD) * 1_000_000 { forward = "limit_reached" }
+        if let reason = forward { record.outcome = "brain"; record.reason = reason }
+        do { try await record.create(on: db) } catch { return .done(.skipped("already_handled")) }   // another replica was faster
+        if let reason = forward { return .done(.brain(reason)) }
+        return .claimed(Claim(comment: comment, task: task, record: record, config: config))
+    }
 
+    /// The API part of a claimed message. A failure closes the run with what was counted; the message stays for the brain.
+    static func process(_ claim: Claim, app: Application) async -> AssistantOutcome {
         do {
-            return try await answer(comment: comment, task: task, record: record, config: config, app: app)
+            return try await answer(comment: claim.comment, task: claim.task, record: claim.record, config: claim.config, app: app)
         } catch {
-            // The run was claimed: close it with what was counted, the message stays for the brain.
-            _ = try? await finish(record, .brain("error"), db: db)
-            throw error
+            app.logger.warning("chat assistant failed", metadata: ["comment": .string(claim.record.commentID.uuidString), "error": .string(String(describing: type(of: error)))])
+            _ = try? await finish(claim.record, .brain("error"), db: app.db)
+            return .brain("error")
         }
     }
 
@@ -209,11 +251,12 @@ enum ChatAssistant {
         return outcome
     }
 
-    /// Sets `assistantState` on person messages the server handled (answered or left for the brain; pending stays empty).
+    /// Sets `assistantState` on person messages the server handles: pending (API call running), answered or brain.
+    /// The PWA shows the hand-over, the Mac watcher skips pending and answered (ADR 0049).
     static func decorate(_ comments: [CommentDTO], on db: any Database) async throws -> [CommentDTO] {
         let ids = comments.filter { $0.authorKind != "agent" }.map(\.id)
         guard !ids.isEmpty else { return comments }
-        let runs = try await AssistantRun.query(on: db).filter(\.$commentID ~~ ids).filter(\.$outcome != "pending").all()
+        let runs = try await AssistantRun.query(on: db).filter(\.$commentID ~~ ids).all()
         guard !runs.isEmpty else { return comments }
         let state = Dictionary(runs.map { ($0.commentID, $0.outcome) }, uniquingKeysWith: { first, _ in first })
         return comments.map { var c = $0; c.assistantState = state[c.id]; return c }
@@ -353,12 +396,29 @@ enum ChatAssistant {
         calendar.timeZone = TimeZone(identifier: "UTC")!
         let parts = calendar.dateComponents([.year, .month], from: now)
         let models = Set(runs.flatMap { $0.models.split(separator: ",").map(String.init) }).sorted()
+        let all = try await Project.query(on: db).all()
+        let byID = Dictionary(all.compactMap { p in p.id.map { ($0, p) } }, uniquingKeysWith: { a, _ in a })
+        let owners = Dictionary(try await User.query(on: db).filter(\.$id ~~ Set(all.map(\.ownerID))).all().compactMap { u in u.id.map { ($0, u.displayName) } },
+                                uniquingKeysWith: { a, _ in a })
+        func path(_ p: Project) -> String {
+            var names = [p.name], seen: Set<UUID> = [], parent = p.parentID
+            while let id = parent, !seen.contains(id), let up = byID[id] { names.insert(up.name, at: 0); seen.insert(id); parent = up.parentID }
+            return names.joined(separator: " › ")
+        }
+        let released = Set(projects)
+        var list = all.compactMap { p -> AssistantProject? in
+            guard let id = p.id else { return nil }
+            return AssistantProject(id: id, name: p.name, path: path(p), owner: owners[p.ownerID], released: released.contains(id))
+        }
+        list += projects.filter { byID[$0] == nil }.map { AssistantProject(id: $0, name: nil, path: nil, owner: nil, released: true) }
+        list.sort { ($0.released ? 0 : 1, ($0.path ?? "").lowercased()) < ($1.released ? 0 : 1, ($1.path ?? "").lowercased()) }
         return AssistantStatus(
             enabled: reason == nil, keyConfigured: key, reason: reason,
             month: String(format: "%04d-%02d", parts.year ?? 0, parts.month ?? 0),
             costUSD: Double(micro) / 1_000_000, limitUSD: limit, percent: percent, warnPercent: warnPercent,
-            warning: percent >= warnPercent, limitReached: reached, projectIDs: projects,
-            answered: runs.filter { $0.outcome == "answered" }.count, forwarded: runs.filter { $0.outcome == "brain" }.count,
+            warning: percent >= warnPercent, limitReached: reached, projectIDs: projects, projects: list,
+            answered: runs.filter { $0.outcome == "answered" }.count,
+            forwarded: runs.filter { $0.outcome == "brain" && $0.reason != "project_not_released" }.count,
             models: models)
     }
 }

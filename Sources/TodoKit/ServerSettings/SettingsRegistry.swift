@@ -56,7 +56,7 @@ enum SettingsRegistry {
         .init(id: "limits", label: "Limits", help: "Ratenbegrenzung der Anmeldung und Gültigkeit von Recovery-Codes."),
         .init(id: "apple", label: "Apple-Apps", help: "Eintrag für Passkeys in den nativen Apps."),
         .init(id: "security", label: "Sicherheit", help: "Schutz vor Verbindungen des Servers zu internen Zielen."),
-        .init(id: "assistant", label: "Freigabe und Limit", help: "Der API-Schlüssel kommt nur als Docker-Secret (ANTHROPIC_API_KEY_FILE)."),
+        .init(id: "assistant", label: "Freigabe und Limit", help: "Den Zugangsschlüssel für Anthropic richtet ein, wer den Server betreibt."),
     ]
 
     static let definitions: [SettingDefinition] = [
@@ -161,11 +161,11 @@ enum SettingsRegistry {
         // Claude API (ADR 0049)
         .init(key: "assistant.projects", env: "ASSISTANT_PROJECTS", category: "assistant", type: .stringList, defaultValue: "",
               label: "Freigegebene Projekte",
-              help: "Nur in diesen Projekten beantwortet der Server Chat-Nachrichten über die Anthropic-API; Karte, Chat und Fortschritt gehen dafür an Anthropic. Projekt-IDs, komma-getrennt. Leer: kein Projekt. Kundenprojekte erst nach eigener Freigabe eintragen.",
+              help: "Nur in diesen Projekten beantwortet der Server Chat-Nachrichten über die Anthropic-API; Karte, Chat und Fortschritt gehen dafür an Anthropic. Auswahl nach Projektnamen unter Verwaltung › Claude-API. Leer: kein Projekt. Kundenprojekte erst nach eigener Freigabe.",
               maxLength: 4096, lowercased: true, placeholder: "a53494a1-2866-449c-970d-b978be4d5816"),
         .init(key: "assistant.monthlyLimitUSD", env: "ASSISTANT_MONTHLY_LIMIT_USD", category: "assistant", type: .int, defaultValue: "200",
               label: "Monatslimit (US-Dollar)",
-              help: "Ab 80 % warnt die Verbrauchsanzeige, ab 100 % fragt der Server die API in diesem Monat nicht mehr und alles geht an das Brain. Zusätzlich das Limit in der Anthropic Console setzen.",
+              help: "Ab 80 % warnt die Verbrauchsanzeige, ab 100 % fragt der Server die API in diesem Monat nicht mehr und alle Nachrichten werden weitergegeben. Zusätzlich das Limit in der Anthropic Console setzen.",
               min: 1, max: 100_000),
         // Apple
         .init(key: "apple.appIds", env: "AASA_APP_IDS", category: "apple", type: .stringList,
