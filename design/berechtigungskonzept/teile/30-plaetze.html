@@ -8,7 +8,7 @@
 <li><b>Heute:</b> Die Plätze sieht nur das Konto, das sie meldet, also Lino. Vaty sieht eine leere Seite ohne Erklärung.</li>
 <li><b>Vorschlag:</b> Mitglieder von Linos Teams sehen die Plätze. Projekt und Karte stehen nur dort, wo die Person das Projekt lesen darf. Sonst steht „Anderes Projekt“ mit einem Satz, warum.</li>
 <li>Ampel, Kontingent und Codex bleiben bei Lino. Alle anderen sehen eine Zeile: „2 von 5 Plätzen frei · 2 belegt · 1 gesperrt“.</li>
-<li><b>Entschieden:</b> Lino hat das Kapitel am 3.12. 11:45 angenommen (Review 0868A127). P1 bis P3 gelten wie empfohlen; EF38C247 kann gebaut werden.</li>
+<li><b>Entschieden:</b> Lino hat das Kapitel am 3.12. 11:45 angenommen (Review 0868A127). P1 bis P3 gelten wie empfohlen; EF38C247 kann gebaut werden. Nach der Annahme ergänzt und noch zu bestätigen: Der Sperrgrund geht an Mitglieder als festes Wort (3.4 Regel 3).</li>
 </ul>
 </div>
 
@@ -66,7 +66,7 @@
 <ol>
 <li><b>Der Server filtert, nicht die Oberfläche.</b> Was eine Person nicht sehen darf, verlässt den Server nicht. Die PWA bekommt für einen anonymen Platz nur Platzname, Art, Zustand und bei gesperrten Plätzen ein festes Wort für den Grund.</li>
 <li><b>Maßgeblich ist die Projekt-ID des Platzes.</b> Der Server prüft damit bei jeder Abfrage neu, ob die Person das Projekt lesen darf. Wird ihr das Recht entzogen, ist der Platz bei der nächsten Abfrage anonym.</li>
-<li><b>Namen kommen aus Todolino, nicht aus der Meldung.</b> Projektname und Kartentitel nimmt der Server für Mitglieder aus der eigenen Datenbank. Die Anzeigetexte des Brain (Projekt, Karte, Auftrag, Marken) sieht nur Lino. So kann ein veralteter oder zu ausführlicher Brain-Text nichts verraten. <b>Das gilt auch für Sperrgrund und Platzname,</b> denn beide sind freier Text des Brain: Mitglieder bekommen statt des Wortlauts eines von fünf festen Wörtern (Wochenziel, Zeitfenster, Maschine belastet, Platte, Sonstiges); den Wortlaut sieht nur Lino. Den Platznamen gibt der Server nur weiter, wenn er die Form „Art-Nummer“ hat (claude-2), sonst steht „Platz 3“.</li>
+<li><b>Namen kommen aus Todolino, nicht aus der Meldung.</b> Projektname und Kartentitel nimmt der Server für Mitglieder aus der eigenen Datenbank. Die Anzeigetexte des Brain (Projekt, Karte, Auftrag, Marken) sieht nur Lino. So kann ein veralteter oder zu ausführlicher Brain-Text nichts verraten. <b>Das gilt auch für Sperrgrund und Platzname,</b> denn beide sind freier Text des Brain: Mitglieder bekommen statt des Wortlauts eines von fünf festen Wörtern (Wochenziel, Zeitfenster, Maschine belastet, Platte, Sonstiges); den Wortlaut sieht nur Lino. Zuordnung: „Wochenziel“ bleibt, „5-h-Fenster“ wird Zeitfenster, „Maschine belastet“ und „Platte“ bleiben, alles Unbekannte wird Sonstiges. Der Vertrag bekommt dafür ein eigenes Feld mit dem festen Wort. Den Platznamen gibt der Server nur weiter, wenn er die Form „Art-Nummer“ hat (claude-2), sonst steht „Platz 3“.</li>
 <li><b>Platz ohne Projekt-ID ist für Mitglieder immer anonym</b>, auch wenn das Brain einen Projektnamen als Text mitschickt.</li>
 <li><b>Fremde bekommen nichts,</b> auch keine Zahlen. Die Antwort unterscheidet nicht zwischen „es gibt keine Plätze“ und „du darfst sie nicht sehen“.</li>
 <li><b>Nur angenommene Mitglieder zählen.</b> Eine offene Einladung reicht nicht. Wer das Team verlässt, sieht die Plätze sofort nicht mehr.</li>
@@ -126,7 +126,7 @@
 <li><b>Tests,</b> zuerst rot:
 <ol>
 <li>Lino sieht alles wie bisher.</li>
-<li>Mitglied mit Leserecht: Projekt und Karte aus der Datenbank, kein Auftrag, keine Marken, kein Kopf.</li>
+<li>Mitglied mit Leserecht: Projekt und Karte aus der Datenbank, kein Auftrag, keine Marken, kein Kopf; Sperrgrund als festes Wort (jede der fünf Zuordnungen einmal), Platzname geprüft.</li>
 <li>Mitglied ohne Leserecht: Die Antwort enthält weder Projektname, Kartentitel, Auftrag, Marken noch deren IDs, auch nicht im Sperrgrund oder im Platznamen: Ein Platz mit freiem Sperrgrund „Kubus bis 14 Uhr“ und Name „kubus-fix“ kommt als „Sonstiges“ und „Platz 1“ an (Prüfung auf der rohen Antwort).</li>
 <li>Platz ohne Projekt-ID ist für Mitglieder anonym.</li>
 <li>Team abgeschaltet, Einladung offen oder Team verlassen: keine Plätze.</li>

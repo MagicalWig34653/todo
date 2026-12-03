@@ -51,7 +51,7 @@
 <tr><td>Projektliste eines Teams</td><td>Zeigt nur Projekte, die ich sehen darf. Kein Hinweis, dass es mehr gibt.</td><td class="nein">bleibt</td><td>Fremder Inhalt. Satz unter der Liste: „Du siehst hier nur Projekte, die du lesen darfst.“</td><td>T7</td></tr>
 <tr><td>Teamprojekt: Mitglieder haben Lesen</td><td>Standardwert; mehr gibt die Administration.</td><td class="teil">erklären</td><td>Wie jede Projektrolle.</td><td>7.9</td></tr>
 <tr><td>Personen suchen und einladen</td><td>Suche findet nur bekannte Personen; Einladung nur an bestehende Konten.</td><td class="nein">bleibt</td><td>Datenschutz: Die Nutzerliste ist kein Telefonbuch. Der Satz im Suchfeld sagt, wie man jemanden über die Konto-ID einlädt.</td><td>7.3, 7.6</td></tr>
-<tr><td>Projekt an ein Team freigeben, in dem ich nicht bin</td><td>Geht nicht.</td><td class="nein">bleibt</td><td>Sonst könnte jeder fremden Teams Projekte unterschieben.</td><td>7.7</td></tr>
+<tr><td>Projekt an ein Team freigeben, in dem ich nicht bin</td><td>Geht nicht; das Team steht nicht zur Auswahl.</td><td class="nein">bleibt</td><td>Sonst könnte jeder fremden Teams Projekte unterschieben. Satz unter der Auswahl: „Du kannst nur an Teams freigeben, in denen du Mitglied bist.“</td><td>7.7</td></tr>
 <tr><td>„Von mir geteilt“ im Konto</td><td>Bricht nach 40 Projekten ab, ohne Hinweis.</td><td class="ja">öffnen</td><td>Fehler. Wird mit der Seite „Zugriff“ behoben.</td><td>T8</td></tr>
 </table>
 <p class="klein">Nebenbefund ohne Rechtebezug: Ein Team lässt sich nicht umbenennen oder auflösen, eine Administration nicht zurücknehmen (Anhang 7.5, unsicher). Das ist eine fehlende Funktion und bekommt eine eigene kleine Karte.</p>
@@ -133,7 +133,8 @@
 <p>Damit keine Nummer des Anhangs ohne Urteil bleibt: Diese Zeilen fassen die Einträge zusammen, die oben nicht vorkommen. Die meisten sind keine Sperre gegenüber anderen Personen, sondern eigene Konto-Dinge oder technischer Schutz.</p>
 <table>
 <tr><th style="width:23%">Stelle</th><th style="width:25%">Heute</th><th style="width:9%">Urteil</th><th>Vorschlag</th><th style="width:9%">Anhang-Nr.</th></tr>
-<tr><td>Erklärtexte, die im Code liegen, aber nie erscheinen (geerbte Freigabe unbekannt, Verwaltung)</td><td>Text vorhanden, keine Stelle zeigt ihn.</td><td class="teil">erklären</td><td>Anzeigen, mit Karte 2.</td><td>T4, K2</td></tr>
+<tr><td>Erklärtext zur Verwaltung, der im Code liegt, aber nie erscheint</td><td>Text vorhanden, keine Stelle zeigt ihn.</td><td class="teil">erklären</td><td>Anzeigen, mit Karte 2.</td><td>K2</td></tr>
+<tr><td>Geerbte Freigabe, deren Herkunft die Person nicht sehen darf</td><td>Erklärt mit einem Satz, ohne Weg.</td><td class="teil">erklären</td><td>Erledigt sich, sobald „Wer hat Zugriff“ ab Lesen sichtbar ist (G1); bis dahin Knopf „Anfragen“.</td><td>T4</td></tr>
 <tr><td>Abgleich mit dem Repository (Sync-Detail, Repository-Zeile)</td><td>Ohne Bearbeiten nur Ansicht, ohne jeden Text.</td><td class="teil">erklären</td><td>Baustein „Sperre mit Satz“.</td><td>R4</td></tr>
 <tr><td>Projektauswahl einer Verbindung und auf der Zustimmungsseite</td><td>Zeigt nur Projekte, an denen die Person selbst ein Recht hat. Der Leertext („keine eigenen Projekte“) stimmt nicht, wenn nur geteilte fehlen.</td><td class="teil">erklären</td><td>Satz unter der Liste: „Hier stehen nur Projekte, die du selbst sehen darfst.“ Leertext berichtigen.</td><td>V2, O1, O2</td></tr>
 <tr><td>Werkzeuge außerhalb der Rechte einer Verbindung</td><td>Der Agent sieht sie gar nicht oder bekommt „insufficient_scope“. Eine Obergrenze der Rolle je Verbindung und Projekt gibt es nicht.</td><td class="teil">erklären</td><td>Klartext an den Agenten, welches Recht fehlt und dass seine Person es auf der Seite „Zugriff“ ändert. Die Obergrenze je Projekt bleibt offen (ADR 0028) und gehört zu Karte 7.</td><td>5.1, 5.2, 5.7</td></tr>
@@ -154,12 +155,12 @@
 <h4>G2 · Zwei weitere Öffnungen, die mehr zeigen als heute</h4>
 <p>Beide stehen oben mit dem Urteil „öffnen“, sind aber keine Sonderregeln „nur der Eigentümer“ und deshalb eine eigene Frage.</p>
 <ol>
-<li class="empf">Empfohlen: beides. Wer ein Projekt lesen darf, sieht, welche Verbindungen darauf zugreifen (Name und Person, 4.4). Eine Verbindung sieht Host und Pfad eines Deploy-Ziels, wenn ihre Person sie sieht, nie Zugangsdaten (4.5).</li>
+<li class="empf">Empfohlen: beides. Wer ein Projekt lesen darf, sieht, welche Verbindungen darauf zugreifen (Name und Person, Abschnitt 4.4). Eine Verbindung sieht Host, Port, Pfad und Benutzer eines Deploy-Ziels, wenn ihre Person sie sieht, nie Passwort oder Schlüssel (Abschnitt 4.5).</li>
 <li>Nur die Verbindungen sichtbar machen; Host und Pfad bleiben für Agenten verborgen.</li>
 <li>Beides bleibt wie heute.</li>
 </ol>
 </div>
 
 <h2>4.10 Zählung</h2>
-<p>Der Anhang hat 189 Einträge (73 Oberfläche, 116 Server und MCP). Kapitel 4 fasst sie zu 68 Zeilen zusammen, und jede Nummer des Anhangs steht in mindestens einer Zeile: <b>11 öffnen</b>, <b>25 erklären</b> (Satz und Anfrage-Knopf), <b>32 bleiben</b> (mit Grund). Zusammengefasst sind Stellen, die sich nur im Ort unterscheiden, etwa derselbe gesperrte Knopf in Liste, Board und Karte, oder dieselbe Regel in REST und MCP. Nicht Zeile für Zeile im Code geprüft sind Aktivität, Suche und Kalender (9.11) sowie die Apple-App, deren Code in einem anderen Repository liegt (M1 bis M7); beides ist als Prüfschritt in Karte 2 vermerkt.</p>
+<p>Der Anhang hat 189 Einträge (73 Oberfläche, 116 Server und MCP). Kapitel 4 fasst sie zu 69 Zeilen zusammen, und jede Nummer des Anhangs steht in mindestens einer Zeile: <b>11 öffnen</b>, <b>26 erklären</b> (Satz und Anfrage-Knopf), <b>32 bleiben</b> (mit Grund). Zusammengefasst sind Stellen, die sich nur im Ort unterscheiden, etwa derselbe gesperrte Knopf in Liste, Board und Karte, oder dieselbe Regel in REST und MCP. Nicht Zeile für Zeile im Code geprüft sind Aktivität, Suche und Kalender (9.11), Favoriten und Export (1.9, 1.11) sowie die Apple-App, deren Code in einem anderen Repository liegt (M1 bis M7); beides ist als Prüfschritt in Karte 2 vermerkt.</p>
 </section>
