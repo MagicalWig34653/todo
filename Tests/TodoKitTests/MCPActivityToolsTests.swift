@@ -219,6 +219,63 @@ final class MCPActivityToolsTests: XCTestCase {
         }
     }
 
+    /// Bug A0C2F574: the signed link from get_attachment_download must open the file an agent just uploaded.
+    /// Whole agent flow over a real HTTP server: MCP begin → PUT to the returned uploadURL → MCP complete →
+    /// get_attachment_download → GET the returned URL without a session. Covered for build uploads
+    /// (begin_attachment/complete_attachment) and role uploads (begin_task_upload/complete_task_upload).
+    func testUploadedAttachmentOpensThroughSignedDownloadLink() async throws {
+        try await fixture { f, access in
+            let tid = try await makeTask(f).requireID().uuidString
+            let sha = SHA256.hash(data: png).map { String(format: "%02x", $0) }.joined()
+            let server = try f.test.app.testable(method: .running(hostname: "127.0.0.1", port: 0))
+            let issuer = f.test.app.settings.oauthIssuer
+            /// Path and query of an absolute URL the server handed out (it must point at this server's issuer).
+            func local(_ url: String) throws -> String {
+                XCTAssertTrue(url.hasPrefix(issuer + "/"), url)
+                let c = try XCTUnwrap(URLComponents(string: url))
+                return c.percentEncodedPath + (c.percentEncodedQuery.map { "?" + $0 } ?? "")
+            }
+            let flows: [(begin: String, complete: String, extra: [String: Any])] = [
+                ("begin_attachment", "complete_attachment", ["buildID": "b-dl", "platform": "web"]),
+                ("begin_task_upload", "complete_task_upload", ["role": "result"]),
+            ]
+            for flow in flows {
+                let args = ["taskID": tid, "filename": "\(flow.begin).png", "mediaType": "image/png", "size": png.count, "checksum": sha]
+                    .merging(flow.extra) { $1 }
+                let begin = try await call(f, flow.begin, args, access)
+                XCTAssertFalse(begin.isError, "\(flow.begin): \(begin.text)")
+                let aid = try XCTUnwrap(begin.object?["attachmentID"] as? String)
+                let token = try XCTUnwrap(begin.object?["token"] as? String)
+                let uploadPath = try local(try XCTUnwrap(begin.object?["uploadURL"] as? String))
+                try await server.test(.PUT, uploadPath, beforeRequest: { req in
+                    req.headers.bearerAuthorization = .init(token: token)
+                    req.headers.contentType = .png
+                    req.body = ByteBuffer(data: png)
+                }, afterResponse: { res async in XCTAssertEqual(res.status, .noContent, "\(flow.begin) upload") })
+                let done = try await call(f, flow.complete, ["attachmentID": aid], access)
+                XCTAssertFalse(done.isError, "\(flow.complete): \(done.text)")
+                let link = try await call(f, "get_attachment_download", ["id": aid], access)
+                XCTAssertFalse(link.isError, "\(flow.begin) download link: \(link.text)")
+                let downloadPath = try local(try XCTUnwrap(link.object?["url"] as? String))
+                // No session, no bearer: the signature alone opens exactly this file.
+                try await server.test(.GET, downloadPath, afterResponse: { res async in
+                    XCTAssertEqual(res.status, .ok, "\(flow.begin) download")
+                    XCTAssertEqual(Data(res.body.readableBytesView), png, "\(flow.begin) bytes")
+                    XCTAssertEqual(res.headers.first(name: .contentType), "image/png")
+                })
+                // A second API replica on the same database opens the same link (the original cause of the bug).
+                let replica = try await f.test.replica()
+                do {
+                    try await replica.app.test(.GET, downloadPath, afterResponse: { res async in
+                        XCTAssertEqual(res.status, .ok, "\(flow.begin) download on replica")
+                        XCTAssertEqual(Data(res.body.readableBytesView), png, "\(flow.begin) bytes on replica")
+                    })
+                } catch { await replica.shutdown(); throw error }
+                await replica.shutdown()
+            }
+        }
+    }
+
     func testLargePreviewIsOmittedAndDownloadLinkAndChatNote() async throws {
         try await fixture { f, access in
             let t = try await makeTask(f); let tid = try t.requireID()
