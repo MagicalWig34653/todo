@@ -1,5 +1,14 @@
 # Status
 
+## Nachtrag 03.12.2026 (9): Konzept „Chat sichtbarer machen“ (Karte `8085EBED`, Erwartung f-c0b57a81; nur Konzept, nichts gebaut)
+
+- Anlass (Lino 3.12. 19:40): Chat soll präsenter werden; zu prüfen waren ein persönlicher Assistent in der Seitenleiste und ein Reiter „Chat“ je Projekt.
+- Ergebnis: `design/ux-konzept/konzept.md` §10 (Varianten A–D, Empfehlung C „ein Chat-Kern, zwei Einstiege“, Abgrenzung Assistent/Brain/Agenten, Laufzeit Mac oder Online-Dienst mit Rückfall, Kontingent je Konto, Rechte und Datenschutz, gemeinsame Basis mit Telefon T2, Mitteilungen, Apple und Web, Zustände und Wortlaut, fehlende Bausteine) und Schritte 10a–10d in §7 (13–17 Agententage).
+- Bilder: `design/ux-konzept/chat/png/` (14 Ansichten × Handy 390/Computer 1280 × hell/dunkel = 56, dazu Variantentafel hell/dunkel), Quelle `chat/mockups.html`, neu rendern aus `web/` mit `node ../design/ux-konzept/chat/render.mjs` (prüft Kontrast und Überlauf: 0 Befunde; baut auch `chat/kurzfassung.pdf`, 9 Seiten).
+- Prüfung: `node --test design/ux-konzept/check.test.mjs` zuerst rot (Bilder, PDF, §10 fehlten), danach 6/6 grün. Kein Produktcode, keine Verträge, keine Migration, kein Deploy.
+- Offen: Die Todolino-Verbindung war nicht angemeldet. Acht Rückfragen, Review-Text, Fortschritt und Selbstabnahme stehen in `design/ux-konzept/chat/kartentexte.md`, die Anhangsliste in `chat/inventar.md`; das Brain trägt sie an Karte `8085EBED` ein. Bezüge: Karte `A3402FAD` (Claude-API), Berechtigungskonzept `C10D41E1` (neues Kapitel „Chat und Assistent“).
+- Nächstes: Linos Antworten auf die acht Fragen; erst danach Schritt 10a (Reiter „Chat“) als eigene Karte mit Vertrag `contracts/chat.yaml` und ADR „Chat-Kern und Assistent“.
+
 ## Nachtrag 03.12.2026 (8): Telefon T1-4 Runner-Sprach-Worker (Karte `044F3620`, Erwartung f-034eb903; nur Doku hier, Code im Apple-Repo)
 
 - Umsetzung im Apple-Repo (`TodoRunner`, PR magicalwig34653/todo-apple#5 und #6 (CI-Fix: AVSpeech-Timeout-Wettlauf), gemergt; `voice-live.sh` 4/4 grün in Loopback-Sandbox inkl. echter WhisperKit-Transkription): Runner ruft `/v1/runner/voice/jobs/{id}/transcript` vor der Sprachausgabe, spricht die Serverantwort; optionale OpenAI-Stimme mit Monatsdeckel, Sperrbegriff `kubus` und lokalem Rückfall (Lino 03.12.); whisper.cpp-Rückfall; Doku Loopback/API-Key in `docs/RUNNER-SPRACHE.md` (Apple).
