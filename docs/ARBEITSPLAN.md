@@ -1,9 +1,9 @@
 # Arbeitsplan
 
-## Checkpoint 03.12.2026: Seitenleiste, Nachforderung R1 (`24F7DABC`, f-0354720d)
+## Checkpoint 03.12.2026: Seitenleiste, Nachforderung R2 (`24F7DABC`, f-0354720d)
 
-- Stand: getrennte Teilzahlen (rot blockierend, dezent Rest), Review-Symbol, „Für dich“ gefüllt, Reiter-Abzeichen neben dem Symbol, Hinweis nach Ladefehler, geteilte Zeile passt in eine Zeile; Details STATUS 03.12. (11).
-- Nächster Schritt: Abnahme R2 mit den 14 neuen Bildern; Server-Deploy bei Lino.
+- Stand: Fehlerzustand ohne Abblassen (Symbol und „Zahlen nicht aktuell · Neu laden“, Kontrast ≥ 4,5 : 1 im E2E gemessen), Mischsymbol aus Frage und Klemmbrett, Reiter-Abzeichen mit Abstand, Aufgabenzahl beschriftet; Details STATUS 03.12. (12).
+- Nächster Schritt: Abnahme R3 mit 21 Bildern; Server-Deploy bei Lino.
 
 ## Checkpoint 03.12.2026 – UX-Umbau Schritt 7: Zeitleiste, Daten (`7CF265B4`, f-131cbb00)
 

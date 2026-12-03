@@ -46,6 +46,7 @@
 	const project = $derived(node.project);
 	const collapsed = $derived(!!workspace.collapsed[project.id]);
 	const count = $derived(workspace.counts.get(project.id) ?? 0);
+	const openTasks = $derived(count === 1 ? t('sidebar.openTasks.one') : t('sidebar.openTasks', { count }));
 	/** Own questions and reviews; a collapsed parent also shows those of its hidden sub-projects (card 24F7DABC). */
 	const mark = $derived(markOf(workspace.projectAttention, !flat && collapsed && node.children.length > 0 ? selfAndDescendants(all, project.id) : [project.id]));
 	const fav = $derived(!!project.isFavorite);
@@ -171,7 +172,7 @@
 			<!-- Shared rows: the owner name already pushes it right (ml-auto); no extra margin, so name, mark and count fit in one line. -->
 			<AttentionMark class={!mine && depth === 0 ? '' : 'ml-auto'} {mark} testid="project-attention" />
 		</button>
-		{#if count > 0}<span class="text-muted-foreground group-hover:hidden group-focus-within:hidden ml-1.5 pr-1.5 text-xs" data-tabular data-testid="project-count">{count}</span>{/if}
+		{#if count > 0}<span class="text-muted-foreground group-hover:hidden group-focus-within:hidden ml-1.5 pr-1.5 text-xs" data-tabular data-testid="project-count" title={openTasks}><span aria-hidden="true">{count}</span><span class="sr-only">{openTasks}</span></span>{/if}
 		<Popover
 			label={t('projects.menu', { name: project.name })}
 			align="end"

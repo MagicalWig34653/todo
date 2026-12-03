@@ -24,16 +24,82 @@ const task = async (p: Page, projectID: string, title: string) => (await call<{ 
 const sidebar = (p: Page) => p.locator('#main-nav'); // navigation on desktop, dialog in the mobile drawer
 const projectRow = (p: Page, name: string) => sidebar(p).getByRole('button', { name: new RegExp(`^${name}`) });
 
-/** Phone tab "Für dich": the mark sits beside the icon, it covers at most a corner (acceptance round 1). */
+/** Phone tab "Für dich": the mark sits beside the icon with room to spare, and its warning icon is big enough to read (acceptance round 2). */
 async function expectTabIconFree(p: Page) {
-	const overlap = await p.getByTestId('tab-attention').evaluate((m) => {
+	const box = await p.getByTestId('tab-attention').evaluate((m) => {
 		const icon = m.parentElement!.querySelector('svg')!.getBoundingClientRect();
-		const b = m.getBoundingClientRect();
-		const w = Math.max(0, Math.min(icon.right, b.right) - Math.max(icon.left, b.left));
-		const h = Math.max(0, Math.min(icon.bottom, b.bottom) - Math.max(icon.top, b.top));
-		return (w * h) / (icon.width * icon.height);
+		const warn = m.querySelector('[data-icon=blocking]')?.getBoundingClientRect();
+		const btn = m.closest('button')!;
+		const btns = [...btn.parentElement!.querySelectorAll(':scope > button')];
+		const next = btns[btns.indexOf(btn) + 1]?.querySelector('svg')?.getBoundingClientRect();
+		return { gap: m.getBoundingClientRect().left - icon.right, warn: warn ? Math.min(warn.width, warn.height) : null, toNext: next ? next.left - m.getBoundingClientRect().right : null };
 	});
-	expect(overlap).toBeLessThanOrEqual(0.15);
+	expect(box.gap, JSON.stringify(box)).toBeGreaterThanOrEqual(2);
+	if (box.warn !== null) expect(box.warn, JSON.stringify(box)).toBeGreaterThanOrEqual(12);
+	// It does not run into the icon of the next tab.
+	expect(box.toNext, JSON.stringify(box)).not.toBeNull();
+	expect(box.toNext!, JSON.stringify(box)).toBeGreaterThanOrEqual(2);
+}
+
+/**
+ * Every mark with this test id as the browser paints it: opacity along the way up and the contrast of each number against
+ * what is behind it (WCAG, canvas resolves oklch to sRGB). Acceptance round 2: the stale state must not fade the numbers.
+ */
+async function markContrasts(p: Page, testid: string) {
+	return p.getByTestId(testid).evaluateAll((marks) => {
+		const cx = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true })!;
+		const rgba = (c: string) => {
+			cx.clearRect(0, 0, 1, 1);
+			cx.fillStyle = '#000';
+			cx.fillStyle = c;
+			cx.fillRect(0, 0, 1, 1);
+			const d = cx.getImageData(0, 0, 1, 1).data;
+			return [d[0], d[1], d[2], d[3] / 255];
+		};
+		const behind = (el: Element) => {
+			const layers: number[][] = [];
+			for (let e: Element | null = el; e; e = e.parentElement) layers.push(rgba(getComputedStyle(e).backgroundColor));
+			let c = [255, 255, 255];
+			for (const l of layers.reverse()) c = c.map((v, i) => l[i] * l[3] + v * (1 - l[3]));
+			return c;
+		};
+		const lum = (c: number[]) => {
+			const [r, g, b] = c.map((v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+			return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+		};
+		const ratio = (a: number[], b: number[]) => {
+			const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m);
+			return (x + 0.05) / (y + 0.05);
+		};
+		return marks.map((m) => {
+			let opacity = 1;
+			for (let e: Element | null = m; e; e = e.parentElement) opacity *= Number(getComputedStyle(e).opacity);
+			const parts = [...m.querySelectorAll('[data-part]')].map((part) => {
+				const num = part.querySelector('span[aria-hidden]')!;
+				return { part: part.getAttribute('data-part'), ratio: Math.round(ratio(rgba(getComputedStyle(num).color), behind(part)) * 100) / 100 };
+			});
+			const s = m.parentElement!.querySelector('[data-icon=stale]');
+			const stale = s ? { visible: s.getBoundingClientRect().width >= 12, ratio: Math.round(ratio(rgba(getComputedStyle(s).color), behind(s)) * 100) / 100 } : null;
+			return { opacity, parts, stale };
+		});
+	});
+}
+
+/** `stale`: the not-current icon is expected beside the mark ("Für dich" and the phone tab, not each project row). */
+async function expectReadable(p: Page, testid: string, stale: boolean) {
+	const marks = await markContrasts(p, testid);
+	expect(marks.length).toBeGreaterThan(0);
+	// Measured values for the acceptance report (only when taking pictures).
+	if (process.env.E2E_SHOT_DIR) console.log(`contrast ${testid} stale=${stale} ${JSON.stringify(marks)}`);
+	for (const m of marks) {
+		expect(m.opacity, `${testid} ${JSON.stringify(m)}`).toBe(1);
+		for (const part of m.parts) expect(part.ratio, `${testid} ${JSON.stringify(m)}`).toBeGreaterThanOrEqual(4.5);
+		// Not current: its own icon at full colour (graphic, at least 3:1), not a faded mark.
+		if (stale) {
+			expect(m.stale?.visible, `${testid} ${JSON.stringify(m)}`).toBe(true);
+			expect(m.stale!.ratio, `${testid} ${JSON.stringify(m)}`).toBeGreaterThanOrEqual(3);
+		} else expect(m.stale, `${testid} ${JSON.stringify(m)}`).toBeNull();
+	}
 }
 
 /** Shared row: owner name, mark and open-task count in one line, in this order, nothing cut off or overlapping. */
@@ -103,7 +169,9 @@ test('open questions and reviews mark the project and "Für dich", blocking ones
 	// Acceptance round 1: visibly split, without hover (phone): red 1 blocking, quiet 2 (a question and a review).
 	await expect(mark.locator('[data-part=blocking]')).toHaveText('1');
 	await expect(mark.locator('[data-part=open]')).toHaveText('2');
-	await expect(mark.locator('[data-part=open] [data-icon=mixed]')).toHaveCount(1);
+	// A question and a review wait: both icons side by side (acceptance round 2: two speech bubbles read as "Chat").
+	await expect(mark.locator('[data-part=open] [data-icon=question]')).toHaveCount(1);
+	await expect(mark.locator('[data-part=open] [data-icon=review]')).toHaveCount(1);
 	// Not only colour: an icon and the words for screen readers belong to the project's accessible name.
 	await expect(mark.locator('[data-part=blocking] [data-icon=blocking]')).toHaveCount(1);
 	// The count includes the quiet ones; the words say so (Brain review: a red 3 must not read as "3 blocking").
@@ -116,6 +184,12 @@ test('open questions and reviews mark the project and "Für dich", blocking ones
 		return c.left - m.right;
 	});
 	expect(gap).toBeGreaterThanOrEqual(6);
+	// The grey number is the open-task count and says so (acceptance round 2: not confusable with the mark).
+	const count = row.locator('xpath=..').getByTestId('project-count');
+	await expect(count).toHaveAttribute('title', '2 offene Aufgaben');
+	await expect(count.locator('.sr-only')).toHaveText('2 offene Aufgaben');
+	await expectReadable(anna, 'project-attention', false);
+	await expectReadable(anna, 'nav-mark-forYou', false);
 	await expect(sidebar(anna).getByTestId('nav-mark-forYou')).toHaveAttribute('data-blocking', 'true');
 	const quiet = projectRow(anna, 'Website').getByTestId('project-attention');
 	await expect(quiet).toHaveAttribute('data-blocking', 'false');
@@ -139,6 +213,11 @@ test('open questions and reviews mark the project and "Für dich", blocking ones
 	await expect(sidebar(anna).getByTestId('nav-mark-overview')).toHaveCount(0);
 	await expect(projectRow(anna, 'Ruhig').getByTestId('project-attention')).toHaveCount(0);
 	await expect(sidebar(anna).getByText('Bens Werkstatt')).toHaveCount(0);
+	// Phone tab: beside the icon, readable warning icon.
+	await anna.setViewportSize({ width: 390, height: 844 });
+	await expectTabIconFree(anna);
+	await expectReadable(anna, 'tab-attention', false);
+	await anna.setViewportSize({ width: 1280, height: 860 });
 	// Ben's own project shows his blocking question to him.
 	await ben.goto('/for-you');
 	await expect(projectRow(ben, 'Bens Werkstatt').getByTestId('project-attention')).toHaveAttribute('data-blocking', 'true');
@@ -186,7 +265,8 @@ test('answering the blocking question turns the mark quiet at once, deciding the
 	await expect(mark).toHaveAttribute('data-blocking', 'false', { timeout: 4000 });
 	await expect(mark.locator('[data-part=open]')).toHaveText('2');
 	await expect(mark.locator('[data-part=blocking]')).toHaveCount(0);
-	await expect(mark.locator('[data-icon=mixed]')).toHaveCount(1);
+	await expect(mark.locator('[data-icon=question]')).toHaveCount(1);
+	await expect(mark.locator('[data-icon=review]')).toHaveCount(1);
 	await expect(projectRow(anna, 'Gartenhaus')).toHaveAccessibleName(/Fragen und Reviews für dich: 2 offen$/);
 	await expect(sidebar(anna).getByTestId('nav-mark-forYou')).toHaveAttribute('data-blocking', 'false');
 	const dir = process.env.E2E_SHOT_DIR;
@@ -250,8 +330,10 @@ test('a project somebody else shares with me: owner, mark and task count fit in 
 	await anna.setViewportSize({ width: 1280, height: 860 });
 });
 
-// Acceptance round 1, nit 6: when reloading fails the marks are not silently left as they were.
-test('a failed reload shows a quiet hint with "Neu laden" instead of a silently stale mark', async () => {
+// Acceptance round 1, nit 6, and round 2, finding 1: when reloading fails the marks are not silently left as they were, and
+// the state is shown by an icon and words at full colour, not by fading the numbers below 4.5:1.
+test('a failed reload marks the numbers as not current, readable, with "Neu laden" (desktop and phone)', async () => {
+	test.setTimeout(120_000);
 	await anna.goto('/for-you');
 	await expect(projectRow(anna, 'Hof').getByTestId('project-attention')).toBeVisible();
 	await expect(sidebar(anna).getByTestId('attention-stale')).toHaveCount(0);
@@ -259,12 +341,46 @@ test('a failed reload shows a quiet hint with "Neu laden" instead of a silently 
 	// A change elsewhere makes the page reload its numbers, which now fails.
 	await task(ben, yard, 'Tor');
 	const hint = sidebar(anna).getByTestId('attention-stale');
-	await expect(hint).toContainText('Hinweise nicht aktuell', { timeout: 15000 });
+	await expect(hint).toContainText('Zahlen nicht aktuell', { timeout: 15000 });
+	await expect(hint.getByRole('button', { name: 'Neu laden' })).toBeVisible();
 	await expect(projectRow(anna, 'Hof').getByTestId('project-attention')).toHaveAttribute('data-stale', 'true');
+	await expect(projectRow(anna, 'Hof')).toHaveAccessibleName(/\(nicht aktuell\)/);
 	const dir = process.env.E2E_SHOT_DIR;
-	if (dir) await sidebar(anna).screenshot({ path: `${dir}/1280-light-nicht-aktuell.png` });
+	for (const scheme of ['light', 'dark'] as const) {
+		await anna.emulateMedia({ colorScheme: scheme });
+		// The theme follows the system through a class set by script: measure only once it is applied.
+		await expect.poll(() => anna.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(scheme === 'dark');
+		await anna.setViewportSize({ width: 1280, height: 1000 });
+		await expect(hint).toBeVisible();
+		await expectReadable(anna, 'project-attention', false);
+		await expect(projectRow(anna, 'Hof').getByTestId('project-attention')).toHaveAttribute('data-stale', 'true');
+		await expectSharedRowFits(anna, 'Hof');
+		await expectReadable(anna, 'nav-mark-forYou', true);
+		if (dir) {
+			await anna.screenshot({ path: `${dir}/1280-${scheme}-nicht-aktuell.png` });
+			await sidebar(anna).screenshot({ path: `${dir}/1280-${scheme}-seitenleiste-nicht-aktuell.png` });
+		}
+		// Phone: the tab mark carries the same icon, the menu the same words with "Neu laden" (acceptance round 2, nit 5).
+		await anna.setViewportSize({ width: 390, height: 844 });
+		await expect(anna.getByTestId('tab-attention')).toHaveAttribute('data-stale', 'true');
+		await expectReadable(anna, 'tab-attention', true);
+		await expectTabIconFree(anna);
+		expect(await anna.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+		if (dir) await anna.screenshot({ path: `${dir}/390-${scheme}-reiter-nicht-aktuell.png` });
+		await anna.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: 'Menü' }).click();
+		await expect(hint).toBeVisible();
+		await expect(hint.getByRole('button', { name: 'Neu laden' })).toBeVisible();
+		await expectReadable(anna, 'project-attention', false);
+		await projectRow(anna, 'Hof').scrollIntoViewIfNeeded();
+		await expectSharedRowFits(anna, 'Hof');
+		if (dir) await anna.screenshot({ path: `${dir}/390-${scheme}-nicht-aktuell.png` });
+		await anna.keyboard.press('Escape');
+	}
+	await anna.emulateMedia({ colorScheme: null });
+	await anna.setViewportSize({ width: 1280, height: 860 });
 	await anna.unroute('**/v1/command-center**');
 	await hint.getByRole('button', { name: 'Neu laden' }).click();
 	await expect(hint).toHaveCount(0);
 	await expect(projectRow(anna, 'Hof').getByTestId('project-attention')).toHaveAttribute('data-stale', 'false');
+	await expectReadable(anna, 'project-attention', false);
 });

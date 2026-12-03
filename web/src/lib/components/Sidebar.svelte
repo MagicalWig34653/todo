@@ -303,7 +303,7 @@ export type View =
 			{#if workspace.attentionStale}
 				<!-- Acceptance round 1: a failed reload is said quietly instead of leaving old marks without a word. -->
 				<li class="text-muted-foreground flex items-center gap-1.5 px-3 pb-1 pl-10 text-xs" data-testid="attention-stale">
-					<span role="status">{t('sidebar.attention.stale')}</span>
+					<span role="status" title={t('sidebar.attention.staleTitle')}>{t('sidebar.attention.stale')}</span>
 					<button type="button" class="text-ui-accent-ink hover:underline" onclick={() => workspace.reloadAttention()}>{t('sidebar.attention.reload')}</button>
 				</li>
 			{/if}

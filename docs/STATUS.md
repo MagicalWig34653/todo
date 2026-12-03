@@ -1,5 +1,14 @@
 # Status
 
+## Nachtrag 03.12.2026 (12): Seitenleiste, Nachforderung nach Abnahme R2 (Karte `24F7DABC`, Erwartung f-0354720d; nur PWA, kein Deploy)
+
+- Anlass: Abnahme R2 „Needs changes“ (`orchestrator/runtime/abnahmen/f-0354720d-runde2.md`): im Zustand „nicht aktuell“ waren die Abzeichen mit `opacity-50` abgeblasst (Zahlen 2,2 bis 2,9 : 1); dazu Nits (graue Aufgabenzahl unbeschriftet, Reiter-Abzeichen berührt das Symbol, 10-px-Warnsymbol, Mischsymbol liest sich als „Chat“, Wort „Hinweise“ vage, am Handy kein Fehlerhinweis).
+- Neu: kein Abblassen mehr. Nicht aktuell zeigt ein Wolke-durchgestrichen-Symbol in voller Farbe an „Für dich“ (Seitenleiste) und links neben dem Reiter-Symbol am Handy; die Projektzeilen behalten ihre Breite (geteilte Zeile muss passen), ihr zugänglicher Name endet auf „(nicht aktuell)“. Zeile unter „Für dich“: „Zahlen nicht aktuell · Neu laden“ (Tooltip: „Offene Fragen und Reviews konnten nicht nachgeladen werden“), am Handy im Menü. Gemischt: Fragezeichen- und Klemmbrett-Symbol nebeneinander statt zwei Sprechblasen. Reiter-Abzeichen 3 px neben dem Symbol, 18 px hoch, Warnsymbol 12 px. Graue Aufgabenzahl mit Tooltip und Bildschirmleser-Text „N offene Aufgaben“.
+- Kontrast gemessen im Browser (E2E `markContrasts`, Canvas löst oklch auf), nicht aktuell, hell/dunkel: rot 4,77/6,89, dezent 4,95/5,28, „Für dich“ gefüllt 5,17/5,17, Symbol 6,01 bis 7,97; Deckkraft überall 1.
+- Prüfung: zuerst rot gegen den alten Code (`opacity 0.5` am Abzeichen; Mischsymbol und Aufgabenzahl fehlten), danach `sidebar-attention` 6/6 mit 21 Bildern; Vitest 1014/1014; svelte-check 0.
+- review-variants rot auf main (f3d759a0, 9a273c16) kommt nicht von dieser Karte: Reiter „Aktivität“ hieß inzwischen „Verlauf“ (behoben in 95c482cc) und Variantenbilder; die Spec berührt die Seitenleiste nicht.
+- Offen: Abnahme R3; Swift-App laut Lino 1.12. zurückgestellt; Server-Deploy bei Lino.
+
 ## Nachtrag 03.12.2026 (11): Seitenleiste, Nachforderung nach Abnahme R1 (Karte `24F7DABC`, Erwartung f-0354720d; nur PWA, kein Deploy)
 
 - Anlass: Abnahme R1 „Needs changes“ (`orchestrator/runtime/abnahmen/f-0354720d.md`): rote Zahl im gemischten Projekt las sich als „alle blockierend“; kein Beleg für geteilte Projekte; Politur (Review-Symbol, „Für dich“ unterscheidbar, Reiter-Symbol verdeckt, stiller Altstand nach Ladefehler).
