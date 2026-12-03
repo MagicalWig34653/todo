@@ -220,4 +220,4 @@ Karte 1 (`EF38C247`) ist in Arbeit. Solange sie nicht fertig ist, bleibt `3D9559
 
 Die Kartentexte am Board nennen als Quelle diese Datei. Maßgeblich ist der Stand auf `main`, nicht ein einzelner Commit:
 
-> Quelle: Berechtigungskonzept `C10D41E1`, Kapitel 7; `design/berechtigungskonzept/umsetzungskarten.md` auf main (Stand QUELLCOMMIT oder neuer).
+> Quelle: Berechtigungskonzept `C10D41E1`, Kapitel 7; `design/berechtigungskonzept/umsetzungskarten.md` auf main (Stand a282b09a oder neuer).
