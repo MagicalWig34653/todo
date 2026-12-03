@@ -49,7 +49,7 @@
 				{#if card}
 					<button
 						type="button"
-						class="focus-visible:ring-ring/50 max-menu:min-h-10 w-full rounded text-left outline-none hover:underline focus-visible:ring-2"
+						class="text-ui-accent-ink focus-visible:ring-ring/50 max-menu:min-h-10 min-h-6 w-full rounded text-left underline underline-offset-2 outline-none focus-visible:ring-2"
 						aria-label={t('seats.openCard', { title: seat.card })}
 						onclick={() => cardDetail.open(card)}>{seat.card}</button
 					>
