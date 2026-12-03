@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect as playwrightExpect, test } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { textContrast } from './support/contrast';
@@ -7,6 +7,8 @@ import { signedInPage } from './support/session';
 const sftpPort = process.env.E2E_VARIANT_SFTP_PORT;
 const site = process.env.E2E_VARIANT_SITE;
 const screenshots = process.env.E2E_VARIANT_SHOTS;
+// The disposable SFTP server and the local GitHub fixture can be slow on a busy runner.
+const expect = playwrightExpect.configure({ timeout: 30_000 });
 
 test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a failed HTTP check', async ({ browser, request }) => {
 	test.skip(!sftpPort || !site, 'needs scripts/deploy-variant-a-e2e.sh');
@@ -78,15 +80,15 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 	await page.getByRole('tab', { name: 'Deploy' }).click();
 	const loading = view.getByTestId('deploy-compare-loading');
 	try {
-		await expect(loading).toContainText('Schritt 2 von 2', { timeout: 25_000 });
+		await expect(loading).toContainText('Schritt 2 von 2');
 		const progress = loading.getByRole('progressbar');
 		expect.soft(await progress.evaluate((bar: HTMLProgressElement) => bar.position), 'ongoing step 2 must not look complete').toBeLessThan(1);
 		await capture('laden');
 	} finally {
 		pendingCompare.resolve();
 	}
-	await expect(loading).toHaveCount(0, { timeout: 15_000 });
-	await expect(dependency).toHaveAttribute('data-status', 'new', { timeout: 15_000 });
+	await expect(loading).toHaveCount(0);
+	await expect(dependency).toHaveAttribute('data-status', 'new');
 	await expect(dependency).toContainText('Geändert am');
 	const exclusions = view.getByText('1 Datei ausgeschlossen', { exact: true });
 	await exclusions.click();
@@ -160,7 +162,7 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 	await branch.selectOption('broken', { timeout: 10_000 });
 	await expect(branch).toHaveValue('broken');
 	await refresh.click();
-	await expect(view.getByTestId('deploy-sync-source')).toHaveText('Lokal: GitHub alice/site, broken', { timeout: 25_000 });
+	await expect(view.getByTestId('deploy-sync-source')).toHaveText('Lokal: GitHub alice/site, broken');
 	await expect(transfer).toHaveText('1 Änderung mit Test synchronisieren');
 	await transfer.click();
 	await expect(result.getByRole('alert')).toContainText('HTTP 500', { timeout: 75_000 });
@@ -185,7 +187,7 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 	await expect(view.getByRole('button', { name: 'Zurückgenommenen Stand wiederherstellen' })).toBeVisible();
 	await capture('rueckweg');
 	await view.getByRole('button', { name: 'Zurückgenommenen Stand wiederherstellen' }).click();
-	await expect(view.getByTestId('deploy-approval')).toContainText('Zurückgenommenen Stand auf Test wiederherstellen?', { timeout: 30_000 });
+	await expect(view.getByTestId('deploy-approval')).toContainText('Zurückgenommenen Stand auf Test wiederherstellen?');
 	await expect(view.getByTestId('deploy-approval').getByRole('heading')).toBeFocused();
 	const source = view.getByTestId('deploy-approval-source');
 	expect.soft(await source.innerText()).toMatch(/^Stand: [0-9a-f]{7} · Kontaktseite aktualisieren$/);
@@ -198,7 +200,7 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 	await view.getByText('Stand ändern', { exact: true }).click();
 	await branch.selectOption('partial');
 	await refresh.click();
-	await expect(view.getByTestId('deploy-sync-source')).toHaveText('Lokal: GitHub alice/site, partial', { timeout: 30_000 });
+	await expect(view.getByTestId('deploy-sync-source')).toHaveText('Lokal: GitHub alice/site, partial');
 	const css = view.locator('[data-testid="deploy-sync-file"][data-path="style.css"]');
 	await css.getByTestId('deploy-sync-open').click();
 	const diff = view.getByTestId('deploy-diff');
