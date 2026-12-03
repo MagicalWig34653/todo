@@ -13,6 +13,11 @@
 - Entscheidungen in die lange Fassung übernommen (3.12., Commit `636ff45`): Tabelle in `teile/00-kurzfassung.html` mit Spalte „Entschieden“, Blöcke in `teile/30-plaetze.html` (P2), `teile/40-bestandsaufnahme.html` (G2) und `teile/60-faelle.html` (neun Blöcke) tragen „Entschieden 3.12. (wie empfohlen)“, Kapitel 7 sagt, dass keine Karte mehr auf eine Entscheidung wartet. Geprüft: `zaehle.py` unverändert (189 Fundstellen, 69 Zeilen), PDF 88 Seiten, Markierung auf S. 1–2, 42, 66–69. An der Karte: `berechtigungskonzept-636ff45.pdf` (Anhang `C1BBD04A`). **Offen bei Lino:** zwei Löschungen bestätigen, altes PDF `3419f28` (Anfrage `89C2CB1A`) und erste Kurzfassung `87BBED55` (Anfrage `4147BDB2`). Die Kurzfassung `kapitel-lino.pdf` ist bewusst unverändert: Sie ist die angenommene Fassung und zeigt die Fragen so, wie Lino sie beantwortet hat. **Nächster Schritt:** nichts am Konzept; Umsetzungskarten nach Kapitel 7 legt das Brain mit eigenem Auftrag an.
 - Nächster Schritt: `EF38C247` bauen (P1–P3 am 3.12. entschieden; den Bauauftrag vergibt das Brain) (Folge-ADR 0049, `contracts/seats.yaml` additiv, Testliste in Abschnitt 3.7). Alle Entscheidungen sind gefallen; die Reihenfolge der weiteren Karten steht in Kapitel 7 (Karte 2 „Klartext statt Forbidden“, Karte 3 „Sonderregeln öffnen, Papierkorb“ mit G1 und G2).
 
+## Checkpoint 03.12.2026 (9): Konzept „Chat sichtbarer machen“ (`8085EBED`)
+
+- Stand: UX-Konzept §10 mit Mockups und Kurzfassung (PDF) auf `main`, nichts gebaut; Details in STATUS 03.12. (9).
+- Nächster Schritt: Das Brain trägt Fragen, Review und Anhänge aus `design/ux-konzept/chat/kartentexte.md` und `inventar.md` an die Karte; nach Linos Antworten Schritt 10a (Reiter „Chat“) schneiden.
+
 ## Checkpoint 03.12.2026 (7): Brain verwaltet Verbindungen (`5DE65616`)
 
 - Stand: `revoke_connection`, `request_connection` mit Bestätigung `connect_service` und Gerätecode, PWA „Wartet auf deine Bestätigung“ und „Doppelt“; Details in STATUS 03.12. (7). Kein Deploy.

@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Todolino Chat-Mockups</title>
+<style>
+:root{--bg:#fff;--side:#f6f7f9;--card:#fff;--ink:#14161a;--mut:#545b66;--line:#dfe2e7;--soft:#eef1f5;--acc:#1d5fd1;--acc-ink:#174ea8;--acc-soft:#e5eefd;--on-acc:#fff;--bad:#b3261e;--bad-soft:#fdeceb;--ok:#1b6b3a;--ok-soft:#e6f4ea;--warn:#7a4b00;--warn-soft:#fdf3e0;--h:800px}
+:root[data-theme=dunkel]{--bg:#0e1013;--side:#15181d;--card:#171a20;--ink:#eceef2;--mut:#a7aeb9;--line:#2b3038;--soft:#222731;--acc:#7aa7f7;--acc-ink:#9dbefa;--acc-soft:#1b2a47;--on-acc:#0b1424;--bad:#ff9a90;--bad-soft:#3a1c1a;--ok:#7fd39d;--ok-soft:#16301f;--warn:#f0b65a;--warn-soft:#3a2c12}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+.cap{background:#14161a;color:#fff;padding:8px 14px;font-size:13px;line-height:1.35;border-bottom:2px solid #7aa7f7}
+.cap b{display:block}
+#app{display:flex;height:var(--h);overflow:hidden}
+.side{width:224px;flex:none;background:var(--side);border-right:1px solid var(--line);padding:14px 10px;display:flex;flex-direction:column;gap:2px}
+.brand{font-weight:700;padding:0 10px 10px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;padding:4px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);font-weight:600;font-size:13px;text-align:center}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}
+.btn.off{background:var(--soft);color:var(--mut)}
+.side>.btn{margin-bottom:6px}
+.nav{display:flex;align-items:center;gap:10px;min-height:34px;padding:0 10px;border-radius:8px;font-weight:500}
+.nav.on{background:var(--acc-soft);color:var(--acc-ink);font-weight:700}
+.nav.cur{background:var(--soft);font-weight:700}
+.nav i{width:18px;text-align:center;font-style:normal}
+.nav .n{margin-left:auto;font-size:12px;color:var(--mut)}
+.nav.on .n{color:var(--acc-ink)}
+.head{color:var(--mut);font-size:12px;font-weight:700;padding:14px 10px 4px}
+.sub{padding-left:28px}
+.me{margin-top:auto;border-top:1px solid var(--line);padding-top:8px}
+.av{width:26px;height:26px;border-radius:50%;background:var(--acc);color:var(--on-acc);display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex:none}
+.av.b{background:var(--soft);color:var(--ink);border:1px solid var(--line)}
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.top{display:flex;align-items:center;gap:10px;padding:12px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.top h1{font-size:20px;margin-right:4px}
+.top .r{margin-left:auto;display:flex;gap:8px;align-items:center}
+.seg{display:inline-flex;background:var(--soft);border-radius:9px;padding:3px;gap:2px}
+.seg span{padding:4px 10px;border-radius:7px;font-size:13px;font-weight:600;color:var(--mut);white-space:nowrap}
+.seg span.on{background:var(--card);color:var(--ink);box-shadow:0 1px 2px #0003}
+.seg b{display:inline-block;margin-left:5px;padding:0 6px;border-radius:9px;background:var(--acc);color:var(--on-acc);font-size:11px}
+.body{flex:1;min-height:0;display:flex}
+.col{flex:1;min-width:0;padding:14px 18px;display:flex;flex-direction:column;gap:8px}
+.t{font-weight:600}
+.m{color:var(--mut);font-size:12px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.item{display:flex;gap:10px;align-items:flex-start;padding:9px 4px;border-bottom:1px solid var(--line)}
+.box{width:18px;height:18px;border:2px solid var(--mut);border-radius:50%;flex:none;margin-top:1px}
+.grow{flex:1;min-width:0}
+.chip{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:1px 8px;font-size:12px;color:var(--mut);white-space:nowrap}
+.chip.acc{border-color:transparent;background:var(--acc-soft);color:var(--acc-ink);font-weight:700}
+.chip.ok{border-color:transparent;background:var(--ok-soft);color:var(--ok);font-weight:700}
+.sec{font-size:12px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;padding:8px 4px 2px}
+/* chat */
+.assist{width:380px;flex:none;border-left:1px solid var(--line);display:flex;flex-direction:column;background:var(--bg)}
+.ah{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.ah h2{font-size:16px}
+.ah .r{margin-left:auto;display:flex;gap:6px}
+.ah .btn{white-space:nowrap}
+.ah.two{flex-wrap:wrap}.ah.two>div:not(.r){order:3;flex-basis:100%}
+.ctx{padding:8px 14px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
+.msgs{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;padding:14px}
+.msgs.mid{justify-content:center;align-items:stretch;text-align:center;gap:12px;padding:24px}
+.msg{max-width:90%;padding:8px 12px;border-radius:14px;background:var(--soft);align-self:flex-start;display:flex;flex-direction:column;gap:4px}
+.msg.mine{align-self:flex-end;background:var(--acc-soft)}
+.who{font-size:12px;font-weight:700;color:var(--mut)}
+.ref{display:inline-block;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:0 6px;font-weight:600;color:var(--acc-ink)}
+.sugg{align-self:stretch;border:1px solid var(--acc);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;background:var(--card)}
+.note{align-self:stretch;border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.note.warn{background:var(--warn-soft)}.note.warn .t{color:var(--warn)}
+.note.bad{background:var(--bad-soft)}.note.bad .t{color:var(--bad)}
+.note.ok{background:var(--ok-soft)}.note.ok .t{color:var(--ok)}
+.note.info{background:var(--soft)}
+.kind{font-size:12px;font-weight:700;color:var(--acc-ink)}
+.sys{align-self:center;font-size:12px;color:var(--mut);text-align:center}
+.comp{border-top:1px solid var(--line);padding:10px 14px;display:flex;flex-direction:column;gap:5px}
+.inp{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:18px;padding:5px 5px 5px 14px;background:var(--card)}
+.inp span{flex:1;color:var(--mut)}
+.inp.off{background:var(--soft)}
+.progress{height:6px;border-radius:9px;background:var(--line)}
+.progress b{display:block;height:100%;width:45%;border-radius:9px;background:var(--acc)}
+.threads{width:330px;flex:none;border-right:1px solid var(--line);padding:12px;display:flex;flex-direction:column;gap:4px}
+.th{display:flex;gap:10px;align-items:flex-start;padding:9px 8px;border-radius:10px}
+.th.on{background:var(--acc-soft)}
+.th .n{margin-left:auto;flex:none;padding:0 7px;border-radius:9px;background:var(--acc);color:var(--on-acc);font-size:11px;font-weight:700}
+.conv{flex:1;min-width:0;display:flex;flex-direction:column}
+.skel{height:44px;border-radius:10px;background:var(--soft)}
+/* variants */
+.vars{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;padding:18px;width:100%;align-content:start}
+.var{border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;background:var(--card)}
+.var.rec{border:2px solid var(--acc)}
+.mini{height:150px;border:1px solid var(--line);border-radius:8px;display:flex;overflow:hidden;background:var(--bg)}
+.mini div{border-right:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--mut);text-align:center;padding:2px}
+.mini .hl{background:var(--acc-soft);color:var(--acc-ink)}
+.mini .c{flex-direction:column;padding:0;border:0;flex:1}
+.mini .c div{border-right:0;border-bottom:1px solid var(--line);width:100%}
+.pro{color:var(--ok);font-weight:700}.con{color:var(--bad);font-weight:700}
+/* phone */
+.phone{flex:1;min-width:0;display:flex;flex-direction:column}
+.ph{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.ph h1{font-size:17px}
+.ph .r{margin-left:auto;display:flex;gap:6px;align-items:center}
+.ph .btn{min-height:36px}
+.tabs{display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid var(--line);background:var(--side)}
+.tabs span{padding:9px 0 12px;text-align:center;font-size:11px;font-weight:600;color:var(--mut)}
+.tabs span.on{color:var(--acc-ink)}
+.tabs i{display:block;font-style:normal;font-size:17px}
+.pad{padding:10px 12px;display:flex;flex-direction:column;gap:6px;flex:1;min-height:0}
+@media (max-width:600px){:root{--h:844px}.msgs{padding:12px}.comp{padding:10px 12px 14px}.btn{min-height:40px}}
+</style>
+</head>
+<body>
+<div class="cap" id="cap"></div>
+<div id="app"></div>
+<script>
+const q = new URLSearchParams(location.search);
+const view = q.get('view') || 'assistent', theme = q.get('theme') || 'hell';
+const phone = innerWidth < 600;
+document.documentElement.dataset.theme = theme;
+
+const ref = (t) => `<span class="ref"># ${t}</span>`;
+const msg = (who, text, mine) => `<div class="msg${mine ? ' mine' : ''}"><span class="who">${who}</span><span>${text}</span></div>`;
+const comp = (ph, foot, off) => `<div class="comp"><div class="inp${off ? ' off' : ''}"><span>${ph}</span><span class="btn${off ? ' off' : ''}" style="flex:none">Senden</span></div><div class="m">${foot}</div></div>`;
+const FOOT_MAC = 'Läuft über deinen Mac · zählt nicht aufs Kontingent';
+const PH_A = 'Frag etwas … # verknüpft eine Karte';
+
+function side(user, assistOn) {
+	return `<div class="side"><div class="brand">Todolino</div><span class="btn pri">+ Aufgabe</span>
+<a class="nav${assistOn ? ' on' : ''}"><i>✦</i>Assistent</a>
+<a class="nav"><i>★</i>Für dich<span class="n">3</span></a><a class="nav"><i>☑</i>Aufgaben</a><a class="nav"><i>▣</i>Projekte</a><a class="nav"><i>▤</i>Zeitleiste</a><a class="nav"><i>⌕</i>Suche</a>
+<div class="head">${user === 'Vaty' ? 'Mit mir geteilt' : 'Meine Projekte'}</div><a class="nav sub cur">Todolino</a>${user === 'Vaty' ? '' : '<a class="nav sub">Wetter-App</a><a class="nav sub">thermoctl</a>'}
+<a class="nav me"><span class="av">${user[0]}</span>${user}</a></div>`;
+}
+const tabsRow = (on, n) => `<span class="seg">${['Aufgaben', 'Überblick', 'Chat', 'Deploy'].map((x) => `<span class="${x === on ? 'on' : ''}">${x}${x === 'Chat' && n ? `<b>${n} neu</b>` : ''}</span>`).join('')}</span>`;
+const taskList = (extra = '') => `<div class="col"><div class="sec">In Arbeit</div>
+<div class="item"><span class="box"></span><div class="grow"><div class="t">Chat sichtbarer machen</div><div class="m">Konzept · Agent arbeitet · 2 neue Nachrichten</div></div></div>
+<div class="item"><span class="box"></span><div class="grow"><div class="t">Deploy: Vergleich lokal und Server</div><div class="m">Review offen</div></div></div>
+<div class="sec">Bereit</div>${extra}
+<div class="item"><span class="box"></span><div class="grow"><div class="t">Akzentfarbe je Nutzer</div><div class="m">Vaty · fällig Mo., 7.12.</div></div></div>
+<div class="item"><span class="box"></span><div class="grow"><div class="t">Zeitleiste: Beginn als eigenes Datum</div><div class="m">ohne Termin</div></div></div></div>`;
+
+// ---- assistant panel contents -------------------------------------------------
+const Q1 = msg('Du', `Was ist bei ${ref('Chat sichtbarer machen')} noch offen?`, 1);
+const A1 = `<div class="msg"><span class="who">Assistent</span><span>Zwei Punkte sind offen:<br>• Die Mockups fürs Handy fehlen.<br>• Vaty wartet seit gestern auf eine Antwort zu den Farben.</span><span class="m">Quellen: ${ref('Chat sichtbarer machen')} · Projekt-Chat, 2.12.</span></div>`;
+const Q2 = msg('Du', 'Leg eine Karte an: Push für Chat-Nachrichten, fällig Freitag.', 1);
+const ctxRow = (who) => `<div class="ctx"><div class="row"><span class="m">Bezieht sich auf:</span><span class="chip acc">Projekt Todolino ×</span></div><div class="m">Nur ${who} siehst dieses Gespräch.</div></div>`;
+const A = {
+	assistent: { user: 'Lino', cap: ['Assistent · Frage mit Kartenverweis und Vorschlag', 'Einstieg „Assistent“ links in der Seitenleiste, Zeile „Bezieht sich auf“, Vorschlag wartet auf „Karte anlegen“.', 'Geöffnet über den Knopf „Assistent“ oben rechts (siehe Bild Reiter „Chat“). Zeile „Bezieht sich auf“, Vorschlag wartet auf „Karte anlegen“.'],
+		body: `${Q1}${A1}${Q2}<div class="sugg"><span class="kind">Vorschlag · noch nicht angelegt</span><span class="t">Push für Chat-Nachrichten</span><span class="m">Projekt Todolino · Spalte Bereit · fällig Fr., 4.12.</span><div class="row"><span class="btn pri">Karte anlegen</span><span class="btn">Ändern</span><span class="btn">Verwerfen</span></div></div>`, comp: comp(PH_A, FOOT_MAC) },
+	'assistent-erfolg': { user: 'Lino', cap: ['Assistent · Erfolg nach „Karte anlegen“', 'Die Bestätigung nennt die neue Karte, bietet „Karte öffnen“ und „Rückgängig“; die Karte steht links schon in der Liste.', 'Die Bestätigung nennt die neue Karte und bietet „Karte öffnen“ und „Rückgängig“.'],
+		body: `${Q1}${A1}${Q2}<div class="note ok"><span class="t">✓ Karte angelegt</span><span><b>Push für Chat-Nachrichten</b></span><span class="m">Projekt Todolino · Spalte Bereit · fällig Fr., 4.12.</span><div class="row"><span class="btn">Karte öffnen</span><span class="btn">Rückgängig</span></div></div>`, comp: comp(PH_A, FOOT_MAC), extra: `<div class="item"><span class="box"></span><div class="grow"><div class="t">Push für Chat-Nachrichten <span class="chip ok">Neu</span></div><div class="m">Bereit · fällig Fr., 4.12. · gerade vom Assistenten angelegt</div></div></div>` },
+	'assistent-leer': { user: 'Lino', cap: ['Assistent · erster Aufruf (leer)', 'Der leere Zustand erklärt in zwei Sätzen, was der Assistent tut, und bietet drei Fragen zum Antippen.'], mid: 1,
+		body: `<div class="t" style="font-size:17px">Frag deinen Assistenten</div><div class="m" style="font-size:13px">Er kennt deine Projekte und Karten und antwortet nur dir. Er ändert nichts, bevor du es bestätigst.</div><span class="btn">Was braucht mich heute?</span><span class="btn">Fasse das Projekt Todolino zusammen</span><span class="btn">Welche Karten sind überfällig?</span>`, comp: comp(PH_A, FOOT_MAC) },
+	'assistent-laden': { user: 'Lino', cap: ['Assistent · Antwort wird erstellt (Laden)', 'Man sieht, was der Assistent gerade liest, und kann abbrechen.'],
+		body: `${msg('Du', 'Was ist diese Woche im Projekt Todolino passiert?', 1)}<div class="msg" style="align-self:stretch;max-width:none"><span class="who">Assistent</span><span>Liest 14 Karten und den Projekt-Chat …</span><div class="progress"><b></b></div><div class="row"><span class="btn">Abbrechen</span></div></div>`, comp: comp('Warte auf die Antwort …', FOOT_MAC, 1) },
+	'assistent-mac-aus': { user: 'Lino', cap: ['Assistent · Mac nicht erreichbar (Rückfall)', 'Der Hinweis sagt, was sich ändert (Online-Dienst, zählt aufs Kontingent) und bietet das Warten als Alternative.'],
+		body: `<div class="note warn"><span class="t">Dein Mac ist nicht erreichbar.</span><span>Antworten kommen so lange über den Online-Dienst und zählen auf dein Kontingent (62 % frei).</span><div class="row"><span class="btn">Lieber warten, bis der Mac da ist</span></div></div>${msg('Du', 'Welche Karten sind überfällig?', 1)}<div class="msg"><span class="who">Assistent</span><span>Eine Karte ist überfällig: ${ref('Akzentfarbe je Nutzer')} (fällig Mo., 30.11., zuständig Vaty).</span></div>`, comp: comp(PH_A, 'Läuft über den Online-Dienst · 62 % Kontingent frei') },
+	'assistent-kontingent': { user: 'Vaty', cap: ['Assistent · Kontingent aufgebraucht (Vaty)', 'Die Meldung nennt, wann es weitergeht und was weiter funktioniert; das Eingabefeld ist mit Begründung gesperrt.'],
+		body: `${msg('Du', 'Welche Karten sind mir zugewiesen?', 1)}<div class="msg"><span class="who">Assistent</span><span>Dir ist eine Karte zugewiesen: ${ref('Akzentfarbe je Nutzer')}, fällig Mo., 7.12.</span></div><div class="note warn"><span class="t">Dein Kontingent für Dezember ist aufgebraucht.</span><span>Am 1.1. ist es wieder voll. Der Projekt-Chat geht weiter wie gewohnt.</span><div class="row"><span class="btn pri">Mehr Kontingent anfragen</span><span class="btn">Zum Projekt-Chat</span></div></div>`, comp: comp('Ab 1.1. wieder möglich', 'Online-Dienst · 0 % Kontingent frei', 1) },
+	'assistent-fehler': { user: 'Lino', cap: ['Assistent · Antwort nicht angekommen (Fehler)', 'Die Meldung sagt, was passiert ist, dass die Frage gespeichert ist, und bietet „Noch einmal senden“.'],
+		body: `${msg('Du', 'Fasse die offenen Fragen im Projekt zusammen.', 1)}<div class="note bad"><span class="t">Die Antwort ist nicht angekommen.</span><span>Die Verbindung wurde unterbrochen. Deine Frage ist gespeichert.</span><div class="row"><span class="btn pri">Noch einmal senden</span></div></div>`, comp: comp(PH_A, FOOT_MAC) },
+	'assistent-nicht-frei': { user: 'Vaty', cap: ['Assistent · nicht freigeschaltet (Vaty, ohne Recht)', 'Kein toter Knopf: Die Ansicht erklärt, wer freischaltet, bietet die Anfrage an und verweist auf den Projekt-Chat.'], mid: 1,
+		body: `<div class="t" style="font-size:17px">Der Assistent ist für dein Konto noch nicht freigeschaltet.</div><div class="m" style="font-size:13px">Lino kann ihn in der Verwaltung für dich einschalten. Den Projekt-Chat kannst du schon jetzt nutzen.</div><span class="btn pri">Freischaltung anfragen</span><span class="btn">Zum Projekt-Chat</span>`, comp: '' },
+};
+
+function assistant(v) {
+	const a = A[v];
+	const panel = `<div class="ah">${phone ? '<span class="btn">‹ Zurück</span>' : ''}<h2>Assistent</h2><div class="r">${view === 'assistent-nicht-frei' ? '' : '<span class="btn">Neues Gespräch</span>'}${phone ? '' : '<span class="btn">Schließen</span>'}</div></div>${a.mid ? '' : ctxRow('du')}<div class="msgs${a.mid ? ' mid' : ''}">${a.body}</div>${a.comp}`;
+	if (phone) return `<div class="phone">${panel}</div>`;
+	return `${side(a.user, true)}<div class="main"><div class="top"><h1>Todolino</h1>${tabsRow('Aufgaben', 2)}</div><div class="body">${taskList(a.extra)}</div></div><div class="assist">${panel}</div>`;
+}
+
+// ---- project tab "Chat" ------------------------------------------------------
+const thr = (on, title, last, when, n) => `<div class="th${on ? ' on' : ''}"><div class="grow"><div class="t">${title}</div><div class="m">${last}</div><div class="m">${when}</div></div>${n ? `<span class="n">${n} neu</span>` : ''}</div>`;
+const threadList = (sel) => `<div class="row"><span class="seg"><span class="on">Alle</span><span>Nur neue</span></span></div>
+${thr(sel === 'p', 'Projekt-Chat', 'Vaty: Kann ich die neuen Farben schon sehen?', 'Heute, 18:52 · 4 Personen', 0)}
+<div class="sec">Gespräche an Karten</div>
+${thr(sel === 'k', 'Chat sichtbarer machen', sel === 'k' ? 'Du: Ja, aber nur mit Bestätigung.' : 'Claude (Agent): Die Mockups sind fertig.', sel === 'k' ? 'Heute, 19:42' : 'Heute, 19:31', sel === 'k' ? 0 : 2)}
+${thr(0, 'Deploy: Vergleich lokal und Server', 'Lino: Bitte den Knopf umbenennen.', 'Gestern, 16:05', 0)}
+${thr(0, 'Akzentfarbe je Nutzer', 'Vaty: Danke, passt.', 'Mo., 30.11.', 0)}`;
+const PH_P = 'Nachricht an das Projekt … # Karte, @ Person';
+const convProject = (me) => `<div class="ah">${phone ? '<span class="btn">‹ Chat</span>' : ''}<div><h2>Projekt-Chat</h2><div class="m">Alle 4 Personen mit Zugriff auf Todolino lesen mit.</div></div></div>
+<div class="msgs">${msg(me === 'Lino' ? 'Du' : 'Lino', 'Ab heute liegt der Chat hier im Reiter. Fragen zu einer Karte bitte mit # verknüpfen.', me === 'Lino')}
+<div class="sys">Claude (Agent) hat ein Review angefragt: ${ref('Deploy: Vergleich lokal und Server')}</div>
+${msg(me === 'Vaty' ? 'Du' : 'Vaty', `Zu ${ref('Akzentfarbe je Nutzer')}: Kann ich die neuen Farben schon sehen?`, me === 'Vaty')}`;
+const P = {
+	'projekt-chat': { user: 'Lino', n: 2, cap: ['Projekt · Reiter „Chat“ · Projekt-Chat', 'Reiter „Chat“ neben Überblick und Deploy mit Zähler; links alle Gespräche des Projekts (Karten mit neuen Nachrichten markiert), rechts der Projekt-Chat.', 'Reiter „Chat“ mit Zähler; Liste aller Gespräche des Projekts, Karten mit neuen Nachrichten markiert. Oben rechts der Einstieg „Assistent“.'],
+		list: 'p', conv: `${convProject('Lino')}</div>${comp(PH_P, 'Enter sendet · Umschalt+Enter für eine neue Zeile')}` },
+	'projekt-chat-karte': { user: 'Lino', n: 0, cap: ['Projekt · Reiter „Chat“ · bei einer Karte nachhaken (gesendet)', 'Das Gespräch der Karte ist direkt im Reiter beantwortbar; unter der eigenen Nachricht steht, dass sie gesendet ist und wann der Agent sie liest.'],
+		list: 'k', conv: `<div class="ah${phone ? ' two' : ''}">${phone ? '<span class="btn">‹ Chat</span>' : ''}<div><h2>Chat sichtbarer machen</h2><div class="m">Gespräch an der Karte · In Arbeit</div></div><div class="r"><span class="btn">Karte öffnen</span></div></div>
+<div class="msgs">${msg('Claude (Agent)', 'Die Mockups für Handy und Computer sind fertig.')}${msg('Claude (Agent)', 'Soll der Assistent auch Karten anlegen dürfen?')}${msg('Du', 'Ja, aber nur mit Bestätigung. Bitte auch den Fall „Mac aus“ zeigen.', 1)}<div class="m" style="align-self:flex-end;text-align:right">✓ Gesendet 19:42 · Der Agent liest das bei seinem nächsten Schritt.</div></div>${comp('Antwort an diese Karte …', 'Geht an alle Beteiligten der Karte und an den Agenten.')}` },
+	'projekt-chat-leer': { user: 'Lino', n: 0, cap: ['Projekt · Reiter „Chat“ · noch keine Nachrichten (leer)', 'Der leere Zustand sagt, was hier stehen wird, und das Eingabefeld ist sofort benutzbar.'], empty: 1,
+		conv: `<div class="msgs mid"><div class="t" style="font-size:17px">Noch keine Nachrichten in diesem Projekt</div><div class="m" style="font-size:13px">Schreib die erste Nachricht ans Team. Gespräche an Karten erscheinen hier von selbst, sobald dort jemand schreibt.</div></div>${comp(PH_P, 'Alle 4 Personen mit Zugriff auf Todolino lesen mit.')}` },
+	'projekt-chat-nur-lesen': { user: 'Vaty', n: 0, cap: ['Projekt · Reiter „Chat“ · Rolle Lesen (ohne Schreibrecht)', 'Mitlesen geht; der Hinweis erklärt die fehlende Rolle und bietet „Schreibrecht anfragen“ statt eines toten Feldes.'],
+		list: 'p', conv: `${convProject('')}</div><div class="comp"><div class="note info"><span class="t">Du kannst hier mitlesen.</span><span>Zum Schreiben brauchst du die Rolle „Kommentieren“.</span><div class="row"><span class="btn pri">Schreibrecht anfragen</span></div></div></div>` },
+	'projekt-chat-fehler': { user: 'Lino', n: 2, cap: ['Projekt · Reiter „Chat“ · Nachricht nicht gesendet (Fehler)', 'Die eigene Nachricht bleibt stehen, ist als nicht gesendet markiert und lässt sich erneut senden.'],
+		list: 'p', conv: `${convProject('Lino')}${msg('Du', 'Ab morgen kannst du sie im Testsystem sehen.', 1)}<div class="note bad" style="align-self:flex-end;max-width:90%"><span class="t">Nicht gesendet: keine Verbindung.</span><div class="row"><span class="btn pri">Erneut senden</span><span class="btn">Verwerfen</span></div></div></div>${comp(PH_P, 'Offline · Nachrichten werden nicht gesendet.')}` },
+	'projekt-chat-laden': { user: 'Lino', n: 0, cap: ['Projekt · Reiter „Chat“ · Gespräche werden geladen (Laden)', 'Platzhalter in der Form der Liste statt eines leeren Bildschirms.'], loading: 1,
+		conv: `<div class="msgs"><div class="m">Gespräche werden geladen …</div><div class="skel"></div><div class="skel" style="width:70%"></div><div class="skel" style="width:85%"></div></div>` },
+};
+function project(v) {
+	const p = P[v];
+	const sel = phone ? '' : p.list;
+	const list = p.loading ? '<div class="m">Gespräche werden geladen …</div><div class="skel"></div><div class="skel"></div><div class="skel"></div>' : p.empty ? '<div class="row"><span class="seg"><span class="on">Alle</span><span>Nur neue</span></span></div>' + thr(!phone, 'Projekt-Chat', 'Noch keine Nachrichten', '4 Personen', 0) : threadList(sel);
+	if (phone) {
+		// Phone: list first; a conversation opens full screen (shown for the card thread and the states that live in a conversation).
+		const inConv = v !== 'projekt-chat' && !p.loading;
+		const head = `<div class="ph"><h1>Todolino</h1><div class="r"><span class="btn">✦ Assistent</span><span class="btn">+ Neu</span><span class="av">${p.user[0]}</span></div></div>`;
+		const bar = `<div class="tabs"><span><i>★</i>Für dich</span><span><i>☑</i>Aufgaben</span><span class="on"><i>▣</i>Projekte</span><span><i>▤</i>Zeitleiste</span><span><i>⌕</i>Suche</span></div>`;
+		if (inConv) return `<div class="phone">${p.conv}</div>`;
+		return `<div class="phone">${head}<div class="pad"><div class="row">${tabsRow('Chat', p.n)}</div>${list}</div>${bar}</div>`;
+	}
+	return `${side(p.user, false)}<div class="main"><div class="top"><h1>Todolino</h1>${tabsRow('Chat', p.n)}<div class="r"><span class="btn">Teilen</span></div></div><div class="body"><div class="threads">${list}</div><div class="conv">${p.conv}</div></div></div>`;
+}
+
+// ---- variants board ---------------------------------------------------------
+function variants() {
+	const mini = (cells) => `<div class="mini">${cells}</div>`;
+	const v = (rec, title, pic, lines) => `<div class="var${rec ? ' rec' : ''}">${rec ? '<span class="chip acc" style="align-self:flex-start">Empfohlen</span>' : ''}<div class="t" style="font-size:15px">${title}</div>${pic}${lines.map(([k, t]) => `<div><span class="${k ? 'pro' : 'con'}">${k ? '+' : '−'}</span> ${t}</div>`).join('')}</div>`;
+	return `<div class="vars">
+${v(0, 'A · Nur Assistent in der Seitenleiste', mini('<div style="width:18%" class="hl">Assis-<br>tent</div><div style="flex:1">Ansicht</div><div style="width:32%;border:0" class="hl">Gespräch</div>'), [[1, 'überall erreichbar, kennt Projekt und Karte'], [1, 'ein neuer Ort, keine neue Ansicht'], [0, 'Team sieht nichts; Kartenchats bleiben versteckt'], [0, 'ohne Kontingent kein Nutzen (Vaty)']])}
+${v(0, 'B · Nur Reiter „Chat“ im Projekt', mini('<div style="width:18%">Menü</div><div class="c"><div style="height:22%" class="hl">Aufgaben · Überblick · Chat · Deploy</div><div style="flex:1;border:0" class="hl">Projekt-Chat und Kartengespräche</div></div>'), [[1, 'alle Gespräche eines Projekts an einem Ort'], [1, 'keine laufenden Kosten, kein Mac nötig'], [0, 'kein Assistent, keine Fragen über Projekte hinweg'], [0, 'nichts Neues für die Telefonie (T2)']])}
+${v(1, 'C · Beides, ein gemeinsamer Chat-Kern', mini('<div style="width:18%" class="hl">Assis-<br>tent</div><div class="c"><div style="height:22%" class="hl">… · Chat · …</div><div style="flex:1;border:0">Projekt-Chat und Kartengespräche</div></div><div style="width:28%;border:0;border-left:1px solid var(--line)" class="hl">Gespräch</div>'), [[1, 'Team-Chat sofort, Assistent in Stufen dazu'], [1, 'ein Baustein für Web, Apple-App und Sprache'], [1, 'Assistent verweist auf dieselben Gespräche'], [0, 'größter Umfang: in Schritten ausliefern']])}
+${v(0, 'D · „Chat“ als sechster Hauptbereich', mini('<div style="width:18%" class="hl">… Chat</div><div style="width:30%" class="hl">alle Gespräche</div><div style="flex:1;border:0" class="hl">Gespräch</div>'), [[1, 'bekanntes Muster (Messenger)'], [0, 'sechster Bereich, doppelt sich mit „Für dich“'], [0, 'Projektbezug geht verloren'], [0, 'Handy-Tableiste hat keinen Platz mehr']])}
+</div>`;
+}
+
+let cap, html;
+if (view === 'varianten') { document.getElementById('app').style.height = 'auto'; cap = ['Vier Varianten im Vergleich', 'Welche Variante passt? Empfohlen ist C (blau umrandet).']; html = variants(); }
+else if (A[view]) { cap = A[view].cap; html = assistant(view); }
+else { cap = P[view].cap; html = project(view); }
+document.getElementById('cap').innerHTML = `<b>Entwurf (Mockup, noch nicht gebaut) · ${cap[0]} · ${phone ? 'Handy 390 px' : 'Computer 1280 px'} · ${theme}</b>Hier prüfen: ${(phone && cap[2]) || cap[1]}`;
+document.getElementById('app').innerHTML = html;
+</script>
+</body>
+</html>
