@@ -60,6 +60,11 @@
   - B6 Einstellungsliste bei 1280: aktiver Eintrag scrollt ins Bild; die Liste hat unten Polster, weil sie vor dem Scrollen tiefer beginnt als ihre Haftposition (vorher war der letzte Eintrag nie erreichbar).
   - B7 Dateiauswahl der Anhänge mit eigenem Knopf „Datei auswählen“ statt „Choose File“.
   - Prüfung: Vitest 79/1026, `svelte-check` 0, E2E `assistant-chat` 8/8, `assistant-off` 2/2, `attachment-upload` 9/9.
+- **Abnahme f-b9ea9a80 Runde 4 (Needs changes auf `9402ade4`, Nits umgesetzt; B11 Bilder an der Karte hat das Brain erledigt):**
+  - N1 Ein Wort für dieselbe Sache: Verbrauchsanzeige „Selbst beantwortet“ / „Nicht selbst beantwortet“ statt „Beantwortet“ / „Weitergegeben“, Text oben und Server-Hilfe ohne „weitergegeben“ (in Projekten ohne Agenten wird nichts weitergegeben).
+  - N2 Hinweis sagt, wie es weitergeht: „Der Assistent hat das nicht selbst beantwortet. Eine Person oder ein Agent übernimmt, das kann einige Minuten dauern.“ E2E bildet die Eingangsbestätigung des Mac-Wächters nach (echtes OAuth, MCP `add_comment` als „Chat-Wächter“, Text wie `EINGANG` in `tools/chat_waechter.py`); danach ist der Hinweis weg (Bilder `assistant-chat-watcher-*`).
+  - Beobachtung für orchestrator#1: Die Eingangsbestätigung des Wächters sagt selbst „habe es weitergegeben“.
+  - Prüfung: Vitest 79/1040, `svelte-check` 0, E2E `assistant-chat` 8/8, `assistant-off` 2/2.
 - **Offen:**
   - Merge von orchestrator#1 (Brain/Lino) vor dem Einrichten des Schlüssels.
   - B14 Merkmal „Kundenprojekt“ hängt an Linos Entscheidung C10D41E1.

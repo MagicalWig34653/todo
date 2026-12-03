@@ -10,6 +10,7 @@
   - Nachforderung f-b9ea9a80 umgesetzt (`fdea0a92`): Freigabe nach Projektnamen, Hinweis „Weitergegeben …“ in allen Fällen, Texte ohne Technik, Wächter überspringt Server-Antworten (Orchestrator-Branch `t3/chat-waechter-server-antwort`).
   - Abnahme Runde 2 umgesetzt: Hinweis nur in freigegebenen Projekten (B9), Kontrast der Hinweise (B10), Bilder ohne verdeckende Tab-Leiste (B13), Wächter als orchestrator#1 (B12).
   - Abnahme Runde 3 umgesetzt: Hinweise ohne Zusage einer Antwort, Freigabetext mit Folge und „Kundenprojekte nicht anhaken“ (B16), Nits B6, B7, B15, B17; B14 offen (C10D41E1).
+  - Abnahme Runde 4 (Nits): ein Wort „nicht selbst beantwortet“ (N1), Hinweis mit „Eine Person oder ein Agent übernimmt …“ und Bild der Wächter-Bestätigung (N2).
 - **Nächster Schritt:**
   - Erneute Abnahme durch das Brain (f-b9ea9a80), PR #15 nicht mergen bis dahin.
   - Brain merged orchestrator#1 (Bedingung vor dem Schlüssel).
