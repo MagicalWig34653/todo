@@ -30,6 +30,7 @@ struct CreateSeatSnapshots: AsyncMigration {
 
 func configureSeats(_ app: Application) {
     app.migrations.add(CreateSeatSnapshots())
+    app.migrations.add(CreateSeatVisibility())
 }
 
 struct SeatsHeader: Content, Equatable {
@@ -70,14 +71,18 @@ struct SeatsSnapshotDTO: Content, Equatable {
     let seats: [Seat]
 }
 
-/// `snapshot` is always present: null while nothing was reported (contract).
+/// `snapshot` is always present: null while nothing was reported (contract). 1.1.0 adds `visibleTo` (owner) and `shared` (member).
 struct SeatsResponse: Content, Equatable {
     let serverTime: String
     let snapshot: SeatsSnapshotDTO?
-    enum CodingKeys: String, CodingKey { case serverTime, snapshot }
+    var visibleTo: [SeatsTeamVisibility] = []
+    var shared: [SharedSeats] = []
+    enum CodingKeys: String, CodingKey { case serverTime, snapshot, visibleTo, shared }
     func encode(to encoder: any Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(serverTime, forKey: .serverTime)
         if let snapshot { try c.encode(snapshot, forKey: .snapshot) } else { try c.encodeNil(forKey: .snapshot) }
+        try c.encode(visibleTo, forKey: .visibleTo)
+        try c.encode(shared, forKey: .shared)
     }
 }

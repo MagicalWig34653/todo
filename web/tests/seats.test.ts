@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { createApi, type Seat, type SeatsSnapshot } from '../src/lib/api';
+import { createApi, type Seat, type SeatsSnapshot, type SeatsTeamVisibility, type SharedSeat, type SharedSeats } from '../src/lib/api';
 import {
-	STALE_AFTER_MS, ampelInfo, codexText, deadlineInfo, freeForBrainText, groupSeats, groupTitle, isStale, lastReportText, lastSignText, nextResetText,
-	seatCardRef, seatCounts, seatStateInfo, seatsView, sinceText, summaryText
+	STALE_AFTER_MS, ampelInfo, blockCategoryText, codexText, deadlineInfo, freeForBrainText, groupSeats, groupTitle, isStale, lastReportText, lastSignText,
+	nextResetText, otherProjectHint, ownerOnlyText, seatBlockedText, seatCardRef, seatCounts, seatShowsOtherProject, seatStateInfo, seatsLayout, seatsView,
+	sharedIntroText, sharedTitle, sinceText, summaryText, teamLabel, visibleToText
 } from '../src/lib/seats';
 
 const NOW = new Date('2026-12-02T12:00:00Z');
@@ -31,7 +32,11 @@ describe('groupSeats', () => {
 describe('counts and summary', () => {
 	const seats = [seat('a', { state: 'running' }), seat('b', { state: 'running' }), seat('c'), seat('d', { state: 'blocked' })];
 	it('counts seats by state', () => expect(seatCounts(seats)).toEqual({ running: 2, free: 1, blocked: 1 }));
-	it('writes the summary line', () => expect(summaryText(seatCounts(seats))).toBe('2 belegt · 1 frei · 1 gesperrt'));
+	it('writes the summary line with the total of the shown seats', () => {
+		expect(summaryText(seatCounts(seats))).toBe('1 von 4 Plätzen frei · 2 belegt · 1 gesperrt');
+		expect(summaryText({ running: 2, free: 2, blocked: 1 })).toBe('2 von 5 Plätzen frei · 2 belegt · 1 gesperrt');
+	});
+	it('says "Platz" for a single seat', () => expect(summaryText({ running: 0, free: 1, blocked: 0 })).toBe('1 von 1 Platz frei · 0 belegt · 0 gesperrt'));
 	it('counts nothing for no seats', () => expect(seatCounts([])).toEqual({ running: 0, free: 0, blocked: 0 }));
 });
 
@@ -119,7 +124,92 @@ describe('seatsView', () => {
 	});
 });
 
+const shared = (over: Partial<SharedSeats> = {}): SharedSeats => ({
+	ownerID: 'o1', ownerName: 'Lino', teamID: 't1', teamName: 'LAB', updatedAt: ago(60_000), stale: false,
+	counts: { total: 0, free: 0, running: 0, blocked: 0 }, seats: [], ...over
+});
+const sharedSeat = (id: string, over: Partial<SharedSeat> = {}): SharedSeat => ({ id, kind: 'claude', state: 'free', otherProject: false, ...over });
+const team = (teamName: string, memberCount: number, visible: boolean): SeatsTeamVisibility => ({ teamID: teamName, teamName, memberCount, visible, isDefault: true });
+
+describe('block reason', () => {
+	it('names the five fixed words', () => {
+		expect(blockCategoryText('weeklyGoal')).toBe('Wochenziel');
+		expect(blockCategoryText('timeWindow')).toBe('Zeitfenster');
+		expect(blockCategoryText('machineLoad')).toBe('Maschine belastet');
+		expect(blockCategoryText('disk')).toBe('Platte');
+		expect(blockCategoryText('other')).toBe('Sonstiges');
+		expect(blockCategoryText(null)).toBeNull();
+		expect(blockCategoryText(undefined)).toBeNull();
+	});
+	it('shows the fixed word on a shared seat and the reported text on an own seat', () => {
+		expect(seatBlockedText(sharedSeat('claude-4', { state: 'blocked', blockCategory: 'weeklyGoal' }))).toBe('Grund: Wochenziel');
+		expect(seatBlockedText(sharedSeat('claude-4', { state: 'blocked', blockCategory: null }))).toBe('Kein Grund gemeldet.');
+		expect(seatBlockedText(seat('claude-3', { state: 'blocked', blockReason: ' 5-h-Fenster ' }))).toBe('Grund: 5-h-Fenster');
+		expect(seatBlockedText(seat('claude-3', { state: 'blocked' }))).toBe('Kein Grund gemeldet.');
+	});
+});
+
+describe('visible to', () => {
+	it('names the teams that see the seats, with members in singular or plural', () => {
+		expect(teamLabel('LAB', 3)).toBe('Team LAB (3 Mitglieder)');
+		expect(teamLabel('LAB', 1)).toBe('Team LAB (1 Mitglied)');
+		expect(visibleToText([team('LAB', 3, true)])).toBe('Sichtbar für: Team LAB (3 Mitglieder) · Details nur bei Projekten, die sie lesen dürfen.');
+		expect(visibleToText([team('LAB', 3, true), team('Gast', 1, false), team('Kubus', 1, true)])).toBe(
+			'Sichtbar für: Team LAB (3 Mitglieder), Team Kubus (1 Mitglied) · Details nur bei Projekten, die sie lesen dürfen.'
+		);
+	});
+	it('says "niemand" when no team sees them and nothing without teams', () => {
+		expect(visibleToText([team('LAB', 3, false)])).toBe('Sichtbar für: niemand');
+		expect(visibleToText([])).toBeNull();
+		expect(visibleToText(undefined)).toBeNull();
+	});
+});
+
+describe('shared seats', () => {
+	it('says whose seats they are and why the account sees them', () => {
+		expect(sharedTitle(shared())).toBe('Plätze von Lino');
+		expect(sharedIntroText(shared())).toBe('Plätze von Lino · du siehst sie als Mitglied von Team LAB.');
+		expect(ownerOnlyText('Lino')).toBe('Ampel, Kontingent und Codex sieht nur Lino.');
+		expect(otherProjectHint('Lino')).toBe('Du hast keinen Zugriff auf dieses Projekt. Lino kann es für dich freigeben.');
+	});
+	it('marks only a busy seat without a readable project as "Anderes Projekt"', () => {
+		expect(seatShowsOtherProject(sharedSeat('claude-2', { state: 'running', otherProject: true }))).toBe(true);
+		expect(seatShowsOtherProject(sharedSeat('claude-1', { state: 'running', project: 'Kubus Website' }))).toBe(false);
+		expect(seatShowsOtherProject(sharedSeat('claude-4', { state: 'blocked', otherProject: true, blockCategory: 'disk' }))).toBe(false);
+		expect(seatShowsOtherProject(seat('claude-1', { state: 'running' }))).toBe(false);
+	});
+	it('groups shared seats like own ones', () => {
+		expect(groupSeats([sharedSeat('codex-1', { kind: 'codex' }), sharedSeat('claude-1')]).map((g) => g.kind)).toEqual(['claude', 'codex']);
+	});
+});
+
+describe('seatsLayout', () => {
+	it('is empty without own and shared seats, also on an old server without the field', () => {
+		expect(seatsLayout({ snapshot: null })).toEqual({ own: null, primary: null, sections: [], empty: true });
+		expect(seatsLayout({ snapshot: null, shared: [] }).empty).toBe(true);
+	});
+	it('puts the first shared block into the page head when the account has no own snapshot', () => {
+		const a = shared({ ownerName: 'Anna' });
+		const b = shared({ ownerName: 'Lino' });
+		expect(seatsLayout({ snapshot: null, shared: [a, b] })).toEqual({ own: null, primary: a, sections: [b], empty: false });
+	});
+	it('keeps own seats on top and every shared block as its own section', () => {
+		const own = snap();
+		const a = shared();
+		expect(seatsLayout({ snapshot: own, shared: [a] })).toEqual({ own, primary: null, sections: [a], empty: false });
+	});
+});
+
 describe('api.seats', () => {
+	it('switches the visibility for one team with PUT /v1/seats/visibility', async () => {
+		const calls: string[] = [];
+		const api = createApi(async (url, init) => {
+			calls.push(`${init?.method ?? 'GET'} ${url} ${init?.body ?? ''}`);
+			return new Response(JSON.stringify({ visibleTo: [team('LAB', 1, false)] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+		});
+		expect((await api.setSeatsVisibility('t1', false)).visibleTo[0]!.visible).toBe(false);
+		expect(calls).toEqual(['PUT /v1/seats/visibility {"teamID":"t1","visible":false}']);
+	});
 	it('reads GET /v1/seats', async () => {
 		const calls: string[] = [];
 		const api = createApi(async (url, init) => {

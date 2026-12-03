@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Todolino Plätze-Übersicht (Brain meldet Plätze, PWA zeigt sie)
-  version: 1.0.0
+  version: 1.1.0
   description: 'Karte 2E48429F, ADR 0036. Erster Schritt, nur lesend. Der Orchestrator ("Brain") meldet den Zustand seiner Arbeitsplätze als einen
     Schnappschuss je Konto (Upsert, jeder Aufruf überschreibt); die PWA liest ihn. Schreiben: REST PUT /v1/seats (Sitzung/Bearer) oder MCP
     report_seats (Scope tasks:write). Lesen: REST GET /v1/seats und MCP get_seats (Scope tasks:read). Der Schnappschuss gehört dem Konto, das ihn
@@ -10,7 +10,13 @@ info:
     je 5 s und Konto (429 rate_limited, Retry-After 5). Live (ADR 0022): jede Meldung ändert das Live-Token. Ohne Schnappschuss liefert GET
     {"snapshot": null}. "stale": der Schnappschuss ist älter als 15 Minuten (wird vom Server gesetzt, nicht gemeldet).
     Zuweisen per Drag-and-drop und der Sofort-Platz als Zuweisungsziel folgen als eigene, additive Schritte; ein Platz mit kind "instant" wird schon
-    jetzt angezeigt.'
+    jetzt angezeigt.
+    1.1.0 (Karte EF38C247, ADR 0049, additiv): Team-Mitglieder sehen geteilte Plätze in "shared", gefiltert durch den Server. Projekt und
+    Karte nur bei Leserecht (Namen aus der Todolino-Datenbank, nie die Texte des Brain), sonst otherProject true. Sperrgrund nur als festes
+    Wort (blockCategory), Platzname nur in der Form <Art>-<Nummer>, sonst "Platz n"; kein Kopf, kein Auftrag, keine Marken, kein Sofort-Platz.
+    Der Eigentümer sieht in "visibleTo" seine Teams und schaltet sie mit PUT /v1/seats/visibility. Ohne eigene Einstellung sehen Teams, die er
+    verwaltet, die Plätze, die übrigen nicht. Fremde bekommen shared [] (nicht unterscheidbar von "keine Plätze"). MCP get_seats liefert
+    dasselbe; Projekte, die der Verbindung nicht erlaubt sind, erscheinen als otherProject.'
 security:
 - bearerAuth: []
 - sessionCookie: []
@@ -43,6 +49,35 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/SeatsResponse'}
         '401': {description: nicht angemeldet}
+  /v1/seats/visibility:
+    put:
+      operationId: putSeatsVisibility
+      summary: Sichtbarkeit der eigenen Plätze für ein Team schalten
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [teamID, visible]
+              properties:
+                teamID: {type: string, format: uuid}
+                visible: {type: boolean}
+      responses:
+        '200':
+          description: 'gespeichert; Antwort ist die neue Liste'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [visibleTo]
+                properties:
+                  visibleTo:
+                    type: array
+                    items: {$ref: '#/components/schemas/SeatsTeamVisibility'}
+        '400': {description: 'invalid_visibility'}
+        '401': {description: nicht angemeldet}
+        '404': {description: 'Team unbekannt oder das Konto ist dort kein angenommenes Mitglied'}
 components:
   securitySchemes:
     bearerAuth: {type: http, scheme: bearer}
@@ -106,3 +141,58 @@ components:
         snapshot:
           nullable: true
           allOf: [{$ref: '#/components/schemas/SeatsSnapshot'}]
+        visibleTo:
+          type: array
+          description: '1.1.0. Nur mit eigenem Schnappschuss, sonst leer: die Teams des Kontos (angenommen) und ob sie die Plätze sehen.'
+          items: {$ref: '#/components/schemas/SeatsTeamVisibility'}
+        shared:
+          type: array
+          description: '1.1.0. Plätze anderer Konten, die das Konto als Team-Mitglied sieht (nach Name des Eigentümers sortiert).'
+          items: {$ref: '#/components/schemas/SharedSeats'}
+    SeatsTeamVisibility:
+      type: object
+      required: [teamID, teamName, memberCount, visible, isDefault]
+      properties:
+        teamID: {type: string, format: uuid}
+        teamName: {type: string}
+        memberCount: {type: integer, description: 'Angenommene Mitglieder ohne den Eigentümer.'}
+        visible: {type: boolean}
+        isDefault: {type: boolean, description: 'true, solange keine eigene Einstellung gespeichert ist (Regel: verwaltete Teams sehen die Plätze).'}
+    SharedSeats:
+      type: object
+      required: [ownerID, ownerName, teamID, teamName, updatedAt, stale, counts, seats]
+      properties:
+        ownerID: {type: string, format: uuid}
+        ownerName: {type: string}
+        teamID: {type: string, format: uuid, description: 'Das Team, über das das Konto die Plätze sieht (bei mehreren das erste nach Name).'}
+        teamName: {type: string}
+        updatedAt: {type: string, format: date-time}
+        stale: {type: boolean}
+        counts:
+          type: object
+          required: [total, free, running, blocked]
+          properties:
+            total: {type: integer}
+            free: {type: integer}
+            running: {type: integer}
+            blocked: {type: integer}
+        seats:
+          type: array
+          items: {$ref: '#/components/schemas/SharedSeat'}
+    SharedSeat:
+      type: object
+      required: [id, kind, state, otherProject]
+      description: 'Gefilterter Platz. Nie: job, tags, blockReason, Texte des Brain.'
+      properties:
+        id: {type: string, description: '"<Art>-<Nummer>" wie gemeldet, sonst "Platz n".'}
+        kind: {type: string, enum: [claude, codex]}
+        state: {type: string, enum: [running, free, blocked]}
+        blockCategory: {type: string, enum: [weeklyGoal, timeWindow, machineLoad, disk, other], nullable: true, description: 'Nur bei blocked.'}
+        otherProject: {type: boolean, description: 'true: Platz arbeitet (oder ist gemeldet) ohne lesbares Projekt; keine Projekt-, Karten- oder Zeitangaben.'}
+        project: {type: string, nullable: true, description: 'Projektname aus Todolino (nur bei Leserecht).'}
+        projectID: {type: string, format: uuid, nullable: true}
+        card: {type: string, nullable: true, description: 'Kartentitel aus Todolino (nur wenn die Karte zum Projekt gehört).'}
+        taskID: {type: string, format: uuid, nullable: true}
+        since: {type: string, format: date-time, nullable: true}
+        deadline: {type: string, format: date-time, nullable: true}
+        lastSign: {type: string, format: date-time, nullable: true}

@@ -1,8 +1,8 @@
 import Fluent
 import Vapor
 
-/// One business path for REST and MCP. The snapshot belongs to the account that writes it (no project relation, no
-/// sharing). Texts are user data: filtered, single line, truncated; never logged.
+/// One business path for REST and MCP. The snapshot belongs to the account that writes it; team members see a filtered
+/// copy (ADR 0049, SeatsSharing.swift). Texts are user data: filtered, single line, truncated; never logged.
 struct SeatsService: Sendable {
     static let maxSeats = 24
     static let maxTags = 4
@@ -12,6 +12,8 @@ struct SeatsService: Sendable {
 
     let user: User
     let db: any Database
+    /// Over MCP: the projects the connection may reach. Other projects appear as `otherProject` in shared seats.
+    var allowedProjects: Set<UUID>? = nil
 
     @discardableResult
     func report(_ raw: JSONValue) async throws -> SeatsSnapshotDTO {
@@ -42,7 +44,8 @@ struct SeatsService: Sendable {
         let now = ChannelService.now()
         let uid = try user.requireID()
         let row = try await SeatSnapshot.query(on: db).filter(\.$userID == uid).first()
-        return SeatsResponse(serverTime: LiveSessionService.iso(now), snapshot: try row.map { try Self.dto($0, now: now) })
+        return SeatsResponse(serverTime: LiveSessionService.iso(now), snapshot: try row.map { try Self.dto($0, now: now) },
+                             visibleTo: row == nil ? [] : try await visibleTo(), shared: try await shared(now: now))
     }
 
     private static var rateLimited: Abort { Abort(.tooManyRequests, headers: ["Retry-After": "5"], reason: "rate_limited") }
@@ -153,6 +156,15 @@ struct SeatsController: RouteCollection {
     func boot(routes: any RoutesBuilder) throws {
         routes.put("v1", "seats", use: put)
         routes.get("v1", "seats", use: get)
+        routes.put("v1", "seats", "visibility", use: putVisibility)
+    }
+
+    @Sendable func putVisibility(_ req: Request) async throws -> SeatsVisibilityResponse {
+        let user = try await req.requireUser()
+        guard case .object(let o)? = try? req.content.decode(JSONValue.self), Set(o.keys) == ["teamID", "visible"],
+              case .string(let raw)? = o["teamID"], let team = UUID(uuidString: raw), case .bool(let visible)? = o["visible"]
+        else { throw Abort(.badRequest, reason: "invalid_visibility") }
+        return SeatsVisibilityResponse(visibleTo: try await SeatsService(user: user, db: req.db).setVisibility(team: team, visible: visible))
     }
 
     @Sendable func put(_ req: Request) async throws -> SeatsSnapshotDTO {

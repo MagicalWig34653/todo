@@ -1,5 +1,9 @@
 # Arbeitsplan
 
+## Checkpoint 03.12.2026 (10): Plätze für Team-Mitglieder (`EF38C247`)
+
+- Stand: gebaut (ADR 0049, `seats.yaml` 1.1.0, Server-Filter, PWA, Tests); Details in STATUS 03.12. (10). Kein Deploy.
+- Nächster Schritt: Bildsichtung/Review durch Lino (Bild aus Vatys Sicht); danach zweite Stufe „Zugriff anfragen“ (Baustein aus Konzept Kapitel 5) und Karten 2/3 des Berechtigungskonzepts.
 ## Checkpoint 03.12.2026: Seitenleiste, Nachforderung R1 (`24F7DABC`, f-0354720d)
 
 - Stand: getrennte Teilzahlen (rot blockierend, dezent Rest), Review-Symbol, „Für dich“ gefüllt, Reiter-Abzeichen neben dem Symbol, Hinweis nach Ladefehler, geteilte Zeile passt in eine Zeile; Details STATUS 03.12. (11).

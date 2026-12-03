@@ -1,0 +1,51 @@
+<script lang="ts">
+	import type { SharedSeats } from '#lib/api.js';
+	import { t } from '#lib/i18n/index.js';
+	import { groupSeats, isStale, lastReportText, ownerOnlyText, seatCounts, sharedIntroText, sharedTitle, summaryText } from '#lib/seats.js';
+	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+	import SeatGroups from './SeatGroups.svelte';
+
+	/**
+	 * Seats a team member shares (ADR 0049): count line instead of the quota header, the seat tiles, the stale note.
+	 * `primary`: the page head already names owner and team and shows the last report, so the section has no heading of its own.
+	 */
+	let { block, ref, primary = false }: { block: SharedSeats; ref: Date; primary?: boolean } = $props();
+
+	const groups = $derived(groupSeats(block.seats));
+	const summary = $derived(summaryText(seatCounts(block.seats)));
+	const stale = $derived(isStale(block, ref));
+	const headingID = $derived(`seats-shared-${block.ownerID}`);
+</script>
+
+<section
+	class={['flex flex-col gap-4', !primary && 'border-t pt-6']}
+	aria-labelledby={primary ? undefined : headingID}
+	aria-label={primary ? sharedTitle(block) : undefined}
+	data-testid="seats-shared"
+	data-owner={block.ownerName}
+>
+	{#if !primary}
+		<div class="flex flex-col gap-1">
+			<div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+				<h3 id={headingID} class="text-lg font-semibold [overflow-wrap:anywhere]" data-testid="seats-shared-title">{sharedTitle(block)}</h3>
+				<span class="text-muted-foreground text-[13px]" data-testid="seats-shared-last-report">{lastReportText(block.updatedAt, ref)}</span>
+			</div>
+			<p class="text-muted-foreground text-sm [overflow-wrap:anywhere]" data-testid="seats-shared-intro">{sharedIntroText(block)}</p>
+		</div>
+	{/if}
+	{#if stale}
+		<div class="bg-warning-soft text-warning border-warning/40 flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-sm" role="status" data-testid="seats-stale">
+			<TriangleAlert class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+			<p><span class="font-semibold">{lastReportText(block.updatedAt, ref)}</span> {t('seats.staleNote')}</p>
+		</div>
+	{/if}
+	<p class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5" data-testid="seats-shared-counts">
+		<span class="text-base font-semibold" data-testid="seats-summary">{summary}</span>
+		<span class="text-muted-foreground text-xs" data-testid="seats-owner-only">{ownerOnlyText(block.ownerName)}</span>
+	</p>
+	{#if groups.length === 0}
+		<p class="text-muted-foreground text-sm" data-testid="seats-none">{t('seats.noSeats')}</p>
+	{:else}
+		<SeatGroups {groups} {ref} level={primary ? 3 : 4} idPrefix="seats-shared-{block.ownerID}" owner={block.ownerName} />
+	{/if}
+</section>
