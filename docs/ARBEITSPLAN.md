@@ -3,6 +3,7 @@
 ## Checkpoint 03.12.2026: Konzept Berechtigungen und Sichtbarkeit (`C10D41E1`, f-6f70df6f)
 
 - Stand: Konzept als PDF mit Bildern unter `design/berechtigungskonzept/` (siehe STATUS 03.12.). Nichts umgebaut. Teil-Review Plätze `0868A127` auf `EF38C247` angenommen, Gesamt-Review auf `C10D41E1`.
+- Gesamt-Review `433071C2` auf `C10D41E1` gestellt (3.12., Commit `732bf33`, PDF 53 Seiten an der Karte, Abnahme-Agent „ja“). Lino entscheidet elf Punkte (G1, G2, O1, O2, D1, S1, S2, M1, M2, K1, A1) und bestätigt die Präzisierung zu P2 (Sperrgrund als festes Wort; für den Bau als Kommentar auf `EF38C247`). Karte 3 braucht G1 und G2 und ist wegen des neuen Papierkorbs Größe L.
 - Nächster Schritt: `EF38C247` bauen (P1–P3 am 3.12. entschieden; den Bauauftrag vergibt das Brain) (Folge-ADR 0049, `contracts/seats.yaml` additiv, Testliste in Abschnitt 3.7). Ohne Entscheidung startbar: „Klartext statt Forbidden“ und „Kleine Sonderregeln öffnen“ (Kapitel 7, Karte 2; Karte 3 braucht G1).
 
 ## Checkpoint 03.12.2026: Deploy-Sperren und chtimes (`E3A96243`, f-6b118920)
