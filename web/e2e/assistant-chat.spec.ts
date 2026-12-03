@@ -44,7 +44,19 @@ async function shot(name: string, width: number, scheme: 'light' | 'dark', focus
 	if (focus) await page.getByTestId('card-dialog').getByText(focus).last().scrollIntoViewIfNeeded();
 	await page.waitForTimeout(400);
 	// Whole page: a viewport as tall as the page, so the fixed tab bar sits below the content instead of over it (B13).
-	if (!top) await page.setViewportSize({ width, height: Math.max(900, await page.evaluate(() => document.documentElement.scrollHeight)) });
+	// The settings list scrolls on its own: make room for all of it, too (f-b9ea9a80 B6).
+	if (!top)
+		await page.setViewportSize({
+			width,
+			height: Math.max(
+				900,
+				await page.evaluate(() => {
+					const nav = document.querySelector('[data-testid="settings-nav"]');
+					const list = nav && nav.clientHeight > 0 ? nav.getBoundingClientRect().top + window.scrollY + nav.scrollHeight + 32 : 0;
+					return Math.ceil(Math.max(document.documentElement.scrollHeight, list));
+				})
+			)
+		});
 	await page.waitForTimeout(400);
 	await page.screenshot({ path: `${SHOTS}/${name}-${width}-${scheme}.png` });
 }
@@ -133,7 +145,10 @@ test('without released project nothing goes to the API and nothing is promised',
 });
 
 test('admin releases the project by name and sets a 1 $ limit', async () => {
+	await page.setViewportSize({ width: 1280, height: 900 });
 	await page.goto('/settings/admin-claude-api');
+	// The active entry is in view in the left list, not hidden below its edge (f-b9ea9a80 B6).
+	await expect.soft(page.getByTestId('settings-nav').locator('[aria-current="page"]')).toBeInViewport({ ratio: 1 });
 	const row = page.getByTestId('assistant-project').filter({ hasText: 'Assistent E2E' });
 	await expect(row).toContainText('gehört Lina Admin');
 	// No IDs anywhere on the page (f-b9ea9a80 B1).
@@ -175,6 +190,8 @@ test('people talk in a project without release: no server answer, no note (f-b9e
 	const dialog = page.getByTestId('card-dialog');
 	await expect(dialog.getByText('Passt so, ich übernehme den Rest.')).toBeVisible();
 	await expect(dialog.getByTestId('comment-assistant-state')).toHaveCount(0);
+	// The file picker speaks German, not the browser's "Choose File" (f-b9ea9a80 B7).
+	await expect.soft(dialog.getByTestId('attachment-choose')).toHaveText('Datei auswählen');
 	await shots('assistant-chat-people', 'Passt so, ich übernehme den Rest.');
 	// The customer project stays unreleased while another project is released: no answer, no note (B9, B17: own name).
 	await send('Ist das Angebot schon raus?', customerTaskID);
