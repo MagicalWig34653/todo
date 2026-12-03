@@ -2,8 +2,11 @@
  {
   "device": "desktop",
   "task": "1 Karte anlegen (im offenen Projekt)",
-  "failedAfter": [],
-  "error": "TimeoutError: locator.waitFor: Timeout 6000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByTestId('quick-add-open') to be visible\u001b[22m\n"
+  "clicks": 2,
+  "steps": [
+   "„Aufgabe erstellen“",
+   "Titel tippen, „Anlegen“"
+  ]
  },
  {
   "device": "desktop",
@@ -16,27 +19,29 @@
  {
   "device": "desktop",
   "task": "2b Frage beantworten (über Überblick)",
-  "failedAfter": [
+  "clicks": 3,
+  "steps": [
    "Seitenleiste „Überblick“",
-   "Reiter „Offene Fragen“"
-  ],
-  "error": "TimeoutError: locator.waitFor: Timeout 6000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('tabpanel').getByRole('button', { name: 'Ja', exact: true }).first() to be visible\u001b[22m\n"
+   "Abschnitt „Offene Fragen“",
+   "Option „Ja“"
+  ]
  },
  {
   "device": "desktop",
   "task": "3 Review entscheiden (über Überblick)",
-  "failedAfter": [
+  "clicks": 3,
+  "steps": [
    "Seitenleiste „Überblick“",
-   "Reiter „Reviews“"
-  ],
-  "error": "TimeoutError: locator.waitFor: Timeout 6000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByTestId('review-accept').first() to be visible\u001b[22m\n"
+   "Abschnitt „Reviews“",
+   "„Freigeben“"
+  ]
  },
  {
   "device": "desktop",
   "task": "4 Projekt wechseln",
   "clicks": 1,
   "steps": [
-   "Projekt „Wetterstation“ bzw. „Rezeptbuch“"
+   "Projekt „Wetterstation“ bzw. „Rezeptbuch“ (nach 1 Bildschirm(en) Scrollen)"
   ]
  },
  {
@@ -135,17 +140,17 @@
     ]
    },
    {
-    "kind": "question",
+    "kind": "review",
     "y": 785,
     "buttons": [
      "Weitergeben",
-     "Ja",
-     "Nein"
+     "Annehmen",
+     "Änderungen anfordern"
     ]
    },
    {
     "kind": "review",
-    "y": 1027,
+    "y": 1019,
     "buttons": [
      "Weitergeben",
      "Annehmen",
@@ -154,7 +159,7 @@
    },
    {
     "kind": "review",
-    "y": 1261,
+    "y": 1233,
     "buttons": [
      "Weitergeben",
      "Annehmen",
@@ -163,25 +168,7 @@
    },
    {
     "kind": "review",
-    "y": 1475,
-    "buttons": [
-     "Weitergeben",
-     "Annehmen",
-     "Änderungen anfordern"
-    ]
-   },
-   {
-    "kind": "review",
-    "y": 1667,
-    "buttons": [
-     "Weitergeben",
-     "Annehmen",
-     "Änderungen anfordern"
-    ]
-   },
-   {
-    "kind": "review",
-    "y": 1881,
+    "y": 1425,
     "buttons": [
      "Weitergeben",
      "Annehmen",
@@ -190,7 +177,7 @@
    },
    {
     "kind": "overdue",
-    "y": 2073,
+    "y": 1639,
     "buttons": [
      "Erledigt"
     ]
@@ -200,10 +187,11 @@
  {
   "device": "handy",
   "task": "1 Karte anlegen (im offenen Projekt)",
-  "failedAfter": [
-   "Plus-Knopf"
-  ],
-  "error": "TimeoutError: locator.waitFor: Timeout 6000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('dialog').getByRole('button', { name: 'Aufgabe hinzufügen' }) to be visible\u001b[22m\n"
+  "clicks": 2,
+  "steps": [
+   "Plus-Knopf",
+   "Titel tippen, „Anlegen“"
+  ]
  },
  {
   "device": "handy",
@@ -216,22 +204,24 @@
  {
   "device": "handy",
   "task": "2b Frage beantworten (über Überblick)",
-  "failedAfter": [
+  "clicks": 4,
+  "steps": [
    "Tableiste „Menü“",
    "Seitenleiste „Überblick“",
-   "Reiter „Offene Fragen“"
-  ],
-  "error": "TimeoutError: locator.waitFor: Timeout 6000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('tabpanel').getByRole('button', { name: 'Ja', exact: true }).first() to be visible\u001b[22m\n"
+   "Abschnitt „Offene Fragen“",
+   "Option „Ja“"
+  ]
  },
  {
   "device": "handy",
   "task": "3 Review entscheiden (über Überblick)",
-  "failedAfter": [
+  "clicks": 4,
+  "steps": [
    "Tableiste „Menü“",
    "Seitenleiste „Überblick“",
-   "Reiter „Reviews“"
-  ],
-  "error": "TimeoutError: locator.waitFor: Timeout 6000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByTestId('review-accept').first() to be visible\u001b[22m\n"
+   "Abschnitt „Reviews“",
+   "„Freigeben“"
+  ]
  },
  {
   "device": "handy",
@@ -275,7 +265,7 @@
   "clicks": 2,
   "steps": [
    "Titel der Zeile (öffnet die Karte)",
-   "„Datum festlegen“ (Seitenspalte), Fälligkeit eintragen – speichert sofort (nach 1 Bildschirm(en) Scrollen)"
+   "„Datum festlegen“ (Seitenspalte), Fälligkeit eintragen – speichert sofort"
   ]
  },
  {
@@ -302,7 +292,7 @@
   "clicks": 2,
   "steps": [
    "Titel der Zeile (öffnet die Karte)",
-   "Reiter „Verlauf“"
+   "Reiter „Verlauf“ (nach 1 Bildschirm(en) Scrollen)"
   ]
  },
  {
@@ -320,26 +310,17 @@
   "task": "Für dich: Karten",
   "cards": [
    {
-    "kind": "question",
+    "kind": "review",
     "y": 286,
     "buttons": [
      "Weitergeben",
-     "Ja",
-     "Nein"
-    ]
-   },
-   {
-    "kind": "question",
-    "y": 550,
-    "buttons": [
-     "Weitergeben",
-     "Ja",
-     "Nein"
+     "Annehmen",
+     "Änderungen anfordern"
     ]
    },
    {
     "kind": "review",
-    "y": 792,
+    "y": 572,
     "buttons": [
      "Weitergeben",
      "Annehmen",
@@ -348,34 +329,7 @@
    },
    {
     "kind": "review",
-    "y": 1078,
-    "buttons": [
-     "Weitergeben",
-     "Annehmen",
-     "Änderungen anfordern"
-    ]
-   },
-   {
-    "kind": "review",
-    "y": 1312,
-    "buttons": [
-     "Weitergeben",
-     "Annehmen",
-     "Änderungen anfordern"
-    ]
-   },
-   {
-    "kind": "review",
-    "y": 1504,
-    "buttons": [
-     "Weitergeben",
-     "Annehmen",
-     "Änderungen anfordern"
-    ]
-   },
-   {
-    "kind": "review",
-    "y": 1718,
+    "y": 806,
     "buttons": [
      "Weitergeben",
      "Annehmen",
@@ -384,7 +338,7 @@
    },
    {
     "kind": "overdue",
-    "y": 1930,
+    "y": 998,
     "buttons": [
      "Erledigt"
     ]
