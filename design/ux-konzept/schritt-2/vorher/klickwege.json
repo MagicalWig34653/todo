@@ -1,0 +1,392 @@
+[
+ {
+  "device": "desktop",
+  "task": "1 Karte anlegen (im offenen Projekt)",
+  "failedAfter": [],
+  "error": "TimeoutError: locator.waitFor: Timeout 6000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByTestId('quick-add-open') to be visible\u001b[22m\n"
+ },
+ {
+  "device": "desktop",
+  "task": "2 Frage beantworten (Start, Option)",
+  "clicks": 1,
+  "steps": [
+   "Option „Ja“ auf „Für dich“"
+  ]
+ },
+ {
+  "device": "desktop",
+  "task": "2b Frage beantworten (über Überblick)",
+  "failedAfter": [
+   "Seitenleiste „Überblick“",
+   "Reiter „Offene Fragen“"
+  ],
+  "error": "TimeoutError: locator.waitFor: Timeout 6000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('tabpanel').getByRole('button', { name: 'Ja', exact: true }).first() to be visible\u001b[22m\n"
+ },
+ {
+  "device": "desktop",
+  "task": "3 Review entscheiden (über Überblick)",
+  "failedAfter": [
+   "Seitenleiste „Überblick“",
+   "Reiter „Reviews“"
+  ],
+  "error": "TimeoutError: locator.waitFor: Timeout 6000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByTestId('review-accept').first() to be visible\u001b[22m\n"
+ },
+ {
+  "device": "desktop",
+  "task": "4 Projekt wechseln",
+  "clicks": 1,
+  "steps": [
+   "Projekt „Wetterstation“ bzw. „Rezeptbuch“"
+  ]
+ },
+ {
+  "device": "desktop",
+  "task": "5 Einstellung: Brain-Vollmacht",
+  "clicks": 3,
+  "steps": [
+   "Konto-Menü",
+   "„Einstellungen“",
+   "Eintrag „Brain-Vollmacht“ (nach 1 Bildschirm(en) Scrollen)"
+  ]
+ },
+ {
+  "device": "desktop",
+  "task": "5b Einstellung: Projektgruppen eines Projekts",
+  "clicks": 2,
+  "steps": [
+   "Projektmenü „…“",
+   "„Projektgruppen“"
+  ]
+ },
+ {
+  "device": "desktop",
+  "task": "K1 Karte mit allen Feldern öffnen",
+  "clicks": 1,
+  "steps": [
+   "„groß öffnen“"
+  ]
+ },
+ {
+  "device": "desktop",
+  "task": "K2 Fälligkeit setzen",
+  "clicks": 2,
+  "steps": [
+   "„Details“",
+   "Fälligkeit eintragen, „Planung speichern“ (nach 1 Bildschirm(en) Scrollen)"
+  ]
+ },
+ {
+  "device": "desktop",
+  "task": "K3 Status „In Arbeit“ setzen",
+  "clicks": 1,
+  "steps": [
+   "Status-Auswahl „In Arbeit“"
+  ]
+ },
+ {
+  "device": "desktop",
+  "task": "K4 Titel ändern",
+  "clicks": 2,
+  "steps": [
+   "„Bearbeiten“",
+   "Titel tippen, „Speichern“ (nach 1 Bildschirm(en) Scrollen)"
+  ]
+ },
+ {
+  "device": "desktop",
+  "task": "K5 Fortschritt (Bericht) einer Karte lesen",
+  "clicks": 2,
+  "steps": [
+   "„groß öffnen“",
+   "Reiter „Bericht“"
+  ]
+ },
+ {
+  "device": "desktop",
+  "task": "K6 Karte aus der Liste löschen",
+  "clicks": 3,
+  "steps": [
+   "„Bearbeiten“",
+   "„Löschen“",
+   "„Löschen“ bestätigen"
+  ]
+ },
+ {
+  "device": "desktop",
+  "task": "Für dich: Karten",
+  "cards": [
+   {
+    "kind": "question",
+    "y": 279,
+    "buttons": [
+     "Weitergeben",
+     "Ja",
+     "Nein"
+    ]
+   },
+   {
+    "kind": "question",
+    "y": 521,
+    "buttons": [
+     "Weitergeben",
+     "Ja",
+     "Nein"
+    ]
+   },
+   {
+    "kind": "question",
+    "y": 785,
+    "buttons": [
+     "Weitergeben",
+     "Ja",
+     "Nein"
+    ]
+   },
+   {
+    "kind": "review",
+    "y": 1027,
+    "buttons": [
+     "Weitergeben",
+     "Annehmen",
+     "Änderungen anfordern"
+    ]
+   },
+   {
+    "kind": "review",
+    "y": 1261,
+    "buttons": [
+     "Weitergeben",
+     "Annehmen",
+     "Änderungen anfordern"
+    ]
+   },
+   {
+    "kind": "review",
+    "y": 1475,
+    "buttons": [
+     "Weitergeben",
+     "Annehmen",
+     "Änderungen anfordern"
+    ]
+   },
+   {
+    "kind": "review",
+    "y": 1667,
+    "buttons": [
+     "Weitergeben",
+     "Annehmen",
+     "Änderungen anfordern"
+    ]
+   },
+   {
+    "kind": "review",
+    "y": 1881,
+    "buttons": [
+     "Weitergeben",
+     "Annehmen",
+     "Änderungen anfordern"
+    ]
+   },
+   {
+    "kind": "overdue",
+    "y": 2073,
+    "buttons": [
+     "Erledigt"
+    ]
+   }
+  ]
+ },
+ {
+  "device": "handy",
+  "task": "1 Karte anlegen (im offenen Projekt)",
+  "failedAfter": [
+   "Plus-Knopf"
+  ],
+  "error": "TimeoutError: locator.waitFor: Timeout 6000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('dialog').getByRole('button', { name: 'Aufgabe hinzufügen' }) to be visible\u001b[22m\n"
+ },
+ {
+  "device": "handy",
+  "task": "2 Frage beantworten (Start, Option)",
+  "clicks": 1,
+  "steps": [
+   "Option „Ja“ auf „Für dich“"
+  ]
+ },
+ {
+  "device": "handy",
+  "task": "2b Frage beantworten (über Überblick)",
+  "failedAfter": [
+   "Tableiste „Menü“",
+   "Seitenleiste „Überblick“",
+   "Reiter „Offene Fragen“"
+  ],
+  "error": "TimeoutError: locator.waitFor: Timeout 6000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('tabpanel').getByRole('button', { name: 'Ja', exact: true }).first() to be visible\u001b[22m\n"
+ },
+ {
+  "device": "handy",
+  "task": "3 Review entscheiden (über Überblick)",
+  "failedAfter": [
+   "Tableiste „Menü“",
+   "Seitenleiste „Überblick“",
+   "Reiter „Reviews“"
+  ],
+  "error": "TimeoutError: locator.waitFor: Timeout 6000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByTestId('review-accept').first() to be visible\u001b[22m\n"
+ },
+ {
+  "device": "handy",
+  "task": "4 Projekt wechseln",
+  "clicks": 2,
+  "steps": [
+   "Tableiste „Menü“",
+   "Projekt „Wetterstation“ bzw. „Rezeptbuch“"
+  ]
+ },
+ {
+  "device": "handy",
+  "task": "5 Einstellung: Brain-Vollmacht",
+  "clicks": 3,
+  "steps": [
+   "Konto-Menü",
+   "„Einstellungen“",
+   "Eintrag „Brain-Vollmacht“ (nach 1 Bildschirm(en) Scrollen)"
+  ]
+ },
+ {
+  "device": "handy",
+  "task": "5b Einstellung: Projektgruppen eines Projekts",
+  "clicks": 2,
+  "steps": [
+   "Projektmenü „…“",
+   "„Projektgruppen“"
+  ]
+ },
+ {
+  "device": "handy",
+  "task": "K1 Karte mit allen Feldern öffnen",
+  "clicks": 1,
+  "steps": [
+   "„groß öffnen“"
+  ]
+ },
+ {
+  "device": "handy",
+  "task": "K2 Fälligkeit setzen",
+  "clicks": 2,
+  "steps": [
+   "„Details“",
+   "Fälligkeit eintragen, „Planung speichern“ (nach 1 Bildschirm(en) Scrollen)"
+  ]
+ },
+ {
+  "device": "handy",
+  "task": "K3 Status „In Arbeit“ setzen",
+  "clicks": 1,
+  "steps": [
+   "Status-Auswahl „In Arbeit“"
+  ]
+ },
+ {
+  "device": "handy",
+  "task": "K4 Titel ändern",
+  "clicks": 2,
+  "steps": [
+   "„Bearbeiten“",
+   "Titel tippen, „Speichern“ (nach 1 Bildschirm(en) Scrollen)"
+  ]
+ },
+ {
+  "device": "handy",
+  "task": "K5 Fortschritt (Bericht) einer Karte lesen",
+  "clicks": 2,
+  "steps": [
+   "„groß öffnen“",
+   "Reiter „Bericht“"
+  ]
+ },
+ {
+  "device": "handy",
+  "task": "K6 Karte aus der Liste löschen",
+  "clicks": 3,
+  "steps": [
+   "„Bearbeiten“",
+   "„Löschen“",
+   "„Löschen“ bestätigen"
+  ]
+ },
+ {
+  "device": "handy",
+  "task": "Für dich: Karten",
+  "cards": [
+   {
+    "kind": "question",
+    "y": 286,
+    "buttons": [
+     "Weitergeben",
+     "Ja",
+     "Nein"
+    ]
+   },
+   {
+    "kind": "question",
+    "y": 550,
+    "buttons": [
+     "Weitergeben",
+     "Ja",
+     "Nein"
+    ]
+   },
+   {
+    "kind": "review",
+    "y": 792,
+    "buttons": [
+     "Weitergeben",
+     "Annehmen",
+     "Änderungen anfordern"
+    ]
+   },
+   {
+    "kind": "review",
+    "y": 1078,
+    "buttons": [
+     "Weitergeben",
+     "Annehmen",
+     "Änderungen anfordern"
+    ]
+   },
+   {
+    "kind": "review",
+    "y": 1312,
+    "buttons": [
+     "Weitergeben",
+     "Annehmen",
+     "Änderungen anfordern"
+    ]
+   },
+   {
+    "kind": "review",
+    "y": 1504,
+    "buttons": [
+     "Weitergeben",
+     "Annehmen",
+     "Änderungen anfordern"
+    ]
+   },
+   {
+    "kind": "review",
+    "y": 1718,
+    "buttons": [
+     "Weitergeben",
+     "Annehmen",
+     "Änderungen anfordern"
+    ]
+   },
+   {
+    "kind": "overdue",
+    "y": 1930,
+    "buttons": [
+     "Erledigt"
+    ]
+   }
+  ]
+ }
+]

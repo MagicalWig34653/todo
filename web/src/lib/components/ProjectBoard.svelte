@@ -22,6 +22,7 @@
 	import { createQuickTask } from '#lib/quickAddCreate.js';
 	import Popover from './app/Popover.svelte';
 	import IdChip from './IdChip.svelte';
+	import TaskMenu from './TaskMenu.svelte';
 	import AssigneeChip from './AssigneeChip.svelte';
 	import ViaMark from './ViaMark.svelte';
 	import CalendarDays from '@lucide/svelte/icons/calendar-days';
@@ -352,14 +353,15 @@
 				</div>
 			</div>
 		</div>
-		<Popover
-			label={t('board.cardMenu', { title: task.title })}
-			align="end"
-			class="hit-area text-muted-foreground hover:bg-muted absolute top-1.5 right-1.5 inline-flex size-6 items-center justify-center rounded-md opacity-0 group-hover/card:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 [@media(hover:none)]:opacity-100"
+		<TaskMenu
+			{task}
+			{canEdit}
+			{needEdit}
+			onopen={() => onopen(task, visible(lane))}
+			onstatus={real ? undefined : (s) => setStatus(task, s)}
+			class="hit-area text-muted-foreground hover:bg-muted absolute top-1.5 right-1.5 inline-flex size-6 items-center justify-center rounded-md opacity-0 group-hover/card:opacity-100 group-focus-within/card:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 [@media(hover:none)]:opacity-100"
 		>
-			{#snippet trigger()}<Ellipsis class="size-4" aria-hidden="true" />{/snippet}
-			{#snippet children(close)}
-				<MenuItem onclick={() => { close(); onopen(task, visible(lane)); }}>{t('board.openTask')}</MenuItem>
+			{#snippet extra(close)}
 				{#if real}
 					<MenuItem disabled={!canEdit} title={needEdit} onclick={() => { close(); moveByMenu(task, lane, -1); }}>{t('board.moveUp')}</MenuItem>
 					<MenuItem disabled={!canEdit} title={needEdit} onclick={() => { close(); moveByMenu(task, lane, 1); }}>{t('board.moveDown')}</MenuItem>
@@ -372,16 +374,9 @@
 							<MenuItem onclick={() => { close(); moveToNoColumn(task); }}>{t('board.noColumn')}</MenuItem>
 						{/if}
 					</div>
-				{:else}
-					<p class="text-muted-foreground px-2.5 pt-2 pb-1 text-xs font-semibold" id="status-{task.id}">{t('board.setStatus')}</p>
-					<div role="group" aria-labelledby="status-{task.id}">
-						{#each STATUSES as s (s)}
-							<MenuItem active={task.status === s} onclick={() => { close(); setStatus(task, s); }}>{t(`status.${s}` as MessageKey)}</MenuItem>
-						{/each}
-					</div>
 				{/if}
 			{/snippet}
-		</Popover>
+		</TaskMenu>
 		<p class="text-muted-foreground h-4 min-w-0 truncate text-xs" data-tabular><Timestamp value={task.createdAt} label="time.created" /></p>
 	</article>
 {/snippet}

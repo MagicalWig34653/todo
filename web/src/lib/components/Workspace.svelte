@@ -42,7 +42,6 @@
 	const initialRoute = parseRoute(location.pathname, location.search);
 	let view = $state<View | 'notfound'>(initialRoute.view);
 	let routeSub = $state<ProjectSub | undefined>(initialRoute.sub);
-	let routeTask = $state<string | undefined>(initialRoute.taskID);
 	let routeArea = $state<string | undefined>(initialRoute.area);
 	let projectVisit = $state(0);
 	let selectedID = $state<string | null>(initialRoute.view === 'project' ? (initialRoute.projectID ?? null) : null);
@@ -69,7 +68,6 @@
 		view = r.view;
 		selectedID = r.view === 'project' ? (r.projectID ?? null) : selectedID;
 		routeSub = r.sub;
-		routeTask = r.taskID;
 		routeArea = r.area;
 		cardDetail.apply(r.card, r.cardInvalid, r.cardTab);
 		if (r.view === 'search') {
@@ -82,7 +80,6 @@
 		view: view === 'notfound' ? 'forYou' : view,
 		projectID: view === 'project' ? (selectedID ?? undefined) : undefined,
 		sub: view === 'project' ? routeSub : undefined,
-		taskID: routeTask,
 		card: cardDetail.ref ?? undefined,
 		cardTab: cardDetail.ref ? cardDetail.tab : undefined,
 		area: view === 'account' || view === 'help' ? routeArea : undefined,
@@ -97,10 +94,9 @@
 		if (push) history.pushState(null, '', path);
 		else history.replaceState(null, '', path);
 	}
-	/** Called by the project page when its tab, layout or open task changes. */
-	function projectRoute(sub: ProjectSub | undefined, taskID: string | undefined) {
+	/** Called by the project page when its tab or layout changes. */
+	function projectRoute(sub: ProjectSub | undefined) {
 		routeSub = sub;
-		routeTask = taskID;
 		syncUrl(false);
 	}
 	$effect(() => {
@@ -117,7 +113,7 @@
 			// A tab route can change within the same project. Card-only history keeps the current page mounted.
 			if (
 				route.view === 'project' && view === 'project' && route.projectID === selectedID &&
-				(route.sub !== routeSub || route.taskID !== routeTask)
+				route.sub !== routeSub
 			) projectVisit++;
 			applyRoute(route);
 		};
@@ -151,7 +147,6 @@
 		if (v !== 'search') searchInitial = {};
 		view = v;
 		routeSub = undefined;
-		routeTask = undefined;
 		routeArea = undefined;
 		drawerOpen = false;
 		syncUrl(true);
@@ -161,15 +156,6 @@
 		selectedID = id;
 		view = 'project';
 		routeSub = undefined;
-		routeTask = undefined;
-		drawerOpen = false;
-		syncUrl(true);
-	}
-	function openTask(projectID: string, taskID: string) {
-		selectedID = projectID;
-		view = 'project';
-		routeSub = undefined;
-		routeTask = taskID;
 		drawerOpen = false;
 		syncUrl(true);
 	}
@@ -177,13 +163,11 @@
 		searchInitial = initial;
 		searchKey++;
 		view = 'search';
-		routeTask = undefined;
 		syncUrl(true);
 	}
 	function openAccountArea(area?: string) {
 		view = 'account';
 		routeSub = undefined;
-		routeTask = undefined;
 		routeArea = area;
 		drawerOpen = false;
 		syncUrl(true);
@@ -195,7 +179,6 @@
 	function openHelp(page?: string) {
 		view = 'help';
 		routeSub = undefined;
-		routeTask = undefined;
 		routeArea = page;
 		drawerOpen = false;
 		syncUrl(true);
@@ -282,7 +265,8 @@
 	>
 		<span class="relative">
 			<Ic class="size-5" aria-hidden="true" />
-			{#if mark}<AttentionMark class="absolute -top-2 left-3 h-4 min-w-4 px-1 text-[10px]" {mark} testid="tab-attention" all />{/if}
+			<!-- Beside the icon, not on it (acceptance round 1). -->
+			{#if mark}<AttentionMark class="absolute -top-1.5 left-[calc(100%-3px)]" {mark} testid="tab-attention" all small />{/if}
 		</span>
 		<span>{label}</span>
 	</button>
@@ -361,7 +345,7 @@
 			{#if view === 'project'}
 				{#if selected}
 					{#key `${selected.id}:${projectVisit}`}
-						<ProjectPage project={selected} {trail} onselect={openProject} onshare={share} sub={routeSub} taskID={routeTask} onroute={projectRoute} />
+						<ProjectPage project={selected} {trail} onselect={openProject} onshare={share} sub={routeSub} onroute={projectRoute} />
 					{/key}
 				{:else if selectedID && !workspace.projectsLoaded && !workspace.projectsFailed}
 					<div class="skeleton-wait mx-auto flex max-w-3xl flex-col gap-3" data-testid="project-loading" role="status" aria-busy="true" aria-label={t('common.loading')}>
@@ -407,7 +391,7 @@
 					{:else if view === 'costs'}
 						{#await import('./CostsView.svelte')}{@render viewSkeleton()}{:then m}<m.default />{/await}
 					{:else if view === 'inbox'}
-						<InboxView onopen={openProject} />
+						<InboxView />
 					{:else if view === 'search'}
 						{#key searchKey}
 							{#await import('./SearchView.svelte')}{@render viewSkeleton()}{:then m}<m.default projects={workspace.projects} onopen={openProject} initial={searchInitial} />{/await}
@@ -436,7 +420,7 @@
 		class="bg-background/95 fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t pb-[env(safe-area-inset-bottom)] backdrop-blur menu:hidden"
 		aria-label={t('nav.main')}
 	>
-		{@render tabButton(t('nav.forYou'), Sparkles, view === 'forYou', () => go('forYou'), undefined, undefined, { count: workspace.attentionCount, blocking: workspace.blockingCount })}
+		{@render tabButton(t('nav.forYou'), Sparkles, view === 'forYou', () => go('forYou'), undefined, undefined, { count: workspace.attentionCount, blocking: workspace.blockingCount, reviews: 0 })}
 		{@render tabButton(t('nav.today'), CalendarCheck, view === 'today', () => go('today'))}
 		{@render tabButton(t('nav.upcoming'), CalendarClock, view === 'upcoming', () => go('upcoming'))}
 		{@render tabButton(t('nav.search'), Search, view === 'search', () => go('search'))}
@@ -456,7 +440,7 @@
 <QuickAdd currentProjectID={view === 'project' ? selectedID : null} {view} />
 
 <ReviewUndoToast />
-<CardDetailDialog onopentask={openTask} onopenproject={openProject} currentProjectID={view === 'project' ? selectedID : null} />
+<CardDetailDialog onopenproject={openProject} currentProjectID={view === 'project' ? selectedID : null} />
 
 <Dialog bind:open={shortcutsOpen} title={t('help.keys.overlay')} testid="shortcuts-overlay">
 	<ShortcutList />

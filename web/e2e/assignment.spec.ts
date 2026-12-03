@@ -36,7 +36,7 @@ const boardCard = (p: Page, title: string) => p.getByTestId('board-card').filter
 const forMe = (p: Page) => p.getByTestId('for-me');
 const forMeCard = (p: Page, title: string) => forMe(p).getByTestId('for-me-card').filter({ hasText: title });
 const needsCard = (p: Page, title: string) => p.getByTestId('needs-card').filter({ hasText: title });
-const navCount = (p: Page) => p.getByRole('navigation', { name: 'Seitenleiste' }).getByTestId('nav-count-forYou');
+const navCount = (p: Page) => p.getByRole('navigation', { name: 'Seitenleiste' }).getByTestId('nav-mark-forYou');
 const createTask = async (title: string) => (await call<{ id: string }>(anna, 'post', '/v1/tasks', { projectID, title })).id;
 
 async function account(browser: Browser, name: string, token: string): Promise<{ page: Page; id: string }> {
@@ -252,9 +252,9 @@ test('the navigation counter follows what concerns the account', async () => {
 	expect(summary.concerningReviews).toBe(0);
 	await ben.goto('/for-you');
 	await expect(ben.getByTestId('for-you-all')).toBeVisible();
-	await expect(ben.getByRole('navigation', { name: 'Seitenleiste' }).getByTestId('nav-count-forYou')).toHaveCount(0);
+	await expect(ben.getByRole('navigation', { name: 'Seitenleiste' }).getByTestId('nav-mark-forYou')).toHaveCount(0);
 	await anna.goto('/for-you');
-	await expect(anna.getByRole('navigation', { name: 'Seitenleiste' }).getByTestId('nav-count-forYou')).toHaveText('2');
+	await expect(anna.getByRole('navigation', { name: 'Seitenleiste' }).getByTestId('nav-mark-forYou')).toHaveAttribute('data-count', '2');
 });
 
 test('notification settings: one switch "Zuweisungen" that is stored', async () => {
@@ -283,10 +283,10 @@ test('the shortcut "Jetzt" counts like the navigation: only what concerns the ac
 	await call(anna, 'put', `/v1/questions/${question.id}/assignee`, { assigneeID: benID });
 	// Three things wait in the project: two reviews Anna decides and one question for Ben.
 	await anna.goto('/for-you');
-	await expect(navCount(anna)).toHaveText('2');
+	await expect(navCount(anna)).toHaveAttribute('data-count', '2');
 	await expect(anna.getByTestId('now-entry-waiting')).toHaveText('· 2 warten auf dich');
 	await ben.goto('/for-you');
-	await expect(navCount(ben)).toHaveText('1');
+	await expect(navCount(ben)).toHaveAttribute('data-count', '1');
 	await expect(ben.getByTestId('now-entry-waiting')).toHaveText('· 1 wartet auf dich');
 	// The page "Jetzt" itself keeps showing everything.
 	await anna.goto('/now');

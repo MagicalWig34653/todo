@@ -89,6 +89,9 @@ final class TaskPlanning: Model, @unchecked Sendable {
     @ID(custom: "id", generatedBy: .user) var id: UUID?
     @OptionalField(key: "due_at") var dueAt: Date?
     @OptionalField(key: "planned_at") var plannedAt: Date?
+    /// UX step 7: calendar start date `YYYY-MM-DD` for multi-day bars (floating, no time zone; see `CalendarDay`).
+    /// Independent of `plannedAt`, which stays the timed start for the calendar and the automatic start.
+    @OptionalField(key: "start_on") var startOn: String?
     @OptionalField(key: "planned_minutes") var plannedMinutes: Int?
     @Field(key: "planned_all_day") var plannedAllDay: Bool
     /// ADR 0033: the owner allowed the guard to hand this card to a runner at `plannedAt` (one time).

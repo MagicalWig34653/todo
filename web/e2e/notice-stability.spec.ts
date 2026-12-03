@@ -21,14 +21,13 @@ test('setup: project with two tasks, list view, detail of the first task open', 
 	await page.getByTestId('display-menu').click();
 	await page.getByRole('dialog', { name: 'Anzeige' }).getByRole('button', { name: 'Liste' }).click();
 	await page.keyboard.press('Escape');
-	const task = page.getByTestId('task-item').filter({ hasText: 'Aufgabe Eins' });
-	await task.getByRole('button', { name: 'Details' }).click();
-	await expect(task.getByTestId('task-detail')).toBeVisible();
+	// UX step 2: the card opens in the card window (no inline details any more).
+	await page.getByTestId('task-item').filter({ hasText: 'Aufgabe Eins' }).getByTestId('task-title').click();
+	await expect(page.getByTestId('card-dialog').getByTestId('side-labels')).toBeVisible();
 });
 
 test('a reload of the task list does not rerun the loaders of the open detail', async () => {
-	const task = page.getByTestId('task-item').filter({ hasText: 'Aufgabe Eins' });
-	await expect(task.getByTestId('task-detail')).toBeVisible();
+	await expect(page.getByTestId('card-dialog').getByTestId('side-labels')).toBeVisible();
 	await page.waitForTimeout(1500);
 	// Only the effect loaders (`attempt(load)`) ask for the label catalogue; the quiet live refresh asks for the task's own labels.
 	let catalogue = 0;
@@ -39,6 +38,9 @@ test('a reload of the task list does not rerun the loaders of the open detail', 
 	const fresh = (await (await page.request.get(`/v1/tasks?projectID=${ids.project}`)).json()) as { id: string; version: number }[];
 	const b = fresh.find((t) => t.id === ids.b)!;
 	expect((await page.request.patch(`/v1/tasks/${ids.b}`, { ...json, data: { version: b.version, title: 'Aufgabe Zwei neu' } })).ok()).toBeTruthy();
+	// The list behind the open card window catches up after the window closes (lists defer while a dialog is open).
+	await page.waitForTimeout(6000);
+	await page.keyboard.press('Escape');
 	await expect(page.getByTestId('task-item').filter({ hasText: 'Aufgabe Zwei neu' })).toBeVisible({ timeout: 20_000 });
 	await page.waitForTimeout(1500);
 	expect(catalogue, 'label catalogue requested again by a loader of the open detail').toBe(0);

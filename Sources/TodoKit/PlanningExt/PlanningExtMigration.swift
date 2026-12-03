@@ -63,3 +63,14 @@ struct CreateAutoStartAccount: AsyncMigration {
     }
     func revert(on db: any Database) async throws { try await db.schema(AutoStartAccount.schema).delete() }
 }
+
+/// UX step 7: optional calendar start date for the timeline. Text `YYYY-MM-DD` (sorts like the date, no time zone
+/// conversion by the driver). Additive and nullable; existing rows have no start date.
+struct AddStartOnToTaskPlanning: AsyncMigration {
+    func prepare(on db: any Database) async throws {
+        try await db.schema(TaskPlanning.schema).field("start_on", .string).update()
+    }
+    func revert(on db: any Database) async throws {
+        try await db.schema(TaskPlanning.schema).deleteField("start_on").update()
+    }
+}

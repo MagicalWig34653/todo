@@ -3,7 +3,7 @@
 Karte `607DB96E` (Zeitleiste: `8F6C48E2`). Reines Konzept auf Stand `d429788`, nichts umgebaut. Grundlage:
 [Ist-Aufnahme](ist-aufnahme.md). Bilder: [Übersichtstafel](tafel.png), [Wireframes](wireframes/index.html)
 (PNGs in `wireframes/png/`, neu rendern aus `web/`: `node ../design/ux-konzept/wireframes/render.mjs`).
-Nachtrag 3.12.2026: §10 „Chat sichtbarer machen“ (Karte `8085EBED`), Mockups in `chat/png/`, Kurzfassung für Lino: [chat/kurzfassung.pdf](chat/kurzfassung.pdf).
+Nachtrag 3.12.2026: §10 „Chat sichtbarer machen“ (Karte `8085EBED`), Mockups in `chat/png/`, Kurzfassung für Lino: [chat/kurzfassung-r4.pdf](chat/kurzfassung-r4.pdf).
 
 ## 0. Empfehlung
 
@@ -36,7 +36,7 @@ Karte        ?card=…       Übersicht | Verlauf | Technik*          (* nur wen
 
 ## 3. Navigation
 
-**Desktop (≥ Menü-Breakpoint):** Seitenleiste von oben: „+ Aufgabe“ (Taste `Q`), 5 Bereiche (nur „Für dich“ mit Zähler), Favoriten,
+**Desktop (≥ Menü-Breakpoint):** Seitenleiste von oben: „+ Aufgabe“ (Taste `Q`), 5 Bereiche (nur „Für dich“ mit Zähler; seit §10.10 tragen zusätzlich Projekte mit neuen Chat-Nachrichten „n neu“ im Projektbaum und am Handy der Reiter „Projekte“ die Summe), Favoriten,
 Projektbaum (eigene, geteilte, je Team eine Überschrift), unten Name → Einstellungen. Kein zweiter Kopfbereich mit Glocke, Hilfe und
 Konto-Menü. Die Leiste bleibt einklappbar. Inhaltskopf: Titel, Ansichtsumschalter, höchstens zwei Knöpfe.
 
@@ -205,10 +205,10 @@ E2E, hell/dunkel, Desktop/Handy, Weiterleitungen alter Adressen.
 | 9 | Zeitleiste, ziehen | Ziehen, Verbinden, Tastatur, Rückgängig | 3–4 | 8 |
 | | **Summe** | | **25–32** | |
 | 10a | Chat: Reiter im Projekt | §10: Reiter „Chat“, Gesprächsliste, Gelesen-Stand, #-Verweise, Web und Apple | 4–5 | – |
-| 10b | Chat: Assistent | §10: Seitenleisten-Assistent, Online-Dienst, Kontingent, Lesen und Antworten | 5–6 | 10a, Karte `A3402FAD` |
-| 10c | Chat: Vorschläge | §10: Karte, Kommentar, Rückfrage mit Bestätigung; Auftrag als Entwurf | 2–3 | 10b |
-| 10d | Chat: Mac-Laufzeit | §10: Assistent über den eigenen Runner, Rückfall auf den Online-Dienst | 2–3 | 10b |
-| | **Summe Schritt 10** | (nicht in der Summe oben) | **13–17** | |
+| 10b | Chat: Assistent | §10: Seitenleisten-Assistent über den Runner (Claude-Abos), Lesen und Antworten, Hinweis „Runner nicht erreichbar“ | 4–5 | 10a |
+| 10c | Chat: Kommentieren und Aufträge ans Brain | §10: Kommentar an eine Karte und Auftrag ans Brain, je mit einem Tipp gesendet | 2–3 | 10b |
+| 10d | Chat: Erweiterungen | §10: weitere Befugnisse nach Bedarf (z. B. Karte anlegen, Planung ändern); erst nach neuer Entscheidung | offen | 10c |
+| | **Summe Schritt 10** | (nicht in der Summe oben, ohne 10d) | **10–13** | |
 
 **Reihenfolge:** 1 → 2 → 3 → 4 → 5 → 6, danach 7 → 8 → 9. Ist die Zeitleiste dringender: 7 und 8 nach Schritt 3 vorziehen
 (7 ist unabhängig). Schritt 3 hat als einziger einen sichtbaren Bruch; er kommt in einem Stück.
@@ -225,7 +225,7 @@ E2E, hell/dunkel, Desktop/Handy, Weiterleitungen alter Adressen.
    Kalender und automatischer Start verschieben sich mit).
 3. **Modus Klassisch/Projektmanagement:** (a, empfohlen) abschaffen, Agenten-Elemente zeigen sich bei Daten · (b) als Projekt-Einstellung behalten.
 
-4. **Chat (§10):** acht Entscheidungen, einzeln als Rückfragen an Karte `8085EBED`; Wortlaut in [chat/kartentexte.md](chat/kartentexte.md).
+4. **Chat (§10):** Laufzeit, Begrenzung, Befugnisse und Schreibrolle hat Lino am 3.12.2026 entschieden (§10.0). Offen sind noch sieben Fragen; die stellt das Brain einzeln an Karte `8085EBED`; Wortlaut in [chat/kartentexte.md](chat/kartentexte.md).
 
 ## 9. Folgen für die Apple-App
 
@@ -237,17 +237,28 @@ und ältere App-Versionen dürfen das neue Feld beim Speichern der Planung nicht
 
 Reines Konzept auf Stand `b42de2da`, nichts gebaut. Anlass (Lino, 3.12.2026, 19:40): Der Chat soll deutlich präsenter werden.
 Zwei Ideen waren zu prüfen: (1) ein persönlicher Assistenten-Chat in der Seitenleiste je Nutzer, (2) ein Reiter „Chat“ je Projekt
-neben Überblick und Deploy. Kurzfassung für Lino: [chat/kurzfassung.pdf](chat/kurzfassung.pdf). Alle Bilder: `chat/png/`
+neben Überblick und Deploy. Kurzfassung für Lino: [chat/kurzfassung-r4.pdf](chat/kurzfassung-r4.pdf). Alle Bilder: `chat/png/`, Dateinamen enden auf die Fassung (`-r3`; in Fassung 4 geändert und deshalb `-r4`: die Kurzfassung und `assistent-nicht-frei`)
 (neu rendern aus `web/`: `node ../design/ux-konzept/chat/render.mjs`, prüft Kontrast und Überlauf, Stand: 0 Befunde).
 
-### 10.0 Empfehlung
+### 10.0 Empfehlung und Entschiedenes
 
 1. **Ein Chat-Kern, zwei Einstiege (Variante C).** Reiter „Chat“ im Projekt für das Team, „Assistent“ in der Seitenleiste für
    jede Person allein. Beide benutzen dieselben Gespräche, dasselbe Eingabefeld und dieselben Verweise auf Karten.
-2. **Zuerst der Reiter** (Schritt 10a): Er kostet nichts im Betrieb, braucht keinen Mac und hilft Vaty sofort. Der Assistent
-   folgt in drei Stufen (10b lesen und antworten, 10c Vorschläge mit Bestätigung, 10d über den eigenen Mac).
-3. **Der Assistent ändert nichts ohne Bestätigung** und startet keine Agenten. Er ist nicht das Brain.
-4. **Kosten gedeckelt je Konto:** Für andere Nutzer ist der Assistent aus, bis Lino ihn mit einem Monatskontingent einschaltet.
+2. **Zuerst der Reiter** (Schritt 10a): Er braucht keinen Runner und hilft Vaty sofort. Der Assistent folgt in zwei Stufen
+   (10b lesen und antworten, 10c kommentieren und Aufträge ans Brain).
+
+**Entschieden von Lino (Kartenchat an `8085EBED`, Kommentar `EA8FE21C`, 3.12.2026, 20:54).** Das gilt, es ist keine Empfehlung mehr:
+
+| Thema | Entscheidung (Linos Wortlaut) | Wo eingearbeitet |
+|---|---|---|
+| Laufzeit | „Mac/Runner aus: Hinweis ‚Runner nicht erreichbar‘, kein API-Rückfall.“ | §10.6, Bild `assistent-runner-aus` |
+| Begrenzung und Nutzer | „Kontingent vorerst unbegrenzt.“ „Vaty zahlt Ultra und darf ihn voll nutzen; keine weiteren Nutzer.“ „Chats dürfen Ultra und die Pro-Konten nutzen.“ | §10.7, §10.8, Bild `assistent-nicht-frei` |
+| Befugnisse | „Der Chat darf Karten kommentieren und Aufträge ans Brain geben; erweiterbar halten.“ | §10.5, Bilder `assistent`, `assistent-kommentar` |
+| Schreibrolle | „Chatten darf jeder mit Rolle ‚Bearbeiten‘.“ Worauf sich der Satz bezieht, ist **Auslegung** dieser Sitzung (Projekt-Chat), siehe §10.3 und offene Frage 7. | §10.3, §10.8, Bild `projekt-chat-nur-lesen` |
+| Telefonie | „Telefonie T2 nutzt dieselbe Assistenten-Logik, gemeinsam entwerfen.“ | §10.9 |
+
+Der Wortlaut stammt aus den Abnahmeberichten des Brain (dort in Teilen zitiert, deshalb hier als einzelne Sätze); die Konzeptsitzung war nicht bei Todolino angemeldet und hat den Kommentar
+nicht selbst gelesen. Auslegungen dieser Sitzung sind in den Abschnitten als **Annahme** markiert.
 
 ### 10.1 Heute (am Code belegt)
 
@@ -262,25 +273,25 @@ Projektreiter heute: Aufgaben · Überblick (nur im Modus Projektmanagement) · 
 
 ### 10.2 Varianten
 
-![Vier Varianten im Vergleich](chat/png/varianten-desktop-hell.png)
+![Vier Varianten im Vergleich](chat/png/varianten-desktop-hell-r3.png)
 
 | | A nur Assistent | B nur Reiter „Chat“ | **C beides, ein Kern (empfohlen)** | D „Chat“ als 6. Hauptbereich |
 |---|---|---|---|---|
 | Team sieht alles an einem Ort | nein | ja | ja | ja, aber ohne Projektbezug |
 | Hilfe über Projekte hinweg | ja | nein | ja | nein |
-| Nutzen ohne Kontingent (Vaty) | keiner | voll | Reiter voll | voll |
-| Laufende Kosten | je Frage | keine | nur Assistent | keine |
+| Nutzen, wenn der Runner aus ist | keiner | voll | Reiter voll | voll |
+| Laufende Kosten über die Abos hinaus | keine | keine | keine | keine |
 | Basis für Sprache (T2) | ja | nein | ja | nein |
 | Passt zu „fünf Bereiche“ (§0) | ja | ja | ja | nein, sechster Bereich |
-| Aufwand (Agententage) | 9–12 | 4–5 | 13–17, in vier Schritten | 6–8 |
+| Aufwand (Agententage) | 6–8 | 4–5 | 10–13, in drei Schritten | 6–8 |
 
-Warum C: A lässt das Team allein und macht den Chat von Kosten abhängig. B löst die Sichtbarkeit, aber nicht Linos Wunsch nach
+Warum C: A lässt das Team allein und steht still, sobald der Runner aus ist. B löst die Sichtbarkeit, aber nicht Linos Wunsch nach
 einem Assistenten. D widerspricht der Leitlinie „ein Ding, ein Ort“ und doppelt sich mit „Für dich“. C liefert B als ersten
 Schritt und setzt A darauf, ohne etwas zweimal zu bauen.
 
 ### 10.3 Reiter „Chat“ im Projekt
 
-![Reiter Chat am Computer](chat/png/projekt-chat-desktop-hell.png)
+![Reiter Chat am Computer](chat/png/projekt-chat-desktop-hell-r3.png)
 
 - **Ort:** Reiter Aufgaben · Überblick · **Chat** · Deploy, mit Zähler „2 neu“. Der Reiter ist immer da (auch im klassischen Modus,
   auch ohne Nachrichten). Er ersetzt den in §4 geplanten Kopfknopf „Chat“ samt Panel-Abschnitt und den heutigen Kommentar-Dialog.
@@ -290,152 +301,210 @@ Schritt und setzt A darauf, ohne etwas zweimal zu bauen.
 - **Rechts das gewählte Gespräch** mit Eingabefeld. Bei einem Kartengespräch steht oben „Karte öffnen“; die Antwort landet im
   Kartenchat und erreicht den Agenten der Karte wie heute. Unter der eigenen Nachricht: „Gesendet 19:42 · Der Agent liest das
   bei seinem nächsten Schritt.“
+- **Rückfrage eines Agenten:** steht im Kartengespräch als eigener, umrandeter Kasten „Rückfrage von Claude (Agent) · wartet auf
+  deine Entscheidung“ mit dem Fragetext und dem Knopf „An der Karte beantworten“. Entschieden wird an der Karte (dort stehen die
+  Antworten zur Auswahl), nie durch eine Chat-Nachricht. In der Gesprächsliste trägt das Gespräch „1 Rückfrage offen“.
+  ![Kartengespräch mit Rückfrage](chat/png/projekt-chat-karte-desktop-hell-r3.png)
 - **Verweise:** `#` öffnet die Kartensuche des Projekts, der Verweis erscheint als Chip mit dem Kartentitel (nie als Kennung) und
   öffnet die Karte. `@` nennt eine Person mit Zugriff; sie bekommt eine Mitteilung.
 - **Ereignisse** stehen als graue Zeile im Projekt-Chat, nur die wichtigen: Review angefragt, Frage gestellt, Karte erledigt.
 - **Handy:** erst die Liste, Tippen öffnet das Gespräch bildschirmfüllend, „‹ Chat“ führt zurück.
-  ![Reiter Chat am Handy](chat/png/projekt-chat-handy-hell.png)
-- **Rechte:** Lesen = mitlesen, Kommentieren und höher = schreiben (wie heute, `BERECHTIGUNGEN.md`). Ohne Schreibrecht steht statt
-  des Feldes eine Erklärung mit „Schreibrecht anfragen“. Gespräche von Karten, die jemand nicht sehen darf, erscheinen nicht.
+  ![Reiter Chat am Handy](chat/png/projekt-chat-handy-hell-r3.png)
+- **Keine Verbindung:** Hinweis „Keine Verbindung. Du kannst weiterschreiben. Nachrichten werden gesendet, sobald du wieder online
+  bist.“; „Senden“ bleibt aktiv, die wartende Nachricht trägt „Wartet auf Verbindung · wird von selbst gesendet“
+  (`projekt-chat-offline`). Davon getrennt ist der Fehler „Nicht gesendet: Der Server hat nicht geantwortet.“ mit „Erneut senden“
+  (`projekt-chat-fehler`).
+- **Rechte (Auslegung, nicht entschieden; offene Frage 7):** Lino hat entschieden „Chatten darf jeder mit Rolle ‚Bearbeiten‘“. Diese Sitzung bezieht den Satz auf den Projekt-Chat, weil der Assistent ohnehin nur für Lino und Vaty da ist (§10.8). Dann gilt: Lesen und Kommentieren = mitlesen, **Bearbeiten** und höher = schreiben. **Folge: Wer heute die Rolle „Kommentieren“ hat, verliert ein Recht.** Heute darf diese Rolle Projekt-Kommentare schreiben (`BERECHTIGUNGEN.md`); ersetzt der Reiter den Kommentar-Dialog (Frage 2), kann sie im Projekt nur noch mitlesen. Das widerspricht dem Grundsatz „nichts verschwindet“ aus §4 und braucht deshalb Linos ausdrückliche Antwort. Der Kartenchat an der einzelnen Karte bleibt in jedem Fall, wie er ist (schreiben ab Kommentieren). Die andere Lesart: Projekt-Chat weiter ab „Kommentieren“, „Bearbeiten“ gilt für den Assistenten. Wer mitliest, sieht dieselben Zähler „n neu“ am Projekt, am Reiter und am Gespräch. Ohne Schreibrecht steht statt
+  des Feldes eine Erklärung mit „Rolle ‚Bearbeiten‘ anfragen“. Gespräche von Karten, die jemand nicht sehen darf, erscheinen nicht.
 
 ### 10.4 Assistent in der Seitenleiste
 
-![Assistent am Computer](chat/png/assistent-desktop-hell.png)
+![Assistent am Computer](chat/png/assistent-desktop-hell-r3.png)
 
 - **Einstieg:** Eintrag „Assistent“ direkt unter „+ Aufgabe“ in der Seitenleiste (in der heutigen und in der Navigation aus §3).
   Er öffnet rechts eine Spalte (380 px), die beim Wechsel der Ansicht stehen bleibt. Es gibt nur eine rechte Spalte: Der Assistent
   legt sich über Detailspalte oder Projekt-Panel und gibt sie beim Schließen wieder frei. Handy: Knopf „Assistent“ in der Kopfzeile,
   öffnet bildschirmfüllend.
 - **Persönlich:** Jedes Konto hat seine eigenen Gespräche. „Nur du siehst dieses Gespräch.“ gilt auch gegenüber Verwaltung und
-  Projekteigentümern. „Neues Gespräch“ beginnt leer; ältere Gespräche stehen in einer Liste dahinter.
+  Projekteigentümern. „+ Neu“ beginnt ein leeres Gespräch; „Gespräche“ im Kopf der Spalte öffnet die Liste der früheren Gespräche (erste Frage,
+  Datum, Bezug, Zahl der Nachrichten), „‹ Zurück zum Gespräch“ führt zurück. Im leeren Gespräch fehlt „+ Neu“.
+  ![Frühere Gespräche](chat/png/assistent-gespraeche-desktop-hell-r3.png)
+- **Kein Ort, sondern ein Umschalter:** Der Knopf „Assistent“ unter „+ Aufgabe“ zeigt offen „Assistent · geöffnet“; als gewählter
+  Ort bleibt in der Seitenleiste allein das Projekt (oder der Bereich) markiert, nie beides.
 - **Kontext:** Die Zeile „Bezieht sich auf: Projekt Todolino ×“ zeigt, was der Assistent von der aktuellen Ansicht mitbekommt
   (Projekt oder geöffnete Karte); mit × lässt es sich lösen. `#` verknüpft weitere Karten.
 - **Antworten nennen Quellen** als Chips (Karte, Projekt-Chat mit Datum). Der Assistent sieht genau das, was die Person sehen darf.
-- **Vorschläge statt Taten:** Soll etwas geändert werden, zeigt der Assistent eine Vorschlagskarte „noch nicht angelegt“ mit
-  „Karte anlegen · Ändern · Verwerfen“. Nach der Bestätigung: „Karte angelegt“ mit „Karte öffnen“ und „Rückgängig“.
-  ![Erfolg nach der Bestätigung](chat/png/assistent-erfolg-desktop-hell.png)
+- **Erst zeigen, dann senden:** Einen Kommentar oder einen Auftrag ans Brain zeigt der Assistent im Wortlaut mit Ziel („Auftrag
+  ans Brain · noch nicht gesendet“, „An das Brain senden · Ändern · Verwerfen“). Nach dem Tipp: „Auftrag ans Brain gesendet“ mit
+  „Karte öffnen“ und „Zurückziehen“.
+  ![Erfolg nach dem Senden](chat/png/assistent-erfolg-desktop-hell-r3.png)
+  ![Kommentar an eine Karte](chat/png/assistent-kommentar-desktop-hell-r3.png)
 
-### 10.5 Abgrenzung: Assistent, Brain, Agenten
+### 10.5 Abgrenzung und Befugnisse: Assistent, Brain, Agenten
 
 | | Assistent (neu) | Brain | Agent an einer Karte |
 |---|---|---|---|
-| Für wen | jedes freigeschaltete Konto | nur Lino (Vollmacht, ADR 0032) | Auftraggeber der Karte |
+| Für wen | Lino und Vaty, „keine weiteren Nutzer“ (entschieden) | arbeitet mit Linos Vollmacht (ADR 0032) | Auftraggeber der Karte |
 | Dauer | eine Frage, Sekunden | läuft dauernd, über Projekte hinweg | Stunden, je Auftrag |
 | Arbeitet am Code | nein | verteilt Aufträge | ja |
 | Entscheidet Reviews, beantwortet Fragen | **nie** | im Rahmen der Vollmacht | nein |
-| Erreichbar über | Seitenleiste „Assistent“ | Für dich › Brain, Telefon | Kartenchat, auch im Reiter „Chat“ |
+| Erreichbar über | Seitenleiste „Assistent“ | Für dich › Brain, Telefon; **neu: Auftrag aus dem Assistenten** | Kartenchat, auch im Reiter „Chat“ |
 
-Was der Assistent auslösen darf (Empfehlung, Entscheidung 4):
+**Was der Assistent darf (entschieden):**
 
-| Stufe | Beispiele | Regel |
+| Befugnis | Beispiele | Regel |
 |---|---|---|
 | Lesen und antworten | „Was ist offen?“, Zusammenfassung, Suche | immer, im Rahmen der Rechte der Person |
-| Vorschlag mit Bestätigung | Karte anlegen, Kommentar oder Rückfrage an eine Karte, Fälligkeit, Spalte, Zuständig | ein Tipp auf den benannten Knopf, danach „Rückgängig“ |
-| Auftrag an einen Agenten | „Lass das umsetzen“ | nur als **Entwurf an der Karte**; freigegeben wird dort wie heute („Auftrag freigeben“) |
+| Karten kommentieren | „Schreib an die Karte, dass ich die Farben am Montag prüfe.“ | im Namen der Person, an Karten, an denen sie selbst schreiben darf |
+| Aufträge ans Brain geben | „Gib dem Brain den Auftrag, die Mockups fürs Handy zu ergänzen.“ | für Lino und Vaty; der Auftrag nennt Absender, Karte und Projekt |
+| Später erweiterbar | Karte anlegen, Fälligkeit, Spalte, Zuständig | noch nicht enthalten; jede neue Befugnis ist ein Eintrag in einer Liste, kein Umbau (Schritt 10d) |
 | Nie | Review entscheiden, Frage im Namen anderer beantworten, Freigaben und Rechte ändern, löschen, Deploy | Assistent erklärt den Weg und öffnet die Stelle |
 
-Alles, was der Assistent vorschlägt, kann die Person auch selbst an derselben Stelle tun (Linos Regel vom 30.11.). Für Lino gibt es
-zusätzlich „An das Brain weitergeben“: Die Nachricht landet mit Kontext im Brain-Kanal. Technisch nutzt der Vorschlag das
-vorhandene Muster der Bestätigungsanfragen (ADR 0026), kein zweiter Weg an den Rechten vorbei.
+**Annahmen dieser Sitzung zur Ausführung:** (1) Kommentar und Auftrag werden vor dem Senden im Wortlaut gezeigt und mit einem
+Tipp gesendet (Muster der Bestätigungsanfragen, ADR 0026), damit nichts im Namen einer Person hinausgeht, das sie nicht gesehen
+hat. (2) Ein Auftrag ans Brain landet mit Absender im Brain-Kanal und als Eintrag im Gespräch der Karte; das Brain behandelt ihn
+nach seinen eigenen Regeln (Vollmacht, Rückfragen an Lino). Ob Aufträge von Vaty vor dem Start Linos Freigabe
+brauchen, ist die offene Frage 3 (§10.14). Alles, was der Assistent tut, kann die Person auch selbst an derselben Stelle tun
+(Linos Regel vom 30.11.).
 
-### 10.6 Laufzeit: eigener Mac oder Online-Dienst
+### 10.6 Laufzeit: nur über den Runner (entschieden)
 
-| | Eigener Mac (Runner, Claude Code im Abo) | Online-Dienst (Claude-API, Karte `A3402FAD`) |
-|---|---|---|
-| Kosten je Frage | keine zusätzlichen | etwa 3 Cent (Schätzung unten) |
-| Verfügbar | nur wenn der Mac läuft | immer |
-| Für wen | wer einen eigenen Runner gekoppelt hat (heute Lino) | alle freigeschalteten Konten |
-| Erste Antwort | einige Sekunden Anlauf | sofort, Text läuft mit |
-| Daten | bleiben auf dem Mac und bei Anthropic im Abo | Kartentexte gehen an Anthropic (Hinweis und Einwilligung nötig) |
-| Vorbild im Code | Sprachaufträge T1 (`/v1/runner/voice/jobs`, ADR 0030) | noch keines |
+Der Assistent läuft über den Runner mit den vorhandenen Claude-Abos (Ultra und die Pro-Konten). Einen Rückfall auf einen
+bezahlten Online-Dienst (Claude-API) gibt es nicht; die frühere Empfehlung „eigener Mac, sonst Online-Dienst“ und die Wahl
+„Jetzt online beantworten“ sind gestrichen. Karte `A3402FAD` (API oder Runner) ist damit für den Chat beantwortet: Runner.
 
-**Empfehlung:** Der Kern kennt beide Laufzeiten hinter einer Schnittstelle. Reihenfolge je Konto: eigener Mac, falls gekoppelt und
-erreichbar, sonst Online-Dienst, falls Kontingent da ist. Ein fremdes Abo wird nie mitbenutzt: Vaty fragt nie über Linos Mac.
-Gebaut wird zuerst der Online-Dienst (10b), weil er für alle gilt und keinen Mac voraussetzt; der Mac-Weg folgt als 10d.
+| | Runner mit Claude-Abo |
+|---|---|
+| Kosten je Frage | keine über die Abos hinaus |
+| Verfügbar | wenn der Runner läuft; sonst Hinweis „Runner nicht erreichbar“ |
+| Für wen | Lino und Vaty |
+| Erste Antwort | einige Sekunden Anlauf |
+| Vorbild im Code | Sprachaufträge T1 (`/v1/runner/voice/jobs`, ADR 0030): Auftrag in eine Warteschlange, der Runner holt ihn ab |
 
-**Mac aus:** Der Assistent wechselt sichtbar und sagt, was sich ändert. Wer das nicht will, wartet: Die Frage bleibt gespeichert
-und wird beantwortet, sobald der Mac wieder da ist (Mitteilung). Ohne Kontingent gibt es nur das Warten.
-![Mac nicht erreichbar](chat/png/assistent-mac-aus-desktop-hell.png)
+**Runner nicht erreichbar:** Die App zeigt den Hinweis „Runner nicht erreichbar.“ Die Frage ist gespeichert und wird beantwortet,
+sobald der Runner wieder da ist (Mitteilung); „Frage zurückziehen“ nimmt sie heraus. Weitere Fragen warten mit. Der Reiter „Chat“
+läuft unabhängig weiter.
+![Runner nicht erreichbar](chat/png/assistent-runner-aus-desktop-hell-r3.png)
 
-**Kostenschätzung Online-Dienst** (Annahme, in 10b mit echten Zahlen aus der Nutzungsmeldung nachzumessen): Preise Stand 3.11.2026
-je Million Tokens: Sonnet 5.5 Eingabe 2 $, Ausgabe 10 $, aus dem Zwischenspeicher gelesen 0,10 $; Haiku 5.5 Eingabe 0,10 $,
-Ausgabe 0,50 $. Ein Modellaufruf mit 8 000 Tokens festem Vorspann (Zwischenspeicher), 2 000 neuen Eingabe- und 500 Ausgabe-Tokens
-kostet mit Sonnet rund 0,01 $; eine Frage mit zwei Nachschlage-Schritten sind drei Aufrufe, also rund 0,03 $. Bei 10 Fragen am Tag
-sind das etwa 6–7 $ im Monat je Person. Mit Haiku 5.5 läge dieselbe Frage unter 0,002 $ (Zwischenspeicher-Preis für Haiku geschätzt).
-Vorschlag: Sonnet 5.5 als Standard; das Modell ist eine Einstellung der Instanz.
+**Annahmen dieser Sitzung:** (1) Ein Runner bedient beide Konten mit den hinterlegten Abos; welches Abo eine Frage
+nimmt (z. B. Ultra zuerst, Pro-Konten als Ausweich), ist eine Einstellung des Runners und für Nutzer nicht sichtbar. (2) Dass eine
+Frage wartet und später beantwortet wird, statt nur abgelehnt zu werden, ist ein Vorschlag; entschieden ist nur der Hinweis.
 
-### 10.7 Kosten und Kontingent je Nutzer
+### 10.7 Begrenzung: vorerst keine (entschieden)
 
-- **Standard aus.** Neue und bestehende Konten haben keinen Assistenten, bis die Verwaltung ihn einschaltet
-  (Einstellungen › Verwaltung › Regeln, je Konto: aus · Monatskontingent in Euro). Vorschlag für den Anfang: 5 € je Konto und Monat
-  (etwa 150 Fragen); Lino selbst 20 €.
-- **Sichtbar:** Unter dem Eingabefeld steht die Laufzeit und der freie Anteil („Online-Dienst · 62 % Kontingent frei“).
-- **Aufgebraucht:** Meldung mit Datum der Erneuerung, „Mehr Kontingent anfragen“ (Bestätigungsanfrage an die Verwaltung) und
-  „Zum Projekt-Chat“. Der Reiter „Chat“ ist vom Kontingent unabhängig.
-  ![Kontingent aufgebraucht](chat/png/assistent-kontingent-handy-hell.png)
-- **Wer zahlt:** immer das Konto, das fragt, auch in fremden Projekten. Gezählt wird in der vorhandenen Nutzungsmeldung
-  (ADR 0038, je Konto, nur Zählerstände, keine Texte) mit einer neuen Quelle „Assistent“.
-- **Harte Grenze** je Instanz zusätzlich (Summe aller Konten je Monat), damit ein Fehler nie teuer wird.
+- **Unbegrenzt, aber nur für zwei Konten.** Lino: „Vaty zahlt Ultra und darf ihn voll nutzen; keine weiteren Nutzer.“ Den
+  Assistenten haben also Lino und Vaty, sonst niemand. Für die beiden zählt und sperrt Todolino nichts: kein Monatskontingent,
+  kein Zustand „Kontingent aufgebraucht“.
+- **Weitere Personen:** Eine dritte Person bekommt den Assistenten nicht, auch nicht mit der Rolle „Bearbeiten“. Sie sieht an
+  seiner Stelle „Der Assistent ist vorerst nur für Lino und Vaty da.“ mit „Bei Lino anfragen“ (`assistent-nicht-frei`). Den
+  Reiter „Chat“ nutzt sie nach ihrer Rolle. Wie später jemand dazukommt (Lino trägt das Konto in der Verwaltung ein, oder es
+  bleibt fest bei zweien), ist die offene Frage 6.
+- **Unter dem Eingabefeld** steht nur die Laufzeit: „Läuft über den Runner · ohne Begrenzung“.
+- **Grenze des Abos selbst:** Ist ein Abo ausgelastet, nimmt der Runner das nächste. Sind alle ausgelastet, sagt die App das
+  ehrlich („Die Claude-Abos sind gerade ausgelastet. Das liegt am Abo, nicht an Todolino. Voraussichtlich ab 22:10 geht es
+  weiter.“); die Frage wartet. Das ist eine technische Grenze, kein Kontingent von Todolino (Annahme: der Runner erfährt die
+  Uhrzeit vom Abo).
+  ![Abo ausgelastet](chat/png/assistent-abo-limit-handy-hell-r3.png)
+- **Später:** Die Nutzungsmeldung (ADR 0038) kann eine Quelle „Assistent“ bekommen, falls Lino doch begrenzen will. „Vorerst“
+  heißt: nichts davon wird jetzt gebaut.
 
 ### 10.8 Rechte und Datenschutz (Bezug Berechtigungskonzept `C10D41E1`)
 
+- **Wer den Assistenten hat (entschieden):** Lino und Vaty, „keine weiteren Nutzer“ (§10.7). Technisch eine Liste der Konten
+  in der Verwaltung, anfangs mit diesen beiden.
+- **Wer im Reiter „Chat“ schreibt (Auslegung, offene Frage 7):** ab Rolle „Bearbeiten“ je Projekt; Folge für „Kommentieren“
+  siehe §10.3.
 - Der Assistent handelt im Namen der Person und hat nie mehr Rechte als sie (bestehender Grundsatz für Agenten und Apps).
   Es gibt keinen eigenen Zugriff des Assistenten an den Fachregeln vorbei; er benutzt dieselben Regeln wie REST und MCP.
 - Reiter „Chat“: Rollen wie in 10.3. Ein #-Verweis auf eine Karte, die der Leser nicht sehen darf, zeigt „Karte ohne Zugriff“.
-- Assistenten-Gespräche gehören dem Konto: im Datenexport enthalten, mit dem Konto gelöscht, einzeln löschbar, für niemanden sonst lesbar.
-- **Online-Dienst je Projekt abschaltbar** („Texte dieses Projekts nicht an den Online-Dienst geben“, Rolle Verwalten). Vorschlag:
-  für Team- und Kundenprojekte zunächst aus (Entscheidung 6). Der Assistent sagt dann: „Dieses Projekt darf ich nur über deinen
-  Mac lesen.“ Vor der ersten Nutzung des Online-Dienstes bestätigt jedes Konto einen kurzen Hinweis (`docs/PWA-DATENSCHUTZ.md` ergänzen).
+- Assistenten-Gespräche gehören dem Konto: im Datenexport enthalten, mit dem Konto gelöscht, einzeln löschbar („Löschen“ in der
+  Liste der früheren Gespräche), für niemanden sonst lesbar.
+- **Kundenprojekte:** Auch über das Abo gehen Kartentexte an Anthropic. Vorschlag: je Projekt abschaltbar („Der Assistent darf
+  dieses Projekt nicht lesen“, Rolle Verwalten), für Kundenprojekte zunächst aus (offene Frage 4, §10.14).
 - Das Berechtigungskonzept `C10D41E1` bekommt ein Kapitel „Chat und Assistent“ mit genau diesen Punkten.
 
 ### 10.9 Gemeinsame Basis mit Telefonie T2
 
-T2 (Echtzeit-Gespräch, ADR 0030 „Folgestufen“) ist eine zweite Vorderseite desselben Assistenten: gleiche Gespräche, gleiche
-Werkzeuge, gleiche Regeln. Was gesprochen wird, steht danach als Text im selben Gespräch; ein Vorschlag wird gesprochen bestätigt
-(„Soll ich die Karte anlegen?“) und erscheint zusätzlich als Vorschlagskarte. Deshalb trennt der Kern von Anfang an
-Gespräch, Laufzeit (Mac oder Online-Dienst) und Vorderseite (Text jetzt, Sprache in T2). Die Regel aus ADR 0030 bleibt: Audio wird
-lokal verarbeitet, an den Online-Dienst geht nur Text.
+T2 (Echtzeit-Gespräch, ADR 0030 „Folgestufen“) ist ein zweiter Zugang zum selben Assistenten: gleiche Gespräche, gleiche
+Werkzeuge, gleiche Regeln. Was gesprochen wird, steht danach als Text im selben Gespräch; ein Auftrag ans Brain wird gesprochen bestätigt
+(„Soll ich das ans Brain geben?“) und erscheint zusätzlich im Gespräch. Deshalb trennt der Kern von Anfang an
+Gespräch, Laufzeit (Runner) und Zugang (Text jetzt, Sprache in T2). Die Regel aus ADR 0030 bleibt: Audio wird
+lokal verarbeitet.
 
 ### 10.10 Mitteilungen (Push)
 
 | Ereignis | Voreinstellung | Abschaltbar |
 |---|---|---|
 | Jemand nennt mich mit @ oder antwortet in einem Kartengespräch, an dem ich beteiligt bin | an | je Projekt |
-| Neue Nachricht im Projekt-Chat | aus (Zähler am Reiter und in der Seitenleiste genügt) | je Projekt „alle Nachrichten“ |
+| Neue Nachricht im Projekt-Chat | aus („n neu“ am Projekt und am Reiter genügt, siehe unten) | je Projekt „alle Nachrichten“ |
 | Antwort des Assistenten | nur wenn sie länger als 20 Sekunden brauchte oder die App im Hintergrund ist | ja |
 | Nachrichten von Agenten | wie heute nur Fragen und Reviews, keine Fortschrittsmeldungen | – |
 
 Mehrere Nachrichten desselben Gesprächs werden zu einer Mitteilung gebündelt; der Tipp öffnet genau dieses Gespräch. Einstellungen
 unter „Darstellung & Mitteilungen“. Web-Push und APNs (ADR 0021) bekommen dieselben Ereignisse.
 
+**Neues sehen, ohne das Projekt zu öffnen** (ändert §3: dort trug bisher nur „Für dich“ einen Zähler):
+
+| Wo | Was steht dort | Wen es betrifft |
+|---|---|---|
+| Projektbaum der Seitenleiste (Computer), Projektliste im Reiter „Projekte“ (Handy), Seitenleiste der Apple-App | „n neu“ am Projekt = ungelesene Nachrichten in Projekt-Chat und Kartengesprächen, die ich sehen darf | alle mit Zugriff, auch Rolle Lesen |
+| Handy-Tableiste, Reiter „Projekte“ | Summe über alle Projekte | alle |
+| „Für dich › Braucht dich“, neuer Abschnitt „Neue Nachrichten an dich“ | Gespräche, in denen ich mit @ genannt wurde oder an denen ich beteiligt bin (selbst geschrieben oder zuständig); zählen im Zähler von „Für dich“ mit | die genannte oder beteiligte Person |
+| Reiter „Chat“ im Projekt | „n neu“ am Reiter und an jedem Gespräch | alle mit Zugriff |
+
+Ein Gespräch gilt als gelesen, sobald es geöffnet wurde; dann sinken alle vier Zahlen zugleich. Eigene Nachrichten und
+Fortschrittsmeldungen von Agenten zählen nicht. So sieht Vaty am geteilten Projekt „2 neu“ und in „Für dich“ die Antwort auf die
+eigene Frage, ohne das Projekt zu öffnen.
+![Für dich mit neuen Nachrichten](chat/png/neues-fuer-dich-desktop-hell-r3.png)
+![Reiter Projekte am Handy](chat/png/neues-projekte-handy-hell-r3.png)
+
 ### 10.11 Apple-App und Web gleichermaßen
 
-Ein Vertrag (`contracts/chat.yaml`) für Gesprächsliste, Gelesen-Stand, Assistenten-Gespräche und Vorschläge; PWA und Apple-App
+Eine gemeinsame Schnittstellenbeschreibung (`contracts/chat.yaml`) für Gesprächsliste, Gelesen-Stand, Assistenten-Gespräche, Kommentare und Aufträge ans Brain; PWA und Apple-App
 werden je Schritt gemeinsam ausgeliefert, damit niemand wegen des Chats die andere App nehmen muss. iPhone: Reiter „Chat“ im
 Projekt als Liste, Assistent über einen Knopf in der Titelleiste als Blatt. iPad und Mac: Gesprächsliste und Gespräch
-nebeneinander, Assistent als rechte Seitenspalte. Gleiche Wörter, gleiche Zustände wie in 10.12.
+nebeneinander, Assistent als rechte Seitenspalte. Gleiche Wörter, gleiche Zustände wie in 10.12. „n neu“ steht an den Projekten
+der Seitenleiste und an den Reitern „Für dich“ und „Projekte“.
+
+| Gerät | Ansicht | Bild (hell und dunkel) |
+|---|---|---|
+| iPhone | Reiter „Chat“ im Projekt | `apple-iphone-chat-<hell|dunkel>-r3.png` |
+| iPhone | Assistent als Blatt | `apple-iphone-assistent-<hell|dunkel>-r3.png` |
+| iPad | Reiter „Chat“, drei Spalten | `apple-ipad-chat-<hell|dunkel>-r3.png` |
+| Mac | Assistent als rechte Seitenspalte | `apple-mac-assistent-<hell|dunkel>-r3.png` |
+
+![iPhone, Reiter Chat](chat/png/apple-iphone-chat-hell-r3.png)
+![iPad, Reiter Chat](chat/png/apple-ipad-chat-dunkel-r3.png)
+![Mac, Assistent](chat/png/apple-mac-assistent-hell-r3.png)
+
+Die Apple-Bilder sind Entwürfe im Stil der Apple-App (gruppierte Listen, Blatt, Symbolleiste), keine Aufnahmen der App.
 
 ### 10.12 Zustände und Wortlaut
 
-Jeder Zustand liegt als Bild in vier Fassungen vor (`chat/png/<name>-<desktop|handy>-<hell|dunkel>.png`).
+Jeder Zustand liegt als Bild in vier Fassungen vor (`chat/png/<name>-<desktop|handy>-<hell|dunkel>-r3.png`); `neues-projekte` gibt es
+nur am Handy, die Apple-Ansichten stehen in 10.11.
 
 | Zustand | Bild | Wortlaut |
 |---|---|---|
 | Assistent leer | `assistent-leer` | „Frag deinen Assistenten. Er kennt deine Projekte und Karten und antwortet nur dir. Er ändert nichts, bevor du es bestätigst.“ + drei Fragen zum Antippen |
 | Assistent arbeitet | `assistent-laden` | „Liest 14 Karten und den Projekt-Chat …“ · „Abbrechen“ |
-| Vorschlag / Erfolg | `assistent`, `assistent-erfolg` | „Vorschlag · noch nicht angelegt“ → „Karte angelegt“ · „Karte öffnen“ · „Rückgängig“ |
+| Auftrag ans Brain, Erfolg | `assistent`, `assistent-erfolg` | „Auftrag ans Brain · noch nicht gesendet“ · „An das Brain senden“ → „Auftrag ans Brain gesendet“ · „Das Brain meldet sich im Gespräch an der Karte.“ · „Karte öffnen“ · „Zurückziehen“ |
+| Kommentar an eine Karte | `assistent-kommentar` | „Kommentar · noch nicht gesendet“ · „Kommentar senden“ · „Ändern“ · „Verwerfen“ |
 | Antwort nicht angekommen | `assistent-fehler` | „Die Antwort ist nicht angekommen. Die Verbindung wurde unterbrochen. Deine Frage ist gespeichert.“ · „Noch einmal senden“ |
-| Mac aus | `assistent-mac-aus` | „Dein Mac ist nicht erreichbar. Antworten kommen so lange über den Online-Dienst und zählen auf dein Kontingent (62 % frei).“ · „Lieber warten, bis der Mac da ist“ |
-| Kontingent leer | `assistent-kontingent` | „Dein Kontingent für Dezember ist aufgebraucht. Am 1.1. ist es wieder voll. Der Projekt-Chat geht weiter wie gewohnt.“ |
-| Assistent nicht freigeschaltet | `assistent-nicht-frei` | „Der Assistent ist für dein Konto noch nicht freigeschaltet. Lino kann ihn in der Verwaltung für dich einschalten.“ · „Freischaltung anfragen“ |
+| Runner nicht erreichbar | `assistent-runner-aus` | „Runner nicht erreichbar. Deine Frage ist gespeichert. Sie wird beantwortet, sobald der Runner wieder da ist; du bekommst dann eine Mitteilung.“ · „Frage zurückziehen“ · „Zum Projekt-Chat“ |
+| Abo ausgelastet | `assistent-abo-limit` | „Die Claude-Abos sind gerade ausgelastet. Das liegt am Abo, nicht an Todolino. Voraussichtlich ab 22:10 geht es weiter. Deine Frage ist gespeichert und wird dann beantwortet.“ |
+| Frühere Gespräche | `assistent-gespraeche` | Liste mit erster Frage, Datum, Bezug · „Löschen“ je Gespräch · „‹ Zurück zum Gespräch“ · „Neues Gespräch“ |
+| Assistent nicht für dieses Konto | `assistent-nicht-frei` (Fassung `-r4`) | „Der Assistent ist vorerst nur für Lino und Vaty da. Den Projekt-Chat kannst du wie gewohnt nutzen.“ · „Bei Lino anfragen“ · „Zum Projekt-Chat“ |
 | Reiter leer | `projekt-chat-leer` | „Noch keine Nachrichten in diesem Projekt. Schreib die erste Nachricht ans Team. Gespräche an Karten erscheinen hier von selbst.“ |
 | Reiter lädt | `projekt-chat-laden` | Platzhalter in Listenform, „Gespräche werden geladen …“ |
-| Nachricht nicht gesendet | `projekt-chat-fehler` | „Nicht gesendet: keine Verbindung.“ · „Erneut senden“ · „Verwerfen“; der Text bleibt stehen |
-| Nur Lesen | `projekt-chat-nur-lesen` | „Du kannst hier mitlesen. Zum Schreiben brauchst du die Rolle ‚Kommentieren‘.“ · „Schreibrecht anfragen“ |
-| Nachgehakt | `projekt-chat-karte` | „Gesendet 19:42 · Der Agent liest das bei seinem nächsten Schritt.“ |
+| Nachricht nicht gesendet | `projekt-chat-fehler` | „Nicht gesendet: Der Server hat nicht geantwortet. Dein Text bleibt hier stehen.“ · „Erneut senden“ · „Verwerfen“ |
+| Keine Verbindung | `projekt-chat-offline` | „Keine Verbindung. Du kannst weiterschreiben. Nachrichten werden gesendet, sobald du wieder online bist.“ · an der Nachricht „Wartet auf Verbindung · wird von selbst gesendet“ |
+| Nur Lesen | `projekt-chat-nur-lesen` | „Du kannst hier mitlesen. Zum Schreiben brauchst du die Rolle ‚Bearbeiten‘.“ · „Rolle ‚Bearbeiten‘ anfragen“; „2 neu“ steht am Projekt, am Reiter und am Gespräch |
+| Nachgehakt, Rückfrage offen | `projekt-chat-karte` | „Gesendet 19:42 · Der Agent liest das bei seinem nächsten Schritt.“ · „Rückfrage von Claude (Agent) · wartet auf deine Entscheidung“ · „An der Karte beantworten“ |
+| Neues außerhalb des Projekts | `neues-fuer-dich`, `neues-projekte` | „Neue Nachrichten an dich (1)“ · „2 neu“ · „Gespräch öffnen“ |
 
-Wörter: „Assistent“ (nie Bot, KI oder Modellname in der Oberfläche), „Projekt-Chat“, „Gespräch“, „Online-Dienst“, „Kontingent“,
-„Vorschlag“. Bedienung: Enter sendet, Umschalt+Enter neue Zeile (wie `ChatField` heute); jede Zeile der Gesprächsliste ist ein
+Wörter: „Assistent“ (nie Bot, KI oder Modellname in der Oberfläche), „Projekt-Chat“, „Gespräch“, „Runner“ (Linos Wort, im Hinweis „Runner nicht erreichbar“),
+„Auftrag ans Brain“. Bedienung: Enter sendet, Umschalt+Enter neue Zeile (wie `ChatField` heute); jede Zeile der Gesprächsliste ist ein
 Knopf mit vollem Namen für Screenreader; neue Nachrichten werden angesagt (`aria-live`); „neu“ steht immer als Wort, nie nur als Farbe.
 
 ### 10.13 Was dafür fehlt (für die Umsetzung)
@@ -446,18 +515,19 @@ Knopf mit vollem Namen für Screenreader; neue Nachrichten werden angesagt (`ari
 | Gelesen-Stand | fehlt | Tabelle je Konto und Gespräch (`last_read_at`), gesetzt beim Öffnen |
 | Verweise # und @ | Markdown im Kommentar | Kartenverweis als Link auf `?card=`, Anzeige als Chip; @ löst die Mitteilung aus |
 | Assistenten-Gespräche | fehlen | zwei Tabellen (Gespräch, Nachricht) je Konto; Export und Löschung |
-| Laufzeiten | Runner-Aufträge, Sprachaufträge | Schnittstelle mit zwei Umsetzungen: Online-Dienst (Karte `A3402FAD`), Runner-Auftrag „Assistent“ |
-| Vorschläge | Bestätigungsanfragen (ADR 0026) | neue Arten: Karte anlegen, Kommentar, Rückfrage, Planung ändern |
-| Kontingent | Nutzungsmeldung (ADR 0038) | Deckel je Konto und Instanz, Quelle „Assistent“ |
+| Laufzeit | Runner-Aufträge, Sprachaufträge | Runner-Auftrag „Assistent“ mit Warteschlange; kein Online-Dienst |
+| Befugnisse | Bestätigungsanfragen (ADR 0026), Brain-Kanal | Liste der Befugnisse, anfangs zwei Einträge: Kommentar an eine Karte, Auftrag ans Brain (mit Absender); erweiterbar |
 | Verträge, MCP, Handbuch | – | `contracts/chat.yaml`; MCP-Parität für die Gesprächsliste; ADR „Chat-Kern und Assistent“ |
 
 Risiken: Der Reiter darf die Karte nicht ersetzen (Fragen und Reviews werden weiter an der Karte entschieden, der Reiter zeigt
-sie und führt hin). Der Assistent darf keine zweite Rechteprüfung bekommen. Antworten des Online-Dienstes können falsch sein:
-deshalb Quellen an jeder Antwort und keine Änderung ohne Bestätigung.
+sie und führt hin). Der Assistent darf keine zweite Rechteprüfung bekommen. Antworten des Assistenten können falsch sein:
+deshalb Quellen an jeder Antwort, und Kommentar wie Auftrag gehen erst nach einem Tipp hinaus.
 
 ### 10.14 Offene Entscheidungen
 
-Einzeln als Rückfragen an Karte `8085EBED`, Empfehlung jeweils zuerst; Wortlaut in [chat/kartentexte.md](chat/kartentexte.md):
-(1) Variante, (2) Laufzeit des Assistenten, (3) Kontingent für andere Nutzer, (4) was der Assistent auslösen darf,
-(5) Reiter „Chat“ ersetzt Kopfknopf und Panel-Abschnitt, (6) Online-Dienst und Kundenprojekte, (7) Mitteilungen,
-(8) Assistent im Projekt-Chat ansprechbar.
+Entschieden und deshalb keine Frage mehr: Laufzeit, Begrenzung und Nutzerkreis, Befugnisse, Telefonie (§10.0). Offen sind sieben
+Punkte. Die Fragen stellt das Brain einzeln an Karte `8085EBED`, Empfehlung jeweils zuerst; fertiger Wortlaut in
+[chat/kartentexte.md](chat/kartentexte.md): (1) Variante, (2) Reiter „Chat“ ersetzt Kopfknopf und Panel-Abschnitt, (3) Aufträge
+ans Brain von Vaty mit oder ohne Linos Freigabe, (4) darf der Assistent Kundenprojekte lesen, (5) Mitteilungen, (6) wie weitere
+Personen später den Assistenten bekommen, (7) Schreibrolle im Projekt-Chat: „Bearbeiten“ (dann verliert „Kommentieren“ ein Recht)
+oder weiter „Kommentieren“. Nicht gefragt, sondern zurückgestellt: „@Assistent“ im Projekt-Chat kommt nicht in die erste Fassung.

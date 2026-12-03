@@ -10,17 +10,20 @@ describe('routing', () => {
 		expect(parseRoute('/')).toEqual({ view: 'forYou' });
 		expect(parseRoute('/for-you')).toEqual({ view: 'forYou' });
 	});
-	it('project with sub path and task query', () => {
+	it('old ?task= links open the card window: the URL becomes ?card=task:<id> (UX step 2)', () => {
 		const r = parseRoute(`/project/${id}/board`, `?task=${id}`);
-		expect(r).toEqual({ view: 'project', projectID: id, sub: 'board', taskID: id });
-		expect(buildPath(r)).toBe(`/project/${id}/board?task=${id}`);
+		expect(r).toEqual({ view: 'project', projectID: id, sub: 'board', card: { type: 'task', id } });
+		expect(buildPath(r)).toBe(`/project/${id}/board?card=task:${id}`);
+		// An explicit card wins over an old task parameter.
+		expect(parseRoute(`/project/${id}`, `?task=${id}&card=question:${id}`).card).toEqual({ type: 'question', id });
+		expect(parseRoute(`/project/${id}`, '?task=kaputt').card).toBeUndefined();
 		expect(parseRoute(`/project/${id}`).sub).toBeUndefined();
 	});
 	it('label, filter, account area, task deep link', () => {
 		expect(parseRoute(`/labels/${id}`)).toEqual({ view: 'search', labelID: id });
 		expect(buildPath({ view: 'search', filterID: id })).toBe(`/filter/${id}`);
 		expect(parseRoute('/settings/passkeys').area).toBe('passkeys');
-		expect(parseRoute(`/task/${id}`).taskID).toBe(id);
+		expect(parseRoute(`/task/${id}`)).toEqual({ view: 'today', card: { type: 'task', id } });
 	});
 	it('unknown or malformed paths are notfound', () => {
 		for (const p of ['/nix', '/project', `/project/${id}/foo`, '/project/%E0%A4', '/today/x', '/project/a b']) expect(parseRoute(p).view).toBe('notfound');
@@ -62,8 +65,8 @@ describe('legacy German paths redirect to English ones', () => {
 		expect(redirect(`/projekt/${id}`)).toBe(`/project/${id}`);
 		expect(redirect(`/projekt/${id}/liste`)).toBe(`/project/${id}/list`);
 		expect(redirect(`/projekt/${id}/ueberblick`)).toBe(`/project/${id}/overview`);
-		expect(parseRoute(`/projekt/${id}/kommentare`, `?task=${id}`)).toMatchObject({ view: 'project', sub: 'comments', taskID: id });
-		expect(redirect(`/aufgabe/${id}`)).toBe(`/today?task=${id}`);
+		expect(parseRoute(`/projekt/${id}/kommentare`, `?task=${id}`)).toMatchObject({ view: 'project', sub: 'comments', card: { type: 'task', id } });
+		expect(redirect(`/aufgabe/${id}`)).toBe(`/today?card=task:${id}`);
 	});
 	it('settings and help areas', () => {
 		expect(redirect('/einstellungen/verwaltung-mail')).toBe('/settings/admin-mail');

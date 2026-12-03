@@ -160,7 +160,7 @@ test('review: summary as bullets, decision needs a note for changes, accept show
 	await expect(dialog()).toHaveCount(0);
 });
 
-test('task from a progress post: description, timeline, gallery, conversation, link to the task', async () => {
+test('task from a progress post: description, timeline, gallery, conversation, link to the project', async () => {
 	await page.goto('/for-you');
 	const post = page.getByTestId('post-card').filter({ hasText: 'Zweiter Schritt läuft' });
 	await post.locator('button[aria-labelledby^="post-t-"]').click();
@@ -177,9 +177,11 @@ test('task from a progress post: description, timeline, gallery, conversation, l
 	await gallery.getByTestId('gallery-prev').click();
 	expect(await gallery.getByTestId('gallery-image').getAttribute('alt')).toBe(first);
 	await expect(dialog().getByTestId('card-side')).toBeVisible();
-	await dialog().getByTestId('card-open-task').click();
+	// UX step 2: the card window is the task window, so a task card has no "Zur Aufgabe"; the project link leads to the project.
+	await expect(dialog().getByTestId('card-open-task')).toHaveCount(0);
+	await dialog().getByTestId('side-project-link').click();
 	await expect(dialog()).toHaveCount(0);
-	await expect(page).toHaveURL(new RegExp(`/project/${ids.project}(/list)?\\?task=${ids.task}$`));
+	await expect(page).toHaveURL(new RegExp(`/project/${ids.project}(/list|/overview)?$`));
 });
 
 test('board and list: a task card opens the same window', async () => {
@@ -191,7 +193,7 @@ test('board and list: a task card opens the same window', async () => {
 	await page.keyboard.press('Escape');
 	await expect(dialog()).toHaveCount(0);
 	await page.goto(`/project/${ids.project}/list`);
-	await page.getByTestId('task-open-large').first().click();
+	await page.getByTestId('task-title').first().click();
 	await expect(dialog()).toBeVisible();
 	await page.keyboard.press('Escape');
 });
@@ -324,6 +326,8 @@ test.describe('layout of the card window', () => {
 		await dialog().getByRole('button', { name: 'Erinnerung hinzufügen', exact: true }).last().click();
 		expect((await saved).status()).toBeLessThan(300);
 		await expect(dialog().getByTestId('reminder')).toHaveCount(1);
+		// The sidebar saves one change after the other; the response above may belong to an earlier one.
+		await expect.poll(async () => ((await (await page.request.get(`/v1/planning/tasks/${nav.a}`)).json()) as { reminders: unknown[] }).reminders.length).toBe(1);
 		await page.reload();
 		await expect(dialog().getByTestId('side-priority-select')).toHaveValue('3');
 		await expect(dialog().getByTestId('side-due')).toContainText('2030');

@@ -253,12 +253,36 @@
 	}
 	// allowInDialog and no editing guard: an agent's changes appear inside the open window while a comment is being typed.
 	onMount(() => startLiveRefresh(() => pipelineControl.refresh(), { allowInDialog: true }));
-	const tabHints = $derived(awaitingApproval(pipeline.data) ? { pipeline: t('pipeline.tab.waiting') } : {});
+	const tabHints = $derived(awaitingApproval(pipeline.data) ? { tech: t('pipeline.tab.waiting') } : {});
 	/** Only tabs with something to show (UX step 1); the pipeline counts once it has steps, a plan, an execution or a start. */
 	const hasPipeline = $derived(
 		pipeline.status === 'ready' && (!isEmptyPipeline(pipeline.data) || awaitingApproval(pipeline.data) || executionSection(pipeline.data, pipeline.bindings, mayStart).show)
 	);
-	const tabs = $derived(visibleTabs({ report: !!report && !report.isEmpty, pipeline: hasPipeline }, tab));
+	/** Technik also counts live sessions or events of a working agent (one small read per card). */
+	let hasLive = $state(false);
+	/** Primitive on purpose: a reloaded task must not read the live view again. */
+	const liveTask = $derived(task?.id ?? null);
+	$effect(() => {
+		const id = liveTask;
+		hasLive = false;
+		if (!id) return;
+		untrack(() => void api.taskLive(id, null, 1).then((page) => { if (liveTask === id) hasLive = page.sessions.length > 0 || page.items.length > 0; }, () => undefined));
+	});
+	const tabs = $derived(visibleTabs({ tech: hasPipeline || hasLive }, tab));
+	/** "Verschieben nach …" or "Löschen" chosen in a card menu outside the window: show that form. */
+	$effect(() => {
+		const pending = cardDetail.pendingAction;
+		if (!task || !isTask || !pending || pending.id !== task.id) return;
+		if (pending.action === 'move' && targets.length === 0) return;
+		cardDetail.pendingAction = null;
+		untrack(() => {
+			if (pending.action === 'move') void startMove();
+			else if (canEdit) {
+				moving = false;
+				confirmDelete = true;
+			}
+		});
+	});
 
 	let statusBusy = $state(false);
 	async function toggleDone() {
@@ -340,7 +364,7 @@
 	>
 		{#snippet menu(close)}
 			<MenuItem testid="card-copy-link" onclick={() => copyLink(close)}><Link2 class="size-4" aria-hidden="true" />{copied ? t('card.linkCopied') : t('card.copyLink')}</MenuItem>
-			{#if task}
+			{#if task && !isTask}
 				<MenuItem testid="card-menu-open-task" onclick={() => { close(); onopentask(task.projectID, task.id); }}><SquareArrowOutUpRight class="size-4" aria-hidden="true" />{t('card.openTask')}</MenuItem>
 			{/if}
 			{#if projectID}
@@ -586,25 +610,23 @@
 						<CardConversation taskID={task.id} onchanged={() => onchanged?.()} onattached={changed} />
 					</div>
 
-					{#if isTask && management}
-						<section class="flex flex-col gap-1.5" aria-label={t('card.activity')} data-testid="card-activity">
-							<h3 class="text-muted-foreground text-xs font-semibold tracking-wide uppercase">{t('card.activity')}</h3>
-							<TaskActivity taskID={task.id} refreshKey={rev} {review} />
-						</section>
-					{/if}
-					{:else if tab === 'activity'}
-						<TaskLive taskID={task.id} />
-						<section class="flex flex-col gap-1.5 border-t pt-4" aria-label={t('card.activity.all')} data-testid="card-activity-all">
+					{:else if tab === 'history'}
+						{#if report && !report.isEmpty}
+							<section class="flex flex-col gap-1.5" aria-label={t('card.tab.report')} data-testid="card-report">
+								<CardReport {report} />
+							</section>
+						{/if}
+						<section class={['flex flex-col gap-1.5', report && !report.isEmpty && 'border-t pt-4']} aria-label={t('card.activity.all')} data-testid="card-activity-all">
 							<h3 class="text-muted-foreground text-xs font-semibold tracking-wide uppercase">{t('card.activity.all')}</h3>
 							<p class="text-muted-foreground text-xs">{t('card.activity.hint')}</p>
 							<TaskActivity taskID={task.id} refreshKey={rev} {review} />
 						</section>
-					{:else if tab === 'report' && report}
-						<CardReport {report} />
-					{:else if tab === 'pipeline'}
+					{:else if tab === 'tech'}
+						<!-- Both keep their own empty and error states (an old pipeline or tests link lands here, too). -->
 						<CardPipeline view={pipeline} controller={pipelineControl} {canEdit} {mayStart} reviewPending={review?.state === 'pending'} onreview={showReview} ondecided={changed} />
-					{:else if tab === 'changes' || tab === 'tests'}
-						<CardTabEmpty title={t(`card.tab.${tab}.emptyTitle` as MessageKey)} text={t(`card.tab.${tab}.emptyText` as MessageKey)} />
+						<section class="flex flex-col gap-1.5 border-t pt-4" aria-label={t('card.tab.live')} data-testid="card-live-section">
+							<TaskLive taskID={task.id} />
+						</section>
 					{/if}
 					</div>
 					</div>
@@ -702,7 +724,7 @@
 					{/if}
 				{/if}
 
-				{#if task}
+				{#if task && !isTask}
 					<div class="py-3">
 						<Button variant="outline" size="sm" class="w-full" data-testid="card-open-task" onclick={() => onopentask(task.projectID, task.id)}>{t('card.openTask')}</Button>
 					</div>

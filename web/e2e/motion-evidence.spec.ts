@@ -36,10 +36,10 @@ test('film the loading and motion sequence', async ({ browser }) => {
 		// Wait for a delayed request still inside the handler, else its `route.continue()` finds the route gone ("Route is already handled").
 		await page.unrouteAll({ behavior: 'wait' });
 		await page.waitForTimeout(500);
-		await page.getByRole('button', { name: 'Details', exact: true }).first().click(); // expand
-		await page.waitForTimeout(700);
-		await page.getByRole('button', { name: 'Details', exact: true }).first().click(); // collapse
+		await page.getByTestId('task-menu').first().click(); // row menu opens (rows no longer expand, UX step 2)
 		await page.waitForTimeout(500);
+		await page.keyboard.press('Escape');
+		await page.waitForTimeout(300);
 		await page.getByTestId('display-menu').click(); // dialog opens
 		await page.waitForTimeout(500);
 		await page.getByRole('dialog', { name: 'Anzeige' }).getByRole('button', { name: 'Board', exact: true }).click();
@@ -48,7 +48,7 @@ test('film the loading and motion sequence', async ({ browser }) => {
 		await page.waitForTimeout(700);
 		const card = page.getByTestId('board-card').filter({ hasText: 'Skelette bauen' });
 		await card.hover();
-		await card.getByRole('button', { name: 'Aufgabenmenü: Skelette bauen' }).click();
+		await card.getByRole('button', { name: 'Aktionen für „Skelette bauen“' }).click();
 		await page.getByRole('button', { name: 'In Arbeit', exact: true }).last().click(); // card changes column
 		await page.waitForTimeout(1200);
 		await page.screenshot({ path: join(OUT, `${LABEL}-board-${scheme}.png`) });

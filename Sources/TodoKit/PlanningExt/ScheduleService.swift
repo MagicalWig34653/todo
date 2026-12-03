@@ -7,9 +7,11 @@ struct ScheduleUpdate: Content {
     var plannedAt: Date?
     var plannedMinutes: Int?
     var plannedAllDay: Bool?
-    var hasPlannedAt = false, hasPlannedMinutes = false, hasPlannedAllDay = false
+    /// UX step 7: calendar start date `YYYY-MM-DD` (timeline bars); `null` clears.
+    var startOn: String?
+    var hasPlannedAt = false, hasPlannedMinutes = false, hasPlannedAllDay = false, hasStartOn = false
 
-    private enum CodingKeys: String, CodingKey { case version, plannedAt, plannedMinutes, plannedAllDay }
+    private enum CodingKeys: String, CodingKey { case version, plannedAt, plannedMinutes, plannedAllDay, startOn }
 
     init(version: Int, plannedAt: Date?? = nil, plannedMinutes: Int?? = nil, plannedAllDay: Bool? = nil) {
         self.version = version
@@ -24,6 +26,10 @@ struct ScheduleUpdate: Content {
         hasPlannedAt = c.contains(.plannedAt); plannedAt = try c.decodeIfPresent(Date.self, forKey: .plannedAt)
         hasPlannedMinutes = c.contains(.plannedMinutes); plannedMinutes = try c.decodeIfPresent(Int.self, forKey: .plannedMinutes)
         hasPlannedAllDay = c.contains(.plannedAllDay); plannedAllDay = try c.decodeIfPresent(Bool.self, forKey: .plannedAllDay)
+        hasStartOn = c.contains(.startOn)
+        if hasStartOn {
+            do { startOn = try c.decodeIfPresent(String.self, forKey: .startOn) } catch { throw Abort(.badRequest, reason: "invalid_start_on") }
+        }
     }
 
     func encode(to encoder: any Encoder) throws {
@@ -32,6 +38,7 @@ struct ScheduleUpdate: Content {
         if hasPlannedAt { try c.encode(plannedAt, forKey: .plannedAt) }
         if hasPlannedMinutes { try c.encode(plannedMinutes, forKey: .plannedMinutes) }
         if hasPlannedAllDay { try c.encode(plannedAllDay, forKey: .plannedAllDay) }
+        if hasStartOn { try c.encode(startOn, forKey: .startOn) }
     }
 }
 
@@ -79,9 +86,10 @@ extension PlanningService {
         let t = try await task(id, role: .edit)
         guard t.version == update.version else { throw Abort(.conflict, reason: "version_conflict") }
         guard t.status != "done" else { throw Abort(.conflict, reason: "task_done") }
-        guard update.hasPlannedAt || update.hasPlannedMinutes || update.hasPlannedAllDay else {
+        guard update.hasPlannedAt || update.hasPlannedMinutes || update.hasPlannedAllDay || update.hasStartOn else {
             throw Abort(.badRequest, reason: "invalid_schedule")
         }
+        if update.hasStartOn, let day = update.startOn, CalendarDay(day) == nil { throw Abort(.badRequest, reason: "invalid_start_on") }
         let p = try await TaskPlanning.find(id, on: db) ?? TaskPlanning(taskID: id)
         let start = update.hasPlannedAt ? update.plannedAt : p.plannedAt
         var minutes = update.hasPlannedMinutes ? update.plannedMinutes : p.plannedMinutes
@@ -94,6 +102,7 @@ extension PlanningService {
         }
         let before = (start: p.plannedAt, minutes: p.plannedMinutes, allDay: p.plannedAllDay)
         p.plannedAt = start; p.plannedMinutes = minutes; p.plannedAllDay = allDay
+        if update.hasStartOn { p.startOn = update.startOn }
         try await AutoStartService.scheduleChanged(p, taskID: id, projectID: t.projectID, before: before, user: user, integrationGrant: nil, on: db)
         try await p.save(on: db)
         // The version bump saves the task row and thereby emits the sync upsert.

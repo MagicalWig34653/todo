@@ -81,7 +81,7 @@
 			type="button"
 			class="text-warning hover:bg-muted focus-visible:ring-ring/60 -mx-1 flex min-h-8 items-center gap-1.5 rounded-md px-1 text-left text-xs font-medium outline-none focus-visible:ring-2"
 			data-testid="oc-plan-waiting"
-			onclick={() => cardDetail.open({ type: 'task', id: card.task.id }, [], 'pipeline')}
+			onclick={() => cardDetail.open({ type: 'task', id: card.task.id }, [], 'tech')}
 		>
 			<Hourglass class="size-3.5 shrink-0" aria-hidden="true" />{t('cc.card.planWaiting')}
 		</button>

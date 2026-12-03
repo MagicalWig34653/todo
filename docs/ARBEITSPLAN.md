@@ -4,6 +4,20 @@
 
 - Stand: gebaut (ADR 0049, `seats.yaml` 1.1.0, Server-Filter, PWA, Tests); Details in STATUS 03.12. (10). Kein Deploy.
 - Nächster Schritt: Bildsichtung/Review durch Lino (Bild aus Vatys Sicht); danach zweite Stufe „Zugriff anfragen“ (Baustein aus Konzept Kapitel 5) und Karten 2/3 des Berechtigungskonzepts.
+## Checkpoint 03.12.2026: Seitenleiste, Nachforderung R1 (`24F7DABC`, f-0354720d)
+
+- Stand: getrennte Teilzahlen (rot blockierend, dezent Rest), Review-Symbol, „Für dich“ gefüllt, Reiter-Abzeichen neben dem Symbol, Hinweis nach Ladefehler, geteilte Zeile passt in eine Zeile; Details STATUS 03.12. (11).
+- Nächster Schritt: Abnahme R2 mit den 14 neuen Bildern; Server-Deploy bei Lino.
+
+## Checkpoint 03.12.2026 – UX-Umbau Schritt 7: Zeitleiste, Daten (`7CF265B4`, f-131cbb00)
+
+- Stand: `start_on`, Timeline-Endpunkt, Meilenstein-PATCH, MCP-Feld, Verträge und Handbuch umgesetzt (Details STATUS 03.12.).
+- Nächster Schritt: Schritt 8 „Zeitleiste, lesen“ in der PWA auf `GET /v1/planning/timeline`; danach Sync-Feld `startOn` für Apple (Folgekarte).
+
+## Checkpoint 03.12.2026 – UX-Umbau Schritt 2 „Ein Kartenfenster“ (`5D791330`, f-a117e8e4)
+
+- Stand: Das Kartenfenster ersetzt das Aufgabenfenster. Es hat drei Reiter, schlanke Zeilen mit Menü „⋯“ und leitet alte Adressen weiter. Klickwege und Bilder liegen in `design/ux-konzept/schritt-2/`, Details in STATUS 03.12. Kein Deploy.
+- Nächster Schritt: Lino probiert es auf dem Handy aus (Review an der Karte). Schritt 3 „Navigation“ gibt es nur auf Auftrag.
 
 ## Checkpoint 03.12.2026: Konzept Berechtigungen und Sichtbarkeit (`C10D41E1`, f-6f70df6f)
 
@@ -17,11 +31,23 @@
 - Linos Antworten (3.12., am Board gelesen, `list_open_questions` mit taskID): **alle 13 Rückfragen wie empfohlen** (P2, G1, G2, O1, O2, D1, S1, S2, M1, M2, K1, A1 und die Sammelfrage zu alten Anhängen). Mit P1 bis P3 sind damit alle vierzehn Entscheidungen gefallen. M1 gilt mit beiden Bedingungen (Wortlaut im Chat der Frage `0331CE00`). Das Review `41EB6EFE` zur Kurzfassung hat Lino um 15:00 angenommen.
 - Entscheidungen in die lange Fassung übernommen (3.12., Commit `636ff45`): Tabelle in `teile/00-kurzfassung.html` mit Spalte „Entschieden“, Blöcke in `teile/30-plaetze.html` (P2), `teile/40-bestandsaufnahme.html` (G2) und `teile/60-faelle.html` (neun Blöcke) tragen „Entschieden 3.12. (wie empfohlen)“, Kapitel 7 sagt, dass keine Karte mehr auf eine Entscheidung wartet. Geprüft: `zaehle.py` unverändert (189 Fundstellen, 69 Zeilen), PDF 88 Seiten, Markierung auf S. 1–2, 42, 66–69. An der Karte: `berechtigungskonzept-636ff45.pdf` (Anhang `C1BBD04A`). **Offen bei Lino:** zwei Löschungen bestätigen, altes PDF `3419f28` (Anfrage `89C2CB1A`) und erste Kurzfassung `87BBED55` (Anfrage `4147BDB2`). Die Kurzfassung `kapitel-lino.pdf` ist bewusst unverändert: Sie ist die angenommene Fassung und zeigt die Fragen so, wie Lino sie beantwortet hat. **Nächster Schritt:** nichts am Konzept; Umsetzungskarten nach Kapitel 7 legt das Brain mit eigenem Auftrag an.
 - Nächster Schritt: `EF38C247` bauen (P1–P3 am 3.12. entschieden; den Bauauftrag vergibt das Brain) (Folge-ADR 0049, `contracts/seats.yaml` additiv, Testliste in Abschnitt 3.7). Alle Entscheidungen sind gefallen; die Reihenfolge der weiteren Karten steht in Kapitel 7 (Karte 2 „Klartext statt Forbidden“, Karte 3 „Sonderregeln öffnen, Papierkorb“ mit G1 und G2).
+- Umsetzungskarten nach Kapitel 7 (3.12., f-d46211c8): Alle dreizehn Positionen haben eine Karte am Board, IDs und Abhängigkeiten stehen in `design/berechtigungskonzept/umsetzungskarten.md` (auf main). Die Korrekturen aus Abnahme R1 hat das Brain am 3.12. eingetragen (Beleg: Fortschritt `0943EF95` und `8BA8A661` an `C10D41E1`): Karte 10 ist die eigene Karte `140616B0`, `A3402FAD` ist nicht mehr blockiert, `5364575A` liegt in Todolino, `5DE65616` gehört zu Karte 4 (`BBD9F607`). Karte 1 (`EF38C247`) ist in Arbeit (f-2cf9e148), nicht erledigt. Abnahme R2 verlangte nur noch den Nachzug der Datei, erledigt. **Offen beim Brain:** Quellzeile der zehn Kartentexte von Commit `ed8b62ee` auf die Zeile aus dem Abschnitt „Quellzeile“ der Datei ändern. **Nächster Schritt:** nichts im Repo; gebaut wird je Karte mit eigenem Auftrag, startbar sind 2, 3, 4, 7 und 13.
 
 ## Checkpoint 03.12.2026 (9): Konzept „Chat sichtbarer machen“ (`8085EBED`)
 
 - Stand: UX-Konzept §10 mit Mockups und Kurzfassung (PDF) auf `main`, nichts gebaut; Details in STATUS 03.12. (9).
 - Nächster Schritt: Das Brain trägt Fragen, Review und Anhänge aus `design/ux-konzept/chat/kartentexte.md` und `inventar.md` an die Karte; nach Linos Antworten Schritt 10a (Reiter „Chat“) schneiden.
+
+**Runde 2 (Commit `3c102dc2`):** Befunde der Abnahme eingearbeitet (Tabelle „Befunde der Abnahme“ in
+`design/ux-konzept/chat/kartentexte.md`). Stand: 84 Bilder, PDF 10 Seiten, Tests 6 von 6 grün. Nichts gebaut. Wartet auf: Brain
+stellt die acht Fragen und das Review an Karte `8085EBED`, Lino antwortet. Danach Schritt 10a laut `design/ux-konzept/konzept.md` §7.
+
+**Fassung 3:** Linos Entscheidungen (`EA8FE21C`) eingearbeitet: nur Runner, keine Begrenzung, kommentieren und Aufträge ans Brain,
+Rolle „Bearbeiten“. Dateien enden auf `-r3`. Fünf offene Fragen in `design/ux-konzept/chat/kartentexte.md`. Wartet auf: Brain
+stellt Fragen und Review an Karte `8085EBED`, Lino antwortet. Danach Schritt 10a laut `design/ux-konzept/konzept.md` §7.
+
+**Fassung 4:** „keine weiteren Nutzer“ eingearbeitet (Assistent nur Lino und Vaty), Schreibrolle im Projekt-Chat als Auslegung
+mit Frage; sieben fertige Rückfragen in `design/ux-konzept/chat/kartentexte.md`. Wartet auf Brain (Fragen stellen) und Lino.
 
 ## Checkpoint 03.12.2026 (7): Brain verwaltet Verbindungen (`5DE65616`)
 

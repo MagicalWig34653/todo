@@ -22,6 +22,8 @@ class Workspace {
 	prefs = $state<Record<string, ProjectPrefs>>({});
 	/** Account-wide command center counters (open questions, pending reviews) for the sidebar badge. */
 	attention = $state<CommandSummary | null>(null);
+	/** The last reload of `attention` failed: the marks may be out of date (card 24F7DABC, acceptance round 1). */
+	attentionStale = $state(false);
 	/** Device-local: collapsed tree nodes. */
 	collapsed = $state<Record<string, boolean>>(readJSON<Record<string, boolean>>(KEYS.collapsed, {}));
 
@@ -56,6 +58,7 @@ class Workspace {
 		this.filters = [];
 		this.prefs = {};
 		this.attention = null;
+		this.attentionStale = false;
 		this.projectsLoaded = false;
 		this.projectsFailed = false;
 		this.prefsLoaded = false;
@@ -135,14 +138,17 @@ class Workspace {
 		// A failed load must not block adding a task; the caller then works with what it has.
 		return run.catch(() => undefined);
 	}
-	/** Cheap list-view call: only the summary is used. Failures are ignored (the badge just stays stale). */
+	/** Cheap list-view call: only the summary is used. A failure keeps the old marks but says so (`attentionStale`). */
 	async reloadAttention() {
 		const gen = this.#gen;
 		try {
 			const summary = (await api.commandCenter({ scope: 'account', view: 'list', limit: 1, updatesLimit: 1 })).summary;
-			if (gen === this.#gen) this.attention = summary;
+			if (gen === this.#gen) {
+				this.attention = summary;
+				this.attentionStale = false;
+			}
 		} catch {
-			/* optional */
+			if (gen === this.#gen) this.attentionStale = true;
 		}
 	}
 	/**
@@ -170,6 +176,7 @@ class Workspace {
 			if (!sameList(this.invitations, teams.value[1])) this.invitations = teams.value[1];
 		}
 		if (summary.status === 'fulfilled' && JSON.stringify(this.attention) !== JSON.stringify(summary.value.summary)) this.attention = summary.value.summary;
+		if (this.attentionStale !== (summary.status === 'rejected')) this.attentionStale = summary.status === 'rejected';
 	}
 	private async refreshPrefsIfChanged() {
 		if (this.#inflight > 0) return;

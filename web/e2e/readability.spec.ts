@@ -71,15 +71,16 @@ test('card window: tabs without data are hidden, a deep link keeps its tab', asy
 	const tabs = () => page.getByTestId('card-dialog').getByRole('tab');
 	await page.goto(`/for-you?card=task:${ids.empty}`);
 	await expect(page.getByTestId('card-dialog')).toBeVisible();
-	await expect(tabs()).toHaveText(['Übersicht', 'Aktivität']);
+	await expect(tabs()).toHaveText(['Übersicht', 'Verlauf']);
 	await page.goto(`/for-you?card=task:${ids.full}`);
 	await expect(page.getByTestId('card-dialog')).toBeVisible();
-	await expect(tabs()).toHaveText(['Übersicht', 'Aktivität', 'Bericht']);
-	// Old addresses stay valid: the linked tab is shown with its honest empty state.
+	// UX step 2: the report sits in Verlauf; Technik only with pipeline or live data.
+	await expect(tabs()).toHaveText(['Übersicht', 'Verlauf']);
+	// Old addresses stay valid: an old tab name opens the tab that holds it now, with its honest empty state.
 	await page.goto(`/for-you?card=task:${ids.empty}&tab=tests`);
-	await expect(tabs()).toHaveText(['Übersicht', 'Aktivität', 'Tests']);
-	await expect(page.getByTestId('card-dialog').getByRole('tab', { name: 'Tests' })).toHaveAttribute('aria-selected', 'true');
-	await expect(page.getByTestId('card-dialog').getByTestId('tab-empty')).toBeVisible();
+	await expect(tabs()).toHaveText(['Übersicht', 'Verlauf', 'Technik']);
+	await expect(page.getByTestId('card-dialog').getByRole('tab', { name: 'Technik' })).toHaveAttribute('aria-selected', 'true');
+	await expect(page.getByTestId('card-dialog').getByTestId('live-empty')).toBeVisible();
 });
 
 test('explanations: one sentence, the rest behind "Mehr erfahren" (Brain-Vollmacht, Graph, Kalender)', async () => {

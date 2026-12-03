@@ -107,7 +107,7 @@ test('board card menu stays inside a small viewport', async () => {
 	await page.keyboard.press('Escape');
 	const card = page.getByTestId('board-card').filter({ hasText: 'Eine Aufgabe' });
 	await expect(card).toBeVisible();
-	await card.getByRole('button', { name: /Aufgabenmenü/ }).first().click();
+	await card.getByRole('button', { name: /^Aktionen für/ }).first().click();
 	await expectInViewport(popover(), 'board card menu');
 	await page.keyboard.press('Escape');
 });

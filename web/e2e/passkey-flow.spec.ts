@@ -25,6 +25,19 @@ async function logout(p: Page = page) {
 	await p.getByTestId('account-menu').click();
 	await p.getByRole('button', { name: 'Abmelden' }).click();
 }
+/** UX step 2: a card opens in the card window from its title (no inline details); planning lives in its sidebar. */
+const cardWin = (p: Page = page) => p.getByTestId('card-dialog');
+async function openCard(title: string, p: Page = page) {
+	await p.getByTestId('task-item').filter({ hasText: title }).first().getByTestId('task-title').click();
+	await expect(cardWin(p)).toBeVisible();
+	await expect(cardWin(p).getByTestId('card-side')).toBeVisible();
+	return cardWin(p);
+}
+async function closeCard(p: Page = page) {
+	await p.keyboard.press('Escape');
+	await expect(cardWin(p)).toHaveCount(0);
+}
+const isPlanningPut = (r: { url(): string; request(): { method(): string } }) => r.url().includes('/v1/planning/tasks/') && r.request().method() === 'PUT';
 async function setView(view: 'Liste' | 'Board') {
 	await closeDialogs();
 	await page.getByTestId('display-menu').click();
@@ -163,19 +176,19 @@ test('labels, planning, detail sections and views', async () => {
 	await page.getByRole('button', { name: 'Label anlegen' }).click();
 	await expect(page.getByTestId('label-item').filter({ hasText: 'dringend' })).toBeVisible();
 
-	// Task details: planning, label, criterion, comment, activity.
+	// Card window: planning (saves at once), label, criterion, comment, activity.
 	await openProject('Küche');
-	const task = page.getByTestId('task-item').filter({ hasText: 'Einkaufen' });
-	await task.getByRole('button', { name: 'Details' }).click();
-	const detail = task.getByTestId('task-detail');
-	await detail.getByLabel('Fällig').fill(localToday(23));
-	await detail.getByLabel('Priorität').selectOption('3');
-	const [saved] = await Promise.all([
-		page.waitForResponse((r) => r.url().includes('/v1/planning/tasks/') && r.request().method() === 'PUT'),
-		detail.getByRole('button', { name: 'Planung speichern' }).click()
-	]);
+	const loaded1 = page.waitForResponse((r) => /\/v1\/planning\/tasks\/[0-9A-Fa-f-]+$/.test(new URL(r.url()).pathname) && r.request().method() === 'GET');
+	const detail = await openCard('Einkaufen');
+	await loaded1;
+	await detail.getByTestId('side-date-add').click();
+	const [due1] = await Promise.all([page.waitForResponse(isPlanningPut), detail.getByLabel('Fällig', { exact: true }).fill(localToday(23))]);
+	expect(due1.status(), await due1.text()).toBe(200);
+	const [saved] = await Promise.all([page.waitForResponse(isPlanningPut), detail.getByTestId('side-priority-select').selectOption('3')]);
 	expect(saved.status(), await saved.text()).toBe(200);
-	await detail.getByLabel('Label hinzufügen').selectOption({ label: 'dringend' });
+	expect((await saved.json()).priority).toBe(3);
+	await detail.getByTestId('side-labels-add').click();
+	await detail.getByLabel('Label hinzufügen', { exact: true }).selectOption({ label: 'dringend' });
 	await expect(detail.getByTestId('task-label')).toContainText('dringend');
 
 	await detail.getByLabel('Neues Kriterium').fill('Milch im Kühlschrank');
@@ -186,15 +199,17 @@ test('labels, planning, detail sections and views', async () => {
 	await detail.getByLabel('Kommentar schreiben').fill('Bitte Bio-Milch');
 	await detail.getByRole('button', { name: 'Kommentieren' }).click();
 	await expect(detail.getByTestId('comment')).toContainText('Bio-Milch');
+	await detail.getByRole('tab', { name: 'Verlauf' }).click();
 	await expect(detail.getByTestId('activity').filter({ hasText: 'Kommentar hinzugefügt' })).toHaveCount(1);
+	await closeCard();
 
 	// Persisted: reload and see criterion + planning again.
 	await page.reload();
 	await openProject('Küche');
-	const again = page.getByTestId('task-item').filter({ hasText: 'Einkaufen' });
-	await again.getByRole('button', { name: 'Details' }).click();
-	await expect(again.getByLabel('Priorität')).toHaveValue('3');
+	const again = await openCard('Einkaufen');
+	await expect(again.getByTestId('side-priority-select')).toHaveValue('3');
 	await expect(again.getByTestId('criteria-progress')).toHaveText('1 von 1 erfüllt');
+	await closeCard();
 
 	// Today view lists the task due today with priority chip.
 	await nav('Heute');
@@ -235,7 +250,7 @@ test('board: status mode, columns, tasks, drag and menu moves, delete column', a
 
 	// Move by menu ("Verschieben nach") and persist across reload.
 	const putCol = () => page.waitForResponse((r) => r.url().includes('/column') && r.request().method() === 'PUT');
-	await lane('Offen').getByTestId('board-card').filter({ hasText: 'Putzen' }).getByRole('button', { name: /Aufgabenmenü/ }).click();
+	await lane('Offen').getByTestId('board-card').filter({ hasText: 'Putzen' }).getByRole('button', { name: /^Aktionen für/ }).click();
 	let moved = putCol();
 	await page.getByRole('button', { name: 'In Arbeit', exact: true }).click();
 	expect((await moved).status()).toBe(200);
@@ -249,14 +264,14 @@ test('board: status mode, columns, tasks, drag and menu moves, delete column', a
 	await expect(lane('Ideen').getByTestId('board-card').filter({ hasText: 'Einkaufen' })).toBeVisible();
 
 	// Move into the done column marks the task done.
-	await lane('In Arbeit').getByTestId('board-card').filter({ hasText: 'Putzen' }).getByRole('button', { name: /Aufgabenmenü/ }).click();
+	await lane('In Arbeit').getByTestId('board-card').filter({ hasText: 'Putzen' }).getByRole('button', { name: /^Aktionen für/ }).click();
 	moved = putCol();
 	await page.getByRole('button', { name: 'Erledigt', exact: true }).click();
 	await moved;
 	await expect(lane('Erledigt').getByTestId('board-card-check').first()).toHaveAttribute('aria-pressed', 'true');
 
 	// Reopen it again by moving it out of the done column.
-	await lane('Erledigt').getByTestId('board-card').filter({ hasText: 'Putzen' }).getByRole('button', { name: /Aufgabenmenü/ }).click();
+	await lane('Erledigt').getByTestId('board-card').filter({ hasText: 'Putzen' }).getByRole('button', { name: /^Aktionen für/ }).click();
 	moved = putCol();
 	await page.getByRole('button', { name: 'Offen', exact: true }).click();
 	await moved;
@@ -361,52 +376,55 @@ test('recurrence, reminders, dependencies, milestones and filter changes', async
 	await openProject('Küche');
 	await setView('Liste');
 	const task = page.getByTestId('task-item').filter({ hasText: 'Putzen' });
-	// The form adopts the stored planning when it arrives; selecting before that would be overwritten.
+	// The sidebar adopts the stored planning when it arrives; selecting before that would be overwritten.
 	const planningLoaded = page.waitForResponse((r) => /\/v1\/planning\/tasks\/[0-9A-Fa-f-]+$/.test(new URL(r.url()).pathname) && r.request().method() === 'GET');
-	await task.getByRole('button', { name: 'Details' }).click();
+	const detail = await openCard('Putzen');
 	await planningLoaded;
-	const detail = task.getByTestId('task-detail');
 
 	// A recurrence needs a date: refused before any request.
+	await detail.getByTestId('side-recurrence-add').click();
 	await detail.getByLabel('Häufigkeit der Wiederholung').selectOption('weekly');
-	await detail.getByRole('button', { name: 'Planung speichern' }).click();
 	await expect(detail.getByTestId('recurrence-error')).toBeVisible();
 
-	await detail.getByLabel('Fällig').fill(localToday(22));
+	await detail.getByTestId('side-date-add').click();
+	await Promise.all([page.waitForResponse(isPlanningPut), detail.getByLabel('Fällig', { exact: true }).fill(localToday(22))]);
+	// A number field reports its change when it is left (as a person tabs on); fill() alone does not.
 	await detail.getByLabel('Alle … Wochen').fill('2');
+	await Promise.all([page.waitForResponse(isPlanningPut), detail.getByLabel('Alle … Wochen').press('Tab')]);
+	await detail.getByTestId('side-reminders-add').click();
 	await detail.getByLabel('Neue Erinnerung').fill(localToday(21));
-	await detail.getByRole('button', { name: 'Erinnerung hinzufügen' }).click();
-	await expect(detail.getByTestId('reminder')).toHaveCount(1);
 	const [saved] = await Promise.all([
-		page.waitForResponse((r) => r.url().includes('/v1/planning/tasks/') && r.request().method() === 'PUT'),
-		detail.getByRole('button', { name: 'Planung speichern' }).click()
+		page.waitForResponse(isPlanningPut),
+		detail.getByTestId('side-reminders').getByRole('button', { name: 'Erinnerung hinzufügen', exact: true }).last().click()
 	]);
 	expect(saved.status(), await saved.text()).toBe(200);
+	await expect(detail.getByTestId('reminder')).toHaveCount(1);
+	await closeCard();
 	// The list shows the compact planning summary delivered with the task list.
 	await expect(task.getByTestId('task-chips')).toContainText('Wiederholt sich');
 	await expect(task.getByTestId('task-chips')).toContainText('Erinnerungen: 1');
 
 	await page.reload();
 	await openProject('Küche');
-	const again = page.getByTestId('task-item').filter({ hasText: 'Putzen' });
-	await again.getByRole('button', { name: 'Details' }).click();
+	const again = await openCard('Putzen');
+	await again.getByTestId('side-recurrence-add').click();
 	await expect(again.getByLabel('Häufigkeit der Wiederholung')).toHaveValue('weekly');
 	await expect(again.getByLabel('Alle … Wochen')).toHaveValue('2');
 	await expect(again.getByTestId('reminder')).toHaveCount(1);
 
 	// Dependencies: Putzen needs Einkaufen; the reverse direction would be a cycle.
+	await again.getByTestId('side-dependencies-add').click();
 	await again.getByLabel('Voraussetzung wählen').selectOption({ label: 'Einkaufen' });
 	await again.getByRole('button', { name: 'Voraussetzung hinzufügen' }).click();
 	await expect(again.getByTestId('dependency')).toContainText('Einkaufen');
-	await again.getByRole('button', { name: 'Details' }).click();
-	// The details slide shut (card E6895483); until then the card still lists "Einkaufen" as its dependency.
-	await expect(again.getByTestId('dependency')).toHaveCount(0);
-	const shop = page.getByTestId('task-item').filter({ hasText: 'Einkaufen' });
-	await shop.getByRole('button', { name: 'Details' }).click();
+	await closeCard();
+	const shop = await openCard('Einkaufen');
+	await shop.getByTestId('side-dependencies-add').click();
 	await shop.getByLabel('Voraussetzung wählen').selectOption({ label: 'Putzen' });
 	await shop.getByRole('button', { name: 'Voraussetzung hinzufügen' }).click();
 	await expect(page.getByTestId('notice')).toContainText('Kreis');
 	await expect(shop.getByTestId('dependency')).toHaveCount(0);
+	await closeCard();
 
 	// Milestone with a task and progress.
 	await page.getByTestId('project-more').click();
@@ -502,19 +520,19 @@ test('invited person: directory search, team invitation name, author and actor n
 		await guest.reload();
 		// Shared projects carry the owner's name in the sidebar row ("Mit mir geteilt").
 		await guest.getByTestId('project-item').getByRole('button', { name: /^Haushalt/ }).first().click();
-		const guestTask = guest.getByTestId('task-item').filter({ hasText: 'Wochenplan' });
-		await guestTask.getByRole('button', { name: 'Details' }).click();
+		const guestTask = await openCard('Wochenplan', guest);
 		await guestTask.getByLabel('Kommentar schreiben').fill('Hallo vom Gast');
 		await guestTask.getByRole('button', { name: 'Kommentieren' }).click();
 		await expect(guestTask.getByTestId('comment')).toContainText('Hallo vom Gast');
 
-		// The admin sees the author's name on the comment and the actor's name in the activity.
+		// The admin sees the author's name on the comment and the actor's name in the activity (Verlauf).
 		await setView('Liste');
-		const mine = page.getByTestId('task-item').filter({ hasText: 'Wochenplan' });
-		await mine.getByRole('button', { name: 'Details' }).click();
+		const mine = await openCard('Wochenplan');
 		await expect(mine.getByTestId('comment-author')).toHaveText('Berta Beispiel');
+		await mine.getByRole('tab', { name: 'Verlauf' }).click();
 		await expect(mine.getByTestId('activity-actor').filter({ hasText: 'Berta Beispiel' }).first()).toBeVisible();
 		await expect(mine.getByTestId('activity-actor').filter({ hasText: 'Test Admin' }).first()).toBeVisible();
+		await closeCard();
 	} finally {
 		await guestCtx.close();
 	}
@@ -1085,14 +1103,14 @@ test('command center: kanban, list, questions, reviews, updates, project scope, 
 test('attachment upload with preview', async () => {
 	await openProject('Küche');
 	await setView('Liste');
-	const task = page.getByTestId('task-item').filter({ hasText: 'Einkaufen' });
-	await task.getByRole('button', { name: 'Details' }).click();
+	const task = await openCard('Einkaufen');
 	await task.getByLabel('Datei auswählen').setInputFiles({ name: 'beleg.png', mimeType: 'image/png', buffer: PNG_1X1 });
 	await task.getByRole('button', { name: 'Hochladen' }).click();
 	const att = task.getByTestId('attachment');
 	await expect(att).toHaveCount(1);
 	await expect(att.getByRole('img')).toBeVisible();
 	await expect.poll(() => att.getByRole('img').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(1);
+	await closeCard();
 });
 
 test('oauth consent page and grant management', async () => {
@@ -1234,18 +1252,18 @@ test('mobile 390px: navigation drawer, board and no horizontal page scroll', asy
 	await expect(page.getByTestId('task-heading')).toHaveText('Küche');
 	await expect(page.getByTestId('fab')).toBeVisible();
 
-	// Task rows stay inside the viewport, including the edit button.
+	// Task rows stay inside the viewport, including the row menu.
 	await setView('Liste');
 	const row = page.getByTestId('task-item').first();
 	await expect(row).toBeVisible();
-	const edit = row.getByRole('button', { name: 'Bearbeiten' });
-	const box = await edit.boundingBox();
+	const rowMenu = row.getByTestId('task-menu');
+	const box = await rowMenu.boundingBox();
 	expect(box!.x + box!.width).toBeLessThanOrEqual(390);
 	await noOverflow('task list');
-	await row.getByRole('button', { name: 'Details' }).click();
-	await expect(row.getByTestId('task-detail')).toBeVisible();
-	await noOverflow('task detail');
-	await row.getByRole('button', { name: 'Details' }).click();
+	await row.getByTestId('task-title').click();
+	await expect(cardWin()).toBeVisible();
+	await noOverflow('card window');
+	await closeCard();
 
 	// Board scrolls horizontally inside its own container, not the page.
 	await setView('Board');
@@ -1382,18 +1400,17 @@ test('sync freshness chips, threshold edit, agent revoke/stop UI', async () => {
 	await expect(device.getByTestId('device-status')).toHaveText('Widerrufen');
 });
 
-test('planning form merges changes of another client and reports conflicting edits', async () => {
+test('the card sidebar merges planning changes of another client and saves at once without losing them', async () => {
 	await openProject('Küche');
 	await setView('Liste');
-	const task = page.getByTestId('task-item').filter({ hasText: 'Putzen' });
 	// Exactly the planning document: `includes` also matched `.../dependencies`, fired in the same millisecond (1 in 20 Linux runs).
 	const loaded = page.waitForResponse((r) => /\/v1\/planning\/tasks\/[0-9A-Fa-f-]+$/.test(new URL(r.url()).pathname) && r.request().method() === 'GET');
-	await task.getByRole('button', { name: 'Details' }).click();
+	const detail = await openCard('Putzen');
 	const stored = await (await loaded).json();
-	const detail = task.getByTestId('task-detail');
-	await expect(detail.getByLabel('Fällig')).toBeEnabled();
+	await detail.getByTestId('side-date-add').click();
+	await expect(detail.getByLabel('Fällig', { exact: true })).toBeEnabled();
 
-	// Another client (same account, plain API call) changes the due date: the untouched field follows without a reload.
+	// Another client (same account, plain API call) changes the due date: the field follows without a reload.
 	const put = (patch: Record<string, unknown>) =>
 		page.evaluate(
 			async ([id, body]) => {
@@ -1411,26 +1428,17 @@ test('planning form merges changes of another client and reports conflicting edi
 		);
 	const tomorrow = new Date(Date.now() + 36 * 3600 * 1000);
 	tomorrow.setMinutes(0, 0, 0);
-	expect(await put({ dueAt: tomorrow.toISOString() })).toBe(200);
+	expect(await put({ dueAt: tomorrow.toISOString(), priority: 2 })).toBe(200);
 	const p = (n: number) => String(n).padStart(2, '0');
 	const local = (d: Date) => `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:00`;
-	await expect(detail.getByLabel('Fällig')).toHaveValue(local(tomorrow), { timeout: 15000 });
+	await expect(detail.getByLabel('Fällig', { exact: true })).toHaveValue(local(tomorrow), { timeout: 15000 });
+	await expect(detail.getByTestId('side-priority-select')).toHaveValue('2', { timeout: 15000 });
 
-	// Edited here and changed there: the local edit stays, the other field is merged, and the conflict is announced.
-	await detail.getByLabel('Fällig').fill(localToday(20));
-	const later = new Date(tomorrow.getTime() + 24 * 3600 * 1000);
-	expect(await put({ dueAt: later.toISOString(), priority: 2 })).toBe(200);
-	await expect(detail.getByLabel('Priorität')).toHaveValue('2', { timeout: 15000 });
-	await expect(detail.getByLabel('Fällig')).toHaveValue(localToday(20));
-	await expect(detail.getByTestId('planning-conflict')).toContainText('zwischenzeitlich geändert');
-
-	// Saving afterwards overwrites knowingly and keeps the other client's priority.
-	const [saved] = await Promise.all([
-		page.waitForResponse((r) => r.url().includes('/v1/planning/tasks/') && r.request().method() === 'PUT'),
-		detail.getByRole('button', { name: 'Planung speichern' }).click()
-	]);
+	// A change here saves at once (UX step 2: no "Planung speichern") and keeps the other client's priority.
+	const [saved] = await Promise.all([page.waitForResponse(isPlanningPut), detail.getByLabel('Fällig', { exact: true }).fill(localToday(20))]);
 	expect(saved.status()).toBe(200);
 	const result = await saved.json();
 	expect(result.priority).toBe(2);
 	expect(new Date(result.dueAt).getHours()).toBe(20);
+	await closeCard();
 });

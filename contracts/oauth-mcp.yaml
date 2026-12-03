@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Todolino OAuth und MCP
-  version: 1.28.0
+  version: 1.29.0
   description: >-
     OAuth-Zustimmung als Browserseite und JSON-API.
     MCP Streamable HTTP mit Initialize-Profil bis 2025-11-25; keine vollständige
@@ -97,6 +97,9 @@ info:
     urn:ietf:params:oauth:grant-type:device_code (RFC 8628, Abholen nach Bestätigung): client_id und device_code aus request_connection, kein
     resource. Antworten 400 authorization_pending (warten, interval 5 s), access_denied (abgelehnt), expired_token (Anfrage nach 7 Tagen oder Abholfrist 1 Stunde nach dem Tipp abgelaufen), invalid_grant
     (unbekannt, falscher Client, schon abgeholt); 200 einmalig das Token-Paar wie beim Code. Metadaten grant_types_supported nennt ihn.
+    1.29.0 (UX-Umbau Schritt 7, additiv, Handbuch 1.71.0, contracts/planning-ext.yaml 1.4.0): update_task_planning und get_task_planning
+    tragen optional startOn (Kalenderdatum YYYY-MM-DD ohne Zeitzone); geschrieben nur, wenn der Schlüssel im Aufruf steht (null löscht,
+    ungültig invalid_start_on), plannedAt und autoStart bleiben unberührt. Keine neuen Werkzeuge oder Scopes.
 servers:
   - url: http://localhost:28080
 paths:
@@ -329,7 +332,7 @@ x-mcp-tools:
   delete_column: {scope: 'tasks:write', required: [id], arguments: {id: UUID, version: integer, moveTo: 'UUID oder none'}, result: 'Bestätigungsanfrage (confirmation_required), Klasse C'}
 
   get_task_planning: {scope: 'tasks:read', required: [taskID], result: PlanningTaskDTO}
-  update_task_planning: {scope: 'tasks:write', required: [taskID], optional: [version, dueDate, dueTime, dueAt, plannedAt, plannedMinutes, plannedAllDay, priority, recurrence, reminders], result: PlanningTaskDTO}
+  update_task_planning: {scope: 'tasks:write', required: [taskID], optional: [version, dueDate, dueTime, dueAt, plannedAt, plannedMinutes, plannedAllDay, startOn, priority, recurrence, reminders], result: PlanningTaskDTO}
   list_schedule: {scope: 'tasks:read', required: [from, to], optional: [projectID, limit], result: ScheduleResponse, note: 'Fenster höchstens 62 Tage, limit höchstens 500, nur Projekte im Grant'}
   list_planned_tasks: {scope: 'tasks:read', required: [view], optional: [projectID, limit], views: [today, upcoming, up_next]}
   set_dependencies: {scope: 'tasks:write', class: B, required: [taskID, blockedBy]}

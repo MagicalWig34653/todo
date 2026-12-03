@@ -59,8 +59,9 @@ test('today list: appears via live refresh, complete from the row, project link'
 	const row = page.getByTestId('planning-item').filter({ hasText: 'Heute fällig' });
 	await expect(row).toBeVisible({ timeout: 20_000 });
 	await expect(row.getByTestId('task-project-link')).toHaveText(/Listenprojekt/);
-	await row.getByRole('button', { name: 'Details' }).click();
-	await expect(row.getByTestId('detail-status')).toHaveText('Als erledigt markieren');
+	// UX step 2: no "Details" any more; the row has the check box, the title and its menu.
+	await expect(row.getByRole('button', { name: /^Details/ })).toHaveCount(0);
+	await expect(row.getByTestId('task-menu')).toBeAttached();
 	await row.getByRole('checkbox', { name: 'Als erledigt markieren' }).check();
 	await expect(page.getByTestId('planning-item').filter({ hasText: 'Heute fällig' })).toHaveCount(0);
 
@@ -86,8 +87,9 @@ test('search opens the task itself, also a completed one', async () => {
 });
 
 test('comments: a failed send keeps the draft and the button label returns', async () => {
+	// An old ?task= link opens the card window (UX step 2); its conversation is the comment field.
 	await page.goto(`/project/${projectID}?task=${taskID}`);
-	const area = page.getByTestId('task-detail').first();
+	const area = page.getByTestId('card-dialog').locator('[data-testid="card-conversation"][data-thread="task"]');
 	await expect(area).toBeVisible();
 	await page.route('**/v1/tasks/*/comments', (route) => (route.request().method() === 'POST' ? route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }) : route.continue()));
 	const box = area.getByLabel('Kommentar schreiben');
