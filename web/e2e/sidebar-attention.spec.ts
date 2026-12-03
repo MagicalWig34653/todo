@@ -1,7 +1,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { signedInPage } from './support/session';
 
-// Card 24F7DABC: the sidebar marks projects (and "Für dich"/"Überblick") with the number of open questions and reviews that wait
+// Card 24F7DABC: the sidebar marks projects (and "Für dich") with the number of open questions and reviews that wait
 // for the signed-in person; blocking questions get a strong mark with an icon and their own words. Answering removes it at
 // once; a project of somebody else that is not shared never counts. Needs a fresh backend database. Run on its own:
 //   scripts/web-check.sh sidebar-attention
@@ -83,6 +83,8 @@ test('open questions and reviews mark the project and "Für dich", blocking ones
 	await expect(quiet.locator('[data-icon=open]')).toHaveCount(1);
 	// Gartenhaus 3 + Website 1; the foreign project's blocking question is not counted (4, not 5).
 	await expect(sidebar(anna).getByTestId('nav-count-forYou')).toHaveText('4');
+	// "Für dich" also counts plans, confirmations and access requests, so its words are not "Fragen und Reviews".
+	await expect(sidebar(anna).getByRole('button', { name: 'Für dich 4 warten auf dich, davon 1 blockierend' })).toBeVisible();
 	// One mark for questions and reviews: "Für dich". "Überblick" shows no second copy of the same number.
 	await expect(sidebar(anna).getByTestId('nav-count-overview')).toHaveCount(0);
 	await expect(sidebar(anna).getByTestId('nav-mark-overview')).toHaveCount(0);

@@ -282,7 +282,7 @@
 	>
 		<span class="relative">
 			<Ic class="size-5" aria-hidden="true" />
-			{#if mark}<AttentionMark class="absolute -top-2 left-3 h-4 min-w-4 px-1 text-[10px]" {mark} testid="tab-attention" />{/if}
+			{#if mark}<AttentionMark class="absolute -top-2 left-3 h-4 min-w-4 px-1 text-[10px]" {mark} testid="tab-attention" all />{/if}
 		</span>
 		<span>{label}</span>
 	</button>

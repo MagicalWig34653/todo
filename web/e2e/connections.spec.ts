@@ -143,7 +143,7 @@ test('agent asks for a project outside its grant: notice in Für dich, allow or 
 	const card = cards.filter({ hasText: 'Gesperrt' });
 	await expect(card.getByTestId('access-title')).toHaveText('Build-Mac wollte auf Gesperrt zugreifen');
 	await expect(card).not.toContainText('Geheime Aufgabe');
-	await expect(page.getByRole('button', { name: /^Für dich\s*2$/ })).toBeVisible();
+	await expect(page.getByRole('button', { name: /^Für dich 2 warten auf dich/ })).toBeVisible();
 
 	// One click allows; the agent reads the project right away.
 	await card.getByTestId('access-allow').click();

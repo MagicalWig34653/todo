@@ -1170,6 +1170,8 @@ export const de = {
 	'sidebar.teamsEntry': 'Teams',
 	'sidebar.teamsBadge': '{count} offene Einladungen',
 	'sidebar.attention.open': 'Fragen und Reviews für dich: {count} offen',
+	'sidebar.attention.all': '{count} warten auf dich',
+	'sidebar.attention.allBlocking': '{count} warten auf dich, davon {blocking} blockierend',
 	'sidebar.attention.blocking': 'Fragen und Reviews für dich: {count} offen, davon {blocking} blockierend',
 	'sidebar.sharedEmpty': 'Projekte, die andere mit dir teilen, erscheinen hier.',
 	'teams.intro': 'Mit einem Team gibst du mehreren Personen auf einmal Zugriff auf Projekte. Teams legst du hier an, im Projekt wählst du dann „Teilen“.',

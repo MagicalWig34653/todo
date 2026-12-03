@@ -27,6 +27,7 @@
 - Kontrast (aus Farbwerten berechnet): blockierend hell 4,76, dunkel 6,88; dezent hell 6,41, dunkel 8,43.
 - Bilder: `~/Development/orchestrator/runtime/nachweise/todolino-seitenleiste-markierung/` mit `BILDER.md`.
 - Nach der Bildsichtung des Brains (03.12.): Zahl an „Überblick“ entfernt, Text „n offen, davon m blockierend“, 6 px Abstand zur grauen Aufgabenzahl. E2E zuerst rot (Name „3, davon blockierend: 1“), danach grün (`sidebar-attention` 3/3, `assignment` 18/18); Vitest 1006/1006, svelte-check 0; Bilder neu aufgenommen.
+- E2E auf `main` nach #17 rot: `passkey-flow` erwartete „Überblick 4“, `connections` „Für dich 2“ (die Zahl ist jetzt ein Abzeichen mit eigenem Text). Behoben; dabei „Für dich“ und Handy-Reiter mit eigenem Text „n warten auf dich, davon m blockierend“, weil dort auch Pläne, Bestätigungen und Zugriffsanfragen zählen. Rot zuerst (`sidebar-attention`), danach `sidebar-attention` 3/3, `assignment` 18/18, `connections` 5/5, `passkey-flow` 21/21 (zwei Läufe davor bei Last 50–70 an anderen Stellen rot, Favoriten bzw. Projekt-Reiter).
 - Offen: native App (Todolino Apple) als Folgekarte; Server-Deploy bei Lino.
 
 ## Nachtrag 03.12.2026 (5): update.sh zeigt vor dem Update, was neu ist (Karte `1A69D7DF`, Erwartung f-b9ec0d6d; Betriebsskripte + CI, kein Deploy, kein Image-Push von Hand)
