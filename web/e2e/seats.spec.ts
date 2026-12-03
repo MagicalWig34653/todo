@@ -46,6 +46,7 @@ function reportWithoutCardProject(): Report {
 	const r = report();
 	r.seats[0] = { ...r.seats[0], projectID: undefined, card: cardID() };
 	r.seats[1] = { ...r.seats[1], state: 'running', project: project.name, projectID: project.id, taskID: task.id };
+	r.seats[3] = { ...r.seats[3], card: 'ABCD1234' };
 	return r;
 }
 
@@ -177,8 +178,8 @@ test('header, groups and tiles show what the Brain reported', async () => {
 	await expect(tile('claude-3').getByTestId('seat-reason')).toHaveText('Grund: Wochenziel');
 	await expect(tile('codex-1').getByTestId('seat-project')).toContainText('Interne Werkzeuge');
 	// A reported title without a task ID is shown with its link status.
-	await expect(tile('codex-1').getByTestId('seat-card')).toContainText('Lint-Regeln prüfen');
-	await expect(tile('codex-1').getByTestId('seat-card')).toContainText('Keine Karte verknüpft');
+	await expect(tile('codex-1').getByTestId('seat-card')).toContainText('Gemeldete Karte: Lint-Regeln prüfen');
+	await expect(tile('codex-1').getByTestId('seat-card')).toContainText('Die Meldung enthält keinen Link zur Karte.');
 	await expect(tile('codex-1').getByRole('button')).toHaveCount(0);
 	await expect(tile('sofort')).toHaveAttribute('data-kind', 'instant');
 });
@@ -248,6 +249,10 @@ for (const width of [320, 390, 1280]) {
 			await expect(page.getByTestId('seat-tile')).toHaveCount(5);
 			await scheme(mode);
 			await expect(page.getByTestId('seat-tile')).toHaveCount(5);
+			const unlinked = tile('codex-1').getByTestId('seat-card');
+			await expect(unlinked).toContainText('Gemeldete Karte: ABCD1234');
+			await expect(unlinked).toContainText('Die Meldung enthält keinen Link zur Karte.');
+			await expect(unlinked.getByRole('link').or(unlinked.getByRole('button'))).toHaveCount(0);
 			await noOverflow(`${width} px ${mode}`);
 			// One column on a phone, two on a wide screen.
 			const a = (await tile('claude-1').boundingBox())!;
@@ -256,6 +261,9 @@ for (const width of [320, 390, 1280]) {
 			else expect(b.x, 'two columns').toBeGreaterThan(a.x + a.width / 2);
 			const name = `${width}-${mode === 'light' ? 'hell' : 'dunkel'}`;
 			if (test.info().project.name === 'chromium') await page.screenshot({ path: `${SHOTS}/uebersicht-${name}.png`, fullPage: false });
+			if (process.env.E2E_SEATS_SHOTS && width !== 320 && test.info().project.name === 'chromium') {
+				await tile('codex-1').screenshot({ path: `${SHOTS}/codex-${name}.png` });
+			}
 			// Stale and empty variant once per size in the light scheme.
 			if (mode === 'light') {
 				await simulate({ json: { serverTime: at(0), snapshot: { updatedAt: at(-47 * MIN), stale: true, ...report() } } });
