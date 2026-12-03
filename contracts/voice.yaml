@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Todolino Kanal #brain (Sprach- und Textnachrichten) und Sprachaufträge
-  version: 1.3.0
+  version: 1.4.0
   description: 'Telefon T1 (ADR 0030), Schritte 2 und 3 (1.1.0: Sprachaufträge, Runner-Fähigkeit sprache). Jedes Konto hat genau einen Kanal brain (beim ersten Gebrauch angelegt). Nur der Besitzer liest und
     schreibt; kein Teilen, kein Team, kein Projekt- oder Aufgabenbezug. Eine Nachricht hat eine Art (kind: text, voice_in, voice_out, status), einen
     Autor (author: person, agent), Text bzw. Transkript und optional einen Audio-Anhang (Rolle voice, contracts/attachments.yaml 1.1.0; der Anhang
@@ -36,7 +36,11 @@ info:
     Antwort aus Command Center und offenen Fragen, Klartext ohne Markdown, höchstens 4000 Zeichen, nur Daten des Kontos mit den Rechten der Person), refused (Klasse C wie löschen, übertragen,
     Freigabe entziehen, deployen: wird per Sprache nie ausgeführt, die Antwort verweist auf die App; es entsteht auch keine Bestätigungsanfrage) und forwarded (alles andere: bleibt für die Brain-Session
     im Kanal, der Person wird der Empfang bestätigt). Klasse C hat Vorrang vor einer Lage-Frage im selben Satz. Meldet der Runner das Ergebnis ohne replyText und ohne Antwortaudio, schreibt der Server
-    diese Antwort selbst als text-Nachricht des Brain.'
+    diese Antwort selbst als text-Nachricht des Brain.
+    Wolkenstimme (1.4.0, ADR 0030 Nachtrag R1 Schritt 4): Jede Antwort trägt cloudVoice. true heißt, der Runner darf den Antworttext einer Cloud-Stimme (OpenAI-TTS) geben; false
+    heißt nur lokale Stimme. refused und forwarded sind feste Texte (true). Eine status-Antwort ist false, sobald eine ihrer Zeilen aus einem lokal-only-Projekt stammt: Name des Projekts
+    oder eines Elternprojekts enthält „kubus“ (Groß-/Kleinschreibung und Akzente egal), oder das Projekt oder ein Elternprojekt steht in der Server-Umgebung
+    TODO_VOICE_LOCAL_ONLY_PROJECTS (UUIDs, durch Komma getrennt); Zeilen ohne bekanntes Projekt zählen als lokal-only. Ein Runner, der das Feld nicht erhält (älterer Server), spricht lokal.'
 security:
 - bearerAuth: []
 - sessionCookie: []
@@ -384,10 +388,11 @@ components:
         serverTime: {type: string, format: date-time}
     VoiceBrainReply:
       type: object
-      required: [intent, replyText]
+      required: [intent, replyText, cloudVoice]
       properties:
         intent: {type: string, enum: [status, refused, forwarded]}
         replyText: {type: string, maxLength: 4000}
+        cloudVoice: {type: boolean, description: 'seit 1.4.0: true = darf über eine Cloud-Stimme gesprochen werden, false = nur lokal (Inhalt aus einem lokal-only-Projekt, z. B. Kubus)'}
     VoiceJob:
       type: object
       required: [id, state, generation, messageID, attachmentID, requiredCapability, expiresAt, createdAt]
