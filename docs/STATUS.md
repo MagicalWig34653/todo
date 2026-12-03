@@ -1,5 +1,19 @@
 # Status
 
+## Checkpoint 03.12.2026 – UX-Umbau Schritt 2 „Ein Kartenfenster“ (Karte `5D791330`, Erwartung f-a117e8e4; nur PWA, kein Deploy)
+
+- Das Aufgabenfenster (`TaskDetail`, „Details“ in Listen, `?task=` der Projektseite) ist im Kartenfenster aufgegangen. Planung, Etiketten, Erinnerungen, Wiederholung und Abhängigkeiten speichern sofort in der Seitenspalte. Die Seitenspalte übernimmt Änderungen anderer live, auch bei offenem Fenster.
+- `?task=<id>`, `/task/<id>` und `/aufgabe/<id>` werden zu `?card=task:<id>`. Alte Reiter: `activity`/`report` führen zu `history`, `pipeline`/`changes`/`tests` zu `tech`.
+- Reiter Übersicht · Verlauf (Bericht und Ereignisse) · Technik (Pipeline und Live, nur mit Daten oder als aktueller Reiter).
+- Zeilen (Projektliste, Heute/Anstehend/Als Nächstes, Eingang) zeigen Häkchen, Titel und einen Statushinweis bei „In Arbeit“/„In Prüfung“. Dazu kommt ein Menü „⋯“ (`TaskMenu.svelte`, auch auf dem Board), das auch per Rechtsklick und langem Druck aufgeht: Öffnen, Link, Status, Verschieben, Löschen mit Rückfrage. Neue Bausteine `TaskLine.svelte` und `TaskMenu.svelte`. `TaskDetail.svelte` und `TaskRow.svelte` sind entfernt.
+- Klickwege (`design/ux-konzept/ist/klickwege.spec.ts`, K1–K6) und Bilder vorher/nachher stehen in `design/ux-konzept/schritt-2/README.md`. Status setzen kostet einen Klick mehr (1 → 2), Titel und Fälligkeit brauchen kein Scrollen mehr, je Zeile gibt es 2 statt 5 Bedienelemente.
+- Prüfung:
+  - Zuerst rot: Vitest mit 10 Fehlern; `card-window.spec.ts` auf dem alten Build.
+  - Danach grün: Vitest mit 1.002 Tests, svelte-check mit 0 Fehlern, die neue Spec `card-window` (8 Tests) und die angepassten Browser-Specs gegen das native Backend.
+  - In `card-tabs` und `card-detail` warten zwei Speicher-Prüfungen jetzt auf den Server statt mit ihm zu wetteifern.
+  - Fehler gefunden und behoben: Titel und Beschreibung, kurz nacheinander gespeichert, meldeten „Zwischenzeitlich geändert“. `InlineEdit.svelte` speichert sie jetzt nacheinander.
+- Offen: Schritt 3 (Navigation) gibt es nur auf Auftrag. Die E2E-Specs `seats`, `pipeline-retry`, `pipeline-execution` und `answer-no-jump` waren auf main schon vorher rot.
+
 ## Nachtrag 03.12.2026: Konzept Berechtigungen und Sichtbarkeit (Karte `C10D41E1`, Erwartung f-6f70df6f; nur Doku, nichts umgebaut)
 
 - Anlass: Lino 2.12. („Warum sieht Vaty die Plätze nicht? … Überall ein Schloss ist nicht geil, alles offen auch nicht“) und 3.12. (Plätze-Sichtbarkeit gehört ins Konzept).
