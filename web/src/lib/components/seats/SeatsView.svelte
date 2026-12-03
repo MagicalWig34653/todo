@@ -98,7 +98,7 @@
 			<Button variant="outline" class="max-menu:h-10" onclick={() => load()}>{t('seats.retry')}</Button>
 		</div>
 	{:else}
-		{#if failed}<p class="text-warning mb-3 text-sm" role="alert" data-testid="seats-refresh-failed">{t('seats.errorStale')}</p>{/if}
+		{#if failed}<p class="text-warning-ink mb-3 text-sm" role="alert" data-testid="seats-refresh-failed">{t('seats.errorStale')}</p>{/if}
 		{#if layout.empty}
 			<div data-testid="seats-empty">
 				<EmptyState title={t('seats.empty')} icon={Armchair}><p>{t('seats.emptyHint')}</p></EmptyState>
@@ -107,7 +107,7 @@
 			<SharedSeatsBlock block={primary} {ref} primary />
 		{:else if snapshot}
 			{#if mode === 'stale'}
-				<div class="bg-warning-soft text-warning border-warning/40 mb-4 flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-sm" role="status" data-testid="seats-stale">
+				<div class="bg-warning-soft text-warning-ink border-warning/40 mb-4 flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-sm" role="status" data-testid="seats-stale">
 					<TriangleAlert class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
 					<p><span class="font-semibold">{lastReportText(snapshot.updatedAt, ref)}</span> {t('seats.staleNote')}</p>
 				</div>
