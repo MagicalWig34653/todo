@@ -2,34 +2,53 @@
 
 Stand 3.12.2026, Auftrag f-d46211c8, Konzeptkarte `C10D41E1`.
 
-**Zustand: Entwurf, noch nicht am Board.** Die Todolino-Verbindung dieser Sitzung war nicht angemeldet. Die Karten unten sind fertig formuliert und müssen noch mit `create_task` und `set_dependencies` eingetragen werden. Vor dem Eintragen `search_tasks` je Titel ausführen (Dublettenprüfung war ohne Board nicht möglich).
+**Zustand: am Board (3.12.2026, 21:13).** Alle dreizehn Positionen aus Kapitel 7 haben eine Karte, die IDs stehen in der Übersicht. Die Abnahme R1 (3.12., „Needs changes“) verlangt fünf Korrekturen am Board. Sie stehen wortgenau im Abschnitt „Offene Board-Korrekturen“ und sind **noch nicht eingetragen**: Die Sitzung, die diese Datei nachgezogen hat, hatte keine Todolino-Anmeldung. Das Brain trägt sie ein und hakt sie dort ab.
 
 Quelle: `teile/70-reihenfolge.html` (Reihenfolge, Größe, Abhängigkeiten), `teile/60-faelle.html`, `teile/50-zugriff.html`, `teile/40-bestandsaufnahme.html`. Alle vierzehn Entscheidungen sind gefallen, keine Karte wartet auf Lino. Gebaut wird je Karte erst mit eigenem Auftrag.
 
 ## Übersicht
 
-| Nr. | Kartentitel | ID | Größe | hängt ab von |
+| Nr. | Kartentitel | ID | Größe | hängt ab von (Board) |
 |---|---|---|---|---|
-| 1 | Plätze für Team-Mitglieder | `EF38C247` (vorhanden, läuft als f-2cf9e148) | M | nichts |
-| 2 | Klartext statt „Forbidden“ | neu | M | nichts |
-| 3 | Sonderregeln öffnen, Papierkorb | neu | L | nichts (G1, G2 entschieden) |
-| 4 | OAuth mit Unterprojekten | neu | M | nichts (O1, O2 entschieden) |
-| 5 | „Zugriff anfragen“ für Personen | neu | M | 2 |
-| 6 | Konto-Freigaben und Seite „Zugriff“ | neu | L | 1, 5 |
-| 7 | Agenten starten als Projektrecht | neu | M | nichts (M2 entschieden) |
-| 8 | Macs teilen, mehrere Macs | neu | L | 6, 7 |
-| 9 | Sprache: Recht, Weg, Deckel | neu | L | 6, 8; läuft mit `044F3620` |
-| 10 | Server-KI (Claude-API) | neu | L | 6 |
-| 11 | Agenten-Freigaben vom Handy und Dauerfreigaben | `F96206D5` und `5364575A` (vorhanden) | L | 5, APNs-Schlüssel |
-| 12 | „Ansehen als …“ | neu | M | 6 |
-| 13 | Deploy-Nacharbeiten | neu | S | nichts |
+| 1 | Plätze für Team-Mitglieder | `EF38C247` (erledigt) | M | nichts |
+| 2 | Klartext statt „Forbidden“ | `5FB995A1` | M | nichts |
+| 3 | Sonderregeln öffnen, Papierkorb | `837D3736` | L | nichts (G1, G2 entschieden) |
+| 4 | OAuth mit Unterprojekten | `BBD9F607` | M | nichts (O1, O2 entschieden) |
+| 5 | „Zugriff anfragen“ für Personen | `030F01C6` | M | `5FB995A1` |
+| 6 | Konto-Freigaben und Seite „Zugriff“ | `3D955968` | L | `EF38C247`, `030F01C6` |
+| 7 | Agenten starten als Projektrecht | `4F2C1AE5` | M | nichts (M2 entschieden) |
+| 8 | Macs teilen, mehrere Macs | `087F27F9` | L | `3D955968`, `4F2C1AE5` |
+| 9 | Sprache: Recht, Weg, Deckel | `4504D313` | L | `3D955968`, `087F27F9`; läuft mit `044F3620` |
+| 10 | Server-KI: Schalter je Projekt, Freigabe, Protokoll | **noch anzulegen** (Korrektur 1) | L | `3D955968` |
+| 11 | Agenten-Freigaben vom Handy und Dauerfreigaben | `F96206D5` und `5364575A` (vorhanden) | L | `030F01C6`, APNs-Schlüssel |
+| 12 | „Ansehen als …“ | `4ED61DD6` | M | `3D955968` |
+| 13 | Deploy-Nacharbeiten | `D091535A` | S | nichts |
 
-Neu anzulegen sind elf Karten (2 bis 10, 12, 13). Karte 1 und Karte 11 gibt es schon; sie werden nur verknüpft.
+Sofort startbar, weil ohne Vorgänger: 2, 3, 4, 7 und 13.
 
-Am Board zu klären, weil von hier nicht einsehbar:
-- `5DE65616` (Brain-Vollmacht Verbindungen): Inhalt prüfen und an die passende Karte hängen, voraussichtlich Karte 4 (Verbindungen, OAuth) oder Karte 11 (Freigaben für Agenten). Nicht neu anlegen.
-- Karte 11: `F96206D5` und `5364575A` bleiben zwei Karten und werden zusammen gebaut. Beide bekommen die Abhängigkeit auf Karte 5; `5364575A` zusätzlich auf `F96206D5`.
-- Karten 2, 3 und 5 als „verwandt“ mit dem Bedienkonzept `03BA5012` verknüpfen (Gestaltung übernehmen, keine harte Abhängigkeit).
+Neu angelegt wurden zehn Karten (2 bis 9, 12, 13). Karte 1 und Karte 11 gab es schon. Karte 10 wurde am 3.12. irrtümlich auf die laufende Karte `A3402FAD` (Chat-Wächter, 90 %, PR #15) gelegt. `A3402FAD` ist nicht Karte 10: Sie baut den Chat-Wächter und ist der erste Nutzer der Server-KI. Karte 10 bekommt eine eigene Karte (Korrektur 1).
+
+## Offene Board-Korrekturen (Abnahme R1, 3.12.2026)
+
+Reihenfolge wie im Bericht `runtime/abnahmen/f-d46211c8.md` des Orchestrators. Jede Zeile ist ein Board-Aufruf.
+
+1. **Karte 10 (B1, B2)**
+   - `set_dependencies` an `A3402FAD`: die Abhängigkeit auf `3D955968` entfernen. Die Karte läuft unblockiert weiter.
+   - `create_task` im Projekt Todolino, Titel „Server-KI: Schalter je Projekt, Freigabe „nutzen“, Protokoll“, Text aus Abschnitt 10 unten, Elternbezug `C10D41E1`.
+   - `set_dependencies` an der neuen Karte: `3D955968`. Als „verwandt“ mit `A3402FAD` verknüpfen (keine harte Abhängigkeit).
+   - Kommentar an `A3402FAD`: „Die Abhängigkeit auf 3D955968 war ein Irrtum und ist entfernt. Diese Karte baut den Chat-Wächter wie beschrieben fertig. Schalter je Projekt, Konto-Freigabe „nutzen“ und Protokoll aus Kapitel 6.5 des Berechtigungskonzepts gehören nicht hierher, sie stehen auf der Karte <neue ID>.“
+   - Die neue ID oben in der Übersicht eintragen.
+2. **Karte 11 (B3, B4)**
+   - Kommentar an `F96206D5` und an `5364575A`, Text aus Abschnitt 11 unten (je der eigene Block).
+   - `5364575A` aus dem Projekt ShowerNow (`0FBD00F1`) nach Todolino (`A53494A1`) verschieben. Geht das Verschieben nicht: in Todolino mit gleichem Titel und Text neu anlegen, Abhängigkeiten `030F01C6` und `F96206D5` setzen, die alte Karte mit Verweis auf die neue schließen und die neue ID hier eintragen.
+3. **`5DE65616` (B5):** als „verwandt“ mit Karte 4 (`BBD9F607`) verknüpfen und dort kommentieren: „Gehört zum Berechtigungskonzept C10D41E1, Karte 4 (OAuth mit Unterprojekten): Beide ändern die Verbindungsverwaltung und `set_connection_projects`. Zusammen planen, damit die Auswahl mit Unterprojekten auch für die Brain-Vollmacht gilt.“ Die Zuordnung folgt dem Titel „Brain-Vollmacht: Verbindungen verwalten“. Der Kartentext war ohne Board nicht lesbar. Geht es darin um Freigaben für Agenten statt um die Verbindungsverwaltung, gehört die Karte zu Karte 11 (`F96206D5`).
+4. **Bedienkonzept (B6):** `5FB995A1`, `837D3736` und `030F01C6` als „verwandt“ mit `03BA5012` verknüpfen und je kommentieren: „Passt zum Bedienkonzept 03BA5012: dessen Gestaltung übernehmen, sobald sie abgestimmt ist. Keine harte Abhängigkeit, inhaltlich unabhängig.“
+5. **Kartentexte (B8, B9, B10)**
+   - `D091535A`: Text aus Abschnitt 13 unten übernehmen (drei Vorgaben, D1 als Hinweis).
+   - `030F01C6`, `3D955968`, `087F27F9`, `4504D313`, `4ED61DD6`: Zeile „Hängt ab von“ mit IDs wie unten.
+   - Alle zehn neuen Karten und die neue Karte 10: Elternbezug `C10D41E1` setzen, wenn das Board es zulässt.
+6. **Beleg:** `list_dependencies` für alle vierzehn Karten und `search_tasks` über alle Projekte je Kartentitel ausführen, Ergebnis ins Inventar. Erwartete Abhängigkeiten: Spalte „hängt ab von (Board)“ oben, dazu `5364575A` → `F96206D5`, und `A3402FAD` ohne `3D955968`.
+7. Fortschritt `EB2B0DFB` an `C10D41E1` ersetzen oder ergänzen: Zeile 10 mit der neuen ID, Hinweis „sofort startbar: 2, 3, 4, 7, 13“.
 
 ## Kartentexte
 
@@ -80,7 +99,7 @@ Jede neue Karte: Elternkarte bzw. Bezug `C10D41E1`, Text wie unten.
   - Erste Stellen: Projekt, Platz „Anderes Projekt“ (3.4).
   - Vorbild ist `2B04E7A6`.
 - Erledigt, wenn: Anfrage, Freigabe und Ablehnung an beiden ersten Stellen durchgehend getestet; Bilder aus Sicht von Anfragendem und Eigentümer.
-- Hängt ab von: 2.
+- Hängt ab von: Karte 2 (`5FB995A1`).
 
 ### 6 · Konto-Freigaben und Seite „Zugriff“ (L)
 
@@ -90,7 +109,7 @@ Jede neue Karte: Elternkarte bzw. Bezug `C10D41E1`, Text wie unten.
   - Die Plätze ziehen auf dieses Gerüst um.
   - Seite „Zugriff“ (5.4) und Baustein „Wer hat Zugriff“ (5.1) an Projekt, Platz, Mac und Verbindung.
 - Erledigt, wenn: Plätze laufen über die Konto-Freigabe, ohne dass sich für Mitglieder etwas ändert; Seite „Zugriff“ in 390 px und Desktop, hell und dunkel; ADR und Vertrag.
-- Hängt ab von: 1, 5.
+- Hängt ab von: Karte 1 (`EF38C247`), Karte 5 (`030F01C6`).
 
 ### 7 · Agenten starten als Projektrecht (M)
 
@@ -112,7 +131,7 @@ Jede neue Karte: Elternkarte bzw. Bezug `C10D41E1`, Text wie unten.
   - Server nimmt den ersten freien, erlaubten Mac; Besitzer kann eine Reihenfolge festlegen.
   - Baustein „Wer hat Zugriff“ an jedem Mac.
 - Erledigt, wenn: Lauf auf fremdem Mac nur mit beiden Bedingungen aus M1 möglich und getestet; Verteilung auf zwei Macs getestet; ADR.
-- Hängt ab von: 6, 7.
+- Hängt ab von: Karte 6 (`3D955968`), Karte 7 (`4F2C1AE5`).
 
 ### 9 · Sprache: Recht, Weg, Deckel (L)
 
@@ -124,37 +143,56 @@ Jede neue Karte: Elternkarte bzw. Bezug `C10D41E1`, Text wie unten.
   - Ein Schlüssel des Servers, Deckel je Nutzer 5 € im Monat, je Person änderbar; Verbrauch sichtbar (S1).
   - Riskante Befehle bleiben gesperrt, mit Satz warum und wo es geht.
 - Erledigt, wenn: Vaty mit Freigabe per Sprache nur tut, was er in der Oberfläche darf; Deckel greift und wird angesagt; Tests.
-- Hängt ab von: 6, 8. Läuft mit der Sprachstrecke T1 (`044F3620`).
+- Hängt ab von: Karte 6 (`3D955968`), Karte 8 (`087F27F9`). Läuft mit der Sprachstrecke T1 (`044F3620`).
 
-### 10 · Server-KI (Claude-API) (L)
+### 10 · Server-KI: Schalter je Projekt, Freigabe „nutzen“, Protokoll (L)
 
-- Ziel: Der Server kann die Claude-API nutzen, zuerst für den Chat-Wächter (6.5).
+Eigene Karte, noch anzulegen (Korrektur 1). Nicht `A3402FAD`.
+
+- Ziel: Wer die Claude-API des Servers nutzen darf und für welche Projekte, ist einstellbar und nachvollziehbar (6.5). Erster Nutzer ist der Chat-Wächter (`A3402FAD`).
 - Vorgaben:
   - Einschalten nur durch Server-Admins; Schlüssel im Secret-Speicher, von Lino angelegt.
   - Konto-Freigabe „nutzen“ durch den Admin, Standard nur Lino.
-  - Schalter je Projekt, Standard aus, vererbt auf Unterprojekte; Kubus bleibt aus (K1). Ist er an, steht der Hinweis für alle sichtbar am Projekt.
+  - Schalter je Projekt, Standard aus, vererbt auf Unterprojekte. Kubus bleibt aus (K1, von Lino am 3.12. entschieden). Ist er an, steht der Hinweis für alle sichtbar am Projekt.
   - Je Aufruf nur die betroffene Karte und ihr Chat; keine Anhänge, keine Zugangsdaten.
   - Verbrauch in der PWA, Warnung bei 80 %; bei erreichtem Limit geht Unklares ans Brain.
   - Protokoll je Aufruf ohne Inhalte, sichtbar für Admin und Projekt-Eigentümer.
-- Erledigt, wenn: Chat-Wächter antwortet bei ausgeschaltetem Mac; bei Schalter aus verlässt nachweislich nichts den Server (Test); Protokoll und Verbrauch sichtbar.
-- Hängt ab von: 6. Schlüssel und Ausgabenlimit in der Console legt Lino an.
+- Erledigt, wenn: der Schalter in den Projekt-Einstellungen steht und der Server ihn prüft; für Kubus steht er auf aus (K1); ist er an, zeigt das Projekt den Hinweis; bei Schalter aus verlässt nachweislich nichts den Server (Test); Protokoll und Verbrauch sichtbar.
+- Hängt ab von: Karte 6 (`3D955968`). Verwandt: `A3402FAD` (Chat-Wächter, läuft, hängt nicht von dieser Karte ab). Schlüssel und Ausgabenlimit in der Console legt Lino an.
+- Quelle: Berechtigungskonzept `C10D41E1`, Abschnitt 6.5 und Kapitel 7; `design/berechtigungskonzept/umsetzungskarten.md` auf main.
 
 ### 11 · Agenten-Freigaben vom Handy und Dauerfreigaben (L, vorhandene Karten)
 
-- Karten: `F96206D5` (einzeln vom Handy erlauben) und `5364575A` (Dauerfreigaben). Nicht neu anlegen; diesen Text als Kommentar ergänzen.
+- Karten: `F96206D5` (einzeln vom Handy erlauben) und `5364575A` (Dauerfreigaben). Nicht neu anlegen. Die Kommentare unten sind noch einzutragen (Korrektur 2).
 - Vorgaben (6.6):
   - Auf den vorhandenen Bestätigungsanfragen und Push. Erlauben darf nur die Person, deren Sitzung fragt. Nie automatisch.
   - Anfrage erscheint in „Für dich“ wie die Anfragen aus Karte 5.
   - Dauerfreigaben je Projekt und Aktionsart (Build-Upload, Push, Merge), für alle Verbindungen der Person im Projekt (A1); vom Eigentümer erteilt, am Projekt sichtbar, jederzeit widerrufbar; der Agent liest sie beim Sitzungsstart.
   - Server-Deploys und App-Store-Veröffentlichungen bleiben ausgenommen.
-- Hängt ab von: 5, APNs-Schlüssel.
+- Hängt ab von: Karte 5 (`030F01C6`), APNs-Schlüssel. `5364575A` zusätzlich von `F96206D5`.
+
+Kommentar für `F96206D5`:
+
+> Vorgaben aus dem Berechtigungskonzept C10D41E1 (Abschnitt 6.6, Kapitel 7 Karte 11), von Lino am 3.12.2026 entschieden:
+> - Aufbau auf den vorhandenen Bestätigungsanfragen und Push. Erlauben darf nur die Person, deren Sitzung fragt. Nie automatisch.
+> - Die Anfrage erscheint in „Für dich“ wie die Anfragen aus Karte 5 (030F01C6).
+> - Server-Deploys und App-Store-Veröffentlichungen bleiben ausgenommen.
+> - Wird zusammen mit 5364575A (Dauerfreigaben, Entscheidung A1) gebaut. Hängt ab von 030F01C6 und dem APNs-Schlüssel.
+
+Kommentar für `5364575A`:
+
+> Linos Entscheidung A1 (3.12.2026, Berechtigungskonzept C10D41E1, Abschnitt 6.6):
+> - Dauerfreigaben gelten je Projekt und Aktionsart (Build-Upload, Push, Merge), für alle Verbindungen der Person im Projekt.
+> - Der Eigentümer erteilt sie. Sie sind am Projekt sichtbar und jederzeit widerrufbar. Der Agent liest sie beim Sitzungsstart.
+> - Server-Deploys und App-Store-Veröffentlichungen bleiben ausgenommen, dafür gibt es keine Dauerfreigabe.
+> - Wird zusammen mit F96206D5 gebaut. Hängt ab von F96206D5, 030F01C6 und dem APNs-Schlüssel.
 
 ### 12 · „Ansehen als …“ (M)
 
 - Ziel: Der Eigentümer sieht eine Seite so, wie eine gewählte Person sie sieht (Kapitel 5, 5.4).
 - Vorgaben: nur lesend, deutlich als Ansicht gekennzeichnet, keine Aktion im Namen der Person.
 - Erledigt, wenn: „Ansehen als Vaty“ für Projekt, Plätze und Seite „Zugriff“ stimmt mit Vatys echter Sicht überein (Vergleichstest); Bilder hell und dunkel.
-- Hängt ab von: 6.
+- Hängt ab von: Karte 6 (`3D955968`).
 
 ### 13 · Deploy-Nacharbeiten (S)
 
@@ -163,17 +201,19 @@ Jede neue Karte: Elternkarte bzw. Bezug `C10D41E1`, Text wie unten.
   - Erklärtext am deaktivierten Knopf für Lesende: „Deploys starten und freigeben braucht Bearbeiten. Lino oder Vaty können das ändern.“
   - Agenten-Befehl „Ziel testen“ verlangt ein Schreib-Recht.
   - Wirkungslose Server-Einstellung „Interne Deploy-Ziele“ entfernen.
-  - D1 ändert nichts: eigene Pläne darf man freigeben, Pläne von Agenten gibt ein Mensch frei.
-- Erledigt, wenn: alle drei Punkte umgesetzt und getestet; Vertrag angepasst.
+- Hinweis: D1 ändert nichts. Eigene Pläne darf man freigeben, Pläne von Agenten gibt ein Mensch frei.
+- Erledigt, wenn: alle drei Vorgaben umgesetzt und getestet; Vertrag angepasst.
 - Hängt ab von: nichts.
 
-## Abhängigkeiten für `set_dependencies`
+## Abhängigkeiten (Soll am Board)
 
-- 5 → 2
-- 6 → 1 (`EF38C247`), 5
-- 8 → 6, 7
-- 9 → 6, 8
-- 10 → 6
-- 11 (`F96206D5`, `5364575A`) → 5
-- 12 → 6
-- 2, 3, 4, 7, 13: keine
+- `030F01C6` (5) → `5FB995A1` (2)
+- `3D955968` (6) → `EF38C247` (1), `030F01C6` (5)
+- `087F27F9` (8) → `3D955968` (6), `4F2C1AE5` (7)
+- `4504D313` (9) → `3D955968` (6), `087F27F9` (8)
+- neue Karte 10 → `3D955968` (6)
+- `F96206D5` (11) → `030F01C6` (5)
+- `5364575A` (11) → `030F01C6` (5), `F96206D5`
+- `4ED61DD6` (12) → `3D955968` (6)
+- `5FB995A1`, `837D3736`, `BBD9F607`, `4F2C1AE5`, `D091535A`: keine
+- `A3402FAD`: keine aus diesem Konzept (die Abhängigkeit auf `3D955968` wird entfernt)
