@@ -88,6 +88,13 @@ describe('assistant usage view (A3402FAD)', () => {
 		expect(assistantNote(mine, [mine, reply])).toBeNull();
 		expect(assistantNote(mine, [reply, mine])).toBe('comments.assistant.forwarded');
 	});
+	it('ends the hand-over note when another person answers, not when the writer adds more (f-b9ea9a80 B9)', () => {
+		const mine = { id: 'm1', authorID: 'lina', authorKind: 'person', assistantState: 'brain' as const };
+		const other = { id: 'p2', authorID: 'ben', authorKind: 'person' };
+		const more = { id: 'm2', authorID: 'lina', authorKind: 'person' };
+		expect(assistantNote(mine, [mine, other])).toBeNull();
+		expect(assistantNote(mine, [mine, more])).toBe('comments.assistant.forwarded');
+	});
 	it('uses no technical terms in what people read (f-b9ea9a80 B4)', () => {
 		for (const [key, text] of Object.entries(deAssistant)) {
 			if (key === 'settings.verwaltung-claude-api') continue;

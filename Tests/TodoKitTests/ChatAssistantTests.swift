@@ -99,15 +99,11 @@ final class ChatAssistantTests: XCTestCase, @unchecked Sendable {
         defer { Task { await f.test.shutdown() } }
         let id = try await personMessage(f, "Wie weit ist die Login-Seite?")
         let outcome = await ChatAssistant.handle(commentID: id, app: f.app)
-        XCTAssertEqual(outcome, .brain("project_not_released"))
+        XCTAssertEqual(outcome, .skipped("project_not_released"))
         XCTAssertTrue(fake.requests.isEmpty, "no data of a project without release may leave the server")
-        // Visible as forwarded (abnahme f-b9ea9a80 B3), without any cost.
-        let found = try await AssistantRun.query(on: f.app.db).filter(\.$commentID == id).first()
-        let run = try XCTUnwrap(found)
-        XCTAssertEqual(run.outcome, "brain")
-        XCTAssertEqual(run.reason, "project_not_released")
-        XCTAssertEqual(run.costMicroUSD, 0)
-        XCTAssertEqual(run.models, "")
+        // No row, no state: the server promises nothing where it has no say (abnahme f-b9ea9a80 B9).
+        let runs = try await AssistantRun.query(on: f.app.db).count()
+        XCTAssertEqual(runs, 0)
     }
 
     func testAgentMessagesAreIgnored() async throws {
@@ -417,8 +413,9 @@ final class ChatAssistantTests: XCTestCase, @unchecked Sendable {
 
     // MARK: Nachforderung f-b9ea9a80 (B1, B3, B5)
 
-    /// B3: every message the server does not answer itself carries "brain", also without release and at the limit.
-    func testForwardedStateWithoutReleaseAndAtTheLimit() async throws {
+    /// B3/B9: "brain" (the hand-over note) only in released projects, also at the limit; without release no state at all,
+    /// because nobody may be there to answer (customer projects, conversations between people).
+    func testForwardedStateOnlyInReleasedProjects() async throws {
         let (f, _) = try await fixture(released: false)
         defer { Task { await f.test.shutdown() } }
         let notReleased = try await personMessage(f, "Wie weit ist die Login-Seite?")
@@ -435,9 +432,8 @@ final class ChatAssistantTests: XCTestCase, @unchecked Sendable {
         let reply = try await f.test.rawReply(.GET, "/v1/tasks/\(f.taskID)/comments", body: Data(), token: f.token)
         let list = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(reply.text.utf8)) as? [[String: Any]])
         func state(_ id: UUID) -> String? { list.first { ($0["id"] as? String) == id.uuidString }?["assistantState"] as? String }
-        XCTAssertEqual(state(notReleased), "brain")
+        XCTAssertNil(state(notReleased))
         XCTAssertEqual(state(atLimit), "brain")
-        // The usage page counts only what concerned the API: the limit case, not the project without release.
         let status = try await ChatAssistant.status(app: f.app, db: f.app.db)
         XCTAssertEqual(status.forwarded, 1)
     }
@@ -463,12 +459,14 @@ final class ChatAssistantTests: XCTestCase, @unchecked Sendable {
         XCTAssertEqual(state, "answered")
     }
 
-    /// B3: without release the REST answer already says "brain"; without a key nothing changes (no state, no row).
-    func testRESTMessageWithoutReleaseIsForwardedAtOnceAndWithoutKeyUnchanged() async throws {
+    /// B9: without release or without a key nothing changes (no state, no row): no promise of an answer.
+    func testRESTMessageWithoutReleaseOrKeyIsUnchanged() async throws {
         let (f, _) = try await fixture(released: false)
         defer { Task { await f.test.shutdown() } }
         let created = try await f.test.json(.POST, "/v1/tasks/\(f.taskID)/comments", ["body": "Hallo?"], token: f.token)
-        XCTAssertEqual(created.body?["assistantState"] as? String, "brain")
+        XCTAssertNil(created.body?["assistantState"])
+        let none = try await AssistantRun.query(on: f.app.db).count()
+        XCTAssertEqual(none, 0)
 
         let (g, _) = try await fixture(key: false)
         defer { Task { await g.test.shutdown() } }
