@@ -632,8 +632,10 @@ struct DeployUploadService: Sendable {
     // MARK: Run
 
     /// The approval of a person: checks that the plan still describes this target, takes the target's lock and runs.
+    /// The deploy right is the project role "edit" (Lino 2.12.: Vaty deploys without managing the project, ADR 0039 addendum
+    /// "Deploy-Recht"). Targets, credentials and the host key stay with "manage".
     func approve(planID: UUID, overrideDrift: Bool, confirmProd: Bool = false) async throws -> DeployPlanDTO {
-        let (found, t) = try await plan(planID, role: .manage)
+        let (found, t) = try await plan(planID, role: .edit)
         try await requireNotExpired(found)
         let targetID = try t.requireID(), userID = try user.requireID()
         try await closeInterrupted(targetID, on: db)

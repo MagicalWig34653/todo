@@ -225,16 +225,16 @@ extension DeployTargetTests {
             let token = try await f.mcpToken()
             let agent = try await call(f, .POST, "/v1/deploy-plans/\(id(made))/approve", ["overrideDrift": true], session: token)
             XCTAssertEqual(agent.status, .unauthorized)
-            // Edit rights are not enough to write to a server.
-            let person = User(displayName: "Editor", isAdmin: false)
+            // Below the deploy right (project role "edit") nobody writes to a server (Lino 2.12.: edit may deploy, comment may not).
+            let person = User(displayName: "Commenter", isAdmin: false)
             try await person.save(on: f.app.db)
-            let editor = try person.requireID().uuidString, editorSession = AuthSupport.randomToken()
-            try await UserSession(userID: person.requireID(), tokenHash: AuthSupport.hash(editorSession),
+            let commenter = try person.requireID().uuidString, commenterSession = AuthSupport.randomToken()
+            try await UserSession(userID: person.requireID(), tokenHash: AuthSupport.hash(commenterSession),
                                   expiresAt: Date().addingTimeInterval(3600)).save(on: f.app.db)
-            let grant = try await call(f, .PUT, "/v1/projects/\(f.projectID)/grants", ["principalType": "person", "principalID": editor, "role": "edit"])
+            let grant = try await call(f, .PUT, "/v1/projects/\(f.projectID)/grants", ["principalType": "person", "principalID": commenter, "role": "comment"])
             XCTAssertEqual(grant.status, .ok, grant.text)
-            let asEditor = try await call(f, .POST, "/v1/deploy-plans/\(id(made))/approve", ["overrideDrift": true], session: editorSession)
-            XCTAssertTrue([HTTPStatus.forbidden, .notFound].contains(asEditor.status), asEditor.text)
+            let asCommenter = try await call(f, .POST, "/v1/deploy-plans/\(id(made))/approve", ["overrideDrift": true], session: commenterSession)
+            XCTAssertTrue([HTTPStatus.forbidden, .notFound].contains(asCommenter.status), asCommenter.text)
 
             let locked = try await call(f, .POST, "/v1/deploy-plans/\(id(made))/approve", ["overrideDrift": false])
             XCTAssertEqual(locked.status, .conflict)
@@ -252,6 +252,34 @@ extension DeployTargetTests {
             let again = try await call(f, .POST, "/v1/deploy-plans/\(id(made))/approve", ["overrideDrift": true])
             XCTAssertEqual(again.status, .conflict)
             XCTAssertEqual(f.transport.writes.count, 1)
+        }
+    }
+
+    /// Abnahme f-a5b894fb, Befund 2: approving, uploading and the way back need the deploy right (project role "edit", e.g. Vaty),
+    /// not "manage". Targets and their credentials stay with "manage".
+    func testAPersonWithEditRightsApprovesUploadsAndRollsBackButCannotChangeTheTarget() async throws {
+        try await fixture { f in
+            let t = try await target(f)
+            f.transport.files = ["index.php": Data("alt\n".utf8)]
+            let person = User(displayName: "Vaty", isAdmin: false)
+            try await person.save(on: f.app.db)
+            let editor = try person.requireID().uuidString, session = AuthSupport.randomToken()
+            try await UserSession(userID: person.requireID(), tokenHash: AuthSupport.hash(session), expiresAt: Date().addingTimeInterval(3600)).save(on: f.app.db)
+            let grant = try await call(f, .PUT, "/v1/projects/\(f.projectID)/grants", ["principalType": "person", "principalID": editor, "role": "edit"])
+            XCTAssertEqual(grant.status, .ok, grant.text)
+
+            let made = try await plan(f, t, [Self.upload("index.php", "neu\n")])
+            let requested = try await call(f, .POST, "/v1/deploy-plans/\(id(made))/request", [:], session: session)
+            XCTAssertEqual(requested.body["state"] as? String, "requested", requested.text)
+            let done = try await call(f, .POST, "/v1/deploy-plans/\(id(made))/approve", ["overrideDrift": true], session: session)
+            XCTAssertEqual(done.status, .ok, done.text)
+            XCTAssertEqual(done.body["state"] as? String, "succeeded", done.text)
+            XCTAssertEqual(text(f), ["index.php": "neu\n"])
+            let back = try await call(f, .POST, "/v1/deploy-plans/\(id(made))/rollback", [:], session: session)
+            XCTAssertEqual(back.status, .ok, back.text)
+            // Credentials and settings of the target stay with "manage".
+            let changed = try await call(f, .PATCH, "/v1/deploy-targets/\(t)", ["name": "Anders"], session: session)
+            XCTAssertTrue([HTTPStatus.forbidden, .notFound].contains(changed.status), changed.text)
         }
     }
 
