@@ -70,7 +70,7 @@ func registerLiveMiddleware(_ app: Application) {
     use(PlanningDependency.self); use(PlanningMilestone.self); use(PlanningMilestoneTask.self)
     use(UserPreferences.self); use(ActionRequest.self); use(SystemStatus.self)
     use(TaskLiveSession.self); use(TaskLiveEvent.self); use(SessionStatus.self)
-    use(SeatSnapshot.self)
+    use(SeatSnapshot.self); use(SeatVisibility.self)
     use(TaskPlan.self); use(TaskPipelineStep.self); use(TaskPipelineExecution.self)
     // Sharing: invitations, membership changes, team projects and grants must reach the other account's open views.
     use(Team.self); use(TeamMembership.self); use(ProjectGrant.self)

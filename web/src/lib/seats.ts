@@ -1,5 +1,7 @@
 /** Seat overview "Plätze" (contracts/seats.yaml): grouping, counters, age texts and the stale rule. Pure and testable. */
-import type { Seat, SeatAmpel, SeatKind, SeatState, SeatsHeader, SeatsSnapshot } from './api.js';
+import type {
+	Seat, SeatAmpel, SeatBlockCategory, SeatKind, SeatState, SeatsHeader, SeatsResponse, SeatsSnapshot, SeatsTeamVisibility, SharedSeat, SharedSeats
+} from './api.js';
 import type { CardRef } from './cardRef.js';
 import type { MessageKey } from './i18n/de.js';
 import { t } from './i18n/index.js';
@@ -9,23 +11,73 @@ import { durationText } from './now.js';
 export const STALE_AFTER_MS = 15 * 60 * 1000;
 const KIND_ORDER: SeatKind[] = ['claude', 'codex', 'instant'];
 
-export interface SeatGroup { kind: SeatKind; seats: Seat[] }
+/** An own seat or one a team member shares (filtered by the server). */
+export type AnySeat = Seat | SharedSeat;
+export interface SeatGroup<T extends AnySeat = Seat> { kind: SeatKind; seats: T[] }
 export interface SeatCounts { running: number; free: number; blocked: number }
 export type Tone = 'ok' | 'warn' | 'bad' | 'none';
 
 /** Claude seats, then the Codex seat, then the instant seat; seats stay in the reported order, empty groups are left out. */
-export function groupSeats(seats: readonly Seat[]): SeatGroup[] {
+export function groupSeats<T extends AnySeat>(seats: readonly T[]): SeatGroup<T>[] {
 	return KIND_ORDER.map((kind) => ({ kind, seats: seats.filter((s) => s.kind === kind) })).filter((g) => g.seats.length > 0);
 }
 
 export const groupTitle = (kind: SeatKind, count: number): string => t(`seats.group.${kind}${count === 1 ? 'One' : ''}` as MessageKey);
 
-export function seatCounts(seats: readonly Seat[]): SeatCounts {
+export function seatCounts(seats: readonly AnySeat[]): SeatCounts {
 	const c: SeatCounts = { running: 0, free: 0, blocked: 0 };
 	for (const s of seats) if (s.state in c) c[s.state] += 1;
 	return c;
 }
-export const summaryText = (c: SeatCounts): string => t('seats.summary', { running: c.running, free: c.free, blocked: c.blocked });
+/** "2 von 5 Plätzen frei · 2 belegt · 1 gesperrt"; the total is the number of seats shown. Same line for the owner and for members. */
+export function summaryText(c: SeatCounts): string {
+	const total = c.running + c.free + c.blocked;
+	return t(total === 1 ? 'seats.summaryOne' : 'seats.summary', { total, running: c.running, free: c.free, blocked: c.blocked });
+}
+
+const isShared = (s: AnySeat): s is SharedSeat => 'otherProject' in s;
+
+/** One of the five fixed words (ADR 0049, P2); null without a category. */
+export const blockCategoryText = (c: SeatBlockCategory | null | undefined): string | null => (c ? t(`seats.blockCategory.${c}` as MessageKey) : null);
+
+/** "Grund: Wochenziel": shared seats carry the fixed word, own seats the Brain's text. */
+export function seatBlockedText(s: AnySeat): string {
+	const reason = isShared(s) ? blockCategoryText(s.blockCategory) : s.blockReason?.trim();
+	return reason ? t('seats.blockedText', { reason }) : t('seats.blockedNoReason');
+}
+
+/** A busy shared seat in a project the reader may not read: no name, no card, no times. */
+export const seatShowsOtherProject = (s: AnySeat): boolean => isShared(s) && s.otherProject && s.state === 'running';
+
+export const otherProjectHint = (owner: string): string => t('seats.otherProjectHint', { owner });
+export const sharedTitle = (b: Pick<SharedSeats, 'ownerName'>): string => t('seats.shared.title', { owner: b.ownerName });
+export const sharedIntroText = (b: Pick<SharedSeats, 'ownerName' | 'teamName'>): string =>
+	t('seats.shared.intro', { owner: b.ownerName, team: t('seats.team', { name: b.teamName }) });
+export const ownerOnlyText = (owner: string): string => t('seats.shared.ownerOnly', { owner });
+
+/** "Team LAB (3 Mitglieder)" or "(1 Mitglied)". */
+export const teamLabel = (name: string, members: number): string =>
+	members === 1 ? t('seats.teamMembersOne', { name }) : t('seats.teamMembers', { name, count: members });
+
+/** The owner's line "Sichtbar für: …"; null when the account has no team (the line is left out). */
+export function visibleToText(list: readonly SeatsTeamVisibility[] | null | undefined): string | null {
+	if (!list?.length) return null;
+	const teams = list.filter((v) => v.visible).map((v) => teamLabel(v.teamName, v.memberCount));
+	return teams.length ? t('seats.visibleTo', { teams: teams.join(', ') }) : t('seats.visibleToNone');
+}
+
+/**
+ * What the page shows: own seats on top; without own seats the first shared block takes the page head (`primary`),
+ * every further shared block is a section of its own. `empty` when there is nothing at all (also old servers without `shared`).
+ */
+export function seatsLayout(data: Pick<SeatsResponse, 'snapshot' | 'shared'>): {
+	own: SeatsSnapshot | null; primary: SharedSeats | null; sections: SharedSeats[]; empty: boolean;
+} {
+	const own = data.snapshot ?? null;
+	const shared = data.shared ?? [];
+	const primary = own ? null : (shared[0] ?? null);
+	return { own, primary, sections: own ? [...shared] : shared.slice(1), empty: !own && shared.length === 0 };
+}
 
 /** Text first; the tone only adds colour. */
 export function seatStateInfo(state: SeatState): { text: string; tone: Tone } {
@@ -108,6 +160,6 @@ export const seatsView = (snapshot: SeatsSnapshot | null, ref: Date): 'empty' | 
 	!snapshot ? 'empty' : isStale(snapshot, ref) ? 'stale' : 'fresh';
 
 /** The card dialog loads the task and its project from the task ID. */
-export function seatCardRef(s: Pick<Seat, 'card' | 'taskID'>): CardRef | null {
+export function seatCardRef(s: Pick<AnySeat, 'card' | 'taskID'>): CardRef | null {
 	return s.card && s.taskID ? { type: 'task', id: s.taskID } : null;
 }

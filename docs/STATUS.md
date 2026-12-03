@@ -9,6 +9,13 @@
 - review-variants rot auf main (f3d759a0, 9a273c16) kommt nicht von dieser Karte: Reiter „Aktivität“ hieß inzwischen „Verlauf“ (behoben in 95c482cc) und Variantenbilder; die Spec berührt die Seitenleiste nicht.
 - Offen: Abnahme R3; Swift-App laut Lino 1.12. zurückgestellt; Server-Deploy bei Lino.
 
+## Nachtrag 03.12.2026 (10): Plätze für Team-Mitglieder (Karte `EF38C247`, Erwartung f-2cf9e148; Backend + PWA + Vertrag, kein Deploy)
+
+- Grundlage: Berechtigungskonzept `C10D41E1` Kapitel 3 (P1 bis P3, Präzisierung P2), ADR 0049 (ersetzt in ADR 0047 „nur dort lesbar“).
+- Server: `GET /v1/seats`/MCP `get_seats` liefern additiv `visibleTo` (Eigentümer) und `shared` (Mitglieder). Filter im Server: Projekt und Karte nur bei Leserecht (Namen aus der DB, Karte nur wenn sie zum Projekt gehört), sonst `otherProject`; Sperrgrund nur als festes Wort `blockCategory`; Platzname nur `<Art>-<Nummer>`, sonst „Platz n“; kein Kopf, Auftrag, Marken, Sofort-Platz. MCP zusätzlich nur erlaubte Projekte der Verbindung. `PUT /v1/seats/visibility`, Tabelle `seat_visibility` (Migration `CreateSeatVisibility`, ungeprüft auf MariaDB außer CI). `contracts/seats.yaml` 1.1.0, Handbuch 1.71.0.
+- PWA: Zählzeile „2 von 5 Plätzen frei · 2 belegt · 1 gesperrt“ für alle, „Sichtbar für: Team … · Ändern“ (Popover mit Schalter je Team), Abschnitt „Plätze von Lino · du siehst sie als Mitglied von Team LAB.“, Kachel „Anderes Projekt“, Leerzustand „Noch keine Plätze“.
+- Tests: `SeatsSharingTests` 19 Fälle nach Testliste 3.7 (zuerst 19/19 rot, dann grün), `SeatsTests` 13 grün, vitest 1025 grün, svelte-check 0 Fehler, E2E `seats-team.spec.ts` (zwei echte Konten) und `seats.spec.ts`.
+- Offen: Knopf „Zugriff anfragen“ (zweite Stufe), Karten 2/3 des Konzepts, Apple-Oberfläche, Hilfe-Seite erwähnt die Team-Sichtbarkeit noch nicht.
 ## Nachtrag 03.12.2026 (11): Seitenleiste, Nachforderung nach Abnahme R1 (Karte `24F7DABC`, Erwartung f-0354720d; nur PWA, kein Deploy)
 
 - Anlass: Abnahme R1 „Needs changes“ (`orchestrator/runtime/abnahmen/f-0354720d.md`): rote Zahl im gemischten Projekt las sich als „alle blockierend“; kein Beleg für geteilte Projekte; Politur (Review-Symbol, „Für dich“ unterscheidbar, Reiter-Symbol verdeckt, stiller Altstand nach Ladefehler).

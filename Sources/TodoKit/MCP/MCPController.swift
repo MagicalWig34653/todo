@@ -168,7 +168,7 @@ struct MCPController: RouteCollection {
             return try await callPipeline(name, a, user: user, grant: grant, db: db)
         }
         if Self.seatsTools.contains(where: { $0.name == name }) {
-            return try await callSeats(name, a, user: user, db: db)
+            return try await callSeats(name, a, user: user, grant: grant, db: db)
         }
         if Self.liveSessionTools.contains(where: { $0.name == name }) {
             return try await callLiveSession(name, a, user: user, grant: grant, db: db)

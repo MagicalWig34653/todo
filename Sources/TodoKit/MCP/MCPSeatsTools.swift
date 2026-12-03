@@ -1,8 +1,8 @@
 import Fluent
 import Vapor
 
-/// Seats overview (card 2E48429F, contracts/seats.yaml). Same service as REST (`SeatsService`); the snapshot belongs to
-/// the account, so there is no project or grant check (the OAuth scope is the gate).
+/// Seats overview (card 2E48429F, contracts/seats.yaml). Same service as REST (`SeatsService`). The own snapshot belongs to
+/// the account (the OAuth scope is the gate); seats shared by team members are filtered to the connection's projects (ADR 0049).
 extension MCPController {
     static let seatsTools: [Tool] = [
         Tool(name: "report_seats", scope: "tasks:write",
@@ -13,12 +13,12 @@ extension MCPController {
                                             "items": .object(["type": .string("object")])])],
              required: ["seats"]),
         Tool(name: "get_seats", scope: "tasks:read",
-             description: "Read your last seats snapshot: {serverTime, snapshot:{updatedAt, stale, header, seats}|null}. snapshot is null while nothing was reported; stale is true when it is older than 15 minutes (set by the server).",
+             description: "Read your last seats snapshot and the seats team members share with you: {serverTime, snapshot:{updatedAt, stale, header, seats}|null, visibleTo:[{teamID, teamName, memberCount, visible, isDefault}], shared:[{ownerID, ownerName, teamID, teamName, updatedAt, stale, counts:{total, free, running, blocked}, seats:[{id, kind, state, blockCategory?, otherProject, project?, projectID?, card?, taskID?, since?, deadline?, lastSign?}]}]}. snapshot is null while nothing was reported; stale is true when it is older than 15 minutes (set by the server). Shared seats show project and card only for projects you and this connection may read, otherwise otherProject is true; blockCategory is weeklyGoal|timeWindow|machineLoad|disk|other.",
              properties: [:]),
     ]
 
-    func callSeats(_ name: String, _ a: JSONValue, user: User, db: any Database) async throws -> JSONValue {
-        let service = SeatsService(user: user, db: db)
+    func callSeats(_ name: String, _ a: JSONValue, user: User, grant: OAuthGrant, db: any Database) async throws -> JSONValue {
+        let service = SeatsService(user: user, db: db, allowedProjects: Set(grant.effectiveProjects))
         switch name {
         case "report_seats": return try .encoded(try await service.report(a))
         case "get_seats": return try .encoded(try await service.read())

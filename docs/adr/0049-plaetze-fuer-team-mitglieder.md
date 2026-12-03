@@ -1,0 +1,32 @@
+# ADR 0049: Plätze für Team-Mitglieder
+
+Status: angenommen (Karte `EF38C247`, 03.12.2026). Folge von ADR 0047; Grundlage ist das Kapitel „Wer sieht die Plätze?“ des Berechtigungskonzepts (`C10D41E1`, `design/berechtigungskonzept/teile/30-plaetze.html`, Entscheidungen P1 bis P3 und die Präzisierung zu P2 vom 03.12.).
+
+## Kontext
+
+ADR 0047 machte den Platz-Schnappschuss „nur für das schreibende Konto lesbar“. Das war die Vorsicht des ersten Schritts. Vaty (Mitglied in Linos Team LAB) sah dadurch eine leere Seite ohne Erklärung. Die Plätze sollen für Team-Mitglieder sichtbar werden, ohne dass über Projekte, die das Mitglied nicht lesen darf, etwas durchsickert.
+
+## Entscheidung
+
+Ersetzt in ADR 0047 den Satz „Der Schnappschuss gehört dem schreibenden Konto und ist nur dort lesbar“. Schreiben (`PUT /v1/seats`, `report_seats`) bleibt beim eigenen Konto.
+
+- **Wer sieht fremde Plätze:** angenommene Mitglieder eines Teams, in dem auch der Eigentümer angenommenes Mitglied ist und für das der Eigentümer die Sichtbarkeit eingeschaltet hat. Ohne eigene Einstellung gilt (P1): Teams, die der Eigentümer verwaltet (`is_admin`), sehen sie; die übrigen nicht. Der Eigentümer schaltet je Team um (`PUT /v1/seats/visibility`, Tabelle `seat_visibility`, eine Zeile je Konto und Team). Offene Einladungen zählen nicht; wer das Team verlässt, sieht bei der nächsten Abfrage nichts mehr.
+- **Der Server filtert.** `GET /v1/seats` und MCP `get_seats` liefern zusätzlich `shared` (je Eigentümer: Name, Team, Zählung, Zeitpunkt, `stale`, gefilterte Plätze) und für den Eigentümer `visibleTo`. Ein geteilter Platz trägt nur: Platzname, Art, Zustand, `blockCategory` und – nur wenn das Mitglied das Projekt jetzt lesen darf – Projekt und Karte aus der Datenbank sowie `since`, `deadline`, `lastSign`. Sonst `otherProject: true` ohne Projekt- und Karten-IDs.
+- **Namen kommen aus Todolino:** Projektname und Kartentitel liest der Server bei jeder Abfrage aus der eigenen Datenbank (Karte nur, wenn sie zum Projekt gehört). Die Anzeigetexte des Brain (`project`, `card`, `job`, `tags`, `blockReason`, Kopf) gehen nie an Mitglieder.
+- **Sperrgrund als festes Wort (P2):** `blockCategory` ∈ `weeklyGoal`, `timeWindow`, `machineLoad`, `disk`, `other`. Zuordnung: „Wochenziel“ → weeklyGoal, „5-h-Fenster“ → timeWindow, „Maschine belastet“ → machineLoad, „Platte“ → disk, alles andere → other.
+- **Platzname:** weitergegeben nur in der Form `<Art>-<Nummer>` passend zur Art (`claude-2`, `codex-1`), sonst „Platz n“ (Position unter den geteilten Plätzen).
+- **Sofort-Platz:** für Mitglieder vorerst nicht sichtbar (Karte `0812C8D9` entscheidet).
+- **Kopf (P3):** Ampel, Kontingent, Codex, Reset und Hinweis nur für den Eigentümer; Mitglieder bekommen nur die Zählung.
+- **Verbindungen:** MCP `get_seats` zeigt, was die Person sieht, und davon nur Projekte, die der Verbindung erlaubt sind; andere erscheinen als `otherProject`.
+- **Fremde** bekommen `shared: []` – nicht unterscheidbar von „es gibt keine Plätze“.
+- **Live:** Schnappschuss und Sichtbarkeit ändern das Live-Token; offene Seiten der Mitglieder laden neu.
+
+## Nicht Teil dieses Schritts
+
+- Knopf „Zugriff anfragen“ auf der Kachel „Anderes Projekt“ (zweite Stufe, allgemeiner Baustein aus Kapitel 5).
+- Karten 2 und 3 des Konzepts (Klartext statt Forbidden, Sonderregeln/Papierkorb).
+- Apple-Oberfläche.
+
+## Folgen
+
+Additiv: `contracts/seats.yaml` 1.1.0 (neue Felder `shared`, `visibleTo`, neuer Endpunkt `PUT /v1/seats/visibility`), neue Tabelle `seat_visibility` (Migration `CreateSeatVisibility`). Bestehende Clients lesen `snapshot` unverändert.
