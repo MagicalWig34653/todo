@@ -45,6 +45,7 @@
   - Danach grün: Vitest mit 1.002 Tests, svelte-check mit 0 Fehlern, die neue Spec `card-window` (8 Tests) und die angepassten Browser-Specs gegen das native Backend.
   - In `card-tabs` und `card-detail` warten zwei Speicher-Prüfungen jetzt auf den Server statt mit ihm zu wetteifern.
   - Fehler gefunden und behoben: Titel und Beschreibung, kurz nacheinander gespeichert, meldeten „Zwischenzeitlich geändert“. `InlineEdit.svelte` speichert sie jetzt nacheinander.
+- Auf main: `76414be6` und `95c482cc` (`review-variants` öffnet die Aktivität über „Verlauf“). Lokal: `swift test` 1.346 Tests (37 übersprungen, 0 Fehler). CI `47202269042` und E2E `47202551089` auf `ecc92b3e` grün.
 - Offen: Schritt 3 (Navigation) gibt es nur auf Auftrag. Die E2E-Specs `seats`, `pipeline-retry`, `pipeline-execution` und `answer-no-jump` waren auf main schon vorher rot.
 
 ## Nachtrag 03.12.2026: Konzept Berechtigungen und Sichtbarkeit (Karte `C10D41E1`, Erwartung f-6f70df6f; nur Doku, nichts umgebaut)
