@@ -99,7 +99,7 @@ Konzept „Chat sichtbarer machen“ ist fertig: bitte die Kurzfassung (10 Seite
 | 8 | „Assistent“ und Projekt zugleich als gewählt markiert | Assistent ist ein Umschalter („Assistent · geöffnet“), markiert ist nur der Ort | alle `assistent-*-desktop-*` |
 | 9 | Fachwörter im PDF | Runner, Tokens, Zwischenspeicher, Vertrag, Vorderseite ersetzt | PDF S. 6, 8 |
 | 10 | Kleine Handybilder im PDF | nicht behoben: bei höchstens 10 Seiten bleiben die Handybilder klein; volle Größe an der Karte | offen |
-| 11 | Rahmen der Zweitknöpfe zu schwach | eigener Rahmenton, 3,3 : 1 hell und 3,9 : 1 dunkel | `mockups.html` (`--edge`) |
+| 11 | Rahmen der Zweitknöpfe zu schwach | eigener, dunklerer Rahmenton; Kontrast nicht nachgemessen | `mockups.html` (`--edge`) |
 | 12 | „Neues Gespräch“ über leerem Gespräch, Zeile „Bezieht sich auf“ fehlt | „+ Neu“ fehlt im leeren Gespräch, Zeile steht da | `assistent-leer-*` |
 
 ### Selbstabnahme (Soll/Ist), Stand Runde 2
@@ -125,9 +125,10 @@ Konzept „Chat sichtbarer machen“ ist fertig: bitte die Kurzfassung (10 Seite
 | Konzept-PDF an der Karte | vorbereitet; das Brain hängt die Fassung mit 10 Seiten an | `kurzfassung.pdf` |
 | Nichts gebaut | erledigt | nur `design/` und `docs/` geändert |
 
-Nicht prüfbar in dieser Sitzung: Anhänge und Fragen an der Karte (keine Anmeldung). Prüfdurchgänge am neuen Stand wiederholt:
-Heuristiken, Zustände, Wording, Barrierefreiheit (Kontrast im Render-Skript berechnet, Text mindestens 4,5 : 1; „neu“ immer als
-Wort) und Linos Kritiken K1–K8. Offen bleibt Befund 10 (kleine Handybilder im PDF).
+Nicht prüfbar in dieser Sitzung: Anhänge und Fragen an der Karte (keine Anmeldung). Am neuen Stand wiederholt: Render-Prüfung
+(Textkontrast mindestens 4,5 : 1, Überlauf, Verdeckung: 0 Befunde), `check.test.mjs`, Sichtung von rund zehn der 84 Bilder und der
+PDF-Seiten 4 und 10. Nicht erneut einzeln durchgegangen: die Prüflisten Heuristiken, Wording und Linos Kritiken K1–K8 (Stand Runde 1).
+Offen bleibt Befund 10 (kleine Handybilder im PDF).
 
 ## record_decision
 
