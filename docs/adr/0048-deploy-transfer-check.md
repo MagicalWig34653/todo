@@ -14,6 +14,10 @@ Die Einstellungen und Rückgabefelder werden additiv eingeführt. Bereits einger
 
 Für einen Teil-Upload bindet der Plan den ausgewählten Abschnitt an die Prüfsummen beider Fassungen. Die Übertragung verwendet anschließend denselben Ablauf für Driftprüfung, Sicherung und Rückweg wie eine vollständige Datei.
 
+## Nachtrag 03.12.2026 – Stand beim Wiederherstellen
+
+GitHub liefert den Commit-Titel zusammen mit dem Commit-Baum. Der Upload-Plan speichert den Titel in seinen vorhandenen JSON-Daten und gibt ihn optional als `commitTitle` aus. Rückwege übernehmen den Titel des ursprünglichen Uploads. Die Bestätigung zum Wiedereinspielen zeigt den kurzen Hash und den Titel. Bei älteren Plänen ohne gespeicherten Titel zeigt sie den kurzen Hash. Der Rückweg arbeitet weiterhin mit den lokalen Sicherungen und braucht keinen erneuten GitHub-Aufruf. Vertrag Deploy 1.16.0.
+
 ## Grenzen
 
 Die statische Prüfung behandelt wörtliche relative Pfade, `__DIR__ . '/…'`, `dirname(__FILE__) . '/…'` und `dirname(__DIR__) . '/…'`. Dynamisch berechnete Pfade, absolute Pfade und abweichende PHP-Suchpfade brauchen projektspezifische Prüfungen. Die GET-Abfragen messen die Erreichbarkeit der konfigurierten Seiten. Im Browser-Test teilen sich die Wegwerf-PHP- und SFTP-Server denselben Dateistand.

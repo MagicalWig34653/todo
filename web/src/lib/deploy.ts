@@ -444,6 +444,7 @@ export interface DeployPlan {
 	/** Set when the server read the files from GitHub. */
 	source?: DeploySource | null;
 	ref?: string;
+	commitTitle?: string;
 	note?: string;
 	createdAt: string;
 	createdBy?: string;
@@ -543,7 +544,7 @@ export function sourceText(source: DeploySource): string {
 }
 
 /** Where the files of a plan come from, for the person who approves: read from GitHub by the server, or only claimed by the caller. */
-export function planSource(plan: Pick<DeployPlan, 'kind' | 'ref' | 'source'>): { text: string; warning: boolean } | null {
+export function planSource(plan: Pick<DeployPlan, 'kind' | 'ref' | 'source' | 'commitTitle'>): { text: string; warning: boolean } | null {
 	const { source, ref } = plan;
 	if (source) {
 		const values = { repository: source.repository, ref: source.ref, commit: source.commit.slice(0, 7) };
@@ -551,7 +552,16 @@ export function planSource(plan: Pick<DeployPlan, 'kind' | 'ref' | 'source'>): {
 		return { text: byID ? t('deploy.plans.source.commit', values) : t('deploy.plans.source.branch', values), warning: !source.onDefaultBranch };
 	}
 	if (!ref) return null;
-	return { text: t(plan.kind === 'rollback' ? 'deploy.plans.ref' : 'deploy.plans.source.caller', { ref }), warning: false };
+	if (plan.kind === 'rollback') {
+		const shortRef = /^[0-9a-f]{40}$/i.test(ref) ? ref.slice(0, 7) : ref;
+		return {
+			text: plan.commitTitle
+				? t('deploy.plans.refWithTitle', { ref: shortRef, title: plan.commitTitle })
+				: t('deploy.plans.ref', { ref: shortRef }),
+			warning: false
+		};
+	}
+	return { text: t('deploy.plans.source.caller', { ref }), warning: false };
 }
 
 // ---- file tree of a compare result ------------------------------------------------------------------------------------

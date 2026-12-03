@@ -1,5 +1,11 @@
 # Arbeitsplan
 
+## Checkpoint 03.12.2026 – Drei Korrekturen am Deploy-Reiter
+
+- Stand: Wiederherstellen-Text, Dateizeilen im Verlauf und Fortschrittsanzeige implementiert. Die Rotläufe sind belegt. Details und Vertrag unter STATUS und ADR 0048.
+- Nächster Schritt: Web-Check und Browserlauf gegen das isolierte SFTP-Ziel abschließen, Bilder prüfen und anhängen, danach Integration und CI prüfen. Server-Deploy bei Lino.
+
+
 ## Checkpoint 03.12.2026 (3): Nachforderung f-6b118920, Runde 2 (`E3A96243`)
 
 - Stand: Löschen als eigener Schritt (Test `delete`, Lauf `failedPath`), Sperrcodes je Grund plus `deploy_target_unresolvable`, Host in der Sperrmeldung, Befunde 5 und 6, Bilder mit „Hier prüfen“-Zeilen; Details in STATUS 03.12. (3). Kein Deploy.

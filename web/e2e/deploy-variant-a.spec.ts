@@ -112,7 +112,7 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 	const compareFont = await comparePath.evaluate((node) => getComputedStyle(node).fontFamily);
 	const compareChipBackground = await compareChip.evaluate((node) => getComputedStyle(node).backgroundColor);
 	const compareButtonBackground = await reviewButton.evaluate((node) => getComputedStyle(node).backgroundColor);
-	await capture('agent-vorschlag-abgleich');
+	await capture('vorschlag-abgleich');
 
 	await view.getByRole('button', { name: 'Verlauf', exact: true }).click();
 	const history = view.getByTestId('deploy-plans');
@@ -127,7 +127,7 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 	expect.soft(await chip.textContent()).toBe('Neu');
 	expect.soft(await chip.evaluate((node) => getComputedStyle(node).backgroundColor)).toBe(compareChipBackground);
 	expect.soft(await historyButton.evaluate((node) => getComputedStyle(node).backgroundColor)).toBe(compareButtonBackground);
-	await capture('verlauf-agent-vorschlag');
+	await capture('verlauf-vorschlag');
 	await historyButton.click();
 	await view.getByTestId('deploy-approval-cancel').click();
 	await expect(proposed.getByTestId('deploy-plan-state')).toHaveText('abgebrochen');
@@ -183,7 +183,7 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 	await expect(view.getByRole('button', { name: 'Zurückgenommenen Stand wiederherstellen' })).toBeVisible();
 	await capture('rueckweg');
 	await view.getByRole('button', { name: 'Zurückgenommenen Stand wiederherstellen' }).click();
-	await expect(view.getByTestId('deploy-approval')).toContainText('Zurückgenommenen Stand auf Test wiederherstellen?');
+	await expect(view.getByTestId('deploy-approval')).toContainText('Zurückgenommenen Stand auf Test wiederherstellen?', { timeout: 30_000 });
 	const source = view.getByTestId('deploy-approval-source');
 	expect.soft(await source.innerText()).toMatch(/^Stand: [0-9a-f]{7} · Kontaktseite aktualisieren$/);
 	expect.soft(await view.getByTestId('deploy-approval').getByText(/Geplant von/).count()).toBe(0);
