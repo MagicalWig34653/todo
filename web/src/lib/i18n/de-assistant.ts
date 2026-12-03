@@ -5,7 +5,7 @@ export const deAssistant = {
 	'settings.verwaltung-claude-api.description': 'Antworten des Servers im Karten-Chat: freigegebene Projekte, Monatslimit und Verbrauch.',
 	'assistant.title': 'Verbrauch diesen Monat',
 	'assistant.hint':
-		'Der Server beantwortet Fragen von Personen im Karten-Chat selbst. Was er nicht sicher beantworten kann, lässt er für deine Agenten offen; sie übernehmen es nur in Projekten, die sie betreuen. Nur Karten aus freigegebenen Projekten gehen dafür an Anthropic.',
+		'Der Server beantwortet Fragen von Personen im Karten-Chat selbst. Was er nicht selbst beantwortet, übernehmen deine Agenten, aber nur in Projekten, die sie betreuen. Nur Karten aus freigegebenen Projekten gehen dafür an Anthropic.',
 	'assistant.loading': 'Verbrauch wird geladen …',
 	'assistant.error': 'Verbrauch und Freigabe konnten nicht geladen werden. Bitte erneut laden.',
 	'assistant.retry': 'Erneut laden',
@@ -17,8 +17,8 @@ export const deAssistant = {
 	'assistant.bar': 'Verbrauch {percent} % des Monatslimits',
 	'assistant.warn.near': 'Über {percent} % des Monatslimits verbraucht.',
 	'assistant.warn.reached': 'Monatslimit erreicht: Der Server fragt Anthropic diesen Monat nicht mehr.',
-	'assistant.answered': 'Beantwortet',
-	'assistant.forwarded': 'Weitergegeben',
+	'assistant.answered': 'Selbst beantwortet',
+	'assistant.forwarded': 'Nicht selbst beantwortet',
 	'assistant.projects': 'Freigegebene Projekte',
 	'assistant.projects.none': 'keine',
 	'assistant.models': 'Modelle',
@@ -37,5 +37,5 @@ export const deAssistant = {
 	'assistant.release.error': 'Speichern hat nicht geklappt. Bitte erneut versuchen.',
 	'assistant.project.gone': 'Gelöschtes Projekt',
 	'comments.assistant.pending': 'Der Assistent prüft die Nachricht …',
-	'comments.assistant.forwarded': 'Der Assistent hat das nicht selbst beantwortet.'
+	'comments.assistant.forwarded': 'Der Assistent hat das nicht selbst beantwortet. Eine Person oder ein Agent übernimmt, das kann einige Minuten dauern.'
 };

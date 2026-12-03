@@ -165,7 +165,7 @@ enum SettingsRegistry {
               maxLength: 4096, lowercased: true, placeholder: "a53494a1-2866-449c-970d-b978be4d5816"),
         .init(key: "assistant.monthlyLimitUSD", env: "ASSISTANT_MONTHLY_LIMIT_USD", category: "assistant", type: .int, defaultValue: "200",
               label: "Monatslimit (US-Dollar)",
-              help: "Ab 80 % warnt die Verbrauchsanzeige, ab 100 % fragt der Server die API in diesem Monat nicht mehr und alle Nachrichten werden weitergegeben. Zusätzlich das Limit in der Anthropic Console setzen.",
+              help: "Ab 80 % warnt die Verbrauchsanzeige, ab 100 % fragt der Server die API in diesem Monat nicht mehr und beantwortet keine Nachricht selbst. Zusätzlich das Limit in der Anthropic Console setzen.",
               min: 1, max: 100_000),
         // Apple
         .init(key: "apple.appIds", env: "AASA_APP_IDS", category: "apple", type: .stringList,

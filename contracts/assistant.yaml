@@ -102,7 +102,7 @@ components:
           description: Nachrichten dieses Monats mit Server-Antwort.
         forwarded:
           type: integer
-          description: Nachrichten dieses Monats, die weitergegeben wurden (ohne nicht freigegebene Projekte).
+          description: Nachrichten dieses Monats, die der Server nicht selbst beantwortet hat (Zustand brain; ohne nicht freigegebene Projekte). PWA „Nicht selbst beantwortet“.
         models:
           type: array
           items: {type: string}
