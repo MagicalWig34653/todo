@@ -54,6 +54,8 @@ if [[ "${OPENAI_TTS_ENABLED:-false}" == true ]]; then add_overlay stack.openai.y
 if [[ "${SETTINGS_KEY_ENABLED:-false}" == true ]]; then add_overlay stack.settings.yaml; fi
 # During a key rotation the previous key stays readable (stack.settings-previous.yaml).
 if [[ -n "${SETTINGS_KEY_PREVIOUS_SECRET:-}" ]]; then add_overlay stack.settings-previous.yaml; fi
+# Optional Claude API key for chat answers by the server (ADR 0049): only when ANTHROPIC_KEY_ENABLED=true (secret anthropic_key).
+if [[ "${ANTHROPIC_KEY_ENABLED:-false}" == true ]]; then add_overlay stack.anthropic.yaml; fi
 # Optional placement (PLACEMENT_CONSTRAINTS, PLACEMENT_PREFERENCES, EXCLUDE_LABEL, PINNED_NODE ...): see placement.sh.
 # Also exports BACKEND_PINNED_EFFECTIVE_REPLICAS / BACKEND_PINNED_CONSTRAINT for the backend-pinned service (stack.pinned.yaml).
 rc=0; placement_prepare "$placement_overlay" || rc=$?

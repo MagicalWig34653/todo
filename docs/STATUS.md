@@ -1,5 +1,34 @@
 # Status
 
+## Nachtrag 03.12.2026 (4): Claude-API Stufe 1, Chat-Antworten des Servers (Karte `A3402FAD`, Branch `t3/claude-api-chat-stufe1`; kein Deploy, kein echter API-Aufruf)
+
+- **Was:** Der Server beantwortet Nachrichten von Personen im Karten-Chat selbst über die Anthropic-API.
+  - Haiku 5.5, bei `art=schwierig` Sonnet 5.5.
+  - Gecachter System-Prompt, festes JSON-Schema.
+  - Die Antwort ist ein Agenten-Kommentar „Todolino-Assistent“ im selben Thread.
+  - Unklares, API-Fehler, Ablehnung, Filtertreffer und Limit führen zu keiner Antwort; die Nachricht bleibt für das Brain bzw. den Mac-Wächter.
+  - Code: `Sources/TodoKit/Assistant/`, Tabelle `assistant_runs`, ADR 0049.
+- **Schlüssel:** nur `ANTHROPIC_API_KEY[_FILE]`; Swarm-Overlay `stack.anthropic.yaml` mit `ANTHROPIC_KEY_ENABLED=true`. Ohne Schlüssel ändert sich nichts. Den Schlüssel legt Lino an.
+- **Datenschutz bis `C10D41E1`:**
+  - Nur Projekte aus `assistant.projects` gehen an die API (Standard leer).
+  - Kundenprojekte sind aus.
+  - `record_decision` an der Karte.
+- **Limit und Anzeige:**
+  - `assistant.monthlyLimitUSD` (Standard 200 $). Ab 100 % stellt der Server keine Anfragen mehr.
+  - PWA unter Verwaltung > Claude-API: Verbrauchsanzeige mit Balken, Warnung ab 80 %, Grund bei ausgeschalteter Funktion, darunter das generierte Formular.
+  - Schnittstelle `GET /v1/admin/assistant` (`contracts/assistant.yaml`).
+- **Prüfung:**
+  - Tests zuerst rot (`56753df` Swift, `33b20af` Vitest), dann grün:
+    - `ChatAssistantTests` 17/17 (`40411c4`)
+    - Vitest 77 Dateien / 1006 Tests, `svelte-check` 0 (`47b0526`)
+  - E2E gegen `scripts/anthropic-mock.py` (`bba8e43`):
+    - `assistant-chat` 6/6: Antwort, unklar → Brain, schwierig → Sonnet, 80-%-Warnung
+    - `assistant-off` 1/1
+  - Bilder 390/1280 hell und dunkel an der Karte.
+- **Offen:**
+  - Doppelte Antworten, wenn der Mac-Wächter schneller ist (Folgeschritt im Orchestrator, ADR 0049).
+  - Stufe 2 (Sofortbestätigung Sprache).
+  - Schlüssel und Deploy bei Lino.
 ## Nachtrag 04.12.2026 (23): Telefon T1-5, OpenAI-Stimme vom Server (Karte `E0D21E27`, Erwartung f-af159cb8; Backend, kein Deploy)
 
 - Neu: `POST /v1/runner/voice/jobs/{id}/speech` (WAV), Kosten je Person und Monat (`voice_speech_usage`, Grenze 5 EUR), Schlüssel nur aus der Umgebung, Export `speechUsage`, Overlay `stack.openai.yaml` (`OPENAI_TTS_ENABLED`). Vertrag `voice.yaml` 1.5.0, ADR 0030 Nachtrag T1-5, ENTSCHEIDUNGEN Nr. 17. Migration `AddVoiceSpeech` (additiv).

@@ -1,5 +1,20 @@
 # Arbeitsplan
 
+## Checkpoint 03.12.2026 (4): Claude-API Stufe 1 (`A3402FAD`)
+
+- **Stand:**
+  - Der Server beantwortet Personen-Nachrichten im Karten-Chat (Haiku, schwierig → Sonnet). Unklares bleibt für das Brain.
+  - Freigabe je Projekt, Monatslimit, Verbrauchsanzeige mit 80-%-Warnung.
+  - ADR 0049; Details in STATUS 03.12. (4). Kein Deploy.
+- **Nächster Schritt:**
+  - Abnahme durch das Brain (f-b9ea9a80).
+  - Lino legt das Secret `todo_anthropic_key` an und gibt Projekte frei.
+  - Orchestrator: Der Wächter überspringt Nachrichten, die der Server schon beantwortet hat.
+  - Danach Stufe 2.
+## Checkpoint 03.12.2026: Seitenleiste, Nachforderung R1 (`24F7DABC`, f-0354720d)
+## Checkpoint 03.12.2026: Brain verwaltet Verbindungen, Nachforderung R1 (`5DE65616`, f-97ce0d65)
+## Checkpoint 04.12.2026: Brain verwaltet Verbindungen, Nachforderung R2 (`5DE65616`, f-97ce0d65)
+## Checkpoint 04.12.2026: Brain verwaltet Verbindungen, Nachforderung R3 (`5DE65616`, f-97ce0d65)
 ## Checkpoint 04.12.2026: OpenAI-Stimme vom Server (`E0D21E27`, f-af159cb8)
 
 - Stand: Server-Endpunkt und Zähler pro Nutzer (STATUS Nachtrag 19), Runner im Apple-Repo ruft ihn.

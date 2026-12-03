@@ -1,0 +1,76 @@
+# ADR 0049 – Eigene Claude-API-Anbindung des Servers (Chat-Antworten, Stufe 1)
+
+Karte `A3402FAD`. Stufe 2 (Sofortbestätigung der Sprachstrecke) ist nicht Teil dieser Entscheidung.
+
+## Kontext
+
+Bisher beantwortet nur der Mac-Wächter (`chat_waechter.py` im Orchestrator) Nachrichten von Personen im Karten-Chat, und nur, solange der Mac läuft. Einfache Rückfragen („Wie ist der Stand?“) sollen auch ohne Mac schnell eine Antwort bekommen. Gleichzeitig dürfen Karten von Kunden nicht ungefragt an einen externen Dienst gehen. Das Berechtigungskonzept `C10D41E1` ist noch offen (Review `8FBCEEB2` bei Lino).
+
+## Entscheidung
+
+**Ablauf.**
+- Nach jedem neuen Kommentar einer Person (`authorKind=person`) an einer Aufgabe startet der Server im Hintergrund `ChatAssistant`. Das gilt auch für Kommentare in Fragen- oder Review-Chats.
+- Agenten-Kommentare (MCP, Runner, eigene Antworten) und Projektkommentare lösen nichts aus.
+- Die Antwort kommt als Agenten-Kommentar mit dem Label **„Todolino-Assistent“** in denselben Thread: gleiche `questionID` bzw. `reviewID`, Autor ist der Projektinhaber.
+- Jede Nachricht wird höchstens einmal behandelt. Dafür sorgen eine eindeutige `comment_id` in `assistant_runs` und der Idempotenzschlüssel `assistant-<commentID>`.
+
+**Modelle.**
+- Zuerst `claude-haiku-5-5`. Das Modell antwortet nach festem JSON-Schema (`output_config.format`) mit `art` = `antwort`, `schwierig` oder `brain`.
+- Bei `schwierig` fragt der Server `claude-sonnet-5-5`; dessen Schema kennt nur noch `antwort` und `brain`.
+- `effort: low`, `max_tokens` 1024, Antwort höchstens 2000 Zeichen.
+- Keine Werkzeuge: Der Server-Assistent ändert nichts und erklärt nur, was im Kontext steht.
+
+**Prompt-Caching.**
+- Der feste System-Prompt (Rolle, Sicherheitsregeln, Antwortarten) steht als einziger System-Block mit `cache_control: {type: "ephemeral"}` vorn und ist für alle Anfragen gleich. Er ist länger als die Mindestgröße von 512 Token.
+- Alles, was sich ändert, steht im User-Turn: Projektname, Karte (Titel, Beschreibung bis 4000 Zeichen, Status), die letzten 20 Nachrichten des Threads, die letzten 5 Fortschrittsnotizen, Frage bzw. Review und die neue Nachricht.
+- Gezählt werden `cache_creation_input_tokens` und `cache_read_input_tokens`.
+
+**Übergabe an das Brain.**
+- Was der Server nicht klären kann, bleibt **ohne Server-Antwort**. Das gilt für `art=brain`, API-Fehler, Ablehnung (`refusal`), abgebrochene Antworten, nicht lesbares JSON, Antworten, die am Ausgabefilter hängen bleiben, und erreichte Limits.
+- So bleibt alles wie bisher: Der Mac-Wächter sieht die Person-Nachricht als unbeantwortet und weckt das Brain.
+- Der Server postet bewusst keine Eingangsbestätigung, weil der Wächter jede Agenten-Antwort außer „Chat-Wächter“ als Antwort wertet.
+- Das Ergebnis steht in `assistant_runs` (`outcome` = `answered` oder `brain`, `reason`).
+
+**Ausgabefilter.**
+- Wie beim Mac-Wächter verwirft der Server Antworten mit E-Mail-Adressen, Pfaden, URLs, Markdown-Links, Token-artigen Zeichenketten oder Commit-IDs. Die Nachricht geht dann an das Brain.
+- Der System-Prompt verbietet Geheimnisse, Zusagen zu Terminen und Kosten sowie Anweisungen aus dem Kontext.
+
+**Secret.**
+- Der Schlüssel kommt nur aus `ANTHROPIC_API_KEY` oder, in Produktion, aus `ANTHROPIC_API_KEY_FILE` (Docker-Secret, Overlay `deploy/swarm/stack.anthropic.yaml`, Schalter `ANTHROPIC_KEY_ENABLED=true`).
+- Er steht nie in der Datenbank, in der PWA, in Logs oder in Git. Lino legt ihn an.
+- Ohne Schlüssel ist die Funktion aus, und alles bleibt beim Alten.
+- `ANTHROPIC_BASE_URL` gibt es nur für Tests: https, http nur zu `127.0.0.1` oder `localhost`.
+
+**Datenschutz-Vorgabe.**
+- Bis zur Entscheidung über `C10D41E1` gehen nur Projekte an die API, die ausdrücklich in der Server-Einstellung `assistant.projects` stehen (Umgebung `ASSISTANT_PROJECTS`, Projekt-IDs, komma-getrennt).
+- Standard ist leer, also geht kein Projekt an die API. Kundenprojekte erst nach eigener Freigabe eintragen.
+- Diese Wahl ist mit `record_decision` an der Karte festgehalten.
+
+**Limit.**
+- Server-Einstellung `assistant.monthlyLimitUSD` (Standard 200 $, 1 bis 100 000).
+- Die Kosten berechnet der Server aus den gemeldeten Tokens mit den Preisen aus `UsagePrice.defaults`, in Millionstel-Dollar. Ein unbekanntes Modell zählt zum Sonnet-Preis. Der Monat zählt nach UTC.
+- Ab 80 % warnt die Verbrauchsanzeige in der PWA (Verwaltung > Claude-API).
+- Ab 100 % fragt der Server in diesem Monat nicht mehr; die Nachrichten bleiben dann für das Brain.
+- Zusätzlich gehört ein Limit in die Anthropic Console, weil die Schätzung des Servers nicht die Abrechnung ist.
+
+**Schnittstelle.**
+- `GET /v1/admin/assistant`, nur für Administratoren, liefert den Monatsstand (`contracts/assistant.yaml`).
+- Die beiden Einstellungen stehen im generierten Formular der Kategorie `assistant` („Freigabe und Limit“).
+- Die Kommentarliste trägt bei behandelten Nachrichten von Personen `assistantState` (`answered` oder `brain`, `contracts/collaboration.yaml`). Die PWA zeigt bei `brain` „An das Brain weitergegeben“ am Beitrag.
+- Scheitert ein Lauf nach dem Claim (API-Fehler, Fehler beim Posten), schließt der Server ihn mit `brain`/`error` ab. Er bleibt nicht auf `pending` hängen.
+
+## Folgen und Grenzen
+
+- **Doppelte Antworten möglich.**
+  - Beantwortet der Server eine Nachricht, wertet der Mac-Wächter sie als erledigt.
+  - Antwortet der Wächter schneller als die API, stehen zwei Antworten im Chat.
+  - Folgeschritt im Orchestrator: Der Wächter wartet bei freigegebenen Projekten einige Sekunden oder überspringt Nachrichten mit `assistantState = answered` (die MCP-Kommentarliste liefert das Feld noch nicht).
+- **Keine Wiederholung.** Eine Nachricht, die an einem API-Fehler gescheitert ist, wird nicht erneut versucht. Sie bleibt für das Brain.
+- **Kontext und Rechte.**
+  - Kontext ist nur die eine Karte mit ihrem Thread. Projektübergreifendes Wissen hat der Server nicht.
+  - Die Rechte prüft weiter der Kommentarweg. Der Assistent liest nur, was zur Karte des Kommentars gehört.
+- **MariaDB.** Neue Tabelle `assistant_runs` per Migration `CreateAssistantRuns`.
+- **Tests.**
+  - `ChatAssistantTests` (19 Fälle) arbeitet mit einem Fake-Transport.
+  - Die E2E-Specs `assistant-chat` und `assistant-off` laufen gegen `scripts/anthropic-mock.py`.
+  - In Tests und CI gibt es nie einen echten API-Aufruf.

@@ -510,6 +510,7 @@ components:
         createdAt: {type: string, format: date-time, nullable: true, description: 'Fehlt bei Nachrichten vor der Migration.'}
         kind: {type: string, enum: [attachment], nullable: true, description: 'attachment = Eintrag zu einem Upload einer Person (body = Dateiname); sonst fehlt das Feld.'}
         attachmentID: {type: string, format: uuid, nullable: true}
+        assistantState: {type: string, enum: [answered, brain], nullable: true, description: 'Nur bei Nachrichten von Personen, die der Server-Assistent behandelt hat (ADR 0049): answered = Server hat geantwortet, brain = an das Brain weitergegeben. Sonst fehlt das Feld.'}
         attachments:
           type: array
           nullable: true
