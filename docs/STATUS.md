@@ -1,5 +1,15 @@
 # Status
 
+## Nachtrag 04.12.2026 (14): Seitenleiste, Nachforderung nach Abnahme R3 (Karte `24F7DABC`, Erwartung f-0354720d; nur PWA, kein Deploy)
+
+- Anlass: Abnahme R2 nach Merge (`orchestrator/runtime/abnahmen/f-0354720d.md`, Nachforderung R3): zwei Nits, ein fehlender CI-Beleg, Bild „Alles beantwortet“ und Folgekarte für die App.
+- Aufgabenzahl: graue Zahl hat jetzt ein Listen-Symbol (`ListTodo`, `data-icon=tasks`); in geteilten Zeilen kleinerer Abstand (`gap-1.5`), damit der Besitzername nicht abgekürzt wird.
+- Handy, nicht aktuell: über der Reiterleiste eine Zeile „Zahlen nicht aktuell · Neu laden“ (`attention-stale-tab`), ohne Menü sichtbar; Knopf lädt nach, die Zeile verschwindet.
+- Bild „Alles beantwortet“ (1280 hell/dunkel) aus dem E2E nach dem Beantworten der letzten Frage.
+- CI-Beleg R2: E2E-Lauf 47217440281 grün auf ee409e47 (enthält 81ff8c99), CI 47216187940.
+- Folgekarte Apple-App: `652BCAD4` (Kartentext von `24F7DABC` nennt PWA und App; App dort zurückgestellt).
+- Prüfung: E2E zuerst rot (Symbol und Handy-Zeile fehlten), dann `sidebar-attention` 6/6, `assignment`/`connections`/`passkey-flow` 21/21, Vitest 1026/1026, svelte-check 0.
+- Offen: Abnahme R3; Server-Deploy bei Lino.
 ## Nachtrag 03.12.2026 (13): Telefon T1-4 Nachforderung R1, Kubus-Sperre strukturell (Karte `044F3620`, Abnahme f-034eb903 Runde 1)
 
 - Befund B1: Die OpenAI-Sperre hing am Wort „kubus“ im Antworttext; eine Lage-Antwort mit Kubus-Inhalt ohne das Wort wäre an OpenAI gegangen.
