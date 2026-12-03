@@ -140,6 +140,16 @@ test('the sidebar entry opens the view with the keyboard', async () => {
 	await expect(page.getByTestId('seat-tile')).toHaveCount(5);
 });
 
+test('seats the Brain left out still count in the summary', async () => {
+	// Card 15E7AF83, acceptance R4: at most 24 tiles; the rest comes as numbers in the header.
+	const r = report();
+	r.header = { ...r.header, hiddenRunning: 8, hiddenBlocked: 1 };
+	await publish(r);
+	await page.goto('/seats');
+	await expect(page.getByTestId('seat-tile')).toHaveCount(5);
+	await expect(page.getByTestId('seats-summary')).toHaveText('10 belegt · 2 frei · 2 gesperrt');
+});
+
 test('header, groups and tiles show what the Brain reported', async () => {
 	await publish(report());
 	await page.goto('/seats');
@@ -147,7 +157,8 @@ test('header, groups and tiles show what the Brain reported', async () => {
 
 	await expect(page.getByTestId('seats-ampel')).toContainText('Gelb');
 	await expect(page.getByTestId('seats-free-for-brain')).toContainText('1,52 Konten');
-	await expect(page.getByTestId('seats-codex')).toContainText('34 % verbraucht · 50 % erlaubt');
+	await expect(page.getByTestId('seats-codex')).toContainText('34 % verbraucht');
+	await expect(page.getByTestId('seats-codex')).toContainText('50 % erlaubt');
 	await expect(page.getByTestId('seats-reset')).toContainText(/\d\d\.\d\d\., \d\d:\d\d \(in [23] Std\.\)/);
 	await expect(page.getByTestId('seats-note')).toContainText('Wochenziel-Bremse');
 	await expect(page.getByTestId('seats-summary')).toHaveText('2 belegt · 2 frei · 1 gesperrt');

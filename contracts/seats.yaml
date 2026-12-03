@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Todolino Plätze-Übersicht (Brain meldet Plätze, PWA zeigt sie)
-  version: 1.0.0
+  version: 1.1.0
   description: 'Karte 2E48429F, ADR 0036. Erster Schritt, nur lesend. Der Orchestrator ("Brain") meldet den Zustand seiner Arbeitsplätze als einen
     Schnappschuss je Konto (Upsert, jeder Aufruf überschreibt); die PWA liest ihn. Schreiben: REST PUT /v1/seats (Sitzung/Bearer) oder MCP
     report_seats (Scope tasks:write). Lesen: REST GET /v1/seats und MCP get_seats (Scope tasks:read). Der Schnappschuss gehört dem Konto, das ihn
@@ -67,6 +67,9 @@ components:
         codexAllowedPct: {type: number, nullable: true, minimum: 0, maximum: 100, description: 'Bis jetzt erlaubter Anteil.'}
         nextReset: {type: string, format: date-time, nullable: true, description: 'Nächster Reset des Kontingents.'}
         note: {type: string, maxLength: 200, nullable: true, description: 'Ein Satz, z. B. Hinweis zur Wochenziel-Bremse.'}
+        hiddenRunning: {type: integer, nullable: true, minimum: 0, maximum: 1000, description: 'Belegte Plätze, die wegen maxItems nicht in seats stehen; die PWA zählt sie oben mit (Karte 15E7AF83).'}
+        hiddenFree: {type: integer, nullable: true, minimum: 0, maximum: 1000, description: 'Wie hiddenRunning, freie Plätze.'}
+        hiddenBlocked: {type: integer, nullable: true, minimum: 0, maximum: 1000, description: 'Wie hiddenRunning, gesperrte Plätze.'}
     Seat:
       type: object
       required: [id, kind, state]

@@ -1012,6 +1012,10 @@ export interface SeatsHeader {
 	codexAllowedPct?: number | null;
 	nextReset?: string | null;
 	note?: string | null;
+	/** Seats the Brain had to leave out (at most 24 tiles); they still count in the summary. */
+	hiddenRunning?: number | null;
+	hiddenFree?: number | null;
+	hiddenBlocked?: number | null;
 }
 export interface Seat {
 	id: string;

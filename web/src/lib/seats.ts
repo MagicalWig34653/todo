@@ -20,8 +20,11 @@ export function groupSeats(seats: readonly Seat[]): SeatGroup[] {
 
 export const groupTitle = (kind: SeatKind, count: number): string => t(`seats.group.${kind}${count === 1 ? 'One' : ''}` as MessageKey);
 
-export function seatCounts(seats: readonly Seat[]): SeatCounts {
-	const c: SeatCounts = { running: 0, free: 0, blocked: 0 };
+const hidden = (n: number | null | undefined): number => (typeof n === 'number' && Number.isInteger(n) && n > 0 ? n : 0);
+
+/** Tiles by state, plus the seats the Brain reported only as a number (`hidden*`), so the summary is right on its own. */
+export function seatCounts(seats: readonly Seat[], header: Pick<SeatsHeader, 'hiddenRunning' | 'hiddenFree' | 'hiddenBlocked'> = {}): SeatCounts {
+	const c: SeatCounts = { running: hidden(header.hiddenRunning), free: hidden(header.hiddenFree), blocked: hidden(header.hiddenBlocked) };
 	for (const s of seats) if (s.state in c) c[s.state] += 1;
 	return c;
 }
@@ -53,6 +56,14 @@ export function codexText(h: Pick<SeatsHeader, 'codexUsedPct' | 'codexAllowedPct
 	if (finite(h.codexUsedPct)) parts.push(t('seats.codexUsed', { pct: Math.round(h.codexUsedPct) }));
 	if (finite(h.codexAllowedPct)) parts.push(t('seats.codexAllowed', { pct: Math.round(h.codexAllowedPct) }));
 	return parts.length ? parts.join(' · ') : null;
+}
+
+/** The same share as two lines for the header tile: one line wrapped at random in the 4-column grid at 1280 px. */
+export function codexLines(h: Pick<SeatsHeader, 'codexUsedPct' | 'codexAllowedPct'>): { main: string; sub: string | null } | null {
+	const used = finite(h.codexUsedPct) ? t('seats.codexUsed', { pct: Math.round(h.codexUsedPct) }) : null;
+	const allowed = finite(h.codexAllowedPct) ? t('seats.codexAllowed', { pct: Math.round(h.codexAllowedPct) }) : null;
+	if (used) return { main: used, sub: allowed };
+	return allowed ? { main: allowed, sub: null } : null;
 }
 
 const dateTime = new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });

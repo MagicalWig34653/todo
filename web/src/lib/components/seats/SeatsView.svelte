@@ -28,7 +28,7 @@
 	const snapshot = $derived(data?.snapshot ?? null);
 	const mode = $derived(seatsView(snapshot, ref));
 	const groups = $derived(snapshot ? groupSeats(snapshot.seats) : []);
-	const counts = $derived(seatCounts(snapshot?.seats ?? []));
+	const counts = $derived(seatCounts(snapshot?.seats ?? [], snapshot?.header));
 
 	async function load() {
 		try {
