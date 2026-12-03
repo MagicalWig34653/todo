@@ -48,5 +48,6 @@ export const deSeats = {
 	'seats.card': 'Karte',
 	'seats.job': 'Auftrag',
 	'seats.openCard': 'Karte öffnen: {title}',
+	'seats.cardNotLinked': 'Keine Karte verknüpft',
 	'seats.tags': 'Marken'
 } as const;

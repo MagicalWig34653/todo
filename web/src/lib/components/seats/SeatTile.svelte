@@ -45,15 +45,16 @@
 		{/if}
 		{#if seat.card}
 			<p class="text-sm font-medium [overflow-wrap:anywhere]" data-testid="seat-card">
-				<span class="sr-only">{t('seats.card')}: </span>
 				{#if card}
 					<button
 						type="button"
-						class="text-ui-accent-ink focus-visible:ring-ring/50 max-menu:min-h-10 min-h-6 w-full rounded text-left underline underline-offset-2 outline-none focus-visible:ring-2"
-						aria-label={t('seats.openCard', { title: seat.card })}
-						onclick={() => cardDetail.open(card)}>{seat.card}</button
+						class="text-ui-accent-ink focus-visible:ring-ui-accent-ink max-menu:min-h-11 min-h-6 max-w-full rounded text-left underline underline-offset-2 outline-none focus-visible:ring-2"
+						onclick={() => cardDetail.open(card)}>{t('seats.openCard', { title: seat.card })}</button
 					>
-				{:else}{seat.card}{/if}
+				{:else}
+					{t('seats.card')}: {seat.card}
+					<span class="text-muted-foreground block text-xs font-normal">{t('seats.cardNotLinked')}</span>
+				{/if}
 			</p>
 		{/if}
 		{#if seat.job}<p class="text-muted-foreground text-[13px] [overflow-wrap:anywhere]" data-testid="seat-job"><span class="font-medium">{t('seats.job')}:</span> {seat.job}</p>{/if}
