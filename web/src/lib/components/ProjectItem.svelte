@@ -170,7 +170,7 @@
 			{/if}
 			<AttentionMark class={!mine && depth === 0 ? 'ml-1' : 'ml-auto'} {mark} testid="project-attention" />
 		</button>
-		{#if count > 0}<span class="text-muted-foreground group-hover:hidden group-focus-within:hidden pr-1.5 text-xs" data-tabular data-testid="project-count">{count}</span>{/if}
+		{#if count > 0}<span class="text-muted-foreground group-hover:hidden group-focus-within:hidden ml-1.5 pr-1.5 text-xs" data-tabular data-testid="project-count">{count}</span>{/if}
 		<Popover
 			label={t('projects.menu', { name: project.name })}
 			align="end"
