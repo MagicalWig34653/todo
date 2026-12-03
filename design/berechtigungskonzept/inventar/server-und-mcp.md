@@ -178,7 +178,7 @@ Alle über `requireAdmin` (`Auth/AuthSupport.swift:108-112`): bares 403 "Forbidd
 | 10.3 | Kostenlimits | n. a. | Keine Server-Kosten, nur Usage-Auswertung mit kontoeigenen Preisen; keine Standardpreise für Codex | ADR 0038 | `Usage/UsageSettings.swift` | n. a. |
 | 10.4 | Ausgehende Aufrufe (Webhook, Deploy) | Interne Ziele | Outbound-Schutz, Einstellung `security.outboundProtection` | ADR 0035, 0045 | `ServerSettings/SettingsRegistry.swift:63-161` | fachlich nötig |
 
-Eintragszahlen: 1: 14, 2: 10, 3: 10, 4: 15, 5: 23, 6: 7, 7: 10, 8: 11, 9: 11, 10: 4.
+Eintragszahlen: 1: 14, 2: 10, 3: 10, 4: 15, 5: 23, 6: 7, 7: 10, 8: 12, 9: 11, 10: 4 (zusammen 116).
 
 ## Auffälligkeiten (am ehesten "künstlich beschnitten" oder ohne Erklärung)
 

@@ -1,43 +1,33 @@
 <section class="kapitel" id="zugriff">
 <h1>Kapitel 5 · Ein Ort für alles und drei Bausteine</h1>
-<p class="unterzeile">Wie „gut ersichtliche Berechtigungen“ aussehen: drei Bausteine, die an jeder Stelle gleich sind, und eine Seite, die alles zusammenführt. Die Skizzen zeigen Inhalt und Anordnung, nicht die Gestaltung; die folgt dem Bedienkonzept 03BA5012.</p>
+<p class="unterzeile">Wie „gut ersichtliche Berechtigungen“ aussehen: drei Bausteine, die an jeder Stelle gleich sind, und eine Seite, die alles zusammenführt. Die Bilder sind gezeichnete Entwürfe im Stil der App (Quelle <code>mockups/</code>), keine gebaute Funktion. Sie zeigen Inhalt, Anordnung und Zustände am Handy (390 px) und am großen Bildschirm, hell und dunkel; den Feinschliff übernimmt das Bedienkonzept 03BA5012. Alle Varianten liegen unter <code>bilder/zugriff/</code>.</p>
 
 <h2>5.1 Baustein „Wer hat Zugriff“</h2>
-<p>Eine Zeile, die an jedem Projekt, an den Plätzen, an jedem Mac und an jeder Verbindung steht. Sie beantwortet: wer, mit welcher Stufe, auf welchem Weg. Antippen öffnet die Liste. Wer ändern darf, ändert dort; wer nicht darf, sieht denselben Inhalt ohne Schalter.</p>
-<div class="skizze">
-<div class="sk-titel">Skizze · Zeile am Projekt „Kubus Website“</div>
-<div class="sk-zeile"><span class="sk-kreis">L</span><span class="sk-kreis">V</span><span class="sk-kreis">+1</span> <b>3 Personen, 2 Verbindungen</b> · Lino (Eigentümer) · Team LAB: Bearbeiten <span class="sk-knopf">Ansehen</span></div>
-</div>
-<div class="skizze">
-<div class="sk-titel">Skizze · geöffnete Liste</div>
-<table class="sk-tab">
-<tr><td>Lino</td><td>Eigentümer</td><td class="klein">gehört ihm</td></tr>
-<tr><td>Vaty</td><td>Bearbeiten</td><td class="klein">über Team LAB · geerbt von „Kubus“</td></tr>
-<tr><td>Mara</td><td>Lesen</td><td class="klein">direkt freigegeben am 12.11.</td></tr>
-<tr><td>Verbindung „Brain“ (Lino)</td><td>lesen, schreiben</td><td class="klein">mit Unterprojekten</td></tr>
-<tr><td>Verbindung „Claude Code Mac“ (Vaty)</td><td>lesen, schreiben</td><td class="klein">nur dieses Projekt</td></tr>
-</table>
-<div class="sk-zeile klein">Für Lino mit Schaltern je Zeile und „Person oder Team hinzufügen“. Für Vaty ohne Schalter, dafür „Jemanden vorschlagen“.</div>
-</div>
-
+<p>Eine Zeile, die an jedem Projekt, an den Plätzen, an jedem Mac und an jeder Verbindung steht. Sie beantwortet: wer, mit welcher Stufe, auf welchem Weg. Antippen öffnet die Liste. Wer ändern darf, ändert dort; wer nicht darf, sieht denselben Inhalt ohne Schalter und kann „Jemanden vorschlagen“.</p>
+<figure><img src="bilder/zugriff/07-wer-hat-zugriff-zeile-und-liste-lino-1280-hell.png" alt=""><figcaption><b>Bild 5.1 · </b><b>Linos Sicht, Projekt „Kubus Website“.</b> Oben die Zeile, darunter die geöffnete Liste. Achte auf die zweite Zeile je Person: Sie nennt den Weg (über Team LAB, geerbt, direkt). Verbindungen stehen in derselben Liste wie Personen.</figcaption></figure>
+<figure><img src="bilder/zugriff/08-wer-hat-zugriff-liste-vaty-1280-hell.png" alt=""><figcaption><b>Bild 5.2 · </b><b>Vatys Sicht, dieselbe Liste.</b> Gleicher Inhalt, keine Schalter. Der Satz oben sagt, wer ändern kann; unten „Jemanden vorschlagen“.</figcaption></figure>
+<figure class="reihe r3"><div><img src="bilder/zugriff/07-wer-hat-zugriff-zeile-und-liste-lino-390-hell.png" alt=""><img src="bilder/zugriff/08-wer-hat-zugriff-liste-vaty-390-hell.png" alt=""><img src="bilder/zugriff/08-wer-hat-zugriff-liste-vaty-390-dunkel.png" alt=""></div><figcaption><b>Bild 5.3 · </b><b>Am Handy.</b> Von links: Linos Sicht hell, Vatys Sicht hell, Vatys Sicht dunkel. Auswahl und „Entfernen“ rutschen unter den Namen.</figcaption></figure>
 <h2>5.2 Baustein „Sperre mit Satz“</h2>
-<p>Jede Sperre, die bleibt, sieht gleich aus: das Element ist sichtbar und grau, Antippen zeigt einen Satz und höchstens einen Knopf. Der Satz hat immer drei Teile: was fehlt, warum, wer es ändern kann. Der Server liefert die drei Angaben mit, sodass PWA, App und Agenten denselben Text bekommen.</p>
+<p>Jede Sperre, die bleibt, sieht gleich aus: Das Element ist sichtbar, grau und trägt ein kleines Schloss. Das Schloss zeigt, dass Antippen etwas erklärt. Antippen öffnet am Handy ein Blatt von unten, am großen Bildschirm ein Feld am Element. Es gibt keinen Tooltip, der am Handy fehlen würde. Der Satz hat immer drei Teile: was fehlt, warum, wer es ändern kann. Der Knopf heißt an jeder Stelle gleich: „Zugriff anfragen“. Welche Stufe gemeint ist (eine höhere Rolle, ein Projekt, ein Mac), ergibt sich aus der Stelle und steht in der Anfrage. Wer nicht für sich, sondern für jemand anderen fragt, nutzt „Jemanden vorschlagen“. Der Server liefert die drei Angaben mit, sodass PWA, App und Agenten denselben Text bekommen.</p>
+<figure class="reihe r3"><div><img src="bilder/zugriff/01-sperre-ruhe-390-hell.png" alt=""><img src="bilder/zugriff/02-sperre-satz-390-hell.png" alt=""><img src="bilder/zugriff/02-sperre-satz-390-dunkel.png" alt=""></div><figcaption><b>Bild 5.4 · </b><b>Vatys Sicht am Handy, Projekt mit Rolle Lesen.</b> Von links: (1) vor dem Antippen, „Bearbeiten“ und „Aufgabe hinzufügen“ grau mit Schloss; (2) nach dem Antippen von „Bearbeiten“: Satz, freiwilliges „Wofür?“, „Zugriff anfragen“; (3) dasselbe dunkel.</figcaption></figure>
+<figure class="reihe r3"><div><img src="bilder/zugriff/06-sperre-ohne-knopf-390-hell.png" alt=""><img src="bilder/zugriff/06-sperre-ohne-knopf-390-dunkel.png" alt=""></div><figcaption><b>Bild 5.5 · </b><b>Vatys Sicht am Handy, eine Sperre ohne Knopf</b> (Seite Plätze, hell und dunkel). Der Satz nennt den Grund, warum sich das nicht anfragen lässt.</figcaption></figure>
+<figure class="mittel"><img src="bilder/zugriff/02-sperre-satz-1280-hell.png" alt=""><figcaption><b>Bild 5.6 · </b><b>Vatys Sicht am großen Bildschirm.</b> Dasselbe als Feld direkt am gesperrten Knopf.</figcaption></figure>
 <table>
 <tr><th style="width:24%">Fall</th><th>Satz</th><th style="width:22%">Knopf</th></tr>
-<tr><td>Projektrolle reicht nicht</td><td><span class="textbeispiel">Dafür brauchst du Bearbeiten. Du hast Lesen. Lino verwaltet das Projekt.</span></td><td>Rolle anfragen</td></tr>
+<tr><td>Projektrolle reicht nicht</td><td><span class="textbeispiel">Dafür brauchst du Bearbeiten. Du hast Lesen. Lino verwaltet das Projekt.</span></td><td>Zugriff anfragen</td></tr>
 <tr><td>Projekt nicht lesbar</td><td><span class="textbeispiel">Du hast keinen Zugriff auf dieses Projekt. Lino kann es für dich freigeben.</span></td><td>Zugriff anfragen</td></tr>
 <tr><td>Gehört einem anderen Konto (Plätze, Mac, Sprache)</td><td><span class="textbeispiel">Der Mac „Studio“ gehört Lino. Er ist für dich nicht freigegeben.</span></td><td>Zugriff anfragen</td></tr>
-<tr><td>Zusatzrecht fehlt</td><td><span class="textbeispiel">Agenten startet in diesem Projekt nur Lino.</span></td><td>Anfragen</td></tr>
+<tr><td>Zusatzrecht fehlt</td><td><span class="textbeispiel">Agenten startet in diesem Projekt nur Lino.</span></td><td>Zugriff anfragen</td></tr>
 <tr><td>Geld und Kontingent</td><td><span class="textbeispiel">Ampel, Kontingent und Codex sieht nur Lino.</span></td><td>keiner</td></tr>
 <tr><td>Geheimnis</td><td><span class="textbeispiel">Zugangsdaten zeigt Todolino nach dem Speichern nie wieder an.</span></td><td>keiner</td></tr>
 <tr><td>Unumkehrbar</td><td><span class="textbeispiel">Löschen und übertragen kann nur Lino (Eigentümer).</span></td><td>keiner</td></tr>
 <tr><td>Server-Verwaltung</td><td><span class="textbeispiel">Dieser Bereich ist Server-Verwaltung. Admin ist Lino.</span></td><td>keiner</td></tr>
 </table>
-<p>Die vier Fälle ohne Knopf sind die begründeten Ausnahmen von „ein Klick zur Lösung“: Dort gibt es nichts freizugeben. Der Satz nennt trotzdem die Person, an die man sich wenden kann.</p>
 
+<p>Die vier Fälle ohne Knopf sind die begründeten Ausnahmen von „ein Klick zur Lösung“: Dort gibt es nichts freizugeben. Der Satz nennt trotzdem die Person, an die man sich wenden kann (Bild 5.5).</p>
 <h2>5.3 Baustein „Zugriff anfragen“</h2>
 <p>Den Ablauf gibt es schon für Agenten-Verbindungen (Karte 2B04E7A6): Greift eine Verbindung auf ein nicht freigegebenes Projekt zu, erscheint bei der Person unter „Für dich“ ein Hinweis mit „Erlauben“ und „Ignorieren“. Derselbe Ablauf gilt künftig für Personen.</p>
-<figure><img src="bilder/inventar/12-zugriffsanfrage-verbindung.png" alt=""><figcaption><b>Bild 5.1 · So sieht die Anfrage einer Verbindung heute aus</b> (unter „Für dich“, Eintrag für das Bild nachgestellt). Wer, was, wie oft, was „Erlauben“ bewirkt, zwei Knöpfe. Genau diese Form bekommen künftig Anfragen von Personen.</figcaption></figure>
+<figure><img src="bilder/inventar/12-zugriffsanfrage-verbindung.png" alt=""><figcaption><b>Bild 5.7 · So sieht die Anfrage einer Verbindung heute aus</b> (echte App, unter „Für dich“, Eintrag für das Bild nachgestellt). Wer, was, wie oft, was „Erlauben“ bewirkt, zwei Knöpfe. Diese Form bekommen künftig Anfragen von Personen.</figcaption></figure>
 <ol>
 <li>Vaty tippt an einer Sperre auf „Zugriff anfragen“. Ein optionaler Satz („wofür“) ist möglich, kein Formular.</li>
 <li>Die Anfrage geht an die Personen, die freigeben dürfen: Verwaltende des Projekts, Besitzer des Macs, Eigentümer der Plätze. Sie erscheint in „Für dich“ und als Push.</li>
@@ -45,41 +35,31 @@
 <li>Vaty sieht an der Sperre „Angefragt bei Lino, heute 14:02“ statt des Knopfs und bekommt die Antwort als Mitteilung.</li>
 <li>Anfragen verfallen nach 7 Tagen. Eine abgelehnte Anfrage kann erst nach 7 Tagen wiederholt werden, damit der Knopf nicht zum Klingelstreich wird.</li>
 </ol>
+
+<figure><img src="bilder/zugriff/09-anfrage-bei-lino-1280-hell.png" alt=""><figcaption><b>Bild 5.8 · </b><b>Linos Sicht, „Für dich“.</b> Zwei Anfragen von Vaty. Die Karte nennt, was Vaty heute hat, und schlägt die kleinste passende Stufe als ersten Knopf vor. Bei der zweiten Karte sieht Lino den Projektnamen, Vaty nicht.</figcaption></figure>
+<figure class="reihe r3"><div><img src="bilder/zugriff/09-anfrage-bei-lino-390-hell.png" alt=""><img src="bilder/zugriff/09-anfrage-bei-lino-390-dunkel.png" alt=""></div><figcaption><b>Bild 5.9 · </b><b>Linos Sicht am Handy,</b> die Anfrage in „Für dich“, hell und dunkel.</figcaption></figure>
+<figure class="reihe r3"><div><img src="bilder/zugriff/03-sperre-angefragt-390-hell.png" alt=""><img src="bilder/zugriff/04-sperre-abgelehnt-390-hell.png" alt=""><img src="bilder/zugriff/05-sperre-abgelaufen-390-hell.png" alt=""></div><figcaption><b>Bild 5.10 · </b><b>Vatys Sicht am Handy, die Zustände nach der Anfrage.</b> Von links: (1) gesendet: „Angefragt bei Lino, heute 14:02“, zurückziehen möglich; (2) abgelehnt: Der Knopf bleibt sichtbar, ist aber bis zum 10.12. gesperrt und sagt das (7 Tage Sperrfrist); (3) nach 7 Tagen ohne Antwort abgelaufen: erneut anfragen ist sofort möglich.</figcaption></figure>
+<figure class="reihe r3"><div><img src="bilder/zugriff/03-sperre-angefragt-390-dunkel.png" alt=""><img src="bilder/zugriff/04-sperre-abgelehnt-390-dunkel.png" alt=""><img src="bilder/zugriff/05-sperre-abgelaufen-390-dunkel.png" alt=""></div><figcaption><b>Bild 5.11 · </b><b>Dieselben drei Zustände dunkel.</b> Jeder Zustand trägt Text und Symbol, nicht nur Farbe.</figcaption></figure>
 <p><b>Was eine Anfrage nicht verrät:</b> Bei einem Projekt, das Vaty nicht lesen darf (Platz „Anderes Projekt“), erfährt er weder Namen noch Inhalt, auch nicht durch die Anfrage. Lino sieht „Vaty möchte das Projekt auf Platz claude-2 sehen“ mit dem Projektnamen; Vaty sieht nur „Angefragt“.</p>
 
-<h2>5.4 Die Seite „Zugriff“</h2>
-<p>Sie ersetzt den Reiter „Berechtigungen &amp; Zugriff“ im Konto und wird von jeder „Wer hat Zugriff“-Zeile aus verlinkt. Fünf Abschnitte, von oben nach unten nach Dringlichkeit:</p>
-<div class="skizze">
-<div class="sk-titel">Skizze · Seite „Zugriff“ aus Linos Sicht</div>
-<div class="sk-block"><b>1 · Offene Anfragen</b> <span class="klein">(2)</span>
-	<div class="sk-zeile">Vaty möchte das Projekt auf Platz claude-2 sehen <span class="sk-knopf">Lesen freigeben</span><span class="sk-knopf">Ablehnen</span></div>
-	<div class="sk-zeile">Verbindung „Brain“ wollte auf „Newsletter“ zugreifen <span class="sk-knopf">Erlauben</span><span class="sk-knopf">Ignorieren</span></div>
-</div>
-<div class="sk-block"><b>2 · Das teile ich</b>
-	<div class="sk-zeile"><i>Projekte</i> · Kubus → Team LAB: Bearbeiten (gilt für 4 Unterprojekte) · Todolino → niemand <span class="sk-knopf">Ändern</span></div>
-	<div class="sk-zeile"><i>Plätze</i> · sehen: Team LAB <span class="sk-knopf">Ändern</span></div>
-	<div class="sk-zeile"><i>Mac „Studio“</i> · sehen: Team LAB · nutzen für Sprache: Vaty · nutzen für Agentenläufe: niemand <span class="sk-knopf">Ändern</span></div>
-	<div class="sk-zeile"><i>Sprache</i> · nutzen: Vaty (Deckel 5 € im Monat, verbraucht 1,20 €) <span class="sk-knopf">Ändern</span></div>
-	<div class="sk-zeile"><i>Server-KI</i> · nutzen: nur ich · erlaubt in: Todolino, Showers <span class="sk-knopf">Ändern</span></div>
-</div>
-<div class="sk-block"><b>3 · Das ist mit mir geteilt</b>
-	<div class="sk-zeile">Projekt „Praxis-Website“ von Vaty: Bearbeiten, über Team LAB</div>
-</div>
-<div class="sk-block"><b>4 · Meine Verbindungen und Geräte</b>
-	<div class="sk-zeile">„Brain“ · lesen, schreiben, kommentieren · alle meine Projekte außer 2, mit Unterprojekten · Vollmacht: Reviews entscheiden · zuletzt genutzt vor 3 Min. <span class="sk-knopf">Ändern</span><span class="sk-knopf">Trennen</span></div>
-	<div class="sk-zeile">Dauerfreigaben · Kubus Website: Push, Merge · Showers: Build-Upload <span class="sk-knopf">Ändern</span></div>
-</div>
-<div class="sk-block"><b>5 · Ansehen als …</b>
-	<div class="sk-zeile">Person wählen: <span class="sk-knopf">Vaty</span> zeigt Projekte, Plätze und Macs so, wie Vaty sie sieht.</div>
-</div>
-</div>
-<p><b>„Ansehen als …“</b> beantwortet die Frage, die am 2.12. offen war („Warum sieht Vaty die Plätze nicht?“), ohne dass Vaty ein Bildschirmfoto schicken muss. Du siehst eine Seite mit seinen Rechten, kannst aber nichts in seinem Namen tun. Die Ansicht zeigt nur, was du selbst teilst oder besitzt; Vatys eigene Projekte und Konto-Dinge bleiben verborgen. Deshalb bekommt Vaty dazu keine Mitteilung: Du erfährst nichts, was du nicht selbst freigegeben hast.</p>
-<p><b>Aus Vatys Sicht</b> hat die Seite dieselben Abschnitte. Abschnitt 2 ist bei ihm kurz, Abschnitt 3 nennt Kubus Website, Linos Plätze und, falls freigegeben, Sprache und Mac, jeweils mit dem Weg („über Team LAB“). Abschnitt 1 zeigt seine eigenen offenen Anfragen mit Stand.</p>
 
+<h2>5.4 Die Seite „Zugriff“</h2>
+<p>Sie ersetzt den Reiter „Berechtigungen &amp; Zugriff“ im Konto und wird von jeder „Wer hat Zugriff“-Zeile aus verlinkt. Fünf Abschnitte, von oben nach unten nach Dringlichkeit: offene Anfragen, das teile ich, das ist mit mir geteilt, meine Verbindungen und Geräte, ansehen als. „Ändern“ an den Plätzen ist auch das Ziel des Links „Sichtbar für … Ändern“ auf der Plätze-Seite (Kapitel 3).</p>
+<figure><img src="bilder/zugriff/10-seite-zugriff-lino-1280-hell.png" alt=""><figcaption><b>Bild 5.12 · </b><b>Linos Sicht.</b> Achte auf Abschnitt 2: Projekte und Konto-Dinge (Plätze, Mac, Sprache, Server-KI) stehen in einer Liste, jede Zeile mit „Ändern“.</figcaption></figure>
+<figure><img src="bilder/zugriff/11-seite-zugriff-vaty-1280-hell.png" alt=""><figcaption><b>Bild 5.13 · </b><b>Vatys Sicht.</b> Abschnitt 1 zeigt seine eigenen Anfragen mit Stand, auch die abgelehnte mit dem Datum, ab dem er wieder fragen kann. Abschnitt 3 nennt bei allem den Weg („über Team LAB“).</figcaption></figure>
+<figure class="mittel"><img src="bilder/zugriff/12-seite-zugriff-leer-1280-hell.png" alt=""><figcaption><b>Bild 5.14 · </b><b>Leerzustand, neues Konto.</b> Jeder Abschnitt sagt, dass nichts da ist, und nennt den nächsten Schritt.</figcaption></figure>
+<figure class="reihe r3 lang"><div><img src="bilder/zugriff/10-seite-zugriff-lino-390-hell.png" alt=""><img src="bilder/zugriff/11-seite-zugriff-vaty-390-hell.png" alt=""><img src="bilder/zugriff/12-seite-zugriff-leer-390-hell.png" alt=""></div><figcaption><b>Bild 5.15 · </b><b>Am Handy, hell.</b> Von links: Linos Sicht, Vatys Sicht, Leerzustand. Die Seite ist eine einzige Spalte; „Ändern“ steht unter dem Text.</figcaption></figure>
+<figure class="reihe r3 lang"><div><img src="bilder/zugriff/10-seite-zugriff-lino-390-dunkel.png" alt=""><img src="bilder/zugriff/11-seite-zugriff-vaty-390-dunkel.png" alt=""><img src="bilder/zugriff/12-seite-zugriff-leer-390-dunkel.png" alt=""></div><figcaption><b>Bild 5.16 · </b><b>Am Handy, dunkel.</b> Dieselben drei Ansichten.</figcaption></figure>
+<figure class="mittel"><img src="bilder/zugriff/10-seite-zugriff-lino-1280-dunkel.png" alt=""><figcaption><b>Bild 5.17 · </b><b>Linos Sicht, dunkel.</b></figcaption></figure>
+<p><b>„Ansehen als …“</b> beantwortet die Frage, die am 2.12. offen war („Warum sieht Vaty die Plätze nicht?“), ohne dass Vaty ein Bildschirmfoto schicken muss. Du siehst eine Seite mit seinen Rechten, kannst aber nichts in seinem Namen tun. Die Ansicht zeigt nur, was du selbst teilst oder besitzt; Vatys eigene Projekte und Konto-Dinge bleiben verborgen. Deshalb bekommt Vaty dazu keine Mitteilung: Du erfährst nichts, was du nicht selbst freigegeben hast.</p>
+
+<figure><img src="bilder/zugriff/13-ansehen-als-vaty-1280-hell.png" alt=""><figcaption><b>Bild 5.18 · </b><b>Linos Sicht, „Ansehen als Vaty“.</b> Das Band oben bleibt auf jeder Seite stehen und beendet die Ansicht mit einem Klick.</figcaption></figure>
+<figure class="reihe r3"><div><img src="bilder/zugriff/13-ansehen-als-vaty-390-hell.png" alt=""><img src="bilder/zugriff/13-ansehen-als-vaty-390-dunkel.png" alt=""></div><figcaption><b>Bild 5.19 · </b><b>„Ansehen als Vaty“ am Handy,</b> hell und dunkel.</figcaption></figure>
 <h2>5.5 Was sich dadurch erledigt</h2>
 <ul>
 <li>Jede Zeile „erklären“ aus Kapitel 4 braucht nur die Bausteine 5.2 und 5.3, keinen eigenen Entwurf.</li>
 <li>Jede Zeile „öffnen“ mit Konto-Bezug (Plätze, Macs, Sprache, Server-KI) wird ein Eintrag in Abschnitt 2 der Seite.</li>
 <li>Die Rohtexte „Forbidden“ und „not_found“ verschwinden aus der Oberfläche; Agenten bekommen dieselben drei Angaben als Text.</li>
 </ul>
+
 </section>
