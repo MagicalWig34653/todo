@@ -1,0 +1,169 @@
+<section>
+<h1>Berechtigungen und Sichtbarkeit · Kurzfassung für Lino</h1>
+<p class="unterzeile">Stand 3.12.2026 · Karte C10D41E1 · Nichts davon ist umgebaut. Die lange Fassung (88 Seiten, <code>berechtigungskonzept-3419f28.pdf</code>) ist für Agenten gedacht; du brauchst sie nicht.</p>
+
+<h2>Worum es geht</h2>
+<p>Vaty sah die Plätze nicht, konnte Deploys nicht freigeben und bekam Fehlercodes statt Erklärungen. Dahinter steckt ein Muster: Todolino kann Projekte teilen, aber nichts, was an einem Konto hängt (Plätze, Macs, Sprache). Dazu kommen Sonderregeln „nur der Eigentümer“, die niemand begründet hat. Und wo etwas gesperrt ist, sagt die Oberfläche selten warum.</p>
+
+<h2>Der Vorschlag in fünf Punkten</h2>
+<ol>
+<li><b>Vier Gründe für eine Sperre, sonst keine:</b> fremder Inhalt, Geld und Kontingent, Geheimnisse, Unumkehrbares. Alles andere regelt die Projektrolle.</li>
+<li><b>Konto-Freigabe:</b> Plätze, Macs, Sprache und Server-KI lassen sich mit Teams oder Personen teilen, in zwei Stufen: sehen und nutzen.</li>
+<li><b>Kein stummes Schloss:</b> Jede Sperre zeigt einen Satz (was fehlt, warum, wer es ändert) und, wo es etwas freizugeben gibt, den Knopf „Zugriff anfragen“.</li>
+<li><b>Ein Ort für alles:</b> die Seite „Zugriff“ und die Zeile „Wer hat Zugriff“ an jedem Projekt, Platz und Mac, dazu „Ansehen als Vaty“.</li>
+<li><b>Vier Sonderregeln fallen weg,</b> weil kein Grund sie trägt (Frage G1).</li>
+</ol>
+
+<h2>Was die Bestandsaufnahme ergeben hat</h2>
+<p>189 Stellen in PWA, Apple-App, REST und MCP sind erfasst. Zusammengefasst sind das 64 Sperren: <b>11 öffnen</b>, <b>26 erklären</b> (Satz und Knopf), <b>27 bleiben</b> (mit Grund). Der häufigste Fehler heute: Knöpfe sehen benutzbar aus, und erst nach dem Klick kommt „Dafür fehlt dir die Berechtigung.“ In der Apple-App nennt die Meldung sogar einen falschen Grund oder fehlt ganz.</p>
+
+</section>
+
+<section style="break-before: page">
+<h2>So entscheidest du</h2>
+<p>Zu jeder Frage unten gibt es eine Rückfrage an der Karte in Todolino, mit denselben Optionen. Die Empfehlung steht immer zuerst (A). Entschieden sind seit dem 3.12. schon P1 und P3 (Plätze); zu P2 fehlt nur eine Bestätigung.</p>
+<table>
+<tr><th style="width:11%">Kürzel</th><th>Frage</th><th style="width:10%">Seite</th></tr>
+<tr><td>P2</td><td>Sperrgrund eines Platzes als festes Wort?</td><td>5</td></tr>
+<tr><td>G1</td><td>Fallen die vier Sonderregeln „nur der Eigentümer“ weg?</td><td>6</td></tr>
+<tr><td>G2</td><td>Zwei weitere Öffnungen: Verbindungen sichtbar, Deploy-Ziel für Agenten lesbar?</td><td>6</td></tr>
+<tr><td>O1</td><td>Verbindungen: Unterprojekte automatisch dabei?</td><td>7</td></tr>
+<tr><td>O2</td><td>Erfährt ein Agent, dass ein Projekt nur für ihn gesperrt ist?</td><td>7</td></tr>
+<tr><td>D1</td><td>Darf jemand den eigenen Deploy-Plan freigeben?</td><td>7</td></tr>
+<tr><td>S1</td><td>Sprache: Wer bezahlt OpenAI?</td><td>8</td></tr>
+<tr><td>S2</td><td>Sprache: für Team LAB von selbst an?</td><td>8</td></tr>
+<tr><td>M1</td><td>Darf ein Mac für fremde Projekte arbeiten?</td><td>8</td></tr>
+<tr><td>M2</td><td>Wer darf Agentenläufe starten?</td><td>8</td></tr>
+<tr><td>K1</td><td>Server-KI: Standard je Projekt an oder aus?</td><td>9</td></tr>
+<tr><td>A1</td><td>Dauerfreigaben für Agenten: wie fein?</td><td>9</td></tr>
+<tr><td>–</td><td>Alte Anhänge an der Karte löschen?</td><td>9</td></tr>
+</table>
+</section>
+<section style="break-before: page">
+<h2>Der Kern im Bild: Sperre mit Satz und „Zugriff anfragen“</h2>
+<p>Heute ist ein gesperrter Knopf grau und stumm, oder er sieht benutzbar aus und meldet erst nach dem Klick einen Fehler. Künftig trägt er ein Schloss. Antippen zeigt, was fehlt, warum und wer es ändern kann. Ein zweiter Tipp fragt an.</p>
+<figure class="reihe r3"><div><img src="bilder/zugriff/01-sperre-ruhe-390-hell.png" alt="" style="max-height:70mm;width:auto"><img src="bilder/zugriff/02-sperre-satz-390-hell.png" alt="" style="max-height:70mm;width:auto"><img src="bilder/zugriff/03-sperre-angefragt-390-hell.png" alt="" style="max-height:70mm;width:auto"></div><figcaption><b>Bild 1 · Entwurf, Vatys Sicht am Handy.</b> Links der gesperrte Knopf „Bearbeiten“ mit Schloss. Mitte: nach dem Antippen der Satz und „Zugriff anfragen“. Rechts: „Angefragt bei Lino“, mit „Anfrage zurückziehen“.</figcaption></figure>
+<h2>Die Anfrage bei dir</h2>
+<figure><img src="bilder/kurz/anfrage-bei-lino-ausschnitt.png" alt="" style="width:62%"><figcaption><b>Bild 2 · Entwurf, deine Sicht unter „Für dich“ (Ausschnitt, die Kästen laufen rechts weiter).</b> Die Anfrage nennt, wer was möchte und was die Person heute hat. Der erste Knopf gibt die kleinste passende Stufe frei. Eine abgelehnte Anfrage kann 7 Tage lang nicht wiederholt werden.</figcaption></figure>
+<p>Wo es nichts freizugeben gibt (Geld, Geheimnisse, fremder Inhalt), steht nur der Satz mit dem Grund, ohne Knopf.</p>
+</section>
+<section style="break-before: page">
+<h2>Ein Ort für alles: die Seite „Zugriff“</h2>
+<p>Die Seite ersetzt den Reiter „Berechtigungen &amp; Zugriff“ im Konto. Sie zeigt, was du teilst, was mit dir geteilt ist, offene Anfragen und deine Verbindungen. Projekte und Konto-Dinge (Plätze, Mac, Sprache, Server-KI) stehen in einer Liste, jede Zeile mit „Ändern“.</p>
+<figure><img src="bilder/kurz/seite-zugriff-lino-oben.png" alt="" style="width:100%"><figcaption><b>Bild 3 · Entwurf, deine Sicht auf die Seite „Zugriff“ (oberer Teil).</b> Oben die offenen Anfragen, darunter „Das teile ich“ mit „Ändern“ an jeder Zeile.</figcaption></figure>
+<figure><img src="bilder/zugriff/13-ansehen-als-vaty-1280-hell.png" alt="" style="max-width:72%"><figcaption><b>Bild 4 · Entwurf, „Ansehen als Vaty“.</b> Du siehst Todolino mit seinen Rechten, kannst aber nichts in seinem Namen tun. Das beantwortet „Warum sieht Vaty das nicht?“ ohne Bildschirmfoto.</figcaption></figure>
+</section>
+
+<section style="break-before: page">
+<h2>Plätze (am 3.12. angenommen)</h2>
+<p>Entschieden: Teams, die du verwaltest, sehen deine Plätze von selbst (P1). Mitglieder sehen vom Kopf nur die Zählzeile und den Satz, wer mehr sieht (P3). Ampel, Kontingent und Codex bleiben bei dir.</p>
+<figure><img src="bilder/plaetze/soll-vaty-1280-hell-ausschnitt.png" alt=""><figcaption><b>Bild 5 · Entwurf, Vatys Sicht auf die Plätze.</b> Achte auf den gesperrten Platz: Dort steht der Grund als ein Wort.</figcaption></figure>
+<div class="entscheidung"><h4>P2 · Sperrgrund eines Platzes als festes Wort?</h4>
+<p>Du hast entschieden, dass Mitglieder den Sperrgrund sehen. Die Prüfung hat danach gezeigt: Der Grund ist heute freier Text des Brain und kann Zahlen oder Kundennamen enthalten. Dasselbe gilt für den Platznamen.</p>
+<ol>
+<li class="empf">Empfohlen: Mitglieder sehen eines von fünf festen Wörtern (Wochenziel, Zeitfenster, Maschine belastet, Platte, Sonstiges). Den freien Text siehst nur du.</li>
+<li>Mitglieder sehen den freien Text des Brain, wie er ist.</li>
+<li>Mitglieder sehen nur „Gesperrt“, ohne Grund.</li>
+</ol></div>
+</section>
+
+<section style="break-before: page">
+<h2>Sonderregeln und Öffnungen</h2>
+<figure class="zwei"><div><img src="bilder/inventar/ausschnitt/T1-teilen-zaehler-vaty.png" alt=""><img src="bilder/inventar/ausschnitt/T1b-teilen-zaehler-lino.png" alt=""></div><figcaption><b>Bild 6 · Heute, dasselbe Projekt.</b> Links Vatys Sicht, rechts deine. Vaty sieht neben „Teilen“ die Zahl 1 und nur dich, du siehst 2 und das Team. Er weiß also nicht, wer sonst im Projekt ist.</figcaption></figure>
+<div class="entscheidung"><h4>G1 · Fallen die vier Sonderregeln „nur der Eigentümer“ weg?</h4>
+<p>Vier Dinge darf heute nur der Eigentümer, ohne dass einer der vier Sperrgründe zutrifft:</p>
+<ul>
+<li>Karten löschen. Künftig ab Bearbeiten, mit Papierkorb (der dafür neu gebaut wird).</li>
+<li>Sehen, wer Zugriff auf ein Projekt hat. Künftig ab Lesen.</li>
+<li>Agentenläufe und Pipeline an einer Karte sehen. Künftig ab Lesen.</li>
+<li>Rückfragen und Reviews aus Agentenläufen beantworten. Künftig nach Projektrolle.</li>
+</ul>
+<ol>
+<li class="empf">Empfohlen: Alle vier fallen weg.</li>
+<li>Alle außer „Karten löschen“. Löschen bleibt beim Eigentümer, und es braucht keinen Papierkorb.</li>
+<li>Alle vier bleiben, wie sie sind.</li>
+</ol></div>
+<div class="entscheidung"><h4>G2 · Zwei weitere Öffnungen</h4>
+<p>Erstens: Wer ein Projekt lesen darf, sieht, welche Verbindungen (Agenten) darauf zugreifen, mit Name und Person. Zweitens: Eine Verbindung sieht Host, Port, Pfad und Benutzer eines Deploy-Ziels so wie ihre Person. Passwort und Schlüssel sieht sie nie.</p>
+<ol>
+<li class="empf">Empfohlen: beides öffnen.</li>
+<li>Nur die Verbindungen sichtbar machen. Host und Pfad bleiben für Agenten verborgen.</li>
+<li>Beides bleibt wie heute.</li>
+</ol></div>
+</section>
+
+<section style="break-before: page">
+<h2>Verbindungen (OAuth) und Deploy</h2>
+<p>Heute gehören Unterprojekte nicht automatisch zu einer Verbindung. Legt jemand später ein Unterprojekt an, bekommt der Agent „not_found“, dieselbe Antwort wie bei „gibt es nicht“. Am 23.11. war so ein ganzes Projekt für das Brain unsichtbar. Die Verbindung kann ohnehin nie mehr als ihre Person.</p>
+<div class="entscheidung"><h4>O1 · Verbindungen: Unterprojekte automatisch dabei?</h4>
+<ol>
+<li class="empf">Empfohlen: Haken „mit Unterprojekten“ ist standardmäßig an, spätere Unterprojekte sind automatisch dabei. Bestehende Verbindungen bekommen ihn beim nächsten Öffnen vorgeschlagen.</li>
+<li>Standard aus. Du setzt den Haken je Projekt.</li>
+</ol></div>
+<div class="entscheidung"><h4>O2 · Erfährt ein Agent, dass ein Projekt nur für ihn gesperrt ist?</h4>
+<ol>
+<li class="empf">Empfohlen: ja, im Klartext („für diese Verbindung nicht freigegeben, Hinweis an die Person ist gestellt“). Nur bei Projekten, die seine Person lesen darf.</li>
+<li>Nein, es bleibt bei „not_found“ (heute).</li>
+</ol></div>
+<p>Deploy: Seit dem 3.12. darf ausführen und freigeben, wer im Projekt Bearbeiten hat. Vaty kann Kubus-Deploys also freigeben. Das bleibt so. Offen ist eine Frage:</p>
+<div class="entscheidung"><h4>D1 · Darf jemand den eigenen Deploy-Plan freigeben?</h4>
+<p>Heute gibt es dafür keine Sperre. Pläne von Agenten gibt immer ein Mensch frei.</p>
+<ol>
+<li class="empf">Empfohlen: ja. Bei zwei Personen wäre ein Vier-Augen-Zwang wieder eine künstliche Sperre.</li>
+<li>Nein, immer muss eine andere Person freigeben.</li>
+<li>Nur bei Produktiv-Zielen muss es eine andere Person sein.</li>
+</ol></div>
+</section>
+
+<section style="break-before: page">
+<h2>Sprache und Macs</h2>
+<p>Sprache wird eine Konto-Freigabe: Du gibst sie an Personen oder Teams. Was die Sprache sieht und tut, folgt der sprechenden Person. Riskante Befehle (löschen, deployen) bleiben gesperrt.</p>
+<div class="entscheidung"><h4>S1 · Sprache: Wer bezahlt OpenAI?</h4>
+<ol>
+<li class="empf">Empfohlen: ein Schlüssel des Servers, mit Deckel je Nutzer (Vorschlag 5 € im Monat, je Person änderbar).</li>
+<li>Jeder Nutzer hinterlegt einen eigenen Schlüssel.</li>
+</ol></div>
+<div class="entscheidung"><h4>S2 · Sprache: für Team LAB von selbst an?</h4>
+<ol>
+<li class="empf">Empfohlen: aus, mit einem Klick je Person oder Team einschaltbar. Sie kostet Geld.</li>
+<li>Für Teams, die du verwaltest, automatisch an.</li>
+</ol></div>
+<p>Macs: Heute existiert ein Mac nur für das Konto, das ihn gekoppelt hat. Künftig gibst du ihn frei wie die Plätze, getrennt für „Sprache“ und „Agentenläufe“.</p>
+<div class="entscheidung"><h4>M1 · Darf ein Mac für Projekte arbeiten, die seinem Besitzer nicht gehören?</h4>
+<p>Ein Agentenlauf führt Code auf dem Mac aus.</p>
+<ol>
+<li class="empf">Empfohlen: ja, wenn der Mac-Besitzer das Projekt am Mac ausdrücklich zugelassen hat und der Startende im Projekt Agenten starten darf (M2).</li>
+<li>Nein, ein Mac arbeitet nur für Projekte seines Besitzers (heute).</li>
+</ol></div>
+<div class="entscheidung"><h4>M2 · Wer darf Agentenläufe starten?</h4>
+<p>Ein Lauf verbraucht dein Kontingent. Sehen dürfen die Läufe künftig alle ab Lesen (G1).</p>
+<ol>
+<li class="empf">Empfohlen: Standard nur der Eigentümer. Je Projekt umstellbar auf „ab Verwalten“ oder „ab Bearbeiten“.</li>
+<li>Immer ab Verwalten.</li>
+<li>Bleibt fest beim Eigentümer.</li>
+</ol></div>
+</section>
+
+<section style="break-before: page">
+<h2>Server-KI, Dauerfreigaben, Aufräumen</h2>
+<p>Die Server-KI (Claude-API) ist geplant, damit der Chat-Wächter antwortet, wenn der Mac aus ist. Einschalten kann sie nur ein Server-Admin. Je Projekt gibt es einen Schalter, ob Inhalte dieses Projekts an Anthropic gehen dürfen. Ist er an, steht das am Projekt für alle sichtbar.</p>
+<div class="entscheidung"><h4>K1 · Server-KI: Standard des Projekt-Schalters</h4>
+<ol>
+<li class="empf">Empfohlen: aus. Du schaltest je Projekt ein, Unterprojekte folgen. Kubus bleibt aus, bis die Datenschutzlage geklärt ist.</li>
+<li>An für Projekte, die nur dir gehören und mit niemandem geteilt sind. Sonst aus.</li>
+</ol></div>
+<div class="entscheidung"><h4>A1 · Dauerfreigaben für Agenten: wie fein?</h4>
+<p>Eine Dauerfreigabe erlaubt einem Agenten eine Aktionsart (Build-Upload, Push, Merge) ohne Einzelfrage. Server-Deploys und App-Store bleiben ausgenommen.</p>
+<ol>
+<li class="empf">Empfohlen: je Projekt und Aktionsart, für alle deine Verbindungen in diesem Projekt.</li>
+<li>Zusätzlich je Verbindung einzeln einstellbar.</li>
+</ol></div>
+<div class="entscheidung"><h4>Alte Anhänge an der Karte löschen?</h4>
+<p>An der Karte hängen noch vier überholte Anhänge: die PDFs vom Stand cd79c11 und 1558195 und zwei alte Bilder der Kurzfassung (Stand 732bf33). Ein Agent kann nicht selbst löschen. Du bestätigst die vier Lösch-Anfragen in Todolino unter „Für dich“.</p>
+<ol>
+<li class="empf">Empfohlen: alle vier löschen. Es bleiben diese Kurzfassung, die lange Fassung für Agenten und vier Bilder (zwei Seiten der langen Fassung vom Stand cd79c11, zwei Bilder aus Vatys Sicht).</li>
+<li>Behalten.</li>
+</ol></div>
+<h2>Wie es danach weitergeht</h2>
+<p>Aus deinen Antworten entstehen 13 Umsetzungskarten. Zuerst kommen die Plätze für Team-Mitglieder und Klartext statt „Forbidden“. Dann folgen die Sonderregeln (G1), Verbindungen mit Unterprojekten (O1, O2), „Zugriff anfragen“ sowie Konto-Freigaben mit der Seite „Zugriff“. Danach Macs, Sprache, Server-KI und Dauerfreigaben. Bis dahin wird nichts umgebaut.</p>
+</section>

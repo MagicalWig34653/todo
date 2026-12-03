@@ -935,8 +935,8 @@ test('command center: kanban, list, questions, reviews, updates, project scope, 
 	await expect(shot).toBeVisible();
 	await expect.poll(() => shot.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(1);
 	await expect(cardIn('blocked', 'Altlasten entfernen').getByTestId('oc-blocked')).toContainText('Wartet auf Freigabe des Teams');
-	// sidebar badge: 2 questions + 2 reviews
-	await expect(page.getByRole('button', { name: 'Überblick 4' })).toBeVisible();
+	// sidebar mark at "Für dich" (card 24F7DABC; "Überblick" no longer repeats it): 2 questions + 2 reviews
+	await expect(page.getByRole('button', { name: /^Für dich 4 warten auf dich/ })).toBeVisible();
 
 	if (SHOTS) {
 		await page.screenshot({ path: `${SHOTS}/ueberblick-kanban.png` });
@@ -972,7 +972,7 @@ test('command center: kanban, list, questions, reviews, updates, project scope, 
 	await guideCard.getByTestId('question-answer').fill('Für neue Teammitglieder');
 	await guideCard.getByTestId('question-send').click();
 	await expect(lane('question').getByTestId('oc-card')).toHaveCount(0);
-	await expect(page.getByRole('button', { name: 'Überblick 2' })).toBeVisible();
+	await expect(page.getByRole('button', { name: /^Für dich 2 warten auf dich/ })).toBeVisible();
 	const answers = (await (await page.request.get(`/v1/questions?projectID=${project.id}&state=answered`)).json()) as { answer: string }[];
 	expect(answers.map((q) => q.answer).sort()).toEqual(['Für neue Teammitglieder', 'SQLite']);
 

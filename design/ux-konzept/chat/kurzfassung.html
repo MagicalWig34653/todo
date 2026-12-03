@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Todolino: Chat sichtbarer machen (Kurzfassung)</title>
+<style>
+@page{size:A4;margin:14mm 14mm 16mm}
+*{box-sizing:border-box}
+body{font:10.5pt/1.42 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#14161a;margin:0}
+section{break-before:page}
+section:first-of-type{break-before:auto}
+h1{font-size:20pt;margin:0 0 2mm}
+h2{font-size:14pt;margin:0 0 3mm;padding-bottom:1.5mm;border-bottom:2px solid #1d5fd1}
+h3{font-size:11pt;margin:4mm 0 1.5mm}
+p{margin:0 0 2.5mm}
+ul,ol{margin:0 0 2.5mm;padding-left:5mm}
+li{margin-bottom:1mm}
+.lead{font-size:11.5pt}
+.mut{color:#545b66;font-size:9pt}
+.box{border:1.5px solid #1d5fd1;border-radius:3mm;padding:3mm 4mm;background:#f3f7fe;margin-bottom:3mm;break-inside:avoid}
+table{border-collapse:collapse;width:100%;margin-bottom:3mm;font-size:9.5pt;break-inside:avoid}
+th,td{border:1px solid #cfd4db;padding:1.4mm 2mm;text-align:left;vertical-align:top}
+th{background:#eef1f5}
+figure{margin:0 0 3mm;break-inside:avoid}
+figure img{display:block;width:100%;border:1px solid #cfd4db;border-radius:1.5mm}
+figcaption{font-size:8.5pt;color:#545b66;margin-top:1mm}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:5mm;align-items:start}
+.three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5mm;align-items:start;max-width:150mm}
+.four{display:grid;grid-template-columns:repeat(4,1fr);gap:4mm;align-items:start}
+figure.w img{width:84%}
+.side{display:grid;grid-template-columns:46mm 1fr;gap:6mm;align-items:start}
+.rec{font-weight:700;color:#174ea8}
+</style>
+</head>
+<body>
+
+<section>
+<h1>Chat sichtbarer machen</h1>
+<p class="mut">Todolino · UX-Konzept Schritt 10 · Karte 8085EBED · Kurzfassung für Lino, Stand 3.12.2026 · reines Konzept, nichts gebaut.<br>Lange Fassung für Agenten: <code>design/ux-konzept/konzept.md</code> §10. Alle Bilder sind Entwürfe (Mockups).</p>
+<p class="lead">Du willst, dass der Chat in Todolino deutlich präsenter wird. Heute steckt er in der einzelnen Karte, die Projekt-Kommentare liegen hinter einem Symbol, und niemand sieht, wo es etwas Neues gibt. Geprüft wurden deine zwei Ideen: ein persönlicher Assistent in der Seitenleiste und ein Reiter „Chat“ je Projekt.</p>
+<div class="box">
+<h3 style="margin-top:0">Empfehlung</h3>
+<ol>
+<li><b>Beides bauen, aber auf einem gemeinsamen Chat-Kern.</b> Reiter „Chat“ im Projekt für das Team, „Assistent“ in der Seitenleiste für jede Person allein.</li>
+<li><b>Zuerst der Reiter.</b> Er kostet nichts im Betrieb, braucht keinen Mac und hilft Vaty sofort. Der Assistent folgt in drei Stufen.</li>
+<li><b>Der Assistent ändert nichts ohne Bestätigung</b> und startet keine Agenten. Er ist nicht das Brain.</li>
+<li><b>Kosten gedeckelt je Konto.</b> Für andere Nutzer ist der Assistent aus, bis du ihn mit einem Monatskontingent einschaltest.</li>
+</ol>
+</div>
+<h3>Was du entscheiden musst</h3>
+<p>Jede Entscheidung liegt als eigene Rückfrage an der Karte in Todolino, die Empfehlung steht jeweils zuerst. Hier nur die Übersicht:</p>
+<table>
+<tr><th style="width:8mm">#</th><th>Frage</th><th>Empfehlung</th><th style="width:14mm">Seite</th></tr>
+<tr><td>1</td><td>Welche Variante?</td><td>Beides auf einem Kern, Reiter zuerst</td><td>2</td></tr>
+<tr><td>2</td><td>Worüber läuft der Assistent?</td><td>Eigener Mac, sonst Online-Dienst</td><td>6</td></tr>
+<tr><td>3</td><td>Kontingent für andere Nutzer?</td><td>Aus, bis du je Konto freischaltest (Start: 5 € im Monat)</td><td>7</td></tr>
+<tr><td>4</td><td>Was darf der Assistent auslösen?</td><td>Lesen, dazu Vorschläge mit Bestätigung; Aufträge nur als Entwurf</td><td>5</td></tr>
+<tr><td>5</td><td>Ersetzt der Reiter den geplanten Kopfknopf „Chat“?</td><td>Ja, ein Ort statt zwei</td><td>3</td></tr>
+<tr><td>6</td><td>Online-Dienst bei Kundenprojekten?</td><td>Je Projekt abschaltbar, für Team- und Kundenprojekte zunächst aus</td><td>7</td></tr>
+<tr><td>7</td><td>Welche Mitteilungen?</td><td>Nur Erwähnungen und Antworten</td><td>8</td></tr>
+<tr><td>8</td><td>Assistent im Projekt-Chat ansprechbar?</td><td>Später, nicht in der ersten Fassung</td><td>8</td></tr>
+</table>
+<p class="mut">Aufwand gesamt: 13–17 Agententage in vier einzeln auslieferbaren Schritten (Seite 8).</p>
+</section>
+
+<section>
+<h2>Vier Varianten</h2>
+<figure><img src="png/varianten-desktop-hell.png" alt="Vier Varianten im Vergleich"><figcaption>Blau = wo der Chat sitzt. C ist die Empfehlung.</figcaption></figure>
+<table>
+<tr><th></th><th>A nur Assistent</th><th>B nur Reiter</th><th class="rec">C beides, ein Kern</th><th>D sechster Bereich</th></tr>
+<tr><td>Team sieht alles an einem Ort</td><td>nein</td><td>ja</td><td>ja</td><td>ja, ohne Projektbezug</td></tr>
+<tr><td>Hilfe über Projekte hinweg</td><td>ja</td><td>nein</td><td>ja</td><td>nein</td></tr>
+<tr><td>Nutzen ohne Kontingent (Vaty)</td><td>keiner</td><td>voll</td><td>Reiter voll</td><td>voll</td></tr>
+<tr><td>Laufende Kosten</td><td>je Frage</td><td>keine</td><td>nur Assistent</td><td>keine</td></tr>
+<tr><td>Basis für Sprache (Telefon T2)</td><td>ja</td><td>nein</td><td>ja</td><td>nein</td></tr>
+<tr><td>Aufwand in Agententagen</td><td>9–12</td><td>4–5</td><td>13–17 in vier Schritten</td><td>6–8</td></tr>
+</table>
+<p><b>Warum C:</b> A lässt das Team allein und macht den Chat von Kosten abhängig. B macht den Chat sichtbar, bringt aber keinen Assistenten. D wäre ein sechster Hauptbereich neben „Für dich“ und verliert den Bezug zum Projekt. C liefert B als ersten Schritt und setzt A darauf, ohne etwas doppelt zu bauen.</p>
+<p><b>Ein Kern heißt:</b> dieselben Gespräche, dasselbe Eingabefeld, dieselben Verweise auf Karten (#) in Web und Apple-App, und später dieselbe Grundlage für das Telefonieren mit dem Assistenten.</p>
+</section>
+
+<section>
+<h2>Reiter „Chat“ im Projekt</h2>
+<figure class="w"><img src="png/projekt-chat-desktop-hell.png" alt="Reiter Chat am Computer"><figcaption>Computer: links alle Gespräche des Projekts, rechts das gewählte Gespräch.</figcaption></figure>
+<div class="side">
+<figure><img src="png/projekt-chat-handy-hell.png" alt="Reiter Chat am Handy"><figcaption>Handy: erst die Liste, Tippen öffnet das Gespräch.</figcaption></figure>
+<div>
+<ul>
+<li><b>Ort:</b> Aufgaben · Überblick · <b>Chat</b> · Deploy, mit Zähler „2 neu“. Der Reiter ist immer da.</li>
+<li><b>Oben der Projekt-Chat</b> für alle mit Zugriff. Das sind die heutigen Projekt-Kommentare, nur sichtbar gemacht.</li>
+<li><b>Darunter die Gespräche an Karten</b>, neueste zuerst, mit letzter Nachricht und „n neu“. So sieht Vaty alles an einem Ort.</li>
+<li><b># verknüpft eine Karte</b> (Anzeige mit Titel, Tipp öffnet sie), <b>@ nennt eine Person</b>.</li>
+<li>Wichtige Ereignisse (Review angefragt, Frage gestellt) stehen als graue Zeile im Projekt-Chat.</li>
+<li>Der Reiter ersetzt den Kommentar-Dialog und den im UX-Konzept geplanten Kopfknopf „Chat“ (Frage 5).</li>
+<li>Fragen und Reviews werden weiter an der Karte entschieden; der Reiter zeigt sie und führt hin.</li>
+</ul>
+</div>
+</div>
+</section>
+
+<section>
+<h2>Bei einer Karte nachhaken</h2>
+<figure class="w"><img src="png/projekt-chat-karte-desktop-hell.png" alt="Kartengespräch im Reiter Chat"><figcaption>Die Antwort landet im Chat der Karte und erreicht den Agenten wie heute. Darunter steht, dass sie gesendet ist.</figcaption></figure>
+<div class="three">
+<figure><img src="png/projekt-chat-nur-lesen-handy-hell.png" alt="Rolle Lesen"><figcaption>Ohne Schreibrecht: Erklärung und „Schreibrecht anfragen“ statt eines toten Feldes.</figcaption></figure>
+<figure><img src="png/projekt-chat-fehler-handy-hell.png" alt="Nicht gesendet"><figcaption>Nicht gesendet: Der Text bleibt stehen, „Erneut senden“.</figcaption></figure>
+<figure><img src="png/projekt-chat-leer-handy-hell.png" alt="Leerer Reiter"><figcaption>Leer: sagt, was hier stehen wird; das Feld ist sofort benutzbar.</figcaption></figure>
+</div>
+</section>
+
+<section>
+<h2>Assistent in der Seitenleiste</h2>
+<figure class="w"><img src="png/assistent-desktop-hell.png" alt="Assistent am Computer"><figcaption>Computer: Eintrag „Assistent“ unter „+ Aufgabe“, das Gespräch bleibt rechts stehen, während du weiterarbeitest.</figcaption></figure>
+<div class="side">
+<figure><img src="png/assistent-erfolg-handy-hell.png" alt="Erfolg am Handy"><figcaption>Handy, nach „Karte anlegen“: Bestätigung mit „Karte öffnen“ und „Rückgängig“.</figcaption></figure>
+<div>
+<ul>
+<li><b>Persönlich:</b> Jedes Konto hat eigene Gespräche. Niemand sonst sieht sie, auch die Verwaltung nicht.</li>
+<li><b>Kennt den Zusammenhang:</b> „Bezieht sich auf: Projekt Todolino“ kommt aus der aktuellen Ansicht und lässt sich lösen.</li>
+<li><b>Antworten nennen Quellen</b> (Karte, Projekt-Chat). Er sieht nur, was du sehen darfst.</li>
+<li><b>Handy:</b> Knopf „Assistent“ oben rechts, öffnet bildschirmfüllend.</li>
+</ul>
+<h3>Was er auslösen darf (Frage 4)</h3>
+<table>
+<tr><th>Stufe</th><th>Regel</th></tr>
+<tr><td>Lesen, suchen, zusammenfassen</td><td>immer</td></tr>
+<tr><td>Karte anlegen, Kommentar, Rückfrage, Fälligkeit, Spalte</td><td>als Vorschlag, ein Tipp bestätigt, danach „Rückgängig“</td></tr>
+<tr><td>Auftrag an einen Agenten</td><td>nur als Entwurf an der Karte; freigegeben wird dort wie heute</td></tr>
+<tr><td>Review entscheiden, Rechte ändern, löschen, Deploy</td><td>nie; er zeigt nur den Weg</td></tr>
+</table>
+<p class="mut">Abgrenzung: Das Brain läuft dauernd, über Projekte hinweg und mit deiner Vollmacht. Der Assistent beantwortet eine Frage in Sekunden, ohne Vollmacht. Für dich gibt es zusätzlich „An das Brain weitergeben“.</p>
+</div>
+</div>
+</section>
+
+<section>
+<h2>Worüber der Assistent läuft</h2>
+<table>
+<tr><th></th><th>Eigener Mac (Runner, Claude im Abo)</th><th>Online-Dienst (Claude-API, Karte A3402FAD)</th></tr>
+<tr><td>Kosten je Frage</td><td>keine zusätzlichen</td><td>etwa 3 Cent (Schätzung)</td></tr>
+<tr><td>Verfügbar</td><td>nur wenn der Mac läuft</td><td>immer</td></tr>
+<tr><td>Für wen</td><td>wer einen eigenen Runner hat (heute du)</td><td>alle freigeschalteten Konten</td></tr>
+<tr><td>Daten</td><td>wie heute bei Claude Code</td><td>Kartentexte gehen an Anthropic; Hinweis und Einwilligung nötig</td></tr>
+</table>
+<p><b>Empfehlung (Frage 2):</b> eigener Mac, falls gekoppelt und erreichbar, sonst Online-Dienst, falls Kontingent da ist. Niemand benutzt ein fremdes Abo: Vaty fragt nie über deinen Mac. Gebaut wird zuerst der Online-Dienst, weil er für alle gilt.</p>
+<div class="side">
+<figure><img src="png/assistent-mac-aus-handy-hell.png" alt="Mac nicht erreichbar"><figcaption>Mac aus: Der Wechsel ist sichtbar, Warten ist möglich.</figcaption></figure>
+<div>
+<h3 style="margin-top:0">Wenn der Mac aus ist</h3>
+<ul>
+<li>Der Assistent wechselt sichtbar auf den Online-Dienst und sagt, dass es jetzt aufs Kontingent zählt.</li>
+<li>„Lieber warten, bis der Mac da ist“: Die Frage bleibt gespeichert, die Antwort kommt später mit einer Mitteilung.</li>
+<li>Ohne Kontingent gibt es nur das Warten.</li>
+</ul>
+<h3>Kostenschätzung (Annahme, wird im ersten Schritt nachgemessen)</h3>
+<ul>
+<li>Preise Stand 3.11.2026 je Million Tokens: Sonnet 5.5 Eingabe 2 $, Ausgabe 10 $, Zwischenspeicher 0,10 $.</li>
+<li>Eine Frage mit zwei Nachschlage-Schritten: rund 0,03 $.</li>
+<li>10 Fragen am Tag: etwa 6–7 $ im Monat je Person.</li>
+<li>Haiku 5.5 wäre rund 20-mal billiger; das Modell ist eine Einstellung.</li>
+</ul>
+</div>
+</div>
+</section>
+
+<section>
+<h2>Kontingent, Rechte, Datenschutz</h2>
+<div class="side">
+<figure><img src="png/assistent-kontingent-handy-hell.png" alt="Kontingent aufgebraucht"><figcaption>Kontingent leer: Datum der Erneuerung, Anfrage, Weg zum Projekt-Chat.</figcaption></figure>
+<div>
+<h3 style="margin-top:0">Kontingent je Nutzer (Frage 3)</h3>
+<ul>
+<li><b>Standard aus.</b> Du schaltest je Konto frei: aus oder ein Monatsbetrag. Vorschlag zum Start: 5 € je Konto (etwa 150 Fragen), für dich 20 €.</li>
+<li>Unter dem Eingabefeld steht immer, worüber es läuft und wie viel frei ist.</li>
+<li>Aufgebraucht: Meldung mit Datum, „Mehr Kontingent anfragen“ geht an dich. Der Reiter „Chat“ läuft unabhängig weiter.</li>
+<li>Es zahlt immer das Konto, das fragt. Zusätzlich eine harte Obergrenze für die ganze Instanz.</li>
+</ul>
+<h3>Rechte (Bezug Berechtigungskonzept C10D41E1)</h3>
+<ul>
+<li>Der Assistent handelt im Namen der Person und kann nie mehr als sie. Keine zweite Rechteprüfung.</li>
+<li>Reiter: Rolle Lesen liest mit, ab Kommentieren schreibt man. Karten ohne Zugriff erscheinen nicht.</li>
+<li>Assistenten-Gespräche gehören dem Konto: im Export, löschbar, für niemanden sonst lesbar.</li>
+</ul>
+<h3>Datenschutz (Frage 6)</h3>
+<ul>
+<li>Der Online-Dienst ist <b>je Projekt abschaltbar</b>. Vorschlag: für Team- und Kundenprojekte zunächst aus. Der Assistent sagt dann: „Dieses Projekt darf ich nur über deinen Mac lesen.“</li>
+<li>Vor der ersten Nutzung bestätigt jedes Konto einen kurzen Hinweis.</li>
+</ul>
+</div>
+</div>
+</section>
+
+<section>
+<h2>Sprache, Mitteilungen, Apple-App, Schritte</h2>
+<h3 style="margin-top:0">Gemeinsame Basis mit dem Telefonieren (T2)</h3>
+<p>T2 wird eine zweite Vorderseite desselben Assistenten: gleiche Gespräche, gleiche Regeln. Gesprochenes steht danach als Text im selben Gespräch; ein Vorschlag wird gesprochen bestätigt und erscheint zusätzlich als Vorschlagskarte. Audio bleibt lokal, an den Online-Dienst geht nur Text (wie in T1 festgelegt).</p>
+<h3>Mitteilungen (Frage 7)</h3>
+<table>
+<tr><th>Ereignis</th><th>Voreinstellung</th></tr>
+<tr><td>Jemand nennt mich mit @ oder antwortet in einem Kartengespräch, an dem ich beteiligt bin</td><td>an</td></tr>
+<tr><td>Neue Nachricht im Projekt-Chat</td><td>aus (Zähler am Reiter genügt), je Projekt einschaltbar</td></tr>
+<tr><td>Antwort des Assistenten</td><td>nur wenn sie länger als 20 Sekunden brauchte oder die App im Hintergrund ist</td></tr>
+<tr><td>Nachrichten von Agenten</td><td>wie heute nur Fragen und Reviews</td></tr>
+</table>
+<h3>Apple-App und Web</h3>
+<p>Ein gemeinsamer Vertrag; jede Stufe erscheint in beiden zugleich. iPhone: Reiter „Chat“ als Liste, Assistent als Blatt über einen Knopf in der Titelleiste. iPad und Mac: Liste und Gespräch nebeneinander, Assistent als rechte Seitenspalte.</p>
+<h3>Assistent im Projekt-Chat (Frage 8)</h3>
+<p>Mit „@Assistent“ könnte später jede Person im Projekt-Chat eine Antwort für alle anfordern. Empfehlung: nicht in der ersten Fassung, weil dann zu klären ist, wer zahlt und was alle Mitlesenden sehen dürfen.</p>
+<h3>Schritte</h3>
+<table>
+<tr><th>#</th><th>Inhalt</th><th>Agententage</th><th>Hängt ab von</th></tr>
+<tr><td>10a</td><td>Reiter „Chat“: Gesprächsliste, „neu“, # und @, Web und Apple</td><td>4–5</td><td>–</td></tr>
+<tr><td>10b</td><td>Assistent: lesen und antworten über den Online-Dienst, Kontingent</td><td>5–6</td><td>10a, Karte A3402FAD</td></tr>
+<tr><td>10c</td><td>Vorschläge mit Bestätigung, Auftrag als Entwurf</td><td>2–3</td><td>10b</td></tr>
+<tr><td>10d</td><td>Assistent über den eigenen Mac, Rückfall</td><td>2–3</td><td>10b</td></tr>
+</table>
+</section>
+
+<section>
+<h2>Dunkle Ansicht und weitere Zustände</h2>
+<figure class="w"><img src="png/assistent-desktop-dunkel.png" alt="Assistent dunkel"><figcaption>Assistent, Computer, dunkel.</figcaption></figure>
+<div class="four">
+<figure><img src="png/projekt-chat-handy-dunkel.png" alt="Reiter Chat dunkel"><figcaption>Reiter „Chat“, Handy, dunkel.</figcaption></figure>
+<figure><img src="png/assistent-leer-handy-dunkel.png" alt="Assistent leer"><figcaption>Erster Aufruf: zwei Sätze Erklärung, drei Fragen zum Antippen.</figcaption></figure>
+<figure><img src="png/assistent-fehler-handy-dunkel.png" alt="Fehler"><figcaption>Antwort nicht angekommen: „Noch einmal senden“.</figcaption></figure>
+<figure><img src="png/assistent-nicht-frei-handy-dunkel.png" alt="Nicht freigeschaltet"><figcaption>Nicht freigeschaltet (Vaty): Erklärung und „Freischaltung anfragen“.</figcaption></figure>
+</div>
+<p class="mut">Alle 14 Ansichten liegen in je vier Fassungen (Handy 390 px und Computer 1280 px, hell und dunkel) unter <code>design/ux-konzept/chat/png/</code>.</p>
+</section>
+
+</body>
+</html>
