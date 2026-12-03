@@ -9,8 +9,8 @@
 	 * words, grows in height and keeps at least the touch height of its size.
 	 */
 	interface Props {
-		/** `disabled` locks a single choice (greyed out); `describedby` names the element that says why. */
-		items: { key: string; label: string; disabled?: boolean; describedby?: string }[];
+		/** `disabled` locks a single choice (greyed out); `describedby` names the element that says why; `primary` marks the main choice. */
+		items: { key: string; label: string; disabled?: boolean; describedby?: string; primary?: boolean }[];
 		onpick: (key: string) => void;
 		disabled?: boolean;
 		size?: 'sm' | 'default';
@@ -28,7 +28,7 @@
 	{#each uniqueKeys(items, (x) => x.key) as { item, key } (key)}
 		<Button
 			{size}
-			variant="outline"
+			variant={item.primary ? 'default' : 'outline'}
 			class={[fit, item.disabled && LOCKED_BUTTON]}
 			disabled={disabled || item.disabled}
 			aria-describedby={item.describedby}

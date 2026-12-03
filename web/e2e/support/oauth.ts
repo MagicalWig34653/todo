@@ -14,13 +14,13 @@ export interface Connection {
  * An agent connection like Claude Code gets it: register a client (dynamic registration), authorize with PKCE, the signed-in
  * person approves for the given projects, exchange the code. Everything is a real request against the backend.
  */
-export async function connect(page: Page, name: string, projectIDs: string[]): Promise<Connection> {
+export async function connect(page: Page, name: string, projectIDs: string[], scope = SCOPES): Promise<Connection> {
 	const reg = await page.request.post('/oauth/register', { data: { client_name: name, redirect_uris: [CALLBACK], token_endpoint_auth_method: 'none' } });
 	expect(reg.ok(), `register: ${await reg.text()}`).toBeTruthy();
 	const clientID = ((await reg.json()) as { client_id: string }).client_id;
 	const verifier = randomBytes(32).toString('base64url');
 	const query = new URLSearchParams({
-		response_type: 'code', client_id: clientID, redirect_uri: CALLBACK, scope: SCOPES, state: 'bulk',
+		response_type: 'code', client_id: clientID, redirect_uri: CALLBACK, scope, state: 'bulk',
 		code_challenge: createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256'
 	});
 	const auth = await page.request.get(`/oauth/authorize?${query}`, { headers: { Accept: 'application/json' } });

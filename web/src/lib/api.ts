@@ -1230,6 +1230,8 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		forYou: (params: { cursor?: string | null; limit?: number; projectID?: string; mode?: string } = {}) =>
 			request<ForYouPage>('GET', `/feed${query(params)}`),
 		actionRequest: (id: string) => request<ActionRequest>('GET', `/action-requests/${id}`),
+		/** Card 5DE65616: pending connection requests of the brain in "Verbundene Apps". */
+		listActionRequests: (state?: ActionRequest['state']) => request<ActionRequest[]>('GET', `/action-requests${state ? `?state=${state}` : ''}`),
 		confirmActionRequest: (id: string) => request<ActionRequest>('POST', `/action-requests/${id}/confirm`),
 		rejectActionRequest: (id: string) => request<ActionRequest>('POST', `/action-requests/${id}/reject`),
 		performAction: (method: string, path: string, body: unknown) => request<unknown>(method, path, body),

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Todolino OAuth und MCP
-  version: 1.27.0
+  version: 1.28.0
   description: >-
     OAuth-Zustimmung als Browserseite und JSON-API.
     MCP Streamable HTTP mit Initialize-Profil bis 2025-11-25; keine vollständige
@@ -92,6 +92,11 @@ info:
     Handbuch 1.69.0 (Abnahme f-6b118920 Runde 2, contracts/deploy.yaml 1.15.0, ohne Änderung der Werkzeuge): Verbindungstest mit delete und
     step delete; deploy_target_blocked aufgeteilt in deploy_target_loopback, _metadata, _link_local, _blocked (reserviert) und
     deploy_target_unresolvable (Name nicht auflösbar, keine Sperre).
+    1.28.0 (Karte 5DE65616, ADR 0032 Nachtrag 3.12.2026, additiv, Handbuch 1.70.0, contracts/connections.yaml 1.10.0): neue Werkzeuge
+    request_connection und revoke_connection (projects:write, nur mit Brain-Vollmacht). POST /oauth/token kennt grant_type
+    urn:ietf:params:oauth:grant-type:device_code (RFC 8628, Abholen nach Bestätigung): client_id und device_code aus request_connection, kein
+    resource. Antworten 400 authorization_pending (warten, interval 5 s), access_denied (abgelehnt), expired_token (Anfrage nach 7 Tagen oder Abholfrist 1 Stunde nach dem Tipp abgelaufen), invalid_grant
+    (unbekannt, falscher Client, schon abgeholt); 200 einmalig das Token-Paar wie beim Code. Metadaten grant_types_supported nennt ihn.
 servers:
   - url: http://localhost:28080
 paths:
@@ -292,9 +297,11 @@ components:
   schemas:
     TokenRequest:
       type: object
-      required: [grant_type, client_id, resource]
+      required: [grant_type, client_id]
+      description: resource ist Pflicht außer beim Gerätecode (seit 1.28.0).
       properties:
-        grant_type: {enum: [authorization_code, refresh_token]}
+        grant_type: {enum: [authorization_code, refresh_token, 'urn:ietf:params:oauth:grant-type:device_code']}
+        device_code: {type: string, description: 'Seit 1.28.0, nur beim Gerätecode.'}
         client_id: {type: string, format: uuid}
         resource: {type: string, format: uri}
         code: {type: string}

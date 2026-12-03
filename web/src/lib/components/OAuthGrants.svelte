@@ -2,7 +2,9 @@
 	import { api, type OAuthGrant, type Project } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
 	import { attempt } from '#lib/notice.svelte.js';
-	import { connectionName, mayBeEmpty, nextGrantProjects, resolveGrantProjects, revocationKey, scopeLabel, sortGrants } from '#lib/oauth.js';
+	import { asConfirmation, connectionName, duplicateConnectionIDs, mayBeEmpty, nextGrantProjects, pendingConnectionRequests, resolveGrantProjects, revocationKey, scopeLabel, sortGrants } from '#lib/oauth.js';
+	import type { ActionRequest } from '#lib/forYou.js';
+	import ConfirmationCard from './overview/ConfirmationCard.svelte';
 	import { projectLabels } from '#lib/brainMandate.js';
 	import { describeRule, emptySelection, namesSomething, selectionFrom, type ProjectGroup, type Selection } from '#lib/projectGroups.js';
 	import ProjectSelectionPicker from './ProjectSelectionPicker.svelte';
@@ -12,6 +14,10 @@
 	import { formatWhen } from '#lib/planning.js';
 
 	let grants = $state<OAuthGrant[]>([]);
+	// Card 5DE65616: sign-in requests of the brain waiting for one tap, and the outcome of those decided here.
+	let requests = $state<ActionRequest[]>([]);
+	let decided = $state<Record<string, ActionRequest>>({});
+	const duplicates = $derived(duplicateConnectionIDs(grants));
 	let projects = $state<Project[]>([]);
 	let confirmID = $state<string | null>(null);
 	let info = $state<string | null>(null);
@@ -67,8 +73,9 @@
 
 	async function load() {
 		const current = latest.begin();
-		const [g, p, pg] = await Promise.all([api.listOAuthGrants(), api.listProjects(), api.listProjectGroups()]);
+		const [g, p, pg, rq] = await Promise.all([api.listOAuthGrants(), api.listProjects(), api.listProjectGroups(), api.listActionRequests('pending').catch(() => [] as ActionRequest[])]);
 		if (!current()) return;
+		requests = pendingConnectionRequests(rq);
 		grants = sortGrants(g);
 		projects = p;
 		groups = pg;
@@ -76,6 +83,12 @@
 	$effect(() => {
 		attempt(load);
 	});
+
+	async function onDecided(_: unknown, result: ActionRequest) {
+		decided = { ...decided, [result.id]: result };
+		await attempt(load);
+	}
+	const shownRequests = $derived([...requests, ...Object.values(decided).filter((d) => !requests.some((r) => r.id === d.id))]);
 
 	async function revoke(g: OAuthGrant) {
 		info = null;
@@ -90,6 +103,15 @@
 <div class="bg-card flex flex-col gap-3 rounded-xl border p-4 shadow-card sm:p-5" data-testid="oauth-grants">
 	<h3 class="text-base font-semibold">{t('account.oauth')}</h3>
 	<p class="text-muted-foreground text-xs">{t('account.oauth.hint')}</p>
+	{#if shownRequests.length > 0}
+		<section class="flex flex-col gap-2" aria-labelledby="oauth-requests-title" data-testid="oauth-requests">
+			<h4 id="oauth-requests-title" class="text-sm font-semibold">{t('account.oauth.requests')}</h4>
+			<p class="text-muted-foreground text-xs">{t('account.oauth.requests.hint')}</p>
+			{#each shownRequests as r (r.id)}
+				<ConfirmationCard item={asConfirmation(r)} outcome={decided[r.id] ?? null} ondecided={onDecided} />
+			{/each}
+		</section>
+	{/if}
 	{#if info}<p class="text-sm" role="status" data-testid="oauth-info">{info}</p>{/if}
 	{#if grants.length === 0}
 		<p class="text-muted-foreground text-sm">{t('account.oauth.empty')}</p>
@@ -101,6 +123,9 @@
 			<li class="rounded-lg border p-2.5 text-sm" data-testid="oauth-grant">
 				<div class="flex flex-wrap items-center gap-2">
 					<span class={['flex-1 break-all', g.revoked && 'text-muted-foreground line-through']} data-testid="oauth-name"><strong>{connectionName(g)}</strong>{#if g.client_name && g.client_name !== connectionName(g)} <span class="text-muted-foreground text-xs">({g.client_name})</span>{/if}</span>
+					{#if duplicates.has(g.id)}
+						<span class="bg-warning-soft text-warning rounded-md px-1.5 py-0.5 text-xs font-medium" data-testid="oauth-duplicate" title={t('account.oauth.duplicate.hint')}>{t('account.oauth.duplicate')}</span>
+					{/if}
 					{#if g.revoked}
 						<span class="text-muted-foreground text-xs" data-testid="oauth-revoked">{t(revocationKey(g))}</span>
 					{:else}

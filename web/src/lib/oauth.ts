@@ -1,4 +1,5 @@
 import type { OAuthGrant, Project, ProjectConnection, Role } from './api.js';
+import type { ActionRequest, ForYouConfirmation } from './forYou.js';
 import { de } from './i18n/de.js';
 
 /** Localized label of an OAuth scope; unknown scopes are shown verbatim. */
@@ -100,4 +101,28 @@ export function connectionRows(grants: OAuthGrant[], projectID: string, role?: R
 	return connectionsForProject(grants, projectID)
 		.filter((c) => c.allowed)
 		.map((c) => ({ grantID: c.grant.id, name: connectionName(c.grant), clientName: c.grant.client_name ?? null, ownerID: '', ownerName: null, isOwn: true, role: role ?? null, scopes: c.grant.scopes, lastUsedAt: c.grant.last_used_at ?? null }));
+}
+
+/** Card 5DE65616: ids of live connections whose name another live connection shares (case and spaces ignored). */
+export function duplicateConnectionIDs(grants: OAuthGrant[]): Set<string> {
+	const byName = new Map<string, string[]>();
+	for (const g of grants) {
+		if (g.revoked) continue;
+		const key = connectionName(g).trim().replace(/\s+/g, ' ').toLowerCase();
+		byName.set(key, [...(byName.get(key) ?? []), g.id]);
+	}
+	return new Set([...byName.values()].filter((ids) => ids.length > 1).flat());
+}
+
+/** Card 5DE65616: requests of the brain to sign a service in again (or anew) that wait for the person's tap. */
+export function pendingConnectionRequests(requests: ActionRequest[]): ActionRequest[] {
+	return requests.filter((r) => r.tool === 'connect_service' && r.state === 'pending');
+}
+
+/** The card item of a request (same shape as in the feed). */
+export function asConfirmation(r: ActionRequest): ForYouConfirmation {
+	return {
+		id: r.id, tool: r.tool, summary: r.summary, impact: r.impact, agentLabel: r.agentLabel, createdAt: r.createdAt, expiresAt: r.expiresAt,
+		confirmPath: `/v1/action-requests/${r.id}/confirm`, rejectPath: `/v1/action-requests/${r.id}/reject`
+	};
 }

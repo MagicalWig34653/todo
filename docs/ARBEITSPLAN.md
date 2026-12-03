@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 03.12.2026 (7): Brain verwaltet Verbindungen (`5DE65616`)
+
+- Stand: `revoke_connection`, `request_connection` mit Bestätigung `connect_service` und Gerätecode, PWA „Wartet auf deine Bestätigung“ und „Doppelt“; Details in STATUS 03.12. (7). Kein Deploy.
+- Nächster Schritt: Review durch Lino; danach Wächter-/Einrichtungsskripte auf `request_connection` umstellen (Gerätecode abholen statt Browser-Anmeldung) und die offenen Punkte aus STATUS (7).
+
 ## Checkpoint 03.12.2026 (6): Seitenleiste markiert offene Fragen und Reviews (`24F7DABC`)
 
 - Stand: `summary.concerningByProject` (command-center.yaml 1.14.0) und Abzeichen in der PWA-Seitenleiste, blockierend rot mit Symbol; Details und Prüfungen in STATUS 03.12. (4). Kein Deploy.

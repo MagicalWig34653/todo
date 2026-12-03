@@ -27,7 +27,9 @@
 
 	const gate = $derived(confirmGate(item));
 	const ready = $derived(!item.impact.destructive || (gate === 'name' ? nameMatches(typed, item.impact.targetName) : understood));
-	const KNOWN = ['delete_project', 'delete_task', 'transfer_project_owner'];
+	const KNOWN = ['delete_project', 'delete_task', 'transfer_project_owner', 'connect_service'];
+	// Card 5DE65616: a connection sign-in only adds rights the person reads on the card; one tap confirms it.
+	const oneTap = $derived(item.tool === 'connect_service' && !item.impact.destructive);
 	const kindKey = $derived(KNOWN.includes(item.tool) ? `confirm.kind.${item.tool}` : 'confirm.kind.other');
 
 	async function decide(kind: 'confirm' | 'reject') {
@@ -50,7 +52,7 @@
 
 <article class="bg-card flex min-w-0 flex-col gap-2 rounded-xl border p-3 [overflow-wrap:anywhere]" data-testid="confirm-card" data-tool={item.tool} data-state={outcome?.state ?? 'pending'}>
 	{#snippet head()}
-		<span class="text-destructive text-xs font-semibold">{t(kindKey as MessageKey)}</span>
+		<span class={['text-xs font-semibold', oneTap ? 'text-ui-accent-ink' : 'text-destructive']}>{t(kindKey as MessageKey)}</span>
 		<span class="text-muted-foreground text-xs">{t('confirm.by', { agent: item.agentLabel || t('confirm.agentFallback') })}</span>
 		<span id="confirm-t-{item.id}" class="text-sm font-semibold" data-testid="confirm-summary">{item.summary}</span>
 		<span class="text-muted-foreground text-xs">{t('confirm.expires', { when: formatWhen(item.expiresAt) })}</span>
@@ -67,8 +69,8 @@
 		<OptionButtons
 			class="gap-2"
 			disabled={busy}
-			items={[{ key: 'confirm', label: t('confirm.confirm') }, { key: 'reject', label: t('confirm.reject') }]}
-			onpick={(k) => (k === 'confirm' ? (step = 'confirm') : void decide('reject'))}
+			items={[{ key: 'confirm', label: t('confirm.confirm'), primary: oneTap }, { key: 'reject', label: t('confirm.reject') }]}
+			onpick={(k) => (k === 'confirm' ? (oneTap ? void decide('confirm') : (step = 'confirm')) : void decide('reject'))}
 		/>
 	{:else}
 		<div class="border-destructive/40 flex min-w-0 flex-col gap-2 rounded-lg border p-2" data-testid="confirm-step">
