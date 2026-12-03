@@ -1,5 +1,12 @@
 # Status
 
+## Nachtrag 03.12.2026 (10): Plätze-Ansicht, Warteschlange rechts: Gestaltungsvorschläge (Karte `15E7AF83`, Erwartung f-266f6c13; nur Gestaltung, nichts gebaut)
+
+- Drei Varianten (A Spalte rechts, B Liste und Spalte, C drei Spalten), je hell und dunkel in 390 und 1280 px, dazu ein Bild mit den Zuständen (leer, Laden, Fehler, Mitglied). Vergleich und Empfehlung A: `design/plaetze-warteschlange/vergleich.md`, Bilder in `design/plaetze-warteschlange/bilder/`, Erzeugung mit `node design/plaetze-warteschlange/aufnahme.mjs`.
+- Gemeinsam: Kopfleiste statt vier Kacheln (Reset nur, wenn gemeldet), knappe Codex-Kachel, Klartext statt `frist_ueber`/`folge`, Sofort-Platz als Ziel (Ziehen plus Knopf „Sofort starten“), am Handy unter den Plätzen; Mitglieder-Sicht nach Berechtigungskonzept Kap. 3.
+- Offen: Linos Wahl der Variante (Frage an `15E7AF83`). Danach Bau in der PWA (Vertrag `queue`, Klartext-Zuordnung in `seats.ts`, E2E). Der Orchestrator-Teil f-079be8dc ist getrennt.
+- Todolino-Werkzeuge waren in dieser Session nicht angemeldet; Board-Texte stehen in der Rückmeldung an das Brain.
+
 ## Checkpoint 03.12.2026 – UX-Umbau Schritt 2 „Ein Kartenfenster“ (Karte `5D791330`, Erwartung f-a117e8e4; nur PWA, kein Deploy)
 
 - Das Aufgabenfenster (`TaskDetail`, „Details“ in Listen, `?task=` der Projektseite) ist im Kartenfenster aufgegangen. Planung, Etiketten, Erinnerungen, Wiederholung und Abhängigkeiten speichern sofort in der Seitenspalte. Die Seitenspalte übernimmt Änderungen anderer live, auch bei offenem Fenster.
