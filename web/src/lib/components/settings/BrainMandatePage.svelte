@@ -20,11 +20,16 @@
 		type BrainMandate,
 		isTakeover,
 		takeoverWithoutProject,
-		listedMandates
+		listedMandates,
+		auditProjectLabel,
+		auditTargetName,
+		auditUndoLabelKey,
+		undoDoneKey,
+		undoErrorKey
 	} from '#lib/brainMandate.js';
 	import { describeError } from '#lib/errors.js';
 	import { t } from '#lib/i18n/index.js';
-	import { connectionName } from '#lib/oauth.js';
+	import { connectionName, scopeLabels } from '#lib/oauth.js';
 	import { formatWhen } from '#lib/planning.js';
 	import { createLatest } from '#lib/serial.js';
 	import {
@@ -237,6 +242,39 @@
 		await tick();
 		itemOf(id)?.querySelector<HTMLElement>('[data-testid="bm-revoke"]')?.focus();
 	}
+	// Card 5DE65616: undo of a change by the brain right in the protocol ("Wiederherstellen" for a revoked connection).
+	let undoBusy = $state<string | null>(null);
+	let auditMessage = $state('');
+	let auditUndoError = $state<{ id: string; text: string; retry: boolean } | null>(null);
+	let auditStatusEl = $state<HTMLElement | null>(null);
+	/** Entries about a whole connection: the row names the connection itself, not "für Verbindung". */
+	const CONNECTION_KINDS = ['connection.renewed', 'connection.created', 'connection.revoked'];
+	const auditUndoErrorOrphan = $derived(!!auditUndoError && !audit.some((x) => x.id === auditUndoError?.id));
+	async function undoEntry(a: BrainAuditItem) {
+		if (undoBusy) return;
+		undoBusy = a.id;
+		auditUndoError = null;
+		auditMessage = '';
+		try {
+			await api.undoBrainAudit(a.id);
+			auditMessage = t(undoDoneKey(a.kind));
+			await load(true).catch(() => undefined);
+			await tick();
+			auditStatusEl?.focus();
+		} catch (e) {
+			if (e instanceof ApiError && e.isUnauthorized) {
+				auth.user = null;
+				return;
+			}
+			const { key, retry } = undoErrorKey(e);
+			auditUndoError = { id: a.id, text: t(key), retry };
+			// Already undone, gone or revoked meanwhile: show the current protocol.
+			if (!retry) await load(true).catch(() => undefined);
+		} finally {
+			undoBusy = null;
+		}
+	}
+
 	async function revoke(id: string) {
 		if (inFlight) return;
 		inFlight = true;
@@ -469,19 +507,32 @@
 					<h3 id="bm-audit-title" class={heading}>{t('brainMandate.audit.title')}</h3>
 					<p class="text-muted-foreground mt-1 text-xs">{t('brainMandate.audit.intro')}</p>
 				</div>
+				<!-- Always present, so screen readers announce what an undo did. -->
+				<p class={auditMessage ? 'bg-success-soft text-success rounded-lg px-3 py-2 text-sm' : 'sr-only'} role="status" tabindex="-1" bind:this={auditStatusEl} data-testid="bm-audit-message">{auditMessage}</p>
+				{#if auditUndoError && auditUndoErrorOrphan}
+					<p class="bg-destructive/10 text-destructive rounded-lg px-3 py-2 text-sm" role="alert" data-testid="bm-audit-undo-error">{auditUndoError.text}</p>
+				{/if}
 				{#if audit.length === 0}
 					<p class={muted} data-testid="bm-audit-empty">{t('brainMandate.audit.empty')}</p>
 				{:else}
 					<ul class="flex flex-col gap-2">
 						{#each shownAudit as a (a.id)}
 							{@const via = nameOfGrant(a.grantID, mandateFor(mandates, a.grantID)?.grantName)}
+							{@const label = takeoverWithoutProject(a) ? null : auditProjectLabel(a, (id) => labels.get(id.toLowerCase()))}
+							{@const project = label === undefined ? projectName(a.projectID) : label}
+							{@const showTarget = !a.taskID && !isGroupChange(a.kind)}
+							{@const targetKey = isTakeover(a.kind) ? 'brainMandate.audit.from' : CONNECTION_KINDS.includes(a.kind) ? 'brainMandate.audit.connection' : 'brainMandate.audit.target'}
+							{@const undoKey = auditUndoLabelKey(a)}
 							<li class="flex flex-col gap-1 rounded-lg border p-3 text-sm" data-testid="bm-audit-item" data-kind={a.kind}>
 								<div class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
 									<strong>{t(auditKindKey(a.kind))}</strong>
 									<span class="text-muted-foreground text-xs">{formatWhen(a.createdAt)}</span>
 									<span class="text-muted-foreground text-xs" data-testid="bm-audit-via">{t('brainMandate.audit.via', { name: via })}</span>
 								</div>
-								<p class="text-muted-foreground text-xs break-words">{#if !takeoverWithoutProject(a)}{projectName(a.projectID)}{#if !a.taskID && !isGroupChange(a.kind)}{' · '}{/if}{/if}{#if !a.taskID && !isGroupChange(a.kind)}<span data-testid="bm-audit-target">{t(isTakeover(a.kind) ? 'brainMandate.audit.from' : 'brainMandate.audit.target', { name: nameOfGrant(a.subjectID) })}</span>{/if}</p>
+								<p class="text-muted-foreground text-xs break-words" data-testid="bm-audit-where">{#if project}<span data-testid="bm-audit-project">{project}</span>{#if showTarget}{' · '}{/if}{/if}{#if showTarget}<span data-testid="bm-audit-target">{t(targetKey, { name: auditTargetName(a, () => nameOfGrant(a.subjectID)) })}</span>{/if}</p>
+								{#if a.addedScopes && a.addedScopes.length > 0}
+									<p class="text-xs break-words" data-testid="bm-audit-scopes">{t('brainMandate.audit.addedScopes', { scopes: scopeLabels(a.addedScopes).join(', ') })}</p>
+								{/if}
 								{#if isTakeover(a.kind) || isGroupChange(a.kind)}
 									<p class="break-words">{a.quote}</p>
 								{:else}
@@ -491,6 +542,29 @@
 								{#if a.taskID}
 									{@const taskID = a.taskID}
 									<a class="text-ui-accent-ink w-fit text-xs underline underline-offset-2" href="?card={auditCardParam(taskID)}" aria-label={t('brainMandate.audit.cardLabel', { kind: t(auditKindKey(a.kind)), project: projectName(a.projectID) })} onclick={(ev) => openCard(ev, taskID)} data-testid="bm-audit-card">{t('brainMandate.audit.card')}</a>
+								{/if}
+								{#if a.undoneAt}
+									<p class="text-muted-foreground text-xs font-medium" data-testid="bm-audit-undone">{t('brainMandate.audit.undoneAt', { when: formatWhen(a.undoneAt) })}</p>
+								{:else if undoKey}
+									<Button
+										size="sm"
+										variant="outline"
+										type="button"
+										class="min-h-11 w-fit sm:min-h-8"
+										disabled={undoBusy !== null}
+										aria-label={t('brainMandate.undo.aria', { action: t(undoKey), kind: t(auditKindKey(a.kind)), name: auditTargetName(a, () => nameOfGrant(a.subjectID)) })}
+										onclick={() => undoEntry(a)}
+										data-testid="bm-audit-undo">{t(undoKey)}</Button
+									>
+								{/if}
+								{#if auditUndoError && auditUndoError.id === a.id}
+									{@const failed = auditUndoError}
+									<div class="text-destructive flex flex-wrap items-center gap-2 text-sm" role="alert" data-testid="bm-audit-undo-error">
+										<p class="min-w-0 flex-1">{failed.text}</p>
+										{#if failed.retry}
+											<Button size="sm" variant="outline" type="button" class="min-h-11 sm:min-h-8" disabled={undoBusy !== null} onclick={() => undoEntry(a)} data-testid="bm-audit-undo-retry">{t('brainMandate.undo.retry')}</Button>
+										{/if}
+									</div>
 								{/if}
 							</li>
 						{/each}

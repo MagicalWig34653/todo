@@ -57,4 +57,5 @@ func configureConnections(_ app: Application) {
     app.migrations.add(BrainMandateGrantUnique())
     app.migrations.add(CreateBrainConnectionAudits())
     app.migrations.add(CreateProjectGroups())
+    app.migrations.add(AddBrainConnectionAuditUndo())
 }

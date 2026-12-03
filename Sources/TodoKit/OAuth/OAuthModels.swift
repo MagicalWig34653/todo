@@ -60,6 +60,8 @@ final class OAuthGrant: Model, @unchecked Sendable {
 /// Why a connection was revoked. Only `replay` leaves it open for a later takeover by the same person (ADR 0036).
 enum OAuthRevocation: String {
     case person, replay, superseded
+    /// Ended by a mandated connection (`revoke_connection`, card 5DE65616); the person can restore it from the protocol.
+    case brain
     case accountLocked = "account_locked"
 }
 

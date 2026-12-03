@@ -1,0 +1,136 @@
+<section class="kapitel" id="verbindungen">
+<h1>Kapitel 8 · Verbindungen durch das Brain verwalten</h1>
+<p class="unterzeile">Kapitel des Konzepts „Berechtigungen und Sichtbarkeit“ (Karte C10D41E1) für Karte 5DE65616 „Brain-Vollmacht verwaltet Verbindungen“. Grundlage: ADR 0032 Nachtrag 3.12., <code>docs/BRAIN-VERBINDUNG.md</code> §6, Abnahme f-97ce0d65 Runde 1.</p>
+
+<div class="kurz">
+<p><b>Auf einen Blick</b></p>
+<ul>
+<li><b>Wegnehmen darf das Brain allein:</b> Projekte aus einer Verbindung entfernen (auch außerhalb seiner Vollmacht) und doppelte Verbindungen widerrufen. Es wirkt sofort, steht mit Zitat im Protokoll und lässt sich zurückholen.</li>
+<li><b>Dazugeben braucht deinen Tipp:</b> Neu anmelden und neu anlegen beantragt das Brain. Du bestätigst mit einem Tipp in „Für dich“ oder „Verbundene Apps“. Neu anmelden erneuert die vorhandene Verbindung, es entsteht keine zweite.</li>
+<li><b>Nichts bricht unbemerkt:</b> Die bisherige Anmeldung des Dienstes gilt weiter, bis der Dienst die neue abgeholt hat. Die PWA zeigt, ob er das getan hat.</li>
+<li><b>Offen für dich:</b> vier Fragen in 8.6 (Web-Push, Sperrliste, Skripte, Frist fürs Wiederherstellen).</li>
+</ul>
+</div>
+
+<p class="klein"><b>Ehrlich vorweg:</b> Ein Teil wurde gebaut, bevor dieses Kapitel stand (Stand b42de2da: Antrag mit Tipp, Erneuern ohne Dublette, Widerruf durch das Brain, Marke „Doppelt“). Die Abnahme hat das als Befund 2 festgehalten („Konzept zuerst“). Dieses Kapitel beschreibt den Stand nach der Nachforderung aus der Abnahme. Die Bilder zeigen den gebauten Stand b42de2da; wo das Kapitel davon abweicht, steht es in der Bildunterschrift.</p>
+
+<h2>8.1 Anlass und deine Vorgabe</h2>
+<p>Beim Einrichten des Chat-Wächters sind drei doppelte Verbindungen entstanden. Für jede fehlende Freigabe (zum Beispiel Projekt Newsletter) musstest du dich neu im Browser anmelden. Und Kubus-Org und Besserlächler konnte das Brain nicht aus einer Verbindung nehmen, weil die beiden außerhalb seiner Vollmacht liegen.</p>
+<p>Deine Vorgabe vom 3.12.:</p>
+<ul>
+<li><span class="textbeispiel">„Die Brain Vollmacht soll auch die Verbindungen verwalten können und ggf. diesen Schritt mit dem einloggen selber machen. Vielleicht damit ich immernoch die Kontrolle habe, dazu eine Bestätigung in der PWA anfordern.“</span></li>
+<li><span class="textbeispiel">„Das darf das Brain mit der Vollmacht entscheiden dürfen beziehungsweise auch du.“</span></li>
+</ul>
+<p>Daraus folgt die Leitregel dieses Kapitels: <b>Rechte wegnehmen darf das Brain allein, Rechte dazugeben nur mit deinem Tipp.</b> Alles steht mit Zitat im Protokoll und hat einen Rückweg.</p>
+
+<div style="break-inside: avoid">
+<h2>8.2 Regeln</h2>
+<p>So wird gebaut. Alle Werkzeuge brauchen die Brain-Vollmacht und das Recht „Projekte anlegen und ändern“; jede ändernde Aktion braucht ein Zitat von dir.</p>
+<table style="break-inside: avoid">
+<tr><th style="width:4%">Nr.</th><th style="width:30%">Was</th><th style="width:22%">Darf das Brain?</th><th style="width:15%">Braucht es deinen Tipp?</th><th>Wie zurück?</th></tr>
+<tr><td>1</td><td><b>Auflisten</b> (<code>list_connections</code>): je Verbindung die Projekte in der Vollmacht und zusätzlich „weitere Projekte“ außerhalb, nur Name und ID</td><td class="ja">ja</td><td class="ja">nein</td><td>nichts zu tun, nur lesen</td></tr>
+<tr><td>2</td><td><b>Projekte entfernen,</b> auch außerhalb der Vollmacht (z. B. Kubus-Org, Besserlächler)</td><td class="ja">ja, sofort, mit Zitat im Protokoll</td><td class="ja">nein, nimmt nur Rechte weg</td><td>im Protokoll „Rückgängig“ oder in „Verbundene Apps“ „Projekte ändern“</td></tr>
+<tr><td>3</td><td><b>Projekte hinzufügen</b></td><td class="teil">nur innerhalb der Vollmacht</td><td class="teil">ja, als Teil von Regel 5</td><td>„Rückgängig“ oder „Projekte ändern“</td></tr>
+<tr><td>4</td><td><b>Verbindung widerrufen</b> (Dubletten)</td><td class="ja">ja, sofort, mit Zitat</td><td class="ja">nein</td><td>In „Verbundene Apps“ steht sie sichtbar als „Vom Brain widerrufen“ mit Zeit und Zitat und Knopf „Wiederherstellen“. Danach gilt die bisherige Anmeldung des Dienstes wieder.</td></tr>
+<tr><td>5</td><td><b>Neu anmelden oder neu anlegen</b> (<code>request_connection</code>)</td><td class="teil">nur beantragen</td><td class="nein">ja, ein Tipp in „Für dich“ oder „Verbundene Apps“</td><td>„Rückgängig“ nimmt dazugekommene Projekte und Rechte wieder weg; eine neu angelegte Verbindung wird widerrufen</td></tr>
+<tr><td>6</td><td><b>Protokoll:</b> jede Aktion steht in „Brain-Vollmacht“ mit Zitat und Verbindungsname</td><td class="kein">schreibt der Server, nicht das Brain</td><td class="kein">–</td><td>je Eintrag „Rückgängig“, wo möglich</td></tr>
+</table>
+</div>
+<p><b>Zu Regel 1 und 2:</b> Das Brain sieht von Projekten außerhalb seiner Vollmacht nur Name und ID, keine Inhalte. Es braucht sie, um sie entfernen zu können. Das ist deine Entscheidung vom 3.12. („Das darf das Brain mit der Vollmacht entscheiden“).</p>
+<p><b>Zu Regel 4:</b> Ein Widerruf durch das Brain zählt nicht als dein eigener Widerruf. Deshalb lässt er sich wiederherstellen. Dein eigener Widerruf in „Verbundene Apps“ bleibt endgültig, auch das Brain holt ihn nicht zurück.</p>
+<p><b>Zu Regel 5:</b> Neu anmelden erneuert dieselbe Verbindung (gleicher Name, gleiche Vollmacht). Projekte und Rechte kommen nur dazu, nichts wird weggenommen. Gibt es zwei Verbindungen mit demselben Namen, räumt das Brain zuerst nach Regel 4 auf. Ohne Antwort läuft ein Antrag nach 7 Tagen ab. Beim Tipp prüft der Server die Vollmacht noch einmal.</p>
+
+<h2>8.3 Ablauf: neu anmelden mit einem Tipp</h2>
+<div style="display:grid; grid-template-columns: 1fr 50mm; gap: 6mm; align-items: start; break-inside: avoid;">
+<div>
+<ol>
+<li>Das Brain stellt den Antrag, zum Beispiel „Wächter (Mac)“ neu anmelden und Newsletter hinzufügen, mit deinem Zitat.</li>
+<li>Du siehst den Antrag in „Für dich“ und in „Verbundene Apps“. Vorher ändert sich nichts.</li>
+<li>Ein Tipp auf den Hauptknopf. Erst jetzt wird die Verbindung erneuert oder angelegt.</li>
+<li>Der Dienst holt seine neue Anmeldung selbst ab. Dafür hat er 1 Stunde (Abholfrist). <b>Bis dahin gilt seine bisherige Anmeldung weiter</b>, er arbeitet also ohne Unterbrechung.</li>
+<li>Die PWA zeigt bis dahin „Wartet auf die Anmeldung des Dienstes“, danach „Dienst angemeldet“ oder „Dienst hat sich nicht angemeldet, die bisherige Anmeldung gilt weiter“.</li>
+</ol>
+<p class="klein">Änderung gegenüber b42de2da (Abnahme Befund 4): Dort endet die alte Anmeldung schon beim Tipp. Holt der Dienst die neue nicht ab, ist er ausgesperrt, und die PWA meldet trotzdem Erfolg.</p>
+</div>
+<figure style="margin:0">
+<img src="../../docs/screenshots/verbindungsantrag/3-antrag-fuer-dich-390-light.png" alt="Antrag des Brain in Für dich am Handy" style="width:100%">
+<figcaption><b>Antrag am Handy</b> (390 px, Stand b42de2da). Knöpfe auf dem ersten Bildschirm.</figcaption>
+</figure>
+</div>
+<figure class="mittel">
+<img src="../../docs/screenshots/verbindungsantrag/3-antrag-light.png" alt="Antrag des Brain in Verbundene Apps, Desktop">
+<figcaption><b>Antrag wartet auf deinen Tipp (Stand b42de2da, Desktop).</b> Hier prüfen: Der Antrag nennt Verbindung, Projekt und Zitat, und der Hauptknopf ist eindeutig. Neu laut Kapitel: Folge und Zitat stehen getrennt (Wortlaut in 8.4), der Knopf nennt die Aktion.</figcaption>
+</figure>
+
+<div style="break-inside: avoid">
+<h2>8.4 Zustände und Wortlaut</h2>
+<p>Je Zustand eine Zeile, so wie sie in der PWA steht. „Wächter (Mac)“ und Newsletter sind Beispiele.</p>
+<table style="break-inside: avoid">
+<tr><th style="width:24%">Zustand</th><th>Text in der PWA</th></tr>
+<tr><td>Antrag wartet</td><td><span class="textbeispiel">Das Brain möchte „Wächter (Mac)“ neu anmelden und Newsletter hinzufügen. Es entsteht keine neue Verbindung.</span> Darunter das Zitat, dann die Knöpfe <span class="textbeispiel">Anmeldung erlauben</span> und <span class="textbeispiel">Ablehnen</span>.</td></tr>
+<tr><td>Bestätigt, wartet auf den Dienst</td><td><span class="textbeispiel">Bestätigt. Wartet auf die Anmeldung des Dienstes (bis 20:27). Bis dahin gilt die bisherige Anmeldung weiter.</span></td></tr>
+<tr><td>Dienst angemeldet</td><td><span class="textbeispiel">Dienst angemeldet um 19:31. Neu dabei: Newsletter.</span> „Newsletter“ ist hervorgehoben, daneben <span class="textbeispiel">Rückgängig</span>.</td></tr>
+<tr><td>Abholfrist abgelaufen</td><td><span class="textbeispiel">Dienst hat sich nicht angemeldet, die bisherige Anmeldung gilt weiter. Das Brain kann es neu beantragen.</span></td></tr>
+<tr><td>Abgelehnt</td><td><span class="textbeispiel">Abgelehnt. An „Wächter (Mac)“ hat sich nichts geändert.</span></td></tr>
+<tr><td>Fehler beim Bestätigen (Vollmacht fehlt inzwischen)</td><td><span class="textbeispiel">Nicht ausgeführt: Das Brain hat für Newsletter keine Vollmacht mehr. Es hat sich nichts geändert. Gib Newsletter unter „Brain-Vollmacht“ frei, dann kann das Brain neu beantragen.</span></td></tr>
+<tr><td>Doppelt-Markierung</td><td>Marke <span class="textbeispiel">Doppelt</span> und darunter sichtbar, nicht im Tooltip: <span class="textbeispiel">Es gibt 2 Verbindungen „Wächter (Mac)“. Behalte die zuletzt genutzte; die andere kannst du widerrufen oder das Brain aufräumen lassen.</span> Jeder Eintrag zeigt, wann er angelegt wurde, damit die beiden unterscheidbar sind.</td></tr>
+<tr><td>Vom Brain widerrufen</td><td><span class="textbeispiel">Vom Brain widerrufen am 03.12.2026, 19:40 · „Wächter doppelt, alte Verbindung weg“</span> mit Knopf <span class="textbeispiel">Wiederherstellen</span>. Steht in der Liste, nicht eingeklappt.</td></tr>
+<tr><td>Wiederhergestellt</td><td><span class="textbeispiel">Wiederhergestellt. „Wächter (Mac)“ arbeitet wieder mit seiner bisherigen Anmeldung.</span></td></tr>
+</table>
+</div>
+<figure class="mittel">
+<img src="../../docs/screenshots/verbindungsantrag/1-dubletten-light.png" alt="Zwei Verbindungen Wächter (Mac) mit Marke Doppelt">
+<figcaption><b>Dubletten (Stand b42de2da).</b> Hier prüfen: Beide „Wächter (Mac)“ tragen die Marke „Doppelt“. Neu laut Kapitel: Die Erklärung steht sichtbar unter den Einträgen (heute nur im Tooltip, am Handy unsichtbar), und jeder Eintrag zeigt, wann er angelegt wurde. Heute sind die beiden nicht zu unterscheiden.</figcaption>
+</figure>
+
+<h2>8.5 Protokoll in „Brain-Vollmacht“</h2>
+<p>Jede Aktion aus 8.2 steht dort als eigene Art „Verbindung“, mit Verbindungsname statt ID, Zeit und Zitat. Beispiele:</p>
+<table style="break-inside: avoid">
+<tr><th style="width:62%">Eintrag</th><th>Rückweg</th></tr>
+<tr><td><span class="textbeispiel">Kubus-Org aus „Claude Code (Mac)“ entfernt · „Kubus raus aus dem Wächter“</span></td><td><span class="textbeispiel">Rückgängig</span> (gibt das Projekt zurück; das tust du, nicht das Brain)</td></tr>
+<tr><td><span class="textbeispiel">„Wächter (Mac)“ widerrufen (doppelt) · „Wächter doppelt, alte Verbindung weg“</span></td><td><span class="textbeispiel">Wiederherstellen</span></td></tr>
+<tr><td><span class="textbeispiel">„Wächter (Mac)“ neu angemeldet, Newsletter dazu · bestätigt von dir um 19:30</span></td><td><span class="textbeispiel">Rückgängig</span> (nimmt Newsletter und neue Rechte wieder weg)</td></tr>
+<tr><td><span class="textbeispiel">„Chat-Wächter (Mac)“ neu angelegt · bestätigt von dir um 19:35</span></td><td><span class="textbeispiel">Widerrufen</span></td></tr>
+<tr><td><span class="textbeispiel">Antrag „Wächter (Mac)“ abgelehnt</span></td><td>keiner nötig, nichts geändert</td></tr>
+</table>
+<p class="klein">Heute (b42de2da) erscheinen diese Einträge als „Entscheidung“ und beim Widerruf mit „Nicht mehr zugänglich (xxxxxxxx)“ statt Namen (Abnahme Befund 10).</p>
+
+<h2>8.6 Fragen an Lino</h2>
+<p>Die Empfehlung steht jeweils zuerst (A).</p>
+<div class="entscheidung">
+<h4>V1 · Web-Push in der PWA für Anträge?</h4>
+<p class="klein">Heute kommt ein Push nur in der Apple-App an, mit dem Satz „Ein Agent wartet auf deine Bestätigung.“ ohne Verbindung. In der PWA siehst du einen Antrag nur am Abzeichen.</p>
+<ol>
+<li class="empf">Eigene Karte „Web-Push für die PWA“, für alle Bestätigungen, nicht nur Verbindungen. In dieser Karte nur: Der Apple-Push nennt die Verbindung.</li>
+<li>Web-Push in dieser Karte mitbauen, nur für Verbindungsanträge.</li>
+<li>Kein Web-Push; das Abzeichen an „Für dich“ reicht.</li>
+</ol>
+</div>
+<div class="entscheidung">
+<h4>V2 · Vorbelegung nach Portfolio und Sperrliste: Wie wird die Sperrliste gepflegt?</h4>
+<p class="klein">Das Brain schlägt in einem Antrag Projekte und Rechte vor: Projekte aus dem Portfolio, ohne die gesperrten (z. B. Kubus-Org, Besserlächler).</p>
+<ol>
+<li class="empf">In der PWA unter „Brain-Vollmacht“: je Projekt ein Schalter „Nie für Dienste vorschlagen“. Du siehst und änderst die Liste an einem Ort; das Brain liest sie nur.</li>
+<li>Als Datei beim Brain; du änderst sie per Chat mit dem Brain.</li>
+<li>Keine Sperrliste; das Brain schlägt aus dem Portfolio vor und du streichst im Antrag.</li>
+</ol>
+</div>
+<div class="entscheidung">
+<h4>V3 · Einrichtungs- und Anmeldeskripte auf <code>request_connection</code> umstellen?</h4>
+<p class="klein">Über die Browser-Anmeldung der Skripte sind am 3.12. die Dubletten entstanden (Abnahme Befund 7).</p>
+<ol>
+<li class="empf">Ja. Skripte beantragen über das Brain, du tippst einmal. Eine Browser-Anmeldung braucht es nur noch für die erste Verbindung des Brain selbst.</li>
+<li>Nein. Die Skripte melden weiter im Browser an; dafür erneuert der Server eine gleichnamige Verbindung, statt eine zweite anzulegen.</li>
+</ol>
+</div>
+<div class="entscheidung">
+<h4>V4 · Wiederherstellen nach einem Widerruf durch das Brain zeitlich begrenzen?</h4>
+<ol>
+<li class="empf">Ja, 30 Tage, wie beim Papierkorb. Danach verschwindet der Eintrag mit dem Knopf, der Protokolleintrag bleibt.</li>
+<li>Ja, 7 Tage, wie bei Anträgen.</li>
+<li>Nein, unbegrenzt.</li>
+</ol>
+</div>
+
+<p class="quelle">Quellen: ADR 0032 Nachtrag 3.12.2026, <code>docs/BRAIN-VERBINDUNG.md</code> §6, Abnahme f-97ce0d65 Runde 1 (Befunde 1 bis 11, Nachforderung), ADR 0036, Bilder <code>docs/screenshots/verbindungsantrag/</code> (E2E <code>web/e2e/connection-requests.spec.ts</code>, Stand b42de2da), Linos Wortlaut vom 3.12.</p>
+</section>

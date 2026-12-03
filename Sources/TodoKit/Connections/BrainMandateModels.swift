@@ -61,7 +61,23 @@ final class BrainConnectionAudit: Model, @unchecked Sendable {
     @Field(key: "project_id") var projectID: UUID
     @Field(key: "quote") var quote: String
     @Field(key: "created_at") var createdAt: Date
+    /// `connection.renewed` / `connection.created`: the scopes this change added, space separated (card 5DE65616).
+    @OptionalField(key: "detail") var detail: String?
+    /// Set when the person undid this change from the protocol or the connection list.
+    @OptionalField(key: "undone_at") var undoneAt: Date?
     init() {}
+}
+
+/// Card 5DE65616, Nachforderung f-97ce0d65: what a renewal added and whether the person undid a change.
+struct AddBrainConnectionAuditUndo: AsyncMigration {
+    func prepare(on db: any Database) async throws {
+        try await db.schema(BrainConnectionAudit.schema).field("detail", .sql(raw: "TEXT")).update()
+        try await db.schema(BrainConnectionAudit.schema).field("undone_at", .datetime).update()
+    }
+    func revert(on db: any Database) async throws {
+        try await db.schema(BrainConnectionAudit.schema).deleteField("undone_at").update()
+        try await db.schema(BrainConnectionAudit.schema).deleteField("detail").update()
+    }
 }
 
 struct CreateBrainConnectionAudits: AsyncMigration {

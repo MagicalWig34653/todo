@@ -568,8 +568,16 @@ export interface OAuthGrant {
 	scopes: string[];
 	project_ids: string[];
 	revoked: boolean;
-	/** ADR 0036: `person`, `replay`, `superseded` or `account_locked`; null/absent when unknown or not revoked. */
+	/** ADR 0036: `person`, `replay`, `superseded`, `account_locked` or `brain` (card 5DE65616); null/absent when unknown or not revoked. */
 	revoked_reason?: string | null;
+	/** Card 5DE65616: when the connection was revoked; null/absent while it is alive or on older servers. */
+	revoked_at?: string | null;
+	/** Card 5DE65616: who revoked it in the brain's name, when and with which quote (only `revoked_reason` `brain`). */
+	brain_revocation?: BrainRevocation | null;
+	/** Card 5DE65616: a confirmed new sign-in the service has not collected yet (`waiting`) or missed (`missed`); the old one keeps working. */
+	sign_in?: { state: 'waiting' | 'missed'; until: string } | null;
+	/** Card 5DE65616: the latest change by the brain in the last 7 days that was not undone. */
+	brain_change?: BrainChange | null;
 	/** Name of the connection (default: client name); absent on older servers. */
 	name?: string;
 	/** Last MCP request, ISO date; null/absent when never used. */
@@ -578,6 +586,25 @@ export interface OAuthGrant {
 	selection?: SelectionDTO | null;
 	/** ADR 0037: the explicitly chosen projects (absent on older servers: then `project_ids`). */
 	explicit_project_ids?: string[];
+}
+/** `brain_revocation` of a grant (card 5DE65616); `audit_id` is the protocol entry an undo posts to. */
+export interface BrainRevocation {
+	audit_id: string;
+	at: string;
+	quote: string;
+	by_name: string;
+	undoable: boolean;
+}
+/** `brain_change` of a grant (card 5DE65616). */
+export interface BrainChange {
+	audit_id: string;
+	kind: 'connection.renewed' | 'connection.created' | 'connection.project_added' | 'connection.project_removed';
+	at: string;
+	quote: string;
+	added_project_ids: string[];
+	removed_project_ids: string[];
+	added_scopes: string[];
+	undoable: boolean;
 }
 /** A connection as a participant of a project (`GET /v1/projects/{id}/connections`); its role is the owner's role. */
 export interface ProjectConnection {
@@ -1637,6 +1664,8 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		revokeBrainMandate: (grantID: string) => request<void>('DELETE', `/settings/brain-mandate/${encodeURIComponent(grantID)}`),
 		/** Decisions made under the mandate, newest first (at most 200). */
 		listBrainAudit: async () => (await request<{ items: BrainAuditItem[] }>('GET', '/settings/brain-mandate/audit')).items,
+		/** Card 5DE65616: takes back a change of the brain (for `connection.revoked` it restores the connection). */
+		undoBrainAudit: (id: string) => request<{ undone: number }>('POST', `/settings/brain-mandate/audit/${encodeURIComponent(id)}/undo`, {}),
 
 		// Outgoing webhook (contracts/webhook.yaml, ADR 0035): person session only. The API never returns the address, only a mask.
 		getWebhook: () => request<WebhookSettings>('GET', '/settings/webhook'),

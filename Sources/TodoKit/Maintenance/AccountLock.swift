@@ -85,7 +85,7 @@ enum AccountLock {
         try await Invitation.query(on: db).filter(\.$createdBy == uid).filter(\.$usedAt == nil).delete()
         // Connections ended by replay detection too: a locked account takes nothing over later (ADR 0036).
         for grant in try await OAuthGrant.query(on: db).filter(\.$userID == uid).all()
-        where !grant.revoked || grant.revokedReason == OAuthRevocation.replay.rawValue {
+        where !grant.revoked || grant.revokedReason == OAuthRevocation.replay.rawValue || grant.revokedReason == OAuthRevocation.brain.rawValue {
             grant.revoke(.accountLocked, now: now)
             try await grant.save(on: db)
         }

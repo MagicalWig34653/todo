@@ -117,3 +117,14 @@ Entscheidungen:
 5. Prüfreihenfolge wie bei `set_connection_projects`: Vollmacht, Projekte innerhalb der Vollmacht, Zitat; beim Bestätigen erneut (Vollmacht inzwischen widerrufen: `failed` mit `brain_mandate_required`). Protokoll `connection.renewed`, `connection.created`, `connection.revoked` mit Zitat.
 
 Offen (nicht in diesem Schritt): Projekte außerhalb der Vollmacht entfernen, Vorschläge aus Portfolio und Sperrliste, eigene Rückgängig-Schaltfläche (heute: Projekte bearbeiten oder widerrufen in „Verbundene Apps“), Kapitel im Berechtigungskonzept `C10D41E1`.
+
+### Nachtrag 3.12.2026 abends: Nachforderung nach Abnahme R1 (f-97ce0d65, `connections.yaml` 1.11.0)
+
+Leitregel (Kapitel 8 im Berechtigungskonzept, `design/berechtigungskonzept/kapitel-verbindungen.pdf`): Rechte wegnehmen darf das Brain allein und sofort, Rechte dazugeben nur mit Linos Tipp. Jede Änderung ist sichtbar und rückgängig zu machen. Ändert die Entscheidungen 1, 3 und 5 oben:
+1. Neu: Entfernen nimmt nur Rechte weg und darf deshalb auch Projekte außerhalb der Vollmacht nennen (Anlass Kubus-Org, Besserlächler); Hinzufügen bleibt auf die Vollmacht begrenzt. `list_connections` zeigt diese Projekte als `otherProjects`.
+2. Ersetzt Entscheidung 1: `revoke_connection` widerruft mit Grund `brain` statt `person`. Lino sieht in „Verbundene Apps“ „Vom Brain widerrufen am …“ mit Zitat und „Wiederherstellen“; die bisherige Anmeldung des Dienstes gilt danach wieder (Tokens bleiben beim Widerruf erhalten, nur gesperrt). Weiter nie durch eine Neuanmeldung übernehmbar; eine Kontosperre überschreibt den Grund. Eine von Lino selbst widerrufene Verbindung behält ihren Grund.
+3. Ersetzt einen Teil von Entscheidung 3: Die alten Tokens einer lebenden Verbindung gelten weiter, bis der Dienst die neuen abholt (erst dann werden Access und Refresh gelöscht). Holt er nicht ab, ist nichts kaputt; die PWA zeigt „Wartet auf die Anmeldung des Dienstes“ bzw. „Der Dienst hat sich nicht angemeldet, die bisherige Anmeldung gilt weiter“ (`sign_in`).
+4. Rückgängig: `POST /v1/settings/brain-mandate/audit/{id}/undo` (30 Tage) für jede `connection.*`-Änderung, in „Verbundene Apps“ am Kasten „Vom Brain geändert“ und im Protokoll. Eine Erneuerung schreibt nur tatsächlich neue Projekte ins Protokoll und die neuen Rechte in `detail`; Rückgängig nimmt beides zurück, die Anmeldung bleibt.
+5. Der Apple-Push einer Anmeldeanfrage nennt die Verbindung („Das Brain möchte „Wächter (Mac)“ neu anmelden“).
+
+Weiter offen (Fragen V1–V4 an Lino im Kapitel): Web-Push in der PWA, Vorbelegung nach Portfolio und Sperrliste, Einrichtungs- und Anmeldeskripte auf `request_connection` umstellen, Frist für Wiederherstellen.

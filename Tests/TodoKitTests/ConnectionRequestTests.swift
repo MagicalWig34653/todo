@@ -131,13 +131,20 @@ final class ConnectionRequestTests: XCTestCase {
             XCTAssertTrue(renewed.explicitProjects.contains(e.p1))
             XCTAssertFalse(renewed.revoked)
 
-            // The old tokens of the service are gone (without revoking the connection); the device code gives new ones once.
-            let old = try await e.f.rpc("tools/list", access: e.watcher)
-            XCTAssertEqual(old.status, .unauthorized)
+            // Until the service collects, its old sign-in keeps working and the app says it waits (finding 4, round 1).
+            let stillOld = try await e.f.rpc("tools/list", access: e.watcher)
+            XCTAssertEqual(stillOld.status, .ok, "the old sign-in must work until the service collects the new one")
+            let waiting = try await grantJSON(e, e.watcherGrant)
+            XCTAssertEqual((waiting["sign_in"] as? [String: Any])?["state"] as? String, "waiting", "\(waiting)")
             let tokens = try await poll(e, device: device, client: client)
             XCTAssertEqual(tokens.status, .ok, "\(tokens.body ?? [:])")
             let access = try XCTUnwrap(tokens.body?["access_token"] as? String)
             XCTAssertNotNil(tokens.body?["refresh_token"] as? String)
+            // Collected: the old tokens end now (without revoking the connection), nothing waits any more.
+            let old = try await e.f.rpc("tools/list", access: e.watcher)
+            XCTAssertEqual(old.status, .unauthorized)
+            let collected = try await grantJSON(e, e.watcherGrant)
+            XCTAssertTrue(collected["sign_in"] is NSNull || collected["sign_in"] == nil, "\(collected)")
             let projects = try await call(e, access, "list_projects", [:])
             XCTAssertTrue(projects.text.contains(e.p2.uuidString), projects.text)
             let again = try await poll(e, device: device, client: client)
@@ -241,7 +248,7 @@ final class ConnectionRequestTests: XCTestCase {
             XCTAssertFalse(revoked.isError, revoked.text)
             let gone = try unwrap(try await OAuthGrant.find(twin.requireID(), on: e.f.test.app.db))
             XCTAssertTrue(gone.revoked)
-            XCTAssertEqual(gone.revokedReason, "person")
+            XCTAssertEqual(gone.revokedReason, "brain")
             let revokedRows = try await audit(e).filter { $0["kind"] as? String == "connection.revoked" }
             XCTAssertEqual(revokedRows.count, 1)
             let ok = try await request(e, ["name": "Wächter (Mac)"])
@@ -304,6 +311,174 @@ final class ConnectionRequestTests: XCTestCase {
             XCTAssertEqual(unknown.body?["error"] as? String, "invalid_grant")
             let right = try await poll(e, device: try XCTUnwrap(r.json?["deviceCode"] as? String), client: try XCTUnwrap(r.json?["clientID"] as? String))
             XCTAssertEqual(right.status, .ok, "\(right.body ?? [:])")
+        }
+    }
+
+    // MARK: Nachforderung f-97ce0d65 round 1
+
+    private func grantJSON(_ e: Env, _ id: UUID) async throws -> [String: Any] {
+        let r = try await e.f.test.json(.GET, "/oauth/grants", token: e.f.session)
+        XCTAssertEqual(r.status, .ok)
+        return try XCTUnwrap((r.list ?? []).first { $0["id"] as? String == id.uuidString }, "grant \(id) missing")
+    }
+
+    private func undo(_ e: Env, _ auditID: String) async throws -> (status: HTTPStatus, body: [String: Any]?) {
+        let r = try await e.f.test.json(.POST, "/v1/settings/brain-mandate/audit/\(auditID)/undo", token: e.f.session)
+        return (r.status, r.body)
+    }
+
+    /// S3 and S1: removing only takes rights away, so the brain may remove projects outside its mandate; it sees them in
+    /// list_connections (`otherProjects`). Adding stays limited to the mandate.
+    func testBrainRemovesAProjectOutsideItsMandateAndSeesIt() async throws {
+        try await run { e in
+            let w = try unwrap(try await OAuthGrant.find(e.watcherGrant, on: e.f.test.app.db))
+            w.explicitProjects = [e.p1, e.p2]; try await w.save(on: e.f.test.app.db)
+            try await mandate(e, projects: [e.p1])
+            let listed = try await call(e, e.brain, "list_connections", [:])
+            XCTAssertFalse(listed.isError, listed.text)
+            let rows = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(listed.text.utf8)) as? [[String: Any]])
+            let watcher = try XCTUnwrap(rows.first { $0["grantID"] as? String == e.watcherGrant.uuidString })
+            XCTAssertEqual((watcher["projects"] as? [[String: Any]])?.compactMap { $0["id"] as? String }, [e.p1.uuidString])
+            XCTAssertEqual((watcher["otherProjects"] as? [[String: Any]])?.compactMap { $0["id"] as? String }, [e.p2.uuidString], listed.text)
+
+            let addOutside = try await call(e, e.brain, "set_connection_projects", ["grantID": e.watcherGrant.uuidString,
+                "addProjectIDs": [e.p2.uuidString], "quote": "Lino: gib dem Wächter Excluded"])
+            XCTAssertEqual(addOutside.text, "outside_brain_mandate")
+            let removed = try await call(e, e.brain, "set_connection_projects", ["grantID": e.watcherGrant.uuidString,
+                "removeProjectIDs": [e.p2.uuidString], "quote": "Lino: nimm Kubus-Org aus dem Wächter"])
+            XCTAssertFalse(removed.isError, removed.text)
+            XCTAssertEqual(removed.json?["removed"] as? [String], [e.p2.uuidString])
+            let after = try unwrap(try await OAuthGrant.find(e.watcherGrant, on: e.f.test.app.db))
+            let v1 = try await after.resolveProjects(on: e.f.test.app.db).contains(e.p2)
+            XCTAssertFalse(v1)
+            let v2 = try await audit(e).first { $0["kind"] as? String == "connection.project_removed" }
+            let row = try XCTUnwrap(v2)
+            XCTAssertEqual(row["quote"] as? String, "Lino: nimm Kubus-Org aus dem Wächter")
+            XCTAssertEqual(row["subjectName"] as? String, "Wächter (Mac)")
+            XCTAssertEqual(row["projectName"] as? String, "Excluded")
+            XCTAssertEqual(row["undoable"] as? Bool, true)
+
+            // Undo puts the project back (the person can read it), once.
+            let back = try await undo(e, try XCTUnwrap(row["id"] as? String))
+            XCTAssertEqual(back.status, .ok, "\(back.body ?? [:])")
+            let restored = try unwrap(try await OAuthGrant.find(e.watcherGrant, on: e.f.test.app.db))
+            let v3 = try await restored.resolveProjects(on: e.f.test.app.db).contains(e.p2)
+            XCTAssertTrue(v3)
+            let twice = try await undo(e, try XCTUnwrap(row["id"] as? String))
+            XCTAssertEqual(twice.status, .conflict)
+            XCTAssertEqual(twice.body?["reason"] as? String, "already_undone")
+            let v4 = try await audit(e).first { $0["kind"] as? String == "connection.project_removed" }
+            let marked = try XCTUnwrap(v4)
+            XCTAssertNotNil(marked["undoneAt"] as? String)
+            XCTAssertEqual(marked["undoable"] as? Bool, false)
+        }
+    }
+
+    /// Finding 1: a revocation by the brain is marked as such, shows who, when and the quote, and can be restored.
+    func testRevocationByTheBrainIsVisibleAndCanBeRestored() async throws {
+        try await run { e in
+            try await mandate(e)
+            let r = try await call(e, e.brain, "revoke_connection", ["grantID": e.watcherGrant.uuidString, "quote": "Lino: räum die Dubletten auf"])
+            XCTAssertFalse(r.isError, r.text)
+            let gone = try await e.f.rpc("tools/list", access: e.watcher)
+            XCTAssertEqual(gone.status, .unauthorized)
+            let g = try await grantJSON(e, e.watcherGrant)
+            XCTAssertEqual(g["revoked_reason"] as? String, "brain")
+            XCTAssertNotNil(g["revoked_at"] as? String)
+            let info = try XCTUnwrap(g["brain_revocation"] as? [String: Any], "\(g)")
+            XCTAssertEqual(info["quote"] as? String, "Lino: räum die Dubletten auf")
+            XCTAssertEqual(info["undoable"] as? Bool, true)
+            XCTAssertFalse((info["by_name"] as? String ?? "").isEmpty)
+            let v5 = try await audit(e).first { $0["kind"] as? String == "connection.revoked" }
+            let row = try XCTUnwrap(v5)
+            XCTAssertEqual(row["subjectName"] as? String, "Wächter (Mac)")
+            XCTAssertTrue(row["projectName"] is NSNull || row["projectName"] == nil, "\(row)")
+            XCTAssertEqual(row["id"] as? String, info["audit_id"] as? String)
+
+            let back = try await undo(e, try XCTUnwrap(info["audit_id"] as? String))
+            XCTAssertEqual(back.status, .ok, "\(back.body ?? [:])")
+            let ok = try await e.f.rpc("tools/list", access: e.watcher)
+            XCTAssertEqual(ok.status, .ok, "the service's sign-in works again after restoring")
+            let restored = try await grantJSON(e, e.watcherGrant)
+            XCTAssertEqual(restored["revoked"] as? Bool, false)
+
+            // A connection the person revoked herself is not restorable through the brain's protocol.
+            let w = try unwrap(try await OAuthGrant.find(e.watcherGrant, on: e.f.test.app.db))
+            w.revoke(.person); try await w.save(on: e.f.test.app.db)
+            let again = try await call(e, e.brain, "revoke_connection", ["grantID": e.watcherGrant.uuidString, "quote": "nochmal"])
+            XCTAssertFalse(again.isError, again.text)
+            let still = try unwrap(try await OAuthGrant.find(e.watcherGrant, on: e.f.test.app.db))
+            XCTAssertEqual(still.revokedReason, "person", "the person's own revocation stays hers")
+            let v6 = try await audit(e).first { $0["kind"] as? String == "connection.revoked" && $0["undoneAt"] is NSNull }
+            let second = try XCTUnwrap(v6)
+            XCTAssertEqual(second["undoable"] as? Bool, false)
+        }
+    }
+
+    /// Finding 5: a renewal shows what changed and can be undone (added projects and rights go away, the sign-in stays).
+    func testRenewalShowsTheChangeAndCanBeUndone() async throws {
+        try await run { e in
+            try await mandate(e)
+            let r = try await request(e, ["name": "Wächter (Mac)", "addProjectIDs": [e.p2.uuidString], "scopes": ["tasks:write"]])
+            XCTAssertFalse(r.isError, r.text)
+            _ = try await decide(e, try XCTUnwrap(r.json?["actionRequestID"] as? String), "confirm")
+            let g = try await grantJSON(e, e.watcherGrant)
+            let change = try XCTUnwrap(g["brain_change"] as? [String: Any], "\(g)")
+            XCTAssertEqual(change["kind"] as? String, "connection.renewed")
+            XCTAssertEqual(change["added_project_ids"] as? [String], [e.p2.uuidString])
+            XCTAssertEqual(change["added_scopes"] as? [String], ["tasks:write"])
+            XCTAssertEqual(change["undoable"] as? Bool, true)
+            let v7 = try await audit(e).first { $0["kind"] as? String == "connection.renewed" }
+            let row = try XCTUnwrap(v7)
+            XCTAssertEqual(row["addedScopes"] as? [String], ["tasks:write"])
+
+            let back = try await undo(e, try XCTUnwrap(change["audit_id"] as? String))
+            XCTAssertEqual(back.status, .ok, "\(back.body ?? [:])")
+            let after = try unwrap(try await OAuthGrant.find(e.watcherGrant, on: e.f.test.app.db))
+            let v8 = try await after.resolveProjects(on: e.f.test.app.db).contains(e.p2)
+            XCTAssertFalse(v8)
+            XCTAssertFalse(after.scopes.contains("tasks:write"))
+            XCTAssertTrue(after.scopes.contains("tasks:read"))
+            XCTAssertFalse(after.revoked)
+            let cleared = try await grantJSON(e, e.watcherGrant)
+            XCTAssertTrue(cleared["brain_change"] is NSNull || cleared["brain_change"] == nil, "\(cleared)")
+        }
+    }
+
+    /// Finding 4: when the service never collects, the old sign-in keeps working and the app says so.
+    func testMissedCollectionKeepsTheOldSignIn() async throws {
+        try await run { e in
+            try await mandate(e)
+            let r = try await request(e, ["name": "Wächter (Mac)"])
+            _ = try await decide(e, try XCTUnwrap(r.json?["actionRequestID"] as? String), "confirm")
+            for s in try await OAuthSecret.query(on: e.f.test.app.db).filter(\.$kind == "device").all() {
+                s.expiresAt = Date().addingTimeInterval(-60); try await s.save(on: e.f.test.app.db)
+            }
+            let g = try await grantJSON(e, e.watcherGrant)
+            XCTAssertEqual((g["sign_in"] as? [String: Any])?["state"] as? String, "missed", "\(g)")
+            let ok = try await e.f.rpc("tools/list", access: e.watcher)
+            XCTAssertEqual(ok.status, .ok)
+        }
+    }
+
+    func testUndoRules() async throws {
+        try await run { e in
+            let unknown = try await undo(e, UUID().uuidString)
+            XCTAssertEqual(unknown.status, .notFound)
+            let noSession = try await e.f.test.json(.POST, "/v1/settings/brain-mandate/audit/\(UUID().uuidString)/undo")
+            XCTAssertEqual(noSession.status, .unauthorized)
+        }
+    }
+
+    /// Finding 6: the Apple push of a sign-in request names the connection.
+    func testPushTextNamesTheConnection() async throws {
+        try await run { e in
+            try await mandate(e)
+            let r = try await request(e, ["name": "Wächter (Mac)"])
+            let request = try unwrap(try await ActionRequest.find(UUID(uuidString: try XCTUnwrap(r.json?["actionRequestID"] as? String)), on: e.f.test.app.db))
+            let text = PushDelivery.confirmationText(request, german: true)
+            XCTAssertEqual(text.title, "Verbindung anmelden")
+            XCTAssertTrue(text.body.contains("„Wächter (Mac)“ neu anmelden"), text.body)
         }
     }
 }

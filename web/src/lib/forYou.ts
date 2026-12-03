@@ -125,6 +125,23 @@ export function outcomeKey(r: Pick<ActionRequest, 'tool' | 'state' | 'result'>):
 	}
 	return 'confirm.done.executed';
 }
+/** Card 5DE65616: how the outcome reads, so a confirmed request looks like a success and not like neutral grey text. */
+export function outcomeTone(r: Pick<ActionRequest, 'state'>): 'success' | 'neutral' | 'error' {
+	if (r.state === 'failed') return 'error';
+	return r.state === 'executed' || r.state === 'confirmed' ? 'success' : 'neutral';
+}
+const QUOTE_MARKER = '. Begründung (Zitat): ';
+/**
+ * Card 5DE65616 (acceptance nit 14): the server sends consequence and quoted reason as one `summary`; the card shows them
+ * apart. Without the marker the text stays as it is.
+ */
+export function splitSummary(summary: string): { consequence: string; quote: string | null } {
+	const at = summary.indexOf(QUOTE_MARKER);
+	if (at < 0) return { consequence: summary, quote: null };
+	let quote = summary.slice(at + QUOTE_MARKER.length).trim();
+	if (quote.startsWith('„') && quote.endsWith('“')) quote = quote.slice(1, -1).trim();
+	return { consequence: summary.slice(0, at + 1), quote };
+}
 /** i18n key of a failure reason (`result.code`); unknown codes fall back to a generic text. */
 export function failureKey(code: string | undefined): string {
 	return ({ forbidden: 'confirm.fail.forbidden', not_found: 'confirm.fail.notFound', version_conflict: 'confirm.fail.conflict', connection_revoked: 'confirm.fail.revoked', brain_mandate_required: 'confirm.fail.mandate', outside_brain_mandate: 'confirm.fail.mandate', connection_exists: 'confirm.fail.connectionExists', grant_revoked: 'confirm.fail.revoked' } as Record<string, string>)[code ?? ''] ?? 'confirm.fail.other';

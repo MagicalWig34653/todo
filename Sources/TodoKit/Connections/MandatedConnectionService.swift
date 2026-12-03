@@ -6,8 +6,8 @@ struct MandatedProjectDTO: Content {
     let name: String
 }
 
-/// Another connection of the same person as a mandated connection sees it: `projects` lists only what lies inside the
-/// caller's own mandate; the rest of the target's grant stays invisible.
+/// Another connection of the same person as a mandated connection sees it: `projects` lists what lies inside the caller's
+/// own mandate; `otherProjects` the rest the target reaches (card 5DE65616: the brain may remove those, never add them).
 struct MandatedConnectionDTO: Content {
     let grantID: UUID
     let name: String
@@ -15,6 +15,7 @@ struct MandatedConnectionDTO: Content {
     let scopes: [String]
     let lastUsedAt: Date?
     let projects: [MandatedProjectDTO]
+    let otherProjects: [MandatedProjectDTO]
 }
 
 struct MandatedProjectChangeDTO: Content {
@@ -22,6 +23,8 @@ struct MandatedProjectChangeDTO: Content {
     let name: String
     /// Mandate projects in the target's grant after the change.
     let projects: [MandatedProjectDTO]
+    /// Projects outside the mandate the target still reaches after the change.
+    let otherProjects: [MandatedProjectDTO]
     /// What actually changed (idempotent calls leave both empty).
     let added: [UUID]
     let removed: [UUID]
@@ -62,16 +65,19 @@ enum MandatedConnectionService {
         let clients = try await ConnectionService.clientNames(grants, on: db)
         var out: [MandatedConnectionDTO] = []
         for g in grants {
-            let inside = try await resolver.projects(of: g).filter(covered.contains)
+            let reach = try await resolver.projects(of: g)
             out.append(MandatedConnectionDTO(grantID: try g.requireID(), name: ConnectionNames.display(g, clientName: clients[g.clientID]),
-                clientName: clients[g.clientID], scopes: g.scopes, lastUsedAt: g.lastUsedAt, projects: try await readable(inside, user: user, on: db)))
+                clientName: clients[g.clientID], scopes: g.scopes, lastUsedAt: g.lastUsedAt,
+                projects: try await readable(reach.filter(covered.contains), user: user, on: db),
+                otherProjects: try await readable(reach.filter { !covered.contains($0) }, user: user, on: db)))
         }
         return out.sorted { ($0.name.lowercased(), $0.grantID.uuidString) < ($1.name.lowercased(), $1.grantID.uuidString) }
     }
 
     /// Check order: argument shape, own connection (403), foreign/unknown target (404), revoked target (409), caller's mandate
-    /// (403 `brain_mandate_required`), projects inside the mandate (403 `outside_brain_mandate`), quote (400), then per added
-    /// project the person's access (404). One transaction: any refusal applies nothing.
+    /// (403 `brain_mandate_required`), added projects inside the mandate (403 `outside_brain_mandate`), quote (400), then per
+    /// added project the person's access (404). Removing only takes rights away, so it may name any project (card 5DE65616).
+    /// One transaction: any refusal applies nothing.
     static func set(user: User, caller: OAuthGrant, target targetID: UUID, add: [UUID], remove: [UUID], quote: String?,
                     db: any Database) async throws -> MandatedProjectChangeDTO {
         let userID = try user.requireID(), callerID = try caller.requireID()
@@ -80,7 +86,7 @@ enum MandatedConnectionService {
               adds.isDisjoint(with: removes) else { throw Abort(.badRequest, reason: "invalid_projects") }
         guard targetID != callerID else { throw Abort(.forbidden, reason: "cannot_change_own_connection") }
         return try await db.transaction { tx in
-            let (authority, grants) = try await lockedBrainAuthority(userID: userID, grantID: callerID, projectIDs: Array(adds.union(removes)), quote: quote,
+            let (authority, grants) = try await lockedBrainAuthority(userID: userID, grantID: callerID, projectIDs: Array(adds), quote: quote,
                 alsoLocking: [targetID], afterLock: { locked in
                     // A grant of another person looks exactly like a missing one.
                     guard let t = locked[targetID], t.userID == userID else { throw Abort(.notFound) }
@@ -110,6 +116,7 @@ enum MandatedConnectionService {
             let client = try await OAuthClient.find(target.clientID, on: tx)?.name
             return MandatedProjectChangeDTO(grantID: targetID, name: ConnectionNames.display(target, clientName: client),
                 projects: try await readable(projects.filter { authority.mandateProjects.contains($0) }, user: user, on: tx),
+                otherProjects: try await readable(projects.filter { !authority.mandateProjects.contains($0) }, user: user, on: tx),
                 added: newlyAdded, removed: newlyRemoved)
         }
     }

@@ -187,6 +187,18 @@ struct PushDelivery: Sendable {
     }
 
     /// Fixed text, no content (ADR 0026): the request itself is read in the app after sign-in.
+    /// Card 5DE65616: a sign-in request of the brain names the connection, so the person knows what waits without opening the app.
+    static func confirmationText(_ request: ActionRequest, german de: Bool) -> (title: String, body: String) {
+        if request.tool == ConnectionRequestService.tool, let name = request.args["name"], !name.isEmpty {
+            let renew = request.args["grantID"] != nil
+            return de ? ("Verbindung anmelden", renew ? "Das Brain möchte „\(name)“ neu anmelden. Tippe zum Bestätigen oder Ablehnen."
+                                                     : "Das Brain möchte die Verbindung „\(name)“ anlegen. Tippe zum Bestätigen oder Ablehnen.")
+                      : ("Connection sign-in", renew ? "The brain wants to sign in “\(name)” again. Tap to confirm or reject."
+                                                     : "The brain wants to create the connection “\(name)”. Tap to confirm or reject.")
+        }
+        return de ? ("Bestätigung nötig", "Ein Agent wartet auf deine Bestätigung.") : ("Confirmation needed", "An agent is waiting for your confirmation.")
+    }
+
     private func deliverConfirmation(_ row: PushOutbox, user: User, prefs: PushPrefsDTO) async throws -> Result {
         guard let data = row.payload.data(using: .utf8), let event = try? JSONDecoder().decode(PushConfirmationEvent.self, from: data) else {
             return Result(state: "failed", error: "invalid_payload")
@@ -200,8 +212,8 @@ struct PushDelivery: Sendable {
         var retry: String?, permanent: String?
         for device in devices {
             let de = PushContent.isGerman(device.locale)
-            let message = PushMessage(title: de ? "Bestätigung nötig" : "Confirmation needed",
-                body: de ? "Ein Agent wartet auf deine Bestätigung." : "An agent is waiting for your confirmation.",
+            let text = Self.confirmationText(request, german: de)
+            let message = PushMessage(title: text.title, body: text.body,
                 kind: "action_request", taskID: nil, projectID: nil, subjectID: event.subjectID, badge: badge, threadID: nil,
                 category: "TODO_CONFIRMATION", priority: 10, ttl: 24 * 3600)
             let outcome = await sender.send(to: device, payload: try message.payload(), priority: message.priority, ttl: message.ttl, collapseKey: row.dedupeKey)

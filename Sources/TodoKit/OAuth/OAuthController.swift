@@ -324,18 +324,53 @@ struct OAuthController: RouteCollection {
     /// ADR 0037: `project_ids` is what the connection reaches now; `explicit_project_ids` and `selection` are the choice.
     private static func grantJSON(_ g: OAuthGrant, clientName: String? = nil, on db: any Database) async throws -> JSONValue {
         var resolver = ProjectSelectionResolver(userID: g.userID, db: db)
-        return try await grantJSON(g, clientName: clientName, resolver: &resolver)
+        return try await grantJSON(g, clientName: clientName, resolver: &resolver, db: db)
     }
-    private static func grantJSON(_ g: OAuthGrant, clientName: String?, resolver: inout ProjectSelectionResolver) async throws -> JSONValue {
+    private static func iso(_ d: Date) -> JSONValue { .string(ISO8601DateFormatter().string(from: d)) }
+    /// Card 5DE65616: what the brain did to this connection, and whether a confirmed sign-in still waits for the service.
+    private static func brainState(_ g: OAuthGrant, on db: any Database) async throws -> [String: JSONValue] {
+        var out: [String: JSONValue] = ["brain_revocation": .null, "sign_in": .null, "brain_change": .null]
+        let now = Date()
+        if g.revoked, g.revokedReason == OAuthRevocation.brain.rawValue, let row = try await BrainConnectionUndo.latestRevocation(of: g, on: db) {
+            var byName = "Brain"
+            if let by = try await OAuthGrant.find(row.grantID, on: db) {
+                byName = ConnectionNames.display(by, clientName: try await OAuthClient.find(by.clientID, on: db)?.name)
+            }
+            out["brain_revocation"] = .object(["audit_id": .string(try row.requireID().uuidString), "at": iso(row.createdAt), "quote": .string(row.quote),
+                "by_name": .string(byName), "undoable": .bool(BrainConnectionUndo.undoable(row, target: g, now: now))])
+        }
+        if !g.revoked, let device = try await OAuthSecret.query(on: db).filter(\.$grantID == g.requireID()).filter(\.$kind == "device")
+            .filter(\.$consumed == false).sort(\.$expiresAt, .descending).first(),
+           device.expiresAt > now.addingTimeInterval(-7 * 86_400) {
+            out["sign_in"] = .object(["state": .string(device.expiresAt > now ? "waiting" : "missed"), "until": iso(device.expiresAt)])
+        }
+        if !g.revoked, let change = try await BrainConnectionUndo.latestChange(of: g, on: db, now: now) {
+            let rows = change.rows.isEmpty ? [change.row] : change.rows
+            let projects = rows.map(\.projectID).filter { $0 != change.row.targetGrantID }.map { JSONValue.string($0.uuidString) }
+            let added = change.row.kind == "connection.project_removed" ? [] : projects
+            let removed = change.row.kind == "connection.project_removed" ? projects : []
+            let scopes = Set(rows.compactMap(\.detail).flatMap { $0.split(separator: " ").map(String.init) }).sorted()
+            out["brain_change"] = .object(["audit_id": .string(try change.row.requireID().uuidString), "kind": .string(change.row.kind),
+                "at": iso(change.row.createdAt), "quote": .string(change.row.quote), "added_project_ids": .array(added),
+                "removed_project_ids": .array(removed), "added_scopes": .strings(scopes),
+                "undoable": .bool(BrainConnectionUndo.undoable(change.row, target: g, now: now))])
+        }
+        return out
+    }
+    private static func grantJSON(_ g: OAuthGrant, clientName: String?, resolver: inout ProjectSelectionResolver, db: any Database) async throws -> JSONValue {
         let rule = try await resolver.rule(of: g.requireID())
         let reach = try await resolver.resolve(explicit: g.explicitProjects, rule: rule)
-        return .object(["id": .string(try g.requireID().uuidString), "client_id": .string(g.clientID.uuidString), "client_name": .string(clientName ?? ""),
+        var out = try await brainState(g, on: db)
+        let base: [String: JSONValue] = ["id": .string(try g.requireID().uuidString), "client_id": .string(g.clientID.uuidString), "client_name": .string(clientName ?? ""),
                  "scopes": .strings(g.scopes), "project_ids": .strings(reach.map(\.uuidString)), "revoked": .bool(g.revoked),
                  "explicit_project_ids": .strings(g.explicitProjects.map(\.uuidString)),
                  "selection": try SelectionDTO(explicit: g.explicitProjects, rule: rule).map { try .encoded($0) } ?? .null,
                  "revoked_reason": g.revokedReason.map { .string($0) } ?? .null,
                  "name": .string(ConnectionNames.display(g, clientName: clientName)),
-                 "last_used_at": g.lastUsedAt.map { .string(ISO8601DateFormatter().string(from: $0)) } ?? .null])
+                 "last_used_at": g.lastUsedAt.map { .string(ISO8601DateFormatter().string(from: $0)) } ?? .null]
+        out.merge(base) { $1 }
+        out["revoked_at"] = g.revokedAt.map(iso) ?? .null
+        return .object(out)
     }
     struct GrantName: Content { var name: String }
     @Sendable func renameGrant(_ req: Request) async throws -> JSONValue {
@@ -350,7 +385,7 @@ struct OAuthController: RouteCollection {
         let names = Dictionary(uniqueKeysWithValues: try await OAuthClient.query(on: req.db).filter(\.$id ~~ Set(grants.map(\.clientID))).all().compactMap { c in c.id.map { ($0, c.name) } })
         var resolver = ProjectSelectionResolver(userID: try user.requireID(), db: req.db)
         var out: [JSONValue] = []
-        for g in grants { out.append(try await Self.grantJSON(g, clientName: names[g.clientID], resolver: &resolver)) }
+        for g in grants { out.append(try await Self.grantJSON(g, clientName: names[g.clientID], resolver: &resolver, db: req.db)) }
         return .array(out)
     }
     /// ADR 0037: `selection` is optional; without it the list replaces an existing rule (older clients send the list they show).
