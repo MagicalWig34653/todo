@@ -188,6 +188,8 @@ test('open questions and reviews mark the project and "Für dich", blocking ones
 	const count = row.locator('xpath=..').getByTestId('project-count');
 	await expect(count).toHaveAttribute('title', '2 offene Aufgaben');
 	await expect(count.locator('.sr-only')).toHaveText('2 offene Aufgaben');
+	// Visibly different from the mark too, also on the phone without a tooltip (acceptance round 3): a task icon before it.
+	await expect(count.locator('[data-icon=tasks]')).toBeVisible();
 	await expectReadable(anna, 'project-attention', false);
 	await expectReadable(anna, 'nav-mark-forYou', false);
 	await expect(sidebar(anna).getByTestId('nav-mark-forYou')).toHaveAttribute('data-blocking', 'true');
@@ -275,6 +277,14 @@ test('answering the blocking question turns the mark quiet at once, deciding the
 	await anna.getByTestId('needs-card').filter({ hasText: 'Farbe der Tür?' }).getByRole('button', { name: 'Grün', exact: true }).click();
 	await anna.getByTestId('needs-card').filter({ hasText: 'Fundament' }).getByRole('button', { name: 'Annehmen' }).click();
 	await expect(mark).toHaveCount(0, { timeout: 4000 });
+	// Picture of "everything answered" (acceptance round 3): Gartenhaus without a mark, light and dark.
+	if (dir)
+		for (const scheme of ['light', 'dark'] as const) {
+			await anna.emulateMedia({ colorScheme: scheme });
+			await expect.poll(() => anna.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(scheme === 'dark');
+			await sidebar(anna).screenshot({ path: `${dir}/1280-${scheme}-seitenleiste-alles-beantwortet.png` });
+		}
+	await anna.emulateMedia({ colorScheme: null });
 	// Only the Website review is left.
 	await expect(sidebar(anna).getByTestId('nav-mark-forYou')).toHaveAttribute('data-count', '1');
 	await expect(sidebar(anna).getByTestId('nav-mark-forYou')).toHaveAttribute('data-blocking', 'false');
@@ -366,6 +376,12 @@ test('a failed reload marks the numbers as not current, readable, with "Neu lade
 		await expectReadable(anna, 'tab-attention', true);
 		await expectTabIconFree(anna);
 		expect(await anna.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+		// Without opening the menu: the words and "Neu laden" above the tabs (acceptance round 3).
+		const bar = anna.getByTestId('attention-stale-tab');
+		await expect(bar).toBeVisible();
+		await expect(bar).toContainText('Zahlen nicht aktuell');
+		await expect(bar.getByRole('button', { name: 'Neu laden' })).toBeVisible();
+		expect((await bar.getByRole('button', { name: 'Neu laden' }).boundingBox())!.height).toBeGreaterThanOrEqual(24);
 		if (dir) await anna.screenshot({ path: `${dir}/390-${scheme}-reiter-nicht-aktuell.png` });
 		await anna.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: 'Menü' }).click();
 		await expect(hint).toBeVisible();
@@ -382,5 +398,6 @@ test('a failed reload marks the numbers as not current, readable, with "Neu lade
 	await hint.getByRole('button', { name: 'Neu laden' }).click();
 	await expect(hint).toHaveCount(0);
 	await expect(projectRow(anna, 'Hof').getByTestId('project-attention')).toHaveAttribute('data-stale', 'false');
+	await expect(anna.getByTestId('attention-stale-tab')).toHaveCount(0);
 	await expectReadable(anna, 'project-attention', false);
 });
