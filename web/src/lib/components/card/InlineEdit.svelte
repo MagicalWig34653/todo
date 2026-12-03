@@ -1,3 +1,12 @@
+<script lang="ts" module>
+	/**
+	 * Title and description share the task version: a second save started while the first is on its way would send
+	 * the old version and fail with a conflict. Saves of one task therefore run one after the other; each waits for the
+	 * reload of the one before and uses the fresh version.
+	 */
+	const queues = new Map<string, Promise<unknown>>();
+</script>
+
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
 	import { api, type Task } from '#lib/api.js';
@@ -43,10 +52,17 @@
 		}
 		saving = true;
 		try {
-			const ok = await attempt(async () => {
-				await api.updateTask(task, field === 'title' ? { title: v } : { description: v });
-				await onchanged();
-			}, async () => { await onchanged(); });
+			const id = task.id;
+			const run = (queues.get(id) ?? Promise.resolve()).then(() =>
+				attempt(async () => {
+					// Read the prop now, not before the queue: the save before this one reloaded the task.
+					await api.updateTask(task, field === 'title' ? { title: v } : { description: v });
+					await onchanged();
+				}, async () => { await onchanged(); })
+			);
+			queues.set(id, run);
+			const ok = await run;
+			if (queues.get(id) === run) queues.delete(id);
 			if (!ok) draft = stored;
 		} finally {
 			saving = false;

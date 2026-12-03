@@ -241,7 +241,7 @@ test('a failed step blocks; "Wiederholen" says that it runs again, and the run f
 	await expect(dialog().getByTestId('card-tab-overview')).toHaveAttribute('aria-selected', 'true');
 	await expect(dialog().getByTestId('card-tab-overview')).toBeFocused();
 	await expect(dialog().getByTestId('card-decide')).toBeVisible();
-	await dialog().getByTestId('card-tab-activity').click();
+	await dialog().getByTestId('card-tab-history').click();
 	await expect(dialog().getByTestId('card-activity-all')).toContainText('Pipeline-Ausführung geändert');
 });
 

@@ -280,7 +280,7 @@ test('a new plan returns live; approval works with the keyboard and step states 
 	await expect(history).toContainText('Plan Version 4 freigegeben');
 	await expect(history).toContainText('Änderungen zu Plan Version 3 angefragt');
 	// The card activity names the events in German.
-	await dialog().getByTestId('card-tab-activity').click();
+	await dialog().getByTestId('card-tab-history').click();
 	await expect(panel().getByTestId('activity').filter({ hasText: 'Plan freigegeben' }).first()).toBeVisible();
 	await expect(panel()).not.toContainText('pipeline.step');
 	await page.keyboard.press('Escape');

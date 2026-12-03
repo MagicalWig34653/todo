@@ -388,7 +388,9 @@ test('recurrence, reminders, dependencies, milestones and filter changes', async
 
 	await detail.getByTestId('side-date-add').click();
 	await Promise.all([page.waitForResponse(isPlanningPut), detail.getByLabel('Fällig', { exact: true }).fill(localToday(22))]);
-	await Promise.all([page.waitForResponse(isPlanningPut), detail.getByLabel('Alle … Wochen').fill('2')]);
+	// A number field reports its change when it is left (as a person tabs on); fill() alone does not.
+	await detail.getByLabel('Alle … Wochen').fill('2');
+	await Promise.all([page.waitForResponse(isPlanningPut), detail.getByLabel('Alle … Wochen').press('Tab')]);
 	await detail.getByTestId('side-reminders-add').click();
 	await detail.getByLabel('Neue Erinnerung').fill(localToday(21));
 	const [saved] = await Promise.all([
