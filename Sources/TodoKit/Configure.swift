@@ -93,6 +93,8 @@ public func configureMigrations(_ app: Application) {
     app.migrations.add(AddScheduleToTaskPlanning())
     app.migrations.add(AddAutoStartToTaskPlanning())
     app.migrations.add(CreateAutoStartAccount())
+    // Before anything later that reads task_planning through the model (it now selects start_on).
+    app.migrations.add(AddStartOnToTaskPlanning())
 
     app.migrations.add(CreateDiscoverySchema())
     // Before label backfills: the model now selects the optional color field.
