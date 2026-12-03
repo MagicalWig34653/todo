@@ -107,8 +107,8 @@
 					role="status"
 					data-testid="assistant-warning"
 					class="rounded-lg border px-3 py-2 text-sm {view.tone === 'over'
-						? 'border-destructive/40 bg-destructive/10 text-destructive'
-						: 'border-warning/40 bg-warning-soft text-warning'}"
+						? 'border-destructive/60 bg-destructive/10 text-foreground'
+						: 'border-warning/60 bg-warning-soft text-foreground'}"
 				>
 					{t(view.warningKey, { percent: status.warnPercent })}
 				</p>

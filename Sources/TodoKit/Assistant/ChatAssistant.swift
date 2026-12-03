@@ -87,7 +87,7 @@ struct AssistantStatus: Content, Equatable {
     /// release works by name and shows what goes to Anthropic (abnahme f-b9ea9a80 B1).
     let projects: [AssistantProject]
     let answered: Int
-    /// Messages the server handed over after looking at them (API or limit); projects without release do not count.
+    /// Messages the server handed over (API or limit); projects without release have no row at all (B9).
     let forwarded: Int
     let models: [String]
 }
@@ -147,7 +147,7 @@ enum ChatAssistant {
     // MARK: Trigger
 
     /// Called after a person wrote a message through REST, before the REST answer: the claim (`pending`) or the hand-over
-    /// (`brain` without release or at the limit) is stored at once, so the Mac watcher never sees an undecided message
+    /// (`brain` at the limit) is stored at once, so the Mac watcher never sees an undecided message
     /// (abnahme f-b9ea9a80 B5). The API call runs in the background; the answer arrives in the chat later.
     static func schedule(commentID: UUID, app: Application) async {
         guard app.anthropic != nil else { return }
@@ -180,7 +180,7 @@ enum ChatAssistant {
     }
     enum Claimed: Sendable { case done(AssistantOutcome), claimed(Claim) }
 
-    /// Decides without the API: skipped (no row: off, not a person, handled), forwarded (row `brain`: no release, limit)
+    /// Decides without the API: skipped (no row: off, not a person, not released, handled), forwarded (row `brain`: limit)
     /// or claimed (row `pending`, the API call follows).
     static func claim(commentID: UUID, app: Application) async throws -> Claimed {
         guard let config = app.anthropic else { return .done(.skipped("disabled")) }
@@ -190,12 +190,14 @@ enum ChatAssistant {
         guard let task = try await TodoTask.find(comment.taskID, on: db) else { return .done(.skipped("not_found")) }
         if try await AssistantRun.query(on: db).filter(\.$commentID == commentID).first() != nil { return .done(.skipped("already_handled")) }
 
+        // Without release the server has no say: no row, no state, no hand-over note. Whether someone answers there (the Mac
+        // watcher serves only its portfolio, never blocked customer projects) is unknown here (abnahme f-b9ea9a80 B9).
+        guard app.settings.assistantProjects.contains(task.projectID) else { return .done(.skipped("project_not_released")) }
         let record = AssistantRun()
         record.commentID = commentID; record.taskID = try task.requireID(); record.projectID = task.projectID
-        // Without release or at the limit nothing goes to the API, but the person sees the hand-over (B3).
+        // At the limit nothing goes to the API, but the person sees the hand-over (B3).
         var forward: String?
-        if !app.settings.assistantProjects.contains(task.projectID) { forward = "project_not_released" }
-        else if try await monthCostMicroUSD(db: db) >= Int64(app.settings.assistantMonthlyLimitUSD) * 1_000_000 { forward = "limit_reached" }
+        if try await monthCostMicroUSD(db: db) >= Int64(app.settings.assistantMonthlyLimitUSD) * 1_000_000 { forward = "limit_reached" }
         if let reason = forward { record.outcome = "brain"; record.reason = reason }
         do { try await record.create(on: db) } catch { return .done(.skipped("already_handled")) }   // another replica was faster
         if let reason = forward { return .done(.brain(reason)) }
@@ -418,7 +420,7 @@ enum ChatAssistant {
             costUSD: Double(micro) / 1_000_000, limitUSD: limit, percent: percent, warnPercent: warnPercent,
             warning: percent >= warnPercent, limitReached: reached, projectIDs: projects, projects: list,
             answered: runs.filter { $0.outcome == "answered" }.count,
-            forwarded: runs.filter { $0.outcome == "brain" && $0.reason != "project_not_released" }.count,
+            forwarded: runs.filter { $0.outcome == "brain" }.count,
             models: models)
     }
 }

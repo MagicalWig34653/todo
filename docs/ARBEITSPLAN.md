@@ -8,9 +8,10 @@
   - ADR 0049; Details in STATUS „Nachtrag 03.12.2026 – Claude-API Stufe 1“. Kein Deploy.
   - Bildsichtung des Brain umgesetzt und freigegeben (`688957b`, Nachtrag `4d34ca0f`); volle Suite grün (Swift 1353/0 Fehler, Vitest 1008).
   - Nachforderung f-b9ea9a80 umgesetzt (`fdea0a92`): Freigabe nach Projektnamen, Hinweis „Weitergegeben …“ in allen Fällen, Texte ohne Technik, Wächter überspringt Server-Antworten (Orchestrator-Branch `t3/chat-waechter-server-antwort`).
+  - Abnahme Runde 2 umgesetzt: Hinweis nur in freigegebenen Projekten (B9), Kontrast der Hinweise (B10), Bilder ohne verdeckende Tab-Leiste (B13), Wächter als orchestrator#1 (B12).
 - **Nächster Schritt:**
   - Erneute Abnahme durch das Brain (f-b9ea9a80), PR #15 nicht mergen bis dahin.
-  - Brain merged den Wächter-Branch im Orchestrator.
+  - Brain merged orchestrator#1 (Bedingung vor dem Schlüssel).
   - Lino legt das Secret `todo_anthropic_key` an und gibt Projekte frei.
   - Danach Stufe 2.
 ## Checkpoint 03.12.2026: Seitenleiste, Nachforderung R1 (`24F7DABC`, f-0354720d)

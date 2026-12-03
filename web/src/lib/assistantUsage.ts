@@ -95,15 +95,18 @@ type AssistantState = 'pending' | 'answered' | 'brain' | null;
 
 /**
  * Note under a person's chat message (ADR 0049, f-b9ea9a80 B3): "answer comes in a moment" while the server works on it,
- * "handed over, the answer comes later here" when it did not answer itself, until anyone answered after the message.
+ * "handed over, the answer comes later here" when it did not answer itself (only in released projects, B9), until someone
+ * else answered after the message.
  */
 export function assistantNote(
-	c: { id: string; authorKind?: string; assistantState?: AssistantState },
-	list: { id: string; authorKind?: string }[]
+	c: { id: string; authorID?: string; authorKind?: string; assistantState?: AssistantState },
+	list: { id: string; authorID?: string; authorKind?: string }[]
 ): MessageKey | null {
 	if (c.assistantState === 'pending') return 'comments.assistant.pending';
 	if (c.assistantState !== 'brain') return null;
+	// Someone else answered after it (an agent or another person, B9): the note has done its job.
 	const at = list.findIndex((x) => x.id === c.id);
-	if (at >= 0 && list.slice(at + 1).some((x) => x.authorKind === 'agent')) return null;
+	const answered = (x: { authorID?: string; authorKind?: string }) => x.authorKind === 'agent' || x.authorID !== c.authorID;
+	if (at >= 0 && list.slice(at + 1).some(answered)) return null;
 	return 'comments.assistant.forwarded';
 }

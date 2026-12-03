@@ -26,8 +26,10 @@ Bisher beantwortet nur der Mac-Wächter (`chat_waechter.py` im Orchestrator) Nac
 - Gezählt werden `cache_creation_input_tokens` und `cache_read_input_tokens`.
 
 **Übergabe an das Brain.**
-- Was der Server nicht klären kann, bleibt **ohne Server-Antwort**. Das gilt für `art=brain`, API-Fehler, Ablehnung (`refusal`), abgebrochene Antworten, nicht lesbares JSON, Antworten, die am Ausgabefilter hängen bleiben, erreichte Limits und Karten aus nicht freigegebenen Projekten (die beiden letzten ohne API-Aufruf, `reason` = `limit_reached` bzw. `project_not_released`).
-- Mit eingerichtetem Schlüssel bekommt so jede Personen-Nachricht einen Zustand; die Person sieht am Beitrag „Weitergegeben. Die Antwort kommt später hier im Chat.“ (Abnahme f-b9ea9a80 B3). Ohne Schlüssel speichert der Server nichts.
+- Was der Server nicht klären kann, bleibt **ohne Server-Antwort**. Das gilt für `art=brain`, API-Fehler, Ablehnung (`refusal`), abgebrochene Antworten, nicht lesbares JSON, Antworten, die am Ausgabefilter hängen bleiben, und erreichte Limits (ohne API-Aufruf, `reason` = `limit_reached`).
+- In freigegebenen Projekten bekommt so jede Personen-Nachricht einen Zustand; die Person sieht am Beitrag „Weitergegeben. Die Antwort kommt später hier im Chat.“ (Abnahme f-b9ea9a80 B3).
+- Karten aus nicht freigegebenen Projekten fasst der Server gar nicht an: keine Zeile, kein Zustand, kein Hinweis (Abnahme f-b9ea9a80 B9). Ob dort jemand antwortet, weiß der Server nicht: Der Mac-Wächter bedient nur Portfolio-Projekte und nie gesperrte Kundenprojekte, in Teamprojekten reden oft nur Personen miteinander. Eine Zusage wäre dort falsch. Ohne Schlüssel speichert der Server ebenfalls nichts.
+- Freigeben heißt deshalb auch: Was der Server nicht beantwortet, übernimmt das Brain über den Mac-Wächter. Ein Projekt, das der Wächter nicht bedient (gesperrtes Kundenprojekt), sollte nicht freigegeben werden; ein eigenes Merkmal „Kundenprojekt“ hängt an C10D41E1.
 - So bleibt alles wie bisher: Der Mac-Wächter sieht die Person-Nachricht als unbeantwortet und weckt das Brain.
 - Der Server postet bewusst keine Eingangsbestätigung, weil der Wächter jede Agenten-Antwort außer „Chat-Wächter“ als Antwort wertet.
 - Das Ergebnis steht in `assistant_runs` (`outcome` = `pending`, `answered` oder `brain`, `reason`). Die Zeile `pending` legt der Server noch vor der Antwort auf `POST …/comments` an; die API-Anfrage läuft danach im Hintergrund.
@@ -58,7 +60,7 @@ Bisher beantwortet nur der Mac-Wächter (`chat_waechter.py` im Orchestrator) Nac
 **Schnittstelle.**
 - `GET /v1/admin/assistant`, nur für Administratoren, liefert den Monatsstand (`contracts/assistant.yaml`).
 - Die beiden Einstellungen bearbeitet der Kasten „Freigabe und Limit“ auf derselben Seite (Projektliste mit Häkchen, Limit-Feld), nicht das generierte Formular. Gespeichert wird wie dort über `PUT /v1/admin/settings/{key}` mit Version.
-- Die Kommentarliste (REST und MCP `list_comments`) trägt bei Nachrichten von Personen `assistantState` (`pending`, `answered` oder `brain`, `contracts/collaboration.yaml`). Die PWA zeigt bei `pending` „Antwort kommt gleich …“ und bei `brain` „Weitergegeben. Die Antwort kommt später hier im Chat.“, bis danach ein Agent im Chat schreibt.
+- Die Kommentarliste (REST und MCP `list_comments`) trägt bei Nachrichten von Personen `assistantState` (`pending`, `answered` oder `brain`, `contracts/collaboration.yaml`). Die PWA zeigt bei `pending` „Antwort kommt gleich …“ und bei `brain` „Weitergegeben. Die Antwort kommt später hier im Chat.“, bis danach ein Agent oder eine andere Person im Chat schreibt (B9).
 - Nutzertexte nennen keine Technik (Secret, Modell-IDs, „Brain“); Modelle erscheinen als „Claude Haiku 5.5“.
 - Scheitert ein Lauf nach dem Claim (API-Fehler, Fehler beim Posten), schließt der Server ihn mit `brain`/`error` ab. Er bleibt nicht auf `pending` hängen.
 
@@ -68,6 +70,7 @@ Bisher beantwortet nur der Mac-Wächter (`chat_waechter.py` im Orchestrator) Nac
   - Vorher möglich: Holte der Mac-Wächter eine Nachricht ab, bevor die Server-Antwort stand, postete er nach seinem Claude-Lauf ohne neue Prüfung. Die Person sah dann zwei Antworten untereinander („Todolino-Assistent“ und „Chat-Wächter“).
   - Jetzt: Der Server setzt `pending` vor der REST-Antwort, MCP `list_comments` liefert den Zustand. Der Wächter (Orchestrator, Branch `t3/chat-waechter-server-antwort`) überspringt `pending` bis zum nächsten Lauf, wertet `answered` als erledigt und prüft kurz vor dem Posten erneut. `brain` bearbeitet er wie bisher.
   - Rest: Zwischen dem Anlegen des Kommentars und dem Claim im selben Request liegt ein Zeitfenster von Millisekunden ohne Zustand.
+  - **Bedingung für den Betrieb mit Schlüssel (f-b9ea9a80 B12):** Der Wächter-Teil muss im Orchestrator gemergt sein (PR MagicalWig34653/orchestrator#1, Branch `t3/chat-waechter-server-antwort`). Bis dahin keinen Anthropic-Schlüssel einrichten, sonst sind doppelte Antworten möglich.
 - **Keine Wiederholung.** Eine Nachricht, die an einem API-Fehler gescheitert ist, wird nicht erneut versucht. Sie bleibt für das Brain.
 - **Kontext und Rechte.**
   - Kontext ist nur die eine Karte mit ihrem Thread. Projektübergreifendes Wissen hat der Server nicht.
@@ -75,5 +78,6 @@ Bisher beantwortet nur der Mac-Wächter (`chat_waechter.py` im Orchestrator) Nac
 - **MariaDB.** Neue Tabelle `assistant_runs` per Migration `CreateAssistantRuns`.
 - **Tests.**
   - `ChatAssistantTests` (24 Fälle) arbeitet mit einem Fake-Transport.
+  - Die Kontrastprüfung der Hinweise (80 % und Limit, hell und dunkel, mindestens 4,5:1) misst im E2E die gerenderten Farben.
   - Die E2E-Specs `assistant-chat` und `assistant-off` laufen gegen `scripts/anthropic-mock.py`.
   - In Tests und CI gibt es nie einen echten API-Aufruf.

@@ -47,9 +47,16 @@
   - B2 Bilder 390/1280 hell/dunkel: aus ohne Schlüssel, aus ohne Freigabe, Freigabe mit Namen, Verbrauch oben bei 390, Limit erreicht, Laden, Fehler, Karten-Chat mit Hinweis (nicht freigegeben, unklar, Limit).
   - Rot zuerst: `228fb052` (Swift, 13 Fehler in 7 Tests), `0b30f018` (Vitest, 3 Fehler); grün `fdea0a92`.
   - Prüfung nach Rebase auf origin/main: `swift test` 1358 (37 übersprungen, 0 Fehler); Vitest 77/1011; `svelte-check` 0; `assistant-chat` 7/7 (viermal grün; im allerersten Lauf einmal „database is locked“ in SQLite, danach nicht mehr); `assistant-off` 2/2 (neu: Laden und Fehler mit „Erneut laden“).
+- **Abnahme f-b9ea9a80 Runde 2 (Needs changes auf `0f32529e`, umgesetzt):**
+  - B9 Hinweis nur, wo wirklich jemand übernimmt: Ohne Freigabe fasst der Server Karten gar nicht an (keine Zeile, kein `assistantState`, kein Hinweis), weil dort oft niemand antwortet (gesperrte Kundenprojekte, Gespräche zwischen Personen). Der Hinweis „Weitergegeben …“ endet auch, wenn eine andere Person antwortet. Am Limit in freigegebenen Projekten bleibt er.
+  - B10 Kontrast: Hinweise „Monatslimit erreicht“ und 80 % mit Text in Vordergrundfarbe auf getöntem Grund. Gerendert gemessen vorher hell 3,97:1 bzw. 4,49:1, jetzt ≥ 4,5:1 hell und dunkel (E2E `expectReadable`).
+  - B13 Ganzseitige Bilder: Viewport so hoch wie die Seite, die feste Tab-Leiste liegt unter dem Inhalt.
+  - B12 Wächter-Teil: Branch auf Orchestrator-main rebased (60/60), PR MagicalWig34653/orchestrator#1; im ADR als Bedingung vor dem Betrieb mit Schlüssel.
+  - B11 Bilder an der Karte: braucht die Todolino-Anmeldung, die dieser Session fehlt; Bilder und „Hier prüfen“ liegen im Nachweis-Ordner des Orchestrators (`nachforderung-2/`), das Brain hängt sie an.
+  - Neues E2E „people talk in a project without release“ (Lina und Ben im Projekt „Team E2E“).
 - **Offen:**
-  - Merge des Wächter-Branches im Orchestrator (Brain).
-  - B6–B8 (Nits: aktiver Eintrag links bei 1280, „Choose File“ englisch und älter, Kontrast 80-%-Hinweis 4,51:1) nicht in dieser Runde.
+  - Merge von orchestrator#1 (Brain/Lino) vor dem Einrichten des Schlüssels.
+  - B6, B7, B14, B15 (Nits) nicht in dieser Runde.
   - Stufe 2 (Sofortbestätigung Sprache).
   - Schlüssel und Deploy bei Lino.
 ## Nachtrag 04.12.2026 (23): Telefon T1-5, OpenAI-Stimme vom Server (Karte `E0D21E27`, Erwartung f-af159cb8; Backend, kein Deploy)
