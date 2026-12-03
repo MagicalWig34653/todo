@@ -1,5 +1,11 @@
 # Status
 
+## Nachtrag 03.12.2026 (8): Telefon T1-4 Runner-Sprach-Worker (Karte `044F3620`, Erwartung f-034eb903; nur Doku hier, Code im Apple-Repo)
+
+- Umsetzung im Apple-Repo (`TodoRunner`, PR magicalwig34653/todo-apple#5 und #6 (CI-Fix: AVSpeech-Timeout-Wettlauf), gemergt; `voice-live.sh` 4/4 grün in Loopback-Sandbox inkl. echter WhisperKit-Transkription): Runner ruft `/v1/runner/voice/jobs/{id}/transcript` vor der Sprachausgabe, spricht die Serverantwort; optionale OpenAI-Stimme mit Monatsdeckel, Sperrbegriff `kubus` und lokalem Rückfall (Lino 03.12.); whisper.cpp-Rückfall; Doku Loopback/API-Key in `docs/RUNNER-SPRACHE.md` (Apple).
+- Hier: ADR 0030 Nachtrag Schritt 4 (beantwortet offene Frage 5, hält die TTS-Lockerung fest), `PLAN-TELEFON-T1.md` Schritt 4 umgesetzt. Keine Server- oder Vertragsänderung (`contracts/voice.yaml` 1.3.0 unverändert).
+- Nächstes: T2 (Echtzeit-Gespräch) und T3 (CallKit + VoIP-Push) als eigene Karten; Schritt 6 (App) offen.
+
 ## Nachtrag 03.12.2026 (7): Brain verwaltet Verbindungen, Neuanmeldung mit einem Tipp (Karte `5DE65616`; Backend + PWA + Verträge, kein Deploy, kein TestFlight)
 
 - Anlass (Lino 3.12.): Einrichtungs- und Anmeldeskripte legten doppelte Verbindungen an („Wächter (Mac)“ zweimal), für eine fehlende Freigabe (Newsletter) musste Lino sich neu im Browser anmelden.
