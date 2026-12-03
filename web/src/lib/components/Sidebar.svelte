@@ -301,7 +301,7 @@ export type View =
 		<ul class="flex flex-col gap-0.5" aria-label={t('nav.views')}>
 			{@render navRow('forYou', Sparkles, t('nav.forYou'), workspace.attentionCount, '', false, true)}
 			{@render navRow('search', Search, t('nav.search'))}
-			{@render navRow('overview', Gauge, t('nav.overview'), workspace.attentionCount, '', false, true)}
+			{@render navRow('overview', Gauge, t('nav.overview'))}
 			{@render navRow('now', Radio, t('nav.now'))}
 			{@render navRow('seats', Armchair, t('nav.seats'))}
 			{@render navRow('costs', ChartColumn, t('nav.costs'))}

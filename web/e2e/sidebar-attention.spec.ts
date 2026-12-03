@@ -66,7 +66,16 @@ test('open questions and reviews mark the project and "Für dich", blocking ones
 	await expect(mark).toContainText('3');
 	// Not only colour: an icon and the words for screen readers belong to the project's accessible name.
 	await expect(mark.locator('[data-icon=blocking]')).toHaveCount(1);
-	await expect(row).toHaveAccessibleName(/Fragen und Reviews für dich: 3, davon blockierend: 1/);
+	// The count includes the quiet ones; the words say so (Brain review: a red 3 must not read as "3 blocking").
+	await expect(row).toHaveAccessibleName(/Fragen und Reviews für dich: 3 offen, davon 1 blockierend/);
+	await expect(mark).toHaveAttribute('title', 'Fragen und Reviews für dich: 3 offen, davon 1 blockierend');
+	// Room between the mark and the grey open-task count next to it.
+	const gap = await row.evaluate((b) => {
+		const m = b.querySelector('[data-testid=project-attention]')!.getBoundingClientRect();
+		const c = b.parentElement!.querySelector('[data-testid=project-count]')!.getBoundingClientRect();
+		return c.left - m.right;
+	});
+	expect(gap).toBeGreaterThanOrEqual(6);
 	await expect(sidebar(anna).getByTestId('nav-mark-forYou')).toHaveAttribute('data-blocking', 'true');
 	const quiet = projectRow(anna, 'Website').getByTestId('project-attention');
 	await expect(quiet).toHaveAttribute('data-blocking', 'false');
@@ -74,7 +83,9 @@ test('open questions and reviews mark the project and "Für dich", blocking ones
 	await expect(quiet.locator('[data-icon=open]')).toHaveCount(1);
 	// Gartenhaus 3 + Website 1; the foreign project's blocking question is not counted (4, not 5).
 	await expect(sidebar(anna).getByTestId('nav-count-forYou')).toHaveText('4');
-	await expect(sidebar(anna).getByTestId('nav-count-overview')).toHaveText('4');
+	// One mark for questions and reviews: "Für dich". "Überblick" shows no second copy of the same number.
+	await expect(sidebar(anna).getByTestId('nav-count-overview')).toHaveCount(0);
+	await expect(sidebar(anna).getByTestId('nav-mark-overview')).toHaveCount(0);
 	await expect(projectRow(anna, 'Ruhig').getByTestId('project-attention')).toHaveCount(0);
 	await expect(sidebar(anna).getByText('Bens Werkstatt')).toHaveCount(0);
 	// Ben's own project shows his blocking question to him.
@@ -122,7 +133,7 @@ test('answering the blocking question turns the mark quiet at once, deciding the
 	await expect(mark).toContainText('2');
 	await expect(mark.locator('[data-icon=blocking]')).toHaveCount(0);
 	await expect(mark.locator('[data-icon=open]')).toHaveCount(1);
-	await expect(projectRow(anna, 'Gartenhaus')).toHaveAccessibleName(/Fragen und Reviews für dich: 2$/);
+	await expect(projectRow(anna, 'Gartenhaus')).toHaveAccessibleName(/Fragen und Reviews für dich: 2 offen$/);
 	await expect(sidebar(anna).getByTestId('nav-mark-forYou')).toHaveAttribute('data-blocking', 'false');
 	const dir = process.env.E2E_SHOT_DIR;
 	if (dir) await sidebar(anna).screenshot({ path: `${dir}/1280-light-seitenleiste-nach-antwort.png` });
