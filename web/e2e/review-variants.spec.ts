@@ -337,8 +337,8 @@ test('card detail: the choice shows bar, chosen variant and history (chat line a
 	await expect(chat.getByText('Variante B gewählt: Radarkarte', { exact: true })).toHaveCount(2);
 	await expect(chat.getByText('Freigabe zurückgenommen.', { exact: true })).toHaveCount(1);
 	await shot('03-nach-wahl-leiste');
-	// Activity tab: the accepting decision names the variant.
-	await dialog().getByRole('tab', { name: /Aktivität/ }).click();
+	// Verlauf tab (activity): the accepting decision names the variant.
+	await dialog().getByRole('tab', { name: 'Verlauf', exact: true }).click();
 	// Two accepting entries exist (the first one was taken back); only the newest names the current choice.
 	await expect(dialog().getByTestId('activity').filter({ hasText: 'Review angenommen' })).toHaveCount(2);
 	await expect(dialog().getByTestId('activity-choice')).toHaveCount(1);

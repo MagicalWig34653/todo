@@ -22,6 +22,7 @@
 - Linos Antworten (3.12., am Board gelesen, `list_open_questions` mit taskID): **alle 13 Rückfragen wie empfohlen** (P2, G1, G2, O1, O2, D1, S1, S2, M1, M2, K1, A1 und die Sammelfrage zu alten Anhängen). Mit P1 bis P3 sind damit alle vierzehn Entscheidungen gefallen. M1 gilt mit beiden Bedingungen (Wortlaut im Chat der Frage `0331CE00`). Das Review `41EB6EFE` zur Kurzfassung hat Lino um 15:00 angenommen.
 - Entscheidungen in die lange Fassung übernommen (3.12., Commit `636ff45`): Tabelle in `teile/00-kurzfassung.html` mit Spalte „Entschieden“, Blöcke in `teile/30-plaetze.html` (P2), `teile/40-bestandsaufnahme.html` (G2) und `teile/60-faelle.html` (neun Blöcke) tragen „Entschieden 3.12. (wie empfohlen)“, Kapitel 7 sagt, dass keine Karte mehr auf eine Entscheidung wartet. Geprüft: `zaehle.py` unverändert (189 Fundstellen, 69 Zeilen), PDF 88 Seiten, Markierung auf S. 1–2, 42, 66–69. An der Karte: `berechtigungskonzept-636ff45.pdf` (Anhang `C1BBD04A`). **Offen bei Lino:** zwei Löschungen bestätigen, altes PDF `3419f28` (Anfrage `89C2CB1A`) und erste Kurzfassung `87BBED55` (Anfrage `4147BDB2`). Die Kurzfassung `kapitel-lino.pdf` ist bewusst unverändert: Sie ist die angenommene Fassung und zeigt die Fragen so, wie Lino sie beantwortet hat. **Nächster Schritt:** nichts am Konzept; Umsetzungskarten nach Kapitel 7 legt das Brain mit eigenem Auftrag an.
 - Nächster Schritt: `EF38C247` bauen (P1–P3 am 3.12. entschieden; den Bauauftrag vergibt das Brain) (Folge-ADR 0049, `contracts/seats.yaml` additiv, Testliste in Abschnitt 3.7). Alle Entscheidungen sind gefallen; die Reihenfolge der weiteren Karten steht in Kapitel 7 (Karte 2 „Klartext statt Forbidden“, Karte 3 „Sonderregeln öffnen, Papierkorb“ mit G1 und G2).
+- Umsetzungskarten nach Kapitel 7 (3.12., f-d46211c8): Alle dreizehn Positionen haben eine Karte am Board, IDs und Soll-Abhängigkeiten stehen in `design/berechtigungskonzept/umsetzungskarten.md` (auf main). Abnahme R1 am 3.12. abends: „Needs changes“. **Offen am Board** (Abschnitt „Offene Board-Korrekturen“ der Datei, wortgenau, vom Brain einzutragen, weil die nachziehende Sitzung keine Todolino-Anmeldung hatte): Abhängigkeit `A3402FAD` → `3D955968` entfernen und Karte 10 (Server-KI: Schalter je Projekt, Kubus aus nach K1, Freigabe „nutzen“, Protokoll) als eigene Karte anlegen; Kommentare mit A1 an `F96206D5` und `5364575A`, `5364575A` von ShowerNow nach Todolino verschieben; `5DE65616` zu Karte 4 (`BBD9F607`); `5FB995A1`, `837D3736`, `030F01C6` mit `03BA5012` verknüpfen; `list_dependencies` und `search_tasks` über alle Projekte als Beleg. **Nächster Schritt:** Korrekturen eintragen, neue ID von Karte 10 in die Übersicht der Datei schreiben, dann Abnahme R2.
 
 ## Checkpoint 03.12.2026 (9): Konzept „Chat sichtbarer machen“ (`8085EBED`)
 
@@ -31,6 +32,10 @@
 **Runde 2 (Commit `3c102dc2`):** Befunde der Abnahme eingearbeitet (Tabelle „Befunde der Abnahme“ in
 `design/ux-konzept/chat/kartentexte.md`). Stand: 84 Bilder, PDF 10 Seiten, Tests 6 von 6 grün. Nichts gebaut. Wartet auf: Brain
 stellt die acht Fragen und das Review an Karte `8085EBED`, Lino antwortet. Danach Schritt 10a laut `design/ux-konzept/konzept.md` §7.
+
+**Fassung 3:** Linos Entscheidungen (`EA8FE21C`) eingearbeitet: nur Runner, keine Begrenzung, kommentieren und Aufträge ans Brain,
+Rolle „Bearbeiten“. Dateien enden auf `-r3`. Fünf offene Fragen in `design/ux-konzept/chat/kartentexte.md`. Wartet auf: Brain
+stellt Fragen und Review an Karte `8085EBED`, Lino antwortet. Danach Schritt 10a laut `design/ux-konzept/konzept.md` §7.
 
 ## Checkpoint 03.12.2026 (7): Brain verwaltet Verbindungen (`5DE65616`)
 

@@ -26,7 +26,7 @@ figure img{display:block;width:100%;border:1px solid #cfd4db;border-radius:1.5mm
 figcaption{font-size:8.5pt;color:#545b66;margin-top:1mm}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:5mm;align-items:start}
 .three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5mm;align-items:start;max-width:150mm}
-.four{display:grid;grid-template-columns:repeat(4,1fr);gap:4mm;align-items:start}
+.four{display:grid;grid-template-columns:repeat(4,1fr);gap:4mm;align-items:start;max-width:168mm}
 figure.w img{width:84%}
 .side{display:grid;grid-template-columns:46mm 1fr;gap:6mm;align-items:start}
 .rec{font-weight:700;color:#174ea8}
@@ -36,54 +36,56 @@ figure.w img{width:84%}
 
 <section>
 <h1>Chat sichtbarer machen</h1>
-<p class="mut">Todolino · UX-Konzept Schritt 10 · Karte 8085EBED · Kurzfassung für Lino, Stand 3.12.2026 · reines Konzept, nichts gebaut.<br>Lange Fassung für Agenten: <code>design/ux-konzept/konzept.md</code> §10. Alle Bilder sind Entwürfe (Mockups).</p>
+<p class="mut">Todolino · UX-Konzept Schritt 10 · Karte 8085EBED · Kurzfassung für Lino, Fassung 3 (r3), Stand 3.12.2026 · reines Konzept, nichts gebaut.<br>Lange Fassung für Agenten: <code>design/ux-konzept/konzept.md</code> §10. Alle Bilder sind Entwürfe (Mockups).</p>
 <p class="lead">Du willst, dass der Chat in Todolino deutlich präsenter wird. Heute steckt er in der einzelnen Karte, die Projekt-Kommentare liegen hinter einem Symbol, und niemand sieht, wo es etwas Neues gibt. Geprüft wurden deine zwei Ideen: ein persönlicher Assistent in der Seitenleiste und ein Reiter „Chat“ je Projekt.</p>
 <div class="box">
 <h3 style="margin-top:0">Empfehlung</h3>
 <ol>
 <li><b>Beides bauen, aber auf einem gemeinsamen Chat-Kern.</b> Reiter „Chat“ im Projekt für das Team, „Assistent“ in der Seitenleiste für jede Person allein.</li>
-<li><b>Zuerst der Reiter.</b> Er kostet nichts im Betrieb, braucht keinen Mac und hilft Vaty sofort. Der Assistent folgt in drei Stufen.</li>
-<li><b>Der Assistent ändert nichts ohne Bestätigung</b> und startet keine Agenten. Er ist nicht das Brain.</li>
-<li><b>Kosten gedeckelt je Konto.</b> Für andere Nutzer ist der Assistent aus, bis du ihn mit einem Monatskontingent einschaltest.</li>
+<li><b>Zuerst der Reiter.</b> Er braucht keinen Runner und hilft Vaty sofort. Der Assistent folgt in zwei Stufen.</li>
 </ol>
 </div>
-<h3>Was du entscheiden musst</h3>
-<p>Die Fragen stellt das Brain einzeln an die Karte in Todolino, die Empfehlung steht jeweils zuerst. Hier nur die Übersicht:</p>
+<h3>Schon entschieden (dein Kommentar an der Karte, 3.12., 20:54)</h3>
+<table>
+<tr><th style="width:30mm">Thema</th><th>Deine Entscheidung</th><th style="width:14mm">Seite</th></tr>
+<tr><td>Laufzeit</td><td>Nur über den Runner. Ist er aus: Hinweis „Runner nicht erreichbar“, kein Ausweichen auf die API.</td><td>6</td></tr>
+<tr><td>Begrenzung</td><td>Vorerst keine. Vaty nutzt den Assistenten voll; die Chats laufen über Ultra und die Pro-Konten.</td><td>7</td></tr>
+<tr><td>Befugnisse</td><td>Der Chat darf Karten kommentieren und Aufträge ans Brain geben; erweiterbar gehalten.</td><td>5</td></tr>
+<tr><td>Wer chatten darf</td><td>Jede Person mit der Rolle „Bearbeiten“.</td><td>7</td></tr>
+</table>
+<h3>Was du noch entscheiden musst</h3>
+<p>Die Fragen stellt das Brain einzeln an die Karte in Todolino, die Empfehlung steht jeweils zuerst.</p>
 <table>
 <tr><th style="width:8mm">#</th><th>Frage</th><th>Empfehlung</th><th style="width:14mm">Seite</th></tr>
 <tr><td>1</td><td>Welche Variante?</td><td>Beides auf einem Kern, Reiter zuerst</td><td>2</td></tr>
-<tr><td>2</td><td>Worüber läuft der Assistent?</td><td>Eigener Mac; ist er aus, fragt der Assistent: warten oder online</td><td>6</td></tr>
-<tr><td>3</td><td>Kontingent für andere Nutzer?</td><td>Aus, bis du je Konto freischaltest (Start: 5 € im Monat)</td><td>7</td></tr>
-<tr><td>4</td><td>Was darf der Assistent auslösen?</td><td>Lesen, dazu Vorschläge mit Bestätigung; Aufträge nur als Entwurf</td><td>5</td></tr>
-<tr><td>5</td><td>Ersetzt der Reiter den geplanten Kopfknopf „Chat“?</td><td>Ja, ein Ort statt zwei</td><td>3</td></tr>
-<tr><td>6</td><td>Online-Dienst bei Kundenprojekten?</td><td>Je Projekt abschaltbar, für Team- und Kundenprojekte zunächst aus</td><td>7</td></tr>
-<tr><td>7</td><td>Welche Mitteilungen?</td><td>Nur Erwähnungen und Antworten</td><td>8</td></tr>
-<tr><td>8</td><td>Assistent im Projekt-Chat ansprechbar?</td><td>Später, nicht in der ersten Fassung</td><td>8</td></tr>
+<tr><td>2</td><td>Ersetzt der Reiter den geplanten Kopfknopf „Chat“?</td><td>Ja, ein Ort statt zwei</td><td>3</td></tr>
+<tr><td>3</td><td>Aufträge ans Brain von anderen als dir: gleich starten oder erst nach deiner Freigabe?</td><td>Erst nach deiner Freigabe</td><td>5</td></tr>
+<tr><td>4</td><td>Darf der Assistent Kundenprojekte lesen?</td><td>Je Projekt abschaltbar, für Kundenprojekte zunächst aus</td><td>7</td></tr>
+<tr><td>5</td><td>Welche Mitteilungen?</td><td>Nur Erwähnungen und Antworten</td><td>8</td></tr>
 </table>
-<p class="mut">Aufwand gesamt: 13–17 Agententage in vier einzeln auslieferbaren Schritten (Seite 8). Neu in dieser Fassung: Seite 4 (Neues sehen, ohne das Projekt zu öffnen) und Seite 10 (Apple-App).</p>
+<p class="mut">Aufwand: 10–13 Agententage in drei einzeln auslieferbaren Schritten (Seite 8). Diese Fassung ersetzt die Fassungen mit 9 und 10 Seiten; alle gültigen Dateien enden auf „-r3“.</p>
 </section>
 
 <section>
 <h2>Vier Varianten</h2>
-<figure><img src="png/varianten-desktop-hell.png" alt="Vier Varianten im Vergleich"><figcaption>Blau = wo der Chat sitzt. C ist die Empfehlung.</figcaption></figure>
+<figure><img src="png/varianten-desktop-hell-r3.png" alt="Vier Varianten im Vergleich"><figcaption>Blau = wo der Chat sitzt. C ist die Empfehlung.</figcaption></figure>
 <table>
 <tr><th></th><th>A nur Assistent</th><th>B nur Reiter</th><th class="rec">C beides, ein Kern</th><th>D sechster Bereich</th></tr>
 <tr><td>Team sieht alles an einem Ort</td><td>nein</td><td>ja</td><td>ja</td><td>ja, ohne Projektbezug</td></tr>
 <tr><td>Hilfe über Projekte hinweg</td><td>ja</td><td>nein</td><td>ja</td><td>nein</td></tr>
-<tr><td>Nutzen ohne Kontingent (Vaty)</td><td>keiner</td><td>voll</td><td>Reiter voll</td><td>voll</td></tr>
-<tr><td>Laufende Kosten</td><td>je Frage</td><td>keine</td><td>nur Assistent</td><td>keine</td></tr>
+<tr><td>Nutzen, wenn der Runner aus ist</td><td>keiner</td><td>voll</td><td>Reiter voll</td><td>voll</td></tr>
 <tr><td>Basis für Sprache (Telefon T2)</td><td>ja</td><td>nein</td><td>ja</td><td>nein</td></tr>
-<tr><td>Aufwand in Agententagen</td><td>9–12</td><td>4–5</td><td>13–17 in vier Schritten</td><td>6–8</td></tr>
+<tr><td>Aufwand in Agententagen</td><td>6–8</td><td>4–5</td><td>10–13 in drei Schritten</td><td>6–8</td></tr>
 </table>
-<p><b>Warum C:</b> A lässt das Team allein und macht den Chat von Kosten abhängig. B macht den Chat sichtbar, bringt aber keinen Assistenten. D wäre ein sechster Hauptbereich neben „Für dich“ und verliert den Bezug zum Projekt. C liefert B als ersten Schritt und setzt A darauf, ohne etwas doppelt zu bauen.</p>
+<p><b>Warum C:</b> A lässt das Team allein und steht still, sobald der Runner aus ist. B macht den Chat sichtbar, bringt aber keinen Assistenten. D wäre ein sechster Hauptbereich neben „Für dich“ und verliert den Bezug zum Projekt. C liefert B als ersten Schritt und setzt A darauf, ohne etwas doppelt zu bauen.</p>
 <p><b>Ein Kern heißt:</b> dieselben Gespräche, dasselbe Eingabefeld, dieselben Verweise auf Karten (#) in Web und Apple-App, und später dieselbe Grundlage für das Telefonieren mit dem Assistenten.</p>
 </section>
 
 <section>
 <h2>Reiter „Chat“ im Projekt</h2>
-<figure class="w"><img src="png/projekt-chat-desktop-hell.png" alt="Reiter Chat am Computer"><figcaption>Computer: links alle Gespräche des Projekts, rechts das gewählte Gespräch.</figcaption></figure>
+<figure class="w"><img src="png/projekt-chat-desktop-hell-r3.png" alt="Reiter Chat am Computer"><figcaption>Computer: links alle Gespräche des Projekts, rechts das gewählte Gespräch.</figcaption></figure>
 <div class="side">
-<figure><img src="png/projekt-chat-handy-hell.png" alt="Reiter Chat am Handy"><figcaption>Handy: erst die Liste, Tippen öffnet das Gespräch.</figcaption></figure>
+<figure><img src="png/projekt-chat-handy-hell-r3.png" alt="Reiter Chat am Handy"><figcaption>Handy: erst die Liste, Tippen öffnet das Gespräch.</figcaption></figure>
 <div>
 <ul>
 <li><b>Ort:</b> Aufgaben · Überblick · <b>Chat</b> · Deploy, mit Zähler „2 neu“. Der Reiter ist immer da.</li>
@@ -91,7 +93,8 @@ figure.w img{width:84%}
 <li><b>Darunter die Gespräche an Karten</b>, neueste zuerst, mit letzter Nachricht und „n neu“. So sieht Vaty alles an einem Ort.</li>
 <li><b># verknüpft eine Karte</b> (Anzeige mit Titel, Tipp öffnet sie), <b>@ nennt eine Person</b>.</li>
 <li>Wichtige Ereignisse (Review angefragt, Frage gestellt) stehen als graue Zeile im Projekt-Chat.</li>
-<li>Der Reiter ersetzt den Kommentar-Dialog und den im UX-Konzept geplanten Kopfknopf „Chat“ (Frage 5).</li>
+<li>Der Reiter ersetzt den Kommentar-Dialog und den im UX-Konzept geplanten Kopfknopf „Chat“ (Frage 2).</li>
+<li>Schreiben darf, wer die Rolle „Bearbeiten“ hat; alle anderen lesen mit und sehen dieselben Zahlen.</li>
 <li>Fragen und Reviews werden weiter an der Karte entschieden; der Reiter zeigt sie und führt hin (Seite 4).</li>
 <li>Am Handy trägt unten „Projekte“ die Zahl der neuen Nachrichten.</li>
 </ul>
@@ -101,26 +104,26 @@ figure.w img{width:84%}
 
 <section>
 <h2>Bei einer Karte nachhaken, Neues sehen</h2>
-<figure style="width:74%"><img src="png/projekt-chat-karte-desktop-hell.png" alt="Kartengespräch im Reiter Chat"><figcaption>Die Antwort landet im Chat der Karte und erreicht den Agenten wie heute; darunter steht, dass sie gesendet ist. Eine <b>Rückfrage des Agenten</b> ist ein eigener Kasten und wird über „An der Karte beantworten“ entschieden, nicht im Chat.</figcaption></figure>
+<figure style="width:74%"><img src="png/projekt-chat-karte-desktop-hell-r3.png" alt="Kartengespräch im Reiter Chat"><figcaption>Die Antwort landet im Chat der Karte und erreicht den Agenten wie heute; darunter steht, dass sie gesendet ist. Eine <b>Rückfrage des Agenten</b> ist ein eigener Kasten und wird über „An der Karte beantworten“ entschieden, nicht im Chat.</figcaption></figure>
 <h3>Neues sehen, ohne das Projekt zu öffnen</h3>
 <div class="side" style="grid-template-columns:1fr 44mm">
 <div>
-<figure><img src="png/neues-fuer-dich-desktop-hell.png" alt="Für dich mit neuen Nachrichten"><figcaption>Computer: „2 neu“ am Projekt in der Seitenleiste; „Für dich“ zeigt Nachrichten an dich.</figcaption></figure>
+<figure><img src="png/neues-fuer-dich-desktop-hell-r3.png" alt="Für dich mit neuen Nachrichten"><figcaption>Computer: „2 neu“ am Projekt in der Seitenleiste; „Für dich“ zeigt Nachrichten an dich.</figcaption></figure>
 <ul>
 <li><b>„n neu“ am Projekt</b>: in der Seitenleiste, am Handy in der Projektliste und unten an „Projekte“. Gilt für alle mit Zugriff, auch nur lesend.</li>
 <li><b>„Für dich“</b> bekommt „Neue Nachrichten an dich“: Gespräche, in denen du genannt wurdest oder beteiligt bist. Sie zählen dort mit.</li>
 <li>Geöffnet heißt gelesen, dann sinken alle Zahlen zugleich. Das ändert die bisherige Regel „nur ‚Für dich‘ hat eine Zahl“.</li>
 </ul>
 </div>
-<figure><img src="png/neues-projekte-handy-hell.png" alt="Reiter Projekte am Handy"><figcaption>Handy, Reiter „Projekte“: „n neu“ je Projekt.</figcaption></figure>
+<figure><img src="png/neues-projekte-handy-hell-r3.png" alt="Reiter Projekte am Handy"><figcaption>Handy, Reiter „Projekte“: „n neu“ je Projekt.</figcaption></figure>
 </div>
 </section>
 
 <section>
 <h2>Assistent in der Seitenleiste</h2>
-<figure class="w"><img src="png/assistent-desktop-hell.png" alt="Assistent am Computer"><figcaption>Computer: Knopf „Assistent“ unter „+ Aufgabe“ (offen: „Assistent · geöffnet“), das Gespräch bleibt rechts stehen, während du weiterarbeitest. Als Ort bleibt links nur das Projekt markiert.</figcaption></figure>
+<figure style="width:70%"><img src="png/assistent-desktop-hell-r3.png" alt="Assistent am Computer"><figcaption>Computer: Knopf „Assistent“ unter „+ Aufgabe“ (offen: „Assistent · geöffnet“), das Gespräch bleibt rechts stehen, während du weiterarbeitest. Als Ort bleibt links nur das Projekt markiert.</figcaption></figure>
 <div class="side">
-<figure><img src="png/assistent-erfolg-handy-hell.png" alt="Erfolg am Handy"><figcaption>Handy, nach „Karte anlegen“: Bestätigung mit „Karte öffnen“ und „Rückgängig“.</figcaption></figure>
+<figure><img src="png/assistent-erfolg-handy-hell-r3.png" alt="Erfolg am Handy"><figcaption>Handy, nach „An das Brain senden“: Bestätigung mit „Karte öffnen“ und „Zurückziehen“.</figcaption></figure>
 <div>
 <ul>
 <li><b>Persönlich:</b> Jedes Konto hat eigene Gespräche. Niemand sonst sieht sie, auch die Verwaltung nicht.</li>
@@ -129,71 +132,63 @@ figure.w img{width:84%}
 <li><b>Frühere Gespräche</b> erreichst du über „Gespräche“ oben in der Spalte, „+ Neu“ beginnt ein leeres (Bild Seite 9).</li>
 <li><b>Handy:</b> Knopf „Assistent“ oben rechts, öffnet bildschirmfüllend.</li>
 </ul>
-<h3>Was er auslösen darf (Frage 4)</h3>
+<h3>Was er darf (entschieden)</h3>
 <table>
-<tr><th>Stufe</th><th>Regel</th></tr>
-<tr><td>Lesen, suchen, zusammenfassen</td><td>immer</td></tr>
-<tr><td>Karte anlegen, Kommentar, Rückfrage, Fälligkeit, Spalte</td><td>als Vorschlag, ein Tipp bestätigt, danach „Rückgängig“</td></tr>
-<tr><td>Auftrag an einen Agenten</td><td>nur als Entwurf an der Karte; freigegeben wird dort wie heute</td></tr>
+<tr><th>Befugnis</th><th>Regel</th></tr>
+<tr><td>Lesen, suchen, zusammenfassen</td><td>immer, im Rahmen deiner Rechte</td></tr>
+<tr><td>Karten kommentieren</td><td>in deinem Namen; er zeigt den Text, ein Tipp sendet</td></tr>
+<tr><td>Aufträge ans Brain geben</td><td>für jede Person mit Assistent; er zeigt den Auftrag, ein Tipp sendet (Bild oben)</td></tr>
+<tr><td>Später erweiterbar</td><td>z. B. Karte anlegen, Fälligkeit ändern; noch nicht enthalten</td></tr>
 <tr><td>Review entscheiden, Rechte ändern, löschen, Deploy</td><td>nie; er zeigt nur den Weg</td></tr>
 </table>
-<p class="mut">Abgrenzung: Das Brain läuft dauernd, über Projekte hinweg und mit deiner Vollmacht. Der Assistent beantwortet eine Frage in Sekunden, ohne Vollmacht. Für dich gibt es zusätzlich „An das Brain weitergeben“.</p>
+<p class="mut">Abgrenzung: Das Brain läuft dauernd, über Projekte hinweg und mit deiner Vollmacht. Der Assistent beantwortet eine Frage in Sekunden und reicht Aufträge an das Brain weiter. Offen (Frage 3): ob Aufträge von anderen Personen erst deine Freigabe brauchen.</p>
 </div>
 </div>
 </section>
 
 <section>
-<h2>Worüber der Assistent läuft</h2>
-<table>
-<tr><th></th><th>Eigener Mac (Claude im Abo)</th><th>Online-Dienst (Claude-API, Karte A3402FAD)</th></tr>
-<tr><td>Kosten je Frage</td><td>keine zusätzlichen</td><td>etwa 3 Cent (Schätzung)</td></tr>
-<tr><td>Verfügbar</td><td>nur wenn der Mac läuft</td><td>immer</td></tr>
-<tr><td>Für wen</td><td>wer seinen Mac gekoppelt hat (heute du)</td><td>alle freigeschalteten Konten</td></tr>
-<tr><td>Daten</td><td>wie heute bei Claude Code</td><td>Kartentexte gehen an Anthropic; Hinweis und Einwilligung nötig</td></tr>
-</table>
-<p><b>Empfehlung (Frage 2):</b> eigener Mac, falls gekoppelt und erreichbar. Ist er aus, fragt der Assistent, ob er warten oder über den Online-Dienst antworten soll (falls Kontingent da ist). Niemand benutzt ein fremdes Abo: Vaty fragt nie über deinen Mac. Gebaut wird zuerst der Online-Dienst, weil er für alle gilt.</p>
+<h2>Laufzeit: nur über den Runner</h2>
+<p><b>Entschieden:</b> Der Assistent läuft über den Runner mit den vorhandenen Claude-Abos (Ultra und die Pro-Konten). Ein Ausweichen auf die bezahlte API gibt es nicht. Ist der Runner aus, zeigt die App den Hinweis „Runner nicht erreichbar“.</p>
+<figure style="width:72%"><img src="png/assistent-runner-aus-desktop-hell-r3.png" alt="Runner nicht erreichbar"><figcaption>Runner nicht erreichbar (Vaty, Computer): Die Frage ist gespeichert; der Projekt-Chat geht weiter.</figcaption></figure>
 <div class="side">
-<figure><img src="png/assistent-mac-aus-handy-hell.png" alt="Mac nicht erreichbar"><figcaption>Mac aus: erst die Wahl, dann die Antwort. Bis dahin ist nichts berechnet.</figcaption></figure>
+<figure><img src="png/assistent-runner-aus-handy-dunkel-r3.png" alt="Runner nicht erreichbar, Handy"><figcaption>Derselbe Hinweis am Handy, dunkel.</figcaption></figure>
 <div>
-<h3 style="margin-top:0">Wenn der Mac aus ist</h3>
+<h3 style="margin-top:0">Wenn der Runner aus ist</h3>
 <ul>
-<li>Die Frage ist gespeichert und noch nicht beantwortet. Der Assistent fragt: „Warten, bis der Mac da ist“ (kostet nichts, Antwort kommt mit einer Mitteilung) oder „Jetzt online beantworten“ (zählt aufs Kontingent).</li>
-<li>Als Einstellung festlegbar: jedes Mal fragen (Voreinstellung), immer warten, immer online.</li>
-<li>Eine online erstellte Antwort ist als solche gekennzeichnet. Ohne Kontingent gibt es nur das Warten.</li>
+<li>Hinweis „Runner nicht erreichbar.“ Kein anderer Dienst springt ein, es entstehen keine Kosten.</li>
+<li><b>Vorschlag:</b> Die Frage bleibt gespeichert und wird beantwortet, sobald der Runner wieder da ist; dann kommt eine Mitteilung. „Frage zurückziehen“ nimmt sie heraus.</li>
+<li>Der Reiter „Chat“ braucht den Runner nicht und läuft weiter.</li>
 </ul>
-<h3>Kostenschätzung (Annahme, wird im ersten Schritt nachgemessen)</h3>
+<h3>Annahmen, die du korrigieren kannst</h3>
 <ul>
-<li>Preise Stand 3.11.2026 je Million Wortteile (so rechnet der Dienst ab): Sonnet 5.5 Eingabe 2 $, Ausgabe 10 $, wiederverwendeter Vorspann 0,10 $.</li>
-<li>Eine Frage mit zwei Nachschlage-Schritten: rund 0,03 $.</li>
-<li>10 Fragen am Tag: etwa 6–7 $ im Monat je Person.</li>
-<li>Haiku 5.5 wäre rund 20-mal billiger; das Modell ist eine Einstellung.</li>
+<li>Ein Runner bedient alle Konten, auch Vaty, mit den hinterlegten Abos.</li>
+<li>Welches Abo eine Frage nimmt (etwa Ultra zuerst, Pro als Ausweich), ist eine Einstellung des Runners und für Nutzer nicht sichtbar.</li>
 </ul>
 </div>
 </div>
 </section>
 
 <section>
-<h2>Kontingent, Rechte, Datenschutz</h2>
+<h2>Begrenzung, Rechte, Datenschutz</h2>
 <div class="side">
-<figure><img src="png/assistent-kontingent-handy-hell.png" alt="Kontingent aufgebraucht"><figcaption>Kontingent leer: Datum der Erneuerung, Anfrage, Weg zum Projekt-Chat.</figcaption></figure>
+<figure><img src="png/assistent-abo-limit-handy-hell-r3.png" alt="Abo ausgelastet"><figcaption>Einzige Grenze: das Abo selbst. Die Meldung sagt, wann es weitergeht; die Frage wartet.</figcaption></figure>
 <div>
-<h3 style="margin-top:0">Kontingent je Nutzer (Frage 3)</h3>
+<h3 style="margin-top:0">Begrenzung (entschieden): vorerst keine</h3>
 <ul>
-<li><b>Standard aus.</b> Du schaltest je Konto frei: aus oder ein Monatsbetrag. Vorschlag zum Start: 5 € je Konto (etwa 150 Fragen), für dich 20 €.</li>
-<li>Unter dem Eingabefeld steht immer, worüber es läuft und wie viel frei ist.</li>
-<li>Aufgebraucht: Meldung mit Datum, „Mehr Kontingent anfragen“ geht an dich. Der Reiter „Chat“ läuft unabhängig weiter.</li>
-<li>Es zahlt immer das Konto, das fragt. Zusätzlich eine harte Obergrenze für die ganze Instanz.</li>
+<li>Todolino zählt und sperrt nichts. Kein Monatsbetrag, keine Freischaltung je Konto. Vaty nutzt den Assistenten voll.</li>
+<li>Unter dem Eingabefeld steht nur: „Läuft über den Runner · ohne Begrenzung“.</li>
+<li>Sind alle Abos gerade ausgelastet, sagt die App das ehrlich (Bild links). Das ist eine Grenze des Abos, keine von Todolino.</li>
 </ul>
-<h3>Rechte (Bezug Berechtigungskonzept C10D41E1)</h3>
+<h3>Rechte (entschieden, Bezug Berechtigungskonzept C10D41E1)</h3>
 <ul>
-<li>Der Assistent handelt im Namen der Person und kann nie mehr als sie. Keine zweite Rechteprüfung.</li>
-<li>Reiter: Rolle Lesen liest mit, ab Kommentieren schreibt man. Karten ohne Zugriff erscheinen nicht.</li>
-<li>Assistenten-Gespräche gehören dem Konto: im Export, löschbar, für niemanden sonst lesbar.</li>
+<li><b>Chatten darf, wer die Rolle „Bearbeiten“ hat.</b> Im Reiter gilt das je Projekt; den Assistenten hat, wer in mindestens einem Projekt „Bearbeiten“ hat.</li>
+<li>Wer nur liest, liest mit, sieht dieselben Zahlen „n neu“ und bekommt „Rolle ‚Bearbeiten‘ anfragen“ statt eines toten Feldes (Bild Seite 9).</li>
+<li>Der Assistent handelt in deinem Namen und kann nie mehr als du. Karten ohne Zugriff erscheinen nicht.</li>
+<li>Assistenten-Gespräche gehören dem Konto: im Export, einzeln löschbar, für niemanden sonst lesbar.</li>
 </ul>
-<h3>Datenschutz (Frage 6)</h3>
+<h3>Datenschutz (Frage 4)</h3>
 <ul>
-<li>Der Online-Dienst ist <b>je Projekt abschaltbar</b>. Vorschlag: für Team- und Kundenprojekte zunächst aus. Der Assistent sagt dann: „Dieses Projekt darf ich nur über deinen Mac lesen.“</li>
-<li>Vor der ersten Nutzung bestätigt jedes Konto einen kurzen Hinweis.</li>
+<li>Auch über das Abo gehen Kartentexte an Anthropic. Vorschlag: je Projekt abschaltbar, für Kundenprojekte zunächst aus.</li>
 </ul>
 </div>
 </div>
@@ -202,8 +197,8 @@ figure.w img{width:84%}
 <section>
 <h2>Sprache, Mitteilungen, Apple-App, Schritte</h2>
 <h3 style="margin-top:0">Gemeinsame Basis mit dem Telefonieren (T2)</h3>
-<p>T2 wird ein zweiter Zugang zum selben Assistenten: gleiche Gespräche, gleiche Regeln. Gesprochenes steht danach als Text im selben Gespräch; ein Vorschlag wird gesprochen bestätigt und erscheint zusätzlich als Vorschlagskarte. Audio bleibt lokal, an den Online-Dienst geht nur Text (wie in T1 festgelegt).</p>
-<h3>Mitteilungen (Frage 7)</h3>
+<p>T2 wird ein zweiter Zugang zum selben Assistenten: gleiche Gespräche, gleiche Regeln. Gesprochenes steht danach als Text im selben Gespräch; ein Auftrag ans Brain wird gesprochen bestätigt und steht zusätzlich im Gespräch. Audio bleibt lokal (wie in T1 festgelegt).</p>
+<h3>Mitteilungen (Frage 5)</h3>
 <table>
 <tr><th>Ereignis</th><th>Voreinstellung</th></tr>
 <tr><td>Jemand nennt mich mit @ oder antwortet in einem Kartengespräch, an dem ich beteiligt bin</td><td>an</td></tr>
@@ -213,45 +208,45 @@ figure.w img{width:84%}
 </table>
 <h3>Apple-App und Web</h3>
 <p>Eine gemeinsame Schnittstelle; jede Stufe erscheint in beiden zugleich. Bilder für iPhone, iPad und Mac auf Seite 10.</p>
-<h3>Assistent im Projekt-Chat (Frage 8)</h3>
-<p>Mit „@Assistent“ könnte später jede Person im Projekt-Chat eine Antwort für alle anfordern. Empfehlung: nicht in der ersten Fassung, weil dann zu klären ist, wer zahlt und was alle Mitlesenden sehen dürfen.</p>
+<h3>Zurückgestellt: „@Assistent“ im Projekt-Chat</h3>
+<p>Dass jede Person im Projekt-Chat eine Antwort für alle anfordern kann, kommt nicht in die erste Fassung.</p>
 <h3>Schritte</h3>
 <table>
 <tr><th>#</th><th>Inhalt</th><th>Agententage</th><th>Hängt ab von</th></tr>
 <tr><td>10a</td><td>Reiter „Chat“: Gesprächsliste, „neu“, # und @, Web und Apple</td><td>4–5</td><td>–</td></tr>
-<tr><td>10b</td><td>Assistent: lesen und antworten über den Online-Dienst, Kontingent</td><td>5–6</td><td>10a, Karte A3402FAD</td></tr>
-<tr><td>10c</td><td>Vorschläge mit Bestätigung, Auftrag als Entwurf</td><td>2–3</td><td>10b</td></tr>
-<tr><td>10d</td><td>Assistent über den eigenen Mac, Rückfall</td><td>2–3</td><td>10b</td></tr>
+<tr><td>10b</td><td>Assistent: lesen und antworten über den Runner, Hinweis „Runner nicht erreichbar“</td><td>4–5</td><td>10a</td></tr>
+<tr><td>10c</td><td>Kommentieren und Aufträge ans Brain</td><td>2–3</td><td>10b</td></tr>
+<tr><td>später</td><td>Weitere Befugnisse nach Bedarf (z. B. Karte anlegen)</td><td>offen</td><td>neue Entscheidung</td></tr>
 </table>
 </section>
 
 <section>
 <h2>Weitere Zustände, hell und dunkel</h2>
 <div class="four">
-<figure><img src="png/assistent-gespraeche-handy-hell.png" alt="Frühere Gespräche"><figcaption>Frühere Gespräche des Assistenten, erreichbar über „Gespräche“.</figcaption></figure>
-<figure><img src="png/projekt-chat-nur-lesen-handy-hell.png" alt="Rolle Lesen"><figcaption>Ohne Schreibrecht: Erklärung und „Schreibrecht anfragen“.</figcaption></figure>
-<figure><img src="png/projekt-chat-fehler-handy-hell.png" alt="Nicht gesendet"><figcaption>Nicht gesendet: Der Text bleibt stehen, „Erneut senden“.</figcaption></figure>
-<figure><img src="png/projekt-chat-offline-handy-hell.png" alt="Keine Verbindung"><figcaption>Keine Verbindung: Nachrichten warten und gehen von selbst raus.</figcaption></figure>
+<figure><img src="png/assistent-gespraeche-handy-hell-r3.png" alt="Frühere Gespräche"><figcaption>Frühere Gespräche über „Gespräche“, einzeln löschbar.</figcaption></figure>
+<figure><img src="png/projekt-chat-nur-lesen-handy-hell-r3.png" alt="Rolle Lesen"><figcaption>Rolle „Lesen“: mitlesen, „Rolle ‚Bearbeiten‘ anfragen“.</figcaption></figure>
+<figure><img src="png/projekt-chat-fehler-handy-hell-r3.png" alt="Nicht gesendet"><figcaption>Nicht gesendet: Der Text bleibt stehen, „Erneut senden“.</figcaption></figure>
+<figure><img src="png/projekt-chat-offline-handy-hell-r3.png" alt="Keine Verbindung"><figcaption>Keine Verbindung: Nachrichten warten und gehen von selbst raus.</figcaption></figure>
 </div>
 <div class="four">
-<figure><img src="png/projekt-chat-handy-dunkel.png" alt="Reiter Chat dunkel"><figcaption>Reiter „Chat“, dunkel.</figcaption></figure>
-<figure><img src="png/assistent-leer-handy-dunkel.png" alt="Assistent leer"><figcaption>Erster Aufruf: zwei Sätze Erklärung, drei Fragen zum Antippen.</figcaption></figure>
-<figure><img src="png/assistent-fehler-handy-dunkel.png" alt="Fehler"><figcaption>Antwort nicht angekommen: „Noch einmal senden“.</figcaption></figure>
-<figure><img src="png/assistent-nicht-frei-handy-dunkel.png" alt="Nicht freigeschaltet"><figcaption>Nicht freigeschaltet (Vaty): Erklärung und „Freischaltung anfragen“.</figcaption></figure>
+<figure><img src="png/projekt-chat-handy-dunkel-r3.png" alt="Reiter Chat dunkel"><figcaption>Reiter „Chat“, dunkel.</figcaption></figure>
+<figure><img src="png/assistent-leer-handy-dunkel-r3.png" alt="Assistent leer"><figcaption>Erster Aufruf: zwei Sätze Erklärung, drei Fragen zum Antippen.</figcaption></figure>
+<figure><img src="png/assistent-fehler-handy-dunkel-r3.png" alt="Fehler"><figcaption>Antwort nicht angekommen: „Noch einmal senden“.</figcaption></figure>
+<figure><img src="png/assistent-nicht-frei-handy-dunkel-r3.png" alt="Nicht freigeschaltet"><figcaption>Nur Rolle „Lesen“ (Mara): Erklärung und „Rolle ‚Bearbeiten‘ anfragen“.</figcaption></figure>
 </div>
-<p class="mut">Alle Bilder sind Entwürfe. In voller Größe liegen sie an der Karte und unter <code>design/ux-konzept/chat/png/</code>: 21 Ansichten der Web-App (Handy 390 px und Computer 1280 px, hell und dunkel) und 4 der Apple-App.</p>
+<p class="mut">Alle Bilder sind Entwürfe. In voller Größe liegen sie an der Karte und unter <code>design/ux-konzept/chat/png/</code>: 21 Ansichten der Web-App, Dateinamen mit „-r3“ (Handy 390 px und Computer 1280 px, hell und dunkel) und 4 der Apple-App.</p>
 </section>
 
 <section>
 <h2>Apple-App: iPhone, iPad, Mac</h2>
 <p>Gleicher Aufbau und gleiche Wörter wie in der Web-App. Die Bilder sind Entwürfe im Stil der Apple-App, keine Aufnahmen.</p>
 <div class="two">
-<figure><img src="png/apple-ipad-chat-dunkel.png" alt="iPad, Reiter Chat"><figcaption>iPad, dunkel: Projekte mit „n neu“, Gespräche des Projekts, gewähltes Gespräch.</figcaption></figure>
-<figure><img src="png/apple-mac-assistent-hell.png" alt="Mac, Assistent"><figcaption>Mac, hell: Knopf „Assistent“ in der Symbolleiste öffnet die rechte Seitenspalte.</figcaption></figure>
+<figure><img src="png/apple-ipad-chat-dunkel-r3.png" alt="iPad, Reiter Chat"><figcaption>iPad, dunkel: Projekte mit „n neu“, Gespräche des Projekts, gewähltes Gespräch.</figcaption></figure>
+<figure><img src="png/apple-mac-assistent-hell-r3.png" alt="Mac, Assistent"><figcaption>Mac, hell: Knopf „Assistent“ in der Symbolleiste öffnet die rechte Seitenspalte.</figcaption></figure>
 </div>
 <div class="three" style="grid-template-columns:50mm 50mm 1fr;max-width:none">
-<figure><img src="png/apple-iphone-chat-hell.png" alt="iPhone, Reiter Chat"><figcaption>iPhone, hell: Reiter „Chat“ im Projekt.</figcaption></figure>
-<figure><img src="png/apple-iphone-assistent-dunkel.png" alt="iPhone, Assistent"><figcaption>iPhone, dunkel: Assistent als Blatt.</figcaption></figure>
+<figure><img src="png/apple-iphone-chat-hell-r3.png" alt="iPhone, Reiter Chat"><figcaption>iPhone, hell: Reiter „Chat“ im Projekt.</figcaption></figure>
+<figure><img src="png/apple-iphone-assistent-dunkel-r3.png" alt="iPhone, Assistent"><figcaption>iPhone, dunkel: Assistent als Blatt.</figcaption></figure>
 <ul>
 <li><b>iPhone:</b> Auswahl Aufgaben · Überblick · Chat · Deploy im Projekt; „Assistent“ oben rechts öffnet ein Blatt, „Fertig“ schließt es.</li>
 <li><b>iPad und Mac:</b> Liste und Gespräch nebeneinander, Assistent als rechte Seitenspalte.</li>

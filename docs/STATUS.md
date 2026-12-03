@@ -71,6 +71,19 @@ Review und die Anhänge trägt das Brain an Karte `8085EBED` ein (keine Todolino
 `design/ux-konzept/chat/kartentexte.md`, Bilderliste in `chat/inventar.md`); Handybilder im PDF bleiben klein. Nächster Schritt:
 Linos Antworten abwarten, dann 10a (Reiter „Chat“).
 
+**Fassung 3 (zweite Abnahme „Needs changes“, weiter nur Konzept):** Linos Entscheidungen aus dem Kartenchat (Kommentar `EA8FE21C`,
+3.12., 20:54) sind eingearbeitet und ersetzen frühere Empfehlungen dieses Abschnitts: Der Assistent läuft **nur über den Runner**
+mit den Claude-Abos (Ultra und Pro-Konten), kein Online-Dienst, bei Ausfall Hinweis „Runner nicht erreichbar“; **vorerst keine
+Begrenzung** (kein Kontingent, keine Freischaltung, Vaty nutzt voll); Befugnisse **Karten kommentieren und Aufträge ans Brain**,
+erweiterbar; chatten darf, wer die Rolle **„Bearbeiten“** hat. Schritte jetzt 10a (Reiter), 10b (Assistent über den Runner), 10c
+(kommentieren und Aufträge ans Brain), 10d nur nach neuer Entscheidung; 10–13 Agententage. Offene Fragen von acht auf fünf gekürzt.
+Alle gültigen Dateien enden auf `-r3` (`chat/kurzfassung-r3.pdf`, `chat/png/*-r3.png`); die Dateinamen weiter oben in diesem
+Abschnitt ohne `-r3` gibt es nicht mehr. Prüfung: 84 Bilder, Render-Skript 0 Befunde, `check.test.mjs` 6 von 6 grün, PDF 10 Seiten.
+Annahmen der Sitzung (im Konzept markiert): ein Runner bedient alle Konten; eine Frage wartet, bis der Runner wieder da ist;
+Kommentar und Auftrag gehen erst nach einem Tipp hinaus. Der Wortlaut von `EA8FE21C` stammt aus dem Abnahmebericht, die Sitzung war
+nicht bei Todolino angemeldet. Offen: Fragen, Review und Anhänge trägt das Brain an Karte `8085EBED` ein; alte Anhänge dort sind
+überholt. Nächster Schritt: Linos Antworten abwarten, dann 10a.
+
 ## Nachtrag 03.12.2026 (8): Telefon T1-4 Runner-Sprach-Worker (Karte `044F3620`, Erwartung f-034eb903; nur Doku hier, Code im Apple-Repo)
 
 - Umsetzung im Apple-Repo (`TodoRunner`, PR magicalwig34653/todo-apple#5 und #6 (CI-Fix: AVSpeech-Timeout-Wettlauf), gemergt; `voice-live.sh` 4/4 grün in Loopback-Sandbox inkl. echter WhisperKit-Transkription): Runner ruft `/v1/runner/voice/jobs/{id}/transcript` vor der Sprachausgabe, spricht die Serverantwort; optionale OpenAI-Stimme mit Monatsdeckel, Sperrbegriff `kubus` und lokalem Rückfall (Lino 03.12.); whisper.cpp-Rückfall; Doku Loopback/API-Key in `docs/RUNNER-SPRACHE.md` (Apple).
