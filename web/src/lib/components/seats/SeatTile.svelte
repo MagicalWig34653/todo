@@ -33,7 +33,7 @@
 		other ? 'bg-muted/40 border-dashed' : seat.state === 'running' ? 'bg-card shadow-card border-ui-accent/50' : seat.state === 'blocked' ? 'bg-warning-soft border-warning/40' : 'bg-muted/40 border-dashed'
 	);
 	const pill = $derived(
-		other ? 'bg-muted text-muted-foreground' : seat.state === 'running' ? 'bg-ui-accent-soft text-ui-accent-ink' : seat.state === 'blocked' ? 'bg-warning/15 text-warning' : 'bg-muted text-muted-foreground'
+		other ? 'bg-muted text-muted-foreground' : seat.state === 'running' ? 'bg-ui-accent-soft text-ui-accent-ink' : seat.state === 'blocked' ? 'bg-warning/15 text-warning-ink' : 'bg-muted text-muted-foreground'
 	);
 	const Icon = $derived(seat.state === 'running' ? Activity : seat.state === 'blocked' ? Ban : CircleCheck);
 </script>

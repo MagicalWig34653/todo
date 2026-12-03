@@ -17,7 +17,7 @@
 	const note = $derived(header.note?.trim() || '');
 	const tone = {
 		ok: 'bg-success-soft text-success border-success/40',
-		warn: 'bg-warning-soft text-warning border-warning/40',
+		warn: 'bg-warning-soft text-warning-ink border-warning/40',
 		bad: 'bg-destructive/10 text-destructive border-destructive/40',
 		none: 'bg-muted text-muted-foreground border-border'
 	} as const;
