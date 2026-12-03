@@ -136,6 +136,102 @@ final class VoiceBrainReplyTests: XCTestCase {
         }
     }
 
+    // MARK: Cloud voice (Lino 03.12.2026: Kubus patient data never goes to OpenAI)
+
+    private func project(_ f: AgentFixture, _ name: String, parent: String? = nil) async throws -> String {
+        var body: [String: Any] = ["name": name]
+        if let parent { body["parentID"] = parent }
+        let r = try await f.app.json(.POST, "/v1/projects", body, token: f.human)
+        return try XCTUnwrap(r.body?["id"] as? String, "\(r.status) \(r.body ?? [:])")
+    }
+
+    private func task(_ f: AgentFixture, _ title: String, in projectID: String) async throws -> String {
+        let r = try await f.app.json(.POST, "/v1/tasks", ["projectID": projectID, "title": title], token: f.human)
+        return try XCTUnwrap(r.body?["id"] as? String, "\(r.status)")
+    }
+
+    /// The runner may use the cloud voice only when the server says so. A status answer with content from a project below
+    /// "Kubus …" (or a configured local-only project) is marked local only, even when the text never says "Kubus":
+    /// a review without project name, a question whose long task title pushes the project name out, a subproject "newsletter".
+    func testStatusWithKubusContentIsMarkedLocalOnlyEvenWithoutTheWord() async throws {
+        let f = try await AgentFixture.make()
+        try await run(f) {
+            let kubus = try await project(f, "Kubus Website")
+            let newsletter = try await project(f, "newsletter", parent: kubus)
+            let mail = try await task(f, "Versand vorbereiten", in: newsletter)
+            let review = try await f.app.json(.POST, "/v1/tasks/\(mail)/review", ["summary": "Empfängerliste für Frau Meier geprüft"], token: f.human)
+            XCTAssertTrue([.ok, .created].contains(review.status), "\(review.body ?? [:])")
+            let job = try await spokenJob(f)
+            let r = try await transcript(f, job, "Wie steht es?")
+            XCTAssertEqual(r.body?["intent"] as? String, "status")
+            let text = try XCTUnwrap(r.body?["replyText"] as? String)
+            XCTAssertTrue(text.contains("Frau Meier"), text)
+            XCTAssertEqual(r.body?["cloudVoice"] as? Bool, false, text)
+        }
+    }
+
+    func testLongTaskTitleCannotHideTheKubusProjectOfAQuestion() async throws {
+        let f = try await AgentFixture.make()
+        try await run(f) {
+            let kubus = try await project(f, "KUBUS")
+            let long = try await task(f, String(repeating: "Sehr langer Titel einer Aufgabe ", count: 6), in: kubus)
+            let asked = try await f.app.json(.POST, "/v1/tasks/\(long)/questions", ["prompt": "Darf die Liste raus?"], token: f.human)
+            XCTAssertTrue([.ok, .created].contains(asked.status), "\(asked.status)")
+            let job = try await spokenJob(f)
+            let r = try await transcript(f, job, "Wie steht es?")
+            XCTAssertFalse((r.body?["replyText"] as? String ?? "").lowercased().contains("kubus"), "the project name is clipped away")
+            XCTAssertEqual(r.body?["cloudVoice"] as? Bool, false)
+        }
+    }
+
+    func testConfiguredLocalOnlyProjectAndItsSubprojectsStayLocal() async throws {
+        let f = try await AgentFixture.make()
+        let praxis = try await project(f, "Praxis")
+        setenv("TODO_VOICE_LOCAL_ONLY_PROJECTS", "00000000-0000-0000-0000-000000000001, \(praxis.lowercased())", 1)
+        defer { unsetenv("TODO_VOICE_LOCAL_ONLY_PROJECTS") }
+        try await run(f) {
+            let sub = try await project(f, "Termine", parent: praxis)
+            let id = try await task(f, "Erinnerungen", in: sub)
+            let asked = try await f.app.json(.POST, "/v1/tasks/\(id)/questions", ["prompt": "SMS oder Mail?"], token: f.human)
+            XCTAssertTrue([.ok, .created].contains(asked.status), "\(asked.status)")
+            let job = try await spokenJob(f)
+            let r = try await transcript(f, job, "Wie steht es?")
+            XCTAssertEqual(r.body?["cloudVoice"] as? Bool, false)
+        }
+    }
+
+    func testOrdinaryStatusRefusalAndReceiptMayUseTheCloudVoice() async throws {
+        let f = try await AgentFixture.make()
+        try await run(f) {
+            let id = try await task(f, "Login bauen")
+            let asked = try await f.app.json(.POST, "/v1/tasks/\(id)/questions", ["prompt": "Passkey zuerst?"], token: f.human)
+            XCTAssertTrue([.ok, .created].contains(asked.status), "\(asked.status)")
+            let job = try await spokenJob(f)
+            let status = try await transcript(f, job, "Wie steht es?")
+            XCTAssertEqual(status.body?["intent"] as? String, "status")
+            XCTAssertEqual(status.body?["cloudVoice"] as? Bool, true)
+            let refused = try await transcript(f, job, "Lösche Projekt Garten")
+            XCTAssertEqual(refused.body?["cloudVoice"] as? Bool, true)
+            let forwarded = try await transcript(f, job, "Schreib Tom, dass ich später komme")
+            XCTAssertEqual(forwarded.body?["intent"] as? String, "forwarded")
+            XCTAssertEqual(forwarded.body?["cloudVoice"] as? Bool, true)
+        }
+    }
+
+    func testReviewLinesNameTheirProject() async throws {
+        let f = try await AgentFixture.make()
+        try await run(f) {
+            let garten = try await project(f, "Garten")
+            let id = try await task(f, "Beet planen", in: garten)
+            let review = try await f.app.json(.POST, "/v1/tasks/\(id)/review", ["summary": "Plan fertig"], token: f.human)
+            XCTAssertTrue([.ok, .created].contains(review.status), "\(review.status)")
+            let job = try await spokenJob(f)
+            let answer = try await transcript(f, job, "Wie steht es?")
+            let text = try XCTUnwrap(answer.body?["replyText"] as? String)
+            XCTAssertTrue(text.contains("- Plan fertig (Beet planen, Garten)"), text)
+        }
+    }
+
     // MARK: Class C protection
 
     func testDeleteCommandNeverActsAndCreatesAtMostAConfirmationRequest() async throws {
