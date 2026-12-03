@@ -2,7 +2,7 @@
 
 Stand 3.12.2026, Auftrag f-d46211c8, Konzeptkarte `C10D41E1`.
 
-**Zustand: am Board (3.12.2026, 21:13).** Alle dreizehn Positionen aus Kapitel 7 haben eine Karte, die IDs stehen in der Übersicht. Die Abnahme R1 (3.12., „Needs changes“) verlangt fünf Korrekturen am Board. Sie stehen wortgenau im Abschnitt „Offene Board-Korrekturen“ und sind **noch nicht eingetragen**: Die Sitzung, die diese Datei nachgezogen hat, hatte keine Todolino-Anmeldung. Das Brain trägt sie ein und hakt sie dort ab.
+**Zustand: am Board, Korrekturen eingetragen (3.12.2026, 21:51).** Alle dreizehn Positionen aus Kapitel 7 haben eine Karte, die IDs stehen in der Übersicht. Die Korrekturen aus der Abnahme R1 hat das Brain am Board eingetragen. Der Abschnitt „Board-Korrekturen“ unten ist ein Protokoll: **nichts daraus erneut ausführen, insbesondere Karte 10 nicht noch einmal anlegen.**
 
 Quelle: `teile/70-reihenfolge.html` (Reihenfolge, Größe, Abhängigkeiten), `teile/60-faelle.html`, `teile/50-zugriff.html`, `teile/40-bestandsaufnahme.html`. Alle vierzehn Entscheidungen sind gefallen, keine Karte wartet auf Lino. Gebaut wird je Karte erst mit eigenem Auftrag.
 
@@ -10,7 +10,7 @@ Quelle: `teile/70-reihenfolge.html` (Reihenfolge, Größe, Abhängigkeiten), `te
 
 | Nr. | Kartentitel | ID | Größe | hängt ab von (Board) |
 |---|---|---|---|---|
-| 1 | Plätze für Team-Mitglieder | `EF38C247` (erledigt) | M | nichts |
+| 1 | Plätze für Team-Mitglieder | `EF38C247` (in Arbeit, Auftrag f-2cf9e148) | M | nichts |
 | 2 | Klartext statt „Forbidden“ | `5FB995A1` | M | nichts |
 | 3 | Sonderregeln öffnen, Papierkorb | `837D3736` | L | nichts (G1, G2 entschieden) |
 | 4 | OAuth mit Unterprojekten | `BBD9F607` | M | nichts (O1, O2 entschieden) |
@@ -19,36 +19,30 @@ Quelle: `teile/70-reihenfolge.html` (Reihenfolge, Größe, Abhängigkeiten), `te
 | 7 | Agenten starten als Projektrecht | `4F2C1AE5` | M | nichts (M2 entschieden) |
 | 8 | Macs teilen, mehrere Macs | `087F27F9` | L | `3D955968`, `4F2C1AE5` |
 | 9 | Sprache: Recht, Weg, Deckel | `4504D313` | L | `3D955968`, `087F27F9`; läuft mit `044F3620` |
-| 10 | Server-KI: Schalter je Projekt, Freigabe, Protokoll | **noch anzulegen** (Korrektur 1) | L | `3D955968` |
-| 11 | Agenten-Freigaben vom Handy und Dauerfreigaben | `F96206D5` und `5364575A` (vorhanden) | L | `030F01C6`, APNs-Schlüssel |
+| 10 | Server-KI: Schalter je Projekt, Freigabe, Protokoll | `140616B0` | L | `3D955968` |
+| 11 | Agenten-Freigaben vom Handy und Dauerfreigaben | `F96206D5` und `5364575A` (vorhanden) | L | `030F01C6`; `5364575A` zusätzlich `F96206D5` |
 | 12 | „Ansehen als …“ | `4ED61DD6` | M | `3D955968` |
 | 13 | Deploy-Nacharbeiten | `D091535A` | S | nichts |
 
-Sofort startbar, weil ohne Vorgänger: 2, 3, 4, 7 und 13.
+Sofort startbar, weil ohne Vorgänger: 2, 3, 4, 7 und 13. Karte 1 wird gerade gebaut. Karte 6 wartet auf Karte 1 und Karte 5.
 
-Neu angelegt wurden zehn Karten (2 bis 9, 12, 13). Karte 1 und Karte 11 gab es schon. Karte 10 wurde am 3.12. irrtümlich auf die laufende Karte `A3402FAD` (Chat-Wächter, 90 %, PR #15) gelegt. `A3402FAD` ist nicht Karte 10: Sie baut den Chat-Wächter und ist der erste Nutzer der Server-KI. Karte 10 bekommt eine eigene Karte (Korrektur 1).
+Neu angelegt wurden zehn Karten (2 bis 9, 12, 13). Karte 1 und Karte 11 gab es schon. Karte 10 wurde am 3.12. irrtümlich auf die laufende Karte `A3402FAD` (Chat-Wächter, 90 %, PR #15) gelegt. `A3402FAD` ist nicht Karte 10: Sie baut den Chat-Wächter und ist der erste Nutzer der Server-KI. Karte 10 ist seit der Korrektur die eigene Karte `140616B0`.
 
-## Offene Board-Korrekturen (Abnahme R1, 3.12.2026)
+## Board-Korrekturen aus Abnahme R1 (alle eingetragen, nur Protokoll)
 
-Reihenfolge wie im Bericht `runtime/abnahmen/f-d46211c8.md` des Orchestrators. Jede Zeile ist ein Board-Aufruf.
+Eingetragen vom Brain am 3.12.2026. Beleg: Fortschritt `0943EF95` und `8BA8A661` an `C10D41E1`, Datei `runtime/abnahmen/f-d46211c8-anhaenge/board-korrekturen-r2.md` im Orchestrator (dort auch die Rohantworten von `list_dependencies` und `search_tasks`).
 
-1. **Karte 10 (B1, B2)**
-   - `set_dependencies` an `A3402FAD`: die Abhängigkeit auf `3D955968` entfernen. Die Karte läuft unblockiert weiter.
-   - `create_task` im Projekt Todolino, Titel „Server-KI: Schalter je Projekt, Freigabe „nutzen“, Protokoll“, Text aus Abschnitt 10 unten, Elternbezug `C10D41E1`.
-   - `set_dependencies` an der neuen Karte: `3D955968`. Als „verwandt“ mit `A3402FAD` verknüpfen (keine harte Abhängigkeit).
-   - Kommentar an `A3402FAD`: „Die Abhängigkeit auf 3D955968 war ein Irrtum und ist entfernt. Diese Karte baut den Chat-Wächter wie beschrieben fertig. Schalter je Projekt, Konto-Freigabe „nutzen“ und Protokoll aus Kapitel 6.5 des Berechtigungskonzepts gehören nicht hierher, sie stehen auf der Karte <neue ID>.“
-   - Die neue ID oben in der Übersicht eintragen.
-2. **Karte 11 (B3, B4)**
-   - Kommentar an `F96206D5` und an `5364575A`, Text aus Abschnitt 11 unten (je der eigene Block).
-   - `5364575A` aus dem Projekt ShowerNow (`0FBD00F1`) nach Todolino (`A53494A1`) verschieben. Geht das Verschieben nicht: in Todolino mit gleichem Titel und Text neu anlegen, Abhängigkeiten `030F01C6` und `F96206D5` setzen, die alte Karte mit Verweis auf die neue schließen und die neue ID hier eintragen.
-3. **`5DE65616` (B5):** als „verwandt“ mit Karte 4 (`BBD9F607`) verknüpfen und dort kommentieren: „Gehört zum Berechtigungskonzept C10D41E1, Karte 4 (OAuth mit Unterprojekten): Beide ändern die Verbindungsverwaltung und `set_connection_projects`. Zusammen planen, damit die Auswahl mit Unterprojekten auch für die Brain-Vollmacht gilt.“ Die Zuordnung folgt dem Titel „Brain-Vollmacht: Verbindungen verwalten“. Der Kartentext war ohne Board nicht lesbar. Geht es darin um Freigaben für Agenten statt um die Verbindungsverwaltung, gehört die Karte zu Karte 11 (`F96206D5`).
-4. **Bedienkonzept (B6):** `5FB995A1`, `837D3736` und `030F01C6` als „verwandt“ mit `03BA5012` verknüpfen und je kommentieren: „Passt zum Bedienkonzept 03BA5012: dessen Gestaltung übernehmen, sobald sie abgestimmt ist. Keine harte Abhängigkeit, inhaltlich unabhängig.“
-5. **Kartentexte (B8, B9, B10)**
-   - `D091535A`: Text aus Abschnitt 13 unten übernehmen (drei Vorgaben, D1 als Hinweis).
-   - `030F01C6`, `3D955968`, `087F27F9`, `4504D313`, `4ED61DD6`: Zeile „Hängt ab von“ mit IDs wie unten.
-   - Alle zehn neuen Karten und die neue Karte 10: Elternbezug `C10D41E1` setzen, wenn das Board es zulässt.
-6. **Beleg:** `list_dependencies` für alle vierzehn Karten und `search_tasks` über alle Projekte je Kartentitel ausführen, Ergebnis ins Inventar. Erwartete Abhängigkeiten: Spalte „hängt ab von (Board)“ oben, dazu `5364575A` → `F96206D5`, und `A3402FAD` ohne `3D955968`.
-7. Fortschritt `EB2B0DFB` an `C10D41E1` ersetzen oder ergänzen: Zeile 10 mit der neuen ID, Hinweis „sofort startbar: 2, 3, 4, 7, 13“.
+- [x] **1 · Karte 10 (B1, B2).** Abhängigkeit `A3402FAD` → `3D955968` entfernt. Karte 10 als `140616B0` angelegt, hängt ab von `3D955968`. Kommentar `D5777B58` an `A3402FAD`.
+- [x] **2 · Karte 11 (B3, B4).** Kommentar mit A1 an `F96206D5` (`8B7EFBE1`) und `5364575A` (`5B45E69E`). `5364575A` liegt jetzt im Projekt Todolino, die ID ist geblieben. Abhängigkeiten danach neu gesetzt: `030F01C6`, `F96206D5`.
+- [x] **3 · `5DE65616` (B5).** Gehört zu Karte 4 (`BBD9F607`). Der Kartentext handelt von der Verbindungsverwaltung, die Zuordnung ist am Text bestätigt. Kommentare `85A328A4` an `BBD9F607` und `9971DCA1` an `5DE65616`.
+- [x] **4 · Bedienkonzept (B6).** Kommentar „Passt zum Bedienkonzept 03BA5012 …“ an `5FB995A1` (`2C896628`), `837D3736` (`163F5C58`) und `030F01C6` (`6C2DED01`).
+- [x] **5 · Kartentexte (B8, B9, B10).** `D091535A` nach Abschnitt 13. „Hängt ab von“ mit IDs an `030F01C6`, `3D955968`, `087F27F9`, `4504D313`, `4ED61DD6`. Elternbezug `C10D41E1` an den zehn neuen Karten und an `140616B0`.
+- [x] **6 · Beleg.** `list_dependencies` für alle Karten entspricht dem Abschnitt „Abhängigkeiten“ unten. `search_tasks` über alle Projekte: keine Dubletten.
+- [x] **7 · Übersicht.** Neuer Fortschritt `0943EF95` an `C10D41E1`.
+
+Das Board kennt keine Verknüpfung „verwandt“. Die Bezüge `140616B0` ↔ `A3402FAD`, `5DE65616` ↔ `BBD9F607` und Karten 2, 3, 5 ↔ `03BA5012` stehen deshalb als Kommentar und im Kartentext.
+
+Quellzeile für die Kartentexte am Board: siehe Abschnitt „Quellzeile“ am Ende.
 
 ## Kartentexte
 
@@ -147,13 +141,13 @@ Jede neue Karte: Elternkarte bzw. Bezug `C10D41E1`, Text wie unten.
 
 ### 10 · Server-KI: Schalter je Projekt, Freigabe „nutzen“, Protokoll (L)
 
-Eigene Karte, noch anzulegen (Korrektur 1). Nicht `A3402FAD`.
+Karte `140616B0`. Nicht `A3402FAD`.
 
 - Ziel: Wer die Claude-API des Servers nutzen darf und für welche Projekte, ist einstellbar und nachvollziehbar (6.5). Erster Nutzer ist der Chat-Wächter (`A3402FAD`).
 - Vorgaben:
-  - Einschalten nur durch Server-Admins; Schlüssel im Secret-Speicher, von Lino angelegt.
+  - Die Funktion als Ganzes schalten nur Server-Admins ein; Schlüssel im Secret-Speicher, von Lino angelegt.
   - Konto-Freigabe „nutzen“ durch den Admin, Standard nur Lino.
-  - Schalter je Projekt, Standard aus, vererbt auf Unterprojekte. Kubus bleibt aus (K1, von Lino am 3.12. entschieden). Ist er an, steht der Hinweis für alle sichtbar am Projekt.
+  - Schalter je Projekt, gesetzt vom Projekt-Eigentümer, Standard aus, vererbt auf Unterprojekte. Kubus bleibt aus (K1, von Lino am 3.12. entschieden). Ist er an, steht der Hinweis für alle sichtbar am Projekt.
   - Je Aufruf nur die betroffene Karte und ihr Chat; keine Anhänge, keine Zugangsdaten.
   - Verbrauch in der PWA, Warnung bei 80 %; bei erreichtem Limit geht Unklares ans Brain.
   - Protokoll je Aufruf ohne Inhalte, sichtbar für Admin und Projekt-Eigentümer.
@@ -163,13 +157,15 @@ Eigene Karte, noch anzulegen (Korrektur 1). Nicht `A3402FAD`.
 
 ### 11 · Agenten-Freigaben vom Handy und Dauerfreigaben (L, vorhandene Karten)
 
-- Karten: `F96206D5` (einzeln vom Handy erlauben) und `5364575A` (Dauerfreigaben). Nicht neu anlegen. Die Kommentare unten sind noch einzutragen (Korrektur 2).
+- Karten: `F96206D5` (einzeln vom Handy erlauben) und `5364575A` (Dauerfreigaben). Nicht neu anlegen. Die Kommentare unten stehen an beiden Karten (`8B7EFBE1`, `5B45E69E`).
 - Vorgaben (6.6):
   - Auf den vorhandenen Bestätigungsanfragen und Push. Erlauben darf nur die Person, deren Sitzung fragt. Nie automatisch.
   - Anfrage erscheint in „Für dich“ wie die Anfragen aus Karte 5.
   - Dauerfreigaben je Projekt und Aktionsart (Build-Upload, Push, Merge), für alle Verbindungen der Person im Projekt (A1); vom Eigentümer erteilt, am Projekt sichtbar, jederzeit widerrufbar; der Agent liest sie beim Sitzungsstart.
   - Server-Deploys und App-Store-Veröffentlichungen bleiben ausgenommen.
-- Hängt ab von: Karte 5 (`030F01C6`), APNs-Schlüssel. `5364575A` zusätzlich von `F96206D5`.
+- Hängt ab von: Karte 5 (`030F01C6`). `5364575A` zusätzlich von `F96206D5`.
+- APNs-Schlüssel: Kapitel 7 und die Kommentare unten nennen ihn als Voraussetzung. Laut Kommentar `B7AB774E` an `F96206D5` (26.11.) ist er mit `74002AC4` erledigt. Vor dem Bau einmal prüfen, sonst nichts offen.
+- An `F96206D5` steht noch der Fortschritt `DB473BED` vom 18.11. („Zurückgestellt bis T3-Test“). Die Vorgaben hier sind neuer. Gebaut wird trotzdem erst mit eigenem Auftrag.
 
 Kommentar für `F96206D5`:
 
@@ -205,15 +201,23 @@ Kommentar für `5364575A`:
 - Erledigt, wenn: alle drei Vorgaben umgesetzt und getestet; Vertrag angepasst.
 - Hängt ab von: nichts.
 
-## Abhängigkeiten (Soll am Board)
+## Abhängigkeiten (am Board, mit `list_dependencies` belegt)
 
 - `030F01C6` (5) → `5FB995A1` (2)
 - `3D955968` (6) → `EF38C247` (1), `030F01C6` (5)
 - `087F27F9` (8) → `3D955968` (6), `4F2C1AE5` (7)
 - `4504D313` (9) → `3D955968` (6), `087F27F9` (8)
-- neue Karte 10 → `3D955968` (6)
+- `140616B0` (10) → `3D955968` (6)
 - `F96206D5` (11) → `030F01C6` (5)
 - `5364575A` (11) → `030F01C6` (5), `F96206D5`
 - `4ED61DD6` (12) → `3D955968` (6)
 - `5FB995A1`, `837D3736`, `BBD9F607`, `4F2C1AE5`, `D091535A`: keine
-- `A3402FAD`: keine aus diesem Konzept (die Abhängigkeit auf `3D955968` wird entfernt)
+- `A3402FAD`: keine aus diesem Konzept (die Abhängigkeit auf `3D955968` ist entfernt)
+
+Karte 1 (`EF38C247`) ist in Arbeit. Solange sie nicht fertig ist, bleibt `3D955968` blockiert.
+
+## Quellzeile
+
+Die Kartentexte am Board nennen als Quelle diese Datei. Maßgeblich ist der Stand auf `main`, nicht ein einzelner Commit:
+
+> Quelle: Berechtigungskonzept `C10D41E1`, Kapitel 7; `design/berechtigungskonzept/umsetzungskarten.md` auf main (Stand QUELLCOMMIT oder neuer).
