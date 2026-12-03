@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signedInPage } from './support/session';
+import { createHash } from 'node:crypto';
 
 // Server answers in the card chat through its own Claude API connection (ADR 0049, card A3402FAD). Needs a fresh backend with
 // ANTHROPIC_API_KEY=e2e-test-key and ANTHROPIC_BASE_URL=http://127.0.0.1:18089 and the API stand-in on that port (no real call):
@@ -29,7 +30,36 @@ async function send(text: string, task = taskID) {
 }
 
 // No promise of an answer: the receiver (Mac watcher) promises it itself when it takes over (f-b9ea9a80 B16).
-const FORWARDED = 'Der Assistent hat das nicht selbst beantwortet.';
+// It says how it goes on: someone takes over, which may take a few minutes (f-b9ea9a80 R4 N2).
+const FORWARDED = 'Der Assistent hat das nicht selbst beantwortet. Eine Person oder ein Agent übernimmt, das kann einige Minuten dauern.';
+// The Mac watcher's receipt, word for word from orchestrator tools/chat_waechter.py (EINGANG, NAME); it posts it via MCP add_comment.
+const WATCHER = 'Chat-Wächter';
+const RECEIPT = 'Danke, deine Nachricht ist angekommen. Ich kann das nicht sofort selbst klären und habe es weitergegeben. Die Antwort folgt hier im Chat.';
+
+/** Real OAuth (register, authorize, consent, PKCE token) for /mcp, like the watcher's own connection (tasks:read comments:write). */
+async function watcherToken(): Promise<string> {
+	const base = test.info().project.use.baseURL!;
+	const redirect = 'http://127.0.0.1:54321/callback';
+	const reg = await (await page.request.post('/oauth/register', { ...json, data: { client_name: WATCHER, redirect_uris: [redirect] } })).json();
+	const verifier = 'w'.repeat(64);
+	const challenge = createHash('sha256').update(verifier).digest('base64url');
+	const resource = (await (await page.request.get('/.well-known/oauth-protected-resource/mcp')).json()).resource as string;
+	const q = new URLSearchParams({ response_type: 'code', client_id: reg.client_id, redirect_uri: redirect, scope: 'tasks:read comments:write', state: 's', resource, code_challenge: challenge, code_challenge_method: 'S256' });
+	const auth = await page.request.get(`/oauth/authorize?${q}`, { headers: { Accept: 'application/json' } });
+	expect(auth.status(), await auth.text()).toBe(200);
+	const consent = await page.request.post('/oauth/consent', { ...json, data: { consent_token: (await auth.json()).consent_token, approve: true, project_ids: [projectID] } });
+	expect(consent.status(), await consent.text()).toBe(200);
+	const code = new URL((await consent.json()).redirect_uri).searchParams.get('code')!;
+	const tok = await fetch(`${base}/oauth/token`, { method: 'POST', ...json, body: JSON.stringify({ grant_type: 'authorization_code', client_id: reg.client_id, resource, code, redirect_uri: redirect, code_verifier: verifier }) });
+	expect(tok.status).toBe(200);
+	return (await tok.json()).access_token as string;
+}
+async function watcherPosts(task: string, body: string) {
+	const base = test.info().project.use.baseURL!;
+	const r = await fetch(`${base}/mcp`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await watcherToken()}` }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'add_comment', arguments: { taskID: task, body, agentName: WATCHER } } }) });
+	const res = (await r.json()).result;
+	expect(res.isError ?? false, res.content[0].text).toBe(false);
+}
 
 /** Screenshot for the image review. `top` keeps the viewport only (what one sees first), otherwise the whole page. */
 async function shot(name: string, width: number, scheme: 'light' | 'dark', focus?: string, top = false) {
@@ -248,6 +278,12 @@ test('an unclear message is handed over: no server answer, the writer sees it', 
 		await page.screenshot({ path: `${SHOTS}/assistant-chat-end-390-${s}.png` });
 	}
 	await page.emulateMedia({ colorScheme: 'light' });
+	// The watcher takes over and confirms in the chat; the note has done its job (f-b9ea9a80 R4 N2).
+	await watcherPosts(taskID, RECEIPT);
+	await expect(dialog.getByText(RECEIPT)).toBeVisible({ timeout: 15_000 });
+	await expect(dialog.getByText(WATCHER).first()).toBeVisible();
+	await expect(dialog.getByTestId('comment-assistant-state')).toHaveCount(0);
+	await shots('assistant-chat-watcher', RECEIPT);
 });
 
 test('a hard question is answered by the larger model', async () => {
@@ -268,6 +304,10 @@ test('usage page warns from 80 % of the monthly limit', async () => {
 	await expectReadable('assistant-warning');
 	await expect(page.getByTestId('assistant-cost')).toContainText('0,82 $ von 1 $');
 	await expect(page.getByTestId('assistant-answered')).toHaveText('3');
+	// One word for one thing, the same as at the message (f-b9ea9a80 R4 N1).
+	await expect(usage.getByText('Selbst beantwortet', { exact: true })).toBeVisible();
+	await expect(usage.getByText('Nicht selbst beantwortet', { exact: true })).toBeVisible();
+	await expect(page.locator('main').getByText(/weitergegeben/i)).toHaveCount(0);
 	const doc = await page.evaluate(() => ({ w: document.documentElement.scrollWidth, inner: window.innerWidth }));
 	expect(doc.w).toBeLessThanOrEqual(doc.inner);
 	for (const w of [390, 1280]) for (const s of ['light', 'dark'] as const) await shot('assistant-usage', w, s);

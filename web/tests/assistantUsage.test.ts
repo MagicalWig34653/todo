@@ -89,7 +89,7 @@ describe('assistant usage view (A3402FAD)', () => {
 	it('promises no answer that nobody may deliver; the admin learns the consequence where releasing (f-b9ea9a80 B16)', () => {
 		// The server cannot know who takes over; the receiver (e.g. the Mac watcher) promises an answer itself.
 		const promise = /kommt|folgt|gleich|später|bald|erhältst|bekommst/i;
-		expect(de['comments.assistant.forwarded']).toBe('Der Assistent hat das nicht selbst beantwortet.');
+		expect(de['comments.assistant.forwarded']).toBe('Der Assistent hat das nicht selbst beantwortet. Eine Person oder ein Agent übernimmt, das kann einige Minuten dauern.');
 		expect(de['comments.assistant.forwarded']).not.toMatch(promise);
 		expect(de['comments.assistant.pending']).toBe('Der Assistent prüft die Nachricht …');
 		expect(de['comments.assistant.pending']).not.toMatch(promise);
@@ -99,6 +99,17 @@ describe('assistant usage view (A3402FAD)', () => {
 		expect(hint).toMatch(/Kundenprojekte nicht anhaken/);
 		expect(hint).toMatch(/ohne Antwort/);
 		expect(de['assistant.projects.none']).toBe('keine');
+	});
+	it('names one thing with one word: "nicht selbst beantwortet", nothing is "weitergegeben" (f-b9ea9a80 R4 N1)', () => {
+		expect(de['assistant.answered']).toBe('Selbst beantwortet');
+		expect(de['assistant.forwarded']).toBe('Nicht selbst beantwortet');
+		for (const [key, text] of Object.entries(deAssistant)) expect(text, key).not.toMatch(/weiterge|weiterleit|offen lässt|lässt er/i);
+		expect(de['comments.assistant.forwarded']).toMatch(/^Der Assistent hat das nicht selbst beantwortet\./);
+		expect(de['assistant.hint']).toMatch(/nicht selbst beantwortet/);
+	});
+	it('says how it goes on after the hand-over (f-b9ea9a80 R4 N2)', () => {
+		expect(de['comments.assistant.forwarded']).toMatch(/Eine Person oder ein Agent übernimmt/);
+		expect(de['comments.assistant.forwarded']).toMatch(/einige Minuten/);
 	});
 	it('ends the hand-over note when another person answers, not when the writer adds more (f-b9ea9a80 B9)', () => {
 		const mine = { id: 'm1', authorID: 'lina', authorKind: 'person', assistantState: 'brain' as const };
