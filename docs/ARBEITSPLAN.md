@@ -23,6 +23,10 @@
 - Stand: UX-Konzept §10 mit Mockups und Kurzfassung (PDF) auf `main`, nichts gebaut; Details in STATUS 03.12. (9).
 - Nächster Schritt: Das Brain trägt Fragen, Review und Anhänge aus `design/ux-konzept/chat/kartentexte.md` und `inventar.md` an die Karte; nach Linos Antworten Schritt 10a (Reiter „Chat“) schneiden.
 
+**Runde 2 (Commit `3c102dc2`):** Befunde der Abnahme eingearbeitet (Tabelle „Befunde der Abnahme“ in
+`design/ux-konzept/chat/kartentexte.md`). Stand: 84 Bilder, PDF 10 Seiten, Tests 6 von 6 grün. Nichts gebaut. Wartet auf: Brain
+stellt die acht Fragen und das Review an Karte `8085EBED`, Lino antwortet. Danach Schritt 10a laut `design/ux-konzept/konzept.md` §7.
+
 ## Checkpoint 03.12.2026 (7): Brain verwaltet Verbindungen (`5DE65616`)
 
 - Stand: `revoke_connection`, `request_connection` mit Bestätigung `connect_service` und Gerätecode, PWA „Wartet auf deine Bestätigung“ und „Doppelt“; Details in STATUS 03.12. (7). Kein Deploy.
