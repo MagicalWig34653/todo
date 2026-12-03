@@ -257,3 +257,20 @@ test('the protocol of the brain mandate names every change with quote and offers
 	await shot('10-protokoll', false, 'bm-audit');
 	await shot('10-protokoll', true, 'bm-audit');
 });
+
+test('a missed sign-in says the old one still works and the brain can ask again', async () => {
+	// The server state "missed" (device secret expired without collection) is covered by
+	// ConnectionRequestTests.testMissedCollectionKeepsTheOldSignIn; an hour cannot pass in an E2E run,
+	// so this test only shows how the PWA renders that server answer.
+	await page.route('**/oauth/grants', async (route) => {
+		const res = await route.fetch();
+		const list = (await res.json()) as { id: string; sign_in?: unknown }[];
+		for (const g of list) if (g.id === watcher.grantID) g.sign_in = { state: 'missed', until: new Date(Date.now() - 60_000).toISOString() };
+		await route.fulfill({ response: res, json: list });
+	});
+	await openConnections();
+	await expect(watcherRow().getByTestId('oauth-sign-in')).toContainText('Der Dienst hat sich nicht angemeldet. Die bisherige Anmeldung gilt weiter');
+	await shot('4b-abholfrist-abgelaufen', false, 'oauth-sign-in');
+	await shot('4b-abholfrist-abgelaufen', true, 'oauth-sign-in');
+	await page.unroute('**/oauth/grants');
+});

@@ -96,11 +96,13 @@ final class ConnectionProjectsByMandateTests: XCTestCase {
             XCTAssertEqual(row["name"] as? String, "Wächter (Mac)")
             XCTAssertEqual(row["clientName"] as? String, "Test Client")
             XCTAssertNotNil(row["scopes"] as? [String])
-            // P3 is in the watcher's grant but not in the brain's mandate: invisible.
+            // P3 is in the watcher's grant but not in the brain's mandate: not under `projects`, but listed apart as
+            // `otherProjects` (card 5DE65616, S1: the brain sees the rest of the connection so it can remove it, never add it).
             let listed = try XCTUnwrap(row["projects"] as? [[String: Any]])
             XCTAssertEqual(listed.compactMap { $0["id"] as? String }, [e.p1.uuidString])
             XCTAssertEqual(listed.first?["name"] as? String, "Allowed")
-            XCTAssertFalse(r.text.contains(e.p3.uuidString), "a project outside the mandate must not appear anywhere")
+            let other = try XCTUnwrap(row["otherProjects"] as? [[String: Any]])
+            XCTAssertEqual(other.compactMap { $0["id"] as? String }, [e.p3.uuidString])
         }
     }
 
@@ -183,7 +185,10 @@ final class ConnectionProjectsByMandateTests: XCTestCase {
             let r = try await set(e, add: [e.p2], remove: [e.p1])
             XCTAssertFalse(r.isError, r.text)
             try await assertEqual(try await projects(e, e.watcherGrant), [e.p2, e.p3])
-            XCTAssertFalse(r.text.contains(e.p3.uuidString), "the result must not reveal projects outside the mandate")
+            // P3 is outside the mandate: never under `projects`, only listed apart as `otherProjects` (card 5DE65616, S1).
+            let body = try XCTUnwrap(r.json as? [String: Any])
+            XCTAssertEqual((body["projects"] as? [[String: Any]])?.compactMap { $0["id"] as? String }, [e.p2.uuidString])
+            XCTAssertEqual((body["otherProjects"] as? [[String: Any]])?.compactMap { $0["id"] as? String }, [e.p3.uuidString])
         }
     }
 
@@ -318,12 +323,12 @@ final class ConnectionProjectsByMandateTests: XCTestCase {
             // Mixed list: P2 would be fine, P3 is not: nothing at all happens.
             let mixed = try await set(e, add: [e.p2, e.p3])
             XCTAssertEqual(mixed.text, "outside_brain_mandate")
-            let mixedRemove = try await set(e, add: [e.p2], remove: [e.p3])
-            XCTAssertEqual(mixedRemove.text, "outside_brain_mandate")
-            let removeOnly = try await set(e, remove: [e.p1, e.p3])
-            XCTAssertEqual(removeOnly.text, "outside_brain_mandate")
             try await assertEqual(try await projects(e, e.watcherGrant), [e.p1])
             try await assertEqual(try await audit(e).count, 0)
+            // Removing never needs the mandate (card 5DE65616, S3): an allowed add together with a removal outside it goes through.
+            let mixedRemove = try await set(e, add: [e.p2], remove: [e.p3])
+            XCTAssertFalse(mixedRemove.isError, mixedRemove.text)
+            try await assertEqual(try await projects(e, e.watcherGrant), [e.p1, e.p2])
         }
     }
 
@@ -355,10 +360,13 @@ final class ConnectionProjectsByMandateTests: XCTestCase {
             let r = try await set(e, remove: [e.p2])
             XCTAssertEqual(r.text, "brain_mandate_required")
             try await assertEqual(try await projects(e, e.watcherGrant), [e.p1, e.p2])
-            // Shrinking the mandate takes effect immediately as well.
+            // Shrinking the mandate takes effect immediately as well: P2 can no longer be added,
+            // but removing it stays allowed (card 5DE65616, S3: removing only takes rights away).
             try await mandate(e, projects: [e.p1])
             let shrunk = try await set(e, remove: [e.p2])
-            XCTAssertEqual(shrunk.text, "outside_brain_mandate")
+            XCTAssertFalse(shrunk.isError, shrunk.text)
+            let readd = try await set(e, add: [e.p2])
+            XCTAssertEqual(readd.text, "outside_brain_mandate")
         }
     }
 
@@ -479,6 +487,7 @@ final class ConnectionProjectsByMandateTests: XCTestCase {
             try await decision.save(on: db)
             try await CreateBrainConnectionAudits().revert(on: db)
             try await CreateBrainConnectionAudits().prepare(on: db)
+            try await AddBrainConnectionAuditUndo().prepare(on: db)
             try await assertEqual(try await BrainDecisionAudit.query(on: db).count(), 1)
             try await mandate(e)
             let r = try await set(e, add: [e.p2])
