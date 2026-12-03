@@ -4,6 +4,10 @@
 
 - Stand: `summary.concerningByProject` (command-center.yaml 1.14.0) und Abzeichen in der PWA-Seitenleiste, blockierend rot mit Symbol; Details und Prüfungen in STATUS 03.12. (4). Kein Deploy.
 - Nächster Schritt: Abnahme; native App als Folgekarte (dasselbe Feld nutzen); Server-Deploy bei Lino.
+## Checkpoint 03.12.2026 – Drei Korrekturen am Deploy-Reiter
+
+- Stand: Wiederherstellen-Text, Dateizeilen im Verlauf und Fortschrittsanzeige implementiert. Die roten und grünen Browserläufe sind belegt. Die Bilder hängen an den drei Karten. Lokale Swift- und Web-Prüfungen sowie die unabhängige Nachabnahme sind grün. Details und Vertrag unter STATUS und ADR 0048.
+- Nächster Schritt: Nach der Integration GitHub-CI und Browser-E2E auf main prüfen. Server-Deploy bei Lino.
 
 ## Checkpoint 03.12.2026 (3): Nachforderung f-6b118920, Runde 2 (`E3A96243`)
 

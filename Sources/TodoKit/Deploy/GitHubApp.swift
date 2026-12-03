@@ -321,12 +321,14 @@ struct GitHubRepoClient: Sendable {
 
     func tree(ofCommit commit: String) async throws -> String { try await read(commit: commit).tree }
 
-    /// Tree and committer date of a commit; the date is nil when GitHub sends none that can be read.
-    func read(commit: String) async throws -> (tree: String, date: Date?) {
+    /// Tree, committer date and subject from the same commit response.
+    func read(commit: String) async throws -> (tree: String, date: Date?, title: String?) {
         struct Person: Decodable { let date: String? }
-        struct Commit: Decodable { let tree: SHA; let committer: Person? }
+        struct Commit: Decodable { let tree: SHA; let committer: Person?; let message: String? }
         let c = try await request(.GET, "/git/commits/\(commit)", operation: "commit-read", as: Commit.self)
-        return (try c.tree.checked("commit-read"), c.committer?.date.flatMap { ISO8601DateFormatter().date(from: $0) })
+        let subject = c.message?.split(whereSeparator: \.isNewline).first.map { $0.trimmingCharacters(in: .whitespaces) }
+        let title = subject.flatMap { $0.isEmpty ? nil : String($0.prefix(200)) }
+        return (try c.tree.checked("commit-read"), c.committer?.date.flatMap { ISO8601DateFormatter().date(from: $0) }, title)
     }
 
     /// The last commit that touched this path in the history of the pinned repository state.

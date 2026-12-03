@@ -52,8 +52,8 @@
 						onclick={() => cardDetail.open(card)}>{t('seats.openCard', { title: seat.card })}</button
 					>
 				{:else}
-					{t('seats.card')}: {seat.card}
-					<span class="text-muted-foreground block text-xs font-normal">{t('seats.cardNotLinked')}</span>
+					{t('seats.reportedCard', { title: seat.card })}
+					<span class="text-muted-foreground block text-xs font-normal">{t('seats.cardWithoutLink')}</span>
 				{/if}
 			</p>
 		{/if}

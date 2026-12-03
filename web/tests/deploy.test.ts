@@ -130,6 +130,15 @@ describe('compare against GitHub (card A291CAB7)', () => {
 		expect(planSource({ kind: 'rollback', ref: 'abc' })).toEqual({ text: 'Stand: abc', warning: false });
 	});
 
+	it('describes a rollback with a short commit ID and its title, including legacy plans without a title', () => {
+		const ref = '0123456789abcdef0123456789abcdef01234567';
+		expect(planSource({ kind: 'rollback', ref, commitTitle: 'Kontaktseite aktualisieren' })).toEqual({
+			text: 'Stand: 0123456 · Kontaktseite aktualisieren', warning: false
+		});
+		expect(planSource({ kind: 'rollback', ref })).toEqual({ text: 'Stand: 0123456', warning: false });
+		expect(planSource({ kind: 'rollback', ref: 'Freigabe Dezember' })).toEqual({ text: 'Stand: Freigabe Dezember', warning: false });
+	});
+
 	it('asks GitHub for the choice and compares without sending any file', async () => {
 		const calls: { url: string; method: string; body: unknown }[] = [];
 		vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
