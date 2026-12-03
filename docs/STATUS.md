@@ -1,5 +1,12 @@
 # Status
 
+## Nachtrag 03.12.2026 (13): Telefon T1-4 Nachforderung R1, Kubus-Sperre strukturell (Karte `044F3620`, Abnahme f-034eb903 Runde 1)
+
+- Befund B1: Die OpenAI-Sperre hing am Wort „kubus“ im Antworttext; eine Lage-Antwort mit Kubus-Inhalt ohne das Wort wäre an OpenAI gegangen.
+- Umgesetzt: `/v1/runner/voice/jobs/{id}/transcript` liefert `cloudVoice` (`contracts/voice.yaml` 1.4.0). `false`, sobald eine gesprochene Zeile aus einem lokal-only-Projekt stammt (Projekt- oder Elternname enthält „kubus“, oder Projekt/Elternprojekt in `TODO_VOICE_LOCAL_ONLY_PROJECTS`; ohne Projekt fail-closed). Review-Zeilen nennen jetzt ihr Projekt. ADR 0030 Nachtrag R1, `BETRIEB.md` (Umgebungsvariable; für Produktion die ID von Kubus Website setzen).
+- Runner (Apple-Repo, Branch `t3/voice-r1`): OpenAI nur bei `cloudVoice: true`, gekürzte Sprachfassung (1200 Zeichen + „Den Rest findest du im Kanal.“), OpenAI-kompatible HTTP-Erkennung, Zeiten je Schritt im Log.
+- Prüfung: `VoiceBrainReplyTests` zuerst rot (`36d6e547`: 14 Tests, 5 rot), danach 14/14 grün.
+- Offen: `TODO_VOICE_LOCAL_ONLY_PROJECTS` in Produktion setzen (Deploy bei Lino); Sprachkosten in Todolino sichtbar machen (`usage.yaml` kennt nur Tokens).
 ## Nachtrag 03.12.2026 (12): Seitenleiste, Nachforderung nach Abnahme R2 (Karte `24F7DABC`, Erwartung f-0354720d; nur PWA, kein Deploy)
 
 - Anlass: Abnahme R2 „Needs changes“ (`orchestrator/runtime/abnahmen/f-0354720d-runde2.md`): im Zustand „nicht aktuell“ waren die Abzeichen mit `opacity-50` abgeblasst (Zahlen 2,2 bis 2,9 : 1); dazu Nits (graue Aufgabenzahl unbeschriftet, Reiter-Abzeichen berührt das Symbol, 10-px-Warnsymbol, Mischsymbol liest sich als „Chat“, Wort „Hinweise“ vage, am Handy kein Fehlerhinweis).
