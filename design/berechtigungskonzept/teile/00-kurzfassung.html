@@ -1,0 +1,52 @@
+<section class="kapitel" id="kurzfassung">
+<h1>Todolino · Konzept Berechtigungen und Sichtbarkeit</h1>
+<p class="unterzeile">Stand 3.12.2026 · Karte C10D41E1 · Alle vierzehn Entscheidungen sind am 3.12. gefallen, jede wie empfohlen. Nichts davon ist umgebaut. Das Kapitel Plätze hat Lino am 3.12. 11:45 als Teil-Review angenommen (Karte EF38C247).</p>
+
+<div class="kurz">
+<p><b>Worum es geht</b></p>
+<p>Vaty sah die Plätze nicht, konnte Deploys nicht freigeben und bekam Fehlercodes statt Erklärungen. Dahinter steckt ein Muster: Todolino kann Projekte teilen, aber nichts, was an einem Konto hängt. Daneben gibt es Sonderregeln „nur der Eigentümer“, die niemand begründet hat. Und wo etwas gesperrt ist, sagt die Oberfläche selten warum.</p>
+<p><b>Der Vorschlag in fünf Punkten</b></p>
+<ol>
+<li><b>Vier Gründe für eine Sperre, sonst keine:</b> fremder Inhalt, Geld und Kontingent, Geheimnisse, Unumkehrbares. Alles andere regelt die Projektrolle (Kapitel 1).</li>
+<li><b>Konto-Freigabe als zweite Art zu teilen:</b> Plätze, Macs, Sprache und Server-KI lassen sich mit Teams oder Personen teilen, in zwei Stufen: sehen und nutzen (Kapitel 1 und 2).</li>
+<li><b>Kein stummes Schloss:</b> Jede Sperre zeigt einen Satz (was fehlt, warum, wer es ändert) und, wo es etwas freizugeben gibt, den Knopf „Zugriff anfragen“ (Kapitel 5).</li>
+<li><b>Ein Ort für alles:</b> die Seite „Zugriff“ und die Zeile „Wer hat Zugriff“ an jedem Projekt, Platz, Mac und jeder Verbindung, dazu „Ansehen als Vaty“ (Kapitel 5).</li>
+<li><b>Vier Sonderregeln fallen weg,</b> weil kein Grund sie trägt (Kapitel 4, Entscheidung G1).</li>
+</ol>
+</div>
+
+<h2>Was die Bestandsaufnahme ergeben hat</h2>
+<p>189 Stellen in PWA, Apple-App, REST und MCP sind erfasst (Anhang). Kapitel 4 fasst sie zu 69 Zeilen zusammen und gibt jeder ein Urteil. 64 davon sind Sperren: 11 öffnen, 26 erklären (Satz und Knopf „Zugriff anfragen“), 27 bleiben (mit Grund). 5 Zeilen sind keine Sperre (eigene Einstellungen, fehlende Funktion, Feststellung). Die Bilder in Kapitel 4 zeigen die Stellen aus Vatys Sicht.</p>
+
+<h2>Deine Entscheidungen</h2>
+<p>Vierzehn Entscheidungen, alle am 3.12.2026 von Lino entschieden, jede wie empfohlen: P1 bis P3 mit der Annahme des Kapitels Plätze um 11:45, die übrigen elf und die Präzisierung zu P2 als Rückfragen an der Karte C10D41E1. Offen ist keine mehr. Die Begründungen und die verworfenen Möglichkeiten stehen im genannten Abschnitt.</p>
+<table>
+<tr><th style="width:6%">Kürzel</th><th style="width:33%">Frage</th><th>Entschieden</th><th style="width:9%">Abschnitt</th></tr>
+<tr><td>P1</td><td>Welche Teams sehen deine Plätze von selbst?</td><td><b>Entschieden 3.12.:</b> Teams, die du verwaltest. Andere nur nach Einschalten.</td><td>3.5</td></tr>
+<tr><td>P2</td><td>Sehen Mitglieder den Sperrgrund eines Platzes?</td><td><b>Entschieden 3.12.:</b> ja, als eines von fünf festen Wörtern (Wochenziel, Zeitfenster, Maschine belastet, Platte, Sonstiges).</td><td>3.5</td></tr>
+<tr><td>P3</td><td>Was sehen Mitglieder vom Kopf der Plätze?</td><td><b>Entschieden 3.12.:</b> nur die Zählzeile „2 von 5 Plätzen frei · 2 belegt · 1 gesperrt“ und der Satz, wer mehr sieht. Keine Ampel, kein Kontingent, kein Codex.</td><td>3.5</td></tr>
+<tr><td>G1</td><td>Fallen die vier Sonderregeln weg?</td><td><b>Entschieden 3.12.:</b> Ja, alle vier: Karte löschen ab Bearbeiten (mit Papierkorb, der dafür neu gebaut wird); „Wer hat Zugriff“ ab Lesen sichtbar; Agentenläufe und Pipeline ab Lesen sichtbar; Rückfragen und Reviews aus Agentenläufen nach Projektrolle.</td><td>4.1 bis 4.3</td></tr>
+<tr><td>G2</td><td>Zwei weitere Öffnungen</td><td><b>Entschieden 3.12.:</b> Beides: Wer ein Projekt lesen darf, sieht, welche Verbindungen zugreifen. Eine Verbindung sieht Host, Port, Pfad und Benutzer eines Deploy-Ziels wie ihre Person, nie Passwort oder Schlüssel.</td><td>4.9</td></tr>
+<tr><td>O1</td><td>OAuth: Haken „mit Unterprojekten“</td><td><b>Entschieden 3.12.:</b> Standard an, spätere Unterprojekte automatisch dabei.</td><td>6.1</td></tr>
+<tr><td>O2</td><td>Erfährt ein Agent, dass ein Projekt nur für ihn gesperrt ist?</td><td><b>Entschieden 3.12.:</b> Ja, im Klartext, nur bei Projekten, die seine Person lesen darf.</td><td>6.1</td></tr>
+<tr><td>D1</td><td>Darf jemand den eigenen Deploy-Plan freigeben?</td><td><b>Entschieden 3.12.:</b> Ja. Pläne von Agenten gibt immer ein Mensch frei.</td><td>6.2</td></tr>
+<tr><td>S1</td><td>Sprache: Wer bezahlt OpenAI?</td><td><b>Entschieden 3.12.:</b> Ein Schlüssel des Servers, Deckel je Nutzer (5 € im Monat).</td><td>6.3</td></tr>
+<tr><td>S2</td><td>Sprache: Standard für Team LAB</td><td><b>Entschieden 3.12.:</b> Aus, mit einem Klick einschaltbar.</td><td>6.3</td></tr>
+<tr><td>M1</td><td>Darf ein Mac für Projekte arbeiten, die seinem Besitzer nicht gehören?</td><td><b>Entschieden 3.12.:</b> Ja, wenn der Mac-Besitzer das Projekt am Mac zugelassen hat und der Startende im Projekt Agenten starten darf.</td><td>6.4</td></tr>
+<tr><td>M2</td><td>Wer darf Agentenläufe starten?</td><td><b>Entschieden 3.12.:</b> Standard nur der Eigentümer; je Projekt auf Verwalten oder Bearbeiten umstellbar.</td><td>6.4</td></tr>
+<tr><td>K1</td><td>Server-KI: Standard des Projekt-Schalters</td><td><b>Entschieden 3.12.:</b> Aus. Du schaltest je Projekt ein; Kubus bleibt aus bis zur Klärung.</td><td>6.5</td></tr>
+<tr><td>A1</td><td>Dauerfreigaben für Agenten</td><td><b>Entschieden 3.12.:</b> Je Projekt und Aktionsart, für alle deine Verbindungen.</td><td>6.6</td></tr>
+</table>
+
+<h2>Inhalt</h2>
+<table>
+<tr><td style="width:12%">Kapitel 1</td><td>Leitlinie und sieben Regeln, Standardwerte</td></tr>
+<tr><td>Kapitel 2</td><td>Rollenmodell: Eigentümer, Team-Mitglied, Kunde, Agent/Verbindung; Matrix</td></tr>
+<tr><td>Kapitel 3</td><td>Wer sieht die Plätze? (angenommen am 3.12.)</td></tr>
+<tr><td>Kapitel 4</td><td>Bestandsaufnahme mit Bildern und Urteil je Stelle</td></tr>
+<tr><td>Kapitel 5</td><td>Ein Ort für alles: Bausteine und Seite „Zugriff“</td></tr>
+<tr><td>Kapitel 6</td><td>Die Fälle: OAuth mit Unterprojekten, Deploy, Sprache, mehrere Macs, Claude-API, vier Einzelkarten</td></tr>
+<tr><td>Kapitel 7</td><td>Reihenfolge der Umsetzungskarten</td></tr>
+<tr><td>Anhang</td><td>Vollständige Fundstellen</td></tr>
+</table>
+</section>

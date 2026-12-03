@@ -1,0 +1,106 @@
+<section class="kapitel" id="faelle">
+<h1>Kapitel 6 · Die Fälle</h1>
+<p class="unterzeile">Je Fall: wie es heute ist, der Vorschlag, die Begründung und deine Entscheidung. Die Plätze stehen in Kapitel 3.</p>
+
+<h2>6.1 OAuth-Zustimmung mit Unterprojekten</h2>
+<p><b>Heute:</b> Beim Verbinden wählst du Projekte einzeln, über Gruppen oder „alle meine außer“. Unterprojekte gehören nicht automatisch dazu (ADR 0037 nennt das selbst vorläufig). Legt jemand später ein Unterprojekt an, bekommt der Agent „not_found“, dieselbe Antwort wie bei „gibt es nicht“. Auch Projekte, die der Agent selbst anlegt, fallen nicht in seine Auswahl. Außerdem bietet die Zustimmungsseite jedem die Rechtegruppe „Verwaltung lesen“ an, die nur für Server-Admins wirkt.</p>
+<p><b>Vorschlag:</b></p>
+<ul>
+<li>Neben jedem gewählten Projekt ein Haken „mit Unterprojekten“, Standard an. Spätere Unterprojekte sind automatisch dabei. Gilt gleich auf der Zustimmungsseite, in der Verbindungsverwaltung und für <code>set_connection_projects</code>.</li>
+<li>Projekte, die eine Verbindung selbst anlegt, gehören zu ihrer Auswahl.</li>
+<li>„Alle meine“ zählt auch Teamprojekte mit, die du verwaltest.</li>
+<li>Die Zusammenfassung vor „Erlauben“ sagt in einem Satz, was gilt: „Darf lesen und schreiben in: Kubus (mit 4 Unterprojekten, künftige eingeschlossen).“</li>
+<li>„Verwaltung lesen“ erscheint nur bei Server-Admins.</li>
+<li>Kein stummes Schloss für Agenten: Ist ein Projekt für die Person lesbar, aber für die Verbindung nicht freigegeben, bekommt der Agent die Antwort „für diese Verbindung nicht freigegeben, Hinweis an die Person ist gestellt“ statt „not_found“. Die Person sieht wie heute „Zugriff erlauben“ unter „Für dich“.</li>
+</ul>
+<p><b>Begründung:</b> Die Verbindung kann ohnehin nie mehr als die Person. Die fehlende Vererbung schützt deshalb nichts, sie erzeugt nur Nacharbeit (am 23.11. war ein ganzes Projekt für das Brain unsichtbar).</p>
+<div class="entscheidung">
+<h4>O1 · Haken „mit Unterprojekten“</h4>
+<ol><li class="empf">Entschieden 3.12. (wie empfohlen): Standard an, auch für bestehende Verbindungen beim nächsten Öffnen vorgeschlagen.</li><li>Standard aus; du setzt ihn je Projekt.</li></ol>
+</div>
+<div class="entscheidung">
+<h4>O2 · Erfährt der Agent, dass ein Projekt nur für ihn gesperrt ist?</h4>
+<ol><li class="empf">Entschieden 3.12. (wie empfohlen): ja, mit Klartext, aber nur für Projekte, die seine Person lesen darf.</li><li>Nein, es bleibt bei „not_found“ (heutiger Stand, ADR 0028).</li></ol>
+</div>
+
+<h2>6.2 Deploy-Recht</h2>
+<p><b>Heute (seit 3.12., ADR 0039 und Vertrag 1.13.0):</b> Ausführen, freigeben, ablehnen und zurückrollen darf, wer im Projekt Bearbeiten hat. Vaty kann Kubus-Deploys also freigeben. Interne Adressen sind für alle Konten offen; gesperrt bleiben nur Adressen, über die man den Server selbst angreifen könnte. Ziele anlegen und den Host-Schlüssel bestätigen braucht Verwalten. Zugangsdaten zeigt der Server nie wieder an. Produktiv-Deploys verlangen eine eigene Bestätigung. Agenten können planen, aber nie freigeben.</p>
+<p><b>Vorschlag:</b> So lassen. Das entspricht den Regeln: Deploy gehört zum Projekt, also entscheidet die Projektrolle; gesperrt sind nur Geheimnisse und der Schritt nach außen ohne Mensch. Drei kleine Nacharbeiten:</p>
+<ul>
+<li>Wer nur Lesen hat, sieht am deaktivierten Knopf: „Deploys starten und freigeben braucht Bearbeiten. Lino oder Vaty können das ändern.“</li>
+<li>Der Agenten-Befehl „Ziel testen“ schreibt eine Probedatei, braucht aber nur ein Lese-Recht. Er soll ein Schreib-Recht verlangen.</li>
+<li>Die wirkungslose Server-Einstellung „Interne Deploy-Ziele“ wird entfernt.</li>
+</ul>
+<div class="entscheidung">
+<h4>D1 · Darf jemand seinen eigenen Deploy-Plan freigeben?</h4>
+<ol><li class="empf">Entschieden 3.12. (wie empfohlen): ja. Bei zwei Personen wäre ein Vier-Augen-Zwang wieder eine künstliche Sperre. Pläne von Agenten gibt immer ein Mensch frei.</li><li>Nein, nur eine andere Person darf freigeben.</li><li>Nur bei Produktiv-Zielen muss es eine andere Person sein.</li></ol>
+<p class="klein">Heute gibt es dafür keine Sperre; der Plan zeigt nur an, dass er von dir stammt.</p>
+</div>
+
+<h2>6.3 Sprache</h2>
+<p><b>Heute:</b> Die Sprachstrecke (ADR 0030) läuft über einen Mac mit der Fähigkeit „sprache“. Der Mac gehört einer Person, nur sie kann ihn nutzen. Der Server ruft keine fremde KI auf. Riskante Sprachbefehle (löschen, übertragen, Freigabe entziehen, deployen) werden nie ausgeführt.</p>
+<p><b>Vorschlag (nach Lino, 3.12. 09:10):</b></p>
+<ul>
+<li><b>„Sprache nutzen“</b> ist eine Konto-Freigabe der Stufe „nutzen“: an Personen oder Teams, Vaty eingeschlossen.</li>
+<li><b>Was die Sprache sieht und tut, folgt der sprechenden Person.</b> Vaty hört und ändert per Sprache nur, was er auch in der Oberfläche darf.</li>
+<li><b>Weg je Nutzer einstellbar:</b> OpenAI, ein bestimmter Mac oder automatisch. Wählbar sind nur Macs, die für die Person freigegeben sind (6.4).</li>
+<li><b>Kosten:</b> OpenAI-Verbrauch je Nutzer sichtbar, mit Deckel je Nutzer. Ist der Deckel erreicht, sagt die Sprache das und nennt, wer ihn hebt.</li>
+<li><b>Riskante Befehle</b> bleiben gesperrt. Die Antwort sagt warum und wo es geht („Das mache ich nicht per Sprache. Du findest es in der Karte.“).</li>
+</ul>
+<div class="entscheidung">
+<h4>S1 · Wer bezahlt OpenAI?</h4>
+<ol><li class="empf">Entschieden 3.12. (wie empfohlen): ein Schlüssel des Servers, Deckel je Nutzer (5 € im Monat, je Person änderbar).</li><li>Jeder Nutzer hinterlegt einen eigenen Schlüssel.</li></ol>
+</div>
+<div class="entscheidung">
+<h4>S2 · Standard für Team LAB</h4>
+<ol><li class="empf">Entschieden 3.12. (wie empfohlen): aus, mit einem Klick je Person oder Team einschaltbar (kostet Geld, Regel 2).</li><li>Für Teams, die du verwaltest, automatisch an.</li></ol>
+</div>
+
+<h2>6.4 Mehrere Macs und Runner</h2>
+<p><b>Heute:</b> Ein Mac gehört dem Konto, das ihn gekoppelt hat. Für alle anderen existiert er nicht. An ein Projekt binden kann ihn nur der Eigentümer des Projekts, und nur den eigenen Mac. Mehrere Macs je Person gehen, teilen sich aber keine Arbeit.</p>
+<p><b>Vorschlag:</b></p>
+<ul>
+<li>Der Besitzer gibt seinen Mac frei wie die Plätze. <b>Sehen:</b> Name, online oder nicht, belegt oder frei; was läuft, nur bei lesbaren Projekten. <b>Nutzen:</b> getrennt für „Sprache“ und „Agentenläufe“.</li>
+<li>Agentenläufe auf einem fremden Mac führen dort Code aus. Deshalb lässt der Mac-Besitzer jedes Projekt am Mac ausdrücklich zu. Gestartet wird nur von Personen, die im Projekt Agenten starten dürfen (Kapitel 2).</li>
+<li>Mehrere Macs teilen sich die Aufgaben: Der Server nimmt den ersten freien, erlaubten Mac. Der Besitzer kann eine Reihenfolge festlegen.</li>
+<li>An jedem Mac steht der Baustein „Wer hat Zugriff“: wer ihn sieht, wer ihn wofür nutzt.</li>
+</ul>
+<div class="entscheidung">
+<h4>M1 · Darf ein Mac für Projekte arbeiten, die seinem Besitzer nicht gehören?</h4>
+<ol><li class="empf">Entschieden 3.12. (wie empfohlen): ja, wenn der Mac-Besitzer das Projekt am Mac zugelassen hat und der Startende im Projekt Agenten starten darf.</li><li>Nein, ein Mac arbeitet nur für Projekte seines Besitzers (heute).</li></ol>
+</div>
+<div class="entscheidung">
+<h4>M2 · Wer darf Agentenläufe starten?</h4>
+<ol><li class="empf">Entschieden 3.12. (wie empfohlen): Standard nur der Eigentümer; je Projekt umstellbar auf „ab Verwalten“ oder „ab Bearbeiten“. Sehen dürfen die Läufe alle ab Lesen.</li><li>Immer ab Verwalten.</li><li>Bleibt beim Eigentümer.</li></ol>
+<p class="klein">Ein Lauf verbraucht dein Kontingent und führt Code auf deinem Mac aus. Deshalb bleibt der Standard eng, aber du kannst ihn öffnen.</p>
+</div>
+
+<h2>6.5 Claude-API-Anbindung des Servers</h2>
+<p><b>Heute:</b> Es gibt sie nicht. Geplant (Lino, 3.12. 09:50): zuerst die Chat-Antworten des Chat-Wächters auf dem Server, damit er auch antwortet, wenn der Mac aus ist; danach die Sofortbestätigung der Sprachstrecke. Haiku 5.5 für Einfaches, Sonnet 5.5 für Schwierigeres.</p>
+<p><b>Vorschlag:</b></p>
+<ul>
+<li><b>Einschalten:</b> nur Server-Admins. Der Schlüssel liegt im Secret-Speicher des Servers, nie in Git oder im Chat; angelegt wird er von Lino in der Console.</li>
+<li><b>Wer sie nutzen darf:</b> Konto-Freigabe „nutzen“ durch den Admin an Personen oder Teams. Standard: nur Lino.</li>
+<li><b>Welche Daten hingehen:</b> je Projekt ein Schalter „Server-KI darf Inhalte dieses Projekts verarbeiten“, gesetzt vom Eigentümer, vererbt auf Unterprojekte. Ist er aus, verlässt nichts aus dem Projekt den Server. Ist er an, steht am Projekt für alle sichtbar: „Server-KI an: Kartentexte und Chats dieses Projekts können an Anthropic gehen.“</li>
+<li><b>Umfang je Aufruf:</b> nur die Karte und der Chat, um die es geht. Keine Anhänge, keine Zugangsdaten, keine anderen Projekte.</li>
+<li><b>Kosten:</b> Ausgabenlimit in der Console unter 200 $ im Monat; Verbrauch in der PWA, Warnung bei 80 %. Bei erreichtem Limit geht Unklares wie heute ans Brain.</li>
+<li><b>Protokoll:</b> je Aufruf Projekt, Zweck, Modell, Menge und Kosten, ohne Inhalte. Sichtbar für Admin und Eigentümer des Projekts.</li>
+</ul>
+<div class="entscheidung">
+<h4>K1 · Standard des Projekt-Schalters</h4>
+<ol><li class="empf">Entschieden 3.12. (wie empfohlen): aus. Du schaltest ihn je Projekt ein, Unterprojekte folgen. Kubus bleibt aus, bis die Datenschutzlage gegenüber Anthropic geklärt ist.</li><li>An für Projekte, die nur dir gehören und mit niemandem geteilt sind; sonst aus.</li></ol>
+</div>
+
+<h2>6.6 Die vier Einzelkarten</h2>
+<table>
+<tr><th style="width:25%">Karte</th><th>Stand</th><th>Einordnung im Konzept</th></tr>
+<tr><td><b>F96206D5</b> Rechte-Abfragen der Agenten vom Handy freigeben</td><td>offen</td><td>Wird gebaut, auf den vorhandenen Bestätigungsanfragen und Push. Erlauben darf nur die Person, deren Sitzung fragt (Code auf ihrem Mac). Nie automatisch erlauben. Die Anfrage erscheint in „Für dich“ wie jede andere Anfrage aus Kapitel 5.</td></tr>
+<tr><td><b>C35D897E</b> OAuth-Zustimmungsfenster schöner</td><td>erledigt (11.11.)</td><td>Gestaltung steht. Es fehlen nur die Punkte aus 6.1: Haken „mit Unterprojekten“, Satz-Zusammenfassung, „Verwaltung lesen“ nur für Admins.</td></tr>
+<tr><td><b>2B04E7A6</b> Hinweis, wenn ein Agent auf ein nicht freigegebenes Projekt zugreift</td><td>gebaut (3.11.)</td><td>Das ist das Vorbild für „Zugriff anfragen“: Hinweis in „Für dich“ mit „Erlauben“ und „Ignorieren“. Kapitel 5 verallgemeinert ihn von Verbindungen auf Personen.</td></tr>
+<tr><td><b>5364575A</b> Berechtigungen für Agenten genehmigen (ShowerNow)</td><td>offen</td><td>Dauerfreigaben je Projekt und Aktionsart (Build-Upload, Push, Merge): erteilt vom Eigentümer, am Projekt sichtbar, jederzeit widerrufbar; der Agent liest sie beim Sitzungsstart. Zusammen mit F96206D5 bauen: einzeln erlauben, oder „immer für dieses Projekt“. Server-Deploys und App-Store-Veröffentlichungen bleiben ausgenommen.</td></tr>
+</table>
+<div class="entscheidung">
+<h4>A1 · Dauerfreigaben für Agenten</h4>
+<ol><li class="empf">Entschieden 3.12. (wie empfohlen): je Projekt und Aktionsart, für alle deine Verbindungen in diesem Projekt.</li><li>Zusätzlich je Verbindung einzeln einstellbar.</li></ol>
+</div>
+</section>
