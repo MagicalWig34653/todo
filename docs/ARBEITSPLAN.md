@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 03.12.2026 (4): Was ist neu in update.sh (`1A69D7DF`, f-b9ec0d6d)
+
+- Stand: Änderungsliste im Image-Label, Anzeige vor der Bestätigung, Fallback ohne Liste; Details in STATUS 03.12. (4). Kein Deploy.
+- Nächster Schritt: nach dem Merge `update.sh --dry-run --tag sha-<neu>` gegen GHCR als Echtprobe; Server-Update bei Lino.
+
 ## Checkpoint 03.12.2026 (3): Nachforderung f-6b118920, Runde 2 (`E3A96243`)
 
 - Stand: Löschen als eigener Schritt (Test `delete`, Lauf `failedPath`), Sperrcodes je Grund plus `deploy_target_unresolvable`, Host in der Sperrmeldung, Befunde 5 und 6, Bilder mit „Hier prüfen“-Zeilen; Details in STATUS 03.12. (3). Kein Deploy.

@@ -87,6 +87,8 @@ jobs:
         run: scripts/test-settings.sh
       - name: deploy branch file list (settings.sh runtime files)
         run: scripts/test-deploy-branch.sh
+      - name: update.sh (readiness URL, change list before the confirmation)
+        run: scripts/test-update.sh
 
   web:
     name: PWA (check, build, vitest)

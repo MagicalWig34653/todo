@@ -17,8 +17,8 @@ digest_of() {
   curl -fsSI -H "Authorization: Bearer $TOKEN" -H "Accept: $ACCEPT" "https://ghcr.io/v2/${REPO}/manifests/$1" 2>/dev/null \
     | tr -d '\r' | awk 'tolower($1)=="docker-content-digest:" {print $2}'
 }
-# Commit the image of a tag was built from (label org.opencontainers.image.revision); empty when it cannot be read.
-revision_of() {
+# Config JSON of the image of a tag (with its labels; for a multi-arch index the first amd64/arm64 image); fails when it cannot be read.
+image_config_of() {
   local index manifest config
   index="$(curl -fsS -H "Authorization: Bearer $TOKEN" -H "Accept: $ACCEPT" "https://ghcr.io/v2/${REPO}/manifests/$1")" || return 1
   manifest="$(printf '%s' "$index" | tr -d '\n ' | grep -o '"digest":"sha256:[0-9a-f]*","size":[0-9]*,"platform":{"architecture":"\(amd64\|arm64\)"' | head -1 | grep -o 'sha256:[0-9a-f]*' || true)"
@@ -27,8 +27,17 @@ revision_of() {
   fi
   config="$(printf '%s' "$index" | tr -d '\n ' | grep -o '"config":{[^}]*}' | grep -o 'sha256:[0-9a-f]*' | head -1 || true)"
   [ -n "$config" ] || return 1
-  curl -fsSL -H "Authorization: Bearer $TOKEN" "https://ghcr.io/v2/${REPO}/blobs/${config}" \
-    | grep -o '"org.opencontainers.image.revision":"[0-9a-f]*"' | head -1 | sed 's/.*:"\([0-9a-f]*\)"/\1/' || true
+  curl -fsSL -H "Authorization: Bearer $TOKEN" "https://ghcr.io/v2/${REPO}/blobs/${config}"
+}
+# Commit in an image config (label org.opencontainers.image.revision); empty when there is none.
+revision_in_config() {
+  printf '%s' "$1" | grep -o '"org.opencontainers.image.revision":"[0-9a-f]*"' | head -1 | sed 's/.*:"\([0-9a-f]*\)"/\1/' || true
+}
+# Commit the image of a tag was built from; empty when it cannot be read.
+revision_of() {
+  local config
+  config="$(image_config_of "$1")" || return 1
+  revision_in_config "$config"
 }
 
 # Sets TAG to the newest sha-<commit> tag (the one whose digest equals FOLLOW_TAG, default edge).
