@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { de } from '../src/lib/i18n/de.js';
 import { usageView, type AssistantStatus } from '../src/lib/assistantUsage.js';
 import { findEntry, SERVER_CATEGORY_BY_ENTRY, settingsPath } from '../src/lib/settingsNav.js';
+import { showsDefault, type ServerSetting } from '../src/lib/adminSettings.js';
+import { assistantNote } from '../src/lib/assistantUsage.js';
 
 const base: AssistantStatus = {
 	enabled: true,
@@ -60,5 +62,17 @@ describe('assistant usage view (A3402FAD)', () => {
 		expect(de[entry!.label]).toBe('Claude-API');
 		expect(SERVER_CATEGORY_BY_ENTRY['verwaltung-claude-api']).toBe('assistant');
 		expect(settingsPath('verwaltung-claude-api')).toBe('/settings/admin-claude-api');
+	});
+	it('shows no empty "Standard:" line (assistant.projects defaults to no project)', () => {
+		const setting = { key: 'assistant.projects', type: 'stringList', secret: false, defaultValue: '' } as unknown as ServerSetting;
+		expect(showsDefault(setting)).toBe(false);
+		expect(showsDefault({ ...setting, key: 'assistant.monthlyLimitUSD', type: 'int', defaultValue: 200 } as unknown as ServerSetting)).toBe(true);
+		expect(showsDefault({ ...setting, secret: true, defaultValue: undefined } as unknown as ServerSetting)).toBe(false);
+	});
+	it('marks a message the server left for the brain', () => {
+		expect(assistantNote({ assistantState: 'brain' })).toBe('comments.assistant.brain');
+		expect(assistantNote({ assistantState: 'answered' })).toBeNull();
+		expect(assistantNote({})).toBeNull();
+		expect(de['comments.assistant.brain']).toBe('An das Brain weitergegeben');
 	});
 });

@@ -358,4 +358,47 @@ final class ChatAssistantTests: XCTestCase, @unchecked Sendable {
         try fresh.applyHot(defaults, strict: true)
         XCTAssertEqual(fresh.assistantProjects, [], "no project is released by default (customer projects stay off)")
     }
+
+    // MARK: Visible state and failures
+
+    /// The chat shows what the server did with a message: answered, or left for the brain (card A3402FAD, image review).
+    func testCommentListShowsWhatTheServerDidWithAMessage() async throws {
+        let (f, _) = try await fixture(responses: [
+            FakeAnthropic.reply(model: "claude-haiku-5-5", art: "antwort", text: "Die Login-Seite ist in Arbeit."),
+            FakeAnthropic.reply(model: "claude-haiku-5-5", art: "brain"),
+        ])
+        defer { Task { await f.test.shutdown() } }
+        let answered = try await personMessage(f, "Wie weit ist die Login-Seite?")
+        _ = await ChatAssistant.handle(commentID: answered, app: f.app)
+        let forwarded = try await personMessage(f, "Wer entscheidet über das Design?")
+        _ = await ChatAssistant.handle(commentID: forwarded, app: f.app)
+        let untouched = try await personMessage(f, "Noch eine Notiz")
+
+        let reply = try await f.test.rawReply(.GET, "/v1/tasks/\(f.taskID)/comments", body: Data(), token: f.token)
+        XCTAssertEqual(reply.status, .ok)
+        let list = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(reply.text.utf8)) as? [[String: Any]])
+        func state(_ id: UUID) -> String? { list.first { ($0["id"] as? String) == id.uuidString }?["assistantState"] as? String }
+        XCTAssertEqual(state(answered), "answered")
+        XCTAssertEqual(state(forwarded), "brain")
+        XCTAssertNil(state(untouched), "a message the server never handled carries no state")
+        let agentReply = try XCTUnwrap(list.first { ($0["authorKind"] as? String) == "agent" })
+        XCTAssertNil(agentReply["assistantState"])
+    }
+
+    /// A failure after the claim still closes the run: counted tokens stay, the message stays for the brain.
+    func testFailureAfterTheCallClosesTheRunForTheBrain() async throws {
+        let (f, _) = try await fixture(responses: [FakeAnthropic.reply(model: "claude-haiku-5-5", art: "antwort", text: "Ist erledigt.", input: 300)])
+        defer { Task { await f.test.shutdown() } }
+        let id = try await personMessage(f, "Ist die Login-Seite fertig?")
+        // The reply's idempotency key is already taken with another text: posting the answer fails after the API call.
+        let owner = try await XCTUnwrapAsync(await User.find(f.userID, on: f.app.db))
+        _ = try await CommentService.create(taskID: f.taskID, user: owner, body: "Anderer Text", idempotencyKey: "assistant-\(id.uuidString)", on: f.app.db)
+        let outcome = await ChatAssistant.handle(commentID: id, app: f.app)
+        XCTAssertEqual(outcome, .brain("error"))
+        let found = try await AssistantRun.query(on: f.app.db).first()
+        let run = try XCTUnwrap(found)
+        XCTAssertEqual(run.outcome, "brain")
+        XCTAssertEqual(run.reason, "error")
+        XCTAssertEqual(run.inputTokens, 300)
+    }
 }
