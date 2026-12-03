@@ -21,22 +21,32 @@ Gemessen mit [`../ist/klickwege.spec.ts`](../ist/klickwege.spec.ts), neue Wege K
 
 | Weg | Desktop vorher → jetzt | Handy vorher → jetzt |
 |---|---:|---:|
+| 1 Karte anlegen (im offenen Projekt) | 2 → 2 | 2 → 2 |
+| 2 Frage beantworten (Für dich, Option) | 1 → 1 | 1 → 1 |
+| 2b Frage beantworten (über Überblick) | 3 → 3 | 4 → 4 |
+| 3 Review entscheiden (über Überblick) | 3 → 3 | 4 → 4 |
 | K1 Karte mit allen Feldern öffnen | 1 → 1 | 1 → 1 |
-| K2 Fälligkeit setzen | 2 (+1 Bildschirm Scrollen) → **2 ohne Scrollen** | 2 (+1 Scrollen) → 2 (+1 Scrollen, Seitenspalte steht unter dem Text) |
-| K3 Status „In Arbeit“ setzen | 1 → **2** („⋯“, „In Arbeit“) | 1 → **2** |
+| K2 Fälligkeit setzen | 2 (+1 Bildschirm Scrollen) → **2 ohne Scrollen** | 2 (+1 Scrollen) → **2 ohne Scrollen** (Planung steht am Handy direkt unter dem Titel) |
+| K3 Status „In Arbeit“ setzen | 1 → **2** („⋯“, „In Arbeit“; auch im Kartenfenster-„⋯“) | 1 → **2** |
 | K4 Titel ändern | 2 (+1 Scrollen) → **2 ohne Scrollen** | 2 (+1 Scrollen) → **2 ohne Scrollen** |
-| K5 Fortschritt (Bericht) lesen | 2 → 2 (Reiter „Verlauf“) | 2 → 2 |
+| K5 Fortschritt lesen | 2 → 2 (Reiter „Verlauf“ oder „Alle … im Verlauf“) | 2 → 2 (+1 Scrollen bis zu den Reitern, weil die Planung jetzt oben steht) |
 | K6 Karte löschen | 3 → 3 | 3 → 3 |
 | Bedienelemente je Zeile | 5 → **2** (+ „⋯“) | 5 → 2 (+ „⋯“) |
 
-- Ehrlich: Status setzen kostet einen Klick mehr; dafür sind die Zeilen ruhig und alles andere liegt an einem Ort. Speichern der Planung braucht keinen eigenen Klick mehr.
-- Wege 1, 2b, 3 der Ist-Messung scheitern im Messskript unabhängig von diesem Schritt (Knopf „Aufgabe hinzufügen“ öffnet seit Karte `A42C423B` den großen Entwurf; Locator der Überblick-Reiter wie schon in Schritt 1).
+- Ehrlich: Status setzen kostet einen Klick mehr; dafür sind die Zeilen ruhig und alles andere liegt an einem Ort. Speichern der Planung braucht keinen eigenen Klick mehr. Am Handy kostet der Weg zum Verlauf jetzt einen Bildschirm Scrollen, dafür ist die Planung sofort da.
+- Wege 1, 2b und 3 (Abnahme-Nacharbeit, B11): Das Messskript nutzt jetzt den großen Kartenentwurf (seit Karte `A42C423B`) und die Abschnittsknöpfe des Überblicks. Der Überblick zeigt nur Projekte in der Ansicht „Projektmanagement“; das Skript stellt die Projekte für 2b/3 dorthin und danach zurück (vorbestehend, nicht Teil dieses Schritts).
 
 ## Bilder
 
 `vorher/` (Stand `805add6`) und `nachher/`, je `<ansicht>-<desktop|handy>-<hell|dunkel>.jpg` (1280 × 800 und 390 × 844):
 `projekt-liste`, `aufgabe-details` (vorher: aufgeklappte Details) bzw. `zeilenmenue` (nachher: Menü „⋯“), `karte-uebersicht`,
 `karte-verlauf` (vorher: Reiter „Bericht“), `anstehend`. Erzeugt mit [`bilder.spec.ts`](bilder.spec.ts); was man je Bild prüft: [`BILDER.md`](BILDER.md).
+
+Abnahme-Nacharbeit (B3, B10), erzeugt mit [`abnahme-bilder.spec.ts`](abnahme-bilder.spec.ts), Handy in echter Touch-Emulation
+(`hasTouch`, `isMobile`, „⋯“ angetippt): `kartenmenue-status`, `karte-status-geaendert`, `faelligkeit-gespeichert`, `karte-technik`,
+`loeschen-rueckfrage`, `verschieben-formular`, `ohne-recht`, `leer`, `karte-laden`, `karte-fehler`; dazu neu aufgenommen
+`projekt-liste`, `zeilenmenue`, `karte-uebersicht`. An der Karte hängt je Ansicht ein Sammelbild (alle vier Varianten, oben die Zeile
+„Hier prüfen: …“).
 
 ## Tests
 
