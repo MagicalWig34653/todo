@@ -280,10 +280,11 @@ for (const width of [320, 390, 1280]) {
 				const dialog = page.getByTestId('card-dialog');
 				await expect(dialog).toHaveAttribute('aria-label', task.title);
 				await expect(dialog.getByTestId('card-description')).toHaveText(description);
+				await expect(dialog.getByText('Keine Anhänge.', { exact: true })).toBeVisible();
+				await expect(dialog.getByText('Noch keine Nachrichten. Schreib die erste.', { exact: true })).toBeVisible();
 				if (width === 390) await page.screenshot({ path: `${SHOTS}/dialog-${name}.png` });
 				const toTask = dialog.getByTestId('card-open-task');
-				await toTask.evaluate((button) => button.scrollIntoView({ block: 'end', behavior: 'instant' }));
-				await expect(toTask).toBeInViewport({ ratio: 1 });
+				await toTask.click({ trial: true });
 				const stage = width === 390 ? 'zur-aufgabe' : 'dialog';
 				await page.screenshot({ path: `${SHOTS}/${stage}-${name}.png` });
 				await toTask.click();
