@@ -25,6 +25,15 @@
     - `assistant-chat` 6/6: Antwort, unklar → Brain, schwierig → Sonnet, 80-%-Warnung
     - `assistant-off` 1/1
   - Bilder 390/1280 hell und dunkel an der Karte.
+- **Bildsichtung des Brain (Needs changes auf `bba8e43`, umgesetzt, Freigabe auf `688957b`):**
+  - Kasten heißt „Freigabe und Limit“, der Hilfetext nennt nur das Docker-Secret.
+  - Ein leeres „Standard:“ wird ausgeblendet (`showsDefault`).
+  - Die Antwort beginnt nicht mehr mit „Gern:“.
+  - Neu: `assistantState` (`answered`/`brain`) an Personen-Nachrichten in der Kommentarliste; die PWA zeigt „An das Brain weitergegeben“.
+  - Ein Lauf, der nach dem Claim scheitert, wird als `brain`/`error` abgeschlossen und bleibt nicht auf `pending`.
+  - E2E prüft bei 390: „Speichern“ liegt über der Tab-Leiste; Chat am Ende mit sichtbarem, nicht verdecktem Eingabefeld (`4d34ca0f`).
+  - Rot zuerst `7475461` (Swift 5 Fehler, Vitest 2), grün `688957b`.
+  - Volle Suite: `swift test` 1353 (37 übersprungen, 0 Fehler), Vitest 77/1008, `svelte-check` 0, `assistant-chat` 6/6, `assistant-off` 1/1.
 - **Offen:**
   - Doppelte Antworten, wenn der Mac-Wächter schneller ist (Folgeschritt im Orchestrator, ADR 0049).
   - Stufe 2 (Sofortbestätigung Sprache).

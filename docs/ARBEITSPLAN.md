@@ -6,8 +6,9 @@
   - Der Server beantwortet Personen-Nachrichten im Karten-Chat (Haiku, schwierig → Sonnet). Unklares bleibt für das Brain.
   - Freigabe je Projekt, Monatslimit, Verbrauchsanzeige mit 80-%-Warnung.
   - ADR 0049; Details in STATUS 03.12. (4). Kein Deploy.
+  - Bildsichtung des Brain umgesetzt und freigegeben (`688957b`, Nachtrag `4d34ca0f`); volle Suite grün (Swift 1353/0 Fehler, Vitest 1008).
 - **Nächster Schritt:**
-  - Abnahme durch das Brain (f-b9ea9a80).
+  - PR mit grüner CI, dann Abnahme durch das Brain (f-b9ea9a80).
   - Lino legt das Secret `todo_anthropic_key` an und gibt Projekte frei.
   - Orchestrator: Der Wächter überspringt Nachrichten, die der Server schon beantwortet hat.
   - Danach Stufe 2.
