@@ -1,5 +1,6 @@
 // Builds the PDFs of the permission concept from the HTML parts in ./teile.
 //   node design/berechtigungskonzept/render.mjs plaetze   -> kapitel-plaetze.pdf (part review, card EF38C247)
+//   node design/berechtigungskonzept/render.mjs lino      -> kapitel-lino.pdf (short version for Lino, kurz/lino.html)
 //   node design/berechtigungskonzept/render.mjs           -> konzept.pdf (all parts in file name order)
 // Needs Playwright with Chromium; PW_ROOT points to a folder whose node_modules has it (default: ../../web).
 import { createRequire } from 'node:module';
@@ -12,11 +13,13 @@ const require = createRequire(resolve(process.env.PW_ROOT ?? resolve(here, '../.
 const { chromium } = require('playwright');
 
 const only = process.argv[2];
+// 'lino' is the short version for Lino (kurz/lino.html, at most 10 pages) -> kapitel-lino.pdf
+const short = only === 'lino';
 const parts = readdirSync(resolve(here, 'teile')).filter((f) => f.endsWith('.html')).sort();
-const chosen = only ? parts.filter((f) => f.includes(only)) : parts;
+const chosen = short ? ['lino'] : only ? parts.filter((f) => f.includes(only)) : parts;
 if (chosen.length === 0) throw new Error(`no part matches "${only}"`);
-const title = only === 'plaetze' ? 'Todolino · Wer sieht die Plätze?' : 'Todolino · Konzept Berechtigungen und Sichtbarkeit';
-const body = chosen.map((f) => readFileSync(resolve(here, 'teile', f), 'utf8')).join('\n');
+const title = short ? 'Todolino · Berechtigungen, Kurzfassung für Lino' : only === 'plaetze' ? 'Todolino · Wer sieht die Plätze?' : 'Todolino · Konzept Berechtigungen und Sichtbarkeit';
+const body = short ? readFileSync(resolve(here, 'kurz', 'lino.html'), 'utf8') : chosen.map((f) => readFileSync(resolve(here, 'teile', f), 'utf8')).join('\n');
 const html = `<!doctype html><html lang="de"><head><meta charset="utf-8"><title>${title}</title><link rel="stylesheet" href="konzept.css"></head><body>${body}</body></html>`;
 const htmlFile = resolve(here, only ? `.kapitel-${only}.html` : '.konzept.html');
 writeFileSync(htmlFile, html);
