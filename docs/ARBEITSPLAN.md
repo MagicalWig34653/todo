@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 03.12.2026 (6): Seitenleiste markiert offene Fragen und Reviews (`24F7DABC`)
+
+- Stand: `summary.concerningByProject` (command-center.yaml 1.14.0) und Abzeichen in der PWA-Seitenleiste, blockierend rot mit Symbol; Details und Prüfungen in STATUS 03.12. (4). Kein Deploy.
+- Nächster Schritt: Abnahme; native App als Folgekarte (dasselbe Feld nutzen); Server-Deploy bei Lino.
+
 ## Checkpoint 03.12.2026 (5): Was ist neu in update.sh (`1A69D7DF`, f-b9ec0d6d)
 
 - Stand: Änderungsliste im Image-Label, Anzeige vor der Bestätigung, Fallback ohne Liste; Details in STATUS 03.12. (5). Kein Deploy.

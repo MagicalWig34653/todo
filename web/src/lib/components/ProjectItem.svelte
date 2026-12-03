@@ -11,6 +11,8 @@
 	import Popover from './app/Popover.svelte';
 	import MenuItem from './app/MenuItem.svelte';
 	import Self from './ProjectItem.svelte';
+	import AttentionMark from './AttentionMark.svelte';
+	import { markOf } from '#lib/sidebarAttention.js';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import Star from '@lucide/svelte/icons/star';
@@ -44,6 +46,8 @@
 	const project = $derived(node.project);
 	const collapsed = $derived(!!workspace.collapsed[project.id]);
 	const count = $derived(workspace.counts.get(project.id) ?? 0);
+	/** Own questions and reviews; a collapsed parent also shows those of its hidden sub-projects (card 24F7DABC). */
+	const mark = $derived(markOf(workspace.projectAttention, !flat && collapsed && node.children.length > 0 ? selfAndDescendants(all, project.id) : [project.id]));
 	const fav = $derived(!!project.isFavorite);
 	const mine = $derived(isOwner(project));
 	const role = $derived(roleOf(project));
@@ -164,6 +168,7 @@
 					{#if project.ownerName}<span class="max-w-20 truncate">{project.ownerName}</span>{/if}
 				</span>
 			{/if}
+			<AttentionMark class={!mine && depth === 0 ? 'ml-1' : 'ml-auto'} {mark} testid="project-attention" />
 		</button>
 		{#if count > 0}<span class="text-muted-foreground group-hover:hidden group-focus-within:hidden pr-1.5 text-xs" data-tabular data-testid="project-count">{count}</span>{/if}
 		<Popover

@@ -24,6 +24,8 @@
 	import PlanningView from './PlanningView.svelte';
 	import HelpMenu from './HelpMenu.svelte';
 	import UserMenu from './UserMenu.svelte';
+	import AttentionMark from './AttentionMark.svelte';
+	import type { Mark } from '#lib/sidebarAttention.js';
 	import ShortcutList from './help/ShortcutList.svelte';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import CalendarCheck from '@lucide/svelte/icons/calendar-check';
@@ -266,7 +268,7 @@
 
 <svelte:window {onkeydown} />
 
-{#snippet tabButton(label: string, Ic: Icon, active: boolean, onclick: () => void, expanded?: boolean, controls?: string)}
+{#snippet tabButton(label: string, Ic: Icon, active: boolean, onclick: () => void, expanded?: boolean, controls?: string, mark?: Mark)}
 	<button
 		type="button"
 		class={[
@@ -278,7 +280,10 @@
 		aria-controls={controls}
 		{onclick}
 	>
-		<Ic class="size-5" aria-hidden="true" />
+		<span class="relative">
+			<Ic class="size-5" aria-hidden="true" />
+			{#if mark}<AttentionMark class="absolute -top-2 left-3 h-4 min-w-4 px-1 text-[10px]" {mark} testid="tab-attention" />{/if}
+		</span>
 		<span>{label}</span>
 	</button>
 {/snippet}
@@ -431,7 +436,7 @@
 		class="bg-background/95 fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t pb-[env(safe-area-inset-bottom)] backdrop-blur menu:hidden"
 		aria-label={t('nav.main')}
 	>
-		{@render tabButton(t('nav.forYou'), Sparkles, view === 'forYou', () => go('forYou'))}
+		{@render tabButton(t('nav.forYou'), Sparkles, view === 'forYou', () => go('forYou'), undefined, undefined, { count: workspace.attentionCount, blocking: workspace.blockingCount })}
 		{@render tabButton(t('nav.today'), CalendarCheck, view === 'today', () => go('today'))}
 		{@render tabButton(t('nav.upcoming'), CalendarClock, view === 'upcoming', () => go('upcoming'))}
 		{@render tabButton(t('nav.search'), Search, view === 'search', () => go('search'))}
