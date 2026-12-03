@@ -60,6 +60,20 @@
 - Tests zuerst rot (Commit `4061b5a4` „Specify start_on …“: Kompilierfehler, nach Modellfeld 52 Fehlschläge in 20 Tests), dann grün: `TimelineTests` (8) und `MCPPlanningToolsTests` (13). MariaDB (eigene Wegwerf-Instanz 13.1.2): `TimelineTests` 8/8 grün inkl. Migrationstest, dazu `MCPPlanningToolsTests`, `PlanningExtTests`, `ScheduleTests` 41/41 (Instanz danach entfernt). Volle Swift-Suite (SQLite) nach Rebase: 1.355 Fälle, 37 übersprungen, 0 Fehler. GitHub-CI grün (Lauf 47192568981 auf `f3d759a0`, enthält `1dd3b2f8`).
 - Offen: Sync (`task.planning`, Feed) trägt `startOn` noch nicht (Apple braucht es erst mit der Zeitleiste); kein MCP-Werkzeug für Zeitleiste und Meilenstein-Ändern.
 
+## Nachtrag 04.12.2026 – Schritt 2 „Ein Kartenfenster“: Abnahme-Nacharbeit (Karte `5D791330`, Bericht `abnahmen/f-a117e8e4.md`, B1–B11; nur PWA, kein Deploy)
+
+- B1: Kartenfenster, Zeile und Board nutzen ein gemeinsames Menü `TaskMenuItems.svelte` (Link, Projekt öffnen, hoch/runter und Spalten nur auf dem Board, Status, Verschieben, Löschen); im Kartenfenster lässt sich der Status jetzt setzen.
+- B2: Am Handy steht die Seitenspalte (Zuständig, Datum, Priorität …) direkt unter dem Titel (Flex-`order`, `max-md:contents`); K2 am Handy ohne Scrollen.
+- B4: Statuseinträge mit `aria-pressed` und Haken. B5: Häkchen-Rand `border-muted-foreground` (≥ 3:1 hell und dunkel, im E2E berechnet). B8: Status-Hinweis als Text mit Punkt statt Badge.
+- B6: Fortschrittsnotizen nur im Verlauf (älteste zuerst, Hinweis korrigiert); Übersicht zeigt „Letzte Meldung“ mit „Alle N im Verlauf“.
+- B7: Knopf „Datei hochladen …“ statt Browser-Dateifeld, Wahl lädt sofort hoch, „Art“ mit einem Satz erklärt.
+- B9: Ohne Bearbeitungsrecht steht der Grund sichtbar oben im Menü; Status, Verschieben und Löschen bleiben sichtbar und ausgegraut.
+- B3/B10: Bilder mit `design/ux-konzept/schritt-2/abnahme-bilder.spec.ts` (Handy mit `hasTouch`/`isMobile`, „⋯“ angetippt), 15 Sammelbilder mit Zeile „Hier prüfen“ an der Karte (Build `5383b896`); E2E B10 prüft `opacity: 1` auf Touch.
+- B11: Klickwege 1, 2b, 3 jetzt vorher/nachher gemessen (Überblick zeigt nur Projekte in der Ansicht „Projektmanagement“; das Skript stellt sie für 2b/3 um); Tabelle in `schritt-2/README.md` und als post_progress.
+- Prüfung: neue Spec `web/e2e/card-window-acceptance.spec.ts` (9 Tests) zuerst rot auf dem alten Build (8 von 9 rot, B10 schon grün, weil das Verhalten bereits stimmte), danach 9/9 grün; Vitest 1.026, svelte-check 0 Fehler; 36 betroffene Browser-Specs grün (`answer-no-jump` und `card-tabs` je einmal unter Last rot, einzeln grün).
+- Commits auf main: `daa0218e` (rot), `449d0401`, `59b56b2e`, `5383b896`. Nachbesserung: E2E-CI `47224266377` zeigte `plan-approval` mobil in allen drei Browsern rot (Reiterleiste 20 px unter dem Rand, weil der Handy-Scrollbereich jetzt `pt-5` hat); die Reiterleiste klebt am Handy jetzt bei `-top-5`, lokal `plan-approval`, `card-tabs`, `card-detail`, `card-window-acceptance` grün.
+- Fremd und nicht angefasst: Swift `ConnectionRequestTests` (Brain-Vollmacht, Karte 5DE65616) auf `2290c77f` rot.
+
 ## Checkpoint 03.12.2026 – UX-Umbau Schritt 2 „Ein Kartenfenster“ (Karte `5D791330`, Erwartung f-a117e8e4; nur PWA, kein Deploy)
 
 - Das Aufgabenfenster (`TaskDetail`, „Details“ in Listen, `?task=` der Projektseite) ist im Kartenfenster aufgegangen. Planung, Etiketten, Erinnerungen, Wiederholung und Abhängigkeiten speichern sofort in der Seitenspalte. Die Seitenspalte übernimmt Änderungen anderer live, auch bei offenem Fenster.

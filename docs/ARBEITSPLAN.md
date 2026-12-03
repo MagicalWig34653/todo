@@ -26,7 +26,8 @@
 ## Checkpoint 03.12.2026 – UX-Umbau Schritt 2 „Ein Kartenfenster“ (`5D791330`, f-a117e8e4)
 
 - Stand: Das Kartenfenster ersetzt das Aufgabenfenster. Es hat drei Reiter, schlanke Zeilen mit Menü „⋯“ und leitet alte Adressen weiter. Klickwege und Bilder liegen in `design/ux-konzept/schritt-2/`, Details in STATUS 03.12. Kein Deploy.
-- Nächster Schritt: Lino probiert es auf dem Handy aus (Review an der Karte). Schritt 3 „Navigation“ gibt es nur auf Auftrag.
+- Abnahme-Nacharbeit 04.12. (B1–B11): gemeinsames Kartenmenü mit Status, Planung am Handy oben, Barrierefreiheit, Notizen nur im Verlauf, deutscher Anhang-Knopf, Gründe ohne Recht, Bilder mit „Hier prüfen“, Klickwege 1/2b/3. Details in STATUS 04.12.
+- Nächster Schritt: neue Abnahme bzw. Lino probiert es auf dem Handy aus (Review an der Karte). Schritt 3 „Navigation“ gibt es nur auf Auftrag.
 
 ## Checkpoint 03.12.2026: Konzept Berechtigungen und Sichtbarkeit (`C10D41E1`, f-6f70df6f)
 
