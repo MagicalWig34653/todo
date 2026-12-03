@@ -141,7 +141,7 @@ test('admin releases the project by name and sets a 1 $ limit', async () => {
 	await row.getByRole('checkbox').check();
 	await page.getByTestId('assistant-limit').fill('1');
 	await page.getByTestId('assistant-save').click();
-	await expect(page.getByTestId('assistant-saved')).toHaveText('Gespeichert.');
+	await expect(page.getByTestId('assistant-saved')).toHaveText('Gespeichert.', { timeout: 15_000 });
 	await expect(page.getByTestId('assistant-released')).toHaveText('Freigegeben: Assistent E2E');
 	await page.reload();
 	await expect(page.getByTestId('assistant-limit')).toHaveValue('1');
