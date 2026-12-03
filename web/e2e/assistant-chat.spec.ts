@@ -13,8 +13,10 @@ const LABEL = 'Todolino-Assistent';
 
 test.describe.configure({ mode: 'serial' });
 let page: Page;
+let ben: Page;
 let projectID = '';
 let taskID = '';
+let teamTaskID = '';
 
 type Comment = { id: string; body: string; authorKind: 'person' | 'agent'; authorLabel?: string | null };
 const comments = async (): Promise<Comment[]> => (await page.request.get(`/v1/tasks/${taskID}/comments`)).json();
@@ -39,7 +41,44 @@ async function shot(name: string, width: number, scheme: 'light' | 'dark', focus
 	// The card dialog scrolls on its own: bring the server answer into view.
 	if (focus) await page.getByTestId('card-dialog').getByText(focus).last().scrollIntoViewIfNeeded();
 	await page.waitForTimeout(400);
-	await page.screenshot({ path: `${SHOTS}/${name}-${width}-${scheme}.png`, fullPage: !top });
+	// Whole page: a viewport as tall as the page, so the fixed tab bar sits below the content instead of over it (B13).
+	if (!top) await page.setViewportSize({ width, height: Math.max(900, await page.evaluate(() => document.documentElement.scrollHeight)) });
+	await page.waitForTimeout(400);
+	await page.screenshot({ path: `${SHOTS}/${name}-${width}-${scheme}.png` });
+}
+
+/** Contrast of a text against the backgrounds it sits on, from the rendered colours (WCAG, f-b9ea9a80 B10). */
+async function contrastOf(testid: string) {
+	return page.getByTestId(testid).evaluate((el) => {
+		const canvas = document.createElement('canvas');
+		canvas.width = canvas.height = 1;
+		const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+		const paint = (colors: string[]) => {
+			ctx.fillStyle = '#fff';
+			ctx.fillRect(0, 0, 1, 1);
+			for (const c of colors) {
+				ctx.fillStyle = c;
+				ctx.fillRect(0, 0, 1, 1);
+			}
+			return [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3);
+		};
+		const layers: string[] = [];
+		for (let n: Element | null = el; n; n = n.parentElement) layers.unshift(getComputedStyle(n).backgroundColor);
+		const lum = (rgb: number[]) => {
+			const [r, g, b] = rgb.map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+			return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+		};
+		const [hi, lo] = [lum(paint([...layers, getComputedStyle(el).color])), lum(paint(layers))].sort((a, b) => b - a);
+		return (hi + 0.05) / (lo + 0.05);
+	});
+}
+async function expectReadable(testid: string) {
+	for (const s of ['light', 'dark'] as const) {
+		await page.emulateMedia({ colorScheme: s });
+		await page.waitForTimeout(200);
+		expect.soft(await contrastOf(testid), `${testid} ${s}`).toBeGreaterThanOrEqual(4.5);
+	}
+	await page.emulateMedia({ colorScheme: 'light' });
 }
 const shots = async (name: string, focus?: string) => {
 	for (const w of [390, 1280]) for (const s of ['light', 'dark'] as const) await shot(name, w, s, focus);
@@ -63,12 +102,21 @@ test.beforeAll(async ({ browser }) => {
 	// A customer project under a parent: shown with its path and never released here (f-b9ea9a80 B1).
 	const parent = await (await page.request.post('/v1/projects', { ...json, data: { name: 'Kunden' } })).json();
 	await page.request.post('/v1/projects', { ...json, data: { name: 'Kubus', parentID: parent.id } });
+	// A team project shared with a second person, never released: people talk to each other there (f-b9ea9a80 B9).
+	const team = await (await page.request.post('/v1/projects', { ...json, data: { name: 'Team E2E' } })).json();
+	teamTaskID = (await (await page.request.post('/v1/tasks', { ...json, data: { projectID: team.id, title: 'Abstimmung' } })).json()).id;
+	const invite = await (await page.request.post('/v1/invitations', { ...json, data: {} })).json();
+	ben = await signedInPage(browser, 'Ben Kollege', invite.token);
+	const benID = (await (await ben.request.get('/v1/me')).json()).id;
+	const grant = await page.request.put(`/v1/projects/${team.id}/grants`, { ...json, data: { principalType: 'person', principalID: benID, role: 'edit' } });
+	expect(grant.status(), await grant.text()).toBeLessThan(300);
 });
 test.afterAll(async () => {
 	await page?.context().close();
+	await ben?.context().close();
 });
 
-test('without released project nothing goes to the API, the writer still sees the hand-over', async () => {
+test('without released project nothing goes to the API and nothing is promised', async () => {
 	await page.goto('/settings/admin-claude-api');
 	await expect(page.getByTestId('assistant-state')).toContainText('noch kein Projekt freigegeben');
 	await expect(page.getByTestId('assistant-released')).toHaveText('Noch kein Projekt freigegeben.');
@@ -76,7 +124,9 @@ test('without released project nothing goes to the API, the writer still sees th
 	await send('Ist die Karte schon offen?');
 	await page.waitForTimeout(2500);
 	expect(await answers()).toEqual([]);
-	await expect(await noteOf('Ist die Karte schon offen?')).toHaveText(FORWARDED);
+	// No promise of an answer where the server has no say (f-b9ea9a80 B9).
+	await expect(await noteOf('Ist die Karte schon offen?')).toHaveCount(0);
+	await expect(page.getByTestId('card-dialog').getByTestId('comment').filter({ hasText: 'Ist die Karte schon offen?' })).toBeVisible();
 	await shots('assistant-chat-not-released', 'Ist die Karte schon offen?');
 });
 
@@ -103,6 +153,24 @@ test('admin releases the project by name and sets a 1 $ limit', async () => {
 	await expect(page.getByTestId('assistant-state')).toContainText('Aktiv');
 	await expect(page.getByTestId('assistant-usage')).toHaveAttribute('data-tone', 'ok');
 	await shots('assistant-release');
+});
+
+test('people talk in a project without release: no server answer, no note (f-b9ea9a80 B9)', async () => {
+	const post = async (p: Page, body: string) => {
+		const r = await p.request.post(`/v1/tasks/${teamTaskID}/comments`, { ...json, data: { body } });
+		expect(r.status(), await r.text()).toBeLessThan(300);
+		return (await r.json()) as { assistantState?: string | null };
+	};
+	expect((await post(page, 'Ben, ist das unklar oder passt der Entwurf so?')).assistantState ?? null).toBeNull();
+	expect((await post(ben, 'Passt so, ich übernehme den Rest.')).assistantState ?? null).toBeNull();
+	await page.waitForTimeout(2500);
+	const list: Comment[] = await (await page.request.get(`/v1/tasks/${teamTaskID}/comments`)).json();
+	expect(list.filter((c) => c.authorKind === 'agent')).toEqual([]);
+	await page.goto(`/for-you?card=task:${teamTaskID}`);
+	const dialog = page.getByTestId('card-dialog');
+	await expect(dialog.getByText('Passt so, ich übernehme den Rest.')).toBeVisible();
+	await expect(dialog.getByTestId('comment-assistant-state')).toHaveCount(0);
+	await shots('assistant-chat-people', 'Passt so, ich übernehme den Rest.');
 });
 
 test('a person message gets the server answer in the card chat', async () => {
@@ -165,6 +233,7 @@ test('usage page warns from 80 % of the monthly limit', async () => {
 	const usage = page.getByTestId('assistant-usage');
 	await expect(usage).toHaveAttribute('data-tone', 'warning');
 	await expect(page.getByTestId('assistant-warning')).toContainText('Über 80 % des Monatslimits verbraucht.');
+	await expectReadable('assistant-warning');
 	await expect(page.getByTestId('assistant-cost')).toContainText('0,82 $ von 1 $');
 	await expect(page.getByTestId('assistant-answered')).toHaveText('3');
 	const doc = await page.evaluate(() => ({ w: document.documentElement.scrollWidth, inner: window.innerWidth }));
@@ -193,6 +262,8 @@ test('at the limit every message is handed over and the writer sees it', async (
 	await expect(page.getByTestId('assistant-usage')).toHaveAttribute('data-tone', 'over');
 	await expect(page.getByTestId('assistant-state')).toContainText('Pausiert: Monatslimit erreicht');
 	await expect(page.getByTestId('assistant-warning')).toContainText('Monatslimit erreicht');
+	// AA for small text in light and dark (f-b9ea9a80 B10).
+	await expectReadable('assistant-warning');
 	for (const w of [390, 1280]) for (const s of ['light', 'dark'] as const) await shot('assistant-limit', w, s);
 	for (const s of ['light', 'dark'] as const) await shot('assistant-limit-top', 390, s, undefined, true);
 	await send('Wie ist der Stand jetzt?');

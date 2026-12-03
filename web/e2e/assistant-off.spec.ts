@@ -37,8 +37,10 @@ test('no key: the card chat gets no server answer and the panel says why', async
 			await page.setViewportSize({ width: w, height: 900 });
 			await page.emulateMedia({ colorScheme: s });
 			await page.evaluate(() => window.scrollTo(0, 0));
+			// As tall as the page, so the fixed tab bar sits below the content instead of over it (f-b9ea9a80 B13).
+			await page.setViewportSize({ width: w, height: Math.max(900, await page.evaluate(() => document.documentElement.scrollHeight)) });
 			await page.waitForTimeout(300);
-			await page.screenshot({ path: `${SHOTS}/assistant-off-no-key-${w}-${s}.png`, fullPage: true });
+			await page.screenshot({ path: `${SHOTS}/assistant-off-no-key-${w}-${s}.png` });
 		}
 		await page.setViewportSize({ width: 1280, height: 900 });
 		await page.emulateMedia({ colorScheme: 'light' });
