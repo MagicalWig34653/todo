@@ -13,7 +13,6 @@ export interface Route {
 	view: RouteView | 'notfound';
 	projectID?: string;
 	sub?: ProjectSub;
-	taskID?: string;
 	/** `?card=<type>:<id>`: the large detail window opened over the view. */
 	card?: CardRef;
 	/** `?card=` was present but is not a valid reference. */
@@ -46,34 +45,37 @@ const ID = /^[A-Za-z0-9-]{8,64}$/;
 export function parseRoute(pathname: string, search = ''): Route {
 	const seg = pathname.split('/').filter(Boolean).map((s) => { try { return decodeURIComponent(s); } catch { return '\0'; } });
 	const q = new URLSearchParams(search);
-	const taskParam = q.get('task');
-	const taskID = taskParam && ID.test(taskParam) ? taskParam : undefined;
 	if (seg.includes('\0')) return { view: 'notfound' };
-	const cardParam = q.get('card');
+	// UX step 2: the old task window is gone; `?task=<id>` and `/task/<id>` open the card window (`?card=task:<id>`).
+	const taskParam = q.get('task');
+	const oldTask = taskParam && ID.test(taskParam) ? taskParam : undefined;
+	const { route, taskID } = parseSegments(seg);
+	const legacyTask = taskID ?? oldTask;
+	const cardParam = q.get('card') ?? (legacyTask ? `task:${legacyTask}` : null);
 	const card = parseCardParam(cardParam);
 	const cardTab = parseCardTab(q.get('tab'));
-	const withCard = (r: Route): Route =>
-		cardParam === null ? r : card ? { ...r, card, ...(cardTab ? { cardTab } : {}) } : { ...r, cardInvalid: true };
-	return withCard(parseSegments(seg, taskID));
+	if (cardParam === null) return route;
+	return card ? { ...route, card, ...(cardTab ? { cardTab } : {}) } : { ...route, cardInvalid: true };
 }
 
-function parseSegments(seg: string[], taskID: string | undefined): Route {
-	if (seg.length === 0) return { view: 'forYou' };
+function parseSegments(seg: string[]): { route: Route; taskID?: string } {
+	const r = (route: Route) => ({ route });
+	if (seg.length === 0) return r({ view: 'forYou' });
 	const [a, b, c] = seg;
-	if (seg.length === 1 && (SIMPLE[a] || LEGACY_SIMPLE[a])) return { view: SIMPLE[a] ?? LEGACY_SIMPLE[a] };
+	if (seg.length === 1 && (SIMPLE[a] || LEGACY_SIMPLE[a])) return r({ view: SIMPLE[a] ?? LEGACY_SIMPLE[a] });
 	if ((a === 'project' || a === 'projekt') && b && ID.test(b) && seg.length <= 3) {
 		const sub = c ? (LEGACY_SUBS[c] ?? (SUBS.includes(c as ProjectSub) ? (c as ProjectSub) : undefined)) : undefined;
-		if (c && !sub) return { view: 'notfound' };
-		return { view: 'project', projectID: b, sub, taskID };
+		if (c && !sub) return r({ view: 'notfound' });
+		return r({ view: 'project', projectID: b, sub });
 	}
-	if ((a === 'task' || a === 'aufgabe') && b && ID.test(b) && seg.length === 2) return { view: 'today', taskID: b };
+	if ((a === 'task' || a === 'aufgabe') && b && ID.test(b) && seg.length === 2) return { route: { view: 'today' }, taskID: b };
 	// `/konto/...` is the old path of the settings hub; the normalised area makes the app replace the URL (redirect).
-	if ((a === 'settings' || a === 'einstellungen' || a === 'konto') && seg.length <= 2) return { view: 'account', area: normalizeArea(b) };
-	if ((a === 'help' || a === 'hilfe') && seg.length <= 2) return { view: 'help', area: normalizeHelpArea(b) };
-	if (a === 'filter' && seg.length === 1) return { view: 'filters' };
-	if (a === 'filter' && b && ID.test(b) && seg.length === 2) return { view: 'search', filterID: b };
-	if (a === 'labels' && b && ID.test(b) && seg.length === 2) return { view: 'search', labelID: b };
-	return { view: 'notfound' };
+	if ((a === 'settings' || a === 'einstellungen' || a === 'konto') && seg.length <= 2) return r({ view: 'account', area: normalizeArea(b) });
+	if ((a === 'help' || a === 'hilfe') && seg.length <= 2) return r({ view: 'help', area: normalizeHelpArea(b) });
+	if (a === 'filter' && seg.length === 1) return r({ view: 'filters' });
+	if (a === 'filter' && b && ID.test(b) && seg.length === 2) return r({ view: 'search', filterID: b });
+	if (a === 'labels' && b && ID.test(b) && seg.length === 2) return r({ view: 'search', labelID: b });
+	return r({ view: 'notfound' });
 }
 
 export function buildPath(r: Route): string {
@@ -84,7 +86,7 @@ export function buildPath(r: Route): string {
 	else if (r.view === 'account') path = settingsPath(r.area);
 	else if (r.view === 'help') path = helpPath(r.area);
 	else path = PATH_OF[r.view as RouteView] ?? '/today';
-	const params = [r.taskID ? `task=${encodeURIComponent(r.taskID)}` : '', r.card ? `card=${buildCardParam(r.card)}` : '', r.card && r.cardTab && r.cardTab !== DEFAULT_TAB ? `tab=${r.cardTab}` : ''].filter(Boolean);
+	const params = [r.card ? `card=${buildCardParam(r.card)}` : '', r.card && r.cardTab && r.cardTab !== DEFAULT_TAB ? `tab=${r.cardTab}` : ''].filter(Boolean);
 	return params.length ? `${path}?${params.join('&')}` : path;
 }
 

@@ -10,11 +10,9 @@
 
 	/** The one large, blurred card detail window of the app (rendered by the Workspace). */
 	let {
-		onopentask,
 		onopenproject,
 		currentProjectID = null
 	}: {
-		onopentask: (projectID: string, taskID: string) => void;
 		onopenproject: (projectID: string) => void;
 		/** Preselected project of a new draft card (the open project page). */
 		currentProjectID?: string | null;
@@ -26,7 +24,7 @@
 		void ref?.id;
 		title = '';
 	});
-	/** Navigating away from the window (link to the task or project) closes it without a history step back. */
+	/** Navigating away from the window (link to the project) closes it without a history step back. */
 	const leaveTo = (go: () => void) => {
 		cardDetail.leave();
 		go();
@@ -45,7 +43,7 @@
 		<CardDetailBody
 			card={ref}
 			bind:title
-			onopentask={(p, id) => leaveTo(() => onopentask(p, id))}
+			onopentask={(_p, id) => cardDetail.switchTo({ type: 'task', id })}
 			onopenproject={(p) => leaveTo(() => onopenproject(p))}
 			onchanged={async () => {
 				// Not `attempt`: this reload also runs after a refused action (a review note, a comment) and must not wipe its message.

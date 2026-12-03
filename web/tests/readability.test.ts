@@ -51,19 +51,17 @@ describe('previewParts (Für dich)', () => {
 });
 
 describe('visibleTabs (card window)', () => {
-	it('hides tabs without data: Änderungen and Tests have no source yet, Bericht and Pipeline only with content', () => {
-		expect(visibleTabs({ report: false, pipeline: false }, 'overview')).toEqual(['overview', 'activity']);
-		expect(visibleTabs({ report: true, pipeline: false }, 'overview')).toEqual(['overview', 'activity', 'report']);
-		expect(visibleTabs({ report: true, pipeline: true }, 'activity')).toEqual(['overview', 'activity', 'report', 'pipeline']);
+	it('Übersicht and Verlauf always, Technik only with pipeline or live data', () => {
+		expect(visibleTabs({ tech: false }, 'overview')).toEqual(['overview', 'history']);
+		expect(visibleTabs({ tech: true }, 'overview')).toEqual(['overview', 'history', 'tech']);
 	});
 	it('keeps a deep-linked tab visible so old addresses stay valid', () => {
-		expect(visibleTabs({ report: false, pipeline: false }, 'tests')).toEqual(['overview', 'activity', 'tests']);
-		expect(visibleTabs({ report: false, pipeline: false }, 'pipeline')).toEqual(['overview', 'activity', 'pipeline']);
+		expect(visibleTabs({ tech: false }, 'tech')).toEqual(['overview', 'history', 'tech']);
 	});
 	it('arrow keys move through the visible tabs only', () => {
-		const tabs = visibleTabs({ report: true, pipeline: false }, 'overview');
-		expect(tabAfterKey('report', 'ArrowRight', tabs)).toBe('overview');
-		expect(tabAfterKey('overview', 'ArrowLeft', tabs)).toBe('report');
-		expect(tabAfterKey('overview', 'End', tabs)).toBe('report');
+		const tabs = visibleTabs({ tech: false }, 'overview');
+		expect(tabAfterKey('history', 'ArrowRight', tabs)).toBe('overview');
+		expect(tabAfterKey('overview', 'ArrowLeft', tabs)).toBe('history');
+		expect(tabAfterKey('overview', 'End', tabs)).toBe('history');
 	});
 });

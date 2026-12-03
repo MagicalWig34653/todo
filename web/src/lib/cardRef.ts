@@ -39,8 +39,8 @@ export function cardOfPost(p: Pick<ForYouPost, 'kind' | 'taskID'>): CardRef {
 }
 
 /** The tab a card opens on from a list entry: plans lead to the Pipeline tab, everything else to the default (undefined). */
-export const cardTabOfNeed = (n: Pick<ForYouNeed, 'kind'>): CardTab | undefined => (n.kind === 'plan' ? 'pipeline' : undefined);
-export const cardTabOfPost = (p: Pick<ForYouPost, 'kind'>): CardTab | undefined => (p.kind === 'plan' ? 'pipeline' : undefined);
+export const cardTabOfNeed = (n: Pick<ForYouNeed, 'kind'>): CardTab | undefined => (n.kind === 'plan' ? 'tech' : undefined);
+export const cardTabOfPost = (p: Pick<ForYouPost, 'kind'>): CardTab | undefined => (p.kind === 'plan' ? 'tech' : undefined);
 
 export function cardOfConfirmation(c: { id: string }): CardRef {
 	return { type: 'confirmation', id: c.id };

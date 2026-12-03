@@ -16,17 +16,18 @@ test('Klickwege', async ({ browser, playwright }) => {
 	for (const [device, viewport] of [['desktop', { width: 1280, height: 800 }], ['handy', { width: 390, height: 844 }]] as const) {
 		await page.setViewportSize(viewport);
 		const phone = device === 'handy';
-		const walk = async (task: string, start: string, steps: [string, () => Locator][]) => {
+		// A step clicks its locator; `act` replaces the click (choosing in a select, filling a field; still counted as one click).
+		const walk = async (task: string, start: string, steps: [string, () => Locator, ((l: Locator) => Promise<unknown>)?][]) => {
 			await page.goto(start);
 			await page.waitForTimeout(1500);
 			const log: string[] = [];
 			try {
-				for (const [name, loc] of steps) {
+				for (const [name, loc, act] of steps) {
 					const l = loc();
 					await l.waitFor({ timeout: 6000 });
 					const box = await l.boundingBox();
 					const screens = box ? Math.max(0, Math.floor(box.y / viewport.height)) : 0;
-					await l.click({ timeout: 6000 });
+					await (act ? act(l) : l.click({ timeout: 6000 }));
 					log.push(screens ? `${name} (nach ${screens} Bildschirm(en) Scrollen)` : name);
 					await page.waitForTimeout(600);
 				}
@@ -50,6 +51,34 @@ test('Klickwege', async ({ browser, playwright }) => {
 		await walk('4 Projekt wechseln', '/for-you', [...menu, ['Projekt „Wetterstation“ bzw. „Rezeptbuch“', () => page.locator('#main-nav').getByRole('button', { name: /^Rezeptbuch/ }).first()]]);
 		await walk('5 Einstellung: Brain-Vollmacht', '/for-you', [['Konto-Menü', () => page.getByTestId('account-menu').first()], ['„Einstellungen“', () => page.getByTestId('menu-settings')], ['Eintrag „Brain-Vollmacht“', () => page.getByRole('main').getByRole('link', { name: /^Brain-Vollmacht/ }).or(page.getByRole('main').getByRole('button', { name: /^Brain-Vollmacht/ })).first()]]);
 		await walk('5b Einstellung: Projektgruppen eines Projekts', `/project/${ids.projects.todolino}/list`, [['Projektmenü „…“', () => page.getByTestId('project-more').first()], ['„Projektgruppen“', () => page.getByTestId('project-groups-open')]]);
+		// UX step 2 (card window): ways around one card of the project list. The old list rows had "Details", "groß öffnen",
+		// "Bearbeiten" and a status select; the new rows have the check box, the title (opens the card) and a "⋯" menu.
+		const list = `/project/${ids.projects.todolino}/list`;
+		await page.goto(list);
+		await page.waitForTimeout(1500);
+		const legacy = (await page.getByTestId('task-open-large').count()) > 0;
+		const row = () => page.getByTestId('task-item').filter({ hasText: 'Passkey-Anmeldung absichern' }).first();
+		const titleOpen: [string, () => Locator] = ['Titel der Zeile (öffnet die Karte)', () => row().getByTestId('task-title')];
+		const large: [string, () => Locator] = ['„groß öffnen“', () => row().getByTestId('task-open-large')];
+		const dueValue = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10) + 'T09:00';
+		await walk('K1 Karte mit allen Feldern öffnen', list, [legacy ? large : titleOpen]);
+		await walk('K2 Fälligkeit setzen', list, legacy
+			? [['„Details“', () => row().getByRole('button', { name: /^Details/ })], ['Fälligkeit eintragen, „Planung speichern“', () => row().getByRole('button', { name: 'Planung speichern' }), async (l) => { await row().getByLabel('Fällig', { exact: true }).first().fill(dueValue); await l.click(); }]]
+			: [titleOpen, ['„Datum festlegen“ (Seitenspalte), Fälligkeit eintragen – speichert sofort', () => page.getByTestId('side-date-add'), async (l) => { await l.click(); await page.getByTestId('card-side').getByLabel('Fällig', { exact: true }).first().fill(dueValue); await page.getByTestId('card-side').getByLabel('Fällig', { exact: true }).first().blur(); }]]);
+		await walk('K3 Status „In Arbeit“ setzen', list, legacy
+			? [['Status-Auswahl „In Arbeit“', () => row().getByLabel('Status'), (l) => l.selectOption('in_progress')]]
+			: [['„⋯“ der Zeile', () => row().getByTestId('task-menu')], ['„In Arbeit“', () => page.getByTestId('task-menu-status-in_progress')]]);
+		await walk('K4 Titel ändern', list, legacy
+			? [['„Bearbeiten“', () => row().getByRole('button', { name: 'Bearbeiten' })], ['Titel tippen, „Speichern“', () => row().getByRole('button', { name: 'Speichern' }), async (l) => { await row().getByLabel('Titel', { exact: true }).fill(`Passkey-Anmeldung absichern`); await l.click(); }]]
+			: [titleOpen, ['Titel anklicken, tippen, Enter', () => page.getByTestId('card-title'), async (l) => { await l.click(); await l.fill('Passkey-Anmeldung absichern'); await l.press('Enter'); }]]);
+		await walk('K5 Fortschritt (Bericht) einer Karte lesen', list, legacy
+			? [large, ['Reiter „Bericht“', () => page.getByRole('tab', { name: /^Bericht/ })]]
+			: [titleOpen, ['Reiter „Verlauf“', () => page.getByRole('tab', { name: /^Verlauf/ })]]);
+		// A done card of the seed, a different one per device (the desktop walk deletes its card).
+		const doomed = () => page.getByTestId('task-item').filter({ hasText: phone ? 'Wiederholungsregeln' : 'Kurz-IDs' }).first();
+		await walk('K6 Karte aus der Liste löschen', list, legacy
+			? [['„Bearbeiten“', () => doomed().getByRole('button', { name: 'Bearbeiten' })], ['„Löschen“', () => doomed().getByRole('button', { name: 'Löschen' })], ['„Löschen“ bestätigen', () => doomed().getByRole('button', { name: 'Löschen' })]]
+			: [['„⋯“ der Zeile', () => doomed().getByTestId('task-menu')], ['„Löschen“', () => page.getByTestId('task-menu-delete')], ['„Löschen“ bestätigen', () => page.getByTestId('task-delete-yes')]]);
 		// Evidence: how far down the first review and the projects are.
 		await page.goto('/for-you');
 		await page.waitForTimeout(2000);
