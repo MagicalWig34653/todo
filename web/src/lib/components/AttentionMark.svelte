@@ -2,6 +2,7 @@
 	import { t } from '#lib/i18n/index.js';
 	import type { Mark } from '#lib/sidebarAttention.js';
 	import OctagonAlert from '@lucide/svelte/icons/octagon-alert';
+	import MessageCircleQuestion from '@lucide/svelte/icons/message-circle-question-mark';
 
 	interface Props {
 		mark: Mark;
@@ -29,7 +30,8 @@
 		data-blocking={blocking ? 'true' : 'false'}
 		data-tabular
 	>
-		{#if blocking}<OctagonAlert class="size-3.5 shrink-0" aria-hidden="true" />{/if}
+		<!-- The icon tells it apart from the grey task count next to it; blocking has its own shape, not only its own colour. -->
+		{#if blocking}<OctagonAlert class="size-3.5 shrink-0" aria-hidden="true" data-icon="blocking" />{:else}<MessageCircleQuestion class="size-3 shrink-0" aria-hidden="true" data-icon="open" />{/if}
 		<span aria-hidden="true" data-testid={countTestid}>{mark.count}</span>
 		<span class="sr-only">{label}</span>
 	</span>
