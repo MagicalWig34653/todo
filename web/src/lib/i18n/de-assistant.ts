@@ -7,7 +7,7 @@ export const deAssistant = {
 	'assistant.hint':
 		'Der Server beantwortet Fragen von Personen im Karten-Chat selbst. Was er nicht sicher beantworten kann, gibt er weiter; die Antwort kommt dann später im selben Chat. Nur Karten aus freigegebenen Projekten gehen dafür an Anthropic.',
 	'assistant.loading': 'Verbrauch wird geladen …',
-	'assistant.error': 'Der Verbrauch konnte nicht geladen werden.',
+	'assistant.error': 'Verbrauch und Freigabe konnten nicht geladen werden. Bitte erneut laden.',
 	'assistant.retry': 'Erneut laden',
 	'assistant.state.on': 'Aktiv',
 	'assistant.state.no_key': 'Aus: Es ist kein Zugangsschlüssel für Anthropic eingerichtet. Das erledigt, wer den Server betreibt.',
@@ -34,7 +34,7 @@ export const deAssistant = {
 	'assistant.release.limit_hint': 'Ab 80 % erscheint eine Warnung, am Limit pausiert der Server bis zum Monatswechsel.',
 	'assistant.release.save': 'Speichern',
 	'assistant.release.saved': 'Gespeichert.',
-	'assistant.release.error': 'Speichern hat nicht geklappt.',
+	'assistant.release.error': 'Speichern hat nicht geklappt. Bitte erneut versuchen.',
 	'assistant.project.gone': 'Gelöschtes Projekt',
 	'comments.assistant.pending': 'Antwort kommt gleich …',
 	'comments.assistant.forwarded': 'Weitergegeben. Die Antwort kommt später hier im Chat.'

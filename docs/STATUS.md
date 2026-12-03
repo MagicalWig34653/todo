@@ -39,8 +39,17 @@
     - Das Image wurde lokal mit Debug-Build gebaut.
     - Der Release-Build scheitert in der Docker-VM mit 4 GB am Speicher, auch mit `-j 1`.
     - Der Release-Lauf kommt erst auf main nach „Docker publish“.
+- **Nachforderung f-b9ea9a80 (Abnahme „Needs changes“, Bericht `~/Development/orchestrator/runtime/abnahmen/f-b9ea9a80.md`):**
+  - B1 Freigabe nach Namen: Kasten „Freigabe und Limit“ mit Projektliste (Pfad „Eltern › Kind“, „gehört …“, freigegebene zuerst, Häkchen), Zeile „Freigegeben: …“, Limit-Feld; keine UUIDs mehr auf der Seite. `GET /v1/admin/assistant` liefert `projects`. Ein Merkmal „Kundenprojekt“ gibt es im Datenmodell nicht (wäre Linos Entscheidung).
+  - B3 Hinweis am Beitrag in allen Fällen: „Weitergegeben. Die Antwort kommt später hier im Chat.“ auch ohne Freigabe (`project_not_released`) und am Limit (`limit_reached`), beides ohne API-Aufruf; „Antwort kommt gleich …“ solange `pending`. Der Server legt `pending` vor der REST-Antwort an.
+  - B4 Texte ohne Docker-Secret, Modell-IDs, „Brain“, Badge „Datenbank“ (generiertes Formular auf dieser Seite ersetzt); Modelle als „Claude Haiku 5.5“.
+  - B5 Doppelte Antworten: traten auf, wenn der Mac-Wächter die Nachricht vor der Server-Antwort abholte (zwei Antworten untereinander). Jetzt `assistantState` auch in MCP `list_comments`; der Wächter überspringt `pending`/`answered` und prüft vor dem Posten erneut (Orchestrator-Branch `t3/chat-waechter-server-antwort`, `a9d8b4fc` rot, `ebeed0e2` grün, `test_chat_waechter` 60/60; Merge durch Brain).
+  - B2 Bilder 390/1280 hell/dunkel: aus ohne Schlüssel, aus ohne Freigabe, Freigabe mit Namen, Verbrauch oben bei 390, Limit erreicht, Laden, Fehler, Karten-Chat mit Hinweis (nicht freigegeben, unklar, Limit).
+  - Rot zuerst: `228fb052` (Swift, 13 Fehler in 7 Tests), `0b30f018` (Vitest, 3 Fehler); grün `fdea0a92`.
+  - Prüfung nach Rebase auf origin/main: `swift test` 1358 (37 übersprungen, 0 Fehler); Vitest 77/1011; `svelte-check` 0; `assistant-chat` 7/7 (viermal grün; im allerersten Lauf einmal „database is locked“ in SQLite, danach nicht mehr); `assistant-off` 2/2 (neu: Laden und Fehler mit „Erneut laden“).
 - **Offen:**
-  - Doppelte Antworten, wenn der Mac-Wächter schneller ist (Folgeschritt im Orchestrator, ADR 0049).
+  - Merge des Wächter-Branches im Orchestrator (Brain).
+  - B6–B8 (Nits: aktiver Eintrag links bei 1280, „Choose File“ englisch und älter, Kontrast 80-%-Hinweis 4,51:1) nicht in dieser Runde.
   - Stufe 2 (Sofortbestätigung Sprache).
   - Schlüssel und Deploy bei Lino.
 ## Nachtrag 04.12.2026 (23): Telefon T1-5, OpenAI-Stimme vom Server (Karte `E0D21E27`, Erwartung f-af159cb8; Backend, kein Deploy)

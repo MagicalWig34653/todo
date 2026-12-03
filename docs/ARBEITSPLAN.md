@@ -7,10 +7,11 @@
   - Freigabe je Projekt, Monatslimit, Verbrauchsanzeige mit 80-%-Warnung.
   - ADR 0049; Details in STATUS 03.12. (4). Kein Deploy.
   - Bildsichtung des Brain umgesetzt und freigegeben (`688957b`, Nachtrag `4d34ca0f`); volle Suite grün (Swift 1353/0 Fehler, Vitest 1008).
+  - Nachforderung f-b9ea9a80 umgesetzt (`fdea0a92`): Freigabe nach Projektnamen, Hinweis „Weitergegeben …“ in allen Fällen, Texte ohne Technik, Wächter überspringt Server-Antworten (Orchestrator-Branch `t3/chat-waechter-server-antwort`).
 - **Nächster Schritt:**
-  - PR mit grüner CI, dann Abnahme durch das Brain (f-b9ea9a80).
+  - Erneute Abnahme durch das Brain (f-b9ea9a80), PR #15 nicht mergen bis dahin.
+  - Brain merged den Wächter-Branch im Orchestrator.
   - Lino legt das Secret `todo_anthropic_key` an und gibt Projekte frei.
-  - Orchestrator: Der Wächter überspringt Nachrichten, die der Server schon beantwortet hat.
   - Danach Stufe 2.
 ## Checkpoint 03.12.2026: Seitenleiste, Nachforderung R1 (`24F7DABC`, f-0354720d)
 ## Checkpoint 03.12.2026: Brain verwaltet Verbindungen, Nachforderung R1 (`5DE65616`, f-97ce0d65)

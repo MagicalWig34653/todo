@@ -57,3 +57,38 @@ test('no key: the card chat gets no server answer and the panel says why', async
 	const status = await (await page.request.get('/v1/admin/assistant')).json();
 	expect(status).toMatchObject({ enabled: false, keyConfigured: false, reason: 'no_key', answered: 0, forwarded: 0 });
 });
+
+test('loading and error of the usage panel say what is going on and offer a retry', async () => {
+	const pics = async (name: string) => {
+		if (!SHOTS) return;
+		for (const w of [390, 1280]) for (const s of ['light', 'dark'] as const) {
+			await page.setViewportSize({ width: w, height: 844 });
+			await page.emulateMedia({ colorScheme: s });
+			await page.waitForTimeout(200);
+			await page.screenshot({ path: `${SHOTS}/assistant-${name}-${w}-${s}.png` });
+		}
+		await page.setViewportSize({ width: 1280, height: 900 });
+		await page.emulateMedia({ colorScheme: 'light' });
+	};
+	// Loading: the answer is held back until the pictures are taken.
+	let release = () => {};
+	const held = new Promise<void>((r) => (release = r));
+	await page.route('**/v1/admin/assistant', async (route) => {
+		await held;
+		await route.continue();
+	});
+	await page.goto('/settings/admin-claude-api');
+	await expect(page.getByText('Verbrauch wird geladen …')).toBeVisible();
+	await pics('loading');
+	release();
+	await expect(page.getByTestId('assistant-state')).toBeVisible();
+	await page.unroute('**/v1/admin/assistant');
+	// Error: the server does not answer; retry brings the panel back.
+	await page.route('**/v1/admin/assistant', (route) => route.fulfill({ status: 503, body: '{}' }));
+	await page.reload();
+	await expect(page.getByText('Verbrauch und Freigabe konnten nicht geladen werden. Bitte erneut laden.')).toBeVisible();
+	await pics('error');
+	await page.unroute('**/v1/admin/assistant');
+	await page.getByRole('button', { name: 'Erneut laden' }).click();
+	await expect(page.getByTestId('assistant-state')).toContainText('kein Zugangsschlüssel für Anthropic');
+});
