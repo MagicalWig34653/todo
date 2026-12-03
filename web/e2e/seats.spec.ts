@@ -24,6 +24,8 @@ const description = 'Anmeldeformular öffnen und Bestätigungsmail prüfen.';
 const problems: string[] = [];
 const json = { headers: { 'Content-Type': 'application/json' } };
 const MIN = 60_000;
+// Stay inside minute 47 even if the two timestamps are created on different milliseconds.
+const STALE_REPORT_AGE = 47 * MIN + MIN / 2;
 const at = (offsetMs: number) => new Date(Date.now() + offsetMs).toISOString();
 
 interface Report { header: Record<string, unknown>; seats: Record<string, unknown>[] }
@@ -218,7 +220,7 @@ test('a seat opens its card by task ID without a project ID and omits the action
 });
 
 test('a stale snapshot says when the Brain last reported', async () => {
-	await simulate({ json: { serverTime: at(0), snapshot: { updatedAt: at(-47 * MIN), stale: true, ...report() } } });
+	await simulate({ json: { serverTime: at(0), snapshot: { updatedAt: at(-STALE_REPORT_AGE), stale: true, ...report() } } });
 	await page.goto('/seats');
 	const note = page.getByTestId('seats-stale');
 	await expect(note).toContainText('Letzte Meldung vor 47 Min.');
@@ -266,7 +268,7 @@ for (const width of [320, 390, 1280]) {
 			}
 			// Stale and empty variant once per size in the light scheme.
 			if (mode === 'light') {
-				await simulate({ json: { serverTime: at(0), snapshot: { updatedAt: at(-47 * MIN), stale: true, ...report() } } });
+				await simulate({ json: { serverTime: at(0), snapshot: { updatedAt: at(-STALE_REPORT_AGE), stale: true, ...report() } } });
 				await page.reload();
 				await expect(page.getByTestId('seats-stale')).toBeVisible();
 				await noOverflow(`${width} px stale`);
