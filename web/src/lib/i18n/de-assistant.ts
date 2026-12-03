@@ -5,14 +5,14 @@ export const deAssistant = {
 	'settings.verwaltung-claude-api.description': 'Antworten des Servers im Karten-Chat: freigegebene Projekte, Monatslimit und Verbrauch.',
 	'assistant.title': 'Verbrauch diesen Monat',
 	'assistant.hint':
-		'Der Server beantwortet Fragen von Personen im Karten-Chat selbst. Was er nicht sicher beantworten kann, gibt er weiter; die Antwort kommt dann später im selben Chat. Nur Karten aus freigegebenen Projekten gehen dafür an Anthropic.',
+		'Der Server beantwortet Fragen von Personen im Karten-Chat selbst. Was er nicht sicher beantworten kann, lässt er für deine Agenten offen; sie übernehmen es nur in Projekten, die sie betreuen. Nur Karten aus freigegebenen Projekten gehen dafür an Anthropic.',
 	'assistant.loading': 'Verbrauch wird geladen …',
 	'assistant.error': 'Verbrauch und Freigabe konnten nicht geladen werden. Bitte erneut laden.',
 	'assistant.retry': 'Erneut laden',
 	'assistant.state.on': 'Aktiv',
 	'assistant.state.no_key': 'Aus: Es ist kein Zugangsschlüssel für Anthropic eingerichtet. Das erledigt, wer den Server betreibt.',
 	'assistant.state.no_projects': 'Aus: noch kein Projekt freigegeben. Ohne Freigabe geht nichts an Anthropic.',
-	'assistant.state.limit_reached': 'Pausiert: Monatslimit erreicht. Bis zum Monatswechsel werden alle Nachrichten weitergegeben.',
+	'assistant.state.limit_reached': 'Pausiert: Monatslimit erreicht. Bis zum Monatswechsel beantwortet der Server nichts selbst.',
 	'assistant.cost': '{cost} von {limit}',
 	'assistant.bar': 'Verbrauch {percent} % des Monatslimits',
 	'assistant.warn.near': 'Über {percent} % des Monatslimits verbraucht.',
@@ -20,11 +20,11 @@ export const deAssistant = {
 	'assistant.answered': 'Beantwortet',
 	'assistant.forwarded': 'Weitergegeben',
 	'assistant.projects': 'Freigegebene Projekte',
-	'assistant.projects.none': 'keins',
+	'assistant.projects.none': 'keine',
 	'assistant.models': 'Modelle',
 	'assistant.release.title': 'Freigabe und Limit',
 	'assistant.release.hint':
-		'Nur Karten aus angehakten Projekten gehen an Anthropic. Kundenprojekte nur mit Zustimmung der Kundin oder des Kunden anhaken.',
+		'Nur Karten aus angehakten Projekten gehen an Anthropic. Nur Projekte anhaken, die deine Agenten betreuen: Was der Server nicht selbst beantwortet, bleibt sonst ohne Antwort. Kundenprojekte nicht anhaken.',
 	'assistant.release.current': 'Freigegeben: {projects}',
 	'assistant.release.none': 'Noch kein Projekt freigegeben.',
 	'assistant.release.owner': 'gehört {owner}',
@@ -36,6 +36,6 @@ export const deAssistant = {
 	'assistant.release.saved': 'Gespeichert.',
 	'assistant.release.error': 'Speichern hat nicht geklappt. Bitte erneut versuchen.',
 	'assistant.project.gone': 'Gelöschtes Projekt',
-	'comments.assistant.pending': 'Antwort kommt gleich …',
-	'comments.assistant.forwarded': 'Weitergegeben. Die Antwort kommt später hier im Chat.'
+	'comments.assistant.pending': 'Der Assistent prüft die Nachricht …',
+	'comments.assistant.forwarded': 'Der Assistent hat das nicht selbst beantwortet.'
 };

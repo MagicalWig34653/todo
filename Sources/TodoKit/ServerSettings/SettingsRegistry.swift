@@ -161,7 +161,7 @@ enum SettingsRegistry {
         // Claude API (ADR 0049)
         .init(key: "assistant.projects", env: "ASSISTANT_PROJECTS", category: "assistant", type: .stringList, defaultValue: "",
               label: "Freigegebene Projekte",
-              help: "Nur in diesen Projekten beantwortet der Server Chat-Nachrichten über die Anthropic-API; Karte, Chat und Fortschritt gehen dafür an Anthropic. Auswahl nach Projektnamen unter Verwaltung › Claude-API. Leer: kein Projekt. Kundenprojekte erst nach eigener Freigabe.",
+              help: "Nur in diesen Projekten beantwortet der Server Chat-Nachrichten über die Anthropic-API; Karte, Chat und Fortschritt gehen dafür an Anthropic. Auswahl nach Projektnamen unter Verwaltung › Claude-API. Leer: kein Projekt. Nur Projekte freigeben, die eigene Agenten betreuen; Kundenprojekte nicht freigeben, sonst bleibt dort unbeantwortet, was der Server nicht selbst klärt.",
               maxLength: 4096, lowercased: true, placeholder: "a53494a1-2866-449c-970d-b978be4d5816"),
         .init(key: "assistant.monthlyLimitUSD", env: "ASSISTANT_MONTHLY_LIMIT_USD", category: "assistant", type: .int, defaultValue: "200",
               label: "Monatslimit (US-Dollar)",

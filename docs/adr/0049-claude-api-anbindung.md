@@ -27,9 +27,9 @@ Bisher beantwortet nur der Mac-Wächter (`chat_waechter.py` im Orchestrator) Nac
 
 **Übergabe an das Brain.**
 - Was der Server nicht klären kann, bleibt **ohne Server-Antwort**. Das gilt für `art=brain`, API-Fehler, Ablehnung (`refusal`), abgebrochene Antworten, nicht lesbares JSON, Antworten, die am Ausgabefilter hängen bleiben, und erreichte Limits (ohne API-Aufruf, `reason` = `limit_reached`).
-- In freigegebenen Projekten bekommt so jede Personen-Nachricht einen Zustand; die Person sieht am Beitrag „Weitergegeben. Die Antwort kommt später hier im Chat.“ (Abnahme f-b9ea9a80 B3).
+- In freigegebenen Projekten bekommt so jede Personen-Nachricht einen Zustand; die Person sieht am Beitrag „Der Assistent hat das nicht selbst beantwortet.“ (Abnahme f-b9ea9a80 B3). Der Hinweis sagt bewusst nicht zu, dass und wann eine Antwort kommt: Das weiß nur, wer übernimmt. Der Mac-Wächter postet dafür seine eigene Eingangsbestätigung („… Die Antwort folgt hier im Chat.“), sobald er die Nachricht aufnimmt (Abnahme f-b9ea9a80 B16).
 - Karten aus nicht freigegebenen Projekten fasst der Server gar nicht an: keine Zeile, kein Zustand, kein Hinweis (Abnahme f-b9ea9a80 B9). Ob dort jemand antwortet, weiß der Server nicht: Der Mac-Wächter bedient nur Portfolio-Projekte und nie gesperrte Kundenprojekte, in Teamprojekten reden oft nur Personen miteinander. Eine Zusage wäre dort falsch. Ohne Schlüssel speichert der Server ebenfalls nichts.
-- Freigeben heißt deshalb auch: Was der Server nicht beantwortet, übernimmt das Brain über den Mac-Wächter. Ein Projekt, das der Wächter nicht bedient (gesperrtes Kundenprojekt), sollte nicht freigegeben werden; ein eigenes Merkmal „Kundenprojekt“ hängt an C10D41E1.
+- Freigeben heißt deshalb auch: Was der Server nicht beantwortet, übernimmt das Brain über den Mac-Wächter. Ein Projekt, das der Wächter nicht bedient (gesperrtes Kundenprojekt, Projekt außerhalb des Portfolios), wird nicht freigegeben. Der Text über der Freigabeliste sagt das mit Folge („Nur Projekte anhaken, die deine Agenten betreuen: Was der Server nicht selbst beantwortet, bleibt sonst ohne Antwort. Kundenprojekte nicht anhaken.“, B16). Wird es trotzdem angehakt, verspricht niemand eine Antwort. Ein eigenes Merkmal „Kundenprojekt“ hängt an C10D41E1.
 - So bleibt alles wie bisher: Der Mac-Wächter sieht die Person-Nachricht als unbeantwortet und weckt das Brain.
 - Der Server postet bewusst keine Eingangsbestätigung, weil der Wächter jede Agenten-Antwort außer „Chat-Wächter“ als Antwort wertet.
 - Das Ergebnis steht in `assistant_runs` (`outcome` = `pending`, `answered` oder `brain`, `reason`). Die Zeile `pending` legt der Server noch vor der Antwort auf `POST …/comments` an; die API-Anfrage läuft danach im Hintergrund.
@@ -47,7 +47,7 @@ Bisher beantwortet nur der Mac-Wächter (`chat_waechter.py` im Orchestrator) Nac
 **Datenschutz-Vorgabe.**
 - Bis zur Entscheidung über `C10D41E1` gehen nur Projekte an die API, die ausdrücklich in der Server-Einstellung `assistant.projects` stehen (Umgebung `ASSISTANT_PROJECTS`, gespeichert als Projekt-IDs).
 - Administratoren wählen die Projekte unter Verwaltung › Claude-API nach Namen aus (Pfad „Eltern › Kind“ und Besitzer); dort steht auch, welche freigegeben sind (f-b9ea9a80 B1). Ein eigenes Merkmal „Kundenprojekt“ gibt es im Datenmodell nicht; das wäre eine Entscheidung von Lino.
-- Standard ist leer, also geht kein Projekt an die API. Kundenprojekte erst nach eigener Freigabe eintragen.
+- Standard ist leer, also geht kein Projekt an die API. Kundenprojekte nicht freigeben (B16).
 - Diese Wahl ist mit `record_decision` an der Karte festgehalten.
 
 **Limit.**
@@ -60,7 +60,7 @@ Bisher beantwortet nur der Mac-Wächter (`chat_waechter.py` im Orchestrator) Nac
 **Schnittstelle.**
 - `GET /v1/admin/assistant`, nur für Administratoren, liefert den Monatsstand (`contracts/assistant.yaml`).
 - Die beiden Einstellungen bearbeitet der Kasten „Freigabe und Limit“ auf derselben Seite (Projektliste mit Häkchen, Limit-Feld), nicht das generierte Formular. Gespeichert wird wie dort über `PUT /v1/admin/settings/{key}` mit Version.
-- Die Kommentarliste (REST und MCP `list_comments`) trägt bei Nachrichten von Personen `assistantState` (`pending`, `answered` oder `brain`, `contracts/collaboration.yaml`). Die PWA zeigt bei `pending` „Antwort kommt gleich …“ und bei `brain` „Weitergegeben. Die Antwort kommt später hier im Chat.“, bis danach ein Agent oder eine andere Person im Chat schreibt (B9).
+- Die Kommentarliste (REST und MCP `list_comments`) trägt bei Nachrichten von Personen `assistantState` (`pending`, `answered` oder `brain`, `contracts/collaboration.yaml`). Die PWA zeigt bei `pending` „Der Assistent prüft die Nachricht …“ und bei `brain` „Der Assistent hat das nicht selbst beantwortet.“, bis danach ein Agent oder eine andere Person im Chat schreibt (B9).
 - Nutzertexte nennen keine Technik (Secret, Modell-IDs, „Brain“); Modelle erscheinen als „Claude Haiku 5.5“.
 - Scheitert ein Lauf nach dem Claim (API-Fehler, Fehler beim Posten), schließt der Server ihn mit `brain`/`error` ab. Er bleibt nicht auf `pending` hängen.
 

@@ -28,7 +28,7 @@ Für jede Einstellung gilt: **Umgebungsvariable (falls gesetzt und nicht leer) >
 | Sicherheit | Zielschutz für Mail und S3 `security.outboundProtection` (`off`, `standard`, `strict`) | `OUTBOUND_TARGET_PROTECTION` | sofort |
 | Sicherheit | Interne Deploy-Ziele `security.deployPrivateTargets` (seit 3.12.2026 ohne Wirkung: interne Adressen sind für jedes Konto mit Deploy-Recht offen, ADR 0039 Nachtrag) | `DEPLOY_PRIVATE_TARGETS` | sofort |
 | Apple-Apps | `apple.appIds` | `AASA_APP_IDS` | sofort |
-| Claude-API | Freigegebene Projekte `assistant.projects` (in der PWA unter Verwaltung › Claude-API nach Projektnamen anhaken; gespeichert als Projekt-IDs, komma-getrennt; leer = keins), Monatslimit `assistant.monthlyLimitUSD` (Standard 200) | `ASSISTANT_PROJECTS`, `ASSISTANT_MONTHLY_LIMIT_USD` | sofort |
+| Claude-API | Freigegebene Projekte `assistant.projects` (in der PWA unter Verwaltung › Claude-API nach Projektnamen anhaken; gespeichert als Projekt-IDs, komma-getrennt; leer = keine), Monatslimit `assistant.monthlyLimitUSD` (Standard 200) | `ASSISTANT_PROJECTS`, `ASSISTANT_MONTHLY_LIMIT_USD` | sofort |
 
 „Sofort“ heißt: auf dem ändernden Replikat gleich, auf den übrigen (Swarm: 3 Replikate) nach höchstens etwa 10 Sekunden. „Nach Neustart“: gespeichert, aber erst beim nächsten Start des Dienstes gelesen (Rolling Update genügt). Die PWA kennzeichnet solche Einstellungen.
 
@@ -85,9 +85,9 @@ In `stack.env`: `SETTINGS_KEY_ENABLED=true` (optional `SETTINGS_KEY_SECRET=<ande
 - **Swarm:**
   1. Secret anlegen: `printf '%s' '<Schlüssel>' | docker secret create todo_anthropic_key -`
   2. In `stack.env` `ANTHROPIC_KEY_ENABLED=true` setzen; optional `ANTHROPIC_KEY_SECRET=<anderer Name>`. `scripts/swarm-deploy.sh` bindet dann `stack.anthropic.yaml` ein.
-- **Freigabe je Projekt (Pflicht):** Auch mit Schlüssel geht nur an die API, was unter „Verwaltung > Claude-API > Freigabe und Limit“ angehakt ist (Liste mit Projektnamen, Pfad und Besitzer). Gesendet werden Karte, Thread und Fortschritt. Kundenprojekte erst nach eigener Freigabe eintragen; diese Vorgabe gilt bis zur Entscheidung über das Berechtigungskonzept.
+- **Freigabe je Projekt (Pflicht):** Auch mit Schlüssel geht nur an die API, was unter „Verwaltung > Claude-API > Freigabe und Limit“ angehakt ist (Liste mit Projektnamen, Pfad und Besitzer). Gesendet werden Karte, Thread und Fortschritt. Nur Projekte freigeben, die eigene Agenten über den Mac-Wächter betreuen; Kundenprojekte nicht freigeben. Sonst bleibt dort unbeantwortet, was der Server nicht selbst klärt. Diese Vorgabe gilt bis zur Entscheidung über das Berechtigungskonzept.
 - **Limit:** Das Monatslimit (Standard 200 $) steht auf derselben Seite. Ab 80 % warnt die Verbrauchsanzeige. Ab 100 % fragt der Server bis Monatsende (UTC) nicht mehr, und Nachrichten werden weitergegeben; die Person sieht das am Beitrag. Die Kosten sind eine Schätzung aus den Tokens, deshalb zusätzlich ein Limit in der Anthropic Console setzen.
-- **Unklares wird weitergegeben:** Kann der Server eine Nachricht nicht beantworten, schreibt er nichts; am Beitrag steht „Weitergegeben. Die Antwort kommt später hier im Chat.“ Der Mac-Wächter behandelt sie dann wie bisher. Nachrichten, die der Server gerade beantwortet (`pending`) oder beantwortet hat (`answered`), überspringt der Wächter.
+- **Unklares wird weitergegeben:** Kann der Server eine Nachricht nicht beantworten, schreibt er nichts; am Beitrag steht „Der Assistent hat das nicht selbst beantwortet.“ Der Mac-Wächter behandelt sie dann wie bisher und sagt mit seiner Eingangsbestätigung selbst die Antwort zu. Nachrichten, die der Server gerade beantwortet (`pending`) oder beantwortet hat (`answered`), überspringt der Wächter.
 - `ANTHROPIC_BASE_URL` ist nur für Tests gedacht (https; http nur zu `127.0.0.1`/`localhost`).
 - MariaDB: neue Tabelle `assistant_runs`; die Migration läuft mit `todo-app migrate`.
 
