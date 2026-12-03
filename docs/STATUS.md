@@ -1,5 +1,12 @@
 # Status
 
+## Nachtrag 03.12.2026 (11): Plätze-Warteschlange, Runde 2 nach Abnahme R1 „Block“ (Karte `15E7AF83`, f-266f6c13; nur Gestaltung)
+
+- Entscheidungsvorlage als PDF: `design/plaetze-warteschlange/plaetze-warteschlange-vorschlaege.pdf` (Seite 1–2: Empfehlung A, Vergleich, Vor- und Nachteile; danach alle Bilder). Erzeugung samt Bildern mit `node design/plaetze-warteschlange/aufnahme.mjs` (PDF-Aufbau in `vorlage.mjs`).
+- Drei neue Varianten, die sich bei Kachel, Zieh-Ziel und Knopf unterscheiden: A Rangliste (Nummer im Kreis, Kasten „Sofort-Platz“, Knopf „Sofort starten“), B Tabelle (Spalte #, Sofort-Platz als Zeile bei den Plätzen, ▶ in Spalte „Start“, Handy mit Reitern), C Zeitleiste (Linie „Jetzt“ als Zieh-Ziel, Aufklappen und „Jetzt starten“).
+- Kachel nach Linos Wortlaut: Karten-ID als Link (auch bei den Plätzen wieder), Titel, Projekt, Frist, Prio (Kubus „Prio 1 · Kubus“ orange gefüllt), geplantes Modell, Grund. Vergabe-Reihenfolge sichtbar (Nummern plus Satz „Prio zuerst, dann Wartezeit“). Codex-Text eindeutig (58 % verbraucht, nach Plan erst 6 %, Balken). Zustände je Variante in 390 und 1280 px, hell und dunkel, inkl. Erfolg und Mitglieder-Kopf.
+- Abarbeitung der Befunde und Selbstabnahme: `design/plaetze-warteschlange/vergleich.md`, Inventar: `design/plaetze-warteschlange/inventar.md`. Todolino nicht angemeldet: PDF und Bilder hängt das Brain an.
+
 ## Nachtrag 03.12.2026 (10): Plätze-Ansicht, Warteschlange rechts: Gestaltungsvorschläge (Karte `15E7AF83`, Erwartung f-266f6c13; nur Gestaltung, nichts gebaut)
 
 - Drei Varianten (A Spalte rechts, B Liste und Spalte, C drei Spalten), je hell und dunkel in 390 und 1280 px, dazu ein Bild mit den Zuständen (leer, Laden, Fehler, Mitglied). Vergleich und Empfehlung A: `design/plaetze-warteschlange/vergleich.md`, Bilder in `design/plaetze-warteschlange/bilder/`, Erzeugung mit `node design/plaetze-warteschlange/aufnahme.mjs`.

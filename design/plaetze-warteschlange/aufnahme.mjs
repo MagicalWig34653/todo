@@ -1,9 +1,11 @@
-// Gestaltungsvorschläge „Plätze-Ansicht mit Warteschlange rechts“ (Karte 15E7AF83, Auftrag f-266f6c13).
+// Gestaltungsvorschläge „Plätze-Ansicht mit Warteschlange rechts“ (Karte 15E7AF83, Auftrag f-266f6c13), Runde 2 nach Abnahme R1.
 //   node design/plaetze-warteschlange/aufnahme.mjs
-// Schreibt je Variante (a, b, c) statische HTML-Seiten und bilder/<variante>-<390|1280>-<hell|dunkel>.png,
-// dazu bilder/zustaende-a-1280-<hell|dunkel>.png (leer, laden, Fehler, Sicht eines Mitglieds).
-// Nur Gestaltung: nichts davon ist gebaut. Daten: Stand der Plätze-Meldung 3.12. ~20:40, gekürzt.
-// Playwright kommt aus PW_ROOT (Ordner mit node_modules), sonst aus dem Hauptrepository.
+// Schreibt je Variante (a, b, c):
+//   bilder/<v>-<390|1280>-<hell|dunkel>.png            Seite mit gefüllter Warteschlange
+//   bilder/zustaende-<v>-<390|1280>-<hell|dunkel>.png  leer, Laden, Fehler, Erfolg (gestartet), Mitglied mit Kopf
+// und daraus die Entscheidungsvorlage plaetze-warteschlange-vorschlaege.pdf (Vergleich, Empfehlung, alle Bilder).
+// Nur Gestaltung: nichts davon ist gebaut. Daten: Plätze-Meldung 3.12. ~20:40, gekürzt; Karten-IDs, Fristen, Prio und Modell als Beispiel.
+// Playwright kommt aus PW_ROOT (Ordner mit node_modules), sonst aus web/ oder dem Hauptrepository.
 import { createRequire } from 'node:module';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -27,12 +29,14 @@ const P = {
 	pause: '<rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/>',
 	hourglass: '<path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22"/><path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"/>',
 	flask: '<path d="M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2"/><path d="M6.453 15h11.094"/><path d="M8.5 2h7"/>',
-	check: '<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>',
+	check: '<path d="M20 6 9 17l-5-5"/>',
+	clip: '<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>',
 	ask: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
 	zap: '<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
 	ban: '<circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/>',
-	clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
 	chev: '<path d="m6 9 6 6 6-6"/>',
+	chevr: '<path d="m9 18 6-6-6-6"/>',
+	chevu: '<path d="m18 15-6-6-6 6"/>',
 	menu: '<path d="M4 12h16M4 6h16M4 18h16"/>',
 	bell: '<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>',
 	plus: '<circle cx="12" cy="12" r="10"/><path d="M8 12h8M12 8v8"/>',
@@ -45,52 +49,63 @@ const P = {
 	cal: '<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M8 2v4M16 2v4M3 10h18"/>',
 	users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
 	refresh: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
-	lock: '<rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>'
+	lock: '<rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+	star: '<path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/>',
+	cpu: '<rect width="16" height="16" x="4" y="4" rx="2"/><rect width="6" height="6" x="9" y="9" rx="1"/><path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2"/>',
+	ext: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+	eye: '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>'
 };
 const I = (n, c = '') => `<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
 const pin = (n) => `<span class="mk pin" aria-hidden="true">${n}</span>`;
+const pinR = (n) => `<span class="mk pin" style="left:auto;right:-9px" aria-hidden="true">${n}</span>`;
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
-// ---------- Daten (Plätze-Meldung 3.12. ~20:40, Klartext so, wie die PWA ihn zeigen soll) ----------
-// zustand: arbeitet | still | spaet ; text der Frist bereits als Klartext
+// ---------- Daten ----------
+// Prio: 1 = Kubus (Kundenprojekt, höchster Vorrang laut BRIEFING 1.12.), 2 = Vorrang-Projekt (thermoctl), 3 = übrige.
 const SEATS = [
-	{ n: 'Platz 1', pj: 'thermoctl-fleet', tt: 'Gateway-Snapshots im Fleet-Dashboard anzeigen', z: 'still', seit: 'seit 9 Std.', frist: 'Frist überschritten seit 6 Std.', fid: 'f-6590ecfe', still: 'Still seit 2 Std.' },
-	{ n: 'Platz 2', pj: 'Todolino', tt: 'Zuständigkeit Teil 2: Erwähnung in Kommentaren', z: 'spaet', seit: 'seit 3 Std.', frist: 'Frist überschritten seit 20 Min.', fid: 'f-b9ea9a80' },
-	{ n: 'Platz 3', pj: 'Todolino', tt: 'Konzept Berechtigungen und Sichtbarkeit', z: 'arbeitet', seit: 'seit 43 Min.', frist: 'Frist 21:00', fid: 'f-d46211c8' },
-	{ n: 'Platz 4', pj: 'lab-hub', tt: 'Rechnungen als E-Rechnung exportieren', z: 'arbeitet', seit: 'seit 1 Std.', frist: 'Frist 22:10', fid: 'f-b8be906a' },
-	{ n: 'Platz 5', pj: 'Todolino Apple', tt: 'Sprach-Worker auf dem Mac (T1-4)', z: 'arbeitet', seit: 'seit 2 Std.', frist: 'Frist 22:15', fid: 'f-034eb903' },
-	{ n: 'Platz 6', pj: 'Kubus Website', tt: 'Kontaktformular: Pflichtfelder und Fehlermeldungen', z: 'arbeitet', seit: 'seit 25 Min.', frist: 'Frist 23:05', fid: 'f-d292a484' },
-	{ n: 'Platz 7', pj: 'Formular-Backend', tt: 'Schlüssel nach dem Umstieg rotieren', z: 'arbeitet', seit: 'seit 50 Min.', frist: 'Frist 22:40', fid: 'f-0a21e19f' },
-	{ n: 'Platz 8', pj: 'CarbStock', tt: 'Einkaufsliste: gleiche Zutaten zusammenfassen', z: 'arbeitet', seit: 'seit 1 Std.', frist: 'Frist 22:30', fid: 'f-fed6ade5' },
-	{ n: 'Zusatzplatz', pj: 'Orchestrator', tt: 'Plätze-Ansicht: Warteschlange getrennt melden', z: 'arbeitet', seit: 'seit 35 Min.', frist: 'Frist 22:20', fid: 'f-079be8dc', konto: 'Konto #1' }
+	{ n: 'Platz 1', pj: 'thermoctl-fleet', id: '8EDA97AA', tt: 'Gateway-Snapshots im Fleet-Dashboard anzeigen', z: 'still', seit: 'seit 9 Std.', frist: 'Frist überschritten seit 6 Std.', mo: 'Opus 5.5', prio: 2, still: 'Still seit 2 Std.' },
+	{ n: 'Platz 2', pj: 'Todolino', id: 'E3A96243', tt: 'Zuständigkeit Teil 2: Erwähnung in Kommentaren', z: 'spaet', seit: 'seit 3 Std.', frist: 'Frist überschritten seit 20 Min.', mo: 'Sonnet 5.5', prio: 3 },
+	{ n: 'Platz 3', pj: 'Todolino', id: 'C10D41E1', tt: 'Konzept Berechtigungen und Sichtbarkeit', z: 'arbeitet', seit: 'seit 43 Min.', frist: 'Frist 21:00', mo: 'Opus 5.5', prio: 3 },
+	{ n: 'Platz 4', pj: 'lab-hub', id: '75FEBEE1', tt: 'Rechnungen als E-Rechnung exportieren', z: 'arbeitet', seit: 'seit 1 Std.', frist: 'Frist 22:10', mo: 'Sonnet 5.5', prio: 3 },
+	{ n: 'Platz 5', pj: 'Todolino Apple', id: '4B7E21C9', tt: 'Sprach-Worker auf dem Mac (T1-4)', z: 'arbeitet', seit: 'seit 2 Std.', frist: 'Frist 22:15', mo: 'Sonnet 5.5', prio: 3 },
+	{ n: 'Platz 6', pj: 'Kubus Website', id: '2D5C8F31', tt: 'Kontaktformular: Pflichtfelder und Fehlermeldungen', z: 'arbeitet', seit: 'seit 25 Min.', frist: 'Frist 23:05', mo: 'Sonnet 5.5', prio: 1 },
+	{ n: 'Platz 7', pj: 'Formular-Backend', id: '6A0E3D7F', tt: 'Schlüssel nach dem Umstieg rotieren', z: 'arbeitet', seit: 'seit 50 Min.', frist: 'Frist 22:40', mo: 'Sonnet 5.5', prio: 3 },
+	{ n: 'Platz 8', pj: 'CarbStock', id: '91F4C0A2', tt: 'Einkaufsliste: gleiche Zutaten zusammenfassen', z: 'arbeitet', seit: 'seit 1 Std.', frist: 'Frist 22:30', mo: 'Sonnet 5.5', prio: 3 },
+	{ n: 'Zusatzplatz', pj: 'Orchestrator', id: 'DA08FF39', tt: 'Plätze-Ansicht: Warteschlange getrennt melden', z: 'arbeitet', seit: 'seit 35 Min.', frist: 'Frist 22:20', mo: 'Sonnet 5.5', prio: 3, konto: 'Konto #1' }
 ];
 const BLOCKED = { n: 2, why: 'Zeitfenster ausgelastet (5 Std.)', until: 'wieder frei ab 22:59' };
-const CODEX = { why: 'Gesperrt', text: 'Woche zu 56\u00a0% verbraucht, erlaubt sind 6\u00a0%.', until: 'Reset Mo 08:00' };
-const NEXT_RESET = 'Nächster Reset 22:59 (in 2 Std.)';
-// Warteschlange: art folge | wartet | rechenlauf | pruefung
+// Codex nach runtime/status.json 3.12. 21:20: verbraucht 58 %, erlaubt_bis_jetzt 6,2 % (Anteil der vergangenen Woche), Reset 10.12. 10:59.
+const CODEX = { used: 58, plan: 6, until: 'Do 10.12., 10:59' };
+const NEXT_RESET = '22:59 (in 2 Std.)';
+// In Vergabe-Reihenfolge des Brain: erst Prio, bei gleicher Prio wer länger wartet.
 const QUEUE = [
-	{ art: 'folge', pj: 'thermoctl', tt: 'Zigbee-Netzkarte mit Empfangsstärken', why: 'Startet, sobald Platz 1 (thermoctl) fertig ist.', seit: 'seit 1 Std.', fid: 'f-ce00af9c', start: true },
-	{ art: 'folge', pj: 'cluster-manager', tt: 'Ungeprüfte Bereiche prüfen: SFTP-Kopie, Restore', why: 'Startet beim nächsten freien Platz.', seit: 'seit 40 Min.', fid: 'f-5c98cc22', start: true },
-	{ art: 'wartet', pj: 'Todolino', tt: 'Brain-Vollmacht: Verbindungen verwalten', why: 'Deine Antwort auf eine Rückfrage fehlt.', seit: 'seit 2 Std.', fid: 'f-97ce0d65', konto: 'Konto #1', open: 'Frage öffnen' },
-	{ art: 'rechenlauf', pj: 'Todolino', tt: 'update.sh zeigt vor dem Update, was neu ist', why: 'Wartet auf den Testlauf auf GitHub.', seit: 'seit 12 Min.', fid: 'f-b9ec0d6d' },
-	{ art: 'pruefung', pj: 'Formular-Backend', tt: 'Krypto-Bibliothek verkleinern', seit: 'seit 3 Std.', fid: 'f-c8d778cb' },
-	{ art: 'pruefung', pj: 'Todolino', tt: 'Seitenleiste: offene Reviews und Fragen kennzeichnen', seit: 'seit 48 Min.', fid: 'f-0354720d' },
-	{ art: 'pruefung', pj: 'Todolino', tt: 'Plätze-Ansicht: Karten-ID ohne Projekt anklickbar', seit: 'seit 52 Min.', fid: 'f-a29fcc93' },
-	{ art: 'pruefung', pj: 'db-manager', tt: 'Auftrag ohne Karte', seit: 'seit 48 Min.', fid: 'f-b30791bd' },
-	{ art: 'pruefung', pj: 'Orchestrator', tt: 'Nachweise für Abnahmen', seit: 'seit 45 Min.', fid: 'f-8a043320' },
-	{ art: 'pruefung', pj: 'Orchestrator', tt: 'Platz-Prüfer: tote Plätze erkennen', seit: 'seit 1 Std.', fid: 'f-b6cf674c' }
+	{ rang: 1, pj: 'Kubus Website', id: '7C21D0E4', tt: 'Impressum: neue Adresse und Öffnungszeiten', prio: 1, frist: 'heute 22:30', mo: 'Sonnet 5.5', why: 'Kubus geht vor: bekommt den nächsten freien Platz.', seit: 'wartet seit 15 Min.', fid: 'f-71c2a0d4', start: true, when: 'Als Nächstes' },
+	{ rang: 2, pj: 'thermoctl', id: '3F9A61B2', tt: 'Zigbee-Netzkarte mit Empfangsstärken', prio: 2, frist: 'Fr 5.12., 12:00', mo: 'Opus 5.5', why: 'Danach; sonst sobald Platz 1 (thermoctl-fleet) fertig ist.', seit: 'wartet seit 1 Std.', fid: 'f-ce00af9c', start: true, when: 'Danach' },
+	{ rang: 3, pj: 'cluster-manager', id: '9B04E7C5', tt: 'Ungeprüfte Bereiche prüfen: SFTP-Kopie, Restore', prio: 3, frist: 'keine', mo: 'Sonnet 5.5', why: 'Beim übernächsten freien Platz.', seit: 'wartet seit 40 Min.', fid: 'f-5c98cc22', start: true, when: 'Danach' }
 ];
-const ART = {
-	folge: { h: 'Startet als Nächstes', ic: 'hourglass', badge: ['b-acc', 'Bereit'] },
-	wartet: { h: 'Wartet auf dich', ic: 'ask', badge: ['b-warn', 'Wartet auf dich'] },
-	rechenlauf: { h: 'Test läuft', ic: 'flask', badge: ['b-mut', 'Test läuft'] },
-	pruefung: { h: 'Fertig, Prüfung durch das Brain', ic: 'check', badge: ['b-mut', 'Prüfung'] }
-};
+// Hängt fest: nicht in der Vergabe, bis der Grund weg ist.
+const STUCK = [
+	{ art: 'wartet', pj: 'Todolino', id: '5D2E8A10', tt: 'Brain-Vollmacht: Verbindungen verwalten', prio: 3, frist: 'Do 4.12., 12:00', mo: 'Sonnet 5.5', why: 'Deine Antwort auf eine Rückfrage fehlt.', seit: 'seit 2 Std.', fid: 'f-97ce0d65', open: 'Frage öffnen', badge: ['b-warn', 'Wartet auf dich'], ic: 'ask' },
+	{ art: 'rechenlauf', pj: 'Todolino', id: 'C4A7B912', tt: 'update.sh zeigt vor dem Update, was neu ist', prio: 3, frist: 'Do 4.12., 18:00', mo: 'Sonnet 5.5', why: 'Wartet auf den Testlauf auf GitHub.', seit: 'seit 12 Min.', fid: 'f-b9ec0d6d', badge: ['b-mut', 'Test läuft'], ic: 'flask' }
+];
+const CHECKS = [
+	{ pj: 'Formular-Backend', id: '0E6B19D3', tt: 'Krypto-Bibliothek verkleinern', seit: 'vor 3 Std.' },
+	{ pj: 'Todolino', id: 'A8C3F051', tt: 'Seitenleiste: offene Reviews und Fragen kennzeichnen', seit: 'vor 48 Min.' },
+	{ pj: 'Todolino', id: 'F29D6E04', tt: 'Plätze-Ansicht: Karten-ID ohne Projekt anklickbar', seit: 'vor 52 Min.' },
+	{ pj: 'db-manager', id: '–', tt: 'Auftrag ohne Karte', seit: 'vor 48 Min.' },
+	{ pj: 'Orchestrator', id: 'B6CF674C', tt: 'Nachweise für Abnahmen', seit: 'vor 45 Min.' },
+	{ pj: 'Orchestrator', id: '8A043320', tt: 'Platz-Prüfer: tote Plätze erkennen', seit: 'vor 1 Std.' }
+];
 const nRun = SEATS.length;
-const nQueue = QUEUE.filter((q) => q.art !== 'pruefung').length;
-const nCheck = QUEUE.length - nQueue;
+const nWait = QUEUE.length + STUCK.length;
+const ORDER = '<b>So vergibt das Brain:</b> zuerst nach Prio (Kubus vor allem anderen), bei gleicher Prio, wer länger wartet. Nr. 1 bekommt den nächsten freien Platz.';
 
-// ---------- Bausteine ----------
+// ---------- Gemeinsame Bausteine ----------
+const prioBadge = (p) => (p === 1 ? `<span class="badge prio1">${I('star', 's')}Prio 1 · Kubus</span>` : p === 2 ? `<span class="badge b-out">Prio 2</span>` : `<span class="badge b-mut">Prio 3</span>`);
+const model = (m) => `<span class="chip">${I('cpu', 's')}${m}</span>`;
+const frist = (f, late = false) => (late ? `<span class="late">${I('alert', 's')}${f}</span>` : `<span class="fact">${I('cal', 's')}${f === 'keine' ? 'ohne Frist' : `Frist ${f}`}</span>`);
+const cid = (id, big = true) => (id === '–' ? '<span class="muted">ohne Karte</span>' : `<a class="cid" ${big ? '' : 'style="font-size:13px"'} href="#">${id}</a>`);
+
 const sidebar = () => `<aside class="side">
 	<div class="brand">Todolino <span class="muted" style="display:flex;gap:10px">${I('bell')}</span></div>
 	<div class="create">${I('plus')}Aufgabe erstellen</div>
@@ -98,160 +113,242 @@ const sidebar = () => `<aside class="side">
 		.map(([ic, t, n, on]) => `<div class="nav ${on ?? ''}">${I(ic)}${t}${n ? `<span class="n">${n}</span>` : ''}</div>`).join('')}
 </aside>`;
 
-const pageHead = (sub = 'Was gerade läuft und was als Nächstes kommt.') => `<div class="ph">
-	<div><h1>Plätze</h1><p class="sub">${sub}</p></div>
+const pageHead = () => `<div class="ph">
+	<div><h1>Plätze</h1><p class="sub">Was gerade läuft und was als Nächstes kommt.</p></div>
 	<span class="live" role="status"><span class="badge b-ok">${I('radio', 's')}Live</span>Letzte Meldung vor 2 Min.</span>
 </div>`;
 
-const strip = ({ reset = true, codex = false, mk = true } = {}) => `<div class="strip rel">${mk ? pin(1) : ''}
+const strip = ({ reset = true } = {}) => `<div class="strip">
 	<span class="it"><span class="lb">Kontingent</span><span class="badge b-ok">Grün</span></span>
 	<span class="it"><span class="lb">Frei für das Brain</span><span class="v">8,77 Konten</span></span>
-	${codex ? `<span class="it"><span class="lb">Codex</span><span class="v">gesperrt bis Mo 08:00</span></span>` : ''}
-	${reset ? `<span class="it"><span class="lb">${NEXT_RESET.split(' ').slice(0, 2).join(' ')}</span><span class="v">${NEXT_RESET.split(' ').slice(2).join(' ')}</span></span>` : ''}
+	${reset ? `<span class="it"><span class="lb">Nächster Reset</span><span class="v">${NEXT_RESET}</span></span>` : ''}
 </div>`;
 
-const countLine = () => `<p class="count">${nRun} belegt · 0 frei · ${BLOCKED.n} gesperrt <span class="muted">· ${nQueue} warten auf einen Platz · ${nCheck} fertig, in Prüfung</span></p>`;
+const countLine = () => `<p class="count">${nRun} belegt · 0 frei · ${BLOCKED.n} gesperrt <span class="muted">· ${nWait} warten auf einen Platz · ${CHECKS.length} fertig, in Prüfung</span></p>`;
 
 const seatState = (s) =>
 	s.z === 'still' ? `<span class="badge b-warn">${I('pause', 's')}${s.still}</span>` : s.z === 'spaet' ? `<span class="badge b-bad">${I('alert', 's')}Überfällig</span>` : `<span class="badge b-ok">${I('activity', 's')}Arbeitet</span>`;
 
-const seatTile = (s, mk = '') => `<div class="tile ${s.z === 'still' ? 'still' : s.z === 'spaet' ? 'late-t' : ''}">${mk}
-	<div class="top"><span class="pr">${esc(s.n)} · <span class="hash">#</span>${esc(s.pj)}</span>${seatState(s)}</div>
-	<span class="tt">${esc(s.tt)}</span>
-	<div class="meta"><span>${s.seit}</span>${s.z === 'arbeitet' ? `<span>${s.frist}</span>` : `<span class="late">${I('alert', 's')}${s.frist}</span>`}${s.konto ? `<span class="badge b-mut">${s.konto}</span>` : ''}<span class="fid">${s.fid}</span></div>
+// Platz-Kachel: Karten-ID als Link bleibt (Lino), Titel darunter klein.
+const seatTile = (s) => `<div class="tile ${s.prio === 1 ? 'kubus' : s.z === 'still' ? 'still' : s.z === 'spaet' ? 'late-t' : ''}">
+	<div class="top"><span class="pr">${esc(s.n)} · <span class="nowrap"><span class="hash">#</span>${esc(s.pj)}</span></span>${seatState(s)}</div>
+	<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${cid(s.id)}${s.prio === 1 ? prioBadge(1) : ''}</div>
+	<span class="ttl">${esc(s.tt)}</span>
+	<div class="facts" style="margin-top:3px"><span>${s.seit}</span>${s.z === 'arbeitet' ? frist(s.frist.replace('Frist ', '')) : `<span class="late">${I('alert', 's')}${s.frist}</span>`}${model(s.mo)}${s.konto ? `<span class="badge b-mut">${s.konto}</span>` : ''}</div>
 </div>`;
 
-const okSeats = SEATS.filter((s) => s.z === 'arbeitet');
-const seatList = (m) => m
-	? `${SEATS.filter((s) => s.z !== 'arbeitet').map((s, i) => seatTile(s, i === 0 ? pin(4) : '')).join('')}
-		<div class="tile fold"><div class="top"><span class="pr" style="color:var(--foreground);font-weight:600;font-size:14px">${I('activity', 's')}${okSeats.length} Plätze arbeiten normal</span><span class="more" style="padding:0">${I('chev', 's')}Aufklappen</span></div><p class="muted" style="font-size:13px">${okSeats.map((s) => s.pj).filter((x, i, a) => a.indexOf(x) === i).join(', ')}</p></div>`
-	: SEATS.map((s, i) => seatTile(s, i === 0 ? pin(4) : '')).join('');
-const jump = (m) => (m ? `<a class="more" style="text-decoration:none">${I('chev', 's')}Zur Warteschlange (${QUEUE.length})</a>` : '');
+const blockedTile = () => `<div class="tile soft blk"><div class="top"><span class="pr" style="color:var(--foreground);font-weight:600;font-size:14px">${I('ban', 's')}${BLOCKED.n} Plätze gesperrt</span><span class="badge b-mut">Gesperrt</span></div><p class="muted" style="font-size:13px">${BLOCKED.why}, ${BLOCKED.until}.</p></div>`;
 
-const blockedTile = () => `<div class="tile blk"><div class="top"><span class="pr">${I('ban', 's')}${BLOCKED.n} Plätze gesperrt</span><span class="badge b-mut">Gesperrt</span></div><p>${BLOCKED.why}, ${BLOCKED.until}.</p></div>`;
+// Codex eindeutig: was verbraucht ist, wie viel nach Plan dran wäre, was daraus folgt.
+const codexBody = () => `<p style="font-size:13px"><b>Pausiert bis ${CODEX.until}.</b> Diese Woche sind schon ${CODEX.used} % des Codex-Kontingents verbraucht. Nach Plan wären es bis jetzt erst ${CODEX.plan} %.</p>
+	<div class="bar" aria-hidden="true"><span class="fill" style="width:${CODEX.used}%"></span><span class="plan" style="left:${CODEX.plan}%"></span></div>
+	<div class="barlbl"><span>Plan bis jetzt ${CODEX.plan} %</span><span>verbraucht ${CODEX.used} %</span></div>`;
+const codexTile = (mk = '') => `<div class="tile soft">${mk}<div class="top"><span class="pr" style="color:var(--foreground);font-weight:600;font-size:14px">Codex-Platz</span><span class="badge b-mut">${I('lock', 's')}Pausiert</span></div>${codexBody()}</div>`;
 
-const codexTile = (mk = '') => `<div class="tile codex">${mk}<div class="top"><span class="pr" style="color:var(--foreground);font-weight:600;font-size:14px">Codex</span><span class="badge b-mut">${I('lock', 's')}${CODEX.why}</span></div><p class="muted" style="font-size:13px">${CODEX.text} ${CODEX.until}.</p></div>`;
+const caption = (title, where, check, items) => `<div class="cap"><b>${title}</b> · ${where}<span class="chk">Hier prüfen: ${check}</span>${items.length ? `<ol>${items.map((t, i) => `<li><span class="mk">${i + 1}</span>${t}</li>`).join('')}</ol>` : ''}</div>`;
+const shell = (theme, m, body) => `<!doctype html><html lang="de" class="${theme === 'dunkel' ? 'dark' : ''}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Plätze-Warteschlange</title><link rel="stylesheet" href="../mockup.css"></head><body class="${m ? 'm' : ''}">${body}</body></html>`;
+const frame = (m, content) => (m ? `<div class="topbar">${I('menu')}<span>Plätze</span><span class="sp"></span>${I('bell')}</div><main class="main">${content}</main>` : `<div class="app">${sidebar()}<main class="main">${content}</main></div>`);
 
-const dropZone = (mk = '', m = false) => `<div class="drop">${mk}
-	<div class="h"><span style="display:inline-flex;gap:6px;align-items:center">${I('zap')}Sofort-Platz</span><span class="badge b-ok">Frei</span></div>
-	<p>${m ? 'Bei einem Auftrag unten „Sofort starten“ tippen.' : 'Auftrag hierher ziehen oder bei einem Auftrag „Sofort starten“ wählen.'} Startet ohne Warten, auch wenn alle Plätze belegt sind.</p>
-</div>`;
+const okSeats = SEATS.filter((s) => s.z === 'arbeitet' && s.prio !== 1);
+const foldTile = () => `<div class="tile soft"><div class="top"><span class="pr" style="color:var(--foreground);font-weight:600;font-size:14px">${I('activity', 's')}${okSeats.length} weitere Plätze arbeiten normal</span><span class="more" style="padding:0">${I('chev', 's')}Aufklappen</span></div><p class="muted" style="font-size:13px">${okSeats.map((s) => s.id).join(', ')}</p></div>`;
+// Handy: Auffälliges und Kubus zuerst, normal arbeitende Plätze in einer Zeile.
+const seatsFor = (m) => (m ? SEATS.filter((s) => s.z !== 'arbeitet' || s.prio === 1) : SEATS);
 
-const qTile = (q, { m = false, mk = '', drag = false } = {}) => {
-	const a = ART[q.art];
-	const actions = q.start ? `<div class="act"><span class="btn acc" role="button">${I('play', 's')}Sofort starten</span></div>` : q.open ? `<div class="act"><span class="btn" role="button">${I('ask', 's')}${q.open}</span></div>` : '';
-	return `<div class="q ${drag ? 'dragging' : ''}">${mk}${q.start && !m ? `<span class="grip" title="Ziehen">${I('grip')}</span>` : `<span style="width:4px"></span>`}
+// ========== Variante A · Rangliste, Sofort-Platz-Kasten oben, Knopf in jeder Kachel ==========
+const A = {};
+A.drop = ({ m = false, busy = false, mk = '' } = {}) => busy
+	? `<div class="drop busy">${mk}<div class="h"><span style="display:inline-flex;gap:6px;align-items:center">${I('zap')}Sofort-Platz</span><span class="badge b-ok">${I('activity', 's')}Arbeitet</span></div>
+		<div style="display:flex;gap:8px;align-items:center">${cid('7C21D0E4')}${prioBadge(1)}</div><span class="ttl">Impressum: neue Adresse und Öffnungszeiten</span><div class="facts"><span>seit gerade eben</span>${frist('heute 22:30')}${model('Sonnet 5.5')}</div></div>`
+	: `<div class="drop">${mk}<div class="h"><span style="display:inline-flex;gap:6px;align-items:center">${I('zap')}Sofort-Platz</span><span class="badge b-ok">Frei</span></div>
+		<p>${m ? 'Bei einem Auftrag „Sofort starten“ tippen.' : 'Kachel hierher ziehen oder „Sofort starten“ klicken.'} Er startet dann gleich, auch wenn alle Plätze belegt sind.</p></div>`;
+A.tile = (q, { m = false, member = false, mkRank = '', mkTile = '', mkBtn = '', ghost = false, anon = false } = {}) => {
+	if (anon) return `<div class="qa"><span class="rank">${q.rang}</span><div class="b"><span class="muted" style="font-weight:600">Anderes Projekt</span><span class="ttl">Du darfst dieses Projekt nicht lesen.</span></div></div>`;
+	const stuck = !q.rang;
+	return `<div class="qa ${q.prio === 1 ? 'kubus' : ''} ${ghost ? 'ghost' : ''}">${mkTile}
+	<span class="rank rel ${stuck ? 'off' : ''}">${mkRank}${stuck ? I(q.ic, 's') : q.rang}</span>
 	<div class="b">
-		<div class="meta"><span class="badge ${a.badge[0]}">${a.badge[1]}</span><span><span class="hash">#</span>${esc(q.pj)}</span><span>${q.seit}</span>${q.konto ? `<span class="badge b-mut">${q.konto}</span>` : ''}</div>
-		<span class="tt">${esc(q.tt)}</span>
-		${q.why ? `<p class="why">${esc(q.why)}</p>` : ''}
-		${actions}
+		<div class="l1"><span style="display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap">${cid(q.id)}<span class="muted" style="font-size:12.5px"><span class="hash">#</span>${esc(q.pj)}</span></span>${q.start && !m && !member ? `<span class="grip" title="Zum Sofort-Platz ziehen">${I('grip')}</span>` : ''}</div>
+		<span class="ttl">${esc(q.tt)}</span>
+		<div class="facts">${frist(q.frist)}${prioBadge(q.prio)}${member ? '' : model(q.mo)}</div>
+		${stuck ? `<div><span class="badge ${q.badge[0]}">${q.badge[1]}</span></div>` : ''}
+		${member ? '' : `<p class="why">${esc(q.why)}</p>`}
+		${member ? '' : q.start ? `<div class="act rel">${mkBtn}<span class="btn acc" role="button">${I('play', 's')}Sofort starten</span></div>` : q.open ? `<div class="act"><span class="btn" role="button">${I('ask', 's')}${q.open}</span></div>` : ''}
 	</div>
 </div>`;
 };
-
-const checkList = (m, limit = 3) => {
-	const items = QUEUE.filter((q) => q.art === 'pruefung');
-	return `${items.slice(0, limit).map((q) => `<div class="q flat"><div class="b"><span class="tt">${esc(q.tt)}</span><div class="meta"><span><span class="hash">#</span>${esc(q.pj)}</span><span>fertig ${q.seit.replace('seit ', 'vor ')}</span></div></div></div>`).join('')}
-	${items.length > limit ? `<span class="more">${I('chev', 's')}${items.length - limit} weitere anzeigen</span>` : ''}`;
+A.checks = (n = 3) => `<h3 class="g">${I('clip', 's')}Fertig, Prüfung durch das Brain <span>(${CHECKS.length})</span></h3>
+	${CHECKS.slice(0, n).map((c) => `<div class="flat"><span>${cid(c.id, false)} <span class="muted">· <span class="hash">#</span>${esc(c.pj)} · fertig ${c.seit}</span></span><span class="ttl">${esc(c.tt)}</span></div>`).join('')}
+	<a class="more">${I('chev', 's')}${CHECKS.length - n} weitere anzeigen</a>`;
+A.queue = (m, pins = true) => `<h2>Warteschlange <span class="n">(${nWait})</span></h2>
+	<div class="rel" style="margin-top:4px">${A.drop({ m, mk: pins ? pin(2) : '' })}</div>
+	<h3 class="g">${I('hourglass', 's')}Reihenfolge der Vergabe <span>(${QUEUE.length})</span></h3>
+	<p class="order rel">${pins ? pin(4) : ''}${ORDER}</p>
+	${QUEUE.map((q, i) => A.tile(q, { m, mkTile: pins && i === 0 ? pin(3) : '', mkBtn: pins && i === 1 ? pin(5) : '' })).join('')}
+	<h3 class="g">${I('pause', 's')}Hängt fest, nicht in der Reihenfolge <span>(${STUCK.length})</span></h3>
+	${STUCK.map((q) => A.tile(q, { m })).join('')}
+	${A.checks()}`;
+A.page = (m) => {
+	const seats = `<section><h2>Plätze <span class="n">(${nRun + BLOCKED.n + 1})</span></h2>
+		<div class="${m ? 'grid1' : 'grid2'}" style="margin-top:8px">${seatsFor(m).map(seatTile).join('')}${m ? foldTile() : ''}${blockedTile()}${codexTile(pin(1))}</div></section>`;
+	const queue = `<section class="${m ? '' : 'qcol'}" id="ws" ${m ? 'style="margin-top:24px;display:flex;flex-direction:column;gap:8px"' : ''}>${A.queue(m)}</section>`;
+	return `${pageHead()}${strip()}${countLine()}${m ? `<a class="more">${I('chev', 's')}Zur Warteschlange (${nWait})</a>` : ''}<div class="${m ? '' : 'cols'}" ${m ? 'style="margin-top:12px"' : ''}>${seats}${queue}</div>`;
 };
-
-const queueGroups = ({ m = false, pins = true, checkLimit = 3 } = {}) => {
-	const by = (art) => QUEUE.filter((q) => q.art === art);
-	const g = (art, body) => `<h3 class="g">${I(ART[art].ic, 's')}${ART[art].h} <span>(${by(art).length})</span></h3>${body}`;
+A.states = (m) => {
+	const two = QUEUE.slice(1).map((q, i) => ({ ...q, rang: i + 1 }));
 	return [
-		g('folge', by('folge').map((q) => qTile(q, { m })).join('')),
-		g('wartet', by('wartet').map((q) => qTile(q, { m, mk: pins ? pin(5) : '' })).join('')),
-		g('rechenlauf', by('rechenlauf').map((q) => qTile(q, { m })).join('')),
-		g('pruefung', checkList(m, checkLimit))
-	].join('');
+		['Leer', `<h2>Warteschlange <span class="n">(0)</span></h2>${A.drop({ m })}<div class="empty"><b>Nichts wartet.</b>Alle Aufträge haben einen Platz. Neue Aufträge ohne Platz erscheinen hier in der Reihenfolge, in der das Brain sie vergibt.</div>`],
+		['Laden', `<h2>Warteschlange</h2><p class="hint" role="status">Warteschlange wird geladen …</p><div class="skel"></div><div class="skel"></div><div class="skel"></div>`],
+		['Fehler beim Sofort-Start', `<h2>Warteschlange <span class="n">(${nWait})</span></h2>${A.drop({ m })}
+			<div class="err" role="alert"><p><b>Sofort starten hat nicht geklappt.</b> Das Brain hat 7C21D0E4 nicht angenommen. Der Auftrag bleibt Nr. 1 der Reihenfolge.</p><span class="btn">${I('refresh', 's')}Erneut versuchen</span></div>${A.tile(QUEUE[0], { m })}`],
+		['Erfolg: gestartet', `<h2>Warteschlange <span class="n">(${nWait - 1})</span></h2><div class="ok" role="status">${I('check')}<span><b>7C21D0E4 läuft jetzt auf dem Sofort-Platz.</b> Die übrigen rücken auf.</span></div>${A.drop({ m, busy: true })}
+			<h3 class="g">${I('hourglass', 's')}Reihenfolge der Vergabe <span>(2)</span></h3>${two.map((q) => A.tile(q, { m })).join('')}`],
+		['Mitglied (z. B. Vaty), mit Kopf', memberHead(m) + `<h2 style="margin-top:12px">Warteschlange <span class="n">(${nWait})</span></h2><p class="hint">Starten und Ziehen kann nur Lino.</p>
+			${A.tile(QUEUE[0], { m, member: true, anon: true })}${A.tile(QUEUE[1], { m, member: true })}${A.tile(QUEUE[2], { m, member: true })}
+			<div class="flat"><span>${STUCK.length} hängen fest · ${CHECKS.length} fertig, in Prüfung</span></div>`, true]
+	];
 };
 
-const caption = (title, where, items) => `<div class="cap"><b>${title}</b> · ${where}<ol>${items.map((t, i) => `<li><span class="mk">${i + 1}</span>${t}</li>`).join('')}</ol></div>`;
-
-const shell = (theme, m, body) => `<!doctype html><html lang="de" class="${theme === 'dunkel' ? 'dark' : ''}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Plätze-Warteschlange</title><link rel="stylesheet" href="../mockup.css"></head><body class="${m ? 'm' : ''}">${body}</body></html>`;
-
-const frame = (m, content) => m
-	? `<div class="topbar">${I('menu')}<span>Plätze</span><span class="sp"></span>${I('bell')}</div><main class="main">${content}</main>`
-	: `<div class="app">${sidebar()}<main class="main">${content}</main></div>`;
-
-// ---------- Varianten ----------
-const LEG = ['Kopfleiste statt vier Kacheln', 'Codex als knappe Kachel', 'Sofort-Platz: hierher ziehen oder Knopf', 'Klartext statt Rohwörter', 'Was du tun musst'];
-
-const variantA = (m) => {
-	const seats = `<section>
-		<h2>Plätze <span class="n">(${nRun + BLOCKED.n + 1})</span></h2>
-		<div class="${m ? 'grid1' : 'grid2'}" style="margin-top:8px">
-			${seatList(m)}
-			${blockedTile()}${codexTile(pin(2))}
-		</div>
-	</section>`;
-	const queue = `<section class="${m ? '' : 'qcol'}" ${m ? 'style="margin-top:24px"' : ''}>
-		<h2>Warteschlange <span class="n">(${QUEUE.length})</span></h2>
-		<p class="hint">Aufträge ohne Platz. ${m ? '„Sofort starten“' : 'Ziehen oder „Sofort starten“'} legt einen Auftrag auf den Sofort-Platz.</p>
-		<div class="rel" style="margin-top:8px">${dropZone(pin(3), m)}</div>
-		${queueGroups({ m })}
-	</section>`;
-	return `${pageHead()}${strip()}${countLine()}${jump(m)}<div class="${m ? '' : 'cols'}" ${m ? 'style="margin-top:16px"' : ''}>${seats}${queue}</div>`;
-};
-
-const seatRow = (s) => `<div class="row">
-	<span class="nm">${esc(s.n)}${'' /* mobil: Zustand rechts */}</span>
-	<div class="c"><div class="tt">${esc(s.tt)}</div><div class="pj"><span class="hash">#</span>${esc(s.pj)} · ${s.seit}${s.konto ? ` · ${s.konto}` : ''}</div></div>
+// ========== Variante B · Tabelle, Sofort-Platz als Zeile bei den Plätzen, runder ▶-Knopf ==========
+const B = {};
+B.seatRow = (s) => `<div class="row ${s.prio === 1 ? 'kubus' : ''}">
+	<span class="nm">${esc(s.n)}</span>
+	<div class="c"><span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">${cid(s.id, false)}<span class="muted" style="font-size:12.5px"><span class="hash">#</span>${esc(s.pj)}</span>${s.prio === 1 ? prioBadge(1) : ''}</span><span class="ttl">${esc(s.tt)}</span></div>
 	<div class="r">${seatState(s)}<span class="${s.z === 'arbeitet' ? '' : 'late'}">${s.frist.replace(/Frist überschritten seit (.*)/, 'Frist vor $1 abgelaufen')}</span></div>
 </div>`;
-
-const variantB = (m) => {
-	const rows = `<section>
-		<h2>Plätze <span class="n">(${nRun + BLOCKED.n + 1})</span></h2>
-		<div class="rows rel" style="margin-top:8px">${pin(4)}
-			${SEATS.map(seatRow).join('')}
-			<div class="row mut"><span class="nm">${I('ban', 's')} ${BLOCKED.n} Plätze</span><div class="c"><div class="tt">Gesperrt: ${BLOCKED.why}</div><div class="pj">${BLOCKED.until}</div></div><div class="r"><span class="badge b-mut">Gesperrt</span></div></div>
-			<div class="row mut rel">${pin(2)}<span class="nm">Codex</span><div class="c"><div class="tt">${CODEX.text}</div><div class="pj">${CODEX.until}</div></div><div class="r"><span class="badge b-mut">${I('lock', 's')}Gesperrt</span></div></div>
-		</div>
-	</section>`;
-	const queue = `<section class="${m ? '' : 'qcol'}" ${m ? 'style="margin-top:24px"' : ''}>
-		<h2>Warteschlange <span class="n">(${QUEUE.length})</span></h2>
-		<div class="rel" style="margin-top:8px">${dropZone(pin(3), m)}</div>
-		${queueGroups({ m })}
-	</section>`;
-	return `${pageHead()}${strip({ reset: false })}${countLine()}${jump(m)}<div class="${m ? '' : 'cols'}" ${m ? 'style="margin-top:16px"' : ''}>${rows}${queue}</div>`;
+B.dropRow = ({ busy = false, mk = '', m = false } = {}) => busy
+	? `<div class="row busyrow">${mk}<span class="nm">${I('zap', 's')}Sofort-Platz</span><div class="c"><span style="display:flex;gap:6px;align-items:center">${cid('7C21D0E4', false)}${prioBadge(1)}</span><span class="ttl">läuft seit gerade eben · Sonnet 5.5</span></div><div class="r"><span class="badge b-ok">${I('activity', 's')}Arbeitet</span></div></div>`
+	: `<div class="row droprow">${mk}<span class="nm">${I('zap', 's')}Sofort-Platz</span><div class="c"><b style="font-size:13px">Frei</b><span class="ttl" style="white-space:normal;color:var(--foreground)">${m ? 'Mit ▶ in der Warteschlange startet ein Auftrag hier.' : 'Zeile aus der Warteschlange hierher ziehen oder ▶ klicken. Startet sofort, auch wenn alle Plätze belegt sind.'}</span></div><div class="r"></div></div>`;
+B.head = (member = false, mk = '') => `<div class="tr th"><span class="rel">${mk}#</span><span>Karte</span><span>Frist</span><span>${member ? 'Prio' : 'Prio · Modell'}</span><span>${member ? '' : 'Start'}</span></div>`;
+B.row = (q, { m = false, member = false, anon = false, mkNo = '', mkRow = '', mkBtn = '', err = false } = {}) => {
+	if (anon) return `<div class="tr"><span class="no">${q.rang}</span><div class="k"><span class="muted" style="font-weight:600">Anderes Projekt</span><span class="ttl">Du darfst dieses Projekt nicht lesen.</span></div><span></span><span></span><span></span></div>`;
+	const stuck = !q.rang;
+	const go = q.start && !member ? `<span class="btn icon go rel" role="button" aria-label="${q.id} sofort starten" title="Sofort starten">${mkBtn}${I('play', 's')}</span>` : q.open && !member ? `<span class="btn icon go" role="button" aria-label="Frage öffnen" title="Frage öffnen" style="background:var(--warning-soft);color:var(--warning)">${I('ask', 's')}</span>` : '<span></span>';
+	const k = `<div class="k rel">${mkRow}<span class="l1">${cid(q.id, false)}<span class="muted" style="font-size:12px"><span class="hash">#</span>${esc(q.pj)}</span>${stuck ? `<span class="badge ${q.badge[0]}" style="font-size:11.5px">${q.badge[1]}</span>` : ''}</span><span class="ttl">${esc(q.tt)}</span></div>`;
+	const no = `<span class="no rel">${mkNo}${stuck ? I(q.ic, 's') : q.rang}</span>`;
+	const e = err ? `<div class="err" role="alert" style="grid-column:2 / -1"><p><b>Start hat nicht geklappt.</b> Das Brain hat ${q.id} nicht angenommen. Er bleibt Nr. ${q.rang}.</p><span class="btn">${I('refresh', 's')}Erneut versuchen</span></div>` : '';
+	if (m) return `<div class="tr ${q.prio === 1 ? 'kubus' : ''} ${stuck ? 'blocked' : ''}">${no}${k}${go}<div class="facts">${frist(q.frist)}${prioBadge(q.prio)}${member ? '' : model(q.mo)}</div>${e}</div>`;
+	return `<div class="tr ${q.prio === 1 ? 'kubus' : ''} ${stuck ? 'blocked' : ''}">${no}${k}<span style="font-size:12.5px">${q.frist === 'keine' ? 'ohne Frist' : esc(q.frist)}</span><span class="pm">${prioBadge(q.prio)}${member ? '' : model(q.mo)}</span>${go}${e}</div>`;
+};
+B.table = (m, { pins = false, rows = QUEUE, stuck = true, member = false, errFirst = false, anonFirst = false } = {}) => `<div class="tbl rel">${m ? '' : B.head(member, pins ? pin(4) : '')}
+	${rows.map((q, i) => B.row(q, { m, member, anon: anonFirst && i === 0, err: errFirst && i === 0, mkNo: '', mkRow: pins && i === 0 ? pinR(3) : '', mkBtn: pins && i === 1 ? pin(5) : '' })).join('')}
+	${stuck ? `<div class="tr sep">Hängt fest, nicht in der Reihenfolge (${STUCK.length})</div>${STUCK.map((q) => B.row(q, { m, member })).join('')}` : ''}
+	${stuck ? `<div class="tr sep" style="display:flex;justify-content:space-between;align-items:center">Fertig, Prüfung durch das Brain (${CHECKS.length})<a class="more" style="padding:0">${I('chev', 's')}anzeigen</a></div>` : ''}
+</div>`;
+B.page = (m) => {
+	const seats = `<section><h2>Plätze <span class="n">(${nRun + BLOCKED.n + 1})</span></h2>
+		<div class="rows" style="margin-top:8px">${SEATS.map(B.seatRow).join('')}
+			<div class="row mut"><span class="nm">${I('ban', 's')} ${BLOCKED.n} Plätze</span><div class="c"><b style="font-size:13px">Gesperrt: ${BLOCKED.why}</b><span class="ttl">${BLOCKED.until}</span></div><div class="r"><span class="badge b-mut">Gesperrt</span></div></div>
+			<div class="row mut rel">${pin(1)}<span class="nm">Codex-Platz</span><div class="c">${codexBody()}</div><div class="r"><span class="badge b-mut">${I('lock', 's')}Pausiert</span></div></div>
+			${B.dropRow({ mk: pin(2) })}
+		</div></section>`;
+	const queue = `<section><h2>Warteschlange <span class="n">(${nWait})</span></h2><p class="order rel" style="margin:6px 0 8px">${ORDER}</p>${B.table(m, { pins: true })}</section>`;
+	if (m) {
+		// Handy: Reiter statt langer Seite. Gezeigt: Reiter „Warteschlange“ ist offen.
+		return `${pageHead()}${strip({ reset: false })}${countLine()}
+		<div class="tabs" role="tablist"><span role="tab">Plätze (${nRun + BLOCKED.n + 1})</span><span role="tab" class="on">Warteschlange (${nWait})</span></div>
+		<div style="margin-top:14px;display:flex;flex-direction:column;gap:8px">
+			<div class="sofortbar rel">${pin(2)}<span style="display:inline-flex;gap:6px;align-items:center">${I('zap', 's')}Sofort-Platz frei</span><span style="font-weight:500;color:var(--foreground)">▶ startet dort</span></div>
+			<p class="order rel">${pin(4)}${ORDER}</p>${B.table(m, { pins: true })}
+			<p class="hint rel" style="margin-top:6px">${pin(1)}Codex-Platz, gesperrte Plätze und alle laufenden Aufträge stehen im Reiter „Plätze“.</p>
+		</div>`;
+	}
+	return `${pageHead()}${strip({ reset: false })}${countLine()}<div class="colsb">${seats}${queue}</div>`;
+};
+B.states = (m) => {
+	const two = QUEUE.slice(1).map((q, i) => ({ ...q, rang: i + 1 }));
+	const tgt = (busy) => (m ? `<div class="sofortbar" ${busy ? 'style="background:var(--success-soft);color:var(--success)"' : ''}>${busy ? `<span>${I('activity', 's')} Sofort-Platz: 7C21D0E4 arbeitet</span>` : `<span>${I('zap', 's')} Sofort-Platz frei</span><span style="font-weight:500;color:var(--foreground)">▶ startet dort</span>`}</div>` : `<div class="rows">${B.dropRow({ busy, m })}</div>`);
+	return [
+		['Leer', `<h2>Warteschlange <span class="n">(0)</span></h2>${tgt(false)}<div class="tbl">${m ? '' : B.head()}<div class="tr" style="grid-template-columns:1fr;padding:14px"><span class="muted"><b style="color:var(--foreground)">Nichts wartet.</b> Alle Aufträge haben einen Platz. Neue Aufträge erscheinen hier mit ihrer Nummer in der Reihenfolge.</span></div></div>`],
+		['Laden', `<h2>Warteschlange</h2><p class="hint" role="status">Warteschlange wird geladen …</p><div class="tbl">${m ? '' : B.head()}${[1, 2, 3].map(() => `<div class="tr"><span class="no muted">·</span><span style="height:12px;background:var(--muted);border-radius:4px"></span><span></span><span></span><span></span></div>`).join('')}</div>`],
+		['Fehler beim Sofort-Start', `<h2>Warteschlange <span class="n">(${nWait})</span></h2>${tgt(false)}${B.table(m, { stuck: false, errFirst: true })}`],
+		['Erfolg: gestartet', `<h2>Warteschlange <span class="n">(${nWait - 1})</span></h2><div class="ok" role="status">${I('check')}<span><b>7C21D0E4 läuft jetzt auf dem Sofort-Platz.</b> Die übrigen rücken auf.</span></div>${tgt(true)}${B.table(m, { stuck: false, rows: two })}`],
+		['Mitglied (z. B. Vaty), mit Kopf', memberHead(m) + `<h2 style="margin-top:12px">Warteschlange <span class="n">(${nWait})</span></h2><p class="hint">Starten kann nur Lino.</p>${B.table(m, { stuck: false, member: true, anonFirst: true })}`, true]
+	];
 };
 
-const variantC = (m) => {
-	const by = (art) => QUEUE.filter((q) => q.art === art);
-	const lane1 = `<div class="lane"><h2>${I('activity', 's')}Läuft <span class="n">(${nRun})</span></h2>
-		${seatList(m)}${blockedTile()}${codexTile(pin(2))}</div>`;
-	const lane2 = `<div class="lane"><h2>${I('hourglass', 's')}Wartet auf einen Platz <span class="n">(${nQueue})</span></h2>
-		<div class="rel">${dropZone(pin(3), m)}</div>
-		${by('folge').map((q, i) => qTile(q, { m, drag: !m && i === 0 })).join('')}
-		${by('wartet').map((q) => qTile(q, { m, mk: pin(5) })).join('')}
-		${by('rechenlauf').map((q) => qTile(q, { m })).join('')}</div>`;
-	const lane3 = `<div class="lane"><h2>${I('check', 's')}Fertig, in Prüfung <span class="n">(${nCheck})</span></h2>
-		<p class="hint" style="margin:0">Belegt keinen Platz. Das Brain prüft der Reihe nach.</p>${checkList(m, m ? 3 : 6)}</div>`;
-	return `${pageHead()}${strip()}${countLine()}${jump(m)}<div class="board">${m ? lane1 + lane2 + lane3 : lane1 + lane2 + lane3}</div>`;
+// ========== Variante C · Zeitleiste ab „Jetzt“, Ziehen auf die Linie, Aufklappen und „Jetzt starten“ ==========
+const C = {};
+C.now = ({ m = false, hot = false, busy = false, mk = '' } = {}) => busy
+	? `<div class="now busy">${mk}<span>Jetzt · Sofort-Platz arbeitet</span><small>7C21D0E4 · seit gerade eben · Sonnet 5.5</small></div>`
+	: hot
+		? `<div class="now hot">${mk}<span>Loslassen: 3F9A61B2 startet jetzt</span><small>auf dem Sofort-Platz, ohne zu warten</small></div>`
+		: `<div class="now">${mk}<span>Jetzt · Sofort-Platz frei</span><small>${m ? 'Auftrag antippen, dann „Jetzt starten“.' : 'Auftrag auf diese Linie ziehen oder aufklappen und „Jetzt starten“.'}</small></div>`;
+C.item = (q, { m = false, open = false, member = false, anon = false, mkNode = '', mkCard = '', mkBtn = '', placeholder = false, err = false } = {}) => {
+	const stuck = !q.rang;
+	if (anon) return `<div class="ti"><span class="node">${q.rang}</span><div class="when">${q.when}</div><div class="card"><span class="muted" style="font-weight:600">Anderes Projekt</span><span class="ttl">Du darfst dieses Projekt nicht lesen.</span></div></div>`;
+	if (placeholder) return `<div class="ti placeholder"><span class="node">${q.rang}</span><div class="when">${q.when}</div><div class="card">${q.id} wird gezogen …</div></div>`;
+	return `<div class="ti ${q.prio === 1 ? 'kubus' : ''} ${open ? 'open' : ''}">
+	<span class="node rel ${stuck ? 'off' : ''}">${stuck ? I(q.ic, 's') : q.rang}</span>
+	<div class="when" style="display:flex;gap:6px;align-items:center">${stuck ? q.badge[1] : q.when}${mkNode}</div>
+	<div class="card rel">${mkCard}
+		<div class="l1"><span style="display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap">${cid(q.id)}<span class="muted" style="font-size:12.5px"><span class="hash">#</span>${esc(q.pj)}</span></span>${member ? '' : I(open ? 'chevu' : 'chev')}</div>
+		<span class="ttl">${esc(q.tt)}</span>
+		<div class="facts">${frist(q.frist)}${prioBadge(q.prio)}${member ? '' : model(q.mo)}</div>
+		${open ? `<div class="open-area"><p class="why">${esc(q.why)} <span class="muted">(${q.seit})</span></p>
+			${err ? `<div class="err" role="alert"><p><b>Jetzt starten hat nicht geklappt.</b> Das Brain hat ${q.id} nicht angenommen. Er bleibt an seiner Stelle.</p><span class="btn">${I('refresh', 's')}Erneut versuchen</span></div>` : ''}
+			<div class="act rel">${mkBtn}${q.start ? `<span class="btn pri ${m ? 'full' : ''}" role="button">${I('play', 's')}Jetzt starten</span>` : `<span class="btn ${m ? 'full' : ''}" role="button">${I('ask', 's')}${q.open}</span>`}${m ? '' : `<span class="btn" role="button">${I('ext', 's')}Karte öffnen</span>`}</div></div>` : ''}
+	</div>
+</div>`;
 };
+C.timeline = (m, { pins = false, drag = false } = {}) => `<div class="tl">
+	<div class="rel">${C.now({ m, hot: drag, mk: pins ? pin(2) : '' })}${drag ? `<div class="dragcopy"><span>${cid('3F9A61B2', false)} <span class="muted" style="font-size:12px">#thermoctl</span></span><span class="ttl">Zigbee-Netzkarte mit Empfangsstärken</span></div>` : ''}</div>
+	${C.item(QUEUE[0], { m, open: true, mkCard: pins ? pinR(3) : '', mkBtn: pins ? pin(5) : '', mkNode: pins ? '<span class="mk" aria-hidden="true">4</span>' : '' })}
+	${drag ? C.item(QUEUE[1], { m, placeholder: true }) : C.item(QUEUE[1], { m })}
+	${C.item(QUEUE[2], { m })}
+	<div class="ti"><span class="node off">${I('pause', 's')}</span><div class="when">Hängt fest, nicht in der Reihenfolge (${STUCK.length})</div></div>
+	${STUCK.map((q) => C.item(q, { m })).join('')}
+	<div class="ti"><span class="node off">${I('clip', 's')}</span><div class="when">Fertig, Prüfung durch das Brain (${CHECKS.length})</div><a class="more" style="padding:0">${I('chev', 's')}anzeigen</a></div>
+</div>`;
+C.page = (m) => {
+	const queue = `<section><h2>Als Nächstes <span class="n">(${nWait} warten)</span></h2><p class="order rel" style="margin:6px 0 12px">${ORDER}</p>${C.timeline(m, { pins: true, drag: !m })}</section>`;
+	if (m) {
+		// Handy: Plätze als eine Übersicht oben, darunter die Zeitleiste.
+		const odd = SEATS.filter((s) => s.z !== 'arbeitet');
+		const seats = `<section class="seatsum"><h2>Plätze <span class="n">(${nRun + BLOCKED.n + 1})</span></h2>
+			<div class="tile soft"><div class="top"><span class="pr" style="color:var(--foreground);font-weight:600;font-size:14px">${nRun} belegt · ${odd.length} brauchen Aufmerksamkeit</span><span class="more" style="padding:0">${I('chev', 's')}Alle</span></div>
+			${odd.map((s) => `<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;margin-top:4px"><span>${cid(s.id, false)} <span class="muted" style="font-size:12.5px">${esc(s.n)}</span></span>${seatState(s)}</div>`).join('')}
+			<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;margin-top:4px"><span>${cid('2D5C8F31', false)} <span class="muted" style="font-size:12.5px">Platz 6</span></span>${prioBadge(1)}</div></div>
+			<div class="tile soft rel">${pin(1)}<div class="top"><span class="pr" style="color:var(--foreground);font-weight:600;font-size:14px">Codex-Platz</span><span class="badge b-mut">${I('lock', 's')}Pausiert</span></div>${codexBody()}</div>
+			<p class="hint">${BLOCKED.n} Plätze gesperrt: ${BLOCKED.why}, ${BLOCKED.until}.</p></section>`;
+		return `${pageHead()}${strip()}${countLine()}<div style="margin-top:14px;display:flex;flex-direction:column;gap:22px">${seats}${queue}</div>`;
+	}
+	const seats = `<section><h2>Plätze <span class="n">(${nRun + BLOCKED.n + 1})</span></h2>
+		<div class="grid2" style="margin-top:8px">${SEATS.map(seatTile).join('')}${blockedTile()}${codexTile(pin(1))}</div></section>`;
+	return `${pageHead()}${strip()}${countLine()}<div class="colsc">${seats}${queue}</div>`;
+};
+C.states = (m) => {
+	const two = QUEUE.slice(1).map((q, i) => ({ ...q, rang: i + 1, when: i === 0 ? 'Als Nächstes' : 'Danach' }));
+	return [
+		['Leer', `<h2>Als Nächstes <span class="n">(0)</span></h2><div class="tl">${C.now({ m })}<div class="ti"><div class="empty"><b>Nichts wartet.</b>Alle Aufträge haben einen Platz. Neue Aufträge reihen sich hier ein, Nr. 1 oben.</div></div></div>`],
+		['Laden', `<h2>Als Nächstes</h2><p class="hint" role="status">Warteschlange wird geladen …</p><div class="tl">${[1, 2, 3].map(() => `<div class="ti"><span class="node off"></span><div class="skel"></div></div>`).join('')}</div>`],
+		['Fehler beim Jetzt-Start', `<h2>Als Nächstes <span class="n">(${nWait})</span></h2><div class="tl">${C.now({ m })}${C.item(QUEUE[0], { m, open: true, err: true })}</div>`],
+		['Erfolg: gestartet', `<h2>Als Nächstes <span class="n">(${nWait - 1})</span></h2><div class="ok" role="status">${I('check')}<span><b>7C21D0E4 läuft jetzt auf dem Sofort-Platz.</b> Die übrigen rücken auf.</span></div><div class="tl">${C.now({ m, busy: true })}${two.map((q) => C.item(q, { m })).join('')}</div>`],
+		['Mitglied (z. B. Vaty), mit Kopf', memberHead(m) + `<h2 style="margin-top:12px">Als Nächstes <span class="n">(${nWait})</span></h2><p class="hint">Starten kann nur Lino; die Linie „Jetzt“ fehlt deshalb.</p>
+			<div class="tl">${C.item(QUEUE[0], { m, member: true, anon: true })}${C.item(QUEUE[1], { m, member: true })}${C.item(QUEUE[2], { m, member: true })}</div>`, true]
+	];
+};
+
+// Kopf für Mitglieder nach C10D41E1 Kap. 3 (P3): keine Ampel, kein Kontingent, kein Codex, dafür Zählzeile und Satz.
+function memberHead(m) {
+	return `<div class="mhead"><div class="ph"><span class="h">Plätze</span><span class="live"><span class="badge b-ok">${I('radio', 's')}Live</span>${m ? '' : 'Letzte Meldung vor 2 Min.'}</span></div>
+	<p class="sub" style="margin:0">Plätze von Lino. Du siehst sie, weil du im Team „Familie“ bist.</p>
+	<p class="count" style="margin-top:4px">0 von ${nRun + BLOCKED.n} Plätzen frei · ${nRun} belegt · ${BLOCKED.n} gesperrt</p>
+	<p class="only">${I('eye', 's')}Kontingent, Codex und Sofort-Platz sieht nur Lino.</p></div>`;
+}
 
 const VARIANTS = {
-	a: { title: 'Variante A · Spalte rechts', fn: variantA, legend: LEG },
-	b: { title: 'Variante B · Liste und Spalte rechts', fn: variantB, legend: ['Kopfleiste; „Nächster Reset“ fehlt hier, weil leer', ...LEG.slice(1)] },
-	c: { title: 'Variante C · Drei Spalten nach Zustand', fn: variantC, legend: LEG }
+	a: { name: 'Variante A · Rangliste', fn: A.page, st: A.states,
+		check: 'Nummern 1–3 zeigen, wen das Brain zuerst startet; Kubus ist orange hervorgehoben; Kachel mit Karten-ID, Frist, Prio und Modell.',
+		legend: ['Codex-Platz: verbraucht gegen Plan', 'Zieh-Ziel: Kasten „Sofort-Platz“ über der Liste', 'Kachel: Karten-ID, Titel, Frist, Prio, Modell', 'Nummer = Reihenfolge der Vergabe', 'Knopf „Sofort starten“ in jeder Kachel'] },
+	b: { name: 'Variante B · Tabelle', fn: B.page, st: B.states,
+		check: 'Spalte # zeigt die Reihenfolge; Sofort-Platz ist eine Zeile bei den Plätzen; ▶ am Zeilenende startet. Handy: Reiter statt langer Seite.',
+		legend: ['Codex-Platz: verbraucht gegen Plan', 'Zieh-Ziel: Zeile „Sofort-Platz“ bei den Plätzen (Handy: Leiste oben)', 'Tabellenzeile: Karten-ID, Titel, Frist, Prio, Modell', 'Spalte # = Reihenfolge der Vergabe', 'Runder Knopf ▶ am Zeilenende'] },
+	c: { name: 'Variante C · Zeitleiste', fn: C.page, st: C.states,
+		check: 'Zeitleiste von „Jetzt“ abwärts; am Desktop wird 3F9A61B2 gerade auf die Linie gezogen; Nr. 1 ist aufgeklappt mit „Jetzt starten“.',
+		legend: ['Codex-Platz: verbraucht gegen Plan', 'Zieh-Ziel: Linie „Jetzt“ oben in der Zeitleiste', 'Kachel: Karten-ID, Titel, Frist, Prio, Modell', 'Punkte auf der Linie = Reihenfolge der Vergabe', 'Aufklappen, dann „Jetzt starten“'] }
 };
 
-// ---------- Zustände der Warteschlange (Variante A, Spalte rechts) ----------
-const states = () => `<div class="states">
-	<div class="st"><span class="lbl">Leer</span><h2>Warteschlange <span class="n">(0)</span></h2>${dropZone()}
-		<div class="empty"><b>Nichts wartet.</b>Alle Aufträge haben einen Platz. Neue Aufträge ohne Platz erscheinen hier.</div></div>
-	<div class="st"><span class="lbl">Laden</span><h2>Warteschlange</h2><p class="hint" role="status">Warteschlange wird geladen …</p><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
-	<div class="st"><span class="lbl">Fehler</span><h2>Warteschlange <span class="n">(10)</span></h2>
-		<div class="err" role="alert"><p><b>Sofort starten hat nicht geklappt.</b> Das Brain hat den Auftrag nicht angenommen, er steht weiter in der Warteschlange. Später erneut versuchen.</p><span class="btn">${I('refresh', 's')}Erneut versuchen</span></div>
-		${qTile(QUEUE[0])}</div>
-	<div class="st"><span class="lbl">Mitglied (z. B. Vaty)</span><h2>Warteschlange <span class="n">(10)</span></h2>
-		<p class="hint">Starten kann nur Lino. Projekte, die du nicht lesen darfst, stehen als „Anderes Projekt“.</p>
-		<div class="q"><span style="width:4px"></span><div class="b"><div class="meta"><span class="badge b-acc">Bereit</span><span><span class="hash">#</span>cluster-manager</span></div><span class="tt">Ungeprüfte Bereiche prüfen: SFTP-Kopie, Restore</span></div></div>
-		<div class="q"><span style="width:4px"></span><div class="b"><div class="meta"><span class="badge b-warn">Wartet auf Lino</span></div><span class="tt muted" style="font-weight:500">Anderes Projekt</span><p class="why muted">Du darfst dieses Projekt nicht lesen.</p></div></div>
-		<div class="q flat"><div class="b"><span class="tt">${nCheck} Aufträge fertig, in Prüfung</span></div></div></div>
-</div>`;
+const statesSheet = (m, cells) => `<div class="states">${cells.map(([lbl, body, wide]) => `<div class="st ${wide ? 'wide' : ''}"><span class="lbl">${lbl}</span>${body}</div>`).join('')}</div>`;
 
 // ---------- Aufnahme ----------
 const browser = await chromium.launch();
@@ -261,28 +358,40 @@ for (const [key, v] of Object.entries(VARIANTS)) {
 		const m = width === 390;
 		for (const theme of ['hell', 'dunkel']) {
 			const where = `Plätze-Ansicht der PWA · ${m ? 'Handy 390 px' : 'Desktop 1280 px'} · ${theme} · Entwurf, nicht gebaut`;
-			const body = caption(v.title, where, v.legend) + frame(m, v.fn(m));
 			const name = `${key}-${width}-${theme}`;
 			const file = resolve(html, `${name}.html`);
-			writeFileSync(file, shell(theme, m, body));
-			shots.push({ file, width, png: resolve(out, `${name}.png`) });
+			writeFileSync(file, shell(theme, m, caption(v.name, where, v.check, v.legend) + frame(m, v.fn(m))));
+			shots.push({ key, kind: 'seite', m, theme, file, width, name, png: resolve(out, `${name}.png`) });
+
+			const sname = `zustaende-${key}-${width}-${theme}`;
+			const sfile = resolve(html, `${sname}.html`);
+			const swhere = `Warteschlange · ${m ? 'Handy 390 px' : 'Desktop 1280 px'} · ${theme}`;
+			writeFileSync(sfile, shell(theme, m, caption(`${v.name}: Zustände`, swhere, 'leer, Laden, Fehler beim Start, Erfolg nach dem Start (Sofort-Platz belegt) und Sicht eines Mitglieds samt Kopf.', []) + statesSheet(m, v.st(m))));
+			shots.push({ key, kind: 'zustaende', m, theme, file: sfile, width, name: sname, png: resolve(out, `${sname}.png`) });
 		}
 	}
 }
-for (const theme of ['hell', 'dunkel']) {
-	const body = caption('Zustände der Warteschlange (Variante A)', `Spalte rechts · Desktop · ${theme} · Hier prüfen: leer, Laden, Fehler und Sicht eines Team-Mitglieds`, []) + states();
-	const file = resolve(html, `zustaende-a-1280-${theme}.html`);
-	writeFileSync(file, shell(theme, false, body));
-	shots.push({ file, width: 1280, png: resolve(out, `zustaende-a-1280-${theme}.png`) });
-}
 for (const s of shots) {
-	const page = await browser.newPage({ viewport: { width: s.width, height: 800 }, deviceScaleFactor: s.width === 390 ? 2 : 1.5 });
+	const page = await browser.newPage({ viewport: { width: s.width, height: 800 }, deviceScaleFactor: s.m ? 2 : 1.5 });
 	await page.goto(pathToFileURL(s.file).href, { waitUntil: 'load' });
 	await page.evaluate(() => document.fonts.ready);
 	const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-	if (overflow > 0) console.warn(`horizontal overflow ${overflow}px: ${s.file}`);
+	if (overflow > 0) console.warn(`WAAGRECHT ZU BREIT ${overflow}px: ${s.file}`);
+	s.h = await page.evaluate(() => document.documentElement.scrollHeight);
 	await page.screenshot({ path: s.png, fullPage: true });
 	await page.close();
-	console.log(s.png);
+	console.log(`${s.png} (${s.width}×${s.h})`);
 }
+
+// ---------- PDF: Entscheidungsvorlage, Empfehlung zuerst, danach alle Bilder ----------
+const { pdfHtml } = await import(pathToFileURL(resolve(here, 'vorlage.mjs')).href);
+const pdfFile = resolve(html, 'vorlage.html');
+writeFileSync(pdfFile, pdfHtml(shots, { here, VARIANTS }));
+const page = await browser.newPage();
+await page.goto(pathToFileURL(pdfFile).href, { waitUntil: 'load' });
+await page.evaluate(() => document.fonts.ready);
+const pdfPath = resolve(here, 'plaetze-warteschlange-vorschlaege.pdf');
+await page.pdf({ path: pdfPath, format: 'A4', printBackground: true, margin: { top: '12mm', bottom: '12mm', left: '12mm', right: '12mm' } });
+await page.close();
+console.log(pdfPath);
 await browser.close();
