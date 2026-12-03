@@ -1,4 +1,4 @@
-// Renders chat/png/<view>-<desktop|handy>-<hell|dunkel>.png and reports layout and contrast problems.
+// Renders chat/png/<view>-<desktop|handy>-<hell|dunkel>-<revision>.png and reports layout and contrast problems.
 // Run from a web/ folder with installed dependencies (uses its Playwright): node ../design/ux-konzept/chat/render.mjs
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
@@ -8,20 +8,22 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const { chromium } = createRequire(join(process.cwd(), 'x.js'))('@playwright/test');
 const dir = fileURLToPath(new URL('.', import.meta.url));
 mkdirSync(join(dir, 'png'), { recursive: true });
-const VIEWS = ['assistent', 'assistent-erfolg', 'assistent-leer', 'assistent-laden', 'assistent-mac-aus', 'assistent-kontingent', 'assistent-fehler', 'assistent-nicht-frei',
-	'assistent-gespraeche', 'assistent-mac-aus-online',
+const VIEWS = ['assistent', 'assistent-erfolg', 'assistent-kommentar', 'assistent-leer', 'assistent-laden', 'assistent-runner-aus', 'assistent-abo-limit', 'assistent-fehler', 'assistent-nicht-frei',
+	'assistent-gespraeche',
 	'projekt-chat', 'projekt-chat-karte', 'projekt-chat-leer', 'projekt-chat-nur-lesen', 'projekt-chat-fehler', 'projekt-chat-offline', 'projekt-chat-laden', 'neues-fuer-dich'];
 // Views that exist for one size only: the variants board, the phone's "Projekte" tab and the Apple app (own device sizes).
 const ONLY = { desktop: ['varianten'], handy: ['neues-projekte'], iphone: ['apple-iphone-chat', 'apple-iphone-assistent'], ipad: ['apple-ipad-chat'], mac: ['apple-mac-assistent'] };
+// Revision suffix: the card holds older attachments, so every file name says which round it belongs to.
+const REV = 'r3';
 const browser = await chromium.launch();
 let problems = 0;
-for (const [device, viewport] of [['desktop', { width: 1280, height: 860 }], ['handy', { width: 390, height: 920 }], ['iphone', { width: 393, height: 940 }], ['ipad', { width: 1180, height: 880 }], ['mac', { width: 1280, height: 820 }]]) {
+for (const [device, viewport] of [['desktop', { width: 1280, height: 860 }], ['handy', { width: 390, height: 920 }], ['iphone', { width: 393, height: 940 }], ['ipad', { width: 1180, height: 880 }], ['mac', { width: 1280, height: 870 }]]) {
 	const page = await browser.newPage({ viewport, deviceScaleFactor: viewport.width < 600 ? 2 : 1 });
 	page.on('pageerror', (e) => { problems++; console.log('error', e.message); });
 	for (const view of [...(['desktop', 'handy'].includes(device) ? VIEWS : []), ...ONLY[device]])
 		for (const theme of ['hell', 'dunkel']) {
 			await page.goto(`${pathToFileURL(join(dir, 'mockups.html'))}?view=${view}&theme=${theme}`);
-			await page.locator('body').screenshot({ path: join(dir, 'png', view.startsWith('apple-') ? `${view}-${theme}.png` : `${view}-${device}-${theme}.png`) });
+			await page.locator('body').screenshot({ path: join(dir, 'png', view.startsWith('apple-') ? `${view}-${theme}-${REV}.png` : `${view}-${device}-${theme}-${REV}.png`) });
 			const found = await page.evaluate(() => {
 				const out = [];
 				const app = document.getElementById('app').getBoundingClientRect();
@@ -50,7 +52,7 @@ for (const [device, viewport] of [['desktop', { width: 1280, height: 860 }], ['h
 // Short version for Lino as PDF (at most 10 pages).
 const doc = await browser.newPage();
 await doc.goto(String(pathToFileURL(join(dir, 'kurzfassung.html'))));
-await doc.pdf({ path: join(dir, 'kurzfassung.pdf'), format: 'A4', printBackground: true, displayHeaderFooter: true, headerTemplate: '<span></span>',
+await doc.pdf({ path: join(dir, `kurzfassung-${REV}.pdf`), format: 'A4', printBackground: true, displayHeaderFooter: true, headerTemplate: '<span></span>',
 	footerTemplate: '<div style="font-size:8px;width:100%;text-align:center;color:#555">Todolino · Chat sichtbarer machen · Seite <span class="pageNumber"></span> von <span class="totalPages"></span></div>' });
 await browser.close();
 console.log(`problems: ${problems}`);
