@@ -14,6 +14,7 @@
 - Verträge: `connections.yaml` 1.10.0, `oauth-mcp.yaml` 1.28.0, `action-requests.yaml` 1.1.0, Handbuch 1.70.0, ADR 0032 Nachtrag 3.12.2026, `BRAIN-VERBINDUNG.md` Abschnitt 6.
 - Prüfung: zuerst rot (`ConnectionRequestTests` 9 von 9 ohne Implementierung, Vitest `connectionRequests.test.ts`), danach grün: `ConnectionRequestTests` 9/9, `swift test` gesamt, Vitest 1006/1006, `svelte-check` 0 Fehler, E2E `connection-requests.spec.ts` Chromium, WebKit und Firefox je 4/4, in CI in allen drei Browsern (echtes Backend, echte MCP-Aufrufe, Gerätecode-Abholung).
 - Bilder: `docs/screenshots/verbindungsantrag/` (1-dubletten, 2-antrag, 2-antrag-390, 3-erneuert; je hell/dunkel).
+- Bildsichtung Brain (Needs changes) umgesetzt: widerrufene Verbindungen stehen nur noch eingeklappt unter „1 widerrufene Verbindung anzeigen“ (Replay-Fälle bleiben sichtbar, sie bieten einen Schritt), Hinweis sagt „Diese Anmeldung passiert erst nach deinem Tipp“ (das Beenden der Dublette ist ein eigener, sofort wirksamer Schritt), Rechte in fester Reihenfolge, „Läuft ab“ verschwindet nach der Entscheidung; Vitest 7/7 der Datei, E2E Chromium/WebKit/Firefox je 4/4.
 - Offen: Projekte außerhalb der Vollmacht entfernen und in `list_connections` zeigen, Vorschläge aus Portfolio/Sperrliste, eigene Rückgängig-Schaltfläche (heute: Projekte ändern oder widerrufen), Kapitel im Berechtigungskonzept `C10D41E1`.
 
 ## Nachtrag 03.12.2026 (6): Seitenleiste markiert offene Fragen und Reviews (Karte `24F7DABC`, Erwartung f-0354720d; Backend + PWA + Vertrag, kein Deploy)

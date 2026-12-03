@@ -55,7 +55,7 @@
 		<span class={['text-xs font-semibold', oneTap ? 'text-ui-accent-ink' : 'text-destructive']}>{t(kindKey as MessageKey)}</span>
 		<span class="text-muted-foreground text-xs">{t('confirm.by', { agent: item.agentLabel || t('confirm.agentFallback') })}</span>
 		<span id="confirm-t-{item.id}" class="text-sm font-semibold" data-testid="confirm-summary">{item.summary}</span>
-		<span class="text-muted-foreground text-xs">{t('confirm.expires', { when: formatWhen(item.expiresAt) })}</span>
+		{#if !outcome}<span class="text-muted-foreground text-xs">{t('confirm.expires', { when: formatWhen(item.expiresAt) })}</span>{/if}
 	{/snippet}
 	{#if onopen}
 		<button type="button" class="flex w-full min-w-0 flex-col items-start gap-0.5 text-left" aria-labelledby="confirm-t-{item.id}" onclick={onopen}>{@render head()}</button>

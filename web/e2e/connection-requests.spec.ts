@@ -76,11 +76,16 @@ test('duplicates are marked and the brain cannot guess which one to renew', asyn
 	expect(revoked.revoked).toBe(true);
 	await openConnections();
 	await expect(page.getByTestId('oauth-duplicate')).toHaveCount(0);
+	// The ended duplicate leaves the list; it is only behind a closed hint, so nobody counts two watchers.
+	const gone = page.getByTestId('oauth-revoked-list');
+	await expect(gone).toContainText('1 widerrufene Verbindung anzeigen');
+	await expect(gone.getByTestId('oauth-grant')).toBeHidden();
+	await expect(page.getByTestId('oauth-grant').filter({ visible: true }).filter({ hasText: 'Wächter (Mac)' })).toHaveCount(1);
 });
 
 test('the brain asks, nothing changes before the tap', async () => {
 	const asked = await mcp(api, brain.token, 'request_connection', {
-		name: 'Wächter (Mac)', addProjectIDs: [newsletter], quote: 'Lino: Projekt Newsletter fehlt in der Wächter-Verbindung, melde ihn neu an'
+		name: 'Wächter (Mac)', addProjectIDs: [newsletter], quote: 'Projekt Newsletter fehlt in der Wächter-Verbindung, melde ihn neu an'
 	});
 	expect(asked.mode).toBe('renew');
 	expect(String(asked.grantID).toLowerCase()).toBe(watcher.grantID.toLowerCase());
@@ -114,11 +119,14 @@ test('one tap renews the same connection and the service collects its tokens', a
 	await card.getByRole('button', { name: 'Bestätigen' }).click();
 	await expect(card.getByTestId('confirm-outcome')).toContainText('Verbindung erneuert');
 	await expect(card).toHaveAttribute('data-state', 'executed');
+	await expect(card).not.toContainText('Läuft ab');
 
 	// Still exactly one live "Wächter (Mac)", now with Newsletter.
 	const live = page.getByTestId('oauth-grant').filter({ hasText: 'Wächter (Mac)' }).filter({ hasNot: page.getByTestId('oauth-revoked') });
 	await expect(live).toHaveCount(1);
 	await expect(live).toContainText('Newsletter');
+	// Rights read in the same order as on every other connection.
+	await expect(live).toContainText('Rechte: Projekte lesen, Aufgaben lesen, Aufgaben anlegen und ändern, Kommentare und Rückfragen schreiben');
 	await page.getByTestId('oauth-requests').scrollIntoViewIfNeeded();
 	await shot('3-erneuert');
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createApi, type FetchLike, type OAuthGrant } from '../src/lib/api';
 import { failureKey, outcomeKey, type ActionRequest } from '../src/lib/forYou';
 import { de } from '../src/lib/i18n/de';
-import { asConfirmation, duplicateConnectionIDs, pendingConnectionRequests } from '../src/lib/oauth';
+import { asConfirmation, duplicateConnectionIDs, pendingConnectionRequests, scopeLabels, splitRevoked } from '../src/lib/oauth';
 
 // Card 5DE65616: connection requests of the brain wait in "Verbundene Apps" for one tap; duplicates by name are marked.
 const grant = (id: string, name: string, extra: Partial<OAuthGrant> = {}): OAuthGrant => ({
@@ -40,6 +40,16 @@ describe('connection requests', () => {
 		expect(de[failureKey('brain_mandate_required') as keyof typeof de]).toContain('Vollmacht');
 		expect(de[failureKey('connection_exists') as keyof typeof de]).toContain('gibt es schon');
 		expect(de['confirm.kind.connect_service' as keyof typeof de]).toBe('Verbindung anmelden');
+	});
+
+	it('names rights in one fixed order, whatever order the server stored', () => {
+		expect(scopeLabels(['comments:write', 'tasks:read', 'projects:read', 'x:y'])).toEqual(['Projekte lesen', 'Aufgaben lesen', 'Kommentare und Rückfragen schreiben', 'x:y']);
+	});
+
+	it('keeps revoked connections out of the main list, except a replay one that still asks for a step', () => {
+		const { active, revoked } = splitRevoked([grant('a', 'A'), grant('b', 'B', { revoked: true }), grant('c', 'C', { revoked: true, revoked_reason: 'replay' })]);
+		expect(active.map((g) => g.id)).toEqual(['a', 'c']);
+		expect(revoked.map((g) => g.id)).toEqual(['b']);
 	});
 
 	it('lists pending requests through the REST contract', async () => {
