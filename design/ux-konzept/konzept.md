@@ -36,7 +36,7 @@ Karte        ?card=…       Übersicht | Verlauf | Technik*          (* nur wen
 
 ## 3. Navigation
 
-**Desktop (≥ Menü-Breakpoint):** Seitenleiste von oben: „+ Aufgabe“ (Taste `Q`), 5 Bereiche (nur „Für dich“ mit Zähler), Favoriten,
+**Desktop (≥ Menü-Breakpoint):** Seitenleiste von oben: „+ Aufgabe“ (Taste `Q`), 5 Bereiche (nur „Für dich“ mit Zähler; seit §10.10 tragen zusätzlich Projekte mit neuen Chat-Nachrichten „n neu“ im Projektbaum und am Handy der Reiter „Projekte“ die Summe), Favoriten,
 Projektbaum (eigene, geteilte, je Team eine Überschrift), unten Name → Einstellungen. Kein zweiter Kopfbereich mit Glocke, Hilfe und
 Konto-Menü. Die Leiste bleibt einklappbar. Inhaltskopf: Titel, Ansichtsumschalter, höchstens zwei Knöpfe.
 
@@ -225,7 +225,7 @@ E2E, hell/dunkel, Desktop/Handy, Weiterleitungen alter Adressen.
    Kalender und automatischer Start verschieben sich mit).
 3. **Modus Klassisch/Projektmanagement:** (a, empfohlen) abschaffen, Agenten-Elemente zeigen sich bei Daten · (b) als Projekt-Einstellung behalten.
 
-4. **Chat (§10):** acht Entscheidungen, einzeln als Rückfragen an Karte `8085EBED`; Wortlaut in [chat/kartentexte.md](chat/kartentexte.md).
+4. **Chat (§10):** acht Entscheidungen. Die Fragen stellt das Brain einzeln an Karte `8085EBED`; Wortlaut in [chat/kartentexte.md](chat/kartentexte.md).
 
 ## 9. Folgen für die Apple-App
 
@@ -290,11 +290,19 @@ Schritt und setzt A darauf, ohne etwas zweimal zu bauen.
 - **Rechts das gewählte Gespräch** mit Eingabefeld. Bei einem Kartengespräch steht oben „Karte öffnen“; die Antwort landet im
   Kartenchat und erreicht den Agenten der Karte wie heute. Unter der eigenen Nachricht: „Gesendet 19:42 · Der Agent liest das
   bei seinem nächsten Schritt.“
+- **Rückfrage eines Agenten:** steht im Kartengespräch als eigener, umrandeter Kasten „Rückfrage von Claude (Agent) · wartet auf
+  deine Entscheidung“ mit dem Fragetext und dem Knopf „An der Karte beantworten“. Entschieden wird an der Karte (dort stehen die
+  Antworten zur Auswahl), nie durch eine Chat-Nachricht. In der Gesprächsliste trägt das Gespräch „1 Rückfrage offen“.
+  ![Kartengespräch mit Rückfrage](chat/png/projekt-chat-karte-desktop-hell.png)
 - **Verweise:** `#` öffnet die Kartensuche des Projekts, der Verweis erscheint als Chip mit dem Kartentitel (nie als Kennung) und
   öffnet die Karte. `@` nennt eine Person mit Zugriff; sie bekommt eine Mitteilung.
 - **Ereignisse** stehen als graue Zeile im Projekt-Chat, nur die wichtigen: Review angefragt, Frage gestellt, Karte erledigt.
 - **Handy:** erst die Liste, Tippen öffnet das Gespräch bildschirmfüllend, „‹ Chat“ führt zurück.
   ![Reiter Chat am Handy](chat/png/projekt-chat-handy-hell.png)
+- **Keine Verbindung:** Hinweis „Keine Verbindung. Du kannst weiterschreiben. Nachrichten werden gesendet, sobald du wieder online
+  bist.“; „Senden“ bleibt aktiv, die wartende Nachricht trägt „Wartet auf Verbindung · wird von selbst gesendet“
+  (`projekt-chat-offline`). Davon getrennt ist der Fehler „Nicht gesendet: Der Server hat nicht geantwortet.“ mit „Erneut senden“
+  (`projekt-chat-fehler`).
 - **Rechte:** Lesen = mitlesen, Kommentieren und höher = schreiben (wie heute, `BERECHTIGUNGEN.md`). Ohne Schreibrecht steht statt
   des Feldes eine Erklärung mit „Schreibrecht anfragen“. Gespräche von Karten, die jemand nicht sehen darf, erscheinen nicht.
 
@@ -307,7 +315,11 @@ Schritt und setzt A darauf, ohne etwas zweimal zu bauen.
   legt sich über Detailspalte oder Projekt-Panel und gibt sie beim Schließen wieder frei. Handy: Knopf „Assistent“ in der Kopfzeile,
   öffnet bildschirmfüllend.
 - **Persönlich:** Jedes Konto hat seine eigenen Gespräche. „Nur du siehst dieses Gespräch.“ gilt auch gegenüber Verwaltung und
-  Projekteigentümern. „Neues Gespräch“ beginnt leer; ältere Gespräche stehen in einer Liste dahinter.
+  Projekteigentümern. „+ Neu“ beginnt ein leeres Gespräch; „Gespräche“ im Kopf der Spalte öffnet die Liste der früheren Gespräche (erste Frage,
+  Datum, Bezug, Zahl der Nachrichten), „‹ Zurück zum Gespräch“ führt zurück. Im leeren Gespräch fehlt „+ Neu“.
+  ![Frühere Gespräche](chat/png/assistent-gespraeche-desktop-hell.png)
+- **Kein Ort, sondern ein Umschalter:** Der Knopf „Assistent“ unter „+ Aufgabe“ zeigt offen „Assistent · geöffnet“; als gewählter
+  Ort bleibt in der Seitenleiste allein das Projekt (oder der Bereich) markiert, nie beides.
 - **Kontext:** Die Zeile „Bezieht sich auf: Projekt Todolino ×“ zeigt, was der Assistent von der aktuellen Ansicht mitbekommt
   (Projekt oder geöffnete Karte); mit × lässt es sich lösen. `#` verknüpft weitere Karten.
 - **Antworten nennen Quellen** als Chips (Karte, Projekt-Chat mit Datum). Der Assistent sieht genau das, was die Person sehen darf.
@@ -353,9 +365,13 @@ vorhandene Muster der Bestätigungsanfragen (ADR 0026), kein zweiter Weg an den 
 erreichbar, sonst Online-Dienst, falls Kontingent da ist. Ein fremdes Abo wird nie mitbenutzt: Vaty fragt nie über Linos Mac.
 Gebaut wird zuerst der Online-Dienst (10b), weil er für alle gilt und keinen Mac voraussetzt; der Mac-Weg folgt als 10d.
 
-**Mac aus:** Der Assistent wechselt sichtbar und sagt, was sich ändert. Wer das nicht will, wartet: Die Frage bleibt gespeichert
-und wird beantwortet, sobald der Mac wieder da ist (Mitteilung). Ohne Kontingent gibt es nur das Warten.
-![Mac nicht erreichbar](chat/png/assistent-mac-aus-desktop-hell.png)
+**Mac aus:** Der Assistent fragt zuerst und antwortet erst danach. Die Frage ist gespeichert und noch nicht beantwortet; zur Wahl
+stehen „Warten, bis der Mac da ist“ (kostet nichts, Antwort kommt mit einer Mitteilung) und „Jetzt online beantworten“ (zählt
+aufs Kontingent). Vor der Wahl entstehen keine Kosten. Die Wahl lässt sich festlegen: Einstellungen › Assistent › „Wenn mein Mac
+aus ist“ mit „Jedes Mal fragen“ (Voreinstellung), „Immer warten“ oder „Immer online beantworten“. Eine online erstellte Antwort
+trägt die Zeile „Über den Online-Dienst beantwortet, weil dein Mac nicht erreichbar ist.“ Ohne Kontingent gibt es nur das Warten.
+![Mac nicht erreichbar: erst fragen](chat/png/assistent-mac-aus-desktop-hell.png)
+![Nach „Jetzt online beantworten“](chat/png/assistent-mac-aus-online-desktop-hell.png)
 
 **Kostenschätzung Online-Dienst** (Annahme, in 10b mit echten Zahlen aus der Nutzungsmeldung nachzumessen): Preise Stand 3.11.2026
 je Million Tokens: Sonnet 5.5 Eingabe 2 $, Ausgabe 10 $, aus dem Zwischenspeicher gelesen 0,10 $; Haiku 5.5 Eingabe 0,10 $,
@@ -401,23 +417,53 @@ lokal verarbeitet, an den Online-Dienst geht nur Text.
 | Ereignis | Voreinstellung | Abschaltbar |
 |---|---|---|
 | Jemand nennt mich mit @ oder antwortet in einem Kartengespräch, an dem ich beteiligt bin | an | je Projekt |
-| Neue Nachricht im Projekt-Chat | aus (Zähler am Reiter und in der Seitenleiste genügt) | je Projekt „alle Nachrichten“ |
+| Neue Nachricht im Projekt-Chat | aus („n neu“ am Projekt und am Reiter genügt, siehe unten) | je Projekt „alle Nachrichten“ |
 | Antwort des Assistenten | nur wenn sie länger als 20 Sekunden brauchte oder die App im Hintergrund ist | ja |
 | Nachrichten von Agenten | wie heute nur Fragen und Reviews, keine Fortschrittsmeldungen | – |
 
 Mehrere Nachrichten desselben Gesprächs werden zu einer Mitteilung gebündelt; der Tipp öffnet genau dieses Gespräch. Einstellungen
 unter „Darstellung & Mitteilungen“. Web-Push und APNs (ADR 0021) bekommen dieselben Ereignisse.
 
+**Neues sehen, ohne das Projekt zu öffnen** (ändert §3: dort trug bisher nur „Für dich“ einen Zähler):
+
+| Wo | Was steht dort | Wen es betrifft |
+|---|---|---|
+| Projektbaum der Seitenleiste (Computer), Projektliste im Reiter „Projekte“ (Handy), Seitenleiste der Apple-App | „n neu“ am Projekt = ungelesene Nachrichten in Projekt-Chat und Kartengesprächen, die ich sehen darf | alle mit Zugriff, auch Rolle Lesen |
+| Handy-Tableiste, Reiter „Projekte“ | Summe über alle Projekte | alle |
+| „Für dich › Braucht dich“, neuer Abschnitt „Neue Nachrichten an dich“ | Gespräche, in denen ich mit @ genannt wurde oder an denen ich beteiligt bin (selbst geschrieben oder zuständig); zählen im Zähler von „Für dich“ mit | die genannte oder beteiligte Person |
+| Reiter „Chat“ im Projekt | „n neu“ am Reiter und an jedem Gespräch | alle mit Zugriff |
+
+Ein Gespräch gilt als gelesen, sobald es geöffnet wurde; dann sinken alle vier Zahlen zugleich. Eigene Nachrichten und
+Fortschrittsmeldungen von Agenten zählen nicht. So sieht Vaty am geteilten Projekt „2 neu“ und in „Für dich“ die Antwort auf die
+eigene Frage, ohne das Projekt zu öffnen.
+![Für dich mit neuen Nachrichten](chat/png/neues-fuer-dich-desktop-hell.png)
+![Reiter Projekte am Handy](chat/png/neues-projekte-handy-hell.png)
+
 ### 10.11 Apple-App und Web gleichermaßen
 
-Ein Vertrag (`contracts/chat.yaml`) für Gesprächsliste, Gelesen-Stand, Assistenten-Gespräche und Vorschläge; PWA und Apple-App
+Eine gemeinsame Schnittstellenbeschreibung (`contracts/chat.yaml`) für Gesprächsliste, Gelesen-Stand, Assistenten-Gespräche und Vorschläge; PWA und Apple-App
 werden je Schritt gemeinsam ausgeliefert, damit niemand wegen des Chats die andere App nehmen muss. iPhone: Reiter „Chat“ im
 Projekt als Liste, Assistent über einen Knopf in der Titelleiste als Blatt. iPad und Mac: Gesprächsliste und Gespräch
-nebeneinander, Assistent als rechte Seitenspalte. Gleiche Wörter, gleiche Zustände wie in 10.12.
+nebeneinander, Assistent als rechte Seitenspalte. Gleiche Wörter, gleiche Zustände wie in 10.12. „n neu“ steht an den Projekten
+der Seitenleiste und an den Reitern „Für dich“ und „Projekte“.
+
+| Gerät | Ansicht | Bild (hell und dunkel) |
+|---|---|---|
+| iPhone | Reiter „Chat“ im Projekt | `apple-iphone-chat-<hell|dunkel>.png` |
+| iPhone | Assistent als Blatt | `apple-iphone-assistent-<hell|dunkel>.png` |
+| iPad | Reiter „Chat“, drei Spalten | `apple-ipad-chat-<hell|dunkel>.png` |
+| Mac | Assistent als rechte Seitenspalte | `apple-mac-assistent-<hell|dunkel>.png` |
+
+![iPhone, Reiter Chat](chat/png/apple-iphone-chat-hell.png)
+![iPad, Reiter Chat](chat/png/apple-ipad-chat-dunkel.png)
+![Mac, Assistent](chat/png/apple-mac-assistent-hell.png)
+
+Die Apple-Bilder sind Entwürfe im Stil der Apple-App (gruppierte Listen, Blatt, Symbolleiste), keine Aufnahmen der App.
 
 ### 10.12 Zustände und Wortlaut
 
-Jeder Zustand liegt als Bild in vier Fassungen vor (`chat/png/<name>-<desktop|handy>-<hell|dunkel>.png`).
+Jeder Zustand liegt als Bild in vier Fassungen vor (`chat/png/<name>-<desktop|handy>-<hell|dunkel>.png`); `neues-projekte` gibt es
+nur am Handy, die Apple-Ansichten stehen in 10.11.
 
 | Zustand | Bild | Wortlaut |
 |---|---|---|
@@ -425,14 +471,18 @@ Jeder Zustand liegt als Bild in vier Fassungen vor (`chat/png/<name>-<desktop|ha
 | Assistent arbeitet | `assistent-laden` | „Liest 14 Karten und den Projekt-Chat …“ · „Abbrechen“ |
 | Vorschlag / Erfolg | `assistent`, `assistent-erfolg` | „Vorschlag · noch nicht angelegt“ → „Karte angelegt“ · „Karte öffnen“ · „Rückgängig“ |
 | Antwort nicht angekommen | `assistent-fehler` | „Die Antwort ist nicht angekommen. Die Verbindung wurde unterbrochen. Deine Frage ist gespeichert.“ · „Noch einmal senden“ |
-| Mac aus | `assistent-mac-aus` | „Dein Mac ist nicht erreichbar. Antworten kommen so lange über den Online-Dienst und zählen auf dein Kontingent (62 % frei).“ · „Lieber warten, bis der Mac da ist“ |
+| Mac aus, vor der Wahl | `assistent-mac-aus` | „Dein Mac ist nicht erreichbar. Deine Frage ist gespeichert und noch nicht beantwortet. Wie soll es weitergehen?“ · „Warten, bis der Mac da ist“ · „Jetzt online beantworten“ · „Warten kostet nichts … Online zählt aufs Kontingent (62 % frei).“ |
+| Mac aus, online beantwortet | `assistent-mac-aus-online` | „Über den Online-Dienst beantwortet, weil dein Mac nicht erreichbar ist.“ · unter dem Feld „Online-Dienst · 61 % Kontingent frei“ |
+| Frühere Gespräche | `assistent-gespraeche` | Liste mit erster Frage, Datum, Bezug · „‹ Zurück zum Gespräch“ · „Neues Gespräch“ |
 | Kontingent leer | `assistent-kontingent` | „Dein Kontingent für Dezember ist aufgebraucht. Am 1.1. ist es wieder voll. Der Projekt-Chat geht weiter wie gewohnt.“ |
 | Assistent nicht freigeschaltet | `assistent-nicht-frei` | „Der Assistent ist für dein Konto noch nicht freigeschaltet. Lino kann ihn in der Verwaltung für dich einschalten.“ · „Freischaltung anfragen“ |
 | Reiter leer | `projekt-chat-leer` | „Noch keine Nachrichten in diesem Projekt. Schreib die erste Nachricht ans Team. Gespräche an Karten erscheinen hier von selbst.“ |
 | Reiter lädt | `projekt-chat-laden` | Platzhalter in Listenform, „Gespräche werden geladen …“ |
-| Nachricht nicht gesendet | `projekt-chat-fehler` | „Nicht gesendet: keine Verbindung.“ · „Erneut senden“ · „Verwerfen“; der Text bleibt stehen |
+| Nachricht nicht gesendet | `projekt-chat-fehler` | „Nicht gesendet: Der Server hat nicht geantwortet. Dein Text bleibt hier stehen.“ · „Erneut senden“ · „Verwerfen“ |
+| Keine Verbindung | `projekt-chat-offline` | „Keine Verbindung. Du kannst weiterschreiben. Nachrichten werden gesendet, sobald du wieder online bist.“ · an der Nachricht „Wartet auf Verbindung · wird von selbst gesendet“ |
 | Nur Lesen | `projekt-chat-nur-lesen` | „Du kannst hier mitlesen. Zum Schreiben brauchst du die Rolle ‚Kommentieren‘.“ · „Schreibrecht anfragen“ |
-| Nachgehakt | `projekt-chat-karte` | „Gesendet 19:42 · Der Agent liest das bei seinem nächsten Schritt.“ |
+| Nachgehakt, Rückfrage offen | `projekt-chat-karte` | „Gesendet 19:42 · Der Agent liest das bei seinem nächsten Schritt.“ · „Rückfrage von Claude (Agent) · wartet auf deine Entscheidung“ · „An der Karte beantworten“ |
+| Neues außerhalb des Projekts | `neues-fuer-dich`, `neues-projekte` | „Neue Nachrichten an dich (1)“ · „2 neu“ · „Gespräch öffnen“ |
 
 Wörter: „Assistent“ (nie Bot, KI oder Modellname in der Oberfläche), „Projekt-Chat“, „Gespräch“, „Online-Dienst“, „Kontingent“,
 „Vorschlag“. Bedienung: Enter sendet, Umschalt+Enter neue Zeile (wie `ChatField` heute); jede Zeile der Gesprächsliste ist ein
@@ -457,7 +507,7 @@ deshalb Quellen an jeder Antwort und keine Änderung ohne Bestätigung.
 
 ### 10.14 Offene Entscheidungen
 
-Einzeln als Rückfragen an Karte `8085EBED`, Empfehlung jeweils zuerst; Wortlaut in [chat/kartentexte.md](chat/kartentexte.md):
+Die Fragen stellt das Brain einzeln an Karte `8085EBED`, Empfehlung jeweils zuerst; Wortlaut in [chat/kartentexte.md](chat/kartentexte.md):
 (1) Variante, (2) Laufzeit des Assistenten, (3) Kontingent für andere Nutzer, (4) was der Assistent auslösen darf,
 (5) Reiter „Chat“ ersetzt Kopfknopf und Panel-Abschnitt, (6) Online-Dienst und Kundenprojekte, (7) Mitteilungen,
 (8) Assistent im Projekt-Chat ansprechbar.
