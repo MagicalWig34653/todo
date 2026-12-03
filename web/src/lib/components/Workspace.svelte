@@ -28,6 +28,7 @@
 	import type { Mark } from '#lib/sidebarAttention.js';
 	import ShortcutList from './help/ShortcutList.svelte';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
+	import CloudOff from '@lucide/svelte/icons/cloud-off';
 	import CalendarCheck from '@lucide/svelte/icons/calendar-check';
 	import CalendarClock from '@lucide/svelte/icons/calendar-clock';
 	import FolderOpen from '@lucide/svelte/icons/folder-open';
@@ -265,8 +266,12 @@
 	>
 		<span class="relative">
 			<Ic class="size-5" aria-hidden="true" />
-			<!-- Beside the icon, not on it (acceptance round 1). -->
-			{#if mark}<AttentionMark class="absolute -top-1.5 left-[calc(100%-3px)]" {mark} testid="tab-attention" all small />{/if}
+			<!-- Beside the icon with a small gap, not on it (acceptance rounds 1 and 2). -->
+			{#if mark}
+				<!-- Numbers not current: the icon goes left of the tab icon, where there is room; on the right it would run into the next tab. -->
+				{#if workspace.attentionStale}<CloudOff class="text-muted-foreground absolute top-0 right-[calc(100%+3px)] size-3.5" aria-hidden="true" data-icon="stale" />{/if}
+				<AttentionMark class="absolute -top-2 left-[calc(100%+3px)]" {mark} testid="tab-attention" all small />
+			{/if}
 		</span>
 		<span>{label}</span>
 	</button>
