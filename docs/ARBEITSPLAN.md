@@ -15,6 +15,11 @@
 - Stand: R2 gemergt (Fehlerzustand ohne Abblassen, Kontrast im E2E gemessen); R3: Aufgabenzahl mit Listen-Symbol, Handy-Zeile „Zahlen nicht aktuell · Neu laden“ über dem Reiter, Bild „Alles beantwortet“; Details STATUS 04.12. (14).
 - Nächster Schritt: Abnahme R3; Apple-App in Folgekarte `652BCAD4`; Server-Deploy bei Lino.
 
+## Checkpoint 03.12.2026 – Nachforderung f-131cbb00 (`7CF265B4`)
+
+- Stand: B1–B3 und N1–N4 umgesetzt (STATUS-Nachtrag), MariaDB-Protokoll im Nachweisordner.
+- Nächster Schritt: erneute Abnahme; danach Schritt 8 auf `GET /v1/planning/timeline` und `/timeline/unscheduled`.
+
 ## Checkpoint 03.12.2026 – UX-Umbau Schritt 7: Zeitleiste, Daten (`7CF265B4`, f-131cbb00)
 
 - Stand: `start_on`, Timeline-Endpunkt, Meilenstein-PATCH, MCP-Feld, Verträge und Handbuch umgesetzt (Details STATUS 03.12.).

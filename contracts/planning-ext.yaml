@@ -1,12 +1,12 @@
 openapi: 3.1.0
 info:
   title: Todolino – Planungserweiterung
-  version: 1.4.0
+  version: 1.5.0
   description: 'Erweiterung des bestehenden Vertrags. ISO-8601-Zeitpunkte; Priorität 0 (keine) bis 3 (hoch). PUT
     ersetzt alle Planungsdaten. Wiederholungen benötigen dueAt oder plannedAt und erzeugen höchstens eine Folgeinstanz
     je Ursprungsaufgabe, auch nach Wiederöffnung. Datum und Erinnerungen werden je Kalenderintervall verschoben;
     until ist inklusive. Keine Pushzustellung. Beim Projektwechsel werden Abhängigkeiten und Meilensteinzuordnungen
-    entfernt. Alle Ansichten prüfen ProjectAccess. Details: Sources/TodoKit/PlanningExt/ADR.md. Ab 1.1.0 (ADR 0033): plannedAt ist der geplante Start (Anzeigename Geplanter Start), dazu plannedMinutes (5 bis 1440) und plannedAllDay; PATCH /v1/tasks/{id}/schedule ist der einzige Teilschreibweg für Kalender-Drag&Drop, GET /v1/planning/schedule liefert das Kalenderfenster. PUT übernimmt plannedMinutes/plannedAllDay nur, wenn der Schlüssel im Body steht (fehlt er, bleibt der Wert; null löscht). Ab 1.2.0 (ADR 0033 Stufe C): autoStart/autoStartedAt in Planungsantworten und ScheduleEntry mit echten Werten; PUT /v1/tasks/{id}/auto-start (nur Sitzung, Projekteigentümer) und GET/PUT /v1/settings/auto-start (Kontoschalter, Standard aus). Änderungen an Titel, Beschreibung, Projekt oder plannedAt löschen autoStart (Aktivität agent.auto_start_revoked), plannedMinutes nur bei Änderung durch jemand anderen als den Eigentümer in Person. Ab 1.3.0 (Karte 21CF716D, rein additiv): RecurrenceRule trägt optional weekdays (ISO-Wochentage 1 Montag bis 7 Sonntag, nur mit weekly, eindeutig, nicht leer), basis (due = Standard, Zählung ab Fälligkeit; completion = ab dem Kalendertag der Erledigung in timeZone, die Uhrzeit der bisherigen Fälligkeit/Planung bleibt) und monthDay (1 bis 31, nur mit monthly; kurze Monate nehmen ihren letzten Tag, der Stichtag driftet nicht). Fehlende Felder werden nicht ausgegeben (nil nicht kodiert): Regeln ohne die neuen Felder und ihre Folgeinstanzen sind byte-gleich zu 1.2.0. Ungültige Kombinationen und Werte: 400 invalid_recurrence. Nächstes Vorkommen mit weekdays: vom Basis-Kalendertag (Woche Montag bis Sonntag) der nächste größere gewählte Wochentag derselben Woche, sonst der kleinste gewählte Wochentag der Woche +interval. Erinnerungen der Folgeinstanz: hat die Regel mindestens eines der neuen Felder, verschieben sie sich um dieselbe Zeitdifferenz wie Fälligkeit (sonst Planung); sonst wie bisher je Erinnerung um ein Intervall. Es ist keine Migration nötig, die Regel liegt in einer JSON-Spalte. Ältere Clients (Apple vor Folgekarte A18F3FF7) kennen die Felder nicht und verlieren sie, wenn sie eine Regel vollständig neu schreiben. Ab 1.4.0 (UX-Umbau Schritt 7, rein additiv, Migration AddStartOnToTaskPlanning): optionales Kalenderdatum startOn (YYYY-MM-DD) als Balkenbeginn der Zeitleiste; plannedAt behält seine Bedeutung (Kalender, automatischer Start) und wird von startOn nie berührt. PUT, PATCH /v1/tasks/{id}/schedule und MCP update_task_planning übernehmen startOn nur, wenn der Schlüssel gesendet wird (null löscht, ungültig 400 invalid_start_on). Wiederholungen verschieben startOn um dieselbe Zahl Kalendertage wie den Anker (Fälligkeit, sonst Planung) in der Zeitzone der Regel. Zeitzonenregel: ein Datum ohne Uhrzeit gehört zu keiner Zeitzone; zum Vergleich mit Zeitpunkten wird der Zeitpunkt auf seinen Kalendertag in timeZone des Aufrufs abgebildet (Standard UTC). Neu GET /v1/planning/timeline und PATCH /v1/planning/milestones/{id}. Sync (task.planning, Feed) trägt startOn noch nicht; ein task.planning-Schreiben lässt startOn unverändert.'
+    entfernt. Alle Ansichten prüfen ProjectAccess. Details: Sources/TodoKit/PlanningExt/ADR.md. Ab 1.1.0 (ADR 0033): plannedAt ist der geplante Start (Anzeigename Geplanter Start), dazu plannedMinutes (5 bis 1440) und plannedAllDay; PATCH /v1/tasks/{id}/schedule ist der einzige Teilschreibweg für Kalender-Drag&Drop, GET /v1/planning/schedule liefert das Kalenderfenster. PUT übernimmt plannedMinutes/plannedAllDay nur, wenn der Schlüssel im Body steht (fehlt er, bleibt der Wert; null löscht). Ab 1.2.0 (ADR 0033 Stufe C): autoStart/autoStartedAt in Planungsantworten und ScheduleEntry mit echten Werten; PUT /v1/tasks/{id}/auto-start (nur Sitzung, Projekteigentümer) und GET/PUT /v1/settings/auto-start (Kontoschalter, Standard aus). Änderungen an Titel, Beschreibung, Projekt oder plannedAt löschen autoStart (Aktivität agent.auto_start_revoked), plannedMinutes nur bei Änderung durch jemand anderen als den Eigentümer in Person. Ab 1.3.0 (Karte 21CF716D, rein additiv): RecurrenceRule trägt optional weekdays (ISO-Wochentage 1 Montag bis 7 Sonntag, nur mit weekly, eindeutig, nicht leer), basis (due = Standard, Zählung ab Fälligkeit; completion = ab dem Kalendertag der Erledigung in timeZone, die Uhrzeit der bisherigen Fälligkeit/Planung bleibt) und monthDay (1 bis 31, nur mit monthly; kurze Monate nehmen ihren letzten Tag, der Stichtag driftet nicht). Fehlende Felder werden nicht ausgegeben (nil nicht kodiert): Regeln ohne die neuen Felder und ihre Folgeinstanzen sind byte-gleich zu 1.2.0. Ungültige Kombinationen und Werte: 400 invalid_recurrence. Nächstes Vorkommen mit weekdays: vom Basis-Kalendertag (Woche Montag bis Sonntag) der nächste größere gewählte Wochentag derselben Woche, sonst der kleinste gewählte Wochentag der Woche +interval. Erinnerungen der Folgeinstanz: hat die Regel mindestens eines der neuen Felder, verschieben sie sich um dieselbe Zeitdifferenz wie Fälligkeit (sonst Planung); sonst wie bisher je Erinnerung um ein Intervall. Es ist keine Migration nötig, die Regel liegt in einer JSON-Spalte. Ältere Clients (Apple vor Folgekarte A18F3FF7) kennen die Felder nicht und verlieren sie, wenn sie eine Regel vollständig neu schreiben. Ab 1.4.0 (UX-Umbau Schritt 7, rein additiv, Migration AddStartOnToTaskPlanning): optionales Kalenderdatum startOn (YYYY-MM-DD) als Balkenbeginn der Zeitleiste; plannedAt behält seine Bedeutung (Kalender, automatischer Start) und wird von startOn nie berührt. PUT, PATCH /v1/tasks/{id}/schedule und MCP update_task_planning übernehmen startOn nur, wenn der Schlüssel gesendet wird (null löscht, ungültig 400 invalid_start_on). Wiederholungen verschieben startOn um dieselbe Zahl Kalendertage wie den Anker (Fälligkeit, sonst Planung) in der Zeitzone der Regel. Zeitzonenregel: ein Datum ohne Uhrzeit gehört zu keiner Zeitzone; zum Vergleich mit Zeitpunkten wird der Zeitpunkt auf seinen Kalendertag in timeZone des Aufrufs abgebildet (Standard UTC). Neu GET /v1/planning/timeline und PATCH /v1/planning/milestones/{id}. Sync (task.planning, Feed) trägt startOn noch nicht; ein task.planning-Schreiben lässt startOn unverändert. Ab 1.5.0 (Abnahme f-131cbb00, additiv): offener Balken (nur Beginn, Karte nicht erledigt) liegt in jedem Fenster ab seinem Beginntag; Punkt (nur Fälligkeit) rechnet prerequisite_later ab dem Fälligkeitstag; GET /v1/planning/timeline/unscheduled liefert genau die Karten aus unscheduledCount; TimelineMilestone trägt canEdit; MCP update_milestone und get_timeline.'
 security:
 - bearerAuth: []
 - sessionCookie: []
@@ -604,13 +604,16 @@ paths:
         lesbaren Projekte); beide zusammen 400 invalid_scope. Fremde Projekte und Gruppen 404. Rolle read, ProjectAccess wie alle
         Planungsansichten. Balkenbeginn start = startOn, sonst Kalendertag von plannedAt; Balkenende end = Kalendertag von dueAt,
         sonst Tag des Endes von plannedAt+plannedMinutes (Standard 30). Nur Fälligkeit = Punkt (ohne start), nur Beginn = offener
-        Balken (ohne end). Zeile, wenn [start, end] das Fenster [from, to) berührt; Karten ohne beides zählen in unscheduledCount
-        (nur offene). Tage werden in timeZone gebildet (IANA, Standard UTC). Fenster höchstens 400 Tage (sonst 400
+        Balken (ohne end). Zeile, wenn [start, end] das Fenster [from, to) berührt. Ein offener Balken einer nicht erledigten Karte
+        reicht unbegrenzt weiter, liegt also in jedem Fenster mit to nach seinem Beginntag; bei erledigten Karten endet er am Beginntag.
+        Offene Karten ohne beides zählen in unscheduledCount, die Liste dazu liefert GET /v1/planning/timeline/unscheduled. Tage werden in timeZone gebildet (IANA, Standard UTC). Fenster höchstens 400 Tage (sonst 400
         window_too_large), to nach from (400 invalid_window), nur Kalenderdaten. Sortierung Balkenanfang, dann id; seitenweise mit
         limit (1 bis 500, Standard 200) und cursor (nextCursor der Vorseite). Kanten nur für Karten der Seite, unsichtbare
         Vorgänger erscheinen nie (blockieren aber, blocked). Konflikte serverseitig, nie verhindernd: after_due (start nach dem
         Fälligkeitstag, lateDays Tage), prerequisite_open (sichtbarer Vorgänger offen), prerequisite_later (offener Vorgänger endet am
-        oder nach dem Beginn; Ende → Start ohne Puffer, lateDays = Vorgängerende − Beginn + 1). Meilensteine der gewählten Projekte
+        oder nach dem Beginn, bei einem Punkt nach dem Fälligkeitstag; Ende → Start ohne Puffer, lateDays = Vorgängerende − Beginn + 1).
+        Eine Kante kann auf einen sichtbaren Vorgänger zeigen, der keine Zeile dieser Antwort ist (anderes Projekt, andere Seite, außerhalb
+        des Fensters); Titel und Termine dann über GET /v1/planning/tasks/{prerequisiteID}. Meilensteine der gewählten Projekte
         (frühestes Datum zuerst) mit sichtbaren Karten der Auswahl; milestoneIDs je Zeile in derselben Reihenfolge.
       parameters:
       - {name: from, in: query, required: true, schema: {type: string, format: date}}
@@ -630,6 +633,29 @@ paths:
         '401': {description: Sitzung erforderlich}
         '404': {description: Fehlendes oder fremdes Projekt bzw. fremde Gruppe}
         '429': {description: rate_limited (120 je Minute)}
+  /v1/planning/timeline/unscheduled:
+    get:
+      summary: Karten „Ohne Termin“ der Zeitleiste (ab 1.5.0)
+      description: >-
+        Genau die Karten, die unscheduledCount der Zeitleiste für dieselbe Auswahl zählt: nicht erledigt, ohne startOn, plannedAt und
+        dueAt. Auswahl wie GET /v1/planning/timeline (projectID mit Unterprojekten, groupID, sonst alle lesbaren Projekte; beide zusammen
+        400 invalid_scope, fremde 404). Sortierung Priorität absteigend, dann id; limit 1 bis 500 (Standard 200), cursor wie bei der
+        Zeitleiste. Anders als GET /v1/planning/unscheduled (Kalender: Karten ohne geplanten Start, auch mit Fälligkeit).
+      parameters:
+      - {name: projectID, in: query, required: false, schema: {type: string, format: uuid}}
+      - {name: groupID, in: query, required: false, schema: {type: string, format: uuid}}
+      - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 500, default: 200}}
+      - {name: cursor, in: query, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: Karten ohne Termin
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TimelineUnscheduledResponse'}
+        '400': {description: invalid_scope, invalid_limit oder invalid_cursor}
+        '401': {description: Sitzung erforderlich}
+        '404': {description: Fehlendes oder fremdes Projekt bzw. fremde Gruppe}
+        '429': {description: rate_limited (120 je Minute, gemeinsam mit der Zeitleiste)}
   /v1/planning/unscheduled:
     get:
       summary: Ungeplante Karten für die Kalender-Seitenleiste (nicht erledigt, ohne plannedAt)
@@ -884,7 +910,26 @@ components:
         title: {type: string}
         dueAt: {type: string, format: date-time}
         taskIDs: {type: array, items: {type: string, format: uuid}}
-      required: [id, projectID, title, taskIDs]
+        canEdit: {type: boolean, description: Rolle edit im Meilensteinprojekt (ab 1.5.0)}
+      required: [id, projectID, title, taskIDs, canEdit]
+    TimelineUnscheduled:
+      type: object
+      properties:
+        taskID: {type: string, format: uuid}
+        projectID: {type: string, format: uuid}
+        title: {type: string}
+        status: {type: string, enum: [open, in_progress, in_review]}
+        version: {type: integer}
+        priority: {type: integer, minimum: 0, maximum: 3}
+        canEdit: {type: boolean}
+      required: [taskID, projectID, title, status, version, priority, canEdit]
+    TimelineUnscheduledResponse:
+      type: object
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/TimelineUnscheduled'}}
+        total: {type: integer, description: gleich unscheduledCount der Zeitleiste für dieselbe Auswahl}
+        nextCursor: {type: string}
+      required: [items, total]
     TimelineResponse:
       type: object
       properties:

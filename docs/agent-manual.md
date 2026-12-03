@@ -1,4 +1,4 @@
-<!-- manual-version: 1.72.0 -->
+<!-- manual-version: 1.73.0 -->
 # Todolino agent manual
 
 This manual is written for coding agents (Claude Code and others) that work for a person through the Todolino MCP server. It is served by the MCP tool `get_manual`, the MCP resource `todo://manual` and `GET /v1/manual`. Fetch it once at the start of a session and re-read the section you need when unsure. The manual is versioned (see the first line); `get_manual` returns the version and a structured `conventions` object.
@@ -383,6 +383,8 @@ All tool arguments are JSON objects; unknown fields are rejected. Ids are UUID s
 | `assign_milestone` | tasks:write | Put a task into a milestone. |
 | `unassign_milestone` | tasks:write | Take a task out of a milestone. |
 | `delete_milestone` | tasks:write | Class C: asks the person to confirm deleting a milestone. |
+| `update_milestone` | tasks:write | Rename or move a milestone (`title`, `dueDate`; `null` clears the date). Assignments stay, so never delete and re-create a milestone to change it. |
+| `get_timeline` | tasks:read | Timeline window (`from`, `to` as `YYYY-MM-DD`, up to 400 days, `timeZone`, optional `projectID` or `groupID`, `limit`, `cursor`): bars with start/end, progress, milestones, edges, conflicts with `lateDays`. `unscheduled: true` lists the open cards without any date instead. |
 | `search_tasks` | tasks:read | Search tasks in the projects of this connection. |
 | `list_labels` | labels:read | Your own labels. |
 | `create_label` | labels:write | New label (name, optional color). |
@@ -458,6 +460,8 @@ Resources: `todo://manual` (this manual, Markdown), `todo://conventions` (JSON),
 **Changed in 1.49.0:** project groups (card BEF08998, ADR 0037, `connections.yaml` 1.8.0, `oauth-mcp.yaml` 1.13.0). The person can give a connection or a brain mandate whole project groups or "all my projects except …"; what you reach is resolved on every call, so it can grow or shrink at any time (a project leaving a group is `not_found` / `outside_brain_mandate` at once). New read-only tool `list_project_groups`; `get_connection` gains `selection` and mandate `mode`/`groups`. No tool writes groups or mandates. Projects you create with `create_project` are yours alone: "all except" of other connections and of mandates does not include them until the person chooses them. `set_connection_projects` may now also answer `excluded_by_group` (409).
 
 **Changed in 1.56.0:** responsibility (card 8B4BAC2E, ADR 0043, new `contracts/assignments.yaml` 1.0.0, `command-center.yaml` 1.11.0, `push.yaml` 1.3.0, `oauth-mcp.yaml` 1.19.0), additive and without new scopes: tools `list_assignees`, `set_assignee`, `list_for_me`; `ask_question` and `request_review` take `assigneeID`; cards, questions and reviews carry `assigneeID`. Push goes only to the responsible person when there is one. A reviewer now needs edit rights (before: read). See "Responsibility".
+
+**Changed in 1.73.0:** timeline for agents (acceptance f-131cbb00, `contracts/planning-ext.yaml` 1.5.0, `oauth-mcp.yaml` 1.30.0), no new scope. New tools `update_milestone` (`tasks:write`: `milestoneID` plus `title` and/or `dueDate`, only sent keys change, `dueDate: null` clears, assignments stay; nothing to change: `invalid_milestone_patch`) and `get_timeline` (`tasks:read`, like REST `GET /v1/planning/timeline`, only granted projects). Use `get_timeline` instead of `list_schedule` for windows longer than 62 days or when you need progress, milestones, edges and late days. Rules: a card with only a start (`startOn` or `plannedAt`, no due date) is an open bar and appears in every window from its start day on as long as it is not done; a card with only a due date is a point and its late days count from the due day. `get_timeline {unscheduled: true}` (REST `GET /v1/planning/timeline/unscheduled`) lists exactly the cards `unscheduledCount` counts: open, without `startOn`, `plannedAt` and `dueAt`, priority first; `/v1/planning/unscheduled` stays the calendar list (cards without a planned start). Edges can point to a prerequisite that is not a row (other project, page or window); read it with `get_task_planning`. Milestones in the timeline carry `canEdit`.
 
 **Changed in 1.72.0:** seats for team members (card EF38C247, ADR 0049, `contracts/seats.yaml` 1.1.0), additive: `get_seats` also returns `visibleTo` and `shared` (filtered seats of team members, restricted to the connection's projects); REST `PUT /v1/seats/visibility`.
 
