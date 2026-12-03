@@ -17,17 +17,19 @@ let ben: Page;
 let projectID = '';
 let taskID = '';
 let teamTaskID = '';
+let customerTaskID = '';
 
 type Comment = { id: string; body: string; authorKind: 'person' | 'agent'; authorLabel?: string | null };
 const comments = async (): Promise<Comment[]> => (await page.request.get(`/v1/tasks/${taskID}/comments`)).json();
 const answers = async () => (await comments()).filter((c) => c.authorKind === 'agent' && c.authorLabel === LABEL);
 
-async function send(text: string) {
-	const r = await page.request.post(`/v1/tasks/${taskID}/comments`, { ...json, data: { body: text } });
+async function send(text: string, task = taskID) {
+	const r = await page.request.post(`/v1/tasks/${task}/comments`, { ...json, data: { body: text } });
 	expect(r.status(), await r.text()).toBeLessThan(300);
 }
 
-const FORWARDED = 'Weitergegeben. Die Antwort kommt später hier im Chat.';
+// No promise of an answer: the receiver (Mac watcher) promises it itself when it takes over (f-b9ea9a80 B16).
+const FORWARDED = 'Der Assistent hat das nicht selbst beantwortet.';
 
 /** Screenshot for the image review. `top` keeps the viewport only (what one sees first), otherwise the whole page. */
 async function shot(name: string, width: number, scheme: 'light' | 'dark', focus?: string, top = false) {
@@ -87,8 +89,8 @@ const shots = async (name: string, focus?: string) => {
 };
 
 /** The note under the person's message in the card chat (f-b9ea9a80 B3). */
-async function noteOf(text: string) {
-	await page.goto(`/for-you?card=task:${taskID}`);
+async function noteOf(text: string, task = taskID) {
+	await page.goto(`/for-you?card=task:${task}`);
 	return page.getByTestId('card-dialog').getByTestId('comment').filter({ hasText: text }).getByTestId('comment-assistant-state');
 }
 
@@ -101,7 +103,8 @@ test.beforeAll(async ({ browser }) => {
 	taskID = task.id;
 	// A customer project under a parent: shown with its path and never released here (f-b9ea9a80 B1).
 	const parent = await (await page.request.post('/v1/projects', { ...json, data: { name: 'Kunden' } })).json();
-	await page.request.post('/v1/projects', { ...json, data: { name: 'Kubus', parentID: parent.id } });
+	const kubus = await (await page.request.post('/v1/projects', { ...json, data: { name: 'Kubus', parentID: parent.id } })).json();
+	customerTaskID = (await (await page.request.post('/v1/tasks', { ...json, data: { projectID: kubus.id, title: 'Angebot prüfen' } })).json()).id;
 	// A team project shared with a second person, never released: people talk to each other there (f-b9ea9a80 B9).
 	const team = await (await page.request.post('/v1/projects', { ...json, data: { name: 'Team E2E' } })).json();
 	teamTaskID = (await (await page.request.post('/v1/tasks', { ...json, data: { projectID: team.id, title: 'Abstimmung' } })).json()).id;
@@ -127,7 +130,6 @@ test('without released project nothing goes to the API and nothing is promised',
 	// No promise of an answer where the server has no say (f-b9ea9a80 B9).
 	await expect(await noteOf('Ist die Karte schon offen?')).toHaveCount(0);
 	await expect(page.getByTestId('card-dialog').getByTestId('comment').filter({ hasText: 'Ist die Karte schon offen?' })).toBeVisible();
-	await shots('assistant-chat-not-released', 'Ist die Karte schon offen?');
 });
 
 test('admin releases the project by name and sets a 1 $ limit', async () => {
@@ -136,6 +138,9 @@ test('admin releases the project by name and sets a 1 $ limit', async () => {
 	await expect(row).toContainText('gehört Lina Admin');
 	// No IDs anywhere on the page (f-b9ea9a80 B1).
 	await expect(page.locator('main')).not.toContainText(projectID);
+	// Where the admin decides, the consequence is said: customer projects stay off (f-b9ea9a80 B16).
+	await expect(page.locator('main').getByText(/Kundenprojekte nicht anhaken/)).toBeVisible();
+	await expect(page.locator('main').getByText(/Zustimmung/)).toHaveCount(0);
 	const customer = page.getByTestId('assistant-project').filter({ hasText: 'Kunden › Kubus' });
 	await expect(customer.getByRole('checkbox')).not.toBeChecked();
 	await row.getByRole('checkbox').check();
@@ -171,6 +176,14 @@ test('people talk in a project without release: no server answer, no note (f-b9e
 	await expect(dialog.getByText('Passt so, ich übernehme den Rest.')).toBeVisible();
 	await expect(dialog.getByTestId('comment-assistant-state')).toHaveCount(0);
 	await shots('assistant-chat-people', 'Passt so, ich übernehme den Rest.');
+	// The customer project stays unreleased while another project is released: no answer, no note (B9, B17: own name).
+	await send('Ist das Angebot schon raus?', customerTaskID);
+	await page.waitForTimeout(2500);
+	const customer: Comment[] = await (await page.request.get(`/v1/tasks/${customerTaskID}/comments`)).json();
+	expect(customer.filter((c) => c.authorKind === 'agent')).toEqual([]);
+	await expect(await noteOf('Ist das Angebot schon raus?', customerTaskID)).toHaveCount(0);
+	await expect(page.getByTestId('card-dialog').getByText('Kubus').first()).toBeVisible();
+	await shots('assistant-chat-not-released', 'Ist das Angebot schon raus?');
 });
 
 test('a person message gets the server answer in the card chat', async () => {

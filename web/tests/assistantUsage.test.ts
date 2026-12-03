@@ -77,16 +77,28 @@ describe('assistant usage view (A3402FAD)', () => {
 	it('tells the writer about the hand-over in plain words and what happens next (f-b9ea9a80 B3, B4)', () => {
 		const mine = { id: 'm1', authorKind: 'person', assistantState: 'brain' as const };
 		expect(assistantNote(mine, [mine])).toBe('comments.assistant.forwarded');
-		expect(de['comments.assistant.forwarded']).toBe('Weitergegeben. Die Antwort kommt später hier im Chat.');
 		const pending = { id: 'm2', authorKind: 'person', assistantState: 'pending' as const };
 		expect(assistantNote(pending, [pending])).toBe('comments.assistant.pending');
-		expect(de['comments.assistant.pending']).toMatch(/\S/);
 		expect(assistantNote({ id: 'm3', authorKind: 'person', assistantState: 'answered' as const }, [])).toBeNull();
 		expect(assistantNote({ id: 'm4', authorKind: 'person' }, [])).toBeNull();
 		// Once someone answered in the chat, the note has done its job.
 		const reply = { id: 'r1', authorKind: 'agent' };
 		expect(assistantNote(mine, [mine, reply])).toBeNull();
 		expect(assistantNote(mine, [reply, mine])).toBe('comments.assistant.forwarded');
+	});
+	it('promises no answer that nobody may deliver; the admin learns the consequence where releasing (f-b9ea9a80 B16)', () => {
+		// The server cannot know who takes over; the receiver (e.g. the Mac watcher) promises an answer itself.
+		const promise = /kommt|folgt|gleich|später|bald|erhältst|bekommst/i;
+		expect(de['comments.assistant.forwarded']).toBe('Der Assistent hat das nicht selbst beantwortet.');
+		expect(de['comments.assistant.forwarded']).not.toMatch(promise);
+		expect(de['comments.assistant.pending']).toBe('Der Assistent prüft die Nachricht …');
+		expect(de['comments.assistant.pending']).not.toMatch(promise);
+		expect(de['assistant.hint']).not.toMatch(promise);
+		const hint = de['assistant.release.hint'];
+		expect(hint).not.toMatch(/Zustimmung/);
+		expect(hint).toMatch(/Kundenprojekte nicht anhaken/);
+		expect(hint).toMatch(/ohne Antwort/);
+		expect(de['assistant.projects.none']).toBe('keine');
 	});
 	it('ends the hand-over note when another person answers, not when the writer adds more (f-b9ea9a80 B9)', () => {
 		const mine = { id: 'm1', authorID: 'lina', authorKind: 'person', assistantState: 'brain' as const };
