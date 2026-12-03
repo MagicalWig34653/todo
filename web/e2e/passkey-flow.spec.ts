@@ -1048,8 +1048,10 @@ test('command center: kanban, list, questions, reviews, updates, project scope, 
 	await page.getByTestId('cc-section-board').click();
 	await cardIn('running', 'Login-Seite bauen').getByTestId('oc-title').click();
 	const detail = page.getByTestId('card-dialog');
-	await expect(detail.getByTestId('detail-notes')).toContainText('Grundgerüst steht');
 	await expect(detail.getByTestId('gallery-image')).toBeVisible();
+	// All notes are in Verlauf; the overview links there from the newest one.
+	await detail.getByTestId('card-latest-note').getByRole('button').click();
+	await expect(detail.getByTestId('report-notes')).toContainText('Grundgerüst steht');
 	await page.keyboard.press('Escape');
 
 	// ---- project scope: tab on the project page ------------------------------------------------------------------------
@@ -1104,8 +1106,8 @@ test('attachment upload with preview', async () => {
 	await openProject('Küche');
 	await setView('Liste');
 	const task = await openCard('Einkaufen');
+	// Choosing the file uploads it (the button "Datei hochladen …" only opens the picker).
 	await task.getByLabel('Datei auswählen').setInputFiles({ name: 'beleg.png', mimeType: 'image/png', buffer: PNG_1X1 });
-	await task.getByRole('button', { name: 'Hochladen' }).click();
 	const att = task.getByTestId('attachment');
 	await expect(att).toHaveCount(1);
 	await expect(att.getByRole('img')).toBeVisible();

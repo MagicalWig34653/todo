@@ -34,8 +34,10 @@ test.beforeAll(async ({ browser }) => {
 	const plain = await mk('Schlichte Aufgabe');
 	const gone = await mk('Wird gelöscht');
 	ids = { report, plain, gone, other: other.id };
-	// Due today, so the card is also in the planning list "Heute".
-	const r = await page.request.put(`/v1/planning/tasks/${plain}`, { ...json, data: { priority: 0, reminders: [], plannedAt: null, dueAt: new Date(Date.now() + 3600_000).toISOString() } });
+	// Due today, so the card is also in the planning list "Heute" (today 00:01 local: "now + 1 h" fails after 23:00).
+	const today = new Date();
+	today.setHours(0, 1, 0, 0);
+	const r = await page.request.put(`/v1/planning/tasks/${plain}`, { ...json, data: { priority: 0, reminders: [], plannedAt: null, dueAt: today.toISOString() } });
 	expect(r.status()).toBeLessThan(300);
 });
 test.afterAll(async () => {

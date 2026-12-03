@@ -1,0 +1,86 @@
+import Fluent
+import Vapor
+
+/// Card 5DE65616 (Nachforderung f-97ce0d65): every change the brain makes to another connection can be undone by the person,
+/// from the protocol (`POST /v1/settings/brain-mandate/audit/{id}/undo`) or at the connection in "Verbundene Apps".
+/// One change is all rows with the same target, kind and time (a renewal writes one row per added project).
+enum BrainConnectionUndo {
+    /// How long a change stays undoable.
+    static let window: TimeInterval = 30 * 86_400
+
+    static func undoable(_ row: BrainConnectionAudit, target: OAuthGrant?, now: Date = Date()) -> Bool {
+        guard row.undoneAt == nil, row.createdAt > now.addingTimeInterval(-window), let target else { return false }
+        switch row.kind {
+        case "connection.revoked": return target.revoked && target.revokedReason == OAuthRevocation.brain.rawValue
+        case "connection.project_added", "connection.project_removed", "connection.renewed", "connection.created": return !target.revoked
+        default: return false
+        }
+    }
+
+    /// Rows that belong to the same change as `row`, not yet undone.
+    private static func batch(of row: BrainConnectionAudit, on db: any Database) async throws -> [BrainConnectionAudit] {
+        if row.kind == "connection.revoked" {
+            // Restoring ends every open revocation of that connection by the brain.
+            return try await BrainConnectionAudit.query(on: db).filter(\.$userID == row.userID).filter(\.$targetGrantID == row.targetGrantID)
+                .filter(\.$kind == row.kind).filter(\.$undoneAt == .null).all()
+        }
+        return try await BrainConnectionAudit.query(on: db).filter(\.$userID == row.userID).filter(\.$targetGrantID == row.targetGrantID)
+            .filter(\.$kind == row.kind).filter(\.$createdAt == row.createdAt).filter(\.$undoneAt == .null).all()
+    }
+
+    /// Latest undoable change of the brain at this connection within the window, for the connection list.
+    static func latestChange(of grant: OAuthGrant, on db: any Database, now: Date = Date()) async throws -> (row: BrainConnectionAudit, rows: [BrainConnectionAudit])? {
+        let kinds = ["connection.renewed", "connection.created", "connection.project_added", "connection.project_removed"]
+        guard let last = try await BrainConnectionAudit.query(on: db).filter(\.$targetGrantID == grant.requireID()).filter(\.$userID == grant.userID)
+            .filter(\.$kind ~~ kinds).filter(\.$createdAt > now.addingTimeInterval(-7 * 86_400)).filter(\.$undoneAt == .null)
+            .sort(\.$createdAt, .descending).first() else { return nil }
+        return (last, try await batch(of: last, on: db))
+    }
+
+    static func latestRevocation(of grant: OAuthGrant, on db: any Database) async throws -> BrainConnectionAudit? {
+        try await BrainConnectionAudit.query(on: db).filter(\.$targetGrantID == grant.requireID()).filter(\.$userID == grant.userID)
+            .filter(\.$kind == "connection.revoked").filter(\.$undoneAt == .null).sort(\.$createdAt, .descending).first()
+    }
+
+    /// Returns the number of rows marked undone. 404 for unknown or foreign rows, 409 `already_undone`, 409 `not_undoable`
+    /// (too old, or the connection was revoked meanwhile by the person), 403 when a project to put back is no longer readable.
+    static func undo(auditID: UUID, user: User, db: any Database) async throws -> Int {
+        let userID = try user.requireID()
+        guard let first = try await BrainConnectionAudit.find(auditID, on: db), first.userID == userID, first.kind.hasPrefix("connection.") else {
+            throw Abort(.notFound)
+        }
+        return try await db.transaction { tx in
+            // Same order as other connection changes (ADR 0037): sharing graph, then the connection.
+            try await lockSharingGraph(on: tx)
+            try await lockRow(table: OAuthGrant.schema, id: first.targetGrantID, on: tx)
+            guard let row = try await BrainConnectionAudit.find(auditID, on: tx) else { throw Abort(.notFound) }
+            guard row.undoneAt == nil else { throw Abort(.conflict, reason: "already_undone") }
+            guard let target = try await OAuthGrant.find(row.targetGrantID, on: tx), target.userID == userID else { throw Abort(.notFound) }
+            guard undoable(row, target: target) else { throw Abort(.conflict, reason: target.revoked ? "grant_revoked" : "not_undoable") }
+            let rows = try await batch(of: row, on: tx)
+            let access = ProjectAccess(user: user, db: tx)
+            switch row.kind {
+            case "connection.revoked":
+                target.revoked = false; target.revokedReason = nil; target.revokedAt = nil
+                try await target.save(on: tx)
+            case "connection.created":
+                target.revoke(.person); try await target.save(on: tx)
+            case "connection.project_added":
+                for r in rows { _ = try await target.exclude(r.projectID, on: tx) }
+            case "connection.project_removed":
+                for r in rows {
+                    _ = try await access.project(r.projectID)
+                    _ = try await target.include(r.projectID, on: tx)
+                }
+            case "connection.renewed":
+                let scopes = Set(rows.compactMap(\.detail).flatMap { $0.split(separator: " ").map(String.init) })
+                if !scopes.isEmpty { target.scopes = target.scopes.filter { !scopes.contains($0) }; try await target.save(on: tx) }
+                for r in rows where r.projectID != r.targetGrantID { _ = try await target.exclude(r.projectID, on: tx) }
+            default: throw Abort(.notFound)
+            }
+            let now = Date()
+            for r in rows { r.undoneAt = now; try await r.save(on: tx) }
+            return rows.count
+        }
+    }
+}

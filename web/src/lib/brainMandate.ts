@@ -37,6 +37,16 @@ export interface BrainAuditItem {
 	quote: string;
 	note?: string | null;
 	createdAt: string;
+	/** Card 5DE65616: name of the connection a `connection.*` entry is about; null/absent otherwise or on older servers. */
+	subjectName?: string | null;
+	/** Card 5DE65616: name of the affected project; `null` = no project affected (then `projectID` is no project), absent on older servers. */
+	projectName?: string | null;
+	/** Card 5DE65616: rights that came with `connection.renewed`/`connection.created`. */
+	addedScopes?: string[];
+	/** Card 5DE65616: when the entry was undone; null/absent while it stands. */
+	undoneAt?: string | null;
+	/** Card 5DE65616: the person may take this change back now. */
+	undoable?: boolean;
 }
 
 /** Server ceiling of projects in one mandate (`invalid_projects` above). */
@@ -229,6 +239,12 @@ export function auditKindKey(kind: string): MessageKey {
 			return 'brainMandate.audit.kind.takenOver';
 		case 'connection.taken_over':
 			return 'brainMandate.audit.kind.accessTakenOver';
+		case 'connection.renewed':
+			return 'brainMandate.audit.kind.connectionRenewed';
+		case 'connection.created':
+			return 'brainMandate.audit.kind.connectionCreated';
+		case 'connection.revoked':
+			return 'brainMandate.audit.kind.connectionRevoked';
 		default:
 			return 'brainMandate.audit.kind.other';
 	}
@@ -236,3 +252,52 @@ export function auditKindKey(kind: string): MessageKey {
 
 /** `?card=` value that opens the card of an audit entry. */
 export const auditCardParam = (taskID: string) => `task:${taskID}`;
+
+/**
+ * Card 5DE65616: project of a protocol entry. `null` = none affected (the server said so); `undefined` = the server sent no
+ * name (older server) and the project is not readable here, so the page uses its own fallback.
+ */
+export function auditProjectLabel(a: Pick<BrainAuditItem, 'projectID' | 'projectName'>, label: (id: string) => string | undefined): string | null | undefined {
+	if (a.projectName === null) return null;
+	return label(a.projectID) ?? (a.projectName?.trim() || undefined);
+}
+
+/** Card 5DE65616: name of the connection an entry is about: the server's name first, else the page's lookup. */
+export function auditTargetName(a: Pick<BrainAuditItem, 'subjectName'>, fallback: () => string): string {
+	return a.subjectName?.trim() || fallback();
+}
+
+/** Card 5DE65616: label of the undo button of an entry, or null when it cannot be undone (any more). */
+export function auditUndoLabelKey(a: Pick<BrainAuditItem, 'kind' | 'undoable' | 'undoneAt'>): MessageKey | null {
+	if (!a.undoable || a.undoneAt) return null;
+	return a.kind === 'connection.revoked' ? 'brainMandate.undo.restore' : 'brainMandate.undo';
+}
+
+/** Card 5DE65616: what an undo of this kind did, for the status line. */
+export function undoDoneKey(kind: string): MessageKey {
+	switch (kind) {
+		case 'connection.revoked':
+			return 'brainMandate.undo.done.revoked';
+		case 'connection.renewed':
+			return 'brainMandate.undo.done.renewed';
+		case 'connection.created':
+			return 'brainMandate.undo.done.created';
+		case 'connection.project_added':
+			return 'brainMandate.undo.done.projectAdded';
+		case 'connection.project_removed':
+			return 'brainMandate.undo.done.projectRemoved';
+		default:
+			return 'brainMandate.undo.done.other';
+	}
+}
+
+/** Card 5DE65616: the documented undo answers in everyday words; a retry is offered only where trying again can help. */
+export function undoErrorKey(e: unknown): { key: MessageKey; retry: boolean } {
+	if (e instanceof ApiError) {
+		if (e.status === 409 && e.reason === 'already_undone') return { key: 'brainMandate.undo.error.alreadyUndone', retry: false };
+		if (e.status === 409 && e.reason === 'grant_revoked') return { key: 'brainMandate.undo.error.grantRevoked', retry: false };
+		if (e.status === 403) return { key: 'brainMandate.undo.error.forbidden', retry: false };
+		if (e.status === 404) return { key: 'brainMandate.undo.error.notFound', retry: false };
+	}
+	return { key: 'brainMandate.undo.error.other', retry: true };
+}

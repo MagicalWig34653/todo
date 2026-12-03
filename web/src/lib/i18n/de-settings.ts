@@ -33,7 +33,7 @@ export const deSettings = {
 	'settings.berechtigungen': 'Berechtigungen & Zugriff',
 	'settings.berechtigungen.description': 'Wer auf deine Projekte zugreifen darf und worauf du Zugriff hast.',
 	'settings.verbindungen': 'Verbundene Apps',
-	'settings.verbindungen.description': 'Apps und Agenten, die per OAuth in deinem Namen arbeiten; Zugriff widerrufen.',
+	'settings.verbindungen.description': 'Apps und Agenten, die mit deiner Erlaubnis in deinem Namen arbeiten; Zugriff ansehen und widerrufen.',
 	'settings.runner': 'Runner-Geräte',
 	'settings.runner.description': 'Rechner, auf denen Claude Code deine Aufträge ausführt.',
 	'settings.mcp': 'Claude Code verbinden',

@@ -9,7 +9,7 @@ Lino will die Frage „Was läuft gerade?“ live in Todolino beantworten: Claud
 ## Entscheidung
 
 - Das Brain meldet seinen Zustand als **einen Schnappschuss je Konto** (`PUT /v1/seats`, MCP `report_seats`); Upsert, jeder Aufruf überschreibt. Lesen per `GET /v1/seats` und MCP `get_seats`. Vertrag: `contracts/seats.yaml`.
-- Der Schnappschuss gehört dem schreibenden Konto und ist nur dort lesbar. Kein Projektbezug, keine Freigabe an andere; Karten- und Projektnamen darin sind Anzeigetexte des Brain.
+- Der Schnappschuss gehört dem schreibenden Konto und ist nur dort lesbar (ersetzt durch ADR 0049: Team-Mitglieder sehen eine gefilterte Fassung). Kein Projektbezug, keine Freigabe an andere; Karten- und Projektnamen darin sind Anzeigetexte des Brain.
 - Texte laufen durch den Secrets-Filter, sind einzeilig und begrenzt; höchstens 24 Plätze, 1 Schreibvorgang je 5 s. Ungültiges: 400 `invalid_seats`.
 - `stale` setzt der Server (älter als 15 Minuten); die PWA zeigt dann „Letzte Meldung vor …“ statt zu raten.
 - Jede Meldung ändert das Live-Token (Live-Middleware); die PWA aktualisiert wie „Jetzt“ ohne Polling. Ein Platz-Schnappschuss löst bei `wait_for_events` keinen Hinweis aus (weder Karte noch Projekt).

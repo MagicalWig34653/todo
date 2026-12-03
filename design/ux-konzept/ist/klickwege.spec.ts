@@ -39,15 +39,28 @@ test('Klickwege', async ({ browser, playwright }) => {
 		const btn = (name: string | RegExp) => () => page.getByRole('button', { name, exact: typeof name === 'string' }).first();
 		const menu: [string, () => Locator][] = phone ? [['Tableiste „Menü“', () => page.getByRole('navigation', { name: /Haupt/ }).getByRole('button').last()]] : [];
 		const nav = (label: string): [string, () => Locator] => [`Seitenleiste „${label}“`, () => page.locator('#main-nav').getByRole('button', { name: new RegExp(`^${label}`) }).first()];
-		const open: [string, () => Locator] = phone ? ['Plus-Knopf', () => page.getByTestId('fab')] : ['„Aufgabe hinzufügen“', () => page.getByTestId('quick-add-open')];
+		// Since card A42C423B the main button (and "+" on the phone) opens the large card draft; "Anlegen" stores the card.
+		const open: [string, () => Locator] = phone ? ['Plus-Knopf', () => page.getByTestId('fab')] : ['„Aufgabe erstellen“', () => page.getByTestId('create-task-open')];
 		await walk('1 Karte anlegen (im offenen Projekt)', `/project/${ids.projects.todolino}/list`, [
 			open,
-			['Titel tippen, „Aufgabe hinzufügen“', () => { void page.keyboard.type(`Neue Karte ${device}`); return page.getByRole('dialog').getByRole('button', { name: 'Aufgabe hinzufügen' }); }],
-			['„Fertig“ (Dialog bleibt sonst offen)', () => page.getByRole('dialog').getByRole('button', { name: 'Fertig' })]
+			['Titel tippen, „Anlegen“', () => page.getByTestId('card-draft').getByRole('button', { name: 'Anlegen' }), async (l) => { await page.getByTestId('card-draft').getByLabel('Titel', { exact: true }).fill(`Neue Karte ${device}`); await l.click(); }]
 		]);
 		await walk('2 Frage beantworten (Start, Option)', '/for-you', [['Option „Ja“ auf „Für dich“', () => page.getByTestId('for-you').getByRole('button', { name: 'Ja', exact: true }).first()]]);
-		await walk('2b Frage beantworten (über Überblick)', '/for-you', [...menu, nav('Überblick'), ['Reiter „Offene Fragen“', () => page.getByRole('tab', { name: /Offene Fragen/ })], ['Option „Ja“', () => page.getByRole('tabpanel').getByRole('button', { name: 'Ja', exact: true }).first()]]);
-		await walk('3 Review entscheiden (über Überblick)', '/for-you', [...menu, nav('Überblick'), ['Reiter „Reviews“', () => page.getByRole('tab', { name: /Reviews/ })], ['„Freigeben“', () => page.getByTestId('review-accept').first()]]);
+		// The overview has section buttons (no tabs any more).
+		// The overview lists only projects in the view "Projektmanagement" (menu "Anzeige"); ways 2b/3 switch them there first
+		// and back afterwards, so the other ways keep the default view.
+		const before: Record<string, string> = {};
+		const setMode = async (mode?: string) => {
+			for (const id of Object.values(ids.projects)) {
+				const prefs = (await (await page.request.get(`/v1/me/project-prefs/${id}`)).json()) as { revision: number; mode: string };
+				before[id] ??= prefs.mode;
+				await page.request.patch(`/v1/me/project-prefs/${id}`, { headers: { 'Content-Type': 'application/json' }, data: { revision: prefs.revision, mode: mode ?? before[id] } });
+			}
+		};
+		await setMode('management');
+		await walk('2b Frage beantworten (über Überblick)', '/for-you', [...menu, nav('Überblick'), ['Abschnitt „Offene Fragen“', () => page.getByTestId('cc-section-questions')], ['Option „Ja“', () => page.getByTestId('cc-questions').getByRole('button', { name: 'Ja', exact: true }).first()]]);
+		await walk('3 Review entscheiden (über Überblick)', '/for-you', [...menu, nav('Überblick'), ['Abschnitt „Reviews“', () => page.getByTestId('cc-section-reviews')], ['„Freigeben“', () => page.getByTestId('cc-reviews').getByTestId('review-accept').first()]]);
+		await setMode();
 		await walk('4 Projekt wechseln', '/for-you', [...menu, ['Projekt „Wetterstation“ bzw. „Rezeptbuch“', () => page.locator('#main-nav').getByRole('button', { name: /^Rezeptbuch/ }).first()]]);
 		await walk('5 Einstellung: Brain-Vollmacht', '/for-you', [['Konto-Menü', () => page.getByTestId('account-menu').first()], ['„Einstellungen“', () => page.getByTestId('menu-settings')], ['Eintrag „Brain-Vollmacht“', () => page.getByRole('main').getByRole('link', { name: /^Brain-Vollmacht/ }).or(page.getByRole('main').getByRole('button', { name: /^Brain-Vollmacht/ })).first()]]);
 		await walk('5b Einstellung: Projektgruppen eines Projekts', `/project/${ids.projects.todolino}/list`, [['Projektmenü „…“', () => page.getByTestId('project-more').first()], ['„Projektgruppen“', () => page.getByTestId('project-groups-open')]]);

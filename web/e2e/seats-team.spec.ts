@@ -1,5 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
+import { textContrast } from './support/contrast';
 import { recordPageErrors } from './support/pageErrors';
 import { signedInPage } from './support/session';
 
@@ -205,6 +206,11 @@ for (const width of [1280, 390]) {
 			await expect(vaty.getByTestId('seat-tile')).toHaveCount(5);
 			await expect(tile(vaty, 'claude-2').getByTestId('seat-other-project')).toBeVisible();
 			await noOverflow(vaty, `Vaty ${width} px ${mode}`);
+			// The badge "Gesperrt" is readable in both schemes (WCAG 1.4.3).
+			const blocked = tile(vaty, 'claude-4').getByTestId('seat-state');
+			await expect(blocked).toHaveText('Gesperrt');
+			expect(await textContrast(blocked), `badge "Gesperrt" ${mode}`).toBeGreaterThanOrEqual(4.5);
+			await expect(view(vaty)).not.toContainText('Brain');
 			const a = (await tile(vaty, 'claude-1').boundingBox())!;
 			const b = (await tile(vaty, 'claude-2').boundingBox())!;
 			if (width < 600) expect(Math.abs(a.x - b.x), 'one column').toBeLessThan(2);
@@ -232,13 +238,64 @@ test('a new report from Lino shows up on Vaty\'s open page without reload', asyn
 	expect(await vaty.evaluate(() => (window as unknown as { __noReload?: boolean }).__noReload), 'page was not reloaded').toBe(true);
 });
 
+/** Vaty's other states, from his account: the server data is real, only delay, failure and age are simulated in the browser. */
+test('Vaty: loading, load error with retry, stale note in plain words', async () => {
+	test.setTimeout(90_000);
+	await vaty.setViewportSize({ width: 1280, height: 1000 });
+	await scheme(vaty, 'light');
+
+	let release = () => {};
+	const held = new Promise<void>((r) => (release = r));
+	await vaty.route('**/v1/seats', async (route) => {
+		await held;
+		await route.continue();
+	});
+	await vaty.goto('/seats');
+	await expect(vaty.getByTestId('seats-loading')).toHaveText('Plätze werden geladen …');
+	await shot(vaty, 'vaty-laden-1280-hell');
+	release();
+	await expect(vaty.getByTestId('seat-tile')).toHaveCount(5);
+	await vaty.unroute('**/v1/seats');
+
+	await vaty.route('**/v1/seats', (route) => route.abort());
+	await vaty.goto('/seats');
+	await expect(vaty.getByTestId('seats-error')).toContainText('Die Plätze konnten nicht geladen werden.');
+	await shot(vaty, 'vaty-fehler-1280-hell');
+	await vaty.unroute('**/v1/seats');
+	await vaty.getByTestId('seats-error').getByRole('button', { name: 'Erneut versuchen' }).click();
+	await expect(vaty.getByTestId('seat-tile')).toHaveCount(5);
+
+	// Stale: the server marks a report older than 15 minutes; here the answer is aged in the browser.
+	await vaty.route('**/v1/seats', async (route) => {
+		const res = await route.fetch();
+		const body = (await res.json()) as { shared: { updatedAt: string; stale: boolean }[] };
+		for (const b of body.shared) Object.assign(b, { updatedAt: at(-47 * MIN), stale: true });
+		await route.fulfill({ response: res, json: body });
+	});
+	for (const [width, mode] of [[1280, 'light'], [390, 'dark']] as const) {
+		await vaty.setViewportSize({ width, height: width === 1280 ? 1000 : 1900 });
+		await scheme(vaty, mode);
+		const note = vaty.getByTestId('seats-stale');
+		await expect(note).toContainText(/Letzte Meldung vor 4[678] Min./);
+		await expect(note).toContainText('Die Angaben können veraltet sein: Die Plätze von Lino wurden länger nicht aktualisiert.');
+		await expect(view(vaty)).not.toContainText('Brain');
+		expect(await textContrast(note.locator('p')), `stale note ${mode}`).toBeGreaterThanOrEqual(4.5);
+		await noOverflow(vaty, `Vaty stale ${width} px ${mode}`);
+		await shot(vaty, `vaty-veraltet-${width}-${mode === 'light' ? 'hell' : 'dunkel'}`);
+	}
+	await vaty.unroute('**/v1/seats');
+	await vaty.setViewportSize({ width: 1280, height: 1000 });
+	await scheme(vaty, 'light');
+});
+
 test('Lino sees everything as before plus who sees the seats', async () => {
 	await lino.setViewportSize({ width: 1280, height: 1000 });
 	await lino.goto('/seats');
 	await expect(view(lino).getByTestId('explainer')).toContainText('Was gerade läuft');
 	await expect(lino.getByTestId('seats-visible-to-text')).toHaveText('Sichtbar für: Team LAB (1 Mitglied) · Details nur bei Projekten, die sie lesen dürfen.');
 	await expect(lino.getByTestId('seats-ampel')).toContainText('Gelb');
-	await expect(lino.getByTestId('seats-summary')).toHaveText('3 von 6 Plätzen frei · 2 belegt · 1 gesperrt');
+	// Concept 3.6: the same line as Vaty's; the instant seat (members do not see it) is not counted.
+	await expect(lino.getByTestId('seats-summary')).toHaveText('2 von 5 Plätzen frei · 2 belegt · 1 gesperrt');
 	await expect(lino.getByTestId('seats-owner-only')).toHaveCount(0);
 	await expect(lino.getByTestId('seats-shared')).toHaveCount(0);
 	await expect(tile(lino, 'claude-2').getByTestId('seat-project')).toContainText(formular.name);
@@ -281,8 +338,9 @@ test('Lino switches team LAB off and Vaty sees the empty page', async () => {
 	await expect(vaty.getByTestId('seats-empty')).toBeVisible({ timeout: 20_000 });
 	await expect(vaty.getByTestId('seats-empty')).toContainText('Noch keine Plätze');
 	await expect(vaty.getByTestId('seats-empty')).toContainText(
-		'Hier erscheinen Plätze, sobald du welche meldest oder jemand aus deinen Teams seine Plätze mit dir teilt.'
+		'Hier erscheinen Plätze, sobald jemand aus deinen Teams seine Plätze mit dir teilt.'
 	);
+	await expect(view(vaty)).not.toContainText('Brain');
 	await expect(vaty.getByTestId('seat-tile')).toHaveCount(0);
 	await vaty.reload();
 	await expect(vaty.getByTestId('seats-empty')).toBeVisible();
@@ -301,3 +359,32 @@ test('switched on again, Vaty sees the seats again', async () => {
 	await vaty.goto('/seats');
 	await expect(vaty.getByTestId('seat-tile')).toHaveCount(5);
 });
+
+for (const width of [1280, 390]) {
+	for (const mode of ['light', 'dark'] as const) {
+		test(`Lino, ${width} px, ${mode}: "Sichtbar für" and the window "Ändern" fit the screen`, async () => {
+			const name = `${width}-${mode === 'light' ? 'hell' : 'dunkel'}`;
+			await lino.setViewportSize({ width, height: width === 1280 ? 1000 : 1900 });
+			await lino.goto('/seats');
+			await scheme(lino, mode);
+			await expect(lino.getByTestId('seats-visible-to-text')).toHaveText('Sichtbar für: Team LAB (1 Mitglied) · Details nur bei Projekten, die sie lesen dürfen.');
+			await expect(lino.getByTestId('seats-summary')).toHaveText('2 von 5 Plätzen frei · 2 belegt · 1 gesperrt');
+			const blocked = tile(lino, 'claude-4').getByTestId('seat-state');
+			expect(await textContrast(blocked), `badge "Gesperrt" ${mode}`).toBeGreaterThanOrEqual(4.5);
+			await noOverflow(lino, `Lino ${name}`);
+			await shot(lino, `lino-${name}`);
+
+			const change = lino.getByRole('button', { name: /^Ändern/ });
+			await change.click();
+			const panel = lino.getByRole('dialog', { name: 'Ändern, wer deine Plätze sieht' });
+			await expect(panel.getByRole('switch', { name: 'Team LAB (1 Mitglied)' })).toBeChecked();
+			const box = (await panel.boundingBox())!;
+			expect(box.x, 'window starts inside the screen').toBeGreaterThanOrEqual(0);
+			expect(box.x + box.width, 'window ends inside the screen').toBeLessThanOrEqual(width);
+			await noOverflow(lino, `Lino ${name}, window open`);
+			await shot(lino, `lino-aendern-${name}`);
+			await lino.keyboard.press('Escape');
+			await expect(panel).toHaveCount(0);
+		});
+	}
+}

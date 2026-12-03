@@ -53,6 +53,42 @@ struct BrainAuditDTO: Content {
     let quote: String
     let note: String?
     let createdAt: Date?
+    /// Card 5DE65616: name of the connection a `connection.*` row changed.
+    var subjectName: String?
+    /// Name of the project; sent as JSON null when the row names no project (revoked or created without one).
+    var projectName: String?
+    var noProject = false
+    /// `connection.renewed` / `connection.created`: scopes the change added.
+    var addedScopes: [String]?
+    var undoneAt: Date?
+    var undoable = false
+
+    private enum Keys: String, CodingKey {
+        case id, kind, taskID, projectID, subjectID, grantID, quote, note, createdAt, subjectName, projectName, addedScopes, undoneAt, undoable
+    }
+    func encode(to encoder: any Encoder) throws {
+        var c = encoder.container(keyedBy: Keys.self)
+        try c.encode(id, forKey: .id); try c.encode(kind, forKey: .kind); try c.encodeIfPresent(taskID, forKey: .taskID)
+        try c.encode(projectID, forKey: .projectID); try c.encode(subjectID, forKey: .subjectID); try c.encode(grantID, forKey: .grantID)
+        try c.encode(quote, forKey: .quote); try c.encodeIfPresent(note, forKey: .note); try c.encodeIfPresent(createdAt, forKey: .createdAt)
+        try c.encodeIfPresent(subjectName, forKey: .subjectName)
+        if noProject { try c.encodeNil(forKey: .projectName) } else { try c.encodeIfPresent(projectName, forKey: .projectName) }
+        try c.encodeIfPresent(addedScopes, forKey: .addedScopes)
+        if let undoneAt { try c.encode(undoneAt, forKey: .undoneAt) } else { try c.encodeNil(forKey: .undoneAt) }
+        try c.encode(undoable, forKey: .undoable)
+    }
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        id = try c.decode(UUID.self, forKey: .id); kind = try c.decode(String.self, forKey: .kind)
+        taskID = try c.decodeIfPresent(UUID.self, forKey: .taskID); projectID = try c.decode(UUID.self, forKey: .projectID)
+        subjectID = try c.decode(UUID.self, forKey: .subjectID); grantID = try c.decode(UUID.self, forKey: .grantID)
+        quote = try c.decode(String.self, forKey: .quote); note = try c.decodeIfPresent(String.self, forKey: .note)
+        createdAt = try c.decodeIfPresent(Date.self, forKey: .createdAt)
+        subjectName = try c.decodeIfPresent(String.self, forKey: .subjectName); projectName = try c.decodeIfPresent(String.self, forKey: .projectName)
+        addedScopes = try c.decodeIfPresent([String].self, forKey: .addedScopes); undoneAt = try c.decodeIfPresent(Date.self, forKey: .undoneAt)
+        undoable = try c.decodeIfPresent(Bool.self, forKey: .undoable) ?? false
+    }
+
     init(_ a: BrainDecisionAudit) throws {
         id = try a.requireID(); kind = a.kind; taskID = a.taskID; projectID = a.projectID; subjectID = a.subjectID
         grantID = a.grantID; quote = a.quote; note = a.note; createdAt = a.createdAt
@@ -62,6 +98,9 @@ struct BrainAuditDTO: Content {
         id = try a.requireID(); kind = a.kind; taskID = nil; projectID = a.projectID
         subjectID = a.kind == "pipeline.settings" ? a.projectID : a.targetGrantID
         grantID = a.grantID; quote = a.quote; note = nil; createdAt = a.createdAt
+        undoneAt = a.undoneAt
+        if a.kind.hasPrefix("connection.") { noProject = a.projectID == a.targetGrantID }
+        if let d = a.detail { addedScopes = d.split(separator: " ").map(String.init) }
     }
 }
 
@@ -167,8 +206,25 @@ enum BrainMandateService {
             .sort(\.$createdAt, .descending).sort(\.$id, .descending).limit(BrainMandateLimits.auditLimit).all()
         let changes = try await BrainConnectionAudit.query(on: db).filter(\.$userID == userID)
             .sort(\.$createdAt, .descending).sort(\.$id, .descending).limit(BrainMandateLimits.auditLimit).all()
+        // Card 5DE65616: names of connections and projects instead of raw ids, and whether the person can undo a change.
+        var changeDTOs: [BrainAuditDTO] = []
+        let grants = try await OAuthGrant.query(on: db).filter(\.$userID == userID).all()
+        let byID = Dictionary(uniqueKeysWithValues: grants.compactMap { g in g.id.map { ($0, g) } })
+        let clients = try await ConnectionService.clientNames(grants, on: db)
+        let projectIDs = Set(changes.map(\.projectID) + decisions.map(\.projectID))
+        let names = Dictionary(uniqueKeysWithValues: try await Project.query(on: db).filter(\.$id ~~ projectIDs).all().compactMap { p in p.id.map { ($0, p.name) } })
+        for a in changes {
+            var dto = try BrainAuditDTO(a)
+            let target = byID[a.targetGrantID]
+            if a.kind.hasPrefix("connection.") { dto.subjectName = target.map { ConnectionNames.display($0, clientName: clients[$0.clientID]) } }
+            if !dto.noProject { dto.projectName = names[a.projectID] }
+            dto.undoable = BrainConnectionUndo.undoable(a, target: target)
+            changeDTOs.append(dto)
+        }
+        var decisionDTOs: [BrainAuditDTO] = []
+        for a in decisions { var dto = try BrainAuditDTO(a); dto.projectName = names[a.projectID]; decisionDTOs.append(dto) }
         // Both tables are cut at the limit first, so the merged newest entries are complete.
-        let items = try (decisions.map(BrainAuditDTO.init) + changes.map(BrainAuditDTO.init))
+        let items = (decisionDTOs + changeDTOs)
             .sorted { ($0.createdAt ?? .distantPast, $0.id.uuidString) > ($1.createdAt ?? .distantPast, $1.id.uuidString) }
         return BrainAuditResponse(items: Array(items.prefix(BrainMandateLimits.auditLimit)))
     }
@@ -182,6 +238,15 @@ struct BrainMandateController: RouteCollection {
         m.delete(use: removeAll)
         m.delete(":grantID", use: remove)
         m.get("audit", use: audit)
+        m.post("audit", ":auditID", "undo", use: undo)
+    }
+    /// Card 5DE65616: the person undoes one change of the brain (restore a revoked connection, put a project back, take back
+    /// what a renewal added, end a created connection).
+    @Sendable func undo(_ req: Request) async throws -> JSONValue {
+        let user = try await req.requireUser()
+        guard let id = req.parameters.get("auditID", as: UUID.self) else { throw Abort(.notFound) }
+        let n = try await BrainConnectionUndo.undo(auditID: id, user: user, db: req.db)
+        return .object(["undone": .number(Double(n))])
     }
     @Sendable func get(_ req: Request) async throws -> BrainMandateResponse {
         BrainMandateResponse(mandates: try await BrainMandateService.list(userID: req.requireUser().requireID(), db: req.db))

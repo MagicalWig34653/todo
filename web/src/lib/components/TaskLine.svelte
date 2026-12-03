@@ -7,7 +7,6 @@
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import type { CardRef } from '#lib/cardRef.js';
-	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import AssigneeChip from './AssigneeChip.svelte';
@@ -113,7 +112,10 @@
 				onclick={(e) => { if (pressed) { pressed = false; e.preventDefault(); return; } openCard(); }}
 			>{task.title}</button>
 			{#if task.status === 'in_progress' || task.status === 'in_review'}
-				<Badge variant={task.status === 'in_review' ? 'warning' : 'accent'} data-testid="task-status">{t(`status.${task.status}` as MessageKey)}</Badge>
+				<!-- Plain text with a dot, not a chip: it tells what is going on and is no control (the status sits in "⋯"). -->
+				<span class={['inline-flex items-center gap-1.5 text-xs font-medium', task.status === 'in_review' ? 'text-warning' : 'text-ui-accent']} data-testid="task-status">
+					<span class="size-1.5 rounded-full bg-current" aria-hidden="true"></span>{t(`status.${task.status}` as MessageKey)}
+				</span>
 			{/if}
 			<AssigneeChip {task} />
 			<ViaMark via={task.createdVia} name={task.createdViaName} />

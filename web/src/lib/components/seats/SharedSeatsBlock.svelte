@@ -1,7 +1,6 @@
 <script lang="ts">
 	import type { SharedSeats } from '#lib/api.js';
-	import { t } from '#lib/i18n/index.js';
-	import { groupSeats, isStale, lastReportText, ownerOnlyText, seatCounts, sharedIntroText, sharedTitle, summaryText } from '#lib/seats.js';
+	import { groupSeats, isStale, lastReportText, ownerOnlyText, seatCounts, sharedIntroText, sharedNoSeatsText, sharedStaleText, sharedTitle, summaryText } from '#lib/seats.js';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import SeatGroups from './SeatGroups.svelte';
 
@@ -34,17 +33,17 @@
 		</div>
 	{/if}
 	{#if stale}
-		<div class="bg-warning-soft text-warning border-warning/40 flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-sm" role="status" data-testid="seats-stale">
+		<div class="bg-warning-soft text-warning-ink border-warning/40 flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-sm" role="status" data-testid="seats-stale">
 			<TriangleAlert class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-			<p><span class="font-semibold">{lastReportText(block.updatedAt, ref)}</span> {t('seats.staleNote')}</p>
+			<p><span class="font-semibold">{lastReportText(block.updatedAt, ref)}</span> {sharedStaleText(block.ownerName)}</p>
 		</div>
 	{/if}
 	<p class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5" data-testid="seats-shared-counts">
-		<span class="text-base font-semibold" data-testid="seats-summary">{summary}</span>
+		<span class="text-sm font-medium" data-testid="seats-summary">{summary}</span>
 		<span class="text-muted-foreground text-xs" data-testid="seats-owner-only">{ownerOnlyText(block.ownerName)}</span>
 	</p>
 	{#if groups.length === 0}
-		<p class="text-muted-foreground text-sm" data-testid="seats-none">{t('seats.noSeats')}</p>
+		<p class="text-muted-foreground text-sm" data-testid="seats-none">{sharedNoSeatsText(block.ownerName)}</p>
 	{:else}
 		<SeatGroups {groups} {ref} level={primary ? 3 : 4} idPrefix="seats-shared-{block.ownerID}" owner={block.ownerName} />
 	{/if}

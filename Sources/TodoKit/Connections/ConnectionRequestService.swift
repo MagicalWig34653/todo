@@ -41,8 +41,10 @@ enum ConnectionRequestService {
         return (name, scopes)
     }
 
-    /// Connections that may be renewed: the person's own, same resource, alive or ended by replay detection.
+    /// Connections found by name for a renewal: the person's own, same resource, alive or ended by replay detection.
     private static func renewable(_ g: OAuthGrant) -> Bool { !g.revoked || g.revokedReason == OAuthRevocation.replay.rawValue }
+    /// Named by id, a connection the brain revoked may be renewed too (it is the brain's own decision, not the person's).
+    private static func renewableByID(_ g: OAuthGrant) -> Bool { renewable(g) || g.revokedReason == OAuthRevocation.brain.rawValue }
 
     /// The person's connection with this name (case-insensitive), other than the caller. Several: `connection_ambiguous`.
     private static func match(name: String, userID: UUID, caller: UUID, resource: String, on db: any Database) async throws -> OAuthGrant? {
@@ -63,7 +65,7 @@ enum ConnectionRequestService {
             alsoLocking: targetID.map { [$0] } ?? [], afterLock: { locked in
                 guard let targetID else { return }
                 guard let t = locked[targetID], t.userID == userID else { throw Abort(.notFound) }
-                guard renewable(t) else { throw Abort(.conflict, reason: "grant_revoked") }
+                guard renewableByID(t) else { throw Abort(.conflict, reason: "grant_revoked") }
             }, on: tx)
         let target = targetID.flatMap { locked[$0] }
         if target == nil {
@@ -185,14 +187,20 @@ enum ConnectionRequestService {
         for id in p.adds { _ = try await access.project(id) }
         let grant: OAuthGrant
         let code: String
+        var addedScopes: [String] = [], addedProjects: [UUID] = p.adds
         if let target = p.target {
             grant = target
+            let wasRevoked = grant.revoked
             if grant.revoked { grant.revoked = false; grant.revokedReason = nil; grant.revokedAt = nil }
+            addedScopes = p.scopes.filter { !grant.scopes.contains($0) }
             grant.scopes = Array(Set(grant.scopes).union(p.scopes)).sorted()
             try await grant.save(on: tx)
-            for id in p.adds { _ = try await grant.include(id, on: tx) }
-            // The old sign-in of the service ends; stale copies are unknown (invalid_grant), never a replay revocation.
-            try await OAuthSecret.query(on: tx).filter(\.$grantID == grant.requireID()).filter(\.$kind ~~ ["access", "refresh", "code", "device"]).delete()
+            addedProjects = []
+            for id in p.adds where try await grant.include(id, on: tx) { addedProjects.append(id) }
+            // A live connection keeps its old sign-in until the service collects the new one (`poll`), so a service that
+            // never collects is not cut off. A revoked one starts clean: stale copies are unknown, never a replay revocation.
+            let kinds = wasRevoked ? ["access", "refresh", "code", "device"] : ["code", "device"]
+            try await OAuthSecret.query(on: tx).filter(\.$grantID == grant.requireID()).filter(\.$kind ~~ kinds).delete()
             code = "connection_renewed"
         } else {
             guard let clientID = args["clientID"].flatMap(UUID.init(uuidString:)), try await OAuthClient.find(clientID, on: tx) != nil,
@@ -202,6 +210,7 @@ enum ConnectionRequestService {
             }
             grant = OAuthGrant(userID: userID, clientID: clientID, resource: caller.resource, scopes: p.scopes, projects: p.adds, name: p.name)
             try await grant.save(on: tx)
+            addedScopes = p.scopes
             code = "connection_created"
         }
         let grantID = try grant.requireID()
@@ -211,12 +220,14 @@ enum ConnectionRequestService {
         }
         secret.kind = "device"; secret.grantID = grantID; secret.expiresAt = now.addingTimeInterval(collectWindow)
         try await secret.save(on: tx)
-        // One audit row per added project; without one, a single row naming the connection where a project would stand.
-        for projectID in p.adds.isEmpty ? [grantID] : p.adds {
+        // One audit row per newly added project; without one, a single row naming the connection where a project would stand.
+        // `detail` keeps the added scopes so the person can undo the change.
+        for projectID in addedProjects.isEmpty ? [grantID] : addedProjects {
             let row = BrainConnectionAudit()
             row.mandateID = p.authority.mandateID; row.userID = userID; row.grantID = p.authority.grantID; row.targetGrantID = grantID
             row.kind = code == "connection_renewed" ? "connection.renewed" : "connection.created"
             row.projectID = projectID; row.quote = p.authority.quote; row.createdAt = now
+            row.detail = addedScopes.isEmpty ? nil : addedScopes.joined(separator: " ")
             try await row.save(on: tx)
         }
         return code
@@ -228,7 +239,8 @@ enum ConnectionRequestService {
         requiredScope: "projects:write")
 
     /// MCP `revoke_connection`: ends another connection of the person (for example a duplicate) with the mandate and a quote.
-    /// Revoking only takes rights away, so it needs no confirmation; it counts as the person's revocation (never taken over).
+    /// Revoking only takes rights away, so it needs no confirmation. Reason `brain`: never taken over by a sign-in, shown as
+    /// "Vom Brain widerrufen" with the quote, and the person can restore it. An already revoked connection keeps its reason.
     static func revoke(user: User, caller: OAuthGrant, target targetID: UUID, quote: String?, db: any Database) async throws -> JSONValue {
         let userID = try user.requireID(), callerID = try caller.requireID()
         guard targetID != callerID else { throw Abort(.forbidden, reason: "cannot_change_own_connection") }
@@ -239,7 +251,7 @@ enum ConnectionRequestService {
                 }, on: tx)
             guard let target = locked[targetID] else { throw Abort(.notFound) }
             let wasLive = !target.revoked
-            target.revoke(.person); try await target.save(on: tx)
+            if wasLive { target.revoke(.brain); try await target.save(on: tx) }
             let row = BrainConnectionAudit()
             row.mandateID = authority.mandateID; row.userID = userID; row.grantID = callerID; row.targetGrantID = targetID
             row.kind = "connection.revoked"; row.projectID = targetID; row.quote = authority.quote; row.createdAt = Date()
@@ -273,6 +285,8 @@ enum ConnectionRequestService {
                   let g = try await OAuthGrant.find(gid, on: tx), !g.revoked, g.clientID == clientID else { return .invalid }
             guard s.expiresAt > Date() else { return .expired }
             s.consumed = true; s.consumedAt = Date(); try await s.save(on: tx)
+            // The service collected its new sign-in: now the old one ends (unknown, never a replay revocation).
+            try await OAuthSecret.query(on: tx).filter(\.$grantID == gid).filter(\.$kind ~~ ["access", "refresh"]).delete()
             let access = AuthSupport.randomToken(), refresh = AuthSupport.randomToken()
             try await OAuthSecret(raw: access, kind: "access", grantID: gid, lifetime: 900).save(on: tx)
             try await OAuthSecret(raw: refresh, kind: "refresh", grantID: gid, lifetime: OAuthRotation.refreshLifetime).save(on: tx)

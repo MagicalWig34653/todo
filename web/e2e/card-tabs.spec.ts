@@ -82,7 +82,7 @@ test('tabs are visible, follow the ARIA tabs pattern and the overview keeps the 
 	await expect(dialog().getByTestId('card-title')).toHaveValue('Aufgabe mit Verlauf');
 	await expect(panel().getByTestId('card-description')).toContainText(DESC_END);
 	await expect(panel().getByTestId('card-attachments')).toBeVisible();
-	await expect(panel().getByTestId('detail-notes')).toContainText('Zweiter Schritt läuft');
+	await expect(panel().getByTestId('card-latest-note')).toContainText('Zweiter Schritt läuft');
 	// The sidebar stays in every tab.
 	await tab('Verlauf').click();
 	await expect(dialog().getByTestId('card-side')).toBeVisible();
@@ -239,7 +239,9 @@ for (const [label, size] of [['desktop', { width: 1280, height: 800 }], ['mobile
 				// Same dialog frame and tab bar position (the bar does not move when the content changes).
 				expect(Math.abs(box.height - box0.height), `${name}: dialog height`).toBeLessThanOrEqual(1);
 				expect(Math.abs(box.width - box0.width), `${name}: dialog width`).toBeLessThanOrEqual(1);
-				expect(Math.abs(list.y - list0.y), `${name}: tab bar y`).toBeLessThanOrEqual(1);
+				// Desktop: the bar stays put. Phone: the properties come first (acceptance B2), so switching scrolls the bar up into view.
+				if (label === 'mobile') await expect(tablist()).toBeInViewport();
+				else expect(Math.abs(list.y - list0.y), `${name}: tab bar y`).toBeLessThanOrEqual(1);
 				expect(Math.abs(list.height - list0.height), `${name}: tab bar height`).toBeLessThanOrEqual(1);
 				const pb = (await panel().boundingBox())!;
 				expect(pb.y).toBeGreaterThanOrEqual(list.y + list.height - 1);

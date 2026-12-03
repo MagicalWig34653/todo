@@ -1,6 +1,7 @@
-import type { OAuthGrant, Project, ProjectConnection, Role } from './api.js';
+import type { BrainChange, OAuthGrant, Project, ProjectConnection, Role } from './api.js';
 import type { ActionRequest, ForYouConfirmation } from './forYou.js';
 import { de } from './i18n/de.js';
+import { formatWhen } from './planning.js';
 
 /** Localized label of an OAuth scope; unknown scopes are shown verbatim. */
 export function scopeLabel(scope: string): string {
@@ -15,9 +16,12 @@ export function scopeLabels(scopes: string[]): string[] {
 	return [...scopes].sort((a, b) => rank(a) - rank(b)).map(scopeLabel);
 }
 
-/** Card 5DE65616: revoked connections leave the main list (a replay one stays, it still offers a step). */
+/**
+ * Card 5DE65616: revoked connections leave the main list. A replay one stays (it still offers a step), and so does one the
+ * brain revoked: the person must see who ended it, when and why, and may restore it.
+ */
 export function splitRevoked(grants: OAuthGrant[]): { active: OAuthGrant[]; revoked: OAuthGrant[] } {
-	const gone = (g: OAuthGrant) => g.revoked && g.revoked_reason !== 'replay';
+	const gone = (g: OAuthGrant) => g.revoked && g.revoked_reason !== 'replay' && g.revoked_reason !== 'brain';
 	return { active: grants.filter((g) => !gone(g)), revoked: grants.filter(gone) };
 }
 
@@ -138,4 +142,94 @@ export function asConfirmation(r: ActionRequest): ForYouConfirmation {
 		id: r.id, tool: r.tool, summary: r.summary, impact: r.impact, agentLabel: r.agentLabel, createdAt: r.createdAt, expiresAt: r.expiresAt,
 		confirmPath: `/v1/action-requests/${r.id}/confirm`, rejectPath: `/v1/action-requests/${r.id}/reject`
 	};
+}
+
+const nameKey = (g: OAuthGrant) => connectionName(g).trim().replace(/\s+/g, ' ').toLowerCase();
+
+/**
+ * Card 5DE65616: of each group of live duplicates, all but one are probably surplus. Kept is the most recently used one;
+ * on a tie (also "never used") the one with the larger id, so the same entry is marked on every load.
+ */
+export function surplusConnectionIDs(grants: OAuthGrant[]): Set<string> {
+	const groups = new Map<string, OAuthGrant[]>();
+	for (const g of grants) {
+		if (g.revoked) continue;
+		groups.set(nameKey(g), [...(groups.get(nameKey(g)) ?? []), g]);
+	}
+	const used = (g: OAuthGrant) => (g.last_used_at ? Date.parse(g.last_used_at) || 0 : 0);
+	const surplus = new Set<string>();
+	for (const group of groups.values()) {
+		if (group.length < 2) continue;
+		const [, ...rest] = [...group].sort((a, b) => used(b) - used(a) || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
+		for (const g of rest) surplus.add(g.id);
+	}
+	return surplus;
+}
+
+export interface SignInNotice {
+	key: 'account.oauth.signIn.waiting' | 'account.oauth.signIn.missed';
+	tone: 'info' | 'warning';
+	until: string;
+}
+
+/** Card 5DE65616: the line about a confirmed new sign-in the service has not collected (yet); null when nothing is open. */
+export function signInNotice(g: OAuthGrant): SignInNotice | null {
+	if (g.revoked || !g.sign_in) return null;
+	return g.sign_in.state === 'missed'
+		? { key: 'account.oauth.signIn.missed', tone: 'warning', until: g.sign_in.until }
+		: { key: 'account.oauth.signIn.waiting', tone: 'info', until: g.sign_in.until };
+}
+
+/** A deadline: only the time on the same day ("22:40"), else date and time; empty for an unreadable value. */
+export function untilLabel(iso: string, now = new Date()): string {
+	const d = new Date(iso);
+	if (Number.isNaN(d.getTime())) return '';
+	const sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+	return sameDay ? new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit' }).format(d) : formatWhen(iso);
+}
+
+const lower = (id: string) => id.toLowerCase();
+
+export interface BrainChangeView {
+	/** Names of the projects that came with the change. */
+	added: string[];
+	removed: string[];
+	/** New rights in German, in the fixed order. */
+	scopes: string[];
+	/** Projects of the change the person cannot see any more. */
+	hidden: number;
+}
+
+/** Card 5DE65616: what the brain changed on a connection, in names instead of ids. */
+export function brainChangeView(change: BrainChange, projects: Project[]): BrainChangeView {
+	const byID = new Map(projects.map((p) => [lower(p.id), p.name]));
+	let hidden = 0;
+	const names = (ids: string[]) =>
+		ids.flatMap((id) => {
+			const name = byID.get(lower(id));
+			if (name === undefined) hidden++;
+			return name === undefined ? [] : [name];
+		});
+	const added = names(change.added_project_ids);
+	const removed = names(change.removed_project_ids);
+	return { added, removed, scopes: scopeLabels(change.added_scopes), hidden };
+}
+
+/** The project line of a connection; projects that came with the brain's latest change are marked new (not only by colour). */
+export function grantProjectEntries(g: OAuthGrant, projects: Project[]): { entries: { id: string; name: string; isNew: boolean }[]; unknown: number } {
+	const byID = new Map(projects.map((p) => [lower(p.id), p.name]));
+	const fresh = new Set((g.brain_change?.added_project_ids ?? []).map(lower));
+	const entries: { id: string; name: string; isNew: boolean }[] = [];
+	let unknown = 0;
+	for (const id of g.project_ids) {
+		const name = byID.get(lower(id));
+		if (name === undefined) unknown++;
+		else entries.push({ id, name, isNew: fresh.has(lower(id)) });
+	}
+	return { entries, unknown };
+}
+
+/** Card 5DE65616: the request section reads "decided" once none of its requests waits any more. */
+export function requestSection(requests: ActionRequest[], decided: Record<string, ActionRequest>): 'waiting' | 'decided' {
+	return requests.some((r) => !decided[r.id]) ? 'waiting' : 'decided';
 }

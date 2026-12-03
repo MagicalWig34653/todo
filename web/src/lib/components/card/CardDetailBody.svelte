@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount, tick, untrack } from 'svelte';
 	import { can, isOwner, roleOf } from '#lib/access.js';
-	import { api, ApiError, type Attachment, type Question, type TaskContext } from '#lib/api.js';
+	import { api, ApiError, type Attachment, type Question, type TaskContext, type TaskStatus } from '#lib/api.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { galleryOf, projectChain, type CardRef } from '#lib/cardRef.js';
 	import { buildReport, visibleTabs, type CardTab } from '#lib/cardTabs.js';
@@ -22,11 +22,10 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Select } from '#lib/components/ui/select/index.js';
 	import Check from '@lucide/svelte/icons/check';
-	import FolderInput from '@lucide/svelte/icons/folder-input';
 	import Link2 from '@lucide/svelte/icons/link-2';
 	import SquareArrowOutUpRight from '@lucide/svelte/icons/square-arrow-out-up-right';
-	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import MenuItem from '../app/MenuItem.svelte';
+	import TaskMenuItems from '../TaskMenuItems.svelte';
 	import ConfirmationCard from '../overview/ConfirmationCard.svelte';
 	import QuestionAnswer from '../overview/QuestionAnswer.svelte';
 	import ReviewDecision from '../overview/ReviewDecision.svelte';
@@ -159,7 +158,8 @@
 	const management = $derived(projectID ? workspace.modeOf(projectID) === 'management' : false);
 	const isTask = $derived(card.type === 'task');
 	const openQuestions = $derived(ctx?.questions.filter((q) => q.state === 'open') ?? []);
-	const answeredQuestions = $derived(ctx?.questions.filter((q) => q.state === 'answered') ?? []);
+	/** The API lists notes newest first. */
+	const latestNote = $derived(ctx?.progressNotes[0] ?? null);
 	const review = $derived(ctx?.review ?? null);
 	const chosen = $derived(chosenVariant(review));
 	const images = $derived(ctx ? galleryOf(ctx.builds, data?.attachments ?? [], api.attachmentPreviewURL) : []);
@@ -329,6 +329,15 @@
 			moveBusy = false;
 		}
 	}
+	async function setStatus(status: TaskStatus) {
+		if (!task || task.status === status) return;
+		const current = task;
+		await attempt(async () => {
+			await api.updateTask(current, { status });
+			await changed();
+			void workspace.reloadTasks();
+		}, changed);
+	}
 	async function copyLink(close: () => void) {
 		try {
 			await navigator.clipboard.writeText(location.href);
@@ -363,18 +372,26 @@
 		{onopenproject}
 	>
 		{#snippet menu(close)}
-			<MenuItem testid="card-copy-link" onclick={() => copyLink(close)}><Link2 class="size-4" aria-hidden="true" />{copied ? t('card.linkCopied') : t('card.copyLink')}</MenuItem>
-			{#if task && !isTask}
-				<MenuItem testid="card-menu-open-task" onclick={() => { close(); onopentask(task.projectID, task.id); }}><SquareArrowOutUpRight class="size-4" aria-hidden="true" />{t('card.openTask')}</MenuItem>
-			{/if}
-			{#if projectID}
-				<MenuItem onclick={() => { close(); onopenproject(projectID); }}>{t('card.openProject')}</MenuItem>
-			{/if}
-			{#if task && isTask && targets.length > 0}
-				<MenuItem testid="card-menu-move" onclick={() => { close(); void startMove(); }}><FolderInput class="size-4" aria-hidden="true" />{t('card.move.menu')}</MenuItem>
-			{/if}
-			{#if task && isTask && canEdit}
-				<MenuItem testid="card-menu-delete" danger onclick={() => { close(); moving = false; confirmDelete = true; }}><Trash2 class="size-4" aria-hidden="true" />{t('card.deleteTask')}</MenuItem>
+			{#if task && isTask}
+				<!-- The same card menu as list rows and the board (konzept.md §4), here with the status of the card. -->
+				<TaskMenuItems
+					{task}
+					{close}
+					{canEdit}
+					needEdit={canEdit ? undefined : t('access.need', { role: t('sharing.role.edit') })}
+					onopenproject={projectID ? () => onopenproject(projectID) : undefined}
+					onstatus={setStatus}
+					onmove={() => void startMove()}
+					ondelete={() => { moving = false; confirmDelete = true; }}
+				/>
+			{:else}
+				<MenuItem testid="card-copy-link" onclick={() => copyLink(close)}><Link2 class="size-4" aria-hidden="true" />{copied ? t('card.linkCopied') : t('card.copyLink')}</MenuItem>
+				{#if task}
+					<MenuItem testid="card-menu-open-task" onclick={() => { close(); onopentask(task.projectID, task.id); }}><SquareArrowOutUpRight class="size-4" aria-hidden="true" />{t('card.openTask')}</MenuItem>
+				{/if}
+				{#if projectID}
+					<MenuItem onclick={() => { close(); onopenproject(projectID); }}>{t('card.openProject')}</MenuItem>
+				{/if}
 			{/if}
 		{/snippet}
 	</CardHeader>
@@ -393,9 +410,11 @@
 			<div class="bg-muted h-4 w-1/2 rounded-lg"></div>
 		</div>
 	{:else}
-		<div class="min-h-0 flex-1 overflow-y-auto overscroll-contain md:grid md:grid-cols-[minmax(0,1fr)_minmax(260px,300px)] md:overflow-hidden lg:grid-cols-[minmax(0,1fr)_320px]" data-testid="card-scroll">
+		<!-- Phone: the main column dissolves (display: contents) so the properties come right after the title, before the tabs
+		     with description, notes and conversation (planning in reach, B2 of the acceptance). -->
+		<div class="min-h-0 flex-1 overflow-y-auto overscroll-contain max-md:flex max-md:flex-col max-md:gap-5 max-md:px-4 max-md:pt-5 md:grid md:grid-cols-[minmax(0,1fr)_minmax(260px,300px)] md:overflow-hidden lg:grid-cols-[minmax(0,1fr)_320px]" data-testid="card-scroll">
 			<!-- Main column -->
-			<div class="flex min-w-0 flex-col gap-5 px-4 py-5 md:overflow-y-auto md:overscroll-contain md:px-8 md:py-6" data-testid="card-main">
+			<div class="flex min-w-0 flex-col gap-5 max-md:contents md:overflow-y-auto md:px-8 md:py-6 md:overscroll-contain" data-testid="card-main">
 				{#if confirmDelete && task}
 					<div class="border-destructive/30 bg-destructive/5 flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3" role="alert" data-testid="card-delete-confirm">
 						<p class="min-w-0 font-medium [overflow-wrap:anywhere]">{t('card.deleteConfirm', { title: task.title })}</p>
@@ -480,7 +499,7 @@
 				{/if}
 
 				{#if ctx && task}
-					<div class="flex flex-col gap-5" bind:this={tabArea} data-testid="card-tabarea">
+					<div class="flex flex-col gap-5 max-md:order-2 max-md:pb-5" bind:this={tabArea} data-testid="card-tabarea">
 					<CardTabs value={tab} {tabs} onchange={selectTab} hints={tabHints} />
 					<div
 						role="tabpanel"
@@ -578,31 +597,12 @@
 						</section>
 					{/if}
 
-					<section class="flex flex-col gap-1.5">
-						<h3 class="text-muted-foreground text-xs font-semibold tracking-wide uppercase">{t('cc.detail.notes')}</h3>
-						{#if ctx.progressNotes.length === 0}
-							<p class="text-muted-foreground">{t('cc.detail.notesEmpty')}</p>
-						{:else}
-							<ol class="flex flex-col gap-3 border-l pl-4" data-testid="detail-notes">
-								{#each ctx.progressNotes as n (n.id)}
-									<li class="relative">
-										<span class="bg-ui-accent absolute top-1.5 -left-[1.28rem] size-2 rounded-full" aria-hidden="true"></span>
-										<p class="text-muted-foreground text-xs" data-tabular>{n.actorLabel || t('cc.update.anonymous')} · <Timestamp value={n.createdAt} />{n.percent != null ? ` · ${n.percent} %` : ''}</p>
-										<p class="[overflow-wrap:anywhere] whitespace-pre-wrap">{n.note}</p>
-									</li>
-								{/each}
-							</ol>
-						{/if}
-					</section>
-
-					{#if answeredQuestions.length > 0 && card.type !== 'question'}
-						<section class="flex flex-col gap-1.5">
-							<h3 class="text-muted-foreground text-xs font-semibold tracking-wide uppercase">{t('cc.detail.questions')}</h3>
-							<ul class="flex flex-col gap-2">
-								{#each answeredQuestions as q (q.id)}
-									<li class="border-l-2 pl-2"><p class="text-muted-foreground text-xs"><Timestamp value={q.createdAt} label="time.asked" />{#if q.answeredAt} · <Timestamp value={q.answeredAt} label="time.answered" />{/if}</p><p class="font-medium [overflow-wrap:anywhere] whitespace-pre-wrap">{q.prompt}</p><p class="text-muted-foreground [overflow-wrap:anywhere] whitespace-pre-wrap">{q.answer}</p></li>
-								{/each}
-							</ul>
+					<!-- Notes and answered questions live in Verlauf (one place, konzept.md §1); here only the newest note. -->
+					{#if latestNote}
+						<section class="bg-muted/40 flex flex-col gap-1 rounded-xl border p-3" aria-label={t('card.latestNote')} data-testid="card-latest-note">
+							<p class="text-muted-foreground text-xs" data-tabular>{t('card.latestNote')} · {latestNote.actorLabel || t('cc.update.anonymous')} · <Timestamp value={latestNote.createdAt} />{latestNote.percent != null ? ` · ${latestNote.percent} %` : ''}</p>
+							<p class="line-clamp-3 [overflow-wrap:anywhere] whitespace-pre-wrap">{latestNote.note}</p>
+							<button type="button" class="text-ui-accent self-start text-sm font-medium hover:underline" onclick={() => selectTab('history')}>{t('card.latestNote.all', { count: ctx.progressNotes.length })}</button>
 						</section>
 					{/if}
 
@@ -634,7 +634,7 @@
 			</div>
 
 			<!-- Properties sidebar -->
-			<aside class="bg-muted/50 flex min-w-0 flex-col border-t px-4 py-2 md:overflow-y-auto md:overscroll-contain md:border-t-0 md:border-l md:px-5" aria-label={t('card.sidebar')} data-testid="card-side">
+			<aside class="bg-muted/50 flex min-w-0 flex-col border-t px-4 py-2 max-md:order-1 max-md:-mx-4 max-md:border-b md:overflow-y-auto md:overscroll-contain md:border-t-0 md:border-l md:px-5" aria-label={t('card.sidebar')} data-testid="card-side">
 				{#if isTask && task}
 					<!-- Assignees, dependencies and milestones belong to the project: after a move they load again. -->
 					{#key task.projectID}

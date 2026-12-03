@@ -24,9 +24,10 @@ export function groupSeats<T extends AnySeat>(seats: readonly T[]): SeatGroup<T>
 
 export const groupTitle = (kind: SeatKind, count: number): string => t(`seats.group.${kind}${count === 1 ? 'One' : ''}` as MessageKey);
 
+/** The instant seat is not counted: members do not see it, and owner and member read the same line (concept 3.6). */
 export function seatCounts(seats: readonly AnySeat[]): SeatCounts {
 	const c: SeatCounts = { running: 0, free: 0, blocked: 0 };
-	for (const s of seats) if (s.state in c) c[s.state] += 1;
+	for (const s of seats) if (s.kind !== 'instant' && s.state in c) c[s.state] += 1;
 	return c;
 }
 /** "2 von 5 Plätzen frei · 2 belegt · 1 gesperrt"; the total is the number of seats shown. Same line for the owner and for members. */
@@ -54,6 +55,9 @@ export const sharedTitle = (b: Pick<SharedSeats, 'ownerName'>): string => t('sea
 export const sharedIntroText = (b: Pick<SharedSeats, 'ownerName' | 'teamName'>): string =>
 	t('seats.shared.intro', { owner: b.ownerName, team: t('seats.team', { name: b.teamName }) });
 export const ownerOnlyText = (owner: string): string => t('seats.shared.ownerOnly', { owner });
+/** Member wording without "Brain" (Abnahme R1, M3). */
+export const sharedStaleText = (owner: string): string => t('seats.shared.staleNote', { owner });
+export const sharedNoSeatsText = (owner: string): string => t('seats.shared.noSeats', { owner });
 
 /** "Team LAB (3 Mitglieder)" or "(1 Mitglied)". */
 export const teamLabel = (name: string, members: number): string =>
