@@ -2,17 +2,18 @@ import Foundation
 import NIOCore
 import Vapor
 
-/// Which addresses a deploy target may use (ADR 0039, addendum "Interne Ziele"). Public addresses are open to every account.
-/// Private ones only to administrators and only when released in `security.deployPrivateTargets`. Loopback, link-local,
-/// cloud metadata, reserved ranges and the server itself are never allowed. The outgoing webhook keeps its own list
-/// (`WebhookTarget`); nothing here opens it.
+/// Which addresses a deploy target may use (ADR 0039, addenda "Interne Ziele" and "Sperren nur bei echtem Schaden"). Public and
+/// internal addresses (10/8, 172.16/12, 192.168/16, 100.64/10, fc00::/7) are open to every account, no release, no administrator.
+/// Loopback, link-local, cloud metadata, reserved ranges and the server itself are never allowed: a project member could
+/// otherwise reach Todolino or its database through a target. The outgoing webhook keeps its own list (`WebhookTarget`); nothing
+/// here opens it. `security.deployPrivateTargets` (release list of the earlier rule) is still accepted and has no effect.
 enum DeployAddressClass: Equatable, Sendable { case open, internalAddress, forbidden }
 
 /// The reason codes of a refused target.
 enum DeployRefusal {
     /// Never allowed (or the name does not resolve).
     static let blocked = "deploy_target_blocked"
-    /// An internal address that is not released, or an account that is no administrator.
+    /// No longer given (internal addresses are open); kept so that clients and stored plans of older versions still read.
     static let notAllowed = "deploy_target_not_allowed"
     static let codes: Set<String> = [blocked, notAllowed]
 }
@@ -97,14 +98,9 @@ enum DeployNetworkPolicy {
         return WebhookTarget.isBlocked(address) ? .forbidden : .open
     }
 
-    /// nil: this account may connect to `address` for `host`; otherwise the reason code.
-    static func refusal(_ address: String, host: String, released: DeployPrivateTargets, administrator: Bool, own: Set<[UInt8]>) -> String? {
-        switch classify(address, own: own) {
-        case .open: return nil
-        case .forbidden: return DeployRefusal.blocked
-        case .internalAddress:
-            return administrator && octets(address).map { released.releases(host: host, address: $0) } == true ? nil : DeployRefusal.notAllowed
-        }
+    /// nil: any account may connect to `address`; otherwise the reason code.
+    static func refusal(_ address: String, own: Set<[UInt8]>) -> String? {
+        classify(address, own: own) == .forbidden ? DeployRefusal.blocked : nil
     }
 
     static func octets(_ ip: String) -> [UInt8]? {

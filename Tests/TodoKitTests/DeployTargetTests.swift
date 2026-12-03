@@ -137,9 +137,8 @@ final class DeployTargetTests: XCTestCase {
             try await rejected(["host": "bad host"], "deploy_host_invalid")
             try await rejected(["password": NSNull()], "deploy_credentials_required")
             try await rejected(["protocol": "ftps", "tlsCertificate": "not a pem"], "deploy_certificate_invalid")
-            // Loopback is always refused, private addresses unless an administrator released them (DeployPrivateTargetTests).
+            // Loopback is always refused; internal addresses are open to every account (DeployPrivateTargetTests).
             try await rejected(["host": "127.0.0.1"], "deploy_target_blocked")
-            try await rejected(["host": "10.1.2.3"], "deploy_target_not_allowed")
             // Unknown project: 404 as everywhere.
             let unknown = try await f.test.json(.POST, "/v1/projects/\(UUID().uuidString)/deploy-targets",
                                                 ["name": "x", "stage": "test", "protocol": "sftp", "host": "a.example.com", "basePath": "", "username": "u", "password": "p"],

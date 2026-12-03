@@ -100,7 +100,7 @@ extension Application {
     }
 
     /// Test switch `DEPLOY_ALLOW_PRIVATE_HOSTS=1` (local test servers on loopback): skips the address check. Ignored with
-    /// `--env production`, which the container image uses; internal targets there are released in the settings.
+    /// `--env production`, which the container image uses; internal targets there are open anyway (ADR 0039).
     var deployAllowPrivateHosts: Bool {
         get { storage[DeployPrivateKey.self] ?? (environment != .production && Environment.get("DEPLOY_ALLOW_PRIVATE_HOSTS") == "1") }
         set { storage[DeployPrivateKey.self] = newValue }

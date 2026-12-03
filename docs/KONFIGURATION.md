@@ -26,7 +26,7 @@ Für jede Einstellung gilt: **Umgebungsvariable (falls gesetzt und nicht leer) >
 | Live | `live.enabled`, `pollMs`, `waitMaxSeconds`, `maxWaitersPerAccount`, `maxWaitersPerReplica`, `clientPollSeconds` | `LIVE_REFRESH_ENABLED`, `LIVE_POLL_MS`, `LIVE_WAIT_MAX_SECONDS`, `LIVE_MAX_WAITERS_PER_ACCOUNT`, `LIVE_MAX_WAITERS_PER_REPLICA`, `LIVE_CLIENT_POLL_SECONDS` | sofort |
 | Limits | `limits.rateWindowSeconds`, `loginLimit`, `passwordLimit`, `registerLimit`, `recoveryLimit`, `recoverySeconds`, `recoverySessionSeconds` | `IDENTITY_RATE_WINDOW_SECONDS`, `IDENTITY_LOGIN_LIMIT`, `IDENTITY_PASSWORD_LIMIT`, `IDENTITY_REGISTER_LIMIT`, `IDENTITY_RECOVERY_LIMIT`, `IDENTITY_RECOVERY_SECONDS`, `IDENTITY_RECOVERY_SESSION_SECONDS` | sofort |
 | Sicherheit | Zielschutz für Mail und S3 `security.outboundProtection` (`off`, `standard`, `strict`) | `OUTBOUND_TARGET_PROTECTION` | sofort |
-| Sicherheit | Interne Deploy-Ziele `security.deployPrivateTargets` (Hosts, IP-Adressen, CIDR; nur für Administratoren, ADR 0039 Nachtrag) | `DEPLOY_PRIVATE_TARGETS` | sofort |
+| Sicherheit | Interne Deploy-Ziele `security.deployPrivateTargets` (seit 3.12.2026 ohne Wirkung: interne Adressen sind für jedes Konto mit Deploy-Recht offen, ADR 0039 Nachtrag) | `DEPLOY_PRIVATE_TARGETS` | sofort |
 | Apple-Apps | `apple.appIds` | `AASA_APP_IDS` | sofort |
 
 „Sofort“ heißt: auf dem ändernden Replikat gleich, auf den übrigen (Swarm: 3 Replikate) nach höchstens etwa 10 Sekunden. „Nach Neustart“: gespeichert, aber erst beim nächsten Start des Dienstes gelesen (Rolling Update genügt). Die PWA kennzeichnet solche Einstellungen.

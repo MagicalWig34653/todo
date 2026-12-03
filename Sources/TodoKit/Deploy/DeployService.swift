@@ -241,12 +241,12 @@ struct DeployService: Sendable {
         return s
     }
 
-    /// Checks every address of the host against `DeployNetworkPolicy` for this account (ADR 0039): at save time and again
-    /// before every connection. Returns the first permitted address; when the connection goes by name (`byName`, FTPS) every
-    /// address must be permitted. Internal addresses need an administrator who acts and, for a saved target, one who saved it
-    /// (`savedByAdministrator`): nobody else's configuration is used inside the network on an administrator's click.
+    /// Checks every address of the host against `DeployNetworkPolicy` (ADR 0039): at save time and again before every connection.
+    /// Returns the first permitted address; when the connection goes by name (`byName`, FTPS) every address must be permitted.
+    /// Internal addresses are open to every account (Abnahme f-a5b894fb, Lino 2.12. 22:20); only what nobody needs as a target
+    /// is refused: loopback, link-local, cloud metadata, reserved ranges and this server itself.
     @discardableResult
-    func checkHostAllowed(_ host: String, port: Int, byName: Bool, savedByAdministrator: Bool = true) async throws -> String {
+    func checkHostAllowed(_ host: String, port: Int, byName: Bool) async throws -> String {
         if app.deployAllowPrivateHosts { return host }
         let literal = host.contains(":") || host.allSatisfy({ $0.isNumber || $0 == "." })
         let addresses: [String], own: [String]
@@ -254,25 +254,18 @@ struct DeployService: Sendable {
             addresses = literal ? [host] : try await app.deployAddresses(of: host, port: port)
             own = try await app.deployServerAddresses()
         } catch { throw Abort(.badRequest, reason: DeployRefusal.blocked) }
-        let released = app.settings.deployPrivateTargets, ownBytes = Set(own.compactMap(DeployNetworkPolicy.octets))
-        let judged = addresses.map { address in
-            (address: address, refusal: DeployNetworkPolicy.refusal(address, host: host, released: released,
-                                                                    administrator: user.isAdmin && savedByAdministrator, own: ownBytes))
-        }
-        let refusals = judged.compactMap(\.refusal)
-        if let permitted = judged.first(where: { $0.refusal == nil }), !byName || refusals.isEmpty { return permitted.address }
-        // By name one forbidden address spoils the target; otherwise a release (or an administrator) could still help.
-        let hopeless = byName ? refusals.contains(DeployRefusal.blocked) : !refusals.contains(DeployRefusal.notAllowed)
-        throw Abort(.badRequest, reason: hopeless || refusals.isEmpty ? DeployRefusal.blocked : DeployRefusal.notAllowed)
+        let ownBytes = Set(own.compactMap(DeployNetworkPolicy.octets))
+        let permitted = addresses.filter { DeployNetworkPolicy.refusal($0, own: ownBytes) == nil }
+        // By name one forbidden address spoils the target.
+        if let first = permitted.first, !byName || permitted.count == addresses.count { return first }
+        throw Abort(.badRequest, reason: DeployRefusal.blocked)
     }
 
     /// Where the transport connects: SFTP and plain FTP use the checked address (no second name lookup by rclone or
     /// ssh-keyscan, no DNS rebinding); FTPS keeps the name because the certificate check needs it (ADR 0039, limit).
     func connectAddress(_ t: DeployTarget) async throws -> String {
         let byName = DeployProtocol(rawValue: t.protocolName)?.usesTLS == true
-        let saver: User? = if let id = t.savedBy { try await User.find(id, on: db) } else { nil }
-        let checked = try await checkHostAllowed(t.host, port: t.port, byName: byName,
-                                                 savedByAdministrator: saver.map { $0.isAdmin && !$0.isLocked } ?? false)
+        let checked = try await checkHostAllowed(t.host, port: t.port, byName: byName)
         return byName ? t.host : checked
     }
 
