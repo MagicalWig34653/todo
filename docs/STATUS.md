@@ -6,6 +6,14 @@
 - Gemeinsam: Kopfleiste statt vier Kacheln (Reset nur, wenn gemeldet), knappe Codex-Kachel, Klartext statt `frist_ueber`/`folge`, Sofort-Platz als Ziel (Ziehen plus Knopf „Sofort starten“), am Handy unter den Plätzen; Mitglieder-Sicht nach Berechtigungskonzept Kap. 3.
 - Offen: Linos Wahl der Variante (Frage an `15E7AF83`). Danach Bau in der PWA (Vertrag `queue`, Klartext-Zuordnung in `seats.ts`, E2E). Der Orchestrator-Teil f-079be8dc ist getrennt.
 - Todolino-Werkzeuge waren in dieser Session nicht angemeldet; Board-Texte stehen in der Rückmeldung an das Brain.
+## Checkpoint 03.12.2026 – UX-Umbau Schritt 7: Zeitleiste, Daten (Karte `7CF265B4`, Erwartung f-131cbb00; nur Server, kein Deploy)
+
+- Neu: optionales Kalenderdatum `start_on` (`task_planning.start_on`, Migration `AddStartOnToTaskPlanning`, Text `YYYY-MM-DD`); PUT, `PATCH /v1/tasks/{id}/schedule` und MCP `update_task_planning` schreiben es nur, wenn der Schlüssel gesendet wird. `planned_at` unverändert (Kalender, automatischer Start). Wiederholungen verschieben `start_on` mit.
+- Neu: `GET /v1/planning/timeline?from&to&projectID|groupID&timeZone&limit&cursor` mit Beginn, Ende, Fortschritt, Meilensteinen, Kanten nur der Seite und Konflikten `after_due`, `prerequisite_open`, `prerequisite_later` samt `lateDays`; Fenster höchstens 400 Tage, seitenweise. `PATCH /v1/planning/milestones/{id}` (Titel, Datum).
+- Zeitzonenregel (ADR `Sources/TodoKit/PlanningExt/ADR.md`, Nachtrag 03.12.): Datum ohne Uhrzeit hat keine Zeitzone; Zeitpunkte werden auf ihren Kalendertag in `timeZone` (Standard UTC) abgebildet.
+- Verträge: `planning-ext.yaml` 1.4.0, `oauth-mcp.yaml` 1.29.0, Handbuch 1.71.0. Keine PWA-Oberfläche (Schritt 8).
+- Tests zuerst rot (Commit `4061b5a4` „Specify start_on …“: Kompilierfehler, nach Modellfeld 52 Fehlschläge in 20 Tests), dann grün: `TimelineTests` (8) und `MCPPlanningToolsTests` (13). MariaDB (eigene Wegwerf-Instanz 13.1.2): `TimelineTests` 8/8 grün inkl. Migrationstest. Volle Swift-Suite (SQLite) nach Rebase: 1.355 Fälle, 37 übersprungen, 0 Fehler.
+- Offen: Sync (`task.planning`, Feed) trägt `startOn` noch nicht (Apple braucht es erst mit der Zeitleiste); kein MCP-Werkzeug für Zeitleiste und Meilenstein-Ändern.
 
 ## Checkpoint 03.12.2026 – UX-Umbau Schritt 2 „Ein Kartenfenster“ (Karte `5D791330`, Erwartung f-a117e8e4; nur PWA, kein Deploy)
 
@@ -44,6 +52,17 @@
 - Prüfung: `node --test design/ux-konzept/check.test.mjs` zuerst rot (Bilder, PDF, §10 fehlten), danach 6/6 grün. Kein Produktcode, keine Verträge, keine Migration, kein Deploy.
 - Offen: Die Todolino-Verbindung war nicht angemeldet. Acht Rückfragen, Review-Text, Fortschritt und Selbstabnahme stehen in `design/ux-konzept/chat/kartentexte.md`, die Anhangsliste in `chat/inventar.md`; das Brain trägt sie an Karte `8085EBED` ein. Bezüge: Karte `A3402FAD` (Claude-API), Berechtigungskonzept `C10D41E1` (neues Kapitel „Chat und Assistent“).
 - Nächstes: Linos Antworten auf die acht Fragen; erst danach Schritt 10a (Reiter „Chat“) als eigene Karte mit Vertrag `contracts/chat.yaml` und ADR „Chat-Kern und Assistent“.
+
+**Runde 2 (Abnahme „Needs changes“, Commit `3c102dc2`, weiter nur Konzept):** Neues außerhalb des Projekts entschieden und gezeigt
+(„n neu“ am Projekt in Seitenleiste und Projektliste, Summe am Handy-Reiter „Projekte“, Abschnitt „Neue Nachrichten an dich“ in
+„Für dich“; §3 und §10.10 angeglichen). Apple-Bilder für iPhone, iPad und Mac (Entwürfe, keine Aufnahmen). Rückfrage eines Agenten
+im Kartengespräch als eigener Kasten mit „An der Karte beantworten“. Mac aus: erst die Wahl (warten oder online), dann die Antwort,
+dazu Einstellung „Wenn mein Mac aus ist“. Frühere Assistenten-Gespräche über „Gespräche“; der Assistent ist in der Seitenleiste
+ein Umschalter, markiert bleibt nur der Ort. Fehler „Nicht gesendet“ und „Keine Verbindung“ getrennt. Prüfung: 84 Bilder,
+Render-Skript 0 Befunde, `node --test design/ux-konzept/check.test.mjs` 6 von 6 grün, PDF 10 Seiten. Offen: Die acht Fragen, das
+Review und die Anhänge trägt das Brain an Karte `8085EBED` ein (keine Todolino-Anmeldung in der Sitzung; Texte in
+`design/ux-konzept/chat/kartentexte.md`, Bilderliste in `chat/inventar.md`); Handybilder im PDF bleiben klein. Nächster Schritt:
+Linos Antworten abwarten, dann 10a (Reiter „Chat“).
 
 ## Nachtrag 03.12.2026 (8): Telefon T1-4 Runner-Sprach-Worker (Karte `044F3620`, Erwartung f-034eb903; nur Doku hier, Code im Apple-Repo)
 

@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 03.12.2026 – UX-Umbau Schritt 7: Zeitleiste, Daten (`7CF265B4`, f-131cbb00)
+
+- Stand: `start_on`, Timeline-Endpunkt, Meilenstein-PATCH, MCP-Feld, Verträge und Handbuch umgesetzt (Details STATUS 03.12.).
+- Nächster Schritt: Schritt 8 „Zeitleiste, lesen“ in der PWA auf `GET /v1/planning/timeline`; danach Sync-Feld `startOn` für Apple (Folgekarte).
+
 ## Checkpoint 03.12.2026 – UX-Umbau Schritt 2 „Ein Kartenfenster“ (`5D791330`, f-a117e8e4)
 
 - Stand: Das Kartenfenster ersetzt das Aufgabenfenster. Es hat drei Reiter, schlanke Zeilen mit Menü „⋯“ und leitet alte Adressen weiter. Klickwege und Bilder liegen in `design/ux-konzept/schritt-2/`, Details in STATUS 03.12. Kein Deploy.
@@ -22,6 +27,10 @@
 
 - Stand: UX-Konzept §10 mit Mockups und Kurzfassung (PDF) auf `main`, nichts gebaut; Details in STATUS 03.12. (9).
 - Nächster Schritt: Das Brain trägt Fragen, Review und Anhänge aus `design/ux-konzept/chat/kartentexte.md` und `inventar.md` an die Karte; nach Linos Antworten Schritt 10a (Reiter „Chat“) schneiden.
+
+**Runde 2 (Commit `3c102dc2`):** Befunde der Abnahme eingearbeitet (Tabelle „Befunde der Abnahme“ in
+`design/ux-konzept/chat/kartentexte.md`). Stand: 84 Bilder, PDF 10 Seiten, Tests 6 von 6 grün. Nichts gebaut. Wartet auf: Brain
+stellt die acht Fragen und das Review an Karte `8085EBED`, Lino antwortet. Danach Schritt 10a laut `design/ux-konzept/konzept.md` §7.
 
 ## Checkpoint 03.12.2026 (7): Brain verwaltet Verbindungen (`5DE65616`)
 

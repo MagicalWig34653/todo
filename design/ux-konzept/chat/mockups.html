@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Todolino Chat-Mockups</title>
 <style>
-:root{--bg:#fff;--side:#f6f7f9;--card:#fff;--ink:#14161a;--mut:#545b66;--line:#dfe2e7;--soft:#eef1f5;--acc:#1d5fd1;--acc-ink:#174ea8;--acc-soft:#e5eefd;--on-acc:#fff;--bad:#b3261e;--bad-soft:#fdeceb;--ok:#1b6b3a;--ok-soft:#e6f4ea;--warn:#7a4b00;--warn-soft:#fdf3e0;--h:800px}
-:root[data-theme=dunkel]{--bg:#0e1013;--side:#15181d;--card:#171a20;--ink:#eceef2;--mut:#a7aeb9;--line:#2b3038;--soft:#222731;--acc:#7aa7f7;--acc-ink:#9dbefa;--acc-soft:#1b2a47;--on-acc:#0b1424;--bad:#ff9a90;--bad-soft:#3a1c1a;--ok:#7fd39d;--ok-soft:#16301f;--warn:#f0b65a;--warn-soft:#3a2c12}
+:root{--bg:#fff;--side:#f6f7f9;--card:#fff;--ink:#14161a;--mut:#545b66;--line:#dfe2e7;--edge:#868d98;--soft:#eef1f5;--acc:#1d5fd1;--acc-ink:#174ea8;--acc-soft:#e5eefd;--on-acc:#fff;--bad:#b3261e;--bad-soft:#fdeceb;--ok:#1b6b3a;--ok-soft:#e6f4ea;--warn:#7a4b00;--warn-soft:#fdf3e0;--h:800px}
+:root[data-theme=dunkel]{--bg:#0e1013;--side:#15181d;--card:#171a20;--ink:#eceef2;--mut:#a7aeb9;--line:#2b3038;--edge:#727a87;--soft:#222731;--acc:#7aa7f7;--acc-ink:#9dbefa;--acc-soft:#1b2a47;--on-acc:#0b1424;--bad:#ff9a90;--bad-soft:#3a1c1a;--ok:#7fd39d;--ok-soft:#16301f;--warn:#f0b65a;--warn-soft:#3a2c12}
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:var(--bg);color:var(--ink);font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
 .cap{background:#14161a;color:#fff;padding:8px 14px;font-size:13px;line-height:1.35;border-bottom:2px solid #7aa7f7}
@@ -14,21 +14,21 @@ body{background:var(--bg);color:var(--ink);font:14px/1.4 -apple-system,BlinkMacS
 #app{display:flex;height:var(--h);overflow:hidden}
 .side{width:224px;flex:none;background:var(--side);border-right:1px solid var(--line);padding:14px 10px;display:flex;flex-direction:column;gap:2px}
 .brand{font-weight:700;padding:0 10px 10px}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;padding:4px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);font-weight:600;font-size:13px;text-align:center}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;padding:4px 12px;border:1px solid var(--edge);border-radius:8px;background:var(--card);font-weight:600;font-size:13px;text-align:center}
 .btn.pri{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}
-.btn.off{background:var(--soft);color:var(--mut)}
+.btn.off{background:var(--soft);color:var(--mut);border-color:var(--line)}
+.btn.open{background:var(--acc-soft);border-color:var(--acc);color:var(--acc-ink)}
 .side>.btn{margin-bottom:6px}
 .nav{display:flex;align-items:center;gap:10px;min-height:34px;padding:0 10px;border-radius:8px;font-weight:500}
 .nav.on{background:var(--acc-soft);color:var(--acc-ink);font-weight:700}
-.nav.cur{background:var(--soft);font-weight:700}
 .nav i{width:18px;text-align:center;font-style:normal}
 .nav .n{margin-left:auto;font-size:12px;color:var(--mut)}
 .nav.on .n{color:var(--acc-ink)}
+.new{margin-left:auto;flex:none;padding:0 7px;border-radius:9px;background:var(--acc);color:var(--on-acc);font-size:11px;font-weight:700;white-space:nowrap}
 .head{color:var(--mut);font-size:12px;font-weight:700;padding:14px 10px 4px}
 .sub{padding-left:28px}
 .me{margin-top:auto;border-top:1px solid var(--line);padding-top:8px}
 .av{width:26px;height:26px;border-radius:50%;background:var(--acc);color:var(--on-acc);display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex:none}
-.av.b{background:var(--soft);color:var(--ink);border:1px solid var(--line)}
 .main{flex:1;min-width:0;display:flex;flex-direction:column}
 .top{display:flex;align-items:center;gap:10px;padding:12px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .top h1{font-size:20px;margin-right:4px}
@@ -48,7 +48,9 @@ body{background:var(--bg);color:var(--ink);font:14px/1.4 -apple-system,BlinkMacS
 .chip{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:1px 8px;font-size:12px;color:var(--mut);white-space:nowrap}
 .chip.acc{border-color:transparent;background:var(--acc-soft);color:var(--acc-ink);font-weight:700}
 .chip.ok{border-color:transparent;background:var(--ok-soft);color:var(--ok);font-weight:700}
+.chip.warn{border-color:transparent;background:var(--warn-soft);color:var(--warn);font-weight:700}
 .sec{font-size:12px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;padding:8px 4px 2px}
+.cardbox{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:5px;background:var(--card)}
 /* chat */
 .assist{width:380px;flex:none;border-left:1px solid var(--line);display:flex;flex-direction:column;background:var(--bg)}
 .ah{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line)}
@@ -72,15 +74,14 @@ body{background:var(--bg);color:var(--ink);font:14px/1.4 -apple-system,BlinkMacS
 .kind{font-size:12px;font-weight:700;color:var(--acc-ink)}
 .sys{align-self:center;font-size:12px;color:var(--mut);text-align:center}
 .comp{border-top:1px solid var(--line);padding:10px 14px;display:flex;flex-direction:column;gap:5px}
-.inp{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:18px;padding:5px 5px 5px 14px;background:var(--card)}
+.inp{display:flex;align-items:center;gap:8px;border:1px solid var(--edge);border-radius:18px;padding:5px 5px 5px 14px;background:var(--card)}
 .inp span{flex:1;color:var(--mut)}
-.inp.off{background:var(--soft)}
+.inp.off{background:var(--soft);border-color:var(--line)}
 .progress{height:6px;border-radius:9px;background:var(--line)}
 .progress b{display:block;height:100%;width:45%;border-radius:9px;background:var(--acc)}
 .threads{width:330px;flex:none;border-right:1px solid var(--line);padding:12px;display:flex;flex-direction:column;gap:4px}
 .th{display:flex;gap:10px;align-items:flex-start;padding:9px 8px;border-radius:10px}
 .th.on{background:var(--acc-soft)}
-.th .n{margin-left:auto;flex:none;padding:0 7px;border-radius:9px;background:var(--acc);color:var(--on-acc);font-size:11px;font-weight:700}
 .conv{flex:1;min-width:0;display:flex;flex-direction:column}
 .skel{height:44px;border-radius:10px;background:var(--soft)}
 /* variants */
@@ -93,7 +94,7 @@ body{background:var(--bg);color:var(--ink);font:14px/1.4 -apple-system,BlinkMacS
 .mini .c{flex-direction:column;padding:0;border:0;flex:1}
 .mini .c div{border-right:0;border-bottom:1px solid var(--line);width:100%}
 .pro{color:var(--ok);font-weight:700}.con{color:var(--bad);font-weight:700}
-/* phone */
+/* phone (PWA) */
 .phone{flex:1;min-width:0;display:flex;flex-direction:column}
 .ph{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}
 .ph h1{font-size:17px}
@@ -103,7 +104,34 @@ body{background:var(--bg);color:var(--ink);font:14px/1.4 -apple-system,BlinkMacS
 .tabs span{padding:9px 0 12px;text-align:center;font-size:11px;font-weight:600;color:var(--mut)}
 .tabs span.on{color:var(--acc-ink)}
 .tabs i{display:block;font-style:normal;font-size:17px}
+.tabs b{display:inline-block;margin-left:3px;padding:0 5px;border-radius:9px;background:var(--acc);color:var(--on-acc);font-size:10px;vertical-align:3px}
 .pad{padding:10px 12px;display:flex;flex-direction:column;gap:6px;flex:1;min-height:0}
+/* Apple app */
+.ios{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--side)}
+.ibar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 16px;min-height:48px}
+.ibar b{font-size:16px}
+.ilink{color:var(--acc-ink);font-weight:500;font-size:15px;white-space:nowrap}
+.ilink.on{background:var(--acc-soft);border-radius:8px;padding:3px 8px;font-weight:700}
+.ititle{font-size:28px;font-weight:700;padding:0 16px 8px}
+.ihead{font-size:12px;color:var(--mut);padding:14px 30px 6px;text-transform:uppercase;letter-spacing:.03em}
+.igroup{margin:0 16px;background:var(--card);border-radius:12px;display:flex;flex-direction:column}
+.irow{display:flex;gap:10px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
+.irow:last-child{border-bottom:0}
+.irow.sel{background:var(--acc-soft);border-radius:12px}
+.chev{color:var(--mut);flex:none}
+.itabs{margin-top:auto;display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid var(--line);background:var(--card);padding-bottom:14px}
+.itabs span{padding:8px 0 4px;text-align:center;font-size:10px;font-weight:600;color:var(--mut)}
+.itabs span.on{color:var(--acc-ink)}
+.itabs i{display:block;font-style:normal;font-size:19px}
+.itabs b{display:inline-block;margin-left:3px;padding:0 5px;border-radius:9px;background:var(--bad);color:var(--bg);font-size:10px;vertical-align:4px}
+.dim{height:54px;flex:none;background:#0008}
+.sheet{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--bg);border-radius:14px 14px 0 0;margin-top:-10px}
+.grab{width:36px;height:5px;border-radius:3px;background:var(--edge);margin:6px auto 0}
+.icol{display:flex;flex-direction:column;border-right:1px solid var(--line);min-width:0}
+.win{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--bg)}
+.wbar{display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--side)}
+.lights{display:flex;gap:7px;margin-right:6px}
+.lights span{width:12px;height:12px;border-radius:50%;background:var(--edge)}
 @media (max-width:600px){:root{--h:844px}.msgs{padding:12px}.comp{padding:10px 12px 14px}.btn{min-height:40px}}
 </style>
 </head>
@@ -115,6 +143,7 @@ const q = new URLSearchParams(location.search);
 const view = q.get('view') || 'assistent', theme = q.get('theme') || 'hell';
 const phone = innerWidth < 600;
 document.documentElement.dataset.theme = theme;
+const app = document.getElementById('app');
 
 const ref = (t) => `<span class="ref"># ${t}</span>`;
 const msg = (who, text, mine) => `<div class="msg${mine ? ' mine' : ''}"><span class="who">${who}</span><span>${text}</span></div>`;
@@ -122,14 +151,17 @@ const comp = (ph, foot, off) => `<div class="comp"><div class="inp${off ? ' off'
 const FOOT_MAC = 'Läuft über deinen Mac · zählt nicht aufs Kontingent';
 const PH_A = 'Frag etwas … # verknüpft eine Karte';
 
-function side(user, assistOn) {
+// Sidebar: `cur` = selected destination ('projekt' | 'fuer-dich'); the assistant is a toggle, not a destination. `n` = unread chat messages of the project.
+function side(user, assistOn, n, cur = 'projekt') {
+	const lino = user !== 'Vaty';
 	return `<div class="side"><div class="brand">Todolino</div><span class="btn pri">+ Aufgabe</span>
-<a class="nav${assistOn ? ' on' : ''}"><i>✦</i>Assistent</a>
-<a class="nav"><i>★</i>Für dich<span class="n">3</span></a><a class="nav"><i>☑</i>Aufgaben</a><a class="nav"><i>▣</i>Projekte</a><a class="nav"><i>▤</i>Zeitleiste</a><a class="nav"><i>⌕</i>Suche</a>
-<div class="head">${user === 'Vaty' ? 'Mit mir geteilt' : 'Meine Projekte'}</div><a class="nav sub cur">Todolino</a>${user === 'Vaty' ? '' : '<a class="nav sub">Wetter-App</a><a class="nav sub">thermoctl</a>'}
+<span class="btn${assistOn ? ' open' : ''}">✦ Assistent${assistOn ? ' · geöffnet' : ''}</span>
+<a class="nav${cur === 'fuer-dich' ? ' on' : ''}"><i>★</i>Für dich<span class="n">${lino ? 3 : 1}</span></a><a class="nav"><i>☑</i>Aufgaben</a><a class="nav"><i>▣</i>Projekte</a><a class="nav"><i>▤</i>Zeitleiste</a><a class="nav"><i>⌕</i>Suche</a>
+<div class="head">${lino ? 'Meine Projekte' : 'Mit mir geteilt'}</div><a class="nav sub${cur === 'projekt' ? ' on' : ''}">Todolino${n ? `<span class="new">${n} neu</span>` : ''}</a>${lino ? '<a class="nav sub">Wetter-App<span class="new">1 neu</span></a><a class="nav sub">thermoctl</a>' : ''}
 <a class="nav me"><span class="av">${user[0]}</span>${user}</a></div>`;
 }
 const tabsRow = (on, n) => `<span class="seg">${['Aufgaben', 'Überblick', 'Chat', 'Deploy'].map((x) => `<span class="${x === on ? 'on' : ''}">${x}${x === 'Chat' && n ? `<b>${n} neu</b>` : ''}</span>`).join('')}</span>`;
+const tabbar = (on, fd, pr) => `<div class="tabs">${[['★', 'Für dich', fd], ['☑', 'Aufgaben'], ['▣', 'Projekte', pr], ['▤', 'Zeitleiste'], ['⌕', 'Suche']].map(([i, t, b]) => `<span class="${t === on ? 'on' : ''}"><i>${i}${b ? `<b>${b}</b>` : ''}</i>${t}</span>`).join('')}</div>`;
 const taskList = (extra = '') => `<div class="col"><div class="sec">In Arbeit</div>
 <div class="item"><span class="box"></span><div class="grow"><div class="t">Chat sichtbarer machen</div><div class="m">Konzept · Agent arbeitet · 2 neue Nachrichten</div></div></div>
 <div class="item"><span class="box"></span><div class="grow"><div class="t">Deploy: Vergleich lokal und Server</div><div class="m">Review offen</div></div></div>
@@ -141,58 +173,72 @@ const taskList = (extra = '') => `<div class="col"><div class="sec">In Arbeit</d
 const Q1 = msg('Du', `Was ist bei ${ref('Chat sichtbarer machen')} noch offen?`, 1);
 const A1 = `<div class="msg"><span class="who">Assistent</span><span>Zwei Punkte sind offen:<br>• Die Mockups fürs Handy fehlen.<br>• Vaty wartet seit gestern auf eine Antwort zu den Farben.</span><span class="m">Quellen: ${ref('Chat sichtbarer machen')} · Projekt-Chat, 2.12.</span></div>`;
 const Q2 = msg('Du', 'Leg eine Karte an: Push für Chat-Nachrichten, fällig Freitag.', 1);
-const ctxRow = (who) => `<div class="ctx"><div class="row"><span class="m">Bezieht sich auf:</span><span class="chip acc">Projekt Todolino ×</span></div><div class="m">Nur ${who} siehst dieses Gespräch.</div></div>`;
+const ctxRow = `<div class="ctx"><div class="row"><span class="m">Bezieht sich auf:</span><span class="chip acc">Projekt Todolino ×</span></div><div class="m">Nur du siehst dieses Gespräch.</div></div>`;
+const SUGG = `<div class="sugg"><span class="kind">Vorschlag · noch nicht angelegt</span><span class="t">Push für Chat-Nachrichten</span><span class="m">Projekt Todolino · Spalte Bereit · fällig Fr., 4.12.</span><div class="row"><span class="btn pri">Karte anlegen</span><span class="btn">Ändern</span><span class="btn">Verwerfen</span></div></div>`;
+const convRow = (t, m, sel) => `<div class="th${sel ? ' on' : ''}"><div class="grow"><div class="t">${t}</div><div class="m">${m}</div></div></div>`;
 const A = {
-	assistent: { user: 'Lino', cap: ['Assistent · Frage mit Kartenverweis und Vorschlag', 'Einstieg „Assistent“ links in der Seitenleiste, Zeile „Bezieht sich auf“, Vorschlag wartet auf „Karte anlegen“.', 'Geöffnet über den Knopf „Assistent“ oben rechts (siehe Bild Reiter „Chat“). Zeile „Bezieht sich auf“, Vorschlag wartet auf „Karte anlegen“.'],
-		body: `${Q1}${A1}${Q2}<div class="sugg"><span class="kind">Vorschlag · noch nicht angelegt</span><span class="t">Push für Chat-Nachrichten</span><span class="m">Projekt Todolino · Spalte Bereit · fällig Fr., 4.12.</span><div class="row"><span class="btn pri">Karte anlegen</span><span class="btn">Ändern</span><span class="btn">Verwerfen</span></div></div>`, comp: comp(PH_A, FOOT_MAC) },
-	'assistent-erfolg': { user: 'Lino', cap: ['Assistent · Erfolg nach „Karte anlegen“', 'Die Bestätigung nennt die neue Karte, bietet „Karte öffnen“ und „Rückgängig“; die Karte steht links schon in der Liste.', 'Die Bestätigung nennt die neue Karte und bietet „Karte öffnen“ und „Rückgängig“.'],
-		body: `${Q1}${A1}${Q2}<div class="note ok"><span class="t">✓ Karte angelegt</span><span><b>Push für Chat-Nachrichten</b></span><span class="m">Projekt Todolino · Spalte Bereit · fällig Fr., 4.12.</span><div class="row"><span class="btn">Karte öffnen</span><span class="btn">Rückgängig</span></div></div>`, comp: comp(PH_A, FOOT_MAC), extra: `<div class="item"><span class="box"></span><div class="grow"><div class="t">Push für Chat-Nachrichten <span class="chip ok">Neu</span></div><div class="m">Bereit · fällig Fr., 4.12. · gerade vom Assistenten angelegt</div></div></div>` },
-	'assistent-leer': { user: 'Lino', cap: ['Assistent · erster Aufruf (leer)', 'Der leere Zustand erklärt in zwei Sätzen, was der Assistent tut, und bietet drei Fragen zum Antippen.'], mid: 1,
+	assistent: { user: 'Lino', cap: ['Assistent · Frage mit Kartenverweis und Vorschlag', 'Knopf „Assistent · geöffnet“ links (das Projekt bleibt als Ort markiert), Zeile „Bezieht sich auf“, Vorschlag wartet auf „Karte anlegen“; „Gespräche“ führt zu früheren Gesprächen.', 'Geöffnet über den Knopf „Assistent“ oben rechts. Zeile „Bezieht sich auf“, Vorschlag wartet auf „Karte anlegen“; „Gespräche“ führt zu früheren Gesprächen.'],
+		body: `${Q1}${A1}${Q2}${SUGG}`, comp: comp(PH_A, FOOT_MAC) },
+	'assistent-erfolg': { user: 'Lino', cap: ['Assistent · Erfolg nach „Karte anlegen“', 'Die Bestätigung nennt die neue Karte, bietet „Karte öffnen“ und „Rückgängig“; die Karte steht links schon unter „Bereit“.', 'Die Bestätigung nennt die neue Karte und bietet „Karte öffnen“ und „Rückgängig“.'],
+		body: `${Q1}${A1}${Q2}<div class="note ok"><span class="t">✓ Karte angelegt</span><span><b>Push für Chat-Nachrichten</b></span><span class="m">Projekt Todolino · Spalte Bereit · fällig Fr., 4.12.</span><div class="row"><span class="btn">Karte öffnen</span><span class="btn">Rückgängig</span></div></div>`, comp: comp(PH_A, FOOT_MAC), extra: `<div class="item"><span class="box"></span><div class="grow"><div class="t">Push für Chat-Nachrichten <span class="chip ok">Neu</span></div><div class="m">fällig Fr., 4.12. · gerade vom Assistenten angelegt</div></div></div>` },
+	'assistent-gespraeche': { user: 'Lino', cap: ['Assistent · frühere Gespräche', 'Über „Gespräche“ erreicht man alle früheren Gespräche; jedes zeigt die erste Frage, das Datum und worauf es sich bezog.'], list: 1,
+		body: `<div class="m">Nur du siehst diese Gespräche.</div>${convRow('Was ist bei „Chat sichtbarer machen“ noch offen?', 'Heute, 19:20 · Projekt Todolino · 4 Nachrichten', 1)}${convRow('Was braucht mich heute?', 'Heute, 08:05 · alle Projekte · 2 Nachrichten')}${convRow('Fasse das Projekt Wetter-App zusammen', 'Mo., 30.11. · Projekt Wetter-App · 6 Nachrichten')}${convRow('Welche Karten sind überfällig?', 'Fr., 27.11. · alle Projekte · 2 Nachrichten')}<div class="row" style="margin-top:6px"><span class="btn pri">Neues Gespräch</span></div><div class="m">Ein Gespräch löschst du im Gespräch selbst über „Gespräch löschen“.</div>` , comp: '' },
+	'assistent-leer': { user: 'Lino', cap: ['Assistent · erster Aufruf (leer)', 'Der leere Zustand erklärt in zwei Sätzen, was der Assistent tut, und bietet drei Fragen zum Antippen.'], mid: 1, noNew: 1,
 		body: `<div class="t" style="font-size:17px">Frag deinen Assistenten</div><div class="m" style="font-size:13px">Er kennt deine Projekte und Karten und antwortet nur dir. Er ändert nichts, bevor du es bestätigst.</div><span class="btn">Was braucht mich heute?</span><span class="btn">Fasse das Projekt Todolino zusammen</span><span class="btn">Welche Karten sind überfällig?</span>`, comp: comp(PH_A, FOOT_MAC) },
 	'assistent-laden': { user: 'Lino', cap: ['Assistent · Antwort wird erstellt (Laden)', 'Man sieht, was der Assistent gerade liest, und kann abbrechen.'],
 		body: `${msg('Du', 'Was ist diese Woche im Projekt Todolino passiert?', 1)}<div class="msg" style="align-self:stretch;max-width:none"><span class="who">Assistent</span><span>Liest 14 Karten und den Projekt-Chat …</span><div class="progress"><b></b></div><div class="row"><span class="btn">Abbrechen</span></div></div>`, comp: comp('Warte auf die Antwort …', FOOT_MAC, 1) },
-	'assistent-mac-aus': { user: 'Lino', cap: ['Assistent · Mac nicht erreichbar (Rückfall)', 'Der Hinweis sagt, was sich ändert (Online-Dienst, zählt aufs Kontingent) und bietet das Warten als Alternative.'],
-		body: `<div class="note warn"><span class="t">Dein Mac ist nicht erreichbar.</span><span>Antworten kommen so lange über den Online-Dienst und zählen auf dein Kontingent (62 % frei).</span><div class="row"><span class="btn">Lieber warten, bis der Mac da ist</span></div></div>${msg('Du', 'Welche Karten sind überfällig?', 1)}<div class="msg"><span class="who">Assistent</span><span>Eine Karte ist überfällig: ${ref('Akzentfarbe je Nutzer')} (fällig Mo., 30.11., zuständig Vaty).</span></div>`, comp: comp(PH_A, 'Läuft über den Online-Dienst · 62 % Kontingent frei') },
+	'assistent-mac-aus': { user: 'Lino', cap: ['Assistent · Mac nicht erreichbar: erst fragen, dann antworten', 'Die Frage ist gespeichert und noch nicht beantwortet. Kosten entstehen erst nach „Jetzt online beantworten“; „Warten“ kostet nichts. Die Wahl lässt sich als Einstellung festlegen.'],
+		body: `${msg('Du', 'Welche Karten sind überfällig?', 1)}<div class="note warn"><span class="t">Dein Mac ist nicht erreichbar.</span><span>Deine Frage ist gespeichert und noch nicht beantwortet. Wie soll es weitergehen?</span><div class="row"><span class="btn">Warten, bis der Mac da ist</span><span class="btn">Jetzt online beantworten</span></div><span class="m">Warten kostet nichts, die Antwort kommt mit einer Mitteilung. Online zählt aufs Kontingent (62 % frei).</span><span class="m">Für alle Fragen festlegen: Einstellungen › Assistent › „Wenn mein Mac aus ist“.</span></div>`, comp: comp('Erst oben wählen …', 'Mac nicht erreichbar · noch nichts berechnet', 1) },
+	'assistent-mac-aus-online': { user: 'Lino', cap: ['Assistent · Mac aus, nach „Jetzt online beantworten“', 'Die Antwort trägt den Hinweis, dass sie über den Online-Dienst kam; unter dem Feld steht der neue Stand des Kontingents.'],
+		body: `${msg('Du', 'Welche Karten sind überfällig?', 1)}<div class="sys">Über den Online-Dienst beantwortet, weil dein Mac nicht erreichbar ist.</div><div class="msg"><span class="who">Assistent</span><span>Eine Karte ist überfällig: ${ref('Akzentfarbe je Nutzer')} (fällig Mo., 30.11., zuständig Vaty).</span></div>`, comp: comp(PH_A, 'Mac nicht erreichbar · Online-Dienst · 61 % Kontingent frei') },
 	'assistent-kontingent': { user: 'Vaty', cap: ['Assistent · Kontingent aufgebraucht (Vaty)', 'Die Meldung nennt, wann es weitergeht und was weiter funktioniert; das Eingabefeld ist mit Begründung gesperrt.'],
 		body: `${msg('Du', 'Welche Karten sind mir zugewiesen?', 1)}<div class="msg"><span class="who">Assistent</span><span>Dir ist eine Karte zugewiesen: ${ref('Akzentfarbe je Nutzer')}, fällig Mo., 7.12.</span></div><div class="note warn"><span class="t">Dein Kontingent für Dezember ist aufgebraucht.</span><span>Am 1.1. ist es wieder voll. Der Projekt-Chat geht weiter wie gewohnt.</span><div class="row"><span class="btn pri">Mehr Kontingent anfragen</span><span class="btn">Zum Projekt-Chat</span></div></div>`, comp: comp('Ab 1.1. wieder möglich', 'Online-Dienst · 0 % Kontingent frei', 1) },
 	'assistent-fehler': { user: 'Lino', cap: ['Assistent · Antwort nicht angekommen (Fehler)', 'Die Meldung sagt, was passiert ist, dass die Frage gespeichert ist, und bietet „Noch einmal senden“.'],
 		body: `${msg('Du', 'Fasse die offenen Fragen im Projekt zusammen.', 1)}<div class="note bad"><span class="t">Die Antwort ist nicht angekommen.</span><span>Die Verbindung wurde unterbrochen. Deine Frage ist gespeichert.</span><div class="row"><span class="btn pri">Noch einmal senden</span></div></div>`, comp: comp(PH_A, FOOT_MAC) },
-	'assistent-nicht-frei': { user: 'Vaty', cap: ['Assistent · nicht freigeschaltet (Vaty, ohne Recht)', 'Kein toter Knopf: Die Ansicht erklärt, wer freischaltet, bietet die Anfrage an und verweist auf den Projekt-Chat.'], mid: 1,
+	'assistent-nicht-frei': { user: 'Vaty', cap: ['Assistent · nicht freigeschaltet (Vaty, ohne Recht)', 'Kein toter Knopf: Die Ansicht erklärt, wer freischaltet, bietet die Anfrage an und verweist auf den Projekt-Chat.'], mid: 1, bare: 1,
 		body: `<div class="t" style="font-size:17px">Der Assistent ist für dein Konto noch nicht freigeschaltet.</div><div class="m" style="font-size:13px">Lino kann ihn in der Verwaltung für dich einschalten. Den Projekt-Chat kannst du schon jetzt nutzen.</div><span class="btn pri">Freischaltung anfragen</span><span class="btn">Zum Projekt-Chat</span>`, comp: '' },
 };
-
+function assistPanel(v) {
+	const a = A[v];
+	const right = a.bare ? '' : a.list ? '' : `<span class="btn">Gespräche</span>${a.noNew ? '' : '<span class="btn">+ Neu</span>'}`;
+	const title = a.list ? 'Frühere Gespräche' : 'Assistent';
+	const back = a.list ? '<span class="btn">‹ Zurück zum Gespräch</span>' : phone ? '<span class="btn">‹ Zurück</span>' : '';
+	return `<div class="ah${a.list ? ' two' : ''}">${back}<div><h2>${title}</h2></div><div class="r">${right}${phone ? '' : '<span class="btn">Schließen</span>'}</div></div>${a.mid && a.bare || a.list ? '' : ctxRow}<div class="msgs${a.mid ? ' mid' : ''}">${a.body}</div>${a.comp}`;
+}
 function assistant(v) {
 	const a = A[v];
-	const panel = `<div class="ah">${phone ? '<span class="btn">‹ Zurück</span>' : ''}<h2>Assistent</h2><div class="r">${view === 'assistent-nicht-frei' ? '' : '<span class="btn">Neues Gespräch</span>'}${phone ? '' : '<span class="btn">Schließen</span>'}</div></div>${a.mid ? '' : ctxRow('du')}<div class="msgs${a.mid ? ' mid' : ''}">${a.body}</div>${a.comp}`;
-	if (phone) return `<div class="phone">${panel}</div>`;
-	return `${side(a.user, true)}<div class="main"><div class="top"><h1>Todolino</h1>${tabsRow('Aufgaben', 2)}</div><div class="body">${taskList(a.extra)}</div></div><div class="assist">${panel}</div>`;
+	if (phone) return `<div class="phone">${assistPanel(v)}</div>`;
+	return `${side(a.user, true, 2)}<div class="main"><div class="top"><h1>Todolino</h1>${tabsRow('Aufgaben', 2)}</div><div class="body">${taskList(a.extra)}</div></div><div class="assist">${assistPanel(v)}</div>`;
 }
 
 // ---- project tab "Chat" ------------------------------------------------------
-const thr = (on, title, last, when, n) => `<div class="th${on ? ' on' : ''}"><div class="grow"><div class="t">${title}</div><div class="m">${last}</div><div class="m">${when}</div></div>${n ? `<span class="n">${n} neu</span>` : ''}</div>`;
+const thr = (on, title, last, when, n, flag) => `<div class="th${on ? ' on' : ''}"><div class="grow"><div class="t">${title}</div><div class="m">${last}</div><div class="m">${when}</div>${flag ? `<div><span class="chip warn">${flag}</span></div>` : ''}</div>${n ? `<span class="new">${n} neu</span>` : ''}</div>`;
 const threadList = (sel) => `<div class="row"><span class="seg"><span class="on">Alle</span><span>Nur neue</span></span></div>
 ${thr(sel === 'p', 'Projekt-Chat', 'Vaty: Kann ich die neuen Farben schon sehen?', 'Heute, 18:52 · 4 Personen', 0)}
 <div class="sec">Gespräche an Karten</div>
-${thr(sel === 'k', 'Chat sichtbarer machen', sel === 'k' ? 'Du: Ja, aber nur mit Bestätigung.' : 'Claude (Agent): Die Mockups sind fertig.', sel === 'k' ? 'Heute, 19:42' : 'Heute, 19:31', sel === 'k' ? 0 : 2)}
+${thr(sel === 'k', 'Chat sichtbarer machen', sel === 'k' ? 'Du: Bitte auch den Fall „Mac aus“ zeigen.' : 'Claude (Agent): Die Mockups sind fertig.', sel === 'k' ? 'Heute, 19:42' : 'Heute, 19:31', sel === 'k' ? 0 : 2, '1 Rückfrage offen')}
 ${thr(0, 'Deploy: Vergleich lokal und Server', 'Lino: Bitte den Knopf umbenennen.', 'Gestern, 16:05', 0)}
 ${thr(0, 'Akzentfarbe je Nutzer', 'Vaty: Danke, passt.', 'Mo., 30.11.', 0)}`;
 const PH_P = 'Nachricht an das Projekt … # Karte, @ Person';
+const FOOT_P = 'Enter sendet · Umschalt+Enter für eine neue Zeile';
 const convProject = (me) => `<div class="ah">${phone ? '<span class="btn">‹ Chat</span>' : ''}<div><h2>Projekt-Chat</h2><div class="m">Alle 4 Personen mit Zugriff auf Todolino lesen mit.</div></div></div>
 <div class="msgs">${msg(me === 'Lino' ? 'Du' : 'Lino', 'Ab heute liegt der Chat hier im Reiter. Fragen zu einer Karte bitte mit # verknüpfen.', me === 'Lino')}
 <div class="sys">Claude (Agent) hat ein Review angefragt: ${ref('Deploy: Vergleich lokal und Server')}</div>
 ${msg(me === 'Vaty' ? 'Du' : 'Vaty', `Zu ${ref('Akzentfarbe je Nutzer')}: Kann ich die neuen Farben schon sehen?`, me === 'Vaty')}`;
 const P = {
-	'projekt-chat': { user: 'Lino', n: 2, cap: ['Projekt · Reiter „Chat“ · Projekt-Chat', 'Reiter „Chat“ neben Überblick und Deploy mit Zähler; links alle Gespräche des Projekts (Karten mit neuen Nachrichten markiert), rechts der Projekt-Chat.', 'Reiter „Chat“ mit Zähler; Liste aller Gespräche des Projekts, Karten mit neuen Nachrichten markiert. Oben rechts der Einstieg „Assistent“.'],
-		list: 'p', conv: `${convProject('Lino')}</div>${comp(PH_P, 'Enter sendet · Umschalt+Enter für eine neue Zeile')}` },
-	'projekt-chat-karte': { user: 'Lino', n: 0, cap: ['Projekt · Reiter „Chat“ · bei einer Karte nachhaken (gesendet)', 'Das Gespräch der Karte ist direkt im Reiter beantwortbar; unter der eigenen Nachricht steht, dass sie gesendet ist und wann der Agent sie liest.'],
+	'projekt-chat': { user: 'Lino', n: 2, cap: ['Projekt · Reiter „Chat“ · Projekt-Chat', 'Reiter „Chat“ neben Überblick und Deploy mit Zähler; links alle Gespräche des Projekts (neue Nachrichten und offene Rückfrage markiert), rechts der Projekt-Chat. In der Seitenleiste steht „2 neu“ am Projekt.', 'Reiter „Chat“ mit Zähler; Liste aller Gespräche des Projekts, neue Nachrichten und offene Rückfrage markiert. Unten zeigt „Projekte“ die Zahl neuer Nachrichten.'],
+		list: 'p', conv: `${convProject('Lino')}</div>${comp(PH_P, FOOT_P)}` },
+	'projekt-chat-karte': { user: 'Lino', n: 0, cap: ['Projekt · Reiter „Chat“ · bei einer Karte nachhaken (gesendet)', 'Der Kommentar ist gesendet (Zeile darunter). Die Rückfrage des Agenten ist als eigener Kasten erkennbar und wird über „An der Karte beantworten“ entschieden, nicht im Chat.'],
 		list: 'k', conv: `<div class="ah${phone ? ' two' : ''}">${phone ? '<span class="btn">‹ Chat</span>' : ''}<div><h2>Chat sichtbarer machen</h2><div class="m">Gespräch an der Karte · In Arbeit</div></div><div class="r"><span class="btn">Karte öffnen</span></div></div>
-<div class="msgs">${msg('Claude (Agent)', 'Die Mockups für Handy und Computer sind fertig.')}${msg('Claude (Agent)', 'Soll der Assistent auch Karten anlegen dürfen?')}${msg('Du', 'Ja, aber nur mit Bestätigung. Bitte auch den Fall „Mac aus“ zeigen.', 1)}<div class="m" style="align-self:flex-end;text-align:right">✓ Gesendet 19:42 · Der Agent liest das bei seinem nächsten Schritt.</div></div>${comp('Antwort an diese Karte …', 'Geht an alle Beteiligten der Karte und an den Agenten.')}` },
+<div class="msgs">${msg('Claude (Agent)', 'Die Mockups für Handy und Computer sind fertig.')}${msg('Du', 'Bitte auch den Fall „Mac aus“ zeigen.', 1)}<div class="m" style="align-self:flex-end;text-align:right">✓ Gesendet 19:42 · Der Agent liest das bei seinem nächsten Schritt.</div><div class="sugg"><span class="kind">Rückfrage von Claude (Agent) · wartet auf deine Entscheidung</span><span class="t">Soll der Assistent auch Karten anlegen dürfen?</span><span class="m">Eine Rückfrage wird an der Karte entschieden, dort stehen die Antworten zur Auswahl.</span><div class="row"><span class="btn pri">An der Karte beantworten</span></div></div></div>${comp('Kommentar zu dieser Karte …', 'Geht als Kommentar an alle Beteiligten der Karte und an den Agenten.')}` },
 	'projekt-chat-leer': { user: 'Lino', n: 0, cap: ['Projekt · Reiter „Chat“ · noch keine Nachrichten (leer)', 'Der leere Zustand sagt, was hier stehen wird, und das Eingabefeld ist sofort benutzbar.'], empty: 1,
 		conv: `<div class="msgs mid"><div class="t" style="font-size:17px">Noch keine Nachrichten in diesem Projekt</div><div class="m" style="font-size:13px">Schreib die erste Nachricht ans Team. Gespräche an Karten erscheinen hier von selbst, sobald dort jemand schreibt.</div></div>${comp(PH_P, 'Alle 4 Personen mit Zugriff auf Todolino lesen mit.')}` },
 	'projekt-chat-nur-lesen': { user: 'Vaty', n: 0, cap: ['Projekt · Reiter „Chat“ · Rolle Lesen (ohne Schreibrecht)', 'Mitlesen geht; der Hinweis erklärt die fehlende Rolle und bietet „Schreibrecht anfragen“ statt eines toten Feldes.'],
 		list: 'p', conv: `${convProject('')}</div><div class="comp"><div class="note info"><span class="t">Du kannst hier mitlesen.</span><span>Zum Schreiben brauchst du die Rolle „Kommentieren“.</span><div class="row"><span class="btn pri">Schreibrecht anfragen</span></div></div></div>` },
-	'projekt-chat-fehler': { user: 'Lino', n: 2, cap: ['Projekt · Reiter „Chat“ · Nachricht nicht gesendet (Fehler)', 'Die eigene Nachricht bleibt stehen, ist als nicht gesendet markiert und lässt sich erneut senden.'],
-		list: 'p', conv: `${convProject('Lino')}${msg('Du', 'Ab morgen kannst du sie im Testsystem sehen.', 1)}<div class="note bad" style="align-self:flex-end;max-width:90%"><span class="t">Nicht gesendet: keine Verbindung.</span><div class="row"><span class="btn pri">Erneut senden</span><span class="btn">Verwerfen</span></div></div></div>${comp(PH_P, 'Offline · Nachrichten werden nicht gesendet.')}` },
+	'projekt-chat-fehler': { user: 'Lino', n: 2, cap: ['Projekt · Reiter „Chat“ · Nachricht nicht gesendet (Fehler)', 'Die eigene Nachricht bleibt stehen, ist als nicht gesendet markiert und lässt sich erneut senden; das Eingabefeld bleibt benutzbar und widerspricht dem nicht.'],
+		list: 'p', conv: `${convProject('Lino')}${msg('Du', 'Ab morgen kannst du sie im Testsystem sehen.', 1)}<div class="note bad" style="align-self:flex-end;max-width:90%"><span class="t">Nicht gesendet: Der Server hat nicht geantwortet.</span><span class="m">Dein Text bleibt hier stehen.</span><div class="row"><span class="btn pri">Erneut senden</span><span class="btn">Verwerfen</span></div></div></div>${comp(PH_P, FOOT_P)}` },
+	'projekt-chat-offline': { user: 'Lino', n: 2, cap: ['Projekt · Reiter „Chat“ · keine Verbindung (offline)', 'Der Hinweis sagt, dass Nachrichten gesammelt und später von selbst gesendet werden; die wartende Nachricht ist markiert, „Senden“ bleibt sinnvoll.'],
+		list: 'p', conv: `${convProject('Lino')}${msg('Du', 'Ab morgen kannst du sie im Testsystem sehen.', 1)}<div class="m" style="align-self:flex-end;text-align:right">Wartet auf Verbindung · wird von selbst gesendet</div></div><div class="comp"><div class="note warn"><span class="t">Keine Verbindung.</span><span>Du kannst weiterschreiben. Nachrichten werden gesendet, sobald du wieder online bist.</span></div><div class="inp"><span>${PH_P}</span><span class="btn" style="flex:none">Senden</span></div></div>` },
 	'projekt-chat-laden': { user: 'Lino', n: 0, cap: ['Projekt · Reiter „Chat“ · Gespräche werden geladen (Laden)', 'Platzhalter in der Form der Liste statt eines leeren Bildschirms.'], loading: 1,
 		conv: `<div class="msgs"><div class="m">Gespräche werden geladen …</div><div class="skel"></div><div class="skel" style="width:70%"></div><div class="skel" style="width:85%"></div></div>` },
 };
@@ -201,15 +247,52 @@ function project(v) {
 	const sel = phone ? '' : p.list;
 	const list = p.loading ? '<div class="m">Gespräche werden geladen …</div><div class="skel"></div><div class="skel"></div><div class="skel"></div>' : p.empty ? '<div class="row"><span class="seg"><span class="on">Alle</span><span>Nur neue</span></span></div>' + thr(!phone, 'Projekt-Chat', 'Noch keine Nachrichten', '4 Personen', 0) : threadList(sel);
 	if (phone) {
-		// Phone: list first; a conversation opens full screen (shown for the card thread and the states that live in a conversation).
+		// Phone: list first; a conversation opens full screen.
 		const inConv = v !== 'projekt-chat' && !p.loading;
 		const head = `<div class="ph"><h1>Todolino</h1><div class="r"><span class="btn">✦ Assistent</span><span class="btn">+ Neu</span><span class="av">${p.user[0]}</span></div></div>`;
-		const bar = `<div class="tabs"><span><i>★</i>Für dich</span><span><i>☑</i>Aufgaben</span><span class="on"><i>▣</i>Projekte</span><span><i>▤</i>Zeitleiste</span><span><i>⌕</i>Suche</span></div>`;
 		if (inConv) return `<div class="phone">${p.conv}</div>`;
-		return `<div class="phone">${head}<div class="pad"><div class="row">${tabsRow('Chat', p.n)}</div>${list}</div>${bar}</div>`;
+		return `<div class="phone">${head}<div class="pad"><div class="row">${tabsRow('Chat', p.n)}</div>${list}</div>${tabbar('Projekte', 3, p.n ? p.n + 1 : 1)}</div>`;
 	}
-	return `${side(p.user, false)}<div class="main"><div class="top"><h1>Todolino</h1>${tabsRow('Chat', p.n)}<div class="r"><span class="btn">Teilen</span></div></div><div class="body"><div class="threads">${list}</div><div class="conv">${p.conv}</div></div></div>`;
+	return `${side(p.user, false, p.n)}<div class="main"><div class="top"><h1>Todolino</h1>${tabsRow('Chat', p.n)}<div class="r"><span class="btn">Teilen</span></div></div><div class="body"><div class="threads">${list}</div><div class="conv">${p.conv}</div></div></div>`;
 }
+
+// ---- new messages outside the project -------------------------------------------
+const FD = `<div class="sec">Fragen und Reviews (2)</div>
+<div class="cardbox"><span class="kind">Rückfrage · Todolino</span><span class="t">Soll der Assistent auch Karten anlegen dürfen?</span><span class="m">Chat sichtbarer machen · Claude (Agent) · heute, 19:45</span></div>
+<div class="cardbox"><span class="kind">Review · Todolino</span><span class="t">Deploy: Vergleich lokal und Server</span><span class="m">Claude (Agent) · gestern, 16:20</span></div>
+<div class="sec">Neue Nachrichten an dich (1)</div>
+<div class="cardbox"><div class="row"><span class="kind">Gespräch an einer Karte · Todolino</span><span class="new">2 neu</span></div><span class="t">Chat sichtbarer machen</span><span class="m">Claude (Agent): Die Mockups sind fertig. · heute, 19:31</span><div class="row"><span class="btn pri">Gespräch öffnen</span></div></div>
+<div class="m">Hier stehen Gespräche, in denen du genannt wurdest oder an denen du beteiligt bist. Alle anderen neuen Nachrichten zeigt „n neu“ am Projekt.</div>`;
+const prow = (t, m, n) => `<div class="item"><div class="grow"><div class="t">${t}</div><div class="m">${m}</div></div>${n ? `<span class="new">${n} neu</span>` : ''}</div>`;
+const N = {
+	'neues-fuer-dich': { cap: ['Neues außerhalb des Projekts · „Für dich“', 'Ohne ein Projekt zu öffnen: links steht „n neu“ an jedem Projekt mit neuen Chat-Nachrichten; „Für dich“ zählt Nachrichten an dich mit (3 = 2 Fragen/Reviews + 1 Gespräch).', 'Ohne ein Projekt zu öffnen: „Für dich“ zeigt Nachrichten an dich; unten tragen „Für dich“ und „Projekte“ die Zahl des Neuen.'] },
+	'neues-projekte': { cap: ['Neues außerhalb des Projekts · Reiter „Projekte“ am Handy', 'Jedes Projekt mit neuen Chat-Nachrichten trägt „n neu“; ein Tipp öffnet das Projekt im Reiter „Chat“.'] },
+};
+function outside(v) {
+	const seg = `<span class="seg"><span class="on">Braucht dich<b>3</b></span><span>Läuft</span><span>Verlauf</span></span>`;
+	if (v === 'neues-projekte') return `<div class="phone"><div class="ph"><h1>Projekte</h1><div class="r"><span class="btn">✦ Assistent</span><span class="btn">+ Neu</span><span class="av">L</span></div></div><div class="pad"><div class="sec">Zuletzt</div>${prow('Todolino', 'Chat: Claude (Agent): Die Mockups sind fertig.', 2)}${prow('Wetter-App', 'Chat: Vaty: Der Regenradar lädt wieder.', 1)}${prow('thermoctl', 'keine neuen Nachrichten', 0)}<div class="sec">Team Kubus</div>${prow('Website', 'keine neuen Nachrichten', 0)}</div>${tabbar('Projekte', 3, 3)}</div>`;
+	if (phone) return `<div class="phone"><div class="ph"><h1>Für dich</h1><div class="r"><span class="btn">✦ Assistent</span><span class="btn">+ Neu</span><span class="av">L</span></div></div><div class="pad"><div class="row">${seg}</div>${FD}</div>${tabbar('Für dich', 3, 3)}</div>`;
+	return `${side('Lino', false, 2, 'fuer-dich')}<div class="main"><div class="top"><h1>Für dich</h1>${seg}</div><div class="body"><div class="col" style="max-width:720px">${FD}</div></div></div>`;
+}
+
+// ---- Apple app -------------------------------------------------------------
+const irow = (t, m, n, sel, flag) => `<div class="irow${sel ? ' sel' : ''}"><div class="grow"><div class="t">${t}</div><div class="m">${m}</div>${flag ? `<div><span class="chip warn">${flag}</span></div>` : ''}</div>${n ? `<span class="new">${n} neu</span>` : ''}<span class="chev">›</span></div>`;
+const iThreads = (sel) => `<div class="igroup">${irow('Projekt-Chat', 'Vaty: Kann ich die neuen Farben schon sehen?', 0, sel)}</div><div class="ihead">Gespräche an Karten</div><div class="igroup">${irow('Chat sichtbarer machen', 'Claude (Agent): Die Mockups sind fertig.', 2, 0, '1 Rückfrage offen')}${irow('Deploy: Vergleich lokal und Server', 'Lino: Bitte den Knopf umbenennen.', 0)}${irow('Akzentfarbe je Nutzer', 'Vaty: Danke, passt.', 0)}</div>`;
+const iPicker = `<div style="padding:4px 16px 12px"><span class="seg" style="display:flex;justify-content:space-between">${['Aufgaben', 'Überblick', 'Chat', 'Deploy'].map((x) => `<span class="${x === 'Chat' ? 'on' : ''}">${x}${x === 'Chat' ? '<b>2 neu</b>' : ''}</span>`).join('')}</span></div>`;
+const iTabs = `<div class="itabs">${[['★', 'Für dich', 3], ['☑', 'Aufgaben'], ['▣', 'Projekte', 3], ['▤', 'Zeitleiste'], ['⌕', 'Suche']].map(([i, t, b]) => `<span class="${t === 'Projekte' ? 'on' : ''}"><i>${i}${b ? `<b>${b}</b>` : ''}</i>${t}</span>`).join('')}</div>`;
+const iSide = `<div class="icol" style="width:250px;background:var(--side);padding-top:8px"><div class="ititle" style="font-size:22px;padding-top:8px">Todolino</div>
+<div class="igroup" style="margin:0 10px"><div class="irow"><div class="grow">Für dich</div><span class="new">3</span></div><div class="irow"><div class="grow">Aufgaben</div></div><div class="irow"><div class="grow">Zeitleiste</div></div></div>
+<div class="ihead" style="padding-left:24px">Meine Projekte</div><div class="igroup" style="margin:0 10px"><div class="irow sel"><div class="grow t">Todolino</div><span class="new">2 neu</span></div><div class="irow"><div class="grow">Wetter-App</div><span class="new">1 neu</span></div><div class="irow"><div class="grow">thermoctl</div></div></div></div>`;
+const AP = {
+	'apple-iphone-chat': { dev: 'iPhone', cap: ['Reiter „Chat“ im Projekt', 'Gleicher Aufbau wie in der Web-App: Auswahl Aufgaben · Überblick · Chat · Deploy, Projekt-Chat oben, Gespräche an Karten mit „n neu“; „Assistent“ oben rechts, Zahlen an „Für dich“ und „Projekte“.'],
+		html: () => `<div class="ios"><div class="ibar"><span class="ilink">‹ Projekte</span><b>Todolino</b><span class="ilink">Assistent</span></div>${iPicker}${iThreads(0)}${iTabs}</div>` },
+	'apple-iphone-assistent': { dev: 'iPhone', cap: ['Assistent als Blatt', 'Der Assistent öffnet sich als Blatt über der aktuellen Ansicht („Fertig“ schließt, „Gespräche“ zeigt frühere). Inhalt und Wortlaut wie in der Web-App.'],
+		html: () => `<div class="ios"><div class="dim"></div><div class="sheet"><div class="grab"></div><div class="ibar"><span class="ilink">Gespräche</span><b>Assistent</b><span class="ilink">Fertig</span></div>${ctxRow}<div class="msgs">${Q1}${A1}${Q2}${SUGG}</div>${comp(PH_A, FOOT_MAC)}</div></div>` },
+	'apple-ipad-chat': { dev: 'iPad', cap: ['Reiter „Chat“, drei Spalten', 'Links Projekte mit „n neu“, in der Mitte die Gespräche des Projekts, rechts das gewählte Gespräch; „Assistent“ oben rechts öffnet die Seitenspalte.'],
+		html: () => `${iSide}<div class="icol" style="width:380px;background:var(--side)"><div class="ibar"><b>Todolino</b><span class="ilink">Teilen</span></div>${iPicker}${iThreads(1)}</div><div class="win"><div class="ibar" style="border-bottom:1px solid var(--line)"><div><b>Projekt-Chat</b><div class="m">Alle 4 Personen mit Zugriff auf Todolino lesen mit.</div></div><span class="ilink">Assistent</span></div><div class="msgs">${msg('Du', 'Ab heute liegt der Chat hier im Reiter. Fragen zu einer Karte bitte mit # verknüpfen.', 1)}<div class="sys">Claude (Agent) hat ein Review angefragt: ${ref('Deploy: Vergleich lokal und Server')}</div>${msg('Vaty', `Zu ${ref('Akzentfarbe je Nutzer')}: Kann ich die neuen Farben schon sehen?`)}</div>${comp(PH_P, 'Eingabetaste sendet · Umschalt+Eingabetaste für eine neue Zeile')}</div>` },
+	'apple-mac-assistent': { dev: 'Mac', cap: ['Assistent als rechte Seitenspalte', 'Knopf „Assistent“ in der Symbolleiste (gedrückt) öffnet die Seitenspalte neben der Aufgabenliste; in der Seitenleiste steht „n neu“ an den Projekten.'],
+		html: () => `<div class="win"><div class="wbar"><span class="lights"><span></span><span></span><span></span></span><b style="font-size:15px">Todolino</b>${tabsRow('Aufgaben', 2)}<span style="margin-left:auto" class="ilink">Teilen</span><span class="ilink on">Assistent</span></div><div class="body">${iSide}${taskList()}<div class="assist"><div class="ah"><h2>Assistent</h2><div class="r"><span class="btn">Gespräche</span><span class="btn">+ Neu</span></div></div>${ctxRow}<div class="msgs">${Q1}${A1}${Q2}${SUGG}</div>${comp(PH_A, FOOT_MAC)}</div></div></div>` },
+};
 
 // ---- variants board ---------------------------------------------------------
 function variants() {
@@ -223,12 +306,15 @@ ${v(0, 'D · „Chat“ als sechster Hauptbereich', mini('<div style="width:18%"
 </div>`;
 }
 
-let cap, html;
-if (view === 'varianten') { document.getElementById('app').style.height = 'auto'; cap = ['Vier Varianten im Vergleich', 'Welche Variante passt? Empfohlen ist C (blau umrandet).']; html = variants(); }
+let cap, html, where = phone ? 'Handy 390 px' : 'Computer 1280 px', kind = 'Entwurf (Mockup, noch nicht gebaut)';
+if (view === 'varianten') { app.style.height = 'auto'; cap = ['Vier Varianten im Vergleich', 'Welche Variante passt? Empfohlen ist C (blau umrandet).']; html = variants(); }
+else if (AP[view]) { cap = AP[view].cap; html = AP[view].html(); where = AP[view].dev; kind = 'Entwurf Apple-App (Mockup, noch nicht gebaut)'; app.style.height = innerHeight - 0 + 'px'; }
 else if (A[view]) { cap = A[view].cap; html = assistant(view); }
+else if (N[view]) { cap = N[view].cap; html = outside(view); }
 else { cap = P[view].cap; html = project(view); }
-document.getElementById('cap').innerHTML = `<b>Entwurf (Mockup, noch nicht gebaut) · ${cap[0]} · ${phone ? 'Handy 390 px' : 'Computer 1280 px'} · ${theme}</b>Hier prüfen: ${(phone && cap[2]) || cap[1]}`;
-document.getElementById('app').innerHTML = html;
+document.getElementById('cap').innerHTML = `<b>${kind} · ${cap[0]} · ${where} · ${theme}</b>Hier prüfen: ${(phone && cap[2]) || cap[1]}`;
+app.innerHTML = html;
+if (AP[view]) app.style.height = { iPhone: 852, iPad: 820, Mac: 760 }[AP[view].dev] + 'px';
 </script>
 </body>
 </html>

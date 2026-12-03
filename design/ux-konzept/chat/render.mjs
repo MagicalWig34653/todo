@@ -9,16 +9,19 @@ const { chromium } = createRequire(join(process.cwd(), 'x.js'))('@playwright/tes
 const dir = fileURLToPath(new URL('.', import.meta.url));
 mkdirSync(join(dir, 'png'), { recursive: true });
 const VIEWS = ['assistent', 'assistent-erfolg', 'assistent-leer', 'assistent-laden', 'assistent-mac-aus', 'assistent-kontingent', 'assistent-fehler', 'assistent-nicht-frei',
-	'projekt-chat', 'projekt-chat-karte', 'projekt-chat-leer', 'projekt-chat-nur-lesen', 'projekt-chat-fehler', 'projekt-chat-laden'];
+	'assistent-gespraeche', 'assistent-mac-aus-online',
+	'projekt-chat', 'projekt-chat-karte', 'projekt-chat-leer', 'projekt-chat-nur-lesen', 'projekt-chat-fehler', 'projekt-chat-offline', 'projekt-chat-laden', 'neues-fuer-dich'];
+// Views that exist for one size only: the variants board, the phone's "Projekte" tab and the Apple app (own device sizes).
+const ONLY = { desktop: ['varianten'], handy: ['neues-projekte'], iphone: ['apple-iphone-chat', 'apple-iphone-assistent'], ipad: ['apple-ipad-chat'], mac: ['apple-mac-assistent'] };
 const browser = await chromium.launch();
 let problems = 0;
-for (const [device, viewport] of [['desktop', { width: 1280, height: 860 }], ['handy', { width: 390, height: 920 }]]) {
-	const page = await browser.newPage({ viewport, deviceScaleFactor: device === 'handy' ? 2 : 1 });
+for (const [device, viewport] of [['desktop', { width: 1280, height: 860 }], ['handy', { width: 390, height: 920 }], ['iphone', { width: 393, height: 940 }], ['ipad', { width: 1180, height: 880 }], ['mac', { width: 1280, height: 820 }]]) {
+	const page = await browser.newPage({ viewport, deviceScaleFactor: viewport.width < 600 ? 2 : 1 });
 	page.on('pageerror', (e) => { problems++; console.log('error', e.message); });
-	for (const view of [...VIEWS, ...(device === 'desktop' ? ['varianten'] : [])])
+	for (const view of [...(['desktop', 'handy'].includes(device) ? VIEWS : []), ...ONLY[device]])
 		for (const theme of ['hell', 'dunkel']) {
 			await page.goto(`${pathToFileURL(join(dir, 'mockups.html'))}?view=${view}&theme=${theme}`);
-			await page.locator('body').screenshot({ path: join(dir, 'png', `${view}-${device}-${theme}.png`) });
+			await page.locator('body').screenshot({ path: join(dir, 'png', view.startsWith('apple-') ? `${view}-${theme}.png` : `${view}-${device}-${theme}.png`) });
 			const found = await page.evaluate(() => {
 				const out = [];
 				const app = document.getElementById('app').getBoundingClientRect();
@@ -27,7 +30,7 @@ for (const [device, viewport] of [['desktop', { width: 1280, height: 860 }], ['h
 				const bgOf = (e) => { for (; e; e = e.parentElement) { const c = rgb(getComputedStyle(e).backgroundColor); if (c.length < 4 || c[3] > 0) return c; } return rgb(getComputedStyle(document.body).backgroundColor); };
 				for (const e of document.querySelectorAll('#app *')) {
 					const own = [...e.childNodes].filter((n) => n.nodeType === 3 && n.textContent.trim()).map((n) => n.textContent.trim()).join(' ');
-					if (!own || !e.getClientRects().length) continue;
+					if (!own || !e.getClientRects().length || e.closest('.lights')) continue;
 					const r = e.getBoundingClientRect();
 					if (!r.width) continue;
 					const s = getComputedStyle(e);
