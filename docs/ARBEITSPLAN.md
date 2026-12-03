@@ -1,11 +1,11 @@
 # Arbeitsplan
 
-## Checkpoint 03.12.2026 (4): Claude-API Stufe 1 (`A3402FAD`)
+## Checkpoint 03.12.2026 – Claude-API Stufe 1 (`A3402FAD`)
 
 - **Stand:**
   - Der Server beantwortet Personen-Nachrichten im Karten-Chat (Haiku, schwierig → Sonnet). Unklares bleibt für das Brain.
   - Freigabe je Projekt, Monatslimit, Verbrauchsanzeige mit 80-%-Warnung.
-  - ADR 0049; Details in STATUS 03.12. (4). Kein Deploy.
+  - ADR 0049; Details in STATUS „Nachtrag 03.12.2026 – Claude-API Stufe 1“. Kein Deploy.
   - Bildsichtung des Brain umgesetzt und freigegeben (`688957b`, Nachtrag `4d34ca0f`); volle Suite grün (Swift 1353/0 Fehler, Vitest 1008).
   - Nachforderung f-b9ea9a80 umgesetzt (`fdea0a92`): Freigabe nach Projektnamen, Hinweis „Weitergegeben …“ in allen Fällen, Texte ohne Technik, Wächter überspringt Server-Antworten (Orchestrator-Branch `t3/chat-waechter-server-antwort`).
 - **Nächster Schritt:**

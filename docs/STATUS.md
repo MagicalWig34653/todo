@@ -1,6 +1,6 @@
 # Status
 
-## Nachtrag 03.12.2026 (4): Claude-API Stufe 1, Chat-Antworten des Servers (Karte `A3402FAD`, Branch `t3/claude-api-chat-stufe1`; kein Deploy, kein echter API-Aufruf)
+## Nachtrag 03.12.2026 – Claude-API Stufe 1, Chat-Antworten des Servers (Karte `A3402FAD`, Branch `t3/claude-api-chat-stufe1`; kein Deploy, kein echter API-Aufruf)
 
 - **Was:** Der Server beantwortet Nachrichten von Personen im Karten-Chat selbst über die Anthropic-API.
   - Haiku 5.5, bei `art=schwierig` Sonnet 5.5.
