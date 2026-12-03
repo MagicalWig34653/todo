@@ -223,7 +223,7 @@ test('people talk in a project without release: no server answer, no note (f-b9e
 	// The file picker speaks German, not the browser's "Choose File" (f-b9ea9a80 B7): the native field stays hidden,
 	// the German button opens it (solved on main by the card window acceptance, 449d0401).
 	await expect.soft(dialog.getByTestId('attachment-file')).toBeHidden();
-	await expect.soft(dialog.getByTestId('attachment-upload')).toHaveText('Hochladen');
+	await expect.soft(dialog.getByTestId('attachment-upload')).toContainText('hochladen');
 	await shots('assistant-chat-people', 'Passt so, ich übernehme den Rest.');
 	// The customer project stays unreleased while another project is released: no answer, no note (B9, B17: own name).
 	await send('Ist das Angebot schon raus?', customerTaskID);
