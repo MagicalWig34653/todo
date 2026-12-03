@@ -13,7 +13,7 @@ import { signedInPage } from './support/session';
 // route). Without it the page's GET /v1/seats is answered by a double inside the page (fetchMock), built from the same report.
 // "Stale" and "load error" are always simulated: the server sets `stale` itself after 15 minutes, which a test cannot wait for.
 const REAL = process.env.SEATS_REAL === '1';
-const SHOTS = resolve(dirname(fileURLToPath(import.meta.url)), '../../docs/screenshots/plaetze-uebersicht');
+const SHOTS = process.env.E2E_SEATS_SHOTS ?? resolve(dirname(fileURLToPath(import.meta.url)), '../../docs/screenshots/plaetze-uebersicht');
 test.describe.configure({ mode: 'serial' });
 test.use({ serviceWorkers: 'block' });
 let page: Page;
@@ -38,6 +38,14 @@ const report = (): Report => ({
 		{ id: 'sofort', kind: 'instant', state: 'free' }
 	]
 });
+
+const cardID = () => task.id.slice(0, 8).toUpperCase();
+function reportWithoutCardProject(): Report {
+	const r = report();
+	r.seats[0] = { ...r.seats[0], projectID: undefined, card: cardID() };
+	r.seats[1] = { ...r.seats[1], state: 'running', project: project.name, projectID: project.id, taskID: task.id };
+	return r;
+}
 
 /** What the page should see: with the real route a PUT first, otherwise a double that answers GET /v1/seats from the same report. */
 let lastPut = 0;
@@ -184,6 +192,22 @@ test('a seat with card and project opens its card', async () => {
 	await expect(page.getByTestId('card-dialog')).toHaveCount(0);
 });
 
+test('a seat opens its card by task ID without a project ID and omits the action without a card', async () => {
+	await publish(reportWithoutCardProject());
+	await page.goto('/seats');
+	await expect(tile('claude-2').getByTestId('seat-project')).toContainText(project.name);
+	await expect(tile('claude-2').getByTestId('seat-card')).toHaveCount(0);
+	await expect(tile('claude-2').getByRole('link').or(tile('claude-2').getByRole('button'))).toHaveCount(0);
+
+	const open = tile('claude-1').getByRole('button', { name: `Karte öffnen: ${cardID()}` });
+	await expect(open).toBeVisible();
+	await open.click();
+	const dialog = page.getByTestId('card-dialog');
+	await expect(dialog).toHaveAttribute('aria-label', task.title);
+	await dialog.getByTestId('card-open-task').click();
+	await expect(page).toHaveURL(new RegExp(`/project/${project.id}(/list)?\\?task=${task.id}$`));
+});
+
 test('a stale snapshot says when the Brain last reported', async () => {
 	await simulate({ json: { serverTime: at(0), snapshot: { updatedAt: at(-47 * MIN), stale: true, ...report() } } });
 	await page.goto('/seats');
@@ -208,7 +232,7 @@ for (const width of [320, 390, 1280]) {
 		test(`${width} px, ${mode}: the view fits the screen`, async () => {
 			// Tall enough for the whole view in one picture.
 			await page.setViewportSize({ width, height: width === 1280 ? 1250 : 2300 });
-			await publish(report());
+			await publish(reportWithoutCardProject());
 			await page.goto('/seats');
 			await expect(page.getByTestId('seat-tile')).toHaveCount(5);
 			await scheme(mode);
