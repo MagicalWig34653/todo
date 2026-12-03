@@ -1,5 +1,14 @@
 # Status
 
+## Nachtrag 03.12.2026: Nachforderung f-131cbb00 zu Schritt 7 (Karte `7CF265B4`; nur Server, kein Deploy)
+
+- B1 (K3): MCP `update_milestone` (Titel/Datum, Zuordnungen bleiben) und `get_timeline` (bis 400 Tage, `unscheduled: true` für „Ohne Termin“), nur Grant-Projekte.
+- B2: offener Balken (nur Beginn, nicht erledigt) liegt in jedem Fenster ab dem Beginntag; erledigte Karten enden am Beginntag.
+- B3: `GET /v1/planning/timeline/unscheduled?projectID|groupID&limit&cursor` mit genau den Karten aus `unscheduledCount` (`total` = Zahl).
+- Nits: `canEdit` je Meilenstein (N2), Punkt-Karten bekommen `lateDays` ab dem Fälligkeitstag (N3), Vertrag nennt den Weg zu Vorgängern außerhalb der Zeilen (N1), Migrationstest prüft bestehende Zeilenwerte nach dem Upgrade (N4).
+- Verträge: `planning-ext.yaml` 1.5.0, `oauth-mcp.yaml` 1.30.0, Handbuch 1.73.0.
+- Tests zuerst rot (Commit „Specify open bars …“: 10 Fehlschläge in 23 Tests), Protokolle unter `~/Development/orchestrator/runtime/nachweise/todolino-ux-s7/`.
+
 ## Nachtrag 04.12.2026 (14): Seitenleiste, Nachforderung nach Abnahme R3 (Karte `24F7DABC`, Erwartung f-0354720d; nur PWA, kein Deploy)
 
 - Anlass: Abnahme R2 nach Merge (`orchestrator/runtime/abnahmen/f-0354720d.md`, Nachforderung R3): zwei Nits, ein fehlender CI-Beleg, Bild „Alles beantwortet“ und Folgekarte für die App.
@@ -60,16 +69,6 @@
 - Gemeinsam: Kopfleiste statt vier Kacheln (Reset nur, wenn gemeldet), knappe Codex-Kachel, Klartext statt `frist_ueber`/`folge`, Sofort-Platz als Ziel (Ziehen plus Knopf „Sofort starten“), am Handy unter den Plätzen; Mitglieder-Sicht nach Berechtigungskonzept Kap. 3.
 - Offen: Linos Wahl der Variante (Frage an `15E7AF83`). Danach Bau in der PWA (Vertrag `queue`, Klartext-Zuordnung in `seats.ts`, E2E). Der Orchestrator-Teil f-079be8dc ist getrennt.
 - Todolino-Werkzeuge waren in dieser Session nicht angemeldet; Board-Texte stehen in der Rückmeldung an das Brain.
-## Nachtrag 03.12.2026: Nachforderung f-131cbb00 zu Schritt 7 (Karte `7CF265B4`; nur Server, kein Deploy)
-
-- B1 (K3): MCP `update_milestone` (Titel/Datum, Zuordnungen bleiben) und `get_timeline` (bis 400 Tage, `unscheduled: true` für „Ohne Termin“), nur Grant-Projekte.
-- B2: offener Balken (nur Beginn, nicht erledigt) liegt in jedem Fenster ab dem Beginntag; erledigte Karten enden am Beginntag.
-- B3: `GET /v1/planning/timeline/unscheduled?projectID|groupID&limit&cursor` mit genau den Karten aus `unscheduledCount` (`total` = Zahl).
-- Nits: `canEdit` je Meilenstein (N2), Punkt-Karten bekommen `lateDays` ab dem Fälligkeitstag (N3), Vertrag nennt den Weg zu Vorgängern außerhalb der Zeilen (N1), Migrationstest prüft bestehende Zeilenwerte nach dem Upgrade (N4).
-- Verträge: `planning-ext.yaml` 1.5.0, `oauth-mcp.yaml` 1.30.0, Handbuch 1.73.0.
-- Tests zuerst rot (Commit „Specify open bars …“: 10 Fehlschläge in 23 Tests), Protokolle unter `~/Development/orchestrator/runtime/nachweise/todolino-ux-s7/`.
-
-
 ## Checkpoint 03.12.2026 – UX-Umbau Schritt 7: Zeitleiste, Daten (Karte `7CF265B4`, Erwartung f-131cbb00; nur Server, kein Deploy)
 
 - Neu: optionales Kalenderdatum `start_on` (`task_planning.start_on`, Migration `AddStartOnToTaskPlanning`, Text `YYYY-MM-DD`); PUT, `PATCH /v1/tasks/{id}/schedule` und MCP `update_task_planning` schreiben es nur, wenn der Schlüssel gesendet wird. `planned_at` unverändert (Kalender, automatischer Start). Wiederholungen verschieben `start_on` mit.
