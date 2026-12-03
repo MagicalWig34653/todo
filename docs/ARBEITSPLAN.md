@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 03.12.2026 (4): Seitenleiste markiert offene Fragen und Reviews (`24F7DABC`)
+
+- Stand: `summary.concerningByProject` (command-center.yaml 1.14.0) und Abzeichen in der PWA-Seitenleiste, blockierend rot mit Symbol; Details und Prüfungen in STATUS 03.12. (4). Kein Deploy.
+- Nächster Schritt: Abnahme; native App als Folgekarte (dasselbe Feld nutzen); Server-Deploy bei Lino.
+
 ## Checkpoint 03.12.2026 (3): Nachforderung f-6b118920, Runde 2 (`E3A96243`)
 
 - Stand: Löschen als eigener Schritt (Test `delete`, Lauf `failedPath`), Sperrcodes je Grund plus `deploy_target_unresolvable`, Host in der Sperrmeldung, Befunde 5 und 6, Bilder mit „Hier prüfen“-Zeilen; Details in STATUS 03.12. (3). Kein Deploy.

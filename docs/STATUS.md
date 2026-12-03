@@ -1,5 +1,16 @@
 # Status
 
+## Nachtrag 03.12.2026 (4): Seitenleiste markiert offene Fragen und Reviews (Karte `24F7DABC`, Erwartung f-0354720d; Backend + PWA + Vertrag, kein Deploy)
+
+- Anlass: Lino 3.12.: „Falls ein Review oder Fragen offen sind soll in der Seitenleiste das gekennzeichnet werden. Auch stärker wenn es was blockierendes ist.“
+- Server: `summary.concerningByProject [{projectID, questions, reviews, blocking}]` in `GET /v1/command-center` (Vertrag `command-center.yaml` 1.14.0). Gleiche Regel wie `concerningQuestions/-Reviews` (ADR 0043: für das Konto benannt oder für niemanden, Recht und Sperre geprüft); `blocking` = Fragen mit `blocking=true`. Nur bei Anfragen einer Person; bei Verbindungen (MCP) fehlt das Feld, Handbuch unverändert.
+- PWA: `AttentionMark` an jeder Projektzeile (eingeklappte Eltern zählen ihre Unterprojekte mit), an „Für dich“ und „Überblick“ (Gesamtzahl wie bisher) und am Handy-Reiter „Für dich“. Blockierend: rot mit Warnsymbol und eigenem Screenreader-Text („…, davon blockierend: n“); sonst dezent umrandet mit Sprechblase. Aktualisierung über die bestehende Live-Aktualisierung (`workspace.refreshLive`), im E2E nach Beantworten unter 4 s.
+- Entscheidungen (sonst Lino gefragt): Reviews haben kein Blockier-Merkmal und zählen dezent; Fragen sind ohne Angabe blockierend (bestehender Standard `blocking ?? true`); Pläne, Bestätigungen und Zugriffsanfragen bleiben nur in der Zahl bei „Für dich“, nicht an Projekten.
+- Prüfung: zuerst rot (`SidebarAttentionTests`: `concerningByProject missing`, Vertrag 1.13.0; Vitest `sidebarAttention.test.ts`: Modul fehlt), danach grün. Swift: `SidebarAttentionTests`, `AssignmentViewDataTests`, `PipelineStage2Tests` 28/28. Vitest 1005/1005, svelte-check 0 Fehler. E2E `sidebar-attention` 4/4 (Markierung, Beantworten → sofort dezent bzw. weg, fremdes Projekt zählt nicht, eingeklappter Elternteil), `assignment` 18/18 (im ersten Lauf unter Last einmal rot in der „Für mich“-Vorauswahl, im zweiten Lauf grün).
+- Kontrast (aus Farbwerten berechnet): blockierend hell 4,76, dunkel 6,88; dezent hell 6,41, dunkel 8,43.
+- Bilder: `~/Development/orchestrator/runtime/nachweise/todolino-seitenleiste-markierung/` mit `BILDER.md`.
+- Offen: native App (Todolino Apple) als Folgekarte; Server-Deploy bei Lino.
+
 ## Nachtrag 03.12.2026 (3): Abnahme-Nachforderung f-6b118920, Runde 2 (Karte `E3A96243`; Backend + PWA + Verträge, kein Deploy, kein TestFlight)
 
 - Anlass: Abnahme Runde 2 auf `e4ad286` „Needs changes, kein Blocker“ (Bericht `~/Development/orchestrator/runtime/abnahmen/f-6b118920.md`).
