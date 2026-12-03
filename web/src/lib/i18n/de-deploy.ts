@@ -228,7 +228,9 @@ export const deDeploy = {
 	'deploy.error.deploy_certificate_invalid': 'Das Zertifikat ist kein gültiges PEM (nur für FTPS).',
 	'deploy.error.deploy_rules_invalid': 'Die Regeln sind ungültig (Muster, Anzahl oder Zuordnung).',
 	'deploy.error.deploy_target_blocked':
-		'Diese Adresse ist als Ziel gesperrt. Gesperrt sind der Todolino-Server selbst, Loopback (127.x.x.x), 169.254.x.x, Cloud-Metadaten und reservierte Bereiche, oder der Name lässt sich nicht auflösen. Grund: Über so ein Ziel käme ein Projektmitglied an Todolino selbst oder an dessen Daten. Interne Adressen wie 192.168.x.x oder 10.x.x.x sind erlaubt. Wer den Todolino-Server betreibt, kann das ändern; in den Einstellungen gibt es dafür keinen Schalter.',
+		'Diese Adresse ist als Ziel gesperrt: Loopback (127.x.x.x, ::1), 169.254.x.x, Cloud-Metadaten oder ein reservierter Bereich, oder der Name lässt sich nicht auflösen. Grund: Über so ein Ziel käme ein Projektmitglied an Todolino selbst oder an die Zugangsdaten des Servers. Niemand kann diese Sperre aufheben, auch nicht der Betrieb. Interne Adressen wie 192.168.x.x oder 10.x.x.x sind erlaubt; bei einem Tippfehler im Namen bitte den Host prüfen.',
+	'deploy.error.deploy_target_own_server':
+		'Diese Adresse gehört zum Todolino-Server selbst. Grund: Über so ein Ziel käme ein Projektmitglied an Todolino und dessen Daten, deshalb ist das ab Werk gesperrt. Wer den Todolino-Server betreibt, kann solche Ziele freigeben, wenn Webseiten auf demselben Server liegen: Umgebungsvariable DEPLOY_ALLOW_OWN_SERVER=true setzen und Todolino neu starten. In der App gibt es dafür keinen Schalter.',
 	'deploy.error.deploy_target_not_allowed': 'Interne Adressen sind für alle Konten erlaubt. Diese Meldung kommt nur noch von Plänen aus älteren Versionen; bitte erneut planen.',
 	'deploy.error.deploy_target_limit': 'Dieses Projekt hat schon die höchste Zahl an Zielen.',
 	'deploy.error.encryption_key_missing': 'Auf dem Server fehlt der Schlüssel zum Verschlüsseln (SETTINGS_ENCRYPTION_KEY). Bitte die Administration fragen.',
@@ -244,7 +246,9 @@ export const deDeploy = {
 	'deploy.error.deploy_rename_denied':
 		'Umbenennen ist nicht erlaubt. Todolino lädt eine Datei unter einem Zwischennamen hoch und benennt sie danach um; der Server verbietet dieser Anmeldung das Umbenennen. Beim Hoster das Umbenennen erlauben.',
 	'deploy.error.deploy_time_denied':
-		'Die Änderungszeit lässt sich nicht setzen, und auch der zweite Versuch ohne Änderungszeit ist gescheitert. Rechte beim Hoster prüfen oder einen anderen Benutzer eintragen.',
+		'Die Änderungszeit lässt sich nicht setzen. Bei SFTP hat Todolino es noch einmal ohne Änderungszeit versucht, auch das ist gescheitert. Rechte beim Hoster prüfen oder einen anderen Benutzer eintragen.',
+	'deploy.error.deploy_delete_denied':
+		'Löschen ist nicht erlaubt. Der Server verbietet dieser Anmeldung, Dateien zu löschen. Der Verbindungstest lässt dann seine Probedatei (.todolino-schreibtest-….txt) im Basispfad liegen; sie kann weg. Beim Hoster das Löschen erlauben oder einen Benutzer mit Löschrecht eintragen.',
 	'deploy.error.deploy_read_denied': 'Kein Leserecht. Diese Anmeldung darf den Basispfad auf dem Server nicht lesen.',
 	'deploy.error.deploy_phpstorm_invalid': 'Das ist keine deployment.xml von PhpStorm (oder sie enthält keine Server).',
 	'deploy.error.deploy_phpstorm_missing': 'Im Repository gibt es keine .idea/deployment.xml. Datei wählen oder Inhalt einfügen.',

@@ -12,10 +12,14 @@ const HOST = SFTP_HOST ?? '10.213.0.9';
 const SHOTS = process.env.E2E_SHOTS;
 const SETTING = 'security.deployPrivateTargets';
 // What is locked, why, and who can change it.
-const BLOCKED = /^Diese Adresse ist als Ziel gesperrt\..*Todolino selbst.*Wer den Todolino-Server betreibt, kann das ändern/s;
+const BLOCKED = /^Diese Adresse ist als Ziel gesperrt:.*Grund:.*Todolino selbst.*Niemand kann diese Sperre aufheben/s;
+// Abnahme f-6b118920: an address of the server itself names the operator and the concrete way (DEPLOY_ALLOW_OWN_SERVER=true).
+const OWN = /^Diese Adresse gehört zum Todolino-Server selbst\..*Grund:.*Wer den Todolino-Server betreibt.*DEPLOY_ALLOW_OWN_SERVER=true/s;
+// An address of the backend under test (scripts/e2e-ci.sh: the container's own address); without it that check is skipped.
+const OWN_HOST = process.env.E2E_OWN_SERVER_HOST;
 const json = { headers: { 'Content-Type': 'application/json' } };
 
-test.describe.configure({ mode: 'serial' });
+test.describe.configure({ mode: 'serial', ...(SHOTS ? { timeout: 90_000 } : {}) });
 let admin: Page;
 let guest: Page;
 let projectID = '';
@@ -63,15 +67,21 @@ async function refusedOnSave(p: Page, host: string, message: RegExp) {
 	await form(p).getByRole('button', { name: 'Abbrechen' }).click();
 }
 
-/** Light and dark picture of what is on screen now. */
+/** Light and dark picture of what is on screen now, at 1280 and 390 px (abnahme f-6b118920). */
 async function shots(p: Page, name: string) {
 	if (!SHOTS) return;
 	for (const mode of ['light', 'dark'] as const) {
 		await p.emulateMedia({ colorScheme: mode });
 		await p.evaluate((m) => document.documentElement.classList.toggle('dark', m === 'dark'), mode);
-		await p.waitForTimeout(300);
-		await p.screenshot({ path: `${SHOTS}/${name}-${mode === 'light' ? 'hell' : 'dunkel'}.png` });
+		for (const [size, width, height] of [['', 1280, 900], ['-mobil', 390, 844]] as const) {
+			await p.setViewportSize({ width, height });
+			await p.waitForTimeout(300);
+			// Only when an error is shown; a locator would wait for it until the test times out.
+			await p.evaluate(() => document.querySelector('[data-testid="deploy-form-error"]')?.scrollIntoView({ block: 'center' }));
+			await p.screenshot({ path: `${SHOTS}/${name}${size}-${mode === 'light' ? 'hell' : 'dunkel'}.png`, animations: 'disabled' });
+		}
 	}
+	await p.setViewportSize({ width: 1280, height: 900 });
 	await p.emulateMedia({ colorScheme: 'light' });
 	await p.evaluate(() => document.documentElement.classList.remove('dark'));
 }
@@ -87,6 +97,13 @@ test('an administrator saves an internal address without any release; loopback, 
 	await fillTarget(admin, 'Gesperrt', '127.0.0.1');
 	await shots(admin, '2-gesperrt-mit-klartext');
 	await form(admin).getByRole('button', { name: 'Abbrechen' }).click();
+	if (OWN_HOST) {
+		await refusedOnSave(admin, OWN_HOST, OWN);
+		await fillTarget(admin, 'Eigener Server', OWN_HOST);
+		await expect(form(admin).getByTestId('deploy-form-error')).toHaveText(OWN);
+		await shots(admin, '3-eigener-server-mit-weg');
+		await form(admin).getByRole('button', { name: 'Abbrechen' }).click();
+	}
 	// Other internal ranges are open too.
 	await fillTarget(admin, 'Zweiter', '192.168.77.77');
 	await expect(dialog(admin).getByTestId('deploy-status')).toHaveText('Ziel gespeichert.');

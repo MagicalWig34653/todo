@@ -247,7 +247,8 @@ struct DeployService: Sendable {
     /// Checks every address of the host against `DeployNetworkPolicy` (ADR 0039): at save time and again before every connection.
     /// Returns the first permitted address; when the connection goes by name (`byName`, FTPS) every address must be permitted.
     /// Internal addresses are open to every account (Abnahme f-a5b894fb, Lino 2.12. 22:20); only what nobody needs as a target
-    /// is refused: loopback, link-local, cloud metadata, reserved ranges and this server itself.
+    /// is refused: loopback, link-local, cloud metadata, reserved ranges (`blocked`) and this server itself (`ownServer`, unless
+    /// the operator set `DEPLOY_ALLOW_OWN_SERVER=true`).
     @discardableResult
     func checkHostAllowed(_ host: String, port: Int, byName: Bool) async throws -> String {
         if app.deployAllowPrivateHosts { return host }
@@ -255,13 +256,16 @@ struct DeployService: Sendable {
         let addresses: [String], own: [String]
         do {
             addresses = literal ? [host] : try await app.deployAddresses(of: host, port: port)
-            own = try await app.deployServerAddresses()
+            // The operator opened the server's own addresses (DEPLOY_ALLOW_OWN_SERVER=true): they count like any other address.
+            own = app.deployAllowOwnServer ? [] : try await app.deployServerAddresses()
         } catch { throw Abort(.badRequest, reason: DeployRefusal.blocked) }
         let ownBytes = Set(own.compactMap(DeployNetworkPolicy.octets))
-        let permitted = addresses.filter { DeployNetworkPolicy.refusal($0, own: ownBytes) == nil }
+        let refusals = addresses.map { DeployNetworkPolicy.refusal($0, own: ownBytes) }
+        let permitted = zip(addresses, refusals).filter { $0.1 == nil }.map(\.0)
         // By name one forbidden address spoils the target.
         if let first = permitted.first, !byName || permitted.count == addresses.count { return first }
-        throw Abort(.badRequest, reason: DeployRefusal.blocked)
+        // What nobody can open wins over what the operator could open.
+        throw Abort(.badRequest, reason: refusals.contains(DeployRefusal.blocked) || refusals.allSatisfy({ $0 == nil }) ? DeployRefusal.blocked : DeployRefusal.ownServer)
     }
 
     /// Where the transport connects: SFTP and plain FTP use the checked address (no second name lookup by rclone or

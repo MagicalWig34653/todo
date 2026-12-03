@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 03.12.2026 (2): Nachforderung f-6b118920 (`E3A96243`)
+
+- Stand: Löschcode `deploy_delete_denied`, Betriebsschalter `DEPLOY_ALLOW_OWN_SERVER` mit eigenem Code `deploy_target_own_server`, Bilder 390/1280 hell/dunkel; Details und Testnachweise in STATUS 03.12. (2). Kein Deploy.
+- Nächster Schritt: erneute Abnahme; Lino entscheidet, ob die eigene Serveradresse ab Werk gesperrt bleibt; Server-Deploy bei Lino.
+
 ## Checkpoint 03.12.2026: Deploy-Sperren und chtimes (`E3A96243`, f-6b118920)
 
 - Stand: umgesetzt, auf Variante A zusammengeführt, gepusht (`00c7fa7`), CI und E2E grün (siehe STATUS 03.12.), ADR 0039 Nachtrag, `deploy.yaml` 1.13.0, Handbuch 1.67.0. Kein Deploy.

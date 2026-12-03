@@ -473,6 +473,78 @@ test('capture the Deploy states at phone and desktop sizes in both themes', asyn
 			await expect(view().getByTestId('deploy-transfer')).toBeDisabled();
 			await shot('fehlende-abhaengigkeit');
 
+			// Abnahme f-6b118920: the new texts of the Deploy right, the modification time, a refused delete and the locks.
+			const upload = { ...deleted, files: [{ path: 'kontakt.php', serverPath: 'kontakt.php', action: 'upload', reason: 'new' }],
+				summary: { upload: 1, delete: 0 } };
+			await mockServer([
+				{ url: `${base}/plans`, method: 'POST', json: { ok: true, plan: upload } },
+				{ url: requestURL, method: 'POST', json: { ...upload, state: 'requested' } },
+				{ url: `/v1/deploy-plans/${planID}/approve`, method: 'POST', json: { ...upload, state: 'succeeded', written: ['kontakt.php'], timeKept: false } }
+			]);
+			await page.goto(route);
+			await view().getByTestId('deploy-transfer').click();
+			await expect(view().getByTestId('deploy-result').getByTestId('deploy-plan-timenote')).toContainText('Änderungszeit');
+			await view().getByTestId('deploy-result').evaluate((e) => e.scrollIntoView({ block: 'center' }));
+			await shot('abgleich-ohne-aenderungszeit');
+
+			await mockServer([
+				{ url: `${base}/plans`, method: 'POST', json: { ok: true, plan: deleted } },
+				{ url: requestURL, method: 'POST', json: { ...deleted, state: 'requested' } },
+				{ url: `/v1/deploy-plans/${planID}/approve`, method: 'POST',
+					json: { ...deleted, state: 'failed', code: 'deploy_delete_denied', failedStep: 'write', failedFolder: '', written: [] } }
+			]);
+			await page.goto(route);
+			await row('kontakt.php').getByRole('combobox').selectOption('skip');
+			await row('designer.html').getByRole('combobox').selectOption('delete');
+			await view().getByTestId('deploy-transfer').click();
+			await view().getByTestId('deploy-approval-confirm').click();
+			await expect(view().getByTestId('deploy-result')).toContainText('Beim Schreiben: Löschen ist nicht erlaubt.');
+			await view().getByTestId('deploy-result').evaluate((e) => e.scrollIntoView({ block: 'center' }));
+			await shot('abgleich-loeschen-verweigert');
+
+			await mockServer([{ url: `${base}/plans`, method: 'GET', json: { items: [{ ...agentProposal(), id: planID, targetName: original.name, requestedBy: 'Reiter Tester', state: 'succeeded', written: ['kontakt.php'], timeKept: false,
+				createdAt: '2026-12-03T09:00:00Z', approvedBy: 'Reiter Tester', approvedAt: '2026-12-03T09:01:00Z' }] } }]);
+			await page.goto(route);
+			await view().getByRole('button', { name: 'Verlauf', exact: true }).click();
+			await expect(view().getByTestId('deploy-plans').getByTestId('deploy-plan-timenote')).toContainText('Änderungszeit');
+			await shot('verlauf-ohne-aenderungszeit');
+
+			await mockServer([
+				{ url: `${base}/test`, method: 'POST', json: { ok: true, files: 12, read: true, write: true, timeKept: false } }
+			]);
+			await page.goto(route);
+			await view().getByTestId('deploy-tab-manage').click();
+			const targetsDialog = page.getByTestId('deploy-targets-dialog');
+			await targetsDialog.getByTestId('deploy-target').first().getByTestId('deploy-test').click();
+			await expect(targetsDialog.getByTestId('deploy-test-timenote')).toContainText('Änderungszeit');
+			await targetsDialog.getByTestId('deploy-test-timenote').evaluate((e) => e.scrollIntoView({ block: 'center' }));
+			await shot('verbindungstest-ohne-aenderungszeit');
+
+			await mockServer([
+				{ url: `${base}/test`, method: 'POST', json: { ok: false, code: 'deploy_delete_denied', files: 12, read: true, write: false, step: 'write', failedFolder: '' } }
+			]);
+			await targetsDialog.getByTestId('deploy-target').first().getByTestId('deploy-test').click();
+			await expect(targetsDialog.getByTestId('deploy-test-result')).toContainText('Löschen ist nicht erlaubt');
+			await targetsDialog.getByTestId('deploy-test-result').evaluate((e) => e.scrollIntoView({ block: 'center' }));
+			await shot('verbindungstest-loeschen-verweigert');
+
+			for (const [code, host, name] of [['deploy_target_own_server', '203.0.113.50', 'sperre-eigener-server'], ['deploy_target_blocked', '127.0.0.1', 'sperre-loopback']] as const) {
+				await mockServer([{ url: projectTargets, method: 'POST', status: 400, json: { error: true, reason: code } }]);
+				await page.goto(route);
+				await view().getByTestId('deploy-tab-manage').click();
+				await targetsDialog.getByTestId('deploy-add').click();
+				const targetForm = targetsDialog.getByTestId('deploy-form');
+				await targetForm.getByLabel('Name', { exact: true }).fill('Eigene Seite');
+				await targetForm.getByLabel('Host').fill(host);
+				await targetForm.getByLabel('Basispfad').fill('site');
+				await targetForm.getByLabel('Benutzer').fill('deploy');
+				await targetForm.getByLabel('Passwort', { exact: true }).fill('form-Geheim-1');
+				await targetForm.getByTestId('deploy-save').click();
+				await expect(targetForm.getByTestId('deploy-form-error')).toContainText(code === 'deploy_target_own_server' ? 'DEPLOY_ALLOW_OWN_SERVER=true' : 'Niemand kann diese Sperre aufheben');
+				await targetForm.getByTestId('deploy-form-error').evaluate((e) => e.scrollIntoView({ block: 'center' }));
+				await shot(name);
+			}
+
 			await reader.emulateMedia({ colorScheme: mode, reducedMotion: 'reduce' });
 			await reader.setViewportSize(viewport);
 			await reader.goto(route);

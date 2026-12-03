@@ -129,7 +129,7 @@
 							{#if canDeploy && isOpenPlan(plan)}
 								<Button size="sm" data-testid="deploy-plan-review" disabled={busy} onclick={() => onreview(plan)}>{t('deploy.variant.reviewPlan')}</Button>
 							{:else}
-								<Button size="sm" variant="outline" data-testid="deploy-plan-rollback" disabled={busy} onclick={() => onrollback(plan)}>
+								<Button size="sm" variant="outline" class="h-auto min-h-8 max-w-full whitespace-normal py-1.5 text-left [overflow-wrap:anywhere]" data-testid="deploy-plan-rollback" disabled={busy} onclick={() => onrollback(plan)}>
 									{t(plan.kind === 'rollback' ? 'deploy.plans.rollbackAgain' : 'deploy.plans.rollback')}
 								</Button>
 							{/if}

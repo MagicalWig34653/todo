@@ -87,6 +87,8 @@ info:
     Handbuch 1.67.0 (Karte E3A96243, ADR 0039 Nachtrag 3.12.2026, contracts/deploy.yaml 1.13.0, ohne Änderung der Werkzeuge): Freigeben, Hochladen, Holen,
     Löschen und Rückweg verlangen die Rolle edit statt manage; interne Zieladressen sind für jedes Konto offen; neue Codes deploy_folder_denied,
     deploy_rename_denied, deploy_time_denied; deploy_target_not_allowed wird nicht mehr ausgegeben. Keine neuen Werkzeuge, Parameter oder Scopes.
+    Handbuch 1.68.0 (Abnahme f-6b118920, contracts/deploy.yaml 1.14.0, ohne Änderung der Werkzeuge): neue Codes deploy_delete_denied
+    (Löschen verweigert) und deploy_target_own_server (Adresse des Todolino-Servers, Betreiberschalter DEPLOY_ALLOW_OWN_SERVER=true).
 servers:
   - url: http://localhost:28080
 paths:

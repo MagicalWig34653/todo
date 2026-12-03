@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Todolino Deploy-Ziele (SFTP, FTP, FTPS) – Phase 1a bis 3 (Schreiben nur auf Test-Ziele, nur nach Freigabe)
-  version: 1.13.0
+  version: 1.14.0
   description: |
     Karte 354ADE12, ADR 0039, Konzept im Orchestrator docs/konzept-deploy-sftp.md (Abschnitt 8 vor 1–7).
 
@@ -30,10 +30,12 @@ info:
     Öffentliche und interne Adressen (10/8, 172.16/12, 192.168/16, 100.64/10, fc00::/7): alle Konten, ohne Freigabe (1.13.0, ADR 0039
     Nachtrag 3.12.2026). deploy_target_not_allowed wird nicht mehr ausgegeben (nur noch in Plänen und Clients älterer Versionen lesbar); die
     Servereinstellung security.deployPrivateTargets wird weiter angenommen und hat keine Wirkung; saved_by wird nicht mehr geprüft.
-    Immer abgelehnt (deploy_target_blocked; Klartext: was, warum, wer es ändern kann):
-    Loopback, 169.254.0.0/16 und fe80::/10, Cloud-Metadaten, reservierte Bereiche, IPv4-mapped und andere Übergangsformen, die
-    Adressen des Todolino-Servers selbst (Netzwerkschnittstellen und die Namen aus RP_ORIGIN/OAUTH_ISSUER), unbekannte Namen.
-    FTPS verbindet über den Namen; dort muss jede Adresse des Namens erlaubt sein. Der Testschalter DEPLOY_ALLOW_PRIVATE_HOSTS=1
+    Immer abgelehnt (deploy_target_blocked; Klartext: was, warum, und dass niemand es aufheben kann):
+    Loopback, 169.254.0.0/16 und fe80::/10, Cloud-Metadaten, reservierte Bereiche, IPv4-mapped und andere Übergangsformen, unbekannte Namen.
+    Ab Werk abgelehnt (deploy_target_own_server, 1.14.0, Abnahme f-6b118920): die Adressen des Todolino-Servers selbst
+    (Netzwerkschnittstellen und die Namen aus RP_ORIGIN/OAUTH_ISSUER). Wer den Server betreibt, öffnet sie mit der Umgebungsvariable
+    DEPLOY_ALLOW_OWN_SERVER=true (wirkt auch mit --env production; für Webseiten auf demselben Host). Trifft ein Name beides, gilt
+    deploy_target_blocked. FTPS verbindet über den Namen; dort muss jede Adresse des Namens erlaubt sein. Der Testschalter DEPLOY_ALLOW_PRIVATE_HOSTS=1
     wirkt nur ohne --env production.
 
     Käfig: basePath ohne `..`, `.` und leere Segmente ("/" = Wurzel, "" = Login-Verzeichnis); Symlinks auf SFTP werden weder gelistet
@@ -130,7 +132,7 @@ info:
     Der Zielserver wird erst danach gelesen. Ein Webhook ist nicht nötig. Konto löschen entfernt Verbindungen und Zuordnungen.
 
     Fehlercodes der Verbindung: deploy_host_key_unconfirmed, deploy_host_key_mismatch, deploy_tls_untrusted, deploy_auth_failed,
-    deploy_base_path_missing, deploy_unreachable, deploy_target_blocked, deploy_target_not_allowed (veraltet), deploy_transport_unavailable (rclone fehlt),
+    deploy_base_path_missing, deploy_unreachable, deploy_target_blocked, deploy_target_own_server, deploy_target_not_allowed (veraltet), deploy_transport_unavailable (rclone fehlt),
     deploy_secret_unreadable (Schlüssel rotiert), deploy_failed. Antworten und Logs enthalten nie Zugangsdaten oder Ausgaben von rclone.
 
     Rechte auf dem Server (1.7.0, Karte A6B8A6E0): "Permission denied" ist nie mehr deploy_auth_failed, sondern deploy_read_denied
@@ -164,7 +166,9 @@ info:
     wiederholt der Server die Datei einmal ohne Änderungszeit und der Lauf gelingt; Plan und Verbindungstest tragen dann `timeKept: false`
     (die Dateien tragen die Zeit des Hochladens). Scheitert auch das, antwortet er deploy_time_denied. Neue Codes statt eines pauschalen
     deploy_write_denied: deploy_folder_denied (Ordner anlegen), deploy_rename_denied (Umbenennen der Zwischendatei), deploy_time_denied
-    (Änderungszeit); deploy_write_denied bleibt für das Anlegen einer Datei. Der Abgleich der Änderungen prüft gegen den gespeicherten Serverstand
+    (Änderungszeit); deploy_write_denied bleibt für das Anlegen einer Datei. 1.14.0 (Abnahme f-6b118920): deploy_delete_denied, wenn der
+    Server das Löschen verweigert (Lauf mit Löschungen, Probedatei des Verbindungstests; die Probedatei bleibt dann liegen). Den zweiten
+    Versuch ohne Änderungszeit gibt es nur bei SFTP. Der Abgleich der Änderungen prüft gegen den gespeicherten Serverstand
     (Hash, Größe und Änderungszeit des Servers nach dem eigenen Lauf), nicht gegen Zeitstempel; Zeitstempel des Repos gelten nur für
     Dateien, die Todolino nie geschrieben hat.
 
@@ -281,7 +285,7 @@ paths:
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/DeployTargetWrite'}}}}
       responses:
         '201': {description: Angelegt, content: {application/json: {schema: {$ref: '#/components/schemas/DeployTarget'}}}}
-        '400': {description: 'deploy_name_invalid, deploy_stage_invalid, deploy_protocol_invalid, deploy_host_invalid, deploy_port_invalid, deploy_base_path_invalid, deploy_username_invalid, deploy_credentials_required, deploy_credentials_ambiguous, deploy_private_key_invalid, deploy_certificate_invalid, deploy_rules_invalid, deploy_target_blocked, deploy_target_not_allowed, deploy_target_limit'}
+        '400': {description: 'deploy_name_invalid, deploy_stage_invalid, deploy_protocol_invalid, deploy_host_invalid, deploy_port_invalid, deploy_base_path_invalid, deploy_username_invalid, deploy_credentials_required, deploy_credentials_ambiguous, deploy_private_key_invalid, deploy_certificate_invalid, deploy_rules_invalid, deploy_target_blocked, deploy_target_own_server, deploy_target_not_allowed, deploy_target_limit'}
         '401': {description: Keine Personen-Sitzung}
         '404': {description: Projekt unbekannt oder ohne manage}
         '409': {description: encryption_key_missing}

@@ -86,6 +86,8 @@ struct RcloneDeployTransport: DeployTransport {
             guard writing else { return "deploy_read_denied" }
             // Which step of a write the server refused (abnahme f-a5b894fb): folder, rename, time, or the file itself.
             if s.contains("mkparentdir failed") || s.contains("mkdir ") { return "deploy_folder_denied" }
+            // Abnahme f-6b118920: a refused delete is no refused create.
+            if s.contains("couldn't delete") || s.contains("remove /") { return "deploy_delete_denied" }
             if s.contains("rename failed") { return "deploy_rename_denied" }
             if isTimeRefusal(stderr) { return "deploy_time_denied" }
             return "deploy_write_denied"
@@ -464,10 +466,13 @@ struct RcloneDeployTransport: DeployTransport {
         return best?.1
     }
 
-    static let writeDeniedCodes: Set<String> = ["deploy_write_denied", "deploy_folder_denied", "deploy_rename_denied", "deploy_time_denied"]
+    static let writeDeniedCodes: Set<String> = ["deploy_write_denied", "deploy_folder_denied", "deploy_rename_denied", "deploy_time_denied",
+                                                "deploy_delete_denied"]
 
-    static func writeError(_ stderr: String, paths: [String]) -> DeployTransportError {
-        let code = classify(stderr, writing: true)
+    /// `deleting`: the refusal came from `delete`, so a plain "permission denied" is a refused delete, never a refused create.
+    static func writeError(_ stderr: String, paths: [String], deleting: Bool = false) -> DeployTransportError {
+        var code = classify(stderr, writing: true)
+        if deleting, code == "deploy_write_denied" { code = "deploy_delete_denied" }
         return DeployTransportError(code: code, path: Self.writeDeniedCodes.contains(code) ? refusedPath(stderr, among: paths) : nil)
     }
 
@@ -514,6 +519,6 @@ struct RcloneDeployTransport: DeployTransport {
         let list = Self.fileList(paths, dir: dir)
         let out = try await Self.run(rclone, args + ["delete", "--files-from-raw", list.path, Self.directoryRemote], dir: dir, timeout: timeout,
                                      remoteDirectory: Self.directory(c))
-        guard out.status == 0 else { throw Self.writeError(out.stderr, paths: paths) }
+        guard out.status == 0 else { throw Self.writeError(out.stderr, paths: paths, deleting: true) }
     }
 }

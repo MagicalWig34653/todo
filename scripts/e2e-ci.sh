@@ -74,8 +74,13 @@ for entry in "$@"; do
     ran=$((ran + 1))
     echo "=== $spec [$browser] ==="
     if ! start_backend; then failed="$failed $spec:$browser(start)"; continue; fi
-    unset E2E_PRIVATE_SFTP_HOST
+    unset E2E_PRIVATE_SFTP_HOST E2E_OWN_SERVER_HOST
     if [ "$spec" = deploy-private ] && ! start_private_sftp; then failed="$failed $spec:$browser(sftp)"; continue; fi
+    # The backend container's own address: a target there is the Todolino server itself (deploy_target_own_server).
+    if [ "$spec" = deploy-private ]; then
+      E2E_OWN_SERVER_HOST="$(docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$NAME")"
+      [ -n "$E2E_OWN_SERVER_HOST" ] && export E2E_OWN_SERVER_HOST
+    fi
     if ! (cd "$(dirname "$0")/../web" && E2E_BASE_URL="$ORIGIN" npx playwright test "e2e/$spec.spec.ts" --project="$browser" --reporter=line --output="test-results/$spec-$browser-$ran"); then
       case "$ADVISORY" in
         *" $spec "*) advisory="$advisory $spec:$browser" ;;

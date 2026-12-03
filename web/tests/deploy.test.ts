@@ -59,11 +59,18 @@ describe('deploy form', () => {
 	it('says what is locked, why, and who can change it; internal addresses are no longer refused', () => {
 		const blocked = deployErrorText('deploy_target_blocked');
 		// What: the Todolino server itself, loopback, link-local, metadata. Why: access to Todolino and its data. Who: the operator.
-		expect(blocked).toContain('Todolino-Server selbst');
 		expect(blocked).toContain('Loopback');
 		expect(blocked).toContain('169.254');
 		expect(blocked).toContain('Grund:');
-		expect(blocked).toContain('Wer den Todolino-Server betreibt, kann das ändern');
+		// Abnahme f-6b118920: nobody can open these, and the text says so instead of naming someone without a way.
+		expect(blocked).toContain('Niemand kann diese Sperre aufheben');
+		expect(blocked).not.toContain('Todolino-Server selbst');
+		const own = deployErrorText('deploy_target_own_server');
+		// What, why, and who changes it with which concrete step.
+		expect(own).toContain('Todolino-Server selbst');
+		expect(own).toContain('Grund:');
+		expect(own).toContain('DEPLOY_ALLOW_OWN_SERVER=true');
+		expect(own).toContain('Wer den Todolino-Server betreibt');
 		expect(blocked).toContain('192.168.x.x');
 		// The old code is no longer returned; it only reads as a hint for plans of older versions.
 		const old = deployErrorText(new ApiError(400, 'deploy_target_not_allowed'));
@@ -268,12 +275,20 @@ describe('rights on the server (card A6B8A6E0)', () => {
 	});
 
 	it('says what was refused in each step instead of "Kein Schreibrecht" (abnahme f-a5b894fb)', () => {
-		const texts = ['deploy_write_denied', 'deploy_folder_denied', 'deploy_rename_denied', 'deploy_time_denied'].map((c) => deployErrorText(c));
-		expect(new Set(texts).size).toBe(4);
+		const texts = ['deploy_write_denied', 'deploy_folder_denied', 'deploy_rename_denied', 'deploy_time_denied', 'deploy_delete_denied'].map((c) =>
+			deployErrorText(c)
+		);
+		expect(new Set(texts).size).toBe(5);
 		expect(texts.some((x) => x.includes('Kein Schreibrecht'))).toBe(false);
 		expect(deployErrorText('deploy_folder_denied')).toContain('Ordner anlegen');
 		expect(deployErrorText('deploy_rename_denied')).toContain('Umbenennen');
 		expect(deployErrorText('deploy_time_denied')).toContain('Änderungszeit');
+		// Abnahme f-6b118920: a refused delete never says "Dateien anlegen"; the connection test's probe file is named.
+		expect(deployErrorText('deploy_delete_denied')).toMatch(/^Löschen ist nicht erlaubt\./);
+		expect(deployErrorText('deploy_delete_denied')).not.toContain('anlegen ist nicht erlaubt');
+		expect(deployErrorText('deploy_delete_denied')).toContain('.todolino-schreibtest-');
+		// Only SFTP tries a second time without the time.
+		expect(deployErrorText('deploy_time_denied')).toContain('Bei SFTP');
 		expect(failureText('deploy_rename_denied', 'write', 'css')).toMatch(/^Beim Schreiben: Umbenennen ist nicht erlaubt\..*Betroffener Ordner: css$/);
 	});
 

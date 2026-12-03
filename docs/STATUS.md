@@ -1,5 +1,16 @@
 # Status
 
+## Nachtrag 03.12.2026 (2): Abnahme-Nachforderung f-6b118920 (Karte `E3A96243`; Backend + PWA + Verträge, kein Deploy, kein TestFlight)
+
+- Anlass: Abnahme „Needs changes“ mit drei Punkten; Kern erfüllt, kein Rückbau.
+- (1) Löschen verweigert: eigener Code `deploy_delete_denied` mit Klartext („Löschen ist nicht erlaubt …“, Probedatei des Verbindungstests bleibt liegen). Erkannt an rclones „Couldn't delete …“ (gemessen gegen atmoz/sftp mit `internal-sftp -P remove`); `RcloneDeployTransport.delete` meldet einen allgemeinen Schreibfehler ebenfalls als Löschfehler. Vierter Testlogin `keinloeschen` in `scripts/test-deploy-servers.sh`.
+- (2) Weg aus der Sperre: zwei Codes. `deploy_target_blocked` (Loopback, Link-Local, Metadaten, reserviert, nicht auflösbar) sagt jetzt ehrlich „Niemand kann diese Sperre aufheben, auch nicht der Betrieb“. Neu `deploy_target_own_server` für Adressen des Todolino-Servers selbst: der Betrieb öffnet sie mit `DEPLOY_ALLOW_OWN_SERVER=true` (wirkt auch in Produktion; Swarm `config-extra.tsv`, `config-help.tsv`, `stack*.yaml`, `stack.env.example`, KONFIGURATION.md). ADR 0039 Nachtrag (2), `deploy.yaml` 1.14.0, Handbuch 1.68.0. `deploy_time_denied` nennt die Wiederholung nur noch für SFTP.
+- (3) Bilder 390/1280 hell/dunkel: Abgleich, Verlauf und Verbindungstest mit Änderungszeit-Hinweis, Nur-Ansicht-Kasten mit Deploy-Recht, Bearbeiter mit „Synchronisieren“/„Prüfen“, Löschen verweigert (Verbindungstest und Lauf, echt und gemockt), beide Sperrmeldungen. Ablage: Orchestrator `runtime/nachweise/todolino-deploy-sperren-nachforderung/`.
+- Testcode: `deploy-private.spec.ts` wartete beim Bild ohne Fehlerkasten bis zum Timeout auf `deploy-form-error`; jetzt nur `querySelector`. `E2E_OWN_SERVER_HOST` (in `scripts/e2e-ci.sh` die Container-Adresse) prüft die Sperre der eigenen Adresse im echten Backend.
+- Oberfläche: Der Knopf „Wiederherstellung des zurückgenommenen Stands planen“ im Verlauf lief bei 390 px über den Rand (409 px, neues Bild mit Überlaufprüfung zeigte es); er bricht jetzt um.
+- Prüfung: zuerst rot (Swift `DeployChtimesTests` 3 Fehler, `DeployPrivateTargetTests` ohne Schalter nicht übersetzbar, Vitest 2 Fehler, PWA-E2E Überlauf 409 > 390), danach grün: `swift test` 1334 (37 übersprungen; zwei Tests mit fester Handbuchversion 1.67.0 nachgezogen und einzeln grün), Deploy mit echten Servern 158, Vitest 997, `svelte-check` 0, `scripts/test-settings.sh` 264, `scripts/deploy-pwa-e2e.sh` 13/13, `deploy-tab` 17/17, `deploy-private` 3 (1 übersprungen, eigene Adresse über `E2E_OWN_SERVER_HOST`); Bilder hell/dunkel angesehen.
+- Offen für Lino: Soll die eigene Adresse ab Werk gesperrt bleiben (jetzt: ja, Betrieb kann sie öffnen)?
+
 ## Nachtrag 03.12.2026: Deploy ohne künstliche Sperren und ohne chtimes-Abbruch (Karte `E3A96243`, Erwartung f-6b118920; Backend + PWA + Verträge, kein Deploy, kein TestFlight)
 
 - Anlass: Abnahme f-a5b894fb (Needs changes): Upload scheiterte an einem Hoster ohne chtimes, Meldung „Kein Schreibrecht“; Vaty (Bearbeiten) konnte nicht freigeben; interne Ziele nur für Administratoren.

@@ -192,12 +192,14 @@ final class DeployPrivateTargetTests: XCTestCase {
             // Every name is listed, and the widest networks the list accepts.
             try await f.release(bad.keys.filter { $0 != "localhost" }.sorted().joined(separator: ",")
                                 + ",10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10,fc00::/7")
-            for host in bad.keys.sorted() { try await f.expect(host, "deploy_target_blocked") }
+            // The server itself has its own code (abnahme f-6b118920): its operator can open it, nobody can open the rest.
+            func code(_ host: String) -> String { ["self.example.org", "self6.example.org", "10.45.0.9", "fd12::9"].contains(host) ? "deploy_target_own_server" : "deploy_target_blocked" }
+            for host in bad.keys.sorted() { try await f.expect(host, code(host)) }
             let guest = try await f.guest()
             for literal in ["127.0.0.1", "127.9.9.9", "::1", "169.254.169.254", "169.254.1.1", "0.0.0.0", "10.45.0.9", "fd12::9",
                             "fd00:ec2::254", "fd20:ce::254"] {
-                try await f.expect(literal, "deploy_target_blocked")
-                try await f.expect(literal, "deploy_target_blocked", session: guest.session, project: guest.project)
+                try await f.expect(literal, code(literal))
+                try await f.expect(literal, code(literal), session: guest.session, project: guest.project)
             }
         }
     }
@@ -218,7 +220,33 @@ final class DeployPrivateTargetTests: XCTestCase {
     func testEveryAddressSpellingOfTheServerIsRefused() async throws {
         try await fixture { f in
             try await f.release("fc00::/7")
-            try await f.expect("fd12:0:0:0:0:0:0:9", "deploy_target_blocked")
+            try await f.expect("fd12:0:0:0:0:0:0:9", "deploy_target_own_server")
+        }
+    }
+
+    /// Abnahme f-6b118920, Befund 2: the message named the operator but gave no way. `DEPLOY_ALLOW_OWN_SERVER=true` (also in production)
+    /// opens the server's own addresses, for sites on the same host as Todolino. Loopback, link-local and metadata stay refused.
+    func testTheOperatorOpensTheServersOwnAddressesWithAnEnvironmentVariable() async throws {
+        let names: [String: [String]] = ["self.example.org": ["10.45.0.9"], "loop.example.org": ["127.0.0.1"], "mixed.example.org": ["10.45.0.9", "127.0.0.1"]]
+        try await fixture(names) { f in
+            XCTAssertFalse(f.app.deployAllowOwnServer)
+            try await f.expect("self.example.org", "deploy_target_own_server")
+            // A name that also points at loopback stays blocked by the rule nobody can open (FTPS: every address counts).
+            try await f.expect("mixed.example.org", "deploy_target_blocked", proto: "ftps")
+
+            setenv("DEPLOY_ALLOW_OWN_SERVER", "true", 1)
+            defer { unsetenv("DEPLOY_ALLOW_OWN_SERVER") }
+            f.app.environment = .production
+            defer { f.app.environment = .testing }
+            XCTAssertTrue(f.app.deployAllowOwnServer, "the operator's switch works in production")
+            let guest = try await f.guest()
+            for (host, proto) in [("self.example.org", "sftp"), ("10.45.0.9", "sftp"), ("fd12::9", "ftp")] {
+                let r = try await f.create(host, proto: proto, session: guest.session, project: guest.project)
+                XCTAssertEqual(r.status, .created, "\(host): \(r.body)")
+            }
+            for host in ["loop.example.org", "127.0.0.1", "169.254.169.254", "fd00:ec2::254"] { try await f.expect(host, "deploy_target_blocked") }
+            try await f.expect("mixed.example.org", "deploy_target_blocked", proto: "ftps")
+            XCTAssertEqual(f.transport.scannedHosts, [])
         }
     }
 
@@ -268,10 +296,10 @@ final class DeployPrivateTargetTests: XCTestCase {
             let r = try await f.create("evil.example.org", session: guest.session, project: guest.project)
             XCTAssertEqual(r.status, .created, "\(r.body)")
             let id = try XCTUnwrap(r.body["id"] as? String)
-            for bad in ["10.45.0.9", "127.0.0.1", "169.254.169.254"] {
+            for (bad, code) in [("10.45.0.9", "deploy_target_own_server"), ("127.0.0.1", "deploy_target_blocked"), ("169.254.169.254", "deploy_target_blocked")] {
                 f.resolver.set("evil.example.org", [bad])
                 let test = try await f.call(.POST, "/v1/deploy-targets/\(id)/test", [:], session: guest.session)
-                XCTAssertEqual(test.body["code"] as? String, "deploy_target_blocked", "\(bad): \(test.body)")
+                XCTAssertEqual(test.body["code"] as? String, code, "\(bad): \(test.body)")
             }
             XCTAssertEqual(f.transport.scannedHosts, [])
         }
