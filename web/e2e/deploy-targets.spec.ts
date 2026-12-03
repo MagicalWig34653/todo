@@ -758,6 +758,27 @@ test('real FTPS server: production uploads only after a person confirms it, and 
 	expect(sh('find /home/deploy/prod-pwa -type f')).toBe('');
 });
 
+/** Light and dark, desktop and phone, of one plan in the history of the first target of `project`. */
+async function shotPlans(name: string, project: string, planID: string) {
+	mkdirSync(SHOTS!, { recursive: true });
+	for (const mode of ['light', 'dark'] as const) {
+		await theme(mode);
+		// The project is opened on the desktop layout (the phone layout has no project list), then resized.
+		await page.setViewportSize({ width: 1280, height: 900 });
+		await openPlans(project);
+		await page.waitForTimeout(800); // the tab fades in
+		for (const [size, width, height] of [['', 1280, 900], ['-mobil', 390, 844]] as const) {
+			await page.setViewportSize({ width, height });
+			await planCard(planID).evaluate((e) => e.scrollIntoView({ block: 'start' }));
+			await page.screenshot({ path: `${SHOTS}/uploads-${name}${size}-${mode === 'light' ? 'hell' : 'dunkel'}.png` });
+			await noOverflow(`${name} ${width}px`);
+		}
+	}
+	await page.setViewportSize({ width: 1280, height: 860 });
+	await theme('light');
+	await openPlans(project);
+}
+
 /** Light and dark, desktop and phone, of the open dialog with `focus` in view (a reload would lose the state). */
 async function shotBoth(name: string, focus: Locator) {
 	mkdirSync(SHOTS!, { recursive: true });
@@ -821,8 +842,8 @@ test('real SFTP server: a person with the role Bearbeiten (like Vaty) approves, 
 		await vaty.getByTestId('deploy-targets-open').click();
 		const vdialog = vaty.getByTestId('deploy-targets-dialog');
 		const vrow = vdialog.getByTestId('deploy-target').first();
-		// Deploy right: upload, test, sync and plans are there; changing the target is not.
-		await expect(vrow.getByTestId('deploy-upload')).toBeVisible();
+		// Deploy right: test and history are there; changing the target is not.
+		await expect(vrow.getByTestId('deploy-test')).toBeVisible();
 		await expect(vrow.getByTestId('deploy-plans-open')).toBeVisible();
 		await expect(vrow.getByTestId('deploy-edit')).toHaveCount(0);
 		await expect(vrow.getByTestId('deploy-delete')).toHaveCount(0);
@@ -830,18 +851,24 @@ test('real SFTP server: a person with the role Bearbeiten (like Vaty) approves, 
 		await expect(vdialog.getByText(/Ziele anlegen und ändern dürfen nur Personen mit der Rolle „Verwalten“/)).toBeVisible();
 		await expect(vdialog.getByText(/Hochladen, Freigeben, Holen und Löschen dürfen Personen mit der Rolle „Bearbeiten“/)).toBeVisible();
 
+		// The history opens in the project's Deploy tab: review page, confirm, done.
 		await vrow.getByTestId('deploy-plans-open').click();
-		const vplan = vdialog.locator(`[data-testid="deploy-plan"][data-plan-id="${id}"]`);
+		const vplans = vaty.getByTestId('deploy-plans');
+		const vplan = vplans.locator(`[data-testid="deploy-plan"][data-plan-id="${id}"]`);
 		await expect(vplan.getByTestId('deploy-plan-state')).toHaveText('wartet auf Freigabe', { timeout: 30_000 });
-		await expect(vdialog.getByText(/Freigeben dürfen nur Personen mit der Rolle „Verwalten“/)).toHaveCount(0);
-		await vplan.getByTestId('deploy-plan-approve').click();
+		await expect(vplans.getByText(/Freigeben dürfen/)).toHaveCount(0);
+		const approve = async (card: Locator) => {
+			await card.getByTestId('deploy-plan-review').click();
+			await vaty.getByTestId('deploy-approval').getByTestId('deploy-approval-confirm').click();
+		};
+		await approve(vplan);
 		await expect(vplan.getByTestId('deploy-plan-state')).toHaveText('ausgeführt', { timeout: 60_000 });
 		expect(serverFile('deploy', 'vaty/neu.php')).toBe('<?php echo "Vaty";\n');
 		// And the way back is theirs, too.
 		await vplan.getByTestId('deploy-plan-rollback').click();
-		await expect(vdialog.getByTestId('deploy-plans-status')).toHaveText('Rückweg geplant. Prüfe ihn und gib ihn frei.', { timeout: 60_000 });
-		const back = vdialog.locator('[data-testid="deploy-plan"][data-kind="rollback"]');
-		await back.getByTestId('deploy-plan-approve').click();
+		await expect(vplans.getByTestId('deploy-plans-status')).toHaveText('Rückweg geplant. Prüfe ihn und gib ihn frei.', { timeout: 60_000 });
+		const back = vplans.locator('[data-testid="deploy-plan"][data-kind="rollback"]');
+		await approve(back);
 		await expect(back.getByTestId('deploy-plan-state')).toHaveText('ausgeführt', { timeout: 60_000 });
 		expect(serverFile('deploy', 'vaty/neu.php')).toBe('FEHLT\n');
 		if (SHOTS) {
@@ -855,11 +882,23 @@ test('real SFTP server: a person with the role Bearbeiten (like Vaty) approves, 
 		// The target itself stays with the people who manage the project: the server says no to the PATCH.
 		const patch = await vaty.request.patch(`/v1/deploy-targets/${target}`, { ...json, data: { name: 'Umbenannt' } });
 		expect(patch.ok()).toBe(false);
-		// The sync view: no "Nur Ansicht", the actions are there.
-		await vdialog.getByTestId('deploy-plans-back').click();
-		await vrow.getByTestId('deploy-sync').click();
-		await expect(vdialog.getByTestId('deploy-sync-readonly')).toHaveCount(0, { timeout: 30_000 });
-		await expect(vdialog.getByTestId('deploy-sync-intro')).toBeVisible();
+		// The comparison of a project with a repository: the transfer button is theirs, the target settings are not.
+		const kubus = (await (await page.request.get('/v1/projects')).json() as { id: string; name: string }[]).find((p) => p.name === 'Kubus Echt')!.id;
+		const shared = await page.request.put(`/v1/projects/${kubus}/grants`, { ...json, data: { principalType: 'person', principalID: vatyID, role: 'edit' } });
+		expect(shared.ok(), await shared.text()).toBeTruthy();
+		await vaty.goto(`/project/${kubus}/deploy`);
+		const tab = vaty.getByTestId('deploy-tab');
+		await expect(tab.getByTestId('deploy-transfer')).toBeVisible({ timeout: 60_000 });
+		await expect(tab.getByText('Mit deinen Projekt-Rechten kannst du den Stand ansehen')).toHaveCount(0);
+		await expect(tab.getByTestId('deploy-tab-manage')).toHaveCount(0);
+		if (SHOTS) {
+			for (const [mode, scheme] of [['hell', 'light'], ['dunkel', 'dark']] as const) {
+				await vaty.emulateMedia({ colorScheme: scheme });
+				await vaty.evaluate((dark) => document.documentElement.classList.toggle('dark', dark), scheme === 'dark');
+				await vaty.waitForTimeout(400);
+				await vaty.screenshot({ path: `${SHOTS}/deploy-recht-abgleich-${mode}.png` });
+			}
+		}
 	} finally {
 		await vaty.context().close();
 	}
@@ -878,7 +917,8 @@ test('real SFTP server that refuses to set the modification time (chtimes): test
 	const first = await planUpload(target, { 'index.php': 'hi\n', 'zeit/neu.php': '<?php echo 1;\n' }, 'Erster Lauf');
 	await rows().first().getByTestId('deploy-plans-open').click();
 	await expect(planCard(first).getByTestId('deploy-plan-state')).toHaveText('wartet auf Freigabe', { timeout: 30_000 });
-	await planCard(first).getByTestId('deploy-plan-approve').click();
+	await reviewPlan(first);
+	await confirmPlan().click();
 	await expect(planCard(first).getByTestId('deploy-plan-state')).toHaveText('ausgeführt', { timeout: 60_000 });
 	await expect(planCard(first).getByTestId('deploy-plan-result')).toHaveText('1 Datei geschrieben.');
 	await expect(planCard(first).getByTestId('deploy-plan-timenote')).toContainText('Änderungszeit');
@@ -890,7 +930,8 @@ test('real SFTP server that refuses to set the modification time (chtimes): test
 	await plans().getByTestId('deploy-plans-reload').click();
 	await expect(planCard(second).getByTestId('deploy-plan-state')).toHaveText('wartet auf Freigabe');
 	await expect(planCard(second).getByTestId('deploy-plan-blocker')).toHaveCount(0);
-	await planCard(second).getByTestId('deploy-plan-approve').click();
+	await reviewPlan(second);
+	await confirmPlan().click();
 	await expect(planCard(second).getByTestId('deploy-plan-state')).toHaveText('ausgeführt', { timeout: 60_000 });
 	expect(serverFile('keinezeit', 'zeit/neu.php')).toBe('<?php echo 2;\n');
 
