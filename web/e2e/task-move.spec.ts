@@ -30,7 +30,7 @@ const openCard = async (page: Page, projectID: string, taskID: string) => {
 const dialog = (page: Page) => page.getByTestId('card-dialog');
 async function openMove(page: Page) {
 	await dialog(page).getByTestId('card-more').click();
-	await page.getByTestId('card-menu-move').click();
+	await page.getByTestId('task-menu-move').click();
 	await expect(dialog(page).getByTestId('card-move')).toBeVisible();
 }
 const options = async (page: Page) =>
@@ -128,8 +128,10 @@ test('only projects with edit right are offered; without edit right on the card 
 	const readOnly = await card('Nur lesbar', projects.readOnly);
 	await openCard(b, projects.readOnly, readOnly);
 	await dialog(b).getByTestId('card-more').click();
-	await expect(b.getByTestId('card-copy-link')).toBeVisible();
-	await expect(b.getByTestId('card-menu-move')).toHaveCount(0);
+	// The shared card menu keeps "Verschieben" visible without edit rights, disabled, and says why (acceptance B9).
+	await expect(b.getByTestId('task-menu-link')).toBeVisible();
+	await expect(b.getByTestId('task-menu-move')).toBeDisabled();
+	await expect(b.getByTestId('task-menu-readonly')).toContainText('Bearbeiten');
 	await b.keyboard.press('Escape');
 });
 

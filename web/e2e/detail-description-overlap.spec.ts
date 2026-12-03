@@ -92,7 +92,9 @@ for (const c of cases) {
 			if (criteria) expect(add!.bottom, 'subtask row above criteria').toBeLessThanOrEqual(criteria.top + 1);
 			if (criteria && attachments) expect(criteria.bottom, 'criteria above attachments').toBeLessThanOrEqual(attachments.top + 1);
 			// No sideways overflow of the long word.
-			const main = await box('[data-testid="card-main"]');
+			// On the phone the main column dissolves into the scroll area (display: contents).
+			const own = await box('[data-testid="card-main"]');
+			const main = own && own.right > own.left ? own : await box('[data-testid="card-scroll"]');
 			expect(text!.right, 'description inside main column').toBeLessThanOrEqual(main!.right + 1);
 			const w = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, inner: window.innerWidth }));
 			expect(w.doc, 'page overflows horizontally').toBeLessThanOrEqual(w.inner);

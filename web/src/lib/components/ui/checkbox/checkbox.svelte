@@ -9,7 +9,7 @@
 	data-slot="checkbox"
 	bind:checked
 	class={cn(
-		'border-input bg-background checked:border-ui-accent checked:bg-ui-accent size-[18px] shrink-0 cursor-pointer appearance-none rounded-md border transition-colors focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-50',
+		'border-muted-foreground bg-background checked:border-ui-accent checked:bg-ui-accent size-[18px] shrink-0 cursor-pointer appearance-none rounded-md border transition-colors focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-50',
 		className
 	)}
 	{...rest}

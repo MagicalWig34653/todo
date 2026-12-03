@@ -166,8 +166,8 @@ test('task from a progress post: description, timeline, gallery, conversation, l
 	await post.locator('button[aria-labelledby^="post-t-"]').click();
 	await expect(page).toHaveURL(/card=task:/);
 	await expect(dialog().getByTestId('card-description')).toContainText(DESC_END);
-	await expect(dialog().getByTestId('detail-notes')).toContainText('Erster Schritt erledigt');
-	await expect(dialog().getByTestId('detail-notes')).toContainText('Zweiter Schritt läuft');
+	// The overview shows the newest note only; all notes are in Verlauf (one place, acceptance B6).
+	await expect(dialog().getByTestId('card-latest-note')).toContainText('Zweiter Schritt läuft');
 	await expect(dialog().getByTestId('card-conversation')).toBeVisible();
 	const gallery = dialog().getByTestId('card-gallery');
 	await expect(gallery).toBeVisible();
@@ -381,15 +381,18 @@ test.describe('layout of the card window', () => {
 		await expect(dialog().getByTestId('card-title')).toHaveValue('Nav C neu');
 	});
 
-	test('390 px: one column with the sidebar below, no overflow; question and review use the same frame', async () => {
+	test('390 px: one column with the properties right after the title (before the tabs), no overflow; question and review use the same frame', async () => {
 		await page.setViewportSize({ width: 390, height: 800 });
 		for (const scheme of ['light', 'dark'] as const) {
 			await page.emulateMedia({ colorScheme: scheme });
 			await page.goto(`/for-you?card=task:${ids.task}`);
 			await expect(dialog()).toBeVisible();
-			const main = await dialog().getByTestId('card-main').boundingBox();
+			// Acceptance B2: planning in reach on the phone, so the properties come between title and tabs.
+			const title = await dialog().getByTestId('card-title-row').boundingBox();
 			const side = await dialog().getByTestId('card-side').boundingBox();
-			expect(side!.y).toBeGreaterThanOrEqual(main!.y + main!.height - 2);
+			const tabs = await dialog().getByTestId('card-tabarea').boundingBox();
+			expect(side!.y).toBeGreaterThanOrEqual(title!.y + title!.height - 2);
+			expect(tabs!.y).toBeGreaterThanOrEqual(side!.y + side!.height - 2);
 			expect(side!.width).toBeLessThanOrEqual(390);
 			await noOverflow('390');
 			expect(await dialog().getByTestId('card-scroll').evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);

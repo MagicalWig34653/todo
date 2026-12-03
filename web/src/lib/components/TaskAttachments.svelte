@@ -113,21 +113,27 @@
 			</li>
 		{/each}
 	</ul>
+	<!-- The native file field stays hidden (it would speak the browser's language); the button opens it and the
+	     chosen file uploads at once, so there is never an active "Hochladen" without a file. -->
 	<form class="flex flex-wrap items-center gap-2" onsubmit={upload}>
 		<input
 			bind:this={input}
 			type="file"
 			accept="image/png,image/jpeg,image/webp,application/pdf"
 			aria-label={t('attachments.choose')}
-			class="max-w-full text-xs"
+			class="hidden"
 			data-testid="attachment-file"
 			onchange={upload}
 		/>
-		<Select  aria-label={t('attachments.role')} bind:value={role}>
-			{#each ATTACHMENT_ROLES as r (r)}<option value={r}>{t(`attachments.role.${r}` as MessageKey)}</option>{/each}
-		</Select>
-		<Button type="submit" size="sm" disabled={busy} data-testid="attachment-upload">{busy ? t('attachments.uploading') : t('attachments.upload')}</Button>
+		<label class="text-muted-foreground flex items-center gap-1.5 text-xs">
+			{t('attachments.role')}
+			<Select bind:value={role} data-testid="attachment-role">
+				{#each ATTACHMENT_ROLES as r (r)}<option value={r}>{t(`attachments.role.${r}` as MessageKey)}</option>{/each}
+			</Select>
+		</label>
+		<Button type="submit" size="sm" variant="outline" disabled={busy} data-testid="attachment-upload">{busy ? t('attachments.uploading') : t('attachments.upload')}</Button>
 	</form>
+	<p class="text-muted-foreground text-xs" data-testid="attachment-role-hint">{t(`attachments.roleHint.${role}` as MessageKey)}</p>
 	<p class="text-muted-foreground text-xs">{t('attachments.hint')}</p>
 	{#if problem}<p role="alert" class="text-destructive text-xs">{problem}</p>{/if}
 </div>

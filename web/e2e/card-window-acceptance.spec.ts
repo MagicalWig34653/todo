@@ -136,16 +136,16 @@ test('B6: progress notes live in Verlauf only, and the event list says how it is
 	await page.keyboard.press('Escape');
 });
 
-test('B7: attachments use a German picker, explain the kind and upload only with a file', async () => {
+test('B7: attachments use a German button instead of the browser field, explain the kind and upload once a file is chosen', async () => {
 	await page.goto(`/project/${projectID}/list?card=task:${ids.plain}`);
 	const box = dialog().getByTestId('card-attachments');
-	await expect(box.getByRole('button', { name: 'Datei auswählen' })).toBeVisible();
+	await expect(box.getByRole('button', { name: 'Datei hochladen …' })).toBeVisible();
 	await expect(box.locator('input[type=file]')).toBeHidden();
-	await expect(box.getByTestId('attachment-upload')).toBeDisabled();
-	await expect(box.getByTestId('attachment-role-hint')).toBeVisible();
+	await expect(box.getByTestId('attachment-role-hint')).toContainText('Referenz: Material für die Arbeit');
+	await box.getByTestId('attachment-role').selectOption('result');
+	await expect(box.getByTestId('attachment-role-hint')).toContainText('Ergebnis');
 	await box.locator('input[type=file]').setInputFiles({ name: 'bild.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') });
-	await expect(box.getByTestId('attachment-chosen')).toHaveText('bild.png');
-	await expect(box.getByTestId('attachment-upload')).toBeEnabled();
+	await expect(box.getByTestId('attachment').first()).toContainText('bild.png');
 	await page.keyboard.press('Escape');
 });
 
