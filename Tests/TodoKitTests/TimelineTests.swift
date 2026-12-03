@@ -202,8 +202,8 @@ final class TimelineTests: XCTestCase {
         XCTAssertNil(third.body?["nextCursor"] as? String)
 
         // Window rules: about 400 days at most, from before to, calendar dates only.
-        for (query, status) in [("from=2027-01-01&to=2028-02-05", HTTPStatus.badRequest), ("from=2027-03-01&to=2027-03-01", .badRequest),
-                                ("from=2027-03-01T00:00:00Z&to=2027-04-01", .badRequest), ("from=2027-01-01&to=2028-02-04", .ok),
+        for (query, status) in [("from=2027-01-01&to=2028-02-06", HTTPStatus.badRequest), ("from=2027-03-01&to=2027-03-01", .badRequest),
+                                ("from=2027-03-01T00:00:00Z&to=2027-04-01", .badRequest), ("from=2027-01-01&to=2028-02-05", .ok),
                                 ("from=2027-03-01&to=2027-04-01&timeZone=Mars/Base", .badRequest),
                                 ("from=2027-03-01&to=2027-04-01&projectID=\(f.project)&groupID=\(UUID())", .badRequest),
                                 ("from=2027-03-01&to=2027-04-01&limit=501", .badRequest), ("from=2027-03-01&to=2027-04-01&cursor=x", .badRequest)] {

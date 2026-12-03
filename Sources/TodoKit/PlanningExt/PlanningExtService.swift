@@ -12,6 +12,9 @@ struct PlanningData: Content {
     var reminders: [Date]
     /// Set by decoding when `plannedMinutes` was sent as explicit `null`.
     var clearsPlannedMinutes = false
+    /// UX step 7: calendar start date `YYYY-MM-DD`. Taken over only when `hasStartOn` (the key was sent); `null` clears.
+    var startOn: String?
+    var hasStartOn = false
 
     init(dueAt: Date? = nil, plannedAt: Date? = nil, plannedMinutes: Int? = nil, plannedAllDay: Bool? = nil, priority: Int,
          recurrence: RecurrenceRule? = nil, reminders: [Date], clearsPlannedMinutes: Bool = false) {
@@ -20,7 +23,7 @@ struct PlanningData: Content {
         self.clearsPlannedMinutes = clearsPlannedMinutes
     }
 
-    private enum CodingKeys: String, CodingKey { case dueAt, plannedAt, plannedMinutes, plannedAllDay, priority, recurrence, reminders }
+    private enum CodingKeys: String, CodingKey { case dueAt, plannedAt, plannedMinutes, plannedAllDay, priority, recurrence, reminders, startOn }
 
     init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -32,6 +35,11 @@ struct PlanningData: Content {
         priority = try c.decode(Int.self, forKey: .priority)
         recurrence = try c.decodeIfPresent(RecurrenceRule.self, forKey: .recurrence)
         reminders = try c.decode([Date].self, forKey: .reminders)
+        hasStartOn = c.contains(.startOn)
+        if hasStartOn {
+            // A wrong type is the same client error as a wrong format.
+            do { startOn = try c.decodeIfPresent(String.self, forKey: .startOn) } catch { throw Abort(.badRequest, reason: "invalid_start_on") }
+        }
     }
 
     func encode(to encoder: any Encoder) throws {
@@ -40,6 +48,7 @@ struct PlanningData: Content {
         try c.encodeIfPresent(plannedMinutes, forKey: .plannedMinutes); try c.encodeIfPresent(plannedAllDay, forKey: .plannedAllDay)
         try c.encode(priority, forKey: .priority); try c.encodeIfPresent(recurrence, forKey: .recurrence)
         try c.encode(reminders, forKey: .reminders)
+        if hasStartOn { try c.encode(startOn, forKey: .startOn) }
     }
 
     func validate() throws {
@@ -50,6 +59,7 @@ struct PlanningData: Content {
         }
         try ScheduleRules.validateMinutes(plannedMinutes)
         if plannedAllDay == true && plannedAt == nil { throw Abort(.badRequest, reason: "all_day_requires_planned_at") }
+        if hasStartOn, let startOn, CalendarDay(startOn) == nil { throw Abort(.badRequest, reason: "invalid_start_on") }
     }
 }
 
@@ -69,6 +79,8 @@ struct PlanningTaskDTO: Content {
     var plannedAt: Date?
     var plannedMinutes: Int?
     var plannedAllDay: Bool
+    /// UX step 7: calendar start date `YYYY-MM-DD`; omitted when not set.
+    var startOn: String?
     var priority: Int
     var position: Int
     var recurrence: RecurrenceRule?
@@ -80,6 +92,7 @@ struct PlanningTaskDTO: Content {
         self.task = try TaskDTO(task)
         dueAt = planning?.dueAt; plannedAt = planning?.plannedAt
         plannedMinutes = planning?.plannedMinutes; plannedAllDay = planning?.plannedAllDay ?? false
+        startOn = planning?.startOn
         priority = planning?.priority ?? 0; position = planning?.position ?? 0
         recurrence = planning?.recurrence; reminders = planning?.reminders ?? []
         autoStart = planning?.autoStart ?? false; autoStartedAt = planning?.autoStartedAt
@@ -118,6 +131,8 @@ struct PlanningService: Sendable {
             if let allDay = data.plannedAllDay { p.plannedAllDay = allDay }
         }
         p.recurrence = data.recurrence; p.reminders = data.reminders
+        // Absent key keeps the stored start date (older clients, sync); it never touches plannedAt or the automatic start.
+        if data.hasStartOn { p.startOn = data.startOn }
         try await AutoStartService.scheduleChanged(p, taskID: id, projectID: t.projectID, before: before, user: user, integrationGrant: integrationGrant, on: db)
         try await p.save(on: db)
         // Planning is part of the synced task state: always emit a task upsert (a version bump saves the row).
@@ -325,6 +340,12 @@ struct PlanningService: Sendable {
         let p = TaskPlanning(taskID: try next.requireID())
         p.dueAt = due; p.plannedAt = planned; p.priority = planning.priority; p.recurrence = rule
         p.plannedMinutes = planning.plannedMinutes; p.plannedAllDay = planning.plannedAllDay
+        // The start date keeps its distance in calendar days to the anchor (due date, else planned start) in the rule's zone.
+        if let startOn = planning.startOn.flatMap(CalendarDay.init), let oldAnchor = planning.dueAt ?? planning.plannedAt,
+           let zone = TimeZone(identifier: rule.timeZone) {
+            let shift = CalendarDay(anchor, in: zone).ordinal - CalendarDay(oldAnchor, in: zone).ordinal
+            p.startOn = startOn.adding(days: shift).text
+        }
         if rule.usesExtendedRules, let oldAnchor = planning.dueAt ?? planning.plannedAt {
             // Reminders keep their distance to the card: they move by the same time difference as the due date (or start).
             let shift = anchor.timeIntervalSince(oldAnchor)

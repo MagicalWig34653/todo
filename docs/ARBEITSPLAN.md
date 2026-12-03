@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 03.12.2026 – UX-Umbau Schritt 7: Zeitleiste, Daten (`7CF265B4`, f-131cbb00)
+
+- Stand: `start_on`, Timeline-Endpunkt, Meilenstein-PATCH, MCP-Feld, Verträge und Handbuch umgesetzt (Details STATUS 03.12.).
+- Nächster Schritt: Schritt 8 „Zeitleiste, lesen“ in der PWA auf `GET /v1/planning/timeline`; danach Sync-Feld `startOn` für Apple (Folgekarte).
+
 ## Checkpoint 03.12.2026 – UX-Umbau Schritt 2 „Ein Kartenfenster“ (`5D791330`, f-a117e8e4)
 
 - Stand: Das Kartenfenster ersetzt das Aufgabenfenster. Es hat drei Reiter, schlanke Zeilen mit Menü „⋯“ und leitet alte Adressen weiter. Klickwege und Bilder liegen in `design/ux-konzept/schritt-2/`, Details in STATUS 03.12. Kein Deploy.

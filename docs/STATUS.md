@@ -1,5 +1,14 @@
 # Status
 
+## Checkpoint 03.12.2026 – UX-Umbau Schritt 7: Zeitleiste, Daten (Karte `7CF265B4`, Erwartung f-131cbb00; nur Server, kein Deploy)
+
+- Neu: optionales Kalenderdatum `start_on` (`task_planning.start_on`, Migration `AddStartOnToTaskPlanning`, Text `YYYY-MM-DD`); PUT, `PATCH /v1/tasks/{id}/schedule` und MCP `update_task_planning` schreiben es nur, wenn der Schlüssel gesendet wird. `planned_at` unverändert (Kalender, automatischer Start). Wiederholungen verschieben `start_on` mit.
+- Neu: `GET /v1/planning/timeline?from&to&projectID|groupID&timeZone&limit&cursor` mit Beginn, Ende, Fortschritt, Meilensteinen, Kanten nur der Seite und Konflikten `after_due`, `prerequisite_open`, `prerequisite_later` samt `lateDays`; Fenster höchstens 400 Tage, seitenweise. `PATCH /v1/planning/milestones/{id}` (Titel, Datum).
+- Zeitzonenregel (ADR `Sources/TodoKit/PlanningExt/ADR.md`, Nachtrag 03.12.): Datum ohne Uhrzeit hat keine Zeitzone; Zeitpunkte werden auf ihren Kalendertag in `timeZone` (Standard UTC) abgebildet.
+- Verträge: `planning-ext.yaml` 1.4.0, `oauth-mcp.yaml` 1.29.0, Handbuch 1.71.0. Keine PWA-Oberfläche (Schritt 8).
+- Tests zuerst rot (Commit `4061b5a4` „Specify start_on …“: Kompilierfehler, nach Modellfeld 52 Fehlschläge in 20 Tests), dann grün: `TimelineTests` (8) und `MCPPlanningToolsTests` (13). MariaDB (eigene Wegwerf-Instanz 13.1.2): `TimelineTests` 8/8 grün inkl. Migrationstest. Volle Swift-Suite (SQLite) nach Rebase: 1.355 Fälle, 37 übersprungen, 0 Fehler.
+- Offen: Sync (`task.planning`, Feed) trägt `startOn` noch nicht (Apple braucht es erst mit der Zeitleiste); kein MCP-Werkzeug für Zeitleiste und Meilenstein-Ändern.
+
 ## Checkpoint 03.12.2026 – UX-Umbau Schritt 2 „Ein Kartenfenster“ (Karte `5D791330`, Erwartung f-a117e8e4; nur PWA, kein Deploy)
 
 - Das Aufgabenfenster (`TaskDetail`, „Details“ in Listen, `?task=` der Projektseite) ist im Kartenfenster aufgegangen. Planung, Etiketten, Erinnerungen, Wiederholung und Abhängigkeiten speichern sofort in der Seitenspalte. Die Seitenspalte übernimmt Änderungen anderer live, auch bei offenem Fenster.

@@ -4,12 +4,13 @@ import Vapor
 extension MCPController {
     static let planningTools: [Tool] = [
         Tool(name: "get_task_planning", scope: "tasks:read", description: "Read task planning (REST planning DTO; dates in UTC).", properties: ["taskID": Schema.uuid("Task id.")], required: ["taskID"]),
-        Tool(name: "update_task_planning", scope: "tasks:write", description: "Patch planning; omitted fields stay, null clears dates/recurrence. recurrence may add weekdays (ISO 1..7, weekly only), basis (due|completion) and monthDay (1..31, monthly only); invalid combinations give invalid_recurrence. dueDate YYYY-MM-DD and dueTime HH:mm use UTC (midnight by default). dueAt/plannedAt accept REST ISO 8601 timestamps. Optional version checks and increments task version.", properties: [
+        Tool(name: "update_task_planning", scope: "tasks:write", description: "Patch planning; omitted fields stay, null clears dates/recurrence. recurrence may add weekdays (ISO 1..7, weekly only), basis (due|completion) and monthDay (1..31, monthly only); invalid combinations give invalid_recurrence. dueDate YYYY-MM-DD and dueTime HH:mm use UTC (midnight by default). dueAt/plannedAt accept REST ISO 8601 timestamps. startOn is a calendar date YYYY-MM-DD without time zone (timeline bar start), written only when the key is sent; it never changes plannedAt. Optional version checks and increments task version.", properties: [
             "taskID": Schema.uuid("Task id."), "version": Schema.integer("Optional current task version.", min: 0),
             "dueDate": Schema.nullable("string", "UTC calendar date YYYY-MM-DD; null clears due date."), "dueTime": Schema.nullable("string", "UTC time HH:mm; requires a due date."),
             "dueAt": Schema.nullable("string", "REST due timestamp, ISO 8601. Do not combine with dueDate/dueTime."),
             "plannedAt": Schema.nullable("string", "Planned start, ISO 8601 timestamp with offset. Clearing it also clears plannedMinutes and plannedAllDay."),
             "plannedMinutes": .object(["type": .array([.string("integer"), .string("null")]), "description": .string("Duration in minutes, 5 through 1440; null clears (display default 30)."), "minimum": .number(5), "maximum": .number(1440)]),
+            "startOn": Schema.nullable("string", "Calendar start date YYYY-MM-DD (multi-day timeline bar), floating without time zone; null clears, omitted keeps. Independent of plannedAt."),
             "plannedAllDay": Schema.boolean("All-day card: needs plannedAt (start of the day); the watcher never auto-starts all-day cards."),
             "priority": Schema.integer("Priority 0 through 3.", min: 0, max: 3),
             "recurrence": .object(["type": .array([.string("object"), .string("null")]), "description": .string("REST rule: frequency daily|weekly|monthly, interval 1..1000, timeZone (IANA), optional until ISO 8601."), "properties": .object(["frequency": Schema.string("Frequency.", values: ["daily", "weekly", "monthly"]), "interval": Schema.integer("Interval.", min: 1, max: 1000), "timeZone": Schema.string("IANA zone."), "until": Schema.nullable("string", "Optional ISO 8601 end date."), "weekdays": .object(["type": .string("array"), "items": Schema.integer("ISO weekday, 1 Monday to 7 Sunday.", min: 1, max: 7), "minItems": .number(1), "maxItems": .number(7), "uniqueItems": .bool(true), "description": .string("Optional, only with frequency weekly: repeat on these ISO weekdays (1 Monday .. 7 Sunday), unique, not empty. The next one in the same week, else the first one `interval` weeks later.")]), "basis": Schema.string("Optional: due (default, count from the due date) or completion (count from the day the task is completed; the time of day stays).", values: ["due", "completion"]), "monthDay": Schema.integer("Optional, only with frequency monthly: day of the month 1..31; short months use their last day (31 -> 28/29/30) without drifting.", min: 1, max: 31)]), "required": .strings(["frequency", "interval", "timeZone"])]),
@@ -196,6 +197,14 @@ extension MCPController {
                 guard let n = try intArgument(a["plannedMinutes"], reason: "invalid_planned_minutes") else { throw Abort(.badRequest, reason: "invalid_planned_minutes") }
                 data.plannedMinutes = n
             }
+        }
+        if fields["startOn"] != nil {
+            if a["startOn"].isNull { data.startOn = nil }
+            else {
+                guard let day = a["startOn"].string, CalendarDay(day) != nil else { throw Abort(.badRequest, reason: "invalid_start_on") }
+                data.startOn = day
+            }
+            data.hasStartOn = true
         }
         if fields["plannedAllDay"] != nil {
             guard case .bool(let flag) = a["plannedAllDay"] else { throw Abort(.badRequest, reason: "invalid_planned_all_day") }
