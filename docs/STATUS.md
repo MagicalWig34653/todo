@@ -1,5 +1,14 @@
 # Status
 
+## Nachtrag 03.12.2026 (5): update.sh zeigt vor dem Update, was neu ist (Karte `1A69D7DF`, Erwartung f-b9ec0d6d; Betriebsskripte + CI, kein Deploy, kein Image-Push von Hand)
+
+- `deploy/swarm/update.sh` zeigt vor der Bestätigung, auch bei `--dry-run`, „Was ist neu (<laufend> -> <neu>):“ mit den Stichpunkten zwischen laufender und neuer Revision; ohne Liste „keine Änderungsliste im Image“, das Update läuft weiter. Anzeige in `deploy/swarm/changes.sh` (neu, im Deploy-Branch gelistet), Registry-Zugriff `image_config_of`/`revision_in_config` in `lib.sh`.
+- CI: `docker-publish.yml` erzeugt die Liste mit `scripts/image-changes.sh --label` (neu; Checkout mit Tiefe 250) und legt sie als Label `org.todolino.changes` (gzip + base64, rund 17 KB) ins Image. Kein GitHub-Token auf dem Server; Label anonym aus der öffentlichen Registry.
+- Entscheidung (eigene, Routine): Label statt Datei im Image, weil nur so `--dry-run` ohne `docker pull` und ohne Docker auskommt; Stichpunkte aus `Neu:`-Zeilen im Commit-Text (Regel in `AGENTS.md`), sonst Betreffzeile.
+- Prüfung: `scripts/test-update.sh` zuerst 10 FAIL (nur die 4 alten Fälle grün), danach 15/15 grün; jetzt im CI-Job „Deploy scripts“. `scripts/test-deploy-branch.sh` und `scripts/test-settings.sh` grün.
+- Offen: Ein Echtlauf gegen GHCR geht erst, wenn das erste Image mit Label gebaut ist (nach dem Merge); Server-Update bei Lino.
+
+
 ## Nachtrag 03.12.2026 (4): Anhänge, Download nach complete_attachment (Karte `A0C2F574`, Erwartung f-ace7f7db; nur Test + Doku, kein Deploy)
 
 - Anlass: Karte „Anhänge: Download liefert 404 nach complete_attachment“. Ursache war ein Link-Schlüssel je Prozess (Link einer Replik war auf der anderen ein 404); behoben in `c9d2a8c` (18.11., gemeinsamer Schlüssel in `server_settings`), bisher nur mit einem Schlüssel-Test belegt.

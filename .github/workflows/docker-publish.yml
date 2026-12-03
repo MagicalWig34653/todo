@@ -30,6 +30,11 @@ jobs:
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 250 # history for the change list (image-changes.sh looks at the newest 200 commits)
+      # deploy/swarm/update.sh shows the part between the running and the new revision before it asks (changes.sh).
+      - name: Change list for the image label org.todolino.changes
+        run: echo "IMAGE_CHANGES=$(scripts/image-changes.sh --max 200 --label)" >> "$GITHUB_ENV"
       - name: Lowercase image name
         run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}-backend" >> "$GITHUB_ENV"
       - uses: docker/setup-buildx-action@e468171a9de216ec08956ac3ada2f0791b6bd435 # v3.11.1
@@ -47,7 +52,9 @@ jobs:
         with:
           context: .
           platforms: ${{ matrix.platform }}
-          labels: ${{ steps.meta.outputs.labels }}
+          labels: |
+            ${{ steps.meta.outputs.labels }}
+            org.todolino.changes=${{ env.IMAGE_CHANGES }}
           provenance: false
           sbom: false
           outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
