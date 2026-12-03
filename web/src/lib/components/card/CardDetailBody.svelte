@@ -613,7 +613,6 @@
 					{:else if tab === 'history'}
 						{#if report && !report.isEmpty}
 							<section class="flex flex-col gap-1.5" aria-label={t('card.tab.report')} data-testid="card-report">
-								<h3 class="text-muted-foreground text-xs font-semibold tracking-wide uppercase">{t('card.tab.report')}</h3>
 								<CardReport {report} />
 							</section>
 						{/if}
@@ -623,17 +622,11 @@
 							<TaskActivity taskID={task.id} refreshKey={rev} {review} />
 						</section>
 					{:else if tab === 'tech'}
-						{#if hasPipeline}
-							<CardPipeline view={pipeline} controller={pipelineControl} {canEdit} {mayStart} reviewPending={review?.state === 'pending'} onreview={showReview} ondecided={changed} />
-						{/if}
-						{#if hasLive}
-							<section class={['flex flex-col gap-1.5', hasPipeline && 'border-t pt-4']} aria-label={t('card.tab.live')} data-testid="card-live-section">
-								<TaskLive taskID={task.id} />
-							</section>
-						{/if}
-						{#if !hasPipeline && !hasLive}
-							<CardTabEmpty title={t('card.tab.tech.emptyTitle')} text={t('card.tab.tech.emptyText')} />
-						{/if}
+						<!-- Both keep their own empty and error states (an old pipeline or tests link lands here, too). -->
+						<CardPipeline view={pipeline} controller={pipelineControl} {canEdit} {mayStart} reviewPending={review?.state === 'pending'} onreview={showReview} ondecided={changed} />
+						<section class="flex flex-col gap-1.5 border-t pt-4" aria-label={t('card.tab.live')} data-testid="card-live-section">
+							<TaskLive taskID={task.id} />
+						</section>
 					{/if}
 					</div>
 					</div>

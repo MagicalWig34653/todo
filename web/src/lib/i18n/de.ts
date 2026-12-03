@@ -1395,8 +1395,6 @@ export const de = {
 	'card.tab.live': 'Live',
 	'card.tab.pipeline.emptyTitle': 'Noch keine Pipeline',
 	'card.tab.pipeline.emptyText': 'Hier erscheinen die Stationen der Bearbeitung, sobald eine Pipeline für diese Karte aktiv ist und ein Agent sie durchläuft.',
-	'card.tab.tech.emptyTitle': 'Noch keine technischen Daten',
-	'card.tab.tech.emptyText': 'Pipeline und Live-Ansicht erscheinen hier, sobald ein Agent diese Karte bearbeitet.',
 	'card.activity.hint': 'Alle Ereignisse dieser Karte, neueste zuerst.',
 	'card.activity.all': 'Ereignisse der Karte',
 	'card.side.via': 'Angelegt über',

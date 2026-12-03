@@ -1,12 +1,13 @@
 <script lang="ts">
 	import type { ComponentProps, Snippet } from 'svelte';
 	import { api, type Task, type TaskStatus } from '#lib/api.js';
-	import { t } from '#lib/i18n/index.js';
+	import { type MessageKey, t } from '#lib/i18n/index.js';
 	import { attempt } from '#lib/notice.svelte.js';
 	import { openProjectRoute } from '#lib/navigate.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import type { CardRef } from '#lib/cardRef.js';
+	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import AssigneeChip from './AssigneeChip.svelte';
@@ -111,6 +112,9 @@
 				data-testid="task-title"
 				onclick={(e) => { if (pressed) { pressed = false; e.preventDefault(); return; } openCard(); }}
 			>{task.title}</button>
+			{#if task.status === 'in_progress' || task.status === 'in_review'}
+				<Badge variant={task.status === 'in_review' ? 'warning' : 'accent'} data-testid="task-status">{t(`status.${task.status}` as MessageKey)}</Badge>
+			{/if}
 			<AssigneeChip {task} />
 			<ViaMark via={task.createdVia} name={task.createdViaName} />
 			{#if hasChips && chips && !chipsBelow}<TaskChips pt={chips} status={task.status} />{/if}

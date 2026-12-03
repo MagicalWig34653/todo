@@ -68,6 +68,8 @@ test('the row menu sets the status and deletes after a confirmation; right click
 	await row('Schlichte Aufgabe').getByTestId('task-menu').click();
 	await page.getByTestId('task-menu-status-in_progress').click();
 	await expect.poll(async () => (await taskOf(ids.plain)).status).toBe('in_progress');
+	// The row still says what is going on (read-only, no control).
+	await expect(row('Schlichte Aufgabe').getByTestId('task-status')).toHaveText('In Arbeit');
 	await row('Wird gelöscht').getByTestId('task-title').click({ button: 'right' });
 	await expect(page.getByTestId('task-menu-delete')).toBeVisible();
 	await page.getByTestId('task-menu-delete').click();
@@ -126,7 +128,7 @@ test('Verlauf holds report and activity; old tab names lead to the new tabs', as
 	await page.goto(`/for-you?card=task:${ids.report}&tab=pipeline`);
 	await expect(page).toHaveURL(new RegExp(`tab=tech$`));
 	await expect(dialog().getByRole('tab', { name: 'Technik', exact: true })).toHaveAttribute('aria-selected', 'true');
-	await expect(dialog().getByRole('tabpanel')).toContainText('Noch keine technischen Daten');
+	await expect(dialog().getByRole('tabpanel').getByTestId('live-empty')).toHaveText('Noch keine Sitzung hat gemeldet.');
 });
 
 test('planning lists open the card from the title, without "Details"', async () => {

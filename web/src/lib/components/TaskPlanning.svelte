@@ -142,7 +142,8 @@
 			/* silent refresh: keep what the form shows */
 		}
 	}
-	onMount(() => startLiveRefresh(refreshQuiet));
+	// The card sidebar is the only planning place (UX step 2): it follows other clients inside the open window, too.
+	onMount(() => startLiveRefresh(refreshQuiet, { allowInDialog: side }));
 
 	let saving = false;
 	let saveAgain = false;
