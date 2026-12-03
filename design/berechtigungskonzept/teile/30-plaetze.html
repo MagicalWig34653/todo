@@ -1,0 +1,136 @@
+<section class="kapitel" id="plaetze">
+<h1>Kapitel 3 · Wer sieht die Plätze?</h1>
+<p class="unterzeile">Erstes Kapitel des Konzepts „Berechtigungen und Sichtbarkeit“ (Karte C10D41E1). Grundlage für den Bau von EF38C247 „Plätze für Team-Mitglieder sichtbar (Vaty)“. Noch nichts ist umgebaut; die Bilder zum Vorschlag stammen aus einem Wegwerf-Prototyp.</p>
+
+<div class="kurz">
+<p><b>Auf einen Blick</b></p>
+<ul>
+<li><b>Heute:</b> Die Plätze sieht nur das Konto, das sie meldet, also Lino. Vaty sieht eine leere Seite ohne Erklärung.</li>
+<li><b>Vorschlag:</b> Mitglieder von Linos Teams sehen die Plätze. Projekt und Karte stehen nur dort, wo die Person das Projekt lesen darf. Sonst steht „Anderes Projekt“ mit einem Satz, warum.</li>
+<li>Ampel, Kontingent und Codex bleiben bei Lino. Alle anderen sehen eine Zeile: „2 von 5 Plätzen frei“.</li>
+<li><b>Drei Entscheidungen für dich</b> (P1 bis P3 in Abschnitt 3.5), jede mit Empfehlung. Antwortest du „wie empfohlen“, kann EF38C247 ohne weitere Rückfrage gebaut werden.</li>
+</ul>
+</div>
+
+<h2>3.1 Heute</h2>
+<p>Das Brain meldet seine Plätze als einen Schnappschuss. Der gehört dem meldenden Konto und ist nur dort lesbar. Es gibt keine Freigabe und keinen Bezug zu Projektrechten (ADR 0047). Das war die Vorsicht des ersten Schritts, kein fachlicher Grund.</p>
+<figure>
+<img src="bilder/plaetze/ist-vaty-1280-hell.png" alt="Plätze heute aus Vatys Sicht">
+<figcaption><b>Heute, Vatys Sicht.</b> Die Seite ist leer. Der Text spricht von einer fehlenden Meldung des Brain. Nichts sagt ihm, dass es Plätze gibt und dass er sie nicht sehen darf. Das ist das stumme Schloss.</figcaption>
+</figure>
+<figure class="mittel">
+<img src="bilder/plaetze/ist-lino-1280-hell.png" alt="Plätze heute aus Linos Sicht">
+<figcaption><b>Heute, Linos Sicht.</b> Dieselbe Seite zur selben Zeit: Kopf mit Ampel und Kontingent, jeder Platz mit Projekt, Karte und Auftrag.</figcaption>
+</figure>
+
+<h2>3.2 Vorschlag</h2>
+<figure class="mittel">
+<img src="bilder/plaetze/soll-vaty-1280-hell-ausschnitt.png" alt="Vorschlag: Plätze aus Vatys Sicht">
+<figcaption><b>Vorschlag, Vatys Sicht.</b> Achte auf drei Stellen: (1) Die Zeile unter der Überschrift sagt, wessen Plätze das sind und warum er sie sieht. (2) Statt der vier Kopf-Kacheln steht eine Zeile mit der Zahl freier Plätze und dem Satz, wer mehr sieht. (3) Platz claude-2 läuft in einem Projekt, das Vaty nicht lesen darf: kein Name, keine Karte, dafür der Grund.</figcaption>
+</figure>
+<figure class="mittel">
+<img src="bilder/plaetze/soll-lino-1280-hell-ausschnitt.png" alt="Vorschlag: Plätze aus Linos Sicht">
+<figcaption><b>Vorschlag, Linos Sicht.</b> Wie heute, plus eine Zeile „Sichtbar für …“. Dort siehst du, wer deine Plätze sieht, und änderst es mit einem Klick. Platz claude-2 zeigt dir das Projekt, das Vaty oben nicht sieht.</figcaption>
+</figure>
+<div class="paar">
+<figure class="schmal">
+<img src="bilder/plaetze/soll-vaty-390-hell.png" alt="Vorschlag auf dem Handy, Vatys Sicht">
+<figcaption><b>Vatys Sicht auf dem Handy</b> (390 px).</figcaption>
+</figure>
+<figure class="schmal">
+<img src="bilder/plaetze/soll-vaty-390-dunkel.png" alt="Vorschlag auf dem Handy dunkel, Vatys Sicht">
+<figcaption><b>Dasselbe dunkel.</b> Die Kachel „Anderes Projekt“ bleibt ruhig, keine Warnfarbe.</figcaption>
+</figure>
+</div>
+
+<h2>3.3 Wer sieht was</h2>
+<table>
+<tr><th style="width:27%">Inhalt</th><th>Lino<br>(meldet die Plätze)</th><th>Mitglied, darf das Projekt lesen</th><th>Mitglied, darf das Projekt nicht lesen</th><th>Fremde<br>(kein gemeinsames Team)</th></tr>
+<tr><td>Seite „Plätze“ in der Seitenleiste</td><td class="ja">ja</td><td class="ja">ja</td><td class="ja">ja</td><td class="teil">ja, mit Erklärtext statt leerer Fläche</td></tr>
+<tr><td>Zahl frei, belegt, gesperrt</td><td class="ja">ja</td><td class="ja">ja</td><td class="ja">ja</td><td class="nein">nein</td></tr>
+<tr><td>Platzname und Art (claude-1, Codex)</td><td class="ja">ja</td><td class="ja">ja</td><td class="ja">ja</td><td class="nein">nein</td></tr>
+<tr><td>Zustand frei, belegt, gesperrt</td><td class="ja">ja</td><td class="ja">ja</td><td class="ja">ja</td><td class="nein">nein</td></tr>
+<tr><td>Sperrgrund („Wochenziel“)</td><td class="ja">ja</td><td class="teil">ja (Entscheidung P2)</td><td class="teil">ja (Entscheidung P2)</td><td class="nein">nein</td></tr>
+<tr><td>Projekt und Karte, mit Link</td><td class="ja">ja</td><td class="ja">ja</td><td class="nein">nein, „Anderes Projekt“ mit Grund</td><td class="nein">nein</td></tr>
+<tr><td>Seit wann, Lebenszeichen, Frist</td><td class="ja">ja</td><td class="ja">ja</td><td class="nein">nein</td><td class="nein">nein</td></tr>
+<tr><td>Auftrag und Marken (freie Texte des Brain)</td><td class="ja">ja</td><td class="nein">nein</td><td class="nein">nein</td><td class="nein">nein</td></tr>
+<tr><td>Kopf: Ampel, frei für das Brain, Codex, Reset, Hinweiszeile</td><td class="ja">ja</td><td class="nein">nein, mit Satz „sieht nur Lino“ (P3)</td><td class="nein">nein, mit Satz (P3)</td><td class="nein">nein</td></tr>
+<tr><td>Sofort-Platz</td><td class="ja">ja</td><td class="nein">vorerst nein</td><td class="nein">vorerst nein</td><td class="nein">nein</td></tr>
+<tr><td>Wer die Plätze sieht („Sichtbar für …“), ändern</td><td class="ja">ja</td><td class="nein">nein</td><td class="nein">nein</td><td class="nein">nein</td></tr>
+</table>
+<p><b>Agenten und Verbindungen</b> (MCP <code>get_seats</code>) sehen, was ihre Person sieht, und davon nur die Projekte, die der Verbindung erlaubt sind. Alles andere erscheint auch für sie als „Anderes Projekt“. Melden (<code>report_seats</code>) kann eine Verbindung weiter nur die Plätze des eigenen Kontos.</p>
+<p><b>Pipeline:</b> Die Pipeline hängt an der Karte und folgt schon heute dem Projektrecht (Lesen sieht sie, Bearbeiten steuert sie). Von der Platz-Kachel führt der Link zur Karte nur, wenn die Person die Karte lesen darf. Hier ändert sich nichts.</p>
+<p><b>Sofort-Platz:</b> Er ist Linos eigener, von Hand vergebener Platz (Karte 0812C8D9). Mitglieder sehen ihn vorerst nicht. Wer ihn belegen darf, klärt 0812C8D9; dort wird auch entschieden, ob er für Mitglieder sichtbar wird.</p>
+
+<h2>3.4 Regeln, damit über „Anderes Projekt“ nichts durchsickert</h2>
+<ol>
+<li><b>Der Server filtert, nicht die Oberfläche.</b> Was eine Person nicht sehen darf, verlässt den Server nicht. Die PWA bekommt für einen anonymen Platz nur Platzname, Art und Zustand.</li>
+<li><b>Maßgeblich ist die Projekt-ID des Platzes.</b> Der Server prüft damit bei jeder Abfrage neu, ob die Person das Projekt lesen darf. Wird ihr das Recht entzogen, ist der Platz bei der nächsten Abfrage anonym.</li>
+<li><b>Namen kommen aus Todolino, nicht aus der Meldung.</b> Projektname und Kartentitel nimmt der Server für Mitglieder aus der eigenen Datenbank. Die Anzeigetexte des Brain (Projekt, Karte, Auftrag, Marken) sieht nur Lino. So kann ein veralteter oder zu ausführlicher Brain-Text nichts verraten.</li>
+<li><b>Platz ohne Projekt-ID ist für Mitglieder immer anonym</b>, auch wenn das Brain einen Projektnamen als Text mitschickt.</li>
+<li><b>Fremde bekommen nichts,</b> auch keine Zahlen. Die Antwort unterscheidet nicht zwischen „es gibt keine Plätze“ und „du darfst sie nicht sehen“.</li>
+<li><b>Nur angenommene Mitglieder zählen.</b> Eine offene Einladung reicht nicht. Wer das Team verlässt, sieht die Plätze sofort nicht mehr.</li>
+<li><b>Live wie bei Lino:</b> Eine neue Meldung aktualisiert die Seite auch bei den Mitgliedern. „Letzte Meldung vor …“ bei veralteten Daten gilt für alle.</li>
+</ol>
+
+<h2>3.5 Deine Entscheidungen</h2>
+<div class="entscheidung">
+<h4>P1 · Welche Teams sehen deine Plätze von selbst?</h4>
+<ol>
+<li class="empf">Empfehlung: Teams, die du verwaltest, sehen sie automatisch. Deine übrigen Teams nicht; du schaltest sie auf der Plätze-Seite mit einem Klick dazu oder ein Team wieder ab.</li>
+<li>Alle Teams, in denen du Mitglied bist, sehen sie automatisch.</li>
+<li>Niemand automatisch; du schaltest jedes Team einzeln frei.</li>
+</ol>
+<p class="klein">Begründung: Vaty im Team LAB sieht die Plätze ohne dein Zutun. Bist du später nur Gast in einem fremden Team, sehen dessen Mitglieder nicht ungefragt, wie viele Plätze bei dir laufen.</p>
+</div>
+<div class="entscheidung">
+<h4>P2 · Sehen Mitglieder den Sperrgrund („Gesperrt · Wochenziel“)?</h4>
+<ol>
+<li class="empf">Empfehlung: ja. Der Grund erklärt, warum kein Platz frei wird, und enthält keine Zahlen.</li>
+<li>Nein, nur „Gesperrt“; den Grund sieht nur Lino.</li>
+</ol>
+</div>
+<div class="entscheidung">
+<h4>P3 · Was sehen Mitglieder vom Kopf?</h4>
+<ol>
+<li class="empf">Empfehlung (dein Stand vom 3.12.): nur „x von y Plätzen frei“ und der Satz „Ampel, Kontingent und Codex sieht nur Lino“.</li>
+<li>Zusätzlich die Ampelfarbe, ohne Zahlen.</li>
+<li>Den ganzen Kopf.</li>
+</ol>
+<p class="klein">Begründung: Kontingent und Codex-Stand sind Angaben über deine Konten, nicht über ein Projekt. Die Hinweiszeile nennt oft Kundennamen („nur noch Kubus-Aufträge“).</p>
+</div>
+
+<h2>3.6 Texte in der Oberfläche</h2>
+<table>
+<tr><th style="width:34%">Stelle</th><th>Text</th></tr>
+<tr><td>Vaty, unter der Überschrift</td><td><span class="textbeispiel">Plätze von Lino · du siehst sie als Mitglied von Team LAB.</span></td></tr>
+<tr><td>Vaty, statt der Kopf-Kacheln</td><td><span class="textbeispiel">2 von 5 Plätzen frei</span> und klein dahinter <span class="textbeispiel">Ampel, Kontingent und Codex sieht nur Lino.</span></td></tr>
+<tr><td>Vaty, Platz in fremdem Projekt</td><td><span class="textbeispiel">Anderes Projekt</span> und darunter <span class="textbeispiel">Du hast keinen Zugriff auf dieses Projekt. Lino kann es für dich freigeben.</span></td></tr>
+<tr><td>Lino, unter der Beschreibung</td><td><span class="textbeispiel">Sichtbar für: Team LAB (3 Mitglieder) · Details nur bei Projekten, die sie lesen dürfen. Ändern</span></td></tr>
+<tr><td>Fremde und alle ohne Plätze</td><td><span class="textbeispiel">Hier erscheinen Plätze, sobald du welche meldest oder jemand aus deinen Teams seine Plätze mit dir teilt.</span></td></tr>
+</table>
+<p><b>Zweite Stufe, nicht Teil von EF38C247:</b> Auf der Kachel „Anderes Projekt“ kommt der Knopf „Zugriff anfragen“ dazu. Lino bekommt dann in „Für dich“ die Anfrage „Vaty möchte das Projekt auf Platz claude-2 sehen“ mit „Lesen freigeben“ und „Ablehnen“. Der Knopf ist der allgemeine Baustein aus Kapitel 5 und wird einmal für alle Stellen gebaut. Bis dahin nennt der Satz auf der Kachel, wer freigeben kann.</p>
+
+<h2>3.7 Für den Bau von EF38C247</h2>
+<ul>
+<li><b>Folge-ADR 0049</b> „Plätze für Team-Mitglieder“ ersetzt in ADR 0047 den Satz „nur dort lesbar“ und hält die Regeln aus 3.4 fest.</li>
+<li><b>Vertrag</b> <code>contracts/seats.yaml</code>, additiv: Die Antwort von <code>GET /v1/seats</code> bekommt neben dem eigenen Schnappschuss eine Liste geteilter Plätze (wessen Plätze, über welches Team, Zahl frei/belegt/gesperrt, gefilterte Plätze, Zeitpunkt, veraltet) und für den Eigentümer „sichtbar für“. Dazu ein Weg, die Sichtbarkeit je Team zu schalten. MCP <code>get_seats</code> liefert dasselbe. Bestehende Clients laufen unverändert weiter.</li>
+<li><b>Tests,</b> zuerst rot:
+<ol>
+<li>Lino sieht alles wie bisher.</li>
+<li>Mitglied mit Leserecht: Projekt und Karte aus der Datenbank, kein Auftrag, keine Marken, kein Kopf.</li>
+<li>Mitglied ohne Leserecht: Die Antwort enthält weder Projektname, Kartentitel, Auftrag, Marken noch deren IDs (Prüfung auf der rohen Antwort).</li>
+<li>Platz ohne Projekt-ID ist für Mitglieder anonym.</li>
+<li>Team abgeschaltet, Einladung offen oder Team verlassen: keine Plätze.</li>
+<li>Fremde: leere Antwort wie heute.</li>
+<li>Leserecht entzogen: bei der nächsten Abfrage anonym.</li>
+<li>Verbindung mit eingeschränkten Projekten: nicht erlaubte Projekte anonym.</li>
+<li>Mitglied, das selbst Plätze meldet: eigene oben, geteilte darunter.</li>
+<li>Neue Meldung aktualisiert die Seite des Mitglieds live.</li>
+<li>E2E in der PWA aus Vatys Sicht, hell und dunkel, 1280 und 390 px, mit den Texten aus 3.6.</li>
+</ol></li>
+<li><b>Abnahme:</b> Bild aus Vatys Sicht mit echten Daten, dann Review an dich.</li>
+<li><b>Umfang:</b> mittel (Server klein bis mittel, PWA klein). Nur PWA, wie die Plätze-Seite selbst.</li>
+</ul>
+<p class="quelle">Quellen: ADR 0047, <code>contracts/seats.yaml</code>, Karte EF38C247 (Vorschlag des HITL vom 3.12.), Übergaben vom 2.12. 21:55 und 3.12. 12:25, <code>docs/BERECHTIGUNGEN.md</code>.</p>
+</section>

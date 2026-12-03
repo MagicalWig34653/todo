@@ -1,0 +1,43 @@
+<section class="kapitel" id="rollen">
+<h1>Kapitel 2 · Rollenmodell</h1>
+<p class="unterzeile">Vier Rollen: was jede sieht, was sie darf, welche Standardwerte gelten. Die Tabelle zeigt den Vorschlag; „heute“ steht dabei, wo sich etwas ändert.</p>
+
+<h2>2.1 Die vier Rollen</h2>
+<table>
+<tr><th style="width:17%">Rolle</th><th>Wer das ist</th><th>Grundsatz</th></tr>
+<tr><td><b>Eigentümer</b></td><td>Wem ein Projekt gehört, oder wem etwas am Konto gehört (Plätze, Mac, Verbindung). Bei Teamprojekten die Teamadministration.</td><td>Darf alles an seinem Eigentum und entscheidet, wer es sieht und nutzt.</td></tr>
+<tr><td><b>Team-Mitglied</b></td><td>Wer eine Team-Einladung angenommen hat, zum Beispiel im Team LAB. Bekommt die Projektrolle, mit der ein Projekt an das Team freigegeben ist.</td><td>Sieht im eigenen Team, was es gibt. Arbeitet nach Projektrolle. Nutzt Konto-Dinge nur nach Freigabe.</td></tr>
+<tr><td><b>Kunde</b></td><td>Eine Person, für die ein Projekt gemacht wird, zum Beispiel Vaty bei Kubus Website. Technisch dasselbe wie ein Team-Mitglied oder eine direkte Freigabe; der Unterschied ist, dass nur ihre Projekte freigegeben sind.</td><td>Kann in ihren Projekten alles tun, was zum Projekt gehört, auch Deploys freigeben und Rückfragen beantworten. Sieht von anderen Projekten nichts, von Geld und Kontingent nichts.</td></tr>
+<tr><td><b>Agent / Verbindung</b></td><td>Claude Code, das Brain, ein Runner: handelt im Namen einer Person.</td><td>Nie mehr als die Person, eingeschränkt auf gewählte Projekte und Rechtegruppen. Löschen, Übertragen und Entscheiden nur mit Bestätigung eines Menschen.</td></tr>
+</table>
+<p>Vaty ist heute beides: Mitglied im Team LAB (das Lino verwaltet) und Kunde bei Kubus. Das Modell braucht dafür keinen Schalter „ist Kunde“. Es reicht, dass er nur an seinen Projekten eine Rolle hat.</p>
+
+<h2>2.2 Matrix</h2>
+<table>
+<tr><th style="width:24%">Bereich</th><th>Eigentümer</th><th>Team-Mitglied</th><th>Kunde</th><th>Agent / Verbindung</th></tr>
+<tr><td>Projekt, Karten, Kommentare</td><td>alles</td><td colspan="2">nach Projektrolle: Lesen, Kommentieren, Bearbeiten, Verwalten (wie heute)</td><td>wie die Person, nur gewählte Projekte</td></tr>
+<tr><td>Sehen, wer Zugriff hat</td><td>ja, ändern</td><td colspan="2">ab Lesen sehen, ab Verwalten ändern<br><span class="klein">heute: erst ab Verwalten sichtbar</span></td><td>lesen ja, ändern nur mit Bestätigung</td></tr>
+<tr><td>Karte löschen</td><td>ja</td><td colspan="2">ab Bearbeiten, mit Papierkorb<br><span class="klein">heute: nur Eigentümer, Meldung „Forbidden“</span></td><td>nur mit Bestätigung (wie heute)</td></tr>
+<tr><td>Projekt löschen, Eigentum übertragen</td><td>ja</td><td colspan="2">nein, mit Satz „Das kann nur … (Eigentümer)“</td><td>nur mit Bestätigung (wie heute)</td></tr>
+<tr><td>Fragen beantworten, Reviews entscheiden</td><td>ja</td><td colspan="2">Fragen ab Kommentieren, Reviews ab Bearbeiten, auch bei Agentenläufen<br><span class="klein">heute: bei Agentenläufen nur Eigentümer</span></td><td>nur mit Brain-Vollmacht (wie heute)</td></tr>
+<tr><td>Deploy ausführen, freigeben, zurückrollen</td><td>ja</td><td colspan="2">ab Bearbeiten (seit 3.12. so)</td><td>planen ja, freigeben nie</td></tr>
+<tr><td>Deploy-Ziele und Zugangsdaten pflegen</td><td>ja</td><td colspan="2">ab Verwalten; Geheimnisse sieht niemand wieder</td><td>nein</td></tr>
+<tr><td>Agentenläufe und Pipeline sehen</td><td>ja</td><td colspan="2">ab Lesen<br><span class="klein">heute: ausgeblendet</span></td><td>eigene Läufe</td></tr>
+<tr><td>Agentenläufe und Pipeline starten</td><td>ja</td><td colspan="2">wenn der Eigentümer es für das Projekt erlaubt; Standard: nur Eigentümer<br><span class="klein">heute: nie</span></td><td>wie die Person</td></tr>
+<tr><td>Plätze</td><td>alles</td><td colspan="2">sehen, Details nur bei lesbaren Projekten (Kapitel 3)<br><span class="klein">heute: nichts</span></td><td>wie die Person</td></tr>
+<tr><td>Ampel, Kontingent, Kosten</td><td>ja</td><td colspan="2">nein, mit Satz, wer es sieht</td><td>melden ja, lesen wie die Person</td></tr>
+<tr><td>Macs und Runner</td><td>eigene</td><td colspan="2">sehen und nutzen nach Konto-Freigabe des Mac-Besitzers<br><span class="klein">heute: fremde Macs unsichtbar</span></td><td>der Runner selbst: nur gebundene Projekte</td></tr>
+<tr><td>Sprache</td><td>ja</td><td colspan="2">nach Freigabe „Sprache nutzen“; sieht und tut, was die Person darf</td><td>entfällt</td></tr>
+<tr><td>Server-KI (Claude-API)</td><td>Admin schaltet ein</td><td colspan="2">nutzen nach Freigabe; nur in Projekten, deren Eigentümer es erlaubt hat</td><td>entfällt</td></tr>
+<tr><td>Eigene Verbindungen und Geräte</td><td colspan="3">jede Person verwaltet ihre eigenen; am Projekt sehen alle ab Lesen, welche Verbindungen Zugriff haben</td><td>kann sich nie selbst mehr Rechte geben</td></tr>
+<tr><td>Server-Verwaltung</td><td colspan="3">nur Server-Admins; alle anderen sehen den Reiter mit Erklärung (wie heute)</td><td>nein</td></tr>
+</table>
+
+<h2>2.3 Was sich am Modell ändert und was nicht</h2>
+<ul>
+<li><b>Bleibt:</b> die vier Projektstufen, Vererbung auf Unterprojekte, „die stärkste Rolle gilt“, keine Verbote. Agenten nie über ihrer Person.</li>
+<li><b>Neu:</b> die Konto-Freigabe mit den Stufen sehen und nutzen (Kapitel 1, Regel 6).</li>
+<li><b>Neu:</b> ein einstellbares Zusatzrecht je Projekt, „Agenten starten“. Mehr Zusatzrechte gibt es bewusst nicht; Deploy gehört zu Bearbeiten.</li>
+<li><b>Fällt weg:</b> Sonderregeln „nur der Eigentümer“, wo keiner der vier Sperrgründe gilt (Karte löschen, Agentenläufe sehen, Rückfragen von Agenten beantworten).</li>
+</ul>
+</section>
