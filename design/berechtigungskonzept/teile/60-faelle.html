@@ -16,11 +16,11 @@
 <p><b>Begründung:</b> Die Verbindung kann ohnehin nie mehr als die Person. Die fehlende Vererbung schützt deshalb nichts, sie erzeugt nur Nacharbeit (am 23.11. war ein ganzes Projekt für das Brain unsichtbar).</p>
 <div class="entscheidung">
 <h4>O1 · Haken „mit Unterprojekten“</h4>
-<ol><li class="empf">Empfehlung: Standard an, auch für bestehende Verbindungen beim nächsten Öffnen vorgeschlagen.</li><li>Standard aus; du setzt ihn je Projekt.</li></ol>
+<ol><li class="empf">Entschieden 3.12. (wie empfohlen): Standard an, auch für bestehende Verbindungen beim nächsten Öffnen vorgeschlagen.</li><li>Standard aus; du setzt ihn je Projekt.</li></ol>
 </div>
 <div class="entscheidung">
 <h4>O2 · Erfährt der Agent, dass ein Projekt nur für ihn gesperrt ist?</h4>
-<ol><li class="empf">Empfehlung: ja, mit Klartext, aber nur für Projekte, die seine Person lesen darf.</li><li>Nein, es bleibt bei „not_found“ (heutiger Stand, ADR 0028).</li></ol>
+<ol><li class="empf">Entschieden 3.12. (wie empfohlen): ja, mit Klartext, aber nur für Projekte, die seine Person lesen darf.</li><li>Nein, es bleibt bei „not_found“ (heutiger Stand, ADR 0028).</li></ol>
 </div>
 
 <h2>6.2 Deploy-Recht</h2>
@@ -33,7 +33,7 @@
 </ul>
 <div class="entscheidung">
 <h4>D1 · Darf jemand seinen eigenen Deploy-Plan freigeben?</h4>
-<ol><li class="empf">Empfehlung: ja. Bei zwei Personen wäre ein Vier-Augen-Zwang wieder eine künstliche Sperre. Pläne von Agenten gibt immer ein Mensch frei.</li><li>Nein, nur eine andere Person darf freigeben.</li><li>Nur bei Produktiv-Zielen muss es eine andere Person sein.</li></ol>
+<ol><li class="empf">Entschieden 3.12. (wie empfohlen): ja. Bei zwei Personen wäre ein Vier-Augen-Zwang wieder eine künstliche Sperre. Pläne von Agenten gibt immer ein Mensch frei.</li><li>Nein, nur eine andere Person darf freigeben.</li><li>Nur bei Produktiv-Zielen muss es eine andere Person sein.</li></ol>
 <p class="klein">Heute gibt es dafür keine Sperre; der Plan zeigt nur an, dass er von dir stammt.</p>
 </div>
 
@@ -49,11 +49,11 @@
 </ul>
 <div class="entscheidung">
 <h4>S1 · Wer bezahlt OpenAI?</h4>
-<ol><li class="empf">Empfehlung: ein Schlüssel des Servers, Deckel je Nutzer (Vorschlag 5 € im Monat, je Person änderbar).</li><li>Jeder Nutzer hinterlegt einen eigenen Schlüssel.</li></ol>
+<ol><li class="empf">Entschieden 3.12. (wie empfohlen): ein Schlüssel des Servers, Deckel je Nutzer (5 € im Monat, je Person änderbar).</li><li>Jeder Nutzer hinterlegt einen eigenen Schlüssel.</li></ol>
 </div>
 <div class="entscheidung">
 <h4>S2 · Standard für Team LAB</h4>
-<ol><li class="empf">Empfehlung: aus, mit einem Klick je Person oder Team einschaltbar (kostet Geld, Regel 2).</li><li>Für Teams, die du verwaltest, automatisch an.</li></ol>
+<ol><li class="empf">Entschieden 3.12. (wie empfohlen): aus, mit einem Klick je Person oder Team einschaltbar (kostet Geld, Regel 2).</li><li>Für Teams, die du verwaltest, automatisch an.</li></ol>
 </div>
 
 <h2>6.4 Mehrere Macs und Runner</h2>
@@ -67,11 +67,11 @@
 </ul>
 <div class="entscheidung">
 <h4>M1 · Darf ein Mac für Projekte arbeiten, die seinem Besitzer nicht gehören?</h4>
-<ol><li class="empf">Empfehlung: ja, wenn der Mac-Besitzer das Projekt am Mac zugelassen hat und der Startende im Projekt Agenten starten darf.</li><li>Nein, ein Mac arbeitet nur für Projekte seines Besitzers (heute).</li></ol>
+<ol><li class="empf">Entschieden 3.12. (wie empfohlen): ja, wenn der Mac-Besitzer das Projekt am Mac zugelassen hat und der Startende im Projekt Agenten starten darf.</li><li>Nein, ein Mac arbeitet nur für Projekte seines Besitzers (heute).</li></ol>
 </div>
 <div class="entscheidung">
 <h4>M2 · Wer darf Agentenläufe starten?</h4>
-<ol><li class="empf">Empfehlung: Standard nur der Eigentümer; je Projekt umstellbar auf „ab Verwalten“ oder „ab Bearbeiten“. Sehen dürfen die Läufe alle ab Lesen.</li><li>Immer ab Verwalten.</li><li>Bleibt beim Eigentümer.</li></ol>
+<ol><li class="empf">Entschieden 3.12. (wie empfohlen): Standard nur der Eigentümer; je Projekt umstellbar auf „ab Verwalten“ oder „ab Bearbeiten“. Sehen dürfen die Läufe alle ab Lesen.</li><li>Immer ab Verwalten.</li><li>Bleibt beim Eigentümer.</li></ol>
 <p class="klein">Ein Lauf verbraucht dein Kontingent und führt Code auf deinem Mac aus. Deshalb bleibt der Standard eng, aber du kannst ihn öffnen.</p>
 </div>
 
@@ -88,7 +88,7 @@
 </ul>
 <div class="entscheidung">
 <h4>K1 · Standard des Projekt-Schalters</h4>
-<ol><li class="empf">Empfehlung: aus. Du schaltest ihn je Projekt ein, Unterprojekte folgen. Kubus bleibt aus, bis die Datenschutzlage gegenüber Anthropic geklärt ist.</li><li>An für Projekte, die nur dir gehören und mit niemandem geteilt sind; sonst aus.</li></ol>
+<ol><li class="empf">Entschieden 3.12. (wie empfohlen): aus. Du schaltest ihn je Projekt ein, Unterprojekte folgen. Kubus bleibt aus, bis die Datenschutzlage gegenüber Anthropic geklärt ist.</li><li>An für Projekte, die nur dir gehören und mit niemandem geteilt sind; sonst aus.</li></ol>
 </div>
 
 <h2>6.6 Die vier Einzelkarten</h2>
@@ -101,6 +101,6 @@
 </table>
 <div class="entscheidung">
 <h4>A1 · Dauerfreigaben für Agenten</h4>
-<ol><li class="empf">Empfehlung: je Projekt und Aktionsart, für alle deine Verbindungen in diesem Projekt.</li><li>Zusätzlich je Verbindung einzeln einstellbar.</li></ol>
+<ol><li class="empf">Entschieden 3.12. (wie empfohlen): je Projekt und Aktionsart, für alle deine Verbindungen in diesem Projekt.</li><li>Zusätzlich je Verbindung einzeln einstellbar.</li></ol>
 </div>
 </section>
