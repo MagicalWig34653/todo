@@ -1,5 +1,30 @@
 # Status
 
+## Nachtrag 03.12.2026 (13): Plätze-Warteschlange, Runde 4 nach Abnahme R3 „Needs changes“ (Karte `15E7AF83`, f-266f6c13; nur Gestaltung)
+
+- Stand: Build `f-266f6c13-r4` hängt an der Karte (PDF 572EDFFA, 40 Bilder `r4-*`), Kommentar 02DE6A14 erklärt r1 bis r3 für überholt. Zwei Fragen an Lino an der Karte: 0433591A (Variante, Empfehlung A), 1BB8EFC2 (Sofort-Platz belegt, Empfehlung „Auf Nr. 1, Kubus bleibt vorn“).
+- Abgearbeitet N1–N7: Fragen gestellt; Sofort-Bilder als ein Ablauf (7C21D0E4 gezogen und arbeitet, danach 9B04E7C5 auf Nr. 1); Kubus-Fall `r4-kubus-a-*` (Knopf „Auf Nr. 2 setzen“); belegtes Ziel heißt „Sofort-Platz belegt“/„Ablegen: auf Nr. 1 setzen“; Zählung behält „2 hängen fest“; Labels mit vollständigem Ablauf. Belege: `design/plaetze-warteschlange/vergleich.md` Abschnitt „Abarbeitung Abnahme R3“, `inventar.md`.
+- PDF mit JPEG-Kopien auf 9,8 MiB verkleinert (Anhang-Grenze 10 MiB).
+- Nächster Schritt: Linos Antworten auf 0433591A und 1BB8EFC2 abwarten, dann Bau der gewählten Variante planen (Vertrag `contracts/seats.yaml` `queue` mit `rank`, `priority`, `due`, `model`). Nichts gebaut.
+
+## Nachtrag 03.12.2026 (12): Plätze-Warteschlange, Runde 3 nach Abnahme R2 „Needs changes“ (Karte `15E7AF83`, f-266f6c13; nur Gestaltung)
+
+- Neue Vorlage `design/plaetze-warteschlange/r3-plaetze-warteschlange-vorschlaege.pdf` (33 Seiten, Empfehlung A) und 36 Bilder `bilder/r3-*`. Bilder und PDF aus Runde 1 und 2 wurden aus dem Ordner entfernt; es gilt nur `r3-`.
+- Behoben:
+  - Grund in Klartext auch in B. Nr. 2 heißt jetzt „Bekommt den zweiten Platz, der frei wird (nach Nr. 1).“
+  - Zählungen stimmen: „12 Plätze: 9 belegt · 0 frei · 2 gesperrt · Codex pausiert · 3 warten · 2 hängen fest“.
+  - Neue Bilder `r3-sofort-*`: Ziehen auf den freien und den belegten Sofort-Platz für A, B und C. Bei belegtem Sofort-Platz heißen Knopf und Ziehen „Auf Nr. 1 setzen“; der Auftrag bekommt dann den nächsten freien Platz.
+  - B-Knopf mit Wort („▶ Start“), Fehlermeldung nennt die Ursache, Codex-Text in einem Satz, Prüfmarken dunkel mit besserem Kontrast.
+- Offen für Lino: `design/plaetze-warteschlange/fragen.md` (welche Variante; Verhalten bei belegtem Sofort-Platz). Das Brain stellt beide Fragen an die Karte, weil hier keine Todolino-Anmeldung vorliegt.
+- Belege: `vergleich.md` (Tabelle „Abarbeitung Abnahme R2“) und `inventar.md` (Anhang „Brain“).
+
+## Nachtrag 03.12.2026 (11): Plätze-Warteschlange, Runde 2 nach Abnahme R1 „Block“ (Karte `15E7AF83`, f-266f6c13; nur Gestaltung)
+
+- Entscheidungsvorlage als PDF: `design/plaetze-warteschlange/plaetze-warteschlange-vorschlaege.pdf` (Seite 1–2: Empfehlung A, Vergleich, Vor- und Nachteile; danach alle Bilder). Erzeugung samt Bildern mit `node design/plaetze-warteschlange/aufnahme.mjs` (PDF-Aufbau in `vorlage.mjs`).
+- Drei neue Varianten, die sich bei Kachel, Zieh-Ziel und Knopf unterscheiden: A Rangliste (Nummer im Kreis, Kasten „Sofort-Platz“, Knopf „Sofort starten“), B Tabelle (Spalte #, Sofort-Platz als Zeile bei den Plätzen, ▶ in Spalte „Start“, Handy mit Reitern), C Zeitleiste (Linie „Jetzt“ als Zieh-Ziel, Aufklappen und „Jetzt starten“).
+- Kachel nach Linos Wortlaut: Karten-ID als Link (auch bei den Plätzen wieder), Titel, Projekt, Frist, Prio (Kubus „Prio 1 · Kubus“ orange gefüllt), geplantes Modell, Grund. Vergabe-Reihenfolge sichtbar (Nummern plus Satz „Prio zuerst, dann Wartezeit“). Codex-Text eindeutig (58 % verbraucht, nach Plan erst 6 %, Balken). Zustände je Variante in 390 und 1280 px, hell und dunkel, inkl. Erfolg und Mitglieder-Kopf.
+- Abarbeitung der Befunde und Selbstabnahme: `design/plaetze-warteschlange/vergleich.md`, Inventar: `design/plaetze-warteschlange/inventar.md`. Todolino nicht angemeldet: PDF und Bilder hängt das Brain an.
+
 ## Nachtrag 03.12.2026 (11): Seitenleiste, Nachforderung nach Abnahme R1 (Karte `24F7DABC`, Erwartung f-0354720d; nur PWA, kein Deploy)
 
 - Anlass: Abnahme R1 „Needs changes“ (`orchestrator/runtime/abnahmen/f-0354720d.md`): rote Zahl im gemischten Projekt las sich als „alle blockierend“; kein Beleg für geteilte Projekte; Politur (Review-Symbol, „Für dich“ unterscheidbar, Reiter-Symbol verdeckt, stiller Altstand nach Ladefehler).
