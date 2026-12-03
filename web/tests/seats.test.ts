@@ -3,8 +3,9 @@ import { createApi, type Seat, type SeatsSnapshot, type SeatsTeamVisibility, typ
 import {
 	STALE_AFTER_MS, ampelInfo, blockCategoryText, codexText, deadlineInfo, freeForBrainText, groupSeats, groupTitle, isStale, lastReportText, lastSignText,
 	nextResetText, otherProjectHint, ownerOnlyText, seatBlockedText, seatCardRef, seatCounts, seatShowsOtherProject, seatStateInfo, seatsLayout, seatsView,
-	sharedIntroText, sharedTitle, sinceText, summaryText, teamLabel, visibleToText
+	sharedIntroText, sharedNoSeatsText, sharedStaleText, sharedTitle, sinceText, summaryText, teamLabel, visibleToText
 } from '../src/lib/seats';
+import { t } from '../src/lib/i18n/index';
 
 const NOW = new Date('2026-12-02T12:00:00Z');
 const ago = (ms: number) => new Date(NOW.getTime() - ms).toISOString();
@@ -218,5 +219,30 @@ describe('api.seats', () => {
 		});
 		expect((await api.seats()).snapshot).toBeNull();
 		expect(calls).toEqual(['GET /v1/seats']);
+	});
+});
+
+// Nachforderung 1 (f-2cf9e148, Abnahme R1): same count line for owner and member, member texts without jargon.
+describe('same count line for owner and member (concept 3.6)', () => {
+	it('leaves the instant seat out of the count, as members do not see it', () => {
+		const seats = [seat('claude-1', { state: 'running' }), seat('claude-2'), seat('codex-1', { kind: 'codex' }), seat('sofort', { kind: 'instant' })];
+		expect(seatCounts(seats)).toEqual({ running: 1, free: 2, blocked: 0 });
+		expect(summaryText(seatCounts(seats))).toBe('2 von 3 Plätzen frei · 1 belegt · 0 gesperrt');
+	});
+});
+
+describe('texts a member reads have no jargon', () => {
+	const jargon = /Brain|meld(e|est|et)\b/;
+	it('describes the page without "Brain"', () => expect(t('seats.hint')).not.toMatch(jargon));
+	it('explains the empty page without "Brain" or "melden"', () => {
+		expect(t('seats.emptyHint')).not.toMatch(jargon);
+		expect(t('seats.emptyHint')).toBe('Hier erscheinen Plätze, sobald jemand aus deinen Teams seine Plätze mit dir teilt.');
+	});
+	it('says plainly that shared seats may be out of date', () => {
+		expect(sharedStaleText('Lino')).toBe('Die Angaben können veraltet sein: Die Plätze von Lino wurden länger nicht aktualisiert.');
+		expect(sharedStaleText('Lino')).not.toMatch(jargon);
+	});
+	it('says plainly that a shared block has no seats to show', () => {
+		expect(sharedNoSeatsText('Lino')).toBe('Zurzeit sind keine Plätze von Lino zu sehen.');
 	});
 });
