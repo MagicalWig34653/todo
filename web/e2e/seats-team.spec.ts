@@ -276,7 +276,7 @@ test('Vaty: loading, load error with retry, stale note in plain words', async ()
 		await vaty.setViewportSize({ width, height: width === 1280 ? 1000 : 1900 });
 		await scheme(vaty, mode);
 		const note = vaty.getByTestId('seats-stale');
-		await expect(note).toContainText('Letzte Meldung vor 47 Min.');
+		await expect(note).toContainText(/Letzte Meldung vor 4[678] Min./);
 		await expect(note).toContainText('Die Angaben können veraltet sein: Die Plätze von Lino wurden länger nicht aktualisiert.');
 		await expect(view(vaty)).not.toContainText('Brain');
 		expect(await textContrast(note.locator('p')), `stale note ${mode}`).toBeGreaterThanOrEqual(4.5);

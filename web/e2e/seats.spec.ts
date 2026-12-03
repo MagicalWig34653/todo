@@ -121,7 +121,7 @@ test('without a snapshot the page says what is missing', async () => {
 	await page.goto('/seats');
 	await expect(page.getByTestId('view-heading')).toHaveText('Plätze');
 	await expect(page.getByTestId('seats-empty')).toContainText('Noch keine Plätze');
-	await expect(page.getByTestId('seats-empty')).toContainText('sobald du welche meldest oder jemand aus deinen Teams seine Plätze mit dir teilt');
+	await expect(page.getByTestId('seats-empty')).toContainText('Hier erscheinen Plätze, sobald jemand aus deinen Teams seine Plätze mit dir teilt.');
 	await expect(page.getByTestId('seat-tile')).toHaveCount(0);
 	await expect(page.getByTestId('seats-stale')).toHaveCount(0);
 });
