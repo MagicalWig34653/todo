@@ -93,6 +93,11 @@ enum DeployPlanner {
         for (serverPath, (path, entry)) in wanted.sorted(by: { $0.key < $1.key }) {
             let state = states[serverPath] ?? .missing
             out.observed[serverPath] = state.sha256
+            // Too large to read: the size and time stored after Todolino's own run decide whether the server file is still that one.
+            if state.unchecked, let known = last[serverPath], known.sha256 == entry.sha256, known.matches(state, modified: modified[serverPath]) {
+                out.summary.unchanged += 1
+                continue
+            }
             if !state.absent, state.sha256 == entry.sha256 || state.normalized == entry.sha256 {
                 out.summary.unchanged += 1
                 out.manifest[serverPath] = DeployManifestState(path: path, sha256: state.sha256)
@@ -123,7 +128,7 @@ enum DeployPlanner {
             let state = states[serverPath] ?? .missing
             out.observed[serverPath] = state.sha256
             if state.absent { out.manifest[serverPath] = nil }
-            else if state.unchecked { out.blockers.append(DeployBlocker(path: known.path, serverPath: serverPath, reason: "unverified")) }
+            else if state.unchecked { if !known.matches(state, modified: modified[serverPath]) { out.blockers.append(DeployBlocker(path: known.path, serverPath: serverPath, reason: "unverified")) } }
             else if state.sha256 != known.sha256 { out.blockers.append(DeployBlocker(path: known.path, serverPath: serverPath, reason: "server_changed")) }
         }
         out.summary.upload = out.items.count

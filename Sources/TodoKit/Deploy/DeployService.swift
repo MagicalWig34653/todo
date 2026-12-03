@@ -77,6 +77,9 @@ struct DeployTestResult: Content {
     /// The step that failed (`login`, `read`, `write`) and, for a refused write, the folder (`""` = base path).
     var step: String? = nil
     var failedFolder: String? = nil
+    /// Abnahme f-a5b894fb: `false` when the server refuses to set the modification time (chtimes). Uploads work anyway; the files then
+    /// carry the upload time. `nil` when it was not tried.
+    var timeKept: Bool? = nil
 }
 
 struct DeployCompareFile: Content, Equatable {
@@ -432,15 +435,16 @@ struct DeployService: Sendable {
             let files = try await app.deployTransport.list(conn)
             // Card A6B8A6E0: reading alone proved nothing about uploads. A small file under the base path, removed right away.
             let probe = ".todolino-schreibtest-\(UUID().uuidString.prefix(8).lowercased()).txt"
+            var timeKept = true
             do {
-                try await app.deployTransport.upload(conn, files: [DeployUploadFile(path: probe, data: Data("Todolino Schreibtest\n".utf8))])
+                timeKept = try await app.deployTransport.upload(conn, files: [DeployUploadFile(path: probe, data: Data("Todolino Schreibtest\n".utf8))]).timeKept
                 try await app.deployTransport.delete(conn, paths: [probe])
             } catch let e as DeployTransportError {
                 return DeployTestResult(ok: false, code: failure(t, e.code, "test"), files: files.count, offeredHostKey: nil, read: true, write: false,
                                         step: DeployStep.of(e.code, during: "write"), failedFolder: e.path.map(DeployStep.folder(of:)))
             }
             app.logger.info("deploy test ok", metadata: ["target": .string(id.uuidString)])
-            return DeployTestResult(ok: true, code: nil, files: files.count, offeredHostKey: nil, read: true, write: true)
+            return DeployTestResult(ok: true, code: nil, files: files.count, offeredHostKey: nil, read: true, write: true, timeKept: timeKept)
         } catch let e as DeployTransportError {
             return DeployTestResult(ok: false, code: failure(t, e.code, "test"), files: nil, offeredHostKey: nil, read: false, write: false,
                                     step: DeployStep.of(e.code, during: "login"))

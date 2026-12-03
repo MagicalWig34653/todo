@@ -93,6 +93,8 @@ struct DeployPlanDTO: Content {
     let failedPath: String?
     let failedStep: String?
     let failedFolder: String?
+    /// `false`: the server refuses to set the modification time (chtimes); the uploaded files carry the upload time. `nil`: no upload.
+    let timeKept: Bool?
     let canRollback: Bool
     /// Where the files come from, when the server read them from GitHub itself.
     let source: DeploySourceDTO?
@@ -218,7 +220,7 @@ struct DeployUploadService: Sendable {
             findings: Array(data.findings.prefix(DeployUploadLimits.maxListed)),
             blocked: !data.blockers.isEmpty, overridable: !data.blockers.isEmpty && data.blockers.allSatisfy(\.overridable),
             written: data.written, code: p.code, healthStatus: data.healthStatus, failedHealthURL: label == nil ? data.failedHealthURL : nil,
-            failedPath: data.failedPath, failedStep: data.failedStep, failedFolder: data.failedFolder,
+            failedPath: data.failedPath, failedStep: data.failedStep, failedFolder: data.failedFolder, timeKept: data.timeKept,
             // Nothing written, nothing to take back (card A6B8A6E0).
             canRollback: p.wrote && !data.written.isEmpty && ["succeeded", "failed"].contains(p.state) && p.runNumber == latest,
             source: data.github)
@@ -679,6 +681,7 @@ struct DeployUploadService: Sendable {
         let planID = try p.requireID()
         var data = try p.planData()
         var applied: [DeployPlanItem] = []
+        var listedAfter: [String: DeployRemoteFile] = [:]
         var code: String?
         var connection: DeployConnection?
         var stage = "login"
@@ -742,7 +745,9 @@ struct DeployUploadService: Sendable {
             stage = "write"
             do {
                 for (index, wave) in waves.enumerated() {
-                    try await app.deployTransport.upload(conn, files: wave)
+                    // A server that refuses chtimes is no failure; the note stays on the plan (Abnahme f-a5b894fb).
+                    let result = try await app.deployTransport.upload(conn, files: wave)
+                    if !result.timeKept { data.timeKept = false } else if data.timeKept == nil { data.timeKept = true }
                     if index < waves.count - 1 {
                         let prerequisites = wave.compactMap { items[$0.path] }
                         guard try await verify(prerequisites, conn).count == prerequisites.count else {
@@ -755,7 +760,7 @@ struct DeployUploadService: Sendable {
             if failure != nil { try? await removeLeftovers(of: uploads.map(\.path), conn) }
             // 4. What is really on the server now.
             if failure == nil { stage = "verify" }
-            applied = try await verify(data.items, conn)
+            (applied, listedAfter) = try await verify(data.items, conn)
             if let failure { throw failure }
             guard applied.count == data.items.count else { throw DeployTransportError(code: "deploy_verify_failed") }
             if writes, !t.healthURLs.isEmpty {
@@ -787,7 +792,7 @@ struct DeployUploadService: Sendable {
             app.logger.error("deploy run failed (\(type(of: error)))", metadata: ["plan": .string(planID.uuidString)])
             code = "deploy_failed"
         }
-        if code != nil, p.wrote, applied.isEmpty, let connection { applied = (try? await verify(data.items, connection)) ?? [] }
+        if code != nil, p.wrote, applied.isEmpty, let connection, let again = try? await verify(data.items, connection) { (applied, listedAfter) = again }
 
         alive.cancel()
         await alive.value
@@ -800,7 +805,13 @@ struct DeployUploadService: Sendable {
         // 5. Record: state, what was written, and what Todolino now knows about the server.
         data.written = applied.map(\.serverPath).sorted()
         var files = data.manifest
-        for item in applied { files[item.serverPath] = item.after }
+        // What the server really holds now (size and modification time as it reports them, also when it refused to set the time)
+        // is stored with the hash: later drift is measured against that.
+        for item in applied {
+            guard var after = item.after else { files[item.serverPath] = nil; continue }
+            if let listed = listedAfter[item.serverPath] { after.size = listed.size; after.modified = listed.modified.map(DeployManifestState.stamp) }
+            files[item.serverPath] = after
+        }
         try p.setData(data)
         p.state = code == nil ? "succeeded" : "failed"; p.code = code; p.finishedAt = Date(); p.lockUntil = nil
         if p.runNumber > 0 {
@@ -824,11 +835,11 @@ struct DeployUploadService: Sendable {
     }
 
     /// The items whose file on the server is now what the plan wanted.
-    private func verify(_ items: [DeployPlanItem], _ conn: DeployConnection) async throws -> [DeployPlanItem] {
-        guard !items.isEmpty else { return [] }
+    private func verify(_ items: [DeployPlanItem], _ conn: DeployConnection) async throws -> (applied: [DeployPlanItem], listed: [String: DeployRemoteFile]) {
+        guard !items.isEmpty else { return ([], [:]) }
         let listed = try await app.deployTransport.list(conn)
         let states = try await DeployPlanner.states(of: items.map(\.serverPath), listed: listed) { try await app.deployTransport.read(conn, paths: $0) }.states
-        return items.filter { (states[$0.serverPath] ?? .missing).sha256 == ($0.newSha ?? "") }
+        return (items.filter { (states[$0.serverPath] ?? .missing).sha256 == ($0.newSha ?? "") }, Dictionary(listed.map { ($0.path, $0) }) { first, _ in first })
     }
 
     private func pruneBackups(_ targetID: UUID) async throws {

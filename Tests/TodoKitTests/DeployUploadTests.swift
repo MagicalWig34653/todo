@@ -781,6 +781,54 @@ extension DeployTargetTests {
         }
     }
 
+    /// Abnahme f-a5b894fb (Lino 2.12. 22:00): the server refuses chtimes. The run succeeds, says so, and stores what the server
+    /// really holds (size and the time it reports); the next plan measures drift against that, not against the commit date.
+    func testAnUploadWithoutChtimesSucceedsStoresTheServersTimeAndLocksNothingFalsely() async throws {
+        try await fixture { f in
+            let t = try await target(f)
+            f.transport.files = [:]
+            f.transport.timeRefused = true
+            f.transport.stampsWrites = true
+            let made = try await plan(f, t, [Self.upload("index.php", "v1\n")])
+            let run = try await requestAndApprove(f, made)
+            XCTAssertEqual(run["state"] as? String, "succeeded", "\(run)")
+            XCTAssertEqual(run["written"] as? [String], ["index.php"])
+            XCTAssertEqual(run["timeKept"] as? Bool, false, "the person is told that the server keeps no commit time")
+            XCTAssertNil(run["code"] as? String)
+
+            let row = try await DeployPlan.find(UUID(uuidString: id(run)), on: f.app.db)
+            let stored = try XCTUnwrap(row?.manifest)
+            let state = try XCTUnwrap(try JSONDecoder().decode(DeployStoredManifest.self, from: Data(stored.utf8)).files["index.php"])
+            XCTAssertEqual(state.size, 3)
+            XCTAssertNotNil(state.modified, "the time read back from the server is stored")
+
+            // The file carries the upload time, which is later than any commit: the repo changes, nothing locks.
+            let next = try await plan(f, t, [Self.upload("index.php", "v2\n")])
+            XCTAssertEqual(next["blocked"] as? Bool, false, "\(next)")
+            XCTAssertEqual((next["blockers"] as? [Obj])?.count, 0)
+            // A person edits the file on the server: that is drift, found by the content that differs from the stored state.
+            f.transport.files["index.php"] = Data("von Hand\n".utf8)
+            let edited = try await plan(f, t, [Self.upload("index.php", "v2\n")])
+            XCTAssertEqual(edited["blocked"] as? Bool, true)
+            XCTAssertEqual((edited["blockers"] as? [Obj])?.first?["reason"] as? String, "server_changed")
+        }
+    }
+
+    /// The connection test tells whether the server keeps the modification time; either way it passes.
+    func testTheConnectionTestPassesWithoutChtimesAndSaysSo() async throws {
+        try await fixture { f in
+            let t = try await target(f)
+            f.transport.timeRefused = true
+            let refused = try await call(f, .POST, "/v1/deploy-targets/\(t)/test")
+            XCTAssertEqual(refused.body["ok"] as? Bool, true, refused.text)
+            XCTAssertEqual(refused.body["write"] as? Bool, true)
+            XCTAssertEqual(refused.body["timeKept"] as? Bool, false)
+            f.transport.timeRefused = false
+            let kept = try await call(f, .POST, "/v1/deploy-targets/\(t)/test")
+            XCTAssertEqual(kept.body["timeKept"] as? Bool, true, kept.text)
+        }
+    }
+
     /// Card A6B8A6E0: a login that fails names the step as well.
     func testALoginFailureInARunNamesTheStep() async throws {
         try await fixture { f in

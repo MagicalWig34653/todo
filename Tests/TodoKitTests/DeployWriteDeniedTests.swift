@@ -12,10 +12,13 @@ final class DeployWriteDeniedTests: XCTestCase {
     static let ftpLogin = "Failed to create file system: NewFs: 530 Login authentication failed"
 
     func testPermissionDeniedWhileWritingIsItsOwnCodeAndNoLoginFailure() {
-        for text in [Self.sftpCopy, Self.sftpMkdir, Self.ftpStore] {
+        for text in [Self.sftpCopy, Self.ftpStore] {
             XCTAssertEqual(RcloneDeployTransport.classify(text, writing: true), "deploy_write_denied", text)
             XCTAssertEqual(RcloneDeployTransport.classify(text), "deploy_read_denied", text)
         }
+        // A refused folder is its own step since 3.12.2026 (DeployChtimesTests): the message says "Ordner anlegen".
+        XCTAssertEqual(RcloneDeployTransport.classify(Self.sftpMkdir, writing: true), "deploy_folder_denied")
+        XCTAssertEqual(RcloneDeployTransport.classify(Self.sftpMkdir), "deploy_read_denied")
         for text in [Self.sshLogin, Self.ftpLogin] {
             XCTAssertEqual(RcloneDeployTransport.classify(text, writing: true), "deploy_auth_failed", text)
             XCTAssertEqual(RcloneDeployTransport.classify(text), "deploy_auth_failed", text)
@@ -26,6 +29,7 @@ final class DeployWriteDeniedTests: XCTestCase {
     func testTheRefusedPathIsOneOfTheWrittenPaths() {
         XCTAssertEqual(RcloneDeployTransport.refusedPath(Self.sftpCopy, among: ["index.php", "css/app.css"]), "css/app.css")
         XCTAssertEqual(RcloneDeployTransport.refusedPath(Self.sftpMkdir, among: ["neu/a.txt"]), "neu/a.txt")
+        XCTAssertEqual(RcloneDeployTransport.writeError(Self.sftpMkdir, paths: ["neu/a.txt"]), DeployTransportError(code: "deploy_folder_denied", path: "neu/a.txt"))
         XCTAssertNil(RcloneDeployTransport.refusedPath(Self.sftpCopy, among: ["index.php"]))
         XCTAssertEqual(DeployStep.folder(of: "css/app.css"), "css")
         XCTAssertEqual(DeployStep.folder(of: "index.php"), "")

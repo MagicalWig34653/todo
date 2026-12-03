@@ -82,11 +82,25 @@ struct RcloneDeployTransport: DeployTransport {
         if s.contains("unable to authenticate") || s.contains("message type 51") || s.contains("530 ") || s.contains("login incorrect") || s.contains("authentication failed") {
             return "deploy_auth_failed"
         }
-        if s.contains("permission denied") || s.contains("access denied") { return writing ? "deploy_write_denied" : "deploy_read_denied" }
+        if s.contains("permission denied") || s.contains("access denied") {
+            guard writing else { return "deploy_read_denied" }
+            // Which step of a write the server refused (abnahme f-a5b894fb): folder, rename, time, or the file itself.
+            if s.contains("mkparentdir failed") || s.contains("mkdir ") { return "deploy_folder_denied" }
+            if s.contains("rename failed") { return "deploy_rename_denied" }
+            if isTimeRefusal(stderr) { return "deploy_time_denied" }
+            return "deploy_write_denied"
+        }
         if s.contains("directory not found") || s.contains("no such file") || s.contains("not found") { return "deploy_base_path_missing" }
         if s.contains("connection refused") || s.contains("timeout") || s.contains("no such host") || s.contains("unreachable")
             || s.contains("dial tcp") || s.contains("eof") { return "deploy_unreachable" }
         return "deploy_failed"
+    }
+
+    /// The server refused to set the modification time of an uploaded file (SFTP SETSTAT, "chtimes"). rclone names it
+    /// `SetModTime failed: permission denied`; a missing file after a failed mkdir (`SetModTime failed: file does not exist`) is not it.
+    static func isTimeRefusal(_ stderr: String) -> Bool {
+        let s = stderr.lowercased()
+        return s.contains("setmodtime failed: permission denied") || s.contains("setmodtime failed: operation not permitted")
     }
 
     private func makeRunDirectory() throws -> URL {
@@ -117,7 +131,7 @@ struct RcloneDeployTransport: DeployTransport {
     }
 
     /// Writes the configuration of remote `t` and returns the extra global arguments.
-    private func configure(_ c: DeployConnection, rclone: String, dir: URL, followLinks: Bool = false) async throws -> [String] {
+    private func configure(_ c: DeployConnection, rclone: String, dir: URL, followLinks: Bool = false, setTime: Bool = true) async throws -> [String] {
         guard let proto = DeployProtocol(rawValue: c.protocolName) else { throw DeployTransportError(code: "deploy_failed") }
         var lines = ["[t]", "type = \(proto == .sftp ? "sftp" : "ftp")", "host = \(c.host)", "port = \(c.port)", "user = \(c.username)"]
         var extra: [String] = []
@@ -130,6 +144,8 @@ struct RcloneDeployTransport: DeployTransport {
                                            attributes: [.posixPermissions: 0o600])
             lines += ["known_hosts_file = \(known.path)", "host_key_algorithms = \(Self.hostKeyAlgorithms(key.type))",
                       "skip_links = \(!followLinks)", "shell_type = none", "disable_hashcheck = true"]
+            // A server that bans SETSTAT: the file is written, its time stays the upload time.
+            if !setTime { lines.append("set_modtime = false") }
             if let pem = c.privateKey {
                 lines.append(Self.keyPEMLine(pem))
                 if let pass = c.passphrase { lines.append("key_file_pass = \(try await obscure(pass, rclone: rclone, dir: dir))") }
@@ -144,7 +160,7 @@ struct RcloneDeployTransport: DeployTransport {
                 extra += ["--ca-cert", ca.path]
             }
         }
-        let config = dir.appendingPathComponent(followLinks ? "rclone-follow.conf" : "rclone.conf")
+        let config = dir.appendingPathComponent(followLinks ? "rclone-follow.conf" : (setTime ? "rclone.conf" : "rclone-notime.conf"))
         FileManager.default.createFile(atPath: config.path, contents: Data((lines.joined(separator: "\n") + "\n").utf8), attributes: [.posixPermissions: 0o600])
         return ["--config", config.path, "--cache-dir", dir.appendingPathComponent("cache").path, "--low-level-retries", "1", "--retries", "1",
                 "--contimeout", "15s", "--timeout", "60s", "--ask-password=false"] + extra
@@ -448,18 +464,20 @@ struct RcloneDeployTransport: DeployTransport {
         return best?.1
     }
 
+    static let writeDeniedCodes: Set<String> = ["deploy_write_denied", "deploy_folder_denied", "deploy_rename_denied", "deploy_time_denied"]
+
     static func writeError(_ stderr: String, paths: [String]) -> DeployTransportError {
         let code = classify(stderr, writing: true)
-        return DeployTransportError(code: code, path: code == "deploy_write_denied" ? refusedPath(stderr, among: paths) : nil)
+        return DeployTransportError(code: code, path: Self.writeDeniedCodes.contains(code) ? refusedPath(stderr, among: paths) : nil)
     }
 
-    func upload(_ c: DeployConnection, files: [DeployUploadFile]) async throws {
+    func upload(_ c: DeployConnection, files: [DeployUploadFile]) async throws -> DeployUploadResult {
         try Self.writable(files.map(\.path))
-        guard !files.isEmpty else { return }
+        guard !files.isEmpty else { return DeployUploadResult() }
         let rclone = try rclone()
         let dir = try makeRunDirectory()
         defer { try? FileManager.default.removeItem(at: dir) }
-        let args = try await configure(c, rclone: rclone, dir: dir)
+        var args = try await configure(c, rclone: rclone, dir: dir)
         let staging = dir.appendingPathComponent("up")
         for file in files {
             let url = staging.appendingPathComponent(file.path)
@@ -469,11 +487,21 @@ struct RcloneDeployTransport: DeployTransport {
             guard FileManager.default.createFile(atPath: url.path, contents: file.data) else { throw DeployTransportError(code: "deploy_failed") }
         }
         let list = Self.fileList(files.map(\.path), dir: dir)
-        // --ignore-times: never take "same size, same time" as a reason to keep the old file.
-        let out = try await Self.run(rclone, args + ["copy", "--files-from-raw", list.path, "--no-traverse", "--ignore-times",
-                                                     "--partial-suffix", DeployPlanner.temporarySuffix, staging.path, Self.directoryRemote],
-                                     dir: dir, timeout: timeout, remoteDirectory: Self.directory(c))
+        func copy(_ arguments: [String]) async throws -> Output {
+            // --ignore-times: never take "same size, same time" as a reason to keep the old file.
+            try await Self.run(rclone, arguments + ["copy", "--files-from-raw", list.path, "--no-traverse", "--ignore-times",
+                                                    "--partial-suffix", DeployPlanner.temporarySuffix, staging.path, Self.directoryRemote],
+                               dir: dir, timeout: timeout, remoteDirectory: Self.directory(c))
+        }
+        var out = try await copy(args)
+        if out.status == 0 { return DeployUploadResult() }
+        // The host refuses to set the modification time (chtimes): that is no reason to stop. Write again without setting it
+        // (SFTP only; rclone's FTP backend ignores a missing time command itself). Any other refusal is a real one.
+        guard DeployProtocol(rawValue: c.protocolName) == .sftp, Self.isTimeRefusal(out.stderr) else { throw Self.writeError(out.stderr, paths: files.map(\.path)) }
+        args = try await configure(c, rclone: rclone, dir: dir, setTime: false)
+        out = try await copy(args)
         guard out.status == 0 else { throw Self.writeError(out.stderr, paths: files.map(\.path)) }
+        return DeployUploadResult(timeKept: false)
     }
 
     func delete(_ c: DeployConnection, paths: [String]) async throws {

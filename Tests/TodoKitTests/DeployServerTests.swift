@@ -9,6 +9,7 @@ final class DeployServerTests: XCTestCase {
     typealias Obj = [String: Any]
     static let env = ProcessInfo.processInfo.environment
     static var dir: String { env["TODO_TEST_DEPLOY_DIR"] ?? "" }
+    static var noTimePassword: String { "keinezeit-Geheim-8d31" }
     static var sftpPort: Int { Int(env["TODO_TEST_DEPLOY_SFTP_PORT"] ?? "") ?? 24822 }
     static var ftpPort: Int { Int(env["TODO_TEST_DEPLOY_FTP_PORT"] ?? "") ?? 24821 }
     static let sftpPassword = "sftp-Geheim-41d9"
@@ -182,6 +183,42 @@ final class DeployServerTests: XCTestCase {
             XCTAssertEqual(run.body["written"] as? [String], [], run.text)
             XCTAssertEqual(run.body["canRollback"] as? Bool, false, run.text)
             assertNoSecret(f, [test.text, run.text], Self.readOnlyPassword)
+        }
+    }
+
+    /// Abnahme f-a5b894fb (Lino 2.12.): a real SFTP server that bans SETSTAT, so no file's modification time can be set. The login
+    /// writes; test, upload and the way back must pass, and the person is told that the server keeps no commit time.
+    func testAnUploadWorksWhenTheServerRefusesToSetTheModificationTime() async throws {
+        try await fixture { f in
+            let id = try await f.create(["name": "SFTP ohne chtimes", "stage": "test", "protocol": "sftp", "host": "127.0.0.1", "port": Self.sftpPort,
+                                         "basePath": "site", "username": "keinezeit", "password": Self.noTimePassword])
+            let first = try await f.post("/v1/deploy-targets/\(id)/test")
+            let fp = try XCTUnwrap((first.body["offeredHostKey"] as? Obj)?["fingerprint"] as? String)
+            _ = try await f.post("/v1/deploy-targets/\(id)/host-key", ["fingerprint": fp])
+
+            let test = try await f.post("/v1/deploy-targets/\(id)/test")
+            XCTAssertEqual(test.body["ok"] as? Bool, true, test.text)
+            XCTAssertEqual(test.body["write"] as? Bool, true, test.text)
+            XCTAssertEqual(test.body["timeKept"] as? Bool, false, test.text)
+
+            let made = try await f.post("/v1/deploy-targets/\(id)/plans", ["files": [DeployTargetTests.upload("index.php", "neu von Todolino\n"),
+                                                                                  DeployTargetTests.upload("css/neu.css", "a{}\n")]])
+            let plan = try XCTUnwrap(made.body["plan"] as? Obj, made.text)
+            let planID = try XCTUnwrap(plan["id"] as? String)
+            _ = try await f.post("/v1/deploy-plans/\(planID)/request", [:])
+            let run = try await f.post("/v1/deploy-plans/\(planID)/approve", ["overrideDrift": true])
+            XCTAssertEqual(run.body["state"] as? String, "succeeded", run.text)
+            XCTAssertNil(run.body["code"] as? String, run.text)
+            XCTAssertEqual(run.body["timeKept"] as? Bool, false, run.text)
+            XCTAssertEqual((run.body["written"] as? [String])?.sorted(), ["css/neu.css", "index.php"], run.text)
+            assertNoSecret(f, [test.text, run.text], Self.noTimePassword)
+
+            // The files are really there, and a second plan with the same content finds nothing to do and nothing locked.
+            let again = try await f.post("/v1/deploy-targets/\(id)/plans", ["files": [DeployTargetTests.upload("index.php", "neu von Todolino\n"),
+                                                                                    DeployTargetTests.upload("css/neu.css", "a{}\n")]])
+            let second = try XCTUnwrap(again.body["plan"] as? Obj, again.text)
+            XCTAssertEqual(second["blocked"] as? Bool, false, again.text)
+            XCTAssertEqual((second["summary"] as? Obj)?["unchanged"] as? Int, 2, again.text)
         }
     }
 

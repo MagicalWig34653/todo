@@ -40,6 +40,10 @@ struct DeployRemoteFile: Sendable, Equatable {
 /// One file a run writes: path relative to the base path of the target and its exact bytes.
 struct DeployUploadFile: Sendable, Equatable { let path: String; let data: Data }
 
+/// What an upload tells besides "done". `timeKept == false`: the server refused to set the modification time (SFTP SETSTAT,
+/// "chtimes"); the files are there with the upload time instead of the commit time.
+struct DeployUploadResult: Sendable, Equatable { var timeKept = true }
+
 /// A failed transport run as a fixed machine code (`deploy_auth_failed`, ...); never host or tool output. `path` is at most one of
 /// the relative paths the caller asked to write (the one the server refused), never a name taken from the tool output.
 struct DeployTransportError: Error, Sendable, Equatable {
@@ -74,7 +78,8 @@ protocol DeployTransport: Sendable {
     /// Those of `paths` that must not be written: a symlink on the way (or as the file), or a file where a directory is needed.
     func linkedPaths(_ connection: DeployConnection, paths: [String]) async throws -> Set<String>
     /// Writes the files, each under a temporary name first and then renamed, creating directories as needed.
-    func upload(_ connection: DeployConnection, files: [DeployUploadFile]) async throws
+    /// A server that refuses to set the modification time is no failure: the upload is repeated without it (`timeKept` false).
+    func upload(_ connection: DeployConnection, files: [DeployUploadFile]) async throws -> DeployUploadResult
     /// Removes exactly these files.
     func delete(_ connection: DeployConnection, paths: [String]) async throws
     func healthCheck(_ url: URL, address: String) async throws -> Int

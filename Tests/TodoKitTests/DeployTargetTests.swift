@@ -512,7 +512,14 @@ final class FakeDeployTransport: DeployTransport, @unchecked Sendable {
             return parts.indices.contains { links.contains(parts[...$0].joined(separator: "/")) }
         })
     }
-    func upload(_ connection: DeployConnection, files: [DeployUploadFile]) async throws {
+    private var _timeRefused = false, _stamps = false
+    /// Abnahme f-a5b894fb: the server refuses to set the modification time (chtimes). Uploads work, `timeKept` is false.
+    var timeRefused: Bool { get { lock.withLock { _timeRefused } } set { lock.withLock { _timeRefused = newValue } } }
+    /// Every written file gets the time of the write in the listing, like a real server does.
+    var stampsWrites: Bool { get { lock.withLock { _stamps } } set { lock.withLock { _stamps = newValue } } }
+
+    @discardableResult
+    func upload(_ connection: DeployConnection, files: [DeployUploadFile]) async throws -> DeployUploadResult {
         if let beforeWrite { await beforeWrite() }
         if let failure { throw DeployTransportError(code: failure) }
         if writeDenied { throw DeployTransportError(code: "deploy_write_denied", path: files.first?.path) }
@@ -527,8 +534,9 @@ final class FakeDeployTransport: DeployTransport, @unchecked Sendable {
                 }
                 throw DeployTransportError(code: "deploy_unreachable")
             }
-            lock.withLock { _files[file.path] = file.data }
+            lock.withLock { _files[file.path] = file.data; if _stamps { _modified[file.path] = Date() } }
         }
+        return DeployUploadResult(timeKept: !timeRefused)
     }
     func delete(_ connection: DeployConnection, paths: [String]) async throws {
         if let beforeWrite { await beforeWrite() }

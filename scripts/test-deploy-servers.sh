@@ -35,7 +35,7 @@ python3 -I scripts/deploy-test-servers/ftp_pasv_check.py
 docker build -q -t todo-deploy-pureftpd:test scripts/deploy-test-servers/pure-ftpd >/dev/null
 # Second login "lesen" (card A6B8A6E0): reads the same site but may not write anywhere in it (like the WH26 test target).
 sftp_id="$(docker run -d --name "$SFTP" -p "127.0.0.1:$SFTP_PORT:22" atmoz/sftp:alpine "deploy:sftp-Geheim-41d9:1001::site" \
-  "lesen:lesen-Geheim-5c27:1002::site")"
+  "lesen:lesen-Geheim-5c27:1002::site" "keinezeit:keinezeit-Geheim-8d31:1003::site")"
 PASV_END=$((PASV + 9))
 ftp_id="$(docker run -d --name "$FTP" --cap-add SYS_NICE --cap-add DAC_READ_SEARCH --cap-add SYS_RESOURCE \
   -p "127.0.0.1:$FTP_PORT:21" -p "127.0.0.1:$PASV-$PASV_END:30000-30009" \
@@ -53,6 +53,11 @@ docker exec "$SFTP" sh -c "$fill; ln -sf ../outside.txt \$S/link.txt; ln -sf /et
 for _ in $(seq 1 30); do docker exec "$SFTP" test -d /home/lesen/site 2>/dev/null && break; sleep 1; done
 docker exec "$SFTP" sh -c 'cp -a /home/deploy/site/. /home/lesen/site/ && rm -f /home/lesen/site/link.txt /home/lesen/site/etclink &&
   chown -R root:root /home/lesen/site && chmod -R a+rX,go-w /home/lesen/site'
+# Third login "keinezeit" (abnahme f-a5b894fb): writes like "deploy" but the server bans SETSTAT/FSETSTAT, so nobody can set a file's
+# modification time (chtimes), like the hoster that Lino met. rclone must still upload (set_modtime off) and say so.
+for _ in $(seq 1 30); do docker exec "$SFTP" test -d /home/keinezeit/site 2>/dev/null && break; sleep 1; done
+docker exec "$SFTP" sh -c 'cp -a /home/deploy/site/. /home/keinezeit/site/ && rm -f /home/keinezeit/site/link.txt /home/keinezeit/site/etclink &&
+  chown -R 1003 /home/keinezeit/site'
 wait_for_sftp() {
   for _ in $(seq 1 30); do
     if ssh-keyscan -T 2 -p "$SFTP_PORT" 127.0.0.1 2>/dev/null | grep -q ssh-; then return; fi
@@ -65,11 +70,10 @@ wait_for_sftp() {
 # The entry point creates host keys before starting sshd; only reload a running daemon.
 wait_for_sftp
 # New OpenSSH versions can penalise a source address after the deliberate failed logins in the tests.
-# Test images with older sshd versions must keep their original configuration.
-if docker exec "$SFTP" sh -c 'sshd -T 2>/dev/null | grep -q "^persourcepenalties "'; then
-  docker exec "$SFTP" sh -ec 'echo "PerSourcePenalties no" >> /etc/ssh/sshd_config; sshd -t; kill -HUP 1'
-  wait_for_sftp
-fi
+# Test images with older sshd versions must keep their original configuration (no PerSourcePenalties there).
+docker exec "$SFTP" sh -ec 'if sshd -T 2>/dev/null | grep -q "^persourcepenalties "; then echo "PerSourcePenalties no" >> /etc/ssh/sshd_config; fi
+  printf "Match User keinezeit\n  ForceCommand internal-sftp -P setstat,fsetstat\n" >> /etc/ssh/sshd_config; sshd -t; kill -HUP 1'
+wait_for_sftp
 for _ in $(seq 1 30); do docker exec "$FTP" test -f /etc/pure-ftpd/pureftpd.pdb 2>/dev/null && break; sleep 1; done
 # Pull cage over FTP (ADR 0041): symlinks out of the base path "links"; FTP lists them like files and the server follows them.
 links='L=/home/deploy/links; mkdir -p $L/sub /home/deploy/elsewhere; printf "plain\n" > $L/plain.txt; printf "deep\n" > "$L/sub/deep file #1.txt";

@@ -32,8 +32,24 @@ enum DeployUploadLimits {
     static let maxListed = 2000
 }
 
-/// What Todolino knows about one file on the server after its runs.
-struct DeployManifestState: Codable, Sendable, Equatable { let path: String; let sha256: String }
+/// What Todolino knows about one file on the server after its runs: the content hash and, as the server reported it after the
+/// run, size and modification time (ISO 8601, seconds). Drift is measured against this, not against the commit date; the time
+/// stays what the server really has, also when it refuses to set it (chtimes).
+struct DeployManifestState: Codable, Sendable, Equatable {
+    let path: String
+    let sha256: String
+    var size: Int? = nil
+    var modified: String? = nil
+
+    /// The server file (listed, not readable) is still the one stored: same size and same modification time to the second.
+    /// Without a stored time or size there is nothing to compare.
+    func matches(_ state: DeployServerFileState, modified listed: Date?) -> Bool {
+        guard let size, let modified, let listed, state.size == size else { return false }
+        return modified == Self.stamp(listed)
+    }
+
+    static func stamp(_ date: Date) -> String { ISO8601DateFormatter().string(from: date) }
+}
 
 struct DeployPlanItem: Codable, Sendable, Equatable {
     /// Repo path.
@@ -92,6 +108,9 @@ struct DeployPlanData: Codable, Sendable {
     var failedPath: String? = nil
     var failedStep: String? = nil
     var failedFolder: String? = nil
+    /// `false`: the server refused to set the modification time (chtimes) during this run; the files carry the upload time.
+    /// `nil`: nothing was uploaded.
+    var timeKept: Bool? = nil
     /// The repository state the server read from GitHub; `nil` when the caller sent the files (and for ways back).
     var github: DeploySourceDTO? = nil
 }
