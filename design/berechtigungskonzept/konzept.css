@@ -74,7 +74,15 @@ figure.reihe img { width: 100%; max-height: 228mm; object-fit: contain; object-p
 figure.zwei > div { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; align-items: start; }
 figure.zwei.eng > div { grid-template-columns: 50mm 50mm; }
 figure.zwei img { width: 100%; }
-.galerie { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4mm 4mm; align-items: start; }
+.galerie { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4mm 4mm; align-items: start; }
 .galerie figure { margin: 0 0 2mm; }
-.galerie img { width: 100%; max-height: 70mm; object-fit: contain; object-position: top left; }
+.galerie img { width: 100%; max-height: 62mm; object-fit: contain; object-position: top left; }
 .galerie figcaption { font-size: 7.6pt; }
+
+/* round 4: tall phone page cut at the bottom, tall figure kept with its caption, short lists kept together */
+figure.reihe img.oben { height: 228mm; object-fit: cover; object-position: top; }
+figure.hoch img { max-height: 205mm; width: auto; max-width: 100%; }
+figure { break-inside: avoid; }
+ul, ol { break-inside: avoid; }
+h2 + ul, h2 + p { break-before: avoid; }
+figure.reihe.kurz img { max-height: 88mm; width: auto; max-width: 100%; }
