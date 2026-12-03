@@ -34,6 +34,11 @@
   - E2E prüft bei 390: „Speichern“ liegt über der Tab-Leiste; Chat am Ende mit sichtbarem, nicht verdecktem Eingabefeld (`4d34ca0f`).
   - Rot zuerst `7475461` (Swift 5 Fehler, Vitest 2), grün `688957b`.
   - Volle Suite: `swift test` 1353 (37 übersprungen, 0 Fehler), Vitest 77/1008, `svelte-check` 0, `assistant-chat` 6/6, `assistant-off` 1/1.
+  - PR #15, CI grün auf `ee3622d4`.
+  - Docker-Gegenprobe `scripts/e2e-ci.sh` (Mock-Container im Netz des Backends): `assistant-chat` 6/6, `assistant-off` 1/1.
+    - Das Image wurde lokal mit Debug-Build gebaut.
+    - Der Release-Build scheitert in der Docker-VM mit 4 GB am Speicher, auch mit `-j 1`.
+    - Der Release-Lauf kommt erst auf main nach „Docker publish“.
 - **Offen:**
   - Doppelte Antworten, wenn der Mac-Wächter schneller ist (Folgeschritt im Orchestrator, ADR 0049).
   - Stufe 2 (Sofortbestätigung Sprache).
