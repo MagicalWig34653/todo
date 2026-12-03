@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createApi, type Seat, type SeatsSnapshot } from '../src/lib/api';
 import {
-	STALE_AFTER_MS, ampelInfo, codexText, deadlineInfo, freeForBrainText, groupSeats, groupTitle, isStale, lastReportText, lastSignText, nextResetText,
+	STALE_AFTER_MS, ampelInfo, codexLines, codexText, deadlineInfo, freeForBrainText, groupSeats, groupTitle, isStale, lastReportText, lastSignText, nextResetText,
 	seatCardRef, seatCounts, seatStateInfo, seatsView, sinceText, summaryText
 } from '../src/lib/seats';
 
@@ -33,6 +33,10 @@ describe('counts and summary', () => {
 	it('counts seats by state', () => expect(seatCounts(seats)).toEqual({ running: 2, free: 1, blocked: 1 }));
 	it('writes the summary line', () => expect(summaryText(seatCounts(seats))).toBe('2 belegt · 1 frei · 1 gesperrt'));
 	it('counts nothing for no seats', () => expect(seatCounts([])).toEqual({ running: 0, free: 0, blocked: 0 }));
+	// Card 15E7AF83, acceptance R4: the Brain reports at most 24 tiles; seats it had to leave out still count in the summary.
+	it('adds the seats the Brain left out', () =>
+		expect(seatCounts(seats, { hiddenRunning: 8, hiddenFree: 2, hiddenBlocked: 1 })).toEqual({ running: 10, free: 3, blocked: 2 }));
+	it('ignores broken hidden counts', () => expect(seatCounts(seats, { hiddenRunning: -3, hiddenFree: Number.NaN })).toEqual({ running: 2, free: 1, blocked: 1 }));
 });
 
 describe('state and ampel are told in words, not by colour alone', () => {
@@ -64,6 +68,10 @@ describe('header texts', () => {
 		expect(codexText({ codexUsedPct: 34.4, codexAllowedPct: null })).toBe('34 % verbraucht');
 		expect(codexText({ codexAllowedPct: 50 })).toBe('50 % erlaubt');
 		expect(codexText({})).toBeNull();
+		// Two short lines instead of one that wraps at random in the 4-column header (acceptance R4, 1280 px).
+		expect(codexLines({ codexUsedPct: 55, codexAllowedPct: 6 })).toEqual({ main: '55 % verbraucht', sub: '6 % erlaubt' });
+		expect(codexLines({ codexAllowedPct: 6 })).toEqual({ main: '6 % erlaubt', sub: null });
+		expect(codexLines({})).toBeNull();
 	});
 	it('shows the next reset with date and distance', () => {
 		expect(nextResetText('2026-12-02T15:30:00Z', NOW)).toBe('02.12., 16:30 (in 3 Std.)');
