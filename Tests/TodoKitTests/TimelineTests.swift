@@ -143,21 +143,81 @@ final class TimelineTests: XCTestCase {
         XCTAssertEqual(milestones.count, 1)
         XCTAssertEqual(milestones.first?["title"] as? String, "Beta")
         XCTAssertEqual(milestones.first?["taskIDs"] as? [String], [a])
+        XCTAssertEqual(milestones.first?["canEdit"] as? Bool, true)
 
-        // Window: rows outside are not returned.
+        // Window: closed bars outside are not returned; an open bar (start only, card not done) runs on into every
+        // later window, so a started card without due date never disappears.
         let april = try await timeline(f, "from=2027-04-01&to=2027-05-01&projectID=\(f.project)")
-        XCTAssertEqual(rows(april.body).count, 0)
+        XCTAssertEqual(Set(rows(april.body).keys), [c])
+        XCTAssertNil(rows(april.body)[c]?["end"] as? String)
+        // Not before its start, and a done card's open bar ends on its start day.
+        let february = try await timeline(f, "from=2027-02-01&to=2027-03-01&projectID=\(f.project)")
+        XCTAssertNil(rows(february.body)[c])
+        do { let status = try await f.t.json(.PATCH, "/v1/tasks/\(c)", ["version": 1, "status": "done"], token: f.alice).status; XCTAssertEqual(status, .ok) }
+        let aprilDone = try await timeline(f, "from=2027-04-01&to=2027-05-01&projectID=\(f.project)")
+        XCTAssertEqual(rows(aprilDone.body).count, 0)
+    }
+
+    func testUnscheduledListHoldsExactlyTheCountedCardsForTheSameSelection() async throws {
+        let f = try await fixture(); defer { Task { await f.t.shutdown() } }
+        let none1 = try await task(f, "No date 1"), none2 = try await task(f, "No date 2", project: f.child)
+        let started = try await task(f, "Start only"), due = try await task(f, "Due only"), planned = try await task(f, "Planned only")
+        let done = try await task(f, "Done without date"), otherNone = try await task(f, "Other without date", project: f.other)
+        _ = try await plan(f, started, ["startOn": "2027-03-05"])
+        _ = try await plan(f, due, ["dueAt": "2027-03-10T00:00:00Z", "priority": 2])
+        _ = try await plan(f, planned, ["plannedAt": "2027-03-07T10:00:00Z"])
+        _ = try await plan(f, none2, ["priority": 3])
+        do { let status = try await f.t.json(.PATCH, "/v1/tasks/\(done)", ["version": 1, "status": "done"], token: f.alice).status; XCTAssertEqual(status, .ok) }
+
+        let count = try await timeline(f, "from=2027-03-01&to=2027-04-01&projectID=\(f.project)")
+        XCTAssertEqual(count.body?["unscheduledCount"] as? Int, 2)
+        let list = try await f.t.json(.GET, "/v1/planning/timeline/unscheduled?projectID=\(f.project)", token: f.alice)
+        XCTAssertEqual(list.status, .ok)
+        let items = try XCTUnwrap(list.body?["items"] as? [[String: Any]])
+        // Priority first, then id; same rule as the count (open, neither start nor end).
+        XCTAssertEqual(items.compactMap { $0["taskID"] as? String }, [none2, none1])
+        XCTAssertEqual(items.first?["priority"] as? Int, 3)
+        XCTAssertEqual(items.first?["canEdit"] as? Bool, true)
+        XCTAssertEqual(items.first?["title"] as? String, "No date 2")
+        XCTAssertNotNil(items.first?["version"] as? Int)
+        XCTAssertEqual(list.body?["total"] as? Int, 2)
+
+        let paged = try await f.t.json(.GET, "/v1/planning/timeline/unscheduled?projectID=\(f.project)&limit=1", token: f.alice)
+        XCTAssertEqual((paged.body?["items"] as? [[String: Any]])?.count, 1)
+        let cursor = try XCTUnwrap(paged.body?["nextCursor"] as? String)
+        let next = try await f.t.json(.GET, "/v1/planning/timeline/unscheduled?projectID=\(f.project)&limit=1&cursor=\(cursor)", token: f.alice)
+        XCTAssertEqual((next.body?["items"] as? [[String: Any]])?.compactMap { $0["taskID"] as? String }, [none1])
+        XCTAssertNil(next.body?["nextCursor"] as? String)
+
+        let g = try await f.t.json(.POST, "/v1/project-groups", ["name": "Only other", "projectIDs": [f.other]], token: f.alice)
+        let gid = try XCTUnwrap((g.body?["group"] as? [String: Any])?["id"] as? String)
+        let grouped = try await f.t.json(.GET, "/v1/planning/timeline/unscheduled?groupID=\(gid)", token: f.alice)
+        XCTAssertEqual((grouped.body?["items"] as? [[String: Any]])?.compactMap { $0["taskID"] as? String }, [otherNone])
+        let groupCount = try await timeline(f, "from=2027-03-01&to=2027-04-01&groupID=\(gid)")
+        XCTAssertEqual(groupCount.body?["unscheduledCount"] as? Int, 1)
+        let all = try await f.t.json(.GET, "/v1/planning/timeline/unscheduled", token: f.alice)
+        XCTAssertEqual(all.body?["total"] as? Int, 3)
+
+        for (query, status) in [("projectID=\(f.foreign)", HTTPStatus.notFound), ("groupID=\(UUID())", .notFound),
+                                ("projectID=\(f.project)&groupID=\(gid)", .badRequest), ("limit=0", .badRequest), ("cursor=-1", .badRequest)] {
+            let r = try await f.t.json(.GET, "/v1/planning/timeline/unscheduled?\(query)", token: f.alice)
+            XCTAssertEqual(r.status, status, query)
+        }
+        let bob = try await f.t.json(.GET, "/v1/planning/timeline/unscheduled", token: f.bob)
+        XCTAssertEqual(bob.body?["total"] as? Int, 0)
     }
 
     func testTimelineConflictsOnStartOnWithLateDaysAndOnlyEdgesOfSelectedCards() async throws {
         let f = try await fixture(); defer { Task { await f.t.shutdown() } }
         let pre = try await task(f, "Prerequisite"), next = try await task(f, "Successor"), late = try await task(f, "Starts after due")
         let hidden = try await task(f, "Hidden", project: f.foreign, token: f.bob)
-        let far = try await task(f, "Far away")
+        let far = try await task(f, "Far away"), point = try await task(f, "Due only after prerequisite")
         _ = try await plan(f, pre, ["startOn": "2027-03-01", "dueAt": "2027-03-08T12:00:00Z"])
         _ = try await plan(f, next, ["startOn": "2027-03-05", "dueAt": "2027-03-20T12:00:00Z"])
         _ = try await plan(f, late, ["startOn": "2027-03-15", "dueAt": "2027-03-12T12:00:00Z"])
         _ = try await plan(f, far, ["startOn": "2027-09-01"])
+        _ = try await plan(f, point, ["dueAt": "2027-03-06T12:00:00Z"])
+        do { let status = try await f.t.json(.PUT, "/v1/planning/tasks/\(point)/dependencies", ["prerequisiteID": pre], token: f.alice).status; XCTAssertEqual(status, .noContent) }
         do { let status = try await f.t.json(.PUT, "/v1/planning/tasks/\(next)/dependencies", ["prerequisiteID": pre], token: f.alice).status; XCTAssertEqual(status, .noContent) }
         do { let status = try await f.t.json(.PUT, "/v1/planning/tasks/\(far)/dependencies", ["prerequisiteID": pre], token: f.alice).status; XCTAssertEqual(status, .noContent) }
         // A prerequisite Alice cannot see: blocks, but never shows up.
@@ -177,9 +237,11 @@ final class TimelineTests: XCTestCase {
         XCTAssertEqual(afterDue?["lateDays"] as? Int, 3)
         XCTAssertEqual(byID[late]?["blocked"] as? Bool, true)
         let edges = try XCTUnwrap(r.body?["edges"] as? [[String: Any]])
-        XCTAssertEqual(edges.count, 1, "only edges of the selected cards; hidden prerequisites never leak")
-        XCTAssertEqual(edges.first?["taskID"] as? String, next)
-        XCTAssertEqual(edges.first?["prerequisiteID"] as? String, pre)
+        XCTAssertEqual(Set(edges.compactMap { $0["taskID"] as? String }), [next, point], "only edges of the selected cards; hidden prerequisites never leak")
+        XCTAssertTrue(edges.allSatisfy { $0["prerequisiteID"] as? String == pre })
+        // A point (due only) counts from its due day: the prerequisite ends on the 8th, the card is due on the 6th.
+        let pointLate = ((byID[point]?["conflicts"] as? [[String: Any]]) ?? []).first { $0["kind"] as? String == "prerequisite_later" }
+        XCTAssertEqual(pointLate?["lateDays"] as? Int, 3)
         XCTAssertFalse(String(data: try JSONSerialization.data(withJSONObject: r.body ?? [:]), encoding: .utf8)!.contains(hidden))
         XCTAssertEqual(byID[pre]?["canEdit"] as? Bool, true)
     }

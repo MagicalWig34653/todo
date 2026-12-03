@@ -3,7 +3,7 @@ import XCTVapor
 @testable import TodoKit
 
 final class MCPPlanningToolsTests: XCTestCase {
-    let names = ["get_task_planning", "update_task_planning", "list_planned_tasks", "list_schedule", "set_dependencies", "list_dependencies", "remove_dependency", "list_milestones", "create_milestone", "assign_milestone", "unassign_milestone", "delete_milestone"]
+    let names = ["get_task_planning", "update_task_planning", "list_planned_tasks", "list_schedule", "set_dependencies", "list_dependencies", "remove_dependency", "list_milestones", "create_milestone", "assign_milestone", "unassign_milestone", "delete_milestone", "update_milestone", "get_timeline"]
 
     func testToolsRegistered() {
         for name in names { XCTAssertTrue(MCPController.tools.contains { $0.name == name }, name) }
@@ -134,6 +134,77 @@ final class MCPPlanningToolsTests: XCTestCase {
             let notes = try await ActivityEvent.query(on: db).filter(\.$taskID == a.requireID()).all()
             XCTAssertTrue(notes.contains { $0.kind == "task.dependency_added" })
             XCTAssertTrue(notes.contains { $0.kind == "task.dependency_removed" })
+        } catch { await f.test.shutdown(); throw error }
+        await f.test.shutdown()
+    }
+
+    func testUpdateMilestoneKeepsAssignmentsAndRespectsGrant() async throws {
+        let f = try await OAuthFixture.make()
+        do {
+            let token = try await f.tokens().access, db = f.test.app.db
+            let pid = try f.project.requireID().uuidString
+            let task = TodoTask(ownerID: try f.user.requireID(), projectID: try f.project.requireID(), title: "Task", details: "")
+            try await task.save(on: db)
+            let created = try await call(f, "create_milestone", ["projectID": pid, "title": "Beta", "dueDate": "2027-03-25"], token)
+            let mid = try XCTUnwrap((created.2 as? [String: Any])?["id"] as? String)
+            _ = try await call(f, "assign_milestone", ["taskID": try task.requireID().uuidString, "milestoneID": mid], token)
+            let renamed = try await call(f, "update_milestone", ["milestoneID": mid, "title": "Release"], token)
+            XCTAssertFalse(renamed.0, renamed.1)
+            XCTAssertEqual((renamed.2 as? [String: Any])?["title"] as? String, "Release")
+            XCTAssertEqual((renamed.2 as? [String: Any])?["dueAt"] as? String, "2027-03-25T00:00:00Z")
+            let moved = try await call(f, "update_milestone", ["milestoneID": mid, "dueDate": "2027-04-02"], token)
+            XCTAssertEqual((moved.2 as? [String: Any])?["dueAt"] as? String, "2027-04-02T00:00:00Z")
+            XCTAssertEqual((moved.2 as? [String: Any])?["title"] as? String, "Release")
+            let cleared = try await call(f, "update_milestone", ["milestoneID": mid, "dueDate": NSNull()], token)
+            XCTAssertFalse(cleared.0, cleared.1)
+            XCTAssertNil((cleared.2 as? [String: Any])?["dueAt"] as? String)
+            // The members stay (no delete and re-create).
+            let links = try await PlanningMilestoneTask.query(on: db).filter(\.$milestoneID == UUID(uuidString: mid)!).count()
+            XCTAssertEqual(links, 1)
+            for (args, code) in [(["milestoneID": mid] as [String: Any], "invalid_milestone_patch"), (["milestoneID": mid, "title": " "], "invalid_title"),
+                                 (["milestoneID": mid, "dueDate": "2027-02-30"], "invalid_date")] {
+                let r = try await call(f, "update_milestone", args, token)
+                XCTAssertTrue(r.0, "\(args)"); XCTAssertEqual(r.1, code)
+            }
+            // A milestone of a project outside the grant does not exist for the connection.
+            let foreign = PlanningMilestone(projectID: try f.other.requireID(), title: "Hidden", dueAt: nil)
+            try await foreign.save(on: db)
+            let denied = try await call(f, "update_milestone", ["milestoneID": try foreign.requireID().uuidString, "title": "X"], token)
+            XCTAssertTrue(denied.0); XCTAssertEqual(denied.1, "not_found")
+        } catch { await f.test.shutdown(); throw error }
+        await f.test.shutdown()
+    }
+
+    func testGetTimelineReadsLongWindowsAndUnscheduledCardsInsideTheGrant() async throws {
+        let f = try await OAuthFixture.make()
+        do {
+            let token = try await f.tokens().access, db = f.test.app.db
+            let owner = try f.user.requireID()
+            let inside = TodoTask(ownerID: owner, projectID: try f.project.requireID(), title: "Inside", details: "")
+            let undated = TodoTask(ownerID: owner, projectID: try f.project.requireID(), title: "Undated", details: "")
+            let outside = TodoTask(ownerID: owner, projectID: try f.other.requireID(), title: "Outside", details: "")
+            let outsideUndated = TodoTask(ownerID: owner, projectID: try f.other.requireID(), title: "Outside undated", details: "")
+            for t in [inside, undated, outside, outsideUndated] { try await t.save(on: db) }
+            _ = try await call(f, "update_task_planning", ["taskID": try inside.requireID().uuidString, "startOn": "2027-02-01", "dueDate": "2027-06-30"], token)
+            let p = TaskPlanning(taskID: try outside.requireID()); p.startOn = "2027-02-01"; try await p.save(on: db)
+            // 200 days: longer than list_schedule allows.
+            let window = try await call(f, "get_timeline", ["from": "2027-01-01", "to": "2027-07-20", "timeZone": "Europe/Berlin"], token)
+            XCTAssertFalse(window.0, window.1)
+            let body = try XCTUnwrap(window.2 as? [String: Any])
+            XCTAssertEqual((body["rows"] as? [[String: Any]])?.compactMap { $0["title"] as? String }, ["Inside"])
+            XCTAssertEqual((body["rows"] as? [[String: Any]])?.first?["start"] as? String, "2027-02-01")
+            XCTAssertEqual(body["unscheduledCount"] as? Int, 1, "only cards inside the grant are counted")
+            let list = try await call(f, "get_timeline", ["unscheduled": true], token)
+            XCTAssertFalse(list.0, list.1)
+            XCTAssertEqual(((list.2 as? [String: Any])?["items"] as? [[String: Any]])?.compactMap { $0["title"] as? String }, ["Undated"])
+            let scoped = try await call(f, "get_timeline", ["from": "2027-01-01", "to": "2027-07-20", "projectID": try f.project.requireID().uuidString, "limit": 1], token)
+            XCTAssertFalse(scoped.0, scoped.1)
+            let denied = try await call(f, "get_timeline", ["from": "2027-01-01", "to": "2027-02-01", "projectID": try f.other.requireID().uuidString], token)
+            XCTAssertTrue(denied.0); XCTAssertEqual(denied.1, "not_found")
+            let missing = try await call(f, "get_timeline", ["from": "2027-01-01"], token)
+            XCTAssertTrue(missing.0); XCTAssertEqual(missing.1, "invalid_window")
+            let wide = try await call(f, "get_timeline", ["from": "2027-01-01", "to": "2028-03-01"], token)
+            XCTAssertTrue(wide.0); XCTAssertEqual(wide.1, "window_too_large")
         } catch { await f.test.shutdown(); throw error }
         await f.test.shutdown()
     }
