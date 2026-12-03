@@ -336,10 +336,13 @@ final class TimelineTests: XCTestCase {
         // Window queries filter on the stored text, which sorts like the date.
         let inMarch = try await TaskPlanning.query(on: db).filter(\.$startOn >= "2027-12-01").filter(\.$startOn < "2028-01-01").count()
         XCTAssertEqual(inMarch, 1)
+        reread?.priority = 2; reread?.dueAt = Date(timeIntervalSince1970: 1_800_000_000); try await reread?.save(on: db)
+        // Upgrade path: back to the table without the column, with an existing row, then the migration adds it again.
         try await AddStartOnToTaskPlanning().revert(on: db)
         try await AddStartOnToTaskPlanning().prepare(on: db)
         let afterRoundTrip = try await TaskPlanning.find(id, on: db)
         XCTAssertNil(afterRoundTrip?.startOn)
-        XCTAssertEqual(afterRoundTrip?.priority, 0)
+        XCTAssertEqual(afterRoundTrip?.priority, 2, "existing rows keep their values")
+        XCTAssertEqual(afterRoundTrip?.dueAt, Date(timeIntervalSince1970: 1_800_000_000))
     }
 }

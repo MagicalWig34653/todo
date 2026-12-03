@@ -33,6 +33,7 @@ struct PlanningExtController: RouteCollection {
         r.get("up-next", use: upNext)
         r.get("schedule", use: schedule)
         r.get("timeline", use: timeline)
+        r.get("timeline", "unscheduled", use: timelineUnscheduled)
         r.get("unscheduled", use: unscheduled)
         routes.patch("v1", "tasks", ":id", "schedule", use: patchSchedule)
         routes.put("v1", "tasks", ":id", "auto-start", use: putAutoStart)
@@ -95,6 +96,21 @@ struct PlanningExtController: RouteCollection {
         return try await s.timeline(TimelineQuery(
             from: from, to: to, timeZone: (try? req.query.get(String.self, at: "timeZone")) ?? "UTC",
             projectID: uuid("projectID"), groupID: uuid("groupID"), limit: limit, cursor: try? req.query.get(String.self, at: "cursor")))
+    }
+    @Sendable func timelineUnscheduled(_ req: Request) async throws -> TimelineUnscheduledResponse {
+        let s = try await service(req)
+        func uuid(_ key: String) throws -> UUID? {
+            guard let raw = try? req.query.get(String.self, at: key) else { return nil }
+            guard let id = UUID(uuidString: raw) else { throw Abort(.badRequest, reason: "invalid_\(key)") }
+            return id
+        }
+        var limit: Int?
+        if let raw = try? req.query.get(String.self, at: "limit") {
+            guard let n = Int(raw) else { throw Abort(.badRequest, reason: "invalid_limit") }
+            limit = n
+        }
+        return try await s.timelineUnscheduled(projectID: uuid("projectID"), groupID: uuid("groupID"), limit: limit,
+                                               cursor: try? req.query.get(String.self, at: "cursor"))
     }
     static func isoDate(_ text: String?) -> Date? {
         guard let text else { return nil }

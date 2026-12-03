@@ -268,6 +268,8 @@ final class MCPPlanningToolsTests: XCTestCase {
                 case "list_milestones": return ["projectID": pid]
                 case "create_milestone": return ["projectID": pid, "title": "New"]
                 case "delete_milestone": return ["milestoneID": mid]
+                case "update_milestone": return ["milestoneID": mid, "title": "Renamed"]
+                case "get_timeline": return ["from": "2027-01-01", "to": "2027-01-02", "projectID": pid]
                 case "assign_milestone", "unassign_milestone": return ["taskID": tid, "milestoneID": mid]
                 case "set_dependencies": return ["taskID": tid, "blockedBy": []]
                 case "remove_dependency": return ["taskID": tid, "otherTaskID": tid]

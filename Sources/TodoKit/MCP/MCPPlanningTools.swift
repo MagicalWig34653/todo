@@ -24,6 +24,8 @@ extension MCPController {
         Tool(name: "create_milestone", scope: "tasks:write", description: "Create a milestone in a granted project (class A, edit role required).", properties: ["projectID": Schema.uuid("Project."), "title": Schema.string("Title, 1..200 characters.", maxLength: 200), "dueDate": Schema.string("Optional UTC date YYYY-MM-DD or ISO 8601 timestamp.")], required: ["projectID", "title"]),
         Tool(name: "assign_milestone", scope: "tasks:write", description: "Assign task to milestone of its project or an ancestor (class A); both projects must be granted and editable.", properties: ["taskID": Schema.uuid("Task."), "milestoneID": Schema.uuid("Milestone.")], required: ["taskID", "milestoneID"]),
         Tool(name: "unassign_milestone", scope: "tasks:write", description: "Remove a task from a granted milestone (class A, edit role required).", properties: ["taskID": Schema.uuid("Task."), "milestoneID": Schema.uuid("Milestone.")], required: ["taskID", "milestoneID"]),
+        Tool(name: "update_milestone", scope: "tasks:write", description: "Rename or move a milestone (like REST PATCH /v1/planning/milestones/{id}); only sent keys change, assignments stay. Edit role, project must be granted. Without title and dueDate: invalid_milestone_patch.", properties: ["milestoneID": Schema.uuid("Milestone."), "title": Schema.string("New title, 1..200 characters.", maxLength: 200), "dueDate": Schema.nullable("string", "New date: UTC date YYYY-MM-DD (midnight) or ISO 8601 timestamp; null clears.")], required: ["milestoneID"]),
+        Tool(name: "get_timeline", scope: "tasks:read", description: "Timeline like REST GET /v1/planning/timeline, restricted to granted projects: rows with start (startOn, else day of plannedAt) and end (day of dueAt, else end of the planned slot), progress, milestoneIDs, blocked, canEdit and conflicts (after_due, prerequisite_open, prerequisite_later with lateDays), edges of the page's cards, milestones and unscheduledCount. Window from..to (calendar dates, to exclusive) up to 400 days; days in timeZone (default UTC). An open bar (start only, card not done) appears in every window from its start on. With unscheduled=true it lists instead exactly the cards unscheduledCount counts (open, no start, no end; like GET /v1/planning/timeline/unscheduled), from/to not needed. Selection: projectID (with sub-projects) or groupID (own project group) or neither (all granted projects).", properties: ["from": Schema.string("Window start YYYY-MM-DD."), "to": Schema.string("Window end YYYY-MM-DD (exclusive)."), "timeZone": Schema.string("IANA zone for calendar days, default UTC."), "projectID": Schema.uuid("Optional project (includes sub-projects)."), "groupID": Schema.uuid("Optional own project group (not with projectID)."), "limit": Schema.integer("Page size, default 200.", min: 1, max: 500), "cursor": Schema.string("nextCursor of the previous page."), "unscheduled": Schema.boolean("List the cards without any date instead of the window.")], required: []),
         Tool(name: "delete_milestone", scope: "tasks:write", description: "Delete milestone (class C); tasks remain." + confirmationNote, properties: ["milestoneID": Schema.uuid("Milestone.")], required: ["milestoneID"])
     ]
 
@@ -122,6 +124,36 @@ extension MCPController {
                 try await s.milestoneMembership(mid, taskID: id, remove: name == "unassign_milestone")
             }
             return .object(["ok": .bool(true)])
+        case "update_milestone":
+            let id = try uuid(a["milestoneID"])
+            guard case .object(let fields) = a else { throw Abort(.badRequest) }
+            var patch = PlanningMilestonePatch()
+            if fields["title"] != nil {
+                guard let title = a["title"].string else { throw Abort(.badRequest, reason: "invalid_title") }
+                patch.title = title; patch.hasTitle = true
+            }
+            if fields["dueDate"] != nil { patch.dueAt = try planningDate(a["dueDate"], dateOnly: true); patch.hasDueAt = true }
+            let body = patch
+            return try await db.transaction { tx in
+                _ = try await grantedMilestone(id, on: tx, role: .edit)
+                return try .encoded(await PlanningService(user: user, db: tx).updateMilestone(id, patch: body))
+            }
+        case "get_timeline":
+            func optionalUUID(_ key: String) throws -> UUID? { a[key].isNull ? nil : try uuid(a[key]) }
+            func optionalString(_ key: String) throws -> String? {
+                if a[key].isNull { return nil }
+                guard let text = a[key].string else { throw Abort(.badRequest, reason: "invalid_\(key)") }
+                return text
+            }
+            let count = try intArgument(a["limit"], reason: "invalid_limit")
+            let allowed = Set(grant.effectiveProjects)
+            if case .bool(true) = a["unscheduled"] {
+                return try .encoded(await service.timelineUnscheduled(projectID: optionalUUID("projectID"), groupID: optionalUUID("groupID"),
+                                                                     limit: count, cursor: optionalString("cursor"), allowedProjects: allowed))
+            }
+            guard let from = try optionalString("from"), let to = try optionalString("to") else { throw Abort(.badRequest, reason: "invalid_window") }
+            return try .encoded(await service.timeline(TimelineQuery(from: from, to: to, timeZone: optionalString("timeZone") ?? "UTC",
+                projectID: optionalUUID("projectID"), groupID: optionalUUID("groupID"), limit: count, cursor: optionalString("cursor"), allowedProjects: allowed)))
         case "delete_milestone":
             let id = try uuid(a["milestoneID"])
             _ = try await grantedMilestone(id, on: db, role: .edit)

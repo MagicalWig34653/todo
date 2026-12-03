@@ -95,6 +95,26 @@ struct TimelineMilestoneDTO: Content {
     var dueAt: Date?
     /// Visible member cards inside the selection (also those outside the window or page).
     var taskIDs: [UUID]
+    /// Edit role on the milestone's project: rename, move, assign (read-only viewers get no handles).
+    var canEdit: Bool
+}
+
+/// One card of "Ohne Termin": open, neither a start (`startOn`, `plannedAt`) nor an end (`dueAt`).
+struct TimelineUnscheduledDTO: Content {
+    var taskID: UUID
+    var projectID: UUID
+    var title: String
+    var status: String
+    var version: Int
+    var priority: Int
+    var canEdit: Bool
+}
+
+struct TimelineUnscheduledResponse: Content {
+    var items: [TimelineUnscheduledDTO]
+    /// Same number as `unscheduledCount` of the timeline for the same selection.
+    var total: Int
+    var nextCursor: String?
 }
 
 struct TimelineResponse: Content {
@@ -119,11 +139,74 @@ struct TimelineQuery {
     var groupID: UUID?
     var limit: Int?
     var cursor: String?
+    /// OAuth grant (MCP); nil for sessions.
+    var allowedProjects: Set<UUID>? = nil
 }
 
 extension PlanningService {
     private static func pieces<T>(_ values: [T], _ size: Int = 500) -> [[T]] {
         stride(from: 0, to: values.count, by: size).map { Array(values[$0..<min($0 + size, values.count)]) }
+    }
+
+    private static func page(_ limit: Int?, _ cursor: String?) throws -> (limit: Int, offset: Int) {
+        let limit = limit ?? TimelineRules.defaultLimit
+        guard (1...TimelineRules.maxLimit).contains(limit) else { throw Abort(.badRequest, reason: "invalid_limit") }
+        guard let cursor else { return (limit, 0) }
+        guard let n = Int(cursor), n >= 0 else { throw Abort(.badRequest, reason: "invalid_cursor") }
+        return (limit, n)
+    }
+
+    /// The selected projects (validated, readable, inside the grant) and the read scope; counts against the rate limit.
+    private func timelineSelection(projectID: UUID?, groupID: UUID?, allowedProjects: Set<UUID>?) async throws -> (ReadScope, Set<UUID>) {
+        guard projectID == nil || groupID == nil else { throw Abort(.badRequest, reason: "invalid_scope") }
+        if let projectID {
+            if let allowedProjects, !allowedProjects.contains(projectID) { throw Abort(.notFound) }
+            _ = try await access.project(projectID)
+        }
+        let me = try user.requireID()
+        var groupMembers: Set<UUID>?
+        if let groupID {
+            guard let group = try await ProjectGroup.find(groupID, on: db), group.userID == me else { throw Abort(.notFound) }
+            groupMembers = Set(try await ProjectGroupMember.query(on: db).filter(\.$groupID == groupID).all().map(\.projectID))
+        }
+        guard try await IdentityRateLimit.take(scope: "timeline", subject: me.uuidString, limit: 120, window: 60, on: db) else {
+            throw Abort(.tooManyRequests, reason: "rate_limited")
+        }
+        var scope = try await readScope()
+        var selected = Set<UUID>()
+        if let projectID {
+            for id in scope.snapshot.projects.keys where scope.isSelfOrDescendant(id, of: projectID) { selected.insert(id) }
+        } else if let groupMembers {
+            selected = groupMembers
+        } else {
+            selected = Set(scope.snapshot.projects.keys)
+        }
+        if let allowedProjects { selected.formIntersection(allowedProjects) }
+        selected = try selected.filter { try scope.canRead($0) }
+        return (scope, selected)
+    }
+
+    /// GET /v1/planning/timeline/unscheduled: exactly the cards `unscheduledCount` counts (open, no start, no end) for the
+    /// same selection rules; priority descending, then id; paged like the timeline.
+    func timelineUnscheduled(projectID: UUID?, groupID: UUID?, limit: Int?, cursor: String?, allowedProjects: Set<UUID>? = nil) async throws -> TimelineUnscheduledResponse {
+        let (limit, offset) = try Self.page(limit, cursor)
+        var (scope, selected) = try await timelineSelection(projectID: projectID, groupID: groupID, allowedProjects: allowedProjects)
+        var tasks: [TodoTask] = []
+        for chunk in Self.pieces(Array(selected)) { tasks += try await TodoTask.query(on: db).filter(\.$projectID ~~ chunk).filter(\.$status != "done").all() }
+        var plans: [UUID: TaskPlanning] = [:]
+        for chunk in Self.pieces(tasks.compactMap(\.id)) { for p in try await TaskPlanning.query(on: db).filter(\.$id ~~ chunk).all() { if let id = p.id { plans[id] = p } } }
+        var items: [TimelineUnscheduledDTO] = []
+        for t in tasks {
+            guard let id = t.id else { continue }
+            let p = plans[id]
+            if p?.startOn != nil || p?.plannedAt != nil || p?.dueAt != nil { continue }
+            items.append(TimelineUnscheduledDTO(taskID: id, projectID: t.projectID, title: t.title, status: t.status, version: t.version,
+                                                priority: p?.priority ?? 0, canEdit: try scope.canEdit(t.projectID)))
+        }
+        items.sort { $0.priority != $1.priority ? $0.priority > $1.priority : $0.taskID.uuidString < $1.taskID.uuidString }
+        let page = Array(items.dropFirst(offset).prefix(limit))
+        let next = offset + page.count < items.count ? String(offset + page.count) : nil
+        return TimelineUnscheduledResponse(items: page, total: items.count, nextCursor: next)
     }
 
     /// GET /v1/planning/timeline. Selection: one project with its sub-projects, one own project group (exactly its member
@@ -133,36 +216,8 @@ extension PlanningService {
         guard let from = CalendarDay(q.from), let to = CalendarDay(q.to), from < to else { throw Abort(.badRequest, reason: "invalid_window") }
         guard to.ordinal - from.ordinal <= TimelineRules.maxWindowDays else { throw Abort(.badRequest, reason: "window_too_large") }
         guard let zone = TimeZone(identifier: q.timeZone) else { throw Abort(.badRequest, reason: "invalid_time_zone") }
-        guard q.projectID == nil || q.groupID == nil else { throw Abort(.badRequest, reason: "invalid_scope") }
-        let limit = q.limit ?? TimelineRules.defaultLimit
-        guard (1...TimelineRules.maxLimit).contains(limit) else { throw Abort(.badRequest, reason: "invalid_limit") }
-        var offset = 0
-        if let cursor = q.cursor {
-            guard let n = Int(cursor), n >= 0 else { throw Abort(.badRequest, reason: "invalid_cursor") }
-            offset = n
-        }
-        if let projectID = q.projectID { _ = try await access.project(projectID) }
-        let me = try user.requireID()
-        var groupMembers: Set<UUID>?
-        if let groupID = q.groupID {
-            guard let group = try await ProjectGroup.find(groupID, on: db), group.userID == me else { throw Abort(.notFound) }
-            groupMembers = Set(try await ProjectGroupMember.query(on: db).filter(\.$groupID == groupID).all().map(\.projectID))
-        }
-        guard try await IdentityRateLimit.take(scope: "timeline", subject: me.uuidString, limit: 120, window: 60, on: db) else {
-            throw Abort(.tooManyRequests, reason: "rate_limited")
-        }
-        var scope = try await readScope()
-
-        // Selected projects.
-        var selected = Set<UUID>()
-        if let projectID = q.projectID {
-            for id in scope.snapshot.projects.keys where scope.isSelfOrDescendant(id, of: projectID) { selected.insert(id) }
-        } else if let groupMembers {
-            selected = groupMembers
-        } else {
-            selected = Set(scope.snapshot.projects.keys)
-        }
-        selected = try selected.filter { try scope.canRead($0) }
+        let (limit, offset) = try Self.page(q.limit, q.cursor)
+        var (scope, selected) = try await timelineSelection(projectID: q.projectID, groupID: q.groupID, allowedProjects: q.allowedProjects)
 
         var tasks: [TodoTask] = []
         for chunk in Self.pieces(Array(selected)) { tasks += try await TodoTask.query(on: db).filter(\.$projectID ~~ chunk).all() }
@@ -191,7 +246,10 @@ extension PlanningService {
                 if t.status != "done" { unscheduled += 1 }
                 continue
             }
-            let low = min(start ?? anyDay, end ?? anyDay), high = max(start ?? anyDay, end ?? anyDay)
+            let low = min(start ?? anyDay, end ?? anyDay)
+            // An open bar (start only) of an open card runs on until today and beyond: it touches every later window.
+            // A done card's open bar ends on its start day.
+            let high = (end == nil && t.status != "done") ? CalendarDay(ordinal: Int.max) : max(start ?? anyDay, end ?? anyDay)
             if low < to && high >= from { inWindow.append((t, low, start, end)) }
         }
         inWindow.sort { $0.low != $1.low ? $0.low < $1.low : ($0.task.id?.uuidString ?? "") < ($1.task.id?.uuidString ?? "") }
@@ -236,7 +294,8 @@ extension PlanningService {
         let milestoneDTOs = try milestones.map { m in
             let id = try m.requireID()
             return TimelineMilestoneDTO(id: id, projectID: m.projectID, title: m.title, dueAt: m.dueAt,
-                                        taskIDs: (members[id] ?? []).sorted { $0.uuidString < $1.uuidString })
+                                        taskIDs: (members[id] ?? []).sorted { $0.uuidString < $1.uuidString },
+                                        canEdit: try scope.canEdit(m.projectID))
         }
 
         var rows: [TimelineRowDTO] = []
@@ -258,7 +317,8 @@ extension PlanningService {
                 guard open else { continue }
                 conflicts.append(TimelineConflictDTO(kind: "prerequisite_open", prerequisiteID: edge.prerequisiteID))
                 let preBar = bar(prerequisitePlans[edge.prerequisiteID])
-                if let start = item.start, let preEnd = preBar.end ?? preBar.start, preEnd >= start {
+                // A point (due only) counts from its due day.
+                if let start = item.start ?? item.end, let preEnd = preBar.end ?? preBar.start, preEnd >= start {
                     conflicts.append(TimelineConflictDTO(kind: "prerequisite_later", lateDays: preEnd.ordinal - start.ordinal + 1, prerequisiteID: edge.prerequisiteID))
                 }
             }
