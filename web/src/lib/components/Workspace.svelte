@@ -425,6 +425,14 @@
 		class="bg-background/95 fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t pb-[env(safe-area-inset-bottom)] backdrop-blur menu:hidden"
 		aria-label={t('nav.main')}
 	>
+		{#if workspace.attentionStale}
+			<!-- Phone: what is wrong and "Neu laden" right above the tabs, without opening the menu (acceptance round 3). -->
+			<div class="text-muted-foreground col-span-5 flex items-center justify-center gap-1.5 border-b px-4 text-xs" data-testid="attention-stale-tab">
+				<CloudOff class="size-3.5 shrink-0" aria-hidden="true" />
+				<span role="status" title={t('sidebar.attention.staleTitle')}>{t('sidebar.attention.stale')}</span>
+				<button type="button" class="text-ui-accent-ink min-h-7 px-1 font-medium hover:underline" onclick={() => workspace.reloadAttention()}>{t('sidebar.attention.reload')}</button>
+			</div>
+		{/if}
 		{@render tabButton(t('nav.forYou'), Sparkles, view === 'forYou', () => go('forYou'), undefined, undefined, { count: workspace.attentionCount, blocking: workspace.blockingCount, reviews: 0 })}
 		{@render tabButton(t('nav.today'), CalendarCheck, view === 'today', () => go('today'))}
 		{@render tabButton(t('nav.upcoming'), CalendarClock, view === 'upcoming', () => go('upcoming'))}

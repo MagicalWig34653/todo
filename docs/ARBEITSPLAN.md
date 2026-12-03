@@ -10,13 +10,10 @@
 - Stand: gebaut (ADR 0049, `seats.yaml` 1.1.0, Server-Filter, PWA, Tests); Details in STATUS 03.12. (10). Kein Deploy.
 - Nächster Schritt: Bildsichtung/Review durch Lino (Bild aus Vatys Sicht); danach zweite Stufe „Zugriff anfragen“ (Baustein aus Konzept Kapitel 5) und Karten 2/3 des Berechtigungskonzepts.
 
-## Checkpoint 03.12.2026: Seitenleiste, Nachforderung R1 (`24F7DABC`, f-0354720d)
+## Checkpoint 04.12.2026: Seitenleiste, Nachforderung R3 (`24F7DABC`, f-0354720d)
 
-
-## Checkpoint 03.12.2026: Seitenleiste, Nachforderung R2 (`24F7DABC`, f-0354720d)
-
-- Stand: Fehlerzustand ohne Abblassen (Symbol und „Zahlen nicht aktuell · Neu laden“, Kontrast ≥ 4,5 : 1 im E2E gemessen), Mischsymbol aus Frage und Klemmbrett, Reiter-Abzeichen mit Abstand, Aufgabenzahl beschriftet; Details STATUS 03.12. (12).
-- Nächster Schritt: Abnahme R3 mit 21 Bildern; Server-Deploy bei Lino.
+- Stand: R2 gemergt (Fehlerzustand ohne Abblassen, Kontrast im E2E gemessen); R3: Aufgabenzahl mit Listen-Symbol, Handy-Zeile „Zahlen nicht aktuell · Neu laden“ über dem Reiter, Bild „Alles beantwortet“; Details STATUS 04.12. (14).
+- Nächster Schritt: Abnahme R3; Apple-App in Folgekarte `652BCAD4`; Server-Deploy bei Lino.
 
 ## Checkpoint 03.12.2026 – UX-Umbau Schritt 7: Zeitleiste, Daten (`7CF265B4`, f-131cbb00)
 

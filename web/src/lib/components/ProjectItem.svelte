@@ -3,6 +3,7 @@
 	import { selfAndDescendants, type ProjectNode, flatten, buildTree, planDrop, planStep, type DropPlan, type DropZone } from '#lib/projectTree.js';
 		import { ui } from '#lib/ui.svelte.js';
 	import { workspace } from '#lib/workspace.svelte.js';
+	import ListTodo from '@lucide/svelte/icons/list-todo';
 	import { t } from '#lib/i18n/index.js';
 	import { cn } from '#lib/utils.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -160,7 +161,7 @@
 		{:else}
 			<span class="size-6 shrink-0"></span>
 		{/if}
-		<button class="flex min-h-9 min-w-0 flex-1 items-center gap-2 py-1 text-left text-sm" aria-current={selectedID === project.id ? 'page' : undefined} onclick={() => onselect(project.id)}>
+		<button class={['flex min-h-9 min-w-0 flex-1 items-center py-1 text-left text-sm', !mine && depth === 0 ? 'gap-1.5' : 'gap-2']} aria-current={selectedID === project.id ? 'page' : undefined} onclick={() => onselect(project.id)}>
 			<span class="w-3.5 shrink-0 text-center text-[17px] leading-none font-semibold" style:color={workspace.colorOf(project.id)} aria-hidden="true">#</span>
 			<span class="truncate">{project.name}</span>
 			{#if !mine && depth === 0}
@@ -172,7 +173,7 @@
 			<!-- Shared rows: the owner name already pushes it right (ml-auto); no extra margin, so name, mark and count fit in one line. -->
 			<AttentionMark class={!mine && depth === 0 ? '' : 'ml-auto'} {mark} testid="project-attention" />
 		</button>
-		{#if count > 0}<span class="text-muted-foreground group-hover:hidden group-focus-within:hidden ml-1.5 pr-1.5 text-xs" data-tabular data-testid="project-count" title={openTasks}><span aria-hidden="true">{count}</span><span class="sr-only">{openTasks}</span></span>{/if}
+		{#if count > 0}<span class="text-muted-foreground group-hover:hidden group-focus-within:hidden ml-1.5 inline-flex shrink-0 items-center gap-px pr-1 text-xs" data-tabular data-testid="project-count" title={openTasks}><!-- Task icon: the count is visibly not another mark, also on the phone without a tooltip (acceptance round 3). --><ListTodo class="size-3 shrink-0" aria-hidden="true" data-icon="tasks" /><span aria-hidden="true">{count}</span><span class="sr-only">{openTasks}</span></span>{/if}
 		<Popover
 			label={t('projects.menu', { name: project.name })}
 			align="end"
