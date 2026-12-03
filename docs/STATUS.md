@@ -7,6 +7,7 @@
 - Auf die Variante A (`origin/main` `1a546c3`) zusammengeführt: Deploy-Recht in `DeployComparison`, Freigabeseite und Verlauf (`canDeploy`), „Einstellungen“ und Ziele bleiben `canManage`; Änderungszeit-Hinweis in Ergebnis und Verlauf; PHP-Wellen melden `timeKept`; Prüfadressen nutzen dieselbe Netzregel (interne Adressen offen).
 - Prüfung: neue Tests zuerst rot (auf dem Stand vor Variante A: ohne Wiederholung schlug der echte SFTP-Test fehl; PWA-E2E gegen die alte PWA), nach der Zusammenführung grün: `swift test` 1331 (36 übersprungen, 0 Fehler), Deploy mit echten Servern 155, Vitest 997, `svelte-check` 0, `scripts/deploy-pwa-e2e.sh` 12/12 (Bearbeiter-Konto, chtimes-Sperre `keinezeit`), `scripts/deploy-variant-a-e2e.sh` 1/1, `deploy-tab` 16 (1 übersprungen), `deploy-private` 3 (1 übersprungen); hell/dunkel angesehen.
 - Testcode: `shotPlans` in `deploy-targets.spec.ts` ergänzt (seit Variante A aufgerufen, aber nicht definiert; fiel nur mit `E2E_SHOTS` auf).
+- CI auf `00c7fa7` grün: CI `47025331714` (Backend 1331, 36 übersprungen; die Tests mit echten SFTP/FTPS-Servern liefen lokal), Docker publish `47025331772`, E2E `47027056584`, Deploy branch `47025331779`, Pages `47025331728`.
 - Offen: Die Einstellung `security.deployPrivateTargets` wirkt nicht mehr (Entscheidung Lino: entfernen oder als Sperrliste neu bauen); Sperren-Durchsicht als Liste auf der Karte, nichts weiter entfernt.
 
 ## Nachtrag 02.12.2026 – Deploy-Reiter Variante A auf main (Karte `E3A96243`, Erwartung f-a5b894fb; kein Deploy)
