@@ -56,15 +56,20 @@ describe('deploy form', () => {
 		expect(endpointLabel({ ...target, host: '::1', basePath: '' })).toBe('deploy@[::1]:22');
 	});
 
-	it('says who can release an internal target and what stays locked', () => {
-		const notAllowed = deployErrorText(new ApiError(400, 'deploy_target_not_allowed'));
-		expect(notAllowed).toContain('Server-Administrator');
-		expect(notAllowed).toContain('Einstellungen → Verwaltung → Sicherheit & interne Ziele');
-		expect(notAllowed).toContain('Interne Deploy-Ziele');
-		expect(notAllowed).toContain('neu speichern');
+	it('says what is locked, why, and who can change it; internal addresses are no longer refused', () => {
 		const blocked = deployErrorText('deploy_target_blocked');
-		expect(blocked).toContain('immer gesperrt');
-		expect(blocked).not.toBe(notAllowed);
+		// What: the Todolino server itself, loopback, link-local, metadata. Why: access to Todolino and its data. Who: the operator.
+		expect(blocked).toContain('Todolino-Server selbst');
+		expect(blocked).toContain('Loopback');
+		expect(blocked).toContain('169.254');
+		expect(blocked).toContain('Grund:');
+		expect(blocked).toContain('Wer den Todolino-Server betreibt, kann das ändern');
+		expect(blocked).toContain('192.168.x.x');
+		// The old code is no longer returned; it only reads as a hint for plans of older versions.
+		const old = deployErrorText(new ApiError(400, 'deploy_target_not_allowed'));
+		expect(old).toContain('für alle Konten erlaubt');
+		expect(old).not.toContain('Administrator');
+		expect(old).not.toBe(blocked);
 	});
 
 	it('maps reason codes to fixed texts, unknown ones to a generic text', () => {
@@ -250,19 +255,26 @@ describe('production (card 682BB5C2, ADR 0045)', () => {
 
 describe('rights on the server (card A6B8A6E0)', () => {
 	it('names a missing write right apart from a refused login, with the step and the folder', () => {
-		expect(deployErrorText('deploy_write_denied')).toBe(
-			'Kein Schreibrecht. Diese Anmeldung darf auf dem Server lesen, aber nicht schreiben. Rechte beim Hoster prüfen oder einen Benutzer mit Schreibrecht eintragen.'
-		);
+		const create = 'Dateien anlegen ist nicht erlaubt. Diese Anmeldung darf auf dem Server lesen, aber in diesem Ordner keine Datei anlegen. Rechte beim Hoster prüfen oder einen Benutzer mit Schreibrecht eintragen.';
+		expect(deployErrorText('deploy_write_denied')).toBe(create);
 		expect(deployErrorText('deploy_read_denied')).toContain('Kein Leserecht');
 		expect(deployErrorText('deploy_auth_failed')).toContain('Anmeldung abgelehnt');
-		expect(failureText('deploy_write_denied', 'write', 'css')).toBe(
-			'Beim Schreiben: Kein Schreibrecht. Diese Anmeldung darf auf dem Server lesen, aber nicht schreiben. Rechte beim Hoster prüfen oder einen Benutzer mit Schreibrecht eintragen. Betroffener Ordner: css'
-		);
+		expect(failureText('deploy_write_denied', 'write', 'css')).toBe(`Beim Schreiben: ${create} Betroffener Ordner: css`);
 		expect(failureText('deploy_write_denied', 'write', '')).toMatch(/Betroffener Ordner: Basispfad$/);
 		expect(failureText('deploy_auth_failed', 'login')).toBe('Beim Anmelden: Anmeldung abgelehnt: Benutzer, Passwort oder Schlüssel stimmen nicht.');
 		// Old plans have no step: the plain text as before.
 		expect(failureText('deploy_unreachable')).toBe('Der Server ist nicht erreichbar.');
 		expect(failureText(undefined)).toBe(deployErrorText('deploy_failed'));
+	});
+
+	it('says what was refused in each step instead of "Kein Schreibrecht" (abnahme f-a5b894fb)', () => {
+		const texts = ['deploy_write_denied', 'deploy_folder_denied', 'deploy_rename_denied', 'deploy_time_denied'].map((c) => deployErrorText(c));
+		expect(new Set(texts).size).toBe(4);
+		expect(texts.some((x) => x.includes('Kein Schreibrecht'))).toBe(false);
+		expect(deployErrorText('deploy_folder_denied')).toContain('Ordner anlegen');
+		expect(deployErrorText('deploy_rename_denied')).toContain('Umbenennen');
+		expect(deployErrorText('deploy_time_denied')).toContain('Änderungszeit');
+		expect(failureText('deploy_rename_denied', 'write', 'css')).toMatch(/^Beim Schreiben: Umbenennen ist nicht erlaubt\..*Betroffener Ordner: css$/);
 	});
 
 	it('shows reading and writing of the connection test apart', () => {

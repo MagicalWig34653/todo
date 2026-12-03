@@ -78,6 +78,9 @@ Begründung:
 
 ## Nachtrag 29.11.2026: Interne Ziele für Administratoren (Karte 209CC3F7)
 
+> **Abgelöst am 3.12.2026** (Nachtrag „Sperren nur bei echtem Schaden“ unten): Interne Adressen sind für jedes Konto offen, die Erlaubnisliste
+> und die Regel „wessen Konfiguration“ wirken nicht mehr. Der Text bleibt als Begründung stehen; gültig sind die immer gesperrten Bereiche.
+
 **Anlass:** Die pauschale Sperre privater Adressen verhinderte den normalen Fall „Testserver im eigenen Netz“. Die Ausnahme
 `DEPLOY_ALLOW_PRIVATE_HOSTS` galt für alle Konten und erreichte im Swarm den Container gar nicht. Entscheidung des Betreibers
 (29.11.): interne Server mit Rechten erlauben.
@@ -138,6 +141,43 @@ Begründung:
   Repo-Pfaden; was keine Zuordnung abdeckt, steht in `skipped`. Zugangsdaten stehen nicht in dieser Datei und werden nie gelesen.
 - **Sicherheit:** DOCTYPE und Entitäten werden vor dem Parsen abgewiesen (kein XXE, keine Entitäten-Bombe), höchstens 1 MB, nur
   Personen mit manage; der Zielserver wird nicht verbunden, GitHub nur gelesen.
+
+## Nachtrag 3.12.2026: Sperren nur bei echtem Schaden, Deploy-Recht, Änderungszeit (Karte E3A96243, Abnahme f-a5b894fb)
+
+**Anlass:** Bei der Abnahme scheiterte ein Upload an einem Hoster, der das Setzen der Änderungszeit (chtimes, SFTP `setstat`) verbietet
+(rclone: `SetModTime failed: permission denied`, danach entfernt rclone die Datei wieder). Die Meldung war „Kein Schreibrecht“, obwohl
+Schreiben ging. Vaty (Rolle „Bearbeiten“) konnte nichts freigeben, und interne Ziele blieben ohne Administrator gesperrt. Regel des
+Betreibers (2.12.): eine Sperre nur bei echtem Schaden; keine bestehende Funktion entfernen.
+
+**Entscheidungen:**
+
+1. **Änderungszeit ist nicht nötig.** Verweigert ein SFTP-Server das Setzen der Zeit, wiederholt der Transport die Datei einmal mit
+   `set_modtime = false` (eigene Konfiguration `rclone-notime.conf`); jede andere Verweigerung bricht sofort ab. Das Ergebnis trägt
+   `timeKept: false`; Plan und Verbindungstest zeigen einen Hinweis („Der Server erlaubt keine Änderungszeit: Die Dateien tragen die Zeit
+   des Hochladens“). Scheitert auch der zweite Versuch, gilt `deploy_time_denied`.
+2. **Drift gegen den gespeicherten Serverstand.** Todolino speichert nach jedem Lauf je Datei Hash, **Größe und Änderungszeit des Servers**
+   (aus dem Listing nach dem Lauf, `DeployManifestState.size/modified`). Eine Datei, die dazu passt, ist unverändert; eine abweichende ist eine
+   Änderung auf dem Server und sperrt. Zeitstempel des Repos (Commit-Datum) entscheiden nur noch bei Dateien, die Todolino nie selbst
+   geschrieben hat (Karte 2A06456E). Eine zu große Datei (kein Hash, über 64 MB) mit passender Größe und Zeit gilt als unverändert und sperrt
+   den Plan nicht; ändert das Repo sie, bleibt der Plan „ungeprüft“ gesperrt, weil keine Sicherung möglich ist.
+3. **Deploy-Recht = Projektrolle „Bearbeiten“** (`edit`), kein neues Feld. Freigeben, Ablehnen, Hochladen, Holen, Löschen, Rückweg und
+   Abgleich verlangen `edit`; **Ziele anlegen, ändern, löschen, Zugangsdaten und Host-Schlüssel bleiben bei „Verwalten“** (`manage`).
+   Begründung: Wer Dateien im Projekt ändern darf, darf sie auch veröffentlichen; die Zugangsdaten und der Ort der Veröffentlichung
+   bleiben bei denen, die das Projekt verwalten. Produktionsziele verlangen weiter die ausdrückliche Bestätigung der Person im Plan (ADR 0045).
+4. **Interne Adressen sind für jedes Konto offen** (10/8, 172.16/12, 192.168/16, 100.64/10, fc00::/7). Kein Administrator, keine Liste.
+   **Weiter gesperrt** (`deploy_target_blocked`, geprüft beim Speichern und vor jeder Verbindung): Loopback, Link-Local (169.254/16, fe80::/10),
+   Cloud-Metadaten, reservierte Bereiche und die eigenen Adressen des Todolino-Servers. Schaden: Über so ein Ziel erreichte ein Mitglied
+   Todolino selbst oder dessen Datenbank. Die Meldung sagt, **was** gesperrt ist, **warum** und **wer** es ändern kann (nur wer den
+   Todolino-Server betreibt, nicht ein Schalter in den Einstellungen). `deploy_target_not_allowed` wird nicht mehr ausgegeben (Code bleibt
+   für ältere Clients), die Einstellung `security.deployPrivateTargets` wird weiter angenommen und hat keine Wirkung (Bezeichnung „ohne Wirkung“):
+   sie jetzt als Sperrliste zu lesen, hätte bestehende Einträge in Sperren verwandelt. Die Spalte `saved_by` bleibt, wird nicht mehr geprüft.
+5. **Klartext je Schritt:** `deploy_write_denied` (Datei anlegen), `deploy_folder_denied` (Ordner anlegen), `deploy_rename_denied`
+   (Umbenennen), `deploy_time_denied` (Änderungszeit, auch nach dem zweiten Versuch) statt eines pauschalen „Kein Schreibrecht“. Die
+   Texte stammen aus gemessenen rclone-Ausgaben gegen einen echten SFTP-Server mit `-P`-Sperren (atmoz/sftp, `scripts/test-deploy-servers.sh`,
+   Login `keinezeit`).
+
+**Folgen:** Ein Mitglied mit „Bearbeiten“ kann veröffentlichen und zurücknehmen, aber weder Ziel noch Zugangsdaten ändern. Die internen
+Netze sind für jedes Konto erreichbar, die genannten Bereiche nicht. Der Testschalter `DEPLOY_ALLOW_PRIVATE_HOSTS=1` bleibt ein reiner Testschalter.
 
 ## Verworfen
 

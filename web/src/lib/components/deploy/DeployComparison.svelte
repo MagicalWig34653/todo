@@ -20,10 +20,12 @@
 	import Search from '@lucide/svelte/icons/search';
 	import Settings from '@lucide/svelte/icons/settings';
 
-	let { target, targetPicker, canEdit, canManage, onmanage, onhistory, historyOpen }: {
+	let { target, targetPicker, canEdit, canDeploy, canManage, onmanage, onhistory, historyOpen }: {
 		target: DeployTarget;
 		targetPicker: Snippet<[boolean]>;
 		canEdit: boolean;
+		/** Upload, approve, take back (role edit); `canManage` is only the target settings. */
+		canDeploy: boolean;
 		canManage: boolean;
 		onmanage: () => void;
 		onhistory: () => void;
@@ -70,7 +72,7 @@
 	let mainButton = $state<HTMLButtonElement | null>(null);
 	let sourceSettings = $state<HTMLDetailsElement | null>(null);
 
-	const writeEnabled = $derived(canManage && isWritable(target));
+	const writeEnabled = $derived(canDeploy && isWritable(target));
 	const healthURLs = $derived(target.healthURLs ?? (target.healthURL ? [target.healthURL] : []));
 	const comparedMinutes = $derived(Math.floor(Math.max(0, clock - comparedAt) / 60000));
 	const files = $derived(comparison?.files ?? []);
@@ -348,7 +350,7 @@
 			if (fromHistory) {
 				plansMessage = t('deploy.plans.rollbackPlanned');
 				await readPlans();
-				if (previous.kind === 'rollback' && canManage) await showApproval(plan, { draft: true, restoresRemoved: true });
+				if (previous.kind === 'rollback' && canDeploy) await showApproval(plan, { draft: true, restoresRemoved: true });
 			} else if (plan.blocked && !plan.overridable) {
 				transferError = t('deploy.variant.changedSinceCompare');
 			} else if (plan.stage === 'prod' || plan.blocked || previous.kind === 'rollback') {
@@ -436,7 +438,7 @@
 	</div>
 {:else if historyOpen}
 	{#if transferError}<p class="text-destructive mb-3 text-sm" role="alert">{transferError}</p>{/if}
-	<DeployPlans {target} {canManage} {plans} status={plansStatus} busy={transferring} message={plansMessage}
+	<DeployPlans {target} {canDeploy} {plans} status={plansStatus} busy={transferring} message={plansMessage}
 		onback={toggleHistory} onreload={() => void readPlans()} onreview={(plan) => void showApproval(plan)} onrollback={(plan) => void undo(plan, true)} />
 {:else}
 	<div class="flex min-w-0 flex-col gap-3">
@@ -479,11 +481,11 @@
 					{#each pending as plan (plan.id)}
 						<li class="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
 							<span class="min-w-0 [overflow-wrap:anywhere]">{plan.requestedBy ?? plan.createdBy ?? t('deploy.variant.proposal')} · {changes(plan.files.length)}</span>
-							{#if canManage}<Button variant="outline" size="sm" disabled={transferring} onclick={() => void showApproval(plan)}>{t('deploy.variant.reviewPlan')}</Button>{/if}
+							{#if canDeploy}<Button variant="outline" size="sm" disabled={transferring} onclick={() => void showApproval(plan)}>{t('deploy.variant.reviewPlan')}</Button>{/if}
 						</li>
 					{/each}
 				</ul>
-				{#if !canManage}<p class="text-muted-foreground text-sm">{t('deploy.plans.needsManage')}</p>{/if}
+				{#if !canDeploy}<p class="text-muted-foreground text-sm">{t('deploy.plans.needsDeploy')}</p>{/if}
 			</section>
 		{/if}
 		{#if !canEdit}
@@ -521,6 +523,7 @@
 							{#if run.healthStatus}{t('deploy.variant.httpOK')}
 							{:else if run.written.length}{t('deploy.variant.missingHealth')}{/if}
 						</p>
+						{#if run.timeKept === false}<p class="text-muted-foreground" data-testid="deploy-plan-timenote">{t('deploy.timeNote')}</p>{/if}
 					{:else}
 						<div role="alert" class="space-y-1">
 							<p class="font-semibold text-red-800 dark:text-red-300">{transferFailureText(run)}</p>
@@ -538,7 +541,7 @@
 				{#if siteLink && run.written.length}
 					<a class="text-ui-accent-ink text-sm font-medium underline underline-offset-2" href={siteLink} target="_blank" rel="noopener noreferrer">{t('deploy.variant.openSite')}</a>
 				{/if}
-				{#if canManage && run.canRollback}
+				{#if canDeploy && run.canRollback}
 					<Button size="sm" variant="outline" disabled={transferring} onclick={() => run && void undo(run)}>{t(run.kind === 'rollback' ? 'deploy.variant.returnToRemovedVersion' : 'deploy.variant.undo')}</Button>
 				{/if}
 			</div>
@@ -561,7 +564,7 @@
 					{#if skippedCount}<span>{t('deploy.variant.skippedCount', { n: skippedCount })}</span>{/if}
 					{#if selectedOutsideView}<span class="font-medium">{t('deploy.variant.outsideSelection', { n: selectedOutsideView })}</span>{/if}
 				</div>
-				{#if canManage || fetches.length}
+				{#if canDeploy || fetches.length}
 					<Button bind:ref={mainButton} variant={prodWrite ? 'destructive' : 'default'} disabled={!count || transferring || loading || !!compareError || !!missingPath || verificationStale}
 						class={['max-sm:w-full h-auto min-h-10 whitespace-normal [overflow-wrap:anywhere]', prodWrite && warningButton]} data-testid="deploy-transfer" onclick={() => void transfer()}>
 						<ArrowRight aria-hidden="true" class="hidden min-[360px]:inline-block" />{transferring ? t('deploy.variant.busy') : transferLabel}
@@ -571,7 +574,7 @@
 			{#if missingPath}<p class="text-red-800 text-sm [overflow-wrap:anywhere] dark:text-red-300" role="alert">{t('deploy.variant.missingDependency', { path: missingPath })}</p>{/if}
 			{#if writeEnabled && healthURLs.length === 0}
 				<p class="text-muted-foreground text-sm">{t('deploy.variant.missingHealth')}</p>
-			{:else if !canManage}
+			{:else if !canDeploy}
 				<p class="text-muted-foreground text-sm">{t('deploy.variant.noWriteRole')}</p>
 			{:else if !isWritable(target)}
 				<p class="text-muted-foreground text-sm">{t('deploy.prod.plain')}</p>

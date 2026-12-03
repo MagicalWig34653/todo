@@ -1,17 +1,18 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signedInPage } from './support/session.js';
 
-// Internal deploy targets (ADR 0039, addendum): a server administrator releases internal hosts and networks in the PWA; everybody
-// else stays locked out, and loopback/link-local stay locked for everybody. Needs a fresh backend database with
-// SETTINGS_ENCRYPTION_KEY and WITHOUT DEPLOY_PRIVATE_TARGETS, and no DEPLOY_ALLOW_PRIVATE_HOSTS (or `--env production`).
+// Internal deploy targets (ADR 0039, addendum "Sperren nur bei echtem Schaden"): every account saves and uses targets on internal
+// addresses (10/8, 172.16/12, 192.168/16 ...) without any release; loopback, link-local, cloud metadata and the Todolino server
+// itself stay locked for everybody and say in plain words what, why and who changes it. Needs a fresh backend database with
+// SETTINGS_ENCRYPTION_KEY and no DEPLOY_ALLOW_PRIVATE_HOSTS (or `--env production`).
 // With E2E_PRIVATE_SFTP_HOST (private address of a real SFTP server the backend can reach: user deploy, one file in `site`)
 // the connection is tested for real; scripts/e2e-ci.sh starts that server. Screenshots (light and dark) go to E2E_SHOTS.
 const SFTP_HOST = process.env.E2E_PRIVATE_SFTP_HOST;
 const HOST = SFTP_HOST ?? '10.213.0.9';
 const SHOTS = process.env.E2E_SHOTS;
 const SETTING = 'security.deployPrivateTargets';
-const NOT_ALLOWED = /Interne Adresse: Nur ein Server-Administrator .*Sicherheit & interne Ziele .*Interne Deploy-Ziele/;
-const BLOCKED = /immer gesperrt/;
+// What is locked, why, and who can change it.
+const BLOCKED = /^Diese Adresse ist als Ziel gesperrt\..*Todolino selbst.*Wer den Todolino-Server betreibt, kann das ändern/s;
 const json = { headers: { 'Content-Type': 'application/json' } };
 
 test.describe.configure({ mode: 'serial' });
@@ -62,13 +63,6 @@ async function refusedOnSave(p: Page, host: string, message: RegExp) {
 	await form(p).getByRole('button', { name: 'Abbrechen' }).click();
 }
 
-async function saveList(value: string) {
-	await admin.goto('/settings/admin-security');
-	await expect(admin.getByTestId('server-settings-security')).toBeVisible();
-	await admin.getByTestId(`srv-input-${SETTING}`).fill(value);
-	await admin.getByTestId('srv-save').click();
-}
-
 /** Light and dark picture of what is on screen now. */
 async function shots(p: Page, name: string) {
 	if (!SHOTS) return;
@@ -82,44 +76,27 @@ async function shots(p: Page, name: string) {
 	await p.evaluate(() => document.documentElement.classList.remove('dark'));
 }
 
-test('without a release an internal address is refused, and the message says who can release it', async () => {
-	await openTargets(admin);
-	await fillTarget(admin, 'Testserver', HOST);
-	await expect(form(admin).getByTestId('deploy-form-error')).toHaveText(NOT_ALLOWED);
-	await shots(admin, '1-ziel-ohne-freigabe');
-	await form(admin).getByRole('button', { name: 'Abbrechen' }).click();
-	await expect(rows(admin)).toHaveCount(0);
-});
-
-test('the administrator releases hosts and networks in the settings; always locked ranges cannot be entered', async () => {
-	await admin.goto('/settings');
-	await admin.getByTestId('settings-card-verwaltung-sicherheit').click();
-	await expect(admin.getByRole('heading', { name: /Sicherheit & interne Ziele/ }).first()).toBeVisible();
-	await expect(admin).toHaveURL(/\/settings\/admin-security$/);
-	await expect(admin.getByTestId(`srv-field-${SETTING}`)).toContainText('Interne Deploy-Ziele');
-	for (const entry of ['127.0.0.0/8', '169.254.0.0/16', 'localhost', '0.0.0.0/0']) {
-		await saveList(entry);
-		await expect(admin.getByTestId('srv-message')).toHaveAttribute('data-kind', 'error');
-		await expect(admin.getByTestId('srv-message')).toContainText(entry);
-		await expect(admin.getByTestId(`srv-field-${SETTING}`)).toHaveAttribute('data-origin', 'default');
-	}
-	await saveList(`intern.example.org, ${HOST}/32`);
-	await expect(admin.getByTestId('srv-message')).toHaveAttribute('data-kind', 'ok');
-	await admin.reload();
-	await expect(admin.getByTestId(`srv-input-${SETTING}`)).toHaveValue(`intern.example.org,${HOST}/32`);
-	await shots(admin, '2-einstellung-freigabeliste');
-});
-
-test('released: the administrator saves the internal target; loopback, metadata and unlisted addresses stay locked', async () => {
+test('an administrator saves an internal address without any release; loopback, link-local and metadata stay locked with a plain message', async () => {
 	await openTargets(admin);
 	await fillTarget(admin, 'Testserver', HOST);
 	await expect(dialog(admin).getByTestId('deploy-status')).toHaveText('Ziel gespeichert.');
 	targetID = (await rows(admin).first().getAttribute('data-target-id')) ?? '';
 	expect(targetID).toBeTruthy();
-	await refusedOnSave(admin, '127.0.0.1', BLOCKED);
-	await refusedOnSave(admin, '169.254.169.254', BLOCKED);
-	await refusedOnSave(admin, '192.168.77.77', NOT_ALLOWED);
-	await expect(rows(admin)).toHaveCount(1);
+	await shots(admin, '1-interne-adresse-gespeichert');
+	for (const host of ['127.0.0.1', '169.254.169.254', '100.100.100.200']) await refusedOnSave(admin, host, BLOCKED);
+	await fillTarget(admin, 'Gesperrt', '127.0.0.1');
+	await shots(admin, '2-gesperrt-mit-klartext');
+	await form(admin).getByRole('button', { name: 'Abbrechen' }).click();
+	// Other internal ranges are open too.
+	await fillTarget(admin, 'Zweiter', '192.168.77.77');
+	await expect(dialog(admin).getByTestId('deploy-status')).toHaveText('Ziel gespeichert.');
+	await expect(rows(admin)).toHaveCount(2);
+});
+
+test('the old release list is still accepted but says it has no effect', async () => {
+	await admin.goto('/settings/admin-security');
+	await expect(admin.getByTestId('server-settings-security')).toBeVisible();
+	await expect(admin.getByTestId(`srv-field-${SETTING}`)).toContainText('ohne Wirkung');
 });
 
 test('real internal SFTP server: confirm the host key and test the connection', async () => {
@@ -135,7 +112,7 @@ test('real internal SFTP server: confirm the host key and test the connection', 
 	await shots(admin, '3-verbindung-ok');
 });
 
-test('another account stays locked out, even with the right to manage the project', async ({ browser }) => {
+test('another account without administrator rights saves and uses internal targets too', async ({ browser }) => {
 	const invitation = await admin.goto('/settings/admin-invitations').then(async () => {
 		await admin.getByTestId('invite-create').click();
 		return ((await admin.getByTestId('invite-code').textContent()) ?? '').trim();
@@ -146,21 +123,17 @@ test('another account stays locked out, even with the right to manage the projec
 	const grant = await admin.request.put(`/v1/projects/${projectID}/grants`, { ...json, data: { principalType: 'person', principalID: guestID, role: 'manage' } });
 	expect(grant.ok(), await grant.text()).toBeTruthy();
 
-	// No settings page and no setting for them.
+	// No settings page and no setting for them, and no release needed.
 	expect((await guest.request.get('/v1/admin/settings')).status()).toBe(403);
 	await openTargets(guest);
-	await refusedOnSave(guest, HOST, NOT_ALLOWED);
-	// The administrator's target: they see it, but no connection is made for them.
-	await rows(guest).first().getByTestId('deploy-test').click();
-	await expect(dialog(guest).getByTestId('deploy-test-result')).toHaveText(NOT_ALLOWED);
-	await shots(guest, '4-anderes-konto-gesperrt');
-});
-
-test('a withdrawn release stops the next connection of the saved target', async () => {
-	await admin.goto('/settings/admin-security');
-	await admin.getByTestId(`srv-reset-${SETTING}`).click();
-	await expect(admin.getByTestId(`srv-field-${SETTING}`)).toHaveAttribute('data-origin', 'default');
-	await openTargets(admin);
-	await rows(admin).first().getByTestId('deploy-test').click();
-	await expect(dialog(admin).getByTestId('deploy-test-result')).toHaveText(NOT_ALLOWED);
+	await fillTarget(guest, 'Gabis Server', HOST);
+	await expect(dialog(guest).getByTestId('deploy-status')).toHaveText('Ziel gespeichert.');
+	await refusedOnSave(guest, '127.0.0.1', BLOCKED);
+	await refusedOnSave(guest, '169.254.169.254', BLOCKED);
+	await shots(guest, '4-anderes-konto-intern');
+	if (SFTP_HOST) {
+		// The administrator's target: the connection is made for them as well.
+		await rows(guest).filter({ hasText: 'Testserver' }).getByTestId('deploy-test').click();
+		await expect(dialog(guest).getByTestId('deploy-test-result')).toHaveText(/Verbindung ok: 1 /, { timeout: 30_000 });
+	}
 });

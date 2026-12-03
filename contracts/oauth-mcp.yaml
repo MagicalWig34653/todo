@@ -84,6 +84,9 @@ info:
     (tasks:read); ein Schnappschuss der Arbeitsplätze je Konto, ohne Projektbezug. Keine neuen Scopes.
     Handbuch 1.66.0 (Karte D784060E, ohne Vertragsänderung): beschreibt die Prüfkarte „Server-Änderungen prüfen: <Ziel>“, die die PWA
     nach „In Branch holen“ (open_server_changes_pr) über POST /v1/tasks anlegt. Keine neuen Werkzeuge, Parameter oder Scopes.
+    Handbuch 1.67.0 (Karte E3A96243, ADR 0039 Nachtrag 3.12.2026, contracts/deploy.yaml 1.13.0, ohne Änderung der Werkzeuge): Freigeben, Hochladen, Holen,
+    Löschen und Rückweg verlangen die Rolle edit statt manage; interne Zieladressen sind für jedes Konto offen; neue Codes deploy_folder_denied,
+    deploy_rename_denied, deploy_time_denied; deploy_target_not_allowed wird nicht mehr ausgegeben. Keine neuen Werkzeuge, Parameter oder Scopes.
 servers:
   - url: http://localhost:28080
 paths:

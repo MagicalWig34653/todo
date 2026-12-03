@@ -1,5 +1,13 @@
 # Status
 
+## Nachtrag 03.12.2026: Deploy ohne künstliche Sperren und ohne chtimes-Abbruch (Karte `E3A96243`, Erwartung f-6b118920; Backend + PWA + Verträge, kein Deploy, kein TestFlight)
+
+- Anlass: Abnahme f-a5b894fb (Needs changes): Upload scheiterte an einem Hoster ohne chtimes, Meldung „Kein Schreibrecht“; Vaty (Bearbeiten) konnte nicht freigeben; interne Ziele nur für Administratoren.
+- Umgesetzt: (1) SFTP wiederholt eine Datei ohne Änderungszeit, `timeKept: false` in Plan und Verbindungstest; (2) Drift gegen den gespeicherten Serverstand (Hash, Größe, Server-Zeit); (3) Deploy-Recht = Rolle „Bearbeiten“ (Freigeben, Hochladen, Holen, Löschen, Rückweg), Ziel/Zugangsdaten/Host-Schlüssel bleiben „Verwalten“; (4) interne Adressen für alle Konten, Loopback/Link-Local/Metadaten/Todolino-Server gesperrt mit Klartext (was, warum, wer); (5) Codes `deploy_folder_denied`, `deploy_rename_denied`, `deploy_time_denied`. ADR 0039 Nachtrag, `contracts/deploy.yaml` 1.13.0, Handbuch 1.67.0.
+- Prüfung: neue Tests zuerst rot (Backend: ohne Wiederholung schlug der echte SFTP-Test fehl; PWA-E2E gegen die alte PWA), dann grün; `scripts/deploy-pwa-e2e.sh` 12/12 (echter SFTP/FTPS, Bearbeiter-Konto, chtimes-Sperre `keinezeit`), `deploy-private` und `deploy-tab` grün; hell/dunkel angesehen.
+- Testserver-Fix: `scripts/test-deploy-servers.sh` lädt sshd erst, wenn er läuft (`kill -HUP 1` traf sonst das Entrypoint-Skript).
+- Offen: Die Einstellung `security.deployPrivateTargets` wirkt nicht mehr (Entscheidung Lino: entfernen oder als Sperrliste neu bauen); Sperren-Durchsicht als Liste auf der Karte, nichts weiter entfernt.
+
 ## Nachtrag 02.12.2026 – Deploy-Reiter Variante A auf main (Karte `E3A96243`, Erwartung f-a5b894fb; kein Deploy)
 
 - Abnahme f-3dd20bdc: „Urteil: ja“. Branch `codex/todolino-deploy-variant-a` (`c1269a7`) lag linear auf `origin/main` (`6870216`), Fast-Forward nach `main`.

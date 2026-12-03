@@ -4,7 +4,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import DeployComparison from './DeployComparison.svelte';
 
-	let { targets, projectName, targetsFailed, onretry, historyTarget = $bindable(''), onmanage, canEdit, canManage }: {
+	let { targets, projectName, targetsFailed, onretry, historyTarget = $bindable(''), onmanage, canEdit, canDeploy, canManage }: {
 		targets: DeployTarget[] | null;
 		projectName: string;
 		targetsFailed: boolean;
@@ -12,6 +12,7 @@
 		historyTarget?: string;
 		onmanage: () => void;
 		canEdit: boolean;
+		canDeploy: boolean;
 		canManage: boolean;
 	} = $props();
 
@@ -27,7 +28,7 @@
 		<p role="status">{t('deploy.loading')}</p>
 	{:else if target}
 		{#key target.id}
-			<DeployComparison {target} {canEdit} {canManage} {onmanage} historyOpen={historyTarget === target.id}
+			<DeployComparison {target} {canEdit} {canDeploy} {canManage} {onmanage} historyOpen={historyTarget === target.id}
 				onhistory={() => { chosenID = target.id; historyTarget = historyTarget === target.id ? '' : target.id; }}>
 				{#snippet targetPicker(disabled: boolean)}
 					{#if targets?.length && targets.length > 1}

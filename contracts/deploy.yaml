@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Todolino Deploy-Ziele (SFTP, FTP, FTPS) – Phase 1a bis 3 (Schreiben nur auf Test-Ziele, nur nach Freigabe)
-  version: 1.12.0
+  version: 1.13.0
   description: |
     Karte 354ADE12, ADR 0039, Konzept im Orchestrator docs/konzept-deploy-sftp.md (Abschnitt 8 vor 1–7).
 
@@ -9,7 +9,8 @@ info:
     und Abgleich nur lesen. Kein Hochladen, kein Holen, kein Löschen auf dem Server.
 
     Rechte: Ziele anlegen, ändern, löschen und den SFTP-Host-Schlüssel bestätigen nur Personen (Sitzung; OAuth-Zugriffstoken = 401)
-    mit der Rolle manage am Projekt. Lesen: read. Verbindungstest und Abgleich: edit. Agenten nutzen MCP (list_deploy_targets,
+    mit der Rolle manage am Projekt. Lesen: read. Deploy-Recht (1.13.0): Verbindungstest, Abgleich, Freigeben, Ablehnen, Hochladen, Holen,
+    Löschen und Rückweg verlangen edit (Rolle „Bearbeiten“), nicht mehr manage; Ziel, Zugangsdaten und Host-Schlüssel bleiben bei manage. Agenten nutzen MCP (list_deploy_targets,
     test_deploy_target, compare_deploy_target, Scope projects:read, Projekt im Grant) und sehen nur id, name, stage, protocol,
     hostKeyConfirmed und Ergebnisse, nie Host, Port, Pfad, Benutzer oder Zugangsdaten.
 
@@ -26,10 +27,10 @@ info:
 
     FTPS: tlsCertificate (PEM) ist, wenn gesetzt, der einzige Vertrauensanker; sonst gilt das Systemvertrauen.
     Ziel-Host (1.5.0, ADR 0039 Nachtrag): geprüft beim Speichern und vor jeder Verbindung, über alle Adressen des Namens.
-    Öffentliche Adressen: alle Konten. Interne Adressen (10/8, 172.16/12, 192.168/16, 100.64/10, fc00::/7): nur Konten mit
-    Administratorrecht und nur, wenn der Hostname oder die Adresse in der Servereinstellung security.deployPrivateTargets
-    (DEPLOY_PRIVATE_TARGETS, Hosts/IPs/CIDR) steht, sonst deploy_target_not_allowed. Bei einem gespeicherten Ziel muss auch das
-    Konto, das Verbindung oder Host-Schlüssel zuletzt gespeichert hat, ein aktiver Administrator sein. Immer abgelehnt (deploy_target_blocked):
+    Öffentliche und interne Adressen (10/8, 172.16/12, 192.168/16, 100.64/10, fc00::/7): alle Konten, ohne Freigabe (1.13.0, ADR 0039
+    Nachtrag 3.12.2026). deploy_target_not_allowed wird nicht mehr ausgegeben (nur noch in Plänen und Clients älterer Versionen lesbar); die
+    Servereinstellung security.deployPrivateTargets wird weiter angenommen und hat keine Wirkung; saved_by wird nicht mehr geprüft.
+    Immer abgelehnt (deploy_target_blocked; Klartext: was, warum, wer es ändern kann):
     Loopback, 169.254.0.0/16 und fe80::/10, Cloud-Metadaten, reservierte Bereiche, IPv4-mapped und andere Übergangsformen, die
     Adressen des Todolino-Servers selbst (Netzwerkschnittstellen und die Namen aus RP_ORIGIN/OAUTH_ISSUER), unbekannte Namen.
     FTPS verbindet über den Namen; dort muss jede Adresse des Namens erlaubt sein. Der Testschalter DEPLOY_ALLOW_PRIVATE_HOSTS=1
@@ -129,11 +130,11 @@ info:
     Der Zielserver wird erst danach gelesen. Ein Webhook ist nicht nötig. Konto löschen entfernt Verbindungen und Zuordnungen.
 
     Fehlercodes der Verbindung: deploy_host_key_unconfirmed, deploy_host_key_mismatch, deploy_tls_untrusted, deploy_auth_failed,
-    deploy_base_path_missing, deploy_unreachable, deploy_target_blocked, deploy_target_not_allowed, deploy_transport_unavailable (rclone fehlt),
+    deploy_base_path_missing, deploy_unreachable, deploy_target_blocked, deploy_target_not_allowed (veraltet), deploy_transport_unavailable (rclone fehlt),
     deploy_secret_unreadable (Schlüssel rotiert), deploy_failed. Antworten und Logs enthalten nie Zugangsdaten oder Ausgaben von rclone.
 
     Rechte auf dem Server (1.7.0, Karte A6B8A6E0): "Permission denied" ist nie mehr deploy_auth_failed, sondern deploy_read_denied
-    (Lesen verweigert) oder deploy_write_denied (Schreiben, Ordner anlegen, Umbenennen oder Löschen verweigert). Der Verbindungstest
+    (Lesen verweigert) oder deploy_write_denied (Schreiben, Ordner anlegen, Umbenennen oder Löschen verweigert; ab 1.13.0 genauer, siehe unten). Der Verbindungstest
     schreibt eine kleine Datei `.todolino-schreibtest-<zufall>.txt` in den Basispfad und löscht sie sofort; die Antwort trennt
     `read` und `write` und nennt bei einem Fehler den Schritt (`step`: login, read, write) und bei verweigertem Schreiben den Ordner
     (`failedFolder`, "" = Basispfad). Ein fehlgeschlagener Lauf nennt ebenso `failedStep` (login, read, backup, write, verify) und
@@ -159,13 +160,21 @@ info:
     meldet keines, oder Dateien vom Aufrufer) bleibt es bei `unknown_server_state`. Was Todolino selbst geschrieben hat, misst wie
     bisher am eigenen Wissen.
 
+    Klartext je Schritt und Änderungszeit (1.13.0, Abnahme f-a5b894fb): Verweigert ein SFTP-Server das Setzen der Änderungszeit (chtimes),
+    wiederholt der Server die Datei einmal ohne Änderungszeit und der Lauf gelingt; Plan und Verbindungstest tragen dann `timeKept: false`
+    (die Dateien tragen die Zeit des Hochladens). Scheitert auch das, antwortet er deploy_time_denied. Neue Codes statt eines pauschalen
+    deploy_write_denied: deploy_folder_denied (Ordner anlegen), deploy_rename_denied (Umbenennen der Zwischendatei), deploy_time_denied
+    (Änderungszeit); deploy_write_denied bleibt für das Anlegen einer Datei. Der Abgleich der Änderungen prüft gegen den gespeicherten Serverstand
+    (Hash, Größe und Änderungszeit des Servers nach dem eigenen Lauf), nicht gegen Zeitstempel; Zeitstempel des Repos gelten nur für
+    Dateien, die Todolino nie geschrieben hat.
+
     Produktion (1.10.0, ADR 0045): Ziele mit stage prod laufen denselben Weg. Die Freigabe muss `confirmProd: true` nennen, jedes
     Mal und auch beim Rückweg (sonst 409 deploy_prod_confirm_required, nichts geschrieben). Nur verschlüsselt: sftp, ftps,
     ftps-implicit; plain ftp antwortet 400 deploy_prod_unencrypted. Ein Plan nennt `stage`. deploy_stage_not_supported entfällt.
 
-    Upload (1.4.0, Phase 3, ADR 0044): Plan -> Antrag -> Freigabe durch eine Person (manage) -> Lauf mit Sicherung;
-    der Rückweg ist ein eigener Plan. Planen, beantragen, ablehnen und den
-    Rückweg planen: edit; lesen: read; freigeben: manage. REST nur Personen (OAuth-Zugriffstoken = 401). MCP plan_deploy,
+    Upload (1.4.0, Phase 3, ADR 0044): Plan -> Antrag -> Freigabe durch eine Person (edit seit 1.13.0, vorher manage) -> Lauf mit Sicherung;
+    der Rückweg ist ein eigener Plan. Planen, beantragen, ablehnen, freigeben und den
+    Rückweg planen: edit; lesen: read. REST nur Personen (OAuth-Zugriffstoken = 401). MCP plan_deploy,
     request_deploy, get_deploy, plan_deploy_rollback; es gibt kein MCP-Werkzeug zum Freigeben. Planen schreibt nichts auf den Server.
     Fehlende Inhalte nennt ok=false deploy_plan_content_missing (missing = Repo-Pfade). Ausgeschlossenes, Namen und Inhalte wie
     Geheimnisse, .git/.github und *.todolino.tmp stehen nur in findings. blockers sperren: unknown_server_state, server_newer, server_changed,
@@ -238,11 +247,11 @@ paths:
   /v1/deploy-plans/{planID}/approve:
     parameters: [{name: planID, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
-      summary: Freigeben und ausführen (Person, manage). Die Antwort kommt nach dem Lauf.
+      summary: Freigeben und ausführen (Person, edit seit 1.13.0). Die Antwort kommt nach dem Lauf.
       requestBody: {required: false, content: {application/json: {schema: {type: object, properties: {overrideDrift: {type: boolean, default: false, description: übergehbare Sperren bewusst überschreiben}, confirmProd: {type: boolean, default: false, description: 'nur stage prod: die Person bestätigt, dass dieser Lauf auf Produktion schreibt (1.10.0)'}}}}}}
       responses:
         '200': {description: 'Lauf beendet; state succeeded oder failed mit code (deploy_plan_stale, deploy_symlink_in_path, deploy_verify_failed, deploy_content_unreadable, deploy_interrupted, deploy_failed oder Fehlercode der Verbindung)', content: {application/json: {schema: {$ref: '#/components/schemas/DeployPlan'}}}}
-        '403': {description: Kein manage}
+        '403': {description: Kein edit (vor 1.13.0: kein manage)}
         '409': {description: 'deploy_plan_not_requested, deploy_plan_decided, deploy_plan_blocked, deploy_plan_stale, deploy_prod_confirm_required, deploy_target_busy'}
         '410': {description: deploy_plan_expired}
   /v1/deploy-plans/{planID}/reject:
@@ -577,6 +586,7 @@ components:
         failedStep: {type: string, enum: [login, read, backup, dependencies, write, verify, health], description: 'Schritt, an dem der Lauf scheiterte'}
         failedPath: {type: string, description: 'Fehlende PHP-Voraussetzung als Server-Pfad'}
         failedFolder: {type: string, description: 'Ordner, in dem der Schritt fehlgeschlagen ist, "" = Basispfad'}
+        timeKept: {type: boolean, description: 'false = der Server verweigerte das Setzen der Änderungszeit; die Dateien tragen die Zeit des Hochladens (1.13.0)'}
         canRollback: {type: boolean, description: 'nur der letzte schreibende Lauf, und nur wenn er etwas geschrieben hat (1.7.0)'}
     GitHubUrl: {type: object, required: [url], properties: {url: {type: string}}}
     GitHubConnections: {type: object, required: [connections], properties: {connections: {type: array, items: {$ref: '#/components/schemas/GitHubConnection'}}}}
@@ -726,6 +736,7 @@ components:
         read: {type: boolean, description: 'angemeldet und den Basispfad gelesen (1.7.0); fehlt, solange der Host-Schlüssel unbestätigt ist'}
         write: {type: boolean, description: 'Probedatei geschrieben und wieder gelöscht (1.7.0)'}
         step: {type: string, enum: [login, read, write], description: 'Schritt, der fehlschlug (1.7.0)'}
+        timeKept: {type: boolean, description: 'false = der Server verweigert das Setzen der Änderungszeit, der Test lief ohne sie durch (1.13.0)'}
         failedFolder: {type: string, description: 'Ordner, in dem das Schreiben verweigert wurde, "" = Basispfad (1.7.0)'}
         offeredHostKey: {type: object, description: 'nur REST, nur solange unbestätigt', properties: {type: {type: string}, fingerprint: {type: string}}}
     ManifestEntry:
@@ -796,7 +807,7 @@ components:
               path: {type: string}
               serverPath: {type: string}
               status: {type: string, enum: [same, new, changed, serverOnly, unverified]}
-              uploadState: {type: string, enum: [new, changed, older, conflict, unverified], description: 'Einstufung für die Vorauswahl anhand des letzten bekannten Serverstands und Commit-Datums (1.11.0)'}
+              uploadState: {type: string, enum: [new, changed, older, conflict, unverified], description: 'Einstufung für die Vorauswahl anhand des letzten bekannten Serverstands und Commit-Datums (1.13.0)'}
               repoSize: {type: integer}
               repoModified: {type: string, format: date-time, description: 'Letzter Git-Commit der Datei im verglichenen Stand, soweit im Vorschau-Budget ermittelbar'}
               serverSize: {type: integer}

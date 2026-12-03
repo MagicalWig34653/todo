@@ -77,6 +77,8 @@ export interface DeployTestResult {
 	step?: string;
 	/** The folder a write was refused in, `""` = base path. */
 	failedFolder?: string;
+	/** `false`: the server refuses to set the modification time (chtimes); the test went through without it (abnahme f-a5b894fb). */
+	timeKept?: boolean;
 }
 
 /** Repositories and branches the compare of one target can choose from (`GET .../github`). */
@@ -445,6 +447,8 @@ export interface DeployPlan {
 	failedStep?: string;
 	/** Relative directory involved in the failure, or "" for the base path. */
 	failedFolder?: string;
+	/** `false`: the server refused to set the modification time; the files carry the upload time. */
+	timeKept?: boolean;
 	canRollback: boolean;
 }
 

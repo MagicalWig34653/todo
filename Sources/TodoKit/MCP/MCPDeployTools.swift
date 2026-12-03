@@ -90,7 +90,7 @@ extension MCPController {
                                     "items": .object(["type": .string("string"), "maxLength": .number(36)])]),
              ], required: ["targetID"]),
         Tool(name: "request_deploy", scope: "projects:write",
-             description: "Ask a person to approve a plan (needs edit rights). The request appears in the PWA at the deploy target; only a signed-in person with manage rights approves and starts it, there is no tool that uploads. Answer: the plan with state requested. Then ask_question or request_review on the card if the person should hear about it, and read the outcome with get_deploy.",
+             description: "Ask a person to approve a plan (needs edit rights). The request appears in the PWA at the deploy target; only a signed-in person with edit rights (role Bearbeiten) approves and starts it, there is no tool that uploads. Answer: the plan with state requested. Then ask_question or request_review on the card if the person should hear about it, and read the outcome with get_deploy.",
              properties: ["planID": Schema.uuid("Plan id from plan_deploy."), "note": Schema.string("Short note for the person who decides.", maxLength: DeployUploadLimits.maxNote)],
              required: ["planID"]),
         Tool(name: "get_deploy", scope: "projects:read",

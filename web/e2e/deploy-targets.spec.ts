@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { signedInPage } from './support/session.js';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -539,7 +540,7 @@ test('real SFTP server without write permission: test and run name the step and 
 
 	// Reading works, writing does not: the test says so instead of "Anmeldung abgelehnt".
 	await rows().first().getByTestId('deploy-test').click();
-	await expect(dialog().getByTestId('deploy-test-result')).toHaveText(/^Beim Schreiben: Kein Schreibrecht\..*Betroffener Ordner: Basispfad$/, { timeout: 60_000 });
+	await expect(dialog().getByTestId('deploy-test-result')).toHaveText(/^Beim Schreiben: Dateien anlegen ist nicht erlaubt\..*Betroffener Ordner: Basispfad$/, { timeout: 60_000 });
 	await expect(dialog().getByTestId('deploy-test-rights')).toHaveText('Lesen: geht · Schreiben: geht nicht');
 	if (SHOTS) {
 		mkdirSync(SHOTS, { recursive: true });
@@ -563,7 +564,7 @@ test('real SFTP server without write permission: test and run name the step and 
 	await reviewPlan(id);
 	await confirmPlan().click();
 	await expect(planCard(id).getByTestId('deploy-plan-state')).toHaveText('fehlgeschlagen', { timeout: 60_000 });
-	await expect(planCard(id).getByTestId('deploy-plan-result')).toHaveText(/^Beim Schreiben: Kein Schreibrecht\..*Betroffener Ordner: css$/);
+	await expect(planCard(id).getByTestId('deploy-plan-result')).toHaveText(/^Beim Schreiben: Dateien anlegen ist nicht erlaubt\..*Betroffener Ordner: css$/);
 	await expect(planCard(id).getByTestId('deploy-plan-rollback')).toHaveCount(0);
 	expect(execFileSync('docker', ['exec', 'todo-deploy-test-sftp', 'sh', '-c', 'test -e /home/lesen/site/css/neu.css && echo DA || echo FEHLT']).toString()).toBe('FEHLT\n');
 	if (SHOTS) await shotPlans('schreibrecht-lauf', 'Nur Lesen', id);
@@ -772,3 +773,130 @@ async function shotBoth(name: string, focus: Locator) {
 	}
 	await liveTheme('light');
 }
+
+
+/** Saves a target for the real SFTP test server under `login` and confirms its host key (as the signed-in `page`). */
+async function realTarget(project: string, name: string, login: string, password: string) {
+	await createProject(project);
+	await openTargets(project);
+	await dialog().getByTestId('deploy-add').click();
+	await form().getByLabel('Name', { exact: true }).fill(name);
+	await form().getByLabel('Host').fill('127.0.0.1');
+	await form().getByLabel('Port').fill(String(SFTP_PORT));
+	await form().getByLabel('Basispfad').fill('site');
+	await form().getByLabel('Benutzer').fill(login);
+	await form().getByLabel('Passwort', { exact: true }).fill(password);
+	await form().getByTestId('deploy-save').click();
+	await expect(rows()).toHaveCount(1);
+	await rows().first().getByTestId('deploy-test').click();
+	const offer = dialog().getByTestId('deploy-hostkey-offer');
+	await expect(offer.getByTestId('deploy-fingerprint')).toHaveText(/^SHA256:/, { timeout: 30_000 });
+	await offer.getByTestId('deploy-hostkey-confirm').click();
+	await expect(rows().first().getByTestId('deploy-hostkey')).toHaveText('Host-Schlüssel bestätigt', { timeout: 30_000 });
+	return (await rows().first().getAttribute('data-target-id'))!;
+}
+const serverFile = (login: string, path: string) =>
+	execFileSync('docker', ['exec', 'todo-deploy-test-sftp', 'sh', '-c', `cat "/home/${login}/site/${path}" 2>/dev/null || echo FEHLT`]).toString();
+
+test('real SFTP server: a person with the role Bearbeiten (like Vaty) approves, uploads and takes back, but cannot change the target (Deploy-Recht)', async ({ browser }) => {
+	test.skip(!SFTP_PORT, 'needs scripts/deploy-pwa-e2e.sh (real SFTP container, DEPLOY_ALLOW_PRIVATE_HOSTS=1)');
+	test.setTimeout(240_000);
+	await page.setViewportSize({ width: 1280, height: 860 });
+	const target = await realTarget('Vaty Seite', 'Vaty Echt', 'deploy', 'sftp-Geheim-41d9');
+	const projectID = (await (await page.request.get('/v1/projects')).json() as { id: string; name: string }[]).find((p) => p.name === 'Vaty Seite')!.id;
+	await page.goto('/settings/admin-invitations');
+	await page.getByTestId('invite-create').click();
+	const code = ((await page.getByTestId('invite-code').textContent()) ?? '').trim();
+	const vaty = await signedInPage(browser, 'Vaty Bearbeiter', code);
+	try {
+		await vaty.setViewportSize({ width: 1280, height: 860 });
+		const vatyID = ((await (await vaty.request.get('/v1/me')).json()) as { id: string }).id;
+		const grant = await page.request.put(`/v1/projects/${projectID}/grants`, { ...json, data: { principalType: 'person', principalID: vatyID, role: 'edit' } });
+		expect(grant.ok(), await grant.text()).toBeTruthy();
+
+		const id = await planUpload(target, { 'index.php': 'hi\n', 'vaty/neu.php': '<?php echo "Vaty";\n' }, 'Von Vaty freigegeben');
+		await vaty.goto('/');
+		await vaty.getByTestId('project-item').getByRole('button', { name: /^Vaty Seite/ }).first().click();
+		await vaty.getByTestId('project-more').click();
+		await vaty.getByTestId('deploy-targets-open').click();
+		const vdialog = vaty.getByTestId('deploy-targets-dialog');
+		const vrow = vdialog.getByTestId('deploy-target').first();
+		// Deploy right: upload, test, sync and plans are there; changing the target is not.
+		await expect(vrow.getByTestId('deploy-upload')).toBeVisible();
+		await expect(vrow.getByTestId('deploy-plans-open')).toBeVisible();
+		await expect(vrow.getByTestId('deploy-edit')).toHaveCount(0);
+		await expect(vrow.getByTestId('deploy-delete')).toHaveCount(0);
+		await expect(vdialog.getByTestId('deploy-add')).toHaveCount(0);
+		await expect(vdialog.getByText(/Ziele anlegen und ändern dürfen nur Personen mit der Rolle „Verwalten“/)).toBeVisible();
+		await expect(vdialog.getByText(/Hochladen, Freigeben, Holen und Löschen dürfen Personen mit der Rolle „Bearbeiten“/)).toBeVisible();
+
+		await vrow.getByTestId('deploy-plans-open').click();
+		const vplan = vdialog.locator(`[data-testid="deploy-plan"][data-plan-id="${id}"]`);
+		await expect(vplan.getByTestId('deploy-plan-state')).toHaveText('wartet auf Freigabe', { timeout: 30_000 });
+		await expect(vdialog.getByText(/Freigeben dürfen nur Personen mit der Rolle „Verwalten“/)).toHaveCount(0);
+		await vplan.getByTestId('deploy-plan-approve').click();
+		await expect(vplan.getByTestId('deploy-plan-state')).toHaveText('ausgeführt', { timeout: 60_000 });
+		expect(serverFile('deploy', 'vaty/neu.php')).toBe('<?php echo "Vaty";\n');
+		// And the way back is theirs, too.
+		await vplan.getByTestId('deploy-plan-rollback').click();
+		await expect(vdialog.getByTestId('deploy-plans-status')).toHaveText('Rückweg geplant. Prüfe ihn und gib ihn frei.', { timeout: 60_000 });
+		const back = vdialog.locator('[data-testid="deploy-plan"][data-kind="rollback"]');
+		await back.getByTestId('deploy-plan-approve').click();
+		await expect(back.getByTestId('deploy-plan-state')).toHaveText('ausgeführt', { timeout: 60_000 });
+		expect(serverFile('deploy', 'vaty/neu.php')).toBe('FEHLT\n');
+		if (SHOTS) {
+			mkdirSync(SHOTS, { recursive: true });
+			await vaty.screenshot({ path: `${SHOTS}/deploy-recht-bearbeiter-hell.png` });
+			await vaty.emulateMedia({ colorScheme: 'dark' });
+			await vaty.evaluate(() => document.documentElement.classList.add('dark'));
+			await vaty.waitForTimeout(400);
+			await vaty.screenshot({ path: `${SHOTS}/deploy-recht-bearbeiter-dunkel.png` });
+		}
+		// The target itself stays with the people who manage the project: the server says no to the PATCH.
+		const patch = await vaty.request.patch(`/v1/deploy-targets/${target}`, { ...json, data: { name: 'Umbenannt' } });
+		expect(patch.ok()).toBe(false);
+		// The sync view: no "Nur Ansicht", the actions are there.
+		await vdialog.getByTestId('deploy-plans-back').click();
+		await vrow.getByTestId('deploy-sync').click();
+		await expect(vdialog.getByTestId('deploy-sync-readonly')).toHaveCount(0, { timeout: 30_000 });
+		await expect(vdialog.getByTestId('deploy-sync-intro')).toBeVisible();
+	} finally {
+		await vaty.context().close();
+	}
+});
+
+test('real SFTP server that refuses to set the modification time (chtimes): test and upload work and say so, the next upload is not locked (abnahme f-a5b894fb)', async () => {
+	test.skip(!SFTP_PORT, 'needs scripts/deploy-pwa-e2e.sh (real SFTP container, DEPLOY_ALLOW_PRIVATE_HOSTS=1)');
+	test.setTimeout(240_000);
+	await page.setViewportSize({ width: 1280, height: 860 });
+	const target = await realTarget('Ohne Zeit', 'Ohne Zeit Test', 'keinezeit', 'keinezeit-Geheim-8d31');
+	await rows().first().getByTestId('deploy-test').click();
+	await expect(dialog().getByTestId('deploy-test-result')).toHaveText(/^Verbindung ok: \d+ Dateien im Basispfad\.$/, { timeout: 60_000 });
+	await expect(dialog().getByTestId('deploy-test-timenote')).toContainText('Änderungszeit');
+	await expect(dialog().getByTestId('deploy-test-rights')).toHaveText('Lesen: geht · Schreiben: geht');
+
+	const first = await planUpload(target, { 'index.php': 'hi\n', 'zeit/neu.php': '<?php echo 1;\n' }, 'Erster Lauf');
+	await rows().first().getByTestId('deploy-plans-open').click();
+	await expect(planCard(first).getByTestId('deploy-plan-state')).toHaveText('wartet auf Freigabe', { timeout: 30_000 });
+	await planCard(first).getByTestId('deploy-plan-approve').click();
+	await expect(planCard(first).getByTestId('deploy-plan-state')).toHaveText('ausgeführt', { timeout: 60_000 });
+	await expect(planCard(first).getByTestId('deploy-plan-result')).toHaveText('1 Datei geschrieben.');
+	await expect(planCard(first).getByTestId('deploy-plan-timenote')).toContainText('Änderungszeit');
+	expect(serverFile('keinezeit', 'zeit/neu.php')).toBe('<?php echo 1;\n');
+	if (SHOTS) await shotPlans('chtimes-lauf', 'Ohne Zeit', first);
+
+	// Drift is judged against what Todolino stored, so the file's time on the server does not matter: the next run is not locked.
+	const second = await planUpload(target, { 'index.php': 'hi\n', 'zeit/neu.php': '<?php echo 2;\n' }, 'Zweiter Lauf');
+	await plans().getByTestId('deploy-plans-reload').click();
+	await expect(planCard(second).getByTestId('deploy-plan-state')).toHaveText('wartet auf Freigabe');
+	await expect(planCard(second).getByTestId('deploy-plan-blocker')).toHaveCount(0);
+	await planCard(second).getByTestId('deploy-plan-approve').click();
+	await expect(planCard(second).getByTestId('deploy-plan-state')).toHaveText('ausgeführt', { timeout: 60_000 });
+	expect(serverFile('keinezeit', 'zeit/neu.php')).toBe('<?php echo 2;\n');
+
+	// A change on the server is still found: that file locks the next plan.
+	execFileSync('docker', ['exec', 'todo-deploy-test-sftp', 'sh', '-c', 'echo vom-hoster >> /home/keinezeit/site/zeit/neu.php']);
+	const third = await planUpload(target, { 'index.php': 'hi\n', 'zeit/neu.php': '<?php echo 3;\n' }, 'Dritter Lauf');
+	await plans().getByTestId('deploy-plans-reload').click();
+	await expect(planCard(third).getByTestId('deploy-plan-blocker')).toContainText('zeit/neu.php');
+});

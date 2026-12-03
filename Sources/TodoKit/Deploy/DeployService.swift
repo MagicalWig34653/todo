@@ -275,10 +275,8 @@ struct DeployService: Sendable {
     func healthCheck(_ t: DeployTarget, url value: String) async throws -> Int {
         let url = try DeployHealthCheck.url(value, allowHTTP: app.deployAllowPrivateHosts && t.stage == "test")
         guard let host = DeployHealthCheck.host(url) else { throw DeployTransportError(code: "deploy_health_unreachable") }
-        let saver: User? = if let id = t.savedBy { try await User.find(id, on: db) } else { nil }
         let port = url.port ?? (url.scheme == "https" ? 443 : 80)
-        let address = try await checkHostAllowed(host, port: port, byName: false,
-                                                 savedByAdministrator: saver.map { $0.isAdmin && !$0.isLocked } ?? false)
+        let address = try await checkHostAllowed(host, port: port, byName: false)
         return try await app.deployTransport.healthCheck(url, address: address)
     }
 

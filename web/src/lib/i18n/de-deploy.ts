@@ -126,6 +126,8 @@ export const deDeploy = {
 	'deploy.empty': 'Noch keine Deploy-Ziele.',
 	'deploy.add': 'Ziel hinzufügen',
 	'deploy.readonly': 'Ziele anlegen und ändern dürfen nur Personen mit der Rolle „Verwalten“.',
+	'deploy.deployRight': 'Hochladen, Freigeben, Holen und Löschen dürfen Personen mit der Rolle „Bearbeiten“ oder höher.',
+	'deploy.timeNote': 'Der Server erlaubt keine Änderungszeit (chtimes): Die Dateien tragen die Zeit des Hochladens. Das Hochladen selbst funktioniert, Todolino erkennt Änderungen auf dem Server am gespeicherten Stand.',
 	'deploy.saved': 'Ziel gespeichert.',
 	'deploy.deleted': 'Ziel gelöscht.',
 
@@ -212,7 +214,7 @@ export const deDeploy = {
 	'deploy.problem.mappings': 'Jede Zeile der Zuordnung braucht genau ein „->“.',
 
 	'deploy.error.generic': 'Das hat nicht geklappt. Bitte erneut versuchen.',
-	'deploy.error.notFound': 'Das Ziel oder Projekt gibt es nicht mehr, oder dir fehlt die Rolle „Verwalten“.',
+	'deploy.error.notFound': 'Das Ziel oder Projekt gibt es nicht mehr, oder deine Rolle reicht dafür nicht.',
 	'deploy.error.deploy_name_invalid': 'Der Name ist leer oder zu lang (höchstens 120 Zeichen).',
 	'deploy.error.deploy_stage_invalid': 'Unbekannte Stufe.',
 	'deploy.error.deploy_protocol_invalid': 'Unbekanntes Protokoll.',
@@ -225,8 +227,9 @@ export const deDeploy = {
 	'deploy.error.deploy_private_key_invalid': 'Der SSH-Schlüssel ist ungültig (PEM oder OpenSSH, nur für SFTP).',
 	'deploy.error.deploy_certificate_invalid': 'Das Zertifikat ist kein gültiges PEM (nur für FTPS).',
 	'deploy.error.deploy_rules_invalid': 'Die Regeln sind ungültig (Muster, Anzahl oder Zuordnung).',
-	'deploy.error.deploy_target_blocked': 'Diese Adresse ist als Ziel immer gesperrt (der Todolino-Server selbst, Loopback, 169.254.x.x, Metadaten oder reservierte Bereiche), oder der Name lässt sich nicht auflösen.',
-	'deploy.error.deploy_target_not_allowed': 'Interne Adresse: Nur ein Server-Administrator darf sie verwenden, und nur wenn sie unter Einstellungen → Verwaltung → Sicherheit & interne Ziele bei „Interne Deploy-Ziele“ freigegeben ist. Hat ein anderes Konto das Ziel zuletzt gespeichert, muss ein Administrator es neu speichern.',
+	'deploy.error.deploy_target_blocked':
+		'Diese Adresse ist als Ziel gesperrt. Gesperrt sind der Todolino-Server selbst, Loopback (127.x.x.x), 169.254.x.x, Cloud-Metadaten und reservierte Bereiche, oder der Name lässt sich nicht auflösen. Grund: Über so ein Ziel käme ein Projektmitglied an Todolino selbst oder an dessen Daten. Interne Adressen wie 192.168.x.x oder 10.x.x.x sind erlaubt. Wer den Todolino-Server betreibt, kann das ändern; in den Einstellungen gibt es dafür keinen Schalter.',
+	'deploy.error.deploy_target_not_allowed': 'Interne Adressen sind für alle Konten erlaubt. Diese Meldung kommt nur noch von Plänen aus älteren Versionen; bitte erneut planen.',
 	'deploy.error.deploy_target_limit': 'Dieses Projekt hat schon die höchste Zahl an Zielen.',
 	'deploy.error.encryption_key_missing': 'Auf dem Server fehlt der Schlüssel zum Verschlüsseln (SETTINGS_ENCRYPTION_KEY). Bitte die Administration fragen.',
 	'deploy.error.deploy_host_key_changed': 'Der Host-Schlüssel hat sich seit der Anzeige geändert. Bitte erneut testen und den neuen Fingerabdruck prüfen.',
@@ -235,7 +238,13 @@ export const deDeploy = {
 	'deploy.error.deploy_tls_untrusted': 'Dem TLS-Zertifikat des Servers wird nicht vertraut.',
 	'deploy.error.deploy_auth_failed': 'Anmeldung abgelehnt: Benutzer, Passwort oder Schlüssel stimmen nicht.',
 	'deploy.error.deploy_write_denied':
-		'Kein Schreibrecht. Diese Anmeldung darf auf dem Server lesen, aber nicht schreiben. Rechte beim Hoster prüfen oder einen Benutzer mit Schreibrecht eintragen.',
+		'Dateien anlegen ist nicht erlaubt. Diese Anmeldung darf auf dem Server lesen, aber in diesem Ordner keine Datei anlegen. Rechte beim Hoster prüfen oder einen Benutzer mit Schreibrecht eintragen.',
+	'deploy.error.deploy_folder_denied':
+		'Ordner anlegen ist nicht erlaubt. Der Server lässt diese Anmeldung keinen neuen Ordner erstellen. Den Ordner beim Hoster anlegen oder dem Benutzer das Anlegen von Ordnern erlauben.',
+	'deploy.error.deploy_rename_denied':
+		'Umbenennen ist nicht erlaubt. Todolino lädt eine Datei unter einem Zwischennamen hoch und benennt sie danach um; der Server verbietet dieser Anmeldung das Umbenennen. Beim Hoster das Umbenennen erlauben.',
+	'deploy.error.deploy_time_denied':
+		'Die Änderungszeit lässt sich nicht setzen, und auch der zweite Versuch ohne Änderungszeit ist gescheitert. Rechte beim Hoster prüfen oder einen anderen Benutzer eintragen.',
 	'deploy.error.deploy_read_denied': 'Kein Leserecht. Diese Anmeldung darf den Basispfad auf dem Server nicht lesen.',
 	'deploy.error.deploy_phpstorm_invalid': 'Das ist keine deployment.xml von PhpStorm (oder sie enthält keine Server).',
 	'deploy.error.deploy_phpstorm_missing': 'Im Repository gibt es keine .idea/deployment.xml. Datei wählen oder Inhalt einfügen.',
@@ -313,7 +322,7 @@ export const deDeploy = {
 	'deploy.branch.cardFailed': 'Der Pull Request steht, aber die Prüfkarte konnte nicht angelegt werden. Lege sie bei Bedarf von Hand an.',
 	'deploy.sync.title': 'Abgleich: {name}',
 	'deploy.sync.back': 'Zurück zu den Zielen',
-	'deploy.sync.readonly': 'Nur Ansicht: Hochladen, Holen und Löschen darf, wer das Projekt verwaltet.',
+	'deploy.sync.readonly': 'Nur Ansicht: Hochladen, Holen und Löschen dürfen Personen mit der Rolle „Bearbeiten“ oder höher. Deine Rolle reicht dafür nicht.',
 	'deploy.sync.hint': 'Todolino liest den Stand direkt aus GitHub. Von diesem Gerät wird nichts hochgeladen.',
 	'deploy.sync.repository': 'Repository',
 	'deploy.sync.branch': 'Branch',
@@ -427,7 +436,7 @@ export const deDeploy = {
 	'deploy.plans.loadFailed': 'Der Verlauf konnte nicht geladen werden.',
 	'deploy.plans.empty': 'Für dieses Ziel gibt es noch keine Synchronisierungen.',
 	'deploy.plans.reload': 'Neu laden',
-	'deploy.plans.needsManage': 'Freigeben dürfen nur Personen mit der Rolle „Verwalten“.',
+	'deploy.plans.needsDeploy': 'Freigeben dürfen Personen mit der Rolle „Bearbeiten“ oder höher. Deine Rolle reicht dafür nicht.',
 	'deploy.plans.kind.upload': 'Synchronisierung',
 	'deploy.plans.kind.rollback': 'Rückweg',
 	'deploy.plans.state.planned': 'geplant',
@@ -476,5 +485,6 @@ export const deDeploy = {
 	'deploy.plans.planningRollback': 'Rückweg wird geplant …',
 	'deploy.plans.rollbackPlanned': 'Rückweg geplant. Prüfe ihn und gib ihn frei.',
 	'deploy.plans.done': '{n} Dateien geschrieben.',
+	'deploy.plans.doneOne': '1 Datei geschrieben.',
 	'deploy.plans.failedWritten': '{n} Dateien wurden trotzdem geändert.'
 } as const;

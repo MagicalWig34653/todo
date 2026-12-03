@@ -7,9 +7,9 @@
 	import Lock from '@lucide/svelte/icons/lock';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 
-	let { target, canManage, onback, onreload, plans, status, busy, onreview, onrollback, message }: {
+	let { target, canDeploy, onback, onreload, plans, status, busy, onreview, onrollback, message }: {
 		target: DeployTarget;
-		canManage: boolean;
+		canDeploy: boolean;
 		onback: () => void;
 		onreload: () => void;
 		plans: DeployPlan[];
@@ -40,8 +40,8 @@
 	{#if (target.healthURLs?.length ?? Number(!!target.healthURL)) === 0}
 		<p class="text-muted-foreground text-sm">{t('deploy.variant.missingHealth')}</p>
 	{/if}
-	{#if !canManage}
-		<p class="bg-muted/60 rounded-xl border p-3 text-sm">{t('deploy.plans.needsManage')}</p>
+	{#if !canDeploy}
+		<p class="bg-muted/60 rounded-xl border p-3 text-sm">{t('deploy.plans.needsDeploy')}</p>
 	{/if}
 	<p role="status" aria-live="polite" class="text-success text-sm font-medium empty:hidden" data-testid="deploy-plans-status">{message}</p>
 
@@ -116,16 +116,17 @@
 					{/if}
 
 					{#if plan.state === 'succeeded'}
-						<p class="text-success font-medium" data-testid="deploy-plan-result">{t('deploy.plans.done', { n: plan.written.length })}</p>
+						<p class="text-success font-medium" data-testid="deploy-plan-result">{t(plan.written.length === 1 ? 'deploy.plans.doneOne' : 'deploy.plans.done', { n: plan.written.length })}</p>
+						{#if plan.timeKept === false}<p class="text-muted-foreground text-xs" data-testid="deploy-plan-timenote">{t('deploy.timeNote')}</p>{/if}
 					{:else if plan.state === 'failed'}
 						<p class="text-destructive font-medium [overflow-wrap:anywhere]" data-testid="deploy-plan-result">{transferFailureText(plan)}{plan.written.length > 0 && plan.failedStep !== 'health' ? ` ${t('deploy.plans.failedWritten', { n: plan.written.length })}` : ''}</p>
 					{/if}
 					{#if plan.state === 'planned' && !isDecidable(plan)}
 						<p class="text-muted-foreground text-xs" data-testid="deploy-plan-unasked">{t('deploy.plans.unasked')}</p>
 					{/if}
-					{#if (canManage && isOpenPlan(plan)) || (plan.canRollback && !hasOpenRollback(plans, plan) && writable)}
+					{#if (canDeploy && isOpenPlan(plan)) || (plan.canRollback && !hasOpenRollback(plans, plan) && writable)}
 						<div class="flex flex-wrap gap-2">
-							{#if isOpenPlan(plan)}
+							{#if canDeploy && isOpenPlan(plan)}
 								<Button size="sm" data-testid="deploy-plan-review" disabled={busy} onclick={() => onreview(plan)}>{t('deploy.variant.reviewPlan')}</Button>
 							{:else}
 								<Button size="sm" variant="outline" data-testid="deploy-plan-rollback" disabled={busy} onclick={() => onrollback(plan)}>

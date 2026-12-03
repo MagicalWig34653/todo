@@ -750,7 +750,7 @@ struct DeployUploadService: Sendable {
                     if !result.timeKept { data.timeKept = false } else if data.timeKept == nil { data.timeKept = true }
                     if index < waves.count - 1 {
                         let prerequisites = wave.compactMap { items[$0.path] }
-                        guard try await verify(prerequisites, conn).count == prerequisites.count else {
+                        guard try await verify(prerequisites, conn).applied.count == prerequisites.count else {
                             throw DeployTransportError(code: "deploy_verify_failed")
                         }
                     }

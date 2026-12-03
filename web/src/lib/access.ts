@@ -9,13 +9,15 @@ export const hasRole = (have: Role | null | undefined, need: Role): boolean => r
 export const maxRole = (a: Role | null | undefined, b: Role | null | undefined): Role | undefined => (roleRank(a) >= roleRank(b) ? (a ?? undefined) : (b ?? undefined));
 
 /** Things a person does in a project, and the lowest role that allows them (backend: PlanningController, ADR 0005). */
-export type Action = 'comment' | 'addTask' | 'editTask' | 'editProject' | 'share';
+/** `deploy`: upload, approve, fetch, delete and roll back at a deploy target (ADR 0039, 3.12.2026); targets and credentials need `editProject`. */
+export type Action = 'comment' | 'addTask' | 'editTask' | 'editProject' | 'share' | 'deploy';
 export const ACTION_ROLE: Record<Action, Role> = {
 	comment: 'comment',
 	addTask: 'edit',
 	editTask: 'edit',
 	editProject: 'manage',
-	share: 'manage'
+	share: 'manage',
+	deploy: 'edit'
 };
 export const can = (role: Role | null | undefined, action: Action): boolean => hasRole(role, ACTION_ROLE[action]);
 /** The role a person is missing for an action, or null if the action is allowed. */

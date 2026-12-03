@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 03.12.2026: Deploy-Sperren und chtimes (`E3A96243`, f-6b118920)
+
+- Stand: umgesetzt und lokal geprüft (siehe STATUS 03.12.), ADR 0039 Nachtrag, `deploy.yaml` 1.13.0, Handbuch 1.67.0. Kein Deploy.
+- Nächster Schritt: Lino entscheidet über die Sperren-Liste auf der Karte (u. a. wirkungslose Einstellung `security.deployPrivateTargets`); Server-Deploy bei Lino.
+
 ## Checkpoint 02.12.2026 – Deploy-Reiter, zweite Nachforderung
 
 - Linos Entscheidungen sind umgesetzt. Die Freigabeseite gilt für eigene Aktionen und Vorschläge. Der Reiter zeigt den Verlauf, die betroffene Prüfseite und die Zahl ausgewählter Dateien außerhalb der sichtbaren Liste.

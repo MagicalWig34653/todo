@@ -339,7 +339,7 @@
 		<p class="text-muted-foreground text-sm">{t('deploy.intro')}</p>
 		<p class="text-muted-foreground text-xs">{t('deploy.agentsNote')}</p>
 		{#if !canManage}
-			<p class="bg-muted/60 rounded-xl border p-3 text-sm">{t('deploy.readonly')}</p>
+			<p class="bg-muted/60 rounded-xl border p-3 text-sm" data-testid="deploy-readonly">{t('deploy.readonly')} {t('deploy.deployRight')}</p>
 		{/if}
 
 		{#if targets.length === 0}
@@ -399,6 +399,7 @@
 								data-testid="deploy-test-result"
 							>{tested.result ? testText(tested.result) : tested.error}</p>
 							{#if tested.result && testRights(tested.result)}<p class="text-muted-foreground text-sm" data-testid="deploy-test-rights">{testRights(tested.result)}</p>{/if}
+							{#if tested.result?.ok && tested.result.timeKept === false}<p class="text-muted-foreground text-sm" data-testid="deploy-test-timenote">{t('deploy.timeNote')}</p>{/if}
 						{/if}
 
 						{#if deleting?.id === target.id}

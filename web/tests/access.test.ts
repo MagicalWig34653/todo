@@ -32,6 +32,15 @@ describe('roles', () => {
 		expect(missingRole('manage', 'addTask')).toBeNull();
 		expect(ACTION_ROLE.share).toBe('manage');
 	});
+	it('gives the deploy right to the role Bearbeiten, not to the lower ones, while targets stay with Verwalten (ADR 0039)', () => {
+		expect(ACTION_ROLE.deploy).toBe('edit');
+		expect(can('edit', 'deploy')).toBe(true);
+		expect(can('manage', 'deploy')).toBe(true);
+		expect(can('comment', 'deploy')).toBe(false);
+		expect(can('read', 'deploy')).toBe(false);
+		expect(can('edit', 'editProject')).toBe(false);
+		expect(missingRole('comment', 'deploy')).toBe('edit');
+	});
 	it('treats projects without role data as own', () => {
 		expect(roleOf(proj('a', null))).toBe('manage');
 		expect(isOwner(proj('a', null))).toBe(true);
