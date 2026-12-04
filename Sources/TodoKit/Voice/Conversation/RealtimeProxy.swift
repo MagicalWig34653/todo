@@ -376,6 +376,7 @@ actor RealtimeConversation {
 
     private func confirmAnswer() async -> [String: Any] {
         guard let c = await load(), let cur = current else { return ["error": "no_item"] }
+        guard awaitingConsent == cur.id else { return ["error": "no_proposal"] }
         guard consentFor == cur.id else { return ["error": "no_consent"] }
         do {
             let saved = try await AgendaService.confirm(c, kind: cur.kind, id: cur.id, user: owner, db: db)
