@@ -6,6 +6,7 @@
 		blockerText, canApprove, changedAnywayText, compareChoice, deployErrorText, endpointLabel, isDecidable, isFirstUploadLock, isOpenPlan, isWritable, planSource, transferFailureText,
 		type CompareFile, type DeployPartialUpload, type DeployCompareResult, type DeployGitHubInfo, type DeployPlan, type DeployTarget
 	} from '#lib/deploy.js';
+	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { branchPullable, fetchToBranch, type BranchOutcome } from '#lib/deployBranch.js';
 	import { buildPath } from '#lib/routing.js';
 	import DeployPlans from './DeployPlans.svelte';
@@ -543,7 +544,13 @@
 			<div role="status" class="bg-card flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3 text-sm" data-testid="deploy-branch-result">
 				<span class="font-semibold">{t(pull.pr.files?.length === 1 ? 'deploy.branch.openedOne' : 'deploy.branch.opened', { n: pull.pr.pullRequest.number, count: pull.pr.files?.length ?? 0 })}</span>
 				<a class="text-ui-accent-ink underline" href={pull.pr.pullRequest.url} target="_blank" rel="noopener noreferrer">{t('deploy.sync.prLink')}</a>
-				{#if pull.card}<a class="text-ui-accent-ink underline" href={buildPath({ view: 'project', projectID: target.projectID, sub: 'deploy', card: { type: 'task', id: pull.card.id } })}>{t('deploy.branch.cardLink')}</a>{/if}
+				{#if pull.card}{@const cardID = pull.card.id}<a class="text-ui-accent-ink underline" href={buildPath({ view: 'project', projectID: target.projectID, sub: 'deploy', card: { type: 'task', id: cardID } })}
+					onclick={(e: MouseEvent) => {
+						// The shell applies routes on popstate only: a plain click opens the card window itself, a new tab keeps the link.
+						if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+						e.preventDefault();
+						cardDetail.open({ type: 'task', id: cardID });
+					}}>{t('deploy.branch.cardLink')}</a>{/if}
 				{#if pull.cardFailed}<span>{t('deploy.branch.cardFailed')}</span>{/if}
 				{#if pull.connection}<span data-testid="deploy-branch-connection">{t('deploy.branch.cardFor', { name: pull.connection.name })}</span>{/if}
 				{#if pull.noConnection}<span data-testid="deploy-branch-connection">{t('deploy.branch.cardNoConnection')}</span>{/if}

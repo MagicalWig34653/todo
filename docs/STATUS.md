@@ -1,5 +1,15 @@
 # Status
 
+## Nachtrag 04.12.2026 (17): Prüfkarte für Server-Änderungen geht an die Agenten-Verbindung (Karte `D784060E`, Erwartung f-8295eda5; Backend + PWA, kein Deploy)
+
+- Vorgefunden: „Holen“ in Branch/PR und Prüfkarte (Schalter am Ziel, Standard an) seit 2.12. gebaut; die Karte hatte keine Zuständigkeit (ADR 0042 Nachtrag). Offen war „zugewiesen an die Agenten-Verbindung des Projekts“.
+- Neu (Server): Karten können einer Verbindung des Projekts übergeben werden: `tasks.assignee_connection_id`/`_name` (Migration `AddTaskAssigneeConnection`, additiv), `PUT /v1/tasks/{id}/assignee-connection {connectionID|null}` (edit; nur Verbindungen aus `GET /v1/projects/{id}/connections`, sonst `invalid_connection`; ohne Schlüssel `connection_required`), Aktivität `task.connection_assigned`. MCP `list_for_me` der Verbindung listet diese Karten. `assignments.yaml` 1.2.0, `oauth-mcp.yaml` 1.31.0, Handbuch 1.74.0.
+- Neu (PWA): Nach dem Holen übergibt die PWA die Prüfkarte der zuletzt genutzten Verbindung mit `tasks:write` und sagt es („Die Prüfkarte geht an die Verbindung „…“.“); ohne passende Verbindung bleibt die Karte offen (Text sagt es). Kartenfenster: „Agent: Verbindung „…““ unter „Zuständig“. Der Link „Prüfkarte ansehen“ öffnet jetzt das Kartenfenster (vorher änderte er nur die Adresse).
+- Entscheidung (record_decision, rückrollbar über 666fd3eb): eigenes Feld statt Zuständigkeit (die kennt nur Konten), Auswahl der Verbindung automatisch.
+- Tests zuerst rot: Swift `TaskConnectionAssigneeTests` (3 Tests, 16 Fehlschläge, e9aebb37), vitest `deploy-branch` (4 rot). Grün: Swift-Auswahl 17/17, vitest 1078/1078 (darunter „no credentials in card, branch or log“), svelte-check 0, E2E `deploy-tab` 16/16 in Chromium, Firefox, WebKit (echte OAuth-Verbindung, echtes `list_for_me`). Nachweise: `orchestrator/runtime/nachweise/todolino-d784060e/`.
+- Bilder: `docs/screenshots/deploy-reiter/holen-pruefkarte-verbindung-*` und `pruefkarte-verbindung-*` (390/1280, hell/dunkel), angesehen, vier an der Karte.
+- Offen: Verbindung im Kartenfenster nicht änderbar (nur über REST); TestFlight entfällt, die Apple-App hat keinen Deploy-Reiter.
+
 ## Nachtrag 04.12.2026 (16): Plätze für Team-Mitglieder, Nachforderung 3 nach Abnahme R3 (Karte `EF38C247`, Erwartung f-2cf9e148; nur PWA, kein Deploy)
 
 - Anlass: Abnahme R3 „Needs changes“ (`orchestrator/runtime/abnahmen/f-2cf9e148.md`).

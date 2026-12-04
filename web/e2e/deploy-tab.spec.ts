@@ -203,7 +203,8 @@ test('Holen uses the main action and creates the review card by default', async 
 	expect((forMe.tasks as { id: string }[]).map((t) => t.id.toLowerCase())).toEqual([cards[0].id.toLowerCase()]);
 	await mcpApi.dispose();
 	await result.getByRole('link', { name: 'Prüfkarte ansehen' }).click();
-	await expect(page.getByTestId('assignee-connection')).toHaveText('Agent: Verbindung „Claude Code (Agent)“');
+	await expect(page).toHaveURL(/[?&]card=task(:|%3A)/i);
+	await expect(page.getByTestId('assignee-connection')).toHaveText('Agent: Verbindung „Claude Code (Agent)“', { timeout: 15000 });
 });
 
 test('the target can disable review cards, and a refused pull stays recoverable', async () => {
@@ -612,4 +613,49 @@ test('capture the Deploy states at phone and desktop sizes in both themes', asyn
 		}
 	}
 	await reader.context().close();
+});
+
+test('evidence: the review card goes to the agent connection (card D784060E), phone and desktop, both themes', async () => {
+	const directory = process.env.E2E_REVIEW_SHOTS;
+	test.skip(!directory, 'evidence run only');
+	test.skip(page.context().browser()?.browserType().name() !== 'chromium', 'one browser for the visual evidence');
+	test.setTimeout(240000);
+	mkdirSync(directory!, { recursive: true });
+	const enabled = await page.request.patch(`/v1/deploy-targets/${targetID}`, { ...json, data: { reviewCardOnFetch: true } });
+	expect(enabled.ok(), await enabled.text()).toBe(true);
+	const route = `/project/${project.id}/deploy`;
+	// A visible frame around what to judge (the picture must show where the change is).
+	const mark = (testid: string) => page.getByTestId(testid).evaluate((el) => {
+		(el as HTMLElement).style.outline = '3px solid #f97316';
+		(el as HTMLElement).style.outlineOffset = '3px';
+	});
+	for (const width of [390, 1280]) {
+		for (const mode of ['light', 'dark'] as const) {
+			await page.setViewportSize({ width, height: width < 600 ? 1100 : 860 });
+			await page.goto(route);
+			await scheme(mode);
+			await mockServer([pullRequestRule(branchPr)]);
+			await page.goto(route);
+			await row('kontakt.php').getByRole('combobox').selectOption('skip');
+			await row('about.php').getByRole('combobox').selectOption('fetch');
+			await view().getByTestId('deploy-transfer').click();
+			const result = view().getByTestId('deploy-branch-result');
+			await expect(result.getByTestId('deploy-branch-connection')).toHaveText('Die Prüfkarte geht an die Verbindung „Claude Code (Agent)“.');
+			await noOverflow(`result ${width} ${mode}`);
+			await mark('deploy-branch-result');
+			await result.scrollIntoViewIfNeeded();
+			await page.screenshot({ path: join(directory!, `holen-pruefkarte-verbindung-${width}-${mode}.png`), animations: 'disabled' });
+			await result.getByRole('link', { name: 'Prüfkarte ansehen' }).click();
+			const connection = page.getByTestId('assignee-connection');
+			await expect(connection).toHaveText('Agent: Verbindung „Claude Code (Agent)“', { timeout: 15000 });
+			await page.waitForTimeout(400);
+			if (width < 600) {
+				// On the phone the side fields sit below the text: show them.
+				await connection.scrollIntoViewIfNeeded();
+			}
+			await mark('side-assignee');
+			await page.screenshot({ path: join(directory!, `pruefkarte-verbindung-${width}-${mode}.png`), animations: 'disabled' });
+			await page.keyboard.press('Escape');
+		}
+	}
 });
