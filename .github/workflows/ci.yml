@@ -87,7 +87,7 @@ jobs:
         run: scripts/test-settings.sh
       - name: deploy branch file list (settings.sh runtime files)
         run: scripts/test-deploy-branch.sh
-      - name: update.sh (readiness URL, change list before the confirmation)
+      - name: update.sh (readiness URL, change list, deployment lock)
         run: scripts/test-update.sh
 
   web:

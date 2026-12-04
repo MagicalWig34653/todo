@@ -54,3 +54,12 @@ Erkenntnisse: Swift/Vapor/Fluent, MariaDB-Anbindung, Passkeys, Recovery, OAuth/M
 ## Konfiguration über die PWA (31.10.2026, ADR 0025)
 
 Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihenfolge: **Umgebungsvariable vor Einstellung der PWA vor Standard**; eine gesetzte Variable sperrt die Einstellung in der PWA. Geheimnisse werden AES-GCM-verschlüsselt in der Datenbank gehalten, Schlüssel nur als Docker-Secret/Env, nie ausgeliefert. DB-Verbindung, RP_ID/RP_ORIGIN, OAUTH_ISSUER, Bootstrap-Token und der Konfigurationsschlüssel bleiben nur per Umgebung. Details und Alternativen: docs/adr/0025-konfiguration-ueber-die-pwa.md.
+
+## Deploy-Sperre mit Angaben und geführter Freigabe (04.12.2026, Karte 2A623F30)
+
+- Entscheidung:
+  - Die Swarm-Config `<stack>_deployment-lock` bleibt die einzige Deploy-Sperre; es gibt keine zweite.
+  - Sie trägt Labels (Werkzeug, Rechner, Benutzer, PID, Tag, Token). `update.sh` nimmt sie vor dem Schreiben des Tags und übergibt sie per Token an `swarm-deploy.sh`.
+  - Verwaiste Sperren werden nur nach Eintippen von „freigeben“ und per ID gelöscht, nie mit `--yes`.
+  - Die Schwelle für fremde oder unbekannte Halter liegt bei 15 min.
+- Grund: Lino bekam nach der Bestätigung „already exists“, und der Tag stand schon in `stack.env`. Die Sperre muss sagen, wer sie hält; sonst ist Freigeben Raten. 15 min liegen weit über Migration (240 s) und Rollout-Wartezeit (600 s).

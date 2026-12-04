@@ -7,6 +7,33 @@
 - Deploy (Lino): Secret `todo_openai_key` anlegen, `OPENAI_TTS_ENABLED=true`. Ohne Schlüssel antwortet der Endpunkt 503 und die Runner sprechen lokal. Alte Runner mit `--cloud-tts` laufen bis zum Update unverändert selbst gegen OpenAI.
 - Offen: Grenze je Person und Recht „Sprache nutzen“ (4504D313); Verbrauchsanzeige in der App (Review 0E324BAB); echter OpenAI-Aufruf nicht geprüft (kein Schlüssel in der Session).
 
+## Nachtrag 04.12.2026 (23): update.sh und Deploy-Sperre (Karte `2A623F30`, f-1ecc2a45; nur Skripte, kein Deploy)
+
+- Anlass: Lino bestätigte nach langem Warten, danach brach `swarm-deploy.sh` mit „config todo_deployment-lock already exists“ ab. Der neue Tag stand da schon in `stack.env`.
+- Ursache:
+  - Die Sperre setzt nur `scripts/swarm-deploy.sh`. Es wird von `update.sh`, `setup.sh` und `settings.sh` („Anwenden“) aufgerufen.
+  - Die Deploy-Funktion der App (`request_deploy`) lädt nur Dateien per rclone (SFTP/FTPS) hoch und berührt den Swarm nicht.
+  - Also hielt ein paralleler oder abgebrochener Lauf die Sperre, oder sie war alt: absichtlich behalten bei unsicherer Migration, oder nach SIGKILL bzw. SSH-Abriss.
+  - Wer genau, ist ohne Blick auf den Server nicht zu sagen. Ab jetzt nennt die Sperre ihren Halter.
+- Neu: `deploy/swarm/lock.sh`, gemeinsam für `update.sh` und `swarm-deploy.sh`:
+  - Die Sperre trägt Labels: Werkzeug, Rechner, Benutzer, PID, Tag und Token.
+  - Meldung auf Deutsch: wer, seit wann (CreatedAt), Zustand, was tun.
+  - Verwaist heißt: Keine Migration läuft, kein Rollout läuft, und der Halter ist weg. Entweder ist sein Prozess auf diesem Rechner beendet, oder die Sperre eines anderen oder unbekannten Rechners ist älter als 15 min (`LOCK_ORPHAN_AFTER`).
+  - Bei einer fehlgeschlagenen letzten Migration gibt es keine Freigabe, nur den Prüfhinweis.
+- `update.sh` (jetzt 6 Schritte):
+  - Zeigt den Live-Tag.
+  - Prüft die Sperre vor der Bestätigung. Eine verwaiste Sperre gibt es nur nach Eintippen von „freigeben“ frei, und zwar per ID, nie mit `--yes`.
+  - Nimmt die Sperre nach der Bestätigung und prüft dann erneut: Env-Datei geändert? Tag inzwischen live? Nach mindestens 60 s Warten (`UPDATE_RECHECK_AFTER`): neuerer Tag?
+  - Schreibt erst danach den Tag und übergibt die Sperre per `TODO_DEPLOY_LOCK_TOKEN` an `swarm-deploy.sh`.
+  - Scheitert `swarm-deploy.sh` (oder ein Abbruch kommt dazwischen), spielt es `stack.env.bak` zurück.
+  - Nennt die Env-Datei schon den Ziel-Tag, der Dienst läuft aber mit einem anderen (wie nach Linos Abbruch), wird trotzdem ausgerollt statt „Already on the newest tag“.
+- `swarm-deploy.sh` übernimmt eine Sperre nur mit passendem Token. Ohne Token legt es selbst eine mit Labels an, wie bisher.
+- `lock.sh` steht in der Dateiliste des Branches `deploy` (`deploy-branch.yml`).
+- Tests:
+  - Zuerst rot: 22 neue Fälle in `scripts/test-update.sh` (Docker-Attrappe mit Zustand, echtes `swarm-deploy.sh` für die Übergabe).
+  - Danach grün: `test-update.sh` 37/37, auch mit macOS-bash 3.2. Außerdem `test-settings.sh`, `test-placement.sh`, `test-deploy-branch.sh`; letzterer ist ohne `lock.sh` in der Liste rot.
+- Nicht geprüft: gegen einen echten Swarm. Lino führt `update.sh` selbst aus.
+
 ## Nachtrag 04.12.2026 (22): Server-Änderungen holen, Nachforderung nach Abnahme R2 (Karte `D784060E`, f-8295eda5; Backend + PWA + Vertrag, kein Deploy)
 
 - Anlass: Abnahme R2 „Needs changes“ (`orchestrator/runtime/abnahmen/f-8295eda5.md`).

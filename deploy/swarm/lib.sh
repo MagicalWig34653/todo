@@ -65,6 +65,14 @@ find_newest_sha_tag() {
   [ -n "$TAG" ] || die "no sha- tag matches ${FOLLOW_TAG} (${FOLLOW_DIGEST}); pass --tag explicitly"
 }
 
+# Tag of the image a service runs now (digest and repository cut off); empty when the service does not exist.
+running_backend_tag() {
+  local image
+  image="$(docker service inspect --format '{{.Spec.TaskTemplate.ContainerSpec.Image}}' "$1" 2>/dev/null)" || return 0
+  image="${image%%@*}"
+  case "$image" in *:*) printf '%s' "${image##*:}" ;; esac
+}
+
 # Waits until the rolling update of a service finished (all replicas running); dies on rollback or timeout.
 wait_for_rollout() {
   local BACKEND="$1" limit="${2:-600}" waited=0 last="" ustate replicas now
