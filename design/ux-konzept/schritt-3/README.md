@@ -35,21 +35,23 @@ Ergebnisse: [`vorher/klickwege.json`](vorher/klickwege.json), [`nachher/klickweg
 | 2b Frage beantworten (über Überblick) | 3 → 3 | 4 → **3** |
 | 3 Review entscheiden (über Überblick) | 3 → 3 | 4 → **3** |
 | 4 Projekt wechseln | 1 (+1 Scrollen) → **1 ohne Scrollen** | 2 (+1 Scrollen) → 2 (+1 Scrollen) |
-| 5 Einstellung: Brain-Vollmacht | 3 (+1 Scrollen) → 3 (+1 Scrollen) | 3 (+1) → 3 (+1) |
+| 5 Einstellung: Brain-Vollmacht | 3 (+1 Scrollen) → **2** | 3 (+1) → **2** |
 | N1 Heute öffnen | 1 → 1 | 1 → 1 |
 | N2 Anstehend öffnen | 1 → **2** (Aufgaben, Segment) | 1 → **2** |
 | N3 Eingang öffnen | 1 → **2** | 2 → 2 |
 | N4 Kalender öffnen | 1 → **2** (Aufgaben, „Kalender“) | 2 → 2 |
-| N5 Teams öffnen | 1 → **3** (Konto, Einstellungen, Teams) | 2 → **3** |
-| N6 Agenten öffnen | 2 → 3 (+1 Scrollen) | 3 → 3 (+1 Scrollen) |
-| N7 Hilfe: Tastaturkürzel | 2 → 3 (+2 Scrollen) | 3 → 3 (+3 Scrollen) |
+| N5 Teams öffnen | 1 → **2** (Konto, Teams; oder 1 über die Team-Zeile im Baum) | 2 → 2 |
+| N6 Agenten öffnen | 2 → 2 | 3 → **2** |
+| N7 Hilfe: Tastaturkürzel | 2 → 2 | 3 → **2** |
 | N8 Aktivität öffnen | 2 → **1** | 3 → **1** |
 | K1–K6, 5b (Karte, Projektgruppen) | unverändert | unverändert |
 
-- Ehrlich: Anstehend, Eingang und Kalender kosten am Computer einen Klick mehr (Bereich, dann Segment), Teams zwei mehr; dafür ist
+- Stand nach der Abnahme-Nachforderung (Konto öffnet direkt die Einstellungen; Messung neu, `nachher/klickwege.json`).
+- Ehrlich: Anstehend, Eingang und Kalender kosten am Computer einen Klick mehr (Bereich, dann Segment), Teams einen mehr; dafür ist
   die Seitenleiste von rund 15 Einträgen auf 4 Bereiche geschrumpft und jede Ansicht hat genau einen Ort.
-- Am Handy ist nichts mehr hinter „Menü“ versteckt: Überblick, Review und Aktivität sind kürzer, Teams einen Tipp länger
-  (selten gebraucht, jetzt in den Einstellungen). Tastaturkürzel öffnet am Computer weiter auch die Taste „?“.
+- Am Handy ist nichts mehr hinter „Menü“ versteckt: Überblick, Review, Aktivität, Agenten und Tastaturkürzel sind kürzer, Teams gleich lang
+  (selten gebraucht, jetzt in den Einstellungen). Teams, Agenten, Tastaturkürzel und Brain-Vollmacht brauchen je 2 Tipps ohne Scrollen.
+  Tastaturkürzel öffnet am Computer weiter auch die Taste „?“.
 
 ## Bilder
 

@@ -21,7 +21,7 @@
   "task": "2b Frage beantworten (über Überblick)",
   "clicks": 3,
   "steps": [
-   "„Für dich“: „Überblick“",
+   "„Für dich“: „Überblick“ (nach 2 Bildschirm(en) Scrollen)",
    "Abschnitt „Offene Fragen“",
    "Option „Ja“"
   ]
@@ -31,7 +31,7 @@
   "task": "3 Review entscheiden (über Überblick)",
   "clicks": 3,
   "steps": [
-   "„Für dich“: „Überblick“",
+   "„Für dich“: „Überblick“ (nach 2 Bildschirm(en) Scrollen)",
    "Abschnitt „Reviews“",
    "„Freigeben“"
   ]
@@ -47,10 +47,9 @@
  {
   "device": "desktop",
   "task": "5 Einstellung: Brain-Vollmacht",
-  "clicks": 3,
+  "clicks": 2,
   "steps": [
-   "Konto-Menü",
-   "„Einstellungen“",
+   "Konto (Name/Avatar)",
    "Eintrag „Brain-Vollmacht“ (nach 1 Bildschirm(en) Scrollen)"
   ]
  },
@@ -92,30 +91,27 @@
  {
   "device": "desktop",
   "task": "N5 Teams öffnen",
-  "clicks": 3,
+  "clicks": 2,
   "steps": [
-   "Konto-Menü",
-   "„Einstellungen“",
+   "Konto (Name/Avatar)",
    "Eintrag „Teams“"
   ]
  },
  {
   "device": "desktop",
   "task": "N6 Agenten (Runner) öffnen",
-  "clicks": 3,
+  "clicks": 2,
   "steps": [
-   "Konto-Menü",
-   "„Einstellungen“",
+   "Konto (Name/Avatar)",
    "Eintrag „Agenten“ (nach 1 Bildschirm(en) Scrollen)"
   ]
  },
  {
   "device": "desktop",
   "task": "N7 Hilfe: Tastaturkürzel",
-  "clicks": 3,
+  "clicks": 2,
   "steps": [
-   "Konto-Menü",
-   "„Einstellungen“",
+   "Konto (Name/Avatar)",
    "Eintrag „Tastaturkürzel“ (nach 2 Bildschirm(en) Scrollen)"
   ]
  },
@@ -124,7 +120,7 @@
   "task": "N8 Aktivität öffnen",
   "clicks": 1,
   "steps": [
-   "„Für dich“: „Aktivität“"
+   "„Für dich“: „Aktivität“ (nach 2 Bildschirm(en) Scrollen)"
   ]
  },
  {
@@ -196,7 +192,7 @@
   "cards": [
    {
     "kind": "question",
-    "y": 283,
+    "y": 231,
     "buttons": [
      "Weitergeben",
      "Ja",
@@ -205,7 +201,7 @@
    },
    {
     "kind": "question",
-    "y": 525,
+    "y": 473,
     "buttons": [
      "Weitergeben",
      "Ja",
@@ -214,7 +210,7 @@
    },
    {
     "kind": "review",
-    "y": 789,
+    "y": 737,
     "buttons": [
      "Weitergeben",
      "Annehmen",
@@ -223,7 +219,7 @@
    },
    {
     "kind": "review",
-    "y": 1023,
+    "y": 971,
     "buttons": [
      "Weitergeben",
      "Annehmen",
@@ -232,7 +228,7 @@
    },
    {
     "kind": "review",
-    "y": 1237,
+    "y": 1185,
     "buttons": [
      "Weitergeben",
      "Annehmen",
@@ -241,7 +237,7 @@
    },
    {
     "kind": "review",
-    "y": 1429,
+    "y": 1377,
     "buttons": [
      "Weitergeben",
      "Annehmen",
@@ -250,7 +246,7 @@
    },
    {
     "kind": "overdue",
-    "y": 1643,
+    "y": 1591,
     "buttons": [
      "Erledigt"
     ]
@@ -279,7 +275,7 @@
   "task": "2b Frage beantworten (über Überblick)",
   "clicks": 3,
   "steps": [
-   "„Für dich“: „Überblick“",
+   "„Für dich“: „Überblick“ (nach 1 Bildschirm(en) Scrollen)",
    "Abschnitt „Offene Fragen“",
    "Option „Ja“"
   ]
@@ -289,7 +285,7 @@
   "task": "3 Review entscheiden (über Überblick)",
   "clicks": 3,
   "steps": [
-   "„Für dich“: „Überblick“",
+   "„Für dich“: „Überblick“ (nach 1 Bildschirm(en) Scrollen)",
    "Abschnitt „Reviews“",
    "„Freigeben“"
   ]
@@ -306,10 +302,9 @@
  {
   "device": "handy",
   "task": "5 Einstellung: Brain-Vollmacht",
-  "clicks": 3,
+  "clicks": 2,
   "steps": [
-   "Konto-Menü",
-   "„Einstellungen“",
+   "Konto (Name/Avatar)",
    "Eintrag „Brain-Vollmacht“ (nach 1 Bildschirm(en) Scrollen)"
   ]
  },
@@ -351,31 +346,28 @@
  {
   "device": "handy",
   "task": "N5 Teams öffnen",
-  "clicks": 3,
+  "clicks": 2,
   "steps": [
-   "Konto-Menü",
-   "„Einstellungen“",
+   "Konto (Name/Avatar)",
    "Eintrag „Teams“"
   ]
  },
  {
   "device": "handy",
   "task": "N6 Agenten (Runner) öffnen",
-  "clicks": 3,
+  "clicks": 2,
   "steps": [
-   "Konto-Menü",
-   "„Einstellungen“",
+   "Konto (Name/Avatar)",
    "Eintrag „Agenten“ (nach 1 Bildschirm(en) Scrollen)"
   ]
  },
  {
   "device": "handy",
   "task": "N7 Hilfe: Tastaturkürzel",
-  "clicks": 3,
+  "clicks": 2,
   "steps": [
-   "Konto-Menü",
-   "„Einstellungen“",
-   "Eintrag „Tastaturkürzel“ (nach 3 Bildschirm(en) Scrollen)"
+   "Konto (Name/Avatar)",
+   "Eintrag „Tastaturkürzel“ (nach 2 Bildschirm(en) Scrollen)"
   ]
  },
  {
@@ -383,7 +375,7 @@
   "task": "N8 Aktivität öffnen",
   "clicks": 1,
   "steps": [
-   "„Für dich“: „Aktivität“"
+   "„Für dich“: „Aktivität“ (nach 1 Bildschirm(en) Scrollen)"
   ]
  },
  {
@@ -455,7 +447,7 @@
   "cards": [
    {
     "kind": "review",
-    "y": 380,
+    "y": 286,
     "buttons": [
      "Weitergeben",
      "Annehmen",
@@ -464,7 +456,7 @@
    },
    {
     "kind": "review",
-    "y": 666,
+    "y": 572,
     "buttons": [
      "Weitergeben",
      "Annehmen",
@@ -473,7 +465,7 @@
    },
    {
     "kind": "review",
-    "y": 900,
+    "y": 806,
     "buttons": [
      "Weitergeben",
      "Annehmen",
@@ -482,7 +474,7 @@
    },
    {
     "kind": "overdue",
-    "y": 1092,
+    "y": 998,
     "buttons": [
      "Erledigt"
     ]
