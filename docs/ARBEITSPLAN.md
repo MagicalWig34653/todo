@@ -47,6 +47,9 @@
 - Stand 12:20: Code fertig, Vitest 1105/1105 grün; Backend-Filterlauf 87/89 (2 Fehler im Testaufbau, behoben, Nachlauf offen); Backend-Gesamtlauf, svelte-check und E2E `deletion-bundles` warten auf einen freien Platz.
 - Nächster Schritt: Prüfungen, Bilder, Push, CI, Validierung, Apple-Branch prüfen, Upload-Tor.
 - Stand 14:12: `DeletionBundleTests` 6/6 und `swift build` grün. E2E 12:55 rot (Upload im neuen Spec ohne Upload-Token, behoben; `action-requests` blieb bei der Passkey-Einrichtung hängen, Ursache offen). Nachlauf und Apple-Tests warten seit über 1 h auf einen `sparsam`-Platz. Nicht gepusht. Apple: uncommittet in `/Users/linolaske/.t3/worktrees/todo/loeschbuendel`.
+- Stand 18:20: Backend und Apple auf `origin/main` rebast. Apple committet (`37d9ef0`, Branch `k1/loeschantraege-buendeln` im Apple-Repo, Worktree `~/.t3/worktrees/todo/loeschbuendel`): TodoCore 640 Tests, 0 Fehler (44 übersprungen), iOS- und Mac-Build grün, beides vor dem Rebase. Nach dem Rebase ist nichts gebaut oder getestet.
+- Blocker: Der Lauf (volle Swift-Suite, Build, E2E) wartete 16:15–18:15 vergeblich auf einen `sparsam`-Platz (rund 50 wartende Prozesse). Nächster Schritt in ruhiger Zeit: volle Suite, `scripts/web-check.sh deletion-bundles action-requests for-you`, Apple-UI-Test mit Bildern (`DeletionBundleUITests`), Push, CI, Validierung, Upload-Tor, TestFlight.
+
 
 ## Checkpoint 04.12.2026 (19): Plätze-Warteschlange gebaut (`15E7AF83` Teil 2, f-875cbf10)
 
