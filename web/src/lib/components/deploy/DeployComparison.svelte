@@ -93,9 +93,12 @@
 	const deletes = $derived(files.filter((file) => action(file) === 'delete'));
 	const fetches = $derived(files.filter((file) => action(file) === 'fetch'));
 	/** Files already fetched into a pull request in this view: no second fetch, no upload preselected (Befund 6). */
-	let inPr = $state<Record<string, number>>({});
+	let inPr = $state<Record<string, { number: number; url: string }>>({});
 	/** Abnahme R2, Befund 2: the server remembers the pull request, so the mark survives a reload. */
-	const prOf = (file: CompareFile) => inPr[key(file)] ?? file.pullRequest?.number;
+	const prRef = (file: CompareFile) => inPr[key(file)] ?? file.pullRequest;
+	const prOf = (file: CompareFile) => prRef(file)?.number;
+	/** Abnahme R3, Nit 5: the retried handover failed again. */
+	let retryFailed = $state(false);
 	/** Abnahme R2, Befund 3: GitHub is not set up for this Todolino; fetching cannot work until a person changes that. */
 	let githubOff = $state('');
 	// A conflict whose server side is already in a pull request is handled there, not open here.
@@ -132,9 +135,11 @@
 		: count === fetches.length ? t('deploy.variant.fetchOnly', { changes: changes(count) })
 		: fetches.length && !prodWrite ? t('deploy.variant.transferMixed', { changes: changes(count - fetches.length), target: target.name, fetches: changes(fetches.length) })
 		: t(prodWrite ? 'deploy.variant.release' : 'deploy.variant.transfer', { changes: changes(count), target: target.name }));
-	const canFetch = (file: CompareFile) => branchPullable(file) && !!source?.onDefaultBranch && !prOf(file) && !githubOff;
+	// Abnahme R3, Befund 3: a mark from the server may belong to a pull request closed without merging, so fetching again stays
+	// offered ("← Erneut holen"); the server refuses it while that pull request is open. Fetched in this view: not again.
+	const canFetch = (file: CompareFile) => branchPullable(file) && !!source?.onDefaultBranch && !inPr[key(file)] && !githubOff;
 	/** Abnahme R2, Befund 5: say that "← Holen" exists while nothing is chosen for fetching. */
-	const fetchHint = $derived(!fetches.length && !pull?.ok && files.some((file) => !file.held && stateOf(file) !== 'same' && canFetch(file)));
+	const fetchHint = $derived(!fetches.length && !pull?.ok && files.some((file) => !file.held && stateOf(file) !== 'same' && !prOf(file) && canFetch(file)));
 	const fetchOnly = $derived(count > 0 && count === fetches.length);
 	/** Befund 7: on another branch Holen is not silently missing. */
 	const fetchDefaultOnly = $derived(!!source && !source.onDefaultBranch && files.some((file) => !file.held && branchPullable(file)));
@@ -231,15 +236,17 @@
 
 	async function fetchFiles(selected: CompareFile[]) {
 		if (selected.length === 0) return;
+		retryFailed = false;
 		pull = await fetchToBranch(api, {
 			target, repository, paths: selected.map(pathLabel), reviewCard: target.reviewCardOnFetch !== false
 		});
 		if (!pull.ok) {
 			const open = pull.pr?.pullRequest?.number;
 			if (pull.code === 'deploy_pull_already_open' && open) {
+				const url = pull.pr?.pullRequest?.url ?? '';
 				for (const file of selected) {
 					actions[key(file)] = 'skip';
-					inPr[key(file)] = open;
+					inPr[key(file)] = { number: open, url };
 				}
 			}
 			if (pull.code && GITHUB_SETUP_CODES.has(pull.code)) {
@@ -250,10 +257,10 @@
 			transferError = deployErrorText(pull.code);
 			return;
 		}
-		const number = pull.pr?.pullRequest?.number;
+		const opened = pull.pr?.pullRequest;
 		for (const file of selected) {
 			actions[key(file)] = 'skip';
-			if (number) inPr[key(file)] = number;
+			if (opened?.number) inPr[key(file)] = { number: opened.number, url: opened.url };
 		}
 	}
 
@@ -261,11 +268,12 @@
 		const agent = pull?.retryConnection;
 		if (!pull?.card || !agent || transferring) return;
 		transferring = true;
+		retryFailed = false;
 		try {
 			await api.setTaskConnection(pull.card.id, agent.grantID);
 			pull = { ...pull, connectionFailed: false, retryConnection: undefined, connection: agent };
 		} catch {
-			/* the message stays, the person can hand the card over in the card window */
+			retryFailed = true;
 		} finally {
 			transferring = false;
 		}
@@ -581,13 +589,14 @@
 		{/if}
 		{#if transferError}
 			<div class="border-destructive/40 bg-destructive/5 rounded-xl border px-4 py-3 text-sm" data-testid="deploy-transfer-error" role="alert">
-				<p class="text-destructive font-medium [overflow-wrap:anywhere]">{transferError}</p>
+				<p class="font-medium text-red-800 [overflow-wrap:anywhere] dark:text-red-300">{transferError}</p>
 			</div>
 		{/if}
 		{#if githubOff}
 			<div class="border-destructive/40 bg-destructive/5 flex flex-col gap-1 rounded-xl border px-4 py-3 text-sm" data-testid="deploy-github-off" role="alert">
-				<p class="text-destructive font-medium [overflow-wrap:anywhere]">{deployErrorText(githubOff)}</p>
+				<p class="font-medium text-red-800 [overflow-wrap:anywhere] dark:text-red-300">{deployErrorText(githubOff)}</p>
 				<p class="[overflow-wrap:anywhere]">{t('deploy.branch.githubOffNext')}</p>
+				{#if conflicts}<p class="[overflow-wrap:anywhere]" data-testid="deploy-github-off-conflicts">{t(writeEnabled ? 'deploy.branch.githubOffConflicts' : 'deploy.branch.githubOffConflictsRead')}</p>{/if}
 			</div>
 		{/if}
 		{#if run}
@@ -640,6 +649,7 @@
 				{#if pull.connectionFailed}
 					<span data-testid="deploy-branch-connection">{t('deploy.branch.cardConnectionFailed', { name: pull.retryConnection?.name ?? '' })}</span>
 					{#if pull.retryConnection}<Button size="sm" variant="outline" disabled={transferring} data-testid="deploy-branch-retry-connection" onclick={() => void retryHandover()}>{t('deploy.branch.retryConnection', { name: pull.retryConnection.name })}</Button>{/if}
+					{#if retryFailed}<span class="basis-full font-medium text-red-800 dark:text-red-300" role="alert" data-testid="deploy-branch-retry-failed">{t('deploy.branch.retryFailed')}</span>{/if}
 				{/if}
 				{#if pull.noCard}<span data-testid="deploy-branch-no-card">{t('deploy.branch.noCard')}</span>{/if}
 			</div>
@@ -717,7 +727,8 @@
 							{#if uses?.length}<p class="text-muted-foreground text-xs [overflow-wrap:anywhere]">{t('deploy.variant.requiredFor', { paths: uses.slice(0, 3).join(', ') })}</p>{/if}
 							{#if file.wasRolledBack}<p class="text-warning text-xs">{t('deploy.variant.skippedAfterRollback')}</p>{/if}
 							{#if partial[key(file)]}<p class="text-muted-foreground text-xs">{t('deploy.variant.partialSelected')}</p>{/if}
-							{#if prOf(file)}<p class="text-ui-accent-ink text-xs font-medium" data-testid="deploy-in-pr">{t('deploy.variant.inPr', { n: prOf(file)! })}</p>{/if}
+							{#if prRef(file)}{@const pr = prRef(file)!}<p class="text-ui-accent-ink text-xs font-medium" data-testid="deploy-in-pr">{#if pr.url}<a class="underline underline-offset-2" href={pr.url} target="_blank" rel="noopener noreferrer">{t('deploy.variant.inPr', { n: pr.number })}</a>{:else}{t('deploy.variant.inPr', { n: pr.number })}{/if}</p>{/if}
+							{#if prOf(file) && action(file) === 'fetch'}<p class="text-muted-foreground text-xs" data-testid="deploy-fetch-again-note">{t('deploy.variant.fetchAgainNote', { n: prOf(file)! })}</p>{/if}
 							{#if file.status !== 'serverOnly'}
 								<p class="text-muted-foreground mt-1 text-xs tabular-nums">
 									<span class="block sm:hidden">{t('deploy.variant.local', { ref: source?.ref ?? '–' })}</span>
@@ -739,7 +750,7 @@
 									<option value="skip">{t(state === 'conflict' && !prOf(file) ? 'deploy.variant.choose' : 'deploy.variant.skip')}</option>
 									{#if writeEnabled && state === 'conflict'}<option value="overwrite">{t('deploy.variant.overwrite')}</option>{/if}
 									{#if writeEnabled && ['new', 'changed', 'older'].includes(state)}<option value="upload">{t('deploy.variant.upload')}</option>{/if}
-									{#if canFetch(file)}<option value="fetch">{t('deploy.variant.fetch')}</option>{/if}
+									{#if canFetch(file)}<option value="fetch">{t(prOf(file) ? 'deploy.variant.fetchAgain' : 'deploy.variant.fetch')}</option>{/if}
 									{#if writeEnabled && file.status === 'serverOnly'}<option value="delete">{t('deploy.variant.delete')}</option>{/if}
 								</Select>
 							{:else}

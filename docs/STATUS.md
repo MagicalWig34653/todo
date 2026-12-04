@@ -34,6 +34,22 @@
   - Danach grün: `test-update.sh` 37/37, auch mit macOS-bash 3.2. Außerdem `test-settings.sh`, `test-placement.sh`, `test-deploy-branch.sh`; letzterer ist ohne `lock.sh` in der Liste rot.
 - Nicht geprüft: gegen einen echten Swarm. Lino führt `update.sh` selbst aus.
 
+## Nachtrag 04.12.2026 (24): Server-Änderungen holen, Nachforderung nach Abnahme R3 (Karte `D784060E`, f-8295eda5; nur PWA, kein Deploy)
+
+- Anlass: Abnahme R3 „Needs changes“ ohne Blocker (`orchestrator/runtime/abnahmen/f-8295eda5.md`).
+- Kontrast (Befund 2 der Abnahme): Die rote Zeile im Fehlerkasten hatte hell 4,36:1 (gemessen). Jetzt `text-red-800`/`dark:text-red-300` wie die übrigen Fehlermeldungen. Der E2E-Kontrasttest misst ≥ 4,5:1 für beide Kästen.
+- Geschlossener PR ohne Merge (Befund 3):
+  - Eine vom Server markierte Zeile („Im Pull Request #N“, jetzt ein Link auf den PR) bietet „← Erneut holen“ an. Darunter steht, wann das nötig ist.
+  - Ist der PR noch offen, lehnt der Server mit `deploy_pull_already_open` ab. Sonst entsteht ein neuer PR.
+  - Was in derselben Ansicht gerade geholt wurde, wird erst nach dem nächsten Vergleich wieder angeboten.
+- Alte Bilder (Befund 1): Löschen bleibt bei Lino (Brain, Nachforderung 3). Das Inventar nennt nur die gültigen Bilder; der Kartenkommentar markiert die übrigen als überholt.
+- Nits:
+  - Hinweis ohne „Spalte“, „← Holen“ bricht nicht um.
+  - Scheitert auch der zweite Übergabeversuch, steht das da, mit dem Weg über „Zuständig“.
+  - GitHub fehlt: Der Kasten sagt, wie der offene Konflikt bis dahin zu lösen ist.
+  - Bilder „Ohne Verbindung“ in allen vier Varianten; Leserollen-Bogen mit größeren Handy-Hälften.
+- Tests: E2E `deploy-tab` mit Chromium, Firefox und WebKit je 22/22 (zuerst rot: `r3-e2e-rot.log`, Hinweis, Kontrast 4,36 und PR-Link). Dazu vitest 1101/1101 und svelte-check ohne Fehler.
+
 ## Nachtrag 04.12.2026 (22): Server-Änderungen holen, Nachforderung nach Abnahme R2 (Karte `D784060E`, f-8295eda5; Backend + PWA + Vertrag, kein Deploy)
 
 - Anlass: Abnahme R2 „Needs changes“ (`orchestrator/runtime/abnahmen/f-8295eda5.md`).
@@ -41,8 +57,8 @@
   - Neue Tabelle `deploy_pulled_files` (Migration `CreateDeployPulledFiles`, additiv). Je Ziel und Server-Pfad: Prüfsumme, Größe und Änderungszeit des geholten Stands sowie Repository, Branch, PR-Nummer und Adresse.
   - Der Vergleich liefert `pullRequest {number, url}` für Dateien, deren Server-Stand seitdem unverändert ist. Die PWA zeigt „Im Pull Request #N“ also auch nach dem Neuladen und bietet kein „← Holen“ an.
   - Ein zweites Holen desselben Stands bei offenem PR antwortet `deploy_pull_already_open` mit dem PR: kein zweiter Branch, kein zweiter PR, keine zweite Prüfkarte.
-  - Ist der PR geschlossen, mit oder ohne Merge, oder hat sich die Datei auf dem Server geändert, geht Holen wieder. Den PR-Status fragt der Server mit dem ohnehin vorhandenen Schreib-Token ab; das Lese-Token bleibt `contents: read`.
-  - Grenze: Wird ein PR ohne Merge geschlossen, zeigt die Liste die Markierung, bis sich die Datei auf dem Server ändert. Der Vergleich fragt GitHub dafür nicht.
+  - Ist der PR geschlossen, mit oder ohne Merge, oder hat sich die Datei auf dem Server geändert, nimmt der Server ein neues Holen an. Den PR-Status fragt er dabei mit dem ohnehin vorhandenen Schreib-Token ab; das Lese-Token bleibt `contents: read`.
+  - Der Vergleich fragt GitHub nicht. Seit R3 bietet die markierte Zeile deshalb „← Erneut holen“ an (siehe Nachtrag 24).
   - Versionen: `deploy.yaml` 1.17.0, Handbuch 1.75.1, MCP-Beschreibung von `open_server_changes_pr`.
 - GitHub-Fehler (Befund 3): Fehlt die GitHub-App, sagt der Text „bei Todolino selbst, nicht auf dem Deploy-Server“ und „Was tun: …“. Holen wird dann ausgeschaltet, ein neuer Versuch wird nicht angeboten. Dasselbe gilt für die anderen Einrichtungscodes.
 - Nits:
