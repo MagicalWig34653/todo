@@ -69,8 +69,8 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
 			{ id: 'brain-vollmacht', label: 'settings.brain-vollmacht', description: 'settings.brain-vollmacht.description', keywords: 'brain vollmacht mandat orchestrator entscheiden review frage plan freigabe widerrufen codex' },
 			{ id: 'github', label: 'settings.github', description: 'settings.github.description', keywords: 'github app repository repo pull request installation organisation deploy verbinden' },
 			{ id: 'webhook', label: 'settings.webhook', description: 'settings.webhook.description', keywords: 'webhook weckruf wecken aufruf url adresse brain orchestrator t3 relay signatur ausschluss ausgeschlossene projekte zustellung protokoll test' },
-			{ id: 'agenten', label: 'settings.agenten', description: 'settings.agenten.description', keywords: 'agenten runner aufträge auftrag freigeben koppeln gerät projekt verbinden claude code mac' },
-			{ id: 'runner', label: 'settings.runner', description: 'settings.runner.description', keywords: 'runner mac agent gerät koppeln claude code' },
+			// One entry for agents and their Mac runners (UX concept §3 "Agenten-Zugriff › Runner"); `/settings/runner` leads here.
+			{ id: 'agenten', label: 'settings.agenten', description: 'settings.agenten.description', keywords: 'agenten runner runner-geräte rechner aufträge auftrag freigeben koppeln gerät projekt verbinden claude code mac' },
 			{ id: 'mcp', label: 'settings.mcp', description: 'settings.mcp.description', keywords: 'mcp claude code verbinden plugin befehl' }
 		]
 	},
@@ -166,7 +166,7 @@ const ID_OF_SLUG: Record<string, string> = Object.fromEntries(Object.entries(SET
 export const slugOfEntry = (id: string) => SETTINGS_SLUGS[id] ?? id;
 
 /** Old `/konto/<bereich>` values and the one-segment admin page of the first permission build. */
-export const LEGACY_AREAS: Record<string, string> = { verwaltung: 'verwaltung-konten', allgemein: 'profil', general: 'profil' };
+export const LEGACY_AREAS: Record<string, string> = { verwaltung: 'verwaltung-konten', allgemein: 'profil', general: 'profil', runner: 'agenten' };
 
 /** Area segment from an old (German) or new (English) URL -> current entry id (unknown values are kept so the hub can show "not found"). */
 export function normalizeArea(area: string | undefined): string | undefined {

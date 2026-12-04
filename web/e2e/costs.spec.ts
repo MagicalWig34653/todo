@@ -117,7 +117,7 @@ test('empty state: no rows yet, the page explains how to set up the collector', 
 
 test('main navigation leads to the page on desktop and phone', async () => {
 	// UX step 3: linked from "Für dich" (desktop and phone) until step 4 merges it there.
-	const more = () => page.getByRole('navigation', { name: 'Mehr in Für dich' }).getByRole('link', { name: 'Kosteneffizienz', exact: true });
+	const more = () => page.getByRole('navigation', { name: 'Weitere Ansichten' }).getByRole('link', { name: 'Kosteneffizienz', exact: true });
 	await page.goto('/for-you');
 	await more().click();
 	await expect(page).toHaveURL(/\/costs$/);

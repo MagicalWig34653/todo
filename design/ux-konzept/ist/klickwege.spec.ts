@@ -48,10 +48,12 @@ test('Klickwege', async ({ browser, playwright }) => {
 		const area = (label: string): [string, () => Locator] => phone
 			? [`Tableiste „${label}“`, () => page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: new RegExp(`^${label}`) })]
 			: [`Seitenleiste „${label}“`, () => page.getByRole('list', { name: 'Bereiche' }).getByRole('button', { name: new RegExp(`^${label}`) })];
-		const chip = (label: string): [string, () => Locator] => [`„Für dich“: „${label}“`, () => page.getByRole('navigation', { name: 'Mehr in Für dich' }).getByRole('link', { name: label, exact: true })];
+		const chip = (label: string): [string, () => Locator] => [`„Für dich“: „${label}“`, () => page.getByRole('navigation', { name: 'Weitere Ansichten' }).getByRole('link', { name: label, exact: true })];
 		const segment = (label: string): [string, () => Locator] => [`Segment „${label}“`, () => page.getByRole('tab', { name: new RegExp(`^${label}`) })];
 		const account: [string, () => Locator] = ['Konto-Menü', () => page.getByTestId('account-menu').first()];
-		const settingsEntry = (label: string, id: string): [string, () => Locator][] => [account, ['„Einstellungen“', () => page.getByTestId('menu-settings')], [`Eintrag „${label}“`, () => page.getByTestId(`settings-link-${id}`)]];
+		// Before step 3 the account opened a menu with „Einstellungen“; since the acceptance of step 3 it opens the settings directly.
+		const toSettings: [string, () => Locator][] = oldNav ? [account, ['„Einstellungen“', () => page.getByTestId('menu-settings')]] : [['Konto (Name/Avatar)', () => page.getByTestId('account-menu').first()]];
+		const settingsEntry = (label: string, id: string): [string, () => Locator][] => [...toSettings, [`Eintrag „${label}“`, () => page.getByTestId(`settings-link-${id}`)]];
 		const more: [string, () => Locator] = ['Seitenleiste „Mehr“', () => page.locator('#main-nav').getByRole('button', { name: 'Mehr', exact: true })];
 		// Since card A42C423B the main button (and "+" on the phone) opens the large card draft; "Anlegen" stores the card.
 		const open: [string, () => Locator] = phone ? ['Plus-Knopf', () => page.getByTestId('fab')] : ['„Aufgabe erstellen“', () => page.getByTestId('create-task-open')];
@@ -78,7 +80,7 @@ test('Klickwege', async ({ browser, playwright }) => {
 		await setMode();
 		const tree = () => (phone && !oldNav ? page.getByTestId('projects-view') : page.locator('#main-nav'));
 		await walk('4 Projekt wechseln', '/for-you', [...(phone && !oldNav ? [area('Projekte')] : menu), ['Projekt „Wetterstation“ bzw. „Rezeptbuch“', () => tree().getByRole('button', { name: /^Rezeptbuch/ }).first()]]);
-		await walk('5 Einstellung: Brain-Vollmacht', '/for-you', [['Konto-Menü', () => page.getByTestId('account-menu').first()], ['„Einstellungen“', () => page.getByTestId('menu-settings')], ['Eintrag „Brain-Vollmacht“', () => page.getByRole('main').getByRole('link', { name: /^Brain-Vollmacht/ }).or(page.getByRole('main').getByRole('button', { name: /^Brain-Vollmacht/ })).first()]]);
+		await walk('5 Einstellung: Brain-Vollmacht', '/for-you', [...toSettings, ['Eintrag „Brain-Vollmacht“', () => page.getByRole('main').getByRole('link', { name: /^Brain-Vollmacht/ }).or(page.getByRole('main').getByRole('button', { name: /^Brain-Vollmacht/ })).first()]]);
 		// Ways around the navigation itself (UX step 3).
 		await walk('N1 Heute öffnen', '/for-you', oldNav ? (phone ? [['Tableiste „Heute“', () => page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: 'Heute' })]] : [nav('Heute')]) : [area('Aufgaben')]);
 		await walk('N2 Anstehend öffnen', '/for-you', oldNav ? (phone ? [['Tableiste „Anstehend“', () => page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: 'Anstehend' })]] : [nav('Anstehend')]) : [area('Aufgaben'), segment('Anstehend')]);

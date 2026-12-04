@@ -297,13 +297,14 @@
 
 <section class="flex flex-col gap-4" data-testid="for-you">
 	<PageHeader title={t('forYou.title')} description={t('forYou.hint')} testid="view-heading" />
-	{#if onview}<ForYouMore {onview} />{/if}
 	{#if onnow}<NowEntry onopen={onnow} />{/if}
 
 	{#if unsupported}
 		<EmptyState title={t('forYou.unsupported')} icon={Sparkles} />
+		{#if onview}<ForYouMore {onview} />{/if}
 	{:else if loaded && needs.length === 0 && mineCount === 0 && posts.length === 0 && confirmationCards.length === 0 && accessRequests.length === 0}
 		<EmptyState title={t('forYou.empty')} icon={Sparkles}><p>{t('forYou.emptyHint')}</p></EmptyState>
+		{#if onview}<ForYouMore {onview} />{/if}
 	{:else if loaded}
 		{#if needs.length > 0 || mineCount > 0 || confirmationCards.length > 0 || accessRequests.length > 0}
 			<div class="flex flex-col gap-2" data-testid="needs-you">
@@ -367,6 +368,8 @@
 				{/each}
 			</div>
 		{/if}
+		<!-- Further views below "Braucht dich", above the feed (B5). -->
+		{#if onview}<ForYouMore {onview} />{/if}
 
 		{#if posts.length > 0}
 			<div class="flex flex-col gap-2" data-testid="posts">

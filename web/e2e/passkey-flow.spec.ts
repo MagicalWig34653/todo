@@ -12,7 +12,7 @@ let page: Page;
 async function closeDialogs() {
 	while (await page.locator('[aria-modal="true"]').first().isVisible()) await page.keyboard.press('Escape');
 }
-/** Main navigation since UX step 3: areas, task segments, "Mehr in Für dich" and the settings for teams and agents. */
+/** Main navigation since UX step 3: areas, task segments, "Weitere Ansichten" and the settings for teams and agents. */
 async function nav(name: string) {
 	await closeDialogs();
 	const area = async (label: string) => {
@@ -26,10 +26,9 @@ async function nav(name: string) {
 	} else if (name === 'Suche') await area('Suche');
 	else if (name === 'Überblick' || name === 'Aktivität') {
 		await area('Für dich');
-		await page.getByRole('navigation', { name: 'Mehr in Für dich' }).getByRole('link', { name, exact: true }).click();
+		await page.getByRole('navigation', { name: 'Weitere Ansichten' }).getByRole('link', { name, exact: true }).click();
 	} else if (name === 'Teams' || name === 'Agenten') {
 		await page.getByTestId('account-menu').click();
-		await page.getByTestId('menu-settings').click();
 		await page.getByTestId(name === 'Teams' ? 'settings-link-teams' : 'settings-link-agenten').click();
 	} else throw new Error(`nav: unknown target ${name}`);
 }
@@ -509,11 +508,12 @@ test('invited person: directory search, team invitation name, author and actor n
 		const row = page.getByTestId('team-member').filter({ hasText: 'Berta Beispiel' });
 		await expect(row).toContainText('Einladung offen');
 
-		// The invitee sees the team name, not just an ID. Since UX step 3 the account menu leads to the invitations
-		// (Einstellungen › Teams); wait for the live refresh to bring the invitation (dot on the bell or on the avatar) first.
+		// The invitee sees the team name, not just an ID. Since UX step 3 the invitations are in Einstellungen › Teams (marked
+		// there and on the avatar); wait for the live refresh to bring the invitation (dot on the bell or on the avatar) first.
 		await expect(guest.getByTestId('notifications-dot').or(guest.getByTestId('account-invitations-dot'))).toBeVisible();
 		await guest.getByTestId('account-menu').click();
-		await guest.getByTestId('menu-invitations').click();
+		await expect(guest.getByTestId('settings-teams-invitations')).toBeVisible();
+		await guest.getByTestId('settings-link-teams').click();
 		await expect(guest.getByTestId('team-invitation')).toContainText('Einladung zum Team Familie');
 
 		// Now a relation exists: she is found by name and can be shared a project with.
@@ -728,7 +728,7 @@ test('sidebar order: drag and drop, move under a parent, menu alternatives, cycl
 	await expect(page.getByTestId('notice')).toContainText('nicht in sich selbst');
 	// Stop the aborting first: while /v1/projects and the live poll fail, every refresh rebuilds the banner and the click never finds a stable button.
 	await page.unroute(frozen);
-	await page.getByTestId('notice').getByRole('button', { name: 'Abbrechen' }).click({ timeout: 5000 }).catch(() => undefined);
+	await page.getByTestId('notice').getByRole('button', { name: 'Schließen' }).click({ timeout: 5000 }).catch(() => undefined);
 });
 
 test('project comments panel', async () => {
@@ -1308,12 +1308,12 @@ test('mobile 390px: tab bar, area "Projekte", board and no horizontal page scrol
 		await expect(page.getByRole('tab', { name: new RegExp(`^${segment}`) })).toHaveAttribute('aria-selected', 'true');
 		await noOverflow(segment);
 	}
-	// Teams, Agenten (settings) and Aktivität ("Mehr in Für dich") are reachable without a drawer.
+	// Teams, Agenten (settings) and Aktivität ("Weitere Ansichten") are reachable without a drawer.
 	for (const [view, open] of [
-		['Teams', async () => { await page.getByTestId('account-menu').click(); await page.getByTestId('menu-settings').click(); await page.getByTestId('settings-link-teams').click(); }],
-		['Agenten', async () => { await page.getByTestId('account-menu').click(); await page.getByTestId('menu-settings').click(); await page.getByTestId('settings-link-agenten').click(); }],
-		['Aktivität', async () => { await bottom.getByRole('button', { name: /^Für dich/ }).click(); await page.getByRole('navigation', { name: 'Mehr in Für dich' }).getByRole('link', { name: 'Aktivität' }).click(); }],
-		['Einstellungen', async () => { await page.getByTestId('account-menu').click(); await page.getByTestId('menu-settings').click(); }]
+		['Teams', async () => { await page.getByTestId('account-menu').click(); await page.getByTestId('settings-link-teams').click(); }],
+		['Agenten', async () => { await page.getByTestId('account-menu').click(); await page.getByTestId('settings-link-agenten').click(); }],
+		['Aktivität', async () => { await bottom.getByRole('button', { name: /^Für dich/ }).click(); await page.getByRole('navigation', { name: 'Weitere Ansichten' }).getByRole('link', { name: 'Aktivität' }).click(); }],
+		['Einstellungen', async () => { await page.getByTestId('account-menu').click(); }]
 	] as const) {
 		await open();
 		await expect(page.getByTestId('view-heading')).toHaveText(view);

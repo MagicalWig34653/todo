@@ -3,6 +3,9 @@
 	import { t } from '#lib/i18n/index.js';
 	import { readRecent } from '#lib/recentProjects.js';
 	import { workspace } from '#lib/workspace.svelte.js';
+	import { ui } from '#lib/ui.svelte.js';
+	import EmptyState from './app/EmptyState.svelte';
+	import FolderTree from '@lucide/svelte/icons/folder-tree';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import PageHeader from './app/PageHeader.svelte';
 	import ProjectSections from './ProjectSections.svelte';
@@ -11,9 +14,10 @@
 
 	/**
 	 * Area "Projekte" (UX concept §3, step 3): recently opened projects, favourites and the tree. On the phone this is the
-	 * way to the projects (no drawer any more); on the desktop the same tree also stays in the sidebar.
+	 * way to the projects (no drawer any more). On the desktop the tree is the sidebar's, so this page shows "Zuletzt" and
+	 * points there instead of repeating it (B4); without projects it shows one hint with one button.
 	 */
-	let { onproject, onshare, onteams }: { onproject: (id: string) => void; onshare: (p: Project) => void; onteams: () => void } = $props();
+	let { onproject, onshare, onteams }: { onproject: (id: string) => void; onshare: (p: Project) => void; onteams: (teamID: string) => void } = $props();
 
 	const recent = $derived(
 		readRecent()
@@ -25,11 +29,13 @@
 </script>
 
 <section class="flex flex-col gap-4" data-testid="projects-view">
-	<PageHeader title={t('projects.title')} testid="view-heading">
-		{#snippet actions()}
+	<PageHeader title={t('projects.title')} testid="view-heading" />
+
+	{#if ui.wide && workspace.projects.length === 0}
+		<EmptyState title={t('projects.empty')} icon={FolderTree}>
 			<Button variant="outline" size="sm" onclick={() => sections?.openAdd()} data-testid="projects-add"><Plus aria-hidden="true" />{t('projects.addProject')}</Button>
-		{/snippet}
-	</PageHeader>
+		</EmptyState>
+	{/if}
 
 	{#if recent.length > 0}
 		<section aria-label={t('projects.recent')} data-testid="projects-recent">
@@ -48,7 +54,10 @@
 		</section>
 	{/if}
 
+	{#if ui.wide && workspace.projects.length > 0}
+		<p class="text-muted-foreground px-2.5 text-sm" data-testid="projects-sidebar-hint">{t('projects.inSidebar')}</p>
+	{/if}
 	<div class="flex flex-col gap-3">
-		<ProjectSections bind:this={sections} selectedID={null} {onproject} {onshare} {onteams} />
+		<ProjectSections bind:this={sections} selectedID={null} {onproject} {onshare} {onteams} dialogOnly={ui.wide} />
 	</div>
 </section>

@@ -23,10 +23,9 @@ async function api(page: Page, method: 'post' | 'put' | 'get', url: string, data
 	return res.status() === 204 ? null : res.json();
 }
 const sidebar = (p: Page) => p.getByRole('navigation', { name: 'Seitenleiste' });
-/** Teams live in the settings since UX step 3: account menu -> Einstellungen -> Teams. */
+/** Teams live in the settings since UX step 3: account (opens the settings) -> Teams. */
 async function openTeams(p: Page) {
 	await p.getByTestId('account-menu').locator('visible=true').first().click();
-	await p.getByTestId('menu-settings').click();
 	await p.getByTestId('settings-link-teams').click();
 	await expect(p).toHaveURL(/\/settings\/teams$/);
 }
@@ -199,11 +198,11 @@ test('team invitation: badge, accept, decline, leave', async () => {
 	await expect(a.getByTestId('team-member').filter({ hasText: 'Ben Gast' })).toContainText('Einladung offen');
 
 	await b.reload();
-	// The bell of the sidebar shows the invitation; the account menu leads to it.
+	// The bell of the sidebar shows the invitation; in the settings "Teams" carries the count and leads to it.
 	await expect(sidebar(b).getByTestId('notifications-dot')).toBeVisible();
 	await b.getByTestId('account-menu').locator('visible=true').first().click();
-	await expect(b.getByTestId('menu-invitations')).toHaveText('Team-Einladungen (1)');
-	await b.getByTestId('menu-invitations').click();
+	await expect(b.getByTestId('settings-teams-invitations')).toHaveAttribute('title', 'Team-Einladungen (1)');
+	await b.getByTestId('settings-link-teams').click();
 	await expect(b).toHaveURL(/\/settings\/teams$/);
 	await expect(b.getByTestId('team-invitation')).toContainText('Einladung zum Team Bauteam');
 	await b.getByTestId('team-invitation').getByRole('button', { name: 'Einladung annehmen' }).click();

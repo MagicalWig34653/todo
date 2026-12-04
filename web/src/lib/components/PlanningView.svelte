@@ -10,6 +10,7 @@
 	import TaskLine from './TaskLine.svelte';
 	import Explainer from './app/Explainer.svelte';
 	import EmptyState from './app/EmptyState.svelte';
+	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
 
@@ -76,7 +77,9 @@
 			<div class="bg-muted h-14 rounded-xl motion-safe:animate-pulse"></div>
 			<div class="bg-muted h-14 rounded-xl motion-safe:animate-pulse"></div>
 		</div>
-	{:else if items.length === 0}<EmptyState title={t(`planning.${mode}.empty` as MessageKey)} icon={CircleCheck} />{/if}
+	{:else if items.length === 0}<EmptyState title={t(`planning.${mode}.empty` as MessageKey)} icon={CircleCheck}>
+			<Button variant="outline" size="sm" onclick={() => cardDetail.openDraft()} data-testid="planning-empty-add">{t('draft.open')}</Button>
+		</EmptyState>{/if}
 	<ul class="flex flex-col gap-2">
 		{#each items as pt (pt.task.id)}
 			<TaskLine task={pt.task} {pt} testid="planning-item" showProject siblings={() => items.map((x) => ({ type: 'task' as const, id: x.task.id }))} onchanged={refresh} />

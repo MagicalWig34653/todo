@@ -15,7 +15,8 @@ extension PlanningService {
                 if try await blocked(task.requireID()) { continue }
             } else {
                 guard let due = p?.dueAt else { continue }
-                if mode == "today" ? !(due >= start && due < end) : due < end { continue }
+                // Today includes what is overdue (UX concept §4: "Überfälliges steht in Heute oben"; sorted by due date, so it comes first).
+                if mode == "today" ? due >= end : due < end { continue }
             }
             result.append(try PlanningTaskDTO(task, p))
         }

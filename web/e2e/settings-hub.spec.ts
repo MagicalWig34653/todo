@@ -59,12 +59,10 @@ test.afterAll(async () => {
 	await member?.context().close();
 });
 
-test('hub: reachable from the user menu, groups and one description per entry', async () => {
+test('hub: the account opens it in one click, groups and one description per entry', async () => {
 	await admin.getByTestId('account-menu').click();
-	await panelInViewport(admin, 'Kontomenü');
-	await shot(admin, 'benutzermenue');
-	await admin.getByTestId('menu-settings').click();
 	await expect(admin).toHaveURL(/\/settings$/);
+	await shot(admin, 'benutzermenue');
 	await expect(admin.getByTestId('view-heading')).toHaveText('Einstellungen');
 	const nav = admin.getByRole('navigation', { name: 'Einstellungsbereiche' });
 	for (const group of ['Profil', 'Sicherheit', 'Darstellung', 'Benachrichtigungen & E-Mail', 'Berechtigungen & Zugriff', 'Verbundene Apps & Agenten', 'Daten & Datenschutz', 'Verwaltung']) {
@@ -112,26 +110,25 @@ test('old /konto paths redirect to the hub', async () => {
 	await expect(admin.getByTestId('settings-notfound')).toBeVisible();
 });
 
-test('theme switch in the user menu', async () => {
+test('theme switch in Einstellungen › Darstellung (the account popover is gone, UX concept §4)', async () => {
 	await admin.getByTestId('account-menu').click();
-	await admin.getByTestId('theme-dark').click();
+	await admin.getByTestId('settings-link-darstellung').click();
+	await admin.getByTestId('mode-dark').click();
 	await expect(admin.locator('html')).toHaveClass(/dark/);
-	await expect(admin.getByTestId('theme-dark')).toHaveAttribute('aria-pressed', 'true');
+	await expect(admin.getByTestId('mode-dark')).toHaveAttribute('aria-checked', 'true');
 	await shot(admin, 'benutzermenue-dunkel');
-	await admin.keyboard.press('Escape');
 	await admin.goto('/help/claude-code');
 	await expect(admin.getByTestId('claude-origin')).toBeVisible();
 	await shot(admin, 'claude-code-verbinden-dunkel');
-	await admin.getByTestId('account-menu').click();
-	await admin.getByTestId('theme-light').click();
+	await admin.goto('/settings/appearance');
+	await admin.getByTestId('mode-light').click();
 	await expect(admin.locator('html')).not.toHaveClass(/dark/);
-	await admin.keyboard.press('Escape');
 });
 
-test('help is a group of the settings (UX step 3), reached from the account menu', async () => {
+test('help is a group of the settings (UX step 3), reached from the account', async () => {
 	await admin.goto('/tasks');
 	await admin.getByTestId('account-menu').locator('visible=true').first().click();
-	await admin.getByTestId('menu-help').click();
+	await admin.getByTestId('settings-link-erste-schritte').click();
 	await expect(admin).toHaveURL(/\/settings\/getting-started$/);
 	await expect(admin.getByTestId('help-start')).toBeVisible();
 	const group = admin.getByTestId('settings-group-help');
@@ -226,9 +223,7 @@ test('administration: invitation, system status, honest gaps', async () => {
 
 test('non-admins see no administration, neither in menu, hub nor by URL', async () => {
 	await member.getByTestId('account-menu').click();
-	await expect(member.getByTestId('menu-settings')).toBeVisible();
-	await expect(member.getByTestId('menu-admin')).toHaveCount(0);
-	await member.keyboard.press('Escape');
+	await expect(member).toHaveURL(/\/settings$/);
 	await member.goto('/settings');
 	await expect(member.getByRole('navigation', { name: 'Einstellungsbereiche' }).getByRole('heading', { name: 'Verwaltung' })).toHaveCount(0);
 	// Members get the same cards as the navigation lists for them, and none of the administration entries.
@@ -262,12 +257,10 @@ test('mobile 390px: list then detail, menus inside the viewport, no horizontal s
 	await expect(member.getByTestId('claude-cmd-mcp')).toBeVisible();
 	await noOverflow(member, 'claude code');
 	await shot(member, 'claude-code-mobil');
+	// Phone: the header keeps "+" and the avatar (UX step 1); the avatar opens the settings, help is a group there (step 3).
 	await member.getByTestId('account-menu').click();
-	await panelInViewport(member, 'Kontomenü');
-	await member.keyboard.press('Escape');
-	// Phone: the header keeps "+" and the avatar (UX step 1); help is in the account menu and is a group of the settings (step 3).
-	await member.getByTestId('account-menu').click();
-	await member.getByTestId('menu-help').click();
+	await expect(member).toHaveURL(/\/settings$/);
+	await member.getByTestId('settings-link-erste-schritte').click();
 	await expect(member).toHaveURL(/\/settings\/getting-started$/);
 	await expect(member.getByTestId('help-start')).toBeVisible();
 	await member.goto('/settings');

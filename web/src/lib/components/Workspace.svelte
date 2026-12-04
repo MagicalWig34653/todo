@@ -166,6 +166,11 @@
 		routeArea = area;
 		syncUrl(true);
 	}
+	/** A team row in the project tree opens that team in "Einstellungen › Teams" (not the bare list, B6). */
+	function openTeam(teamID: string) {
+		workspace.focusTeamID = teamID;
+		openAccountArea('teams');
+	}
 	function accountArea(area: string | undefined) {
 		routeArea = area;
 		syncUrl(true);
@@ -221,7 +226,7 @@
 {/snippet}
 
 <div class="min-h-dvh">
-	{#if ui.wide}<Sidebar {view} {selectedID} onview={go} onproject={openProject} onshare={share} onsettings={openAccountArea} />{/if}
+	{#if ui.wide}<Sidebar {view} {selectedID} onview={go} onproject={openProject} onshare={share} onsettings={openAccountArea} onteam={openTeam} />{/if}
 
 	<div>
 	<div class={['flex min-h-dvh min-w-0 flex-col', !ui.sidebarCollapsed && 'menu:pl-72']}>
@@ -252,7 +257,7 @@
 					<Plus class="size-5" aria-hidden="true" />
 				</button>
 				<!-- Phone: help stays in the account menu, the header keeps "+" and the avatar (UX concept §3). -->
-				{#if !ui.wide}<UserMenu onsettings={openAccountArea} onhelp={() => openAccountArea('erste-schritte')} />{/if}
+				{#if !ui.wide}<UserMenu onsettings={openAccountArea} active={view === 'account'} />{/if}
 			</div>
 		</header>
 
@@ -266,7 +271,7 @@
 					{#if notice.conflict}<strong>{t('conflict.title')}.</strong>{/if}
 					{notice.text}
 				</span>
-				<Button variant="ghost" size="xs" onclick={() => notice.clear()}>{t('common.cancel')}</Button>
+				<Button variant="ghost" size="xs" onclick={() => notice.clear()}>{t('common.close')}</Button>
 			</div>
 		{/if}
 
@@ -310,7 +315,7 @@
 					{:else if view === 'today' || view === 'upcoming' || view === 'upNext' || view === 'inbox' || view === 'calendar'}
 						<TasksView mode={view} onmode={go} />
 					{:else if view === 'projects'}
-						{#await import('./ProjectsView.svelte')}{@render viewSkeleton()}{:then m}<m.default onproject={openProject} onshare={share} onteams={() => openAccountArea('teams')} />{/await}
+						{#await import('./ProjectsView.svelte')}{@render viewSkeleton()}{:then m}<m.default onproject={openProject} onshare={share} onteams={openTeam} />{/await}
 					{:else if view === 'overview'}
 						<CommandCenter />
 					{:else if view === 'now'}

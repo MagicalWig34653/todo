@@ -130,7 +130,7 @@ test('the entry on "Für dich" opens the view with the keyboard', async () => {
 	await publish(report());
 	await page.goto('/for-you');
 	// UX step 3: linked from "Für dich" until step 4; the area "Für dich" stays marked on the page.
-	const entry = page.getByRole('navigation', { name: 'Mehr in Für dich' }).getByRole('link', { name: 'Plätze', exact: true });
+	const entry = page.getByRole('navigation', { name: 'Weitere Ansichten' }).getByRole('link', { name: 'Plätze', exact: true });
 	await entry.focus();
 	await expect(entry).toBeFocused();
 	await page.keyboard.press('Enter');

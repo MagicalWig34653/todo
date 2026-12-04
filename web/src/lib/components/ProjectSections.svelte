@@ -27,10 +27,14 @@
 		selectedID: string | null;
 		onproject: (id: string) => void;
 		onshare: (p: Project) => void;
-		/** A team heading leads to "Einstellungen › Teams". */
-		onteams: () => void;
+		/** A team row opens that team in "Einstellungen › Teams". */
+		onteams: (teamID: string) => void;
+		/** Show "Noch keine Projekte" (off in the sidebar while the area "Projekte" says it already). */
+		emptyHint?: boolean;
+		/** Only the dialog "Projekt anlegen" (the desktop page "Projekte", whose tree is the sidebar's). */
+		dialogOnly?: boolean;
 	}
-	let { selectedID, onproject, onshare, onteams }: Props = $props();
+	let { selectedID, onproject, onshare, onteams, emptyHint = true, dialogOnly = false }: Props = $props();
 
 	let favOpen = $state(true);
 	let projectsOpen = $state(true);
@@ -148,6 +152,7 @@
 	</button>
 {/snippet}
 
+{#if !dialogOnly}
 {#if favorites.length > 0}
 	<section aria-label={t('favorites.title')} data-testid="favorites">
 		<div class={sectionHead}>
@@ -175,7 +180,7 @@
 		</span>
 	</div>
 	{#if projectsOpen}
-		{#if tree.length === 0}
+		{#if tree.length === 0 && emptyHint}
 			<p class="text-muted-foreground px-2.5 text-sm">{t('projects.empty')}</p>
 		{/if}
 		<ul>
@@ -212,7 +217,7 @@
 			<ul>
 				{#each workspace.teams as team (team.id)}
 					<li>
-						<button class={row} onclick={onteams}>
+						<button class={row} onclick={() => onteams(team.id)}>
 							<Users class="text-ui-accent-ink size-[18px] shrink-0" aria-hidden="true" /><span class="truncate">{team.name}</span>
 						</button>
 					</li>
@@ -220,6 +225,8 @@
 			</ul>
 		{/if}
 	</section>
+{/if}
+
 {/if}
 
 <Dialog bind:open={addOpen} title={t('projects.addProject')} testid="add-project-dialog">

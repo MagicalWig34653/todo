@@ -31,8 +31,10 @@
 		onproject: (id: string) => void;
 		onshare: (p: Project) => void;
 		onsettings: (area?: string) => void;
+		/** A team row opens that team in the settings. */
+		onteam: (teamID: string) => void;
 	}
-	let { view, selectedID, onview, onproject, onshare, onsettings }: Props = $props();
+	let { view, selectedID, onview, onproject, onshare, onsettings, onteam }: Props = $props();
 
 	let bellOpen = $state(false);
 	const current = $derived(areaOf(view));
@@ -123,11 +125,11 @@
 			{/each}
 		</ul>
 
-		<ProjectSections selectedID={view === 'project' ? selectedID : null} {onproject} {onshare} onteams={() => onsettings('teams')} />
+		<ProjectSections selectedID={view === 'project' ? selectedID : null} {onproject} {onshare} onteams={onteam} emptyHint={view !== 'projects'} />
 	</div>
 
 	<!-- Account at the bottom (UX concept §3): name -> settings, appearance, sign out. -->
 	<div class="border-t px-3 py-2" data-testid="sidebar-account">
-		<UserMenu {onsettings} onhelp={() => onsettings('erste-schritte')} wide />
+		<UserMenu {onsettings} active={view === 'account'} wide />
 	</div>
 </nav>

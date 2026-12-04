@@ -23,6 +23,13 @@
 	let teams = $state<Team[]>([]);
 	let invitations = $state<TeamMembership[]>([]);
 	let selectedID = $state<string | null>(null);
+	// A team row in the project tree asked for this team (B6): select it, also when this page is open already.
+	$effect(() => {
+		const id = workspace.focusTeamID;
+		if (!id) return;
+		selectedID = id;
+		workspace.focusTeamID = null;
+	});
 	let members = $state<TeamMembership[]>([]);
 	let newName = $state('');
 	let inviteID = $state('');
