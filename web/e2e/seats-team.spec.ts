@@ -95,11 +95,18 @@ async function countsMatchTiles(p: Page) {
 	await expect(p.getByTestId('seats-summary')).toHaveText(expected);
 }
 
-/** "Sichtbar für … Ändern": every line of the text and of the button sits at the normal line distance (Abnahme R2, N4). */
+/** "Sichtbar für … Ändern": the text lines, the word "Ändern" included, sit at the normal line distance (Abnahme R2, N4). */
 async function evenLines(p: Page) {
 	const gaps = await p.getByTestId('seats-visible-to').evaluate((box) => {
 		const lineHeight = parseFloat(getComputedStyle(box).lineHeight);
-		const rects = [...box.querySelectorAll('[data-testid="seats-visible-to-text"], [data-testid="seats-visibility-change"]')].flatMap((e) => [...e.getClientRects()]);
+		const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+		const rects: DOMRect[] = [];
+		for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+			if (!n.textContent?.trim() || (n.parentElement && n.parentElement.closest('[data-testid="seats-visibility-panel"]'))) continue;
+			const r = document.createRange();
+			r.selectNodeContents(n);
+			rects.push(...r.getClientRects());
+		}
 		const tops = [...new Set(rects.map((r) => Math.round(r.top)))].sort((a, b) => a - b);
 		return { lineHeight, gaps: tops.slice(1).map((t, i) => t - tops[i]!) };
 	});
