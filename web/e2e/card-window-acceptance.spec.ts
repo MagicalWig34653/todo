@@ -73,6 +73,7 @@ test.beforeAll(async ({ browser }) => {
 	const ms = await post<{ id: string }>(page, '/v1/planning/milestones', { projectID: readOnlyID, title: 'Version 1.0', dueAt: '2099-01-15T10:00:00Z' });
 	const as = await page.request.put(`/v1/planning/milestones/${ms.id}/tasks/${readCard}`, { ...json, data: {} });
 	expect(as.status(), await as.text()).toBeLessThan(300);
+	await post(page, `/v1/tasks/${readCard}/acceptance-criteria`, { text: 'Impressum nennt die Anschrift' });
 	// A second person with read access only.
 	const { token } = await post<{ token: string }>(page, '/v1/invitations', {});
 	guest = await signedInPage(browser, 'Gast Leser', token);
@@ -270,4 +271,15 @@ test('R3-M2: with read access in a project-management project dependencies and m
 	await expect(d.getByRole('button', { name: /aus dem Meilenstein lösen/ })).toHaveCount(0);
 	await expect(d.getByTestId('side-dependencies-add')).toHaveCount(0);
 	await expect(d.getByTestId('side-milestone-add')).toHaveCount(0);
+});
+
+test('R3-M4: with read access the acceptance criteria can be read but not added, ticked or deleted', async () => {
+	await guest.setViewportSize({ width: 1280, height: 800 });
+	await guest.goto(`/project/${readOnlyID}/list?card=task:${ids.readCard}`);
+	const d = dialog(guest);
+	await expect(d.getByTestId('criterion')).toContainText('Impressum nennt die Anschrift');
+	await expect(d.getByPlaceholder('Neues Kriterium')).toHaveCount(0);
+	await expect(d.getByRole('button', { name: 'Kriterium hinzufügen' })).toHaveCount(0);
+	await expect(d.getByRole('button', { name: /Kriterium .* löschen/ })).toHaveCount(0);
+	await expect(d.getByTestId('criterion').getByRole('checkbox')).toBeDisabled();
 });
