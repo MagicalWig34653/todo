@@ -16,7 +16,7 @@ extension MCPController {
                           "assigneeID": Schema.nullable("string", "User id from list_assignees, or null to remove the assignment.")],
              required: ["assigneeID"]),
         Tool(name: "list_for_me", scope: "tasks:read",
-             description: "Everything open that concerns the person of this connection: unfinished cards assigned to them, open questions and pending reviews they are responsible for (named, or through the card). Pass projectID (current project) like get_command_center: the answer names currentProject. Items without a responsible person are not listed here (see list_open_questions, list_pending_reviews).",
+             description: "Everything open that concerns the person of this connection: unfinished cards assigned to them or handed to this connection (assigneeConnectionID, for example the review card for server changes), open questions and pending reviews they are responsible for (named, or through the card). Pass projectID (current project) like get_command_center: the answer names currentProject. Items without a responsible person are not listed here (see list_open_questions, list_pending_reviews).",
              properties: ["projectID": currentProjectID, "scope": accountScope,
                           "limit": Schema.integer("Maximum entries per list (default 100).", min: 1, max: 200)]),
     ]
@@ -40,7 +40,7 @@ extension MCPController {
             let context = try await MCPProjectContext.resolve(projectID: optionalUUID(a, "projectID"), scope: optionalString(a, "scope"),
                 user: user, db: db, allowed: Set(grant.effectiveProjects))
             let result = try await service.forMe(projectID: context.filterProjectID,
-                limit: intArgument(a["limit"], reason: "invalid_limit") ?? WorkflowService.forMeDefaultLimit)
+                limit: intArgument(a["limit"], reason: "invalid_limit") ?? WorkflowService.forMeDefaultLimit, connectionID: try grant.requireID())
             return context.decorate(.object([
                 "tasks": context.markRows(try .encoded(result.tasks)),
                 "questions": context.markRows(try .encoded(result.questions)),

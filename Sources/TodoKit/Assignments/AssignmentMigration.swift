@@ -15,6 +15,19 @@ struct AddTaskAssignee: AsyncMigration {
     }
 }
 
+/// Card D784060E, additive and nullable: the agent connection a card is handed to. Registered before the sync backfill,
+/// which reads tasks through the model. One ALTER per column (SQLite cannot add several at once).
+struct AddTaskAssigneeConnection: AsyncMigration {
+    func prepare(on db: any Database) async throws {
+        try await db.schema(TodoTask.schema).field("assignee_connection_id", .uuid).update()
+        try await db.schema(TodoTask.schema).field("assignee_connection_name", .string).update()
+    }
+    func revert(on db: any Database) async throws {
+        try await db.schema(TodoTask.schema).deleteField("assignee_connection_name").update()
+        try await db.schema(TodoTask.schema).deleteField("assignee_connection_id").update()
+    }
+}
+
 /// ADR 0043, additive: the person a question is for, and when a question or review was handed to somebody else later
 /// (the new person is then notified although the item itself is older). Reviews keep `reviewer_id` as their assignee.
 /// One ALTER per column (SQLite cannot add several at once).

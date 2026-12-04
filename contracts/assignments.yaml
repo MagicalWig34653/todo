@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Todolino – Zuständigkeit (Karten, Fragen, Reviews) und „Für mich“
-  version: 1.1.0
+  version: 1.2.0
   description: 'ADR 0043, Karte 8B4BAC2E Teil 1. Sitzung oder Bearer. Je Karte, offener Frage und offener Review höchstens eine zuständige
     Person (assigneeID = Konto-ID; bei Reviews dasselbe Feld wie reviewerID). Zuweisbar sind nur Konten mit Zugriff auf das Projekt der
     Karte: Karte read, Frage comment, Review edit. Unbekannte, gesperrte und fremde Konten ergeben dieselbe Antwort 400 invalid_assignee.
@@ -20,6 +20,10 @@ info:
     zurücknehmen und der drei assignee-Routen. Nicht im Sync-Feed, in Aufgabenlisten oder über MCP; einzige Ausnahme ist MCP
     get_command_center, dessen Frage- und Review-Kurzfassungen der Karten assigneeName wie REST liefern (Agenten sehen laut ADR 0043 ID
     und Name; command-center.yaml 1.12.0). Karte zuweisen kann jetzt benachrichtigen (push.yaml 1.4.0).
+    1.2.0 (Karte D784060E, additiv): Eine Karte kann zusätzlich einer Agenten-Verbindung des Projekts übergeben werden
+    (TaskDTO.assigneeConnectionID, assigneeConnectionName = Name der Verbindung beim Übergeben; beide fehlen ohne Verbindung, auch im
+    Sync-Feed). Nur Personen setzen sie (PUT /v1/tasks/{id}/assignee-connection); MCP list_for_me der Verbindung listet solche Karten
+    unter tasks. Kein Push, keine Wirkung auf Fragen, Reviews oder Erinnerungen der Karte.
     MCP (oauth-mcp.yaml 1.19.0): list_assignees, set_assignee (tasks:write), list_for_me
     (tasks:read), assigneeID bei ask_question und request_review. Push: push.yaml 1.4.0. Die Abschnitte x-draft beschreiben geplante,
     noch nicht gebaute Verträge.'
@@ -60,6 +64,21 @@ paths:
       responses:
         '200': {description: 'TaskDTO (openapi.yaml Task)'}
         '400': {description: 'assignee_required, invalid_assignee'}
+        '403': {description: Recht edit fehlt}
+        '404': {description: Aufgabe fehlt oder unsichtbar}
+  /v1/tasks/{id}/assignee-connection:
+    put:
+      operationId: setTaskAssigneeConnection
+      summary: Karte einer Agenten-Verbindung des Projekts übergeben oder zurücknehmen (edit, Karte D784060E)
+      description: 'connectionID ist die Grant-ID einer Verbindung, die GET /v1/projects/{id}/connections für das Projekt der Karte
+        listet (nicht widerrufen, Besitzer sieht das Projekt); sonst 400 invalid_connection. null nimmt sie zurück; fehlt der Schlüssel,
+        400 connection_required. Erhöht die Version der Karte, Aktivität task.connection_assigned. Der Name der Verbindung wird mit
+        gespeichert. Der Merge oder jede andere Entscheidung bleibt bei der Person.'
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [connectionID],
+        properties: {connectionID: {type: [string, 'null'], format: uuid}}}}}}
+      responses:
+        '200': {description: 'TaskDTO (openapi.yaml Task) mit assigneeConnectionID und assigneeConnectionName'}
+        '400': {description: 'connection_required, invalid_connection'}
         '403': {description: Recht edit fehlt}
         '404': {description: Aufgabe fehlt oder unsichtbar}
   /v1/questions/{id}/assignee:

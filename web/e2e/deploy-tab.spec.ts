@@ -4,6 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { installMocks, sentBodies, setMocks, type MockRule } from './support/fetchMock';
 import { textContrast } from './support/contrast';
 import { signedInPage } from './support/session';
+import { connect, mcp, type Connection } from './support/oauth';
 
 // Browser coverage for the project Deploy tab. The authenticated project and its settings are real. GitHub and SFTP
 // responses are doubled here for three-browser coverage; deploy-variant-a.spec.ts uses a disposable SFTP and PHP server.
@@ -162,14 +163,18 @@ const branchPr = {
 };
 const pullRequestRule = (json: unknown): MockRule => ({ url: `/v1/deploy-targets/${targetID}/pull-request`, method: 'POST', record: true, json });
 
+let agent: Connection;
+
 async function reviewCards() {
 	const response = await page.request.get(`/v1/tasks?projectID=${project.id}`);
 	expect(response.ok()).toBeTruthy();
-	const body = (await response.json()) as { items: { id: string; title: string; description?: string }[] };
+	const body = (await response.json()) as { items: { id: string; title: string; description?: string; assigneeConnectionID?: string; assigneeConnectionName?: string }[] };
 	return (Array.isArray(body) ? body : body.items).filter((task) => task.title === 'Server-Änderungen prüfen: Beispiel Test');
 }
 
-test('Holen uses the main action and creates the review card by default', async () => {
+test('Holen uses the main action and creates the review card by default', async ({ playwright, baseURL }) => {
+	// A real agent connection of the project (OAuth like Claude Code); the review card goes to it (DoD 2).
+	agent = await connect(page, 'Claude Code (Agent)', [project.id]);
 	await mockServer([pullRequestRule(branchPr)]);
 	await page.goto(`/project/${project.id}/deploy`);
 	await row('kontakt.php').getByRole('combobox').selectOption('skip');
@@ -185,8 +190,21 @@ test('Holen uses the main action and creates the review card by default', async 
 	const cards = await reviewCards();
 	expect(cards).toHaveLength(1);
 	expect(cards[0].description).toContain('https://github.com/acme/example-site/pull/12');
-	expect(cards[0].description).not.toContain('tab-Geheim-9931');
-	expect(cards[0].description).not.toContain('203.0.113.10');
+	// DoD 3: neither password, host, user nor path of the target in title or text of the card.
+	for (const secret of ['tab-Geheim-9931', '203.0.113.10', 'deploy@']) expect(`${cards[0].title}\n${cards[0].description}`).not.toContain(secret);
+	// DoD 2: handed to the agent connection of the project, said in the result, the card and its window.
+	await expect(view().getByTestId('deploy-branch-connection')).toHaveText('Die Prüfkarte geht an die Verbindung „Claude Code (Agent)“.');
+	expect(cards[0].assigneeConnectionID?.toLowerCase()).toBe(agent.grantID.toLowerCase());
+	expect(cards[0].assigneeConnectionName).toBe('Claude Code (Agent)');
+	expect(cards[0].description).toContain('Zum Prüfen an die Verbindung „Claude Code (Agent)“.');
+	// The agent finds it in "for me" with its own token (no session cookie).
+	const mcpApi = await playwright.request.newContext({ baseURL });
+	const forMe = await mcp(mcpApi, agent.token, 'list_for_me', { projectID: project.id });
+	expect((forMe.tasks as { id: string }[]).map((t) => t.id.toLowerCase())).toEqual([cards[0].id.toLowerCase()]);
+	await mcpApi.dispose();
+	await result.getByRole('link', { name: 'Prüfkarte ansehen' }).click();
+	await expect(page).toHaveURL(/[?&]card=task(:|%3A)/i);
+	await expect(page.getByTestId('assignee-connection')).toHaveText('Agent: Verbindung „Claude Code (Agent)“', { timeout: 15000 });
 });
 
 test('the target can disable review cards, and a refused pull stays recoverable', async () => {
@@ -595,4 +613,66 @@ test('capture the Deploy states at phone and desktop sizes in both themes', asyn
 		}
 	}
 	await reader.context().close();
+});
+
+test('evidence: the review card goes to the agent connection (card D784060E), phone and desktop, both themes', async () => {
+	const directory = process.env.E2E_REVIEW_SHOTS;
+	test.skip(!directory, 'evidence run only');
+	test.skip(page.context().browser()?.browserType().name() !== 'chromium', 'one browser for the visual evidence');
+	test.setTimeout(240000);
+	mkdirSync(directory!, { recursive: true });
+	const enabled = await page.request.patch(`/v1/deploy-targets/${targetID}`, { ...json, data: { reviewCardOnFetch: true } });
+	expect(enabled.ok(), await enabled.text()).toBe(true);
+	const route = `/project/${project.id}/deploy`;
+	// A visible frame around what to judge (the picture must show where the change is).
+	const mark = (testid: string) => page.getByTestId(testid).evaluate((el) => {
+		(el as HTMLElement).style.outline = '3px solid #f97316';
+		(el as HTMLElement).style.outlineOffset = '3px';
+	});
+	for (const width of [390, 1280]) {
+		for (const mode of ['light', 'dark'] as const) {
+			await page.setViewportSize({ width, height: width < 600 ? 1100 : 860 });
+			await page.goto(route);
+			await scheme(mode);
+			await mockServer([pullRequestRule(branchPr)]);
+			await page.goto(route);
+			await row('kontakt.php').getByRole('combobox').selectOption('skip');
+			await row('about.php').getByRole('combobox').selectOption('fetch');
+			await view().getByTestId('deploy-transfer').click();
+			const result = view().getByTestId('deploy-branch-result');
+			await expect(result.getByTestId('deploy-branch-connection')).toHaveText('Die Prüfkarte geht an die Verbindung „Claude Code (Agent)“.');
+			await noOverflow(`result ${width} ${mode}`);
+			await mark('deploy-branch-result');
+			await result.scrollIntoViewIfNeeded();
+			await page.screenshot({ path: join(directory!, `holen-pruefkarte-verbindung-${width}-${mode}.png`), animations: 'disabled' });
+			await result.getByRole('link', { name: 'Prüfkarte ansehen' }).click();
+			const connection = page.getByTestId('assignee-connection');
+			await expect(connection).toHaveText('Agent: Verbindung „Claude Code (Agent)“', { timeout: 15000 });
+			await page.waitForTimeout(400);
+			if (width < 600) {
+				// On the phone the side fields sit below the text: show them.
+				await connection.scrollIntoViewIfNeeded();
+			}
+			await mark('side-assignee');
+			await page.screenshot({ path: join(directory!, `pruefkarte-verbindung-${width}-${mode}.png`), animations: 'disabled' });
+			await page.keyboard.press('Escape');
+		}
+	}
+	// Without a connection that may work on cards the card stays open, and the result says so.
+	const removed = await page.request.delete(`/oauth/grants/${agent.grantID}`, { ...json, data: {} });
+	expect(removed.ok(), await removed.text()).toBe(true);
+	for (const [width, mode] of [[1280, 'light'], [390, 'dark']] as const) {
+		await page.setViewportSize({ width, height: width < 600 ? 1100 : 860 });
+		await page.goto(route);
+		await scheme(mode);
+		await mockServer([pullRequestRule(branchPr)]);
+		await page.goto(route);
+		await row('kontakt.php').getByRole('combobox').selectOption('skip');
+		await row('about.php').getByRole('combobox').selectOption('fetch');
+		await view().getByTestId('deploy-transfer').click();
+		await expect(view().getByTestId('deploy-branch-connection')).toHaveText(/keine Verbindung, die Karten bearbeiten darf/);
+		await mark('deploy-branch-result');
+		await view().getByTestId('deploy-branch-result').scrollIntoViewIfNeeded();
+		await page.screenshot({ path: join(directory!, `holen-pruefkarte-ohne-verbindung-${width}-${mode}.png`), animations: 'disabled' });
+	}
 });

@@ -70,6 +70,9 @@ struct TaskDTO: Content {
     let assigneeID: UUID?
     /// Display name of `assigneeID`, only in the answers of the views of responsibility (see `AssigneeNames`).
     var assigneeName: String? = nil
+    /// Agent connection the card is handed to (card D784060E) and its name; omitted when none.
+    let assigneeConnectionID: UUID?
+    let assigneeConnectionName: String?
     /// Channel the card was created through (ADR 0046): `app` | `web` | `mcp`; omitted when unknown.
     let createdVia: String?
     let createdViaConnectionID: UUID?
@@ -95,6 +98,8 @@ struct TaskDTO: Content {
         columnID = t.columnID
         boardPosition = t.boardPosition
         assigneeID = t.assigneeID
+        assigneeConnectionID = t.assigneeConnectionID
+        assigneeConnectionName = t.assigneeConnectionID == nil ? nil : t.assigneeConnectionName
         createdAt = t.createdAt
         updatedAt = t.updatedAt
     }

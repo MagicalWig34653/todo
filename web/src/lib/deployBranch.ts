@@ -1,3 +1,4 @@
+import type { ProjectConnection } from './api.js';
 import type { CompareFile, DeployPullRequestResult, DeployTarget } from './deploy.js';
 
 /**
@@ -16,12 +17,23 @@ export function branchSelection(files: CompareFile[], picked: Record<string, boo
 
 const MAX_LISTED = 20;
 
+/**
+ * The agent connection of the project that gets the review card (DoD 2): among the project's connections that may work on
+ * cards (`tasks:write`), the one used most recently. None: the card stays open for any agent.
+ */
+export function pickAgentConnection(connections: ProjectConnection[]): ProjectConnection | null {
+	const able = connections.filter((c) => c.scopes.includes('tasks:write'));
+	able.sort((a, b) => (b.lastUsedAt ?? '').localeCompare(a.lastUsedAt ?? ''));
+	return able[0] ?? null;
+}
+
 export function reviewCardDraft(a: {
 	target: Pick<DeployTarget, 'name' | 'stage'>;
 	branch?: string;
 	pr: { number: number; url: string };
 	paths: string[];
 	repository: string;
+	connection?: string;
 }): { title: string; description: string } {
 	const listed = a.paths.slice(0, MAX_LISTED).map((p) => `- ${p}`);
 	if (a.paths.length > MAX_LISTED) listed.push(`- … und ${a.paths.length - MAX_LISTED} weitere`);
@@ -30,6 +42,7 @@ export function reviewCardDraft(a: {
 		title: `Server-Änderungen prüfen: ${a.target.name}`,
 		description: [
 			`Auf dem Server „${a.target.name}“ (${stage}) wurden Dateien geändert. Sie liegen jetzt in einem Branch.`,
+			...(a.connection ? [`Zum Prüfen an die Verbindung „${a.connection}“.`] : []),
 			'',
 			`- Pull Request #${a.pr.number}: ${a.pr.url}`,
 			`- Repository: ${a.repository}`,
@@ -52,6 +65,8 @@ export function reviewCardDraft(a: {
 export interface BranchApi {
 	deployPullRequest(targetID: string, body: { repository?: string; paths: string[] }): Promise<DeployPullRequestResult>;
 	createTask(projectID: string, title: string, extra?: { description?: string }): Promise<{ id: string }>;
+	listProjectConnections(projectID: string): Promise<ProjectConnection[]>;
+	setTaskConnection(taskID: string, connectionID: string | null): Promise<unknown>;
 }
 
 export interface BranchOutcome {
@@ -61,6 +76,12 @@ export interface BranchOutcome {
 	card?: { id: string };
 	/** The pull request exists, only the card could not be created. */
 	cardFailed?: boolean;
+	/** The agent connection the card was handed to. */
+	connection?: { grantID: string; name: string };
+	/** The project has no connection that may work on cards: the card stays open for any agent. */
+	noConnection?: boolean;
+	/** Card and pull request exist, only handing the card to the connection failed. */
+	connectionFailed?: boolean;
 }
 
 export async function fetchToBranch(
@@ -71,11 +92,24 @@ export async function fetchToBranch(
 	const pr = await api.deployPullRequest(a.target.id, { repository: a.repository, paths: a.paths });
 	if (!pr.ok || !pr.pullRequest) return { ok: false, code: pr.code ?? 'deploy_failed', pr };
 	if (!a.reviewCard) return { ok: true, pr };
+	let agent: ProjectConnection | null = null;
 	try {
-		const draft = reviewCardDraft({ target: a.target, branch: pr.branch, pr: pr.pullRequest, paths: a.paths, repository: a.repository });
-		const card = await api.createTask(a.target.projectID, draft.title, { description: draft.description });
-		return { ok: true, pr, card: { id: card.id } };
+		agent = pickAgentConnection(await api.listProjectConnections(a.target.projectID));
+	} catch {
+		agent = null;
+	}
+	let card: { id: string };
+	try {
+		const draft = reviewCardDraft({ target: a.target, branch: pr.branch, pr: pr.pullRequest, paths: a.paths, repository: a.repository, connection: agent?.name });
+		card = { id: (await api.createTask(a.target.projectID, draft.title, { description: draft.description })).id };
 	} catch {
 		return { ok: true, pr, cardFailed: true };
+	}
+	if (!agent) return { ok: true, pr, card, noConnection: true };
+	try {
+		await api.setTaskConnection(card.id, agent.grantID);
+		return { ok: true, pr, card, connection: { grantID: agent.grantID, name: agent.name } };
+	} catch {
+		return { ok: true, pr, card, connectionFailed: true };
 	}
 }

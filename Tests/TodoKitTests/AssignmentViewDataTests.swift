@@ -254,7 +254,7 @@ final class AssignmentViewDataTests: XCTestCase {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         func read(_ name: String) -> String { (try? String(contentsOf: root.appendingPathComponent("contracts/\(name)"), encoding: .utf8)) ?? "" }
         let assignments = read("assignments.yaml")
-        XCTAssertTrue(assignments.contains("version: 1.1.0"))
+        XCTAssertTrue(assignments.contains("version: 1.2.0") && assignments.contains("assignee-connection"))
         XCTAssertTrue(assignments.contains("assigneeName"))
         XCTAssertFalse(assignments.contains("assignmentNotification"))
         XCTAssertTrue(assignments.contains("commentResponsibility") && assignments.contains("reviewConsequence"))

@@ -89,6 +89,9 @@ export interface Task {
 	assigneeID?: string | null;
 	/** Display name of that person; only in some responses (card context, "Für mich") and absent on older servers. */
 	assigneeName?: string | null;
+	/** Agent connection the card is handed to (card D784060E) and its name; absent when none. */
+	assigneeConnectionID?: string | null;
+	assigneeConnectionName?: string | null;
 	/** Only present in task lists. */
 	planning?: TaskPlanningSummary;
 	/** Only with `listTasks(projectID, true)`: names of the caller's own labels. */
@@ -1359,6 +1362,8 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		forMe: () => request<ForMe>('GET', '/for-me'),
 		listAssignees: (projectID: string) => request<Assignee[]>('GET', `/projects/${projectID}/assignees`),
 		setTaskAssignee: (taskID: string, assigneeID: string | null) => request<Task>('PUT', `/tasks/${taskID}/assignee`, { assigneeID }),
+		/** Hands a card to an agent connection of its project (card D784060E); null takes it back. */
+		setTaskConnection: (taskID: string, connectionID: string | null) => request<Task>('PUT', `/tasks/${taskID}/assignee-connection`, { connectionID }),
 		setQuestionAssignee: (questionID: string, assigneeID: string | null) => request<Question>('PUT', `/questions/${questionID}/assignee`, { assigneeID }),
 		setReviewAssignee: (reviewID: string, assigneeID: string | null) => request<Review>('PUT', `/reviews/${reviewID}/assignee`, { assigneeID }),
 
