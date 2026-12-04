@@ -248,6 +248,18 @@ final class VoiceSpeechTests: XCTestCase {
         }
     }
 
+    func testExportContainsTheOwnSpeechCost() async throws {
+        try await run { f, _ in
+            let job = try await claimedJob(f)
+            let reply = try await transcript(f, job, "Bitte plane morgen den Garten")
+            _ = try await speech(f, job)
+            let export = try await f.app.json(.GET, "/v1/me/export", token: f.human)
+            let rows = try XCTUnwrap(export.body?["speechUsage"] as? [[String: Any]], "\(export.status)")
+            XCTAssertEqual(rows.map { $0["characters"] as? Int }, [reply.count])
+            XCTAssertEqual(rows.first?["month"] as? String, SpeechService.month(Date()))
+        }
+    }
+
     // MARK: Configuration
 
     func testConfigurationComesFromTheEnvironmentOnly() throws {

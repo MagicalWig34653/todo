@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 04.12.2026: OpenAI-Stimme vom Server (`E0D21E27`, f-af159cb8)
+
+- Stand: Server-Endpunkt und Zähler pro Nutzer (STATUS Nachtrag 19), Runner im Apple-Repo ruft ihn.
+- Nächster Schritt: Deploy mit OpenAI-Secret (Lino), dann Hörprobe; Grenze je Person mit 4504D313.
+
 ## Checkpoint 04.12.2026: Prüfkarte an die Agenten-Verbindung (`D784060E`)
 
 - Stand: Prüfkarte nach „Holen“ geht an die zuletzt genutzte Verbindung des Projekts (`PUT /v1/tasks/{id}/assignee-connection`, `list_for_me`). Details in STATUS.md (Nachtrag 18).

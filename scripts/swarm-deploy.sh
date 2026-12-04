@@ -37,6 +37,8 @@ if [[ "${APNS_ENABLED:-false}" == true ]]; then add_overlay stack.push.yaml; fi
 if [[ "${MAIL_ENABLED:-false}" == true ]]; then add_overlay stack.mail.yaml; fi
 # Optional GitHub App for pull requests with server changes: only when GITHUB_APP_ENABLED=true (secret github_app_key, see stack.github.yaml).
 if [[ "${GITHUB_APP_ENABLED:-false}" == true ]]; then add_overlay stack.github.yaml; fi
+# Optional OpenAI voice of the server: only when OPENAI_TTS_ENABLED=true (secret openai_key, see stack.openai.yaml).
+if [[ "${OPENAI_TTS_ENABLED:-false}" == true ]]; then add_overlay stack.openai.yaml; fi
 # Optional key for secrets stored in the PWA (ADR 0025): only when SETTINGS_KEY_ENABLED=true (secret settings_key, see stack.settings.yaml).
 if [[ "${SETTINGS_KEY_ENABLED:-false}" == true ]]; then add_overlay stack.settings.yaml; fi
 # During a key rotation the previous key stays readable (stack.settings-previous.yaml).

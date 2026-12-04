@@ -19,6 +19,8 @@
 15. S3 darf nicht verpflichtend sein: Anhänge liegen standardmäßig in der Datenbank, S3 ist optional (ADR 0013). Entscheidung vom 30.10.2026.
 16. Produktname **Todolino** (30.10.2026, ADR 0017): nur sichtbarer Anzeigename; technische Namen (Repository, Module, Bundle-IDs, Image, Stack/Env/Secrets, `todo.*`-Schlüssel, Domain, API-Pfade, `todo://manual`) bleiben „todo“. Grund: Anlehnung an Todoist, aber eigene Version.
 
+17. **OpenAI-Stimme nur vom Server** (04.12.2026, Frage 7C8589C6, ADR 0030 Nachtrag T1-5): Der Server ruft OpenAI mit seinem einen Schlüssel auf und zählt die Kosten pro Nutzer gegen eine Monatsgrenze (S1: 5 EUR); der Mac ruft OpenAI nicht auf und zählt nichts. Grund: ein Schlüssel, eine Grenze je Person, unabhängig von der Zahl der Macs.
+
 ## Arbeitsannahmen, noch keine endgültigen Nutzerentscheidungen
 
 - Swift/Vapor statt des ursprünglich gewünschten Go, wegen nutzbarer Timetrack-Grundlagen. Der Nutzer erlaubt Swift; die konkrete Empfehlung stammt aus dem Brainstorming.
