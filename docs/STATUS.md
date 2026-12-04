@@ -1,5 +1,19 @@
 # Status
 
+## Nachtrag 04.12.2026 (21): Seitenleiste, Nachforderung nach Abnahme R5 (Karte `24F7DABC`, Erwartung f-0354720d; nur PWA, kein Deploy)
+
+- Anlass: Abnahme R5 „Needs changes“ (`orchestrator/runtime/abnahmen/f-0354720d.md`).
+- Volle geteilte Zeile, neue Rangfolge: Der Projektname wird nie mehr für die Aufgabenzahl gekürzt.
+  - Zuerst weicht der Besitzername bis auf sein Symbol.
+  - Danach weicht die Aufgabenzahl ganz (keine halbe Zahl). Ihr Text bleibt im Tooltip und beim Bildschirmleser.
+  - Die Zeile misst dafür die natürlichen Breiten (`fitRow` in `ProjectItem.svelte`, ResizeObserver).
+  - Belegt mit „Neubau Ost“ neben „Neubau West“ bei 1280 und 390.
+- Handy-Menü im Fehlerzustand: „Neu laden“ ist unter `menu` (768 px) 44 × 44 px groß, am Desktop bleibt es ein Link.
+- Prüfung:
+  - Zuerst rot: `expectCrowdedRowFits` verlangt den ganzen Namen („Neubau Ost“ war gekürzt); „Neu laden“ im Menü war 16 px hoch.
+  - Danach grün: `sidebar-attention` 7/7 (31 Bilder), `review-undo` 2/2, `passkey-flow` 21/21, `assignment` 18/18, Vitest 1101/1101, svelte-check 0 Fehler.
+- Offen: Abnahme R6; Apple-App in Folgekarte `652BCAD4`; Server-Deploy bei Lino.
+
 ## Nachtrag 04.12.2026 (20): Server-Änderungen holen, Nachforderung nach Abnahme R1 (Karte `D784060E`, f-8295eda5; nur PWA, kein Deploy)
 
 - Anlass: Abnahme R1 „Block“ (`orchestrator/runtime/abnahmen/f-8295eda5.md`).

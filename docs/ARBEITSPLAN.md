@@ -24,13 +24,13 @@
 - Stand: gebaut (ADR 0049, `seats.yaml` 1.1.0, Server-Filter, PWA, Tests); Details in STATUS 03.12. (10). Kein Deploy.
 - Nächster Schritt: Bildsichtung/Review durch Lino (Bild aus Vatys Sicht); danach zweite Stufe „Zugriff anfragen“ (Baustein aus Konzept Kapitel 5) und Karten 2/3 des Berechtigungskonzepts.
 
-## Checkpoint 04.12.2026: Seitenleiste, Nachforderung R4 (`24F7DABC`, f-0354720d)
+## Checkpoint 04.12.2026: Seitenleiste, Nachforderung R5 (`24F7DABC`, f-0354720d)
 
 - Stand:
-  - R3 ist gemergt.
-  - R4: große Zahlen gekappt (Reiter und Projektzeile „9+“, „Für dich“ „99+“), Knopf „Neu laden“ 44 px, Fehlerzeile mit Home-Leiste und Rückgängig-Hinweis ohne Verdeckung.
-  - Details: STATUS 04.12. (15).
-- Nächster Schritt: Abnahme R5; Apple-App in Folgekarte `652BCAD4`; Server-Deploy bei Lino.
+  - R4 ist auf main.
+  - R5: Der Projektname bleibt in der vollen geteilten Zeile ganz, die Aufgabenzahl weicht. „Neu laden“ im Handy-Menü ist 44 px groß.
+  - Details: STATUS 04.12. (21).
+- Nächster Schritt: Abnahme R6; Apple-App in Folgekarte `652BCAD4`; Server-Deploy bei Lino.
 
 ## Checkpoint 03.12.2026 – Nachforderung f-131cbb00 (`7CF265B4`)
 

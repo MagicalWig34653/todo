@@ -304,7 +304,8 @@ export type View =
 				<!-- Acceptance round 1: a failed reload is said quietly instead of leaving old marks without a word. -->
 				<li class="text-muted-foreground flex items-center gap-1.5 px-3 pb-1 pl-10 text-xs" data-testid="attention-stale">
 					<span role="status" title={t('sidebar.attention.staleTitle')}>{t('sidebar.attention.stale')}</span>
-					<button type="button" class="text-ui-accent-ink hover:underline" onclick={() => workspace.reloadAttention()}>{t('sidebar.attention.reload')}</button>
+					<!-- Phone menu: finger-sized like the button above the tabs (acceptance round 5); the desktop keeps the quiet link. -->
+					<button type="button" class="text-ui-accent-ink menu:min-h-0 menu:min-w-0 min-h-11 min-w-11 px-1 hover:underline" onclick={() => workspace.reloadAttention()}>{t('sidebar.attention.reload')}</button>
 				</li>
 			{/if}
 			{@render navRow('search', Search, t('nav.search'))}
