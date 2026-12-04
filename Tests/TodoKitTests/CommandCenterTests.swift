@@ -14,7 +14,7 @@ final class AgentManualTests: XCTestCase {
         let file = try String(contentsOf: root.appendingPathComponent("docs/agent-manual.md"), encoding: .utf8)
         XCTAssertEqual(file.trimmingCharacters(in: .whitespacesAndNewlines), AgentManual.markdown.trimmingCharacters(in: .whitespacesAndNewlines),
                        "docs/agent-manual.md changed: run scripts/embed-agent-manual.sh")
-        XCTAssertEqual(AgentManual.version, "1.75.1")
+        XCTAssertEqual(AgentManual.version, "1.76.0")
     }
 
     /// Card D784060E: "In Branch holen" in the PWA creates a review card for the branch; the manual tells agents what to do with it.

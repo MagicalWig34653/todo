@@ -9,6 +9,10 @@ struct SeatsService: Sendable {
     static let queueTypes = ["folge", "wartet", "rechenlauf", "pruefung"]
     static let wishActions = ["startNow", "moveFirst"]
     static let maxTags = 4
+    static let maxOrders = 50
+    static let verdictKinds = ["working", "waiting", "stuck", "idle"]
+    static let waitingKinds = ["question", "review", "deploy", "deleteConfirm", "chat", "other"]
+    static let orderStatuses = ["open", "assigned", "done", "question"]
     /// At most one write per account in this window.
     static let minInterval: TimeInterval = 5
     static let staleAfter: TimeInterval = 15 * 60
@@ -88,7 +92,8 @@ struct SeatsService: Sendable {
     private static func dto(_ row: SeatSnapshot, now: Date, wishes: [SeatWish]) throws -> SeatsSnapshotDTO {
         let payload = try JSONDecoder().decode(SeatsPayload.self, from: Data(row.payload.utf8))
         return SeatsSnapshotDTO(updatedAt: LiveSessionService.iso(row.updatedAt), stale: now.timeIntervalSince(row.updatedAt) > staleAfter,
-                                header: payload.header, seats: payload.seats, queue: ordered(payload.queue ?? [], wishes: wishes))
+                                header: payload.header, seats: payload.seats, queue: ordered(payload.queue ?? [], wishes: wishes),
+                                orders: payload.orders ?? [])
     }
 
     /// Entries waiting for a seat by the Brain's rank (reported order on ties), then the owner's "moveFirst" wishes, oldest first, so the
@@ -132,6 +137,7 @@ struct SeatsService: Sendable {
             header.hiddenRunning = try count(h["hiddenRunning"])
             header.hiddenFree = try count(h["hiddenFree"])
             header.hiddenBlocked = try count(h["hiddenBlocked"])
+            header.idleWithWork = try idleWithWork(h["idleWithWork"])
         default: throw invalid
         }
         var seen = Set<String>()
@@ -151,6 +157,9 @@ struct SeatsService: Sendable {
             seat.since = try date(o["since"])
             seat.deadline = try date(o["deadline"])
             seat.lastSign = try date(o["lastSign"])
+            seat.activity = try text(o["activity"], max: 160)
+            seat.verdict = try verdict(o["verdict"])
+            seat.waitingFor = try waitingFor(o["waitingFor"])
             switch o["tags"] {
             case nil, .null?: break
             case .array(let tags)?:
@@ -160,7 +169,61 @@ struct SeatsService: Sendable {
             }
             seats.append(seat)
         }
-        return SeatsPayload(header: header, seats: seats, queue: try validateQueue(top["queue"]))
+        return SeatsPayload(header: header, seats: seats, queue: try validateQueue(top["queue"]), orders: try validateOrders(top["orders"]))
+    }
+
+    // 1.3.0 (cards 42EBA1D0, 382D5679). Same rule as `queue`: a malformed value rejects the whole report.
+
+    private static func object(_ value: JSONValue?) throws -> [String: JSONValue]? {
+        switch value {
+        case nil, .null?: return nil
+        case .object(let o)?: return o
+        default: throw invalid
+        }
+    }
+
+    private static func idleWithWork(_ value: JSONValue?) throws -> SeatsIdleWithWork? {
+        guard let o = try object(value) else { return nil }
+        guard let free = try count(o["free"]), let ready = try count(o["ready"]), let reason = try text(o["reason"], max: 200) else { throw invalid }
+        return SeatsIdleWithWork(free: free, ready: ready, reason: reason)
+    }
+
+    private static func verdict(_ value: JSONValue?) throws -> SeatVerdict? {
+        guard let o = try object(value) else { return nil }
+        guard let kind = try enumValue(o["kind"], verdictKinds) else { throw invalid }
+        return SeatVerdict(kind: kind, text: try text(o["text"], max: 120), since: try date(o["since"]))
+    }
+
+    private static func waitingFor(_ value: JSONValue?) throws -> SeatWaitingFor? {
+        guard let o = try object(value) else { return nil }
+        guard let person = try text(o["person"], max: 60), let kind = try enumValue(o["kind"], waitingKinds) else { throw invalid }
+        return SeatWaitingFor(person: person, personID: try uuid(o["personID"]), kind: kind, refID: try uuid(o["refID"]),
+                              since: try date(o["since"]), text: try text(o["text"], max: 120))
+    }
+
+    private static func validateOrders(_ value: JSONValue?) throws -> [BrainOrder]? {
+        switch value {
+        case nil, .null?: return nil
+        case .array(let items)?:
+            guard items.count <= maxOrders else { throw invalid }
+            var seen = Set<String>()
+            return try items.map { item in
+                guard case .object(let o) = item, let id = try text(o["id"], max: 60), seen.insert(id).inserted,
+                      let body = try text(o["text"], max: 200), let status = try enumValue(o["status"], orderStatuses) else { throw invalid }
+                var order = BrainOrder(id: id, text: body, status: status)
+                order.number = try integer(o["number"], 1...100_000)
+                order.deadline = try date(o["deadline"])
+                order.createdAt = try date(o["createdAt"])
+                order.doneAt = try date(o["doneAt"])
+                order.job = try text(o["job"], max: 60)
+                order.card = try text(o["card"], max: 200)
+                order.taskID = try uuid(o["taskID"])
+                order.projectID = try uuid(o["projectID"])
+                order.question = try text(o["question"], max: 200)
+                return order
+            }
+        default: throw invalid
+        }
     }
 
     /// 1.2.0 (card 15E7AF83): at most 24 entries with unique ids; texts like the seats; rank 0-10000, priority 1-3, konto 0-1000.
@@ -187,6 +250,7 @@ struct SeatsService: Sendable {
                 e.priority = try integer(o["priority"], 1...3)
                 e.priorityLabel = try text(o["priorityLabel"], max: 40)
                 e.model = try text(o["model"], max: 60)
+                e.reviewer = try text(o["reviewer"], max: 60)
                 switch o["tags"] {
                 case nil, .null?: break
                 case .array(let tags)?:
