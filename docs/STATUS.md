@@ -11,6 +11,20 @@
 - Bilder (390 und 1280 px, hell und dunkel): `docs/screenshots/sofort-platz/`.
 - Offen: Das Brain holt `instant` noch nicht ab (`08F8989E`); Server-Deploy bei Lino (neue Migration).
 
+## Nachtrag 04.12.2026 (26): Plätze-Seite als Lagebild (Karten `42EBA1D0` und `382D5679`, f-4db85d4a; Branch `plaetze-lagebild`, PR #39; kein Deploy)
+
+- **Was:** Ein Blick auf die Plätze-Seite beantwortet „Was läuft, was hängt, was wartet auf mich, was hat das Brain liegen lassen?“ (Lino HITL 4.12. 14:15).
+  - Server: `report_seats` nimmt je Platz `activity`, `verdict`, `waitingFor`, im Kopf `idleWithWork`, je Prüf-Eintrag `reviewer` und die Liste `orders` an (`contracts/seats.yaml` 1.3.0, Handbuch 1.76.0). Der Server reicht durch, rechnet nichts nach. Mitglieder sehen nichts davon.
+  - PWA: Kopf mit arbeitet / wartet berechtigt / hängt / frei, rote Zeile bei freien Plätzen trotz bereiter Karten, Filter „Wartet auf mich (N)“; je Platz Urteil als Wort und Farbe, Tätigkeit, seit wann, „Wartet auf dich“ mit Sprung zu Frage/Review/Freigabe/Karte; Bereich „Deine Aufträge ans Brain“ (Überfällige oben, rot); Prüfer und seit wann, über 60 min gelb.
+  - Code: `Sources/TodoKit/Seats/`, `web/src/lib/seatsSituation.ts`, `components/seats/SituationHead.svelte`, `BrainOrders.svelte`. Entscheidung in `docs/ENTSCHEIDUNGEN.md`.
+  - Karte 382D5679 war nicht begonnen und ist hier mit erledigt.
+- **Rückfallregel:** wie bei `queue`. Fehlerhafter Wert → 400 `invalid_seats`; ein alter Server lehnt `orders` per MCP ab (`invalid_arguments`) und übergeht die übrigen neuen Felder. Ältere Schnappschüsse liefern `orders: []`.
+- **Prüfung:**
+  - Tests zuerst (`1dae573b`): Vitest rot (Modul fehlt), dann grün; Swift 124 Tests grün (Seats*, `SeatsSituationTests` 7/7, Handbuch-Versionstests). Roter Swift-Lauf gegen die alten Quellen nach 2 h Wartezeit auf einen sparsam-Platz abgebrochen, nicht wiederholt.
+  - Vitest 85 Dateien / 1153, `svelte-check` 0 Fehler.
+  - E2E lokal: `seats` 14, `seats-queue` 9 (+1 übersprungen), `seats-team` 17; `seats-situation` fand einen Leerzeichen-Fehler (`708170ef`), Neulauf mit Bildern siehe Karte.
+- **Offen:** Orchestrator-Seite (`seats.py`, `lino_auftraege.py`, HITL-Kind) meldet die Felder noch nicht; Feldnamen als Kommentar an Karte 42EBA1D0. Apple folgt später. UX-Schritt 4 bindet `SituationHead`/`BrainOrders` ein statt nachzubauen.
+
 ## Nachtrag 04.12.2026 – Zeitanzeige: Langdruck auf Touch (Karte `330C57F8`, Erwartung f-db3b4659; Branch `t3/pwa-erstelldatum-anzeigen`, kein Deploy)
 
 - **Befund:** Anzeige, Server-Felder und E2E stehen seit `72b5a6f`/`b553518` auf main. Es fehlten zwei Dinge:

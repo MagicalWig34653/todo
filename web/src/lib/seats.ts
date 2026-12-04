@@ -38,7 +38,8 @@ export function withInstant(seats: readonly Seat[], assignment: SeatInstant | nu
 	const all: OwnSeat[] = seats.some((s) => s.kind === 'instant') ? [...seats] : [...seats, { id: 'sofort', kind: 'instant', state: 'free' }];
 	if (!assignment) return all;
 	const at = all.findIndex((s) => s.kind === 'instant' && s.state !== 'running');
-	if (at >= 0) all[at] = { ...all[at], state: all[at].state === 'blocked' ? 'blocked' : 'running', assigned: true };
+	// Handed over but not started: the situation picture counts it as waiting, not as working.
+	if (at >= 0) all[at] = { ...all[at], state: all[at].state === 'blocked' ? 'blocked' : 'running', assigned: true, verdict: { kind: 'waiting' } };
 	return all;
 }
 

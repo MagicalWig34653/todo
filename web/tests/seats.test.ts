@@ -5,6 +5,7 @@ import {
 	nextResetText, otherProjectHint, ownerOnlyText, seatBlockedText, seatCardRef, seatCounts, seatShowsOtherProject, seatStateInfo, seatsLayout, seatsView,
 	sharedIntroText, sharedNoSeatsText, sharedStaleText, sharedTitle, sinceText, summaryText, teamLabel, visibleToText, withInstant, pickableHits, instantErrorText, seatName } from '../src/lib/seats';
 import { instantSlot } from '../src/lib/seatsQueue';
+import { situationCounts } from '../src/lib/seatsSituation';
 import { t } from '../src/lib/i18n/index';
 import { de } from '../src/lib/i18n/de';
 
@@ -282,7 +283,7 @@ describe('instant seat by hand (card 0812C8D9)', () => {
 	});
 	it('counts a waiting card as taken and keeps a blocked seat blocked', () => {
 		const free = withInstant([{ id: 'sofort', kind: 'instant', state: 'free' }], assignment);
-		expect(free).toEqual([{ id: 'sofort', kind: 'instant', state: 'running', assigned: true }]);
+		expect(free).toEqual([{ id: 'sofort', kind: 'instant', state: 'running', assigned: true, verdict: { kind: 'waiting' } }]);
 		const blocked = withInstant([{ id: 'sofort', kind: 'instant', state: 'blocked' }], assignment);
 		expect(blocked[0]).toMatchObject({ state: 'blocked', assigned: true });
 		const busy = withInstant([{ id: 'sofort', kind: 'instant', state: 'running' }], assignment);
@@ -307,5 +308,13 @@ describe('seat name (card 0812C8D9)', () => {
 	it('calls the instant seat the same in every state, not by its technical id', () => {
 		for (const state of ['free', 'running', 'blocked'] as const) expect(seatName({ id: 'sofort', kind: 'instant', state })).toBe('Dein Platz');
 		expect(seatName({ id: 'claude-1', kind: 'claude', state: 'free' })).toBe('claude-1');
+	});
+});
+
+describe('situation picture with a card handed over by hand (cards 0812C8D9 and 42EBA1D0)', () => {
+	it('counts it as waiting, not as working, until the Brain reports the start', () => {
+		const assignment = { taskID: 't', projectID: 'p', projectName: 'P', title: 'T', assignedAt: '2026-12-04T10:00:00Z' };
+		const seats = withInstant([{ id: 'sofort', kind: 'instant', state: 'free', verdict: { kind: 'idle' } }], assignment);
+		expect(situationCounts(seats)).toEqual({ working: 0, waiting: 1, stuck: 0, free: 0 });
 	});
 });

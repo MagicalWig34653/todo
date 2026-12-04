@@ -14,7 +14,8 @@
 		level = 3,
 		idPrefix = 'seats-group',
 		owner = '',
-		instant
+		instant,
+		me = null
 	}: {
 		groups: SeatGroup<AnySeat>[];
 		ref: Date;
@@ -22,6 +23,7 @@
 		idPrefix?: string;
 		owner?: string;
 		/** Own seats only: the card waiting on the instant seat and what to do when it changes. */
+		me?: string | null;
 		instant?: { assignment: SeatInstant | null; onchange: (next: SeatInstant | null) => void; offer: boolean };
 	} = $props();
 
@@ -40,7 +42,7 @@
 						{#if instant && byHand(seat)}
 							<InstantSeatTile {seat} {ref} assignment={seat.assigned ? instant.assignment : null} onchange={instant.onchange} level={level === 3 ? 4 : 5} />
 						{:else}
-							<SeatTile {seat} {ref} {owner} level={level === 3 ? 4 : 5} />
+							<SeatTile {seat} {ref} {owner} {me} level={level === 3 ? 4 : 5} />
 						{/if}
 					{/each}
 			</ul>
