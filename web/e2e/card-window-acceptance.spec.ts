@@ -74,6 +74,13 @@ test.beforeAll(async ({ browser }) => {
 	const as = await page.request.put(`/v1/planning/milestones/${ms.id}/tasks/${readCard}`, { ...json, data: {} });
 	expect(as.status(), await as.text()).toBeLessThan(300);
 	await post(page, `/v1/tasks/${readCard}/acceptance-criteria`, { text: 'Impressum nennt die Anschrift' });
+	// Round 4 (M1): two subtasks, one done.
+	for (const [title, done] of [['Anschrift prüfen', true], ['Verantwortliche nennen', false]] as const) {
+		const sid = await mk(title, readOnlyID);
+		const st = await page.request.put(`/v1/tasks/${sid}/structure`, { ...json, data: { parentTaskID: readCard } });
+		expect(st.status(), await st.text()).toBeLessThan(300);
+		if (done) await setStatus(sid, 'done');
+	}
 	// A second person with read access only.
 	const { token } = await post<{ token: string }>(page, '/v1/invitations', {});
 	guest = await signedInPage(browser, 'Gast Leser', token);
@@ -282,4 +289,15 @@ test('R3-M4: with read access the acceptance criteria can be read but not added,
 	await expect(d.getByRole('button', { name: 'Kriterium hinzufügen' })).toHaveCount(0);
 	await expect(d.getByRole('button', { name: /Kriterium .* löschen/ })).toHaveCount(0);
 	await expect(d.getByTestId('criterion').getByRole('checkbox')).toBeDisabled();
+});
+
+test('R4-M1: with read access subtasks cannot be ticked; the reason is named', async () => {
+	await guest.setViewportSize({ width: 1280, height: 800 });
+	await guest.goto(`/project/${readOnlyID}/list?card=task:${ids.readCard}`);
+	const d = dialog(guest);
+	const boxes = d.getByTestId('card-subtask').getByRole('checkbox');
+	await expect(boxes).toHaveCount(2);
+	for (const box of await boxes.all()) await expect(box).toBeDisabled();
+	await expect(d.getByTestId('subtasks-readonly')).toContainText('Dafür brauchst du die Rolle Bearbeiten.');
+	await expect(boxes.first()).toHaveAccessibleDescription('Dafür brauchst du die Rolle Bearbeiten.');
 });
