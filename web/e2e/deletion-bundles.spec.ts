@@ -28,9 +28,9 @@ async function upload(filename: string): Promise<string> {
 	const checksum = createHash('sha256').update(png).digest('hex');
 	const begun = await mcp('begin_task_upload', { taskID, filename, role: 'progress', mediaType: 'image/png', size: png.length, checksum });
 	expect(begun.isError, begun.text).toBe(false);
-	const { attachmentID, uploadURL } = JSON.parse(begun.text);
+	const { attachmentID, uploadURL, token } = JSON.parse(begun.text);
 	const url = new URL(uploadURL);
-	const put = await page.request.put(url.pathname + url.search, { headers: { 'Content-Type': 'image/png' }, data: png });
+	const put = await page.request.put(url.pathname + url.search, { headers: { 'Content-Type': 'image/png', Authorization: `Bearer ${token}` }, data: png });
 	expect(put.ok(), await put.text()).toBeTruthy();
 	const done = await mcp('complete_task_upload', { attachmentID });
 	expect(done.isError, done.text).toBe(false);

@@ -46,6 +46,7 @@
 
 - Stand 12:20: Code fertig, Vitest 1105/1105 grün; Backend-Filterlauf 87/89 (2 Fehler im Testaufbau, behoben, Nachlauf offen); Backend-Gesamtlauf, svelte-check und E2E `deletion-bundles` warten auf einen freien Platz.
 - Nächster Schritt: Prüfungen, Bilder, Push, CI, Validierung, Apple-Branch prüfen, Upload-Tor.
+- Stand 14:12: `DeletionBundleTests` 6/6 und `swift build` grün. E2E 12:55 rot (Upload im neuen Spec ohne Upload-Token, behoben; `action-requests` blieb bei der Passkey-Einrichtung hängen, Ursache offen). Nachlauf und Apple-Tests warten seit über 1 h auf einen `sparsam`-Platz. Nicht gepusht. Apple: uncommittet in `/Users/linolaske/.t3/worktrees/todo/loeschbuendel`.
 
 ## Checkpoint 04.12.2026 (19): Plätze-Warteschlange gebaut (`15E7AF83` Teil 2, f-875cbf10)
 
