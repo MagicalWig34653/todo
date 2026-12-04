@@ -1,6 +1,11 @@
 # Status
 
-<<<<<<< HEAD
+## Nachtrag 04.12.2026 – „Heute“: Zähler und Liste gleich (Karte `DCFF6097`, f-7b56b823; Branch `k8/heute-zaehler`, kein Deploy)
+
+- Ursache: Der PWA-Zähler (`counts.ts`) nahm Überfällige mit, `/v1/planning/today` nicht.
+- Fix: Parameter `includeOverdue=true` (planning-ext 1.5.2), nur die PWA sendet ihn; siehe `docs/entscheidungen.md`.
+- Tests: `web/e2e/today-count.spec.ts` (`scripts/web-check.sh today-count`), `PlanningExtTests.testTodayIncludesOverdueOnlyOnRequest`.
+
 ## Nachtrag 04.12.2026 (26): Plätze-Seite als Lagebild (Karten `42EBA1D0` und `382D5679`, f-4db85d4a; Branch `plaetze-lagebild`, PR #39; kein Deploy)
 
 - **Was:** Ein Blick auf die Plätze-Seite beantwortet „Was läuft, was hängt, was wartet auf mich, was hat das Brain liegen lassen?“ (Lino HITL 4.12. 14:15).
@@ -14,13 +19,6 @@
   - Vitest 85 Dateien / 1153, `svelte-check` 0 Fehler.
   - E2E lokal: `seats` 14, `seats-queue` 9 (+1 übersprungen), `seats-team` 17; `seats-situation` fand einen Leerzeichen-Fehler (`708170ef`), Neulauf mit Bildern siehe Karte.
 - **Offen:** Orchestrator-Seite (`seats.py`, `lino_auftraege.py`, HITL-Kind) meldet die Felder noch nicht; Feldnamen als Kommentar an Karte 42EBA1D0. Apple folgt später. UX-Schritt 4 bindet `SituationHead`/`BrainOrders` ein statt nachzubauen.
-=======
-## Nachtrag 04.12.2026 – „Heute“: Zähler und Liste gleich (Karte `DCFF6097`, f-7b56b823; Branch `k8/heute-zaehler`, kein Deploy)
-
-- Ursache: Der PWA-Zähler (`counts.ts`) nahm Überfällige mit, `/v1/planning/today` nicht.
-- Fix: Parameter `includeOverdue=true` (planning-ext 1.5.2), nur die PWA sendet ihn; siehe `docs/entscheidungen.md`.
-- Tests: `web/e2e/today-count.spec.ts` (`scripts/web-check.sh today-count`), `PlanningExtTests.testTodayIncludesOverdueOnlyOnRequest`.
->>>>>>> df4da797 (DCFF6097 Heute: Liste zeigt Überfällige wie der Zähler)
 
 ## Nachtrag 04.12.2026 – Zeitanzeige: Langdruck auf Touch (Karte `330C57F8`, Erwartung f-db3b4659; Branch `t3/pwa-erstelldatum-anzeigen`, kein Deploy)
 
