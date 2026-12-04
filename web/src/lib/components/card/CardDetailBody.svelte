@@ -677,10 +677,10 @@
 						{#if management}
 							<div class={['contents', !moreFields && 'max-md:hidden']}>
 							<SideSection title={t('card.side.dependencies')} addLabel={t('card.side.dependenciesAdd')} onadd={canEdit ? () => (pickDependency = !pickDependency) : undefined} active={pickDependency} testid="side-dependencies">
-								<TaskDependencies {task} compact adding={pickDependency} onchanged={changed} />
+								<TaskDependencies {task} compact adding={pickDependency && canEdit} readonly={!canEdit} onchanged={changed} />
 							</SideSection>
 							<SideSection title={t('card.side.milestone')} addLabel={t('card.side.milestoneAdd')} onadd={canEdit ? () => (pickMilestone = !pickMilestone) : undefined} active={pickMilestone} testid="side-milestone">
-								<TaskMilestone taskID={task.id} projectID={task.projectID} adding={pickMilestone} onchanged={changed} />
+								<TaskMilestone taskID={task.id} projectID={task.projectID} adding={pickMilestone && canEdit} readonly={!canEdit} onchanged={changed} />
 							</SideSection>
 							</div>
 						{/if}

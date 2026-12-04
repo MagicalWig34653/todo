@@ -7,8 +7,8 @@
 	import { candidateTasks } from '#lib/planning.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 
-	/** `compact` (card sidebar): no placeholder or hint; the add form shows only while `adding`. */
-	let { task, onchanged, compact = false, adding = true }: { task: Task; onchanged?: () => unknown; compact?: boolean; adding?: boolean } = $props();
+	/** `compact` (card sidebar): no placeholder or hint; the add form shows only while `adding`. `readonly`: without edit rights, no removing. */
+	let { task, onchanged, compact = false, adding = true, readonly = false }: { task: Task; onchanged?: () => unknown; compact?: boolean; adding?: boolean; readonly?: boolean } = $props();
 
 	let prerequisites = $state<Task[]>([]);
 	let projectTasks = $state<Task[]>([]);
@@ -51,13 +51,13 @@
 			<li class="flex items-center gap-2 text-sm" data-testid="dependency">
 				<span class="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-xs font-medium">{t(`status.${p.status}` as MessageKey)}</span>
 				<span class={['flex-1 break-words', p.status === 'done' && 'text-muted-foreground line-through']}>{p.title}</span>
-				<Button size="xs" variant="ghost" aria-label={t('dependencies.remove', { title: p.title })} onclick={() => remove(p)}>
+				{#if !readonly}<Button size="xs" variant="ghost" aria-label={t('dependencies.remove', { title: p.title })} onclick={() => remove(p)}>
 					{t('dependencies.removeShort')}
-				</Button>
+				</Button>{/if}
 			</li>
 		{/each}
 	</ul>
-	{#if adding}<form class="flex flex-wrap gap-2" onsubmit={add}>
+	{#if adding && !readonly}<form class="flex flex-wrap gap-2" onsubmit={add}>
 		<Select  aria-label={t('dependencies.pick')} bind:value={pick}>
 			<option value="">{t('dependencies.pick')}</option>
 			{#each options as o (o.id)}<option value={o.id}>{o.title}</option>{/each}

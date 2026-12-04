@@ -40,6 +40,13 @@ test('Schritt 2 Abnahme-Bilder', async ({ browser, playwright }) => {
 	const guest = await signedInPage(browser, 'Gast Leser', token);
 	const me = (await (await guest.request.get('/v1/me')).json()) as { id: string };
 	await owner.request.put(`/v1/projects/${shared}/grants`, { ...json, data: { principalType: 'person', principalID: me.id, role: 'read' } });
+	// Round 3 (M2): the read card has a prerequisite and a milestone; the guest sees the project with project management.
+	const before = await mk('Datenschutzerklärung abstimmen', shared);
+	await call('put', `/v1/planning/tasks/${readCard}/dependencies`, { prerequisiteID: before });
+	const ms = await call<{ id: string }>('post', '/v1/planning/milestones', { projectID: shared, title: 'Seite online', dueAt: '2026-12-20T10:00:00Z' });
+	await call('put', `/v1/planning/milestones/${ms.id}/tasks/${readCard}`, {});
+	const gp = (await (await guest.request.get(`/v1/me/project-prefs/${shared}`)).json()) as { revision: number };
+	await call('patch', `/v1/me/project-prefs/${shared}`, { revision: gp.revision, mode: 'management' }, guest);
 
 	const ownerState = await owner.context().storageState();
 	const guestState = await guest.context().storageState();
@@ -160,6 +167,12 @@ test('Schritt 2 Abnahme-Bilder', async ({ browser, playwright }) => {
 			await g.page.getByTestId('comments-readonly').scrollIntoViewIfNeeded();
 			await g.page.waitForTimeout(500);
 			await g.page.screenshot({ path: `${OUT}/ohne-recht-anhaenge-${tag}.jpg`, type: 'jpeg', quality: 70 });
+			// Read role in a project with project management: prerequisite and milestone without removing.
+			if (phone) await g.page.getByTestId('side-more').tap();
+			await g.page.getByTestId('task-milestone').scrollIntoViewIfNeeded();
+			await g.page.waitForTimeout(500);
+			await g.page.screenshot({ path: `${OUT}/ohne-recht-projektmanagement-${tag}.jpg`, type: 'jpeg', quality: 70 });
+			if (phone) await g.page.getByTestId('side-more').tap();
 			await g.page.getByTestId('card-title').scrollIntoViewIfNeeded();
 			await (phone ? g.page.getByTestId('card-more').tap() : g.page.getByTestId('card-more').click());
 			await g.page.getByTestId('task-menu-readonly').waitFor();

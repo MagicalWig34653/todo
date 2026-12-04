@@ -8,7 +8,7 @@
 	import X from '@lucide/svelte/icons/x';
 
 	/** Milestones of the task's project the task belongs to, with a picker to assign another one (card sidebar). */
-	let { taskID, projectID, adding = false, onchanged }: { taskID: string; projectID: string; adding?: boolean; onchanged?: () => unknown } = $props();
+	let { taskID, projectID, adding = false, readonly = false, onchanged }: { taskID: string; projectID: string; adding?: boolean; readonly?: boolean; onchanged?: () => unknown } = $props();
 
 	let items = $state<MilestoneWithTasks[]>([]);
 	let pick = $state('');
@@ -46,10 +46,11 @@
 	{#each mine as m (m.milestone.id)}
 		<div class="flex items-center justify-between gap-2" data-testid="task-milestone">
 			<span class="min-w-0 [overflow-wrap:anywhere]">{m.milestone.title}{#if m.milestone.dueAt}<span class="text-muted-foreground" data-tabular> · {formatWhen(m.milestone.dueAt)}</span>{/if}</span>
-			<button type="button" class="text-muted-foreground hover:text-foreground hit-area relative inline-flex size-6 shrink-0 items-center justify-center" aria-label={t('milestones.unassign', { title: m.milestone.title })} onclick={() => unassign(m.milestone.id)}><X class="size-3.5" aria-hidden="true" /></button>
+			{#if !readonly}<button type="button" class="text-muted-foreground hover:text-foreground hit-area relative inline-flex size-6 shrink-0 items-center justify-center" aria-label={t('milestones.unassign', { title: m.milestone.title })} onclick={() => unassign(m.milestone.id)}><X class="size-3.5" aria-hidden="true" /></button>{/if}
 		</div>
 	{/each}
-	{#if adding && free.length > 0}
+	{#if readonly}
+	{:else if adding && free.length > 0}
 		<Select aria-label={t('card.side.milestonePick')} value={pick} onchange={(e) => void assign(e.currentTarget.value)}>
 			<option value="">{t('card.side.milestonePick')}</option>
 			{#each free as m (m.milestone.id)}<option value={m.milestone.id}>{m.milestone.title}</option>{/each}

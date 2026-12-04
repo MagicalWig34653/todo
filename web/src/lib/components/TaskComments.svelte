@@ -218,7 +218,7 @@
 			<div class="bg-muted/60 h-16 animate-pulse rounded-md" role="status" aria-label={t('common.loading')} data-testid="comments-loading"></div>
 		{:else if loadFailed && items.length === 0}
 			<p class="text-destructive text-xs" role="alert" data-testid="comments-error">{t('common.loadFailed')} <button type="button" class="underline" onclick={() => attempt(load)}>{t('common.retry')}</button></p>
-		{:else if items.length === 0}<p class="text-muted-foreground text-xs">{t('card.chat.empty')}</p>{/if}
+		{:else if items.length === 0}<p class="text-muted-foreground text-xs" data-testid="comments-empty">{t(readOnlyReason ? 'card.chat.emptyRead' : 'card.chat.empty')}</p>{/if}
 		{#if items.length > 0}{@render bubbles()}{/if}
 		{@render composer()}
 	</div>
