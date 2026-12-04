@@ -500,6 +500,12 @@
 						{#if card.type === 'question' && data.question}<IdChip id={data.question.id} kind="id.kind.question" testid="id-question" />{/if}
 						{#if card.type === 'review' && review}<IdChip id={review.id} kind="id.kind.review" testid="id-review" />{/if}
 					</div>
+					{#if task && isTask && (task.createdAt || task.updatedAt)}
+						<!-- Phone: the times right under the title, "Details" sits behind "Weitere Felder" there (finding B4). Desktop shows them in "Details". -->
+						<p class="text-muted-foreground -mt-2 text-xs md:hidden" data-tabular data-testid="card-times-phone">
+							<Timestamp value={task.createdAt} label="time.created" />{#if task.createdAt && task.updatedAt}{' · '}{/if}<Timestamp value={task.updatedAt} label="time.updated" />
+						</p>
+					{/if}
 				{/if}
 
 				{#if card.type === 'confirmation' && confirmation && request}
@@ -722,11 +728,11 @@
 							<dd class="[overflow-wrap:anywhere]" data-testid="card-who">{who}</dd>
 						{/if}
 						{#if at}
-							<dt class="text-muted-foreground">{t(card.type === 'question' ? 'time.asked' : card.type === 'review' ? 'time.requested' : 'time.created')}</dt>
-							<dd data-tabular data-testid="card-time"><Timestamp value={at} /></dd>
+							<dt class={['text-muted-foreground', isTask && 'max-md:hidden']}>{t(card.type === 'question' ? 'time.asked' : card.type === 'review' ? 'time.requested' : 'time.created')}</dt>
+							<dd class={[isTask && 'max-md:hidden']} data-tabular data-testid="card-time"><Timestamp value={at} /></dd>
 						{/if}
 						{#if task?.createdAt && !isTask}
-							<dt class="text-muted-foreground">{t('time.created')}</dt>
+							<dt class="text-muted-foreground">{t('time.taskCreated')}</dt>
 							<dd data-tabular data-testid="card-created"><Timestamp value={task.createdAt} /></dd>
 						{/if}
 						{#if task?.createdVia === 'mcp'}
@@ -736,8 +742,9 @@
 							</dd>
 						{/if}
 						{#if task?.updatedAt}
-							<dt class="text-muted-foreground">{t('time.updated')}</dt>
-							<dd data-tabular data-testid="card-updated"><Timestamp value={task.updatedAt} /></dd>
+							<!-- Phone: a task's times already stand under the title (card-times-phone). -->
+							<dt class={['text-muted-foreground', isTask && 'max-md:hidden']}>{t(isTask ? 'time.updated' : 'time.taskUpdated')}</dt>
+							<dd class={[isTask && 'max-md:hidden']} data-tabular data-testid="card-updated"><Timestamp value={task.updatedAt} /></dd>
 						{/if}
 					</dl>
 					{#if ctx}
