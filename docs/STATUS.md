@@ -108,6 +108,15 @@
   - Danach grün: `test-update.sh` 37/37, auch mit macOS-bash 3.2. Außerdem `test-settings.sh`, `test-placement.sh`, `test-deploy-branch.sh`; letzterer ist ohne `lock.sh` in der Liste rot.
 - Nicht geprüft: gegen einen echten Swarm. Lino führt `update.sh` selbst aus.
 
+## Nachtrag 04.12.2026 (25): Server-Änderungen holen, Nachforderung nach Abnahme R4 (Karte `D784060E`, f-8295eda5; nur PWA, kein Deploy)
+
+- Anlass: Abnahme R4 „Needs changes“ ohne Blocker.
+- Fehlt GitHub und ist ein Konflikt offen: Der Kasten sagt zuerst, dass die Server-Änderung erhalten bleibt, solange die Datei auf „Wählen“ steht. „→ Server überschreiben“ wird als Verwerfen benannt (vorher gesichert), wie die Warnung im Reiter (`deploy.branch.githubOffConflicts`).
+- „← Erneut holen“ bei noch offenem PR: Die Ablehnung des Servers erscheint als neutraler Hinweis (`role="status"`, Link auf den PR), nicht mehr als roter Fehler.
+- Eine Zeile im PR zeigt „Geändert“ statt „Konflikt“. Der Hinweis zu „Erneut holen“ nennt „Pull Request #N“.
+- Bilder: alle Bögen neu (Build dieses Commits), dazu „bereits offen“. Die Unterschrift zu „Nur Holen“ nennt nur, was im Bild ist.
+- Tests: E2E `deploy-tab` mit Chromium, Firefox und WebKit je 22/22 (zuerst rot: `r4-e2e-rot.log`). Dazu vitest 1142/1142 und svelte-check ohne Fehler.
+
 ## Nachtrag 04.12.2026 (24): Server-Änderungen holen, Nachforderung nach Abnahme R3 (Karte `D784060E`, f-8295eda5; nur PWA, kein Deploy)
 
 - Anlass: Abnahme R3 „Needs changes“ ohne Blocker (`orchestrator/runtime/abnahmen/f-8295eda5.md`).

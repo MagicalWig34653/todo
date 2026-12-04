@@ -99,6 +99,8 @@
 	const prOf = (file: CompareFile) => prRef(file)?.number;
 	/** Abnahme R3, Nit 5: the retried handover failed again. */
 	let retryFailed = $state(false);
+	/** Abnahme R4, Nit 3: the server kept the open pull request; a notice, not an error. */
+	let alreadyOpen = $state<{ number: number; url: string } | undefined>();
 	/** Abnahme R2, Befund 3: GitHub is not set up for this Todolino; fetching cannot work until a person changes that. */
 	let githubOff = $state('');
 	// A conflict whose server side is already in a pull request is handled there, not open here.
@@ -181,7 +183,7 @@
 		compareStep = 1;
 		cancelled = false;
 		compareError = '';
-		if (!preserveResult) transferError = '';
+		if (!preserveResult) { transferError = ''; alreadyOpen = undefined; }
 		try {
 			if (!info?.ok || resetRepository) {
 				const next = await api.deployGitHub(target.id, repository || undefined, signal);
@@ -237,6 +239,7 @@
 	async function fetchFiles(selected: CompareFile[]) {
 		if (selected.length === 0) return;
 		retryFailed = false;
+		alreadyOpen = undefined;
 		pull = await fetchToBranch(api, {
 			target, repository, paths: selected.map(pathLabel), reviewCard: target.reviewCardOnFetch !== false
 		});
@@ -248,6 +251,8 @@
 					actions[key(file)] = 'skip';
 					inPr[key(file)] = { number: open, url };
 				}
+				alreadyOpen = { number: open, url };
+				return;
 			}
 			if (pull.code && GITHUB_SETUP_CODES.has(pull.code)) {
 				githubOff = pull.code;
@@ -592,6 +597,12 @@
 				<p class="font-medium text-red-800 [overflow-wrap:anywhere] dark:text-red-300">{transferError}</p>
 			</div>
 		{/if}
+		{#if alreadyOpen}
+			<div role="status" class="bg-card flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3 text-sm" data-testid="deploy-pull-already-open">
+				<span class="[overflow-wrap:anywhere]">{t('deploy.branch.alreadyOpen', { n: alreadyOpen.number })}</span>
+				{#if alreadyOpen.url}<a class="text-ui-accent-ink underline" href={alreadyOpen.url} target="_blank" rel="noopener noreferrer">{t('deploy.sync.prLink')}</a>{/if}
+			</div>
+		{/if}
 		{#if githubOff}
 			<div class="border-destructive/40 bg-destructive/5 flex flex-col gap-1 rounded-xl border px-4 py-3 text-sm" data-testid="deploy-github-off" role="alert">
 				<p class="font-medium text-red-800 [overflow-wrap:anywhere] dark:text-red-300">{deployErrorText(githubOff)}</p>
@@ -712,7 +723,7 @@
 					<div role="row" class={['files-grid grid items-center gap-x-2 gap-y-1 border-b px-3 py-2.5 last:border-b-0 sm:gap-x-4', opened === key(file) && 'bg-ui-accent/10']}
 						data-testid="deploy-sync-file" data-path={file.path} data-status={file.status}>
 						<div role="cell" class="file-local min-w-0">
-							<DeployFileStatus status={state} />
+							<DeployFileStatus status={state === 'conflict' && prOf(file) ? 'changed' : state} />
 							{#if !file.held}
 								<button type="button" class={['text-left text-sm font-medium [overflow-wrap:anywhere] underline underline-offset-2', file.status === 'serverOnly' && 'sm:hidden']}
 									aria-label={`${pathLabel(file)} · ${t('deploy.variant.showDiff')}`} aria-expanded={opened === key(file)} data-testid="deploy-sync-open" onclick={() => (opened = opened === key(file) ? '' : key(file))}>

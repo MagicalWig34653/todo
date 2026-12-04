@@ -42,7 +42,8 @@
 - R1-Nachforderung umgesetzt (STATUS Nachtrag 20): kein stilles Hochladen beim Holen, „Im Pull Request #N“, Hinweis auf anderen Branches, „Zuständig: Agent „…““.
 - R2-Nachforderung umgesetzt (STATUS Nachtrag 22): Holen merkt sich der Server (`deploy_pulled_files`, `deploy_pull_already_open`), GitHub-Einrichtungsfehler ohne Wiederholen, Nits.
 - R3-Nachforderung umgesetzt (STATUS Nachtrag 24): Kontrast im Fehlerkasten, „← Erneut holen“ nach geschlossenem PR, Nits.
-- Nächster Schritt: Abnahme R4; danach Folgekarte `491F9845` „Blöcke holen“ und ggf. Verbindung im Kartenfenster wählbar machen.
+- R4-Nachforderung umgesetzt (STATUS Nachtrag 25): Konflikt-Satz bei fehlendem GitHub, neutraler Hinweis bei offenem PR, „Geändert“ statt „Konflikt“ im PR.
+- Nächster Schritt: Abnahme R5; danach Folgekarte `491F9845` „Blöcke holen“ und ggf. Verbindung im Kartenfenster wählbar machen.
 
 ## Checkpoint 04.12.2026: Brain verwaltet Verbindungen, Runde 6 (`5DE65616`, f-97ce0d65)
 
