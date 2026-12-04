@@ -387,4 +387,22 @@ final class SeatsSituationTests: XCTestCase {
             }
         }
     }
+
+    /// The orchestrator names the card by its short id; the owner reads the card's title where he may read the task.
+    func testCardShortIDBecomesTheTitle() async throws {
+        try await fixture { f, _ in
+            let db = f.test.app.db
+            let project = Project(ownerID: try f.user.requireID(), parentID: nil, name: "Todolino"); try await project.save(on: db)
+            let task = TodoTask(ownerID: try f.user.requireID(), projectID: try project.requireID(), title: "Plätze-Seite als Lagebild"); try await task.save(on: db)
+            let taskID = try task.requireID().uuidString
+            let saved = try await put(f, ["seats": [
+                runningSeat(["card": String(taskID.prefix(8)), "taskID": taskID]),
+                runningSeat(["id": "claude-2", "card": "1234ABCD", "taskID": UUID().uuidString]),
+            ]])
+            XCTAssertEqual(saved.status, .ok, String(describing: saved.body))
+            let seats = try XCTUnwrap(try await snapshot(f)["seats"] as? [[String: Any]])
+            XCTAssertEqual(seats[0]["card"] as? String, "Plätze-Seite als Lagebild")
+            XCTAssertEqual(seats[1]["card"] as? String, "1234ABCD", "unknown task: as reported")
+        }
+    }
 }
