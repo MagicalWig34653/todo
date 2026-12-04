@@ -21,7 +21,7 @@
 			<svelte:element this={`h${level}`} id="{idPrefix}-{g.kind}" class="mb-2 text-base font-semibold"
 				>{groupTitle(g.kind, g.seats.length)}<span class="text-muted-foreground ml-2 text-sm font-normal">({g.seats.length})</span></svelte:element
 			>
-			<ul class="grid grid-cols-1 gap-3 @xl:grid-cols-2" aria-labelledby="{idPrefix}-{g.kind}">
+			<ul class="grid grid-cols-1 gap-3 @lg:grid-cols-2" aria-labelledby="{idPrefix}-{g.kind}">
 				{#each g.seats as seat (seat.id)}<SeatTile {seat} {ref} {owner} level={level === 3 ? 4 : 5} />{/each}
 			</ul>
 		</section>

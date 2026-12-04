@@ -33,7 +33,7 @@ export function seatCounts(seats: readonly AnySeat[], header: Pick<SeatsHeader, 
 	for (const s of seats) if (s.state in c) c[s.state] += 1;
 	return c;
 }
-/** "2 von 5 Plätzen frei · 2 belegt · 1 gesperrt"; the total is the number of seats shown. Same line for the owner and for members. */
+/** "2 von 5 Plätzen frei · 2 belegt" (no count of blocked seats, card 15E7AF83: their tiles say why); the total is the number of seats shown. Same line for the owner and for members. */
 export function summaryText(c: SeatCounts): string {
 	const total = c.running + c.free + c.blocked;
 	return t(total === 1 ? 'seats.summaryOne' : 'seats.summary', { total, running: c.running, free: c.free, blocked: c.blocked });

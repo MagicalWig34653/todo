@@ -1065,7 +1065,35 @@ export interface Seat {
 	lastSign?: string | null;
 	tags?: string[];
 }
-export interface SeatsSnapshot { updatedAt: string; stale: boolean; header: SeatsHeader; seats: Seat[] }
+/** Queue entry (contracts/seats.yaml 1.2.0, card 15E7AF83): `folge` waits for a seat, `wartet` on Lino, `rechenlauf` on a test run, `pruefung` is done. */
+export type QueueType = 'folge' | 'wartet' | 'rechenlauf' | 'pruefung';
+/** What the owner wished: start on the instant seat, or move to the front (priority 1 stays in front). */
+export type QueueWish = 'startNow' | 'moveFirst';
+export interface QueueEntry {
+	id: string;
+	type: QueueType;
+	kind?: Exclude<SeatKind, 'instant'> | null;
+	/** Card title (display). */
+	card?: string | null;
+	/** The Brain's plain-text reason. */
+	reason?: string | null;
+	project?: string | null;
+	projectID?: string | null;
+	taskID?: string | null;
+	since?: string | null;
+	deadline?: string | null;
+	konto?: number | null;
+	tags?: string[];
+	rank?: number | null;
+	/** 1 = Vorrang (e.g. Kubus), 2, 3. */
+	priority?: number | null;
+	priorityLabel?: string | null;
+	model?: string | null;
+	wish?: QueueWish | null;
+	wishedAt?: string | null;
+}
+/** `queue` is missing on servers before 1.2.0; the server already sorts it (rank, wishes, priority 1 in front). */
+export interface SeatsSnapshot { updatedAt: string; stale: boolean; header: SeatsHeader; seats: Seat[]; queue?: QueueEntry[] }
 /** Fixed word for a blocked shared seat; the Brain's free text never reaches members. */
 export type SeatBlockCategory = 'weeklyGoal' | 'timeWindow' | 'machineLoad' | 'disk' | 'other';
 /** A team the owner belongs to and whether it sees the owner's seats (`isDefault`: no own setting saved yet). */
@@ -1094,6 +1122,21 @@ export interface SharedSeats {
 	stale: boolean;
 	counts: { total: number; free: number; running: number; blocked: number };
 	seats: SharedSeat[];
+	/** 1.2.0: the owner's queue, filtered (no reason, model, wish); finished entries only as the number `checking`. */
+	queue?: SharedQueueEntry[];
+	checking?: number;
+}
+/** A queue entry a member sees: position, type, priority and deadline; project and card only when readable. */
+export interface SharedQueueEntry {
+	position: number;
+	type: Exclude<QueueType, 'pruefung'>;
+	otherProject: boolean;
+	priority?: number | null;
+	project?: string | null;
+	projectID?: string | null;
+	card?: string | null;
+	taskID?: string | null;
+	deadline?: string | null;
 }
 /** `visibleTo` and `shared` are missing on servers before 1.1.0. */
 export interface SeatsResponse { serverTime: string; snapshot: SeatsSnapshot | null; visibleTo?: SeatsTeamVisibility[]; shared?: SharedSeats[] }
@@ -1311,6 +1354,9 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 			request<OverviewNow>('GET', `/overview/now${query({ compact: opts.compact ? 'true' : undefined, limit: opts.compact ? opts.limit : undefined })}`),
 		/** Last snapshot of the Brain's seats; `snapshot` is null before the first report. */
 		seats: () => request<SeatsResponse>('GET', '/seats'),
+		/** Wish for one queue entry (owner only): start on the instant seat or move to the front; the answer is the new snapshot. */
+		seatsWish: (entryID: string, action: QueueWish) =>
+			request<SeatsSnapshot>('POST', `/seats/queue/${encodeURIComponent(entryID)}/wish`, { action }),
 		/** Shows or hides the own seats for one team; the answer is the new list. */
 		setSeatsVisibility: (teamID: string, visible: boolean) =>
 			request<{ visibleTo: SeatsTeamVisibility[] }>('PUT', '/seats/visibility', { teamID, visible }),

@@ -29,7 +29,7 @@
 </script>
 
 <section class="mb-6 flex flex-col gap-3" aria-label={t('seats.header')} data-testid="seats-header">
-	<dl class="grid grid-cols-1 gap-2 @md:grid-cols-2 @3xl:grid-cols-4 @xl:gap-3">
+	<dl class={['grid grid-cols-1 gap-2 @md:grid-cols-2 @xl:gap-3', reset ? '@3xl:grid-cols-4' : '@3xl:grid-cols-3']}>
 		<div class={cell} data-testid="seats-ampel" data-tone={ampel.tone}>
 			<dt class={label}>{t('seats.ampel')}</dt>
 			<dd class="m-0"><span class={['inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-base font-semibold', tone[ampel.tone]]}><Icon class="size-4 shrink-0" aria-hidden="true" />{ampel.text}</span></dd>
@@ -44,10 +44,13 @@
 				{#if codex}<span class="block">{codex.main}</span>{#if codex.sub}<span class="text-muted-foreground block text-sm font-normal">{codex.sub}</span>{/if}{:else}–{/if}
 			</dd>
 		</div>
-		<div class={cell} data-testid="seats-reset">
-			<dt class={label}>{t('seats.nextReset')}</dt>
-			<dd class={[value, 'm-0', !reset && 'text-muted-foreground']}>{reset ?? '–'}</dd>
-		</div>
+		<!-- Without a reported reset the cell is left out instead of showing "–" (card 15E7AF83). -->
+		{#if reset}
+			<div class={cell} data-testid="seats-reset">
+				<dt class={label}>{t('seats.nextReset')}</dt>
+				<dd class={[value, 'm-0']}>{reset}</dd>
+			</div>
+		{/if}
 	</dl>
 	{#if note}<p class="bg-muted/60 rounded-xl border px-3.5 py-2.5 text-sm [overflow-wrap:anywhere]" data-testid="seats-note">{note}</p>{/if}
 	<p class="text-sm font-medium" data-testid="seats-summary" aria-label="{t('seats.summaryLabel')}: {summaryText(counts)}">{summaryText(counts)}</p>

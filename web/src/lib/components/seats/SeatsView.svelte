@@ -4,6 +4,7 @@
 	import { t } from '#lib/i18n/index.js';
 	import { liveRefresh, startLiveRefresh } from '#lib/liveRefresh.js';
 	import { allowRefetch, serverClock } from '#lib/now.js';
+	import { queueView } from '#lib/seatsQueue.js';
 	import { groupSeats, isStale, lastReportText, seatCounts, seatsLayout, seatsView, sharedIntroText } from '#lib/seats.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -13,6 +14,7 @@
 	import SeatGroups from './SeatGroups.svelte';
 	import SeatsVisibility from './SeatsVisibility.svelte';
 	import SharedSeatsBlock from './SharedSeatsBlock.svelte';
+	import SeatsQueue from './SeatsQueue.svelte';
 	import Armchair from '@lucide/svelte/icons/armchair';
 	import Radio from '@lucide/svelte/icons/radio';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
@@ -40,6 +42,11 @@
 	}
 	const groups = $derived(snapshot ? groupSeats(snapshot.seats) : []);
 	const counts = $derived(seatCounts(snapshot?.seats ?? [], snapshot?.header));
+	/** Numbered entries for the jump link on the phone (the queue sits below the seats there). */
+	const waiting = $derived(snapshot ? queueView(snapshot).ranked.length : 0);
+	function setSnapshot(next: typeof snapshot) {
+		if (data && next) data = { ...data, snapshot: next };
+	}
 
 	async function load() {
 		try {
@@ -71,7 +78,7 @@
 	onDestroy(() => clearInterval(ticker));
 </script>
 
-<div class="@container" data-testid="seats-view">
+<div class="@container/seats" data-testid="seats-view">
 	<PageHeader title={t('seats.title')} description={primary ? sharedIntroText(primary) : t('seats.hint')} testid="view-heading">
 		{#snippet actions()}
 			{#if reportedAt && !reportStale}
@@ -109,12 +116,25 @@
 					<p><span class="font-semibold">{lastReportText(snapshot.updatedAt, ref)}</span> {t('seats.staleNote')}</p>
 				</div>
 			{/if}
-			<SeatsHeader header={snapshot.header} {counts} {ref} />
-			{#if groups.length === 0}
-				<p class="text-muted-foreground text-sm" data-testid="seats-none">{t('seats.noSeats')}</p>
-			{:else}
-				<SeatGroups {groups} {ref} />
+			{#if waiting > 0}
+				<a
+					href="#warteschlange"
+					class="text-ui-accent-ink mb-4 inline-flex min-h-10 items-center text-sm font-medium underline underline-offset-4 @4xl/seats:hidden"
+					data-testid="queue-jump">{t('seats.queue.jump', { count: waiting })}</a
+				>
 			{/if}
+			<SeatsHeader header={snapshot.header} {counts} {ref} />
+			<!-- Seats left, queue right (Lino's choice A); on the phone the queue sits below the seats (card 15E7AF83). -->
+			<div class="grid grid-cols-1 gap-8 @4xl/seats:grid-cols-[minmax(0,1fr)_minmax(18rem,20rem)] @4xl/seats:gap-6" data-testid="seats-columns">
+				<div class="@container min-w-0">
+					{#if groups.length === 0}
+						<p class="text-muted-foreground text-sm" data-testid="seats-none">{t('seats.noSeats')}</p>
+					{:else}
+						<SeatGroups {groups} {ref} />
+					{/if}
+				</div>
+				<SeatsQueue {snapshot} {ref} onupdate={setSnapshot} />
+			</div>
 		{/if}
 		{#if layout.sections.length > 0}
 			<div class="mt-8 flex flex-col gap-8">
