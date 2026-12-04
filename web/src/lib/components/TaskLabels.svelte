@@ -9,7 +9,7 @@
 	import { sameList, startLiveRefresh } from '#lib/liveRefresh.js';
 
 	/** `compact` (card sidebar): no placeholder text; the picker shows only while `showPicker`. */
-	let { taskID, compact = false, showPicker = true }: { taskID: string; compact?: boolean; showPicker?: boolean } = $props();
+	let { taskID, compact = false, showPicker = true, readonly = false }: { taskID: string; compact?: boolean; showPicker?: boolean; readonly?: boolean } = $props();
 
 	let assigned = $state<Label[]>([]);
 	let all = $state<Label[]>([]);
@@ -54,7 +54,7 @@
 	{#each assigned as l (l.id)}
 		<span class="bg-secondary inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs" data-testid="task-label">
 			{l.name}
-			<button aria-label={t('labels.remove', { name: l.name })} class="text-muted-foreground" onclick={() => remove(l)}>×</button>
+			{#if !readonly}<button aria-label={t('labels.remove', { name: l.name })} class="text-muted-foreground" onclick={() => remove(l)}>×</button>{/if}
 		</span>
 	{/each}
 	{#if assigned.length === 0 && !compact}<span class="text-muted-foreground text-xs">{t('labels.none')}</span>{/if}

@@ -155,7 +155,7 @@ test('deep link: ?tab= opens the right tab, reload keeps it, tab changes do not 
 	await expect(dialog()).toHaveCount(0);
 });
 
-test('Verlauf shows the real events of the card, newest first, with German labels', async () => {
+test('Verlauf shows the real events of the card, oldest first, with German labels', async () => {
 	await open(ids.full, 'history');
 	const items = panel().getByTestId('activity');
 	await expect(items.first()).toBeVisible();

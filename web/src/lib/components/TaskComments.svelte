@@ -13,6 +13,7 @@
 	import type { MessageKey } from '#lib/i18n/index.js';
 	import Avatar from './app/Avatar.svelte';
 	import ChatField from './card/ChatField.svelte';
+	import Lock from '@lucide/svelte/icons/lock';
 	import Bot from '@lucide/svelte/icons/bot';
 	import Paperclip from '@lucide/svelte/icons/paperclip';
 
@@ -21,7 +22,8 @@
 	 * composer with a paperclip below the history; `onattached` runs after a file was uploaded.
 	 * `thread` selects whose chat it is: the task's own (default) or one question's / review's.
 	 */
-	let { taskID, onchanged, chat = false, onattached, thread = 'task' }: { taskID: string; onchanged?: () => unknown; chat?: boolean; onattached?: () => unknown; thread?: CommentThread } = $props();
+	/** `readOnlyReason`: without the role to comment the history stays, the composer is replaced by this reason. */
+	let { taskID, onchanged, chat = false, onattached, thread = 'task', readOnlyReason }: { taskID: string; onchanged?: () => unknown; chat?: boolean; onattached?: () => unknown; thread?: CommentThread; readOnlyReason?: string } = $props();
 	const threadKey = $derived(JSON.stringify(thread));
 	let fileInput = $state<HTMLInputElement | null>(null);
 	let attaching = $state(false);
@@ -144,6 +146,9 @@
 </script>
 
 {#snippet composer()}
+	{#if readOnlyReason}
+		<p class="text-muted-foreground flex items-start gap-2 text-xs" data-testid="comments-readonly"><Lock class="mt-px size-3.5 shrink-0" aria-hidden="true" />{readOnlyReason}</p>
+	{:else}
 	<form class="flex items-start gap-3" onsubmit={add} data-testid="comment-composer">
 		<Avatar name={initials} class="mt-0.5 size-9 text-xs ring-0" />
 		<ChatField bind:value={body} placeholder={t('card.comment.placeholder')} label={t('comments.new')} sendLabel={t('comments.add')} busy={sending} onsend={() => add(new Event('submit'))} sendTestid="comment-send">
@@ -156,6 +161,7 @@
 		</ChatField>
 	</form>
 	{#if attachProblem}<p role="alert" class="text-destructive text-xs">{attachProblem}</p>{/if}
+	{/if}
 {/snippet}
 
 {#snippet bubbles()}

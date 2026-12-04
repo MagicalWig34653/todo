@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Lock from '@lucide/svelte/icons/lock';
 	import { untrack } from 'svelte';
 	import { Select } from '#lib/components/ui/select/index.js';
 	import { api, type Attachment, type AttachmentRole } from '#lib/api.js';
@@ -9,7 +10,8 @@
 	import { sameList, startLiveRefresh } from '#lib/liveRefresh.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 
-	let { taskID, onchanged }: { taskID: string; onchanged?: () => unknown } = $props();
+	/** `readOnlyReason`: without edit rights the list stays, the upload is replaced by this reason. */
+	let { taskID, onchanged, readOnlyReason }: { taskID: string; onchanged?: () => unknown; readOnlyReason?: string } = $props();
 
 	let items = $state<Attachment[]>([]);
 	let role = $state<AttachmentRole>('reference');
@@ -115,6 +117,9 @@
 	</ul>
 	<!-- The native file field stays hidden (it would speak the browser's language); the button opens it and the
 	     chosen file uploads at once, so there is never an active "Hochladen" without a file. -->
+	{#if readOnlyReason}
+		<p class="text-muted-foreground flex items-start gap-2 text-xs" data-testid="attachments-readonly"><Lock class="mt-px size-3.5 shrink-0" aria-hidden="true" />{readOnlyReason}</p>
+	{:else}
 	<form class="flex flex-wrap items-center gap-2" onsubmit={upload}>
 		<input
 			bind:this={input}
@@ -135,5 +140,6 @@
 	</form>
 	<p class="text-muted-foreground text-xs" data-testid="attachment-role-hint">{t(`attachments.roleHint.${role}` as MessageKey)}</p>
 	<p class="text-muted-foreground text-xs">{t('attachments.hint')}</p>
+	{/if}
 	{#if problem}<p role="alert" class="text-destructive text-xs">{problem}</p>{/if}
 </div>

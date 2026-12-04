@@ -1422,6 +1422,8 @@ export const de = {
 	'card.tab.pipeline.emptyText': 'Hier erscheinen die Stationen der Bearbeitung, sobald eine Pipeline für diese Karte aktiv ist und ein Agent sie durchläuft.',
 	'card.activity.hint': 'Alle Ereignisse dieser Karte, älteste zuerst.',
 	'card.latestNote': 'Letzte Meldung',
+	'card.side.more': 'Weitere Felder: Projekt, Etiketten, Erinnerungen …',
+	'card.side.fewer': 'Weniger Felder',
 	'card.latestNote.all': 'Alle {count} im Verlauf',
 	'card.activity.all': 'Ereignisse der Karte',
 	'card.side.via': 'Angelegt über',

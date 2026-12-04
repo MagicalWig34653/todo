@@ -46,7 +46,15 @@
 	 * `side`: the card detail sidebar layout (blocks with "+", every change saves at once); `between` is rendered
 	 * between priority and reminders there (the labels block). Default: the form with one save button.
 	 */
-	let { taskID, onsaved, side = false, between }: { taskID: string; onsaved: () => unknown; side?: boolean; between?: Snippet } = $props();
+	let {
+		taskID,
+		onsaved,
+		side = false,
+		between,
+		readonly = false,
+		phoneMore = true
+	}: { taskID: string; onsaved: () => unknown; side?: boolean; between?: Snippet; readonly?: boolean; phoneMore?: boolean } = $props();
+	/** Side layout: `readonly` shows the values without "+", "x" or editors; `phoneMore` false hides reminders, recurrence and the automatic start on phones. */
 	let editDate = $state(false);
 	let editRecur = $state(false);
 	let editRem = $state(false);
@@ -317,11 +325,11 @@
 </div>
 {:else}
 	<div class="flex flex-col" data-testid="planning-side">
-		<SideSection title={t('card.side.date')} addLabel={t('card.side.dateEdit')} onadd={() => (editDate = !editDate)} active={editDate} testid="side-date">
+		<SideSection title={t('card.side.date')} addLabel={t('card.side.dateEdit')} onadd={readonly ? undefined : () => (editDate = !editDate)} active={editDate} testid="side-date">
 			{#if due || planned}
 				<ul class="flex flex-col gap-1">
-					{#if due}<li class="flex items-center justify-between gap-2" data-testid="side-due"><span>{t('planning.due')}: {formatWhen(fromLocalInput(due))}</span><button type="button" class="text-muted-foreground hover:text-foreground hit-area relative inline-flex size-6 items-center justify-center" aria-label={t('card.side.clear', { name: t('planning.due') })} onclick={() => { due = ''; void save(); }}><X class="size-3.5" aria-hidden="true" /></button></li>{/if}
-					{#if planned}<li class="flex items-center justify-between gap-2" data-testid="side-planned"><span>{t('planning.planned')}: {formatWhen(fromLocalInput(planned))}</span><button type="button" class="text-muted-foreground hover:text-foreground hit-area relative inline-flex size-6 items-center justify-center" aria-label={t('card.side.clear', { name: t('planning.planned') })} onclick={() => { planned = ''; void save(); }}><X class="size-3.5" aria-hidden="true" /></button></li>{/if}
+					{#if due}<li class="flex items-center justify-between gap-2" data-testid="side-due"><span>{t('planning.due')}: {formatWhen(fromLocalInput(due))}</span>{#if !readonly}<button type="button" class="text-muted-foreground hover:text-foreground hit-area relative inline-flex size-6 items-center justify-center" aria-label={t('card.side.clear', { name: t('planning.due') })} onclick={() => { due = ''; void save(); }}><X class="size-3.5" aria-hidden="true" /></button>{/if}</li>{/if}
+					{#if planned}<li class="flex items-center justify-between gap-2" data-testid="side-planned"><span>{t('planning.planned')}: {formatWhen(fromLocalInput(planned))}</span>{#if !readonly}<button type="button" class="text-muted-foreground hover:text-foreground hit-area relative inline-flex size-6 items-center justify-center" aria-label={t('card.side.clear', { name: t('planning.planned') })} onclick={() => { planned = ''; void save(); }}><X class="size-3.5" aria-hidden="true" /></button>{/if}</li>{/if}
 				</ul>
 			{/if}
 			{#if editDate}
@@ -342,7 +350,7 @@
 				<Select
 					class="min-w-0 flex-1 [&_select]:border-transparent [&_select]:bg-transparent [&_select]:px-1 [&_select]:shadow-none"
 					aria-label={t('planning.priority')}
-					disabled={!current}
+					disabled={!current || readonly}
 					value={priority}
 					onchange={(e) => { priority = Number(e.currentTarget.value); void save(); }}
 					data-testid="side-priority-select"
@@ -356,13 +364,14 @@
 
 		{@render between?.()}
 
-		<SideSection title={t('planning.reminders')} addLabel={t('card.side.reminderAdd')} onadd={() => (editRem = !editRem)} active={editRem} testid="side-reminders">
+		<div class={['contents', !phoneMore && 'max-md:hidden']}>
+		<SideSection title={t('planning.reminders')} addLabel={t('card.side.reminderAdd')} onadd={readonly ? undefined : () => (editRem = !editRem)} active={editRem} testid="side-reminders">
 			{#if reminders.length > 0}
 				<ul class="flex flex-wrap gap-1">
 					{#each uniqueKeys(reminders, (x) => x) as { item: r, key } (key)}
 						<li class="bg-secondary flex items-center gap-1 rounded-full py-0.5 pr-1 pl-2.5 text-xs" data-testid="reminder">
 							{formatWhen(r)}
-							<button type="button" class="text-muted-foreground hover:text-foreground hit-area relative inline-flex size-5 items-center justify-center" aria-label={t('planning.reminders.remove', { when: formatWhen(r) })} onclick={() => { reminders = removeReminder(reminders, r); void save(); }}><X class="size-3" aria-hidden="true" /></button>
+							{#if !readonly}<button type="button" class="text-muted-foreground hover:text-foreground hit-area relative inline-flex size-5 items-center justify-center" aria-label={t('planning.reminders.remove', { when: formatWhen(r) })} onclick={() => { reminders = removeReminder(reminders, r); void save(); }}><X class="size-3" aria-hidden="true" /></button>{/if}
 						</li>
 					{/each}
 				</ul>
@@ -376,7 +385,7 @@
 			{/if}
 		</SideSection>
 
-		<SideSection title={t('planning.recurrence')} addLabel={t('card.side.recurrenceEdit')} onadd={() => (editRecur = !editRecur)} active={editRecur} testid="side-recurrence">
+		<SideSection title={t('planning.recurrence')} addLabel={t('card.side.recurrenceEdit')} onadd={readonly ? undefined : () => (editRecur = !editRecur)} active={editRecur} testid="side-recurrence">
 			{#if summary}
 				<p data-testid="side-recurrence-value">{summary}</p>
 			{/if}
@@ -397,7 +406,7 @@
 				</div>
 			{/if}
 		</SideSection>
-		{#if current}
+		{#if current && !readonly}
 			<div class="border-t pt-3" data-testid="side-autostart">
 				<AutoStartToggle
 					{taskID}
@@ -411,6 +420,7 @@
 				/>
 			</div>
 		{/if}
+		</div>
 		{#if conflictText}
 			<p class="text-warning pt-2 text-xs" role="status" data-testid="planning-conflict">{conflictText}</p>
 		{/if}

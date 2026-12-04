@@ -22,6 +22,8 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Select } from '#lib/components/ui/select/index.js';
 	import Check from '@lucide/svelte/icons/check';
+	import ChevronDown from '@lucide/svelte/icons/chevron-down';
+	import Lock from '@lucide/svelte/icons/lock';
 	import Link2 from '@lucide/svelte/icons/link-2';
 	import SquareArrowOutUpRight from '@lucide/svelte/icons/square-arrow-out-up-right';
 	import MenuItem from '../app/MenuItem.svelte';
@@ -83,6 +85,8 @@
 	/** Bumped after every change so activity and attachments reload. */
 	let rev = $state(0);
 	let pickLabel = $state(false);
+	/** Phone: the side column shows assignee, date and priority; the rest waits behind "Weitere Felder". */
+	let moreFields = $state(false);
 	let pickDependency = $state(false);
 	let pickMilestone = $state(false);
 	let confirmDelete = $state(false);
@@ -153,6 +157,9 @@
 	const projectID = $derived(task?.projectID ?? ctx?.projectID ?? null);
 	const project = $derived(projectID ? workspace.projects.find((p) => p.id === projectID) : null);
 	const canEdit = $derived(project ? can(roleOf(project), 'addTask') : false);
+	const canComment = $derived(project ? can(roleOf(project), 'comment') : false);
+	const needEditText = $derived(t('access.need', { role: t('sharing.role.edit') }));
+	const needCommentText = $derived(t('access.need', { role: t('sharing.role.comment') }));
 	/** Starting the pipeline on a runner is the owner's right, edit access never implies it. */
 	const mayStart = $derived(project ? isOwner(project) : false);
 	const management = $derived(projectID ? workspace.modeOf(projectID) === 'management' : false);
@@ -476,6 +483,12 @@
 				{#if task || request}
 					<div class="-mt-2 flex flex-wrap items-center gap-x-4 gap-y-1" role="group" aria-label={t('id.group')} data-testid="card-ids">
 						<IdChip id={task?.id ?? request?.id ?? ''} kind="id.kind.card" testid="id-card" />
+						{#if task && isTask}
+							<!-- The current status, right under the title: a change from the menu shows here at once. -->
+							<span class={['inline-flex items-center gap-1.5 text-sm font-medium', task.status === 'in_review' ? 'text-warning' : task.status === 'in_progress' ? 'text-ui-accent' : task.status === 'done' ? 'text-success' : 'text-muted-foreground']} role="status" data-testid="card-status-head">
+								<span class="size-2 rounded-full bg-current" aria-hidden="true"></span><span class="sr-only">{t('card.side.status')}: </span>{t(`status.${task.status}` as MessageKey)}
+							</span>
+						{/if}
 						{#if card.type === 'question' && data.question}<IdChip id={data.question.id} kind="id.kind.question" testid="id-question" />{/if}
 						{#if card.type === 'review' && review}<IdChip id={review.id} kind="id.kind.review" testid="id-review" />{/if}
 					</div>
@@ -520,7 +533,7 @@
 							{:else}
 								<p class="text-muted-foreground">{t('card.withdrawn')}</p>
 							{/if}
-							<CardConversation taskID={task.id} thread={{ questionID: data.question.id }} title={t('card.chat.question')} onchanged={() => onchanged?.()} onattached={changed} />
+							<CardConversation taskID={task.id} readOnlyReason={canComment ? undefined : needCommentText} thread={{ questionID: data.question.id }} title={t('card.chat.question')} onchanged={() => onchanged?.()} onattached={changed} />
 						</section>
 					{/if}
 
@@ -528,11 +541,11 @@
 						<section class="flex flex-col gap-3" data-testid="card-decide">
 							{#each openQuestions as q (q.id)}
 								<QuestionAnswer createdAt={q.createdAt} id={q.id} prompt={q.prompt} options={q.options} blocking={q.blocking} askedBy={q.askedByLabel} size="default" projectID={task.projectID} assigneeID={q.assigneeID} assigneeName={q.assigneeName} runner={!!q.agentQuestionID} onanswered={changed} />
-								<CardConversation taskID={task.id} thread={{ questionID: q.id }} title={t('card.chat.question')} onchanged={() => onchanged?.()} onattached={changed} />
+								<CardConversation taskID={task.id} readOnlyReason={canComment ? undefined : needCommentText} thread={{ questionID: q.id }} title={t('card.chat.question')} onchanged={() => onchanged?.()} onattached={changed} />
 							{/each}
 							{#if review && review.state === 'pending'}
 								<ReviewDecision createdAt={review.createdAt} decidedAt={review.decidedAt} taskID={task.id} summary={review.summary} requestedBy={review.requestedByLabel} variants={review.variants} markdown reviewID={review.id} projectID={task.projectID} reviewerID={review.reviewerID} assigneeName={review.assigneeName} runner={!!review.agentJobID} ondecided={changed} />
-								<CardConversation taskID={task.id} thread={{ reviewID: review.id }} title={t('card.chat.review')} onchanged={() => onchanged?.()} onattached={changed} />
+								<CardConversation taskID={task.id} readOnlyReason={canComment ? undefined : needCommentText} thread={{ reviewID: review.id }} title={t('card.chat.review')} onchanged={() => onchanged?.()} onattached={changed} />
 							{/if}
 						</section>
 					{/if}
@@ -548,7 +561,7 @@
 							{#if chosen}<ReviewChosenVariant {review} {chosen} />{/if}
 							<Markdown text={review.summary} />
 							{#if review.decisionNote}<p class="border-l-2 pl-2 [overflow-wrap:anywhere] whitespace-pre-wrap" data-testid="review-note-shown">{review.decisionNote}</p>{/if}
-							<CardConversation taskID={task.id} thread={{ reviewID: review.id }} title={t('card.chat.review')} onchanged={() => onchanged?.()} onattached={changed} />
+							<CardConversation taskID={task.id} readOnlyReason={canComment ? undefined : needCommentText} thread={{ reviewID: review.id }} title={t('card.chat.review')} onchanged={() => onchanged?.()} onattached={changed} />
 						</section>
 					{/if}
 
@@ -593,7 +606,7 @@
 					{#if isTask}
 						<section class="flex flex-col gap-1.5" aria-label={t('card.attachments')} data-testid="card-attachments">
 							<h3 class="text-muted-foreground text-xs font-semibold tracking-wide uppercase">{t('card.attachments')}</h3>
-							{#key rev}<TaskAttachments taskID={task.id} onchanged={changed} />{/key}
+							{#key rev}<TaskAttachments taskID={task.id} onchanged={changed} readOnlyReason={canEdit ? undefined : needEditText} />{/key}
 						</section>
 					{/if}
 
@@ -607,7 +620,7 @@
 					{/if}
 
 					<div class="border-t pt-5">
-						<CardConversation taskID={task.id} onchanged={() => onchanged?.()} onattached={changed} />
+						<CardConversation taskID={task.id} readOnlyReason={canComment ? undefined : needCommentText} onchanged={() => onchanged?.()} onattached={changed} />
 					</div>
 
 					{:else if tab === 'history'}
@@ -636,8 +649,12 @@
 			<!-- Properties sidebar -->
 			<aside class="bg-muted/50 flex min-w-0 flex-col border-t px-4 py-2 max-md:order-1 max-md:-mx-4 max-md:border-b md:overflow-y-auto md:overscroll-contain md:border-t-0 md:border-l md:px-5" aria-label={t('card.sidebar')} data-testid="card-side">
 				{#if isTask && task}
+					{#if !canEdit}
+						<p class="text-muted-foreground flex items-start gap-2 pt-3 text-xs" data-testid="side-readonly"><Lock class="mt-px size-3.5 shrink-0" aria-hidden="true" />{needEditText}</p>
+					{/if}
 					<!-- Assignees, dependencies and milestones belong to the project: after a move they load again. -->
 					{#key task.projectID}
+						<div class={['contents', !moreFields && 'max-md:hidden']}>
 						<SideSection title={t('card.side.project')} testid="side-project">
 							{#if projectID}
 								<button type="button" class="hover:bg-muted -mx-1.5 flex min-h-8 min-w-0 items-center gap-2 rounded-lg px-1.5 text-left" data-testid="side-project-link" aria-label={t('card.side.openProject', { name: pathLabel || (project?.name ?? '') })} onclick={() => onopenproject(projectID)}>
@@ -646,25 +663,34 @@
 								</button>
 							{/if}
 						</SideSection>
+						</div>
 						<AssigneeField {task} onchanged={changed} />
-						<TaskPlanning taskID={task.id} side onsaved={changed}>
+						<TaskPlanning taskID={task.id} side readonly={!canEdit} phoneMore={moreFields} onsaved={changed}>
 							{#snippet between()}
-								<SideSection title={t('card.side.labels')} addLabel={t('card.side.labelsAdd')} onadd={() => (pickLabel = !pickLabel)} active={pickLabel} testid="side-labels">
-									<TaskLabels taskID={task.id} compact showPicker={pickLabel} />
+								<div class={['contents', !moreFields && 'max-md:hidden']}>
+								<SideSection title={t('card.side.labels')} addLabel={t('card.side.labelsAdd')} onadd={canEdit ? () => (pickLabel = !pickLabel) : undefined} active={pickLabel} testid="side-labels">
+									<TaskLabels taskID={task.id} compact showPicker={pickLabel && canEdit} readonly={!canEdit} />
 								</SideSection>
+								</div>
 							{/snippet}
 						</TaskPlanning>
 						{#if management}
-							<SideSection title={t('card.side.dependencies')} addLabel={t('card.side.dependenciesAdd')} onadd={() => (pickDependency = !pickDependency)} active={pickDependency} testid="side-dependencies">
+							<div class={['contents', !moreFields && 'max-md:hidden']}>
+							<SideSection title={t('card.side.dependencies')} addLabel={t('card.side.dependenciesAdd')} onadd={canEdit ? () => (pickDependency = !pickDependency) : undefined} active={pickDependency} testid="side-dependencies">
 								<TaskDependencies {task} compact adding={pickDependency} onchanged={changed} />
 							</SideSection>
-							<SideSection title={t('card.side.milestone')} addLabel={t('card.side.milestoneAdd')} onadd={() => (pickMilestone = !pickMilestone)} active={pickMilestone} testid="side-milestone">
+							<SideSection title={t('card.side.milestone')} addLabel={t('card.side.milestoneAdd')} onadd={canEdit ? () => (pickMilestone = !pickMilestone) : undefined} active={pickMilestone} testid="side-milestone">
 								<TaskMilestone taskID={task.id} projectID={task.projectID} adding={pickMilestone} onchanged={changed} />
 							</SideSection>
+							</div>
 						{/if}
 					{/key}
+					<button type="button" class="text-ui-accent flex min-h-11 items-center gap-1.5 py-2 text-sm font-medium md:hidden" aria-expanded={moreFields} data-testid="side-more" onclick={() => (moreFields = !moreFields)}>
+						<ChevronDown class={['size-4 transition-transform', moreFields && 'rotate-180']} aria-hidden="true" />{moreFields ? t('card.side.fewer') : t('card.side.more')}
+					</button>
 				{/if}
 
+				<div class={['contents', isTask && !moreFields && 'max-md:hidden']}>
 				<SideSection title={t('card.side.meta')} testid="side-meta">
 					<dl class="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-1.5">
 						<dt class="text-muted-foreground">{t('card.side.type')}</dt>
@@ -705,6 +731,7 @@
 						</div>
 					{/if}
 				</SideSection>
+				</div>
 
 				{#if !isTask && projectID}
 					<SideSection title={t('card.side.project')} testid="side-project">
