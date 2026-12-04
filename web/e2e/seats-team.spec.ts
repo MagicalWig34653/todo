@@ -86,7 +86,36 @@ async function scheme(p: Page, mode: 'light' | 'dark') {
 	else await expect(p.locator('html')).not.toHaveClass(/\bdark\b/);
 }
 
+/** The count line must count exactly the tiles on the page (Abnahme R2, H1). */
+async function countsMatchTiles(p: Page) {
+	const states = await p.getByTestId('seat-tile').evaluateAll((els) => els.map((e) => e.getAttribute('data-state')));
+	const n = (s: string) => states.filter((x) => x === s).length;
+	const total = states.length;
+	const expected = `${n('free')} von ${total} ${total === 1 ? 'Platz' : 'Plätzen'} frei · ${n('running')} belegt · ${n('blocked')} gesperrt`;
+	await expect(p.getByTestId('seats-summary')).toHaveText(expected);
+}
+
+/** "Sichtbar für … Ändern": the text lines, the word "Ändern" included, sit at the normal line distance (Abnahme R2, N4). */
+async function evenLines(p: Page) {
+	const gaps = await p.getByTestId('seats-visible-to').evaluate((box) => {
+		const lineHeight = parseFloat(getComputedStyle(box).lineHeight);
+		const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+		const rects: DOMRect[] = [];
+		for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+			if (!n.textContent?.trim() || (n.parentElement && n.parentElement.closest('[data-testid="seats-visibility-panel"]'))) continue;
+			const r = document.createRange();
+			r.selectNodeContents(n);
+			rects.push(...r.getClientRects());
+		}
+		const tops = [...new Set(rects.map((r) => Math.round(r.top)))].sort((a, b) => a - b);
+		return { lineHeight, gaps: tops.slice(1).map((t, i) => t - tops[i]!) };
+	});
+	for (const g of gaps.gaps) expect(g, `line gap ${JSON.stringify(gaps)}`).toBeLessThanOrEqual(gaps.lineHeight + 2);
+}
+
 async function shot(p: Page, name: string) {
+	// The sidebar loads on its own; on a desktop picture it must be complete (Abnahme R1 N4, R2 N3).
+	if ((p.viewportSize()?.width ?? 0) >= 1024) await expect(p.getByText('LAB', { exact: true }).first()).toBeVisible();
 	if (SHOTS) await p.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: false });
 }
 
@@ -144,6 +173,7 @@ test('Vaty sees whose seats these are, the count line and the tiles, but not the
 	await expect(vaty.getByTestId('seats-live')).toBeVisible();
 	await expect(vaty.getByTestId('seats-last-report')).toHaveText(/^Letzte Meldung (gerade eben|vor \d+ (Sek|Min)\.)$/);
 	await expect(vaty.getByTestId('seats-summary')).toHaveText('2 von 5 Plätzen frei · 2 belegt · 1 gesperrt');
+	await countsMatchTiles(vaty);
 	await expect(vaty.getByTestId('seats-owner-only')).toHaveText('Ampel, Kontingent und Codex sieht nur Lino.');
 	await expect(vaty.getByTestId('seats-header')).toHaveCount(0);
 	await expect(vaty.getByTestId('seats-ampel')).toHaveCount(0);
@@ -160,7 +190,7 @@ test('Vaty sees whose seats these are, the count line and the tiles, but not the
 	const readable = tile(vaty, 'claude-1');
 	await expect(readable.getByTestId('seat-state')).toHaveText('Belegt');
 	await expect(readable.getByTestId('seat-project')).toContainText(kubus.name);
-	await expect(readable.getByRole('button', { name: `Karte öffnen: ${kubus.card}` })).toBeVisible();
+	await expect(readable.getByRole('button', { name: `Karte „${kubus.card}“ öffnen` })).toBeVisible();
 	await expect(readable.getByTestId('seat-since')).toHaveText(/^seit (39|40|41) Min\.$/);
 	await expect(readable.getByTestId('seat-last-sign')).toHaveText(/^Lebenszeichen vor [234] Min\.$/);
 	await expect(readable.getByTestId('seat-deadline')).toContainText('Frist');
@@ -191,7 +221,7 @@ test('Vaty sees whose seats these are, the count line and the tiles, but not the
 
 test('the readable card opens from Vaty\'s tile', async () => {
 	await vaty.goto('/seats');
-	await tile(vaty, 'claude-1').getByRole('button', { name: `Karte öffnen: ${kubus.card}` }).click();
+	await tile(vaty, 'claude-1').getByRole('button', { name: `Karte „${kubus.card}“ öffnen` }).click();
 	await expect(vaty.getByTestId('card-dialog')).toHaveAttribute('aria-label', kubus.card);
 	await vaty.keyboard.press('Escape');
 	await expect(vaty.getByTestId('card-dialog')).toHaveCount(0);
@@ -206,6 +236,8 @@ for (const width of [1280, 390]) {
 			await expect(vaty.getByTestId('seat-tile')).toHaveCount(5);
 			await expect(tile(vaty, 'claude-2').getByTestId('seat-other-project')).toBeVisible();
 			await noOverflow(vaty, `Vaty ${width} px ${mode}`);
+			// One word for the live badge, whatever the transport (Abnahme R2, N2).
+			await expect(vaty.getByTestId('seats-live')).toHaveText('Live');
 			// The badge "Gesperrt" is readable in both schemes (WCAG 1.4.3).
 			const blocked = tile(vaty, 'claude-4').getByTestId('seat-state');
 			await expect(blocked).toHaveText('Gesperrt');
@@ -269,7 +301,14 @@ test('Vaty: loading, load error with retry, stale note in plain words', async ()
 	await vaty.route('**/v1/seats', async (route) => {
 		const res = await route.fetch();
 		const body = (await res.json()) as { shared: { updatedAt: string; stale: boolean }[] };
-		for (const b of body.shared) Object.assign(b, { updatedAt: at(-47 * MIN), stale: true });
+		// Times inside a 47 minutes old report are older still (Abnahme R2, M2).
+		for (const b of body.shared as { updatedAt: string; stale: boolean; seats: { since?: string; lastSign?: string }[] }[]) {
+			Object.assign(b, { updatedAt: at(-47 * MIN), stale: true });
+			for (const seat of b.seats) {
+				if (seat.since) seat.since = at(-90 * MIN);
+				if (seat.lastSign) seat.lastSign = at(-49 * MIN);
+			}
+		}
 		await route.fulfill({ response: res, json: body });
 	});
 	for (const [width, mode] of [[1280, 'light'], [390, 'dark']] as const) {
@@ -279,6 +318,10 @@ test('Vaty: loading, load error with retry, stale note in plain words', async ()
 		await expect(note).toContainText(/Letzte Meldung vor 4[678] Min./);
 		await expect(note).toContainText('Die Angaben können veraltet sein: Die Plätze von Lino wurden länger nicht aktualisiert.');
 		await expect(view(vaty)).not.toContainText('Brain');
+		// No green "Live" next to an old report (Abnahme R2, M1).
+		await expect(vaty.getByTestId('seats-live')).toHaveCount(0);
+		await expect(tile(vaty, 'claude-1').getByTestId('seat-last-sign')).toHaveText(/^Lebenszeichen vor (4[89]|5\d) Min\.$/);
+		await expect(tile(vaty, 'claude-1').getByTestId('seat-since')).toHaveText(/1 Std\./);
 		expect(await textContrast(note.locator('p')), `stale note ${mode}`).toBeGreaterThanOrEqual(4.5);
 		await noOverflow(vaty, `Vaty stale ${width} px ${mode}`);
 		await shot(vaty, `vaty-veraltet-${width}-${mode === 'light' ? 'hell' : 'dunkel'}`);
@@ -294,8 +337,9 @@ test('Lino sees everything as before plus who sees the seats', async () => {
 	await expect(view(lino).getByTestId('explainer')).toContainText('Was gerade läuft');
 	await expect(lino.getByTestId('seats-visible-to-text')).toHaveText('Sichtbar für: Team LAB (1 Mitglied) · Details nur bei Projekten, die sie lesen dürfen.');
 	await expect(lino.getByTestId('seats-ampel')).toContainText('Gelb');
-	// Concept 3.6: the same line as Vaty's; the instant seat (members do not see it) is not counted.
-	await expect(lino.getByTestId('seats-summary')).toHaveText('2 von 5 Plätzen frei · 2 belegt · 1 gesperrt');
+	// As before EF38C247: the owner's line counts all his tiles, the instant seat included (Abnahme R2, H1).
+	await expect(lino.getByTestId('seats-summary')).toHaveText('3 von 6 Plätzen frei · 2 belegt · 1 gesperrt');
+	await countsMatchTiles(lino);
 	await expect(lino.getByTestId('seats-owner-only')).toHaveCount(0);
 	await expect(lino.getByTestId('seats-shared')).toHaveCount(0);
 	await expect(tile(lino, 'claude-2').getByTestId('seat-project')).toContainText(formular.name);
@@ -338,7 +382,7 @@ test('Lino switches team LAB off and Vaty sees the empty page', async () => {
 	await expect(vaty.getByTestId('seats-empty')).toBeVisible({ timeout: 20_000 });
 	await expect(vaty.getByTestId('seats-empty')).toContainText('Noch keine Plätze');
 	await expect(vaty.getByTestId('seats-empty')).toContainText(
-		'Hier erscheinen Plätze, sobald jemand aus deinen Teams seine Plätze mit dir teilt.'
+		'Hier erscheinen Plätze, sobald deine Agenten welche belegen oder jemand aus deinen Teams seine Plätze mit dir teilt.'
 	);
 	await expect(view(vaty)).not.toContainText('Brain');
 	await expect(vaty.getByTestId('seat-tile')).toHaveCount(0);
@@ -368,7 +412,9 @@ for (const width of [1280, 390]) {
 			await lino.goto('/seats');
 			await scheme(lino, mode);
 			await expect(lino.getByTestId('seats-visible-to-text')).toHaveText('Sichtbar für: Team LAB (1 Mitglied) · Details nur bei Projekten, die sie lesen dürfen.');
-			await expect(lino.getByTestId('seats-summary')).toHaveText('2 von 5 Plätzen frei · 2 belegt · 1 gesperrt');
+			await expect(lino.getByTestId('seats-summary')).toHaveText('3 von 6 Plätzen frei · 2 belegt · 1 gesperrt');
+			await countsMatchTiles(lino);
+			if (width === 390) await evenLines(lino);
 			const blocked = tile(lino, 'claude-4').getByTestId('seat-state');
 			expect(await textContrast(blocked), `badge "Gesperrt" ${mode}`).toBeGreaterThanOrEqual(4.5);
 			await noOverflow(lino, `Lino ${name}`);

@@ -1,5 +1,15 @@
 # Status
 
+## Nachtrag 04.12.2026 (15): Plätze für Team-Mitglieder, Nachforderung 2 nach Abnahme R2 (Karte `EF38C247`, Erwartung f-2cf9e148; nur PWA, kein Deploy)
+
+- Anlass: Abnahme R2 „Needs changes“ (`orchestrator/runtime/abnahmen/f-2cf9e148.md`).
+- H1: Die Zählzeile zählt wieder alle gezeigten Kacheln, auch den Sofort-Platz. Lino liest wieder „3 von 6“ wie vor `EF38C247`, Vaty „2 von 5“, weil Mitglieder den Sofort-Platz nie bekommen. Ersetzt die Entscheidung aus Nachforderung 1. Die E2E prüft die Zählzeile gegen die Kacheln (`countsMatchTiles`).
+- M1/N2: Kein grünes „Live“ mehr, wenn die Meldung veraltet ist (eigene oder geteilte). Das Abzeichen heißt immer „Live“; „Automatisch aktualisiert“ ist entfallen.
+- M2: Im Veraltet-Fall der E2E sind auch „seit“ und „Lebenszeichen“ gealtert; die Bilder sind neu aufgenommen.
+- N1: „Karte „…“ öffnen“ statt „Karte öffnen: …“. N3: Desktop-Bilder warten auf die fertige Seitenleiste. N4: Der Knopf „Ändern“ vergrößert auf dem Handy den Zeilenabstand nicht mehr (Trefferfläche 44 px bleibt). N5: Der Leertext nennt auch eigene Agenten.
+- Tests: zuerst rot (vitest 3/37, E2E rot bei Leertext, Link-Name, „Live“ bei veraltet und Zählzeile), dann vitest 1055/1055, svelte-check 0 Fehler, E2E `seats-team` 16/16 und `seats` 13/13.
+- Offen: „Letzte Meldung vor … Min.“ steht im Veraltet-Fall oben und fett im Hinweis (gewollt doppelt, keine Abweichung).
+
 ## Nachtrag 03.12.2026: Nachforderung f-131cbb00 zu Schritt 7 (Karte `7CF265B4`; nur Server, kein Deploy)
 
 - B1 (K3): MCP `update_milestone` (Titel/Datum, Zuordnungen bleiben) und `get_timeline` (bis 400 Tage, `unscheduled: true` für „Ohne Termin“), nur Grant-Projekte.

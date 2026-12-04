@@ -24,10 +24,10 @@ export function groupSeats<T extends AnySeat>(seats: readonly T[]): SeatGroup<T>
 
 export const groupTitle = (kind: SeatKind, count: number): string => t(`seats.group.${kind}${count === 1 ? 'One' : ''}` as MessageKey);
 
-/** The instant seat is not counted: members do not see it, and owner and member read the same line (concept 3.6). */
+/** Counts every seat shown, the instant seat included, so the line matches the tiles (Abnahme R2, H1). Members never receive the instant seat. */
 export function seatCounts(seats: readonly AnySeat[]): SeatCounts {
 	const c: SeatCounts = { running: 0, free: 0, blocked: 0 };
-	for (const s of seats) if (s.kind !== 'instant' && s.state in c) c[s.state] += 1;
+	for (const s of seats) if (s.state in c) c[s.state] += 1;
 	return c;
 }
 /** "2 von 5 Plätzen frei · 2 belegt · 1 gesperrt"; the total is the number of seats shown. Same line for the owner and for members. */
