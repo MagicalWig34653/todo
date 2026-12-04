@@ -1,12 +1,12 @@
 openapi: 3.1.0
 info:
   title: Todolino OAuth und MCP
-  version: 1.33.0
+  version: 1.34.0
   description: >-
     OAuth-Zustimmung als Browserseite und JSON-API.
     MCP Streamable HTTP mit Initialize-Profil bis 2025-11-25; keine vollständige
     Konformität mit 2026-07-28. Reale Clientkompatibilität separat prüfen.
-    1.33.0 (Karte 491F9845, additiv, Handbuch 1.78.0, contracts/deploy.yaml 1.18.0): pull_server_changes und open_server_changes_pr
+    1.34.0 (Karte 491F9845, additiv, Handbuch 1.79.0, contracts/deploy.yaml 1.18.0): pull_server_changes und open_server_changes_pr
     nehmen optional blocks (einzelne Abschnitte geänderter Dateien). Keine neuen Werkzeuge und Scopes.
     1.31.0 (Karte D784060E, additiv): list_for_me listet auch Karten, die eine Person dieser Verbindung übergeben hat
     (assigneeConnectionID, assignments.yaml 1.2.0); Karten tragen assigneeConnectionID und assigneeConnectionName.
@@ -110,6 +110,8 @@ info:
     Beide nur in Projekten des Grants. Keine neuen Scopes.
     1.32.0 (Karte 385ECBD5 Telefon T3 Server, additiv, Handbuch 1.77.0, contracts/calls.yaml 1.0.0): neue Werkzeuge start_call (tasks:write,
     klingelt per VoIP-Push nur auf den Geräten des eigenen Kontos) und list_calls (tasks:read, Anrufliste des Kontos). Keine neuen Scopes.
+    1.33.0 (Abnahme f-035a0d1d, Handbuch 1.78.0, contracts/calls.yaml 1.1.0): start_call klingelt nie in der Nachtruhe (22:00 bis 07:00 Uhr
+    Berliner Zeit); dann Fehler quiet_hours, kein Anruf angelegt. Keine neuen Werkzeuge oder Scopes.
 servers:
   - url: http://localhost:28080
 paths:
