@@ -6,6 +6,7 @@ import {
 	sharedIntroText, sharedNoSeatsText, sharedStaleText, sharedTitle, sinceText, summaryText, teamLabel, visibleToText
 } from '../src/lib/seats';
 import { t } from '../src/lib/i18n/index';
+import { de } from '../src/lib/i18n/de';
 
 const NOW = new Date('2026-12-02T12:00:00Z');
 const ago = (ms: number) => new Date(NOW.getTime() - ms).toISOString();
@@ -233,13 +234,22 @@ describe('the count line counts the shown tiles', () => {
 	});
 });
 
+describe('one word for the live badge (Abnahme R3, N1)', () => {
+	it('no view says "Automatisch aktualisiert" instead of "Live"', () => {
+		expect(Object.values(de)).not.toContain('Automatisch aktualisiert');
+		expect(t('now.live')).toBe('Live');
+		expect(t('seats.live')).toBe('Live');
+	});
+});
+
 describe('texts a member reads have no jargon', () => {
 	const jargon = /Brain|meld(e|est|et)\b/;
 	it('describes the page without "Brain"', () => expect(t('seats.hint')).not.toMatch(jargon));
 	it('explains the empty page without "Brain" or "melden"', () => {
 		expect(t('seats.emptyHint')).not.toMatch(jargon);
-		// Abnahme R2, N5: also names the own seats for an account whose agents take seats.
-		expect(t('seats.emptyHint')).toBe('Hier erscheinen Plätze, sobald deine Agenten welche belegen oder jemand aus deinen Teams seine Plätze mit dir teilt.');
+		// Abnahme R2 N5 and R3 N3: names the own seats too, without assuming the reader has agents.
+		expect(t('seats.emptyHint')).toBe('Hier erscheinen Plätze, sobald in deinem Konto welche belegt sind oder jemand aus deinen Teams seine Plätze mit dir teilt.');
+		expect(t('seats.emptyHint')).not.toMatch(/Agent/);
 	});
 	it('says plainly that shared seats may be out of date', () => {
 		expect(sharedStaleText('Lino')).toBe('Die Angaben können veraltet sein: Die Plätze von Lino wurden länger nicht aktualisiert.');

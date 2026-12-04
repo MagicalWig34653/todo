@@ -9,7 +9,7 @@ export const deSeats = {
 	'seats.retry': 'Erneut versuchen',
 	'seats.live': 'Live',
 	'seats.empty': 'Noch keine Plätze',
-	'seats.emptyHint': 'Hier erscheinen Plätze, sobald deine Agenten welche belegen oder jemand aus deinen Teams seine Plätze mit dir teilt.',
+	'seats.emptyHint': 'Hier erscheinen Plätze, sobald in deinem Konto welche belegt sind oder jemand aus deinen Teams seine Plätze mit dir teilt.',
 	'seats.lastReport': 'Letzte Meldung vor {duration}',
 	'seats.lastReportNow': 'Letzte Meldung gerade eben',
 	'seats.staleNote': 'Die Angaben können veraltet sein: Das Brain hat sich länger nicht gemeldet.',

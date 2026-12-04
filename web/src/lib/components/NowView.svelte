@@ -16,7 +16,6 @@
 	let data = $state<OverviewNow | null>(null);
 	let failed = $state(false);
 	let loading = $state(true);
-	let live = $state(false);
 	let expanded = $state<ExpandedMap>(loadExpanded());
 	/** Re-evaluates relative ages and the quiet boundary without refetching (every 30 s). */
 	let now = $state(new Date());
@@ -40,7 +39,6 @@
 			data = next;
 			failed = false;
 			now = new Date();
-			live = liveRefresh.mode === 'live';
 		} catch {
 			failed = true;
 		} finally {
@@ -57,14 +55,9 @@
 	onMount(() => {
 		void load();
 		const unsubscribe = startLiveRefresh(refresh);
-		// The handshake can finish after the first load (it starts once the page is quiet): keep the badge in step.
-		const unmode = liveRefresh.onMode((m) => {
-			if (data) live = m === 'live';
-		});
 		ticker = setInterval(() => (now = new Date()), 30_000);
 		return () => {
 			unsubscribe();
-			unmode();
 		};
 	});
 	onDestroy(() => clearInterval(ticker));
@@ -88,7 +81,7 @@
 		{#snippet actions()}
 			{#if data}
 				<span class="inline-flex items-center gap-1.5" role="status" aria-live="polite">
-					<Badge variant="success" data-testid="now-live"><Radio class="size-3" aria-hidden="true" />{live ? t('now.live') : t('now.liveAuto')}</Badge>
+					<Badge variant="success" data-testid="now-live"><Radio class="size-3" aria-hidden="true" />{t('now.live')}</Badge>
 					<span class="text-muted-foreground text-[13px]" data-testid="now-asof">{t('now.asOf', { time: asOf })}</span>
 				</span>
 			{/if}

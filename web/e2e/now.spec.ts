@@ -86,7 +86,7 @@ test.beforeAll(async ({ browser }) => {
 
 test('shows header, live badge, stand time and the active project as a closed row that opens', async () => {
 	await expect(page.getByTestId('view-heading')).toHaveText('Jetzt');
-	await expect(page.getByTestId('now-live')).toContainText('Live');
+	await expect(page.getByTestId('now-live')).toHaveText('Live');
 	await expect(page.getByTestId('now-asof')).toContainText('Stand');
 	await expect(page).toHaveTitle(/Jetzt/);
 	await expect(page.getByRole('link', { name: 'Jetzt' }).or(page.getByRole('button', { name: 'Jetzt' })).first()).toBeVisible();
