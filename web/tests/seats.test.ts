@@ -223,11 +223,13 @@ describe('api.seats', () => {
 });
 
 // Nachforderung 1 (f-2cf9e148, Abnahme R1): same count line for owner and member, member texts without jargon.
-describe('same count line for owner and member (concept 3.6)', () => {
-	it('leaves the instant seat out of the count, as members do not see it', () => {
+// Nachforderung 2 (Abnahme R2, H1): the count line counts exactly the tiles shown. The owner sees the instant seat and counts it
+// (as before EF38C247); members do not get it from the server, so their line has one seat less.
+describe('the count line counts the shown tiles', () => {
+	it('counts the instant seat the owner sees', () => {
 		const seats = [seat('claude-1', { state: 'running' }), seat('claude-2'), seat('codex-1', { kind: 'codex' }), seat('sofort', { kind: 'instant' })];
-		expect(seatCounts(seats)).toEqual({ running: 1, free: 2, blocked: 0 });
-		expect(summaryText(seatCounts(seats))).toBe('2 von 3 Plätzen frei · 1 belegt · 0 gesperrt');
+		expect(seatCounts(seats)).toEqual({ running: 1, free: 3, blocked: 0 });
+		expect(summaryText(seatCounts(seats))).toBe('3 von 4 Plätzen frei · 1 belegt · 0 gesperrt');
 	});
 });
 
@@ -236,7 +238,8 @@ describe('texts a member reads have no jargon', () => {
 	it('describes the page without "Brain"', () => expect(t('seats.hint')).not.toMatch(jargon));
 	it('explains the empty page without "Brain" or "melden"', () => {
 		expect(t('seats.emptyHint')).not.toMatch(jargon);
-		expect(t('seats.emptyHint')).toBe('Hier erscheinen Plätze, sobald jemand aus deinen Teams seine Plätze mit dir teilt.');
+		// Abnahme R2, N5: also names the own seats for an account whose agents take seats.
+		expect(t('seats.emptyHint')).toBe('Hier erscheinen Plätze, sobald deine Agenten welche belegen oder jemand aus deinen Teams seine Plätze mit dir teilt.');
 	});
 	it('says plainly that shared seats may be out of date', () => {
 		expect(sharedStaleText('Lino')).toBe('Die Angaben können veraltet sein: Die Plätze von Lino wurden länger nicht aktualisiert.');
@@ -245,4 +248,9 @@ describe('texts a member reads have no jargon', () => {
 	it('says plainly that a shared block has no seats to show', () => {
 		expect(sharedNoSeatsText('Lino')).toBe('Zurzeit sind keine Plätze von Lino zu sehen.');
 	});
+});
+
+describe('wording on the tile (Abnahme R2)', () => {
+	it('quotes the card title instead of a second colon (N1)', () =>
+		expect(t('seats.openCard', { title: 'Startseite: Team-Bereich' })).toBe('Karte „Startseite: Team-Bereich“ öffnen'));
 });

@@ -121,7 +121,7 @@ test('without a snapshot the page says what is missing', async () => {
 	await page.goto('/seats');
 	await expect(page.getByTestId('view-heading')).toHaveText('Plätze');
 	await expect(page.getByTestId('seats-empty')).toContainText('Noch keine Plätze');
-	await expect(page.getByTestId('seats-empty')).toContainText('Hier erscheinen Plätze, sobald jemand aus deinen Teams seine Plätze mit dir teilt.');
+	await expect(page.getByTestId('seats-empty')).toContainText('Hier erscheinen Plätze, sobald deine Agenten welche belegen oder jemand aus deinen Teams seine Plätze mit dir teilt.');
 	await expect(page.getByTestId('seat-tile')).toHaveCount(0);
 	await expect(page.getByTestId('seats-stale')).toHaveCount(0);
 });
@@ -150,7 +150,7 @@ test('header, groups and tiles show what the Brain reported', async () => {
 	await expect(page.getByTestId('seats-codex')).toContainText('34 % verbraucht · 50 % erlaubt');
 	await expect(page.getByTestId('seats-reset')).toContainText(/\d\d\.\d\d\., \d\d:\d\d \(in [23] Std\.\)/);
 	await expect(page.getByTestId('seats-note')).toContainText('Wochenziel-Bremse');
-	await expect(page.getByTestId('seats-summary')).toHaveText('1 von 4 Plätzen frei · 2 belegt · 1 gesperrt');
+	await expect(page.getByTestId('seats-summary')).toHaveText('2 von 5 Plätzen frei · 2 belegt · 1 gesperrt');
 	await expect(page.getByTestId('seats-last-report')).toContainText('Letzte Meldung');
 	await expect(page.getByTestId('seats-stale')).toHaveCount(0);
 
@@ -189,8 +189,8 @@ test('header, groups and tiles show what the Brain reported', async () => {
 test('a seat with card and project opens its card', async () => {
 	await publish(report());
 	await page.goto('/seats');
-	const open = tile('claude-1').getByRole('button', { name: `Karte öffnen: ${task.title}` });
-	await expect(open).toHaveText(`Karte öffnen: ${task.title}`);
+	const open = tile('claude-1').getByRole('button', { name: `Karte „${task.title}“ öffnen` });
+	await expect(open).toHaveText(`Karte „${task.title}“ öffnen`);
 	await open.focus();
 	await page.keyboard.press('Enter');
 	await expect(page.getByTestId('card-dialog')).toBeVisible();
@@ -206,9 +206,9 @@ test('a seat opens its card by task ID without a project ID and omits the action
 	await expect(tile('claude-2').getByTestId('seat-card')).toHaveCount(0);
 	await expect(tile('claude-2').getByRole('link').or(tile('claude-2').getByRole('button'))).toHaveCount(0);
 
-	const open = tile('claude-1').getByRole('button', { name: `Karte öffnen: ${cardID()}` });
+	const open = tile('claude-1').getByRole('button', { name: `Karte „${cardID()}“ öffnen` });
 	await expect(open).toBeVisible();
-	await expect(open).toHaveText(`Karte öffnen: ${cardID()}`);
+	await expect(open).toHaveText(`Karte „${cardID()}“ öffnen`);
 	const action = (await open.boundingBox())!;
 	const row = (await tile('claude-1').getByTestId('seat-card').boundingBox())!;
 	expect(action.width, 'blank space beside the action stays outside its hit target').toBeLessThan(row.width);
@@ -226,6 +226,8 @@ test('a stale snapshot says when the Brain last reported', async () => {
 	const note = page.getByTestId('seats-stale');
 	await expect(note).toContainText('Letzte Meldung vor 47 Min.');
 	await expect(note).toContainText('veraltet');
+	// No green "Live" next to an old report (Abnahme R2, M1).
+	await expect(page.getByTestId('seats-live')).toHaveCount(0);
 	await expect(page.getByTestId('seat-tile')).toHaveCount(5);
 });
 
@@ -284,7 +286,7 @@ for (const width of [320, 390, 1280]) {
 				await publish(reportWithoutCardProject());
 				await page.goto('/seats');
 				await page.setViewportSize({ width, height: 1100 });
-				const open = tile('claude-1').getByRole('button', { name: `Karte öffnen: ${cardID()}` });
+				const open = tile('claude-1').getByRole('button', { name: `Karte „${cardID()}“ öffnen` });
 				await expect(open).toBeVisible();
 				await page.screenshot({ path: `${SHOTS}/aktion-${name}.png` });
 				await open.click();
