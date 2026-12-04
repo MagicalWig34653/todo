@@ -3,7 +3,7 @@
 ## Nachtrag 04.12.2026 (19): Telefon T1-5, OpenAI-Stimme vom Server (Karte `E0D21E27`, Erwartung f-af159cb8; Backend, kein Deploy)
 
 - Neu: `POST /v1/runner/voice/jobs/{id}/speech` (WAV), Kosten je Person und Monat (`voice_speech_usage`, Grenze 5 EUR), Schlüssel nur aus der Umgebung, Export `speechUsage`, Overlay `stack.openai.yaml` (`OPENAI_TTS_ENABLED`). Vertrag `voice.yaml` 1.5.0, ADR 0030 Nachtrag T1-5, ENTSCHEIDUNGEN Nr. 17. Migration `AddVoiceSpeech` (additiv).
-- Tests zuerst rot: `ff127752` (VoiceSpeechTests 12/12 rot).
+- Tests zuerst rot: `ff127752` (VoiceSpeechTests 12/12 rot). Gruen: volle Suite auf MariaDB 1410 (20 uebersprungen, 0 Fehler; eigener Container), auf SQLite 1410 mit 1 Fehler (config-extra.tsv ohne Grenzen), behoben in `ffe7df0f`; E2E Runner → Server → OpenAI-Stub (Apple `scripts/voice-live.sh`).
 - Deploy (Lino): Secret `todo_openai_key` anlegen, `OPENAI_TTS_ENABLED=true`. Ohne Schlüssel antwortet der Endpunkt 503 und die Runner sprechen lokal. Alte Runner mit `--cloud-tts` laufen bis zum Update unverändert selbst gegen OpenAI.
 - Offen: Grenze je Person und Recht „Sprache nutzen“ (4504D313); Verbrauchsanzeige in der App (Review 0E324BAB); echter OpenAI-Aufruf nicht geprüft (kein Schlüssel in der Session).
 
