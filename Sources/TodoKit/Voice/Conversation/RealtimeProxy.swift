@@ -608,12 +608,17 @@ struct WebSocketRealtimeUpstream: RealtimeUpstream {
         headers.add(name: .authorization, value: "Bearer \(apiKey)")
         headers.add(name: "OpenAI-Beta", value: "realtime=v1")
         let box = SocketBox()
-        try await WebSocket.connect(to: url, headers: headers, configuration: .init(maxFrameSize: Self.maxFrame),
-                                    on: MultiThreadedEventLoopGroup.singleton) { ws in
+        guard let parsed = URL(string: url), let host = parsed.host, let scheme = parsed.scheme else { throw Abort(.badGateway) }
+        // The query (`model=…`) goes with the path: the URL variant of the client lost it in the handshake (E2E test).
+        let path = parsed.path + (parsed.query.map { "?\($0)" } ?? "")
+        let future: EventLoopFuture<Void> = WebSocket.connect(scheme: scheme, host: host, port: parsed.port ?? (scheme == "wss" ? 443 : 80),
+            path: path, query: nil, headers: headers, configuration: .init(maxFrameSize: Self.maxFrame),
+            on: MultiThreadedEventLoopGroup.singleton) { ws in
             box.set(ws)
             ws.onText { _, text in await onText(text) }
             ws.onClose.whenComplete { _ in Task { await onClose() } }
         }
+        try await future.get()
         return RealtimeLink(send: { text in try? await box.get()?.send(text) },
                             close: { try? await box.get()?.close() })
     }
