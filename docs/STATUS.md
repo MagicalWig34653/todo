@@ -1,5 +1,31 @@
 # Status
 
+## Nachtrag 04.12.2026 (20): Server-Änderungen holen, Nachforderung nach Abnahme R1 (Karte `D784060E`, f-8295eda5; nur PWA, kein Deploy)
+
+- Anlass: Abnahme R1 „Block“ (`orchestrator/runtime/abnahmen/f-8295eda5.md`).
+- Kartenfenster: „Zuständig“ zeigt „Agent „…““ statt „Niemand“, wenn die Karte einer Verbindung übergeben ist. Die Zeile „Agent: Verbindung …“ erscheint nur noch, wenn zusätzlich eine Person zuständig ist.
+- Kein stilles Hochladen:
+  - Sind beim Holen noch Uploads vorausgewählt, fragt die PWA immer erst nach: „1 Änderung auf … hochladen und 1 Änderung als Pull Request holen?“.
+  - Die Rückfrage listet beide Dateien. Knöpfe: Abbrechen, „Nur holen, nichts hochladen“ (verwirft den Plan) oder Freigeben.
+  - Hauptknopf: nur Holen → „1 Änderung holen (Pull Request)“; gemischt → „… synchronisieren, … holen (Pull Request)“.
+- Nach dem Holen:
+  - Die Zeile zeigt „Im Pull Request #N“. Kein zweites „← Holen“, kein vorgewählter Upload, kein „ungelöster Konflikt“ mehr.
+  - Die Meldung nennt die Datei: „Branch angelegt, Pull Request #12 mit about.php geöffnet.“
+- Andere Branches: Statt einer fehlenden Option steht dort „Holen ist vom Standard-Branch aus möglich.“.
+- Ohne Verbindung sagt der Hinweis, wo man sie einrichtet: „Teilen“ → „Verbundene Apps“.
+- Blöcke: Folgekarte `491F9845` „Blöcke holen“ (Brain-Entscheidung 2FBD8612). Die alten Bilder vom 2.12. sind im Kartenchat als veraltet markiert.
+- Tests:
+  - Zuerst rot: E2E `deploy-tab`, Holen-Test scheitert an der Knopfbeschriftung.
+  - Danach grün: `deploy-tab` 18/18 in Chromium, Firefox und WebKit. Darunter der Mischfall (nichts an `/approve`, ein `/reject`), der Schalter wird in der Ziel-Einstellung der PWA bedient, und der Hinweis auf anderen Branches.
+  - vitest 1101/1101 (Testdaten neutral „Beispiel“), svelte-check 0 Fehler.
+- Bilder in `docs/screenshots/deploy-reiter/`, jeweils 390/1280 px, hell und dunkel:
+  - `holen-auswahl`, `nach-holen`, `karte-zustaendig`
+  - `gemischt-auswahl`, `gemischt-rueckfrage`
+  - `schalter-an`, `schalter-aus`, `ergebnis-schalter-aus`
+  - `github-fehler`, `uebergabe-fehlgeschlagen`
+  - `holen-pruefkarte-ohne-verbindung`
+- Die alten Bilder `holen-pruefkarte-verbindung-*` und `pruefkarte-verbindung-*` sind entfernt.
+
 ## Nachtrag 04.12.2026 (19): Plätze-Ansicht, Warteschlange gebaut (Karte `15E7AF83` Teil 2, Auftrag f-875cbf10; Backend + PWA + Vertrag, kein Deploy)
 
 - Grundlage: Linos Wahl A · Rangliste (0433591A) und 1BB8EFC2 („Auf Nr. 1 setzen“, Vorrang 1 bleibt vorn, dann „Auf Nr. 2 setzen“). Der Orchestrator-Teil (queue in `report_seats`) war fertig; der Zweig `k1/plaetze-kopf-zaehlung` (verborgene Plätze als Zahl, knappe Codex-Kachel) ist eingemischt.
