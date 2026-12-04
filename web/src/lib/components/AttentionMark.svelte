@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { t } from '#lib/i18n/index.js';
-	import { markParts, type Mark } from '#lib/sidebarAttention.js';
+	import { capCount, markParts, type Mark } from '#lib/sidebarAttention.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import OctagonAlert from '@lucide/svelte/icons/octagon-alert';
 	import MessageCircleQuestion from '@lucide/svelte/icons/message-circle-question-mark';
@@ -31,7 +31,11 @@
 				? t('sidebar.attention.blocking', { count: mark.count, blocking: mark.blocking })
 				: t('sidebar.attention.open', { count: mark.count })) + (stale ? t('sidebar.attention.staleSuffix') : '')
 	);
-	const part = $derived(['inline-flex shrink-0 items-center justify-center rounded-full leading-none', small ? 'h-[18px] min-w-[18px] gap-px px-1 text-[11px]' : 'h-5 min-w-5 gap-0.5 px-1 text-xs']);
+	// Phone tab: tighter padding, so "⚠9+" and "9+" fit beside the icon without reaching the next tab (acceptance round 4).
+	const part = $derived(['inline-flex shrink-0 items-center justify-center rounded-full leading-none', small ? 'h-[18px] min-w-[18px] gap-px px-0.5 text-[11px]' : 'h-5 min-w-5 gap-0.5 px-1 text-xs']);
+	// Big numbers are capped (acceptance round 4): "9+" on the tab and in project rows (narrow: shared rows also carry the
+	// owner and the task count), "99+" at "Für dich"; tooltip, screen reader words and the "Für dich" page keep the exact numbers.
+	const max = $derived(small || !all ? 9 : 99);
 	// Phone tab: 12px, the warning octagon was not recognisable at 10px (acceptance round 2).
 	const icon = $derived(small ? 'size-3 shrink-0' : 'size-3.5 shrink-0');
 </script>
@@ -55,19 +59,19 @@
 			<!-- Its own colour and its own shape: an octagon, not only red. -->
 			<span class={[part, 'bg-destructive text-background font-semibold']} data-part="blocking">
 				<OctagonAlert class={icon} aria-hidden="true" data-icon="blocking" />
-				<span aria-hidden="true">{parts.blocking}</span>
+				<span aria-hidden="true">{capCount(parts.blocking, max)}</span>
 			</span>
 		{/if}
 		{#if parts.open > 0}
 			{#if all}
 				<!-- "Für dich" counts more than questions and reviews: filled, without their icons, so it does not read like a project mark. -->
 				<span class={[part, 'bg-ui-accent text-ui-accent-foreground font-semibold']} data-part="open" data-kind="total">
-					<span aria-hidden="true">{parts.open}</span>
+					<span aria-hidden="true">{capCount(parts.open, max)}</span>
 				</span>
 			{:else}
 				<span class={[part, 'text-ui-accent-ink ring-ui-accent/45 font-medium ring-1 ring-inset']} data-part="open" data-kind="project">
 					{#if parts.icon === 'review'}<ClipboardCheck class={icon} aria-hidden="true" data-icon="review" />{:else if parts.icon === 'mixed'}<!-- Both kinds wait: both icons (two speech bubbles read as "Chat", acceptance round 2). --><MessageCircleQuestion class={icon} aria-hidden="true" data-icon="question" /><ClipboardCheck class={icon} aria-hidden="true" data-icon="review" />{:else}<MessageCircleQuestion class={icon} aria-hidden="true" data-icon="question" />{/if}
-					<span aria-hidden="true">{parts.open}</span>
+					<span aria-hidden="true">{capCount(parts.open, max)}</span>
 				</span>
 			{/if}
 		{/if}
