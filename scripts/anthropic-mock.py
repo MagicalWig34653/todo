@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+"""Stand-in for the Anthropic Messages API in the E2E specs assistant-chat (ADR 0049, card A3402FAD). Never a real call.
+
+Usage: python3 -I scripts/anthropic-mock.py <port> <expected key>     (listens on 127.0.0.1 only)
+
+Answers POST /v1/messages deterministically from the new chat message (field neue_nachricht.text of the user turn):
+  contains "unklar"    -> art brain (the server stays silent, the message stays for the brain)
+  contains "schwierig" -> Haiku says art schwierig, Sonnet answers
+  contains "teuer"     -> answer that reports 8.2 million input tokens (0.82 $ at the Haiku price, pushes a 1 $ limit past 80 %)
+  anything else        -> a short answer
+Rejects requests without the expected key, without anthropic-version or without the cached system prompt (401/400), so a
+wrong request shows up in the spec as a missing answer.
+"""
+import json
+import sys
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+PORT = int(sys.argv[1])
+KEY = sys.argv[2]
+
+
+def reply(model, art, text, input_tokens=1200, output_tokens=40):
+    payload = json.dumps({"art": art, "text": text}, ensure_ascii=False)
+    return {
+        "id": "msg_e2e", "type": "message", "role": "assistant", "model": model,
+        "content": [{"type": "text", "text": payload}],
+        "stop_reason": "end_turn",
+        "usage": {"input_tokens": input_tokens, "output_tokens": output_tokens,
+                  "cache_creation_input_tokens": 0, "cache_read_input_tokens": 900},
+    }
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, fmt, *args):
+        sys.stderr.write("anthropic-mock: " + (fmt % args) + "\n")
+
+    def send(self, status, body):
+        data = json.dumps(body).encode()
+        self.send_response(status)
+        self.send_header("content-type", "application/json")
+        self.send_header("content-length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        self.send(200, {"ok": True}) if self.path == "/health" else self.send(404, {"error": "not_found"})
+
+    def do_POST(self):
+        if self.path != "/v1/messages":
+            return self.send(404, {"type": "error", "error": {"type": "not_found_error"}})
+        if self.headers.get("x-api-key") != KEY:
+            return self.send(401, {"type": "error", "error": {"type": "authentication_error"}})
+        if not self.headers.get("anthropic-version"):
+            return self.send(400, {"type": "error", "error": {"type": "invalid_request_error", "message": "version"}})
+        body = json.loads(self.rfile.read(int(self.headers.get("content-length", "0"))) or b"{}")
+        system = body.get("system") or [{}]
+        if system[0].get("cache_control", {}).get("type") != "ephemeral":
+            return self.send(400, {"type": "error", "error": {"type": "invalid_request_error", "message": "cache"}})
+        model = body.get("model", "")
+        try:
+            context = json.loads(body["messages"][-1]["content"])
+            text = context["neue_nachricht"]["text"].lower()
+        except (KeyError, IndexError, ValueError, TypeError):
+            return self.send(400, {"type": "error", "error": {"type": "invalid_request_error", "message": "context"}})
+        if "unklar" in text:
+            return self.send(200, reply(model, "brain", ""))
+        if "schwierig" in text:
+            if "haiku" in model:
+                return self.send(200, reply(model, "schwierig", ""))
+            return self.send(200, reply(model, "antwort", "Gründlich geprüft: Die Karte ist offen, als Nächstes kommt der Test."))
+        if "teuer" in text:
+            return self.send(200, reply(model, "antwort", "Erledigt, das war eine lange Antwort.", input_tokens=8_200_000))
+        return self.send(200, reply(model, "antwort", "Die Karte ist noch offen und wartet auf den Test."))
+
+
+ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()

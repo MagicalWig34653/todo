@@ -92,6 +92,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
 			{ id: 'verwaltung-live', label: 'settings.verwaltung-live', description: 'settings.verwaltung-live.description', keywords: 'live aktualisierung polling warten', adminOnly: true },
 			{ id: 'verwaltung-aufraeumen', label: 'settings.verwaltung-aufraeumen', description: 'settings.verwaltung-aufraeumen.description', keywords: 'aufräumen cleanup sync aufbewahrung tage', adminOnly: true },
 			{ id: 'verwaltung-instanz', label: 'settings.verwaltung-instanz', description: 'settings.verwaltung-instanz.description', keywords: 'instanz name darstellung branding', adminOnly: true },
+			{ id: 'verwaltung-claude-api', label: 'settings.verwaltung-claude-api', description: 'settings.verwaltung-claude-api.description', keywords: 'claude api anthropic assistent chat antworten haiku sonnet verbrauch kosten limit', adminOnly: true },
 			{ id: 'verwaltung-apple', label: 'settings.verwaltung-apple', description: 'settings.verwaltung-apple.description', keywords: 'apple app ids passkey aasa', adminOnly: true },
 			{ id: 'verwaltung-system', label: 'settings.verwaltung-system', description: 'settings.verwaltung-system.description', keywords: 'system health status bereit datenbank wartung', adminOnly: true }
 		]
@@ -109,7 +110,8 @@ export const SERVER_CATEGORY_BY_ENTRY: Record<string, string> = {
 	'verwaltung-live': 'live',
 	'verwaltung-aufraeumen': 'maintenance',
 	'verwaltung-instanz': 'branding',
-	'verwaltung-apple': 'apple'
+	'verwaltung-apple': 'apple',
+	'verwaltung-claude-api': 'assistant'
 };
 
 /** Entry id -> English URL slug (`/settings/<slug>`). Ids that are missing here are their own slug. */
@@ -137,6 +139,7 @@ export const SETTINGS_SLUGS: Record<string, string> = {
 	'verwaltung-aufraeumen': 'admin-cleanup',
 	'verwaltung-instanz': 'admin-instance',
 	'verwaltung-apple': 'admin-apple',
+	'verwaltung-claude-api': 'admin-claude-api',
 	'verwaltung-system': 'admin-system'
 };
 const ID_OF_SLUG: Record<string, string> = Object.fromEntries(Object.entries(SETTINGS_SLUGS).map(([id, slug]) => [slug, id]));

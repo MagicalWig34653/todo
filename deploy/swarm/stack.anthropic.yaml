@@ -1,0 +1,17 @@
+version: '3.8'
+# Optional overlay: API key for the server's own Claude API connection (chat answers, ADR 0049, docs/KONFIGURATION.md).
+# scripts/swarm-deploy.sh adds this file automatically when ANTHROPIC_KEY_ENABLED=true is set in the env file.
+# Needs the external Swarm secret todo_anthropic_key (name via ANTHROPIC_KEY_SECRET), created by the operator:
+#   printf '%s' '<key>' | docker secret create todo_anthropic_key -
+# Without the key the chat assistant stays off. Projects still need to be released (assistant.projects).
+x-anthropic: &anthropic
+  environment:
+    ANTHROPIC_API_KEY_FILE: /run/secrets/anthropic_key
+  secrets: [anthropic_key]
+services:
+  backend: *anthropic
+  backend-pinned: *anthropic
+secrets:
+  anthropic_key:
+    external: true
+    name: ${ANTHROPIC_KEY_SECRET:-todo_anthropic_key}

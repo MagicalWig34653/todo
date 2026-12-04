@@ -34,7 +34,9 @@ fi
 NAME="e2e-ci-$$"
 failed=""; advisory=""; ran=0
 SFTP="e2e-ci-sftp-$$"
-cleanup() { docker rm -f "$NAME" >/dev/null 2>&1 || true; }
+MOCK="e2e-ci-anthropic-$$"
+BACKEND_ENV=""
+cleanup() { docker rm -f "$MOCK" "$NAME" >/dev/null 2>&1 || true; }
 cleanup_all() { cleanup; docker rm -f "$SFTP" >/dev/null 2>&1 || true; }
 trap cleanup_all EXIT INT TERM
 
@@ -60,10 +62,22 @@ start_backend() {
   docker run -d --rm --name "$NAME" -p "127.0.0.1:$PORT:8080" \
     -e DATABASE_DRIVER=sqlite -e DB_NAME=/tmp/e2e.sqlite \
     -e RP_ID=localhost -e RP_NAME=Todolino -e RP_ORIGIN="$ORIGIN" -e OAUTH_ISSUER="$ORIGIN" -e BOOTSTRAP_TOKEN=dev-bootstrap-only -e SETTINGS_ENCRYPTION_KEY="$ENC_KEY" \
-    --entrypoint sh "$IMAGE" -c 'todo-app migrate --yes && exec todo-app serve --env production --hostname 0.0.0.0 --port 8080' >/dev/null || return 1
+    $BACKEND_ENV --entrypoint sh "$IMAGE" -c 'todo-app migrate --yes && exec todo-app serve --env production --hostname 0.0.0.0 --port 8080' >/dev/null || return 1
   i=0
   until curl -fsS -o /dev/null "$ORIGIN/health/live" 2>/dev/null; do
     i=$((i + 1)); [ $i -gt 60 ] && { echo "backend did not start:"; docker logs "$NAME" 2>&1 | tail -20; return 1; }
+    sleep 1
+  done
+}
+
+# assistant-chat needs the Anthropic API stand-in (scripts/anthropic-mock.py, never a real call, ADR 0049). It runs in the network
+# namespace of the backend container, so the backend reaches it as 127.0.0.1:18089 (plain http only to the own machine).
+start_anthropic_mock() {
+  docker run -d --name "$MOCK" --network "container:$NAME" -v "$(cd "$(dirname "$0")" && pwd)/anthropic-mock.py:/mock.py:ro" \
+    python:3.13-alpine python -I /mock.py 18089 e2e-test-key >/dev/null || return 1
+  i=0
+  until docker exec "$MOCK" python -c 'import urllib.request; urllib.request.urlopen("http://127.0.0.1:18089/health")' 2>/dev/null; do
+    i=$((i + 1)); [ $i -gt 30 ] && return 1
     sleep 1
   done
 }
@@ -73,8 +87,15 @@ for entry in "$@"; do
   for browser in $(echo "$browsers" | tr ',' ' '); do
     ran=$((ran + 1))
     echo "=== $spec [$browser] ==="
+    unset E2E_ASSISTANT
+    BACKEND_ENV=""
+    [ "$spec" = assistant-chat ] && BACKEND_ENV="-e ANTHROPIC_API_KEY=e2e-test-key -e ANTHROPIC_BASE_URL=http://127.0.0.1:18089"
     if ! start_backend; then failed="$failed $spec:$browser(start)"; continue; fi
     unset E2E_PRIVATE_SFTP_HOST E2E_OWN_SERVER_HOST
+    if [ "$spec" = assistant-chat ]; then
+      start_anthropic_mock || { failed="$failed $spec:$browser(mock)"; continue; }
+      export E2E_ASSISTANT=1
+    fi
     if [ "$spec" = deploy-private ] && ! start_private_sftp; then failed="$failed $spec:$browser(sftp)"; continue; fi
     # The backend container's own address: a target there is the Todolino server itself (deploy_target_own_server).
     if [ "$spec" = deploy-private ]; then

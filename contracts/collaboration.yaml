@@ -510,6 +510,7 @@ components:
         createdAt: {type: string, format: date-time, nullable: true, description: 'Fehlt bei Nachrichten vor der Migration.'}
         kind: {type: string, enum: [attachment], nullable: true, description: 'attachment = Eintrag zu einem Upload einer Person (body = Dateiname); sonst fehlt das Feld.'}
         attachmentID: {type: string, format: uuid, nullable: true}
+        assistantState: {type: string, enum: [pending, answered, brain], nullable: true, description: 'Nur bei Nachrichten von Personen, wenn der Server-Assistent eingerichtet ist (ADR 0049): pending = der Server antwortet gerade (schon in der Antwort auf POST), answered = Server hat geantwortet, brain = weitergegeben (unklar, Monatslimit erreicht oder Fehler). Nur in freigegebenen Projekten; ohne Freigabe fehlt das Feld (f-b9ea9a80 B9). Auch in MCP list_comments. Sonst fehlt das Feld.'}
         attachments:
           type: array
           nullable: true

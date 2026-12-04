@@ -1,5 +1,79 @@
 # Status
 
+## Nachtrag 03.12.2026 – Claude-API Stufe 1, Chat-Antworten des Servers (Karte `A3402FAD`, Branch `t3/claude-api-chat-stufe1`; kein Deploy, kein echter API-Aufruf)
+
+- **Was:** Der Server beantwortet Nachrichten von Personen im Karten-Chat selbst über die Anthropic-API.
+  - Haiku 5.5, bei `art=schwierig` Sonnet 5.5.
+  - Gecachter System-Prompt, festes JSON-Schema.
+  - Die Antwort ist ein Agenten-Kommentar „Todolino-Assistent“ im selben Thread.
+  - Unklares, API-Fehler, Ablehnung, Filtertreffer und Limit führen zu keiner Antwort; die Nachricht bleibt für das Brain bzw. den Mac-Wächter.
+  - Code: `Sources/TodoKit/Assistant/`, Tabelle `assistant_runs`, ADR 0049.
+- **Schlüssel:** nur `ANTHROPIC_API_KEY[_FILE]`; Swarm-Overlay `stack.anthropic.yaml` mit `ANTHROPIC_KEY_ENABLED=true`. Ohne Schlüssel ändert sich nichts. Den Schlüssel legt Lino an.
+- **Datenschutz bis `C10D41E1`:**
+  - Nur Projekte aus `assistant.projects` gehen an die API (Standard leer).
+  - Kundenprojekte sind aus.
+  - `record_decision` an der Karte.
+- **Limit und Anzeige:**
+  - `assistant.monthlyLimitUSD` (Standard 200 $). Ab 100 % stellt der Server keine Anfragen mehr.
+  - PWA unter Verwaltung > Claude-API: Verbrauchsanzeige mit Balken, Warnung ab 80 %, Grund bei ausgeschalteter Funktion, darunter das generierte Formular.
+  - Schnittstelle `GET /v1/admin/assistant` (`contracts/assistant.yaml`).
+- **Prüfung:**
+  - Tests zuerst rot (`56753df` Swift, `33b20af` Vitest), dann grün:
+    - `ChatAssistantTests` 17/17 (`40411c4`)
+    - Vitest 77 Dateien / 1006 Tests, `svelte-check` 0 (`47b0526`)
+  - E2E gegen `scripts/anthropic-mock.py` (`bba8e43`):
+    - `assistant-chat` 6/6: Antwort, unklar → Brain, schwierig → Sonnet, 80-%-Warnung
+    - `assistant-off` 1/1
+  - Bilder 390/1280 hell und dunkel an der Karte.
+- **Bildsichtung des Brain (Needs changes auf `bba8e43`, umgesetzt, Freigabe auf `688957b`):**
+  - Kasten heißt „Freigabe und Limit“, der Hilfetext nennt nur das Docker-Secret.
+  - Ein leeres „Standard:“ wird ausgeblendet (`showsDefault`).
+  - Die Antwort beginnt nicht mehr mit „Gern:“.
+  - Neu: `assistantState` (`answered`/`brain`) an Personen-Nachrichten in der Kommentarliste; die PWA zeigt „An das Brain weitergegeben“.
+  - Ein Lauf, der nach dem Claim scheitert, wird als `brain`/`error` abgeschlossen und bleibt nicht auf `pending`.
+  - E2E prüft bei 390: „Speichern“ liegt über der Tab-Leiste; Chat am Ende mit sichtbarem, nicht verdecktem Eingabefeld (`4d34ca0f`).
+  - Rot zuerst `7475461` (Swift 5 Fehler, Vitest 2), grün `688957b`.
+  - Volle Suite: `swift test` 1353 (37 übersprungen, 0 Fehler), Vitest 77/1008, `svelte-check` 0, `assistant-chat` 6/6, `assistant-off` 1/1.
+  - PR #15, CI grün auf `ee3622d4`.
+  - Docker-Gegenprobe `scripts/e2e-ci.sh` (Mock-Container im Netz des Backends): `assistant-chat` 6/6, `assistant-off` 1/1.
+    - Das Image wurde lokal mit Debug-Build gebaut.
+    - Der Release-Build scheitert in der Docker-VM mit 4 GB am Speicher, auch mit `-j 1`.
+    - Der Release-Lauf kommt erst auf main nach „Docker publish“.
+- **Nachforderung f-b9ea9a80 (Abnahme „Needs changes“, Bericht `~/Development/orchestrator/runtime/abnahmen/f-b9ea9a80.md`):**
+  - B1 Freigabe nach Namen: Kasten „Freigabe und Limit“ mit Projektliste (Pfad „Eltern › Kind“, „gehört …“, freigegebene zuerst, Häkchen), Zeile „Freigegeben: …“, Limit-Feld; keine UUIDs mehr auf der Seite. `GET /v1/admin/assistant` liefert `projects`. Ein Merkmal „Kundenprojekt“ gibt es im Datenmodell nicht (wäre Linos Entscheidung).
+  - B3 Hinweis am Beitrag in allen Fällen: „Weitergegeben. Die Antwort kommt später hier im Chat.“ auch ohne Freigabe (`project_not_released`) und am Limit (`limit_reached`), beides ohne API-Aufruf; „Antwort kommt gleich …“ solange `pending`. Der Server legt `pending` vor der REST-Antwort an.
+  - B4 Texte ohne Docker-Secret, Modell-IDs, „Brain“, Badge „Datenbank“ (generiertes Formular auf dieser Seite ersetzt); Modelle als „Claude Haiku 5.5“.
+  - B5 Doppelte Antworten: traten auf, wenn der Mac-Wächter die Nachricht vor der Server-Antwort abholte (zwei Antworten untereinander). Jetzt `assistantState` auch in MCP `list_comments`; der Wächter überspringt `pending`/`answered` und prüft vor dem Posten erneut (Orchestrator-Branch `t3/chat-waechter-server-antwort`, `a9d8b4fc` rot, `ebeed0e2` grün, `test_chat_waechter` 60/60; Merge durch Brain).
+  - B2 Bilder 390/1280 hell/dunkel: aus ohne Schlüssel, aus ohne Freigabe, Freigabe mit Namen, Verbrauch oben bei 390, Limit erreicht, Laden, Fehler, Karten-Chat mit Hinweis (nicht freigegeben, unklar, Limit).
+  - Rot zuerst: `228fb052` (Swift, 13 Fehler in 7 Tests), `0b30f018` (Vitest, 3 Fehler); grün `fdea0a92`.
+  - Prüfung nach Rebase auf origin/main: `swift test` 1358 (37 übersprungen, 0 Fehler); Vitest 77/1011; `svelte-check` 0; `assistant-chat` 7/7 (viermal grün; im allerersten Lauf einmal „database is locked“ in SQLite, danach nicht mehr); `assistant-off` 2/2 (neu: Laden und Fehler mit „Erneut laden“).
+- **Abnahme f-b9ea9a80 Runde 2 (Needs changes auf `0f32529e`, umgesetzt):**
+  - B9 Hinweis nur, wo wirklich jemand übernimmt: Ohne Freigabe fasst der Server Karten gar nicht an (keine Zeile, kein `assistantState`, kein Hinweis), weil dort oft niemand antwortet (gesperrte Kundenprojekte, Gespräche zwischen Personen). Der Hinweis „Weitergegeben …“ endet auch, wenn eine andere Person antwortet. Am Limit in freigegebenen Projekten bleibt er.
+  - B10 Kontrast: Hinweise „Monatslimit erreicht“ und 80 % mit Text in Vordergrundfarbe auf getöntem Grund. Gerendert gemessen vorher hell 3,97:1 bzw. 4,49:1, jetzt ≥ 4,5:1 hell und dunkel (E2E `expectReadable`).
+  - B13 Ganzseitige Bilder: Viewport so hoch wie die Seite, die feste Tab-Leiste liegt unter dem Inhalt.
+  - B12 Wächter-Teil: Branch auf Orchestrator-main rebased (60/60), PR MagicalWig34653/orchestrator#1; im ADR als Bedingung vor dem Betrieb mit Schlüssel.
+  - B11 Bilder an der Karte: braucht die Todolino-Anmeldung, die dieser Session fehlt; Bilder und „Hier prüfen“ liegen im Nachweis-Ordner des Orchestrators (`nachforderung-2/`), das Brain hängt sie an.
+  - Neues E2E „people talk in a project without release“ (Lina und Ben im Projekt „Team E2E“).
+- **Abnahme f-b9ea9a80 Runde 3 (Needs changes auf `95ed5b9f`, umgesetzt):**
+  - B16 Keine Zusage, die niemand einlöst: Der Hinweis am Beitrag sagt nur „Der Assistent hat das nicht selbst beantwortet.“ bzw. „Der Assistent prüft die Nachricht …“. Die Zusage einer Antwort gibt der Empfänger selbst (Eingangsbestätigung des Mac-Wächters „… Die Antwort folgt hier im Chat.“). Der Text über der Freigabeliste nennt die Folge: „Nur Projekte anhaken, die deine Agenten betreuen: Was der Server nicht selbst beantwortet, bleibt sonst ohne Antwort. Kundenprojekte nicht anhaken.“ Server-Hilfe, Registry-TSV, ADR 0049 und KONFIGURATION angeglichen.
+  - B15 „keine“ statt „keins“. B17 Bild „nicht freigegeben“ zeigt die Karte im Kundenprojekt Kunden › Kubus (`assistant-chat-not-released-*`).
+  - B6 Einstellungsliste bei 1280: aktiver Eintrag scrollt ins Bild; die Liste hat unten Polster, weil sie vor dem Scrollen tiefer beginnt als ihre Haftposition (vorher war der letzte Eintrag nie erreichbar).
+  - B7 Dateiauswahl der Anhänge mit eigenem Knopf „Datei auswählen“ statt „Choose File“.
+  - Prüfung: Vitest 79/1026, `svelte-check` 0, E2E `assistant-chat` 8/8, `assistant-off` 2/2, `attachment-upload` 9/9.
+- **Abnahme f-b9ea9a80 Runde 4 (Needs changes auf `9402ade4`, Nits umgesetzt; B11 Bilder an der Karte hat das Brain erledigt):**
+  - N1 Ein Wort für dieselbe Sache: Verbrauchsanzeige „Selbst beantwortet“ / „Nicht selbst beantwortet“ statt „Beantwortet“ / „Weitergegeben“, Text oben und Server-Hilfe ohne „weitergegeben“ (in Projekten ohne Agenten wird nichts weitergegeben).
+  - N2 Hinweis sagt, wie es weitergeht: „Der Assistent hat das nicht selbst beantwortet. Eine Person oder ein Agent übernimmt, das kann einige Minuten dauern.“ E2E bildet die Eingangsbestätigung des Mac-Wächters nach (echtes OAuth, MCP `add_comment` als „Chat-Wächter“, Text wie `EINGANG` in `tools/chat_waechter.py`); danach ist der Hinweis weg (Bilder `assistant-chat-watcher-*`).
+  - Beobachtung für orchestrator#1: Die Eingangsbestätigung des Wächters sagt selbst „habe es weitergegeben“.
+  - Prüfung: Vitest 79/1040, `svelte-check` 0, E2E `assistant-chat` 8/8, `assistant-off` 2/2.
+- **Abnahme f-b9ea9a80 Runde 5 (Needs changes auf `1dab5ab1`, Bericht `runtime/abnahmen/f-b9ea9a80-runde4.md`, umgesetzt):**
+  - B18 (Rückfall von B16): „Eine Person oder ein Agent übernimmt, das kann einige Minuten dauern.“ stimmte nicht, wenn der Mac aus ist. Neuer Hinweis: „Der Assistent hat das nicht selbst beantwortet. Die Nachricht wartet hier, bis jemand aus dem Projekt antwortet.“ Er sagt, wie es weitergeht, ohne Übernahme oder Zeit zuzusagen; ADR 0049 und KONFIGURATION angeglichen. Vitest prüft: keine Zeit, kein „übernimmt“, kein Absender im Hinweis.
+  - B19: Die Wächter-Bestätigung (orchestrator#1 `61c623f4`, Test zuerst rot `6e703287`) lautet jetzt „Ein Agent hat die Nachricht übernommen. Die Antwort folgt hier im Chat.“: dritte Person, sagt wer übernimmt, kein „weitergegeben“. Das E2E prüft im Chat: „weiterge…“ 0-mal, keine Ich-Form.
+  - B11/B20: alle Zustände neu aufgenommen (hell/dunkel, 390/1280), 56 Bilder als Build `f-b9ea9a80-r5` an der Karte (Titel beginnt mit „GÜLTIG R5 a507e9c0:“). Die 27 älteren Kartenbilder sind im Inventar und per Fortschrittsnotiz als überholt markiert; Titel und Build bestehender Anhänge kann der Server nicht ändern (`register_build` setzt nur Status und Commit). Inventar `runtime/nachweise/todolino-claude-api/nachforderung-5/INVENTAR.md` mit „Hier prüfen“ je Bild.
+- **Offen:**
+  - Merge von orchestrator#1 (Brain/Lino) vor dem Einrichten des Schlüssels.
+  - B14 Merkmal „Kundenprojekt“ hängt an Linos Entscheidung C10D41E1.
+  - Stufe 2 (Sofortbestätigung Sprache).
+  - Schlüssel und Deploy bei Lino.
 ## Nachtrag 04.12.2026 (23): Telefon T1-5, OpenAI-Stimme vom Server (Karte `E0D21E27`, Erwartung f-af159cb8; Backend, kein Deploy)
 
 - Neu: `POST /v1/runner/voice/jobs/{id}/speech` (WAV), Kosten je Person und Monat (`voice_speech_usage`, Grenze 5 EUR), Schlüssel nur aus der Umgebung, Export `speechUsage`, Overlay `stack.openai.yaml` (`OPENAI_TTS_ENABLED`). Vertrag `voice.yaml` 1.5.0, ADR 0030 Nachtrag T1-5, ENTSCHEIDUNGEN Nr. 17. Migration `AddVoiceSpeech` (additiv).
