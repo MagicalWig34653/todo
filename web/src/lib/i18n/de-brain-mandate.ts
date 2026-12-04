@@ -22,7 +22,7 @@ export const deBrainMandate = {
 	'brainMandate.undo': 'Rückgängig',
 	'brainMandate.undo.restore': 'Wiederherstellen',
 	'brainMandate.undo.created': 'Rückgängig: Verbindung widerrufen',
-	'brainMandate.undo.created.confirm': 'Neue Verbindung „{name}“ widerrufen? Der Dienst verliert sofort den Zugriff, alle zugehörigen Tokens werden ungültig. Wiederherstellen lässt sie sich danach nicht; das Brain müsste neu anfragen.',
+	'brainMandate.undo.created.confirm': 'Neue Verbindung „{name}“ widerrufen? Der Dienst verliert sofort den Zugriff. Wiederherstellen lässt sie sich danach nicht; das Brain müsste neu anfragen.',
 	'brainMandate.undo.created.yes': 'Verbindung widerrufen',
 	'brainMandate.undo.retry': 'Erneut versuchen',
 	'brainMandate.undo.aria': '{action}: {kind} – „{name}“',

@@ -519,7 +519,7 @@ test('undoing a new connection names the consequence and asks first, in the box 
 	};
 	type Grant = { name?: string; revoked: boolean };
 	const active = async (name: string) => ((await (await page.request.get('/oauth/grants')).json()) as Grant[]).filter((g) => g.name === name && !g.revoked).length;
-	const ASK = (name: string) => `Neue Verbindung „${name}“ widerrufen? Der Dienst verliert sofort den Zugriff, alle zugehörigen Tokens werden ungültig. Wiederherstellen lässt sie sich danach nicht; das Brain müsste neu anfragen.`;
+	const ASK = (name: string) => `Neue Verbindung „${name}“ widerrufen? Der Dienst verliert sofort den Zugriff. Wiederherstellen lässt sie sich danach nicht; das Brain müsste neu anfragen.`;
 	const DONE = 'Rückgängig gemacht. Die neue Verbindung ist widerrufen.';
 
 	// In the box at the connection.
@@ -549,6 +549,14 @@ test('undoing a new connection names the consequence and asks first, in the box 
 	expect(await active('Notiz-Wächter (Mac)')).toBe(0);
 	await shot('11c-neu-rueckgaengig-nachher', false, info);
 	await shot('11c-neu-rueckgaengig-nachher', true, info);
+	// R6 nit 6: the revoked connection itself, in „widerrufene Verbindungen“ (no „Wiederherstellen“: the person ended it).
+	const revokedList = page.getByTestId('oauth-revoked-list');
+	await revokedList.locator('summary').click();
+	const gone = revokedList.getByTestId('oauth-grant').filter({ hasText: 'Notiz-Wächter (Mac)' });
+	await expect(gone.getByTestId('oauth-revoked')).toHaveText('Widerrufen');
+	await expect(gone.getByTestId('oauth-undo')).toHaveCount(0);
+	await shot('11c2-widerrufen-in-liste', false, gone);
+	await shot('11c2-widerrufen-in-liste', true, gone);
 	await page.goto('/settings/brain-vollmacht');
 	const list = page.getByTestId('bm-audit');
 	if ((await list.getByTestId('bm-audit-more').count()) > 0) await list.getByTestId('bm-audit-more').click();

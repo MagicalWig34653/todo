@@ -322,7 +322,8 @@
   - Die Legende heißt „Diese Projekte kommen dazu. …“ und stimmt damit auch bei einer Neuanmeldung.
   - Die Haken-Zeilen sind am Handy 44 px hoch (E2E misst nach).
   - Bild 3d wird erst nach dem Verschwinden des „Für dich“-Zeichens aufgenommen.
-- Lino hat das Review BCA0B902 am 4.12. um 13:10 angenommen. Diese Fixes sind danach nur noch nachgezogen; es gibt keine R6-Anhänge.
+- Lino hat das Review BCA0B902 am 4.12. um 13:10 angenommen, noch ohne die Rückfrage. Abnahme R6 (Needs changes) verlangt deshalb die Belege an der Karte und ein neues Review mit dem Bild der Rückfrage. Dazu kommen die Nits: Die Rückfrage nennt keine „Tokens“ mehr, und das neue Bild 11c2 zeigt die widerrufene Verbindung in der Liste.
+- CI 47340067914 und E2E 47343185468 auf 93174eaa grün: connection-requests Chromium 12, Firefox 11, WebKit 11; passkey-flow 21.
 - Prüfung: vitest 1127, Swift alle Tests (Exit 0), svelte-check 0 Fehler, E2E connection-requests Chromium 12 (mit dem echten Skript über `E2E_ORCHESTRATOR`).
 
 ## Nachtrag 04.12.2026 (17): Brain verwaltet Verbindungen, Linos Antworten V1–V4 umgesetzt (Karte `5DE65616`, f-97ce0d65; kein Deploy)

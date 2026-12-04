@@ -56,9 +56,9 @@
   - Linos V1–V4 sind umgesetzt: Projekte werden im Antrag gestrichen, die Skripte beantragen über das Brain (Orchestrator `3513bc01`).
   - Es gibt keinen Web-Push und keine Sperrliste. Kapitel 8 entspricht dem Bau; Bilder in `docs/screenshots/verbindungsantrag/`. Entfernen außerhalb der Vollmacht, Rückgängig/Wiederherstellen, alte Anmeldung bis zur Abholung, Konzeptkapitel 8 mit PDF.
   - Nachforderung aus Abnahme R4 ist abgearbeitet: Bilder der neuen Verbindung (3b–3g), das echte Skript im E2E, Protokollbilder ab der Überschrift, „Vom Brain angelegt am …“. Selbstabnahme und Inventar liegen im Orchestrator unter `runtime/nachweise/f-97ce0d65-r5-*`.
-  - Nachforderung aus Abnahme R5 ist abgearbeitet (STATUS Nachtrag 18): ein Name je Recht, Rückfrage vor dem Widerruf einer neuen Verbindung, Protokollbild am Desktop, NEUER-RECHNER.md, Bildunterschrift S. 7. Lino hat das Review BCA0B902 am 4.12. um 13:10 angenommen; danach keine weitere Abnahmerunde und keine R6-Anhänge.
+  - Nachforderung aus Abnahme R5 ist abgearbeitet (STATUS Nachtrag 18): ein Name je Recht, Rückfrage vor dem Widerruf einer neuen Verbindung, Protokollbild am Desktop, NEUER-RECHNER.md, Bildunterschrift S. 7. Lino hat das Review BCA0B902 am 4.12. um 13:10 angenommen; Abnahme R6 verlangt Belege an der Karte und ein neues Review mit der Rückfrage. Nachweise unter `runtime/nachweise/f-97ce0d65-r6-*`.
 - Lino zu 84B62AAC (4.12. 11:31): keine einzelnen Löschanträge; gesammeltes Löschen wird eine eigene Karte im UX-Umbau (legt das Brain an).
-- **Nächster Schritt:** nichts an dieser Karte (erledigt). Der Server-Deploy bleibt bei Lino.
+- **Nächster Schritt:** Linos neues Review und die Abnahme R7 abwarten. Der Server-Deploy bleibt bei Lino.
 
 ## Checkpoint 03.12.2026 (10): Plätze für Team-Mitglieder (`EF38C247`)
 

@@ -173,7 +173,7 @@ describe('protocol of connection changes', () => {
 		expect(undoLabelKey('connection.renewed')).toBe('brainMandate.undo');
 		expect(undoLabelKey('connection.revoked')).toBe('brainMandate.undo.restore');
 		expect(t(undoConfirmKey('connection.created')!, { name: 'Chat-Wächter (Mac)' })).toBe(
-			'Neue Verbindung „Chat-Wächter (Mac)“ widerrufen? Der Dienst verliert sofort den Zugriff, alle zugehörigen Tokens werden ungültig. Wiederherstellen lässt sie sich danach nicht; das Brain müsste neu anfragen.'
+			'Neue Verbindung „Chat-Wächter (Mac)“ widerrufen? Der Dienst verliert sofort den Zugriff. Wiederherstellen lässt sie sich danach nicht; das Brain müsste neu anfragen.'
 		);
 		for (const kind of ['connection.renewed', 'connection.revoked', 'connection.project_added', 'connection.project_removed']) expect(undoConfirmKey(kind)).toBeNull();
 	});
