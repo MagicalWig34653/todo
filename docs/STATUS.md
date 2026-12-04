@@ -7,10 +7,24 @@
   - VoIP-Tokens in eigener Tabelle `voip_devices` (`/v1/push/voip-devices`), getrennt von den Alert-Tokens. Kontosperre widerruft sie, Anonymisieren löscht Tokens und Anrufliste, Aufräumjob löscht widerrufene nach 30 Tagen.
   - `POST /v1/calls` bzw. MCP `start_call`: klingelt auf den VoIP-Geräten des eigenen Kontos (`apns-push-type: voip`, Topic `<bundle>.voip`, Priorität 10, Ablauf 0). Push enthält nur `{callID, callerName}`, nie den Grund.
   - Anrufliste `calls`: `ringing` → `answered`/`declined` (App meldet über `POST /v1/calls/{id}/outcome`) oder `missed` (nach 45 s, oder sofort, wenn kein Gerät erreichbar war). `GET /v1/calls`, MCP `list_calls`.
-  - Handbuch 1.76.0, `oauth-mcp.yaml` 1.32.0.
+  - Handbuch 1.77.0, `oauth-mcp.yaml` 1.32.0.
 - **Prüfung:** Tests zuerst (`6f3c437f`, `a94877f7`); roter Lauf: CI auf PR #41 (Kompilierfehler, `Call`/`VoIPDevice`/`pushType` fehlen). Grün: siehe unten.
 - **T2-U-Anschluss (Frage `686E9F8C`, gewählt 04.12. 21:06):** Die App startet nach „Annehmen“ das T2-U-Gespräch selbst und gibt die `callID` mit; die Server-Teile bleiben getrennt. Eine Verknüpfung `callID` ↔ Gesprächs-ID kann nach dem Merge von #35 additiv kommen.
 - **Offen:** Schwelle und Nachtruhe (18C85554, Konzeptteil) und die App-Seite (PushKit/CallKit) sind nicht Teil dieser Karte.
+
+## Nachtrag 04.12.2026 (26): Plätze-Seite als Lagebild (Karten `42EBA1D0` und `382D5679`, f-4db85d4a; Branch `plaetze-lagebild`, PR #39; kein Deploy)
+
+- **Was:** Ein Blick auf die Plätze-Seite beantwortet „Was läuft, was hängt, was wartet auf mich, was hat das Brain liegen lassen?“ (Lino HITL 4.12. 14:15).
+  - Server: `report_seats` nimmt je Platz `activity`, `verdict`, `waitingFor`, im Kopf `idleWithWork`, je Prüf-Eintrag `reviewer` und die Liste `orders` an (`contracts/seats.yaml` 1.3.0, Handbuch 1.76.0). Der Server reicht durch, rechnet nichts nach. Mitglieder sehen nichts davon.
+  - PWA: Kopf mit arbeitet / wartet berechtigt / hängt / frei, rote Zeile bei freien Plätzen trotz bereiter Karten, Filter „Wartet auf mich (N)“; je Platz Urteil als Wort und Farbe, Tätigkeit, seit wann, „Wartet auf dich“ mit Sprung zu Frage/Review/Freigabe/Karte; Bereich „Deine Aufträge ans Brain“ (Überfällige oben, rot); Prüfer und seit wann, über 60 min gelb.
+  - Code: `Sources/TodoKit/Seats/`, `web/src/lib/seatsSituation.ts`, `components/seats/SituationHead.svelte`, `BrainOrders.svelte`. Entscheidung in `docs/ENTSCHEIDUNGEN.md`.
+  - Karte 382D5679 war nicht begonnen und ist hier mit erledigt.
+- **Rückfallregel:** wie bei `queue`. Fehlerhafter Wert → 400 `invalid_seats`; ein alter Server lehnt `orders` per MCP ab (`invalid_arguments`) und übergeht die übrigen neuen Felder. Ältere Schnappschüsse liefern `orders: []`.
+- **Prüfung:**
+  - Tests zuerst (`1dae573b`): Vitest rot (Modul fehlt), dann grün; Swift 124 Tests grün (Seats*, `SeatsSituationTests` 7/7, Handbuch-Versionstests). Roter Swift-Lauf gegen die alten Quellen nach 2 h Wartezeit auf einen sparsam-Platz abgebrochen, nicht wiederholt.
+  - Vitest 85 Dateien / 1153, `svelte-check` 0 Fehler.
+  - E2E lokal: `seats` 14, `seats-queue` 9 (+1 übersprungen), `seats-team` 17; `seats-situation` fand einen Leerzeichen-Fehler (`708170ef`), Neulauf mit Bildern siehe Karte.
+- **Offen:** Orchestrator-Seite (`seats.py`, `lino_auftraege.py`, HITL-Kind) meldet die Felder noch nicht; Feldnamen als Kommentar an Karte 42EBA1D0. Apple folgt später. UX-Schritt 4 bindet `SituationHead`/`BrainOrders` ein statt nachzubauen.
 
 ## Nachtrag 04.12.2026 – Zeitanzeige: Langdruck auf Touch (Karte `330C57F8`, Erwartung f-db3b4659; Branch `t3/pwa-erstelldatum-anzeigen`, kein Deploy)
 

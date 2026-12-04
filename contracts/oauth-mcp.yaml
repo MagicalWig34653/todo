@@ -106,7 +106,7 @@ info:
     Titel/Datum, nur gesendete Schlüssel, Zuordnungen bleiben; ohne Schlüssel invalid_milestone_patch) und get_timeline (tasks:read, Zeitleiste
     wie GET /v1/planning/timeline bis 400 Tage; unscheduled=true listet die Karten ohne Termin wie GET /v1/planning/timeline/unscheduled).
     Beide nur in Projekten des Grants. Keine neuen Scopes.
-    1.32.0 (Karte 385ECBD5 Telefon T3 Server, additiv, Handbuch 1.76.0, contracts/calls.yaml 1.0.0): neue Werkzeuge start_call (tasks:write,
+    1.32.0 (Karte 385ECBD5 Telefon T3 Server, additiv, Handbuch 1.77.0, contracts/calls.yaml 1.0.0): neue Werkzeuge start_call (tasks:write,
     klingelt per VoIP-Push nur auf den Geräten des eigenen Kontos) und list_calls (tasks:read, Anrufliste des Kontos). Keine neuen Scopes.
 servers:
   - url: http://localhost:28080
