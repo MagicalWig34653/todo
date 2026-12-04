@@ -237,7 +237,9 @@ struct ActionRequestService: Sendable {
                 try await lockRow(table: ActionRequest.schema, id: id, on: tx)
                 let r = try await ActionRequestService(user: user, db: tx).owned(id)
                 guard r.state == "pending" || r.state == "confirmed" else { return r }
-                r.state = "failed"; r.result = ActionResult(ok: false, code: failure.code)
+                r.state = "failed"
+                let names = failure.code == "outside_brain_mandate" ? try await ConnectionRequestService.uncoveredProjectNames(r, user: user, on: tx) : nil
+                r.result = ActionResult(ok: false, code: failure.code, projectNames: names)
                 r.decidedAt = r.decidedAt ?? Date(); r.executedAt = Date()
                 try await r.save(on: tx)
                 return r

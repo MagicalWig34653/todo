@@ -116,7 +116,7 @@ final class ConnectionRequestTests: XCTestCase {
             let summary = try XCTUnwrap(cards.first?["summary"] as? String)
             XCTAssertTrue(summary.contains("Wächter (Mac)"), summary)
             XCTAssertTrue(summary.contains("Excluded"), summary)
-            XCTAssertTrue(summary.contains("keine neue Verbindung"), summary)
+            XCTAssertTrue(summary.contains("Es entsteht keine neue Verbindung"), summary)
             XCTAssertEqual((cards.first?["impact"] as? [String: Any])?["targetType"] as? String, "connection")
 
             let done = try await decide(e, requestID, "confirm")
@@ -185,7 +185,7 @@ final class ConnectionRequestTests: XCTestCase {
             XCTAssertEqual(r.json?["mode"] as? String, "create")
             XCTAssertNil(r.json?["grantID"] as? String)
             let summary = try unwrap(try await pending(e).first?["summary"] as? String)
-            XCTAssertTrue(summary.contains("Neue Verbindung"), summary)
+            XCTAssertTrue(summary.contains("die neue Verbindung „Chat-Wächter“ anlegen"), summary)
             let done = try await decide(e, try XCTUnwrap(r.json?["actionRequestID"] as? String), "confirm")
             XCTAssertEqual((done?["result"] as? [String: Any])?["code"] as? String, "connection_created")
             let grants = try await grantsOfPerson(e)
@@ -458,6 +458,24 @@ final class ConnectionRequestTests: XCTestCase {
             XCTAssertEqual((g["sign_in"] as? [String: Any])?["state"] as? String, "missed", "\(g)")
             let ok = try await e.f.rpc("tools/list", access: e.watcher)
             XCTAssertEqual(ok.status, .ok)
+        }
+    }
+
+    /// Round 2 finding 3: the card reads as in chapter 8.4, and a failure names the project the brain has no mandate for any more.
+    func testRequestAndFailureTextsNameConnectionAndProject() async throws {
+        try await run { e in
+            try await mandate(e)
+            let r = try await request(e, ["name": "Wächter (Mac)", "addProjectIDs": [e.p2.uuidString]])
+            let cards = try await pending(e)
+            let summary = try XCTUnwrap(cards.first?["summary"] as? String)
+            let p2Name = try unwrap(try await Project.find(e.p2, on: e.f.test.app.db)).name
+            XCTAssertTrue(summary.hasPrefix("Das Brain möchte „Wächter (Mac)“ neu anmelden und \(p2Name) hinzufügen. Es entsteht keine neue Verbindung."), summary)
+            try await mandate(e, projects: [e.p1])
+            let failed = try await decide(e, try XCTUnwrap(r.json?["actionRequestID"] as? String), "confirm")
+            XCTAssertEqual(failed?["state"] as? String, "failed", "\(failed ?? [:])")
+            let result = try XCTUnwrap(failed?["result"] as? [String: Any])
+            XCTAssertEqual(result["code"] as? String, "outside_brain_mandate")
+            XCTAssertEqual(result["projectNames"] as? [String], [p2Name])
         }
     }
 

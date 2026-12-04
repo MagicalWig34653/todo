@@ -49,6 +49,8 @@ struct ActionResult: Codable, Equatable, Sendable {
     var ok: Bool
     /// Short machine code of the outcome: `deleted`, `owner_changed`, or the error reason (`forbidden`, `not_found`, ...).
     var code: String
+    /// Card 5DE65616: a failed connection request names the projects the brain's mandate no longer covers.
+    var projectNames: [String]? = nil
 }
 
 struct CreateActionRequests: AsyncMigration {

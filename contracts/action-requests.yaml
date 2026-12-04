@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Todolino Bestätigungsanfragen
-  version: 1.1.0
+  version: 1.2.0
   description: 'ADR 0026. Große oder unumkehrbare MCP-Aktionen (delete_project, delete_task, transfer_project_owner) werden nicht ausgeführt,
     sondern als Anfrage gespeichert. Nur der Kontoinhaber, dessen Verbindung sie ausgelöst hat, sieht und entscheidet sie (fremde Konten: 404).
     Bestätigen führt die Aktion mit den aktuellen Rechten des Kontos und den Grenzen der Verbindung aus (OAuth-Grant: nicht widerrufen, alle
@@ -11,7 +11,10 @@ info:
     1.1.0 (Karte 5DE65616, ADR 0032 Nachtrag 3.12.2026, additiv): tool connect_service (MCP request_connection der Verbindung mit Vollmacht),
     impact.targetType connection, destructive=false (ein Tipp genügt). result.code connection_renewed|connection_created; Fehlschläge u. a.
     brain_mandate_required, outside_brain_mandate, grant_revoked, connection_exists. Ablehnen oder Ablauf meldet dem Dienst access_denied bzw.
-    expired_token beim Gerätecode. Ablauf wie alle Anfragen nach 7 Tagen; nach dem Bestätigen hat der Dienst 1 Stunde zum Abholen.'
+    expired_token beim Gerätecode. Ablauf wie alle Anfragen nach 7 Tagen; nach dem Bestätigen hat der Dienst 1 Stunde zum Abholen.
+    1.2.0 (Karte 5DE65616 Runde 3, additiv): summary von connect_service im Wortlaut von Kapitel 8.4 („Das Brain möchte „X“ neu anmelden
+    und P hinzufügen. Es entsteht keine neue Verbindung.“). Bei outside_brain_mandate trägt result zusätzlich projectNames (Projekte, die die
+    Vollmacht nicht mehr deckt). Ablehnen schreibt einen Protokolleintrag connection.request_rejected.'
 security:
 - bearerAuth: []
 - sessionCookie: []
@@ -74,7 +77,7 @@ components:
         summary: {type: string, description: 'Deutscher Satz, was passieren würde.'}
         impact: {$ref: '#/components/schemas/ActionImpact'}
         agentLabel: {type: string, nullable: true}
-        result: {type: object, nullable: true, properties: {ok: {type: boolean}, code: {type: string}}}
+        result: {type: object, nullable: true, properties: {ok: {type: boolean}, code: {type: string}, projectNames: {type: array, items: {type: string}}}}
         createdAt: {type: string, format: date-time}
         decidedAt: {type: string, format: date-time, nullable: true}
         executedAt: {type: string, format: date-time, nullable: true}

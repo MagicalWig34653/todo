@@ -164,14 +164,16 @@ enum ConnectionRequestService {
         var names: [String] = []
         for id in p.adds { names.append(try await access.project(id).name) }
         var text: String
+        // Wording of chapter 8.4 (Berechtigungskonzept): consequence first, then whether a new connection comes into being.
         if let target = p.target {
-            text = "Verbindung „\(p.name)“ neu anmelden (keine neue Verbindung)"
+            text = "Das Brain möchte „\(p.name)“ neu anmelden"
             let newScopes = p.scopes.filter { !target.scopes.contains($0) }
-            if !names.isEmpty { text += ", Projekte hinzufügen: \(names.joined(separator: ", "))" }
-            if !newScopes.isEmpty { text += ", Rechte hinzufügen: \(scopeText(newScopes))" }
+            if !names.isEmpty { text += " und \(names.joined(separator: ", ")) hinzufügen" }
+            if !newScopes.isEmpty { text += (names.isEmpty ? " und" : " sowie") + " die Rechte \(scopeText(newScopes)) erteilen" }
+            text += ". Es entsteht keine neue Verbindung"
         } else {
-            text = "Neue Verbindung „\(p.name)“ anlegen mit den Rechten: \(scopeText(p.scopes))"
-            if !names.isEmpty { text += " und Projekten: \(names.joined(separator: ", "))" }
+            text = "Das Brain möchte die neue Verbindung „\(p.name)“ anlegen, mit den Rechten \(scopeText(p.scopes))"
+            if !names.isEmpty { text += " und den Projekten \(names.joined(separator: ", "))" }
         }
         text += ". Begründung (Zitat): „\(p.authority.quote)“"
         let targetID = try p.target?.requireID() ?? UUID(uuidString: args["clientID"] ?? "") ?? UUID()
@@ -235,6 +237,24 @@ enum ConnectionRequestService {
 
     /// Card 5DE65616 (Abnahme R2, Kapitel 8.5): a rejected request stands in the protocol as "Antrag … abgelehnt".
     /// Nothing changed, so there is nothing to undo; `detail` keeps the requested name (a new connection has no row yet).
+    /// Names of the projects of a failed request the brain's mandate no longer covers (for "Das Brain hat für … keine
+    /// Vollmacht mehr"); nil when there are none or the request is no connection request.
+    static func uncoveredProjectNames(_ r: ActionRequest, user: User, on tx: any Database) async throws -> [String]? {
+        guard r.tool == tool, let requester = r.args["requester"].flatMap(UUID.init(uuidString:)) else { return nil }
+        let adds = list(r.args["projectIDs"]).compactMap(UUID.init(uuidString:))
+        guard !adds.isEmpty else { return nil }
+        var covered: Set<UUID> = []
+        if let m = try await BrainMandate.query(on: tx).filter(\.$userID == r.userID).filter(\.$grantID == requester).first(),
+           m.revokedAt == nil, let mandateID = m.id {
+            var resolver = ProjectSelectionResolver(userID: r.userID, db: tx)
+            covered = Set(try await resolver.resolve(explicit: m.explicitProjects, rule: try await resolver.rule(of: mandateID)))
+        }
+        let access = ProjectAccess(user: user, db: tx)
+        var names: [String] = []
+        for id in adds where !covered.contains(id) { if let p = try? await access.project(id) { names.append(p.name) } }
+        return names.isEmpty ? nil : names
+    }
+
     static func recordRejection(_ r: ActionRequest, on tx: any Database) async throws {
         guard r.tool == tool, let requester = r.args["requester"].flatMap(UUID.init(uuidString:)),
               let mandate = try await BrainMandate.query(on: tx).filter(\.$userID == r.userID).filter(\.$grantID == requester)
