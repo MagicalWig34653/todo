@@ -45,8 +45,20 @@ const search = () => tile().getByRole('searchbox', { name: 'Karte suchen' });
 const hit = (title: string) => tile().getByRole('button', { name: title });
 const withdraw = () => tile().getByRole('button', { name: 'Zurücknehmen' });
 
+/** Nothing scrolls sideways. Polled, because the layout follows a window resize a moment later; a failure names the elements. */
 async function noSideways() {
-	expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+	await expect
+		.poll(() =>
+			page.evaluate(() => {
+				const edge = document.documentElement.clientWidth;
+				if (document.documentElement.scrollWidth <= edge) return [];
+				return [...document.querySelectorAll('body *')]
+					.filter((el) => el.getBoundingClientRect().right > edge + 1)
+					.slice(0, 6)
+					.map((el) => `${el.tagName} ${el.getAttribute('data-testid') ?? el.getAttribute('class')} → ${Math.round(el.getBoundingClientRect().right)}/${edge}`);
+			})
+		)
+		.toEqual([]);
 }
 
 /** Switches the device scheme and waits until the app has followed. */
