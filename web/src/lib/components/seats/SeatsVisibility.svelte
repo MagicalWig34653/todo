@@ -46,7 +46,7 @@
 		<Popover
 			label={t('seats.visibility.changeLabel')}
 			bind:open
-			class="text-ui-accent-ink focus-visible:ring-ring/60 max-menu:min-h-11 rounded-sm font-medium whitespace-nowrap underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:outline-none"
+			class="text-ui-accent-ink focus-visible:ring-ring/60 max-menu:-my-3 max-menu:inline-block max-menu:min-h-11 max-menu:py-3 max-menu:leading-5 rounded-sm font-medium whitespace-nowrap underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:outline-none"
 			panelClass="w-80 max-w-[calc(100vw-16px)] p-3"
 			testid="seats-visibility-change"
 		>

@@ -8,9 +8,8 @@ export const deSeats = {
 	'seats.errorStale': 'Aktualisierung fehlgeschlagen, es wird der letzte bekannte Stand gezeigt.',
 	'seats.retry': 'Erneut versuchen',
 	'seats.live': 'Live',
-	'seats.liveAuto': 'Automatisch aktualisiert',
 	'seats.empty': 'Noch keine Plätze',
-	'seats.emptyHint': 'Hier erscheinen Plätze, sobald jemand aus deinen Teams seine Plätze mit dir teilt.',
+	'seats.emptyHint': 'Hier erscheinen Plätze, sobald deine Agenten welche belegen oder jemand aus deinen Teams seine Plätze mit dir teilt.',
 	'seats.lastReport': 'Letzte Meldung vor {duration}',
 	'seats.lastReportNow': 'Letzte Meldung gerade eben',
 	'seats.staleNote': 'Die Angaben können veraltet sein: Das Brain hat sich länger nicht gemeldet.',
@@ -72,7 +71,7 @@ export const deSeats = {
 	'seats.project': 'Projekt',
 	'seats.reportedCard': 'Gemeldete Karte: {title}',
 	'seats.job': 'Auftrag',
-	'seats.openCard': 'Karte öffnen: {title}',
+	'seats.openCard': 'Karte „{title}“ öffnen',
 	'seats.cardWithoutLink': 'Die Meldung enthält keinen Link zur Karte.',
 	'seats.tags': 'Marken'
 } as const;

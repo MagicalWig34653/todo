@@ -4,7 +4,7 @@
 	import { t } from '#lib/i18n/index.js';
 	import { liveRefresh, startLiveRefresh } from '#lib/liveRefresh.js';
 	import { allowRefetch, serverClock } from '#lib/now.js';
-	import { groupSeats, lastReportText, seatCounts, seatsLayout, seatsView, sharedIntroText } from '#lib/seats.js';
+	import { groupSeats, isStale, lastReportText, seatCounts, seatsLayout, seatsView, sharedIntroText } from '#lib/seats.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import PageHeader from '../app/PageHeader.svelte';
@@ -20,7 +20,6 @@
 	let data = $state<SeatsResponse | null>(null);
 	let failed = $state(false);
 	let loading = $state(true);
-	let live = $state(false);
 	/** Re-evaluates relative ages without refetching (every 30 s). */
 	let now = $state(new Date());
 	let lastFetchAt: number | null = null;
@@ -33,6 +32,8 @@
 	const primary = $derived(layout.primary);
 	const mode = $derived(seatsView(snapshot, ref));
 	const reportedAt = $derived(snapshot?.updatedAt ?? primary?.updatedAt ?? null);
+	/** An old report gets no green "Live" next to it; the yellow note says what is going on (Abnahme R2, M1). */
+	const reportStale = $derived(primary ? isStale(primary, ref) : mode === 'stale');
 	const visibleTo = $derived(snapshot ? (data?.visibleTo ?? []) : []);
 	function setVisibleTo(next: SeatsTeamVisibility[]) {
 		if (data) data = { ...data, visibleTo: next };
@@ -47,7 +48,6 @@
 			data = next;
 			failed = false;
 			now = new Date();
-			live = liveRefresh.mode === 'live';
 		} catch {
 			failed = true;
 		} finally {
@@ -63,13 +63,9 @@
 	onMount(() => {
 		void load();
 		const unsubscribe = startLiveRefresh(refresh);
-		const unmode = liveRefresh.onMode((m) => {
-			if (data) live = m === 'live';
-		});
 		ticker = setInterval(() => (now = new Date()), 30_000);
 		return () => {
 			unsubscribe();
-			unmode();
 		};
 	});
 	onDestroy(() => clearInterval(ticker));
@@ -80,7 +76,7 @@
 		{#snippet actions()}
 			{#if reportedAt}
 				<span class="inline-flex flex-wrap items-center gap-1.5" role="status" aria-live="polite">
-					<Badge variant="success" data-testid="seats-live"><Radio class="size-3" aria-hidden="true" />{live ? t('seats.live') : t('seats.liveAuto')}</Badge>
+					{#if !reportStale}<Badge variant="success" data-testid="seats-live"><Radio class="size-3" aria-hidden="true" />{t('seats.live')}</Badge>{/if}
 					<span class="text-muted-foreground text-[13px]" data-testid="seats-last-report">{lastReportText(reportedAt, ref)}</span>
 				</span>
 			{/if}
