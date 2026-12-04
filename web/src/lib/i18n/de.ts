@@ -267,7 +267,7 @@ export const de = {
 	'planning.today.empty': 'Heute ist nichts fällig.',
 	'planning.upcoming.empty': 'Keine anstehenden Fälligkeiten.',
 	'planning.upNext.empty': 'Nichts offen, das nicht blockiert ist.',
-	'planning.today.hint': 'Fällig im heutigen Kalendertag.',
+	'planning.today.hint': 'Heute fällig, Überfälliges zuerst.',
 	'planning.upcoming.hint': 'Fällig ab morgen.',
 	'planning.upNext.hint': 'Offen und nicht blockiert, nach Priorität und Fälligkeit.',
 	'planning.openTask': 'Aufgabe öffnen',

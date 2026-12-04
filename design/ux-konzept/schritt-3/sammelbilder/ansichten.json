@@ -24,7 +24,7 @@
  {
   "id": "aufgaben-heute",
   "title": "Bereich Aufgaben, Segment Heute",
-  "check": "Segment „Heute“ mit der Zahl 3, darunter genau 3 Karten: zuerst die seit gestern überfällige „Angebot nachfassen“, dann die zwei heute fälligen. Rechts oben „Liste | Kalender“."
+  "check": "Segment „Heute“ mit der Zahl 4, darunter genau 4 Karten: zuerst die zwei überfälligen (Datum rot, z. B. „Angebot nachfassen“ seit gestern), dann die zwei heute fälligen. Unterzeile „Heute fällig, Überfälliges zuerst.“"
  },
  {
   "id": "aufgaben-eingang",
