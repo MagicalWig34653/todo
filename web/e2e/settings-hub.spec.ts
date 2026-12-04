@@ -86,8 +86,9 @@ test('hub: the account opens it in one click, groups and one description per ent
 	}
 	await admin.getByTestId('settings-link-berechtigungen').click();
 	await expect(admin.getByTestId('view-heading')).toHaveText('Berechtigungen & Zugriff');
-	await admin.getByTestId('settings-link-runner').click();
-	await expect(admin.getByTestId('runner-count')).toBeVisible();
+	// One entry for agents and runners (acceptance B3).
+	await admin.getByTestId('settings-link-agenten').click();
+	await expect(admin.getByRole('heading', { name: 'Runner koppeln' })).toBeVisible();
 });
 
 test('settings search finds entries by keyword', async () => {

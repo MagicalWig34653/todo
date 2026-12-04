@@ -28,8 +28,8 @@
 >
 	<span class="relative inline-flex">
 		<Avatar name={auth.user?.displayName ?? '?'} />
-		<!-- Open team invitations show on the avatar and at "Teams" in the settings. -->
-		{#if invitations > 0}<span class="bg-ui-accent ring-background absolute -top-0.5 -right-0.5 size-2.5 rounded-full ring-2" data-testid="account-invitations-dot"></span>{/if}
+		<!-- Phone: no bell, open team invitations show on the avatar (and at "Teams" in the settings). -->
+		{#if !wide && invitations > 0}<span class="bg-ui-accent ring-background absolute -top-0.5 -right-0.5 size-2.5 rounded-full ring-2" data-testid="account-invitations-dot"></span>{/if}
 	</span>
 	{#if wide}
 		<span class="min-w-0 flex-1 truncate text-sm font-medium" data-testid="signed-in-as">{auth.user?.displayName ?? ''}</span>

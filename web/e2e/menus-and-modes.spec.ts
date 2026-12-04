@@ -71,10 +71,11 @@ for (const vp of viewports) {
 			await expect(page.locator('div[role="dialog"]:not([aria-modal])')).toHaveCount(0);
 		}
 
-		// Account menu: avatar in the header on phones, bottom of the sidebar on wide screens (UX step 3).
+		// Account: avatar in the header on phones, name at the bottom of the sidebar on wide screens; it opens the settings
+		// directly (no popover since the acceptance of UX step 3).
 		await page.getByTestId('account-menu').locator('visible=true').first().click();
-		await expectInViewport(popover(), `account-menu @${vp.name}`);
-		await page.keyboard.press('Escape');
+		await expect(page, `account @${vp.name}`).toHaveURL(/\/settings$/);
+		await page.goBack();
 
 		// Sidebar (wide screens): notifications; project menu in the sidebar or in the area "Projekte".
 		nav = await openDrawerIfNeeded();
