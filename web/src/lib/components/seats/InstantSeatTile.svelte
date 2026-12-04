@@ -29,6 +29,8 @@
 	/** Null while a search is running or nothing was asked yet. */
 	let hits = $state<SearchHit[] | null>(null);
 	let searchFailed = $state(false);
+	/** More cards match than are offered. */
+	let more = $state(false);
 	let busy = $state(false);
 	let error = $state('');
 	let chooseButton = $state<HTMLElement | null>(null);
@@ -42,12 +44,15 @@
 		const text = q.trim();
 		hits = null;
 		searchFailed = false;
+		more = false;
 		if (!picking || text.length < 2) return;
 		let current = true;
 		const timer = setTimeout(async () => {
 			try {
 				const page = await api.search({ q: text });
-				if (current) hits = pickableHits(page.items);
+				if (!current) return;
+				hits = pickableHits(page.items);
+				more = !!page.nextCursor || page.items.length > hits.length + page.items.filter((h) => h.kind !== 'task' || h.task?.status === 'done').length;
 			} catch {
 				if (current) searchFailed = true;
 			}
@@ -135,10 +140,10 @@
 		</p>
 		<p class="text-muted-foreground text-sm" role="status">{t(blocked ? 'seats.instant.waitingBlocked' : 'seats.instant.waiting')}</p>
 		{#if since}<p class="text-muted-foreground text-xs">{t('seats.instant.since', { since })}</p>{/if}
-		<Button bind:ref={withdrawButton} variant="outline" class="max-menu:h-10 self-start" aria-disabled={busy} onclick={withdraw}>{t('seats.instant.withdraw')}</Button>
+		<Button bind:ref={withdrawButton} variant="outline" class="max-menu:h-11 self-start" aria-disabled={busy} onclick={withdraw}>{t('seats.instant.withdraw')}</Button>
 	{:else if !picking}
 		<p class="text-muted-foreground text-sm">{t('seats.instant.hint')}</p>
-		<Button bind:ref={chooseButton} class="max-menu:h-10 self-start" onclick={open}>{t('seats.instant.choose')}</Button>
+		<Button bind:ref={chooseButton} class="max-menu:h-11 self-start" onclick={open}>{t('seats.instant.choose')}</Button>
 	{:else}
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div
@@ -151,7 +156,7 @@
 		>
 			<label class="flex flex-col gap-1 text-sm font-medium">
 				{t('seats.instant.search')}
-				<Input type="search" class="max-menu:h-10" autocomplete="off" bind:value={q} />
+				<Input type="search" class="max-menu:h-11" autocomplete="off" bind:value={q} />
 			</label>
 			<div aria-live="polite">
 				{#if !asked}
@@ -160,7 +165,7 @@
 					<p class="text-warning-ink text-sm">{t('seats.instant.searchFailed')}</p>
 				{:else if hits === null}
 					<p class="text-muted-foreground text-sm">{t('seats.instant.searching')}</p>
-				{:else if hits.length === 0}
+				{:else if hits.length === 0 && !more}
 					<p class="text-muted-foreground text-sm">{t('seats.instant.noHit')}</p>
 				{/if}
 			</div>
@@ -170,7 +175,7 @@
 						<li>
 							<button
 								type="button"
-								class="bg-background hover:bg-muted focus-visible:ring-ui-accent-ink border-border flex min-h-10 w-full min-w-0 flex-col items-start rounded-lg border px-3 py-1.5 text-left outline-none focus-visible:ring-2"
+								class="bg-background hover:bg-muted focus-visible:ring-ui-accent-ink border-border max-menu:min-h-11 flex min-h-10 w-full min-w-0 flex-col items-start rounded-lg border px-3 py-1.5 text-left outline-none focus-visible:ring-2"
 								aria-disabled={busy}
 								onclick={() => assign(hit.id)}
 							>
@@ -181,7 +186,8 @@
 					{/each}
 				</ul>
 			{/if}
-			<Button variant="ghost" class="max-menu:h-10 self-start" onclick={close}>{t('seats.instant.cancel')}</Button>
+			{#if asked && more}<p class="text-muted-foreground text-[13px]">{t('seats.instant.more')}</p>{/if}
+			<Button variant="ghost" class="max-menu:h-11 self-start" onclick={close}>{t('seats.instant.cancel')}</Button>
 		</div>
 	{/if}
 	{#if error}<p class="text-warning-ink text-sm" role="alert">{error}</p>{/if}
