@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { api, ApiError, type QueueEntry, type SeatsSnapshot } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
-	import { sinceText } from '#lib/seats.js';
+	import { reviewWait } from '#lib/seatsSituation.js';
 	import {
 		cardShortID, instantSlot, queueAction, type QueueActionInfo, queueCountText, queueView, wishErrorText
 	} from '#lib/seatsQueue.js';
@@ -186,9 +186,13 @@
 			<h3 class="text-base font-semibold">{t('seats.queue.checking')} <span class="text-muted-foreground font-normal">({view.checking.length})</span></h3>
 			<ul class="bg-card divide-y rounded-xl border text-sm">
 				{#each checkingShown as e (e.id)}
-					<li class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 px-3.5 py-2">
+					{@const wait = reviewWait(e, ref)}
+					<!-- Who checks and since when; over 60 minutes yellow (card 42EBA1D0). -->
+					<li class={['flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 px-3.5 py-2', wait.long && 'bg-warning-soft']} data-testid="queue-check" data-long={wait.long || undefined}>
 						<span class="min-w-0 [overflow-wrap:anywhere]">{e.card?.trim() || t('seats.queue.withoutCard')}{#if e.project}<span class="text-muted-foreground">{' · '}{e.project}</span>{/if}</span>
-						{#if e.since}<span class="text-muted-foreground text-xs">{t('seats.queue.finishedAgo', { since: sinceText(e, ref) })}</span>{/if}
+						<span class={['inline-flex items-center gap-1 text-xs', wait.long ? 'text-warning-ink font-semibold' : 'text-muted-foreground']} data-testid="queue-check-wait"
+							>{#if wait.long}<TriangleAlert class="size-3 shrink-0" aria-hidden="true" /><span class="sr-only">{t('seats.review.long')}: </span>{/if}{wait.text}</span
+						>
 					</li>
 				{/each}
 			</ul>

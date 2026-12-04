@@ -1056,6 +1056,21 @@ export interface SeatsHeader {
 	hiddenRunning?: number | null;
 	hiddenFree?: number | null;
 	hiddenBlocked?: number | null;
+	/** 1.3.0 (card 42EBA1D0): seats lie free although cards are ready, with the Brain's reason. */
+	idleWithWork?: { free: number; ready: number; reason: string } | null;
+}
+/** 1.3.0: working arbeitet, waiting wartet berechtigt (auf `text`), stuck hängt (seit `since`, `text` = warum), idle wartet grundlos. */
+export type SeatVerdictKind = 'working' | 'waiting' | 'stuck' | 'idle';
+export interface SeatVerdict { kind: SeatVerdictKind; text?: string | null; since?: string | null }
+export type SeatWaitingKind = 'question' | 'review' | 'deploy' | 'deleteConfirm' | 'chat' | 'other';
+/** 1.3.0 (card 382D5679): the seat waits for a person. */
+export interface SeatWaitingFor {
+	person: string;
+	personID?: string | null;
+	kind: SeatWaitingKind;
+	refID?: string | null;
+	since?: string | null;
+	text?: string | null;
 }
 export interface Seat {
 	id: string;
@@ -1071,6 +1086,10 @@ export interface Seat {
 	deadline?: string | null;
 	lastSign?: string | null;
 	tags?: string[];
+	/** 1.3.0: what the order is doing now, one sentence. */
+	activity?: string | null;
+	verdict?: SeatVerdict | null;
+	waitingFor?: SeatWaitingFor | null;
 }
 /** Queue entry (contracts/seats.yaml 1.2.0, card 15E7AF83): `folge` waits for a seat, `wartet` on Lino, `rechenlauf` on a test run, `pruefung` is done. */
 export type QueueType = 'folge' | 'wartet' | 'rechenlauf' | 'pruefung';
@@ -1096,11 +1115,30 @@ export interface QueueEntry {
 	priority?: number | null;
 	priorityLabel?: string | null;
 	model?: string | null;
+	/** 1.3.0, type pruefung: who checks it (`since` = since when). */
+	reviewer?: string | null;
 	wish?: QueueWish | null;
 	wishedAt?: string | null;
 }
 /** `queue` is missing on servers before 1.2.0; the server already sorts it (rank, wishes, priority 1 in front). */
-export interface SeatsSnapshot { updatedAt: string; stale: boolean; header: SeatsHeader; seats: Seat[]; queue?: QueueEntry[] }
+/** 1.3.0 (card 42EBA1D0): one of Lino's orders to the Brain. */
+export type BrainOrderStatus = 'open' | 'assigned' | 'done' | 'question';
+export interface BrainOrder {
+	id: string;
+	number?: number | null;
+	text: string;
+	status: BrainOrderStatus;
+	deadline?: string | null;
+	createdAt?: string | null;
+	doneAt?: string | null;
+	job?: string | null;
+	card?: string | null;
+	taskID?: string | null;
+	projectID?: string | null;
+	question?: string | null;
+}
+/** `queue` is missing on servers before 1.2.0, `orders` before 1.3.0; the server already sorts the queue (rank, wishes, priority 1 in front). */
+export interface SeatsSnapshot { updatedAt: string; stale: boolean; header: SeatsHeader; seats: Seat[]; queue?: QueueEntry[]; orders?: BrainOrder[] }
 /** Fixed word for a blocked shared seat; the Brain's free text never reaches members. */
 export type SeatBlockCategory = 'weeklyGoal' | 'timeWindow' | 'machineLoad' | 'disk' | 'other';
 /** A team the owner belongs to and whether it sees the owner's seats (`isDefault`: no own setting saved yet). */
