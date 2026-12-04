@@ -1,0 +1,109 @@
+openapi: 3.0.3
+info:
+  title: Todolino Claude-API-Anbindung (Chat-Antworten des Servers)
+  version: 1.0.0
+  description: |
+    Stufe 1 der Karte A3402FAD, ADR 0049. Der Server beantwortet Nachrichten von Personen im Karten-Chat selbst über die
+    Anthropic-API. Er nutzt Haiku 5.5, bei schwierigen Fällen Sonnet 5.5, mit gecachtem System-Prompt. Was er nicht klären kann,
+    bleibt ohne Antwort für das Brain.
+
+    Auslöser: jeder neue Kommentar mit authorKind=person an einer Aufgabe (REST POST /v1/tasks/{id}/comments, auch mit
+    questionID oder reviewID). Der Server antwortet im Hintergrund, die Kommentar-Antwort wartet nicht darauf.
+
+    Antwort: ein Kommentar mit authorKind=agent und authorLabel "Todolino-Assistent" im selben Thread (questionID bzw. reviewID).
+    Autor ist der Projektinhaber. Je Nachricht höchstens eine Antwort.
+
+    Voraussetzungen, sonst passiert nichts:
+    - API-Schlüssel ANTHROPIC_API_KEY[_FILE];
+    - Projekt in der Server-Einstellung assistant.projects;
+    - Monatslimit assistant.monthlyLimitUSD noch nicht erreicht.
+
+    Agenten-Kommentare lösen nichts aus. Die beiden Einstellungen stehen in contracts/admin-settings.yaml (Kategorie assistant).
+servers:
+  - url: /
+paths:
+  /v1/admin/assistant:
+    get:
+      operationId: getAssistantStatus
+      summary: Monatsstand der Claude-API-Anbindung (nur Administratoren)
+      description: |
+        Kalendermonat in UTC. Die Kosten sind eine Schätzung aus den gemeldeten Tokens (Preise wie die Kosteneffizienz-Seite).
+        warning ist true ab warnPercent (80) Prozent des Limits, limitReached ab 100 Prozent. Der Schlüssel selbst wird nie
+        ausgegeben.
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Stand
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssistantStatus'
+        '401':
+          description: nicht angemeldet
+        '403':
+          description: kein Administrator
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: todo_session
+  schemas:
+    AssistantProject:
+      type: object
+      required: [id, released]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string, nullable: true}
+        path: {type: string, nullable: true, description: 'Eltern › Kind'}
+        owner: {type: string, nullable: true, description: Anzeigename des Besitzers.}
+        released: {type: boolean}
+    AssistantStatus:
+      type: object
+      required: [enabled, keyConfigured, month, costUSD, limitUSD, percent, warnPercent, warning, limitReached, projectIDs, projects, answered, forwarded, models]
+      properties:
+        enabled:
+          type: boolean
+          description: Schlüssel vorhanden, mindestens ein Projekt freigegeben und Limit nicht erreicht.
+        keyConfigured:
+          type: boolean
+        reason:
+          type: string
+          nullable: true
+          enum: [no_key, no_projects, limit_reached]
+          description: Warum die Anbindung aus ist; null, wenn sie aktiv ist.
+        month:
+          type: string
+          pattern: '^\d{4}-\d{2}$'
+        costUSD:
+          type: number
+          description: Geschätzte Kosten des Monats in US-Dollar.
+        limitUSD:
+          type: integer
+        percent:
+          type: number
+        warnPercent:
+          type: integer
+          example: 80
+        warning:
+          type: boolean
+        limitReached:
+          type: boolean
+        projectIDs:
+          type: array
+          items: {type: string, format: uuid}
+        projects:
+          type: array
+          description: Alle Projekte des Servers für die Freigabe nach Namen, freigegebene zuerst, dann nach Pfad. Freigegebene IDs ohne Projekt erscheinen mit name null.
+          items: {$ref: '#/components/schemas/AssistantProject'}
+        answered:
+          type: integer
+          description: Nachrichten dieses Monats mit Server-Antwort.
+        forwarded:
+          type: integer
+          description: Nachrichten dieses Monats, die der Server nicht selbst beantwortet hat (Zustand brain; ohne nicht freigegebene Projekte). PWA „Nicht selbst beantwortet“.
+        models:
+          type: array
+          items: {type: string}
+          description: Modelle, die diesen Monat gefragt wurden.

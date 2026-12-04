@@ -16,6 +16,13 @@ export function scopeLabels(scopes: string[]): string[] {
 	return [...scopes].sort((a, b) => rank(a) - rank(b)).map(scopeLabel);
 }
 
+/** Card 5DE65616 R5 K1: the names as the request writes them (ConnectionRequestService.rightsPhrase): quoted, because some contain commas. */
+export function quoteList(labels: string[]): string {
+	const names = labels.map((l) => `„${l}“`);
+	return names.length > 1 ? `${names.slice(0, -1).join(', ')} und ${names[names.length - 1]}` : (names[0] ?? '');
+}
+export const scopeList = (scopes: string[]) => quoteList(scopeLabels(scopes));
+
 /**
  * Card 5DE65616: revoked connections leave the main list. A replay one stays (it still offers a step), and so does one the
  * brain revoked: the person must see who ended it, when and why, and may restore it.

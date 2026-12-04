@@ -30,7 +30,7 @@ let watcherUsedAt = '';
  * Light and dark at the current size; `small` switches to 390 px first and back to 1280 px after. `scrollTo` (test id or
  * locator) is the element named in the picture's "Hier prüfen": it is scrolled to the middle, clear of the tab bar.
  */
-async function shot(name: string, small = false, scrollTo?: string | Locator, fullPage = false, block: 'center' | 'start' = 'center') {
+async function shot(name: string, small = false, scrollTo?: string | Locator, fullPage = false, block: 'center' | 'start' = 'center', element = false) {
 	// The throwaway instance (E2E_HOLD) leaves the committed pictures alone.
 	if (test.info().project.name !== 'chromium' || process.env.E2E_HOLD) return;
 	mkdirSync(SHOTS, { recursive: true });
@@ -39,8 +39,8 @@ async function shot(name: string, small = false, scrollTo?: string | Locator, fu
 		await page.setViewportSize({ width: 390, height: 844 });
 		await page.waitForTimeout(800);
 	}
-	if (scrollTo) {
-		const target = typeof scrollTo === 'string' ? page.getByTestId(scrollTo).first() : scrollTo.first();
+	const target = scrollTo ? (typeof scrollTo === 'string' ? page.getByTestId(scrollTo).first() : scrollTo.first()) : null;
+	if (target) {
 		await expect(target).toBeVisible();
 		// `start`: the element at the top, clear of the translucent header (round 4 nits 7 and 9: nothing cut, no unrelated form above).
 		await target.evaluate((el, b) => { el.scrollIntoView({ block: b }); if (b === 'start') window.scrollBy(0, -72); }, block);
@@ -48,7 +48,10 @@ async function shot(name: string, small = false, scrollTo?: string | Locator, fu
 	for (const scheme of ['light', 'dark'] as const) {
 		await page.emulateMedia({ colorScheme: scheme });
 		await page.waitForTimeout(600);
-		await page.screenshot({ path: join(SHOTS, `${name}${small ? '-390' : ''}-${scheme}.png`), animations: 'disabled', fullPage });
+		const path = join(SHOTS, `${name}${small ? '-390' : ''}-${scheme}.png`);
+		// `element`: the named element alone (R5 finding 3: at 1280 px the page cannot scroll the protocol to the top).
+		if (element && target) await target.screenshot({ path, animations: 'disabled' });
+		else await page.screenshot({ path, animations: 'disabled', fullPage });
 	}
 	await page.emulateMedia({ colorScheme: 'light' });
 	if (small) {
@@ -326,9 +329,10 @@ test('the protocol of the brain mandate names every change with quote and offers
 	await expect(rejected.getByTestId('bm-audit-target')).toHaveText('Antrag „Wächter (Mac)“ · nichts geändert');
 	await expect(rejected.getByTestId('bm-audit-undo')).toHaveCount(0);
 	// Round 3, finding 2: as the page looks in the browser (a full-page picture put the fixed sidebar into the middle).
-	// Round 4 nits 7 and 9: the protocol starts at its heading, nothing half under the header (at 1280 px the page ends there).
+	// Round 4 nits 7 and 9: the protocol starts at its heading, nothing half under the header. R5 finding 3: at 1280 px the
+	// page ends before the heading reaches the top, so the desktop picture is the protocol section itself (no form above).
 	const heading = page.getByRole('heading', { name: 'Protokoll', exact: true });
-	await shot('10-protokoll', false, heading, false, 'start');
+	await shot('10-protokoll', false, list, false, 'start', true);
 	await shot('10-protokoll', true, heading, false, 'start');
 	await shot('10b-protokoll-abgelehnt', true, heading, false, 'start');
 });
@@ -365,6 +369,7 @@ test('a missed sign-in says the old one still works and the brain can ask again'
  * request the script prints (name „Chat-Wächter (Mac)“, scopes „tasks:read comments:write“) and collects like the script.
  */
 const ORCH = process.env.E2E_ORCHESTRATOR;
+const RIGHTS = '„Aufgaben, Spalten und Planung lesen“ und „Kommentare und Rückfragen schreiben“';
 const chatHome = mkdtempSync(join(tmpdir(), 'chat-waechter-'));
 const chatFile = join(chatHome, '.config/todolino-chat-waechter/oauth.json');
 function script(args: string[], input?: string) {
@@ -409,8 +414,15 @@ test('a setup script asks through the brain for a new connection; the person str
 	await page.goto('/for-you');
 	const feedCard = page.getByTestId('confirm-card').filter({ hasText: 'Chat-Wächter (Mac)' });
 	await expect(feedCard.getByTestId('confirm-summary')).toContainText('Das Brain möchte die neue Verbindung „Chat-Wächter (Mac)“ anlegen');
+	// R5 finding 1: each right has one name, in the request as in the result, the connection row and the protocol (below).
+	await expect(feedCard.getByTestId('confirm-summary')).toContainText(`mit den Rechten ${RIGHTS}`);
 	await expect(feedCard.getByTestId('confirm-project')).toHaveCount(2);
 	await expect(feedCard.getByTestId('confirm-project').getByRole('checkbox', { checked: true })).toHaveCount(2);
+	// R5 nits: the legend is true for a renewal too (it lists only the projects that come), and each row is a 44 px target on the phone.
+	await expect(feedCard.getByTestId('confirm-projects').locator('legend')).toHaveText('Diese Projekte kommen dazu. Nimm den Haken weg, wenn die Verbindung ein Projekt nicht bekommen soll.');
+	await page.setViewportSize({ width: 390, height: 844 });
+	expect((await feedCard.getByTestId('confirm-project').first().boundingBox())!.height).toBeGreaterThanOrEqual(44);
+	await page.setViewportSize({ width: 1280, height: 900 });
 	await shot('3b-neu-antrag', false, feedCard);
 	await shot('3b-neu-antrag', true, feedCard.getByTestId('confirm-projects'));
 
@@ -428,6 +440,8 @@ test('a setup script asks through the brain for a new connection; the person str
 	type Grant = { id: string; name?: string; project_ids: string[]; revoked: boolean };
 	const grants = async () => ((await (await page.request.get('/oauth/grants')).json()) as Grant[]).filter((g) => g.name === 'Chat-Wächter (Mac)' && !g.revoked);
 	expect((await grants()).map((g) => g.project_ids.map((id) => id.toLowerCase()))).toEqual([[heizung.toLowerCase()]]);
+	// R5 nit: the „Für dich“ mark of the decided request is gone before the picture.
+	await expect(page.getByTestId('nav-mark-forYou')).toHaveCount(0);
 	await shot('3d-gestrichen-erlaubt', false, card.getByTestId('confirm-outcome'));
 	await shot('3d-gestrichen-erlaubt', true, card.getByTestId('confirm-outcome'));
 
@@ -442,6 +456,10 @@ test('a setup script asks through the brain for a new connection; the person str
 	// A connection the brain just created was not "changed".
 	await expect(row.getByTestId('oauth-brain-change')).toHaveAttribute('data-kind', 'connection.created');
 	await expect(row.getByTestId('oauth-brain-change')).toContainText('Vom Brain angelegt am');
+	await expect(row.getByTestId('oauth-change-scopes')).toHaveText(`Neue Rechte: ${RIGHTS}`);
+	await expect(row).toContainText(`Rechte: ${RIGHTS}`);
+	// R5 finding 2: the undo of a new connection names its consequence (the next test undoes one).
+	await expect(row.getByTestId('oauth-undo')).toHaveText('Rückgängig: Verbindung widerrufen');
 	await shot('3e-neu-angelegt', false, row);
 	await shot('3e-neu-angelegt', true, row);
 
@@ -452,6 +470,7 @@ test('a setup script asks through the brain for a new connection; the person str
 	await expect(created).toContainText('Chat-Wächter (Mac)');
 	await expect(created.getByTestId('bm-audit-confirmed')).toContainText('bestätigt von dir um');
 	await expect(created.getByTestId('bm-audit-via')).toHaveText('ausgeführt von der Verbindung „Brain“');
+	await expect(created.getByTestId('bm-audit-scopes')).toHaveText(`Neue Rechte: ${RIGHTS}`);
 	await shot('3f-protokoll-angelegt', false, created, false, 'start');
 	await shot('3f-protokoll-angelegt', true, created, false, 'start');
 
@@ -484,6 +503,86 @@ test('a setup script asks through the brain for a new connection; the person str
 		expect(fixed.out).toContain('wird weiterverwendet');
 	}
 	rmSync(chatHome, { recursive: true, force: true });
+});
+
+test('undoing a new connection names the consequence and asks first, in the box and in the protocol (R5 finding 2)', async () => {
+	// Lino confirms, the service signs in; like the setup script, but without it (the undo is the subject here).
+	const create = async (name: string) => {
+		const asked = await mcp(api, brain.token, 'request_connection', { name, scopes: ['tasks:read'], addProjectIDs: [heizung], quote: `Lino: richte ${name} ein` });
+		expect(asked.mode).toBe('create');
+		await openConnections();
+		const card = page.getByTestId('oauth-requests').getByTestId('confirm-card').filter({ hasText: name });
+		await card.getByRole('button', { name: 'Anmeldung erlauben' }).click();
+		await expect(card.getByTestId('confirm-outcome')).toContainText('Bestätigt');
+		const r = await api.post('/oauth/token', { form: { grant_type: DEVICE, client_id: String(asked.clientID), device_code: String(asked.deviceCode) } });
+		expect(r.status()).toBe(200);
+	};
+	type Grant = { name?: string; revoked: boolean };
+	const active = async (name: string) => ((await (await page.request.get('/oauth/grants')).json()) as Grant[]).filter((g) => g.name === name && !g.revoked).length;
+	const ASK = (name: string) => `Neue Verbindung „${name}“ widerrufen? Der Dienst verliert sofort den Zugriff. Wiederherstellen lässt sie sich danach nicht; das Brain müsste neu anfragen.`;
+	const DONE = 'Rückgängig gemacht. Die neue Verbindung ist widerrufen.';
+
+	// In the box at the connection.
+	await create('Notiz-Wächter (Mac)');
+	await openConnections();
+	const box = page.getByTestId('oauth-grant').filter({ hasText: 'Notiz-Wächter (Mac)' }).getByTestId('oauth-brain-change');
+	await expect(box).toHaveAttribute('data-kind', 'connection.created');
+	const undo = box.getByTestId('oauth-undo');
+	await expect(undo).toHaveText('Rückgängig: Verbindung widerrufen');
+	await shot('11-neu-rueckgaengig-vorher', false, box);
+	await shot('11-neu-rueckgaengig-vorher', true, box);
+	// Cancel changes nothing and gives the focus back.
+	await undo.click();
+	await expect(box.getByTestId('oauth-undo-confirm')).toContainText(ASK('Notiz-Wächter (Mac)'));
+	await expect(box.getByTestId('oauth-undo-no')).toBeFocused();
+	await box.getByTestId('oauth-undo-no').click();
+	await expect(box.getByTestId('oauth-undo-confirm')).toHaveCount(0);
+	await expect(undo).toBeFocused();
+	expect(await active('Notiz-Wächter (Mac)')).toBe(1);
+	await undo.click();
+	await shot('11b-neu-rueckgaengig-frage', false, box.getByTestId('oauth-undo-confirm'));
+	await shot('11b-neu-rueckgaengig-frage', true, box.getByTestId('oauth-undo-confirm'));
+	await box.getByTestId('oauth-undo-yes').click();
+	const info = page.getByTestId('oauth-info');
+	await expect(info).toHaveText(DONE);
+	await expect(info).toBeFocused();
+	expect(await active('Notiz-Wächter (Mac)')).toBe(0);
+	await shot('11c-neu-rueckgaengig-nachher', false, info);
+	await shot('11c-neu-rueckgaengig-nachher', true, info);
+	// R6 nit 6: the revoked connection itself, in „widerrufene Verbindungen“ (no „Wiederherstellen“: the person ended it).
+	const revokedList = page.getByTestId('oauth-revoked-list');
+	await revokedList.locator('summary').click();
+	const gone = revokedList.getByTestId('oauth-grant').filter({ hasText: 'Notiz-Wächter (Mac)' });
+	await expect(gone.getByTestId('oauth-revoked')).toHaveText('Widerrufen');
+	await expect(gone.getByTestId('oauth-undo')).toHaveCount(0);
+	await shot('11c2-widerrufen-in-liste', false, gone);
+	await shot('11c2-widerrufen-in-liste', true, gone);
+	await page.goto('/settings/brain-vollmacht');
+	const list = page.getByTestId('bm-audit');
+	if ((await list.getByTestId('bm-audit-more').count()) > 0) await list.getByTestId('bm-audit-more').click();
+	const entry = (name: string) => list.getByTestId('bm-audit-item').filter({ hasText: 'Verbindung angelegt' }).filter({ hasText: name });
+	await expect(entry('Notiz-Wächter (Mac)').getByTestId('bm-audit-undone')).toBeVisible();
+	await expect(entry('Notiz-Wächter (Mac)').getByTestId('bm-audit-undo')).toHaveCount(0);
+	await shot('11d-protokoll-rueckgaengig', false, entry('Notiz-Wächter (Mac)'), false, 'start');
+	await shot('11d-protokoll-rueckgaengig', true, entry('Notiz-Wächter (Mac)'), false, 'start');
+
+	// In the protocol.
+	await create('Mail-Wächter (Mac)');
+	await page.goto('/settings/brain-vollmacht');
+	if ((await list.getByTestId('bm-audit-more').count()) > 0) await list.getByTestId('bm-audit-more').click();
+	const mail = entry('Mail-Wächter (Mac)');
+	await expect(mail.getByTestId('bm-audit-undo')).toHaveText('Rückgängig: Verbindung widerrufen');
+	await mail.getByTestId('bm-audit-undo').click();
+	await expect(mail.getByTestId('bm-audit-undo-confirm')).toContainText(ASK('Mail-Wächter (Mac)'));
+	await expect(mail.getByTestId('bm-audit-undo-no')).toBeFocused();
+	await shot('11e-protokoll-frage', false, mail, false, 'start');
+	await shot('11e-protokoll-frage', true, mail, false, 'start');
+	await mail.getByTestId('bm-audit-undo-yes').click();
+	await expect(mail.getByTestId('bm-audit-undo-done')).toHaveText(DONE);
+	await expect(mail.getByTestId('bm-audit-undone')).toBeVisible();
+	expect(await active('Mail-Wächter (Mac)')).toBe(0);
+	await shot('11f-protokoll-nachher', false, mail, false, 'start');
+	await shot('11f-protokoll-nachher', true, mail, false, 'start');
 });
 
 test('throwaway instance for keyboard and focus checks (scripts/verbindungen-wegwerf.sh, E2E_HOLD=1 only)', async () => {

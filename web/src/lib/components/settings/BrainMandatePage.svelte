@@ -26,12 +26,13 @@
 		auditTargetName,
 		auditTwinLabel,
 		auditUndoLabelKey,
+		undoConfirmKey,
 		undoDoneKey,
 		undoErrorKey
 	} from '#lib/brainMandate.js';
 	import { describeError } from '#lib/errors.js';
 	import { t } from '#lib/i18n/index.js';
-	import { connectionName, scopeLabels } from '#lib/oauth.js';
+	import { connectionName, scopeList } from '#lib/oauth.js';
 	import { formatWhen } from '#lib/planning.js';
 	import { createLatest } from '#lib/serial.js';
 	import {
@@ -254,8 +255,23 @@
 	// Round 2 nit: the success of an undo stands at its entry, in the success colour.
 	let auditDone = $state<{ id: string; text: string } | null>(null);
 	const auditUndoErrorOrphan = $derived(!!auditUndoError && !audit.some((x) => x.id === auditUndoError?.id));
+	// R5 finding 2: undoing a new connection revokes it for good, so it asks first (the entry whose question is open).
+	let undoAsk = $state<string | null>(null);
+	async function askUndoEntry(a: BrainAuditItem) {
+		if (!undoConfirmKey(a.kind)) return undoEntry(a);
+		undoAsk = a.id;
+		await tick();
+		document.querySelector<HTMLElement>('[data-testid="bm-audit-undo-no"]')?.focus();
+	}
+	async function cancelUndoEntry() {
+		const id = undoAsk;
+		undoAsk = null;
+		await tick();
+		document.querySelector<HTMLElement>(`[data-undo-for="${id}"]`)?.focus();
+	}
 	async function undoEntry(a: BrainAuditItem) {
 		if (undoBusy) return;
+		undoAsk = null;
 		undoBusy = a.id;
 		auditUndoError = null;
 		auditMessage = '';
@@ -546,7 +562,7 @@
 								</div>
 								<p class="text-muted-foreground text-xs break-words" data-testid="bm-audit-where">{#if project}<span data-testid="bm-audit-project">{project}</span>{#if showTarget}{' · '}{/if}{/if}{#if showTarget}<span data-testid="bm-audit-target">{t(targetKey, { name: auditTargetName(a, () => nameOfGrant(a.subjectID)) })}</span>{#if twin}<span data-testid="bm-audit-twin">, {twin}</span>{/if}{/if}</p>
 								{#if a.addedScopes && a.addedScopes.length > 0}
-									<p class="text-xs break-words" data-testid="bm-audit-scopes">{t('brainMandate.audit.addedScopes', { scopes: scopeLabels(a.addedScopes).join(', ') })}</p>
+									<p class="text-xs break-words" data-testid="bm-audit-scopes">{t('brainMandate.audit.addedScopes', { scopes: scopeList(a.addedScopes) })}</p>
 								{/if}
 								{#if isTakeover(a.kind) || isGroupChange(a.kind)}
 									<p class="break-words">{a.quote}</p>
@@ -560,6 +576,15 @@
 								{/if}
 								{#if a.undoneAt}
 									<p class="text-muted-foreground text-xs font-medium" data-testid="bm-audit-undone">{t('brainMandate.audit.undoneAt', { when: formatWhen(a.undoneAt) })}</p>
+								{:else if undoKey && undoAsk === a.id}
+									{@const ask = undoConfirmKey(a.kind)}
+									<div class="border-destructive/40 flex flex-col gap-2 rounded-lg border px-3 py-2" role="group" aria-labelledby="bm-undo-ask-{a.id}" data-testid="bm-audit-undo-confirm">
+										<p class="text-sm" id="bm-undo-ask-{a.id}">{ask ? t(ask, { name: auditTargetName(a, () => nameOfGrant(a.subjectID)) }) : ''}</p>
+										<span class="flex flex-wrap gap-2">
+											<Button size="sm" variant="destructive" type="button" class="min-h-11 sm:min-h-8" disabled={undoBusy !== null} onclick={() => undoEntry(a)} data-testid="bm-audit-undo-yes">{t('brainMandate.undo.created.yes')}</Button>
+											<Button size="sm" variant="ghost" type="button" class="min-h-11 sm:min-h-8" onclick={cancelUndoEntry} data-testid="bm-audit-undo-no">{t('common.cancel')}</Button>
+										</span>
+									</div>
 								{:else if undoKey}
 									<span class="flex flex-wrap items-center gap-2">
 									{#if !(auditUndoError?.id === a.id && auditUndoError.retry)}<Button
@@ -569,7 +594,8 @@
 										class="min-h-11 w-fit sm:min-h-8"
 										disabled={undoBusy !== null}
 										aria-label={t('brainMandate.undo.aria', { action: t(undoKey), kind: t(auditKindKey(a.kind)), name: auditTargetName(a, () => nameOfGrant(a.subjectID)) })}
-										onclick={() => undoEntry(a)}
+										onclick={() => askUndoEntry(a)}
+										data-undo-for={a.id}
 										data-testid="bm-audit-undo">{t(undoKey)}</Button
 									>{/if}
 									{#if a.undoUntil}<span class="text-muted-foreground text-xs" data-testid="bm-audit-undo-until">{t('brainMandate.undo.until', { when: formatWhen(a.undoUntil) })}</span>{/if}

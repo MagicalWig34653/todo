@@ -14,8 +14,10 @@ import { deVoicePrivacy } from './de-voice-privacy.js';
 import { dePipeline } from './de-pipeline.js';
 import { deUsage } from './de-usage.js';
 import { deSeats } from './de-seats.js';
+import { deAssistant } from './de-assistant.js';
 
 export const de = {
+	...deAssistant,
 	...deVoicePrivacy,
 	...deNotify,
 	...deAssign,
@@ -535,14 +537,14 @@ export const de = {
 	'account.oauth.editProjects.needOne': 'Wähle mindestens ein Projekt oder widerrufe den Zugriff.',
 	'account.oauth.editProjects.done': 'Die Projekte wurden aktualisiert.',
 	'account.oauth.revokedDone': 'Der Zugriff wurde widerrufen.',
-	'scope.projects:read': 'Projekte lesen',
-	'scope.tasks:read': 'Aufgaben lesen',
-	'scope.tasks:write': 'Aufgaben anlegen und ändern',
-	'scope.projects:write': 'Projekte anlegen und ändern',
+	'scope.projects:read': 'Deine Projekte lesen',
+	'scope.tasks:read': 'Aufgaben, Spalten und Planung lesen',
+	'scope.tasks:write': 'Aufgaben anlegen, ändern und verschieben',
+	'scope.projects:write': 'Projekte anlegen und ändern (neue Projekte sind automatisch freigegeben)',
 	'scope.comments:write': 'Kommentare und Rückfragen schreiben',
 	'scope.attachments:read': 'Anhänge lesen',
 	'scope.attachments:write': 'Anhänge hinzufügen und entfernen',
-	'scope.agents:read': 'Agentenstatus lesen',
+	'scope.agents:read': 'Agentenstatus, Fortschritt und Rückfragen lesen',
 	'consent.title': 'Zugriff erlauben?',
 	'consent.intro': 'Die Anwendung „{client}“ möchte im Namen deines Kontos auf Todolino zugreifen.',
 	'consent.redirect': 'Nach deiner Entscheidung gehst du zurück zu: {target}',
@@ -1317,7 +1319,7 @@ export const de = {
 	'confirm.fail.connectionExists': 'Eine Verbindung mit diesem Namen gibt es schon. Lehne den Antrag ab; das Brain kann die bestehende neu anmelden.',
 	'confirm.error.send': 'Deine Entscheidung ist nicht durchgegangen: {reason} Tippe noch einmal auf deine Wahl.',
 	'confirm.reason': 'Begründung (Zitat)',
-	'confirm.projects.legend': 'Projekte für diese Verbindung. Nimm den Haken weg, wenn sie ein Projekt nicht bekommen soll.',
+	'confirm.projects.legend': 'Diese Projekte kommen dazu. Nimm den Haken weg, wenn die Verbindung ein Projekt nicht bekommen soll.',
 	'confirm.projects.struck': 'gestrichen',
 	'confirm.projects.without': 'Die Verbindung bekommt {names} nicht.',
 	'confirm.done.struck': 'Von dir gestrichen: {names}.',

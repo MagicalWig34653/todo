@@ -43,7 +43,7 @@ describe('connection requests', () => {
 	});
 
 	it('names rights in one fixed order, whatever order the server stored', () => {
-		expect(scopeLabels(['comments:write', 'tasks:read', 'projects:read', 'x:y'])).toEqual(['Projekte lesen', 'Aufgaben lesen', 'Kommentare und Rückfragen schreiben', 'x:y']);
+		expect(scopeLabels(['comments:write', 'tasks:read', 'projects:read', 'x:y'])).toEqual(['Deine Projekte lesen', 'Aufgaben, Spalten und Planung lesen', 'Kommentare und Rückfragen schreiben', 'x:y']);
 	});
 
 	it('keeps revoked connections out of the main list, except a replay one that still asks for a step', () => {

@@ -8,6 +8,10 @@ public struct AppSettings: Sendable {
     public var relyingPartyOrigin: String
     /// Internal hosts and networks that administrators may use as deploy targets (ADR 0039). Empty: none.
     var deployPrivateTargets = DeployPrivateTargets()
+    /// Projects whose card chats the server answers through the Anthropic API (ADR 0049). Empty by default: nothing leaves the server.
+    var assistantProjects: [UUID] = []
+    /// Monthly limit of the chat assistant in US dollars; the PWA warns from 80 %, at 100 % the server stops asking the API.
+    var assistantMonthlyLimitUSD = 200
     /// Public base URL of this server as seen by OAuth/MCP clients (issuer, endpoints, resource indicator, audience).
     /// OAUTH_ISSUER, else RP_ORIGIN when that is not a loopback address, else the dev default.
     public var oauthIssuer: String = AppSettings.defaultOAuthIssuer

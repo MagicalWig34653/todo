@@ -5,6 +5,32 @@
 - Stand: Vergabe und Zurücknehmen in PWA und Server, auf der Warteschlange aus `15E7AF83` aufgebaut (STATUS, ADR 0049 Ergänzung).
 - Nächster Schritt: Brain liest `get_seats.instant` und startet (`08F8989E`); danach Server-Deploy durch Lino.
 
+## Checkpoint 04.12.2026 (25): CI stabil (`EDE35954`, `92FA980D`, f-d9c8869a)
+
+- Stand: Fixes in PR #36 (STATUS Nachtrag 25), nur Tests und Workflows.
+- Nächster Schritt: nach dem Merge zwei grüne CI- und Pages-Läufe auf main abwarten. `cold-start-requests` und `assignment:340` bekommen eigene Karten.
+
+## Checkpoint 03.12.2026 – Claude-API Stufe 1 (`A3402FAD`)
+
+- **Stand:**
+  - Der Server beantwortet Personen-Nachrichten im Karten-Chat (Haiku, schwierig → Sonnet). Unklares bleibt für das Brain.
+  - Freigabe je Projekt, Monatslimit, Verbrauchsanzeige mit 80-%-Warnung.
+  - ADR 0049; Details in STATUS „Nachtrag 03.12.2026 – Claude-API Stufe 1“. Kein Deploy.
+  - Bildsichtung des Brain umgesetzt und freigegeben (`688957b`, Nachtrag `4d34ca0f`); volle Suite grün (Swift 1353/0 Fehler, Vitest 1008).
+  - Nachforderung f-b9ea9a80 umgesetzt (`fdea0a92`): Freigabe nach Projektnamen, Hinweis „Weitergegeben …“ in allen Fällen, Texte ohne Technik, Wächter überspringt Server-Antworten (Orchestrator-Branch `t3/chat-waechter-server-antwort`).
+  - Abnahme Runde 2 umgesetzt: Hinweis nur in freigegebenen Projekten (B9), Kontrast der Hinweise (B10), Bilder ohne verdeckende Tab-Leiste (B13), Wächter als orchestrator#1 (B12).
+  - Abnahme Runde 3 umgesetzt: Hinweise ohne Zusage einer Antwort, Freigabetext mit Folge und „Kundenprojekte nicht anhaken“ (B16), Nits B6, B7, B15, B17; B14 offen (C10D41E1).
+  - Abnahme Runde 4 (Nits): ein Wort „nicht selbst beantwortet“ (N1) und Bild der Wächter-Bestätigung (N2).
+  - Abnahme Runde 5: Hinweis „Die Nachricht wartet hier, bis jemand aus dem Projekt antwortet.“ stimmt auch bei Mac aus (B18); Wächter-Bestätigung ohne „weitergegeben“ und Ich-Form (B19, orchestrator#1); alle Bilder neu an der Karte, alte als überholt markiert (B11/B20).
+- **Nächster Schritt:**
+  - Erneute Abnahme durch das Brain (f-b9ea9a80), PR #15 nicht mergen bis dahin.
+  - Brain merged orchestrator#1 (Bedingung vor dem Schlüssel).
+  - Lino legt das Secret `todo_anthropic_key` an und gibt Projekte frei.
+  - Danach Stufe 2.
+## Checkpoint 03.12.2026: Seitenleiste, Nachforderung R1 (`24F7DABC`, f-0354720d)
+## Checkpoint 03.12.2026: Brain verwaltet Verbindungen, Nachforderung R1 (`5DE65616`, f-97ce0d65)
+## Checkpoint 04.12.2026: Brain verwaltet Verbindungen, Nachforderung R2 (`5DE65616`, f-97ce0d65)
+## Checkpoint 04.12.2026: Brain verwaltet Verbindungen, Nachforderung R3 (`5DE65616`, f-97ce0d65)
 ## Checkpoint 04.12.2026: OpenAI-Stimme vom Server (`E0D21E27`, f-af159cb8)
 
 - Stand: Server-Endpunkt und Zähler pro Nutzer (STATUS Nachtrag 19), Runner im Apple-Repo ruft ihn.
@@ -26,15 +52,18 @@
 - R1-Nachforderung umgesetzt (STATUS Nachtrag 20): kein stilles Hochladen beim Holen, „Im Pull Request #N“, Hinweis auf anderen Branches, „Zuständig: Agent „…““.
 - R2-Nachforderung umgesetzt (STATUS Nachtrag 22): Holen merkt sich der Server (`deploy_pulled_files`, `deploy_pull_already_open`), GitHub-Einrichtungsfehler ohne Wiederholen, Nits.
 - R3-Nachforderung umgesetzt (STATUS Nachtrag 24): Kontrast im Fehlerkasten, „← Erneut holen“ nach geschlossenem PR, Nits.
-- Nächster Schritt: Abnahme R4; danach Folgekarte `491F9845` „Blöcke holen“ und ggf. Verbindung im Kartenfenster wählbar machen.
+- R4-Nachforderung umgesetzt (STATUS Nachtrag 25): Konflikt-Satz bei fehlendem GitHub, neutraler Hinweis bei offenem PR, „Geändert“ statt „Konflikt“ im PR.
+- Nächster Schritt: Abnahme R5; danach Folgekarte `491F9845` „Blöcke holen“ und ggf. Verbindung im Kartenfenster wählbar machen.
 
-## Checkpoint 04.12.2026: Brain verwaltet Verbindungen, Runde 5 (`5DE65616`, f-97ce0d65)
+## Checkpoint 04.12.2026: Brain verwaltet Verbindungen, Runde 6 (`5DE65616`, f-97ce0d65)
 
-- Stand: siehe STATUS Nachtrag (17), (16), (15) und (12).
+- Stand: siehe STATUS Nachtrag (18), (17), (16), (15) und (12).
   - Linos V1–V4 sind umgesetzt: Projekte werden im Antrag gestrichen, die Skripte beantragen über das Brain (Orchestrator `3513bc01`).
   - Es gibt keinen Web-Push und keine Sperrliste. Kapitel 8 entspricht dem Bau; Bilder in `docs/screenshots/verbindungsantrag/`. Entfernen außerhalb der Vollmacht, Rückgängig/Wiederherstellen, alte Anmeldung bis zur Abholung, Konzeptkapitel 8 mit PDF.
   - Nachforderung aus Abnahme R4 ist abgearbeitet: Bilder der neuen Verbindung (3b–3g), das echte Skript im E2E, Protokollbilder ab der Überschrift, „Vom Brain angelegt am …“. Selbstabnahme und Inventar liegen im Orchestrator unter `runtime/nachweise/f-97ce0d65-r5-*`.
-- **Nächster Schritt:** Abnahme R5 abwarten, dazu Linos Antwort auf 84B62AAC (alte Anhänge). Der Server-Deploy bleibt bei Lino.
+  - Nachforderung aus Abnahme R5 ist abgearbeitet (STATUS Nachtrag 18): ein Name je Recht, Rückfrage vor dem Widerruf einer neuen Verbindung, Protokollbild am Desktop, NEUER-RECHNER.md, Bildunterschrift S. 7. Lino hat das Review BCA0B902 am 4.12. um 13:10 angenommen; Abnahme R6 verlangt Belege an der Karte und ein neues Review mit der Rückfrage. Nachweise unter `runtime/nachweise/f-97ce0d65-r6-*`.
+- Lino zu 84B62AAC (4.12. 11:31): keine einzelnen Löschanträge; gesammeltes Löschen wird eine eigene Karte im UX-Umbau (legt das Brain an).
+- **Nächster Schritt:** Linos neues Review und die Abnahme R7 abwarten. Der Server-Deploy bleibt bei Lino.
 
 ## Checkpoint 03.12.2026 (10): Plätze für Team-Mitglieder (`EF38C247`)
 

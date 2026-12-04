@@ -228,6 +228,11 @@ export function draftOf(s: ServerSetting): SettingValue {
 	return s.value === undefined ? '' : s.value;
 }
 
+/** Whether the field shows a "Standard: …" line: not for secrets and not for an empty default (it would read "Standard:"). */
+export function showsDefault(s: ServerSetting): boolean {
+	return !s.secret && s.defaultValue !== '';
+}
+
 /** Whether the draft differs from what is stored/effective. Secrets differ as soon as something was typed. */
 export function isDirty(s: ServerSetting, draft: SettingValue | undefined): boolean {
 	if (s.locked || draft === undefined) return false;

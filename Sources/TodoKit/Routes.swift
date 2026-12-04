@@ -27,6 +27,7 @@ public func routes(_ app: Application) throws {
     try registerPreferences(app)
     try app.register(collection: PlanningController())
     try app.register(collection: CollaborationController())
+    try app.register(collection: AssistantController())
 
     try app.register(collection: PlanningExtController())
 

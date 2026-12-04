@@ -4,6 +4,7 @@
 	import Timestamp from './Timestamp.svelte';
 	import { auth } from '#lib/auth.svelte.js';
 	import { t } from '#lib/i18n/index.js';
+	import { assistantNote } from '#lib/assistantUsage.js';
 	import { attempt, attemptLoad } from '#lib/notice.svelte.js';
 	import { personName } from '#lib/people.js';
 	import { sameList, startLiveRefresh } from '#lib/liveRefresh.js';
@@ -200,6 +201,7 @@
 					{:else}
 						<p class="rounded-2xl px-3.5 py-2 text-sm [overflow-wrap:anywhere] whitespace-pre-wrap {mine ? 'bg-ui-accent text-ui-accent-foreground rounded-br-md' : agent ? 'bg-ui-accent-soft rounded-bl-md' : 'bg-muted rounded-bl-md'}">{c.body}</p>
 					{/if}
+					{#if assistantNote(c, items)}<span class="text-muted-foreground text-xs" data-testid="comment-assistant-state">{t(assistantNote(c, items)!)}</span>{/if}
 					{#if mine}
 						<span class="flex gap-1">
 							<Button size="xs" variant="ghost" onclick={() => ((editingID = c.id), (draft = c.body))}>{t('comments.edit')}</Button>

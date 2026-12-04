@@ -197,6 +197,19 @@ extension SettingValues {
         }
     }
 
+    /// Released project ids of the chat assistant (ADR 0049). Names or other text are refused, so a typo never releases anything.
+    func assistantProjects() throws -> [UUID] {
+        var out: [UUID] = []
+        for item in (string("assistant.projects") ?? "").split(separator: ",").map({ $0.trimmingCharacters(in: .whitespaces) }) where !item.isEmpty {
+            guard let id = UUID(uuidString: item) else {
+                throw SettingsProblem(code: "invalid_setting", key: "assistant.projects",
+                                      message: "\(Self.ref("assistant.projects")): „\(item)“ ist keine Projekt-ID. Erlaubt sind nur Projekt-IDs, komma-getrennt.")
+            }
+            if !out.contains(id) { out.append(id) }
+        }
+        return out
+    }
+
     func outboundProtection() -> OutboundProtection {
         string("security.outboundProtection").flatMap(OutboundProtection.init(rawValue:)) ?? .standard
     }
@@ -235,6 +248,8 @@ extension AppSettings {
         apns = try v.apnsConfig()
         s3 = try v.s3Config()
         deployPrivateTargets = try v.deployPrivateTargets()
+        assistantProjects = try v.assistantProjects()
+        assistantMonthlyLimitUSD = v.int("assistant.monthlyLimitUSD") ?? 200
         if let raw = v.string("attachments.storage"), let kind = AttachmentStorageKind(rawValue: raw) { attachmentStorage = kind }
         if strict, attachmentStorage == .s3, s3 == nil {
             throw SettingsProblem(code: "setting_dependency", key: "attachments.storage",

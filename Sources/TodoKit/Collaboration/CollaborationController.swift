@@ -64,7 +64,8 @@ struct CollaborationController: RouteCollection {
     /// Resolves author display names. Authors are visible to everyone who can read the task's comments.
     private func named(_ comments: [CommentDTO], on db: any Database) async throws -> [CommentDTO] {
         let names = try await displayNames(comments.map(\.authorID), on: db)
-        return try await AttachmentChat.decorate(comments.map { var c = $0; c.authorName = names[c.authorID]; return c }, on: db)
+        let named = comments.map { var c = $0; c.authorName = names[c.authorID]; return c }
+        return try await ChatAssistant.decorate(AttachmentChat.decorate(named, on: db), on: db)
     }
     @Sendable func comments(_ req: Request) async throws -> [CommentDTO] {
         let taskID = try await authorized(req)
@@ -86,6 +87,8 @@ struct CollaborationController: RouteCollection {
         guard keys.count <= 1 else { throw Abort(.badRequest, reason: "invalid_idempotency_key") }
         let dto = try await CommentService.create(taskID: parameter(req, "id"), user: req.requireUser(),
             body: input.body, idempotencyKey: keys.first, target: .init(questionID: input.questionID, reviewID: input.reviewID), on: req.db)
+        // ADR 0049: the server may answer the person itself (released projects only, key configured).
+        await ChatAssistant.schedule(commentID: dto.id, app: req.application)
         return try await named([dto], on: req.db)[0].encodeResponse(status: .created, for: req)
     }
     @Sendable func editComment(_ req: Request) async throws -> CommentDTO {

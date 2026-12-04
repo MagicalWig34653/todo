@@ -521,6 +521,9 @@ final class ConnectionRequestTests: XCTestCase {
         XCTAssertEqual(ConnectionRequestService.rightsPhrase(["projects:read", "tasks:read", "attachments:read"], dative: false),
                        "die Rechte „Deine Projekte lesen“, „Aufgaben, Spalten und Planung lesen“ und „Anhänge lesen“")
         XCTAssertEqual(ConnectionRequestService.rightsPhrase(["projects:read", "tasks:read"], dative: true), "den Rechten „Deine Projekte lesen“ und „Aufgaben, Spalten und Planung lesen“")
+        // R5 finding 1: the order of the connection row and the protocol (OAuthController.scopes), whatever order is passed.
+        XCTAssertEqual(ConnectionRequestService.rightsPhrase(["comments:write", "tasks:read"], dative: true), "den Rechten „Aufgaben, Spalten und Planung lesen“ und „Kommentare und Rückfragen schreiben“")
+        XCTAssertEqual(ConnectionRequestService.rightsPhrase(["x:y", "attachments:read", "projects:read"], dative: false), "die Rechte „Deine Projekte lesen“, „Anhänge lesen“ und „x:y“")
     }
 
     /// Round 2 finding 3: a rejected request stands in the protocol with name and quote; it changes nothing, so nothing to undo.
