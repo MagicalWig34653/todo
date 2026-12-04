@@ -94,6 +94,20 @@ describe('protocol (finding 3)', () => {
 		expect(auditTwinLabel(items[1], items)).toMatch(/^angelegt am 03\.12\.2026/);
 		expect(auditTwinLabel(items[2], items)).toBeNull();
 	});
+	it('still tells them apart when both were created in the same second (setup scripts)', () => {
+		const items = [
+			audit({ id: '1', kind: 'connection.revoked', subjectID: 'G1', subjectName: 'Wächter (Mac)', subjectCreatedAt: '2026-12-04T02:13:35.100Z' }),
+			audit({ id: '2', subjectID: 'G2', subjectName: 'Wächter (Mac)', subjectCreatedAt: '2026-12-04T02:13:35.400Z' }),
+			audit({ id: '3', kind: 'connection.project_removed', subjectID: 'G2', subjectName: 'Wächter (Mac)', subjectCreatedAt: '2026-12-04T02:13:35.400Z' })
+		];
+		expect(auditTwinLabel(items[0], items)).toMatch(/^angelegt am 04\.12\.2026, \d\d:13:35, die ältere$/);
+		expect(auditTwinLabel(items[1], items)).toMatch(/, die neuere$/);
+		expect(auditTwinLabel(items[2], items)).toBe(auditTwinLabel(items[1], items));
+		// Identical timestamps: numbered, never a wrong "older".
+		const same = items.map((i) => ({ ...i, subjectCreatedAt: '2026-12-04T02:13:35Z' }));
+		expect(auditTwinLabel(same[0], same)).toMatch(/, Nr\. 1 von 2$/);
+		expect(auditTwinLabel(same[1], same)).toMatch(/, Nr\. 2 von 2$/);
+	});
 	it('says plainly which connection acted', () => {
 		expect(t('brainMandate.audit.via', { name: 'Brain' })).toBe('ausgeführt von der Verbindung „Brain“');
 	});

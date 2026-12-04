@@ -8,6 +8,7 @@
 		asConfirmation,
 		brainChangeView,
 		connectionName,
+		createdLabel,
 		duplicateInfo,
 		grantProjectEntries,
 		mayBeEmpty,
@@ -168,7 +169,7 @@
 		{@const failed = undoError}
 		<div class="text-destructive flex flex-wrap items-start gap-2 text-sm" role="alert" data-testid="oauth-undo-error">
 			<CircleAlert class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-			<p class="min-w-0 flex-1">{failed.text}</p>
+			<p class="min-w-48 flex-1">{failed.text}</p>
 			{#if failed.retry}
 				<Button size="sm" variant="outline" class="min-h-11 sm:min-h-8" disabled={undoBusy !== null} onclick={() => undo(failed.auditID, failed.kind, failed.grantID)} data-testid="oauth-undo-retry">{t('brainMandate.undo.retry')}</Button>
 			{/if}
@@ -206,7 +207,7 @@
 			{#if dup.keep}
 				<p class="text-warning text-xs" data-testid="oauth-duplicate-text">{t(`account.oauth.duplicate.keep.${dup.reason}`, { count: dup.count, name: connectionName(g) })}</p>
 			{:else}
-				<p class="text-warning text-xs" data-testid="oauth-duplicate-reason">{t(`account.oauth.duplicate.surplus.${dup.reason}`, { when: formatWhen(dup.reason === 'used' ? dup.kept.last_used_at : dup.kept.created_at) })}</p>
+				<p class="text-warning text-xs" data-testid="oauth-duplicate-reason">{t(`account.oauth.duplicate.surplus.${dup.reason}`, { when: dup.reason === 'used' ? formatWhen(dup.kept.last_used_at) : createdLabel(dup.kept.created_at) })}</p>
 			{/if}
 		{/if}
 		{#if g.revoked && g.brain_revocation}
@@ -272,7 +273,7 @@
 				<Button size="sm" variant="ghost" type="button" onclick={() => (renameID = null)}>{t('common.cancel')}</Button>
 			</form>
 		{/if}
-		<p class="text-muted-foreground text-xs" data-testid="oauth-last-used">{#if g.created_at}<span data-testid="oauth-created">{t('account.oauth.createdAt', { when: formatWhen(g.created_at) })}</span> · {/if}{g.last_used_at ? t('account.oauth.lastUsed', { when: formatWhen(g.last_used_at) }) : t('account.oauth.neverUsed')}</p>
+		<p class="text-muted-foreground text-xs" data-testid="oauth-last-used">{#if g.created_at}<span data-testid="oauth-created">{t('account.oauth.createdAt', { when: createdLabel(g.created_at) })}</span>{' · '}{/if}{g.last_used_at ? t('account.oauth.lastUsed', { when: formatWhen(g.last_used_at) }) : t('account.oauth.neverUsed')}</p>
 		<p class="text-muted-foreground text-xs">{t('account.oauth.scopes', { scopes: scopeLabels(g.scopes).join(', ') })}</p>
 		{#if rule}<p class="text-xs font-medium break-words" data-testid="oauth-rule">{t(rule.key, { groups: rule.groups, excluded: rule.excluded })}</p>{/if}
 		<p class="text-muted-foreground text-xs break-words" data-testid="oauth-projects">

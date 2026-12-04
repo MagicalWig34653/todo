@@ -65,7 +65,8 @@
 <article class="bg-card flex min-w-0 flex-col gap-2 rounded-xl border p-3 [overflow-wrap:anywhere]" data-testid="confirm-card" data-tool={item.tool} data-state={outcome?.state ?? 'pending'}>
 	{#snippet head()}
 		<span class={['text-xs font-semibold', oneTap ? 'text-ui-accent-ink' : 'text-destructive']}>{t(kindKey as MessageKey)}</span>
-		<span class="text-muted-foreground text-xs">{t('confirm.by', { agent: item.agentLabel || t('confirm.agentFallback') })}</span>
+		<!-- A connection request already starts with "Das Brain möchte …"; the lead line would repeat it. -->
+		{#if item.tool !== 'connect_service'}<span class="text-muted-foreground text-xs" data-testid="confirm-by">{t('confirm.by', { agent: item.agentLabel || t('confirm.agentFallback') })}</span>{/if}
 		<span id="confirm-t-{item.id}" class="flex flex-col gap-1" data-testid="confirm-summary">
 			<span class="text-sm font-semibold">{parts.consequence}</span>
 			{#if parts.quote}

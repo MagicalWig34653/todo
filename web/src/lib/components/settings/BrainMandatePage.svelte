@@ -536,7 +536,7 @@
 								<div class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
 									<strong>{t(auditKindKey(a.kind))}</strong>
 									<span class="text-muted-foreground text-xs">{formatWhen(a.createdAt)}</span>
-									{#if confirmedKey}<span class="text-muted-foreground text-xs" data-testid="bm-audit-confirmed">· {t(confirmedKey, { when: formatWhen(a.createdAt) })}</span>{/if}
+									{#if confirmedKey}<span class="text-muted-foreground basis-full text-xs" data-testid="bm-audit-confirmed">{t(confirmedKey, { when: formatWhen(a.createdAt) })}</span>{/if}
 									<span class="text-muted-foreground text-xs" data-testid="bm-audit-via">{t(a.kind === 'connection.request_rejected' ? 'brainMandate.audit.requestedBy' : 'brainMandate.audit.via', { name: via })}</span>
 								</div>
 								<p class="text-muted-foreground text-xs break-words" data-testid="bm-audit-where">{#if project}<span data-testid="bm-audit-project">{project}</span>{#if showTarget}{' · '}{/if}{/if}{#if showTarget}<span data-testid="bm-audit-target">{t(targetKey, { name: auditTargetName(a, () => nameOfGrant(a.subjectID)) })}</span>{#if twin}<span data-testid="bm-audit-twin">, {twin}</span>{/if}{/if}</p>
@@ -576,7 +576,7 @@
 								{#if auditUndoError && auditUndoError.id === a.id}
 									{@const failed = auditUndoError}
 									<div class="text-destructive flex flex-wrap items-center gap-2 text-sm" role="alert" data-testid="bm-audit-undo-error">
-										<p class="min-w-0 flex-1">{failed.text}</p>
+										<p class="min-w-48 flex-1">{failed.text}</p>
 										{#if failed.retry}
 											<Button size="sm" variant="outline" type="button" class="min-h-11 sm:min-h-8" disabled={undoBusy !== null} onclick={() => undoEntry(a)} data-testid="bm-audit-undo-retry">{t('brainMandate.undo.retry')}</Button>
 										{/if}

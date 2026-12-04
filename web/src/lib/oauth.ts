@@ -146,6 +146,16 @@ export function asConfirmation(r: ActionRequest): ForYouConfirmation {
 
 const nameKey = (g: OAuthGrant) => connectionName(g).trim().replace(/\s+/g, ' ').toLowerCase();
 
+/**
+ * Round 3: creation date of a connection with seconds; two connections a setup script created one after the other often
+ * differ only there.
+ */
+export function createdLabel(iso: string | null | undefined): string {
+	if (!iso) return '';
+	const d = new Date(iso);
+	return Number.isNaN(d.getTime()) ? '' : new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium', timeStyle: 'medium' }).format(d);
+}
+
 export interface DuplicateInfo {
 	/** Live connections with this name. */
 	count: number;

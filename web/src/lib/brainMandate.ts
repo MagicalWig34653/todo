@@ -2,8 +2,7 @@
 
 import { ApiError, type OAuthGrant, type Project } from './api.js';
 import { t, type MessageKey } from './i18n/index.js';
-import { formatWhen } from './planning.js';
-import { connectionName } from './oauth.js';
+import { connectionName, createdLabel } from './oauth.js';
 import type { SelectionDTO } from './projectGroups.js';
 
 /** `BrainMandateDTO` (contracts/connections.yaml 1.1.0). `active` is false after a revocation and when the grant itself was revoked. */
@@ -286,8 +285,21 @@ export function auditConfirmedKey(a: Pick<BrainAuditItem, 'kind'>): MessageKey |
 export function auditTwinLabel(a: BrainAuditItem, all: BrainAuditItem[]): string | null {
 	const key = a.subjectName?.trim().toLowerCase();
 	if (!key || !a.subjectCreatedAt) return null;
-	const twin = all.some((x) => x.subjectID !== a.subjectID && x.kind.startsWith('connection.') && x.subjectName?.trim().toLowerCase() === key);
-	return twin ? t('brainMandate.audit.createdAt', { when: formatWhen(a.subjectCreatedAt) }) : null;
+	const twins = new Map<string, string>();
+	for (const x of all) {
+		if (x.kind.startsWith('connection.') && x.subjectID && x.subjectCreatedAt && x.subjectName?.trim().toLowerCase() === key) twins.set(x.subjectID.toLowerCase(), x.subjectCreatedAt);
+	}
+	if (twins.size < 2) return null;
+	const label = t('brainMandate.audit.createdAt', { when: createdLabel(a.subjectCreatedAt) });
+	const own = createdLabel(a.subjectCreatedAt);
+	const clash = [...twins.entries()].filter(([, at]) => createdLabel(at) === own);
+	if (clash.length < 2) return label;
+	// Setup scripts create duplicates within one second: the order (or a number when even the times are equal) tells them apart.
+	const ordered = clash.map(([id, at]) => ({ id, ms: Date.parse(at) })).sort((x, y) => x.ms - y.ms || x.id.localeCompare(y.id));
+	const index = ordered.findIndex((x) => x.id === a.subjectID!.toLowerCase());
+	const distinct = new Set(ordered.map((x) => x.ms)).size === ordered.length;
+	if (distinct && ordered.length === 2) return `${label}, ${t(index === 0 ? 'brainMandate.audit.older' : 'brainMandate.audit.newer')}`;
+	return `${label}, ${t('brainMandate.audit.number', { n: index + 1, count: ordered.length })}`;
 }
 
 /** Card 5DE65616: label of the undo button of an entry, or null when it cannot be undone (any more). */

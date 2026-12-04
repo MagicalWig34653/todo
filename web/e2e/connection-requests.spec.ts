@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, request, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, request, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { connect, mcp, mcpCall, type Connection } from './support/oauth';
 import { signedInPage } from './support/session';
 
@@ -22,20 +22,28 @@ let heizung = '', newsletter = '';
 let brain: Connection, watcher: Connection, twin: Connection;
 let device = '', client = '';
 
-/** Light and dark at the current size; `small` switches to 390 px first and back to 1280 px after. */
-async function shot(name: string, small = false, scrollTo?: string) {
-	if (test.info().project.name !== 'chromium') return;
+/**
+ * Light and dark at the current size; `small` switches to 390 px first and back to 1280 px after. `scrollTo` (test id or
+ * locator) is the element named in the picture's "Hier prüfen": it is scrolled to the middle, clear of the tab bar.
+ */
+async function shot(name: string, small = false, scrollTo?: string | Locator, fullPage = false) {
+	// The throwaway instance (E2E_HOLD) leaves the committed pictures alone.
+	if (test.info().project.name !== 'chromium' || process.env.E2E_HOLD) return;
 	mkdirSync(SHOTS, { recursive: true });
 	if (small) {
 		// Resize only: a reload would drop decided cards, which are the subject of some pictures.
 		await page.setViewportSize({ width: 390, height: 844 });
 		await page.waitForTimeout(800);
 	}
-	if (scrollTo) await page.getByTestId(scrollTo).first().scrollIntoViewIfNeeded();
+	if (scrollTo) {
+		const target = typeof scrollTo === 'string' ? page.getByTestId(scrollTo).first() : scrollTo.first();
+		await expect(target).toBeVisible();
+		await target.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+	}
 	for (const scheme of ['light', 'dark'] as const) {
 		await page.emulateMedia({ colorScheme: scheme });
 		await page.waitForTimeout(600);
-		await page.screenshot({ path: join(SHOTS, `${name}${small ? '-390' : ''}-${scheme}.png`), animations: 'disabled' });
+		await page.screenshot({ path: join(SHOTS, `${name}${small ? '-390' : ''}-${scheme}.png`), animations: 'disabled', fullPage });
 	}
 	await page.emulateMedia({ colorScheme: 'light' });
 	if (small) {
@@ -66,6 +74,8 @@ test.beforeAll(async ({ browser }) => {
 	newsletter = await make('Newsletter');
 	brain = await connect(page, 'Brain', [heizung], BRAIN_SCOPES);
 	watcher = await connect(page, 'Wächter (Mac)', [heizung]);
+	// A second later, like a setup script run twice: the two entries differ in „Angelegt am …“ (same-second twins: vitest).
+	await page.waitForTimeout(1100);
 	twin = await connect(page, 'Wächter (Mac)', [heizung]);
 	const m = await page.request.put('/v1/settings/brain-mandate', { data: { grantID: brain.grantID, projectIDs: [heizung, newsletter] } });
 	expect(m.ok(), await m.text()).toBeTruthy();
@@ -80,12 +90,23 @@ const watcherRow = () => page.getByTestId('oauth-grant').filter({ hasText: 'Wäc
 test('duplicates are marked with a visible explanation and the brain cannot guess which one to renew', async () => {
 	const ambiguous = await mcpCall(api, brain.token, 'request_connection', { name: 'Wächter (Mac)', quote: 'Lino: melde den Wächter neu an' });
 	expect(ambiguous).toEqual({ isError: true, text: 'connection_ambiguous' });
+	// The first watcher works, the second (from a later setup run) was never used: the first one is kept.
+	const used = await api.post('/mcp', { headers: { Authorization: `Bearer ${watcher.token}`, 'Content-Type': 'application/json' },
+		data: { jsonrpc: '2.0', id: 1, method: 'tools/list' } });
+	expect(used.status()).toBe(200);
 	await openConnections();
 	await expect(page.getByTestId('oauth-duplicate')).toHaveCount(2);
-	await expect(page.getByTestId('oauth-duplicate-text').first()).toBeVisible();
-	await expect(page.getByTestId('oauth-surplus')).toHaveCount(1);
-	await shot('1-dubletten');
-	await shot('1-dubletten', true, 'oauth-duplicate-text');
+	// The explanation once, at the one to keep; the other one says why it is probably surplus; both show their creation date.
+	const kept = page.getByTestId('oauth-grant').filter({ has: page.getByTestId('oauth-duplicate-text') });
+	await expect(kept).toHaveCount(1);
+	await expect(kept.getByTestId('oauth-duplicate-text')).toHaveText('Es gibt 2 Verbindungen „Wächter (Mac)“. Behalte diese, sie wurde zuletzt genutzt. Die andere kannst du widerrufen oder das Brain aufräumen lassen.');
+	const surplus = page.getByTestId('oauth-grant').filter({ has: page.getByTestId('oauth-surplus') });
+	await expect(surplus).toHaveCount(1);
+	await expect(surplus).toHaveAttribute('data-grant-id', new RegExp(`^${twin.grantID}$`, 'i'));
+	await expect(surplus.getByTestId('oauth-duplicate-reason')).toContainText('Die andere wurde später genutzt');
+	await expect(page.getByTestId('oauth-grant').filter({ hasText: 'Wächter (Mac)' }).getByTestId('oauth-created')).toHaveCount(2);
+	await shot('1-dubletten', false, surplus);
+	await shot('1-dubletten', true, surplus);
 });
 
 test('the brain ends the duplicate; the person sees who, when and why, and can restore it', async () => {
@@ -98,17 +119,21 @@ test('the brain ends the duplicate; the person sees who, when and why, and can r
 	await expect(ended).toContainText('Vom Brain widerrufen');
 	await expect(ended).toContainText('räum die doppelten Wächter auf');
 	await expect(ended.getByTestId('oauth-restore')).toBeVisible();
+	await expect(ended.getByTestId('oauth-undo-until')).toContainText('möglich bis');
 	await shot('2-widerruf-brain', false, 'oauth-brain-revoked');
 	await shot('2-widerruf-brain', true, 'oauth-brain-revoked');
 
-	// Restore brings the duplicate back with its old sign-in.
+	// Restore brings the duplicate back with its old sign-in; the success stands green at the connection.
 	await ended.getByTestId('oauth-restore').click();
 	await expect(page.getByTestId('oauth-brain-revoked')).toHaveCount(0);
-	await expect(page.getByRole('status').filter({ hasText: 'wiederhergestellt' }).first()).toBeVisible();
+	const restored = page.locator(`[data-testid="oauth-grant"][data-grant-id="${twin.grantID}" i]`);
+	await expect(restored.getByTestId('oauth-undo-done')).toHaveText('Verbindung wiederhergestellt. Der Dienst kann sich wieder wie bisher anmelden.');
+	await expect(restored.getByTestId('oauth-undo-done')).toBeFocused();
 	const back = await api.post('/mcp', { headers: { Authorization: `Bearer ${twin.token}`, 'Content-Type': 'application/json' },
 		data: { jsonrpc: '2.0', id: 1, method: 'tools/list' } });
 	expect(back.status()).toBe(200);
-	await shot('2b-wiederhergestellt');
+	await shot('2b-wiederhergestellt', false, restored.getByTestId('oauth-undo-done'));
+	await shot('2b-wiederhergestellt', true, restored.getByTestId('oauth-undo-done'));
 
 	// The brain ends it again so the request below finds exactly one watcher.
 	await mcp(api, brain.token, 'revoke_connection', { grantID: twin.grantID, quote: 'Lino: räum die doppelten Wächter auf' });
@@ -139,8 +164,8 @@ test('the brain asks, nothing changes before the tap; the card is in "Für dich"
 	await expect(section.getByRole('heading', { name: 'Wartet auf deine Bestätigung' })).toBeVisible();
 	const card = section.getByTestId('confirm-card');
 	await expect(card).toHaveAttribute('data-tool', 'connect_service');
-	await expect(card.getByTestId('confirm-summary')).toContainText('Verbindung „Wächter (Mac)“ neu anmelden (keine neue Verbindung)');
-	await expect(card.getByTestId('confirm-summary')).toContainText('Newsletter');
+	await expect(card.getByTestId('confirm-summary')).toContainText('Das Brain möchte „Wächter (Mac)“ neu anmelden und Newsletter hinzufügen. Es entsteht keine neue Verbindung.');
+	await expect(section).toContainText('nach deinem Tipp auf „Anmeldung erlauben“');
 	await expect(card.getByTestId('confirm-quote')).toContainText('Projekt Newsletter fehlt');
 	await shot('3-antrag', false, 'oauth-requests');
 	await shot('3-antrag', true, 'oauth-requests');
@@ -157,7 +182,7 @@ test('one tap renews the same connection; the old sign-in works until the servic
 	const live = watcherRow();
 	await expect(live).toHaveCount(1);
 	await expect(live).toContainText('Newsletter');
-	await expect(live.getByTestId('oauth-sign-in')).toContainText('Wartet auf die Anmeldung des Dienstes');
+	await expect(live.getByTestId('oauth-sign-in')).toContainText('Bestätigt. Wartet auf die Anmeldung des Dienstes');
 	await expect(live.getByTestId('oauth-brain-change')).toContainText('Newsletter');
 	await expect(live.getByTestId('oauth-project-new')).toBeVisible();
 	const stillOld = await api.post('/mcp', { headers: { Authorization: `Bearer ${watcher.token}`, 'Content-Type': 'application/json' },
@@ -177,8 +202,14 @@ test('one tap renews the same connection; the old sign-in works until the servic
 	expect(old.status()).toBe(401);
 	watcher = { ...watcher, token: String(tokens.body.access_token) };
 	await openConnections();
-	await expect(watcherRow().getByTestId('oauth-sign-in')).toHaveCount(0);
+	// Chapter 8.4: "Dienst angemeldet um … Neu dabei: Newsletter", with undo right there.
+	const signedIn = watcherRow().getByTestId('oauth-sign-in');
+	await expect(signedIn).toHaveAttribute('data-state', 'collected');
+	await expect(signedIn).toContainText('Dienst angemeldet um');
+	await expect(watcherRow().getByTestId('oauth-change-added')).toHaveText('Neu dabei: Newsletter');
+	await expect(watcherRow().getByTestId('oauth-undo-until')).toContainText('möglich bis');
 	await shot('5-angemeldet', false, 'oauth-brain-change');
+	await shot('5-angemeldet', true, watcherRow().getByTestId('oauth-sign-in'));
 
 	const grants = (await (await page.request.get('/oauth/grants')).json()) as { name: string; revoked: boolean }[];
 	expect(grants.filter((g) => g.name === 'Wächter (Mac)' && !g.revoked)).toHaveLength(1);
@@ -187,10 +218,13 @@ test('one tap renews the same connection; the old sign-in works until the servic
 test('the person undoes the renewal: Newsletter goes away, the sign-in stays', async () => {
 	await openConnections();
 	await watcherRow().getByTestId('oauth-undo').click();
-	await expect(page.getByRole('status').filter({ hasText: 'Rückgängig' }).first()).toBeVisible();
+	const done = watcherRow().getByTestId('oauth-undo-done');
+	await expect(done).toContainText('Rückgängig gemacht');
+	await expect(done).toBeFocused();
 	await expect(watcherRow().getByTestId('oauth-projects')).not.toContainText('Newsletter');
 	expect((await mcpCall(api, watcher.token, 'list_projects', {})).isError).toBe(false);
-	await shot('6-rueckgaengig');
+	await shot('6-rueckgaengig', false, done);
+	await shot('6-rueckgaengig', true, done);
 });
 
 test('the brain removes a project outside its mandate; the person sees it and can put it back', async () => {
@@ -211,6 +245,19 @@ test('the brain removes a project outside its mandate; the person sees it and ca
 	await expect(change).toContainText('Kubus-Org gehört nicht in den Wächter');
 	await shot('7-projekt-entfernt', false, 'oauth-brain-change');
 	await shot('7-projekt-entfernt', true, 'oauth-brain-change');
+
+	// The undo fails (network): the error stands at the change, with "Erneut versuchen"; nothing changed. Chromium only,
+	// because WebKit does not route requests of the service worker.
+	if (test.info().project.name === 'chromium') {
+		await page.route('**/v1/settings/brain-mandate/audit/*/undo', (route) => route.fulfill({ status: 503, body: '' }));
+		await change.getByTestId('oauth-undo').click();
+		const failed = change.getByTestId('oauth-undo-error');
+		await expect(failed).toContainText('Das Zurücknehmen hat nicht geklappt, es hat sich nichts geändert.');
+		await expect(failed.getByTestId('oauth-undo-retry')).toBeVisible();
+		await shot('7b-rueckgaengig-fehler', false, failed);
+		await shot('7b-rueckgaengig-fehler', true, failed);
+		await page.unroute('**/v1/settings/brain-mandate/audit/*/undo');
+	}
 });
 
 test('a rejected request changes nothing and the service is told so', async () => {
@@ -219,9 +266,9 @@ test('a rejected request changes nothing and the service is told so', async () =
 	client = String(asked.clientID);
 	await openConnections();
 	const card = page.getByTestId('oauth-requests').getByTestId('confirm-card');
-	await expect(card.getByTestId('confirm-summary')).toContainText('Rechte hinzufügen: Anhänge lesen');
+	await expect(card.getByTestId('confirm-summary')).toContainText('Das Brain möchte „Wächter (Mac)“ neu anmelden und die Rechte Anhänge lesen erteilen. Es entsteht keine neue Verbindung.');
 	await card.getByRole('button', { name: 'Ablehnen' }).click();
-	await expect(card.getByTestId('confirm-outcome')).toContainText('Abgelehnt');
+	await expect(card.getByTestId('confirm-outcome')).toHaveText('Abgelehnt. An „Wächter (Mac)“ hat sich nichts geändert.');
 	expect((await poll()).body.error).toBe('access_denied');
 	const grants = (await (await page.request.get('/oauth/grants')).json()) as { id: string; scopes: string[] }[];
 	expect(grants.find((g) => g.id.toLowerCase() === watcher.grantID.toLowerCase())?.scopes).not.toContain('attachments:read');
@@ -229,15 +276,15 @@ test('a rejected request changes nothing and the service is told so', async () =
 	await shot('8-abgelehnt', true, 'oauth-requests');
 });
 
-test('confirming after the mandate ended fails with a readable message', async () => {
+test('confirming after the mandate lost the project fails with a readable message', async () => {
 	await mcp(api, brain.token, 'request_connection', { name: 'Wächter (Mac)', addProjectIDs: [newsletter], quote: 'Lino: Newsletter für den Wächter' });
-	const del = await page.request.delete(`/v1/settings/brain-mandate/${brain.grantID}`, { headers: { 'Content-Type': 'application/json' } });
-	expect(del.ok(), await del.text()).toBeTruthy();
+	const shrink = await page.request.put('/v1/settings/brain-mandate', { data: { grantID: brain.grantID, projectIDs: [heizung] } });
+	expect(shrink.ok(), await shrink.text()).toBeTruthy();
 	await openConnections();
 	const card = page.getByTestId('oauth-requests').getByTestId('confirm-card');
 	await card.getByRole('button', { name: 'Anmeldung erlauben' }).click();
 	await expect(card).toHaveAttribute('data-state', 'failed');
-	await expect(card.getByTestId('confirm-outcome')).toContainText('Vollmacht');
+	await expect(card.getByTestId('confirm-outcome')).toHaveText('Nicht ausgeführt: Das Brain hat für Newsletter keine Vollmacht mehr. Es hat sich nichts geändert. Gib Newsletter unter „Brain-Vollmacht“ frei, dann kann das Brain neu beantragen.');
 	await shot('9-fehler', false, 'oauth-requests');
 	await shot('9-fehler', true, 'oauth-requests');
 	const m = await page.request.put('/v1/settings/brain-mandate', { data: { grantID: brain.grantID, projectIDs: [heizung, newsletter] } });
@@ -246,16 +293,28 @@ test('confirming after the mandate ended fails with a readable message', async (
 
 test('the protocol of the brain mandate names every change with quote and offers undo', async () => {
 	const audit = (await (await page.request.get('/v1/settings/brain-mandate/audit')).json()) as { items: { kind: string }[] };
-	expect(audit.items.map((i) => i.kind)).toEqual(expect.arrayContaining(['connection.renewed', 'connection.revoked', 'connection.project_removed']));
+	expect(audit.items.map((i) => i.kind)).toEqual(expect.arrayContaining(['connection.renewed', 'connection.revoked', 'connection.project_removed', 'connection.request_rejected']));
 	await page.goto('/settings/brain-vollmacht');
 	const list = page.getByTestId('bm-audit');
 	await expect(list).toBeVisible();
-	await expect(list).toContainText('Verbindung neu angemeldet');
-	await expect(list).toContainText('Verbindung widerrufen');
+	if ((await list.getByTestId('bm-audit-more').count()) > 0) await list.getByTestId('bm-audit-more').click();
+	const renewed = list.getByTestId('bm-audit-item').filter({ hasText: 'Verbindung neu angemeldet' }).first();
+	await expect(renewed.getByTestId('bm-audit-confirmed')).toContainText('bestätigt von dir um');
+	await expect(renewed.getByTestId('bm-audit-via')).toHaveText('ausgeführt von der Verbindung „Brain“');
 	await expect(list).not.toContainText('Nicht mehr zugänglich');
 	await expect(list.getByTestId('bm-audit-undone').first()).toBeVisible();
-	await shot('10-protokoll', false, 'bm-audit');
-	await shot('10-protokoll', true, 'bm-audit');
+	// Two connections "Wächter (Mac)": the revocations of the second one and the renewal of the first differ by creation date.
+	const revoked = list.getByTestId('bm-audit-item').filter({ hasText: 'Verbindung widerrufen' }).first();
+	await expect(revoked.getByTestId('bm-audit-twin')).toContainText('angelegt am');
+	await expect(renewed.getByTestId('bm-audit-twin')).toContainText('angelegt am');
+	expect(await revoked.getByTestId('bm-audit-twin').textContent()).not.toBe(await renewed.getByTestId('bm-audit-twin').textContent());
+	const rejected = list.getByTestId('bm-audit-item').filter({ hasText: 'Antrag abgelehnt' });
+	await expect(rejected).toHaveCount(1);
+	await expect(rejected.getByTestId('bm-audit-target')).toHaveText('Antrag „Wächter (Mac)“ · nichts geändert');
+	await expect(rejected.getByTestId('bm-audit-undo')).toHaveCount(0);
+	await shot('10-protokoll', false, 'bm-audit', true);
+	await shot('10-protokoll', true, revoked);
+	await shot('10b-protokoll-abgelehnt', true, rejected);
 });
 
 test('a missed sign-in says the old one still works and the brain can ask again', async () => {
@@ -267,12 +326,23 @@ test('a missed sign-in says the old one still works and the brain can ask again'
 	await page.route('**/oauth/grants', async (route) => {
 		const res = await route.fetch();
 		const list = (await res.json()) as { id: string; sign_in?: unknown }[];
-		for (const g of list) if (g.id === watcher.grantID) g.sign_in = { state: 'missed', until: new Date(Date.now() - 60_000).toISOString() };
+		for (const g of list) if (g.id === watcher.grantID) g.sign_in = { state: 'missed', until: new Date(Date.now() - 60_000).toISOString(), confirmed_at: new Date(Date.now() - 3_660_000).toISOString() };
 		await route.fulfill({ response: res, json: list });
 	});
 	await openConnections();
-	await expect(watcherRow().getByTestId('oauth-sign-in')).toContainText('Der Dienst hat sich nicht angemeldet. Die bisherige Anmeldung gilt weiter');
+	await expect(watcherRow().getByTestId('oauth-sign-in')).toContainText('Der Dienst hat sich nicht angemeldet: Die Neuanmeldung, die du um');
+	await expect(watcherRow().getByTestId('oauth-sign-in')).toContainText('Die bisherige Anmeldung gilt weiter');
 	await shot('4b-abholfrist-abgelaufen', false, 'oauth-sign-in');
 	await shot('4b-abholfrist-abgelaufen', true, 'oauth-sign-in');
 	await page.unroute('**/oauth/grants');
+});
+
+test('throwaway instance for keyboard and focus checks (scripts/verbindungen-wegwerf.sh, E2E_HOLD=1 only)', async () => {
+	test.skip(!process.env.E2E_HOLD, 'manual check only: scripts/verbindungen-wegwerf.sh');
+	test.setTimeout(0);
+	// A fresh request on top of the state above: duplicates, restore, undo, the protocol and an open card are all there.
+	await mcp(api, brain.token, 'request_connection', { name: 'Wächter (Mac)', addProjectIDs: [newsletter], quote: 'Lino: Prüfung von Tastatur und Fokus' });
+	await openConnections();
+	// The Playwright inspector opens; the browser window stays signed in until "Resume" or Ctrl+C.
+	await page.pause();
 });
