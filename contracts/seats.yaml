@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Todolino Plätze-Übersicht (Brain meldet Plätze, PWA zeigt sie)
-  version: 1.1.0
+  version: 1.2.0
   description: 'Karte 2E48429F, ADR 0036. Erster Schritt, nur lesend. Der Orchestrator ("Brain") meldet den Zustand seiner Arbeitsplätze als einen
     Schnappschuss je Konto (Upsert, jeder Aufruf überschreibt); die PWA liest ihn. Schreiben: REST PUT /v1/seats (Sitzung/Bearer) oder MCP
     report_seats (Scope tasks:write). Lesen: REST GET /v1/seats und MCP get_seats (Scope tasks:read). Der Schnappschuss gehört dem Konto, das ihn
@@ -9,14 +9,17 @@ info:
     Secrets-Filter ([gefiltert]), einzeilig und gekürzt; nie Auftragstexte, Pfade oder Transkripte melden. Rate-Limit: höchstens ein Schreibvorgang
     je 5 s und Konto (429 rate_limited, Retry-After 5). Live (ADR 0022): jede Meldung ändert das Live-Token. Ohne Schnappschuss liefert GET
     {"snapshot": null}. "stale": der Schnappschuss ist älter als 15 Minuten (wird vom Server gesetzt, nicht gemeldet).
-    Zuweisen per Drag-and-drop und der Sofort-Platz als Zuweisungsziel folgen als eigene, additive Schritte; ein Platz mit kind "instant" wird schon
-    jetzt angezeigt.
+    Zuweisen per Drag-and-drop auf die übrigen Plätze folgt als eigener, additiver Schritt.
     1.1.0 (Karte EF38C247, ADR 0049, additiv): Team-Mitglieder sehen geteilte Plätze in "shared", gefiltert durch den Server. Projekt und
     Karte nur bei Leserecht (Namen aus der Todolino-Datenbank, nie die Texte des Brain), sonst otherProject true. Sperrgrund nur als festes
     Wort (blockCategory), Platzname nur in der Form <Art>-<Nummer>, sonst "Platz n"; kein Kopf, kein Auftrag, keine Marken, kein Sofort-Platz.
     Der Eigentümer sieht in "visibleTo" seine Teams und schaltet sie mit PUT /v1/seats/visibility. Ohne eigene Einstellung sehen Teams, die er
     verwaltet, die Plätze, die übrigen nicht. Fremde bekommen shared [] (nicht unterscheidbar von "keine Plätze"). MCP get_seats liefert
-    dasselbe; Projekte, die der Verbindung nicht erlaubt sind, erscheinen als otherProject.'
+    dasselbe; Projekte, die der Verbindung nicht erlaubt sind, erscheinen als otherProject.
+    1.2.0 (Karte 0812C8D9, additiv): Sofort-Platz. Die Person selbst gibt EINE Karte an ihren Sofort-Platz (PUT /v1/seats/instant, DELETE nimmt
+    sie zurück; nur REST, kein MCP-Werkzeug). GET und MCP get_seats liefern sie in "instant" (nur dem eigenen Konto, über MCP nur bei erlaubtem
+    Projekt). Das Brain liest "instant" und startet die Karte; sobald seine Meldung einen Platz kind "instant", state "running" mit dieser taskID
+    enthält, ist die Vergabe erfüllt und wird gelöscht. Eine erledigte oder nicht mehr schreibbare Karte erscheint nicht.'
 security:
 - bearerAuth: []
 - sessionCookie: []
@@ -78,6 +81,41 @@ paths:
         '400': {description: 'invalid_visibility'}
         '401': {description: nicht angemeldet}
         '404': {description: 'Team unbekannt oder das Konto ist dort kein angenommenes Mitglied'}
+  /v1/seats/instant:
+    put:
+      operationId: putSeatsInstant
+      summary: Karte an den eigenen Sofort-Platz geben (ersetzt eine frühere)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [taskID]
+              additionalProperties: false
+              properties:
+                taskID: {type: string, format: uuid}
+      responses:
+        '200':
+          description: vergeben
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SeatsInstantResponse'}
+        '400': {description: 'invalid_instant'}
+        '401': {description: nicht angemeldet}
+        '403': {description: 'Karte nur lesbar (Schreibrecht nötig)'}
+        '404': {description: 'Karte unbekannt oder nicht sichtbar'}
+        '409': {description: 'task_done (Karte erledigt) oder no_seats (noch keine Plätze gemeldet, niemand würde starten)'}
+    delete:
+      operationId: deleteSeatsInstant
+      summary: Vergabe zurücknehmen (ohne Vergabe ebenfalls 200)
+      responses:
+        '200':
+          description: frei
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SeatsInstantResponse'}
+        '401': {description: nicht angemeldet}
 components:
   securitySchemes:
     bearerAuth: {type: http, scheme: bearer}
@@ -145,6 +183,10 @@ components:
           type: array
           description: '1.1.0. Nur mit eigenem Schnappschuss, sonst leer: die Teams des Kontos (angenommen) und ob sie die Plätze sehen.'
           items: {$ref: '#/components/schemas/SeatsTeamVisibility'}
+        instant:
+          nullable: true
+          allOf: [{$ref: '#/components/schemas/SeatInstant'}]
+          description: '1.2.0. Immer vorhanden; null ohne Vergabe.'
         shared:
           type: array
           description: '1.1.0. Plätze anderer Konten, die das Konto als Team-Mitglied sieht (nach Name des Eigentümers sortiert).'
@@ -196,3 +238,20 @@ components:
         since: {type: string, format: date-time, nullable: true}
         deadline: {type: string, format: date-time, nullable: true}
         lastSign: {type: string, format: date-time, nullable: true}
+    SeatsInstantResponse:
+      type: object
+      required: [instant]
+      properties:
+        instant:
+          nullable: true
+          allOf: [{$ref: '#/components/schemas/SeatInstant'}]
+    SeatInstant:
+      type: object
+      required: [taskID, projectID, projectName, title, assignedAt]
+      description: 'Die an den Sofort-Platz vergebene, noch nicht gestartete Karte. Namen aus der Todolino-Datenbank.'
+      properties:
+        taskID: {type: string, format: uuid}
+        projectID: {type: string, format: uuid}
+        projectName: {type: string}
+        title: {type: string}
+        assignedAt: {type: string, format: date-time}
