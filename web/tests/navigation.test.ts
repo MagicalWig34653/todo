@@ -20,7 +20,7 @@ describe('areas', () => {
 	});
 	it('task segments and the views reached from "Für dich" until step 4', () => {
 		expect(TASK_SEGMENTS).toEqual(['today', 'upcoming', 'upNext', 'inbox']);
-		expect(FOR_YOU_MORE).toEqual(['overview', 'now', 'activity', 'brain', 'seats', 'costs']);
+		expect(FOR_YOU_MORE).toEqual(['overview', 'activity', 'brain', 'seats', 'costs']);
 	});
 });
 
@@ -77,5 +77,14 @@ describe('settings gain teams, agents and help', () => {
 		for (const e of ['teams', 'agenten', 'erste-schritte', 'tastaturkuerzel', 'agentenhandbuch', 'ueber']) expect(ids, e).toContain(e);
 		expect(findEntry('teams')?.adminOnly).toBeFalsy();
 		expect(visibleGroups(false).at(-1)?.id).toBe('help');
+	});
+});
+
+describe('recent projects', () => {
+	it('newest first, no duplicates, at most five', async () => {
+		const { pushRecent } = await import('../src/lib/recentProjects');
+		let list: string[] = [];
+		for (const id of ['a', 'b', 'c', 'a', 'd', 'e', 'f']) list = pushRecent(list, id);
+		expect(list).toEqual(['f', 'e', 'd', 'a', 'c']);
 	});
 });

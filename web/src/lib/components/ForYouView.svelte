@@ -1,4 +1,6 @@
 <script lang="ts">
+	import type { RouteView } from '#lib/routing.js';
+	import ForYouMore from './ForYouMore.svelte';
 	import Timestamp from './Timestamp.svelte';
 	import { onDestroy, onMount, tick } from 'svelte';
 	import { api, ApiError, type ForMe, type Question, type Review } from '#lib/api.js';
@@ -34,7 +36,7 @@
 	import NowEntry from './NowEntry.svelte';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
 
-	let { onnow }: { onnow?: () => void } = $props();
+	let { onnow, onview }: { onnow?: () => void; onview?: (v: RouteView) => void } = $props();
 
 	let needs = $state<ForYouNeed[]>([]);
 	let needsTotal = $state(0);
@@ -295,6 +297,7 @@
 
 <section class="flex flex-col gap-4" data-testid="for-you">
 	<PageHeader title={t('forYou.title')} description={t('forYou.hint')} testid="view-heading" />
+	{#if onview}<ForYouMore {onview} />{/if}
 	{#if onnow}<NowEntry onopen={onnow} />{/if}
 
 	{#if unsupported}

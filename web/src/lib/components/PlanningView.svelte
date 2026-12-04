@@ -8,10 +8,11 @@
 	import { ui } from '#lib/ui.svelte.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import TaskLine from './TaskLine.svelte';
-	import PageHeader from './app/PageHeader.svelte';
+	import Explainer from './app/Explainer.svelte';
 	import EmptyState from './app/EmptyState.svelte';
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
 
+	/** A segment of "Aufgaben" (UX step 3): the page brings the heading, this view only its one-line hint. */
 	let { mode }: { mode: 'today' | 'upcoming' | 'upNext' } = $props();
 
 	let items = $state<PlanningTask[]>([]);
@@ -57,7 +58,7 @@
 </script>
 
 <section class="flex flex-col gap-3">
-	<PageHeader title={t(`nav.${mode}` as MessageKey)} description={t(`planning.${mode}.hint` as MessageKey)} testid="view-heading" />
+	<Explainer text={t(`planning.${mode}.hint` as MessageKey)} />
 	{#if loaded && items.length === 0}<EmptyState title={t(`planning.${mode}.empty` as MessageKey)} icon={CircleCheck} />{/if}
 	<ul class="flex flex-col gap-2">
 		{#each items as pt (pt.task.id)}

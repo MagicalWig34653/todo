@@ -55,7 +55,10 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
 	{
 		id: 'access',
 		label: 'settings.group.access',
-		entries: [{ id: 'berechtigungen', label: 'settings.berechtigungen', description: 'settings.berechtigungen.description', keywords: 'rollen freigaben teilen zugriff team rechte' }]
+		entries: [
+			{ id: 'berechtigungen', label: 'settings.berechtigungen', description: 'settings.berechtigungen.description', keywords: 'rollen freigaben teilen zugriff team rechte' },
+			{ id: 'teams', label: 'settings.teams', description: 'settings.teams.description', keywords: 'team teams einladen einladung mitglieder annehmen gruppe' }
+		]
 	},
 	{
 		id: 'connected',
@@ -66,6 +69,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
 			{ id: 'brain-vollmacht', label: 'settings.brain-vollmacht', description: 'settings.brain-vollmacht.description', keywords: 'brain vollmacht mandat orchestrator entscheiden review frage plan freigabe widerrufen codex' },
 			{ id: 'github', label: 'settings.github', description: 'settings.github.description', keywords: 'github app repository repo pull request installation organisation deploy verbinden' },
 			{ id: 'webhook', label: 'settings.webhook', description: 'settings.webhook.description', keywords: 'webhook weckruf wecken aufruf url adresse brain orchestrator t3 relay signatur ausschluss ausgeschlossene projekte zustellung protokoll test' },
+			{ id: 'agenten', label: 'settings.agenten', description: 'settings.agenten.description', keywords: 'agenten runner aufträge auftrag freigeben koppeln gerät projekt verbinden claude code mac' },
 			{ id: 'runner', label: 'settings.runner', description: 'settings.runner.description', keywords: 'runner mac agent gerät koppeln claude code' },
 			{ id: 'mcp', label: 'settings.mcp', description: 'settings.mcp.description', keywords: 'mcp claude code verbinden plugin befehl' }
 		]
@@ -95,6 +99,17 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
 			{ id: 'verwaltung-claude-api', label: 'settings.verwaltung-claude-api', description: 'settings.verwaltung-claude-api.description', keywords: 'claude api anthropic assistent chat antworten haiku sonnet verbrauch kosten limit', adminOnly: true },
 			{ id: 'verwaltung-apple', label: 'settings.verwaltung-apple', description: 'settings.verwaltung-apple.description', keywords: 'apple app ids passkey aasa', adminOnly: true },
 			{ id: 'verwaltung-system', label: 'settings.verwaltung-system', description: 'settings.verwaltung-system.description', keywords: 'system health status bereit datenbank wartung', adminOnly: true }
+		]
+	},
+	{
+		// The help area moved here with UX step 3 (card BF97A6C6); old `/help/<slug>` addresses lead to these entries.
+		id: 'help',
+		label: 'settings.group.help',
+		entries: [
+			{ id: 'erste-schritte', label: 'help.start', description: 'help.start.description', keywords: 'hilfe anleitung start einstieg erste schritte' },
+			{ id: 'tastaturkuerzel', label: 'help.keys', description: 'help.keys.description', keywords: 'hilfe tastatur kürzel shortcuts tasten' },
+			{ id: 'agentenhandbuch', label: 'help.manual', description: 'help.manual.description', keywords: 'hilfe agenten handbuch regeln mcp' },
+			{ id: 'ueber', label: 'help.about', description: 'help.about.description', keywords: 'hilfe über version status dokumentation änderungen problem melden' }
 		]
 	}
 ];
@@ -126,6 +141,11 @@ export const SETTINGS_SLUGS: Record<string, string> = {
 	projektgruppen: 'project-groups',
 	'brain-vollmacht': 'brain-mandate',
 	daten: 'data',
+	agenten: 'agents',
+	'erste-schritte': 'getting-started',
+	tastaturkuerzel: 'shortcuts',
+	agentenhandbuch: 'agent-manual',
+	ueber: 'about',
 	'verwaltung-konten': 'admin-accounts',
 	'verwaltung-einladungen': 'admin-invitations',
 	'verwaltung-server': 'admin-server',

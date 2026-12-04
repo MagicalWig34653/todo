@@ -50,11 +50,12 @@ test('tasks: segments switch the list, the calendar is a second display', async 
 	await expect(page).toHaveURL(/\/tasks\/upcoming$/);
 	await segments.getByRole('tab', { name: /^Eingang/ }).click();
 	await expect(page).toHaveURL(/\/tasks\/inbox$/);
-	await page.getByRole('radio', { name: 'Kalender' }).click();
+	await page.getByRole('group', { name: 'Darstellung' }).getByRole('button', { name: 'Kalender' }).click();
 	await expect(page).toHaveURL(/\/tasks\/calendar$/);
 	await expect(page.getByTestId('calendar-view')).toBeVisible();
-	await page.getByRole('radio', { name: 'Liste' }).click();
-	await expect(page).toHaveURL(/\/tasks$/);
+	// "Liste" returns to the segment shown before the calendar.
+	await page.getByRole('group', { name: 'Darstellung' }).getByRole('button', { name: 'Liste' }).click();
+	await expect(page).toHaveURL(/\/tasks\/inbox$/);
 	await page.goBack();
 	await expect(page).toHaveURL(/\/tasks\/calendar$/);
 	await expect(page.getByTestId('calendar-view')).toBeVisible();
@@ -63,7 +64,9 @@ test('tasks: segments switch the list, the calendar is a second display', async 
 test('"Für dich" reaches overview, now, activity, brain, seats and costs until step 4', async () => {
 	await page.goto('/for-you');
 	const more = page.getByRole('navigation', { name: 'Mehr in Für dich' });
-	await expect(more.getByRole('link')).toHaveText(['Überblick', 'Jetzt', 'Aktivität', 'Brain', 'Plätze', 'Kosteneffizienz']);
+	await expect(more.getByRole('link')).toHaveText(['Überblick', 'Aktivität', 'Brain', 'Plätze', 'Kosteneffizienz']);
+	// "Jetzt" keeps its own entry with live numbers.
+	await expect(page.getByTestId('now-entry')).toBeVisible();
 	await more.getByRole('link', { name: 'Überblick' }).click();
 	await expect(page).toHaveURL(/\/overview$/);
 	await expect(sidebarAreas().filter({ hasText: 'Für dich' })).toHaveAttribute('aria-current', 'page');
@@ -72,8 +75,8 @@ test('"Für dich" reaches overview, now, activity, brain, seats and costs until 
 test('search contains saved filters and labels', async () => {
 	await page.goto('/search');
 	await expect(page.getByTestId('view-heading')).toHaveText('Suche');
-	await expect(page.getByRole('heading', { name: 'Filter', exact: true })).toBeVisible();
-	await expect(page.getByRole('heading', { name: 'Etiketten', exact: true })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Gespeicherte Filter' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Labels verwalten' })).toBeVisible();
 });
 
 test('old addresses redirect', async () => {

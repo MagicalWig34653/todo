@@ -28,6 +28,12 @@
 	import ServerSettingsPage from './settings/ServerSettingsPage.svelte';
 	import AssistantUsage from './settings/AssistantUsage.svelte';
 	import ClaudeConnect from './help/ClaudeConnect.svelte';
+	import TeamsView from './TeamsView.svelte';
+	import AgentsView from './AgentsView.svelte';
+	import StartPage from './help/StartPage.svelte';
+	import KeysPage from './help/KeysPage.svelte';
+	import ManualPage from './help/ManualPage.svelte';
+	import AboutPage from './help/AboutPage.svelte';
 
 	/**
 	 * Settings hub. `area` is the URL segment (`/settings/<slug>`). Wide screens: group list on the left, page on the
@@ -154,6 +160,10 @@
 				<EmailSettings />
 			{:else if id === 'berechtigungen'}
 				<AccessOverview {onnav} />
+			{:else if id === 'teams'}
+				<TeamsView />
+			{:else if id === 'agenten'}
+				<AgentsView />
 			{:else if id === 'verbindungen'}
 				<ConnectionsPage onopen={onarea} />
 			{:else if id === 'projektgruppen'}
@@ -165,7 +175,7 @@
 			{:else if id === 'webhook'}
 				<WebhookPage />
 			{:else if id === 'runner'}
-				<RunnerPage onagents={() => onnav('agents')} />
+				<RunnerPage onagents={() => onarea('agenten')} />
 			{:else if id === 'mcp'}
 				<ClaudeConnect />
 			{:else if id === 'daten'}
@@ -185,6 +195,14 @@
 				{/if}
 			{:else if id === 'verwaltung-system'}
 				<AdminInfo kind="system" />
+			{:else if id === 'erste-schritte'}
+				<StartPage onsettings={() => onarea(undefined)} />
+			{:else if id === 'tastaturkuerzel'}
+				<KeysPage />
+			{:else if id === 'agentenhandbuch'}
+				<ManualPage />
+			{:else if id === 'ueber'}
+				<AboutPage />
 			{/if}
 		</div>
 	</div>

@@ -14,7 +14,6 @@
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { ui } from '#lib/ui.svelte.js';
 	import type { ProjectGrant } from '#lib/api.js';
-	import PageHeader from './app/PageHeader.svelte';
 	import Panel from './app/Panel.svelte';
 	import EmptyState from './app/EmptyState.svelte';
 	import UsersIcon from '@lucide/svelte/icons/users';
@@ -122,8 +121,6 @@
 </script>
 
 <section class="flex flex-col gap-4">
-	<PageHeader title={t('teams.title')} testid="view-heading" />
-	<p class="text-muted-foreground max-w-2xl text-sm">{t('teams.intro')}</p>
 	{#if info}<p class="bg-success-soft text-success rounded-lg px-3 py-2 text-sm" role="status" data-testid="teams-info">{info}</p>{/if}
 
 	{#if invitations.length > 0}

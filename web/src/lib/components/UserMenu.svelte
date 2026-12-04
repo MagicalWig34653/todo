@@ -5,15 +5,17 @@
 	import Popover from './app/Popover.svelte';
 	import MenuItem from './app/MenuItem.svelte';
 	import Avatar from './app/Avatar.svelte';
-	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import CircleHelp from '@lucide/svelte/icons/circle-help';
 	import LogOut from '@lucide/svelte/icons/log-out';
 	import Settings from '@lucide/svelte/icons/settings';
 	import ShieldCheck from '@lucide/svelte/icons/shield-check';
 	import UserCog from '@lucide/svelte/icons/user-cog';
 
-	/** User menu (top right): identity, settings, appearance, help, administration (admins only), sign out. */
-	let { onsettings, onhelp }: { onsettings: (area?: string) => void; onhelp: () => void } = $props();
+	/**
+	 * User menu: identity, settings, appearance, help, administration (admins only), sign out. Desktop: bottom of the sidebar
+	 * (`wide`, name always shown); phone: the avatar in the header (UX concept §3).
+	 */
+	let { onsettings, onhelp, wide = false }: { onsettings: (area?: string) => void; onhelp: () => void; wide?: boolean } = $props();
 	let open = $state(false);
 	const MODES: { mode: ThemeMode; label: 'user.theme.system' | 'user.theme.light' | 'user.theme.dark' }[] = [
 		{ mode: 'light', label: 'user.theme.light' },
@@ -22,11 +24,13 @@
 	];
 </script>
 
-<Popover label={t('nav.accountMenu')} align="end" bind:open testid="account-menu" class="hover:bg-muted flex min-w-0 items-center gap-2 rounded-lg p-1 text-left" panelClass="w-64">
+<Popover label={t('nav.accountMenu')} align={wide ? 'start' : 'end'} bind:open testid="account-menu" class={['hover:bg-muted flex min-w-0 items-center gap-2 rounded-lg p-1 text-left', wide && 'min-h-10 w-full px-1.5'].filter(Boolean).join(' ')} panelClass="w-64">
 	{#snippet trigger()}
 		<Avatar name={auth.user?.displayName ?? '?'} />
-		<span class="hidden max-w-32 truncate text-sm font-medium sm:inline" data-testid="signed-in-as">{auth.user?.displayName ?? ''}</span>
-		<ChevronDown class="text-muted-foreground hidden size-3.5 shrink-0 sm:block" aria-hidden="true" />
+		{#if wide}
+			<span class="min-w-0 flex-1 truncate text-sm font-medium" data-testid="signed-in-as">{auth.user?.displayName ?? ''}</span>
+			<Settings class="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
+		{/if}
 	{/snippet}
 	{#snippet children(close)}
 		<div class="px-2.5 py-1.5">
