@@ -386,6 +386,77 @@ test('fetching together with a preselected upload asks first and can fetch only 
 	expect(await sentBodies(page, `${id}/reject`)).toHaveLength(1);
 });
 
+test('single sections of a file are fetched: only they go into the pull request (Blöcke holen)', async () => {
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await mockServer([
+		pullRequestRule(branchPr),
+		{ url: `/v1/deploy-targets/${targetID}/diff`, json: { ok: true, path: 'about.php', serverPath: 'about.php',
+			repoText: 'eins\nzwei\ndrei\nvier\n', serverText: 'EINS\nzwei\ndrei\nVIER\n', repoSHA: 'r'.repeat(64), serverSHA: 's'.repeat(64),
+			repoEol: 'lf', serverEol: 'lf', binary: false } }
+	]);
+	await page.goto(`/project/${project.id}/deploy`);
+	await row('kontakt.php').getByRole('combobox').selectOption('skip');
+	await row('about.php').getByTestId('deploy-sync-open').click();
+	const diff = view().getByTestId('deploy-diff');
+	const take = diff.getByTestId('deploy-diff-fetch-block');
+	await expect(take).toHaveText('Diesen Abschnitt holen');
+	await take.click();
+	await expect(take).toHaveText('Abschnitt nicht holen');
+	await expect(row('about.php').getByRole('combobox')).toHaveValue('fetch');
+	await expect(row('about.php')).toContainText('1 Abschnitt wird geholt');
+	await diff.getByTestId('deploy-diff-next').click();
+	await take.click();
+	await expect(row('about.php')).toContainText('2 Abschnitte werden geholt');
+	// Taken back again: the first section only.
+	await take.click();
+	await expect(row('about.php')).toContainText('1 Abschnitt wird geholt');
+	await view().getByTestId('deploy-transfer').click();
+	await expect(view().getByTestId('deploy-branch-result')).toContainText('Pull Request #12');
+	expect(await sentBodies(page, '/pull-request')).toEqual([{ repository: 'acme/example-site', paths: ['about.php'], baseCommit: commit,
+		blocks: [{ path: 'about.php', repoSHA: 'r'.repeat(64), serverSHA: 's'.repeat(64), repoStart: 0, repoCount: 1, serverStart: 0, serverCount: 1 }] }]);
+	if (process.env.BLOCK_SHOTS) {
+		for (const mode of ['light', 'dark'] as const) {
+			await scheme(mode);
+			await row('kontakt.php').getByRole('combobox').selectOption('skip');
+			await row('about.php').getByTestId('deploy-sync-open').click();
+			await take.click();
+			for (const width of [1280, 390]) {
+				await page.setViewportSize({ width, height: 900 });
+				await noOverflow(`blocks ${mode} ${width}`);
+				await view().screenshot({ path: `${process.env.BLOCK_SHOTS}/abschnitt-${width}-${mode}.png`, animations: 'disabled' });
+			}
+			await page.setViewportSize({ width: 1280, height: 900 });
+		}
+		await scheme('light');
+	}
+});
+
+test('chosen sections survive an upload that runs before the fetch (Blöcke holen)', async () => {
+	const id = '5d0b7f0a-3a52-4a0e-9d55-2b1a9f6c1e77';
+	const plan = { id, targetID, targetName: 'Beispiel Test', stage: 'test', kind: 'upload',
+		files: [{ action: 'upload', path: 'kontakt.php', serverPath: 'kontakt.php', reason: 'new' }],
+		written: [], summary: { upload: 1, delete: 0 }, blockers: [], blocked: false };
+	await mockServer([
+		pullRequestRule(branchPr),
+		{ url: `/v1/deploy-targets/${targetID}/plans`, method: 'POST', json: { ok: true, plan } },
+		{ url: `/v1/deploy-plans/${id}/request`, method: 'POST', json: { ...plan, state: 'requested' } },
+		{ url: `/v1/deploy-plans/${id}/approve`, method: 'POST', record: true, json: { ...plan, state: 'succeeded', written: ['kontakt.php'] } },
+		{ url: `/v1/deploy-targets/${targetID}/diff`, json: { ok: true, path: 'about.php', serverPath: 'about.php',
+			repoText: 'eins\n', serverText: 'EINS\n', repoSHA: 'r'.repeat(64), serverSHA: 's'.repeat(64), binary: false } }
+	]);
+	await page.goto(`/project/${project.id}/deploy`);
+	const before = (await sentBodies(page, '/pull-request')).length;
+	await row('about.php').getByTestId('deploy-sync-open').click();
+	await view().getByTestId('deploy-diff-fetch-block').click();
+	await view().getByTestId('deploy-transfer').click();
+	const approval = view().getByTestId('deploy-approval');
+	await expect(approval.getByTestId('deploy-approval-fetch')).toContainText('nur einzelne Abschnitte');
+	await approval.getByRole('button', { name: /hochladen.*holen/ }).click();
+	await expect(view().getByTestId('deploy-branch-result')).toContainText('Pull Request #12');
+	expect((await sentBodies(page, '/pull-request')).slice(before)).toEqual([expect.objectContaining({ baseCommit: commit,
+		blocks: [expect.objectContaining({ path: 'about.php' })] })]);
+});
+
 test('on another branch Holen says it works from the default branch only (Befund 7)', async () => {
 	await mockServer([{ url: `/v1/deploy-targets/${targetID}/compare`, json: { ...compared(), source: { ...compared().source, ref: 'feature', onDefaultBranch: false } } }]);
 	await page.goto(`/project/${project.id}/deploy`);

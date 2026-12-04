@@ -186,6 +186,24 @@ written = run("docker", "exec", SFTP_CONTAINER, "sh", "-c", "cd /home/deploy/sit
 check("the server holds the bytes of the checked commit", written.replace("\r\n", "\n") == "unfertig\na{}\nb{}\n", written)
 check("main and the foreign branch are still untouched", refs()["refs/heads/main"] == main_sha and refs()["refs/heads/feature/designer"] == feature_sha)
 
+# --- Single sections (card 491F9845 "Blöcke holen") ------------------------------------------------------------------------
+repo_css = gh("show", "main:css/app.css")
+on_server("printf 'a{color:red}\\nb{}\\nc{}\\n' > /home/deploy/site/css/app.css")
+st, d = http("POST", f"/v1/deploy-targets/{tid}/diff", {"serverPath": "css/app.css"}, session)
+check("diff of the changed file", st == 200 and d.get("ok") is True and bool(d.get("repoSHA")) and bool(d.get("serverSHA")), (st, d))
+section = {"path": "css/app.css", "repoSHA": d.get("repoSHA"), "serverSHA": d.get("serverSHA"), "repoStart": 2, "repoCount": 0, "serverStart": 2, "serverCount": 1}
+before = server_sums()
+st, r = http("POST", f"/v1/deploy-targets/{tid}/pull-request", {"blocks": [section], "baseCommit": main_sha}, session)
+check("pull request with one section", st == 200 and r.get("ok") is True, (st, r))
+check("only the chosen section is in the commit", gh("show", r.get("commit", "") + ":css/app.css") == repo_css + "c{}\n"
+      and gh("diff", "--name-only", main_sha, r.get("commit", "")).split() == ["css/app.css"], r)
+err, text, r = tool(agent, "pull_server_changes", {"targetID": tid, "blocks": [section], "baseCommit": main_sha})
+check("agent: pull_server_changes delivers the same section", not err and [f["content"] for f in r.get("files", [])] == [repo_css + "c{}\n"], text)
+on_server("printf 'x{}\\n' > /home/deploy/site/css/app.css")
+st, r = http("POST", f"/v1/deploy-targets/{tid}/pull-request", {"blocks": [section], "baseCommit": main_sha}, session)
+check("a server file that changed since the diff is refused", st == 200 and r.get("code") == "deploy_plan_stale" and "branch" not in r, (st, r))
+check("main is untouched and the server was only read", refs()["refs/heads/main"] == main_sha)
+
 # --- Secrets -------------------------------------------------------------------------------------------------------------
 key_lines = [l for l in open(key_path).read().split("\n") if l and not l.startswith("-----")]
 log = open(os.path.join(scratch, "backend.log"), errors="replace").read()
