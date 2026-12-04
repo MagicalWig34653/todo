@@ -137,6 +137,8 @@ final class TimelineTests: XCTestCase {
         XCTAssertNil(byID[c]?["end"] as? String)
         // Fallback: planned_at gives the start day when there is no start_on.
         XCTAssertEqual(byID[d]?["start"] as? String, "2027-03-07")
+        // plannedAt alone is no open bar: its end is the day the planned slot ends.
+        XCTAssertEqual(byID[d]?["end"] as? String, "2027-03-07")
         XCTAssertEqual((byID[d]?["progress"] as? [String: Any])?["source"] as? String, "none")
         XCTAssertEqual(r.body?["unscheduledCount"] as? Int, 1)
         let milestones = try XCTUnwrap(r.body?["milestones"] as? [[String: Any]])
@@ -148,7 +150,7 @@ final class TimelineTests: XCTestCase {
         // Window: closed bars outside are not returned; an open bar (start only, card not done) runs on into every
         // later window, so a started card without due date never disappears.
         let april = try await timeline(f, "from=2027-04-01&to=2027-05-01&projectID=\(f.project)")
-        XCTAssertEqual(Set(rows(april.body).keys), [c])
+        XCTAssertEqual(Set(rows(april.body).keys), [c], "the planned-only card ends with its slot and stays in March")
         XCTAssertNil(rows(april.body)[c]?["end"] as? String)
         // Not before its start, and a done card's open bar ends on its start day.
         let february = try await timeline(f, "from=2027-02-01&to=2027-03-01&projectID=\(f.project)")
