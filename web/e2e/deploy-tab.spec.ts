@@ -246,6 +246,7 @@ test('the target can disable review cards, and a refused pull stays recoverable'
 	await row('about.php').getByRole('combobox').selectOption('fetch');
 	await view().getByTestId('deploy-transfer').click();
 	await expect(view().getByTestId('deploy-transfer-error')).toHaveText('GitHub ist gerade nicht erreichbar.');
+	expect(await textContrast(view().getByTestId('deploy-transfer-error').locator('p'))).toBeGreaterThanOrEqual(4.5);
 	await mockServer([pullRequestRule(branchPr)]);
 	await view().getByTestId('deploy-transfer').click();
 	await expect(view().getByTestId('deploy-branch-result')).toContainText('Pull Request #12');
@@ -270,7 +271,8 @@ test('GitHub not set up in Todolino: says so and what to do, offers no useless s
 	// Abnahme R3, Befund 1: the red line reaches 4.5:1 in light mode.
 	expect(await textContrast(off.locator('p').first())).toBeGreaterThanOrEqual(4.5);
 	// Abnahme R3, Nit 7: the open conflict keeps a way that works without GitHub.
-	await expect(off).toContainText('Den Konflikt kannst du bis dahin unter „Wählen“ mit „Überschreiben“ lösen oder auslassen.');
+	// Abnahme R4, Befund 1: keeping the server change comes first; overwriting is named as discarding it.
+	await expect(off.getByTestId('deploy-github-off-conflicts')).toHaveText('Die Server-Änderung bleibt bis dahin erhalten, solange die Datei auf „Wählen“ steht. „→ Server überschreiben“ würde sie verwerfen (vorher gesichert); wähle das nur, wenn sie nicht ins Repository soll.');
 	// Fetching is switched off: no "← Holen", the main button has nothing to do.
 	await expect(row('about.php').locator('option[value="fetch"]')).toHaveCount(0);
 	await expect(view().getByTestId('deploy-transfer')).toBeDisabled();
@@ -287,6 +289,9 @@ test('after a reload the list still shows the pull request; fetching again is of
 	await expect(row('about.php').getByTestId('deploy-in-pr').getByRole('link')).toHaveAttribute('href', branchPr.pullRequest.url);
 	// Nothing preselected; if the pull request was closed without merging, "← Erneut holen" is the way back (R3, Befund 3).
 	await expect(row('about.php').getByRole('combobox')).toHaveValue('skip');
+	// Abnahme R4, Nit 4: a row in a pull request is no longer shown as a conflict.
+	await expect(row('about.php').getByText('Konflikt', { exact: true })).toHaveCount(0);
+	await expect(row('about.php').getByText('Geändert', { exact: true })).toBeVisible();
 	await expect(row('about.php').locator('option[value="fetch"]')).toHaveText('← Erneut holen');
 	await expect(view().getByTestId('deploy-action-bar')).not.toContainText('Konflikt');
 	// A pull the server refuses because the state is already in an open pull request: the row is marked, nothing else happens.
@@ -296,8 +301,12 @@ test('after a reload the list still shows the pull request; fetching again is of
 	await row('kontakt.php').getByRole('combobox').selectOption('skip');
 	await row('about.php').getByRole('combobox').selectOption('fetch');
 	await view().getByTestId('deploy-transfer').click();
-	await expect(view().getByTestId('deploy-transfer-error')).toHaveText('Dieser Stand liegt schon in einem offenen Pull Request. Es wurde kein zweiter angelegt.');
-	expect(await textContrast(view().getByTestId('deploy-transfer-error').locator('p'))).toBeGreaterThanOrEqual(4.5);
+	// Abnahme R4, Nit 3: nothing went wrong, so it is a neutral notice with the pull request, not a red alert.
+	const already = view().getByTestId('deploy-pull-already-open');
+	await expect(already).toContainText('Dieser Stand liegt schon im offenen Pull Request #12. Es wurde kein zweiter angelegt.');
+	await expect(already).toHaveAttribute('role', 'status');
+	await expect(already.getByRole('link', { name: 'Pull Request ansehen' })).toHaveAttribute('href', branchPr.pullRequest.url);
+	await expect(view().getByTestId('deploy-transfer-error')).toHaveCount(0);
 	await expect(row('about.php').getByTestId('deploy-in-pr')).toHaveText('Im Pull Request #12');
 	await expect(view().getByTestId('deploy-branch-result')).toHaveCount(0);
 });
@@ -309,7 +318,7 @@ test('a pull request closed without merging: the marked row can be fetched again
 	await page.goto(`/project/${project.id}/deploy`);
 	await row('kontakt.php').getByRole('combobox').selectOption('skip');
 	await row('about.php').getByRole('combobox').selectOption('fetch');
-	await expect(row('about.php').getByTestId('deploy-fetch-again-note')).toHaveText('Nur nötig, wenn #12 ohne Übernahme geschlossen wurde. Ist er noch offen, wird kein zweiter angelegt.');
+	await expect(row('about.php').getByTestId('deploy-fetch-again-note')).toHaveText('Nur nötig, wenn Pull Request #12 ohne Übernahme geschlossen wurde. Ist er noch offen, legt Todolino keinen zweiten an.');
 	await expect(view().getByTestId('deploy-transfer')).toContainText('1 Änderung holen');
 	await view().getByTestId('deploy-transfer').click();
 	await expect(view().getByTestId('deploy-branch-result')).toContainText('Pull Request #13');
@@ -916,6 +925,19 @@ test('evidence: the review card goes to the agent connection (card D784060E), ph
 			await expect(row('about.php').getByTestId('deploy-in-pr')).toHaveText('Im Pull Request #12');
 			await markRow('about.php');
 			await snap('nach-neuladen');
+
+			// 7c''. Abnahme R4, Nit 3: "← Erneut holen" while the pull request is still open: a neutral notice, nothing new.
+			await mockServer([{ url: `/v1/deploy-targets/${targetID}/compare`, json: compared(held) },
+				pullRequestRule({ ok: false, code: 'deploy_pull_already_open', pullRequest: { number: 12, url: branchPr.pullRequest.url } })]);
+			await page.goto(route);
+			await row('kontakt.php').getByRole('combobox').selectOption('skip');
+			await row('about.php').getByRole('combobox').selectOption('fetch');
+			await view().getByTestId('deploy-transfer').click();
+			await expect(view().getByTestId('deploy-pull-already-open')).toBeVisible();
+			await mark('deploy-pull-already-open');
+			await markRow('about.php');
+			await snap('bereits-offen');
+			await unmark();
 
 			// 7c'. Abnahme R3, Befund 3: the pull request was closed without merging, "← Erneut holen" opens a new one.
 			const reopened = { ...branchPr, branch: 'server/beispiel-test-2026-12-04-2', pullRequest: { number: 13, url: 'https://github.com/acme/example-site/pull/13' } };
