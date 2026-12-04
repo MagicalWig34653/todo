@@ -86,7 +86,9 @@ def actions(p):
     return [e["action"] for e in p.get("events", [])]
 
 def sql(query):
-    return subprocess.run(["sqlite3", db_path, query], capture_output=True, text=True, check=True).stdout.strip()
+    # The running server writes in the background; without a busy timeout the CLI fails at once with "database is locked" (exit 5,
+    # CI run 47282038880). Wait up to 5 s for the lock like the server does.
+    return subprocess.run(["sqlite3", "-cmd", ".timeout 5000", db_path, query], capture_output=True, text=True, check=True).stdout.strip()
 
 def decide(tid, body):
     return rest("POST", f"/v1/tasks/{tid}/plan/decision", body)

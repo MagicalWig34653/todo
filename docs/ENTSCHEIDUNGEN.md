@@ -63,3 +63,12 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Verwaiste Sperren werden nur nach Eintippen von „freigeben“ und per ID gelöscht, nie mit `--yes`.
   - Die Schwelle für fremde oder unbekannte Halter liegt bei 15 min.
 - Grund: Lino bekam nach der Bestätigung „already exists“, und der Tag stand schon in `stack.env`. Die Sperre muss sagen, wer sie hält; sonst ist Freigeben Raten. 15 min liegen weit über Migration (240 s) und Rollout-Wartezeit (600 s).
+
+## Pages in zwei Jobs, E2E-Schleifen in CI (04.12.2026, Karten 92FA980D und EDE35954)
+
+- Entscheidung:
+  - Pages baut und veröffentlicht in getrennten Jobs. Der Artefaktname trägt den Versuch und geht als Job-Output an den Deploy-Job.
+  - Wiederholungsläufe einzelner E2E-Specs laufen über die Dispatch-Eingabe `specs` von `e2e.yml` auf dem Linux-Runner.
+- Grund:
+  - Im selben Job sah deploy-pages das frische Artefakt noch nicht. Ein Rerun fand zwei Artefakte.
+  - Flakes zeigen sich unter Linux. Lokale Schleifen warten auf einen sparsam-Platz.

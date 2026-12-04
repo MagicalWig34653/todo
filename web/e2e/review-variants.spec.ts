@@ -65,6 +65,11 @@ async function noOverflow(label: string) {
 async function imagesLoaded(scope: Locator, count: number) {
 	const imgs = scope.getByTestId('review-variant-image');
 	await expect(imgs).toHaveCount(count);
+	// The images load lazily: one far below the window does not load until the person scrolls there. The oldest review stands
+	// last, about 3,400 px below a 900 px window; Chromium sometimes fetches it anyway and sometimes never (CI run 47349899023,
+	// unchanged spec 40 times: 12 red, the request never started, still not loaded after 20 s). Scroll each image into view as
+	// a person would; the check below stays the same: every image has really loaded and has a size.
+	for (const img of await imgs.all()) await img.scrollIntoViewIfNeeded();
 	await expect.poll(() => imgs.evaluateAll((els) => els.filter((e) => (e as HTMLImageElement).complete && (e as HTMLImageElement).naturalWidth > 0).length)).toBe(count);
 }
 /** Result images: Chromium gets the full set (light and dark), the other projects the two that show engine differences most. */
