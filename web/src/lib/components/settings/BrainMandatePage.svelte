@@ -280,6 +280,11 @@
 		} finally {
 			undoBusy = null;
 		}
+		// Round 3 nit 7: the pressed button gave way to „Erneut versuchen“, the focus moves there.
+		if (auditUndoError?.id === a.id && auditUndoError.retry) {
+			await tick();
+			(document.querySelector('[data-testid="bm-audit-undo-retry"]') as HTMLElement | null)?.focus();
+		}
 	}
 
 	async function revoke(id: string) {
@@ -557,7 +562,7 @@
 									<p class="text-muted-foreground text-xs font-medium" data-testid="bm-audit-undone">{t('brainMandate.audit.undoneAt', { when: formatWhen(a.undoneAt) })}</p>
 								{:else if undoKey}
 									<span class="flex flex-wrap items-center gap-2">
-									<Button
+									{#if !(auditUndoError?.id === a.id && auditUndoError.retry)}<Button
 										size="sm"
 										variant="outline"
 										type="button"
@@ -566,7 +571,7 @@
 										aria-label={t('brainMandate.undo.aria', { action: t(undoKey), kind: t(auditKindKey(a.kind)), name: auditTargetName(a, () => nameOfGrant(a.subjectID)) })}
 										onclick={() => undoEntry(a)}
 										data-testid="bm-audit-undo">{t(undoKey)}</Button
-									>
+									>{/if}
 									{#if a.undoUntil}<span class="text-muted-foreground text-xs" data-testid="bm-audit-undo-until">{t('brainMandate.undo.until', { when: formatWhen(a.undoUntil) })}</span>{/if}
 									</span>
 								{/if}

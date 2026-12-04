@@ -488,6 +488,7 @@ export const de = {
 	'account.oauth.duplicate.keep.same': 'Es gibt {count} Verbindungen „{name}“, gleich alt und nie genutzt. Behalte eine; die andere kannst du widerrufen oder das Brain aufräumen lassen.',
 	'account.oauth.duplicate.surplus': 'Vermutlich überzählig',
 	'account.oauth.duplicate.surplus.used': 'Die andere wurde später genutzt ({when}).',
+	'account.oauth.duplicate.surplus.usedNever': 'Diese wurde noch nie genutzt, die andere zuletzt am {when}.',
 	'account.oauth.duplicate.surplus.newer': 'Die andere ist neuer (angelegt am {when}).',
 	'account.oauth.duplicate.surplus.same': 'Die andere ist gleich alt; behalte eine von beiden.',
 	'account.oauth.createdAt': 'Angelegt am {when}',

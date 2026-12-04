@@ -20,6 +20,7 @@
 		signInNotice,
 		sortGrants,
 		splitRevoked,
+		surplusReasonKey,
 		untilLabel
 	} from '#lib/oauth.js';
 	import type { ActionRequest } from '#lib/forYou.js';
@@ -123,6 +124,8 @@
 	// Round 2 nit: the success of an undo stands at its connection, in the success colour.
 	let undone = $state<{ grantID: string; text: string } | null>(null);
 	// Shown at its connection while that still shows the change, else above the list.
+	// Round 3 nit 7: while the error offers „Erneut versuchen“, the original button would be a second one for the same action.
+	const retryShown = (auditID: string) => undoError?.auditID === auditID && undoError.retry;
 	const undoErrorAtGrant = $derived(!!undoError && grants.some((g) => g.brain_revocation?.audit_id === undoError?.auditID || g.brain_change?.audit_id === undoError?.auditID));
 	async function undo(auditID: string, kind: string, grantID: string) {
 		if (undoBusy) return;
@@ -151,6 +154,11 @@
 			if (!retry) await load().catch(() => undefined);
 		} finally {
 			undoBusy = null;
+		}
+		// The pressed button gave way to „Erneut versuchen“: the focus moves there.
+		if (undoError?.auditID === auditID && undoError.retry) {
+			await tick();
+			(document.querySelector('[data-testid="oauth-undo-retry"]') as HTMLElement | null)?.focus();
 		}
 	}
 
@@ -187,9 +195,6 @@
 			<span class={['max-w-full shrink-0 grow break-words', g.revoked && 'text-muted-foreground line-through']} data-testid="oauth-name"><strong>{connectionName(g)}</strong>{#if g.client_name && g.client_name !== connectionName(g)} <span class="text-muted-foreground text-xs">({g.client_name})</span>{/if}</span>
 			{#if dup}
 				<span class="bg-warning-soft text-warning rounded-md px-1.5 py-0.5 text-xs font-medium" data-testid="oauth-duplicate">{t('account.oauth.duplicate')}</span>
-				{#if !dup.keep}
-					<span class="text-warning rounded-md border border-current px-1.5 py-0.5 text-xs font-medium" data-testid="oauth-surplus">{t('account.oauth.duplicate.surplus')}</span>
-				{/if}
 			{/if}
 			{#if g.revoked}
 				<span class="text-muted-foreground text-xs" data-testid="oauth-revoked">{t(revocationKey(g))}</span>
@@ -207,7 +212,8 @@
 			{#if dup.keep}
 				<p class="text-warning text-xs" data-testid="oauth-duplicate-text">{t(`account.oauth.duplicate.keep.${dup.reason}`, { count: dup.count, name: connectionName(g) })}</p>
 			{:else}
-				<p class="text-warning text-xs" data-testid="oauth-duplicate-reason">{t(`account.oauth.duplicate.surplus.${dup.reason}`, { when: dup.reason === 'used' ? formatWhen(dup.kept.last_used_at) : createdLabel(dup.kept.created_at) })}</p>
+				<!-- Round 3 nit 9: the mark stands with its reason, so the actions stay in the first line on the desktop. Nit 5: a never used one says so. -->
+				<p class="text-warning text-xs" data-testid="oauth-duplicate-reason"><span class="mr-1 inline-block rounded-md border border-current px-1.5 font-medium" data-testid="oauth-surplus">{t('account.oauth.duplicate.surplus')}</span>{t(`account.oauth.duplicate.surplus.${surplusReasonKey(dup.reason, g)}`, { when: dup.reason === 'used' ? formatWhen(dup.kept.last_used_at) : createdLabel(dup.kept.created_at) })}</p>
 			{/if}
 		{/if}
 		{#if g.revoked && g.brain_revocation}
@@ -220,7 +226,7 @@
 				{/if}
 				{#if rv.undoable}
 					<span class="flex flex-wrap items-center gap-2">
-						<Button size="sm" variant="outline" class="min-h-11 w-fit sm:min-h-8" disabled={undoBusy !== null} onclick={() => undo(rv.audit_id, 'connection.revoked', g.id)} data-testid="oauth-restore">{t('brainMandate.undo.restore')}</Button>
+						{#if !retryShown(rv.audit_id)}<Button size="sm" variant="outline" class="min-h-11 w-fit sm:min-h-8" disabled={undoBusy !== null} onclick={() => undo(rv.audit_id, 'connection.revoked', g.id)} data-testid="oauth-restore">{t('brainMandate.undo.restore')}</Button>{/if}
 						{#if rv.undo_until}<span class="text-muted-foreground text-xs" data-testid="oauth-undo-until">{t('account.oauth.undoUntil', { when: formatWhen(rv.undo_until) })}</span>{/if}
 					</span>
 				{/if}
@@ -247,7 +253,7 @@
 				{/if}
 				{#if ch.undoable}
 					<span class="flex flex-wrap items-center gap-2">
-						<Button size="sm" variant="outline" class="min-h-11 w-fit sm:min-h-8" disabled={undoBusy !== null} onclick={() => undo(ch.audit_id, ch.kind, g.id)} data-testid="oauth-undo">{t('brainMandate.undo')}</Button>
+						{#if !retryShown(ch.audit_id)}<Button size="sm" variant="outline" class="min-h-11 w-fit sm:min-h-8" disabled={undoBusy !== null} onclick={() => undo(ch.audit_id, ch.kind, g.id)} data-testid="oauth-undo">{t('brainMandate.undo')}</Button>{/if}
 						{#if ch.undo_until}<span class="text-muted-foreground text-xs" data-testid="oauth-undo-until">{t('account.oauth.undoUntil', { when: formatWhen(ch.undo_until) })}</span>{/if}
 					</span>
 				{/if}

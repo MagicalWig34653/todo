@@ -479,6 +479,15 @@ final class ConnectionRequestTests: XCTestCase {
         }
     }
 
+    /// Round 3 nit 6: one right reads singular and quoted, several are listed with „und“, in the case the sentence needs.
+    func testRightsReadAsNamesInTheRequestText() {
+        XCTAssertEqual(ConnectionRequestService.rightsPhrase(["attachments:read"], dative: false), "das Recht „Anhänge lesen“")
+        XCTAssertEqual(ConnectionRequestService.rightsPhrase(["attachments:read"], dative: true), "dem Recht „Anhänge lesen“")
+        XCTAssertEqual(ConnectionRequestService.rightsPhrase(["projects:read", "tasks:read", "attachments:read"], dative: false),
+                       "die Rechte „Deine Projekte lesen“, „Aufgaben, Spalten und Planung lesen“ und „Anhänge lesen“")
+        XCTAssertEqual(ConnectionRequestService.rightsPhrase(["projects:read", "tasks:read"], dative: true), "den Rechten „Deine Projekte lesen“ und „Aufgaben, Spalten und Planung lesen“")
+    }
+
     /// Round 2 finding 3: a rejected request stands in the protocol with name and quote; it changes nothing, so nothing to undo.
     func testARejectedRequestIsInTheProtocol() async throws {
         try await run { e in

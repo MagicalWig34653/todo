@@ -39,6 +39,16 @@
 - Folgekarte Apple-App: `652BCAD4` (Kartentext von `24F7DABC` nennt PWA und App; App dort zurückgestellt).
 - Prüfung: E2E zuerst rot (Symbol und Handy-Zeile fehlten), dann `sidebar-attention` 6/6, `assignment`/`connections`/`passkey-flow` 21/21, Vitest 1026/1026, svelte-check 0.
 - Offen: Abnahme R3; Server-Deploy bei Lino.
+## Nachtrag 04.12.2026 (16): Brain verwaltet Verbindungen, Nachforderung nach Abnahme R3 (Karte `5DE65616`, f-97ce0d65; kein Deploy)
+
+- Anlass: Abnahme R3 „Needs changes“ ohne Blocker (`orchestrator/runtime/abnahmen/f-97ce0d65.md`).
+- Rechte im Antragstext als Namen in „…“, Einzahl/Mehrzahl: „… neu anmelden und das Recht „Anhänge lesen“ erteilen“ (`ConnectionRequestService.rightsPhrase`, Swift-Test rot→grün).
+- Überzählige Dublette: Marke „Vermutlich überzählig“ steht in der Grundzeile, die Knöpfe bleiben am Desktop in einer Zeile. Nie genutzt: „Diese wurde noch nie genutzt, die andere zuletzt am …“ (`surplusReasonKey`, vitest rot→grün).
+- Fehlgeschlagenes Rückgängig/Wiederherstellen: nur noch „Erneut versuchen“, Fokus springt dorthin, „möglich bis …“ bleibt (Verbundene Apps und Protokoll).
+- E2E-Testdaten widerspruchsfrei: Zwilling wird nach dem Wiederherstellen nicht mehr benutzt (bleibt „Noch nie genutzt“); verpasste Abholung nutzt die echte Bestätigungszeit und die Frist eine Stunde danach. Protokollbild am Desktop ohne Ganzseitenaufnahme.
+- Prüfung: vitest 1072, svelte-check 0, Swift 124 (0 Fehler), E2E connection-requests Chromium 10/WebKit 9/Firefox 9, brain-mandate 10, connections 5, mandate-relogin 7, action-requests 2.
+- Offen: V1–V4 (Fragen C316D5E1, 63564342, F412FE38, 6B72921B) warten auf Lino; S5b/S6/S9 erst danach oder auf eigener Karte mit Linos Zustimmung.
+
 ## Nachtrag 04.12.2026 (15): Brain verwaltet Verbindungen, Nachforderung nach Abnahme R2 (Karte `5DE65616`, Erwartung f-97ce0d65; Backend + PWA + Verträge + Kapitel 8, kein Deploy)
 
 - Anlass: Abnahme R2 „Nachbesserung“ (`orchestrator/runtime/abnahmen/f-97ce0d65.md`).

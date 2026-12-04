@@ -191,6 +191,11 @@ export function duplicateInfo(grants: OAuthGrant[]): Map<string, DuplicateInfo> 
 	return out;
 }
 
+/** Round 3 nit 5: the reason line of a surplus duplicate; a never used one does not read „die andere wurde später genutzt“. */
+export function surplusReasonKey(reason: DuplicateInfo['reason'], g: OAuthGrant): DuplicateInfo['reason'] | 'usedNever' {
+	return reason === 'used' && !time(g.last_used_at) ? 'usedNever' : reason;
+}
+
 /** Ids of the connections that are probably surplus (every duplicate but the kept one). */
 export function surplusConnectionIDs(grants: OAuthGrant[]): Set<string> {
 	return new Set([...duplicateInfo(grants)].filter(([, d]) => !d.keep).map(([id]) => id));

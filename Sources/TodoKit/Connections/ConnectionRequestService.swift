@@ -152,9 +152,12 @@ enum ConnectionRequestService {
                                  quote: args["quote"], on: tx)
     }
 
-    /// German label of a scope as on the consent page; unknown ones verbatim.
-    static func scopeText(_ scopes: [String]) -> String {
-        scopes.map { s in ConsentPage.catalog.first { $0.scope == s }?.label ?? s }.joined(separator: ", ")
+    /// Round 3 nit 6: the rights as quoted names, singular or plural, accusative („das Recht …“) or dative („dem Recht …“).
+    static func rightsPhrase(_ scopes: [String], dative: Bool) -> String {
+        let names = scopes.map { s in "„\(ConsentPage.catalog.first { $0.scope == s }?.label ?? s)“" }
+        let list = names.count > 1 ? names.dropLast().joined(separator: ", ") + " und " + names[names.count - 1] : names.joined()
+        let article = names.count == 1 ? (dative ? "dem Recht" : "das Recht") : (dative ? "den Rechten" : "die Rechte")
+        return "\(article) \(list)"
     }
 
     /// The text of the confirmation card; re-checks mandate and target, so a confirmation after a revoke fails.
@@ -169,10 +172,10 @@ enum ConnectionRequestService {
             text = "Das Brain möchte „\(p.name)“ neu anmelden"
             let newScopes = p.scopes.filter { !target.scopes.contains($0) }
             if !names.isEmpty { text += " und \(names.joined(separator: ", ")) hinzufügen" }
-            if !newScopes.isEmpty { text += (names.isEmpty ? " und" : " sowie") + " die Rechte \(scopeText(newScopes)) erteilen" }
+            if !newScopes.isEmpty { text += (names.isEmpty ? " und" : " sowie") + " \(rightsPhrase(newScopes, dative: false)) erteilen" }
             text += ". Es entsteht keine neue Verbindung"
         } else {
-            text = "Das Brain möchte die neue Verbindung „\(p.name)“ anlegen, mit den Rechten \(scopeText(p.scopes))"
+            text = "Das Brain möchte die neue Verbindung „\(p.name)“ anlegen, mit \(rightsPhrase(p.scopes, dative: true))"
             if !names.isEmpty { text += " und den Projekten \(names.joined(separator: ", "))" }
         }
         text += ". Begründung (Zitat): „\(p.authority.quote)“"

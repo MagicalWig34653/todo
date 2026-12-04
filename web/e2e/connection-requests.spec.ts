@@ -21,6 +21,8 @@ let api: APIRequestContext;
 let heizung = '', newsletter = '';
 let brain: Connection, watcher: Connection, twin: Connection;
 let device = '', client = '';
+// Round 3 nit 8: when the watcher was really used (test 1); the picture of a missed sign-in keeps it.
+let watcherUsedAt = '';
 
 /**
  * Light and dark at the current size; `small` switches to 390 px first and back to 1280 px after. `scrollTo` (test id or
@@ -94,6 +96,9 @@ test('duplicates are marked with a visible explanation and the brain cannot gues
 	const used = await api.post('/mcp', { headers: { Authorization: `Bearer ${watcher.token}`, 'Content-Type': 'application/json' },
 		data: { jsonrpc: '2.0', id: 1, method: 'tools/list' } });
 	expect(used.status()).toBe(200);
+	const listed = (await (await page.request.get('/oauth/grants')).json()) as { id: string; last_used_at?: string }[];
+	watcherUsedAt = listed.find((g) => g.id.toLowerCase() === watcher.grantID.toLowerCase())?.last_used_at ?? '';
+	expect(watcherUsedAt).not.toBe('');
 	await openConnections();
 	await expect(page.getByTestId('oauth-duplicate')).toHaveCount(2);
 	// The explanation once, at the one to keep; the other one says why it is probably surplus; both show their creation date.
@@ -103,7 +108,9 @@ test('duplicates are marked with a visible explanation and the brain cannot gues
 	const surplus = page.getByTestId('oauth-grant').filter({ has: page.getByTestId('oauth-surplus') });
 	await expect(surplus).toHaveCount(1);
 	await expect(surplus).toHaveAttribute('data-grant-id', new RegExp(`^${twin.grantID}$`, 'i'));
-	await expect(surplus.getByTestId('oauth-duplicate-reason')).toContainText('Die andere wurde später genutzt');
+	await expect(surplus.getByTestId('oauth-duplicate-reason')).toContainText('Vermutlich überzählig');
+	await expect(surplus.getByTestId('oauth-duplicate-reason')).toContainText('Diese wurde noch nie genutzt, die andere zuletzt am');
+	await expect(surplus.getByTestId('oauth-last-used')).toContainText('Noch nie genutzt');
 	await expect(page.getByTestId('oauth-grant').filter({ hasText: 'Wächter (Mac)' }).getByTestId('oauth-created')).toHaveCount(2);
 	await shot('1-dubletten', false, surplus);
 	await shot('1-dubletten', true, surplus);
@@ -129,9 +136,8 @@ test('the brain ends the duplicate; the person sees who, when and why, and can r
 	const restored = page.locator(`[data-testid="oauth-grant"][data-grant-id="${twin.grantID}" i]`);
 	await expect(restored.getByTestId('oauth-undo-done')).toHaveText('Verbindung wiederhergestellt. Der Dienst kann sich wieder wie bisher anmelden.');
 	await expect(restored.getByTestId('oauth-undo-done')).toBeFocused();
-	const back = await api.post('/mcp', { headers: { Authorization: `Bearer ${twin.token}`, 'Content-Type': 'application/json' },
-		data: { jsonrpc: '2.0', id: 1, method: 'tools/list' } });
-	expect(back.status()).toBe(200);
+	// That its old sign-in works again is ConnectionRequestTests.testRevocationByTheBrainIsVisibleAndCanBeRestored: a call with
+	// its token here would mark the twin as used and contradict the pictures before (round 3 nit 8).
 	await shot('2b-wiederhergestellt', false, restored.getByTestId('oauth-undo-done'));
 	await shot('2b-wiederhergestellt', true, restored.getByTestId('oauth-undo-done'));
 
@@ -254,6 +260,10 @@ test('the brain removes a project outside its mandate; the person sees it and ca
 		const failed = change.getByTestId('oauth-undo-error');
 		await expect(failed).toContainText('Das Zurücknehmen hat nicht geklappt, es hat sich nichts geändert.');
 		await expect(failed.getByTestId('oauth-undo-retry')).toBeVisible();
+		// Round 3 nit 7: one button for the action, the focus moved to it; the deadline stays.
+		await expect(change.getByTestId('oauth-undo')).toHaveCount(0);
+		await expect(failed.getByTestId('oauth-undo-retry')).toBeFocused();
+		await expect(change.getByTestId('oauth-undo-until')).toContainText('möglich bis');
 		await shot('7b-rueckgaengig-fehler', false, failed);
 		await shot('7b-rueckgaengig-fehler', true, failed);
 		await page.unroute('**/v1/settings/brain-mandate/audit/*/undo');
@@ -266,7 +276,7 @@ test('a rejected request changes nothing and the service is told so', async () =
 	client = String(asked.clientID);
 	await openConnections();
 	const card = page.getByTestId('oauth-requests').getByTestId('confirm-card');
-	await expect(card.getByTestId('confirm-summary')).toContainText('Das Brain möchte „Wächter (Mac)“ neu anmelden und die Rechte Anhänge lesen erteilen. Es entsteht keine neue Verbindung.');
+	await expect(card.getByTestId('confirm-summary')).toContainText('Das Brain möchte „Wächter (Mac)“ neu anmelden und das Recht „Anhänge lesen“ erteilen. Es entsteht keine neue Verbindung.');
 	await card.getByRole('button', { name: 'Ablehnen' }).click();
 	await expect(card.getByTestId('confirm-outcome')).toHaveText('Abgelehnt. An „Wächter (Mac)“ hat sich nichts geändert.');
 	expect((await poll()).body.error).toBe('access_denied');
@@ -312,7 +322,8 @@ test('the protocol of the brain mandate names every change with quote and offers
 	await expect(rejected).toHaveCount(1);
 	await expect(rejected.getByTestId('bm-audit-target')).toHaveText('Antrag „Wächter (Mac)“ · nichts geändert');
 	await expect(rejected.getByTestId('bm-audit-undo')).toHaveCount(0);
-	await shot('10-protokoll', false, 'bm-audit', true);
+	// Round 3, finding 2: as the page looks in the browser (a full-page picture put the fixed sidebar into the middle).
+	await shot('10-protokoll', false, revoked);
 	await shot('10-protokoll', true, revoked);
 	await shot('10b-protokoll-abgelehnt', true, rejected);
 });
@@ -325,8 +336,13 @@ test('a missed sign-in says the old one still works and the brain can ask again'
 	// so this test only shows how the PWA renders that server answer.
 	await page.route('**/oauth/grants', async (route) => {
 		const res = await route.fetch();
-		const list = (await res.json()) as { id: string; sign_in?: unknown }[];
-		for (const g of list) if (g.id === watcher.grantID) g.sign_in = { state: 'missed', until: new Date(Date.now() - 60_000).toISOString(), confirmed_at: new Date(Date.now() - 3_660_000).toISOString() };
+		const list = (await res.json()) as { id: string; last_used_at?: string; sign_in?: { confirmed_at?: string } }[];
+		// Round 3 nit 8: the real confirmation time of test 4, the deadline an hour later (collectWindow) and the use before it.
+		for (const g of list) if (g.id === watcher.grantID) {
+			const confirmed = g.sign_in?.confirmed_at ?? new Date().toISOString();
+			g.sign_in = { state: 'missed', confirmed_at: confirmed, until: new Date(Date.parse(confirmed) + 3_600_000).toISOString() } as typeof g.sign_in;
+			g.last_used_at = watcherUsedAt;
+		}
 		await route.fulfill({ response: res, json: list });
 	});
 	await openConnections();

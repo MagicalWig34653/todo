@@ -4,7 +4,7 @@ import { auditConfirmedKey, auditKindKey, auditTwinLabel, type BrainAuditItem } 
 import { failureText, outcomeKey } from '../src/lib/forYou';
 import { de } from '../src/lib/i18n/de';
 import { t } from '../src/lib/i18n/index';
-import { duplicateInfo, signInNotice, surplusConnectionIDs } from '../src/lib/oauth';
+import { duplicateInfo, signInNotice, surplusConnectionIDs, surplusReasonKey } from '../src/lib/oauth';
 
 // Card 5DE65616, acceptance round 2 (f-97ce0d65): duplicates with a visible reason, the states and texts of chapter 8.4,
 // and a protocol that tells same-name connections apart.
@@ -113,5 +113,20 @@ describe('protocol (finding 3)', () => {
 	});
 	it('shows until when a change can be undone', () => {
 		expect(t('brainMandate.undo.until', { when: '02.01.2027' })).toBe('möglich bis 02.01.2027');
+	});
+});
+
+describe('acceptance round 3 nits', () => {
+	it('says a never used duplicate was never used instead of "die andere wurde später genutzt"', () => {
+		const never = grant('a', { created_at: '2026-12-03T09:00:00Z' });
+		const used = grant('b', { created_at: '2026-12-03T08:00:00Z', last_used_at: '2026-12-03T18:00:00Z' });
+		const dup = duplicateInfo([never, used]).get('a')!;
+		expect(dup.reason).toBe('used');
+		expect(surplusReasonKey(dup.reason, never)).toBe('usedNever');
+		expect(t(`account.oauth.duplicate.surplus.${surplusReasonKey(dup.reason, never)}`, { when: '3. Dez. 2026, 19:00' })).toBe('Diese wurde noch nie genutzt, die andere zuletzt am 3. Dez. 2026, 19:00.');
+		const earlier = grant('c', { last_used_at: '2026-12-03T10:00:00Z' });
+		expect(surplusReasonKey('used', earlier)).toBe('used');
+		expect(surplusReasonKey('newer', never)).toBe('newer');
+		expect(de['account.oauth.duplicate.surplus.usedNever']).toBeDefined();
 	});
 });
