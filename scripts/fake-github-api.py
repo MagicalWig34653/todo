@@ -115,6 +115,10 @@ def git_route(bare, repository, pulls, method, rest, body, query=""):
         if git(bare, "rev-parse", "--verify", "-q", ref, check=False).returncode == 0: return 422, {"message": "Reference already exists"}
         git(bare, "update-ref", ref, sha)
         return 201, {"ref": ref}
+    if method == "GET" and rest.startswith("/pulls/") and rest[7:].isdigit():
+        n = int(rest[7:])
+        if not 1 <= n <= len(pulls): return 404, {"message": "Not Found"}
+        return 200, {"number": n, "state": "open"}
     if method == "POST" and rest == "/pulls":
         git(bare, "rev-parse", "--verify", "-q", "refs/heads/" + body["head"])
         pulls.append(body)

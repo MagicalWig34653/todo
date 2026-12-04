@@ -78,6 +78,8 @@ describe('fetching into a branch', () => {
 		expect(api.createTask).not.toHaveBeenCalled();
 		expect(r.ok).toBe(true);
 		expect(r.card).toBeUndefined();
+		// Abnahme R2, Nit 8: the result can say that no card was made on purpose.
+		expect(r.noCard).toBe(true);
 	});
 
 	it('creates no card when GitHub refuses, and passes the code on', async () => {
@@ -155,6 +157,8 @@ describe('the agent connection of the project', () => {
 		const r = await fetchToBranch(api, { target, repository: 'acme/beispiel', paths: ['about.php'], reviewCard: true });
 		expect(r).toMatchObject({ ok: true, card: { id: 'card-9' }, connectionFailed: true });
 		expect(r.connection).toBeUndefined();
+		// Abnahme R2, Befund 4: the PWA can offer a second try to the same connection.
+		expect(r.retryConnection).toEqual({ grantID: brain.grantID, name: brain.name });
 	});
 
 	it('asks for no connection with the switch off', async () => {

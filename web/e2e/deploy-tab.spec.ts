@@ -177,8 +177,11 @@ test('Holen uses the main action and creates the review card by default', async 
 	agent = await connect(page, 'Claude Code (Agent)', [project.id]);
 	await mockServer([pullRequestRule(branchPr)]);
 	await page.goto(`/project/${project.id}/deploy`);
+	// R2, Befund 5: the list says that "← Holen" exists before anything is chosen.
+	await expect(view().getByTestId('deploy-fetch-hint')).toContainText('mit „← Holen“ als Pull Request');
 	await row('kontakt.php').getByRole('combobox').selectOption('skip');
 	await row('about.php').getByRole('combobox').selectOption('fetch');
+	await expect(view().getByTestId('deploy-fetch-hint')).toHaveCount(0);
 	const transfer = view().getByTestId('deploy-transfer');
 	// Befund 5: a pure fetch names its effect (pull request, nothing on the server).
 	await expect(transfer).toHaveText('1 Änderung holen (Pull Request)');
@@ -235,17 +238,76 @@ async function setReviewCardSwitch(on: boolean) {
 
 test('the target can disable review cards, and a refused pull stays recoverable', async () => {
 	await setReviewCardSwitch(false);
+	// GitHub not reachable for a moment: the selection stays, a second try works.
+	await mockServer([pullRequestRule({ ok: false, code: 'deploy_github_unavailable' })]);
+	await page.goto(`/project/${project.id}/deploy`);
+	await row('kontakt.php').getByRole('combobox').selectOption('skip');
+	await row('about.php').getByRole('combobox').selectOption('fetch');
+	await view().getByTestId('deploy-transfer').click();
+	await expect(view().getByTestId('deploy-transfer-error')).toHaveText('GitHub ist gerade nicht erreichbar.');
+	await mockServer([pullRequestRule(branchPr)]);
+	await view().getByTestId('deploy-transfer').click();
+	await expect(view().getByTestId('deploy-branch-result')).toContainText('Pull Request #12');
+	await expect(view().getByRole('link', { name: 'Prüfkarte ansehen' })).toHaveCount(0);
+	// Nit 8: the result says that no card was made on purpose.
+	await expect(view().getByTestId('deploy-branch-no-card')).toHaveText('Ohne Prüfkarte: Am Ziel ist „Prüfkarte anlegen“ ausgeschaltet.');
+	expect(await reviewCards()).toHaveLength(1);
+});
+
+test('GitHub not set up in Todolino: says so and what to do, offers no useless second try (abnahme R2, Befund 3)', async () => {
 	await mockServer([pullRequestRule({ ok: false, code: 'deploy_github_not_configured' })]);
 	await page.goto(`/project/${project.id}/deploy`);
 	await row('kontakt.php').getByRole('combobox').selectOption('skip');
 	await row('about.php').getByRole('combobox').selectOption('fetch');
 	await view().getByTestId('deploy-transfer').click();
-	await expect(view().getByTestId('deploy-transfer-error')).toBeVisible();
-	await mockServer([pullRequestRule(branchPr)]);
+	const off = view().getByTestId('deploy-github-off');
+	await expect(off).toContainText('In Todolino ist die GitHub-App nicht eingerichtet (nicht auf dem Deploy-Server, sondern bei Todolino selbst).');
+	await expect(off).toContainText('Was tun:');
+	await expect(off).not.toContainText('Auf diesem Server');
+	// Fetching is switched off: no "← Holen", the main button has nothing to do.
+	await expect(row('about.php').locator('option[value="fetch"]')).toHaveCount(0);
+	await expect(view().getByTestId('deploy-transfer')).toBeDisabled();
+	expect((await sentBodies(page, '/pull-request')).length).toBeGreaterThan(0);
+});
+
+test('after a reload the list still shows the pull request and offers no second fetch (abnahme R2, Befund 2)', async () => {
+	const files = displayFiles.map((f) => (f.path === 'about.php' ? { ...f, pullRequest: { number: 12, url: branchPr.pullRequest.url } } : f));
+	await mockServer([{ url: `/v1/deploy-targets/${targetID}/compare`, json: compared(files) }]);
+	await page.goto(`/project/${project.id}/deploy`);
+	await expect(row('about.php')).toBeVisible();
+	await page.reload();
+	await expect(row('about.php').getByTestId('deploy-in-pr')).toHaveText('Im Pull Request #12');
+	await expect(row('about.php').locator('option[value="fetch"]')).toHaveCount(0);
+	await expect(view().getByTestId('deploy-action-bar')).not.toContainText('Konflikt');
+	// A pull the server refuses because the state is already in an open pull request: the row is marked, nothing else happens.
+	await mockServer([{ url: `/v1/deploy-targets/${targetID}/compare`, json: compared() },
+		pullRequestRule({ ok: false, code: 'deploy_pull_already_open', pullRequest: { number: 12, url: branchPr.pullRequest.url } })]);
+	await page.goto(`/project/${project.id}/deploy`);
+	await row('kontakt.php').getByRole('combobox').selectOption('skip');
+	await row('about.php').getByRole('combobox').selectOption('fetch');
 	await view().getByTestId('deploy-transfer').click();
-	await expect(view().getByTestId('deploy-branch-result')).toContainText('Pull Request #12');
-	await expect(view().getByRole('link', { name: 'Prüfkarte ansehen' })).toHaveCount(0);
-	expect(await reviewCards()).toHaveLength(1);
+	await expect(view().getByTestId('deploy-transfer-error')).toHaveText('Dieser Stand liegt schon in einem offenen Pull Request. Es wurde kein zweiter angelegt.');
+	await expect(row('about.php').getByTestId('deploy-in-pr')).toHaveText('Im Pull Request #12');
+	await expect(view().getByTestId('deploy-branch-result')).toHaveCount(0);
+});
+
+test('a failed handover to the connection can be tried again from the result (abnahme R2, Befund 4)', async () => {
+	await setReviewCardSwitch(true);
+	const handed = async () => (await reviewCards()).filter((c) => c.assigneeConnectionName === 'Claude Code (Agent)').length;
+	const before = await handed();
+	await mockServer([pullRequestRule(branchPr), { url: '/assignee-connection', method: 'PUT', status: 500, json: { error: true, reason: 'internal' } }]);
+	await page.goto(`/project/${project.id}/deploy`);
+	await row('kontakt.php').getByRole('combobox').selectOption('skip');
+	await row('about.php').getByRole('combobox').selectOption('fetch');
+	await view().getByTestId('deploy-transfer').click();
+	const result = view().getByTestId('deploy-branch-result');
+	await expect(result.getByTestId('deploy-branch-connection')).toContainText('nicht an die Verbindung „Claude Code (Agent)“ übergeben');
+	// The real server takes the second try.
+	await mockServer([pullRequestRule(branchPr)]);
+	await result.getByTestId('deploy-branch-retry-connection').click();
+	await expect(result.getByTestId('deploy-branch-connection')).toHaveText('Die Prüfkarte geht an die Verbindung „Claude Code (Agent)“.');
+	await expect(result.getByTestId('deploy-branch-retry-connection')).toHaveCount(0);
+	expect(await handed()).toBe(before + 1);
 });
 
 test('fetching together with a preselected upload asks first and can fetch only (Befund 4)', async () => {
@@ -288,7 +350,7 @@ test('on another branch Holen says it works from the default branch only (Befund
 	await page.goto(`/project/${project.id}/deploy`);
 	await expect(row('designer.html')).toBeVisible();
 	await expect(row('designer.html').locator('option[value="fetch"]')).toHaveCount(0);
-	await expect(view().getByTestId('deploy-fetch-default-only')).toHaveText('Holen ist vom Standard-Branch aus möglich.');
+	await expect(view().getByTestId('deploy-fetch-default-only')).toHaveText('Holen ist vom Standard-Branch „main“ aus möglich. Wechsle dazu unter „Stand ändern“.');
 });
 
 test('production uses the dedicated approval view and never submits from the main button', async () => {
@@ -780,8 +842,7 @@ test('evidence: the review card goes to the agent connection (card D784060E), ph
 			const box = dialog.getByTestId('deploy-form').getByRole('checkbox', { name: /Prüfkarte/ });
 			await expect(box).toBeChecked();
 			await box.scrollIntoViewIfNeeded();
-			const label = box.locator('xpath=ancestor::label[1]');
-			await (await label.count() ? label : box).evaluate(frame);
+			await dialog.getByTestId('deploy-form-fetch').evaluate(frame);
 			await snap('schalter-an');
 			await box.click();
 			await expect(box).not.toBeChecked();
@@ -794,23 +855,48 @@ test('evidence: the review card goes to the agent connection (card D784060E), ph
 			await view().getByTestId('deploy-transfer').click();
 			await expect(view().getByTestId('deploy-branch-result')).toContainText('Pull Request #12 mit about.php');
 			await expect(view().getByRole('link', { name: 'Prüfkarte ansehen' })).toHaveCount(0);
+			await expect(view().getByTestId('deploy-branch-no-card')).toBeVisible();
 			await mark('deploy-branch-result');
 			await snap('ergebnis-schalter-aus');
 			await setSwitch(true);
 
-			// 7. GitHub refuses: the error is shown and the selection stays for a second try.
+			// 7. GitHub is not set up in Todolino: what it is, what to do, fetching switched off.
 			await open([pullRequestRule({ ok: false, code: 'deploy_github_not_configured' })]);
 			await view().getByTestId('deploy-transfer').click();
-			await expect(view().getByTestId('deploy-transfer-error')).toBeVisible();
-			await expect(view().getByTestId('deploy-transfer')).toBeEnabled();
-			await mark('deploy-transfer-error');
-			await view().getByTestId('deploy-transfer-error').scrollIntoViewIfNeeded();
+			await expect(view().getByTestId('deploy-github-off')).toContainText('Was tun:');
+			await expect(view().getByTestId('deploy-transfer')).toBeDisabled();
+			await mark('deploy-github-off');
+			await view().getByTestId('deploy-github-off').scrollIntoViewIfNeeded();
 			await snap('github-fehler');
+
+			// 7b. Fetching takes a moment: the button says what is happening.
+			await open([{ ...pullRequestRule(branchPr), delayMs: 4000 }]);
+			await view().getByTestId('deploy-transfer').click();
+			await expect(view().getByTestId('deploy-transfer')).toHaveText('Lege Branch an …');
+			await mark('deploy-action-bar');
+			await snap('laden');
+			await expect(view().getByTestId('deploy-branch-result')).toBeVisible({ timeout: 15000 });
+
+			// 7c. Later or after a reload: the server still knows the pull request.
+			const held = displayFiles.map((f) => (f.path === 'about.php' ? { ...f, pullRequest: { number: 12, url: branchPr.pullRequest.url } } : f));
+			await mockServer([{ url: `/v1/deploy-targets/${targetID}/compare`, json: compared(held) }]);
+			await page.reload();
+			await expect(row('about.php').getByTestId('deploy-in-pr')).toHaveText('Im Pull Request #12');
+			await markRow('about.php');
+			await snap('nach-neuladen');
+
+			// 7d. On another branch: Holen is explained instead of missing.
+			await mockServer([{ url: `/v1/deploy-targets/${targetID}/compare`, json: { ...compared(), source: { ...compared().source, ref: 'feature', onDefaultBranch: false } } }]);
+			await page.goto(route);
+			await expect(view().getByTestId('deploy-fetch-default-only')).toBeVisible();
+			await mark('deploy-fetch-default-only');
+			await snap('anderer-branch');
 
 			// 8. The handover to the connection fails: the card exists, the result says so.
 			await open([pullRequestRule(branchPr), { url: '/assignee-connection', method: 'PUT', status: 500, json: { error: true, reason: 'internal' } }]);
 			await view().getByTestId('deploy-transfer').click();
-			await expect(view().getByTestId('deploy-branch-connection')).toHaveText(/keiner Verbindung übergeben/);
+			await expect(view().getByTestId('deploy-branch-connection')).toHaveText(/nicht an die Verbindung „Claude Code \(Agent\)“ übergeben/);
+			await expect(view().getByTestId('deploy-branch-retry-connection')).toHaveText('Erneut an „Claude Code (Agent)“ übergeben');
 			await mark('deploy-branch-result');
 			await snap('uebergabe-fehlgeschlagen');
 		}
