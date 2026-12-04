@@ -32,7 +32,11 @@
 				: t('sidebar.attention.open', { count: mark.count })) + (stale ? t('sidebar.attention.staleSuffix') : '')
 	);
 	// Phone tab: tighter padding, so "⚠9+" and "9+" fit beside the icon without reaching the next tab (acceptance round 4).
-	const part = $derived(['inline-flex shrink-0 items-center justify-center rounded-full leading-none', small ? 'h-[18px] min-w-[18px] gap-px px-0.5 text-[11px]' : 'h-5 min-w-5 gap-0.5 px-1 text-xs']);
+	// Linux draws the numbers about 2.5 px wider than macOS: the warning octagon sits right at the number (it has its own
+	// white space) and the pill is only as wide as "9+" needs.
+	const base = 'inline-flex shrink-0 items-center justify-center rounded-full leading-none';
+	const part = $derived([base, small ? 'h-[18px] min-w-4 px-0.5 text-[11px]' : 'h-5 min-w-5 gap-0.5 px-1 text-xs']);
+	const blockingPart = $derived(small ? [base, 'h-[18px] min-w-4 pr-0.5 pl-px text-[11px]'] : part);
 	// Big numbers are capped (acceptance round 4): "9+" on the tab and in project rows (narrow: shared rows also carry the
 	// owner and the task count), "99+" at "Für dich"; tooltip, screen reader words and the "Für dich" page keep the exact numbers.
 	const max = $derived(small || !all ? 9 : 99);
@@ -42,7 +46,7 @@
 
 {#if mark.count > 0}
 	<span
-		class={['inline-flex shrink-0 items-center gap-0.5', cls]}
+		class={['inline-flex shrink-0 items-center', small ? 'gap-px' : 'gap-0.5', cls]}
 		title={label}
 		data-testid={testid}
 		data-blocking={blocking ? 'true' : 'false'}
@@ -57,7 +61,7 @@
 		{/if}
 		{#if blocking}
 			<!-- Its own colour and its own shape: an octagon, not only red. -->
-			<span class={[part, 'bg-destructive text-background font-semibold']} data-part="blocking">
+			<span class={[blockingPart, 'bg-destructive text-background font-semibold']} data-part="blocking">
 				<OctagonAlert class={icon} aria-hidden="true" data-icon="blocking" />
 				<span aria-hidden="true">{capCount(parts.blocking, max)}</span>
 			</span>

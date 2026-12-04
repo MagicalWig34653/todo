@@ -276,7 +276,7 @@
 			{#if mark}
 				<!-- Numbers not current: the icon goes left of the tab icon, where there is room; on the right it would run into the next tab. -->
 				{#if workspace.attentionStale}<CloudOff class="text-muted-foreground absolute top-0 right-[calc(100%+3px)] size-3.5" aria-hidden="true" data-icon="stale" />{/if}
-				<AttentionMark class="absolute -top-2 left-[calc(100%+3px)]" {mark} testid="tab-attention" all small />
+				<AttentionMark class="absolute -top-2 left-[calc(100%+2px)]" {mark} testid="tab-attention" all small />
 			{/if}
 		</span>
 		<span>{label}</span>

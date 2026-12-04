@@ -36,9 +36,10 @@ async function expectTabIconFree(p: Page) {
 	});
 	expect(box.gap, JSON.stringify(box)).toBeGreaterThanOrEqual(2);
 	if (box.warn !== null) expect(box.warn, JSON.stringify(box)).toBeGreaterThanOrEqual(12);
-	// It does not run into the icon of the next tab.
+	// It does not run into the icon of the next tab. 4 px, not 2: Linux draws the same numbers about 2.5 px wider than macOS
+	// (CI run 47293853071: 1 px left there, 3.5 px on the Mac), so the room must hold on both.
 	expect(box.toNext, JSON.stringify(box)).not.toBeNull();
-	expect(box.toNext!, JSON.stringify(box)).toBeGreaterThanOrEqual(2);
+	expect(box.toNext!, JSON.stringify(box)).toBeGreaterThanOrEqual(4);
 }
 
 /**

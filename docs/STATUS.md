@@ -40,6 +40,10 @@
   - Danach grün: `sidebar-attention` 7/7 (neuer Fall „many waiting“ mit 12 blockierenden und 12 dezenten Fragen sowie 100 Reviews; Home-Leiste 34 px und Rückgängig-Hinweis im Fehlerzustand), 31 Bilder.
   - Weitere Specs: `review-undo` 2/2, `passkey-flow` 21/21, `plan-approval` 12/12, `assignment` 18/18.
   - Vitest 1073/1073, svelte-check 0 Fehler.
+- Nach dem Merge (8c2df74e) war E2E 47293853071 rot: Unter Linux zeichnet Chromium die Zahlen etwa 2,5 px breiter als unter macOS. Dadurch blieb zwischen „⚠9+ 9+“ am Handy-Reiter und dem Heute-Symbol nur 1 px (lokal 3,5 px).
+  - Der Test verlangt jetzt mindestens 4 px Abstand; lokal war er damit zuerst rot.
+  - Das kleine Abzeichen ist schmaler: 2 px Abstand zum Symbol, 1 px zwischen den Teilen, das Achteck direkt an der Zahl.
+  - Lokal bleiben jetzt 7,5 px Abstand.
 - Offen: Abnahme R5; Apple-App in Folgekarte `652BCAD4`; Server-Deploy bei Lino.
 ## Nachtrag 04.12.2026 (16): Plätze für Team-Mitglieder, Nachforderung 3 nach Abnahme R3 (Karte `EF38C247`, Erwartung f-2cf9e148; nur PWA, kein Deploy)
 
