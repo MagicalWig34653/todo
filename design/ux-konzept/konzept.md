@@ -3,7 +3,7 @@
 Karte `607DB96E` (Zeitleiste: `8F6C48E2`). Reines Konzept auf Stand `d429788`, nichts umgebaut. Grundlage:
 [Ist-Aufnahme](ist-aufnahme.md). Bilder: [Übersichtstafel](tafel.png), [Wireframes](wireframes/index.html)
 (PNGs in `wireframes/png/`, neu rendern aus `web/`: `node ../design/ux-konzept/wireframes/render.mjs`).
-Nachtrag 3.12.2026: §10 „Chat sichtbarer machen“ (Karte `8085EBED`), Mockups in `chat/png/`, Kurzfassung für Lino: [chat/kurzfassung-r6.pdf](chat/kurzfassung-r6.pdf).
+Nachtrag 3.12.2026: §10 „Chat sichtbarer machen“ (Karte `8085EBED`), Mockups in `chat/png/`, Kurzfassung für Lino: [chat/kurzfassung-r7.pdf](chat/kurzfassung-r7.pdf).
 
 ## 0. Empfehlung
 
@@ -237,7 +237,7 @@ und ältere App-Versionen dürfen das neue Feld beim Speichern der Planung nicht
 
 Reines Konzept auf Stand `b42de2da`, nichts gebaut. Anlass (Lino, 3.12.2026, 19:40): Der Chat soll deutlich präsenter werden.
 Zwei Ideen waren zu prüfen: (1) ein persönlicher Assistenten-Chat in der Seitenleiste je Nutzer, (2) ein Reiter „Chat“ je Projekt
-neben Überblick und Deploy. Kurzfassung für Lino: [chat/kurzfassung-r6.pdf](chat/kurzfassung-r6.pdf). Alle Bilder: `chat/png/`, Dateinamen enden auf die Fassung, in der sie zuletzt geändert wurden (`-r3` die meisten Bilder, `-r4` `assistent-nicht-frei`, `-r6` `projekt-chat-kommentieren-*` und die Kurzfassung)
+neben Überblick und Deploy. Kurzfassung für Lino: [chat/kurzfassung-r7.pdf](chat/kurzfassung-r7.pdf). Alle Bilder: `chat/png/`, Dateinamen enden auf die Fassung, in der sie zuletzt geändert wurden (`-r3` die meisten Bilder, `-r4` `assistent-nicht-frei`, `-r7` `projekt-chat-kommentieren-*`, `projekt-chat-nur-lesen*` und die Kurzfassung)
 (neu rendern aus `web/`: `node ../design/ux-konzept/chat/render.mjs`, prüft Kontrast und Überlauf, Stand: 0 Befunde).
 
 ### 10.0 Entschiedenes
@@ -316,6 +316,16 @@ Schritt und setzt A darauf, ohne etwas zweimal zu bauen.
 - **Rückfrage eines Agenten:** steht im Kartengespräch als eigener, umrandeter Kasten „Rückfrage von Claude (Agent) · wartet auf
   deine Entscheidung“ mit dem Fragetext und dem Knopf „An der Karte beantworten“. Entschieden wird an der Karte (dort stehen die
   Antworten zur Auswahl), nie durch eine Chat-Nachricht. In der Gesprächsliste trägt das Gespräch „1 Rückfrage offen“.
+- **Wer eine offene Rückfrage sieht und beantwortet (Regel dieser Fassung, aus dem heutigen Stand abgeleitet, nicht von Lino
+  entschieden):** Sehen kann sie jede Person, die die Karte sehen darf, also ab „Lesen“: die Markierung „1 Rückfrage offen“ in
+  der Liste und den Kasten im Gespräch. Nichts wird nach Rolle ausgeblendet („erklärt, nicht versteckt“, `BERECHTIGUNGEN.md`).
+  Beantworten kann, wer es heute an der Karte kann: ab „Kommentieren“ (`WorkflowService.answer` verlangt die Rolle
+  `comment`). Diese Personen sehen den Knopf „An der Karte beantworten“. Mit „Lesen“ steht im Kasten statt des Knopfes
+  „Beantworten kann, wer die Rolle ‚Kommentieren‘ hat.“ Der Kopf des Kastens heißt „wartet auf deine Entscheidung“, wenn die
+  Frage an die Person selbst gerichtet ist, sonst „wartet auf eine Entscheidung“.
+- **Markierung „nur mitlesen“ (eine Regel für alle Rollen):** Sie steht in der Liste an jedem Gespräch, in dem die Person nicht
+  schreiben darf. Mit „Kommentieren“ also nur am Projekt-Chat, mit „Lesen“ am Projekt-Chat und an jedem Kartengespräch. Sie
+  steht neben „1 Rückfrage offen“, nicht statt dessen.
   ![Kartengespräch mit Rückfrage](chat/png/projekt-chat-karte-desktop-hell-r3.png)
 - **Verweise:** `#` öffnet die Kartensuche des Projekts, der Verweis erscheint als Chip mit dem Kartentitel (nie als Kennung) und
   öffnet die Karte. `@` nennt eine Person mit Zugriff; sie bekommt eine Mitteilung.
@@ -335,11 +345,12 @@ Schritt und setzt A darauf, ohne etwas zweimal zu bauen.
   | Bearbeiten und höher | schreiben | schreiben |
 
   Ein Gespräch an einer Karte ist derselbe Kartenchat wie an der Karte selbst; wer dort schreiben darf, hat auch im Reiter das Eingabefeld. Der Hinweis „… brauchst du die Rolle ‚Bearbeiten‘“ erscheint deshalb nur im Projekt-Chat, nie in einem Kartengespräch. Wortlaut je Fall:
-  - Kommentieren im Kartengespräch: normales Eingabefeld, kein Hinweis (`projekt-chat-kommentieren-karte`). In der Liste trägt der Projekt-Chat für diese Rolle „nur mitlesen“.
-    ![Rolle Kommentieren im Kartengespräch](chat/png/projekt-chat-kommentieren-karte-desktop-hell-r6.png)
-  - Kommentieren im Projekt-Chat: „Im Projekt-Chat liest du mit. Hier schreibt, wer die Rolle ‚Bearbeiten‘ hat. In den Gesprächen an Karten kannst du weiter schreiben.“ mit „Rolle ‚Bearbeiten‘ anfragen“ (`projekt-chat-kommentieren-projekt`).
-  - Lesen im Projekt-Chat: „Du kannst hier mitlesen. Zum Schreiben brauchst du die Rolle ‚Bearbeiten‘.“ (`projekt-chat-nur-lesen`).
-  - Lesen im Kartengespräch: „Du kannst hier mitlesen. Zum Schreiben an Karten brauchst du die Rolle ‚Kommentieren‘.“ mit „Rolle ‚Kommentieren‘ anfragen“ (nur Wortlaut, kein eigenes Bild).
+  - Kommentieren im Kartengespräch: normales Eingabefeld, kein Hinweis; die offene Rückfrage mit „An der Karte beantworten“ (`projekt-chat-kommentieren-karte`). In der Liste trägt nur der Projekt-Chat „nur mitlesen“.
+    ![Rolle Kommentieren im Kartengespräch](chat/png/projekt-chat-kommentieren-karte-desktop-hell-r7.png)
+  - Kommentieren im Projekt-Chat: „Im Projekt-Chat liest du mit. Hier schreibt, wer die Rolle ‚Bearbeiten‘ hat. In den Gesprächen an Karten kannst du weiterschreiben.“ mit „Rolle ‚Bearbeiten‘ anfragen“ (`projekt-chat-kommentieren-projekt`).
+  - Lesen im Projekt-Chat: „Du kannst hier mitlesen. Zum Schreiben brauchst du die Rolle ‚Bearbeiten‘.“ (`projekt-chat-nur-lesen`). In der Liste steht „nur mitlesen“ an jedem Gespräch.
+  - Lesen im Kartengespräch: „Du kannst hier mitlesen. Zum Schreiben an Karten brauchst du die Rolle ‚Kommentieren‘.“ mit „Rolle ‚Kommentieren‘ anfragen“; die offene Rückfrage ohne Knopf, mit „Beantworten kann, wer die Rolle ‚Kommentieren‘ hat.“ (`projekt-chat-nur-lesen-karte`).
+    ![Rolle Lesen im Kartengespräch](chat/png/projekt-chat-nur-lesen-karte-desktop-hell-r7.png)
 
   Folge, die Lino bestätigt hat: Wer heute „Kommentieren“ hat, darf Projekt-Kommentare schreiben (`BERECHTIGUNGEN.md`) und liest im Projekt-Chat künftig nur noch mit; das ist eine bewusste Ausnahme vom Grundsatz „nichts verschwindet“ aus §4. Wer mitliest, sieht dieselben Zähler „n neu“ am Projekt, am Reiter und am Gespräch. Gespräche von Karten, die jemand nicht sehen darf, erscheinen nicht.
 
@@ -426,7 +437,7 @@ Frage wartet und später beantwortet wird, statt nur abgelehnt zu werden, ist ei
   Reiter „Chat“ nutzt sie nach ihrer Rolle. Wie später jemand dazukommt (Lino trägt das Konto in der Verwaltung ein, oder es
   bleibt fest bei zweien), ist entschieden (4.12.): Lino trägt das Konto in der Verwaltung ein; bis dahin können andere bei ihm anfragen.
 - **Was nach „Bei Lino anfragen“ passiert (Vorschlag dieser Sitzung, entschieden ist nur der Weg über die Verwaltung):** Der
-  Knopf wird zu „Angefragt am 4.12. · Lino wurde benachrichtigt“ und lässt sich nicht doppelt auslösen. Lino sieht die Anfrage
+  Knopf wird zu „Angefragt · Lino wurde benachrichtigt“ und lässt sich nicht doppelt auslösen. Lino sieht die Anfrage
   unter „Für dich › Braucht dich“ als Bestätigungsanfrage („Mara möchte den Assistenten nutzen“ · „Freigeben“ · „Ablehnen“,
   Muster ADR 0026) und bekommt eine Mitteilung. Mit „Freigeben“ steht das Konto in der Liste unter Einstellungen › Verwaltung ›
   Assistent, wo Lino Konten auch von Hand einträgt und wieder herausnimmt. Die anfragende Person bekommt eine Mitteilung über
@@ -530,15 +541,15 @@ nur am Handy, die Apple-Ansichten stehen in 10.11.
 | Runner nicht erreichbar | `assistent-runner-aus` | „Runner nicht erreichbar. Deine Frage ist gespeichert. Sie wird beantwortet, sobald der Runner wieder da ist; du bekommst dann eine Mitteilung.“ · „Frage zurückziehen“ · „Zum Projekt-Chat“ |
 | Abo ausgelastet | `assistent-abo-limit` | „Die Claude-Abos sind gerade ausgelastet. Das liegt am Abo, nicht an Todolino. Voraussichtlich ab 22:10 geht es weiter. Deine Frage ist gespeichert und wird dann beantwortet.“ |
 | Frühere Gespräche | `assistent-gespraeche` | Liste mit erster Frage, Datum, Bezug · „Löschen“ je Gespräch · „‹ Zurück zum Gespräch“ · „Neues Gespräch“ |
-| Assistent nicht für dieses Konto | `assistent-nicht-frei` (Fassung `-r4`) | „Der Assistent ist vorerst nur für Lino und Vaty da. Den Projekt-Chat kannst du wie gewohnt nutzen.“ · „Bei Lino anfragen“ · „Zum Projekt-Chat“; nach dem Tipp steht statt des Knopfes „Angefragt am 4.12. · Lino wurde benachrichtigt“ (nur Wortlaut, kein Bild) |
+| Assistent nicht für dieses Konto | `assistent-nicht-frei` (Fassung `-r4`) | „Der Assistent ist vorerst nur für Lino und Vaty da. Den Projekt-Chat kannst du wie gewohnt nutzen.“ · „Bei Lino anfragen“ · „Zum Projekt-Chat“; nach dem Tipp steht statt des Knopfes „Angefragt · Lino wurde benachrichtigt“ (nur Wortlaut, kein Bild) |
 | Reiter leer | `projekt-chat-leer` | „Noch keine Nachrichten in diesem Projekt. Schreib die erste Nachricht ans Team. Gespräche an Karten erscheinen hier von selbst.“ |
 | Reiter lädt | `projekt-chat-laden` | Platzhalter in Listenform, „Gespräche werden geladen …“ |
 | Nachricht nicht gesendet | `projekt-chat-fehler` | „Nicht gesendet: Der Server hat nicht geantwortet. Dein Text bleibt hier stehen.“ · „Erneut senden“ · „Verwerfen“ |
 | Keine Verbindung | `projekt-chat-offline` | „Keine Verbindung. Du kannst weiterschreiben. Nachrichten werden gesendet, sobald du wieder online bist.“ · an der Nachricht „Wartet auf Verbindung · wird von selbst gesendet“ |
-| Kommentieren im Kartengespräch | `projekt-chat-kommentieren-karte` (Fassung `-r6`) | Eingabefeld „Kommentar zu dieser Karte …“ · „Geht als Kommentar an alle Beteiligten der Karte und an den Agenten.“ · kein Sperrhinweis |
-| Kommentieren im Projekt-Chat | `projekt-chat-kommentieren-projekt` (Fassung `-r6`) | „Im Projekt-Chat liest du mit. Hier schreibt, wer die Rolle ‚Bearbeiten‘ hat. In den Gesprächen an Karten kannst du weiter schreiben.“ · „Rolle ‚Bearbeiten‘ anfragen“ |
-| Lesen im Kartengespräch | kein Bild | „Du kannst hier mitlesen. Zum Schreiben an Karten brauchst du die Rolle ‚Kommentieren‘.“ · „Rolle ‚Kommentieren‘ anfragen“ |
-| Nur Lesen | `projekt-chat-nur-lesen` | „Du kannst hier mitlesen. Zum Schreiben brauchst du die Rolle ‚Bearbeiten‘.“ · „Rolle ‚Bearbeiten‘ anfragen“; „2 neu“ steht am Projekt, am Reiter und am Gespräch |
+| Kommentieren im Kartengespräch | `projekt-chat-kommentieren-karte` (Fassung `-r7`) | Eingabefeld „Kommentar zu dieser Karte …“ · „Geht als Kommentar an alle Beteiligten der Karte und an den Agenten.“ · kein Sperrhinweis · „Rückfrage von Claude (Agent) · wartet auf eine Entscheidung“ · „An der Karte beantworten“ |
+| Kommentieren im Projekt-Chat | `projekt-chat-kommentieren-projekt` (Fassung `-r7`) | „Im Projekt-Chat liest du mit. Hier schreibt, wer die Rolle ‚Bearbeiten‘ hat. In den Gesprächen an Karten kannst du weiterschreiben.“ · „Rolle ‚Bearbeiten‘ anfragen“ |
+| Lesen im Kartengespräch | `projekt-chat-nur-lesen-karte` (Fassung `-r7`) | „Du kannst hier mitlesen. Zum Schreiben an Karten brauchst du die Rolle ‚Kommentieren‘.“ · „Rolle ‚Kommentieren‘ anfragen“ · im Rückfrage-Kasten „Beantworten kann, wer die Rolle ‚Kommentieren‘ hat.“ statt des Knopfes |
+| Lesen im Projekt-Chat | `projekt-chat-nur-lesen` (Fassung `-r7`) | „Du kannst hier mitlesen. Zum Schreiben brauchst du die Rolle ‚Bearbeiten‘.“ · „Rolle ‚Bearbeiten‘ anfragen“; „2 neu“ steht am Projekt, am Reiter und am Gespräch; in der Liste „nur mitlesen“ an jedem Gespräch und „1 Rückfrage offen“ |
 | Nachgehakt, Rückfrage offen | `projekt-chat-karte` | „Gesendet 19:42 · Der Agent liest das bei seinem nächsten Schritt.“ · „Rückfrage von Claude (Agent) · wartet auf deine Entscheidung“ · „An der Karte beantworten“ |
 | Neues außerhalb des Projekts | `neues-fuer-dich`, `neues-projekte` | „Neue Nachrichten an dich (1)“ · „2 neu“ · „Gespräch öffnen“ |
 

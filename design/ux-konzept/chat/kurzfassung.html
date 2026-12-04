@@ -36,7 +36,7 @@ figure.w img{width:84%}
 
 <section>
 <h1>Chat sichtbarer machen</h1>
-<p class="mut">Todolino · UX-Konzept Schritt 10 · Karte 8085EBED · Kurzfassung für Lino, Fassung 6 (r6), Stand 4.12.2026 · reines Konzept, nichts gebaut.<br>Lange Fassung für Agenten: <code>design/ux-konzept/konzept.md</code> §10. Alle Bilder sind Entwürfe (Mockups).</p>
+<p class="mut">Todolino · UX-Konzept Schritt 10 · Karte 8085EBED · Kurzfassung für Lino, Fassung 7 (r7), Stand 4.12.2026 · reines Konzept, nichts gebaut.<br>Lange Fassung für Agenten: <code>design/ux-konzept/konzept.md</code> §10. Alle Bilder sind Entwürfe (Mockups).</p>
 <p>Du willst, dass der Chat deutlich präsenter wird. Geprüft wurden deine zwei Ideen: ein persönlicher Assistent in der Seitenleiste und ein Reiter „Chat“ je Projekt.</p>
 <div class="box" style="padding:2mm 4mm"><b>Entschieden:</b> beides bauen, auf einem gemeinsamen Chat-Kern. Zuerst der Reiter „Chat“ im Projekt (braucht keinen Runner, hilft Vaty sofort), danach der Assistent in zwei Stufen.</div>
 <h3>Alles entschieden (dein Kommentar vom 3.12. und deine sieben Antworten vom 4.12.)</h3>
@@ -56,7 +56,7 @@ figure.w img{width:84%}
 <tr><td>Schreibrolle (Frage 7)</td><td>Projekt-Chat ab „Bearbeiten“; an einzelnen Karten schreibt „Kommentieren“ weiter wie heute.</td><td>3</td></tr>
 </table>
 <p><b>Offen ist nichts mehr.</b> Zurückgestellt bleibt „@Assistent“ im Projekt-Chat.</p>
-<p class="mut">Aufwand: 10–13 Agententage in drei einzeln auslieferbaren Schritten (Seite 8). Diese Fassung (r6) ersetzt alle früheren Kurzfassungen.</p>
+<p class="mut">Aufwand: 10–13 Agententage in drei einzeln auslieferbaren Schritten (Seite 8). Diese Fassung (r7) ersetzt alle früheren Kurzfassungen.</p>
 </section>
 
 <section>
@@ -176,6 +176,7 @@ figure.w img{width:84%}
 <h3>Rechte (Bezug Berechtigungskonzept C10D41E1)</h3>
 <ul>
 <li><b>Reiter „Chat“ (entschieden):</b> Projekt-Chat: schreiben ab „Bearbeiten“. Gespräche an Karten: schreiben ab „Kommentieren“, wie heute. „Lesen“ liest überall mit.</li>
+<li><b>Offene Rückfrage eines Agenten (Vorschlag, wie heute an der Karte):</b> Jede Rolle sieht „1 Rückfrage offen“ und den Kasten. Beantworten kann, wer „Kommentieren“ oder mehr hat; mit „Lesen“ steht im Kasten der Grund statt des Knopfes. „nur mitlesen“ steht an jedem Gespräch, in dem man nicht schreiben darf (Bilder Seite 9).</li>
 <li>Wer im Projekt-Chat nicht schreiben darf, liest mit, sieht dieselben Zahlen „n neu“ und bekommt dort „Rolle ‚Bearbeiten‘ anfragen“ statt eines toten Feldes.</li>
 <li>Der Assistent handelt in deinem Namen und kann nie mehr als du. Karten ohne Zugriff erscheinen nicht.</li>
 <li>Assistenten-Gespräche gehören dem Konto: im Export, einzeln löschbar, für niemanden sonst lesbar.</li>
@@ -218,8 +219,8 @@ figure.w img{width:84%}
 <h2>Weitere Zustände, hell und dunkel</h2>
 <div class="four">
 <figure><img src="png/assistent-gespraeche-handy-hell-r3.png" alt="Frühere Gespräche"><figcaption>Frühere Gespräche über „Gespräche“, einzeln löschbar.</figcaption></figure>
-<figure><img src="png/projekt-chat-nur-lesen-handy-hell-r3.png" alt="Rolle Lesen"><figcaption>Rolle „Lesen“ im Projekt-Chat: mitlesen, „Rolle ‚Bearbeiten‘ anfragen“.</figcaption></figure>
-<figure><img src="png/projekt-chat-kommentieren-karte-handy-hell-r6.png" alt="Rolle Kommentieren im Kartengespräch"><figcaption>Rolle „Kommentieren“ im Gespräch an einer Karte: Eingabefeld wie heute.</figcaption></figure>
+<figure><img src="png/projekt-chat-nur-lesen-handy-hell-r7.png" alt="Rolle Lesen"><figcaption>Rolle „Lesen“ im Projekt-Chat: mitlesen, „Rolle ‚Bearbeiten‘ anfragen“.</figcaption></figure>
+<figure><img src="png/projekt-chat-kommentieren-karte-handy-hell-r7.png" alt="Rolle Kommentieren im Kartengespräch"><figcaption>Rolle „Kommentieren“ im Gespräch an einer Karte: Eingabefeld wie heute, Rückfrage sichtbar.</figcaption></figure>
 <figure><img src="png/projekt-chat-offline-handy-hell-r3.png" alt="Keine Verbindung"><figcaption>Keine Verbindung: Nachrichten warten und gehen von selbst raus.</figcaption></figure>
 </div>
 <div class="four">
@@ -228,7 +229,7 @@ figure.w img{width:84%}
 <figure><img src="png/assistent-fehler-handy-dunkel-r3.png" alt="Fehler"><figcaption>Antwort nicht angekommen: „Noch einmal senden“.</figcaption></figure>
 <figure><img src="png/assistent-nicht-frei-handy-dunkel-r4.png" alt="Nicht freigeschaltet"><figcaption>Dritte Person (Mara): „vorerst nur für Lino und Vaty“, „Bei Lino anfragen“.</figcaption></figure>
 </div>
-<p class="mut">Alle Bilder sind Entwürfe. In voller Größe liegen sie an der Karte und unter <code>design/ux-konzept/chat/png/</code>: 22 Ansichten der Web-App (Handy 390 px und Computer 1280 px, hell und dunkel) und 4 der Apple-App.</p>
+<p class="mut">Alle Bilder sind Entwürfe. In voller Größe liegen sie an der Karte und unter <code>design/ux-konzept/chat/png/</code>: 23 Ansichten der Web-App (Handy 390 px und Computer 1280 px, hell und dunkel) und 4 der Apple-App.</p>
 </section>
 
 <section>
