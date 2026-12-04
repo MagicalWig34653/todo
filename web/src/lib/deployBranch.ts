@@ -82,6 +82,10 @@ export interface BranchOutcome {
 	noConnection?: boolean;
 	/** Card and pull request exist, only handing the card to the connection failed. */
 	connectionFailed?: boolean;
+	/** The connection the card should have gone to, for a second try (abnahme R2, Befund 4). */
+	retryConnection?: { grantID: string; name: string };
+	/** The target switched review cards off: the pull request comes without one. */
+	noCard?: boolean;
 }
 
 export async function fetchToBranch(
@@ -91,7 +95,7 @@ export async function fetchToBranch(
 	if (a.paths.length === 0) return { ok: false, code: 'deploy_pull_nothing' };
 	const pr = await api.deployPullRequest(a.target.id, { repository: a.repository, paths: a.paths });
 	if (!pr.ok || !pr.pullRequest) return { ok: false, code: pr.code ?? 'deploy_failed', pr };
-	if (!a.reviewCard) return { ok: true, pr };
+	if (!a.reviewCard) return { ok: true, pr, noCard: true };
 	let agent: ProjectConnection | null = null;
 	try {
 		agent = pickAgentConnection(await api.listProjectConnections(a.target.projectID));
@@ -110,6 +114,6 @@ export async function fetchToBranch(
 		await api.setTaskConnection(card.id, agent.grantID);
 		return { ok: true, pr, card, connection: { grantID: agent.grantID, name: agent.name } };
 	} catch {
-		return { ok: true, pr, card, connectionFailed: true };
+		return { ok: true, pr, card, connectionFailed: true, retryConnection: { grantID: agent.grantID, name: agent.name } };
 	}
 }

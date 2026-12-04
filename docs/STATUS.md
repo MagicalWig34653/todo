@@ -1,5 +1,30 @@
 # Status
 
+## Nachtrag 04.12.2026 (22): Server-Änderungen holen, Nachforderung nach Abnahme R2 (Karte `D784060E`, f-8295eda5; Backend + PWA + Vertrag, kein Deploy)
+
+- Anlass: Abnahme R2 „Needs changes“ (`orchestrator/runtime/abnahmen/f-8295eda5.md`).
+- Holen merkt sich der Server (Befund 2):
+  - Neue Tabelle `deploy_pulled_files` (Migration `CreateDeployPulledFiles`, additiv). Je Ziel und Server-Pfad: Prüfsumme, Größe und Änderungszeit des geholten Stands sowie Repository, Branch, PR-Nummer und Adresse.
+  - Der Vergleich liefert `pullRequest {number, url}` für Dateien, deren Server-Stand seitdem unverändert ist. Die PWA zeigt „Im Pull Request #N“ also auch nach dem Neuladen und bietet kein „← Holen“ an.
+  - Ein zweites Holen desselben Stands bei offenem PR antwortet `deploy_pull_already_open` mit dem PR: kein zweiter Branch, kein zweiter PR, keine zweite Prüfkarte.
+  - Ist der PR geschlossen, mit oder ohne Merge, oder hat sich die Datei auf dem Server geändert, geht Holen wieder. Den PR-Status fragt der Server mit dem ohnehin vorhandenen Schreib-Token ab; das Lese-Token bleibt `contents: read`.
+  - Grenze: Wird ein PR ohne Merge geschlossen, zeigt die Liste die Markierung, bis sich die Datei auf dem Server ändert. Der Vergleich fragt GitHub dafür nicht.
+  - Versionen: `deploy.yaml` 1.17.0, Handbuch 1.75.1, MCP-Beschreibung von `open_server_changes_pr`.
+- GitHub-Fehler (Befund 3): Fehlt die GitHub-App, sagt der Text „bei Todolino selbst, nicht auf dem Deploy-Server“ und „Was tun: …“. Holen wird dann ausgeschaltet, ein neuer Versuch wird nicht angeboten. Dasselbe gilt für die anderen Einrichtungscodes.
+- Nits:
+  - Übergabe gescheitert: Knopf „Erneut an „…“ übergeben“.
+  - Hinweis „mit ← Holen als Pull Request holen“ über der Liste.
+  - Pfeil nach links beim Holen, beim Warten „Lege Branch an …“.
+  - „hochladen“ in Rückfrage und Knopf.
+  - Bei ausgeschaltetem Schalter: „Ohne Prüfkarte: …“.
+  - Der Schalter steht im eigenen Abschnitt „Holen (Pull Request)“ und sagt, wer die Karte bekommt.
+  - Kein „per MCP“ mehr; Fehler im Kasten.
+  - Anderer Branch: Der Hinweis nennt den Standard-Branch und „Stand ändern“.
+- Bilder: Alle 28 alten Bilder an der Karte sind im Chat als überholt gesammelt, mit Löschantrag; an der Karte hängen 15 neue Bögen dieses Stands.
+- Tests:
+  - Zuerst rot: Swift (2 Tests, 9 Fehlschläge) und E2E am alten PWA-Stand.
+  - Grün: Swift `DeployTargetTests`, E2E `deploy-tab` 21/21 in Chromium, Firefox und WebKit (Neuladen, Einrichtungsfehler, erneute Übergabe, bereits offener PR), vitest, svelte-check 0.
+  - Skript-Fakes (`fake-github-api.py`, `deploy-github-e2e.py`) kennen `GET /pulls/N` und den abgewiesenen zweiten Lauf.
 ## Nachtrag 04.12.2026 (21): Seitenleiste, Nachforderung nach Abnahme R5 (Karte `24F7DABC`, Erwartung f-0354720d; nur PWA, kein Deploy)
 
 - Anlass: Abnahme R5 „Needs changes“ (`orchestrator/runtime/abnahmen/f-0354720d.md`).

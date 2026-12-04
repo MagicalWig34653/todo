@@ -9,7 +9,8 @@
 
 - Stand: Prüfkarte nach „Holen“ geht an die zuletzt genutzte Verbindung des Projekts (`PUT /v1/tasks/{id}/assignee-connection`, `list_for_me`). Details in STATUS.md (Nachtrag 18).
 - R1-Nachforderung umgesetzt (STATUS Nachtrag 20): kein stilles Hochladen beim Holen, „Im Pull Request #N“, Hinweis auf anderen Branches, „Zuständig: Agent „…““.
-- Nächster Schritt: Abnahme R2; danach Folgekarte `491F9845` „Blöcke holen“ und ggf. Verbindung im Kartenfenster wählbar machen.
+- R2-Nachforderung umgesetzt (STATUS Nachtrag 22): Holen merkt sich der Server (`deploy_pulled_files`, `deploy_pull_already_open`), GitHub-Einrichtungsfehler ohne Wiederholen, Nits.
+- Nächster Schritt: Abnahme R3; danach Folgekarte `491F9845` „Blöcke holen“ und ggf. Verbindung im Kartenfenster wählbar machen.
 
 ## Checkpoint 04.12.2026: Brain verwaltet Verbindungen, Runde 5 (`5DE65616`, f-97ce0d65)
 
