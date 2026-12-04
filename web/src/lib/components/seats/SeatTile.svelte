@@ -111,7 +111,7 @@
 				data-mine={waiting.mine || undefined}
 			>
 				<p class="text-ui-accent-ink flex items-center gap-1.5 text-sm font-semibold"><UserRound class="size-4 shrink-0" aria-hidden="true" />{waiting.title}</p>
-				<p class="text-sm [overflow-wrap:anywhere]" data-testid="seat-waiting-what">{waiting.what}{#if waiting.since}<span class="text-muted-foreground"> · {waiting.since}</span>{/if}</p>
+				<p class="text-sm [overflow-wrap:anywhere]" data-testid="seat-waiting-what">{waiting.what}{#if waiting.since}<span class="text-muted-foreground">{' · '}{waiting.since}</span>{/if}</p>
 				{#if jump}
 					<button
 						type="button"
