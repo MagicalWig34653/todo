@@ -30,6 +30,9 @@ final class VoiceJob: Model, @unchecked Sendable {
     @Field(key: "created_at") var createdAt: Date
     @Field(key: "expires_at") var expiresAt: Date
     @OptionalField(key: "ended_at") var endedAt: Date?
+    /// The server's answer as it may be spoken by OpenAI: nil before `/transcript`, empty when it must stay local, cleared
+    /// when the job ends.
+    @OptionalField(key: "speech_text") var speechText: String?
     init() {}
 
     var isEnded: Bool { ["done", "failed", "expired"].contains(state) }
