@@ -431,7 +431,7 @@ final class SeatsSharingTests: XCTestCase {
     }
 }
 
-// MARK: Instant seat (card 0812C8D9, contracts/seats.yaml 1.2.0): the owner hands one card to it by hand.
+// MARK: Instant seat (card 0812C8D9, contracts/seats.yaml 1.3.0): the owner hands one card to it by hand.
 
 extension SeatsSharingTests {
     private func assign(_ w: World, _ p: Person, _ taskID: String) async throws -> Reply {
@@ -520,6 +520,35 @@ extension SeatsSharingTests {
             try await w.secretTask.save(on: w.db)
             let finished = try await instant(w, w.lino)
             XCTAssertNil(finished)
+        }
+    }
+
+    /// One thing on the instant seat: a start wished from the queue (card 15E7AF83) and a card by hand exclude each other.
+    func testCardByHandAndQueueStartExcludeEachOther() async throws {
+        try await world { w in
+            let entry: [String: Any] = ["id": "f-1", "type": "folge", "rank": 1, "taskID": w.secretTaskID]
+            let body: [String: Any] = ["seats": [["id": "sofort", "kind": "instant", "state": "free"]], "queue": [entry]]
+            let reported = try await put(w, w.lino, body)
+            XCTAssertEqual(reported.status, .ok, String(describing: reported.body))
+            let wishBody: [String: Any] = ["action": "startNow"]
+
+            _ = try await assign(w, w.lino, w.sharedTaskID)
+            let wishAfterCard = try await w.f.test.json(.POST, "/v1/seats/queue/f-1/wish", wishBody, token: w.lino.token)
+            XCTAssertEqual(wishAfterCard.status, .conflict)
+
+            _ = try await w.f.test.json(.DELETE, "/v1/seats/instant", token: w.lino.token)
+            let wished = try await w.f.test.json(.POST, "/v1/seats/queue/f-1/wish", wishBody, token: w.lino.token)
+            XCTAssertEqual(wished.status, .ok, String(describing: wished.body))
+            let cardAfterWish = try await assign(w, w.lino, w.sharedTaskID)
+            XCTAssertEqual(cardAfterWish.status, .conflict)
+        }
+    }
+
+    func testBusyInstantSeatTakesNoCardByHand() async throws {
+        try await world { w in
+            _ = try await put(w, w.lino, ["seats": [["id": "sofort", "kind": "instant", "state": "running"]]])
+            let r = try await assign(w, w.lino, w.sharedTaskID)
+            XCTAssertEqual(r.status, .conflict)
         }
     }
 

@@ -30,10 +30,10 @@ async function call<T>(method: 'post' | 'put' | 'get', url: string, data?: unkno
 }
 
 /** The seat report has a write limit of one per 5 s. */
-async function report(seats: Record<string, unknown>[]) {
+async function report(seats: Record<string, unknown>[], queue: Record<string, unknown>[] = []) {
 	await expect(async () => {
 		const nextReset = new Date(Date.now() + 3 * 3_600_000).toISOString();
-		await call('put', '/v1/seats', { header: { ampel: 'gruen', freeForBrain: 1.5, codexUsedPct: 34, codexAllowedPct: 50, nextReset }, seats });
+		await call('put', '/v1/seats', { header: { ampel: 'gruen', freeForBrain: 1.5, codexUsedPct: 34, codexAllowedPct: 50, nextReset }, seats, queue });
 	}).toPass({ timeout: 15_000, intervals: [1000] });
 }
 const worker = { id: 'claude-1', kind: 'claude', state: 'free' };
@@ -178,6 +178,32 @@ test('phone: choose by tap, targets are large enough; no hit, closing and a refu
 	await noSideways();
 });
 
+test('with a queue (card 15E7AF83): the box says the seat is taken and no queued job can be started on top', async () => {
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await report([worker, instantFree], [{ id: 'f-1', type: 'folge', rank: 1, card: 'Zahlungsseite prüfen', reason: 'Startet beim nächsten freien Platz.' }]);
+	await page.goto('/seats');
+	const box = page.getByTestId('queue-slot');
+	await expect(box).toHaveAttribute('data-state', 'busy');
+	await expect(box).toContainText('Vergeben');
+	await expect(box).toContainText(titles.wanted);
+	await expect(page.getByRole('button', { name: /Sofort starten/ })).toHaveCount(0);
+	await shots('6-mit-warteschlange');
+
+	await withdraw().click();
+	await expect(box).toHaveAttribute('data-state', 'free');
+	// Wished from the queue: the seat is promised, so no card is offered by hand.
+	await page.getByRole('button', { name: /Sofort starten/ }).click();
+	await expect(box).toHaveAttribute('data-state', 'starting');
+	await expect(choose()).toHaveCount(0);
+
+	await report([worker, instantFree]);
+	await page.reload();
+	await choose().click();
+	await search().fill('Absenden');
+	await hit(titles.wanted).click();
+	await expect(tile().getByTestId('seat-state')).toHaveText('Vergeben');
+});
+
 test('when the seat reports the card as running, the request is fulfilled and the seat shows the work', async () => {
 	await report([worker, { ...instantFree, state: 'running', projectID, taskID: ids.wanted, project: 'Kubus Website', card: titles.wanted, since: new Date().toISOString() }]);
 	await page.goto('/seats');
@@ -185,7 +211,7 @@ test('when the seat reports the card as running, the request is fulfilled and th
 	await expect(tile()).not.toContainText('Noch nicht gestartet');
 	await expect(choose()).toHaveCount(0);
 	await expect(withdraw()).toHaveCount(0);
-	await shots('6-laeuft');
+	await shots('7-laeuft');
 });
 
 test('a report without an instant seat still offers it; a blocked one names the reason and offers nothing', async () => {

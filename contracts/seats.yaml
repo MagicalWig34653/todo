@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Todolino Plätze-Übersicht (Brain meldet Plätze, PWA zeigt sie)
-  version: 1.2.0
+  version: 1.3.0
   description: 'Karte 2E48429F, ADR 0036. Erster Schritt, nur lesend. Der Orchestrator ("Brain") meldet den Zustand seiner Arbeitsplätze als einen
     Schnappschuss je Konto (Upsert, jeder Aufruf überschreibt); die PWA liest ihn. Schreiben: REST PUT /v1/seats (Sitzung/Bearer) oder MCP
     report_seats (Scope tasks:write). Lesen: REST GET /v1/seats und MCP get_seats (Scope tasks:read). Der Schnappschuss gehört dem Konto, das ihn
@@ -9,15 +9,22 @@ info:
     Secrets-Filter ([gefiltert]), einzeilig und gekürzt; nie Auftragstexte, Pfade oder Transkripte melden. Rate-Limit: höchstens ein Schreibvorgang
     je 5 s und Konto (429 rate_limited, Retry-After 5). Live (ADR 0022): jede Meldung ändert das Live-Token. Ohne Schnappschuss liefert GET
     {"snapshot": null}. "stale": der Schnappschuss ist älter als 15 Minuten (wird vom Server gesetzt, nicht gemeldet).
-    Zuweisen per Drag-and-drop auf die übrigen Plätze folgt als eigener, additiver Schritt.
     1.1.0 (Karte EF38C247, ADR 0049, additiv): Team-Mitglieder sehen geteilte Plätze in "shared", gefiltert durch den Server. Projekt und
     Karte nur bei Leserecht (Namen aus der Todolino-Datenbank, nie die Texte des Brain), sonst otherProject true. Sperrgrund nur als festes
     Wort (blockCategory), Platzname nur in der Form <Art>-<Nummer>, sonst "Platz n"; kein Kopf, kein Auftrag, keine Marken, kein Sofort-Platz.
     Der Eigentümer sieht in "visibleTo" seine Teams und schaltet sie mit PUT /v1/seats/visibility. Ohne eigene Einstellung sehen Teams, die er
     verwaltet, die Plätze, die übrigen nicht. Fremde bekommen shared [] (nicht unterscheidbar von "keine Plätze"). MCP get_seats liefert
     dasselbe; Projekte, die der Verbindung nicht erlaubt sind, erscheinen als otherProject.
-    1.2.0 (Karte 0812C8D9, additiv): Sofort-Platz. Die Person selbst gibt EINE Karte an ihren Sofort-Platz (PUT /v1/seats/instant, DELETE nimmt
-    sie zurück; nur REST, kein MCP-Werkzeug). GET und MCP get_seats liefern sie in "instant" (nur dem eigenen Konto, über MCP nur bei erlaubtem
+    1.2.0 (Karte 15E7AF83 Teil 2, Linos Wahl A "Rangliste" 0433591A und 1BB8EFC2, additiv): das Brain meldet optional "queue" (Aufträge
+    ohne Platz). Der Server sortiert: type folge nach rank (Meldereihenfolge bei Gleichstand), dann die Wünsche "moveFirst" des Eigentümers
+    (ältester zuerst, der neueste steht also vorn; jeder hinter die Reihe der Vorrang-1-Einträge am Anfang, ein Vorrang-1-Eintrag selbst ganz
+    nach vorn), danach wartet, rechenlauf, pruefung in Meldereihenfolge. POST /v1/seats/queue/{id}/wish (nur Eigentümer) wünscht "startNow"
+    (Sofort-Platz; 409 instant_busy, wenn ein gemeldeter Sofort-Platz nicht frei ist oder schon ein anderer Start vorgemerkt ist; ohne
+    gemeldeten Sofort-Platz entscheidet das Brain) oder "moveFirst". Das Brain liest Wünsche in get_seats (queue[].wish, wishedAt); ein Wunsch
+    endet, sobald der Eintrag nicht mehr als folge gemeldet wird. Mitglieder sehen queue gefiltert (Platz, Art, Prio, Frist; Projekt und Karte
+    nur bei Leserecht, aus der Datenbank) und checking als Zahl; nie Grund, Modell, Konto, Marken, Wunsch oder Eintrags-ID.
+    1.3.0 (Karte 0812C8D9, additiv): Sofort-Platz. Die Person selbst gibt EINE Karte an ihren Sofort-Platz (PUT /v1/seats/instant, DELETE nimmt
+    sie zurück; nur REST, kein MCP-Werkzeug). Nie gleichzeitig mit einem "startNow" der Warteschlange und nie bei belegtem oder gesperrtem Sofort-Platz (409 instant_busy, in beide Richtungen). GET und MCP get_seats liefern sie in "instant" (nur dem eigenen Konto, über MCP nur bei erlaubtem
     Projekt). Das Brain liest "instant" und startet die Karte; sobald seine Meldung einen Platz kind "instant", state "running" mit dieser taskID
     enthält, ist die Vergabe erfüllt und wird gelöscht. Eine erledigte oder nicht mehr schreibbare Karte erscheint nicht.'
 security:
@@ -52,6 +59,31 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/SeatsResponse'}
         '401': {description: nicht angemeldet}
+  /v1/seats/queue/{entryID}/wish:
+    post:
+      operationId: postSeatsQueueWish
+      summary: 'Wunsch für einen wartenden Auftrag (nur Eigentümer): sofort starten oder nach vorn'
+      parameters:
+      - {name: entryID, in: path, required: true, schema: {type: string, maxLength: 60}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: {type: string, enum: [startNow, moveFirst]}
+      responses:
+        '200':
+          description: 'vorgemerkt; Antwort ist der Schnappschuss mit sortierter queue'
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SeatsSnapshot'}
+        '400': {description: invalid_wish}
+        '401': {description: nicht angemeldet}
+        '404': {description: 'not_found (kein eigener Schnappschuss oder Eintrag unbekannt; auch für Mitglieder)'}
+        '409': {description: 'not_startable (Eintrag wartet nicht auf einen Platz) oder instant_busy (nur startNow)'}
   /v1/seats/visibility:
     put:
       operationId: putSeatsVisibility
@@ -105,7 +137,7 @@ paths:
         '401': {description: nicht angemeldet}
         '403': {description: 'Karte nur lesbar (Schreibrecht nötig)'}
         '404': {description: 'Karte unbekannt oder nicht sichtbar'}
-        '409': {description: 'task_done (Karte erledigt) oder no_seats (noch keine Plätze gemeldet, niemand würde starten)'}
+        '409': {description: 'task_done (Karte erledigt), no_seats (noch keine Plätze gemeldet) oder instant_busy (Platz belegt, gesperrt oder ein Start aus der Warteschlange vorgemerkt)'}
     delete:
       operationId: deleteSeatsInstant
       summary: Vergabe zurücknehmen (ohne Vergabe ebenfalls 200)
@@ -130,6 +162,33 @@ components:
           type: array
           maxItems: 24
           items: {$ref: '#/components/schemas/Seat'}
+        queue:
+          type: array
+          maxItems: 24
+          description: '1.2.0, optional. Ids eindeutig.'
+          items: {$ref: '#/components/schemas/QueueEntry'}
+    QueueEntry:
+      type: object
+      required: [id, type]
+      properties:
+        id: {type: string, minLength: 1, maxLength: 60, description: 'Auftrags-ID des Brain, z. B. f-7c21d0e4.'}
+        type: {type: string, enum: [folge, wartet, rechenlauf, pruefung], description: 'folge = wartet auf einen Platz, wartet = auf die Person, rechenlauf = auf einen Testlauf, pruefung = fertig, das Brain prüft.'}
+        kind: {type: string, enum: [claude, codex], nullable: true}
+        card: {type: string, maxLength: 200, nullable: true, description: Kartentitel}
+        reason: {type: string, maxLength: 200, nullable: true, description: 'Grund in Klartext (nur für den Eigentümer).'}
+        project: {type: string, maxLength: 120, nullable: true}
+        projectID: {type: string, format: uuid, nullable: true}
+        taskID: {type: string, format: uuid, nullable: true}
+        since: {type: string, format: date-time, nullable: true}
+        deadline: {type: string, format: date-time, nullable: true}
+        konto: {type: integer, minimum: 0, maximum: 1000, nullable: true}
+        tags: {type: array, maxItems: 4, items: {type: string, maxLength: 40}}
+        rank: {type: integer, minimum: 0, maximum: 10000, nullable: true, description: 'Reihenfolge des Brain (klein = früher).'}
+        priority: {type: integer, minimum: 1, maximum: 3, nullable: true, description: '1 = Vorrang (z. B. Kubus).'}
+        priorityLabel: {type: string, maxLength: 40, nullable: true, description: 'Name des Vorrangs, z. B. Kubus.'}
+        model: {type: string, maxLength: 60, nullable: true, description: 'Geplantes Modell, z. B. Sonnet 5.5.'}
+        wish: {type: string, enum: [startNow, moveFirst], nullable: true, description: 'Nur in Antworten: Wunsch des Eigentümers.'}
+        wishedAt: {type: string, format: date-time, nullable: true, description: 'Nur in Antworten.'}
     SeatsHeader:
       type: object
       description: 'Alle Felder optional (null = unbekannt).'
@@ -140,6 +199,9 @@ components:
         codexAllowedPct: {type: number, nullable: true, minimum: 0, maximum: 100, description: 'Bis jetzt erlaubter Anteil.'}
         nextReset: {type: string, format: date-time, nullable: true, description: 'Nächster Reset des Kontingents.'}
         note: {type: string, maxLength: 200, nullable: true, description: 'Ein Satz, z. B. Hinweis zur Wochenziel-Bremse.'}
+        hiddenRunning: {type: integer, nullable: true, minimum: 0, maximum: 1000, description: 'Belegte Plätze, die wegen maxItems nicht in seats stehen; die PWA zählt sie oben mit (Karte 15E7AF83).'}
+        hiddenFree: {type: integer, nullable: true, minimum: 0, maximum: 1000, description: 'Wie hiddenRunning, freie Plätze.'}
+        hiddenBlocked: {type: integer, nullable: true, minimum: 0, maximum: 1000, description: 'Wie hiddenRunning, gesperrte Plätze.'}
     Seat:
       type: object
       required: [id, kind, state]
@@ -163,7 +225,7 @@ components:
           description: 'Kurze Marken, z. B. "Kubus-Vorrang".'
     SeatsSnapshot:
       type: object
-      required: [updatedAt, stale, header, seats]
+      required: [updatedAt, stale, header, seats, queue]
       properties:
         updatedAt: {type: string, format: date-time}
         stale: {type: boolean}
@@ -171,6 +233,10 @@ components:
         seats:
           type: array
           items: {$ref: '#/components/schemas/Seat'}
+        queue:
+          type: array
+          description: '1.2.0: vom Server sortiert (siehe Beschreibung), leer ohne gemeldete queue.'
+          items: {$ref: '#/components/schemas/QueueEntry'}
     SeatsResponse:
       type: object
       required: [serverTime, snapshot]
@@ -186,7 +252,7 @@ components:
         instant:
           nullable: true
           allOf: [{$ref: '#/components/schemas/SeatInstant'}]
-          description: '1.2.0. Immer vorhanden; null ohne Vergabe.'
+          description: '1.3.0. Immer vorhanden; null ohne Vergabe.'
         shared:
           type: array
           description: '1.1.0. Plätze anderer Konten, die das Konto als Team-Mitglied sieht (nach Name des Eigentümers sortiert).'
@@ -221,6 +287,11 @@ components:
         seats:
           type: array
           items: {$ref: '#/components/schemas/SharedSeat'}
+        queue:
+          type: array
+          description: '1.2.0: Warteschlange des Eigentümers in seiner Reihenfolge, ohne fertige Einträge.'
+          items: {$ref: '#/components/schemas/SharedQueueEntry'}
+        checking: {type: integer, description: '1.2.0: Zahl der fertigen Einträge in Prüfung.'}
     SharedSeat:
       type: object
       required: [id, kind, state, otherProject]
@@ -238,6 +309,20 @@ components:
         since: {type: string, format: date-time, nullable: true}
         deadline: {type: string, format: date-time, nullable: true}
         lastSign: {type: string, format: date-time, nullable: true}
+    SharedQueueEntry:
+      type: object
+      required: [position, type, otherProject]
+      description: 'Gefilterter Eintrag. Nie: id, reason, card/project des Brain, model, konto, tags, wish.'
+      properties:
+        position: {type: integer}
+        type: {type: string, enum: [folge, wartet, rechenlauf]}
+        otherProject: {type: boolean}
+        priority: {type: integer, nullable: true}
+        project: {type: string, nullable: true}
+        projectID: {type: string, format: uuid, nullable: true}
+        card: {type: string, nullable: true}
+        taskID: {type: string, format: uuid, nullable: true}
+        deadline: {type: string, format: date-time, nullable: true}
     SeatsInstantResponse:
       type: object
       required: [instant]

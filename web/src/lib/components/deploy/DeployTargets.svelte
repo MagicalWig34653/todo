@@ -246,9 +246,6 @@
 					<Textarea id={fid('health')} rows={3} autocomplete="off" maxlength={8192} aria-describedby={fid('health-h')} bind:value={form.healthURL} />
 					<p class="text-muted-foreground text-xs" id={fid('health-h')}>{t('deploy.form.healthURLHint')}</p>
 				</div>
-				<label class="flex items-center gap-2 text-sm sm:col-span-2">
-					<Checkbox bind:checked={form.reviewCardOnFetch} />{t('deploy.form.reviewCardOnFetch')}
-				</label>
 				{#if form.protocol === 'sftp'}
 					<div class="flex min-w-0 flex-col gap-1">
 						<label class="text-sm font-medium" for={fid('auth')}>{t('deploy.form.auth')}</label>
@@ -323,6 +320,18 @@
 						{#if existing}
 							<span class="text-muted-foreground text-xs [overflow-wrap:anywhere]" id={fid('def-d')}>{t('deploy.form.defaultExcludesHint')} <span class="font-mono">{existing.effectiveExcludes.filter((x) => !(existing.rules.excludes ?? []).includes(x)).join(', ')}</span></span>
 						{/if}
+					</span>
+				</label>
+			</fieldset>
+
+			<!-- Card D784060E (abnahme R2, Nit 9): fetching has its own group and names who gets the review card. -->
+			<fieldset class="flex min-w-0 flex-col gap-2" data-testid="deploy-form-fetch">
+				<legend class={heading}>{t('deploy.form.fetchGroup')}</legend>
+				<label class="flex min-h-9 cursor-pointer items-start gap-3">
+					<Checkbox class="mt-0.5" bind:checked={form.reviewCardOnFetch} aria-labelledby={fid('rc')} aria-describedby={fid('rc-d')} />
+					<span class="flex min-w-0 flex-col gap-0.5">
+						<span class="text-sm font-medium" id={fid('rc')}>{t('deploy.form.reviewCardOnFetch')}</span>
+						<span class="text-muted-foreground text-xs [overflow-wrap:anywhere]" id={fid('rc-d')}>{t('deploy.form.reviewCardOnFetchHint')}</span>
 					</span>
 				</label>
 			</fieldset>

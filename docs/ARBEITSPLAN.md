@@ -1,20 +1,39 @@
 # Arbeitsplan
 
-## Checkpoint 04.12.2026: Sofort-Platz von Hand vergeben (`0812C8D9`)
+## Checkpoint 04.12.2026: Karte von Hand an den Sofort-Platz (`0812C8D9`)
 
-- Stand: Vergabe und Zurücknehmen in PWA und Server (STATUS Nachtrag 19, ADR 0049 Ergänzung).
+- Stand: Vergabe und Zurücknehmen in PWA und Server, auf der Warteschlange aus `15E7AF83` aufgebaut (STATUS, ADR 0049 Ergänzung).
 - Nächster Schritt: Brain liest `get_seats.instant` und startet (`08F8989E`); danach Server-Deploy durch Lino.
+
+## Checkpoint 04.12.2026: OpenAI-Stimme vom Server (`E0D21E27`, f-af159cb8)
+
+- Stand: Server-Endpunkt und Zähler pro Nutzer (STATUS Nachtrag 19), Runner im Apple-Repo ruft ihn.
+- Nächster Schritt: Deploy mit OpenAI-Secret (Lino), dann Hörprobe; Grenze je Person mit 4504D313.
+
+## Checkpoint 04.12.2026 (23): update.sh und Deploy-Sperre (`2A623F30`, f-1ecc2a45)
+
+- Stand: gebaut und offline getestet (STATUS Nachtrag 23). Kein Deploy, kein Eingriff am Server.
+- **Nächster Schritt:** Lino führt `deploy/swarm/update.sh` auf dem Server aus, nachdem der Branch `deploy` neu geschrieben wurde. Hängt dort noch die alte Sperre ohne Angaben, meldet das Skript sie und bietet die Freigabe an, wenn sie verwaist ist.
+
+## Checkpoint 04.12.2026 (19): Plätze-Warteschlange gebaut (`15E7AF83` Teil 2, f-875cbf10)
+
+- Stand: gebaut und getestet (STATUS Nachtrag 19), Bilder an der Karte, Review an Lino. Kein Deploy.
+- **Nächster Schritt:** Orchestrator `tools/seats.py`: rank, priority, priorityLabel, model, deadline und den Sofort-Platz melden, `wish` aus `get_seats` lesen und umsetzen. Danach Linos Review-Antwort (Kopfleiste ja/nein).
 
 ## Checkpoint 04.12.2026: Prüfkarte an die Agenten-Verbindung (`D784060E`)
 
 - Stand: Prüfkarte nach „Holen“ geht an die zuletzt genutzte Verbindung des Projekts (`PUT /v1/tasks/{id}/assignee-connection`, `list_for_me`). Details in STATUS.md (Nachtrag 18).
-- Nächster Schritt: Abnahme; danach ggf. Verbindung im Kartenfenster wählbar machen.
+- R1-Nachforderung umgesetzt (STATUS Nachtrag 20): kein stilles Hochladen beim Holen, „Im Pull Request #N“, Hinweis auf anderen Branches, „Zuständig: Agent „…““.
+- R2-Nachforderung umgesetzt (STATUS Nachtrag 22): Holen merkt sich der Server (`deploy_pulled_files`, `deploy_pull_already_open`), GitHub-Einrichtungsfehler ohne Wiederholen, Nits.
+- R3-Nachforderung umgesetzt (STATUS Nachtrag 24): Kontrast im Fehlerkasten, „← Erneut holen“ nach geschlossenem PR, Nits.
+- Nächster Schritt: Abnahme R4; danach Folgekarte `491F9845` „Blöcke holen“ und ggf. Verbindung im Kartenfenster wählbar machen.
 
 ## Checkpoint 04.12.2026: Brain verwaltet Verbindungen, Runde 5 (`5DE65616`, f-97ce0d65)
 
 - Stand: siehe STATUS Nachtrag (17), (16), (15) und (12).
   - Linos V1–V4 sind umgesetzt: Projekte werden im Antrag gestrichen, die Skripte beantragen über das Brain (Orchestrator `3513bc01`).
   - Es gibt keinen Web-Push und keine Sperrliste. Kapitel 8 entspricht dem Bau; Bilder in `docs/screenshots/verbindungsantrag/`. Entfernen außerhalb der Vollmacht, Rückgängig/Wiederherstellen, alte Anmeldung bis zur Abholung, Konzeptkapitel 8 mit PDF.
+  - Nachforderung aus Abnahme R4 ist abgearbeitet: Bilder der neuen Verbindung (3b–3g), das echte Skript im E2E, Protokollbilder ab der Überschrift, „Vom Brain angelegt am …“. Selbstabnahme und Inventar liegen im Orchestrator unter `runtime/nachweise/f-97ce0d65-r5-*`.
 - **Nächster Schritt:** Abnahme R5 abwarten, dazu Linos Antwort auf 84B62AAC (alte Anhänge). Der Server-Deploy bleibt bei Lino.
 
 ## Checkpoint 03.12.2026 (10): Plätze für Team-Mitglieder (`EF38C247`)
@@ -22,10 +41,13 @@
 - Stand: gebaut (ADR 0049, `seats.yaml` 1.1.0, Server-Filter, PWA, Tests); Details in STATUS 03.12. (10). Kein Deploy.
 - Nächster Schritt: Bildsichtung/Review durch Lino (Bild aus Vatys Sicht); danach zweite Stufe „Zugriff anfragen“ (Baustein aus Konzept Kapitel 5) und Karten 2/3 des Berechtigungskonzepts.
 
-## Checkpoint 04.12.2026: Seitenleiste, Nachforderung R3 (`24F7DABC`, f-0354720d)
+## Checkpoint 04.12.2026: Seitenleiste, Nachforderung R5 (`24F7DABC`, f-0354720d)
 
-- Stand: R2 gemergt (Fehlerzustand ohne Abblassen, Kontrast im E2E gemessen); R3: Aufgabenzahl mit Listen-Symbol, Handy-Zeile „Zahlen nicht aktuell · Neu laden“ über dem Reiter, Bild „Alles beantwortet“; Details STATUS 04.12. (14).
-- Nächster Schritt: Abnahme R3; Apple-App in Folgekarte `652BCAD4`; Server-Deploy bei Lino.
+- Stand:
+  - R4 ist auf main.
+  - R5: Der Projektname bleibt in der vollen geteilten Zeile ganz, die Aufgabenzahl weicht. „Neu laden“ im Handy-Menü ist 44 px groß.
+  - Details: STATUS 04.12. (21).
+- Nächster Schritt: Abnahme R6; Apple-App in Folgekarte `652BCAD4`; Server-Deploy bei Lino.
 
 ## Checkpoint 03.12.2026 – Nachforderung f-131cbb00 (`7CF265B4`)
 

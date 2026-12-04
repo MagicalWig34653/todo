@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Todolino Deploy-Ziele (SFTP, FTP, FTPS) – Phase 1a bis 3 (Schreiben nur auf Test-Ziele, nur nach Freigabe)
-  version: 1.16.0
+  version: 1.17.0
   description: |
     Karte 354ADE12, ADR 0039, Konzept im Orchestrator docs/konzept-deploy-sftp.md (Abschnitt 8 vor 1–7).
 
@@ -626,7 +626,7 @@ components:
       required: [ok]
       properties:
         ok: {type: boolean}
-        code: {type: string, description: 'deploy_github_not_configured, deploy_github_config_invalid, deploy_github_repository_not_allowed, deploy_github_repository_required, deploy_github_repository_public, deploy_github_assignment_revoked, deploy_github_installation_removed, deploy_github_installation_suspended, deploy_github_repository_removed, deploy_github_repository_changed, deploy_github_repository_access_lost, deploy_github_base_unknown, deploy_pull_nothing, deploy_github_auth_failed, deploy_github_forbidden, deploy_github_not_found, deploy_github_unavailable, deploy_github_failed, deploy_github_branch_exists, deploy_github_pr_failed (branch und commit sind gesetzt) oder ein Fehlercode der Verbindung'}
+        code: {type: string, description: 'deploy_github_not_configured, deploy_github_config_invalid, deploy_github_repository_not_allowed, deploy_github_repository_required, deploy_github_repository_public, deploy_github_assignment_revoked, deploy_github_installation_removed, deploy_github_installation_suspended, deploy_github_repository_removed, deploy_github_repository_changed, deploy_github_repository_access_lost, deploy_github_base_unknown, deploy_pull_nothing, deploy_github_auth_failed, deploy_github_forbidden, deploy_github_not_found, deploy_github_unavailable, deploy_github_failed, deploy_github_branch_exists, deploy_github_pr_failed (branch und commit sind gesetzt), deploy_pull_already_open (genau dieser Server-Stand liegt schon im offenen Pull Request aus pullRequest; ab 1.17.0) oder ein Fehlercode der Verbindung'}
         repository: {type: string, example: owner/repo}
         branch: {type: string, example: server/kubus-test-2026-11-28}
         baseBranch: {type: string}
@@ -824,5 +824,9 @@ components:
               serverSize: {type: integer}
               requiredUploads: {type: array, items: {type: string}, description: 'Noch nicht auf dem Server vorhandene PHP-Voraussetzungen'}
               wasRolledBack: {type: boolean, description: 'Datei des gleichen Commits, die der letzte Rückweg nach einer fehlgeschlagenen HTTP-Prüfung zurückgenommen hat'}
+              pullRequest:
+                type: object
+                description: 'Ab 1.17.0 (Karte D784060E): Der Server-Stand dieser Datei (gleiche Größe und Änderungszeit) liegt seit einem Holen in diesem Pull Request. Nicht erneut holen.'
+                properties: {number: {type: integer}, url: {type: string}}
               serverModified: {type: string, format: date-time, description: '1.9.0: Änderungsdatum auf dem Server, wenn der Server es meldet'}
               held: {type: string, enum: [secret_name, blocked_path], description: '1.9.0: wird nie hochgeladen, geholt, angezeigt oder gelöscht; die Sync-Ansicht bietet keine Aktion an'}

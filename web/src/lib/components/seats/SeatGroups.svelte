@@ -22,11 +22,11 @@
 		idPrefix?: string;
 		owner?: string;
 		/** Own seats only: the card waiting on the instant seat and what to do when it changes. */
-		instant?: { assignment: SeatInstant | null; onchange: (next: SeatInstant | null) => void };
+		instant?: { assignment: SeatInstant | null; onchange: (next: SeatInstant | null) => void; offer: boolean };
 	} = $props();
 
-	/** The instant seat is handled by hand while it is free or still waiting; running or blocked without a card it is a normal tile. */
-	const byHand = (s: AnySeat): s is OwnSeat => s.kind === 'instant' && (s.state === 'free' || (s as OwnSeat).assigned === true);
+	/** The instant seat is handled by hand while it is free (and nothing from the queue is promised to it) or while a card waits on it. */
+	const byHand = (s: AnySeat): s is OwnSeat => s.kind === 'instant' && ((s as OwnSeat).assigned === true || (s.state === 'free' && instant?.offer === true));
 </script>
 
 <div class="flex flex-col gap-6" data-testid="seats-groups">
@@ -35,7 +35,7 @@
 			<svelte:element this={`h${level}`} id="{idPrefix}-{g.kind}" class="mb-2 text-base font-semibold"
 				>{groupTitle(g.kind, g.seats.length)}<span class="text-muted-foreground ml-2 text-sm font-normal">({g.seats.length})</span></svelte:element
 			>
-			<ul class="grid grid-cols-1 gap-3 @xl:grid-cols-2" aria-labelledby="{idPrefix}-{g.kind}">
+			<ul class="grid grid-cols-1 gap-3 @lg:grid-cols-2" aria-labelledby="{idPrefix}-{g.kind}">
 				{#each g.seats as seat (seat.id)}
 						{#if instant && byHand(seat)}
 							<InstantSeatTile {seat} {ref} assignment={seat.assigned ? instant.assignment : null} onchange={instant.onchange} level={level === 3 ? 4 : 5} />

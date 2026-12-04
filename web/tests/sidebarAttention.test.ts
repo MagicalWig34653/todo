@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attentionByProject, markOf, markParts, totalMark } from '../src/lib/sidebarAttention';
+import { attentionByProject, capCount, markOf, markParts, totalMark } from '../src/lib/sidebarAttention';
 
 // Card 24F7DABC: open questions and reviews that wait for the person, per project; blocking questions stronger.
 const summary = {
@@ -37,5 +37,14 @@ describe('sidebar attention', () => {
 		expect(markParts({ count: 1, blocking: 0, reviews: 1 })).toEqual({ blocking: 0, open: 1, icon: 'review' });
 		expect(markParts({ count: 2, blocking: 0, reviews: 0 })).toEqual({ blocking: 0, open: 2, icon: 'question' });
 		expect(markParts({ count: 1, blocking: 1, reviews: 0 })).toEqual({ blocking: 1, open: 0, icon: 'question' });
+	});
+
+	it('caps big numbers so a mark keeps its width (acceptance round 4: "viele")', () => {
+		expect(capCount(0, 99)).toBe('0');
+		expect(capCount(9, 9)).toBe('9');
+		expect(capCount(10, 9)).toBe('9+');
+		expect(capCount(99, 99)).toBe('99');
+		expect(capCount(100, 99)).toBe('99+');
+		expect(capCount(1234, 99)).toBe('99+');
 	});
 });

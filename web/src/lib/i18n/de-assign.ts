@@ -2,6 +2,7 @@
 export const deAssign = {
 	'assign.field': 'Zuständig',
 	'assign.connection': 'Agent: Verbindung „{name}“',
+	'assign.agent': 'Agent „{name}“',
 	'assign.nobody': 'Niemand',
 	'assign.otherPerson': 'eine andere Person',
 	'assign.for': 'Für {name}',

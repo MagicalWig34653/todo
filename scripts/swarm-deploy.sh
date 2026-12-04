@@ -4,8 +4,19 @@ set -euo pipefail
 cd "$(dirname "$0")/../deploy/swarm"
 STACK=${STACK:-todo}
 [[ "$STACK" =~ ^[a-z][a-z0-9-]*$ ]] || exit 2
-lock="${STACK}_deployment-lock"
-printf 'deployment in progress\n' | docker config create "$lock" - >/dev/null
+# shellcheck source=../deploy/swarm/lock.sh
+. ./lock.sh
+lock=$(lock_name)
+# deploy/swarm/update.sh takes the lock before it writes the tag and hands it over with TODO_DEPLOY_LOCK_TOKEN.
+if [[ -n "${TODO_DEPLOY_LOCK_TOKEN:-}" ]]; then
+  if ! lock_read || [[ "$LOCK_SEEN_TOKEN" != "$TODO_DEPLOY_LOCK_TOKEN" ]]; then
+    echo "Deploy-Sperre $lock gehört nicht diesem Lauf (Übergabe von update.sh fehlgeschlagen); nichts geändert." >&2
+    exit 2
+  fi
+elif ! lock_acquire swarm-deploy.sh "${TODO_IMAGE_TAG:-edge}"; then
+  if lock_read; then lock_report >&2; else echo "Deploy-Sperre $lock konnte nicht angelegt werden: $LOCK_ERR" >&2; fi
+  exit 1
+fi
 migration_running=0
 work_dir=$(mktemp -d "${TMPDIR:-/tmp}/${STACK}-deploy.XXXXXX")
 placement_overlay="$work_dir/placement.yaml"
@@ -37,6 +48,8 @@ if [[ "${APNS_ENABLED:-false}" == true ]]; then add_overlay stack.push.yaml; fi
 if [[ "${MAIL_ENABLED:-false}" == true ]]; then add_overlay stack.mail.yaml; fi
 # Optional GitHub App for pull requests with server changes: only when GITHUB_APP_ENABLED=true (secret github_app_key, see stack.github.yaml).
 if [[ "${GITHUB_APP_ENABLED:-false}" == true ]]; then add_overlay stack.github.yaml; fi
+# Optional OpenAI voice of the server: only when OPENAI_TTS_ENABLED=true (secret openai_key, see stack.openai.yaml).
+if [[ "${OPENAI_TTS_ENABLED:-false}" == true ]]; then add_overlay stack.openai.yaml; fi
 # Optional key for secrets stored in the PWA (ADR 0025): only when SETTINGS_KEY_ENABLED=true (secret settings_key, see stack.settings.yaml).
 if [[ "${SETTINGS_KEY_ENABLED:-false}" == true ]]; then add_overlay stack.settings.yaml; fi
 # During a key rotation the previous key stays readable (stack.settings-previous.yaml).

@@ -186,6 +186,12 @@ extension DeployService {
             result.remaining = outcome.remaining
             result.remainingTotal = outcome.remainingTotal
             guard !changes.isEmpty else { result.code = failure(t, "deploy_pull_nothing", "pull-request"); return result }
+            // Card D784060E (abnahme R2): the same server state in a pull request that is still open is not pulled twice.
+            if let open = try await openPullHolding(id, files: outcome.files, repository: repository, client: client) {
+                result.pullRequest = open
+                result.code = failure(t, "deploy_pull_already_open", "pull-request")
+                return result
+            }
 
             for (file, change) in zip(outcome.files, changes) where change.sha != nil {
                 guard let data = Data(base64Encoded: file.content), try await client.createBlob(data) == change.sha else {
@@ -220,6 +226,9 @@ extension DeployService {
                 return result
             }
             result.ok = true
+            if let pull = result.pullRequest {
+                try await rememberPulled(id, files: outcome.files, listed: listed, repository: repository, branch: branch, pull: pull)
+            }
             app.logger.info("deploy pull request ok", metadata: ["target": .string(id.uuidString), "repository": .string(repository), "branch": .string(branch),
                                                                  "number": .stringConvertible(result.pullRequest?.number ?? 0),
                                                                  "files": .stringConvertible(outcome.files.count)])

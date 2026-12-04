@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
 # Update a running Swarm stack to the newest published backend image: find the newest `sha-<commit>` tag on GHCR,
-# show what is new since the running image (change list in the image, see changes.sh), write the tag into the env file
-# (TODO_IMAGE_TAG), run the migration job with the new image (scripts/swarm-deploy.sh, which holds the cross-host
-# deployment lock), then watch the rolling update and the readiness check.
+# show what is new since the running image (change list in the image, see changes.sh), take the cross-host deployment
+# lock (lock.sh), write the tag into the env file (TODO_IMAGE_TAG), run the migration job with the new image
+# (scripts/swarm-deploy.sh, which takes the lock over), then watch the rolling update and the readiness check.
+# Deployment lock: checked before the confirmation (who holds it, since when, what to do; an orphaned lock can be released
+# after typing "freigeben", never with --yes) and taken after it; after the wait the script checks again whether the env
+# file changed, the tag is live already or (after UPDATE_RECHECK_AFTER seconds, default 60) a newer tag exists.
+# If swarm-deploy.sh fails, the env file is restored from its .bak copy.
 #
 # Usage: deploy/swarm/update.sh [options]
 #   --env-file FILE   stack variables (default: ./.env, else stack.env next to this script)
@@ -29,6 +33,7 @@ FORCE=0
 YES=0
 FOLLOW_TAG=edge
 WAIT_SECONDS=600
+RECHECK_AFTER="${UPDATE_RECHECK_AFTER:-60}"
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -38,7 +43,7 @@ while [ $# -gt 0 ]; do
     --dry-run) DRY=1; shift ;;
     --force) FORCE=1; shift ;;
     --yes|-y) YES=1; shift ;;
-    -h|--help) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown option: $1 (see --help)" >&2; exit 64 ;;
   esac
 done
@@ -47,7 +52,7 @@ done
 START_TIME=$(date +%s)
 elapsed() { local t=$(( $(date +%s) - START_TIME )); printf '%02d:%02d' $((t / 60)) $((t % 60)); }
 say() { printf '[%s] %s\n' "$(elapsed)" "$*"; }
-STEP=0; STEPS=5
+STEP=0; STEPS=6
 step() { STEP=$((STEP + 1)); printf '\n[%s] == Step %d/%d: %s\n' "$(elapsed)" "$STEP" "$STEPS" "$*"; }
 die() { echo "[$(elapsed)] error: $*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || die "$1 is required"; }
@@ -73,16 +78,19 @@ fi
 . "$SCRIPT_DIR/lib.sh"
 # shellcheck source=changes.sh
 . "$SCRIPT_DIR/changes.sh"
+# shellcheck source=lock.sh
+. "$SCRIPT_DIR/lock.sh"
 IMAGE_BASE="$(stack_image_base)"
 [ -n "$IMAGE_BASE" ] || die "cannot read the ghcr.io image name from stack.yaml"
 REPO="${IMAGE_BASE#ghcr.io/}"
-CURRENT_TAG="$(sed -n 's/^TODO_IMAGE_TAG=//p' "$ENV_FILE" | tail -n 1 | tr -d "\"'")"
-CURRENT_TAG="${CURRENT_TAG:-latest}"
+env_tag() { local t; t="$(sed -n 's/^TODO_IMAGE_TAG=//p' "$ENV_FILE" | tail -n 1 | tr -d "\"'")"; printf '%s' "${t:-latest}"; }
+CURRENT_TAG="$(env_tag)"
 CURRENT_IMAGE="${IMAGE_BASE}:${CURRENT_TAG}"
 
 step "Find the newest image tag"
+TAG_FROM_LOOKUP=0
 if [ -z "$TAG" ]; then
-  find_newest_sha_tag
+  find_newest_sha_tag; TAG_FROM_LOOKUP=1
 else
   say "Using the tag from --tag: ${TAG}"
 fi
@@ -93,9 +101,58 @@ echo "Env file:  ${ENV_FILE}"
 echo "Current:   ${CURRENT_IMAGE}"
 echo "New:       ${NEW_IMAGE}"
 
+# Tag the backend runs now (empty in a dry run or without the service).
+LIVE_TAG=""
+if [ "$DRY" = 0 ]; then LIVE_TAG="$(running_backend_tag "${STACK}_backend")"; fi
+[ -z "$LIVE_TAG" ] || echo "Live:      ${STACK}_backend runs ${LIVE_TAG}"
 if [ "$TAG" = "$CURRENT_TAG" ] && [ "$FORCE" = 0 ]; then
-  echo "Already on the newest tag. Nothing to do (use --force to redeploy anyway)."
+  if [ -n "$LIVE_TAG" ] && [ "$LIVE_TAG" != "$TAG" ]; then
+    echo "Die Env-Datei nennt schon ${TAG}, ${STACK}_backend läuft aber mit ${LIVE_TAG} (z. B. nach einem abgebrochenen Update). Das Update wird ausgeführt."
+  else
+    echo "Already on the newest tag. Nothing to do (use --force to redeploy anyway)."
+    exit 0
+  fi
+elif [ "$LIVE_TAG" = "$TAG" ] && [ "$FORCE" = 0 ]; then
+  echo "${STACK}_backend läuft bereits mit ${TAG}; nichts zu tun. Die Env-Datei nennt noch ${CURRENT_TAG}."
+  echo "Zum Angleichen (mit erneuter Migration und Rollout): update.sh --tag ${TAG} --force"
   exit 0
+fi
+
+# Deployment lock: an existing one is explained; an orphaned one can be released after typing "freigeben" (never with
+# --yes). Returns only when the lock was released, otherwise the run ends here, before anything is changed.
+handle_existing_lock() {
+  local answer
+  lock_report update
+  if [ "$LOCK_STATE" = orphan ]; then
+    if [ "$YES" = 1 ]; then
+      echo "Mit --yes wird keine Sperre freigegeben. Nach Prüfung: docker config rm ${LOCK_ID} (oder update.sh ohne --yes starten)."
+    else
+      printf 'Verwaiste Sperre %s jetzt freigeben? Zum Freigeben „freigeben“ eintippen, alles andere bricht ab: ' "$LOCK_ID"
+      read -r answer || answer=""
+      if [ "$answer" = freigeben ]; then
+        # Removed by id: if the lock was replaced meanwhile, the new one stays.
+        docker config rm "$LOCK_ID" >/dev/null || die "Freigabe fehlgeschlagen; die Sperre wurde inzwischen ersetzt oder entfernt. update.sh neu starten."
+        say "Sperre ${LOCK_ID} freigegeben."
+        return 0
+      fi
+    fi
+  fi
+  echo "Aborted."
+  exit 1
+}
+LOCK_HELD=0; LOCK_HANDED=0; TAG_WRITTEN=0; DEPLOYED=0
+on_exit() {
+  if [ "$TAG_WRITTEN" = 1 ] && [ "$DEPLOYED" = 0 ] && [ -f "${ENV_FILE}.bak" ]; then
+    cat "${ENV_FILE}.bak" > "$ENV_FILE"
+    echo "[$(elapsed)] Env-Datei aus ${ENV_FILE}.bak zurückgespielt (TODO_IMAGE_TAG=$(env_tag)); es wurde nichts ausgerollt oder das Deploy ist gescheitert." >&2
+  fi
+  if [ "$LOCK_HELD" = 1 ] && [ "$LOCK_HANDED" = 0 ]; then lock_release_own || true; fi
+}
+if [ "$DRY" = 0 ]; then
+  trap on_exit EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  if lock_read; then handle_existing_lock; fi
 fi
 # What is new: the change list the CI put into the new image (public registry, no GitHub token), from the running
 # revision on (its label, else its sha- tag). Without a list the update goes on.
@@ -107,10 +164,11 @@ show_whats_new() {
     echo "Was ist neu: keine Änderungsliste im Image ${NEW_IMAGE} (das Update geht trotzdem weiter)."
     return 0
   fi
-  config="$(image_config_of "$CURRENT_TAG" 2>/dev/null || true)"
+  local from="${LIVE_TAG:-$CURRENT_TAG}"
+  config="$(image_config_of "$from" 2>/dev/null || true)"
   running="$(revision_in_config "$config")"
-  if [ -z "$running" ] && [[ "$CURRENT_TAG" =~ ^sha-[0-9a-f]{7,40}$ ]]; then running="${CURRENT_TAG#sha-}"; fi
-  echo "Was ist neu (${CURRENT_TAG} -> ${TAG}):"
+  if [ -z "$running" ] && [[ "$from" =~ ^sha-[0-9a-f]{7,40}$ ]]; then running="${from#sha-}"; fi
+  echo "Was ist neu (${from} -> ${TAG}):"
   print_changes "$list" "$running"
 }
 echo
@@ -123,6 +181,7 @@ if [ "$DRY" = 1 ]; then
 fi
 
 step "Confirm"
+ASKED_AT=$(date +%s)
 if [ "$YES" = 0 ]; then
   printf 'Database backed up? Continue with the update? [y/N] '
   read -r answer
@@ -131,8 +190,31 @@ else
   say "Confirmation skipped (--yes)."
 fi
 
+step "Take the deployment lock and check again"
+if ! lock_acquire update.sh "$TAG"; then
+  lock_read || die "could not create the deployment lock $(lock_name): ${LOCK_ERR}"
+  handle_existing_lock
+  lock_acquire update.sh "$TAG" || die "could not create the deployment lock $(lock_name) after the release: ${LOCK_ERR}"
+fi
+LOCK_HELD=1
+say "Deploy-Sperre $(lock_name) gehalten."
+# Things may have changed while the confirmation waited.
+[ "$(env_tag)" = "$CURRENT_TAG" ] || die "Die Env-Datei wurde während der Bestätigung geändert: TODO_IMAGE_TAG ist jetzt $(env_tag) (vorher ${CURRENT_TAG}). Nichts geändert; update.sh neu starten."
+LIVE_NOW="$(running_backend_tag "${STACK}_backend")"
+if [ "$LIVE_NOW" = "$TAG" ] && [ "$LIVE_NOW" != "$LIVE_TAG" ] && [ "$FORCE" = 0 ]; then
+  say "${STACK}_backend läuft inzwischen bereits mit ${TAG} (ein anderer Deploy war schneller). Nichts geändert."
+  exit 0
+fi
+if [ "$TAG_FROM_LOOKUP" = 1 ] && [ $(( $(date +%s) - ASKED_AT )) -ge "$RECHECK_AFTER" ]; then
+  NEWEST="$(find_newest_sha_tag >/dev/null 2>&1 && printf '%s' "$TAG")" || NEWEST=""
+  if [ -z "$NEWEST" ]; then say "Neuester Tag nach der Wartezeit nicht prüfbar (Registry); es bleibt bei ${TAG}."
+  elif [ "$NEWEST" != "$TAG" ]; then die "Während der Bestätigung kam ein neuerer Tag: ${NEWEST} (bestätigt war ${TAG}). Nichts geändert; update.sh neu starten."
+  else say "Nach der Wartezeit geprüft: ${TAG} ist weiter der neueste Tag."; fi
+fi
+
 step "Write the new tag into ${ENV_FILE}"
 cp "$ENV_FILE" "${ENV_FILE}.bak"
+TAG_WRITTEN=1
 TMP="$(mktemp "${ENV_FILE}.XXXXXX")"
 awk -v tag="$TAG" 'BEGIN{done=0} /^TODO_IMAGE_TAG=/ {print "TODO_IMAGE_TAG=" tag; done=1; next} {print} END{if(!done) print "TODO_IMAGE_TAG=" tag}' "$ENV_FILE" > "$TMP"
 cat "$TMP" > "$ENV_FILE"; rm -f "$TMP"
@@ -145,8 +227,11 @@ set -a
 # shellcheck disable=SC1090
 . "$ENV_FILE"
 set +a
-export TODO_IMAGE_TAG="$TAG" STACK
-"$SCRIPT_DIR/../../scripts/swarm-deploy.sh"
+export TODO_IMAGE_TAG="$TAG" STACK TODO_DEPLOY_LOCK_TOKEN="$LOCK_TOKEN"
+# swarm-deploy.sh takes the lock over (same token) and releases it, or keeps it while a migration state is uncertain.
+LOCK_HANDED=1
+"$SCRIPT_DIR/../../scripts/swarm-deploy.sh" || die "scripts/swarm-deploy.sh failed (exit $?)."
+DEPLOYED=1
 
 step "Watch the rollout and check the result"
 BACKEND="${STACK}_backend"

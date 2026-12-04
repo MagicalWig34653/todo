@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Todolino Kanal #brain (Sprach- und Textnachrichten) und Sprachaufträge
-  version: 1.4.0
+  version: 1.5.0
   description: 'Telefon T1 (ADR 0030), Schritte 2 und 3 (1.1.0: Sprachaufträge, Runner-Fähigkeit sprache). Jedes Konto hat genau einen Kanal brain (beim ersten Gebrauch angelegt). Nur der Besitzer liest und
     schreibt; kein Teilen, kein Team, kein Projekt- oder Aufgabenbezug. Eine Nachricht hat eine Art (kind: text, voice_in, voice_out, status), einen
     Autor (author: person, agent), Text bzw. Transkript und optional einen Audio-Anhang (Rolle voice, contracts/attachments.yaml 1.1.0; der Anhang
@@ -40,7 +40,13 @@ info:
     Wolkenstimme (1.4.0, ADR 0030 Nachtrag R1 Schritt 4): Jede Antwort trägt cloudVoice. true heißt, der Runner darf den Antworttext einer Cloud-Stimme (OpenAI-TTS) geben; false
     heißt nur lokale Stimme. refused und forwarded sind feste Texte (true). Eine status-Antwort ist false, sobald eine ihrer Zeilen aus einem lokal-only-Projekt stammt: Name des Projekts
     oder eines Elternprojekts enthält „kubus“ (Groß-/Kleinschreibung und Akzente egal), oder das Projekt oder ein Elternprojekt steht in der Server-Umgebung
-    TODO_VOICE_LOCAL_ONLY_PROJECTS (UUIDs, durch Komma getrennt); Zeilen ohne bekanntes Projekt zählen als lokal-only. Ein Runner, der das Feld nicht erhält (älterer Server), spricht lokal.'
+    TODO_VOICE_LOCAL_ONLY_PROJECTS (UUIDs, durch Komma getrennt); Zeilen ohne bekanntes Projekt zählen als lokal-only. Ein Runner, der das Feld nicht erhält (älterer Server), spricht lokal.
+    OpenAI-Stimme vom Server (1.5.0, Karte E0D21E27): POST /v1/runner/voice/jobs/{id}/speech liefert die Antwort dieses Auftrags als WAV, gesprochen
+    von OpenAI-TTS mit dem einen Schlüssel des Servers (nur Umgebung OPENAI_API_KEY bzw. OPENAI_API_KEY_FILE). Gesprochen wird nur die eigene
+    Antwort des Servers aus /transcript (höchstens 1200 Zeichen, sonst gekürzt mit „Den Rest findest du im Kanal.“), nie ein Text des Clients und
+    nie eine Antwort mit cloudVoice false. Kosten zählt der Server je Person und Kalendermonat (Europe/Berlin), Grenze 5 EUR
+    (TODO_TTS_MONTHLY_LIMIT_CENTS, Preisschätzung TODO_TTS_USD_PER_MILLION_CHARS 15, Kurs TODO_TTS_EUR_PER_USD 0,92), gebucht vor dem Aufruf,
+    ohne gelieferte Antwort zurückgenommen. Jeder Fehler heißt für den Runner: lokal sprechen.'
 security:
 - bearerAuth: []
 - sessionCookie: []
@@ -284,6 +290,30 @@ paths:
         '404': {description: fremdes Konto oder nicht der Halter}
         '409': {description: stale_generation}
         '410': {description: job_ended oder lease_lost}
+  /v1/runner/voice/jobs/{id}/speech:
+    post:
+      operationId: speechRunnerVoiceJob
+      summary: Antwort des Auftrags als OpenAI-Sprachausgabe (WAV), Kosten je Person gezählt
+      description: 'Nur Geräte-Token des Halters, nach /transcript. Jeder erfolgreiche Aufruf zählt auf die Monatsgrenze.'
+      security:
+      - bearerAuth: []
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [generation], properties: {generation: {type: integer, minimum: 0}}}
+      responses:
+        '200': {description: 'WAV, 24 kHz, 16 Bit, mono', content: {audio/wav: {schema: {type: string, format: binary}}}}
+        '401': {description: 'kein gültiges Geräte-Token'}
+        '403': {description: 'speech_local_only: diese Antwort darf den Server nicht an OpenAI verlassen'}
+        '404': {description: 'fremdes Konto oder anderes Gerät'}
+        '409': {description: 'transcript_required (vor /transcript) oder stale_generation'}
+        '410': {description: 'job_ended oder lease_lost'}
+        '429': {description: 'speech_limit_reached: Monatsgrenze der Person erreicht'}
+        '502': {description: 'speech_key_invalid (OpenAI lehnt den Server-Schlüssel ab), speech_unreachable (Netz, Zeitüberschreitung, 5xx) oder speech_failed (anderer Fehler, leere Antwort)'}
+        '503': {description: 'speech_not_configured: der Server hat keinen Schlüssel'}
   /v1/runner/voice/jobs/{id}/result:
     post:
       operationId: resultRunnerVoiceJob

@@ -44,6 +44,7 @@ export const pickableHits = (hits: readonly SearchHit[]): SearchHit[] => hits.fi
 
 export function instantErrorText(e: Pick<ApiError, 'status' | 'reason'> | null): string {
 	if (e?.reason === 'task_done') return t('seats.instant.error.done');
+	if (e?.reason === 'instant_busy') return t('seats.instant.error.busy');
 	if (e?.status === 403) return t('seats.instant.error.readOnly');
 	if (e?.status === 404) return t('seats.instant.error.gone');
 	return t('seats.instant.error.other');
@@ -51,13 +52,16 @@ export function instantErrorText(e: Pick<ApiError, 'status' | 'reason'> | null):
 
 export const groupTitle = (kind: SeatKind, count: number): string => t(`seats.group.${kind}${count === 1 ? 'One' : ''}` as MessageKey);
 
-/** Counts every seat shown, the instant seat included, so the line matches the tiles (Abnahme R2, H1). Members never receive the instant seat. */
-export function seatCounts(seats: readonly AnySeat[]): SeatCounts {
-	const c: SeatCounts = { running: 0, free: 0, blocked: 0 };
+const hidden = (n: number | null | undefined): number => (typeof n === 'number' && Number.isInteger(n) && n > 0 ? n : 0);
+
+/** Counts every seat shown, the instant seat included, so the line matches the tiles (Abnahme R2, H1), plus the seats the Brain
+ * reported only as a number (`hidden*`, card 15E7AF83). Members never receive the instant seat. */
+export function seatCounts(seats: readonly AnySeat[], header: Pick<SeatsHeader, 'hiddenRunning' | 'hiddenFree' | 'hiddenBlocked'> = {}): SeatCounts {
+	const c: SeatCounts = { running: hidden(header.hiddenRunning), free: hidden(header.hiddenFree), blocked: hidden(header.hiddenBlocked) };
 	for (const s of seats) if (s.state in c) c[s.state] += 1;
 	return c;
 }
-/** "2 von 5 Plätzen frei · 2 belegt · 1 gesperrt"; the total is the number of seats shown. Same line for the owner and for members. */
+/** "2 von 5 Plätzen frei · 2 belegt" (no count of blocked seats, card 15E7AF83: their tiles say why); the total is the number of seats shown. Same line for the owner and for members. */
 export function summaryText(c: SeatCounts): string {
 	const total = c.running + c.free + c.blocked;
 	return t(total === 1 ? 'seats.summaryOne' : 'seats.summary', { total, running: c.running, free: c.free, blocked: c.blocked });
@@ -136,6 +140,14 @@ export function codexText(h: Pick<SeatsHeader, 'codexUsedPct' | 'codexAllowedPct
 	if (finite(h.codexUsedPct)) parts.push(t('seats.codexUsed', { pct: Math.round(h.codexUsedPct) }));
 	if (finite(h.codexAllowedPct)) parts.push(t('seats.codexAllowed', { pct: Math.round(h.codexAllowedPct) }));
 	return parts.length ? parts.join(' · ') : null;
+}
+
+/** The same share as two lines for the header tile: one line wrapped at random in the 4-column grid at 1280 px. */
+export function codexLines(h: Pick<SeatsHeader, 'codexUsedPct' | 'codexAllowedPct'>): { main: string; sub: string | null } | null {
+	const used = finite(h.codexUsedPct) ? t('seats.codexUsed', { pct: Math.round(h.codexUsedPct) }) : null;
+	const allowed = finite(h.codexAllowedPct) ? t('seats.codexAllowed', { pct: Math.round(h.codexAllowedPct) }) : null;
+	if (used) return { main: used, sub: allowed };
+	return allowed ? { main: allowed, sub: null } : null;
 }
 
 const dateTime = new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });

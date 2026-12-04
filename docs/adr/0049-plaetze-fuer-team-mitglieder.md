@@ -39,6 +39,7 @@ Lino: „Mir fehlt noch bisschen mein manueller Platz den ich vergeben kann. Mus
 - **Jedes Konto vergibt nur seinen eigenen Sofort-Platz**, genau eine Karte (eine neue ersetzt die alte). Nötig: gemeldete Plätze (sonst startet niemand), Schreibrecht an der Karte, Karte nicht erledigt.
 - **Mitglieder sehen weder Platz noch Vergabe.**
 - **Nur Menschen vergeben:** `PUT/DELETE /v1/seats/instant` ist REST, kein MCP-Werkzeug. Das Brain liest `instant` über `get_seats`.
-- **Erfüllt durch die Meldung:** meldet `report_seats` einen Platz `instant`, `running` mit dieser Karte (oder ist die Karte erledigt), löscht der Server die Vergabe (Tabelle `seat_assignments`, Migration `CreateSeatAssignments`, `contracts/seats.yaml` 1.2.0, Handbuch 1.75.0).
+- **Erfüllt durch die Meldung:** meldet `report_seats` einen Platz `instant`, `running` mit dieser Karte (oder ist die Karte erledigt), löscht der Server die Vergabe (Tabelle `seat_assignments`, Migration `CreateSeatAssignments`, `contracts/seats.yaml` 1.3.0, Handbuch 1.76.0).
+- **Neben der Warteschlange (`15E7AF83`):** Der Sofort-Platz trägt nur eines. Eine vorgemerkte `startNow`-Karte aus der Warteschlange und eine Karte von Hand schließen sich aus, belegt oder gesperrt nimmt er nichts an (`409 instant_busy`). Der Kasten der Warteschlange zeigt die Karte von Hand als „Vergeben“.
 - **Offen (Orchestrator, Karte `08F8989E`):** Das Brain muss `instant` abholen und starten. Bis dahin bleibt die Vergabe sichtbar „Noch nicht gestartet“.
 

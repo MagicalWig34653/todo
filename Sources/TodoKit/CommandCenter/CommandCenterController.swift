@@ -13,6 +13,7 @@ struct CommandCenterController: RouteCollection {
         v1.get("questions", use: listQuestions)
         v1.get("questions", ":id", use: getQuestion)
         v1.post("questions", ":id", "answer", use: answerQuestion)
+        v1.post("questions", ":id", "withdraw", use: withdrawQuestion)
         v1.get("reviews", use: listReviews)
         v1.post("reviews", "decisions", use: decideBatch)
         v1.get("tasks", ":id", "context", use: context)
@@ -121,6 +122,10 @@ struct CommandCenterController: RouteCollection {
     @Sendable func answerQuestion(_ req: Request) async throws -> QuestionDTO {
         let body = try req.content.decode(AnswerQuestionRequest.self)
         let question = try await service(req).answer(id(req), value: body.answer, actor: actor(req), freeText: body.freeText ?? false)
+        return try await names(req).fill(question)
+    }
+    @Sendable func withdrawQuestion(_ req: Request) async throws -> QuestionDTO {
+        let question = try await service(req).withdraw(id(req), actor: actor(req))
         return try await names(req).fill(question)
     }
     @Sendable func listReviews(_ req: Request) async throws -> [ReviewDTO] {

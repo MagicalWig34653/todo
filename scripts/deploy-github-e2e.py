@@ -105,7 +105,13 @@ stranger = account("Deploy C")
 st, r = http("POST", f"/v1/deploy-targets/{tid}/pull-request", {"files": manifest, "baseCommit": main_sha}, stranger)
 check("another account sees 404", st == 404 and refs() == snapshot, (st, r))
 
-# --- Agent, existing branch name ------------------------------------------------------------------------------------------
+# --- Agent: the same server state again, then a new one (existing branch name) -----------------------------------------------
+# Card D784060E: the state already lies in the open pull request #1, so no duplicate branch, pull request or review card.
+count = len(writes())
+err, text, r = tool(agent, "open_server_changes_pr", {"targetID": tid, "files": manifest, "baseCommit": main_sha})
+check("agent: the same server state is refused and names the open pull request", not err and r.get("code") == "deploy_pull_already_open"
+      and r.get("pullRequest", {}).get("number") == 1 and len(writes()) == count, text)
+on_server('S=/home/deploy/site; printf "a{color:blue}\\r\\nb{}\\r\\n" > $S/css/app.css')
 err, text, r = tool(agent, "open_server_changes_pr", {"targetID": tid, "files": manifest, "baseCommit": main_sha})
 check("agent opens a second pull request on a new branch", not err and r["ok"] is True and r["branch"] == branch + "-2", text)
 check("the first branch was not moved, main unchanged", refs()["refs/heads/" + branch] == head and refs()["refs/heads/main"] == main_sha)

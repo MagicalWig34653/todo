@@ -295,6 +295,7 @@ func configureDeploy(_ app: Application) {
     app.migrations.add(AddDeployTargetSavedBy())
     app.migrations.add(AddDeployTargetHealthURL())
     app.migrations.add(AddDeployTargetReviewCard())
+    app.migrations.add(CreateDeployPulledFiles())
     configureGitHubConnect(app)
     // GitHub App for pull requests (ADR 0042, environment or Docker secret only). A wrong configuration switches the write path
     // off and is named here without values; the server starts anyway.

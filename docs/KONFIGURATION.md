@@ -128,3 +128,22 @@ Je Admin höchstens 6 Tests je Art in 10 Minuten.
 - Die PWA sagt „per Umgebungsvariable festgelegt“, obwohl du nichts gesetzt hast: Ein Stack-Overlay oder eine Env-Datei setzt die Variable (auch mit Standardwert). `docker service inspect <stack>_backend --format '{{json .Spec.TaskTemplate.ContainerSpec.Env}}'` zeigt es.
 - Änderung kommt auf einem Replikat nicht an: `docker service logs <stack>_backend | grep "server settings"`. Meldung „not applied“ heißt, die neue Gesamtkonfiguration war dort ungültig (z. B. fehlt der Schlüssel); `lastError` steht in `GET /v1/admin/settings`.
 - „nicht lesbar“ bei einem Geheimnis: falscher oder fehlender `SETTINGS_ENCRYPTION_KEY` auf diesem Replikat (alle Replikate brauchen dasselbe Secret).
+
+## OpenAI-Stimme des Servers (nur Umgebung)
+
+Der Server spricht die Antworten der Sprachaufträge über OpenAI-TTS (`contracts/voice.yaml` 1.5.0), wenn er einen Schlüssel hat. Ohne Schlüssel sprechen die Runner lokal. Nicht über die PWA einstellbar.
+
+| Variable | Standard | Bedeutung |
+|---|---|---|
+| `OPENAI_API_KEY` / `OPENAI_API_KEY_FILE` | leer | API-Schlüssel; Swarm: Secret `todo_openai_key` |
+| `TODO_TTS_MONTHLY_LIMIT_CENTS` | 500 | Grenze je Person und Monat; 0 sperrt jeden Aufruf |
+| `TODO_TTS_USD_PER_MILLION_CHARS` | 15 | Preisschätzung zum Zählen |
+| `TODO_TTS_EUR_PER_USD` | 0.92 | fester Kurs |
+| `TODO_TTS_MODEL`, `TODO_TTS_VOICE` | gpt-4o-mini-tts, alloy | Modell und Stimme |
+| `TODO_OPENAI_BASE_URL` | https://api.openai.com | nur HTTPS oder Loopback (Tests) |
+
+Ein ungültiger Wert schaltet die OpenAI-Stimme ab (Fehler im Log). Swarm: `OPENAI_TTS_ENABLED=true` in `stack.env` bindet `stack.openai.yaml` ein (die drei Zusatzwerte außer der Grenze dort bei Bedarf ergänzen). Secret anlegen:
+```sh
+read -rs KEY && printf '%s' "$KEY" | docker secret create todo_openai_key - && unset KEY
+```
+

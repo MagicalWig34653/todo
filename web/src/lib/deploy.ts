@@ -137,6 +137,8 @@ export interface CompareFile {
 	serverModified?: string;
 	/** Never uploaded, fetched or deleted (looks like a secret, or a blocked path). */
 	held?: string;
+	/** This server state already lies in this open pull request (card D784060E): no second fetch. */
+	pullRequest?: { number: number; url: string };
 }
 
 export interface DeployCompareResult {

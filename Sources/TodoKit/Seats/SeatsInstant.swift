@@ -70,7 +70,11 @@ extension SeatsService {
         let uid = try user.requireID()
         let task = try await ProjectAccess(user: user, db: db).task(taskID, role: .edit)
         guard task.status != "done" else { throw Abort(.conflict, reason: "task_done") }
-        guard try await SeatSnapshot.query(on: db).filter(\.$userID == uid).first() != nil else { throw Abort(.conflict, reason: "no_seats") }
+        guard let snapshot = try await SeatSnapshot.query(on: db).filter(\.$userID == uid).first() else { throw Abort(.conflict, reason: "no_seats") }
+        // One thing at a time: not while the seat works or is blocked, nor while a queued job is wished onto it.
+        let seat = try JSONDecoder().decode(SeatsPayload.self, from: Data(snapshot.payload.utf8)).seats.first { $0.kind == "instant" }
+        let wished = try await SeatWish.query(on: db).filter(\.$userID == uid).filter(\.$action == "startNow").first() != nil
+        if wished || (seat != nil && seat?.state != "free") { throw Abort(.conflict, reason: "instant_busy") }
         let row = try await assignment() ?? SeatAssignment(userID: uid, taskID: taskID, assignedAt: ChannelService.now())
         row.taskID = taskID; row.assignedAt = ChannelService.now()
         try await row.save(on: db)

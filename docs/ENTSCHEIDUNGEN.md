@@ -19,6 +19,8 @@
 15. S3 darf nicht verpflichtend sein: Anhänge liegen standardmäßig in der Datenbank, S3 ist optional (ADR 0013). Entscheidung vom 30.10.2026.
 16. Produktname **Todolino** (30.10.2026, ADR 0017): nur sichtbarer Anzeigename; technische Namen (Repository, Module, Bundle-IDs, Image, Stack/Env/Secrets, `todo.*`-Schlüssel, Domain, API-Pfade, `todo://manual`) bleiben „todo“. Grund: Anlehnung an Todoist, aber eigene Version.
 
+17. **OpenAI-Stimme nur vom Server** (04.12.2026, Frage 7C8589C6, ADR 0030 Nachtrag T1-5): Der Server ruft OpenAI mit seinem einen Schlüssel auf und zählt die Kosten pro Nutzer gegen eine Monatsgrenze (S1: 5 EUR); der Mac ruft OpenAI nicht auf und zählt nichts. Grund: ein Schlüssel, eine Grenze je Person, unabhängig von der Zahl der Macs.
+
 ## Arbeitsannahmen, noch keine endgültigen Nutzerentscheidungen
 
 - Swift/Vapor statt des ursprünglich gewünschten Go, wegen nutzbarer Timetrack-Grundlagen. Der Nutzer erlaubt Swift; die konkrete Empfehlung stammt aus dem Brainstorming.
@@ -52,3 +54,12 @@ Erkenntnisse: Swift/Vapor/Fluent, MariaDB-Anbindung, Passkeys, Recovery, OAuth/M
 ## Konfiguration über die PWA (31.10.2026, ADR 0025)
 
 Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihenfolge: **Umgebungsvariable vor Einstellung der PWA vor Standard**; eine gesetzte Variable sperrt die Einstellung in der PWA. Geheimnisse werden AES-GCM-verschlüsselt in der Datenbank gehalten, Schlüssel nur als Docker-Secret/Env, nie ausgeliefert. DB-Verbindung, RP_ID/RP_ORIGIN, OAUTH_ISSUER, Bootstrap-Token und der Konfigurationsschlüssel bleiben nur per Umgebung. Details und Alternativen: docs/adr/0025-konfiguration-ueber-die-pwa.md.
+
+## Deploy-Sperre mit Angaben und geführter Freigabe (04.12.2026, Karte 2A623F30)
+
+- Entscheidung:
+  - Die Swarm-Config `<stack>_deployment-lock` bleibt die einzige Deploy-Sperre; es gibt keine zweite.
+  - Sie trägt Labels (Werkzeug, Rechner, Benutzer, PID, Tag, Token). `update.sh` nimmt sie vor dem Schreiben des Tags und übergibt sie per Token an `swarm-deploy.sh`.
+  - Verwaiste Sperren werden nur nach Eintippen von „freigeben“ und per ID gelöscht, nie mit `--yes`.
+  - Die Schwelle für fremde oder unbekannte Halter liegt bei 15 min.
+- Grund: Lino bekam nach der Bestätigung „already exists“, und der Tag stand schon in `stack.env`. Die Sperre muss sagen, wer sie hält; sonst ist Freigeben Raten. 15 min liegen weit über Migration (240 s) und Rollout-Wartezeit (600 s).

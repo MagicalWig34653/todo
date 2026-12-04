@@ -119,7 +119,7 @@ enum VoiceService {
 
     /// Ends a job without an answer: state, recording deleted, one status message. Caller holds the job row lock.
     static func end(_ job: VoiceJob, state: String, errorCode: String?, statusText: String, db: any Database) async throws {
-        job.state = state; job.errorCode = errorCode; job.leaseUntil = nil; job.endedAt = Date()
+        job.state = state; job.errorCode = errorCode; job.leaseUntil = nil; job.endedAt = Date(); job.speechText = nil
         try await job.save(on: db)
         try await deleteAttachment(job.attachmentID, db: db)
         if let reply = job.replyAttachmentID { try await deleteAttachment(reply, db: db) }
@@ -366,7 +366,7 @@ enum VoiceService {
             let hasAudio = job.replyAttachmentID != nil
             try await channel.appendBrainMessage(kind: hasAudio ? "voice_out" : "text", text: answer, attachmentID: job.replyAttachmentID,
                                                  notBefore: original?.createdAt)
-            job.state = "done"; job.leaseUntil = nil; job.endedAt = Date(); job.resultHash = hash
+            job.state = "done"; job.leaseUntil = nil; job.endedAt = Date(); job.resultHash = hash; job.speechText = nil
             try await job.save(on: tx)
             // Retention (ADR 0030 step 7): the recording goes as soon as it is processed; transcript and reply stay.
             // With "keep audio" it stays for up to 30 days instead (the sweep removes it then).
@@ -398,7 +398,15 @@ enum VoiceService {
             }
             return user
         }
-        return try await BrainResponder.reply(to: text, user: user, db: db)
+        let reply = try await BrainResponder.reply(to: text, user: user, db: db)
+        // What `/speech` may hand to OpenAI later: exactly this answer, and only this one.
+        try await db.transaction { tx in
+            try await lockRow(table: VoiceJob.schema, id: id, on: tx)
+            let job = try await holderJob(id: id, device: device, generation: generation, db: tx)
+            job.speechText = SpeechService.storedText(reply)
+            try await job.save(on: tx)
+        }
+        return reply
     }
 
     static func queued(device: RunnerDevice, db: any Database) async throws -> [VoiceJobDTO] {

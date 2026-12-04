@@ -3,6 +3,9 @@
 	import { groupSeats, isStale, lastReportText, ownerOnlyText, seatCounts, sharedIntroText, sharedNoSeatsText, sharedStaleText, sharedTitle, summaryText } from '#lib/seats.js';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import SeatGroups from './SeatGroups.svelte';
+	import QueueTile from './QueueTile.svelte';
+	import { queueCountText, sharedQueueView } from '#lib/seatsQueue.js';
+	import { t } from '#lib/i18n/index.js';
 
 	/**
 	 * Seats a team member shares (ADR 0049): count line instead of the quota header, the seat tiles, the stale note.
@@ -14,6 +17,12 @@
 	const summary = $derived(summaryText(seatCounts(block.seats)));
 	const stale = $derived(isStale(block, ref));
 	const headingID = $derived(`seats-shared-${block.ownerID}`);
+	/** The owner's queue as the server filtered it (C10D41E1, chapter seats): numbers, type, priority, deadline; no buttons. */
+	const queue = $derived(sharedQueueView(block.queue));
+	const checking = $derived(block.checking ?? 0);
+	const hasQueue = $derived(queue.ranked.length + queue.stuck.length + checking > 0);
+	const hasOther = $derived([...queue.ranked.map((r) => r.entry), ...queue.stuck].some((e) => e.otherProject));
+	const queueID = $derived(`seats-shared-queue-${block.ownerID}`);
 </script>
 
 <section
@@ -42,9 +51,39 @@
 		<span class="text-sm font-medium" data-testid="seats-summary">{summary}</span>
 		<span class="text-muted-foreground text-xs" data-testid="seats-owner-only">{ownerOnlyText(block.ownerName)}</span>
 	</p>
-	{#if groups.length === 0}
-		<p class="text-muted-foreground text-sm" data-testid="seats-none">{sharedNoSeatsText(block.ownerName)}</p>
-	{:else}
-		<SeatGroups {groups} {ref} level={primary ? 3 : 4} idPrefix="seats-shared-{block.ownerID}" owner={block.ownerName} />
-	{/if}
+	<div class={['grid grid-cols-1 gap-8', hasQueue && '@4xl:grid-cols-[minmax(0,1fr)_minmax(18rem,20rem)] @4xl:gap-6']}>
+		<div class="@container min-w-0">
+			{#if groups.length === 0}
+				<p class="text-muted-foreground text-sm" data-testid="seats-none">{sharedNoSeatsText(block.ownerName)}</p>
+			{:else}
+				<SeatGroups {groups} {ref} level={primary ? 3 : 4} idPrefix="seats-shared-{block.ownerID}" owner={block.ownerName} />
+			{/if}
+		</div>
+		{#if hasQueue}
+			<section class="flex min-w-0 flex-col gap-3" aria-labelledby={queueID} data-testid="seats-queue">
+				<div class="flex flex-col gap-1">
+					<svelte:element this={primary ? 'h3' : 'h4'} id={queueID} class="text-lg font-semibold">
+						{t('seats.queue.title')} <span class="text-muted-foreground text-sm font-normal whitespace-nowrap">({queueCountText(queue)})</span>
+					</svelte:element>
+					<p class="text-muted-foreground text-sm" data-testid="queue-member-hint">{t('seats.queue.memberHint', { owner: block.ownerName })}</p>
+					{#if hasOther}<p class="text-muted-foreground text-sm" data-testid="queue-other-hint">{t('seats.queue.otherHint', { owner: block.ownerName })}</p>{/if}
+				</div>
+				{#if queue.ranked.length > 0}
+					<ol class="flex flex-col gap-2.5" data-testid="queue-order" aria-label={t('seats.queue.order')}>
+						{#each queue.ranked as r (r.number)}<QueueTile entry={r.entry} number={r.number} {ref} owner={block.ownerName} />{/each}
+					</ol>
+				{/if}
+				{#if queue.stuck.length > 0}
+					<ul class="flex flex-col gap-2.5" data-testid="queue-stuck" aria-label={t('seats.queue.stuck')}>
+						{#each queue.stuck as e (e.position)}<QueueTile entry={e} {ref} owner={block.ownerName} />{/each}
+					</ul>
+				{/if}
+				{#if checking > 0}
+					<p class="text-muted-foreground text-sm" data-testid="queue-checking-count">
+						{checking === 1 ? t('seats.queue.checkingCountOne') : t('seats.queue.checkingCount', { count: checking })}
+					</p>
+				{/if}
+			</section>
+		{/if}
+	</div>
 </section>

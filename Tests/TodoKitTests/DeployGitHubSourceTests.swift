@@ -253,6 +253,11 @@ extension DeployTargetTests {
             XCTAssertEqual(refused.body["code"] as? String, "deploy_github_base_unknown", refused.text)
 
             let token = try await f.o.tokens(scope: CommandCenterTests.scopes + " projects:write").access
+            // Card D784060E: this server state already lies in the open pull request #2; the agent is told so instead of a duplicate.
+            let duplicate = try await f.mcp(token, "open_server_changes_pr", ["targetID": id, "baseCommit": checked])
+            XCTAssertEqual(duplicate.json?["code"] as? String, "deploy_pull_already_open", duplicate.text)
+            XCTAssertEqual((duplicate.json?["pullRequest"] as? [String: Any])?["number"] as? Int, 2, duplicate.text)
+            github.close(1); github.close(2)
             let agent = try await f.mcp(token, "open_server_changes_pr", ["targetID": id, "baseCommit": checked])
             XCTAssertEqual(agent.json?["ok"] as? Bool, true, agent.text)
             XCTAssertEqual(agent.json?["baseCommit"] as? String, checked, agent.text)
