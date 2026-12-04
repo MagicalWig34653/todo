@@ -38,6 +38,7 @@
 - Konzept: Kapitel 8 „Verbindungen durch das Brain verwalten“ (`design/berechtigungskonzept/teile/80-verbindungen-brain.html`, PDF `kapitel-verbindungen.pdf`, 6 Seiten, Fragen V1–V4 an Lino).
 - Bilder: `docs/screenshots/verbindungsantrag/` 1-dubletten bis 10-protokoll, Desktop und 390 px, hell und dunkel (E2E `connection-requests.spec.ts`).
 - Prüfung R2: Swift `ConnectionProjectsByMandateTests`/`ConnectionRequestTests`/`BrainMandate*` 70 Tests grün (alte Erwartungen „unsichtbar“/„Entfernen verweigert“ an S1/S3 angepasst, Migrationstest führt `AddBrainConnectionAuditUndo` mit), vitest 1049 grün, svelte-check 0 Fehler, E2E `connection-requests` Chromium 10/10 (neu: Bild 4b-abholfrist-abgelaufen; Name bricht bei 390 px nicht mehr mitten im Wort).
+- CI: erster Push 2290c77f auf Linux rot (Rückgängig fand die Zeilen einer Änderung per exaktem Datumsvergleich nicht), Fix 116b2801 (Zeitfenster, angeklickte Zeile immer dabei; Bildtest Abholfrist nur Chromium). Auf main bdae8bdc: CI 47233035847 grün, E2E 47236425312 grün (Chromium/Firefox/WebKit), Pages grün. Kein Deploy.
 - Offen (Fragen an Lino im Kapitel): Web-Push in der PWA (V1), Vorbelegung nach Portfolio/Sperrliste (V2), Einrichtungs-/Anmeldeskripte auf `request_connection` umstellen (V3), Frist Wiederherstellen (V4). Review an Lino und Anhänge an der Karte: Session ohne Todolino-Anmeldung, das Brain hängt an.
 
 ## Nachtrag 03.12.2026 (13): Telefon T1-4 Nachforderung R1, Kubus-Sperre strukturell (Karte `044F3620`, Abnahme f-034eb903 Runde 1)
