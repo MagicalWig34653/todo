@@ -1,0 +1,635 @@
+import Fluent
+import NIOCore
+import NIOPosix
+import Vapor
+
+// Realtime proxy of the OpenAI route (card 47829A7A, concept T2 4.4: "OpenAI nur vom Server"), first stage "Fragen klären per
+// Gespräch". The phone talks to this server over a WebSocket; the server opens the connection to OpenAI Realtime with its one
+// key (environment only, never sent to the phone) and steers it:
+//   - The assistant walks the agenda with tools the server executes (`AgendaService`, same functions as REST): next_item,
+//     explain_item, propose_answer, confirm_answer, later_item, end_conversation. Saving needs a remembered proposal, so the
+//     assistant repeats and waits for the "Ja". The buttons "Weiter", "Später", "Erklär genauer" do the same on the server.
+//   - Barge-in: speech of the person while the brain speaks cancels the response and tells the phone to drop its playback
+//     (Z3/Z5 -> Z6 -> Z2). A stop word cancels the running answer.
+//   - Class C is refused by speech (BrainResponder classification, sentence of the concept). Kubus entries never reach this
+//     route (agenda filter); persons with Kubus projects get the fixed notice of scene 02 in the start answer (`kubusNotice`).
+//   - Cost per person with the T1-5 counter (`SpeechService.book`), one monthly limit for all OpenAI use; warning from 80 %,
+//     at the limit the running answer ends, the limit sentence is spoken and the conversation goes on as text (Z8).
+//   - Times: end of speech (server VAD) to the first audio sent to the phone is stored per exchange (`server_first_audio_ms`).
+// Nothing here logs audio, transcripts or answers.
+
+struct RealtimeConfig: Sendable, Equatable {
+    var model = "gpt-realtime-mini"
+    var voice = "marin"
+    var transcriptionModel = "gpt-4o-mini-transcribe"
+    /// USD per million tokens (gpt-realtime-mini list prices, research, unchecked: A14).
+    var usdAudioIn = 10.0
+    var usdAudioOut = 20.0
+    var usdTextIn = 0.6
+    var usdCachedIn = 0.3
+    var usdTextOut = 2.4
+    var eurPerUSD = 0.92
+
+    static func fromEnvironment(get: (String) -> String?, eurPerUSD: Double) throws -> RealtimeConfig {
+        var c = RealtimeConfig()
+        c.eurPerUSD = eurPerUSD
+        func value(_ name: String) -> String? {
+            let v = get(name)?.trimmingCharacters(in: .whitespacesAndNewlines)
+            return v?.isEmpty == false ? v : nil
+        }
+        func price(_ name: String, _ fallback: Double) throws -> Double {
+            guard let raw = value(name) else { return fallback }
+            guard let n = Double(raw), n >= 0, n <= 10_000 else { throw SpeechConfig.Invalid(name: name) }
+            return n
+        }
+        func identifier(_ name: String, _ fallback: String) throws -> String {
+            guard let raw = value(name) else { return fallback }
+            guard raw.count <= 64, raw.unicodeScalars.allSatisfy({ CharacterSet.alphanumerics.contains($0) || "-_.".unicodeScalars.contains($0) })
+            else { throw SpeechConfig.Invalid(name: name) }
+            return raw
+        }
+        c.model = try identifier("TODO_REALTIME_MODEL", c.model)
+        c.voice = try identifier("TODO_REALTIME_VOICE", c.voice)
+        c.transcriptionModel = try identifier("TODO_REALTIME_TRANSCRIPTION_MODEL", c.transcriptionModel)
+        c.usdAudioIn = try price("TODO_REALTIME_USD_PER_M_AUDIO_IN", c.usdAudioIn)
+        c.usdAudioOut = try price("TODO_REALTIME_USD_PER_M_AUDIO_OUT", c.usdAudioOut)
+        c.usdTextIn = try price("TODO_REALTIME_USD_PER_M_TEXT_IN", c.usdTextIn)
+        c.usdCachedIn = try price("TODO_REALTIME_USD_PER_M_CACHED_IN", c.usdCachedIn)
+        c.usdTextOut = try price("TODO_REALTIME_USD_PER_M_TEXT_OUT", c.usdTextOut)
+        return c
+    }
+
+    /// USD per million tokens is micro USD per token; rounded up.
+    func costMicroEUR(audioIn: Int, textIn: Int, cachedIn: Int, audioOut: Int, textOut: Int) -> Int {
+        let usd = Double(audioIn) * usdAudioIn + Double(max(0, textIn - cachedIn)) * usdTextIn + Double(cachedIn) * usdCachedIn
+            + Double(audioOut) * usdAudioOut + Double(textOut) * usdTextOut
+        return Int((usd * eurPerUSD).rounded(.up))
+    }
+
+    /// `wss://api.openai.com/v1/realtime?model=…` from the speech base URL (`TODO_OPENAI_BASE_URL`, http only on loopback).
+    func url(base: String) -> String {
+        let ws = base.hasPrefix("https://") ? "wss://" + base.dropFirst(8) : "ws://" + base.dropFirst(7)
+        return "\(ws)/v1/realtime?model=\(model)"
+    }
+}
+
+extension Application {
+    private struct RealtimeConfigKey: StorageKey { typealias Value = RealtimeConfig }
+    var realtimeConfig: RealtimeConfig {
+        get { storage[RealtimeConfigKey.self] ?? RealtimeConfig(eurPerUSD: speechConfig.eurPerUSD) }
+        set { storage[RealtimeConfigKey.self] = newValue }
+    }
+}
+
+actor RealtimeConversation {
+    /// Class C in a conversation: the sentence of the concept (Vorgaben, 6.3), no confirmation, nothing saved.
+    static let refusedText = "Das mache ich nicht per Sprache. Du findest es in der Karte."
+    static let interruptedNote = "Du hast hier unterbrochen."
+    static let warningText = "Kurzer Hinweis: Deine Monatsgrenze für OpenAI ist fast erreicht."
+    static let silenceText = "Bist du noch da?"
+    static let hangUpText = "Ich lege auf. Bis später."
+    static let longText = "Wir sprechen schon lange. In fünf Minuten lege ich auf."
+    static let instructions = """
+        Du bist die Stimme des Brains von Todolino und klärst mit der Person offene Fragen und Reviews. Du sprichst Deutsch, kurz \
+        und freundlich. Hole mit next_item den nächsten Eintrag und lies Projekt, Karte, Frage und die Optionen mit Buchstaben vor; \
+        nenne die Empfehlung. Ordne die Antwort der Person einer Option oder einem Freitext zu und rufe propose_answer auf. Sprich \
+        danach genau den Satz aus dem Feld confirm und warte auf die Bestätigung. Erst nach einem klaren Ja rufst du confirm_answer \
+        auf; sonst fragst du nach oder schlägst neu vor. Bei „später“ rufst du later_item auf, bei „erklär genauer“ explain_item, bei \
+        „weiter“ next_item. Ist nichts mehr offen oder will die Person aufhören, fasse kurz zusammen und rufe end_conversation auf. \
+        Lösche, übertrage, deploye und entziehe nichts. Erfinde keine Einträge.
+        """
+    static var tools: [[String: Any]] { [
+        tool("next_item", "Nächsten offenen Eintrag der Tagesordnung holen (Frage oder Review mit Optionen und Empfehlung)."),
+        tool("explain_item", "Einzelheiten zum aktuellen Eintrag: Beschreibung der Karte und letzte Kommentare."),
+        tool("propose_answer", "Antwort der Person zum aktuellen Eintrag vormerken. Speichert nichts. Liefert den Satz zum Wiederholen.",
+             ["option": ["type": "string", "description": "Buchstabe der Option, z. B. A"],
+              "text": ["type": "string", "description": "Freitext oder Notiz der Person"]]),
+        tool("confirm_answer", "Vorgemerkte Antwort speichern. Nur nach einem klaren Ja der Person."),
+        tool("later_item", "Aktuellen Eintrag auf später legen; er bleibt offen."),
+        tool("end_conversation", "Gespräch beenden; die Zusammenfassung geht in den Kanal #brain."),
+    ] }
+    static let silenceAfter: TimeInterval = 20
+    static let warnAfter: TimeInterval = 25 * 60
+    static let maxDuration: TimeInterval = 30 * 60
+
+    private static func tool(_ name: String, _ description: String, _ properties: [String: Any] = [:]) -> [String: Any] {
+        ["type": "function", "name": name, "description": description,
+         "parameters": ["type": "object", "properties": properties, "additionalProperties": false]]
+    }
+
+    enum Purpose { case assistant, notice, limit, hangUp }
+
+    let conversationID: UUID
+    private let owner: User
+    private let db: any Database
+    private let speech: SpeechConfig
+    private let realtime: RealtimeConfig
+    private let sendClient: @Sendable (String) async -> Void
+    private var sendUpstream: (@Sendable (String) async -> Void)?
+    /// Messages for OpenAI before the connection is set up; sent after `session.update`.
+    private var pending: [String] = []
+    private var opened = false
+    private let now: @Sendable () -> Date
+
+    private(set) var state: ConversationState = .z2
+    private var conversation: VoiceConversation?
+    private var speaking: Purpose?
+    private var queue: [(String, Purpose)] = []
+    /// Tool results handed to OpenAI in the running response; the assistant continues after it.
+    private var continueAfterResponse = false
+    private var endAfterResponse = false
+    /// The agenda entry the assistant is on.
+    private(set) var current: (kind: String, id: UUID, position: Int)?
+    private var turnNr = 0
+    private var speechStoppedAt: Date?
+    private var firstAudioSent = true
+    private var warningSpoken = false
+    private var limitHandled = false
+    private var muted = false
+    private var lastActivity: Date
+    private var longWarned = false
+
+    init(conversationID: UUID, owner: User, db: any Database, speech: SpeechConfig, realtime: RealtimeConfig,
+         sendClient: @escaping @Sendable (String) async -> Void, sendUpstream: (@Sendable (String) async -> Void)?,
+         now: @escaping @Sendable () -> Date = { Date() }) {
+        self.conversationID = conversationID; self.owner = owner; self.db = db; self.speech = speech; self.realtime = realtime
+        self.sendClient = sendClient; self.sendUpstream = sendUpstream; self.now = now
+        lastActivity = now()
+    }
+
+    private func json(_ o: [String: Any]) -> String {
+        String(decoding: (try? JSONSerialization.data(withJSONObject: o)) ?? Data("{}".utf8), as: UTF8.self)
+    }
+    private func client(_ o: [String: Any]) async { await sendClient(json(o)) }
+    private func upstream(_ o: [String: Any]) async {
+        let text = json(o)
+        guard opened, let send = sendUpstream else { pending.append(text); return }
+        await send(text)
+    }
+
+    private func load() async -> VoiceConversation? {
+        if conversation == nil { conversation = try? await VoiceConversation.find(conversationID, on: db) }
+        return conversation
+    }
+
+    private func save() async {
+        guard let c = conversation else { return }
+        c.state = state.rawValue
+        try? await c.save(on: db)
+    }
+
+    var ended: Bool { state.isEnded }
+
+    /// The socket to OpenAI exists only after the phone's socket is open.
+    func setUpstream(_ send: @escaping @Sendable (String) async -> Void) { sendUpstream = send }
+
+    private func move(_ e: ConversationState.Event) async {
+        guard let next = state.next(e) else { return }
+        state = next
+        await client(["type": "state", "state": next.rawValue])
+        await save()
+    }
+
+    // MARK: Opening
+
+    func open() async {
+        guard let c = await load() else { return }
+        state = c.conversationState.isRunning ? c.conversationState : .z2
+        let detection: [String: Any] = ["type": "server_vad", "create_response": true, "interrupt_response": true,
+                                        "silence_duration_ms": 500, "prefix_padding_ms": 300]
+        let setup: [String: Any] = [
+            "modalities": ["audio", "text"], "instructions": Self.instructions, "voice": realtime.voice,
+            "input_audio_format": "pcm16", "output_audio_format": "pcm16",
+            "input_audio_transcription": ["model": realtime.transcriptionModel, "language": "de"],
+            "turn_detection": detection, "tools": Self.tools, "tool_choice": "auto",
+        ]
+        // session.update goes first, then what the phone sent meanwhile.
+        if let send = sendUpstream {
+            await send(json(["type": "session.update", "session": setup]))
+            opened = true
+            let waiting = pending; pending = []
+            for text in waiting { await send(text) }
+        }
+        await client(["type": "state", "state": state.rawValue])
+        await sendUsage()
+        if let u = try? await ConversationService.usage(owner, config: speech, db: db), u.warning, !u.reached {
+            await warn()
+        }
+        await respond("Begrüße die Person in einem Satz und hole mit next_item den ersten Eintrag.")
+    }
+
+    private func warn() async {
+        guard !warningSpoken else { return }
+        warningSpoken = true
+        if let c = conversation, !c.warningShown { c.warningShown = true; await save() }
+        await speak(Self.warningText, .notice)
+    }
+
+    @discardableResult
+    private func sendUsage() async -> ConversationUsage? {
+        guard let u = try? await ConversationService.usage(owner, config: speech, db: db) else { return nil }
+        let message: [String: Any] = ["type": "usage", "usedCents": u.usedCents, "limitCents": u.limitCents, "warning": u.warning,
+                                      "reached": u.reached, "label": u.label]
+        await client(message)
+        return u
+    }
+
+    // MARK: Speaking
+
+    /// A fixed sentence of the server, outside the conversation of the assistant.
+    private func speak(_ text: String, _ purpose: Purpose) async {
+        guard !ended else { return }
+        if speaking != nil { queue.append((text, purpose)); return }
+        speaking = purpose
+        firstAudioSent = speechStoppedAt == nil
+        let response: [String: Any] = [
+            "modalities": ["audio", "text"], "conversation": "none", "tool_choice": "none",
+            "instructions": "Sprich genau diesen Text, ohne etwas hinzuzufügen oder wegzulassen: \(text)",
+            "metadata": ["text": text],
+        ]
+        await upstream(["type": "response.create", "response": response])
+    }
+
+    /// A turn of the assistant (with tools), optionally with an extra instruction.
+    private func respond(_ instruction: String? = nil) async {
+        guard !ended else { return }
+        if speaking != nil { continueAfterResponse = true; return }
+        speaking = .assistant
+        var response: [String: Any] = ["modalities": ["audio", "text"]]
+        if let instruction { response["instructions"] = Self.instructions + "\n" + instruction }
+        await upstream(["type": "response.create", "response": response])
+    }
+
+    private func speakNext() async {
+        guard speaking == nil, !ended else { return }
+        if !queue.isEmpty {
+            let (text, purpose) = queue.removeFirst()
+            await speak(text, purpose)
+        } else if continueAfterResponse {
+            continueAfterResponse = false
+            await respond()
+        }
+    }
+
+    private func note(_ text: String, kind: String = "text") async {
+        _ = try? await ChannelService(user: owner, db: db).appendBrainMessage(kind: kind, text: text)
+    }
+
+    // MARK: Phone -> server
+
+    func fromClient(_ text: String) async {
+        guard let o = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any], let type = o["type"] as? String else { return }
+        switch type {
+        case "audio":
+            guard !muted, !ended, let audio = o["audio"] as? String, audio.count <= 1_000_000 else { return }
+            await upstream(["type": "input_audio_buffer.append", "audio": audio])
+        case "control":
+            guard !ended, let action = o["action"] as? String else { return }
+            lastActivity = now()
+            await control(action)
+        case "mute":
+            muted = o["on"] as? Bool ?? false
+            lastActivity = now()
+        case "end":
+            await finish(.z11, reason: "person")
+        default: break
+        }
+    }
+
+    /// Buttons "Weiter", "Später", "Erklär genauer": the server acts, then tells the assistant what happened.
+    private func control(_ action: String) async {
+        let result: [String: Any]
+        switch action {
+        case "next": result = await nextItem()
+        case "later":
+            let done = await laterItem()
+            if done["error"] == nil {
+                let next = await nextItem()
+                result = ["later": done, "next": next]
+            } else { result = done }
+        case "explain": result = await explainItem()
+        default: return
+        }
+        if speaking != nil { await upstream(["type": "response.cancel"]); await client(["type": "stop"]); speaking = nil; queue.removeAll() }
+        let label = ["next": "Weiter", "later": "Später", "explain": "Erklär genauer"][action] ?? action
+        await upstream(["type": "conversation.item.create", "item": ["type": "message", "role": "user", "content": [
+            ["type": "input_text", "text": "Die Person hat „\(label)“ gedrückt. Ergebnis: \(json(result))"]]]])
+        await respond()
+    }
+
+    // MARK: Tools (executed on the server)
+
+    private func agendaItem(_ item: AgendaItemDTO) -> [String: Any] {
+        var o: [String: Any] = ["kind": item.kind, "id": item.id.uuidString, "position": item.position, "total": item.total,
+                                "project": item.project, "task": item.task, "text": item.text, "blocking": item.blocking,
+                                "options": item.options.map { ["key": $0.key, "label": $0.label] }]
+        if let r = item.recommended { o["recommended"] = r }
+        return o
+    }
+
+    private func failure(_ error: any Error) -> [String: Any] {
+        ["error": (error as? any AbortError)?.reason ?? "failed"]
+    }
+
+    private func nextItem() async -> [String: Any] {
+        guard let c = await load() else { return ["error": "failed"] }
+        do {
+            guard let item = try await AgendaService.next(c, after: current?.position, user: owner, db: db) else {
+                current = nil
+                return ["done": true, "agenda": ["open": 0]]
+            }
+            current = (item.kind, item.id, item.position)
+            var event = agendaItem(item); event["type"] = "item"
+            await client(event)
+            return agendaItem(item)
+        } catch { return failure(error) }
+    }
+
+    private func explainItem() async -> [String: Any] {
+        guard let c = await load(), let cur = current else { return ["error": "no_item"] }
+        do {
+            let d = try await AgendaService.details(c, kind: cur.kind, id: cur.id, user: owner, db: db)
+            return ["task": d.task, "project": d.project, "text": d.text, "details": d.details, "comments": d.comments]
+        } catch { return failure(error) }
+    }
+
+    private func proposeAnswer(_ args: [String: Any]) async -> [String: Any] {
+        guard let c = await load(), let cur = current else { return ["error": "no_item"] }
+        do {
+            let p = try await AgendaService.propose(c, kind: cur.kind, id: cur.id,
+                body: ProposeRequest(option: args["option"] as? String, text: args["text"] as? String), user: owner, db: db)
+            await client(["type": "proposed", "kind": p.kind, "id": p.id.uuidString, "confirm": p.confirm])
+            return ["confirm": p.confirm]
+        } catch { return failure(error) }
+    }
+
+    private func confirmAnswer() async -> [String: Any] {
+        guard let c = await load(), let cur = current else { return ["error": "no_item"] }
+        do {
+            let saved = try await AgendaService.confirm(c, kind: cur.kind, id: cur.id, user: owner, db: db)
+            await client(["type": "saved", "kind": saved.kind, "id": saved.id.uuidString, "answer": saved.answer])
+            return ["saved": true, "answer": saved.answer]
+        } catch { return failure(error) }
+    }
+
+    private func laterItem() async -> [String: Any] {
+        guard let c = await load(), let cur = current else { return ["error": "no_item"] }
+        do {
+            let saved = try await AgendaService.later(c, kind: cur.kind, id: cur.id, db: db)
+            await client(["type": "later", "kind": saved.kind, "id": saved.id.uuidString])
+            return ["later": true]
+        } catch { return failure(error) }
+    }
+
+    private func call(_ o: [String: Any]) async {
+        guard let callID = o["call_id"] as? String, let name = o["name"] as? String else { return }
+        let args = (o["arguments"] as? String).flatMap { (try? JSONSerialization.jsonObject(with: Data($0.utf8))) as? [String: Any] } ?? [:]
+        let result: [String: Any]
+        switch name {
+        case "next_item": result = await nextItem()
+        case "explain_item": result = await explainItem()
+        case "propose_answer": result = await proposeAnswer(args)
+        case "confirm_answer": result = await confirmAnswer()
+        case "later_item": result = await laterItem()
+        case "end_conversation": endAfterResponse = true; result = ["ending": true]
+        default: result = ["error": "unknown_tool"]
+        }
+        await upstream(["type": "conversation.item.create",
+                        "item": ["type": "function_call_output", "call_id": callID, "output": json(result)]])
+        if name != "end_conversation" { continueAfterResponse = true }
+    }
+
+    // MARK: OpenAI -> server
+
+    func fromUpstream(_ text: String) async {
+        guard let o = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any], let type = o["type"] as? String else { return }
+        switch type {
+        case "input_audio_buffer.speech_started":
+            guard !ended else { return }
+            lastActivity = now()
+            await personSpeaks()
+        case "input_audio_buffer.speech_stopped":
+            guard !ended else { return }
+            speechStoppedAt = now(); lastActivity = now()
+            turnNr += 1
+            await newTurn(kind: "antwort")
+            if state == .z2 { await move(.speechPause) }
+        case "conversation.item.input_audio_transcription.completed":
+            guard !ended, let t = (o["transcript"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty else { return }
+            await transcript(String(t.prefix(ChannelService.maxText)))
+        case "response.created":
+            guard !ended else { return }
+            if speaking == nil { speaking = .assistant }
+            if speechStoppedAt != nil { firstAudioSent = false }
+        case "response.audio.delta", "response.output_audio.delta":
+            guard let delta = o["delta"] as? String, !ended else { return }
+            if state == .z2 || state == .z3 || state == .z4 { await move(.answerReady) }
+            if !firstAudioSent, let stopped = speechStoppedAt {
+                firstAudioSent = true
+                speechStoppedAt = nil
+                await recordFirstAudio(Int(now().timeIntervalSince(stopped) * 1000))
+            }
+            await client(["type": "audio", "audio": delta])
+        case "response.function_call_arguments.done":
+            guard !ended else { return }
+            await call(o)
+        case "response.done":
+            await responseDone(o["response"] as? [String: Any] ?? [:])
+        case "error":
+            // Codes only: the provider's message may quote the request.
+            let code = (o["error"] as? [String: Any])?["code"] as? String ?? "unknown"
+            await client(["type": "error", "code": String(code.prefix(60))])
+        default: break
+        }
+    }
+
+    private func personSpeaks() async {
+        switch state {
+        case .z3, .z5:
+            guard speaking != nil else { return }
+            let where_ = state == .z3 ? "sofort" : "antwort"
+            await upstream(["type": "response.cancel"])
+            await client(["type": "stop"])
+            let wasAnswer = state == .z5
+            await move(.bargeIn)
+            if let c = conversation { c.interruptions += 1 }
+            await updateTurn { $0.interrupted = true; $0.interruptedIn = where_ }
+            if wasAnswer { await note(Self.interruptedNote, kind: "status") }
+            queue.removeAll { $0.1 == .notice }
+            speaking = nil
+            await move(.voiceStopped)
+        case .z4, .z9:
+            await move(.personSpeaks)
+        default: break
+        }
+    }
+
+    private static let stopWords: [[String]] = [["stopp"], ["stop"], ["vergiss", "das"], ["abbrechen"]]
+
+    private func transcript(_ text: String) async {
+        let words = BrainResponder.words(text)
+        if Self.stopWords.contains(words) {
+            if speaking != nil { await upstream(["type": "response.cancel"]); await client(["type": "stop"]) }
+            speaking = nil; queue.removeAll(); continueAfterResponse = false
+            if state != .z2, state.isRunning { state = .z2; await client(["type": "state", "state": "Z2"]); await save() }
+            await updateTurn { $0.kind = "abgebrochen" }
+            return
+        }
+        if case .refused = BrainResponder.classify(text) {
+            // The assistant's own answer to it is cancelled; the server says the sentence of the concept.
+            if speaking != nil { await upstream(["type": "response.cancel"]); await client(["type": "stop"]) }
+            speaking = nil; continueAfterResponse = false
+            await updateTurn { $0.kind = "abgelehnt" }
+            if state == .z2 { await move(.speechPause) }
+            await note(Self.refusedText)
+            await speak(Self.refusedText, .notice)
+        }
+    }
+
+    private func newTurn(kind: String) async {
+        guard let c = conversation else { return }
+        let t = VoiceTurn()
+        t.conversationID = conversationID; t.nr = turnNr; t.route = "openai"; t.kind = kind
+        t.interrupted = false; t.queued = false; t.gaps = 0; t.createdAt = now()
+        try? await t.save(on: db)
+        c.turns = max(c.turns, turnNr)
+        await save()
+    }
+
+    private func updateTurn(_ change: (VoiceTurn) -> Void) async {
+        guard turnNr > 0, let t = try? await VoiceTurn.query(on: db).filter(\.$conversationID == conversationID)
+            .filter(\.$nr == turnNr).first() else { return }
+        change(t)
+        try? await t.save(on: db)
+    }
+
+    private func recordFirstAudio(_ ms: Int) async {
+        await updateTurn { if $0.serverFirstAudioMs == nil { $0.serverFirstAudioMs = max(0, ms) } }
+    }
+
+    private func responseDone(_ r: [String: Any]) async {
+        let purpose = speaking
+        speaking = nil
+        lastActivity = now()
+        if let usage = r["usage"] as? [String: Any] {
+            let input = usage["input_token_details"] as? [String: Any] ?? [:]
+            let output = usage["output_token_details"] as? [String: Any] ?? [:]
+            func n(_ d: [String: Any], _ k: String) -> Int { max(0, (d[k] as? Int) ?? 0) }
+            let cost = realtime.costMicroEUR(audioIn: n(input, "audio_tokens"), textIn: n(input, "text_tokens"), cachedIn: n(input, "cached_tokens"),
+                                             audioOut: n(output, "audio_tokens"), textOut: n(output, "text_tokens"))
+            if cost > 0 {
+                // Booked after the answer without a limit check: an answer is never cut because of the limit (concept 1.5).
+                try? await SpeechService.book(owner: owner.requireID(), month: SpeechService.month(now()), characters: 0, cost: cost, limit: nil, db: db)
+                if let c = conversation { c.costOpenAIMicroEUR += cost; await save() }
+            }
+        }
+        if ended { return }
+        if purpose == .limit || purpose == .hangUp {
+            await finish(purpose == .limit ? .z8 : .z11, reason: purpose == .limit ? "grenze" : (state == .z9 ? "stille" : "hoechstdauer"),
+                         status: purpose == .limit ? ConversationService.limitStatus : nil)
+            return
+        }
+        switch state {
+        case .z3: await move(.handledImmediately)
+        case .z5: await move(.answerDone)
+        default: break
+        }
+        let usage = await sendUsage()
+        if let usage, usage.reached, !limitHandled {
+            limitHandled = true
+            queue.removeAll(); continueAfterResponse = false
+            if let sentence = try? await ConversationService.limitReachedSentence(owner, db: db) { await speak(sentence, .limit) }
+            return
+        }
+        if endAfterResponse {
+            await finish(.z11, reason: "person")
+            return
+        }
+        if let usage, usage.warning { await warn() }
+        await speakNext()
+    }
+
+    // MARK: Time
+
+    /// Silence (Z9), length of the conversation; called about once a second by the socket.
+    func tick() async {
+        guard !ended, let c = conversation else { return }
+        let t = now()
+        if !longWarned, t.timeIntervalSince(c.startedAt) >= Self.warnAfter { longWarned = true; await speak(Self.longText, .notice) }
+        if t.timeIntervalSince(c.startedAt) >= Self.maxDuration, speaking == nil { await speak(Self.hangUpText, .hangUp); return }
+        guard speaking == nil, !muted, t.timeIntervalSince(lastActivity) >= Self.silenceAfter else { return }
+        if state == .z2 { lastActivity = t; await move(.silence); await speak(Self.silenceText, .notice) }
+        else if state == .z9 { lastActivity = t; await speak(Self.hangUpText, .hangUp) }
+    }
+
+    // MARK: End
+
+    func finish(_ end: ConversationState, reason: String, status: String? = nil) async {
+        guard !ended, let c = await load() else { return }
+        state = end
+        try? await ConversationService.finish(c, state: end, reason: reason, user: owner, db: db, now: now(), status: status)
+        if let summary = try? await AgendaService.summary(c, user: owner, db: db) { await client(["type": "summary", "text": summary]) }
+        await client(["type": "state", "state": end.rawValue])
+        await client(["type": "ended", "reason": reason])
+    }
+
+    /// The phone's socket closed without "end": Z10, the server waits 10 s for a new socket.
+    func connectionLost() async {
+        guard !ended, let c = await load() else { return }
+        if speaking != nil { await upstream(["type": "response.cancel"]) }
+        speaking = nil
+        c.stateBefore = state.rawValue
+        c.lostAt = now()
+        state = state.next(.networkLost) ?? state
+        await save()
+    }
+}
+
+// MARK: Upstream connection
+
+protocol RealtimeUpstream: Sendable {
+    /// Opens the connection; `onText` gets every event, `onClose` once. Returns a sender.
+    func connect(url: String, apiKey: String, onText: @escaping @Sendable (String) async -> Void,
+                 onClose: @escaping @Sendable () async -> Void) async throws -> RealtimeLink
+}
+
+struct RealtimeLink: Sendable {
+    let send: @Sendable (String) async -> Void
+    let close: @Sendable () async -> Void
+}
+
+/// WebSocket to OpenAI Realtime. The key goes only into the handshake header.
+struct WebSocketRealtimeUpstream: RealtimeUpstream {
+    static let maxFrame = 1 << 22
+
+    func connect(url: String, apiKey: String, onText: @escaping @Sendable (String) async -> Void,
+                 onClose: @escaping @Sendable () async -> Void) async throws -> RealtimeLink {
+        var headers = HTTPHeaders()
+        headers.add(name: .authorization, value: "Bearer \(apiKey)")
+        headers.add(name: "OpenAI-Beta", value: "realtime=v1")
+        let box = SocketBox()
+        try await WebSocket.connect(to: url, headers: headers, configuration: .init(maxFrameSize: Self.maxFrame),
+                                    on: MultiThreadedEventLoopGroup.singleton) { ws in
+            box.set(ws)
+            ws.onText { _, text in await onText(text) }
+            ws.onClose.whenComplete { _ in Task { await onClose() } }
+        }
+        return RealtimeLink(send: { text in try? await box.get()?.send(text) },
+                            close: { try? await box.get()?.close() })
+    }
+}
+
+final class SocketBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var ws: WebSocket?
+    func set(_ s: WebSocket) { lock.withLock { ws = s } }
+    func get() -> WebSocket? { lock.withLock { ws } }
+}
+
+extension Application {
+    private struct RealtimeUpstreamKey: StorageKey { typealias Value = any RealtimeUpstream }
+    var realtimeUpstream: any RealtimeUpstream {
+        get { storage[RealtimeUpstreamKey.self] ?? WebSocketRealtimeUpstream() }
+        set { storage[RealtimeUpstreamKey.self] = newValue }
+    }
+}
