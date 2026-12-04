@@ -658,4 +658,21 @@ test('evidence: the review card goes to the agent connection (card D784060E), ph
 			await page.keyboard.press('Escape');
 		}
 	}
+	// Without a connection that may work on cards the card stays open, and the result says so.
+	const removed = await page.request.delete(`/oauth/grants/${agent.grantID}`, { ...json, data: {} });
+	expect(removed.ok(), await removed.text()).toBe(true);
+	for (const [width, mode] of [[1280, 'light'], [390, 'dark']] as const) {
+		await page.setViewportSize({ width, height: width < 600 ? 1100 : 860 });
+		await page.goto(route);
+		await scheme(mode);
+		await mockServer([pullRequestRule(branchPr)]);
+		await page.goto(route);
+		await row('kontakt.php').getByRole('combobox').selectOption('skip');
+		await row('about.php').getByRole('combobox').selectOption('fetch');
+		await view().getByTestId('deploy-transfer').click();
+		await expect(view().getByTestId('deploy-branch-connection')).toHaveText(/keine Verbindung, die Karten bearbeiten darf/);
+		await mark('deploy-branch-result');
+		await view().getByTestId('deploy-branch-result').scrollIntoViewIfNeeded();
+		await page.screenshot({ path: join(directory!, `holen-pruefkarte-ohne-verbindung-${width}-${mode}.png`), animations: 'disabled' });
+	}
 });

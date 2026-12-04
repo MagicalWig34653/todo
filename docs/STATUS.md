@@ -7,7 +7,7 @@
 - Neu (PWA): Nach dem Holen übergibt die PWA die Prüfkarte der zuletzt genutzten Verbindung mit `tasks:write` und sagt es („Die Prüfkarte geht an die Verbindung „…“.“); ohne passende Verbindung bleibt die Karte offen (Text sagt es). Kartenfenster: „Agent: Verbindung „…““ unter „Zuständig“. Der Link „Prüfkarte ansehen“ öffnet jetzt das Kartenfenster (vorher änderte er nur die Adresse).
 - Entscheidung (record_decision, rückrollbar über 666fd3eb): eigenes Feld statt Zuständigkeit (die kennt nur Konten), Auswahl der Verbindung automatisch.
 - Tests zuerst rot: Swift `TaskConnectionAssigneeTests` (3 Tests, 16 Fehlschläge, e9aebb37), vitest `deploy-branch` (4 rot). Grün: Swift-Auswahl 17/17, vitest 1078/1078 (darunter „no credentials in card, branch or log“), svelte-check 0, E2E `deploy-tab` 16/16 in Chromium, Firefox, WebKit (echte OAuth-Verbindung, echtes `list_for_me`). Nachweise: `orchestrator/runtime/nachweise/todolino-d784060e/`.
-- Bilder: `docs/screenshots/deploy-reiter/holen-pruefkarte-verbindung-*` und `pruefkarte-verbindung-*` (390/1280, hell/dunkel), angesehen, vier an der Karte.
+- Bilder: `docs/screenshots/deploy-reiter/holen-pruefkarte-verbindung-*`, `pruefkarte-verbindung-*` (390/1280, hell/dunkel) und `holen-pruefkarte-ohne-verbindung-*` (ohne Verbindung), angesehen, fünf an der Karte. Voller `swift test`: 1396 Tests, 37 übersprungen, 1 Fehler (Vertragstest mit alter Versionsnummer, behoben in 7d3b339d, Nachlauf grün).
 - Offen: Verbindung im Kartenfenster nicht änderbar (nur über REST); TestFlight entfällt, die Apple-App hat keinen Deploy-Reiter.
 
 ## Nachtrag 04.12.2026 (16): Plätze für Team-Mitglieder, Nachforderung 3 nach Abnahme R3 (Karte `EF38C247`, Erwartung f-2cf9e148; nur PWA, kein Deploy)
