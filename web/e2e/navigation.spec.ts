@@ -17,6 +17,14 @@ test.beforeAll(async ({ browser }) => {
 	const p = await (await page.request.post('/v1/projects', { ...json, data: { name: 'Gartenhaus' } })).json();
 	projectID = p.id;
 	await page.request.post('/v1/projects', { ...json, data: { name: 'Steuer' } });
+	await page.request.post('/v1/teams', { ...json, data: { name: 'Familie' } });
+	// One task due today, one overdue since yesterday: "Heute" lists both, the overdue one first (UX concept §4, B1).
+	const due = async (title: string, at: number) => {
+		const id = (await (await page.request.post('/v1/tasks', { ...json, data: { projectID, title } })).json()).id;
+		await page.request.put(`/v1/planning/tasks/${id}`, { ...json, data: { priority: 0, reminders: [], plannedAt: null, dueAt: new Date(at).toISOString() } });
+	};
+	await due('Heute fällig', Date.now() + 3600_000);
+	await due('Seit gestern überfällig', Date.now() - 86400_000);
 });
 test.afterAll(async () => {
 	await page?.context().close();
@@ -61,6 +69,14 @@ test('tasks: segments switch the list, the calendar is a second display', async 
 	await expect(page.getByTestId('calendar-view')).toBeVisible();
 });
 
+test('tasks: "Heute" lists overdue tasks first and its count matches the list', async () => {
+	await page.goto('/tasks');
+	const items = page.getByTestId('planning-item');
+	await expect(items).toHaveCount(2);
+	await expect(items.first()).toContainText('Seit gestern überfällig');
+	await expect(page.getByRole('tab', { name: /^Heute/ })).toHaveText(/Heute\s*2/);
+});
+
 test('tasks: the list shows a placeholder while it loads and a retry when it fails', async () => {
 	// Late answer: placeholder instead of an empty page (and never "Heute ist nichts fällig" before the answer).
 	let release = () => {};
@@ -89,10 +105,16 @@ test('tasks: the list shows a placeholder while it loads and a retry when it fai
 
 test('"Für dich" reaches overview, now, activity, brain, seats and costs until step 4', async () => {
 	await page.goto('/for-you');
-	const more = page.getByRole('navigation', { name: 'Mehr in Für dich' });
-	await expect(more.getByRole('link')).toHaveText(['Überblick', 'Aktivität', 'Brain', 'Plätze', 'Kosteneffizienz']);
-	// "Jetzt" keeps its own entry with live numbers.
+	const more = page.getByRole('navigation', { name: 'Weitere Ansichten' });
+	// "Brain" only with a brain connection (UX concept §2); this person has none.
+	await expect(more.getByRole('link')).toHaveText(['Überblick', 'Aktivität', 'Plätze', 'Kosteneffizienz']);
+	// "Jetzt" keeps its own entry with live numbers; the list of further views sits below the content, not above "Braucht dich" (B5).
 	await expect(page.getByTestId('now-entry')).toBeVisible();
+	const below = await page.evaluate(() => {
+		const now = document.querySelector('[data-testid="now-entry"]')!, list = document.querySelector('[data-testid="for-you-more"]')!;
+		return !!(now.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING);
+	});
+	expect(below).toBe(true);
 	await more.getByRole('link', { name: 'Überblick' }).click();
 	await expect(page).toHaveURL(/\/overview$/);
 	await expect(sidebarAreas().filter({ hasText: 'Für dich' })).toHaveAttribute('aria-current', 'page');
@@ -118,13 +140,34 @@ test('old addresses redirect', async () => {
 	}
 });
 
+test('desktop: name at the bottom opens the settings, a team row opens that team, the projects page has no second tree', async () => {
+	await page.setViewportSize(DESKTOP);
+	await page.goto('/tasks');
+	await page.getByTestId('account-menu').click();
+	await expect(page).toHaveURL(/\/settings$/);
+	await expect(page.getByTestId('menu-settings')).toHaveCount(0);
+	// What the old account popover held is in the settings: appearance, permissions, help, sign out.
+	for (const e of ['darstellung', 'berechtigungen', 'erste-schritte']) await expect(page.getByTestId(`settings-link-${e}`), e).toBeVisible();
+	await expect(page.getByTestId('settings-logout')).toHaveText('Abmelden');
+	await page.getByTestId('sidebar-teams').getByRole('button', { name: 'Familie' }).click();
+	await expect(page).toHaveURL(/\/settings\/teams$/);
+	await expect(page.getByText('Mitglieder von Familie')).toBeVisible();
+	await page.goto('/projects');
+	await expect(page.getByTestId('projects-view').getByRole('region', { name: 'Meine Projekte' })).toHaveCount(0);
+	await expect(page.locator('#main-nav').getByRole('region', { name: 'Meine Projekte' })).toBeVisible();
+});
+
 test('settings hold teams, agents and help', async () => {
 	await page.goto('/settings/teams');
 	await expect(page.getByTestId('view-heading')).toHaveText('Teams');
 	await expect(page.getByRole('button', { name: 'Team anlegen' })).toBeVisible();
 	await page.goto('/settings/agents');
-	await expect(page.getByTestId('view-heading')).toHaveText('Agenten');
+	await expect(page.getByTestId('view-heading')).toHaveText('Agenten & Runner');
 	await expect(page.getByRole('heading', { name: 'Runner koppeln' })).toBeVisible();
+	// One entry for agents and runners (B3); the old page address leads there.
+	await expect(page.getByTestId('settings-link-runner')).toHaveCount(0);
+	await page.goto('/settings/runner');
+	await expect(page).toHaveURL(/\/settings\/agents$/);
 	await page.goto('/settings/shortcuts');
 	await expect(page.getByTestId('view-heading')).toHaveText('Tastaturkürzel');
 	await expect(page.getByTestId('settings-group-help')).toBeVisible();
@@ -151,9 +194,8 @@ test('phone: tab bar with the areas, no drawer, "Projekte" shows recent projects
 	await expect(tabbar().getByRole('button', { name: 'Projekte' })).toHaveAttribute('aria-current', 'page');
 	await tabbar().getByRole('button', { name: 'Aufgaben' }).click();
 	await expect(page).toHaveURL(/\/tasks$/);
-	// Settings through the avatar in the header.
+	// Settings through the avatar in the header: one tap, no menu in between (UX concept §3).
 	await page.getByTestId('account-menu').click();
-	await page.getByTestId('menu-settings').click();
 	await expect(page).toHaveURL(/\/settings$/);
 	await expect(page.getByTestId('settings-link-teams')).toBeVisible();
 	await expect(page.getByTestId('settings-link-erste-schritte')).toBeVisible();

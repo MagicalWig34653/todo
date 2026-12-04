@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildPath, parseRoute } from '../src/lib/routing';
 import { AREAS, FOR_YOU_MORE, TASK_SEGMENTS, areaOf } from '../src/lib/areas';
-import { findEntry, visibleGroups } from '../src/lib/settingsNav';
+import { findEntry, normalizeArea, visibleGroups } from '../src/lib/settingsNav';
 
 const id = '0DCBB03D-997B-4C08-80CB-9FBD69226644';
 const redirect = (p: string, q = '') => buildPath(parseRoute(p, q));
@@ -77,6 +77,11 @@ describe('settings gain teams, agents and help', () => {
 		for (const e of ['teams', 'agenten', 'erste-schritte', 'tastaturkuerzel', 'agentenhandbuch', 'ueber']) expect(ids, e).toContain(e);
 		expect(findEntry('teams')?.adminOnly).toBeFalsy();
 		expect(visibleGroups(false).at(-1)?.id).toBe('help');
+	});
+	it('agents and runners are one entry, the old runner page leads there', () => {
+		expect(findEntry('runner')).toBeUndefined();
+		expect(normalizeArea('runner')).toBe('agenten');
+		expect(redirect('/settings/runner')).toBe('/settings/agents');
 	});
 });
 
