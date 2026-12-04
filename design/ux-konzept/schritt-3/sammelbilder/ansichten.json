@@ -3,23 +3,28 @@
   "id": "vorher-nachher-navigation",
   "pair": "fuer-dich",
   "title": "Hauptnavigation am Handy: vorher und nachher",
-  "check": "Vorher fünf Reiter mit „Menü“ (Schublade mit allen übrigen Ansichten). Nachher unten vier Bereiche: Für dich · Aufgaben · Projekte · Suche, kein „Menü“; oben rechts der Avatar für Einstellungen."
+  "check": "Vorher fünf Reiter mit „Menü“ (Schublade mit allen übrigen Ansichten). Nachher unten vier Bereiche: Für dich · Aufgaben · Projekte · Suche, kein „Menü“; oben rechts der Avatar, ein Tipp öffnet die Einstellungen."
  },
  {
   "id": "vorher-nachher-projekte",
   "pair": "projekte",
   "title": "Weg zu den Projekten am Handy: vorher und nachher",
-  "check": "Vorher steckten die Projekte in der Schublade hinter „Menü“. Nachher ist „Projekte“ ein eigener Reiter mit „Zuletzt“ (zuletzt geöffnete Projekte), Favoriten und dem Projektbaum."
+  "check": "Vorher steckten die Projekte in der Schublade hinter „Menü“. Nachher ist „Projekte“ ein eigener Reiter mit „Zuletzt“ (zuletzt geöffnete Projekte), „Favoriten“ (hier: Todolino) und dem Projektbaum."
  },
  {
   "id": "fuer-dich",
   "title": "Für dich mit der neuen Navigation",
-  "check": "Am Computer links nur die vier Bereiche, „Aufgabe erstellen“ und darunter die Projekte; am Handy die Tableiste unten. Oben auf „Für dich“ die Knöpfe „Überblick, Aktivität, Brain, Plätze, Kosteneffizienz“."
+  "check": "Am Computer links nur „Aufgabe erstellen“, die vier Bereiche und darunter Favoriten, Projekte und Teams; am Handy die Tableiste unten. Oben auf „Für dich“ keine Knopfreihe mehr: gleich „Jetzt“ und „Braucht dich“."
+ },
+ {
+  "id": "fuer-dich-weitere",
+  "title": "Für dich: „Weitere Ansichten“ unter „Braucht dich“",
+  "check": "Überblick, Aktivität, Plätze und Kosteneffizienz stehen als Liste mit Pfeilen unter „Braucht dich“ (sieht nach Weg aus, nicht nach Filter). „Brain“ fehlt, weil diese Person kein Brain verbunden hat."
  },
  {
   "id": "aufgaben-heute",
   "title": "Bereich Aufgaben, Segment Heute",
-  "check": "Überschrift „Aufgaben“, darunter die Segmente Heute · Anstehend · Als Nächstes · Eingang mit Zahl; rechts oben „Liste | Kalender“. „Heute“ ist ausgewählt und zeigt die heute fälligen Karten."
+  "check": "Segment „Heute“ mit der Zahl 3, darunter genau 3 Karten: zuerst die seit gestern überfällige „Angebot nachfassen“, dann die zwei heute fälligen. Rechts oben „Liste | Kalender“."
  },
  {
   "id": "aufgaben-eingang",
@@ -34,7 +39,7 @@
  {
   "id": "projekte",
   "title": "Bereich Projekte",
-  "check": "Überschrift „Projekte“ mit „Projekt hinzufügen“, darunter „Zuletzt“ mit den zuletzt geöffneten Projekten, dann Meine Projekte und Teams."
+  "check": "Computer: „Projekte“ zeigt „Zuletzt“ und den Hinweis, dass alle Projekte links in der Seitenleiste stehen, kein zweiter Baum daneben. Handy: „Zuletzt“, „Favoriten“, Meine Projekte und Teams."
  },
  {
   "id": "suche",
@@ -42,15 +47,19 @@
   "check": "Suchfeld oben; „Gespeicherte Filter“ und „Labels verwalten“ stehen hier (früher eigene Ansicht „Filter & Labels“)."
  },
  {
-  "id": "konto-menue",
-  "phoneOnly": true,
-  "title": "Handy: Avatar oben rechts öffnet das Konto-Menü",
-  "check": "Ein Tipp auf den Avatar oben rechts zeigt Name, Einstellungen, Berechtigungen & Zugriff, Darstellung, Hilfe und Abmelden; Teams und Agenten erreicht man über „Einstellungen“."
+  "id": "konto-einstellungen",
+  "title": "Ein Klick auf den Namen (Computer) bzw. den Avatar (Handy) öffnet die Einstellungen",
+  "check": "Kein Konto-Menü mehr dazwischen: Die Einstellungen sind offen, mit Darstellung, Berechtigungen & Zugriff, Teams, Hilfe und unten „Abmelden“."
  },
  {
   "id": "teams",
   "title": "Teams jetzt unter Einstellungen",
-  "check": "„Teams“ steht in den Einstellungen in der Gruppe Zugang (Adresse /settings/teams; die alte Adresse /teams leitet hierher)."
+  "check": "„Teams“ steht in den Einstellungen in der Gruppe „Berechtigungen & Zugriff“ (Adresse /settings/teams; die alte Adresse /teams leitet hierher)."
+ },
+ {
+  "id": "team-zeile",
+  "title": "Tipp auf ein Team im Projektbaum öffnet dieses Team",
+  "check": "Nach dem Tipp auf „Familie“ (Computer: Seitenleiste, Handy: Bereich Projekte) ist „Familie“ gewählt und „Mitglieder von Familie“ steht da, kein „Wähle ein Team“."
  },
  {
   "id": "hilfe",
@@ -58,19 +67,24 @@
   "check": "Ganz unten in den Einstellungen die Gruppe „Hilfe“ mit Erste Schritte, Tastaturkürzel, Agentenhandbuch und Über; die alte Adresse /help leitet zu „Erste Schritte“."
  },
  {
+  "id": "agenten",
+  "title": "Agenten & Runner jetzt unter Einstellungen",
+  "check": "Ein einziger Eintrag „Agenten & Runner“ in der Gruppe „Verbundene Apps & Agenten“ (kein zweiter Eintrag „Runner-Geräte“); auf der Seite „Runner koppeln“. Alte Adressen /agents und /settings/runner führen hierher."
+ },
+ {
   "id": "leer-aufgaben",
   "title": "Leerzustand: neue Person ohne Aufgaben",
-  "check": "Eine neue Person ohne Aufgaben sieht die Segmente und „Heute ist nichts fällig.“; neue Aufgaben legt sie mit „+“ oben rechts an."
+  "check": "Eine neue Person ohne Aufgaben sieht die Segmente und „Heute ist nichts fällig.“ mit dem Knopf „Aufgabe erstellen“."
  },
  {
   "id": "leer-projekte",
   "title": "Leerzustand: neue Person ohne Projekte",
-  "check": "Ohne Projekte steht oben „Projekt hinzufügen“ und unter „Meine Projekte“ der Hinweis, dass noch keine Projekte da sind; kein leeres „Zuletzt“."
+  "check": "Ohne Projekte genau ein Hinweis „Noch keine Projekte“ und ein Knopf zum Anlegen: am Computer in der Seite (Seitenleiste nur mit dem kleinen „+“), am Handy unter „Meine Projekte“ (das „+“ daneben)."
  },
  {
   "id": "einstellungen-ohne-admin",
   "title": "Einstellungen ohne Admin-Rechte",
-  "check": "Eine Person ohne Admin-Rechte sieht Teams, Agenten und Hilfe, aber keine Admin-Einträge (z. B. Benutzer); kein toter Knopf."
+  "check": "Die ganze Liste einer Person ohne Admin-Rechte: „Teams“, „Agenten & Runner“ und die Gruppe „Hilfe“ sind da, die Gruppe „Verwaltung“ fehlt; ganz unten „Abmelden“."
  },
  {
   "id": "laden",

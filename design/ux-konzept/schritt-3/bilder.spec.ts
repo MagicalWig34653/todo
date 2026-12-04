@@ -22,7 +22,8 @@ const URL = {
 	kalender: ['/calendar', '/tasks/calendar'],
 	suche: ['/search', '/search'],
 	teams: ['/teams', '/settings/teams'],
-	hilfe: ['/help', '/settings/getting-started']
+	hilfe: ['/help', '/settings/getting-started'],
+	agenten: ['/agents', '/settings/agents']
 } as const;
 const url = (k: keyof typeof URL) => URL[k][NEW ? 1 : 0];
 
@@ -44,6 +45,13 @@ test('Schritt 3 Bilder', async ({ browser, playwright }) => {
 		await call('put', `/v1/planning/tasks/${id}`, { priority: 0, reminders: [], plannedAt: null, dueAt: new Date(Date.now() + 3600_000).toISOString() });
 	}
 	for (const title of ['Idee: Wochenrückblick am Freitag', 'Arzttermin verschieben']) await call('post', '/v1/tasks', { projectID: ids.projects.ideas, title });
+	// One card overdue since yesterday: it stands first in "Heute", and the count of "Heute" matches the list (acceptance B1).
+	{
+		const id = (await call<{ id: string }>('post', '/v1/tasks', { projectID: ids.projects.todolino, title: 'Angebot nachfassen (seit gestern fällig)' })).id;
+		await call('put', `/v1/planning/tasks/${id}`, { priority: 0, reminders: [], plannedAt: null, dueAt: new Date(Date.now() - 86400_000).toISOString() });
+	}
+	// A favourite, so "Projekte" on the phone shows the section "Favoriten".
+	await call('put', `/v1/me/favorites/${ids.projects.todolino}`, undefined);
 	// A second person without projects: empty states and a settings list without admin entries.
 	const { token } = await call<{ token: string }>('post', '/v1/invitations', {});
 	const guest = await signedInPage(browser, 'Neue Person', token);
@@ -86,6 +94,13 @@ test('Schritt 3 Bilder', async ({ browser, playwright }) => {
 			await page.getByText(/Braucht dich/i).first().waitFor({ timeout: 15_000 }).catch(() => undefined);
 			await page.waitForTimeout(800);
 			await shot('fuer-dich');
+			if (NEW) {
+				// "Weitere Ansichten" below "Braucht dich" (acceptance B5).
+				await page.getByTestId('for-you-more').scrollIntoViewIfNeeded();
+				await page.waitForTimeout(500);
+				await shot('fuer-dich-weitere');
+				await page.evaluate(() => window.scrollTo(0, 0));
+			}
 			await go('heute');
 			await shot('aufgaben-heute');
 			await go('eingang');
@@ -111,7 +126,25 @@ test('Schritt 3 Bilder', async ({ browser, playwright }) => {
 			await shot('teams');
 			await go('hilfe');
 			await shot('hilfe');
-			if (phone) {
+			if (NEW) {
+				await go('agenten');
+				await shot('agenten');
+				// One click on the name (computer) or the avatar (phone) opens the settings, no menu in between (B7).
+				await go('heute');
+				await page.getByTestId('account-menu').first().click();
+				await settle(page, 1000);
+				await shot('konto-einstellungen');
+				// A team row in the project tree opens that team (B6): sidebar on the computer, area "Projekte" on the phone.
+				if (phone) {
+					await page.goto('/projects');
+					await settle(page, 800);
+					await page.getByTestId('projects-view').getByTestId('sidebar-teams').getByRole('button', { name: 'Familie' }).click();
+				} else await page.getByTestId('sidebar-teams').getByRole('button', { name: 'Familie' }).click();
+				await page.getByText('Mitglieder von Familie').waitFor().catch(() => undefined);
+				await settle(page, 800);
+				await shot('team-zeile');
+			}
+			if (phone && !NEW) {
 				// The way to the settings on the phone: the avatar top right (new) / the drawer (old).
 				await go('heute');
 				if (NEW) await page.getByTestId('account-menu').tap();
@@ -154,7 +187,10 @@ test('Schritt 3 Bilder', async ({ browser, playwright }) => {
 				await gshot('leer-projekte');
 				await g.page.goto('/settings');
 				await settle(g.page);
-				await gshot('einstellungen-ohne-admin');
+				// The whole list, so Teams, „Agenten & Runner“, Hilfe and the missing "Verwaltung" are all visible (acceptance B2).
+				if (!phone) await g.page.setViewportSize({ width: 1280, height: 1500 });
+				await g.page.waitForTimeout(500);
+				await g.page.screenshot({ path: `${OUT}/einstellungen-ohne-admin-${tag}.jpg`, type: 'jpeg', quality: 70, fullPage: true });
 				await g.c.close();
 			}
 		}

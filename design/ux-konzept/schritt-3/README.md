@@ -15,7 +15,7 @@ in Tableiste und Seitenleiste dazu (`AREAS` in `web/src/lib/areas.ts` ergänzen)
 | Heute, Anstehend, Als Nächstes, Eingang, Kalender als fünf Ansichten | Bereich **Aufgaben** (`/tasks…`): Segmente Heute · Anstehend · Als Nächstes · Eingang (mit Zähler), Darstellung **Liste \| Kalender**. |
 | Projekte nur in der Seitenleiste bzw. Schublade | Bereich **Projekte** (`/projects`): „Zuletzt“ (zuletzt geöffnete Projekte dieses Geräts), Favoriten, Baum, Teams, „Projekt hinzufügen“. |
 | Überblick, Jetzt, Aktivität, Brain, Plätze, Kosteneffizienz als eigene Einträge | Bis Schritt 4 als Knöpfe oben auf „Für dich“ („Jetzt“ hat dort schon seinen Eintrag). |
-| Teams, Agenten, Hilfe als eigene Ansichten | In den **Einstellungen**: Teams (Gruppe Zugang), Agenten (Verbunden), Gruppe **Hilfe** am Ende (Erste Schritte, Tastaturkürzel, Agentenhandbuch, Über). |
+| Teams, Agenten, Hilfe als eigene Ansichten | In den **Einstellungen**: Teams (Gruppe „Berechtigungen & Zugriff“), „Agenten & Runner“ (Gruppe „Verbundene Apps & Agenten“; vorher zwei Einträge), Gruppe **Hilfe** am Ende (Erste Schritte, Tastaturkürzel, Agentenhandbuch, Über). |
 | Ansicht „Filter & Labels“ | entfällt; die Suche zeigt gespeicherte Filter und „Labels verwalten“. |
 
 Alte Adressen: `/today`, `/heute` → `/tasks`; `/upcoming`, `/up-next`, `/inbox`, `/calendar` (und deutsche Pfade) → `/tasks/…`;
