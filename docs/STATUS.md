@@ -1,5 +1,14 @@
 # Status
 
+## Nachtrag 04.12.2026 – Blöcke holen (Karte `491F9845`, Erwartung f-15fd813d; Branch `k1/bloecke-holen`, kein Deploy)
+
+- Einzelne Abschnitte einer geänderten Server-Datei gehen per Pull Request ins Repo; der Rest der Repo-Datei bleibt Byte für Byte.
+- REST `.../pull` und `.../pull-request`, MCP `pull_server_changes` und `open_server_changes_pr`: neues Feld `blocks` (`deploy.yaml` 1.18.0, `oauth-mcp.yaml` 1.32.0, Handbuch 1.76.0). Keine Migration.
+- Wiederverwendet: Abschnittsadresse und Zeilen-Splicing des Teil-Uploads (`DeployPartialUpload`), nur in Gegenrichtung.
+- PWA, Diff im Deploy-Reiter: „Diesen Abschnitt holen“; mehrere Abschnitte und ganze Dateien in einem Pull Request. Rückfrage, Commit-Nachricht und Prüfkarte nennen „einzelne Abschnitte“.
+- Rot zuerst: Swift 3 Tests, 16 Fehlschläge; Vitest `deploy-branch` 1 Fehlschlag.
+- Offen: Apple-App kann noch keine Abschnitte holen.
+
 ## Nachtrag 04.12.2026 – Zeitanzeige: Langdruck auf Touch (Karte `330C57F8`, Erwartung f-db3b4659; Branch `t3/pwa-erstelldatum-anzeigen`, kein Deploy)
 
 - **Befund:** Anzeige, Server-Felder und E2E stehen seit `72b5a6f`/`b553518` auf main. Es fehlten zwei Dinge:

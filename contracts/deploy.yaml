@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Todolino Deploy-Ziele (SFTP, FTP, FTPS) – Phase 1a bis 3 (Schreiben nur auf Test-Ziele, nur nach Freigabe)
-  version: 1.17.0
+  version: 1.18.0
   description: |
     Karte 354ADE12, ADR 0039, Konzept im Orchestrator docs/konzept-deploy-sftp.md (Abschnitt 8 vor 1–7).
 
@@ -145,6 +145,12 @@ info:
     (`failedFolder`, "" = Basispfad). Ein fehlgeschlagener Lauf nennt ebenso `failedStep` (login, read, backup, write, verify) und
     `failedFolder`. Hat ein Lauf nichts geschrieben (`written` leer), ist `canRollback` false und rollback antwortet 409
     deploy_rollback_nothing_written.
+
+    Blöcke holen (1.18.0, Karte 491F9845, additiv): .../pull und .../pull-request nehmen `blocks` (PullSection), einzelne Abschnitte
+    geänderter Textdateien; die Zeilenbereiche gehören zu genau den Ständen, deren SHA-256 .../diff nennt. Der Rest der Repository-Datei
+    bleibt Byte für Byte, neue Zeilen bekommen ihre Zeilenenden. Nur ohne files. Ohne paths zählen nur die genannten Dateien, mit paths
+    muss jede darin stehen (400 deploy_selection_invalid). Stand geändert: ok=false deploy_plan_stale; Bereiche unpassend oder
+    überlappend, Datei nicht auf beiden Seiten: ok=false deploy_selection_invalid. Höchstens 500 Abschnitte, Dateien bis 512 kB.
 
     Aus PhpStorm übernehmen (1.8.0, Karte 2A06456E): POST .../phpstorm liest `.idea/deployment.xml` (eingefügt als `xml` oder mit
     `fromRepository` aus dem Repository des Projekts) und liefert eine Vorschau: Server-Einträge, gewählter Eintrag (Vorgabe
@@ -429,6 +435,7 @@ paths:
                 repository: {type: string, description: 'nur ohne files: owner/repo, nötig bei mehreren'}
                 paths: {type: array, maxItems: 5000, items: {type: string}, description: 'nur diese Repo-Pfade (z. B. remaining der letzten Antwort); die Zusammenfassung gilt dann für diese Auswahl'}
                 maxBytes: {type: integer, minimum: 1, maximum: 16777216, description: 'Budget der gelieferten Inhalte, REST Vorgabe 4194304, MCP 262144'}
+                blocks: {type: array, minItems: 1, maxItems: 500, items: {$ref: '#/components/schemas/PullSection'}, description: 'nur einzelne Abschnitte, nur ohne files'}
                 eol: {type: string, enum: [lf, keep], description: 'Zeilenenden für Dateien ohne Manifest-Eintrag (Vorgabe lf)'}
       responses:
         '200': {description: Ergebnis (Verbindungsfehler als ok=false mit code), content: {application/json: {schema: {$ref: '#/components/schemas/DeployPullResult'}}}}
@@ -452,6 +459,7 @@ paths:
                 paths: {type: array, maxItems: 5000, items: {type: string}}
                 maxBytes: {type: integer, minimum: 1, maximum: 16777216, description: Vorgabe 4194304}
                 eol: {type: string, enum: [lf, keep]}
+                blocks: {type: array, minItems: 1, maxItems: 500, items: {$ref: '#/components/schemas/PullSection'}, description: 'nur einzelne Abschnitte, nur ohne files'}
                 branch: {type: string, maxLength: 87, pattern: '^server/[a-z0-9][a-z0-9-]*$'}
                 repository: {type: string, description: 'owner/repo; nötig, wenn für das Projekt mehrere freigegeben sind'}
       responses:
@@ -750,6 +758,17 @@ components:
         timeKept: {type: boolean, description: 'false = der Server verweigert das Setzen der Änderungszeit, der Test lief ohne sie durch (1.13.0)'}
         failedFolder: {type: string, description: 'Ordner, in dem das Schreiben verweigert wurde, "" = Basispfad (1.7.0)'}
         offeredHostKey: {type: object, description: 'nur REST, nur solange unbestätigt', properties: {type: {type: string}, fingerprint: {type: string}}}
+    PullSection:
+      type: object
+      required: [path, repoSHA, serverSHA, repoStart, repoCount, serverStart, serverCount]
+      properties:
+        path: {type: string, description: Serverpfad}
+        repoSHA: {type: string}
+        serverSHA: {type: string}
+        repoStart: {type: integer, minimum: 0}
+        repoCount: {type: integer, minimum: 0}
+        serverStart: {type: integer, minimum: 0}
+        serverCount: {type: integer, minimum: 0}
     ManifestEntry:
       type: object
       required: [path, size, sha256]
