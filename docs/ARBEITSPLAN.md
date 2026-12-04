@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 04.12.2026 (23): update.sh und Deploy-Sperre (`2A623F30`, f-1ecc2a45)
+
+- Stand: gebaut und offline getestet (STATUS Nachtrag 23). Kein Deploy, kein Eingriff am Server.
+- **Nächster Schritt:** Lino führt `deploy/swarm/update.sh` auf dem Server aus, nachdem der Branch `deploy` neu geschrieben wurde. Hängt dort noch die alte Sperre ohne Angaben, meldet das Skript sie und bietet die Freigabe an, wenn sie verwaist ist.
+
 ## Checkpoint 04.12.2026 (19): Plätze-Warteschlange gebaut (`15E7AF83` Teil 2, f-875cbf10)
 
 - Stand: gebaut und getestet (STATUS Nachtrag 19), Bilder an der Karte, Review an Lino. Kein Deploy.
