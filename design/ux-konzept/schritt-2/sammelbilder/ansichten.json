@@ -150,7 +150,12 @@
  },
  {
   "id": "ohne-recht-anhaenge",
-  "title": "Rolle „Lesen“: Anhänge und Gespräch (Runde 2: B4)",
-  "check": "Statt „Datei hochladen …“ steht „Dafür brauchst du die Rolle Bearbeiten.“, statt des Nachrichtenfelds „Dafür brauchst du die Rolle Kommentieren.“"
+  "title": "Rolle „Lesen“: leeres Gespräch und Anhänge (Runde 3: M1)",
+  "check": "Das leere Gespräch sagt nur „Noch keine Nachrichten.“ (keine Aufforderung „Schreib die erste.“), darunter „Dafür brauchst du die Rolle Kommentieren.“; statt „Datei hochladen …“ steht „Dafür brauchst du die Rolle Bearbeiten.“"
+ },
+ {
+  "id": "ohne-recht-projektmanagement",
+  "title": "Rolle „Lesen“ mit Projektmanagement: Kriterien, Abhängigkeit, Meilenstein (Runde 3: M2)",
+  "check": "Das Kriterium „Impressum nennt die Anschrift“ steht mit ausgegrautem Häkchen, ohne „×“, ohne Feld „Neues Kriterium“; in der Seitenspalte Voraussetzung „Datenschutzerklärung abstimmen“ und Meilenstein „Seite online“ ohne „Entfernen“, „×“ und „+“ (am Handy nach „Weitere Felder“)."
  }
 ]

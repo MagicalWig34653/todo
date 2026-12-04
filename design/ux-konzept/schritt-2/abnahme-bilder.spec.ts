@@ -45,6 +45,7 @@ test('Schritt 2 Abnahme-Bilder', async ({ browser, playwright }) => {
 	await call('put', `/v1/planning/tasks/${readCard}/dependencies`, { prerequisiteID: before });
 	const ms = await call<{ id: string }>('post', '/v1/planning/milestones', { projectID: shared, title: 'Seite online', dueAt: '2026-12-20T10:00:00Z' });
 	await call('put', `/v1/planning/milestones/${ms.id}/tasks/${readCard}`, {});
+	await call('post', `/v1/tasks/${readCard}/acceptance-criteria`, { text: 'Impressum nennt die Anschrift' });
 	const gp = (await (await guest.request.get(`/v1/me/project-prefs/${shared}`)).json()) as { revision: number };
 	await call('patch', `/v1/me/project-prefs/${shared}`, { revision: gp.revision, mode: 'management' }, guest);
 

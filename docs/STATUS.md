@@ -137,7 +137,8 @@
 - M2: Ohne Bearbeitungsrecht gibt es bei Abhängigkeiten kein „Entfernen“ und kein Auswahlfeld, beim Meilenstein kein „×“ und keine Auswahl (`TaskDependencies`/`TaskMilestone` mit `readonly`).
 - M3: Review `C5481296` (Runde 2, Bilder von Build 5383b896) ist zurückgezogen; ein neues folgt erst nach der Abnahme.
 - Commits: `3364bfbb` (Tests R3-M1/R3-M2), `36b47d3b` (Umsetzung, Bilder-Skript mit Leserolle bei Projektmanagement). Vitest 1.071 und svelte-check grün.
-- **Offen:** Roter Nachweis, grüner Browserlauf und neue Bilder fehlen. Die Lastregel erlaubt Playwright erst bei Swap < 85 %; der wartende Lauf (`r4-lauf.sh`: alter Build rot, neuer grün) wurde nach 2 h abgebrochen, weil der Swap bei 85–86 % blieb. Nächster Schritt: bei Swap < 85 % die Abnahme-Spec rot gegen den alten Build (Stand vor `36b47d3b`) und grün laufen lassen, dann `abnahme-bilder.spec.ts` (neues Bild `ohne-recht-projektmanagement`), Sammelbilder, Inventar, `fortschritt.py fertig`.
+- Selbst gefunden (gleiche Art wie M2, hier M4): Leser bekamen bei Abnahmekriterien Eingabefeld, „Kriterium hinzufügen“, „×“ und ein bedienbares Häkchen; jetzt nur lesend (`TaskCriteria` mit `readonly`). Commits `52a5e3eb` (Test, rot auf `36b47d3b`), `206da12c`.
+- Nachweis (Brain 04.12.: Playwright in laufender Session nur über `schwer-sperre.py`, Swap 85 %): R3-M1 und R3-M2 rot gegen den Build vor `36b47d3b`, R3-M4 rot gegen `36b47d3b`; danach `card-window-acceptance.spec.ts` 15/15 grün. Bilder neu, 21 Sammelbilder (neu `ohne-recht-projektmanagement`, Text zu `ohne-recht-anhaenge` für M1).
 
 ## Nachtrag 04.12.2026 – Schritt 2 „Ein Kartenfenster“: Abnahme-Runde 3 (Karte `5D791330`, Bericht `abnahmen/f-a117e8e4.md`, B1–B9; nur PWA, kein Deploy)
 

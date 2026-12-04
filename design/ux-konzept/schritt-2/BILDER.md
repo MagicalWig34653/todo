@@ -1,7 +1,7 @@
 # Bilder Schritt 2 – was man darauf prüft
 
-Stand: Abnahme-Runde 3 (04.12.2026, Commit `08f0f0d7`). Alle Bilder unter `nachher/` sind in dieser Runde neu aufgenommen; Bilder an der
-Karte 5D791330 von vor dieser Runde sind **veraltet** und nicht mehr Teil des Reviews.
+Stand: Nachforderung nach Abnahme-Runde 3 (04.12.2026, Commit `206da12c`). Alle Bilder unter `nachher/` sind in dieser Runde neu aufgenommen; Bilder an der
+Karte 5D791330 von vor Runde 3 sind **veraltet** und nicht mehr Teil des Reviews.
 
 Je Ansicht vier Bilder: `desktop`/`handy` × `hell`/`dunkel` (z. B. `nachher/projekt-liste-handy-dunkel.jpg`; Handy in Touch-Emulation).
 Je Ansicht dazu ein Sammelbild unter `sammelbilder/` mit allen vier Varianten und der Zeile „Hier prüfen: …“ (Texte in
@@ -28,6 +28,7 @@ Je Ansicht dazu ein Sammelbild unter `sammelbilder/` mit allen vier Varianten un
 | `karte-verlauf` | [`sammelbilder/karte-verlauf.jpg`](sammelbilder/karte-verlauf.jpg) | Hier prüfen: Fortschrittsnotizen stehen nur hier, älteste zuerst; darunter „Ereignisse der Karte“ mit dem Hinweis „Alle Ereignisse dieser Karte, älteste zuerst.“ |
 | `anstehend` | [`sammelbilder/anstehend.jpg`](sammelbilder/anstehend.jpg) | Hier prüfen: Die Zeile zeigt Häkchen, Titel, „In Arbeit“ als schlichten Text mit Punkt (kein Knopf), Fälligkeit und Projekt; am Handy „⋯“ ohne Überfahren. |
 | `ohne-recht-karte` | [`sammelbilder/ohne-recht-karte.jpg`](sammelbilder/ohne-recht-karte.jpg) | Hier prüfen: Oben in der Seitenspalte steht „Dafür brauchst du die Rolle Bearbeiten.“; Datum, Etiketten, Erinnerungen und Wiederholung haben kein „+“, die Priorität ist ausgegraut. |
-| `ohne-recht-anhaenge` | [`sammelbilder/ohne-recht-anhaenge.jpg`](sammelbilder/ohne-recht-anhaenge.jpg) | Hier prüfen: Statt „Datei hochladen …“ steht „Dafür brauchst du die Rolle Bearbeiten.“, statt des Nachrichtenfelds „Dafür brauchst du die Rolle Kommentieren.“ |
+| `ohne-recht-anhaenge` | [`sammelbilder/ohne-recht-anhaenge.jpg`](sammelbilder/ohne-recht-anhaenge.jpg) | Hier prüfen: Das leere Gespräch sagt nur „Noch keine Nachrichten.“ (keine Aufforderung „Schreib die erste.“), darunter „Dafür brauchst du die Rolle Kommentieren.“; statt „Datei hochladen …“ steht „Dafür brauchst du die Rolle Bearbeiten.“ |
+| `ohne-recht-projektmanagement` | [`sammelbilder/ohne-recht-projektmanagement.jpg`](sammelbilder/ohne-recht-projektmanagement.jpg) | Hier prüfen: Das Kriterium „Impressum nennt die Anschrift“ steht mit ausgegrautem Häkchen, ohne „×“, ohne Feld „Neues Kriterium“; in der Seitenspalte Voraussetzung „Datenschutzerklärung abstimmen“ und Meilenstein „Seite online“ ohne „Entfernen“, „×“ und „+“ (am Handy nach „Weitere Felder“). |
 
 Vergleich: `vorher/aufgabe-details-*` zeigt das frühere aufklappbare Aufgabenfenster in der Zeile, `vorher/karte-verlauf-*` den alten Reiter „Bericht“.
