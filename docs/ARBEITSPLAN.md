@@ -1,9 +1,11 @@
 # Arbeitsplan
 
-## Checkpoint 04.12.2026: Brain verwaltet Verbindungen, Nachforderung R3 (`5DE65616`, f-97ce0d65)
+## Checkpoint 04.12.2026: Brain verwaltet Verbindungen, Runde 5 (`5DE65616`, f-97ce0d65)
 
-- Stand: siehe STATUS Nachtrag (16), (15) und (12). Kapitel 8 entspricht dem Bau; Bilder in `docs/screenshots/verbindungsantrag/`. Entfernen außerhalb der Vollmacht, Rückgängig/Wiederherstellen, alte Anmeldung bis zur Abholung, Konzeptkapitel 8 mit PDF.
-- **Nächster Schritt:** Linos Antworten zu V1–V4 (Kapitel 8) abwarten; danach je eigene Karte (Web-Push PWA, Vorbelegung, Skripte auf `request_connection`).
+- Stand: siehe STATUS Nachtrag (17), (16), (15) und (12).
+  - Linos V1–V4 sind umgesetzt: Projekte werden im Antrag gestrichen, die Skripte beantragen über das Brain (Orchestrator `3513bc01`).
+  - Es gibt keinen Web-Push und keine Sperrliste. Kapitel 8 entspricht dem Bau; Bilder in `docs/screenshots/verbindungsantrag/`. Entfernen außerhalb der Vollmacht, Rückgängig/Wiederherstellen, alte Anmeldung bis zur Abholung, Konzeptkapitel 8 mit PDF.
+- **Nächster Schritt:** Abnahme R5 abwarten, dazu Linos Antwort auf 84B62AAC (alte Anhänge). Der Server-Deploy bleibt bei Lino.
 
 ## Checkpoint 03.12.2026 (10): Plätze für Team-Mitglieder (`EF38C247`)
 
@@ -67,6 +69,23 @@ mit Frage; sieben fertige Rückfragen in `design/ux-konzept/chat/kartentexte.md`
 
 **Fassung 5 (04.12.2026):** Lino hat alle sieben Rückfragen beantwortet; Antworten als entschieden in `konzept.md` §10.0 und in
 `chat/kurzfassung-r5.pdf`. Konzept abgeschlossen, keine offene Frage. Nächster Schritt: 10a laut §7, sobald beauftragt.
+
+**Fassung 6 (04.12.2026): Abnahme Runde 5 eingearbeitet, weiter nichts gebaut.** Die Rolle „Kommentieren“ ist jetzt eindeutig
+geregelt (`konzept.md` §10.3, Tabelle): im Projekt-Chat mitlesen, in Gesprächen an Karten schreiben wie heute, auch im Reiter
+„Chat“. Acht neue Bilder `chat/png/projekt-chat-kommentieren-{karte,projekt}-*-r6.png`, Kurzfassung `chat/kurzfassung-r6.pdf`
+(10 Seiten, ersetzt r5). Außerdem: Linos Zitat zur Rolle „Bearbeiten“ ungekürzt, Ablauf nach „Bei Lino anfragen“ als Vorschlag
+beschrieben (§10.7), zwei Textfehler bereinigt. Geprüft: Render-Prüfung 0 Befunde, `node --test design/ux-konzept/check.test.mjs`
+6 von 6. Offen (freiwillige Nits der Abnahme): siehe `chat/kartentexte.md`, Befundtabelle Fassung 5. Nächster Schritt
+unverändert: 10a, sobald beauftragt.
+
+**Fassung 7 (04.12.2026): Abnahme Runde 6 eingearbeitet, weiter nichts gebaut.** Neue Regel in `konzept.md` §10.3 (aus dem
+heutigen Stand abgeleitet, nicht von Lino entschieden): Eine offene Rückfrage sieht jede Rolle; beantworten kann, wer
+„Kommentieren“ oder mehr hat; „nur mitlesen“ steht an jedem Gespräch ohne Schreibrecht. 16 Bilder `-r7`
+(`projekt-chat-kommentieren-*`, `projekt-chat-nur-lesen*`, neu `projekt-chat-nur-lesen-karte`), Kurzfassung
+`chat/kurzfassung-r7.pdf` (10 Seiten, ersetzt r6). Alle 17 Dateien hängen an Karte `8085EBED` (Build `f-c0b57a81-r7`). An der
+Karte gelten 97 Dateien (`chat/inventar.md`), 112 sind überholt (`chat/ueberholte-anhaenge.md`); die Löschung ist im
+Kartenkommentar E21246DA bei Lino beantragt, gelöscht ist nichts. Geprüft: Render-Prüfung 0 Befunde,
+`node --test design/ux-konzept/check.test.mjs` 6 von 6. Nächster Schritt unverändert: 10a, sobald beauftragt.
 
 ## Checkpoint 03.12.2026 (7): Brain verwaltet Verbindungen (`5DE65616`)
 

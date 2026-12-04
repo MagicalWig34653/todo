@@ -43,6 +43,13 @@ struct ActionImpact: Codable, Equatable, Sendable {
     var newOwnerName: String? = nil
     /// Irreversible: the app asks for a second step (type the name or tick "understood").
     var destructive: Bool
+    /// Card 5DE65616 V2: the projects a connection request adds; the person can strike some before the tap.
+    var projects: [ImpactProject]? = nil
+}
+
+struct ImpactProject: Codable, Equatable, Sendable {
+    var id: UUID
+    var name: String
 }
 
 struct ActionResult: Codable, Equatable, Sendable {

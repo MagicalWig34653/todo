@@ -1295,7 +1295,9 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		actionRequest: (id: string) => request<ActionRequest>('GET', `/action-requests/${id}`),
 		/** Card 5DE65616: pending connection requests of the brain in "Verbundene Apps". */
 		listActionRequests: (state?: ActionRequest['state']) => request<ActionRequest[]>('GET', `/action-requests${state ? `?state=${state}` : ''}`),
-		confirmActionRequest: (id: string) => request<ActionRequest>('POST', `/action-requests/${id}/confirm`),
+		/** Card 5DE65616 V2: `dropProjectIDs` strikes projects of a connection request before it runs. */
+		confirmActionRequest: (id: string, dropProjectIDs: string[] = []) =>
+			request<ActionRequest>('POST', `/action-requests/${id}/confirm`, dropProjectIDs.length ? { dropProjectIDs } : undefined),
 		rejectActionRequest: (id: string) => request<ActionRequest>('POST', `/action-requests/${id}/reject`),
 		performAction: (method: string, path: string, body: unknown) => request<unknown>(method, path, body),
 		/** contracts/usage.yaml; `until` is the browser's local calendar date. */

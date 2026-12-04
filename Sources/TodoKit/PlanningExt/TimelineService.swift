@@ -303,8 +303,9 @@ extension PlanningService {
         for item in page {
             let t = item.task, id = try t.requireID(), p = plans[id]
             var conflicts: [TimelineConflictDTO] = []
-            if let start = item.start, let due = p?.dueAt.map({ CalendarDay($0, in: zone) }), start > due {
-                conflicts.append(TimelineConflictDTO(kind: "after_due", lateDays: start.ordinal - due.ordinal))
+            // after_due: the start lies after the bar's end (the due day, else the day the planned slot ends).
+            if let start = item.start, let end = item.end, start > end {
+                conflicts.append(TimelineConflictDTO(kind: "after_due", lateDays: start.ordinal - end.ordinal))
             }
             var blocked = false
             for edge in edges where edge.taskID == id {

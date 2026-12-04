@@ -50,6 +50,7 @@
 - Tests zuerst rot (Commit „Specify open bars …“: 10 Fehlschläge in 23 Tests), Protokolle unter `~/Development/orchestrator/runtime/nachweise/todolino-ux-s7/`.
 - Auf main: 6463391c (rot), b9e33b66 (Umsetzung), 4d54b96d (Doku/Verträge); MariaDB-Lauf 23/23 in `runde2-mariadb.log`, nach Rebase SQLite 32/32 (`TimelineTests`, `MCPPlanningToolsTests`).
 - Runde 3 (Abnahme, B1): Handbuch 1.73.0 nannte `plannedAt` ohne Fälligkeit fälschlich offenen Balken; jetzt überall gleich: nur `startOn` ist offen, `plannedAt` endet mit dem Termin, Beginn nach Ende reicht von Ende bis Beginn (Test hält das fest). N3: 1.71.0-Eintrag verweist auf 1.73.0.
+- Runde 4 (Abnahme Runde 3, B1): `after_due` jetzt für jeden Beginn nach dem Balkenende, auch ohne `dueAt` (Ende des Termins), `lateDays` = Beginn − Ende; Code, Vertrag 1.5.1, Handbuch 1.73.1 und ADR gleich. Test zuerst rot (`runde4-rot.log`), dann 94/94 (`runde4-gruen.log`). N1: Versionen erhöht.
 
 ## Nachtrag 04.12.2026 (14): Seitenleiste, Nachforderung nach Abnahme R3 (Karte `24F7DABC`, Erwartung f-0354720d; nur PWA, kein Deploy)
 
@@ -61,6 +62,23 @@
 - Folgekarte Apple-App: `652BCAD4` (Kartentext von `24F7DABC` nennt PWA und App; App dort zurückgestellt).
 - Prüfung: E2E zuerst rot (Symbol und Handy-Zeile fehlten), dann `sidebar-attention` 6/6, `assignment`/`connections`/`passkey-flow` 21/21, Vitest 1026/1026, svelte-check 0.
 - Offen: Abnahme R3; Server-Deploy bei Lino.
+## Nachtrag 04.12.2026 (17): Brain verwaltet Verbindungen, Linos Antworten V1–V4 umgesetzt (Karte `5DE65616`, f-97ce0d65; kein Deploy)
+
+- Linos Antworten vom 4.12., 07:15: V1 „Kein Web-Push, Abzeichen reicht“, V2 „Keine Sperrliste, du streichst im Antrag“, V3 „Ja: Skripte beantragen über das Brain“, V4 „30 Tage wie beim Papierkorb“.
+- V1 und V4: nichts zu bauen. Es gibt keine Web-Push-Karte, und die 30 Tage waren schon gebaut.
+- V2, Streichen im Antrag:
+  - `ActionImpact.projects` nennt die beantragten Projekte (`action-requests.yaml` 1.3.0).
+  - `POST /action-requests/{id}/confirm` nimmt `dropProjectIDs` an. Erlaubt ist das nur bei `connect_service` und nur für beantragte Projekte, sonst gibt es 400 `invalid_projects` bzw. `cannot_drop_projects`.
+  - Die PWA zeigt je Projekt einen Haken, „Die Verbindung bekommt „X“ nicht.“ und nach dem Tipp „Von dir gestrichen: „X““. Die Namen werden beim Tipp festgehalten, weil der Antrag danach nur noch die behaltenen Projekte nennt; in WebKit/Firefox fehlte der Satz sonst.
+  - Swift-Test `testThePersonStrikesProjectsInTheRequestBeforeTheTap` rot→grün; vitest `connectionStrike` nach dem Code geschrieben; neuer E2E-Test mit den Bildern 3c/3d.
+- V3: Die Skripte im Orchestrator (Commit `3513bc01`, `tools/todolino_mcp.py`) öffnen keinen Browser mehr. Sie geben dem Brain den `request_connection`-Antrag und holen die Anmeldung per `--abholen` ab. Eine kaputte Anmeldung wird unter demselben Namen erneuert.
+- Kapitel 8 auf „Stand Runde 5“: 8.4 mit Streichen, 8.6 mit den Entscheidungen; das PDF hat 8 Seiten.
+- Prüfung:
+  - Swift (Filter): 125 Tests, 0 Fehler; vitest 1074; svelte-check 0 Fehler.
+  - E2E connection-requests: Chromium 11, WebKit 10, Firefox 10.
+  - E2E brain-mandate 10, connections 5, mandate-relogin 7, action-requests 2.
+- Offen: Abnahme R5; Frage 84B62AAC (alte Anhänge); Server-Deploy bei Lino.
+
 ## Nachtrag 04.12.2026 (16): Brain verwaltet Verbindungen, Nachforderung nach Abnahme R3 (Karte `5DE65616`, f-97ce0d65; kein Deploy)
 
 - Anlass: Abnahme R3 „Needs changes“ ohne Blocker (`orchestrator/runtime/abnahmen/f-97ce0d65.md`).
@@ -274,6 +292,23 @@ Projekt-Chat je Projekt zuschaltbar; (6) weitere Konten für den Assistenten tr�
 Rolle „Bearbeiten“, an einzelnen Karten schreibt „Kommentieren“ weiter. Punkte 3 und 4 weichen von der früheren Empfehlung ab und
 ersetzen die entsprechenden Sätze weiter oben. Gültige Kurzfassung: `chat/kurzfassung-r5.pdf` (10 Seiten); Bilder unverändert.
 Prüfung: Render-Skript 0 Befunde, `check.test.mjs` 6 von 6 grün. Nächster Schritt: 10a (Reiter „Chat“), sobald beauftragt.
+
+**Fassung 6 (04.12.2026): Abnahme Runde 5 eingearbeitet, weiter nichts gebaut.** Die Rolle „Kommentieren“ ist jetzt eindeutig
+geregelt (`konzept.md` §10.3, Tabelle): im Projekt-Chat mitlesen, in Gesprächen an Karten schreiben wie heute, auch im Reiter
+„Chat“. Acht neue Bilder `chat/png/projekt-chat-kommentieren-{karte,projekt}-*-r6.png`, Kurzfassung `chat/kurzfassung-r6.pdf`
+(10 Seiten, ersetzt r5). Außerdem: Linos Zitat zur Rolle „Bearbeiten“ ungekürzt, Ablauf nach „Bei Lino anfragen“ als Vorschlag
+beschrieben (§10.7), zwei Textfehler bereinigt. Geprüft: Render-Prüfung 0 Befunde, `node --test design/ux-konzept/check.test.mjs`
+6 von 6. Offen (freiwillige Nits der Abnahme): siehe `chat/kartentexte.md`, Befundtabelle Fassung 5. Nächster Schritt
+unverändert: 10a, sobald beauftragt.
+
+**Fassung 7 (04.12.2026): Abnahme Runde 6 eingearbeitet, weiter nichts gebaut.** Neue Regel in `konzept.md` §10.3 (aus dem
+heutigen Stand abgeleitet, nicht von Lino entschieden): Eine offene Rückfrage sieht jede Rolle; beantworten kann, wer
+„Kommentieren“ oder mehr hat; „nur mitlesen“ steht an jedem Gespräch ohne Schreibrecht. 16 Bilder `-r7`
+(`projekt-chat-kommentieren-*`, `projekt-chat-nur-lesen*`, neu `projekt-chat-nur-lesen-karte`), Kurzfassung
+`chat/kurzfassung-r7.pdf` (10 Seiten, ersetzt r6). Alle 17 Dateien hängen an Karte `8085EBED` (Build `f-c0b57a81-r7`). An der
+Karte gelten 97 Dateien (`chat/inventar.md`), 112 sind überholt (`chat/ueberholte-anhaenge.md`); die Löschung ist im
+Kartenkommentar E21246DA bei Lino beantragt, gelöscht ist nichts. Geprüft: Render-Prüfung 0 Befunde,
+`node --test design/ux-konzept/check.test.mjs` 6 von 6. Nächster Schritt unverändert: 10a, sobald beauftragt.
 
 ## Nachtrag 03.12.2026 (8): Telefon T1-4 Runner-Sprach-Worker (Karte `044F3620`, Erwartung f-034eb903; nur Doku hier, Code im Apple-Repo)
 

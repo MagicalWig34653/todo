@@ -164,8 +164,11 @@ enum ConnectionRequestService {
     static func describe(_ args: [String: String], user: User, on tx: any Database) async throws -> ConfirmableAction.Description {
         let p = try await prepare(args, user: user, on: tx)
         let access = ProjectAccess(user: user, db: tx)
-        var names: [String] = []
-        for id in p.adds { names.append(try await access.project(id).name) }
+        var names: [String] = [], projects: [ImpactProject] = []
+        for id in p.adds {
+            let name = try await access.project(id).name
+            names.append(name); projects.append(ImpactProject(id: id, name: name))
+        }
         var text: String
         // Wording of chapter 8.4 (Berechtigungskonzept): consequence first, then whether a new connection comes into being.
         if let target = p.target {
@@ -180,8 +183,19 @@ enum ConnectionRequestService {
         }
         text += ". Begründung (Zitat): „\(p.authority.quote)“"
         let targetID = try p.target?.requireID() ?? UUID(uuidString: args["clientID"] ?? "") ?? UUID()
-        return .init(summary: text, impact: ActionImpact(targetType: "connection", targetID: targetID, targetName: p.name, destructive: false),
+        return .init(summary: text, impact: ActionImpact(targetType: "connection", targetID: targetID, targetName: p.name, destructive: false,
+                                                         projects: projects.isEmpty ? nil : projects),
                      projectIDs: [])
+    }
+
+    /// V2 (Lino 4.12.: „Keine Sperrliste, du streichst im Antrag“): the person drops requested projects with the tap. Only
+    /// projects of the request (`invalid_projects`); the struck ones are kept in `droppedProjectIDs` for the record.
+    static func strike(_ drop: [UUID], from args: inout [String: String]) throws {
+        let requested = list(args["projectIDs"])
+        let struck = Set(drop.map(\.uuidString))
+        guard struck.isSubset(of: Set(requested)) else { throw Abort(.badRequest, reason: "invalid_projects") }
+        args["projectIDs"] = requested.filter { !struck.contains($0) }.joined(separator: ",")
+        args["droppedProjectIDs"] = requested.filter(struck.contains).joined(separator: ",")
     }
 
     /// Runs after the tap, inside the confirmation transaction (sharing graph locked).
