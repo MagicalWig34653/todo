@@ -1,0 +1,18 @@
+version: '3.8'
+# Optional overlay: OpenAI speech output by the server (card E0D21E27, contracts/voice.yaml 1.5.0).
+# scripts/swarm-deploy.sh adds this file automatically when OPENAI_TTS_ENABLED=true is set in the env file.
+# Needs the external Swarm secret todo_openai_key (name via OPENAI_KEY_SECRET):
+#   read -rs KEY && printf '%s' "$KEY" | docker secret create todo_openai_key - && unset KEY
+# The key is mounted as a file (/run/secrets/openai_key) and never appears in the image, the env file or the repository.
+x-openai: &openai
+  environment:
+    OPENAI_API_KEY_FILE: /run/secrets/openai_key
+    TODO_TTS_MONTHLY_LIMIT_CENTS: ${TODO_TTS_MONTHLY_LIMIT_CENTS:-}
+  secrets: [openai_key]
+services:
+  backend: *openai
+  backend-pinned: *openai
+secrets:
+  openai_key:
+    external: true
+    name: ${OPENAI_KEY_SECRET:-todo_openai_key}

@@ -149,6 +149,7 @@ enum AccountLock {
         try await PushOutbox.query(on: db).filter(\.$userID == uid).delete()
         try await UsageDaily.query(on: db).filter(\.$userID == uid).delete()
         try await UsageSetting.query(on: db).filter(\.$userID == uid).delete()
+        try await VoiceSpeechUsage.query(on: db).filter(\.$ownerID == uid).delete()
         let deviceIDs = try await RunnerDevice.query(on: db).filter(\.$ownerID == uid).all().map { try $0.requireID() }
         if !deviceIDs.isEmpty {
             try await RunnerPairing.query(on: db).filter(\.$deviceID ~~ deviceIDs).delete()
@@ -231,7 +232,10 @@ struct AccountLockController: RouteCollection {
         /// Cost efficiency (ADR 0038): the account's reported counters and its own prices and thresholds.
         let usage: [ExportUsage]
         let usageSettings: UsageOwnSettings
+        /// OpenAI voice cost counted by the server, per month (card E0D21E27).
+        let speechUsage: [ExportSpeechUsage]
     }
+    struct ExportSpeechUsage: Content { let month: String, characters: Int, costMicroEUR: Int }
     struct ExportUsage: Content {
         let day: String, sessionKey: String, model: String, provider: String
         let inputTokens: Int64, outputTokens: Int64, cacheWriteTokens: Int64, cacheWrite1hTokens: Int64, cacheReadTokens: Int64
@@ -298,12 +302,15 @@ struct AccountLockController: RouteCollection {
                         projectID: r.projectID.flatMap { readable.contains($0) ? $0 : nil }, commits: r.commits, cardUpdates: r.cardUpdates)
         }
         let usageSettings = try await UsageService(user: user, db: db).ownSettings()
+        let speechUsage = try await VoiceSpeechUsage.query(on: db).filter(\.$ownerID == uid).sort(\.$month).all().map {
+            ExportSpeechUsage(month: $0.month, characters: $0.characters, costMicroEUR: $0.costMicroEUR)
+        }
         let document = ExportDocument(
             exportedAt: Date(),
             account: ExportAccount(id: uid, displayName: user.displayName, username: user.username, isAdmin: user.isAdmin,
                                    createdAt: user.createdAt, email: email),
             projects: projects, tasks: tasks, comments: comments, labels: labels,
-            channelMessages: channelMessages, voicePrivacy: voicePrivacy, usage: usage, usageSettings: usageSettings)
+            channelMessages: channelMessages, voicePrivacy: voicePrivacy, usage: usage, usageSettings: usageSettings, speechUsage: speechUsage)
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]

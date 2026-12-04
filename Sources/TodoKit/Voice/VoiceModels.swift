@@ -30,6 +30,9 @@ final class VoiceJob: Model, @unchecked Sendable {
     @Field(key: "created_at") var createdAt: Date
     @Field(key: "expires_at") var expiresAt: Date
     @OptionalField(key: "ended_at") var endedAt: Date?
+    /// The server's answer as it may be spoken by OpenAI: nil before `/transcript`, empty when it must stay local, cleared
+    /// when the job ends.
+    @OptionalField(key: "speech_text") var speechText: String?
     init() {}
 
     var isEnded: Bool { ["done", "failed", "expired"].contains(state) }
@@ -120,5 +123,12 @@ struct AddAttachmentCreatedAt: AsyncMigration {
 func configureVoice(_ app: Application) {
     app.migrations.add(AddVoiceJobs())
     app.migrations.add(AddAttachmentCreatedAt())
+    app.migrations.add(AddVoiceSpeech())
+    do { app.speechConfig = try SpeechConfig.fromEnvironment(get: { Environment.get($0) }) }
+    catch {
+        // Fail closed: a typo switches the OpenAI voice off (the runners speak locally), it never means "unlimited".
+        app.logger.error("OpenAI speech output is off: \(error)")
+        app.speechConfig = SpeechConfig()
+    }
     app.lifecycle.use(VoiceExpiryWorker(app: app))
 }
