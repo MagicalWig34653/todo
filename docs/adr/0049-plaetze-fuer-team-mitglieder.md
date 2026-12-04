@@ -30,3 +30,7 @@ Ersetzt in ADR 0047 den Satz „Der Schnappschuss gehört dem schreibenden Konto
 ## Folgen
 
 Additiv: `contracts/seats.yaml` 1.1.0 (neue Felder `shared`, `visibleTo`, neuer Endpunkt `PUT /v1/seats/visibility`), neue Tabelle `seat_visibility` (Migration `CreateSeatVisibility`). Bestehende Clients lesen `snapshot` unverändert.
+
+## Nachtrag 04.12.2026 (Karte 42EBA1D0, Lino 14:25; `contracts/seats.yaml` 1.4.0)
+
+Bei Projekten, die das Mitglied (und über MCP die Verbindung) lesen darf, trägt ein belegter Platz jetzt das Lagebild: `activity` (sonst der Satz aus `job`), `verdict`, `history`, `waitingFor`. Für alle anderen Projekte bleibt es bei „Belegt“ ohne Text. Kopf, Tags, `blockReason`, Aufträge (`orders`), `idleWithWork`, `verdicts` und Prüfer sieht weiterhin nur der Besitzer.
