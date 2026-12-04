@@ -26,6 +26,9 @@ export function groupSeats<T extends AnySeat>(seats: readonly T[]): SeatGroup<T>
 /** An own seat; `assigned` marks the instant seat that waits with a card handed to it by hand. */
 export type OwnSeat = Seat & { assigned?: boolean };
 
+/** The person's own instant seat has one name in every state; the other seats are known by their id. */
+export const seatName = (s: { id: string; kind: string }): string => (s.kind === 'instant' ? t('seats.instant.name') : s.id);
+
 /**
  * The own seats including the instant seat: it is always offered once seats are reported, even if the report has none.
  * With a card waiting it counts as taken, so the summary line matches the tiles; a blocked one stays blocked.

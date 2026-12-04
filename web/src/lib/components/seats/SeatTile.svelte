@@ -2,7 +2,7 @@
 	import type { Seat } from '#lib/api.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { t } from '#lib/i18n/index.js';
-	import { type AnySeat, deadlineInfo, lastSignText, otherProjectHint, seatBlockedText, seatCardRef, seatShowsOtherProject, seatStateInfo, sinceText } from '#lib/seats.js';
+	import { type AnySeat, deadlineInfo, lastSignText, otherProjectHint, seatBlockedText, seatCardRef, seatShowsOtherProject, seatStateInfo, sinceText, seatName } from '#lib/seats.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import ProjectMark from '../now/ProjectMark.svelte';
 	import CalendarClock from '@lucide/svelte/icons/calendar-clock';
@@ -40,7 +40,7 @@
 
 <li class={['flex min-w-0 flex-col gap-2 rounded-xl border p-3.5', box]} data-testid="seat-tile" data-seat={seat.id} data-state={seat.state} data-kind={seat.kind} data-other-project={other || undefined}>
 	<div class="flex min-w-0 items-center justify-between gap-2">
-		<svelte:element this={`h${level}`} class="min-w-0 text-base font-semibold [overflow-wrap:anywhere]" data-testid="seat-name">{seat.id}</svelte:element>
+		<svelte:element this={`h${level}`} class="min-w-0 text-base font-semibold [overflow-wrap:anywhere]" data-testid="seat-name">{seatName(seat)}</svelte:element>
 		<Badge class={['shrink-0 text-[13px]', pill]} data-testid="seat-state"><Icon aria-hidden="true" />{state.text}</Badge>
 	</div>
 

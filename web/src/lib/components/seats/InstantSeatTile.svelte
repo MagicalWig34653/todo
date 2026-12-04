@@ -88,7 +88,10 @@
 			await tick();
 			withdrawButton?.focus();
 		} catch (e) {
-			error = instantErrorText(e instanceof ApiError ? e : null);
+			const refusal = e instanceof ApiError ? e : null;
+			error = instantErrorText(refusal);
+			// This card cannot be handed over (finished, gone or no longer writable): do not offer it again.
+			if (refusal && (refusal.reason === 'task_done' || refusal.status === 403 || refusal.status === 404)) hits = hits?.filter((h) => h.id !== taskID) ?? null;
 		} finally {
 			busy = false;
 		}
