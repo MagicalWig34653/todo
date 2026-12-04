@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 04.12.2026 (25): CI stabil (`EDE35954`, `92FA980D`, f-d9c8869a)
+
+- Stand: Fixes in PR #36 (STATUS Nachtrag 25), nur Tests und Workflows.
+- Nächster Schritt: nach dem Merge zwei grüne CI- und Pages-Läufe auf main abwarten. `cold-start-requests` und `assignment:340` bekommen eigene Karten.
+
 ## Checkpoint 03.12.2026 – Claude-API Stufe 1 (`A3402FAD`)
 
 - **Stand:**

@@ -1,5 +1,27 @@
 # Status
 
+## Nachtrag 04.12.2026 (25): CI stabil, E2E-Flake, Pages, SQLite-Lock (Karten `EDE35954` und `92FA980D`, f-d9c8869a; nur Tests und Workflows, kein Deploy)
+
+- **E2E auf main:** 41 von 130 Läufen rot (27.11. bis 4.12.). Die meisten waren echte Regressionen, die danach behoben wurden.
+  - `sidebar-attention:496` war kein Flake: Linux zeichnet die Ziffern breiter, beide roten Läufe maßen `toNext: 1`. Behoben seit `0aa807e8`.
+  - Als echte Flakes zählen Läufe, die auf demselben Commit rot und grün waren oder nach einem Rerun grün wurden:
+    - `review-variants:167` 5×
+    - `cold-start-requests` 2×
+    - `assignment:340` 2×
+    - Rest einzeln, teils `net::ERR_NETWORK_CHANGED` des Runners
+- **review-variants:** Das älteste Review steht zuletzt, etwa einen Bildschirm unter dem Fenster.
+  - Seine `loading="lazy"`-Bilder luden in 5 s nicht (0 von 2).
+  - `imagesLoaded` scrollt jetzt jedes Bild zuerst ins Bild. Die Prüfung (vollständig geladen, mit Größe) bleibt.
+- **E2E-Schleifen:** `e2e.yml` hat die Dispatch-Eingabe `specs`, z. B. `gh workflow run e2e.yml -f image-tag=sha-… -f specs="review-variants:chromium review-variants:chromium"`.
+- **Pages:** 15 von 100 Läufen rot.
+  - „Found 0 artifact(s)“: deploy-pages fragte 0,4 s nach dem Upload im selben Job.
+  - „Artifact count is 2“: Rerun, das Artefakt des alten Versuchs lag noch da.
+  - Jetzt laufen Build und Deploy in getrennten Jobs; der Artefaktname trägt den Versuch und geht per Job-Output an den Deploy-Job.
+- **pipeline-e2e:** Die `sqlite3`-CLI hatte keinen busy timeout und brach während Server-Schreibzugriffen mit Exit 5 ab. Jetzt wartet sie bis zu 5 s (`.timeout 5000`).
+- **Offen:**
+  - `cold-start-requests`: 11 statt höchstens 10 Aufrufe vor dem ersten Inhalt, ein doppelter Lesezugriff der App. Das braucht eine Produktänderung, nicht diesen Auftrag.
+  - `assignment:340`: Der Hinweis nach einem fehlgeschlagenen „Für mich“ kam nicht innerhalb von 5 s. Die Ursache ist nicht belegt.
+
 ## Nachtrag 03.12.2026 – Claude-API Stufe 1, Chat-Antworten des Servers (Karte `A3402FAD`, Branch `t3/claude-api-chat-stufe1`; kein Deploy, kein echter API-Aufruf)
 
 - **Was:** Der Server beantwortet Nachrichten von Personen im Karten-Chat selbst über die Anthropic-API.
