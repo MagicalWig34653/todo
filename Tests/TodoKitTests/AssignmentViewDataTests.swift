@@ -261,7 +261,7 @@ final class AssignmentViewDataTests: XCTestCase {
         let push = read("push.yaml")
         XCTAssertTrue(push.contains("version: 1.4.0") && push.contains("TODO_ASSIGNMENT"))
         let feed = read("feed.yaml")
-        XCTAssertTrue(feed.contains("version: 1.3.0") && feed.contains("concernsMe") && feed.contains("assigneeName"))
+        XCTAssertTrue(feed.contains("version: 1.4.0") && feed.contains("concernsMe") && feed.contains("assigneeName"))
         let center = read("command-center.yaml")
         XCTAssertTrue(center.contains("version: 1.14.0"))
         for word in ["concerningQuestions", "concerningReviews", "concerningPlans", "assigneeName"] { XCTAssertTrue(center.contains(word), word) }
