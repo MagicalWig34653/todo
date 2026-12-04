@@ -29,6 +29,7 @@
 
 - Stand: Das Kartenfenster ersetzt das Aufgabenfenster. Es hat drei Reiter, schlanke Zeilen mit Menü „⋯“ und leitet alte Adressen weiter. Klickwege und Bilder liegen in `design/ux-konzept/schritt-2/`, Details in STATUS 03.12. Kein Deploy.
 - Abnahme-Nacharbeit 04.12. (B1–B11): gemeinsames Kartenmenü mit Status, Planung am Handy oben, Barrierefreiheit, Notizen nur im Verlauf, deutscher Anhang-Knopf, Gründe ohne Recht, Bilder mit „Hier prüfen“, Klickwege 1/2b/3. Details in STATUS 04.12.
+- Abnahme-Runde 3 04.12. (B1–B9): Status unter dem Titel, Seitenspalte ohne Recht nur lesend mit Grund, erster Handy-Bildschirm mit Beschreibung und Reitern („Weitere Felder“), Schalter ohne „Wächter“, 20 neue Sammelbilder unter `design/ux-konzept/schritt-2/sammelbilder/`. Details in STATUS 04.12. (Runde 3).
 - Nächster Schritt: neue Abnahme bzw. Lino probiert es auf dem Handy aus (Review an der Karte). Schritt 3 „Navigation“ gibt es nur auf Auftrag.
 
 ## Checkpoint 03.12.2026: Konzept Berechtigungen und Sichtbarkeit (`C10D41E1`, f-6f70df6f)
