@@ -61,6 +61,32 @@ test('tasks: segments switch the list, the calendar is a second display', async 
 	await expect(page.getByTestId('calendar-view')).toBeVisible();
 });
 
+test('tasks: the list shows a placeholder while it loads and a retry when it fails', async () => {
+	// Late answer: placeholder instead of an empty page (and never "Heute ist nichts fällig" before the answer).
+	let release = () => {};
+	const late = new Promise<void>((r) => (release = r));
+	await page.route('**/v1/planning/today**', async (r) => {
+		await late;
+		await r.continue();
+	});
+	await page.goto('/tasks/upcoming');
+	await page.getByRole('tab', { name: /^Heute/ }).click();
+	await expect(page.getByTestId('planning-loading')).toBeVisible();
+	await expect(page.getByText('Heute ist nichts fällig.')).toHaveCount(0);
+	release();
+	await expect(page.getByTestId('planning-loading')).toHaveCount(0);
+	await page.unroute('**/v1/planning/today**');
+	// Failure: a message with "Erneut versuchen" in the list, no false empty state; the retry loads the list.
+	await page.route('**/v1/planning/upcoming**', (r) => r.abort());
+	await page.getByRole('tab', { name: 'Anstehend' }).click();
+	const failed = page.getByTestId('planning-failed');
+	await expect(failed).toContainText('Konnte nicht geladen werden.');
+	await expect(page.getByText('Keine anstehenden Fälligkeiten.')).toHaveCount(0);
+	await page.unroute('**/v1/planning/upcoming**');
+	await failed.getByRole('button', { name: 'Erneut versuchen' }).click();
+	await expect(failed).toHaveCount(0);
+});
+
 test('"Für dich" reaches overview, now, activity, brain, seats and costs until step 4', async () => {
 	await page.goto('/for-you');
 	const more = page.getByRole('navigation', { name: 'Mehr in Für dich' });

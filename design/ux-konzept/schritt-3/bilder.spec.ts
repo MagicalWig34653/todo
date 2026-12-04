@@ -121,15 +121,23 @@ test('Schritt 3 Bilder', async ({ browser, playwright }) => {
 				await page.keyboard.press('Escape');
 			}
 			if (NEW) {
-				// Loading: the server answers late (skeleton instead of an empty page).
-				// Every API answer is late (the first load of the app); the navigation and the skeleton must show meanwhile.
-				await page.route('**/v1/**', async (r) => {
+				// Loading: the list of "Heute" answers late (placeholder, the navigation is usable meanwhile).
+				await page.goto('/tasks/upcoming');
+				await settle(page);
+				await page.route('**/v1/planning/today**', async (r) => {
 					await new Promise((res) => setTimeout(res, 15_000));
 					await r.continue().catch(() => undefined);
 				});
-				await page.goto('/tasks');
-				await page.waitForTimeout(1500);
+				await page.getByTestId('tasks-segment-today').click();
+				await page.waitForTimeout(1200);
 				await shot('laden');
+				await page.unrouteAll({ behavior: 'ignoreErrors' });
+				// Error: the list cannot be loaded (message with "Erneut versuchen" instead of "nichts fällig").
+				await page.route('**/v1/planning/upcoming**', (r) => r.abort());
+				await page.getByTestId('tasks-segment-upcoming').click();
+				await page.getByTestId('planning-failed').waitFor().catch(() => undefined);
+				await page.waitForTimeout(600);
+				await shot('fehler');
 				await page.unrouteAll({ behavior: 'ignoreErrors' });
 			}
 			await c.close();

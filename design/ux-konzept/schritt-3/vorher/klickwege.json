@@ -271,20 +271,33 @@
  {
   "device": "handy",
   "task": "2b Frage beantworten (über Überblick)",
-  "failedAfter": [],
-  "error": "TimeoutError: locator.waitFor: Timeout 6000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('navigation', { name: 'Mehr in Für dich' }).getByRole('link', { name: 'Überblick', exact: true }) to be visible\u001b[22m\n"
+  "clicks": 4,
+  "steps": [
+   "Tableiste „Menü“",
+   "Seitenleiste „Überblick“",
+   "Abschnitt „Offene Fragen“",
+   "Option „Ja“"
+  ]
  },
  {
   "device": "handy",
   "task": "3 Review entscheiden (über Überblick)",
-  "failedAfter": [],
-  "error": "TimeoutError: locator.waitFor: Timeout 6000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('navigation', { name: 'Mehr in Für dich' }).getByRole('link', { name: 'Überblick', exact: true }) to be visible\u001b[22m\n"
+  "clicks": 4,
+  "steps": [
+   "Tableiste „Menü“",
+   "Seitenleiste „Überblick“",
+   "Abschnitt „Reviews“",
+   "„Freigeben“"
+  ]
  },
  {
   "device": "handy",
   "task": "4 Projekt wechseln",
-  "failedAfter": [],
-  "error": "TimeoutError: locator.waitFor: Timeout 6000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: /^Projekte/ }) to be visible\u001b[22m\n"
+  "clicks": 2,
+  "steps": [
+   "Tableiste „Menü“",
+   "Projekt „Wetterstation“ bzw. „Rezeptbuch“ (nach 1 Bildschirm(en) Scrollen)"
+  ]
  },
  {
   "device": "handy",
@@ -299,59 +312,75 @@
  {
   "device": "handy",
   "task": "N1 Heute öffnen",
-  "failedAfter": [],
-  "error": "TimeoutError: locator.waitFor: Timeout 6000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: /^Aufgaben/ }) to be visible\u001b[22m\n"
+  "clicks": 1,
+  "steps": [
+   "Tableiste „Heute“"
+  ]
  },
  {
   "device": "handy",
   "task": "N2 Anstehend öffnen",
-  "failedAfter": [],
-  "error": "TimeoutError: locator.waitFor: Timeout 6000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: /^Aufgaben/ }) to be visible\u001b[22m\n"
+  "clicks": 1,
+  "steps": [
+   "Tableiste „Anstehend“"
+  ]
  },
  {
   "device": "handy",
   "task": "N3 Eingang öffnen",
-  "failedAfter": [],
-  "error": "TimeoutError: locator.waitFor: Timeout 6000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: /^Aufgaben/ }) to be visible\u001b[22m\n"
+  "clicks": 2,
+  "steps": [
+   "Tableiste „Menü“",
+   "Seitenleiste „Eingang“"
+  ]
  },
  {
   "device": "handy",
   "task": "N4 Kalender öffnen",
-  "failedAfter": [],
-  "error": "TimeoutError: locator.waitFor: Timeout 6000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: /^Aufgaben/ }) to be visible\u001b[22m\n"
+  "clicks": 2,
+  "steps": [
+   "Tableiste „Menü“",
+   "Seitenleiste „Kalender“"
+  ]
  },
  {
   "device": "handy",
   "task": "N5 Teams öffnen",
-  "failedAfter": [
-   "Konto-Menü",
-   "„Einstellungen“"
-  ],
-  "error": "TimeoutError: locator.waitFor: Timeout 6000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByTestId('settings-link-teams') to be visible\u001b[22m\n"
+  "clicks": 2,
+  "steps": [
+   "Tableiste „Menü“",
+   "Seitenleiste „Teams“"
+  ]
  },
  {
   "device": "handy",
   "task": "N6 Agenten (Runner) öffnen",
-  "failedAfter": [
-   "Konto-Menü",
-   "„Einstellungen“"
-  ],
-  "error": "TimeoutError: locator.waitFor: Timeout 6000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByTestId('settings-link-agenten') to be visible\u001b[22m\n"
+  "clicks": 3,
+  "steps": [
+   "Tableiste „Menü“",
+   "Seitenleiste „Mehr“",
+   "Seitenleiste „Agenten“"
+  ]
  },
  {
   "device": "handy",
   "task": "N7 Hilfe: Tastaturkürzel",
-  "failedAfter": [
+  "clicks": 3,
+  "steps": [
    "Konto-Menü",
-   "„Hilfe“"
-  ],
-  "error": "TimeoutError: locator.waitFor: Timeout 6000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByTestId('settings-link-tastaturkuerzel') to be visible\u001b[22m\n"
+   "„Hilfe“",
+   "„Tastaturkürzel“"
+  ]
  },
  {
   "device": "handy",
   "task": "N8 Aktivität öffnen",
-  "failedAfter": [],
-  "error": "TimeoutError: locator.waitFor: Timeout 6000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('navigation', { name: 'Mehr in Für dich' }).getByRole('link', { name: 'Aktivität', exact: true }) to be visible\u001b[22m\n"
+  "clicks": 3,
+  "steps": [
+   "Tableiste „Menü“",
+   "Seitenleiste „Mehr“",
+   "Seitenleiste „Aktivität“"
+  ]
  },
  {
   "device": "handy",
@@ -421,17 +450,17 @@
   "task": "Für dich: Karten",
   "cards": [
    {
-    "kind": "question",
+    "kind": "review",
     "y": 286,
     "buttons": [
      "Weitergeben",
-     "Ja",
-     "Nein"
+     "Annehmen",
+     "Änderungen anfordern"
     ]
    },
    {
     "kind": "review",
-    "y": 550,
+    "y": 572,
     "buttons": [
      "Weitergeben",
      "Annehmen",
@@ -440,25 +469,7 @@
    },
    {
     "kind": "review",
-    "y": 836,
-    "buttons": [
-     "Weitergeben",
-     "Annehmen",
-     "Änderungen anfordern"
-    ]
-   },
-   {
-    "kind": "review",
-    "y": 1070,
-    "buttons": [
-     "Weitergeben",
-     "Annehmen",
-     "Änderungen anfordern"
-    ]
-   },
-   {
-    "kind": "review",
-    "y": 1262,
+    "y": 806,
     "buttons": [
      "Weitergeben",
      "Annehmen",
@@ -467,7 +478,7 @@
    },
    {
     "kind": "overdue",
-    "y": 1476,
+    "y": 998,
     "buttons": [
      "Erledigt"
     ]

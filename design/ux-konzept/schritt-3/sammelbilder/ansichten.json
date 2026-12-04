@@ -1,32 +1,85 @@
 [
- {"id": "vorher-nachher-navigation", "pair": "fuer-dich", "title": "Hauptnavigation am Handy: vorher und nachher",
-  "check": "Vorher fünf Reiter mit „Menü“ (Schublade mit allen übrigen Ansichten). Nachher unten vier Bereiche: Für dich · Aufgaben · Projekte · Suche, kein „Menü“; oben rechts der Avatar für Einstellungen."},
- {"id": "vorher-nachher-projekte", "pair": "projekte", "title": "Weg zu den Projekten am Handy: vorher und nachher",
-  "check": "Vorher steckten die Projekte in der Schublade hinter „Menü“. Nachher ist „Projekte“ ein eigener Reiter mit „Zuletzt“ (zuletzt geöffnete Projekte), Favoriten und dem Projektbaum."},
- {"id": "fuer-dich", "title": "Für dich mit der neuen Navigation",
-  "check": "Am Computer links nur die vier Bereiche, „Aufgabe erstellen“ und darunter die Projekte; am Handy die Tableiste unten. Oben auf „Für dich“ die Knöpfe „Überblick, Aktivität, Brain, Plätze, Kosteneffizienz“."},
- {"id": "aufgaben-heute", "title": "Bereich Aufgaben, Segment Heute",
-  "check": "Überschrift „Aufgaben“, darunter die Segmente Heute · Anstehend · Als Nächstes · Eingang mit Zahl; rechts oben „Liste | Kalender“. „Heute“ ist ausgewählt und zeigt die heute fälligen Karten."},
- {"id": "aufgaben-eingang", "title": "Bereich Aufgaben, Segment Eingang",
-  "check": "Dieselbe Leiste, jetzt ist „Eingang“ ausgewählt; die Karten ohne Datum stehen darunter."},
- {"id": "kalender", "title": "Bereich Aufgaben, Darstellung Kalender",
-  "check": "Der Kalender ist keine eigene Ansicht mehr, sondern die Darstellung „Kalender“ im Bereich Aufgaben (Knopf rechts oben gedrückt)."},
- {"id": "projekte", "title": "Bereich Projekte",
-  "check": "Überschrift „Projekte“ mit „Projekt anlegen“, darunter „Zuletzt“ mit den zuletzt geöffneten Projekten, dann Favoriten, Meine Projekte und Teams."},
- {"id": "suche", "title": "Bereich Suche",
-  "check": "Suchfeld oben; „Gespeicherte Filter“ und „Labels verwalten“ stehen hier (früher eigene Ansicht „Filter & Labels“)."},
- {"id": "konto-menue", "phoneOnly": true, "title": "Handy: Avatar oben rechts öffnet das Konto-Menü",
-  "check": "Ein Tipp auf den Avatar zeigt Name, „Einstellungen“ und „Abmelden“; über „Einstellungen“ erreicht man Teams, Agenten und Hilfe."},
- {"id": "teams", "title": "Teams jetzt unter Einstellungen",
-  "check": "„Teams“ steht in den Einstellungen in der Gruppe Zugang (Adresse /settings/teams; die alte Adresse /teams leitet hierher)."},
- {"id": "hilfe", "title": "Hilfe jetzt als Gruppe in den Einstellungen",
-  "check": "Ganz unten in den Einstellungen die Gruppe „Hilfe“ mit Erste Schritte, Tastaturkürzel, Agentenhandbuch und Über; die alte Adresse /help leitet zu „Erste Schritte“."},
- {"id": "leer-aufgaben", "title": "Leerzustand: neue Person ohne Aufgaben",
-  "check": "Der Bereich Aufgaben sagt, dass für heute nichts ansteht, und zeigt den nächsten Schritt; die Segmente sind trotzdem da."},
- {"id": "leer-projekte", "title": "Leerzustand: neue Person ohne Projekte",
-  "check": "Ohne Projekte steht „Projekt anlegen“ oben und unter „Meine Projekte“ der Hinweis, dass noch keine Projekte da sind; kein leeres „Zuletzt“."},
- {"id": "einstellungen-ohne-admin", "title": "Einstellungen ohne Admin-Rechte",
-  "check": "Eine Person ohne Admin-Rechte sieht Teams, Agenten und Hilfe, aber keine Admin-Einträge (z. B. Benutzer); kein toter Knopf."},
- {"id": "laden", "title": "Laden: Aufgaben kommen spät vom Server",
-  "check": "Während die Aufgaben laden, zeigt der Bereich graue Platzhalter statt einer leeren Seite; die Navigation ist schon bedienbar."}
+ {
+  "id": "vorher-nachher-navigation",
+  "pair": "fuer-dich",
+  "title": "Hauptnavigation am Handy: vorher und nachher",
+  "check": "Vorher fünf Reiter mit „Menü“ (Schublade mit allen übrigen Ansichten). Nachher unten vier Bereiche: Für dich · Aufgaben · Projekte · Suche, kein „Menü“; oben rechts der Avatar für Einstellungen."
+ },
+ {
+  "id": "vorher-nachher-projekte",
+  "pair": "projekte",
+  "title": "Weg zu den Projekten am Handy: vorher und nachher",
+  "check": "Vorher steckten die Projekte in der Schublade hinter „Menü“. Nachher ist „Projekte“ ein eigener Reiter mit „Zuletzt“ (zuletzt geöffnete Projekte), Favoriten und dem Projektbaum."
+ },
+ {
+  "id": "fuer-dich",
+  "title": "Für dich mit der neuen Navigation",
+  "check": "Am Computer links nur die vier Bereiche, „Aufgabe erstellen“ und darunter die Projekte; am Handy die Tableiste unten. Oben auf „Für dich“ die Knöpfe „Überblick, Aktivität, Brain, Plätze, Kosteneffizienz“."
+ },
+ {
+  "id": "aufgaben-heute",
+  "title": "Bereich Aufgaben, Segment Heute",
+  "check": "Überschrift „Aufgaben“, darunter die Segmente Heute · Anstehend · Als Nächstes · Eingang mit Zahl; rechts oben „Liste | Kalender“. „Heute“ ist ausgewählt und zeigt die heute fälligen Karten."
+ },
+ {
+  "id": "aufgaben-eingang",
+  "title": "Bereich Aufgaben, Segment Eingang",
+  "check": "Dieselbe Leiste, jetzt ist „Eingang“ ausgewählt; die Karten ohne Datum stehen darunter."
+ },
+ {
+  "id": "kalender",
+  "title": "Bereich Aufgaben, Darstellung Kalender",
+  "check": "Der Kalender ist keine eigene Ansicht mehr, sondern die Darstellung „Kalender“ im Bereich Aufgaben (Knopf rechts oben gedrückt)."
+ },
+ {
+  "id": "projekte",
+  "title": "Bereich Projekte",
+  "check": "Überschrift „Projekte“ mit „Projekt hinzufügen“, darunter „Zuletzt“ mit den zuletzt geöffneten Projekten, dann Meine Projekte und Teams."
+ },
+ {
+  "id": "suche",
+  "title": "Bereich Suche",
+  "check": "Suchfeld oben; „Gespeicherte Filter“ und „Labels verwalten“ stehen hier (früher eigene Ansicht „Filter & Labels“)."
+ },
+ {
+  "id": "konto-menue",
+  "phoneOnly": true,
+  "title": "Handy: Avatar oben rechts öffnet das Konto-Menü",
+  "check": "Ein Tipp auf den Avatar oben rechts zeigt Name, Einstellungen, Berechtigungen & Zugriff, Darstellung, Hilfe und Abmelden; Teams und Agenten erreicht man über „Einstellungen“."
+ },
+ {
+  "id": "teams",
+  "title": "Teams jetzt unter Einstellungen",
+  "check": "„Teams“ steht in den Einstellungen in der Gruppe Zugang (Adresse /settings/teams; die alte Adresse /teams leitet hierher)."
+ },
+ {
+  "id": "hilfe",
+  "title": "Hilfe jetzt als Gruppe in den Einstellungen",
+  "check": "Ganz unten in den Einstellungen die Gruppe „Hilfe“ mit Erste Schritte, Tastaturkürzel, Agentenhandbuch und Über; die alte Adresse /help leitet zu „Erste Schritte“."
+ },
+ {
+  "id": "leer-aufgaben",
+  "title": "Leerzustand: neue Person ohne Aufgaben",
+  "check": "Eine neue Person ohne Aufgaben sieht die Segmente und „Heute ist nichts fällig.“; neue Aufgaben legt sie mit „+“ oben rechts an."
+ },
+ {
+  "id": "leer-projekte",
+  "title": "Leerzustand: neue Person ohne Projekte",
+  "check": "Ohne Projekte steht oben „Projekt hinzufügen“ und unter „Meine Projekte“ der Hinweis, dass noch keine Projekte da sind; kein leeres „Zuletzt“."
+ },
+ {
+  "id": "einstellungen-ohne-admin",
+  "title": "Einstellungen ohne Admin-Rechte",
+  "check": "Eine Person ohne Admin-Rechte sieht Teams, Agenten und Hilfe, aber keine Admin-Einträge (z. B. Benutzer); kein toter Knopf."
+ },
+ {
+  "id": "laden",
+  "title": "Laden: die Liste „Heute“ kommt spät vom Server",
+  "check": "Während die Liste lädt, stehen graue Platzhalter unter den Segmenten statt einer leeren Seite oder „Heute ist nichts fällig“; Tableiste und Segmente sind schon bedienbar."
+ },
+ {
+  "id": "fehler",
+  "title": "Fehler: die Liste „Anstehend“ kann nicht geladen werden",
+  "check": "Statt „Keine anstehenden Fälligkeiten.“ steht „Konnte nicht geladen werden.“ mit dem Knopf „Erneut versuchen“ direkt in der Liste."
+ }
 ]

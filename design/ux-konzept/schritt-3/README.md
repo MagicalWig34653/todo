@@ -28,7 +28,28 @@ Gemessen mit [`../ist/klickwege.spec.ts`](../ist/klickwege.spec.ts) (erkennt alt
 Vorher: Build von `7bb11f0f`; nachher: dieser Branch. Natives Backend, frische SQLite, Chromium headless, Handy 390 px mit Touch.
 Ergebnisse: [`vorher/klickwege.json`](vorher/klickwege.json), [`nachher/klickwege.json`](nachher/klickwege.json).
 
-KLICKWEGE_TABELLE
+| Weg | Computer vorher → jetzt | Handy vorher → jetzt |
+|---|---:|---:|
+| 1 Karte anlegen (im offenen Projekt) | 2 → 2 | 2 → 2 |
+| 2 Frage beantworten (Für dich, Option) | 1 → 1 | 1 → 1 |
+| 2b Frage beantworten (über Überblick) | 3 → 3 | 4 → **3** |
+| 3 Review entscheiden (über Überblick) | 3 → 3 | 4 → **3** |
+| 4 Projekt wechseln | 1 (+1 Scrollen) → **1 ohne Scrollen** | 2 (+1 Scrollen) → 2 (+1 Scrollen) |
+| 5 Einstellung: Brain-Vollmacht | 3 (+1 Scrollen) → 3 (+1 Scrollen) | 3 (+1) → 3 (+1) |
+| N1 Heute öffnen | 1 → 1 | 1 → 1 |
+| N2 Anstehend öffnen | 1 → **2** (Aufgaben, Segment) | 1 → **2** |
+| N3 Eingang öffnen | 1 → **2** | 2 → 2 |
+| N4 Kalender öffnen | 1 → **2** (Aufgaben, „Kalender“) | 2 → 2 |
+| N5 Teams öffnen | 1 → **3** (Konto, Einstellungen, Teams) | 2 → **3** |
+| N6 Agenten öffnen | 2 → 3 (+1 Scrollen) | 3 → 3 (+1 Scrollen) |
+| N7 Hilfe: Tastaturkürzel | 2 → 3 (+2 Scrollen) | 3 → 3 (+3 Scrollen) |
+| N8 Aktivität öffnen | 2 → **1** | 3 → **1** |
+| K1–K6, 5b (Karte, Projektgruppen) | unverändert | unverändert |
+
+- Ehrlich: Anstehend, Eingang und Kalender kosten am Computer einen Klick mehr (Bereich, dann Segment), Teams zwei mehr; dafür ist
+  die Seitenleiste von rund 15 Einträgen auf 4 Bereiche geschrumpft und jede Ansicht hat genau einen Ort.
+- Am Handy ist nichts mehr hinter „Menü“ versteckt: Überblick, Review und Aktivität sind kürzer, Teams einen Tipp länger
+  (selten gebraucht, jetzt in den Einstellungen). Tastaturkürzel öffnet am Computer weiter auch die Taste „?“.
 
 ## Bilder
 

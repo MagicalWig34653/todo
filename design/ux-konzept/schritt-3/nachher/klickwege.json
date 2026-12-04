@@ -115,8 +115,8 @@
   "clicks": 3,
   "steps": [
    "Konto-Menü",
-   "„Hilfe“",
-   "„Tastaturkürzel“"
+   "„Einstellungen“",
+   "Eintrag „Tastaturkürzel“ (nach 2 Bildschirm(en) Scrollen)"
   ]
  },
  {
@@ -371,11 +371,12 @@
  {
   "device": "handy",
   "task": "N7 Hilfe: Tastaturkürzel",
-  "failedAfter": [
+  "clicks": 3,
+  "steps": [
    "Konto-Menü",
-   "„Hilfe“"
-  ],
-  "error": "TimeoutError: locator.waitFor: Timeout 6000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByTestId('settings-link-tastaturkuerzel') to be visible\u001b[22m\n\u001b[2m    16 × locator resolved to hidden <a href=\"/settings/shortcuts\" data-testid=\"settings-link-tastaturkuerzel\" class=\"flex min-h-10 w-full items-ce"
+   "„Einstellungen“",
+   "Eintrag „Tastaturkürzel“ (nach 3 Bildschirm(en) Scrollen)"
+  ]
  },
  {
   "device": "handy",
