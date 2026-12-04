@@ -5,6 +5,12 @@
 - Stand: Vergabe und Zurücknehmen in PWA und Server, auf der Warteschlange aus `15E7AF83` aufgebaut (STATUS, ADR 0049 Ergänzung).
 - Nächster Schritt: Brain liest `get_seats.instant` und startet (`08F8989E`); danach Server-Deploy durch Lino.
 
+## Checkpoint 04.12.2026 – Zeitanzeige Langdruck (`330C57F8`)
+
+- **Stand:** Langdruck-Blase für das genaue Datum auf Touch (`1847ef93`), E2E erweitert (`a9803d3e`). Details in STATUS „Nachtrag 04.12.2026 – Zeitanzeige“.
+- **Geprüft:** E2E `timestamps` Chromium 7/7 und WebKit 7/7 grün (lokal, natives Backend).
+- **Nächster Schritt:** Bilder an der Karte, PR nach main. Danach Review durch Lino.
+
 ## Checkpoint 04.12.2026 (25): CI stabil (`EDE35954`, `92FA980D`, f-d9c8869a)
 
 - Stand: Fixes in PR #36 (STATUS Nachtrag 25), nur Tests und Workflows.
