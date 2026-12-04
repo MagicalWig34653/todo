@@ -4,8 +4,19 @@ set -euo pipefail
 cd "$(dirname "$0")/../deploy/swarm"
 STACK=${STACK:-todo}
 [[ "$STACK" =~ ^[a-z][a-z0-9-]*$ ]] || exit 2
-lock="${STACK}_deployment-lock"
-printf 'deployment in progress\n' | docker config create "$lock" - >/dev/null
+# shellcheck source=../deploy/swarm/lock.sh
+. ./lock.sh
+lock=$(lock_name)
+# deploy/swarm/update.sh takes the lock before it writes the tag and hands it over with TODO_DEPLOY_LOCK_TOKEN.
+if [[ -n "${TODO_DEPLOY_LOCK_TOKEN:-}" ]]; then
+  if ! lock_read || [[ "$LOCK_SEEN_TOKEN" != "$TODO_DEPLOY_LOCK_TOKEN" ]]; then
+    echo "Deploy-Sperre $lock gehört nicht diesem Lauf (Übergabe von update.sh fehlgeschlagen); nichts geändert." >&2
+    exit 2
+  fi
+elif ! lock_acquire swarm-deploy.sh "${TODO_IMAGE_TAG:-edge}"; then
+  if lock_read; then lock_report >&2; else echo "Deploy-Sperre $lock konnte nicht angelegt werden: $LOCK_ERR" >&2; fi
+  exit 1
+fi
 migration_running=0
 work_dir=$(mktemp -d "${TMPDIR:-/tmp}/${STACK}-deploy.XXXXXX")
 placement_overlay="$work_dir/placement.yaml"

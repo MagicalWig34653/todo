@@ -33,6 +33,13 @@ Das Skript nimmt eine verteilte Deploy-Sperre über die einmalig anlegbare Swarm
 
 Bei fehlgeschlagenen Migrationen startet kein neuer Backend-Rollout. Bei Timeout/Abbruch während einer möglicherweise noch laufenden Migration bleibt die Sperre absichtlich bestehen. Mit `docker service ps --no-trunc todo_migrate` und `docker inspect TASK_ID` Zustand und Exitcode untersuchen; laufenden Task gegebenenfalls gezielt stoppen und Schema prüfen. Erst nach gesichertem Ende `docker config rm todo_deployment-lock` ausführen. Eine teilweise ausgeführte Migration erfordert fachliche Bewertung vor einer Wiederholung.
 
+**Sperre mit Angaben (ab 04.12.2026, Karte `2A623F30`):**
+- `deploy/swarm/lock.sh` legt die Sperre mit Labels an: Werkzeug, Rechner, Benutzer, PID, Tag.
+- Besteht sie schon, melden `swarm-deploy.sh` und `update.sh`, wer sie hält, seit wann (CreatedAt) und was zu tun ist. `docker config inspect todo_deployment-lock` zeigt dieselben Angaben.
+- Als verwaist gilt eine Sperre nur, wenn keine Migration und kein Rollout laufen und ihr Halter weg ist. Weg heißt: Prozess auf diesem Rechner beendet, oder bei einem anderen oder unbekannten Rechner älter als 15 min.
+- Dann bietet `update.sh` die Freigabe an; man muss „freigeben“ eintippen. Gelöscht wird per ID, nie still und nie mit `--yes`.
+- Endete die letzte Migration mit Fehler, gibt es keine Freigabe, sondern den Prüfhinweis von oben.
+
 ## Rollout und Prüfung
 
 Vor einem Rollout die externe DB und den S3-Speicher sichern und Schemaänderungen auf Kompatibilität mit laufenden alten Replikaten prüfen. `TODO_IMAGE_TAG` auf das neue Image setzen und dasselbe Deploy-Skript aufrufen. Bestehende Replikate bedienen während der Migration weiter Anfragen. Destruktive Schemaänderungen benötigen Wartungsfenster bzw. mehrere kompatible Schritte. Das Skript setzt beim Update unveränderte DB-/Secret-Einstellungen des vorhandenen Migrationsservices voraus; Credential-/Secret-Rotation und Infrastrukturwechsel separat koordinieren, bevor dieser Ablauf wieder verwendet wird.
@@ -143,6 +150,16 @@ Nicht Teil des Skripts: TLS, Reverse Proxy und DNS sind extern. Der Proxy muss a
 `deploy/swarm/update.sh [--env-file F] [--tag TAG] [--stack todo] [--dry-run] [--force] [--yes]` ermittelt den neuesten `sha-<commit>`-Tag auf GHCR (über den Tag `edge`, per Image-Label verifiziert), schreibt ihn als `TODO_IMAGE_TAG` in die Env-Datei (Sicherung als `.bak`), führt über `scripts/swarm-deploy.sh` die Migration mit dem neuen Image aus (mit Deployment-Lock) und beobachtet danach das Rolling Update und `/health/ready`. Vorher die Datenbank sichern (`scripts/backup-db.sh`). Der Trockenlauf (`--dry-run`) wurde gegen die echte Registry geprüft; ein echtes Update auf einem Swarm wurde damit nicht getestet.
 
 **Was ist neu (ab 03.12.2026, Karte `1A69D7DF`):** Vor der Bestätigung (auch bei `--dry-run`) zeigt `update.sh` unter „Was ist neu (<laufender Tag> -> <neuer Tag>):“ die Stichpunkte aller Commits zwischen der laufenden und der neuen Revision (höchstens 40, dann „… und N weitere“). Die Liste schreibt die CI beim Image-Bau mit `scripts/image-changes.sh --label` (die neuesten 200 Commits, je Commit ein Abschnitt; ohne Merges, `[skip ci]`, `ci:`/`test:`-Commits und Commits, die nur Tests, CI oder Doku ändern) gzip- und base64-kodiert in das Image-Label `org.todolino.changes`. `update.sh` liest die Labels beider Images (`org.opencontainers.image.revision`, für alte Images ohne Label der `sha-`-Tag) anonym aus der öffentlichen Registry; auf dem Server ist weder ein GitHub-Token noch ein `docker pull` nötig. Fehlt die Liste (ältere Images, Registry nicht lesbar), erscheint „keine Änderungsliste im Image“, und das Update läuft weiter. Stichpunkte: jede Zeile `Neu: <Stichpunkt>` im Commit-Text, sonst die Betreffzeile ohne Karten-ID. Die Anzeige steckt in `deploy/swarm/changes.sh` (reiner Text, ohne Registry-Zugriff) und taugt mit `scripts/image-changes.sh` auch für andere Deploy-Projekte (`CHANGES_LABEL`, `CHANGES_SKIP_PATHS`). Test: `scripts/test-update.sh` (CI-Job „Deploy scripts“, offline mit Registry-Attrappe).
+
+**Sperre und erneute Prüfung (ab 04.12.2026, Karte `2A623F30`):**
+- `update.sh` zeigt den laufenden Tag („Live:“) und prüft die Deploy-Sperre vor der Bestätigung.
+- Nach der Bestätigung nimmt es die Sperre und prüft erneut:
+  - Wurde die Env-Datei geändert? Dann bricht es ab.
+  - Läuft der Ziel-Tag inzwischen schon? Dann meldet es das und ändert nichts.
+  - Kam ein neuerer Tag dazu? Das prüft es nach mindestens 60 s Warten (`UPDATE_RECHECK_AFTER`); dann bricht es ab.
+- Erst dann schreibt es `TODO_IMAGE_TAG` und übergibt die Sperre an `swarm-deploy.sh` (`TODO_DEPLOY_LOCK_TOKEN`).
+- Scheitert `swarm-deploy.sh`, wird `stack.env.bak` zurückgespielt.
+- Nennt die Env-Datei schon den Ziel-Tag, der Dienst läuft aber mit einem anderen (z. B. nach einem abgebrochenen Update), rollt es trotzdem aus.
 
 ## Nachtrag 30.10.2026: Anhänge in der Datenbank (ADR 0013)
 
