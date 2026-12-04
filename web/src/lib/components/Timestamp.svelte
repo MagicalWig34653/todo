@@ -43,7 +43,7 @@
 		e.stopPropagation();
 	}
 
-	// Place the bubble above (or below) the time, inside the viewport; close it on the next touch elsewhere or on scroll.
+	// Place the bubble above (else below) the time, inside the viewport; close it on the next touch elsewhere or on scroll.
 	$effect(() => {
 		if (!open || !el || !bubble) return;
 		// Fixed position relative to the viewport even inside transformed dialogs or clipped (truncate) lines.
@@ -51,7 +51,9 @@
 		document.body.appendChild(node);
 		const a = el.getBoundingClientRect();
 		const p = placePanel(a, { width: bubble.offsetWidth, height: bubble.offsetHeight }, { width: innerWidth, height: innerHeight }, { gap: 6, minUsable: 0 });
-		pos = { top: p.top, left: p.left };
+		// Above the time when there is room: below it usually sit the card's buttons (finding B7), above only its own text.
+		const above = a.top - bubble.offsetHeight - 6;
+		pos = { top: above >= 8 ? above : p.top, left: p.left };
 		const close = (e: Event) => {
 			if (e.type === 'pointerdown' && el?.contains(e.target as Node)) return;
 			open = false;
