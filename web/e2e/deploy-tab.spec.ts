@@ -178,7 +178,8 @@ test('Holen uses the main action and creates the review card by default', async 
 	await mockServer([pullRequestRule(branchPr)]);
 	await page.goto(`/project/${project.id}/deploy`);
 	// R2, Befund 5: the list says that "← Holen" exists before anything is chosen.
-	await expect(view().getByTestId('deploy-fetch-hint')).toContainText('mit „← Holen“ als Pull Request');
+	await expect(view().getByTestId('deploy-fetch-hint')).toContainText('über ihre Auswahl mit „←\u00a0Holen“ als Pull Request');
+	await expect(view().getByTestId('deploy-fetch-hint')).not.toContainText('Spalte');
 	await row('kontakt.php').getByRole('combobox').selectOption('skip');
 	await row('about.php').getByRole('combobox').selectOption('fetch');
 	await expect(view().getByTestId('deploy-fetch-hint')).toHaveCount(0);
@@ -257,6 +258,8 @@ test('the target can disable review cards, and a refused pull stays recoverable'
 test('GitHub not set up in Todolino: says so and what to do, offers no useless second try (abnahme R2, Befund 3)', async () => {
 	await mockServer([pullRequestRule({ ok: false, code: 'deploy_github_not_configured' })]);
 	await page.goto(`/project/${project.id}/deploy`);
+	await expect(row('about.php')).toBeVisible();
+	await scheme('light');
 	await row('kontakt.php').getByRole('combobox').selectOption('skip');
 	await row('about.php').getByRole('combobox').selectOption('fetch');
 	await view().getByTestId('deploy-transfer').click();
@@ -264,20 +267,27 @@ test('GitHub not set up in Todolino: says so and what to do, offers no useless s
 	await expect(off).toContainText('In Todolino ist die GitHub-App nicht eingerichtet (nicht auf dem Deploy-Server, sondern bei Todolino selbst).');
 	await expect(off).toContainText('Was tun:');
 	await expect(off).not.toContainText('Auf diesem Server');
+	// Abnahme R3, Befund 1: the red line reaches 4.5:1 in light mode.
+	expect(await textContrast(off.locator('p').first())).toBeGreaterThanOrEqual(4.5);
+	// Abnahme R3, Nit 7: the open conflict keeps a way that works without GitHub.
+	await expect(off).toContainText('Den Konflikt kannst du bis dahin unter „Wählen“ mit „Überschreiben“ lösen oder auslassen.');
 	// Fetching is switched off: no "← Holen", the main button has nothing to do.
 	await expect(row('about.php').locator('option[value="fetch"]')).toHaveCount(0);
 	await expect(view().getByTestId('deploy-transfer')).toBeDisabled();
 	expect((await sentBodies(page, '/pull-request')).length).toBeGreaterThan(0);
 });
 
-test('after a reload the list still shows the pull request and offers no second fetch (abnahme R2, Befund 2)', async () => {
+test('after a reload the list still shows the pull request; fetching again is offered and refused while it is open (abnahme R2, Befund 2; R3, Befund 3)', async () => {
 	const files = displayFiles.map((f) => (f.path === 'about.php' ? { ...f, pullRequest: { number: 12, url: branchPr.pullRequest.url } } : f));
 	await mockServer([{ url: `/v1/deploy-targets/${targetID}/compare`, json: compared(files) }]);
 	await page.goto(`/project/${project.id}/deploy`);
 	await expect(row('about.php')).toBeVisible();
 	await page.reload();
 	await expect(row('about.php').getByTestId('deploy-in-pr')).toHaveText('Im Pull Request #12');
-	await expect(row('about.php').locator('option[value="fetch"]')).toHaveCount(0);
+	await expect(row('about.php').getByTestId('deploy-in-pr').getByRole('link')).toHaveAttribute('href', branchPr.pullRequest.url);
+	// Nothing preselected; if the pull request was closed without merging, "← Erneut holen" is the way back (R3, Befund 3).
+	await expect(row('about.php').getByRole('combobox')).toHaveValue('skip');
+	await expect(row('about.php').locator('option[value="fetch"]')).toHaveText('← Erneut holen');
 	await expect(view().getByTestId('deploy-action-bar')).not.toContainText('Konflikt');
 	// A pull the server refuses because the state is already in an open pull request: the row is marked, nothing else happens.
 	await mockServer([{ url: `/v1/deploy-targets/${targetID}/compare`, json: compared() },
@@ -287,8 +297,27 @@ test('after a reload the list still shows the pull request and offers no second 
 	await row('about.php').getByRole('combobox').selectOption('fetch');
 	await view().getByTestId('deploy-transfer').click();
 	await expect(view().getByTestId('deploy-transfer-error')).toHaveText('Dieser Stand liegt schon in einem offenen Pull Request. Es wurde kein zweiter angelegt.');
+	expect(await textContrast(view().getByTestId('deploy-transfer-error').locator('p'))).toBeGreaterThanOrEqual(4.5);
 	await expect(row('about.php').getByTestId('deploy-in-pr')).toHaveText('Im Pull Request #12');
 	await expect(view().getByTestId('deploy-branch-result')).toHaveCount(0);
+});
+
+test('a pull request closed without merging: the marked row can be fetched again into a new one (abnahme R3, Befund 3)', async () => {
+	const files = displayFiles.map((f) => (f.path === 'about.php' ? { ...f, pullRequest: { number: 12, url: branchPr.pullRequest.url } } : f));
+	const reopened = { ...branchPr, branch: 'server/beispiel-test-2026-12-04-2', pullRequest: { number: 13, url: 'https://github.com/acme/example-site/pull/13' } };
+	await mockServer([{ url: `/v1/deploy-targets/${targetID}/compare`, json: compared(files) }, pullRequestRule(reopened)]);
+	await page.goto(`/project/${project.id}/deploy`);
+	await row('kontakt.php').getByRole('combobox').selectOption('skip');
+	await row('about.php').getByRole('combobox').selectOption('fetch');
+	await expect(row('about.php').getByTestId('deploy-fetch-again-note')).toHaveText('Nur nötig, wenn #12 ohne Übernahme geschlossen wurde. Ist er noch offen, wird kein zweiter angelegt.');
+	await expect(view().getByTestId('deploy-transfer')).toContainText('1 Änderung holen');
+	await view().getByTestId('deploy-transfer').click();
+	await expect(view().getByTestId('deploy-branch-result')).toContainText('Pull Request #13');
+	await expect(row('about.php').getByTestId('deploy-in-pr')).toHaveText('Im Pull Request #13');
+	// Just fetched in this view: no further "← Erneut holen" until the next comparison.
+	await expect(row('about.php').locator('option[value="fetch"]')).toHaveCount(0);
+	const sent = await sentBodies(page, '/pull-request');
+	expect(JSON.stringify(sent.at(-1))).toContain('about.php');
 });
 
 test('a failed handover to the connection can be tried again from the result (abnahme R2, Befund 4)', async () => {
@@ -302,7 +331,10 @@ test('a failed handover to the connection can be tried again from the result (ab
 	await view().getByTestId('deploy-transfer').click();
 	const result = view().getByTestId('deploy-branch-result');
 	await expect(result.getByTestId('deploy-branch-connection')).toContainText('nicht an die Verbindung „Claude Code (Agent)“ übergeben');
-	// The real server takes the second try.
+	// Abnahme R3, Nit 5: a retry that fails again says so and names the way in the card window.
+	await result.getByTestId('deploy-branch-retry-connection').click();
+	await expect(result.getByTestId('deploy-branch-retry-failed')).toHaveText('Auch dieser Versuch hat nicht geklappt. Öffne die Prüfkarte und wähle unter „Zuständig“ die Verbindung selbst.');
+	// The real server takes the next try.
 	await mockServer([pullRequestRule(branchPr)]);
 	await result.getByTestId('deploy-branch-retry-connection').click();
 	await expect(result.getByTestId('deploy-branch-connection')).toHaveText('Die Prüfkarte geht an die Verbindung „Claude Code (Agent)“.');
@@ -885,6 +917,24 @@ test('evidence: the review card goes to the agent connection (card D784060E), ph
 			await markRow('about.php');
 			await snap('nach-neuladen');
 
+			// 7c'. Abnahme R3, Befund 3: the pull request was closed without merging, "← Erneut holen" opens a new one.
+			const reopened = { ...branchPr, branch: 'server/beispiel-test-2026-12-04-2', pullRequest: { number: 13, url: 'https://github.com/acme/example-site/pull/13' } };
+			await mockServer([{ url: `/v1/deploy-targets/${targetID}/compare`, json: compared(held) }, pullRequestRule(reopened)]);
+			await page.goto(route);
+			await row('kontakt.php').getByRole('combobox').selectOption('skip');
+			await row('about.php').getByRole('combobox').selectOption('fetch');
+			await expect(row('about.php').getByRole('combobox').locator('option:checked')).toHaveText('← Erneut holen');
+			await markRow('about.php');
+			await mark('deploy-action-bar');
+			await snap('erneut-holen');
+			await view().getByTestId('deploy-transfer').click();
+			await unmark();
+			await expect(view().getByTestId('deploy-branch-result')).toContainText('Pull Request #13');
+			await expect(row('about.php').getByTestId('deploy-in-pr')).toHaveText('Im Pull Request #13');
+			await mark('deploy-branch-result');
+			await markRow('about.php');
+			await snap('nach-erneut-holen');
+
 			// 7d. On another branch: Holen is explained instead of missing.
 			await mockServer([{ url: `/v1/deploy-targets/${targetID}/compare`, json: { ...compared(), source: { ...compared().source, ref: 'feature', onDefaultBranch: false } } }]);
 			await page.goto(route);
@@ -899,12 +949,16 @@ test('evidence: the review card goes to the agent connection (card D784060E), ph
 			await expect(view().getByTestId('deploy-branch-retry-connection')).toHaveText('Erneut an „Claude Code (Agent)“ übergeben');
 			await mark('deploy-branch-result');
 			await snap('uebergabe-fehlgeschlagen');
+			// Abnahme R3, Nit 5: the retry fails as well, the result says so and names the way.
+			await view().getByTestId('deploy-branch-retry-connection').click();
+			await expect(view().getByTestId('deploy-branch-retry-failed')).toBeVisible();
+			await snap('uebergabe-erneut-fehlgeschlagen');
 		}
 	}
 	// Without a connection that may work on cards the card stays open, and the result says where to set one up.
 	const removed = await page.request.delete(`/oauth/grants/${agent.grantID}`, { ...json, data: {} });
 	expect(removed.ok(), await removed.text()).toBe(true);
-	for ([width, mode] of [[1280, 'light'], [390, 'dark']] as const) {
+	for ([width, mode] of [[1280, 'light'], [1280, 'dark'], [390, 'light'], [390, 'dark']] as const) {
 		await page.setViewportSize({ width, height: width < 600 ? 1100 : 860 });
 		await page.goto(route);
 		await scheme(mode);
