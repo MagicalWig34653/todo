@@ -1,5 +1,12 @@
 # Status
 
+## Nachtrag 04.12.2026 (19): Sofort-Platz von Hand vergeben (Karte `0812C8D9`, Erwartung f-1a854839; Backend + PWA, kein Deploy)
+
+- Neu: Auf der Plätze-Ansicht „Karte wählen“ am Sofort-Platz (Suche, ohne Drag-and-drop), „Vergeben“ mit „Zurücknehmen“. Entscheidungen: ADR 0049, Ergänzung.
+- Server: `PUT/DELETE /v1/seats/instant`, `instant` in `GET /v1/seats` und `get_seats` (`contracts/seats.yaml` 1.2.0, Migration `CreateSeatAssignments`, Handbuch 1.75.0).
+- Test zuerst rot: Commit `aa677db2` (4 Server-Tests und `web/e2e/seats-instant.spec.ts`).
+- Offen: Das Brain holt `instant` noch nicht ab (`08F8989E`); Server-Deploy bei Lino (neue Migration). Warteschlange (`15E7AF83`) ist nicht Teil davon.
+
 ## Nachtrag 04.12.2026 (18): Prüfkarte für Server-Änderungen geht an die Agenten-Verbindung (Karte `D784060E`, Erwartung f-8295eda5; Backend + PWA, kein Deploy)
 
 - Vorgefunden: „Holen“ in Branch/PR und Prüfkarte (Schalter am Ziel, Standard an) seit 2.12. gebaut; die Karte hatte keine Zuständigkeit (ADR 0042 Nachtrag). Offen war „zugewiesen an die Agenten-Verbindung des Projekts“.

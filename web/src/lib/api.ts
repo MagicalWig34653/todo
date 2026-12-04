@@ -1095,7 +1095,9 @@ export interface SharedSeats {
 	seats: SharedSeat[];
 }
 /** `visibleTo` and `shared` are missing on servers before 1.1.0. */
-export interface SeatsResponse { serverTime: string; snapshot: SeatsSnapshot | null; visibleTo?: SeatsTeamVisibility[]; shared?: SharedSeats[] }
+export interface SeatsResponse { serverTime: string; snapshot: SeatsSnapshot | null; visibleTo?: SeatsTeamVisibility[]; instant?: SeatInstant | null; shared?: SharedSeats[] }
+/** The card handed to the own instant seat and not started yet. */
+export interface SeatInstant { taskID: string; projectID: string; projectName: string; title: string; assignedAt: string }
 
 export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base = '/v1') {
 	/**
@@ -1312,6 +1314,9 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 			request<OverviewNow>('GET', `/overview/now${query({ compact: opts.compact ? 'true' : undefined, limit: opts.compact ? opts.limit : undefined })}`),
 		/** Last snapshot of the Brain's seats; `snapshot` is null before the first report. */
 		seats: () => request<SeatsResponse>('GET', '/seats'),
+		/** Hands one card to the own instant seat (replaces an earlier one). */
+		assignInstantSeat: (taskID: string) => request<{ instant: SeatInstant | null }>('PUT', '/seats/instant', { taskID }),
+		withdrawInstantSeat: () => request<{ instant: SeatInstant | null }>('DELETE', '/seats/instant'),
 		/** Shows or hides the own seats for one team; the answer is the new list. */
 		setSeatsVisibility: (teamID: string, visible: boolean) =>
 			request<{ visibleTo: SeatsTeamVisibility[] }>('PUT', '/seats/visibility', { teamID, visible }),

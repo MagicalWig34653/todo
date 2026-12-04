@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
-	import { api, type SeatsResponse, type SeatsTeamVisibility } from '#lib/api.js';
+	import { api, type SeatInstant, type SeatsResponse, type SeatsTeamVisibility } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
 	import { liveRefresh, startLiveRefresh } from '#lib/liveRefresh.js';
 	import { allowRefetch, serverClock } from '#lib/now.js';
-	import { groupSeats, isStale, lastReportText, seatCounts, seatsLayout, seatsView, sharedIntroText } from '#lib/seats.js';
+	import { groupSeats, isStale, lastReportText, seatCounts, seatsLayout, seatsView, sharedIntroText, withInstant } from '#lib/seats.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import PageHeader from '../app/PageHeader.svelte';
@@ -38,8 +38,13 @@
 	function setVisibleTo(next: SeatsTeamVisibility[]) {
 		if (data) data = { ...data, visibleTo: next };
 	}
-	const groups = $derived(snapshot ? groupSeats(snapshot.seats) : []);
-	const counts = $derived(seatCounts(snapshot?.seats ?? []));
+	const assignment = $derived(data?.instant ?? null);
+	function setAssignment(next: SeatInstant | null) {
+		if (data) data = { ...data, instant: next };
+	}
+	const ownSeats = $derived(snapshot ? withInstant(snapshot.seats, assignment) : []);
+	const groups = $derived(groupSeats(ownSeats));
+	const counts = $derived(seatCounts(ownSeats));
 
 	async function load() {
 		try {
@@ -113,7 +118,7 @@
 			{#if groups.length === 0}
 				<p class="text-muted-foreground text-sm" data-testid="seats-none">{t('seats.noSeats')}</p>
 			{:else}
-				<SeatGroups {groups} {ref} />
+				<SeatGroups {groups} {ref} instant={{ assignment, onchange: setAssignment }} />
 			{/if}
 		{/if}
 		{#if layout.sections.length > 0}

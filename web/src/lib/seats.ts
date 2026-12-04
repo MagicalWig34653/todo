@@ -1,7 +1,8 @@
 /** Seat overview "Plätze" (contracts/seats.yaml): grouping, counters, age texts and the stale rule. Pure and testable. */
 import type {
-	Seat, SeatAmpel, SeatBlockCategory, SeatKind, SeatState, SeatsHeader, SeatsResponse, SeatsSnapshot, SeatsTeamVisibility, SharedSeat, SharedSeats
+	SearchHit, Seat, SeatAmpel, SeatInstant, SeatBlockCategory, SeatKind, SeatState, SeatsHeader, SeatsResponse, SeatsSnapshot, SeatsTeamVisibility, SharedSeat, SharedSeats
 } from './api.js';
+import type { ApiError } from './api.js';
 import type { CardRef } from './cardRef.js';
 import type { MessageKey } from './i18n/de.js';
 import { t } from './i18n/index.js';
@@ -20,6 +21,32 @@ export type Tone = 'ok' | 'warn' | 'bad' | 'none';
 /** Claude seats, then the Codex seat, then the instant seat; seats stay in the reported order, empty groups are left out. */
 export function groupSeats<T extends AnySeat>(seats: readonly T[]): SeatGroup<T>[] {
 	return KIND_ORDER.map((kind) => ({ kind, seats: seats.filter((s) => s.kind === kind) })).filter((g) => g.seats.length > 0);
+}
+
+/** An own seat; `assigned` marks the instant seat that waits with a card handed to it by hand. */
+export type OwnSeat = Seat & { assigned?: boolean };
+
+/**
+ * The own seats including the instant seat: it is always offered once seats are reported, even if the report has none.
+ * With a card waiting it counts as taken, so the summary line matches the tiles; a blocked one stays blocked.
+ */
+export function withInstant(seats: readonly Seat[], assignment: SeatInstant | null): OwnSeat[] {
+	if (seats.length === 0 && !assignment) return [];
+	const all: OwnSeat[] = seats.some((s) => s.kind === 'instant') ? [...seats] : [...seats, { id: 'sofort', kind: 'instant', state: 'free' }];
+	if (!assignment) return all;
+	const at = all.findIndex((s) => s.kind === 'instant' && s.state !== 'running');
+	if (at >= 0) all[at] = { ...all[at], state: all[at].state === 'blocked' ? 'blocked' : 'running', assigned: true };
+	return all;
+}
+
+/** Open cards among the search hits, at most eight. */
+export const pickableHits = (hits: readonly SearchHit[]): SearchHit[] => hits.filter((h) => h.kind === 'task' && !!h.task && h.task.status !== 'done').slice(0, 8);
+
+export function instantErrorText(e: Pick<ApiError, 'status' | 'reason'> | null): string {
+	if (e?.reason === 'task_done') return t('seats.instant.error.done');
+	if (e?.status === 403) return t('seats.instant.error.readOnly');
+	if (e?.status === 404) return t('seats.instant.error.gone');
+	return t('seats.instant.error.other');
 }
 
 export const groupTitle = (kind: SeatKind, count: number): string => t(`seats.group.${kind}${count === 1 ? 'One' : ''}` as MessageKey);

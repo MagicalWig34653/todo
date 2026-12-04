@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 04.12.2026: Sofort-Platz von Hand vergeben (`0812C8D9`)
+
+- Stand: Vergabe und Zurücknehmen in PWA und Server (STATUS Nachtrag 19, ADR 0049 Ergänzung).
+- Nächster Schritt: Brain liest `get_seats.instant` und startet (`08F8989E`); danach Server-Deploy durch Lino.
+
 ## Checkpoint 04.12.2026: Prüfkarte an die Agenten-Verbindung (`D784060E`)
 
 - Stand: Prüfkarte nach „Holen“ geht an die zuletzt genutzte Verbindung des Projekts (`PUT /v1/tasks/{id}/assignee-connection`, `list_for_me`). Details in STATUS.md (Nachtrag 18).

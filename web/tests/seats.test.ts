@@ -3,8 +3,7 @@ import { createApi, type Seat, type SeatsSnapshot, type SeatsTeamVisibility, typ
 import {
 	STALE_AFTER_MS, ampelInfo, blockCategoryText, codexText, deadlineInfo, freeForBrainText, groupSeats, groupTitle, isStale, lastReportText, lastSignText,
 	nextResetText, otherProjectHint, ownerOnlyText, seatBlockedText, seatCardRef, seatCounts, seatShowsOtherProject, seatStateInfo, seatsLayout, seatsView,
-	sharedIntroText, sharedNoSeatsText, sharedStaleText, sharedTitle, sinceText, summaryText, teamLabel, visibleToText
-} from '../src/lib/seats';
+	sharedIntroText, sharedNoSeatsText, sharedStaleText, sharedTitle, sinceText, summaryText, teamLabel, visibleToText, withInstant, pickableHits, instantErrorText } from '../src/lib/seats';
 import { t } from '../src/lib/i18n/index';
 import { de } from '../src/lib/i18n/de';
 
@@ -263,4 +262,28 @@ describe('texts a member reads have no jargon', () => {
 describe('wording on the tile (Abnahme R2)', () => {
 	it('quotes the card title instead of a second colon (N1)', () =>
 		expect(t('seats.openCard', { title: 'Startseite: Team-Bereich' })).toBe('Karte „Startseite: Team-Bereich“ öffnen'));
+});
+
+describe('instant seat by hand (card 0812C8D9)', () => {
+	const assignment = { taskID: 't1', projectID: 'p1', projectName: 'Kubus Website', title: 'Kontakt', assignedAt: '2026-12-04T08:00:00Z' };
+
+	it('offers the instant seat once seats are reported, never on an empty report', () => {
+		expect(withInstant([], null)).toEqual([]);
+		expect(withInstant([{ id: 'claude-1', kind: 'claude', state: 'free' }], null).map((s) => s.kind)).toEqual(['claude', 'instant']);
+	});
+	it('counts a waiting card as taken and keeps a blocked seat blocked', () => {
+		const free = withInstant([{ id: 'sofort', kind: 'instant', state: 'free' }], assignment);
+		expect(free).toEqual([{ id: 'sofort', kind: 'instant', state: 'running', assigned: true }]);
+		const blocked = withInstant([{ id: 'sofort', kind: 'instant', state: 'blocked' }], assignment);
+		expect(blocked[0]).toMatchObject({ state: 'blocked', assigned: true });
+		const busy = withInstant([{ id: 'sofort', kind: 'instant', state: 'running' }], assignment);
+		expect(busy[0].assigned).toBeUndefined();
+	});
+	it('offers only open cards and names why one was refused', () => {
+		const hit = (id: string, status: string, kind: 'task' | 'project' = 'task') => ({ kind, id, project: {}, task: { status } }) as never;
+		expect(pickableHits([hit('a', 'open'), hit('b', 'done'), hit('c', 'open', 'project')]).map((h) => h.id)).toEqual(['a']);
+		expect(instantErrorText({ status: 409, reason: 'task_done' })).toContain('schon erledigt');
+		expect(instantErrorText({ status: 403 })).toContain('nur lesen');
+		expect(instantErrorText(null)).toContain('nicht geklappt');
+	});
 });
