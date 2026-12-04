@@ -1,13 +1,23 @@
 # Status
 
-## Nachtrag 04.12.2026 (17): Plätze-Ansicht, Warteschlange gebaut (Karte `15E7AF83` Teil 2, Auftrag f-875cbf10; Backend + PWA + Vertrag, kein Deploy)
+## Nachtrag 04.12.2026 (19): Plätze-Ansicht, Warteschlange gebaut (Karte `15E7AF83` Teil 2, Auftrag f-875cbf10; Backend + PWA + Vertrag, kein Deploy)
 
 - Grundlage: Linos Wahl A · Rangliste (0433591A) und 1BB8EFC2 („Auf Nr. 1 setzen“, Vorrang 1 bleibt vorn, dann „Auf Nr. 2 setzen“). Der Orchestrator-Teil (queue in `report_seats`) war fertig; der Zweig `k1/plaetze-kopf-zaehlung` (verborgene Plätze als Zahl, knappe Codex-Kachel) ist eingemischt.
-- Server: `report_seats`/`PUT /v1/seats` nehmen `queue` (höchstens 24, Typen folge/wartet/rechenlauf/pruefung, rank, priority 1–3, priorityLabel, model, deadline …). `GET`/`get_seats` liefern die Reihenfolge der Vergabe: folge nach rank, dann Linos Vorzieh-Wünsche (hinter den führenden Vorrang-1-Einträgen), dann wartet, rechenlauf, pruefung. Neu `POST /v1/seats/queue/{id}/wish` mit `startNow|moveFirst` (Tabelle `seat_wishes`, 409 `instant_busy`/`not_startable`); Wünsche enden, wenn der Eintrag die Warteschlange verlässt. Mitglieder (C10D41E1, Kapitel Plätze) sehen nur Position, Typ, Priorität, Frist, Karte/Projekt nur bei Leserecht, Prüfungen als Zahl. Vertrag `seats.yaml` 1.2.0, Handbuch 1.74.0.
+- Server: `report_seats`/`PUT /v1/seats` nehmen `queue` (höchstens 24, Typen folge/wartet/rechenlauf/pruefung, rank, priority 1–3, priorityLabel, model, deadline …). `GET`/`get_seats` liefern die Reihenfolge der Vergabe: folge nach rank, dann Linos Vorzieh-Wünsche (hinter den führenden Vorrang-1-Einträgen), dann wartet, rechenlauf, pruefung. Neu `POST /v1/seats/queue/{id}/wish` mit `startNow|moveFirst` (Tabelle `seat_wishes`, 409 `instant_busy`/`not_startable`); Wünsche enden, wenn der Eintrag die Warteschlange verlässt. Mitglieder (C10D41E1, Kapitel Plätze) sehen nur Position, Typ, Priorität, Frist, Karte/Projekt nur bei Leserecht, Prüfungen als Zahl. Vertrag `seats.yaml` 1.2.0, Handbuch 1.75.0.
 - PWA: rechts die Spalte „Warteschlange (n warten · n hängen fest)“ mit Kasten „Sofort-Platz“ (frei/belegt/startet gleich, Ziehziel), nummerierte Kacheln (Karten-ID als Link, Titel, Projekt, Frist, Prio mit Stern bei Vorrang 1, Modell, Wartegrund), Knopf „Sofort starten“ bzw. „Auf Nr. 1/2 setzen“, Erfolgsmeldung, Fehler mit „Erneut versuchen“. „Hängt fest“ (wartet auf dich, Test läuft) als Kacheln mit Klartext, „Fertig, Prüfung durch das Brain“ als kurze Liste. Handy: Warteschlange unter den Plätzen, Sprunglink „Zur Warteschlange (n)“. Zählzeile ohne „gesperrt“, „Nächster Reset“ ausgeblendet, wenn nicht gemeldet. Mitglieder: gleiche Kacheln ohne Knöpfe und Modell, Hinweis „Starten und Vorziehen kann nur Lino.“
 - Entscheidung (record_decision): Meldet das Brain keinen Sofort-Platz, gilt er als frei; „Sofort starten“ ist dann ein Wunsch an das Brain.
 - Tests: zuerst rot (Swift-Build ohne `SeatWish`, vitest ohne `seatsQueue`, E2E `seats-queue` ohne Warteschlange), dann Swift `SeatsQueueTests` 14/14, vitest 1092/1092, svelte-check 0, E2E `seats-queue` 10/10, `seats` 14/14, `seats-team` 17/17 (echtes Backend, über `schwer-sperre.py`).
 - Offen (Orchestrator, nicht Teil dieser Karte): `tools/seats.py` meldet noch kein rank/priority/priorityLabel/model/deadline und keinen Sofort-Platz und liest `wish` noch nicht. Der Kopf bleibt vier Zellen statt der Kopfleiste aus dem Entwurf (Rückfrage im Review).
+
+## Nachtrag 04.12.2026 (18): Prüfkarte für Server-Änderungen geht an die Agenten-Verbindung (Karte `D784060E`, Erwartung f-8295eda5; Backend + PWA, kein Deploy)
+
+- Vorgefunden: „Holen“ in Branch/PR und Prüfkarte (Schalter am Ziel, Standard an) seit 2.12. gebaut; die Karte hatte keine Zuständigkeit (ADR 0042 Nachtrag). Offen war „zugewiesen an die Agenten-Verbindung des Projekts“.
+- Neu (Server): Karten können einer Verbindung des Projekts übergeben werden: `tasks.assignee_connection_id`/`_name` (Migration `AddTaskAssigneeConnection`, additiv), `PUT /v1/tasks/{id}/assignee-connection {connectionID|null}` (edit; nur Verbindungen aus `GET /v1/projects/{id}/connections`, sonst `invalid_connection`; ohne Schlüssel `connection_required`), Aktivität `task.connection_assigned`. MCP `list_for_me` der Verbindung listet diese Karten. `assignments.yaml` 1.2.0, `oauth-mcp.yaml` 1.31.0, Handbuch 1.74.0.
+- Neu (PWA): Nach dem Holen übergibt die PWA die Prüfkarte der zuletzt genutzten Verbindung mit `tasks:write` und sagt es („Die Prüfkarte geht an die Verbindung „…“.“); ohne passende Verbindung bleibt die Karte offen (Text sagt es). Kartenfenster: „Agent: Verbindung „…““ unter „Zuständig“. Der Link „Prüfkarte ansehen“ öffnet jetzt das Kartenfenster (vorher änderte er nur die Adresse).
+- Entscheidung (record_decision, rückrollbar über 666fd3eb): eigenes Feld statt Zuständigkeit (die kennt nur Konten), Auswahl der Verbindung automatisch.
+- Tests zuerst rot: Swift `TaskConnectionAssigneeTests` (3 Tests, 16 Fehlschläge, e9aebb37), vitest `deploy-branch` (4 rot). Grün: Swift-Auswahl 17/17, vitest 1078/1078 (darunter „no credentials in card, branch or log“), svelte-check 0, E2E `deploy-tab` 16/16 in Chromium, Firefox, WebKit (echte OAuth-Verbindung, echtes `list_for_me`). Nachweise: `orchestrator/runtime/nachweise/todolino-d784060e/`.
+- Bilder: `docs/screenshots/deploy-reiter/holen-pruefkarte-verbindung-*`, `pruefkarte-verbindung-*` (390/1280, hell/dunkel) und `holen-pruefkarte-ohne-verbindung-*` (ohne Verbindung), angesehen, fünf an der Karte. Voller `swift test`: 1396 Tests, 37 übersprungen, 1 Fehler (Vertragstest mit alter Versionsnummer, behoben in 7d3b339d, Nachlauf grün).
+- Offen: Verbindung im Kartenfenster nicht änderbar (nur über REST); TestFlight entfällt, die Apple-App hat keinen Deploy-Reiter.
 
 ## Nachtrag 04.12.2026 (16): Plätze für Team-Mitglieder, Nachforderung 3 nach Abnahme R3 (Karte `EF38C247`, Erwartung f-2cf9e148; nur PWA, kein Deploy)
 
@@ -37,6 +47,7 @@
 - Tests zuerst rot (Commit „Specify open bars …“: 10 Fehlschläge in 23 Tests), Protokolle unter `~/Development/orchestrator/runtime/nachweise/todolino-ux-s7/`.
 - Auf main: 6463391c (rot), b9e33b66 (Umsetzung), 4d54b96d (Doku/Verträge); MariaDB-Lauf 23/23 in `runde2-mariadb.log`, nach Rebase SQLite 32/32 (`TimelineTests`, `MCPPlanningToolsTests`).
 - Runde 3 (Abnahme, B1): Handbuch 1.73.0 nannte `plannedAt` ohne Fälligkeit fälschlich offenen Balken; jetzt überall gleich: nur `startOn` ist offen, `plannedAt` endet mit dem Termin, Beginn nach Ende reicht von Ende bis Beginn (Test hält das fest). N3: 1.71.0-Eintrag verweist auf 1.73.0.
+- Runde 4 (Abnahme Runde 3, B1): `after_due` jetzt für jeden Beginn nach dem Balkenende, auch ohne `dueAt` (Ende des Termins), `lateDays` = Beginn − Ende; Code, Vertrag 1.5.1, Handbuch 1.73.1 und ADR gleich. Test zuerst rot (`runde4-rot.log`), dann 94/94 (`runde4-gruen.log`). N1: Versionen erhöht.
 
 ## Nachtrag 04.12.2026 (14): Seitenleiste, Nachforderung nach Abnahme R3 (Karte `24F7DABC`, Erwartung f-0354720d; nur PWA, kein Deploy)
 
@@ -48,6 +59,28 @@
 - Folgekarte Apple-App: `652BCAD4` (Kartentext von `24F7DABC` nennt PWA und App; App dort zurückgestellt).
 - Prüfung: E2E zuerst rot (Symbol und Handy-Zeile fehlten), dann `sidebar-attention` 6/6, `assignment`/`connections`/`passkey-flow` 21/21, Vitest 1026/1026, svelte-check 0.
 - Offen: Abnahme R3; Server-Deploy bei Lino.
+## Nachtrag 04.12.2026 (17): Brain verwaltet Verbindungen, Linos Antworten V1–V4 umgesetzt (Karte `5DE65616`, f-97ce0d65; kein Deploy)
+
+- Linos Antworten vom 4.12., 07:15: V1 „Kein Web-Push, Abzeichen reicht“, V2 „Keine Sperrliste, du streichst im Antrag“, V3 „Ja: Skripte beantragen über das Brain“, V4 „30 Tage wie beim Papierkorb“.
+- V1 und V4: nichts zu bauen. Es gibt keine Web-Push-Karte, und die 30 Tage waren schon gebaut.
+- V2, Streichen im Antrag:
+  - `ActionImpact.projects` nennt die beantragten Projekte (`action-requests.yaml` 1.3.0).
+  - `POST /action-requests/{id}/confirm` nimmt `dropProjectIDs` an. Erlaubt ist das nur bei `connect_service` und nur für beantragte Projekte, sonst gibt es 400 `invalid_projects` bzw. `cannot_drop_projects`.
+  - Die PWA zeigt je Projekt einen Haken, „Die Verbindung bekommt „X“ nicht.“ und nach dem Tipp „Von dir gestrichen: „X““. Die Namen werden beim Tipp festgehalten, weil der Antrag danach nur noch die behaltenen Projekte nennt; in WebKit/Firefox fehlte der Satz sonst.
+  - Swift-Test `testThePersonStrikesProjectsInTheRequestBeforeTheTap` rot→grün; vitest `connectionStrike` nach dem Code geschrieben; neuer E2E-Test mit den Bildern 3c/3d.
+- V3: Die Skripte im Orchestrator (Commit `3513bc01`, `tools/todolino_mcp.py`) öffnen keinen Browser mehr. Sie geben dem Brain den `request_connection`-Antrag und holen die Anmeldung per `--abholen` ab. Eine kaputte Anmeldung wird unter demselben Namen erneuert.
+- Kapitel 8 auf „Stand Runde 5“: 8.4 mit Streichen, 8.6 mit den Entscheidungen; das PDF hat 8 Seiten.
+- Nach Abnahme R4 (Befunde 1, 4–9): Der E2E-Test „a setup script asks through the brain …“ deckt den ganzen Weg einer neuen Verbindung ab:
+  - Antrag mit zwei Haken, Streichen, Bestätigt, vom Dienst abgeholt, „Verbindung angelegt“ im Protokoll.
+  - Danach ein zweiter Antrag mit demselben Namen: `renew`, keine zweite Verbindung.
+  - Mit `E2E_ORCHESTRATOR=<Orchestrator-Checkout>` läuft das echte `tools/todolino_mcp.py` (`--einrichten-chat`, `--abholen --chat`) mit HOME im Temp-Ordner; in CI wird dieselbe Anfrage literal gestellt.
+  - Bilder 3b, 3e, 3f, 3g. Protokollbilder beginnen an der Überschrift „Protokoll“.
+- Prüfung:
+  - Swift (Filter): 125 Tests, 0 Fehler; vitest 1074; svelte-check 0 Fehler.
+  - E2E connection-requests: Chromium 11, WebKit 10, Firefox 10.
+  - E2E brain-mandate 10, connections 5, mandate-relogin 7, action-requests 2.
+- Offen: Abnahme R5; Frage 84B62AAC (alte Anhänge); Server-Deploy bei Lino.
+
 ## Nachtrag 04.12.2026 (16): Brain verwaltet Verbindungen, Nachforderung nach Abnahme R3 (Karte `5DE65616`, f-97ce0d65; kein Deploy)
 
 - Anlass: Abnahme R3 „Needs changes“ ohne Blocker (`orchestrator/runtime/abnahmen/f-97ce0d65.md`).
@@ -261,6 +294,23 @@ Projekt-Chat je Projekt zuschaltbar; (6) weitere Konten für den Assistenten tr�
 Rolle „Bearbeiten“, an einzelnen Karten schreibt „Kommentieren“ weiter. Punkte 3 und 4 weichen von der früheren Empfehlung ab und
 ersetzen die entsprechenden Sätze weiter oben. Gültige Kurzfassung: `chat/kurzfassung-r5.pdf` (10 Seiten); Bilder unverändert.
 Prüfung: Render-Skript 0 Befunde, `check.test.mjs` 6 von 6 grün. Nächster Schritt: 10a (Reiter „Chat“), sobald beauftragt.
+
+**Fassung 6 (04.12.2026): Abnahme Runde 5 eingearbeitet, weiter nichts gebaut.** Die Rolle „Kommentieren“ ist jetzt eindeutig
+geregelt (`konzept.md` §10.3, Tabelle): im Projekt-Chat mitlesen, in Gesprächen an Karten schreiben wie heute, auch im Reiter
+„Chat“. Acht neue Bilder `chat/png/projekt-chat-kommentieren-{karte,projekt}-*-r6.png`, Kurzfassung `chat/kurzfassung-r6.pdf`
+(10 Seiten, ersetzt r5). Außerdem: Linos Zitat zur Rolle „Bearbeiten“ ungekürzt, Ablauf nach „Bei Lino anfragen“ als Vorschlag
+beschrieben (§10.7), zwei Textfehler bereinigt. Geprüft: Render-Prüfung 0 Befunde, `node --test design/ux-konzept/check.test.mjs`
+6 von 6. Offen (freiwillige Nits der Abnahme): siehe `chat/kartentexte.md`, Befundtabelle Fassung 5. Nächster Schritt
+unverändert: 10a, sobald beauftragt.
+
+**Fassung 7 (04.12.2026): Abnahme Runde 6 eingearbeitet, weiter nichts gebaut.** Neue Regel in `konzept.md` §10.3 (aus dem
+heutigen Stand abgeleitet, nicht von Lino entschieden): Eine offene Rückfrage sieht jede Rolle; beantworten kann, wer
+„Kommentieren“ oder mehr hat; „nur mitlesen“ steht an jedem Gespräch ohne Schreibrecht. 16 Bilder `-r7`
+(`projekt-chat-kommentieren-*`, `projekt-chat-nur-lesen*`, neu `projekt-chat-nur-lesen-karte`), Kurzfassung
+`chat/kurzfassung-r7.pdf` (10 Seiten, ersetzt r6). Alle 17 Dateien hängen an Karte `8085EBED` (Build `f-c0b57a81-r7`). An der
+Karte gelten 97 Dateien (`chat/inventar.md`), 112 sind überholt (`chat/ueberholte-anhaenge.md`); die Löschung ist im
+Kartenkommentar E21246DA bei Lino beantragt, gelöscht ist nichts. Geprüft: Render-Prüfung 0 Befunde,
+`node --test design/ux-konzept/check.test.mjs` 6 von 6. Nächster Schritt unverändert: 10a, sobald beauftragt.
 
 ## Nachtrag 03.12.2026 (8): Telefon T1-4 Runner-Sprach-Worker (Karte `044F3620`, Erwartung f-034eb903; nur Doku hier, Code im Apple-Repo)
 

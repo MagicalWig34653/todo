@@ -78,6 +78,8 @@ export interface ActionImpact {
 	tasks: number;
 	newOwnerName?: string | null;
 	destructive: boolean;
+	/** Card 5DE65616 V2: projects a connection request adds; the person may strike some before the tap. */
+	projects?: { id: string; name: string }[] | null;
 }
 export interface ActionRequest {
 	id: string;
@@ -103,6 +105,12 @@ export interface ForYouConfirmation {
 	expiresAt: string;
 	confirmPath: string;
 	rejectPath: string;
+}
+
+/** Names in German quotes, joined like a sentence: „A“, „B“ und „C“ (card 5DE65616 V2, struck projects). */
+export function quotedList(names: string[]): string {
+	const q = names.map((n) => `„${n}“`);
+	return q.length > 1 ? `${q.slice(0, -1).join(', ')} und ${q[q.length - 1]}` : q.join('');
 }
 
 /** Second step before confirming: deleting a project asks for its name, everything else for a tick. */

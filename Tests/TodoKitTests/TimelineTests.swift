@@ -218,6 +218,9 @@ final class TimelineTests: XCTestCase {
         _ = try await plan(f, next, ["startOn": "2027-03-05", "dueAt": "2027-03-20T12:00:00Z"])
         _ = try await plan(f, late, ["startOn": "2027-03-15", "dueAt": "2027-03-12T12:00:00Z"])
         _ = try await plan(f, far, ["startOn": "2027-09-01"])
+        // No due date: the bar ends with the planned slot (5th), the start lies after it (10th).
+        let slot = try await task(f, "Starts after its planned slot")
+        _ = try await plan(f, slot, ["startOn": "2027-03-10", "plannedAt": "2027-03-05T10:00:00Z"])
         _ = try await plan(f, point, ["dueAt": "2027-03-06T12:00:00Z"])
         do { let status = try await f.t.json(.PUT, "/v1/planning/tasks/\(point)/dependencies", ["prerequisiteID": pre], token: f.alice).status; XCTAssertEqual(status, .noContent) }
         do { let status = try await f.t.json(.PUT, "/v1/planning/tasks/\(next)/dependencies", ["prerequisiteID": pre], token: f.alice).status; XCTAssertEqual(status, .noContent) }
@@ -237,6 +240,11 @@ final class TimelineTests: XCTestCase {
         XCTAssertTrue(conflicts.contains { $0["kind"] as? String == "prerequisite_open" && $0["prerequisiteID"] as? String == pre })
         let afterDue = ((byID[late]?["conflicts"] as? [[String: Any]]) ?? []).first { $0["kind"] as? String == "after_due" }
         XCTAssertEqual(afterDue?["lateDays"] as? Int, 3)
+        // One rule for every start after its end: the end is the due day, else the day the planned slot ends.
+        XCTAssertEqual(byID[slot]?["start"] as? String, "2027-03-10")
+        XCTAssertEqual(byID[slot]?["end"] as? String, "2027-03-05")
+        let afterSlot = ((byID[slot]?["conflicts"] as? [[String: Any]]) ?? []).first { $0["kind"] as? String == "after_due" }
+        XCTAssertEqual(afterSlot?["lateDays"] as? Int, 5, "start after the end of the planned slot is after_due as well")
         XCTAssertEqual(byID[late]?["blocked"] as? Bool, true)
         let edges = try XCTUnwrap(r.body?["edges"] as? [[String: Any]])
         XCTAssertEqual(Set(edges.compactMap { $0["taskID"] as? String }), [next, point], "only edges of the selected cards; hidden prerequisites never leak")

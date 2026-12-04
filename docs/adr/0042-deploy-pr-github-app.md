@@ -107,6 +107,11 @@ Entscheidung 4 und 5 oben (eine Installation je Instanz, Zuordnung nur durch den
 - **Entscheidung (Annahme, reversibel):** Die Karte bekommt **keine** Zuständigkeit. Zuweisbar sind nur Konten (ADR 0043), eine Agenten-Verbindung ist kein Konto; die Karte ist eine offene Karte, die ein Agent mit `claim_task` übernimmt (Handbuch 1.66.0). Wer sie einer Person zuweisen will, tut das wie bei jeder Karte. Eine serverseitige Zuweisung an die Verbindung bräuchte ein neues Modell und ist nicht Teil dieses Schritts.
 - **Warum in der PWA und nicht im Backend:** Pull Request und Karte sind zwei getrennte Rechte (`edit` am Ziel, `addTask`); beide Wege (REST, MCP) bleiben unverändert, ein Agent über MCP legt die Karte selbst an. Keine Migration, kein neuer Vertrag.
 
+## Nachtrag 04.12.2026 (Karte D784060E): Prüfkarte an die Agenten-Verbindung
+
+- Die Annahme „keine Zuständigkeit“ ist abgelöst: Karten tragen optional die Verbindung, der eine Person sie übergeben hat (`assigneeConnectionID`, `assigneeConnectionName`, `PUT /v1/tasks/{id}/assignee-connection`, `assignments.yaml` 1.2.0). Das ist bewusst keine Zuständigkeit nach ADR 0043 (dort nur Konten): kein Push, keine Wirkung auf Fragen, Reviews, Erinnerungen.
+- Die PWA wählt die zuletzt genutzte Verbindung des Projekts mit `tasks:write`; ohne sie bleibt die Karte offen. Die Verbindung sieht die Karte in `list_for_me`. Merge bleibt bei der Person.
+
 ## Grenzen (Restrisiko)
 
 - `contents: write` erlaubt technisch jeden Branch; die Beschränkung liegt im Server. Rulesets im Repository sind die zweite

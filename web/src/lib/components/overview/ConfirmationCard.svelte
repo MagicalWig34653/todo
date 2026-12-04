@@ -2,7 +2,7 @@
 	import { api, ApiError } from '#lib/api.js';
 	import { auth } from '#lib/auth.svelte.js';
 	import { describeError } from '#lib/errors.js';
-	import { confirmGate, failureText, nameMatches, outcomeKey, outcomeTone, splitSummary, type ActionRequest, type ForYouConfirmation } from '#lib/forYou.js';
+	import { confirmGate, failureText, nameMatches, outcomeKey, outcomeTone, quotedList, splitSummary, type ActionRequest, type ForYouConfirmation } from '#lib/forYou.js';
 	import { type MessageKey, t } from '#lib/i18n/index.js';
 	import { formatWhen } from '#lib/planning.js';
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
@@ -38,15 +38,27 @@
 
 	// Card 5DE65616 (acceptance nit 14): consequence and quoted reason apart.
 	const parts = $derived(splitSummary(item.summary));
+	// Card 5DE65616 V2 (Lino 4.12.: „Keine Sperrliste, du streichst im Antrag“): the requested projects with a tick each;
+	// the struck ones go with the tap and the connection does not get them.
+	const projects = $derived(item.tool === 'connect_service' ? (item.impact.projects ?? []) : []);
+	let struck = $state<string[]>([]);
+	const struckNames = $derived(quotedList(projects.filter((p) => struck.includes(p.id)).map((p) => p.name)));
+	function toggle(id: string, keep: boolean) {
+		struck = keep ? struck.filter((s) => s !== id) : [...struck, id];
+	}
 	/** The decision did not get through: what happened and what to do, at the card instead of a page banner. */
 	let sendError = $state<string | null>(null);
+	/** Held at the tap: after it the request only lists the kept projects, so the struck names would vanish. */
+	let struckAtTap = $state('');
 
 	async function decide(kind: 'confirm' | 'reject') {
 		if (busy) return;
 		busy = true;
 		sendError = null;
 		try {
-			const result = kind === 'confirm' ? await api.confirmActionRequest(item.id) : await api.rejectActionRequest(item.id);
+			const names = struckNames;
+			const result = kind === 'confirm' ? await api.confirmActionRequest(item.id, struck) : await api.rejectActionRequest(item.id);
+			struckAtTap = names;
 			ondecided(item, result);
 		} catch (e) {
 			if (e instanceof ApiError && e.isUnauthorized) auth.user = null;
@@ -57,7 +69,8 @@
 	}
 	function outcomeText(r: ActionRequest): string {
 		if (r.state === 'failed') return failureText(r, item.impact.targetName);
-		return t(outcomeKey(r) as MessageKey, { name: item.impact.targetName });
+		const text = t(outcomeKey(r) as MessageKey, { name: item.impact.targetName });
+		return r.state === 'executed' && struckAtTap ? `${text} ${t('confirm.done.struck', { names: struckAtTap })}` : text;
 	}
 	const tone = $derived(outcome ? outcomeTone(outcome) : null);
 </script>
@@ -82,6 +95,20 @@
 		<div class="flex w-full min-w-0 flex-col gap-0.5">{@render head()}</div>
 	{/if}
 
+	{#if !outcome && projects.length > 0}
+		<fieldset class="flex min-w-0 flex-col gap-1.5 text-sm" disabled={busy} data-testid="confirm-projects">
+			<legend class="text-muted-foreground mb-1 text-xs">{t('confirm.projects.legend')}</legend>
+			{#each projects as p (p.id)}
+				{@const off = struck.includes(p.id)}
+				<label class="flex min-w-0 items-center gap-2" data-testid="confirm-project" data-struck={off}>
+					<Checkbox checked={!off} onchange={(e) => toggle(p.id, e.currentTarget.checked)} />
+					<span class={['min-w-0', off && 'text-muted-foreground line-through']}>{p.name}</span>
+					{#if off}<span class="text-muted-foreground text-xs">{t('confirm.projects.struck')}</span>{/if}
+				</label>
+			{/each}
+			{#if struckNames}<p class="text-foreground text-sm font-medium" data-testid="confirm-projects-without">{t('confirm.projects.without', { names: struckNames })}</p>{/if}
+		</fieldset>
+	{/if}
 	{#if outcome}
 		<p
 			class={['flex items-start gap-2 rounded-lg px-3 py-2 text-sm', tone === 'success' ? 'bg-success-soft text-foreground' : tone === 'error' ? 'bg-destructive/10 text-destructive' : 'bg-muted text-foreground']}

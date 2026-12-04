@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { branchPullable, branchSelection, fetchToBranch, reviewCardDraft, type BranchApi } from '../src/lib/deployBranch.js';
+import { branchPullable, branchSelection, fetchToBranch, pickAgentConnection, reviewCardDraft, type BranchApi } from '../src/lib/deployBranch.js';
 import type { CompareFile } from '../src/lib/deploy.js';
 
 /** Card D784060E: server changes go into a branch (pull request); an optional review card follows. */
@@ -55,6 +55,8 @@ describe('fetching into a branch', () => {
 	const make = (over: Partial<BranchApi> = {}): BranchApi => ({
 		deployPullRequest: vi.fn(async () => okPr),
 		createTask: vi.fn(async () => ({ id: 'card-1' })),
+		listProjectConnections: vi.fn(async () => []),
+		setTaskConnection: vi.fn(async () => ({})),
 		...over
 	});
 
@@ -103,5 +105,92 @@ describe('fetching into a branch', () => {
 		const r = await fetchToBranch(api, { target, repository: 'acme/kubus', paths: [], reviewCard: true });
 		expect(api.deployPullRequest).not.toHaveBeenCalled();
 		expect(r.ok).toBe(false);
+	});
+});
+
+/** The review card goes to the agent connection of the project (card D784060E, DoD 2). */
+describe('the agent connection of the project', () => {
+	const conn = (grantID: string, name: string, scopes: string[], lastUsedAt?: string) => ({
+		grantID, name, clientName: name, ownerID: 'u1', ownerName: 'Lino', isOwn: true, role: 'manage' as const, scopes, lastUsedAt
+	});
+	const brain = conn('g-brain', 'Claude Code (Brain)', ['projects:read', 'tasks:read', 'tasks:write'], '2026-12-04T06:00:00Z');
+	const old = conn('g-old', 'Codex', ['projects:read', 'tasks:read', 'tasks:write'], '2026-11-20T06:00:00Z');
+	const reader = conn('g-read', 'Nur lesen', ['projects:read', 'tasks:read'], '2026-12-04T07:00:00Z');
+	const okPr = { ok: true, branch: 'server/kubus-test-2026-12-04', pullRequest: { number: 7, url: 'https://github.com/acme/kubus/pull/7' } };
+	const make = (connections: unknown[], over: Partial<BranchApi> = {}): BranchApi => ({
+		deployPullRequest: vi.fn(async () => okPr),
+		createTask: vi.fn(async () => ({ id: 'card-9' })),
+		listProjectConnections: vi.fn(async () => connections as never),
+		setTaskConnection: vi.fn(async () => ({})),
+		...over
+	});
+
+	it('picks the most recently used connection that may work on cards', () => {
+		expect(pickAgentConnection([old, reader, brain])?.grantID).toBe('g-brain');
+		expect(pickAgentConnection([reader])).toBeNull();
+		expect(pickAgentConnection([])).toBeNull();
+		expect(pickAgentConnection([conn('g-new', 'Neu', ['tasks:write']), old])?.grantID).toBe('g-old');
+	});
+
+	it('hands the card to that connection and names it in the card and the result', async () => {
+		const api = make([old, brain]);
+		const r = await fetchToBranch(api, { target, repository: 'acme/kubus', paths: ['about.php'], reviewCard: true });
+		expect(api.listProjectConnections).toHaveBeenCalledWith('p1');
+		expect(api.setTaskConnection).toHaveBeenCalledWith('card-9', 'g-brain');
+		const [, , extra] = (api.createTask as ReturnType<typeof vi.fn>).mock.calls[0];
+		expect(extra.description).toContain('Zum Prüfen an die Verbindung „Claude Code (Brain)“');
+		expect(r).toMatchObject({ ok: true, card: { id: 'card-9' }, connection: { grantID: 'g-brain', name: 'Claude Code (Brain)' } });
+	});
+
+	it('keeps the card open for any agent when the project has no connection that may work on cards', async () => {
+		const api = make([reader]);
+		const r = await fetchToBranch(api, { target, repository: 'acme/kubus', paths: ['about.php'], reviewCard: true });
+		expect(api.setTaskConnection).not.toHaveBeenCalled();
+		expect(r).toMatchObject({ ok: true, card: { id: 'card-9' }, noConnection: true });
+		expect(r.connection).toBeUndefined();
+	});
+
+	it('keeps card and pull request when handing it over fails, and says so', async () => {
+		const api = make([brain], { setTaskConnection: vi.fn(async () => { throw new Error('400'); }) });
+		const r = await fetchToBranch(api, { target, repository: 'acme/kubus', paths: ['about.php'], reviewCard: true });
+		expect(r).toMatchObject({ ok: true, card: { id: 'card-9' }, connectionFailed: true });
+		expect(r.connection).toBeUndefined();
+	});
+
+	it('asks for no connection with the switch off', async () => {
+		const api = make([brain]);
+		await fetchToBranch(api, { target, repository: 'acme/kubus', paths: ['about.php'], reviewCard: false });
+		expect(api.listProjectConnections).not.toHaveBeenCalled();
+		expect(api.setTaskConnection).not.toHaveBeenCalled();
+	});
+});
+
+/** DoD 3: no credentials in card, branch or log, even when the target object the PWA holds carries them. */
+describe('no credentials in card, branch or log', () => {
+	it('sends neither host, user, path nor any secret to GitHub, the card or the console', async () => {
+		const secretTarget = {
+			...target,
+			host: 'sftp.kunde-intern.example', port: 2222, username: 'deploy-user', basePath: '/var/www/kunde',
+			password: 'Geheim-Passwort-123', privateKey: '-----BEGIN OPENSSH PRIVATE KEY-----abc'
+		};
+		const secrets = ['sftp.kunde-intern.example', '2222', 'deploy-user', '/var/www/kunde', 'Geheim-Passwort-123', 'BEGIN OPENSSH'];
+		const logs: unknown[] = [];
+		const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((m) => vi.spyOn(console, m).mockImplementation((...a) => { logs.push(a); }));
+		const api: BranchApi = {
+			deployPullRequest: vi.fn(async () => ({ ok: true, branch: 'server/kubus-test-2026-12-04', pullRequest: { number: 7, url: 'https://github.com/acme/kubus/pull/7' } })),
+			createTask: vi.fn(async () => ({ id: 'card-9' })),
+			listProjectConnections: vi.fn(async () => [{ grantID: 'g1', name: 'Agent', clientName: 'Agent', ownerID: 'u', ownerName: 'L', isOwn: true, role: 'manage', scopes: ['tasks:write'], lastUsedAt: '2026-12-04T06:00:00Z' }] as never),
+			setTaskConnection: vi.fn(async () => ({}))
+		};
+		const r = await fetchToBranch(api, { target: secretTarget, repository: 'acme/kubus', paths: ['about.php'], reviewCard: true });
+		spies.forEach((s) => s.mockRestore());
+		const sent = JSON.stringify([
+			(api.deployPullRequest as ReturnType<typeof vi.fn>).mock.calls,
+			(api.createTask as ReturnType<typeof vi.fn>).mock.calls,
+			(api.setTaskConnection as ReturnType<typeof vi.fn>).mock.calls,
+			r, logs
+		]);
+		for (const s of secrets) expect(sent).not.toContain(s);
+		expect(sent).toContain('Server-Änderungen prüfen: Kubus Test');
 	});
 });

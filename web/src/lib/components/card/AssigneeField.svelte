@@ -54,5 +54,9 @@
 		{:else}
 			<p class="[overflow-wrap:anywhere]" data-testid="assignee-name">{name}</p>
 		{/if}
+		{#if task.assigneeConnectionID && task.assigneeConnectionName}
+			<!-- Card D784060E: the agent connection the card is handed to (for example the review card for server changes). -->
+			<p class="text-muted-foreground mt-1 text-sm [overflow-wrap:anywhere]" data-testid="assignee-connection">{t('assign.connection', { name: task.assigneeConnectionName })}</p>
+		{/if}
 	</SideSection>
 {/if}

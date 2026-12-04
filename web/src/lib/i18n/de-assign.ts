@@ -1,6 +1,7 @@
 /** Responsibility (card E9300901, ADR 0043): merged into `de`. */
 export const deAssign = {
 	'assign.field': 'Zuständig',
+	'assign.connection': 'Agent: Verbindung „{name}“',
 	'assign.nobody': 'Niemand',
 	'assign.otherPerson': 'eine andere Person',
 	'assign.for': 'Für {name}',
