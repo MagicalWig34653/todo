@@ -218,7 +218,7 @@ struct CallService: Sendable {
         if let status, !Self.statuses.contains(status) { throw Abort(.badRequest, reason: "invalid_status") }
         let limit = min(max(limit ?? 50, 1), 200)
         try await expire(now: Date())
-        var query = Call.query(on: db).filter(\.$calleeID == user.requireID())
+        var query = Call.query(on: db).filter(\.$calleeID == (try user.requireID()))
         if let status { query = query.filter(\.$status == status) }
         return try await query.sort(\.$startedAt, .descending).sort(\.$id, .descending).limit(limit).all()
     }
