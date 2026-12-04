@@ -3,7 +3,20 @@
 ## Checkpoint 04.12.2026 – „Heute“ Zähler/Liste (`DCFF6097`, f-7b56b823)
 
 - **Stand:** Fix auf `k8/heute-zaehler` (Test `da75c675`). Details in STATUS.
-- **Nächster Schritt:** rot/grün-Lauf, Bilder, PR nach main, CI, Merge. Kein Deploy.
+- **Belegt:** E2E `today-count` rot auf `da75c675`, grün auf `5816c013`; `PlanningExtTests` 16 (2 übersprungen), vitest 1153.
+- **Nächster Schritt:** PR nach main, CI, Merge. Kein Deploy.
+
+## Checkpoint 04.12.2026 – Telefon T3 Server, Nachforderung (`385ECBD5`, f-035a0d1d)
+
+- **Stand:** Befunde N0 bis N5 der Abnahme auf `t3/telefon-t3-nachtruhe` (PR #46) behoben, siehe STATUS „Nachforderung der Abnahme“.
+- **Geprüft:** Tests zuerst `536975bf`; CI-Belege folgen in der Fertigmeldung und an der Karte.
+- **Nächster Schritt:** Merge PR #46, dann erneute Abnahme. Danach App-Seite wie im Checkpoint darunter.
+
+## Checkpoint 04.12.2026 – Telefon T3 Server (`385ECBD5`, f-035a0d1d)
+
+- **Stand:** VoIP-Tokens, Anrufstart mit VoIP-Push und Anrufliste per REST und MCP auf `t3/telefon-t3-server` (PR #41). Details in STATUS „Nachtrag 04.12.2026 – Telefon T3“.
+- **Geprüft:** CI 47429690911 grün (1467 Tests, `CallTests` 8/8). Lokal kein sparsam-Platz, MariaDB offen.
+- **Nächster Schritt:** Merge PR #41. Danach App-Seite (PushKit-Token an `/v1/push/voip-devices`, CallKit meldet Ausgang an `/v1/calls/{id}/outcome`): nach „Annehmen“ startet die App das T2-U-Gespräch mit `callID` (Frage `686E9F8C`).
 
 ## Checkpoint 04.12.2026 (26): Plätze-Seite als Lagebild (`42EBA1D0`, `382D5679`, f-4db85d4a)
 

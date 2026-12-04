@@ -93,3 +93,26 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 
 - Entscheidung: Überfällige gehören in „Heute“, zuoberst. Die PWA fragt `GET /v1/planning/today?includeOverdue=true`; ohne Parameter bleibt die Route beim Kalendertag.
 - Grund: Konzept §4 („Überfälliges steht in Heute oben“). Der Zähler zählte sie schon. Die Apple-App setzt Überfällige selbst über die Liste; ein geänderter Standard zeigte sie dort doppelt. MCP `list_planned_tasks` bleibt unverändert.
+
+## Anrufe: eigene VoIP-Token-Tabelle, nur das eigene Konto (04.12.2026, Karte 385ECBD5)
+
+- Entscheidung:
+  - VoIP-Tokens (PushKit) liegen in `voip_devices`, nicht als Spalte in `push_devices`. Die bestehenden Alert-Wege bleiben unverändert.
+  - `start_call` klingelt nur auf den Geräten des eigenen Kontos. Ein Anruf ohne erreichtes Gerät ist sofort `missed`; ohne Antwort nach 45 s ebenfalls. Kein Wiederholen über die Outbox.
+  - Der Grund des Anrufs geht nie über APNs; der Push trägt nur `callID` und `callerName`.
+  - Nach „Annehmen“ startet die App das T2-U-Gespräch selbst und gibt die `callID` mit; die Server-Teile bleiben getrennt (Frage 686E9F8C, 04.12. 21:06).
+- Grund:
+  - Ein Alert an ein VoIP-Token (oder umgekehrt) lehnt Apple mit `DeviceTokenNotForTopic` ab, und der Server widerruft dann das Token. Eine eigene Tabelle schließt das aus, ohne die Abfragen im Alert-Weg anzufassen.
+  - Karte 18C85554 sieht „Weg pro Nutzer“ vor: Jedes Brain ruft seinen eigenen Menschen an. Fremde Konten anzurufen bräuchte ein eigenes Recht.
+  - Ein später Klingelton nützt nichts; das Brain schreibt bei `missed` Text.
+
+## Anrufe: Nachtruhe 22 bis 7 Uhr und Recht zum Anrufen (04.12.2026, Abnahme f-035a0d1d, Karte 385ECBD5)
+
+- Entscheidung:
+  - Nachtruhe: Von 22:00 bis 07:00 Uhr Berliner Zeit lehnt der Server jeden Anruf ab (`409 quiet_hours`, REST und MCP). Es wird nichts angelegt und nichts gesendet. Die Zeiten gelten für alle Konten fest im Code (`QuietHours` in `Calls.swift`); eine Einstellung je Konto kann später additiv dazukommen.
+  - Anrufen darf jede Verbindung des Kontos mit Scope `tasks:write`, auch eine, die nur für einzelne Projekte freigegeben ist. Ein Anruf erreicht nur den Menschen desselben Kontos.
+  - Prüfen und Anlegen eines Anrufs laufen in einer Transaktion unter der Zeilensperre des Kontos (`lockRow`), damit höchstens ein Anruf klingelt.
+- Grund:
+  - Lino hat für T3 entschieden: „nie in der Nachtruhe“ (Karte 18C85554, 3.12.). Die Zeiten waren dort offen. 22 bis 7 Uhr deckt die übliche Nachtruhe ab. Die Sperre sitzt im Server, nicht nur im Handbuch, damit auch ein Brain, das das Handbuch nicht liest, nachts nicht klingelt.
+  - Ein Anruf gehört zum Konto, nicht zu einem Projekt: Er verrät keine Projektdaten über den `reason` hinaus, den der Aufrufer selbst schreibt, und erreicht nur den eigenen Menschen. Ein zusätzliches Projektrecht schützt hier nichts. Die Freigabe ist der OAuth-Scope beim Verbinden; wer der Verbindung `tasks:write` nicht geben will, gibt nur `tasks:read`.
+- Rückweg: `QuietHours` anpassen oder `start_call` eine eigene Scope-Prüfung geben; beides betrifft nur `Calls.swift` und `MCPCallTools.swift`.
