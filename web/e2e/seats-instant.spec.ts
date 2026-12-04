@@ -228,11 +228,11 @@ test('when the seat reports the card as running, the request is fulfilled and th
 	await shots('7-laeuft');
 });
 
-test('a report without an instant seat still offers it; a blocked one names the reason and offers nothing', async () => {
+test('a report without an instant seat still offers it without counting it; a blocked one names the reason and offers nothing', async () => {
 	await report([worker]);
 	await page.goto('/seats');
 	await expect(choose()).toBeVisible();
-	await expect(page.getByTestId('seats-summary')).toContainText('2 von 2 Plätzen frei');
+	await expect(page.getByTestId('seats-summary')).toContainText('1 von 1 Platz frei');
 
 	await report([worker, { ...instantFree, state: 'blocked', blockReason: 'Ampel rot' }]);
 	await page.reload();

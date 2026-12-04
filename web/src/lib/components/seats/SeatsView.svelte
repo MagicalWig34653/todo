@@ -51,12 +51,14 @@
 	const ownSeats = $derived(snapshot ? withInstant(snapshot.seats, assignment) : []);
 	/** Situation picture (card 42EBA1D0): the four head numbers, and the filter "Wartet auf mich" (card 382D5679). */
 	const me = $derived(auth.user?.id ?? null);
-	const situation = $derived(situationCounts(ownSeats, snapshot?.header));
+	/** Numbers follow the Brain's report; the instant seat that is only offered counts once a card waits on it. */
+	const counted = $derived(assignment ? ownSeats : (snapshot?.seats ?? []));
+	const situation = $derived(situationCounts(counted, snapshot?.header));
 	const mine = $derived(waitingForMe(snapshot?.seats ?? [], me));
 	let onlyMine = $state(false);
 	const shownSeats = $derived(snapshot ? (onlyMine ? ownSeats.filter((s) => waitsForMe(s, me)) : ownSeats) : []);
 	const groups = $derived(groupSeats(shownSeats));
-	const counts = $derived(seatCounts(ownSeats, snapshot?.header));
+	const counts = $derived(seatCounts(counted, snapshot?.header));
 	/** While a job from the queue is promised to the instant seat, no card is offered by hand (one thing at a time). */
 	const byHand = $derived({ assignment, onchange: setAssignment, offer: !snapshot || !instantSlot(snapshot).starting });
 	/** Numbered entries for the jump link on the phone (the queue sits below the seats there). */
