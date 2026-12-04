@@ -1311,7 +1311,7 @@ test('mobile 390px: tab bar, area "Projekte", board and no horizontal page scrol
 	// Teams, Agenten (settings) and Aktivität ("Weitere Ansichten") are reachable without a drawer.
 	for (const [view, open] of [
 		['Teams', async () => { await page.getByTestId('account-menu').click(); await page.getByTestId('settings-link-teams').click(); }],
-		['Agenten', async () => { await page.getByTestId('account-menu').click(); await page.getByTestId('settings-link-agenten').click(); }],
+		['Agenten & Runner', async () => { await page.getByTestId('account-menu').click(); await page.getByTestId('settings-link-agenten').click(); }],
 		['Aktivität', async () => { await bottom.getByRole('button', { name: /^Für dich/ }).click(); await page.getByRole('navigation', { name: 'Weitere Ansichten' }).getByRole('link', { name: 'Aktivität' }).click(); }],
 		['Einstellungen', async () => { await page.getByTestId('account-menu').click(); }]
 	] as const) {
