@@ -20,6 +20,7 @@
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import { auth } from '#lib/auth.svelte.js';
 	import { Select } from '#lib/components/ui/select/index.js';
 	import Check from '@lucide/svelte/icons/check';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
@@ -145,6 +146,11 @@
 		untrack(() => notice.clear());
 	});
 
+	async function withdrawQuestion(id: string) {
+		await attempt(() => api.withdrawQuestion(id));
+		await changed();
+	}
+
 	async function changed() {
 		rev++;
 		await load();
@@ -165,6 +171,8 @@
 	const management = $derived(projectID ? workspace.modeOf(projectID) === 'management' : false);
 	const isTask = $derived(card.type === 'task');
 	const openQuestions = $derived(ctx?.questions.filter((q) => q.state === 'open') ?? []);
+	/** Taken back by the asker or the asked person; stays visible as history (card 58CE233C). */
+	const withdrawnQuestions = $derived(card.type === 'question' ? [] : (ctx?.questions.filter((q) => q.state === 'withdrawn') ?? []));
 	/** The API lists notes newest first. */
 	const latestNote = $derived(ctx?.progressNotes[0] ?? null);
 	const review = $derived(ctx?.review ?? null);
@@ -541,6 +549,9 @@
 						<section class="flex flex-col gap-3" data-testid="card-decide">
 							{#each openQuestions as q (q.id)}
 								<QuestionAnswer createdAt={q.createdAt} id={q.id} prompt={q.prompt} options={q.options} blocking={q.blocking} askedBy={q.askedByLabel} size="default" projectID={task.projectID} assigneeID={q.assigneeID} assigneeName={q.assigneeName} runner={!!q.agentQuestionID} onanswered={changed} />
+								{#if !q.agentQuestionID && ((q.askedByType === 'Person' && q.askedByID === auth.user?.id) || (!!q.assigneeID && q.assigneeID === auth.user?.id))}
+									<Button variant="ghost" size="sm" class="self-start" data-testid="question-withdraw" onclick={() => withdrawQuestion(q.id)}>{t('cc.question.withdraw')}</Button>
+								{/if}
 								<CardConversation taskID={task.id} readOnlyReason={canComment ? undefined : needCommentText} thread={{ questionID: q.id }} title={t('card.chat.question')} onchanged={() => onchanged?.()} onattached={changed} />
 							{/each}
 							{#if review && review.state === 'pending'}
@@ -549,6 +560,13 @@
 							{/if}
 						</section>
 					{/if}
+
+					{#each withdrawnQuestions as q (q.id)}
+						<section class="bg-muted/40 flex flex-col gap-1.5 rounded-xl border p-3" data-testid="question-withdrawn">
+							<p class="text-muted-foreground text-xs"><Timestamp value={q.createdAt} label="time.asked" /> · {t('card.withdrawn')}</p>
+							<div class="min-w-0 text-muted-foreground line-through" data-testid="question-prompt"><Markdown text={q.prompt} ordered /></div>
+						</section>
+					{/each}
 
 					{#if review && review.state !== 'pending'}
 						<section class="flex flex-col gap-2 rounded-xl border p-3" data-testid="card-review-result">

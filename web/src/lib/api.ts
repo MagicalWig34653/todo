@@ -862,6 +862,7 @@ export interface Question {
 	projectID?: string | null;
 	projectName?: string | null;
 	askedByType: ActorType;
+	askedByID?: string;
 	askedByLabel?: string | null;
 	askedByName?: string | null;
 	prompt: string;
@@ -1593,6 +1594,7 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 				`/questions${query({ projectID: p.projectID, state: p.state ?? 'open', includeSubprojects: p.includeSubprojects === undefined ? undefined : String(p.includeSubprojects), limit: p.limit })}`
 			),
 		question: (id: string) => request<Question>('GET', `/questions/${id}`),
+		withdrawQuestion: (id: string) => request<Question>('POST', `/questions/${id}/withdraw`),
 		answerQuestion: (id: string, answer: string, freeText?: boolean) => request<Question>('POST', `/questions/${id}/answer`, freeText ? { answer, freeText: true } : { answer }),
 		listReviews: (p: { projectID?: string; state?: Review['state'] | 'all'; limit?: number; brainRecommended?: boolean } = {}) =>
 			request<Review[]>('GET', `/reviews${query({ projectID: p.projectID, state: p.state ?? 'pending', limit: p.limit, brainRecommended: p.brainRecommended === undefined ? undefined : String(p.brainRecommended) })}`),

@@ -977,6 +977,8 @@ export const de = {
 	'cc.question.ownAnswer': 'Oder eigene Antwort schreiben …',
 	'cc.question.answerPlaceholder': 'Antwort schreiben …',
 	'cc.question.send': 'Antworten',
+	'cc.question.withdraw': 'Frage zurückziehen',
+	'cc.question.withdrawn': 'Frage zurückgezogen.',
 	'cc.question.empty': 'Keine offenen Fragen',
 	'cc.question.emptyHint': 'Alle Rückfragen sind beantwortet.',
 	'cc.question.answered': 'Antwort gesendet.',
