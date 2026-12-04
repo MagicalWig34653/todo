@@ -5,7 +5,9 @@ import {
 	auditProjectLabel,
 	auditTargetName,
 	auditUndoLabelKey,
+	undoConfirmKey,
 	undoDoneKey,
+	undoLabelKey,
 	undoErrorKey,
 	type BrainAuditItem
 } from '../src/lib/brainMandate';
@@ -89,7 +91,7 @@ describe('change of a connection by the brain', () => {
 	const projects = [project('P1', 'Heizung'), project('P2', 'Newsletter')];
 	const change = { audit_id: 'A1', kind: 'connection.renewed' as const, at: '2026-12-03T20:40:00Z', quote: 'q', added_project_ids: ['p2', 'P9'], removed_project_ids: ['P1'], added_scopes: ['comments:write', 'projects:read'], undoable: true };
 	it('names added and removed projects and the new rights in German', () => {
-		expect(brainChangeView(change, projects)).toEqual({ added: ['Newsletter'], removed: ['Heizung'], scopes: ['Projekte lesen', 'Kommentare und Rückfragen schreiben'], hidden: 1 });
+		expect(brainChangeView(change, projects)).toEqual({ added: ['Newsletter'], removed: ['Heizung'], scopes: ['Deine Projekte lesen', 'Kommentare und Rückfragen schreiben'], hidden: 1 });
 	});
 	it('marks projects that came with the change as new in the project line', () => {
 		const g = grant('a', { project_ids: ['P1', 'P2', 'P8'], brain_change: change });
@@ -163,6 +165,17 @@ describe('protocol of connection changes', () => {
 		expect(auditUndoLabelKey(audit({ undoable: false }))).toBeNull();
 		expect(auditUndoLabelKey(audit({ undoable: true, undoneAt: '2026-12-03T21:00:00Z' }))).toBeNull();
 		expect(auditUndoLabelKey(audit())).toBeNull();
+	});
+	// R5 finding 2: undoing a new connection revokes it for good; the button says so and asks first, like „Zugriff widerrufen“.
+	it('names the consequence of undoing a new connection and asks first', () => {
+		expect(de[undoLabelKey('connection.created')]).toBe('Rückgängig: Verbindung widerrufen');
+		expect(de[auditUndoLabelKey(audit({ kind: 'connection.created', undoable: true }))!]).toBe('Rückgängig: Verbindung widerrufen');
+		expect(undoLabelKey('connection.renewed')).toBe('brainMandate.undo');
+		expect(undoLabelKey('connection.revoked')).toBe('brainMandate.undo.restore');
+		expect(t(undoConfirmKey('connection.created')!, { name: 'Chat-Wächter (Mac)' })).toBe(
+			'Neue Verbindung „Chat-Wächter (Mac)“ widerrufen? Der Dienst verliert sofort den Zugriff, alle zugehörigen Tokens werden ungültig. Wiederherstellen lässt sie sich danach nicht; das Brain müsste neu anfragen.'
+		);
+		for (const kind of ['connection.renewed', 'connection.revoked', 'connection.project_added', 'connection.project_removed']) expect(undoConfirmKey(kind)).toBeNull();
 	});
 	it('says what an undo did', () => {
 		expect(de[undoDoneKey('connection.revoked')]).toBe('Verbindung wiederhergestellt. Der Dienst kann sich wieder wie bisher anmelden.');

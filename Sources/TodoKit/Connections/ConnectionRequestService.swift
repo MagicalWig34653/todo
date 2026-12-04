@@ -154,7 +154,10 @@ enum ConnectionRequestService {
 
     /// Round 3 nit 6: the rights as quoted names, singular or plural, accusative („das Recht …“) or dative („dem Recht …“).
     static func rightsPhrase(_ scopes: [String], dative: Bool) -> String {
-        let names = scopes.map { s in "„\(ConsentPage.catalog.first { $0.scope == s }?.label ?? s)“" }
+        // R5 finding 1: the order of the connection row and the protocol (OAuthController.scopes; unknown ones last).
+        let rank = { (s: String) in OAuthController.scopes.firstIndex(of: s) ?? OAuthController.scopes.count }
+        let ordered = scopes.enumerated().sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }.map(\.element)
+        let names = ordered.map { s in "„\(ConsentPage.catalog.first { $0.scope == s }?.label ?? s)“" }
         let list = names.count > 1 ? names.dropLast().joined(separator: ", ") + " und " + names[names.count - 1] : names.joined()
         let article = names.count == 1 ? (dative ? "dem Recht" : "das Recht") : (dative ? "den Rechten" : "die Rechte")
         return "\(article) \(list)"

@@ -274,6 +274,23 @@
 - Folgekarte Apple-App: `652BCAD4` (Kartentext von `24F7DABC` nennt PWA und App; App dort zurückgestellt).
 - Prüfung: E2E zuerst rot (Symbol und Handy-Zeile fehlten), dann `sidebar-attention` 6/6, `assignment`/`connections`/`passkey-flow` 21/21, Vitest 1026/1026, svelte-check 0.
 - Offen: Abnahme R3; Server-Deploy bei Lino.
+## Nachtrag 04.12.2026 (18): Brain verwaltet Verbindungen, Nachforderung nach Abnahme R5 (Karte `5DE65616`, f-97ce0d65; kein Deploy)
+
+- Befund 1 (K1, ein Recht mit zwei Namen): Die PWA-Namen der Rechte (`scope.*` in `de.ts`) sind jetzt die des Antrags (`ConsentPage.catalog`). Gilt für Antrag, Ergebnis, Verbindungszeile, Protokoll und Freigaben.
+  - vitest `scopeLabels` liest den Swift-Katalog und vergleicht jedes Recht; vorher rot (5 von 23).
+  - Weil Namen Kommas enthalten („Aufgaben, Spalten und Planung lesen“), stehen sie wie im Antrag in Anführungszeichen, der letzte mit „und“ (`quoteList`/`scopeList`).
+  - Der Antrag nennt die Rechte in derselben Reihenfolge wie Zeile und Protokoll (`OAuthController.scopes`, vorher alphabetisch); Swift-Test erst rot.
+- Befund 2: „Rückgängig“ an einer neu angelegten Verbindung heißt „Rückgängig: Verbindung widerrufen“. Es fragt erst nach („Neue Verbindung „…“ widerrufen? … Wiederherstellen lässt sie sich danach nicht …“), im Kasten und im Protokoll. „Abbrechen“ hat den Fokus und gibt ihn an den Knopf zurück. Gilt nur für `connection.created`; die anderen Arten wirken sofort und lassen sich wiederherstellen. vitest erst rot; E2E-Test „undoing a new connection …“ mit Bildern 11–11f.
+- Befund 3: Das Protokollbild am Desktop ist jetzt der Abschnitt „Protokoll“ selbst (Elementbild), ohne Formular darüber.
+- Befund 4: Orchestrator `93116377` (`deploy/NEUER-RECHNER.md:12` ohne „Browser-Zustimmung“). Eigener Fund mit demselben Text: `921e6e40` (`tools/neuer-rechner.sh`).
+- Befund 5: Die Bildunterschrift auf S. 7 verweist nicht mehr auf Bild 10b. Kapitel 8.1/8.4/8.5 nennen den neuen Knopf und die Rückfrage; das PDF hat 8 Seiten.
+- Kleinigkeiten:
+  - Die Legende heißt „Diese Projekte kommen dazu. …“ und stimmt damit auch bei einer Neuanmeldung.
+  - Die Haken-Zeilen sind am Handy 44 px hoch (E2E misst nach).
+  - Bild 3d wird erst nach dem Verschwinden des „Für dich“-Zeichens aufgenommen.
+- Lino hat das Review BCA0B902 am 4.12. um 13:10 angenommen. Diese Fixes sind danach nur noch nachgezogen; es gibt keine R6-Anhänge.
+- Prüfung: vitest 1127, Swift alle Tests (Exit 0), svelte-check 0 Fehler, E2E connection-requests Chromium 12 (mit dem echten Skript über `E2E_ORCHESTRATOR`).
+
 ## Nachtrag 04.12.2026 (17): Brain verwaltet Verbindungen, Linos Antworten V1–V4 umgesetzt (Karte `5DE65616`, f-97ce0d65; kein Deploy)
 
 - Linos Antworten vom 4.12., 07:15: V1 „Kein Web-Push, Abzeichen reicht“, V2 „Keine Sperrliste, du streichst im Antrag“, V3 „Ja: Skripte beantragen über das Brain“, V4 „30 Tage wie beim Papierkorb“.

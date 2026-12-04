@@ -1132,7 +1132,7 @@ test('oauth consent page and grant management', async () => {
 	// Deny: no project needed, redirect carries access_denied.
 	await page.goto(authorize('deny1'));
 	await expect(page.getByTestId('consent-redirect')).toContainText('https://client.example');
-	await expect(page.getByText('Aufgaben lesen')).toBeVisible();
+	await expect(page.getByText('Aufgaben, Spalten und Planung lesen', { exact: true })).toBeVisible();
 	await page.getByRole('button', { name: 'Ablehnen' }).click();
 	await page.waitForURL(/client\.example\/cb\?.*error=access_denied/);
 	expect(page.url()).toContain('state=deny1');
@@ -1153,7 +1153,7 @@ test('oauth consent page and grant management', async () => {
 	// Grant list and revoke.
 	await page.goto('/settings/connections');
 	const grant = page.getByTestId('oauth-grant').filter({ hasText: 'Test-Assistent' });
-	await expect(grant).toContainText('Projekte lesen, Aufgaben lesen');
+	await expect(grant).toContainText('Rechte: „Deine Projekte lesen“ und „Aufgaben, Spalten und Planung lesen“');
 	await expect(grant).toContainText('Haushalt');
 	// Change the projects afterwards: deauthorise Haushalt (needs at least one other project), then authorise it again.
 	await grant.getByTestId('oauth-edit').click();

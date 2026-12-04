@@ -305,7 +305,18 @@ export function auditTwinLabel(a: BrainAuditItem, all: BrainAuditItem[]): string
 /** Card 5DE65616: label of the undo button of an entry, or null when it cannot be undone (any more). */
 export function auditUndoLabelKey(a: Pick<BrainAuditItem, 'kind' | 'undoable' | 'undoneAt'>): MessageKey | null {
 	if (!a.undoable || a.undoneAt) return null;
-	return a.kind === 'connection.revoked' ? 'brainMandate.undo.restore' : 'brainMandate.undo';
+	return undoLabelKey(a.kind);
+}
+
+/** Card 5DE65616: the undo button of a kind; R5 finding 2: for a new connection it names the consequence (a final revoke). */
+export function undoLabelKey(kind: string): MessageKey {
+	if (kind === 'connection.revoked') return 'brainMandate.undo.restore';
+	return kind === 'connection.created' ? 'brainMandate.undo.created' : 'brainMandate.undo';
+}
+
+/** R5 finding 2: an undo that cannot be taken back asks first, like „Zugriff widerrufen“; the others act at once. */
+export function undoConfirmKey(kind: string): MessageKey | null {
+	return kind === 'connection.created' ? 'brainMandate.undo.created.confirm' : null;
 }
 
 /** Card 5DE65616: what an undo of this kind did, for the status line. */

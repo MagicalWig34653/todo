@@ -16,7 +16,8 @@
 		pendingConnectionRequests,
 		requestSection,
 		revocationKey,
-		scopeLabels,
+		quoteList,
+		scopeList,
 		signInNotice,
 		sortGrants,
 		splitRevoked,
@@ -25,7 +26,7 @@
 	} from '#lib/oauth.js';
 	import type { ActionRequest } from '#lib/forYou.js';
 	import ConfirmationCard from './overview/ConfirmationCard.svelte';
-	import { projectLabels, undoDoneKey, undoErrorKey } from '#lib/brainMandate.js';
+	import { projectLabels, undoConfirmKey, undoDoneKey, undoErrorKey, undoLabelKey } from '#lib/brainMandate.js';
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import Clock from '@lucide/svelte/icons/clock';
@@ -127,8 +128,23 @@
 	// Round 3 nit 7: while the error offers „Erneut versuchen“, the original button would be a second one for the same action.
 	const retryShown = (auditID: string) => undoError?.auditID === auditID && undoError.retry;
 	const undoErrorAtGrant = $derived(!!undoError && grants.some((g) => g.brain_revocation?.audit_id === undoError?.auditID || g.brain_change?.audit_id === undoError?.auditID));
+	// R5 finding 2: undoing a new connection revokes it for good, so it asks first (the audit ID whose question is open).
+	let undoAsk = $state<string | null>(null);
+	async function askUndo(auditID: string, kind: string, grantID: string) {
+		if (!undoConfirmKey(kind)) return undo(auditID, kind, grantID);
+		undoAsk = auditID;
+		await tick();
+		(document.querySelector('[data-testid="oauth-undo-no"]') as HTMLElement | null)?.focus();
+	}
+	async function cancelUndo() {
+		const id = undoAsk;
+		undoAsk = null;
+		await tick();
+		(document.querySelector(`[data-undo-for="${id}"]`) as HTMLElement | null)?.focus();
+	}
 	async function undo(auditID: string, kind: string, grantID: string) {
 		if (undoBusy) return;
+		undoAsk = null;
 		undoBusy = auditID;
 		undoError = null;
 		undone = null;
@@ -245,15 +261,24 @@
 			<div class="border-ui-accent/45 bg-ui-accent/5 mt-1 flex flex-col gap-1 rounded-lg border px-3 py-2" data-testid="oauth-brain-change" data-kind={ch.kind}>
 				<p class="font-semibold">{t(ch.kind === 'connection.created' ? 'account.oauth.brainCreated' : 'account.oauth.brainChanged', { when: formatWhen(ch.at) })}</p>
 				{#if view.added.length > 0}<p class="text-xs break-words" data-testid="oauth-change-added">{t('account.oauth.brainChanged.added')} <strong class="bg-ui-accent/15 rounded px-1">{view.added.join(', ')}</strong></p>{/if}
-				{#if view.scopes.length > 0}<p class="text-xs break-words" data-testid="oauth-change-scopes">{t('account.oauth.brainChanged.scopes', { scopes: view.scopes.join(', ') })}</p>{/if}
+				{#if view.scopes.length > 0}<p class="text-xs break-words" data-testid="oauth-change-scopes">{t('account.oauth.brainChanged.scopes', { scopes: quoteList(view.scopes) })}</p>{/if}
 				{#if view.removed.length > 0}<p class="text-xs break-words" data-testid="oauth-change-removed">{t('account.oauth.brainChanged.removed', { names: view.removed.join(', ') })}</p>{/if}
 				{#if view.hidden > 0}<p class="text-muted-foreground text-xs">{t('account.oauth.brainChanged.hidden', { count: view.hidden })}</p>{/if}
 				{#if ch.quote}
 					<blockquote class="border-l-2 pl-2 text-xs break-words whitespace-pre-wrap" aria-label={t('account.oauth.brainQuote')}>„{ch.quote}“</blockquote>
 				{/if}
-				{#if ch.undoable}
+				{#if ch.undoable && undoAsk === ch.audit_id}
+					{@const ask = undoConfirmKey(ch.kind)}
+					<div class="border-destructive/40 flex flex-col gap-2 rounded-lg border px-3 py-2" role="group" aria-labelledby="oauth-undo-ask-{ch.audit_id}" data-testid="oauth-undo-confirm">
+						<p class="text-sm" id="oauth-undo-ask-{ch.audit_id}">{ask ? t(ask, { name: connectionName(g) }) : ''}</p>
+						<span class="flex flex-wrap gap-2">
+							<Button size="sm" variant="destructive" class="min-h-11 sm:min-h-8" disabled={undoBusy !== null} onclick={() => undo(ch.audit_id, ch.kind, g.id)} data-testid="oauth-undo-yes">{t('brainMandate.undo.created.yes')}</Button>
+							<Button size="sm" variant="ghost" class="min-h-11 sm:min-h-8" onclick={cancelUndo} data-testid="oauth-undo-no">{t('common.cancel')}</Button>
+						</span>
+					</div>
+				{:else if ch.undoable}
 					<span class="flex flex-wrap items-center gap-2">
-						{#if !retryShown(ch.audit_id)}<Button size="sm" variant="outline" class="min-h-11 w-fit sm:min-h-8" disabled={undoBusy !== null} onclick={() => undo(ch.audit_id, ch.kind, g.id)} data-testid="oauth-undo">{t('brainMandate.undo')}</Button>{/if}
+						{#if !retryShown(ch.audit_id)}<Button size="sm" variant="outline" class="min-h-11 w-fit sm:min-h-8" disabled={undoBusy !== null} onclick={() => askUndo(ch.audit_id, ch.kind, g.id)} data-undo-for={ch.audit_id} data-testid="oauth-undo">{t(undoLabelKey(ch.kind))}</Button>{/if}
 						{#if ch.undo_until}<span class="text-muted-foreground text-xs" data-testid="oauth-undo-until">{t('account.oauth.undoUntil', { when: formatWhen(ch.undo_until) })}</span>{/if}
 					</span>
 				{/if}
@@ -280,7 +305,7 @@
 			</form>
 		{/if}
 		<p class="text-muted-foreground text-xs" data-testid="oauth-last-used">{#if g.created_at}<span data-testid="oauth-created">{t('account.oauth.createdAt', { when: createdLabel(g.created_at) })}</span>{' · '}{/if}{g.last_used_at ? t('account.oauth.lastUsed', { when: formatWhen(g.last_used_at) }) : t('account.oauth.neverUsed')}</p>
-		<p class="text-muted-foreground text-xs">{t('account.oauth.scopes', { scopes: scopeLabels(g.scopes).join(', ') })}</p>
+		<p class="text-muted-foreground text-xs">{t('account.oauth.scopes', { scopes: scopeList(g.scopes) })}</p>
 		{#if rule}<p class="text-xs font-medium break-words" data-testid="oauth-rule">{t(rule.key, { groups: rule.groups, excluded: rule.excluded })}</p>{/if}
 		<p class="text-muted-foreground text-xs break-words" data-testid="oauth-projects">
 			{#if entries.entries.some((e) => e.isNew)}

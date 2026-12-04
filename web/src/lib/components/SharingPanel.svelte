@@ -3,7 +3,7 @@
 	import { api, ApiError, type EffectiveVisibility, type OAuthGrant, type PrincipalType, type Project, type ProjectConnection, type ProjectGrant, type Role, type Team, type TeamMembership } from '#lib/api.js';
 	import { accessRows, inheritedChain, ROLES, whoCanSee, type AccessRow, type AncestorGrants } from '#lib/access.js';
 	import { auth } from '#lib/auth.svelte.js';
-	import { connectionName, connectionRows, connectionsForProject, scopeLabel } from '#lib/oauth.js';
+	import { connectionName, connectionRows, connectionsForProject, scopeList } from '#lib/oauth.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { attempt } from '#lib/notice.svelte.js';
 	import { ui } from '#lib/ui.svelte.js';
@@ -256,7 +256,7 @@
 					<span class="bg-muted text-muted-foreground inline-flex size-8 shrink-0 items-center justify-center rounded-full" aria-hidden="true"><Bot class="size-4" /></span>
 					<span class="min-w-0 flex-1 basis-40">
 						<span class="block font-medium [overflow-wrap:anywhere]" data-testid="mcp-connection-name">{t('share.conn.line', { name: c.name })}{#if !c.isOwn}&nbsp;<span class="text-muted-foreground font-normal">{t('share.conn.of', { owner: c.ownerName ?? '' })}</span>{/if}</span>
-						<span class="text-muted-foreground block text-xs [overflow-wrap:anywhere]">{c.scopes.map(scopeLabel).join(', ')}</span>
+						<span class="text-muted-foreground block text-xs [overflow-wrap:anywhere]">{scopeList(c.scopes)}</span>
 					</span>
 					<span class="bg-muted rounded-full px-2 py-0.5 text-xs font-medium" data-testid="mcp-badge">{t('share.conn.badge')}</span>
 					{#if c.role}<span class="text-sm" title={t('share.conn.capHint')} data-testid="mcp-role">{roleName(c.role)}</span>{/if}

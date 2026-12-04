@@ -100,7 +100,8 @@
 			<legend class="text-muted-foreground mb-1 text-xs">{t('confirm.projects.legend')}</legend>
 			{#each projects as p (p.id)}
 				{@const off = struck.includes(p.id)}
-				<label class="flex min-w-0 items-center gap-2" data-testid="confirm-project" data-struck={off}>
+				<!-- R5 nit: the whole row is the tap target, 44 px high on the phone. -->
+				<label class="flex min-h-11 min-w-0 items-center gap-2 sm:min-h-8" data-testid="confirm-project" data-struck={off}>
 					<Checkbox checked={!off} onchange={(e) => toggle(p.id, e.currentTarget.checked)} />
 					<span class={['min-w-0', off && 'text-muted-foreground line-through']}>{p.name}</span>
 					{#if off}<span class="text-muted-foreground text-xs">{t('confirm.projects.struck')}</span>{/if}
