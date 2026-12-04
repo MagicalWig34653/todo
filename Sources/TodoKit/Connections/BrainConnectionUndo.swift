@@ -24,8 +24,13 @@ enum BrainConnectionUndo {
             return try await BrainConnectionAudit.query(on: db).filter(\.$userID == row.userID).filter(\.$targetGrantID == row.targetGrantID)
                 .filter(\.$kind == row.kind).filter(\.$undoneAt == .null).all()
         }
-        return try await BrainConnectionAudit.query(on: db).filter(\.$userID == row.userID).filter(\.$targetGrantID == row.targetGrantID)
-            .filter(\.$kind == row.kind).filter(\.$createdAt == row.createdAt).filter(\.$undoneAt == .null).all()
+        // Rows of one change share the same `now`, but an exact date comparison is not reliable across databases
+        // (SQLite on Linux stores it with other precision), so: a narrow window, and the row itself always belongs to it.
+        let rows = try await BrainConnectionAudit.query(on: db).filter(\.$userID == row.userID).filter(\.$targetGrantID == row.targetGrantID)
+            .filter(\.$kind == row.kind).filter(\.$createdAt >= row.createdAt.addingTimeInterval(-0.5))
+            .filter(\.$createdAt <= row.createdAt.addingTimeInterval(0.5)).filter(\.$undoneAt == .null).all()
+        let id = try row.requireID()
+        return rows.contains { $0.id == id } ? rows : rows + [row]
     }
 
     /// Latest undoable change of the brain at this connection within the window, for the connection list.

@@ -259,6 +259,8 @@ test('the protocol of the brain mandate names every change with quote and offers
 });
 
 test('a missed sign-in says the old one still works and the brain can ask again', async () => {
+	// Only for the picture (pictures are taken in Chromium); WebKit does not route requests of the service worker.
+	test.skip(test.info().project.name !== 'chromium', 'picture only; the server state is covered by a Swift test');
 	// The server state "missed" (device secret expired without collection) is covered by
 	// ConnectionRequestTests.testMissedCollectionKeepsTheOldSignIn; an hour cannot pass in an E2E run,
 	// so this test only shows how the PWA renders that server answer.
