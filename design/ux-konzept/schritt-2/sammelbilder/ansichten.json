@@ -154,6 +154,11 @@
   "check": "Das leere Gespräch sagt nur „Noch keine Nachrichten.“ (keine Aufforderung „Schreib die erste.“), darunter „Dafür brauchst du die Rolle Kommentieren.“; statt „Datei hochladen …“ steht „Dafür brauchst du die Rolle Bearbeiten.“"
  },
  {
+  "id": "ohne-recht-unteraufgaben",
+  "title": "Rolle „Lesen“: Unteraufgaben (Runde 4: M1)",
+  "check": "Die Kreise von „Anschrift prüfen“ (erledigt, grün) und „Verantwortliche nennen“ sind ausgegraut und lassen sich nicht abhaken; darunter steht „Dafür brauchst du die Rolle Bearbeiten.“"
+ },
+ {
   "id": "ohne-recht-projektmanagement",
   "title": "Rolle „Lesen“ mit Projektmanagement: Kriterien, Abhängigkeit, Meilenstein (Runde 3: M2)",
   "check": "Das Kriterium „Impressum nennt die Anschrift“ steht mit ausgegrautem Häkchen, ohne „×“, ohne Feld „Neues Kriterium“; in der Seitenspalte Voraussetzung „Datenschutzerklärung abstimmen“ und Meilenstein „Seite online“ ohne „Entfernen“, „×“ und „+“ (am Handy nach „Weitere Felder“)."

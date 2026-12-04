@@ -131,6 +131,12 @@
 - Tests zuerst rot (Commit `4061b5a4` „Specify start_on …“: Kompilierfehler, nach Modellfeld 52 Fehlschläge in 20 Tests), dann grün: `TimelineTests` (8) und `MCPPlanningToolsTests` (13). MariaDB (eigene Wegwerf-Instanz 13.1.2): `TimelineTests` 8/8 grün inkl. Migrationstest, dazu `MCPPlanningToolsTests`, `PlanningExtTests`, `ScheduleTests` 41/41 (Instanz danach entfernt). Volle Swift-Suite (SQLite) nach Rebase: 1.355 Fälle, 37 übersprungen, 0 Fehler. GitHub-CI grün (Lauf 47192568981 auf `f3d759a0`, enthält `1dd3b2f8`).
 - Offen: Sync (`task.planning`, Feed) trägt `startOn` noch nicht (Apple braucht es erst mit der Zeitleiste); kein MCP-Werkzeug für Zeitleiste und Meilenstein-Ändern.
 
+## Nachtrag 04.12.2026 – Schritt 2 „Ein Kartenfenster“: Nachforderung nach Runde 4 (M1, M2; nur PWA, kein Deploy)
+
+- M1: Ohne Bearbeitungsrecht sind die Kreise der Unteraufgaben gesperrt (`disabled`); unter der Liste steht „Dafür brauchst du die Rolle Bearbeiten.“, der Satz ist auch ihre Beschreibung für Screenreader (`CardSubtasks` mit `readOnlyReason`). Test R4-M1 zuerst rot auf `206da12c` (`f22f7120`), Umsetzung `6c0ee97b`; `card-window-acceptance.spec.ts` 16/16 grün.
+- N2: gesperrte Häkchen zeigen `cursor-not-allowed`. N4: Bild `ohne-recht-projektmanagement` ohne Anschnitt (mittig gescrollt). N1/N3 nicht geändert.
+- M2: 22 Sammelbilder neu, jedes mit Kopfzeile „Gültiger Stand: Runde 5, Code 6c0ee97b“; neues Bild `ohne-recht-unteraufgaben`. Kartenhinweis C9DE61B1 nennt jetzt die gültigen Bilder; Review mit dem aktuellen Stand gestellt.
+
 ## Nachtrag 04.12.2026 – Schritt 2 „Ein Kartenfenster“: Nachforderung nach Runde 3 (M1–M3; nur PWA, kein Deploy)
 
 - M1: Ohne Kommentarrecht zeigt das leere Gespräch „Noch keine Nachrichten.“ statt „… Schreib die erste.“ (`card.chat.emptyRead`, `comments-empty`).

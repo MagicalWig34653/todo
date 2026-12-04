@@ -46,6 +46,15 @@ test('Schritt 2 Abnahme-Bilder', async ({ browser, playwright }) => {
 	const ms = await call<{ id: string }>('post', '/v1/planning/milestones', { projectID: shared, title: 'Seite online', dueAt: '2026-12-20T10:00:00Z' });
 	await call('put', `/v1/planning/milestones/${ms.id}/tasks/${readCard}`, {});
 	await call('post', `/v1/tasks/${readCard}/acceptance-criteria`, { text: 'Impressum nennt die Anschrift' });
+	// Round 4 (M1): two subtasks, one done.
+	for (const [title, done] of [['Anschrift prüfen', true], ['Verantwortliche nennen', false]] as const) {
+		const sid = await mk(title, shared);
+		await call('put', `/v1/tasks/${sid}/structure`, { parentTaskID: readCard });
+		if (done) {
+			const v = (await (await owner.request.get(`/v1/tasks/${sid}/context`)).json()).task.version;
+			await call('patch', `/v1/tasks/${sid}`, { version: v, status: 'done' });
+		}
+	}
 	const gp = (await (await guest.request.get(`/v1/me/project-prefs/${shared}`)).json()) as { revision: number };
 	await call('patch', `/v1/me/project-prefs/${shared}`, { revision: gp.revision, mode: 'management' }, guest);
 
@@ -169,8 +178,12 @@ test('Schritt 2 Abnahme-Bilder', async ({ browser, playwright }) => {
 			await g.page.waitForTimeout(500);
 			await g.page.screenshot({ path: `${OUT}/ohne-recht-anhaenge-${tag}.jpg`, type: 'jpeg', quality: 70 });
 			// Read role in a project with project management: prerequisite and milestone without removing.
+			// Read role: subtasks locked, the reason under the list.
+			await g.page.getByTestId('card-subtasks').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+			await g.page.waitForTimeout(500);
+			await g.page.screenshot({ path: `${OUT}/ohne-recht-unteraufgaben-${tag}.jpg`, type: 'jpeg', quality: 70 });
 			if (phone) await g.page.getByTestId('side-more').tap();
-			await g.page.getByTestId('task-milestone').scrollIntoViewIfNeeded();
+			await g.page.getByTestId('side-dependencies').evaluate((el) => el.scrollIntoView({ block: 'center' }));
 			await g.page.waitForTimeout(500);
 			await g.page.screenshot({ path: `${OUT}/ohne-recht-projektmanagement-${tag}.jpg`, type: 'jpeg', quality: 70 });
 			if (phone) await g.page.getByTestId('side-more').tap();
