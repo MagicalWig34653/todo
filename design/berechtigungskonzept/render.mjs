@@ -33,7 +33,7 @@ const out = resolve(here, only ? `kapitel-${only}.pdf` : 'konzept.pdf');
 await page.pdf({
 	path: out, format: 'A4', printBackground: true, displayHeaderFooter: true,
 	headerTemplate: '<span></span>',
-	footerTemplate: `<div style="font: 7.5pt -apple-system, Helvetica, sans-serif; color: #666; width: 100%; padding: 0 17mm; display: flex; justify-content: space-between;"><span>${title} · Stand 3.12.2026 · Karte C10D41E1</span><span><span class="pageNumber"></span> / <span class="totalPages"></span></span></div>`
+	footerTemplate: `<div style="font: 7.5pt -apple-system, Helvetica, sans-serif; color: #666; width: 100%; padding: 0 17mm; display: flex; justify-content: space-between;"><span>${title} · Stand ${only === 'verbindungen' ? '4.12.2026' : '3.12.2026'} · Karte C10D41E1</span><span><span class="pageNumber"></span> / <span class="totalPages"></span></span></div>`
 });
 await browser.close();
 console.log(out);

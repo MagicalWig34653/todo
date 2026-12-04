@@ -31,6 +31,28 @@
 - Folgekarte Apple-App: `652BCAD4` (Kartentext von `24F7DABC` nennt PWA und App; App dort zurückgestellt).
 - Prüfung: E2E zuerst rot (Symbol und Handy-Zeile fehlten), dann `sidebar-attention` 6/6, `assignment`/`connections`/`passkey-flow` 21/21, Vitest 1026/1026, svelte-check 0.
 - Offen: Abnahme R3; Server-Deploy bei Lino.
+## Nachtrag 04.12.2026 (15): Brain verwaltet Verbindungen, Nachforderung nach Abnahme R2 (Karte `5DE65616`, Erwartung f-97ce0d65; Backend + PWA + Verträge + Kapitel 8, kein Deploy)
+
+- Anlass: Abnahme R2 „Nachbesserung“ (`orchestrator/runtime/abnahmen/f-97ce0d65.md`).
+- Dubletten: Behalten wird die zuletzt genutzte; hat keine gearbeitet, die neueste. Nur die behaltene trägt den Satz. Die andere bekommt „Vermutlich überzählig“ mit Grund. Jeder Eintrag zeigt „Angelegt am …“ mit Sekunden (`oauth_grants.created_at`, Migration `AddOAuthGrantCreatedAt`).
+- Texte nach 8.4/8.5:
+  - „Dienst angemeldet um …“ und „Neu dabei:“.
+  - Der Hinweis nennt „Anmeldung erlauben“.
+  - Antrag: „… neu anmelden und X hinzufügen. Es entsteht keine neue Verbindung.“
+  - Fehler nennt das Projekt ohne Vollmacht (`result.projectNames`).
+  - Bei Ablehnung: „An „X“ hat sich nichts geändert.“
+- Protokoll:
+  - eigene Art „Antrag abgelehnt“ (`connection.request_rejected`)
+  - „bestätigt von dir um …“
+  - „ausgeführt von der Verbindung „Brain““
+  - gleichnamige Verbindungen mit „angelegt am …“
+  - Rückgängig/Wiederherstellen mit „möglich bis …“ (30 Tage, V4 vorläufig)
+- Rückmeldung grün direkt am Eintrag, mit Fokus. Die drei Knöpfe bleiben am Desktop in einer Zeile.
+- Verträge: `connections.yaml` 1.12.0, `action-requests.yaml` 1.2.0.
+- Wegwerf-Instanz für Tastatur und Fokus: `scripts/verbindungen-wegwerf.sh`. Startet ein frisches Backend mit allen Zuständen und einem offenen Antrag, öffnet Chromium sichtbar; Ctrl+C löscht alles.
+- Tests: Swift 145 (Verbindungen) grün nach rot; vitest 1068; svelte-check 0; E2E `connection-requests` Chromium/WebKit/Firefox.
+- Offen: V1–V3 (Fragen C316D5E1, 63564342, F412FE38), V4 (6B72921B); Review an Lino.
+
 ## Nachtrag 03.12.2026 (12): Brain verwaltet Verbindungen, Nachforderung nach Abnahme R1 (Karte `5DE65616`, Erwartung f-97ce0d65; Backend + PWA + Verträge + Konzeptkapitel, kein Deploy)
 
 - Anlass: Abnahme R1 „Block“ (`orchestrator/runtime/abnahmen/f-97ce0d65-runde1.md`), Hauptpunkte S3 (Projekte außerhalb der Vollmacht entfernen) und S1 (`list_connections` zeigt den Rest), fehlende Zustandsbilder.
