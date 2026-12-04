@@ -243,7 +243,7 @@
 			{@const ch = g.brain_change}
 			{@const view = brainChangeView(ch, projects)}
 			<div class="border-ui-accent/45 bg-ui-accent/5 mt-1 flex flex-col gap-1 rounded-lg border px-3 py-2" data-testid="oauth-brain-change" data-kind={ch.kind}>
-				<p class="font-semibold">{t('account.oauth.brainChanged', { when: formatWhen(ch.at) })}</p>
+				<p class="font-semibold">{t(ch.kind === 'connection.created' ? 'account.oauth.brainCreated' : 'account.oauth.brainChanged', { when: formatWhen(ch.at) })}</p>
 				{#if view.added.length > 0}<p class="text-xs break-words" data-testid="oauth-change-added">{t('account.oauth.brainChanged.added')} <strong class="bg-ui-accent/15 rounded px-1">{view.added.join(', ')}</strong></p>{/if}
 				{#if view.scopes.length > 0}<p class="text-xs break-words" data-testid="oauth-change-scopes">{t('account.oauth.brainChanged.scopes', { scopes: view.scopes.join(', ') })}</p>{/if}
 				{#if view.removed.length > 0}<p class="text-xs break-words" data-testid="oauth-change-removed">{t('account.oauth.brainChanged.removed', { names: view.removed.join(', ') })}</p>{/if}

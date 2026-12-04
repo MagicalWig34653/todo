@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { signedInPage } from './support/session';
 
 // Card 24F7DABC: the sidebar marks projects (and "Für dich") with the number of open questions and reviews that wait
@@ -36,9 +36,10 @@ async function expectTabIconFree(p: Page) {
 	});
 	expect(box.gap, JSON.stringify(box)).toBeGreaterThanOrEqual(2);
 	if (box.warn !== null) expect(box.warn, JSON.stringify(box)).toBeGreaterThanOrEqual(12);
-	// It does not run into the icon of the next tab.
+	// It does not run into the icon of the next tab. 4 px, not 2: Linux draws the same numbers about 2.5 px wider than macOS
+	// (CI run 47293853071: 1 px left there, 3.5 px on the Mac), so the room must hold on both.
 	expect(box.toNext, JSON.stringify(box)).not.toBeNull();
-	expect(box.toNext!, JSON.stringify(box)).toBeGreaterThanOrEqual(2);
+	expect(box.toNext!, JSON.stringify(box)).toBeGreaterThanOrEqual(4);
 }
 
 /**
@@ -113,36 +114,51 @@ async function expectBottomFree(p: Page) {
 }
 
 /**
- * Crowded shared row (big numbers): the marks and the task count stay whole and in one line. The owner name gives way
- * first, down to its icon; then the project name ends in "…". Tooltips keep both names (acceptance round 4).
+ * Crowded shared row (big numbers): the "where" stays readable. The project name is never cut (acceptance round 5: "Neu…"
+ * did not say which project, on the phone there is no tooltip, "Neubau Ost" and "Neubau West" looked the same). What gives
+ * way, in this order: the owner name (down to its icon), then the task count (not part of the request; its words stay in
+ * the tooltip and for the screen reader). The marks stay whole, everything in one line.
  */
 async function expectCrowdedRowFits(p: Page, name: string, owner: string) {
 	const box = await projectRow(p, name).evaluate((b) => {
 		const r = (s: string) => b.parentElement!.querySelector(s)!.getBoundingClientRect();
-		const cut = (e: Element | null) => (e ? e.scrollWidth > e.clientWidth : true);
+		const el = b.querySelector('[data-testid=project-name]')!;
+		const count = b.parentElement!.querySelector('[data-testid=project-count]')!;
 		return {
 			row: b.getBoundingClientRect().height,
-			nameCut: cut(b.querySelector('[data-testid=project-name]')),
-			name: b.querySelector('[data-testid=project-name]')!.getBoundingClientRect().width,
-			nameTitle: b.querySelector('[data-testid=project-name]')!.getAttribute('title'),
+			nameCut: el.scrollWidth > el.clientWidth,
+			nameText: el.textContent,
 			ownerTitle: b.querySelector('[data-testid=shared-marker]')!.getAttribute('title'),
 			owner: r('[data-testid=shared-marker]'),
 			mark: r('[data-testid=project-attention]'),
 			count: r('[data-testid=project-count]'),
+			countWords: count.querySelector('.sr-only')?.textContent,
+			countTitle: count.getAttribute('title'),
 			nav: document.getElementById('main-nav')!.getBoundingClientRect().right
 		};
 	});
 	expect(box.row, JSON.stringify(box)).toBeLessThanOrEqual(40);
-	// The owner gives way first (down to its icon, name in the tooltip); the project name keeps at least three letters and
-	// "…" (worst case: shared, blocking and mixed, task count 99+, 288 px sidebar), its tooltip the full name.
-	expect(box.name, JSON.stringify(box)).toBeGreaterThanOrEqual(30);
-	expect(box.nameTitle, JSON.stringify(box)).toBe(name);
-	if (box.nameCut) expect(box.owner.width, JSON.stringify(box)).toBeLessThanOrEqual(16);
+	expect(box.nameCut, JSON.stringify(box)).toBe(false);
+	expect(box.nameText, JSON.stringify(box)).toBe(name);
+	// Shared stays visible as the owner icon; the owner name is in the tooltip.
 	expect(box.ownerTitle, JSON.stringify(box)).toContain(owner);
 	expect(box.owner.width, JSON.stringify(box)).toBeGreaterThanOrEqual(14);
-	expect(box.mark.left).toBeGreaterThanOrEqual(box.owner.right);
-	expect(box.count.left).toBeGreaterThanOrEqual(box.mark.right);
-	expect(box.count.right).toBeLessThanOrEqual(box.nav);
+	expect(box.mark.left, JSON.stringify(box)).toBeGreaterThanOrEqual(box.owner.right);
+	expect(box.mark.right, JSON.stringify(box)).toBeLessThanOrEqual(box.nav);
+	// The task count either fits after the mark or gives way completely (no half number); its words stay.
+	if (box.count.width >= 1) {
+		expect(box.count.left, JSON.stringify(box)).toBeGreaterThanOrEqual(box.mark.right);
+		expect(box.count.right, JSON.stringify(box)).toBeLessThanOrEqual(box.nav);
+	}
+	expect(box.countWords, JSON.stringify(box)).toMatch(/^\d+ offene Aufgaben$/);
+	expect(box.countTitle, JSON.stringify(box)).toBe(box.countWords);
+}
+
+/** At least 44 × 44 px: as easy to hit with a finger as the reload button above the tabs (acceptance round 5). */
+async function expectFingerSized(l: Locator) {
+	const b = (await l.boundingBox())!;
+	expect(b.height, JSON.stringify(b)).toBeGreaterThanOrEqual(44);
+	expect(b.width, JSON.stringify(b)).toBeGreaterThanOrEqual(44);
 }
 
 /** Shared row: owner name, mark and open-task count in one line, in this order, nothing cut off or overlapping. */
@@ -435,6 +451,7 @@ test('a failed reload marks the numbers as not current, readable, with "Neu lade
 		await anna.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: 'Menü' }).click();
 		await expect(hint).toBeVisible();
 		await expect(hint.getByRole('button', { name: 'Neu laden' })).toBeVisible();
+		await expectFingerSized(hint.getByRole('button', { name: 'Neu laden' }));
 		await expectReadable(anna, 'project-attention', false);
 		await projectRow(anna, 'Hof').scrollIntoViewIfNeeded();
 		await expectSharedRowFits(anna, 'Hof');
@@ -505,6 +522,13 @@ test('many waiting: big numbers are capped and still fit on the tab and in a sha
 	await batch(12, (i) => call(ben, 'post', `/v1/tasks/${ask}/questions`, { prompt: `Blockiert ${i + 1}?`, options: ['Ja', 'Nein'], blocking: true, assigneeID: annaID }));
 	await batch(12, (i) => call(ben, 'post', `/v1/tasks/${ask}/questions`, { prompt: `Frage ${i + 1}?`, options: ['Ja', 'Nein'], blocking: false, assigneeID: annaID }));
 	await batch(100, async (i) => call(ben, 'post', `/v1/tasks/${await task(ben, site, `Abschnitt ${i + 1}`)}/review`, { summary: `Abschnitt ${i + 1} fertig.`, reviewerID: annaID }));
+	// A second crowded project with the same first word: both rows must still say which one is which (acceptance round 5).
+	const west = (await call<{ id: string }>(ben, 'post', '/v1/projects', { name: 'Neubau West' })).id;
+	await call(ben, 'put', `/v1/projects/${west}/grants`, { principalType: 'person', principalID: annaID, role: 'edit' });
+	const askWest = await task(ben, west, 'Keller');
+	await batch(10, (i) => call(ben, 'post', `/v1/tasks/${askWest}/questions`, { prompt: `Keller ${i + 1}?`, options: ['Ja', 'Nein'], blocking: true, assigneeID: annaID }));
+	await batch(10, (i) => call(ben, 'post', `/v1/tasks/${askWest}/questions`, { prompt: `Wand ${i + 1}?`, options: ['Ja', 'Nein'], blocking: false, assigneeID: annaID }));
+	await batch(100, (i) => task(ben, west, `Raum ${i + 1}`));
 	await anna.goto('/for-you');
 	const row = projectRow(anna, 'Neubau Ost');
 	const mark = row.getByTestId('project-attention');
@@ -528,6 +552,7 @@ test('many waiting: big numbers are capped and still fit on the tab and in a sha
 		await expect(projectRow(anna, 'Neubau Ost').getByTestId('project-attention')).toBeVisible();
 		await expect.poll(() => anna.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(scheme === 'dark');
 		await expectCrowdedRowFits(anna, 'Neubau Ost', 'Ben Bauer');
+		await expectCrowdedRowFits(anna, 'Neubau West', 'Ben Bauer');
 		await expectReadable(anna, 'project-attention', false);
 		if (dir) await sidebar(anna).screenshot({ path: `${dir}/1280-${scheme}-seitenleiste-viele.png` });
 		await anna.setViewportSize({ width: 390, height: 844 });
@@ -544,6 +569,9 @@ test('many waiting: big numbers are capped and still fit on the tab and in a sha
 		await expect(projectRow(anna, 'Neubau Ost').getByTestId('project-attention')).toBeVisible();
 		await projectRow(anna, 'Neubau Ost').scrollIntoViewIfNeeded();
 		await expectCrowdedRowFits(anna, 'Neubau Ost', 'Ben Bauer');
+		await expectCrowdedRowFits(anna, 'Neubau West', 'Ben Bauer');
+		// Both crowded rows in the picture.
+		await projectRow(anna, 'Neubau West').scrollIntoViewIfNeeded();
 		if (dir) await anna.screenshot({ path: `${dir}/390-${scheme}-seitenleiste-viele.png` });
 		await anna.keyboard.press('Escape');
 	}

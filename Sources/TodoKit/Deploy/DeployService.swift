@@ -104,6 +104,8 @@ struct DeployCompareFile: Content, Equatable {
     var uploadState: String? = nil
     var requiredUploads: [String]? = nil
     var wasRolledBack: Bool? = nil
+    /// The open pull request that holds this server state already (card D784060E): no second pull from the list.
+    var pullRequest: DeployPullRequestRef? = nil
 }
 
 extension DeployCompareFile {
@@ -549,6 +551,10 @@ struct DeployService: Sendable {
                     for (i, date) in dates { files[i].repoModified = date }
                     result.files = files
                 }
+            }
+            if var files = result.files {
+                try await markPulled(id, files: &files)
+                result.files = files
             }
             app.logger.info("deploy compare ok", metadata: ["target": .string(id.uuidString), "files": .stringConvertible(result.files?.count ?? 0)])
             return result

@@ -57,6 +57,44 @@ extension DeployTargetTests {
         }
     }
 
+    // MARK: Pulled once (card D784060E, abnahme R2)
+
+    /// After a pull the compare names the pull request for the unchanged server file, also after a reload; a closed pull request
+    /// frees the file for a new pull.
+    func testPulledFileStaysMarkedUntilTheServerChangesOrThePullRequestCloses() async throws {
+        try await publishFixture { f, github, id in
+            f.transport.files = ["about.php": Data("neu vom Designer\n".utf8)]
+            let manifest: [Obj] = [Self.entry("about.php", "alt\n")]
+            func compared() async throws -> Obj? {
+                let r = try await f.test.json(.POST, "/v1/deploy-targets/\(id)/compare", ["files": manifest], token: f.session)
+                XCTAssertEqual(r.status, .ok, String(describing: r.body))
+                return (r.body?["files"] as? [Obj])?.first { $0["serverPath"] as? String == "about.php" }
+            }
+            let before = try await compared()
+            XCTAssertNil(before?["pullRequest"], "not pulled yet")
+
+            let base = github.head("main")
+            let first = try await publish(f, id, ["files": manifest, "baseCommit": base])
+            XCTAssertEqual(first.body["ok"] as? Bool, true, first.text)
+            let marked = try await compared()
+            XCTAssertEqual((marked?["pullRequest"] as? Obj)?["number"] as? Int, 1, String(describing: marked))
+            XCTAssertEqual((marked?["pullRequest"] as? Obj)?["url"] as? String, "https://github.example/acme/site/pull/1")
+
+            // The pull request was closed without a merge: the same state may be pulled again (a new pull request).
+            github.close(1)
+            let reopened = try await publish(f, id, ["files": manifest, "baseCommit": base])
+            XCTAssertEqual(reopened.body["ok"] as? Bool, true, reopened.text)
+            XCTAssertEqual((reopened.body["pullRequest"] as? Obj)?["number"] as? Int, 2, reopened.text)
+            let second = try await compared()
+            XCTAssertEqual((second?["pullRequest"] as? Obj)?["number"] as? Int, 2)
+
+            // The server file changed since: no mark, a pull is possible again.
+            f.transport.files["about.php"] = Data("ganz anders und länger\n".utf8)
+            let changed = try await compared()
+            XCTAssertNil(changed?["pullRequest"], String(describing: changed))
+        }
+    }
+
     // MARK: Happy path
 
     func testPublishPutsDriftOnANewServerBranchAndOpensAPullRequest() async throws {
@@ -122,7 +160,17 @@ extension DeployTargetTests {
             XCTAssertTrue(f.transport.connections.count > 0)
             assertNoSecrets(f, github, [r.text, pull.body])
 
-            // A second run the same day: a new branch, the first one is never moved.
+            // Card D784060E (abnahme R2): the same server state again while pull request #1 is open: refused, #1 is named,
+            // no second branch, no second pull request.
+            let same = try await publish(f, id, ["files": manifest, "baseCommit": base])
+            XCTAssertEqual(same.body["ok"] as? Bool, false, same.text)
+            XCTAssertEqual(same.body["code"] as? String, "deploy_pull_already_open", same.text)
+            XCTAssertEqual((same.body["pullRequest"] as? Obj)?["number"] as? Int, 1, same.text)
+            XCTAssertEqual(Set(github.refNames), ["main", branch])
+            XCTAssertEqual(github.pulls.count, 1)
+
+            // A changed server file is a new state: a new branch, the first one is never moved.
+            f.transport.files["about.php"] = Data("noch neuer vom Designer\n".utf8)
             let again = try await publish(f, id, ["files": manifest, "baseCommit": base])
             XCTAssertEqual(again.body["branch"] as? String, branch + "-2", again.text)
             XCTAssertEqual(github.head(branch), commit)
@@ -484,7 +532,7 @@ final class FakeGitHub: GitHubTransport, @unchecked Sendable {
         init(data: Data, mode: String = "100644") { self.data = data; self.mode = mode }
     }
     struct Request { let method: String; let url: String; let json: [String: Any] }
-    struct Pull { let head: String; let base: String; let title: String; let body: String }
+    struct Pull { let head: String; let base: String; let title: String; let body: String; var open = true }
     private struct Commit { let files: [String: File]; let parents: [String]; let message: String; var date = Date(timeIntervalSince1970: 1_796_000_000) }
 
     private let lock = NSLock()
@@ -506,6 +554,8 @@ final class FakeGitHub: GitHubTransport, @unchecked Sendable {
 
     var requests: [Request] { lock.withLock { _requests } }
     var pulls: [Pull] { lock.withLock { _pulls } }
+    /// Closes pull request `number` (1-based, like GitHub's numbers here).
+    func close(_ number: Int) { lock.withLock { _pulls[number - 1].open = false } }
     var jwts: [String] { lock.withLock { _jwts } }
     var claims: [[String: Any]] { lock.withLock { _claims } }
     /// (URL suffix, status) to fail, or ("transport", 0) for a network error.
@@ -689,6 +739,9 @@ final class FakeGitHub: GitHubTransport, @unchecked Sendable {
             if refs[name] != nil { return answer(422, ["message": "Reference already exists"]) }
             refs[name] = sha
             return answer(201, ["ref": ref])
+        case ("GET", _) where path.hasPrefix("/pulls/"):
+            guard let n = Int(path.dropFirst("/pulls/".count)), n >= 1, n <= _pulls.count else { return answer(404, ["message": "Not Found"]) }
+            return answer(200, ["number": n, "state": _pulls[n - 1].open ? "open" : "closed"])
         case ("POST", "/pulls"):
             guard let head = json["head"] as? String, let base = json["base"] as? String, let title = json["title"] as? String, let body = json["body"] as? String,
                   refs[head] != nil else { return answer(422, [:]) }

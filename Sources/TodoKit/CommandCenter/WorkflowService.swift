@@ -379,6 +379,32 @@ struct WorkflowService: Sendable {
         }
     }
 
+    /// The asker or the asked person takes an open question back (card 58CE233C): state `withdrawn`, the history stays,
+    /// and a card whose last blocking question this was leaves "Frage offen". Repeating the call is harmless. Runner-backed
+    /// questions belong to their job and are not withdrawn here.
+    func withdraw(_ questionID: UUID, actor: WorkflowActor) async throws -> QuestionDTO {
+        guard let initial = try await TaskQuestion.find(questionID, on: db) else { throw Abort(.notFound) }
+        let owner = user, userID = try user.requireID()
+        return try await mutate(initial.taskID, role: .comment) { task, tx in
+            guard let q = try await TaskQuestion.find(questionID, on: tx) else { throw Abort(.notFound) }
+            let isAsker = actor.type == .person && q.askedByType == .person && q.askedByID == userID
+            guard isAsker || q.assigneeID == userID else { throw Abort(.forbidden, reason: "not_asker_or_assignee") }
+            if q.state == "withdrawn" { return try QuestionDTO(q) }
+            guard q.state == "open", q.agentQuestionID == nil else { throw Abort(.conflict, reason: "question_not_open") }
+            q.state = "withdrawn"; q.version += 1
+            try await q.save(on: tx)
+            try await appendActivity(taskID: q.taskID, actorType: actor.type, actorID: actor.id, kind: "question.withdrawn", subjectID: q.id, on: tx)
+            let stillOpen = try await TaskQuestion.query(on: tx).filter(\.$taskID == q.taskID).filter(\.$state == "open")
+                .filter(\.$blocking == true).count()
+            if stillOpen == 0, task.status == "in_progress" {
+                let before = task.columnID
+                try await Self.place(task, role: .working, on: tx)
+                if task.columnID != before { try await Self.commit(task, owner: owner, on: tx) }
+            }
+            return try QuestionDTO(q)
+        }
+    }
+
     func question(_ id: UUID) async throws -> QuestionDTO {
         guard let q = try await TaskQuestion.find(id, on: db) else { throw Abort(.notFound) }
         let task = try await readableTask(q.taskID)

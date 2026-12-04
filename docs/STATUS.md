@@ -1,11 +1,85 @@
 # Status
 
-## Nachtrag 04.12.2026 (19): Telefon T1-5, OpenAI-Stimme vom Server (Karte `E0D21E27`, Erwartung f-af159cb8; Backend, kein Deploy)
+## Nachtrag 04.12.2026 (23): Telefon T1-5, OpenAI-Stimme vom Server (Karte `E0D21E27`, Erwartung f-af159cb8; Backend, kein Deploy)
 
 - Neu: `POST /v1/runner/voice/jobs/{id}/speech` (WAV), Kosten je Person und Monat (`voice_speech_usage`, Grenze 5 EUR), Schlüssel nur aus der Umgebung, Export `speechUsage`, Overlay `stack.openai.yaml` (`OPENAI_TTS_ENABLED`). Vertrag `voice.yaml` 1.5.0, ADR 0030 Nachtrag T1-5, ENTSCHEIDUNGEN Nr. 17. Migration `AddVoiceSpeech` (additiv).
 - Tests zuerst rot: `ff127752` (VoiceSpeechTests 12/12 rot). Gruen: volle Suite auf MariaDB 1410 (20 uebersprungen, 0 Fehler; eigener Container), auf SQLite 1410 mit 1 Fehler (config-extra.tsv ohne Grenzen), behoben in `ffe7df0f`; E2E Runner → Server → OpenAI-Stub (Apple `scripts/voice-live.sh`).
 - Deploy (Lino): Secret `todo_openai_key` anlegen, `OPENAI_TTS_ENABLED=true`. Ohne Schlüssel antwortet der Endpunkt 503 und die Runner sprechen lokal. Alte Runner mit `--cloud-tts` laufen bis zum Update unverändert selbst gegen OpenAI.
 - Offen: Grenze je Person und Recht „Sprache nutzen“ (4504D313); Verbrauchsanzeige in der App (Review 0E324BAB); echter OpenAI-Aufruf nicht geprüft (kein Schlüssel in der Session).
+
+## Nachtrag 04.12.2026 (22): Server-Änderungen holen, Nachforderung nach Abnahme R2 (Karte `D784060E`, f-8295eda5; Backend + PWA + Vertrag, kein Deploy)
+
+- Anlass: Abnahme R2 „Needs changes“ (`orchestrator/runtime/abnahmen/f-8295eda5.md`).
+- Holen merkt sich der Server (Befund 2):
+  - Neue Tabelle `deploy_pulled_files` (Migration `CreateDeployPulledFiles`, additiv). Je Ziel und Server-Pfad: Prüfsumme, Größe und Änderungszeit des geholten Stands sowie Repository, Branch, PR-Nummer und Adresse.
+  - Der Vergleich liefert `pullRequest {number, url}` für Dateien, deren Server-Stand seitdem unverändert ist. Die PWA zeigt „Im Pull Request #N“ also auch nach dem Neuladen und bietet kein „← Holen“ an.
+  - Ein zweites Holen desselben Stands bei offenem PR antwortet `deploy_pull_already_open` mit dem PR: kein zweiter Branch, kein zweiter PR, keine zweite Prüfkarte.
+  - Ist der PR geschlossen, mit oder ohne Merge, oder hat sich die Datei auf dem Server geändert, geht Holen wieder. Den PR-Status fragt der Server mit dem ohnehin vorhandenen Schreib-Token ab; das Lese-Token bleibt `contents: read`.
+  - Grenze: Wird ein PR ohne Merge geschlossen, zeigt die Liste die Markierung, bis sich die Datei auf dem Server ändert. Der Vergleich fragt GitHub dafür nicht.
+  - Versionen: `deploy.yaml` 1.17.0, Handbuch 1.75.1, MCP-Beschreibung von `open_server_changes_pr`.
+- GitHub-Fehler (Befund 3): Fehlt die GitHub-App, sagt der Text „bei Todolino selbst, nicht auf dem Deploy-Server“ und „Was tun: …“. Holen wird dann ausgeschaltet, ein neuer Versuch wird nicht angeboten. Dasselbe gilt für die anderen Einrichtungscodes.
+- Nits:
+  - Übergabe gescheitert: Knopf „Erneut an „…“ übergeben“.
+  - Hinweis „mit ← Holen als Pull Request holen“ über der Liste.
+  - Pfeil nach links beim Holen, beim Warten „Lege Branch an …“.
+  - „hochladen“ in Rückfrage und Knopf.
+  - Bei ausgeschaltetem Schalter: „Ohne Prüfkarte: …“.
+  - Der Schalter steht im eigenen Abschnitt „Holen (Pull Request)“ und sagt, wer die Karte bekommt.
+  - Kein „per MCP“ mehr; Fehler im Kasten.
+  - Anderer Branch: Der Hinweis nennt den Standard-Branch und „Stand ändern“.
+- Bilder: Alle 28 alten Bilder an der Karte sind im Chat als überholt gesammelt, mit Löschantrag; an der Karte hängen 15 neue Bögen dieses Stands.
+- Tests:
+  - Zuerst rot: Swift (2 Tests, 9 Fehlschläge) und E2E am alten PWA-Stand.
+  - Grün: Swift `DeployTargetTests`, E2E `deploy-tab` 21/21 in Chromium, Firefox und WebKit (Neuladen, Einrichtungsfehler, erneute Übergabe, bereits offener PR), vitest, svelte-check 0.
+  - Skript-Fakes (`fake-github-api.py`, `deploy-github-e2e.py`) kennen `GET /pulls/N` und den abgewiesenen zweiten Lauf.
+## Nachtrag 04.12.2026 (21): Seitenleiste, Nachforderung nach Abnahme R5 (Karte `24F7DABC`, Erwartung f-0354720d; nur PWA, kein Deploy)
+
+- Anlass: Abnahme R5 „Needs changes“ (`orchestrator/runtime/abnahmen/f-0354720d.md`).
+- Volle geteilte Zeile, neue Rangfolge: Der Projektname wird nie mehr für die Aufgabenzahl gekürzt.
+  - Zuerst weicht der Besitzername bis auf sein Symbol.
+  - Danach weicht die Aufgabenzahl ganz (keine halbe Zahl). Ihr Text bleibt im Tooltip und beim Bildschirmleser.
+  - Die Zeile misst dafür die natürlichen Breiten (`fitRow` in `ProjectItem.svelte`, ResizeObserver).
+  - Belegt mit „Neubau Ost“ neben „Neubau West“ bei 1280 und 390.
+- Handy-Menü im Fehlerzustand: „Neu laden“ ist unter `menu` (768 px) 44 × 44 px groß, am Desktop bleibt es ein Link.
+- Prüfung:
+  - Zuerst rot: `expectCrowdedRowFits` verlangt den ganzen Namen („Neubau Ost“ war gekürzt); „Neu laden“ im Menü war 16 px hoch.
+  - Danach grün: `sidebar-attention` 7/7 (31 Bilder), `review-undo` 2/2, `passkey-flow` 21/21, `assignment` 18/18, Vitest 1101/1101, svelte-check 0 Fehler.
+- Offen: Abnahme R6; Apple-App in Folgekarte `652BCAD4`; Server-Deploy bei Lino.
+
+## Nachtrag 04.12.2026 (20): Server-Änderungen holen, Nachforderung nach Abnahme R1 (Karte `D784060E`, f-8295eda5; nur PWA, kein Deploy)
+
+- Anlass: Abnahme R1 „Block“ (`orchestrator/runtime/abnahmen/f-8295eda5.md`).
+- Kartenfenster: „Zuständig“ zeigt „Agent „…““ statt „Niemand“, wenn die Karte einer Verbindung übergeben ist. Die Zeile „Agent: Verbindung …“ erscheint nur noch, wenn zusätzlich eine Person zuständig ist.
+- Kein stilles Hochladen:
+  - Sind beim Holen noch Uploads vorausgewählt, fragt die PWA immer erst nach: „1 Änderung auf … hochladen und 1 Änderung als Pull Request holen?“.
+  - Die Rückfrage listet beide Dateien. Knöpfe: Abbrechen, „Nur holen, nichts hochladen“ (verwirft den Plan) oder Freigeben.
+  - Hauptknopf: nur Holen → „1 Änderung holen (Pull Request)“; gemischt → „… synchronisieren, … holen (Pull Request)“.
+- Nach dem Holen:
+  - Die Zeile zeigt „Im Pull Request #N“. Kein zweites „← Holen“, kein vorgewählter Upload, kein „ungelöster Konflikt“ mehr.
+  - Die Meldung nennt die Datei: „Branch angelegt, Pull Request #12 mit about.php geöffnet.“
+- Andere Branches: Statt einer fehlenden Option steht dort „Holen ist vom Standard-Branch aus möglich.“.
+- Ohne Verbindung sagt der Hinweis, wo man sie einrichtet: „Teilen“ → „Verbundene Apps“.
+- Blöcke: Folgekarte `491F9845` „Blöcke holen“ (Brain-Entscheidung 2FBD8612). Die alten Bilder vom 2.12. sind im Kartenchat als veraltet markiert.
+- Tests:
+  - Zuerst rot: E2E `deploy-tab`, Holen-Test scheitert an der Knopfbeschriftung.
+  - Danach grün: `deploy-tab` 18/18 in Chromium, Firefox und WebKit. Darunter der Mischfall (nichts an `/approve`, ein `/reject`), der Schalter wird in der Ziel-Einstellung der PWA bedient, und der Hinweis auf anderen Branches.
+  - vitest 1101/1101 (Testdaten neutral „Beispiel“), svelte-check 0 Fehler.
+- Bilder in `docs/screenshots/deploy-reiter/`, jeweils 390/1280 px, hell und dunkel:
+  - `holen-auswahl`, `nach-holen`, `karte-zustaendig`
+  - `gemischt-auswahl`, `gemischt-rueckfrage`
+  - `schalter-an`, `schalter-aus`, `ergebnis-schalter-aus`
+  - `github-fehler`, `uebergabe-fehlgeschlagen`
+  - `holen-pruefkarte-ohne-verbindung`
+- Die alten Bilder `holen-pruefkarte-verbindung-*` und `pruefkarte-verbindung-*` sind entfernt.
+
+## Nachtrag 04.12.2026 (19): Plätze-Ansicht, Warteschlange gebaut (Karte `15E7AF83` Teil 2, Auftrag f-875cbf10; Backend + PWA + Vertrag, kein Deploy)
+
+- Grundlage: Linos Wahl A · Rangliste (0433591A) und 1BB8EFC2 („Auf Nr. 1 setzen“, Vorrang 1 bleibt vorn, dann „Auf Nr. 2 setzen“). Der Orchestrator-Teil (queue in `report_seats`) war fertig; der Zweig `k1/plaetze-kopf-zaehlung` (verborgene Plätze als Zahl, knappe Codex-Kachel) ist eingemischt.
+- Server: `report_seats`/`PUT /v1/seats` nehmen `queue` (höchstens 24, Typen folge/wartet/rechenlauf/pruefung, rank, priority 1–3, priorityLabel, model, deadline …). `GET`/`get_seats` liefern die Reihenfolge der Vergabe: folge nach rank, dann Linos Vorzieh-Wünsche (hinter den führenden Vorrang-1-Einträgen), dann wartet, rechenlauf, pruefung. Neu `POST /v1/seats/queue/{id}/wish` mit `startNow|moveFirst` (Tabelle `seat_wishes`, 409 `instant_busy`/`not_startable`); Wünsche enden, wenn der Eintrag die Warteschlange verlässt. Mitglieder (C10D41E1, Kapitel Plätze) sehen nur Position, Typ, Priorität, Frist, Karte/Projekt nur bei Leserecht, Prüfungen als Zahl. Vertrag `seats.yaml` 1.2.0, Handbuch 1.75.0.
+- PWA: rechts die Spalte „Warteschlange (n warten · n hängen fest)“ mit Kasten „Sofort-Platz“ (frei/belegt/startet gleich, Ziehziel), nummerierte Kacheln (Karten-ID als Link, Titel, Projekt, Frist, Prio mit Stern bei Vorrang 1, Modell, Wartegrund), Knopf „Sofort starten“ bzw. „Auf Nr. 1/2 setzen“, Erfolgsmeldung, Fehler mit „Erneut versuchen“. „Hängt fest“ (wartet auf dich, Test läuft) als Kacheln mit Klartext, „Fertig, Prüfung durch das Brain“ als kurze Liste. Handy: Warteschlange unter den Plätzen, Sprunglink „Zur Warteschlange (n)“. Zählzeile ohne „gesperrt“, „Nächster Reset“ ausgeblendet, wenn nicht gemeldet. Mitglieder: gleiche Kacheln ohne Knöpfe und Modell, Hinweis „Starten und Vorziehen kann nur Lino.“
+- Entscheidung (record_decision): Meldet das Brain keinen Sofort-Platz, gilt er als frei; „Sofort starten“ ist dann ein Wunsch an das Brain.
+- Tests: zuerst rot (Swift-Build ohne `SeatWish`, vitest ohne `seatsQueue`, E2E `seats-queue` ohne Warteschlange), dann Swift `SeatsQueueTests` 14/14, vitest 1092/1092, svelte-check 0, E2E `seats-queue` 10/10, `seats` 14/14, `seats-team` 17/17 (echtes Backend, über `schwer-sperre.py`).
+- Offen (Orchestrator, nicht Teil dieser Karte): `tools/seats.py` meldet noch kein rank/priority/priorityLabel/model/deadline und keinen Sofort-Platz und liest `wish` noch nicht. Der Kopf bleibt vier Zellen statt der Kopfleiste aus dem Entwurf (Rückfrage im Review).
 
 ## Nachtrag 04.12.2026 (18): Prüfkarte für Server-Änderungen geht an die Agenten-Verbindung (Karte `D784060E`, Erwartung f-8295eda5; Backend + PWA, kein Deploy)
 
@@ -38,6 +112,10 @@
   - Danach grün: `sidebar-attention` 7/7 (neuer Fall „many waiting“ mit 12 blockierenden und 12 dezenten Fragen sowie 100 Reviews; Home-Leiste 34 px und Rückgängig-Hinweis im Fehlerzustand), 31 Bilder.
   - Weitere Specs: `review-undo` 2/2, `passkey-flow` 21/21, `plan-approval` 12/12, `assignment` 18/18.
   - Vitest 1073/1073, svelte-check 0 Fehler.
+- Nach dem Merge (8c2df74e) war E2E 47293853071 rot: Unter Linux zeichnet Chromium die Zahlen etwa 2,5 px breiter als unter macOS. Dadurch blieb zwischen „⚠9+ 9+“ am Handy-Reiter und dem Heute-Symbol nur 1 px (lokal 3,5 px).
+  - Der Test verlangt jetzt mindestens 4 px Abstand; lokal war er damit zuerst rot.
+  - Das kleine Abzeichen ist schmaler: 2 px Abstand zum Symbol, 1 px zwischen den Teilen, das Achteck direkt an der Zahl.
+  - Lokal bleiben jetzt 7,5 px Abstand.
 - Offen: Abnahme R5; Apple-App in Folgekarte `652BCAD4`; Server-Deploy bei Lino.
 ## Nachtrag 04.12.2026 (16): Plätze für Team-Mitglieder, Nachforderung 3 nach Abnahme R3 (Karte `EF38C247`, Erwartung f-2cf9e148; nur PWA, kein Deploy)
 
@@ -95,9 +173,10 @@
   - Danach ein zweiter Antrag mit demselben Namen: `renew`, keine zweite Verbindung.
   - Mit `E2E_ORCHESTRATOR=<Orchestrator-Checkout>` läuft das echte `tools/todolino_mcp.py` (`--einrichten-chat`, `--abholen --chat`) mit HOME im Temp-Ordner; in CI wird dieselbe Anfrage literal gestellt.
   - Bilder 3b, 3e, 3f, 3g. Protokollbilder beginnen an der Überschrift „Protokoll“.
+- Eigener Fund beim Ansehen von 3e: Eine Verbindung, die das Brain gerade angelegt hat, trug „Vom Brain geändert am …“. Bei `connection.created` steht jetzt „Vom Brain angelegt am …“, wie im Protokoll („Verbindung angelegt“). Der E2E prüft das; gegen den alten Build war er rot. Kapitel 8.4 nennt es.
 - Prüfung:
-  - Swift (Filter): 125 Tests, 0 Fehler; vitest 1074; svelte-check 0 Fehler.
-  - E2E connection-requests: Chromium 11, WebKit 10, Firefox 10.
+  - Swift (Filter): 125 Tests, 0 Fehler; vitest 1080; svelte-check 0 Fehler.
+  - E2E connection-requests (lokal über `tools/sparsam`, mit dem echten Skript): Chromium 11, WebKit 10, Firefox 10.
   - E2E brain-mandate 10, connections 5, mandate-relogin 7, action-requests 2.
 - Offen: Abnahme R5; Frage 84B62AAC (alte Anhänge); Server-Deploy bei Lino.
 

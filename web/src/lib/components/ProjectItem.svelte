@@ -84,6 +84,36 @@
 		if (ok) mode = 'none';
 	}
 
+	/**
+	 * Crowded row (acceptance round 5): the project name says where something waits and is never cut for the task count.
+	 * When name, owner icon and mark do not fit beside the count, the count gives way completely (no half number); its words
+	 * stay in the tooltip and for the screen reader. Measured against the natural widths, so showing or hiding the count
+	 * does not flip the decision back.
+	 */
+	let crowded = $state(false);
+	let countWidth = 0;
+	function fitRow(row: HTMLElement) {
+		const measure = () => {
+			const name = row.querySelector<HTMLElement>('[data-testid=project-name]');
+			const count = row.querySelector<HTMLElement>('[data-testid=project-count]');
+			if (!name || !count) return void (crowded = false);
+			const btn = name.parentElement!;
+			if (!crowded) countWidth = count.getBoundingClientRect().width + parseFloat(getComputedStyle(count).marginLeft || '0');
+			const kids = [...btn.children] as HTMLElement[];
+			const gap = parseFloat(getComputedStyle(btn).columnGap || '0') || 0;
+			// The owner may shrink to its icon (14 px), so it needs only that much.
+			const need = kids.reduce((w, k) => w + (k === name ? name.scrollWidth : k.dataset.testid === 'shared-marker' ? 14 : k.getBoundingClientRect().width), gap * (kids.length - 1));
+			crowded = need > btn.clientWidth - (crowded ? countWidth : 0) + 0.5;
+		};
+		const ro = new ResizeObserver(() => measure());
+		ro.observe(row);
+		const mo = new MutationObserver(() => measure());
+		mo.observe(row, { subtree: true, childList: true, characterData: true });
+		document.fonts?.ready.then(measure);
+		measure();
+		return { destroy: () => (ro.disconnect(), mo.disconnect()) };
+	}
+
 	/** Row thirds: top = before, bottom = after, middle = as child. */
 	function zoneAt(e: DragEvent): DropZone {
 		const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
@@ -132,6 +162,7 @@
 			zone === 'into' && 'ring-ui-accent ring-2 ring-inset',
 			ui.dragProjectID === project.id && 'opacity-50'
 		)}
+		use:fitRow
 		draggable={flat ? undefined : 'true'}
 		data-drop-zone={zone ?? undefined}
 		ondragstart={(e) => {
@@ -165,16 +196,16 @@
 			<span class="w-3.5 shrink-0 text-center text-[17px] leading-none font-semibold" style:color={workspace.colorOf(project.id)} aria-hidden="true">#</span>
 			<span class="truncate" title={project.name} data-testid="project-name">{project.name}</span>
 			{#if !mine && depth === 0}
-				<!-- Crowded row (big numbers): the owner name gives way first, down to its icon (name in the tooltip); then the project name (acceptance round 4). -->
+				<!-- Crowded row (big numbers): the owner name gives way first, down to its icon (name in the tooltip); then the task count (acceptance round 5). -->
 				<span class="text-muted-foreground ml-auto flex min-w-3.5 shrink-[50] items-center gap-1 overflow-hidden text-xs" title={t('sidebar.sharedIcon', { name: project.ownerName ?? '' })} data-testid="shared-marker">
 					<Users class="size-3.5 shrink-0" aria-hidden="true" />
-					{#if project.ownerName}<span class="max-w-20 truncate">{project.ownerName}</span>{/if}
+					{#if project.ownerName && !crowded}<span class="max-w-20 truncate">{project.ownerName}</span>{/if}
 				</span>
 			{/if}
 			<!-- Shared rows: the owner name already pushes it right (ml-auto); no extra margin, so name, mark and count fit in one line. -->
 			<AttentionMark class={!mine && depth === 0 ? '' : 'ml-auto'} {mark} testid="project-attention" />
 		</button>
-		{#if count > 0}<span class="text-muted-foreground group-hover:hidden group-focus-within:hidden ml-1.5 inline-flex shrink-0 items-center gap-px pr-1 text-xs" data-tabular data-testid="project-count" title={openTasks}><!-- Task icon: the count is visibly not another mark, also on the phone without a tooltip (acceptance round 3). --><ListTodo class="size-3 shrink-0" aria-hidden="true" data-icon="tasks" /><span aria-hidden="true">{capCount(count, 99)}</span><span class="sr-only">{openTasks}</span></span>{/if}
+		{#if count > 0}<span class={['text-muted-foreground group-hover:hidden group-focus-within:hidden inline-flex shrink-0 items-center gap-px text-xs', crowded ? 'max-w-0 overflow-hidden' : 'ml-1.5 pr-1']} data-tabular data-testid="project-count" data-gave-way={crowded ? 'true' : undefined} title={openTasks}><!-- Task icon: the count is visibly not another mark, also on the phone without a tooltip (acceptance round 3). --><ListTodo class="size-3 shrink-0" aria-hidden="true" data-icon="tasks" /><span aria-hidden="true">{capCount(count, 99)}</span><span class="sr-only">{openTasks}</span></span>{/if}
 		<Popover
 			label={t('projects.menu', { name: project.name })}
 			align="end"
