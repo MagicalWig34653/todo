@@ -1,5 +1,18 @@
 # Status
 
+## Nachtrag 04.12.2026 – Retention-Tests auf MariaDB (Karte `622ED099`, Branch `t3/retention-tests-mariadb`; nur Prüfung, kein Code geändert)
+
+- **Lauf:**
+  - Eigene MariaDB 12.3.4: `COMPOSE_PROJECT_NAME=todo-retention-fdae44de4`, `DB_HOST_PORT=33406`, DB `todo_retention_test`.
+  - Basis `origin/main` `7bb11f0f`; Aufruf mit `TODO_TEST_MARIADB=1 TODO_TEST_DB=todo_retention_test DB_PORT=33406 swift test --no-parallel --filter …`.
+- **Ergebnis:** 19 Tests, 0 Fehler, 0 übersprungen.
+  - `SyncRetentionTests` 8/8 und `SessionStatusCleanupTests` 2/2: 11,6 s.
+  - `MCPExtensionTests` Cleanup 3/3 und `VoiceJobTests` Retention/Ablauf 6/6: 50 s.
+- **Befunde:** keine Fehler, die nur unter MariaDB auftreten; deshalb kein Fix.
+  - Die Logzeile „cleanup scheduler: Table sync_mutations doesn't exist“ ist gewollt: `testSchedulerLeaseExpiryTakeoverAndFailureIsolation` benennt die Tabelle um.
+- **SQLite-Gesamtsuite** auf `7bb11f0f`: 1452 Tests, 37 übersprungen, 0 Fehler, 1703 s.
+- **Hinweis für Filter:** Methoden mit `/` trennen (`VoiceJobTests/testRetention…`), nicht mit `.`; sonst trifft der Filter still keinen Test.
+
 ## Nachtrag 04.12.2026 (25): CI stabil, E2E-Flake, Pages, SQLite-Lock (Karten `EDE35954` und `92FA980D`, f-d9c8869a; nur Tests und Workflows, kein Deploy)
 
 - **E2E auf main:** 41 von 130 Läufen rot (27.11. bis 4.12.). Die meisten waren echte Regressionen, die danach behoben wurden.
@@ -132,6 +145,7 @@
   - Zuerst rot: 22 neue Fälle in `scripts/test-update.sh` (Docker-Attrappe mit Zustand, echtes `swarm-deploy.sh` für die Übergabe).
   - Danach grün: `test-update.sh` 37/37, auch mit macOS-bash 3.2. Außerdem `test-settings.sh`, `test-placement.sh`, `test-deploy-branch.sh`; letzterer ist ohne `lock.sh` in der Liste rot.
 - Nicht geprüft: gegen einen echten Swarm. Lino führt `update.sh` selbst aus.
+
 
 ## Nachtrag 04.12.2026 (25): Server-Änderungen holen, Nachforderung nach Abnahme R4 (Karte `D784060E`, f-8295eda5; nur PWA, kein Deploy)
 
@@ -2415,7 +2429,7 @@ Marktvergleich (Todoist-Funktionen, Lücken, Top-10-Roadmap, Stand 31.10.2026): 
 
 | Lücke | Auswirkung |
 | --- | --- |
-| Docker-VM voll: Playwright-Läufe und MariaDB-Läufe der jüngsten Änderungen nicht ausgeführt (`SyncRetentionTests` auf MariaDB, neue E2E „sync freshness chips, threshold edit, agent revoke/stop UI“ und überarbeiteter „activity page: infinite list“) | Neue PWA-Flows und Retention auf MariaDB ungeprüft; Flake-Fix im Aktivitätstest unbestätigt |
+| Docker-VM voll: Playwright-Läufe der jüngsten Änderungen nicht ausgeführt (neue E2E „sync freshness chips, threshold edit, agent revoke/stop UI“ und überarbeiteter „activity page: infinite list“). Retention auf MariaDB am 04.12.2026 nachgeholt: 19/19 grün (Nachtrag oben) | Neue PWA-Flows ungeprüft; Flake-Fix im Aktivitätstest unbestätigt |
 | Firefox/WebKit: 35 Specs-Tests laufen grün (`docs/BROWSER-MATRIX.md`), Firefox nur mit Playwright 1.65.0; 118 Tests sind Chromium-only | Passkey-Ablauf und Chromium-only-Specs in Firefox/Safari ungeprüft |
 | Plugin nie in echter Claude-Code-Sitzung (Hooks im Lauf, interaktiver OAuth-Flow der CLI); Verhalten bei Account-Wechsel nur Annahme | Durchsetzung/Alltag unbelegt |
 | `scripts/onboarding-e2e.sh` nur im Modus `sqlite`; `compose`/`devdb` ungeprüft | MariaDB-Pfad des Onboardings ungeprüft |
