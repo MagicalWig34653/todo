@@ -85,7 +85,7 @@ test('keyboard only: choose a card, the seat is taken, it stays after a reload, 
 	await page.setViewportSize({ width: 1280, height: 900 });
 	await page.goto('/seats');
 	await expect(tile()).toContainText('Frei');
-	await expect(tile()).toContainText('startet ohne Warten');
+	await expect(tile()).toContainText('ohne Warten starten soll');
 	await expect(page.getByTestId('seats-summary')).toContainText('2 von 2 Plätzen frei');
 	await shots('1-frei');
 

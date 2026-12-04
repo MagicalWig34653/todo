@@ -51,8 +51,9 @@
 			try {
 				const page = await api.search({ q: text });
 				if (!current) return;
-				hits = pickableHits(page.items);
-				more = !!page.nextCursor || page.items.length > hits.length + page.items.filter((h) => h.kind !== 'task' || h.task?.status === 'done').length;
+				const open = pickableHits(page.items);
+				hits = open.slice(0, 8);
+				more = !!page.nextCursor || open.length > hits.length;
 			} catch {
 				if (current) searchFailed = true;
 			}

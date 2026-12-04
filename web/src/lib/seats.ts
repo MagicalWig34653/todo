@@ -39,8 +39,8 @@ export function withInstant(seats: readonly Seat[], assignment: SeatInstant | nu
 	return all;
 }
 
-/** Open cards among the search hits, at most eight. */
-export const pickableHits = (hits: readonly SearchHit[]): SearchHit[] => hits.filter((h) => h.kind === 'task' && !!h.task && h.task.status !== 'done').slice(0, 8);
+/** Open cards among the search hits; the picker offers the first eight. */
+export const pickableHits = (hits: readonly SearchHit[]): SearchHit[] => hits.filter((h) => h.kind === 'task' && !!h.task && h.task.status !== 'done');
 
 export function instantErrorText(e: Pick<ApiError, 'status' | 'reason'> | null): string {
 	if (e?.reason === 'task_done') return t('seats.instant.error.done');
