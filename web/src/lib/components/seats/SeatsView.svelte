@@ -39,7 +39,7 @@
 		if (data) data = { ...data, visibleTo: next };
 	}
 	const groups = $derived(snapshot ? groupSeats(snapshot.seats) : []);
-	const counts = $derived(seatCounts(snapshot?.seats ?? []));
+	const counts = $derived(seatCounts(snapshot?.seats ?? [], snapshot?.header));
 
 	async function load() {
 		try {

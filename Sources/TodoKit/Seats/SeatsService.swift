@@ -72,6 +72,9 @@ struct SeatsService: Sendable {
             header.codexAllowedPct = try number(h["codexAllowedPct"], range: 0...100)
             header.nextReset = try date(h["nextReset"])
             header.note = try text(h["note"], max: 200)
+            header.hiddenRunning = try count(h["hiddenRunning"])
+            header.hiddenFree = try count(h["hiddenFree"])
+            header.hiddenBlocked = try count(h["hiddenBlocked"])
         default: throw invalid
         }
         var seen = Set<String>()
@@ -131,6 +134,12 @@ struct SeatsService: Sendable {
             return n
         default: throw invalid
         }
+    }
+
+    private static func count(_ value: JSONValue?) throws -> Int? {
+        guard let n = try number(value, range: 0...1000) else { return nil }
+        guard n == n.rounded() else { throw invalid }
+        return Int(n)
     }
 
     private static func uuid(_ value: JSONValue?) throws -> String? {

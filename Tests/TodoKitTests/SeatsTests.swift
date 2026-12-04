@@ -53,7 +53,8 @@ final class SeatsTests: XCTestCase {
 
             let pid = UUID().uuidString, tid = UUID().uuidString
             let body: [String: Any] = [
-                "header": ["ampel": "gelb", "freeForBrain": 1.52, "codexUsedPct": 40, "codexAllowedPct": 55.5, "nextReset": "2026-12-03T05:00:00Z", "note": "Wochenziel-Bremse"],
+                "header": ["ampel": "gelb", "freeForBrain": 1.52, "codexUsedPct": 40, "codexAllowedPct": 55.5, "nextReset": "2026-12-03T05:00:00Z", "note": "Wochenziel-Bremse",
+                           "hiddenRunning": 8, "hiddenFree": 0, "hiddenBlocked": 1],
                 "seats": [
                     seat("claude-1", ["project": "Todolino", "projectID": pid, "card": "Plaetze", "taskID": tid, "job": "job-7",
                                       "since": "2026-12-02T08:00:00Z", "deadline": "2026-12-02T12:00:00Z", "lastSign": "2026-12-02T08:30:00.250Z", "tags": ["Kubus-Vorrang"]]),
@@ -76,6 +77,8 @@ final class SeatsTests: XCTestCase {
             XCTAssertEqual(header["ampel"] as? String, "gelb")
             XCTAssertEqual(header["freeForBrain"] as? Double, 1.52)
             XCTAssertEqual(header["codexAllowedPct"] as? Double, 55.5)
+            XCTAssertEqual(header["hiddenRunning"] as? Int, 8)
+            XCTAssertEqual(header["hiddenBlocked"] as? Int, 1)
             XCTAssertEqual(snap["stale"] as? Bool, false)
         }
     }
@@ -120,6 +123,9 @@ final class SeatsTests: XCTestCase {
                 ["header": ["codexAllowedPct": -1], "seats": []],
                 ["header": ["note": String(repeating: "n", count: 201)], "seats": []],
                 ["header": ["nextReset": "bald"], "seats": []],
+                ["header": ["hiddenRunning": -1], "seats": []],
+                ["header": ["hiddenFree": 1.5], "seats": []],
+                ["header": ["hiddenBlocked": 1001], "seats": []],
             ]
             for (index, body) in bad.enumerated() {
                 let r = try await put(f, body)

@@ -102,6 +102,9 @@ components:
         codexAllowedPct: {type: number, nullable: true, minimum: 0, maximum: 100, description: 'Bis jetzt erlaubter Anteil.'}
         nextReset: {type: string, format: date-time, nullable: true, description: 'Nächster Reset des Kontingents.'}
         note: {type: string, maxLength: 200, nullable: true, description: 'Ein Satz, z. B. Hinweis zur Wochenziel-Bremse.'}
+        hiddenRunning: {type: integer, nullable: true, minimum: 0, maximum: 1000, description: 'Belegte Plätze, die wegen maxItems nicht in seats stehen; die PWA zählt sie oben mit (Karte 15E7AF83).'}
+        hiddenFree: {type: integer, nullable: true, minimum: 0, maximum: 1000, description: 'Wie hiddenRunning, freie Plätze.'}
+        hiddenBlocked: {type: integer, nullable: true, minimum: 0, maximum: 1000, description: 'Wie hiddenRunning, gesperrte Plätze.'}
     Seat:
       type: object
       required: [id, kind, state]

@@ -40,6 +40,10 @@ struct SeatsHeader: Content, Equatable {
     var codexAllowedPct: Double?
     var nextReset: String?
     var note: String?
+    /// Seats the Brain left out of `seats` (at most 24 tiles); the PWA still counts them (card 15E7AF83).
+    var hiddenRunning: Int?
+    var hiddenFree: Int?
+    var hiddenBlocked: Int?
 }
 
 struct Seat: Content, Equatable {

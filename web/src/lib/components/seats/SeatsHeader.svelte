@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { SeatsHeader } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
-	import { ampelInfo, codexText, freeForBrainText, nextResetText, type SeatCounts, summaryText } from '#lib/seats.js';
+	import { ampelInfo, codexLines, freeForBrainText, nextResetText, type SeatCounts, summaryText } from '#lib/seats.js';
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import OctagonX from '@lucide/svelte/icons/octagon-x';
@@ -12,7 +12,7 @@
 
 	const ampel = $derived(ampelInfo(header.ampel));
 	const free = $derived(freeForBrainText(header.freeForBrain));
-	const codex = $derived(codexText(header));
+	const codex = $derived(codexLines(header));
 	const reset = $derived(nextResetText(header.nextReset, ref));
 	const note = $derived(header.note?.trim() || '');
 	const tone = {
@@ -40,7 +40,9 @@
 		</div>
 		<div class={cell} data-testid="seats-codex">
 			<dt class={label}>{t('seats.codex')}</dt>
-			<dd class={[value, 'm-0', !codex && 'text-muted-foreground']}>{codex ?? '–'}</dd>
+			<dd class={[value, 'm-0', !codex && 'text-muted-foreground']}>
+				{#if codex}<span class="block">{codex.main}</span>{#if codex.sub}<span class="text-muted-foreground block text-sm font-normal">{codex.sub}</span>{/if}{:else}–{/if}
+			</dd>
 		</div>
 		<div class={cell} data-testid="seats-reset">
 			<dt class={label}>{t('seats.nextReset')}</dt>
