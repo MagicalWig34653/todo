@@ -3,7 +3,6 @@ export const deNow = {
 	'now.title': 'Jetzt',
 	'now.hint': 'Was gerade in deinen Projekten passiert: laufende Karten, Sitzungen, offene Fragen und Reviews.',
 	'now.live': 'Live',
-	'now.liveAuto': 'Automatisch aktualisiert',
 	'now.asOf': 'Stand {time}',
 	'now.loading': 'Wird geladen …',
 	'now.error': 'Der Stand konnte nicht geladen werden.',

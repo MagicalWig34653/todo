@@ -32,7 +32,7 @@
 	const primary = $derived(layout.primary);
 	const mode = $derived(seatsView(snapshot, ref));
 	const reportedAt = $derived(snapshot?.updatedAt ?? primary?.updatedAt ?? null);
-	/** An old report gets no green "Live" next to it; the yellow note says what is going on (Abnahme R2, M1). */
+	/** An old report gets no green "Live" next to it, and its age stands once, in the yellow note (Abnahme R2 M1, R3 N2). */
 	const reportStale = $derived(primary ? isStale(primary, ref) : mode === 'stale');
 	const visibleTo = $derived(snapshot ? (data?.visibleTo ?? []) : []);
 	function setVisibleTo(next: SeatsTeamVisibility[]) {
@@ -74,9 +74,10 @@
 <div class="@container" data-testid="seats-view">
 	<PageHeader title={t('seats.title')} description={primary ? sharedIntroText(primary) : t('seats.hint')} testid="view-heading">
 		{#snippet actions()}
-			{#if reportedAt}
+			{#if reportedAt && !reportStale}
 				<span class="inline-flex flex-wrap items-center gap-1.5" role="status" aria-live="polite">
-					{#if !reportStale}<Badge variant="success" data-testid="seats-live"><Radio class="size-3" aria-hidden="true" />{t('seats.live')}</Badge>{/if}
+					<!-- A failed refresh shows the last known state: not "Live" (Abnahme R3, M1). -->
+					{#if !failed}<Badge variant="success" data-testid="seats-live"><Radio class="size-3" aria-hidden="true" />{t('seats.live')}</Badge>{/if}
 					<span class="text-muted-foreground text-[13px]" data-testid="seats-last-report">{lastReportText(reportedAt, ref)}</span>
 				</span>
 			{/if}

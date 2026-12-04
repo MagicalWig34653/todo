@@ -1,5 +1,13 @@
 # Status
 
+## Nachtrag 04.12.2026 (16): Plätze für Team-Mitglieder, Nachforderung 3 nach Abnahme R3 (Karte `EF38C247`, Erwartung f-2cf9e148; nur PWA, kein Deploy)
+
+- Anlass: Abnahme R3 „Needs changes“ (`orchestrator/runtime/abnahmen/f-2cf9e148.md`).
+- M1: Schlägt das Nachladen fehl, solange die Meldung frisch ist, fehlt das grüne „Live“; oben bleiben „Letzte Meldung …“ und der Warnsatz. Neue E2E „Vaty: a failed refresh keeps the data and drops "Live"“ mit Bildern `vaty-aktualisierung-fehlgeschlagen-1280-hell.png` und `-390-dunkel.png`.
+- N1: Die Ansicht „Jetzt“ sagt wie die Plätze-Seite immer „Live“ (`now.liveAuto` entfernt). N2: Bei „veraltet“ steht die Zeit nur noch im gelben Hinweis, nicht zusätzlich oben. N3: Leertext ohne „Agenten“: „Hier erscheinen Plätze, sobald in deinem Konto welche belegt sind oder jemand aus deinen Teams seine Plätze mit dir teilt.“
+- Tests: zuerst rot (baf0731f: vitest 2/38; E2E rot bei Zeit doppelt, Leertext und „Live“ bei fehlgeschlagener Aktualisierung), dann vitest 1056/1056, svelte-check 0 Fehler, E2E `seats-team` 17/17, `seats` 13/13, `now` 15/15. Playwright über `schwer-sperre.py`.
+- Offen: In der Ansicht „Jetzt“ bleibt „Live“ bei fehlgeschlagenem Nachladen stehen (nicht Teil der Nachforderung).
+
 ## Nachtrag 04.12.2026 (15): Plätze für Team-Mitglieder, Nachforderung 2 nach Abnahme R2 (Karte `EF38C247`, Erwartung f-2cf9e148; nur PWA, kein Deploy)
 
 - Anlass: Abnahme R2 „Needs changes“ (`orchestrator/runtime/abnahmen/f-2cf9e148.md`).
