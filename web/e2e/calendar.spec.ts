@@ -106,13 +106,15 @@ test.beforeAll(async ({ browser }) => {
 		for (const e of body.items) if (e.taskID === ids.readonly) e.canEdit = false;
 		await route.fulfill({ response: res, json: body });
 	});
-	await page.goto('/calendar');
+	await page.goto('/tasks/calendar');
 	await expect(page.getByTestId('calendar-week')).toBeVisible();
 	await expect(card('Geplante Karte')).toBeVisible();
 });
 
 test('week view shows planned, due and conflict cards with text', async () => {
-	await expect(page.getByTestId('view-heading')).toHaveText('Kalender');
+	// UX step 3: the calendar is the display "Kalender" of "Aufgaben".
+	await expect(page.getByTestId('view-heading')).toHaveText('Aufgaben');
+	await expect(page.getByTestId('tasks-display-calendar')).toHaveAttribute('aria-pressed', 'true');
 	await expect(page.getByTestId('calendar-day-head')).toHaveCount(7);
 	await expect(column().getByTestId('calendar-due')).toContainText('Frist: Karte nach Frist');
 	await expect(card('Karte nach Frist').getByTestId('calendar-conflict')).toHaveText('Nach der Frist');

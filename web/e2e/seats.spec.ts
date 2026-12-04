@@ -126,15 +126,16 @@ test('without a snapshot the page says what is missing', async () => {
 	await expect(page.getByTestId('seats-stale')).toHaveCount(0);
 });
 
-test('the sidebar entry opens the view with the keyboard', async () => {
+test('the entry on "Für dich" opens the view with the keyboard', async () => {
 	await publish(report());
-	await page.goto('/today');
-	const entry = page.getByRole('navigation').getByRole('button', { name: 'Plätze', exact: true });
+	await page.goto('/for-you');
+	// UX step 3: linked from "Für dich" until step 4; the area "Für dich" stays marked on the page.
+	const entry = page.getByRole('navigation', { name: 'Mehr in Für dich' }).getByRole('link', { name: 'Plätze', exact: true });
 	await entry.focus();
 	await expect(entry).toBeFocused();
 	await page.keyboard.press('Enter');
 	await expect(page).toHaveURL(/\/seats$/);
-	await expect(entry).toHaveAttribute('aria-current', 'page');
+	await expect(page.getByTestId('area-forYou')).toHaveAttribute('aria-current', 'page');
 	await expect(view()).toBeVisible();
 	await page.reload();
 	await expect(page.getByTestId('seat-tile')).toHaveCount(5);

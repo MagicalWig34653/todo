@@ -57,12 +57,11 @@ test.afterAll(async () => {
 	await page?.context().close();
 });
 
-test('empty channel: reachable from the sidebar, friendly empty state', async () => {
+test('empty channel: reachable from "Für dich", friendly empty state', async () => {
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await page.goto('/');
-	const nav = page.locator('#main-nav:visible');
-	await page.getByRole('button', { name: 'Mehr', exact: true }).first().click();
-	await nav.getByRole('button', { name: 'Brain', exact: true }).click();
+	// UX step 3: Brain left the sidebar; until step 4 it is linked from "Für dich".
+	await page.getByRole('navigation', { name: 'Mehr in Für dich' }).getByRole('link', { name: 'Brain', exact: true }).click();
 	await expect(page).toHaveURL(/\/brain$/);
 	await expect(page.getByTestId('view-heading')).toHaveText('Brain');
 	await expect(page.getByTestId('brain-empty')).toBeVisible();

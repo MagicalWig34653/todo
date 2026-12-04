@@ -128,6 +128,7 @@ export const deSettings = {
 
 	'user.menu': 'Benutzermenü',
 	'user.settings': 'Einstellungen',
+	'user.invitations': 'Team-Einladungen ({count})',
 	'user.admin': 'Verwaltung',
 	'user.appearance': 'Darstellung',
 	'user.theme.system': 'System',

@@ -221,7 +221,7 @@
 {/snippet}
 
 <div class="min-h-dvh">
-	<Sidebar {view} {selectedID} onview={go} onproject={openProject} onshare={share} onsettings={openAccountArea} />
+	{#if ui.wide}<Sidebar {view} {selectedID} onview={go} onproject={openProject} onshare={share} onsettings={openAccountArea} />{/if}
 
 	<div>
 	<div class={['flex min-h-dvh min-w-0 flex-col', !ui.sidebarCollapsed && 'menu:pl-72']}>
@@ -252,7 +252,7 @@
 					<Plus class="size-5" aria-hidden="true" />
 				</button>
 				<!-- Phone: help stays in the account menu, the header keeps "+" and the avatar (UX concept §3). -->
-				<div class="contents menu:hidden"><UserMenu onsettings={openAccountArea} onhelp={() => openAccountArea('erste-schritte')} /></div>
+				{#if !ui.wide}<UserMenu onsettings={openAccountArea} onhelp={() => openAccountArea('erste-schritte')} />{/if}
 			</div>
 		</header>
 

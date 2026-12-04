@@ -1,5 +1,4 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { openViaMore } from './support/sidebarStep';
 
 const BOOTSTRAP_TOKEN = process.env.BOOTSTRAP_TOKEN ?? 'dev-bootstrap-only';
 
@@ -13,12 +12,26 @@ let page: Page;
 async function closeDialogs() {
 	while (await page.locator('[aria-modal="true"]').first().isVisible()) await page.keyboard.press('Escape');
 }
+/** Main navigation since UX step 3: areas, task segments, "Mehr in Für dich" and the settings for teams and agents. */
 async function nav(name: string) {
 	await closeDialogs();
-	const rx = new RegExp(`^${name}( \\d+)?$`);
-	const btn = page.getByRole('button', { name: rx });
-	if (!(await btn.first().isVisible())) await page.getByRole('button', { name: 'Mehr', exact: true }).click();
-	await btn.first().click();
+	const area = async (label: string) => {
+		const tab = page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: new RegExp(`^${label}`) });
+		const side = page.locator('#main-nav').getByRole('list', { name: 'Bereiche' }).getByRole('button', { name: new RegExp(`^${label}`) });
+		await side.or(tab).first().click();
+	};
+	if (['Heute', 'Anstehend', 'Als Nächstes', 'Eingang'].includes(name)) {
+		await area('Aufgaben');
+		await page.getByRole('tab', { name: new RegExp(`^${name}( \\d+)?$`) }).click();
+	} else if (name === 'Suche') await area('Suche');
+	else if (name === 'Überblick' || name === 'Aktivität') {
+		await area('Für dich');
+		await page.getByRole('navigation', { name: 'Mehr in Für dich' }).getByRole('link', { name, exact: true }).click();
+	} else if (name === 'Teams' || name === 'Agenten') {
+		await page.getByTestId('account-menu').click();
+		await page.getByTestId('menu-settings').click();
+		await page.getByTestId(name === 'Teams' ? 'settings-link-teams' : 'settings-link-agenten').click();
+	} else throw new Error(`nav: unknown target ${name}`);
 }
 const accountMenu = () => page.getByTestId('account-menu');
 async function logout(p: Page = page) {
@@ -219,7 +232,7 @@ test('labels, planning, detail sections and views', async () => {
 	await nav('Als Nächstes');
 	await expect(page.getByTestId('planning-item').filter({ hasText: 'Einkaufen' })).toBeVisible();
 	await nav('Anstehend');
-	await expect(page.getByTestId('view-heading')).toHaveText('Anstehend');
+	await expect(page.getByRole('tab', { name: 'Anstehend' })).toHaveAttribute('aria-selected', 'true');
 	await expect(page.getByTestId('planning-item').filter({ hasText: 'Einkaufen' })).toHaveCount(0);
 });
 
@@ -496,12 +509,11 @@ test('invited person: directory search, team invitation name, author and actor n
 		const row = page.getByTestId('team-member').filter({ hasText: 'Berta Beispiel' });
 		await expect(row).toContainText('Einladung offen');
 
-		// The invitee sees the team name, not just an ID.
-		// "Teams" sits in the main list and carries a badge with the open invitations, so its accessible name is "Teams 1" once the
-		// invitation has arrived: the name must allow the badge (same pattern as `nav`). An exact "Teams" matched only before the
-		// badge appeared and hung 20-90 s otherwise (card 188D611F: 5 of 20 CPU-limited Linux runs, state "targetCount=0" with "Mehr" open).
-		// `openViaMore` still names the page state in its error, see e2e/support/sidebarStep.ts.
-		await openViaMore(guest, guest.getByRole('button', { name: 'Mehr', exact: true }), guest.getByRole('button', { name: /^Teams( \d+)?$/ }));
+		// The invitee sees the team name, not just an ID. Since UX step 3 the account menu leads to the invitations
+		// (Einstellungen › Teams); wait for the live refresh to bring the invitation (dot on the bell or on the avatar) first.
+		await expect(guest.getByTestId('notifications-dot').or(guest.getByTestId('account-invitations-dot'))).toBeVisible();
+		await guest.getByTestId('account-menu').click();
+		await guest.getByTestId('menu-invitations').click();
 		await expect(guest.getByTestId('team-invitation')).toContainText('Einladung zum Team Familie');
 
 		// Now a relation exists: she is found by name and can be shared a project with.
@@ -1088,8 +1100,7 @@ test('command center: kanban, list, questions, reviews, updates, project scope, 
 
 	// ---- phone: no horizontal page overflow, lanes scroll inside the board ---------------------------------------------
 	await page.setViewportSize({ width: 390, height: 844 });
-	await page.getByRole('button', { name: 'Seitenleiste öffnen' }).click();
-	await page.locator('#main-nav').getByRole('button', { name: /^Überblick/ }).click();
+	await nav('Überblick');
 	await expect(page.getByTestId('cc-board')).toBeVisible();
 	await noOverflow('overview kanban');
 	if (SHOTS) await page.screenshot({ path: `${SHOTS}/ueberblick-mobil.png` });
@@ -1223,11 +1234,12 @@ test('account: passkeys, sessions and recovery', async () => {
 	await expect(page.getByTestId('recovery-done')).toBeVisible();
 });
 
-test('mobile 390px: navigation drawer, board and no horizontal page scroll', async () => {
+test('mobile 390px: tab bar, area "Projekte", board and no horizontal page scroll', async () => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.goto('/');
 	const login = page.getByRole('button', { name: 'Mit Passkey anmelden' });
-	const menu = page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: 'Menü' });
+	const bottom = page.getByRole('navigation', { name: 'Hauptnavigation' });
+	const menu = bottom.getByRole('button', { name: 'Projekte' });
 	await expect(login.or(menu)).toBeVisible();
 	if (await login.isVisible()) await login.click();
 	await expect(menu).toBeVisible();
@@ -1241,17 +1253,17 @@ test('mobile 390px: navigation drawer, board and no horizontal page scroll', asy
 		expect(w.doc, `${label}: documentElement overflows`).toBeLessThanOrEqual(w.inner);
 		expect(w.body, `${label}: body overflows`).toBeLessThanOrEqual(w.inner);
 	};
-	const nav = page.locator('#main-nav');
+	const nav = page.getByTestId('projects-view');
 
-	// Drawer is closed by default and opens via the menu button.
-	await expect(nav).toBeHidden();
+	// No drawer (UX step 3): the tab "Projekte" shows the tree.
+	await expect(page.locator('#main-nav')).toHaveCount(0);
 	await menu.click();
-	await expect(menu).toHaveAttribute('aria-expanded', 'true');
+	await expect(menu).toHaveAttribute('aria-current', 'page');
 	await expect(nav).toBeVisible();
-	await noOverflow('drawer');
+	await noOverflow('projects');
 	await nav.getByTestId('project-item').getByRole('button', { name: 'Küche', exact: true }).first().click();
-	await expect(nav).toBeHidden();
 	await expect(page.getByTestId('task-heading')).toHaveText('Küche');
+	await expect(menu).toHaveAttribute('aria-current', 'page');
 	await expect(page.getByTestId('fab')).toBeVisible();
 
 	// Task rows stay inside the viewport, including the row menu.
@@ -1282,23 +1294,29 @@ test('mobile 390px: navigation drawer, board and no horizontal page scroll', asy
 	if (process.env.BOARD_SHOTS) await page.screenshot({ path: `${process.env.BOARD_SHOTS}/board-mobil.png` });
 	await setView('Liste');
 
-	// Bottom navigation reaches the main views directly.
-	const bottom = page.getByRole('navigation', { name: 'Hauptnavigation' });
+	// The tab bar reaches the areas directly; the task segments sit on "Aufgaben".
 	await expect(bottom).toBeVisible();
-	for (const view of ['Heute', 'Anstehend', 'Suche']) {
+	for (const view of ['Aufgaben', 'Suche', 'Projekte']) {
 		await bottom.getByRole('button', { name: view, exact: true }).click();
-		await expect(page.getByTestId('view-heading')).toBeVisible();
+		await expect(page.getByTestId('view-heading')).toHaveText(view);
 		await page.waitForTimeout(300);
 		await noOverflow(view);
 	}
-	// Drawer: Teams is a main entry; Agenten, Aktivität and Konto live under "Mehr" (which stays open while one of them is shown).
-	for (const view of ['Teams', 'Agenten', 'Aktivität', 'Einstellungen']) {
-		await menu.click();
-		const target = nav.getByRole('button', { name: view, exact: true });
-		if (!(await target.isVisible())) await nav.getByRole('button', { name: 'Mehr', exact: true }).click();
-		await target.click();
-		await expect(nav).toBeHidden();
-		await expect(page.getByTestId('view-heading')).toBeVisible();
+	await bottom.getByRole('button', { name: 'Aufgaben', exact: true }).click();
+	for (const segment of ['Anstehend', 'Als Nächstes', 'Eingang']) {
+		await page.getByRole('tab', { name: new RegExp(`^${segment}`) }).click();
+		await expect(page.getByRole('tab', { name: new RegExp(`^${segment}`) })).toHaveAttribute('aria-selected', 'true');
+		await noOverflow(segment);
+	}
+	// Teams, Agenten (settings) and Aktivität ("Mehr in Für dich") are reachable without a drawer.
+	for (const [view, open] of [
+		['Teams', async () => { await page.getByTestId('account-menu').click(); await page.getByTestId('menu-settings').click(); await page.getByTestId('settings-link-teams').click(); }],
+		['Agenten', async () => { await page.getByTestId('account-menu').click(); await page.getByTestId('menu-settings').click(); await page.getByTestId('settings-link-agenten').click(); }],
+		['Aktivität', async () => { await bottom.getByRole('button', { name: /^Für dich/ }).click(); await page.getByRole('navigation', { name: 'Mehr in Für dich' }).getByRole('link', { name: 'Aktivität' }).click(); }],
+		['Einstellungen', async () => { await page.getByTestId('account-menu').click(); await page.getByTestId('menu-settings').click(); }]
+	] as const) {
+		await open();
+		await expect(page.getByTestId('view-heading')).toHaveText(view);
 		await page.waitForTimeout(300);
 		await noOverflow(view);
 	}
