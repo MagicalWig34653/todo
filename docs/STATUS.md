@@ -210,6 +210,12 @@
   - Danach grün: `sidebar-attention` 7/7 (31 Bilder), `review-undo` 2/2, `passkey-flow` 21/21, `assignment` 18/18, Vitest 1101/1101, svelte-check 0 Fehler.
 - Offen: Abnahme R6; Apple-App in Folgekarte `652BCAD4`; Server-Deploy bei Lino.
 
+## Nachtrag 04.12.2026 (21): Löschanträge gebündelt (Karte `E0BAE513`, f-fcfb55d2; Backend + PWA + Verträge, Apple im eigenen Repo; kein Deploy)
+
+- Umgesetzt: `DeletionBundles` (Bündel je Verbindung, Karte, Art, beim Lesen), `GET /v1/feed?bundled=true`, `POST /v1/action-requests/decide`, MCP `delete_attachments`, PWA `DeletionBundleCard`; ADR 0026 Nachtrag, ENTSCHEIDUNGEN, Verträge `action-requests.yaml` 1.4.0 / `feed.yaml` 1.4.0.
+- Branch `k1/loeschantraege-buendeln` (Backend und Apple). Prüfstand: siehe nächsten Eintrag im Arbeitsplan.
+- Offen: Frage an Lino (überholte Agenten-Anhänge ohne Bestätigung?), Bilder, TestFlight.
+
 ## Nachtrag 04.12.2026 (20): Server-Änderungen holen, Nachforderung nach Abnahme R1 (Karte `D784060E`, f-8295eda5; nur PWA, kein Deploy)
 
 - Anlass: Abnahme R1 „Block“ (`orchestrator/runtime/abnahmen/f-8295eda5.md`).

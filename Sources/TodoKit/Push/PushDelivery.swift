@@ -158,7 +158,7 @@ struct PushDelivery: Sendable {
         let service = WorkflowService(user: user, db: db)
         guard let q = try? await service.questions(projectID: nil, taskID: nil, state: "open", limit: 100),
               let r = try? await service.reviews(projectID: nil, state: "pending", limit: 100) else { return nil }
-        let c = (try? await ActionRequestService.pending(of: user.requireID(), limit: 1, on: db).total) ?? 0
+        let c = (try? await DeletionBundles.entryCount(user: user, on: db)) ?? 0
         let mine = (try? await concerning(user, questions: q.map(\.id), reviews: r.map(\.id))) ?? q.count + r.count
         return mine + c
     }

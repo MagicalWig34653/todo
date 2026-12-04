@@ -77,3 +77,8 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 
 - Entscheidung: `Timestamp.svelte` ist die einzige Zeitanzeige. Auf Touch öffnet ein Langdruck (500 ms) eine Blase mit der genauen Berliner Zeit; mit Maus bleibt der Tooltip (`title`). Kurzes Tippen auf die Zeit öffnet wie bisher die Karte.
 - Grund: Lino wollte „genaues Datum im Tooltip/Langdruck“. Touch-Geräte zeigen `title` nie. Ein Tippen zum Umschalten würde in klickbaren Karten das Öffnen stören.
+## Löschanträge gebündelt (4.12.2026, Karte E0BAE513, ADR 0026 Nachtrag)
+
+- 4.12.2026 – In „Für dich“ werden Löschanfragen je Verbindung, Karte und Art gebündelt; **ein Tipp** bestätigt oder lehnt ab (Einzelauswahl optional). Grund: Lino, „~150 Einzel-Löschanträge sind zu viele“.
+- 4.12.2026 – Gebündelt wird auf dem Server beim Lesen, je Ziel bleibt eine Anfrage. Grund: PWA und Apple-App gleich, bestehende Anfragen eingeschlossen, keine zweite Ausführung.
+- Offen (Lino): Dürfen Agenten eigene, überholte Anhänge ohne Bestätigung entfernen oder nur als „überholt“ markieren? Bis zur Antwort: nein, nur gebündelt bestätigen.

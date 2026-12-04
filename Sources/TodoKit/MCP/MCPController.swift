@@ -87,9 +87,11 @@ struct MCPController: RouteCollection {
                 let text = String(decoding: try JSONEncoder().encode(value), as: UTF8.self)
                 result = .object(["content": .array([.object(["type": .string("text"), "text": .string(text)])]), "isError": .bool(false)])
             } catch let pending as ConfirmationRequired {
-                let text = String(decoding: try JSONEncoder().encode(JSONValue.object([
+                var answer: [String: JSONValue] = [
                     "error": .string("confirmation_required"), "actionRequestID": .string(pending.requestID.uuidString), "state": .string("pending"),
-                    "message": .string("Wartet auf Bestätigung des Nutzers in Todolino. Mit wait_for_events oder get_action_request auf das Ergebnis warten, nicht erneut auslösen.")])), as: UTF8.self)
+                    "message": .string("Wartet auf Bestätigung des Nutzers in Todolino. Mit wait_for_events oder get_action_request auf das Ergebnis warten, nicht erneut auslösen.")]
+                if let all = pending.allIDs { answer["actionRequestIDs"] = .strings(all.map(\.uuidString)) }
+                let text = String(decoding: try JSONEncoder().encode(JSONValue.object(answer)), as: UTF8.self)
                 result = .object(["content": .array([.object(["type": .string("text"), "text": .string(text)])]), "isError": .bool(true)])
             } catch {
                 // ADR 0028: a denied project/task is noted for the person (only if they can read it); the agent's answer is unchanged.

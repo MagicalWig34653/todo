@@ -559,7 +559,7 @@ struct CommandCenterService: Sendable {
             overdue: loaded.filter { $0.status != "done" && (planning[$0.id!]?.dueAt.map { $0 < now } ?? false) }.count,
             openQuestions: questions.count, pendingReviews: reviews.count, features: topCards.filter { $0.isFeature && $0.lane != "done" }.count,
             activeAgents: activeAgents.count, staleProjects: syncEntries.filter { $0.sync.bound && $0.sync.state != "fresh" }.count,
-            pendingConfirmations: q.projectID == nil && allowedProjects == nil ? try await ActionRequestService.pending(of: user.requireID(), limit: 1, on: db).total : 0,
+            pendingConfirmations: q.projectID == nil && allowedProjects == nil ? try await DeletionBundles.entryCount(user: user, on: db) : 0,
             pendingAccessRequests: q.projectID == nil && allowedProjects == nil ? try await ConnectionService.openRequests(user: user, scopeProjects: scope.projects, db: db).count : 0,
             orphanedClaims: orphanedIDs.count, plansWaiting: planWaitingIDs.count, concerningQuestions: concerningQuestions,
             concerningReviews: concerningReviews, concerningPlans: concerningPlanTasks.count,

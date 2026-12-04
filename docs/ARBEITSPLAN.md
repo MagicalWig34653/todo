@@ -42,6 +42,11 @@
 - Stand: gebaut und offline getestet (STATUS Nachtrag 23). Kein Deploy, kein Eingriff am Server.
 - **Nächster Schritt:** Lino führt `deploy/swarm/update.sh` auf dem Server aus, nachdem der Branch `deploy` neu geschrieben wurde. Hängt dort noch die alte Sperre ohne Angaben, meldet das Skript sie und bietet die Freigabe an, wenn sie verwaist ist.
 
+## Checkpoint 04.12.2026: Löschanträge gebündelt (`E0BAE513`, f-fcfb55d2)
+
+- Stand 12:20: Code fertig, Vitest 1105/1105 grün; Backend-Filterlauf 87/89 (2 Fehler im Testaufbau, behoben, Nachlauf offen); Backend-Gesamtlauf, svelte-check und E2E `deletion-bundles` warten auf einen freien Platz.
+- Nächster Schritt: Prüfungen, Bilder, Push, CI, Validierung, Apple-Branch prüfen, Upload-Tor.
+
 ## Checkpoint 04.12.2026 (19): Plätze-Warteschlange gebaut (`15E7AF83` Teil 2, f-875cbf10)
 
 - Stand: gebaut und getestet (STATUS Nachtrag 19), Bilder an der Karte, Review an Lino. Kein Deploy.

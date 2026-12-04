@@ -420,6 +420,7 @@ All tool arguments are JSON objects; unknown fields are rejected. Ids are UUID s
 | `begin_task_upload` | attachments:write | Start an upload with a chosen role (reference, progress, result). |
 | `complete_task_upload` | attachments:write | Finish your own upload. |
 | `delete_attachment` | attachments:write | Class C: asks the person to confirm deleting an attachment. |
+| `delete_attachments` | attachments:write | Class C: one bundled request for 1 to 200 attachments with one `reason` (German). All or nothing; answers `actionRequestIDs`. Use it instead of repeated `delete_attachment`. |
 | `update_column` | tasks:write | Change a board column: name, color, done flag, position. |
 | `apply_column_template` | tasks:write | Class B: give a project without columns a column set (status, agent workflow or another project's). |
 | `reorder_tasks` | tasks:write | Set the manual order of the tasks of one status (classic board). |
@@ -598,7 +599,7 @@ Resources: `todo://manual` (this manual, Markdown), `todo://conventions` (JSON),
 
 **Changed in 1.8.0:** stacks 4 and 5. New scopes `sharing:read`/`sharing:write` and `teams:read`/`teams:write` (an existing connection must be reconnected to get them). `update_comment` only edits agent messages, not texts of people (`not_agent_comment`). Sharing never widens this connection: a share that reaches sub-projects outside the connection becomes a confirmation request.
 
-**Class C tools** (deleting or irreversible actions: `delete_comment`, `delete_project_comment`, `delete_attachment`, `revoke_project_grant`, `delete_project`, `delete_task`, `delete_column`, `delete_criterion`, `delete_milestone`, `delete_label`, `delete_filter`, `transfer_project_owner`) never act directly. They answer `confirmation_required` with an action request ID; the person confirms in the app. Do not repeat the call; read the result with `get_action_request` or wait with `wait_for_events`.
+**Class C tools** (deleting or irreversible actions: `delete_comment`, `delete_project_comment`, `delete_attachment`, `delete_attachments`, `revoke_project_grant`, `delete_project`, `delete_task`, `delete_column`, `delete_criterion`, `delete_milestone`, `delete_label`, `delete_filter`, `transfer_project_owner`) never act directly. They answer `confirmation_required` with an action request ID; the person confirms in the app. Do not repeat the call; read the result with `get_action_request` or wait with `wait_for_events`.
 
 ## Errors and retries
 

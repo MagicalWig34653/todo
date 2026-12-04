@@ -25,3 +25,12 @@ Agenten dürfen über MCP viel, aber nicht alles direkt: Ein Projekt zu löschen
 - Apple-App kennt `confirmations` und die Kategorie noch nicht (Feld wird ignoriert, Push zeigt den festen Text).
 - Kein Aktivitätseintrag am Projekt; das Protokoll liegt in `action_requests` (30 Tage nach Ablauf aufgehoben). Eine „Verlauf“-Ansicht der entschiedenen Anfragen fehlt (REST `?state=all` liefert sie).
 - MariaDB: `FOR UPDATE` auf Anfrage und Grant sowie JSON-Spalten nicht ausgeführt.
+
+## Nachtrag 4.12.2026: gebündelte Löschanfragen (Karte E0BAE513, Lino: „~150 Einzel-Löschanträge sind zu viele“)
+
+- **Eine Anfrage bleibt je Ziel** (Rechteprüfung, Ergebnis, Protokoll unverändert). Gebündelt wird beim Lesen (`DeletionBundles`): je Verbindung, Karte und Art (`delete_attachment`, `delete_comment`, `delete_criterion`) ab zwei Anfragen, über alle offenen Anfragen, auch vorher einzeln gestellte. Verworfen: eine Sammelanfrage mit Liste (Einzelauswahl und alte Anfragen bräuchten einen zweiten Weg).
+- `delete_attachments` (MCP) legt in einer Transaktion je Anhang eine Anfrage mit gemeinsamer Begründung an (`args.reason`, zählt nicht zum Fingerprint).
+- `GET /v1/feed?bundled=true` liefert `confirmationBundles`; ohne Parameter bleibt alles wie bisher (ältere Apps).
+- `POST /v1/action-requests/decide` entscheidet eine Auswahl; jede Anfrage in eigener Transaktion.
+- **Abweichung vom zweiten Schritt:** Das Bündel entscheidet **ein Tipp** (Wortlaut der Karte). Ersatz für den Haken: Der Knopf nennt Wirkung und Anzahl („42 löschen“), darunter „Löschen ist nicht rückgängig zu machen“. Einzelne Anfragen behalten den zweiten Schritt.
+- Zähler (Abzeichen, Push-Abzeichen) zählen ein Bündel als einen Eintrag; Push meldet Löschanfragen einer Verbindung höchstens einmal je Stunde und Art.

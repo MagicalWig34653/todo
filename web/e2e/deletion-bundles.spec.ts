@@ -1,0 +1,144 @@
+import { createHash, randomBytes } from 'node:crypto';
+import { expect, test, type Page } from '@playwright/test';
+
+// Card E0BAE513. Needs a fresh backend database (bootstrap happens here). Run on its own:
+//   npx playwright test e2e/deletion-bundles.spec.ts --project=chromium
+// The agent side is a real MCP connection (OAuth with PKCE) that uploads files and asks to delete them in one call.
+const BOOTSTRAP_TOKEN = process.env.BOOTSTRAP_TOKEN ?? 'dev-bootstrap-only';
+const ORIGIN = process.env.E2E_BASE_URL ?? 'http://localhost:25173';
+const SHOTS = process.env.BUNDLE_SHOTS;
+test.describe.configure({ mode: 'serial' });
+let page: Page;
+let access = '';
+let taskID = '';
+let attachments: string[] = [];
+const json = { headers: { 'Content-Type': 'application/json' } };
+const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWpMIQAAAABJRU5ErkJggg==', 'base64');
+const names = ['startseite-entwurf-1.png', 'startseite-entwurf-2.png', 'startseite-entwurf-3.png', 'startseite-mobil-alt.png', 'startseite-dunkel-alt.png'];
+
+async function mcp(name: string, args: Record<string, unknown>): Promise<{ isError: boolean; text: string }> {
+	const r = await page.request.post('/mcp', {
+		headers: { Authorization: `Bearer ${access}`, 'Content-Type': 'application/json' },
+		data: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }
+	});
+	const body = await r.json();
+	return { isError: body.result.isError, text: body.result.content[0].text };
+}
+async function upload(filename: string): Promise<string> {
+	const checksum = createHash('sha256').update(png).digest('hex');
+	const begun = await mcp('begin_task_upload', { taskID, filename, role: 'progress', mediaType: 'image/png', size: png.length, checksum });
+	expect(begun.isError, begun.text).toBe(false);
+	const { attachmentID, uploadURL } = JSON.parse(begun.text);
+	const url = new URL(uploadURL);
+	const put = await page.request.put(url.pathname + url.search, { headers: { 'Content-Type': 'image/png' }, data: png });
+	expect(put.ok(), await put.text()).toBeTruthy();
+	const done = await mcp('complete_task_upload', { attachmentID });
+	expect(done.isError, done.text).toBe(false);
+	return attachmentID;
+}
+const files = async () => ((await (await page.request.get(`/v1/tasks/${taskID}/attachments`)).json()) as { filename: string }[]).map((a) => a.filename).sort();
+async function shot(name: string) {
+	if (!SHOTS) return;
+	for (const scheme of ['light', 'dark'] as const) {
+		await page.emulateMedia({ colorScheme: scheme });
+		await page.getByTestId('needs-you').screenshot({ path: `${SHOTS}/${name}-${scheme}.png` });
+	}
+	await page.emulateMedia({ colorScheme: 'light' });
+}
+
+test.beforeAll(async ({ browser }) => {
+	test.skip(browser.browserType().name() !== 'chromium', 'passkey needs the Chromium CDP virtual authenticator');
+	page = await (await browser.newContext()).newPage();
+	const cdp = await page.context().newCDPSession(page);
+	await cdp.send('WebAuthn.enable');
+	await cdp.send('WebAuthn.addVirtualAuthenticator', {
+		options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true }
+	});
+	await page.goto('/setup');
+	await page.getByLabel('Einrichtungs- oder Einladungscode').fill(BOOTSTRAP_TOKEN);
+	await page.getByLabel('Anzeigename').fill('Bundle Tester');
+	await page.getByRole('button', { name: 'Passkey erstellen' }).click();
+	await expect(page.getByTestId('account-menu')).toBeVisible();
+
+	const project = await (await page.request.post('/v1/projects', { ...json, data: { name: 'Website' } })).json();
+	const task = await (await page.request.post('/v1/tasks', { ...json, data: { projectID: project.id, title: 'Startseite neu' } })).json();
+	taskID = task.id;
+	const reg = await page.request.post('/oauth/register', { ...json, data: { client_name: 'Claude Code', redirect_uris: ['https://client.example/cb'], token_endpoint_auth_method: 'none' } });
+	const clientID = ((await reg.json()) as { client_id: string }).client_id;
+	const verifier = randomBytes(40).toString('hex');
+	const challenge = createHash('sha256').update(verifier).digest('base64url');
+	const authorize = await page.request.get('/oauth/authorize', {
+		params: {
+			response_type: 'code', client_id: clientID, redirect_uri: 'https://client.example/cb', scope: 'projects:read tasks:read tasks:write attachments:read attachments:write',
+			state: 's', resource: `${ORIGIN}/mcp`, code_challenge: challenge, code_challenge_method: 'S256'
+		}
+	});
+	expect(authorize.ok(), await authorize.text()).toBeTruthy();
+	const consentToken = ((await authorize.json()) as { consent_token: string }).consent_token;
+	const consent = await page.request.post('/oauth/consent', { ...json, data: { consent_token: consentToken, approve: true, project_ids: [project.id] } });
+	const code = new URL(((await consent.json()) as { redirect_uri: string }).redirect_uri).searchParams.get('code');
+	const token = await page.request.post('/oauth/token', {
+		...json, data: { grant_type: 'authorization_code', client_id: clientID, resource: `${ORIGIN}/mcp`, code, redirect_uri: 'https://client.example/cb', code_verifier: verifier }
+	});
+	access = ((await token.json()) as { access_token: string }).access_token;
+	for (const name of names) attachments.push(await upload(name));
+});
+test.afterAll(async () => {
+	await page?.context().close();
+});
+
+test('one bundle: a selection is deleted with one tap, the rest is rejected with one tap', async () => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	const asked = await mcp('delete_attachments', { attachmentIDs: attachments, reason: 'Durch die Bilder vom 4.12. ersetzt.' });
+	expect(JSON.parse(asked.text).actionRequestIDs).toHaveLength(5);
+
+	await page.goto('/for-you');
+	const card = page.getByTestId('bundle-card');
+	await expect(card).toHaveCount(1);
+	await expect(page.getByTestId('confirm-card')).toHaveCount(0);
+	await expect(card.getByTestId('bundle-title')).toHaveText('5 Anhänge an „Startseite neu“ löschen');
+	await expect(card).toContainText('Claude Code');
+	await expect(card.getByTestId('bundle-reason')).toContainText('Durch die Bilder vom 4.12. ersetzt.');
+	await expect(card.getByTestId('bundle-list')).toHaveCount(0);
+	await shot('01-buendel');
+	await card.getByTestId('bundle-toggle').click();
+	await expect(card.getByTestId('bundle-list').getByRole('checkbox')).toHaveCount(5);
+
+	// Optional single selection: two stay open.
+	await card.getByRole('checkbox', { name: 'startseite-mobil-alt.png' }).uncheck();
+	await card.getByRole('checkbox', { name: 'startseite-dunkel-alt.png' }).uncheck();
+	await expect(card.getByTestId('bundle-confirm')).toHaveText('3 löschen');
+	await expect(card.getByTestId('bundle-reject')).toHaveText('3 ablehnen');
+	await expect(card.getByTestId('bundle-rest')).toHaveText('2 bleiben offen.');
+	await shot('02-liste-auswahl');
+	const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+	expect(overflow).toBeLessThanOrEqual(0);
+
+	await card.getByTestId('bundle-confirm').click();
+	await expect(page.getByTestId('bundle-outcome')).toHaveText('3 gelöscht. Das ist nicht rückgängig zu machen.');
+	expect(await files()).toEqual(['startseite-dunkel-alt.png', 'startseite-mobil-alt.png']);
+	const rest = page.locator('[data-testid="bundle-card"][data-state="pending"]');
+	await expect(rest.getByTestId('bundle-title')).toHaveText('2 Anhänge an „Startseite neu“ löschen');
+	await shot('03-bestaetigt');
+
+	await rest.getByTestId('bundle-reject').click();
+	await expect(page.getByTestId('bundle-outcome').filter({ hasText: 'abgelehnt' })).toHaveText('2 abgelehnt. Es hat sich nichts geändert.');
+	expect(await files()).toHaveLength(2);
+	await shot('04-abgelehnt');
+});
+
+test('a decision that does not get through says so at the card and stays open; desktop', async () => {
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await mcp('delete_attachments', { attachmentIDs: attachments.slice(3), reason: 'Veraltet.' });
+	await page.goto('/for-you');
+	const card = page.getByTestId('bundle-card');
+	await expect(card).toBeVisible();
+	await page.route('**/v1/action-requests/decide', (route) => route.abort());
+	await card.getByTestId('bundle-confirm').click();
+	await expect(card.getByTestId('bundle-error')).toContainText('Deine Entscheidung ist nicht durchgegangen');
+	await shot('05-fehler-desktop');
+	await page.unroute('**/v1/action-requests/decide');
+	await card.getByTestId('bundle-confirm').click();
+	await expect(card.getByTestId('bundle-outcome')).toContainText('2 gelöscht');
+	expect(await files()).toEqual([]);
+});

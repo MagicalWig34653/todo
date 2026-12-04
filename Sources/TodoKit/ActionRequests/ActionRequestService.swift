@@ -20,6 +20,8 @@ struct ConfirmableAction: Sendable {
 /// MCP error: the call was turned into a request, nothing happened yet.
 struct ConfirmationRequired: Error {
     let requestID: UUID
+    /// `delete_attachments`: one request per item.
+    var allIDs: [UUID]? = nil
 }
 
 enum ConfirmableActions {
@@ -128,12 +130,20 @@ enum ConfirmableActions {
         })
 }
 
+struct DecisionResult: Content {
+    let id: UUID
+    /// State after the call; nil when the request could not be decided at all (`code` says why).
+    let state: String?
+    let code: String
+}
+
 struct ActionRequestService: Sendable {
     let user: User
     let db: any Database
 
+    /// The agent's `reason` is only shown to the person; the same deletion asked with another reason is the same request.
     static func fingerprint(grantID: UUID?, tool: String, args: [String: String]) -> String {
-        let canonical = args.keys.sorted().map { "\($0)=\(args[$0] ?? "")" }.joined(separator: "&")
+        let canonical = args.keys.filter { $0 != "reason" }.sorted().map { "\($0)=\(args[$0] ?? "")" }.joined(separator: "&")
         return AuthSupport.hash("\(grantID?.uuidString ?? "-")|\(tool)|\(canonical)")
     }
 
@@ -254,6 +264,23 @@ struct ActionRequestService: Sendable {
         }
     }
 
+    /// Card E0BAE513: one tap decides a bundle. Every request runs on its own (same rights checks as the single route),
+    /// so one that cannot run does not stop the others.
+    func decide(_ decision: String, ids: [UUID]) async throws -> [DecisionResult] {
+        guard ["confirm", "reject"].contains(decision) else { throw Abort(.badRequest, reason: "invalid_decision") }
+        guard (1...500).contains(ids.count) else { throw Abort(.badRequest, reason: "invalid_ids") }
+        var results: [DecisionResult] = []
+        for id in ids {
+            do {
+                let r = decision == "confirm" ? try await confirm(id) : try await reject(id)
+                results.append(DecisionResult(id: id, state: r.state, code: r.result?.code ?? r.state))
+            } catch let error as any AbortError {
+                results.append(DecisionResult(id: id, state: nil, code: Self.code(error)))
+            }
+        }
+        return results
+    }
+
     static func code(_ error: any Error) -> String {
         guard let abort = error as? any AbortError else { return "failed" }
         return abort.status == .notFound ? "not_found" : abort.reason
@@ -274,6 +301,7 @@ struct ActionRequestController: RouteCollection {
     func boot(routes: any RoutesBuilder) throws {
         let g = routes.grouped("v1", "action-requests")
         g.get(use: list)
+        g.post("decide", use: decide)
         g.get(":id", use: get)
         g.post(":id", "confirm", use: confirm)
         g.post(":id", "reject", use: reject)
@@ -294,6 +322,12 @@ struct ActionRequestController: RouteCollection {
     @Sendable func confirm(_ req: Request) async throws -> ActionRequestDTO {
         let drop = req.body.data == nil ? [] : (try req.content.decode(ConfirmBody.self).dropProjectIDs ?? [])
         return try ActionRequestDTO(try await service(req).confirm(id(req), drop: drop))
+    }
+    struct DecideBody: Content { var decision: String; var ids: [UUID] }
+    struct DecideResponse: Content { var results: [DecisionResult] }
+    @Sendable func decide(_ req: Request) async throws -> DecideResponse {
+        let body = try req.content.decode(DecideBody.self)
+        return DecideResponse(results: try await service(req).decide(body.decision, ids: body.ids))
     }
     @Sendable func reject(_ req: Request) async throws -> ActionRequestDTO { try ActionRequestDTO(try await service(req).reject(id(req))) }
 }

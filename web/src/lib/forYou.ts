@@ -1,4 +1,5 @@
 import { t, type MessageKey } from './i18n/index.js';
+import type { DeletionBundle } from './deletionBundles.js';
 import { splitLead } from './explainer.js';
 import { previewText } from './previewText.js';
 
@@ -176,6 +177,8 @@ export interface ForYouPage {
 	needsYouTotal: number;
 	/** Open confirmation requests of agents; absent on older servers. */
 	confirmations?: ForYouConfirmation[];
+	/** Card E0BAE513: deletion requests bundled per card; absent on older servers. */
+	confirmationBundles?: DeletionBundle[];
 	/** Connections that asked for a project outside their grant (ADR 0028); absent on older servers. */
 	accessRequests?: ForYouAccessRequest[];
 	posts: ForYouPost[];
