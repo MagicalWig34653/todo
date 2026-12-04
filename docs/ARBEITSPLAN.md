@@ -1,5 +1,9 @@
 # Arbeitsplan
 
+## Checkpoint 04.12.2026 (27): Plätze-Lagebild, Nachforderung (`42EBA1D0`, f-4db85d4a)
+- Stand: Branch `plaetze-lagebild-2`, Server + PWA + E2E für alle Befunde B1–B11 (siehe STATUS Nachtrag 27). Swift-Lauf (rot/grün) und E2E warten auf sparsam.
+- Nächstes: Swift grün, E2E `seats-orchestrator`/`seats-situation`/`seats`/`seats-team`/`seats-queue` grün, Bilder an die Karte, PR, CI, Merge, Wegwerf-Instanz mit echter Meldung, `fortschritt.py fertig f-4db85d4a`.
+
 ## Checkpoint 04.12.2026 – Telefon T3 Server (`385ECBD5`, f-035a0d1d)
 
 - **Stand:** VoIP-Tokens, Anrufstart mit VoIP-Push und Anrufliste per REST und MCP auf `t3/telefon-t3-server` (PR #41). Details in STATUS „Nachtrag 04.12.2026 – Telefon T3“.

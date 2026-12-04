@@ -1,5 +1,21 @@
 # Status
 
+## Nachtrag 04.12.2026 (27): Plätze-Lagebild, Nachforderung nach Abnahme f-4db85d4a (Block) (Karte `42EBA1D0`; Branch `plaetze-lagebild-2`; kein Deploy)
+
+- Befunde → Commits (Branch `plaetze-lagebild-2` ab `8c963ba9`):
+  - B1 (Server lehnt `verdict.code` ab) → `7bf311fd`: Alias code→kind, `verdict`/`history`/`header.verdicts` nachsichtig; Tests `94836f13` (`testOrchestratorReportAsSentIsAcceptedAndNormalised`, `testVerdictAndHistoryAreLenient`).
+  - B2 (kein Verlauf, „vor N Min.“) → `7bf311fd` (`history`) und `6e239a44` (Verlauf aufklappbar, „zuletzt aktiv HH:MM“).
+  - B3 (Vaty sieht nichts) → `7bf311fd`: `SharedSeat` mit `activity`, `verdict`, `history`, `waitingFor` bei lesbaren Projekten; Test `testMemberSeesTheSituationOfReadableProjectsOnly`, E2E `seats-orchestrator`.
+  - B4/B8 (echte Felder kommen nicht an) → `7bf311fd` (Lino-Aufträge aus `queue` → `orders`, Kartentitel statt Kurz-ID) und `6e239a44` („gerade:“ aus `job`, Kopfzahlen aus `header.verdicts`, rote Zeile aus `freeDespiteReadyWork`).
+  - B5 (Kontrast 3,99:1) → `6e239a44`: rote Zeile, „hängt“-Abzeichen und Zahl in `red-700`/`red-300` wie die überfälligen Fristen.
+  - B6/B7 (Zählregel, Widerspruch) → `6e239a44`: Hinweis „mit „wartet grundlos““ sichtbar; Warteschlange „leer“ statt „Nichts wartet. Alle Aufträge haben einen Platz.“.
+  - B9 (Kacheln nicht im ersten Blick) → `6e239a44`: Kacheln direkt unter dem Kopf, Aufträge darunter, Kopf verlinkt Überfällige.
+  - B10 (Nachweise) → `446bb7e9`: E2E `seats-orchestrator` mit originalgetreuer Meldung, Bilder hell/dunkel, 390/1280, Handy ganz, Verlauf, Vaty, Leerzustände.
+  - B11 → „1 erledigten Auftrag zeigen“. B12 (Ganzseitenbild) offen als Politur.
+- Verträge: `contracts/seats.yaml` 1.4.0, Handbuch 1.78.0.
+- Tests: Vitest 1161 grün (vorher 10 rot, Log im Session-Scratchpad); Swift und E2E siehe Nachtrag-Ende.
+- Offen für die Orchestrator-Seite: `orders` als eigene Liste senden (die Brücke über `queue` ist Übergang); „wartet grundlos“ in `header.verdicts` getrennt zählen.
+
 ## Nachtrag 04.12.2026 – Telefon T3, Server-Teil: VoIP-Push und Anrufliste (Karte `385ECBD5`, f-035a0d1d; Branch `t3/telefon-t3-server`, PR #41, kein Deploy)
 
 - **Grundlage:** Konzept T2 (046BF783) und Karte 18C85554: T3 heißt „das Brain ruft an“, VoIP-Push → CallKit, Anrufliste. T2-U-Server (PR #35) ist nicht gemergt; gebaut nur gegen main.
