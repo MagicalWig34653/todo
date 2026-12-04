@@ -65,6 +65,10 @@
   - N2 Hinweis sagt, wie es weitergeht: „Der Assistent hat das nicht selbst beantwortet. Eine Person oder ein Agent übernimmt, das kann einige Minuten dauern.“ E2E bildet die Eingangsbestätigung des Mac-Wächters nach (echtes OAuth, MCP `add_comment` als „Chat-Wächter“, Text wie `EINGANG` in `tools/chat_waechter.py`); danach ist der Hinweis weg (Bilder `assistant-chat-watcher-*`).
   - Beobachtung für orchestrator#1: Die Eingangsbestätigung des Wächters sagt selbst „habe es weitergegeben“.
   - Prüfung: Vitest 79/1040, `svelte-check` 0, E2E `assistant-chat` 8/8, `assistant-off` 2/2.
+- **Abnahme f-b9ea9a80 Runde 5 (Needs changes auf `1dab5ab1`, Bericht `runtime/abnahmen/f-b9ea9a80-runde4.md`, umgesetzt):**
+  - B18 (Rückfall von B16): „Eine Person oder ein Agent übernimmt, das kann einige Minuten dauern.“ stimmte nicht, wenn der Mac aus ist. Neuer Hinweis: „Der Assistent hat das nicht selbst beantwortet. Die Nachricht wartet hier, bis jemand aus dem Projekt antwortet.“ Er sagt, wie es weitergeht, ohne Übernahme oder Zeit zuzusagen; ADR 0049 und KONFIGURATION angeglichen. Vitest prüft: keine Zeit, kein „übernimmt“, kein Absender im Hinweis.
+  - B19: Die Wächter-Bestätigung (orchestrator#1 `61c623f4`, Test zuerst rot `6e703287`) lautet jetzt „Ein Agent hat die Nachricht übernommen. Die Antwort folgt hier im Chat.“: dritte Person, sagt wer übernimmt, kein „weitergegeben“. Das E2E prüft im Chat: „weiterge…“ 0-mal, keine Ich-Form.
+  - B11/B20: alle Zustände neu aufgenommen (hell/dunkel, 390/1280) und als Build `f-b9ea9a80-r5` an die Karte gehängt; die 27 älteren Kartenbilder sind im Titel als „ÜBERHOLT“ gekennzeichnet. Inventar `runtime/nachweise/todolino-claude-api/nachforderung-5/INVENTAR.md` mit „Hier prüfen“ je Bild.
 - **Offen:**
   - Merge von orchestrator#1 (Brain/Lino) vor dem Einrichten des Schlüssels.
   - B14 Merkmal „Kundenprojekt“ hängt an Linos Entscheidung C10D41E1.
