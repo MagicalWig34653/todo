@@ -9,7 +9,8 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 
-	let { taskID }: { taskID: string } = $props();
+	/** `readonly`: without edit rights the criteria are only shown (no adding, ticking or deleting). */
+	let { taskID, readonly = false }: { taskID: string; readonly?: boolean } = $props();
 
 	let items = $state<Criterion[]>([]);
 	let text = $state('');
@@ -65,14 +66,14 @@
 	<ul class="flex flex-col gap-1">
 		{#each items as c (c.id)}
 			<li class="flex items-center gap-2 text-sm" data-testid="criterion">
-				<Checkbox  class="size-4" checked={c.completed} aria-label={c.text} onchange={() => toggle(c)} />
+				<Checkbox  class="size-4" checked={c.completed} disabled={readonly} aria-label={c.text} onchange={() => toggle(c)} />
 				<span class={['flex-1', c.completed && 'text-muted-foreground line-through']}>{c.text}</span>
-				<Button size="xs" variant="ghost" aria-label={t('criteria.remove', { text: c.text })} onclick={() => remove(c)}>×</Button>
+				{#if !readonly}<Button size="xs" variant="ghost" aria-label={t('criteria.remove', { text: c.text })} onclick={() => remove(c)}>×</Button>{/if}
 			</li>
 		{/each}
 	</ul>
-	<form class="flex gap-1" onsubmit={add}>
+	{#if !readonly}<form class="flex gap-1" onsubmit={add}>
 		<Input bind:value={text} placeholder={t('criteria.new')} aria-label={t('criteria.new')} />
 		<Button type="submit" size="lg" variant="outline">{t('criteria.add')}</Button>
-	</form>
+	</form>{/if}
 </div>

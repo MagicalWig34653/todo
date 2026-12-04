@@ -599,7 +599,7 @@
 					{#if isTask && management}
 						<section class="flex flex-col gap-1.5" aria-label={t('card.criteria')} data-testid="card-criteria">
 							<h3 class="text-muted-foreground text-xs font-semibold tracking-wide uppercase">{t('card.criteria')}</h3>
-							<TaskCriteria taskID={task.id} />
+							<TaskCriteria taskID={task.id} readonly={!canEdit} />
 						</section>
 					{/if}
 
