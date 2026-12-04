@@ -31,6 +31,8 @@
 		tabs[next]?.focus();
 	}
 	const seg = 'inline-flex min-h-9 items-center gap-1.5 rounded-md px-3 text-sm font-medium whitespace-nowrap transition-colors';
+	/** Narrower on the phone, so all four segments with counters fit into 390 px without scrolling. */
+	const segTab = 'inline-flex min-h-9 items-center gap-1 rounded-md px-2 text-[13px] font-medium whitespace-nowrap transition-colors menu:gap-1.5 menu:px-3 menu:text-sm';
 </script>
 
 <section class="flex flex-col gap-3" data-testid="tasks-view">
@@ -65,7 +67,7 @@
 						aria-selected={on}
 						aria-controls="tasks-panel"
 						tabindex={on ? 0 : -1}
-						class={[seg, on ? 'bg-background shadow-card' : 'text-muted-foreground hover:text-foreground']}
+						class={[segTab, on ? 'bg-background shadow-card' : 'text-muted-foreground hover:text-foreground']}
 						data-testid="tasks-segment-{s}"
 						onclick={() => onmode(s)}
 						onkeydown={(e) => onkey(e, i)}

@@ -1,0 +1,477 @@
+[
+ {
+  "device": "desktop",
+  "task": "1 Karte anlegen (im offenen Projekt)",
+  "clicks": 2,
+  "steps": [
+   "„Aufgabe erstellen“",
+   "Titel tippen, „Anlegen“"
+  ]
+ },
+ {
+  "device": "desktop",
+  "task": "2 Frage beantworten (Start, Option)",
+  "clicks": 1,
+  "steps": [
+   "Option „Ja“ auf „Für dich“"
+  ]
+ },
+ {
+  "device": "desktop",
+  "task": "2b Frage beantworten (über Überblick)",
+  "clicks": 3,
+  "steps": [
+   "Seitenleiste „Überblick“",
+   "Abschnitt „Offene Fragen“",
+   "Option „Ja“"
+  ]
+ },
+ {
+  "device": "desktop",
+  "task": "3 Review entscheiden (über Überblick)",
+  "clicks": 3,
+  "steps": [
+   "Seitenleiste „Überblick“",
+   "Abschnitt „Reviews“",
+   "„Freigeben“"
+  ]
+ },
+ {
+  "device": "desktop",
+  "task": "4 Projekt wechseln",
+  "clicks": 1,
+  "steps": [
+   "Projekt „Wetterstation“ bzw. „Rezeptbuch“ (nach 1 Bildschirm(en) Scrollen)"
+  ]
+ },
+ {
+  "device": "desktop",
+  "task": "5 Einstellung: Brain-Vollmacht",
+  "clicks": 3,
+  "steps": [
+   "Konto-Menü",
+   "„Einstellungen“",
+   "Eintrag „Brain-Vollmacht“ (nach 1 Bildschirm(en) Scrollen)"
+  ]
+ },
+ {
+  "device": "desktop",
+  "task": "N1 Heute öffnen",
+  "clicks": 1,
+  "steps": [
+   "Seitenleiste „Heute“"
+  ]
+ },
+ {
+  "device": "desktop",
+  "task": "N2 Anstehend öffnen",
+  "clicks": 1,
+  "steps": [
+   "Seitenleiste „Anstehend“"
+  ]
+ },
+ {
+  "device": "desktop",
+  "task": "N3 Eingang öffnen",
+  "clicks": 1,
+  "steps": [
+   "Seitenleiste „Eingang“"
+  ]
+ },
+ {
+  "device": "desktop",
+  "task": "N4 Kalender öffnen",
+  "clicks": 1,
+  "steps": [
+   "Seitenleiste „Kalender“"
+  ]
+ },
+ {
+  "device": "desktop",
+  "task": "N5 Teams öffnen",
+  "clicks": 1,
+  "steps": [
+   "Seitenleiste „Teams“"
+  ]
+ },
+ {
+  "device": "desktop",
+  "task": "N6 Agenten (Runner) öffnen",
+  "clicks": 2,
+  "steps": [
+   "Seitenleiste „Mehr“",
+   "Seitenleiste „Agenten“"
+  ]
+ },
+ {
+  "device": "desktop",
+  "task": "N7 Hilfe: Tastaturkürzel",
+  "clicks": 2,
+  "steps": [
+   "Hilfemenü",
+   "„Tastaturkürzel“"
+  ]
+ },
+ {
+  "device": "desktop",
+  "task": "N8 Aktivität öffnen",
+  "clicks": 2,
+  "steps": [
+   "Seitenleiste „Mehr“",
+   "Seitenleiste „Aktivität“"
+  ]
+ },
+ {
+  "device": "desktop",
+  "task": "5b Einstellung: Projektgruppen eines Projekts",
+  "clicks": 2,
+  "steps": [
+   "Projektmenü „…“",
+   "„Projektgruppen“"
+  ]
+ },
+ {
+  "device": "desktop",
+  "task": "K1 Karte mit allen Feldern öffnen",
+  "clicks": 1,
+  "steps": [
+   "Titel der Zeile (öffnet die Karte)"
+  ]
+ },
+ {
+  "device": "desktop",
+  "task": "K2 Fälligkeit setzen",
+  "clicks": 2,
+  "steps": [
+   "Titel der Zeile (öffnet die Karte)",
+   "„Datum festlegen“ (Seitenspalte), Fälligkeit eintragen – speichert sofort"
+  ]
+ },
+ {
+  "device": "desktop",
+  "task": "K3 Status „In Arbeit“ setzen",
+  "clicks": 2,
+  "steps": [
+   "„⋯“ der Zeile",
+   "„In Arbeit“"
+  ]
+ },
+ {
+  "device": "desktop",
+  "task": "K4 Titel ändern",
+  "clicks": 2,
+  "steps": [
+   "Titel der Zeile (öffnet die Karte)",
+   "Titel anklicken, tippen, Enter"
+  ]
+ },
+ {
+  "device": "desktop",
+  "task": "K5 Fortschritt (Bericht) einer Karte lesen",
+  "clicks": 2,
+  "steps": [
+   "Titel der Zeile (öffnet die Karte)",
+   "Reiter „Verlauf“"
+  ]
+ },
+ {
+  "device": "desktop",
+  "task": "K6 Karte aus der Liste löschen",
+  "clicks": 3,
+  "steps": [
+   "„⋯“ der Zeile",
+   "„Löschen“",
+   "„Löschen“ bestätigen"
+  ]
+ },
+ {
+  "device": "desktop",
+  "task": "Für dich: Karten",
+  "cards": [
+   {
+    "kind": "question",
+    "y": 279,
+    "buttons": [
+     "Weitergeben",
+     "Ja",
+     "Nein"
+    ]
+   },
+   {
+    "kind": "question",
+    "y": 521,
+    "buttons": [
+     "Weitergeben",
+     "Ja",
+     "Nein"
+    ]
+   },
+   {
+    "kind": "review",
+    "y": 785,
+    "buttons": [
+     "Weitergeben",
+     "Annehmen",
+     "Änderungen anfordern"
+    ]
+   },
+   {
+    "kind": "review",
+    "y": 1019,
+    "buttons": [
+     "Weitergeben",
+     "Annehmen",
+     "Änderungen anfordern"
+    ]
+   },
+   {
+    "kind": "review",
+    "y": 1233,
+    "buttons": [
+     "Weitergeben",
+     "Annehmen",
+     "Änderungen anfordern"
+    ]
+   },
+   {
+    "kind": "review",
+    "y": 1425,
+    "buttons": [
+     "Weitergeben",
+     "Annehmen",
+     "Änderungen anfordern"
+    ]
+   },
+   {
+    "kind": "overdue",
+    "y": 1639,
+    "buttons": [
+     "Erledigt"
+    ]
+   }
+  ]
+ },
+ {
+  "device": "handy",
+  "task": "1 Karte anlegen (im offenen Projekt)",
+  "clicks": 2,
+  "steps": [
+   "Plus-Knopf",
+   "Titel tippen, „Anlegen“"
+  ]
+ },
+ {
+  "device": "handy",
+  "task": "2 Frage beantworten (Start, Option)",
+  "clicks": 1,
+  "steps": [
+   "Option „Ja“ auf „Für dich“"
+  ]
+ },
+ {
+  "device": "handy",
+  "task": "2b Frage beantworten (über Überblick)",
+  "failedAfter": [],
+  "error": "TimeoutError: locator.waitFor: Timeout 6000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('navigation', { name: 'Mehr in Für dich' }).getByRole('link', { name: 'Überblick', exact: true }) to be visible\u001b[22m\n"
+ },
+ {
+  "device": "handy",
+  "task": "3 Review entscheiden (über Überblick)",
+  "failedAfter": [],
+  "error": "TimeoutError: locator.waitFor: Timeout 6000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('navigation', { name: 'Mehr in Für dich' }).getByRole('link', { name: 'Überblick', exact: true }) to be visible\u001b[22m\n"
+ },
+ {
+  "device": "handy",
+  "task": "4 Projekt wechseln",
+  "failedAfter": [],
+  "error": "TimeoutError: locator.waitFor: Timeout 6000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: /^Projekte/ }) to be visible\u001b[22m\n"
+ },
+ {
+  "device": "handy",
+  "task": "5 Einstellung: Brain-Vollmacht",
+  "clicks": 3,
+  "steps": [
+   "Konto-Menü",
+   "„Einstellungen“",
+   "Eintrag „Brain-Vollmacht“ (nach 1 Bildschirm(en) Scrollen)"
+  ]
+ },
+ {
+  "device": "handy",
+  "task": "N1 Heute öffnen",
+  "failedAfter": [],
+  "error": "TimeoutError: locator.waitFor: Timeout 6000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: /^Aufgaben/ }) to be visible\u001b[22m\n"
+ },
+ {
+  "device": "handy",
+  "task": "N2 Anstehend öffnen",
+  "failedAfter": [],
+  "error": "TimeoutError: locator.waitFor: Timeout 6000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: /^Aufgaben/ }) to be visible\u001b[22m\n"
+ },
+ {
+  "device": "handy",
+  "task": "N3 Eingang öffnen",
+  "failedAfter": [],
+  "error": "TimeoutError: locator.waitFor: Timeout 6000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: /^Aufgaben/ }) to be visible\u001b[22m\n"
+ },
+ {
+  "device": "handy",
+  "task": "N4 Kalender öffnen",
+  "failedAfter": [],
+  "error": "TimeoutError: locator.waitFor: Timeout 6000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: /^Aufgaben/ }) to be visible\u001b[22m\n"
+ },
+ {
+  "device": "handy",
+  "task": "N5 Teams öffnen",
+  "failedAfter": [
+   "Konto-Menü",
+   "„Einstellungen“"
+  ],
+  "error": "TimeoutError: locator.waitFor: Timeout 6000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByTestId('settings-link-teams') to be visible\u001b[22m\n"
+ },
+ {
+  "device": "handy",
+  "task": "N6 Agenten (Runner) öffnen",
+  "failedAfter": [
+   "Konto-Menü",
+   "„Einstellungen“"
+  ],
+  "error": "TimeoutError: locator.waitFor: Timeout 6000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByTestId('settings-link-agenten') to be visible\u001b[22m\n"
+ },
+ {
+  "device": "handy",
+  "task": "N7 Hilfe: Tastaturkürzel",
+  "failedAfter": [
+   "Konto-Menü",
+   "„Hilfe“"
+  ],
+  "error": "TimeoutError: locator.waitFor: Timeout 6000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByTestId('settings-link-tastaturkuerzel') to be visible\u001b[22m\n"
+ },
+ {
+  "device": "handy",
+  "task": "N8 Aktivität öffnen",
+  "failedAfter": [],
+  "error": "TimeoutError: locator.waitFor: Timeout 6000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('navigation', { name: 'Mehr in Für dich' }).getByRole('link', { name: 'Aktivität', exact: true }) to be visible\u001b[22m\n"
+ },
+ {
+  "device": "handy",
+  "task": "5b Einstellung: Projektgruppen eines Projekts",
+  "clicks": 2,
+  "steps": [
+   "Projektmenü „…“",
+   "„Projektgruppen“"
+  ]
+ },
+ {
+  "device": "handy",
+  "task": "K1 Karte mit allen Feldern öffnen",
+  "clicks": 1,
+  "steps": [
+   "Titel der Zeile (öffnet die Karte)"
+  ]
+ },
+ {
+  "device": "handy",
+  "task": "K2 Fälligkeit setzen",
+  "clicks": 2,
+  "steps": [
+   "Titel der Zeile (öffnet die Karte)",
+   "„Datum festlegen“ (Seitenspalte), Fälligkeit eintragen – speichert sofort"
+  ]
+ },
+ {
+  "device": "handy",
+  "task": "K3 Status „In Arbeit“ setzen",
+  "clicks": 2,
+  "steps": [
+   "„⋯“ der Zeile",
+   "„In Arbeit“"
+  ]
+ },
+ {
+  "device": "handy",
+  "task": "K4 Titel ändern",
+  "clicks": 2,
+  "steps": [
+   "Titel der Zeile (öffnet die Karte)",
+   "Titel anklicken, tippen, Enter"
+  ]
+ },
+ {
+  "device": "handy",
+  "task": "K5 Fortschritt (Bericht) einer Karte lesen",
+  "clicks": 2,
+  "steps": [
+   "Titel der Zeile (öffnet die Karte)",
+   "Reiter „Verlauf“"
+  ]
+ },
+ {
+  "device": "handy",
+  "task": "K6 Karte aus der Liste löschen",
+  "clicks": 3,
+  "steps": [
+   "„⋯“ der Zeile",
+   "„Löschen“",
+   "„Löschen“ bestätigen"
+  ]
+ },
+ {
+  "device": "handy",
+  "task": "Für dich: Karten",
+  "cards": [
+   {
+    "kind": "question",
+    "y": 286,
+    "buttons": [
+     "Weitergeben",
+     "Ja",
+     "Nein"
+    ]
+   },
+   {
+    "kind": "review",
+    "y": 550,
+    "buttons": [
+     "Weitergeben",
+     "Annehmen",
+     "Änderungen anfordern"
+    ]
+   },
+   {
+    "kind": "review",
+    "y": 836,
+    "buttons": [
+     "Weitergeben",
+     "Annehmen",
+     "Änderungen anfordern"
+    ]
+   },
+   {
+    "kind": "review",
+    "y": 1070,
+    "buttons": [
+     "Weitergeben",
+     "Annehmen",
+     "Änderungen anfordern"
+    ]
+   },
+   {
+    "kind": "review",
+    "y": 1262,
+    "buttons": [
+     "Weitergeben",
+     "Annehmen",
+     "Änderungen anfordern"
+    ]
+   },
+   {
+    "kind": "overdue",
+    "y": 1476,
+    "buttons": [
+     "Erledigt"
+    ]
+   }
+  ]
+ }
+]

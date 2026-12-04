@@ -41,8 +41,9 @@ test('Klickwege', async ({ browser, playwright }) => {
 		// build before (sidebar with "Mehr", drawer behind the tab "Menü") and after; `oldNav` tells them apart.
 		await page.goto('/for-you');
 		await page.waitForTimeout(1500);
-		const oldNav = (await page.locator('#main-nav').getByRole('button', { name: 'Mehr', exact: true }).count()) > 0;
-		const menu: [string, () => Locator][] = phone && oldNav ? [['Tableiste „Menü“', () => page.getByRole('navigation', { name: /Haupt/ }).getByRole('button').last()]] : [];
+		const menuTab = () => page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: 'Menü', exact: true });
+		const oldNav = (await page.locator('#main-nav').getByRole('button', { name: 'Mehr', exact: true }).count()) + (await menuTab().count()) > 0;
+		const menu: [string, () => Locator][] = phone && oldNav ? [['Tableiste „Menü“', menuTab]] : [];
 		const nav = (label: string): [string, () => Locator] => [`Seitenleiste „${label}“`, () => page.locator('#main-nav').getByRole('button', { name: new RegExp(`^${label}`) }).first()];
 		const area = (label: string): [string, () => Locator] => phone
 			? [`Tableiste „${label}“`, () => page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: new RegExp(`^${label}`) })]
@@ -87,7 +88,9 @@ test('Klickwege', async ({ browser, playwright }) => {
 		await walk('N6 Agenten (Runner) öffnen', '/for-you', oldNav ? [...menu, more, nav('Agenten')] : settingsEntry('Agenten', 'agenten'));
 		await walk('N7 Hilfe: Tastaturkürzel', '/for-you', oldNav && !phone
 			? [['Hilfemenü', () => page.getByTestId('help-menu')], ['„Tastaturkürzel“', () => page.getByRole('dialog', { name: 'Hilfemenü' }).getByRole('button', { name: 'Tastaturkürzel' })]]
-			: [account, ['„Hilfe“', () => page.getByTestId('menu-help')], ['„Tastaturkürzel“', () => page.getByTestId(oldNav ? 'help-link-tastaturkuerzel' : 'settings-link-tastaturkuerzel')]]);
+			: oldNav
+				? [account, ['„Hilfe“', () => page.getByTestId('menu-help')], ['„Tastaturkürzel“', () => page.getByTestId('help-link-tastaturkuerzel')]]
+				: settingsEntry('Tastaturkürzel', 'tastaturkuerzel'));
 		await walk('N8 Aktivität öffnen', '/for-you', oldNav ? [...menu, more, nav('Aktivität')] : [chip('Aktivität')]);
 		await walk('5b Einstellung: Projektgruppen eines Projekts', `/project/${ids.projects.todolino}/list`, [['Projektmenü „…“', () => page.getByTestId('project-more').first()], ['„Projektgruppen“', () => page.getByTestId('project-groups-open')]]);
 		// UX step 2 (card window): ways around one card of the project list. The old list rows had "Details", "groß öffnen",

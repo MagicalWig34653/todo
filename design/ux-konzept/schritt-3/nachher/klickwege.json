@@ -1,0 +1,491 @@
+[
+ {
+  "device": "desktop",
+  "task": "1 Karte anlegen (im offenen Projekt)",
+  "clicks": 2,
+  "steps": [
+   "„Aufgabe erstellen“",
+   "Titel tippen, „Anlegen“"
+  ]
+ },
+ {
+  "device": "desktop",
+  "task": "2 Frage beantworten (Start, Option)",
+  "clicks": 1,
+  "steps": [
+   "Option „Ja“ auf „Für dich“"
+  ]
+ },
+ {
+  "device": "desktop",
+  "task": "2b Frage beantworten (über Überblick)",
+  "clicks": 3,
+  "steps": [
+   "„Für dich“: „Überblick“",
+   "Abschnitt „Offene Fragen“",
+   "Option „Ja“"
+  ]
+ },
+ {
+  "device": "desktop",
+  "task": "3 Review entscheiden (über Überblick)",
+  "clicks": 3,
+  "steps": [
+   "„Für dich“: „Überblick“",
+   "Abschnitt „Reviews“",
+   "„Freigeben“"
+  ]
+ },
+ {
+  "device": "desktop",
+  "task": "4 Projekt wechseln",
+  "clicks": 1,
+  "steps": [
+   "Projekt „Wetterstation“ bzw. „Rezeptbuch“"
+  ]
+ },
+ {
+  "device": "desktop",
+  "task": "5 Einstellung: Brain-Vollmacht",
+  "clicks": 3,
+  "steps": [
+   "Konto-Menü",
+   "„Einstellungen“",
+   "Eintrag „Brain-Vollmacht“ (nach 1 Bildschirm(en) Scrollen)"
+  ]
+ },
+ {
+  "device": "desktop",
+  "task": "N1 Heute öffnen",
+  "clicks": 1,
+  "steps": [
+   "Seitenleiste „Aufgaben“"
+  ]
+ },
+ {
+  "device": "desktop",
+  "task": "N2 Anstehend öffnen",
+  "clicks": 2,
+  "steps": [
+   "Seitenleiste „Aufgaben“",
+   "Segment „Anstehend“"
+  ]
+ },
+ {
+  "device": "desktop",
+  "task": "N3 Eingang öffnen",
+  "clicks": 2,
+  "steps": [
+   "Seitenleiste „Aufgaben“",
+   "Segment „Eingang“"
+  ]
+ },
+ {
+  "device": "desktop",
+  "task": "N4 Kalender öffnen",
+  "clicks": 2,
+  "steps": [
+   "Seitenleiste „Aufgaben“",
+   "Darstellung „Kalender“"
+  ]
+ },
+ {
+  "device": "desktop",
+  "task": "N5 Teams öffnen",
+  "clicks": 3,
+  "steps": [
+   "Konto-Menü",
+   "„Einstellungen“",
+   "Eintrag „Teams“"
+  ]
+ },
+ {
+  "device": "desktop",
+  "task": "N6 Agenten (Runner) öffnen",
+  "clicks": 3,
+  "steps": [
+   "Konto-Menü",
+   "„Einstellungen“",
+   "Eintrag „Agenten“ (nach 1 Bildschirm(en) Scrollen)"
+  ]
+ },
+ {
+  "device": "desktop",
+  "task": "N7 Hilfe: Tastaturkürzel",
+  "clicks": 3,
+  "steps": [
+   "Konto-Menü",
+   "„Hilfe“",
+   "„Tastaturkürzel“"
+  ]
+ },
+ {
+  "device": "desktop",
+  "task": "N8 Aktivität öffnen",
+  "clicks": 1,
+  "steps": [
+   "„Für dich“: „Aktivität“"
+  ]
+ },
+ {
+  "device": "desktop",
+  "task": "5b Einstellung: Projektgruppen eines Projekts",
+  "clicks": 2,
+  "steps": [
+   "Projektmenü „…“",
+   "„Projektgruppen“"
+  ]
+ },
+ {
+  "device": "desktop",
+  "task": "K1 Karte mit allen Feldern öffnen",
+  "clicks": 1,
+  "steps": [
+   "Titel der Zeile (öffnet die Karte)"
+  ]
+ },
+ {
+  "device": "desktop",
+  "task": "K2 Fälligkeit setzen",
+  "clicks": 2,
+  "steps": [
+   "Titel der Zeile (öffnet die Karte)",
+   "„Datum festlegen“ (Seitenspalte), Fälligkeit eintragen – speichert sofort"
+  ]
+ },
+ {
+  "device": "desktop",
+  "task": "K3 Status „In Arbeit“ setzen",
+  "clicks": 2,
+  "steps": [
+   "„⋯“ der Zeile",
+   "„In Arbeit“"
+  ]
+ },
+ {
+  "device": "desktop",
+  "task": "K4 Titel ändern",
+  "clicks": 2,
+  "steps": [
+   "Titel der Zeile (öffnet die Karte)",
+   "Titel anklicken, tippen, Enter"
+  ]
+ },
+ {
+  "device": "desktop",
+  "task": "K5 Fortschritt (Bericht) einer Karte lesen",
+  "clicks": 2,
+  "steps": [
+   "Titel der Zeile (öffnet die Karte)",
+   "Reiter „Verlauf“"
+  ]
+ },
+ {
+  "device": "desktop",
+  "task": "K6 Karte aus der Liste löschen",
+  "clicks": 3,
+  "steps": [
+   "„⋯“ der Zeile",
+   "„Löschen“",
+   "„Löschen“ bestätigen"
+  ]
+ },
+ {
+  "device": "desktop",
+  "task": "Für dich: Karten",
+  "cards": [
+   {
+    "kind": "question",
+    "y": 283,
+    "buttons": [
+     "Weitergeben",
+     "Ja",
+     "Nein"
+    ]
+   },
+   {
+    "kind": "question",
+    "y": 525,
+    "buttons": [
+     "Weitergeben",
+     "Ja",
+     "Nein"
+    ]
+   },
+   {
+    "kind": "review",
+    "y": 789,
+    "buttons": [
+     "Weitergeben",
+     "Annehmen",
+     "Änderungen anfordern"
+    ]
+   },
+   {
+    "kind": "review",
+    "y": 1023,
+    "buttons": [
+     "Weitergeben",
+     "Annehmen",
+     "Änderungen anfordern"
+    ]
+   },
+   {
+    "kind": "review",
+    "y": 1237,
+    "buttons": [
+     "Weitergeben",
+     "Annehmen",
+     "Änderungen anfordern"
+    ]
+   },
+   {
+    "kind": "review",
+    "y": 1429,
+    "buttons": [
+     "Weitergeben",
+     "Annehmen",
+     "Änderungen anfordern"
+    ]
+   },
+   {
+    "kind": "overdue",
+    "y": 1643,
+    "buttons": [
+     "Erledigt"
+    ]
+   }
+  ]
+ },
+ {
+  "device": "handy",
+  "task": "1 Karte anlegen (im offenen Projekt)",
+  "clicks": 2,
+  "steps": [
+   "Plus-Knopf",
+   "Titel tippen, „Anlegen“"
+  ]
+ },
+ {
+  "device": "handy",
+  "task": "2 Frage beantworten (Start, Option)",
+  "clicks": 1,
+  "steps": [
+   "Option „Ja“ auf „Für dich“"
+  ]
+ },
+ {
+  "device": "handy",
+  "task": "2b Frage beantworten (über Überblick)",
+  "clicks": 3,
+  "steps": [
+   "„Für dich“: „Überblick“",
+   "Abschnitt „Offene Fragen“",
+   "Option „Ja“"
+  ]
+ },
+ {
+  "device": "handy",
+  "task": "3 Review entscheiden (über Überblick)",
+  "clicks": 3,
+  "steps": [
+   "„Für dich“: „Überblick“",
+   "Abschnitt „Reviews“",
+   "„Freigeben“"
+  ]
+ },
+ {
+  "device": "handy",
+  "task": "4 Projekt wechseln",
+  "clicks": 2,
+  "steps": [
+   "Tableiste „Projekte“",
+   "Projekt „Wetterstation“ bzw. „Rezeptbuch“"
+  ]
+ },
+ {
+  "device": "handy",
+  "task": "5 Einstellung: Brain-Vollmacht",
+  "clicks": 3,
+  "steps": [
+   "Konto-Menü",
+   "„Einstellungen“",
+   "Eintrag „Brain-Vollmacht“ (nach 1 Bildschirm(en) Scrollen)"
+  ]
+ },
+ {
+  "device": "handy",
+  "task": "N1 Heute öffnen",
+  "clicks": 1,
+  "steps": [
+   "Tableiste „Aufgaben“"
+  ]
+ },
+ {
+  "device": "handy",
+  "task": "N2 Anstehend öffnen",
+  "clicks": 2,
+  "steps": [
+   "Tableiste „Aufgaben“",
+   "Segment „Anstehend“"
+  ]
+ },
+ {
+  "device": "handy",
+  "task": "N3 Eingang öffnen",
+  "clicks": 2,
+  "steps": [
+   "Tableiste „Aufgaben“",
+   "Segment „Eingang“"
+  ]
+ },
+ {
+  "device": "handy",
+  "task": "N4 Kalender öffnen",
+  "clicks": 2,
+  "steps": [
+   "Tableiste „Aufgaben“",
+   "Darstellung „Kalender“"
+  ]
+ },
+ {
+  "device": "handy",
+  "task": "N5 Teams öffnen",
+  "clicks": 3,
+  "steps": [
+   "Konto-Menü",
+   "„Einstellungen“",
+   "Eintrag „Teams“"
+  ]
+ },
+ {
+  "device": "handy",
+  "task": "N6 Agenten (Runner) öffnen",
+  "clicks": 3,
+  "steps": [
+   "Konto-Menü",
+   "„Einstellungen“",
+   "Eintrag „Agenten“ (nach 1 Bildschirm(en) Scrollen)"
+  ]
+ },
+ {
+  "device": "handy",
+  "task": "N7 Hilfe: Tastaturkürzel",
+  "failedAfter": [
+   "Konto-Menü",
+   "„Hilfe“"
+  ],
+  "error": "TimeoutError: locator.waitFor: Timeout 6000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByTestId('settings-link-tastaturkuerzel') to be visible\u001b[22m\n\u001b[2m    16 × locator resolved to hidden <a href=\"/settings/shortcuts\" data-testid=\"settings-link-tastaturkuerzel\" class=\"flex min-h-10 w-full items-ce"
+ },
+ {
+  "device": "handy",
+  "task": "N8 Aktivität öffnen",
+  "clicks": 1,
+  "steps": [
+   "„Für dich“: „Aktivität“"
+  ]
+ },
+ {
+  "device": "handy",
+  "task": "5b Einstellung: Projektgruppen eines Projekts",
+  "clicks": 2,
+  "steps": [
+   "Projektmenü „…“",
+   "„Projektgruppen“"
+  ]
+ },
+ {
+  "device": "handy",
+  "task": "K1 Karte mit allen Feldern öffnen",
+  "clicks": 1,
+  "steps": [
+   "Titel der Zeile (öffnet die Karte)"
+  ]
+ },
+ {
+  "device": "handy",
+  "task": "K2 Fälligkeit setzen",
+  "clicks": 2,
+  "steps": [
+   "Titel der Zeile (öffnet die Karte)",
+   "„Datum festlegen“ (Seitenspalte), Fälligkeit eintragen – speichert sofort"
+  ]
+ },
+ {
+  "device": "handy",
+  "task": "K3 Status „In Arbeit“ setzen",
+  "clicks": 2,
+  "steps": [
+   "„⋯“ der Zeile",
+   "„In Arbeit“"
+  ]
+ },
+ {
+  "device": "handy",
+  "task": "K4 Titel ändern",
+  "clicks": 2,
+  "steps": [
+   "Titel der Zeile (öffnet die Karte)",
+   "Titel anklicken, tippen, Enter"
+  ]
+ },
+ {
+  "device": "handy",
+  "task": "K5 Fortschritt (Bericht) einer Karte lesen",
+  "clicks": 2,
+  "steps": [
+   "Titel der Zeile (öffnet die Karte)",
+   "Reiter „Verlauf“"
+  ]
+ },
+ {
+  "device": "handy",
+  "task": "K6 Karte aus der Liste löschen",
+  "clicks": 3,
+  "steps": [
+   "„⋯“ der Zeile",
+   "„Löschen“",
+   "„Löschen“ bestätigen"
+  ]
+ },
+ {
+  "device": "handy",
+  "task": "Für dich: Karten",
+  "cards": [
+   {
+    "kind": "review",
+    "y": 380,
+    "buttons": [
+     "Weitergeben",
+     "Annehmen",
+     "Änderungen anfordern"
+    ]
+   },
+   {
+    "kind": "review",
+    "y": 666,
+    "buttons": [
+     "Weitergeben",
+     "Annehmen",
+     "Änderungen anfordern"
+    ]
+   },
+   {
+    "kind": "review",
+    "y": 900,
+    "buttons": [
+     "Weitergeben",
+     "Annehmen",
+     "Änderungen anfordern"
+    ]
+   },
+   {
+    "kind": "overdue",
+    "y": 1092,
+    "buttons": [
+     "Erledigt"
+    ]
+   }
+  ]
+ }
+]

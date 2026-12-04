@@ -82,6 +82,9 @@ test('Schritt 3 Bilder', async ({ browser, playwright }) => {
 			await settle(page, 600);
 
 			await go('fuerDich');
+			// The cards of "Braucht dich" arrive after the first paint.
+			await page.getByText(/Braucht dich/i).first().waitFor({ timeout: 15_000 }).catch(() => undefined);
+			await page.waitForTimeout(800);
 			await shot('fuer-dich');
 			await go('heute');
 			await shot('aufgaben-heute');
@@ -91,14 +94,14 @@ test('Schritt 3 Bilder', async ({ browser, playwright }) => {
 			await shot('kalender');
 			await go('suche');
 			await shot('suche');
-			// Projects: new area "Projekte" (phone tab bar) / old drawer "Mehr" or the sidebar on the desktop.
+			// Projects: new area "Projekte" (phone tab bar) / old drawer "Menü" or the sidebar on the desktop.
 			if (NEW) {
 				await page.goto('/projects');
 				await settle(page);
 			} else if (phone) {
 				await page.goto(url('heute'));
 				await settle(page);
-				await page.getByRole('button', { name: 'Mehr' }).last().tap();
+				await page.getByRole('button', { name: 'Menü', exact: true }).last().tap();
 				await page.waitForTimeout(800);
 			} else {
 				await go('heute');
@@ -112,14 +115,15 @@ test('Schritt 3 Bilder', async ({ browser, playwright }) => {
 				// The way to the settings on the phone: the avatar top right (new) / the drawer (old).
 				await go('heute');
 				if (NEW) await page.getByTestId('account-menu').tap();
-				else await page.getByRole('button', { name: 'Mehr' }).last().tap();
+				else await page.getByRole('button', { name: 'Menü', exact: true }).last().tap();
 				await page.waitForTimeout(800);
 				await shot('konto-menue');
 				await page.keyboard.press('Escape');
 			}
 			if (NEW) {
-				// Loading: the task list answers late (skeleton instead of an empty page).
-				await page.route('**/v1/tasks**', async (r) => {
+				// Loading: the server answers late (skeleton instead of an empty page).
+				// Every API answer is late (the first load of the app); the navigation and the skeleton must show meanwhile.
+				await page.route('**/v1/**', async (r) => {
 					await new Promise((res) => setTimeout(res, 15_000));
 					await r.continue().catch(() => undefined);
 				});

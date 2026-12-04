@@ -239,7 +239,7 @@ test('team invitation: badge, accept, decline, leave', async () => {
 	// Wait until the invitation exists before B reloads (the click does not await the request).
 	await expect(a.getByTestId('team-member').filter({ hasText: 'Ben Gast' })).toContainText('Einladung offen');
 	await b.reload();
-	await sidebar(b).getByRole('button', { name: /^Teams/ }).click();
+	await openTeams(b);
 	await b.getByTestId('team-decline').click();
 	await expect(b.getByTestId('teams-info')).toHaveText('Einladung abgelehnt.');
 	await expect(b.getByTestId('team-invitation')).toHaveCount(0);

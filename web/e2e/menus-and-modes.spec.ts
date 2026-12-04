@@ -199,7 +199,7 @@ test('url routing: reload keeps the view, deep link, back button, unknown ids', 
 	await expect(page.getByTestId('view-heading')).toHaveText('Aufgaben');
 	await page.goto(boardURL);
 	await expect(page.getByTestId('board')).toBeVisible();
-	await page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: 'Aufgaben' }).click();
+	await page.getByRole('list', { name: 'Bereiche' }).getByRole('button', { name: 'Aufgaben' }).click();
 	await expect(page).toHaveURL(/\/tasks$/);
 	await page.goBack();
 	await expect(page).toHaveURL(boardURL);

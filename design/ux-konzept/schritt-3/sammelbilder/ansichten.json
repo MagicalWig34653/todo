@@ -1,8 +1,8 @@
 [
  {"id": "vorher-nachher-navigation", "pair": "fuer-dich", "title": "Hauptnavigation am Handy: vorher und nachher",
-  "check": "Vorher fünf Reiter mit „Mehr“ (Schublade mit allen Ansichten). Nachher unten vier Bereiche: Für dich · Aufgaben · Projekte · Suche, kein „Mehr“; oben rechts der Avatar für Einstellungen."},
+  "check": "Vorher fünf Reiter mit „Menü“ (Schublade mit allen übrigen Ansichten). Nachher unten vier Bereiche: Für dich · Aufgaben · Projekte · Suche, kein „Menü“; oben rechts der Avatar für Einstellungen."},
  {"id": "vorher-nachher-projekte", "pair": "projekte", "title": "Weg zu den Projekten am Handy: vorher und nachher",
-  "check": "Vorher steckten die Projekte in der Schublade „Mehr“. Nachher ist „Projekte“ ein eigener Reiter mit „Zuletzt“ (zuletzt geöffnete Projekte), Favoriten und dem Projektbaum."},
+  "check": "Vorher steckten die Projekte in der Schublade hinter „Menü“. Nachher ist „Projekte“ ein eigener Reiter mit „Zuletzt“ (zuletzt geöffnete Projekte), Favoriten und dem Projektbaum."},
  {"id": "fuer-dich", "title": "Für dich mit der neuen Navigation",
   "check": "Am Computer links nur die vier Bereiche, „Aufgabe erstellen“ und darunter die Projekte; am Handy die Tableiste unten. Oben auf „Für dich“ die Knöpfe „Überblick, Aktivität, Brain, Plätze, Kosteneffizienz“."},
  {"id": "aufgaben-heute", "title": "Bereich Aufgaben, Segment Heute",
