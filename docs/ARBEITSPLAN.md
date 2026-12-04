@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 04.12.2026 (17): Plätze-Warteschlange gebaut (`15E7AF83` Teil 2, f-875cbf10)
+
+- Stand: gebaut und getestet (STATUS Nachtrag 17), Bilder an der Karte, Review an Lino. Kein Deploy.
+- **Nächster Schritt:** Orchestrator `tools/seats.py`: rank, priority, priorityLabel, model, deadline und den Sofort-Platz melden, `wish` aus `get_seats` lesen und umsetzen. Danach Linos Review-Antwort (Kopfleiste ja/nein).
+
 ## Checkpoint 04.12.2026: Brain verwaltet Verbindungen, Nachforderung R3 (`5DE65616`, f-97ce0d65)
 
 - Stand: siehe STATUS Nachtrag (16), (15) und (12). Kapitel 8 entspricht dem Bau; Bilder in `docs/screenshots/verbindungsantrag/`. Entfernen außerhalb der Vollmacht, Rückgängig/Wiederherstellen, alte Anmeldung bis zur Abholung, Konzeptkapitel 8 mit PDF.

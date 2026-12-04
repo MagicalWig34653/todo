@@ -1,5 +1,14 @@
 # Status
 
+## Nachtrag 04.12.2026 (17): Plätze-Ansicht, Warteschlange gebaut (Karte `15E7AF83` Teil 2, Auftrag f-875cbf10; Backend + PWA + Vertrag, kein Deploy)
+
+- Grundlage: Linos Wahl A · Rangliste (0433591A) und 1BB8EFC2 („Auf Nr. 1 setzen“, Vorrang 1 bleibt vorn, dann „Auf Nr. 2 setzen“). Der Orchestrator-Teil (queue in `report_seats`) war fertig; der Zweig `k1/plaetze-kopf-zaehlung` (verborgene Plätze als Zahl, knappe Codex-Kachel) ist eingemischt.
+- Server: `report_seats`/`PUT /v1/seats` nehmen `queue` (höchstens 24, Typen folge/wartet/rechenlauf/pruefung, rank, priority 1–3, priorityLabel, model, deadline …). `GET`/`get_seats` liefern die Reihenfolge der Vergabe: folge nach rank, dann Linos Vorzieh-Wünsche (hinter den führenden Vorrang-1-Einträgen), dann wartet, rechenlauf, pruefung. Neu `POST /v1/seats/queue/{id}/wish` mit `startNow|moveFirst` (Tabelle `seat_wishes`, 409 `instant_busy`/`not_startable`); Wünsche enden, wenn der Eintrag die Warteschlange verlässt. Mitglieder (C10D41E1, Kapitel Plätze) sehen nur Position, Typ, Priorität, Frist, Karte/Projekt nur bei Leserecht, Prüfungen als Zahl. Vertrag `seats.yaml` 1.2.0, Handbuch 1.74.0.
+- PWA: rechts die Spalte „Warteschlange (n warten · n hängen fest)“ mit Kasten „Sofort-Platz“ (frei/belegt/startet gleich, Ziehziel), nummerierte Kacheln (Karten-ID als Link, Titel, Projekt, Frist, Prio mit Stern bei Vorrang 1, Modell, Wartegrund), Knopf „Sofort starten“ bzw. „Auf Nr. 1/2 setzen“, Erfolgsmeldung, Fehler mit „Erneut versuchen“. „Hängt fest“ (wartet auf dich, Test läuft) als Kacheln mit Klartext, „Fertig, Prüfung durch das Brain“ als kurze Liste. Handy: Warteschlange unter den Plätzen, Sprunglink „Zur Warteschlange (n)“. Zählzeile ohne „gesperrt“, „Nächster Reset“ ausgeblendet, wenn nicht gemeldet. Mitglieder: gleiche Kacheln ohne Knöpfe und Modell, Hinweis „Starten und Vorziehen kann nur Lino.“
+- Entscheidung (record_decision): Meldet das Brain keinen Sofort-Platz, gilt er als frei; „Sofort starten“ ist dann ein Wunsch an das Brain.
+- Tests: zuerst rot (Swift-Build ohne `SeatWish`, vitest ohne `seatsQueue`, E2E `seats-queue` ohne Warteschlange), dann Swift `SeatsQueueTests` 14/14, vitest 1092/1092, svelte-check 0, E2E `seats-queue` 10/10, `seats` 14/14, `seats-team` 17/17 (echtes Backend, über `schwer-sperre.py`).
+- Offen (Orchestrator, nicht Teil dieser Karte): `tools/seats.py` meldet noch kein rank/priority/priorityLabel/model/deadline und keinen Sofort-Platz und liest `wish` noch nicht. Der Kopf bleibt vier Zellen statt der Kopfleiste aus dem Entwurf (Rückfrage im Review).
+
 ## Nachtrag 04.12.2026 (16): Plätze für Team-Mitglieder, Nachforderung 3 nach Abnahme R3 (Karte `EF38C247`, Erwartung f-2cf9e148; nur PWA, kein Deploy)
 
 - Anlass: Abnahme R3 „Needs changes“ (`orchestrator/runtime/abnahmen/f-2cf9e148.md`).
