@@ -8,6 +8,7 @@
 - Nits: `canEdit` je Meilenstein (N2), Punkt-Karten bekommen `lateDays` ab dem Fälligkeitstag (N3), Vertrag nennt den Weg zu Vorgängern außerhalb der Zeilen (N1), Migrationstest prüft bestehende Zeilenwerte nach dem Upgrade (N4).
 - Verträge: `planning-ext.yaml` 1.5.0, `oauth-mcp.yaml` 1.30.0, Handbuch 1.73.0.
 - Tests zuerst rot (Commit „Specify open bars …“: 10 Fehlschläge in 23 Tests), Protokolle unter `~/Development/orchestrator/runtime/nachweise/todolino-ux-s7/`.
+- Auf main: 6463391c (rot), b9e33b66 (Umsetzung), 4d54b96d (Doku/Verträge); MariaDB-Lauf 23/23 in `runde2-mariadb.log`, nach Rebase SQLite 32/32 (`TimelineTests`, `MCPPlanningToolsTests`).
 
 ## Nachtrag 04.12.2026 (14): Seitenleiste, Nachforderung nach Abnahme R3 (Karte `24F7DABC`, Erwartung f-0354720d; nur PWA, kein Deploy)
 
