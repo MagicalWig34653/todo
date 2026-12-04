@@ -105,7 +105,7 @@ test('Z0: the button "Gespräch" sits in the head of #brain; the first time asks
 
 test('Z1 to Z2: the server chooses the route, the capsule shows OpenAI with the amount, the microphone streams', async () => {
 	await expect(status()).toHaveText('Ich höre zu', { timeout: 15_000 });
-	await expect(capsule()).toHaveText(/OpenAI · 0,00\s€ von 5,00\s€/);
+	await expect(capsule()).toHaveText(/^\s*OpenAI · 0\s€ von 5\s€$/);
 	await expect(capsule()).toHaveAttribute('data-tone', 'normal');
 	await expect(capsule()).toHaveAccessibleName(/Weg: OpenAI/);
 	await expect(page.getByTestId('phone-timer')).toHaveText(/^\d\d:\d\d$/);
@@ -177,7 +177,7 @@ test('from 80 % of the monthly limit: orange capsule, hint until tapped, the war
 	// 222 826 audio tokens out at 20 $ per million and 0.92 €/$: 4,10 € of 5 €.
 	const creates = (await receivedByMock('response.create')).length;
 	await provider({ type: 'response.created', response: {} }, usage(222_826));
-	await expect(capsule()).toHaveText(/OpenAI · 4,10\s€ von 5,00\s€/);
+	await expect(capsule()).toHaveText(/^\s*OpenAI · 4,10\s€ von 5\s€$/);
 	await expect(capsule()).toHaveAttribute('data-tone', 'warning');
 	await expect(capsule()).toHaveAccessibleName(/Achtung/);
 	const hint = page.getByTestId('phone-hint-limit');

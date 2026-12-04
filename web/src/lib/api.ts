@@ -1,5 +1,6 @@
 import type { AuthenticationPayload, CreationOptionsJSON, RegistrationPayload, RequestOptionsJSON } from './webauthn.js';
 import type { ChannelMessagePage } from './brainChannel.js';
+import type { PhoneConversation } from './phoneCall.js';
 import type { ActionRequest, ForYouPage } from './forYou.js';
 import type { BatchResponse } from './reviewBulk.js';
 import type { ReviewVariant } from './reviewVariants.js';
@@ -1313,6 +1314,13 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		me: () => request<User>('GET', '/me'),
 		/** contracts/voice.yaml: the own channel #brain, newest first; `cursor` is `nextCursor` of the previous page. */
 		brainMessages: (cursor?: string | null) => request<ChannelMessagePage>('GET', `/channels/brain/messages${query({ limit: 50, cursor })}`),
+		/** contracts/voice.yaml 1.6.0, Fragen klären per Gespräch (card C40D42B2). */
+		startConversation: () => request<PhoneConversation>('POST', '/voice/conversations', { client: 'pwa', network: 'web' }),
+		conversationPropose: (id: string, kind: string, itemID: string, body: { option?: string; text?: string }) =>
+			request<{ confirm: string }>('POST', `/voice/conversations/${id}/agenda/${kind}/${itemID}/propose`, body),
+		conversationConfirm: (id: string, kind: string, itemID: string) =>
+			request<{ answer: string }>('POST', `/voice/conversations/${id}/agenda/${kind}/${itemID}/confirm`, {}),
+		endConversation: (id: string, reason: string) => request<PhoneConversation>('POST', `/voice/conversations/${id}/end`, { reason }),
 		registerBegin: (token: string, displayName: string) =>
 			request<{ challengeID: string; options: CreationOptionsJSON }>('POST', '/auth/register/begin', {
 				token,
