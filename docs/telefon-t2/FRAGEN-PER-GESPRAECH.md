@@ -62,12 +62,45 @@
 - Klasse C (löschen, übertragen, Freigabe entziehen, deployen) per Sprache nie: Der Server bricht die Antwort ab und lässt sagen „Das mache ich nicht per Sprache. Du findest es in der Karte.“
 - Recht „Sprache nutzen“: Administratoren immer, sonst Freigabe für Person oder Team (`/v1/voice/grants`). Ohne Recht `403 voice_not_allowed` mit „<Name> kann Gespräche für dich freischalten.“ Einen Schalter in der Oberfläche gibt es noch nicht; er gehört zur Berechtigungskarte 4504D313 (Konto-Freigabe „Sprache nutzen“). Bis dahin setzt der Administrator die Freigabe per API.
 
-## Deploy-Plan (Stand 1, Server; Deploy macht Lino)
+## Deploy-Plan T1-5 + T2-U (ein Deploy; macht Lino)
 
-1. **Migration:** `CreateVoiceConversations` (rein additiv) legt `voice_grants`, `voice_conversations`, `voice_agenda_steps`, `voice_turns` an. Keine Änderung bestehender Tabellen; Rückweg: altes Image, Tabellen bleiben ungenutzt liegen.
-2. **Umgebung:** `OPENAI_API_KEY` bzw. Secret `todo_openai_key` (wie Vorlesen, `OPENAI_TTS_ENABLED=true` bindet `stack.openai.yaml` ein). Optional `TODO_REALTIME_*` (siehe `docs/KONFIGURATION.md`). Ohne Schlüssel antwortet `POST /v1/voice/conversations` mit „Auf dem Server fehlt der OpenAI-Schlüssel“, sonst bleibt alles wie bisher.
-3. **Reverse-Proxy:** WebSocket-Upgrade für `/v1/voice/conversations/*/stream` durchreichen, Lese-Zeitlimit mindestens 35 Minuten.
-4. **Reihenfolge:** Proxy-Regel → Image ausrollen (Migration läuft beim Start) → `GET /v1/me/voice-conversation` als Administrator prüfen (`allowed: true`, `usage`) → Freigabe „Sprache nutzen“ per `/v1/voice/grants` nur für Testpersonen.
-5. **Offen – Smoke gegen echtes OpenAI Realtime** (Protokoll ohne Inhalte, kostet wenige Cent):
-   `TODO_REALTIME_SMOKE=1 OPENAI_API_KEY=… swift test --filter RealtimeSmokeTests`
-   Erwartet: `session.updated`, `response.output_audio.delta`, `response.function_call_arguments.done`, kein `error`, gebuchte Kosten > 0. Wer ihn ausführt, entscheidet Lino (Frage 463CB8A9).
+Gilt für beide Stände zusammen: T1-5 (OpenAI-Stimme vom Server, Karte E0D21E27) und T2-U (Fragen klären per Gespräch, Karte 47829A7A, PR #35). Nicht enthalten: T3 (VoIP-Push, #41) und der Mac-Runner (7F1575D3).
+
+1. **Image:** Nach dem Merge von #35 baut CI `edge` und `sha-<7 Zeichen des Merge-Commits>`. `update.sh` findet den neuesten `sha-`-Tag selbst; zur Kontrolle `deploy/swarm/update.sh --dry-run`.
+2. **Sicherung:** `DB_CONTAINER=… DB_NAME=todo scripts/backup-db.sh /sicherer/pfad` (siehe `docs/BETRIEB.md`).
+3. **Secret (einmalig):**
+   `read -rs KEY && printf '%s' "$KEY" | docker secret create todo_openai_key - && unset KEY`
+4. **stack.env:**
+   ```
+   OPENAI_TTS_ENABLED=true
+   OPENAI_KEY_SECRET=todo_openai_key
+   TODO_TTS_MONTHLY_LIMIT_CENTS=500
+   ```
+   Realtime-Einstellungen: keine Zeilen nötig, es gelten die Standardwerte (`gpt-realtime-mini`, Stimme `marin`, Erkennung `gpt-4o-mini-transcribe`, Preise siehe `docs/KONFIGURATION.md`). `TODO_REALTIME_*` reicht das Overlay `stack.openai.yaml` heute nicht durch; Abweichungen bräuchten eine Overlay-Ergänzung.
+5. **Reverse-Proxy** (vor dem Rollout), Beispiel nginx:
+   ```
+   location ~ ^/v1/voice/conversations/[^/]+/stream$ {
+     proxy_pass http://backend; proxy_http_version 1.1;
+     proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection "upgrade";
+     proxy_set_header Host $http_host; proxy_buffering off;
+     proxy_read_timeout 2100s; proxy_send_timeout 2100s;
+   }
+   ```
+   Ziel: WebSocket-Upgrade wird durchgereicht, Zeitlimit mindestens 35 Minuten (ein Gespräch dauert höchstens 30).
+6. **Rollout:** `deploy/swarm/update.sh` (oder `--tag sha-…`). Die Migrationen laufen dabei: T1-5 `voice_speech_usage`, T2-U `CreateVoiceConversations` (`voice_grants`, `voice_conversations`, `voice_agenda_steps`, `voice_turns`). Beide rein additiv.
+7. **Smokes nach dem Deploy** (`T=<Sitzungs-Token, z. B. aus dem Cookie>`, `B=https://<host>`):
+   ```
+   curl -s -H "Authorization: Bearer $T" $B/v1/me/voice-conversation          # 200, allowed true, usage {usedCents, limitCents, label}
+   curl -s -o conv.json -w '%{http_code}\n' -X POST -H "Authorization: Bearer $T" -H 'Content-Type: application/json' \
+        -d '{"client":"iphone","network":"wlan"}' $B/v1/voice/conversations      # 201
+   ID=$(jq -r .id conv.json)
+   curl -s -H "Authorization: Bearer $T" $B/v1/voice/conversations/$ID/agenda  # 200, Einträge blockierend zuerst
+   curl -s -X POST -H "Authorization: Bearer $T" $B/v1/voice/conversations/$ID/end   # 200, state ended
+   ```
+   - Ohne Schlüssel (Secret fehlt oder `OPENAI_TTS_ENABLED` aus): `POST /v1/voice/conversations` antwortet **409** `no_route`, case `openai_not_configured`, Titel „Auf dem Server fehlt der OpenAI-Schlüssel“. Die Stimme aus T1-5 (`POST /v1/runner/voice/jobs/{id}/speech`) antwortet dann **503** `speech_not_configured`; das braucht einen Runner-Auftrag und ist durch Tests abgedeckt.
+   - T1-5 von Hand: am iPhone eine Sprachnachricht an das Brain schicken; die Antwort kommt in der OpenAI-Stimme.
+   - **Realtime-Smoke** (Frage 463CB8A9 offen, bis zur Antwort Schritt nach dem Deploy): auf dem Mac im Repository
+     `TODO_REALTIME_SMOKE=1 OPENAI_API_KEY=… swift test --filter RealtimeSmokeTests`
+     Erwartet: `session.updated`, `response.output_audio.delta`, `response.function_call_arguments.done`, kein `error`, gebuchte Kosten > 0. Das Protokoll enthält keine Inhalte und kostet wenige Cent.
+   - Danach das erste echte Gespräch über die App.
+8. **Rückweg:** `deploy/swarm/update.sh --tag <vorheriger sha-Tag>`. Die neuen Tabellen bleiben ungenutzt liegen, alte Images lesen sie nicht. Nur die Stimme abschalten: `OPENAI_TTS_ENABLED=false` und `update.sh --force`; dann antworten Gespräche mit 409 und die Stimme mit 503, der Rest läuft weiter.
