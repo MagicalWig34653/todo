@@ -1,5 +1,11 @@
 # Arbeitsplan
 
+## Checkpoint 04.12.2026 – Telefon T3 Server, Nachforderung (`385ECBD5`, f-035a0d1d)
+
+- **Stand:** Befunde N0 bis N5 der Abnahme auf `t3/telefon-t3-nachtruhe` (PR #46) behoben, siehe STATUS „Nachforderung der Abnahme“.
+- **Geprüft:** Tests zuerst `536975bf`; CI-Belege folgen in der Fertigmeldung und an der Karte.
+- **Nächster Schritt:** Merge PR #46, dann erneute Abnahme. Danach App-Seite wie im Checkpoint darunter.
+
 ## Checkpoint 04.12.2026 – Telefon T3 Server (`385ECBD5`, f-035a0d1d)
 
 - **Stand:** VoIP-Tokens, Anrufstart mit VoIP-Push und Anrufliste per REST und MCP auf `t3/telefon-t3-server` (PR #41). Details in STATUS „Nachtrag 04.12.2026 – Telefon T3“.
