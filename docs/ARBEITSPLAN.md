@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 04.12.2026 – „Heute“ Zähler/Liste (`DCFF6097`, f-7b56b823)
+
+- **Stand:** Fix auf `k8/heute-zaehler` (Test `fc40fd7c`). Details in STATUS.
+- **Nächster Schritt:** rot/grün-Lauf, Bilder, PR nach main, CI, Merge. Kein Deploy.
+
 ## Checkpoint 04.12.2026 (26): Plätze-Seite als Lagebild (`42EBA1D0`, `382D5679`, f-4db85d4a)
 
 - Stand: Server und PWA gebaut und getestet (STATUS Nachtrag 26), PR #39. Kein Deploy.
