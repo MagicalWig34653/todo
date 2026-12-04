@@ -358,7 +358,7 @@ final class RealtimeProxyTests: XCTestCase {
             var h = HTTPHeaders(); h.bearerAuthorization = .init(token: "not-a-session")
             // A refused upgrade may leave the client future open: wait a moment and check that no socket was opened.
             let opened = EndFlag()
-            let attempt = WebSocket.connect(to: "ws://127.0.0.1:\(port)\(path)", headers: h, on: MultiThreadedEventLoopGroup.singleton) { ws in
+            let attempt: EventLoopFuture<Void> = WebSocket.connect(to: "ws://127.0.0.1:\(port)\(path)", headers: h, on: MultiThreadedEventLoopGroup.singleton) { ws in
                 opened.set(); ws.close(promise: nil)
             }
             try await Task.sleep(nanoseconds: 2_000_000_000)
