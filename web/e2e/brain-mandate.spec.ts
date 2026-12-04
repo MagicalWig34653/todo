@@ -374,10 +374,10 @@ test('protocol: real decisions of both mandated connections show up with the dec
 	await expect(items.first()).toContainText('Änderungen angefordert');
 	await expect(items.first()).toContainText('Lino: die Release-Notes brauchen noch Beispiele.');
 	await expect(items.first()).toContainText(gamma.name);
-	await expect(items.first().getByTestId('bm-audit-via')).toHaveText('über „Codex-Verbindung“');
+	await expect(items.first().getByTestId('bm-audit-via')).toHaveText('ausgeführt von der Verbindung „Codex-Verbindung“');
 	await expect(items.nth(1)).toContainText('Review angenommen');
 	await expect(items.nth(1)).toContainText('Lino: ja, das Angebot passt, nimm es an.');
-	await expect(items.nth(1).getByTestId('bm-audit-via')).toHaveText('über „Brain-Verbindung“');
+	await expect(items.nth(1).getByTestId('bm-audit-via')).toHaveText('ausgeführt von der Verbindung „Brain-Verbindung“');
 	// The entry leads to the card.
 	await items.nth(1).getByTestId('bm-audit-card').click();
 	await expect(page).toHaveURL(new RegExp(`card=task:${reviews[0].taskID}`, 'i'));
