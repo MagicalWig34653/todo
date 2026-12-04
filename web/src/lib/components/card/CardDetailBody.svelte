@@ -171,6 +171,8 @@
 	const management = $derived(projectID ? workspace.modeOf(projectID) === 'management' : false);
 	const isTask = $derived(card.type === 'task');
 	const openQuestions = $derived(ctx?.questions.filter((q) => q.state === 'open') ?? []);
+	/** Taken back by the asker or the asked person; stays visible as history (card 58CE233C). */
+	const withdrawnQuestions = $derived(card.type === 'question' ? [] : (ctx?.questions.filter((q) => q.state === 'withdrawn') ?? []));
 	/** The API lists notes newest first. */
 	const latestNote = $derived(ctx?.progressNotes[0] ?? null);
 	const review = $derived(ctx?.review ?? null);
@@ -558,6 +560,13 @@
 							{/if}
 						</section>
 					{/if}
+
+					{#each withdrawnQuestions as q (q.id)}
+						<section class="bg-muted/40 flex flex-col gap-1.5 rounded-xl border p-3" data-testid="question-withdrawn">
+							<p class="text-muted-foreground text-xs"><Timestamp value={q.createdAt} label="time.asked" /> · {t('card.withdrawn')}</p>
+							<div class="min-w-0 text-muted-foreground line-through" data-testid="question-prompt"><Markdown text={q.prompt} ordered /></div>
+						</section>
+					{/each}
 
 					{#if review && review.state !== 'pending'}
 						<section class="flex flex-col gap-2 rounded-xl border p-3" data-testid="card-review-result">

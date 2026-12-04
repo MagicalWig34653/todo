@@ -78,8 +78,8 @@ test('the asker withdraws: card leaves "Frage offen", the question stays in the 
 	await shot(anna, 'frage-offen-fragesteller');
 	await dialog(anna).getByTestId('question-withdraw').click();
 	await expect(dialog(anna).getByTestId('question-withdraw')).toHaveCount(0);
-	await expect(dialog(anna).getByTestId('card-answer')).toContainText('Die Frage wurde zurückgezogen.');
-	await expect(dialog(anna).getByTestId('card-answer')).toContainText('Soll das Logo blau sein?');
+	await expect(dialog(anna).getByTestId('question-withdrawn')).toContainText('Die Frage wurde zurückgezogen.');
+	await expect(dialog(anna).getByTestId('question-withdrawn')).toContainText('Soll das Logo blau sein?');
 	await expect.poll(() => columnOf(ids.own)).toBe('In Arbeit');
 	await shot(anna, 'frage-zurueckgezogen');
 });
@@ -88,7 +88,7 @@ test('the asked person withdraws', async () => {
 	await open(ben, ids.asked);
 	await expect(dialog(ben).getByTestId('question-withdraw')).toBeVisible();
 	await dialog(ben).getByTestId('question-withdraw').click();
-	await expect(dialog(ben).getByTestId('card-answer')).toContainText('Die Frage wurde zurückgezogen.');
+	await expect(dialog(ben).getByTestId('question-withdrawn')).toContainText('Die Frage wurde zurückgezogen.');
 	await expect.poll(() => columnOf(ids.asked)).toBe('In Arbeit');
 });
 
