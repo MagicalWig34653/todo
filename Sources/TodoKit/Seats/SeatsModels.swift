@@ -73,6 +73,50 @@ struct SeatsHeader: Content, Equatable {
     var hiddenRunning: Int?
     var hiddenFree: Int?
     var hiddenBlocked: Int?
+    /// 1.3.0 (card 42EBA1D0): seats lie free although cards are ready; the PWA shows it in red with the Brain's reason.
+    var idleWithWork: SeatsIdleWithWork?
+}
+
+struct SeatsIdleWithWork: Content, Equatable {
+    var free: Int
+    var ready: Int
+    var reason: String
+}
+
+/// 1.3.0 (card 42EBA1D0): the Brain's verdict on a busy seat. kind working (arbeitet), waiting (wartet berechtigt auf `text`),
+/// stuck (hängt seit `since`, `text` = why), idle (wartet grundlos).
+struct SeatVerdict: Content, Equatable {
+    var kind: String
+    var text: String?
+    var since: String?
+}
+
+/// 1.3.0 (card 382D5679): the seat waits for a person. kind question|review|deploy|deleteConfirm|chat|other; refID is the
+/// question, review or request the PWA can jump to (the card dialog opens via the seat's taskID).
+struct SeatWaitingFor: Content, Equatable {
+    var person: String
+    var personID: String?
+    var kind: String
+    var refID: String?
+    var since: String?
+    var text: String?
+}
+
+/// 1.3.0 (card 42EBA1D0): one of Lino's orders to the Brain (HITL). status open|assigned (job = f-ID, card)|done|question
+/// (`question` = what the Brain asks back). Only the owner sees them.
+struct BrainOrder: Content, Equatable {
+    var id: String
+    var number: Int?
+    var text: String
+    var status: String
+    var deadline: String?
+    var createdAt: String?
+    var doneAt: String?
+    var job: String?
+    var card: String?
+    var taskID: String?
+    var projectID: String?
+    var question: String?
 }
 
 struct Seat: Content, Equatable {
@@ -89,6 +133,10 @@ struct Seat: Content, Equatable {
     var deadline: String?
     var lastSign: String?
     var tags: [String]?
+    /// 1.3.0: what the order is doing right now, one sentence.
+    var activity: String?
+    var verdict: SeatVerdict?
+    var waitingFor: SeatWaitingFor?
 }
 
 /// A queue entry (contracts/seats.yaml 1.2.0): an order without a seat. `type` folge (waits for a seat), wartet (on Lino), rechenlauf
@@ -110,6 +158,8 @@ struct QueueEntry: Content, Equatable {
     var priority: Int?
     var priorityLabel: String?
     var model: String?
+    /// 1.3.0: who checks a finished entry (type pruefung), e.g. "Abnahme-Agent"; since = since when.
+    var reviewer: String?
     var wish: String?
     var wishedAt: String?
 }
@@ -119,6 +169,8 @@ struct SeatsPayload: Codable, Equatable {
     var header: SeatsHeader
     var seats: [Seat]
     var queue: [QueueEntry]?
+    /// nil in snapshots written before 1.3.0.
+    var orders: [BrainOrder]?
 }
 
 struct SeatsSnapshotDTO: Content, Equatable {
@@ -128,6 +180,8 @@ struct SeatsSnapshotDTO: Content, Equatable {
     let seats: [Seat]
     /// 1.2.0: sorted by the server (rank, the owner's wishes; priority 1 stays in front), with `wish` where the owner wished something.
     let queue: [QueueEntry]
+    /// 1.3.0: Lino's orders to the Brain in reported order (the PWA puts overdue ones first); empty without a report.
+    let orders: [BrainOrder]
 }
 
 /// `snapshot` is always present: null while nothing was reported (contract). 1.1.0 adds `visibleTo` (owner) and `shared` (member).
