@@ -1,4 +1,6 @@
-import { mkdirSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, request, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
@@ -28,7 +30,7 @@ let watcherUsedAt = '';
  * Light and dark at the current size; `small` switches to 390 px first and back to 1280 px after. `scrollTo` (test id or
  * locator) is the element named in the picture's "Hier prüfen": it is scrolled to the middle, clear of the tab bar.
  */
-async function shot(name: string, small = false, scrollTo?: string | Locator, fullPage = false) {
+async function shot(name: string, small = false, scrollTo?: string | Locator, fullPage = false, block: 'center' | 'start' = 'center') {
 	// The throwaway instance (E2E_HOLD) leaves the committed pictures alone.
 	if (test.info().project.name !== 'chromium' || process.env.E2E_HOLD) return;
 	mkdirSync(SHOTS, { recursive: true });
@@ -40,7 +42,8 @@ async function shot(name: string, small = false, scrollTo?: string | Locator, fu
 	if (scrollTo) {
 		const target = typeof scrollTo === 'string' ? page.getByTestId(scrollTo).first() : scrollTo.first();
 		await expect(target).toBeVisible();
-		await target.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+		// `start`: the element at the top, clear of the translucent header (round 4 nits 7 and 9: nothing cut, no unrelated form above).
+		await target.evaluate((el, b) => { el.scrollIntoView({ block: b }); if (b === 'start') window.scrollBy(0, -72); }, block);
 	}
 	for (const scheme of ['light', 'dark'] as const) {
 		await page.emulateMedia({ colorScheme: scheme });
@@ -323,9 +326,11 @@ test('the protocol of the brain mandate names every change with quote and offers
 	await expect(rejected.getByTestId('bm-audit-target')).toHaveText('Antrag „Wächter (Mac)“ · nichts geändert');
 	await expect(rejected.getByTestId('bm-audit-undo')).toHaveCount(0);
 	// Round 3, finding 2: as the page looks in the browser (a full-page picture put the fixed sidebar into the middle).
-	await shot('10-protokoll', false, revoked);
-	await shot('10-protokoll', true, revoked);
-	await shot('10b-protokoll-abgelehnt', true, rejected);
+	// Round 4 nits 7 and 9: the protocol starts at its heading, nothing half under the header (at 1280 px the page ends there).
+	const heading = page.getByRole('heading', { name: 'Protokoll', exact: true });
+	await shot('10-protokoll', false, heading, false, 'start');
+	await shot('10-protokoll', true, heading, false, 'start');
+	await shot('10b-protokoll-abgelehnt', true, heading, false, 'start');
 });
 
 test('a missed sign-in says the old one still works and the brain can ask again', async () => {
@@ -353,13 +358,62 @@ test('a missed sign-in says the old one still works and the brain can ask again'
 	await page.unroute('**/oauth/grants');
 });
 
-test('the person strikes a proposed project in the request before the tap (V2, no block list)', async () => {
-	// Lino 4.12. on V2: „Keine Sperrliste, du streichst im Antrag“. The brain proposes projects; the card lists them with a tick.
+/**
+ * Card 5DE65616 V3 (Lino 4.12.: „Ja: Skripte beantragen über das Brain“): the chat watcher's setup script of the orchestrator
+ * (`tools/todolino_mcp.py`). With E2E_ORCHESTRATOR (path of the orchestrator checkout) the real script runs against this
+ * instance, with HOME in a temporary folder so no real access file is touched; without it (CI) the test sends the same
+ * request the script prints (name „Chat-Wächter (Mac)“, scopes „tasks:read comments:write“) and collects like the script.
+ */
+const ORCH = process.env.E2E_ORCHESTRATOR;
+const chatHome = mkdtempSync(join(tmpdir(), 'chat-waechter-'));
+const chatFile = join(chatHome, '.config/todolino-chat-waechter/oauth.json');
+function script(args: string[], input?: string) {
+	const r = spawnSync('python3', ['-I', 'tools/todolino_mcp.py', ...args], { cwd: ORCH, input, encoding: 'utf8', env: { ...process.env, HOME: chatHome, ORCH_IM_WORKTREE: '1' } });
+	return { code: r.status, out: `${r.stdout}${r.stderr}` };
+}
+/** The request the setup script asks the brain for: printed by the script, or the same literal without the orchestrator. */
+function scriptRequest(): { name: string; scopes: string[] } {
+	if (!ORCH) return { name: 'Chat-Wächter (Mac)', scopes: ['tasks:read', 'comments:write'] };
+	const run = script(['--einrichten-chat']);
+	expect(run.code, run.out).toBe(2);
+	expect(run.out).not.toContain('http');
+	return JSON.parse(/request_connection: (\{.*\})/.exec(run.out)![1]);
+}
+/** Collects the sign-in after the tap like the script does (`--abholen --chat`); returns once it is stored. */
+async function collect(answer: Record<string, unknown>): Promise<string> {
+	if (!ORCH) {
+		const r = await api.post('/oauth/token', { form: { grant_type: DEVICE, client_id: String(answer.clientID), device_code: String(answer.deviceCode) } });
+		expect(r.status()).toBe(200);
+		return String(((await r.json()) as { access_token: string }).access_token);
+	}
+	const child = spawn('python3', ['-I', 'tools/todolino_mcp.py', '--abholen', '--chat'], { cwd: ORCH, env: { ...process.env, HOME: chatHome, ORCH_IM_WORKTREE: '1' } });
+	let out = '';
+	child.stdout.on('data', (d) => (out += d)); child.stderr.on('data', (d) => (out += d));
+	child.stdin.end(JSON.stringify(answer));
+	const code = await new Promise<number | null>((done) => child.on('close', done));
+	expect(code, out).toBe(0);
+	expect(out).toContain('Gespeichert:');
+	return String((JSON.parse(readFileSync(chatFile, 'utf8')) as { access_token: string }).access_token);
+}
+
+test('a setup script asks through the brain for a new connection; the person strikes a project and taps once (V2, V3)', async () => {
+	// Lino 4.12. on V2: „Keine Sperrliste, du streichst im Antrag“. The brain proposes projects from the portfolio; the card
+	// lists them with a tick each.
+	const wanted = scriptRequest();
+	expect(wanted).toEqual({ name: 'Chat-Wächter (Mac)', scopes: ['tasks:read', 'comments:write'] });
 	const asked = await mcp(api, brain.token, 'request_connection', {
-		name: 'Chat-Wächter (Mac)', scopes: ['tasks:read', 'comments:write'], addProjectIDs: [heizung, newsletter],
-		quote: 'Lino: richte den Chat-Wächter für meine Portfolio-Projekte ein'
+		...wanted, addProjectIDs: [heizung, newsletter], quote: 'Lino: richte den Chat-Wächter für meine Portfolio-Projekte ein'
 	});
 	expect(asked.mode).toBe('create');
+
+	await page.goto('/for-you');
+	const feedCard = page.getByTestId('confirm-card').filter({ hasText: 'Chat-Wächter (Mac)' });
+	await expect(feedCard.getByTestId('confirm-summary')).toContainText('Das Brain möchte die neue Verbindung „Chat-Wächter (Mac)“ anlegen');
+	await expect(feedCard.getByTestId('confirm-project')).toHaveCount(2);
+	await expect(feedCard.getByTestId('confirm-project').getByRole('checkbox', { checked: true })).toHaveCount(2);
+	await shot('3b-neu-antrag', false, feedCard);
+	await shot('3b-neu-antrag', true, feedCard.getByTestId('confirm-projects'));
+
 	await openConnections();
 	const card = page.getByTestId('oauth-requests').getByTestId('confirm-card').filter({ hasText: 'Chat-Wächter (Mac)' });
 	const projects = card.getByTestId('confirm-project');
@@ -371,11 +425,62 @@ test('the person strikes a proposed project in the request before the tap (V2, n
 	await shot('3c-streichen', true, card.getByTestId('confirm-projects'));
 	await card.getByRole('button', { name: 'Anmeldung erlauben' }).click();
 	await expect(card.getByTestId('confirm-outcome')).toHaveText('Bestätigt. Die Verbindung „Chat-Wächter (Mac)“ wird angelegt, sobald sich der Dienst anmeldet. Von dir gestrichen: „Newsletter“.');
-	const grants = (await (await page.request.get('/oauth/grants')).json()) as { name?: string; project_ids: string[] }[];
-	const created = grants.find((g) => g.name === 'Chat-Wächter (Mac)');
-	expect(created?.project_ids.map((id) => id.toLowerCase())).toEqual([heizung.toLowerCase()]);
+	type Grant = { id: string; name?: string; project_ids: string[]; revoked: boolean };
+	const grants = async () => ((await (await page.request.get('/oauth/grants')).json()) as Grant[]).filter((g) => g.name === 'Chat-Wächter (Mac)' && !g.revoked);
+	expect((await grants()).map((g) => g.project_ids.map((id) => id.toLowerCase()))).toEqual([[heizung.toLowerCase()]]);
 	await shot('3d-gestrichen-erlaubt', false, card.getByTestId('confirm-outcome'));
 	await shot('3d-gestrichen-erlaubt', true, card.getByTestId('confirm-outcome'));
+
+	// The script collects its sign-in; the new connection works (that it has Heizung only is checked on the grant above; asking
+	// for Newsletter here would leave an access request in „Für dich“).
+	const token = await collect(asked);
+	expect((await mcpCall(api, token, 'list_tasks', { projectID: heizung })).isError).toBe(false);
+	await openConnections();
+	const row = page.getByTestId('oauth-grant').filter({ hasText: 'Chat-Wächter (Mac)' });
+	await expect(row).toHaveCount(1);
+	await expect(row.getByTestId('oauth-sign-in')).toContainText('Dienst angemeldet um');
+	await shot('3e-neu-angelegt', false, row);
+	await shot('3e-neu-angelegt', true, row);
+
+	// Protocol: „Verbindung angelegt“, confirmed by the person, carried out by the brain.
+	await page.goto('/settings/brain-vollmacht');
+	const list = page.getByTestId('bm-audit');
+	const created = list.getByTestId('bm-audit-item').filter({ hasText: 'Verbindung angelegt' }).first();
+	await expect(created).toContainText('Chat-Wächter (Mac)');
+	await expect(created.getByTestId('bm-audit-confirmed')).toContainText('bestätigt von dir um');
+	await expect(created.getByTestId('bm-audit-via')).toHaveText('ausgeführt von der Verbindung „Brain“');
+	await shot('3f-protokoll-angelegt', false, created, false, 'start');
+	await shot('3f-protokoll-angelegt', true, created, false, 'start');
+
+	// The script runs again: a working access is reused; a broken one is renewed by the same name, never a second connection.
+	if (ORCH) {
+		const again = script(['--einrichten-chat']);
+		expect(again.code, again.out).toBe(0);
+		expect(again.out).toContain('wird weiterverwendet');
+		const stored = JSON.parse(readFileSync(chatFile, 'utf8')) as Record<string, unknown>;
+		writeFileSync(chatFile, JSON.stringify({ ...stored, access_token: 'kaputt', refresh_token: 'kaputt', expires_at: 0 }));
+		const broken = script(['--einrichten-chat']);
+		expect(broken.code, broken.out).toBe(1);
+		expect(broken.out).toContain('keine zweite Verbindung');
+	}
+	const renewal = await mcp(api, brain.token, 'request_connection', {
+		name: 'Chat-Wächter (Mac)', quote: 'Lino: der Chat-Wächter kommt nicht mehr rein, melde ihn neu an'
+	});
+	expect(renewal.mode).toBe('renew');
+	await page.goto('/for-you');
+	const renewCard = page.getByTestId('confirm-card').filter({ hasText: 'Chat-Wächter (Mac)' });
+	await expect(renewCard.getByTestId('confirm-summary')).toContainText('Das Brain möchte „Chat-Wächter (Mac)“ neu anmelden. Es entsteht keine neue Verbindung.');
+	await shot('3g-skript-erneut', false, renewCard);
+	await shot('3g-skript-erneut', true, renewCard);
+	await renewCard.getByRole('button', { name: 'Anmeldung erlauben' }).click();
+	await expect(renewCard.getByTestId('confirm-outcome')).toContainText('Bestätigt');
+	await collect(renewal);
+	expect(await grants()).toHaveLength(1);
+	if (ORCH) {
+		const fixed = script(['--einrichten-chat']);
+		expect(fixed.out).toContain('wird weiterverwendet');
+	}
+	rmSync(chatHome, { recursive: true, force: true });
 });
 
 test('throwaway instance for keyboard and focus checks (scripts/verbindungen-wegwerf.sh, E2E_HOLD=1 only)', async () => {

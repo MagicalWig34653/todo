@@ -61,6 +61,11 @@
   - Swift-Test `testThePersonStrikesProjectsInTheRequestBeforeTheTap` rot→grün; vitest `connectionStrike` nach dem Code geschrieben; neuer E2E-Test mit den Bildern 3c/3d.
 - V3: Die Skripte im Orchestrator (Commit `3513bc01`, `tools/todolino_mcp.py`) öffnen keinen Browser mehr. Sie geben dem Brain den `request_connection`-Antrag und holen die Anmeldung per `--abholen` ab. Eine kaputte Anmeldung wird unter demselben Namen erneuert.
 - Kapitel 8 auf „Stand Runde 5“: 8.4 mit Streichen, 8.6 mit den Entscheidungen; das PDF hat 8 Seiten.
+- Nach Abnahme R4 (Befunde 1, 4–9): Der E2E-Test „a setup script asks through the brain …“ deckt den ganzen Weg einer neuen Verbindung ab:
+  - Antrag mit zwei Haken, Streichen, Bestätigt, vom Dienst abgeholt, „Verbindung angelegt“ im Protokoll.
+  - Danach ein zweiter Antrag mit demselben Namen: `renew`, keine zweite Verbindung.
+  - Mit `E2E_ORCHESTRATOR=<Orchestrator-Checkout>` läuft das echte `tools/todolino_mcp.py` (`--einrichten-chat`, `--abholen --chat`) mit HOME im Temp-Ordner; in CI wird dieselbe Anfrage literal gestellt.
+  - Bilder 3b, 3e, 3f, 3g. Protokollbilder beginnen an der Überschrift „Protokoll“.
 - Prüfung:
   - Swift (Filter): 125 Tests, 0 Fehler; vitest 1074; svelte-check 0 Fehler.
   - E2E connection-requests: Chromium 11, WebKit 10, Firefox 10.
