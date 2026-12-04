@@ -123,5 +123,12 @@ struct AddAttachmentCreatedAt: AsyncMigration {
 func configureVoice(_ app: Application) {
     app.migrations.add(AddVoiceJobs())
     app.migrations.add(AddAttachmentCreatedAt())
+    app.migrations.add(AddVoiceSpeech())
+    do { app.speechConfig = try SpeechConfig.fromEnvironment(get: { Environment.get($0) }) }
+    catch {
+        // Fail closed: a typo switches the OpenAI voice off (the runners speak locally), it never means "unlimited".
+        app.logger.error("OpenAI speech output is off: \(error)")
+        app.speechConfig = SpeechConfig()
+    }
     app.lifecycle.use(VoiceExpiryWorker(app: app))
 }
