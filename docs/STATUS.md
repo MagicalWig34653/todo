@@ -28,6 +28,7 @@
 - Tests zuerst rot (Commit „Specify open bars …“: 10 Fehlschläge in 23 Tests), Protokolle unter `~/Development/orchestrator/runtime/nachweise/todolino-ux-s7/`.
 - Auf main: 6463391c (rot), b9e33b66 (Umsetzung), 4d54b96d (Doku/Verträge); MariaDB-Lauf 23/23 in `runde2-mariadb.log`, nach Rebase SQLite 32/32 (`TimelineTests`, `MCPPlanningToolsTests`).
 - Runde 3 (Abnahme, B1): Handbuch 1.73.0 nannte `plannedAt` ohne Fälligkeit fälschlich offenen Balken; jetzt überall gleich: nur `startOn` ist offen, `plannedAt` endet mit dem Termin, Beginn nach Ende reicht von Ende bis Beginn (Test hält das fest). N3: 1.71.0-Eintrag verweist auf 1.73.0.
+- Runde 4 (Abnahme Runde 3, B1): `after_due` jetzt für jeden Beginn nach dem Balkenende, auch ohne `dueAt` (Ende des Termins), `lateDays` = Beginn − Ende; Code, Vertrag 1.5.1, Handbuch 1.73.1 und ADR gleich. Test zuerst rot (`runde4-rot.log`), dann 94/94 (`runde4-gruen.log`). N1: Versionen erhöht.
 
 ## Nachtrag 04.12.2026 (14): Seitenleiste, Nachforderung nach Abnahme R3 (Karte `24F7DABC`, Erwartung f-0354720d; nur PWA, kein Deploy)
 
