@@ -102,6 +102,49 @@ async function expectReadable(p: Page, testid: string, stale: boolean) {
 	}
 }
 
+/** Phone: the end of the page can be scrolled above the fixed tab bar (with the line above it and the home bar). */
+async function expectBottomFree(p: Page) {
+	const m = await p.evaluate(() => {
+		const main = document.querySelector('main')!;
+		const nav = document.querySelector('nav[aria-label=Hauptnavigation]')!.getBoundingClientRect();
+		return { pad: parseFloat(getComputedStyle(main).paddingBottom), nav: nav.height };
+	});
+	expect(m.pad, JSON.stringify(m)).toBeGreaterThanOrEqual(m.nav);
+}
+
+/**
+ * Crowded shared row (big numbers): the marks and the task count stay whole and in one line. The owner name gives way
+ * first, down to its icon; then the project name ends in "…". Tooltips keep both names (acceptance round 4).
+ */
+async function expectCrowdedRowFits(p: Page, name: string, owner: string) {
+	const box = await projectRow(p, name).evaluate((b) => {
+		const r = (s: string) => b.parentElement!.querySelector(s)!.getBoundingClientRect();
+		const cut = (e: Element | null) => (e ? e.scrollWidth > e.clientWidth : true);
+		return {
+			row: b.getBoundingClientRect().height,
+			nameCut: cut(b.querySelector('[data-testid=project-name]')),
+			name: b.querySelector('[data-testid=project-name]')!.getBoundingClientRect().width,
+			nameTitle: b.querySelector('[data-testid=project-name]')!.getAttribute('title'),
+			ownerTitle: b.querySelector('[data-testid=shared-marker]')!.getAttribute('title'),
+			owner: r('[data-testid=shared-marker]'),
+			mark: r('[data-testid=project-attention]'),
+			count: r('[data-testid=project-count]'),
+			nav: document.getElementById('main-nav')!.getBoundingClientRect().right
+		};
+	});
+	expect(box.row, JSON.stringify(box)).toBeLessThanOrEqual(40);
+	// The owner gives way first (down to its icon, name in the tooltip); the project name keeps at least three letters and
+	// "…" (worst case: shared, blocking and mixed, task count 99+, 288 px sidebar), its tooltip the full name.
+	expect(box.name, JSON.stringify(box)).toBeGreaterThanOrEqual(30);
+	expect(box.nameTitle, JSON.stringify(box)).toBe(name);
+	if (box.nameCut) expect(box.owner.width, JSON.stringify(box)).toBeLessThanOrEqual(16);
+	expect(box.ownerTitle, JSON.stringify(box)).toContain(owner);
+	expect(box.owner.width, JSON.stringify(box)).toBeGreaterThanOrEqual(14);
+	expect(box.mark.left).toBeGreaterThanOrEqual(box.owner.right);
+	expect(box.count.left).toBeGreaterThanOrEqual(box.mark.right);
+	expect(box.count.right).toBeLessThanOrEqual(box.nav);
+}
+
 /** Shared row: owner name, mark and open-task count in one line, in this order, nothing cut off or overlapping. */
 async function expectSharedRowFits(p: Page, name: string) {
 	const box = await projectRow(p, name).evaluate((b) => {
@@ -347,7 +390,9 @@ test('a failed reload marks the numbers as not current, readable, with "Neu lade
 	await anna.goto('/for-you');
 	await expect(projectRow(anna, 'Hof').getByTestId('project-attention')).toBeVisible();
 	await expect(sidebar(anna).getByTestId('attention-stale')).toHaveCount(0);
-	await anna.route('**/v1/command-center**', (r) => r.fulfill({ status: 503, body: '{}' }));
+	// Only the sidebar's own small call fails (updatesLimit=1); the project overview below still loads its reviews.
+	const sidebarCall = (u: URL) => u.pathname.endsWith('/v1/command-center') && u.searchParams.get('updatesLimit') === '1';
+	await anna.route(sidebarCall, (r) => r.fulfill({ status: 503, body: '{}' }));
 	// A change elsewhere makes the page reload its numbers, which now fails.
 	await task(ben, yard, 'Tor');
 	const hint = sidebar(anna).getByTestId('attention-stale');
@@ -381,7 +426,11 @@ test('a failed reload marks the numbers as not current, readable, with "Neu lade
 		await expect(bar).toBeVisible();
 		await expect(bar).toContainText('Zahlen nicht aktuell');
 		await expect(bar.getByRole('button', { name: 'Neu laden' })).toBeVisible();
-		expect((await bar.getByRole('button', { name: 'Neu laden' }).boundingBox())!.height).toBeGreaterThanOrEqual(24);
+		// A finger-sized target (acceptance round 4, nit 3: 28 px was too small).
+		const reloadBox = (await bar.getByRole('button', { name: 'Neu laden' }).boundingBox())!;
+		expect(reloadBox.height).toBeGreaterThanOrEqual(44);
+		expect(reloadBox.width).toBeGreaterThanOrEqual(44);
+		await expectBottomFree(anna);
 		if (dir) await anna.screenshot({ path: `${dir}/390-${scheme}-reiter-nicht-aktuell.png` });
 		await anna.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: 'Menü' }).click();
 		await expect(hint).toBeVisible();
@@ -392,12 +441,112 @@ test('a failed reload marks the numbers as not current, readable, with "Neu lade
 		if (dir) await anna.screenshot({ path: `${dir}/390-${scheme}-nicht-aktuell.png` });
 		await anna.keyboard.press('Escape');
 	}
+	// Acceptance round 4, nit 4: an iPhone with a home bar (safe area 34 px, emulated through the variable the layout reads)
+	// and the undo notice after deciding a review: neither the page end nor the notice hides behind the line above the tabs.
+	await anna.emulateMedia({ colorScheme: 'light' });
+	// The overview lists reviews of projects in the view "Projektmanagement" (Anna's own display choice for Hof).
+	await anna.goto(`/project/${yard}`);
+	await anna.getByTestId('display-menu').click();
+	await anna.getByTestId('mode-management').click();
+	await anna.keyboard.press('Escape');
+	await expect(anna.getByTestId('project-tabs')).toBeVisible();
+	await expect.poll(async () => (await call<{ mode?: string }>(anna, 'get', `/v1/me/project-prefs/${yard}`)).mode).toBe('management');
+	await anna.setViewportSize({ width: 390, height: 844 });
+	await anna.goto('/for-you');
+	await anna.evaluate(() => document.documentElement.style.setProperty('--safe-bottom', '34px'));
+	await expect(anna.getByTestId('attention-stale-tab')).toBeVisible({ timeout: 15000 });
+	const nav = anna.getByRole('navigation', { name: 'Hauptnavigation' });
+	expect(await nav.evaluate((n) => parseFloat(getComputedStyle(n).paddingBottom))).toBe(34);
+	await expectBottomFree(anna);
+	// The undo notice follows a decision in the review list of the overview.
+	await anna.goto('/overview');
+	await anna.evaluate(() => document.documentElement.style.setProperty('--safe-bottom', '34px'));
+	await expect(anna.getByTestId('attention-stale-tab')).toBeVisible({ timeout: 15000 });
+	expect(await nav.evaluate((n) => parseFloat(getComputedStyle(n).paddingBottom))).toBe(34);
+	await expectBottomFree(anna);
+	await anna.getByTestId('cc-section-reviews').click();
+	const review = anna.getByTestId('cc-reviews').getByTestId('review').filter({ hasText: 'Zaun' });
+	await review.getByTestId('review-accept').click();
+	const toast = anna.getByTestId('review-undo-toast');
+	await expect(toast).toBeVisible();
+	const over = await toast.evaluate((el) => {
+		const bar = document.querySelector('[data-testid=attention-stale-tab]')!.getBoundingClientRect();
+		return { toast: el.getBoundingClientRect().bottom, bar: bar.top };
+	});
+	expect(over.toast, JSON.stringify(over)).toBeLessThanOrEqual(over.bar - 4);
+	if (dir)
+		for (const scheme of ['light', 'dark'] as const) {
+			await anna.emulateMedia({ colorScheme: scheme });
+			await expect.poll(() => anna.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(scheme === 'dark');
+			await anna.screenshot({ path: `${dir}/390-${scheme}-nicht-aktuell-homebar-rueckgaengig.png` });
+		}
+	await anna.evaluate(() => document.documentElement.style.removeProperty('--safe-bottom'));
 	await anna.emulateMedia({ colorScheme: null });
 	await anna.setViewportSize({ width: 1280, height: 860 });
-	await anna.unroute('**/v1/command-center**');
+	await anna.unroute(sidebarCall);
 	await hint.getByRole('button', { name: 'Neu laden' }).click();
 	await expect(hint).toHaveCount(0);
 	await expect(projectRow(anna, 'Hof').getByTestId('project-attention')).toHaveAttribute('data-stale', 'false');
 	await expect(anna.getByTestId('attention-stale-tab')).toHaveCount(0);
 	await expectReadable(anna, 'project-attention', false);
+});
+
+// Acceptance round 4, finding 2: two- and three-digit numbers. Tab and project rows cap at "9+", "Für dich" at "99+" (the words for
+// screen readers and the tooltip keep the exact numbers), so a mark never runs into the next tab or pushes the row apart.
+test('many waiting: big numbers are capped and still fit on the tab and in a shared row', async () => {
+	test.setTimeout(240_000);
+	const site = (await call<{ id: string }>(ben, 'post', '/v1/projects', { name: 'Neubau Ost' })).id;
+	await call(ben, 'put', `/v1/projects/${site}/grants`, { principalType: 'person', principalID: annaID, role: 'edit' });
+	const ask = await task(ben, site, 'Rohbau');
+	// One after the other: the test database (SQLite) refuses parallel writes.
+	const batch = async (n: number, f: (i: number) => Promise<unknown>) => {
+		for (let i = 0; i < n; i++) await f(i);
+	};
+	await batch(12, (i) => call(ben, 'post', `/v1/tasks/${ask}/questions`, { prompt: `Blockiert ${i + 1}?`, options: ['Ja', 'Nein'], blocking: true, assigneeID: annaID }));
+	await batch(12, (i) => call(ben, 'post', `/v1/tasks/${ask}/questions`, { prompt: `Frage ${i + 1}?`, options: ['Ja', 'Nein'], blocking: false, assigneeID: annaID }));
+	await batch(100, async (i) => call(ben, 'post', `/v1/tasks/${await task(ben, site, `Abschnitt ${i + 1}`)}/review`, { summary: `Abschnitt ${i + 1} fertig.`, reviewerID: annaID }));
+	await anna.goto('/for-you');
+	const row = projectRow(anna, 'Neubau Ost');
+	const mark = row.getByTestId('project-attention');
+	await expect(mark).toHaveAttribute('data-count', '124', { timeout: 15000 });
+	await expect(mark.locator('[data-part=blocking]')).toHaveText('9+');
+	await expect(mark.locator('[data-part=open]')).toHaveText('9+');
+	await expect(mark).toHaveAttribute('title', 'Fragen und Reviews für dich: 124 offen, davon 12 blockierend');
+	await expect(row).toHaveAccessibleName(/Fragen und Reviews für dich: 124 offen, davon 12 blockierend/);
+	const count = row.locator('xpath=..').getByTestId('project-count');
+	await expect(count).toHaveText(/99\+/);
+	await expect(count).toHaveAttribute('title', '101 offene Aufgaben');
+	await expect(count.locator('.sr-only')).toHaveText('101 offene Aufgaben');
+	const forYou = sidebar(anna).getByTestId('nav-mark-forYou');
+	await expect(forYou.locator('[data-part=open]')).toHaveText('99+');
+	await expect(forYou.locator('[data-part=blocking]')).toHaveText(/^\s*\d{2}$/);
+	const dir = process.env.E2E_SHOT_DIR;
+	for (const scheme of ['light', 'dark'] as const) {
+		await anna.emulateMedia({ colorScheme: scheme });
+		await anna.setViewportSize({ width: 1280, height: 1000 });
+		await anna.goto('/for-you');
+		await expect(projectRow(anna, 'Neubau Ost').getByTestId('project-attention')).toBeVisible();
+		await expect.poll(() => anna.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(scheme === 'dark');
+		await expectCrowdedRowFits(anna, 'Neubau Ost', 'Ben Bauer');
+		await expectReadable(anna, 'project-attention', false);
+		if (dir) await sidebar(anna).screenshot({ path: `${dir}/1280-${scheme}-seitenleiste-viele.png` });
+		await anna.setViewportSize({ width: 390, height: 844 });
+		await anna.goto('/for-you');
+		const tab = anna.getByTestId('tab-attention');
+		await expect(tab.locator('[data-part=blocking]')).toHaveText('9+');
+		await expect(tab.locator('[data-part=open]')).toHaveText('9+');
+		await expect(tab).toHaveAttribute('title', /^\d{3} warten auf dich, davon \d{2} blockierend$/);
+		await expectTabIconFree(anna);
+		await expectReadable(anna, 'tab-attention', false);
+		expect(await anna.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+		if (dir) await anna.screenshot({ path: `${dir}/390-${scheme}-reiter-viele.png` });
+		await anna.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: 'Menü' }).click();
+		await expect(projectRow(anna, 'Neubau Ost').getByTestId('project-attention')).toBeVisible();
+		await projectRow(anna, 'Neubau Ost').scrollIntoViewIfNeeded();
+		await expectCrowdedRowFits(anna, 'Neubau Ost', 'Ben Bauer');
+		if (dir) await anna.screenshot({ path: `${dir}/390-${scheme}-seitenleiste-viele.png` });
+		await anna.keyboard.press('Escape');
+	}
+	await anna.emulateMedia({ colorScheme: null });
+	await anna.setViewportSize({ width: 1280, height: 860 });
 });

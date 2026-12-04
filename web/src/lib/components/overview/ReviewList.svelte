@@ -265,7 +265,7 @@
 	{#if selected.size > 0}
 		<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 		<section
-			class="bg-card sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 flex flex-col gap-2 rounded-xl border p-3 shadow-lg menu:bottom-3 menu:z-10"
+			class="bg-card sticky bottom-[calc(4.75rem+var(--tabbar-extra)+var(--safe-bottom))] z-40 flex flex-col gap-2 rounded-xl border p-3 shadow-lg menu:bottom-3 menu:z-10"
 			aria-label={t('cc.review.bulk.region')}
 			data-testid="review-bulk-bar"
 			onkeydown={barKey}
