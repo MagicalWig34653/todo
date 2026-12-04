@@ -83,6 +83,12 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Team-Einladungen am Handy im Konto-Menü (Punkt am Avatar, Eintrag „Team-Einladungen (n)“ → Einstellungen › Teams); am Computer bleibt die Glocke.
   - Die eigene Ansicht „Filter & Labels“ entfällt: Die Suche zeigt gespeicherte Filter und „Labels verwalten“ schon selbst.
   - Alte Adressen (`/today`, `/inbox`, `/calendar`, `/teams`, `/agents`, `/help/…`, deutsche Pfade) leiten per `replaceState` auf die neuen.
+- Nachtrag nach der Abnahme (04.12.2026, f-c0fd8b89):
+  - „Heute“ enthält Überfälliges, zuerst (Server, gilt für PWA, MCP und native App); „Anstehend“ bleibt ab morgen.
+  - Kein Konto-Popover: Name/Avatar öffnet die Einstellungen; „Abmelden“ unten in der Einstellungsliste, Einladungen als Zahl an „Teams“.
+  - Ein Eintrag „Agenten & Runner“ statt zwei.
+  - Die Seite „Projekte“ wiederholt am Computer den Baum der Seitenleiste nicht.
+  - „Weitere Ansichten“ als Liste unter „Braucht dich“, „Brain“ nur mit Verbindung (Vollmacht oder Kanalnachrichten).
 - Grund: UX-Konzept §2/§3/§7 Schritt 3; jede Funktion an genau einem Ort (Linos Kritik K4), am Handy ohne versteckte Schublade.
 
 ## Genaues Datum auf Touch per Langdruck (04.12.2026, Karte 330C57F8)

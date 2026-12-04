@@ -3,7 +3,8 @@
 ## Checkpoint 04.12.2026: UX-Umbau Schritt 3 „Navigation + Aufgaben“ (`BF97A6C6`, f-c0fd8b89)
 
 - Stand: umgesetzt auf PR #38 (Branch `t3/ux-umbau-schritt3-navigation-aufgaben`), Tests grün, Klickwege und Bilder in `design/ux-konzept/schritt-3/`. Vier statt fünf Bereiche bis Schritt 8 (Brain). Details STATUS 04.12. (26).
-- Nächster Schritt: Review durch Lino am Handy (Karte BF97A6C6), danach Merge; Folgekarte `DCFF6097`. Schritt 4 nur auf Auftrag.
+- Nachforderung der Abnahme (B1–B13) umgesetzt (STATUS Nachtrag 27): Heute mit Überfälligem, ein Eintrag „Agenten & Runner“, Konto → Einstellungen, Team-Zeile, Projekte am Computer ohne Doppelbaum, Weitere Ansichten unten.
+- Nächster Schritt: erneute Abnahme; Merge von PR #38 (Frage ans Brain, ob die Session oder Lino merget, weil main die Doku-Seite automatisch deployt). Offen: B11 Kalender am Handy. Schritt 4 nur auf Auftrag.
 
 ## Checkpoint 04.12.2026 – Zeitanzeige Langdruck (`330C57F8`)
 

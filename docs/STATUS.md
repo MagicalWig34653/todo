@@ -1,5 +1,17 @@
 # Status
 
+## Nachtrag 04.12.2026 (27): Abnahme-Nachforderung zu UX-Schritt 3 (Karte `BF97A6C6`, f-c0fd8b89, Urteil „Needs changes“)
+
+- **origin/main eingemergt** (`9911c566`, Merge statt Rebase: der Branch liegt schon auf origin, kein Force-Push).
+- **B1 „Heute“ mit Überfälligem:** `GET /v1/planning/today` (auch MCP `list_planned_tasks` und die native App) liefert jetzt alles Offene mit Fälligkeit vor Tagesende, Überfälliges zuerst (`PlanningToolService.swift`). Zähler und Liste stimmen überein. Test zuerst `a116860c` (Swift) und `d49a525c` (E2E). Erledigt damit Folgekarte `DCFF6097`.
+- **B3:** ein Eintrag „Agenten & Runner“; `RunnerPage` entfernt, `/settings/runner` → `/settings/agents`.
+- **B4:** Seite „Projekte“ am Computer ohne zweiten Baum (Zuletzt + Hinweis auf die Seitenleiste); leer genau ein Hinweis mit einem Knopf. Am Handy unverändert Zuletzt, Favoriten, Baum, Teams.
+- **B5:** „Weitere Ansichten“ (Überblick, Aktivität, Plätze, Kosteneffizienz, Brain) als Liste unter „Braucht dich“; „Brain“ nur mit Vollmacht oder Nachrichten im Brain-Kanal.
+- **B6:** Team-Zeile im Baum öffnet dieses Team (`workspace.focusTeamID`).
+- **B7:** Name unten bzw. Avatar öffnet direkt die Einstellungen; das Konto-Popover ist weg. „Abmelden“ steht unten in der Einstellungsliste, Team-Einladungen als Zahl an „Teams“ und als Punkt am Avatar; Darstellung, Berechtigungen, Verwaltung und Hilfe waren schon Einträge.
+- **Kleinigkeiten:** B9 Leerzustand mit „Aufgabe erstellen“, B10 Hinweis „Server nicht erreichbar“ mit „Schließen“ statt „Abbrechen“, B12 `<html lang="de">`, B13 Bildtexte. B11 (Kalender am Handy) offen, vorbestehend.
+- **Umsetzung:** `f23dde59`; Bildskript/-texte `e81e936d`. Tests und Bilder: siehe Karte (letzte Notiz).
+
 ## Nachtrag 04.12.2026 (26): UX-Umbau Schritt 3 „Navigation + Aufgaben“ (Karte `BF97A6C6`, f-c0fd8b89; nur PWA, kein Deploy)
 
 - **Was:** Hauptnavigation in Bereichen nach `design/ux-konzept/konzept.md` §2/§3/§7 Schritt 3 (Branch `t3/ux-umbau-schritt3-navigation-aufgaben`).
@@ -12,7 +24,7 @@
   - Aufgabenliste: Platzhalter beim Laden, „Konnte nicht geladen werden.“ mit „Erneut versuchen“ bei Fehler (vorher leer bzw. falsch „nichts fällig“). Segmente passen am Handy in 390 px.
 - **Tests (nach Rebase auf main, HEAD `972e8539`):** Test zuerst rot (`54905a82`); `e2e/navigation.spec.ts` rot auf dem Build von `7bb11f0f` (keine Liste „Bereiche“), grün auf dem neuen. Vitest 85 Dateien / 1.152 grün, svelte-check 0 Fehler, swift test 1.452 / 0 Fehler (37 übersprungen). 24 betroffene E2E-Specs lokal (Chromium, natives Backend) grün nach Anpassung von drei Testwegen; `connection-requests` braucht ein frisches Backend-Binary (Swift-Änderung von main). CI auf PR #38 grün.
 - **Klickwege und Bilder:** `design/ux-konzept/schritt-3/README.md` (Tabelle vorher/nachher), Bilder `vorher/`, `nachher/`, 16 Sammelbilder mit „Hier prüfen“.
-- **Offen:** Folgekarte `DCFF6097` (Zähler „Heute“ zählt Überfällige, die Liste nicht; vorbestehend). Leerzustand „Heute ist nichts fällig.“ ohne eigenen Knopf (vorbestehend, „+“ oben). `html lang="en"` in `web/src/app.html` (vorbestehend). Review durch Lino am Handy; kein Merge davor.
+- **Offen (erledigt mit Nachtrag 27):** Folgekarte `DCFF6097` (Zähler „Heute“ zählt Überfällige, die Liste nicht; vorbestehend). Leerzustand „Heute ist nichts fällig.“ ohne eigenen Knopf (vorbestehend, „+“ oben). `html lang="en"` in `web/src/app.html` (vorbestehend). Review durch Lino am Handy; kein Merge davor.
 - **Entscheidungen:** `docs/ENTSCHEIDUNGEN.md` „UX-Umbau Schritt 3“.
 
 ## Nachtrag 04.12.2026 – Zeitanzeige: Langdruck auf Touch (Karte `330C57F8`, Erwartung f-db3b4659; Branch `t3/pwa-erstelldatum-anzeigen`, kein Deploy)
