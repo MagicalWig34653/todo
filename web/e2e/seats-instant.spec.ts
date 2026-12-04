@@ -1,0 +1,182 @@
+import { expect, test, type Page } from '@playwright/test';
+import { mkdirSync } from 'node:fs';
+import { textContrast } from './support/contrast';
+import { recordPageErrors } from './support/pageErrors';
+import { signedInPage } from './support/session';
+
+// Card 0812C8D9: the owner hands a card to the instant seat ("Sofort-Platz") by button and search, without drag and drop
+// (contracts/seats.yaml 1.2.0). Real backend, fresh database:
+//   scripts/web-check.sh seats-instant
+// E2E_INSTANT_SHOTS=<dir> writes the screenshots (390 and 1280 px, light and dark).
+test.describe.configure({ mode: 'serial' });
+test.use({ serviceWorkers: 'block' });
+
+const SHOTS = process.env.E2E_INSTANT_SHOTS ?? '';
+const json = { headers: { 'Content-Type': 'application/json' } };
+let page: Page;
+let projectID = '';
+const ids: Record<string, string> = {};
+const titles = {
+	wanted: 'Kontaktformular: Absenden bleibt hängen',
+	second: 'Kontaktseite auf dem Handy prüfen',
+	done: 'Kontaktdaten im Impressum ändern'
+};
+const problems: string[] = [];
+
+async function call<T>(method: 'post' | 'put' | 'get', url: string, data?: unknown): Promise<T> {
+	const r = await page.request[method](url, method === 'get' ? undefined : { ...json, data: data ?? {} });
+	expect(r.ok(), `${method} ${url} ${r.status()} ${await r.text()}`).toBeTruthy();
+	return (await r.json().catch(() => ({}))) as T;
+}
+
+/** The seat report has a write limit of one per 5 s. */
+async function report(seats: Record<string, unknown>[]) {
+	await expect(async () => {
+		await call('put', '/v1/seats', { header: { ampel: 'gruen' }, seats });
+	}).toPass({ timeout: 15_000, intervals: [1000] });
+}
+const worker = { id: 'claude-1', kind: 'claude', state: 'free' };
+const instantFree = { id: 'sofort', kind: 'instant', state: 'free' };
+
+const tile = () => page.locator('[data-testid="seat-tile"][data-kind="instant"]');
+const choose = () => tile().getByRole('button', { name: 'Karte wählen' });
+const search = () => tile().getByRole('searchbox', { name: 'Karte suchen' });
+const hit = (title: string) => tile().getByRole('button', { name: title });
+const withdraw = () => tile().getByRole('button', { name: 'Zurücknehmen' });
+
+async function noSideways() {
+	expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+}
+
+async function shots(name: string) {
+	if (!SHOTS) return;
+	mkdirSync(SHOTS, { recursive: true });
+	const before = page.viewportSize()!;
+	for (const mode of ['light', 'dark'] as const) {
+		await page.emulateMedia({ colorScheme: mode, reducedMotion: 'reduce' });
+		for (const width of [390, 1280]) {
+			await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+			await tile().scrollIntoViewIfNeeded();
+			await noSideways();
+			await page.screenshot({ path: `${SHOTS}/${name}-${width}-${mode === 'dark' ? 'dunkel' : 'hell'}.png`, fullPage: true, animations: 'disabled' });
+		}
+	}
+	await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+	await page.setViewportSize(before);
+}
+
+test.beforeAll(async ({ browser }) => {
+	page = await signedInPage(browser, 'Lino');
+	await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+	recordPageErrors(page, problems);
+	projectID = (await call<{ id: string }>('post', '/v1/projects', { name: 'Kubus Website' })).id;
+	for (const [key, title] of Object.entries(titles)) ids[key] = (await call<{ id: string }>('post', '/v1/tasks', { projectID, title })).id;
+	const done = await page.request.patch(`/v1/tasks/${ids.done}`, { ...json, data: { status: 'done', version: 1 } });
+	expect(done.ok(), await done.text()).toBeTruthy();
+	await report([worker, instantFree]);
+});
+
+test.afterAll(async () => {
+	expect(problems).toEqual([]);
+	await page.context().close();
+});
+
+test('keyboard only: choose a card, the seat is taken, it stays after a reload, and it can be taken back', async () => {
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await page.goto('/seats');
+	await expect(tile()).toContainText('Frei');
+	await expect(tile()).toContainText('startet ohne Warten');
+	await expect(page.getByTestId('seats-summary')).toContainText('2 von 2 Plätzen frei');
+	await shots('1-frei');
+
+	await choose().focus();
+	await page.keyboard.press('Enter');
+	await expect(search()).toBeFocused();
+	await page.keyboard.type('Kontakt');
+	await expect(hit(titles.wanted)).toBeVisible();
+	await expect(hit(titles.second)).toBeVisible();
+	await expect(hit(titles.done), 'a finished card cannot be started').toHaveCount(0);
+	await shots('2-auswahl');
+
+	await hit(titles.wanted).focus();
+	await page.keyboard.press('Enter');
+	await expect(tile().getByTestId('seat-state')).toHaveText('Vergeben');
+	await expect(tile()).toContainText('Kubus Website');
+	await expect(tile()).toContainText(titles.wanted);
+	await expect(tile()).toContainText('Noch nicht gestartet');
+	await expect(withdraw(), 'focus stays on the seat').toBeFocused();
+	await expect(page.getByTestId('seats-summary')).toContainText('1 von 2 Plätzen frei · 1 belegt');
+	await expect(choose()).toHaveCount(0);
+	expect(await textContrast(tile().getByTestId('seat-state'))).toBeGreaterThanOrEqual(4.5);
+
+	await page.reload();
+	await expect(tile()).toContainText(titles.wanted);
+	await shots('3-vergeben');
+	// The card opens from the seat.
+	await tile().getByRole('button', { name: new RegExp(titles.wanted) }).click();
+	await expect(page.getByRole('dialog')).toContainText(titles.wanted);
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('dialog')).toHaveCount(0);
+
+	await withdraw().focus();
+	await page.keyboard.press('Enter');
+	await expect(choose(), 'focus returns to the choose button').toBeFocused();
+	await expect(tile()).toContainText('Frei');
+	await expect(tile()).not.toContainText(titles.wanted);
+});
+
+test('phone: choose by tap, targets are large enough; no hit, closing and a refused card are named', async () => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto('/seats');
+	await choose().click();
+	expect((await search().boundingBox())!.height).toBeGreaterThanOrEqual(40);
+
+	await search().fill('gibtesnicht');
+	await expect(tile()).toContainText('Keine offene Karte gefunden');
+	await shots('4-kein-treffer');
+
+	await tile().getByRole('button', { name: 'Abbrechen' }).click();
+	await expect(choose()).toBeFocused();
+	await choose().click();
+	await search().fill('Handy');
+	const second = hit(titles.second);
+	await expect(second).toBeVisible();
+	expect((await second.boundingBox())!.height).toBeGreaterThanOrEqual(40);
+	await noSideways();
+
+	// The card is finished elsewhere between search and tap: the server refuses, the seat says why.
+	const done = await page.request.patch(`/v1/tasks/${ids.second}`, { ...json, data: { status: 'done', version: 1 } });
+	expect(done.ok(), await done.text()).toBeTruthy();
+	await second.click();
+	await expect(tile().getByRole('alert')).toContainText('schon erledigt');
+	await expect(tile().getByTestId('seat-state')).toHaveText('Frei');
+	await shots('5-fehler');
+
+	await search().fill('Absenden');
+	await hit(titles.wanted).click();
+	await expect(tile().getByTestId('seat-state')).toHaveText('Vergeben');
+	expect((await withdraw().boundingBox())!.height).toBeGreaterThanOrEqual(40);
+	await noSideways();
+});
+
+test('when the seat reports the card as running, the request is fulfilled and the seat shows the work', async () => {
+	await report([worker, { ...instantFree, state: 'running', projectID, taskID: ids.wanted, project: 'Kubus Website', card: titles.wanted, since: new Date().toISOString() }]);
+	await page.goto('/seats');
+	await expect(tile().getByTestId('seat-state')).toHaveText('Belegt');
+	await expect(tile()).not.toContainText('Noch nicht gestartet');
+	await expect(choose()).toHaveCount(0);
+	await expect(withdraw()).toHaveCount(0);
+	await shots('6-laeuft');
+});
+
+test('a report without an instant seat still offers it; a blocked one names the reason and offers nothing', async () => {
+	await report([worker]);
+	await page.goto('/seats');
+	await expect(choose()).toBeVisible();
+	await expect(page.getByTestId('seats-summary')).toContainText('2 von 2 Plätzen frei');
+
+	await report([worker, { ...instantFree, state: 'blocked', blockReason: 'Ampel rot' }]);
+	await page.reload();
+	await expect(tile()).toContainText('Ampel rot');
+	await expect(choose()).toHaveCount(0);
+});
