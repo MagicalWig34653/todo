@@ -1,0 +1,156 @@
+[
+ {
+  "id": "kartenmenue-status",
+  "title": "Kartenfenster: gemeinsames Menü „⋯“ mit Status (B1, B4)",
+  "check": "Das Menü im Kartenfenster hat dieselben Einträge wie das der Zeile: Link kopieren, Projekt öffnen, Status setzen (aktueller Status mit Haken), Verschieben nach …, Löschen."
+ },
+ {
+  "id": "karte-status-geaendert",
+  "title": "Kartenfenster direkt nach dem Statuswechsel (Runde 2: B1)",
+  "check": "Unter dem Titel, neben der Kartennummer, steht jetzt „In Prüfung“ mit farbigem Punkt – gleich nach der Wahl im Menü, ohne Scrollen, am Computer und am Handy."
+ },
+ {
+  "id": "karte-uebersicht",
+  "title": "Erster Handy-Bildschirm des Kartenfensters (Runde 2: B1, B5, B6)",
+  "check": "Am Handy stehen auf dem ersten Bildschirm Titel, Status, Zuständig, Datum, Priorität, „Weitere Felder …“, die Reiter Übersicht · Verlauf und die Beschreibung; kein Schalter mit „Wächter“."
+ },
+ {
+  "id": "faelligkeit-gespeichert",
+  "title": "Zustand nach dem Speichern der Fälligkeit (B10)",
+  "check": "Nach dem Eintragen steht „Fällig: 10.12.2026, 09:00“ (bzw. 11./12./13.) sofort in der Seitenspalte, ohne Knopf „Planung speichern“; am Handy ist das der Weg Titel antippen → „+“ bei Datum."
+ },
+ {
+  "id": "projekt-liste",
+  "title": "Projektliste, Handy mit echter Touch-Emulation (B3, B5, B8)",
+  "check": "Am Handy ist „⋯“ an jeder Zeile ohne Überfahren sichtbar; das leere Häkchen hat einen deutlich sichtbaren Rand; „In Arbeit“/„In Prüfung“ ist schlichter Text mit Punkt, kein Knopf."
+ },
+ {
+  "id": "zeilenmenue",
+  "title": "Zeilenmenü „⋯“, am Handy angetippt (B1, B4, B10)",
+  "check": "Dieselben Einträge wie im Kartenfenster plus „Öffnen“; der aktuelle Status hat einen Haken (für Screenreader „gedrückt“)."
+ },
+ {
+  "id": "karte-technik",
+  "title": "Reiter „Technik“ (Runde 2: B2)",
+  "check": "Am Handy ist die Reiterleiste mit „Technik“ (ausgewählt) zu sehen, darunter die Pipeline-Schritte mit Zustand."
+ },
+ {
+  "id": "loeschen-rueckfrage",
+  "title": "Rückfrage beim Löschen aus dem Menü (B10)",
+  "check": "„Löschen“ im Menü löscht nicht sofort: oben im Kartenfenster steht die Rückfrage mit Titel, „Löschen“ und „Abbrechen“."
+ },
+ {
+  "id": "verschieben-formular",
+  "title": "Formular „Verschieben nach …“ (B10)",
+  "check": "„Verschieben nach …“ öffnet im Kartenfenster ein Formular mit Zielprojekt, „Verschieben“ und „Abbrechen“."
+ },
+ {
+  "id": "ohne-recht",
+  "title": "Rolle ohne Bearbeitungsrecht (B9)",
+  "check": "Oben im Menü steht sichtbar der Grund (Schloss, „Dafür brauchst du die Rolle Bearbeiten“); Status, Verschieben und Löschen bleiben sichtbar und sind ausgegraut."
+ },
+ {
+  "id": "leer",
+  "title": "Leeres Projekt (B10)",
+  "check": "Ein Projekt ohne Karten zeigt „Keine Aufgaben in diesem Projekt.“ und darunter „Aufgabe hinzufügen“; am Handy zusätzlich der Plus-Knopf oben."
+ },
+ {
+  "id": "karte-laden",
+  "title": "Kartenfenster lädt (B10)",
+  "check": "Während die Karte lädt, zeigt das Fenster graue Platzhalterbalken statt leerer Felder."
+ },
+ {
+  "id": "karte-fehler",
+  "title": "Kartenfenster mit Ladefehler (B10)",
+  "check": "Kann die Karte nicht geladen werden, steht eine verständliche Meldung mit „Erneut versuchen“ im Fenster."
+ },
+ {
+  "id": "vorher-nachher-kartenfenster",
+  "title": "Vorher/Nachher: Kartenfenster (B3)",
+  "check": "Vorher sechs bzw. drei Reiter, englisches Dateifeld und alle Notizen in der Übersicht, am Handy keine Planung oben; nachher Übersicht · Verlauf, Planung am Handy oben, nur die letzte Meldung, deutscher Knopf.",
+  "cells": [
+   [
+    "vorher/karte-uebersicht-desktop-hell.jpg",
+    "Vorher · Computer · hell"
+   ],
+   [
+    "nachher/karte-uebersicht-desktop-hell.jpg",
+    "Nachher · Computer · hell"
+   ],
+   [
+    "vorher/karte-uebersicht-handy-hell.jpg",
+    "Vorher · Handy · hell"
+   ],
+   [
+    "nachher/karte-uebersicht-handy-hell.jpg",
+    "Nachher · Handy (Touch) · hell"
+   ]
+  ]
+ },
+ {
+  "id": "vorher-nachher-dunkel",
+  "title": "Vorher/Nachher: Kartenfenster dunkel (B3)",
+  "check": "Wie hell: nachher Planung am Handy oben, Häkchen-Rand und Hinweise im Dunkeln lesbar.",
+  "cells": [
+   [
+    "vorher/karte-uebersicht-desktop-dunkel.jpg",
+    "Vorher · Computer · dunkel"
+   ],
+   [
+    "nachher/karte-uebersicht-desktop-dunkel.jpg",
+    "Nachher · Computer · dunkel"
+   ],
+   [
+    "vorher/karte-uebersicht-handy-dunkel.jpg",
+    "Vorher · Handy · dunkel"
+   ],
+   [
+    "nachher/karte-uebersicht-handy-dunkel.jpg",
+    "Nachher · Handy (Touch) · dunkel"
+   ]
+  ]
+ },
+ {
+  "id": "weg-zum-verlauf",
+  "title": "Weg zum Verlauf (Runde 2: B3, B5)",
+  "check": "Schritt 1: Auf dem ersten Bildschirm den Reiter „Verlauf“ antippen. Schritt 2: Der Verlauf zeigt Fortschritt und Ereignisse, mit dem Hinweis „älteste zuerst“.",
+  "cells": [
+   [
+    "nachher/karte-uebersicht-desktop-hell.jpg",
+    "1 · Computer · Übersicht"
+   ],
+   [
+    "nachher/karte-verlauf-desktop-hell.jpg",
+    "2 · Computer · Verlauf"
+   ],
+   [
+    "nachher/karte-uebersicht-handy-hell.jpg",
+    "1 · Handy · Reiter „Verlauf“ antippen"
+   ],
+   [
+    "nachher/karte-verlauf-handy-hell.jpg",
+    "2 · Handy · Verlauf"
+   ]
+  ]
+ },
+ {
+  "id": "karte-verlauf",
+  "title": "Reiter „Verlauf“ nach B6 (Runde 2: B3)",
+  "check": "Fortschrittsnotizen stehen nur hier, älteste zuerst; darunter „Ereignisse der Karte“ mit dem Hinweis „Alle Ereignisse dieser Karte, älteste zuerst.“"
+ },
+ {
+  "id": "anstehend",
+  "title": "Anstehend mit dem neuen Status-Hinweis (Runde 2: B3)",
+  "check": "Die Zeile zeigt Häkchen, Titel, „In Arbeit“ als schlichten Text mit Punkt (kein Knopf), Fälligkeit und Projekt; am Handy „⋯“ ohne Überfahren."
+ },
+ {
+  "id": "ohne-recht-karte",
+  "title": "Kartenfenster mit der Rolle „Lesen“, samt Seitenspalte (Runde 2: B4)",
+  "check": "Oben in der Seitenspalte steht „Dafür brauchst du die Rolle Bearbeiten.“; Datum, Etiketten, Erinnerungen und Wiederholung haben kein „+“, die Priorität ist ausgegraut."
+ },
+ {
+  "id": "ohne-recht-anhaenge",
+  "title": "Rolle „Lesen“: Anhänge und Gespräch (Runde 2: B4)",
+  "check": "Statt „Datei hochladen …“ steht „Dafür brauchst du die Rolle Bearbeiten.“, statt des Nachrichtenfelds „Dafür brauchst du die Rolle Kommentieren.“"
+ }
+]

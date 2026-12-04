@@ -91,6 +91,17 @@
 - Tests zuerst rot (Commit `4061b5a4` „Specify start_on …“: Kompilierfehler, nach Modellfeld 52 Fehlschläge in 20 Tests), dann grün: `TimelineTests` (8) und `MCPPlanningToolsTests` (13). MariaDB (eigene Wegwerf-Instanz 13.1.2): `TimelineTests` 8/8 grün inkl. Migrationstest, dazu `MCPPlanningToolsTests`, `PlanningExtTests`, `ScheduleTests` 41/41 (Instanz danach entfernt). Volle Swift-Suite (SQLite) nach Rebase: 1.355 Fälle, 37 übersprungen, 0 Fehler. GitHub-CI grün (Lauf 47192568981 auf `f3d759a0`, enthält `1dd3b2f8`).
 - Offen: Sync (`task.planning`, Feed) trägt `startOn` noch nicht (Apple braucht es erst mit der Zeitleiste); kein MCP-Werkzeug für Zeitleiste und Meilenstein-Ändern.
 
+## Nachtrag 04.12.2026 – Schritt 2 „Ein Kartenfenster“: Abnahme-Runde 3 (Karte `5D791330`, Bericht `abnahmen/f-a117e8e4.md`, B1–B9; nur PWA, kein Deploy)
+
+- B1: Status steht unter dem Titel neben der Kartennummer (`card-status-head`, farbiger Punkt, für Screenreader „Status: …“) und ändert sich dort sofort nach der Wahl im Menü, am Computer und am Handy ohne Scrollen.
+- B4: Ohne Bearbeitungsrecht zeigt die Seitenspalte oben den Grund (Schloss, „Dafür brauchst du die Rolle Bearbeiten.“), keine „+“/„×“, Priorität ausgegraut, kein automatischer Start; Anhänge ohne Hochladen mit Grund, Gespräch ohne Nachrichtenfeld mit „… Rolle Kommentieren.“ (`TaskPlanning`, `TaskLabels`, `TaskAttachments`, `CardConversation`/`TaskComments` mit `readonly`/`readOnlyReason`).
+- B5: Am Handy stehen nur Zuständig, Datum und Priorität oben; Projekt, Etiketten, Erinnerungen, Wiederholung, automatischer Start, Abhängigkeiten und Details liegen hinter „Weitere Felder: Projekt, Etiketten, Erinnerungen …“. Damit passen Beschreibung und Reiter auf den ersten Bildschirm (390 × 844).
+- B6: Der Schalter heißt „Zum geplanten Start automatisch beginnen“, Erklärung „Ein Agent auf deinem Mac beginnt die Karte dann von selbst.“; kein „Wächter“ mehr, und er liegt am Handy hinter „Weitere Felder“.
+- B2/B3: alle Bilder neu (`abnahme-bilder.spec.ts`, jetzt auch Verlauf, Anstehend, Rolle „Lesen“ mit Seitenspalte und Anhängen), 20 Sammelbilder unter `design/ux-konzept/schritt-2/sammelbilder/` mit „Hier prüfen“; `BILDER.md` neu. Bilder gehen nur ans Brain (Inventar); die Bilder an der Karte von vor Runde 3 sind veraltet und nicht mehr Teil des Reviews.
+- Nits: B8 Testname „oldest first“ (`card-tabs.spec.ts`), B9 Bildtext „karte-laden“ ohne „Wird geladen …“. B7 („Jemand“ als Autor der Notizen) ist vorbestehend und nicht geändert.
+- Prüfung: `card-window-acceptance.spec.ts` um drei Tests erweitert, zuerst rot (Commit `38aa5d28`), danach 12/12 grün; Vitest 1.054, svelte-check 0 Fehler; 22 betroffene Browser-Specs grün.
+- Commits auf main: `38aa5d28` (rot), `08f0f0d7` (Umsetzung), dazu der Bilder-Commit. Fremd und nicht angefasst: `connection-requests`/`ConnectionRequestTests` (Karte 5DE65616, f-97ce0d65).
+
 ## Nachtrag 04.12.2026 – Schritt 2 „Ein Kartenfenster“: Abnahme-Nacharbeit (Karte `5D791330`, Bericht `abnahmen/f-a117e8e4.md`, B1–B11; nur PWA, kein Deploy)
 
 - B1: Kartenfenster, Zeile und Board nutzen ein gemeinsames Menü `TaskMenuItems.svelte` (Link, Projekt öffnen, hoch/runter und Spalten nur auf dem Board, Status, Verschieben, Löschen); im Kartenfenster lässt sich der Status jetzt setzen.

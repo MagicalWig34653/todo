@@ -11,7 +11,7 @@ const OUT = '../design/ux-konzept/schritt-2/nachher';
 const json = { headers: { 'Content-Type': 'application/json' } };
 
 test('Schritt 2 Abnahme-Bilder', async ({ browser, playwright }) => {
-	test.setTimeout(900_000);
+	test.setTimeout(2_400_000);
 	mkdirSync(OUT, { recursive: true });
 	const owner = await signedInPage(browser, 'Demo Person');
 	const ids = await seedNow(owner, await playwright.request.newContext());
@@ -77,6 +77,12 @@ test('Schritt 2 Abnahme-Bilder', async ({ browser, playwright }) => {
 			// 3 first screen of the card window, 4 its menu with status.
 			await card(passkey);
 			await shot('karte-uebersicht');
+			// Way to Verlauf: the tab right on the first screen (phone tapped).
+			await press(dialog.getByRole('tab', { name: 'Verlauf', exact: true }));
+			await dialog.getByTestId('card-activity-all').waitFor();
+			await page.waitForTimeout(900);
+			await shot('karte-verlauf');
+			await card(passkey);
 			await press(dialog.getByTestId('card-more'));
 			await page.getByTestId('task-menu-status-in_progress').waitFor();
 			await page.waitForTimeout(400);
@@ -117,8 +123,16 @@ test('Schritt 2 Abnahme-Bilder', async ({ browser, playwright }) => {
 			// 9 tab Technik (pipeline).
 			await card(tech, 'tech');
 			await dialog.getByTestId('pipeline-step').first().waitFor();
+			await dialog.getByTestId('card-tabs').scrollIntoViewIfNeeded();
 			await page.waitForTimeout(600);
 			await shot('karte-technik');
+			// Planning list Anstehend with the plain status hint.
+			await page.goto(`/project/${p}/list`);
+			await press(page.getByRole('navigation').getByRole('button', { name: /^Anstehend/ }).first());
+			await expect(page.getByTestId('view-heading')).toHaveText('Anstehend', { timeout: 30_000 });
+			await page.getByTestId('planning-item').first().waitFor({ timeout: 30_000 });
+			await page.waitForTimeout(1200);
+			await shot('anstehend');
 			// 10 empty project.
 			await page.goto(`/project/${empty}/list`);
 			await page.waitForTimeout(1500);
@@ -140,7 +154,13 @@ test('Schritt 2 Abnahme-Bilder', async ({ browser, playwright }) => {
 			const g = await open(browser, guestState, phone, scheme);
 			await g.page.goto(`/project/${shared}/list?card=task:${readCard}`);
 			await g.page.getByTestId('card-dialog').waitFor();
+			await g.page.getByTestId('side-readonly').waitFor();
 			await g.page.waitForTimeout(1200);
+			await g.page.screenshot({ path: `${OUT}/ohne-recht-karte-${tag}.jpg`, type: 'jpeg', quality: 70 });
+			await g.page.getByTestId('comments-readonly').scrollIntoViewIfNeeded();
+			await g.page.waitForTimeout(500);
+			await g.page.screenshot({ path: `${OUT}/ohne-recht-anhaenge-${tag}.jpg`, type: 'jpeg', quality: 70 });
+			await g.page.getByTestId('card-title').scrollIntoViewIfNeeded();
 			await (phone ? g.page.getByTestId('card-more').tap() : g.page.getByTestId('card-more').click());
 			await g.page.getByTestId('task-menu-readonly').waitFor();
 			await g.page.waitForTimeout(400);

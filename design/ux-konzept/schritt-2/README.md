@@ -48,6 +48,10 @@ Abnahme-Nacharbeit (B3, B10), erzeugt mit [`abnahme-bilder.spec.ts`](abnahme-bil
 `projekt-liste`, `zeilenmenue`, `karte-uebersicht`. An der Karte hängt je Ansicht ein Sammelbild (alle vier Varianten, oben die Zeile
 „Hier prüfen: …“).
 
+Abnahme-Runde 3 (04.12.): alle Bilder neu aufgenommen, dazu `karte-verlauf`, `anstehend`, `ohne-recht-karte` und `ohne-recht-anhaenge`;
+die 20 Sammelbilder liegen unter [`sammelbilder/`](sammelbilder/) und gehen nur ans Brain. Bilder an der Karte von vor Runde 3 sind veraltet.
+Am Handy kostet der Weg zum Verlauf jetzt wieder einen Tipp: der Reiter steht auf dem ersten Bildschirm (Sammelbild `weg-zum-verlauf`).
+
 ## Tests
 
 - Rot zuerst: Vitest 10 Fehler (`cardTabs`, `readability`, `routing`), E2E `card-window.spec.ts` auf dem alten Build rot (erster Test scheitert, Rest übersprungen).
