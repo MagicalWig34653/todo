@@ -9,8 +9,11 @@
   - Überblick, Jetzt, Aktivität, Brain, Plätze, Kosteneffizienz bis Schritt 4 als Knöpfe auf „Für dich“ (`ForYouMore.svelte`).
   - Teams, Agenten und Hilfe (eigene Gruppe) in den Einstellungen; Team-Einladungen am Handy im Konto-Menü. Entfernt: `FiltersLabelsView`, `HelpView`, `HelpMenu`.
   - Alte Adressen leiten weiter (`lib/routing.ts`, Tests in `web/tests/navigation.test.ts`).
-- **Tests:** Test zuerst rot (`223156e7`), Umbau `595b61cb`, Specs `b24dc33c`. Vitest 84 Dateien / 1.126 grün; `e2e/navigation.spec.ts` rot auf dem Build von `7bb11f0f` (keine Liste „Bereiche“). E2E-Lauf der betroffenen Specs, Klickwege und Bilder: siehe unten (wird ergänzt).
-- **Entscheidungen:** `docs/entscheidungen.md` „UX-Umbau Schritt 3“.
+  - Aufgabenliste: Platzhalter beim Laden, „Konnte nicht geladen werden.“ mit „Erneut versuchen“ bei Fehler (vorher leer bzw. falsch „nichts fällig“). Segmente passen am Handy in 390 px.
+- **Tests (nach Rebase auf main, HEAD `972e8539`):** Test zuerst rot (`54905a82`); `e2e/navigation.spec.ts` rot auf dem Build von `7bb11f0f` (keine Liste „Bereiche“), grün auf dem neuen. Vitest 85 Dateien / 1.152 grün, svelte-check 0 Fehler, swift test 1.452 / 0 Fehler (37 übersprungen). 24 betroffene E2E-Specs lokal (Chromium, natives Backend) grün nach Anpassung von drei Testwegen; `connection-requests` braucht ein frisches Backend-Binary (Swift-Änderung von main). CI auf PR #38 grün.
+- **Klickwege und Bilder:** `design/ux-konzept/schritt-3/README.md` (Tabelle vorher/nachher), Bilder `vorher/`, `nachher/`, 16 Sammelbilder mit „Hier prüfen“.
+- **Offen:** Folgekarte `DCFF6097` (Zähler „Heute“ zählt Überfällige, die Liste nicht; vorbestehend). Leerzustand „Heute ist nichts fällig.“ ohne eigenen Knopf (vorbestehend, „+“ oben). `html lang="en"` in `web/src/app.html` (vorbestehend). Review durch Lino am Handy; kein Merge davor.
+- **Entscheidungen:** `docs/ENTSCHEIDUNGEN.md` „UX-Umbau Schritt 3“.
 
 ## Nachtrag 04.12.2026 (25): CI stabil, E2E-Flake, Pages, SQLite-Lock (Karten `EDE35954` und `92FA980D`, f-d9c8869a; nur Tests und Workflows, kein Deploy)
 

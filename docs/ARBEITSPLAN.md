@@ -2,8 +2,8 @@
 
 ## Checkpoint 04.12.2026: UX-Umbau Schritt 3 „Navigation + Aufgaben“ (`BF97A6C6`, f-c0fd8b89)
 
-- Stand: Umbau und Specs committet (`595b61cb`, `b24dc33c`), Bilder-/Sammelbild-Skripte unter `design/ux-konzept/schritt-3/`. Details STATUS 04.12. (26).
-- Nächster Schritt: E2E-Lauf, Klickwege vorher/nachher, Bilder an die Karte, PR, Review an Lino (Handy).
+- Stand: umgesetzt auf PR #38 (Branch `t3/ux-umbau-schritt3-navigation-aufgaben`), Tests grün, Klickwege und Bilder in `design/ux-konzept/schritt-3/`. Vier statt fünf Bereiche bis Schritt 8 (Brain). Details STATUS 04.12. (26).
+- Nächster Schritt: Review durch Lino am Handy (Karte BF97A6C6), danach Merge; Folgekarte `DCFF6097`. Schritt 4 nur auf Auftrag.
 
 ## Checkpoint 04.12.2026 (25): CI stabil (`EDE35954`, `92FA980D`, f-d9c8869a)
 
