@@ -562,7 +562,8 @@ extension SeatsSharingTests {
             func seatsText(project: Project) async throws -> String {
                 let task = TodoTask(ownerID: try f.user.requireID(), projectID: try project.requireID(), title: "Karte in \(project.name)")
                 try await task.save(on: f.test.app.db)
-                let body: [String: Any] = ["taskID": try task.requireID().uuidString]
+            let id = try task.requireID().uuidString   // not inside the literal: the Linux compiler crashes on that
+            let body: [String: Any] = ["taskID": id]
                 let set = try await f.test.json(.PUT, "/v1/seats/instant", body, token: f.session)
                 XCTAssertEqual(set.status, .ok, String(describing: set.body))
                 let call = try await f.rpc("tools/call", ["name": "get_seats", "arguments": [:]], access: access)
