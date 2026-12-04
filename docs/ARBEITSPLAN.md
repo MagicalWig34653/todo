@@ -5,6 +5,12 @@
 - Stand: umgesetzt auf PR #38 (Branch `t3/ux-umbau-schritt3-navigation-aufgaben`), Tests grün, Klickwege und Bilder in `design/ux-konzept/schritt-3/`. Vier statt fünf Bereiche bis Schritt 8 (Brain). Details STATUS 04.12. (26).
 - Nächster Schritt: Review durch Lino am Handy (Karte BF97A6C6), danach Merge; Folgekarte `DCFF6097`. Schritt 4 nur auf Auftrag.
 
+## Checkpoint 04.12.2026 – Zeitanzeige Langdruck (`330C57F8`)
+
+- **Stand:** Langdruck-Blase für das genaue Datum auf Touch (`1847ef93`), E2E erweitert (`a9803d3e`). Details in STATUS „Nachtrag 04.12.2026 – Zeitanzeige“.
+- **Geprüft:** E2E `timestamps` Chromium 7/7 und WebKit 7/7 grün (lokal, natives Backend).
+- **Nächster Schritt:** Bilder an der Karte, PR nach main. Danach Review durch Lino.
+
 ## Checkpoint 04.12.2026 (25): CI stabil (`EDE35954`, `92FA980D`, f-d9c8869a)
 
 - Stand: Fixes in PR #36 (STATUS Nachtrag 25), nur Tests und Workflows.
