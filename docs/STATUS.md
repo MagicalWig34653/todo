@@ -19,6 +19,28 @@
 - Bilder: `docs/screenshots/deploy-reiter/holen-pruefkarte-verbindung-*`, `pruefkarte-verbindung-*` (390/1280, hell/dunkel) und `holen-pruefkarte-ohne-verbindung-*` (ohne Verbindung), angesehen, fünf an der Karte. Voller `swift test`: 1396 Tests, 37 übersprungen, 1 Fehler (Vertragstest mit alter Versionsnummer, behoben in 7d3b339d, Nachlauf grün).
 - Offen: Verbindung im Kartenfenster nicht änderbar (nur über REST); TestFlight entfällt, die Apple-App hat keinen Deploy-Reiter.
 
+## Nachtrag 04.12.2026 (15): Seitenleiste, Nachforderung nach Abnahme R4 (Karte `24F7DABC`, Erwartung f-0354720d; nur PWA, kein Deploy)
+
+- Anlass: Abnahme R4 „Needs changes“ (`orchestrator/runtime/abnahmen/f-0354720d.md`). Für die Session offen:
+  - Zustand „viele“ (zwei- und dreistellige Zahlen) ohne Beleg; am Handy-Reiter liefe das Abzeichen in das Symbol von „Heute“.
+  - Knopf „Neu laden“ nur 28 px groß.
+  - Home-Leiste und Rückgängig-Hinweis im Fehlerzustand nicht geprüft.
+- Große Zahlen (`capCount` in `sidebarAttention.ts`): Reiter und Projektzeilen zeigen höchstens „9+“, „Für dich“ höchstens „99+“. Tooltip, Bildschirmleser-Text und die Seite „Für dich“ nennen die genauen Zahlen. Die Aufgabenzahl zeigt höchstens „99+“. Teile am Reiter haben `px-0.5`.
+- Volle geteilte Zeile:
+  - Zuerst weicht der Besitzername bis auf sein Symbol; der Name steht im Tooltip.
+  - Danach bekommt der Projektname „…“; er hat einen Tooltip.
+  - Abzeichen und Aufgabenzahl bleiben immer ganz.
+  - Schlimmster Fall (geteilt, blockierend und gemischt, 101 Aufgaben): „Neu…“ bei 1280, „Neub…“ bei 390.
+- Handy, Fehlerzeile:
+  - Die Zeile ist 44 px hoch, der Knopf „Neu laden“ 44 × 44 px.
+  - `html` hat `--safe-bottom` (Home-Leiste) und `--tabbar-extra`, das die Fehlerzeile setzt.
+  - Damit rechnen der untere Seitenabstand, der Rückgängig-Hinweis und die Review-Leiste. Dadurch verdeckt nichts mehr etwas.
+- Prüfung:
+  - Zuerst rot: Vitest `capCount` fehlte; E2E Knopf 28 px; „99+“ fehlte (zeigte „112“).
+  - Danach grün: `sidebar-attention` 7/7 (neuer Fall „many waiting“ mit 12 blockierenden und 12 dezenten Fragen sowie 100 Reviews; Home-Leiste 34 px und Rückgängig-Hinweis im Fehlerzustand), 31 Bilder.
+  - Weitere Specs: `review-undo` 2/2, `passkey-flow` 21/21, `plan-approval` 12/12, `assignment` 18/18.
+  - Vitest 1073/1073, svelte-check 0 Fehler.
+- Offen: Abnahme R5; Apple-App in Folgekarte `652BCAD4`; Server-Deploy bei Lino.
 ## Nachtrag 04.12.2026 (16): Plätze für Team-Mitglieder, Nachforderung 3 nach Abnahme R3 (Karte `EF38C247`, Erwartung f-2cf9e148; nur PWA, kein Deploy)
 
 - Anlass: Abnahme R3 „Needs changes“ (`orchestrator/runtime/abnahmen/f-2cf9e148.md`).

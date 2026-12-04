@@ -51,3 +51,9 @@ export function markParts(m: Mark): { blocking: number; open: number; icon: 'que
 	const reviews = Math.min(m.reviews, open);
 	return { blocking: m.blocking, open, icon: reviews === 0 ? 'question' : reviews === open ? 'review' : 'mixed' };
 }
+
+/**
+ * Number as a mark shows it: above `max` it reads "max+" so a mark keeps its width (acceptance round 4, "viele"). The words
+ * for screen readers and the tooltip keep the exact number.
+ */
+export const capCount = (n: number, max: number) => (n > max ? `${max}+` : String(n));

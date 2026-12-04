@@ -8,6 +8,14 @@
  * Design tokens (shadcn-svelte zinc scale in OKLCH plus one accent). Hand-maintained, see docs/STATUS.md for the toolchain workaround.
  * Accent = --ui-accent*, used for the active navigation entry, primary calls to action and focus.
  */
+/*
+ * Layout, not colour: the phone's home bar and the extra height of the line above the tab bar when the numbers are not
+ * current (acceptance round 4). Bottom offsets of the page, the undo notice and the review bar add both.
+ */
+html {
+	--safe-bottom: env(safe-area-inset-bottom, 0px);
+	--tabbar-extra: 0px;
+}
 :root {
 	--radius: 0.625rem;
 	--background: oklch(1 0 0);

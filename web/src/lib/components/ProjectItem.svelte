@@ -13,7 +13,7 @@
 	import MenuItem from './app/MenuItem.svelte';
 	import Self from './ProjectItem.svelte';
 	import AttentionMark from './AttentionMark.svelte';
-	import { markOf } from '#lib/sidebarAttention.js';
+	import { markOf, capCount } from '#lib/sidebarAttention.js';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import Star from '@lucide/svelte/icons/star';
@@ -163,9 +163,10 @@
 		{/if}
 		<button class={['flex min-h-9 min-w-0 flex-1 items-center py-1 text-left text-sm', !mine && depth === 0 ? 'gap-1.5' : 'gap-2']} aria-current={selectedID === project.id ? 'page' : undefined} onclick={() => onselect(project.id)}>
 			<span class="w-3.5 shrink-0 text-center text-[17px] leading-none font-semibold" style:color={workspace.colorOf(project.id)} aria-hidden="true">#</span>
-			<span class="truncate">{project.name}</span>
+			<span class="truncate" title={project.name} data-testid="project-name">{project.name}</span>
 			{#if !mine && depth === 0}
-				<span class="text-muted-foreground ml-auto flex min-w-0 shrink items-center gap-1 text-xs" title={t('sidebar.sharedIcon', { name: project.ownerName ?? '' })} data-testid="shared-marker">
+				<!-- Crowded row (big numbers): the owner name gives way first, down to its icon (name in the tooltip); then the project name (acceptance round 4). -->
+				<span class="text-muted-foreground ml-auto flex min-w-3.5 shrink-[50] items-center gap-1 overflow-hidden text-xs" title={t('sidebar.sharedIcon', { name: project.ownerName ?? '' })} data-testid="shared-marker">
 					<Users class="size-3.5 shrink-0" aria-hidden="true" />
 					{#if project.ownerName}<span class="max-w-20 truncate">{project.ownerName}</span>{/if}
 				</span>
@@ -173,7 +174,7 @@
 			<!-- Shared rows: the owner name already pushes it right (ml-auto); no extra margin, so name, mark and count fit in one line. -->
 			<AttentionMark class={!mine && depth === 0 ? '' : 'ml-auto'} {mark} testid="project-attention" />
 		</button>
-		{#if count > 0}<span class="text-muted-foreground group-hover:hidden group-focus-within:hidden ml-1.5 inline-flex shrink-0 items-center gap-px pr-1 text-xs" data-tabular data-testid="project-count" title={openTasks}><!-- Task icon: the count is visibly not another mark, also on the phone without a tooltip (acceptance round 3). --><ListTodo class="size-3 shrink-0" aria-hidden="true" data-icon="tasks" /><span aria-hidden="true">{count}</span><span class="sr-only">{openTasks}</span></span>{/if}
+		{#if count > 0}<span class="text-muted-foreground group-hover:hidden group-focus-within:hidden ml-1.5 inline-flex shrink-0 items-center gap-px pr-1 text-xs" data-tabular data-testid="project-count" title={openTasks}><!-- Task icon: the count is visibly not another mark, also on the phone without a tooltip (acceptance round 3). --><ListTodo class="size-3 shrink-0" aria-hidden="true" data-icon="tasks" /><span aria-hidden="true">{capCount(count, 99)}</span><span class="sr-only">{openTasks}</span></span>{/if}
 		<Popover
 			label={t('projects.menu', { name: project.name })}
 			align="end"
