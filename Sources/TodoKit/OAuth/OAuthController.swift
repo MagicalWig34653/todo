@@ -337,12 +337,20 @@ struct OAuthController: RouteCollection {
                 byName = ConnectionNames.display(by, clientName: try await OAuthClient.find(by.clientID, on: db)?.name)
             }
             out["brain_revocation"] = .object(["audit_id": .string(try row.requireID().uuidString), "at": iso(row.createdAt), "quote": .string(row.quote),
-                "by_name": .string(byName), "undoable": .bool(BrainConnectionUndo.undoable(row, target: g, now: now))])
+                "by_name": .string(byName), "undoable": .bool(BrainConnectionUndo.undoable(row, target: g, now: now)),
+                "undo_until": iso(row.createdAt.addingTimeInterval(BrainConnectionUndo.window))])
         }
+        // The latest sign-in the person confirmed in the last 7 days: still waiting, missed, or collected by the service.
         if !g.revoked, let device = try await OAuthSecret.query(on: db).filter(\.$grantID == g.requireID()).filter(\.$kind == "device")
-            .filter(\.$consumed == false).sort(\.$expiresAt, .descending).first(),
+            .sort(\.$expiresAt, .descending).first(),
            device.expiresAt > now.addingTimeInterval(-7 * 86_400) {
-            out["sign_in"] = .object(["state": .string(device.expiresAt > now ? "waiting" : "missed"), "until": iso(device.expiresAt)])
+            let confirmed = device.expiresAt.addingTimeInterval(-ConnectionRequestService.collectWindow)
+            if device.consumed {
+                out["sign_in"] = .object(["state": .string("collected"), "at": iso(device.consumedAt ?? confirmed), "confirmed_at": iso(confirmed)])
+            } else {
+                out["sign_in"] = .object(["state": .string(device.expiresAt > now ? "waiting" : "missed"), "until": iso(device.expiresAt),
+                                          "confirmed_at": iso(confirmed)])
+            }
         }
         if !g.revoked, let change = try await BrainConnectionUndo.latestChange(of: g, on: db, now: now) {
             let rows = change.rows.isEmpty ? [change.row] : change.rows
@@ -353,7 +361,8 @@ struct OAuthController: RouteCollection {
             out["brain_change"] = .object(["audit_id": .string(try change.row.requireID().uuidString), "kind": .string(change.row.kind),
                 "at": iso(change.row.createdAt), "quote": .string(change.row.quote), "added_project_ids": .array(added),
                 "removed_project_ids": .array(removed), "added_scopes": .strings(scopes),
-                "undoable": .bool(BrainConnectionUndo.undoable(change.row, target: g, now: now))])
+                "undoable": .bool(BrainConnectionUndo.undoable(change.row, target: g, now: now)),
+                "undo_until": iso(change.row.createdAt.addingTimeInterval(BrainConnectionUndo.window))])
         }
         return out
     }
@@ -370,6 +379,7 @@ struct OAuthController: RouteCollection {
                  "last_used_at": g.lastUsedAt.map { .string(ISO8601DateFormatter().string(from: $0)) } ?? .null]
         out.merge(base) { $1 }
         out["revoked_at"] = g.revokedAt.map(iso) ?? .null
+        out["created_at"] = g.createdAt.map(iso) ?? .null
         return .object(out)
     }
     struct GrantName: Content { var name: String }

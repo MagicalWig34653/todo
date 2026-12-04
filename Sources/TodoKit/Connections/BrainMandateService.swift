@@ -62,9 +62,14 @@ struct BrainAuditDTO: Content {
     var addedScopes: [String]?
     var undoneAt: Date?
     var undoable = false
+    /// Creation date of the changed connection; tells two connections with the same name apart.
+    var subjectCreatedAt: Date?
+    /// Last moment the person can undo the change (only while `undoable`).
+    var undoUntil: Date?
 
     private enum Keys: String, CodingKey {
         case id, kind, taskID, projectID, subjectID, grantID, quote, note, createdAt, subjectName, projectName, addedScopes, undoneAt, undoable
+        case subjectCreatedAt, undoUntil
     }
     func encode(to encoder: any Encoder) throws {
         var c = encoder.container(keyedBy: Keys.self)
@@ -76,6 +81,7 @@ struct BrainAuditDTO: Content {
         try c.encodeIfPresent(addedScopes, forKey: .addedScopes)
         if let undoneAt { try c.encode(undoneAt, forKey: .undoneAt) } else { try c.encodeNil(forKey: .undoneAt) }
         try c.encode(undoable, forKey: .undoable)
+        try c.encodeIfPresent(subjectCreatedAt, forKey: .subjectCreatedAt); try c.encodeIfPresent(undoUntil, forKey: .undoUntil)
     }
     init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
@@ -87,6 +93,7 @@ struct BrainAuditDTO: Content {
         subjectName = try c.decodeIfPresent(String.self, forKey: .subjectName); projectName = try c.decodeIfPresent(String.self, forKey: .projectName)
         addedScopes = try c.decodeIfPresent([String].self, forKey: .addedScopes); undoneAt = try c.decodeIfPresent(Date.self, forKey: .undoneAt)
         undoable = try c.decodeIfPresent(Bool.self, forKey: .undoable) ?? false
+        subjectCreatedAt = try c.decodeIfPresent(Date.self, forKey: .subjectCreatedAt); undoUntil = try c.decodeIfPresent(Date.self, forKey: .undoUntil)
     }
 
     init(_ a: BrainDecisionAudit) throws {
@@ -100,7 +107,9 @@ struct BrainAuditDTO: Content {
         grantID = a.grantID; quote = a.quote; note = nil; createdAt = a.createdAt
         undoneAt = a.undoneAt
         if a.kind.hasPrefix("connection.") { noProject = a.projectID == a.targetGrantID }
-        if let d = a.detail { addedScopes = d.split(separator: " ").map(String.init) }
+        // A rejected request keeps the requested name in `detail`; every other kind keeps the added scopes there.
+        if a.kind == "connection.request_rejected" { subjectName = a.detail }
+        else if let d = a.detail { addedScopes = d.split(separator: " ").map(String.init) }
     }
 }
 
@@ -216,9 +225,13 @@ enum BrainMandateService {
         for a in changes {
             var dto = try BrainAuditDTO(a)
             let target = byID[a.targetGrantID]
-            if a.kind.hasPrefix("connection.") { dto.subjectName = target.map { ConnectionNames.display($0, clientName: clients[$0.clientID]) } }
+            if a.kind.hasPrefix("connection."), a.kind != "connection.request_rejected" {
+                dto.subjectName = target.map { ConnectionNames.display($0, clientName: clients[$0.clientID]) }
+                dto.subjectCreatedAt = target.flatMap(\.createdAt)
+            }
             if !dto.noProject { dto.projectName = names[a.projectID] }
             dto.undoable = BrainConnectionUndo.undoable(a, target: target)
+            if dto.undoable { dto.undoUntil = a.createdAt.addingTimeInterval(BrainConnectionUndo.window) }
             changeDTOs.append(dto)
         }
         var decisionDTOs: [BrainAuditDTO] = []

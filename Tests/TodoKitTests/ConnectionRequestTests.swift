@@ -140,11 +140,11 @@ final class ConnectionRequestTests: XCTestCase {
             XCTAssertEqual(tokens.status, .ok, "\(tokens.body ?? [:])")
             let access = try XCTUnwrap(tokens.body?["access_token"] as? String)
             XCTAssertNotNil(tokens.body?["refresh_token"] as? String)
-            // Collected: the old tokens end now (without revoking the connection), nothing waits any more.
+            // Collected: the old tokens end now (without revoking the connection); the app says the service signed in.
             let old = try await e.f.rpc("tools/list", access: e.watcher)
             XCTAssertEqual(old.status, .unauthorized)
             let collected = try await grantJSON(e, e.watcherGrant)
-            XCTAssertTrue(collected["sign_in"] is NSNull || collected["sign_in"] == nil, "\(collected)")
+            XCTAssertEqual((collected["sign_in"] as? [String: Any])?["state"] as? String, "collected", "\(collected)")
             let projects = try await call(e, access, "list_projects", [:])
             XCTAssertTrue(projects.text.contains(e.p2.uuidString), projects.text)
             let again = try await poll(e, device: device, client: client)
@@ -458,6 +458,60 @@ final class ConnectionRequestTests: XCTestCase {
             XCTAssertEqual((g["sign_in"] as? [String: Any])?["state"] as? String, "missed", "\(g)")
             let ok = try await e.f.rpc("tools/list", access: e.watcher)
             XCTAssertEqual(ok.status, .ok)
+        }
+    }
+
+    /// Round 2 finding 3: a rejected request stands in the protocol with name and quote; it changes nothing, so nothing to undo.
+    func testARejectedRequestIsInTheProtocol() async throws {
+        try await run { e in
+            try await mandate(e)
+            let r = try await request(e, ["name": "Wächter (Mac)", "addProjectIDs": [e.p2.uuidString]])
+            _ = try await decide(e, try XCTUnwrap(r.json?["actionRequestID"] as? String), "reject")
+            let found = try await audit(e).first { $0["kind"] as? String == "connection.request_rejected" }
+            let row = try XCTUnwrap(found)
+            XCTAssertEqual(row["subjectName"] as? String, "Wächter (Mac)")
+            XCTAssertEqual(row["quote"] as? String, "Lino: melde den Wächter neu an und gib ihm Excluded frei")
+            XCTAssertEqual(row["undoable"] as? Bool, false)
+            XCTAssertNil(row["addedScopes"] as? [String])
+            XCTAssertNil(row["undoUntil"] as? String)
+        }
+    }
+
+    /// Round 2 findings 2 and 4: every connection carries its creation date (two same-name connections can be told apart)
+    /// and every undoable change says until when it can be undone.
+    func testCreationDateAndUndoDeadlineAreVisible() async throws {
+        try await run { e in
+            try await mandate(e)
+            let g = try await grantJSON(e, e.watcherGrant)
+            XCTAssertNotNil(g["created_at"] as? String, "\(g)")
+            _ = try await call(e, e.brain, "revoke_connection", ["grantID": e.watcherGrant.uuidString, "quote": "Lino: räum auf"])
+            let revoked = try await grantJSON(e, e.watcherGrant)
+            let info = try XCTUnwrap(revoked["brain_revocation"] as? [String: Any])
+            let until = try XCTUnwrap((info["undo_until"] as? String).flatMap { ISO8601DateFormatter().date(from: $0) }, "\(info)")
+            XCTAssertEqual(until.timeIntervalSinceNow, BrainConnectionUndo.window, accuracy: 120)
+            let found = try await audit(e).first { $0["kind"] as? String == "connection.revoked" }
+            let row = try XCTUnwrap(found)
+            XCTAssertNotNil(row["subjectCreatedAt"], "\(row)")
+            XCTAssertNotNil(row["undoUntil"], "\(row)")
+        }
+    }
+
+    /// Round 2 finding 3: after the service collected its new sign-in the connection says so ("Dienst angemeldet um …").
+    func testCollectedSignInIsShown() async throws {
+        try await run { e in
+            try await mandate(e)
+            let r = try await request(e, ["name": "Wächter (Mac)", "addProjectIDs": [e.p2.uuidString]])
+            _ = try await decide(e, try XCTUnwrap(r.json?["actionRequestID"] as? String), "confirm")
+            let waiting = try await grantJSON(e, e.watcherGrant)
+            XCTAssertEqual((waiting["sign_in"] as? [String: Any])?["state"] as? String, "waiting")
+            XCTAssertNotNil((waiting["sign_in"] as? [String: Any])?["confirmed_at"] as? String)
+            let tokens = try await poll(e, device: try XCTUnwrap(r.json?["deviceCode"] as? String), client: try XCTUnwrap(r.json?["clientID"] as? String))
+            XCTAssertEqual(tokens.status, .ok, "\(tokens.body ?? [:])")
+            let g = try await grantJSON(e, e.watcherGrant)
+            let signIn = try XCTUnwrap(g["sign_in"] as? [String: Any], "\(g)")
+            XCTAssertEqual(signIn["state"] as? String, "collected")
+            XCTAssertNotNil(signIn["at"] as? String)
+            XCTAssertNotNil(g["brain_change"] as? [String: Any], "the change box stays, so the person sees what is new")
         }
     }
 

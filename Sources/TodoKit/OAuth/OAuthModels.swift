@@ -35,10 +35,13 @@ final class OAuthGrant: Model, @unchecked Sendable {
     /// Connections this one took over, oldest first (ADR 0036); nil for a connection that took over nothing.
     @OptionalField(key: "predecessors") var predecessors: [UUID]?
     @OptionalField(key: "taken_over_at") var takenOverAt: Date?
+    /// When the connection was created (card 5DE65616: tells two connections with the same name apart). Older rows are
+    /// backfilled with the creation date of their client.
+    @OptionalField(key: "created_at") var createdAt: Date?
     init() {}
     init(userID: UUID, clientID: UUID, resource: String, scopes: [String], projects: [UUID], name: String? = nil) {
         self.userID = userID; self.clientID = clientID; self.resource = resource
-        self.scopes = scopes; explicitProjects = projects; revoked = false; self.name = name
+        self.scopes = scopes; explicitProjects = projects; revoked = false; self.name = name; createdAt = Date()
     }
     /// Set by `resolveProjects(on:)` (ADR 0037); never stored.
     var resolvedProjects: [UUID]?

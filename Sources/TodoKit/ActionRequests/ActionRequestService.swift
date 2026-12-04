@@ -190,6 +190,7 @@ struct ActionRequestService: Sendable {
             case "pending":
                 guard r.expiresAt > Date() else { r.state = "expired"; try await r.save(on: tx); throw Abort(.gone, reason: "request_expired") }
                 r.state = "rejected"; r.decidedAt = Date(); try await r.save(on: tx)
+                try await ConnectionRequestService.recordRejection(r, on: tx)
                 return r
             case "expired": throw Abort(.gone, reason: "request_expired")
             default: throw Abort(.conflict, reason: "already_decided")

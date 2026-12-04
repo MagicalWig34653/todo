@@ -233,6 +233,20 @@ enum ConnectionRequestService {
         return code
     }
 
+    /// Card 5DE65616 (Abnahme R2, Kapitel 8.5): a rejected request stands in the protocol as "Antrag … abgelehnt".
+    /// Nothing changed, so there is nothing to undo; `detail` keeps the requested name (a new connection has no row yet).
+    static func recordRejection(_ r: ActionRequest, on tx: any Database) async throws {
+        guard r.tool == tool, let requester = r.args["requester"].flatMap(UUID.init(uuidString:)),
+              let mandate = try await BrainMandate.query(on: tx).filter(\.$userID == r.userID).filter(\.$grantID == requester)
+                  .sort(\.$createdAt, .descending).first(), let mandateID = mandate.id else { return }
+        let target = r.args["grantID"].flatMap(UUID.init(uuidString:)) ?? requester
+        let row = BrainConnectionAudit()
+        row.mandateID = mandateID; row.userID = r.userID; row.grantID = requester; row.targetGrantID = target
+        row.kind = "connection.request_rejected"; row.projectID = target; row.quote = r.args["quote"] ?? ""
+        row.detail = r.args["name"]; row.createdAt = r.decidedAt ?? Date()
+        try await row.save(on: tx)
+    }
+
     static let action = ConfirmableAction(tool: tool,
         describe: { args, user, db in try await describe(args, user: user, on: db) },
         execute: { args, user, db in try await execute(args, user: user, on: db) },
