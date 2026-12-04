@@ -1,6 +1,6 @@
 # Status
 
-## Nachtrag 04.12.2026 (17): Prüfkarte für Server-Änderungen geht an die Agenten-Verbindung (Karte `D784060E`, Erwartung f-8295eda5; Backend + PWA, kein Deploy)
+## Nachtrag 04.12.2026 (18): Prüfkarte für Server-Änderungen geht an die Agenten-Verbindung (Karte `D784060E`, Erwartung f-8295eda5; Backend + PWA, kein Deploy)
 
 - Vorgefunden: „Holen“ in Branch/PR und Prüfkarte (Schalter am Ziel, Standard an) seit 2.12. gebaut; die Karte hatte keine Zuständigkeit (ADR 0042 Nachtrag). Offen war „zugewiesen an die Agenten-Verbindung des Projekts“.
 - Neu (Server): Karten können einer Verbindung des Projekts übergeben werden: `tasks.assignee_connection_id`/`_name` (Migration `AddTaskAssigneeConnection`, additiv), `PUT /v1/tasks/{id}/assignee-connection {connectionID|null}` (edit; nur Verbindungen aus `GET /v1/projects/{id}/connections`, sonst `invalid_connection`; ohne Schlüssel `connection_required`), Aktivität `task.connection_assigned`. MCP `list_for_me` der Verbindung listet diese Karten. `assignments.yaml` 1.2.0, `oauth-mcp.yaml` 1.31.0, Handbuch 1.74.0.

@@ -2,10 +2,9 @@
 
 ## Checkpoint 04.12.2026: Prüfkarte an die Agenten-Verbindung (`D784060E`)
 
-- Stand: Prüfkarte nach „Holen“ geht an die zuletzt genutzte Verbindung des Projekts (`PUT /v1/tasks/{id}/assignee-connection`, `list_for_me`). Details in STATUS.md (Nachtrag 17).
+- Stand: Prüfkarte nach „Holen“ geht an die zuletzt genutzte Verbindung des Projekts (`PUT /v1/tasks/{id}/assignee-connection`, `list_for_me`). Details in STATUS.md (Nachtrag 18).
 - Nächster Schritt: Abnahme; danach ggf. Verbindung im Kartenfenster wählbar machen.
 
-## Checkpoint 04.12.2026: Brain verwaltet Verbindungen, Nachforderung R3 (`5DE65616`, f-97ce0d65)
 ## Checkpoint 04.12.2026: Brain verwaltet Verbindungen, Runde 5 (`5DE65616`, f-97ce0d65)
 
 - Stand: siehe STATUS Nachtrag (17), (16), (15) und (12).
