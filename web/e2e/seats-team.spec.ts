@@ -320,6 +320,8 @@ test('Vaty: loading, load error with retry, stale note in plain words', async ()
 		await expect(view(vaty)).not.toContainText('Brain');
 		// No green "Live" next to an old report (Abnahme R2, M1).
 		await expect(vaty.getByTestId('seats-live')).toHaveCount(0);
+		// The age stands once, in the note, not again right above it (Abnahme R3, N2).
+		await expect(vaty.getByTestId('seats-last-report')).toHaveCount(0);
 		await expect(tile(vaty, 'claude-1').getByTestId('seat-last-sign')).toHaveText(/^Lebenszeichen vor (4[89]|5\d) Min\.$/);
 		await expect(tile(vaty, 'claude-1').getByTestId('seat-since')).toHaveText(/1 Std\./);
 		expect(await textContrast(note.locator('p')), `stale note ${mode}`).toBeGreaterThanOrEqual(4.5);
@@ -329,6 +331,33 @@ test('Vaty: loading, load error with retry, stale note in plain words', async ()
 	await vaty.unroute('**/v1/seats');
 	await vaty.setViewportSize({ width: 1280, height: 1000 });
 	await scheme(vaty, 'light');
+});
+
+/** A refresh that fails while the shown report is still fresh (phone without network): no green "Live" next to the warning (Abnahme R3, M1). */
+test('Vaty: a failed refresh keeps the data and drops "Live"', async () => {
+	test.setTimeout(90_000);
+	for (const [width, mode, busy] of [[1280, 'light', true], [390, 'dark', false]] as const) {
+		await vaty.unroute('**/v1/seats');
+		await vaty.setViewportSize({ width, height: width === 1280 ? 1000 : 1900 });
+		await scheme(vaty, mode);
+		await expect(vaty.getByTestId('seat-tile')).toHaveCount(5);
+		await expect(vaty.getByTestId('seats-live')).toHaveText('Live');
+		await vaty.route('**/v1/seats', (route) => route.abort());
+		// A new report from Lino makes the open page fetch again; that fetch fails.
+		await publish(report({ claude3Busy: busy }));
+		const warn = vaty.getByTestId('seats-refresh-failed');
+		await expect(warn).toHaveText('Aktualisierung fehlgeschlagen, es wird der letzte bekannte Stand gezeigt.', { timeout: 20_000 });
+		await expect(vaty.getByTestId('seat-tile')).toHaveCount(5);
+		await expect(vaty.getByTestId('seats-live')).toHaveCount(0);
+		await expect(vaty.getByTestId('seats-last-report')).toHaveText(/^Letzte Meldung /);
+		expect(await textContrast(warn), `refresh warning ${mode}`).toBeGreaterThanOrEqual(4.5);
+		await noOverflow(vaty, `Vaty refresh failed ${width} px ${mode}`);
+		await shot(vaty, `vaty-aktualisierung-fehlgeschlagen-${width}-${mode === 'light' ? 'hell' : 'dunkel'}`);
+	}
+	await vaty.unroute('**/v1/seats');
+	await vaty.setViewportSize({ width: 1280, height: 1000 });
+	await scheme(vaty, 'light');
+	await expect(vaty.getByTestId('seats-live')).toHaveText('Live');
 });
 
 test('Lino sees everything as before plus who sees the seats', async () => {
@@ -382,7 +411,7 @@ test('Lino switches team LAB off and Vaty sees the empty page', async () => {
 	await expect(vaty.getByTestId('seats-empty')).toBeVisible({ timeout: 20_000 });
 	await expect(vaty.getByTestId('seats-empty')).toContainText('Noch keine Plätze');
 	await expect(vaty.getByTestId('seats-empty')).toContainText(
-		'Hier erscheinen Plätze, sobald deine Agenten welche belegen oder jemand aus deinen Teams seine Plätze mit dir teilt.'
+		'Hier erscheinen Plätze, sobald in deinem Konto welche belegt sind oder jemand aus deinen Teams seine Plätze mit dir teilt.'
 	);
 	await expect(view(vaty)).not.toContainText('Brain');
 	await expect(vaty.getByTestId('seat-tile')).toHaveCount(0);
