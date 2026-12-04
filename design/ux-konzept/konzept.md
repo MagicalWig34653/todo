@@ -3,7 +3,7 @@
 Karte `607DB96E` (Zeitleiste: `8F6C48E2`). Reines Konzept auf Stand `d429788`, nichts umgebaut. Grundlage:
 [Ist-Aufnahme](ist-aufnahme.md). Bilder: [Übersichtstafel](tafel.png), [Wireframes](wireframes/index.html)
 (PNGs in `wireframes/png/`, neu rendern aus `web/`: `node ../design/ux-konzept/wireframes/render.mjs`).
-Nachtrag 3.12.2026: §10 „Chat sichtbarer machen“ (Karte `8085EBED`), Mockups in `chat/png/`, Kurzfassung für Lino: [chat/kurzfassung-r4.pdf](chat/kurzfassung-r4.pdf).
+Nachtrag 3.12.2026: §10 „Chat sichtbarer machen“ (Karte `8085EBED`), Mockups in `chat/png/`, Kurzfassung für Lino: [chat/kurzfassung-r5.pdf](chat/kurzfassung-r5.pdf).
 
 ## 0. Empfehlung
 
@@ -225,7 +225,7 @@ E2E, hell/dunkel, Desktop/Handy, Weiterleitungen alter Adressen.
    Kalender und automatischer Start verschieben sich mit).
 3. **Modus Klassisch/Projektmanagement:** (a, empfohlen) abschaffen, Agenten-Elemente zeigen sich bei Daten · (b) als Projekt-Einstellung behalten.
 
-4. **Chat (§10):** Laufzeit, Begrenzung, Befugnisse und Schreibrolle hat Lino am 3.12.2026 entschieden (§10.0). Offen sind noch sieben Fragen; die stellt das Brain einzeln an Karte `8085EBED`; Wortlaut in [chat/kartentexte.md](chat/kartentexte.md).
+4. **Chat (§10):** Laufzeit, Begrenzung, Befugnisse (3.12.2026) sowie alle sieben Rückfragen (4.12.2026) hat Lino entschieden (§10.0). Offen ist nichts mehr; die Fragen stellte das Brain einzeln an Karte `8085EBED`; die stellt das Brain einzeln an Karte `8085EBED`; Wortlaut in [chat/kartentexte.md](chat/kartentexte.md).
 
 ## 9. Folgen für die Apple-App
 
@@ -237,14 +237,14 @@ und ältere App-Versionen dürfen das neue Feld beim Speichern der Planung nicht
 
 Reines Konzept auf Stand `b42de2da`, nichts gebaut. Anlass (Lino, 3.12.2026, 19:40): Der Chat soll deutlich präsenter werden.
 Zwei Ideen waren zu prüfen: (1) ein persönlicher Assistenten-Chat in der Seitenleiste je Nutzer, (2) ein Reiter „Chat“ je Projekt
-neben Überblick und Deploy. Kurzfassung für Lino: [chat/kurzfassung-r4.pdf](chat/kurzfassung-r4.pdf). Alle Bilder: `chat/png/`, Dateinamen enden auf die Fassung (`-r3`; in Fassung 4 geändert und deshalb `-r4`: die Kurzfassung und `assistent-nicht-frei`)
+neben Überblick und Deploy. Kurzfassung für Lino: [chat/kurzfassung-r5.pdf](chat/kurzfassung-r5.pdf). Alle Bilder: `chat/png/`, Dateinamen enden auf die Fassung (`-r3`; in Fassung 4 geändert und deshalb `-r4`: die Kurzfassung und `assistent-nicht-frei`)
 (neu rendern aus `web/`: `node ../design/ux-konzept/chat/render.mjs`, prüft Kontrast und Überlauf, Stand: 0 Befunde).
 
-### 10.0 Empfehlung und Entschiedenes
+### 10.0 Entschiedenes
 
-1. **Ein Chat-Kern, zwei Einstiege (Variante C).** Reiter „Chat“ im Projekt für das Team, „Assistent“ in der Seitenleiste für
+1. **Ein Chat-Kern, zwei Einstiege (Variante C, entschieden).** Reiter „Chat“ im Projekt für das Team, „Assistent“ in der Seitenleiste für
    jede Person allein. Beide benutzen dieselben Gespräche, dasselbe Eingabefeld und dieselben Verweise auf Karten.
-2. **Zuerst der Reiter** (Schritt 10a): Er braucht keinen Runner und hilft Vaty sofort. Der Assistent folgt in zwei Stufen
+2. **Zuerst der Reiter** (Schritt 10a, entschieden): Er braucht keinen Runner und hilft Vaty sofort. Der Assistent folgt in zwei Stufen
    (10b lesen und antworten, 10c kommentieren und Aufträge ans Brain).
 
 **Entschieden von Lino (Kartenchat an `8085EBED`, Kommentar `EA8FE21C`, 3.12.2026, 20:54).** Das gilt, es ist keine Empfehlung mehr:
@@ -254,10 +254,22 @@ neben Überblick und Deploy. Kurzfassung für Lino: [chat/kurzfassung-r4.pdf](ch
 | Laufzeit | „Mac/Runner aus: Hinweis ‚Runner nicht erreichbar‘, kein API-Rückfall.“ | §10.6, Bild `assistent-runner-aus` |
 | Begrenzung und Nutzer | „Kontingent vorerst unbegrenzt.“ „Vaty zahlt Ultra und darf ihn voll nutzen; keine weiteren Nutzer.“ „Chats dürfen Ultra und die Pro-Konten nutzen.“ | §10.7, §10.8, Bild `assistent-nicht-frei` |
 | Befugnisse | „Der Chat darf Karten kommentieren und Aufträge ans Brain geben; erweiterbar halten.“ | §10.5, Bilder `assistent`, `assistent-kommentar` |
-| Schreibrolle | „Chatten darf jeder mit Rolle ‚Bearbeiten‘.“ Worauf sich der Satz bezieht, ist **Auslegung** dieser Sitzung (Projekt-Chat), siehe §10.3 und offene Frage 7. | §10.3, §10.8, Bild `projekt-chat-nur-lesen` |
+| Schreibrolle | „Chatten darf jeder mit Rolle ‚Bearbeiten‘.“ Dass der Satz für den Projekt-Chat gilt, hat Lino am 4.12. bestätigt (Frage 7). | §10.3, §10.8, Bild `projekt-chat-nur-lesen` |
 | Telefonie | „Telefonie T2 nutzt dieselbe Assistenten-Logik, gemeinsam entwerfen.“ | §10.9 |
 
-Der Wortlaut stammt aus den Abnahmeberichten des Brain (dort in Teilen zitiert, deshalb hier als einzelne Sätze); die Konzeptsitzung war nicht bei Todolino angemeldet und hat den Kommentar
+**Entschieden von Lino als Antwort auf die Rückfragen an Karte `8085EBED` (4.12.2026, ab 07:22).** Wortlaut wie vom Brain übermittelt:
+
+| Frage | Linos Antwort | Folge im Konzept |
+|---|---|---|
+| 1 Variante | „Empfohlen: beides auf einem gemeinsamen Chat-Kern, zuerst Reiter ‚Chat‘ im Projekt, danach der Assistent in der Seitenleiste“ | Variante C gilt (§10.2); Reihenfolge 10a, dann 10b und 10c |
+| 2 Ort des Chats | „Empfohlen: Ja, der Reiter ist der eine Ort; die alte Adresse leitet um“ | Reiter ersetzt Kopfknopf, Panel-Abschnitt und Kommentar-Dialog (§10.3, ändert §4) |
+| 3 Aufträge von Vaty | „Alle Aufträge starten sofort, das Brain fragt nur bei Unklarheit zurück“ | keine Freigabe durch Lino vor dem Start (§10.5); weicht von der früheren Empfehlung ab |
+| 5 Mitteilungen | „Empfohlen: Nur Erwähnungen mit @ und Antworten in eigenen Kartengesprächen; Projekt-Chat je Projekt zuschaltbar“ | Tabelle in §10.10 gilt |
+| 6 Weitere Personen | „Empfohlen: Du trägst das Konto in der Verwaltung ein; andere sehen ‚vorerst nur für Lino und Vaty‘ und können bei dir anfragen“ | Liste der Konten in der Verwaltung, Anfrage an Lino (§10.7, §10.8) |
+| 7 Schreibrolle im Projekt-Chat | „Empfohlen: Ja, Projekt-Chat ab ‚Bearbeiten‘; an einzelnen Karten schreibt ‚Kommentieren‘ weiter wie heute“ | „Kommentieren“ liest im Projekt-Chat nur noch mit (§10.3) |
+| 4 Kundenprojekte | „Kunden Projekte und andere Projekte sollen nicht mehr unterschieden werden. Ist also egal“ | der Assistent liest jedes Projekt, das die Person sehen darf; kein Schalter je Projekt (§10.8); weicht von der früheren Empfehlung ab |
+
+Der Wortlaut des Kommentars `EA8FE21C` stammt aus den Abnahmeberichten des Brain (dort in Teilen zitiert, deshalb hier als einzelne Sätze); die Konzeptsitzung war nicht bei Todolino angemeldet und hat den Kommentar
 nicht selbst gelesen. Auslegungen dieser Sitzung sind in den Abschnitten als **Annahme** markiert.
 
 ### 10.1 Heute (am Code belegt)
@@ -275,7 +287,7 @@ Projektreiter heute: Aufgaben · Überblick (nur im Modus Projektmanagement) · 
 
 ![Vier Varianten im Vergleich](chat/png/varianten-desktop-hell-r3.png)
 
-| | A nur Assistent | B nur Reiter „Chat“ | **C beides, ein Kern (empfohlen)** | D „Chat“ als 6. Hauptbereich |
+| | A nur Assistent | B nur Reiter „Chat“ | **C beides, ein Kern (entschieden)** | D „Chat“ als 6. Hauptbereich |
 |---|---|---|---|---|
 | Team sieht alles an einem Ort | nein | ja | ja | ja, aber ohne Projektbezug |
 | Hilfe über Projekte hinweg | ja | nein | ja | nein |
@@ -294,7 +306,7 @@ Schritt und setzt A darauf, ohne etwas zweimal zu bauen.
 ![Reiter Chat am Computer](chat/png/projekt-chat-desktop-hell-r3.png)
 
 - **Ort:** Reiter Aufgaben · Überblick · **Chat** · Deploy, mit Zähler „2 neu“. Der Reiter ist immer da (auch im klassischen Modus,
-  auch ohne Nachrichten). Er ersetzt den in §4 geplanten Kopfknopf „Chat“ samt Panel-Abschnitt und den heutigen Kommentar-Dialog.
+  auch ohne Nachrichten). Er ersetzt (entschieden, 4.12.) den in §4 geplanten Kopfknopf „Chat“ samt Panel-Abschnitt und den heutigen Kommentar-Dialog.
   Adresse `/project/<id>/chat`; `/project/<id>/comments` leitet um.
 - **Links die Gespräche des Projekts:** oben fest der **Projekt-Chat** (die heutigen Projekt-Kommentare), darunter „Gespräche an
   Karten“, neueste zuerst, mit letzter Nachricht, Absender, Zeit und „n neu“. Umschalter Alle · Nur neue.
@@ -314,7 +326,7 @@ Schritt und setzt A darauf, ohne etwas zweimal zu bauen.
   bist.“; „Senden“ bleibt aktiv, die wartende Nachricht trägt „Wartet auf Verbindung · wird von selbst gesendet“
   (`projekt-chat-offline`). Davon getrennt ist der Fehler „Nicht gesendet: Der Server hat nicht geantwortet.“ mit „Erneut senden“
   (`projekt-chat-fehler`).
-- **Rechte (Auslegung, nicht entschieden; offene Frage 7):** Lino hat entschieden „Chatten darf jeder mit Rolle ‚Bearbeiten‘“. Diese Sitzung bezieht den Satz auf den Projekt-Chat, weil der Assistent ohnehin nur für Lino und Vaty da ist (§10.8). Dann gilt: Lesen und Kommentieren = mitlesen, **Bearbeiten** und höher = schreiben. **Folge: Wer heute die Rolle „Kommentieren“ hat, verliert ein Recht.** Heute darf diese Rolle Projekt-Kommentare schreiben (`BERECHTIGUNGEN.md`); ersetzt der Reiter den Kommentar-Dialog (Frage 2), kann sie im Projekt nur noch mitlesen. Das widerspricht dem Grundsatz „nichts verschwindet“ aus §4 und braucht deshalb Linos ausdrückliche Antwort. Der Kartenchat an der einzelnen Karte bleibt in jedem Fall, wie er ist (schreiben ab Kommentieren). Die andere Lesart: Projekt-Chat weiter ab „Kommentieren“, „Bearbeiten“ gilt für den Assistenten. Wer mitliest, sieht dieselben Zähler „n neu“ am Projekt, am Reiter und am Gespräch. Ohne Schreibrecht steht statt
+- **Rechte (entschieden, 4.12.):** Lesen und Kommentieren = mitlesen, **Bearbeiten** und höher = schreiben. Lino hat die Folge gesehen und bestätigt: Wer heute die Rolle „Kommentieren“ hat, darf Projekt-Kommentare schreiben (`BERECHTIGUNGEN.md`) und kann im Projekt-Chat künftig nur noch mitlesen; das ist eine bewusste Ausnahme vom Grundsatz „nichts verschwindet“ aus §4. An einzelnen Karten schreibt „Kommentieren“ weiter wie heute. Wer mitliest, sieht dieselben Zähler „n neu“ am Projekt, am Reiter und am Gespräch. Ohne Schreibrecht steht statt
   des Feldes eine Erklärung mit „Rolle ‚Bearbeiten‘ anfragen“. Gespräche von Karten, die jemand nicht sehen darf, erscheinen nicht.
 
 ### 10.4 Assistent in der Seitenleiste
@@ -363,8 +375,8 @@ Schritt und setzt A darauf, ohne etwas zweimal zu bauen.
 **Annahmen dieser Sitzung zur Ausführung:** (1) Kommentar und Auftrag werden vor dem Senden im Wortlaut gezeigt und mit einem
 Tipp gesendet (Muster der Bestätigungsanfragen, ADR 0026), damit nichts im Namen einer Person hinausgeht, das sie nicht gesehen
 hat. (2) Ein Auftrag ans Brain landet mit Absender im Brain-Kanal und als Eintrag im Gespräch der Karte; das Brain behandelt ihn
-nach seinen eigenen Regeln (Vollmacht, Rückfragen an Lino). Ob Aufträge von Vaty vor dem Start Linos Freigabe
-brauchen, ist die offene Frage 3 (§10.14). Alles, was der Assistent tut, kann die Person auch selbst an derselben Stelle tun
+nach seinen eigenen Regeln (Vollmacht). **Entschieden (4.12.):** Alle Aufträge starten sofort, auch die von Vaty; es gibt keine
+Freigabe durch Lino vor dem Start, das Brain fragt nur bei Unklarheit zurück. Alles, was der Assistent tut, kann die Person auch selbst an derselben Stelle tun
 (Linos Regel vom 30.11.).
 
 ### 10.6 Laufzeit: nur über den Runner (entschieden)
@@ -398,7 +410,7 @@ Frage wartet und später beantwortet wird, statt nur abgelehnt zu werden, ist ei
 - **Weitere Personen:** Eine dritte Person bekommt den Assistenten nicht, auch nicht mit der Rolle „Bearbeiten“. Sie sieht an
   seiner Stelle „Der Assistent ist vorerst nur für Lino und Vaty da.“ mit „Bei Lino anfragen“ (`assistent-nicht-frei`). Den
   Reiter „Chat“ nutzt sie nach ihrer Rolle. Wie später jemand dazukommt (Lino trägt das Konto in der Verwaltung ein, oder es
-  bleibt fest bei zweien), ist die offene Frage 6.
+  bleibt fest bei zweien), ist entschieden (4.12.): Lino trägt das Konto in der Verwaltung ein; bis dahin können andere bei ihm anfragen.
 - **Unter dem Eingabefeld** steht nur die Laufzeit: „Läuft über den Runner · ohne Begrenzung“.
 - **Grenze des Abos selbst:** Ist ein Abo ausgelastet, nimmt der Runner das nächste. Sind alle ausgelastet, sagt die App das
   ehrlich („Die Claude-Abos sind gerade ausgelastet. Das liegt am Abo, nicht an Todolino. Voraussichtlich ab 22:10 geht es
@@ -412,15 +424,16 @@ Frage wartet und später beantwortet wird, statt nur abgelehnt zu werden, ist ei
 
 - **Wer den Assistenten hat (entschieden):** Lino und Vaty, „keine weiteren Nutzer“ (§10.7). Technisch eine Liste der Konten
   in der Verwaltung, anfangs mit diesen beiden.
-- **Wer im Reiter „Chat“ schreibt (Auslegung, offene Frage 7):** ab Rolle „Bearbeiten“ je Projekt; Folge für „Kommentieren“
+- **Wer im Reiter „Chat“ schreibt (entschieden, 4.12.):** ab Rolle „Bearbeiten“ je Projekt; Folge für „Kommentieren“
   siehe §10.3.
 - Der Assistent handelt im Namen der Person und hat nie mehr Rechte als sie (bestehender Grundsatz für Agenten und Apps).
   Es gibt keinen eigenen Zugriff des Assistenten an den Fachregeln vorbei; er benutzt dieselben Regeln wie REST und MCP.
 - Reiter „Chat“: Rollen wie in 10.3. Ein #-Verweis auf eine Karte, die der Leser nicht sehen darf, zeigt „Karte ohne Zugriff“.
 - Assistenten-Gespräche gehören dem Konto: im Datenexport enthalten, mit dem Konto gelöscht, einzeln löschbar („Löschen“ in der
   Liste der früheren Gespräche), für niemanden sonst lesbar.
-- **Kundenprojekte:** Auch über das Abo gehen Kartentexte an Anthropic. Vorschlag: je Projekt abschaltbar („Der Assistent darf
-  dieses Projekt nicht lesen“, Rolle Verwalten), für Kundenprojekte zunächst aus (offene Frage 4, §10.14).
+- **Kundenprojekte (entschieden, 4.12.):** Kunden- und andere Projekte werden nicht unterschieden. Der Assistent liest jedes
+  Projekt, das die Person sehen darf; einen Schalter je Projekt gibt es nicht. Hinweis ohne Entscheidungsbedarf: Auch über das
+  Abo gehen Kartentexte an Anthropic (`docs/PWA-DATENSCHUTZ.md` ergänzen).
 - Das Berechtigungskonzept `C10D41E1` bekommt ein Kapitel „Chat und Assistent“ mit genau diesen Punkten.
 
 ### 10.9 Gemeinsame Basis mit Telefonie T2
@@ -432,6 +445,8 @@ Gespräch, Laufzeit (Runner) und Zugang (Text jetzt, Sprache in T2). Die Regel a
 lokal verarbeitet.
 
 ### 10.10 Mitteilungen (Push)
+
+Entschieden (4.12.): nur Erwähnungen mit @ und Antworten in eigenen Kartengesprächen; der Projekt-Chat ist je Projekt zuschaltbar.
 
 | Ereignis | Voreinstellung | Abschaltbar |
 |---|---|---|
@@ -525,9 +540,6 @@ deshalb Quellen an jeder Antwort, und Kommentar wie Auftrag gehen erst nach eine
 
 ### 10.14 Offene Entscheidungen
 
-Entschieden und deshalb keine Frage mehr: Laufzeit, Begrenzung und Nutzerkreis, Befugnisse, Telefonie (§10.0). Offen sind sieben
-Punkte. Die Fragen stellt das Brain einzeln an Karte `8085EBED`, Empfehlung jeweils zuerst; fertiger Wortlaut in
-[chat/kartentexte.md](chat/kartentexte.md): (1) Variante, (2) Reiter „Chat“ ersetzt Kopfknopf und Panel-Abschnitt, (3) Aufträge
-ans Brain von Vaty mit oder ohne Linos Freigabe, (4) darf der Assistent Kundenprojekte lesen, (5) Mitteilungen, (6) wie weitere
-Personen später den Assistenten bekommen, (7) Schreibrolle im Projekt-Chat: „Bearbeiten“ (dann verliert „Kommentieren“ ein Recht)
-oder weiter „Kommentieren“. Nicht gefragt, sondern zurückgestellt: „@Assistent“ im Projekt-Chat kommt nicht in die erste Fassung.
+Keine. Lino hat alle sieben Rückfragen an Karte `8085EBED` am 4.12.2026 beantwortet (Wortlaut in §10.0, die gestellten Fragen in
+[chat/kartentexte.md](chat/kartentexte.md)). Zurückgestellt bleibt „@Assistent“ im Projekt-Chat; es kommt nicht in die erste
+Fassung. Nächster Schritt ist die Umsetzung von 10a, sobald sie beauftragt wird.

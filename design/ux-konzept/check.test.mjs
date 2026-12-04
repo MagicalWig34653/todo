@@ -51,7 +51,7 @@ const CHAT_SINGLE = ['neues-projekte-handy', 'apple-iphone-chat', 'apple-iphone-
 test('chat mockups exist in light and dark, desktop and phone, plus the variants board and the short PDF', () => {
 	const expected = [...CHAT.flatMap((v) => ['desktop', 'handy'].flatMap((d) => ['hell', 'dunkel'].map((s) => `chat/png/${v}-${d}-${s}-${v === 'assistent-nicht-frei' ? 'r4' : 'r3'}.png`))),
 		...CHAT_SINGLE.flatMap((v) => ['hell', 'dunkel'].map((s) => `chat/png/${v}-${s}-r3.png`)),
-		'chat/png/varianten-desktop-hell-r3.png', 'chat/png/varianten-desktop-dunkel-r3.png', 'chat/kurzfassung-r4.pdf', 'chat/kartentexte.md'];
+		'chat/png/varianten-desktop-hell-r3.png', 'chat/png/varianten-desktop-dunkel-r3.png', 'chat/kurzfassung-r5.pdf', 'chat/kartentexte.md'];
 	assert.deepEqual(expected.filter((f) => !existsSync(join(root, f)) || statSync(join(root, f)).size < 2000), []);
 	assert.doesNotMatch(readFileSync(join(root, 'chat/mockups.html'), 'utf8'), /https?:\/\/|@import/);
 	assert.match(readFileSync(join(root, 'konzept.md'), 'utf8'), /^## 10\. Chat/m);

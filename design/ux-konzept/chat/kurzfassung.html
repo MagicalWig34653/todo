@@ -36,35 +36,32 @@ figure.w img{width:84%}
 
 <section>
 <h1>Chat sichtbarer machen</h1>
-<p class="mut">Todolino · UX-Konzept Schritt 10 · Karte 8085EBED · Kurzfassung für Lino, Fassung 4 (r4), Stand 3.12.2026 · reines Konzept, nichts gebaut.<br>Lange Fassung für Agenten: <code>design/ux-konzept/konzept.md</code> §10. Alle Bilder sind Entwürfe (Mockups).</p>
+<p class="mut">Todolino · UX-Konzept Schritt 10 · Karte 8085EBED · Kurzfassung für Lino, Fassung 5 (r5), Stand 4.12.2026 · reines Konzept, nichts gebaut.<br>Lange Fassung für Agenten: <code>design/ux-konzept/konzept.md</code> §10. Alle Bilder sind Entwürfe (Mockups).</p>
 <p>Du willst, dass der Chat deutlich präsenter wird. Geprüft wurden deine zwei Ideen: ein persönlicher Assistent in der Seitenleiste und ein Reiter „Chat“ je Projekt.</p>
-<div class="box" style="padding:2mm 4mm"><b>Empfehlung:</b> beides bauen, auf einem gemeinsamen Chat-Kern. Zuerst der Reiter „Chat“ im Projekt (braucht keinen Runner, hilft Vaty sofort), danach der Assistent in zwei Stufen.</div>
-<h3>Schon entschieden (dein Kommentar an der Karte, 3.12., 20:54)</h3>
+<div class="box" style="padding:2mm 4mm"><b>Entschieden:</b> beides bauen, auf einem gemeinsamen Chat-Kern. Zuerst der Reiter „Chat“ im Projekt (braucht keinen Runner, hilft Vaty sofort), danach der Assistent in zwei Stufen.</div>
+<h3>Alles entschieden (dein Kommentar vom 3.12. und deine sieben Antworten vom 4.12.)</h3>
 <table>
 <tr><th style="width:30mm">Thema</th><th>Deine Entscheidung</th><th style="width:14mm">Seite</th></tr>
 <tr><td>Laufzeit</td><td>Nur über den Runner. Ist er aus: Hinweis „Runner nicht erreichbar“, kein Ausweichen auf die API.</td><td>6</td></tr>
 <tr><td>Begrenzung, Nutzer</td><td>Vorerst unbegrenzt. „Vaty zahlt Ultra und darf ihn voll nutzen; keine weiteren Nutzer.“ Die Chats laufen über Ultra und die Pro-Konten.</td><td>7</td></tr>
 <tr><td>Befugnisse</td><td>Der Chat darf Karten kommentieren und Aufträge ans Brain geben; erweiterbar gehalten.</td><td>5</td></tr>
-<tr><td>Wer chatten darf</td><td>„Chatten darf jeder mit Rolle ‚Bearbeiten‘.“ Worauf sich das bezieht, ist meine Auslegung, siehe Frage 7.</td><td>3</td></tr>
+<tr><td>Wer chatten darf</td><td>„Chatten darf jeder mit Rolle ‚Bearbeiten‘.“ </td><td>3</td></tr>
 <tr><td>Telefonie</td><td>T2 nutzt dieselbe Assistenten-Logik und wird gemeinsam entworfen.</td><td>8</td></tr>
+<tr><td>Variante (Frage 1)</td><td>Beides auf einem gemeinsamen Chat-Kern, zuerst der Reiter, danach der Assistent.</td><td>2</td></tr>
+<tr><td>Ort (Frage 2)</td><td>Der Reiter ist der eine Ort; die alte Adresse leitet um.</td><td>3</td></tr>
+<tr><td>Aufträge von Vaty (Frage 3)</td><td>Alle Aufträge starten sofort, das Brain fragt nur bei Unklarheit zurück.</td><td>5</td></tr>
+<tr><td>Kundenprojekte (Frage 4)</td><td>Kein Unterschied zwischen Kunden- und anderen Projekten.</td><td>7</td></tr>
+<tr><td>Mitteilungen (Frage 5)</td><td>Nur Erwähnungen mit @ und Antworten in eigenen Kartengesprächen; Projekt-Chat je Projekt zuschaltbar.</td><td>8</td></tr>
+<tr><td>Weitere Personen (Frage 6)</td><td>Du trägst das Konto in der Verwaltung ein; andere sehen „vorerst nur für Lino und Vaty“ und können bei dir anfragen.</td><td>7</td></tr>
+<tr><td>Schreibrolle (Frage 7)</td><td>Projekt-Chat ab „Bearbeiten“; an einzelnen Karten schreibt „Kommentieren“ weiter wie heute.</td><td>3</td></tr>
 </table>
-<h3>Was du noch entscheiden musst (das Brain stellt die Fragen an die Karte)</h3>
-<table>
-<tr><th style="width:8mm">#</th><th>Frage</th><th>Empfehlung</th><th style="width:14mm">Seite</th></tr>
-<tr><td>1</td><td>Welche Variante?</td><td>Beides auf einem Kern, Reiter zuerst</td><td>2</td></tr>
-<tr><td>2</td><td>Ersetzt der Reiter den geplanten Kopfknopf „Chat“?</td><td>Ja, ein Ort statt zwei</td><td>3</td></tr>
-<tr><td>3</td><td>Aufträge ans Brain von Vaty: gleich starten oder erst nach deiner Freigabe?</td><td>Erst nach deiner Freigabe</td><td>5</td></tr>
-<tr><td>4</td><td>Darf der Assistent Kundenprojekte lesen?</td><td>Je Projekt abschaltbar, für Kundenprojekte zunächst aus</td><td>7</td></tr>
-<tr><td>5</td><td>Welche Mitteilungen?</td><td>Nur Erwähnungen und Antworten</td><td>8</td></tr>
-<tr><td>6</td><td>Wie bekommt später eine weitere Person den Assistenten?</td><td>Du trägst das Konto in der Verwaltung ein; bis dahin nur du und Vaty</td><td>7</td></tr>
-<tr><td>7</td><td>Schreiben im Projekt-Chat ab „Bearbeiten“? Dann verliert „Kommentieren“ das heutige Recht auf Projekt-Kommentare.</td><td>Ja, wie dein Satz; an einzelnen Karten schreibt „Kommentieren“ weiter</td><td>3</td></tr>
-</table>
-<p class="mut">Aufwand: 10–13 Agententage in drei einzeln auslieferbaren Schritten (Seite 8). Diese Fassung (r4) ersetzt alle früheren Kurzfassungen.</p>
+<p><b>Offen ist nichts mehr.</b> Zurückgestellt bleibt „@Assistent“ im Projekt-Chat.</p>
+<p class="mut">Aufwand: 10–13 Agententage in drei einzeln auslieferbaren Schritten (Seite 8). Diese Fassung (r5) ersetzt alle früheren Kurzfassungen.</p>
 </section>
 
 <section>
 <h2>Vier Varianten</h2>
-<figure><img src="png/varianten-desktop-hell-r3.png" alt="Vier Varianten im Vergleich"><figcaption>Blau = wo der Chat sitzt. C ist die Empfehlung.</figcaption></figure>
+<figure><img src="png/varianten-desktop-hell-r3.png" alt="Vier Varianten im Vergleich"><figcaption>Blau = wo der Chat sitzt. Du hast C gewählt (im Bild noch als „Empfohlen“ markiert).</figcaption></figure>
 <table>
 <tr><th></th><th>A nur Assistent</th><th>B nur Reiter</th><th class="rec">C beides, ein Kern</th><th>D sechster Bereich</th></tr>
 <tr><td>Team sieht alles an einem Ort</td><td>nein</td><td>ja</td><td>ja</td><td>ja, ohne Projektbezug</td></tr>
@@ -73,7 +70,7 @@ figure.w img{width:84%}
 <tr><td>Basis für Sprache (Telefon T2)</td><td>ja</td><td>nein</td><td>ja</td><td>nein</td></tr>
 <tr><td>Aufwand in Agententagen</td><td>6–8</td><td>4–5</td><td>10–13 in drei Schritten</td><td>6–8</td></tr>
 </table>
-<p><b>Warum C:</b> A lässt das Team allein und steht still, sobald der Runner aus ist. B macht den Chat sichtbar, bringt aber keinen Assistenten. D wäre ein sechster Hauptbereich neben „Für dich“ und verliert den Bezug zum Projekt. C liefert B als ersten Schritt und setzt A darauf, ohne etwas doppelt zu bauen.</p>
+<p><b>Warum C (deine Wahl):</b> A lässt das Team allein und steht still, sobald der Runner aus ist. B macht den Chat sichtbar, bringt aber keinen Assistenten. D wäre ein sechster Hauptbereich neben „Für dich“ und verliert den Bezug zum Projekt. C liefert B als ersten Schritt und setzt A darauf, ohne etwas doppelt zu bauen.</p>
 <p><b>Ein Kern heißt:</b> dieselben Gespräche, dasselbe Eingabefeld, dieselben Verweise auf Karten (#) in Web und Apple-App, und später dieselbe Grundlage für das Telefonieren mit dem Assistenten.</p>
 </section>
 
@@ -89,8 +86,8 @@ figure.w img{width:84%}
 <li><b>Darunter die Gespräche an Karten</b>, neueste zuerst, mit letzter Nachricht und „n neu“. So sieht Vaty alles an einem Ort.</li>
 <li><b># verknüpft eine Karte</b> (Anzeige mit Titel, Tipp öffnet sie), <b>@ nennt eine Person</b>.</li>
 <li>Wichtige Ereignisse (Review angefragt, Frage gestellt) stehen als graue Zeile im Projekt-Chat.</li>
-<li>Der Reiter ersetzt den Kommentar-Dialog und den im UX-Konzept geplanten Kopfknopf „Chat“ (Frage 2).</li>
-<li><b>Meine Auslegung (Frage 7):</b> Schreiben darf, wer die Rolle „Bearbeiten“ hat; alle anderen lesen mit. <b>Folge:</b> Wer „Kommentieren“ hat, darf heute Projekt-Kommentare schreiben und könnte das dann nicht mehr. An einzelnen Karten bleibt alles wie heute.</li>
+<li>Der Reiter ersetzt den Kommentar-Dialog und den im UX-Konzept geplanten Kopfknopf „Chat“ (entschieden).</li>
+<li><b>Entschieden:</b> Schreiben darf, wer die Rolle „Bearbeiten“ hat; alle anderen lesen mit. Wer „Kommentieren“ hat, schreibt weiter an einzelnen Karten, im Projekt-Chat nicht mehr.</li>
 <li>Fragen und Reviews werden weiter an der Karte entschieden; der Reiter zeigt sie und führt hin (Seite 4).</li>
 <li>Am Handy trägt unten „Projekte“ die Zahl der neuen Nachrichten.</li>
 </ul>
@@ -137,7 +134,7 @@ figure.w img{width:84%}
 <tr><td>Später erweiterbar</td><td>z. B. Karte anlegen, Fälligkeit ändern; noch nicht enthalten</td></tr>
 <tr><td>Review entscheiden, Rechte ändern, löschen, Deploy</td><td>nie; er zeigt nur den Weg</td></tr>
 </table>
-<p class="mut">Abgrenzung: Das Brain läuft dauernd, über Projekte hinweg und mit deiner Vollmacht. Der Assistent beantwortet eine Frage in Sekunden und reicht Aufträge an das Brain weiter. Offen (Frage 3): ob Aufträge von Vaty erst deine Freigabe brauchen.</p>
+<p class="mut">Abgrenzung: Das Brain läuft dauernd, über Projekte hinweg und mit deiner Vollmacht. Der Assistent beantwortet eine Frage in Sekunden und reicht Aufträge an das Brain weiter. Entschieden: Alle Aufträge starten sofort, auch die von Vaty; das Brain fragt nur bei Unklarheit zurück.</p>
 </div>
 </div>
 </section>
@@ -172,20 +169,20 @@ figure.w img{width:84%}
 <h3 style="margin-top:0">Begrenzung (entschieden): vorerst keine</h3>
 <ul>
 <li>Für dich und Vaty zählt und sperrt Todolino nichts. Kein Monatsbetrag.</li>
-<li><b>Keine weiteren Nutzer:</b> Eine dritte Person bekommt den Assistenten nicht, auch nicht mit „Bearbeiten“. Sie sieht „Der Assistent ist vorerst nur für Lino und Vaty da.“ und „Bei Lino anfragen“ (Bild Seite 9). Wie später jemand dazukommt: Frage 6.</li>
+<li><b>Keine weiteren Nutzer:</b> Eine dritte Person bekommt den Assistenten nicht, auch nicht mit „Bearbeiten“. Sie sieht „Der Assistent ist vorerst nur für Lino und Vaty da.“ und „Bei Lino anfragen“ (Bild Seite 9). Später trägst du weitere Konten in der Verwaltung ein (entschieden).</li>
 <li>Unter dem Eingabefeld steht nur: „Läuft über den Runner · ohne Begrenzung“.</li>
 <li>Sind alle Abos gerade ausgelastet, sagt die App das ehrlich (Bild links). Das ist eine Grenze des Abos, keine von Todolino.</li>
 </ul>
 <h3>Rechte (Bezug Berechtigungskonzept C10D41E1)</h3>
 <ul>
-<li><b>Reiter „Chat“:</b> schreiben ab „Bearbeiten“ je Projekt. Das ist meine Auslegung deines Satzes und nimmt „Kommentieren“ ein heutiges Recht (Frage 7).</li>
+<li><b>Reiter „Chat“:</b> schreiben ab „Bearbeiten“ je Projekt. Entschieden; „Kommentieren“ liest dort künftig nur mit und schreibt an einzelnen Karten weiter.</li>
 <li>Wer nicht schreiben darf, liest mit, sieht dieselben Zahlen „n neu“ und bekommt „Rolle ‚Bearbeiten‘ anfragen“ statt eines toten Feldes (Bild Seite 9).</li>
 <li>Der Assistent handelt in deinem Namen und kann nie mehr als du. Karten ohne Zugriff erscheinen nicht.</li>
 <li>Assistenten-Gespräche gehören dem Konto: im Export, einzeln löschbar, für niemanden sonst lesbar.</li>
 </ul>
-<h3>Datenschutz (Frage 4)</h3>
+<h3>Kundenprojekte (entschieden)</h3>
 <ul>
-<li>Auch über das Abo gehen Kartentexte an Anthropic. Vorschlag: je Projekt abschaltbar, für Kundenprojekte zunächst aus.</li>
+<li>Kunden- und andere Projekte werden nicht unterschieden. Der Assistent liest jedes Projekt, das du sehen darfst; einen Schalter je Projekt gibt es nicht.</li>
 </ul>
 </div>
 </div>
@@ -195,7 +192,7 @@ figure.w img{width:84%}
 <h2>Sprache, Mitteilungen, Apple-App, Schritte</h2>
 <h3 style="margin-top:0">Gemeinsame Basis mit dem Telefonieren (T2)</h3>
 <p>T2 wird ein zweiter Zugang zum selben Assistenten: gleiche Gespräche, gleiche Regeln. Gesprochenes steht danach als Text im selben Gespräch; ein Auftrag ans Brain wird gesprochen bestätigt und steht zusätzlich im Gespräch. Audio bleibt lokal (wie in T1 festgelegt).</p>
-<h3>Mitteilungen (Frage 5)</h3>
+<h3>Mitteilungen (entschieden)</h3>
 <table>
 <tr><th>Ereignis</th><th>Voreinstellung</th></tr>
 <tr><td>Jemand nennt mich mit @ oder antwortet in einem Kartengespräch, an dem ich beteiligt bin</td><td>an</td></tr>

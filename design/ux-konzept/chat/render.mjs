@@ -16,7 +16,7 @@ const ONLY = { desktop: ['varianten'], handy: ['neues-projekte'], iphone: ['appl
 // Revision suffix: the card holds older attachments, so every file name says which round it belongs to.
 const REV = 'r3';
 // Views (and the PDF) that changed after r3 carry their own revision.
-const REV_OF = { 'assistent-nicht-frei': 'r4' }, PDF_REV = 'r4';
+const REV_OF = { 'assistent-nicht-frei': 'r4' }, PDF_REV = 'r5';
 const browser = await chromium.launch();
 let problems = 0;
 for (const [device, viewport] of [['desktop', { width: 1280, height: 860 }], ['handy', { width: 390, height: 920 }], ['iphone', { width: 393, height: 940 }], ['ipad', { width: 1180, height: 880 }], ['mac', { width: 1280, height: 870 }]]) {

@@ -62,6 +62,9 @@ stellt Fragen und Review an Karte `8085EBED`, Lino antwortet. Danach Schritt 10a
 **Fassung 4:** „keine weiteren Nutzer“ eingearbeitet (Assistent nur Lino und Vaty), Schreibrolle im Projekt-Chat als Auslegung
 mit Frage; sieben fertige Rückfragen in `design/ux-konzept/chat/kartentexte.md`. Wartet auf Brain (Fragen stellen) und Lino.
 
+**Fassung 5 (04.12.2026):** Lino hat alle sieben Rückfragen beantwortet; Antworten als entschieden in `konzept.md` §10.0 und in
+`chat/kurzfassung-r5.pdf`. Konzept abgeschlossen, keine offene Frage. Nächster Schritt: 10a laut §7, sobald beauftragt.
+
 ## Checkpoint 03.12.2026 (7): Brain verwaltet Verbindungen (`5DE65616`)
 
 - Stand: `revoke_connection`, `request_connection` mit Bestätigung `connect_service` und Gerätecode, PWA „Wartet auf deine Bestätigung“ und „Doppelt“; Details in STATUS 03.12. (7). Kein Deploy.

@@ -243,6 +243,16 @@ formuliert in `design/ux-konzept/chat/kartentexte.md`. Gültige Dateien: `chat/k
 übrige Bilder `-r3` (unverändert). Prüfung: Render-Skript 0 Befunde, `check.test.mjs` 6 von 6 grün, PDF 10 Seiten. Offen: Fragen,
 Review und neue Anhänge trägt das Brain an Karte `8085EBED` ein. Nächster Schritt: Linos Antworten abwarten, dann 10a.
 
+**Fassung 5 (04.12.2026): alle Rückfragen beantwortet, Konzept abgeschlossen, weiter nichts gebaut.** Lino hat die sieben Fragen an
+Karte `8085EBED` beantwortet; sie stehen als entschieden in `design/ux-konzept/konzept.md` §10.0: (1) Variante C, Reiter zuerst;
+(2) der Reiter „Chat“ ersetzt Kopfknopf, Panel-Abschnitt und Kommentar-Dialog, die alte Adresse leitet um; (3) alle Aufträge ans
+Brain starten sofort, auch von Vaty, das Brain fragt nur bei Unklarheit zurück; (4) Kunden- und andere Projekte werden nicht
+unterschieden, kein Schalter je Projekt; (5) Mitteilungen nur bei Erwähnung mit @ und Antworten in eigenen Kartengesprächen,
+Projekt-Chat je Projekt zuschaltbar; (6) weitere Konten für den Assistenten trägt Lino in der Verwaltung ein; (7) Projekt-Chat ab
+Rolle „Bearbeiten“, an einzelnen Karten schreibt „Kommentieren“ weiter. Punkte 3 und 4 weichen von der früheren Empfehlung ab und
+ersetzen die entsprechenden Sätze weiter oben. Gültige Kurzfassung: `chat/kurzfassung-r5.pdf` (10 Seiten); Bilder unverändert.
+Prüfung: Render-Skript 0 Befunde, `check.test.mjs` 6 von 6 grün. Nächster Schritt: 10a (Reiter „Chat“), sobald beauftragt.
+
 ## Nachtrag 03.12.2026 (8): Telefon T1-4 Runner-Sprach-Worker (Karte `044F3620`, Erwartung f-034eb903; nur Doku hier, Code im Apple-Repo)
 
 - Umsetzung im Apple-Repo (`TodoRunner`, PR magicalwig34653/todo-apple#5 und #6 (CI-Fix: AVSpeech-Timeout-Wettlauf), gemergt; `voice-live.sh` 4/4 grün in Loopback-Sandbox inkl. echter WhisperKit-Transkription): Runner ruft `/v1/runner/voice/jobs/{id}/transcript` vor der Sprachausgabe, spricht die Serverantwort; optionale OpenAI-Stimme mit Monatsdeckel, Sperrbegriff `kubus` und lokalem Rückfall (Lino 03.12.); whisper.cpp-Rückfall; Doku Loopback/API-Key in `docs/RUNNER-SPRACHE.md` (Apple).

@@ -1,15 +1,15 @@
-# Inventar Karte `8085EBED` (Chat sichtbarer machen), Fassung r4
+# Inventar Karte `8085EBED` (Chat sichtbarer machen), Fassung r5
 
 Nur gültige Dateien. Spalte Anhang: Anhang-ID an der Karte; „Brain“ heißt, das Brain hängt die Datei noch an (keine Todolino-Anmeldung in der Sitzung).
 Pfade relativ zu `design/ux-konzept/chat/`.
 
 | Zustand | Bild | Anhang | Hier prüfen |
 |---|---|---|---|
+| NEU in r5: Kurzfassung für Lino, 10 Seiten (ersetzt kurzfassung-r4.pdf) | [kurzfassung-r5.pdf](kurzfassung-r5.pdf) | Brain | Seite 1: alle sieben Antworten unter „Alles entschieden“, keine offene Frage mehr; Seite 5: Aufträge starten sofort; Seite 7: Kundenprojekte ohne Unterschied. |
 | NEU in r4: Assistent · nicht für dieses Konto (Mara, dritte Person) · Computer 1280 px · hell | [png/assistent-nicht-frei-desktop-hell-r4.png](png/assistent-nicht-frei-desktop-hell-r4.png) | Brain | Kein toter Knopf: Die Ansicht sagt, für wen der Assistent vorerst da ist, bietet die Anfrage bei Lino an und verweist auf den Projekt-Chat. |
 | NEU in r4: Assistent · nicht für dieses Konto (Mara, dritte Person) · Computer 1280 px · dunkel | [png/assistent-nicht-frei-desktop-dunkel-r4.png](png/assistent-nicht-frei-desktop-dunkel-r4.png) | Brain | Kein toter Knopf: Die Ansicht sagt, für wen der Assistent vorerst da ist, bietet die Anfrage bei Lino an und verweist auf den Projekt-Chat. |
 | NEU in r4: Assistent · nicht für dieses Konto (Mara, dritte Person) · Handy 390 px · hell | [png/assistent-nicht-frei-handy-hell-r4.png](png/assistent-nicht-frei-handy-hell-r4.png) | Brain | Kein toter Knopf: Die Ansicht sagt, für wen der Assistent vorerst da ist, bietet die Anfrage bei Lino an und verweist auf den Projekt-Chat. |
 | NEU in r4: Assistent · nicht für dieses Konto (Mara, dritte Person) · Handy 390 px · dunkel | [png/assistent-nicht-frei-handy-dunkel-r4.png](png/assistent-nicht-frei-handy-dunkel-r4.png) | Brain | Kein toter Knopf: Die Ansicht sagt, für wen der Assistent vorerst da ist, bietet die Anfrage bei Lino an und verweist auf den Projekt-Chat. |
-| NEU in r4: Kurzfassung für Lino, 10 Seiten (ersetzt kurzfassung-r3.pdf) | [kurzfassung-r4.pdf](kurzfassung-r4.pdf) | Brain | Seite 1: „keine weiteren Nutzer“ im Zitat, sieben offene Fragen; Seite 3 und 7: Folge für die Rolle „Kommentieren“. |
 | NEU in r3: Assistent · Abo gerade ausgelastet (Vaty) · Computer 1280 px · dunkel | [png/assistent-abo-limit-desktop-dunkel-r3.png](png/assistent-abo-limit-desktop-dunkel-r3.png) | F15EF46A-F9CD-460B-9A11-7E0325F79675 | Todolino begrenzt nichts; die Meldung sagt, dass das Abo selbst gerade ausgelastet ist, wann es weitergeht und dass die Frage wartet. |
 | NEU in r3: Assistent · Abo gerade ausgelastet (Vaty) · Computer 1280 px · hell | [png/assistent-abo-limit-desktop-hell-r3.png](png/assistent-abo-limit-desktop-hell-r3.png) | D23FB618-3686-462B-8C4B-3B5345FC9A50 | Todolino begrenzt nichts; die Meldung sagt, dass das Abo selbst gerade ausgelastet ist, wann es weitergeht und dass die Frage wartet. |
 | NEU in r3: Assistent · Abo gerade ausgelastet (Vaty) · Handy 390 px · dunkel | [png/assistent-abo-limit-handy-dunkel-r3.png](png/assistent-abo-limit-handy-dunkel-r3.png) | 65D9E8C3-F3F1-4E60-96BA-61A215BCCC35 | Todolino begrenzt nichts; die Meldung sagt, dass das Abo selbst gerade ausgelastet ist, wann es weitergeht und dass die Frage wartet. |
