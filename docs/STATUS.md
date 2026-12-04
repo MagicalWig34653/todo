@@ -1,5 +1,6 @@
 # Status
 
+<<<<<<< HEAD
 ## Nachtrag 04.12.2026 (27): Abnahme-Nachforderung zu UX-Schritt 3 (Karte `BF97A6C6`, f-c0fd8b89, Urteil „Needs changes“)
 
 - **origin/main eingemergt** (`9911c566`, Merge statt Rebase: der Branch liegt schon auf origin, kein Force-Push).
@@ -73,6 +74,20 @@
   - Vitest 85 Dateien / 1153, `svelte-check` 0 Fehler.
   - E2E lokal: `seats` 14, `seats-queue` 9 (+1 übersprungen), `seats-team` 17; `seats-situation` fand einen Leerzeichen-Fehler (`708170ef`), Neulauf mit Bildern siehe Karte.
 - **Offen:** Orchestrator-Seite (`seats.py`, `lino_auftraege.py`, HITL-Kind) meldet die Felder noch nicht; Feldnamen als Kommentar an Karte 42EBA1D0. Apple folgt später. UX-Schritt 4 bindet `SituationHead`/`BrainOrders` ein statt nachzubauen.
+=======
+## Nachtrag 04.12.2026 (spät) – Zeitanzeige, Abnahme Runde 2 (Karte `330C57F8`, f-db3b4659; Branch `t3/zeitanzeige-r2`, kein Deploy)
+
+- Lino hat Review C0669DC8 angenommen; die Abnahme (`runtime/abnahmen/f-db3b4659.md`, Needs changes) ist trotzdem abgearbeitet:
+  - **B3:** Bei Frage und Review heißen die Aufgabenzeiten in „Details“ jetzt „Aufgabe erstellt“ und „Aufgabe zuletzt geändert“.
+  - **B4:** Am Handy steht „erstellt … · zuletzt geändert …“ direkt unter dem Kartentitel (`card-times-phone`), ohne „Weitere Felder“. In „Details“ sind diese Zeilen am Handy ausgeblendet, eine Stelle je Bildschirmgröße.
+  - **B5:** Board-Karten zeigen „erstellt … · geändert …“ (`TaskTimes.svelte`, „geändert“ ab 1 s Abstand). In schmalen Spalten bricht „geändert …“ in eine zweite Zeile um, nichts wird abgeschnitten.
+  - **B6:** Unterkarte 65124E26 „Apple: Zeitanzeige an PWA angleichen“ mit den App-Resten.
+  - **B7:** Die Langdruck-Blase steht rechts neben der Zeit, ohne Platz darüber, sonst darunter.
+  - **B8:** Die genaue Zeit endet auf MEZ/MESZ statt GMT+1/GMT+2 (`formatTimestamp`, aus dem Offset abgeleitet).
+  - **B1, B2, B9:** neue Bilder mit gealterten Beispieldaten („Beispielprojekt“, Zeiten per SQLite zurückgesetzt), ohne inszenierte Entscheidungen, Markierung innen.
+- **Prüfung:** Tests zuerst `725cbcb6`. vitest rot (4×), E2E auf `725cbcb6` rot (Tooltip „GMT+1“). Umsetzung `2c62b96b`, `b9e723ae`; vitest 1143/1143, svelte-check 0 Fehler.
+- **Wegwerf-Instanz:** nicht dauerhaft gestartet (keine liegengelassenen Prozesse). Nachbau: natives Backend mit frischer SQLite und `WEB_ROOT=web/build` wie `scripts/web-check.sh`.
+>>>>>>> 1c4512ad (330C57F8 Abnahme R2: STATUS, ARBEITSPLAN, ENTSCHEIDUNGEN)
 
 ## Nachtrag 04.12.2026 – Zeitanzeige: Langdruck auf Touch (Karte `330C57F8`, Erwartung f-db3b4659; Branch `t3/pwa-erstelldatum-anzeigen`, kein Deploy)
 
