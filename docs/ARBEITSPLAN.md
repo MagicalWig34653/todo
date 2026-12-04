@@ -1,5 +1,11 @@
 # Arbeitsplan
 
+## Checkpoint 04.12.2026 – „Heute“ Zähler/Liste (`DCFF6097`, f-7b56b823)
+
+- **Stand:** Fix auf `k8/heute-zaehler` (Test `da75c675`). Details in STATUS.
+- **Belegt:** E2E `today-count` rot auf `da75c675`, grün auf `5816c013`; `PlanningExtTests` 16 (2 übersprungen), vitest 1153.
+- **Nächster Schritt:** PR nach main, CI, Merge. Kein Deploy.
+
 ## Checkpoint 04.12.2026 – Telefon T3 Server, Nachforderung (`385ECBD5`, f-035a0d1d)
 
 - **Stand:** Befunde N0 bis N5 der Abnahme auf `t3/telefon-t3-nachtruhe` (PR #46) behoben, siehe STATUS „Nachforderung der Abnahme“.

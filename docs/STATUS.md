@@ -1,5 +1,11 @@
 # Status
 
+## Nachtrag 04.12.2026 – „Heute“: Zähler und Liste gleich (Karte `DCFF6097`, f-7b56b823; Branch `k8/heute-zaehler`, kein Deploy)
+
+- Ursache: Der PWA-Zähler (`counts.ts`) nahm Überfällige mit, `/v1/planning/today` nicht.
+- Fix: Parameter `includeOverdue=true` (planning-ext 1.5.2), nur die PWA sendet ihn; siehe `docs/entscheidungen.md`.
+- Tests: `web/e2e/today-count.spec.ts` (`scripts/web-check.sh today-count`), `PlanningExtTests.testTodayIncludesOverdueOnlyOnRequest`.
+
 ## Nachtrag 04.12.2026 – Telefon T3 Server, Nachforderung der Abnahme (f-035a0d1d; Branch `t3/telefon-t3-nachtruhe`, PR #46, kein Deploy)
 
 - **Befunde der Abnahme `runtime/abnahmen/f-035a0d1d.md` (Orchestrator):**
