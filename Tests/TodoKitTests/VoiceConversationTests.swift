@@ -2,17 +2,17 @@ import Fluent
 import XCTVapor
 @testable import TodoKit
 
-/// Conversation API of T2 (card 47829A7A, concept T2 at 4b6854e): right "Sprache nutzen", route choice by heartbeat, the
-/// question when the Mac fails (scene 03), text only at the limit, and the measurement protocol. Real HTTP like the apps.
+/// First stage of T2 (card 47829A7A, Lino 4.12. 15:20, comment 74CB3535): "Fragen klären per Gespräch" over the one route
+/// OpenAI Realtime from the server. Agenda order, options with recommendation, saving only after confirmation with the note
+/// "per Telefon", "später", summary in #brain, Kubus only on the local route, the right "Sprache nutzen" (also Vaty) and the
+/// measurement protocol. Real HTTP like the apps (docs/telefon-t2/FRAGEN-PER-GESPRAECH.md).
 final class VoiceConversationTests: XCTestCase {
-    private func run(admin: Bool = true, _ configure: (inout SpeechConfig) -> Void = { _ in },
-                     _ body: (AgentFixture) async throws -> Void) async throws {
+    private func run(admin: Bool = true, key: Bool = true, _ body: (AgentFixture) async throws -> Void) async throws {
         let f = try await AgentFixture.make()
         f.user.isAdmin = admin
         try await f.user.save(on: f.app.app.db)
         var config = SpeechConfig()
-        config.apiKey = "sk-server-test"
-        configure(&config)
+        config.apiKey = key ? "sk-server-test" : nil
         f.app.app.speechConfig = config
         do { try await body(f) } catch { await f.app.shutdown(); throw error }
         await f.app.shutdown()
@@ -26,227 +26,210 @@ final class VoiceConversationTests: XCTestCase {
         return (user, token)
     }
 
-    private func macOnline(_ f: AgentFixture) async throws {
-        let hb = try await f.app.json(.POST, "/v1/runner/voice/heartbeat",
-                                      ["capabilities": ["sprache"], "endpoints": ["192.168.1.20:7443", "100.64.0.7:7443"]], token: f.runner)
-        XCTAssertEqual(hb.status, .ok, "\(hb.body ?? [:])")
-    }
-
     private func start(_ f: AgentFixture, token: String? = nil) async throws -> (status: HTTPStatus, body: [String: Any]) {
         let r = try await f.app.json(.POST, "/v1/voice/conversations", ["client": "iphone", "appVersion": "1.0", "network": "wlan"],
                                      token: token ?? f.human)
         return (r.status, r.body ?? [:])
     }
 
-    private func events(_ f: AgentFixture, _ id: String, token: String? = nil) async throws -> [[String: Any]] {
-        let r = try await f.app.json(.GET, "/v1/voice/conversations/\(id)/events?after=0", token: token ?? f.human)
-        XCTAssertEqual(r.status, .ok, "\(r.body ?? [:])")
-        return r.body?["events"] as? [[String: Any]] ?? []
+    private func startedID(_ f: AgentFixture) async throws -> String {
+        let s = try await start(f)
+        return try XCTUnwrap(s.body["id"] as? String, "\(s.status) \(s.body)")
     }
 
-    private func spend(_ f: AgentFixture, cents: Int, user: UUID? = nil) async throws {
+    private func spend(_ f: AgentFixture, cents: Int) async throws {
         let row = VoiceSpeechUsage()
-        row.ownerID = try user ?? f.user.requireID(); row.month = SpeechService.month(Date()); row.characters = 0
+        row.ownerID = try f.user.requireID(); row.month = SpeechService.month(Date()); row.characters = 0
         row.costMicroEUR = cents * 10_000
         try await row.save(on: f.app.app.db)
     }
 
-    // MARK: DoD 1, route choice
-
-    func testFreshHeartbeatChoosesTheMacWithDirectEndpointsAndATicketOnlyThatMacAccepts() async throws {
-        try await run { f in
-            try await macOnline(f)
-            let s = try await start(f)
-            XCTAssertEqual(s.status, .created, "\(s.body)")
-            XCTAssertEqual(s.body["route"] as? String, "local")
-            XCTAssertEqual(s.body["state"] as? String, "Z2")
-            let local = try XCTUnwrap(s.body["local"] as? [String: Any])
-            XCTAssertEqual(local["deviceID"] as? String, f.deviceID)
-            XCTAssertEqual(local["deviceLabel"] as? String, "Mac")
-            XCTAssertEqual(local["endpoints"] as? [String], ["192.168.1.20:7443", "100.64.0.7:7443"])
-            let ticket = try XCTUnwrap(local["ticket"] as? String)
-            let id = try XCTUnwrap(s.body["id"] as? String)
-
-            // The Mac checks the ticket the phone shows it (direct LAN/Tailscale connection).
-            let ok = try await f.app.json(.POST, "/v1/runner/voice/conversations/\(id)/ticket", ["ticket": ticket], token: f.runner)
-            XCTAssertEqual(ok.status, .ok, "\(ok.body ?? [:])")
-            XCTAssertEqual(ok.body?["ownerID"] as? String, try f.user.requireID().uuidString)
-            let wrong = try await f.app.json(.POST, "/v1/runner/voice/conversations/\(id)/ticket", ["ticket": "nope"], token: f.runner)
-            XCTAssertEqual(wrong.status, .forbidden)
-            // The Mac is busy now: a second conversation does not get it.
-            let second = try await start(f)
-            XCTAssertEqual(second.body["route"] as? String, "openai")
-        }
+    private func task(_ f: AgentFixture, project: String, title: String) async throws -> String {
+        let p = try await f.app.json(.POST, "/v1/projects", ["name": project], token: f.human)
+        let t = try await f.app.json(.POST, "/v1/tasks", ["projectID": try XCTUnwrap(p.body?["id"] as? String), "title": title], token: f.human)
+        return try XCTUnwrap(t.body?["id"] as? String)
     }
 
-    func testWithoutMacTheServerTakesOpenAIAndShowsTheUsage() async throws {
+    @discardableResult
+    private func ask(_ f: AgentFixture, _ task: String, _ prompt: String, options: [String] = [], blocking: Bool = false) async throws -> String {
+        var body: [String: Any] = ["prompt": prompt, "blocking": blocking]
+        if !options.isEmpty { body["options"] = options }
+        let q = try await f.app.json(.POST, "/v1/tasks/\(task)/questions", body, token: f.human)
+        return try XCTUnwrap(q.body?["id"] as? String, "\(q.status) \(q.body ?? [:])")
+    }
+
+    // MARK: Start, the one route
+
+    func testStartTakesOpenAIRealtimeFromTheServerWithUsageAndAgenda() async throws {
         try await run { f in
             try await spend(f, cents: 120)
+            let t = try await task(f, project: "Todolino", title: "Plakette")
+            try await ask(f, t, "Welche Variante?", options: ["A Plakette", "B Leiste"], blocking: true)
             let s = try await start(f)
             XCTAssertEqual(s.status, .created, "\(s.body)")
             XCTAssertEqual(s.body["route"] as? String, "openai")
-            XCTAssertNil(s.body["local"])
+            XCTAssertEqual(s.body["state"] as? String, "Z2")
+            let id = try XCTUnwrap(s.body["id"] as? String)
+            XCTAssertEqual(s.body["streamPath"] as? String, "/v1/voice/conversations/\(id)/stream")
             let usage = try XCTUnwrap(s.body["usage"] as? [String: Any])
             XCTAssertEqual(usage["usedCents"] as? Int, 120)
             XCTAssertEqual(usage["limitCents"] as? Int, 500)
-            XCTAssertEqual(usage["warning"] as? Bool, false)
-            XCTAssertEqual(s.body["streamPath"] as? String, "/v1/voice/conversations/\(s.body["id"] as! String)/stream")
+            XCTAssertEqual(usage["label"] as? String, "1,20\u{00A0}€ von 5\u{00A0}€")
+            let agenda = try XCTUnwrap(s.body["agenda"] as? [String: Any])
+            XCTAssertEqual(agenda["total"] as? Int, 1)
+            XCTAssertEqual(agenda["localOnlySkipped"] as? Int, 0)
         }
     }
 
-    func testKubusNoticeOnlyForPersonsWithKubusProjectsOnTheOpenAIRoute() async throws {
-        try await run { f in
-            let plain = try await start(f)
-            XCTAssertEqual(plain.body["kubusNotice"] as? Bool, false)
-            XCTAssertNil(plain.body["kubusNoticeText"])
-            _ = try await f.app.json(.POST, "/v1/projects", ["name": "Kubus Praxis"], token: f.human)
-            let s = try await start(f)
-            XCTAssertEqual(s.body["route"] as? String, "openai", "Kubus is no reason for the local route (E34C6945)")
-            XCTAssertEqual(s.body["kubusNotice"] as? Bool, true)
-            XCTAssertEqual(s.body["kubusNoticeText"] as? String, "Über OpenAI bitte keine Patientendaten nennen.")
-        }
-    }
-
-    func testStaleHeartbeatDoesNotCount() async throws {
-        try await run { f in
-            try await macOnline(f)
-            let device = try await RunnerDevice.find(UUID(uuidString: f.deviceID), on: f.app.app.db)!
-            device.lastSeenAt = Date().addingTimeInterval(-120)
-            try await device.save(on: f.app.app.db)
-            let s = try await start(f)
-            XCTAssertEqual(s.body["route"] as? String, "openai")
-        }
-    }
-
-    func testLimitReachedWithoutMacMeansTextOnlyWithSceneSixCaseA() async throws {
-        try await run { f in
-            try await spend(f, cents: 500)
+    func testNoKeyOrLimitReachedMeansTextOnly() async throws {
+        try await run(key: false) { f in
             let s = try await start(f)
             XCTAssertEqual(s.status, .conflict)
             XCTAssertEqual(s.body["reason"] as? String, "no_route")
-            XCTAssertEqual(s.body["case"] as? String, "mac_off_and_limit")
-            XCTAssertEqual(s.body["title"] as? String, "Gerade kein Gespräch möglich")
+            XCTAssertEqual(s.body["case"] as? String, "openai_not_configured")
         }
-    }
-
-    func testLimitReachedButMacOnlineStartsLocal() async throws {
         try await run { f in
             try await spend(f, cents: 500)
-            try await macOnline(f)
-            let s = try await start(f)
-            XCTAssertEqual(s.body["route"] as? String, "local")
-        }
-    }
-
-    func testFixedRouteOnAMacThatIsOffIsSceneSixCaseB() async throws {
-        try await run { f in
-            let put = try await f.app.json(.PUT, "/v1/me/voice-conversation/route", ["route": "mac", "deviceID": f.deviceID], token: f.human)
-            XCTAssertEqual(put.status, .ok, "\(put.body ?? [:])")
             let s = try await start(f)
             XCTAssertEqual(s.status, .conflict)
-            XCTAssertEqual(s.body["case"] as? String, "fixed_mac_off")
+            XCTAssertEqual(s.body["case"] as? String, "limit_reached")
+            XCTAssertEqual(s.body["title"] as? String, "Monatsgrenze erreicht")
         }
     }
 
-    func testMacLostAsksAndYesSwitchesToOpenAI() async throws {
+    // MARK: Agenda
+
+    func testAgendaBlockingFirstThenByProjectWithOptionsAndRecommendationKubusFiltered() async throws {
         try await run { f in
-            try await spend(f, cents: 120)
-            try await macOnline(f)
-            let id = try XCTUnwrap(try await start(f).body["id"] as? String)
-            let lost = try await f.app.json(.POST, "/v1/voice/conversations/\(id)/mac-lost", token: f.human)
-            XCTAssertEqual(lost.status, .ok, "\(lost.body ?? [:])")
-            XCTAssertEqual(lost.body?["state"] as? String, "Z7")
-            let question = try XCTUnwrap(try await events(f, id).last)
-            XCTAssertEqual(question["kind"] as? String, "route_question")
-            XCTAssertEqual(question["text"] as? String, "Dein Mac ist weg. Über OpenAI weiter?")
-            XCTAssertEqual(question["detail"] as? String, "Kostet Geld. Diesen Monat 1,20\u{00A0}€ von 5\u{00A0}€.")
-            XCTAssertEqual(question["buttons"] as? [String], ["Über OpenAI weiter", "Mit Text weiter"])
+            let b = try await task(f, project: "B-Projekt", title: "Karte B")
+            let z = try await task(f, project: "Z-Projekt", title: "Karte Z")
+            let a = try await task(f, project: "A-Projekt", title: "Karte A")
+            let k = try await task(f, project: "Kubus Praxis", title: "Karte K")
+            try await ask(f, b, "Frage B")
+            try await ask(f, z, "Frage Z", options: ["Entschlacken", "Behalten (Empfehlung)"], blocking: true)
+            try await ask(f, a, "Frage A")
+            _ = try await f.app.json(.POST, "/v1/tasks/\(a)/review", ["summary": "Review A"], token: f.human)
+            try await ask(f, k, "Frage Kubus", blocking: true)
 
-            let yes = try await f.app.json(.POST, "/v1/voice/conversations/\(id)/route-answer", ["accept": true, "via": "voice"], token: f.human)
-            XCTAssertEqual(yes.status, .ok, "\(yes.body ?? [:])")
-            XCTAssertEqual(yes.body?["route"] as? String, "openai")
-            XCTAssertEqual(yes.body?["state"] as? String, "Z2", "back to the state before")
-            let switched = try XCTUnwrap(try await events(f, id).last)
-            XCTAssertEqual(switched["kind"] as? String, "route_switched")
-            XCTAssertEqual(switched["text"] as? String, "Gut, ich spreche über OpenAI weiter.")
-            let channel = try await ChannelMessage.query(on: f.app.app.db).filter(\.$kind == "status").all().compactMap(\.text)
-            XCTAssertTrue(channel.contains { $0.hasPrefix("Ab ") && $0.hasSuffix(" über OpenAI. Dein Mac war nicht erreichbar.") }, "\(channel)")
-            let c = try await VoiceConversation.find(UUID(uuidString: id), on: f.app.app.db)!
-            XCTAssertEqual(c.questionAnswer, "ja")
-            XCTAssertEqual(c.routeSwitches, 1)
-            XCTAssertEqual(c.routeSwitchReason, "mac_weg")
+            let id = try await startedID(f)
+            let r = try await f.app.json(.GET, "/v1/voice/conversations/\(id)/agenda", token: f.human)
+            XCTAssertEqual(r.status, .ok, "\(r.body ?? [:])")
+            let items = try XCTUnwrap(r.body?["items"] as? [[String: Any]])
+            XCTAssertEqual(items.map { $0["text"] as? String }, ["Frage Z", "Frage A", "Review A", "Frage B"])
+            XCTAssertEqual(r.body?["localOnlySkipped"] as? Int, 1, "Kubus only on the local route")
+            let first = items[0]
+            XCTAssertEqual(first["kind"] as? String, "question")
+            XCTAssertEqual(first["blocking"] as? Bool, true)
+            XCTAssertEqual(first["project"] as? String, "Z-Projekt")
+            XCTAssertEqual(first["task"] as? String, "Karte Z")
+            XCTAssertEqual((first["options"] as? [[String: Any]])?.map { $0["key"] as? String }, ["A", "B"])
+            XCTAssertEqual(first["recommended"] as? String, "B")
+            let review = items[2]
+            XCTAssertEqual(review["kind"] as? String, "review")
+            XCTAssertEqual((review["options"] as? [[String: Any]])?.map { $0["label"] as? String }, ["Annehmen", "Änderungen anfordern"])
+            XCTAssertEqual(review["status"] as? String, "open")
         }
     }
 
-    func testMacLostNoOrTimeoutEndsWithText() async throws {
+    func testAnswerIsSavedOnlyAfterConfirmationWithThePhoneNote() async throws {
         try await run { f in
-            try await macOnline(f)
-            let id = try XCTUnwrap(try await start(f).body["id"] as? String)
-            _ = try await f.app.json(.POST, "/v1/voice/conversations/\(id)/mac-lost", token: f.human)
-            let no = try await f.app.json(.POST, "/v1/voice/conversations/\(id)/route-answer", ["accept": false, "via": "button"], token: f.human)
-            XCTAssertEqual(no.body?["state"] as? String, "Z8")
-            XCTAssertEqual(try await events(f, id).last?["text"] as? String, "Dann schreib mir weiter.")
+            let t = try await task(f, project: "Todolino", title: "Aufräumen")
+            let q = try await ask(f, t, "Wie weiter?", options: ["Entschlacken", "Behalten"], blocking: true)
+            let id = try await startedID(f)
+            let base = "/v1/voice/conversations/\(id)/agenda/question/\(q)"
 
-            // Second conversation: no answer within 10 s.
-            try await macOnline(f)
-            let id2 = try XCTUnwrap(try await start(f).body["id"] as? String)
-            _ = try await f.app.json(.POST, "/v1/voice/conversations/\(id2)/mac-lost", token: f.human)
-            let c = try await VoiceConversation.find(UUID(uuidString: id2), on: f.app.app.db)!
-            c.questionAt = Date().addingTimeInterval(-11)
-            try await c.save(on: f.app.app.db)
-            let state = try await f.app.json(.GET, "/v1/voice/conversations/\(id2)", token: f.human)
-            XCTAssertEqual(state.body?["state"] as? String, "Z8")
-            let again = try await VoiceConversation.find(UUID(uuidString: id2), on: f.app.app.db)!
-            XCTAssertEqual(again.questionAnswer, "keine")
+            let early = try await f.app.json(.POST, "\(base)/confirm", token: f.human)
+            XCTAssertEqual(early.status, .conflict)
+            XCTAssertEqual(early.body?["reason"] as? String, "no_proposal")
+
+            let proposed = try await f.app.json(.POST, "\(base)/propose", ["option": "A"], token: f.human)
+            XCTAssertEqual(proposed.status, .ok, "\(proposed.body ?? [:])")
+            XCTAssertEqual(proposed.body?["confirm"] as? String, "Also A, Entschlacken, richtig?")
+            let notYet = try await TaskQuestion.find(UUID(uuidString: q), on: f.app.app.db)
+            XCTAssertEqual(notYet?.state, "open", "nothing is saved before the yes")
+
+            let saved = try await f.app.json(.POST, "\(base)/confirm", token: f.human)
+            XCTAssertEqual(saved.status, .ok, "\(saved.body ?? [:])")
+            let answered = try await TaskQuestion.find(UUID(uuidString: q), on: f.app.app.db)
+            XCTAssertEqual(answered?.state, "answered")
+            XCTAssertEqual(answered?.answer, "Entschlacken")
+            XCTAssertEqual(answered?.answeredVia, "telefon")
+            let comments = try await TaskComment.query(on: f.app.app.db).filter(\.$questionID == UUID(uuidString: q)).all().map(\.body)
+            XCTAssertEqual(comments, ["Per Telefon beantwortet: Entschlacken"])
         }
     }
 
-    func testServerNoticesASilentMacByItsConversationHeartbeat() async throws {
+    func testFreeTextAndReviewDecisionAndLaterAndSummary() async throws {
         try await run { f in
-            try await macOnline(f)
-            let id = try XCTUnwrap(try await start(f).body["id"] as? String)
-            let beat = try await f.app.json(.POST, "/v1/runner/voice/conversations/\(id)/heartbeat", ["state": "Z2"], token: f.runner)
-            XCTAssertEqual(beat.status, .ok, "\(beat.body ?? [:])")
-            let c = try await VoiceConversation.find(UUID(uuidString: id), on: f.app.app.db)!
-            c.macBeatAt = Date().addingTimeInterval(-16)
-            try await c.save(on: f.app.app.db)
-            XCTAssertEqual(try await events(f, id).last?["kind"] as? String, "route_question")
+            let t = try await task(f, project: "Todolino", title: "Logo")
+            let q = try await ask(f, t, "Welche Farbe?", options: ["Rot", "Blau"])
+            let r = try await f.app.json(.POST, "/v1/tasks/\(t)/review", ["summary": "Logo fertig"], token: f.human)
+            let reviewID = try XCTUnwrap(r.body?["id"] as? String)
+            let t2 = try await task(f, project: "Todolino", title: "Impressum")
+            let q2 = try await ask(f, t2, "Wer prüft?")
+            let id = try await startedID(f)
+            let a = "/v1/voice/conversations/\(id)/agenda"
+
+            let free = try await f.app.json(.POST, "\(a)/question/\(q)/propose", ["text": "Grün wie die Wiese"], token: f.human)
+            XCTAssertEqual(free.body?["confirm"] as? String, "Also: „Grün wie die Wiese“, richtig?")
+            do { let v = try await f.app.json(.POST, "\(a)/question/\(q)/confirm", token: f.human).status; XCTAssertEqual(v, .ok) }
+            do { let v = try await TaskQuestion.find(UUID(uuidString: q), on: f.app.app.db)?.answer; XCTAssertEqual(v, "Grün wie die Wiese") }
+
+            let change = try await f.app.json(.POST, "\(a)/review/\(reviewID)/propose", ["option": "B", "text": "bitte kleiner"], token: f.human)
+            XCTAssertEqual(change.body?["confirm"] as? String, "Also B, Änderungen anfordern: „bitte kleiner“, richtig?")
+            do { let v = try await f.app.json(.POST, "\(a)/review/\(reviewID)/confirm", token: f.human).status; XCTAssertEqual(v, .ok) }
+            let review = try await TaskReview.find(UUID(uuidString: reviewID), on: f.app.app.db)
+            XCTAssertEqual(review?.state, "changes_requested")
+            XCTAssertEqual(review?.decisionNote, "Per Telefon: bitte kleiner")
+
+            let later = try await f.app.json(.POST, "\(a)/question/\(q2)/later", token: f.human)
+            XCTAssertEqual(later.status, .ok)
+            let agenda = try await f.app.json(.GET, a, token: f.human)
+            XCTAssertEqual((agenda.body?["items"] as? [[String: Any]])?.compactMap { $0["status"] as? String }, ["answered", "answered", "later"])
+
+            let details = try await f.app.json(.GET, "\(a)/question/\(q2)", token: f.human)
+            XCTAssertEqual(details.status, .ok)
+            XCTAssertEqual(details.body?["task"] as? String, "Impressum")
+
+            _ = try await f.app.json(.POST, "/v1/voice/conversations/\(id)/end", ["reason": "person"], token: f.human)
+            let texts = try await ChannelMessage.query(on: f.app.app.db).filter(\.$kind == "text").all().compactMap(\.text)
+            let summary = try XCTUnwrap(texts.first { $0.hasPrefix("Fragen per Telefon:") }, "\(texts)")
+            XCTAssertTrue(summary.hasPrefix("Fragen per Telefon: 2 beantwortet, 1 auf später, 0 offen."), summary)
+            XCTAssertTrue(summary.contains("- Logo: Grün wie die Wiese"), summary)
+            XCTAssertTrue(summary.contains("- Logo (Review): Änderungen anfordern"), summary)
+            XCTAssertTrue(summary.contains("- Impressum: später"), summary)
         }
     }
 
-    func testMacLostOnAFixedMacOrAtTheLimitNeverAsks() async throws {
+    func testOtherPeoplesItemsAndConversationsStayHidden() async throws {
         try await run { f in
-            try await macOnline(f)
-            _ = try await f.app.json(.PUT, "/v1/me/voice-conversation/route", ["route": "mac", "deviceID": f.deviceID], token: f.human)
-            let id = try XCTUnwrap(try await start(f).body["id"] as? String)
-            let lost = try await f.app.json(.POST, "/v1/voice/conversations/\(id)/mac-lost", token: f.human)
-            XCTAssertEqual(lost.body?["state"] as? String, "Z8")
-            XCTAssertEqual(try await events(f, id).last?["text"] as? String, "Dein Mac ist nicht mehr erreichbar. Schreib mir weiter.")
-
-            _ = try await f.app.json(.PUT, "/v1/me/voice-conversation/route", ["route": "auto"], token: f.human)
-            try await spend(f, cents: 500)
-            try await macOnline(f)
-            let id2 = try XCTUnwrap(try await start(f).body["id"] as? String)
-            let lost2 = try await f.app.json(.POST, "/v1/voice/conversations/\(id2)/mac-lost", token: f.human)
-            XCTAssertEqual(lost2.body?["state"] as? String, "Z8")
-            XCTAssertEqual(try await events(f, id2).last?["text"] as? String,
-                           "Dein Mac ist nicht erreichbar, und die Monatsgrenze für OpenAI ist erreicht. Schreib mir weiter.")
+            let t = try await task(f, project: "Privat", title: "Geheim")
+            let q = try await ask(f, t, "Nur für mich?")
+            let vaty = try await person(f, "Vaty")
+            _ = try await f.app.json(.PUT, "/v1/voice/grants", ["principalType": "person", "principalID": try vaty.user.requireID().uuidString], token: f.human)
+            let vs = try await start(f, token: vaty.token)
+            XCTAssertEqual((vs.body["agenda"] as? [String: Any])?["total"] as? Int, 0, "Vaty hears only what he may see")
+            let vid = try XCTUnwrap(vs.body["id"] as? String)
+            let foreign = try await f.app.json(.POST, "/v1/voice/conversations/\(vid)/agenda/question/\(q)/propose", ["option": "A"], token: vaty.token)
+            XCTAssertEqual(foreign.status, .notFound)
+            let ownerConv = try await startedID(f)
+            do { let v = try await f.app.json(.GET, "/v1/voice/conversations/\(ownerConv)", token: vaty.token).status; XCTAssertEqual(v, .notFound) }
         }
     }
 
-    // MARK: DoD 5, right for all users
+    // MARK: Right "Sprache nutzen" (permission concept 6.3)
 
-    func testRightSprecheNutzenForPersonsAndTeamsIncludingVaty() async throws {
+    func testRightForPersonsIncludingVatyWithOwnLimit() async throws {
         try await run { f in
             let vaty = try await person(f, "Vaty")
             let denied = try await start(f, token: vaty.token)
             XCTAssertEqual(denied.status, .forbidden)
             XCTAssertEqual(denied.body["reason"] as? String, "voice_not_allowed")
             XCTAssertEqual(denied.body["title"] as? String, "Gespräche sind für dich nicht freigeschaltet")
+            XCTAssertEqual(denied.body["text"] as? String, "Owner kann das in den Freigaben einschalten. Schreiben kannst du dem Brain jederzeit.")
             let me = try await f.app.json(.GET, "/v1/me/voice-conversation", token: vaty.token)
             XCTAssertEqual(me.body?["allowed"] as? Bool, false)
 
-            // Only who pays the server key (administrator) grants.
             let byVaty = try await f.app.json(.PUT, "/v1/voice/grants", ["principalType": "person", "principalID": try vaty.user.requireID().uuidString],
                                               token: vaty.token)
             XCTAssertEqual(byVaty.status, .forbidden)
@@ -256,17 +239,12 @@ final class VoiceConversationTests: XCTestCase {
             let allowed = try await start(f, token: vaty.token)
             XCTAssertEqual(allowed.status, .created, "\(allowed.body)")
             XCTAssertEqual((allowed.body["usage"] as? [String: Any])?["limitCents"] as? Int, 300, "limit per person (S1)")
-            // Vaty never gets the owner's Mac (card 8 not built: only own Macs).
-            XCTAssertEqual(allowed.body["route"] as? String, "openai")
-            // Vaty does not see the owner's conversations.
-            let ownerConv = try XCTUnwrap(try await start(f).body["id"] as? String)
-            let foreign = try await f.app.json(.GET, "/v1/voice/conversations/\(ownerConv)", token: vaty.token)
-            XCTAssertEqual(foreign.status, .notFound)
+            let settings = try await f.app.json(.GET, "/v1/me/voice-conversation", token: vaty.token)
+            XCTAssertEqual(settings.body?["limitManagedBy"] as? String, "Owner")
 
             let grantID = try XCTUnwrap(grant.body?["id"] as? String)
-            let revoke = try await f.app.json(.DELETE, "/v1/voice/grants/\(grantID)", token: f.human)
-            XCTAssertEqual(revoke.status, .noContent)
-            XCTAssertEqual(try await start(f, token: vaty.token).status, .forbidden)
+            do { let v = try await f.app.json(.DELETE, "/v1/voice/grants/\(grantID)", token: f.human).status; XCTAssertEqual(v, .noContent) }
+            do { let v = try await start(f, token: vaty.token).status; XCTAssertEqual(v, .forbidden) }
         }
     }
 
@@ -276,21 +254,33 @@ final class VoiceConversationTests: XCTestCase {
             let team = Team(name: "LAB", founderID: try f.user.requireID())
             try await team.save(on: f.app.app.db)
             try await TeamMembership(teamID: team.requireID(), userID: member.user.requireID(), accepted: true).save(on: f.app.app.db)
-            XCTAssertEqual(try await start(f, token: member.token).status, .forbidden, "S2: off for team LAB until switched on")
+            do { let v = try await start(f, token: member.token).status; XCTAssertEqual(v, .forbidden, "S2: off for team LAB until switched on") }
             let on = try await f.app.json(.PUT, "/v1/voice/grants", ["principalType": "team", "principalID": try team.requireID().uuidString],
                                           token: f.human)
             XCTAssertEqual(on.status, .ok, "\(on.body ?? [:])")
-            XCTAssertEqual(try await start(f, token: member.token).status, .created)
+            do { let v = try await start(f, token: member.token).status; XCTAssertEqual(v, .created) }
             let list = try await f.app.json(.GET, "/v1/voice/grants", token: f.human)
             XCTAssertEqual((list.body?["grants"] as? [[String: Any]])?.first?["principalName"] as? String, "LAB")
         }
     }
 
-    // MARK: DoD 4, protocol
+    func testKubusNoticeForPersonsWithKubusProjects() async throws {
+        try await run { f in
+            let plain = try await start(f)
+            XCTAssertEqual(plain.body["kubusNotice"] as? Bool, false)
+            XCTAssertNil(plain.body["kubusNoticeText"])
+            _ = try await f.app.json(.POST, "/v1/projects", ["name": "Kubus Praxis"], token: f.human)
+            let s = try await start(f)
+            XCTAssertEqual(s.body["kubusNotice"] as? Bool, true)
+            XCTAssertEqual(s.body["kubusNoticeText"] as? String, "Über OpenAI bitte keine Patientendaten nennen.")
+        }
+    }
+
+    // MARK: Protocol (DoD 4)
 
     func testTurnTimesAreStoredWithoutContentAndExportedAsCSV() async throws {
         try await run { f in
-            let id = try XCTUnwrap(try await start(f).body["id"] as? String)
+            let id = try await startedID(f)
             let turn = try await f.app.json(.POST, "/v1/voice/conversations/\(id)/turns", ["nr": 1, "kind": "lagefrage",
                 "speechMs": 2500, "pauseMs": 600, "immediateToneMs": 1500, "answerTextMs": 2100, "answerToneMs": 3300,
                 "answerDurationMs": 4000, "interrupted": false], token: f.human)
@@ -307,23 +297,20 @@ final class VoiceConversationTests: XCTestCase {
             let conv = try await f.app.rawReply(.GET, "/v1/voice/metrics/conversations.csv", body: Data(), token: f.human)
             XCTAssertTrue(conv.text.hasPrefix("gespraech_id,nutzer,geraet,netz,weg_wahl,weg_start,mac,start,ende,dauer_s,verbindungsaufbau_ms,"), conv.text)
             XCTAssertTrue(conv.text.contains(",person,"), "ende_grund")
-
-            // Someone else sees only own rows; the administrator (who pays) sees all.
             let other = try await person(f, "Vaty")
             let theirs = try await f.app.rawReply(.GET, "/v1/voice/metrics/turns.csv", body: Data(), token: other.token)
-            XCTAssertEqual(theirs.text.split(separator: "\n").count, 1)
+            XCTAssertEqual(theirs.text.split(separator: "\n").count, 1, "own rows only; the administrator (who pays) sees all")
         }
     }
 
-    func testStateIsReadableAndEndIsIdempotent() async throws {
+    func testEndIsIdempotentAndWritesTheHeader() async throws {
         try await run { f in
-            let id = try XCTUnwrap(try await start(f).body["id"] as? String)
+            let id = try await startedID(f)
             let end = try await f.app.json(.POST, "/v1/voice/conversations/\(id)/end", ["reason": "person"], token: f.human)
             XCTAssertEqual(end.body?["state"] as? String, "Z11")
-            let again = try await f.app.json(.POST, "/v1/voice/conversations/\(id)/end", ["reason": "person"], token: f.human)
-            XCTAssertEqual(again.status, .ok)
+            do { let v = try await f.app.json(.POST, "/v1/voice/conversations/\(id)/end", ["reason": "person"], token: f.human).status; XCTAssertEqual(v, .ok) }
             let header = try await ChannelMessage.query(on: f.app.app.db).filter(\.$kind == "status").all().compactMap(\.text)
-            XCTAssertTrue(header.contains { $0.hasPrefix("Gespräch · ") && $0.contains("OpenAI") }, "\(header)")
+            XCTAssertEqual(header.filter { $0.hasPrefix("Gespräch · ") && $0.contains("OpenAI") }.count, 1, "\(header)")
         }
     }
 }

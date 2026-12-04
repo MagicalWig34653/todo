@@ -63,45 +63,4 @@ final class VoiceConversationStateTests: XCTestCase {
         XCTAssertEqual(S.allCases.map(\.rawValue), (0...11).map { "Z\($0)" })
     }
 
-    // MARK: Route choice
-
-    private let mac = RouteCandidate(id: UUID(), label: "Linos MacBook Pro", busy: false)
-
-    func testReachableMacWinsInAutomaticAndOpenAIOtherwise() {
-        XCTAssertEqual(RouteChoice.decide(.init(choice: .auto, fixedDevice: nil, macs: [mac], limitReached: false, openAIReady: true)),
-                       .local(mac))
-        XCTAssertEqual(RouteChoice.decide(.init(choice: .auto, fixedDevice: nil, macs: [], limitReached: false, openAIReady: true)),
-                       .openAI)
-    }
-
-    func testLimitReachedMeansTextOnlyUnlessAMacIsFree() {
-        XCTAssertEqual(RouteChoice.decide(.init(choice: .auto, fixedDevice: nil, macs: [], limitReached: true, openAIReady: true)),
-                       .none(.macOffAndLimit))
-        var busy = mac; busy.busy = true
-        XCTAssertEqual(RouteChoice.decide(.init(choice: .auto, fixedDevice: nil, macs: [busy], limitReached: true, openAIReady: true)),
-                       .none(.allMacsBusyAndLimit))
-        // Concept 3.7: limit reached but a Mac is reachable, the conversation starts there even when OpenAI is chosen.
-        XCTAssertEqual(RouteChoice.decide(.init(choice: .openAI, fixedDevice: nil, macs: [mac], limitReached: true, openAIReady: true)),
-                       .local(mac))
-        XCTAssertEqual(RouteChoice.decide(.init(choice: .openAI, fixedDevice: nil, macs: [mac], limitReached: false, openAIReady: true)),
-                       .openAI)
-    }
-
-    func testFixedMacNeverFallsBackToOpenAI() {
-        XCTAssertEqual(RouteChoice.decide(.init(choice: .mac, fixedDevice: mac.id, macs: [mac], limitReached: false, openAIReady: true)),
-                       .local(mac))
-        XCTAssertEqual(RouteChoice.decide(.init(choice: .mac, fixedDevice: UUID(), macs: [mac], limitReached: false, openAIReady: true)),
-                       .none(.fixedMacOff))
-    }
-
-    func testWithoutServerKeyOpenAIIsNotOffered() {
-        XCTAssertEqual(RouteChoice.decide(.init(choice: .auto, fixedDevice: nil, macs: [], limitReached: false, openAIReady: false)),
-                       .none(.openAINotConfigured))
-    }
-
-    func testMacLostAsksOnlyWhenOpenAIIsPossible() {
-        XCTAssertEqual(RouteChoice.onMacLost(choice: .auto, limitReached: false, openAIReady: true), .ask)
-        XCTAssertEqual(RouteChoice.onMacLost(choice: .mac, limitReached: false, openAIReady: true), .textOnly(.fixedMacOff))
-        XCTAssertEqual(RouteChoice.onMacLost(choice: .auto, limitReached: true, openAIReady: true), .textOnly(.macOffAndLimit))
-    }
 }
