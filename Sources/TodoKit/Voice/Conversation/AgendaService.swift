@@ -213,7 +213,8 @@ enum AgendaService {
     static func details(_ c: VoiceConversation, kind: String, id: UUID, user: User, db: any Database) async throws -> AgendaDetailsDTO {
         let s = try await step(c, kind: kind, id: id, db: db)
         let l = try await load(s, user: user, db: db)
-        var q = TaskComment.query(on: db).filter(\.$taskID == l.task.requireID())
+        let taskID = try l.task.requireID()
+        var q = TaskComment.query(on: db).filter(\.$taskID == taskID)
         q = kind == "question" ? q.filter(\.$questionID == id) : q.filter(\.$reviewID == id)
         let comments = try await q.sort(\.$createdAt, .descending).limit(3).all().reversed().map { String($0.body.prefix(300)) }
         return AgendaDetailsDTO(kind: kind, id: id, project: l.project, task: l.task.title, text: l.text,
@@ -233,12 +234,13 @@ enum AgendaService {
         let s = try await step(c, kind: kind, id: id, db: db)
         guard s.status == "open" || s.status == "proposed" else { throw Abort(.conflict, reason: "item_done") }
         let l = try await load(s, user: user, db: db)
-        let option = body.option?.trimmingCharacters(in: .whitespaces).uppercased().nilIfEmpty
-        let text = body.text?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
+        let option = body.option.map { $0.trimmingCharacters(in: .whitespaces).uppercased() }.flatMap { $0.isEmpty ? nil : $0 }
+        let text = body.text.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap { $0.isEmpty ? nil : $0 }
         if let text, text.count > WorkflowLimits.maxText { throw Abort(.badRequest, reason: "invalid_proposal") }
-        let chosen = try option.map { key -> AgendaOption in
-            guard let o = l.options.first(where: { $0.key == key }) else { throw Abort(.badRequest, reason: "invalid_option") }
-            return o
+        var chosen: AgendaOption?
+        if let option {
+            guard let o = l.options.first(where: { $0.key == option }) else { throw Abort(.badRequest, reason: "invalid_option") }
+            chosen = o
         }
         let confirm: String
         switch (chosen, text) {
