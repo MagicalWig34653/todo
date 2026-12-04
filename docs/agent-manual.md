@@ -1,4 +1,4 @@
-<!-- manual-version: 1.77.0 -->
+<!-- manual-version: 1.78.0 -->
 # Todolino agent manual
 
 This manual is written for coding agents (Claude Code and others) that work for a person through the Todolino MCP server. It is served by the MCP tool `get_manual`, the MCP resource `todo://manual` and `GET /v1/manual`. Fetch it once at the start of a session and re-read the section you need when unsure. The manual is versioned (see the first line); `get_manual` returns the version and a structured `conventions` object.
@@ -173,6 +173,7 @@ Each account has exactly one channel `brain` (created on first use): the person 
 You can ring the person of your account like a phone call: the server sends a VoIP push, the iPhone shows an incoming call through CallKit. The call belongs to the account; you only ever ring your own person.
 
 - `start_call {reason?, callerName?}` (scope `tasks:write`, REST `POST /v1/calls`, `contracts/calls.yaml`): only for a decision that needs the person now; everything else goes to `ask_question` or the channel. `reason` is one line (up to 200 characters, secrets masked); it is shown in the app and in the call log and never sent over the push channel. `callerName` (up to 60, default `Todolino`) is what CallKit shows. Answer: the call `{id, status, callerName, reason, startedAt, outcomeAt, deliveredDevices}`. `status: missed` with `deliveredDevices: 0` means no phone could be reached (no app registered, push off, token rejected): write the matter as text instead. One ringing call at a time (`409 call_in_progress`).
+- **Never during the night's rest** (Lino's rule for calls): from 22:00 to 07:00 Berlin time `start_call` fails with `quiet_hours`, nothing rings and nothing is logged. Do not retry in the morning on your own just to ring; write the matter as text (`ask_question` or the channel) so the person finds it when they wake up.
 - Without an answer within 45 seconds a ringing call becomes `missed`. The app reports `answered` or `declined` (REST `POST /v1/calls/{id}/outcome`, only the callee).
 - `list_calls {status?, limit?}` (scope `tasks:read`, REST `GET /v1/calls`): the call log, newest first, `{items}`; `status` is `ringing`, `answered`, `declined` or `missed`, `limit` 1 to 200 (default 50). After a declined or missed call, write the matter as text.
 
@@ -470,6 +471,8 @@ Resources: `todo://manual` (this manual, Markdown), `todo://conventions` (JSON),
 **Changed in 1.49.0:** project groups (card BEF08998, ADR 0037, `connections.yaml` 1.8.0, `oauth-mcp.yaml` 1.13.0). The person can give a connection or a brain mandate whole project groups or "all my projects except …"; what you reach is resolved on every call, so it can grow or shrink at any time (a project leaving a group is `not_found` / `outside_brain_mandate` at once). New read-only tool `list_project_groups`; `get_connection` gains `selection` and mandate `mode`/`groups`. No tool writes groups or mandates. Projects you create with `create_project` are yours alone: "all except" of other connections and of mandates does not include them until the person chooses them. `set_connection_projects` may now also answer `excluded_by_group` (409).
 
 **Changed in 1.56.0:** responsibility (card 8B4BAC2E, ADR 0043, new `contracts/assignments.yaml` 1.0.0, `command-center.yaml` 1.11.0, `push.yaml` 1.3.0, `oauth-mcp.yaml` 1.19.0), additive and without new scopes: tools `list_assignees`, `set_assignee`, `list_for_me`; `ask_question` and `request_review` take `assigneeID`; cards, questions and reviews carry `assigneeID`. Push goes only to the responsible person when there is one. A reviewer now needs edit rights (before: read). See "Responsibility".
+
+**Changed in 1.78.0:** calls respect the night's rest (acceptance f-035a0d1d, `contracts/calls.yaml` 1.1.0, `oauth-mcp.yaml` 1.33.0). `start_call` fails with `quiet_hours` from 22:00 to 07:00 Berlin time; no call is created and nothing rings. REST adds `GET /v1/calls/{id}` for the app to read the reason after the push. No new tool or scope.
 
 **Changed in 1.77.0:** calls (Telefon T3 server part, card 385ECBD5, new `contracts/calls.yaml` 1.0.0), additive. New tools `start_call` (scope `tasks:write`) and `list_calls` (scope `tasks:read`), see "Calls (ringing the person's iPhone)". The app registers PushKit tokens separately from alert tokens (REST `/v1/push/voip-devices`).
 
