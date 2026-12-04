@@ -582,7 +582,7 @@
 					{/if}
 
 					{#if isTask}
-						<CardSubtasks {task} subtasks={ctx.subtasks} canAdd={canEdit && !ctx.workflow.parentTaskID} onchanged={changed} />
+						<CardSubtasks {task} subtasks={ctx.subtasks} canAdd={canEdit && !ctx.workflow.parentTaskID} readOnlyReason={canEdit ? undefined : needEditText} onchanged={changed} />
 					{:else if ctx.subtasks.length > 0}
 						<section class="flex flex-col gap-1.5">
 							<h3 class="text-muted-foreground text-xs font-semibold tracking-wide uppercase">{t('cc.detail.subtasks')}</h3>

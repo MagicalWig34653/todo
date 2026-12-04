@@ -6,12 +6,15 @@
 	import { workspace } from '#lib/workspace.svelte.js';
 	import Check from '@lucide/svelte/icons/check';
 	import Plus from '@lucide/svelte/icons/plus';
+	import Lock from '@lucide/svelte/icons/lock';
 
 	/**
 	 * Subtasks of the card with "+ Unteraufgabe hinzufügen". A subtask is a normal task of the same project whose workflow
 	 * parent is this task (only one level deep, the server refuses more). Completing one needs no extra window.
 	 */
-	let { task, subtasks, canAdd = true, onchanged }: { task: Task; subtasks: Task[]; canAdd?: boolean; onchanged: () => unknown } = $props();
+	/** `readOnlyReason`: without edit rights the circles are locked and this reason stands under the list (also their description). */
+	let { task, subtasks, canAdd = true, readOnlyReason, onchanged }: { task: Task; subtasks: Task[]; canAdd?: boolean; readOnlyReason?: string; onchanged: () => unknown } = $props();
+	const reasonID = $props.id();
 
 	let adding = $state(false);
 	let title = $state('');
@@ -61,7 +64,9 @@
 						role="checkbox"
 						aria-checked={s.status === 'done'}
 						aria-label={s.status === 'done' ? t('tasks.reopen') : t('tasks.done')}
-						class={['hit-area relative inline-flex size-5 shrink-0 items-center justify-center rounded-full border-[1.5px] transition-colors', s.status === 'done' ? 'bg-success border-success text-white' : 'border-muted-foreground/60 hover:border-foreground']}
+						disabled={!!readOnlyReason}
+						aria-describedby={readOnlyReason ? reasonID : undefined}
+						class={['hit-area relative inline-flex size-5 shrink-0 items-center justify-center rounded-full border-[1.5px] transition-colors disabled:cursor-not-allowed disabled:opacity-60', s.status === 'done' ? 'bg-success border-success text-white' : 'border-muted-foreground/60 enabled:hover:border-foreground']}
 						onclick={() => toggle(s)}
 					>
 						{#if s.status === 'done'}<Check class="size-3" aria-hidden="true" />{/if}
@@ -70,6 +75,7 @@
 				</li>
 			{/each}
 		</ul>
+		{#if readOnlyReason}<p id={reasonID} class="text-muted-foreground flex items-start gap-2 pt-1 text-xs" data-testid="subtasks-readonly"><Lock class="mt-px size-3.5 shrink-0" aria-hidden="true" />{readOnlyReason}</p>{/if}
 	{/if}
 	{#if canAdd}
 		{#if adding}
