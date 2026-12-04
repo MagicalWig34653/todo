@@ -199,7 +199,7 @@ struct ActionRequestService: Sendable {
     }
 
     /// Confirm and run. A second confirmation returns the stored outcome without running anything again.
-    func confirm(_ id: UUID) async throws -> ActionRequest {
+    func confirm(_ id: UUID, drop: [UUID] = []) async throws -> ActionRequest {
         struct Failed: Error { let code: String }
         do {
             return try await db.transaction { tx in
@@ -213,6 +213,11 @@ struct ActionRequestService: Sendable {
                 default: break
                 }
                 guard r.expiresAt > Date() else { r.state = "expired"; try await r.save(on: tx); throw Abort(.gone, reason: "request_expired") }
+                if !drop.isEmpty {
+                    // Card 5DE65616 V2: only a connection request has projects to strike; a refused strike leaves it open.
+                    guard r.tool == ConnectionRequestService.tool else { throw Abort(.badRequest, reason: "cannot_drop_projects") }
+                    try ConnectionRequestService.strike(drop, from: &r.args)
+                }
                 guard let action = ConfirmableActions.all[r.tool] else { throw Failed(code: "unknown_action") }
                 // The connection's limits apply at execution time too.
                 guard let grantID = r.grantID, let grant = try await OAuthGrant.find(grantID, on: tx), !grant.revoked else { throw Failed(code: "connection_revoked") }
@@ -224,6 +229,8 @@ struct ActionRequestService: Sendable {
                     let description = try await action.describe(r.args, user, tx)
                     guard description.projectIDs.isSubset(of: Set(grant.effectiveProjects)) else { throw Failed(code: "not_found") }
                     let code = try await action.execute(r.args, user, tx)
+                    // What was granted, not what was asked: after a strike the record names only the remaining projects.
+                    if !drop.isEmpty { r.summary = description.summary; r.impact = description.impact }
                     r.state = "executed"; r.result = ActionResult(ok: true, code: code)
                 } catch let e as Failed { throw e }
                 catch { throw Failed(code: Self.code(error)) }
@@ -282,6 +289,11 @@ struct ActionRequestController: RouteCollection {
         try await service(req).list(state: req.query[String.self, at: "state"]).map { try ActionRequestDTO($0) }
     }
     @Sendable func get(_ req: Request) async throws -> ActionRequestDTO { try ActionRequestDTO(try await service(req).get(id(req))) }
-    @Sendable func confirm(_ req: Request) async throws -> ActionRequestDTO { try ActionRequestDTO(try await service(req).confirm(id(req))) }
+    /// Optional body `{"dropProjectIDs": [...]}` (card 5DE65616 V2): projects of a connection request the person strikes.
+    struct ConfirmBody: Content { var dropProjectIDs: [UUID]? }
+    @Sendable func confirm(_ req: Request) async throws -> ActionRequestDTO {
+        let drop = req.body.data == nil ? [] : (try req.content.decode(ConfirmBody.self).dropProjectIDs ?? [])
+        return try ActionRequestDTO(try await service(req).confirm(id(req), drop: drop))
+    }
     @Sendable func reject(_ req: Request) async throws -> ActionRequestDTO { try ActionRequestDTO(try await service(req).reject(id(req))) }
 }

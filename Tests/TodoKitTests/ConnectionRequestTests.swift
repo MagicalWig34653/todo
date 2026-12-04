@@ -203,6 +203,41 @@ final class ConnectionRequestTests: XCTestCase {
         }
     }
 
+    /// V2 (Lino 4.12.: „Keine Sperrliste, du streichst im Antrag“): the card lists the requested projects; the person drops
+    /// some before the tap and the connection gets only the rest. The decided request names only what was granted.
+    func testThePersonStrikesProjectsInTheRequestBeforeTheTap() async throws {
+        try await run { e in
+            try await mandate(e)
+            let r = try await request(e, ["name": "Chat-Wächter", "scopes": ["projects:read", "tasks:read"],
+                                          "addProjectIDs": [e.p1.uuidString, e.p2.uuidString]])
+            XCTAssertFalse(r.isError, r.text)
+            let id = try XCTUnwrap(r.json?["actionRequestID"] as? String)
+            let cards = try await pending(e)
+            let card = try XCTUnwrap(cards.first)
+            let listed = try XCTUnwrap((card["impact"] as? [String: Any])?["projects"] as? [[String: Any]], "\(card)")
+            XCTAssertEqual(Set(listed.compactMap { $0["id"] as? String }), [e.p1.uuidString, e.p2.uuidString])
+            let struckName = try XCTUnwrap(listed.first { $0["id"] as? String == e.p2.uuidString }?["name"] as? String)
+
+            // Only projects of the request can be struck.
+            let stranger = try await e.f.test.json(.POST, "/v1/action-requests/\(id)/confirm", ["dropProjectIDs": [UUID().uuidString]], token: e.f.session)
+            XCTAssertEqual(stranger.status, .badRequest)
+            XCTAssertEqual(stranger.body?["reason"] as? String, "invalid_projects", "\(stranger.body ?? [:])")
+            let stillOpen = try await pending(e)
+            XCTAssertEqual(stillOpen.count, 1, "a refused strike leaves the request open")
+
+            let done = try await e.f.test.json(.POST, "/v1/action-requests/\(id)/confirm", ["dropProjectIDs": [e.p2.uuidString]], token: e.f.session)
+            XCTAssertEqual(done.status, .ok, "\(done.body ?? [:])")
+            XCTAssertEqual((done.body?["result"] as? [String: Any])?["code"] as? String, "connection_created")
+            let summary = try XCTUnwrap(done.body?["summary"] as? String)
+            let consequence = try XCTUnwrap(summary.components(separatedBy: "Begründung").first)
+            XCTAssertFalse(consequence.contains(struckName), summary)
+            XCTAssertEqual(((done.body?["impact"] as? [String: Any])?["projects"] as? [[String: Any]])?.count, 1)
+            let grants = try await grantsOfPerson(e)
+            let created = try XCTUnwrap(grants.first { $0.name == "Chat-Wächter" })
+            XCTAssertEqual(created.explicitProjects, [e.p1])
+        }
+    }
+
     func testRejectedRequestGivesNoTokensAndChangesNothing() async throws {
         try await run { e in
             try await mandate(e)

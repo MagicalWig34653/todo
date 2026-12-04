@@ -1,9 +1,11 @@
 # Arbeitsplan
 
-## Checkpoint 04.12.2026: Brain verwaltet Verbindungen, Nachforderung R3 (`5DE65616`, f-97ce0d65)
+## Checkpoint 04.12.2026: Brain verwaltet Verbindungen, Runde 5 (`5DE65616`, f-97ce0d65)
 
-- Stand: siehe STATUS Nachtrag (16), (15) und (12). Kapitel 8 entspricht dem Bau; Bilder in `docs/screenshots/verbindungsantrag/`. Entfernen außerhalb der Vollmacht, Rückgängig/Wiederherstellen, alte Anmeldung bis zur Abholung, Konzeptkapitel 8 mit PDF.
-- **Nächster Schritt:** Linos Antworten zu V1–V4 (Kapitel 8) abwarten; danach je eigene Karte (Web-Push PWA, Vorbelegung, Skripte auf `request_connection`).
+- Stand: siehe STATUS Nachtrag (17), (16), (15) und (12).
+  - Linos V1–V4 sind umgesetzt: Projekte werden im Antrag gestrichen, die Skripte beantragen über das Brain (Orchestrator `3513bc01`).
+  - Es gibt keinen Web-Push und keine Sperrliste. Kapitel 8 entspricht dem Bau; Bilder in `docs/screenshots/verbindungsantrag/`. Entfernen außerhalb der Vollmacht, Rückgängig/Wiederherstellen, alte Anmeldung bis zur Abholung, Konzeptkapitel 8 mit PDF.
+- **Nächster Schritt:** Abnahme R5 abwarten, dazu Linos Antwort auf 84B62AAC (alte Anhänge). Der Server-Deploy bleibt bei Lino.
 
 ## Checkpoint 03.12.2026 (10): Plätze für Team-Mitglieder (`EF38C247`)
 

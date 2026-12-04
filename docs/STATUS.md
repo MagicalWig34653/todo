@@ -40,6 +40,23 @@
 - Folgekarte Apple-App: `652BCAD4` (Kartentext von `24F7DABC` nennt PWA und App; App dort zurückgestellt).
 - Prüfung: E2E zuerst rot (Symbol und Handy-Zeile fehlten), dann `sidebar-attention` 6/6, `assignment`/`connections`/`passkey-flow` 21/21, Vitest 1026/1026, svelte-check 0.
 - Offen: Abnahme R3; Server-Deploy bei Lino.
+## Nachtrag 04.12.2026 (17): Brain verwaltet Verbindungen, Linos Antworten V1–V4 umgesetzt (Karte `5DE65616`, f-97ce0d65; kein Deploy)
+
+- Linos Antworten vom 4.12., 07:15: V1 „Kein Web-Push, Abzeichen reicht“, V2 „Keine Sperrliste, du streichst im Antrag“, V3 „Ja: Skripte beantragen über das Brain“, V4 „30 Tage wie beim Papierkorb“.
+- V1 und V4: nichts zu bauen. Es gibt keine Web-Push-Karte, und die 30 Tage waren schon gebaut.
+- V2, Streichen im Antrag:
+  - `ActionImpact.projects` nennt die beantragten Projekte (`action-requests.yaml` 1.3.0).
+  - `POST /action-requests/{id}/confirm` nimmt `dropProjectIDs` an. Erlaubt ist das nur bei `connect_service` und nur für beantragte Projekte, sonst gibt es 400 `invalid_projects` bzw. `cannot_drop_projects`.
+  - Die PWA zeigt je Projekt einen Haken, „Die Verbindung bekommt „X“ nicht.“ und nach dem Tipp „Von dir gestrichen: „X““. Die Namen werden beim Tipp festgehalten, weil der Antrag danach nur noch die behaltenen Projekte nennt; in WebKit/Firefox fehlte der Satz sonst.
+  - Swift-Test `testThePersonStrikesProjectsInTheRequestBeforeTheTap` rot→grün; vitest `connectionStrike` nach dem Code geschrieben; neuer E2E-Test mit den Bildern 3c/3d.
+- V3: Die Skripte im Orchestrator (Commit `3513bc01`, `tools/todolino_mcp.py`) öffnen keinen Browser mehr. Sie geben dem Brain den `request_connection`-Antrag und holen die Anmeldung per `--abholen` ab. Eine kaputte Anmeldung wird unter demselben Namen erneuert.
+- Kapitel 8 auf „Stand Runde 5“: 8.4 mit Streichen, 8.6 mit den Entscheidungen; das PDF hat 8 Seiten.
+- Prüfung:
+  - Swift (Filter): 125 Tests, 0 Fehler; vitest 1074; svelte-check 0 Fehler.
+  - E2E connection-requests: Chromium 11, WebKit 10, Firefox 10.
+  - E2E brain-mandate 10, connections 5, mandate-relogin 7, action-requests 2.
+- Offen: Abnahme R5; Frage 84B62AAC (alte Anhänge); Server-Deploy bei Lino.
+
 ## Nachtrag 04.12.2026 (16): Brain verwaltet Verbindungen, Nachforderung nach Abnahme R3 (Karte `5DE65616`, f-97ce0d65; kein Deploy)
 
 - Anlass: Abnahme R3 „Needs changes“ ohne Blocker (`orchestrator/runtime/abnahmen/f-97ce0d65.md`).

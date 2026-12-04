@@ -353,6 +353,31 @@ test('a missed sign-in says the old one still works and the brain can ask again'
 	await page.unroute('**/oauth/grants');
 });
 
+test('the person strikes a proposed project in the request before the tap (V2, no block list)', async () => {
+	// Lino 4.12. on V2: „Keine Sperrliste, du streichst im Antrag“. The brain proposes projects; the card lists them with a tick.
+	const asked = await mcp(api, brain.token, 'request_connection', {
+		name: 'Chat-Wächter (Mac)', scopes: ['tasks:read', 'comments:write'], addProjectIDs: [heizung, newsletter],
+		quote: 'Lino: richte den Chat-Wächter für meine Portfolio-Projekte ein'
+	});
+	expect(asked.mode).toBe('create');
+	await openConnections();
+	const card = page.getByTestId('oauth-requests').getByTestId('confirm-card').filter({ hasText: 'Chat-Wächter (Mac)' });
+	const projects = card.getByTestId('confirm-project');
+	await expect(projects).toHaveCount(2);
+	await projects.filter({ hasText: 'Newsletter' }).getByRole('checkbox').uncheck();
+	await expect(projects.filter({ hasText: 'Newsletter' })).toHaveAttribute('data-struck', 'true');
+	await expect(card.getByTestId('confirm-projects-without')).toHaveText('Die Verbindung bekommt „Newsletter“ nicht.');
+	await shot('3c-streichen', false, card.getByTestId('confirm-projects'));
+	await shot('3c-streichen', true, card.getByTestId('confirm-projects'));
+	await card.getByRole('button', { name: 'Anmeldung erlauben' }).click();
+	await expect(card.getByTestId('confirm-outcome')).toHaveText('Bestätigt. Die Verbindung „Chat-Wächter (Mac)“ wird angelegt, sobald sich der Dienst anmeldet. Von dir gestrichen: „Newsletter“.');
+	const grants = (await (await page.request.get('/oauth/grants')).json()) as { name?: string; project_ids: string[] }[];
+	const created = grants.find((g) => g.name === 'Chat-Wächter (Mac)');
+	expect(created?.project_ids.map((id) => id.toLowerCase())).toEqual([heizung.toLowerCase()]);
+	await shot('3d-gestrichen-erlaubt', false, card.getByTestId('confirm-outcome'));
+	await shot('3d-gestrichen-erlaubt', true, card.getByTestId('confirm-outcome'));
+});
+
 test('throwaway instance for keyboard and focus checks (scripts/verbindungen-wegwerf.sh, E2E_HOLD=1 only)', async () => {
 	test.skip(!process.env.E2E_HOLD, 'manual check only: scripts/verbindungen-wegwerf.sh');
 	test.setTimeout(0);
