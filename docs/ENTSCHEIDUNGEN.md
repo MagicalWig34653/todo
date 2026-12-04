@@ -116,3 +116,14 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Lino hat für T3 entschieden: „nie in der Nachtruhe“ (Karte 18C85554, 3.12.). Die Zeiten waren dort offen. 22 bis 7 Uhr deckt die übliche Nachtruhe ab. Die Sperre sitzt im Server, nicht nur im Handbuch, damit auch ein Brain, das das Handbuch nicht liest, nachts nicht klingelt.
   - Ein Anruf gehört zum Konto, nicht zu einem Projekt: Er verrät keine Projektdaten über den `reason` hinaus, den der Aufrufer selbst schreibt, und erreicht nur den eigenen Menschen. Ein zusätzliches Projektrecht schützt hier nichts. Die Freigabe ist der OAuth-Scope beim Verbinden; wer der Verbindung `tasks:write` nicht geben will, gibt nur `tasks:read`.
 - Rückweg: `QuietHours` anpassen oder `start_call` eine eigene Scope-Prüfung geben; beides betrifft nur `Calls.swift` und `MCPCallTools.swift`.
+
+## Telefon T2, erster Ausbau: Fragen klären per Gespräch (04.12.2026, Karte 47829A7A)
+
+- Entscheidung:
+  - Neuzuschnitt durch Lino (04.12. 15:20, Kommentar 74CB3535): Der erste Stand klärt offene Fragen und Reviews per Gespräch. Nur ein Weg: **OpenAI Realtime vom Server**, weil er schneller steht (die App braucht nur einen WebSocket, der Mac nichts; Schlüssel bleibt auf dem Server, Frage 7C8589C6). Wegwahl per Heartbeat, Weg lokal, Rückfrage bei Mac-Ausfall und Plakette mit Weg sind zurückgestellt und als Code entfernt, nicht halb gebaut.
+  - Tagesordnung beim Start fest: offene Fragen und wartende Reviews, die die Person sieht; blockierend zuerst, dann Projektname, dann älteste. Optionen mit Buchstaben, Empfehlung = Option mit „Empfehlung“, sonst die erste.
+  - Gespeichert wird nur ein vorher gemerkter Vorschlag nach dem Ja (`propose` → `confirm`), über dieselben Dienste wie answer_question/decide_review, mit `answeredVia` = `telefon` und Kommentar „Per Telefon beantwortet: …“ bzw. Notiz „Per Telefon: …“. Am Ende Zusammenfassung in #brain.
+  - Der Assistent (OpenAI) antwortet selbst und ruft Werkzeuge, die der Server ausführt; die Knöpfe „Weiter“, „Später“, „Erklär genauer“ führt der Server direkt aus und teilt dem Assistenten das Ergebnis mit.
+  - Kubus: Einträge aus Kubus-Projekten (lokal-only wie `VoicePrivacy`) liest der Weg OpenAI nicht vor; sie bleiben für den Weg lokal (`localOnlySkipped`). Das ersetzt für diesen Ausbau die frühere Regel „Kubus ohne Sonderregel“ (E34C6945), die für frei gesprochene Lagefragen galt; `kubusNotice` bleibt. Klasse C bleibt per Sprache gesperrt.
+  - Ein Zähler und eine Grenze je Person mit T1-5 (`voice_speech_usage`, `SpeechService.book` nur sichtbar gemacht). Recht „Sprache nutzen“ über `voice_grants` (Person oder Team, nur Administratoren vergeben; Administratoren immer; Team ohne Zeile = aus).
+- Grund: Linos Neuzuschnitt; Konzept 046BF783 (Stand 4b6854e), Berechtigungskonzept 6.3. Ein deploybarer Stand statt aller Wege halb.

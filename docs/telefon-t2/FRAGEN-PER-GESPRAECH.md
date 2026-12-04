@@ -17,7 +17,8 @@
 2. Die App öffnet den WebSocket `streamPath` (Sitzung der Person) und schickt Ton.
 3. Der Assistent (OpenAI Realtime, gesteuert vom Server) holt sich mit Werkzeugen die nächste Frage, liest sie mit Optionen und Empfehlung vor, ordnet Linos Antwort einer Option oder einem Freitext zu, wiederholt kurz („Also A, Entschlacken, richtig?“) und speichert erst nach dem Ja.
 4. Gespeichert wird wie `answer_question` bzw. `decide_review`, mit Vermerk „per Telefon“ (Kommentar im Faden der Frage bzw. Notiz am Review, `answeredVia` = `telefon`).
-5. Am Ende steht eine Zusammenfassung im Kanal #brain.
+5. Am Ende steht eine Zusammenfassung im Kanal #brain („Fragen per Telefon: 2 beantwortet, 1 auf später, 0 offen.“ und je Eintrag eine Zeile).
+6. Ohne Schlüssel `409 no_route` (`openai_not_configured`), an der Monatsgrenze `409 no_route` (`limit_reached`).
 
 ## Reihenfolge der Tagesordnung
 

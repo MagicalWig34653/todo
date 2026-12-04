@@ -159,6 +159,14 @@
   - B14 Merkmal „Kundenprojekt“ hängt an Linos Entscheidung C10D41E1.
   - Stufe 2 (Sofortbestätigung Sprache).
   - Schlüssel und Deploy bei Lino.
+## Nachtrag 04.12.2026 (25): Telefon T2, Fragen klären per Gespräch, Server-Teil (Karte `47829A7A`, f-7b3c1ef3; Branch `t3/t2u-server`, PR #35, kein Deploy)
+
+- Neuzuschnitt Lino 15:20 (Kommentar 74CB3535): erster Stand „Fragen klären per Gespräch“, nur Weg OpenAI Realtime vom Server. Wegwahl, Weg lokal, Rückfrage bei Mac-Ausfall zurückgestellt (Code entfernt).
+- Neu: Start mit Tagesordnung (blockierend zuerst, dann Projekt, älteste; Kubus gefiltert), Optionen mit Empfehlung, `propose`/`confirm` (Speichern erst nach Ja, Vermerk „per Telefon“), `later`, Einzelheiten für „erklär genauer“, Zusammenfassung in #brain; Realtime-Proxy mit Werkzeugen und Knöpfen, Barge-in, Klasse C, Kosten und Grenze mit T1-5; Recht „Sprache nutzen“ (`voice_grants`); Messprotokoll CSV. Vertrag `voice.yaml` 1.6.0, Blatt `docs/telefon-t2/FRAGEN-PER-GESPRAECH.md`, ADR 0030 Nachtrag, ENTSCHEIDUNGEN.
+- Tests zuerst rot: `806a1996` (alter Zuschnitt), `e7ece0d8` (neuer Zuschnitt, CI rot). Umsetzung `62f029cb`. Lokal kein sparsam-Platz; Nachweis über CI auf PR #35.
+- Migration `CreateVoiceConversations` (additiv: `voice_grants`, `voice_conversations`, `voice_agenda_steps`, `voice_turns`).
+- Offen: Deploy (Lino; Reverse-Proxy muss WebSocket-Upgrade für `/v1/voice/conversations/*/stream` durchlassen); App-Teil (Apple-Repo); echter OpenAI-Aufruf nicht geprüft (kein Schlüssel in der Session); Weg lokal als nächster Stand.
+
 ## Nachtrag 04.12.2026 (23): Telefon T1-5, OpenAI-Stimme vom Server (Karte `E0D21E27`, Erwartung f-af159cb8; Backend, kein Deploy)
 
 - Neu: `POST /v1/runner/voice/jobs/{id}/speech` (WAV), Kosten je Person und Monat (`voice_speech_usage`, Grenze 5 EUR), Schlüssel nur aus der Umgebung, Export `speechUsage`, Overlay `stack.openai.yaml` (`OPENAI_TTS_ENABLED`). Vertrag `voice.yaml` 1.5.0, ADR 0030 Nachtrag T1-5, ENTSCHEIDUNGEN Nr. 17. Migration `AddVoiceSpeech` (additiv).
