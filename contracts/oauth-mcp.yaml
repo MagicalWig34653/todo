@@ -1,12 +1,12 @@
 openapi: 3.1.0
 info:
   title: Todolino OAuth und MCP
-  version: 1.32.0
+  version: 1.33.0
   description: >-
     OAuth-Zustimmung als Browserseite und JSON-API.
     MCP Streamable HTTP mit Initialize-Profil bis 2025-11-25; keine vollständige
     Konformität mit 2026-07-28. Reale Clientkompatibilität separat prüfen.
-    1.32.0 (Karte 491F9845, additiv, Handbuch 1.77.0, contracts/deploy.yaml 1.18.0): pull_server_changes und open_server_changes_pr
+    1.33.0 (Karte 491F9845, additiv, Handbuch 1.78.0, contracts/deploy.yaml 1.18.0): pull_server_changes und open_server_changes_pr
     nehmen optional blocks (einzelne Abschnitte geänderter Dateien). Keine neuen Werkzeuge und Scopes.
     1.31.0 (Karte D784060E, additiv): list_for_me listet auch Karten, die eine Person dieser Verbindung übergeben hat
     (assigneeConnectionID, assignments.yaml 1.2.0); Karten tragen assigneeConnectionID und assigneeConnectionName.
@@ -108,6 +108,8 @@ info:
     Titel/Datum, nur gesendete Schlüssel, Zuordnungen bleiben; ohne Schlüssel invalid_milestone_patch) und get_timeline (tasks:read, Zeitleiste
     wie GET /v1/planning/timeline bis 400 Tage; unscheduled=true listet die Karten ohne Termin wie GET /v1/planning/timeline/unscheduled).
     Beide nur in Projekten des Grants. Keine neuen Scopes.
+    1.32.0 (Karte 385ECBD5 Telefon T3 Server, additiv, Handbuch 1.77.0, contracts/calls.yaml 1.0.0): neue Werkzeuge start_call (tasks:write,
+    klingelt per VoIP-Push nur auf den Geräten des eigenen Kontos) und list_calls (tasks:read, Anrufliste des Kontos). Keine neuen Scopes.
 servers:
   - url: http://localhost:28080
 paths:
@@ -397,6 +399,8 @@ x-mcp-tools:
   report_session_step: {scope: 'tasks:write', required: [taskID], notes: 'Siehe docs/MCP-PARITAET.md, Live-Ansicht und contracts/live-session.yaml. Rolle edit; Secrets werden vor dem Speichern maskiert.'}
   report_seats: {scope: 'tasks:write', required: [seats], notes: 'Siehe contracts/seats.yaml. Argumente header?, seats (max. 24); Upsert je Konto, höchstens ein Schreibvorgang je 5 s (rate_limited), invalid_seats. REST PUT /v1/seats.'}
   get_seats: {scope: 'tasks:read', notes: 'Siehe contracts/seats.yaml. Ergebnis {serverTime, snapshot|null}; stale nach 15 Minuten. REST GET /v1/seats.'}
+  start_call: {scope: 'tasks:write', notes: 'Siehe contracts/calls.yaml. Argumente reason?, callerName?; klingelt nur auf den VoIP-Geräten des eigenen Kontos; missed, wenn kein Gerät erreichbar; call_in_progress. REST POST /v1/calls.'}
+  list_calls: {scope: 'tasks:read', notes: 'Siehe contracts/calls.yaml. Argumente status?, limit?; Ergebnis {items: [Call]}, neueste zuerst. REST GET /v1/calls.'}
   report_session_event: {scope: 'tasks:write', required: [taskID, kind, text], notes: 'Siehe docs/MCP-PARITAET.md, Live-Ansicht. Arten tool, note, question, progress; Text bis 280 Zeichen; Idempotenz über clientUUID.'}
   list_deploy_targets: {scope: 'projects:read', required: [projectID], notes: 'Siehe contracts/deploy.yaml. Ergebnis {targets: [DeployTargetSummary]}: id, name, stage, protocol, hostKeyConfirmed; nie Host oder Zugangsdaten.'}
   test_deploy_target: {scope: 'projects:read', required: [targetID], notes: 'Siehe contracts/deploy.yaml. Bearbeiten-Rechte am Projekt. Ergebnis {ok, code?, files?}; ändert nichts am Server.'}
