@@ -172,7 +172,10 @@ final class RealtimeProxyTests: XCTestCase {
             do { let v = await s.state; XCTAssertEqual(v, .z2) }
             // gpt-realtime-mini default prices: 10 USD/M audio in, 20 USD/M audio out, 0.6/2.4 USD/M text, at 0.92 EUR/USD.
             let micro = RealtimeConfig().costMicroEUR(audioIn: 1000, textIn: 100, cachedIn: 0, audioOut: 2000, textOut: 50)
-            XCTAssertEqual(micro, Int(((1000 * 10.0 + 100 * 0.6 + 2000 * 20.0 + 50 * 2.4) * 0.92).rounded(.up)))
+            let audioUSD: Double = 1000 * 10.0 + 2000 * 20.0
+            let textUSD: Double = 100 * 0.6 + 50 * 2.4
+            let expected = ((audioUSD + textUSD) * 0.92).rounded(.up)
+            XCTAssertEqual(micro, Int(expected))
             let rows = try await VoiceSpeechUsage.query(on: f.app.app.db).all()
             XCTAssertEqual(rows.map(\.costMicroEUR), [micro], "one counter with T1-5")
             XCTAssertEqual(wire.client("usage").last?["usedCents"] as? Int, micro / 10_000)
