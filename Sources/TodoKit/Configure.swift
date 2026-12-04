@@ -107,6 +107,7 @@ public func configureMigrations(_ app: Application) {
     app.migrations.add(CreateProjectColumns())
     app.migrations.add(AddTaskAssignee())
     app.migrations.add(AddActivityChannel())
+    app.migrations.add(AddTaskAssigneeConnection())
     app.migrations.add(AddProjectDetails())
     app.migrations.add(CreateSyncSchema())
     app.migrations.add(AddSyncRetentionSchema())

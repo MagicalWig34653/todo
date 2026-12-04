@@ -545,6 +545,9 @@
 				<a class="text-ui-accent-ink underline" href={pull.pr.pullRequest.url} target="_blank" rel="noopener noreferrer">{t('deploy.sync.prLink')}</a>
 				{#if pull.card}<a class="text-ui-accent-ink underline" href={buildPath({ view: 'project', projectID: target.projectID, sub: 'deploy', card: { type: 'task', id: pull.card.id } })}>{t('deploy.branch.cardLink')}</a>{/if}
 				{#if pull.cardFailed}<span>{t('deploy.branch.cardFailed')}</span>{/if}
+				{#if pull.connection}<span data-testid="deploy-branch-connection">{t('deploy.branch.cardFor', { name: pull.connection.name })}</span>{/if}
+				{#if pull.noConnection}<span data-testid="deploy-branch-connection">{t('deploy.branch.cardNoConnection')}</span>{/if}
+				{#if pull.connectionFailed}<span data-testid="deploy-branch-connection">{t('deploy.branch.cardConnectionFailed')}</span>{/if}
 			</div>
 		{/if}
 		{#if comparison}

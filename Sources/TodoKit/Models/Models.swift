@@ -131,6 +131,10 @@ final class TodoTask: Model, @unchecked Sendable {
     @Field(key: "board_position") var boardPosition: Int
     /// The one person responsible for the card (ADR 0043); has no effect while that person has no access.
     @OptionalField(key: "assignee_id") var assigneeID: UUID?
+    /// Agent connection (OAuth grant) the card is handed to (card D784060E), with its name at that moment; a person stays
+    /// in charge of the decision. Has no effect once the connection is revoked or no longer reaches the project.
+    @OptionalField(key: "assignee_connection_id") var assigneeConnectionID: UUID?
+    @OptionalField(key: "assignee_connection_name") var assigneeConnectionName: String?
     /// Channel the card was created through (ADR 0046); never changes afterwards.
     @OptionalField(key: "created_via") var createdVia: String?
     @OptionalField(key: "created_via_connection_id") var createdViaConnectionID: UUID?

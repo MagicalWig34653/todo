@@ -28,6 +28,23 @@ struct AssigneeRequest: Content {
     }
 }
 
+/// Body of `PUT /v1/tasks/{id}/assignee-connection` (card D784060E). The key is required, like `AssigneeRequest`.
+struct AssigneeConnectionRequest: Content {
+    /// Grant id of a connection of the card's project; `null` removes it.
+    let connectionID: UUID?
+    init(connectionID: UUID?) { self.connectionID = connectionID }
+    private enum CodingKeys: String, CodingKey { case connectionID }
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        guard c.contains(.connectionID) else { throw Abort(.badRequest, reason: "connection_required") }
+        connectionID = try c.decodeIfPresent(UUID.self, forKey: .connectionID)
+    }
+    func encode(to encoder: any Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(connectionID, forKey: .connectionID)
+    }
+}
+
 /// Everything that is open and concerns one person (ADR 0043).
 struct ForMeResponse: Content {
     let generatedAt: Date
@@ -65,6 +82,27 @@ extension WorkflowService {
             task.assigneeID = assignee; task.version += 1
             try await task.save(on: tx)
             try await appendActivity(taskID: taskID, actorType: actor.type, actorID: actor.id, kind: "task.assigned", subjectID: nil, on: tx)
+            return try TaskDTO(task)
+        }
+    }
+
+    /// Hands a card to an agent connection of its project (card D784060E), or takes it back (`nil`). Only connections the
+    /// share dialog lists for the project count (not revoked, the owner still reads the project); anything else is
+    /// `invalid_connection`. The name is stored with it, like the channel of a card (ADR 0046).
+    func assignTaskConnection(_ taskID: UUID, to connectionID: UUID?, actor: WorkflowActor) async throws -> TaskDTO {
+        let user = self.user
+        return try await mutate(taskID, role: .edit) { task, tx in
+            var name: String?
+            if let connectionID {
+                guard let project = try await Project.find(task.projectID, on: tx),
+                      let row = try await ConnectionService.list(project: project, actor: user, db: tx).first(where: { $0.grantID == connectionID })
+                else { throw Abort(.badRequest, reason: "invalid_connection") }
+                name = row.name
+            }
+            guard task.assigneeConnectionID != connectionID else { return try TaskDTO(task) }
+            task.assigneeConnectionID = connectionID; task.assigneeConnectionName = name; task.version += 1
+            try await task.save(on: tx)
+            try await appendActivity(taskID: taskID, actorType: actor.type, actorID: actor.id, kind: "task.connection_assigned", subjectID: nil, on: tx)
             return try TaskDTO(task)
         }
     }
@@ -140,8 +178,9 @@ extension WorkflowService {
 
     static let forMeDefaultLimit = 100
 
+    /// `connectionID`: the caller is an agent connection; cards handed to it (card D784060E) count as its own cards.
     func forMe(projectID: UUID?, includeSubprojects: Bool = true, limit: Int = WorkflowService.forMeDefaultLimit,
-               now: Date = Date()) async throws -> ForMeResponse {
+               connectionID: UUID? = nil, now: Date = Date()) async throws -> ForMeResponse {
         guard (1...200).contains(limit) else { throw Abort(.badRequest, reason: "invalid_filter") }
         let me = try user.requireID()
         let scope = try await CommandCenterScope.resolve(user: user, db: db, projectID: projectID, includeSubprojects: includeSubprojects, allowed: allowedProjects)
@@ -149,15 +188,20 @@ extension WorkflowService {
         let inScope = Array(scope.projectIDs)
         guard !inScope.isEmpty else { return response }
         // All of the caller's cards, finished ones too: their questions still wait for an answer.
-        let cards = try await TodoTask.query(on: db).filter(\.$assigneeID == me).filter(\.$projectID ~~ inScope)
-            .sort(\.$updatedAt, .descending).sort(\.$id).all()
+        let all = try await TodoTask.query(on: db).filter(\.$projectID ~~ inScope).group(.or) { any in
+            any.filter(\.$assigneeID == me)
+            if let connectionID { any.filter(\.$assigneeConnectionID == connectionID) }
+        }.sort(\.$updatedAt, .descending).sort(\.$id).all()
+        let cards = all.filter { $0.assigneeID == me }
         let cardIDs = try cards.map { try $0.requireID() }
         let resolver = ResponsibilityResolver(db: db)
 
         try await resolver.load(projects: Set(cards.map(\.projectID)))
         var open: [TodoTask] = []
-        for card in cards where card.status != "done" {
-            guard try await resolver.isAssignable(me, to: .task, projectID: card.projectID) else { continue }
+        for card in all where card.status != "done" {
+            // A card handed to this connection: the scope already holds only projects the connection reaches.
+            let handed = connectionID != nil && card.assigneeConnectionID == connectionID
+            if !handed { guard try await resolver.isAssignable(me, to: .task, projectID: card.projectID) else { continue } }
             open.append(card)
         }
         response.truncated = open.count > limit
@@ -213,6 +257,7 @@ struct AssignmentController: RouteCollection {
         v1.get("for-me", use: forMe)
         v1.get("projects", ":id", "assignees", use: assignees)
         v1.put("tasks", ":id", "assignee", use: assignTask)
+        v1.put("tasks", ":id", "assignee-connection", use: assignTaskConnection)
         v1.put("questions", ":id", "assignee", use: assignQuestion)
         v1.put("reviews", ":id", "assignee", use: assignReview)
     }
@@ -252,6 +297,10 @@ struct AssignmentController: RouteCollection {
         let service = try await service(req)
         let result = try await service.assignTask(id(req), to: req.content.decode(AssigneeRequest.self).assigneeID, actor: actor(req))
         return try await AssigneeNames(db: req.db).fill(result)
+    }
+    @Sendable func assignTaskConnection(_ req: Request) async throws -> TaskDTO {
+        let service = try await service(req)
+        return try await service.assignTaskConnection(id(req), to: req.content.decode(AssigneeConnectionRequest.self).connectionID, actor: actor(req))
     }
     @Sendable func assignQuestion(_ req: Request) async throws -> QuestionDTO {
         let service = try await service(req)

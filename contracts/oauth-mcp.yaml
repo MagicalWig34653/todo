@@ -1,11 +1,13 @@
 openapi: 3.1.0
 info:
   title: Todolino OAuth und MCP
-  version: 1.30.0
+  version: 1.31.0
   description: >-
     OAuth-Zustimmung als Browserseite und JSON-API.
     MCP Streamable HTTP mit Initialize-Profil bis 2025-11-25; keine vollständige
     Konformität mit 2026-07-28. Reale Clientkompatibilität separat prüfen.
+    1.31.0 (Karte D784060E, additiv): list_for_me listet auch Karten, die eine Person dieser Verbindung übergeben hat
+    (assigneeConnectionID, assignments.yaml 1.2.0); Karten tragen assigneeConnectionID und assigneeConnectionName.
     Scopes comments:write, attachments:read und agents:read ergänzen die Werkzeuge
     (siehe x-mcp-tools); jeder Aufruf prüft Scope, Grant-Projektliste und die aktuelle
     Rolle des Benutzers wie die REST-Routen.
