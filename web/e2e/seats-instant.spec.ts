@@ -32,7 +32,8 @@ async function call<T>(method: 'post' | 'put' | 'get', url: string, data?: unkno
 /** The seat report has a write limit of one per 5 s. */
 async function report(seats: Record<string, unknown>[]) {
 	await expect(async () => {
-		await call('put', '/v1/seats', { header: { ampel: 'gruen' }, seats });
+		const nextReset = new Date(Date.now() + 3 * 3_600_000).toISOString();
+		await call('put', '/v1/seats', { header: { ampel: 'gruen', freeForBrain: 1.5, codexUsedPct: 34, codexAllowedPct: 50, nextReset }, seats });
 	}).toPass({ timeout: 15_000, intervals: [1000] });
 }
 const worker = { id: 'claude-1', kind: 'claude', state: 'free' };
@@ -48,20 +49,38 @@ async function noSideways() {
 	expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 }
 
+/** Switches the device scheme and waits until the app has followed. */
+async function scheme(mode: 'light' | 'dark') {
+	await page.emulateMedia({ colorScheme: mode, reducedMotion: 'reduce' });
+	if (mode === 'dark') await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+	else await expect(page.locator('html')).not.toHaveClass(/\bdark\b/);
+}
+
+/** The state badge is readable in both schemes (polled: colours settle after a switch). */
+async function readableBadge() {
+	const badge = tile().getByTestId('seat-state');
+	for (const mode of ['dark', 'light'] as const) {
+		await scheme(mode);
+		const colours = await badge.evaluate((el) => `${getComputedStyle(el).color} on ${getComputedStyle(el).backgroundColor} (${el.className})`);
+		await expect.poll(() => textContrast(badge), { message: `${mode}: ${colours}` }).toBeGreaterThanOrEqual(4.5);
+	}
+}
+
 async function shots(name: string) {
 	if (!SHOTS) return;
 	mkdirSync(SHOTS, { recursive: true });
 	const before = page.viewportSize()!;
 	for (const mode of ['light', 'dark'] as const) {
-		await page.emulateMedia({ colorScheme: mode, reducedMotion: 'reduce' });
+		await scheme(mode);
 		for (const width of [390, 1280]) {
 			await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-			await tile().scrollIntoViewIfNeeded();
+			// The window as the person sees it (a full-page picture would put the sticky bar into the middle on the phone).
+			await tile().evaluate((el) => el.scrollIntoView({ block: 'center' }));
 			await noSideways();
-			await page.screenshot({ path: `${SHOTS}/${name}-${width}-${mode === 'dark' ? 'dunkel' : 'hell'}.png`, fullPage: true, animations: 'disabled' });
+			await page.screenshot({ path: `${SHOTS}/${name}-${width}-${mode === 'dark' ? 'dunkel' : 'hell'}.png`, animations: 'disabled' });
 		}
 	}
-	await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+	await scheme('light');
 	await page.setViewportSize(before);
 }
 
@@ -107,7 +126,7 @@ test('keyboard only: choose a card, the seat is taken, it stays after a reload, 
 	await expect(withdraw(), 'focus stays on the seat').toBeFocused();
 	await expect(page.getByTestId('seats-summary')).toContainText('1 von 2 Plätzen frei · 1 belegt');
 	await expect(choose()).toHaveCount(0);
-	expect(await textContrast(tile().getByTestId('seat-state'))).toBeGreaterThanOrEqual(4.5);
+	await readableBadge();
 
 	await page.reload();
 	await expect(tile()).toContainText(titles.wanted);
