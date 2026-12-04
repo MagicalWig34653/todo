@@ -168,13 +168,18 @@ final class CallTests: XCTestCase {
             let found = try await Call.find(UUID(uuidString: c), on: f.t.app.db)
             let row = try XCTUnwrap(found)
             row.startedAt = Date().addingTimeInterval(-(CallService.ringTimeout + 5)); try await row.save(on: f.t.app.db)
+            // Distinct whole seconds, so the order does not depend on the datetime precision of the database (MariaDB).
+            for (id, age) in [(a, 30.0), (b, 20.0)] {
+                let call = try await Call.find(UUID(uuidString: id), on: f.t.app.db)
+                call?.startedAt = Date().addingTimeInterval(-age); try await call?.save(on: f.t.app.db)
+            }
 
             let log = try await f.t.json(.GET, "/v1/calls", token: f.owner.token)
             XCTAssertEqual(log.status, .ok)
             let items = try XCTUnwrap(log.body?["items"] as? [[String: Any]])
-            XCTAssertEqual(items.map { $0["id"] as? String }, [c, b, a], "newest first")
-            XCTAssertEqual(items.map { $0["status"] as? String }, ["missed", "declined", "answered"])
-            XCTAssertEqual(items.first?["reason"] as? String, "Drei")
+            XCTAssertEqual(items.map { $0["id"] as? String }, [b, a, c], "newest start first (c was moved back past the timeout)")
+            XCTAssertEqual(items.map { $0["status"] as? String }, ["declined", "answered", "missed"])
+            XCTAssertEqual(items.last?["reason"] as? String, "Drei")
             let r8 = try await f.t.json(.POST, "/v1/calls/\(c)/outcome", ["status": "answered"], token: f.owner.token)
             XCTAssertEqual(r8.status, .conflict,
                            "an expired call can no longer be answered")
