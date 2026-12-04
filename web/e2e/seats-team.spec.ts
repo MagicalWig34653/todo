@@ -339,6 +339,7 @@ test('Vaty: a failed refresh keeps the data and drops "Live"', async () => {
 	for (const [width, mode, busy] of [[1280, 'light', true], [390, 'dark', false]] as const) {
 		await vaty.unroute('**/v1/seats');
 		await vaty.setViewportSize({ width, height: width === 1280 ? 1000 : 1900 });
+		await vaty.goto('/seats');
 		await scheme(vaty, mode);
 		await expect(vaty.getByTestId('seat-tile')).toHaveCount(5);
 		await expect(vaty.getByTestId('seats-live')).toHaveText('Live');
