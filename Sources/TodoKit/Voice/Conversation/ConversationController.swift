@@ -58,7 +58,7 @@ struct ConversationController: RouteCollection {
             let manager = try await ConversationService.limitManager(user, db: req.db) ?? "Die Verwaltung"
             return try await refusal(.forbidden, ["error": true, "reason": "voice_not_allowed",
                 "title": "Gespräche sind für dich nicht freigeschaltet",
-                "text": "\(manager) kann das in den Freigaben einschalten. Schreiben kannst du dem Brain jederzeit."], req)
+                "text": "\(manager) kann Gespräche für dich freischalten. Schreiben kannst du dem Brain jederzeit."], req)
         } catch let e as ConversationService.NoRoute {
             return try await refusal(.conflict, ["error": true, "reason": "no_route", "case": e.c.rawValue, "title": e.c.title], req)
         }

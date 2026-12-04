@@ -94,8 +94,9 @@ actor RealtimeConversation {
         und freundlich. Hole mit next_item den nächsten Eintrag und lies Projekt, Karte, Frage und die Optionen mit Buchstaben vor; \
         nenne die Empfehlung. Ordne die Antwort der Person einer Option oder einem Freitext zu und rufe propose_answer auf. Sprich \
         danach genau den Satz aus dem Feld confirm und warte auf die Bestätigung. Erst nach einem klaren Ja rufst du confirm_answer \
-        auf; sonst fragst du nach oder schlägst neu vor. Bei „später“ rufst du later_item auf, bei „erklär genauer“ explain_item, bei \
+        auf; sonst fragst du nach oder schlägst neu vor. Antwortet confirm_answer mit no_consent, frag noch einmal nach. Bei „später“ rufst du later_item auf, bei „erklär genauer“ explain_item, bei \
         „weiter“ next_item. Ist nichts mehr offen oder will die Person aufhören, fasse kurz zusammen und rufe end_conversation auf. \
+        Meldet next_item localOnlySkipped größer 0, sage, dass so viele Einträge aus Kubus-Projekten nur über den lokalen Weg kommen. \
         Lösche, übertrage, deploye und entziehe nichts. Erfinde keine Einträge.
         """
     static var tools: [[String: Any]] { [
@@ -140,6 +141,12 @@ actor RealtimeConversation {
     private var endAfterResponse = false
     /// The agenda entry the assistant is on.
     private(set) var current: (kind: String, id: UUID, position: Int)?
+    /// The proposal waiting for the person's yes, and the entry the person said yes to (only a sentence of the person after
+    /// the proposal counts; the assistant alone can never confirm).
+    private var awaitingConsent: UUID?
+    private var consentFor: UUID?
+    static let yesWords: Set<String> = ["ja", "genau", "richtig", "stimmt", "korrekt", "passt", "jawohl", "jep", "okay", "ok", "bestaetigt"]
+    static let noWords: Set<String> = ["nein", "nicht", "falsch", "nee", "stopp", "stop"]
     private var turnNr = 0
     private var speechStoppedAt: Date?
     private var firstAudioSent = true
@@ -195,13 +202,16 @@ actor RealtimeConversation {
     func open() async {
         guard let c = await load() else { return }
         state = c.conversationState.isRunning ? c.conversationState : .z2
+        // GA interface of OpenAI Realtime (the beta shape is switched off): PCM 24 kHz mono both ways.
+        let pcm: [String: Any] = ["type": "audio/pcm", "rate": 24000]
         let detection: [String: Any] = ["type": "server_vad", "create_response": true, "interrupt_response": true,
                                         "silence_duration_ms": 500, "prefix_padding_ms": 300]
+        let input: [String: Any] = ["format": pcm, "transcription": ["model": realtime.transcriptionModel, "language": "de"],
+                                    "turn_detection": detection]
         let setup: [String: Any] = [
-            "modalities": ["audio", "text"], "instructions": Self.instructions, "voice": realtime.voice,
-            "input_audio_format": "pcm16", "output_audio_format": "pcm16",
-            "input_audio_transcription": ["model": realtime.transcriptionModel, "language": "de"],
-            "turn_detection": detection, "tools": Self.tools, "tool_choice": "auto",
+            "type": "realtime", "output_modalities": ["audio"], "instructions": Self.instructions,
+            "audio": ["input": input, "output": ["format": pcm, "voice": realtime.voice] as [String: Any]] as [String: Any],
+            "tools": Self.tools, "tool_choice": "auto",
         ]
         // session.update goes first, then what the phone sent meanwhile.
         if let send = sendUpstream {
@@ -243,7 +253,7 @@ actor RealtimeConversation {
         speaking = purpose
         firstAudioSent = speechStoppedAt == nil
         let response: [String: Any] = [
-            "modalities": ["audio", "text"], "conversation": "none", "tool_choice": "none",
+            "output_modalities": ["audio"], "conversation": "none", "tool_choice": "none",
             "instructions": "Sprich genau diesen Text, ohne etwas hinzuzufügen oder wegzulassen: \(text)",
             "metadata": ["text": text],
         ]
@@ -255,7 +265,7 @@ actor RealtimeConversation {
         guard !ended else { return }
         if speaking != nil { continueAfterResponse = true; return }
         speaking = .assistant
-        var response: [String: Any] = ["modalities": ["audio", "text"]]
+        var response: [String: Any] = ["output_modalities": ["audio"]]
         if let instruction { response["instructions"] = Self.instructions + "\n" + instruction }
         await upstream(["type": "response.create", "response": response])
     }
@@ -336,7 +346,7 @@ actor RealtimeConversation {
         do {
             guard let item = try await AgendaService.next(c, after: current?.position, user: owner, db: db) else {
                 current = nil
-                return ["done": true, "agenda": ["open": 0]]
+                return ["done": true, "localOnlySkipped": c.localOnlySkipped]
             }
             current = (item.kind, item.id, item.position)
             var event = agendaItem(item); event["type"] = "item"
@@ -358,6 +368,7 @@ actor RealtimeConversation {
         do {
             let p = try await AgendaService.propose(c, kind: cur.kind, id: cur.id,
                 body: ProposeRequest(option: args["option"] as? String, text: args["text"] as? String), user: owner, db: db)
+            awaitingConsent = cur.id; consentFor = nil
             await client(["type": "proposed", "kind": p.kind, "id": p.id.uuidString, "confirm": p.confirm])
             return ["confirm": p.confirm]
         } catch { return failure(error) }
@@ -365,8 +376,10 @@ actor RealtimeConversation {
 
     private func confirmAnswer() async -> [String: Any] {
         guard let c = await load(), let cur = current else { return ["error": "no_item"] }
+        guard consentFor == cur.id else { return ["error": "no_consent"] }
         do {
             let saved = try await AgendaService.confirm(c, kind: cur.kind, id: cur.id, user: owner, db: db)
+            awaitingConsent = nil; consentFor = nil
             await client(["type": "saved", "kind": saved.kind, "id": saved.id.uuidString, "answer": saved.answer])
             return ["saved": true, "answer": saved.answer]
         } catch { return failure(error) }
@@ -468,6 +481,10 @@ actor RealtimeConversation {
 
     private func transcript(_ text: String) async {
         let words = BrainResponder.words(text)
+        if let waiting = awaitingConsent {
+            if words.contains(where: { Self.noWords.contains($0) }) { consentFor = nil }
+            else if words.contains(where: { Self.yesWords.contains($0) }) { consentFor = waiting }
+        }
         if Self.stopWords.contains(words) {
             if speaking != nil { await upstream(["type": "response.cancel"]); await client(["type": "stop"]) }
             speaking = nil; queue.removeAll(); continueAfterResponse = false
@@ -606,7 +623,6 @@ struct WebSocketRealtimeUpstream: RealtimeUpstream {
                  onClose: @escaping @Sendable () async -> Void) async throws -> RealtimeLink {
         var headers = HTTPHeaders()
         headers.add(name: .authorization, value: "Bearer \(apiKey)")
-        headers.add(name: "OpenAI-Beta", value: "realtime=v1")
         let box = SocketBox()
         guard let parsed = URL(string: url), let host = parsed.host, let scheme = parsed.scheme else { throw Abort(.badGateway) }
         // The query (`model=…`) goes with the path: the URL variant of the client lost it in the handshake (E2E test).

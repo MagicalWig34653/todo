@@ -9,14 +9,15 @@
 - **Nur OpenAI Realtime vom Server.** Er steht schneller: Die App braucht nur einen WebSocket zum Server, der Mac nichts. Der Schlüssel bleibt auf dem Server (Frage 7C8589C6).
 - **Zurückgestellt:** Wegwahl per Heartbeat, Weg lokal, Rückfrage bei Mac-Ausfall (Szene 03), Plakette mit Weg. Folgt als eigener Stand.
 - **Bleibt:** ein Zähler und eine Monatsgrenze je Person (T1-5). Warnung ab 80 %. An der Grenze sagt die Stimme das, und das Gespräch endet mit Text.
-- **Kubus:** Fragen und Reviews aus Kubus-Projekten (lokal-only, wie `VoicePrivacy`) liest der Weg OpenAI nicht vor; sie bleiben für den Weg lokal. Die Tagesordnung nennt ihre Zahl (`localOnlySkipped`).
+- **Kubus:** Fragen und Reviews aus Kubus-Projekten (lokal-only, wie `VoicePrivacy`) liest der Weg OpenAI nicht vor; sie bleiben für den Weg lokal. Die Tagesordnung nennt ihre Zahl (`localOnlySkipped`), der Assistent sagt sie am Ende, und die Zusammenfassung zählt sie als offen: „Fragen per Telefon: 0 beantwortet, 0 auf später, 1 offen (davon 1 aus Kubus-Projekten, nur über den lokalen Weg).“
+- **Schnittstelle zu OpenAI:** GA-Form von Realtime (ohne `OpenAI-Beta`-Kopf, `session.type` = `realtime`, `audio.input`/`audio.output` mit `audio/pcm` 24 kHz, `output_modalities`). Prüfung gegen den echten Dienst: `TODO_REALTIME_SMOKE=1 OPENAI_API_KEY=… swift test --filter RealtimeSmokeTests` (Protokoll ohne Inhalte: Ereignistypen, Token, gebuchte Kosten).
 
 ## Ablauf
 
 1. Die App beginnt: `POST /v1/voice/conversations` → `201` mit `id`, `streamPath`, `usage`, `agenda` (Zahlen).
 2. Die App öffnet den WebSocket `streamPath` (Sitzung der Person) und schickt Ton.
 3. Der Assistent (OpenAI Realtime, gesteuert vom Server) holt sich mit Werkzeugen die nächste Frage, liest sie mit Optionen und Empfehlung vor, ordnet Linos Antwort einer Option oder einem Freitext zu, wiederholt kurz („Also A, Entschlacken, richtig?“) und speichert erst nach dem Ja.
-4. Gespeichert wird wie `answer_question` bzw. `decide_review`, mit Vermerk „per Telefon“ (Kommentar im Faden der Frage bzw. Notiz am Review, `answeredVia` = `telefon`).
+4. Gespeichert wird wie `answer_question` bzw. `decide_review`, mit Vermerk „per Telefon“ (Kommentar im Faden der Frage bzw. Notiz am Review, `answeredVia` = `telefon`). Der Server bindet das Speichern an die Zustimmung: `confirm_answer` des Assistenten gilt nur, wenn die Person nach dem Vorschlag einen Satz mit Zustimmung („ja“, „genau“, „richtig“ …) und ohne Verneinung gesagt hat; sonst `no_consent`. In der App ist der Knopf „Bestätigen“ (`POST …/confirm`) die Zustimmung.
 5. Am Ende steht eine Zusammenfassung im Kanal #brain („Fragen per Telefon: 2 beantwortet, 1 auf später, 0 offen.“ und je Eintrag eine Zeile).
 6. Ohne Schlüssel `409 no_route` (`openai_not_configured`), an der Monatsgrenze `409 no_route` (`limit_reached`).
 
@@ -59,4 +60,4 @@
 ## Sperren
 
 - Klasse C (löschen, übertragen, Freigabe entziehen, deployen) per Sprache nie: Der Server bricht die Antwort ab und lässt sagen „Das mache ich nicht per Sprache. Du findest es in der Karte.“
-- Recht „Sprache nutzen“: Administratoren immer, sonst Freigabe für Person oder Team (`/v1/voice/grants`). Ohne Recht `403 voice_not_allowed`.
+- Recht „Sprache nutzen“: Administratoren immer, sonst Freigabe für Person oder Team (`/v1/voice/grants`). Ohne Recht `403 voice_not_allowed` mit „<Name> kann Gespräche für dich freischalten.“ Einen Schalter in der Oberfläche gibt es noch nicht; er gehört zur Berechtigungskarte 4504D313 (Konto-Freigabe „Sprache nutzen“). Bis dahin setzt der Administrator die Freigabe per API.

@@ -87,6 +87,7 @@ final class VoiceConversationTests: XCTestCase {
             XCTAssertEqual(s.status, .conflict)
             XCTAssertEqual(s.body["reason"] as? String, "no_route")
             XCTAssertEqual(s.body["case"] as? String, "openai_not_configured")
+            XCTAssertEqual(s.body["title"] as? String, "Auf dem Server fehlt der OpenAI-Schlüssel", "names the cause")
         }
         try await run { f in
             try await spend(f, cents: 500)
@@ -226,9 +227,10 @@ final class VoiceConversationTests: XCTestCase {
             XCTAssertEqual(denied.status, .forbidden)
             XCTAssertEqual(denied.body["reason"] as? String, "voice_not_allowed")
             XCTAssertEqual(denied.body["title"] as? String, "Gespräche sind für dich nicht freigeschaltet")
-            XCTAssertEqual(denied.body["text"] as? String, "Owner kann das in den Freigaben einschalten. Schreiben kannst du dem Brain jederzeit.")
+            XCTAssertEqual(denied.body["text"] as? String, "Owner kann Gespräche für dich freischalten. Schreiben kannst du dem Brain jederzeit.")
             let me = try await f.app.json(.GET, "/v1/me/voice-conversation", token: vaty.token)
             XCTAssertEqual(me.body?["allowed"] as? Bool, false)
+            XCTAssertNil(me.body?["usage"], "no usage without the right")
 
             let byVaty = try await f.app.json(.PUT, "/v1/voice/grants", ["principalType": "person", "principalID": try vaty.user.requireID().uuidString],
                                               token: vaty.token)
@@ -241,6 +243,11 @@ final class VoiceConversationTests: XCTestCase {
             XCTAssertEqual((allowed.body["usage"] as? [String: Any])?["limitCents"] as? Int, 300, "limit per person (S1)")
             let settings = try await f.app.json(.GET, "/v1/me/voice-conversation", token: vaty.token)
             XCTAssertEqual(settings.body?["limitManagedBy"] as? String, "Owner")
+            let usage = try XCTUnwrap(settings.body?["usage"] as? [String: Any])
+            XCTAssertEqual(usage["usedCents"] as? Int, 0)
+            XCTAssertEqual(usage["limitCents"] as? Int, 300)
+            XCTAssertEqual(usage["reached"] as? Bool, false)
+            XCTAssertEqual(usage["label"] as? String, "0\u{00A0}€ von 3\u{00A0}€")
 
             let grantID = try XCTUnwrap(grant.body?["id"] as? String)
             do { let v = try await f.app.json(.DELETE, "/v1/voice/grants/\(grantID)", token: f.human).status; XCTAssertEqual(v, .noContent) }

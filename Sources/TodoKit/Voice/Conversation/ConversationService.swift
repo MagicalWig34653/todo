@@ -154,7 +154,7 @@ enum ConversationService {
     enum NoRouteCase: String, Sendable {
         case openAINotConfigured = "openai_not_configured"
         case limitReached = "limit_reached"
-        var title: String { self == .limitReached ? "Monatsgrenze erreicht" : "Keine Verbindung" }
+        var title: String { self == .limitReached ? "Monatsgrenze erreicht" : "Auf dem Server fehlt der OpenAI-Schlüssel" }
     }
     struct NoRoute: Error { let c: NoRouteCase }
     struct NotAllowed: Error {}

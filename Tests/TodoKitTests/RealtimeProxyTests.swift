@@ -87,10 +87,20 @@ final class RealtimeProxyTests: XCTestCase {
         try await run { _, s, wire in
             await s.open()
             let update = try XCTUnwrap(wire.upstream("session.update").first?["session"] as? [String: Any])
-            let detection = try XCTUnwrap(update["turn_detection"] as? [String: Any])
+            // GA interface (the beta shape is switched off at OpenAI).
+            XCTAssertEqual(update["type"] as? String, "realtime")
+            XCTAssertEqual(update["output_modalities"] as? [String], ["audio"])
+            let audio = try XCTUnwrap(update["audio"] as? [String: Any])
+            let input = try XCTUnwrap(audio["input"] as? [String: Any])
+            let format = try XCTUnwrap(input["format"] as? [String: Any])
+            XCTAssertEqual(format["type"] as? String, "audio/pcm")
+            XCTAssertEqual(format["rate"] as? Int, 24000)
+            XCTAssertEqual((input["transcription"] as? [String: Any])?["language"] as? String, "de")
+            let detection = try XCTUnwrap(input["turn_detection"] as? [String: Any])
             XCTAssertEqual(detection["create_response"] as? Bool, true, "the assistant answers and calls tools")
             XCTAssertEqual(detection["interrupt_response"] as? Bool, true, "barge-in")
-            XCTAssertNotNil(update["input_audio_transcription"])
+            XCTAssertEqual((audio["output"] as? [String: Any])?["voice"] as? String, "marin")
+            XCTAssertNil(update["modalities"], "no beta field")
             let tools = (update["tools"] as? [[String: Any]])?.compactMap { $0["name"] as? String }
             XCTAssertEqual(tools, ["next_item", "explain_item", "propose_answer", "confirm_answer", "later_item", "end_conversation"])
             XCTAssertTrue((update["instructions"] as? String)?.contains("Erst nach einem klaren Ja") == true)
@@ -127,6 +137,14 @@ final class RealtimeProxyTests: XCTestCase {
             await answerAudio(s)
             XCTAssertEqual(wire.upstream("response.create").count, creates + 1, "the assistant goes on after the tool result")
 
+            // The assistant alone cannot confirm: only a yes of the person after the proposal counts.
+            await call(s, "confirm_answer", id: "c2a")
+            XCTAssertEqual(output(wire, "c2a")["error"] as? String, "no_consent")
+            await say(s, "Nein, warte")
+            await call(s, "confirm_answer", id: "c2b")
+            XCTAssertEqual(output(wire, "c2b")["error"] as? String, "no_consent")
+            do { let v = try await TaskQuestion.find(qid, on: f.app.app.db)?.state; XCTAssertEqual(v, "open") }
+            await say(s, "Ja, genau")
             await call(s, "confirm_answer", id: "c3")
             XCTAssertEqual(output(wire, "c3")["saved"] as? Bool, true)
             XCTAssertEqual(wire.client("saved").last?["answer"] as? String, "Entschlacken")
@@ -227,7 +245,13 @@ final class RealtimeProxyTests: XCTestCase {
             await s.open()
             await call(s, "next_item", id: "k1")
             XCTAssertEqual(output(wire, "k1")["done"] as? Bool, true)
+            XCTAssertEqual(output(wire, "k1")["localOnlySkipped"] as? Int, 1, "the assistant can say that Kubus entries wait")
+            XCTAssertTrue((wire.upstream("session.update").first.map { String(describing: $0) } ?? "").contains("localOnlySkipped"))
             XCTAssertFalse(wire.upstream.map { String(describing: $0) }.joined().contains("Termin verschieben"))
+            await call(s, "end_conversation", id: "k2")
+            await answerAudio(s)
+            XCTAssertEqual(wire.client("summary").last?["text"] as? String,
+                           "Fragen per Telefon: 0 beantwortet, 0 auf später, 1 offen (davon 1 aus Kubus-Projekten, nur über den lokalen Weg).")
         }
     }
 
@@ -286,6 +310,8 @@ final class RealtimeProxyTests: XCTestCase {
         let headers = HeaderBox()
         openAI.webSocket("v1", "realtime") { req, ws in
             headers.set(req.headers.first(name: .authorization), req.url.string)
+            // Like the GA service: the beta header closes the socket (beta_api_shape_disabled).
+            if req.headers.first(name: "OpenAI-Beta") != nil { ws.close(code: .unknown(4000), promise: nil); return }
             ws.onText { ws, text in
                 seen.toUpstream(text)
                 let j = Wire.parse(text)

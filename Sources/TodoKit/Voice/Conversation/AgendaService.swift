@@ -287,6 +287,7 @@ enum AgendaService {
 
     /// "später": stays open on the board, not asked again in this conversation.
     static func later(_ c: VoiceConversation, kind: String, id: UUID, db: any Database) async throws -> SavedDTO {
+        guard !c.conversationState.isEnded else { throw Abort(.conflict, reason: "conversation_ended") }
         let s = try await step(c, kind: kind, id: id, db: db)
         guard s.status != "answered" else { throw Abort(.conflict, reason: "item_done") }
         s.status = "later"; s.proposalOption = nil; s.proposalText = nil
@@ -297,12 +298,16 @@ enum AgendaService {
     // MARK: Summary
 
     /// "Fragen per Telefon: 2 beantwortet, 1 auf später, 0 offen." plus one line per touched entry; nil without an agenda.
+    /// Kubus entries left out on this route count as open and are named (they wait for the local route).
     static func summary(_ c: VoiceConversation, user: User, db: any Database) async throws -> String? {
         let all = try await steps(c, db: db)
-        guard !all.isEmpty else { return nil }
+        let skipped = c.localOnlySkipped
+        guard !all.isEmpty || skipped > 0 else { return nil }
         let answered = all.filter { $0.status == "answered" }.count
         let later = all.filter { $0.status == "later" }.count
-        var lines = ["Fragen per Telefon: \(answered) beantwortet, \(later) auf später, \(all.count - answered - later) offen."]
+        let open = all.count - answered - later + skipped
+        let kubus = skipped > 0 ? " (davon \(skipped) aus Kubus-Projekten, nur über den lokalen Weg)" : ""
+        var lines = ["Fragen per Telefon: \(answered) beantwortet, \(later) auf später, \(open) offen\(kubus)."]
         for step in all where step.status == "answered" || step.status == "later" {
             let title: String
             let value: String
