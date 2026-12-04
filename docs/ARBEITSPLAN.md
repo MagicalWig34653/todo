@@ -3,7 +3,8 @@
 ## Checkpoint 04.12.2026 – Telefon T3 Server (`385ECBD5`, f-035a0d1d)
 
 - **Stand:** VoIP-Tokens, Anrufstart mit VoIP-Push und Anrufliste per REST und MCP auf `t3/telefon-t3-server` (PR #41). Details in STATUS „Nachtrag 04.12.2026 – Telefon T3“.
-- **Nächster Schritt:** CI grün, Merge. Danach App-Seite (PushKit-Token an `/v1/push/voip-devices`, CallKit meldet Ausgang an `/v1/calls/{id}/outcome`): nach „Annehmen“ startet die App das T2-U-Gespräch mit `callID` (Frage `686E9F8C`).
+- **Geprüft:** CI 47429690911 grün (1467 Tests, `CallTests` 8/8). Lokal kein sparsam-Platz, MariaDB offen.
+- **Nächster Schritt:** Merge PR #41. Danach App-Seite (PushKit-Token an `/v1/push/voip-devices`, CallKit meldet Ausgang an `/v1/calls/{id}/outcome`): nach „Annehmen“ startet die App das T2-U-Gespräch mit `callID` (Frage `686E9F8C`).
 
 ## Checkpoint 04.12.2026 (26): Plätze-Seite als Lagebild (`42EBA1D0`, `382D5679`, f-4db85d4a)
 

@@ -8,7 +8,11 @@
   - `POST /v1/calls` bzw. MCP `start_call`: klingelt auf den VoIP-Geräten des eigenen Kontos (`apns-push-type: voip`, Topic `<bundle>.voip`, Priorität 10, Ablauf 0). Push enthält nur `{callID, callerName}`, nie den Grund.
   - Anrufliste `calls`: `ringing` → `answered`/`declined` (App meldet über `POST /v1/calls/{id}/outcome`) oder `missed` (nach 45 s, oder sofort, wenn kein Gerät erreichbar war). `GET /v1/calls`, MCP `list_calls`.
   - Handbuch 1.77.0, `oauth-mcp.yaml` 1.32.0.
-- **Prüfung:** Tests zuerst (`6f3c437f`, `a94877f7`); roter Lauf: CI auf PR #41 (Kompilierfehler, `Call`/`VoIPDevice`/`pushType` fehlen). Grün: siehe unten.
+- **Prüfung:**
+  - Tests zuerst (`6f3c437f`, `a94877f7`); roter Lauf CI 47414810815 (Kompilierfehler: `Call`, `CallService`, `VoIPDevice`, `pushType` fehlen).
+  - Umsetzung `1035b59c`, Merge mit main `80528c5d` (Handbuch dadurch 1.77.0), Korrekturen `51b28056` (fehlendes `try`, nur Linux-Compiler) und `9ac4b878` (Testerwartungen: Reihenfolge nach Rückdatierung, `oauth-mcp.yaml` 1.32.0 in zwei Vertragstests).
+  - Grün: CI 47429690911 auf `9ac4b878`, 1467 Tests, 0 Fehler (37 übersprungen), `CallTests` 8/8 (Linux, SQLite).
+  - Lokal nicht gelaufen: `swift test` bekam zweimal in je über 50 min keinen sparsam-Platz (Maschine voll). MariaDB nicht geprüft; neue Spalten sind `VARCHAR(255)`, `reason` höchstens 200 Zeichen.
 - **T2-U-Anschluss (Frage `686E9F8C`, gewählt 04.12. 21:06):** Die App startet nach „Annehmen“ das T2-U-Gespräch selbst und gibt die `callID` mit; die Server-Teile bleiben getrennt. Eine Verknüpfung `callID` ↔ Gesprächs-ID kann nach dem Merge von #35 additiv kommen.
 - **Offen:** Schwelle und Nachtruhe (18C85554, Konzeptteil) und die App-Seite (PushKit/CallKit) sind nicht Teil dieser Karte.
 
