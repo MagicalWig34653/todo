@@ -12,7 +12,7 @@ let guest: Page;
 const json = { headers: { 'Content-Type': 'application/json' } };
 let projectID = '';
 let readOnlyID = '';
-let ids = { busy: '', plain: '', other: '' };
+let ids = { busy: '', plain: '', other: '', readCard: '' };
 
 async function post<T>(p: Page, path: string, data: unknown): Promise<T> {
 	const r = await p.request.post(path, { ...json, data });
@@ -63,8 +63,16 @@ test.beforeAll(async ({ browser }) => {
 	const busy = await mk('Karte mit vielen Notizen');
 	await post(page, `/v1/tasks/${busy}/claim`, { agentName: 'Claude Code' });
 	for (const n of [10, 20, 30, 40, 50, 60]) await post(page, `/v1/tasks/${busy}/progress-notes`, { note: `Schritt mit ${n} Prozent erledigt, dazu ein etwas längerer Text für die Zeile.`, percent: n });
-	ids = { busy, plain: await mk('Schlichte Karte'), other: other.id };
-	await mk('Lesekarte', readOnlyID);
+	ids = { ...ids, busy, plain: await mk('Schlichte Karte'), other: other.id };
+	const readCard = await mk('Lesekarte', readOnlyID);
+	ids.readCard = readCard;
+	// Round 3 (M2): the read card has a prerequisite and a milestone, shown in projects with project management.
+	const before = await mk('Vorarbeit', readOnlyID);
+	const dep = await page.request.put(`/v1/planning/tasks/${readCard}/dependencies`, { ...json, data: { prerequisiteID: before } });
+	expect(dep.status(), await dep.text()).toBeLessThan(300);
+	const ms = await post<{ id: string }>(page, '/v1/planning/milestones', { projectID: readOnlyID, title: 'Version 1.0', dueAt: '2099-01-15T10:00:00Z' });
+	const as = await page.request.put(`/v1/planning/milestones/${ms.id}/tasks/${readCard}`, { ...json, data: {} });
+	expect(as.status(), await as.text()).toBeLessThan(300);
 	// A second person with read access only.
 	const { token } = await post<{ token: string }>(page, '/v1/invitations', {});
 	guest = await signedInPage(browser, 'Gast Leser', token);
@@ -238,4 +246,28 @@ test('R2-B5/B6: the first phone screen shows title, status, planning, descriptio
 	await expect(d.getByTestId('side-autostart')).toBeVisible();
 	await expect(d.getByTestId('side-autostart')).not.toContainText('Wächter');
 	await page.setViewportSize({ width: 1280, height: 800 });
+});
+
+test('R3-M1: a reader sees an empty conversation without being asked to write', async () => {
+	await guest.setViewportSize({ width: 1280, height: 800 });
+	await guest.goto(`/project/${readOnlyID}/list?card=task:${ids.readCard}`);
+	const d = dialog(guest);
+	await expect(d.getByTestId('comments-readonly')).toBeVisible();
+	await expect(d.getByTestId('comments-empty')).toHaveText('Noch keine Nachrichten.');
+	await expect(d).not.toContainText('Schreib die erste');
+});
+
+test('R3-M2: with read access in a project-management project dependencies and milestone offer no removing', async () => {
+	const prefs = (await (await guest.request.get(`/v1/me/project-prefs/${readOnlyID}`)).json()) as { revision: number };
+	const mode = await guest.request.patch(`/v1/me/project-prefs/${readOnlyID}`, { ...json, data: { revision: prefs.revision, mode: 'management' } });
+	expect(mode.status(), await mode.text()).toBeLessThan(300);
+	await guest.setViewportSize({ width: 1280, height: 800 });
+	await guest.goto(`/project/${readOnlyID}/list?card=task:${ids.readCard}`);
+	const d = dialog(guest);
+	await expect(d.getByTestId('dependency')).toContainText('Vorarbeit');
+	await expect(d.getByTestId('task-milestone')).toContainText('Version 1.0');
+	await expect(d.getByRole('button', { name: /Voraussetzung .* entfernen/ })).toHaveCount(0);
+	await expect(d.getByRole('button', { name: /aus dem Meilenstein lösen/ })).toHaveCount(0);
+	await expect(d.getByTestId('side-dependencies-add')).toHaveCount(0);
+	await expect(d.getByTestId('side-milestone-add')).toHaveCount(0);
 });
