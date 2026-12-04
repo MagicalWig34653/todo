@@ -131,6 +131,14 @@
 - Tests zuerst rot (Commit `4061b5a4` „Specify start_on …“: Kompilierfehler, nach Modellfeld 52 Fehlschläge in 20 Tests), dann grün: `TimelineTests` (8) und `MCPPlanningToolsTests` (13). MariaDB (eigene Wegwerf-Instanz 13.1.2): `TimelineTests` 8/8 grün inkl. Migrationstest, dazu `MCPPlanningToolsTests`, `PlanningExtTests`, `ScheduleTests` 41/41 (Instanz danach entfernt). Volle Swift-Suite (SQLite) nach Rebase: 1.355 Fälle, 37 übersprungen, 0 Fehler. GitHub-CI grün (Lauf 47192568981 auf `f3d759a0`, enthält `1dd3b2f8`).
 - Offen: Sync (`task.planning`, Feed) trägt `startOn` noch nicht (Apple braucht es erst mit der Zeitleiste); kein MCP-Werkzeug für Zeitleiste und Meilenstein-Ändern.
 
+## Nachtrag 04.12.2026 – Schritt 2 „Ein Kartenfenster“: Nachforderung nach Runde 3 (M1–M3; nur PWA, kein Deploy)
+
+- M1: Ohne Kommentarrecht zeigt das leere Gespräch „Noch keine Nachrichten.“ statt „… Schreib die erste.“ (`card.chat.emptyRead`, `comments-empty`).
+- M2: Ohne Bearbeitungsrecht gibt es bei Abhängigkeiten kein „Entfernen“ und kein Auswahlfeld, beim Meilenstein kein „×“ und keine Auswahl (`TaskDependencies`/`TaskMilestone` mit `readonly`).
+- M3: Review `C5481296` (Runde 2, Bilder von Build 5383b896) ist zurückgezogen; ein neues folgt erst nach der Abnahme.
+- Commits: `3364bfbb` (Tests R3-M1/R3-M2), `36b47d3b` (Umsetzung, Bilder-Skript mit Leserolle bei Projektmanagement). Vitest 1.071 und svelte-check grün.
+- **Offen:** Roter Nachweis, grüner Browserlauf und neue Bilder fehlen. Die Lastregel erlaubt Playwright erst bei Swap < 85 %; der wartende Lauf (`r4-lauf.sh`: alter Build rot, neuer grün) wurde nach 2 h abgebrochen, weil der Swap bei 85–86 % blieb. Nächster Schritt: bei Swap < 85 % die Abnahme-Spec rot gegen den alten Build (Stand vor `36b47d3b`) und grün laufen lassen, dann `abnahme-bilder.spec.ts` (neues Bild `ohne-recht-projektmanagement`), Sammelbilder, Inventar, `fortschritt.py fertig`.
+
 ## Nachtrag 04.12.2026 – Schritt 2 „Ein Kartenfenster“: Abnahme-Runde 3 (Karte `5D791330`, Bericht `abnahmen/f-a117e8e4.md`, B1–B9; nur PWA, kein Deploy)
 
 - B1: Status steht unter dem Titel neben der Kartennummer (`card-status-head`, farbiger Punkt, für Screenreader „Status: …“) und ändert sich dort sofort nach der Wahl im Menü, am Computer und am Handy ohne Scrollen.
