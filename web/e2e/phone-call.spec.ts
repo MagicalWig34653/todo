@@ -82,7 +82,13 @@ test.beforeAll(async ({ browser }) => {
 	await page.routeWebSocket(/\/v1\/voice\/conversations\/[^/]+\/stream$/, async (ws) => {
 		streams.push(ws);
 		if (holdReconnect > 0) await new Promise((r) => setTimeout(r, holdReconnect));
-		ws.connectToServer();
+		// Forwarded by hand: the automatic relay can deliver the server's close before its last messages (seen once under load,
+		// summary/Z8/ended lost). A real browser keeps that order, so the close waits until the messages before it are through.
+		const server = ws.connectToServer();
+		server.onMessage((m) => ws.send(m));
+		ws.onMessage((m) => server.send(m));
+		server.onClose((code, reason) => setTimeout(() => void ws.close({ code, reason }), 300));
+		ws.onClose(() => void server.close());
 	});
 });
 test.afterAll(async () => {
@@ -174,9 +180,9 @@ test('Z10: the connection drops, the screen says so and the call comes back with
 });
 
 test('from 80 % of the monthly limit: orange capsule, hint until tapped, the warning sentence is spoken', async () => {
-	// 222 826 audio tokens out at 20 $ per million and 0.92 €/$: 4,10 € of 5 €.
+	// 222 900 audio tokens out at 20 $ per million and 0.92 €/$: 4,1014 €, shown as 4,10 € of 5 € (cents rounded down).
 	const creates = (await receivedByMock('response.create')).length;
-	await provider({ type: 'response.created', response: {} }, usage(222_826));
+	await provider({ type: 'response.created', response: {} }, usage(222_900));
 	await expect(capsule()).toHaveText(/^\s*OpenAI · 4,10\s€ von 5\s€$/);
 	await expect(capsule()).toHaveAttribute('data-tone', 'warning');
 	await expect(capsule()).toHaveAccessibleName(/Achtung/);
