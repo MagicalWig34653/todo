@@ -93,6 +93,10 @@ enum AccountLock {
             device.revokedAt = now
             try await device.save(on: db)
         }
+        for device in try await VoIPDevice.query(on: db).filter(\.$userID == uid).filter(\.$revokedAt == nil).all() {
+            device.revokedAt = now
+            try await device.save(on: db)
+        }
         // Runner devices: revoked like a manual revoke; open jobs of the account or on its devices are cancelled
         // and their runs fenced (a local process can only be told later).
         let devices = try await RunnerDevice.query(on: db).filter(\.$ownerID == uid).all()
@@ -145,6 +149,8 @@ enum AccountLock {
         try await EmailVerification.query(on: db).filter(\.$userID == uid).delete()
         try await MailOutbox.query(on: db).filter(\.$userID == uid).delete()
         try await PushDevice.query(on: db).filter(\.$userID == uid).delete()
+        try await VoIPDevice.query(on: db).filter(\.$userID == uid).delete()
+        try await Call.query(on: db).filter(\.$calleeID == uid).delete()
         try await PushPrefs.query(on: db).filter(\.$userID == uid).delete()
         try await PushOutbox.query(on: db).filter(\.$userID == uid).delete()
         try await UsageDaily.query(on: db).filter(\.$userID == uid).delete()

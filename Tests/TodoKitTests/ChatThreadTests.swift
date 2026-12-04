@@ -102,6 +102,6 @@ final class ChatThreadTests: XCTestCase {
             XCTAssertTrue(AgentManualContent.text.contains("`\(name)`"), name)
         }
         XCTAssertTrue(AgentManualContent.text.contains("reviewID"))
-        XCTAssertEqual(AgentManual.version, "1.75.1")
+        XCTAssertEqual(AgentManual.version, "1.77.0")
     }
 }

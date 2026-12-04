@@ -82,3 +82,26 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - 4.12.2026 – In „Für dich“ werden Löschanfragen je Verbindung, Karte und Art gebündelt; **ein Tipp** bestätigt oder lehnt ab (Einzelauswahl optional). Grund: Lino, „~150 Einzel-Löschanträge sind zu viele“.
 - 4.12.2026 – Gebündelt wird auf dem Server beim Lesen, je Ziel bleibt eine Anfrage. Grund: PWA und Apple-App gleich, bestehende Anfragen eingeschlossen, keine zweite Ausführung.
 - Offen (Lino): Dürfen Agenten eigene, überholte Anhänge ohne Bestätigung entfernen oder nur als „überholt“ markieren? Bis zur Antwort: nein, nur gebündelt bestätigen.
+
+## Plätze-Seite als Lagebild (04.12.2026, Karten 42EBA1D0 und 382D5679)
+
+- Entscheidung:
+  - Die Plätze-Seite bleibt der eine Ort für „was läuft, was hängt, was wartet auf mich“; kein zweiter Bereich in „Für dich“. UX-Schritt 4 („Für dich als Zentrale“) bindet später dieselben Bausteine ein (`SituationHead`, `BrainOrders`, `lib/seatsSituation.ts`) statt sie nachzubauen.
+  - Der Orchestrator liefert Urteil und Aufträge, der Server rechnet nichts nach: `seats[].verdict`, `activity`, `waitingFor`, `header.idleWithWork`, `queue[].reviewer` und die Liste `orders` gehen unverändert durch (`contracts/seats.yaml` 1.3.0). Die PWA zählt nur und sortiert die Aufträge (Überfällige oben).
+  - `lastSign` bleibt das Datum des Lebenszeichens; der Satz „was tut der Auftrag“ heißt `activity` (sonst bräche jeder ältere Melder).
+  - „wartet grundlos“ zählt im Kopf unter „hängt“, denn es ist kein berechtigtes Warten.
+  - Karte 382D5679 („wartet auf Lino/Vaty“) war nicht begonnen und ist hier mit erledigt (`waitingFor`, Filter „Wartet auf mich“).
+  - Mitglieder sehen keines der neuen Felder (ADR 0049 unverändert).
+- Grund: Lino (HITL 4.12. 14:15) sieht nicht, was läuft und wo es hängt, und dass das Brain Aufträge liegen lässt. Die Bewertung kennt nur der Orchestrator; eine zweite Bewertung im Server wäre eine zweite Wahrheit.
+
+## Anrufe: eigene VoIP-Token-Tabelle, nur das eigene Konto (04.12.2026, Karte 385ECBD5)
+
+- Entscheidung:
+  - VoIP-Tokens (PushKit) liegen in `voip_devices`, nicht als Spalte in `push_devices`. Die bestehenden Alert-Wege bleiben unverändert.
+  - `start_call` klingelt nur auf den Geräten des eigenen Kontos. Ein Anruf ohne erreichtes Gerät ist sofort `missed`; ohne Antwort nach 45 s ebenfalls. Kein Wiederholen über die Outbox.
+  - Der Grund des Anrufs geht nie über APNs; der Push trägt nur `callID` und `callerName`.
+  - Nach „Annehmen“ startet die App das T2-U-Gespräch selbst und gibt die `callID` mit; die Server-Teile bleiben getrennt (Frage 686E9F8C, 04.12. 21:06).
+- Grund:
+  - Ein Alert an ein VoIP-Token (oder umgekehrt) lehnt Apple mit `DeviceTokenNotForTopic` ab, und der Server widerruft dann das Token. Eine eigene Tabelle schließt das aus, ohne die Abfragen im Alert-Weg anzufassen.
+  - Karte 18C85554 sieht „Weg pro Nutzer“ vor: Jedes Brain ruft seinen eigenen Menschen an. Fremde Konten anzurufen bräuchte ein eigenes Recht.
+  - Ein später Klingelton nützt nichts; das Brain schreibt bei `missed` Text.

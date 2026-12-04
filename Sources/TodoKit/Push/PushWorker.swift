@@ -130,6 +130,7 @@ final class PushWorker: LifecycleHandler, @unchecked Sendable {
             try await PushOutbox.query(on: db).filter(\.$state != "pending").filter(\.$createdAt < now.addingTimeInterval(-3 * 86_400)).delete()
         }
         try await PushDevice.query(on: db).filter(\.$revokedAt < now.addingTimeInterval(-30 * 86_400)).delete()
+        try await VoIPDevice.query(on: db).filter(\.$revokedAt < now.addingTimeInterval(-30 * 86_400)).delete()
         return old
     }
 
