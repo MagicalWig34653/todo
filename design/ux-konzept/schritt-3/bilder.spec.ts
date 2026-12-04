@@ -56,9 +56,15 @@ test('Schritt 3 Bilder', async ({ browser, playwright }) => {
 				? { storageState: state, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, colorScheme: scheme, locale: 'de-DE' }
 				: { storageState: state, viewport: { width: 1280, height: 800 }, colorScheme: scheme, locale: 'de-DE' }
 		);
-		return { c, page: await c.newPage() };
+		const page = await c.newPage();
+		page.setDefaultTimeout(20_000);
+		return { c, page };
 	};
-	const settle = (page: Page, ms = 1200) => page.waitForLoadState('networkidle').catch(() => undefined).then(() => page.waitForTimeout(ms));
+	// No networkidle: the live connection keeps the network busy. Wait for the main view, then let the content settle.
+	const settle = async (page: Page, ms = 1800) => {
+		await page.locator('main').first().waitFor({ timeout: 15_000 }).catch(() => undefined);
+		await page.waitForTimeout(ms);
+	};
 
 	for (const phone of [false, true]) {
 		for (const scheme of ['light', 'dark'] as const) {

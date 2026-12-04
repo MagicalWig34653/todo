@@ -38,11 +38,11 @@ test('Klickwege', async ({ browser, playwright }) => {
 		};
 		const btn = (name: string | RegExp) => () => page.getByRole('button', { name, exact: typeof name === 'string' }).first();
 		// UX step 3 (card BF97A6C6): areas instead of the long sidebar list, no drawer on the phone. The same script measures the
-		// build before (sidebar with "Mehr", drawer behind the tab "Menü") and after; `legacy` tells them apart.
+		// build before (sidebar with "Mehr", drawer behind the tab "Menü") and after; `oldNav` tells them apart.
 		await page.goto('/for-you');
 		await page.waitForTimeout(1500);
-		const legacy = (await page.locator('#main-nav').getByRole('button', { name: 'Mehr', exact: true }).count()) > 0;
-		const menu: [string, () => Locator][] = phone && legacy ? [['Tableiste „Menü“', () => page.getByRole('navigation', { name: /Haupt/ }).getByRole('button').last()]] : [];
+		const oldNav = (await page.locator('#main-nav').getByRole('button', { name: 'Mehr', exact: true }).count()) > 0;
+		const menu: [string, () => Locator][] = phone && oldNav ? [['Tableiste „Menü“', () => page.getByRole('navigation', { name: /Haupt/ }).getByRole('button').last()]] : [];
 		const nav = (label: string): [string, () => Locator] => [`Seitenleiste „${label}“`, () => page.locator('#main-nav').getByRole('button', { name: new RegExp(`^${label}`) }).first()];
 		const area = (label: string): [string, () => Locator] => phone
 			? [`Tableiste „${label}“`, () => page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: new RegExp(`^${label}`) })]
@@ -71,24 +71,24 @@ test('Klickwege', async ({ browser, playwright }) => {
 			}
 		};
 		await setMode('management');
-		const overview = legacy ? [...menu, nav('Überblick')] : [chip('Überblick')];
+		const overview = oldNav ? [...menu, nav('Überblick')] : [chip('Überblick')];
 		await walk('2b Frage beantworten (über Überblick)', '/for-you', [...overview, ['Abschnitt „Offene Fragen“', () => page.getByTestId('cc-section-questions')], ['Option „Ja“', () => page.getByTestId('cc-questions').getByRole('button', { name: 'Ja', exact: true }).first()]]);
 		await walk('3 Review entscheiden (über Überblick)', '/for-you', [...overview, ['Abschnitt „Reviews“', () => page.getByTestId('cc-section-reviews')], ['„Freigeben“', () => page.getByTestId('cc-reviews').getByTestId('review-accept').first()]]);
 		await setMode();
-		const tree = () => (phone && !legacy ? page.getByTestId('projects-view') : page.locator('#main-nav'));
-		await walk('4 Projekt wechseln', '/for-you', [...(phone && !legacy ? [area('Projekte')] : menu), ['Projekt „Wetterstation“ bzw. „Rezeptbuch“', () => tree().getByRole('button', { name: /^Rezeptbuch/ }).first()]]);
+		const tree = () => (phone && !oldNav ? page.getByTestId('projects-view') : page.locator('#main-nav'));
+		await walk('4 Projekt wechseln', '/for-you', [...(phone && !oldNav ? [area('Projekte')] : menu), ['Projekt „Wetterstation“ bzw. „Rezeptbuch“', () => tree().getByRole('button', { name: /^Rezeptbuch/ }).first()]]);
 		await walk('5 Einstellung: Brain-Vollmacht', '/for-you', [['Konto-Menü', () => page.getByTestId('account-menu').first()], ['„Einstellungen“', () => page.getByTestId('menu-settings')], ['Eintrag „Brain-Vollmacht“', () => page.getByRole('main').getByRole('link', { name: /^Brain-Vollmacht/ }).or(page.getByRole('main').getByRole('button', { name: /^Brain-Vollmacht/ })).first()]]);
 		// Ways around the navigation itself (UX step 3).
-		await walk('N1 Heute öffnen', '/for-you', legacy ? (phone ? [['Tableiste „Heute“', () => page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: 'Heute' })]] : [nav('Heute')]) : [area('Aufgaben')]);
-		await walk('N2 Anstehend öffnen', '/for-you', legacy ? (phone ? [['Tableiste „Anstehend“', () => page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: 'Anstehend' })]] : [nav('Anstehend')]) : [area('Aufgaben'), segment('Anstehend')]);
-		await walk('N3 Eingang öffnen', '/for-you', legacy ? [...menu, nav('Eingang')] : [area('Aufgaben'), segment('Eingang')]);
-		await walk('N4 Kalender öffnen', '/for-you', legacy ? [...menu, nav('Kalender')] : [area('Aufgaben'), ['Darstellung „Kalender“', () => page.getByTestId('tasks-display-calendar')]]);
-		await walk('N5 Teams öffnen', '/for-you', legacy ? [...menu, nav('Teams')] : settingsEntry('Teams', 'teams'));
-		await walk('N6 Agenten (Runner) öffnen', '/for-you', legacy ? [...menu, more, nav('Agenten')] : settingsEntry('Agenten', 'agenten'));
-		await walk('N7 Hilfe: Tastaturkürzel', '/for-you', legacy && !phone
+		await walk('N1 Heute öffnen', '/for-you', oldNav ? (phone ? [['Tableiste „Heute“', () => page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: 'Heute' })]] : [nav('Heute')]) : [area('Aufgaben')]);
+		await walk('N2 Anstehend öffnen', '/for-you', oldNav ? (phone ? [['Tableiste „Anstehend“', () => page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: 'Anstehend' })]] : [nav('Anstehend')]) : [area('Aufgaben'), segment('Anstehend')]);
+		await walk('N3 Eingang öffnen', '/for-you', oldNav ? [...menu, nav('Eingang')] : [area('Aufgaben'), segment('Eingang')]);
+		await walk('N4 Kalender öffnen', '/for-you', oldNav ? [...menu, nav('Kalender')] : [area('Aufgaben'), ['Darstellung „Kalender“', () => page.getByTestId('tasks-display-calendar')]]);
+		await walk('N5 Teams öffnen', '/for-you', oldNav ? [...menu, nav('Teams')] : settingsEntry('Teams', 'teams'));
+		await walk('N6 Agenten (Runner) öffnen', '/for-you', oldNav ? [...menu, more, nav('Agenten')] : settingsEntry('Agenten', 'agenten'));
+		await walk('N7 Hilfe: Tastaturkürzel', '/for-you', oldNav && !phone
 			? [['Hilfemenü', () => page.getByTestId('help-menu')], ['„Tastaturkürzel“', () => page.getByRole('dialog', { name: 'Hilfemenü' }).getByRole('button', { name: 'Tastaturkürzel' })]]
-			: [account, ['„Hilfe“', () => page.getByTestId('menu-help')], ['„Tastaturkürzel“', () => page.getByTestId(legacy ? 'help-link-tastaturkuerzel' : 'settings-link-tastaturkuerzel')]]);
-		await walk('N8 Aktivität öffnen', '/for-you', legacy ? [...menu, more, nav('Aktivität')] : [chip('Aktivität')]);
+			: [account, ['„Hilfe“', () => page.getByTestId('menu-help')], ['„Tastaturkürzel“', () => page.getByTestId(oldNav ? 'help-link-tastaturkuerzel' : 'settings-link-tastaturkuerzel')]]);
+		await walk('N8 Aktivität öffnen', '/for-you', oldNav ? [...menu, more, nav('Aktivität')] : [chip('Aktivität')]);
 		await walk('5b Einstellung: Projektgruppen eines Projekts', `/project/${ids.projects.todolino}/list`, [['Projektmenü „…“', () => page.getByTestId('project-more').first()], ['„Projektgruppen“', () => page.getByTestId('project-groups-open')]]);
 		// UX step 2 (card window): ways around one card of the project list. The old list rows had "Details", "groß öffnen",
 		// "Bearbeiten" and a status select; the new rows have the check box, the title (opens the card) and a "⋯" menu.

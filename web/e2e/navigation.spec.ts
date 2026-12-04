@@ -28,7 +28,7 @@ const tabbar = () => page.getByRole('navigation', { name: 'Hauptnavigation' });
 test('desktop: the sidebar shows the areas only, account at the bottom', async () => {
 	await page.setViewportSize(DESKTOP);
 	await page.goto('/for-you');
-	await expect(sidebarAreas()).toHaveText([/^Für dich/, 'Aufgaben', 'Projekte', 'Suche']);
+	await expect(sidebarAreas()).toHaveText([/^\s*Für dich/, 'Aufgaben', 'Projekte', 'Suche']);
 	const nav = page.locator('#main-nav');
 	for (const gone of ['Überblick', 'Jetzt', 'Plätze', 'Kosteneffizienz', 'Eingang', 'Heute', 'Anstehend', 'Kalender', 'Filter und Etiketten', 'Teams', 'Mehr'])
 		await expect(nav.getByRole('button', { name: gone, exact: true }), gone).toHaveCount(0);

@@ -1,5 +1,17 @@
 # Status
 
+## Nachtrag 04.12.2026 (26): UX-Umbau Schritt 3 „Navigation + Aufgaben“ (Karte `BF97A6C6`, f-c0fd8b89; nur PWA, kein Deploy)
+
+- **Was:** Hauptnavigation in Bereichen nach `design/ux-konzept/konzept.md` §2/§3/§7 Schritt 3 (Branch `t3/ux-umbau-schritt3-navigation-aufgaben`).
+  - Bereiche Für dich · Aufgaben · Projekte · Suche: Seitenleiste am Computer, Tableiste am Handy, keine Schublade „Mehr“. Zeitleiste kommt mit Schritt 8 dazu (Brain-Entscheidung, Option a; Abweichung vom Auftrag „5 Bereiche“).
+  - Aufgaben unter `/tasks…`: Segmente Heute · Anstehend · Als Nächstes · Eingang, Darstellung Liste | Kalender (`TasksView.svelte`).
+  - Bereich Projekte (`/projects`, `ProjectsView.svelte`): Zuletzt (zuletzt geöffnete Projekte dieses Geräts), Favoriten, Baum, Teams; Baum und Dialog „Projekt anlegen“ in `ProjectSections.svelte` (auch in der Seitenleiste).
+  - Überblick, Jetzt, Aktivität, Brain, Plätze, Kosteneffizienz bis Schritt 4 als Knöpfe auf „Für dich“ (`ForYouMore.svelte`).
+  - Teams, Agenten und Hilfe (eigene Gruppe) in den Einstellungen; Team-Einladungen am Handy im Konto-Menü. Entfernt: `FiltersLabelsView`, `HelpView`, `HelpMenu`.
+  - Alte Adressen leiten weiter (`lib/routing.ts`, Tests in `web/tests/navigation.test.ts`).
+- **Tests:** Test zuerst rot (`223156e7`), Umbau `595b61cb`, Specs `b24dc33c`. Vitest 84 Dateien / 1.126 grün; `e2e/navigation.spec.ts` rot auf dem Build von `7bb11f0f` (keine Liste „Bereiche“). E2E-Lauf der betroffenen Specs, Klickwege und Bilder: siehe unten (wird ergänzt).
+- **Entscheidungen:** `docs/entscheidungen.md` „UX-Umbau Schritt 3“.
+
 ## Nachtrag 04.12.2026 (25): CI stabil, E2E-Flake, Pages, SQLite-Lock (Karten `EDE35954` und `92FA980D`, f-d9c8869a; nur Tests und Workflows, kein Deploy)
 
 - **E2E auf main:** 41 von 130 Läufen rot (27.11. bis 4.12.). Die meisten waren echte Regressionen, die danach behoben wurden.

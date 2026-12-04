@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 04.12.2026: UX-Umbau Schritt 3 „Navigation + Aufgaben“ (`BF97A6C6`, f-c0fd8b89)
+
+- Stand: Umbau und Specs committet (`595b61cb`, `b24dc33c`), Bilder-/Sammelbild-Skripte unter `design/ux-konzept/schritt-3/`. Details STATUS 04.12. (26).
+- Nächster Schritt: E2E-Lauf, Klickwege vorher/nachher, Bilder an die Karte, PR, Review an Lino (Handy).
+
 ## Checkpoint 04.12.2026 (25): CI stabil (`EDE35954`, `92FA980D`, f-d9c8869a)
 
 - Stand: Fixes in PR #36 (STATUS Nachtrag 25), nur Tests und Workflows.
