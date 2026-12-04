@@ -1,7 +1,7 @@
 import Fluent
 import Vapor
 
-// Instant seat (card 0812C8D9, contracts/seats.yaml 1.2.0, ADR 0049): the person hands ONE card to their own instant seat.
+// Instant seat (card 0812C8D9, contracts/seats.yaml 1.4.0, ADR 0049): the person hands ONE card to their own instant seat.
 // The Brain reads it with get_seats and starts it; the report that shows the card running there fulfils the request.
 // Members of a team never see it.
 

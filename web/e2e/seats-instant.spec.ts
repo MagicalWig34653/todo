@@ -5,7 +5,7 @@ import { recordPageErrors } from './support/pageErrors';
 import { signedInPage } from './support/session';
 
 // Card 0812C8D9: the owner hands a card to the instant seat ("Sofort-Platz") by button and search, without drag and drop
-// (contracts/seats.yaml 1.2.0). Real backend, fresh database:
+// (contracts/seats.yaml 1.4.0). Real backend, fresh database:
 //   scripts/web-check.sh seats-instant
 // E2E_INSTANT_SHOTS=<dir> writes the screenshots (390 and 1280 px, light and dark).
 test.describe.configure({ mode: 'serial' });
