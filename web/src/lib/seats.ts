@@ -27,7 +27,7 @@ export function groupSeats<T extends AnySeat>(seats: readonly T[]): SeatGroup<T>
 export type OwnSeat = Seat & { assigned?: boolean };
 
 /** The person's own instant seat has one name in every state; the other seats are known by their id. */
-export const seatName = (s: { id: string; kind: string }): string => (s.kind === 'instant' ? t('seats.instant.name') : s.id);
+export const seatName = (s: Pick<Seat, 'id' | 'kind' | 'state'>): string => (s.kind === 'instant' ? t('seats.instant.name') : s.id);
 
 /**
  * The own seats including the instant seat: it is always offered once seats are reported, even if the report has none.
