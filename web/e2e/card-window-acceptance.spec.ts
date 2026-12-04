@@ -190,3 +190,52 @@ test('B10: on a real touch screen the row menu button is visible without hoverin
 		await ctx.close();
 	}
 });
+
+// Second acceptance round (report abnahmen/f-a117e8e4.md, 4.12.): status visible at the top, read-only side column,
+// description and tabs on the first phone screen, the guard switch behind "Weitere Felder" without the internal word.
+test('R2-B1: the current status stands under the title and changes there right after the menu', async () => {
+	await setStatus(ids.plain, 'open');
+	for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+		await page.setViewportSize(size);
+		await page.goto(`/project/${projectID}/list?card=task:${ids.plain}`);
+		const head = dialog().getByTestId('card-status-head');
+		await expect(head).toHaveText(/Offen/);
+		await expect(head).toBeInViewport();
+		await dialog().getByTestId('card-more').click();
+		await page.getByTestId('task-menu-status-in_progress').click();
+		await expect(head).toHaveText(/In Arbeit/);
+		await expect(head).toBeInViewport();
+		await setStatus(ids.plain, 'open');
+	}
+	await page.setViewportSize({ width: 1280, height: 800 });
+});
+
+test('R2-B4: with read access the side column offers no editing and says why', async () => {
+	await guest.setViewportSize({ width: 1280, height: 800 });
+	await guest.goto(`/project/${readOnlyID}/list`);
+	await row('Lesekarte', guest).getByRole('button', { name: 'Lesekarte' }).first().click();
+	const d = dialog(guest);
+	await expect(d.getByTestId('card-title')).toBeVisible();
+	for (const id of ['side-date-add', 'side-labels-add', 'side-reminders-add', 'side-recurrence-add', 'attachment-upload', 'comment-composer'])
+		await expect(d.getByTestId(id), id).toHaveCount(0);
+	await expect(d.getByTestId('side-readonly')).toContainText('Bearbeiten');
+	await expect(d.getByTestId('attachments-readonly')).toContainText('Bearbeiten');
+	await expect(d.getByTestId('comments-readonly')).toContainText('Kommentieren');
+	await expect(d.getByTestId('side-priority-select')).toBeDisabled();
+});
+
+test('R2-B5/B6: the first phone screen shows title, status, planning, description and tabs; the guard switch waits behind "Weitere Felder"', async () => {
+	const t = await taskOf(ids.plain);
+	await page.request.patch(`/v1/tasks/${ids.plain}`, { ...json, data: { version: t.version, description: 'Kurze Beschreibung der Karte.' } });
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto(`/project/${projectID}/list?card=task:${ids.plain}`);
+	const d = dialog();
+	for (const id of ['card-status-head', 'side-date', 'side-priority', 'card-description', 'card-tabs']) await expect(d.getByTestId(id), id).toBeInViewport({ ratio: 1 });
+	await expect(d.getByTestId('side-autostart')).toBeHidden();
+	await expect(d.getByTestId('side-reminders')).toBeHidden();
+	await d.getByTestId('side-more').click();
+	await expect(d.getByTestId('side-reminders')).toBeVisible();
+	await expect(d.getByTestId('side-autostart')).toBeVisible();
+	await expect(d.getByTestId('side-autostart')).not.toContainText('Wächter');
+	await page.setViewportSize({ width: 1280, height: 800 });
+});
