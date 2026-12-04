@@ -1,5 +1,17 @@
 # Status
 
+## Nachtrag 04.12.2026 – Zeitanzeige: Langdruck auf Touch (Karte `330C57F8`, Erwartung f-db3b4659; Branch `t3/pwa-erstelldatum-anzeigen`, kein Deploy)
+
+- **Befund:** Anzeige, Server-Felder und E2E stehen seit `72b5a6f`/`b553518` auf main. Es fehlten zwei Dinge:
+  - Der Langdruck aus der Karte: Das genaue Datum stand nur im `title`, und den zeigen Touch-Geräte nie.
+  - Ein E2E für die Zeit an Fortschrittsnotizen.
+- **Neu (`Timestamp.svelte`, gilt an jeder Zeitangabe):** Langdruck (500 ms, nur bei Touch) öffnet eine Blase (`role="tooltip"`) mit `dd.MM.yyyy, HH:mm:ss GMT+n` in Europe/Berlin.
+  - Die Blase hängt am `body` und liegt im Sichtbereich (`placePanel`).
+  - Sie schließt bei der nächsten Berührung, beim Scrollen oder nach 6 s.
+  - Der Klick nach dem Langdruck wird verschluckt, die Karte öffnet sich also nicht. Kurzes Tippen öffnet sie weiter.
+  - Mit Maus bleibt der Tooltip wie bisher.
+- **Prüfung:** Test zuerst (`89f85a2a`), roter Lauf Chromium 6/7: Langdruck-Test „element not found“, Notiz-Zeit schon grün. Umsetzung `3a88e560`; svelte-check 0 Fehler, vitest 1116/1116. Grüner E2E-Lauf und Bilder: siehe Karte.
+- **Offen:** `now/NowWaitingList.svelte` zeigt im Tooltip die rohe ISO-Zeit statt Berliner Zeit. Nicht geändert, weil Bereich „Jetzt“ zum UX-Umbau gehört. Apple-Parität ist schon da (`c4541ba`, Langdruck vorhanden).
 ## Nachtrag 04.12.2026 (25): CI stabil, E2E-Flake, Pages, SQLite-Lock (Karten `EDE35954` und `92FA980D`, f-d9c8869a; nur Tests und Workflows, kein Deploy)
 
 - **E2E auf main:** 41 von 130 Läufen rot (27.11. bis 4.12.). Die meisten waren echte Regressionen, die danach behoben wurden.
