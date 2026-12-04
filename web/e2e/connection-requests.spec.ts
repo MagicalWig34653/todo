@@ -439,6 +439,9 @@ test('a setup script asks through the brain for a new connection; the person str
 	const row = page.getByTestId('oauth-grant').filter({ hasText: 'Chat-Wächter (Mac)' });
 	await expect(row).toHaveCount(1);
 	await expect(row.getByTestId('oauth-sign-in')).toContainText('Dienst angemeldet um');
+	// A connection the brain just created was not "changed".
+	await expect(row.getByTestId('oauth-brain-change')).toHaveAttribute('data-kind', 'connection.created');
+	await expect(row.getByTestId('oauth-brain-change')).toContainText('Vom Brain angelegt am');
 	await shot('3e-neu-angelegt', false, row);
 	await shot('3e-neu-angelegt', true, row);
 

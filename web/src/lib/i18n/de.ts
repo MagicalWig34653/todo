@@ -496,6 +496,7 @@ export const de = {
 	'account.oauth.brainRevoked': 'Vom Brain widerrufen am {when}',
 	'account.oauth.brainRevoked.text': 'Die Verbindung gilt nicht mehr; der Dienst kann sich damit nicht anmelden.',
 	'account.oauth.brainChanged': 'Vom Brain geändert am {when}',
+	'account.oauth.brainCreated': 'Vom Brain angelegt am {when}',
 	'account.oauth.brainChanged.added': 'Neu dabei:',
 	'account.oauth.brainChanged.removed': 'Entfernt: {names}',
 	'account.oauth.brainChanged.scopes': 'Neue Rechte: {scopes}',

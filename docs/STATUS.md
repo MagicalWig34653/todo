@@ -101,9 +101,10 @@
   - Danach ein zweiter Antrag mit demselben Namen: `renew`, keine zweite Verbindung.
   - Mit `E2E_ORCHESTRATOR=<Orchestrator-Checkout>` läuft das echte `tools/todolino_mcp.py` (`--einrichten-chat`, `--abholen --chat`) mit HOME im Temp-Ordner; in CI wird dieselbe Anfrage literal gestellt.
   - Bilder 3b, 3e, 3f, 3g. Protokollbilder beginnen an der Überschrift „Protokoll“.
+- Eigener Fund beim Ansehen von 3e: Eine Verbindung, die das Brain gerade angelegt hat, trug „Vom Brain geändert am …“. Bei `connection.created` steht jetzt „Vom Brain angelegt am …“, wie im Protokoll („Verbindung angelegt“). Der E2E prüft das; gegen den alten Build war er rot. Kapitel 8.4 nennt es.
 - Prüfung:
-  - Swift (Filter): 125 Tests, 0 Fehler; vitest 1074; svelte-check 0 Fehler.
-  - E2E connection-requests: Chromium 11, WebKit 10, Firefox 10.
+  - Swift (Filter): 125 Tests, 0 Fehler; vitest 1080; svelte-check 0 Fehler.
+  - E2E connection-requests (lokal über `tools/sparsam`, mit dem echten Skript): Chromium 11, WebKit 10, Firefox 10.
   - E2E brain-mandate 10, connections 5, mandate-relogin 7, action-requests 2.
 - Offen: Abnahme R5; Frage 84B62AAC (alte Anhänge); Server-Deploy bei Lino.
 
