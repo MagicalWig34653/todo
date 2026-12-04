@@ -9,9 +9,12 @@
     - `cold-start-requests` 2×
     - `assignment:340` 2×
     - Rest einzeln, teils `net::ERR_NETWORK_CHANGED` des Runners
-- **review-variants:** Das älteste Review steht zuletzt, etwa einen Bildschirm unter dem Fenster.
-  - Seine `loading="lazy"`-Bilder luden in 5 s nicht (0 von 2).
-  - `imagesLoaded` scrollt jetzt jedes Bild zuerst ins Bild. Die Prüfung (vollständig geladen, mit Größe) bleibt.
+- **review-variants:** Das älteste Review steht zuletzt, etwa 3.400 px unter einem 900 px hohen Fenster.
+  - Chromium holt seine `loading="lazy"`-Bilder manchmal trotzdem, manchmal nie.
+  - Beleg: unveränderter Spec 40× in CI (Run `47349899023`, Wegwerf-Branch `ci-stabil-red`): 12 rot. Die Anfrage startete nie (`currentSrc` leer), auch nach 20 s nicht geladen.
+  - Ein erster Rot-Versuch mit 700-px-Fenster blieb 3/3 grün; daher die Schleife.
+  - Fix: `imagesLoaded` scrollt jedes Bild zuerst ins Bild. Die Prüfung (vollständig geladen, mit Größe) bleibt.
+  - Danach 20× grün (Run `47348467336`).
 - **E2E-Schleifen:** `e2e.yml` hat die Dispatch-Eingabe `specs`, z. B. `gh workflow run e2e.yml -f image-tag=sha-… -f specs="review-variants:chromium review-variants:chromium"`.
 - **Pages:** 15 von 100 Läufen rot.
   - „Found 0 artifact(s)“: deploy-pages fragte 0,4 s nach dem Upload im selben Job.
