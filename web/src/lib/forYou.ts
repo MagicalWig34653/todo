@@ -1,4 +1,4 @@
-import type { MessageKey } from './i18n/index.js';
+import { t, type MessageKey } from './i18n/index.js';
 import { splitLead } from './explainer.js';
 import { previewText } from './previewText.js';
 
@@ -86,7 +86,7 @@ export interface ActionRequest {
 	summary: string;
 	impact: ActionImpact;
 	agentLabel?: string | null;
-	result?: { ok: boolean; code: string } | null;
+	result?: { ok: boolean; code: string; projectNames?: string[] } | null;
 	createdAt?: string | null;
 	decidedAt?: string | null;
 	executedAt?: string | null;
@@ -115,7 +115,7 @@ export function nameMatches(typed: string, name: string): boolean {
 }
 /** i18n key of the outcome line of a decided request. */
 export function outcomeKey(r: Pick<ActionRequest, 'tool' | 'state' | 'result'>): string {
-	if (r.state === 'rejected') return 'confirm.done.rejected';
+	if (r.state === 'rejected') return r.tool === 'connect_service' ? 'confirm.done.rejected.connect' : 'confirm.done.rejected';
 	if (r.state === 'expired') return 'confirm.done.expired';
 	if (r.state === 'failed') return 'confirm.done.failed';
 	if (r.state === 'executed') {
@@ -141,6 +141,19 @@ export function splitSummary(summary: string): { consequence: string; quote: str
 	let quote = summary.slice(at + QUOTE_MARKER.length).trim();
 	if (quote.startsWith('„') && quote.endsWith('“')) quote = quote.slice(1, -1).trim();
 	return { consequence: summary.slice(0, at + 1), quote };
+}
+/**
+ * Round 3 (chapter 8.4): the failure line of a decided request. A connection request names the connection and the projects
+ * the brain lacks a mandate for, and says that nothing changed.
+ */
+export function failureText(r: Pick<ActionRequest, 'tool' | 'result'>, name: string): string {
+	const code = r.result?.code;
+	if (r.tool === 'connect_service') {
+		const names = r.result?.projectNames?.join(', ');
+		const key = ({ outside_brain_mandate: 'confirm.fail.connect.mandate', brain_mandate_required: 'confirm.fail.connect.noMandate', connection_exists: 'confirm.fail.connect.exists', connection_revoked: 'confirm.fail.connect.revoked', grant_revoked: 'confirm.fail.connect.revoked' } as Record<string, MessageKey>)[code ?? ''] ?? 'confirm.fail.connect.other';
+		return t('confirm.done.failed', { reason: t(key, { name, projects: names || t('confirm.fail.connect.someProject') }) });
+	}
+	return t('confirm.done.failed', { reason: t(failureKey(code) as MessageKey) });
 }
 /** i18n key of a failure reason (`result.code`); unknown codes fall back to a generic text. */
 export function failureKey(code: string | undefined): string {

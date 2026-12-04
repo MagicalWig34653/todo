@@ -146,38 +146,65 @@ export function asConfirmation(r: ActionRequest): ForYouConfirmation {
 
 const nameKey = (g: OAuthGrant) => connectionName(g).trim().replace(/\s+/g, ' ').toLowerCase();
 
+export interface DuplicateInfo {
+	/** Live connections with this name. */
+	count: number;
+	/** This is the one to keep. */
+	keep: boolean;
+	keepID: string;
+	/** Why the kept one wins: last used, else the newest created; `same` when nothing tells them apart. */
+	reason: 'used' | 'newer' | 'same';
+	/** The kept connection (for the reason line of the others). */
+	kept: OAuthGrant;
+}
+
+const time = (iso: string | null | undefined) => (iso ? Date.parse(iso) || 0 : 0);
+
 /**
- * Card 5DE65616: of each group of live duplicates, all but one are probably surplus. Kept is the most recently used one;
- * on a tie (also "never used") the one with the larger id, so the same entry is marked on every load.
+ * Card 5DE65616 (acceptance round 2, finding 2): of each group of live duplicates one is kept: the last used one, else the
+ * newest created one, else the larger id (so the same entry is kept on every load). The others are probably surplus.
  */
-export function surplusConnectionIDs(grants: OAuthGrant[]): Set<string> {
+export function duplicateInfo(grants: OAuthGrant[]): Map<string, DuplicateInfo> {
 	const groups = new Map<string, OAuthGrant[]>();
 	for (const g of grants) {
 		if (g.revoked) continue;
 		groups.set(nameKey(g), [...(groups.get(nameKey(g)) ?? []), g]);
 	}
-	const used = (g: OAuthGrant) => (g.last_used_at ? Date.parse(g.last_used_at) || 0 : 0);
-	const surplus = new Set<string>();
+	const out = new Map<string, DuplicateInfo>();
 	for (const group of groups.values()) {
 		if (group.length < 2) continue;
-		const [, ...rest] = [...group].sort((a, b) => used(b) - used(a) || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
-		for (const g of rest) surplus.add(g.id);
+		const sorted = [...group].sort((a, b) => time(b.last_used_at) - time(a.last_used_at) || time(b.created_at) - time(a.created_at) || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
+		const [kept, next] = sorted;
+		const reason = time(kept.last_used_at) > time(next.last_used_at) ? 'used' : time(kept.created_at) > time(next.created_at) ? 'newer' : 'same';
+		for (const g of group) out.set(g.id, { count: group.length, keep: g.id === kept.id, keepID: kept.id, reason, kept });
 	}
-	return surplus;
+	return out;
+}
+
+/** Ids of the connections that are probably surplus (every duplicate but the kept one). */
+export function surplusConnectionIDs(grants: OAuthGrant[]): Set<string> {
+	return new Set([...duplicateInfo(grants)].filter(([, d]) => !d.keep).map(([id]) => id));
 }
 
 export interface SignInNotice {
-	key: 'account.oauth.signIn.waiting' | 'account.oauth.signIn.missed';
-	tone: 'info' | 'warning';
-	until: string;
+	key: 'account.oauth.signIn.waiting' | 'account.oauth.signIn.missed' | 'account.oauth.signIn.collected';
+	tone: 'info' | 'warning' | 'success';
+	/** Deadline of the service (waiting, missed). */
+	until?: string;
+	/** When the service collected its sign-in. */
+	at?: string;
+	/** When the person confirmed. */
+	confirmed?: string;
 }
 
 /** Card 5DE65616: the line about a confirmed new sign-in the service has not collected (yet); null when nothing is open. */
 export function signInNotice(g: OAuthGrant): SignInNotice | null {
-	if (g.revoked || !g.sign_in) return null;
-	return g.sign_in.state === 'missed'
-		? { key: 'account.oauth.signIn.missed', tone: 'warning', until: g.sign_in.until }
-		: { key: 'account.oauth.signIn.waiting', tone: 'info', until: g.sign_in.until };
+	const s = g.sign_in;
+	if (g.revoked || !s) return null;
+	if (s.state === 'collected') return { key: 'account.oauth.signIn.collected', tone: 'success', at: s.at, confirmed: s.confirmed_at };
+	return s.state === 'missed'
+		? { key: 'account.oauth.signIn.missed', tone: 'warning', until: s.until, confirmed: s.confirmed_at }
+		: { key: 'account.oauth.signIn.waiting', tone: 'info', until: s.until, confirmed: s.confirmed_at };
 }
 
 /** A deadline: only the time on the same day ("22:40"), else date and time; empty for an unreadable value. */

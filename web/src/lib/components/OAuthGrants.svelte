@@ -8,7 +8,7 @@
 		asConfirmation,
 		brainChangeView,
 		connectionName,
-		duplicateConnectionIDs,
+		duplicateInfo,
 		grantProjectEntries,
 		mayBeEmpty,
 		nextGrantProjects,
@@ -19,13 +19,13 @@
 		signInNotice,
 		sortGrants,
 		splitRevoked,
-		surplusConnectionIDs,
 		untilLabel
 	} from '#lib/oauth.js';
 	import type { ActionRequest } from '#lib/forYou.js';
 	import ConfirmationCard from './overview/ConfirmationCard.svelte';
 	import { projectLabels, undoDoneKey, undoErrorKey } from '#lib/brainMandate.js';
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
+	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import Clock from '@lucide/svelte/icons/clock';
 	import { describeRule, emptySelection, namesSomething, selectionFrom, type ProjectGroup, type Selection } from '#lib/projectGroups.js';
 	import ProjectSelectionPicker from './ProjectSelectionPicker.svelte';
@@ -38,8 +38,8 @@
 	// Card 5DE65616: sign-in requests of the brain waiting for one tap, and the outcome of those decided here.
 	let requests = $state<ActionRequest[]>([]);
 	let decided = $state<Record<string, ActionRequest>>({});
-	const duplicates = $derived(duplicateConnectionIDs(grants));
-	const surplus = $derived(surplusConnectionIDs(grants));
+	// Round 2, finding 2: which duplicate to keep (last used, else newest) and why.
+	const duplicates = $derived(duplicateInfo(grants));
 	const split = $derived(splitRevoked(grants));
 	let projects = $state<Project[]>([]);
 	let confirmID = $state<string | null>(null);
@@ -117,29 +117,35 @@
 
 	// Card 5DE65616: undo of a change by the brain (restoring a connection the brain revoked is the same call).
 	let undoBusy = $state<string | null>(null);
-	let undoError = $state<{ auditID: string; kind: string; text: string; retry: boolean } | null>(null);
+	let undoError = $state<{ auditID: string; kind: string; grantID: string; text: string; retry: boolean } | null>(null);
 	let infoEl = $state<HTMLElement | null>(null);
+	// Round 2 nit: the success of an undo stands at its connection, in the success colour.
+	let undone = $state<{ grantID: string; text: string } | null>(null);
 	// Shown at its connection while that still shows the change, else above the list.
 	const undoErrorAtGrant = $derived(!!undoError && grants.some((g) => g.brain_revocation?.audit_id === undoError?.auditID || g.brain_change?.audit_id === undoError?.auditID));
-	async function undo(auditID: string, kind: string) {
+	async function undo(auditID: string, kind: string, grantID: string) {
 		if (undoBusy) return;
 		undoBusy = auditID;
 		undoError = null;
+		undone = null;
 		info = null;
 		try {
 			await api.undoBrainAudit(auditID);
-			info = t(undoDoneKey(kind));
+			const text = t(undoDoneKey(kind));
 			await load().catch(() => undefined);
-			// The button is gone with the change it undid: the status line takes the focus.
+			// Next to its connection while that is in the main list; else (a created connection is now revoked) above the list.
+			if (split.active.some((g) => g.id === grantID)) undone = { grantID, text };
+			else info = text;
+			// The button is gone with the change it undid: the success line takes the focus.
 			await tick();
-			infoEl?.focus();
+			(document.querySelector('[data-testid="oauth-undo-done"]') as HTMLElement | null ?? infoEl)?.focus();
 		} catch (e) {
 			if (e instanceof ApiError && e.isUnauthorized) {
 				auth.user = null;
 				return;
 			}
 			const { key, retry } = undoErrorKey(e);
-			undoError = { auditID, kind, text: t(key), retry };
+			undoError = { auditID, kind, grantID, text: t(key), retry };
 			// The entry changed meanwhile (already undone, gone, revoked): show the current state.
 			if (!retry) await load().catch(() => undefined);
 		} finally {
@@ -164,7 +170,7 @@
 			<CircleAlert class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
 			<p class="min-w-0 flex-1">{failed.text}</p>
 			{#if failed.retry}
-				<Button size="sm" variant="outline" class="min-h-11 sm:min-h-8" disabled={undoBusy !== null} onclick={() => undo(failed.auditID, failed.kind)} data-testid="oauth-undo-retry">{t('brainMandate.undo.retry')}</Button>
+				<Button size="sm" variant="outline" class="min-h-11 sm:min-h-8" disabled={undoBusy !== null} onclick={() => undo(failed.auditID, failed.kind, failed.grantID)} data-testid="oauth-undo-retry">{t('brainMandate.undo.retry')}</Button>
 			{/if}
 		</div>
 	{/if}
@@ -174,26 +180,34 @@
 	{@const entries = grantProjectEntries(g, projects)}
 	{@const rule = describeRule(g.selection, groupName, projectName)}
 	{@const signIn = signInNotice(g)}
+	{@const dup = duplicates.get(g.id)}
 	<li class="rounded-lg border p-2.5 text-sm" data-testid="oauth-grant" data-grant-id={g.id}>
 		<div class="flex flex-wrap items-center gap-2">
 			<span class={['max-w-full shrink-0 grow break-words', g.revoked && 'text-muted-foreground line-through']} data-testid="oauth-name"><strong>{connectionName(g)}</strong>{#if g.client_name && g.client_name !== connectionName(g)} <span class="text-muted-foreground text-xs">({g.client_name})</span>{/if}</span>
-			{#if duplicates.has(g.id)}
+			{#if dup}
 				<span class="bg-warning-soft text-warning rounded-md px-1.5 py-0.5 text-xs font-medium" data-testid="oauth-duplicate">{t('account.oauth.duplicate')}</span>
-				{#if surplus.has(g.id)}
+				{#if !dup.keep}
 					<span class="text-warning rounded-md border border-current px-1.5 py-0.5 text-xs font-medium" data-testid="oauth-surplus">{t('account.oauth.duplicate.surplus')}</span>
 				{/if}
 			{/if}
 			{#if g.revoked}
 				<span class="text-muted-foreground text-xs" data-testid="oauth-revoked">{t(revocationKey(g))}</span>
 			{:else}
-				<Button size="xs" variant="outline" disabled={busyIDs.includes(g.id)} onclick={() => startRename(g)} data-testid="oauth-rename">{t('account.oauth.rename')}</Button>
-				<Button size="xs" variant="outline" disabled={busyIDs.includes(g.id)} onclick={() => edit(g)} data-testid="oauth-edit">{t('account.oauth.editProjects')}</Button>
-				<Button size="xs" variant="destructive" disabled={busyIDs.includes(g.id)} onclick={() => (confirmID = g.id)}>{t('account.oauth.revoke')}</Button>
+				<!-- Round 2 nit: the three actions wrap as one group, so "Zugriff widerrufen" never stands alone in a line. -->
+				<span class="flex flex-wrap gap-2 sm:flex-nowrap">
+					<Button size="xs" variant="outline" disabled={busyIDs.includes(g.id)} onclick={() => startRename(g)} data-testid="oauth-rename">{t('account.oauth.rename')}</Button>
+					<Button size="xs" variant="outline" disabled={busyIDs.includes(g.id)} onclick={() => edit(g)} data-testid="oauth-edit">{t('account.oauth.editProjects')}</Button>
+					<Button size="xs" variant="destructive" disabled={busyIDs.includes(g.id)} onclick={() => (confirmID = g.id)}>{t('account.oauth.revoke')}</Button>
+				</span>
 			{/if}
 		</div>
-		{#if duplicates.has(g.id)}
-			<!-- Acceptance round 1: in words, not only in a tooltip (phones have none). -->
-			<p class="text-warning text-xs" data-testid="oauth-duplicate-text">{t('account.oauth.duplicate.text')}</p>
+		{#if dup}
+			<!-- Round 2, finding 2: the kept one carries the explanation once; the others say why they are probably surplus. -->
+			{#if dup.keep}
+				<p class="text-warning text-xs" data-testid="oauth-duplicate-text">{t(`account.oauth.duplicate.keep.${dup.reason}`, { count: dup.count, name: connectionName(g) })}</p>
+			{:else}
+				<p class="text-warning text-xs" data-testid="oauth-duplicate-reason">{t(`account.oauth.duplicate.surplus.${dup.reason}`, { when: formatWhen(dup.reason === 'used' ? dup.kept.last_used_at : dup.kept.created_at) })}</p>
+			{/if}
 		{/if}
 		{#if g.revoked && g.brain_revocation}
 			{@const rv = g.brain_revocation}
@@ -204,15 +218,18 @@
 					<blockquote class="border-l-2 pl-2 text-xs break-words whitespace-pre-wrap" aria-label={t('account.oauth.brainQuote')} data-testid="oauth-brain-quote">„{rv.quote}“</blockquote>
 				{/if}
 				{#if rv.undoable}
-					<Button size="sm" variant="outline" class="min-h-11 w-fit sm:min-h-8" disabled={undoBusy !== null} onclick={() => undo(rv.audit_id, 'connection.revoked')} data-testid="oauth-restore">{t('brainMandate.undo.restore')}</Button>
+					<span class="flex flex-wrap items-center gap-2">
+						<Button size="sm" variant="outline" class="min-h-11 w-fit sm:min-h-8" disabled={undoBusy !== null} onclick={() => undo(rv.audit_id, 'connection.revoked', g.id)} data-testid="oauth-restore">{t('brainMandate.undo.restore')}</Button>
+						{#if rv.undo_until}<span class="text-muted-foreground text-xs" data-testid="oauth-undo-until">{t('account.oauth.undoUntil', { when: formatWhen(rv.undo_until) })}</span>{/if}
+					</span>
 				{/if}
 				{@render undoError_(rv.audit_id)}
 			</div>
 		{/if}
 		{#if signIn}
-			<p class={['flex items-start gap-1.5 text-xs', signIn.tone === 'warning' ? 'bg-warning-soft text-warning mt-1 rounded-lg px-3 py-2 font-medium' : 'text-muted-foreground']} data-testid="oauth-sign-in" data-state={g.sign_in?.state}>
-				{#if signIn.tone === 'warning'}<CircleAlert class="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />{:else}<Clock class="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />{/if}
-				<span>{t(signIn.key, { until: untilLabel(signIn.until) })}</span>
+			<p class={['flex items-start gap-1.5 text-xs', signIn.tone === 'warning' ? 'bg-warning-soft text-warning mt-1 rounded-lg px-3 py-2 font-medium' : signIn.tone === 'success' ? 'bg-success-soft text-success mt-1 rounded-lg px-3 py-2 font-medium' : 'text-muted-foreground']} data-testid="oauth-sign-in" data-state={g.sign_in?.state}>
+				{#if signIn.tone === 'warning'}<CircleAlert class="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />{:else if signIn.tone === 'success'}<CircleCheck class="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />{:else}<Clock class="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />{/if}
+				<span>{t(signIn.key, { until: untilLabel(signIn.until ?? ''), at: untilLabel(signIn.at ?? ''), confirmed: untilLabel(signIn.confirmed ?? '') })}</span>
 			</p>
 		{/if}
 		{#if !g.revoked && g.brain_change}
@@ -220,7 +237,7 @@
 			{@const view = brainChangeView(ch, projects)}
 			<div class="border-ui-accent/45 bg-ui-accent/5 mt-1 flex flex-col gap-1 rounded-lg border px-3 py-2" data-testid="oauth-brain-change" data-kind={ch.kind}>
 				<p class="font-semibold">{t('account.oauth.brainChanged', { when: formatWhen(ch.at) })}</p>
-				{#if view.added.length > 0}<p class="text-xs break-words" data-testid="oauth-change-added">{t('account.oauth.brainChanged.added', { names: view.added.join(', ') })}</p>{/if}
+				{#if view.added.length > 0}<p class="text-xs break-words" data-testid="oauth-change-added">{t('account.oauth.brainChanged.added')} <strong class="bg-ui-accent/15 rounded px-1">{view.added.join(', ')}</strong></p>{/if}
 				{#if view.scopes.length > 0}<p class="text-xs break-words" data-testid="oauth-change-scopes">{t('account.oauth.brainChanged.scopes', { scopes: view.scopes.join(', ') })}</p>{/if}
 				{#if view.removed.length > 0}<p class="text-xs break-words" data-testid="oauth-change-removed">{t('account.oauth.brainChanged.removed', { names: view.removed.join(', ') })}</p>{/if}
 				{#if view.hidden > 0}<p class="text-muted-foreground text-xs">{t('account.oauth.brainChanged.hidden', { count: view.hidden })}</p>{/if}
@@ -228,10 +245,18 @@
 					<blockquote class="border-l-2 pl-2 text-xs break-words whitespace-pre-wrap" aria-label={t('account.oauth.brainQuote')}>„{ch.quote}“</blockquote>
 				{/if}
 				{#if ch.undoable}
-					<Button size="sm" variant="outline" class="min-h-11 w-fit sm:min-h-8" disabled={undoBusy !== null} onclick={() => undo(ch.audit_id, ch.kind)} data-testid="oauth-undo">{t('brainMandate.undo')}</Button>
+					<span class="flex flex-wrap items-center gap-2">
+						<Button size="sm" variant="outline" class="min-h-11 w-fit sm:min-h-8" disabled={undoBusy !== null} onclick={() => undo(ch.audit_id, ch.kind, g.id)} data-testid="oauth-undo">{t('brainMandate.undo')}</Button>
+						{#if ch.undo_until}<span class="text-muted-foreground text-xs" data-testid="oauth-undo-until">{t('account.oauth.undoUntil', { when: formatWhen(ch.undo_until) })}</span>{/if}
+					</span>
 				{/if}
 				{@render undoError_(ch.audit_id)}
 			</div>
+		{/if}
+		{#if undone && undone.grantID === g.id}
+			<p class="bg-success-soft text-success mt-1 flex items-start gap-1.5 rounded-lg px-3 py-2 text-xs font-medium" role="status" tabindex="-1" data-testid="oauth-undo-done">
+				<CircleCheck class="mt-0.5 size-3.5 shrink-0" aria-hidden="true" /><span>{undone.text}</span>
+			</p>
 		{/if}
 		{#if g.revoked_reason === 'replay'}
 			<div class="bg-warning-soft text-warning mt-1 flex flex-col items-start gap-2 rounded-lg px-3 py-2 text-sm" data-testid="oauth-replay">
@@ -247,7 +272,7 @@
 				<Button size="sm" variant="ghost" type="button" onclick={() => (renameID = null)}>{t('common.cancel')}</Button>
 			</form>
 		{/if}
-		<p class="text-muted-foreground text-xs" data-testid="oauth-last-used">{g.last_used_at ? t('account.oauth.lastUsed', { when: formatWhen(g.last_used_at) }) : t('account.oauth.neverUsed')}</p>
+		<p class="text-muted-foreground text-xs" data-testid="oauth-last-used">{#if g.created_at}<span data-testid="oauth-created">{t('account.oauth.createdAt', { when: formatWhen(g.created_at) })}</span> · {/if}{g.last_used_at ? t('account.oauth.lastUsed', { when: formatWhen(g.last_used_at) }) : t('account.oauth.neverUsed')}</p>
 		<p class="text-muted-foreground text-xs">{t('account.oauth.scopes', { scopes: scopeLabels(g.scopes).join(', ') })}</p>
 		{#if rule}<p class="text-xs font-medium break-words" data-testid="oauth-rule">{t(rule.key, { groups: rule.groups, excluded: rule.excluded })}</p>{/if}
 		<p class="text-muted-foreground text-xs break-words" data-testid="oauth-projects">
@@ -292,7 +317,7 @@
 		</section>
 	{/if}
 	<!-- Always present, so screen readers announce what an action did. -->
-	<p class={['text-sm', !info && 'sr-only']} role="status" tabindex="-1" bind:this={infoEl} data-testid="oauth-info">{info ?? ''}</p>
+	<p class={!info ? 'sr-only' : info === t('account.oauth.nameInvalid') ? 'text-destructive text-sm' : 'bg-success-soft text-success rounded-lg px-3 py-2 text-sm'} role="status" tabindex="-1" bind:this={infoEl} data-testid="oauth-info">{info ?? ''}</p>
 	{#if undoError && !undoErrorAtGrant}{@render undoError_(undoError.auditID)}{/if}
 	{#if grants.length === 0}
 		<p class="text-muted-foreground text-sm">{t('account.oauth.empty')}</p>

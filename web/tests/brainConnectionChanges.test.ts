@@ -54,7 +54,7 @@ describe('duplicates', () => {
 		expect(surplusConnectionIDs([grant('a'), grant('b', { revoked: true })]).size).toBe(0);
 	});
 	it('explains a duplicate in visible words, not only in a tooltip', () => {
-		expect(de['account.oauth.duplicate.text']).toContain('zweimal');
+		expect(de['account.oauth.duplicate.keep.used']).toContain('Behalte diese');
 		expect(de['account.oauth.duplicate.surplus']).toBe('Vermutlich überzählig');
 	});
 });
@@ -64,7 +64,7 @@ describe('sign-in of the service after the tap', () => {
 		const n = signInNotice(grant('a', { sign_in: { state: 'waiting', until: '2026-12-03T21:40:00Z' } }));
 		expect(n?.key).toBe('account.oauth.signIn.waiting');
 		expect(n?.tone).toBe('info');
-		expect(t(n!.key, { until: '22:40' })).toBe('Wartet auf die Anmeldung des Dienstes (bis 22:40). Die bisherige Anmeldung gilt so lange weiter.');
+		expect(t(n!.key, { until: '22:40' })).toBe('Bestätigt. Wartet auf die Anmeldung des Dienstes (bis 22:40). Bis dahin gilt die bisherige Anmeldung weiter.');
 	});
 	it('warns when the service missed its sign-in', () => {
 		const n = signInNotice(grant('a', { sign_in: { state: 'missed', until: '2026-12-03T21:40:00Z' } }));

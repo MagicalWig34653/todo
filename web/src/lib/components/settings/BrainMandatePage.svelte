@@ -22,7 +22,9 @@
 		takeoverWithoutProject,
 		listedMandates,
 		auditProjectLabel,
+		auditConfirmedKey,
 		auditTargetName,
+		auditTwinLabel,
 		auditUndoLabelKey,
 		undoDoneKey,
 		undoErrorKey
@@ -249,18 +251,23 @@
 	let auditStatusEl = $state<HTMLElement | null>(null);
 	/** Entries about a whole connection: the row names the connection itself, not "für Verbindung". */
 	const CONNECTION_KINDS = ['connection.renewed', 'connection.created', 'connection.revoked'];
+	// Round 2 nit: the success of an undo stands at its entry, in the success colour.
+	let auditDone = $state<{ id: string; text: string } | null>(null);
 	const auditUndoErrorOrphan = $derived(!!auditUndoError && !audit.some((x) => x.id === auditUndoError?.id));
 	async function undoEntry(a: BrainAuditItem) {
 		if (undoBusy) return;
 		undoBusy = a.id;
 		auditUndoError = null;
 		auditMessage = '';
+		auditDone = null;
 		try {
 			await api.undoBrainAudit(a.id);
-			auditMessage = t(undoDoneKey(a.kind));
+			const text = t(undoDoneKey(a.kind));
 			await load(true).catch(() => undefined);
+			if (audit.some((x) => x.id === a.id)) auditDone = { id: a.id, text };
+			else auditMessage = text;
 			await tick();
-			auditStatusEl?.focus();
+			(document.querySelector('[data-testid="bm-audit-undo-done"]') as HTMLElement | null ?? auditStatusEl)?.focus();
 		} catch (e) {
 			if (e instanceof ApiError && e.isUnauthorized) {
 				auth.user = null;
@@ -521,22 +528,25 @@
 							{@const label = takeoverWithoutProject(a) ? null : auditProjectLabel(a, (id) => labels.get(id.toLowerCase()))}
 							{@const project = label === undefined ? projectName(a.projectID) : label}
 							{@const showTarget = !a.taskID && !isGroupChange(a.kind)}
-							{@const targetKey = isTakeover(a.kind) ? 'brainMandate.audit.from' : CONNECTION_KINDS.includes(a.kind) ? 'brainMandate.audit.connection' : 'brainMandate.audit.target'}
+							{@const targetKey = isTakeover(a.kind) ? 'brainMandate.audit.from' : a.kind === 'connection.request_rejected' ? 'brainMandate.audit.request' : CONNECTION_KINDS.includes(a.kind) ? 'brainMandate.audit.connection' : 'brainMandate.audit.target'}
+							{@const confirmedKey = auditConfirmedKey(a)}
+							{@const twin = auditTwinLabel(a, audit)}
 							{@const undoKey = auditUndoLabelKey(a)}
 							<li class="flex flex-col gap-1 rounded-lg border p-3 text-sm" data-testid="bm-audit-item" data-kind={a.kind}>
 								<div class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
 									<strong>{t(auditKindKey(a.kind))}</strong>
 									<span class="text-muted-foreground text-xs">{formatWhen(a.createdAt)}</span>
-									<span class="text-muted-foreground text-xs" data-testid="bm-audit-via">{t('brainMandate.audit.via', { name: via })}</span>
+									{#if confirmedKey}<span class="text-muted-foreground text-xs" data-testid="bm-audit-confirmed">· {t(confirmedKey, { when: formatWhen(a.createdAt) })}</span>{/if}
+									<span class="text-muted-foreground text-xs" data-testid="bm-audit-via">{t(a.kind === 'connection.request_rejected' ? 'brainMandate.audit.requestedBy' : 'brainMandate.audit.via', { name: via })}</span>
 								</div>
-								<p class="text-muted-foreground text-xs break-words" data-testid="bm-audit-where">{#if project}<span data-testid="bm-audit-project">{project}</span>{#if showTarget}{' · '}{/if}{/if}{#if showTarget}<span data-testid="bm-audit-target">{t(targetKey, { name: auditTargetName(a, () => nameOfGrant(a.subjectID)) })}</span>{/if}</p>
+								<p class="text-muted-foreground text-xs break-words" data-testid="bm-audit-where">{#if project}<span data-testid="bm-audit-project">{project}</span>{#if showTarget}{' · '}{/if}{/if}{#if showTarget}<span data-testid="bm-audit-target">{t(targetKey, { name: auditTargetName(a, () => nameOfGrant(a.subjectID)) })}</span>{#if twin}<span data-testid="bm-audit-twin">, {twin}</span>{/if}{/if}</p>
 								{#if a.addedScopes && a.addedScopes.length > 0}
 									<p class="text-xs break-words" data-testid="bm-audit-scopes">{t('brainMandate.audit.addedScopes', { scopes: scopeLabels(a.addedScopes).join(', ') })}</p>
 								{/if}
 								{#if isTakeover(a.kind) || isGroupChange(a.kind)}
 									<p class="break-words">{a.quote}</p>
 								{:else}
-									<blockquote class="border-l-2 pl-2 break-words whitespace-pre-wrap" aria-label={t('brainMandate.audit.quote')}>{a.quote}</blockquote>
+									<blockquote class="border-l-2 pl-2 break-words whitespace-pre-wrap" aria-label={t('brainMandate.audit.quote')}>„{a.quote}“</blockquote>
 								{/if}
 								{#if a.note}<p class="text-muted-foreground text-xs break-words whitespace-pre-wrap"><span class="font-medium">{t('brainMandate.audit.note')}:</span> {a.note}</p>{/if}
 								{#if a.taskID}
@@ -546,6 +556,7 @@
 								{#if a.undoneAt}
 									<p class="text-muted-foreground text-xs font-medium" data-testid="bm-audit-undone">{t('brainMandate.audit.undoneAt', { when: formatWhen(a.undoneAt) })}</p>
 								{:else if undoKey}
+									<span class="flex flex-wrap items-center gap-2">
 									<Button
 										size="sm"
 										variant="outline"
@@ -556,6 +567,11 @@
 										onclick={() => undoEntry(a)}
 										data-testid="bm-audit-undo">{t(undoKey)}</Button
 									>
+									{#if a.undoUntil}<span class="text-muted-foreground text-xs" data-testid="bm-audit-undo-until">{t('brainMandate.undo.until', { when: formatWhen(a.undoUntil) })}</span>{/if}
+									</span>
+								{/if}
+								{#if auditDone && auditDone.id === a.id}
+									<p class="bg-success-soft text-success rounded-lg px-3 py-2 text-xs font-medium" role="status" tabindex="-1" data-testid="bm-audit-undo-done">{auditDone.text}</p>
 								{/if}
 								{#if auditUndoError && auditUndoError.id === a.id}
 									{@const failed = auditUndoError}

@@ -575,7 +575,9 @@ export interface OAuthGrant {
 	/** Card 5DE65616: who revoked it in the brain's name, when and with which quote (only `revoked_reason` `brain`). */
 	brain_revocation?: BrainRevocation | null;
 	/** Card 5DE65616: a confirmed new sign-in the service has not collected yet (`waiting`) or missed (`missed`); the old one keeps working. */
-	sign_in?: { state: 'waiting' | 'missed'; until: string } | null;
+	sign_in?: { state: 'waiting' | 'missed' | 'collected'; until?: string; at?: string; confirmed_at?: string } | null;
+	/** Card 5DE65616: when the connection was created (older ones: when their client was registered); absent on older servers. */
+	created_at?: string | null;
 	/** Card 5DE65616: the latest change by the brain in the last 7 days that was not undone. */
 	brain_change?: BrainChange | null;
 	/** Name of the connection (default: client name); absent on older servers. */
@@ -594,6 +596,8 @@ export interface BrainRevocation {
 	quote: string;
 	by_name: string;
 	undoable: boolean;
+	/** End of the time to restore (round 3); absent on older servers. */
+	undo_until?: string;
 }
 /** `brain_change` of a grant (card 5DE65616). */
 export interface BrainChange {
@@ -605,6 +609,8 @@ export interface BrainChange {
 	removed_project_ids: string[];
 	added_scopes: string[];
 	undoable: boolean;
+	/** End of the time to undo (round 3); absent on older servers. */
+	undo_until?: string;
 }
 /** A connection as a participant of a project (`GET /v1/projects/{id}/connections`); its role is the owner's role. */
 export interface ProjectConnection {

@@ -1,7 +1,8 @@
 /** Brain mandate (ADR 0032 and addendum 23.11.2026, cards 11DA4A38 and 2280A2F1): types of `/v1/settings/brain-mandate` and the pure rules of the settings page. One mandate per connection. No DOM. */
 
 import { ApiError, type OAuthGrant, type Project } from './api.js';
-import type { MessageKey } from './i18n/index.js';
+import { t, type MessageKey } from './i18n/index.js';
+import { formatWhen } from './planning.js';
 import { connectionName } from './oauth.js';
 import type { SelectionDTO } from './projectGroups.js';
 
@@ -47,6 +48,10 @@ export interface BrainAuditItem {
 	undoneAt?: string | null;
 	/** Card 5DE65616: the person may take this change back now. */
 	undoable?: boolean;
+	/** Round 3: creation date of the connection the entry is about (tells same-name connections apart). */
+	subjectCreatedAt?: string | null;
+	/** Round 3: until when the change can be undone (only while `undoable`). */
+	undoUntil?: string | null;
 }
 
 /** Server ceiling of projects in one mandate (`invalid_projects` above). */
@@ -245,6 +250,8 @@ export function auditKindKey(kind: string): MessageKey {
 			return 'brainMandate.audit.kind.connectionCreated';
 		case 'connection.revoked':
 			return 'brainMandate.audit.kind.connectionRevoked';
+		case 'connection.request_rejected':
+			return 'brainMandate.audit.kind.requestRejected';
 		default:
 			return 'brainMandate.audit.kind.other';
 	}
@@ -265,6 +272,22 @@ export function auditProjectLabel(a: Pick<BrainAuditItem, 'projectID' | 'project
 /** Card 5DE65616: name of the connection an entry is about: the server's name first, else the page's lookup. */
 export function auditTargetName(a: Pick<BrainAuditItem, 'subjectName'>, fallback: () => string): string {
 	return a.subjectName?.trim() || fallback();
+}
+
+/** Round 3: renewals and creations ran only after the person's tap; the entry says so ("bestätigt von dir um …"). */
+export function auditConfirmedKey(a: Pick<BrainAuditItem, 'kind'>): MessageKey | null {
+	return a.kind === 'connection.renewed' || a.kind === 'connection.created' ? 'brainMandate.audit.confirmedByYou' : null;
+}
+
+/**
+ * Round 3: when another entry names a different connection with the same name, the line after the name that tells them
+ * apart ("angelegt am …"); null otherwise.
+ */
+export function auditTwinLabel(a: BrainAuditItem, all: BrainAuditItem[]): string | null {
+	const key = a.subjectName?.trim().toLowerCase();
+	if (!key || !a.subjectCreatedAt) return null;
+	const twin = all.some((x) => x.subjectID !== a.subjectID && x.kind.startsWith('connection.') && x.subjectName?.trim().toLowerCase() === key);
+	return twin ? t('brainMandate.audit.createdAt', { when: formatWhen(a.subjectCreatedAt) }) : null;
 }
 
 /** Card 5DE65616: label of the undo button of an entry, or null when it cannot be undone (any more). */

@@ -2,7 +2,7 @@
 	import { api, ApiError } from '#lib/api.js';
 	import { auth } from '#lib/auth.svelte.js';
 	import { describeError } from '#lib/errors.js';
-	import { confirmGate, failureKey, nameMatches, outcomeKey, outcomeTone, splitSummary, type ActionRequest, type ForYouConfirmation } from '#lib/forYou.js';
+	import { confirmGate, failureText, nameMatches, outcomeKey, outcomeTone, splitSummary, type ActionRequest, type ForYouConfirmation } from '#lib/forYou.js';
 	import { type MessageKey, t } from '#lib/i18n/index.js';
 	import { formatWhen } from '#lib/planning.js';
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
@@ -56,7 +56,8 @@
 		}
 	}
 	function outcomeText(r: ActionRequest): string {
-		return t(outcomeKey(r) as MessageKey, { reason: r.state === 'failed' ? t(failureKey(r.result?.code) as MessageKey) : '', name: item.impact.targetName });
+		if (r.state === 'failed') return failureText(r, item.impact.targetName);
+		return t(outcomeKey(r) as MessageKey, { name: item.impact.targetName });
 	}
 	const tone = $derived(outcome ? outcomeTone(outcome) : null);
 </script>
