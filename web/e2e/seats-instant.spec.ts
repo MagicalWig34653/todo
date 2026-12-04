@@ -145,7 +145,7 @@ test('keyboard only: choose a card, the seat is taken, it stays after a reload, 
 	await shots('3-vergeben');
 	// The card opens from the seat.
 	await tile().getByRole('button', { name: new RegExp(titles.wanted) }).click();
-	await expect(page.getByRole('dialog')).toContainText(titles.wanted);
+	await expect(page.getByRole('dialog', { name: titles.wanted })).toBeVisible();
 	await page.keyboard.press('Escape');
 	await expect(page.getByRole('dialog')).toHaveCount(0);
 
