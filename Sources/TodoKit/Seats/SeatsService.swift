@@ -63,7 +63,7 @@ struct SeatsService: Sendable {
         if action == "startNow" {
             let instant = payload.seats.first { $0.kind == "instant" }
             let promised = wishes.contains { $0.action == "startNow" && $0.entryID != entryID }
-            let byHand = try await instant() != nil
+            let byHand = try await self.instant() != nil
             if promised || byHand || (instant != nil && instant?.state != "free") { throw Abort(.conflict, reason: "instant_busy") }
         }
         let now = ChannelService.now()

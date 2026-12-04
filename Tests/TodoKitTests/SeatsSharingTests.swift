@@ -438,6 +438,7 @@ extension SeatsSharingTests {
         let body: [String: Any] = ["taskID": taskID]
         return try await w.f.test.json(.PUT, "/v1/seats/instant", body, token: p.token)
     }
+    private var freeSeat: [String: Any] { ["seats": [["id": "sofort", "kind": "instant", "state": "free"]]] }
     private func instant(_ w: World, _ p: Person) async throws -> [String: Any]? {
         let r = try await get(w, p)
         XCTAssertTrue(r.body?.keys.contains("instant") ?? false, "instant is always present, null while nothing is assigned")
@@ -446,7 +447,7 @@ extension SeatsSharingTests {
 
     func testOwnerAssignsReplacesAndWithdrawsTheInstantSeat() async throws {
         try await world { w in
-            _ = try await put(w, w.lino, try linoReport(w))
+            _ = try await put(w, w.lino, freeSeat)
             let before = try await instant(w, w.lino)
             XCTAssertNil(before)
 
@@ -483,7 +484,7 @@ extension SeatsSharingTests {
         try await world { w in
             let early = try await assign(w, w.lino, w.sharedTaskID)
             XCTAssertEqual(early.status, .conflict, "no seats reported yet: nobody would start the card")
-            _ = try await put(w, w.lino, try linoReport(w))
+            _ = try await put(w, w.lino, freeSeat)
             _ = try await put(w, w.vaty, ["seats": [["id": "sofort", "kind": "instant", "state": "free"]]])
 
             // Vaty reads the shared project but may not change it; the secret card does not exist for them.
@@ -503,7 +504,7 @@ extension SeatsSharingTests {
 
     func testInstantAssignmentEndsWhenTheSeatReportsTheCardOrTheCardIsDone() async throws {
         try await world { w in
-            _ = try await put(w, w.lino, try linoReport(w))
+            _ = try await put(w, w.lino, freeSeat)
             _ = try await assign(w, w.lino, w.sharedTaskID)
             // Outside the write rate limit.
             let row = try await SeatSnapshot.query(on: w.db).filter(\.$userID == w.lino.id).first()
