@@ -47,6 +47,13 @@ done
 for f in deploy/swarm/config-registry.tsv deploy/swarm/config-extra.tsv deploy/swarm/config-help.tsv deploy/swarm/settings.sh; do
   case "$listed" in *" $f "*) ok "Pflichtdatei gelistet: $f" ;; *) bad "Pflichtdatei fehlt: $f" ;; esac
 done
+# Jedes Overlay, das scripts/swarm-deploy.sh per add_overlay einbindet, muss im Branch liegen (sonst bricht der Deploy ab,
+# sobald der Schalter an ist; A3402FAD stack.anthropic.yaml, ebenso stack.openai.yaml).
+overlays="$(grep -oE 'add_overlay stack\.[A-Za-z0-9_.-]+\.yaml' scripts/swarm-deploy.sh | awk '{print $2}' | sort -u)"
+[ -n "$overlays" ] || bad "keine add_overlay-Aufrufe in scripts/swarm-deploy.sh gefunden"
+for o in $overlays; do
+  case "$listed" in *" deploy/swarm/$o "*) ok "Overlay gelistet: $o" ;; *) bad "Overlay fehlt in der Workflow-Liste: deploy/swarm/$o" ;; esac
+done
 # Jede gelistete Datei existiert in main (sonst bricht cp im Workflow ab).
 for f in $listed; do [ -f "$f" ] || bad "gelistete Datei fehlt in main: $f"; done
 
