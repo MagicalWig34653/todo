@@ -89,7 +89,7 @@ describe('assistant usage view (A3402FAD)', () => {
 	it('promises no answer that nobody may deliver; the admin learns the consequence where releasing (f-b9ea9a80 B16)', () => {
 		// The server cannot know who takes over; the receiver (e.g. the Mac watcher) promises an answer itself.
 		const promise = /kommt|folgt|gleich|später|bald|erhältst|bekommst/i;
-		expect(de['comments.assistant.forwarded']).toBe('Der Assistent hat das nicht selbst beantwortet. Eine Person oder ein Agent übernimmt, das kann einige Minuten dauern.');
+		expect(de['comments.assistant.forwarded']).toBe('Der Assistent hat das nicht selbst beantwortet. Die Nachricht wartet hier, bis jemand aus dem Projekt antwortet.');
 		expect(de['comments.assistant.forwarded']).not.toMatch(promise);
 		expect(de['comments.assistant.pending']).toBe('Der Assistent prüft die Nachricht …');
 		expect(de['comments.assistant.pending']).not.toMatch(promise);
@@ -108,8 +108,12 @@ describe('assistant usage view (A3402FAD)', () => {
 		expect(de['assistant.hint']).toMatch(/nicht selbst beantwortet/);
 	});
 	it('says how it goes on after the hand-over (f-b9ea9a80 R4 N2)', () => {
-		expect(de['comments.assistant.forwarded']).toMatch(/Eine Person oder ein Agent übernimmt/);
-		expect(de['comments.assistant.forwarded']).toMatch(/einige Minuten/);
+		expect(de['comments.assistant.forwarded']).toMatch(/wartet hier, bis jemand aus dem Projekt antwortet/);
+	});
+	it('says only what holds even when no agent runs, e.g. the Mac is off (f-b9ea9a80 R5 B18, ADR 0049)', () => {
+		// The server cannot know whether the Mac watcher runs: no time, no taker, no promise.
+		for (const key of ['comments.assistant.forwarded', 'comments.assistant.pending'] as const)
+			expect(de[key], key).not.toMatch(/Minute|Stunde|übernimmt|übernommen|Agent|Person|kümmert|folgt|kommt/i);
 	});
 	it('ends the hand-over note when another person answers, not when the writer adds more (f-b9ea9a80 B9)', () => {
 		const mine = { id: 'm1', authorID: 'lina', authorKind: 'person', assistantState: 'brain' as const };

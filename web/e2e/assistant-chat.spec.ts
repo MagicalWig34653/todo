@@ -31,10 +31,11 @@ async function send(text: string, task = taskID) {
 
 // No promise of an answer: the receiver (Mac watcher) promises it itself when it takes over (f-b9ea9a80 B16).
 // It says how it goes on: someone takes over, which may take a few minutes (f-b9ea9a80 R4 N2).
-const FORWARDED = 'Der Assistent hat das nicht selbst beantwortet. Eine Person oder ein Agent übernimmt, das kann einige Minuten dauern.';
+const FORWARDED = 'Der Assistent hat das nicht selbst beantwortet. Die Nachricht wartet hier, bis jemand aus dem Projekt antwortet.';
 // The Mac watcher's receipt, word for word from orchestrator tools/chat_waechter.py (EINGANG, NAME); it posts it via MCP add_comment.
 const WATCHER = 'Chat-Wächter';
-const RECEIPT = 'Danke, deine Nachricht ist angekommen. Ich kann das nicht sofort selbst klären und habe es weitergegeben. Die Antwort folgt hier im Chat.';
+// EINGANG in orchestrator tools/chat_waechter.py (f-b9ea9a80 R5 B19: third person, says who takes over, no "weitergegeben")
+const RECEIPT = 'Ein Agent hat die Nachricht übernommen. Die Antwort folgt hier im Chat.';
 
 /** Real OAuth (register, authorize, consent, PKCE token) for /mcp, like the watcher's own connection (tasks:read comments:write). */
 async function watcherToken(): Promise<string> {
@@ -283,6 +284,9 @@ test('an unclear message is handed over: no server answer, the writer sees it', 
 	await expect(dialog.getByText(RECEIPT)).toBeVisible({ timeout: 15_000 });
 	await expect(dialog.getByText(WATCHER).first()).toBeVisible();
 	await expect(dialog.getByTestId('comment-assistant-state')).toHaveCount(0);
+	// One word for one thing across both senders, nobody speaks as "ich" (f-b9ea9a80 R5 B19).
+	await expect.soft(dialog.getByText(/weiterge/i)).toHaveCount(0);
+	await expect.soft(dialog.getByText(RECEIPT)).not.toHaveText(/\b(ich|mich|mir)\b/i);
 	await shots('assistant-chat-watcher', RECEIPT);
 });
 
