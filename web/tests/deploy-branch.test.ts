@@ -11,7 +11,7 @@ const files: CompareFile[] = [
 	{ path: '', serverPath: '.env', status: 'serverOnly', serverSize: 9, held: 'secret_name' },
 	{ path: 'index.php', serverPath: 'index.php', status: 'same', repoSize: 3, serverSize: 3 }
 ];
-const target = { id: 't1', projectID: 'p1', name: 'Kubus Test', stage: 'test' };
+const target = { id: 't1', projectID: 'p1', name: 'Beispiel Test', stage: 'test' };
 
 describe('which files go into a branch', () => {
 	it('offers files only on the server and files that differ, never new, equal or held ones', () => {
@@ -26,13 +26,13 @@ describe('which files go into a branch', () => {
 });
 
 describe('the review card', () => {
-	const pr = { number: 12, url: 'https://github.com/acme/kubus/pull/12' };
+	const pr = { number: 12, url: 'https://github.com/acme/beispiel/pull/12' };
 
 	it('is named after the target and carries branch, pull request, files and the rules, never credentials', () => {
-		const d = reviewCardDraft({ target, branch: 'server/kubus-test-2026-12-02', pr, paths: ['about.php', 'designer.html'], repository: 'acme/kubus' });
-		expect(d.title).toBe('Server-Änderungen prüfen: Kubus Test');
+		const d = reviewCardDraft({ target, branch: 'server/beispiel-test-2026-12-02', pr, paths: ['about.php', 'designer.html'], repository: 'acme/beispiel' });
+		expect(d.title).toBe('Server-Änderungen prüfen: Beispiel Test');
 		expect(d.description).toContain(pr.url);
-		expect(d.description).toContain('server/kubus-test-2026-12-02');
+		expect(d.description).toContain('server/beispiel-test-2026-12-02');
 		expect(d.description).toContain('about.php');
 		expect(d.description).toContain('designer.html');
 		expect(d.description).toMatch(/Konflikte mit main/);
@@ -43,7 +43,7 @@ describe('the review card', () => {
 
 	it('lists at most 20 files and counts the rest', () => {
 		const paths = Array.from({ length: 25 }, (_, i) => `f${i}.php`);
-		const d = reviewCardDraft({ target, branch: 'server/x', pr, paths, repository: 'acme/kubus' });
+		const d = reviewCardDraft({ target, branch: 'server/x', pr, paths, repository: 'acme/beispiel' });
 		expect(d.description).toContain('f19.php');
 		expect(d.description).not.toContain('f20.php');
 		expect(d.description).toContain('… und 5 weitere');
@@ -51,7 +51,7 @@ describe('the review card', () => {
 });
 
 describe('fetching into a branch', () => {
-	const okPr = { ok: true, branch: 'server/kubus-test-2026-12-02', pullRequest: { number: 12, url: 'https://github.com/acme/kubus/pull/12' }, files: [{ path: 'about.php', serverPath: 'about.php', status: 'changed' }] };
+	const okPr = { ok: true, branch: 'server/beispiel-test-2026-12-02', pullRequest: { number: 12, url: 'https://github.com/acme/beispiel/pull/12' }, files: [{ path: 'about.php', serverPath: 'about.php', status: 'changed' }] };
 	const make = (over: Partial<BranchApi> = {}): BranchApi => ({
 		deployPullRequest: vi.fn(async () => okPr),
 		createTask: vi.fn(async () => ({ id: 'card-1' })),
@@ -62,19 +62,19 @@ describe('fetching into a branch', () => {
 
 	it('opens the pull request, then creates the card when the switch is on', async () => {
 		const api = make();
-		const r = await fetchToBranch(api, { target, repository: 'acme/kubus', paths: ['about.php'], reviewCard: true });
-		expect(api.deployPullRequest).toHaveBeenCalledWith('t1', { repository: 'acme/kubus', paths: ['about.php'] });
+		const r = await fetchToBranch(api, { target, repository: 'acme/beispiel', paths: ['about.php'], reviewCard: true });
+		expect(api.deployPullRequest).toHaveBeenCalledWith('t1', { repository: 'acme/beispiel', paths: ['about.php'] });
 		expect(api.createTask).toHaveBeenCalledTimes(1);
 		const [projectID, title, extra] = (api.createTask as ReturnType<typeof vi.fn>).mock.calls[0];
 		expect(projectID).toBe('p1');
-		expect(title).toBe('Server-Änderungen prüfen: Kubus Test');
-		expect(extra.description).toContain('https://github.com/acme/kubus/pull/12');
+		expect(title).toBe('Server-Änderungen prüfen: Beispiel Test');
+		expect(extra.description).toContain('https://github.com/acme/beispiel/pull/12');
 		expect(r).toMatchObject({ ok: true, card: { id: 'card-1' } });
 	});
 
 	it('creates no card with the switch off', async () => {
 		const api = make();
-		const r = await fetchToBranch(api, { target, repository: 'acme/kubus', paths: ['about.php'], reviewCard: false });
+		const r = await fetchToBranch(api, { target, repository: 'acme/beispiel', paths: ['about.php'], reviewCard: false });
 		expect(api.createTask).not.toHaveBeenCalled();
 		expect(r.ok).toBe(true);
 		expect(r.card).toBeUndefined();
@@ -82,7 +82,7 @@ describe('fetching into a branch', () => {
 
 	it('creates no card when GitHub refuses, and passes the code on', async () => {
 		const api = make({ deployPullRequest: vi.fn(async () => ({ ok: false, code: 'deploy_github_not_configured' })) });
-		const r = await fetchToBranch(api, { target, repository: 'acme/kubus', paths: ['about.php'], reviewCard: true });
+		const r = await fetchToBranch(api, { target, repository: 'acme/beispiel', paths: ['about.php'], reviewCard: true });
 		expect(api.createTask).not.toHaveBeenCalled();
 		expect(r).toMatchObject({ ok: false, code: 'deploy_github_not_configured' });
 	});
@@ -93,7 +93,7 @@ describe('fetching into a branch', () => {
 				throw new Error('boom');
 			})
 		});
-		const r = await fetchToBranch(api, { target, repository: 'acme/kubus', paths: ['about.php'], reviewCard: true });
+		const r = await fetchToBranch(api, { target, repository: 'acme/beispiel', paths: ['about.php'], reviewCard: true });
 		expect(r.ok).toBe(true);
 		expect(r.pr?.pullRequest?.number).toBe(12);
 		expect(r.card).toBeUndefined();
@@ -102,7 +102,7 @@ describe('fetching into a branch', () => {
 
 	it('does nothing without paths', async () => {
 		const api = make();
-		const r = await fetchToBranch(api, { target, repository: 'acme/kubus', paths: [], reviewCard: true });
+		const r = await fetchToBranch(api, { target, repository: 'acme/beispiel', paths: [], reviewCard: true });
 		expect(api.deployPullRequest).not.toHaveBeenCalled();
 		expect(r.ok).toBe(false);
 	});
@@ -116,7 +116,7 @@ describe('the agent connection of the project', () => {
 	const brain = conn('g-brain', 'Claude Code (Brain)', ['projects:read', 'tasks:read', 'tasks:write'], '2026-12-04T06:00:00Z');
 	const old = conn('g-old', 'Codex', ['projects:read', 'tasks:read', 'tasks:write'], '2026-11-20T06:00:00Z');
 	const reader = conn('g-read', 'Nur lesen', ['projects:read', 'tasks:read'], '2026-12-04T07:00:00Z');
-	const okPr = { ok: true, branch: 'server/kubus-test-2026-12-04', pullRequest: { number: 7, url: 'https://github.com/acme/kubus/pull/7' } };
+	const okPr = { ok: true, branch: 'server/beispiel-test-2026-12-04', pullRequest: { number: 7, url: 'https://github.com/acme/beispiel/pull/7' } };
 	const make = (connections: unknown[], over: Partial<BranchApi> = {}): BranchApi => ({
 		deployPullRequest: vi.fn(async () => okPr),
 		createTask: vi.fn(async () => ({ id: 'card-9' })),
@@ -134,7 +134,7 @@ describe('the agent connection of the project', () => {
 
 	it('hands the card to that connection and names it in the card and the result', async () => {
 		const api = make([old, brain]);
-		const r = await fetchToBranch(api, { target, repository: 'acme/kubus', paths: ['about.php'], reviewCard: true });
+		const r = await fetchToBranch(api, { target, repository: 'acme/beispiel', paths: ['about.php'], reviewCard: true });
 		expect(api.listProjectConnections).toHaveBeenCalledWith('p1');
 		expect(api.setTaskConnection).toHaveBeenCalledWith('card-9', 'g-brain');
 		const [, , extra] = (api.createTask as ReturnType<typeof vi.fn>).mock.calls[0];
@@ -144,7 +144,7 @@ describe('the agent connection of the project', () => {
 
 	it('keeps the card open for any agent when the project has no connection that may work on cards', async () => {
 		const api = make([reader]);
-		const r = await fetchToBranch(api, { target, repository: 'acme/kubus', paths: ['about.php'], reviewCard: true });
+		const r = await fetchToBranch(api, { target, repository: 'acme/beispiel', paths: ['about.php'], reviewCard: true });
 		expect(api.setTaskConnection).not.toHaveBeenCalled();
 		expect(r).toMatchObject({ ok: true, card: { id: 'card-9' }, noConnection: true });
 		expect(r.connection).toBeUndefined();
@@ -152,14 +152,14 @@ describe('the agent connection of the project', () => {
 
 	it('keeps card and pull request when handing it over fails, and says so', async () => {
 		const api = make([brain], { setTaskConnection: vi.fn(async () => { throw new Error('400'); }) });
-		const r = await fetchToBranch(api, { target, repository: 'acme/kubus', paths: ['about.php'], reviewCard: true });
+		const r = await fetchToBranch(api, { target, repository: 'acme/beispiel', paths: ['about.php'], reviewCard: true });
 		expect(r).toMatchObject({ ok: true, card: { id: 'card-9' }, connectionFailed: true });
 		expect(r.connection).toBeUndefined();
 	});
 
 	it('asks for no connection with the switch off', async () => {
 		const api = make([brain]);
-		await fetchToBranch(api, { target, repository: 'acme/kubus', paths: ['about.php'], reviewCard: false });
+		await fetchToBranch(api, { target, repository: 'acme/beispiel', paths: ['about.php'], reviewCard: false });
 		expect(api.listProjectConnections).not.toHaveBeenCalled();
 		expect(api.setTaskConnection).not.toHaveBeenCalled();
 	});
@@ -177,12 +177,12 @@ describe('no credentials in card, branch or log', () => {
 		const logs: unknown[] = [];
 		const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((m) => vi.spyOn(console, m).mockImplementation((...a) => { logs.push(a); }));
 		const api: BranchApi = {
-			deployPullRequest: vi.fn(async () => ({ ok: true, branch: 'server/kubus-test-2026-12-04', pullRequest: { number: 7, url: 'https://github.com/acme/kubus/pull/7' } })),
+			deployPullRequest: vi.fn(async () => ({ ok: true, branch: 'server/beispiel-test-2026-12-04', pullRequest: { number: 7, url: 'https://github.com/acme/beispiel/pull/7' } })),
 			createTask: vi.fn(async () => ({ id: 'card-9' })),
 			listProjectConnections: vi.fn(async () => [{ grantID: 'g1', name: 'Agent', clientName: 'Agent', ownerID: 'u', ownerName: 'L', isOwn: true, role: 'manage', scopes: ['tasks:write'], lastUsedAt: '2026-12-04T06:00:00Z' }] as never),
 			setTaskConnection: vi.fn(async () => ({}))
 		};
-		const r = await fetchToBranch(api, { target: secretTarget, repository: 'acme/kubus', paths: ['about.php'], reviewCard: true });
+		const r = await fetchToBranch(api, { target: secretTarget, repository: 'acme/beispiel', paths: ['about.php'], reviewCard: true });
 		spies.forEach((s) => s.mockRestore());
 		const sent = JSON.stringify([
 			(api.deployPullRequest as ReturnType<typeof vi.fn>).mock.calls,
@@ -191,6 +191,6 @@ describe('no credentials in card, branch or log', () => {
 			r, logs
 		]);
 		for (const s of secrets) expect(sent).not.toContain(s);
-		expect(sent).toContain('Server-Änderungen prüfen: Kubus Test');
+		expect(sent).toContain('Server-Änderungen prüfen: Beispiel Test');
 	});
 });
