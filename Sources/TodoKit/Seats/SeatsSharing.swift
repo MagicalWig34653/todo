@@ -56,6 +56,20 @@ struct SharedSeat: Content, Equatable {
     var lastSign: String?
 }
 
+/// A queue entry for members (1.2.0, C10D41E1 chapter seats): place, type, priority and deadline; project and card from Todolino only
+/// when readable. Never: the Brain's reason, card or project text, model, account, tags, the owner's wish or the entry id.
+struct SharedQueueEntry: Content, Equatable {
+    var position: Int
+    var type: String
+    var otherProject: Bool
+    var priority: Int?
+    var project: String?
+    var projectID: String?
+    var card: String?
+    var taskID: String?
+    var deadline: String?
+}
+
 struct SharedSeats: Content, Equatable {
     let ownerID: String
     let ownerName: String
@@ -65,6 +79,9 @@ struct SharedSeats: Content, Equatable {
     let stale: Bool
     let counts: SharedSeatCounts
     let seats: [SharedSeat]
+    /// 1.2.0: the owner's queue in the owner's order (wishes count), without finished entries; those only as the number `checking`.
+    let queue: [SharedQueueEntry]
+    let checking: Int
 }
 
 extension SeatsService {
@@ -148,10 +165,15 @@ extension SeatsService {
         }
         guard !blocks.isEmpty else { return [] }
 
-        let taskIDs = blocks.flatMap { $0.payload.seats.compactMap { seat -> UUID? in
-            guard let p = seat.projectID.flatMap(UUID.init(uuidString:)), readable[p] != nil else { return nil }
-            return seat.taskID.flatMap(UUID.init(uuidString:))
-        } }
+        let ownerWishes = try await SeatWish.query(on: db).filter(\.$userID ~~ blocks.map(\.owner)).all()
+        let queues = Dictionary(blocks.map { block in
+            (block.owner, Self.ordered(block.payload.queue ?? [], wishes: ownerWishes.filter { $0.userID == block.owner }))
+        }, uniquingKeysWith: { a, _ in a })
+        let refs = blocks.flatMap { $0.payload.seats.map { ($0.projectID, $0.taskID) } } + queues.values.flatMap { $0.map { ($0.projectID, $0.taskID) } }
+        let taskIDs = refs.compactMap { pair -> UUID? in
+            guard let p = pair.0.flatMap(UUID.init(uuidString:)), readable[p] != nil else { return nil }
+            return pair.1.flatMap(UUID.init(uuidString:))
+        }
         let tasks = taskIDs.isEmpty ? [:] : Dictionary(try await TodoTask.query(on: db).filter(\.$id ~~ Array(Set(taskIDs))).all().map { (try $0.requireID(), $0) }, uniquingKeysWith: { a, _ in a })
 
         return blocks.sorted { ($0.name.lowercased(), $0.owner.uuidString) < ($1.name.lowercased(), $1.owner.uuidString) }.map { block in
@@ -172,9 +194,22 @@ extension SeatsService {
             }
             let counts = SharedSeatCounts(total: seats.count, free: seats.filter { $0.state == "free" }.count,
                                           running: seats.filter { $0.state == "running" }.count, blocked: seats.filter { $0.state == "blocked" }.count)
+            let ownQueue = queues[block.owner] ?? []
+            let queue = ownQueue.filter { $0.type != "pruefung" }.enumerated().map { index, entry -> SharedQueueEntry in
+                var out = SharedQueueEntry(position: index + 1, type: entry.type, otherProject: false, priority: entry.priority, deadline: entry.deadline)
+                if let pid = entry.projectID.flatMap(UUID.init(uuidString:)), let project = readable[pid] {
+                    out.project = project.name; out.projectID = pid.uuidString
+                    if let tid = entry.taskID.flatMap(UUID.init(uuidString:)), let task = tasks[tid], task.projectID == pid {
+                        out.card = task.title; out.taskID = tid.uuidString
+                    }
+                } else {
+                    out.otherProject = true
+                }
+                return out
+            }
             return SharedSeats(ownerID: block.owner.uuidString, ownerName: block.name, teamID: block.team.id.uuidString, teamName: block.team.name,
                                updatedAt: LiveSessionService.iso(block.row.updatedAt), stale: now.timeIntervalSince(block.row.updatedAt) > Self.staleAfter,
-                               counts: counts, seats: seats)
+                               counts: counts, seats: seats, queue: queue, checking: ownQueue.filter { $0.type == "pruefung" }.count)
         }
     }
 }
