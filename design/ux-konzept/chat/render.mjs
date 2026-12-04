@@ -10,13 +10,13 @@ const dir = fileURLToPath(new URL('.', import.meta.url));
 mkdirSync(join(dir, 'png'), { recursive: true });
 const VIEWS = ['assistent', 'assistent-erfolg', 'assistent-kommentar', 'assistent-leer', 'assistent-laden', 'assistent-runner-aus', 'assistent-abo-limit', 'assistent-fehler', 'assistent-nicht-frei',
 	'assistent-gespraeche',
-	'projekt-chat', 'projekt-chat-karte', 'projekt-chat-leer', 'projekt-chat-nur-lesen', 'projekt-chat-fehler', 'projekt-chat-offline', 'projekt-chat-laden', 'neues-fuer-dich'];
+	'projekt-chat', 'projekt-chat-karte', 'projekt-chat-leer', 'projekt-chat-nur-lesen', 'projekt-chat-kommentieren-karte', 'projekt-chat-kommentieren-projekt', 'projekt-chat-fehler', 'projekt-chat-offline', 'projekt-chat-laden', 'neues-fuer-dich'];
 // Views that exist for one size only: the variants board, the phone's "Projekte" tab and the Apple app (own device sizes).
 const ONLY = { desktop: ['varianten'], handy: ['neues-projekte'], iphone: ['apple-iphone-chat', 'apple-iphone-assistent'], ipad: ['apple-ipad-chat'], mac: ['apple-mac-assistent'] };
 // Revision suffix: the card holds older attachments, so every file name says which round it belongs to.
 const REV = 'r3';
 // Views (and the PDF) that changed after r3 carry their own revision.
-const REV_OF = { 'assistent-nicht-frei': 'r4' }, PDF_REV = 'r5';
+const REV_OF = { 'assistent-nicht-frei': 'r4', 'projekt-chat-kommentieren-karte': 'r6', 'projekt-chat-kommentieren-projekt': 'r6' }, PDF_REV = 'r6';
 const browser = await chromium.launch();
 let problems = 0;
 for (const [device, viewport] of [['desktop', { width: 1280, height: 860 }], ['handy', { width: 390, height: 920 }], ['iphone', { width: 393, height: 940 }], ['ipad', { width: 1180, height: 880 }], ['mac', { width: 1280, height: 870 }]]) {

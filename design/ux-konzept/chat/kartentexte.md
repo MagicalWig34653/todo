@@ -1,15 +1,15 @@
 # Noch auf Todolino nachzutragen (Karte `8085EBED`)
 
-Endstand Fassung 5 (r5), 4.12.2026: Lino hat alle sieben Rückfragen an der Karte beantwortet, die Antworten sind im Konzept
+Endstand Fassung 6 (r6), 4.12.2026: Lino hat alle sieben Rückfragen an der Karte beantwortet, die Antworten sind im Konzept
 als entschieden eingearbeitet (`konzept.md` §10.0). Offen ist nichts mehr. Seitenangaben beziehen sich auf
-[kurzfassung-r5.pdf](kurzfassung-r5.pdf) (10 Seiten). Die Konzeptsitzungen waren nicht bei Todolino angemeldet; Board-Einträge
+[kurzfassung-r6.pdf](kurzfassung-r6.pdf) (10 Seiten). Die Konzeptsitzungen waren nicht bei Todolino angemeldet; Board-Einträge
 trägt das Brain ein, Linos Wortlaut stammt aus dessen Nachrichten und Abnahmeberichten.
 
 ## Anhänge an `8085EBED`
 
-Gültig sind: `kurzfassung-r5.pdf`, vier Bilder `png/assistent-nicht-frei-*-r4.png` und 80 Bilder `png/*-r3.png`. Liste mit
+Gültig sind: `kurzfassung-r6.pdf`, acht Bilder `png/projekt-chat-kommentieren-*-r6.png`, vier Bilder `png/assistent-nicht-frei-*-r4.png` und 80 Bilder `png/*-r3.png`. Liste mit
 Anhang-IDs und „Hier prüfen“: [inventar.md](inventar.md). Überholt: alles ohne Fassungsendung, `kurzfassung-r3.pdf`,
-`kurzfassung-r4.pdf` und die vier `assistent-nicht-frei-*-r3.png`.
+`kurzfassung-r4.pdf`, `kurzfassung-r5.pdf` und die vier `assistent-nicht-frei-*-r3.png`.
 
 ## Rückfragen an `8085EBED`: alle sieben beantwortet (4.12.2026)
 
@@ -42,6 +42,20 @@ Konzept „Chat sichtbarer machen“ ist mit deinen Antworten abgeschlossen: Kur
 5. Fassung 4: „keine weiteren Nutzer“ vollständig zitiert und eingearbeitet (Assistent nur für Lino und Vaty, neues Bild für eine dritte Person); Schreibrolle im Projekt-Chat als Auslegung gekennzeichnet, Folge für „Kommentieren“ im PDF; sieben fertige Rückfragen.
    Lehre: Ein Zitat mit Auslassung („…“) darf nicht „Wortlaut“ heißen; was ausgelassen wird, kann die Einschränkung sein. Und eine Auslegung, die jemandem ein bestehendes Recht nimmt, ist eine Frage an Lino und keine Entscheidung.
 6. Fassung 5 (4.12.): Linos Antworten auf alle sieben Rückfragen als entschieden eingearbeitet (§10.0, §10.3, §10.5, §10.7, §10.8, §10.10, §10.14; PDF S. 1, 3, 5, 7, 8). Keine Bilder geändert. Nächster Schritt: 10a, sobald beauftragt.
+7. Fassung 6 (4.12.): Rolle „Kommentieren“ eindeutig geregelt (Projekt-Chat mitlesen, Kartengespräche schreiben, auch im Reiter), acht neue Bilder `-r6`, Kurzfassung r6; kleine Befunde der Abnahme Runde 5 behoben. Weiter nichts gebaut.
+
+### Befunde der fünften Abnahme (Fassung 5) und was daraus wurde
+
+| Befund | Erledigt in Fassung 6 | Beleg |
+|---|---|---|
+| 1 (mittel): Ob „Kommentieren“ im Kartengespräch im Reiter schreiben darf, war widersprüchlich; Bild und Wortlaut fehlten | Tabelle Rolle × Gesprächsart in §10.3; Wortlaut für vier Fälle in §10.3 und §10.12; der Hinweis auf „Bearbeiten“ steht nur im Projekt-Chat | `projekt-chat-kommentieren-karte-*-r6.png`, `projekt-chat-kommentieren-projekt-*-r6.png` (je Handy und Computer, hell und dunkel); PDF S. 3, 7, 9 |
+| Nit: Zitat zur Rolle „Bearbeiten“ gekürzt | ungekürzt: „Chatten darf jeder mit Rolle ‚Bearbeiten‘ im Projekt (aktuell 2 Nutzer).“ | §10.0, PDF S. 1 |
+| Nit: doppelter Satzteil in §8 Punkt 4 | bereinigt | `konzept.md` §8 |
+| Nit: Fassungshinweis nannte noch die Kurzfassung als `-r4` | nennt jetzt `-r3`, `-r4`, `-r6` mit den betroffenen Dateien | `konzept.md` vor §10.0 |
+| Nit: unklar, was nach „Bei Lino anfragen“ passiert | Ablauf beschrieben und als Vorschlag gekennzeichnet; nur Wortlaut, kein Bild | §10.7, §10.12, PDF S. 7 |
+| Nit 6: Varianten-Bild zeigt „Empfohlen“ über C | nicht geändert (freiwillig); C ist entschieden, das Bild ist `-r3` | offen |
+| Nit 7: iPad-Seitenleiste mit drei Bereichen, Apple-Zustände nur als Satz, „Für dich“ zeigt nach dem Öffnen weiter 3, kleine Bilder PDF S. 9/10 | nicht geändert (freiwillig) | offen |
+| Nit 8: Inventar ohne Anhang-IDs für r4/r5 | Anhang-IDs vergibt das Brain; neue Dateien stehen mit „Brain“ im Inventar | `inventar.md` |
 
 ### Befunde der dritten Abnahme (Fassung 4)
 
@@ -71,7 +85,7 @@ Konzept „Chat sichtbarer machen“ ist mit deinen Antworten abgeschlossen: Kur
 | 8 | Kleine Bilder im PDF | nicht behoben (höchstens 10 Seiten); volle Größe an der Karte | offen |
 | 9 | „Gespräch löschen“ nicht sichtbar | „Löschen“ an jedem früheren Gespräch | `assistent-gespraeche-*-r3.png` |
 
-### Selbstabnahme (Soll/Ist), Stand Fassung 5
+### Selbstabnahme (Soll/Ist), Stand Fassung 6
 
 | Soll (Auftrag, Linos Wortlaut) | Ist | Beleg |
 |---|---|---|
@@ -84,21 +98,26 @@ Konzept „Chat sichtbarer machen“ ist mit deinen Antworten abgeschlossen: Kur
 | EA8FE21C: Karten kommentieren und Aufträge ans Brain, erweiterbar, als entschieden | erledigt | §10.5 |
 | EA8FE21C: vorerst unbegrenzt, Vaty voll, keine weiteren Nutzer, Ultra und Pro-Konten | erledigt; welches Abo zuerst, ist als Annahme markiert; späterer Zugang entschieden (Frage 6) | §10.7, `assistent-nicht-frei-*-r4.png` |
 | EA8FE21C: Runner aus → „Runner nicht erreichbar“, kein API-Rückfall | erledigt; dass die Frage wartet, ist als Vorschlag markiert | §10.6, `assistent-runner-aus-*` |
-| EA8FE21C: chatten darf jeder mit Rolle „Bearbeiten“ | für den Projekt-Chat von Lino am 4.12. bestätigt (Frage 7) | §10.3, §10.8 |
+| EA8FE21C: chatten darf jeder mit Rolle „Bearbeiten“ | für den Projekt-Chat von Lino am 4.12. bestätigt (Frage 7); „Kommentieren“ schreibt in Kartengesprächen weiter, mit Bild | §10.3, §10.8, `projekt-chat-kommentieren-*-r6.png` |
 | Rechte je Projekt (Berechtigungskonzept `C10D41E1`) | erledigt | §10.8 |
 | Gemeinsame Basis mit Telefonie T2 | erledigt | §10.9 |
 | Push | erledigt | §10.10 |
 | Apple-App und Web gleichermaßen | erledigt als Entwurf: je Gerät ein Bild, keine Aufnahme der App; Zustände für Apple nur als Text | §10.11, `apple-*` |
-| Mockups 390 und 1280 px, hell und dunkel | erledigt | `png/`, 84 Dateien |
+| Mockups 390 und 1280 px, hell und dunkel | erledigt | `png/`, 92 Dateien |
 | Zustände leer, Laden, Fehler, ohne Rechte, Erfolg | erledigt | §10.12, Inventar |
 | Offene Entscheidungen als Fragen, Empfehlung zuerst | erledigt: vom Brain gestellt, von Lino am 4.12. alle beantwortet und eingearbeitet | §10.0, diese Datei |
-| Konzept-PDF an der Karte | vorbereitet; das Brain hängt `kurzfassung-r5.pdf` an | `kurzfassung-r5.pdf` |
+| Konzept-PDF an der Karte | vorbereitet; das Brain hängt `kurzfassung-r6.pdf` an | `kurzfassung-r6.pdf` |
 | Nichts gebaut | erledigt | nur `design/` und `docs/` geändert |
 
-Nicht prüfbar in dieser Sitzung: Kartenchat, Anhänge und Fragen an der Karte (keine Anmeldung). Geprüft am Stand r4:
-Render-Prüfung (Textkontrast mindestens 4,5 : 1, Überlauf, Verdeckung: 0 Befunde), `check.test.mjs`, die 80 Bilder `-r3` sind
-nach dem Neurendern unverändert (git zeigt keine Änderung), Sichtung von PDF-Seite 1 und des neuen Bildes, Konzept-PDF-Regel
-(10 Seiten, Entscheidungen als Rückfragen). Nicht erneut einzeln durchgegangen: die Prüflisten Heuristiken und Linos Kritiken K1–K8.
+Nicht prüfbar in dieser Sitzung: Anhänge und Fragen an der Karte (trägt das Brain ein). Geprüft am Stand r6:
+Render-Prüfung über alle Ansichten (Textkontrast mindestens 4,5 : 1, Überlauf, Verdeckung: 0 Befunde), `check.test.mjs` (6 von 6),
+die 84 Bilder `-r3`/`-r4` sind nach dem Neurendern unverändert (git zeigt keine Änderung), PDF hat 10 Seiten. Angesehen: fünf der
+acht neuen Bilder (Karte: Computer hell und dunkel, Handy hell; Projekt: Computer hell, Handy dunkel) und die PDF-Seiten 7 und 9; nicht
+einzeln angesehen: die übrigen drei neuen Bilder und PDF-Seite 1 und 3 (dort nur Text geändert, Seitenhöhe gemessen).
+Prüflisten der Abnahme für die zwei neuen Ansichten durchgegangen: Zustände (ohne Rechte: Grund und nächster Schritt genannt,
+kein totes Feld), Wording (du-Form, keine internen Begriffe, Knopf nennt die Handlung), Barrierefreiheit (Kontrast gemessen,
+Hinweis nicht nur über Farbe), Konzepte (10 Seiten, keine neue Frage). Nicht erneut durchgegangen: Heuristiken und Linos
+Kritiken K1–K8 für die unveränderten 84 Bilder.
 
 ## record_decision
 

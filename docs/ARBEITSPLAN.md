@@ -65,6 +65,14 @@ mit Frage; sieben fertige Rückfragen in `design/ux-konzept/chat/kartentexte.md`
 **Fassung 5 (04.12.2026):** Lino hat alle sieben Rückfragen beantwortet; Antworten als entschieden in `konzept.md` §10.0 und in
 `chat/kurzfassung-r5.pdf`. Konzept abgeschlossen, keine offene Frage. Nächster Schritt: 10a laut §7, sobald beauftragt.
 
+**Fassung 6 (04.12.2026): Abnahme Runde 5 eingearbeitet, weiter nichts gebaut.** Die Rolle „Kommentieren“ ist jetzt eindeutig
+geregelt (`konzept.md` §10.3, Tabelle): im Projekt-Chat mitlesen, in Gesprächen an Karten schreiben wie heute, auch im Reiter
+„Chat“. Acht neue Bilder `chat/png/projekt-chat-kommentieren-{karte,projekt}-*-r6.png`, Kurzfassung `chat/kurzfassung-r6.pdf`
+(10 Seiten, ersetzt r5). Außerdem: Linos Zitat zur Rolle „Bearbeiten“ ungekürzt, Ablauf nach „Bei Lino anfragen“ als Vorschlag
+beschrieben (§10.7), zwei Textfehler bereinigt. Geprüft: Render-Prüfung 0 Befunde, `node --test design/ux-konzept/check.test.mjs`
+6 von 6. Offen (freiwillige Nits der Abnahme): siehe `chat/kartentexte.md`, Befundtabelle Fassung 5. Nächster Schritt
+unverändert: 10a, sobald beauftragt.
+
 ## Checkpoint 03.12.2026 (7): Brain verwaltet Verbindungen (`5DE65616`)
 
 - Stand: `revoke_connection`, `request_connection` mit Bestätigung `connect_service` und Gerätecode, PWA „Wartet auf deine Bestätigung“ und „Doppelt“; Details in STATUS 03.12. (7). Kein Deploy.

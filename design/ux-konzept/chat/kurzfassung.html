@@ -36,7 +36,7 @@ figure.w img{width:84%}
 
 <section>
 <h1>Chat sichtbarer machen</h1>
-<p class="mut">Todolino · UX-Konzept Schritt 10 · Karte 8085EBED · Kurzfassung für Lino, Fassung 5 (r5), Stand 4.12.2026 · reines Konzept, nichts gebaut.<br>Lange Fassung für Agenten: <code>design/ux-konzept/konzept.md</code> §10. Alle Bilder sind Entwürfe (Mockups).</p>
+<p class="mut">Todolino · UX-Konzept Schritt 10 · Karte 8085EBED · Kurzfassung für Lino, Fassung 6 (r6), Stand 4.12.2026 · reines Konzept, nichts gebaut.<br>Lange Fassung für Agenten: <code>design/ux-konzept/konzept.md</code> §10. Alle Bilder sind Entwürfe (Mockups).</p>
 <p>Du willst, dass der Chat deutlich präsenter wird. Geprüft wurden deine zwei Ideen: ein persönlicher Assistent in der Seitenleiste und ein Reiter „Chat“ je Projekt.</p>
 <div class="box" style="padding:2mm 4mm"><b>Entschieden:</b> beides bauen, auf einem gemeinsamen Chat-Kern. Zuerst der Reiter „Chat“ im Projekt (braucht keinen Runner, hilft Vaty sofort), danach der Assistent in zwei Stufen.</div>
 <h3>Alles entschieden (dein Kommentar vom 3.12. und deine sieben Antworten vom 4.12.)</h3>
@@ -45,7 +45,7 @@ figure.w img{width:84%}
 <tr><td>Laufzeit</td><td>Nur über den Runner. Ist er aus: Hinweis „Runner nicht erreichbar“, kein Ausweichen auf die API.</td><td>6</td></tr>
 <tr><td>Begrenzung, Nutzer</td><td>Vorerst unbegrenzt. „Vaty zahlt Ultra und darf ihn voll nutzen; keine weiteren Nutzer.“ Die Chats laufen über Ultra und die Pro-Konten.</td><td>7</td></tr>
 <tr><td>Befugnisse</td><td>Der Chat darf Karten kommentieren und Aufträge ans Brain geben; erweiterbar gehalten.</td><td>5</td></tr>
-<tr><td>Wer chatten darf</td><td>„Chatten darf jeder mit Rolle ‚Bearbeiten‘.“ </td><td>3</td></tr>
+<tr><td>Wer chatten darf</td><td>„Chatten darf jeder mit Rolle ‚Bearbeiten‘ im Projekt (aktuell 2 Nutzer).“</td><td>3</td></tr>
 <tr><td>Telefonie</td><td>T2 nutzt dieselbe Assistenten-Logik und wird gemeinsam entworfen.</td><td>8</td></tr>
 <tr><td>Variante (Frage 1)</td><td>Beides auf einem gemeinsamen Chat-Kern, zuerst der Reiter, danach der Assistent.</td><td>2</td></tr>
 <tr><td>Ort (Frage 2)</td><td>Der Reiter ist der eine Ort; die alte Adresse leitet um.</td><td>3</td></tr>
@@ -56,7 +56,7 @@ figure.w img{width:84%}
 <tr><td>Schreibrolle (Frage 7)</td><td>Projekt-Chat ab „Bearbeiten“; an einzelnen Karten schreibt „Kommentieren“ weiter wie heute.</td><td>3</td></tr>
 </table>
 <p><b>Offen ist nichts mehr.</b> Zurückgestellt bleibt „@Assistent“ im Projekt-Chat.</p>
-<p class="mut">Aufwand: 10–13 Agententage in drei einzeln auslieferbaren Schritten (Seite 8). Diese Fassung (r5) ersetzt alle früheren Kurzfassungen.</p>
+<p class="mut">Aufwand: 10–13 Agententage in drei einzeln auslieferbaren Schritten (Seite 8). Diese Fassung (r6) ersetzt alle früheren Kurzfassungen.</p>
 </section>
 
 <section>
@@ -87,7 +87,7 @@ figure.w img{width:84%}
 <li><b># verknüpft eine Karte</b> (Anzeige mit Titel, Tipp öffnet sie), <b>@ nennt eine Person</b>.</li>
 <li>Wichtige Ereignisse (Review angefragt, Frage gestellt) stehen als graue Zeile im Projekt-Chat.</li>
 <li>Der Reiter ersetzt den Kommentar-Dialog und den im UX-Konzept geplanten Kopfknopf „Chat“ (entschieden).</li>
-<li><b>Entschieden:</b> Schreiben darf, wer die Rolle „Bearbeiten“ hat; alle anderen lesen mit. Wer „Kommentieren“ hat, schreibt weiter an einzelnen Karten, im Projekt-Chat nicht mehr.</li>
+<li><b>Wer schreibt (entschieden):</b> im Projekt-Chat ab Rolle „Bearbeiten“. In den Gesprächen an Karten schreibt „Kommentieren“ weiter wie heute, auch hier im Reiter; dort erscheint kein Hinweis auf „Bearbeiten“ (Bild Seite 9).</li>
 <li>Fragen und Reviews werden weiter an der Karte entschieden; der Reiter zeigt sie und führt hin (Seite 4).</li>
 <li>Am Handy trägt unten „Projekte“ die Zahl der neuen Nachrichten.</li>
 </ul>
@@ -169,14 +169,14 @@ figure.w img{width:84%}
 <h3 style="margin-top:0">Begrenzung (entschieden): vorerst keine</h3>
 <ul>
 <li>Für dich und Vaty zählt und sperrt Todolino nichts. Kein Monatsbetrag.</li>
-<li><b>Keine weiteren Nutzer:</b> Eine dritte Person bekommt den Assistenten nicht, auch nicht mit „Bearbeiten“. Sie sieht „Der Assistent ist vorerst nur für Lino und Vaty da.“ und „Bei Lino anfragen“ (Bild Seite 9). Später trägst du weitere Konten in der Verwaltung ein (entschieden).</li>
+<li><b>Keine weiteren Nutzer:</b> Eine dritte Person bekommt den Assistenten nicht, auch nicht mit „Bearbeiten“. Sie sieht „Der Assistent ist vorerst nur für Lino und Vaty da.“ und „Bei Lino anfragen“ (Bild Seite 9). Später trägst du weitere Konten in der Verwaltung ein (entschieden). Vorschlag: Nach dem Tipp steht „Angefragt · Lino wurde benachrichtigt“, du siehst die Anfrage unter „Für dich“ mit „Freigeben“ und „Ablehnen“.</li>
 <li>Unter dem Eingabefeld steht nur: „Läuft über den Runner · ohne Begrenzung“.</li>
 <li>Sind alle Abos gerade ausgelastet, sagt die App das ehrlich (Bild links). Das ist eine Grenze des Abos, keine von Todolino.</li>
 </ul>
 <h3>Rechte (Bezug Berechtigungskonzept C10D41E1)</h3>
 <ul>
-<li><b>Reiter „Chat“:</b> schreiben ab „Bearbeiten“ je Projekt. Entschieden; „Kommentieren“ liest dort künftig nur mit und schreibt an einzelnen Karten weiter.</li>
-<li>Wer nicht schreiben darf, liest mit, sieht dieselben Zahlen „n neu“ und bekommt „Rolle ‚Bearbeiten‘ anfragen“ statt eines toten Feldes (Bild Seite 9).</li>
+<li><b>Reiter „Chat“ (entschieden):</b> Projekt-Chat: schreiben ab „Bearbeiten“. Gespräche an Karten: schreiben ab „Kommentieren“, wie heute. „Lesen“ liest überall mit.</li>
+<li>Wer im Projekt-Chat nicht schreiben darf, liest mit, sieht dieselben Zahlen „n neu“ und bekommt dort „Rolle ‚Bearbeiten‘ anfragen“ statt eines toten Feldes.</li>
 <li>Der Assistent handelt in deinem Namen und kann nie mehr als du. Karten ohne Zugriff erscheinen nicht.</li>
 <li>Assistenten-Gespräche gehören dem Konto: im Export, einzeln löschbar, für niemanden sonst lesbar.</li>
 </ul>
@@ -218,8 +218,8 @@ figure.w img{width:84%}
 <h2>Weitere Zustände, hell und dunkel</h2>
 <div class="four">
 <figure><img src="png/assistent-gespraeche-handy-hell-r3.png" alt="Frühere Gespräche"><figcaption>Frühere Gespräche über „Gespräche“, einzeln löschbar.</figcaption></figure>
-<figure><img src="png/projekt-chat-nur-lesen-handy-hell-r3.png" alt="Rolle Lesen"><figcaption>Rolle „Lesen“: mitlesen, „Rolle ‚Bearbeiten‘ anfragen“.</figcaption></figure>
-<figure><img src="png/projekt-chat-fehler-handy-hell-r3.png" alt="Nicht gesendet"><figcaption>Nicht gesendet: Der Text bleibt stehen, „Erneut senden“.</figcaption></figure>
+<figure><img src="png/projekt-chat-nur-lesen-handy-hell-r3.png" alt="Rolle Lesen"><figcaption>Rolle „Lesen“ im Projekt-Chat: mitlesen, „Rolle ‚Bearbeiten‘ anfragen“.</figcaption></figure>
+<figure><img src="png/projekt-chat-kommentieren-karte-handy-hell-r6.png" alt="Rolle Kommentieren im Kartengespräch"><figcaption>Rolle „Kommentieren“ im Gespräch an einer Karte: Eingabefeld wie heute.</figcaption></figure>
 <figure><img src="png/projekt-chat-offline-handy-hell-r3.png" alt="Keine Verbindung"><figcaption>Keine Verbindung: Nachrichten warten und gehen von selbst raus.</figcaption></figure>
 </div>
 <div class="four">
@@ -228,7 +228,7 @@ figure.w img{width:84%}
 <figure><img src="png/assistent-fehler-handy-dunkel-r3.png" alt="Fehler"><figcaption>Antwort nicht angekommen: „Noch einmal senden“.</figcaption></figure>
 <figure><img src="png/assistent-nicht-frei-handy-dunkel-r4.png" alt="Nicht freigeschaltet"><figcaption>Dritte Person (Mara): „vorerst nur für Lino und Vaty“, „Bei Lino anfragen“.</figcaption></figure>
 </div>
-<p class="mut">Alle Bilder sind Entwürfe. In voller Größe liegen sie an der Karte und unter <code>design/ux-konzept/chat/png/</code>: 20 Ansichten der Web-App (Handy 390 px und Computer 1280 px, hell und dunkel) und 4 der Apple-App.</p>
+<p class="mut">Alle Bilder sind Entwürfe. In voller Größe liegen sie an der Karte und unter <code>design/ux-konzept/chat/png/</code>: 22 Ansichten der Web-App (Handy 390 px und Computer 1280 px, hell und dunkel) und 4 der Apple-App.</p>
 </section>
 
 <section>
