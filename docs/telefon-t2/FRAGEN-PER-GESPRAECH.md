@@ -61,3 +61,13 @@
 
 - Klasse C (löschen, übertragen, Freigabe entziehen, deployen) per Sprache nie: Der Server bricht die Antwort ab und lässt sagen „Das mache ich nicht per Sprache. Du findest es in der Karte.“
 - Recht „Sprache nutzen“: Administratoren immer, sonst Freigabe für Person oder Team (`/v1/voice/grants`). Ohne Recht `403 voice_not_allowed` mit „<Name> kann Gespräche für dich freischalten.“ Einen Schalter in der Oberfläche gibt es noch nicht; er gehört zur Berechtigungskarte 4504D313 (Konto-Freigabe „Sprache nutzen“). Bis dahin setzt der Administrator die Freigabe per API.
+
+## Deploy-Plan (Stand 1, Server; Deploy macht Lino)
+
+1. **Migration:** `CreateVoiceConversations` (rein additiv) legt `voice_grants`, `voice_conversations`, `voice_agenda_steps`, `voice_turns` an. Keine Änderung bestehender Tabellen; Rückweg: altes Image, Tabellen bleiben ungenutzt liegen.
+2. **Umgebung:** `OPENAI_API_KEY` bzw. Secret `todo_openai_key` (wie Vorlesen, `OPENAI_TTS_ENABLED=true` bindet `stack.openai.yaml` ein). Optional `TODO_REALTIME_*` (siehe `docs/KONFIGURATION.md`). Ohne Schlüssel antwortet `POST /v1/voice/conversations` mit „Auf dem Server fehlt der OpenAI-Schlüssel“, sonst bleibt alles wie bisher.
+3. **Reverse-Proxy:** WebSocket-Upgrade für `/v1/voice/conversations/*/stream` durchreichen, Lese-Zeitlimit mindestens 35 Minuten.
+4. **Reihenfolge:** Proxy-Regel → Image ausrollen (Migration läuft beim Start) → `GET /v1/me/voice-conversation` als Administrator prüfen (`allowed: true`, `usage`) → Freigabe „Sprache nutzen“ per `/v1/voice/grants` nur für Testpersonen.
+5. **Offen – Smoke gegen echtes OpenAI Realtime** (Protokoll ohne Inhalte, kostet wenige Cent):
+   `TODO_REALTIME_SMOKE=1 OPENAI_API_KEY=… swift test --filter RealtimeSmokeTests`
+   Erwartet: `session.updated`, `response.output_audio.delta`, `response.function_call_arguments.done`, kein `error`, gebuchte Kosten > 0. Wer ihn ausführt, entscheidet Lino (Frage 463CB8A9).
