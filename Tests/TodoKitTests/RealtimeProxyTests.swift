@@ -360,6 +360,8 @@ final class RealtimeProxyTests: XCTestCase {
             XCTAssertTrue(headers.query?.contains("model=gpt-realtime-mini") == true, "\(headers.query ?? "nil")")
             XCTAssertEqual(phone.client("audio").first?["audio"] as? String, "UklGRg==")
             XCTAssertFalse(phone.client.map { String(describing: $0) }.joined().contains("sk-env-only"), "the key never reaches the phone")
+            // Audio and usage can reach the phone via the greeting before the phone's append arrives upstream.
+            for _ in 0..<50 where seen.upstream("input_audio_buffer.append").isEmpty { try await Task.sleep(nanoseconds: 100_000_000) }
             XCTAssertEqual(seen.upstream("input_audio_buffer.append").first?["audio"] as? String, "AQID")
             let rows = try await VoiceSpeechUsage.query(on: f.app.app.db).all()
             XCTAssertEqual(rows.count, 1)
