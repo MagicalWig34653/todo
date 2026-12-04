@@ -79,10 +79,7 @@ final class VoiceTurn: Model, @unchecked Sendable {
     @ID(key: .id) var id: UUID?
     @Field(key: "conversation_id") var conversationID: UUID
     @Field(key: "nr") var nr: Int
-    /// `openai` (the one route of the first stage; `local` follows).
     @Field(key: "route") var route: String
-    /// Agenda entries of local-only projects (Kubus) left out on the OpenAI route.
-    @Field(key: "local_only_skipped") var localOnlySkipped: Int
     @Field(key: "kind") var kind: String
     @OptionalField(key: "speech_ms") var speechMs: Int?
     @OptionalField(key: "pause_ms") var pauseMs: Int?

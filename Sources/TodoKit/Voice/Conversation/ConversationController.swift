@@ -173,6 +173,9 @@ struct ConversationController: RouteCollection {
     }
 
     @Sendable func stream(_ req: Request, _ ws: WebSocket) async {
+        // Registered before anything else: frames the phone sends while the conversation loads are kept, not lost.
+        let inbox = Inbox()
+        ws.onText { _, text in await inbox.receive(text) }
         guard let loaded = try? await load(req), let key = req.application.speechConfig.apiKey, let id = loaded.1.id else {
             try? await ws.close(); return
         }
@@ -189,7 +192,7 @@ struct ConversationController: RouteCollection {
         // Upstream messages wait in the session until OpenAI is connected and the session is set up (`open`).
         let session = RealtimeConversation(conversationID: id, owner: user, db: db, speech: app.speechConfig,
             realtime: app.realtimeConfig, sendClient: { text in try? await ws.send(text) }, sendUpstream: nil)
-        ws.onText { _, text in await session.fromClient(text) }
+        await inbox.attach(session)
         let link: RealtimeLink
         do {
             link = try await app.realtimeUpstream.connect(url: app.realtimeConfig.url(base: app.speechConfig.baseURL), apiKey: key,
@@ -218,6 +221,20 @@ struct ConversationController: RouteCollection {
         }
         await session.setUpstream(link.send)
         await session.open()
+    }
+}
+
+/// Phone messages before the session exists wait here and go to the session in order once it is attached.
+actor Inbox {
+    private var session: RealtimeConversation?
+    private var waiting: [String] = []
+    func receive(_ text: String) async {
+        if let session { await session.fromClient(text) } else if waiting.count < 500 { waiting.append(text) }
+    }
+    func attach(_ s: RealtimeConversation) async {
+        session = s
+        let list = waiting; waiting = []
+        for text in list { await s.fromClient(text) }
     }
 }
 

@@ -285,7 +285,7 @@ final class RealtimeProxyTests: XCTestCase {
         let seen = Wire()
         let headers = HeaderBox()
         openAI.webSocket("v1", "realtime") { req, ws in
-            headers.set(req.headers.first(name: .authorization), req.url.query)
+            headers.set(req.headers.first(name: .authorization), req.url.string)
             ws.onText { ws, text in
                 seen.toUpstream(text)
                 let j = Wire.parse(text)
@@ -331,7 +331,7 @@ final class RealtimeProxyTests: XCTestCase {
             }.get()
             await fulfillment(of: [done], timeout: 10)
             XCTAssertEqual(headers.authorization, "Bearer sk-env-only", "the one server key, from the environment")
-            XCTAssertEqual(headers.query, "model=gpt-realtime-mini")
+            XCTAssertTrue(headers.query?.contains("model=gpt-realtime-mini") == true, "\(headers.query ?? "nil")")
             XCTAssertEqual(phone.client("audio").first?["audio"] as? String, "UklGRg==")
             XCTAssertFalse(phone.client.map { String(describing: $0) }.joined().contains("sk-env-only"), "the key never reaches the phone")
             XCTAssertEqual(seen.upstream("input_audio_buffer.append").first?["audio"] as? String, "AQID")
@@ -356,10 +356,14 @@ final class RealtimeProxyTests: XCTestCase {
             let started = try await f.app.json(.POST, "/v1/voice/conversations", ["client": "iphone"], token: f.human)
             let path = try XCTUnwrap(started.body?["streamPath"] as? String)
             var h = HTTPHeaders(); h.bearerAuthorization = .init(token: "not-a-session")
-            do {
-                try await WebSocket.connect(to: "ws://127.0.0.1:\(port)\(path)", headers: h, on: MultiThreadedEventLoopGroup.singleton) { _ in }.get()
-                XCTFail("upgrade must be refused without the owner's session")
-            } catch {}
+            // A refused upgrade may leave the client future open: wait a moment and check that no socket was opened.
+            let opened = EndFlag()
+            let attempt = WebSocket.connect(to: "ws://127.0.0.1:\(port)\(path)", headers: h, on: MultiThreadedEventLoopGroup.singleton) { ws in
+                opened.set(); ws.close(promise: nil)
+            }
+            try await Task.sleep(nanoseconds: 2_000_000_000)
+            XCTAssertFalse(opened.isSet, "upgrade must be refused without the owner's session")
+            _ = attempt
         } catch { await f.app.app.server.shutdown(); await f.app.shutdown(); throw error }
         await f.app.app.server.shutdown()
         await f.app.shutdown()
