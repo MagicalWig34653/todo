@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 04.12.2026 (26): Plätze-Seite als Lagebild (`42EBA1D0`, `382D5679`, f-4db85d4a)
+
+- Stand: Server und PWA gebaut und getestet (STATUS Nachtrag 26), PR #39. Kein Deploy.
+- **Nächster Schritt:** Orchestrator `tools/seats.py` meldet `activity`, `verdict`, `waitingFor`, `idleWithWork`, `reviewer` und `orders` (auch in `_ohne_neue_felder`); danach Lino deployt. Apple-Plätze später gleich.
+
 ## Checkpoint 04.12.2026 (25): CI stabil (`EDE35954`, `92FA980D`, f-d9c8869a)
 
 - Stand: Fixes in PR #36 (STATUS Nachtrag 25), nur Tests und Workflows.
