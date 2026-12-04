@@ -3,7 +3,7 @@ import { createApi, type Seat, type SeatsSnapshot, type SeatsTeamVisibility, typ
 import {
 	STALE_AFTER_MS, ampelInfo, blockCategoryText, codexLines, codexText, deadlineInfo, freeForBrainText, groupSeats, groupTitle, isStale, lastReportText, lastSignText,
 	nextResetText, otherProjectHint, ownerOnlyText, seatBlockedText, seatCardRef, seatCounts, seatShowsOtherProject, seatStateInfo, seatsLayout, seatsView,
-	sharedIntroText, sharedNoSeatsText, sharedStaleText, sharedTitle, sinceText, summaryText, teamLabel, visibleToText, withInstant, pickableHits, instantErrorText } from '../src/lib/seats';
+	sharedIntroText, sharedNoSeatsText, sharedStaleText, sharedTitle, sinceText, summaryText, teamLabel, visibleToText, withInstant, pickableHits, instantErrorText, seatName } from '../src/lib/seats';
 import { instantSlot } from '../src/lib/seatsQueue';
 import { t } from '../src/lib/i18n/index';
 import { de } from '../src/lib/i18n/de';
@@ -300,5 +300,12 @@ describe('instant seat by hand (card 0812C8D9)', () => {
 		expect(instantErrorText({ status: 409, reason: 'task_done' })).toContain('schon erledigt');
 		expect(instantErrorText({ status: 403 })).toContain('nur lesen');
 		expect(instantErrorText(null)).toContain('nicht geklappt');
+	});
+});
+
+describe('seat name (card 0812C8D9)', () => {
+	it('calls the instant seat the same in every state, not by its technical id', () => {
+		for (const state of ['free', 'running', 'blocked'] as const) expect(seatName({ id: 'sofort', kind: 'instant', state })).toBe('Dein Platz');
+		expect(seatName({ id: 'claude-1', kind: 'claude', state: 'free' })).toBe('claude-1');
 	});
 });

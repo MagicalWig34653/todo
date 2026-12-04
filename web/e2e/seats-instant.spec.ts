@@ -180,6 +180,7 @@ test('phone: choose by tap, targets are large enough; no hit, closing and a refu
 	expect(done.ok(), await done.text()).toBeTruthy();
 	await second.click();
 	await expect(tile().getByRole('alert')).toContainText('schon erledigt');
+	await expect(second, 'a refused card is no longer offered').toHaveCount(0);
 	await expect(tile().getByTestId('seat-state')).toHaveText('Frei');
 	await shots('5-fehler');
 
@@ -220,6 +221,7 @@ test('when the seat reports the card as running, the request is fulfilled and th
 	await report([worker, { ...instantFree, state: 'running', projectID, taskID: ids.wanted, project: 'Kubus Website', card: titles.wanted, since: new Date().toISOString() }]);
 	await page.goto('/seats');
 	await expect(tile().getByTestId('seat-state')).toHaveText('Belegt');
+	await expect(tile().getByTestId('seat-name'), 'the same name as while free').toHaveText('Dein Platz');
 	await expect(tile()).not.toContainText('Noch nicht gestartet');
 	await expect(choose()).toHaveCount(0);
 	await expect(withdraw()).toHaveCount(0);
