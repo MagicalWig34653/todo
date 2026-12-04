@@ -64,7 +64,8 @@ final class QuestionWithdrawTests: XCTestCase {
         for who in [f.editor, f.owner, f.reader] {
             let r = try await f.t.json(.POST, "/v1/questions/\(qid)/withdraw", token: who.token)
             XCTAssertEqual(r.status, .forbidden, "\(r.body ?? [:])")
-            XCTAssertEqual(AssignmentFixture.reason(r), "not_asker_or_assignee")
+            // A reader is already stopped by the comment role; editor and owner by the asker/assignee rule.
+            if who.id != f.reader.id { XCTAssertEqual(AssignmentFixture.reason(r), "not_asker_or_assignee") }
         }
         let outsider = try await f.t.json(.POST, "/v1/questions/\(qid)/withdraw", token: f.stranger.token)
         XCTAssertEqual(outsider.status, .notFound)
