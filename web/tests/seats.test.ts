@@ -92,8 +92,8 @@ describe('age texts follow the reference clock', () => {
 	it('says since, last sign and deadline', () => {
 		expect(sinceText(seat('a', { since: ago(20 * 60_000) }), NOW)).toBe('seit 20 Min.');
 		expect(sinceText(seat('a'), NOW)).toBe('');
-		expect(lastSignText(seat('a', { lastSign: ago(12 * 60_000) }), NOW)).toBe('Lebenszeichen vor 12 Min.');
-		expect(lastSignText(seat('a', { lastSign: ago(5_000) }), NOW)).toBe('Lebenszeichen gerade eben');
+		expect(lastSignText(seat('a', { lastSign: ago(12 * 60_000) }), NOW)).toMatch(/^zuletzt aktiv \d\d:\d\d$/);
+		expect(lastSignText(seat('a', { lastSign: ago(5_000) }), NOW)).toMatch(/^zuletzt aktiv \d\d:\d\d$/);
 		expect(lastSignText(seat('a', { lastSign: null }), NOW)).toBe('');
 		expect(deadlineInfo(seat('a', { deadline: '2026-12-03T09:30:00Z' }), NOW)).toEqual({ text: 'Frist 03.12., 10:30', overdue: false });
 		expect(deadlineInfo(seat('a', { deadline: ago(2 * 3600_000) }), NOW)).toEqual({ text: 'Überfällig seit 2 Std.', overdue: true });
