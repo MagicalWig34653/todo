@@ -14,6 +14,8 @@ struct APNsRequest: Sendable {
     /// Absolute unix time; 0 = deliver once and do not store.
     let expiration: Int
     let body: Data
+    /// `alert` for notifications, `voip` for PushKit calls (topic `<bundle>.voip`).
+    var pushType = "alert"
 }
 
 struct APNsResponse: Sendable, Equatable {
@@ -41,7 +43,7 @@ struct VaporAPNsTransport: APNsTransport {
         var headers = HTTPHeaders()
         headers.add(name: "authorization", value: "bearer \(r.jwt)")
         headers.add(name: "apns-topic", value: r.topic)
-        headers.add(name: "apns-push-type", value: "alert")
+        headers.add(name: "apns-push-type", value: r.pushType)
         headers.add(name: "apns-priority", value: String(r.priority))
         headers.add(name: "apns-expiration", value: String(r.expiration))
         if let c = r.collapseID { headers.add(name: "apns-collapse-id", value: c) }
@@ -137,14 +139,30 @@ struct APNsSender: Sendable {
     }
 
     func send(to device: PushDevice, payload: Data, priority: Int, ttl: TimeInterval, collapseKey: String?) async -> APNsOutcome {
-        let topic = config.topics.contains(device.bundleID) ? device.bundleID : (config.topics.first ?? device.bundleID)
-        let env = APNsEnvironment(rawValue: device.environment) ?? config.environment
+        await send(token: device.token, environment: device.environment, topic: topic(for: device.bundleID), pushType: "alert",
+                   payload: payload, priority: priority, expiration: Int(clock().addingTimeInterval(ttl).timeIntervalSince1970),
+                   collapseID: collapseKey.map(Self.collapseID))
+    }
+
+    /// PushKit call (Telefon T3): topic `<bundle>.voip`, highest priority, expiration 0 (deliver now or never: a late ring is
+    /// worse than none).
+    func sendVoIP(to device: VoIPDevice, payload: Data) async -> APNsOutcome {
+        await send(token: device.token, environment: device.environment, topic: topic(for: device.bundleID) + ".voip", pushType: "voip",
+                   payload: payload, priority: 10, expiration: 0, collapseID: nil)
+    }
+
+    private func topic(for bundleID: String) -> String {
+        config.topics.contains(bundleID) ? bundleID : (config.topics.first ?? bundleID)
+    }
+
+    private func send(token: String, environment: String, topic: String, pushType: String, payload: Data, priority: Int,
+                      expiration: Int, collapseID: String?) async -> APNsOutcome {
+        let env = APNsEnvironment(rawValue: environment) ?? config.environment
         let jwt: String
         do { jwt = try await auth.token() } catch { return .permanent("jwt_signing_failed") }
         let request = APNsRequest(
-            environment: env, deviceToken: device.token, topic: topic, jwt: jwt, priority: priority,
-            collapseID: collapseKey.map(Self.collapseID), expiration: Int(clock().addingTimeInterval(ttl).timeIntervalSince1970),
-            body: payload)
+            environment: env, deviceToken: token, topic: topic, jwt: jwt, priority: priority,
+            collapseID: collapseID, expiration: expiration, body: payload, pushType: pushType)
         let response: APNsResponse
         do { response = try await transport.send(request) } catch { return .retry("network") }
         return await Self.classify(response, invalidate: { await auth.invalidate() })

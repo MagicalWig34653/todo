@@ -1,5 +1,21 @@
 # Status
 
+## Nachtrag 04.12.2026 – Telefon T3, Server-Teil: VoIP-Push und Anrufliste (Karte `385ECBD5`, f-035a0d1d; Branch `t3/telefon-t3-server`, PR #41, kein Deploy)
+
+- **Grundlage:** Konzept T2 (046BF783) und Karte 18C85554: T3 heißt „das Brain ruft an“, VoIP-Push → CallKit, Anrufliste. T2-U-Server (PR #35) ist nicht gemergt; gebaut nur gegen main.
+- **Neu (`Sources/TodoKit/Calls/Calls.swift`, `MCP/MCPCallTools.swift`, `contracts/calls.yaml` 1.0.0):**
+  - VoIP-Tokens in eigener Tabelle `voip_devices` (`/v1/push/voip-devices`), getrennt von den Alert-Tokens. Kontosperre widerruft sie, Anonymisieren löscht Tokens und Anrufliste, Aufräumjob löscht widerrufene nach 30 Tagen.
+  - `POST /v1/calls` bzw. MCP `start_call`: klingelt auf den VoIP-Geräten des eigenen Kontos (`apns-push-type: voip`, Topic `<bundle>.voip`, Priorität 10, Ablauf 0). Push enthält nur `{callID, callerName}`, nie den Grund.
+  - Anrufliste `calls`: `ringing` → `answered`/`declined` (App meldet über `POST /v1/calls/{id}/outcome`) oder `missed` (nach 45 s, oder sofort, wenn kein Gerät erreichbar war). `GET /v1/calls`, MCP `list_calls`.
+  - Handbuch 1.77.0, `oauth-mcp.yaml` 1.32.0.
+- **Prüfung:**
+  - Tests zuerst (`6f3c437f`, `a94877f7`); roter Lauf CI 47414810815 (Kompilierfehler: `Call`, `CallService`, `VoIPDevice`, `pushType` fehlen).
+  - Umsetzung `1035b59c`, Merge mit main `80528c5d` (Handbuch dadurch 1.77.0), Korrekturen `51b28056` (fehlendes `try`, nur Linux-Compiler) und `9ac4b878` (Testerwartungen: Reihenfolge nach Rückdatierung, `oauth-mcp.yaml` 1.32.0 in zwei Vertragstests).
+  - Grün: CI 47429690911 auf `9ac4b878`, 1467 Tests, 0 Fehler (37 übersprungen), `CallTests` 8/8 (Linux, SQLite).
+  - Lokal nicht gelaufen: `swift test` bekam zweimal in je über 50 min keinen sparsam-Platz (Maschine voll). MariaDB nicht geprüft; neue Spalten sind `VARCHAR(255)`, `reason` höchstens 200 Zeichen.
+- **T2-U-Anschluss (Frage `686E9F8C`, gewählt 04.12. 21:06):** Die App startet nach „Annehmen“ das T2-U-Gespräch selbst und gibt die `callID` mit; die Server-Teile bleiben getrennt. Eine Verknüpfung `callID` ↔ Gesprächs-ID kann nach dem Merge von #35 additiv kommen.
+- **Offen:** Schwelle und Nachtruhe (18C85554, Konzeptteil) und die App-Seite (PushKit/CallKit) sind nicht Teil dieser Karte.
+
 ## Nachtrag 04.12.2026 (26): Plätze-Seite als Lagebild (Karten `42EBA1D0` und `382D5679`, f-4db85d4a; Branch `plaetze-lagebild`, PR #39; kein Deploy)
 
 - **Was:** Ein Blick auf die Plätze-Seite beantwortet „Was läuft, was hängt, was wartet auf mich, was hat das Brain liegen lassen?“ (Lino HITL 4.12. 14:15).
