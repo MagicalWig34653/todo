@@ -43,7 +43,7 @@
 				</Select>
 			</label>
 		</div>
-		<article class="bg-card flex flex-col gap-3 rounded-xl border p-4 text-sm shadow-card sm:p-5" data-testid="manual-content">
+		<article class="bg-card flex min-w-0 flex-col gap-3 rounded-xl border p-4 text-sm shadow-card [overflow-wrap:anywhere] sm:p-5" data-testid="manual-content">
 			{#each blocks as b, i (i)}
 				{#if b.kind === 'heading'}
 					<h3 class={b.level === 1 ? 'text-lg font-semibold' : 'text-base font-semibold'}>{@render inline(b.inline)}</h3>

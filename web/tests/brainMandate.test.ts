@@ -19,7 +19,7 @@ import {
 	toggleProject,
 	type BrainMandate
 } from '../src/lib/brainMandate';
-import { findEntry, normalizeArea, settingsPath } from '../src/lib/settingsNav';
+import { findEntry, findSection, normalizeArea, settingsPath } from '../src/lib/settingsNav';
 
 const project = (id: string, name: string, parentID: string | null = null): Project => ({ id, name, parentID, version: 1 });
 const grant = (id: string, over: Partial<OAuthGrant> = {}): OAuthGrant => ({ id, client_id: `${id}-client-xyz`, scopes: [], project_ids: [], revoked: false, ...over });
@@ -177,7 +177,7 @@ describe('mandate page texts', () => {
 		expect(de['brainMandate.intro.allows']).toContain('Pflichtzitat');
 		expect(de['brainMandate.intro.limits']).toContain('nie für Reviews oder Fragen, die die Verbindung selbst gestellt hat, und nie für Pläne, die sie selbst geschrieben hat');
 		expect(de['brainMandate.intro.limits']).toContain('keine fremden Reviews, Fragen oder Pläne entscheiden');
-		expect(findEntry('brain-vollmacht')?.keywords).toContain('plan');
+		expect(findSection('brain-vollmacht')?.keywords).toContain('plan');
 	});
 });
 
@@ -200,11 +200,11 @@ describe('audit helpers', () => {
 
 describe('settings entry', () => {
 	it('is reachable as /settings/brain-mandate with German texts', () => {
-		const e = findEntry('brain-vollmacht');
+		const e = findSection('brain-vollmacht');
 		expect(e?.label).toBe('settings.brain-vollmacht');
 		expect(de[e!.label]).toBe('Brain-Vollmacht');
 		expect(de[e!.description]).toMatch(/\S/);
-		expect(settingsPath('brain-vollmacht')).toBe('/settings/brain-mandate');
+		expect(settingsPath('brain-vollmacht')).toBe('/settings/agent-access#brain-mandate');
 		expect(normalizeArea('brain-mandate')).toBe('brain-vollmacht');
 	});
 });

@@ -56,7 +56,9 @@ async function serverState(): Promise<Privacy> {
 	expect(r.status(), await r.text()).toBe(200);
 	return r.json();
 }
-const noOverflow = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+// Names what sticks out, so a red run says where.
+const noOverflow = async () =>
+	expect(await page.evaluate(() => (document.documentElement.scrollWidth <= window.innerWidth ? [] : [...document.querySelectorAll('body *')].filter((e) => e.getBoundingClientRect().right > window.innerWidth + 1).slice(0, 12).map((e) => `${window.innerWidth}px: ${e.tagName} ${e.getAttribute('data-testid') ?? ''} ${(e.getAttribute('class') ?? '').slice(0, 90)}`)))).toEqual([]);
 const consent = () => page.getByTestId('voice-consent');
 const keepAudio = () => page.getByTestId('voice-keep-audio');
 

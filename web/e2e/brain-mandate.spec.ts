@@ -173,9 +173,10 @@ test.afterAll(async () => {
 
 test('(a) empty state: no connection and no mandate, then the connections show up unselected; reachable from the settings hub', async () => {
 	await page.goto('/settings');
-	await page.getByTestId('settings-link-brain-vollmacht').click();
-	await expect(page).toHaveURL(/\/settings\/brain-mandate$/);
-	await expect(page.getByTestId('view-heading')).toHaveText('Brain-Vollmacht');
+	await page.getByTestId('settings-link-agenten-zugriff').click();
+	await page.getByTestId('settings-jump-brain-vollmacht').click();
+	await expect(page).toHaveURL(/\/settings\/agent-access#brain-mandate$/);
+	await expect(page.getByTestId('view-heading')).toHaveText('Agenten-Zugriff');
 	await page.getByTestId('bm-intro').getByRole('button', { name: 'Mehr erfahren' }).click();
 	await expect(page.getByTestId('bm-intro')).toContainText('Pflichtzitat');
 	await expect(page.getByTestId('bm-intro')).toContainText('Brain im Auftrag von Vollmacht Tester');
