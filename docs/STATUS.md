@@ -1,5 +1,11 @@
 # Status
 
+## 05.12.2026: Runner-Lauf bekommt ein kurzlebiges MCP-Token (Karte `C68A66E3`, Teil Server, f-3689c4c9, Branch `k5/runner-mcp-token`; kein Deploy)
+
+- Der Claim eines Auftrags liefert einmalig `mcpToken` (Bearer für `/mcp`), gebunden an Lauf und Projekt; Details und Grenzen in `docs/ENTSCHEIDUNGEN.md` und `contracts/agents.yaml` (`Run.mcpToken`). Technik: verborgener `OAuthGrant` mit `run_id` (Migration `AddOAuthGrantRunID`), `RunMCPToken.isLive` prüft in `/mcp` jede Anfrage.
+- Tests: `RunMCPTokenTests` (rot 19:02: 6 von 6 ohne Token; danach grün).
+- **Offen / nächster Schritt:** Deploy macht Lino. Danach Runner-Teil im Apple-Repo (eigene Karte „Runner: MCP-Token je Lauf nutzen“): Token aus der Claim-Antwort in die MCP-Konfiguration des gestarteten Claude-Laufs schreiben (nur im Speicher/Temp, nicht dauerhaft), nach Laufende verwerfen.
+
 ## 05.12.2026 (Runde 2): PWA mobil zu breit – Ursache iOS-Eingabezoom, behoben (Karte `0127E0DD`, f-bca90721; Branch `fix/pwa-mobil-breite-r2`, kein Deploy)
 
 - **Messung je Ansicht** (375 px, iPhone-13-mini-Emulation, WebKit und Chromium, hell und dunkel; `web/e2e/mobile-wide-card.spec.ts`, Zeilen `MESSUNG` im Log): Kartenfenster beider Karten mit Übersicht, Verlauf und Technik; „Für dich“, Liste, Board; Deploy mit Vergleich (335 Dateien, lange Pfade), Diff (minifizierte Zeile, ca. 3000 Zeichen), Freigabe (335 Dateien) und Verlauf (Plan mit 335 Dateien, ausgeklappt). Überall `scrollWidth 375 / clientWidth 375`, keine zu breite Box. Die Messung zählt jetzt auch den eigenen Scroller des Kartenfensters; vorher übersah sie dort Überlauf.

@@ -241,3 +241,13 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Der Server bleibt unverändert: die Vorschau-Route liefert weiter nur Bilder, PDFs liest die PWA über `/download`.
   - Einklappen von Dateien geht überall über `FoldToggle` mit dem Wort „Übrige …“; gezählt werden nur Dateien, die die offene Review nicht nennt.
 - Grund: Am Handy laden Browser ein PDF herunter oder zeigen eingebettet nur die erste Seite; die Standalone-PWA verlässt man mit einem neuen Tab. Ein eingebettetes PDF bräuchte dazu eine gelockerte Sandbox-CSP an der Download-Route. Eine Einklapp-Bedienung statt zwei vermeidet widersprüchliche Zahlen (Abnahme B3).
+
+## Runner-Lauf bekommt ein kurzlebiges MCP-Token, Weg A (05.12.2026, Karte C68A66E3)
+
+- Entscheidung:
+  - Lino (18:22, Frage F4D0FDD9): Der Server stellt je Lauf ein MCP-Token aus; der Runner reicht es an Claude Code weiter. Kein dauerhaftes Token auf dem Mac, keine eigene Anmeldung von Claude.
+  - Das Token kommt einmalig in der Antwort auf den Claim (`Run.mcpToken`, `contracts/agents.yaml`). Technisch ein gewöhnliches Access-Token eines verborgenen `OAuthGrant` (`oauth_grants.run_id`, Client „Todolino Runner“): `/mcp` und alle Werkzeuge bleiben unverändert, kein zweiter Authentifizierungsweg.
+  - Reichweite: nur das Projekt des Auftrags (`explicitProjects`), Rechte der Person des Geräts, Scopes ohne `account:*`, `sharing:*`, `teams:*`, `admin:*`, `projects:write`, `filters:write`.
+  - Laufzeit: höchstens 12 h, ohne Refresh-Token; zusätzlich prüft jede `/mcp`-Anfrage den Lauf (`RunMCPToken.isLive`): Lauf beendet, Auftrag nicht mehr offen (Stopp, Abbruch, Eigentümerwechsel), Gerät gesperrt, Grant widerrufen (`OAuthRevocation.run`) oder Token abgelaufen ergibt 401.
+  - Run-Grants erscheinen nicht in der Verbindungsliste, im Teilen-Dialog und in der Brain-Verwaltung (`run_id` nicht leer wird gefiltert).
+- Grund: Lauf und Projekt als Bindung begrenzen den Schaden eines abgegriffenen Tokens; der vorhandene Grant-Pfad liefert Rechteprüfung, Projektbegrenzung und Widerruf ohne neue Logik. Der Runner-Teil (Token an Claude Code übergeben) folgt als eigene Karte im Apple-Repo.

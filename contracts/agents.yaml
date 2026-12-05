@@ -1233,6 +1233,12 @@ components:
         endedAt: *id004
         checkpoint:
           $ref: '#/components/schemas/Checkpoint'
+        mcpToken:
+          type: string
+          description: 'Nur in der Antwort auf POST /v1/runner/jobs/{id}/claim, einmalig: kurzlebiges MCP-Token dieses Laufs
+            (Bearer für /mcp). Gilt nur für das Projekt des Auftrags (Rechte der Person des Geräts, ohne Konto-, Freigabe-, Team-
+            und Admin-Werkzeuge, ohne Projekte anlegen), höchstens 12 h und nur solange der Lauf offen ist: nach Ende des Laufs,
+            Abbruch/Stopp des Auftrags oder Sperren des Geräts antwortet /mcp 401. Kein Refresh-Token; fehlt in Listen und Details.'
     Question:
       type: object
       required:

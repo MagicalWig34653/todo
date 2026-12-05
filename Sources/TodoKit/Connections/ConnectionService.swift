@@ -94,7 +94,7 @@ enum ConnectionService {
         let pid = try project.requireID()
         let readers = try await SyncRecorder.readers(of: project, on: db)
         guard !readers.isEmpty else { return [] }
-        let live = try await OAuthGrant.query(on: db).filter(\.$revoked == false).filter(\.$userID ~~ readers).all()
+        let live = try await OAuthGrant.query(on: db).filter(\.$revoked == false).filter(\.$runID == nil).filter(\.$userID ~~ readers).all()
         let ruled = Set(try await ProjectSelectionRow.query(on: db).filter(\.$userID ~~ readers).all().compactMap(\.id))
         return live.filter { g in g.explicitProjects.contains(pid) || g.id.map(ruled.contains) == true }
     }
