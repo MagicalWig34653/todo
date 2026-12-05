@@ -1676,8 +1676,6 @@ export const de = {
 	// The task's own times next to a question's or review's "gestellt"/"angefragt" (card 330C57F8, finding B3).
 	'time.taskCreated': 'Aufgabe erstellt',
 	'time.taskUpdated': 'Aufgabe zuletzt geändert',
-	// Short form on board cards, after "erstellt …" on the same line.
-	'time.changed': 'geändert',
 	// Confirmation over an answered card before it collapses (card E6895483).
 	'settle.answered': 'Beantwortet: „{answer}“',
 	'settle.accepted': 'Freigegeben',
