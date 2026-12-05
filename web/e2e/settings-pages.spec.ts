@@ -151,6 +151,44 @@ test('a change in one section of Agenten-Zugriff reaches the others without relo
 	await connect(page, 'Claude Code (MacBook)', [projectID]);
 });
 
+// Residual points of the re-check: an unreadable reload must not leave a confirmation open, a deleted group leaves the editor.
+test('a failed reload closes the open mandate confirmation and says so', async () => {
+	await page.goto('/settings/agent-access');
+	const mandate = section('brain-vollmacht');
+	await mandate.getByTestId('bm-grant-option').click();
+	await mandate.getByTestId('bm-group').check();
+	await mandate.getByTestId('bm-save').click();
+	await expect(mandate.getByTestId('bm-status')).toHaveText('Aktiv');
+	await mandate.getByTestId('bm-edit').click();
+	await mandate.getByTestId('bm-mode-all').check();
+	await mandate.getByTestId('bm-save').click();
+	await expect(mandate.getByTestId('bm-confirm')).toBeVisible();
+	await page.route('**/v1/settings/brain-mandate', (route) => route.fulfill({ status: 500, body: '' }));
+	const groups = section('projektgruppen');
+	await groups.getByTestId('pg-new-name').fill('Werkstatt');
+	await groups.getByTestId('pg-new-name').press('Enter');
+	await expect(mandate.getByTestId('bm-confirm')).toHaveCount(0);
+	await expect(mandate.getByTestId('bm-error')).toBeVisible();
+	await page.unroute('**/v1/settings/brain-mandate');
+});
+
+test('deleting a group that is chosen in an open connection editor drops it from the choice', async () => {
+	await page.goto('/settings/agent-access');
+	const apps = section('verbindungen');
+	await apps.getByTestId('oauth-edit').click();
+	const editor = apps.getByTestId('oauth-edit-panel');
+	await editor.getByRole('checkbox', { name: /Haus/ }).check();
+	await expect(editor.getByTestId('oauth-edit-effective-count')).toBeVisible();
+	const groups = section('projektgruppen');
+	await groups.locator('[data-testid="pg-group"][data-name="Haus"]').getByTestId('pg-delete').click();
+	await groups.getByTestId('pg-confirm').click();
+	await expect(groups.getByTestId('pg-message')).toContainText('gelöscht');
+	await expect(editor.getByRole('checkbox', { name: /Haus/ })).toHaveCount(0);
+	await expect(editor.getByTestId('oauth-edit-effective-count')).toBeVisible();
+	await editor.getByTestId('oauth-edit-save').click();
+	await expect(apps.getByTestId('oauth-info')).toHaveText('Die Projekte wurden aktualisiert.');
+});
+
 test('phone 390px: list, page, jump; no horizontal scroll on any page', async () => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.goto('/settings');
