@@ -1,5 +1,13 @@
 # Status
 
+## Nachtrag 05.12.2026: Abnahme „Needs changes“ am Sofort-Platz (`0812C8D9`, f-1a854839; nur PWA und Texte)
+
+- Die Kachel verspricht nichts mehr: Das Brain holt vergebene Karten noch nicht ab (Gegenstück `08F8989E` fehlt). Wer es baut, ändert `seats.instant.hint`/`.waiting` mit.
+- Ein Wort „Vergeben“: Summenzeile „… · 0 belegt · 1 vergeben“, im Lagebild nicht gezählt.
+- Ablehnung: eine Meldung mit Kartentitel; fehlgeschlagene Suche hat „Erneut versuchen“.
+- Bilder am Stand nach PR #38 (Weg über „Für dich“ → „Mehr“) samt gesperrt, Suche läuft/fehlgeschlagen, Hinweis, nur lesbar: `docs/screenshots/sofort-platz/`.
+- Offen: `08F8989E`; die selbst entschiedenen Punkte im ADR 0049 sind nicht bestätigt.
+
 ## Nachtrag 05.12.2026: Flake `cold-start-requests` (11 statt 10 Aufrufe) behoben (Karte `73582398`, f-f746f584; nur PWA, kein Deploy)
 
 - **Ursache:** Kam die Antwort auf die Projekt-Einstellungen vor dem Aufbau der Projektseite an (langsames `/v1/projects`), las die Seite sie ein zweites Mal. Diese zweite Antwort startete den Lade-Effekt neu (`reload` las `display` mitverfolgt): `tasks` ein zweites Mal, solange `board` noch lief. 9 + 2 = 11.
