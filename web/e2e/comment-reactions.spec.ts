@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { connect, mcp } from './support/oauth';
 import { signedInPage } from './support/session';
 
@@ -21,12 +21,13 @@ async function post<T>(path: string, data: unknown): Promise<T> {
 	expect(r.status(), `${path}: ${await r.text()}`).toBeLessThan(300);
 	return (await r.json()) as T;
 }
-async function shot(name: string) {
+async function shot(name: string, focus?: Locator) {
 	if (!SHOTS) return;
 	for (const [width, height] of [[390, 844], [1280, 900]]) {
 		await page.setViewportSize({ width, height });
 		for (const scheme of ['light', 'dark'] as const) {
 			await page.emulateMedia({ colorScheme: scheme });
+			await focus?.scrollIntoViewIfNeeded();
 			await page.waitForTimeout(600);
 			await page.screenshot({ path: join(SHOTS, `${name}-${width}-${scheme}.png`), animations: 'disabled' });
 		}
@@ -81,7 +82,9 @@ test('the person marks their own message and takes it back', async () => {
 	await mine.getByTestId('reaction-add').click();
 	await mine.locator('[data-testid="reaction-pick"][data-kind="received"]').click();
 	await expect(mine.locator('[data-testid="reaction"][data-kind="received"]')).toHaveAttribute('title', 'Angekommen (Reaktions Tester)');
-	await shot('chat-reactions');
+	await shot('chat-reactions-card', mine);
+	await shot('chat-reactions-question', page.locator('[data-testid="comment"]', { hasText: 'Eher Ja' }));
+	await shot('chat-reactions-review', page.locator('[data-testid="comment"]', { hasText: 'ein Detail noch' }));
 	await mine.locator('[data-testid="reaction"][data-kind="received"]').click();
 	await expect(mine.locator('[data-testid="reaction"][data-kind="received"]')).toHaveCount(0);
 	const after = (await (await page.request.get(`/v1/tasks/${ids.task}/comments`)).json()) as { id: string; reactions?: { kind: string }[] }[];
