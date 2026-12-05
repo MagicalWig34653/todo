@@ -190,6 +190,7 @@
 - Selbstabnahme: „Projekte: keine“ statt „–“, Pfad in Hilfe Schritt 4 (`0f9c3d0d`); Einstellungen zweispaltig erst ab 1024 px, damit bei 768 px nichts seitlich scrollt, Rückweg „Alle Einstellungen“ als volle Tippfläche (`2dee2a8f`). Je zuerst rot.
 - Beobachtet: `connection-requests.spec.ts:404` einmal unter Last an der 5-s-Grenze rot, danach zweimal allein grün.
 - Befunde, Bilder, Startanleitung, Sicherheitsprüfung: `design/ux-konzept/schritt-6/`.
+- Nach dem Merge (`ce46f402`): `assistant-chat.spec.ts:301` war auf `main` seit `a1f6132a` wechselnd rot. Ursache aus Schritt 6: Nach einem Sprung zum Abschnitt zog eine Fenstergrößenänderung innerhalb von 5 s die Ansicht zurück. Eine Größenänderung beendet das Festhalten jetzt (Test in `settings-pages.spec.ts`, zuerst rot; Branch `k2/e2e-assistant-save`).
 
 ## Nachtrag 05.12.2026: UX-Umbau Schritt 6, Einstellungen in 10 Seiten (`CA6A7FE4`, Erwartung f-23bb867c; nur PWA, kein Deploy)
 
