@@ -35,6 +35,15 @@
 - Tests: `DeployProposalTests` (rot 13:41: 13 Fehlschläge in 3 von 4), vitest `deploy.test.ts`, echte E2E am Ende von `deploy-variant-a.spec.ts` (SFTP-Container, GitHub-Stellvertreter mit Branch `historie`). `testOnlyOneRunPerTargetAtATime` fragt den zweiten Plan nun während des Laufs an, sonst wäre der erste überholt.
 - Randbefund: `scripts/deploy-pwa-e2e.sh` (`deploy-targets.spec.ts`) ist seit dem Deploy-Reiter (`c1269a7e`, 2.12.) im ersten Test rot (`deploy-empty` fehlt) und läuft nicht in der CI. Nicht in dieser Runde behoben.
 
+## Nachtrag 05.12.2026 – Anhang-Namen und „überholt“ (Karte `6E62CE6E` Punkte 2–4, f-3e38b50f; Branch `k6/anhang-namen-ueberholt`, kein Deploy)
+
+- PWA-Anhänge: Name in der Mitte gekürzt (Revision und Endung sichtbar), bei Verwechslungsgefahr voll; Tooltip und Tippen zeigen den vollen Namen; „Hochgeladen TT.MM.JJJJ, HH:MM“.
+- Überholt: Spalte `attachments.superseded_at` (Migration `AddAttachmentSuperseded`), REST `POST /v1/attachments/{id}/superseded`, MCP `mark_attachment_superseded`; Anhänge tragen `createdAt`/`supersededAt` (`attachments.yaml` 1.3.0, `oauth-mcp.yaml` 1.35.0, Handbuch 1.85.0, Plugin 1.9.0). PWA: Knopf „Als überholt markieren“/„Wieder gültig“, Gruppe „Überholt (n)“ eingeklappt und ausgegraut.
+- Tests: `AttachmentSupersededTests` (Swift), `web/tests/attachmentNames.test.ts` (Vitest), `web/e2e/attachment-names.spec.ts` (11 ähnliche PDFs, Agent markiert per MCP, Person per PWA).
+- Punkt 1 (Anhänge am Review) kam mit Karte 4667F414 (PR #58, gemergt); das Handbuch verweist im Abschnitt „Replacing a file“ auf `attachmentIDs`.
+- Nach k1-Nachforderung (PR #74) gemergt: auch die Review-Kacheln (`ReviewFiles`, ab 3 Dateien) kürzen in der Mitte statt am Ende (Tooltip voller Name) und zeigen die Hochladezeit; Handbuch 1.85.0, weil main 1.83.0 und 1.85.0 belegt.
+- Offen: Apple-App zeigt „überholt“ noch nicht (nur PWA beauftragt).
+
 ## Nachtrag 05.12.2026: Abnahme Runde 3 zu Review-Anhängen (Karte `4667F414`, f-c08545c4; Branch `t3/review-anhaenge-3`, nur PWA, kein Deploy)
 
 - **B4:** Bei mehr als sechs Dateien bleibt ein PDF unter den übrigen als Kachel sichtbar; E2E „more than six files: a PDF … still shows as a tile“ (rot auf main `sha-040fc1e`, grün).

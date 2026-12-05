@@ -350,6 +350,12 @@ export const de = {
 	'files.viewer.failed': 'Diese Datei lässt sich hier nicht anzeigen. Über „Herunterladen“ kannst du sie trotzdem öffnen.',
 	'attachments.preview': 'Vorschau von {name}',
 	'attachments.noPreview': 'Keine Vorschau für PDF',
+	'attachments.uploadedAt': 'Hochgeladen {time}',
+	'attachments.showFullName': 'Ganzen Namen zeigen: {name}',
+	'attachments.markSuperseded': 'Als überholt markieren',
+	'attachments.markValid': 'Wieder gültig',
+	'attachments.superseded': 'Überholt',
+	'attachments.supersededGroup': 'Überholt ({count})',
 
 	'search.title': 'Suche',
 	'search.placeholder': 'Suchen in Titeln, Beschreibungen und Projekten',
