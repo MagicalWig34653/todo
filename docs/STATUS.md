@@ -7,6 +7,13 @@
 - **PDF-Ansicht:** „Erneut versuchen“ nach Ladefehler, sichtbare „Seite n von m“ unter jeder Seite.
 - **Bilder neu:** viele-anhaenge (Zeile sichtbar), datei-chat (erste übrige Dateien), liste (mit PDF-Kachel), liste-alle, uebersichtskarte.
 
+## 05.12.2026: PWA mobil zu breit, nicht nachstellbar (Karte `0127E0DD`, f-bca90721; nur Test, kein Fix)
+
+- Neue E2E `web/e2e/mobile-wide-card.spec.ts`: iPhone-13-mini-Emulation (375 px, Touch), hell und dunkel, Chromium und WebKit. Geprüft werden Kartenfenster (Übersicht, Verlauf), „Für dich“, Projektliste und Board. Kein seitliches Scrollen, nichts ragt über den Rand, nichts wird abgeschnitten. Innen scrollende Leisten (Code, Reiter, Vorschaubilder, Board) sind erlaubt.
+- Karten: ein Nachbau (lange URLs, SHA, Pfade, Codeblock, Tabelle, 1600-px-Bild) und der anonymisierte Rohtext der Kundenkarte `C13C4A58` (Fixture `web/e2e/fixtures/wide-card-c13c4a58.json`, Review mit sechs Bildern 390/955/1280 px).
+- Ergebnis: 12/12 grün (WebKit 6, Chromium 6, vor und nach dem Anonymisieren). Der Fehler ist damit nicht nachgestellt; kein Fix auf Verdacht (Brain). Bleibt als Regressionstest.
+- Offen: Linos Antwort auf Frage `1C9CF90B` (wo genau zu breit). Die Deploy-Ansicht (Plan mit 335 Dateien) ist ungeprüft.
+
 ## Nachtrag 05.12.2026: Nachforderung „Needs changes“ zu Review-Anhängen (Karte `4667F414`, f-c08545c4; Branch `t3/review-anhaenge-2`, nur PWA, kein Deploy)
 
 - **B1 PDF ansehen:** Eine Ansicht in der App für alle Anhänge (`components/files/FileViewer.svelte`): Bild groß, PDF Seite für Seite (pdf.js `pdfjs-dist` 4.10.38, erst beim Öffnen geladen, liest über `/download`). Gilt an der Review, unter „Anhänge“ und im Karten-Chat; Escape schließt nur die Ansicht.
