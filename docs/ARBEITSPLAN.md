@@ -1,5 +1,14 @@
 # Arbeitsplan
 
+## Checkpoint 05.12.2026 – Anhang-Namen und „überholt“ (`6E62CE6E` Punkte 2–4, f-3e38b50f)
+
+- Umgesetzt auf `k6/anhang-namen-ueberholt`: Kürzung in der Mitte, voller Name per Tippen/Tooltip, Upload-Zeit; `superseded_at` mit REST, MCP `mark_attachment_superseded`, PWA-Gruppe „Überholt (n)“; Handbuch 1.85.0, Plugin 1.9.0.
+- Nach Merge von PR #58 rebased: Handbuch 1.85.0 verweist auf `attachmentIDs`; ReviewFiles zeigt die Upload-Zeit. Nächster Schritt: PR, CI, Merge.
+## Checkpoint 05.12.2026 – Sofort-Platz, Nachforderung R3 (`0812C8D9`, f-1a854839)
+
+- **Stand:** Code und Bilder auf `t3/k2-sofort-platz` (Code `b0309537`, mit `main` zusammengeführt `343a62c2`), Details in STATUS „(R3)“. PR, grüne CI, Merge; kein Deploy.
+- **Nächster Schritt:** E2E auf `main` prüfen, dann erneute Abnahme (f-1a854839). Beim Brain: `08F8989E` und Bestätigung „Offen vor dem Bau“.
+
 ## Checkpoint 05.12.2026 – Sofort-Platz, Nachforderung R2 (`0812C8D9`, f-1a854839)
 
 - **Stand:** gemergt (PR #69, `20d8759a`); E2E auf `main` für diesen Commit grün (47516859883), CI grün auf dem PR und auf `009b12d3` (47517159984, enthält den Merge; der Lauf auf `20d8759a` wurde vom nächsten Push abgebrochen). Kein Deploy.
@@ -19,6 +28,14 @@
 
 - **Stand:** umgesetzt auf `k2/helfer-zusammen`, Details in STATUS und ENTSCHEIDUNGEN.
 - **Nächster Schritt:** PR nach main, CI, Merge. `SettingsRuntime` auf `APNsSender.configured` umstellen, sobald `k5/sync-baum-aufraeumen` (dieselbe Datei) gemergt ist.
+
+## Checkpoint 05.12.2026 (30): Plätze-Lagebild Runde 5 (`42EBA1D0`, f-4db85d4a)
+- Stand: Branch `plaetze-lagebild-5`, A1 umgesetzt (STATUS Nachtrag 30), Vaty-Bilder an der Karte.
+- Nächstes: PR, Merge, Fertigmeldung, Abnahme R5. Kein Deploy.
+
+## Checkpoint 05.12.2026 (29): Plätze-Lagebild Runde 4 (`42EBA1D0`, f-4db85d4a)
+- Stand: Branch `plaetze-lagebild-4`, N1–N3 (+ Nit N6) aus Abnahme R3 umgesetzt (STATUS Nachtrag 29), 18 Bilder an der Karte.
+- Nächstes: PR, Merge, Fertigmeldung, Abnahme R4. Orchestrator-Seite bleibt beim Brain. Kein Deploy.
 
 ## Checkpoint 05.12.2026 (28): Plätze-Lagebild Runde 3 (`42EBA1D0`, f-4db85d4a)
 - Stand: Branch `plaetze-lagebild-3` (PR #57), N1–N6 umgesetzt (STATUS Nachtrag 28), 24 Bilder an der Karte.
@@ -41,8 +58,8 @@
 
 ## Checkpoint 05.12.2026: UX-Umbau Schritt 6 „Einstellungen“ (`CA6A7FE4`)
 
-- Stand: erster Teilschnitt (10 Seiten, Weiterleitungen) auf Branch `k2/ux-s6-einstellungen`; Details STATUS 05.12.
-- Nächster Schritt: „Agenten-Zugriff“ verbindungszentriert (UX-Konzept §4: eine Zeile je Verbindung mit Projekten/Gruppen und Schalter „Vollmacht“).
+- Stand: 10 Seiten gemergt (PR #64); Nachforderung (u. a. „Agenten-Zugriff“ verbindungszentriert) auf Branch `k2/ux-s6-nachforderung`; Details STATUS 05.12.
+- Nächster Schritt: PR, CI, erneute Abnahme f-23bb867c. Kein Deploy.
 
 ## Checkpoint 04.12.2026: Karte von Hand an den Sofort-Platz (`0812C8D9`)
 

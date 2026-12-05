@@ -402,6 +402,22 @@ paths:
       description: Bei Auswahlfragen muss value eine angebotene Option sein. Identische
         Wiederholung ist idempotent; Änderung einer bestehenden Antwort ergibt 409.
         Antwort startet keinen lokalen Prozess und verlängert keine Lease.
+  /v1/agents/bindings/{id}:
+    delete:
+      summary: Einzelne Runner-Bindung widerrufen (Karte 54374037)
+      description: Nur Bindungen eigener Geräte. Offene Aufträge der Bindung werden abgebrochen, laufende Runs abgezäunt; die
+        Bindung erscheint nicht mehr in Gerätelisten und bekommt keine Aufträge. Gerät und andere Bindungen bleiben. Unbekannt,
+        fremd oder schon widerrufen ergibt 404.
+      operationId: delete_agents_bindings_id
+      security:
+      - humanSession: []
+      responses:
+        '204':
+          description: Erfolg ohne Inhalt
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
   /v1/runner/bindings:
     get:
       summary: Eigene gerätebezogene Bindings lesen

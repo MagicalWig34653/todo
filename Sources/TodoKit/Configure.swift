@@ -139,6 +139,7 @@ public func configureMigrations(_ app: Application) {
     configureUsage(app)
     configureAssistant(app)
     configureDeploy(app)
+    app.migrations.add(AddRunnerBindingRevokedAt())
     // Last: appends label upserts to the change log (needs the sync tables and the discovery tables).
     app.migrations.add(BackfillLabelSync())
 }
