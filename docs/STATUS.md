@@ -133,6 +133,8 @@
 
 - „Agenten-Zugriff“ verbindungszentriert (Zeile je Verbindung, Schalter „Vollmacht“), Knöpfe in „Berechtigungen“ springen zum Abschnitt, eine Überschrift je Abschnitt, Konten am Handy lesbar, „Abmelden“ auf Konto, Fehlermeldungen nennen „Agenten-Zugriff“.
 - Test zuerst rot: `7676390e` sowie einzeln lokal (Vollmacht ohne Projekt, Ladezustand, Speicherfehler in der Zeile, Fehlertext).
+- Selbstabnahme: „Projekte: keine“ statt „–“, Pfad in Hilfe Schritt 4 (`0f9c3d0d`); Einstellungen zweispaltig erst ab 1024 px, damit bei 768 px nichts seitlich scrollt, Rückweg „Alle Einstellungen“ als volle Tippfläche (`2dee2a8f`). Je zuerst rot.
+- Beobachtet: `connection-requests.spec.ts:404` einmal unter Last an der 5-s-Grenze rot, danach zweimal allein grün.
 - Befunde, Bilder, Startanleitung, Sicherheitsprüfung: `design/ux-konzept/schritt-6/`.
 
 ## Nachtrag 05.12.2026: UX-Umbau Schritt 6, Einstellungen in 10 Seiten (`CA6A7FE4`, Erwartung f-23bb867c; nur PWA, kein Deploy)
