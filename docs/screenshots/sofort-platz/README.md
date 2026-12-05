@@ -2,7 +2,7 @@
 
 PWA, echtes Backend, erzeugt mit `E2E_INSTANT_SHOTS=<dir> scripts/web-check.sh seats-instant`. Je Zustand 390 px (Telefon) und 1280 px (Desktop), hell und dunkel: `<Zustand>-<Breite>-<hell|dunkel>-<Build>.png`.
 
-Stand der Bilder: 05.12., Build `b0309537` (Abnahme R3). Ältere Anhänge an der Karte (Builds `073d793f`, `ad62fdcc`, `4c5b45b8`) sind überholt.
+Stand der Bilder: 05.12., Build `343a62c2` (Abnahme R3). Ältere Anhänge an der Karte (Builds `073d793f`, `ad62fdcc`, `4c5b45b8`) sind überholt.
 
 | Zustand | Hier prüfen |
 | --- | --- |

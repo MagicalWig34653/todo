@@ -6,6 +6,7 @@
 - Zustand heißt „Gewählt“ (Summenzeile „1 Karte gewählt“); „wartet“ bleibt Warteschlange und Prüfurteil. Bild „Mit Warteschlange“ mit belegtem Platz statt widersprüchlich freiem.
 - Bilder neu, mit Build im Dateinamen (`docs/screenshots/sofort-platz/`); 58 ältere Anhänge an der Karte sind überholt (nicht gelöscht, Linos Entscheidung).
 - Belege lokal: Suchtest erst rot, dann Swift 1503 (37 übersprungen, 0 Fehler); E2E seats-instant 9, seats 14, -situation 7, -team 17, -queue 9 (+1 übersprungen), -orchestrator 9; Vitest 1233; svelte-check 0 Fehler.
+- Nach dem Einmischen von `main` (PR #83, Summenzeile) die sechs Plätze-Specs erneut grün (9, 14, 7, 17, 9 +1 übersprungen, 9), Vitest 1241; Bilder neu mit Build `343a62c2`.
 - Offen beim Brain: `08F8989E` (der Orchestrator holt den Sofort-Platz noch nicht ab) und Bestätigung der Punkte „Offen vor dem Bau“.
 
 ## 05.12.2026: Sperre auf dem Standardweg erklärt (Nachforderung f-84961703, Karte `6D52838B`, Branch `feat/deploy-sperre-standardweg`; nur PWA, kein Deploy)
