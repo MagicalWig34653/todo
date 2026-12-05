@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readFileSync, mkdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname, resolve } from 'node:path';
@@ -132,6 +132,24 @@ test('a named PDF opens inside the app, page by page', async () => {
 	await expect(viewer).toHaveCount(0);
 });
 
+test('a PDF that fails to load says so and loads with "Erneut versuchen"', async () => {
+	await openReviews();
+	let fail = true;
+	await page.route('**/v1/attachments/*/download*', (route) => (fail ? route.abort() : route.continue()));
+	await row(named.title).getByTestId('review-file').filter({ hasText: 'Konzept-Regenkarte.pdf' }).getByTestId('file-open').click();
+	const viewer = page.getByTestId('file-viewer');
+	await expect(viewer.getByTestId('file-viewer-failed')).toBeVisible();
+	await expect(viewer.getByTestId('pdf-page')).toHaveCount(0);
+	fail = false;
+	await viewer.getByTestId('file-viewer-failed').getByRole('button', { name: 'Erneut versuchen' }).click();
+	await expect(viewer.getByTestId('pdf-page')).toHaveCount(2);
+	await expect(viewer.getByTestId('pdf-page-label').first()).toHaveText('Seite 1 von 2');
+	await expect(viewer.getByTestId('file-viewer-failed')).toHaveCount(0);
+	await page.unroute('**/v1/attachments/*/download*');
+	await page.keyboard.press('Escape');
+	await expect(viewer).toHaveCount(0);
+});
+
 test('a named picture shows a visible "Ansehen" and opens large; Escape closes only the viewer', async () => {
 	await openCard(named.title);
 	const pic = dialog().getByTestId('card-decide').getByTestId('review-file').filter({ hasText: 'regenkarte-neu.png' });
@@ -211,57 +229,115 @@ async function seedMany() {
 }
 const manyRow = () => row(many.title);
 
+/** Scrolls `target` so it sits `margin` px below the top (or above the bottom), clear of sticky bars and the bottom navigation. */
+async function place(target: Locator, edge: 'top' | 'bottom', margin: number) {
+	await target.evaluate(
+		(el, [edge, margin]) => {
+			const style = (el as HTMLElement).style;
+			if (edge === 'top') style.scrollMarginTop = `${margin}px`;
+			else style.scrollMarginBottom = `${margin}px`;
+			el.scrollIntoView({ block: edge === 'top' ? 'start' : 'end' });
+		},
+		[edge, margin] as const
+	);
+}
+/** What the caption promises is fully in the picture: every corner of `target` is on screen and not covered by another layer. */
+async function clear(target: Locator, what: string) {
+	const covered = await target.evaluate((el) => {
+		const r = el.getBoundingClientRect();
+		// 14 px inside: rounded corners are not part of the box for hit testing.
+		const points = [[r.left + 14, r.top + 14], [r.right - 14, r.top + 14], [r.left + 14, r.bottom - 14], [r.right - 14, r.bottom - 14]];
+		return points.filter(([x, y]) => {
+			if (x < 0 || y < 0 || x > window.innerWidth || y > window.innerHeight) return true;
+			const hit = document.elementFromPoint(x, y);
+			return !hit || !(el === hit || el.contains(hit));
+		}).length;
+	});
+	expect.soft(covered, `${what}: corners cut off or covered`).toBe(0);
+}
+
 for (const width of [390, 1280]) {
 	for (const [scheme, name] of [['light', 'hell'], ['dark', 'dunkel']] as const) {
 		test(`screenshots ${width} ${name}`, async () => {
 			test.setTimeout(300_000);
 			await seedMany();
-			const size = width === 390 ? 'handy' : 'computer';
+			const phone = width === 390;
+			const size = phone ? 'handy' : 'computer';
 			const shot = async (scene: string) => {
 				await page.waitForTimeout(400);
 				await noOverflow();
 				await page.screenshot({ path: `${SHOTS}/${scene}-${size}-${name}.png` });
 			};
 			await page.emulateMedia({ colorScheme: scheme });
-			await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-			// Card detail: the named files at the review, the others folded.
+			await page.setViewportSize({ width, height: phone ? 844 : 900 });
+			// Card detail: the review with its named files from its first line on, below the sticky tab bar of the card window.
 			await openCard(named.title);
 			await loaded();
-			await dialog().getByTestId('review-files').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+			const decide = dialog().getByTestId('card-decide');
+			await place(decide, 'top', 72);
+			// The review box itself (the conversation below it may run on under the window edge).
+			await clear(decide.getByTestId('review-files'), 'named files of the review');
+			await clear(decide.getByRole('button', { name: 'Freigeben', exact: true }), '"Freigeben"');
 			await shot('review');
 			await dialog().getByTestId('attachments-fold').evaluate((el) => el.scrollIntoView({ block: 'center' }));
 			await shot('uebrige');
-			// Review list with three reviews; the new one names eleven files.
+			// Review list: eleven files, six tiles, the PDF tile and one button for the rest.
 			await openReviews();
-			// Eleven files: six tiles, the PDF tile and one button for the rest, so the list stays short.
 			await expect(manyRow().getByTestId('review-file')).toHaveCount(7);
-			const pdfTile = manyRow().getByTestId('review-file').filter({ hasText: 'Konzept-Startseite.pdf' });
-			await expect(pdfTile).toBeVisible();
-			await expect(manyRow().getByTestId('review-files-more')).toHaveText('Alle 11 Dateien zeigen');
-			await manyRow().getByTestId('review-files-more').evaluate((el) => el.scrollIntoView({ block: 'end' }));
-			await page.evaluate(() => document.scrollingElement && window.scrollBy(0, 80));
-			await shot('liste');
-			await manyRow().getByTestId('review-files-more').click();
+			const pdfTile = () => manyRow().getByTestId('review-file').filter({ hasText: 'Konzept-Startseite.pdf' });
+			const more = manyRow().getByTestId('review-files-more');
+			await expect(pdfTile()).toBeVisible();
+			await expect(more).toHaveText('Alle 11 Dateien zeigen');
+			const heading = manyRow().getByText('Zum Ansehen (11)');
+			if (phone) {
+				// The phone shows the review from its first line; the PDF tile and the button follow in the next picture.
+				await place(manyRow(), 'top', phone ? 64 : 16);
+				await clear(heading, 'list heading');
+				await shot('liste');
+				await place(more, 'bottom', 96);
+				await clear(pdfTile(), 'PDF tile');
+				await clear(more, '"Alle 11 Dateien zeigen"');
+				await shot('liste-pdf');
+			} else {
+				await place(manyRow(), 'top', phone ? 64 : 16);
+				await clear(heading, 'list heading');
+				await clear(pdfTile(), 'PDF tile');
+				await clear(more, '"Alle 11 Dateien zeigen"');
+				await shot('liste');
+			}
+			await more.click();
 			await expect(manyRow().getByTestId('review-file')).toHaveCount(11);
-			await manyRow().getByTestId('review-files-more').evaluate((el) => el.scrollIntoView({ block: 'end' }));
-			await page.evaluate(() => window.scrollBy(0, 80));
+			await place(more, 'bottom', phone ? 96 : 24);
+			await clear(pdfTile(), 'PDF tile after unfolding');
+			await clear(more, '"Weniger zeigen"');
 			await shot('liste-alle');
-			// A named PDF opened in the app.
-			await manyRow().getByTestId('review-file').filter({ hasText: 'Konzept-Startseite.pdf' }).getByTestId('file-open').click();
-			await expect(page.getByTestId('file-viewer').getByTestId('pdf-page')).toHaveCount(2);
+			// A named PDF opened in the app, with the page number under the first page.
+			await pdfTile().getByTestId('file-open').click();
+			const viewer = page.getByTestId('file-viewer');
+			await expect(viewer.getByTestId('pdf-page')).toHaveCount(2);
+			const label = viewer.getByTestId('pdf-page-label').first();
+			// The page number in the middle: the end of page 1 above it, the heading of page 2 below it (a page is taller than the window).
+			await label.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+			await clear(label, '"Seite 1 von 2"');
+			await expect(viewer.getByTestId('pdf-page').nth(1)).toBeInViewport();
 			await shot('pdf');
 			await page.keyboard.press('Escape');
-			// "Für dich": the review addressed to me with its files.
+			// "Für dich": the review addressed to me, scrolled to its PDF tile and the button below it.
 			await page.goto('/for-you');
 			const mine = page.getByTestId('review-files').filter({ hasText: 'entwurf-200.png' }).first();
 			await expect(mine.getByTestId('review-file')).toHaveCount(7);
-			await mine.evaluate((el) => ((el as HTMLElement).style.scrollMarginTop = '180px', el.scrollIntoView({ block: 'start' })));
+			const minePdf = mine.getByTestId('review-file').filter({ hasText: 'Konzept-Startseite.pdf' });
+			await place(mine.getByTestId('review-files-more'), 'bottom', phone ? 96 : 24);
+			await clear(minePdf, 'PDF tile in "Für dich"');
 			await shot('fuer-dich');
-			// The overview card (board) of the same task shows the same files.
+			// The overview card (board) of the same task: the whole card if it fits, else down to its PDF tile.
 			await page.goto('/overview');
 			const oc = page.getByTestId('oc-card').filter({ hasText: many.title });
 			await expect(oc.getByTestId('review-file')).toHaveCount(7);
-			await oc.evaluate((el) => ((el as HTMLElement).style.scrollMarginTop = '80px', el.scrollIntoView({ block: 'start' })));
+			const ocPdf = oc.getByTestId('review-file').filter({ hasText: 'Konzept-Startseite.pdf' });
+			await place(oc, 'top', phone ? 64 : 16);
+			if ((await oc.boundingBox())!.height > (phone ? 844 - 72 - 96 : 900 - 72 - 16)) await place(ocPdf, 'bottom', phone ? 96 : 16);
+			await clear(ocPdf, 'PDF tile in the overview card');
 			await shot('uebersichtskarte');
 			// Card with 210 attachments: the 199 other ones unfolded, then the other files in the chat unfolded.
 			await openCard(many.title);
@@ -269,16 +345,16 @@ for (const width of [390, 1280]) {
 			await expect(fold).toHaveText('Übrige Anhänge der Karte (199)');
 			await fold.click();
 			await expect(dialog().getByTestId('attachment')).toHaveCount(199);
-			// The sticky tab bar of the card window must not cover the row: keep room above it.
-			await fold.evaluate((el) => ((el as HTMLElement).style.scrollMarginTop = '96px', el.scrollIntoView({ block: 'start' })));
+			await place(fold, 'top', 72);
+			await clear(fold, 'row "Übrige Anhänge der Karte"');
 			await shot('viele-anhaenge');
 			const chat = dialog().getByTestId('chat-files-toggle');
 			await expect(chat).toHaveText('Übrige Dateien im Chat (199)');
 			await chat.click();
 			await expect(dialog().getByTestId('comment-attachment').filter({ hasText: 'entwurf-001.png' })).toHaveCount(1);
-			// Start of the history: the first of the 199 other files right under the row.
 			await dialog().getByTestId('chat-history').evaluate((el) => (el.scrollTop = 0));
-			await chat.evaluate((el) => ((el as HTMLElement).style.scrollMarginTop = '96px', el.scrollIntoView({ block: 'start' })));
+			await place(chat, 'top', 72);
+			await clear(chat, 'row "Übrige Dateien im Chat"');
 			await expect(dialog().getByTestId('comment-attachment').filter({ hasText: 'entwurf-001.png' })).toBeInViewport();
 			await shot('datei-chat');
 		});

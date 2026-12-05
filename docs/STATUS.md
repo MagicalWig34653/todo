@@ -1,5 +1,13 @@
 # Status
 
+## Nachtrag 05.12.2026: Abnahme Runde 4 zu Review-Anhängen (Karte `4667F414`, f-c08545c4; Branch `t3/review-anhaenge-4`, nur PWA, kein Deploy)
+
+- **Bilder prüfen sich selbst:** `web/e2e/review-attachments.spec.ts` scrollt jede Szene so, dass das Versprochene ganz und unverdeckt im Bild ist, und prüft das vor der Aufnahme (Ecken per `elementFromPoint`, frei von Kopfleiste und unterer Navigation): PDF-Kachel in „Für dich“, „Seite 1 von 2“ in der PDF-Ansicht, PDF-Kachel der Übersichtskarte, Köpfe von Review und Liste.
+- **Handy:** Die Review-Liste mit 11 Dateien passt nicht auf einen Bildschirm; sie steht in zwei Bildern (`liste-handy-*` Kopf, `liste-pdf-handy-*` PDF-Kachel mit „Alle 11 Dateien zeigen“).
+- **Test „Erneut versuchen“:** PDF-Download schlägt einmal fehl, Fehlertext erscheint, „Erneut versuchen“ lädt beide Seiten (`pdf-page-label` „Seite 1 von 2“).
+- **Nicht geändert:** PDF-Kachel wechselt beim Aufklappen die Position (Dokumente zuerst würde die vom Agenten genannte Reihenfolge umdrehen); PDF-Text am Handy klein (Zoom mit zwei Fingern).
+- Lokal: review-attachments 11/11, card-window-acceptance 16/16 grün.
+
 ## 05.12.2026: Sperre auf dem Standardweg erklärt (Nachforderung f-84961703, Karte `6D52838B`, Branch `feat/deploy-sperre-standardweg`; nur PWA, kein Deploy)
 
 - Abnahme „Needs changes“: Erklärung, Diff und „Als Pull Request holen“ standen nur im Verlauf. Neu ist `DeployLockBox.svelte`, eine gemeinsame Sperr-Box für die Verlaufskarte und den Freigabedialog. Im Dialog steht das Kästchen „Server-Änderung überschreiben“ in der Box (B1).
