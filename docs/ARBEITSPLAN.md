@@ -795,3 +795,9 @@ Siehe STATUS.md (gleicher Titel) und ADR 0025. Backend, Vertrag `contracts/admin
 
 - Stand: gebaut (STATUS, Nachtrag „Blöcke holen“), PR auf `main`. Kein Deploy.
 - Nächster Schritt: Apple-Parität (Abschnitte holen) als Folgekarte.
+
+## Stand 05.12. mittags (f-e8ead477): Löschanträge gebündelt, Runde 3 und Vollmacht
+
+- E0BAE513: Apple-Befunde behoben (PR todo-apple#24); Bilder und Inventar in `docs/screenshots/loeschbuendel/`.
+- 0843D13A: Brain-Vollmacht entscheidet gebündelte Löschanträge (`list_deletion_requests`, `decide_deletion_requests`), PR #44, Handbuch 1.83.0. Kein Deploy.
+- Offen: Bilder an die Karte (Brain), TestFlight (braucht Sichtung durch das Brain; Build-Nummer erst auf aktuellem `main` reservieren), Mac-Bild des Löschknopfs im Vordergrundfenster.
