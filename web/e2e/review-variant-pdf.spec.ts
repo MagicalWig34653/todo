@@ -38,7 +38,7 @@ const variantTask = { title: 'Kartenkonzept wählen', id: '' };
 const supersededTask = { title: 'Skizzen aufräumen', id: '' };
 const dialog = () => page.getByTestId('card-dialog');
 const row = (title: string) => page.getByTestId('cc-reviews').getByTestId('review-row').filter({ hasText: title });
-type Att = { id: string; filename: string; superseded?: boolean };
+type Att = { id: string; filename: string; supersededAt?: string | null };
 const attachmentsOf = async (taskID: string) => (await (await page.request.get(`/v1/tasks/${taskID}/attachments`)).json()) as Att[];
 
 async function openReviews() {
@@ -97,11 +97,11 @@ test('a PDF variant shows its file name and page count and opens the PDF with on
 
 test('a review with variants marks the older result files superseded and keeps its own valid', async () => {
 	const list = await attachmentsOf(variantTask.id);
-	const flag = (name: string) => list.find((a) => a.filename === name)?.superseded;
-	expect(flag('alter-entwurf-wind.png')).toBe(true);
-	expect(flag('alter-entwurf-temperatur.png')).toBe(true);
-	expect(flag('Konzept-A-Windkarte.pdf')).toBe(false);
-	expect(flag('Konzept-B-Radarkarte.pdf')).toBe(false);
+	const marked = (name: string) => !!list.find((a) => a.filename === name)?.supersededAt;
+	expect(marked('alter-entwurf-wind.png')).toBe(true);
+	expect(marked('alter-entwurf-temperatur.png')).toBe(true);
+	expect(marked('Konzept-A-Windkarte.pdf')).toBe(false);
+	expect(marked('Konzept-B-Radarkarte.pdf')).toBe(false);
 });
 
 test('card: older files fold under "Ältere Anhänge (n)", equal files count once', async () => {
@@ -113,25 +113,23 @@ test('card: older files fold under "Ältere Anhänge (n)", equal files count onc
 	await expect(dialog().getByTestId('attachment')).toHaveCount(0);
 	await fold.click();
 	await expect(dialog().getByTestId('attachment')).toHaveCount(2);
-	await expect(dialog().getByTestId('attachments-list')).not.toContainText('Konzept-A-Windkarte.pdf');
+	await expect(dialog().getByTestId('attachment').filter({ hasText: 'Konzept-' })).toHaveCount(0);
 	await page.screenshot({ path: resolve(SHOTS, 'aeltere-anhaenge-390.png') });
 });
 
-test('a superseded file leaves the list of a card without review and folds under "Ältere Anhänge (1)"', async () => {
+test('a superseded file leaves the list of a card without review and folds under "Überholt (1)"', async () => {
 	const all = await attachmentsOf(supersededTask.id);
 	const old = all.find((a) => a.filename === 'skizze-eins.png')!;
-	expect(old.superseded).toBe(false);
+	expect(old.supersededAt ?? null).toBeNull();
 	const marked = await post<Att>(`/v1/attachments/${old.id}/superseded`, { superseded: true });
-	expect(marked.superseded).toBe(true);
-	await page.goto('/overview');
-	await page.getByTestId('cc-section-reviews').click().catch(() => {});
+	expect(marked.supersededAt).toBeTruthy();
 	await page.goto(`/project/${(await (await page.request.get(`/v1/tasks/${supersededTask.id}/context`)).json()).task.projectID}`);
 	await page.getByText(supersededTask.title).first().click();
 	await expect(dialog()).toBeVisible();
-	await expect(dialog().getByTestId('attachment')).toHaveCount(2);
+	await expect(dialog().getByTestId('attachments-list').getByTestId('attachment')).toHaveCount(2);
 	await expect(dialog().getByTestId('attachments-list')).not.toContainText('skizze-eins.png');
-	const fold = dialog().getByTestId('attachments-fold');
-	await expect(fold).toHaveText('Ältere Anhänge (1)');
-	await fold.click();
-	await expect(dialog().getByTestId('attachments-list')).toContainText('skizze-eins.png');
+	const group = dialog().getByTestId('attachments-superseded');
+	await expect(group.locator('summary')).toHaveText('Überholt (1)');
+	await group.locator('summary').click();
+	await expect(group).toContainText('skizze-eins.png');
 });
