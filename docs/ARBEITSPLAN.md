@@ -731,3 +731,9 @@ Siehe STATUS.md (gleicher Titel) und ADR 0025. Backend, Vertrag `contracts/admin
 - Apple (Zweig k1/loeschantraege-buendeln, nur lokal, Worktree ~/.t3/worktrees/todo/loeschbuendel): Mac-Build grün; TodoCore nach Rebase nicht gelaufen; UI-Test nie gelaufen (erst fehlende OAUTH_ISSUER im Testserver, dann Seed-Fehler, beides korrigiert; Wiederholung bekam in 2 h keinen sparsam-Platz). Testserver braucht OAUTH_ISSUER=http://127.0.0.1:<Port>.
 - Offen: Apple-UI-Test und Bilder, Apple-Push, Selbstabnahme, TestFlight, Frage an Lino (überholte Agenten-Anhänge).
 - PWA prüfen: „Ablehnen“ wirkt in einigen Dunkel-Bildern wie deaktiviert; Ergebniskarte nennt weiter „5 Anhänge“, wenn 3 gelöscht wurden.
+
+### E0BAE513 Nachforderung f-fcfb55d2 — Stand 05.12. 03:30
+- PR #44 (a33a337e): CI grün, Konflikte gelöst (Merge von main). Apple-Zweig gepusht (4ce6fe8).
+- Behoben: Vorschau je Datei, sichtbare Anleitung, Titel nach Teilentscheidung, Kontrast „löschen“ hell, Bilder mit Gerät und „Hier prüfen“. „Ablehnen“ dunkel war ein Aufnahmefehler (Farbübergang), Aufnahme korrigiert.
+- Frage an Lino ans Brain gemeldet (Karte stellt das Brain).
+- Offen: iPad-Test/-Bilder, Mac-Build, Apple-Kontrast „löschen“ dunkel, „Claude Code möchte:“ ohne Begründung, TestFlight.
