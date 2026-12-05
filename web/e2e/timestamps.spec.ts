@@ -129,8 +129,8 @@ test('board card: dezent "erstellt" with the exact instant', async () => {
 	await expect(card.getByText(/^erstellt/)).toBeVisible();
 	await expectInstant(card.locator('time').first(), api.task.createdAt, 'board card created');
 	// The comment, question and review came later: the card also says when it last changed.
-	// Same words as in the card's details: "zuletzt geändert".
-	await expect(card.getByText(/zuletzt geändert/)).toBeVisible();
+	// Short form "geändert" (the details say "zuletzt geändert"; the long form does not fit a narrow column).
+	await expect(card.getByText(/geändert/)).toBeVisible();
 	await expectInstant(card.locator('time').nth(1), api.task.updatedAt, 'board card updated');
 	expect(await card.getByTestId('board-card-times').evaluate((el) => [...el.children].every((c) => c.scrollWidth <= c.clientWidth + 1) && el.scrollWidth <= el.clientWidth), 'times not cut off').toBe(true);
 	// Quiet design: at most two short lines (a narrow column wraps "geändert …" onto the second), nothing cut off.
