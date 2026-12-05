@@ -3,7 +3,7 @@
 ## Nachtrag 04.12.2026 (27): Abnahme-Nachforderung zu UX-Schritt 3 (Karte `BF97A6C6`, f-c0fd8b89, Urteil „Needs changes“)
 
 - **origin/main eingemergt** (`9911c566`, Merge statt Rebase: der Branch liegt schon auf origin, kein Force-Push).
-- **B1 „Heute“ mit Überfälligem:** `GET /v1/planning/today` (auch MCP `list_planned_tasks` und die native App) liefert jetzt alles Offene mit Fälligkeit vor Tagesende, Überfälliges zuerst (`PlanningToolService.swift`). Zähler und Liste stimmen überein. Test zuerst `a116860c` (Swift) und `d49a525c` (E2E). Erledigt damit Folgekarte `DCFF6097`.
+- **B1 „Heute“ mit Überfälligem:** kam parallel über Karte `DCFF6097` (PR #48) auf main: `includeOverdue=true`, nur die PWA sendet es, die native App bleibt beim Kalendertag. Beim zweiten Merge von main (`Merge origin/main` nach `2f7eac4d`) habe ich meine gleichwertige Serveränderung (`f23dde59`, Test `a116860c`) zugunsten dieser Fassung zurückgenommen; der E2E-Test `navigation` („Heute“ = Zahl, Überfälliges oben) bleibt.
 - **B3:** ein Eintrag „Agenten & Runner“; `RunnerPage` entfernt, `/settings/runner` → `/settings/agents`.
 - **B4:** Seite „Projekte“ am Computer ohne zweiten Baum (Zuletzt + Hinweis auf die Seitenleiste); leer genau ein Hinweis mit einem Knopf. Am Handy unverändert Zuletzt, Favoriten, Baum, Teams.
 - **B5:** „Weitere Ansichten“ (Überblick, Aktivität, Plätze, Kosteneffizienz, Brain) als Liste unter „Braucht dich“; „Brain“ nur mit Vollmacht oder Nachrichten im Brain-Kanal.
@@ -26,6 +26,53 @@
 - **Klickwege und Bilder:** `design/ux-konzept/schritt-3/README.md` (Tabelle vorher/nachher), Bilder `vorher/`, `nachher/`, 16 Sammelbilder mit „Hier prüfen“.
 - **Offen (erledigt mit Nachtrag 27):** Folgekarte `DCFF6097` (Zähler „Heute“ zählt Überfällige, die Liste nicht; vorbestehend). Leerzustand „Heute ist nichts fällig.“ ohne eigenen Knopf (vorbestehend, „+“ oben). `html lang="en"` in `web/src/app.html` (vorbestehend). Review durch Lino am Handy; kein Merge davor.
 - **Entscheidungen:** `docs/ENTSCHEIDUNGEN.md` „UX-Umbau Schritt 3“.
+
+## Nachtrag 04.12.2026 – „Heute“: Zähler und Liste gleich (Karte `DCFF6097`, f-7b56b823; Branch `k8/heute-zaehler`, kein Deploy)
+
+- Ursache: Der PWA-Zähler (`counts.ts`) nahm Überfällige mit, `/v1/planning/today` nicht.
+- Fix: Parameter `includeOverdue=true` (planning-ext 1.5.2), nur die PWA sendet ihn; siehe `docs/entscheidungen.md`.
+- Tests: `web/e2e/today-count.spec.ts` (`scripts/web-check.sh today-count`), `PlanningExtTests.testTodayIncludesOverdueOnlyOnRequest`.
+
+## Nachtrag 04.12.2026 – Telefon T3 Server, Nachforderung der Abnahme (f-035a0d1d; Branch `t3/telefon-t3-nachtruhe`, PR #46, kein Deploy)
+
+- **Befunde der Abnahme `runtime/abnahmen/f-035a0d1d.md` (Orchestrator):**
+  - N0 Nachtruhe: `start_call`/`POST /v1/calls` lehnt von 22 bis 7 Uhr Berliner Zeit mit `409 quiet_hours` ab, nichts angelegt, nichts gesendet. Tool-Text und Handbuch (1.78.0) nennen die Regel. Entscheidung in ENTSCHEIDUNGEN.
+  - N1: `contracts/calls.yaml` 1.1.0 sagt, dass die App das Klingeln nach 45 s beendet und dann `missed` meldet.
+  - N2: neu `GET /v1/calls/{id}`; so liest die App nach dem Push den Grund.
+  - N3: Prüfen und Anlegen in einer Transaktion unter `lockRow` auf dem Konto.
+  - N4: Test für das Anonymisieren (Anrufliste und VoIP-Tokens gelöscht, andere Konten unberührt).
+  - N5: Recht zum Anrufen (`tasks:write`, auch bei Projektfreigabe) als Entscheidung festgehalten.
+- **Prüfung:** Tests zuerst (`536975bf`), Belege für rot und grün siehe Arbeitsplan-Checkpoint. `oauth-mcp.yaml` 1.33.0.
+
+## Nachtrag 04.12.2026 – Telefon T3, Server-Teil: VoIP-Push und Anrufliste (Karte `385ECBD5`, f-035a0d1d; Branch `t3/telefon-t3-server`, PR #41, kein Deploy)
+
+- **Grundlage:** Konzept T2 (046BF783) und Karte 18C85554: T3 heißt „das Brain ruft an“, VoIP-Push → CallKit, Anrufliste. T2-U-Server (PR #35) ist nicht gemergt; gebaut nur gegen main.
+- **Neu (`Sources/TodoKit/Calls/Calls.swift`, `MCP/MCPCallTools.swift`, `contracts/calls.yaml` 1.0.0):**
+  - VoIP-Tokens in eigener Tabelle `voip_devices` (`/v1/push/voip-devices`), getrennt von den Alert-Tokens. Kontosperre widerruft sie, Anonymisieren löscht Tokens und Anrufliste, Aufräumjob löscht widerrufene nach 30 Tagen.
+  - `POST /v1/calls` bzw. MCP `start_call`: klingelt auf den VoIP-Geräten des eigenen Kontos (`apns-push-type: voip`, Topic `<bundle>.voip`, Priorität 10, Ablauf 0). Push enthält nur `{callID, callerName}`, nie den Grund.
+  - Anrufliste `calls`: `ringing` → `answered`/`declined` (App meldet über `POST /v1/calls/{id}/outcome`) oder `missed` (nach 45 s, oder sofort, wenn kein Gerät erreichbar war). `GET /v1/calls`, MCP `list_calls`.
+  - Handbuch 1.77.0, `oauth-mcp.yaml` 1.32.0.
+- **Prüfung:**
+  - Tests zuerst (`6f3c437f`, `a94877f7`); roter Lauf CI 47414810815 (Kompilierfehler: `Call`, `CallService`, `VoIPDevice`, `pushType` fehlen).
+  - Umsetzung `1035b59c`, Merge mit main `80528c5d` (Handbuch dadurch 1.77.0), Korrekturen `51b28056` (fehlendes `try`, nur Linux-Compiler) und `9ac4b878` (Testerwartungen: Reihenfolge nach Rückdatierung, `oauth-mcp.yaml` 1.32.0 in zwei Vertragstests).
+  - Grün: CI 47429690911 auf `9ac4b878`, 1467 Tests, 0 Fehler (37 übersprungen), `CallTests` 8/8 (Linux, SQLite).
+  - Lokal nicht gelaufen: `swift test` bekam zweimal in je über 50 min keinen sparsam-Platz (Maschine voll). MariaDB nicht geprüft; neue Spalten sind `VARCHAR(255)`, `reason` höchstens 200 Zeichen.
+- **T2-U-Anschluss (Frage `686E9F8C`, gewählt 04.12. 21:06):** Die App startet nach „Annehmen“ das T2-U-Gespräch selbst und gibt die `callID` mit; die Server-Teile bleiben getrennt. Eine Verknüpfung `callID` ↔ Gesprächs-ID kann nach dem Merge von #35 additiv kommen.
+- **Offen:** Die App-Seite (PushKit/CallKit) ist nicht Teil dieser Karte. Die Nachtruhe ist seit PR #46 im Server (Nachtrag oben).
+
+## Nachtrag 04.12.2026 (26): Plätze-Seite als Lagebild (Karten `42EBA1D0` und `382D5679`, f-4db85d4a; Branch `plaetze-lagebild`, PR #39; kein Deploy)
+
+- **Was:** Ein Blick auf die Plätze-Seite beantwortet „Was läuft, was hängt, was wartet auf mich, was hat das Brain liegen lassen?“ (Lino HITL 4.12. 14:15).
+  - Server: `report_seats` nimmt je Platz `activity`, `verdict`, `waitingFor`, im Kopf `idleWithWork`, je Prüf-Eintrag `reviewer` und die Liste `orders` an (`contracts/seats.yaml` 1.3.0, Handbuch 1.76.0). Der Server reicht durch, rechnet nichts nach. Mitglieder sehen nichts davon.
+  - PWA: Kopf mit arbeitet / wartet berechtigt / hängt / frei, rote Zeile bei freien Plätzen trotz bereiter Karten, Filter „Wartet auf mich (N)“; je Platz Urteil als Wort und Farbe, Tätigkeit, seit wann, „Wartet auf dich“ mit Sprung zu Frage/Review/Freigabe/Karte; Bereich „Deine Aufträge ans Brain“ (Überfällige oben, rot); Prüfer und seit wann, über 60 min gelb.
+  - Code: `Sources/TodoKit/Seats/`, `web/src/lib/seatsSituation.ts`, `components/seats/SituationHead.svelte`, `BrainOrders.svelte`. Entscheidung in `docs/ENTSCHEIDUNGEN.md`.
+  - Karte 382D5679 war nicht begonnen und ist hier mit erledigt.
+- **Rückfallregel:** wie bei `queue`. Fehlerhafter Wert → 400 `invalid_seats`; ein alter Server lehnt `orders` per MCP ab (`invalid_arguments`) und übergeht die übrigen neuen Felder. Ältere Schnappschüsse liefern `orders: []`.
+- **Prüfung:**
+  - Tests zuerst (`1dae573b`): Vitest rot (Modul fehlt), dann grün; Swift 124 Tests grün (Seats*, `SeatsSituationTests` 7/7, Handbuch-Versionstests). Roter Swift-Lauf gegen die alten Quellen nach 2 h Wartezeit auf einen sparsam-Platz abgebrochen, nicht wiederholt.
+  - Vitest 85 Dateien / 1153, `svelte-check` 0 Fehler.
+  - E2E lokal: `seats` 14, `seats-queue` 9 (+1 übersprungen), `seats-team` 17; `seats-situation` fand einen Leerzeichen-Fehler (`708170ef`), Neulauf mit Bildern siehe Karte.
+- **Offen:** Orchestrator-Seite (`seats.py`, `lino_auftraege.py`, HITL-Kind) meldet die Felder noch nicht; Feldnamen als Kommentar an Karte 42EBA1D0. Apple folgt später. UX-Schritt 4 bindet `SituationHead`/`BrainOrders` ein statt nachzubauen.
 
 ## Nachtrag 04.12.2026 – Zeitanzeige: Langdruck auf Touch (Karte `330C57F8`, Erwartung f-db3b4659; Branch `t3/pwa-erstelldatum-anzeigen`, kein Deploy)
 

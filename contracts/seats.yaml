@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Todolino Plätze-Übersicht (Brain meldet Plätze, PWA zeigt sie)
-  version: 1.2.0
+  version: 1.3.0
   description: 'Karte 2E48429F, ADR 0036. Erster Schritt, nur lesend. Der Orchestrator ("Brain") meldet den Zustand seiner Arbeitsplätze als einen
     Schnappschuss je Konto (Upsert, jeder Aufruf überschreibt); die PWA liest ihn. Schreiben: REST PUT /v1/seats (Sitzung/Bearer) oder MCP
     report_seats (Scope tasks:write). Lesen: REST GET /v1/seats und MCP get_seats (Scope tasks:read). Der Schnappschuss gehört dem Konto, das ihn
@@ -24,7 +24,15 @@ info:
     (Sofort-Platz; 409 instant_busy, wenn ein gemeldeter Sofort-Platz nicht frei ist oder schon ein anderer Start vorgemerkt ist; ohne
     gemeldeten Sofort-Platz entscheidet das Brain) oder "moveFirst". Das Brain liest Wünsche in get_seats (queue[].wish, wishedAt); ein Wunsch
     endet, sobald der Eintrag nicht mehr als folge gemeldet wird. Mitglieder sehen queue gefiltert (Platz, Art, Prio, Frist; Projekt und Karte
-    nur bei Leserecht, aus der Datenbank) und checking als Zahl; nie Grund, Modell, Konto, Marken, Wunsch oder Eintrags-ID.'
+    nur bei Leserecht, aus der Datenbank) und checking als Zahl; nie Grund, Modell, Konto, Marken, Wunsch oder Eintrags-ID.
+    1.3.0 (Karten 42EBA1D0 "Lagebild" und 382D5679 "wartet auf Lino/Vaty", additiv): je Platz activity (was der Auftrag gerade tut,
+    ein Satz), verdict (Urteil der Platzbewertung: working arbeitet, waiting wartet berechtigt auf text, stuck hängt seit since, idle
+    wartet grundlos) und waitingFor (wartet auf eine Person: Frage, Review, Deploy-Freigabe, Löschbestätigung, Kartenchat); im Kopf
+    idleWithWork (freie Plätze trotz bereiter Karten, mit Grund des Brain); je Prüf-Eintrag reviewer (wer prüft, since = seit wann);
+    neue Liste orders (Linos Aufträge ans Brain, höchstens 50) in Meldereihenfolge, die PWA stellt Überfällige nach oben. Rückfallregel
+    wie bei queue: ein fehlerhafter neuer Wert lehnt die ganze Meldung ab (400 invalid_seats, nichts geschrieben); ein Server vor 1.3.0
+    lehnt orders über MCP mit invalid_arguments ab und übergeht die neuen Felder in seats, header und queue, das Brain meldet dann ohne
+    orders. Ältere Schnappschüsse liefern orders []. Mitglieder sehen keines der neuen Felder.'
 security:
 - bearerAuth: []
 - sessionCookie: []
@@ -130,6 +138,28 @@ components:
           maxItems: 24
           description: '1.2.0, optional. Ids eindeutig.'
           items: {$ref: '#/components/schemas/QueueEntry'}
+        orders:
+          type: array
+          maxItems: 50
+          description: '1.3.0, optional. Ids eindeutig.'
+          items: {$ref: '#/components/schemas/BrainOrder'}
+    BrainOrder:
+      type: object
+      required: [id, text, status]
+      description: '1.3.0: ein Auftrag Linos ans Brain (HITL). Nur für den Eigentümer.'
+      properties:
+        id: {type: string, minLength: 1, maxLength: 60}
+        number: {type: integer, minimum: 1, maximum: 100000, nullable: true, description: 'Laufende Nummer des Auftrags.'}
+        text: {type: string, maxLength: 200, description: 'Der Auftrag in einem Satz.'}
+        status: {type: string, enum: [open, assigned, done, question], description: 'open offen, assigned vergeben (job, card), done erledigt, question Frage an die Person.'}
+        deadline: {type: string, format: date-time, nullable: true}
+        createdAt: {type: string, format: date-time, nullable: true}
+        doneAt: {type: string, format: date-time, nullable: true}
+        job: {type: string, maxLength: 60, nullable: true, description: 'Auftrags-ID des Brain, z. B. f-4db85d4a.'}
+        card: {type: string, maxLength: 200, nullable: true, description: Kartentitel}
+        taskID: {type: string, format: uuid, nullable: true}
+        projectID: {type: string, format: uuid, nullable: true}
+        question: {type: string, maxLength: 200, nullable: true, description: 'Bei question: was das Brain wissen will.'}
     QueueEntry:
       type: object
       required: [id, type]
@@ -150,6 +180,7 @@ components:
         priority: {type: integer, minimum: 1, maximum: 3, nullable: true, description: '1 = Vorrang (z. B. Kubus).'}
         priorityLabel: {type: string, maxLength: 40, nullable: true, description: 'Name des Vorrangs, z. B. Kubus.'}
         model: {type: string, maxLength: 60, nullable: true, description: 'Geplantes Modell, z. B. Sonnet 5.5.'}
+        reviewer: {type: string, maxLength: 60, nullable: true, description: '1.3.0, bei pruefung: wer prüft (since = seit wann).'}
         wish: {type: string, enum: [startNow, moveFirst], nullable: true, description: 'Nur in Antworten: Wunsch des Eigentümers.'}
         wishedAt: {type: string, format: date-time, nullable: true, description: 'Nur in Antworten.'}
     SeatsHeader:
@@ -165,6 +196,15 @@ components:
         hiddenRunning: {type: integer, nullable: true, minimum: 0, maximum: 1000, description: 'Belegte Plätze, die wegen maxItems nicht in seats stehen; die PWA zählt sie oben mit (Karte 15E7AF83).'}
         hiddenFree: {type: integer, nullable: true, minimum: 0, maximum: 1000, description: 'Wie hiddenRunning, freie Plätze.'}
         hiddenBlocked: {type: integer, nullable: true, minimum: 0, maximum: 1000, description: 'Wie hiddenRunning, gesperrte Plätze.'}
+        idleWithWork:
+          type: object
+          nullable: true
+          required: [free, ready, reason]
+          description: '1.3.0: Plätze liegen frei, obwohl bereite Karten da sind; die PWA zeigt es rot im Kopf.'
+          properties:
+            free: {type: integer, minimum: 0, maximum: 1000, description: 'Freie Plätze.'}
+            ready: {type: integer, minimum: 0, maximum: 1000, description: 'Bereite Karten.'}
+            reason: {type: string, maxLength: 200, description: 'Grund des Brain in einem Satz.'}
     Seat:
       type: object
       required: [id, kind, state]
@@ -186,9 +226,31 @@ components:
           maxItems: 4
           items: {type: string, maxLength: 40}
           description: 'Kurze Marken, z. B. "Kubus-Vorrang".'
+        activity: {type: string, maxLength: 160, nullable: true, description: '1.3.0: was der Auftrag gerade tut, ein Satz.'}
+        verdict:
+          type: object
+          nullable: true
+          required: [kind]
+          description: '1.3.0: Urteil der Platzbewertung.'
+          properties:
+            kind: {type: string, enum: [working, waiting, stuck, idle], description: 'arbeitet / wartet berechtigt / hängt / wartet grundlos.'}
+            text: {type: string, maxLength: 120, nullable: true, description: 'Bei waiting: worauf (z. B. "Lino"); bei stuck: warum.'}
+            since: {type: string, format: date-time, nullable: true}
+        waitingFor:
+          type: object
+          nullable: true
+          required: [person, kind]
+          description: '1.3.0 (Karte 382D5679): der Platz wartet auf eine Person.'
+          properties:
+            person: {type: string, maxLength: 60, description: 'Anzeigename, z. B. Lino.'}
+            personID: {type: string, format: uuid, nullable: true, description: 'Todolino-Konto; die PWA zählt damit "Wartet auf mich".'}
+            kind: {type: string, enum: [question, review, deploy, deleteConfirm, chat, other]}
+            refID: {type: string, format: uuid, nullable: true, description: 'Frage, Review oder Anfrage.'}
+            since: {type: string, format: date-time, nullable: true}
+            text: {type: string, maxLength: 120, nullable: true, description: 'Worauf genau, ein Satz.'}
     SeatsSnapshot:
       type: object
-      required: [updatedAt, stale, header, seats, queue]
+      required: [updatedAt, stale, header, seats, queue, orders]
       properties:
         updatedAt: {type: string, format: date-time}
         stale: {type: boolean}
@@ -200,6 +262,10 @@ components:
           type: array
           description: '1.2.0: vom Server sortiert (siehe Beschreibung), leer ohne gemeldete queue.'
           items: {$ref: '#/components/schemas/QueueEntry'}
+        orders:
+          type: array
+          description: '1.3.0: in Meldereihenfolge, leer ohne gemeldete orders.'
+          items: {$ref: '#/components/schemas/BrainOrder'}
     SeatsResponse:
       type: object
       required: [serverTime, snapshot]

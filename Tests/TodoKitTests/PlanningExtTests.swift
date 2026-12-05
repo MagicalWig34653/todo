@@ -37,22 +37,6 @@ final class PlanningExtTests: XCTestCase {
         try await f.t.json(.PUT, "/v1/planning/tasks/\(id)", data, token: f.token).status
     }
 
-    /// UX concept §4: "Überfälliges steht in Heute oben" – overdue open tasks belong to Today, first; Upcoming stays future only.
-    func testTodayListsOverdueTasksFirst() async throws {
-        let f = try await fixture(); defer { Task { await f.t.shutdown() } }
-        let format = ISO8601DateFormatter()
-        let now = format.string(from: Date()), overdue = format.string(from: Date().addingTimeInterval(-2 * 86400))
-        let future = format.string(from: Date().addingTimeInterval(3 * 86400))
-        _ = try await put(f, f.tasks[0], ["dueAt": now, "priority": 0, "reminders": []])
-        _ = try await put(f, f.tasks[1], ["dueAt": overdue, "priority": 0, "reminders": []])
-        _ = try await put(f, f.tasks[2], ["dueAt": future, "priority": 0, "reminders": []])
-        let today = try await f.t.json(.GET, "/v1/planning/today", token: f.token)
-        let ids = today.list?.compactMap { ($0["task"] as? [String: Any])?["id"] as? String }
-        XCTAssertEqual(ids, [f.tasks[1], f.tasks[0]])
-        let upcoming = try await f.t.json(.GET, "/v1/planning/upcoming", token: f.token)
-        XCTAssertEqual(upcoming.list?.compactMap { ($0["task"] as? [String: Any])?["id"] as? String }, [f.tasks[2]])
-    }
-
     func testSeparateDatesDueViewsAndVisibility() async throws {
         let f = try await fixture(); defer { Task { await f.t.shutdown() } }
         let format = ISO8601DateFormatter()
@@ -82,6 +66,25 @@ final class PlanningExtTests: XCTestCase {
         let read = try await f.t.json(.GET, "/v1/planning/tasks/\(f.tasks[0])", token: f.token)
         XCTAssertNil(read.body?["dueAt"])
         XCTAssertEqual((read.body?["reminders"] as? [String])?.count, 0)
+    }
+
+    /// Card DCFF6097: the PWA asks for overdue cards too; without the flag "today" stays the calendar day (native app).
+    func testTodayIncludesOverdueOnlyOnRequest() async throws {
+        let f = try await fixture(); defer { Task { await f.t.shutdown() } }
+        let format = ISO8601DateFormatter()
+        let overdue = try await put(f, f.tasks[0], ["dueAt": format.string(from: Date().addingTimeInterval(-3 * 86400)), "priority": 0, "reminders": []])
+        XCTAssertEqual(overdue, .ok)
+        let today = try await put(f, f.tasks[1], ["dueAt": format.string(from: Date()), "priority": 0, "reminders": []])
+        XCTAssertEqual(today, .ok)
+        _ = try await put(f, f.tasks[2], ["dueAt": format.string(from: Date().addingTimeInterval(3 * 86400)), "priority": 0, "reminders": []])
+        func ids(_ query: String) async throws -> [String?] {
+            let list = try await f.t.json(.GET, "/v1/planning/today\(query)", token: f.token)
+            return (list.list ?? []).map { ($0["task"] as? [String: Any])?["id"] as? String }
+        }
+        let plain = try await ids("")
+        XCTAssertEqual(plain, [f.tasks[1]])
+        let withOverdue = try await ids("?includeOverdue=true")
+        XCTAssertEqual(withOverdue, [f.tasks[0], f.tasks[1]])
     }
 
     func testDependencyCyclesPermissionsAndBlockedView() async throws {

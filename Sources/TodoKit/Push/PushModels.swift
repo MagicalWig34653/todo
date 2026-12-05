@@ -140,6 +140,7 @@ struct AddPushDailyBriefHour: AsyncMigration {
 func configurePush(_ app: Application) {
     app.migrations.add(CreatePushSchema())
     app.migrations.add(AddPushDailyBriefHour())
+    app.migrations.add(CreateCallSchema())
     app.asyncCommands.use(PushTestCommand(), as: "push-test")
 }
 
