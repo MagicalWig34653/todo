@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { projectTree } from './support/areas';
 import { signedInPage } from './support/session';
 
 // Needs a fresh backend database (bootstrap happens here). Run on its own, in any project (chromium, firefox, webkit, mobile-safari):
@@ -26,14 +27,8 @@ async function expectInViewport(panel: Locator, label: string) {
 }
 const popover = () => page.locator('div[role="dialog"]:not([aria-modal])').last();
 
-async function openDrawerIfNeeded() {
-	const menu = page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: 'Menü' });
-	const nav = page.locator('#main-nav:visible');
-	await expect(nav.or(menu)).toBeVisible();
-	if (!(await nav.isVisible())) await menu.click();
-	await expect(nav).toBeVisible();
-	return nav;
-}
+/** Sidebar on wide screens, the area "Projekte" on phones (UX step 3, no drawer). */
+const openDrawerIfNeeded = () => projectTree(page);
 
 test('setup: project with a task and a board', async () => {
 	await page.setViewportSize({ width: 1280, height: 800 });
@@ -76,19 +71,19 @@ for (const vp of viewports) {
 			await expect(page.locator('div[role="dialog"]:not([aria-modal])')).toHaveCount(0);
 		}
 
-		// Header (top right): user menu and help menu (help only on wide screens; on phones it is in the account menu).
-		for (const id of ['account-menu', 'help-menu']) {
-			if (!(await page.getByTestId(id).isVisible())) continue;
-			await page.getByTestId(id).click();
-			await expectInViewport(popover(), `${id} @${vp.name}`);
+		// Account: avatar in the header on phones, name at the bottom of the sidebar on wide screens; it opens the settings
+		// directly (no popover since the acceptance of UX step 3).
+		await page.getByTestId('account-menu').locator('visible=true').first().click();
+		await expect(page, `account @${vp.name}`).toHaveURL(/\/settings$/);
+		await page.goBack();
+
+		// Sidebar (wide screens): notifications; project menu in the sidebar or in the area "Projekte".
+		nav = await openDrawerIfNeeded();
+		if (await nav.getByTestId('notifications').isVisible()) {
+			await nav.getByTestId('notifications').click();
+			await expectInViewport(popover(), `notifications @${vp.name}`);
 			await page.keyboard.press('Escape');
 		}
-
-		// Sidebar: notifications, project menu.
-		nav = await openDrawerIfNeeded();
-		await nav.getByTestId('notifications').click();
-		await expectInViewport(popover(), `notifications @${vp.name}`);
-		await page.keyboard.press('Escape');
 		const item = nav.getByTestId('project-item').filter({ hasText: 'Menüprojekt' }).first();
 		await item.hover();
 		await item.getByRole('button', { name: 'Projektmenü: Menüprojekt' }).click();
@@ -201,11 +196,12 @@ test('url routing: reload keeps the view, deep link, back button, unknown ids', 
 	await expect(page.getByTestId('board')).toBeVisible();
 	// Deep link in a fresh navigation, then history.
 	await page.goto('/inbox');
-	await expect(page.getByTestId('view-heading')).toHaveText('Eingang');
+	await expect(page).toHaveURL(/\/tasks\/inbox$/);
+	await expect(page.getByTestId('view-heading')).toHaveText('Aufgaben');
 	await page.goto(boardURL);
 	await expect(page.getByTestId('board')).toBeVisible();
-	await page.getByRole('button', { name: 'Anstehend', exact: true }).first().click();
-	await expect(page).toHaveURL(/\/upcoming$/);
+	await page.getByRole('list', { name: 'Bereiche' }).getByRole('button', { name: 'Aufgaben' }).click();
+	await expect(page).toHaveURL(/\/tasks$/);
 	await page.goBack();
 	await expect(page).toHaveURL(boardURL);
 	await expect(page.getByTestId('board')).toBeVisible();

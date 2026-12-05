@@ -7,6 +7,71 @@
 - Tests: `SharedHelperTests` (vor der Umsetzung 27 Fehlschläge mit Stubs); security-auditor (Sonnet) ohne neuen Befund.
 - Offen, vorbestehend, nicht geändert: der Parser schneidet bei eingebettetem NUL ab und verwirft jede `%`-Zone ungeprüft; führende Nullen (macOS/glibc) ungeprüft.
 
+## Nachtrag 04.12.2026 (27): Plätze-Lagebild, Nachforderung nach Abnahme f-4db85d4a (Block) (Karte `42EBA1D0`; Branch `plaetze-lagebild-2`; kein Deploy)
+
+- Befunde → Commits (Branch `plaetze-lagebild-2` ab `8c963ba9`):
+  - B1 (Server lehnt `verdict.code` ab) → `7bf311fd`: Alias code→kind, `verdict`/`history`/`header.verdicts` nachsichtig; Tests `94836f13` (`testOrchestratorReportAsSentIsAcceptedAndNormalised`, `testVerdictAndHistoryAreLenient`).
+  - B2 (kein Verlauf, „vor N Min.“) → `7bf311fd` (`history`) und `6e239a44` (Verlauf aufklappbar, „zuletzt aktiv HH:MM“).
+  - B3 (Vaty sieht nichts) → `7bf311fd`: `SharedSeat` mit `activity`, `verdict`, `history`, `waitingFor` bei lesbaren Projekten; Test `testMemberSeesTheSituationOfReadableProjectsOnly`, E2E `seats-orchestrator`.
+  - B4/B8 (echte Felder kommen nicht an) → `7bf311fd` (Lino-Aufträge aus `queue` → `orders`, Kartentitel statt Kurz-ID) und `6e239a44` („gerade:“ aus `job`, Kopfzahlen aus `header.verdicts`, rote Zeile aus `freeDespiteReadyWork`).
+  - B5 (Kontrast 3,99:1) → `6e239a44`: rote Zeile, „hängt“-Abzeichen und Zahl in `red-700`/`red-300` wie die überfälligen Fristen.
+  - B6/B7 (Zählregel, Widerspruch) → `6e239a44`: Hinweis „mit „wartet grundlos““ sichtbar; Warteschlange „leer“ statt „Nichts wartet. Alle Aufträge haben einen Platz.“.
+  - B9 (Kacheln nicht im ersten Blick) → `6e239a44`: Kacheln direkt unter dem Kopf, Aufträge darunter, Kopf verlinkt Überfällige.
+  - B10 (Nachweise) → `446bb7e9`: E2E `seats-orchestrator` mit originalgetreuer Meldung, Bilder hell/dunkel, 390/1280, Handy ganz, Verlauf, Vaty, Leerzustände.
+  - B11 → „1 erledigten Auftrag zeigen“. B12 (Ganzseitenbild) offen als Politur.
+- Verträge: `contracts/seats.yaml` 1.5.0, Handbuch 1.80.0.
+- Tests zuerst rot: Swift auf `94836f13` mit altem Server 8 Fehler (echte Meldung → `400 invalid_seats`), Vitest 10 rot.
+- Grün nach Merge von main (05.12., `56598553` + Merge): Swift 263 (1 übersprungen, 0 Fehler), Vitest 1178, svelte-check 0 Fehler; E2E `seats-real-report` 1, `seats-orchestrator` 8, `seats-situation` 7, `seats` 14, `seats-team` 17 (1 übersprungen), `seats-queue` 9, `seats-instant` 5.
+- Beleg B1: die echte Meldung von `tools/seats.py` (4.12. 23:40, unverändert) an eine Wegwerfinstanz: `PUT /v1/seats` 200, kein `invalid_seats`, 24/24 Plätze, 21/21 Urteile (`E2E_SEATS_REAL_REPORT=<datei>`, Spec `seats-real-report`).
+- Offen für die Orchestrator-Seite: `orders` als eigene Liste senden (die Brücke über `queue` ist Übergang); „wartet grundlos“ in `header.verdicts` getrennt zählen.
+
+## Nachtrag 04.12.2026: Karte von Hand an den Sofort-Platz (`0812C8D9`, Erwartung f-1a854839; Backend + PWA, kein Deploy)
+
+- Neu: Auf der Plätze-Ansicht „Karte wählen“ am Sofort-Platz (Suche, ohne Drag-and-drop), „Vergeben“ mit „Zurücknehmen“. Entscheidungen: ADR 0049, Ergänzung.
+- Server: `PUT/DELETE /v1/seats/instant`, `instant` in `GET /v1/seats` und `get_seats` (`contracts/seats.yaml` 1.4.0, Migration `CreateSeatAssignments`, Handbuch 1.79.0).
+- Mit der Warteschlange (`15E7AF83`): nie Wunsch `startNow` und Karte von Hand zugleich (`409 instant_busy`); der Kasten zeigt „Vergeben“.
+- Test zuerst rot: Commit `aa677db2`.
+- Nachgebessert aus der Selbstabnahme: Der Platz heißt auch beim Laufen „Dein Platz“; eine abgelehnte Karte verschwindet aus der Trefferliste (Tests `30d15201`; rot belegt nur der Unit-Test, die E2E-Rot-Probe brach schon beim Typ-Check ab).
+- Gruen am 04.12. (Stand `3f27fafc`): `swift test` 1458 (37 uebersprungen, 0 Fehler, SQLite), vitest 1147, E2E `seats-instant` 5, `seats` 14, `seats-team` 17, `seats-queue` 9 (1 uebersprungen).
+- Mit dem Lagebild (`42EBA1D0`) zusammengefuehrt: Zahlen folgen der Meldung des Brain, der nur angebotene Sofort-Platz zaehlt nicht mit; eine vergebene, noch nicht gestartete Karte zaehlt als „wartet“. Gruen am 05.12. (Stand `155998cc`): `swift test` 1465 bei `7abef8b6`, vitest 1159, E2E `seats-situation` 7, `seats-instant` 5; `seats`, `seats-team`, `seats-queue` zuletzt bei `7abef8b6`.
+- Bilder (390 und 1280 px, hell und dunkel): `docs/screenshots/sofort-platz/`.
+- Gemergt am 05.12.: PR #43, `d0e9478d`. Auf `main` gruen: CI, Docker publish, Pages; E2E 136 von 137 Laeufen, alle Seat-Specs gruen. Rot nur `today-count` (seit PR #38, Fix in PR #52, nicht Teil dieser Karte).
+- Offen: Das Brain holt `instant` noch nicht ab (`08F8989E`); Server-Deploy bei Lino (neue Migration).
+
+## Nachtrag 05.12.2026 (28): UX-Schritt 3 auf main, E2E-Nachzügler `today-count` (Karte `BF97A6C6`)
+
+- **PR #38 gemergt** (Merge-Commit `b8e15375`; Freigabe Lino, Frage `BA8ECECA`). Auf main grün: CI (Backend, PWA, Deploy-Skripte), Pages und Docker publish (`:edge`, `sha-b8e1537`). Produktion ist nicht berührt, `update.sh` bleibt bei Lino.
+- **E2E auf main rot (Lauf 47463729178), einziger Fehler `today-count.spec.ts`** (aus PR #48, Karte `DCFF6097`): Der Test öffnete das Handy-Menü „Menü“, das mit Schritt 3 weggefallen ist. Er liest den Zähler jetzt am Segment „Heute“ im Bereich „Aufgaben“; Reihenfolge und Inhalt der Liste sind unverändert.
+- **Nachweis lokal gegen `sha-b8e1537`:** `scripts/e2e-ci.sh … today-count:chromium navigation:chromium` → 1/1 und 10/10 grün. Den roten Fall zeigt der E2E-Lauf auf main.
+- **Lehre:** Wer die Navigation umbaut, sucht vor dem Merge in den Specs von main nach entfernten Bedienelementen (`grep "name: 'Menü'" web/e2e`), denn ci.yml führt die E2E-Specs nicht aus, sie laufen erst nach Docker publish auf main.
+
+## Nachtrag 04.12.2026 (27): Abnahme-Nachforderung zu UX-Schritt 3 (Karte `BF97A6C6`, f-c0fd8b89, Urteil „Needs changes“)
+
+- **origin/main eingemergt** (`9911c566`, Merge statt Rebase: der Branch liegt schon auf origin, kein Force-Push).
+- **B1 „Heute“ mit Überfälligem:** kam parallel über Karte `DCFF6097` (PR #48) auf main: `includeOverdue=true`, nur die PWA sendet es, die native App bleibt beim Kalendertag. Beim zweiten Merge von main (`Merge origin/main` nach `2f7eac4d`) habe ich meine gleichwertige Serveränderung (`f23dde59`, Test `a116860c`) zugunsten dieser Fassung zurückgenommen; der E2E-Test `navigation` („Heute“ = Zahl, Überfälliges oben) bleibt.
+- **B3:** ein Eintrag „Agenten & Runner“; `RunnerPage` entfernt, `/settings/runner` → `/settings/agents`.
+- **B4:** Seite „Projekte“ am Computer ohne zweiten Baum (Zuletzt + Hinweis auf die Seitenleiste); leer genau ein Hinweis mit einem Knopf. Am Handy unverändert Zuletzt, Favoriten, Baum, Teams.
+- **B5:** „Weitere Ansichten“ (Überblick, Aktivität, Plätze, Kosteneffizienz, Brain) als Liste unter „Braucht dich“; „Brain“ nur mit Vollmacht oder Nachrichten im Brain-Kanal.
+- **B6:** Team-Zeile im Baum öffnet dieses Team (`workspace.focusTeamID`).
+- **B7:** Name unten bzw. Avatar öffnet direkt die Einstellungen; das Konto-Popover ist weg. „Abmelden“ steht unten in der Einstellungsliste, Team-Einladungen als Zahl an „Teams“ und als Punkt am Avatar; Darstellung, Berechtigungen, Verwaltung und Hilfe waren schon Einträge.
+- **Kleinigkeiten:** B9 Leerzustand mit „Aufgabe erstellen“, B10 Hinweis „Server nicht erreichbar“ mit „Schließen“ statt „Abbrechen“, B12 `<html lang="de">`, B13 Bildtexte. B11 (Kalender am Handy) offen, vorbestehend.
+- **Umsetzung:** `f23dde59`; Bildskript/-texte `e81e936d`. Tests und Bilder: siehe Karte (letzte Notiz).
+
+## Nachtrag 04.12.2026 (26): UX-Umbau Schritt 3 „Navigation + Aufgaben“ (Karte `BF97A6C6`, f-c0fd8b89; nur PWA, kein Deploy)
+
+- **Was:** Hauptnavigation in Bereichen nach `design/ux-konzept/konzept.md` §2/§3/§7 Schritt 3 (Branch `t3/ux-umbau-schritt3-navigation-aufgaben`).
+  - Bereiche Für dich · Aufgaben · Projekte · Suche: Seitenleiste am Computer, Tableiste am Handy, keine Schublade „Mehr“. Zeitleiste kommt mit Schritt 8 dazu (Brain-Entscheidung, Option a; Abweichung vom Auftrag „5 Bereiche“).
+  - Aufgaben unter `/tasks…`: Segmente Heute · Anstehend · Als Nächstes · Eingang, Darstellung Liste | Kalender (`TasksView.svelte`).
+  - Bereich Projekte (`/projects`, `ProjectsView.svelte`): Zuletzt (zuletzt geöffnete Projekte dieses Geräts), Favoriten, Baum, Teams; Baum und Dialog „Projekt anlegen“ in `ProjectSections.svelte` (auch in der Seitenleiste).
+  - Überblick, Jetzt, Aktivität, Brain, Plätze, Kosteneffizienz bis Schritt 4 als Knöpfe auf „Für dich“ (`ForYouMore.svelte`).
+  - Teams, Agenten und Hilfe (eigene Gruppe) in den Einstellungen; Team-Einladungen am Handy im Konto-Menü. Entfernt: `FiltersLabelsView`, `HelpView`, `HelpMenu`.
+  - Alte Adressen leiten weiter (`lib/routing.ts`, Tests in `web/tests/navigation.test.ts`).
+  - Aufgabenliste: Platzhalter beim Laden, „Konnte nicht geladen werden.“ mit „Erneut versuchen“ bei Fehler (vorher leer bzw. falsch „nichts fällig“). Segmente passen am Handy in 390 px.
+- **Tests (nach Rebase auf main, HEAD `972e8539`):** Test zuerst rot (`54905a82`); `e2e/navigation.spec.ts` rot auf dem Build von `7bb11f0f` (keine Liste „Bereiche“), grün auf dem neuen. Vitest 85 Dateien / 1.152 grün, svelte-check 0 Fehler, swift test 1.452 / 0 Fehler (37 übersprungen). 24 betroffene E2E-Specs lokal (Chromium, natives Backend) grün nach Anpassung von drei Testwegen; `connection-requests` braucht ein frisches Backend-Binary (Swift-Änderung von main). CI auf PR #38 grün.
+- **Klickwege und Bilder:** `design/ux-konzept/schritt-3/README.md` (Tabelle vorher/nachher), Bilder `vorher/`, `nachher/`, 16 Sammelbilder mit „Hier prüfen“.
+- **Offen (erledigt mit Nachtrag 27):** Folgekarte `DCFF6097` (Zähler „Heute“ zählt Überfällige, die Liste nicht; vorbestehend). Leerzustand „Heute ist nichts fällig.“ ohne eigenen Knopf (vorbestehend, „+“ oben). `html lang="en"` in `web/src/app.html` (vorbestehend). Review durch Lino am Handy; kein Merge davor.
+- **Entscheidungen:** `docs/ENTSCHEIDUNGEN.md` „UX-Umbau Schritt 3“.
+
 ## Nachtrag 04.12.2026 – „Heute“: Zähler und Liste gleich (Karte `DCFF6097`, f-7b56b823; Branch `k8/heute-zaehler`, kein Deploy)
 
 - Ursache: Der PWA-Zähler (`counts.ts`) nahm Überfällige mit, `/v1/planning/today` nicht.
@@ -43,7 +108,7 @@
 ## Nachtrag 04.12.2026 (26): Plätze-Seite als Lagebild (Karten `42EBA1D0` und `382D5679`, f-4db85d4a; Branch `plaetze-lagebild`, PR #39; kein Deploy)
 
 - **Was:** Ein Blick auf die Plätze-Seite beantwortet „Was läuft, was hängt, was wartet auf mich, was hat das Brain liegen lassen?“ (Lino HITL 4.12. 14:15).
-  - Server: `report_seats` nimmt je Platz `activity`, `verdict`, `waitingFor`, im Kopf `idleWithWork`, je Prüf-Eintrag `reviewer` und die Liste `orders` an (`contracts/seats.yaml` 1.3.0, Handbuch 1.76.0). Der Server reicht durch, rechnet nichts nach. Mitglieder sehen nichts davon.
+  - Server: `report_seats` nimmt je Platz `activity`, `verdict`, `waitingFor`, im Kopf `idleWithWork`, je Prüf-Eintrag `reviewer` und die Liste `orders` an (`contracts/seats.yaml` 1.3.0, Handbuch 1.78.0). Der Server reicht durch, rechnet nichts nach. Mitglieder sehen nichts davon.
   - PWA: Kopf mit arbeitet / wartet berechtigt / hängt / frei, rote Zeile bei freien Plätzen trotz bereiter Karten, Filter „Wartet auf mich (N)“; je Platz Urteil als Wort und Farbe, Tätigkeit, seit wann, „Wartet auf dich“ mit Sprung zu Frage/Review/Freigabe/Karte; Bereich „Deine Aufträge ans Brain“ (Überfällige oben, rot); Prüfer und seit wann, über 60 min gelb.
   - Code: `Sources/TodoKit/Seats/`, `web/src/lib/seatsSituation.ts`, `components/seats/SituationHead.svelte`, `BrainOrders.svelte`. Entscheidung in `docs/ENTSCHEIDUNGEN.md`.
   - Karte 382D5679 war nicht begonnen und ist hier mit erledigt.
@@ -53,6 +118,19 @@
   - Vitest 85 Dateien / 1153, `svelte-check` 0 Fehler.
   - E2E lokal: `seats` 14, `seats-queue` 9 (+1 übersprungen), `seats-team` 17; `seats-situation` fand einen Leerzeichen-Fehler (`708170ef`), Neulauf mit Bildern siehe Karte.
 - **Offen:** Orchestrator-Seite (`seats.py`, `lino_auftraege.py`, HITL-Kind) meldet die Felder noch nicht; Feldnamen als Kommentar an Karte 42EBA1D0. Apple folgt später. UX-Schritt 4 bindet `SituationHead`/`BrainOrders` ein statt nachzubauen.
+
+## Nachtrag 04.12.2026 (spät) – Zeitanzeige, Abnahme Runde 2 (Karte `330C57F8`, f-db3b4659; Branch `t3/zeitanzeige-r2`, kein Deploy)
+
+- Lino hat Review C0669DC8 angenommen; die Abnahme (`runtime/abnahmen/f-db3b4659.md`, Needs changes) ist trotzdem abgearbeitet:
+  - **B3:** Bei Frage und Review heißen die Aufgabenzeiten in „Details“ jetzt „Aufgabe erstellt“ und „Aufgabe zuletzt geändert“.
+  - **B4:** Am Handy steht „erstellt … · zuletzt geändert …“ direkt unter dem Kartentitel (`card-times-phone`), ohne „Weitere Felder“. In „Details“ sind diese Zeilen am Handy ausgeblendet, eine Stelle je Bildschirmgröße.
+  - **B5:** Board-Karten zeigen „erstellt … · geändert …“ (`TaskTimes.svelte`, „geändert“ ab 1 s Abstand). In schmalen Spalten bricht „geändert …“ in eine zweite Zeile um, nichts wird abgeschnitten.
+  - **B6:** Unterkarte 65124E26 „Apple: Zeitanzeige an PWA angleichen“ mit den App-Resten.
+  - **B7:** Die Langdruck-Blase steht rechts neben der Zeit, ohne Platz darüber, sonst darunter.
+  - **B8:** Die genaue Zeit endet auf MEZ/MESZ statt GMT+1/GMT+2 (`formatTimestamp`, aus dem Offset abgeleitet).
+  - **B1, B2, B9:** neue Bilder mit gealterten Beispieldaten („Beispielprojekt“, Zeiten per SQLite zurückgesetzt), ohne inszenierte Entscheidungen, Markierung innen.
+- **Prüfung:** Tests zuerst `2012bde0` (vor dem Rebase `725cbcb6`). vitest rot (4×), E2E auf `725cbcb6` rot (Tooltip „GMT+1“). Umsetzung `2f048488`, `93395117`; vitest 1165/1165 (nach Rebase), svelte-check 0 Fehler. E2E `timestamps` (8 Tests) Chromium, WebKit, mobile Safari je 8/8 grün (`7faf7eb3`). 14 Bilder an der Karte (Build `b9e723ae` = `93395117` vor Rebase).
+- **Wegwerf-Instanz:** nicht dauerhaft gestartet (keine liegengelassenen Prozesse). Nachbau: natives Backend mit frischer SQLite und `WEB_ROOT=web/build` wie `scripts/web-check.sh`.
 
 ## Nachtrag 04.12.2026 – Zeitanzeige: Langdruck auf Touch (Karte `330C57F8`, Erwartung f-db3b4659; Branch `t3/pwa-erstelldatum-anzeigen`, kein Deploy)
 
@@ -1733,7 +1811,6 @@ Kartenkommentar E21246DA bei Lino beantragt, gelöscht ist nichts. Geprüft: Ren
 - Lesebefund: Der von Lino zitierte Text "ein Fehler ist aufgetreten" kommt weder in der PWA noch in der App vor. Die PWA zeigt: 403 "Dafuer fehlt dir die Berechtigung.", 429 "Zu viele Versuche...", 404, 422, 503, Netz "Der Server ist nicht erreichbar.", sonst (andere Status, Nicht-JSON-Antworten von Proxy/Edge, Fehler beim Verarbeiten der Antwort) "Etwas ist schiefgelaufen. Bitte versuche es erneut." Welche dieser Texte Lino sah, grenzt die Schicht ein (Berechtigung/Origin vs. Proxy/Edge vs. App).
 - Nicht belegt / naechster fehlender Nachweis: (1) wortgenauer Text oder Screenshot der Meldung und Uhrzeit von Lino (grenzt die Schicht ein, ohne Live-Zugriff); (2) mit bestehender Freigabe: Zoraxy-/Backend-Log der fehlgeschlagenen `POST /v1/tasks/{id}/comments` (Status, Antwortkoerper, `X-Request-ID`); (3) Edge-Filter (Zoraxy, ggf. Cloudflare-WAF) auf Body-Muster als Hypothese, nicht lokal pruefbar; (4) Firefox-Version/Profil von Lino (Datenschutz-/Erweiterungs-Einstellungen), nicht gefragt. Ohne neue Angaben kein weiterer lokaler Test sinnvoll; die Karte bleibt offen.
 
-
 ## Nachtrag 20.11.2026: Firefox-Test zum Kommentarfehler, Karte `DA09D11A` (nicht reproduziert, keine Ursache)
 
 - Auftrag: Lino hat Firefox als betroffenen Browser bestaetigt (moeglicherweise viele Zeilenumbrueche/Aufzaehlungsstriche). Gezielter Firefox-Lauf auf main d416bd1.
@@ -1836,7 +1913,6 @@ Kartenkommentar E21246DA bei Lino beantragt, gelöscht ist nichts. Geprüft: Ren
 - Prüfstand: Unit-Testdatei `web/tests/timestamps.test.ts` mit 13 Fällen geschrieben: 59 s, 59 min, 23 h, 6 Tage und 7 Tage samt Übergängen, Berliner Datumsgrenze, Frühjahrs-/Herbst-Sommerzeitwechsel, Mitternacht/Sekunden, fehlende/ungültige und zukünftige Werte. Nur statische Quell-/Diffdurchsicht und `git diff --check` ausgeführt (grün); keine Build-, Server-, vitest-, Playwright-, Svelte-Check- oder sonstigen Testläufe, ausdrücklich von Lino untersagt. Unabhängiger read-only Verifier: zwei P2-Lücken in „Für dich“ gefunden und behoben (Bedarfskarten ohne Erstellzeit, Feed ohne gemeinsame Zeitkomponente), Nachprüfung ohne weitere blockierende Befunde; ebenfalls keine Tests ausgeführt. Keine Aussage über grüne Laufzeittests oder Browserlayout.
 - Übergabe: Änderungen lokal auf diesem Branch, kein Merge/Push/Deploy; keine Backend-, Vertrags- oder Migrationsfolgen, Apple unverändert. Keine eigenen laufenden Jobs; allgemeines Prozessinventar durch Sandbox nicht verfügbar. Todolino-Connector fehlt weiterhin: claim/post_progress/request_review/record_sync nicht ausführbar, Karte nicht als erledigt markiert; Board-Abgleich und sichtbares Review offen.
 - Nächster konkreter Schritt (Lino, sparsam, aus `web/`): `npm test -- tests/timestamps.test.ts tests/cardRef.test.ts tests/liveView.test.ts`, danach bei Bedarf `npm test` und `npm run check`. Erst nach Laufzeit-/Sichtprüfung abnehmen; keine dieser Prüfungen wurde hier gestartet.
-
 
 ## Checkpoint 17.11.2026: Zeitangaben, Grundlage (Karte `330C57F8`)
 
@@ -2051,7 +2127,6 @@ Kartenkommentar E21246DA bei Lino beantragt, gelöscht ist nichts. Geprüft: Ren
 - Geprüft: finaler nativer `swift test --scratch-path /private/tmp/claude-501/main-build --build-system native --disable-sandbox --skip-update` mit TMPDIR/Modulcache unter eigenem `/private/tmp/todolino-overdue`: 433 Tests, 407 bestanden, 20 übersprungen, 6 Testfälle fehlgeschlagen/7 Meldungen ausschließlich Socket-Sandbox (AttachmentUploadAuthOrder: bind EPERM + UnsupportedOperation; fünf SMTPClientTests: bind EPERM), 163 s. Neue OverdueTests 2/2 grün: REST/MCP-Parität, kompakt/voll, Done/Backlog/Unteraufgaben, verstecktes Unterprojekt/OAuth-Grant, strikte Zeitgrenze. QueryHistory konstant: Liste 9, Command Center 28 bei 3→18 Aufgaben/2→17 Projekten. Drei YAML-Verträge und diff --check grün. Standard-SwiftBuild scheiterte an gesperrten Compiler-/Modulcachepfaden; derselbe main-build blieb erhalten.
 - Grenzen/Übergabe: Linux/MariaDB und echter Live-MCP-Server nicht geprüft; vitest entfällt (Web unverändert). Kein Commit: git add scheitert an `.git/worktrees/agent-a75096a8dcc0a3252/index.lock` außerhalb der Schreibfreigabe (Operation not permitted); alle 17 betroffenen Dateien uncommittet, vollständiger Patch `/private/tmp/todolino-overdue.patch`. Todolino-Tools fehlen in dieser Codex-Sitzung; nächster Schritt für Wrapper: Änderungen committen, dann claim/post_progress mit Commit auf `F75F1E09-471B-4D23-B717-2812CFD76D62`, nie erledigen/kein Review; Sockettests außerhalb Sandbox nachholen. Eigene Logs/Scratch/SQLite-Daten entfernt, main-build erhalten, eigene Test-/Buildjobs beendet; Prozessinventar ps durch Sandbox gesperrt.
 
-
 ## Checkpoint 3.11.2026: Graph-Ansicht beschleunigt (Agent claude-code@graph-perf, Board-Aufgabe `3A14AE17-61BC-4674-9C5D-764DE79FDFA8`)
 
 - Worktree-Branch, lokal committed, kein Push, kein Deploy, keine Migration (kein neuer Index noetig). Vertrag additiv: `GET /v1/planning/dependencies?details=true` (`contracts/planning-ext.yaml`); ohne den Parameter ist die Antwort unveraendert (Bytegroesse vorher/nachher gleich).
@@ -2251,7 +2326,6 @@ Kartenkommentar E21246DA bei Lino beantragt, gelöscht ist nichts. Geprüft: Ren
 - Offene Integrations-/Umgebungsgrenzen: elf neue Toolnamen fehlen im eingebetteten Handbuch; gemäß Stapel-Brief führt erst die Hauptsession das gemeinsame Handbuchupdate aus (Datei/Skript/Version bewusst unverändert). Die Socketfehler sind nachweislich Sandbox-`bind`-Verbote (keine Behauptung eines SMTP-Flakes); Gesamtlauf zeigt localhost-bind-Verbote bei AttachmentUploadAuthOrderTests und fünf SMTPClientTests. Git add scheitert am außerhalb der Schreibfreigabe liegenden `.git/worktrees/agent-a7773a377899c718c/index.lock` mit Operation not permitted; kein Commit/Push, alle Änderungen ungesichert im Worktree. Kein Umgehen der Sandbox. Linux/MariaDB sowie Browser-/Gerätetests nicht ausgeführt.
 - Betroffene Dateien (19, alle uncommittet; Basis `98eb33b`): `Sources/TodoKit/ActionRequests/ActionRequestService.swift`, `Sources/TodoKit/Configure.swift`, `Sources/TodoKit/Discovery/DiscoveryController.swift`, `Sources/TodoKit/Discovery/DiscoveryMigration.swift`, `Sources/TodoKit/Discovery/DiscoveryModels.swift`, `Sources/TodoKit/Discovery/DiscoveryService.swift`, `Sources/TodoKit/MCP/MCPController.swift`, `Sources/TodoKit/MCP/MCPDiscoveryTools.swift`, `Sources/TodoKit/OAuth/ConsentPage.swift`, `Sources/TodoKit/OAuth/OAuthController.swift`, `Sources/TodoKit/Sync/SyncController.swift`, `Tests/TodoKitTests/MCPDiscoveryToolsTests.swift`, `contracts/discovery.yaml`, `contracts/oauth-mcp.yaml`, `contracts/sync.yaml`, `docs/ARBEITSPLAN.md`, `docs/MCP-PARITAET.md`, `docs/STATUS.md`, `web/src/lib/i18n/de.ts`.
 - Übergabe/nächster Schritt: Code, Tests und Doku liegen vollständig uncommittet in diesem Worktree. Commit aus einem Kontext mit Schreibrecht auf Git-Common-Dir durchführen; danach gemeinsames Handbuchupdate und Prüfung ohne Socket-Sandbox. Keine Serve-Prozesse gestartet, sämtliche eigenen Build-/Test-/Kopierjobs beendet. `git diff --check` nach Doku-Abschluss grün; keine weiteren Änderungen/Testläufe geplant.
-
 
 ## Checkpoint 2.11.2026: Admin überträgt Projekte gesperrter Konten (Agent owner-transfer)
 
@@ -2956,7 +3030,6 @@ Ziel: Backend-API der Steuerzentrale in der PWA nutzbar machen. Stand: gebaut, g
 - Nicht geprüft: Safari/Firefox, echte Geräte, Briefing-Versionskonflikt im Browser (Logik vorhanden, nur Code), Rollen ohne `manage`/`edit` im Browser, Last mit vielen Karten, Runner-Fragen/-Reviews (Spiegel) im Browser, nachträgliches Aktualisieren bei Fokus (nur Code). Beobachtet: Der Test "activity page: infinite list" schlug in einem frischen Lauf einmalig fehl (Feed blieb bei 30 Einträgen) und war in drei weiteren Läufen sowie im Lauf ohne meine Änderungen grün; vermutlich zeitabhängig, Ursache offen.
 - Nächster Schritt: Screenshots in README/docs-site einbinden; Build-Galerie aus `builds[]`; Apple-Ansichten (`contracts/command-center.yaml`); Consent-Oberfläche für Scope `attachments:write`.
 
-
 ## Volle MariaDB-Suite (30.10.2026)
 - `scripts/test-mariadb.sh` (eigene DB `todo_test_mdbfull`, ohne S3): 148 Tests, 2 übersprungen (S3/optional), erster Lauf 1 Fehler, danach behoben und einzeln 3x grün.
 - Fehler: `ColumnTests.testConcurrentMovesAndColumnCreationAcrossReplicas` war ein Testfehler (der Gewinner der 8 gleichzeitigen Moves konnte in Spalte c1 landen, dann hatte c2 10 statt 11 Tasks); alle Moves zielen jetzt auf c2.
@@ -2977,7 +3050,6 @@ Ziel: `https://todo.linolaske.de/` lieferte nur JSON-404, weil das Image die PWA
 - Lokal geprüft: arm64-Image startet auf Colima, `--help` und `/health/live` ok.
 - Nicht geprüft: echter Pull/Rollout auf dem gemischten Swarm, amd64-Image gestartet, Lauf mit `v*`-Tag (semver/latest), MariaDB im arm64-Container.
 - Nächster Schritt: `deploy/swarm/update.sh` auf dem Server ausführen.
-
 
 ## Checkpoint 30.10.2026 (PWA-Icons)
 - Ziel: PWA ohne Icon installierbar/erkennbar machen, ohne neues Design. Umgesetzt: `web/scripts/build-icons.mjs` (Sharp, `SHARP_MODULE=/opt/homebrew/lib/node_modules/sharp node web/scripts/build-icons.mjs` im Repo-Root) leitet aus den SVG-Ebenen in `design/icon/` ab: `web/static/favicon.svg` (Vektor, Dunkel-Variante per `prefers-color-scheme` aus `icon.json`), `favicon.ico` (32/48, PNG-Einträge), `icon-192.png`, `icon-512.png`, `maskable-512.png` (Motiv in der Sicherheitszone, volle Hintergrundfläche), `apple-touch-icon.png` (180, deckend). Ausgaben sind eingecheckt; Sharp ist keine Projektabhängigkeit. Keine Monochrom-Variante (Motiv ist mehrstufig, kein Bedarf).
@@ -3062,7 +3134,6 @@ Ziel: `https://todo.linolaske.de/` lieferte nur JSON-404, weil das Image die PWA
 - Übergabe: Code, Tests und Doku liegen vollständig, aber **uncommittet** auf dem genannten Worktree-Branch vor. `git add` und `git commit -m 'Add MCP planning tools with shared REST operations'` scheiterten beim Erzeugen von `/Users/linolaske/Documents/Code Projekte/PhpstormProjects/todo/.git/worktrees/agent-aac1025bcab6b48b6/index.lock` mit `Operation not permitted` (gemeinsames Git-Verzeichnis außerhalb des beschreibbaren Worktrees). Früheres Staging der drei neuen Swift-Dateien gelang; der Index enthält deren damaligen Zwischenstand, deshalb vor Commit alle zwölf betroffenen Dateien explizit erneut stagen. Kein Commit erzeugt, kein Push. Übertragbarer vollständiger Patch gegen HEAD: `/private/tmp/codex-s2.patch`. Keine Vertrags-/Migrationsfolgen außer additiver Tool-Liste in oauth-mcp. Hauptsession: Board nachtragen, Merge/Review, Handbuch einmal gesammelt aktualisieren und dessen Dokumentationstest anschließend wieder allein aufs eingebettete Handbuch ausrichten (aktuell prüfen nur die elf Planungstools MCP-PARITAET). Anfangsbestand „48 Tools“ im Paritätsplan beschreibt die Ausgangslücken und muss bei der Gesamtintegration aller Stapel aktualisiert werden.
 - Nächster konkreter Schritt: Hauptsession staget alle zwölf geänderten Dateien und committed sie mit Schreibzugriff auf das gemeinsame Git-Verzeichnis, anschließend Board nachtragen und vollständigen Testlauf außerhalb der Socket-Sandbox nachholen; Linux/MariaDB bleiben ungeprüft (kein Docker laut Auftrag).
 
-
 ## Checkpoint 3.11.2026: MCP Stapel 8 (Einstellungen, Admin lesend)
 
 - Branch worktree-agent-a852ebd64f92295ed: `MCPAccountTools.swift` (get/update_settings, get/update_notification_prefs, get_connection, list_users, list_invitations), Scopes account:read/account:write/admin:read, `PreferencesController.save` extrahiert. Tests `MCPAccountToolsTests` (6) grün.
@@ -3114,7 +3185,6 @@ Stand (Worktree-Branch `worktree-agent-a4d5b784cdee75772`, nicht gemergt; Backen
 - Job-Liste (Agenten): `JobOriginNote` liest `GET /v1/agents/jobs/{id}` und zeigt aus dem `released`-Ereignis "automatisch gestartet durch Wächter, geplant für ..." bzw. "automatisch nachgeholt ... N Minuten".
 - Logik in `web/src/lib/autoStart.ts`, Texte `i18n/de-autostart.ts`, Tests `web/tests/autoStart.test.ts` (25 Fälle). `vitest run` und `npm run build` grün; `npm run check` und Playwright nicht gelaufen.
 - Grenzen: die ältere Formularvariante von `TaskPlanning` (ohne `side`, `TaskDetail`) hat den Schalter nicht; Job-Hinweis lädt je Listenzeile ein Detail (bis 20 Anfragen je Seite).
-
 
 ## Nachtrag 17.11.2026: Kurz-IDs in der PWA (Karte 3485F012)
 

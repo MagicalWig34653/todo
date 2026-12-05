@@ -59,6 +59,7 @@ struct CreateSeatWishes: AsyncMigration {
 func configureSeats(_ app: Application) {
     app.migrations.add(CreateSeatSnapshots())
     app.migrations.add(CreateSeatVisibility())
+    app.migrations.add(CreateSeatAssignments())
     app.migrations.add(CreateSeatWishes())
 }
 
@@ -75,6 +76,17 @@ struct SeatsHeader: Content, Equatable {
     var hiddenBlocked: Int?
     /// 1.3.0 (card 42EBA1D0): seats lie free although cards are ready; the PWA shows it in red with the Brain's reason.
     var idleWithWork: SeatsIdleWithWork?
+    /// 1.5.0 (Abnahme f-4db85d4a B4): the Brain's own head numbers over all seats, hidden ones included (tools/seats.py
+    /// `header.verdicts`); `freeDespiteReadyWork` > 0 means seats lie free although work is ready.
+    var verdicts: SeatsVerdictCounts?
+}
+
+struct SeatsVerdictCounts: Content, Equatable {
+    var working: Int?
+    var waiting: Int?
+    var stuck: Int?
+    var free: Int?
+    var freeDespiteReadyWork: Int?
 }
 
 struct SeatsIdleWithWork: Content, Equatable {
@@ -84,7 +96,8 @@ struct SeatsIdleWithWork: Content, Equatable {
 }
 
 /// 1.3.0 (card 42EBA1D0): the Brain's verdict on a busy seat. kind working (arbeitet), waiting (wartet berechtigt auf `text`),
-/// stuck (hängt seit `since`, `text` = why), idle (wartet grundlos).
+/// stuck (hängt seit `since`, `text` = why), idle (wartet grundlos). 1.5.0: the orchestrator's `code` (arbeitet, wartet_berechtigt,
+/// wartet_grundlos, haengt, leiche) is accepted and stored as `kind`.
 struct SeatVerdict: Content, Equatable {
     var kind: String
     var text: String?
@@ -137,6 +150,8 @@ struct Seat: Content, Equatable {
     var activity: String?
     var verdict: SeatVerdict?
     var waitingFor: SeatWaitingFor?
+    /// 1.5.0 (Lino 4.12. 14:25): the last steps, oldest first, at most 5, each "HH:MM Schritt" (up to 80).
+    var history: [String]?
 }
 
 /// A queue entry (contracts/seats.yaml 1.2.0): an order without a seat. `type` folge (waits for a seat), wartet (on Lino), rechenlauf
@@ -189,13 +204,15 @@ struct SeatsResponse: Content, Equatable {
     let serverTime: String
     let snapshot: SeatsSnapshotDTO?
     var visibleTo: [SeatsTeamVisibility] = []
+    var instant: SeatInstant? = nil
     var shared: [SharedSeats] = []
-    enum CodingKeys: String, CodingKey { case serverTime, snapshot, visibleTo, shared }
+    enum CodingKeys: String, CodingKey { case serverTime, snapshot, visibleTo, instant, shared }
     func encode(to encoder: any Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(serverTime, forKey: .serverTime)
         if let snapshot { try c.encode(snapshot, forKey: .snapshot) } else { try c.encodeNil(forKey: .snapshot) }
         try c.encode(visibleTo, forKey: .visibleTo)
+        if let instant { try c.encode(instant, forKey: .instant) } else { try c.encodeNil(forKey: .instant) }
         try c.encode(shared, forKey: .shared)
     }
 }

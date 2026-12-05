@@ -8,14 +8,19 @@
 	import { ui } from '#lib/ui.svelte.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import TaskLine from './TaskLine.svelte';
-	import PageHeader from './app/PageHeader.svelte';
+	import Explainer from './app/Explainer.svelte';
 	import EmptyState from './app/EmptyState.svelte';
+	import { cardDetail } from '#lib/cardDetail.svelte.js';
+	import { Button } from '#lib/components/ui/button/index.js';
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
 
+	/** A segment of "Aufgaben" (UX step 3): the page brings the heading, this view only its one-line hint. */
 	let { mode }: { mode: 'today' | 'upcoming' | 'upNext' } = $props();
 
 	let items = $state<PlanningTask[]>([]);
 	let loaded = $state(false);
+	/** The first load failed: the list says so (with "Erneut versuchen") instead of a false empty state. */
+	let failed = $state(false);
 	let seq = 0;
 
 	/** Only the newest answer counts; unchanged lists are not re-assigned (open details and drafts stay untouched). */
@@ -27,6 +32,10 @@
 		if (!sameList(items, next)) items = next;
 		loaded = true;
 	}
+	async function load() {
+		failed = false;
+		failed = !(await attempt(fetchItems)) && !loaded;
+	}
 	/** Background refresh: failures keep the shown list. */
 	const refresh = () => fetchItems().catch(() => undefined);
 
@@ -35,7 +44,7 @@
 		untrack(() => {
 			loaded = false;
 			items = [];
-			void attempt(fetchItems);
+			void load();
 		});
 	});
 	// The shell refreshes workspace.tasks (sidebar counters) on every live tick and after local changes; reload the list
@@ -57,8 +66,20 @@
 </script>
 
 <section class="flex flex-col gap-3">
-	<PageHeader title={t(`nav.${mode}` as MessageKey)} description={t(`planning.${mode}.hint` as MessageKey)} testid="view-heading" />
-	{#if loaded && items.length === 0}<EmptyState title={t(`planning.${mode}.empty` as MessageKey)} icon={CircleCheck} />{/if}
+	<Explainer text={t(`planning.${mode}.hint` as MessageKey)} />
+	{#if failed}
+		<div class="bg-muted/60 flex flex-wrap items-center gap-3 rounded-lg px-3 py-2 text-sm" role="alert" data-testid="planning-failed">
+			<span>{t('common.loadFailed')}</span>
+			<Button variant="outline" size="sm" onclick={load}>{t('common.retry')}</Button>
+		</div>
+	{:else if !loaded}
+		<div class="skeleton-wait flex flex-col gap-2" role="status" aria-busy="true" aria-label={t('common.loading')} data-testid="planning-loading">
+			<div class="bg-muted h-14 rounded-xl motion-safe:animate-pulse"></div>
+			<div class="bg-muted h-14 rounded-xl motion-safe:animate-pulse"></div>
+		</div>
+	{:else if items.length === 0}<EmptyState title={t(`planning.${mode}.empty` as MessageKey)} icon={CircleCheck}>
+			<Button variant="outline" size="sm" onclick={() => cardDetail.openDraft()} data-testid="planning-empty-add">{t('draft.open')}</Button>
+		</EmptyState>{/if}
 	<ul class="flex flex-col gap-2">
 		{#each items as pt (pt.task.id)}
 			<TaskLine task={pt.task} {pt} testid="planning-item" showProject siblings={() => items.map((x) => ({ type: 'task' as const, id: x.task.id }))} onchanged={refresh} />

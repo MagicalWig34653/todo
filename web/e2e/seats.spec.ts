@@ -126,15 +126,16 @@ test('without a snapshot the page says what is missing', async () => {
 	await expect(page.getByTestId('seats-stale')).toHaveCount(0);
 });
 
-test('the sidebar entry opens the view with the keyboard', async () => {
+test('the entry on "Für dich" opens the view with the keyboard', async () => {
 	await publish(report());
-	await page.goto('/today');
-	const entry = page.getByRole('navigation').getByRole('button', { name: 'Plätze', exact: true });
+	await page.goto('/for-you');
+	// UX step 3: linked from "Für dich" until step 4; the area "Für dich" stays marked on the page.
+	const entry = page.getByRole('navigation', { name: 'Weitere Ansichten' }).getByRole('link', { name: 'Plätze', exact: true });
 	await entry.focus();
 	await expect(entry).toBeFocused();
 	await page.keyboard.press('Enter');
 	await expect(page).toHaveURL(/\/seats$/);
-	await expect(entry).toHaveAttribute('aria-current', 'page');
+	await expect(page.getByTestId('area-forYou')).toHaveAttribute('aria-current', 'page');
 	await expect(view()).toBeVisible();
 	await page.reload();
 	await expect(page.getByTestId('seat-tile')).toHaveCount(5);
@@ -182,7 +183,7 @@ test('header, groups and tiles show what the Brain reported', async () => {
 	await expect(busy.getByTestId('seat-card')).toContainText(task.title);
 	await expect(busy.getByTestId('seat-job')).toContainText('Newsletter prüfen');
 	await expect(busy.getByTestId('seat-since')).toHaveText(/^seit (39|40|41) Min\.$/);
-	await expect(busy.getByTestId('seat-last-sign')).toHaveText(/^Lebenszeichen vor [234] Min\.$/);
+	await expect(busy.getByTestId('seat-last-sign')).toHaveText(/^zuletzt aktiv \d\d:\d\d$/);
 	await expect(busy.getByTestId('seat-deadline')).toHaveText(/^\s*Frist \d\d\.\d\d\., \d\d:\d\d\s*$/);
 	await expect(busy.getByTestId('seat-tag')).toHaveText('Vorrang');
 
