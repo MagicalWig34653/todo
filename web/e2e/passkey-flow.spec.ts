@@ -875,7 +875,7 @@ test('agents page: pairing, device list with binding and active run, job list wi
 	});
 	expect(job.ok(), await job.text()).toBeTruthy();
 
-	await page.getByRole('button', { name: 'Aktualisieren' }).click();
+	await page.getByTestId('settings-section-agenten').getByRole('button', { name: 'Aktualisieren' }).click();
 	await expect(device.getByTestId('device-status')).toHaveText('Gekoppelt');
 	await expect(device.getByTestId('binding')).toContainText('Küche');
 	await expect(device.getByTestId('binding')).toContainText('todo-repo');
@@ -1310,8 +1310,8 @@ test('mobile 390px: tab bar, area "Projekte", board and no horizontal page scrol
 	}
 	// Teams, Agenten (settings) and Aktivität ("Weitere Ansichten") are reachable without a drawer.
 	for (const [view, open] of [
-		['Teams', async () => { await page.getByTestId('account-menu').click(); await page.getByTestId('settings-link-teams').click(); }],
-		['Agenten & Runner', async () => { await page.getByTestId('account-menu').click(); await page.getByTestId('settings-link-agenten-zugriff').click(); }],
+		['Teams & Freigaben', async () => { await page.getByTestId('account-menu').click(); await page.getByTestId('settings-link-teams').click(); }],
+		['Agenten-Zugriff', async () => { await page.getByTestId('account-menu').click(); await page.getByTestId('settings-link-agenten-zugriff').click(); }],
 		['Aktivität', async () => { await bottom.getByRole('button', { name: /^Für dich/ }).click(); await page.getByRole('navigation', { name: 'Weitere Ansichten' }).getByRole('link', { name: 'Aktivität' }).click(); }],
 		['Einstellungen', async () => { await page.getByTestId('account-menu').click(); }]
 	] as const) {

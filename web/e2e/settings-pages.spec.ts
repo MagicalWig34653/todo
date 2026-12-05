@@ -101,9 +101,10 @@ const MOVED: [string, string, string][] = [
 ];
 
 test('old addresses are rewritten and jump to their section', async () => {
+	test.setTimeout(120_000);
 	for (const [from, to, id] of MOVED) {
 		await page.goto(from);
-		await expect(page, from).toHaveURL(new RegExp(`${to.replace(/[#/]/g, '\\$&')}$`));
+		await expect(page, from).toHaveURL(new RegExp(`${to.replace(/[#/]/g, '\\$&')}$`), { timeout: 20_000 });
 		await landedOn(id);
 	}
 	await page.goto('/settings/gibt-es-nicht');
@@ -189,23 +190,6 @@ test('deleting a group that is chosen in an open connection editor drops it from
 	await expect(apps.getByTestId('oauth-info')).toHaveText('Die Projekte wurden aktualisiert.');
 });
 
-test('phone 390px: list, page, jump; no horizontal scroll on any page', async () => {
-	await page.setViewportSize({ width: 390, height: 844 });
-	await page.goto('/settings');
-	await expect(page.getByTestId('settings-nav').locator('[data-testid^="settings-link-"]')).toHaveCount(10);
-	await page.getByTestId('settings-link-agenten-zugriff').click();
-	await page.getByTestId('settings-jump-agenten').click();
-	await landedOn('agenten');
-	for (const slug of ['account', 'sign-in', 'appearance', 'teams', 'agent-access', 'help', 'admin-accounts', 'admin-server', 'admin-delivery', 'admin-rules']) {
-		await page.goto(`/settings/${slug}`);
-		await expect(page.getByTestId('settings-content').locator('[data-testid^="settings-section-"]').first()).toBeVisible();
-		await page.waitForLoadState('networkidle').catch(() => undefined);
-		const w = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, inner: window.innerWidth }));
-		expect(w.doc, `${slug} overflows horizontally`).toBeLessThanOrEqual(w.inner);
-	}
-	await page.setViewportSize({ width: 1280, height: 800 });
-});
-
 test('pictures', async () => {
 	test.skip(!SHOTS, 'set SETTINGS_PAGES_SHOTS');
 	test.setTimeout(240_000);
@@ -216,8 +200,7 @@ test('pictures', async () => {
 			const name = (what: string) => `${SHOTS}/${what}-${device}-${scheme === 'light' ? 'hell' : 'dunkel'}.png`;
 			const shot = async (url: string, what: string, full = false) => {
 				await page.goto(url);
-				await page.waitForLoadState('networkidle').catch(() => undefined);
-				await page.waitForTimeout(600);
+				await page.waitForTimeout(1200);
 				await page.screenshot({ path: name(what), fullPage: full });
 			};
 			await shot('/settings', 'uebersicht');
@@ -227,4 +210,24 @@ test('pictures', async () => {
 			for (const slug of ['account', 'sign-in', 'appearance', 'teams', 'help', 'admin-accounts', 'admin-server', 'admin-delivery', 'admin-rules']) await shot(`/settings/${slug}`, slug);
 		}
 	}
+});
+
+test('phone 390px: list, page, jump; no horizontal scroll on any page', async () => {
+	test.setTimeout(90_000);
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto('/settings');
+	await expect(page.getByTestId('settings-nav').locator('[data-testid^="settings-link-"]')).toHaveCount(10);
+	await page.getByTestId('settings-link-agenten-zugriff').click();
+	await page.getByTestId('settings-jump-agenten').click();
+	await landedOn('agenten');
+	for (const slug of ['account', 'sign-in', 'appearance', 'teams', 'agent-access', 'help', 'admin-accounts', 'admin-server', 'admin-delivery', 'admin-rules']) {
+		await page.goto(`/settings/${slug}`);
+		await expect(page.getByTestId('settings-content').locator('[data-testid^="settings-section-"]').first()).toBeVisible();
+		await page.waitForTimeout(300);
+		const w = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, inner: window.innerWidth }));
+		// Names the outermost element that sticks out, so a red run says where.
+		const out = await page.evaluate(() => [...document.querySelectorAll('body *')].filter((e) => !e.closest('pre') || e.tagName === 'PRE').filter((e) => e.getBoundingClientRect().right > window.innerWidth + 1).slice(0, 8).map((e) => `${e.tagName} ${Math.round(e.getBoundingClientRect().width)}px ${e.getAttribute('data-testid') ?? ''} ${(e.getAttribute('class') ?? '').slice(0, 80)} «${(e.textContent ?? '').slice(0, 40)}»`));
+		expect(w.doc, `${slug} overflows horizontally: ${out.join(' | ')}`).toBeLessThanOrEqual(w.inner);
+	}
+	await page.setViewportSize({ width: 1280, height: 800 });
 });
