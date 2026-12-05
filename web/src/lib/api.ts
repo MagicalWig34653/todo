@@ -1060,8 +1060,8 @@ export interface SeatsHeader {
 	hiddenRunning?: number | null;
 	hiddenFree?: number | null;
 	hiddenBlocked?: number | null;
-	/** 1.3.0 (card 42EBA1D0): seats lie free although cards are ready, with the Brain's reason. */
-	idleWithWork?: { free: number; ready: number; reason: string } | null;
+	/** 1.3.0 (card 42EBA1D0): seats lie free although cards are ready, with the Brain's reason (1.6.0: optional, the orchestrator sends none when the round named none). */
+	idleWithWork?: { free: number; ready: number; reason?: string | null } | null;
 	/** 1.5.0 (tools/seats.py): the Brain's head numbers over all seats, hidden ones included; freeDespiteReadyWork > 0 = seats idle with work ready. */
 	verdicts?: { working?: number | null; waiting?: number | null; stuck?: number | null; free?: number | null; freeDespiteReadyWork?: number | null } | null;
 }
@@ -1144,11 +1144,13 @@ export interface BrainOrder {
 	taskID?: string | null;
 	projectID?: string | null;
 	question?: string | null;
+	/** 1.6.0: the question the Brain waits on, for the jump "Frage beantworten" (resolved by the server from "Frage 7F3A2B1C-0D"). */
+	questionID?: string | null;
 }
 /** `queue` is missing on servers before 1.2.0, `orders` before 1.3.0; the server already sorts the queue (rank, wishes, priority 1 in front). */
 export interface SeatsSnapshot { updatedAt: string; stale: boolean; header: SeatsHeader; seats: Seat[]; queue?: QueueEntry[]; orders?: BrainOrder[] }
 /** Fixed word for a blocked shared seat; the Brain's free text never reaches members. */
-export type SeatBlockCategory = 'weeklyGoal' | 'timeWindow' | 'machineLoad' | 'disk' | 'other';
+export type SeatBlockCategory = 'weeklyGoal' | 'timeWindow' | 'machineLoad' | 'disk' | 'quota' | 'other';
 /** A team the owner belongs to and whether it sees the owner's seats (`isDefault`: no own setting saved yet). */
 export interface SeatsTeamVisibility { teamID: string; teamName: string; memberCount: number; visible: boolean; isDefault: boolean }
 /** A seat filtered by the server: project, card and times only when the reader may read the project, otherwise `otherProject`. */
@@ -1209,6 +1211,19 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 	 */
 	const shared = new Map<string, { promise: Promise<unknown>; primed: boolean; expires: number }>();
 	let priming = false;
+	/**
+	 * Counts the start and the end of every write (card 82DC34E0). A read that overlapped a write may carry the state from
+	 * before it; landing after the write it would bring back an entry the action just removed ("weg, wieder da, weg").
+	 */
+	let writes = 0;
+	/** A shared read whose lifetime overlapped a write is asked again (at most twice), so no view gets a state older than the write. */
+	async function freshRead<T>(path: string): Promise<T> {
+		for (let attempt = 0; ; attempt++) {
+			const before = writes;
+			const value = await send<T>('GET', path);
+			if (before === writes || attempt >= 2) return value;
+		}
+	}
 	/** Requests currently on their way; `whenQuiet` waits for this to drop to 0. */
 	let pending = 0;
 	const copy = <T>(v: T): T => (v !== null && typeof v === 'object' ? structuredClone(v) : v);
@@ -1224,7 +1239,11 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 	): Promise<T> {
 		if (method !== 'GET') {
 			shared.clear();
-			return send<T>(method, path, body, bearer, extraHeaders, signal).finally(() => shared.clear());
+			writes++;
+			return send<T>(method, path, body, bearer, extraHeaders, signal).finally(() => {
+				writes++;
+				shared.clear();
+			});
 		}
 		if (bearer || extraHeaders || signal) return send<T>(method, path, body, bearer, extraHeaders, signal);
 		const hit = shared.get(path);
@@ -1234,7 +1253,7 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 			return hit.promise.then((v) => copy(v as T));
 		}
 		const entry = { promise: undefined as unknown as Promise<unknown>, primed: priming, expires: Infinity };
-		entry.promise = send<T>(method, path).finally(() => {
+		entry.promise = freshRead<T>(path).finally(() => {
 			if (shared.get(path) !== entry) return;
 			if (entry.primed) entry.expires = Date.now() + PRIME_TTL_MS;
 			else shared.delete(path);

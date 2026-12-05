@@ -120,6 +120,12 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Kartentitel: der Orchestrator meldet die Karte als Kurz-ID; der Server setzt den Titel aus Todolino ein, wo der Leser die Karte lesen darf.
   - Mitglieder (ändert die Zeile oben, Lino 4.12. 14:25): bei Projekten, die sie lesen dürfen, sehen sie das Lagebild des Platzes (`activity` bzw. der `job`-Satz, `verdict`, `history`, `waitingFor`); sonst nur „Belegt“ ohne Text. Aufträge, `idleWithWork`, `verdicts` und Prüfer bleiben beim Besitzer.
   - Die Kacheln stehen direkt unter den Kopfzahlen; Aufträge und Kontingent folgen darunter, überfällige Aufträge verlinkt der Kopf.
+- Nachtrag nach Abnahme f-4db85d4a Runde 2 (Needs changes, 05.12.; `contracts/seats.yaml` 1.6.0; ersetzt die Kopfzahl-Zeile oben):
+  - Der Kopf zählt Plätze, jeden einmal, aus dem Urteil des Platzes; belegte Plätze ohne Kachel (`hiddenRunning`) oder ohne Urteil stehen als „ohne Urteil“. Die Platzzeile („1 von 26 Plätzen frei · 24 belegt“) steht direkt über den Zahlen und geht auf (belegt = arbeitet + wartet + hängt + ohne Urteil). Grund: `tools/seats.py` zählt in `header.verdicts` Aufträge (25 + 14 bei 23 belegten Plätzen); zwei Zählweisen auf einer Seite beantworten „wie viele arbeiten?“ nicht (K4).
+  - Die Notiz des Brain verliert die Teile, die anders zählen oder die rote Zeile wiederholen („arbeitet N, wartet N, …“, „N Platz frei trotz bereiter Arbeit“, „Belegt N, M arbeiten (…)“). Mit der Orchestrator-Seite abgestimmt (Kommentar an 42EBA1D0, Rückfrage f-4db85d4a 05.12.): sie lässt die Teile weg und schickt den Grund freier Plätze als `idleWithWork.reason`.
+  - Rote Zeile ohne Grund sagt „Das Brain nennt keinen Grund.“: eine fehlende Ausrede ist für Lino selbst eine Auskunft.
+  - Aufträge aus der Warteschlange: „vergeben: f-…“ bekommt die Karte des Platzes oder Eintrags mit dieser f-ID aus derselben Meldung; „Frage XXXXXXXX-XX“ wird zur Frage in Todolino (Text, „Frage beantworten“), nur bei lesbarem Projekt.
+  - Sperrgrund „Kontingent“ als sechstes festes Wort für Mitglieder statt „Sonstiges“ (Codex-Wochenkontingent).
 
 ## „Heute“ enthält Überfälliges, in Zähler und Liste (04.12.2026, Karte DCFF6097)
 
@@ -175,6 +181,19 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Je eine Funktion für Namen/Titel (`boundedText`, Grenze und Fehlercode als Parameter), JSON-Textfeld (`optionalString`), Teillisten (`Array.chunked`) und den APNs-Sender (`APNsSender.configured`). Neue Stellen nutzen diese.
 - Grund: Eine Korrektur am Parser wirkt überall. Verhalten unverändert; `Tests/TodoKitTests/SharedHelperTests.swift` hält die Entscheidungen aller drei Regelwerke als Tabelle fest.
 
+## Gegen Flackern: Daten zentral frisch halten statt je Ansicht (05.12.2026, Karte 82DC34E0)
+
+- Entscheidung:
+  - Die API-Schicht verwirft keinen Lesestand, sie liest neu: Lief während eines geteilten GETs eine Schreibaktion, wird das GET wiederholt (höchstens dreimal).
+  - Ein Nachladen-Aufruf während eines laufenden Nachladens wird nicht verworfen, sondern danach einmal nachgeholt.
+  - `settle` hält einen erledigten Eintrag nach Erfolg noch 5 s versteckt; Rückgängig und Fehler geben ihn sofort frei (`forget`).
+- Grund: Lino 5.12.: „Ursache zentral beheben, nicht je Ansicht“. Alle Ansichten lesen über `api.ts` und blenden über `settle` aus; damit gilt der Fix überall. Keine Versionsnummern pro Liste nötig.
+
+## Exporte ohne Oberflächennutzung gelöscht, auch wenn Tests sie prüfen (05.12.2026, Karte F3B8C445)
+
+- Entscheidung: 23 Exporte in `web/src/lib` ohne Treffer außerhalb ihrer Definition und ihrer Tests sind gelöscht (Liste: `docs/pflege/2026-12-05.md`). Ihre Tests fallen mit weg, außer sie prüfen verbliebenes Verhalten (dann über die weiter genutzte Funktion). `web/tests/deadExports.test.ts` hält die Namen draußen.
+- Grund: Ein Test, der nur eine ungenutzte Funktion prüft, hält tote Logik am Leben. Verhalten der Oberfläche unverändert.
+
 ## UX-Umbau Schritt 6: Einstellungen in 10 Seiten (05.12.2026, Karte CA6A7FE4)
 
 - Entscheidung:
@@ -201,3 +220,11 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Gepullt, aber nur in einem Branch, sperrt weiter; erst gemergt (im Verlauf des hochgeladenen Commits) ist der Stand bekannt.
   - Die PWA erklärt `server_changed` in drei Sätzen (was, geht es verloren, Empfehlung) und bietet am Plan „Unterschied ansehen“ (vorhandenes Diff-Panel) und „Als Pull Request holen“ (vorhandener Holen-Weg). Keine zweite Diff- oder Holen-Logik.
 - Grund: Lino (5.12.): zwei Vorschläge für dieselbe Datei und eine Sperre für schon heruntergeladene Serveränderungen verwirren. Der Git-Verlauf ist die Quelle, was „bekannt“ ist; die Blob-ID lässt sich aus dem Serverinhalt selbst rechnen, ohne Dateien herunterzuladen.
+
+## Anhänge in der App ansehen: eine Ansicht, PDF mit pdf.js (05.12.2026, Karte 4667F414)
+
+- Entscheidung:
+  - Alle Anhänge öffnen in einer Ansicht in der App (`FileViewer`), nicht mehr in einem neuen Tab. PDFs zeichnet pdf.js (`pdfjs-dist`, genau 4.10.38) Seite für Seite auf Canvas; das Paket lädt erst beim Öffnen.
+  - Der Server bleibt unverändert: die Vorschau-Route liefert weiter nur Bilder, PDFs liest die PWA über `/download`.
+  - Einklappen von Dateien geht überall über `FoldToggle` mit dem Wort „Übrige …“; gezählt werden nur Dateien, die die offene Review nicht nennt.
+- Grund: Am Handy laden Browser ein PDF herunter oder zeigen eingebettet nur die erste Seite; die Standalone-PWA verlässt man mit einem neuen Tab. Ein eingebettetes PDF bräuchte dazu eine gelockerte Sandbox-CSP an der Download-Route. Eine Einklapp-Bedienung statt zwei vermeidet widersprüchliche Zahlen (Abnahme B3).

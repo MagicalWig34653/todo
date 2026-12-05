@@ -4,7 +4,7 @@ import { auditConfirmedKey, auditKindKey, auditTwinLabel, type BrainAuditItem } 
 import { failureText, outcomeKey } from '../src/lib/forYou';
 import { de } from '../src/lib/i18n/de';
 import { t } from '../src/lib/i18n/index';
-import { duplicateInfo, signInNotice, surplusConnectionIDs, surplusReasonKey } from '../src/lib/oauth';
+import { duplicateInfo, signInNotice, surplusReasonKey } from '../src/lib/oauth';
 
 // Card 5DE65616, acceptance round 2 (f-97ce0d65): duplicates with a visible reason, the states and texts of chapter 8.4,
 // and a protocol that tells same-name connections apart.
@@ -14,6 +14,8 @@ const grant = (id: string, extra: Partial<OAuthGrant> = {}): OAuthGrant => ({
 const audit = (over: Partial<BrainAuditItem> = {}): BrainAuditItem => ({
 	id: 'A1', kind: 'connection.renewed', projectID: 'P1', subjectID: 'G1', grantID: 'B1', quote: 'q', createdAt: '2026-12-03T18:30:00Z', ...over
 });
+
+const surplusConnectionIDs = (grants: OAuthGrant[]) => new Set([...duplicateInfo(grants)].filter(([, d]) => !d.keep).map(([id]) => id));
 
 describe('duplicates (finding 2)', () => {
 	it('keeps the newest one when none was ever used, and says so', () => {
