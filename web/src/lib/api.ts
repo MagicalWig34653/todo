@@ -1209,6 +1209,19 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 	 */
 	const shared = new Map<string, { promise: Promise<unknown>; primed: boolean; expires: number }>();
 	let priming = false;
+	/**
+	 * Counts the start and the end of every write (card 82DC34E0). A read that overlapped a write may carry the state from
+	 * before it; landing after the write it would bring back an entry the action just removed ("weg, wieder da, weg").
+	 */
+	let writes = 0;
+	/** A shared read whose lifetime overlapped a write is asked again (at most twice), so no view gets a state older than the write. */
+	async function freshRead<T>(path: string): Promise<T> {
+		for (let attempt = 0; ; attempt++) {
+			const before = writes;
+			const value = await send<T>('GET', path);
+			if (before === writes || attempt >= 2) return value;
+		}
+	}
 	/** Requests currently on their way; `whenQuiet` waits for this to drop to 0. */
 	let pending = 0;
 	const copy = <T>(v: T): T => (v !== null && typeof v === 'object' ? structuredClone(v) : v);
@@ -1224,7 +1237,11 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 	): Promise<T> {
 		if (method !== 'GET') {
 			shared.clear();
-			return send<T>(method, path, body, bearer, extraHeaders, signal).finally(() => shared.clear());
+			writes++;
+			return send<T>(method, path, body, bearer, extraHeaders, signal).finally(() => {
+				writes++;
+				shared.clear();
+			});
 		}
 		if (bearer || extraHeaders || signal) return send<T>(method, path, body, bearer, extraHeaders, signal);
 		const hit = shared.get(path);
@@ -1234,7 +1251,7 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 			return hit.promise.then((v) => copy(v as T));
 		}
 		const entry = { promise: undefined as unknown as Promise<unknown>, primed: priming, expires: Infinity };
-		entry.promise = send<T>(method, path).finally(() => {
+		entry.promise = freshRead<T>(path).finally(() => {
 			if (shared.get(path) !== entry) return;
 			if (entry.primed) entry.expires = Date.now() + PRIME_TTL_MS;
 			else shared.delete(path);
