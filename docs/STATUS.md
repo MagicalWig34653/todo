@@ -8,6 +8,7 @@
 - Test zuerst rot: Commit `aa677db2`.
 - Nachgebessert aus der Selbstabnahme: Der Platz heißt auch beim Laufen „Dein Platz“; eine abgelehnte Karte verschwindet aus der Trefferliste (Tests `30d15201`; rot belegt nur der Unit-Test, die E2E-Rot-Probe brach schon beim Typ-Check ab).
 - Gruen am 04.12. (Stand `3f27fafc`): `swift test` 1458 (37 uebersprungen, 0 Fehler, SQLite), vitest 1147, E2E `seats-instant` 5, `seats` 14, `seats-team` 17, `seats-queue` 9 (1 uebersprungen).
+- Mit dem Lagebild (`42EBA1D0`) zusammengefuehrt: Zahlen folgen der Meldung des Brain, der nur angebotene Sofort-Platz zaehlt nicht mit; eine vergebene, noch nicht gestartete Karte zaehlt als „wartet“. Gruen am 05.12. (Stand `155998cc`): `swift test` 1465 bei `7abef8b6`, vitest 1159, E2E `seats-situation` 7, `seats-instant` 5; `seats`, `seats-team`, `seats-queue` zuletzt bei `7abef8b6`.
 - Bilder (390 und 1280 px, hell und dunkel): `docs/screenshots/sofort-platz/`.
 - Offen: Das Brain holt `instant` noch nicht ab (`08F8989E`); Server-Deploy bei Lino (neue Migration).
 
