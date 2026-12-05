@@ -1,5 +1,9 @@
 # Arbeitsplan
 
+## Checkpoint 05.12.2026 – Anhang-Namen und „überholt“ (`6E62CE6E` Punkte 2–4, f-3e38b50f)
+
+- Umgesetzt auf `k6/anhang-namen-ueberholt`: Kürzung in der Mitte, voller Name per Tippen/Tooltip, Upload-Zeit; `superseded_at` mit REST, MCP `mark_attachment_superseded`, PWA-Gruppe „Überholt (n)“; Handbuch 1.83.0, Plugin 1.9.0.
+- Nach Merge von PR #58 rebased: Handbuch 1.83.0 verweist auf `attachmentIDs`; ReviewFiles zeigt die Upload-Zeit. Nächster Schritt: PR, CI, Merge.
 ## Checkpoint 05.12.2026: Anhänge am Review (`4667F414`, f-c08545c4)
 
 - Stand: Server, PWA, Vertrag und Handbuch auf `k1/review-anhaenge`; Details in STATUS.
