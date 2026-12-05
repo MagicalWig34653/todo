@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BrainOrder, QueueEntry, Seat } from '../src/lib/api';
 import {
-	brainNote, historySteps, idleWithWorkText, ordersView, reviewWait, seatNow, seatVerdictInfo, situationCounts, visibleTags, waitingForMe, waitingForInfo, waitingRef
+	brainNote, historySteps, idleWithWorkText, ordersView, reviewWait, seatNow, orderQuestion, seatVerdictInfo, situationCounts, situationLine, visibleTags, waitingForMe, waitingForInfo, waitingRef
 } from '../src/lib/seatsSituation';
 import { lastSignText } from '../src/lib/seats';
 
@@ -32,7 +32,7 @@ describe('seatVerdictInfo', () => {
 });
 
 describe('situationCounts (Abnahme R2 N1: seats, not the Brain\'s job counts)', () => {
-	it('counts each seat once: working, waiting with reason, stuck (idle included), free; a busy seat without verdict and the hidden busy ones stay "ohne Urteil"', () => {
+	it('counts each seat once: working, waiting with reason, stuck (idle included), free; a busy tile without verdict is "ohne Einschätzung", the hidden busy seats are "ohne Kachel" (Abnahme R3 N1)', () => {
 		const seats = [
 			seat('a', { verdict: { kind: 'working' } }),
 			seat('b'),
@@ -43,17 +43,17 @@ describe('situationCounts (Abnahme R2 N1: seats, not the Brain\'s job counts)', 
 			seat('g', { state: 'free' }),
 			seat('h', { state: 'blocked' })
 		];
-		expect(situationCounts(seats, { hiddenFree: 2, hiddenRunning: 1 })).toEqual({ working: 1, waiting: 2, stuck: 2, free: 3, unknown: 2 });
+		expect(situationCounts(seats, { hiddenFree: 2, hiddenRunning: 1 })).toEqual({ working: 1, waiting: 2, stuck: 2, free: 3, unknown: 1, hidden: 1 });
 	});
 	it('ignores header.verdicts: tools/seats.py counts jobs there (25 + 14 for 23 seats), so the head would not match the tiles', () => {
 		const seats = [seat('a', { verdict: { kind: 'working' } }), seat('b', { verdict: { kind: 'idle' } }), seat('c', { state: 'free' })];
 		const counts = situationCounts(seats, { verdicts: { working: 25, waiting: 14, stuck: 0, free: 2 }, hiddenRunning: 19 });
-		expect(counts).toEqual({ working: 1, waiting: 0, stuck: 1, free: 1, unknown: 19 });
-		// The head adds up to the seat line: busy + free (blocked ones are only in the total).
-		expect(counts.working + counts.waiting + counts.stuck + counts.unknown).toBe(2 + 19);
+		expect(counts).toEqual({ working: 1, waiting: 0, stuck: 1, free: 1, unknown: 0, hidden: 19 });
+		// The head adds up to the seat line: busy = the cells' busy seats + those without verdict + those without tile.
+		expect(counts.working + counts.waiting + counts.stuck + counts.unknown + counts.hidden).toBe(2 + 19);
 	});
-	it('a report without any verdict (older reporter) counts busy seats as working, as before', () => {
-		expect(situationCounts([seat('a'), seat('b', { state: 'free' })], { hiddenRunning: 2 })).toEqual({ working: 3, waiting: 0, stuck: 0, free: 1, unknown: 0 });
+	it('a report without any verdict (older reporter) counts busy tiles as working; the hidden ones stay "ohne Kachel"', () => {
+		expect(situationCounts([seat('a'), seat('b', { state: 'free' })], { hiddenRunning: 2 })).toEqual({ working: 1, waiting: 0, stuck: 0, free: 1, unknown: 0, hidden: 2 });
 	});
 });
 
@@ -180,5 +180,23 @@ describe('reviewWait', () => {
 		expect(reviewWait(entry({ reviewer: 'Brain', since: ago(61) }), NOW)).toEqual({ text: 'prüft: Brain · seit 1 Std.', long: true });
 		expect(reviewWait(entry({ since: ago(5) }), NOW)).toEqual({ text: 'Prüfer offen · seit 5 Min.', long: false });
 		expect(reviewWait(entry(), NOW)).toEqual({ text: 'Prüfer offen', long: false });
+	});
+});
+
+describe('situationLine (Abnahme R3 N1: every busy seat is findable or named "ohne Kachel")', () => {
+	it('names the seats without tile and those without a verdict, and explains them', () => {
+		const counts = { working: 2, waiting: 1, stuck: 2, free: 1, unknown: 0, hidden: 19 };
+		expect(situationLine(counts)).toEqual({ parts: ['19 davon ohne Kachel'], note: '19 Plätze kommen nur als Zahl an, ohne Namen und Karte. Jeder Platz zählt einmal.' });
+		expect(situationLine({ ...counts, hidden: 1, unknown: 2 })).toEqual({ parts: ['1 davon ohne Kachel', '2 ohne Einschätzung'], note: '1 Platz kommt nur als Zahl an, ohne Namen und Karte. Jeder Platz zählt einmal.' });
+		expect(situationLine({ ...counts, hidden: 0 })).toEqual({ parts: [], note: 'Jeder Platz zählt einmal.' });
+	});
+});
+
+describe('orderQuestion (Abnahme R3 N6)', () => {
+	it('shows the text, and a sentence instead of a bare reference the server could not resolve', () => {
+		expect(orderQuestion({ question: 'Newsletter deployen?', questionID: 'q1' })).toEqual({ text: 'Newsletter deployen?', gone: false });
+		expect(orderQuestion({ question: 'Frage 7F3A2B1C-0D7', questionID: null })).toEqual({ text: 'Die Frage dazu ist schon beantwortet oder für dich nicht sichtbar.', gone: true });
+		expect(orderQuestion({ question: 'Frage zum Deploy: wann?', questionID: null })).toEqual({ text: 'Frage zum Deploy: wann?', gone: false });
+		expect(orderQuestion({ question: ' ', questionID: null })).toBeNull();
 	});
 });
