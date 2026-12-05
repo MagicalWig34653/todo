@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { api, ApiError, type OAuthGrant, type Project } from '#lib/api.js';
 	import { auth } from '#lib/auth.svelte.js';
 	import { ui } from '#lib/ui.svelte.js';
@@ -31,7 +31,7 @@
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import Clock from '@lucide/svelte/icons/clock';
-	import { describeRule, emptySelection, namesSomething, selectionFrom, type ProjectGroup, type Selection } from '#lib/projectGroups.js';
+	import { describeRule, emptySelection, namesSomething, pruneSelection, selectionFrom, type ProjectGroup, type Selection } from '#lib/projectGroups.js';
 	import ProjectSelectionPicker from './ProjectSelectionPicker.svelte';
 	import { createKeyedGate, createLatest } from '#lib/serial.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -108,6 +108,8 @@
 		grants = sortGrants(g);
 		projects = p;
 		groups = pg;
+		// A group or project deleted next door leaves the open editor's choice too.
+		if (editID) selection = pruneSelection(untrack(() => selection), p.map((x) => x.id), pg.map((x) => x.id));
 	}
 	// Also reloads when the mandate or a project group changed on the same page.
 	$effect(() => {

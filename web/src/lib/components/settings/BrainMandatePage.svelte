@@ -164,12 +164,15 @@
 	onMount(() => {
 		void init();
 	});
-	// A connection, project or group changed next door: reload, which also closes an open confirmation.
+	// A connection, project or group changed next door: an open confirmation is outdated at once, then reload.
 	let seenTick = ui.accessTick;
 	$effect(() => {
 		if (ui.accessTick === seenTick) return;
 		seenTick = ui.accessTick;
-		untrack(() => void load(true).catch(() => undefined));
+		untrack(() => {
+			confirming = false;
+			void load(true).catch((e) => (error = describeError(e)));
+		});
 	});
 
 	async function failure(e: unknown) {
