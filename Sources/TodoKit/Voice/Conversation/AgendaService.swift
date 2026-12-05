@@ -89,28 +89,37 @@ enum AgendaService {
         let project: String
         let projectID: UUID
         let createdAt: Date
+        let taskTitle: String
     }
 
-    /// Open questions and pending reviews the person sees (same services as the app), blocking first, then by project name,
-    /// then oldest first. Local-only (Kubus) entries are left out on the OpenAI route and only counted.
-    static func fix(_ c: VoiceConversation, user: User, db: any Database) async throws {
+    /// Everything open for the person, split into what OpenAI may hear and what stays local-only (Kubus).
+    private static func candidates(user: User, db: any Database) async throws -> (kept: [Candidate], localOnly: [Candidate]) {
         let workflow = WorkflowService(user: user, db: db)
         var list: [Candidate] = []
         for q in try await workflow.questions(projectID: nil, taskID: nil, state: "open", limit: 200) {
             guard let projectID = q.projectID else { continue }
             list.append(Candidate(kind: "question", id: q.id, blocking: q.blocking, project: q.projectName ?? "", projectID: projectID,
-                                  createdAt: q.createdAt ?? .distantPast))
+                                  createdAt: q.createdAt ?? .distantPast, taskTitle: q.taskTitle ?? ""))
         }
         for r in try await workflow.reviews(projectID: nil, state: "pending", limit: 200) {
             guard let projectID = r.projectID else { continue }
             list.append(Candidate(kind: "review", id: r.id, blocking: false, project: r.projectName ?? "", projectID: projectID,
-                                  createdAt: r.createdAt ?? .distantPast))
+                                  createdAt: r.createdAt ?? .distantPast, taskTitle: r.taskTitle ?? ""))
         }
-        var skipped = 0
         var kept: [Candidate] = []
+        var localOnly: [Candidate] = []
         for item in list {
-            if try await VoicePrivacy.anyLocalOnly([item.projectID], db: db) { skipped += 1 } else { kept.append(item) }
+            if try await VoicePrivacy.anyLocalOnly([item.projectID], db: db) { localOnly.append(item) } else { kept.append(item) }
         }
+        return (kept, localOnly)
+    }
+
+    /// Open questions and pending reviews the person sees (same services as the app), blocking first, then by project name,
+    /// then oldest first. Local-only (Kubus) entries are left out on the OpenAI route and only counted.
+    static func fix(_ c: VoiceConversation, user: User, db: any Database) async throws {
+        let all = try await candidates(user: user, db: db)
+        var kept = all.kept
+        let skipped = all.localOnly.count
         kept.sort { a, b in
             if a.blocking != b.blocking { return a.blocking }
             let byName = a.project.localizedCaseInsensitiveCompare(b.project)
@@ -256,8 +265,8 @@ enum AgendaService {
 
     /// Fixed sentence for entries from Kubus projects, which never go to OpenAI: they are answered in Todolino on the card.
     static func kubusSentence(_ n: Int) -> String {
-        n == 1 ? "1 Eintrag aus Kubus-Projekten lese ich über OpenAI nicht vor. Du findest ihn in Todolino an der Karte."
-               : "\(n) Einträge aus Kubus-Projekten lese ich über OpenAI nicht vor. Du findest sie in Todolino an den Karten."
+        n == 1 ? "1 Eintrag aus Kubus-Projekten lese ich über OpenAI nicht vor. Welche Karte das ist, steht in der Zusammenfassung im Brain."
+               : "\(n) Einträge aus Kubus-Projekten lese ich über OpenAI nicht vor. Welche Karten das sind, steht in der Zusammenfassung im Brain."
     }
 
     /// Saves the remembered proposal (only after the person's "Ja"), like answer_question / decide_review, with "per Telefon".
@@ -327,6 +336,13 @@ enum AgendaService {
                 value = step.status == "later" ? "später" : (r.state == "accepted" ? acceptLabel : changesLabel)
             }
             lines.append("- \(title): \(String(value.prefix(200)))")
+        }
+        // The Kubus cards by name: #brain stays on the server, only OpenAI never hears them.
+        if skipped > 0 {
+            for item in try await candidates(user: user, db: db).localOnly {
+                let title = item.kind == "review" ? "\(item.taskTitle) (Review, Kubus)" : "\(item.taskTitle) (Kubus)"
+                lines.append("- \(title): in Todolino an der Karte beantworten")
+            }
         }
         return lines.joined(separator: "\n")
     }

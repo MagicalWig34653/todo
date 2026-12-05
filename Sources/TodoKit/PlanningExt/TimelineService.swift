@@ -144,10 +144,6 @@ struct TimelineQuery {
 }
 
 extension PlanningService {
-    private static func pieces<T>(_ values: [T], _ size: Int = 500) -> [[T]] {
-        stride(from: 0, to: values.count, by: size).map { Array(values[$0..<min($0 + size, values.count)]) }
-    }
-
     private static func page(_ limit: Int?, _ cursor: String?) throws -> (limit: Int, offset: Int) {
         let limit = limit ?? TimelineRules.defaultLimit
         guard (1...TimelineRules.maxLimit).contains(limit) else { throw Abort(.badRequest, reason: "invalid_limit") }
@@ -192,9 +188,9 @@ extension PlanningService {
         let (limit, offset) = try Self.page(limit, cursor)
         var (scope, selected) = try await timelineSelection(projectID: projectID, groupID: groupID, allowedProjects: allowedProjects)
         var tasks: [TodoTask] = []
-        for chunk in Self.pieces(Array(selected)) { tasks += try await TodoTask.query(on: db).filter(\.$projectID ~~ chunk).filter(\.$status != "done").all() }
+        for chunk in Array(selected).chunked(into: 500) { tasks += try await TodoTask.query(on: db).filter(\.$projectID ~~ chunk).filter(\.$status != "done").all() }
         var plans: [UUID: TaskPlanning] = [:]
-        for chunk in Self.pieces(tasks.compactMap(\.id)) { for p in try await TaskPlanning.query(on: db).filter(\.$id ~~ chunk).all() { if let id = p.id { plans[id] = p } } }
+        for chunk in tasks.compactMap(\.id).chunked(into: 500) { for p in try await TaskPlanning.query(on: db).filter(\.$id ~~ chunk).all() { if let id = p.id { plans[id] = p } } }
         var items: [TimelineUnscheduledDTO] = []
         for t in tasks {
             guard let id = t.id else { continue }
@@ -220,10 +216,10 @@ extension PlanningService {
         var (scope, selected) = try await timelineSelection(projectID: q.projectID, groupID: q.groupID, allowedProjects: q.allowedProjects)
 
         var tasks: [TodoTask] = []
-        for chunk in Self.pieces(Array(selected)) { tasks += try await TodoTask.query(on: db).filter(\.$projectID ~~ chunk).all() }
+        for chunk in Array(selected).chunked(into: 500) { tasks += try await TodoTask.query(on: db).filter(\.$projectID ~~ chunk).all() }
         let taskIDs = tasks.compactMap(\.id)
         var plans: [UUID: TaskPlanning] = [:]
-        for chunk in Self.pieces(taskIDs) { for p in try await TaskPlanning.query(on: db).filter(\.$id ~~ chunk).all() { if let id = p.id { plans[id] = p } } }
+        for chunk in taskIDs.chunked(into: 500) { for p in try await TaskPlanning.query(on: db).filter(\.$id ~~ chunk).all() { if let id = p.id { plans[id] = p } } }
 
         func bar(_ p: TaskPlanning?) -> (start: CalendarDay?, end: CalendarDay?) {
             guard let p else { return (nil, nil) }
@@ -259,11 +255,11 @@ extension PlanningService {
 
         // Dependencies of the page's cards only.
         var edges: [PlanningDependency] = []
-        for chunk in Self.pieces(pageIDs) { edges += try await PlanningDependency.query(on: db).filter(\.$taskID ~~ chunk).all() }
+        for chunk in pageIDs.chunked(into: 500) { edges += try await PlanningDependency.query(on: db).filter(\.$taskID ~~ chunk).all() }
         edges.sort { ($0.id?.uuidString ?? "") < ($1.id?.uuidString ?? "") }
         let prerequisiteIDs = Array(Set(edges.map(\.prerequisiteID)))
         var prerequisites: [UUID: TodoTask] = [:], prerequisitePlans: [UUID: TaskPlanning] = [:]
-        for chunk in Self.pieces(prerequisiteIDs) {
+        for chunk in prerequisiteIDs.chunked(into: 500) {
             for t in try await TodoTask.query(on: db).filter(\.$id ~~ chunk).all() { if let id = t.id { prerequisites[id] = t } }
             for p in try await TaskPlanning.query(on: db).filter(\.$id ~~ chunk).all() { if let id = p.id { prerequisitePlans[id] = p } }
         }
@@ -272,7 +268,7 @@ extension PlanningService {
         let children = try await WorkflowService.children(of: pageIDs, on: db)
         var criteria: [UUID: [AcceptanceCriterion]] = [:]
         var latestPercent: [UUID: Int] = [:]
-        for chunk in Self.pieces(pageIDs) {
+        for chunk in pageIDs.chunked(into: 500) {
             for c in try await AcceptanceCriterion.query(on: db).filter(\.$taskID ~~ chunk).all() { criteria[c.taskID, default: []].append(c) }
             let notes = try await TaskProgressNote.query(on: db).filter(\.$taskID ~~ chunk).filter(\.$percent != nil)
                 .sort(\.$createdAt, .descending).sort(\.$id, .descending).all()
@@ -281,13 +277,13 @@ extension PlanningService {
 
         // Milestones of the selected projects with their visible members inside the selection.
         var milestones: [PlanningMilestone] = []
-        for chunk in Self.pieces(Array(selected)) { milestones += try await PlanningMilestone.query(on: db).filter(\.$projectID ~~ chunk).all() }
+        for chunk in Array(selected).chunked(into: 500) { milestones += try await PlanningMilestone.query(on: db).filter(\.$projectID ~~ chunk).all() }
         milestones.sort { a, b in
             if a.dueAt != b.dueAt { return (a.dueAt ?? .distantFuture) < (b.dueAt ?? .distantFuture) }
             return (a.id?.uuidString ?? "") < (b.id?.uuidString ?? "")
         }
         var links: [PlanningMilestoneTask] = []
-        for chunk in Self.pieces(milestones.compactMap(\.id)) { links += try await PlanningMilestoneTask.query(on: db).filter(\.$milestoneID ~~ chunk).all() }
+        for chunk in milestones.compactMap(\.id).chunked(into: 500) { links += try await PlanningMilestoneTask.query(on: db).filter(\.$milestoneID ~~ chunk).all() }
         let selectedTasks = Set(taskIDs)
         var members: [UUID: Set<UUID>] = [:]
         for l in links where selectedTasks.contains(l.taskID) { members[l.milestoneID, default: []].insert(l.taskID) }
@@ -340,9 +336,7 @@ extension PlanningService {
         guard patch.hasTitle || patch.hasDueAt else { throw Abort(.badRequest, reason: "invalid_milestone_patch") }
         let m = try await milestone(id, role: .edit)
         if patch.hasTitle {
-            let title = (patch.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !title.isEmpty, title.count <= 200 else { throw Abort(.badRequest, reason: "invalid_title") }
-            m.title = title
+            m.title = try boundedText(patch.title ?? "", reason: "invalid_title")
         }
         if patch.hasDueAt { m.dueAt = patch.dueAt }
         try await m.save(on: db)

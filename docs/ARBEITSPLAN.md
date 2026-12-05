@@ -4,6 +4,33 @@
 
 - Erledigt: PR #42 (auf PR #35). Gesprächsbildschirm Variante A mit Kapsel, Fragen-Karte, Z0–Z11, Barge-in, Z10, Warnung und Grenze. E2E phone-call grün; Bilder hell/dunkel 390/1280 an der Karte.
 - Nächster Schritt: Abnahme; nach dem Merge von PR #35 auf main umstellen. Weg lokal und Rückfrage folgen, sobald der Server die Ereignisse liefert (7F1575D3).
+
+## Checkpoint 05.12.2026 – Doppelte Helfer (`090F504D`, f-e53172a1)
+
+- **Stand:** umgesetzt auf `k2/helfer-zusammen`, Details in STATUS und ENTSCHEIDUNGEN.
+- **Nächster Schritt:** PR nach main, CI, Merge. `SettingsRuntime` auf `APNsSender.configured` umstellen, sobald `k5/sync-baum-aufraeumen` (dieselbe Datei) gemergt ist.
+
+## Checkpoint 05.12.2026 (27): Plätze-Lagebild, Nachforderung (`42EBA1D0`, f-4db85d4a)
+- Stand: Branch `plaetze-lagebild-2` (PR #49), Befunde B1–B11 umgesetzt (STATUS Nachtrag 27), main zweimal eingemischt. Grün: Swift 263 (0 Fehler), Vitest 1178, E2E seats-real-report/-orchestrator/-situation/seats/-team/-queue/-instant; echte Meldung von `tools/seats.py` an Wegwerfinstanz: 200, 24/24 Plätze, 21/21 Urteile.
+- Nächstes: Merge PR #49, Bilder an der Karte, Fertigmeldung f-4db85d4a, erneute Abnahme. Orchestrator-Seite: `orders` als eigene Liste, „wartet grundlos“ getrennt in `header.verdicts`. Kein Deploy.
+
+## Checkpoint 04.12.2026 (spät) – Zeitanzeige Abnahme R2 (`330C57F8`)
+
+- **Stand:** B1 bis B9 umgesetzt (`2f048488`, `93395117`), Apple-Reste in Unterkarte 65124E26. Details in STATUS „Abnahme Runde 2“.
+- **Geprüft:** E2E Chromium, WebKit, mobile Safari je 8/8; 14 Bilder an der Karte.
+- **Nächster Schritt:** PR nach main, CI, Fertigmeldung f-db3b4659, erneute Abnahme.
+
+## Checkpoint 04.12.2026: Karte von Hand an den Sofort-Platz (`0812C8D9`)
+
+- Stand: Vergabe und Zurücknehmen in PWA und Server, auf der Warteschlange aus `15E7AF83` aufgebaut (STATUS, ADR 0049 Ergänzung).
+- Nächster Schritt: Brain liest `get_seats.instant` und startet (`08F8989E`); danach Server-Deploy durch Lino.
+
+## Checkpoint 04.12.2026: UX-Umbau Schritt 3 „Navigation + Aufgaben“ (`BF97A6C6`, f-c0fd8b89)
+
+- Stand: umgesetzt auf PR #38 (Branch `t3/ux-umbau-schritt3-navigation-aufgaben`), Tests grün, Klickwege und Bilder in `design/ux-konzept/schritt-3/`. Vier statt fünf Bereiche bis Schritt 8 (Brain). Details STATUS 04.12. (26).
+- Nachforderung der Abnahme (B1–B13) umgesetzt (STATUS Nachtrag 27): Heute mit Überfälligem, ein Eintrag „Agenten & Runner“, Konto → Einstellungen, Team-Zeile, Projekte am Computer ohne Doppelbaum, Weitere Ansichten unten.
+- Nächster Schritt: erneute Abnahme; Merge von PR #38 (Frage ans Brain, ob die Session oder Lino merget, weil main die Doku-Seite automatisch deployt). Offen: B11 Kalender am Handy. Schritt 4 nur auf Auftrag.
+
 ## Checkpoint 04.12.2026 – „Heute“ Zähler/Liste (`DCFF6097`, f-7b56b823)
 
 - **Stand:** Fix auf `k8/heute-zaehler` (Test `da75c675`). Details in STATUS.
@@ -737,3 +764,8 @@ Siehe STATUS.md (gleicher Titel) und ADR 0025. Backend, Vertrag `contracts/admin
 - [x] Vollsuite ausgewertet und Checkpoint auf `worktree-agent-aac1025bcab6b48b6` geschrieben (kein Push, keine Migration, keine laufenden eigenen Jobs).
 - [ ] Lokaler Commit `Add MCP planning tools with shared REST operations`: blockiert durch Sandbox-Verbot von `index.lock` im gemeinsamen Git-Verzeichnis außerhalb des Worktrees. Hauptsession muss alle zwölf Dateien erneut explizit stagen (Index enthält drei neue Dateien in älterem Stand) und committen. Vollständiger Patch: `/private/tmp/codex-s2.patch`.
 - [ ] Hauptsession: Board-Fortschritt nachtragen (Werkzeuge fehlen); Merge/Review, Handbuch gesammelt einbetten und Dokumentationstest wieder vereinheitlichen; vollständige Suite außerhalb Socket-Sandbox sowie spätere Linux/MariaDB-Prüfung.
+
+## Checkpoint 04.12.2026: Blöcke holen (`491F9845`, f-15fd813d)
+
+- Stand: gebaut (STATUS, Nachtrag „Blöcke holen“), PR auf `main`. Kein Deploy.
+- Nächster Schritt: Apple-Parität (Abschnitte holen) als Folgekarte.

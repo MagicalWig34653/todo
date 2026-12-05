@@ -3,13 +3,13 @@ import { signedInPage } from './support/session';
 
 // Card 330C57F8: creation/audit times on cards, questions, reviews, comments, board cards and the "Für dich" feed.
 // Every <time> must carry the exact API instant in `datetime`, show a relative text and a Berlin tooltip with seconds and
-// offset (GMT+1 / GMT+2). The Berlin wall clock is checked against the UTC instant independently of the browser's own zone.
+// zone (MEZ = UTC+1 / MESZ = UTC+2). The Berlin wall clock is checked against the UTC instant independently of the browser's own zone.
 // Needs a fresh backend database. Run on its own, per browser:
 //   npx playwright test e2e/timestamps.spec.ts --project=chromium   (also firefox, webkit)
 test.describe.configure({ mode: 'serial' });
 const json = { headers: { 'Content-Type': 'application/json' } };
 const RELATIVE = /^(gerade eben|vor \d+ Min\.)$/;
-const TITLE = /^(\d{2})\.(\d{2})\.(\d{4}), (\d{2}):(\d{2}):(\d{2}) GMT\+([12])$/;
+const TITLE = /^(\d{2})\.(\d{2})\.(\d{4}), (\d{2}):(\d{2}):(\d{2}) (MEZ|MESZ)$/;
 
 let page: Page;
 let ids = { project: '', task: '', question: '', review: '' };
@@ -29,13 +29,12 @@ async function expectInstant(time: Locator, iso: string, what: string) {
 	await expect(time, `${what}: relative text`).toHaveText(RELATIVE);
 	const title = (await time.getAttribute('title')) ?? '';
 	const m = TITLE.exec(title);
-	expect(m, `${what}: tooltip "${title}" is not "dd.MM.yyyy, HH:mm:ss GMT+n"`).not.toBeNull();
-	const [, dd, mm, yyyy, hh, mi, ss, off] = m!;
+	expect(m, `${what}: tooltip "${title}" is not "dd.MM.yyyy, HH:mm:ss MEZ|MESZ"`).not.toBeNull();
+	const [, dd, mm, yyyy, hh, mi, ss, zone] = m!;
+	const off = zone === 'MESZ' ? 2 : 1;
 	// Wall clock minus the stated offset must be the UTC instant (to the second).
 	const wall = Date.UTC(+yyyy, +mm - 1, +dd, +hh, +mi, +ss);
-	expect(wall - Number(off) * 3_600_000, `${what}: Berlin wall clock ${title} vs ${want.toISOString()}`).toBe(Math.floor(want.getTime() / 1000) * 1000);
-	// Berlin is on GMT+1 in winter and GMT+2 in summer (last Sunday of March to last Sunday of October): never the browser zone.
-	expect(['1', '2']).toContain(off);
+	expect(wall - off * 3_600_000, `${what}: Berlin wall clock ${title} vs ${want.toISOString()}`).toBe(Math.floor(want.getTime() / 1000) * 1000);
 }
 
 const dialog = () => page.getByTestId('card-dialog');
@@ -66,10 +65,12 @@ test('setup: a task with a question, a review, a comment and a progress note', a
 });
 
 test('task card: created and last changed, comment time, progress note time', async () => {
+	// Desktop: the task's times stand in "Details" (the phone variant is its own test below).
+	await page.setViewportSize({ width: 1280, height: 800 });
 	await open(`task:${ids.task}`);
 	await expectInstant(dialog().getByTestId('card-time').locator('time'), api.task.createdAt, 'task created');
 	await expectInstant(dialog().getByTestId('card-updated').locator('time'), api.task.updatedAt, 'task updated');
-	await expect(dialog().getByText('zuletzt geändert')).toBeVisible();
+	await expect(dialog().getByText('zuletzt geändert', { exact: true })).toBeVisible();
 	const chat = dialog().locator('[data-testid="card-conversation"][data-thread="task"]');
 	await expectInstant(chat.getByTestId('comment-time').first(), api.comment.createdAt, 'comment');
 	await expectInstant(dialog().getByTestId('card-latest-note').locator('time'), api.note.createdAt, 'progress note');
@@ -84,6 +85,12 @@ test('question card: asked and answered, and the task row says "erstellt"', asyn
 	await expect(answer.getByText(/^beantwortet/)).toBeVisible();
 	await expectInstant(answer.locator('time').nth(1), api.question.answeredAt, 'question answered');
 	await expectInstant(dialog().getByTestId('card-time').locator('time'), api.question.createdAt, 'question side panel');
+	// The task's own times are named as such: next to "gestellt" a bare "erstellt" would read like the question's.
+	const meta = dialog().getByTestId('side-meta');
+	await expect(meta.getByText('Aufgabe erstellt', { exact: true })).toBeVisible();
+	await expect(meta.getByText('Aufgabe zuletzt geändert', { exact: true })).toBeVisible();
+	await expect(meta.getByText('erstellt', { exact: true })).toHaveCount(0);
+	await expectInstant(dialog().getByTestId('card-created').locator('time'), api.task.createdAt, 'question: task created');
 });
 
 test('review card: requested, then decided after accepting', async () => {
@@ -93,12 +100,23 @@ test('review card: requested, then decided after accepting', async () => {
 	// Decide through the API (same rule as the button) and reopen: the decision time appears next to the request time.
 	const decided = await post<{ decidedAt: string }>(`/v1/tasks/${ids.task}/review/decision`, { decision: 'accept' });
 	api.review.decidedAt = decided.decidedAt;
+	// The decision changes the task too: later checks compare "zuletzt geändert" with the fresh value.
+	api.task.updatedAt = ((await (await page.request.get(`/v1/tasks/${ids.task}/context`)).json()) as { task: { updatedAt: string } }).task.updatedAt;
 	await open(`review:${ids.task}`);
 	await expect(dialog().getByText(/entschieden/).first()).toBeVisible();
 	await expectInstant(dialog().locator(`time[datetime="${new Date(api.review.decidedAt).toISOString()}"]`).first(), api.review.decidedAt, 'review decided');
 });
 
 test('board card: dezent "erstellt" with the exact instant', async () => {
+	// "geändert" shows from one second after creation on: make sure the task changed later than that (fast runs finish
+	// the whole setup within a second), then compare with the fresh value.
+	await page.waitForTimeout(1100);
+	// A change to the task row itself (notes and comments do not touch it).
+	const before = ((await (await page.request.get(`/v1/tasks/${ids.task}/context`)).json()) as { task: { version: number } }).task;
+	const patched = await page.request.patch(`/v1/tasks/${ids.task}`, { ...json, data: { version: before.version, description: 'Beschreibung nachgetragen' } });
+	expect(patched.status(), await patched.text()).toBeLessThan(300);
+	api.task.updatedAt = ((await (await page.request.get(`/v1/tasks/${ids.task}/context`)).json()) as { task: { updatedAt: string } }).task.updatedAt;
+	expect(Date.parse(api.task.updatedAt) - Date.parse(api.task.createdAt), 'task changed a second after creation').toBeGreaterThanOrEqual(1000);
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await page.goto(`/project/${ids.project}`);
 	await page.getByTestId('display-menu').click();
@@ -108,9 +126,14 @@ test('board card: dezent "erstellt" with the exact instant', async () => {
 	await expect(card).toBeVisible();
 	await expect(card.getByText(/^erstellt/)).toBeVisible();
 	await expectInstant(card.locator('time').first(), api.task.createdAt, 'board card created');
-	// Quiet design: one short line, no wrapping into several lines.
-	const lines = await card.locator('time').first().evaluate((el) => Math.round((el.parentElement as HTMLElement).getBoundingClientRect().height / parseFloat(getComputedStyle(el.parentElement as HTMLElement).lineHeight)));
-	expect(lines).toBe(1);
+	// The comment, question and review came later: the card also says when it last changed.
+	await expect(card.getByText(/geändert/)).toBeVisible();
+	await expectInstant(card.locator('time').nth(1), api.task.updatedAt, 'board card updated');
+	expect(await card.getByTestId('board-card-times').evaluate((el) => [...el.children].every((c) => c.scrollWidth <= c.clientWidth + 1) && el.scrollWidth <= el.clientWidth), 'times not cut off').toBe(true);
+	// Quiet design: at most two short lines (a narrow column wraps "geändert …" onto the second), nothing cut off.
+	const times = card.getByTestId('board-card-times');
+	const lines = await times.evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
+	expect(lines).toBeLessThanOrEqual(2);
 });
 
 test('"Für dich": an open question shows "gestellt" with the instant, no horizontal overflow at 320 px', async () => {
@@ -154,4 +177,20 @@ test('touch: a long press shows the exact Berlin time in a bubble, a short tap s
 	await time.dispatchEvent('click');
 	await expect(bubble).toBeHidden();
 	await expect(dialog()).toBeVisible();
+});
+
+test('phone: a task card shows created and last changed right under the title, without "Weitere Felder"', async () => {
+	await page.setViewportSize({ width: 390, height: 800 });
+	await open(`task:${ids.task}`);
+	const line = dialog().getByTestId('card-times-phone');
+	await expect(line).toBeVisible();
+	await expect(line).toContainText('erstellt');
+	await expect(line).toContainText('zuletzt geändert');
+	await expectInstant(line.locator('time').nth(0), api.task.createdAt, 'phone created');
+	await expectInstant(line.locator('time').nth(1), api.task.updatedAt, 'phone updated');
+	await expect(dialog().getByTestId('side-more')).toHaveAttribute('aria-expanded', 'false');
+	// Desktop keeps them in "Details" only: one place per screen size.
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await expect(line).toBeHidden();
+	await expect(dialog().getByTestId('card-updated')).toBeVisible();
 });

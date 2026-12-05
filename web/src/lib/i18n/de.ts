@@ -134,6 +134,18 @@ export const de = {
 	'error.storage_unavailable': 'Der Dateispeicher ist derzeit nicht verfügbar.',
 
 	'nav.views': 'Ansichten',
+	'nav.areas': 'Bereiche',
+	'area.forYou': 'Für dich',
+	'area.tasks': 'Aufgaben',
+	'area.projects': 'Projekte',
+	'area.search': 'Suche',
+	'tasks.segments': 'Aufgaben',
+	'tasks.display': 'Darstellung',
+	'tasks.list': 'Liste',
+	'tasks.calendar': 'Kalender',
+	'projects.recent': 'Zuletzt',
+	'projects.inSidebar': 'Alle Projekte, Favoriten und Teams stehen links in der Seitenleiste.',
+	'forYou.more': 'Weitere Ansichten',
 	'nav.today': 'Heute',
 	'nav.forYou': 'Für dich',
 	'forYou.title': 'Für dich',
@@ -1663,6 +1675,11 @@ export const de = {
 	'time.answered': 'beantwortet',
 	'time.requested': 'angefragt',
 	'time.decided': 'entschieden',
+	// The task's own times next to a question's or review's "gestellt"/"angefragt" (card 330C57F8, finding B3).
+	'time.taskCreated': 'Aufgabe erstellt',
+	'time.taskUpdated': 'Aufgabe zuletzt geändert',
+	// Short form on board cards, after "erstellt …" on the same line.
+	'time.changed': 'geändert',
 	// Confirmation over an answered card before it collapses (card E6895483).
 	'settle.answered': 'Beantwortet: „{answer}“',
 	'settle.accepted': 'Freigegeben',

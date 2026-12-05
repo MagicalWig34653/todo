@@ -193,6 +193,41 @@ final class RealtimeProxyTests: XCTestCase {
         }
     }
 
+    func testRefusalsThatStartWithAYesWordAreNoConsent() async throws {
+        try await run(prepare: { f in
+            _ = try await self.question(f, project: "Todolino", prompt: "Wie weiter?", options: ["Entschlacken", "Behalten"])
+        }) { f, s, wire in
+            await s.open()
+            await call(s, "next_item", id: "n1")
+            await call(s, "propose_answer", ["option": "A"], id: "p1")
+            let refusals = ["Stimmt nicht", "Passt nicht", "Ja, nee", "Okay, nee, B", "Richtig wäre B", "Genau das nicht", "Ja, aber B",
+                            "Ja, nein", "Klar nicht"]
+            for (i, phrase) in refusals.enumerated() {
+                await say(s, phrase)
+                await call(s, "confirm_answer", id: "r\(i)")
+                let result = output(wire, "r\(i)")["error"] as? String
+                print("Ablehnung „\(phrase)“ → \(result ?? "gespeichert")")
+                XCTAssertEqual(result, "no_consent", "„\(phrase)“ is no yes")
+            }
+            do { let v = try await TaskQuestion.query(on: f.app.app.db).first()?.state; XCTAssertEqual(v, "open") }
+            await say(s, "Mach das")
+            await call(s, "confirm_answer", id: "ok")
+            XCTAssertEqual(output(wire, "ok")["saved"] as? Bool, true, "„Mach das“ is a yes")
+        }
+    }
+
+    func testCommonYesPhrasesAndRefusals() {
+        for phrase in ["Ja", "Klar", "Jo", "Gerne", "Gern", "Mach das", "Ja, warum nicht", "Ja genau", "Okay", "Ja, A", "Einverstanden"] {
+            XCTAssertEqual(RealtimeConversation.consent(BrainResponder.words(phrase), proposed: "A"), true, phrase)
+        }
+        for phrase in ["Stimmt nicht", "Ja, nee", "Genau das nicht", "Nein", "Ja, nein"] {
+            XCTAssertEqual(RealtimeConversation.consent(BrainResponder.words(phrase), proposed: "A"), false, phrase)
+        }
+        for phrase in ["Ja, aber B", "Richtig wäre B", "Okay, erklär genauer", "Moment", "Lieber B", "Ja, B"] {
+            XCTAssertNotEqual(RealtimeConversation.consent(BrainResponder.words(phrase), proposed: "A"), true, phrase)
+        }
+    }
+
     func testButtonsNextLaterAndExplain() async throws {
         try await run(prepare: { f in
             _ = try await self.question(f, project: "A-Projekt", prompt: "Frage eins", options: [])
@@ -279,14 +314,14 @@ final class RealtimeProxyTests: XCTestCase {
             XCTAssertEqual(output(wire, "k1")["done"] as? Bool, true)
             XCTAssertEqual(output(wire, "k1")["localOnlySkipped"] as? Int, 1, "the assistant can say that Kubus entries wait")
             XCTAssertEqual(output(wire, "k1")["say"] as? String,
-                           "1 Eintrag aus Kubus-Projekten lese ich über OpenAI nicht vor. Du findest ihn in Todolino an der Karte.",
+                           "1 Eintrag aus Kubus-Projekten lese ich über OpenAI nicht vor. Welche Karte das ist, steht in der Zusammenfassung im Brain.",
                            "fixed sentence that names a way that exists")
             XCTAssertTrue((wire.upstream("session.update").first.map { String(describing: $0) } ?? "").contains("das Feld say"))
             XCTAssertFalse(wire.upstream.map { String(describing: $0) }.joined().contains("Termin verschieben"))
             await call(s, "end_conversation", id: "k2")
             await answerAudio(s)
             XCTAssertEqual(wire.client("summary").last?["text"] as? String,
-                           "Fragen per Telefon: 0 beantwortet, 0 auf später, 1 offen (davon 1 aus Kubus-Projekten, in Todolino an der Karte zu beantworten).")
+                           "Fragen per Telefon: 0 beantwortet, 0 auf später, 1 offen (davon 1 aus Kubus-Projekten, in Todolino an der Karte zu beantworten).\n- Karte Kubus Praxis (Kubus): in Todolino an der Karte beantworten")
         }
     }
 

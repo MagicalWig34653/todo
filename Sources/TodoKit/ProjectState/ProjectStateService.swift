@@ -210,7 +210,7 @@ struct ProjectStateService: Sendable {
     /// binding or an open question asked by an integration/run. Their default mode is `management`, all others `classic`.
     func agentRelated(_ ids: [UUID]) async throws -> Set<UUID> {
         var found = Set<UUID>()
-        for chunk in stride(from: 0, to: ids.count, by: 300).map({ Array(ids[$0..<min($0 + 300, ids.count)]) }) {
+        for chunk in ids.chunked(into: 300) {
             for brief in try await ProjectAgentBrief.query(on: db).filter(\.$id ~~ chunk).all()
             where !brief.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { found.insert(brief.id!) }
             for b in try await ProjectRunnerBinding.query(on: db).filter(\.$projectID ~~ chunk).all() { found.insert(b.projectID) }

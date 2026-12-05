@@ -261,12 +261,6 @@ struct ProjectAccess {
 /// Shared write operations for projects and tasks. Callers (REST routes and the sync mutation endpoint) run them
 /// inside a transaction after `lockSharingGraph`; all permission checks live here so neither path can bypass them.
 enum PlanningOperations {
-    static func cleanName(_ raw: String, reason: String) throws -> String {
-        let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty, name.count <= 200 else { throw Abort(.badRequest, reason: reason) }
-        return name
-    }
-
     /// Project description: empty (after trimming) = none, at most 10 000 characters.
     static func cleanDescription(_ raw: String?) throws -> String? {
         guard let raw else { return nil }
@@ -279,7 +273,7 @@ enum PlanningOperations {
         let access = ProjectAccess(user: user, db: db)
         if let parent = body.parentID { _ = try await access.project(parent, role: .manage) }
         let project = Project(
-            ownerID: try user.requireID(), parentID: body.parentID, name: try cleanName(body.name, reason: "invalid_name"))
+            ownerID: try user.requireID(), parentID: body.parentID, name: try boundedText(body.name, reason: "invalid_name"))
         project.details = try cleanDescription(body.description)
         project.color = try body.color.flatMap(ColumnService.cleanColor)
         project.id = id
@@ -292,7 +286,7 @@ enum PlanningOperations {
         try await lockRow(table: Project.schema, id: projectID, on: db)
         let project = try await access.project(projectID, role: .manage)
         guard project.version == body.version else { throw Abort(.conflict, reason: "version_conflict") }
-        if let name = body.name { project.name = try cleanName(name, reason: "invalid_name") }
+        if let name = body.name { project.name = try boundedText(name, reason: "invalid_name") }
         if let description = body.description { project.details = try cleanDescription(description) }
         if let color = body.color { project.color = try ColumnService.cleanColor(color) }
         if body.moveToRoot == true {
@@ -321,7 +315,7 @@ enum PlanningOperations {
         _ = try await ProjectAccess(user: user, db: db).project(body.projectID, role: .edit)
         let task = TodoTask(
             ownerID: try user.requireID(), projectID: body.projectID,
-            title: try cleanName(body.title, reason: "invalid_title"), details: body.description ?? "")
+            title: try boundedText(body.title, reason: "invalid_title"), details: body.description ?? "")
         task.id = id
         if let columnID = body.columnID {
             try await ColumnService(user: user, db: db).initialPlacement(for: task, columnID: columnID)

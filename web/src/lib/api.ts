@@ -1059,6 +1059,8 @@ export interface SeatsHeader {
 	hiddenBlocked?: number | null;
 	/** 1.3.0 (card 42EBA1D0): seats lie free although cards are ready, with the Brain's reason. */
 	idleWithWork?: { free: number; ready: number; reason: string } | null;
+	/** 1.5.0 (tools/seats.py): the Brain's head numbers over all seats, hidden ones included; freeDespiteReadyWork > 0 = seats idle with work ready. */
+	verdicts?: { working?: number | null; waiting?: number | null; stuck?: number | null; free?: number | null; freeDespiteReadyWork?: number | null } | null;
 }
 /** 1.3.0: working arbeitet, waiting wartet berechtigt (auf `text`), stuck hängt (seit `since`, `text` = warum), idle wartet grundlos. */
 export type SeatVerdictKind = 'working' | 'waiting' | 'stuck' | 'idle';
@@ -1091,6 +1093,8 @@ export interface Seat {
 	activity?: string | null;
 	verdict?: SeatVerdict | null;
 	waitingFor?: SeatWaitingFor | null;
+	/** 1.5.0 (Lino 4.12. 14:25): the last steps, oldest first, "HH:MM Schritt", at most 5. */
+	history?: string[] | null;
 }
 /** Queue entry (contracts/seats.yaml 1.2.0, card 15E7AF83): `folge` waits for a seat, `wartet` on Lino, `rechenlauf` on a test run, `pruefung` is done. */
 export type QueueType = 'folge' | 'wartet' | 'rechenlauf' | 'pruefung';
@@ -1158,6 +1162,11 @@ export interface SharedSeat {
 	since?: string | null;
 	deadline?: string | null;
 	lastSign?: string | null;
+	/** 1.5.0 (Lino 4.12. 14:25): only in projects the member may read. */
+	activity?: string | null;
+	verdict?: SeatVerdict | null;
+	history?: string[] | null;
+	waitingFor?: SeatWaitingFor | null;
 }
 export interface SharedSeats {
 	ownerID: string;
@@ -1185,7 +1194,9 @@ export interface SharedQueueEntry {
 	deadline?: string | null;
 }
 /** `visibleTo` and `shared` are missing on servers before 1.1.0. */
-export interface SeatsResponse { serverTime: string; snapshot: SeatsSnapshot | null; visibleTo?: SeatsTeamVisibility[]; shared?: SharedSeats[] }
+export interface SeatsResponse { serverTime: string; snapshot: SeatsSnapshot | null; visibleTo?: SeatsTeamVisibility[]; instant?: SeatInstant | null; shared?: SharedSeats[] }
+/** The card handed to the own instant seat and not started yet. */
+export interface SeatInstant { taskID: string; projectID: string; projectName: string; title: string; assignedAt: string }
 
 export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base = '/v1') {
 	/**
@@ -1409,6 +1420,9 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 			request<OverviewNow>('GET', `/overview/now${query({ compact: opts.compact ? 'true' : undefined, limit: opts.compact ? opts.limit : undefined })}`),
 		/** Last snapshot of the Brain's seats; `snapshot` is null before the first report. */
 		seats: () => request<SeatsResponse>('GET', '/seats'),
+		/** Hands one card to the own instant seat (replaces an earlier one). */
+		assignInstantSeat: (taskID: string) => request<{ instant: SeatInstant | null }>('PUT', '/seats/instant', { taskID }),
+		withdrawInstantSeat: () => request<{ instant: SeatInstant | null }>('DELETE', '/seats/instant'),
 		/** Wish for one queue entry (owner only): start on the instant seat or move to the front; the answer is the new snapshot. */
 		seatsWish: (entryID: string, action: QueueWish) =>
 			request<SeatsSnapshot>('POST', `/seats/queue/${encodeURIComponent(entryID)}/wish`, { action }),
@@ -1833,7 +1847,7 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		deployDiff: (targetID: string, body: { serverPath: string; repository?: string; ref?: string }) =>
 			request<DeployDiffResult>('POST', `/deploy-targets/${encodeURIComponent(targetID)}/diff`, body),
 		/** Opens a pull request that takes the server state of these repo paths into the repository ("← holen"). */
-		deployPullRequest: (targetID: string, body: { paths: string[]; repository?: string }) =>
+		deployPullRequest: (targetID: string, body: { paths: string[]; repository?: string; blocks?: DeployPartialUpload[]; baseCommit?: string }) =>
 			request<DeployPullRequestResult>('POST', `/deploy-targets/${encodeURIComponent(targetID)}/pull-request`, body),
 		deployPlans: (targetID: string) => request<{ items: DeployPlan[] }>('GET', `/deploy-targets/${encodeURIComponent(targetID)}/plans`),
 		requestDeployPlan: (id: string) => request<DeployPlan>('POST', `/deploy-plans/${encodeURIComponent(id)}/request`, {}),

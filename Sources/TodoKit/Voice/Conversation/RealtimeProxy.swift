@@ -149,20 +149,34 @@ actor RealtimeConversation {
     private var consentItems: Set<String> = []
     /// Of those, the ones whose transcript is still missing; `confirm_answer` waits briefly for them.
     private var pendingConsentItems: Set<String> = []
-    static let yesWords: Set<String> = ["ja", "genau", "richtig", "stimmt", "korrekt", "passt", "jawohl", "jep", "okay", "ok", "bestaetigt"]
-    static let noWords: Set<String> = ["nein", "nicht", "falsch", "nee", "stopp", "stop"]
+    /// Option letter of the proposal; another letter in the answer is a counter-proposal.
+    private var proposedOption: String?
+    static let yesWords: Set<String> = ["ja", "genau", "richtig", "stimmt", "korrekt", "passt", "jawohl", "jep", "okay", "ok", "bestaetigt",
+                                        "klar", "jo", "gerne", "gern", "einverstanden", "sicher", "absolut", "perfekt", "prima"]
+    static let noWords: Set<String> = ["nein", "nicht", "falsch", "nee", "ne", "noe", "stopp", "stop", "kein", "keine"]
+    /// A counter-proposal after the yes word („Ja, aber B“, „Richtig wäre B“): no yes.
+    static let counterWords: Set<String> = ["aber", "sondern", "lieber", "waere", "anders", "statt", "stattdessen", "eher", "besser"]
     /// A question or a request for more: neither yes nor no.
-    static let holdWords: Set<String> = ["erklaer", "erklaere", "genauer", "moment", "warte", "wieso", "was", "welche", "welcher", "anders", "lieber"]
+    static let holdWords: Set<String> = ["erklaer", "erklaere", "genauer", "moment", "warte", "wieso", "was", "welche", "welcher"]
+    static let yesPhrases: [[String]] = [["mach", "das"], ["machs"], ["mach", "es"], ["machen", "wir", "so"], ["gerne", "doch"]]
+    static let optionLetters: Set<String> = ["a", "b", "c", "d", "e", "f", "g", "h"]
     static let consentWait: UInt64 = 3_000_000_000
 
-    /// true = yes, false = no, nil = neither. The first word decides; "warum nicht" is a yes, a request for more is neither.
-    static func consent(_ words: [String]) -> Bool? {
+    /// true = yes, false = no, nil = neither. A yes needs a yes word at the start (or „mach das“, „warum nicht“) and nothing
+    /// after it that takes it back: any negation („Stimmt nicht“, „Ja, nee“) is a no; a counter-proposal („Ja, aber B“,
+    /// another option letter than the proposed one) or a request for more is neither.
+    static func consent(_ words: [String], proposed: String? = nil) -> Bool? {
         guard let first = words.first else { return nil }
-        if noWords.contains(first) || words.contains("nein") || words.contains("falsch") { return false }
-        if words.contains(where: { holdWords.contains($0) }) { return nil }
-        let whyNot = zip(words, words.dropFirst()).contains { $0 == "warum" && $1 == "nicht" }
-        if yesWords.contains(first) || whyNot { return true }
-        if words.contains("nicht") { return false }
+        var rest = words
+        var whyNot = false
+        if let i = rest.indices.dropLast().first(where: { rest[$0] == "warum" && rest[$0 + 1] == "nicht" }) {
+            rest.removeSubrange(i...(i + 1)); whyNot = true
+        }
+        if rest.contains(where: { noWords.contains($0) }) { return false }
+        if rest.contains(where: { holdWords.contains($0) || counterWords.contains($0) }) { return nil }
+        let letter = proposed?.trimmingCharacters(in: .whitespaces).lowercased()
+        if rest.contains(where: { optionLetters.contains($0) && $0 != letter }) { return nil }
+        if whyNot || yesWords.contains(first) || yesPhrases.contains(where: { words.starts(with: $0) }) { return true }
         return nil
     }
     private var turnNr = 0
@@ -389,6 +403,7 @@ actor RealtimeConversation {
             let p = try await AgendaService.propose(c, kind: cur.kind, id: cur.id,
                 body: ProposeRequest(option: args["option"] as? String, text: args["text"] as? String), user: owner, db: db)
             awaitingConsent = cur.id; consentFor = nil; consentItems = []; pendingConsentItems = []
+            proposedOption = (args["option"] as? String).flatMap { $0.isEmpty ? nil : $0 }
             await client(["type": "proposed", "kind": p.kind, "id": p.id.uuidString, "confirm": p.confirm])
             return ["confirm": p.confirm]
         } catch { return failure(error) }
@@ -514,7 +529,7 @@ actor RealtimeConversation {
         let words = BrainResponder.words(text)
         // Only speech that began after the repetition counts; a late transcript of an earlier sentence never does.
         if let waiting = awaitingConsent, let item, consentItems.contains(item) {
-            consentFor = Self.consent(words) == true ? waiting : nil
+            consentFor = Self.consent(words, proposed: proposedOption) == true ? waiting : nil
         }
         if Self.stopWords.contains(words) {
             if speaking != nil { await upstream(["type": "response.cancel"]); await client(["type": "stop"]) }

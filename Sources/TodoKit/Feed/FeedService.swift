@@ -80,10 +80,6 @@ struct FeedService: Sendable {
         return result
     }
 
-    private func chunks<T>(_ values: [T], _ size: Int = 200) -> [[T]] {
-        stride(from: 0, to: values.count, by: size).map { Array(values[$0..<min($0 + size, values.count)]) }
-    }
-
     /// What a "needs you" item was made from, for the items that can be somebody's responsibility.
     private enum NeedSource {
         case question(TaskQuestion, TodoTask)
@@ -127,7 +123,7 @@ struct FeedService: Sendable {
         var ranked: [(rank: Int, sort: Date, item: FeedNeedsYouDTO)] = []
 
         if !classic {
-            for chunk in chunks(ids) {
+            for chunk in ids.chunked(into: 200) {
                 // Open questions. The answer rules only forbid an integration answering its own question, which a person never is.
                 let questions = try await TaskQuestion.query(on: db)
                     .join(TodoTask.self, on: \TaskQuestion.$taskID == \TodoTask.$id)
@@ -211,7 +207,7 @@ struct FeedService: Sendable {
         }
         // Due within 24 hours or overdue: open tasks the user created (there are no assignees yet).
         let horizon = now.addingTimeInterval(86_400)
-        for chunk in chunks(ids) {
+        for chunk in ids.chunked(into: 200) {
             let planned = try await TaskPlanning.query(on: db)
                 .join(TodoTask.self, on: \TaskPlanning.$id == \TodoTask.$id)
                 .filter(TodoTask.self, \.$projectID ~~ chunk).filter(TodoTask.self, \.$status != "done")

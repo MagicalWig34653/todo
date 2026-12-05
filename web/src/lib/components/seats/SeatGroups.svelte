@@ -1,5 +1,7 @@
 <script lang="ts">
-	import { groupTitle, type AnySeat, type SeatGroup } from '#lib/seats.js';
+	import type { SeatInstant } from '#lib/api.js';
+	import { groupTitle, type AnySeat, type OwnSeat, type SeatGroup } from '#lib/seats.js';
+	import InstantSeatTile from './InstantSeatTile.svelte';
 	import SeatTile from './SeatTile.svelte';
 
 	/**
@@ -12,8 +14,21 @@
 		level = 3,
 		idPrefix = 'seats-group',
 		owner = '',
+		instant,
 		me = null
-	}: { groups: SeatGroup<AnySeat>[]; ref: Date; level?: 3 | 4; idPrefix?: string; owner?: string; me?: string | null } = $props();
+	}: {
+		groups: SeatGroup<AnySeat>[];
+		ref: Date;
+		level?: 3 | 4;
+		idPrefix?: string;
+		owner?: string;
+		/** Own seats only: the card waiting on the instant seat and what to do when it changes. */
+		me?: string | null;
+		instant?: { assignment: SeatInstant | null; onchange: (next: SeatInstant | null) => void; offer: boolean };
+	} = $props();
+
+	/** The instant seat is handled by hand while it is free (and nothing from the queue is promised to it) or while a card waits on it. */
+	const byHand = (s: AnySeat): s is OwnSeat => s.kind === 'instant' && ((s as OwnSeat).assigned === true || (s.state === 'free' && instant?.offer === true));
 </script>
 
 <div class="flex flex-col gap-6" data-testid="seats-groups">
@@ -23,7 +38,13 @@
 				>{groupTitle(g.kind, g.seats.length)}<span class="text-muted-foreground ml-2 text-sm font-normal">({g.seats.length})</span></svelte:element
 			>
 			<ul class="grid grid-cols-1 gap-3 @lg:grid-cols-2" aria-labelledby="{idPrefix}-{g.kind}">
-				{#each g.seats as seat (seat.id)}<SeatTile {seat} {ref} {owner} {me} level={level === 3 ? 4 : 5} />{/each}
+				{#each g.seats as seat (seat.id)}
+						{#if instant && byHand(seat)}
+							<InstantSeatTile {seat} {ref} assignment={seat.assigned ? instant.assignment : null} onchange={instant.onchange} level={level === 3 ? 4 : 5} />
+						{:else}
+							<SeatTile {seat} {ref} {owner} {me} level={level === 3 ? 4 : 5} />
+						{/if}
+					{/each}
 			</ul>
 		</section>
 	{/each}
