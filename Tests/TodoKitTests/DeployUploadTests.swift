@@ -559,12 +559,15 @@ extension DeployTargetTests {
             let t = try await target(f)
             let a = try await plan(f, t, [Self.upload("a.txt", "a\n")])
             let b = try await plan(f, t, [Self.upload("b.txt", "b\n")])
-            for p in [a, b] { _ = try await call(f, .POST, "/v1/deploy-plans/\(id(p))/request", [:]) }
+            _ = try await call(f, .POST, "/v1/deploy-plans/\(id(a))/request", [:])
             let gate = DeployGate()
             f.transport.beforeWrite = { await gate.arrive() }
             let app = f.test, session = f.session, firstPath = "/v1/deploy-plans/\(id(a))/approve"
             let first = Task { try await app.rawReply(.POST, firstPath, body: Data("{\"overrideDrift\":false}".utf8), token: session) }
             await gate.waitForArrival()
+            // Requested while a runs: a running plan is no open proposal and is not superseded (card 6D52838B).
+            let requested = try await call(f, .POST, "/v1/deploy-plans/\(id(b))/request", [:])
+            XCTAssertNil(requested.body["replaced"], requested.text)
             let second = try await call(f, .POST, "/v1/deploy-plans/\(id(b))/approve", ["overrideDrift": false])
             XCTAssertEqual(second.status, .conflict, second.text)
             XCTAssertEqual(second.body["reason"] as? String, "deploy_target_busy")

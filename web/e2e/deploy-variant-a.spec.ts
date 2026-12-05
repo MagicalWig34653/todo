@@ -1,5 +1,7 @@
 import { expect as playwrightExpect, test } from '@playwright/test';
-import { mkdirSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { textContrast } from './support/contrast';
 import { signedInPage } from './support/session';
@@ -7,6 +9,8 @@ import { signedInPage } from './support/session';
 const sftpPort = process.env.E2E_VARIANT_SFTP_PORT;
 const site = process.env.E2E_VARIANT_SITE;
 const screenshots = process.env.E2E_VARIANT_SHOTS;
+const sftpContainer = process.env.E2E_VARIANT_SFTP_CONTAINER;
+const bare = process.env.E2E_VARIANT_BARE;
 // The disposable SFTP server and the local GitHub fixture can be slow on a busy runner.
 const expect = playwrightExpect.configure({ timeout: 30_000 });
 
@@ -52,13 +56,21 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 	async function capture(name: string, widths = [390, 1280], contrast = false) {
 		if (!screenshots) return;
 		mkdirSync(screenshots, { recursive: true });
+		// No colour transition may be caught half way (abnahme f-84961703, B2).
+		await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; animation: none !important; }' });
 		for (const width of widths) {
 			for (const colorScheme of ['light', 'dark'] as const) {
-				await page.setViewportSize({ width, height: width < 600 ? 1280 : 900 });
+				const base = width < 600 ? 844 : 900;
+				await page.setViewportSize({ width, height: base });
 				await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
 				await expect(page.locator('html')).toHaveClass(colorScheme === 'dark' ? /\bdark\b/ : /^(?!.*\bdark\b)/);
+				await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+				// Grow the window to the content (also on the computer, so the sidebar reaches down, B8) and never past it (B3).
 				const height = await page.evaluate(() => document.documentElement.scrollHeight);
-				if (width < 600 && height > 1280) await page.setViewportSize({ width, height });
+				if (height > base) await page.setViewportSize({ width, height });
+				const after = await page.evaluate(() => document.documentElement.scrollHeight);
+				console.log(`BILD ${name}-${width}-${colorScheme}: ${height} px, danach ${after} px`);
+				expect.soft(after, `${name} ${width}px grows with the window`).toBeLessThanOrEqual(Math.max(height, base) + 2);
 				await page.evaluate(() => window.scrollTo(0, 0));
 				await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 				if (contrast) {
@@ -238,5 +250,106 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 	await expect(pull).toContainText('Pull Request #1', { timeout: 75_000 });
 	await expect(pull.getByRole('link', { name: /Prüfkarte/ })).toBeVisible();
 	await capture('holen-pull-request-sftp');
+
+	// Card 6D52838B: what the repository knows locks nothing; a newer proposal replaces the older one. A designer changed index.php
+	// on the server; the change was merged into the branch "historie", which then went on. dialog/index.php was changed on the
+	// server by somebody else and is nowhere in the repository.
+	if (sftpContainer && bare) {
+		const work = mkdtempSync(join(tmpdir(), 'historie-'));
+		const git = (...args: string[]) => execFileSync('git', ['-C', work, '-c', 'user.name=E2E', '-c', 'user.email=e2e@example.invalid', ...args]);
+		execFileSync('git', ['clone', '-q', '-b', 'main', bare, work]);
+		git('switch', '-q', '-c', 'historie');
+		writeFileSync(join(work, 'index.php'), "<?php echo 'Designer';\n");
+		git('commit', '-qam', 'Server-Änderung übernommen');
+		writeFileSync(join(work, 'index.php'), "<?php echo 'Designer und neu';\n");
+		git('commit', '-qam', 'weiter');
+		git('push', '-q', 'origin', 'historie');
+		rmSync(work, { recursive: true, force: true });
+		const onServer = (script: string) => execFileSync('docker', ['exec', sftpContainer, 'sh', '-c', script]).toString();
+		onServer("cd /home/deploy/site && printf \"<?php echo 'Designer';\\n\" > index.php");
+		const propose = async (note: string) => {
+			const made = await api.post(`/v1/deploy-targets/${id}/plans`, { data: { repository: 'alice/site', ref: 'historie', note } });
+			expect(made.ok(), await made.text()).toBe(true);
+			const { plan } = await made.json();
+			const asked = await api.post(`/v1/deploy-plans/${plan.id}/request`, { data: {} });
+			expect(asked.ok(), await asked.text()).toBe(true);
+			return { id: plan.id as string, replaced: (await asked.json()).replaced as string[] | undefined };
+		};
+		// Normal case: the server only holds what the repository knows. The proposal replaces it without a lock.
+		const older = await propose('Erster Vorschlag');
+		await view.getByRole('button', { name: 'Verlauf', exact: true }).click();
+		const replacedCard = history.locator(`[data-plan-id="${older.id}"]`);
+		await expect(replacedCard.getByTestId('deploy-plan-state')).toHaveText('wartet auf Freigabe');
+		await expect(replacedCard.getByTestId('deploy-plan-file').filter({ has: page.getByText('index.php', { exact: true }) })).toContainText('Ersetzt alten Stand');
+		await expect(replacedCard.getByTestId('deploy-plan-locked')).toHaveCount(0);
+		await capture('normalfall-ohne-sperre');
+		await view.getByTestId('deploy-plans-back').click();
+
+		// Somebody else changes dialog/index.php directly on the server: the next proposal replaces the first and is locked.
+		onServer("printf 'fremd vom Server\\n' > /home/deploy/site/dialog/index.php");
+		const newer = await propose('Zweiter Vorschlag');
+		expect(newer.replaced).toEqual([older.id]);
+		// The compare view says that the waiting proposal is locked and by what (abnahme f-84961703, B1).
+		await view.getByRole('button', { name: 'Verlauf', exact: true }).click();
+		await view.getByTestId('deploy-plans-back').click();
+		await expect(pending.getByTestId('deploy-pending-locked')).toHaveText('Gesperrt: 1 Server-Änderung, steht nicht im Repo');
+		await expect(pending.getByRole('listitem')).toHaveCount(1);
+		await capture('abgleich-wartet-gesperrt');
+
+		await view.getByRole('button', { name: 'Verlauf', exact: true }).click();
+		const card = history.locator(`[data-plan-id="${newer.id}"]`);
+		await expect(replacedCard.getByTestId('deploy-plan-state')).toHaveText('überholt');
+		await expect(replacedCard.getByTestId('deploy-plan-superseded')).toHaveText(/^Ersetzt durch den neueren Vorschlag von Deploy Tester \(\d{2}\.\d{2}\.\d{2}, \d{2}:\d{2}\)\.$/);
+		await expect(replacedCard.getByRole('button', { name: 'Vorschlag prüfen' })).toHaveCount(0);
+		await expect(card.getByTestId('deploy-plan-state')).toHaveText('wartet auf Freigabe');
+		// The merged designer change is a known state: no lock, it is simply replaced.
+		await expect(card.getByTestId('deploy-plan-file').filter({ has: page.getByText('index.php', { exact: true }) })).toContainText('Ersetzt alten Stand');
+		// The foreign change locks and is explained in plain words, with the diff and a way to keep it. One name: Server-Änderung (B6).
+		await expect(card.getByTestId('deploy-plan-blocker')).toHaveCount(1);
+		await expect(card.getByTestId('deploy-plan-blocker')).toContainText('dialog/index.php: Server-Änderung, steht nicht im Repo');
+		await expect(card.getByTestId('deploy-plan-file').filter({ has: page.getByText('dialog/index.php', { exact: true }) })).toContainText('Server-Änderung');
+		await expect(card.getByTestId('deploy-plan-explain-what')).toHaveText('Jemand hat dialog/index.php direkt auf dem Server geändert. Diese Fassung steht nirgends im Repo, auch nicht in älteren Ständen.');
+		await expect(card.getByTestId('deploy-plan-explain-loss')).toContainText('Geht verloren? Beim Überschreiben ja');
+		await expect(card.getByTestId('deploy-plan-explain-advice')).toContainText('Empfehlung: Hol die Änderung als Pull Request ins Repo');
+		// The way to overwrite is named and sits on the same card (B4).
+		await expect(card.getByTestId('deploy-plan-explain-override')).toHaveText('Soll die Änderung weg: „Vorschlag prüfen“ öffnen, dort „Server-Änderung überschreiben“ anhaken und freigeben.');
+		await expect(card.getByRole('button', { name: 'Vorschlag prüfen' })).toBeVisible();
+		// "Unterschied ansehen" is a button with a frame and a 44 px target on the phone (B5).
+		await page.setViewportSize({ width: 390, height: 844 });
+		const diffBox = await card.getByTestId('deploy-plan-diff').boundingBox();
+		expect(diffBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+		expect(await card.getByTestId('deploy-plan-diff').evaluate((node) => getComputedStyle(node).borderTopWidth)).not.toBe('0px');
+		await capture('vorschlag-ueberholt-sperre');
+		await card.getByTestId('deploy-plan-diff').click();
+		await expect(card.getByTestId('deploy-diff')).toContainText('fremd vom Server');
+		await capture('sperre-unterschied');
+		await card.getByTestId('deploy-plan-diff').click();
+
+		// The standard way: compare view, "Vorschlag prüfen", approval. It explains the same and offers the same (B1).
+		await view.getByTestId('deploy-plans-back').click();
+		await pending.getByRole('button', { name: 'Vorschlag prüfen' }).click();
+		const approvalBox = view.getByTestId('deploy-approval');
+		const lock = approvalBox.getByTestId('deploy-plan-locked');
+		await expect(lock.getByTestId('deploy-plan-explain-what')).toHaveText('Jemand hat dialog/index.php direkt auf dem Server geändert. Diese Fassung steht nirgends im Repo, auch nicht in älteren Ständen.');
+		await expect(lock.getByTestId('deploy-plan-explain-loss')).toContainText('Todolino sichert sie vorher');
+		await expect(lock.getByTestId('deploy-plan-explain-override')).toHaveText('Soll die Änderung weg: unten „Server-Änderung überschreiben“ anhaken und freigeben.');
+		await expect(lock.getByTestId('deploy-plan-diff')).toBeVisible();
+		await expect(lock.getByTestId('deploy-plan-fetch')).toBeVisible();
+		await expect(lock.getByTestId('deploy-plan-override')).toBeVisible();
+		await expect(approvalBox.getByTestId('deploy-approval-confirm')).toBeDisabled();
+		await capture('freigabe-gesperrt');
+		await lock.getByTestId('deploy-plan-diff').click();
+		await expect(lock.getByTestId('deploy-diff')).toContainText('fremd vom Server');
+		await capture('freigabe-gesperrt-unterschied', [390]);
+		await lock.getByTestId('deploy-plan-diff').click();
+
+		// "Als Pull Request holen" takes the foreign change into the repository; nothing is written to the server.
+		await lock.getByTestId('deploy-plan-fetch').click();
+		await expect(approvalBox).toHaveCount(0);
+		await expect(pull).toContainText('Pull Request #2', { timeout: 75_000 });
+		await expect(pending.getByTestId('deploy-pending-locked')).toBeVisible();
+		await capture('nach-pull-request');
+		expect(onServer('cat /home/deploy/site/dialog/index.php /home/deploy/site/index.php')).toBe("fremd vom Server\n<?php echo 'Designer';\n");
+	}
 	await page.context().close();
 });
