@@ -161,12 +161,13 @@ test.afterAll(async () => {
 
 test('landing card and area: nothing is set up yet, the rest waits for an address', async () => {
 	await page.goto('/settings');
-	const card = page.getByTestId('settings-card-webhook');
-	await expect(card).toContainText('Webhook');
-	await expect(card).toContainText('Weckruf bei Aktionen von dir');
+	const card = page.getByTestId('settings-card-agenten-zugriff');
+	await expect(card).toContainText('Agenten-Zugriff');
 	await card.click();
-	await expect(page).toHaveURL(/\/settings\/webhook$/);
-	await expect(page.getByTestId('view-heading')).toHaveText('Webhook');
+	await expect(page).toHaveURL(/\/settings\/agent-access$/);
+	await page.getByTestId('settings-jump-webhook').click();
+	await expect(page).toHaveURL(/\/settings\/agent-access#webhook$/);
+	await expect(page.getByTestId('settings-section-webhook')).toContainText('Weckruf bei Aktionen von dir');
 	await expect(page.getByTestId('wh-status')).toHaveText('Nicht eingerichtet');
 	await expect(page.getByTestId('wh-masked')).toHaveCount(0);
 	await expect(page.getByTestId('wh-exclusions')).toHaveCount(0);
@@ -177,7 +178,7 @@ test('landing card and area: nothing is set up yet, the rest waits for an addres
 	await expect(page.getByTestId('wh-delivery')).toHaveCount(0);
 	await noOverflow('empty page');
 	// The settings menu lists the area in the group of the connections.
-	await expect(page.getByTestId('settings-group-connected').getByTestId('settings-link-webhook')).toBeVisible();
+	await expect(page.getByTestId('settings-jump-webhook')).toBeVisible();
 });
 
 test('state "no key": the server cannot store secrets, so the page says what to do and blocks saving (flag faked for this view)', async () => {

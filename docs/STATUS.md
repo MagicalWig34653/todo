@@ -67,6 +67,15 @@
 - Beleg B1: die echte Meldung von `tools/seats.py` (4.12. 23:40, unverändert) an eine Wegwerfinstanz: `PUT /v1/seats` 200, kein `invalid_seats`, 24/24 Plätze, 21/21 Urteile (`E2E_SEATS_REAL_REPORT=<datei>`, Spec `seats-real-report`).
 - Offen für die Orchestrator-Seite: `orders` als eigene Liste senden (die Brücke über `queue` ist Übergang); „wartet grundlos“ in `header.verdicts` getrennt zählen.
 
+## Nachtrag 05.12.2026: UX-Umbau Schritt 6, Einstellungen in 10 Seiten (`CA6A7FE4`, Erwartung f-23bb867c; nur PWA, kein Deploy)
+
+- Neu: 10 Einstellungsseiten mit Abschnitten und Sprungmarken, Seite „Agenten-Zugriff“; alte Adressen springen zum Abschnitt. Zuordnung [UX-EINSTELLUNGEN.md](UX-EINSTELLUNGEN.md), Entscheidung in ENTSCHEIDUNGEN.md.
+- Code: `web/src/lib/settingsNav.ts` (einzige Quelle), `SettingsView.svelte`, `routing.ts` (Anker). Kein Server-, Vertrags- oder Migrationsanteil.
+- Test zuerst rot: Commit `b2b8af16` (`tests/settingsPages.test.ts`, `e2e/settings-pages.spec.ts`).
+- Gegenlesen ohne offene Funde, Bilder und Abnahme: `design/ux-konzept/schritt-6/`. E2E lokal je betroffener Spec grün.
+- Offen: doppelte Titel (Abschnitt/Karte), „Teams verwalten“ ohne Wirkung auf der Teams-Seite.
+- Nicht enthalten: verbindungszentrierte Ansicht von „Agenten-Zugriff“ (Schalter „Vollmacht“ je Verbindung), eigener Schritt.
+
 ## Nachtrag 04.12.2026: Karte von Hand an den Sofort-Platz (`0812C8D9`, Erwartung f-1a854839; Backend + PWA, kein Deploy)
 
 - Neu: Auf der Plätze-Ansicht „Karte wählen“ am Sofort-Platz (Suche, ohne Drag-and-drop), „Vergeben“ mit „Zurücknehmen“. Entscheidungen: ADR 0049, Ergänzung.
@@ -169,6 +178,16 @@
   - Vitest 85 Dateien / 1153, `svelte-check` 0 Fehler.
   - E2E lokal: `seats` 14, `seats-queue` 9 (+1 übersprungen), `seats-team` 17; `seats-situation` fand einen Leerzeichen-Fehler (`708170ef`), Neulauf mit Bildern siehe Karte.
 - **Offen:** Orchestrator-Seite (`seats.py`, `lino_auftraege.py`, HITL-Kind) meldet die Felder noch nicht; Feldnamen als Kommentar an Karte 42EBA1D0. Apple folgt später. UX-Schritt 4 bindet `SituationHead`/`BrainOrders` ein statt nachzubauen.
+
+## Nachtrag 05.12.2026 – Zeitanzeige, Abnahme Runde 3 (Karte `330C57F8`, f-db3b4659; Branch `t3/zeitanzeige-r3`, kein Deploy)
+
+- Anlass: Abnahme R2 (`runtime/abnahmen/f-db3b4659.md`) mit einem mittleren Befund und Nits. Lino hatte C0669DC8 schon angenommen, hat aber die Änderungen aus R2 noch nicht gesehen.
+  - **Leerzeichen vor „·“:** Svelte kürzt Leerzeichen am Anfang eines `{#if}` weg, deshalb steht dort jetzt `{' · '}`. Betroffen sind 8 Stellen: CardDetailBody, ForYouView, CardReport, ProjectTransferDialog, DeployComparison (2×), QuestionAnswer und ReviewDecision (`354f2b4e`).
+  - **Board-Karte:** Sie behält bewusst die Kurzform „geändert“. „zuletzt geändert gerade eben“ passt in schmalen Spalten nicht (E2E-Prüfung „nicht abgeschnitten“ war rot), die Begründung steht in `TaskTimes.svelte` (`197a2ac6`).
+  - **Zeitangabe bricht nicht in sich um:** Am Handy stand „vor 2 / Std.“ auf zwei Zeilen, jetzt hat `<time>` `whitespace-nowrap` (Test `43574318`, Behebung `a57c5a3d`).
+  - **Bilder:** 8 neue Bilder „Runde 3“ aus einem gealterten Datensatz (Aufgabe vor 3 Tagen erstellt, vor 2 Std. geändert, Review vor 3 Std. angefragt, vor 2 Std. entschieden). Die 8 Bilder aus Runde 1 sind zum Löschen beantragt (delete_attachment); die Bestätigung durch Lino steht aus.
+- **Prüfung:** Tests zuerst (`8dc87f74`, `43574318`), E2E jeweils rot belegt. E2E `timestamps` grün auf `e058cd3f` (= `a57c5a3d` vor dem Rebase): Chromium, WebKit und mobile Safari je 8/8. vitest timestamps 14/14, svelte-check 0 Fehler.
+- **Lehre:** Ein fremdes Wegwerf-Backend auf demselben Port lässt die E2E-Registrierung scheitern („Code ungültig“). Vor dem Start den Port prüfen.
 
 ## Nachtrag 04.12.2026 (spät) – Zeitanzeige, Abnahme Runde 2 (Karte `330C57F8`, f-db3b4659; Branch `t3/zeitanzeige-r2`, kein Deploy)
 

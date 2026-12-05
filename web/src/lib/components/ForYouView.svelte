@@ -383,7 +383,7 @@
 								<span class="inline-flex flex-wrap items-center gap-1 text-sm" data-testid="post-build-status">{t(...buildEventHead(post.text))} <BuildStatusBadge status={post.status} /></span>
 							{:else if post.text}<span class="line-clamp-3 text-sm" data-testid="post-text">{previewText(post.text)}</span>{/if}
 							{#if post.detail}<span class="text-muted-foreground line-clamp-2 text-sm">→ {previewText(post.detail)}</span>{/if}
-							<span id="post-d-{post.id}" class="text-muted-foreground text-xs">{[post.projectName, post.taskTitle].filter(Boolean).join(' · ')}{#if post.createdAt} · <Timestamp value={post.createdAt} />{/if}</span>
+							<span id="post-d-{post.id}" class="text-muted-foreground text-xs">{[post.projectName, post.taskTitle].filter(Boolean).join(' · ')}{#if post.createdAt}{' · '}<Timestamp value={post.createdAt} />{/if}</span>
 						</button>
 						{#if post.percent != null}
 							<div class="bg-muted h-1.5 w-full overflow-hidden rounded-full" role="progressbar" aria-valuenow={post.percent} aria-valuemin="0" aria-valuemax="100">

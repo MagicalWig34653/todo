@@ -58,7 +58,7 @@ describe('legacy German paths redirect to English ones', () => {
 	it('top level views', () => {
 		const pairs: Record<string, string> = {
 			'/fuer-dich': '/for-you', '/heute': '/tasks', '/eingang': '/tasks/inbox', '/anstehend': '/tasks/upcoming', '/als-naechstes': '/tasks/up-next', '/suche': '/search',
-			'/ueberblick': '/overview', '/aktivitaet': '/activity', '/agenten': '/settings/agents', '/einstellungen': '/settings', '/hilfe': '/settings/getting-started', '/konto': '/settings'
+			'/ueberblick': '/overview', '/aktivitaet': '/activity', '/agenten': '/settings/agent-access#agents', '/einstellungen': '/settings', '/hilfe': '/settings/help#getting-started', '/konto': '/settings'
 		};
 		for (const [old, now] of Object.entries(pairs)) expect(redirect(old), old).toBe(now);
 	});
@@ -70,11 +70,11 @@ describe('legacy German paths redirect to English ones', () => {
 		expect(redirect(`/aufgabe/${id}`)).toBe(`/tasks?card=task:${id}`);
 	});
 	it('settings and help areas', () => {
-		expect(redirect('/einstellungen/verwaltung-mail')).toBe('/settings/admin-mail');
-		expect(redirect('/einstellungen/benachrichtigungen')).toBe('/settings/notifications');
-		expect(redirect('/konto/berechtigungen')).toBe('/settings/permissions');
+		expect(redirect('/einstellungen/verwaltung-mail')).toBe('/settings/admin-delivery#admin-mail');
+		expect(redirect('/einstellungen/benachrichtigungen')).toBe('/settings/appearance#notifications');
+		expect(redirect('/konto/berechtigungen')).toBe('/settings/teams#permissions');
 		expect(parseRoute('/settings/admin-mail').area).toBe('verwaltung-mail');
-		expect(redirect('/hilfe/erste-schritte')).toBe('/settings/getting-started');
+		expect(redirect('/hilfe/erste-schritte')).toBe('/settings/help#getting-started');
 		expect(parseRoute('/help/agent-manual').area).toBe('agentenhandbuch');
 	});
 });
