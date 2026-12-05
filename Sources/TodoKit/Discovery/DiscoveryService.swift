@@ -80,17 +80,19 @@ struct DiscoveryService {
             .replacingOccurrences(of: "_", with: "!_") + "%"
     }
 
-    func search(_ criteria: DiscoveryCriteria, page: DiscoveryPagination, projectIDs: Set<UUID>? = nil, tasksOnly: Bool = false) async throws -> DiscoveryPage<DiscoveryHit> {
+    /// `recent`: tasks only, last changed first (the choice without typing), one page and therefore no cursor.
+    func search(_ criteria: DiscoveryCriteria, page: DiscoveryPagination, projectIDs: Set<UUID>? = nil, tasksOnly: Bool = false, recent: Bool = false) async throws -> DiscoveryPage<DiscoveryHit> {
         if let id = criteria.projectID, let projectIDs, !projectIDs.contains(id) { throw Abort(.notFound) }
         try await validate(criteria)
         let size = try page.size()
+        if recent, page.cursor != nil { throw Abort(.badRequest) }
         let ownerID = try user.requireID()
         let cursor = try DiscoveryCursor.decode(page.cursor, ownerID: ownerID, scope: "search", criteria: criteria)
         guard cursor.map({ ["project", "task"].contains($0.kind) }) ?? true else { throw Abort(.badRequest) }
         let pattern = Self.pattern(criteria.q ?? "")
         var hits: [DiscoveryHit] = []
         // Scan bounded batches: inaccessible candidates cannot consume the public page or leak counts.
-        if !tasksOnly, criteria.labelID == nil, criteria.status == nil, cursor?.kind != "task" {
+        if !tasksOnly, !recent, criteria.labelID == nil, criteria.status == nil, cursor?.kind != "task" {
             var after = cursor?.id
             while hits.count <= size {
                 let query = Project.query(on: db)
@@ -112,6 +114,7 @@ struct DiscoveryService {
             }
         }
         var after = cursor?.kind == "task" ? cursor?.id : nil
+        var offset = 0
         while hits.count <= size {
             let query = TodoTask.query(on: db).filter(.sql(embed: """
                 (title LIKE \(bind: pattern) ESCAPE '!' OR description LIKE \(bind: pattern) ESCAPE '!'
@@ -124,10 +127,12 @@ struct DiscoveryService {
             if let id = criteria.labelID {
                 query.filter(.sql(embed: "tasks.id IN (SELECT task_id FROM discovery_task_labels WHERE label_id = \(bind: id))"))
             }
-            let candidates = try await query.sort(\.$id).range(0..<100).all()
+            if recent { query.sort(\.$updatedAt, .descending) }
+            let candidates = try await query.sort(\.$id).range(offset..<(offset + 100)).all()
             for candidate in candidates {
                 let id = try candidate.requireID()
-                after = id
+                // The recent order has no key to continue after, so its batches are counted instead.
+                if !recent { after = id }
                 do {
                     let task = try await task(id)
                     // A task may have moved after the candidate query; recheck the reloaded project too.
@@ -138,10 +143,11 @@ struct DiscoveryService {
                 if hits.count > size { break }
             }
             if candidates.count < 100 { break }
+            if recent { offset += 100 }
         }
         let items = Array(hits.prefix(size))
         let next: String?
-        if hits.count > size, let last = items.last {
+        if !recent, hits.count > size, let last = items.last {
             next = try DiscoveryCursor(ownerID: ownerID, scope: "search", criteria: criteria, kind: last.kind, id: last.id).encoded()
         } else { next = nil }
         return DiscoveryPage(items: items, nextCursor: next)

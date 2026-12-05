@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Todolino Discovery
-  version: 1.0.0
+  version: 1.1.0
   description: |
     Persönliche Labels und gespeicherte Filter sowie autorisierte Teilstringsuche.
     Alle Zugriffe erfordern eine aktuelle Sitzung. Fremde Ressourcen ergeben 404.
@@ -10,7 +10,7 @@ info:
     Keine Trefferzähler oder Namen unberechtigter Objekte werden ausgegeben.
     Cursor gelten für Nutzer, Listenart und identische Kriterien. Rechte werden pro
     Anfrage neu geprüft. Reihenfolge der Suche ist Projekt vor Aufgabe, jeweils UUID
-    aufsteigend; Listen verwenden UUID aufsteigend. Keine Snapshot-Semantik:
+    aufsteigend (Ausnahme: `sort=recent`); Listen verwenden UUID aufsteigend. Keine Snapshot-Semantik:
     Löschungen/Rechteentzug verschwinden sofort, neue kleinere UUIDs erst nach Neustart.
     nextCursor fehlt am Listenende. Cursor sind opak und URL-sicher.
     Cookie-Schreibzugriffe erfordern application/json und eine erlaubte Origin,
@@ -29,6 +29,14 @@ paths:
         - $ref: '#/components/parameters/ProjectID'
         - $ref: '#/components/parameters/LabelID'
         - $ref: '#/components/parameters/Status'
+        - name: sort
+          in: query
+          description: |
+            `recent` liefert nur Aufgaben, zuletzt geänderte zuerst (updatedAt absteigend, dann UUID),
+            höchstens `limit` Stück ohne nextCursor; zusammen mit `cursor` 400.
+          schema:
+            type: string
+            enum: [recent]
       responses:
         '200':
           description: Erfolgreich
