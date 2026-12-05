@@ -9,6 +9,8 @@ const port = process.env.E2E_PORT ?? '25173';
 export default defineConfig({
 	testDir: 'e2e',
 	workers: 1,
+	// Run single tests of a serial spec in a fresh database (for example a red run per case): E2E_GREP='<part of the title>'.
+	grep: process.env.E2E_GREP ? new RegExp(process.env.E2E_GREP) : undefined,
 	use: {
 		baseURL: process.env.E2E_BASE_URL ?? `http://localhost:${port}`,
 		// Only for a test stack behind a self-signed certificate (production-like https, secure cookies): E2E_IGNORE_HTTPS_ERRORS=1.
