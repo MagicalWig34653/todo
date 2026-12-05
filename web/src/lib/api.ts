@@ -1059,6 +1059,8 @@ export interface SeatsHeader {
 	hiddenBlocked?: number | null;
 	/** 1.3.0 (card 42EBA1D0): seats lie free although cards are ready, with the Brain's reason. */
 	idleWithWork?: { free: number; ready: number; reason: string } | null;
+	/** 1.5.0 (tools/seats.py): the Brain's head numbers over all seats, hidden ones included; freeDespiteReadyWork > 0 = seats idle with work ready. */
+	verdicts?: { working?: number | null; waiting?: number | null; stuck?: number | null; free?: number | null; freeDespiteReadyWork?: number | null } | null;
 }
 /** 1.3.0: working arbeitet, waiting wartet berechtigt (auf `text`), stuck hängt (seit `since`, `text` = warum), idle wartet grundlos. */
 export type SeatVerdictKind = 'working' | 'waiting' | 'stuck' | 'idle';
@@ -1091,6 +1093,8 @@ export interface Seat {
 	activity?: string | null;
 	verdict?: SeatVerdict | null;
 	waitingFor?: SeatWaitingFor | null;
+	/** 1.5.0 (Lino 4.12. 14:25): the last steps, oldest first, "HH:MM Schritt", at most 5. */
+	history?: string[] | null;
 }
 /** Queue entry (contracts/seats.yaml 1.2.0, card 15E7AF83): `folge` waits for a seat, `wartet` on Lino, `rechenlauf` on a test run, `pruefung` is done. */
 export type QueueType = 'folge' | 'wartet' | 'rechenlauf' | 'pruefung';
@@ -1158,6 +1162,11 @@ export interface SharedSeat {
 	since?: string | null;
 	deadline?: string | null;
 	lastSign?: string | null;
+	/** 1.5.0 (Lino 4.12. 14:25): only in projects the member may read. */
+	activity?: string | null;
+	verdict?: SeatVerdict | null;
+	history?: string[] | null;
+	waitingFor?: SeatWaitingFor | null;
 }
 export interface SharedSeats {
 	ownerID: string;

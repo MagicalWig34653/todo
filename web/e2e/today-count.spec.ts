@@ -43,15 +43,11 @@ test('counter and list of "Heute" contain the same cards, overdue first', async 
 			await page.reload();
 			await expect(items.first()).toBeVisible();
 			await page.screenshot({ path: `${process.env.SHOTS}/liste-${scheme}.png` });
-			await page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: 'Menü' }).click();
-			await expect(page.getByTestId('nav-count-today')).toBeVisible();
 			await page.screenshot({ path: `${process.env.SHOTS}/zaehler-${scheme}.png` });
-			await page.keyboard.press('Escape');
 		}
 	}
 
-	await page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: 'Menü' }).click();
-	await expect(page.getByTestId('nav-count-today')).toHaveText('3');
-	await page.keyboard.press('Escape');
+	// UX step 3 (BF97A6C6): no phone drawer any more, the counter sits in the segment "Heute" of the area "Aufgaben".
+	await expect(page.getByRole('tab', { name: /^Heute/ })).toHaveText(/Heute\s*3/);
 	await expect(items.getByTestId('task-title')).toHaveText(['Seit einer Woche überfällig', 'Seit gestern überfällig', 'Heute fällig']);
 });

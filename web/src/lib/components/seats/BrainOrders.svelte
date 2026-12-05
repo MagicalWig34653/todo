@@ -11,7 +11,7 @@
 
 	/**
 	 * "Deine Aufträge ans Brain" (card 42EBA1D0): each HITL order with number, one sentence and deadline; status offen / vergeben (f-ID, card) /
-	 * erledigt / Frage an dich. Overdue ones on top and red; done ones folded away. Hidden when the Brain reports no orders (older Brains).
+	 * erledigt / Frage an dich. Overdue ones on top and red; done ones folded away. Without orders it says so (Abnahme B10: state "keine Aufträge").
 	 */
 	let { orders, ref }: { orders: readonly BrainOrder[]; ref: Date } = $props();
 
@@ -74,8 +74,7 @@
 	</li>
 {/snippet}
 
-{#if orders.length > 0}
-	<section class="mb-6 flex flex-col gap-2" aria-labelledby="brain-orders-title" id="auftraege" data-testid="brain-orders">
+<section class="flex flex-col gap-2" aria-labelledby="brain-orders-title" id="auftraege" data-testid="brain-orders">
 		<h3 id="brain-orders-title" class="flex flex-wrap items-baseline gap-x-2 text-base font-semibold">
 			{t('seats.orders.title')}
 			<span class="text-muted-foreground text-sm font-normal">({view.active.length})</span>
@@ -103,4 +102,3 @@
 			{/if}
 		{/if}
 	</section>
-{/if}

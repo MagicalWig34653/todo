@@ -159,12 +159,14 @@ final class SeatsSharingTests: XCTestCase {
             XCTAssertEqual(one["deadline"] as? String, "2026-12-04T12:52:00Z")
             XCTAssertEqual(one["lastSign"] as? String, "2026-12-03T08:30:00Z")
             XCTAssertNil(one["job"]); XCTAssertNil(one["tags"]); XCTAssertNil(one["blockReason"])
+            // Lino 4.12. 14:25 (card 42EBA1D0): a readable project shows what runs; the sentence comes as `activity`.
+            XCTAssertEqual(one["activity"] as? String, "job-4711 Startseite")
             XCTAssertEqual(seats[3]["blockCategory"] as? String, "weeklyGoal")
             XCTAssertNil(seats[3]["blockReason"])
             XCTAssertEqual(seats[2]["otherProject"] as? Bool, false, "a free seat is not another project")
 
             let text = try await raw(w, w.vaty)
-            for leak in ["Brain-Text", "job-4711", "Kubus-Vorrang", "nur noch Kubus", "ampel", "Sofort-Projekt", "sofort", "Hand"] {
+            for leak in ["Brain-Text", "Kubus-Vorrang", "nur noch Kubus", "ampel", "Sofort-Projekt", "sofort", "Hand"] {
                 XCTAssertFalse(text.contains(leak), "leaked \(leak): \(text)")
             }
         }

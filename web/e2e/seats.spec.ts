@@ -183,7 +183,7 @@ test('header, groups and tiles show what the Brain reported', async () => {
 	await expect(busy.getByTestId('seat-card')).toContainText(task.title);
 	await expect(busy.getByTestId('seat-job')).toContainText('Newsletter prüfen');
 	await expect(busy.getByTestId('seat-since')).toHaveText(/^seit (39|40|41) Min\.$/);
-	await expect(busy.getByTestId('seat-last-sign')).toHaveText(/^Lebenszeichen vor [234] Min\.$/);
+	await expect(busy.getByTestId('seat-last-sign')).toHaveText(/^zuletzt aktiv \d\d:\d\d$/);
 	await expect(busy.getByTestId('seat-deadline')).toHaveText(/^\s*Frist \d\d\.\d\d\., \d\d:\d\d\s*$/);
 	await expect(busy.getByTestId('seat-tag')).toHaveText('Vorrang');
 

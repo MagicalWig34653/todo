@@ -22,7 +22,7 @@ describe('queueView splits the queue like the Brain hands out seats', () => {
 	it('counts in words', () => {
 		expect(queueCountText(view)).toBe('2 warten · 2 hängen fest');
 		expect(queueCountText(queueView(snap([entry('x')])))).toBe('1 wartet');
-		expect(queueCountText(queueView(snap([])))).toBe('Nichts wartet');
+		expect(queueCountText(queueView(snap([])))).toBe('leer');
 	});
 	it('works with an old server without queue', () => expect(queueView({ seats: [] }).ranked).toEqual([]));
 });
