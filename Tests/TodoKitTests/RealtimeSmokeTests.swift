@@ -40,6 +40,32 @@ final class RealtimeSmokeTests: XCTestCase {
             while Date() < deadline, upstreamTypes.upstream("response.done").count < 2 {
                 try await Task.sleep(nanoseconds: 250_000_000)
             }
+            // A real spoken sentence (OpenAI speech, PCM 24 kHz) shows whether speech_started carries the item_id that the
+            // consent rule relies on, and whether the transcript names the same item. Only ids are compared, never printed.
+            let tts = try await f.app.app.client.post(URI(string: config.baseURL + "/v1/audio/speech")) { req in
+                req.headers.bearerAuthorization = .init(token: key)
+                try req.content.encode(["model": "gpt-4o-mini-tts", "voice": "alloy", "input": "Ja, genau.", "response_format": "pcm"])
+            }
+            let pcm = tts.body.map { Data(buffer: $0) } ?? Data()
+            XCTAssertEqual(tts.status, .ok, "speech for the spoken test sentence")
+            for start in stride(from: 0, to: pcm.count, by: 4_800) {
+                let chunk = pcm.subdata(in: start..<min(start + 4_800, pcm.count)).base64EncodedString()
+                await session.fromClient("{\"type\":\"audio\",\"audio\":\"\(chunk)\"}")
+            }
+            for _ in 0..<15 { await session.fromClient("{\"type\":\"audio\",\"audio\":\"\(Data(count: 4_800).base64EncodedString())\"}") }
+            let heard = Date().addingTimeInterval(20)
+            while Date() < heard, upstreamTypes.upstream("conversation.item.input_audio_transcription.completed").isEmpty {
+                try await Task.sleep(nanoseconds: 250_000_000)
+            }
+            let startedIDs = upstreamTypes.upstream("input_audio_buffer.speech_started").map { $0["item_id"] as? String ?? "" }
+            let transcriptIDs = Set(upstreamTypes.upstream("conversation.item.input_audio_transcription.completed").compactMap { $0["item_id"] as? String })
+            let withID = startedIDs.filter { !$0.isEmpty }
+            print("SMOKE speech_started:", startedIDs.count, "davon mit item_id:", withID.count,
+                  "Transkript-Items gleich:", !withID.isEmpty && transcriptIDs.isSubset(of: Set(withID)))
+            XCTAssertFalse(startedIDs.isEmpty, "the spoken sentence was detected")
+            XCTAssertEqual(withID.count, startedIDs.count, "speech_started carries item_id")
+            XCTAssertFalse(transcriptIDs.isEmpty, "the sentence was transcribed")
+            XCTAssertTrue(transcriptIDs.isSubset(of: Set(withID)), "transcripts name the items of speech_started")
             await link.close()
             var seen: [String: Int] = [:]
             for e in upstreamTypes.upstream { seen[e["type"] as? String ?? "?", default: 0] += 1 }
