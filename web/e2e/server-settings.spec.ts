@@ -71,15 +71,15 @@ test('mail: dependency errors are explained, then mail is switched on without re
 	await expect(admin.getByTestId('server-settings-mail')).toBeVisible();
 	await expect(field(admin, 'mail.enabled')).toHaveAttribute('data-origin', 'default');
 	// Not enabled yet: the test says so.
-	await admin.getByTestId('srv-test').click();
-	await expect(admin.getByTestId('srv-message')).toHaveAttribute('data-kind', 'error');
-	await expect(admin.getByTestId('srv-message')).toContainText('nicht eingeschaltet');
+	await admin.getByTestId('server-settings-mail').getByTestId('srv-test').click();
+	await expect(admin.getByTestId('server-settings-mail').getByTestId('srv-message')).toHaveAttribute('data-kind', 'error');
+	await expect(admin.getByTestId('server-settings-mail').getByTestId('srv-message')).toContainText('nicht eingeschaltet');
 
 	// Switching on without a server is rejected with a message naming the setting.
 	await admin.getByTestId('srv-input-mail.enabled').check();
-	await admin.getByTestId('srv-save').click();
-	await expect(admin.getByTestId('srv-message')).toHaveAttribute('data-kind', 'error');
-	await expect(admin.getByTestId('srv-message')).toContainText('SMTP-Server');
+	await admin.getByTestId('server-settings-mail').getByTestId('srv-save').click();
+	await expect(admin.getByTestId('server-settings-mail').getByTestId('srv-message')).toHaveAttribute('data-kind', 'error');
+	await expect(admin.getByTestId('server-settings-mail').getByTestId('srv-message')).toContainText('SMTP-Server');
 	await expect(field(admin, 'mail.enabled')).toHaveAttribute('data-origin', 'default');
 
 	await admin.getByTestId('srv-input-mail.smtpHost').fill('127.0.0.1');
@@ -87,18 +87,18 @@ test('mail: dependency errors are explained, then mail is switched on without re
 	await admin.getByTestId('srv-input-mail.smtpPort').fill(SINK_PORT);
 	await admin.getByTestId('srv-input-mail.from').fill('todolino@example.org');
 	await admin.getByTestId('srv-input-mail.fromName').fill('Todolino E2E');
-	await admin.getByTestId('srv-save').click();
-	await expect(admin.getByTestId('srv-message')).toHaveAttribute('data-kind', 'ok');
+	await admin.getByTestId('server-settings-mail').getByTestId('srv-save').click();
+	await expect(admin.getByTestId('server-settings-mail').getByTestId('srv-message')).toHaveAttribute('data-kind', 'ok');
 	await expect(field(admin, 'mail.enabled')).toHaveAttribute('data-origin', 'db');
 	await expect(field(admin, 'mail.smtpHost')).toHaveAttribute('data-origin', 'db');
 	await expect(admin.getByTestId('srv-input-mail.enabled')).toBeChecked();
 
 	// Hot reload: the very next test already uses the new configuration.
 	const before = mails().length;
-	await admin.getByTestId('srv-test-to').fill('empfaenger@example.org');
-	await admin.getByTestId('srv-test').click();
-	await expect(admin.getByTestId('srv-test-result')).toHaveAttribute('data-ok', 'true');
-	await expect(admin.getByTestId('srv-test-result')).toContainText('empfaenger@example.org');
+	await admin.getByTestId('server-settings-mail').getByTestId('srv-test-to').fill('empfaenger@example.org');
+	await admin.getByTestId('server-settings-mail').getByTestId('srv-test').click();
+	await expect(admin.getByTestId('server-settings-mail').getByTestId('srv-test-result')).toHaveAttribute('data-ok', 'true');
+	await expect(admin.getByTestId('server-settings-mail').getByTestId('srv-test-result')).toContainText('empfaenger@example.org');
 	await expect.poll(() => mails().slice(before).filter((m) => m.to.includes('empfaenger@example.org')).length, { timeout: 15_000 }).toBeGreaterThan(0);
 	await shot(admin, 'server-mail');
 
@@ -116,8 +116,8 @@ test('secrets: set, shown only as "gesetzt" with fingerprint, never in the page 
 	await admin.getByTestId('srv-input-attachments.s3AccessKey').fill('AKIAE2ESECRETKEY01');
 	await admin.getByTestId('srv-secret-change-attachments.s3SecretKey').click();
 	await admin.getByTestId('srv-input-attachments.s3SecretKey').fill('e2e-secret-value-9f3a');
-	await admin.getByTestId('srv-save').click();
-	await expect(admin.getByTestId('srv-message')).toHaveAttribute('data-kind', 'ok');
+	await admin.getByTestId('server-settings-attachments').getByTestId('srv-save').click();
+	await expect(admin.getByTestId('server-settings-attachments').getByTestId('srv-message')).toHaveAttribute('data-kind', 'ok');
 	await expect(admin.getByTestId('srv-secret-attachments.s3AccessKey')).toContainText('gesetzt');
 	await expect(field(admin, 'attachments.s3SecretKey')).toContainText('Fingerabdruck');
 	await expect(admin.locator('body')).not.toContainText('AKIAE2ESECRETKEY01');
@@ -126,8 +126,8 @@ test('secrets: set, shown only as "gesetzt" with fingerprint, never in the page 
 	expect(raw).not.toContain('AKIAE2ESECRETKEY01');
 	expect(raw).not.toContain('e2e-secret-value-9f3a');
 	// Storage test: database storage is in use, so only the database is checked.
-	await admin.getByTestId('srv-test').click();
-	await expect(admin.getByTestId('srv-test-result')).toHaveAttribute('data-ok', 'true');
+	await admin.getByTestId('server-settings-attachments').getByTestId('srv-test').click();
+	await expect(admin.getByTestId('server-settings-attachments').getByTestId('srv-test-result')).toHaveAttribute('data-ok', 'true');
 	await shot(admin, 'server-speicher');
 });
 
@@ -147,8 +147,8 @@ test('environment wins: a variable locks the setting; restart-only settings are 
 	await admin.getByTestId('srv-input-maintenance.syncRetentionDays').fill('99999');
 	await expect(admin.getByTestId('srv-hint-maintenance.syncRetentionDays')).toContainText('Höchstens 3650');
 	await admin.getByTestId('srv-input-maintenance.syncRetentionDays').fill('30');
-	await admin.getByTestId('srv-save').click();
-	await expect(admin.getByTestId('srv-message')).toHaveAttribute('data-kind', 'ok');
+	await admin.getByTestId('server-settings-maintenance').getByTestId('srv-save').click();
+	await expect(admin.getByTestId('server-settings-maintenance').getByTestId('srv-message')).toHaveAttribute('data-kind', 'ok');
 	await expect(field(admin, 'maintenance.syncRetentionDays')).toHaveAttribute('data-origin', 'db');
 	await admin.getByTestId('srv-reset-maintenance.syncRetentionDays').click();
 	await expect(field(admin, 'maintenance.syncRetentionDays')).toHaveAttribute('data-origin', 'default');
@@ -163,13 +163,13 @@ test('conflict: a change by someone else is reported instead of overwritten', as
 	const other = await admin.request.put('/v1/admin/settings/limits.loginLimit', { ...json, data: { value: 70, version: 0 } });
 	expect(other.status()).toBe(200);
 	await admin.getByTestId('srv-input-limits.loginLimit').fill('80');
-	await admin.getByTestId('srv-save').click();
-	await expect(admin.getByTestId('srv-message')).toHaveAttribute('data-kind', 'conflict');
+	await admin.getByTestId('server-settings-limits').getByTestId('srv-save').click();
+	await expect(admin.getByTestId('server-settings-limits').getByTestId('srv-message')).toHaveAttribute('data-kind', 'conflict');
 	await expect(admin.getByTestId('srv-input-limits.loginLimit')).toHaveValue('70');
 	// With the fresh version the change goes through.
 	await admin.getByTestId('srv-input-limits.loginLimit').fill('80');
-	await admin.getByTestId('srv-save').click();
-	await expect(admin.getByTestId('srv-message')).toHaveAttribute('data-kind', 'ok');
+	await admin.getByTestId('server-settings-limits').getByTestId('srv-save').click();
+	await expect(admin.getByTestId('server-settings-limits').getByTestId('srv-message')).toHaveAttribute('data-kind', 'ok');
 	await expect(admin.getByTestId('srv-input-limits.loginLimit')).toHaveValue('80');
 });
 
@@ -197,7 +197,7 @@ test('a non-admin does not see the area and the API refuses', async ({ browser }
 	await member.goto('/settings');
 	await expect(member.getByTestId('settings-hub')).toBeVisible();
 	await expect(member.getByTestId('settings-group-admin')).toHaveCount(0);
-	await expect(member.getByTestId('settings-link-verwaltung-mail')).toHaveCount(0);
+	await expect(member.getByTestId('settings-link-verwaltung-zustellung')).toHaveCount(0);
 	await member.goto('/settings/admin-mail');
 	await expect(member.getByTestId('admin-denied')).toBeVisible();
 	await expect(member.getByTestId('server-settings-mail')).toHaveCount(0);

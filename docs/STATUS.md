@@ -1,5 +1,30 @@
 # Status
 
+## 05.12.2026: Review nennt die anzusehenden Anhänge (Karte `4667F414`, f-c08545c4, Branch `k1/review-anhaenge`)
+
+- `request_review` (MCP und REST) nimmt optional `attachmentIDs` (1 bis 20 fertige Anhänge derselben Karte, jeder Typ; sonst 422 `invalid_review_attachments`). Vertrag `command-center.yaml` 1.15.0, Handbuch 1.82.0, Migration `AddReviewAttachments`.
+- PWA: die Review zeigt nur diese Dateien; die übrigen Anhänge der Karte sind unter „Übrige Anhänge der Karte (n)“ eingeklappt. Im Karten-Chat sind die reinen Datei-Nachrichten dann ebenfalls eingeklappt. Ohne Liste wie bisher. Apple-App unverändert.
+- Tests: `ReviewAttachmentsTests` (rot: 23 Fehlschläge vor der Umsetzung), E2E `web/e2e/review-attachments.spec.ts`; Bilder `docs/screenshots/4667f414/`. Kein Deploy.
+
+## Nachtrag 05.12.2026: Abnahme „Needs changes“ am Sofort-Platz (`0812C8D9`, f-1a854839; nur PWA und Texte)
+
+- Die Kachel verspricht nichts mehr: Das Brain holt vergebene Karten noch nicht ab (Gegenstück `08F8989E` fehlt). Wer es baut, ändert `seats.instant.hint`/`.waiting` mit.
+- Ein Wort „Vergeben“: Summenzeile „… · 0 belegt · 1 vergeben“, im Lagebild nicht gezählt.
+- Ablehnung: eine Meldung mit Kartentitel; fehlgeschlagene Suche hat „Erneut versuchen“.
+- Bilder am Stand nach PR #38 (Weg über „Für dich“ → „Mehr“) samt gesperrt, Suche läuft/fehlgeschlagen, Hinweis, nur lesbar: `docs/screenshots/sofort-platz/`.
+- Grün: lokal Vitest, svelte-check, E2E `seats-instant` 8, `seats` 14, `-situation` 7, `-team` 17, `-queue`, `-orchestrator`; PR #60 gemergt (`e77ffa7e`), CI und E2E auf `main` grün.
+- Randbefund: `seats.spec` ist mit `SEATS_REAL=1` rot (der Server ergänzt seit `seats.yaml` 1.5.0 den Kartentitel); CI läuft ohne die Variable.
+- Offen: `08F8989E`; die selbst entschiedenen Punkte im ADR 0049 sind nicht bestätigt.
+
+## Nachtrag 05.12.2026: Flake `cold-start-requests` (11 statt 10 Aufrufe) behoben (Karte `73582398`, f-f746f584; nur PWA, kein Deploy)
+
+- **Ursache:** Kam die Antwort auf die Projekt-Einstellungen vor dem Aufbau der Projektseite an (langsames `/v1/projects`), las die Seite sie ein zweites Mal. Diese zweite Antwort startete den Lade-Effekt neu (`reload` las `display` mitverfolgt): `tasks` ein zweites Mal, solange `board` noch lief. 9 + 2 = 11.
+- **Fix (`ProjectPage.svelte`):** `refreshPrefs(5_000)`; `reload` im Effekt mit `untrack` (Abhängigkeiten stehen dort ausdrücklich). Grenze unverändert 10.
+- **Test:** `cold-start-requests.spec.ts`, „slow projects and board do not make the project page read anything twice“ (verzögert `/v1/projects` und `board`). Vorher rot (11 Aufrufe, Einstellungen 2×, gleiche Folge wie CI-Lauf `47326735858`), danach 20× grün, alle 40 Kaltstarts 9 Aufrufe.
+- **Zweiter Test:** „a late second prefs read does not load the cards again“ (`/v1/projects` 5,5 s). Ohne `untrack` rot (`tasks` 3× statt 2×). Der Test mit erzwungener Reihenfolge prüft nur Doppellesungen: seine Verzögerungen reißen unter Last die 3-s-Kappe (1 von 20 Läufen, 16 Aufrufe ohne Dopplung). Die Grenze 10 bleibt im ursprünglichen Test.
+- **Prüfung (05.12.):** Spec 20× grün (je 3 Tests); volle lokale Suite (`scripts/web-check.sh`, Chromium, natives Backend) OK: vitest 1180, alle Specs außer `mail`, `server-settings`, `review-variants-demo`, `deploy-variant-a`, `deploy-private`, `assistant-chat` (brauchen SMTP/Container). Gegenleser ohne Blocker.
+- **Offen:** Öffnet jemand ein Projekt innerhalb von 5 s nach dem letzten Lesen der Einstellungen, kommt ein neu abgeleiteter Modus erst mit der Live-Aktualisierung.
+
 ## Nachtrag 04.12.2026 – Blöcke holen (Karte `491F9845`, Erwartung f-15fd813d; Branch `k1/bloecke-holen`, kein Deploy)
 
 - Einzelne Abschnitte einer geänderten Server-Datei gehen per Pull Request ins Repo; der Rest der Repo-Datei bleibt Byte für Byte.
@@ -35,10 +60,19 @@
 - Beleg B1: die echte Meldung von `tools/seats.py` (4.12. 23:40, unverändert) an eine Wegwerfinstanz: `PUT /v1/seats` 200, kein `invalid_seats`, 24/24 Plätze, 21/21 Urteile (`E2E_SEATS_REAL_REPORT=<datei>`, Spec `seats-real-report`).
 - Offen für die Orchestrator-Seite: `orders` als eigene Liste senden (die Brücke über `queue` ist Übergang); „wartet grundlos“ in `header.verdicts` getrennt zählen.
 
+## Nachtrag 05.12.2026: UX-Umbau Schritt 6, Einstellungen in 10 Seiten (`CA6A7FE4`, Erwartung f-23bb867c; nur PWA, kein Deploy)
+
+- Neu: 10 Einstellungsseiten mit Abschnitten und Sprungmarken, Seite „Agenten-Zugriff“; alte Adressen springen zum Abschnitt. Zuordnung [UX-EINSTELLUNGEN.md](UX-EINSTELLUNGEN.md), Entscheidung in ENTSCHEIDUNGEN.md.
+- Code: `web/src/lib/settingsNav.ts` (einzige Quelle), `SettingsView.svelte`, `routing.ts` (Anker). Kein Server-, Vertrags- oder Migrationsanteil.
+- Test zuerst rot: Commit `b2b8af16` (`tests/settingsPages.test.ts`, `e2e/settings-pages.spec.ts`).
+- Gegenlesen ohne offene Funde, Bilder und Abnahme: `design/ux-konzept/schritt-6/`. E2E lokal je betroffener Spec grün.
+- Offen: doppelte Titel (Abschnitt/Karte), „Teams verwalten“ ohne Wirkung auf der Teams-Seite.
+- Nicht enthalten: verbindungszentrierte Ansicht von „Agenten-Zugriff“ (Schalter „Vollmacht“ je Verbindung), eigener Schritt.
+
 ## Nachtrag 04.12.2026: Karte von Hand an den Sofort-Platz (`0812C8D9`, Erwartung f-1a854839; Backend + PWA, kein Deploy)
 
 - Neu: Auf der Plätze-Ansicht „Karte wählen“ am Sofort-Platz (Suche, ohne Drag-and-drop), „Vergeben“ mit „Zurücknehmen“. Entscheidungen: ADR 0049, Ergänzung.
-- Server: `PUT/DELETE /v1/seats/instant`, `instant` in `GET /v1/seats` und `get_seats` (`contracts/seats.yaml` 1.4.0, Migration `CreateSeatAssignments`, Handbuch 1.79.0).
+- Server: `PUT/DELETE /v1/seats/instant`, `instant` in `GET /v1/seats` und `get_seats` (`contracts/seats.yaml` 1.4.0, Migration `CreateSeatAssignments`, Handbuch 1.81.0).
 - Mit der Warteschlange (`15E7AF83`): nie Wunsch `startNow` und Karte von Hand zugleich (`409 instant_busy`); der Kasten zeigt „Vergeben“.
 - Test zuerst rot: Commit `aa677db2`.
 - Nachgebessert aus der Selbstabnahme: Der Platz heißt auch beim Laufen „Dein Platz“; eine abgelehnte Karte verschwindet aus der Trefferliste (Tests `30d15201`; rot belegt nur der Unit-Test, die E2E-Rot-Probe brach schon beim Typ-Check ab).
@@ -144,6 +178,16 @@
   - E2E lokal: `seats` 14, `seats-queue` 9 (+1 übersprungen), `seats-team` 17; `seats-situation` fand einen Leerzeichen-Fehler (`708170ef`), Neulauf mit Bildern siehe Karte.
 - **Offen:** Orchestrator-Seite (`seats.py`, `lino_auftraege.py`, HITL-Kind) meldet die Felder noch nicht; Feldnamen als Kommentar an Karte 42EBA1D0. Apple folgt später. UX-Schritt 4 bindet `SituationHead`/`BrainOrders` ein statt nachzubauen.
 
+## Nachtrag 05.12.2026 – Zeitanzeige, Abnahme Runde 3 (Karte `330C57F8`, f-db3b4659; Branch `t3/zeitanzeige-r3`, kein Deploy)
+
+- Anlass: Abnahme R2 (`runtime/abnahmen/f-db3b4659.md`) mit einem mittleren Befund und Nits. Lino hatte C0669DC8 schon angenommen, hat aber die Änderungen aus R2 noch nicht gesehen.
+  - **Leerzeichen vor „·“:** Svelte kürzt Leerzeichen am Anfang eines `{#if}` weg, deshalb steht dort jetzt `{' · '}`. Betroffen sind 8 Stellen: CardDetailBody, ForYouView, CardReport, ProjectTransferDialog, DeployComparison (2×), QuestionAnswer und ReviewDecision (`354f2b4e`).
+  - **Board-Karte:** Sie behält bewusst die Kurzform „geändert“. „zuletzt geändert gerade eben“ passt in schmalen Spalten nicht (E2E-Prüfung „nicht abgeschnitten“ war rot), die Begründung steht in `TaskTimes.svelte` (`197a2ac6`).
+  - **Zeitangabe bricht nicht in sich um:** Am Handy stand „vor 2 / Std.“ auf zwei Zeilen, jetzt hat `<time>` `whitespace-nowrap` (Test `43574318`, Behebung `a57c5a3d`).
+  - **Bilder:** 8 neue Bilder „Runde 3“ aus einem gealterten Datensatz (Aufgabe vor 3 Tagen erstellt, vor 2 Std. geändert, Review vor 3 Std. angefragt, vor 2 Std. entschieden). Die 8 Bilder aus Runde 1 sind zum Löschen beantragt (delete_attachment); die Bestätigung durch Lino steht aus.
+- **Prüfung:** Tests zuerst (`8dc87f74`, `43574318`), E2E jeweils rot belegt. E2E `timestamps` grün auf `e058cd3f` (= `a57c5a3d` vor dem Rebase): Chromium, WebKit und mobile Safari je 8/8. vitest timestamps 14/14, svelte-check 0 Fehler.
+- **Lehre:** Ein fremdes Wegwerf-Backend auf demselben Port lässt die E2E-Registrierung scheitern („Code ungültig“). Vor dem Start den Port prüfen.
+
 ## Nachtrag 04.12.2026 (spät) – Zeitanzeige, Abnahme Runde 2 (Karte `330C57F8`, f-db3b4659; Branch `t3/zeitanzeige-r2`, kein Deploy)
 
 - Lino hat Review C0669DC8 angenommen; die Abnahme (`runtime/abnahmen/f-db3b4659.md`, Needs changes) ist trotzdem abgearbeitet:
@@ -192,7 +236,7 @@
   - Jetzt laufen Build und Deploy in getrennten Jobs; der Artefaktname trägt den Versuch und geht per Job-Output an den Deploy-Job.
 - **pipeline-e2e:** Die `sqlite3`-CLI hatte keinen busy timeout und brach während Server-Schreibzugriffen mit Exit 5 ab. Jetzt wartet sie bis zu 5 s (`.timeout 5000`).
 - **Offen:**
-  - `cold-start-requests`: 11 statt höchstens 10 Aufrufe vor dem ersten Inhalt, ein doppelter Lesezugriff der App. Das braucht eine Produktänderung, nicht diesen Auftrag.
+  - `cold-start-requests`: 11 statt höchstens 10 Aufrufe vor dem ersten Inhalt, ein doppelter Lesezugriff der App. Das braucht eine Produktänderung, nicht diesen Auftrag. (Behoben am 05.12.2026, Karte `73582398`.)
   - `assignment:340`: Der Hinweis nach einem fehlgeschlagenen „Für mich“ kam nicht innerhalb von 5 s. Die Ursache ist nicht belegt.
 
 ## Nachtrag 03.12.2026 – Claude-API Stufe 1, Chat-Antworten des Servers (Karte `A3402FAD`, Branch `t3/claude-api-chat-stufe1`; kein Deploy, kein echter API-Aufruf)

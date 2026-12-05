@@ -124,7 +124,7 @@
 							<div class="min-w-0 flex-1">
 								<div class="truncate font-medium">{r.name}</div>
 								<div class="text-muted-foreground text-xs">
-									{t('settings.admin.transfer.tasks', { count: r.taskCount })}{#if r.parentName} · {t('settings.admin.transfer.inParent', { name: r.parentName })}{/if}
+									{t('settings.admin.transfer.tasks', { count: r.taskCount })}{#if r.parentName}{' · '}{t('settings.admin.transfer.inParent', { name: r.parentName })}{/if}
 								</div>
 							</div>
 						</li>

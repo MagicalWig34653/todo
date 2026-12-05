@@ -8,11 +8,6 @@ public enum AttachmentStorageKind: String, Sendable, CaseIterable {
     case s3
 }
 
-enum AttachmentConfigError: Error, CustomStringConvertible {
-    case invalid(String)
-    var description: String { if case .invalid(let message) = self { return message }; return "" }
-}
-
 public enum AttachmentLimits {
     /// Default per-file limit (10 MiB), documented in docs/adr/0013-anhaenge-in-datenbank.md.
     public static let defaultMaxBytes = 10 * 1024 * 1024

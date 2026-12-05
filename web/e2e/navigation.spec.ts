@@ -130,8 +130,8 @@ test('search contains saved filters and labels', async () => {
 test('old addresses redirect', async () => {
 	const pairs: [string, RegExp][] = [
 		['/today', /\/tasks$/], ['/upcoming', /\/tasks\/upcoming$/], ['/up-next', /\/tasks\/up-next$/], ['/inbox', /\/tasks\/inbox$/], ['/calendar', /\/tasks\/calendar$/],
-		['/heute', /\/tasks$/], ['/filter', /\/search$/], ['/teams', /\/settings\/teams$/], ['/agents', /\/settings\/agents$/], ['/help', /\/settings\/getting-started$/],
-		['/help/shortcuts', /\/settings\/shortcuts$/], ['/help/claude-code', /\/settings\/mcp$/]
+		['/heute', /\/tasks$/], ['/filter', /\/search$/], ['/teams', /\/settings\/teams$/], ['/agents', /\/settings\/agent-access#agents$/], ['/help', /\/settings\/help#getting-started$/],
+		['/help/shortcuts', /\/settings\/help#shortcuts$/], ['/help/claude-code', /\/settings\/agent-access#mcp$/]
 	];
 	for (const [old, now] of pairs) {
 		await page.goto(old);
@@ -147,7 +147,7 @@ test('desktop: name at the bottom opens the settings, a team row opens that team
 	await expect(page).toHaveURL(/\/settings$/);
 	await expect(page.getByTestId('menu-settings')).toHaveCount(0);
 	// What the old account popover held is in the settings: appearance, permissions, help, sign out.
-	for (const e of ['darstellung', 'berechtigungen', 'erste-schritte']) await expect(page.getByTestId(`settings-link-${e}`), e).toBeVisible();
+	for (const e of ['darstellung', 'teams', 'hilfe']) await expect(page.getByTestId(`settings-link-${e}`), e).toBeVisible();
 	await expect(page.getByTestId('settings-logout')).toHaveText('Abmelden');
 	await page.getByTestId('sidebar-teams').getByRole('button', { name: 'Familie' }).click();
 	await expect(page).toHaveURL(/\/settings\/teams$/);
@@ -159,18 +159,20 @@ test('desktop: name at the bottom opens the settings, a team row opens that team
 
 test('settings hold teams, agents and help', async () => {
 	await page.goto('/settings/teams');
-	await expect(page.getByTestId('view-heading')).toHaveText('Teams');
+	await expect(page.getByTestId('view-heading')).toHaveText('Teams & Freigaben');
 	await expect(page.getByRole('button', { name: 'Team anlegen' })).toBeVisible();
 	await page.goto('/settings/agents');
-	await expect(page.getByTestId('view-heading')).toHaveText('Agenten & Runner');
+	await expect(page).toHaveURL(/\/settings\/agent-access#agents$/);
+	await expect(page.getByTestId('view-heading')).toHaveText('Agenten-Zugriff');
 	await expect(page.getByRole('heading', { name: 'Runner koppeln' })).toBeVisible();
 	// One entry for agents and runners (B3); the old page address leads there.
 	await expect(page.getByTestId('settings-link-runner')).toHaveCount(0);
 	await page.goto('/settings/runner');
-	await expect(page).toHaveURL(/\/settings\/agents$/);
+	await expect(page).toHaveURL(/\/settings\/agent-access#agents$/);
 	await page.goto('/settings/shortcuts');
-	await expect(page.getByTestId('view-heading')).toHaveText('Tastaturkürzel');
-	await expect(page.getByTestId('settings-group-help')).toBeVisible();
+	await expect(page.getByTestId('view-heading')).toHaveText('Hilfe');
+	await expect(page.getByTestId('shortcut-list')).toBeVisible();
+	await expect(page.getByTestId('settings-link-hilfe')).toBeVisible();
 });
 
 test('phone: tab bar with the areas, no drawer, "Projekte" shows recent projects and the tree', async () => {
@@ -198,5 +200,5 @@ test('phone: tab bar with the areas, no drawer, "Projekte" shows recent projects
 	await page.getByTestId('account-menu').click();
 	await expect(page).toHaveURL(/\/settings$/);
 	await expect(page.getByTestId('settings-link-teams')).toBeVisible();
-	await expect(page.getByTestId('settings-link-erste-schritte')).toBeVisible();
+	await expect(page.getByTestId('settings-link-hilfe')).toBeVisible();
 });
