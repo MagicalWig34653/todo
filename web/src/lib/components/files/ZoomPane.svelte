@@ -77,6 +77,16 @@
 		}
 	}
 	function touchmove(e: TouchEvent) {
+		if (!pinch && swipe?.top && e.touches.length === 1) {
+			// Swipe down from the very top closes (checked while moving: the browser may cancel the touch once it starts to scroll).
+			const dx = e.touches[0].clientX - swipe.x;
+			const dy = e.touches[0].clientY - swipe.y;
+			if ((pane?.scrollTop ?? 1) <= 0 && dy > 110 && Math.abs(dx) < dy / 2) {
+				swipe = null;
+				onclose?.();
+			}
+			return;
+		}
 		if (!pinch || e.touches.length !== 2) return;
 		e.preventDefault();
 		const mid = local((e.touches[0].clientX + e.touches[1].clientX) / 2, (e.touches[0].clientY + e.touches[1].clientY) / 2);
@@ -92,9 +102,7 @@
 		if (!swipe || !t0 || e.touches.length > 0) return;
 		const dx = t0.clientX - swipe.x;
 		const dy = t0.clientY - swipe.y;
-		const start = swipe;
 		swipe = null;
-		if (start.top && (pane?.scrollTop ?? 1) <= 0 && dy > 110 && Math.abs(dx) < dy / 2) return void onclose?.();
 		if (Math.abs(dx) < 12 && Math.abs(dy) < 12) {
 			const now = e.timeStamp;
 			if (now - lastTap.at < 320 && Math.hypot(t0.clientX - lastTap.x, t0.clientY - lastTap.y) < 40) {
@@ -105,6 +113,10 @@
 				zoomTo(toggleScale(scale, fit), p.x, p.y);
 			} else lastTap = { at: now, x: t0.clientX, y: t0.clientY };
 		}
+	}
+	function touchcancel() {
+		pinch = null;
+		swipe = null;
 	}
 	/** Mouse: double click. A touch double tap already did it (the browser may still send a dblclick after it). */
 	function dblclick(e: MouseEvent) {
@@ -131,11 +143,13 @@
 		el.addEventListener('touchstart', touchstart, { passive: false });
 		el.addEventListener('touchmove', touchmove, { passive: false });
 		el.addEventListener('touchend', touchend, { passive: false });
+		el.addEventListener('touchcancel', touchcancel);
 		el.addEventListener('wheel', wheel, { passive: false });
 		return () => {
 			el.removeEventListener('touchstart', touchstart);
 			el.removeEventListener('touchmove', touchmove);
 			el.removeEventListener('touchend', touchend);
+			el.removeEventListener('touchcancel', touchcancel);
 			el.removeEventListener('wheel', wheel);
 		};
 	});
