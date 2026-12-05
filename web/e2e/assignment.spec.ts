@@ -350,8 +350,21 @@ test('a failing "Für mich" does not take the feed with it', async () => {
 	// Once shown, a later failure keeps "Für mich" as it was and still takes over the new feed.
 	await ben.goto('/for-you');
 	await expect(ben.getByTestId('for-you-mine')).toHaveAttribute('aria-pressed', 'true');
-	await fail();
+	// The reload after the answer is held until a live refresh (silent by design) has started over it: the newer call
+	// takes the data, but the failure of the reload must still be reported (card C1A4A15C, the CI flake of PR #36).
+	let calls = 0;
+	let open = () => {};
+	const gate = new Promise<void>((r) => (open = r));
+	await ben.route(broken, async (r) => {
+		if (++calls === 1) await Promise.race([gate, new Promise((t) => setTimeout(t, 10_000))]);
+		await r.fulfill({ status: 500, json: { error: true, reason: 'boom' } });
+	});
 	await forMeCard(ben, 'Passt der Termin?').getByTestId('question-option').filter({ hasText: 'Ja' }).click();
+	await expect.poll(() => calls).toBe(1);
+	await createTask('Aenderung waehrend der Antwort');
+	// Usually the live refresh comes within a second; if it does not, the reload is released anyway (no race then).
+	for (let i = 0; i < 50 && calls < 2; i++) await ben.waitForTimeout(100);
+	open();
 	await expect(ben.getByTestId('notice')).toBeVisible();
 	await expect(forMeCard(ben, 'Karte zuweisen')).toBeVisible();
 	await ben.getByTestId('for-you-all').click();

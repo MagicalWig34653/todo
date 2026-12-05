@@ -1,5 +1,13 @@
 # Status
 
+## Nachtrag 05.12.2026 – E2E-Flake „Für mich“-Hinweis (Karte `C1A4A15C`, f-2b318b03; Branch `k6/e2e-flake-assignment`, kein Deploy)
+
+- Ursache: `load()` in `ForYouView.svelte` brach bei einem neueren Aufruf ab, bevor es den `/v1/for-me`-Fehler meldete. Der neuere Aufruf war der stille Live-Refresh nach der Antwort, also kein Hinweis. CI-Snapshot (Lauf 47257829173): Feed schon aktuell, kein `notice`.
+- Fix: Ein verdrängter Aufruf meldet seinen Fehler trotzdem, die Daten bleiben beim neuesten (`docs/entscheidungen.md`).
+- Test: `assignment.spec.ts` hält das Nachladen fest, bis ein Live-Refresh startet (höchstens 5 s). Lokal ohne Fix 2/2 rot (`~/.cache/k6-flake/logs/rot`), mit Fix 20 frische Läufe (je eigenes Backend, `--repeat-each` geht wegen des einmaligen Bootstrap-Kontos nicht).
+- Beobachtung: In 1 von 3 Läufen kam der Live-Refresh von „Für dich“ nach einer fremden Änderung 10 s lang nicht (andere Abonnenten luden). Der Test wartet deshalb nicht hart darauf; Ursache offen.
+- Offen: `e2e.yml` testet nur veröffentlichte Images, die es nur von main gibt (`docker-publish.yml`). Ein Dispatch auf dem PR-Branch prüft die neue Spec also gegen die alte PWA; der grüne Beleg kommt mit dem Image des Merge-Commits.
+
 ## Nachtrag 05.12.2026 (R2): Sofort-Platz nach zweiter Abnahme (`0812C8D9`, f-1a854839; nur PWA und Texte)
 
 - Der Sofort-Platz heißt mit Karte „Wartet auf Start“; „vergeben“ bleibt den Aufträgen ans Brain.

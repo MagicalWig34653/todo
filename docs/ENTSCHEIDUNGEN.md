@@ -175,6 +175,11 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Je eine Funktion für Namen/Titel (`boundedText`, Grenze und Fehlercode als Parameter), JSON-Textfeld (`optionalString`), Teillisten (`Array.chunked`) und den APNs-Sender (`APNsSender.configured`). Neue Stellen nutzen diese.
 - Grund: Eine Korrektur am Parser wirkt überall. Verhalten unverändert; `Tests/TodoKitTests/SharedHelperTests.swift` hält die Entscheidungen aller drei Regelwerke als Tabelle fest.
 
+## Verdrängtes Nachladen meldet seinen Fehler trotzdem (05.12.2026, Karte C1A4A15C)
+
+- Entscheidung: Bei „Für dich“ übernimmt weiterhin nur der neueste `load()`-Aufruf die Daten. Ein verdrängter Aufruf meldet aber den Fehler von `GET /v1/for-me` an seinen Aufrufer (`ForYouView.svelte`). Fehler von `GET /v1/for-you` hielten es schon so.
+- Grund: Der Live-Refresh ist absichtlich still. Startet er während des Nachladens nach einer Antwort, ging der Hinweis verloren (E2E-Flake `assignment.spec.ts` „a failing "Für mich" …“, PR #36). Der Test hält das Nachladen jetzt fest, bis ein Live-Refresh gestartet ist, und prüft so die Race in jedem Lauf.
+
 ## UX-Umbau Schritt 6: Einstellungen in 10 Seiten (05.12.2026, Karte CA6A7FE4)
 
 - Entscheidung:

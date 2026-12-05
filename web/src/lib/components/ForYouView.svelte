@@ -107,7 +107,12 @@
 				needsKind('question') ? api.listQuestions({ state: 'open', limit: MAX_LIST_LIMIT }).catch(() => questions) : [],
 				needsKind('review') ? api.listReviews({ state: 'pending', limit: MAX_LIST_LIMIT }).catch(() => reviews) : []
 			]);
-			if (my !== seq) return;
+			// A newer call takes the data, but this caller still reports its failure: the newer one may be a silent
+			// live refresh, and the reload after an answer would lose its notice (card C1A4A15C).
+			if (my !== seq) {
+				if (failure) throw failure;
+				return;
+			}
 			if (!sameList(questions, qs)) questions = qs;
 			if (!sameList(reviews, rs)) reviews = rs;
 			if (own !== undefined && JSON.stringify(own && { ...own, generatedAt: '' }) !== JSON.stringify(mine && { ...mine, generatedAt: '' })) mine = own;
