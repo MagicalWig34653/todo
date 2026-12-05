@@ -59,9 +59,18 @@ def git_route(bare, repository, pulls, method, rest, body, query=""):
         commit, path = args.get("sha", [""])[0], args.get("path", [""])[0]
         if not commit or not path or git(bare, "cat-file", "-e", commit + "^{commit}", check=False).returncode != 0:
             return 404, {"message": "Not Found"}
-        date = out(bare, "--literal-pathspecs", "log", "-1", "--format=%cd", "--date=format-local:%Y-%m-%dT%H:%M:%SZ",
-                   commit, "--", path, env={"TZ": "UTC"})
-        return 200, [{"commit": {"committer": {"date": date}}}] if date else []
+        # The history of one file, newest first (card 6D52838B: is the server content a version from it?).
+        limit = max(1, min(100, int(args.get("per_page", ["30"])[0] or 30)))
+        lines = out(bare, "--literal-pathspecs", "log", f"-{limit}", "--format=%H %cd", "--date=format-local:%Y-%m-%dT%H:%M:%SZ",
+                    commit, "--", path, env={"TZ": "UTC"}).split("\n")
+        return 200, [{"sha": sha, "commit": {"committer": {"date": date}}} for sha, date in (l.split(" ", 1) for l in lines if l)]
+    if method == "GET" and rest.startswith("/contents/"):
+        ref = urllib.parse.parse_qs(query).get("ref", ["main"])[0]
+        found = git(bare, "rev-parse", "--verify", "-q", f"{ref}:{rest[len('/contents/'):]}", check=False)
+        if found.returncode != 0: return 404, {"message": "Not Found"}
+        sha = found.stdout.decode().strip()
+        if out(bare, "cat-file", "-t", sha) != "blob": return 404, {"message": "Not Found"}
+        return 200, {"type": "file", "path": rest[len("/contents/"):], "sha": sha}
     if method == "GET" and rest.startswith("/commits/"):
         found = git(bare, "rev-parse", "--verify", "-q", rest.rsplit("/", 1)[1] + "^{commit}", check=False)
         if found.returncode != 0: return 422, {"message": "No commit found"}

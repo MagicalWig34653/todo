@@ -216,6 +216,16 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Grund: Lino (5.12.) „30 Sekunden Sichtbarkeit reichen“; gemeint ist das störende Banner. Eine kürzere Server-Frist hätte einen Vertrag, die native App und den Variantenhinweis „5 Minuten“ geändert, ohne dass die Karte das verlangt. Wer sich später umentscheidet, findet „Rückgängig“ im Kartenfenster.
 - Rückweg: `UNDO_BANNER_MS` in `web/src/lib/reviewUndo.ts`.
 
+## Ein Vorschlag je Ziel, Sperre nur für Inhalt außerhalb des Git-Verlaufs (05.12.2026, Karte 6D52838B)
+
+- Entscheidung:
+  - Wird ein Deploy-Plan beantragt (REST `.../request`, MCP `request_deploy`, auch die Freigabe in der PWA beantragt zuerst), werden alle älteren offenen Pläne desselben Ziels `superseded` mit `supersededBy`. Ihr Inhalt wird verworfen; Freigeben antwortet `deploy_plan_superseded`. Später angelegte Pläne bleiben. Kein eigenes Werkzeug zum Zurückziehen: Die Antwort nennt die überholten in `replaced`.
+  - Überholt wird beim Beantragen, nicht beim Planen: Ein Entwurf, den eine Person in der PWA gerade ansieht, oder ein Probeplan eines Agenten verdrängt keinen wartenden Vorschlag.
+  - Sperren mit Stand aus GitHub prüfen den Git-Verlauf statt nur den letzten Upload: Die Blob-ID des Serverinhalts (roh, LF, CRLF) wird im Verlauf der Datei im geplanten Commit gesucht (`commits?path` und `contents?ref`, je Datei die letzten 10 Fassungen, höchstens 60 Abfragen je Plan oder Abgleich). Treffer = bekannter alter Stand, Grund `older`, keine Sperre. Ohne Treffer, bei GitHub-Fehlern oder über der Grenze bleibt die Sperre (vorsichtig).
+  - Gepullt, aber nur in einem Branch, sperrt weiter; erst gemergt (im Verlauf des hochgeladenen Commits) ist der Stand bekannt.
+  - Die PWA erklärt `server_changed` in drei Sätzen (was, geht es verloren, Empfehlung) und bietet am Plan „Unterschied ansehen“ (vorhandenes Diff-Panel) und „Als Pull Request holen“ (vorhandener Holen-Weg). Keine zweite Diff- oder Holen-Logik.
+- Grund: Lino (5.12.): zwei Vorschläge für dieselbe Datei und eine Sperre für schon heruntergeladene Serveränderungen verwirren. Der Git-Verlauf ist die Quelle, was „bekannt“ ist; die Blob-ID lässt sich aus dem Serverinhalt selbst rechnen, ohne Dateien herunterzuladen.
+
 ## Anhänge in der App ansehen: eine Ansicht, PDF mit pdf.js (05.12.2026, Karte 4667F414)
 
 - Entscheidung:

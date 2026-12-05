@@ -16,10 +16,13 @@
 	let pages = $state<HTMLDivElement | null>(null);
 	let phase = $state<'loading' | 'ready' | 'failed'>('loading');
 	let count = $state(0);
+	/** Bumped by "Erneut versuchen" to draw the PDF again. */
+	let tries = $state(0);
 
 	$effect(() => {
 		const f = file;
 		const host = pages;
+		void tries;
 		if (!f || !host || isImage(f.mediaType)) return;
 		const stop = new AbortController();
 		phase = 'loading';
@@ -60,7 +63,7 @@
 			{:else}
 				{#if phase === 'loading'}<div class="bg-muted h-64 animate-pulse rounded-md" role="status" aria-label={t('common.loading')}></div>{/if}
 				{#if phase === 'failed'}
-					<p class="text-sm" role="alert" data-testid="file-viewer-failed">{t('files.viewer.failed')}</p>
+					<p class="text-sm" role="alert" data-testid="file-viewer-failed">{t('files.viewer.failed')} <button type="button" class="text-ui-accent-ink font-medium underline" onclick={() => tries++}>{t('common.retry')}</button></p>
 				{/if}
 				<div bind:this={pages} class="mx-auto flex max-w-[900px] flex-col gap-3" data-testid="pdf-pages" data-pages={count}></div>
 			{/if}
