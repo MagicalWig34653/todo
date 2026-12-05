@@ -8,6 +8,16 @@
 - **Nicht geändert:** PDF-Kachel wechselt beim Aufklappen die Position (Dokumente zuerst würde die vom Agenten genannte Reihenfolge umdrehen); PDF-Text am Handy klein (Zoom mit zwei Fingern).
 - Lokal: review-attachments 11/11, card-window-acceptance 16/16 grün.
 
+## 05.12.2026: Sperre auf dem Standardweg erklärt (Nachforderung f-84961703, Karte `6D52838B`, Branch `feat/deploy-sperre-standardweg`; nur PWA, kein Deploy)
+
+- Abnahme „Needs changes“: Erklärung, Diff und „Als Pull Request holen“ standen nur im Verlauf. Neu ist `DeployLockBox.svelte`, eine gemeinsame Sperr-Box für die Verlaufskarte und den Freigabedialog. Im Dialog steht das Kästchen „Server-Änderung überschreiben“ in der Box (B1).
+- Der Kasten „Vorschlag wartet auf Freigabe“ zeigt die Sperre in einer Zeile (`pendingLockText`, z. B. „Gesperrt: 1 Server-Änderung, steht nicht im Repo“) (B1).
+- Die Empfehlung nennt den Weg zum Überschreiben dort, wo sie steht: im Dialog „unten … anhaken“, im Verlauf „„Vorschlag prüfen“ öffnen …“. Ohne Freigaberecht fehlt der Satz (B4).
+- „Unterschied ansehen“ ist ein umrandeter Knopf mit Symbol und 44 px Höhe am Handy (B5).
+- Einheitlich „Server-Änderung“: Titel, Sperrzeile, Chip und Kästchen; der Chip „Alter Stand“ heißt jetzt „Ersetzt alten Stand“ (B6).
+- „Als Pull Request holen“ aus dem Dialog schließt ihn und zeigt das Ergebnis im Abgleich.
+- E2E-Aufnahmen: Übergänge abgeschaltet, das Fenster wächst nur bis zur Inhaltshöhe, auch bei 1280 px (B2, B3, B8). Neue Zustände sind der Normalfall ohne Sperre, der Abgleich mit wartendem gesperrtem Vorschlag, der Freigabedialog (mit Diff) und der Zustand nach dem Pull Request (B7).
+
 ## 05.12.2026: Ein Vorschlag je Ziel, Sperre nur für Fremdes (Karte `6D52838B`, f-84961703, Branch `feat/deploy-vorschlaege-ersetzen`; kein Deploy)
 
 - Wird ein Deploy-Vorschlag angefragt (`request_deploy`/REST), werden ältere offene Pläne desselben Ziels „überholt“ (`superseded`, `supersededBy`). Die Antwort nennt sie in `replaced`. Freigeben eines überholten Plans gibt 409 `deploy_plan_superseded`. Migration `AddDeployPlanSupersededBy`.
