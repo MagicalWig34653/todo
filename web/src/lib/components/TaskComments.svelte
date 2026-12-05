@@ -17,6 +17,9 @@
 	import Lock from '@lucide/svelte/icons/lock';
 	import Bot from '@lucide/svelte/icons/bot';
 	import Paperclip from '@lucide/svelte/icons/paperclip';
+	import FileViewer from './files/FileViewer.svelte';
+	import FoldToggle from './files/FoldToggle.svelte';
+	import type { ViewedFile } from '#lib/attachments.js';
 
 	/**
 	 * `chat` (card detail): message bubbles by author (you right, others and agents left), relative time, the rounded
@@ -24,9 +27,16 @@
 	 * `thread` selects whose chat it is: the task's own (default) or one question's / review's.
 	 */
 	/** `readOnlyReason`: without the role to comment the history stays, the composer is replaced by this reason. */
-	let { taskID, onchanged, chat = false, onattached, thread = 'task', readOnlyReason, foldFiles = false }: { taskID: string; onchanged?: () => unknown; chat?: boolean; onattached?: () => unknown; thread?: CommentThread; readOnlyReason?: string; foldFiles?: boolean } = $props();
-	/** `foldFiles`: messages that only carry files start folded away (a pending review names the ones to look at, card 4667F414). */
+	let { taskID, onchanged, chat = false, onattached, thread = 'task', readOnlyReason, foldFiles }: { taskID: string; onchanged?: () => unknown; chat?: boolean; onattached?: () => unknown; thread?: CommentThread; readOnlyReason?: string; foldFiles?: string[] } = $props();
+	/**
+	 * `foldFiles`: the files a pending review names (card 4667F414). File messages carrying only other files start folded
+	 * away behind the same row as under "Anhänge"; the count is of those other files, so both rows agree.
+	 */
 	let showFiles = $state(false);
+	let viewing = $state<ViewedFile | null>(null);
+	const keep = $derived(new Set((foldFiles ?? []).map((id) => id.toLowerCase())));
+	/** A file message that is folded away: folding is on and none of its files is one the review names. */
+	const folds = (c: Comment) => !!foldFiles?.length && c.kind === 'attachment' && !(c.attachments ?? []).some((a) => keep.has(a.id.toLowerCase()));
 	const threadKey = $derived(JSON.stringify(thread));
 	let fileInput = $state<HTMLInputElement | null>(null);
 	let attaching = $state(false);
@@ -169,12 +179,12 @@
 {/snippet}
 
 {#snippet bubbles()}
-	{@const fileCount = foldFiles ? items.filter((c) => c.kind === 'attachment').length : 0}
+	{@const fileCount = items.filter(folds).reduce((n, c) => n + Math.max(1, c.attachments?.length ?? 0), 0)}
 	{#if fileCount > 0}
-		<button type="button" class="text-ui-accent-ink self-start text-sm font-medium underline" aria-expanded={showFiles} data-testid="chat-files-toggle" onclick={() => (showFiles = !showFiles)}>{t(showFiles ? 'cc.review.files.chatHide' : 'cc.review.files.chatShow', { count: fileCount })}</button>
+		<FoldToggle bind:open={showFiles} label={t('cc.review.files.chatOthers', { count: fileCount })} testid="chat-files-toggle" />
 	{/if}
 	<ul class="flex max-h-80 min-h-0 flex-col gap-3 overflow-y-auto py-1" bind:this={scroller} {onscroll} data-testid="chat-history" aria-live="polite">
-		{#each foldFiles && !showFiles ? items.filter((c) => c.kind !== 'attachment') : items as c (c.id)}
+		{#each showFiles ? items : items.filter((c) => !folds(c)) as c (c.id)}
 			{@const mine = isMine(c)}
 			{@const agent = c.authorKind === 'agent'}
 			<li class="flex max-w-[85%] flex-col gap-0.5 {mine ? 'items-end self-end' : 'items-start self-start'}" data-testid="comment" data-author-kind={agent ? 'agent' : 'person'} data-mine={mine}>
@@ -195,14 +205,14 @@
 					{#if c.kind === 'attachment' && c.attachments?.length}
 						<div class="flex flex-col gap-1" data-testid="comment-attachment">
 							{#each c.attachments as a (a.id)}
-								<a href={api.attachmentPreviewURL(a.id)} target="_blank" rel="noopener" class="rounded-2xl text-sm [overflow-wrap:anywhere] {mine ? 'bg-ui-accent text-ui-accent-foreground rounded-br-md' : 'bg-muted rounded-bl-md'} flex items-center gap-2 overflow-hidden p-1.5 pe-3">
+								<button type="button" onclick={() => (viewing = a)} aria-label={`${t('files.view')}: ${a.filename}`} class="text-start rounded-2xl text-sm [overflow-wrap:anywhere] {mine ? 'bg-ui-accent text-ui-accent-foreground rounded-br-md' : 'bg-muted rounded-bl-md'} flex items-center gap-2 overflow-hidden p-1.5 pe-3">
 									{#if a.mediaType.startsWith('image/')}
 										<img src={api.attachmentPreviewURL(a.id)} alt={a.filename} loading="lazy" class="size-16 shrink-0 rounded-lg object-cover" />
 									{:else}
 										<Paperclip class="size-4 shrink-0" aria-hidden="true" />
 									{/if}
 									<span>{a.filename}</span>
-								</a>
+								</button>
 							{/each}
 						</div>
 					{:else}
@@ -260,7 +270,7 @@
 				{:else}
 					<p class="whitespace-pre-wrap">{c.body}</p>
 					{#each c.attachments ?? [] as a (a.id)}
-						<a href={api.attachmentPreviewURL(a.id)} target="_blank" rel="noopener" class="text-ui-accent text-sm underline">{a.filename}</a>
+						<button type="button" class="text-ui-accent text-start text-sm underline" onclick={() => (viewing = a)}>{a.filename}</button>
 					{/each}
 				{/if}
 			</li>
@@ -272,3 +282,4 @@
 	</form>
 </div>
 {/if}
+<FileViewer bind:file={viewing} />
