@@ -170,7 +170,7 @@
 	const tone = (s: JobState) => (s === 'failed' || s === 'cancelled' ? 'destructive' : s === 'succeeded' ? 'success' : 'default');
 </script>
 
-<section class="flex flex-col gap-4">
+<section class="flex flex-col gap-4" data-testid="agents-view">
 	<!-- Settings › Agenten (UX step 3): the settings bring the heading and description. -->
 	<div><Button variant="outline" size="sm" onclick={() => attempt(reload)}>{t('agents.reload')}</Button></div>
 	<Panel title={t('agents.pairTitle')} description={t('agents.pairHint')}>

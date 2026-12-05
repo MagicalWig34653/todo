@@ -104,8 +104,10 @@ test('screenshots: 390 and 1280, light and dark, without horizontal scrolling', 
 			await page.getByTestId('binding-revoke').first().click();
 			const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 			expect(overflow, `${label} ${scheme}`).toBeLessThanOrEqual(0);
-			await page.getByTestId('job-list').scrollIntoViewIfNeeded();
-			await page.screenshot({ path: `${SHOTS}/agenten-runner-${label}-${scheme === 'light' ? 'hell' : 'dunkel'}.png`, fullPage: true });
+			// Only the devices and jobs of Settings › Agenten & Runner (the whole settings page is several screens long).
+			const view = page.getByTestId('agents-view');
+			await view.scrollIntoViewIfNeeded();
+			await view.screenshot({ path: `${SHOTS}/agenten-runner-${label}-${scheme === 'light' ? 'hell' : 'dunkel'}.png` });
 			await page.getByRole('button', { name: 'Abbrechen' }).first().click();
 		}
 	}
