@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>iPhone – Bedienkonzept Opus</title>
+<link rel="stylesheet" href="dummy.css">
+<style>
+	/* iPhone 390x844, iOS-Konventionen: Statusleiste, grosse Titel, Tab-Leiste, Sheets. Vorlage fuer SwiftUI. */
+	body { font-size: 16px; }
+	.sb { height: 47px; flex: none; display: flex; align-items: flex-end; justify-content: space-between; padding: 0 30px 6px 34px; font-weight: 600; font-size: 15px; }
+	.sb span:last-child { letter-spacing: 2px; font-size: 12px; }
+	.nav { flex: none; display: flex; align-items: center; justify-content: space-between; height: 44px; padding: 0 16px; }
+	.nav .tb { width: 34px; height: 34px; border-radius: 17px; display: inline-flex; align-items: center; justify-content: center; color: var(--accent-ink); }
+	.nav .tb.fill { background: var(--accent); color: var(--on-accent); }
+	.avatar { width: 32px; height: 32px; border-radius: 16px; background: var(--accent); color: var(--on-accent); font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; position: relative; }
+	.avatar i { position: absolute; top: -1px; right: -1px; width: 9px; height: 9px; border-radius: 50%; background: var(--danger); border: 2px solid var(--bg); }
+	.navtitle { font-weight: 600; font-size: 17px; }
+	.lt { font-size: 32px; font-weight: 700; letter-spacing: -.02em; padding: 0 16px 4px; flex: none; }
+	.sub { padding: 0 16px 8px; font-size: 14px; flex: none; }
+	.body { flex: 1; overflow: hidden; padding: 4px 16px 100px; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+	.tabs { position: absolute; left: 0; right: 0; bottom: 0; height: 83px; padding-bottom: 30px; display: grid; grid-template-columns: repeat(5, 1fr); border-top: .5px solid var(--line); background: var(--bar); backdrop-filter: blur(20px); z-index: 10; }
+	.tabs a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 10.5px; font-weight: 600; color: var(--muted); position: relative; }
+	.tabs a.on { color: var(--accent-ink); }
+	.tabs a .ico { width: 25px; height: 25px; }
+	.tabs a .badge { position: absolute; top: 4px; left: calc(50% + 6px); min-width: 18px; height: 18px; font-size: 11px; padding: 0 5px; background: var(--danger); color: var(--bg); }
+	.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--surface-2); border-radius: 9px; padding: 2px; flex: none; }
+	.seg a { text-align: center; font-size: 13px; font-weight: 600; padding: 6px 0; border-radius: 7px; color: var(--muted); }
+	.seg a.on { background: var(--seg-on); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+	.group { background: var(--surface); border-radius: 12px; border: 1px solid var(--line); overflow: hidden; flex: none; }
+	.cell { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 8px 14px; border-top: .5px solid var(--line); }
+	.cell:first-child { border-top: 0; }
+	.cell .ic { width: 30px; height: 30px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; color: #fff; flex: none; }
+	.cell .ic .ico { width: 18px; height: 18px; }
+	.cell .chevr { color: var(--muted); width: 16px; height: 16px; }
+	.gh { font-size: 13px; color: var(--muted); margin: 14px 16px 6px; text-transform: uppercase; letter-spacing: .03em; flex: none; }
+	.strip { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 12px; background: var(--accent-soft); color: var(--accent-ink); font-size: 14px; font-weight: 600; flex: none; }
+	.sheet { position: absolute; left: 0; right: 0; bottom: 0; top: 56px; background: var(--bg); border-radius: 14px 14px 0 0; z-index: 30; display: flex; flex-direction: column; box-shadow: 0 -8px 30px rgba(0,0,0,.25); }
+	.sheet.half { top: auto; height: 470px; }
+	.grab { width: 36px; height: 5px; border-radius: 3px; background: var(--line); margin: 6px auto 0; flex: none; }
+	.sheet .nav { height: 52px; }
+	.sheet .body { padding-bottom: 24px; }
+	.behind { transform: scale(.94); transform-origin: top; border-radius: 12px; overflow: hidden; height: 100%; filter: brightness(.9); }
+	.lane { display: flex; gap: 10px; overflow: hidden; flex: none; }
+	.col { width: 270px; flex: none; background: var(--surface-2); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+	.ttl { font-size: 15px; font-weight: 600; }
+	.prog { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
+	.prog i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+	.notif { position: absolute; left: 8px; right: 8px; top: 52px; z-index: 40; border-radius: 18px; padding: 12px 14px; background: var(--bar); box-shadow: var(--shadow); border: 1px solid var(--line); }
+</style>
+</head>
+<body>
+
+<!-- ======================= Eingang (Start) ======================= -->
+<section class="screen" id="eingang" data-title="Eingang">
+	<div class="sb"><span>9:41</span><span>●●● ▮</span></div>
+	<div class="nav">
+		<a href="#einstellungen" class="avatar" aria-label="Konto und Einstellungen">LL</a>
+		<a href="#neu" class="tb fill" aria-label="Neu"><svg data-i="plus"></svg></a>
+	</div>
+	<div class="lt">Eingang</div>
+	<div class="body">
+		<a href="#agenten" class="strip"><span class="live"></span><span class="grow trunc">2 Agenten arbeiten · nichts blockiert</span><svg data-i="chev" class="ico s"></svg></a>
+		<div class="seg"><a class="on">Für mich · 4</a><a>Alles</a><a>Erledigt</a></div>
+		<div class="card">
+			<div class="kind"><svg data-i="q" class="ico s"></svg>Rückfrage · Todolino Apple<span class="chip warn" style="margin-left:auto">blockiert</span></div>
+			<div class="ttl" style="margin-top:6px">Tab-Leiste auf dem iPhone: 5 Einträge mit „Agenten“ oder 4 ohne?</div>
+			<div class="opt"><a class="btn pri" href="#eingang">5 mit Agenten</a><a class="btn" href="#eingang">4 ohne</a><a class="btn ghost" href="#karte">Antwort tippen</a></div>
+		</div>
+		<div class="card">
+			<div class="kind"><svg data-i="eye" class="ico s"></svg>Review · Todolino</div>
+			<a href="#karte" class="ttl" style="display:block;margin-top:6px">PWA: Karten ohne Springen beim Beantworten</a>
+			<div class="row" style="margin-top:8px"><span class="thumb" style="width:64px;height:44px"></span><span class="thumb" style="width:64px;height:44px"></span><span class="muted xs grow">2 Screenshots · Tests grün</span></div>
+			<div class="opt"><a class="btn pri" href="#eingang">Freigeben</a><a class="btn" href="#karte">Änderungen …</a></div>
+		</div>
+		<div class="card">
+			<div class="kind"><svg data-i="key" class="ico s"></svg>Zugriff · Verbindung</div>
+			<div class="ttl" style="margin-top:6px">Wächter (Mac mini) möchte „Formular-Backend“ bearbeiten</div>
+			<div class="opt"><a class="btn pri" href="#verbindung">Prüfen und zulassen</a><a class="btn" href="#eingang">Ignorieren</a></div>
+		</div>
+	</div>
+	<nav class="tabs"><a class="on" href="#eingang"><svg data-i="inbox"></svg>Eingang<span class="badge">4</span></a><a href="#projekte"><svg data-i="folder"></svg>Projekte</a><a href="#planen"><svg data-i="cal"></svg>Planen</a><a href="#agenten"><svg data-i="bot"></svg>Agenten</a><a href="#suche"><svg data-i="search"></svg>Suche</a></nav>
+</section>
+
+<!-- ======================= Projekte (Tab-Wurzel) ======================= -->
+<section class="screen" id="projekte" data-title="Projekte">
+	<div class="sb"><span>9:41</span><span>●●● ▮</span></div>
+	<div class="nav"><a href="#einstellungen" class="avatar">LL</a><a href="#neu" class="tb fill"><svg data-i="plus"></svg></a></div>
+	<div class="lt">Projekte</div>
+	<div class="body" style="gap:0">
+		<div class="gh" style="margin-left:4px">Zuletzt geöffnet</div>
+		<div class="group">
+			<a class="cell" href="#projekt"><span class="dot" style="background:#4f46e5"></span><span class="grow">Todolino</span><span class="muted small">7</span><svg data-i="chev" class="chevr ico"></svg></a>
+			<a class="cell" href="#projekt"><span class="dot" style="background:#7c3aed"></span><span class="grow"><span class="muted small">Todolino › </span>Apple-App</span><span class="muted small">3</span><svg data-i="chev" class="chevr ico"></svg></a>
+			<a class="cell" href="#projekt"><span class="dot" style="background:#16a34a"></span><span class="grow">Formular-Backend</span><span class="muted small">3</span><svg data-i="chev" class="chevr ico"></svg></a>
+		</div>
+		<div class="gh" style="margin-left:4px">Alle Projekte</div>
+		<div class="group">
+			<a class="cell" href="#projekt"><span class="dot" style="background:#4f46e5"></span><span class="grow">Todolino</span><span class="chip">2 Unterprojekte</span><svg data-i="chev" class="chevr ico"></svg></a>
+			<a class="cell" href="#projekt"><span class="dot" style="background:#d97706"></span><span class="grow">Orchestrator</span><span class="muted small">2</span><svg data-i="chev" class="chevr ico"></svg></a>
+			<a class="cell" href="#projekt"><span class="dot" style="background:#d97706"></span><span class="grow">Wetterstation</span><svg data-i="chev" class="chevr ico"></svg></a>
+			<a class="cell" href="#projekt"><span class="dot" style="background:#db2777"></span><span class="grow">Rezeptbuch</span><span class="muted small">1</span><svg data-i="chev" class="chevr ico"></svg></a>
+		</div>
+		<div class="gh" style="margin-left:4px">Mit mir geteilt</div>
+		<div class="group"><a class="cell" href="#projekt"><span class="dot" style="background:#0891b2"></span><span class="grow">Vereinsseite</span><span class="chip">Team Verein</span><svg data-i="chev" class="chevr ico"></svg></a></div>
+	</div>
+	<nav class="tabs"><a href="#eingang"><svg data-i="inbox"></svg>Eingang<span class="badge">4</span></a><a class="on" href="#projekte"><svg data-i="folder"></svg>Projekte</a><a href="#planen"><svg data-i="cal"></svg>Planen</a><a href="#agenten"><svg data-i="bot"></svg>Agenten</a><a href="#suche"><svg data-i="search"></svg>Suche</a></nav>
+</section>
+
+<!-- ======================= Projekt / Board ======================= -->
+<section class="screen" id="projekt" data-title="Projekt">
+	<div class="sb"><span>9:41</span><span>●●● ▮</span></div>
+	<div class="nav"><a href="#projekte" class="tb" style="width:auto;gap:2px"><svg data-i="back"></svg>Projekte</a><span class="row"><a href="#verbindung" class="tb" aria-label="Zugriff"><svg data-i="team"></svg></a><a href="#neu" class="tb fill" aria-label="Neue Karte"><svg data-i="plus"></svg></a></span></div>
+	<div class="lt">Todolino</div>
+	<div class="sub muted">7 offen · 2 Agenten aktiv · 1 Review</div>
+	<div class="body">
+		<div class="seg"><a class="on">Board</a><a>Liste</a><a>Überblick</a></div>
+		<div class="lane">
+			<div class="col">
+				<div class="row b small"><span class="grow">In Arbeit</span><span class="muted">2</span></div>
+				<a class="card" href="#karte" style="padding:10px 12px"><div class="row xs muted"><span class="live"></span>Claude Code · Schritt 3/5</div><div class="ttl" style="margin-top:4px">Bedienkonzept PWA und Swift</div><div class="prog" style="margin-top:8px"><i style="width:60%"></i></div></a>
+				<a class="card" href="#karte" style="padding:10px 12px"><div class="row xs"><span class="chip warn">Rückfrage</span></div><div class="ttl" style="margin-top:4px">Tab-Leiste iPhone</div></a>
+				<a class="field" href="#neu" style="background:transparent"><svg data-i="plus" class="ico s"></svg>Karte hinzufügen</a>
+			</div>
+			<div class="col">
+				<div class="row b small"><span class="grow">Review</span><span class="muted">1</span></div>
+				<a class="card" href="#karte" style="padding:10px 12px"><div class="row xs"><span class="chip acc">Review</span></div><div class="ttl" style="margin-top:4px">Karten ohne Springen</div></a>
+			</div>
+		</div>
+		<div class="muted xs" style="text-align:center">‹ wischen für weitere Spalten ›</div>
+	</div>
+	<nav class="tabs"><a href="#eingang"><svg data-i="inbox"></svg>Eingang<span class="badge">4</span></a><a class="on" href="#projekte"><svg data-i="folder"></svg>Projekte</a><a href="#planen"><svg data-i="cal"></svg>Planen</a><a href="#agenten"><svg data-i="bot"></svg>Agenten</a><a href="#suche"><svg data-i="search"></svg>Suche</a></nav>
+</section>
+
+<!-- ======================= Karte mit Review/Rueckfrage (Sheet) ======================= -->
+<section class="screen" id="karte" data-title="Karte">
+	<div class="dim"></div>
+	<div class="sheet">
+		<div class="grab"></div>
+		<div class="nav"><a href="#projekt" class="tb" aria-label="Schließen"><svg data-i="x"></svg></a><span class="navtitle">Karte · 6E89</span><a class="tb" href="#karte" aria-label="Mehr"><svg data-i="more"></svg></a></div>
+		<div class="body" style="gap:10px">
+			<div class="xs muted">Todolino › PWA</div>
+			<div style="font-size:21px;font-weight:700;line-height:1.25">Karten ohne Springen beim Beantworten</div>
+			<div class="card" style="border-color:var(--accent)">
+				<div class="kind"><svg data-i="eye" class="ico s"></svg>Review wartet auf dich</div>
+				<div class="small" style="margin-top:6px">Bestätigung sofort, Karte klappt weich ein, Zurücknahme bei Fehler. CLS Frage 0,069 → 0.</div>
+				<div class="field" style="margin-top:10px">Anmerkung (nötig für „Änderungen“) …</div>
+				<div class="opt"><a class="btn pri lg grow" href="#eingang">Freigeben</a><a class="btn lg" href="#eingang">Änderungen</a></div>
+			</div>
+			<div class="sec-h" style="margin:6px 2px 0">Stand</div>
+			<div class="card" style="padding:10px 12px">
+				<div class="row small"><span class="live"></span><span class="b grow">Schritt 5 von 5 · Doku</span><span class="muted xs">vor 12 Min.</span></div>
+				<div class="prog" style="margin-top:8px"><i style="width:100%"></i></div>
+				<div class="row" style="margin-top:10px;gap:6px"><span class="thumb" style="width:96px;height:64px"></span><span class="thumb" style="width:96px;height:64px"></span><span class="chip"><svg data-i="img" class="ico s"></svg>+4</span></div>
+			</div>
+			<div class="seg"><a class="on">Verlauf</a><a>Bericht</a><a>Details</a></div>
+			<div class="group">
+				<div class="cell small"><b>12:04</b><span class="grow">Claude Code: Tests grün (answer-no-jump 4/4)</span></div>
+				<div class="cell small"><b>11:52</b><span class="grow">Schritt 3 erledigt: Einklappen statt FLIP</span></div>
+				<div class="cell small muted"><b>11:30</b><span class="grow">Auftrag angenommen (Mac mini · todo)</span></div>
+			</div>
+			<a class="btn lg" href="#karte"><svg data-i="play" class="ico s"></svg>An Agent geben …</a>
+		</div>
+	</div>
+</section>
+
+<!-- ======================= Verbindung freigeben (Sheet) ======================= -->
+<section class="screen" id="verbindung" data-title="Verbindung freigeben">
+	<div class="dim"></div>
+	<div class="sheet">
+		<div class="grab"></div>
+		<div class="nav"><a href="#eingang" class="tb" style="width:auto">Abbrechen</a><span class="navtitle">Zugriff zulassen</span><span style="width:70px"></span></div>
+		<div class="body" style="gap:10px">
+			<div class="card row" style="gap:12px"><span class="cell" style="padding:0;border:0;min-height:0"><span class="ic" style="background:#0f766e"><svg data-i="mac"></svg></span></span><span class="grow"><span class="b">Wächter · Mac mini</span><br><span class="muted small">Lokaler Runner · zuletzt aktiv vor 2 Min.</span></span></div>
+			<div class="small">möchte <b>Karten lesen, Fortschritt melden und Rückfragen stellen</b> in:</div>
+			<div class="group">
+				<div class="cell"><span class="check on"><svg data-i="check" class="ico s"></svg></span><span class="grow">Formular-Backend<br><span class="muted xs">angefragt · 3× heute</span></span></div>
+				<div class="cell"><span class="check"></span><span class="grow">Gruppe „Agentenprojekte“ (5)<br><span class="muted xs">neue Projekte der Gruppe automatisch</span></span></div>
+				<div class="cell"><span class="check"></span><span class="grow">Alle meine Projekte</span></div>
+			</div>
+			<div class="group"><div class="cell"><span class="grow">Brain darf hier entscheiden</span><span class="toggle"></span></div></div>
+			<div class="muted xs">Änderbar unter Einstellungen › Verbindungen › Wächter.</div>
+			<a class="btn pri lg" href="#eingang" style="margin-top:4px">Zulassen</a>
+		</div>
+	</div>
+</section>
+
+<!-- ======================= Einstellungen (Sheet vom Avatar) ======================= -->
+<section class="screen" id="einstellungen" data-title="Einstellungen">
+	<div class="sb"><span>9:41</span><span>●●● ▮</span></div>
+	<div class="nav"><span style="width:60px"></span><span class="navtitle">Einstellungen</span><a href="#eingang" class="tb b" style="width:auto">Fertig</a></div>
+	<div class="body" style="gap:0;padding-top:4px">
+		<div class="group"><div class="cell"><span class="avatar" style="width:44px;height:44px;border-radius:22px">LL</span><span class="grow"><span class="b">Lino Laske</span><br><span class="muted small">Konto, Passkeys, Sitzungen</span></span><svg data-i="chev" class="chevr ico"></svg></div></div>
+		<div class="gh" style="margin-left:4px">Agenten und Verbindungen</div>
+		<div class="group">
+			<div class="cell"><span class="ic" style="background:#4f46e5"><svg data-i="link"></svg></span><span class="grow">Verbindungen</span><span class="muted small">Brain, Wächter, Claude</span><svg data-i="chev" class="chevr ico"></svg></div>
+			<div class="cell"><span class="ic" style="background:#0f766e"><svg data-i="mac"></svg></span><span class="grow">Geräte (Runner)</span><span class="muted small">2</span><svg data-i="chev" class="chevr ico"></svg></div>
+			<div class="cell"><span class="ic" style="background:#7c3aed"><svg data-i="folder"></svg></span><span class="grow">Projektgruppen</span><svg data-i="chev" class="chevr ico"></svg></div>
+			<div class="cell"><span class="ic" style="background:#334155"><svg data-i="cmd"></svg></span><span class="grow">Einrichten: MCP, GitHub, Webhook</span><svg data-i="chev" class="chevr ico"></svg></div>
+		</div>
+		<div class="gh" style="margin-left:4px">App</div>
+		<div class="group">
+			<div class="cell"><span class="ic" style="background:#db2777"><svg data-i="palette"></svg></span><span class="grow">Darstellung</span><span class="muted small">System</span><svg data-i="chev" class="chevr ico"></svg></div>
+			<div class="cell"><span class="ic" style="background:#dc2626"><svg data-i="bell"></svg></span><span class="grow">Mitteilungen und E-Mail</span><svg data-i="chev" class="chevr ico"></svg></div>
+			<div class="cell"><span class="ic" style="background:#ea580c"><svg data-i="mic"></svg></span><span class="grow">Sprache und Stimme</span><svg data-i="chev" class="chevr ico"></svg></div>
+		</div>
+		<div class="gh" style="margin-left:4px">Zusammenarbeit</div>
+		<div class="group">
+			<div class="cell"><span class="ic" style="background:#0891b2"><svg data-i="team"></svg></span><span class="grow">Teams und Freigaben</span><span class="badge">1</span><svg data-i="chev" class="chevr ico"></svg></div>
+			<div class="cell"><span class="ic" style="background:#64748b"><svg data-i="db"></svg></span><span class="grow">Daten und Datenschutz</span><svg data-i="chev" class="chevr ico"></svg></div>
+		</div>
+		<div class="group" style="margin-top:14px"><div class="cell"><span class="ic" style="background:#475569"><svg data-i="q"></svg></span><span class="grow">Hilfe und Handbuch</span><svg data-i="chev" class="chevr ico"></svg></div></div>
+	</div>
+</section>
+
+<!-- ======================= Neu / Schnellerfassung (halbes Sheet) ======================= -->
+<section class="screen" id="neu" data-title="Neue Aufgabe">
+	<div class="sb"><span>9:41</span><span>●●● ▮</span></div>
+	<div class="nav"><a class="avatar">LL</a><span></span></div>
+	<div class="lt">Todolino</div>
+	<div class="dim"></div>
+	<div class="sheet half">
+		<div class="grab"></div>
+		<div class="nav"><a href="#projekt" class="tb" style="width:auto">Abbrechen</a><span class="navtitle">Neue Karte</span><a href="#projekt" class="tb b" style="width:auto">Anlegen</a></div>
+		<div class="body" style="gap:10px">
+			<div class="field" style="color:var(--text);font-size:17px;min-height:48px">Tab-Leiste prüfen morgen !2 #Apple-App</div>
+			<div class="row" style="flex-wrap:wrap;gap:6px"><span class="chip acc"><svg data-i="folder" class="ico s"></svg>Todolino › Apple-App</span><span class="chip acc"><svg data-i="cal" class="ico s"></svg>morgen</span><span class="chip warn">Priorität 2</span></div>
+			<div class="group">
+				<div class="cell"><span class="grow">An Agent geben</span><span class="muted small">Claude Code · Mac mini</span><span class="toggle"></span></div>
+				<div class="cell"><span class="grow">Beschreibung, Anhang</span><svg data-i="img" class="ico s muted"></svg><svg data-i="mic" class="ico s muted"></svg></div>
+			</div>
+			<div class="muted xs">Erkannt: Projekt, Datum, Priorität. Ohne Projekt landet die Karte in Planen › Ohne Datum.</div>
+		</div>
+	</div>
+</section>
+
+<!-- ======================= Suche + Befehle ======================= -->
+<section class="screen" id="suche" data-title="Suche">
+	<div class="sb"><span>9:41</span><span>●●● ▮</span></div>
+	<div class="nav"><a href="#einstellungen" class="avatar">LL</a><span></span></div>
+	<div class="lt">Suche</div>
+	<div class="body">
+		<div class="field" style="color:var(--text)"><svg data-i="search" class="ico s"></svg>brain</div>
+		<div class="seg"><a class="on">Alles</a><a>Karten</a><a>Projekte</a><a>Befehle</a></div>
+		<div class="gh" style="margin:6px 4px 0">Karten</div>
+		<div class="group">
+			<a class="cell" href="#karte"><svg data-i="check" class="ico s muted"></svg><span class="grow trunc">Brain-Vollmacht bei Neuanmeldung</span><span class="muted xs">Todolino</span></a>
+			<a class="cell" href="#karte"><svg data-i="check" class="ico s muted"></svg><span class="grow trunc">Brain-Kanal: Sprachnachrichten</span><span class="muted xs">Apple</span></a>
+		</div>
+		<div class="gh" style="margin:6px 4px 0">Einstellungen und Befehle</div>
+		<div class="group">
+			<a class="cell" href="#verbindung"><svg data-i="link" class="ico s muted"></svg><span class="grow">Verbindung „Brain“ · Vollmacht</span><svg data-i="chev" class="chevr ico"></svg></a>
+			<a class="cell" href="#agenten"><svg data-i="mic" class="ico s muted"></svg><span class="grow">Nachricht an Brain</span><svg data-i="chev" class="chevr ico"></svg></a>
+		</div>
+		<div class="gh" style="margin:6px 4px 0">Gespeicherte Filter</div>
+		<div class="row" style="flex-wrap:wrap;gap:6px"><span class="chip">Wartet auf mich</span><span class="chip">Überfällig</span><span class="chip">#bug</span></div>
+	</div>
+	<nav class="tabs"><a href="#eingang"><svg data-i="inbox"></svg>Eingang<span class="badge">4</span></a><a href="#projekte"><svg data-i="folder"></svg>Projekte</a><a href="#planen"><svg data-i="cal"></svg>Planen</a><a href="#agenten"><svg data-i="bot"></svg>Agenten</a><a class="on" href="#suche"><svg data-i="search"></svg>Suche</a></nav>
+</section>
+
+<!-- ======================= Agenten (Jetzt + Laeufe + Brain) ======================= -->
+<section class="screen" id="agenten" data-title="Agenten">
+	<div class="sb"><span>9:41</span><span>●●● ▮</span></div>
+	<div class="nav"><a href="#einstellungen" class="avatar">LL</a><a href="#agenten" class="tb" aria-label="Brain"><svg data-i="mic"></svg></a></div>
+	<div class="lt">Agenten</div>
+	<div class="body">
+		<div class="seg"><a class="on">Jetzt</a><a>Läufe</a><a>Brain</a><a>Kosten</a></div>
+		<div class="card"><div class="row small"><span class="live"></span><span class="b grow trunc">Claude Code · Mac mini</span><span class="muted xs">seit 18 Min.</span></div><a href="#karte" class="ttl" style="display:block;margin-top:4px">Bedienkonzept PWA und Swift</a><div class="prog" style="margin-top:8px"><i style="width:60%"></i></div><div class="muted xs" style="margin-top:6px">Schritt 3/5 · Screenshots rendern</div></div>
+		<div class="card"><div class="row small"><span class="live"></span><span class="b grow trunc">Codex · MacBook</span><span class="muted xs">seit 4 Min.</span></div><a href="#karte" class="ttl" style="display:block;margin-top:4px">Formular-Backend: Captcha</a><div class="prog" style="margin-top:8px"><i style="width:20%"></i></div></div>
+		<div class="card"><div class="kind warn"><svg data-i="q" class="ico s"></svg>Wartet auf dich</div><a href="#eingang" class="small" style="display:block;margin-top:4px">1 Rückfrage, 1 Review, 1 Zugriff → Eingang</a></div>
+		<div class="card"><div class="kind"><svg data-i="mac" class="ico s"></svg>Wächter</div><div class="small" style="margin-top:4px">Kontingent grün · Codex frei · Platte 212 GB</div></div>
+	</div>
+	<nav class="tabs"><a href="#eingang"><svg data-i="inbox"></svg>Eingang<span class="badge">4</span></a><a href="#projekte"><svg data-i="folder"></svg>Projekte</a><a href="#planen"><svg data-i="cal"></svg>Planen</a><a class="on" href="#agenten"><svg data-i="bot"></svg>Agenten</a><a href="#suche"><svg data-i="search"></svg>Suche</a></nav>
+</section>
+
+<!-- ======================= Planen ======================= -->
+<section class="screen" id="planen" data-title="Planen">
+	<div class="sb"><span>9:41</span><span>●●● ▮</span></div>
+	<div class="nav"><a href="#einstellungen" class="avatar">LL</a><a href="#neu" class="tb fill"><svg data-i="plus"></svg></a></div>
+	<div class="lt">Planen</div>
+	<div class="body">
+		<div class="seg"><a class="on">Heute</a><a>Anstehend</a><a>Kalender</a><a>Ohne Datum</a></div>
+		<div class="group">
+			<a class="cell" href="#karte"><span class="check"></span><span class="grow">Tab-Leiste prüfen<br><span class="muted xs">Todolino › Apple-App · 10:00</span></span></a>
+			<a class="cell" href="#karte"><span class="check"></span><span class="grow">Rechnung Server<br><span class="muted xs">Haushalt · überfällig</span></span><span class="chip warn">gestern</span></a>
+			<a class="cell" href="#karte"><span class="check"></span><span class="grow">Formular-Backend deployen (Lino)<br><span class="muted xs">Formular-Backend</span></span></a>
+		</div>
+	</div>
+	<nav class="tabs"><a href="#eingang"><svg data-i="inbox"></svg>Eingang<span class="badge">4</span></a><a href="#projekte"><svg data-i="folder"></svg>Projekte</a><a class="on" href="#planen"><svg data-i="cal"></svg>Planen</a><a href="#agenten"><svg data-i="bot"></svg>Agenten</a><a href="#suche"><svg data-i="search"></svg>Suche</a></nav>
+</section>
+
+<script src="dummy.js"></script>
+</body>
+</html>
