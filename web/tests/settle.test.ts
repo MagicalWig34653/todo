@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { COLLAPSE_MS, CONFIRM_MS, settle } from '../src/lib/settle.svelte.js';
+import { COLLAPSE_MS, CONFIRM_MS, HOLD_MS, settle } from '../src/lib/settle.svelte.js';
 
 // Card E6895483: optimistic answer, collapse after the confirmation, rollback on failure.
 describe('settle', () => {
@@ -21,10 +21,24 @@ describe('settle', () => {
 		expect(done).toBe(false);
 		await vi.advanceTimersByTimeAsync(1);
 		expect(await run).toBe(true);
-		// Stays hidden until the list reloaded, then the key is free again.
+		// Stays hidden until the list reloaded, and a while longer (card 82DC34E0): an older state elsewhere cannot bring it back.
 		expect(settle.gone(['question:a'])).toBe(true);
 		settle.release('question:a');
+		expect(settle.gone(['question:a'])).toBe(true);
+		await vi.advanceTimersByTimeAsync(HOLD_MS - 1);
+		expect(settle.gone(['question:a'])).toBe(true);
+		await vi.advanceTimersByTimeAsync(1);
 		expect(settle.status(['question:a'])).toBeNull();
+	});
+
+	it('forget shows a done entry again at once (an undone decision)', async () => {
+		const run = settle.run('review:u', 'Freigegeben', async () => true);
+		await vi.advanceTimersByTimeAsync(CONFIRM_MS + COLLAPSE_MS);
+		expect(await run).toBe(true);
+		settle.release('review:u');
+		settle.forget('review:u');
+		expect(settle.status(['review:u'])).toBeNull();
+		expect(settle.gone(['review:u'])).toBe(false);
 	});
 
 	it('rolls back after a failure that comes after the collapse', async () => {

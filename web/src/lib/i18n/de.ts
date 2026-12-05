@@ -346,6 +346,7 @@ export const de = {
 	'attachments.problem.name': 'Der Dateiname ist ungültig.',
 	'attachments.download': 'Herunterladen',
 	'files.view': 'Ansehen',
+	'files.viewer.page': 'Seite {n} von {count}',
 	'files.viewer.failed': 'Diese Datei lässt sich hier nicht anzeigen. Über „Herunterladen“ kannst du sie trotzdem öffnen.',
 	'attachments.preview': 'Vorschau von {name}',
 	'attachments.noPreview': 'Keine Vorschau für PDF',
