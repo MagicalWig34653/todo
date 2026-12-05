@@ -156,3 +156,11 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Die Sperrregeln SMTP/S3 (`OutboundGuard`), Webhook (`WebhookTarget`) und Deploy (`DeployNetworkPolicy`) bleiben getrennt (ADR 0025, 0045). Deploy lehnt die Klammer-Schreibweise weiter ab (`DeployNetworkPolicy.octets` gibt bei führendem `[` nil).
   - Je eine Funktion für Namen/Titel (`boundedText`, Grenze und Fehlercode als Parameter), JSON-Textfeld (`optionalString`), Teillisten (`Array.chunked`) und den APNs-Sender (`APNsSender.configured`). Neue Stellen nutzen diese.
 - Grund: Eine Korrektur am Parser wirkt überall. Verhalten unverändert; `Tests/TodoKitTests/SharedHelperTests.swift` hält die Entscheidungen aller drei Regelwerke als Tabelle fest.
+
+## Entwurfs-PRs ohne CI (05.12.2026, Karte 57A7D9C0)
+
+- Entscheidung:
+  - Jeder Job in `ci.yml` überspringt Entwurfs-PRs; `ready_for_review` startet den vollen Lauf. Auch keine Schnellprüfung.
+  - Neue Jobs in `ci.yml` bekommen dieselbe `if`-Bedingung.
+  - Kein Workflow hat `schedule` oder macOS-Runner; so bleibt es. Die Läufe auf `main` bleiben unverändert.
+- Grund: Das Actions-Budget stand bei 90 %. 18 rote CI-Läufe in 24 h waren alle PR-Iterationen. Erst lokal grün, dann „Ready for review“.
