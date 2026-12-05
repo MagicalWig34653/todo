@@ -259,7 +259,7 @@ struct PushTriggers: Sendable {
             """).all().map { try $0.decode(column: "id", as: UUID.self) }
         var count = 0
         let resolver = ResponsibilityResolver(db: db)
-        for chunk in stride(from: 0, to: ids.count, by: 200).map({ Array(ids[$0..<min($0 + 200, ids.count)]) }) {
+        for chunk in ids.chunked(into: 200) {
             for planning in try await TaskPlanning.query(on: db).filter(\.$id ~~ chunk).all() {
                 let due = planning.reminders.filter { $0 <= now && $0 > since }
                 guard !due.isEmpty, let taskID = planning.id, let task = try await TodoTask.find(taskID, on: db) else { continue }
@@ -436,7 +436,7 @@ func configurePushWorker(_ app: Application) throws {
     let cfg = app.settings.apns
     // The worker always exists: push can be enabled later in the PWA and then needs no restart.
     if cfg.enabled {
-        app.apnsSender = try APNsSender(config: cfg, transport: VaporAPNsTransport(client: app.client))
+        app.apnsSender = try APNsSender.configured(cfg, client: app.client)
         app.logger.info("push enabled (APNs \(cfg.environment.rawValue) default, topics \(cfg.topics.joined(separator: ",")))")
     } else {
         app.logger.info("push disabled (enable it in the PWA settings or with APNS_ENABLED=true)")

@@ -193,11 +193,6 @@ extension MCPController {
 
     // MARK: Argument helpers
 
-    func optionalString(_ a: JSONValue, _ key: String) throws -> String? {
-        if a[key].isNull { return nil }
-        guard let s = a[key].string else { throw Abort(.badRequest, reason: "invalid_\(key)") }
-        return s
-    }
     func requiredString(_ a: JSONValue, _ key: String) throws -> String {
         guard let s = a[key].string else { throw Abort(.badRequest, reason: "invalid_\(key)") }
         return s

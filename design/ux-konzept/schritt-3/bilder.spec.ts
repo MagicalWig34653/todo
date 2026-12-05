@@ -165,10 +165,12 @@ test('Schritt 3 Bilder', async ({ browser, playwright }) => {
 				await page.waitForTimeout(1200);
 				await shot('laden');
 				await page.unrouteAll({ behavior: 'ignoreErrors' });
-				// Error: the list cannot be loaded (message with "Erneut versuchen" instead of "nichts fällig").
+				// Error: the list cannot be loaded (message with "Erneut versuchen" instead of "nichts fällig"). Fresh page load so no
+				// cached answer of "Anstehend" is shown, and a hard wait: in round 2 the phone/dark shot caught the placeholder (N1).
 				await page.route('**/v1/planning/upcoming**', (r) => r.abort());
-				await page.getByTestId('tasks-segment-upcoming').click();
-				await page.getByTestId('planning-failed').waitFor().catch(() => undefined);
+				await page.goto('/tasks/upcoming');
+				await expect(page.getByTestId('planning-failed')).toBeVisible({ timeout: 20_000 });
+				await expect(page.getByRole('button', { name: 'Erneut versuchen' })).toBeVisible();
 				await page.waitForTimeout(600);
 				await shot('fehler');
 				await page.unrouteAll({ behavior: 'ignoreErrors' });
@@ -188,9 +190,15 @@ test('Schritt 3 Bilder', async ({ browser, playwright }) => {
 				await g.page.goto('/settings');
 				await settle(g.page);
 				// The whole list, so Teams, „Agenten & Runner“, Hilfe and the missing "Verwaltung" are all visible (acceptance B2).
+				// The window grows to the page height instead of a full-page shot: the fixed tab bar then sits at the bottom and
+				// does not lie over the title in the middle of the picture (round 2, N7).
 				if (!phone) await g.page.setViewportSize({ width: 1280, height: 1500 });
+				await g.page.waitForTimeout(300);
+				const height = await g.page.evaluate(() => document.documentElement.scrollHeight);
+				const vp = g.page.viewportSize()!;
+				if (height > vp.height) await g.page.setViewportSize({ width: vp.width, height });
 				await g.page.waitForTimeout(500);
-				await g.page.screenshot({ path: `${OUT}/einstellungen-ohne-admin-${tag}.jpg`, type: 'jpeg', quality: 70, fullPage: true });
+				await g.page.screenshot({ path: `${OUT}/einstellungen-ohne-admin-${tag}.jpg`, type: 'jpeg', quality: 70 });
 				await g.c.close();
 			}
 		}
