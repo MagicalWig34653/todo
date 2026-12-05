@@ -52,22 +52,121 @@ test('ten pages in the settings list and on the landing page', async () => {
 	await expect(page.getByTestId('settings-landing').getByRole('link')).toHaveCount(10);
 });
 
-test('Agenten-Zugriff bundles seven sections and jumps within the page', async () => {
+const rowOf = (name: string) => section('verbindungen').getByTestId('oauth-grant').filter({ hasText: name });
+
+test('Agenten-Zugriff: one row per connection with its projects and the mandate switch', async () => {
 	await page.goto('/settings');
 	await page.getByTestId('settings-link-agenten-zugriff').click();
 	await expect(page).toHaveURL(/\/settings\/agent-access$/);
 	await expect(page.getByTestId('view-heading')).toHaveText('Agenten-Zugriff');
-	for (const id of ['verbindungen', 'mcp', 'brain-vollmacht', 'projektgruppen', 'webhook', 'github', 'agenten']) await expect(section(id), id).toBeVisible();
-	await expect(section('verbindungen').getByText('Claude Code (MacBook)').first()).toBeVisible();
-	await expect(section('brain-vollmacht').getByTestId('brain-mandate')).toBeVisible();
-	await page.getByTestId('settings-jump-webhook').click();
-	await expect(page).toHaveURL(/\/settings\/agent-access#webhook$/);
-	await landedOn('webhook');
-	await page.getByTestId('settings-jump-brain-vollmacht').click();
-	await landedOn('brain-vollmacht');
-	await page.goBack();
-	await expect(page).toHaveURL(/#webhook$/);
-	await landedOn('webhook');
+	for (const id of ['verbindungen', 'mcp', 'projektgruppen', 'webhook', 'github', 'agenten']) await expect(section(id), id).toBeVisible();
+	await expect(section('brain-vollmacht')).toHaveCount(0);
+	// Two clicks from anywhere, no scrolling: the switch stands in the connection's row (concept §4/§5).
+	const row = rowOf('Claude Code (MacBook)');
+	await expect(row).toHaveCount(1);
+	await expect(row.getByTestId('oauth-projects')).toContainText('Gartenhaus');
+	const toggle = row.getByRole('switch', { name: 'Vollmacht für „Claude Code (MacBook)“' });
+	await expect(toggle).toBeInViewport();
+	await expect(toggle).toHaveAttribute('aria-checked', 'false');
+	await toggle.click();
+	await expect(row.getByTestId('bm-intro')).toBeVisible();
+	await expect(toggle).toHaveAttribute('aria-checked', 'false');
+	await row.getByTestId('bm-cancel').click();
+	await expect(row.getByTestId('bm-form')).toHaveCount(0);
+	await expect(toggle).toBeFocused();
+	await toggle.click();
+	await row.getByTestId('bm-project-list').getByRole('checkbox', { name: 'Gartenhaus' }).check();
+	await row.getByTestId('bm-save').click();
+	await expect(toggle).toHaveAttribute('aria-checked', 'true');
+	await expect(row.getByTestId('bm-scope')).toContainText('Gartenhaus');
+	await expect(row.getByTestId('bm-granted')).toBeHidden();
+	await row.getByTestId('bm-details').locator('summary').click();
+	await expect(row.getByTestId('bm-granted')).toBeVisible();
+	await expect(row.getByTestId('bm-details')).toContainText('Pflichtzitat');
+	// Two different actions never share a label.
+	await expect(row.getByTestId('oauth-edit')).toHaveText('Zugriff ändern');
+	await expect(row.getByTestId('bm-edit')).toHaveText('Vollmacht-Umfang ändern');
+	const labels = (await row.getByRole('button').allInnerTexts()).map((s) => s.trim()).filter(Boolean);
+	expect(new Set(labels).size, labels.join(' | ')).toBe(labels.length);
+	// Switching off keeps the confirmation.
+	await toggle.click();
+	await row.getByTestId('bm-revoke-go').click();
+	await expect(toggle).toHaveAttribute('aria-checked', 'false');
+});
+
+test('a section never repeats its own heading', async () => {
+	test.setTimeout(90_000);
+	for (const slug of ['account', 'sign-in', 'appearance', 'teams', 'agent-access', 'help', 'admin-accounts', 'admin-server', 'admin-delivery', 'admin-rules']) {
+		await page.goto(`/settings/${slug}`);
+		await expect(page.getByTestId('settings-content').locator('[data-testid^="settings-section-"]').first()).toBeVisible();
+		await page.waitForTimeout(800);
+		const twice = await page.evaluate(() =>
+			[...document.querySelectorAll('[data-section]')].flatMap((s) => {
+				const [own, ...rest] = [...s.querySelectorAll<HTMLElement>('h2, h3, h4')].filter((h) => h.checkVisibility());
+				const name = own.textContent!.trim().toLowerCase();
+				// One explanation per card at most: the section heading itself carries none.
+				if (own.nextElementSibling?.tagName === 'P') return [`${name}: second explanation`];
+				return rest.some((h) => h.textContent!.trim().toLowerCase() === name) ? [name] : [];
+			})
+		);
+		expect(twice, slug).toEqual([]);
+	}
+});
+
+test('Berechtigungen: each button lands on its section', async () => {
+	for (const [button, url, id] of [
+		['Anwendungen verwalten', /\/settings\/agent-access#connections$/, 'verbindungen'],
+		['Sicherheit verwalten', /\/settings\/sign-in$/, 'passkeys'],
+		['Runner verwalten', /\/settings\/agent-access#agents$/, 'agenten']
+	] as const) {
+		await page.goto('/settings/teams#permissions');
+		await section('berechtigungen').getByRole('button', { name: button }).click();
+		await expect(page, button).toHaveURL(url);
+		await landedOn(id);
+	}
+	// The teams stand right above: no second list and no button that goes nowhere.
+	await page.goto('/settings/teams');
+	await expect(page.getByTestId('access-apps')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Teams verwalten' })).toHaveCount(0);
+	await expect(page.getByTestId('access-teams')).toHaveCount(0);
+});
+
+test('sign out is on the account page', async () => {
+	await page.goto('/settings/account');
+	await expect(section('sitzungen').getByTestId('settings-logout')).toHaveText('Abmelden');
+	await expect(page.getByTestId('settings-logout')).toHaveCount(1);
+});
+
+test('phone: an account row keeps the name whole and shows its action as a button', async () => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto('/settings/admin-accounts');
+	const row = page.locator('li[data-testid^="admin-account-"]').first();
+	await expect(row).toBeVisible();
+	const name = row.getByTestId('admin-name');
+	expect(await name.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+	const id = (await row.locator('code').boundingBox())!;
+	expect(id.height, 'the account ID takes at most two lines').toBeLessThan(40);
+	const toggle = row.locator('[data-testid^="admin-toggle-"]');
+	await expect(toggle).toHaveClass(/border-border/);
+	await page.setViewportSize({ width: 1280, height: 800 });
+});
+
+test('a mandate without any project left says so and offers the next step', async () => {
+	const res = await page.request.post('/v1/projects', { data: { name: 'Kurzprojekt' }, headers: { 'Content-Type': 'application/json' } });
+	const short = ((await res.json()) as { id: string }).id;
+	const other = await connect(page, 'Codex (Büro)', [short]);
+	const put = await page.request.put('/v1/settings/brain-mandate', { data: { grantID: other.grantID, projectIDs: [short] }, headers: { 'Content-Type': 'application/json' } });
+	expect(put.ok(), await put.text()).toBeTruthy();
+	const del = await page.request.delete(`/v1/projects/${short}`);
+	expect(del.ok(), await del.text()).toBeTruthy();
+	await page.goto('/settings/agent-access');
+	const row = rowOf('Codex (Büro)');
+	await expect(row.getByTestId('bm-scope-empty')).toContainText('wirkt zurzeit nirgends');
+	await expect(row.getByTestId('bm-scope-empty')).toContainText('Schalter');
+	await expect(row.getByTestId('bm-edit')).toBeVisible();
+	await row.getByRole('switch').click();
+	await row.getByTestId('bm-revoke-go').click();
+	await expect(row.getByTestId('bm-scope-empty')).toHaveCount(0);
 });
 
 const MOVED: [string, string, string][] = [
@@ -83,7 +182,7 @@ const MOVED: [string, string, string][] = [
 	['/konto/berechtigungen', '/settings/teams#permissions', 'berechtigungen'],
 	['/settings/connections', '/settings/agent-access#connections', 'verbindungen'],
 	['/help/claude-code', '/settings/agent-access#mcp', 'mcp'],
-	['/settings/brain-mandate', '/settings/agent-access#brain-mandate', 'brain-vollmacht'],
+	['/settings/brain-mandate', '/settings/agent-access#connections', 'verbindungen'],
 	['/settings/project-groups', '/settings/agent-access#project-groups', 'projektgruppen'],
 	['/settings/webhook', '/settings/agent-access#webhook', 'webhook'],
 	['/settings/github', '/settings/agent-access#github', 'github'],
@@ -131,12 +230,12 @@ test('search finds a section and jumps to it', async () => {
 test('a change in one section of Agenten-Zugriff reaches the others without reload', async () => {
 	await page.goto('/settings/agent-access');
 	const groups = section('projektgruppen');
-	const mandate = section('brain-vollmacht');
+	const mandate = rowOf('Claude Code (MacBook)');
 	await groups.getByTestId('pg-new-name').fill('Haus');
 	await groups.getByTestId('pg-new-name').press('Enter');
 	const group = groups.locator('[data-testid="pg-group"][data-name="Haus"]');
 	await expect(group).toBeVisible();
-	await mandate.getByTestId('bm-grant-option').click();
+	await mandate.getByTestId('bm-switch').click();
 	await mandate.getByTestId('bm-group').check();
 	await expect(mandate.getByTestId('bm-effective-count')).toContainText('kein Projekt');
 	await group.getByRole('checkbox', { name: 'Gartenhaus' }).check();
@@ -147,7 +246,9 @@ test('a change in one section of Agenten-Zugriff reaches the others without relo
 	const apps = section('verbindungen');
 	await apps.getByRole('button', { name: 'Zugriff widerrufen' }).click();
 	await apps.getByRole('button', { name: 'Zugriff widerrufen' }).last().click();
-	await expect(mandate.getByTestId('bm-grant-option')).toHaveCount(0);
+	// The revoked connection offers no switch and no open form any more.
+	await expect(section('verbindungen').getByTestId('bm-switch')).toHaveCount(0);
+	await expect(section('verbindungen').getByTestId('bm-form')).toHaveCount(0);
 	// Connected again, so the following pictures show a real connection.
 	await connect(page, 'Claude Code (MacBook)', [projectID]);
 });
@@ -155,8 +256,8 @@ test('a change in one section of Agenten-Zugriff reaches the others without relo
 // Residual points of the re-check: an unreadable reload must not leave a confirmation open, a deleted group leaves the editor.
 test('a failed reload closes the open mandate confirmation and says so', async () => {
 	await page.goto('/settings/agent-access');
-	const mandate = section('brain-vollmacht');
-	await mandate.getByTestId('bm-grant-option').click();
+	const mandate = rowOf('Claude Code (MacBook)').last();
+	await mandate.getByTestId('bm-switch').click();
 	await mandate.getByTestId('bm-group').check();
 	await mandate.getByTestId('bm-save').click();
 	await expect(mandate.getByTestId('bm-status')).toHaveText('Aktiv');
@@ -169,14 +270,14 @@ test('a failed reload closes the open mandate confirmation and says so', async (
 	await groups.getByTestId('pg-new-name').fill('Werkstatt');
 	await groups.getByTestId('pg-new-name').press('Enter');
 	await expect(mandate.getByTestId('bm-confirm')).toHaveCount(0);
-	await expect(mandate.getByTestId('bm-error')).toBeVisible();
+	await expect(section('verbindungen').getByTestId('bm-error')).toBeVisible();
 	await page.unroute('**/v1/settings/brain-mandate');
 });
 
 test('deleting a group that is chosen in an open connection editor drops it from the choice', async () => {
 	await page.goto('/settings/agent-access');
 	const apps = section('verbindungen');
-	await apps.getByTestId('oauth-edit').click();
+	await rowOf('Claude Code (MacBook)').last().getByTestId('oauth-edit').click();
 	const editor = apps.getByTestId('oauth-edit-panel');
 	await editor.getByRole('checkbox', { name: /Haus/ }).check();
 	await expect(editor.getByTestId('oauth-edit-effective-count')).toBeVisible();
@@ -205,7 +306,6 @@ test('pictures', async () => {
 			};
 			await shot('/settings', 'uebersicht');
 			await shot('/settings/agent-access', 'agenten-zugriff');
-			await shot('/settings/agent-access#brain-mandate', 'agenten-zugriff-vollmacht');
 			await shot('/settings/agent-access', 'agenten-zugriff-ganz', true);
 			for (const slug of ['account', 'sign-in', 'appearance', 'teams', 'help', 'admin-accounts', 'admin-server', 'admin-delivery', 'admin-rules']) await shot(`/settings/${slug}`, slug);
 		}
