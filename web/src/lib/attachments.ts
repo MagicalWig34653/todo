@@ -63,3 +63,5 @@ export function formatUploadTime(iso: string | null | undefined): string {
 export function splitSuperseded<T extends { supersededAt?: string | null }>(items: T[]): { current: T[]; superseded: T[] } {
 	return { current: items.filter((a) => !a.supersededAt), superseded: items.filter((a) => !!a.supersededAt) };
 }
+/** What the in-app viewer needs of an attachment (a card attachment or one carried by a chat message). */
+export type ViewedFile = { id: string; filename: string; mediaType: string };
