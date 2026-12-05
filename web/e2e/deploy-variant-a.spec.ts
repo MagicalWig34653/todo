@@ -1,5 +1,7 @@
 import { expect as playwrightExpect, test } from '@playwright/test';
-import { mkdirSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { textContrast } from './support/contrast';
 import { signedInPage } from './support/session';
@@ -7,6 +9,8 @@ import { signedInPage } from './support/session';
 const sftpPort = process.env.E2E_VARIANT_SFTP_PORT;
 const site = process.env.E2E_VARIANT_SITE;
 const screenshots = process.env.E2E_VARIANT_SHOTS;
+const sftpContainer = process.env.E2E_VARIANT_SFTP_CONTAINER;
+const bare = process.env.E2E_VARIANT_BARE;
 // The disposable SFTP server and the local GitHub fixture can be slow on a busy runner.
 const expect = playwrightExpect.configure({ timeout: 30_000 });
 
@@ -238,5 +242,58 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 	await expect(pull).toContainText('Pull Request #1', { timeout: 75_000 });
 	await expect(pull.getByRole('link', { name: /Prüfkarte/ })).toBeVisible();
 	await capture('holen-pull-request-sftp');
+
+	// Card 6D52838B: what the repository knows locks nothing; a newer proposal replaces the older one. A designer changed index.php
+	// on the server; the change was merged into the branch "historie", which then went on. dialog/index.php was changed on the
+	// server by somebody else and is nowhere in the repository.
+	if (sftpContainer && bare) {
+		const work = mkdtempSync(join(tmpdir(), 'historie-'));
+		const git = (...args: string[]) => execFileSync('git', ['-C', work, '-c', 'user.name=E2E', '-c', 'user.email=e2e@example.invalid', ...args]);
+		execFileSync('git', ['clone', '-q', '-b', 'main', bare, work]);
+		git('switch', '-q', '-c', 'historie');
+		writeFileSync(join(work, 'index.php'), "<?php echo 'Designer';\n");
+		git('commit', '-qam', 'Server-Änderung übernommen');
+		writeFileSync(join(work, 'index.php'), "<?php echo 'Designer und neu';\n");
+		git('commit', '-qam', 'weiter');
+		git('push', '-q', 'origin', 'historie');
+		rmSync(work, { recursive: true, force: true });
+		const onServer = (script: string) => execFileSync('docker', ['exec', sftpContainer, 'sh', '-c', script]).toString();
+		onServer("cd /home/deploy/site && printf \"<?php echo 'Designer';\\n\" > index.php && printf 'fremd vom Server\\n' > dialog/index.php");
+		const propose = async (note: string) => {
+			const made = await api.post(`/v1/deploy-targets/${id}/plans`, { data: { repository: 'alice/site', ref: 'historie', note } });
+			expect(made.ok(), await made.text()).toBe(true);
+			const { plan } = await made.json();
+			const asked = await api.post(`/v1/deploy-plans/${plan.id}/request`, { data: {} });
+			expect(asked.ok(), await asked.text()).toBe(true);
+			return { id: plan.id as string, replaced: (await asked.json()).replaced as string[] | undefined };
+		};
+		const older = await propose('Erster Vorschlag');
+		const newer = await propose('Zweiter Vorschlag');
+		expect(newer.replaced).toEqual([older.id]);
+		await page.setViewportSize({ width: 1280, height: 900 });
+		await view.getByRole('button', { name: 'Verlauf', exact: true }).click();
+		const replacedCard = history.locator(`[data-plan-id="${older.id}"]`);
+		const card = history.locator(`[data-plan-id="${newer.id}"]`);
+		await expect(replacedCard.getByTestId('deploy-plan-state')).toHaveText('überholt');
+		await expect(replacedCard.getByTestId('deploy-plan-superseded')).toHaveText(/^Ersetzt durch den neueren Vorschlag von Deploy Tester \(\d{2}\.\d{2}\.\d{2}, \d{2}:\d{2}\)\.$/);
+		await expect(replacedCard.getByRole('button', { name: 'Vorschlag prüfen' })).toHaveCount(0);
+		await expect(card.getByTestId('deploy-plan-state')).toHaveText('wartet auf Freigabe');
+		// The merged designer change is a known state: no lock, it is simply replaced.
+		await expect(card.getByTestId('deploy-plan-file').filter({ has: page.getByText('index.php', { exact: true }) })).toContainText('ersetzt alten Stand');
+		// The foreign change locks and is explained in plain words, with the diff and a way to keep it.
+		await expect(card.getByTestId('deploy-plan-blocker')).toHaveCount(1);
+		await expect(card.getByTestId('deploy-plan-blocker')).toContainText('dialog/index.php: auf dem Server geändert, steht nicht im Repo');
+		await expect(card.getByTestId('deploy-plan-explain-what')).toHaveText('Jemand hat dialog/index.php direkt auf dem Server geändert. Diese Fassung steht nirgends im Repo, auch nicht in älteren Ständen.');
+		await expect(card.getByTestId('deploy-plan-explain-loss')).toContainText('Geht verloren? Beim Überschreiben ja');
+		await expect(card.getByTestId('deploy-plan-explain-advice')).toContainText('Empfehlung: Hol die Änderung als Pull Request ins Repo');
+		await capture('vorschlag-ueberholt-sperre');
+		await card.getByTestId('deploy-plan-diff').click();
+		await expect(card.getByTestId('deploy-diff')).toContainText('fremd vom Server');
+		await capture('sperre-unterschied');
+		// "Als Pull Request holen" takes the foreign change into the repository; nothing is written to the server.
+		await card.getByTestId('deploy-plan-fetch').click();
+		await expect(pull).toContainText('Pull Request #2', { timeout: 75_000 });
+		expect(onServer('cat /home/deploy/site/dialog/index.php /home/deploy/site/index.php')).toBe("fremd vom Server\n<?php echo 'Designer';\n");
+	}
 	await page.context().close();
 });
