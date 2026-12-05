@@ -5,6 +5,8 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import LogOut from '@lucide/svelte/icons/log-out';
+	import { workspace } from '#lib/workspace.svelte.js';
 	import PageHeader from './app/PageHeader.svelte';
 	import AppearanceSettings from './AppearanceSettings.svelte';
 	import EmailSettings from './EmailSettings.svelte';
@@ -19,7 +21,6 @@
 	import ProjectGroupsPage from './settings/ProjectGroupsPage.svelte';
 	import WebhookPage from './settings/WebhookPage.svelte';
 	import GitHubPage from './settings/GitHubPage.svelte';
-	import RunnerPage from './settings/RunnerPage.svelte';
 	import DataPage from './settings/DataPage.svelte';
 	import AdminAccounts from './settings/AdminAccounts.svelte';
 	import AdminInvitations from './settings/AdminInvitations.svelte';
@@ -28,6 +29,12 @@
 	import ServerSettingsPage from './settings/ServerSettingsPage.svelte';
 	import AssistantUsage from './settings/AssistantUsage.svelte';
 	import ClaudeConnect from './help/ClaudeConnect.svelte';
+	import TeamsView from './TeamsView.svelte';
+	import AgentsView from './AgentsView.svelte';
+	import StartPage from './help/StartPage.svelte';
+	import KeysPage from './help/KeysPage.svelte';
+	import ManualPage from './help/ManualPage.svelte';
+	import AboutPage from './help/AboutPage.svelte';
 
 	/**
 	 * Settings hub. `area` is the URL segment (`/settings/<slug>`). Wide screens: group list on the left, page on the
@@ -97,7 +104,7 @@
 								<li>
 									<a class={item} href={settingsPath(e.id)} aria-current={id === e.id ? 'page' : undefined} data-testid="settings-link-{e.id}" onclick={(ev) => open(ev, e.id)}>
 										<span class="flex min-w-0 flex-1 flex-col">
-											<span class="truncate">{t(e.label)}{#if e.soon} <span class="text-muted-foreground text-xs font-normal">({t('settings.soon')})</span>{/if}</span>
+											<span class="truncate">{t(e.label)}{#if e.soon} <span class="text-muted-foreground text-xs font-normal">({t('settings.soon')})</span>{/if}{#if e.id === 'teams' && workspace.invitations.length > 0} <span class="bg-ui-accent text-ui-accent-foreground ml-1 rounded-full px-1.5 text-xs font-semibold" data-testid="settings-teams-invitations"  title={t('user.invitations', { count: workspace.invitations.length })}><span aria-hidden="true">{workspace.invitations.length}</span><span class="sr-only">{t('user.invitations', { count: workspace.invitations.length })}</span></span>{/if}</span>
 											<span class="text-muted-foreground text-xs font-normal md:hidden">{t(e.description)}</span>
 										</span>
 										<ChevronRight class="text-muted-foreground size-4 shrink-0 md:hidden" aria-hidden="true" />
@@ -107,6 +114,10 @@
 						</ul>
 					</section>
 				{/each}
+				<!-- Sign out moved here with the account popover (UX concept §4). -->
+				<button type="button" class={[item, 'text-destructive']} data-testid="settings-logout" onclick={() => auth.logout()}>
+					<LogOut class="size-4 shrink-0" aria-hidden="true" />{t('user.logout')}
+				</button>
 			{/if}
 		</nav>
 
@@ -154,6 +165,10 @@
 				<EmailSettings />
 			{:else if id === 'berechtigungen'}
 				<AccessOverview {onnav} />
+			{:else if id === 'teams'}
+				<TeamsView />
+			{:else if id === 'agenten'}
+				<AgentsView />
 			{:else if id === 'verbindungen'}
 				<ConnectionsPage onopen={onarea} />
 			{:else if id === 'projektgruppen'}
@@ -164,8 +179,6 @@
 				<GitHubPage />
 			{:else if id === 'webhook'}
 				<WebhookPage />
-			{:else if id === 'runner'}
-				<RunnerPage onagents={() => onnav('agents')} />
 			{:else if id === 'mcp'}
 				<ClaudeConnect />
 			{:else if id === 'daten'}
@@ -185,6 +198,14 @@
 				{/if}
 			{:else if id === 'verwaltung-system'}
 				<AdminInfo kind="system" />
+			{:else if id === 'erste-schritte'}
+				<StartPage onsettings={() => onarea(undefined)} />
+			{:else if id === 'tastaturkuerzel'}
+				<KeysPage />
+			{:else if id === 'agentenhandbuch'}
+				<ManualPage />
+			{:else if id === 'ueber'}
+				<AboutPage />
 			{/if}
 		</div>
 	</div>

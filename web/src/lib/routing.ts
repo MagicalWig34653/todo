@@ -1,11 +1,11 @@
 /** Pure URL <-> view mapping for the PWA (stable, shareable paths). */
-import { normalizeHelpArea, helpPath } from './helpNav.js';
+import { helpSettingsArea } from './helpNav.js';
 import { normalizeArea, settingsPath } from './settingsNav.js';
 import { buildCardParam, parseCardParam, type CardRef } from './cardRef.js';
 import { DEFAULT_TAB, parseCardTab, type CardTab } from './cardTabs.js';
 
 export type RouteView =
-	| 'project' | 'forYou' | 'inbox' | 'overview' | 'now' | 'today' | 'upcoming' | 'upNext' | 'calendar' | 'search' | 'filters' | 'teams' | 'agents' | 'brain' | 'costs' | 'seats' | 'activity' | 'account' | 'help';
+	| 'project' | 'projects' | 'forYou' | 'inbox' | 'overview' | 'now' | 'today' | 'upcoming' | 'upNext' | 'calendar' | 'search' | 'brain' | 'costs' | 'seats' | 'activity' | 'account';
 
 export type ProjectSub = 'list' | 'board' | 'overview' | 'comments' | 'graph' | 'pipeline' | 'deploy';
 
@@ -26,17 +26,25 @@ export interface Route {
 }
 
 const SIMPLE: Record<string, RouteView> = {
-	'for-you': 'forYou', today: 'today', inbox: 'inbox', upcoming: 'upcoming', 'up-next': 'upNext', calendar: 'calendar', search: 'search',
-	overview: 'overview', now: 'now', activity: 'activity', agents: 'agents', teams: 'teams', brain: 'brain', costs: 'costs', seats: 'seats'
+	'for-you': 'forYou', tasks: 'today', projects: 'projects', search: 'search',
+	overview: 'overview', now: 'now', activity: 'activity', brain: 'brain', costs: 'costs', seats: 'seats'
 };
-/** Old German paths: still understood, the app replaces the URL with the English one (bookmarks, mail links, app deep links). */
+/** `/tasks/<segment>`: the segments of "Aufgaben" and its calendar display (UX step 3). */
+const TASK_SUBS: Record<string, RouteView> = { upcoming: 'upcoming', 'up-next': 'upNext', inbox: 'inbox', calendar: 'calendar' };
+/**
+ * Old paths: still understood, the app replaces the URL with the current one (bookmarks, mail links, app deep links).
+ * German paths, the task views before step 3 and `/filter` (filters and labels are part of the search since step 3).
+ */
 const LEGACY_SIMPLE: Record<string, RouteView> = {
 	'fuer-dich': 'forYou', heute: 'today', eingang: 'inbox', anstehend: 'upcoming', 'als-naechstes': 'upNext', suche: 'search',
-	ueberblick: 'overview', aktivitaet: 'activity', agenten: 'agents'
+	ueberblick: 'overview', aktivitaet: 'activity',
+	today: 'today', inbox: 'inbox', upcoming: 'upcoming', 'up-next': 'upNext', calendar: 'calendar', filter: 'search'
 };
+/** Old pages that moved into the settings with step 3 -> settings entry. */
+const LEGACY_SETTINGS: Record<string, string> = { teams: 'teams', agents: 'agenten', agenten: 'agenten' };
 const PATH_OF: Partial<Record<RouteView, string>> = {
-	forYou: '/for-you', today: '/today', inbox: '/inbox', upcoming: '/upcoming', upNext: '/up-next', calendar: '/calendar', search: '/search',
-	overview: '/overview', now: '/now', activity: '/activity', agents: '/agents', brain: '/brain', costs: '/costs', seats: '/seats', teams: '/teams', filters: '/filter', account: '/settings', help: '/help'
+	forYou: '/for-you', today: '/tasks', upcoming: '/tasks/upcoming', upNext: '/tasks/up-next', inbox: '/tasks/inbox', calendar: '/tasks/calendar',
+	projects: '/projects', search: '/search', overview: '/overview', now: '/now', activity: '/activity', brain: '/brain', costs: '/costs', seats: '/seats', account: '/settings'
 };
 const SUBS: ProjectSub[] = ['list', 'board', 'overview', 'comments', 'graph', 'pipeline', 'deploy'];
 const LEGACY_SUBS: Record<string, ProjectSub> = { liste: 'list', ueberblick: 'overview', kommentare: 'comments' };
@@ -63,6 +71,8 @@ function parseSegments(seg: string[]): { route: Route; taskID?: string } {
 	if (seg.length === 0) return r({ view: 'forYou' });
 	const [a, b, c] = seg;
 	if (seg.length === 1 && (SIMPLE[a] || LEGACY_SIMPLE[a])) return r({ view: SIMPLE[a] ?? LEGACY_SIMPLE[a] });
+	if (seg.length === 1 && LEGACY_SETTINGS[a]) return r({ view: 'account', area: LEGACY_SETTINGS[a] });
+	if (a === 'tasks' && seg.length === 2) return r(TASK_SUBS[b] ? { view: TASK_SUBS[b] } : { view: 'notfound' });
 	if ((a === 'project' || a === 'projekt') && b && ID.test(b) && seg.length <= 3) {
 		const sub = c ? (LEGACY_SUBS[c] ?? (SUBS.includes(c as ProjectSub) ? (c as ProjectSub) : undefined)) : undefined;
 		if (c && !sub) return r({ view: 'notfound' });
@@ -71,8 +81,8 @@ function parseSegments(seg: string[]): { route: Route; taskID?: string } {
 	if ((a === 'task' || a === 'aufgabe') && b && ID.test(b) && seg.length === 2) return { route: { view: 'today' }, taskID: b };
 	// `/konto/...` is the old path of the settings hub; the normalised area makes the app replace the URL (redirect).
 	if ((a === 'settings' || a === 'einstellungen' || a === 'konto') && seg.length <= 2) return r({ view: 'account', area: normalizeArea(b) });
-	if ((a === 'help' || a === 'hilfe') && seg.length <= 2) return r({ view: 'help', area: normalizeHelpArea(b) });
-	if (a === 'filter' && seg.length === 1) return r({ view: 'filters' });
+	// The help pages are settings entries since step 3.
+	if ((a === 'help' || a === 'hilfe') && seg.length <= 2) return r({ view: 'account', area: helpSettingsArea(b) });
 	if (a === 'filter' && b && ID.test(b) && seg.length === 2) return r({ view: 'search', filterID: b });
 	if (a === 'labels' && b && ID.test(b) && seg.length === 2) return r({ view: 'search', labelID: b });
 	return r({ view: 'notfound' });
@@ -84,15 +94,14 @@ export function buildPath(r: Route): string {
 	else if (r.view === 'search' && r.filterID) path = `/filter/${encodeURIComponent(r.filterID)}`;
 	else if (r.view === 'search' && r.labelID) path = `/labels/${encodeURIComponent(r.labelID)}`;
 	else if (r.view === 'account') path = settingsPath(r.area);
-	else if (r.view === 'help') path = helpPath(r.area);
-	else path = PATH_OF[r.view as RouteView] ?? '/today';
+	else path = PATH_OF[r.view as RouteView] ?? '/tasks';
 	const params = [r.card ? `card=${buildCardParam(r.card)}` : '', r.card && r.cardTab && r.cardTab !== DEFAULT_TAB ? `tab=${r.cardTab}` : ''].filter(Boolean);
 	return params.length ? `${path}?${params.join('&')}` : path;
 }
 
 export const ROUTE_TITLES: Record<RouteView | 'notfound', string> = {
-	project: 'Projekt', forYou: 'Für dich', inbox: 'Eingang', overview: 'Überblick', now: 'Jetzt', today: 'Heute', upcoming: 'Anstehend', upNext: 'Als Nächstes', calendar: 'Kalender',
-	search: 'Suche', filters: 'Filter und Labels', teams: 'Teams', agents: 'Agenten', brain: 'Brain', costs: 'Kosteneffizienz', seats: 'Plätze', activity: 'Aktivität', account: 'Einstellungen', help: 'Hilfe', notfound: 'Nicht gefunden'
+	project: 'Projekt', projects: 'Projekte', forYou: 'Für dich', inbox: 'Eingang', overview: 'Überblick', now: 'Jetzt', today: 'Heute', upcoming: 'Anstehend', upNext: 'Als Nächstes', calendar: 'Kalender',
+	search: 'Suche', brain: 'Brain', costs: 'Kosteneffizienz', seats: 'Plätze', activity: 'Aktivität', account: 'Einstellungen', notfound: 'Nicht gefunden'
 };
 
 /** Same-origin, path-only redirect targets; everything else (absolute URLs, `//host`, backslashes, API paths) falls back. */

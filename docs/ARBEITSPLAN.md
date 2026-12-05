@@ -5,6 +5,12 @@
 - Stand: Vergabe und Zurücknehmen in PWA und Server, auf der Warteschlange aus `15E7AF83` aufgebaut (STATUS, ADR 0049 Ergänzung).
 - Nächster Schritt: Brain liest `get_seats.instant` und startet (`08F8989E`); danach Server-Deploy durch Lino.
 
+## Checkpoint 04.12.2026: UX-Umbau Schritt 3 „Navigation + Aufgaben“ (`BF97A6C6`, f-c0fd8b89)
+
+- Stand: umgesetzt auf PR #38 (Branch `t3/ux-umbau-schritt3-navigation-aufgaben`), Tests grün, Klickwege und Bilder in `design/ux-konzept/schritt-3/`. Vier statt fünf Bereiche bis Schritt 8 (Brain). Details STATUS 04.12. (26).
+- Nachforderung der Abnahme (B1–B13) umgesetzt (STATUS Nachtrag 27): Heute mit Überfälligem, ein Eintrag „Agenten & Runner“, Konto → Einstellungen, Team-Zeile, Projekte am Computer ohne Doppelbaum, Weitere Ansichten unten.
+- Nächster Schritt: erneute Abnahme; Merge von PR #38 (Frage ans Brain, ob die Session oder Lino merget, weil main die Doku-Seite automatisch deployt). Offen: B11 Kalender am Handy. Schritt 4 nur auf Auftrag.
+
 ## Checkpoint 04.12.2026 – „Heute“ Zähler/Liste (`DCFF6097`, f-7b56b823)
 
 - **Stand:** Fix auf `k8/heute-zaehler` (Test `da75c675`). Details in STATUS.
