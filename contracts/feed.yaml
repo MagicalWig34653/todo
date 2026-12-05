@@ -40,7 +40,8 @@ paths:
       - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
       - {name: bundled, in: query, schema: {type: boolean}, description: '1.4.0 (Karte E0BAE513): Löschanfragen (delete_attachment, delete_comment,
           delete_criterion) ab zwei je Verbindung, Karte und Art als confirmationBundles[] {key, tool, projectID, projectName, taskID, taskTitle,
-          agentLabel?, reason?, count, createdAt, expiresAt, items[{id, name, createdAt}]} über alle offenen Anfragen; confirmations enthält dann
+          agentLabel?, reason?, count, createdAt, expiresAt, items[{id, name, createdAt, attachmentID?, mediaType?}] (die beiden nur bei
+          Anhängen, für die Vorschau)} über alle offenen Anfragen; confirmations enthält dann
           nur die übrigen (höchstens 20). Ohne Parameter wie bisher. Entscheiden: POST /v1/action-requests/decide.'}
       - {name: projectID, in: query, schema: {type: string, format: uuid}}
       - {name: mode, in: query, schema: {type: string, enum: [all, classic, management]}}

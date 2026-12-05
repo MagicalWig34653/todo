@@ -14,7 +14,7 @@ export interface DeletionBundle {
 	count: number;
 	createdAt?: string | null;
 	expiresAt: string;
-	items: { id: string; name: string; createdAt?: string | null }[];
+	items: { id: string; name: string; createdAt?: string | null; attachmentID?: string | null; mediaType?: string | null }[];
 }
 export type Decision = 'confirm' | 'reject';
 export interface DecisionResult {
@@ -24,7 +24,8 @@ export interface DecisionResult {
 }
 
 export function bundleTitle(b: Pick<DeletionBundle, 'tool' | 'count' | 'taskTitle'>): string {
-	const key = (['delete_attachment', 'delete_comment', 'delete_criterion'].includes(b.tool) ? `bundle.title.${b.tool}` : 'bundle.title.other') as MessageKey;
+	const kind = ['delete_attachment', 'delete_comment', 'delete_criterion'].includes(b.tool) ? b.tool : 'other';
+	const key = `bundle.title.${kind}${b.count === 1 ? '.one' : ''}` as MessageKey;
 	return t(key, { count: b.count, task: b.taskTitle });
 }
 export function selectionLabels(selected: number, total: number): { confirm: string; reject: string } {
@@ -36,6 +37,14 @@ export function selectionLabels(selected: number, total: number): { confirm: str
 export function openRestText(selected: number, total: number): string | null {
 	const open = total - selected;
 	return open === 0 ? null : open === 1 ? t('bundle.openOne') : t('bundle.openMany', { count: open });
+}
+/** A decided card speaks only about what was decided. */
+export function decidedBundle(b: DeletionBundle, results: DecisionResult[]): DeletionBundle {
+	return { ...b, count: results.length };
+}
+export function leftOpenText(b: Pick<DeletionBundle, 'count'>, results: DecisionResult[]): string | null {
+	const open = b.count - results.length;
+	return open <= 0 ? null : open === 1 ? t('bundle.leftOne') : t('bundle.leftMany', { count: open });
 }
 /** What happened, as one line: done, refused and why. */
 export function bundleOutcome(decision: Decision, results: DecisionResult[]): { tone: 'success' | 'neutral' | 'error'; text: string } {

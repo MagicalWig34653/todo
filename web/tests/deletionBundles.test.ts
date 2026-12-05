@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createApi, type FetchLike } from '../src/lib/api';
-import { bundleOutcome, bundleTitle, openRestText, selectionLabels, type DeletionBundle } from '../src/lib/deletionBundles';
+import { bundleOutcome, bundleTitle, decidedBundle, leftOpenText, openRestText, selectionLabels, type DeletionBundle } from '../src/lib/deletionBundles';
 
 const bundle = (tool: string, count = 42) => ({ tool, count, taskTitle: 'Startseite' }) as DeletionBundle;
 
@@ -9,6 +9,15 @@ describe('bundled deletion requests', () => {
 		expect(bundleTitle(bundle('delete_attachment'))).toBe('42 Anhänge an „Startseite“ löschen');
 		expect(bundleTitle(bundle('delete_comment', 3))).toBe('3 Kommentare an „Startseite“ löschen');
 		expect(bundleTitle(bundle('delete_criterion', 2))).toBe('2 Abnahmekriterien an „Startseite“ löschen');
+	});
+	it('after a partial decision the card names only what was decided and where the rest is', () => {
+		const b = { ...bundle('delete_attachment', 5), items: ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id, name: id })) } as DeletionBundle;
+		const three = ['a', 'b', 'c'].map((id) => ({ id, state: 'executed', code: 'deleted' }));
+		expect(bundleTitle(decidedBundle(b, three))).toBe('3 Anhänge an „Startseite“ löschen');
+		expect(leftOpenText(b, three)).toBe('2 weitere sind noch offen und stehen oben.');
+		expect(bundleTitle(decidedBundle(b, three.slice(0, 1)))).toBe('1 Anhang an „Startseite“ löschen');
+		expect(leftOpenText(b, [...three, ...three.slice(0, 1)])).toBe('1 weiterer ist noch offen und steht oben.');
+		expect(leftOpenText({ ...b, count: 3 }, three)).toBeNull();
 	});
 	it('labels the buttons with what a tap decides', () => {
 		expect(selectionLabels(42, 42)).toEqual({ confirm: '42 löschen', reject: 'Ablehnen' });

@@ -124,6 +124,8 @@ final class DeletionBundleTests: XCTestCase {
             let items = try XCTUnwrap(bundle["items"] as? [[String: Any]])
             XCTAssertEqual(items.count, 25)
             XCTAssertEqual(Set(items.compactMap { $0["name"] as? String }), Set((1...25).map { "bild-\($0).png" }))
+            XCTAssertEqual(Set(items.compactMap { $0["attachmentID"] as? String }), Set(ids))
+            XCTAssertEqual(items.first?["mediaType"] as? String, "image/png")
             XCTAssertEqual(feed.singles.count, 1)
             // Clients without the parameter keep the old shape.
             let old = try await f.test.json(.GET, "/v1/feed", token: f.session)

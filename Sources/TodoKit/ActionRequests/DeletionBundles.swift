@@ -5,7 +5,8 @@ import Vapor
 /// Computed on read, so requests made one by one (before or without `delete_attachments`) are bundled as well. Each
 /// request keeps its own row, rights check and result.
 struct DeletionBundleDTO: Content {
-    struct Item: Content { let id: UUID; let name: String; let createdAt: Date? }
+    /// `attachmentID`/`mediaType` only for attachments, so the clients can show what would be deleted.
+    struct Item: Content { let id: UUID; let name: String; let createdAt: Date?; let attachmentID: UUID?; let mediaType: String? }
     let key: String
     let tool: String
     let projectID: UUID
@@ -35,8 +36,9 @@ enum DeletionBundles {
         func targets(_ tool: String) -> [UUID] { all.filter { $0.tool == tool }.compactMap(target) }
 
         var found: [UUID: (taskID: UUID, name: String)] = [:]
+        var media: [UUID: String] = [:]
         for a in try await Attachment.query(on: db).filter(\.$id ~~ targets("delete_attachment")).all() {
-            if let id = a.id { found[id] = (a.taskID, a.filename) }
+            if let id = a.id { found[id] = (a.taskID, a.filename); media[id] = a.mediaType }
         }
         for c in try await TaskComment.query(on: db).filter(\.$id ~~ targets("delete_comment")).all() {
             if let id = c.id { found[id] = (c.taskID, excerpt(c.body)) }
@@ -61,7 +63,9 @@ enum DeletionBundles {
             guard let rows = groups[key], rows.count > 1, let first = rows.first,
                   let task = try? await access.task(first.taskID), let project = try? await access.project(task.projectID) else { continue }
             let reasons = rows.compactMap { $0.request.args["reason"] }.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
-            let items = try rows.map { DeletionBundleDTO.Item(id: try $0.request.requireID(), name: $0.name, createdAt: $0.request.createdAt) }
+            let items = try rows.map { DeletionBundleDTO.Item(id: try $0.request.requireID(), name: $0.name, createdAt: $0.request.createdAt,
+                                                                       attachmentID: target($0.request).flatMap { media[$0] == nil ? nil : $0 },
+                                                                       mediaType: target($0.request).flatMap { media[$0] }) }
             bundled.formUnion(items.map(\.id))
             bundles.append(DeletionBundleDTO(
                 key: key, tool: first.request.tool, projectID: task.projectID, projectName: project.name,

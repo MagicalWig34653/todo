@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { api, ApiError } from '#lib/api.js';
 	import { auth } from '#lib/auth.svelte.js';
-	import { bundleOutcome, bundleTitle, openRestText, selectionLabels, type Decision, type DecisionResult, type DeletionBundle } from '#lib/deletionBundles.js';
+	import { bundleOutcome, bundleTitle, decidedBundle, leftOpenText, openRestText, selectionLabels, type Decision, type DecisionResult, type DeletionBundle } from '#lib/deletionBundles.js';
 	import { describeError } from '#lib/errors.js';
 	import { t } from '#lib/i18n/index.js';
 	import { formatWhen } from '#lib/planning.js';
@@ -9,6 +9,7 @@
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import CircleMinus from '@lucide/svelte/icons/circle-minus';
+	import FileText from '@lucide/svelte/icons/file-text';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 
@@ -33,6 +34,8 @@
 	const labels = $derived(selectionLabels(selected.length, item.count));
 	const rest = $derived(openRestText(selected.length, item.count));
 	const result = $derived(outcome ? bundleOutcome(outcome.decision, outcome.results) : null);
+
+	const left = $derived(outcome ? leftOpenText(item, outcome.results) : null);
 
 	function toggle(id: string, keep: boolean) {
 		off = keep ? off.filter((s) => s !== id) : [...off, id];
@@ -60,7 +63,7 @@
 	{#snippet head()}
 		<span class="text-destructive text-xs font-semibold">{t('bundle.kind')}</span>
 		<span class="text-muted-foreground text-xs">{t('confirm.by', { agent: item.agentLabel || t('confirm.agentFallback') })}</span>
-		<span id="bundle-t-{item.items[0]?.id}" class="text-sm font-semibold" data-testid="bundle-title">{bundleTitle(item)}</span>
+		<span id="bundle-t-{item.items[0]?.id}" class="text-sm font-semibold" data-testid="bundle-title">{bundleTitle(outcome ? decidedBundle(item, outcome.results) : item)}</span>
 		<span class="text-muted-foreground text-xs">{item.projectName}</span>
 	{/snippet}
 	{#if onopen}
@@ -78,13 +81,25 @@
 			{open ? t('bundle.hideList') : t('bundle.showList', { count: item.count })}
 		</button>
 		{#if open}
-			<fieldset class="max-h-72 min-w-0 overflow-y-auto rounded-lg border" disabled={busy} data-testid="bundle-list">
-				<legend class="sr-only">{t('bundle.listLegend')}</legend>
+			<p class="text-muted-foreground text-xs" data-testid="bundle-hint" aria-hidden="true">{t('bundle.listLegend')}</p>
+			<fieldset class="max-h-96 min-w-0 overflow-y-auto rounded-lg border" disabled={busy} data-testid="bundle-list">
+				<legend class="sr-only" id="bundle-hint-{item.items[0]?.id}">{t('bundle.listLegend')}</legend>
 				{#each item.items as entry (entry.id)}
-					<label class="flex min-h-9 min-w-0 items-center gap-2 border-b px-2 py-1 text-sm last:border-b-0">
-						<Checkbox checked={!off.includes(entry.id)} onchange={(e) => toggle(entry.id, e.currentTarget.checked)} />
-						<span class={['min-w-0', off.includes(entry.id) && 'text-muted-foreground']}>{entry.name}</span>
-					</label>
+					<div class="flex min-w-0 items-center border-b last:border-b-0">
+						<label class="flex min-h-11 min-w-0 flex-1 items-center gap-2 px-2 py-1 text-sm">
+							<Checkbox checked={!off.includes(entry.id)} onchange={(e) => toggle(entry.id, e.currentTarget.checked)} />
+							<span class={['min-w-0', off.includes(entry.id) && 'text-muted-foreground']}>{entry.name}</span>
+						</label>
+						{#if entry.attachmentID}
+							<a class="mr-2 my-1 shrink-0" href={api.attachmentPreviewURL(entry.attachmentID)} target="_blank" rel="noopener" aria-label={t('bundle.preview', { name: entry.name })} data-testid="bundle-preview">
+								{#if entry.mediaType?.startsWith('image/')}
+									<img class="bg-muted h-11 w-16 rounded-md border object-cover" src={api.attachmentPreviewURL(entry.attachmentID)} alt="" loading="lazy" />
+								{:else}
+									<span class="bg-muted flex h-11 w-16 items-center justify-center rounded-md border"><FileText class="size-5" aria-hidden="true" /></span>
+								{/if}
+							</a>
+						{/if}
+					</div>
 				{/each}
 			</fieldset>
 		{/if}
@@ -104,6 +119,7 @@
 			{#if result.tone === 'success'}<CircleCheck class="text-success mt-0.5 size-4 shrink-0" aria-hidden="true" />{:else if result.tone === 'error'}<CircleAlert class="mt-0.5 size-4 shrink-0" aria-hidden="true" />{:else}<CircleMinus class="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden="true" />{/if}
 			<span class="min-w-0">{result.text}</span>
 		</p>
+		{#if left}<p class="text-muted-foreground text-sm" data-testid="bundle-left">{left}</p>{/if}
 	{/if}
 	{#if sendError && !outcome}
 		<p class="text-destructive flex items-start gap-2 text-sm" role="alert" data-testid="bundle-error">
