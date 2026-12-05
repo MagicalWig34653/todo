@@ -356,6 +356,9 @@ test('what runs is in the first view: the first tile starts inside the window on
 
 test('Vaty sees the full picture where he may read the project, and only "Belegt" where he may not', async () => {
 	await vaty.goto('/seats');
+	// Abnahme R4 A1: the same report gives Vaty Lino's line (7 tiles + 19 without tile = 26; the offered instant seat is Lino's only).
+	await expect(vaty.getByTestId('seats-summary')).toHaveText('1 von 26 Plätzen frei · 24 belegt · 1 gesperrt');
+	await expect(vaty.getByTestId('seats-shared-counts')).toContainText('· 19 davon ohne Kachel. 19 Plätze kommen nur als Zahl an, ohne Namen und Karte.');
 	const readable = tile(vaty, 'claude-1');
 	await expect(readable.getByTestId('seat-verdict')).toHaveText(/wartet auf Rechenlauf$/);
 	await expect(readable.getByTestId('seat-activity')).toHaveText(`gerade: Zug beendet ${hm(-56 * MIN)}, wartet auf die nächste Nachricht`);

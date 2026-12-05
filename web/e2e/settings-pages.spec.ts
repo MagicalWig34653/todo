@@ -505,6 +505,19 @@ test('pictures', async ({ browser }) => {
 	await other.context().close();
 });
 
+test('resizing the window ends the hold on a jumped-to section: scrolling on is not pulled back', async () => {
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await page.goto('/tasks');
+	await page.goto('/settings/webhook');
+	await landedOn('webhook');
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+	await page.waitForTimeout(500);
+	const below = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight - window.scrollY);
+	expect(below).toBeLessThanOrEqual(2);
+	await page.setViewportSize({ width: 1280, height: 800 });
+});
+
 test('between phone and desktop (768px) a settings page keeps the whole width and nothing scrolls sideways', async () => {
 	test.setTimeout(90_000);
 	await page.setViewportSize({ width: 768, height: 1024 });

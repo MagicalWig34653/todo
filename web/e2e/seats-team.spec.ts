@@ -34,9 +34,12 @@ async function call<T>(page: Page, method: 'post' | 'put' | 'get', url: string, 
 
 interface Report { header: Record<string, unknown>; seats: Record<string, unknown>[] }
 /** The seats of the target picture: claude-1 in Kubus Website, claude-2 in Formular-Backend, claude-3 free, claude-4 blocked, codex-1 free, the instant seat. */
-function report(over: { claude3Busy?: boolean } = {}): Report {
+function report(over: { claude3Busy?: boolean; hidden?: number } = {}): Report {
 	return {
-		header: { ampel: 'gelb', freeForBrain: 1.52, codexUsedPct: 34, codexAllowedPct: 50, nextReset: at(3 * 60 * MIN), note: 'Nur noch Kubus-Aufträge.' },
+		header: {
+			ampel: 'gelb', freeForBrain: 1.52, codexUsedPct: 34, codexAllowedPct: 50, nextReset: at(3 * 60 * MIN), note: 'Nur noch Kubus-Aufträge.',
+			...(over.hidden ? { hiddenRunning: over.hidden } : {})
+		},
 		seats: [
 			{
 				id: 'claude-1', kind: 'claude', state: 'running', project: kubus.name, projectID: kubus.id, card: kubus.card, taskID: kubus.taskID,
@@ -270,6 +273,27 @@ test('a new report from Lino shows up on Vaty\'s open page without reload', asyn
 	await expect(tile(vaty, 'claude-3')).toHaveAttribute('data-state', 'free', { timeout: 20_000 });
 	await expect(vaty.getByTestId('seats-summary')).toHaveText('2 von 5 Plätzen frei · 2 belegt · 1 gesperrt');
 	expect(await vaty.evaluate(() => (window as unknown as { __noReload?: boolean }).__noReload), 'page was not reloaded').toBe(true);
+});
+
+// Abnahme f-4db85d4a R4 A1: seats Lino's Brain reports only as a number count in Vaty's line too, as numbers, named "ohne Kachel".
+test('Vaty\'s line counts the seats without tile like Lino\'s, without anything about their projects', async () => {
+	test.setTimeout(60_000);
+	await publish(report({ hidden: 19 }));
+	await vaty.setViewportSize({ width: 1280, height: 1000 });
+	await vaty.goto('/seats');
+	await expect(vaty.getByTestId('seats-summary')).toHaveText('2 von 24 Plätzen frei · 21 belegt · 1 gesperrt');
+	await expect(vaty.getByTestId('situation-hidden')).toHaveAttribute('data-count', '19');
+	await expect(vaty.getByTestId('seats-shared-counts')).toContainText(
+		'2 von 24 Plätzen frei · 21 belegt · 1 gesperrt · 19 davon ohne Kachel. 19 Plätze kommen nur als Zahl an, ohne Namen und Karte. Jeder Platz zählt einmal.'
+	);
+	await expect(vaty.getByTestId('seat-tile')).toHaveCount(5);
+	await expect(vaty.getByText(/Nur noch Kubus|Formular-Backend/)).toHaveCount(0);
+	await lino.goto('/seats');
+	await expect(lino.getByTestId('seats-summary')).toHaveText('3 von 25 Plätzen frei · 21 belegt · 1 gesperrt');
+	await publish(report());
+	await vaty.goto('/seats');
+	await expect(vaty.getByTestId('situation-hidden')).toHaveCount(0);
+	await expect(vaty.getByTestId('situation-note')).toHaveCount(0);
 });
 
 /** Vaty's other states, from his account: the server data is real, only delay, failure and age are simulated in the browser. */
