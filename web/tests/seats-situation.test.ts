@@ -131,6 +131,9 @@ describe('idleWithWorkText', () => {
 		// Without a reason the line says so (Abnahme R2 N2): the missing excuse is visible, not silently left out.
 		expect(idleWithWorkText({ verdicts: { free: 2, freeDespiteReadyWork: 2 } })).toBe('2 Plätze frei, obwohl Arbeit bereitliegt. Das Brain nennt keinen Grund.');
 		expect(idleWithWorkText({ verdicts: { free: 1, freeDespiteReadyWork: 1 } })).toBe('1 Platz frei, obwohl Arbeit bereitliegt. Das Brain nennt keinen Grund.');
+		// idleWithWork without a reason (the orchestrator sends it so when the round named none): the cards stay, the missing reason is said.
+		expect(idleWithWorkText({ idleWithWork: { free: 1, ready: 2 } })).toBe('1 Platz frei, obwohl 2 Karten bereit sind. Das Brain nennt keinen Grund.');
+		expect(idleWithWorkText({ idleWithWork: { free: 2, ready: 1, reason: '  ' } })).toBe('2 Plätze frei, obwohl 1 Karte bereit ist. Das Brain nennt keinen Grund.');
 		// idleWithWork with the reason wins over the bare count.
 		expect(idleWithWorkText({ verdicts: { freeDespiteReadyWork: 1 }, idleWithWork: { free: 1, ready: 2, reason: 'Kontingent gelb, nur Prio 1' } })).toBe('1 Platz frei, obwohl 2 Karten bereit sind. Grund des Brain: Kontingent gelb, nur Prio 1');
 		expect(idleWithWorkText({ verdicts: { free: 3, freeDespiteReadyWork: 0 } })).toBeNull();

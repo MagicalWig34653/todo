@@ -135,9 +135,6 @@ final class SeatsSituationTests: XCTestCase {
                 ["seats": [runningSeat(["waitingFor": ["kind": "question"]])]],
                 ["seats": [runningSeat(["waitingFor": ["person": "Lino", "kind": "kaffee"]])]],
                 ["seats": [runningSeat(["waitingFor": ["person": "Lino", "kind": "review", "refID": "keine-uuid"]])]],
-                ["header": ["idleWithWork": ["free": -1, "ready": 2, "reason": "x"]], "seats": []],
-                ["header": ["idleWithWork": ["free": 1, "ready": 2]], "seats": []],
-                ["header": ["idleWithWork": 3], "seats": []],
                 ["seats": [], "orders": [order("H-1", "vielleicht")]],
                 ["seats": [], "orders": [order("H-1"), order("H-1")]],
                 ["seats": [], "orders": [["id": "H-1", "status": "open"]]],
@@ -438,6 +435,25 @@ final class SeatsSituationTests: XCTestCase {
             XCTAssertEqual(orders[2]["status"] as? String, "question")
             XCTAssertNil(orders[2]["questionID"], "unknown question: no jump")
             XCTAssertEqual(orders[2]["question"] as? String, "Frage 0000AAAA-00", "unknown question: the Brain's words stay")
+        }
+    }
+
+    /// Agreed with the orchestrator side (05.12.): it sends `idleWithWork` whenever seats lie free despite ready work, without `reason`
+    /// when the round named none. That must not refuse the report; an unreadable `idleWithWork` is dropped like the other decorations.
+    func testIdleWithWorkWithoutReasonIsKeptAndBadOnesAreDropped() async throws {
+        try await fixture { f, _ in
+            let saved = try await put(f, ["header": ["idleWithWork": ["free": 1, "ready": 2]], "seats": [runningSeat()]])
+            XCTAssertEqual(saved.status, .ok, String(describing: saved.body))
+            let idle = try XCTUnwrap((try await snapshot(f)["header"] as? [String: Any])?["idleWithWork"] as? [String: Any])
+            XCTAssertEqual(idle["free"] as? Int, 1)
+            XCTAssertEqual(idle["ready"] as? Int, 2)
+            XCTAssertNil(idle["reason"])
+            for bad: Any in [["free": -1, "ready": 2, "reason": "x"], 3, ["free": 1, "ready": 2, "reason": 7]] {
+                try await backdate(f)
+                let r = try await put(f, ["header": ["idleWithWork": bad], "seats": [runningSeat()]])
+                XCTAssertEqual(r.status, .ok, String(describing: bad))
+                XCTAssertNil((try await snapshot(f)["header"] as? [String: Any])?["idleWithWork"], String(describing: bad))
+            }
         }
     }
 }
