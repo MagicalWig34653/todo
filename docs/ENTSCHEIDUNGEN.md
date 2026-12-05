@@ -210,3 +210,11 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Das Rückgängig-Fenster des Servers bleibt 5 min (`WorkflowLimits.reviewUndoWindow`). Im Kartenfenster gibt es weiter „Rückgängig“ mit Restzeit.
 - Grund: Lino (5.12.) „30 Sekunden Sichtbarkeit reichen“; gemeint ist das störende Banner. Eine kürzere Server-Frist hätte einen Vertrag, die native App und den Variantenhinweis „5 Minuten“ geändert, ohne dass die Karte das verlangt. Wer sich später umentscheidet, findet „Rückgängig“ im Kartenfenster.
 - Rückweg: `UNDO_BANNER_MS` in `web/src/lib/reviewUndo.ts`.
+
+## Anhänge in der App ansehen: eine Ansicht, PDF mit pdf.js (05.12.2026, Karte 4667F414)
+
+- Entscheidung:
+  - Alle Anhänge öffnen in einer Ansicht in der App (`FileViewer`), nicht mehr in einem neuen Tab. PDFs zeichnet pdf.js (`pdfjs-dist`, genau 4.10.38) Seite für Seite auf Canvas; das Paket lädt erst beim Öffnen.
+  - Der Server bleibt unverändert: die Vorschau-Route liefert weiter nur Bilder, PDFs liest die PWA über `/download`.
+  - Einklappen von Dateien geht überall über `FoldToggle` mit dem Wort „Übrige …“; gezählt werden nur Dateien, die die offene Review nicht nennt.
+- Grund: Am Handy laden Browser ein PDF herunter oder zeigen eingebettet nur die erste Seite; die Standalone-PWA verlässt man mit einem neuen Tab. Ein eingebettetes PDF bräuchte dazu eine gelockerte Sandbox-CSP an der Download-Route. Eine Einklapp-Bedienung statt zwei vermeidet widersprüchliche Zahlen (Abnahme B3).
