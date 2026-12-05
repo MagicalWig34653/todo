@@ -1,5 +1,12 @@
 # Status
 
+## Nachtrag 05.12.2026 (27): Telefon T2-U, PWA-Gesprächsbildschirm (Karte `C40D42B2`, f-c154d42a; Branch `t3/telefon-t2u-anzeige-pwa`, PR #42 auf PR #35, kein Deploy)
+
+- Neu: Knopf „Gespräch“ im Kopf von #brain. Einwilligung einmal je Konto und Gerät. Gesprächsbildschirm Variante A: Kapsel mit Weg aus `route` und Verbrauch (`label` vom Server), ab 80 % orange mit Hinweis, an der Grenze Ende mit Text (Z8) und Zusammenfassung. Fragen-Karte mit Optionen, Empfehlung, Vorschlag und „Ja, speichern“ (REST `propose`/`confirm`), Weiter/Später/Erklär genauer über den WebSocket. Z0–Z11 aus `state`, Barge-in über `stop`, Z10 mit 10 s Wiederverbinden. Mikrofon PCM16 24 kHz. Texte wie Apple 48BD0E19.
+- Code: `web/src/lib/phoneCall.ts` (reine Logik), `phoneAudio.ts`, `phoneSession.svelte.ts`, `components/PhoneCallView.svelte`, `i18n/de-phone.ts`; Token `--call` (Lila des Gesprächs).
+- Tests: E2E `web/e2e/phone-call.spec.ts` (10 Tests, echtes Backend und PWA; OpenAI Realtime über den Stub `scripts/realtime-mock.py`, eingebunden in `web-check.sh` und `e2e-ci.sh`). Rot `e99f87c7` (neu `ba73748a`) gegen den PWA-Build ohne Umsetzung; grün 10/10 auf `88fb7505` (Lauf 05.12. ~03:50), Unit-Tests `tests/phoneCall.test.ts`, vitest 1154/1154, CI auf PR #42 grün.
+- Zurückgestellt laut Entscheidung „Telefon T2, erster Ausbau“ (ENTSCHEIDUNGEN, PR #35): Weg lokal, Rückfrage bei Mac-Ausfall (Szene 03), Wechsel. Kein Serverereignis dafür; die Kapsel zeigt dann den Weg aus `route` an derselben Stelle.
+- Offen: Abnahme, Merge nach PR #35, Deploy (Lino).
 ## Nachtrag 04.12.2026 – „Heute“: Zähler und Liste gleich (Karte `DCFF6097`, f-7b56b823; Branch `k8/heute-zaehler`, kein Deploy)
 
 - Ursache: Der PWA-Zähler (`counts.ts`) nahm Überfällige mit, `/v1/planning/today` nicht.

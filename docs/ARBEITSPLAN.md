@@ -1,5 +1,9 @@
 # Arbeitsplan
 
+## Checkpoint 05.12.2026 (27): Telefon T2-U, PWA-Gesprächsbildschirm (`C40D42B2`, f-c154d42a)
+
+- Erledigt: PR #42 (auf PR #35). Gesprächsbildschirm Variante A mit Kapsel, Fragen-Karte, Z0–Z11, Barge-in, Z10, Warnung und Grenze. E2E phone-call grün; Bilder hell/dunkel 390/1280 an der Karte.
+- Nächster Schritt: Abnahme; nach dem Merge von PR #35 auf main umstellen. Weg lokal und Rückfrage folgen, sobald der Server die Ereignisse liefert (7F1575D3).
 ## Checkpoint 04.12.2026 – „Heute“ Zähler/Liste (`DCFF6097`, f-7b56b823)
 
 - **Stand:** Fix auf `k8/heute-zaehler` (Test `da75c675`). Details in STATUS.
