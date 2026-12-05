@@ -149,6 +149,16 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Ein Anruf gehört zum Konto, nicht zu einem Projekt: Er verrät keine Projektdaten über den `reason` hinaus, den der Aufrufer selbst schreibt, und erreicht nur den eigenen Menschen. Ein zusätzliches Projektrecht schützt hier nichts. Die Freigabe ist der OAuth-Scope beim Verbinden; wer der Verbindung `tasks:write` nicht geben will, gibt nur `tasks:read`.
 - Rückweg: `QuietHours` anpassen oder `start_call` eine eigene Scope-Prüfung geben; beides betrifft nur `Calls.swift` und `MCPCallTools.swift`.
 
+## Anzusehende Anhänge am Review (05.12.2026, Karte 4667F414)
+
+- Entscheidung: Die Review führt eine eigene Liste `attachmentIDs` (Spalte an `task_reviews`), neben `variants`; kein Kennzeichen am Anhang selbst. Die PWA zeigt an der Review nur diese und klappt die übrigen Kartenanhänge ein.
+- Grund: Welche Datei anzusehen ist, gehört zur einzelnen Anfrage (Lino 4.12.: „die Anhänge, die ich mir angucken soll, direkt ans Review hängen“). Die Anhänge selbst und ihre Rechte bleiben unverändert.
+
+## Lade-Effekte nennen ihre Abhängigkeiten selbst (05.12.2026, Karte 73582398)
+
+- Entscheidung: Der Lade-Effekt der Projektseite ruft `reload` in `untrack` auf; Auslöser sind nur die ausdrücklich genannten Werte. Beim Öffnen werden die Projekt-Einstellungen nicht neu gelesen, wenn sie jünger als 5 s sind (wie `CommandCenter`).
+- Grund: Mitverfolgte Lesezugriffe luden nach jedem Neulesen der Einstellungen die Karten doppelt. Die Kaltstart-Grenze bleibt bei 10.
+
 ## Alte Sync-Baumansicht entfernt, Wächtertest statt Stehenlassen (05.12.2026, Karte F3B8C445)
 
 - Entscheidung:
@@ -169,3 +179,20 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 
 - Entscheidung: 23 Exporte in `web/src/lib` ohne Treffer außerhalb ihrer Definition und ihrer Tests sind gelöscht (Liste: `docs/pflege/2026-12-05.md`). Ihre Tests fallen mit weg, außer sie prüfen verbliebenes Verhalten (dann über die weiter genutzte Funktion). `web/tests/deadExports.test.ts` hält die Namen draußen.
 - Grund: Ein Test, der nur eine ungenutzte Funktion prüft, hält tote Logik am Leben. Verhalten der Oberfläche unverändert.
+
+## UX-Umbau Schritt 6: Einstellungen in 10 Seiten (05.12.2026, Karte CA6A7FE4)
+
+- Entscheidung:
+  - 36 Einstellungsseiten werden 10 Seiten; jede alte Seite ist ein Abschnitt. Zuordnung: [UX-EINSTELLUNGEN.md](UX-EINSTELLUNGEN.md), im Code nur `web/src/lib/settingsNav.ts`.
+  - Alte Adressen werden auf `/settings/<seite>#<abschnitt>` umgeschrieben und springen zum Abschnitt.
+  - Die alten Komponenten bleiben als Abschnitte; Sicherheitsbestätigungen (Vollmacht, Verbindungen, Webhook) ändern sich nicht.
+  - Erster Teilschnitt: Abschnitte untereinander. Die verbindungszentrierte Ansicht von „Agenten-Zugriff“ (Schalter „Vollmacht“ je Verbindung) folgt als eigener Schritt.
+- Grund: Konzept §4/§7 Schritt 6. Nur zusammenlegen ist klein und prüfbar; ein Umbau der Vollmacht-Bedienung im selben Schritt würde die Sicherheitsprüfung unübersichtlich machen.
+
+## Rückgängig-Banner: 30 s, eine Zeile, Server-Fenster bleibt 5 min (05.12.2026, Karte 4411DBA1)
+
+- Entscheidung:
+  - Das Banner nach einer Entscheidung (`ReviewUndoToast`, das einzige Rückgängig-Banner der PWA) bleibt 30 s (`UNDO_BANNER_MS`, `bannerUntil`), nie länger als das Server-Fenster. Am Handy steht es einzeilig über der Tableiste und der Safe-Area, mit kurzem Text und „Rückgängig“, ohne Countdown.
+  - Das Rückgängig-Fenster des Servers bleibt 5 min (`WorkflowLimits.reviewUndoWindow`). Im Kartenfenster gibt es weiter „Rückgängig“ mit Restzeit.
+- Grund: Lino (5.12.) „30 Sekunden Sichtbarkeit reichen“; gemeint ist das störende Banner. Eine kürzere Server-Frist hätte einen Vertrag, die native App und den Variantenhinweis „5 Minuten“ geändert, ohne dass die Karte das verlangt. Wer sich später umentscheidet, findet „Rückgängig“ im Kartenfenster.
+- Rückweg: `UNDO_BANNER_MS` in `web/src/lib/reviewUndo.ts`.

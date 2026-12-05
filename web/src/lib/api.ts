@@ -669,6 +669,8 @@ export interface ReviewBrief {
 	assigneeName?: string | null;
 	agentJobID?: string | null;
 	createdAt?: string | null;
+	/** The attachments to look at (command-center 1.15.0); absent = none named. */
+	attachmentIDs?: string[] | null;
 	/** 2 to 4 offered variants (contract command-center 1.8.0); absent = a plain review. Read it through `variantsOf`. */
 	variants?: ReviewVariant[] | null;
 }
@@ -902,6 +904,8 @@ export interface Review {
 	undoUntil?: string | null;
 	/** Derived by the server in lists: a comment of the agent "brain" hangs on this review. */
 	brainRecommended?: boolean;
+	/** The attachments to look at (command-center 1.15.0); absent = none named. */
+	attachmentIDs?: string[] | null;
 	/** 2 to 4 offered variants (contract command-center 1.8.0); absent = a plain review. Read it through `variantsOf`. */
 	variants?: ReviewVariant[] | null;
 	/** The variant chosen with the acceptance; reset by undo. */

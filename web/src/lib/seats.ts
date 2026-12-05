@@ -15,7 +15,7 @@ const KIND_ORDER: SeatKind[] = ['claude', 'codex', 'instant'];
 /** An own seat or one a team member shares (filtered by the server). */
 export type AnySeat = Seat | SharedSeat;
 export interface SeatGroup<T extends AnySeat = Seat> { kind: SeatKind; seats: T[] }
-export interface SeatCounts { running: number; free: number; blocked: number }
+export interface SeatCounts { running: number; free: number; blocked: number; assigned?: number }
 export type Tone = 'ok' | 'warn' | 'bad' | 'none';
 
 /** Claude seats, then the Codex seat, then the instant seat; seats stay in the reported order, empty groups are left out. */
@@ -23,7 +23,7 @@ export function groupSeats<T extends AnySeat>(seats: readonly T[]): SeatGroup<T>
 	return KIND_ORDER.map((kind) => ({ kind, seats: seats.filter((s) => s.kind === kind) })).filter((g) => g.seats.length > 0);
 }
 
-/** An own seat; `assigned` marks the instant seat that waits with a card handed to it by hand. */
+/** An own seat; `assigned` marks the instant seat with a card handed to it by hand that has not started: neither free nor taken by work. */
 export type OwnSeat = Seat & { assigned?: boolean };
 
 /** The person's own instant seat has one name in every state; the other seats are known by their id. */
@@ -31,27 +31,26 @@ export const seatName = (s: Pick<Seat, 'id' | 'kind' | 'state'>): string => (s.k
 
 /**
  * The own seats including the instant seat: it is always offered once seats are reported, even if the report has none.
- * With a card waiting it counts as taken, so the summary line matches the tiles; a blocked one stays blocked.
+ * With a card handed over it is marked `assigned` and counted as such; a blocked one stays blocked.
  */
 export function withInstant(seats: readonly Seat[], assignment: SeatInstant | null): OwnSeat[] {
 	if (seats.length === 0 && !assignment) return [];
 	const all: OwnSeat[] = seats.some((s) => s.kind === 'instant') ? [...seats] : [...seats, { id: 'sofort', kind: 'instant', state: 'free' }];
 	if (!assignment) return all;
 	const at = all.findIndex((s) => s.kind === 'instant' && s.state !== 'running');
-	// Handed over but not started: the situation picture counts it as waiting, not as working.
-	if (at >= 0) all[at] = { ...all[at], state: all[at].state === 'blocked' ? 'blocked' : 'running', assigned: true, verdict: { kind: 'waiting' } };
+	if (at >= 0) all[at] = { ...all[at], assigned: true };
 	return all;
 }
 
 /** Open cards among the search hits; the picker offers the first eight. */
 export const pickableHits = (hits: readonly SearchHit[]): SearchHit[] => hits.filter((h) => h.kind === 'task' && !!h.task && h.task.status !== 'done');
 
-export function instantErrorText(e: Pick<ApiError, 'status' | 'reason'> | null): string {
-	if (e?.reason === 'task_done') return t('seats.instant.error.done');
+/** One message per refusal, naming the card that was chosen (without a title: taking it back failed). */
+export function instantErrorText(e: Pick<ApiError, 'status' | 'reason'> | null, title?: string): string {
 	if (e?.reason === 'instant_busy') return t('seats.instant.error.busy');
-	if (e?.status === 403) return t('seats.instant.error.readOnly');
-	if (e?.status === 404) return t('seats.instant.error.gone');
-	return t('seats.instant.error.other');
+	if (!title) return t('seats.instant.error.withdraw');
+	const key = e?.reason === 'task_done' ? 'done' : e?.status === 403 ? 'readOnly' : e?.status === 404 ? 'gone' : 'other';
+	return t(`seats.instant.error.${key}`, { title });
 }
 
 export const groupTitle = (kind: SeatKind, count: number): string => t(`seats.group.${kind}${count === 1 ? 'One' : ''}` as MessageKey);
@@ -62,13 +61,17 @@ const hidden = (n: number | null | undefined): number => (typeof n === 'number' 
  * reported only as a number (`hidden*`, card 15E7AF83). Members never receive the instant seat. */
 export function seatCounts(seats: readonly AnySeat[], header: Pick<SeatsHeader, 'hiddenRunning' | 'hiddenFree' | 'hiddenBlocked'> = {}): SeatCounts {
 	const c: SeatCounts = { running: hidden(header.hiddenRunning), free: hidden(header.hiddenFree), blocked: hidden(header.hiddenBlocked) };
-	for (const s of seats) if (s.state in c) c[s.state] += 1;
+	for (const s of seats) {
+		if ((s as OwnSeat).assigned && s.state !== 'blocked') c.assigned = (c.assigned ?? 0) + 1;
+		else if (s.state in c) c[s.state] += 1;
+	}
 	return c;
 }
 /** "2 von 5 Plätzen frei · 2 belegt" (no count of blocked seats, card 15E7AF83: their tiles say why); the total is the number of seats shown. Same line for the owner and for members. */
 export function summaryText(c: SeatCounts): string {
-	const total = c.running + c.free + c.blocked;
-	return t(total === 1 ? 'seats.summaryOne' : 'seats.summary', { total, running: c.running, free: c.free, blocked: c.blocked });
+	const total = c.running + c.free + c.blocked + (c.assigned ?? 0);
+	const line = t(total === 1 ? 'seats.summaryOne' : 'seats.summary', { total, running: c.running, free: c.free, blocked: c.blocked });
+	return c.assigned ? `${line} · ${t('seats.summaryAssigned', { assigned: c.assigned })}` : line;
 }
 
 const isShared = (s: AnySeat): s is SharedSeat => 'otherProject' in s;
