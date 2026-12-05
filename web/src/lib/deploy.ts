@@ -428,16 +428,27 @@ export function blockerText(b: DeployPlanBlocker): string {
 
 /**
  * Card 6D52838B: a change on the server that is nowhere in the repository (the server already checked the git history) in plain
- * words: what differs, whether it gets lost, what to do. `null` for every other kind of lock, which keeps its own text.
+ * words: what differs, whether it gets lost, what to do. `override` names the way to overwrite where the text stands: `here` in the
+ * approval with its checkbox below, `review` on a plan card whose "Vorschlag prüfen" opens it (abnahme f-84961703, B4). `null`
+ * for every other kind of lock, which keeps its own text.
  */
-export function lockExplanation(blockers: DeployPlanBlocker[]): { what: string; loss: string; advice: string } | null {
+export function lockExplanation(blockers: DeployPlanBlocker[], overrideWay: 'here' | 'review' | null = null): { what: string; loss: string; advice: string; override: string | null } | null {
 	const changed = blockers.filter((b) => b.reason === 'server_changed');
 	if (changed.length === 0) return null;
 	return {
 		what: changed.length === 1 ? t('deploy.plans.explain.whatOne', { path: changed[0].serverPath }) : t('deploy.plans.explain.what', { n: changed.length }),
 		loss: t('deploy.plans.explain.loss'),
-		advice: t('deploy.plans.explain.advice')
+		advice: t('deploy.plans.explain.advice'),
+		override: overrideWay === 'here' ? t('deploy.plans.explain.overrideHere') : overrideWay === 'review' ? t('deploy.plans.explain.overrideReview') : null
 	};
+}
+
+/** The one line a waiting proposal shows when it is locked, so the compare view says it before anyone opens it (abnahme f-84961703, B1). */
+export function pendingLockText(plan: DeployPlan): string | null {
+	if (!plan.blocked) return null;
+	const changed = plan.blockers.filter((b) => b.reason === 'server_changed').length;
+	if (changed === 0) return t('deploy.variant.pendingLocked');
+	return changed === 1 ? t('deploy.variant.pendingLockedOne') : t('deploy.variant.pendingLockedMany', { n: changed });
 }
 
 /** Where a superseded proposal went: the newer one, by whom and when, if the list still holds it. */
