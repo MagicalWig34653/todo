@@ -97,6 +97,11 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Nachtrag Abnahme R2 (04.12.2026): Die genaue Zeit endet auf MEZ/MESZ statt GMT+n. Board-Karten zeigen „erstellt … · geändert …“. Am Handy stehen die Aufgabenzeiten unter dem Titel statt hinter „Weitere Felder“.
 - Grund: Lino wollte „genaues Datum im Tooltip/Langdruck“. Touch-Geräte zeigen `title` nie. Ein Tippen zum Umschalten würde in klickbaren Karten das Öffnen stören.
 
+## Blöcke holen nutzt die Abschnitte des Teil-Uploads (04.12.2026, Karte 491F9845)
+
+- Entscheidung: Ein Abschnitt ist überall dasselbe: Zeilenbereiche plus SHA-256 beider Stände aus `.../diff` (`DeployPartialUpload`). Holen ist die Gegenrichtung, als Feld `blocks` der vorhandenen Pull-Wege, kein eigener Endpunkt. Nur mit Repo-Stand aus GitHub.
+- Grund: Eine Adressierung für beide Richtungen; die SHAs verhindern, dass veraltete Zeilennummern falsche Zeilen holen.
+
 ## Plätze-Seite als Lagebild (04.12.2026, Karten 42EBA1D0 und 382D5679)
 
 - Entscheidung:

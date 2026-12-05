@@ -1,5 +1,14 @@
 # Status
 
+## Nachtrag 04.12.2026 – Blöcke holen (Karte `491F9845`, Erwartung f-15fd813d; Branch `k1/bloecke-holen`, kein Deploy)
+
+- Einzelne Abschnitte einer geänderten Server-Datei gehen per Pull Request ins Repo; der Rest der Repo-Datei bleibt Byte für Byte.
+- REST `.../pull` und `.../pull-request`, MCP `pull_server_changes` und `open_server_changes_pr`: neues Feld `blocks` (`deploy.yaml` 1.18.0, `oauth-mcp.yaml` 1.34.0, Handbuch 1.81.0). Keine Migration.
+- Wiederverwendet: Abschnittsadresse und Zeilen-Splicing des Teil-Uploads (`DeployPartialUpload`), nur in Gegenrichtung.
+- PWA, Diff im Deploy-Reiter: „Diesen Abschnitt holen“; mehrere Abschnitte und ganze Dateien in einem Pull Request. Rückfrage, Commit-Nachricht und Prüfkarte nennen „einzelne Abschnitte“.
+- Rot zuerst: Swift 3 Tests, 16 Fehlschläge; Vitest `deploy-branch` 1 Fehlschlag.
+- Offen: Apple-App kann noch keine Abschnitte holen.
+
 ## Nachtrag 05.12.2026 – Doppelte Helfer je einmal (Karte `090F504D`, f-e53172a1; Branch `k2/helfer-zusammen`, kein Deploy)
 
 - IP-Zerlegung nur noch in `Security/IPAddress.swift`; die drei Sperrregeln bleiben getrennt, Deploy lehnt `[…]` weiter ab.

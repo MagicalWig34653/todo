@@ -754,3 +754,8 @@ Siehe STATUS.md (gleicher Titel) und ADR 0025. Backend, Vertrag `contracts/admin
 - [x] Vollsuite ausgewertet und Checkpoint auf `worktree-agent-aac1025bcab6b48b6` geschrieben (kein Push, keine Migration, keine laufenden eigenen Jobs).
 - [ ] Lokaler Commit `Add MCP planning tools with shared REST operations`: blockiert durch Sandbox-Verbot von `index.lock` im gemeinsamen Git-Verzeichnis außerhalb des Worktrees. Hauptsession muss alle zwölf Dateien erneut explizit stagen (Index enthält drei neue Dateien in älterem Stand) und committen. Vollständiger Patch: `/private/tmp/codex-s2.patch`.
 - [ ] Hauptsession: Board-Fortschritt nachtragen (Werkzeuge fehlen); Merge/Review, Handbuch gesammelt einbetten und Dokumentationstest wieder vereinheitlichen; vollständige Suite außerhalb Socket-Sandbox sowie spätere Linux/MariaDB-Prüfung.
+
+## Checkpoint 04.12.2026: Blöcke holen (`491F9845`, f-15fd813d)
+
+- Stand: gebaut (STATUS, Nachtrag „Blöcke holen“), PR auf `main`. Kein Deploy.
+- Nächster Schritt: Apple-Parität (Abschnitte holen) als Folgekarte.
