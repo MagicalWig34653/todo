@@ -1,5 +1,12 @@
 # Status
 
+## Nachtrag 05.12.2026: Abnahme Runde 3 zu Review-Anhängen (Karte `4667F414`, f-c08545c4; Branch `t3/review-anhaenge-3`, nur PWA, kein Deploy)
+
+- **B4:** Bei mehr als sechs Dateien bleibt ein PDF unter den übrigen als Kachel sichtbar; E2E „more than six files: a PDF … still shows as a tile“ (rot auf main `sha-040fc1e`, grün).
+- **Kacheln:** Spalten richten sich nach der Breite des Kastens (Container-Abfrage), nicht nach dem Fenster; schmale Übersichtskarte zeigt zwei Spalten. Dateinamen brechen um (zwei Zeilen) statt abgeschnitten zu werden.
+- **PDF-Ansicht:** „Erneut versuchen“ nach Ladefehler, sichtbare „Seite n von m“ unter jeder Seite.
+- **Bilder neu:** viele-anhaenge (Zeile sichtbar), datei-chat (erste übrige Dateien), liste (mit PDF-Kachel), liste-alle, uebersichtskarte.
+
 ## Nachtrag 05.12.2026: Einträge flackern nicht mehr nach Aktionen (Karte `82DC34E0`, f-2f32e840; Branch `t3/flackern`, nur PWA, kein Deploy)
 
 - **Ursache (zentral, drei Stellen im Datenfluss):**
