@@ -151,13 +151,19 @@ actor RealtimeConversation {
     private var pendingConsentItems: Set<String> = []
     /// Option letter of the proposal; another letter in the answer is a counter-proposal.
     private var proposedOption: String?
+    /// Options of the current entry (letter -> label), to recognise a counter-proposal by name or position.
+    private var currentOptions: [String: String] = [:]
     static let yesWords: Set<String> = ["ja", "genau", "richtig", "stimmt", "korrekt", "passt", "jawohl", "jep", "okay", "ok", "bestaetigt",
-                                        "klar", "jo", "gerne", "gern", "einverstanden", "sicher", "absolut", "perfekt", "prima"]
+                                        "klar", "jo", "gerne", "gern", "einverstanden", "absolut", "perfekt", "prima"]
     static let noWords: Set<String> = ["nein", "nicht", "falsch", "nee", "ne", "noe", "stopp", "stop", "kein", "keine"]
     /// A counter-proposal after the yes word („Ja, aber B“, „Richtig wäre B“): no yes.
     static let counterWords: Set<String> = ["aber", "sondern", "lieber", "waere", "anders", "statt", "stattdessen", "eher", "besser"]
     /// A question or a request for more: neither yes nor no.
-    static let holdWords: Set<String> = ["erklaer", "erklaere", "genauer", "moment", "warte", "wieso", "was", "welche", "welcher"]
+    static let holdWords: Set<String> = ["erklaer", "erklaere", "genauer", "moment", "warte", "wieso", "was", "welche", "welcher",
+                                         // the other one, the reverse, or leaving the entry: no yes for the proposal
+                                         "andere", "anderen", "anderes", "umgekehrt", "vergiss", "vergessen", "ueberspring",
+                                         "ueberspringe", "ueberspringen", "abbrechen", "spaeter", "naechste", "naechsten"]
+    static let ordinals = ["erste", "zweite", "dritte", "vierte", "fuenfte", "sechste", "siebte", "achte"]
     static let yesPhrases: [[String]] = [["mach", "das"], ["machs"], ["mach", "es"], ["machen", "wir", "so"], ["gerne", "doch"]]
     static let optionLetters: Set<String> = ["a", "b", "c", "d", "e", "f", "g", "h"]
     static let consentWait: UInt64 = 3_000_000_000
@@ -165,9 +171,24 @@ actor RealtimeConversation {
     /// true = yes, false = no, nil = neither. A yes needs a yes word at the start (or „mach das“, „warum nicht“) and nothing
     /// after it that takes it back: any negation („Stimmt nicht“, „Ja, nee“) is a no; a counter-proposal („Ja, aber B“,
     /// another option letter than the proposed one) or a request for more is neither.
-    /// Consent from the raw transcript, with the options of the current entry (letter -> label).
+    /// Consent from the raw transcript, with the options of the current entry (letter -> label). A question back („Sicher?“)
+    /// is no yes (except „Warum nicht?“); naming another option by its label („doch Behalten“) or by its position („die
+    /// zweite“) is a counter-proposal.
     static func consent(text: String, proposed: String?, options: [String: String]) -> Bool? {
-        consent(BrainResponder.words(text), proposed: proposed)
+        let words = BrainResponder.words(text)
+        let whyNot = zip(words, words.dropFirst()).contains { $0 == "warum" && $1 == "nicht" }
+        if text.contains("?") && !whyNot { return nil }
+        let letter = proposed?.trimmingCharacters(in: .whitespaces).uppercased()
+        for (key, label) in options where key.uppercased() != letter {
+            let name = BrainResponder.words(label)
+            if !name.isEmpty, words.count >= name.count,
+               (0...(words.count - name.count)).contains(where: { Array(words[$0..<($0 + name.count)]) == name }) { return nil }
+        }
+        let keys = options.keys.map { $0.uppercased() }.sorted()
+        for (i, ordinal) in ordinals.enumerated() where words.contains(where: { $0.hasPrefix(ordinal) }) {
+            if i >= keys.count || keys[i] != letter { return nil }
+        }
+        return consent(words, proposed: proposed)
     }
 
     static func consent(_ words: [String], proposed: String? = nil) -> Bool? {
@@ -388,6 +409,7 @@ actor RealtimeConversation {
                 return done
             }
             current = (item.kind, item.id, item.position)
+            currentOptions = Dictionary(item.options.map { ($0.key, $0.label) }, uniquingKeysWith: { a, _ in a })
             var event = agendaItem(item); event["type"] = "item"
             await client(event)
             return agendaItem(item)
@@ -534,7 +556,7 @@ actor RealtimeConversation {
         let words = BrainResponder.words(text)
         // Only speech that began after the repetition counts; a late transcript of an earlier sentence never does.
         if let waiting = awaitingConsent, let item, consentItems.contains(item) {
-            consentFor = Self.consent(words, proposed: proposedOption) == true ? waiting : nil
+            consentFor = Self.consent(text: text, proposed: proposedOption, options: currentOptions) == true ? waiting : nil
         }
         if Self.stopWords.contains(words) {
             if speaking != nil { await upstream(["type": "response.cancel"]); await client(["type": "stop"]) }

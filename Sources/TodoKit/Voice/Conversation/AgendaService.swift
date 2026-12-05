@@ -316,7 +316,9 @@ enum AgendaService {
     /// Kubus entries left out on this route count as open and are named (they wait for the local route).
     static func summary(_ c: VoiceConversation, user: User, db: any Database) async throws -> String? {
         let all = try await steps(c, db: db)
-        let skipped = c.localOnlySkipped
+        // Count and list of the Kubus entries from the same moment (the end), not the count from the start.
+        let kubusNow = try await candidates(user: user, db: db).localOnly
+        let skipped = kubusNow.count
         guard !all.isEmpty || skipped > 0 else { return nil }
         let answered = all.filter { $0.status == "answered" }.count
         let later = all.filter { $0.status == "later" }.count
@@ -339,7 +341,7 @@ enum AgendaService {
         }
         // The Kubus cards by name: #brain stays on the server, only OpenAI never hears them.
         if skipped > 0 {
-            for item in try await candidates(user: user, db: db).localOnly {
+            for item in kubusNow {
                 let title = item.kind == "review" ? "\(item.taskTitle) (Review, Kubus)" : "\(item.taskTitle) (Kubus)"
                 lines.append("- \(title): in Todolino an der Karte beantworten")
             }
