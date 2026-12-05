@@ -137,4 +137,4 @@ fi
 for _ in $(seq 1 30); do curl -fs "http://127.0.0.1:$backend_port/health/ready" >/dev/null 2>&1 && break; sleep 1; done
 curl -fs "http://127.0.0.1:$backend_port/health/ready" >/dev/null
 (cd web && E2E_PORT="$port" BACKEND_URL="http://127.0.0.1:$backend_port" E2E_VARIANT_SITE="$site" \
-  E2E_VARIANT_SFTP_PORT="$sftp_port" npx playwright test e2e/deploy-variant-a.spec.ts --project=chromium --reporter=line)
+  E2E_VARIANT_SFTP_PORT="$sftp_port" E2E_VARIANT_SFTP_CONTAINER="$sftp" E2E_VARIANT_BARE="$scratch/site.git" npx playwright test e2e/deploy-variant-a.spec.ts --project=chromium --reporter=line)

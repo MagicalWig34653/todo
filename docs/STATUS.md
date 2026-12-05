@@ -8,6 +8,34 @@
 - **Tests:** Neuer Test „every text field has at least 16 px“ (vorher rot, jetzt grün), Deploy-Test neu. Lokal grün: `mobile-wide-card` 10/10 (WebKit, Chromium), `deploy-tab` 24 grün + 2 übersprungen (beide), `question-overflow` 7/7 (Chromium; WebKit überspringt ihn wegen Passkey). Bildtest nur mit `ZOOM_SHOTS=<dir>`: Antwortfeld angetippt, roter Rahmen = was iOS nach dem Zoom noch zeigt.
 - **Offen:** Frage `1C9CF90B` (wo Lino es sah) bleibt zur Bestätigung auf dem echten iPhone.
 
+## 05.12.2026: Ein Vorschlag je Ziel, Sperre nur für Fremdes (Karte `6D52838B`, f-84961703, Branch `feat/deploy-vorschlaege-ersetzen`; kein Deploy)
+
+- Wird ein Deploy-Vorschlag angefragt (`request_deploy`/REST), werden ältere offene Pläne desselben Ziels „überholt“ (`superseded`, `supersededBy`). Die Antwort nennt sie in `replaced`. Freigeben eines überholten Plans gibt 409 `deploy_plan_superseded`. Migration `AddDeployPlanSupersededBy`.
+- Ist der Serverinhalt einer Datei eine Fassung aus dem Git-Verlauf des hochzuladenden Commits, sperrt `server_changed`/`unknown_server_state`/`server_newer` nicht mehr; Grund „older“. Das gilt für alte Stände ebenso wie für gepullte und gemergte Serveränderungen. Verglichen wird über die Git-Blob-ID (roh, LF, CRLF), höchstens 10 Fassungen je Datei und 60 GitHub-Aufrufe (`DeployHistory`). Antwortet GitHub nicht, bleibt die Sperre. Der Abgleich zeigt solche Dateien als „older“ statt „conflict“.
+- PWA: Die Sperre erklärt in Alltagssprache, was anders ist, ob etwas verloren geht und was zu tun ist. Dazu kommen „Unterschied ansehen“ (Diff) und „Als Pull Request holen“. Ein überholter Vorschlag nennt seinen Nachfolger.
+- Verträge `deploy.yaml` 1.19.0, `oauth-mcp.yaml` 1.35.0, Handbuch 1.84.0; Entscheidung in `docs/ENTSCHEIDUNGEN.md`.
+- Tests: `DeployProposalTests` (rot 13:41: 13 Fehlschläge in 3 von 4), vitest `deploy.test.ts`, echte E2E am Ende von `deploy-variant-a.spec.ts` (SFTP-Container, GitHub-Stellvertreter mit Branch `historie`). `testOnlyOneRunPerTargetAtATime` fragt den zweiten Plan nun während des Laufs an, sonst wäre der erste überholt.
+- Randbefund: `scripts/deploy-pwa-e2e.sh` (`deploy-targets.spec.ts`) ist seit dem Deploy-Reiter (`c1269a7e`, 2.12.) im ersten Test rot (`deploy-empty` fehlt) und läuft nicht in der CI. Nicht in dieser Runde behoben.
+
+## Nachtrag 05.12.2026: Abnahme Runde 3 zu Review-Anhängen (Karte `4667F414`, f-c08545c4; Branch `t3/review-anhaenge-3`, nur PWA, kein Deploy)
+
+- **B4:** Bei mehr als sechs Dateien bleibt ein PDF unter den übrigen als Kachel sichtbar; E2E „more than six files: a PDF … still shows as a tile“ (rot auf main `sha-040fc1e`, grün).
+- **Kacheln:** Spalten richten sich nach der Breite des Kastens (Container-Abfrage), nicht nach dem Fenster; schmale Übersichtskarte zeigt zwei Spalten. Dateinamen brechen um (zwei Zeilen) statt abgeschnitten zu werden.
+- **PDF-Ansicht:** „Erneut versuchen“ nach Ladefehler, sichtbare „Seite n von m“ unter jeder Seite.
+- **Bilder neu:** viele-anhaenge (Zeile sichtbar), datei-chat (erste übrige Dateien), liste (mit PDF-Kachel), liste-alle, uebersichtskarte.
+
+## Nachtrag 05.12.2026: Einträge flackern nicht mehr nach Aktionen (Karte `82DC34E0`, f-2f32e840; Branch `t3/flackern`, nur PWA, kein Deploy)
+
+- **Ursache (zentral, drei Stellen im Datenfluss):**
+  - `CommandCenter.refresh()` verwarf Aufrufe, solange schon ein Nachladen lief. Das Nachladen nach der Aktion fiel weg, `settle` gab den Eintrag frei, die alte Liste zeigte ihn wieder, erst die nächste Live-Aktualisierung nahm ihn weg.
+  - Ein Lesezugriff, der vor oder während einer Schreibaktion startete, lieferte den alten Stand nach der Aktion aus.
+  - `settle.release` gab den Eintrag sofort frei; kam eine ältere Antwort danach, war er kurz wieder da.
+- **Fix:** `api.ts` liest geteilte GETs neu, wenn währenddessen geschrieben wurde (`freshRead`, höchstens 3 Versuche). `refresh()` merkt sich weitere Aufrufe und lädt danach noch einmal. `settle` hält erledigte Einträge 5 s versteckt (`HOLD_MS`); Rückgängig ruft `settle.forget`.
+- **Tests:** `web/e2e/no-flicker.spec.ts` (langsames Netz, Bild-für-Bild-Spur „sichtbar ja/nein“, fünf Fälle: Review annehmen, Frage beantworten, Frage weitergeben in „Für mich“; Review annehmen und Frage beantworten im Projekt-Überblick mit laufendem Nachladen). `web/tests/freshRead.test.ts`, `web/tests/settle.test.ts`.
+- **Rot auf main (lokal, Image `sha-41968ca`):** „handing a question over“ Spur `[true]` (blieb stehen); Überblick allein: „accepting a review while a refresh is loading“ Spur `[true, false, true, false]` (weg, wieder da, weg). **Grün mit Fix:** no-flicker 5/5, answer-no-jump 4/4, review-undo, assignment 18/18; vitest grün, svelte-check 0 Fehler.
+- **Bilder:** `design/flackern/` (Filmstreifen Handy, hell/dunkel, vorher/nachher; Skript `design/flackern/bilder.spec.ts`).
+- **Offen:** keine.
+
 ## 05.12.2026: PWA mobil zu breit, nicht nachstellbar (Karte `0127E0DD`, f-bca90721; nur Test, kein Fix)
 
 - Neue E2E `web/e2e/mobile-wide-card.spec.ts`: iPhone-13-mini-Emulation (375 px, Touch), hell und dunkel, Chromium und WebKit. Geprüft werden Kartenfenster (Übersicht, Verlauf), „Für dich“, Projektliste und Board. Kein seitliches Scrollen, nichts ragt über den Rand, nichts wird abgeschnitten. Innen scrollende Leisten (Code, Reiter, Vorschaubilder, Board) sind erlaubt.

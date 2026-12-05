@@ -257,12 +257,12 @@
 	const fetchChoice = (files: CompareFile[]) => ({ files, blocks: files.flatMap(sectionsOf), commit: source?.commit });
 	type FetchChoice = ReturnType<typeof fetchChoice>;
 
-	async function fetchFiles({ files: selected, blocks, commit }: FetchChoice) {
+	async function fetchFiles({ files: selected, blocks, commit }: FetchChoice, from = repository) {
 		if (selected.length === 0) return;
 		retryFailed = false;
 		alreadyOpen = undefined;
 		pull = await fetchToBranch(api, {
-			target, repository, paths: selected.map(pathLabel), blocks, baseCommit: commit, reviewCard: target.reviewCardOnFetch !== false
+			target, repository: from, paths: selected.map(pathLabel), blocks, baseCommit: commit, reviewCard: target.reviewCardOnFetch !== false
 		});
 		if (!pull.ok) {
 			const open = pull.pr?.pullRequest?.number;
@@ -287,6 +287,22 @@
 		for (const file of selected) {
 			actions[key(file)] = 'skip';
 			if (opened?.number) inPr[key(file)] = { number: opened.number, url: opened.url };
+		}
+	}
+
+	/** Card 6D52838B: a plan locked by a server change fetches that change as a pull request; the result shows in the compare view. */
+	async function fetchFromPlan(chosen: { path: string; serverPath: string }[], from: string) {
+		if (transferring || !chosen.length) return;
+		transferring = true;
+		transferError = '';
+		try {
+			const known = chosen.map((c) => files.find((file) => key(file) === c.serverPath) ?? ({ ...c } as CompareFile));
+			toggleHistory();
+			await fetchFiles({ files: known, blocks: [], commit: undefined }, from);
+		} catch (error) {
+			transferError = deployErrorText(error);
+		} finally {
+			transferring = false;
 		}
 	}
 
@@ -540,7 +556,8 @@
 {:else if historyOpen}
 	{#if transferError}<p class="text-destructive mb-3 text-sm" role="alert">{transferError}</p>{/if}
 	<DeployPlans {target} {canDeploy} {plans} status={plansStatus} busy={transferring} message={plansMessage}
-		onback={toggleHistory} onreload={() => void readPlans()} onreview={(plan) => void showApproval(plan)} onrollback={(plan) => void undo(plan, true)} />
+		onback={toggleHistory} onreload={() => void readPlans()} onreview={(plan) => void showApproval(plan)} onrollback={(plan) => void undo(plan, true)}
+		onfetch={canEdit ? (chosen, from) => void fetchFromPlan(chosen, from) : undefined} />
 {:else}
 	<div class="flex min-w-0 flex-col gap-3">
 		<div class="bg-card flex min-w-0 flex-wrap items-center gap-3 rounded-xl border px-3 py-3 sm:px-4">
