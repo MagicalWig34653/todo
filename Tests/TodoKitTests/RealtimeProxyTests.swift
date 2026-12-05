@@ -261,6 +261,48 @@ final class RealtimeProxyTests: XCTestCase {
         }
     }
 
+    /// Round 7: „die Empfehlung“ means the entry's recommendation field (what the assistant names), also when the option text
+    /// says „(empfohlen: …)“ or nothing: after another proposal it is no yes.
+    func testReferenceToTheRecommendationUsesTheRecommendationField() async throws {
+        try await run(prepare: { f in
+            _ = try await self.question(f, project: "Todolino", prompt: "Wie testen?",
+                                        options: ["Sprachnachricht (empfohlen: echter Weg)", "Testauftrag gegen live"])
+        }) { f, s, wire in
+            await s.open()
+            await call(s, "next_item", id: "n1")
+            XCTAssertEqual(output(wire, "n1")["recommended"] as? String, "A", "\(output(wire, "n1"))")
+            await call(s, "propose_answer", ["option": "B"], id: "p1")
+            await say(s, "Okay, nimm die Empfehlung")
+            await call(s, "confirm_answer", id: "c1")
+            let result = output(wire, "c1")["error"] as? String
+            print("Vorschlag B, Empfehlung A, „Okay, nimm die Empfehlung“ → \(result ?? "gespeichert")")
+            XCTAssertEqual(result, "no_consent")
+            let state = try await TaskQuestion.query(on: f.app.app.db).first()?.state
+            XCTAssertEqual(state, "open")
+        }
+    }
+
+    /// Round 7: the recommendation field decides what „die Empfehlung“ means (Brain reviews, „(empfohlen: …)“, unmarked).
+    func testReferenceToTheRecommendationFollowsTheField() {
+        let probe = ["A": "Lino schickt eine Sprachnachricht am iPhone (empfohlen: echter Weg, kein Eingriff durch Agenten)",
+                     "B": "Session legt mit dem lokalen Runner einen Testauftrag gegen live an (kostet OpenAI)",
+                     "C": "Smoke zurückstellen, bis #35 live ist"]
+        let review = ["A": "Annehmen", "B": "Änderungen anfordern"]
+        let plain = ["A": "Freitag", "B": "Montag"]
+        let cases: [([String: String], String?, String, String, Bool)] = [
+            (probe, "A", "C", "Okay, nimm die Empfehlung", false), (probe, "A", "B", "Ja, dann doch die Empfehlung", false),
+            (probe, "A", "A", "Ja, die Empfehlung", true), (probe, "A", "C", "Ja", true),
+            (review, "A", "B", "Okay, nimm die Empfehlung", false), (review, "A", "A", "Ja, wie empfohlen", true),
+            (plain, "A", "B", "Okay, nimm die Empfehlung", false), (plain, nil, "A", "Okay, nimm die Empfehlung", false),
+            (plain, nil, "A", "Ja", true),
+        ]
+        for (options, recommended, proposed, phrase, yes) in cases {
+            let r = RealtimeConversation.consent(text: phrase, proposed: proposed, options: options, recommended: recommended)
+            print("Empfehlung \(recommended ?? "keine"), Vorschlag \(proposed) „\(phrase)“ → \(r == true ? "Ja" : "kein Ja")")
+            XCTAssertEqual(r == true, yes, "\(recommended ?? "-") \(proposed): \(phrase)")
+        }
+    }
+
     /// Round 5, finding 2: counter-proposals by name with realistic option texts (recommended option, several words, bent
     /// forms, review options) and hesitations are no yes; the proposed option's own words still are.
     func testCounterProposalsWithRealisticOptionTexts() {
