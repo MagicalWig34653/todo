@@ -15,8 +15,8 @@
 		onchanged,
 		onattached,
 		readOnlyReason,
-		foldFiles = false
-	}: { taskID: string; thread?: CommentThread; title?: string; onchanged?: () => unknown; onattached?: () => unknown; readOnlyReason?: string; foldFiles?: boolean } = $props();
+		foldFiles
+	}: { taskID: string; thread?: CommentThread; title?: string; onchanged?: () => unknown; onattached?: () => unknown; readOnlyReason?: string; foldFiles?: string[] } = $props();
 	const kind = $derived(thread === 'task' ? 'task' : 'questionID' in thread ? 'question' : 'review');
 </script>
 
