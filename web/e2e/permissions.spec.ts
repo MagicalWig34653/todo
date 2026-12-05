@@ -23,6 +23,12 @@ async function api(page: Page, method: 'post' | 'put' | 'get', url: string, data
 	return res.status() === 204 ? null : res.json();
 }
 const sidebar = (p: Page) => p.getByRole('navigation', { name: 'Seitenleiste' });
+/** Teams live in the settings since UX step 3: account (opens the settings) -> Teams. */
+async function openTeams(p: Page) {
+	await p.getByTestId('account-menu').locator('visible=true').first().click();
+	await p.getByTestId('settings-link-teams').click();
+	await expect(p).toHaveURL(/\/settings\/teams$/);
+}
 
 test.beforeAll(async ({ browser }) => {
 	test.skip(browser.browserType().name() !== 'chromium', 'passkey needs the Chromium CDP virtual authenticator');
@@ -183,7 +189,7 @@ test('removing the grant hides the project from B', async () => {
 });
 
 test('team invitation: badge, accept, decline, leave', async () => {
-	await sidebar(a).getByRole('button', { name: 'Teams', exact: true }).click();
+	await openTeams(a);
 	await a.getByLabel('Neues Team').fill('Bauteam');
 	await a.getByRole('button', { name: 'Team anlegen' }).click();
 	await expect(a.getByTestId('team-role-help')).toContainText('Administration');
@@ -192,12 +198,16 @@ test('team invitation: badge, accept, decline, leave', async () => {
 	await expect(a.getByTestId('team-member').filter({ hasText: 'Ben Gast' })).toContainText('Einladung offen');
 
 	await b.reload();
-	await expect(sidebar(b).getByTestId('nav-badge-teams')).toHaveText('1');
-	await sidebar(b).getByRole('button', { name: /^Teams/ }).click();
+	// The bell of the sidebar shows the invitation; in the settings "Teams" carries the count and leads to it.
+	await expect(sidebar(b).getByTestId('notifications-dot')).toBeVisible();
+	await b.getByTestId('account-menu').locator('visible=true').first().click();
+	await expect(b.getByTestId('settings-teams-invitations')).toHaveAttribute('title', 'Team-Einladungen (1)');
+	await b.getByTestId('settings-link-teams').click();
+	await expect(b).toHaveURL(/\/settings\/teams$/);
 	await expect(b.getByTestId('team-invitation')).toContainText('Einladung zum Team Bauteam');
 	await b.getByTestId('team-invitation').getByRole('button', { name: 'Einladung annehmen' }).click();
 	await expect(b.getByTestId('teams-info')).toHaveText('Du bist jetzt im Team.');
-	await expect(sidebar(b).getByTestId('nav-badge-teams')).toHaveCount(0);
+	await expect(sidebar(b).getByTestId('notifications-dot')).toHaveCount(0);
 	await expect(b.getByTestId('team-item').filter({ hasText: 'Bauteam' })).toBeVisible();
 
 	// A shares a project with the team; B sees it with the team's role and the team lists it.
@@ -208,7 +218,7 @@ test('team invitation: badge, accept, decline, leave', async () => {
 	await expect(sidebar(b).getByTestId('sidebar-shared')).toContainText('Hausbau');
 	// The team page lists the projects the viewer manages that are shared with the team (grants are only readable with Verwalten).
 	await a.reload();
-	await sidebar(a).getByRole('button', { name: 'Teams', exact: true }).click();
+	await openTeams(a);
 	await a.getByTestId('team-item').filter({ hasText: 'Bauteam' }).click();
 	await expect(a.getByTestId('team-projects')).toContainText('Hausbau');
 	await expect(a.getByTestId('team-projects')).toContainText('Kommentieren');
@@ -228,7 +238,7 @@ test('team invitation: badge, accept, decline, leave', async () => {
 	// Wait until the invitation exists before B reloads (the click does not await the request).
 	await expect(a.getByTestId('team-member').filter({ hasText: 'Ben Gast' })).toContainText('Einladung offen');
 	await b.reload();
-	await sidebar(b).getByRole('button', { name: /^Teams/ }).click();
+	await openTeams(b);
 	await b.getByTestId('team-decline').click();
 	await expect(b.getByTestId('teams-info')).toHaveText('Einladung abgelehnt.');
 	await expect(b.getByTestId('team-invitation')).toHaveCount(0);

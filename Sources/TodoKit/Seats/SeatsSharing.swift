@@ -54,7 +54,7 @@ struct SharedSeat: Content, Equatable {
     var since: String?
     var deadline: String?
     var lastSign: String?
-    /// 1.4.0 (Lino 4.12. 14:25, card 42EBA1D0): only for projects the member may read: what runs now (`activity`, else the
+    /// 1.5.0 (Lino 4.12. 14:25, card 42EBA1D0): only for projects the member may read: what runs now (`activity`, else the
     /// Brain's `job` sentence), the verdict, the last steps and whom the seat waits for.
     var activity: String?
     var verdict: SeatVerdict?

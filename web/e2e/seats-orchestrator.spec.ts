@@ -7,7 +7,7 @@ import { signedInPage } from './support/session';
 // Card 42EBA1D0, acceptance f-4db85d4a (Block): the seats page fed with what the orchestrator really sends. The report below has the exact
 // form of `tools/seats.py --trocken` (4.12. 23:40): verdict.code in German, history, header.verdicts/flow/note, the sentence in `job`, the card
 // as short id, Lino's orders as queue entries "Lino-Auftrag L-…". Texts are copied from that report (customer names replaced); times are moved
-// to now. Real backend (contracts/seats.yaml 1.4.0), fresh database:
+// to now. Real backend (contracts/seats.yaml 1.5.0), fresh database:
 //   scripts/web-check.sh seats-orchestrator      E2E_SEATS_SITUATION_SHOTS=<dir> writes the pictures for the card.
 // Lino reports; Vaty (member of team LAB) may read "Todolino" but not "Geheimprojekt".
 test.describe.configure({ mode: 'serial' });

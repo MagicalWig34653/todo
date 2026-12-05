@@ -73,6 +73,24 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Im selben Job sah deploy-pages das frische Artefakt noch nicht. Ein Rerun fand zwei Artefakte.
   - Flakes zeigen sich unter Linux. Lokale Schleifen warten auf einen sparsam-Platz.
 
+## UX-Umbau Schritt 3: Navigation in Bereichen (04.12.2026, Karte BF97A6C6)
+
+- Entscheidung:
+  - Hauptnavigation: Für dich · Aufgaben · Projekte · Suche (Seitenleiste am Computer, Tableiste am Handy). Der fünfte Bereich „Zeitleiste“ kommt mit Schritt 8 (die PWA-Ansicht fehlt noch); ihn hinzuzufügen heißt nur `AREAS` in `web/src/lib/areas.ts` ergänzen.
+  - Keine Schublade „Mehr“ mehr. Überblick, Jetzt, Aktivität, Brain, Plätze und Kosteneffizienz sind bis Schritt 4 Knöpfe oben auf „Für dich“ und zählen zum Bereich Für dich.
+  - Aufgaben unter `/tasks…` mit den Segmenten Heute · Anstehend · Als Nächstes · Eingang; der Kalender ist die Darstellung „Kalender“ (`/tasks/calendar`), kein Segment.
+  - Teams, Agenten und Hilfe sind Einträge der Einstellungen (Hilfe als eigene Gruppe am Ende). Die Hilfeseite „Claude Code“ ist dieselbe wie „Claude Code (MCP)“ und führt dorthin.
+  - Team-Einladungen am Handy im Konto-Menü (Punkt am Avatar, Eintrag „Team-Einladungen (n)“ → Einstellungen › Teams); am Computer bleibt die Glocke.
+  - Die eigene Ansicht „Filter & Labels“ entfällt: Die Suche zeigt gespeicherte Filter und „Labels verwalten“ schon selbst.
+  - Alte Adressen (`/today`, `/inbox`, `/calendar`, `/teams`, `/agents`, `/help/…`, deutsche Pfade) leiten per `replaceState` auf die neuen.
+- Nachtrag nach der Abnahme (04.12.2026, f-c0fd8b89):
+  - „Heute“ in der PWA enthält Überfälliges, zuerst (über `includeOverdue` aus Karte `DCFF6097`); „Anstehend“ bleibt ab morgen.
+  - Kein Konto-Popover: Name/Avatar öffnet die Einstellungen; „Abmelden“ unten in der Einstellungsliste, Einladungen als Zahl an „Teams“.
+  - Ein Eintrag „Agenten & Runner“ statt zwei.
+  - Die Seite „Projekte“ wiederholt am Computer den Baum der Seitenleiste nicht.
+  - „Weitere Ansichten“ als Liste unter „Braucht dich“, „Brain“ nur mit Verbindung (Vollmacht oder Kanalnachrichten).
+- Grund: UX-Konzept §2/§3/§7 Schritt 3; jede Funktion an genau einem Ort (Linos Kritik K4), am Handy ohne versteckte Schublade.
+
 ## Genaues Datum auf Touch per Langdruck (04.12.2026, Karte 330C57F8)
 
 - Entscheidung: `Timestamp.svelte` ist die einzige Zeitanzeige. Auf Touch öffnet ein Langdruck (500 ms) eine Blase mit der genauen Berliner Zeit; mit Maus bleibt der Tooltip (`title`). Kurzes Tippen auf die Zeit öffnet wie bisher die Karte.
@@ -88,7 +106,7 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Karte 382D5679 („wartet auf Lino/Vaty“) war nicht begonnen und ist hier mit erledigt (`waitingFor`, Filter „Wartet auf mich“).
   - Mitglieder sehen keines der neuen Felder (ADR 0049 unverändert).
 - Grund: Lino (HITL 4.12. 14:15) sieht nicht, was läuft und wo es hängt, und dass das Brain Aufträge liegen lässt. Die Bewertung kennt nur der Orchestrator; eine zweite Bewertung im Server wäre eine zweite Wahrheit.
-- Nachtrag nach Abnahme f-4db85d4a (Block, 04.12. abends; `contracts/seats.yaml` 1.4.0):
+- Nachtrag nach Abnahme f-4db85d4a (Block, 04.12. abends; `contracts/seats.yaml` 1.5.0, Handbuch 1.80.0):
   - Der Server nimmt die Meldung so an, wie `tools/seats.py` sie schickt: `verdict.code` (deutsch) wird zu `kind`, bei `wartet_berechtigt` wird der Text nach „wartet:“ zu „worauf“, `since` der Bewertung fällt weg („hängt seit“ kommt aus `lastSign`). `verdict`, `history` und `header.verdicts` sind nachsichtig: Unlesbares fällt weg, die Meldung bleibt gültig. Grund: eine abgelehnte Meldung friert die Seite ein, und der Melder fällt nur bei `invalid_arguments` zurück.
   - Solange der Orchestrator kein `orders` schickt, werden Einträge mit `priorityLabel` „Lino-Auftrag“ im Server zu `orders` und verlassen die Warteschlange; damit stehen Linos Aufträge einmal, im eigenen Bereich, auch für die Apple-App.
   - Der Satz in `job` gilt als „gerade:“-Zeile, wenn kein `activity` kommt; `lastSign` steht als Uhrzeit („zuletzt aktiv 14:16“) statt „vor 30 Min.“; der Verlauf (`history`, letzte 5 Schritte) ist aufklappbar.
@@ -96,6 +114,11 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Kartentitel: der Orchestrator meldet die Karte als Kurz-ID; der Server setzt den Titel aus Todolino ein, wo der Leser die Karte lesen darf.
   - Mitglieder (ändert die Zeile oben, Lino 4.12. 14:25): bei Projekten, die sie lesen dürfen, sehen sie das Lagebild des Platzes (`activity` bzw. der `job`-Satz, `verdict`, `history`, `waitingFor`); sonst nur „Belegt“ ohne Text. Aufträge, `idleWithWork`, `verdicts` und Prüfer bleiben beim Besitzer.
   - Die Kacheln stehen direkt unter den Kopfzahlen; Aufträge und Kontingent folgen darunter, überfällige Aufträge verlinkt der Kopf.
+
+## „Heute“ enthält Überfälliges, in Zähler und Liste (04.12.2026, Karte DCFF6097)
+
+- Entscheidung: Überfällige gehören in „Heute“, zuoberst. Die PWA fragt `GET /v1/planning/today?includeOverdue=true`; ohne Parameter bleibt die Route beim Kalendertag.
+- Grund: Konzept §4 („Überfälliges steht in Heute oben“). Der Zähler zählte sie schon. Die Apple-App setzt Überfällige selbst über die Liste; ein geänderter Standard zeigte sie dort doppelt. MCP `list_planned_tasks` bleibt unverändert.
 
 ## Anrufe: eigene VoIP-Token-Tabelle, nur das eigene Konto (04.12.2026, Karte 385ECBD5)
 
@@ -108,3 +131,14 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Ein Alert an ein VoIP-Token (oder umgekehrt) lehnt Apple mit `DeviceTokenNotForTopic` ab, und der Server widerruft dann das Token. Eine eigene Tabelle schließt das aus, ohne die Abfragen im Alert-Weg anzufassen.
   - Karte 18C85554 sieht „Weg pro Nutzer“ vor: Jedes Brain ruft seinen eigenen Menschen an. Fremde Konten anzurufen bräuchte ein eigenes Recht.
   - Ein später Klingelton nützt nichts; das Brain schreibt bei `missed` Text.
+
+## Anrufe: Nachtruhe 22 bis 7 Uhr und Recht zum Anrufen (04.12.2026, Abnahme f-035a0d1d, Karte 385ECBD5)
+
+- Entscheidung:
+  - Nachtruhe: Von 22:00 bis 07:00 Uhr Berliner Zeit lehnt der Server jeden Anruf ab (`409 quiet_hours`, REST und MCP). Es wird nichts angelegt und nichts gesendet. Die Zeiten gelten für alle Konten fest im Code (`QuietHours` in `Calls.swift`); eine Einstellung je Konto kann später additiv dazukommen.
+  - Anrufen darf jede Verbindung des Kontos mit Scope `tasks:write`, auch eine, die nur für einzelne Projekte freigegeben ist. Ein Anruf erreicht nur den Menschen desselben Kontos.
+  - Prüfen und Anlegen eines Anrufs laufen in einer Transaktion unter der Zeilensperre des Kontos (`lockRow`), damit höchstens ein Anruf klingelt.
+- Grund:
+  - Lino hat für T3 entschieden: „nie in der Nachtruhe“ (Karte 18C85554, 3.12.). Die Zeiten waren dort offen. 22 bis 7 Uhr deckt die übliche Nachtruhe ab. Die Sperre sitzt im Server, nicht nur im Handbuch, damit auch ein Brain, das das Handbuch nicht liest, nachts nicht klingelt.
+  - Ein Anruf gehört zum Konto, nicht zu einem Projekt: Er verrät keine Projektdaten über den `reason` hinaus, den der Aufrufer selbst schreibt, und erreicht nur den eigenen Menschen. Ein zusätzliches Projektrecht schützt hier nichts. Die Freigabe ist der OAuth-Scope beim Verbinden; wer der Verbindung `tasks:write` nicht geben will, gibt nur `tasks:read`.
+- Rückweg: `QuietHours` anpassen oder `start_call` eine eigene Scope-Prüfung geben; beides betrifft nur `Calls.swift` und `MCPCallTools.swift`.

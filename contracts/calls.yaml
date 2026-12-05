@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Todolino Anrufe (Telefon T3, Server-Teil)
-  version: 1.0.0
+  version: 1.1.0
   description: 'Karte 385ECBD5 (Teilkarte von 18C85554). Das Brain klingelt beim Menschen seines Kontos an: der Server schickt einen
     VoIP-Push (PushKit, apns-push-type voip, Topic <bundleId>.voip, Priorität 10, apns-expiration 0), das iPhone zeigt den Anruf über
     CallKit. Jeder Anruf landet in der Anrufliste des Kontos (angenommen, abgelehnt, verpasst). Ein Konto klingelt nur auf seinen eigenen
@@ -10,8 +10,12 @@ info:
     zurückgegeben. Abgelehnte Tokens (410, BadDeviceToken, Unregistered, DeviceTokenNotForTopic) werden widerrufen. Kein Wiederholen:
     ein später Klingelton nützt nichts. Wird kein Gerät erreicht (keins registriert, Push aus, alle abgelehnt), ist der Anruf sofort
     missed mit deliveredDevices 0 (das Brain schreibt dann Text). Ohne Antwort innerhalb von 45 s wird ein klingelnder Anruf missed.
-    Höchstens ein klingelnder Anruf je Konto (409 call_in_progress). reason ist einzeilig, höchstens 200 Zeichen, Geheimnisse maskiert
-    ([gefiltert]); er geht nie über APNs, die App liest ihn mit der Sitzung. Der Push enthält nur {callID, callerName}. Kontosperre
+    Höchstens ein klingelnder Anruf je Konto (409 call_in_progress; Prüfen und Anlegen laufen unter der Zeilensperre des Kontos).
+    Nachtruhe (Lino 3.12., Karte 18C85554 „nie in der Nachtruhe“): von 22:00 bis 07:00 Uhr Berliner Zeit klingelt nichts, der Server
+    antwortet 409 quiet_hours und legt keinen Anruf an; das Brain schreibt dann Text. Die App beendet das Klingeln (CallKit
+    reportCall endedAt reason unanswered) spätestens 45 s nach dem Eingang des Pushes; danach gilt der Anruf als missed, ein später
+    gemeldetes answered wird mit 409 call_not_ringing abgelehnt. reason ist einzeilig, höchstens 200 Zeichen, Geheimnisse maskiert
+    ([gefiltert]); er geht nie über APNs, die App liest ihn mit der Sitzung über GET /v1/calls/{id} (callID aus dem Push). Der Push enthält nur {callID, callerName}. Kontosperre
     widerruft VoIP-Tokens; Anonymisieren löscht Tokens und Anrufliste. MCP: start_call (tasks:write), list_calls (tasks:read).
     Nach Annehmen startet die App das T2-U-Gespräch selbst und gibt die callID mit (Frage 686E9F8C); eine Verknüpfung callID mit der
     Gesprächs-ID kann nach dem Merge von PR #35 additiv folgen.'
@@ -61,7 +65,7 @@ paths:
         '201': {description: 'angelegt; status ringing oder sofort missed', content: {application/json: {schema: {$ref: '#/components/schemas/Call'}}}}
         '400': {description: 'invalid_reason, invalid_caller_name'}
         '401': {description: nicht angemeldet}
-        '409': {description: call_in_progress}
+        '409': {description: 'call_in_progress; quiet_hours (22:00 bis 07:00 Uhr Berliner Zeit, nichts angelegt, nichts gesendet)'}
     get:
       operationId: listCalls
       summary: Anrufliste, neueste zuerst
@@ -72,10 +76,21 @@ paths:
         '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/CallList'}}}}
         '400': {description: invalid_status}
         '401': {description: nicht angemeldet}
+  /v1/calls/{id}:
+    get:
+      operationId: getCall
+      summary: 'Ein Anruf des eigenen Kontos, mit reason: so liest die App nach dem VoIP-Push (callID) den Grund für die Anzeige'
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/Call'}}}}
+        '401': {description: nicht angemeldet}
+        '404': {description: unbekannt oder fremd}
   /v1/calls/{id}/outcome:
     post:
       operationId: setCallOutcome
-      summary: 'Ausgang melden (nur der Angerufene, aus CallKit): answered, declined oder missed'
+      summary: 'Ausgang melden (nur der Angerufene, aus CallKit): answered, declined oder missed. Die App beendet das Klingeln nach 45 s
+        selbst und meldet dann missed; ein klingelnder Anruf wird nach 45 s auch serverseitig missed.'
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       requestBody:

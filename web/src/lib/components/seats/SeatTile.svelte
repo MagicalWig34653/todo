@@ -2,7 +2,7 @@
 	import type { Seat } from '#lib/api.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { t } from '#lib/i18n/index.js';
-	import { type AnySeat, deadlineInfo, lastSignText, otherProjectHint, seatBlockedText, seatCardRef, seatShowsOtherProject, seatStateInfo, sinceText } from '#lib/seats.js';
+	import { type AnySeat, deadlineInfo, lastSignText, otherProjectHint, seatBlockedText, seatCardRef, seatShowsOtherProject, seatStateInfo, sinceText, seatName } from '#lib/seats.js';
 	import { historySteps, seatNow, seatVerdictInfo, type VerdictTone, visibleTags, waitingForInfo, waitingOpenText, waitingRef } from '#lib/seatsSituation.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import ProjectMark from '../now/ProjectMark.svelte';
@@ -72,7 +72,7 @@
 >
 	<!-- The name keeps its width; a long verdict wraps below it instead of splitting "claude-1". -->
 	<div class="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1">
-		<svelte:element this={`h${level}`} class="max-w-full shrink-0 text-base font-semibold [overflow-wrap:anywhere]" data-testid="seat-name">{seat.id}</svelte:element>
+		<svelte:element this={`h${level}`} class="max-w-full shrink-0 text-base font-semibold [overflow-wrap:anywhere]" data-testid="seat-name">{seatName(seat)}</svelte:element>
 		{#if verdict}
 			<!-- Word first, colour only adds (card 42EBA1D0): arbeitet / wartet auf … / hängt seit … / wartet grundlos. -->
 			<Badge class={['shrink-0 border text-[13px] font-semibold', verdictPill[verdict.tone]]} data-testid="seat-verdict" data-tone={verdict.tone}

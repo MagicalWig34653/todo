@@ -11,7 +11,7 @@ struct SeatsService: Sendable {
     static let maxTags = 4
     static let maxOrders = 50
     static let verdictKinds = ["working", "waiting", "stuck", "idle"]
-    /// 1.4.0: the orchestrator's German verdict codes (tools/seats.py since 1a78928d).
+    /// 1.5.0: the orchestrator's German verdict codes (tools/seats.py since 1a78928d).
     static let verdictCodes = ["arbeitet": "working", "wartet_berechtigt": "waiting", "wartet_grundlos": "idle", "haengt": "stuck", "leiche": "stuck"]
     static let maxHistory = 5
     /// Queue entries the orchestrator uses for the person's orders while it sends no `orders` (tools/seats.py lino_warteschlange).
@@ -53,6 +53,7 @@ struct SeatsService: Sendable {
         let waiting = Set((payload.queue ?? []).filter { $0.type == "folge" }.map(\.id))
         let wishes = try await SeatWish.query(on: db).filter(\.$userID == uid).all()
         for wish in wishes where !waiting.contains(wish.entryID) { try await wish.delete(on: db) }
+        try await settleInstant(payload.seats)
         return try Self.dto(row, now: now, wishes: wishes.filter { waiting.contains($0.entryID) })
     }
 
@@ -71,7 +72,8 @@ struct SeatsService: Sendable {
         if action == "startNow" {
             let instant = payload.seats.first { $0.kind == "instant" }
             let promised = wishes.contains { $0.action == "startNow" && $0.entryID != entryID }
-            if promised || (instant != nil && instant?.state != "free") { throw Abort(.conflict, reason: "instant_busy") }
+            let byHand = try await self.instant() != nil
+            if promised || byHand || (instant != nil && instant?.state != "free") { throw Abort(.conflict, reason: "instant_busy") }
         }
         let now = ChannelService.now()
         if let found = wishes.first(where: { $0.entryID == entryID }) {
@@ -91,10 +93,10 @@ struct SeatsService: Sendable {
         var snapshot = try row.map { try Self.dto($0, now: now, wishes: wishes) }
         if let current = snapshot { snapshot = try await withCardTitles(current) }
         return SeatsResponse(serverTime: LiveSessionService.iso(now), snapshot: snapshot,
-                             visibleTo: row == nil ? [] : try await visibleTo(), shared: try await shared(now: now))
+                             visibleTo: row == nil ? [] : try await visibleTo(), instant: try await instant(), shared: try await shared(now: now))
     }
 
-    /// 1.4.0 (Abnahme f-4db85d4a): the orchestrator reports a seat's card as its short id ("47829A7A"); where the reader may read the
+    /// 1.5.0 (Abnahme f-4db85d4a): the orchestrator reports a seat's card as its short id ("47829A7A"); where the reader may read the
     /// task (and, over MCP, the connection reaches its project), the seat shows the card's title from Todolino instead.
     private func withCardTitles(_ snap: SeatsSnapshotDTO) async throws -> SeatsSnapshotDTO {
         let ids = Set(snap.seats.compactMap { $0.taskID.flatMap(UUID.init(uuidString:)) })
@@ -207,7 +209,7 @@ struct SeatsService: Sendable {
         return SeatsPayload(header: header, seats: seats, queue: queue, orders: orders)
     }
 
-    // 1.4.0 (Abnahme f-4db85d4a B4): while the orchestrator reports the person's orders as queue entries ("Lino-Auftrag L-…",
+    // 1.5.0 (Abnahme f-4db85d4a B4): while the orchestrator reports the person's orders as queue entries ("Lino-Auftrag L-…",
     // reason "<text> · <state>"), they become `orders`, so they show once, in their own section. A reported `orders` list wins.
 
     private static func isOrderEntry(_ e: QueueEntry) -> Bool { e.priorityLabel == ordersLabel }
@@ -230,7 +232,7 @@ struct SeatsService: Sendable {
         return order
     }
 
-    // 1.4.0: `verdict`, `history` and `header.verdicts` only decorate the picture. A value the server cannot read is dropped,
+    // 1.5.0: `verdict`, `history` and `header.verdicts` only decorate the picture. A value the server cannot read is dropped,
     // the report still lands (Abnahme B1: a refused report freezes the page; the reporter retries only on invalid_arguments).
 
     private static func verdict(_ value: JSONValue?) -> SeatVerdict? {
@@ -419,6 +421,8 @@ struct SeatsController: RouteCollection {
         routes.put("v1", "seats", use: put)
         routes.get("v1", "seats", use: get)
         routes.put("v1", "seats", "visibility", use: putVisibility)
+        routes.put("v1", "seats", "instant", use: putInstant)
+        routes.delete("v1", "seats", "instant", use: deleteInstant)
         routes.post("v1", "seats", "queue", ":entryID", "wish", use: postWish)
     }
 
@@ -435,6 +439,19 @@ struct SeatsController: RouteCollection {
               case .string(let raw)? = o["teamID"], let team = UUID(uuidString: raw), case .bool(let visible)? = o["visible"]
         else { throw Abort(.badRequest, reason: "invalid_visibility") }
         return SeatsVisibilityResponse(visibleTo: try await SeatsService(user: user, db: req.db).setVisibility(team: team, visible: visible))
+    }
+
+    @Sendable func putInstant(_ req: Request) async throws -> SeatsInstantResponse {
+        let user = try await req.requireUser()
+        guard case .object(let o)? = try? req.content.decode(JSONValue.self), Set(o.keys) == ["taskID"],
+              case .string(let raw)? = o["taskID"], let task = UUID(uuidString: raw)
+        else { throw Abort(.badRequest, reason: "invalid_instant") }
+        return SeatsInstantResponse(instant: try await SeatsService(user: user, db: req.db).assignInstant(task))
+    }
+
+    @Sendable func deleteInstant(_ req: Request) async throws -> SeatsInstantResponse {
+        try await SeatsService(user: try await req.requireUser(), db: req.db).withdrawInstant()
+        return SeatsInstantResponse(instant: nil)
     }
 
     @Sendable func put(_ req: Request) async throws -> SeatsSnapshotDTO {

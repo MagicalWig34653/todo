@@ -21,7 +21,9 @@ async function call<T>(page: Page, method: 'post' | 'put' | 'get', url: string, 
 	return (r.status() === 204 ? null : await r.json()) as T;
 }
 const task = async (p: Page, projectID: string, title: string) => (await call<{ id: string }>(p, 'post', '/v1/tasks', { projectID, title })).id;
-const sidebar = (p: Page) => p.locator('#main-nav'); // navigation on desktop, dialog in the mobile drawer
+// The sidebar on desktop; on phones the project tree lives in the area "Projekte" (UX step 3, no drawer).
+const sidebar = (p: Page) => p.locator('#main-nav, [data-testid=projects-view]');
+const phoneProjects = (p: Page) => p.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: 'Projekte' }).click();
 const projectRow = (p: Page, name: string) => sidebar(p).getByRole('button', { name: new RegExp(`^${name}`) });
 
 /** Phone tab "Für dich": the mark sits beside the icon with room to spare, and its warning icon is big enough to read (acceptance round 2). */
@@ -134,7 +136,7 @@ async function expectCrowdedRowFits(p: Page, name: string, owner: string) {
 			count: r('[data-testid=project-count]'),
 			countWords: count.querySelector('.sr-only')?.textContent,
 			countTitle: count.getAttribute('title'),
-			nav: document.getElementById('main-nav')!.getBoundingClientRect().right
+			nav: (document.getElementById('main-nav') ?? document.querySelector('[data-testid=projects-view]'))!.getBoundingClientRect().right
 		};
 	});
 	expect(box.row, JSON.stringify(box)).toBeLessThanOrEqual(40);
@@ -172,7 +174,7 @@ async function expectSharedRowFits(p: Page, name: string) {
 			owner: r('[data-testid=shared-marker]'),
 			mark: r('[data-testid=project-attention]'),
 			count: r('[data-testid=project-count]'),
-			nav: document.getElementById('main-nav')!.getBoundingClientRect().right,
+			nav: (document.getElementById('main-nav') ?? document.querySelector('[data-testid=projects-view]'))!.getBoundingClientRect().right,
 			ownerCut: nameEl ? nameEl.scrollWidth > nameEl.clientWidth : true
 		};
 	});
@@ -306,11 +308,11 @@ test('pictures of the marks (only with E2E_SHOT_DIR)', async () => {
 		await expect(anna.getByTestId('tab-attention').locator('[data-part=blocking] [data-icon=blocking]')).toHaveCount(1);
 		expect(await anna.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 		await anna.screenshot({ path: `${dir}/390-${scheme}-reiter.png` });
-		await anna.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: 'Menü' }).click();
+		await phoneProjects(anna);
 		await expect(projectRow(anna, 'Gartenhaus').getByTestId('project-attention')).toBeVisible();
 		await projectRow(anna, 'Gartenhaus').scrollIntoViewIfNeeded();
 		await anna.screenshot({ path: `${dir}/390-${scheme}-seitenleiste.png` });
-		await anna.keyboard.press('Escape');
+		await anna.goBack();
 	}
 	await anna.emulateMedia({ colorScheme: null });
 	await anna.setViewportSize({ width: 1280, height: 860 });
@@ -388,12 +390,12 @@ test('a project somebody else shares with me: owner, mark and task count fit in 
 		if (dir) await sidebar(anna).screenshot({ path: `${dir}/1280-${scheme}-geteilt.png` });
 		await anna.setViewportSize({ width: 390, height: 844 });
 		await anna.goto('/for-you');
-		await anna.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: 'Menü' }).click();
+		await phoneProjects(anna);
 		await expect(projectRow(anna, 'Hof').getByTestId('project-attention')).toBeVisible();
 		await projectRow(anna, 'Hof').scrollIntoViewIfNeeded();
 		await expectSharedRowFits(anna, 'Hof');
 		if (dir) await anna.screenshot({ path: `${dir}/390-${scheme}-geteilt.png` });
-		await anna.keyboard.press('Escape');
+		await anna.goBack();
 	}
 	await anna.emulateMedia({ colorScheme: null });
 	await anna.setViewportSize({ width: 1280, height: 860 });
@@ -448,15 +450,15 @@ test('a failed reload marks the numbers as not current, readable, with "Neu lade
 		expect(reloadBox.width).toBeGreaterThanOrEqual(44);
 		await expectBottomFree(anna);
 		if (dir) await anna.screenshot({ path: `${dir}/390-${scheme}-reiter-nicht-aktuell.png` });
-		await anna.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: 'Menü' }).click();
-		await expect(hint).toBeVisible();
-		await expect(hint.getByRole('button', { name: 'Neu laden' })).toBeVisible();
-		await expectFingerSized(hint.getByRole('button', { name: 'Neu laden' }));
+		// The area "Projekte" keeps the line above the tabs and marks the rows as not current.
+		await phoneProjects(anna);
+		await expect(bar).toBeVisible();
+		await expect(projectRow(anna, 'Hof').getByTestId('project-attention')).toHaveAttribute('data-stale', 'true');
 		await expectReadable(anna, 'project-attention', false);
 		await projectRow(anna, 'Hof').scrollIntoViewIfNeeded();
 		await expectSharedRowFits(anna, 'Hof');
 		if (dir) await anna.screenshot({ path: `${dir}/390-${scheme}-nicht-aktuell.png` });
-		await anna.keyboard.press('Escape');
+		await anna.goBack();
 	}
 	// Acceptance round 4, nit 4: an iPhone with a home bar (safe area 34 px, emulated through the variable the layout reads)
 	// and the undo notice after deciding a review: neither the page end nor the notice hides behind the line above the tabs.
@@ -565,7 +567,7 @@ test('many waiting: big numbers are capped and still fit on the tab and in a sha
 		await expectReadable(anna, 'tab-attention', false);
 		expect(await anna.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 		if (dir) await anna.screenshot({ path: `${dir}/390-${scheme}-reiter-viele.png` });
-		await anna.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: 'Menü' }).click();
+		await phoneProjects(anna);
 		await expect(projectRow(anna, 'Neubau Ost').getByTestId('project-attention')).toBeVisible();
 		await projectRow(anna, 'Neubau Ost').scrollIntoViewIfNeeded();
 		await expectCrowdedRowFits(anna, 'Neubau Ost', 'Ben Bauer');
@@ -573,7 +575,7 @@ test('many waiting: big numbers are capped and still fit on the tab and in a sha
 		// Both crowded rows in the picture.
 		await projectRow(anna, 'Neubau West').scrollIntoViewIfNeeded();
 		if (dir) await anna.screenshot({ path: `${dir}/390-${scheme}-seitenleiste-viele.png` });
-		await anna.keyboard.press('Escape');
+		await anna.goBack();
 	}
 	await anna.emulateMedia({ colorScheme: null });
 	await anna.setViewportSize({ width: 1280, height: 860 });

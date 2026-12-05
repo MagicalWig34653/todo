@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Todolino Plätze-Übersicht (Brain meldet Plätze, PWA zeigt sie)
-  version: 1.4.0
+  version: 1.5.0
   description: 'Karte 2E48429F, ADR 0036. Erster Schritt, nur lesend. Der Orchestrator ("Brain") meldet den Zustand seiner Arbeitsplätze als einen
     Schnappschuss je Konto (Upsert, jeder Aufruf überschreibt); die PWA liest ihn. Schreiben: REST PUT /v1/seats (Sitzung/Bearer) oder MCP
     report_seats (Scope tasks:write). Lesen: REST GET /v1/seats und MCP get_seats (Scope tasks:read). Der Schnappschuss gehört dem Konto, das ihn
@@ -9,8 +9,6 @@ info:
     Secrets-Filter ([gefiltert]), einzeilig und gekürzt; nie Auftragstexte, Pfade oder Transkripte melden. Rate-Limit: höchstens ein Schreibvorgang
     je 5 s und Konto (429 rate_limited, Retry-After 5). Live (ADR 0022): jede Meldung ändert das Live-Token. Ohne Schnappschuss liefert GET
     {"snapshot": null}. "stale": der Schnappschuss ist älter als 15 Minuten (wird vom Server gesetzt, nicht gemeldet).
-    Zuweisen per Drag-and-drop und der Sofort-Platz als Zuweisungsziel folgen als eigene, additive Schritte; ein Platz mit kind "instant" wird schon
-    jetzt angezeigt.
     1.1.0 (Karte EF38C247, ADR 0049, additiv): Team-Mitglieder sehen geteilte Plätze in "shared", gefiltert durch den Server. Projekt und
     Karte nur bei Leserecht (Namen aus der Todolino-Datenbank, nie die Texte des Brain), sonst otherProject true. Sperrgrund nur als festes
     Wort (blockCategory), Platzname nur in der Form <Art>-<Nummer>, sonst "Platz n"; kein Kopf, kein Auftrag, keine Marken, kein Sofort-Platz.
@@ -33,7 +31,12 @@ info:
     wie bei queue: ein fehlerhafter neuer Wert lehnt die ganze Meldung ab (400 invalid_seats, nichts geschrieben); ein Server vor 1.3.0
     lehnt orders über MCP mit invalid_arguments ab und übergeht die neuen Felder in seats, header und queue, das Brain meldet dann ohne
     orders. Ältere Schnappschüsse liefern orders []. Mitglieder sehen keines der neuen Felder.
-    1.4.0 (Abnahme f-4db85d4a, additiv): Annahme der Meldung, wie tools/seats.py sie schickt. verdict auch als code (deutsch), je Platz
+
+    1.4.0 (Karte 0812C8D9, additiv): Sofort-Platz. Die Person selbst gibt EINE Karte an ihren Sofort-Platz (PUT /v1/seats/instant, DELETE nimmt
+    sie zurück; nur REST, kein MCP-Werkzeug). Nie gleichzeitig mit einem "startNow" der Warteschlange und nie bei belegtem oder gesperrtem Sofort-Platz (409 instant_busy, in beide Richtungen). GET und MCP get_seats liefern sie in "instant" (nur dem eigenen Konto, über MCP nur bei erlaubtem
+    Projekt). Das Brain liest "instant" und startet die Karte; sobald seine Meldung einen Platz kind "instant", state "running" mit dieser taskID
+    enthält, ist die Vergabe erfüllt und wird gelöscht. Eine erledigte oder nicht mehr schreibbare Karte erscheint nicht.
+    1.5.0 (Abnahme f-4db85d4a, additiv): Annahme der Meldung, wie tools/seats.py sie schickt. verdict auch als code (deutsch), je Platz
     history (letzte 5 Schritte), im Kopf verdicts; diese drei sind nachsichtig (unlesbar → weggelassen, die Meldung bleibt gültig), weil
     eine abgelehnte Meldung die Seite einfriert und der Melder nur bei invalid_arguments zurückfällt. Ohne orders werden Einträge der
     Warteschlange mit priorityLabel "Lino-Auftrag" (reason "<Text> · <Stand>") zu orders und verlassen die Warteschlange. Mitglieder
@@ -125,6 +128,41 @@ paths:
         '400': {description: 'invalid_visibility'}
         '401': {description: nicht angemeldet}
         '404': {description: 'Team unbekannt oder das Konto ist dort kein angenommenes Mitglied'}
+  /v1/seats/instant:
+    put:
+      operationId: putSeatsInstant
+      summary: Karte an den eigenen Sofort-Platz geben (ersetzt eine frühere)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [taskID]
+              additionalProperties: false
+              properties:
+                taskID: {type: string, format: uuid}
+      responses:
+        '200':
+          description: vergeben
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SeatsInstantResponse'}
+        '400': {description: 'invalid_instant'}
+        '401': {description: nicht angemeldet}
+        '403': {description: 'Karte nur lesbar (Schreibrecht nötig)'}
+        '404': {description: 'Karte unbekannt oder nicht sichtbar'}
+        '409': {description: 'task_done (Karte erledigt), no_seats (noch keine Plätze gemeldet) oder instant_busy (Platz belegt, gesperrt oder ein Start aus der Warteschlange vorgemerkt)'}
+    delete:
+      operationId: deleteSeatsInstant
+      summary: Vergabe zurücknehmen (ohne Vergabe ebenfalls 200)
+      responses:
+        '200':
+          description: frei
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SeatsInstantResponse'}
+        '401': {description: nicht angemeldet}
 components:
   securitySchemes:
     bearerAuth: {type: http, scheme: bearer}
@@ -214,7 +252,7 @@ components:
         verdicts:
           type: object
           nullable: true
-          description: '1.4.0 (Abnahme f-4db85d4a B4): Kopfzahlen des Brain über alle Plätze, auch die ohne Kachel (tools/seats.py). Nachsichtig:
+          description: '1.5.0 (Abnahme f-4db85d4a B4): Kopfzahlen des Brain über alle Plätze, auch die ohne Kachel (tools/seats.py). Nachsichtig:
             ein unlesbarer Wert lässt das Feld weg, die Meldung bleibt gültig. freeDespiteReadyWork > 0 zeigt die PWA rot im Kopf.'
           properties:
             working: {type: integer, minimum: 0, maximum: 1000, nullable: true}
@@ -249,18 +287,18 @@ components:
           maxItems: 5
           nullable: true
           items: {type: string, maxLength: 80}
-          description: '1.4.0 (Lino 4.12. 14:25): die letzten Schritte, älteste zuerst, je "HH:MM Schritt". Nachsichtig: mehr als 5 → die letzten 5,
+          description: '1.5.0 (Lino 4.12. 14:25): die letzten Schritte, älteste zuerst, je "HH:MM Schritt". Nachsichtig: mehr als 5 → die letzten 5,
             zu lange werden gekürzt, Nicht-Texte fallen weg.'
         verdict:
           type: object
           nullable: true
           required: [kind]
-          description: '1.3.0: Urteil der Platzbewertung. 1.4.0: statt kind geht auch code (Form des Orchestrators: arbeitet|wartet_berechtigt|
+          description: '1.3.0: Urteil der Platzbewertung. 1.5.0: statt kind geht auch code (Form des Orchestrators: arbeitet|wartet_berechtigt|
             wartet_grundlos|haengt|leiche); der Server speichert kind, bei wartet_berechtigt wird der Text nach "wartet:" zu worauf, since
             entfällt (Zeit der Bewertung, nicht des Hängens). Nachsichtig: ein unlesbares Urteil fällt weg, die Meldung bleibt gültig.'
           properties:
             kind: {type: string, enum: [working, waiting, stuck, idle], description: 'arbeitet / wartet berechtigt / hängt / wartet grundlos.'}
-            code: {type: string, enum: [arbeitet, wartet_berechtigt, wartet_grundlos, haengt, leiche], description: '1.4.0, nur beim Melden.'}
+            code: {type: string, enum: [arbeitet, wartet_berechtigt, wartet_grundlos, haengt, leiche], description: '1.5.0, nur beim Melden.'}
             text: {type: string, maxLength: 120, nullable: true, description: 'Bei waiting: worauf (z. B. "Lino"); bei stuck: warum.'}
             since: {type: string, format: date-time, nullable: true}
         waitingFor:
@@ -305,6 +343,10 @@ components:
           type: array
           description: '1.1.0. Nur mit eigenem Schnappschuss, sonst leer: die Teams des Kontos (angenommen) und ob sie die Plätze sehen.'
           items: {$ref: '#/components/schemas/SeatsTeamVisibility'}
+        instant:
+          nullable: true
+          allOf: [{$ref: '#/components/schemas/SeatInstant'}]
+          description: '1.3.0. Immer vorhanden; null ohne Vergabe.'
         shared:
           type: array
           description: '1.1.0. Plätze anderer Konten, die das Konto als Team-Mitglied sieht (nach Name des Eigentümers sortiert).'
@@ -347,7 +389,7 @@ components:
     SharedSeat:
       type: object
       required: [id, kind, state, otherProject]
-      description: 'Gefilterter Platz. Nie: tags, blockReason, Kopf, Aufträge. 1.4.0 (Lino 4.12. 14:25): bei lesbarem Projekt auch das Lagebild
+      description: 'Gefilterter Platz. Nie: tags, blockReason, Kopf, Aufträge. 1.5.0 (Lino 4.12. 14:25): bei lesbarem Projekt auch das Lagebild
         (activity, sonst der Satz aus job; verdict, history, waitingFor); sonst nur "belegt" (otherProject) ohne Text.'
       properties:
         id: {type: string, description: '"<Art>-<Nummer>" wie gemeldet, sonst "Platz n".'}
@@ -362,7 +404,7 @@ components:
         since: {type: string, format: date-time, nullable: true}
         deadline: {type: string, format: date-time, nullable: true}
         lastSign: {type: string, format: date-time, nullable: true}
-        activity: {type: string, nullable: true, description: '1.4.0, nur bei lesbarem Projekt und belegtem Platz.'}
+        activity: {type: string, nullable: true, description: '1.5.0, nur bei lesbarem Projekt und belegtem Platz.'}
         verdict: {$ref: '#/components/schemas/SharedSeatVerdict'}
         history: {type: array, items: {type: string}, nullable: true}
         waitingFor: {type: object, nullable: true, description: 'Wie Seat.waitingFor, nur bei lesbarem Projekt.'}
@@ -388,3 +430,20 @@ components:
         card: {type: string, nullable: true}
         taskID: {type: string, format: uuid, nullable: true}
         deadline: {type: string, format: date-time, nullable: true}
+    SeatsInstantResponse:
+      type: object
+      required: [instant]
+      properties:
+        instant:
+          nullable: true
+          allOf: [{$ref: '#/components/schemas/SeatInstant'}]
+    SeatInstant:
+      type: object
+      required: [taskID, projectID, projectName, title, assignedAt]
+      description: 'Die an den Sofort-Platz vergebene, noch nicht gestartete Karte. Namen aus der Todolino-Datenbank.'
+      properties:
+        taskID: {type: string, format: uuid}
+        projectID: {type: string, format: uuid}
+        projectName: {type: string}
+        title: {type: string}
+        assignedAt: {type: string, format: date-time}

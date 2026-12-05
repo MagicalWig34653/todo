@@ -28,7 +28,7 @@ const sinceWords = (iso: string | null | undefined, ref: Date): string => {
 };
 const busy = (s: Pick<Seat, 'state'>) => s.state === 'running';
 
-/** What a verdict needs; own seats and a member's shared seat of a readable project (1.4.0) both have it. */
+/** What a verdict needs; own seats and a member's shared seat of a readable project (1.5.0) both have it. */
 type VerdictSeat = Pick<Seat, 'state' | 'since' | 'lastSign'> & { verdict?: SeatVerdict | null; waitingFor?: SeatWaitingFor | null };
 
 /** The verdict word of a busy seat; a seat that only reports `waitingFor` waits with reason. Null without a verdict (the tile then shows "belegt"). */
