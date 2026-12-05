@@ -155,6 +155,11 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Ein Anruf gehört zum Konto, nicht zu einem Projekt: Er verrät keine Projektdaten über den `reason` hinaus, den der Aufrufer selbst schreibt, und erreicht nur den eigenen Menschen. Ein zusätzliches Projektrecht schützt hier nichts. Die Freigabe ist der OAuth-Scope beim Verbinden; wer der Verbindung `tasks:write` nicht geben will, gibt nur `tasks:read`.
 - Rückweg: `QuietHours` anpassen oder `start_call` eine eigene Scope-Prüfung geben; beides betrifft nur `Calls.swift` und `MCPCallTools.swift`.
 
+## Lade-Effekte nennen ihre Abhängigkeiten selbst (05.12.2026, Karte 73582398)
+
+- Entscheidung: Der Lade-Effekt der Projektseite ruft `reload` in `untrack` auf; Auslöser sind nur die ausdrücklich genannten Werte. Beim Öffnen werden die Projekt-Einstellungen nicht neu gelesen, wenn sie jünger als 5 s sind (wie `CommandCenter`).
+- Grund: Mitverfolgte Lesezugriffe luden nach jedem Neulesen der Einstellungen die Karten doppelt. Die Kaltstart-Grenze bleibt bei 10.
+
 ## Alte Sync-Baumansicht entfernt, Wächtertest statt Stehenlassen (05.12.2026, Karte F3B8C445)
 
 - Entscheidung:

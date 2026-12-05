@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 05.12.2026 – Sofort-Platz Nachforderung (`0812C8D9`, f-1a854839)
+
+- **Stand:** Befunde der Abnahme umgesetzt (Branch `t3/k2-sofort-platz`), Details in STATUS „Nachtrag 05.12.2026“.
+- **Nächster Schritt:** E2E, PR, CI auf dem Endstand, Fertigmeldung mit Inventar.
+
 ## Checkpoint 05.12.2026 – Doppelte Helfer (`090F504D`, f-e53172a1)
 
 - **Stand:** umgesetzt auf `k2/helfer-zusammen`, Details in STATUS und ENTSCHEIDUNGEN.

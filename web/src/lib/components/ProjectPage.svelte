@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onDestroy, onMount } from 'svelte';
+	import { onDestroy, onMount, untrack } from 'svelte';
 	import { sameList, startLiveRefresh } from '#lib/liveRefresh.js';
 	import { api, type BoardResponse, type Project, type ProjectMode, type Task } from '#lib/api.js';
 	import type { DeployTarget } from '#lib/deploy.js';
@@ -74,7 +74,8 @@
 	const projectKey = $derived(project.id);
 	$effect(() => {
 		void projectKey;
-		void workspace.refreshPrefs();
+		// Not again right after the cold start read them: that second answer cost two extra reads (card 73582398).
+		void workspace.refreshPrefs(5_000);
 	});
 	$effect(() => {
 		if (!management && tab === 'overview') tab = 'tasks';
@@ -162,7 +163,8 @@
 		void ui.changeTick;
 		void viewMode;
 		// Also runs when data changed behind an open card: a reload must not remove the message of that action (card B48A82D3).
-		attemptLoad(reload).then((ok) => (loadFailed = !ok && !loaded));
+		// Untracked: `reload` reads the display prefs, and a re-read of the same prefs must not load the cards a second time.
+		untrack(() => attemptLoad(reload)).then((ok) => (loadFailed = !ok && !loaded));
 	});
 	$effect(() => {
 		// A different project: start from a clean state (no flash of the previous project's tasks).
