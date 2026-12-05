@@ -37,8 +37,9 @@ NAME="e2e-ci-$$"
 failed=""; advisory=""; ran=0
 SFTP="e2e-ci-sftp-$$"
 MOCK="e2e-ci-anthropic-$$"
+REALTIME="e2e-ci-realtime-$$"
 BACKEND_ENV=""
-cleanup() { docker rm -f "$MOCK" "$NAME" >/dev/null 2>&1 || true; }
+cleanup() { docker rm -f "$MOCK" "$REALTIME" "$NAME" >/dev/null 2>&1 || true; }
 cleanup_all() { cleanup; docker rm -f "$SFTP" >/dev/null 2>&1 || true; }
 trap cleanup_all EXIT INT TERM
 
@@ -84,6 +85,18 @@ start_anthropic_mock() {
   done
 }
 
+# phone-call needs the OpenAI Realtime stand-in (scripts/realtime-mock.py, never a real call) in the backend's network namespace:
+# the backend reaches its WebSocket as 127.0.0.1:18091, the spec its control port 18092 (published with the backend container).
+start_realtime_mock() {
+  docker run -d --name "$REALTIME" --network "container:$NAME" -v "$(cd "$(dirname "$0")" && pwd)/realtime-mock.py:/mock.py:ro" \
+    python:3.13-alpine python -I /mock.py 18091 18092 e2e-test-key >/dev/null || return 1
+  i=0
+  until curl -fsS -o /dev/null "http://127.0.0.1:18092/health" 2>/dev/null; do
+    i=$((i + 1)); [ $i -gt 30 ] && return 1
+    sleep 1
+  done
+}
+
 for entry in "$@"; do
   spec="${entry%%:*}"; browsers="${entry#*:}"
   for browser in $(echo "$browsers" | tr ',' ' '); do
@@ -92,12 +105,14 @@ for entry in "$@"; do
     unset E2E_ASSISTANT
     BACKEND_ENV=""
     [ "$spec" = assistant-chat ] && BACKEND_ENV="-e ANTHROPIC_API_KEY=e2e-test-key -e ANTHROPIC_BASE_URL=http://127.0.0.1:18089"
+    [ "$spec" = phone-call ] && BACKEND_ENV="-e OPENAI_API_KEY=e2e-test-key -e TODO_OPENAI_BASE_URL=http://127.0.0.1:18091 -p 127.0.0.1:18092:18092"
     if ! start_backend; then failed="$failed $spec:$browser(start)"; continue; fi
     unset E2E_PRIVATE_SFTP_HOST E2E_OWN_SERVER_HOST
     if [ "$spec" = assistant-chat ]; then
       start_anthropic_mock || { failed="$failed $spec:$browser(mock)"; continue; }
       export E2E_ASSISTANT=1
     fi
+    if [ "$spec" = phone-call ] && ! start_realtime_mock; then failed="$failed $spec:$browser(mock)"; continue; fi
     if [ "$spec" = deploy-private ] && ! start_private_sftp; then failed="$failed $spec:$browser(sftp)"; continue; fi
     # The backend container's own address: a target there is the Todolino server itself (deploy_target_own_server).
     if [ "$spec" = deploy-private ]; then
