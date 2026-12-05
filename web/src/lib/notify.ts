@@ -26,7 +26,3 @@ export function fragmentParam(hash: string, name: string): string | null {
 	const v = params.get(name);
 	return v && /^[A-Za-z0-9_-]{16,200}$/.test(v) ? v : null;
 }
-
-export function mailStateKey(last: NonNullable<EmailStatus['lastMail']>): string {
-	return `email.state.${last.state}`;
-}

@@ -4,8 +4,6 @@
  * `tests/reviewVariants.test.ts` compares it with the Swift constant.
  */
 export const REVIEW_UNDO_MINUTES = 5;
-export const REVIEW_UNDO_WINDOW_MS = REVIEW_UNDO_MINUTES * 60_000;
-
 /** Milliseconds left until `until` (ISO string), 0 when passed or invalid. */
 export function undoRemainingMs(until: string | null | undefined, now: number = Date.now()): number {
 	if (!until) return 0;
