@@ -49,7 +49,7 @@
  {
   "id": "konto-einstellungen",
   "title": "Ein Klick auf den Namen (Computer) bzw. den Avatar (Handy) öffnet die Einstellungen",
-  "check": "Kein Konto-Menü mehr dazwischen: Die Einstellungen sind offen, mit Darstellung, Berechtigungen & Zugriff, Teams, Hilfe und unten „Abmelden“."
+  "check": "Kein Konto-Menü mehr dazwischen: Nach einem Klick ist die Seite „Einstellungen“ offen (Profil, Sicherheit, Darstellung …), am Computer ist der Name unten markiert. Hilfe und „Abmelden“ am Ende der Liste zeigt das Bild „Einstellungen ohne Admin-Rechte“."
  },
  {
   "id": "teams",
