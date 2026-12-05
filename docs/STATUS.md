@@ -12,6 +12,8 @@
 - Ein Wort „Vergeben“: Summenzeile „… · 0 belegt · 1 vergeben“, im Lagebild nicht gezählt.
 - Ablehnung: eine Meldung mit Kartentitel; fehlgeschlagene Suche hat „Erneut versuchen“.
 - Bilder am Stand nach PR #38 (Weg über „Für dich“ → „Mehr“) samt gesperrt, Suche läuft/fehlgeschlagen, Hinweis, nur lesbar: `docs/screenshots/sofort-platz/`.
+- Grün: lokal Vitest, svelte-check, E2E `seats-instant` 8, `seats` 14, `-situation` 7, `-team` 17, `-queue`, `-orchestrator`; PR #60 gemergt (`e77ffa7e`), CI und E2E auf `main` grün.
+- Randbefund: `seats.spec` ist mit `SEATS_REAL=1` rot (der Server ergänzt seit `seats.yaml` 1.5.0 den Kartentitel); CI läuft ohne die Variable.
 - Offen: `08F8989E`; die selbst entschiedenen Punkte im ADR 0049 sind nicht bestätigt.
 
 ## Nachtrag 05.12.2026: Flake `cold-start-requests` (11 statt 10 Aufrufe) behoben (Karte `73582398`, f-f746f584; nur PWA, kein Deploy)
