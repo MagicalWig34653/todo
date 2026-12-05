@@ -1,5 +1,11 @@
 # Status
 
+## 05.12.2026: Runner-Lauf bekommt ein kurzlebiges MCP-Token (Karte `C68A66E3`, Teil Server, f-3689c4c9, Branch `k5/runner-mcp-token`; kein Deploy)
+
+- Der Claim eines Auftrags liefert einmalig `mcpToken` (Bearer für `/mcp`), gebunden an Lauf und Projekt; Details und Grenzen in `docs/ENTSCHEIDUNGEN.md` und `contracts/agents.yaml` (`Run.mcpToken`). Technik: verborgener `OAuthGrant` mit `run_id` (Migration `AddOAuthGrantRunID`), `RunMCPToken.isLive` prüft in `/mcp` jede Anfrage.
+- Tests: `RunMCPTokenTests` (rot 19:02: 6 von 6 ohne Token; danach grün).
+- **Offen / nächster Schritt:** Deploy macht Lino. Danach Runner-Teil im Apple-Repo (eigene Karte „Runner: MCP-Token je Lauf nutzen“): Token aus der Claim-Antwort in die MCP-Konfiguration des gestarteten Claude-Laufs schreiben (nur im Speicher/Temp, nicht dauerhaft), nach Laufende verwerfen.
+
 ## Nachtrag 05.12.2026: Abnahme Runde 4 zu Review-Anhängen (Karte `4667F414`, f-c08545c4; Branch `t3/review-anhaenge-4`, nur PWA, kein Deploy)
 
 - **Bilder prüfen sich selbst:** `web/e2e/review-attachments.spec.ts` scrollt jede Szene so, dass das Versprochene ganz und unverdeckt im Bild ist, und prüft das vor der Aufnahme (Ecken per `elementFromPoint`, frei von Kopfleiste und unterer Navigation): PDF-Kachel in „Für dich“, „Seite 1 von 2“ in der PDF-Ansicht, PDF-Kachel der Übersichtskarte, Köpfe von Review und Liste.

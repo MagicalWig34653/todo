@@ -391,7 +391,7 @@ struct OAuthController: RouteCollection {
     }
     @Sendable func grants(_ req: Request) async throws -> JSONValue {
         let user = try await req.requireUser()
-        let grants = try await OAuthGrant.query(on: req.db).filter(\.$userID == user.requireID()).all()
+        let grants = try await OAuthGrant.query(on: req.db).filter(\.$userID == user.requireID()).filter(\.$runID == nil).all()
         let names = Dictionary(uniqueKeysWithValues: try await OAuthClient.query(on: req.db).filter(\.$id ~~ Set(grants.map(\.clientID))).all().compactMap { c in c.id.map { ($0, c.name) } })
         var resolver = ProjectSelectionResolver(userID: try user.requireID(), db: req.db)
         var out: [JSONValue] = []

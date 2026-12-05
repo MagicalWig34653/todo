@@ -28,6 +28,7 @@ struct MCPController: RouteCollection {
               secret.kind == "access", secret.expiresAt > Date(), let gid = secret.grantID,
               let grant = try await OAuthGrant.find(gid, on: req.db), !grant.revoked,
               grant.resource == req.application.settings.oauthResource,
+              try await RunMCPToken.isLive(grant, on: req.db),
               let user = try await User.find(grant.userID, on: req.db), !user.isLocked else {
             return Response(status: .unauthorized, headers: ["WWW-Authenticate": "Bearer resource_metadata=\"\(req.application.settings.oauthIssuer)/.well-known/oauth-protected-resource/mcp\", scope=\"\(OAuthController.scopes.joined(separator: " "))\""])
         }
