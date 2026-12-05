@@ -704,6 +704,31 @@ final class FakeGitHub: GitHubTransport, @unchecked Sendable {
             let prefix = String(path.dropFirst("/commits/".count))
             guard prefix.count >= 7, let sha = commits.keys.first(where: { $0.hasPrefix(prefix) }) else { return answer(422, ["message": "No commit found"]) }
             return answer(200, ["sha": sha])
+        case ("GET", "/commits"):
+            // The history of one file, newest first, like `GET /commits?sha=&path=&per_page=` (card 6D52838B).
+            var query: [String: String] = [:]
+            for item in URLComponents(string: r.url)?.queryItems ?? [] { query[item.name] = item.value }
+            guard let start = query["sha"].flatMap({ refs[$0] ?? (commits[$0] != nil ? $0 : nil) }) else { return answer(404, ["message": "Not Found"]) }
+            let file = query["path"] ?? ""
+            var seen = Set<String>(), queue = [start], touching: [String] = []
+            while let sha = queue.popLast() {
+                guard seen.insert(sha).inserted, let c = commits[sha] else { continue }
+                let before = c.parents.first.flatMap { commits[$0]?.files[file] }
+                if file.isEmpty || c.files[file] != before { touching.append(sha) }
+                queue += c.parents
+            }
+            touching.sort { (commits[$0]?.date ?? .distantPast) > (commits[$1]?.date ?? .distantPast) }
+            let limit = Int(query["per_page"] ?? "") ?? 30
+            return answer(200, touching.prefix(limit).map { sha -> [String: Any] in
+                ["sha": sha, "commit": ["committer": ["date": ISO8601DateFormatter().string(from: commits[sha]!.date)]]]
+            })
+        case ("GET", _) where path.hasPrefix("/contents/"):
+            let file = String(path.dropFirst("/contents/".count)).removingPercentEncoding ?? ""
+            let ref = URLComponents(string: r.url)?.queryItems?.first { $0.name == "ref" }?.value ?? "main"
+            guard let sha = refs[ref] ?? (commits[ref] != nil ? ref : nil), let data = commits[sha]?.files[file]?.data else {
+                return answer(404, ["message": "Not Found"])
+            }
+            return answer(200, ["type": "file", "path": file, "sha": Self.blobSHA(data), "size": data.count])
         case ("GET", "/branches"):
             return answer(200, refs.sorted { $0.key < $1.key }.map { ["name": $0.key, "commit": ["sha": $0.value]] as [String: Any] })
         case ("GET", _) where path.hasPrefix("/git/blobs/"):
