@@ -65,7 +65,7 @@ describe('sign-in states of chapter 8.4 (finding 3)', () => {
 	it('names the project the brain lacks a mandate for and says nothing changed', () => {
 		const r = { tool: 'connect_service', state: 'failed' as const, result: { ok: false, code: 'outside_brain_mandate', projectNames: ['Newsletter'] } };
 		expect(failureText(r, 'Wächter (Mac)')).toBe(
-			'Nicht ausgeführt: Das Brain hat für Newsletter keine Vollmacht mehr. Es hat sich nichts geändert. Gib Newsletter unter „Brain-Vollmacht“ frei, dann kann das Brain neu beantragen.'
+			'Nicht ausgeführt: Das Brain hat für Newsletter keine Vollmacht mehr. Es hat sich nichts geändert. Nimm Newsletter unter „Agenten-Zugriff“ in die Vollmacht auf, dann kann das Brain neu beantragen.'
 		);
 		const exists = { tool: 'connect_service', state: 'failed' as const, result: { ok: false, code: 'connection_exists' } };
 		expect(failureText(exists, 'Wächter (Mac)')).toBe('Nicht ausgeführt: Eine Verbindung „Wächter (Mac)“ gibt es schon. Es hat sich nichts geändert. Das Brain kann stattdessen die bestehende neu anmelden.');

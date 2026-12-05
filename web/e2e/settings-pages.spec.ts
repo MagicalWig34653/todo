@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { connect } from './support/oauth';
+import { signedInPage } from './support/session';
 
 // UX step 6 (card CA6A7FE4): ten settings pages, "Agenten-Zugriff", old addresses jump to their section.
 // Needs a fresh backend database: scripts/web-check.sh settings-pages
@@ -75,11 +76,16 @@ test('Agenten-Zugriff: one row per connection with its projects and the mandate 
 	await expect(row.getByTestId('bm-form')).toHaveCount(0);
 	await expect(toggle).toBeFocused();
 	await toggle.click();
+	// The row already names the connection.
+	await expect(row.getByTestId('bm-form-card')).toContainText('dieselbe Verbindung');
+	await expect(row.getByTestId('bm-form-card')).not.toContainText('Wähle die Verbindung');
 	await row.getByTestId('bm-project-list').getByRole('checkbox', { name: 'Gartenhaus' }).check();
 	await row.getByTestId('bm-save').click();
 	await expect(toggle).toHaveAttribute('aria-checked', 'true');
 	await expect(row.getByTestId('bm-scope')).toContainText('Gartenhaus');
 	await expect(row.getByTestId('bm-granted')).toBeHidden();
+	// With its triangle, so it reads as something that opens.
+	await expect(row.getByTestId('bm-details').locator('summary')).toHaveCSS('display', 'list-item');
 	await row.getByTestId('bm-details').locator('summary').click();
 	await expect(row.getByTestId('bm-granted')).toBeVisible();
 	await expect(row.getByTestId('bm-details')).toContainText('Pflichtzitat');
@@ -117,7 +123,7 @@ test('Berechtigungen: each button lands on its section', async () => {
 	for (const [button, url, id] of [
 		['Anwendungen verwalten', /\/settings\/agent-access#connections$/, 'verbindungen'],
 		['Sicherheit verwalten', /\/settings\/sign-in$/, 'passkeys'],
-		['Runner verwalten', /\/settings\/agent-access#agents$/, 'agenten']
+		['Agenten und Geräte verwalten', /\/settings\/agent-access#agents$/, 'agenten']
 	] as const) {
 		await page.goto('/settings/teams#permissions');
 		await section('berechtigungen').getByRole('button', { name: button }).click();
@@ -135,6 +141,8 @@ test('sign out is on the account page', async () => {
 	await page.goto('/settings/account');
 	await expect(section('sitzungen').getByTestId('settings-logout')).toHaveText('Abmelden');
 	await expect(page.getByTestId('settings-logout')).toHaveCount(1);
+	// One button with this name, not a second one under the session list.
+	await expect(section('sitzungen').getByRole('button', { name: 'Abmelden', exact: true })).toHaveCount(1);
 });
 
 test('phone: an account row keeps the name whole and shows its action as a button', async () => {
@@ -157,7 +165,7 @@ test('a mandate without any project left says so and offers the next step', asyn
 	const other = await connect(page, 'Codex (Büro)', [short]);
 	const put = await page.request.put('/v1/settings/brain-mandate', { data: { grantID: other.grantID, projectIDs: [short] }, headers: { 'Content-Type': 'application/json' } });
 	expect(put.ok(), await put.text()).toBeTruthy();
-	const del = await page.request.delete(`/v1/projects/${short}`);
+	const del = await page.request.delete(`/v1/projects/${short}`, { headers: { 'Content-Type': 'application/json' } });
 	expect(del.ok(), await del.text()).toBeTruthy();
 	await page.goto('/settings/agent-access');
 	const row = rowOf('Codex (Büro)');
@@ -167,6 +175,49 @@ test('a mandate without any project left says so and offers the next step', asyn
 	await row.getByRole('switch').click();
 	await row.getByTestId('bm-revoke-go').click();
 	await expect(row.getByTestId('bm-scope-empty')).toHaveCount(0);
+});
+
+test('a failed mandate save is reported in the row it belongs to', async () => {
+	await page.route('**/v1/settings/brain-mandate', (route) => (route.request().method() === 'PUT' ? route.fulfill({ status: 500, body: '' }) : route.continue()));
+	await page.goto('/settings/agent-access');
+	const row = rowOf('Claude Code (MacBook)').first();
+	await row.getByRole('switch').click();
+	await row.getByTestId('bm-project-list').getByRole('checkbox', { name: 'Gartenhaus' }).check();
+	await row.getByTestId('bm-save').click();
+	await expect(row.getByTestId('bm-error')).toBeVisible();
+	await page.unroute('**/v1/settings/brain-mandate');
+});
+
+// Security review: a late preview of one connection must not count for the next one's form.
+test('a late project preview does not reach another connection\'s form', async () => {
+	await connect(page, 'Codex (Zweit)', [projectID]);
+	await page.goto('/settings/agent-access');
+	const first = rowOf('Claude Code (MacBook)').first();
+	await first.getByRole('switch').click();
+	await expect(first.getByTestId('bm-project-list')).toBeVisible();
+	await page.waitForTimeout(800);
+	let release = () => {};
+	const held = new Promise<void>((r) => (release = r));
+	let hold = true;
+	await page.route('**/project-selection/preview', async (route) => {
+		if (hold) {
+			hold = false;
+			await held;
+		}
+		await route.continue();
+	});
+	await first.getByTestId('bm-project-list').getByRole('checkbox', { name: 'Gartenhaus' }).check();
+	const second = rowOf('Codex (Zweit)').first();
+	await second.getByRole('switch').click();
+	await expect(second.getByTestId('bm-form')).toBeVisible();
+	await page.waitForTimeout(800);
+	release();
+	await page.waitForTimeout(800);
+	expect(hold, 'the first preview was held back').toBe(false);
+	await expect(second.getByTestId('bm-save')).toBeDisabled();
+	await second.getByTestId('bm-project-list').getByRole('checkbox', { name: 'Gartenhaus' }).check();
+	await expect(second.getByTestId('bm-save')).toBeEnabled();
+	await page.unroute('**/project-selection/preview');
 });
 
 const MOVED: [string, string, string][] = [
@@ -228,6 +279,12 @@ test('search finds a section and jumps to it', async () => {
 
 // The sections stand side by side: what changes in one must not stay stale in the consent of another.
 test('a change in one section of Agenten-Zugriff reaches the others without reload', async () => {
+	// From here on one connection again: the tests above added their own.
+	const grants = (await (await page.request.get('/oauth/grants')).json()) as { id: string; client_name?: string; name?: string; revoked: boolean }[];
+	for (const g of grants.filter((x) => !x.revoked && !JSON.stringify(x).includes('Claude Code (MacBook)'))) {
+		const r = await page.request.delete(`/oauth/grants/${g.id}`, { headers: { 'Content-Type': 'application/json' } });
+		expect(r.ok(), await r.text()).toBeTruthy();
+	}
 	await page.goto('/settings/agent-access');
 	const groups = section('projektgruppen');
 	const mandate = rowOf('Claude Code (MacBook)');
@@ -256,7 +313,7 @@ test('a change in one section of Agenten-Zugriff reaches the others without relo
 // Residual points of the re-check: an unreadable reload must not leave a confirmation open, a deleted group leaves the editor.
 test('a failed reload closes the open mandate confirmation and says so', async () => {
 	await page.goto('/settings/agent-access');
-	const mandate = rowOf('Claude Code (MacBook)').last();
+	const mandate = rowOf('Claude Code (MacBook)').first();
 	await mandate.getByTestId('bm-switch').click();
 	await mandate.getByTestId('bm-group').check();
 	await mandate.getByTestId('bm-save').click();
@@ -277,7 +334,7 @@ test('a failed reload closes the open mandate confirmation and says so', async (
 test('deleting a group that is chosen in an open connection editor drops it from the choice', async () => {
 	await page.goto('/settings/agent-access');
 	const apps = section('verbindungen');
-	await rowOf('Claude Code (MacBook)').last().getByTestId('oauth-edit').click();
+	await rowOf('Claude Code (MacBook)').first().getByTestId('oauth-edit').click();
 	const editor = apps.getByTestId('oauth-edit-panel');
 	await editor.getByRole('checkbox', { name: /Haus/ }).check();
 	await expect(editor.getByTestId('oauth-edit-effective-count')).toBeVisible();
@@ -291,25 +348,151 @@ test('deleting a group that is chosen in an open connection editor drops it from
 	await expect(apps.getByTestId('oauth-info')).toHaveText('Die Projekte wurden aktualisiert.');
 });
 
-test('pictures', async () => {
+// Loading and failing must not look like "nothing is connected".
+test('connections: loading is named, a failed load offers to try again', async () => {
+	let fail = true;
+	await page.route('**/oauth/grants', async (route) => {
+		if (route.request().method() !== 'GET') return route.continue();
+		await new Promise((r) => setTimeout(r, 1500));
+		return fail ? route.fulfill({ status: 500, body: '' }) : route.continue();
+	});
+	await page.goto('/settings/agent-access');
+	const apps = section('verbindungen');
+	await expect(apps.getByTestId('oauth-loading')).toHaveText('Wird geladen …');
+	await expect(apps).not.toContainText('Keine Anwendung verbunden');
+	await expect(apps.getByTestId('oauth-load-error')).toContainText('Die Verbindungen konnten nicht geladen werden.');
+	await expect(apps).not.toContainText('Keine Anwendung verbunden');
+	// One failure, one message: no second, generic one on top.
+	await expect(page.getByText('Etwas ist schiefgelaufen')).toHaveCount(0);
+	fail = false;
+	await apps.getByTestId('oauth-load-error').getByRole('button', { name: 'Erneut versuchen' }).click();
+	await expect(rowOf('Claude Code (MacBook)').first()).toBeVisible({ timeout: 15_000 });
+	await expect(apps.getByTestId('oauth-load-error')).toHaveCount(0);
+	await page.unroute('**/oauth/grants');
+});
+
+test('pictures', async ({ browser }) => {
 	test.skip(!SHOTS, 'set SETTINGS_PAGES_SHOTS');
-	test.setTimeout(240_000);
+	test.setTimeout(900_000);
+	const api = async <T>(method: 'post' | 'put' | 'delete' | 'get', url: string, data?: unknown): Promise<T> => {
+		const r = await page.request[method](url, { headers: { 'Content-Type': 'application/json' }, ...(data ? { data } : {}) });
+		expect(r.ok(), `${url}: ${await r.text()}`).toBeTruthy();
+		return (await r.text() ? await r.json() : undefined) as T;
+	};
+	// Real content: one connection that decides in two projects, one whose only project is gone, one without a mandate.
+	for (const g of (await api<{ id: string; revoked: boolean }[]>('get', '/oauth/grants')).filter((x) => !x.revoked)) await api('delete', `/oauth/grants/${g.id}`);
+	const roof = (await api<{ id: string }>('post', '/v1/projects', { name: 'Dachausbau' })).id;
+	const gone = (await api<{ id: string }>('post', '/v1/projects', { name: 'Umzug' })).id;
+	const mac = await connect(page, 'Claude Code (Mac mini)', [projectID, roof]);
+	const brain = await connect(page, 'Brain (Server)', [gone]);
+	await connect(page, 'Codex (Laptop)', [projectID]);
+	await api('put', '/v1/settings/brain-mandate', { grantID: mac.grantID, projectIDs: [projectID, roof] });
+	await api('put', '/v1/settings/brain-mandate', { grantID: brain.grantID, projectIDs: [gone] });
+	await api('delete', `/v1/projects/${gone}`);
+	const token = (await api<{ token: string }>('post', '/v1/invitations', {})).token;
+	const other = await signedInPage(browser, 'Ben Benutzer', token);
+
 	for (const [width, height, device] of [[1280, 800, 'computer'], [390, 844, 'handy']] as const) {
 		for (const scheme of ['light', 'dark'] as const) {
-			await page.setViewportSize({ width, height });
-			await page.emulateMedia({ colorScheme: scheme });
-			const name = (what: string) => `${SHOTS}/${what}-${device}-${scheme === 'light' ? 'hell' : 'dunkel'}.png`;
-			const shot = async (url: string, what: string, full = false) => {
-				await page.goto(url);
-				await page.waitForTimeout(1200);
-				await page.screenshot({ path: name(what), fullPage: full });
+			const look = `${device}-${scheme === 'light' ? 'hell' : 'dunkel'}`;
+			for (const p of [page, other]) {
+				await p.setViewportSize({ width, height });
+				await p.emulateMedia({ colorScheme: scheme });
+			}
+			/** The real screenshot with a caption bar above it (view, device, what to check); the app itself is not changed. */
+			const picture = async (what: string, view: string, check: string, from: Page = page, address?: string) => {
+				const png = (await from.screenshot()).toString('base64');
+				const frame = await (await browser.newContext({ viewport: { width, height: 200 } })).newPage();
+				const lines = [`${view} · ${device === 'handy' ? 'Handy 390 px' : 'Computer 1280 px'} · ${scheme === 'light' ? 'hell' : 'dunkel'}`, `Hier prüfen: ${check}`, ...(address ? [address] : [])];
+				await frame.setContent(`<body style="margin:0"><div style="font:14px/1.4 system-ui;background:#fde68a;color:#111;padding:8px 12px">${lines.map((l, i) => `<div style="font-weight:${i === 1 ? 700 : 400}">${l}</div>`).join('')}</div><img style="display:block;width:${width}px" src="data:image/png;base64,${png}"></body>`);
+				await frame.locator('img').evaluate((i: HTMLImageElement) => i.decode());
+				await frame.screenshot({ path: `${SHOTS}/${what}-${look}.png`, fullPage: true });
+				await frame.context().close();
 			};
-			await shot('/settings', 'uebersicht');
-			await shot('/settings/agent-access', 'agenten-zugriff');
-			await shot('/settings/agent-access', 'agenten-zugriff-ganz', true);
-			for (const slug of ['account', 'sign-in', 'appearance', 'teams', 'help', 'admin-accounts', 'admin-server', 'admin-delivery', 'admin-rules']) await shot(`/settings/${slug}`, slug);
+			const open = async (url: string, p: Page = page) => {
+				await p.goto('/tasks');
+				await p.goto(url);
+				await p.waitForTimeout(1500);
+			};
+			const row = (name: string) => rowOf(name).first();
+			const toTop = async (target: ReturnType<typeof row>) => {
+				await target.evaluate((e) => e.scrollIntoView({ block: 'start' }));
+				await page.evaluate(() => window.scrollBy(0, -70));
+				await page.waitForTimeout(300);
+			};
+
+			await open('/settings');
+			await picture('uebersicht', 'Einstellungen, Übersicht', 'zehn Seiten, Verwaltung getrennt.');
+			await open('/settings/agent-access');
+			await picture('agenten-zugriff', 'Einstellungen › Agenten-Zugriff', 'je Verbindung eine Zeile mit Projekten und Schalter „Vollmacht“, ohne Scrollen erreichbar.');
+			await toTop(row('Claude Code (Mac mini)'));
+			await picture('vollmacht-aktiv', 'Agenten-Zugriff, Verbindung mit Vollmacht', 'Schalter an, Projekte im Umfang, „Zugriff ändern“ und „Vollmacht-Umfang ändern“ heißen verschieden.');
+			await row('Claude Code (Mac mini)').getByTestId('bm-details').locator('summary').click();
+			await toTop(row('Claude Code (Mac mini)').getByTestId('bm-details'));
+			await picture('vollmacht-details', 'Agenten-Zugriff, Details aufgeklappt', 'Daten der Vollmacht und Zustimmungstext klappen in der Zeile auf.');
+			await open('/settings/agent-access');
+			await row('Codex (Laptop)').getByTestId('bm-switch').click();
+			await toTop(row('Codex (Laptop)').getByTestId('bm-form-card'));
+			await picture('vollmacht-einschalten', 'Agenten-Zugriff, Schalter gerade betätigt', 'Zustimmungstext und Projektwahl in der Zeile; erst „Vollmacht erteilen“ schaltet ein.');
+			await open('/settings/agent-access');
+			await toTop(row('Brain (Server)'));
+			await picture('vollmacht-ohne-projekt', 'Agenten-Zugriff, Vollmacht ohne Projekt', 'der Hinweis sagt, dass die Vollmacht nirgends wirkt, und nennt beide Wege.');
+
+			await open('/settings/teams#permissions');
+			await picture('berechtigungen', 'Teams & Freigaben › Berechtigungen', 'drei Knöpfe, die Teams stehen nur einmal darüber.');
+			for (const [button, what, where] of [
+				['Anwendungen verwalten', 'nach-anwendungen', 'Agenten-Zugriff, Verbindungen'],
+				['Sicherheit verwalten', 'nach-sicherheit', 'Anmeldung'],
+				['Agenten und Geräte verwalten', 'nach-agenten', 'Agenten-Zugriff, Agenten & Runner']
+			] as const) {
+				await open('/settings/teams#permissions');
+				await section('berechtigungen').getByRole('button', { name: button }).click();
+				await page.waitForTimeout(1500);
+				await picture(what, `nach Klick auf „${button}“`, `man steht bei ${where}.`, page, `Adresse danach: ${new URL(page.url()).pathname}${new URL(page.url()).hash}`);
+			}
+			await page.goto('/tasks');
+			await page.goto('/settings/webhook');
+			await expect(page).toHaveURL(/agent-access#webhook$/);
+			await page.waitForTimeout(2000);
+			await picture('alte-adresse', 'Altes Lesezeichen geöffnet', 'der Abschnitt „Webhook“ steht oben.', page, `Aufgerufen: /settings/webhook → Adresse danach: ${new URL(page.url()).pathname}${new URL(page.url()).hash}`);
+
+			for (const [slug, view, check] of [
+				['account', 'Konto', 'jede Überschrift nur einmal.'],
+				['sign-in', 'Anmeldung', 'jede Überschrift nur einmal.'],
+				['appearance', 'Darstellung & Mitteilungen', 'jede Überschrift nur einmal, eine Erklärung je Karte.'],
+				['teams', 'Teams & Freigaben', 'keine doppelte Teamliste.'],
+				['help', 'Hilfe', 'Abschnitte untereinander.'],
+				['admin-accounts', 'Verwaltung › Konten', 'Name ganz lesbar, Kennung höchstens zwei Zeilen, Aktionen als Knöpfe.'],
+				['admin-server', 'Verwaltung › Server', 'jede Überschrift nur einmal.'],
+				['admin-delivery', 'Verwaltung › Zustellung', 'jede Überschrift nur einmal.'],
+				['admin-rules', 'Verwaltung › Regeln', 'jede Überschrift nur einmal.']
+			]) {
+				await open(`/settings/${slug}`);
+				await picture(slug, view, check);
+			}
+			await open('/settings/account#sessions');
+			await picture('abmelden', 'Konto › Sitzungen', '„Abmelden“ steht auf der Seite Konto.');
+
+			await open('/settings', other);
+			await picture('nicht-admin-uebersicht', 'Konto ohne Administratorrolle', 'sechs Seiten, keine Verwaltung.', other);
+			await open('/settings/admin-accounts', other);
+			await picture('nicht-admin-verwaltung', 'Konto ohne Administratorrolle, Adresse der Verwaltung aufgerufen', 'klare Absage statt Inhalt.', other);
+
+			await page.route('**/oauth/grants', async (route) => {
+				await new Promise((r) => setTimeout(r, 6000));
+				await route.fulfill({ status: 500, body: '' });
+			});
+			await page.goto('/tasks');
+			await page.goto('/settings/agent-access');
+			await expect(section('verbindungen').getByTestId('oauth-loading')).toBeVisible();
+			await picture('laden', 'Agenten-Zugriff, Verbindungen laden', '„Wird geladen …“ statt „Keine Anwendung verbunden“.');
+			await expect(section('verbindungen').getByTestId('oauth-load-error')).toBeVisible({ timeout: 15_000 });
+			await page.waitForTimeout(500);
+			await picture('fehler', 'Agenten-Zugriff, Laden fehlgeschlagen', 'Meldung mit „Erneut versuchen“.');
+			await page.unroute('**/oauth/grants');
 		}
 	}
+	await other.context().close();
 });
 
 test('phone 390px: list, page, jump; no horizontal scroll on any page', async () => {
