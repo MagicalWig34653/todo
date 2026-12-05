@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError, api } from '../src/lib/api.js';
-import { applyPhpStorm, phpStormAdded, blockerText, isFirstUploadLock, buildTree, compareChoice, deployErrorText, doneText, changedAnywayText, failureText, testFailureText, transferFailureText, testRights, emptyForm, endpointLabel, formOf, planSource, sourceText, summaryOf, writeBody, canApprove, hasOpenRollback, isOpenPlan, sortPlans, uploadLabel, type DeployPlan, type DeployTarget } from '../src/lib/deploy.js';
+import { applyPhpStorm, phpStormAdded, blockerText, isFirstUploadLock, buildTree, compareChoice, deployErrorText, doneText, changedAnywayText, failureText, testFailureText, transferFailureText, testRights, emptyForm, endpointLabel, formOf, planSource, writeBody, canApprove, hasOpenRollback, isOpenPlan, sortPlans, isWritable, type DeployPlan, type DeployTarget } from '../src/lib/deploy.js';
 
 const target: DeployTarget = {
 	id: 't1',
@@ -109,13 +109,6 @@ describe('compare against GitHub (card A291CAB7)', () => {
 		expect(compareChoice('acme/site', 'main', '  0123abc  ')).toEqual({ repository: 'acme/site', ref: '0123abc' });
 	});
 
-	it('names the checked state with repository, branch and short commit', () => {
-		expect(sourceText(source)).toBe('Verglichen mit acme/site, Branch feature/neu, Commit 0123456');
-		expect(sourceText({ ...source, ref: source.commit })).toBe('Verglichen mit acme/site, Commit 0123456');
-		// A typed short or upper case commit id is a commit, not a branch of that name.
-		expect(sourceText({ ...source, ref: '0123456789AB' })).toBe('Verglichen mit acme/site, Commit 0123456');
-	});
-
 	it('tells the person who approves where the files of a plan come from', () => {
 		expect(planSource({ kind: 'upload', ref: source.commit, source: { ...source, onDefaultBranch: true } })).toEqual({
 			text: 'Aus GitHub: acme/site, Branch feature/neu, Commit 0123456', warning: false
@@ -192,7 +185,6 @@ describe('file tree', () => {
 		]);
 		expect(clash.children.map((c) => `${c.kind}:${c.path}`)).toEqual(['dir:a', 'file:a']);
 		expect(clash.total).toBe(2);
-		expect(summaryOf({ ok: true, files })).toEqual({ changed: 1, new: 1, serverOnly: 1, unverified: 0, same: 1 });
 	});
 });
 
@@ -275,11 +267,11 @@ describe('deploy upload plans', () => {
 });
 
 describe('production (card 682BB5C2, ADR 0045)', () => {
-	it('offers the upload button for test and for encrypted production, never for plain FTP production', () => {
-		expect(uploadLabel({ stage: 'test', protocol: 'sftp' })).toBe('Auf Test hochladen');
-		expect(uploadLabel({ stage: 'test', protocol: 'ftp' })).toBe('Auf Test hochladen');
-		for (const protocol of ['sftp', 'ftps', 'ftps-implicit']) expect(uploadLabel({ stage: 'prod', protocol })).toBe('Auf Prod hochladen');
-		expect(uploadLabel({ stage: 'prod', protocol: 'ftp' })).toBeUndefined();
+	it('allows writing on test and on encrypted production, never on plain FTP production', () => {
+		expect(isWritable({ stage: 'test', protocol: 'sftp' })).toBe(true);
+		expect(isWritable({ stage: 'test', protocol: 'ftp' })).toBe(true);
+		for (const protocol of ['sftp', 'ftps', 'ftps-implicit'] as const) expect(isWritable({ stage: 'prod', protocol })).toBe(true);
+		expect(isWritable({ stage: 'prod', protocol: 'ftp' })).toBe(false);
 	});
 
 });

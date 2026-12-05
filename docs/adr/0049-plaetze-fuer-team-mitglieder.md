@@ -43,7 +43,10 @@ Lino: „Mir fehlt noch bisschen mein manueller Platz den ich vergeben kann. Mus
 - **Jedes Konto vergibt nur seinen eigenen Sofort-Platz**, genau eine Karte (eine neue ersetzt die alte). Nötig: gemeldete Plätze (sonst startet niemand), Schreibrecht an der Karte, Karte nicht erledigt.
 - **Mitglieder sehen weder Platz noch Vergabe.**
 - **Nur Menschen vergeben:** `PUT/DELETE /v1/seats/instant` ist REST, kein MCP-Werkzeug. Das Brain liest `instant` über `get_seats`.
-- **Erfüllt durch die Meldung:** meldet `report_seats` einen Platz `instant`, `running` mit dieser Karte (oder ist die Karte erledigt), löscht der Server die Vergabe (Tabelle `seat_assignments`, Migration `CreateSeatAssignments`, `contracts/seats.yaml` 1.3.0, Handbuch 1.76.0).
+- **Erfüllt durch die Meldung:** meldet `report_seats` einen Platz `instant`, `running` mit dieser Karte (oder ist die Karte erledigt), löscht der Server die Vergabe (Tabelle `seat_assignments`, Migration `CreateSeatAssignments`, `contracts/seats.yaml` 1.4.0, Handbuch 1.79.0).
 - **Neben der Warteschlange (`15E7AF83`):** Der Sofort-Platz trägt nur eines. Eine vorgemerkte `startNow`-Karte aus der Warteschlange und eine Karte von Hand schließen sich aus, belegt oder gesperrt nimmt er nichts an (`409 instant_busy`). Der Kasten der Warteschlange zeigt die Karte von Hand als „Vergeben“.
-- **Offen (Orchestrator, Karte `08F8989E`):** Das Brain muss `instant` abholen und starten. Bis dahin bleibt die Vergabe sichtbar „Noch nicht gestartet“.
+- **Offen (Orchestrator, Karte `08F8989E`, Stand 05.12.: nicht gebaut):** Das Brain meldet noch keinen Sofort-Platz und holt `instant` nicht ab, eine Vergabe startet also nichts. Die Kachel sagt das („Noch holt das Brain vergebene Karten nicht selbst ab“). **Wer `08F8989E` baut, ändert `seats.instant.hint` und `seats.instant.waiting` in `web/src/lib/i18n/de-seats.ts` mit.**
+- **Ein Wort für den Zustand:** „Vergeben“. Die Karte zählt weder als belegt noch als frei, die Summenzeile nennt sie als „1 vergeben“, das Lagebild zählt sie nicht.
+- **Ablehnen mit Grund (Brain):** ohne neues Feld. Das Brain meldet den Platz `instant` als `blocked` mit `blockReason`; die Kachel zeigt den Grund, „startet aber nicht“ und „Zurücknehmen“.
+- **Selbst entschieden, von Lino oder Brain noch nicht bestätigt** (Rückfrage der Karte „Offen vor dem Bau“): genau eine Karte je Konto; laufende Arbeit wird nicht abgebrochen; ein belegter oder gesperrter Platz nimmt nichts an.
 
