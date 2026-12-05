@@ -135,12 +135,15 @@ extension MCPController {
                           "quote": quoteField],
              required: ["questionID", "answer"]),
         Tool(name: "request_review", scope: "tasks:write",
-             description: "Ask a person to review finished work: sets the task to in_review, moves it to the 'Review' column and shows it as 'Review fällig' on the overview. Summarise what changed, how you verified it and what to look at. Attach build screenshots first. Only for a visible result, risk, rollout or decision; proven-finished work with nothing to check is closed with update_task status=done after a post_progress with the proof. For a choice between 2 to 4 alternatives pass variants (with a screenshot each via attachmentID); the person picks one, you read it as review.chosenVariantID in get_task_context.",
+             description: "Ask a person to review finished work: sets the task to in_review, moves it to the 'Review' column and shows it as 'Review fällig' on the overview. Summarise what changed, how you verified it and what to look at. Attach build screenshots first and name the files to look at in attachmentIDs. Only for a visible result, risk, rollout or decision; proven-finished work with nothing to check is closed with update_task status=done after a post_progress with the proof. For a choice between 2 to 4 alternatives pass variants (with a screenshot each via attachmentID); the person picks one, you read it as review.chosenVariantID in get_task_context.",
              properties: ["taskID": taskIDField,
                           "summary": Schema.string("Review summary, 1 to 4000 characters.", maxLength: 4000),
                           "assigneeID": assigneeField,
                           "reviewerID": Schema.uuid("Older name of assigneeID (the person who must review; needs edit rights). Pass one of the two."),
                           "variants": reviewVariantsField,
+                          "attachmentIDs": .object(["type": .string("array"), "minItems": .number(1), "maxItems": .number(Double(WorkflowLimits.reviewAttachmentsMax)),
+                              "items": Schema.uuid("Id of a finished attachment of this task."),
+                              "description": .string("The files the person should look at (any type, PDF included), finished attachments of THIS task. The app then shows only these at the review and folds the card's other attachments away. Pass it whenever the card has older attachments; omit it to change nothing.")]),
                           "agentName": agentNameField],
              required: ["taskID", "summary"]),
         Tool(name: "list_pending_reviews", scope: "tasks:read",
@@ -210,6 +213,14 @@ extension MCPController {
     func requiredBool(_ a: JSONValue, _ key: String) throws -> Bool {
         guard let b = try optionalBool(a, key) else { throw Abort(.badRequest, reason: "invalid_\(key)") }
         return b
+    }
+    /// `attachmentIDs` of request_review; anything but a list of strings is `invalid_review_attachments` (422).
+    func reviewAttachmentIDs(_ value: JSONValue) throws -> [String]? {
+        if value.isNull { return nil }
+        guard case .array(let list) = value, list.allSatisfy({ $0.string != nil }) else {
+            throw Abort(.unprocessableEntity, reason: "invalid_review_attachments")
+        }
+        return list.compactMap(\.string)
     }
     /// `variants` of request_review; a shape that does not decode is `invalid_variants` (422) like every other shape error.
     func reviewVariants(_ value: JSONValue) throws -> [ReviewVariantInput]? {
@@ -338,7 +349,7 @@ extension MCPController {
         case "request_review":
             let body = RequestReviewRequest(summary: try requiredString(a, "summary"), reviewerID: try optionalUUID(a, "reviewerID"),
                 agentName: try optionalString(a, "agentName"), variants: try reviewVariants(a["variants"]),
-                assigneeID: try optionalUUID(a, "assigneeID"))
+                attachmentIDs: try reviewAttachmentIDs(a["attachmentIDs"]), assigneeID: try optionalUUID(a, "assigneeID"))
             return try .encoded(try await service.requestReview(uuid(a["taskID"]), body, actor: actor))
         case "list_pending_reviews":
             let context = try await MCPProjectContext.resolve(projectID: optionalUUID(a, "projectID"), scope: optionalString(a, "scope"),

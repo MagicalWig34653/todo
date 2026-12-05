@@ -143,3 +143,8 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Lino hat für T3 entschieden: „nie in der Nachtruhe“ (Karte 18C85554, 3.12.). Die Zeiten waren dort offen. 22 bis 7 Uhr deckt die übliche Nachtruhe ab. Die Sperre sitzt im Server, nicht nur im Handbuch, damit auch ein Brain, das das Handbuch nicht liest, nachts nicht klingelt.
   - Ein Anruf gehört zum Konto, nicht zu einem Projekt: Er verrät keine Projektdaten über den `reason` hinaus, den der Aufrufer selbst schreibt, und erreicht nur den eigenen Menschen. Ein zusätzliches Projektrecht schützt hier nichts. Die Freigabe ist der OAuth-Scope beim Verbinden; wer der Verbindung `tasks:write` nicht geben will, gibt nur `tasks:read`.
 - Rückweg: `QuietHours` anpassen oder `start_call` eine eigene Scope-Prüfung geben; beides betrifft nur `Calls.swift` und `MCPCallTools.swift`.
+
+## Anzusehende Anhänge am Review (05.12.2026, Karte 4667F414)
+
+- Entscheidung: Die Review führt eine eigene Liste `attachmentIDs` (Spalte an `task_reviews`), neben `variants`; kein Kennzeichen am Anhang selbst. Die PWA zeigt an der Review nur diese und klappt die übrigen Kartenanhänge ein.
+- Grund: Welche Datei anzusehen ist, gehört zur einzelnen Anfrage (Lino 4.12.: „die Anhänge, die ich mir angucken soll, direkt ans Review hängen“). Die Anhänge selbst und ihre Rechte bleiben unverändert.

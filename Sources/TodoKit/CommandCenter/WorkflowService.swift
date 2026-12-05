@@ -58,6 +58,7 @@ enum WorkflowLimits {
     /// Review variants (card 1D9C8B0C): 2 to 4 entries, id `[a-z0-9-]{1,20}`, label up to 60, description up to 500 characters.
     static let reviewVariantsMin = 2
     static let reviewVariantsMax = 4
+    static let reviewAttachmentsMax = 20
     static let reviewVariantIDMax = 20
     static let reviewVariantLabelMax = 60
     static let reviewVariantDescriptionMax = 500
@@ -449,6 +450,7 @@ struct WorkflowService: Sendable {
             let id = try task.requireID()
             guard task.status != "done" else { throw Abort(.conflict, reason: "task_done") }
             let variants = try await Self.validatedVariants(body.variants, taskID: id, on: tx)
+            let attachmentIDs = try await Self.validatedReviewAttachments(body.attachmentIDs, taskID: id, on: tx)
             if let reviewer { try await Self.requireAssignable(reviewer, to: .review, projectID: task.projectID, reason: reviewerError, on: tx) }
             if let pending = try await TaskReview.query(on: tx).filter(\.$taskID == id).filter(\.$state == "pending").first() {
                 guard pending.agentJobID == nil, pending.requestedByID == actor.id else { throw Abort(.conflict, reason: "review_already_pending") }
@@ -457,13 +459,13 @@ struct WorkflowService: Sendable {
                     try await Self.requireReviewHandover(pending.reviewerID, projectID: task.projectID, user: owner, on: tx)
                     pending.reviewerID = reviewer; pending.assignedAt = Date()
                 }
-                pending.summary = summary; pending.variants = variants; pending.version += 1
+                pending.summary = summary; pending.variants = variants; pending.attachmentIDs = attachmentIDs; pending.version += 1
                 try await pending.save(on: tx)
                 return try ReviewDTO(pending)
             }
             let r = TaskReview()
             r.taskID = id; r.state = "pending"; r.requestedByType = actor.type; r.requestedByID = actor.id
-            r.requestedByLabel = label; r.reviewerID = reviewer; r.summary = summary; r.variants = variants; r.version = 1
+            r.requestedByLabel = label; r.reviewerID = reviewer; r.summary = summary; r.variants = variants; r.attachmentIDs = attachmentIDs; r.version = 1
             try await r.save(on: tx)
             try await Self.applyStatus(task, "in_review", actor: actor, on: tx)
             try await Self.place(task, role: .review, on: tx)
@@ -551,6 +553,24 @@ struct WorkflowService: Sendable {
             }
             return try ReviewDTO(r)
         }
+    }
+
+    // MARK: Review attachments (card 4667F414)
+
+    /// 1 to 20 finished attachments of this task, any media type; duplicates dropped, order kept. `nil` means none named.
+    /// 422 `invalid_review_attachments` for everything else.
+    static func validatedReviewAttachments(_ input: [String]?, taskID: UUID, on db: any Database) async throws -> [UUID]? {
+        guard let input else { return nil }
+        let invalid = Abort(.unprocessableEntity, reason: "invalid_review_attachments")
+        guard (1...WorkflowLimits.reviewAttachmentsMax).contains(input.count) else { throw invalid }
+        var result: [UUID] = []
+        for raw in input {
+            guard let id = UUID(uuidString: raw) else { throw invalid }
+            if result.contains(id) { continue }
+            guard let attachment = try await Attachment.find(id, on: db), attachment.taskID == taskID, attachment.status == "complete" else { throw invalid }
+            result.append(id)
+        }
+        return result
     }
 
     // MARK: Review variants (card 1D9C8B0C)

@@ -14,6 +14,7 @@
 	import { decisionLocked, hasReviewText, LOCKED_BUTTON } from '#lib/reviewNoteLock.js';
 	import { reviewUndo } from '#lib/reviewUndo.svelte.js';
 	import { chosenText, variantsOf } from '#lib/reviewVariants.js';
+	import ReviewFiles from './ReviewFiles.svelte';
 	import ReviewVariants from './ReviewVariants.svelte';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -38,6 +39,8 @@
 		onopen?: () => void;
 		/** Offered variants (card 1D9C8B0C): "Freigeben" is replaced by one "Wählen" per variant. Absent or malformed = a plain review. */
 		variants?: unknown;
+		/** The attachments the review names (card 4667F414): only these are shown here. */
+		attachmentIDs?: string[] | null;
 		/** The pending review's ID, project and named person: who may decide and whom it can be handed to. */
 		reviewID?: string;
 		projectID?: string | null;
@@ -49,7 +52,7 @@
 		/** Whether the note field holds text (false again when this entry goes away): the bulk bar locks with it. */
 		onnotetext?: (hasText: boolean) => void;
 	}
-	let { createdAt, decidedAt, taskID, summary, requestedBy, context, brainRecommended = false, markdown = false, onopen, variants: rawVariants, reviewID, projectID, reviewerID, assigneeName, runner = false, ondecided, onnotetext }: Props = $props();
+	let { createdAt, decidedAt, taskID, summary, requestedBy, context, brainRecommended = false, markdown = false, onopen, variants: rawVariants, attachmentIDs, reviewID, projectID, reviewerID, assigneeName, runner = false, ondecided, onnotetext }: Props = $props();
 
 	const uid = $props.id();
 	let note = $state('');
@@ -117,6 +120,9 @@
 			{/if}
 		</div>
 	</div>
+	{#if attachmentIDs?.length}
+		<ReviewFiles {taskID} ids={attachmentIDs} />
+	{/if}
 	{#if reviewID}
 		<Responsibility kind="review" id={reviewID} {projectID} assigneeID={reviewerID} {assigneeName} {runner} onchanged={ondecided} />
 	{/if}

@@ -1,4 +1,4 @@
-<!-- manual-version: 1.80.0 -->
+<!-- manual-version: 1.81.0 -->
 # Todolino agent manual
 
 This manual is written for coding agents (Claude Code and others) that work for a person through the Todolino MCP server. It is served by the MCP tool `get_manual`, the MCP resource `todo://manual` and `GET /v1/manual`. Fetch it once at the start of a session and re-read the section you need when unsure. The manual is versioned (see the first line); `get_manual` returns the version and a structured `conventions` object.
@@ -91,6 +91,7 @@ Since 1.56.0 a card, an open question and a pending review can name **one** resp
 ## Reviews
 
 - `request_review {taskID, summary, assigneeID?}` is for something the person has to look at or decide: a visible result to try, a risk, a rollout or merge decision. Pure update information (commit hash, tests green, internal change, numbers) is NOT a review: put it into `post_progress` and keep the task where it is. Write the summary as one sentence of result plus at most four bullets: what is new, how it was checked (with numbers), what to look at, what is open. No commit hashes or file lists as the main content. Optionally name the person who must review (`assigneeID`, see Responsibility; `reviewerID` is the older name of the same field, pass one of the two).
+- **Files to look at (since 1.81.0).** `request_review {..., attachmentIDs}` names 1 to 20 finished attachments of THIS task (any accepted type, PDF included; upload first) that the person should look at. The app shows exactly these at the review and folds the card's other attachments away (still reachable). Name them whenever the card holds older attachments. Anything else (another task, unknown, unfinished, empty list, not a list of strings) is `invalid_review_attachments` (422) and nothing is written. Without `attachmentIDs` nothing changes; asking again replaces the list (omitting it removes it). Review objects carry `attachmentIDs` when named.
 - `list_pending_reviews {projectID, scope?}` answers `{currentProject, hint?, items}` with the pending reviews of the current project (same `scope`/`foreignProject`/`hint` rules as `list_open_questions`).
 - A person accepts (task becomes `done`) or requests changes (task returns to `in_progress`). `decide_review` exists for a person steering you via chat; it refuses reviews requested by your own connection (`cannot_decide_own_review`). Since 1.29.0 it also needs the brain mandate: without it `brain_mandate_required`, outside the mandated projects `outside_brain_mandate`, and a `quote` with the person's own words is required (`quote_required`, `invalid_quote` above 2000 characters).
 - One pending review per task: requesting again updates the summary (and the variants, see below).
@@ -459,6 +460,8 @@ All tool arguments are JSON objects; unknown fields are rejected. Ids are UUID s
 Prompts: `setup_project`, `sync_project`, `session_start` (see "Project onboarding and keeping Todolino current").
 
 Resources: `todo://manual` (this manual, Markdown), `todo://conventions` (JSON), and the template `todo://projects/{projectID}/structure`.
+
+**Changed in 1.81.0:** files to look at on a review (card 4667F414, `command-center.yaml` 1.15.0), additive, no new tool or scope. `request_review` (and REST `POST /v1/tasks/{id}/review`) takes the optional `attachmentIDs`; review objects and `pendingReview` of the cards carry it; new 422 `invalid_review_attachments`; new migration `AddReviewAttachments` (one nullable column on `task_reviews`). See Reviews.
 
 **Changed in 1.7.0:** chat per card. `list_comments` and `add_comment` take `questionID`/`reviewID` (the question or review must belong to the task); messages carry `authorKind`, `authorLabel`, `createdAt`, `questionID`, `reviewID`. No new scopes. Read new messages from people at the start of a session and after finishing a step.
 
