@@ -153,6 +153,8 @@ actor RealtimeConversation {
     private var proposedOption: String?
     /// Options of the current entry (letter -> label), to recognise a counter-proposal by name or position.
     private var currentOptions: [String: String] = [:]
+    /// Recommendation field of the current entry (the letter the assistant names as recommended), for „die Empfehlung“.
+    private var currentRecommended: String?
     static let yesWords: Set<String> = ["ja", "genau", "richtig", "stimmt", "korrekt", "passt", "jawohl", "jep", "okay", "ok", "bestaetigt",
                                         "klar", "jo", "gerne", "gern", "einverstanden", "absolut", "perfekt", "prima"]
     static let noWords: Set<String> = ["nein", "nicht", "falsch", "nee", "ne", "noe", "stopp", "stop", "kein", "keine"]
@@ -199,16 +201,23 @@ actor RealtimeConversation {
     /// Consent from the raw transcript, with the options of the current entry (letter -> label). A question back („Sicher?“)
     /// is no yes (except „Warum nicht?“); naming another option by its label („doch Behalten“) or by its position („die
     /// zweite“) is a counter-proposal.
+    /// Without the entry's recommendation field: the option marked „(Empfehlung)“, else none.
     static func consent(text: String, proposed: String?, options: [String: String]) -> Bool? {
+        consent(text: text, proposed: proposed, options: options,
+                recommended: options.first { $0.value.localizedCaseInsensitiveContains("Empfehlung") }?.key)
+    }
+
+    /// `recommended` is the entry's recommendation field, the same the assistant reads out; nil = no recommendation.
+    static func consent(text: String, proposed: String?, options: [String: String], recommended: String?) -> Bool? {
         var words = BrainResponder.words(text).map { numberWords[$0] ?? $0 }
         let whyNot = zip(words, words.dropFirst()).contains { $0 == "warum" && $1 == "nicht" }
         if text.contains("?") && !whyNot { return nil }
         let letter = proposed?.trimmingCharacters(in: .whitespaces).uppercased()
         let own = options.first { $0.key.uppercased() == letter }.map { optionWords($0.value) } ?? []
-        // „Die Empfehlung“ names the recommended option: a counter-proposal unless that is the proposed one.
-        let recommended = options.filter { $0.value.localizedCaseInsensitiveContains("Empfehlung") }.map { $0.key.uppercased() }
-        if !recommended.isEmpty, !recommended.contains(letter ?? ""),
-           words.contains(where: { w in ["empfehl", "empfohl", "empfiehl"].contains { w.hasPrefix($0) } }) { return nil }
+        // „Die Empfehlung“ names the recommended option: a counter-proposal unless that is the proposed one (no
+        // recommendation at all: unclear, no yes either).
+        if words.contains(where: { w in ["empfehl", "empfohl", "empfiehl"].contains { w.hasPrefix($0) } }),
+           recommended?.trimmingCharacters(in: .whitespaces).uppercased() != letter || letter == nil { return nil }
         // Repeating the proposed option („Ja, nicht verschieben“, „Ja, Nein“) is part of the yes, not a no or a counter-proposal;
         // an option of only no words counts as repeated only after a yes word („Nein, ja“ stays a no).
         if let i = sequence(own, in: words),
@@ -481,6 +490,7 @@ actor RealtimeConversation {
             }
             current = (item.kind, item.id, item.position)
             currentOptions = Dictionary(item.options.map { ($0.key, $0.label) }, uniquingKeysWith: { a, _ in a })
+            currentRecommended = item.recommended
             var event = agendaItem(item); event["type"] = "item"
             await client(event)
             return agendaItem(item)
@@ -627,7 +637,8 @@ actor RealtimeConversation {
         let words = BrainResponder.words(text)
         // Only speech that began after the repetition counts; a late transcript of an earlier sentence never does.
         if let waiting = awaitingConsent, let item, consentItems.contains(item) {
-            consentFor = Self.consent(text: text, proposed: proposedOption, options: currentOptions) == true ? waiting : nil
+            consentFor = Self.consent(text: text, proposed: proposedOption, options: currentOptions,
+                                       recommended: currentRecommended) == true ? waiting : nil
         }
         if Self.stopWords.contains(words) {
             if speaking != nil { await upstream(["type": "response.cancel"]); await client(["type": "stop"]) }
