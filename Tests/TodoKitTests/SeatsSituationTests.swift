@@ -400,7 +400,8 @@ final class SeatsSituationTests: XCTestCase {
                 runningSeat(["id": "claude-2", "card": "1234ABCD", "taskID": UUID().uuidString]),
             ]])
             XCTAssertEqual(saved.status, .ok, String(describing: saved.body))
-            let seats = try XCTUnwrap(try await snapshot(f)["seats"] as? [[String: Any]])
+            let snap = try await snapshot(f)
+            let seats = try XCTUnwrap(snap["seats"] as? [[String: Any]])
             XCTAssertEqual(seats[0]["card"] as? String, "Plätze-Seite als Lagebild")
             XCTAssertEqual(seats[1]["card"] as? String, "1234ABCD", "unknown task: as reported")
         }
