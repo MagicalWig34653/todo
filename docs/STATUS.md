@@ -1,5 +1,14 @@
 # Status
 
+## 05.12.2026: Ein Vorschlag je Ziel, Sperre nur für Fremdes (Karte `6D52838B`, f-84961703, Branch `feat/deploy-vorschlaege-ersetzen`; kein Deploy)
+
+- Wird ein Deploy-Vorschlag angefragt (`request_deploy`/REST), werden ältere offene Pläne desselben Ziels „überholt“ (`superseded`, `supersededBy`). Die Antwort nennt sie in `replaced`. Freigeben eines überholten Plans gibt 409 `deploy_plan_superseded`. Migration `AddDeployPlanSupersededBy`.
+- Ist der Serverinhalt einer Datei eine Fassung aus dem Git-Verlauf des hochzuladenden Commits, sperrt `server_changed`/`unknown_server_state`/`server_newer` nicht mehr; Grund „older“. Das gilt für alte Stände ebenso wie für gepullte und gemergte Serveränderungen. Verglichen wird über die Git-Blob-ID (roh, LF, CRLF), höchstens 10 Fassungen je Datei und 60 GitHub-Aufrufe (`DeployHistory`). Antwortet GitHub nicht, bleibt die Sperre. Der Abgleich zeigt solche Dateien als „older“ statt „conflict“.
+- PWA: Die Sperre erklärt in Alltagssprache, was anders ist, ob etwas verloren geht und was zu tun ist. Dazu kommen „Unterschied ansehen“ (Diff) und „Als Pull Request holen“. Ein überholter Vorschlag nennt seinen Nachfolger.
+- Verträge `deploy.yaml` 1.19.0, `oauth-mcp.yaml` 1.35.0, Handbuch 1.84.0; Entscheidung in `docs/ENTSCHEIDUNGEN.md`.
+- Tests: `DeployProposalTests` (rot 13:41: 13 Fehlschläge in 3 von 4), vitest `deploy.test.ts`, echte E2E am Ende von `deploy-variant-a.spec.ts` (SFTP-Container, GitHub-Stellvertreter mit Branch `historie`). `testOnlyOneRunPerTargetAtATime` fragt den zweiten Plan nun während des Laufs an, sonst wäre der erste überholt.
+- Randbefund: `scripts/deploy-pwa-e2e.sh` (`deploy-targets.spec.ts`) ist seit dem Deploy-Reiter (`c1269a7e`, 2.12.) im ersten Test rot (`deploy-empty` fehlt) und läuft nicht in der CI. Nicht in dieser Runde behoben.
+
 ## Nachtrag 05.12.2026: Abnahme Runde 3 zu Review-Anhängen (Karte `4667F414`, f-c08545c4; Branch `t3/review-anhaenge-3`, nur PWA, kein Deploy)
 
 - **B4:** Bei mehr als sechs Dateien bleibt ein PDF unter den übrigen als Kachel sichtbar; E2E „more than six files: a PDF … still shows as a tile“ (rot auf main `sha-040fc1e`, grün).

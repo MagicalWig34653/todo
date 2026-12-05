@@ -1,14 +1,15 @@
 <script lang="ts">
 	import { t, type MessageKey } from '#lib/i18n/index.js';
-	import { blockerText, changedAnywayText, doneText, isFirstUploadLock, transferFailureText, hasOpenRollback, isDecidable, isOpenPlan, isWritable, planSource, sortPlans, stageLabel, type DeployPlan, type DeployTarget } from '#lib/deploy.js';
+	import { blockerText, changedAnywayText, doneText, isFirstUploadLock, lockExplanation, supersededText, transferFailureText, hasOpenRollback, isDecidable, isOpenPlan, isWritable, planSource, sortPlans, stageLabel, type DeployPlan, type DeployTarget } from '#lib/deploy.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import DeployFileStatus from './DeployFileStatus.svelte';
+	import DeployDiffPanel from './DeployDiffPanel.svelte';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import Lock from '@lucide/svelte/icons/lock';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 
-	let { target, canDeploy, onback, onreload, plans, status, busy, onreview, onrollback, message }: {
+	let { target, canDeploy, onback, onreload, plans, status, busy, onreview, onrollback, onfetch, message }: {
 		target: DeployTarget;
 		canDeploy: boolean;
 		onback: () => void;
@@ -18,12 +19,16 @@
 		busy: boolean;
 		onreview: (plan: DeployPlan) => void;
 		onrollback: (plan: DeployPlan) => void;
+		/** Card 6D52838B: fetch the server changes that lock a plan as a pull request (back in the compare view, where it shows). */
+		onfetch?: (files: { path: string; serverPath: string }[], repository: string) => void;
 		message: string;
 	} = $props();
 
 	const prod = $derived(target.stage === 'prod');
 	const writable = $derived(isWritable(target));
 	const sorted = $derived(sortPlans(plans));
+	/** The lock whose diff is open: plan id and server path. */
+	let diffOf = $state<{ plan: string; serverPath: string } | null>(null);
 
 	const stateVariant = (state: string) => (state === 'succeeded' ? 'success' : state === 'failed' ? 'destructive' : state === 'requested' || state === 'running' ? 'warning' : 'outline');
 	const when = (iso: string) => new Date(iso).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
@@ -60,6 +65,9 @@
 						<Badge variant={stateVariant(plan.state)} data-testid="deploy-plan-state">{t(plan.state === 'rejected' && plan.ownProposal ? 'deploy.plans.cancelled' : `deploy.plans.state.${plan.state}` as MessageKey)}</Badge>
 						<span class="text-muted-foreground text-xs">{when(plan.createdAt)}</span>
 					</div>
+					{#if supersededText(plan, plans)}
+						<p class="text-muted-foreground text-xs" data-testid="deploy-plan-superseded">{supersededText(plan, plans)}</p>
+					{/if}
 					{#if plan.requestedBy || plan.createdBy || plan.decidedBy}
 						<p class="text-muted-foreground text-xs [overflow-wrap:anywhere]">
 							{#if plan.requestedBy}{t('deploy.plans.requestedBy', { name: plan.requestedBy })}
@@ -81,12 +89,33 @@
 					{#if plan.blocked && isOpenPlan(plan)}
 						<div class="bg-warning-soft flex min-w-0 flex-col gap-2 rounded-lg p-3" data-testid="deploy-plan-locked">
 							<p class="flex items-center gap-2 font-semibold"><Lock class="size-4 shrink-0" aria-hidden="true" />{t('deploy.plans.lockedTitle')}</p>
-							<p>{t(isFirstUploadLock(plan.blockers) ? 'deploy.plans.lockedFirst' : 'deploy.plans.lockedText')}</p>
+							{#if lockExplanation(plan.blockers)}
+								{@const explain = lockExplanation(plan.blockers)!}
+								<p data-testid="deploy-plan-explain-what">{explain.what}</p>
+								<p data-testid="deploy-plan-explain-loss">{explain.loss}</p>
+								<p class="font-medium" data-testid="deploy-plan-explain-advice">{explain.advice}</p>
+							{:else}
+								<p>{t(isFirstUploadLock(plan.blockers) ? 'deploy.plans.lockedFirst' : 'deploy.plans.lockedText')}</p>
+							{/if}
 							<ul class="flex flex-col gap-1">
 								{#each plan.blockers as b (b.serverPath)}
-									<li class="min-w-0 text-xs [overflow-wrap:anywhere]" data-testid="deploy-plan-blocker"><span class="font-mono">{b.serverPath}</span>: {blockerText(b)}</li>
+									<li class="flex min-w-0 flex-wrap items-center gap-x-2 text-xs [overflow-wrap:anywhere]" data-testid="deploy-plan-blocker">
+										<span><span class="font-mono">{b.serverPath}</span>: {blockerText(b)}</span>
+										{#if b.reason === 'server_changed' && plan.source}
+											<Button size="sm" variant="link" class="h-auto min-h-8 px-0 text-xs" data-testid="deploy-plan-diff" aria-expanded={diffOf?.plan === plan.id && diffOf.serverPath === b.serverPath}
+												onclick={() => (diffOf = diffOf?.plan === plan.id && diffOf.serverPath === b.serverPath ? null : { plan: plan.id, serverPath: b.serverPath })}>{t('deploy.plans.explain.diff')}</Button>
+										{/if}
+									</li>
 								{/each}
 							</ul>
+							{#if diffOf?.plan === plan.id && plan.source}
+								<DeployDiffPanel targetID={target.id} serverPath={diffOf.serverPath} repository={plan.source.repository} commit={plan.source.commit}
+									serverLabel={target.name} onclose={() => (diffOf = null)} />
+							{/if}
+							{#if onfetch && plan.source && lockExplanation(plan.blockers)}
+								<div><Button size="sm" variant="outline" data-testid="deploy-plan-fetch" disabled={busy}
+									onclick={() => onfetch(plan.blockers.filter((b) => b.reason === 'server_changed').map((b) => ({ path: b.path, serverPath: b.serverPath })), plan.source!.repository)}>{t('deploy.plans.explain.fetch')}</Button></div>
+							{/if}
 							{#if !plan.overridable}
 								<p class="font-medium">{t('deploy.plans.hardLocked')}</p>
 							{/if}
