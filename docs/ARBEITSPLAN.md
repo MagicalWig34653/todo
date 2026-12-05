@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 05.12.2026 – Doppelte Helfer (`090F504D`, f-e53172a1)
+
+- **Stand:** umgesetzt auf `k2/helfer-zusammen`, Details in STATUS und ENTSCHEIDUNGEN.
+- **Nächster Schritt:** PR nach main, CI, Merge. `SettingsRuntime` auf `APNsSender.configured` umstellen, sobald `k5/sync-baum-aufraeumen` (dieselbe Datei) gemergt ist.
+
 ## Checkpoint 04.12.2026 – „Heute“ Zähler/Liste (`DCFF6097`, f-7b56b823)
 
 - **Stand:** Fix auf `k8/heute-zaehler` (Test `da75c675`). Details in STATUS.

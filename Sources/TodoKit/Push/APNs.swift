@@ -196,3 +196,10 @@ extension Application {
         set { lockedBox(SenderKey.self, nil).value = newValue }
     }
 }
+
+extension APNsSender {
+    /// The production sender for `config`; nil while push is disabled.
+    static func configured(_ config: APNsConfig, client: any Client) throws -> APNsSender? {
+        config.enabled ? try APNsSender(config: config, transport: VaporAPNsTransport(client: client)) : nil
+    }
+}

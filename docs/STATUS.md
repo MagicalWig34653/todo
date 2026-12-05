@@ -1,5 +1,12 @@
 # Status
 
+## Nachtrag 05.12.2026 – Doppelte Helfer je einmal (Karte `090F504D`, f-e53172a1; Branch `k2/helfer-zusammen`, kein Deploy)
+
+- IP-Zerlegung nur noch in `Security/IPAddress.swift`; die drei Sperrregeln bleiben getrennt, Deploy lehnt `[…]` weiter ab.
+- `boundedText`, `Array.chunked` (`SharedHelpers.swift`), `optionalString` (`MCP/JSONValue.swift`), `APNsSender.configured`. Verhalten unverändert.
+- Tests: `SharedHelperTests` (vor der Umsetzung 27 Fehlschläge mit Stubs); security-auditor (Sonnet) ohne neuen Befund.
+- Offen, vorbestehend, nicht geändert: der Parser schneidet bei eingebettetem NUL ab und verwirft jede `%`-Zone ungeprüft; führende Nullen (macOS/glibc) ungeprüft.
+
 ## Nachtrag 04.12.2026 – „Heute“: Zähler und Liste gleich (Karte `DCFF6097`, f-7b56b823; Branch `k8/heute-zaehler`, kein Deploy)
 
 - Ursache: Der PWA-Zähler (`counts.ts`) nahm Überfällige mit, `/v1/planning/today` nicht.
