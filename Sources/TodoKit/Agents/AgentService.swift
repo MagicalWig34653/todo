@@ -90,23 +90,44 @@ struct AgentService {
         guard let project = try await Project.find(projectID, on: db) else { return }
         let bindings = try await ProjectRunnerBinding.query(on: db).filter(\.$projectID == projectID).all()
         for binding in bindings {
-            let bindingID = try binding.requireID()
             if let device = try await RunnerDevice.find(binding.deviceID, on: db), let owner = try await User.find(device.ownerID, on: db),
                try await SharingAccess(user: owner, db: db).visibility(project).canTransferOwnership { continue }
-            let jobs = try await AgentJob.query(on: db).filter(\.$bindingID == bindingID).all()
-            for job in jobs where ["queued", "claimed", "running", "waiting_for_answer"].contains(job.state) {
-                job.state = "cancelled"
-                try await WorkflowMirror.runnerWithdrawn(jobID: job.requireID(), on: db)
-                for run in try await AgentRun.query(on: db).filter(\.$jobID == job.requireID()).filter(\.$endedAt == nil).all() {
-                    run.generation += 1; run.leaseUntil = Date()
-                    try await run.save(on: db)
-                }
-                try await job.save(on: db)
-                try await event(job, kind: "owner_changed", on: db)
-            }
-            try await PipelineExecution.stopAll(bindingIDs: [bindingID], on: db)
-            if jobs.isEmpty, try await AgentRun.query(on: db).filter(\.$bindingID == bindingID).count() == 0 { try await binding.delete(on: db) }
+            try await withdraw(binding, kind: "owner_changed", on: db)
         }
+    }
+
+    /// Revokes one binding of the caller's own device (card 54374037; REST `DELETE /v1/agents/bindings/{id}` and MCP
+    /// `revoke_runner_binding`). `allowed` (MCP grant) limits the projects. Unknown, foreign or already revoked: 404.
+    static func revokeBinding(_ bindingID: UUID, user: User, allowed: Set<UUID>?, on database: any Database) async throws {
+        guard let initial = try await ProjectRunnerBinding.find(bindingID, on: database) else { throw Abort(.notFound) }
+        try await database.transaction { db in
+            try await lockRow(table: RunnerDevice.schema, id: initial.deviceID, on: db)
+            guard let binding = try await ProjectRunnerBinding.find(bindingID, on: db), binding.revokedAt == nil,
+                  allowed?.contains(binding.projectID) ?? true,
+                  let device = try await RunnerDevice.find(binding.deviceID, on: db), device.ownerID == user.id else { throw Abort(.notFound) }
+            binding.revokedAt = Date()
+            try await binding.save(on: db)
+            try await withdraw(binding, kind: "binding_revoked", on: db)
+        }
+    }
+
+    /// Ends what a binding is doing: open jobs are cancelled and their runs fenced (the repository slot stays occupied until
+    /// the runner confirms termination, like a human stop), pipelines are stopped, and a binding nothing refers to is removed.
+    private static func withdraw(_ binding: ProjectRunnerBinding, kind: String, on db: any Database) async throws {
+        let bindingID = try binding.requireID()
+        let jobs = try await AgentJob.query(on: db).filter(\.$bindingID == bindingID).all()
+        for job in jobs where ["queued", "claimed", "running", "waiting_for_answer"].contains(job.state) {
+            job.state = "cancelled"
+            try await WorkflowMirror.runnerWithdrawn(jobID: job.requireID(), on: db)
+            for run in try await AgentRun.query(on: db).filter(\.$jobID == job.requireID()).filter(\.$endedAt == nil).all() {
+                run.generation += 1; run.leaseUntil = Date()
+                try await run.save(on: db)
+            }
+            try await job.save(on: db)
+            try await event(job, kind: kind, on: db)
+        }
+        try await PipelineExecution.stopAll(bindingIDs: [bindingID], on: db)
+        if jobs.isEmpty, try await AgentRun.query(on: db).filter(\.$bindingID == bindingID).count() == 0 { try await binding.delete(on: db) }
     }
 
     static func text(_ value: String, max: Int = 4000) throws -> String {
@@ -121,7 +142,7 @@ struct AgentService {
     }
 
     static func authorized(_ binding: ProjectRunnerBinding, device: RunnerDevice, on db: any Database) async throws {
-        guard binding.deviceID == device.id, device.revokedAt == nil,
+        guard binding.deviceID == device.id, device.revokedAt == nil, binding.revokedAt == nil,
               let user = try await User.find(device.ownerID, on: db) else { throw Abort(.notFound) }
         _ = try await ProjectAccess(user: user, db: db).startAgent(in: binding.projectID)
     }
@@ -368,7 +389,7 @@ extension AgentService {
             // Serialize with moving the card to another project (the sharing lock is always taken before device and card).
             try await lockSharingGraph(on: db)
             try await lockRow(table: RunnerDevice.schema, id: initialBinding.deviceID, on: db)
-            guard let binding = try await ProjectRunnerBinding.find(body.bindingID, on: db) else { throw Abort(.notFound) }
+            guard let binding = try await ProjectRunnerBinding.find(body.bindingID, on: db), binding.revokedAt == nil else { throw Abort(.notFound) }
             let access = ProjectAccess(user: user, db: db)
             _ = try await access.startAgent(in: binding.projectID)
             let task = try await access.task(body.taskID)
