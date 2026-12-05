@@ -7,6 +7,14 @@
 - Ergebnis: 12/12 grün (WebKit 6, Chromium 6, vor und nach dem Anonymisieren). Der Fehler ist damit nicht nachgestellt; kein Fix auf Verdacht (Brain). Bleibt als Regressionstest.
 - Offen: Linos Antwort auf Frage `1C9CF90B` (wo genau zu breit). Die Deploy-Ansicht (Plan mit 335 Dateien) ist ungeprüft.
 
+## Nachtrag 05.12.2026 (28): Plätze-Lagebild, Runde 3 nach Abnahme R2 f-4db85d4a (Karte `42EBA1D0`; Branch `plaetze-lagebild-3`, PR #57; kein Deploy)
+
+- N1 Kopf eindeutig: jeder Platz zählt einmal nach seinem eigenen Urteil (Zeile „X von N frei · M belegt · davon K ohne Urteil des Brain. Jeder Platz zählt einmal.“), vier Zellen. Der Notiz-Teil „arbeitet/wartet/hängt/frei“ und „Belegt N, M arbeiten“ wird ausgefiltert (`brainNote`). Absprache mit dem Brain (Kommentar 791E3FDE, Antwort 05.12.): `idleWithWork {free, ready, reason}` nur bei freien Plätzen trotz Arbeit, `reason` darf fehlen; das Brain baut das in `tools/seats.py`. `header.verdicts` bleibt, wird nicht angezeigt. Commits `e0b5aa5b`, `75b400a2`, `57cb15ef`.
+- N2 rote Zeile nennt `idleWithWork.reason`; ohne Grund „Das Brain nennt keinen Grund.“; `idleWithWork` ohne/leeren `reason` wird nicht mehr mit `invalid_seats` abgelehnt (Vertrag 1.6.0, Handbuch 1.83.0).
+- N3 Auftrag „vergeben: f-…“ zeigt die Karte des Platzes/Eintrags mit dieser f-ID; „Frage XXXXXXXX-XX“ wird zur offenen Frage aufgelöst (`questionID`, Fragetext, „Frage beantworten“ öffnet sie). N5 „Kontingent“ als sechstes Sperrwort (`quota`).
+- N4/N6: Handy-Ganzseitenbilder ohne verdeckende Leiste, jedes Bild mit „Hier prüfen: …“ (24 Anhänge an `42EBA1D0`, Build `57cb15ef`); Seitenleiste am Computer reicht bis unten.
+- Belege: Rot lokal gebündelt (alte Serverdateien zurückgesetzt): 11 Fehlschläge; grün: Swift 265 (0 Fehler), echte Meldung 200, 24/24 Plätze, 21/21 Urteile; E2E seats-orchestrator 9, -situation 7, seats 14, -team 17, -queue 9, -instant 5; Vitest 1180; svelte-check 0 Fehler.
+
 ## Nachtrag 05.12.2026 (R2): Sofort-Platz nach zweiter Abnahme (`0812C8D9`, f-1a854839; nur PWA und Texte)
 
 - Der Sofort-Platz heißt mit Karte „Wartet auf Start“; „vergeben“ bleibt den Aufträgen ans Brain.
@@ -198,7 +206,8 @@
   - **Leerzeichen vor „·“:** Svelte kürzt Leerzeichen am Anfang eines `{#if}` weg, deshalb steht dort jetzt `{' · '}`. Betroffen sind 8 Stellen: CardDetailBody, ForYouView, CardReport, ProjectTransferDialog, DeployComparison (2×), QuestionAnswer und ReviewDecision (`354f2b4e`).
   - **Board-Karte:** Sie behält bewusst die Kurzform „geändert“. „zuletzt geändert gerade eben“ passt in schmalen Spalten nicht (E2E-Prüfung „nicht abgeschnitten“ war rot), die Begründung steht in `TaskTimes.svelte` (`197a2ac6`).
   - **Zeitangabe bricht nicht in sich um:** Am Handy stand „vor 2 / Std.“ auf zwei Zeilen, jetzt hat `<time>` `whitespace-nowrap` (Test `43574318`, Behebung `a57c5a3d`).
-  - **Bilder:** 8 neue Bilder „Runde 3“ aus einem gealterten Datensatz (Aufgabe vor 3 Tagen erstellt, vor 2 Std. geändert, Review vor 3 Std. angefragt, vor 2 Std. entschieden). Die 8 Bilder aus Runde 1 sind zum Löschen beantragt (delete_attachment); die Bestätigung durch Lino steht aus.
+  - **Nachtrag Abnahme R3 (N2):** In `DeployComparison.svelte` standen noch zwei Trennpunkte ohne `{' · '}` (Zeilen 502, 770); behoben in `6451b301`. Der Wächtertest `web/tests/separatorSpacing.test.ts` (`7f62d567`, zuerst rot) prüft alle `.svelte`-Dateien.
+  - **Bilder:** 14 neue Bilder „Runde 3“ aus einem gealterten Datensatz (Aufgabe vor 3 Tagen erstellt, vor 2 Std. geändert, Review vor 3 Std. angefragt, vor 2 Std. entschieden). Die 8 Bilder aus Runde 1 und die 14 aus Runde 2 sind zum Löschen beantragt (delete_attachment), die Bestätigung durch Lino steht aus. Bis dahin listet ein Kommentar an der Karte sie als überholt; Bildunterschriften lassen sich nachträglich nicht ändern.
 - **Prüfung:** Tests zuerst (`8dc87f74`, `43574318`), E2E jeweils rot belegt. E2E `timestamps` grün auf `e058cd3f` (= `a57c5a3d` vor dem Rebase): Chromium, WebKit und mobile Safari je 8/8. vitest timestamps 14/14, svelte-check 0 Fehler.
 - **Lehre:** Ein fremdes Wegwerf-Backend auf demselben Port lässt die E2E-Registrierung scheitern („Code ungültig“). Vor dem Start den Port prüfen.
 

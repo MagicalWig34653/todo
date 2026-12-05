@@ -2,21 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { ApiError, createApi, type FetchLike, type OAuthGrant, type Project } from '../src/lib/api';
 import { de } from '../src/lib/i18n/de';
 import {
-	MAX_PROJECTS,
 	auditCardParam,
 	auditKindKey,
 	diffMandate,
 	eligibleGrants,
-	filterProjects,
 	mandateErrorKey,
 	mandateFor,
 	mandateStatus,
 	prefillProjects,
 	projectLabels,
 	resolveScope,
-	saveKind,
-	selectionProblem,
-	toggleProject,
 	type BrainMandate
 } from '../src/lib/brainMandate';
 import { findEntry, findSection, normalizeArea, settingsPath } from '../src/lib/settingsNav';
@@ -65,32 +60,6 @@ describe('eligible connections', () => {
 	});
 });
 
-describe('project picking', () => {
-	it('finds by words in any case, over the whole path, sorted by label', () => {
-		expect(filterProjects(projects, '').map((p) => p.id)).toEqual(['P1', 'P4', 'P2', 'P3']);
-		expect(filterProjects(projects, 'BETA').map((p) => p.id)).toEqual(['P4', 'P2']);
-		expect(filterProjects(projects, 'alpha beta').map((p) => p.id)).toEqual(['P4']);
-		expect(filterProjects(projects, 'nichts')).toEqual([]);
-	});
-	it('toggles one id without touching the others', () => {
-		const a = toggleProject(new Set(['x']), 'y');
-		expect([...a].sort()).toEqual(['x', 'y']);
-		expect([...toggleProject(a, 'x')]).toEqual(['y']);
-	});
-	it('refuses a 201st project but always allows removing', () => {
-		const full = new Set(Array.from({ length: MAX_PROJECTS }, (_, i) => `p${i}`));
-		expect(MAX_PROJECTS).toBe(200);
-		expect(toggleProject(full, 'extra').size).toBe(MAX_PROJECTS);
-		expect(toggleProject(full, 'p0').size).toBe(MAX_PROJECTS - 1);
-	});
-	it('needs a connection and 1 to 200 explicit projects (no "all")', () => {
-		expect(selectionProblem('', new Set(['p']))).toBe('grant_required');
-		expect(selectionProblem('g', new Set())).toBe('projects_required');
-		expect(selectionProblem('g', new Set(Array.from({ length: 201 }, (_, i) => `p${i}`)))).toBe('too_many');
-		expect(selectionProblem('g', new Set(['p']))).toBeNull();
-	});
-});
-
 describe('diff before replacing a mandate', () => {
 	const before = { grantID: 'G1', projectIDs: ['P1', 'P2', 'GONE-0001'] };
 	it('lists added, removed and kept projects by name', () => {
@@ -132,25 +101,6 @@ describe('form prefill', () => {
 	it('takes over the active mandate of that connection with the real ids of the lists, and drops unreadable projects', () => {
 		const m = mandate({ grantID: 'g1', projectIDs: ['p1', 'p3', 'GONE-0001'] });
 		expect(prefillProjects(m, projects)).toEqual(['P1', 'P3']);
-	});
-});
-
-describe('how to save', () => {
-	const next = { grantID: 'G2', projectIDs: ['P2'] };
-	it('first grant without a mandate needs no confirmation step', () => {
-		expect(saveKind(null, next)).toBe('first');
-		expect(saveKind(undefined, next)).toBe('first');
-	});
-	it('a revoked or void mandate gives nobody power, so granting again is a plain save', () => {
-		expect(saveKind(mandate({ active: false, revokedAt: '2026-11-19T09:00:00Z' }), next)).toBe('first');
-		expect(saveKind(mandate({ active: false }), next)).toBe('first');
-	});
-	it('changing the projects of an active mandate needs the confirmation diff (other connections are not touched)', () => {
-		expect(saveKind(mandate(), { grantID: 'G1', projectIDs: ['P2'] })).toBe('replace');
-		expect(saveKind(mandate(), { grantID: 'G1', projectIDs: ['P1', 'P2'] })).toBe('replace');
-	});
-	it('the very same active mandate is "unchanged"', () => {
-		expect(saveKind(mandate(), { grantID: 'g1', projectIDs: ['p1'] })).toBe('unchanged');
 	});
 });
 

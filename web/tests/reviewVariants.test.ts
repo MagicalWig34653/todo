@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createApi } from '../src/lib/api';
 import { t } from '../src/lib/i18n/index.js';
-import { REVIEW_UNDO_MINUTES, REVIEW_UNDO_WINDOW_MS, formatUndoRemaining } from '../src/lib/reviewUndo.js';
+import { REVIEW_UNDO_MINUTES, formatUndoRemaining } from '../src/lib/reviewUndo.js';
 import {
 	chooseLabel,
 	choiceActivity,
@@ -84,8 +84,7 @@ describe('names and texts', () => {
 
 describe('undo window text matches the window', () => {
 	it('names the same number of minutes as the constant and as the bar starts with', () => {
-		expect(REVIEW_UNDO_WINDOW_MS).toBe(REVIEW_UNDO_MINUTES * 60_000);
-		expect(formatUndoRemaining(REVIEW_UNDO_WINDOW_MS)).toBe(`${REVIEW_UNDO_MINUTES}:00`);
+		expect(formatUndoRemaining(REVIEW_UNDO_MINUTES * 60_000)).toBe(`${REVIEW_UNDO_MINUTES}:00`);
 		const hint = t('cc.review.variants.hint', { minutes: REVIEW_UNDO_MINUTES });
 		expect(hint).toContain(`${REVIEW_UNDO_MINUTES} Minuten`);
 		expect(hint).not.toMatch(/\{minutes\}/);
@@ -94,7 +93,7 @@ describe('undo window text matches the window', () => {
 		const swift = readFileSync(resolve(__dirname, '../../Sources/TodoKit/CommandCenter/WorkflowService.swift'), 'utf8');
 		const m = swift.match(/static let reviewUndoWindow: TimeInterval = (\d+) \* (\d+)/);
 		expect(m, 'reviewUndoWindow not found in WorkflowService.swift').not.toBeNull();
-		expect(Number(m![1]) * Number(m![2]) * 1000).toBe(REVIEW_UNDO_WINDOW_MS);
+		expect(Number(m![1]) * Number(m![2]) * 1000).toBe(REVIEW_UNDO_MINUTES * 60_000);
 	});
 	it('no German text hard-codes another minute count for the undo window', () => {
 		const text = t('cc.review.variants.hint', { minutes: REVIEW_UNDO_MINUTES });

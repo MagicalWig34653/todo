@@ -120,6 +120,12 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Kartentitel: der Orchestrator meldet die Karte als Kurz-ID; der Server setzt den Titel aus Todolino ein, wo der Leser die Karte lesen darf.
   - Mitglieder (ändert die Zeile oben, Lino 4.12. 14:25): bei Projekten, die sie lesen dürfen, sehen sie das Lagebild des Platzes (`activity` bzw. der `job`-Satz, `verdict`, `history`, `waitingFor`); sonst nur „Belegt“ ohne Text. Aufträge, `idleWithWork`, `verdicts` und Prüfer bleiben beim Besitzer.
   - Die Kacheln stehen direkt unter den Kopfzahlen; Aufträge und Kontingent folgen darunter, überfällige Aufträge verlinkt der Kopf.
+- Nachtrag nach Abnahme f-4db85d4a Runde 2 (Needs changes, 05.12.; `contracts/seats.yaml` 1.6.0; ersetzt die Kopfzahl-Zeile oben):
+  - Der Kopf zählt Plätze, jeden einmal, aus dem Urteil des Platzes; belegte Plätze ohne Kachel (`hiddenRunning`) oder ohne Urteil stehen als „ohne Urteil“. Die Platzzeile („1 von 26 Plätzen frei · 24 belegt“) steht direkt über den Zahlen und geht auf (belegt = arbeitet + wartet + hängt + ohne Urteil). Grund: `tools/seats.py` zählt in `header.verdicts` Aufträge (25 + 14 bei 23 belegten Plätzen); zwei Zählweisen auf einer Seite beantworten „wie viele arbeiten?“ nicht (K4).
+  - Die Notiz des Brain verliert die Teile, die anders zählen oder die rote Zeile wiederholen („arbeitet N, wartet N, …“, „N Platz frei trotz bereiter Arbeit“, „Belegt N, M arbeiten (…)“). Mit der Orchestrator-Seite abgestimmt (Kommentar an 42EBA1D0, Rückfrage f-4db85d4a 05.12.): sie lässt die Teile weg und schickt den Grund freier Plätze als `idleWithWork.reason`.
+  - Rote Zeile ohne Grund sagt „Das Brain nennt keinen Grund.“: eine fehlende Ausrede ist für Lino selbst eine Auskunft.
+  - Aufträge aus der Warteschlange: „vergeben: f-…“ bekommt die Karte des Platzes oder Eintrags mit dieser f-ID aus derselben Meldung; „Frage XXXXXXXX-XX“ wird zur Frage in Todolino (Text, „Frage beantworten“), nur bei lesbarem Projekt.
+  - Sperrgrund „Kontingent“ als sechstes festes Wort für Mitglieder statt „Sonstiges“ (Codex-Wochenkontingent).
 
 ## „Heute“ enthält Überfälliges, in Zähler und Liste (04.12.2026, Karte DCFF6097)
 
@@ -174,6 +180,11 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Die Sperrregeln SMTP/S3 (`OutboundGuard`), Webhook (`WebhookTarget`) und Deploy (`DeployNetworkPolicy`) bleiben getrennt (ADR 0025, 0045). Deploy lehnt die Klammer-Schreibweise weiter ab (`DeployNetworkPolicy.octets` gibt bei führendem `[` nil).
   - Je eine Funktion für Namen/Titel (`boundedText`, Grenze und Fehlercode als Parameter), JSON-Textfeld (`optionalString`), Teillisten (`Array.chunked`) und den APNs-Sender (`APNsSender.configured`). Neue Stellen nutzen diese.
 - Grund: Eine Korrektur am Parser wirkt überall. Verhalten unverändert; `Tests/TodoKitTests/SharedHelperTests.swift` hält die Entscheidungen aller drei Regelwerke als Tabelle fest.
+
+## Exporte ohne Oberflächennutzung gelöscht, auch wenn Tests sie prüfen (05.12.2026, Karte F3B8C445)
+
+- Entscheidung: 23 Exporte in `web/src/lib` ohne Treffer außerhalb ihrer Definition und ihrer Tests sind gelöscht (Liste: `docs/pflege/2026-12-05.md`). Ihre Tests fallen mit weg, außer sie prüfen verbliebenes Verhalten (dann über die weiter genutzte Funktion). `web/tests/deadExports.test.ts` hält die Namen draußen.
+- Grund: Ein Test, der nur eine ungenutzte Funktion prüft, hält tote Logik am Leben. Verhalten der Oberfläche unverändert.
 
 ## UX-Umbau Schritt 6: Einstellungen in 10 Seiten (05.12.2026, Karte CA6A7FE4)
 

@@ -8,9 +8,6 @@ export type OverviewView = 'kanban' | 'list';
 export type OverviewSection = 'board' | 'questions' | 'reviews' | 'updates';
 
 export const VIEW_KEY = 'todo.commandCenterView';
-/** Refetch interval while the page is visible (no sync feed for these objects). */
-export const REFRESH_MS = 30_000;
-
 export function loadView(): OverviewView {
 	return readJSON<string>(VIEW_KEY, 'kanban') === 'list' ? 'list' : 'kanban';
 }
@@ -57,20 +54,6 @@ export function attentionCount(s: Pick<CommandSummary, 'openQuestions' | 'pendin
 		(s.pendingConfirmations ?? 0) +
 		(s.pendingAccessRequests ?? 0)
 	);
-}
-
-/** Open questions of all cards, newest first, de-duplicated by id (feature cards repeat subtask questions). */
-export function questionsOf(cards: CommandCard[]): { card: CommandCard; question: CommandCard['questions'][number] }[] {
-	const seen = new Set<string>();
-	const out: { card: CommandCard; question: CommandCard['questions'][number] }[] = [];
-	for (const card of cards) {
-		for (const question of card.questions) {
-			if (seen.has(question.id)) continue;
-			seen.add(question.id);
-			out.push({ card, question });
-		}
-	}
-	return out.sort((a, b) => (b.question.createdAt ?? '').localeCompare(a.question.createdAt ?? ''));
 }
 
 /** A free-text answer is allowed only for questions without options; with options exactly one of them must be sent. */
@@ -135,12 +118,6 @@ export function updateKind(kind: string): UpdateGroup {
 
 export function sortUpdates(items: UpdateItem[]): UpdateItem[] {
 	return [...items].sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
-}
-
-/** Backlog and other columns never appear as lanes; the overview is empty when nothing is active. */
-export function isEmptyOverview(cc: CommandCenter | null): boolean {
-	if (!cc) return false;
-	return cardsOf(cc).length === 0 && cc.updates.length === 0;
 }
 
 /** Heading shown above the agent brief when a project has none yet. */
