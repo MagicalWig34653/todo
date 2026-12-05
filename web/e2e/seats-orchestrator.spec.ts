@@ -257,6 +257,12 @@ test('red line with the Brain\'s reason; without one it says so (Abnahme R2 N2);
 	await publish(orchestratorReport({ reason: false }));
 	await lino.goto('/seats');
 	await expect(head.getByTestId('seats-idle-with-work')).toHaveText('1 Platz frei, obwohl Arbeit bereitliegt. Das Brain nennt keinen Grund.');
+	// The orchestrator's agreed form when its round named no reason: idleWithWork without reason.
+	const noReason = orchestratorReport({ reason: false }) as { header: Obj };
+	noReason.header.idleWithWork = { free: 1, ready: 2 };
+	await publish(noReason);
+	await lino.goto('/seats');
+	await expect(head.getByTestId('seats-idle-with-work')).toHaveText('1 Platz frei, obwohl 2 Karten bereit sind. Das Brain nennt keinen Grund.');
 	await publish(orchestratorReport());
 });
 

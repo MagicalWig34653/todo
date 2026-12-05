@@ -150,7 +150,8 @@ export function idleWithWorkText(h: Pick<SeatsHeader, 'idleWithWork' | 'verdicts
 	if (i.free <= 0) return null;
 	const seats = i.free === 1 ? t('seats.idle.seatOne') : t('seats.idle.seats', { count: i.free });
 	const cards = i.ready === 1 ? t('seats.idle.cardOne') : t('seats.idle.cards', { count: i.ready });
-	return t('seats.idle.text', { seats, cards, reason: i.reason });
+	const reason = i.reason?.trim();
+	return reason ? t('seats.idle.text', { seats, cards, reason }) : t('seats.idle.textNoReason', { seats, cards });
 }
 
 export interface OrderRow { order: BrainOrder; overdue: boolean; status: string; deadline: string | null; label: string | null }

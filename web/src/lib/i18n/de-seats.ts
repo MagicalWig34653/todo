@@ -205,6 +205,7 @@ export const deSeats = {
 	'seats.idle.cards': '{count} Karten bereit sind',
 	'seats.idle.cardOne': '1 Karte bereit ist',
 	'seats.idle.text': '{seats} frei, obwohl {cards}. Grund des Brain: {reason}',
+	'seats.idle.textNoReason': '{seats} frei, obwohl {cards}. Das Brain nennt keinen Grund.',
 	'seats.idle.noReason': '{seats} frei, obwohl Arbeit bereitliegt. Das Brain nennt keinen Grund.',
 	'seats.orders.title': 'Deine Aufträge ans Brain',
 	'seats.orders.overdue': '{count} überfällig',

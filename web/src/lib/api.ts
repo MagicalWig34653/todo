@@ -1056,8 +1056,8 @@ export interface SeatsHeader {
 	hiddenRunning?: number | null;
 	hiddenFree?: number | null;
 	hiddenBlocked?: number | null;
-	/** 1.3.0 (card 42EBA1D0): seats lie free although cards are ready, with the Brain's reason. */
-	idleWithWork?: { free: number; ready: number; reason: string } | null;
+	/** 1.3.0 (card 42EBA1D0): seats lie free although cards are ready, with the Brain's reason (1.6.0: optional, the orchestrator sends none when the round named none). */
+	idleWithWork?: { free: number; ready: number; reason?: string | null } | null;
 	/** 1.5.0 (tools/seats.py): the Brain's head numbers over all seats, hidden ones included; freeDespiteReadyWork > 0 = seats idle with work ready. */
 	verdicts?: { working?: number | null; waiting?: number | null; stuck?: number | null; free?: number | null; freeDespiteReadyWork?: number | null } | null;
 }
