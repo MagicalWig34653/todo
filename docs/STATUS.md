@@ -1,5 +1,13 @@
 # Status
 
+## 05.12.2026 (Runde 2): PWA mobil zu breit – Ursache iOS-Eingabezoom, behoben (Karte `0127E0DD`, f-bca90721; Branch `fix/pwa-mobil-breite-r2`, kein Deploy)
+
+- **Messung je Ansicht** (375 px, iPhone-13-mini-Emulation, WebKit und Chromium, hell und dunkel; `web/e2e/mobile-wide-card.spec.ts`, Zeilen `MESSUNG` im Log): Kartenfenster beider Karten mit Übersicht, Verlauf und Technik; „Für dich“, Liste, Board; Deploy mit Vergleich (335 Dateien, lange Pfade), Diff (minifizierte Zeile, ca. 3000 Zeichen), Freigabe (335 Dateien) und Verlauf (Plan mit 335 Dateien, ausgeklappt). Überall `scrollWidth 375 / clientWidth 375`, keine zu breite Box. Die Messung zählt jetzt auch den eigenen Scroller des Kartenfensters; vorher übersah sie dort Überlauf.
+- **Ursache, rot belegt:** Alle Eingabefelder hatten 12–15 px (Antwort, Kommentar, Notiz, Zuständig, Priorität, Dateisuche, Aktion je Datei). iOS Safari zoomt beim Antippen eines Feldes unter 16 px hinein und bleibt gezoomt. Die Seite ist dann breiter als der Bildschirm und wischt seitlich. Das betrifft „manche Karten“: die mit offener Frage oder Review (Antwortfeld).
+- **Fix:** `web/src/routes/layout.css`, außerhalb der Layer: bei Breite unter 48rem oder Touch `input`/`textarea`/`select` mit `font-size: max(16px, 1rem)`. Mit 200 % Systemschrift wachsen die Felder mit. Folgefehler gleich mit behoben (rot belegt): Die Auswahl je Datei im Deploy-Abgleich (`max-w-[8.8rem]`) schnitt „→ Hochladen“ bei 16 px ab. Auf dem Telefon jetzt `max-w-[11rem]`; der Test misst abgeschnittenen Auswahltext in allen Ansichten.
+- **Tests:** Neuer Test „every text field has at least 16 px“ (vorher rot, jetzt grün), Deploy-Test neu. Lokal grün: `mobile-wide-card` 10/10 (WebKit, Chromium), `deploy-tab` 24 grün + 2 übersprungen (beide), `question-overflow` 7/7 (Chromium; WebKit überspringt ihn wegen Passkey). Bildtest nur mit `ZOOM_SHOTS=<dir>`: Antwortfeld angetippt, roter Rahmen = was iOS nach dem Zoom noch zeigt.
+- **Offen:** Frage `1C9CF90B` (wo Lino es sah) bleibt zur Bestätigung auf dem echten iPhone.
+
 ## Nachtrag 05.12.2026: Abnahme Runde 4 zu Review-Anhängen (Karte `4667F414`, f-c08545c4; Branch `t3/review-anhaenge-4`, nur PWA, kein Deploy)
 
 - **Bilder prüfen sich selbst:** `web/e2e/review-attachments.spec.ts` scrollt jede Szene so, dass das Versprochene ganz und unverdeckt im Bild ist, und prüft das vor der Aufnahme (Ecken per `elementFromPoint`, frei von Kopfleiste und unterer Navigation): PDF-Kachel in „Für dich“, „Seite 1 von 2“ in der PDF-Ansicht, PDF-Kachel der Übersichtskarte, Köpfe von Review und Liste.
