@@ -97,6 +97,11 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Nachtrag Abnahme R2 (04.12.2026): Die genaue Zeit endet auf MEZ/MESZ statt GMT+n. Board-Karten zeigen „erstellt … · geändert …“. Am Handy stehen die Aufgabenzeiten unter dem Titel statt hinter „Weitere Felder“.
 - Grund: Lino wollte „genaues Datum im Tooltip/Langdruck“. Touch-Geräte zeigen `title` nie. Ein Tippen zum Umschalten würde in klickbaren Karten das Öffnen stören.
 
+## Blöcke holen nutzt die Abschnitte des Teil-Uploads (04.12.2026, Karte 491F9845)
+
+- Entscheidung: Ein Abschnitt ist überall dasselbe: Zeilenbereiche plus SHA-256 beider Stände aus `.../diff` (`DeployPartialUpload`). Holen ist die Gegenrichtung, als Feld `blocks` der vorhandenen Pull-Wege, kein eigener Endpunkt. Nur mit Repo-Stand aus GitHub.
+- Grund: Eine Adressierung für beide Richtungen; die SHAs verhindern, dass veraltete Zeilennummern falsche Zeilen holen.
+
 ## Plätze-Seite als Lagebild (04.12.2026, Karten 42EBA1D0 und 382D5679)
 
 - Entscheidung:
@@ -149,6 +154,14 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Lino hat für T3 entschieden: „nie in der Nachtruhe“ (Karte 18C85554, 3.12.). Die Zeiten waren dort offen. 22 bis 7 Uhr deckt die übliche Nachtruhe ab. Die Sperre sitzt im Server, nicht nur im Handbuch, damit auch ein Brain, das das Handbuch nicht liest, nachts nicht klingelt.
   - Ein Anruf gehört zum Konto, nicht zu einem Projekt: Er verrät keine Projektdaten über den `reason` hinaus, den der Aufrufer selbst schreibt, und erreicht nur den eigenen Menschen. Ein zusätzliches Projektrecht schützt hier nichts. Die Freigabe ist der OAuth-Scope beim Verbinden; wer der Verbindung `tasks:write` nicht geben will, gibt nur `tasks:read`.
 - Rückweg: `QuietHours` anpassen oder `start_call` eine eigene Scope-Prüfung geben; beides betrifft nur `Calls.swift` und `MCPCallTools.swift`.
+
+## Alte Sync-Baumansicht entfernt, Wächtertest statt Stehenlassen (05.12.2026, Karte F3B8C445)
+
+- Entscheidung:
+  - Die Hilfen der alten Sync-Baumansicht (EABB035C, ersetzt durch die Abgleich-Tabelle E3A96243) sind gelöscht, ebenso `BoardView.svelte` und vier Swift-Reste ohne Aufruf (`cleanTitle`, `BindingRequest`, `AttachmentConfigError`, `reconfigurePush`).
+  - `web/tests/deployDeadCode.test.ts` hält fest: kein `deploy.sync.*`-Text ohne wörtliche Verwendung im Quelltext, die gelöschten Namen bleiben weg.
+  - `buildTree`, `compareBy` und `sideBySide` in `deploy.ts` bleiben (laut Auftrag, mit Tests); `buildTree` und `compareBy` erreicht die Oberfläche derzeit nicht mehr.
+- Grund: Wer die Deploy-Ansicht ändert, soll keine zweite, tote Fassung mitpflegen. Der Wächtertest verhindert, dass tote Texte unbemerkt zurückkommen. Verhalten unverändert.
 
 ## Ein IP-Parser, drei Sperrregeln; gemeinsame Helfer je einmal (05.12.2026, Karte 090F504D)
 

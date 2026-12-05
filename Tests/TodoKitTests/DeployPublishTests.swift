@@ -20,7 +20,7 @@ extension DeployTargetTests {
     }
 
     /// A configured server with an FTPS target (no host key step) and a repo whose `main` holds `repo`.
-    private func publishFixture(_ repo: [String: FakeGitHub.File] = ["about.php": .init("alt\n")], _ run: (Fixture, FakeGitHub, String) async throws -> Void) async throws {
+    func publishFixture(_ repo: [String: FakeGitHub.File] = ["about.php": .init("alt\n")], _ run: (Fixture, FakeGitHub, String) async throws -> Void) async throws {
         try await fixture { f in
             let github = FakeGitHub(publicKey: Self.rsa.publicKey, files: repo)
             f.app.githubApp = setup(f.projectID)
@@ -30,7 +30,7 @@ extension DeployTargetTests {
         }
     }
 
-    private func publish(_ f: Fixture, _ id: String, _ body: Obj, token: String? = nil) async throws -> (status: HTTPStatus, body: Obj, text: String) {
+    func publish(_ f: Fixture, _ id: String, _ body: Obj, token: String? = nil) async throws -> (status: HTTPStatus, body: Obj, text: String) {
         let r = try await f.test.json(.POST, "/v1/deploy-targets/\(id)/pull-request", body, token: token ?? f.session)
         let out = r.body ?? [:]
         return (r.status, out, String(decoding: try JSONSerialization.data(withJSONObject: out), as: UTF8.self))

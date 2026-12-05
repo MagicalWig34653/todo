@@ -1841,7 +1841,7 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		deployDiff: (targetID: string, body: { serverPath: string; repository?: string; ref?: string }) =>
 			request<DeployDiffResult>('POST', `/deploy-targets/${encodeURIComponent(targetID)}/diff`, body),
 		/** Opens a pull request that takes the server state of these repo paths into the repository ("← holen"). */
-		deployPullRequest: (targetID: string, body: { paths: string[]; repository?: string }) =>
+		deployPullRequest: (targetID: string, body: { paths: string[]; repository?: string; blocks?: DeployPartialUpload[]; baseCommit?: string }) =>
 			request<DeployPullRequestResult>('POST', `/deploy-targets/${encodeURIComponent(targetID)}/pull-request`, body),
 		deployPlans: (targetID: string) => request<{ items: DeployPlan[] }>('GET', `/deploy-targets/${encodeURIComponent(targetID)}/plans`),
 		requestDeployPlan: (id: string) => request<DeployPlan>('POST', `/deploy-plans/${encodeURIComponent(id)}/request`, {}),

@@ -15,8 +15,10 @@
 		serverLabel = '',
 		selection,
 		onsection,
+		fetchBlocks = [],
+		onfetchblock,
 		onclose
-	}: { targetID: string; serverPath: string; repository: string; commit?: string; serverLabel?: string; selection?: DeployPartialUpload; onsection?: (selection: DeployPartialUpload | null) => void; onclose: () => void } = $props();
+	}: { targetID: string; serverPath: string; repository: string; commit?: string; serverLabel?: string; selection?: DeployPartialUpload; onsection?: (selection: DeployPartialUpload | null) => void; fetchBlocks?: DeployPartialUpload[]; onfetchblock?: (selection: DeployPartialUpload) => void; onclose: () => void } = $props();
 
 	let result = $state<DeployDiffResult | null>(null);
 	let error = $state('');
@@ -70,6 +72,8 @@
 			stale = true;
 		};
 	});
+
+	const fetching = $derived(!!section && fetchBlocks.some((b) => b.serverStart === section.serverStart && b.repoStart === section.repoStart));
 
 	function next() {
 		if (!diff || diff.blocks === 0) return;
@@ -149,11 +153,12 @@
 					{/each}
 				</div>
 			</div>
-			{#if onsection && section}
+			{#if (onsection || onfetchblock) && section}
 				<div class="flex flex-wrap items-center gap-2 text-sm">
 					<span class="text-muted-foreground">{current + 1} / {diff.blocks}</span>
-					<Button size="sm" variant="outline" onclick={() => onsection?.(section)}>{t('deploy.variant.partialSection')}</Button>
-					{#if selection}<Button size="sm" variant="ghost" onclick={() => onsection?.(null)}>{t('deploy.variant.partialClear')}</Button>{/if}
+					{#if onfetchblock}<Button size="sm" variant={fetching ? 'secondary' : 'outline'} aria-pressed={fetching} data-testid="deploy-diff-fetch-block" onclick={() => onfetchblock(section)}>{t(fetching ? 'deploy.variant.fetchSectionClear' : 'deploy.variant.fetchSection')}</Button>{/if}
+					{#if onsection}<Button size="sm" variant="outline" onclick={() => onsection?.(section)}>{t('deploy.variant.partialSection')}</Button>{/if}
+					{#if selection && onsection}<Button size="sm" variant="ghost" onclick={() => onsection?.(null)}>{t('deploy.variant.partialClear')}</Button>{/if}
 				</div>
 			{/if}
 		{/if}
