@@ -88,6 +88,9 @@ final class VoiceConversationTests: XCTestCase {
             XCTAssertEqual(s.body["reason"] as? String, "no_route")
             XCTAssertEqual(s.body["case"] as? String, "openai_not_configured")
             XCTAssertEqual(s.body["title"] as? String, "Auf dem Server fehlt der OpenAI-Schlüssel", "names the cause")
+            XCTAssertEqual(s.body["text"] as? String,
+                           "Du kannst ihn auf dem Server als Secret todo_openai_key hinterlegen. Schreiben kannst du dem Brain jederzeit.",
+                           "names who adds the key")
         }
         try await run { f in
             try await spend(f, cents: 500)
@@ -95,6 +98,7 @@ final class VoiceConversationTests: XCTestCase {
             XCTAssertEqual(s.status, .conflict)
             XCTAssertEqual(s.body["case"] as? String, "limit_reached")
             XCTAssertEqual(s.body["title"] as? String, "Monatsgrenze erreicht")
+            XCTAssertEqual(s.body["text"] as? String, "Deine Monatsgrenze für OpenAI ist erreicht. Du kannst sie auf dem Server anheben.")
         }
     }
 

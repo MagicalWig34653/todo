@@ -161,6 +161,38 @@ final class RealtimeProxyTests: XCTestCase {
         }
     }
 
+    func testConsentCountsOnlySpeechThatStartsAfterTheRepetition() async throws {
+        try await run(prepare: { f in
+            _ = try await self.question(f, project: "Todolino", prompt: "Wie weiter?", options: ["Entschlacken", "Behalten"])
+        }) { f, s, wire in
+            await s.open()
+            await call(s, "next_item", id: "n1")
+            // The person says "Ja, nimm A" before the repetition; its transcript only arrives after propose_answer.
+            await s.fromUpstream(event(["type": "input_audio_buffer.speech_started", "item_id": "early"]))
+            await s.fromUpstream(event(["type": "input_audio_buffer.speech_stopped", "item_id": "early"]))
+            await call(s, "propose_answer", ["option": "A"], id: "p1")
+            await s.fromUpstream(event(["type": "conversation.item.input_audio_transcription.completed", "item_id": "early", "transcript": "Ja, nimm A"]))
+            await call(s, "confirm_answer", id: "x1")
+            XCTAssertEqual(output(wire, "x1")["error"] as? String, "no_consent", "a late transcript from before the repetition is no yes")
+
+            // "Okay, erklär genauer" asks for more; it is no yes.
+            await say(s, "Okay, erklär genauer")
+            await call(s, "confirm_answer", id: "x2")
+            XCTAssertEqual(output(wire, "x2")["error"] as? String, "no_consent")
+
+            // A real yes whose transcript arrives just after the tool call still counts ("Ja, warum nicht" is a yes).
+            await s.fromUpstream(event(["type": "input_audio_buffer.speech_started", "item_id": "yes"]))
+            await s.fromUpstream(event(["type": "input_audio_buffer.speech_stopped", "item_id": "yes"]))
+            let confirmEvent = event(["type": "response.function_call_arguments.done", "call_id": "x3", "name": "confirm_answer", "arguments": "{}"])
+            let confirm = Task { await s.fromUpstream(confirmEvent) }
+            try await Task.sleep(nanoseconds: 200_000_000)
+            await s.fromUpstream(event(["type": "conversation.item.input_audio_transcription.completed", "item_id": "yes", "transcript": "Ja, warum nicht"]))
+            await confirm.value
+            XCTAssertEqual(output(wire, "x3")["saved"] as? Bool, true, "\(output(wire, "x3"))")
+            do { let v = try await TaskQuestion.query(on: f.app.app.db).first()?.state; XCTAssertEqual(v, "answered") }
+        }
+    }
+
     func testButtonsNextLaterAndExplain() async throws {
         try await run(prepare: { f in
             _ = try await self.question(f, project: "A-Projekt", prompt: "Frage eins", options: [])
@@ -246,12 +278,15 @@ final class RealtimeProxyTests: XCTestCase {
             await call(s, "next_item", id: "k1")
             XCTAssertEqual(output(wire, "k1")["done"] as? Bool, true)
             XCTAssertEqual(output(wire, "k1")["localOnlySkipped"] as? Int, 1, "the assistant can say that Kubus entries wait")
-            XCTAssertTrue((wire.upstream("session.update").first.map { String(describing: $0) } ?? "").contains("localOnlySkipped"))
+            XCTAssertEqual(output(wire, "k1")["say"] as? String,
+                           "1 Eintrag aus Kubus-Projekten lese ich über OpenAI nicht vor. Du findest ihn in Todolino an der Karte.",
+                           "fixed sentence that names a way that exists")
+            XCTAssertTrue((wire.upstream("session.update").first.map { String(describing: $0) } ?? "").contains("das Feld say"))
             XCTAssertFalse(wire.upstream.map { String(describing: $0) }.joined().contains("Termin verschieben"))
             await call(s, "end_conversation", id: "k2")
             await answerAudio(s)
             XCTAssertEqual(wire.client("summary").last?["text"] as? String,
-                           "Fragen per Telefon: 0 beantwortet, 0 auf später, 1 offen (davon 1 aus Kubus-Projekten, nur über den lokalen Weg).")
+                           "Fragen per Telefon: 0 beantwortet, 0 auf später, 1 offen (davon 1 aus Kubus-Projekten, in Todolino an der Karte zu beantworten).")
         }
     }
 
@@ -271,7 +306,7 @@ final class RealtimeProxyTests: XCTestCase {
             await s.open()
             await say(s, "Nimm A")
             await answerAudio(s, inputAudio: 20_000, outputAudio: 40_000)  // about 0.75 EUR, over the 0.10 EUR limit
-            XCTAssertEqual(wire.spoken.last, "Deine Monatsgrenze für OpenAI ist erreicht. Du kannst sie in den Einstellungen anheben.")
+            XCTAssertEqual(wire.spoken.last, "Deine Monatsgrenze für OpenAI ist erreicht. Du kannst sie auf dem Server anheben.")
             await answerAudio(s, response: "r2")
             do { let v = await s.state; XCTAssertEqual(v, .z8) }
             XCTAssertEqual(wire.client("ended").last?["reason"] as? String, "grenze")
