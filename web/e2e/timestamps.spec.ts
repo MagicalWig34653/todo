@@ -104,6 +104,8 @@ test('review card: requested, then decided after accepting', async () => {
 	api.task.updatedAt = ((await (await page.request.get(`/v1/tasks/${ids.task}/context`)).json()) as { task: { updatedAt: string } }).task.updatedAt;
 	await open(`review:${ids.task}`);
 	await expect(dialog().getByText(/entschieden/).first()).toBeVisible();
+	// "angefragt … · entschieden …" with a space on both sides of the dot (Svelte trims the space at the start of an {#if}).
+	await expect(dialog().getByText(/\S \u00b7 entschieden/).first()).toBeVisible();
 	await expectInstant(dialog().locator(`time[datetime="${new Date(api.review.decidedAt).toISOString()}"]`).first(), api.review.decidedAt, 'review decided');
 });
 
@@ -127,7 +129,8 @@ test('board card: dezent "erstellt" with the exact instant', async () => {
 	await expect(card.getByText(/^erstellt/)).toBeVisible();
 	await expectInstant(card.locator('time').first(), api.task.createdAt, 'board card created');
 	// The comment, question and review came later: the card also says when it last changed.
-	await expect(card.getByText(/geändert/)).toBeVisible();
+	// Same words as in the card's details: "zuletzt geändert".
+	await expect(card.getByText(/zuletzt geändert/)).toBeVisible();
 	await expectInstant(card.locator('time').nth(1), api.task.updatedAt, 'board card updated');
 	expect(await card.getByTestId('board-card-times').evaluate((el) => [...el.children].every((c) => c.scrollWidth <= c.clientWidth + 1) && el.scrollWidth <= el.clientWidth), 'times not cut off').toBe(true);
 	// Quiet design: at most two short lines (a narrow column wraps "geändert …" onto the second), nothing cut off.
