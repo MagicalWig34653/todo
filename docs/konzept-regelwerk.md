@@ -70,8 +70,9 @@ Wirksame Regeln eines Projekts:
 
 Folgen:
 
-- Eine Kennung, die weiter oben schon existiert, lässt sich darunter nicht neu anlegen (`422 rule_key_taken`); die PWA bietet
-  stattdessen „Ausnahme eintragen“ an. Entsteht der Doppelfall durch Verschieben, gewinnt die nähere Definition und die
+- Eine Kennung, die weiter oben schon existiert, lässt sich darunter nicht neu anlegen (`422 rule_key_taken`). Was die PWA dann anbietet, hängt davon ab, wo man steht:
+  Im **definierenden Projekt** „bearbeite die vorhandene Regel“ (bei einer stillgelegten: „Wieder aktivieren“), nie eine
+  Ausnahme. Nur in einem **Unterprojekt** „Ausnahme eintragen“. Entsteht der Doppelfall durch Verschieben, gewinnt die nähere Definition und die
   Liste weist darauf hin.
 - Verschieben eines Projekts ändert seine Regeln. Ausnahmen zu Regeln, die nicht mehr in der Kette liegen, ruhen und
   wirken wieder, wenn das Projekt zurückkommt. Der Verschiebe-Dialog nennt die Zahl der Regeln, die wegfallen oder dazukommen.
@@ -87,19 +88,19 @@ Bilder: `design/regelwerk/bilder/` (je Ansicht 390 px und Desktop, hell und dunk
 
 | Variante | Einstieg | Dafür | Dagegen |
 |---|---|---|---|
-| **A, empfohlen** | Reiter „Regeln 35“ neben Aufgaben, Übersicht, Deploy | auf einen Blick: dieses Projekt hat Regeln, und wie viele; Platz für 35 Einträge | ein Reiter mehr |
+| **A, empfohlen** | Reiter „Regeln 35“ neben Aufgaben, Übersicht, Deploy | auf einen Blick: dieses Projekt hat Regeln, und wie viele; Platz für 35 Einträge | ein Reiter mehr, auch in Projekten ohne Regeln |
 | B | Menü „…“ → „Regeln (35)“, Fenster wie Pipeline-Einstellungen | Projektkopf bleibt ruhig | versteckt, man sieht nicht, dass Regeln gelten |
 
-Variante A: Der Reiter erscheint, sobald Regeln gelten (eigene oder geerbte). Ohne Regeln führt „Regeln“ im Menü „…“ zur
-leeren Ansicht mit „Regel anlegen“. → Frage F6.
+Variante A: Der Reiter „Regeln“ ist in jedem Projekt da und der einzige Einstieg, kein zweiter Weg über das Menü „…“.
+Die Zahl steht daneben, sobald Regeln gelten (eigene oder geerbte); ohne Regeln zeigt er die leere Ansicht. → Frage F6.
 
 | Bild | Zeigt |
 |---|---|
-| `regelliste-*`, `variante-b-menue-*` | Einstieg in beiden Varianten; im Wurzelprojekt steht, wo eine Regel nicht gilt; stillgelegte Regeln mit Rückweg |
+| `regelliste-*`, `variante-b-menue-*`, `variante-b-fenster-*` | Einstieg in beiden Varianten; im Wurzelprojekt steht, wo eine Regel nicht gilt; stillgelegte Regeln mit Rückweg |
 | `regel-bearbeiten-*`, `regel-gespeichert-*` | Bearbeiten und der Zustand nach „Speichern“ |
 | `regel-anlegen-*` | Kennungsregel und Fall „gibt es schon“ |
 | `ausnahme-eintragen-*`, `projekt-ausnahme-*` | Grund und ADR mit Fehler am Pflichtfeld; Ergebnis in „lab-hub“ |
-| `bestaetigungen-*` | Folge und Rückweg für „Stilllegen“ und „Ausnahme aufheben“ |
+| `rueckfrage-stilllegen-*`, `rueckfrage-aufheben-*` | Folge und Rückweg für „Stilllegen“ und „Ausnahme aufheben“ |
 | `leer-*`, `ladefehler-*`, `ohne-recht-*` | übrige Zustände |
 
 Aktionen: „Bearbeiten“ (Regel wie Ausnahme), „Ausnahme eintragen“, „Ausnahme aufheben“ (mit Rückfrage), „Regel stilllegen“

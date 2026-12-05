@@ -1,6 +1,6 @@
 <!doctype html>
 <!-- Static prototype of the project rules (card 3C7CD471). ?screen=<id>&theme=light|dark&caption=<text>. Tokens and font: permission concept.
-     Recommended variant A: tab "Regeln" on the project page. Variant B (screen=variant-b): dialog from the project menu. -->
+     Recommended variant A: tab "Regeln" on the project page. Variant B (screen=variant-b-menu, variant-b): dialog from the project menu. -->
 <html lang="de">
 <head>
 <meta charset="utf-8">
@@ -49,9 +49,14 @@ dt { color: var(--muted-foreground); } dd { margin: 0; overflow-wrap: anywhere; 
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .blank { text-align: center; padding: 32px 16px; }
 .blank .actions { justify-content: center; }
-.menu { width: 260px; margin: 6px 0 0 auto; box-shadow: var(--shadow-pop); padding: 6px; }
+.menu { position: absolute; right: 0; top: -64px; z-index: 1; width: 260px; box-shadow: var(--shadow-pop); padding: 6px; }
 .menu div { padding: 10px 12px; border-radius: 8px; }
 .menu .on { background: var(--ui-accent-soft); font-weight: 600; }
+.scrim { position: fixed; inset: 0; background: var(--scrim); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.dialog { width: 100%; max-width: 560px; max-height: 100%; overflow: hidden; box-shadow: var(--shadow-pop); }
+.dialog.small { max-width: 440px; }
+.dialog .title h2 { margin: 0; }
+.cap { position: relative; z-index: 2; }
 section[hidden], [data-chrome][hidden] { display: none; }
 </style>
 </head>
@@ -78,7 +83,7 @@ section[hidden], [data-chrome][hidden] { display: none; }
     <li><div><b>Datenbank MariaDB</b><span class="key">MARIADB</span><div class="hint">Ausnahme in <span class="link">lab-hub</span></div></div><span class="badge">Soll</span><button class="btn quiet">Bearbeiten</button></li>
   </ul>
   <h3>Stillgelegt</h3>
-  <ul><li><div><b>Compose als einziger Weg</b><span class="key">NUR-COMPOSE · Beispiel</span></div><button class="btn quiet">Wieder aktivieren</button></li></ul>
+  <ul><li><div><b>Compose als einziger Weg</b><span class="key">NUR-COMPOSE</span></div><button class="btn quiet">Wieder aktivieren</button></li></ul>
   <p class="hint">Ausschnitt aus 35 Regeln.</p>
 </section>
 
@@ -104,7 +109,7 @@ section[hidden], [data-chrome][hidden] { display: none; }
 <section data-screen="create">
   <h2>Regel anlegen</h2><p class="hint">Gilt hier und in allen Unterprojekten.</p>
   <label>Kennung</label><input class="field bad" value="MARIADB" aria-invalid="true">
-  <p class="err">Diese Kennung gibt es im Projekt „Server-Projekte“ schon. Wähle eine andere, oder trage hier eine <span class="link">Ausnahme</span> ein.</p>
+  <p class="err">Diese Kennung hat in diesem Projekt schon eine Regel. Wähle eine andere oder <span class="link">bearbeite die vorhandene Regel</span>.</p>
   <p class="hint">Großbuchstaben, Ziffern und Bindestrich. Nach dem Anlegen nicht mehr änderbar.</p>
   <label>Titel</label><input class="field" value="Datenbank PostgreSQL">
   <label>Regeltext</label><textarea class="field">Neue Dienste nutzen PostgreSQL mit TLS.</textarea>
@@ -139,12 +144,27 @@ section[hidden], [data-chrome][hidden] { display: none; }
 </section>
 
 <section data-screen="confirm">
-  <div class="card"><h2>Regel stilllegen?</h2>
+  <ul>
+    <li><div><b>.env.example im Repo-Wurzelordner</b><span class="key">ENV-WURZEL</span></div><span class="badge must">Muss</span><button class="btn quiet">Bearbeiten</button></li>
+    <li><div><b>.env in .gitignore</b><span class="key">ENV-IGNORIERT</span></div><span class="badge must">Muss</span><button class="btn quiet">Bearbeiten</button></li>
+    <li><div><b>Kein Zustand im Container</b><span class="key">STATELESS</span></div><span class="badge must">Muss</span><button class="btn quiet">Bearbeiten</button></li>
+    <li><div><b>Datenbank MariaDB</b><span class="key">MARIADB</span><div class="hint">Ausnahme in <span class="link">lab-hub</span></div></div><span class="badge">Soll</span><button class="btn quiet">Bearbeiten</button></li>
+  </ul>
+  <div class="scrim"><div class="card dialog small" role="dialog" aria-modal="true" aria-label="Regel stilllegen?">
+    <div class="title"><h2>Regel stilllegen?</h2><button class="btn quiet" aria-label="Schließen" style="min-width:44px;font-size:22px">×</button></div>
     <p>ENV-WURZEL gilt dann in 8 Projekten nicht mehr und wird nicht mehr geprüft. Text und Ausnahmen bleiben erhalten; unter „Stillgelegt“ kannst du sie wieder aktivieren.</p>
-    <div class="actions"><button class="btn danger">Stilllegen</button><button class="btn">Abbrechen</button></div></div>
-  <div class="card"><h2>Ausnahme aufheben?</h2>
+    <div class="actions"><button class="btn primary">Stilllegen</button><button class="btn">Abbrechen</button></div>
+  </div></div>
+</section>
+
+<section data-screen="confirm-lift">
+  <h3>Ausnahmen in diesem Projekt</h3>
+  <div class="card warn"><b>Datenbank MariaDB</b><div class="hint">MARIADB · Soll · aus „Server-Projekte“</div></div>
+  <div class="scrim"><div class="card dialog small" role="dialog" aria-modal="true" aria-label="Ausnahme aufheben?">
+    <div class="title"><h2>Ausnahme aufheben?</h2><button class="btn quiet" aria-label="Schließen" style="min-width:44px;font-size:22px">×</button></div>
     <p>MARIADB gilt dann wieder in lab-hub und wird beim nächsten Lauf geprüft. Grund und ADR stehen danach nur noch im Verlauf.</p>
-    <div class="actions"><button class="btn primary">Ausnahme aufheben</button><button class="btn">Abbrechen</button></div></div>
+    <div class="actions"><button class="btn primary">Ausnahme aufheben</button><button class="btn">Abbrechen</button></div>
+  </div></div>
 </section>
 
 <section data-screen="empty">
@@ -159,17 +179,50 @@ section[hidden], [data-chrome][hidden] { display: none; }
 
 <section data-screen="readonly">
   <p class="note" style="margin:0">Ändern darf, wer das Projekt verwaltet.</p>
-  <h3>Repo-Aufbau</h3>
+  <h3>Ausnahmen in diesem Projekt</h3>
+  <div class="card warn">
+    <div class="title"><b>Datenbank MariaDB</b><span class="badge dev">Ausnahme</span></div>
+    <div class="hint">MARIADB · Soll · aus einem übergeordneten Projekt</div>
+    <dl><dt>Grund</dt><dd>PostgreSQL ist entschieden, kein Umbau.</dd><dt>ADR</dt><dd>docs/adr/0001-postgresql.md</dd></dl>
+  </div>
+  <h3>Gelten wie geerbt</h3>
   <ul>
-    <li><div><b>.env.example im Repo-Wurzelordner</b><span class="hint">Muss · aus einem übergeordneten Projekt</span></div><span class="badge must">Muss</span></li>
-    <li><div><b>.env in .gitignore</b><span class="hint">Muss · aus einem übergeordneten Projekt</span></div><span class="badge must">Muss</span></li>
+    <li><div><b>.env.example im Repo-Wurzelordner</b><span class="hint">aus einem übergeordneten Projekt</span></div><span class="badge must">Muss</span></li>
+    <li><div><b>.env in .gitignore</b><span class="hint">aus einem übergeordneten Projekt</span></div><span class="badge must">Muss</span></li>
+  </ul>
+</section>
+
+<section data-screen="variant-b-menu" style="position:relative">
+  <div class="card menu"><div>Umbenennen</div><div>Meilensteine</div><div>Pipeline-Einstellungen</div><div class="on">Regeln (35)</div><div>Deploy-Ziele</div></div>
+  <ul>
+    <li><div><b>Backup für lab-hub prüfen</b><span class="hint">Fällig Montag</span></div></li>
+    <li><div><b>Traefik auf neue Version heben</b><span class="hint">In Arbeit</span></div></li>
+    <li><div><b>Healthcheck für form-backend</b><span class="hint">Offen</span></div></li>
+    <li><div><b>Zertifikate dokumentieren</b><span class="hint">Offen</span></div></li>
+    <li><div><b>Logs auf eine Woche begrenzen</b><span class="hint">Offen</span></div></li>
   </ul>
 </section>
 
 <section data-screen="variant-b">
-  <div class="card menu"><div>Umbenennen</div><div>Meilensteine</div><div>Pipeline-Einstellungen</div><div class="on">Regeln (35)</div><div>Deploy-Ziele</div></div>
-  <div class="card" style="margin-top:16px"><h2>Regeln</h2><p class="hint">Öffnet sich als Fenster über den Aufgaben.</p>
-    <ul><li><div><b>.env.example im Repo-Wurzelordner</b><span class="key">ENV-WURZEL</span></div><span class="badge must">Muss</span><button class="btn quiet">Bearbeiten</button></li></ul></div>
+  <ul>
+    <li><div><b>Backup für lab-hub prüfen</b><span class="hint">Fällig Montag</span></div></li>
+    <li><div><b>Traefik auf neue Version heben</b><span class="hint">In Arbeit</span></div></li>
+    <li><div><b>Healthcheck für form-backend</b><span class="hint">Offen</span></div></li>
+    <li><div><b>Zertifikate dokumentieren</b><span class="hint">Offen</span></div></li>
+    <li><div><b>Logs auf eine Woche begrenzen</b><span class="hint">Offen</span></div></li>
+  </ul>
+  <div class="scrim"><div class="card dialog" role="dialog" aria-modal="true" aria-label="Regeln">
+    <div class="title"><h2>Regeln</h2><button class="btn quiet" aria-label="Schließen" style="min-width:44px;font-size:22px">×</button></div>
+    <p class="hint" style="margin:0 0 12px">Diese Regeln gelten hier und in 7 Unterprojekten.</p>
+    <button class="btn primary" style="margin-bottom:12px">Regel anlegen</button>
+    <ul>
+    <li><div><b>.env.example im Repo-Wurzelordner</b><span class="key">ENV-WURZEL</span></div><span class="badge must">Muss</span><button class="btn quiet">Bearbeiten</button></li>
+    <li><div><b>.env in .gitignore</b><span class="key">ENV-IGNORIERT</span></div><span class="badge must">Muss</span><button class="btn quiet">Bearbeiten</button></li>
+    <li><div><b>Kein Zustand im Container</b><span class="key">STATELESS</span></div><span class="badge must">Muss</span><button class="btn quiet">Bearbeiten</button></li>
+    <li><div><b>Datenbank MariaDB</b><span class="key">MARIADB</span><div class="hint">Ausnahme in <span class="link">lab-hub</span></div></div><span class="badge">Soll</span><button class="btn quiet">Bearbeiten</button></li>
+    </ul>
+    <p class="hint">Ausschnitt aus 35 Regeln.</p>
+  </div></div>
 </section>
 
 </main>
@@ -178,11 +231,13 @@ const q = new URLSearchParams(location.search);
 const screen = q.get('screen') || 'list';
 document.documentElement.classList.toggle('dark', q.get('theme') === 'dark');
 for (const s of document.querySelectorAll('section')) s.hidden = s.dataset.screen !== screen;
-if (['project', 'exception', 'readonly'].includes(screen)) document.getElementById('project').textContent = 'lab-hub';
-if (screen === 'empty') document.getElementById('tab').textContent = 'Regeln';
-if (screen === 'variant-b') document.querySelector('.tabs').innerHTML = '<span class="on">Aufgaben</span><span>Übersicht</span><span>Deploy</span>';
+if (['project', 'exception', 'readonly', 'confirm-lift'].includes(screen)) document.getElementById('project').textContent = 'lab-hub';
+if (['empty', 'error'].includes(screen)) document.getElementById('tab').textContent = 'Regeln';
+if (screen.startsWith('variant-b')) document.querySelector('.tabs').innerHTML = '<span class="on">Aufgaben</span><span>Übersicht</span><span>Deploy</span>';
 const cap = document.getElementById('cap');
 cap.textContent = q.get('caption') || ''; cap.hidden = !cap.textContent;
+// The caption is a review annotation: the scrim starts below it.
+for (const o of document.querySelectorAll('.scrim')) o.style.top = `${cap.hidden ? 0 : cap.offsetHeight}px`;
 </script>
 </body>
 </html>
