@@ -1,5 +1,13 @@
 # Status
 
+## 05.12.2026: Reaktionen an Chat-Nachrichten statt Eingangsbestätigung (Karte `8727B0D2`, f-d91fc349, Branch `k5/chat-reaktionen`; kein Deploy)
+
+- Neu: Tabelle `comment_reactions` (Migration `AddCommentReactions`, SQLite und MariaDB), Reaktionen `received`/`forwarded` (mit `note` = an wen, Pflicht)/`working`/`done` von Personen, Agenten und dem Server. REST `PUT/DELETE /v1/tasks/{id}/comments/{cid}/reactions/{art}`, MCP `react_to_comment {commentID, reaction, note?}`; `reactions` an der Kommentarliste (REST, `list_comments`) und an Kanalnachrichten. Verträge `collaboration.yaml` 1.2.0, `voice.yaml` 1.6.0, `oauth-mcp.yaml` 1.36.0; Handbuch 1.85.0 mit der Regel „reine Eingangsbestätigung ist eine Reaktion, keine Antwort“.
+- Servereigene Quittungen sind Reaktionen: Übergabe des Assistenten (ADR 0049) setzt `forwarded` (Server, „Brain“) statt des Hinweistextes; die Sprachquittung „Verstanden, ich habe es an das Brain weitergegeben“ ist `forwarded` an der gesprochenen Nachricht statt einer Kanalnachricht (der Text bleibt die gesprochene Antwort). `assistantState` bleibt im Vertrag.
+- PWA: `ReactionMarks.svelte` zeigt kleine Icons unten an der Nachricht (Karte, Frage, Review, Brain-Kanal) mit Tooltip; eigene Marken setzen und zurücknehmen. Der Hinweistext „Der Assistent hat das nicht selbst beantwortet …“ entfällt.
+- Tests: Swift `CommentReactionTests` (rot: 5 Tests, 16 Fehlschläge), `ChatAssistantTests`, `VoiceBrainReplyTests` (rot: 18 Fehlschläge in 6 Tests), vitest `reactions.test.ts` (rot: Modul fehlt), E2E `comment-reactions.spec.ts`, `assistant-chat.spec.ts` angepasst. Entscheidung in `docs/ENTSCHEIDUNGEN.md`.
+- Offen: (1) Apple-App zeigt die Marken noch nicht (Teilkarte im Board). (2) Der Mac-Wächter (`tools/chat_waechter.py` im Orchestrator) schreibt seine Quittung noch als Nachricht und sollte `react_to_comment` `working` nutzen.
+
 ## 05.12.2026: Ein Vorschlag je Ziel, Sperre nur für Fremdes (Karte `6D52838B`, f-84961703, Branch `feat/deploy-vorschlaege-ersetzen`; kein Deploy)
 
 - Wird ein Deploy-Vorschlag angefragt (`request_deploy`/REST), werden ältere offene Pläne desselben Ziels „überholt“ (`superseded`, `supersededBy`). Die Antwort nennt sie in `replaced`. Freigeben eines überholten Plans gibt 409 `deploy_plan_superseded`. Migration `AddDeployPlanSupersededBy`.

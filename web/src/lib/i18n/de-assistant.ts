@@ -36,6 +36,5 @@ export const deAssistant = {
 	'assistant.release.saved': 'Gespeichert.',
 	'assistant.release.error': 'Speichern hat nicht geklappt. Bitte erneut versuchen.',
 	'assistant.project.gone': 'Gelöschtes Projekt',
-	'comments.assistant.pending': 'Der Assistent prüft die Nachricht …',
-	'comments.assistant.forwarded': 'Der Assistent hat das nicht selbst beantwortet. Die Nachricht wartet hier, bis jemand aus dem Projekt antwortet.'
+	'comments.assistant.pending': 'Der Assistent prüft die Nachricht …'
 };

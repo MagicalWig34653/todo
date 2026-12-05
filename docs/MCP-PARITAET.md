@@ -147,6 +147,7 @@ Zwölf Tools in `MCPActivityTools.swift`, keine neuen Scopes, keine Migration. F
 
 | Tool | Scope | Klasse | Parameter / Ergebnis |
 | --- | --- | --- | --- |
+| `react_to_comment` | comments:write | A | `commentID, reaction, note?, agentName?`; Reaktion statt Antwort (Karte 8727B0D2); `forwarded` braucht `note` |
 | `update_comment` | comments:write | A | `taskID, commentID, version, body`; nur eigene Agentennachrichten (Texte von Personen: `not_agent_comment`); CommentDTO |
 | `delete_comment` | comments:write | C | `taskID, commentID, version?`; Bestätigungsanfrage (Autor oder manage) |
 | `list_project_comments` | projects:read | A | `projectID, limit?` (1..200, Standard 100, die neuesten); ProjectCommentDTO-Liste |

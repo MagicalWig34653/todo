@@ -16,6 +16,13 @@ extension MCPController {
                           "version": Schema.integer("Current comment version.", min: 1),
                           "body": Schema.string("New message text (Markdown, up to 10000 characters).")],
              required: ["taskID", "commentID", "version", "body"]),
+        Tool(name: "react_to_comment", scope: "comments:write",
+             description: "Put a small reaction on a chat message instead of replying: received (arrived), forwarded (passed on; note says to whom, required), working (on it) or done. A pure receipt is a reaction, never a message. Setting the same reaction again only updates its note.",
+             properties: ["commentID": Schema.uuid("Message (comment) id, see list_comments."),
+                          "reaction": Schema.string("What the reaction says.", values: ReactionKind.allCases.map(\.rawValue)),
+                          "note": Schema.string("Short text shown on hover; for forwarded: to whom (up to 200 characters).", maxLength: 200),
+                          "agentName": Schema.string("Optional name shown next to your reaction (up to 100 characters).", maxLength: 100)],
+             required: ["commentID", "reaction"]),
         Tool(name: "delete_comment", scope: "comments:write",
              description: "Delete a task comment (the author, or a project manager for foreign comments)." + confirmationNote,
              properties: ["taskID": Schema.uuid("Task id."), "commentID": Schema.uuid("Comment id."),
@@ -115,6 +122,12 @@ extension MCPController {
             let dto = try await CommentService.edit(taskID: taskID, commentID: uuid(a["commentID"]), user: user, body: requiredString(a, "body"),
                 version: version()!, actor: actor, agentOnly: true, scope: taskScope, on: db)
             return try .encoded(await named(dto, db: db))
+        case "react_to_comment":
+            guard let comment = try await TaskComment.find(uuid(a["commentID"]), on: db) else { throw Abort(.notFound, reason: "comment_not_found") }
+            let reactions = try await ReactionService.react(taskID: comment.taskID, commentID: comment.requireID(), user: user,
+                kind: ReactionService.kind(a["reaction"].string), note: optionalString(a, "note"), actor: actor,
+                agentLabel: optionalString(a, "agentName"), scope: taskScope, on: db)
+            return try .encoded(reactions)
         case "delete_comment":
             let taskID = try uuid(a["taskID"])
             _ = try await task(taskID, user: user, grant: grant, db: db, role: .comment)

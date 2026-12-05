@@ -4,6 +4,7 @@ import Vapor
 
 private struct CommentInput: Content { let body: String; let version: Int?; let questionID: UUID?; let reviewID: UUID? }
 private struct CriterionInput: Content { let text: String?; let completed: Bool?; let version: Int? }
+private struct ReactionInput: Content { let note: String? }
 private struct VersionInput: Content { let version: Int }
 struct ActivityPage: Content { let items: [ActivityDTO]; let nextCursor: String? }
 
@@ -15,6 +16,8 @@ struct CollaborationController: RouteCollection {
         tasks.post("comments", use: createComment)
         tasks.patch("comments", ":resourceID", use: editComment)
         tasks.delete("comments", ":resourceID", use: deleteComment)
+        tasks.put("comments", ":resourceID", "reactions", ":reaction", use: reactToComment)
+        tasks.delete("comments", ":resourceID", "reactions", ":reaction", use: removeReaction)
         tasks.get("activity", use: activity)
         tasks.get("acceptance-criteria", use: criteria)
         tasks.get("acceptance-criteria", ":resourceID", use: criterion)
@@ -65,7 +68,7 @@ struct CollaborationController: RouteCollection {
     private func named(_ comments: [CommentDTO], on db: any Database) async throws -> [CommentDTO] {
         let names = try await displayNames(comments.map(\.authorID), on: db)
         let named = comments.map { var c = $0; c.authorName = names[c.authorID]; return c }
-        return try await ChatAssistant.decorate(AttachmentChat.decorate(named, on: db), on: db)
+        return try await ReactionService.decorate(ChatAssistant.decorate(AttachmentChat.decorate(named, on: db), on: db), on: db)
     }
     @Sendable func comments(_ req: Request) async throws -> [CommentDTO] {
         let taskID = try await authorized(req)
@@ -79,6 +82,18 @@ struct CollaborationController: RouteCollection {
     @Sendable func comment(_ req: Request) async throws -> CommentDTO {
         let taskID = try await authorized(req)
         return try await named([CommentDTO(loadComment(req, taskID: taskID, on: req.db))], on: req.db)[0]
+    }
+    /// A pure receipt is a reaction, not a reply (card 8727B0D2). `:reaction` is received, forwarded (note = to whom), working or done.
+    @Sendable func reactToComment(_ req: Request) async throws -> [ReactionDTO] {
+        _ = try await authorized(req, role: .comment)
+        let input = try? req.content.decode(ReactionInput.self)
+        return try await ReactionService.react(taskID: parameter(req, "id"), commentID: parameter(req, "resourceID"), user: req.requireUser(),
+            kind: ReactionService.kind(req.parameters.get("reaction")), note: input?.note, on: req.db)
+    }
+    @Sendable func removeReaction(_ req: Request) async throws -> [ReactionDTO] {
+        _ = try await authorized(req, role: .comment)
+        return try await ReactionService.remove(taskID: parameter(req, "id"), commentID: parameter(req, "resourceID"), user: req.requireUser(),
+            kind: ReactionService.kind(req.parameters.get("reaction")), on: req.db)
     }
     @Sendable func createComment(_ req: Request) async throws -> Response {
         _ = try await authorized(req, role: .comment)

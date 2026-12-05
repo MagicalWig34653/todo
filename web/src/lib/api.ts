@@ -1,4 +1,5 @@
 import type { AuthenticationPayload, CreationOptionsJSON, RegistrationPayload, RequestOptionsJSON } from './webauthn.js';
+import type { Reaction, ReactionKind } from './reactions.js';
 import type { ChannelMessagePage } from './brainChannel.js';
 import type { ActionRequest, ForYouPage } from './forYou.js';
 import type { BatchResponse } from './reviewBulk.js';
@@ -410,6 +411,8 @@ export interface Comment {
 	/** `attachment` = announces an upload (see `attachments`). */
 	kind?: string | null;
 	attachments?: { id: string; filename: string; mediaType: string; size: number }[] | null;
+	/** Small marks on the message (card 8727B0D2); absent when there are none. */
+	reactions?: Reaction[] | null;
 }
 /** Which chat of a task: its own (`task`), or the chat of one question or review. */
 export type CommentThread = { questionID: string } | { reviewID: string } | 'task';
@@ -1568,6 +1571,9 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 			request<Comment>('POST', `/tasks/${taskID}/comments`, { body, ...(thread && thread !== 'task' ? thread : {}) }),
 		updateComment: (c: Comment, body: string) =>
 			request<Comment>('PATCH', `/tasks/${c.taskID}/comments/${c.id}`, { body, version: c.version }),
+		reactToComment: (c: Comment, kind: ReactionKind, note?: string) =>
+			request<Reaction[]>('PUT', `/tasks/${c.taskID}/comments/${c.id}/reactions/${kind}`, note ? { note } : undefined),
+		removeReaction: (c: Comment, kind: ReactionKind) => request<Reaction[]>('DELETE', `/tasks/${c.taskID}/comments/${c.id}/reactions/${kind}`),
 		deleteComment: (c: Comment) =>
 			request<void>('DELETE', `/tasks/${c.taskID}/comments/${c.id}`, { version: c.version }),
 		listCriteria: (taskID: string) => request<Criterion[]>('GET', `/tasks/${taskID}/acceptance-criteria`),
