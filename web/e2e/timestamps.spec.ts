@@ -104,6 +104,8 @@ test('review card: requested, then decided after accepting', async () => {
 	api.task.updatedAt = ((await (await page.request.get(`/v1/tasks/${ids.task}/context`)).json()) as { task: { updatedAt: string } }).task.updatedAt;
 	await open(`review:${ids.task}`);
 	await expect(dialog().getByText(/entschieden/).first()).toBeVisible();
+	// "angefragt … · entschieden …" with a space on both sides of the dot (Svelte trims the space at the start of an {#if}).
+	await expect(dialog().getByText(/\S \u00b7 entschieden/).first()).toBeVisible();
 	await expectInstant(dialog().locator(`time[datetime="${new Date(api.review.decidedAt).toISOString()}"]`).first(), api.review.decidedAt, 'review decided');
 });
 
@@ -127,6 +129,7 @@ test('board card: dezent "erstellt" with the exact instant', async () => {
 	await expect(card.getByText(/^erstellt/)).toBeVisible();
 	await expectInstant(card.locator('time').first(), api.task.createdAt, 'board card created');
 	// The comment, question and review came later: the card also says when it last changed.
+	// Short form "geändert" (the details say "zuletzt geändert"; the long form does not fit a narrow column).
 	await expect(card.getByText(/geändert/)).toBeVisible();
 	await expectInstant(card.locator('time').nth(1), api.task.updatedAt, 'board card updated');
 	expect(await card.getByTestId('board-card-times').evaluate((el) => [...el.children].every((c) => c.scrollWidth <= c.clientWidth + 1) && el.scrollWidth <= el.clientWidth), 'times not cut off').toBe(true);
@@ -189,6 +192,10 @@ test('phone: a task card shows created and last changed right under the title, w
 	await expectInstant(line.locator('time').nth(0), api.task.createdAt, 'phone created');
 	await expectInstant(line.locator('time').nth(1), api.task.updatedAt, 'phone updated');
 	await expect(dialog().getByTestId('side-more')).toHaveAttribute('aria-expanded', 'false');
+	// A time never breaks inside itself ("vor 2 / Std." in the review line, round 3).
+	const spaces = await dialog().locator('time').evaluateAll((els) => els.map((e) => getComputedStyle(e).whiteSpace));
+	expect(spaces.length).toBeGreaterThan(2);
+	expect(spaces.every((w) => w === 'nowrap')).toBe(true);
 	// Desktop keeps them in "Details" only: one place per screen size.
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await expect(line).toBeHidden();
