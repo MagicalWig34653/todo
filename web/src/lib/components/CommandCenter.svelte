@@ -183,16 +183,34 @@
 		return attempt(() => fetchAll());
 	}
 	/** Background and post-action reload: never replaces a notice, only a lost session matters. */
-	async function refresh() {
-		if (refreshing) return;
-		refreshing = true;
-		try {
-			await fetchAll();
-		} catch (e) {
-			if (e instanceof ApiError && e.isUnauthorized) auth.user = null;
-		} finally {
-			refreshing = false;
+	/**
+	 * A reload asked for while one is running is not dropped (card 82DC34E0): it runs once more afterwards, and the caller
+	 * waits for that run, so an action's own reload never ends with the state from before the action.
+	 */
+	let running: Promise<void> | null = null;
+	let again = false;
+	function refresh(): Promise<void> {
+		if (running) {
+			again = true;
+			return running;
 		}
+		refreshing = true;
+		running = (async () => {
+			try {
+				do {
+					again = false;
+					try {
+						await fetchAll();
+					} catch (e) {
+						if (e instanceof ApiError && e.isUnauthorized) auth.user = null;
+					}
+				} while (again);
+			} finally {
+				refreshing = false;
+				running = null;
+			}
+		})();
+		return running;
 	}
 
 	// Board data: only filters, view, project and the updates length matter; switching tabs does not refetch it.
