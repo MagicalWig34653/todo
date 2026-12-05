@@ -348,7 +348,7 @@
 					{/if}
 					{#if pl?.hasRecurrence}<Repeat class="text-muted-foreground size-3.5" aria-label={t('planning.chip.recurrence')} />{/if}
 					{#each uniqueKeys(labels, (x) => x) as { item: l, key } (key)}
-						<span class="bg-muted text-muted-foreground inline-flex items-center gap-1 rounded-full px-2 py-0.5" data-testid="card-label"><Tag class="size-3" aria-hidden="true" />{l}</span>
+						<span class="bg-muted text-muted-foreground inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 [overflow-wrap:anywhere]" data-testid="card-label"><Tag class="size-3 shrink-0" aria-hidden="true" /><span class="min-w-0">{l}</span></span>
 					{/each}
 				</div>
 			</div>
