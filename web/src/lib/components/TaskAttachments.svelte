@@ -3,7 +3,7 @@
 	import { untrack } from 'svelte';
 	import { Select } from '#lib/components/ui/select/index.js';
 	import { api, type Attachment, type AttachmentRole } from '#lib/api.js';
-	import { ATTACHMENT_ROLES, checkFile, formatSize, isImage, sha256Hex } from '#lib/attachments.js';
+	import { ATTACHMENT_ROLES, checkFile, formatSize, formatUploadTime, isImage, sha256Hex, shortNames, splitSuperseded } from '#lib/attachments.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { attempt, attemptLoad } from '#lib/notice.svelte.js';
 	import { onMount } from 'svelte';
@@ -27,6 +27,22 @@
 	let loadFailed = $state(false);
 	let problem = $state<string | null>(null);
 	let input = $state<HTMLInputElement | null>(null);
+	/** IDs whose full name was tapped open. */
+	let expanded = $state(new Set<string>());
+	const groups = $derived(splitSuperseded(shown));
+	/** Shortened per list, so two names that would look alike stay in full. */
+	const names = $derived.by(() => {
+		const short = shortNames(items.map((a) => a.filename), 22);
+		return new Map(items.map((a, i) => [a.id, short[i]]));
+	});
+
+	async function setSuperseded(a: Attachment, superseded: boolean) {
+		const ok = await attempt(async () => {
+			const updated = await api.setAttachmentSuperseded(a.id, superseded);
+			items = items.map((x) => (x.id === updated.id ? updated : x));
+		});
+		if (ok) await onchanged?.();
+	}
 
 	async function load() {
 		try {
@@ -102,29 +118,62 @@
 	{:else if loadFailed && items.length === 0}
 		<p class="text-destructive text-xs" role="alert" data-testid="attachments-error">{t('common.loadFailed')} <button type="button" class="underline" onclick={() => attempt(load)}>{t('common.retry')}</button></p>
 	{:else if items.length === 0}<p class="text-muted-foreground text-xs">{t('attachments.empty')}</p>{/if}
-	{#snippet list()}
-	<ul class="flex flex-wrap gap-2">
-		{#each shown as a (a.id)}
-			<li class="w-40 rounded-md border p-1 text-xs" data-testid="attachment">
-				{#if isImage(a.mediaType)}
-					<a href={api.attachmentPreviewURL(a.id)} target="_blank" rel="noopener">
-						<img
-							src={api.attachmentPreviewURL(a.id)}
-							alt={t('attachments.preview', { name: a.filename })}
-							class="h-24 w-full rounded object-cover"
-							loading="lazy"
-						/>
-					</a>
-				{:else}
-					<div class="bg-muted text-muted-foreground flex h-24 items-center justify-center rounded">PDF</div>
-				{/if}
-				<p class="mt-1 truncate" title={a.filename}>{a.filename}</p>
-				<p class="text-muted-foreground">{t(`attachments.role.${a.role}` as MessageKey)} · {formatSize(a.size)}</p>
+	{#snippet tile(a: Attachment)}
+		{@const full = expanded.has(a.id) || names.get(a.id) === a.filename}
+		<li class={['w-40 rounded-md border p-1 text-xs', a.supersededAt && 'opacity-60 grayscale']} data-testid="attachment" data-superseded={a.supersededAt ? 'true' : undefined}>
+			{#if isImage(a.mediaType)}
+				<a href={api.attachmentPreviewURL(a.id)} target="_blank" rel="noopener">
+					<img
+						src={api.attachmentPreviewURL(a.id)}
+						alt={t('attachments.preview', { name: a.filename })}
+						class="h-24 w-full rounded object-cover"
+						loading="lazy"
+					/>
+				</a>
+			{:else}
+				<div class="bg-muted text-muted-foreground flex h-24 items-center justify-center rounded">PDF</div>
+			{/if}
+			<!-- Shortened in the middle so -r2/-r3 and the extension stay visible; tapping shows the full name (card 6E62CE6E). -->
+			{#if full}
+				<p class="mt-1 [overflow-wrap:anywhere]" data-testid="attachment-name">{a.filename}</p>
+			{:else}
+				<button
+					type="button"
+					class="mt-1 block w-full text-left [overflow-wrap:anywhere]"
+					title={a.filename}
+					aria-label={t('attachments.showFullName', { name: a.filename })}
+					data-testid="attachment-name"
+					onclick={() => (expanded = new Set(expanded).add(a.id))}>{names.get(a.id)}</button
+				>
+			{/if}
+			<p class="text-muted-foreground">{t(`attachments.role.${a.role}` as MessageKey)} · {formatSize(a.size)}</p>
+			{#if a.createdAt}<p class="text-muted-foreground" data-testid="attachment-time">{t('attachments.uploadedAt', { time: formatUploadTime(a.createdAt) })}</p>{/if}
+			<div class="flex flex-wrap items-center gap-x-2">
 				<a class="underline" href={api.attachmentDownloadURL(a.id)} download={a.filename}>{t('attachments.download')}</a>
-			</li>
-		{/each}
-	</ul>
-{/snippet}
+				{#if !readOnlyReason}
+					<button type="button" class="text-muted-foreground underline" data-testid="attachment-supersede" onclick={() => setSuperseded(a, !a.supersededAt)}
+						>{a.supersededAt ? t('attachments.markValid') : t('attachments.markSuperseded')}</button
+					>
+				{/if}
+			</div>
+		</li>
+	{/snippet}
+	{#snippet supersededList()}
+	{#if groups.superseded.length > 0}
+		<details class="rounded-md border" data-testid="attachments-superseded">
+			<summary class="text-muted-foreground cursor-pointer px-2 py-1.5 text-xs font-medium">{t('attachments.supersededGroup', { count: groups.superseded.length })}</summary>
+			<ul class="flex flex-wrap gap-2 px-2 pb-2">
+				{#each groups.superseded as a (a.id)}{@render tile(a)}{/each}
+			</ul>
+		</details>
+	{/if}
+	{/snippet}
+	{#snippet list()}
+		<ul class="flex flex-wrap gap-2">
+			{#each groups.current as a (a.id)}{@render tile(a)}{/each}
+		</ul>
+		{@render supersededList()}
+	{/snippet}
 	{#if !folding}
 		{@render list()}
 	{:else if shown.length > 0}

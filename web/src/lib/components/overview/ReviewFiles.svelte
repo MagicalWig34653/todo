@@ -2,7 +2,7 @@
 	import FileText from '@lucide/svelte/icons/file-text';
 	import { untrack } from 'svelte';
 	import { api, type Attachment } from '#lib/api.js';
-	import { formatSize, isImage } from '#lib/attachments.js';
+	import { formatSize, formatUploadTime, isImage } from '#lib/attachments.js';
 	import { t } from '#lib/i18n/index.js';
 	import { attempt, attemptLoad } from '#lib/notice.svelte.js';
 
@@ -48,7 +48,7 @@
 					{/if}
 					<div class="flex min-w-0 items-center gap-2 px-2.5 py-2 text-xs">
 						{#if !isImage(a.mediaType)}<FileText class="text-muted-foreground size-5 shrink-0" aria-hidden="true" />{/if}
-						<p class="min-w-0 flex-1 [overflow-wrap:anywhere]"><span class="font-medium">{a.filename}</span> <span class="text-muted-foreground">· {formatSize(a.size)}</span></p>
+						<p class="min-w-0 flex-1 [overflow-wrap:anywhere]"><span class="font-medium">{a.filename}</span> <span class="text-muted-foreground">· {formatSize(a.size)}{#if a.createdAt} · {t('attachments.uploadedAt', { time: formatUploadTime(a.createdAt) })}{/if}</span></p>
 						<a class="text-ui-accent-ink shrink-0 font-medium underline" href={api.attachmentDownloadURL(a.id)} download={a.filename}>{t('attachments.download')}</a>
 					</div>
 				</li>
