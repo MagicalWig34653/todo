@@ -15,6 +15,8 @@ class Workspace {
 	projects = $state<Project[]>([]);
 	tasks = $state<Task[]>([]);
 	teams = $state<Team[]>([]);
+	/** Team to show when "Einstellungen › Teams" opens next (a team row in the project tree); TeamsView takes and clears it. */
+	focusTeamID = $state<string | null>(null);
 	invitations = $state<TeamMembership[]>([]);
 	labels = $state<Label[]>([]);
 	filters = $state<SavedFilter[]>([]);

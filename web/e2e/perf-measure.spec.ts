@@ -87,12 +87,12 @@ test('measure opening a project (desktop and phone, light and dark)', async ({ b
 			const cold = await collect(page);
 			await page.screenshot({ path: join(OUT, `${LABEL}-${name}-${scheme}.png`) });
 
-			// Warm: from another view, open the project in the sidebar (or the phone's menu).
+			// Warm: from another view, open the project in the sidebar (or the phone's area "Projekte").
 			await page.goto('/for-you');
 			await expect(page.getByTestId('account-menu').first()).toBeAttached({ timeout: 60_000 });
 			await page.waitForTimeout(1500);
 			const t0 = await page.evaluate(() => performance.now());
-			if (name === 'mobile') await page.locator('nav').last().getByRole('button', { name: 'Menü', exact: true }).click();
+			if (name === 'mobile') await page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: 'Projekte' }).click();
 			await page.getByTestId('project-item').filter({ hasText: 'Tempoprojekt' }).getByRole('button', { name: /Tempoprojekt/ }).first().click();
 			await expect(page.getByText('Karte 40', { exact: true })).toBeVisible({ timeout: 60_000 });
 			const openMs = Math.round((await page.evaluate(() => performance.now())) - t0);

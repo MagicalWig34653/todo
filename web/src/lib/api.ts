@@ -1185,7 +1185,9 @@ export interface SharedQueueEntry {
 	deadline?: string | null;
 }
 /** `visibleTo` and `shared` are missing on servers before 1.1.0. */
-export interface SeatsResponse { serverTime: string; snapshot: SeatsSnapshot | null; visibleTo?: SeatsTeamVisibility[]; shared?: SharedSeats[] }
+export interface SeatsResponse { serverTime: string; snapshot: SeatsSnapshot | null; visibleTo?: SeatsTeamVisibility[]; instant?: SeatInstant | null; shared?: SharedSeats[] }
+/** The card handed to the own instant seat and not started yet. */
+export interface SeatInstant { taskID: string; projectID: string; projectName: string; title: string; assignedAt: string }
 
 export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base = '/v1') {
 	/**
@@ -1404,6 +1406,9 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 			request<OverviewNow>('GET', `/overview/now${query({ compact: opts.compact ? 'true' : undefined, limit: opts.compact ? opts.limit : undefined })}`),
 		/** Last snapshot of the Brain's seats; `snapshot` is null before the first report. */
 		seats: () => request<SeatsResponse>('GET', '/seats'),
+		/** Hands one card to the own instant seat (replaces an earlier one). */
+		assignInstantSeat: (taskID: string) => request<{ instant: SeatInstant | null }>('PUT', '/seats/instant', { taskID }),
+		withdrawInstantSeat: () => request<{ instant: SeatInstant | null }>('DELETE', '/seats/instant'),
 		/** Wish for one queue entry (owner only): start on the instant seat or move to the front; the answer is the new snapshot. */
 		seatsWish: (entryID: string, action: QueueWish) =>
 			request<SeatsSnapshot>('POST', `/seats/queue/${encodeURIComponent(entryID)}/wish`, { action }),
@@ -1470,7 +1475,7 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 			request<PlanningTask[]>('GET', `/planning/board${query({ projectID, status })}`),
 		reorderBoard: (projectID: string, status: TaskStatus, taskIDs: string[]) =>
 			request<void>('PUT', '/planning/board/reorder', { projectID, status, taskIDs }),
-		today: (timeZone: string) => request<PlanningTask[]>('GET', `/planning/today${query({ timeZone })}`),
+		today: (timeZone: string) => request<PlanningTask[]>('GET', `/planning/today${query({ timeZone, includeOverdue: 'true' })}`),
 		upcoming: (timeZone: string) => request<PlanningTask[]>('GET', `/planning/upcoming${query({ timeZone })}`),
 		upNext: (timeZone: string) => request<PlanningTask[]>('GET', `/planning/up-next${query({ timeZone })}`),
 		schedule: (from: string, to: string, projectID?: string) =>

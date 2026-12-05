@@ -12,7 +12,6 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import { Select } from '#lib/components/ui/select/index.js';
-	import PageHeader from './app/PageHeader.svelte';
 	import Panel from './app/Panel.svelte';
 	import JobOriginNote from './JobOriginNote.svelte';
 
@@ -156,11 +155,8 @@
 </script>
 
 <section class="flex flex-col gap-4">
-	<PageHeader title={t('nav.agents')} description={t('agents.hint')} testid="view-heading">
-		{#snippet actions()}
-			<Button variant="outline" size="sm" onclick={() => attempt(reload)}>{t('agents.reload')}</Button>
-		{/snippet}
-	</PageHeader>
+	<!-- Settings › Agenten (UX step 3): the settings bring the heading and description. -->
+	<div><Button variant="outline" size="sm" onclick={() => attempt(reload)}>{t('agents.reload')}</Button></div>
 	<Panel title={t('agents.pairTitle')} description={t('agents.pairHint')}>
 		<form class="flex gap-2" onsubmit={pair}>
 			<Input bind:value={label} placeholder={t('agents.labelPlaceholder')} aria-label={t('agents.label')} maxlength={100} />

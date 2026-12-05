@@ -113,6 +113,34 @@ struct CallOutcomeRequest: Content { var status: String }
 /// What the app receives over PushKit: only the id and the caller name CallKit shows; the reason is read with the session.
 struct VoIPCallPayload: Codable, Equatable { let callID: UUID; let callerName: String }
 
+// MARK: - Quiet hours
+
+/// Lino 3.12. (card 18C85554): the brain never calls during the night's rest. The card left the times open; default
+/// 22:00 to 07:00 Berlin wall-clock time (docs/ENTSCHEIDUNGEN.md). A per-account setting can replace it additively later.
+struct QuietHours: Sendable {
+    var startHour = 22
+    var endHour = 7
+    var timeZone = TimeZone(identifier: "Europe/Berlin")!
+    /// Tests pin the clock; production reads the system time.
+    var now: @Sendable () -> Date = { Date() }
+
+    func contains(_ date: Date) -> Bool {
+        var calendar = Calendar(identifier: .gregorian); calendar.timeZone = timeZone
+        let hour = calendar.component(.hour, from: date)
+        return startHour > endHour ? (hour >= startHour || hour < endHour) : (hour >= startHour && hour < endHour)
+    }
+
+    var isActive: Bool { contains(now()) }
+}
+
+extension Application {
+    private struct CallQuietHoursKey: StorageKey { typealias Value = QuietHours }
+    var callQuietHours: QuietHours {
+        get { storage[CallQuietHoursKey.self] ?? QuietHours() }
+        set { storage[CallQuietHoursKey.self] = newValue }
+    }
+}
+
 // MARK: - Service
 
 /// Shared by REST and MCP. An account rings only its own devices: each person's brain (connection) calls that person
@@ -130,6 +158,7 @@ struct CallService: Sendable {
     let db: any Database
     let settings: APNsConfig
     let sender: APNsSender?
+    let quietHours: QuietHours
 
     // MARK: VoIP devices
 
@@ -173,18 +202,25 @@ struct CallService: Sendable {
 
     /// Records the call and rings every active VoIP device of the account once (no retry: a late ring is useless).
     /// Nothing delivered (no device, push off, all tokens rejected) = `missed` at once, so the caller falls back to text.
+    /// During quiet hours nothing rings and nothing is logged (409 `quiet_hours`): the caller writes text instead.
     func start(_ body: StartCallRequest) async throws -> Call {
         let reason = try LiveSessionService.clean(body.reason, max: Self.maxReason, reason: "invalid_reason").map(Self.flat)
         let name = try LiveSessionService.clean(body.callerName, max: Self.maxCallerName, reason: "invalid_caller_name").map(Self.flat)
+        guard !quietHours.isActive else { throw Abort(.conflict, reason: "quiet_hours") }
         let userID = try user.requireID(), now = Date()
-        try await expire(now: now)
-        if try await Call.query(on: db).filter(\.$calleeID == userID).filter(\.$status == "ringing").count() > 0 {
-            throw Abort(.conflict, reason: "call_in_progress")
-        }
         let call = Call()
         call.calleeID = userID; call.callerName = name ?? Self.defaultCallerName; call.reason = reason
         call.status = "ringing"; call.startedAt = now; call.deliveredDevices = 0
-        try await call.save(on: db)
+        // Check and insert under the account's row lock, so two concurrent starts cannot both ring (MariaDB; SQLite
+        // serialises writers). The push itself runs after the commit: no network call inside the transaction.
+        try await db.transaction { tx in
+            try await lockRow(table: User.schema, id: userID, on: tx)
+            try await expire(now: now, on: tx)
+            if try await Call.query(on: tx).filter(\.$calleeID == userID).filter(\.$status == "ringing").count() > 0 {
+                throw Abort(.conflict, reason: "call_in_progress")
+            }
+            try await call.save(on: tx)
+        }
 
         var delivered = 0
         if let sender, settings.enabled {
@@ -214,6 +250,12 @@ struct CallService: Sendable {
         return call
     }
 
+    func get(_ id: UUID) async throws -> Call {
+        try await expire(now: Date())
+        guard let call = try await Call.find(id, on: db), call.calleeID == (try user.requireID()) else { throw Abort(.notFound) }
+        return call
+    }
+
     func list(status: String?, limit: Int?) async throws -> [Call] {
         if let status, !Self.statuses.contains(status) { throw Abort(.badRequest, reason: "invalid_status") }
         let limit = min(max(limit ?? 50, 1), 200)
@@ -224,7 +266,9 @@ struct CallService: Sendable {
     }
 
     /// Ringing calls past the timeout become missed (lazily, on every read or write of the log).
-    private func expire(now: Date) async throws {
+    private func expire(now: Date) async throws { try await expire(now: now, on: db) }
+
+    private func expire(now: Date, on db: any Database) async throws {
         let stale = try await Call.query(on: db).filter(\.$calleeID == user.requireID()).filter(\.$status == "ringing")
             .filter(\.$startedAt < now.addingTimeInterval(-Self.ringTimeout)).all()
         for call in stale {
@@ -248,11 +292,13 @@ struct CallController: RouteCollection {
         v1.delete("push", "voip-devices", ":id", use: revoke)
         v1.post("calls", use: start)
         v1.get("calls", use: list)
+        v1.get("calls", ":id", use: get)
         v1.post("calls", ":id", "outcome", use: outcome)
     }
 
     static func service(_ req: Request) async throws -> CallService {
-        CallService(user: try await req.requireUser(), db: req.db, settings: req.application.settings.apns, sender: req.application.apnsSender)
+        CallService(user: try await req.requireUser(), db: req.db, settings: req.application.settings.apns, sender: req.application.apnsSender,
+                    quietHours: req.application.callQuietHours)
     }
 
     @Sendable func register(_ req: Request) async throws -> Response {
@@ -276,6 +322,11 @@ struct CallController: RouteCollection {
         let service = try await Self.service(req)
         let calls = try await service.list(status: req.query[String.self, at: "status"], limit: req.query[Int.self, at: "limit"])
         return CallListDTO(items: try calls.map(CallDTO.init))
+    }
+    /// The push carries no reason; the app reads it here with the session after `didReceiveIncomingPush`.
+    @Sendable func get(_ req: Request) async throws -> CallDTO {
+        guard let id = req.parameters.get("id", as: UUID.self) else { throw Abort(.notFound) }
+        return try CallDTO(await Self.service(req).get(id))
     }
     @Sendable func outcome(_ req: Request) async throws -> CallDTO {
         guard let id = req.parameters.get("id", as: UUID.self) else { throw Abort(.badRequest) }

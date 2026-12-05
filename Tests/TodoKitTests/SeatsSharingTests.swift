@@ -430,3 +430,151 @@ final class SeatsSharingTests: XCTestCase {
         await f.test.shutdown()
     }
 }
+
+// MARK: Instant seat (card 0812C8D9, contracts/seats.yaml 1.3.0): the owner hands one card to it by hand.
+
+extension SeatsSharingTests {
+    private func assign(_ w: World, _ p: Person, _ taskID: String) async throws -> Reply {
+        let body: [String: Any] = ["taskID": taskID]
+        return try await w.f.test.json(.PUT, "/v1/seats/instant", body, token: p.token)
+    }
+    private var freeSeat: [String: Any] { ["seats": [["id": "sofort", "kind": "instant", "state": "free"]]] }
+    private func instant(_ w: World, _ p: Person) async throws -> [String: Any]? {
+        let r = try await get(w, p)
+        XCTAssertTrue(r.body?.keys.contains("instant") ?? false, "instant is always present, null while nothing is assigned")
+        return r.body?["instant"] as? [String: Any]
+    }
+
+    func testOwnerAssignsReplacesAndWithdrawsTheInstantSeat() async throws {
+        try await world { w in
+            _ = try await put(w, w.lino, freeSeat)
+            let before = try await instant(w, w.lino)
+            XCTAssertNil(before)
+
+            let r = try await assign(w, w.lino, w.sharedTaskID)
+            XCTAssertEqual(r.status, .ok, String(describing: r.body))
+            let one = try await instant(w, w.lino)
+            XCTAssertEqual(one?["taskID"] as? String, w.sharedTaskID)
+            XCTAssertEqual(one?["projectID"] as? String, w.sharedID)
+            XCTAssertEqual(one?["projectName"] as? String, "Kubus Website")
+            XCTAssertEqual(one?["title"] as? String, "Startseite: Team-Bereich")
+            XCTAssertNotNil(one?["assignedAt"] as? String)
+
+            // One seat: a second card replaces the first.
+            let again = try await assign(w, w.lino, w.secretTaskID)
+            XCTAssertEqual(again.status, .ok, String(describing: again.body))
+            let two = try await instant(w, w.lino)
+            XCTAssertEqual(two?["taskID"] as? String, w.secretTaskID)
+
+            // The member sees neither the card nor the assignment (ADR 0049).
+            let members = try await instant(w, w.vaty)
+            XCTAssertNil(members)
+            let text = try await raw(w, w.vaty)
+            XCTAssertFalse(text.contains("Vorwarnung"))
+            XCTAssertFalse(text.contains(w.secretTaskID))
+
+            let gone = try await w.f.test.json(.DELETE, "/v1/seats/instant", token: w.lino.token)
+            XCTAssertEqual(gone.status, .ok, String(describing: gone.body))
+            let after = try await instant(w, w.lino)
+            XCTAssertNil(after)
+        }
+    }
+
+    func testInstantSeatRefusesWhatCannotBeStarted() async throws {
+        try await world { w in
+            let early = try await assign(w, w.lino, w.sharedTaskID)
+            XCTAssertEqual(early.status, .conflict, "no seats reported yet: nobody would start the card")
+            _ = try await put(w, w.lino, freeSeat)
+            _ = try await put(w, w.vaty, ["seats": [["id": "sofort", "kind": "instant", "state": "free"]]])
+
+            // Vaty reads the shared project but may not change it; the secret card does not exist for them.
+            let readOnly = try await assign(w, w.vaty, w.sharedTaskID)
+            XCTAssertEqual(readOnly.status, .forbidden)
+            let hidden = try await assign(w, w.vaty, w.secretTaskID)
+            XCTAssertEqual(hidden.status, .notFound)
+            let bad = try await assign(w, w.lino, "kein-uuid")
+            XCTAssertEqual(bad.status, .badRequest)
+
+            w.sharedTask.status = "done"
+            try await w.sharedTask.save(on: w.db)
+            let done = try await assign(w, w.lino, w.sharedTaskID)
+            XCTAssertEqual(done.status, .conflict)
+        }
+    }
+
+    func testInstantAssignmentEndsWhenTheSeatReportsTheCardOrTheCardIsDone() async throws {
+        try await world { w in
+            _ = try await put(w, w.lino, freeSeat)
+            _ = try await assign(w, w.lino, w.sharedTaskID)
+            // Outside the write rate limit.
+            let row = try await SeatSnapshot.query(on: w.db).filter(\.$userID == w.lino.id).first()
+            row?.updatedAt = Date().addingTimeInterval(-60)
+            try await row?.save(on: w.db)
+            let running: [String: Any] = ["id": "sofort", "kind": "instant", "state": "running", "taskID": w.sharedTaskID]
+            let started = try await put(w, w.lino, ["seats": [running]])
+            XCTAssertEqual(started.status, .ok, String(describing: started.body))
+            let consumed = try await instant(w, w.lino)
+            XCTAssertNil(consumed, "the seat reports the card as running: the request is fulfilled")
+
+            _ = try await assign(w, w.lino, w.secretTaskID)
+            w.secretTask.status = "done"
+            try await w.secretTask.save(on: w.db)
+            let finished = try await instant(w, w.lino)
+            XCTAssertNil(finished)
+        }
+    }
+
+    /// One thing on the instant seat: a start wished from the queue (card 15E7AF83) and a card by hand exclude each other.
+    func testCardByHandAndQueueStartExcludeEachOther() async throws {
+        try await world { w in
+            let entry: [String: Any] = ["id": "f-1", "type": "folge", "rank": 1, "taskID": w.secretTaskID]
+            let body: [String: Any] = ["seats": [["id": "sofort", "kind": "instant", "state": "free"]], "queue": [entry]]
+            let reported = try await put(w, w.lino, body)
+            XCTAssertEqual(reported.status, .ok, String(describing: reported.body))
+            let wishBody: [String: Any] = ["action": "startNow"]
+
+            _ = try await assign(w, w.lino, w.sharedTaskID)
+            let wishAfterCard = try await w.f.test.json(.POST, "/v1/seats/queue/f-1/wish", wishBody, token: w.lino.token)
+            XCTAssertEqual(wishAfterCard.status, .conflict)
+
+            _ = try await w.f.test.json(.DELETE, "/v1/seats/instant", token: w.lino.token)
+            let wished = try await w.f.test.json(.POST, "/v1/seats/queue/f-1/wish", wishBody, token: w.lino.token)
+            XCTAssertEqual(wished.status, .ok, String(describing: wished.body))
+            let cardAfterWish = try await assign(w, w.lino, w.sharedTaskID)
+            XCTAssertEqual(cardAfterWish.status, .conflict)
+        }
+    }
+
+    func testBusyInstantSeatTakesNoCardByHand() async throws {
+        try await world { w in
+            _ = try await put(w, w.lino, ["seats": [["id": "sofort", "kind": "instant", "state": "running"]]])
+            let r = try await assign(w, w.lino, w.sharedTaskID)
+            XCTAssertEqual(r.status, .conflict)
+        }
+    }
+
+    func testMCPGetSeatsCarriesTheAssignmentOnlyForAllowedProjects() async throws {
+        let f = try await OAuthFixture.make()
+        do {
+            let access = try await f.tokens().access
+            let r = try await f.test.json(.PUT, "/v1/seats", ["seats": [["id": "sofort", "kind": "instant", "state": "free"]]], token: f.session)
+            XCTAssertEqual(r.status, .ok, String(describing: r.body))
+            func seatsText(project: Project) async throws -> String {
+                let task = TodoTask(ownerID: try f.user.requireID(), projectID: try project.requireID(), title: "Karte in \(project.name)")
+                try await task.save(on: f.test.app.db)
+            let id = try task.requireID().uuidString   // not inside the literal: the Linux compiler crashes on that
+            let body: [String: Any] = ["taskID": id]
+                let set = try await f.test.json(.PUT, "/v1/seats/instant", body, token: f.session)
+                XCTAssertEqual(set.status, .ok, String(describing: set.body))
+                let call = try await f.rpc("tools/call", ["name": "get_seats", "arguments": [:]], access: access)
+                let result = try XCTUnwrap(call.body?["result"] as? [String: Any], String(describing: call.body))
+                return try XCTUnwrap((result["content"] as? [[String: Any]])?.first?["text"] as? String)
+            }
+            let allowed = try await seatsText(project: f.project)
+            XCTAssertTrue(allowed.contains("Karte in Allowed"), allowed)
+            let excluded = try await seatsText(project: f.other)
+            XCTAssertFalse(excluded.contains("Karte in Excluded"), excluded)
+        } catch { await f.test.shutdown(); throw error }
+        await f.test.shutdown()
+    }
+}

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import type { RouteView } from '#lib/routing.js';
+	import ForYouMore from './ForYouMore.svelte';
 	import Timestamp from './Timestamp.svelte';
 	import { onDestroy, onMount, tick } from 'svelte';
 	import { api, ApiError, type ForMe, type Question, type Review } from '#lib/api.js';
@@ -36,7 +38,7 @@
 	import NowEntry from './NowEntry.svelte';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
 
-	let { onnow }: { onnow?: () => void } = $props();
+	let { onnow, onview }: { onnow?: () => void; onview?: (v: RouteView) => void } = $props();
 
 	let needs = $state<ForYouNeed[]>([]);
 	let needsTotal = $state(0);
@@ -315,8 +317,10 @@
 
 	{#if unsupported}
 		<EmptyState title={t('forYou.unsupported')} icon={Sparkles} />
+		{#if onview}<ForYouMore {onview} />{/if}
 	{:else if loaded && needs.length === 0 && mineCount === 0 && posts.length === 0 && confirmationCards.length === 0 && bundleCards.length === 0 && accessRequests.length === 0}
 		<EmptyState title={t('forYou.empty')} icon={Sparkles}><p>{t('forYou.emptyHint')}</p></EmptyState>
+		{#if onview}<ForYouMore {onview} />{/if}
 	{:else if loaded}
 		{#if needs.length > 0 || mineCount > 0 || confirmationCards.length > 0 || bundleCards.length > 0 || accessRequests.length > 0}
 			<div class="flex flex-col gap-2" data-testid="needs-you">
@@ -383,6 +387,8 @@
 				{/each}
 			</div>
 		{/if}
+		<!-- Further views below "Braucht dich", above the feed (B5). -->
+		{#if onview}<ForYouMore {onview} />{/if}
 
 		{#if posts.length > 0}
 			<div class="flex flex-col gap-2" data-testid="posts">

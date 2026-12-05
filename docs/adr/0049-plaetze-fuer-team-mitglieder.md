@@ -15,7 +15,7 @@ Ersetzt in ADR 0047 den Satz „Der Schnappschuss gehört dem schreibenden Konto
 - **Namen kommen aus Todolino:** Projektname und Kartentitel liest der Server bei jeder Abfrage aus der eigenen Datenbank (Karte nur, wenn sie zum Projekt gehört). Die Anzeigetexte des Brain (`project`, `card`, `job`, `tags`, `blockReason`, Kopf) gehen nie an Mitglieder.
 - **Sperrgrund als festes Wort (P2):** `blockCategory` ∈ `weeklyGoal`, `timeWindow`, `machineLoad`, `disk`, `other`. Zuordnung: „Wochenziel“ → weeklyGoal, „5-h-Fenster“ → timeWindow, „Maschine belastet“ → machineLoad, „Platte“ → disk, alles andere → other.
 - **Platzname:** weitergegeben nur in der Form `<Art>-<Nummer>` passend zur Art (`claude-2`, `codex-1`), sonst „Platz n“ (Position unter den geteilten Plätzen).
-- **Sofort-Platz:** für Mitglieder vorerst nicht sichtbar (Karte `0812C8D9` entscheidet).
+- **Sofort-Platz:** für Mitglieder nicht sichtbar (entschieden mit Karte `0812C8D9`, Ergänzung unten).
 - **Kopf (P3):** Ampel, Kontingent, Codex, Reset und Hinweis nur für den Eigentümer; Mitglieder bekommen nur die Zählung.
 - **Verbindungen:** MCP `get_seats` zeigt, was die Person sieht, und davon nur Projekte, die der Verbindung erlaubt sind; andere erscheinen als `otherProject`.
 - **Fremde** bekommen `shared: []` – nicht unterscheidbar von „es gibt keine Plätze“.
@@ -30,3 +30,16 @@ Ersetzt in ADR 0047 den Satz „Der Schnappschuss gehört dem schreibenden Konto
 ## Folgen
 
 Additiv: `contracts/seats.yaml` 1.1.0 (neue Felder `shared`, `visibleTo`, neuer Endpunkt `PUT /v1/seats/visibility`), neue Tabelle `seat_visibility` (Migration `CreateSeatVisibility`). Bestehende Clients lesen `snapshot` unverändert.
+
+## Ergänzung 04.12.2026: Sofort-Platz von Hand vergeben (Karte `0812C8D9`)
+
+Lino: „Mir fehlt noch bisschen mein manueller Platz den ich vergeben kann. Muss auch nicht per drag and drop sein.“
+
+- **Vergabe per Knopf und Suche**, kein Drag-and-drop. Ein Weg für Maus, Tastatur, Bildschirmleser und Handy.
+- **Jedes Konto vergibt nur seinen eigenen Sofort-Platz**, genau eine Karte (eine neue ersetzt die alte). Nötig: gemeldete Plätze (sonst startet niemand), Schreibrecht an der Karte, Karte nicht erledigt.
+- **Mitglieder sehen weder Platz noch Vergabe.**
+- **Nur Menschen vergeben:** `PUT/DELETE /v1/seats/instant` ist REST, kein MCP-Werkzeug. Das Brain liest `instant` über `get_seats`.
+- **Erfüllt durch die Meldung:** meldet `report_seats` einen Platz `instant`, `running` mit dieser Karte (oder ist die Karte erledigt), löscht der Server die Vergabe (Tabelle `seat_assignments`, Migration `CreateSeatAssignments`, `contracts/seats.yaml` 1.3.0, Handbuch 1.76.0).
+- **Neben der Warteschlange (`15E7AF83`):** Der Sofort-Platz trägt nur eines. Eine vorgemerkte `startNow`-Karte aus der Warteschlange und eine Karte von Hand schließen sich aus, belegt oder gesperrt nimmt er nichts an (`409 instant_busy`). Der Kasten der Warteschlange zeigt die Karte von Hand als „Vergeben“.
+- **Offen (Orchestrator, Karte `08F8989E`):** Das Brain muss `instant` abholen und starten. Bis dahin bleibt die Vergabe sichtbar „Noch nicht gestartet“.
+

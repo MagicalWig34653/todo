@@ -2,7 +2,7 @@ import Fluent
 import Vapor
 
 extension PlanningService {
-    func plannedTasks(mode: String, timeZone: String = "UTC") async throws -> [PlanningTaskDTO] {
+    func plannedTasks(mode: String, timeZone: String = "UTC", includeOverdue: Bool = false) async throws -> [PlanningTaskDTO] {
         var calendar = Calendar(identifier: .gregorian)
         let zone = timeZone
         guard let timeZone = TimeZone(identifier: zone) else { throw Abort(.badRequest) }
@@ -15,7 +15,7 @@ extension PlanningService {
                 if try await blocked(task.requireID()) { continue }
             } else {
                 guard let due = p?.dueAt else { continue }
-                if mode == "today" ? !(due >= start && due < end) : due < end { continue }
+                if mode == "today" ? due >= end || (!includeOverdue && due < start) : due < end { continue }
             }
             result.append(try PlanningTaskDTO(task, p))
         }

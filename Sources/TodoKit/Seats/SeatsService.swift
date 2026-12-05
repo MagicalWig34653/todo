@@ -48,6 +48,7 @@ struct SeatsService: Sendable {
         let waiting = Set((payload.queue ?? []).filter { $0.type == "folge" }.map(\.id))
         let wishes = try await SeatWish.query(on: db).filter(\.$userID == uid).all()
         for wish in wishes where !waiting.contains(wish.entryID) { try await wish.delete(on: db) }
+        try await settleInstant(payload.seats)
         return try Self.dto(row, now: now, wishes: wishes.filter { waiting.contains($0.entryID) })
     }
 
@@ -66,7 +67,8 @@ struct SeatsService: Sendable {
         if action == "startNow" {
             let instant = payload.seats.first { $0.kind == "instant" }
             let promised = wishes.contains { $0.action == "startNow" && $0.entryID != entryID }
-            if promised || (instant != nil && instant?.state != "free") { throw Abort(.conflict, reason: "instant_busy") }
+            let byHand = try await self.instant() != nil
+            if promised || byHand || (instant != nil && instant?.state != "free") { throw Abort(.conflict, reason: "instant_busy") }
         }
         let now = ChannelService.now()
         if let found = wishes.first(where: { $0.entryID == entryID }) {
@@ -84,7 +86,7 @@ struct SeatsService: Sendable {
         let row = try await SeatSnapshot.query(on: db).filter(\.$userID == uid).first()
         let wishes = row == nil ? [] : try await SeatWish.query(on: db).filter(\.$userID == uid).all()
         return SeatsResponse(serverTime: LiveSessionService.iso(now), snapshot: try row.map { try Self.dto($0, now: now, wishes: wishes) },
-                             visibleTo: row == nil ? [] : try await visibleTo(), shared: try await shared(now: now))
+                             visibleTo: row == nil ? [] : try await visibleTo(), instant: try await instant(), shared: try await shared(now: now))
     }
 
     private static var rateLimited: Abort { Abort(.tooManyRequests, headers: ["Retry-After": "5"], reason: "rate_limited") }
@@ -330,6 +332,8 @@ struct SeatsController: RouteCollection {
         routes.put("v1", "seats", use: put)
         routes.get("v1", "seats", use: get)
         routes.put("v1", "seats", "visibility", use: putVisibility)
+        routes.put("v1", "seats", "instant", use: putInstant)
+        routes.delete("v1", "seats", "instant", use: deleteInstant)
         routes.post("v1", "seats", "queue", ":entryID", "wish", use: postWish)
     }
 
@@ -346,6 +350,19 @@ struct SeatsController: RouteCollection {
               case .string(let raw)? = o["teamID"], let team = UUID(uuidString: raw), case .bool(let visible)? = o["visible"]
         else { throw Abort(.badRequest, reason: "invalid_visibility") }
         return SeatsVisibilityResponse(visibleTo: try await SeatsService(user: user, db: req.db).setVisibility(team: team, visible: visible))
+    }
+
+    @Sendable func putInstant(_ req: Request) async throws -> SeatsInstantResponse {
+        let user = try await req.requireUser()
+        guard case .object(let o)? = try? req.content.decode(JSONValue.self), Set(o.keys) == ["taskID"],
+              case .string(let raw)? = o["taskID"], let task = UUID(uuidString: raw)
+        else { throw Abort(.badRequest, reason: "invalid_instant") }
+        return SeatsInstantResponse(instant: try await SeatsService(user: user, db: req.db).assignInstant(task))
+    }
+
+    @Sendable func deleteInstant(_ req: Request) async throws -> SeatsInstantResponse {
+        try await SeatsService(user: try await req.requireUser(), db: req.db).withdrawInstant()
+        return SeatsInstantResponse(instant: nil)
     }
 
     @Sendable func put(_ req: Request) async throws -> SeatsSnapshotDTO {
