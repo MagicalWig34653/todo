@@ -29,6 +29,7 @@ export async function renderPdf(url: string, into: HTMLElement, width: number, s
 			const caption = document.createElement('figcaption');
 			caption.className = 'text-muted-foreground text-center text-xs';
 			caption.setAttribute('aria-hidden', 'true');
+			caption.dataset.testid = 'pdf-page-label';
 			caption.textContent = t('files.viewer.page', { n, count: doc.numPages });
 			figure.append(canvas, caption);
 			into.appendChild(figure);
