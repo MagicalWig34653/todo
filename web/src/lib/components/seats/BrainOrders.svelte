@@ -68,8 +68,21 @@
 				{/if}
 			{/if}
 		</p>
-		{#if r.order.status === 'question' && r.order.question?.trim()}
-			<p class="text-sm [overflow-wrap:anywhere]" data-testid="brain-order-question"><span class="font-medium">{t('seats.orders.question')}:</span> {r.order.question.trim()}</p>
+		{#if r.order.status === 'question' && (r.order.question?.trim() || r.order.questionID)}
+			<div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+				{#if r.order.question?.trim()}
+					<p class="text-sm [overflow-wrap:anywhere]" data-testid="brain-order-question"><span class="font-medium">{t('seats.orders.question')}:</span> {r.order.question.trim()}</p>
+				{/if}
+				<!-- Where to answer (Abnahme R2 N3): straight to the question, like "Wartet auf dich" on a tile. -->
+				{#if r.order.questionID}
+					<button
+						type="button"
+						class="text-ui-accent-ink focus-visible:ring-ui-accent-ink max-menu:min-h-11 inline-flex min-h-6 items-center rounded text-sm font-semibold underline underline-offset-2 outline-none focus-visible:ring-2"
+						onclick={() => cardDetail.open({ type: 'question', id: r.order.questionID! })}
+						data-testid="brain-order-answer">{t('seats.orders.answer')}</button
+					>
+				{/if}
+			</div>
 		{/if}
 	</li>
 {/snippet}

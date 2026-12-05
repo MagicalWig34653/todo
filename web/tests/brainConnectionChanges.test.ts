@@ -14,7 +14,7 @@ import {
 import { failureKey, outcomeKey, outcomeTone, splitSummary, type ActionRequest } from '../src/lib/forYou';
 import { de } from '../src/lib/i18n/de';
 import { t } from '../src/lib/i18n/index';
-import { brainChangeView, grantProjectEntries, requestSection, signInNotice, splitRevoked, surplusConnectionIDs, untilLabel } from '../src/lib/oauth';
+import { brainChangeView, grantProjectEntries, duplicateInfo, requestSection, signInNotice, splitRevoked, untilLabel } from '../src/lib/oauth';
 
 // Card 5DE65616, acceptance round 1: what the brain did to a connection is visible, with its quote and a way back.
 const grant = (id: string, extra: Partial<OAuthGrant> = {}): OAuthGrant => ({
@@ -36,6 +36,8 @@ describe('connections revoked by the brain', () => {
 		expect(revoked.map((g) => g.id)).toEqual(['b']);
 	});
 });
+
+const surplusConnectionIDs = (grants: OAuthGrant[]) => new Set([...duplicateInfo(grants)].filter(([, d]) => !d.keep).map(([id]) => id));
 
 describe('duplicates', () => {
 	it('marks every duplicate except the most recently used one as probably surplus', () => {
