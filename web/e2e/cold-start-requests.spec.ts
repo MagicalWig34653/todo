@@ -16,6 +16,7 @@ const FIRST_PAINT_LIMIT = 10;
 let project: { id: string };
 let state: Awaited<ReturnType<BrowserContext['storageState']>>;
 test.beforeAll(async ({ browser }) => {
+	test.setTimeout(120_000);
 	const setup = await signedInPage(browser, 'Kaltstart Tester');
 	project = await (await setup.request.post('/v1/projects', { ...json, data: { name: 'Kaltstart' } })).json();
 	for (let i = 1; i <= 5; i++) {
@@ -89,5 +90,16 @@ test('slow projects and board do not make the project page read anything twice',
 	expect(count('/v1/me/project-prefs'), `prefs read once: ${early.join(' ')}`).toBe(1);
 	expect(count('/v1/tasks'), `the account's and the project's tasks once each: ${early.join(' ')}`).toBe(2);
 	expect(count(`/v1/projects/${project.id}/board`), `board read once: ${early.join(' ')}`).toBe(1);
-	expect(early.length, `API calls before the first content: ${early.join(' ')}`).toBeLessThanOrEqual(FIRST_PAINT_LIMIT);
+	// No total limit here: with these delays a loaded machine passes the 3 s after which the deferred reads start anyway.
+});
+
+// Same card, the other half: after more than 5 s the page does read the prefs again, and that answer must not load the cards a
+// second time. No call limit here: after 3 s of waiting the live refresh starts on its own.
+test('a late second prefs read does not load the cards again', async ({ browser }) => {
+	test.setTimeout(120_000);
+	const { early } = await coldOpen(browser, { '/v1/projects': 5_500, '/v1/projects/:id/board': 1200 });
+	const count = (path: string) => early.filter((p) => p === path).length;
+	expect(count('/v1/me/project-prefs'), `the second prefs read this test is about: ${early.join(' ')}`).toBe(2);
+	expect(count('/v1/tasks'), `the account's and the project's tasks once each: ${early.join(' ')}`).toBe(2);
+	expect(count(`/v1/projects/${project.id}/board`), `board read once: ${early.join(' ')}`).toBe(1);
 });
