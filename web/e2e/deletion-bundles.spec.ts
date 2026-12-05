@@ -142,7 +142,11 @@ test('one bundle: a selection is deleted with one tap, the rest is rejected with
 	await expect(card.getByTestId('bundle-rest')).toHaveText('2 bleiben offen.');
 	await expect(card.getByTestId('bundle-hint')).toBeVisible();
 	await expect(card.getByTestId('bundle-preview')).toHaveCount(5);
+	// A taller window, so the picture shows what its caption names: the buttons and the rest line, not the tab bar over them.
+	await page.setViewportSize({ width: 390, height: 1300 });
+	await expect(card.getByTestId('bundle-rest')).toBeInViewport();
 	await shot('02-liste-auswahl');
+	await page.setViewportSize({ width: 390, height: 844 });
 	const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 	expect(overflow).toBeLessThanOrEqual(0);
 

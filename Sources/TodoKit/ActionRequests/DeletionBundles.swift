@@ -76,6 +76,18 @@ enum DeletionBundles {
         return (bundles, all.filter { !bundled.contains($0.id ?? UUID()) })
     }
 
+    /// The card a pending deletion request is about; nil when its target is gone.
+    static func task(of r: ActionRequest, on db: any Database) async throws -> TodoTask? {
+        guard let id = tools[r.tool].flatMap({ r.args[$0] }).flatMap(UUID.init(uuidString:)) else { return nil }
+        let taskID: UUID? = switch r.tool {
+        case "delete_attachment": try await Attachment.find(id, on: db)?.taskID
+        case "delete_comment": try await TaskComment.find(id, on: db)?.taskID
+        default: try await AcceptanceCriterion.find(id, on: db)?.taskID
+        }
+        guard let taskID else { return nil }
+        return try await TodoTask.find(taskID, on: db)
+    }
+
     /// What the badges count: a bundle is one entry.
     static func entryCount(user: User, on db: any Database) async throws -> Int {
         let parts = try await split(user: user, on: db)

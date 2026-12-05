@@ -137,6 +137,10 @@ struct DecisionResult: Content {
     let code: String
 }
 
+/// A decision by a connection instead of the person: checks under the decision's transaction and returns what to record
+/// once the decision stands (nothing is recorded when the action fails, because nothing happened).
+typealias AgentCheck = @Sendable (ActionRequest, any Database) async throws -> (@Sendable (any Database) async throws -> Void)
+
 struct ActionRequestService: Sendable {
     let user: User
     let db: any Database
@@ -191,16 +195,18 @@ struct ActionRequestService: Sendable {
 
     func get(_ id: UUID) async throws -> ActionRequest { try await owned(id) }
 
-    func reject(_ id: UUID) async throws -> ActionRequest {
+    func reject(_ id: UUID, agent: AgentCheck? = nil) async throws -> ActionRequest {
         try await db.transaction { tx in
             try await lockRow(table: ActionRequest.schema, id: id, on: tx)
             let r = try await ActionRequestService(user: user, db: tx).owned(id)
             switch r.state {
             case "rejected": return r
             case "pending":
+                let record = try await agent?(r, tx)
                 guard r.expiresAt > Date() else { r.state = "expired"; try await r.save(on: tx); throw Abort(.gone, reason: "request_expired") }
                 r.state = "rejected"; r.decidedAt = Date(); try await r.save(on: tx)
                 try await ConnectionRequestService.recordRejection(r, on: tx)
+                try await record?(tx)
                 return r
             case "expired": throw Abort(.gone, reason: "request_expired")
             default: throw Abort(.conflict, reason: "already_decided")
@@ -209,7 +215,7 @@ struct ActionRequestService: Sendable {
     }
 
     /// Confirm and run. A second confirmation returns the stored outcome without running anything again.
-    func confirm(_ id: UUID, drop: [UUID] = []) async throws -> ActionRequest {
+    func confirm(_ id: UUID, drop: [UUID] = [], agent: AgentCheck? = nil) async throws -> ActionRequest {
         struct Failed: Error { let code: String }
         do {
             return try await db.transaction { tx in
@@ -228,6 +234,8 @@ struct ActionRequestService: Sendable {
                     guard r.tool == ConnectionRequestService.tool else { throw Abort(.badRequest, reason: "cannot_drop_projects") }
                     try ConnectionRequestService.strike(drop, from: &r.args)
                 }
+                // Lock order of ADR 0032: mandate and grants before anything the action touches.
+                let record = try await agent?(r, tx)
                 guard let action = ConfirmableActions.all[r.tool] else { throw Failed(code: "unknown_action") }
                 // The connection's limits apply at execution time too.
                 guard let grantID = r.grantID, let grant = try await OAuthGrant.find(grantID, on: tx), !grant.revoked else { throw Failed(code: "connection_revoked") }
@@ -246,6 +254,7 @@ struct ActionRequestService: Sendable {
                 catch { throw Failed(code: Self.code(error)) }
                 r.decidedAt = Date(); r.executedAt = Date()
                 try await r.save(on: tx)
+                try await record?(tx)
                 return r
             }
         } catch let failure as Failed {
@@ -266,13 +275,13 @@ struct ActionRequestService: Sendable {
 
     /// Card E0BAE513: one tap decides a bundle. Every request runs on its own (same rights checks as the single route),
     /// so one that cannot run does not stop the others.
-    func decide(_ decision: String, ids: [UUID]) async throws -> [DecisionResult] {
+    func decide(_ decision: String, ids: [UUID], agent: AgentCheck? = nil) async throws -> [DecisionResult] {
         guard ["confirm", "reject"].contains(decision) else { throw Abort(.badRequest, reason: "invalid_decision") }
         guard (1...500).contains(ids.count) else { throw Abort(.badRequest, reason: "invalid_ids") }
         var results: [DecisionResult] = []
         for id in ids {
             do {
-                let r = decision == "confirm" ? try await confirm(id) : try await reject(id)
+                let r = decision == "confirm" ? try await confirm(id, agent: agent) : try await reject(id, agent: agent)
                 results.append(DecisionResult(id: id, state: r.state, code: r.result?.code ?? r.state))
             } catch let error as any AbortError {
                 results.append(DecisionResult(id: id, state: nil, code: Self.code(error)))
