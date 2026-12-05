@@ -73,9 +73,28 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Im selben Job sah deploy-pages das frische Artefakt noch nicht. Ein Rerun fand zwei Artefakte.
   - Flakes zeigen sich unter Linux. Lokale Schleifen warten auf einen sparsam-Platz.
 
+## UX-Umbau Schritt 3: Navigation in Bereichen (04.12.2026, Karte BF97A6C6)
+
+- Entscheidung:
+  - Hauptnavigation: Für dich · Aufgaben · Projekte · Suche (Seitenleiste am Computer, Tableiste am Handy). Der fünfte Bereich „Zeitleiste“ kommt mit Schritt 8 (die PWA-Ansicht fehlt noch); ihn hinzuzufügen heißt nur `AREAS` in `web/src/lib/areas.ts` ergänzen.
+  - Keine Schublade „Mehr“ mehr. Überblick, Jetzt, Aktivität, Brain, Plätze und Kosteneffizienz sind bis Schritt 4 Knöpfe oben auf „Für dich“ und zählen zum Bereich Für dich.
+  - Aufgaben unter `/tasks…` mit den Segmenten Heute · Anstehend · Als Nächstes · Eingang; der Kalender ist die Darstellung „Kalender“ (`/tasks/calendar`), kein Segment.
+  - Teams, Agenten und Hilfe sind Einträge der Einstellungen (Hilfe als eigene Gruppe am Ende). Die Hilfeseite „Claude Code“ ist dieselbe wie „Claude Code (MCP)“ und führt dorthin.
+  - Team-Einladungen am Handy im Konto-Menü (Punkt am Avatar, Eintrag „Team-Einladungen (n)“ → Einstellungen › Teams); am Computer bleibt die Glocke.
+  - Die eigene Ansicht „Filter & Labels“ entfällt: Die Suche zeigt gespeicherte Filter und „Labels verwalten“ schon selbst.
+  - Alte Adressen (`/today`, `/inbox`, `/calendar`, `/teams`, `/agents`, `/help/…`, deutsche Pfade) leiten per `replaceState` auf die neuen.
+- Nachtrag nach der Abnahme (04.12.2026, f-c0fd8b89):
+  - „Heute“ in der PWA enthält Überfälliges, zuerst (über `includeOverdue` aus Karte `DCFF6097`); „Anstehend“ bleibt ab morgen.
+  - Kein Konto-Popover: Name/Avatar öffnet die Einstellungen; „Abmelden“ unten in der Einstellungsliste, Einladungen als Zahl an „Teams“.
+  - Ein Eintrag „Agenten & Runner“ statt zwei.
+  - Die Seite „Projekte“ wiederholt am Computer den Baum der Seitenleiste nicht.
+  - „Weitere Ansichten“ als Liste unter „Braucht dich“, „Brain“ nur mit Verbindung (Vollmacht oder Kanalnachrichten).
+- Grund: UX-Konzept §2/§3/§7 Schritt 3; jede Funktion an genau einem Ort (Linos Kritik K4), am Handy ohne versteckte Schublade.
+
 ## Genaues Datum auf Touch per Langdruck (04.12.2026, Karte 330C57F8)
 
 - Entscheidung: `Timestamp.svelte` ist die einzige Zeitanzeige. Auf Touch öffnet ein Langdruck (500 ms) eine Blase mit der genauen Berliner Zeit; mit Maus bleibt der Tooltip (`title`). Kurzes Tippen auf die Zeit öffnet wie bisher die Karte.
+- Nachtrag Abnahme R2 (04.12.2026): Die genaue Zeit endet auf MEZ/MESZ statt GMT+n. Board-Karten zeigen „erstellt … · geändert …“. Am Handy stehen die Aufgabenzeiten unter dem Titel statt hinter „Weitere Felder“.
 - Grund: Lino wollte „genaues Datum im Tooltip/Langdruck“. Touch-Geräte zeigen `title` nie. Ein Tippen zum Umschalten würde in klickbaren Karten das Öffnen stören.
 
 ## Plätze-Seite als Lagebild (04.12.2026, Karten 42EBA1D0 und 382D5679)
@@ -88,6 +107,14 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Karte 382D5679 („wartet auf Lino/Vaty“) war nicht begonnen und ist hier mit erledigt (`waitingFor`, Filter „Wartet auf mich“).
   - Mitglieder sehen keines der neuen Felder (ADR 0049 unverändert).
 - Grund: Lino (HITL 4.12. 14:15) sieht nicht, was läuft und wo es hängt, und dass das Brain Aufträge liegen lässt. Die Bewertung kennt nur der Orchestrator; eine zweite Bewertung im Server wäre eine zweite Wahrheit.
+- Nachtrag nach Abnahme f-4db85d4a (Block, 04.12. abends; `contracts/seats.yaml` 1.5.0, Handbuch 1.80.0):
+  - Der Server nimmt die Meldung so an, wie `tools/seats.py` sie schickt: `verdict.code` (deutsch) wird zu `kind`, bei `wartet_berechtigt` wird der Text nach „wartet:“ zu „worauf“, `since` der Bewertung fällt weg („hängt seit“ kommt aus `lastSign`). `verdict`, `history` und `header.verdicts` sind nachsichtig: Unlesbares fällt weg, die Meldung bleibt gültig. Grund: eine abgelehnte Meldung friert die Seite ein, und der Melder fällt nur bei `invalid_arguments` zurück.
+  - Solange der Orchestrator kein `orders` schickt, werden Einträge mit `priorityLabel` „Lino-Auftrag“ im Server zu `orders` und verlassen die Warteschlange; damit stehen Linos Aufträge einmal, im eigenen Bereich, auch für die Apple-App.
+  - Der Satz in `job` gilt als „gerade:“-Zeile, wenn kein `activity` kommt; `lastSign` steht als Uhrzeit („zuletzt aktiv 14:16“) statt „vor 30 Min.“; der Verlauf (`history`, letzte 5 Schritte) ist aufklappbar.
+  - Im Kopf gelten die Zahlen des Brain (`header.verdicts`, auch Plätze ohne Kachel); jeder sichtbare „wartet grundlos“-Platz wandert von „wartet“ nach „hängt“, die Zählregel steht sichtbar unter „hängt“.
+  - Kartentitel: der Orchestrator meldet die Karte als Kurz-ID; der Server setzt den Titel aus Todolino ein, wo der Leser die Karte lesen darf.
+  - Mitglieder (ändert die Zeile oben, Lino 4.12. 14:25): bei Projekten, die sie lesen dürfen, sehen sie das Lagebild des Platzes (`activity` bzw. der `job`-Satz, `verdict`, `history`, `waitingFor`); sonst nur „Belegt“ ohne Text. Aufträge, `idleWithWork`, `verdicts` und Prüfer bleiben beim Besitzer.
+  - Die Kacheln stehen direkt unter den Kopfzahlen; Aufträge und Kontingent folgen darunter, überfällige Aufträge verlinkt der Kopf.
 
 ## „Heute“ enthält Überfälliges, in Zähler und Liste (04.12.2026, Karte DCFF6097)
 
@@ -127,3 +154,11 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Kubus: Einträge aus Kubus-Projekten (lokal-only wie `VoicePrivacy`) liest der Weg OpenAI nicht vor; sie bleiben für den Weg lokal (`localOnlySkipped`). Das ersetzt für diesen Ausbau die frühere Regel „Kubus ohne Sonderregel“ (E34C6945), die für frei gesprochene Lagefragen galt; `kubusNotice` bleibt. Klasse C bleibt per Sprache gesperrt.
   - Ein Zähler und eine Grenze je Person mit T1-5 (`voice_speech_usage`, `SpeechService.book` nur sichtbar gemacht). Recht „Sprache nutzen“ über `voice_grants` (Person oder Team, nur Administratoren vergeben; Administratoren immer; Team ohne Zeile = aus).
 - Grund: Linos Neuzuschnitt; Konzept 046BF783 (Stand 4b6854e), Berechtigungskonzept 6.3. Ein deploybarer Stand statt aller Wege halb.
+
+## Ein IP-Parser, drei Sperrregeln; gemeinsame Helfer je einmal (05.12.2026, Karte 090F504D)
+
+- Entscheidung:
+  - `Security/IPAddress.octets` ist der einzige Zerleger für numerische Adressen. Er entfernt ein Klammerpaar `[…]` und danach die Zone `%…`.
+  - Die Sperrregeln SMTP/S3 (`OutboundGuard`), Webhook (`WebhookTarget`) und Deploy (`DeployNetworkPolicy`) bleiben getrennt (ADR 0025, 0045). Deploy lehnt die Klammer-Schreibweise weiter ab (`DeployNetworkPolicy.octets` gibt bei führendem `[` nil).
+  - Je eine Funktion für Namen/Titel (`boundedText`, Grenze und Fehlercode als Parameter), JSON-Textfeld (`optionalString`), Teillisten (`Array.chunked`) und den APNs-Sender (`APNsSender.configured`). Neue Stellen nutzen diese.
+- Grund: Eine Korrektur am Parser wirkt überall. Verhalten unverändert; `Tests/TodoKitTests/SharedHelperTests.swift` hält die Entscheidungen aller drei Regelwerke als Tabelle fest.

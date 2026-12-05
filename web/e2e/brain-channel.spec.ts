@@ -57,12 +57,13 @@ test.afterAll(async () => {
 	await page?.context().close();
 });
 
-test('empty channel: reachable from the sidebar, friendly empty state', async () => {
+test('empty channel: friendly empty state; "Für dich" links it only with a brain connection', async () => {
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await page.goto('/');
-	const nav = page.locator('#main-nav:visible');
-	await page.getByRole('button', { name: 'Mehr', exact: true }).first().click();
-	await nav.getByRole('button', { name: 'Brain', exact: true }).click();
+	// UX step 3: Brain left the sidebar; until step 4 "Für dich" links it, but only when connected (no mandate, no messages yet).
+	await expect(page.getByRole('navigation', { name: 'Weitere Ansichten' }).getByRole('link', { name: 'Überblick' })).toBeVisible();
+	await expect(page.getByRole('navigation', { name: 'Weitere Ansichten' }).getByRole('link', { name: 'Brain', exact: true })).toHaveCount(0);
+	await page.goto('/brain');
 	await expect(page).toHaveURL(/\/brain$/);
 	await expect(page.getByTestId('view-heading')).toHaveText('Brain');
 	await expect(page.getByTestId('brain-empty')).toBeVisible();

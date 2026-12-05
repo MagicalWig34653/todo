@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { projectTree } from './support/areas';
 
 // Needs a fresh backend database. Run on its own:
 //   npx playwright test e2e/sidebar-rename.spec.ts --project=chromium
@@ -41,8 +42,8 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 320, height: 700 
 		await page.setViewportSize(viewport);
 		const leaf = await nested(4);
 		await page.goto(`/project/${leaf.id}`);
-		if (viewport.width < 700) await page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: 'Menü' }).click();
-		const nav = page.locator('#main-nav');
+		// Sidebar on wide screens, the area "Projekte" on phones (UX step 3).
+		const nav = await projectTree(page);
 		const row = nav.getByTestId('project-item').filter({ hasText: leaf.name }).last();
 		await row.hover();
 		await row.getByRole('button', { name: /Projektmenü/ }).first().click();
