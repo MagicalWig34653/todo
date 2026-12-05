@@ -13,7 +13,8 @@ import { deadlineInfo } from './seats.js';
 export type VerdictTone = 'ok' | 'wait' | 'warn' | 'bad';
 export interface VerdictInfo { kind: SeatVerdictKind; text: string; tone: VerdictTone }
 /** One number per seat; `unknown`: busy seats the Brain gives no verdict for (no tile, or a tile without verdict). Blocked seats are not counted. */
-export interface SituationCounts { working: number; waiting: number; stuck: number; free: number; unknown: number }
+/** `unknown`: busy tiles without a verdict; `hidden`: busy seats the Brain reports only as a number (`hiddenRunning`, no tile). */
+export interface SituationCounts { working: number; waiting: number; stuck: number; free: number; unknown: number; hidden: number }
 
 /** A check that runs longer than this is marked yellow (card 42EBA1D0). */
 export const REVIEW_LONG_MS = 60 * 60 * 1000;
@@ -52,14 +53,13 @@ const whole = (n: number | null | undefined) => (typeof n === 'number' && Number
 /**
  * Counts seats, each once, so the head adds up to the seat line (busy + free) and to the tiles (Abnahme R2 N1). "wartet grundlos" counts as
  * stuck (it is not a justified wait). `header.verdicts` is not used: tools/seats.py counts jobs there (25 + 14 for 23 busy seats).
- * A busy seat without verdict, and the Brain's hidden busy seats, are "ohne Urteil" once the report carries verdicts at all; a report
- * without any verdict (older reporter) counts them as working, as before.
+ * A busy tile without verdict is "ohne Einschätzung" once the report carries verdicts at all (a report without any verdict, from an older
+ * reporter, counts it as working). The Brain's hidden busy seats (`hiddenRunning`) are in no cell but named "ohne Kachel" (Abnahme R3 N1):
+ * they have no tile to look at, and the Brain did judge them, only Todolino gets no seat for them.
  */
 export function situationCounts(seats: readonly Seat[], header: Partial<SeatsHeader> = {}): SituationCounts {
 	const judged = seats.some((s) => busy(s) && (s.verdict || s.waitingFor));
-	const c: SituationCounts = { working: 0, waiting: 0, stuck: 0, free: whole(header.hiddenFree), unknown: 0 };
-	if (judged) c.unknown += whole(header.hiddenRunning);
-	else c.working += whole(header.hiddenRunning);
+	const c: SituationCounts = { working: 0, waiting: 0, stuck: 0, free: whole(header.hiddenFree), unknown: 0, hidden: whole(header.hiddenRunning) };
 	for (const s of seats) {
 		// A card handed over by hand that has not started is none of the four (the summary line counts it as "vergeben").
 		if ((s as { assigned?: boolean }).assigned) continue;
@@ -72,6 +72,25 @@ export function situationCounts(seats: readonly Seat[], header: Partial<SeatsHea
 		else c.stuck += 1;
 	}
 	return c;
+}
+
+/** The parts after the seat line ("19 davon ohne Kachel", "2 ohne Einschätzung") and the muted sentence that explains them (Abnahme R3 N1). */
+export function situationLine(c: Pick<SituationCounts, 'unknown' | 'hidden'>): { parts: string[]; note: string } {
+	const parts: string[] = [];
+	if (c.hidden > 0) parts.push(t('seats.situation.hiddenPart', { count: c.hidden }));
+	if (c.unknown > 0) parts.push(t('seats.situation.unknownPart', { count: c.unknown }));
+	const rule = t('seats.situation.rule');
+	if (c.hidden <= 0) return { parts, note: rule };
+	return { parts, note: `${t(c.hidden === 1 ? 'seats.situation.hiddenNoteOne' : 'seats.situation.hiddenNote', { count: c.hidden })} ${rule}` };
+}
+
+/** An order's question: its text, or for a bare reference the server could not resolve ("Frage 7F3A2B1C-0D7": answered or not readable) a
+ * sentence instead of the code (Abnahme R3 N6). `gone` drops the "Das Brain fragt:" label. */
+export function orderQuestion(o: Pick<BrainOrder, 'question' | 'questionID'>): { text: string; gone: boolean } | null {
+	const q = o.question?.trim();
+	if (!q) return null;
+	if (!o.questionID && /^Frage [0-9A-F]{8}(-[0-9A-F]{1,4})?$/i.test(q)) return { text: t('seats.orders.questionGone'), gone: true };
+	return { text: q, gone: false };
 }
 
 /** Parts of the Brain's note that count again with another rule (jobs, signs of work) or repeat the red line; the head says it per seat. */
