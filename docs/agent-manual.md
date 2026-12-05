@@ -1,4 +1,4 @@
-<!-- manual-version: 1.82.0 -->
+<!-- manual-version: 1.83.0 -->
 # Todolino agent manual
 
 This manual is written for coding agents (Claude Code and others) that work for a person through the Todolino MCP server. It is served by the MCP tool `get_manual`, the MCP resource `todo://manual` and `GET /v1/manual`. Fetch it once at the start of a session and re-read the section you need when unsure. The manual is versioned (see the first line); `get_manual` returns the version and a structured `conventions` object.
@@ -481,6 +481,8 @@ Resources: `todo://manual` (this manual, Markdown), `todo://conventions` (JSON),
 **Changed in 1.77.0:** calls (Telefon T3 server part, card 385ECBD5, new `contracts/calls.yaml` 1.0.0), additive. New tools `start_call` (scope `tasks:write`) and `list_calls` (scope `tasks:read`), see "Calls (ringing the person's iPhone)". The app registers PushKit tokens separately from alert tokens (REST `/v1/push/voip-devices`).
 
 **Changed in 1.76.0:** seats page as a situation picture (cards 42EBA1D0 and 382D5679, `contracts/seats.yaml` 1.3.0), additive, no new tool or scope. `report_seats` takes per seat `activity`, `verdict` and `waitingFor`, in the header `idleWithWork`, per queue entry `reviewer`, and the new list `orders` (the person's orders to you); `get_seats` returns them, `orders` always as a list. Same fallback as `queue`: a malformed value is `invalid_seats`; an older server refuses `orders` with `invalid_arguments`, so retry without it. Members never see these fields.
+
+**Changed in 1.83.0:** seats page, acceptance round 2 (card 42EBA1D0, `contracts/seats.yaml` 1.6.0), additive, no new tool or scope. `header.idleWithWork.reason` is optional (send `{free, ready}` when your round named no reason; the page then says "Das Brain nennt keinen Grund"), and an unreadable `idleWithWork` is dropped instead of refusing the report. For queue entries that become orders, "vergeben: f-…" gets the card of the seat or entry carrying that f-ID and "Frage XXXXXXXX-XX" is resolved to the question (`orders[].questionID`, `question` = its text) where the person may read the project. The page counts its head per seat from each seat's `verdict` (seats without tile or verdict as "ohne Urteil"); `header.verdicts` is kept but not used for the head. Blocked reasons containing "Kontingent" show to members as "Kontingent".
 
 **Changed in 1.81.0:** single sections of a server file (card 491F9845, `contracts/deploy.yaml` 1.18.0, `oauth-mcp.yaml` 1.34.0), additive: new optional parameter `blocks` of `pull_server_changes` and `open_server_changes_pr`. No new tool or scope.
 

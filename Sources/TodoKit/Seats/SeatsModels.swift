@@ -92,7 +92,8 @@ struct SeatsVerdictCounts: Content, Equatable {
 struct SeatsIdleWithWork: Content, Equatable {
     var free: Int
     var ready: Int
-    var reason: String
+    /// 1.6.0: optional; the orchestrator sends none when its round named no reason (the PWA then says so).
+    var reason: String?
 }
 
 /// 1.3.0 (card 42EBA1D0): the Brain's verdict on a busy seat. kind working (arbeitet), waiting (wartet berechtigt auf `text`),
@@ -130,6 +131,8 @@ struct BrainOrder: Content, Equatable {
     var taskID: String?
     var projectID: String?
     var question: String?
+    /// 1.6.0: the question the Brain waits on; only in answers, resolved by the server from "Frage XXXXXXXX-XX" (readable project).
+    var questionID: String?
 }
 
 struct Seat: Content, Equatable {

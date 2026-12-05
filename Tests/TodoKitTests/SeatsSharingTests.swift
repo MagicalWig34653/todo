@@ -172,9 +172,9 @@ final class SeatsSharingTests: XCTestCase {
         }
     }
 
-    func testBlockReasonBecomesOneOfFiveFixedWords() async throws {
+    func testBlockReasonBecomesOneOfSixFixedWords() async throws {
         try await world { w in
-            let reasons = ["Wochenziel": "weeklyGoal", "5-h-Fenster": "timeWindow", "Maschine belastet": "machineLoad", "Platte": "disk", "Kubus bis 14 Uhr": "other"]
+            let reasons = ["Wochenziel": "weeklyGoal", "5-h-Fenster": "timeWindow", "Maschine belastet": "machineLoad", "Platte": "disk", "Codex-Wochenkontingent bis jetzt verbraucht": "quota", "Kontingent gedeckelt": "quota", "Kubus bis 14 Uhr": "other"]
             let ordered = reasons.keys.sorted()
             let seats: [[String: Any]] = ordered.enumerated().map { i, reason in ["id": "claude-\(i + 1)", "kind": "claude", "state": "blocked", "blockReason": reason] }
                 + [["id": "claude-9", "kind": "claude", "state": "blocked"]]
@@ -183,7 +183,7 @@ final class SeatsSharingTests: XCTestCase {
             for (i, reason) in ordered.enumerated() {
                 XCTAssertEqual(got[i]["blockCategory"] as? String, reasons[reason], reason)
             }
-            XCTAssertEqual(got[5]["blockCategory"] as? String, "other", "blocked without reason")
+            XCTAssertEqual(got[ordered.count]["blockCategory"] as? String, "other", "blocked without reason")
             let text = try await raw(w, w.vaty)
             for reason in ordered { XCTAssertFalse(text.contains(reason), reason) }
         }
