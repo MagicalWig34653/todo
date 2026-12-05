@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { signedInPage } from './support/session';
+import { makePdf } from './support/pdf';
 
 // Card 4667F414: a review names the attachments to look at; the others stay reachable but folded away.
 // Against the real backend with a fresh database: scripts/web-check.sh review-attachments
@@ -29,28 +30,6 @@ async function upload(taskID: string, filename: string, mediaType: string, bytes
 	return cap.attachmentID;
 }
 const image = (name: string) => readFileSync(resolve(IMAGES, `${name}.png`));
-/** A small real PDF with one line of text per page (pdf.js must be able to draw it). */
-function makePdf(pages: string[][]): Buffer {
-	const objs: string[] = ['<</Type/Catalog/Pages 2 0 R>>', '', '<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>'];
-	const kids: string[] = [];
-	for (const lines of pages) {
-		const text = lines.map((l, i) => `BT /F1 ${i === 0 ? 22 : 13} Tf 50 ${780 - i * 30} Td (${l}) Tj ET`).join('\n');
-		objs.push(`<</Length ${text.length}>>stream\n${text}\nendstream`);
-		objs.push(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</Font<</F1 3 0 R>>>>/Contents ${objs.length} 0 R>>`);
-		kids.push(`${objs.length} 0 R`);
-	}
-	objs[1] = `<</Type/Pages/Kids[${kids.join(' ')}]/Count ${kids.length}>>`;
-	let out = '%PDF-1.4\n';
-	const offsets = objs.map((o, i) => {
-		const at = out.length;
-		out += `${i + 1} 0 obj${o}endobj\n`;
-		return at;
-	});
-	const xref = out.length;
-	out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${offsets.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}`;
-	out += `trailer<</Size ${objs.length + 1}/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF\n`;
-	return Buffer.from(out, 'latin1');
-}
 const PDF = makePdf([
 	['Konzept Regenkarte', 'Ziel: Regen der naechsten zwei Stunden auf einen Blick.', 'Farben: hell = wenig, dunkel = viel Regen.'],
 	['Seite 2: Offene Fragen', 'Soll die Karte auch Gewitter zeigen?']
@@ -165,7 +144,7 @@ test('more than six files: a PDF behind "Alle … Dateien zeigen" still shows as
 	const projectID = (await (await page.request.get(`/v1/tasks/${named.id}/context`)).json()).task.projectID as string;
 	const id = (await post<{ id: string }>('/v1/tasks', { projectID, title: 'Sieben Entwürfe' })).id;
 	const pics: string[] = [];
-	for (let n = 1; n <= 7; n++) pics.push(await upload(id, `skizze-${n}.png`, 'image/png', image('windkarte')));
+	for (let n = 1; n <= 7; n++) pics.push(await upload(id, `skizze-${n}.png`, 'image/png', Buffer.concat([image('windkarte'), Buffer.from(`#${n}`)]))); // unique bytes: equal files show once (card BE8064D1)
 	const pdf = await upload(id, 'Konzept-Skizzen.pdf', 'application/pdf', PDF);
 	await post(`/v1/tasks/${id}/review`, { summary: 'Sieben Skizzen und das Konzept.', agentName: 'Claude Code', attachmentIDs: [...pics, pdf] });
 	await openReviews();
@@ -183,7 +162,7 @@ test('card detail: named files at the review, the other attachments folded but r
 	// One way to fold, the same words and numbers in both places: the two files the review names are not "other" files.
 	const others = dialog().getByTestId('attachments-fold');
 	const chat = dialog().getByTestId('chat-files-toggle');
-	await expect(others).toHaveText('Übrige Anhänge der Karte (2)');
+	await expect(others).toHaveText('Ältere Anhänge (2)');
 	await expect(chat).toHaveText('Übrige Dateien im Chat (2)');
 	await expect(others).toHaveAttribute('aria-expanded', 'false');
 	await expect(dialog().getByTestId('attachment')).toHaveCount(0);
@@ -196,9 +175,11 @@ test('card detail: named files at the review, the other attachments folded but r
 	await expect(dialog().getByTestId('comment-attachment').filter({ hasText: 'alter-entwurf' })).toHaveCount(0);
 	await others.click();
 	await expect(dialog().getByTestId('attachment')).toHaveCount(2);
+	// The review marked the older result files superseded (card BE8064D1): they wait in the closed group "Überholt" inside the fold.
+	await dialog().getByTestId('attachments-superseded').locator('summary').click();
 	await expect(dialog().getByTestId('attachment').first()).toBeVisible();
-	await expect(dialog().getByTestId('attachments-list')).toContainText('alter-entwurf-wind.png');
-	await expect(dialog().getByTestId('attachments-list')).not.toContainText('regenkarte-neu.png');
+	await expect(dialog().getByTestId('attachments-superseded')).toContainText('alter-entwurf-wind.png');
+	await expect(dialog().getByTestId('attachments-superseded')).not.toContainText('regenkarte-neu.png');
 });
 
 test('card detail without a list stays as before', async () => {
@@ -221,7 +202,7 @@ async function seedMany() {
 	many.id = (await post<{ id: string }>('/v1/tasks', { projectID, title: many.title })).id;
 	const pics = ['radarkarte', 'windkarte', 'temperaturkarte'];
 	const ids: string[] = [];
-	for (let n = 1; n <= 209; n++) ids.push(await upload(many.id, `entwurf-${String(n).padStart(3, '0')}.png`, 'image/png', image(pics[n % 3])));
+	for (let n = 1; n <= 209; n++) ids.push(await upload(many.id, `entwurf-${String(n).padStart(3, '0')}.png`, 'image/png', Buffer.concat([image(pics[n % 3]), Buffer.from(`#${n}`)]))); // unique bytes: equal files would show once (card BE8064D1)
 	const pdf = await upload(many.id, 'Konzept-Startseite.pdf', 'application/pdf', PDF);
 	await post(`/v1/tasks/${many.id}/review`, {
 		summary: 'Neue Startseite: zehn Entwürfe und das Konzept. Bitte die Auswahl ansehen.', reviewerID: me, attachmentIDs: [...ids.slice(-10), pdf]
@@ -342,11 +323,11 @@ for (const width of [390, 1280]) {
 			// Card with 210 attachments: the 199 other ones unfolded, then the other files in the chat unfolded.
 			await openCard(many.title);
 			const fold = dialog().getByTestId('attachments-fold');
-			await expect(fold).toHaveText('Übrige Anhänge der Karte (199)');
+			await expect(fold).toHaveText('Ältere Anhänge (199)');
 			await fold.click();
 			await expect(dialog().getByTestId('attachment')).toHaveCount(199);
 			await place(fold, 'top', 72);
-			await clear(fold, 'row "Übrige Anhänge der Karte"');
+			await clear(fold, 'row "Ältere Anhänge"');
 			await shot('viele-anhaenge');
 			const chat = dialog().getByTestId('chat-files-toggle');
 			await expect(chat).toHaveText('Übrige Dateien im Chat (199)');
