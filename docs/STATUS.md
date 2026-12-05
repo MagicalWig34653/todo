@@ -58,6 +58,15 @@
   - Je ein Bild vor dem Tippen, dann 0,5–9 s danach. Die Stelle vor dem Tippen ist rot gestrichelt, der Zähler steht unter jedem Bild.
   - Die alten Bilder `vorher-/nachher-hell|dunkel.png` sind entfernt.
 
+## 06.12.2026 (Runde 4): PWA mobil – Labels mit langen Namen brachen nicht um, behoben (Karte `0127E0DD`, f-bca90721; Branch `fix/pwa-mobil-breite-r4`, kein Deploy)
+
+- **Lücke der Messung:** Bisher zählte nur, was die Seite verbreitert. Text, der in einer Board- oder Übersichtsbahn über seine Karte hinauslief, war ausgenommen, und abgeschnittener Text in einer Box ebenso. Neue Messung „nicht umbrochen“ in `web/e2e/mobile-wide-card.spec.ts`: Jede Textzeile mit einer Kette ab 25 Zeichen ohne Leerzeichen darf über keine Box um sie hinauslaufen, bis zum nächsten gewollten Seitwärts-Scroller. Absichtlich mit „…“ oder line-clamp gekürzter Text zählt nicht.
+- **Rot belegt (WebKit und Chromium):** Label-Chips brechen nicht um (`flex`/`inline-flex` ohne Umbruch). In der Suche („Labels verwalten“) wird die Seite 497 statt 375 px breit, auf dem Board läuft der Chip 214 px über die Karte.
+- **Fix:** `max-w-full` und `[overflow-wrap:anywhere]` für die Chips in `SearchView`, `ProjectBoard`, `TaskLabels` und `QuickAdd`. `break-words` reicht nicht, weil es die Mindestbreite eines Flex-Elements nicht senkt.
+- **Mehr Stellen mit Kette:** Frage- und Review-Chat, Fragetext, Label, Projektkommentar, Inline-Code.
+- **CI:** `scripts/e2e-ci.sh` fährt `mobile-wide-card` jetzt in Chromium und WebKit (Firefox kann die iPhone-Emulation nicht).
+- **Tests:** lokal 12/12 in WebKit und Chromium, 68 Messungen mit „nicht umbrochen: 0“. Neue Bildtests (nur mit `ZOOM_SHOTS`): Label vorher/nachher in Suche und Board, Deploy-Aktion je Datei vorher (12 px, Zoom) und nachher (16 px), jeweils markiert und mit „Hier prüfen“.
+
 ## 05.12.2026 (Runde 3): PWA mobil – lange Ketten ohne Leerzeichen (Karte `0127E0DD`, f-bca90721; Branch `fix/pwa-mobil-breite-r3`, nur Test, kein Deploy)
 
 - **Linos Antwort auf Frage `1C9CF90B`:** „Lange Zeilen ohne Leerzeichen wurden nicht umbrochen.“
