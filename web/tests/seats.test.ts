@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createApi, type Seat, type SeatsSnapshot, type SeatsTeamVisibility, type SharedSeat, type SharedSeats } from '../src/lib/api';
 import {
-	STALE_AFTER_MS, ampelInfo, blockCategoryText, codexLines, codexText, deadlineInfo, freeForBrainText, groupSeats, groupTitle, isStale, lastReportText, lastSignText,
+	STALE_AFTER_MS, ampelInfo, blockCategoryText, codexLines, deadlineInfo, freeForBrainText, groupSeats, groupTitle, isStale, lastReportText, lastSignText,
 	nextResetText, otherProjectHint, ownerOnlyText, seatBlockedText, seatCardRef, seatCounts, seatShowsOtherProject, seatStateInfo, seatsLayout, seatsView,
 	sharedIntroText, sharedNoSeatsText, sharedStaleText, sharedTitle, sinceText, summaryText, teamLabel, visibleToText, withInstant, pickableHits, instantErrorText, seatName } from '../src/lib/seats';
 import { instantSlot } from '../src/lib/seatsQueue';
@@ -72,11 +72,7 @@ describe('header texts', () => {
 		expect(freeForBrainText(null)).toBeNull();
 		expect(freeForBrainText(undefined)).toBeNull();
 	});
-	it('puts used and allowed Codex share together', () => {
-		expect(codexText({ codexUsedPct: 34, codexAllowedPct: 50 })).toBe('34 % verbraucht · 50 % erlaubt');
-		expect(codexText({ codexUsedPct: 34.4, codexAllowedPct: null })).toBe('34 % verbraucht');
-		expect(codexText({ codexAllowedPct: 50 })).toBe('50 % erlaubt');
-		expect(codexText({})).toBeNull();
+	it('puts used and allowed Codex share on two short lines', () => {
 		// Two short lines instead of one that wraps at random in the 4-column header (acceptance R4, 1280 px).
 		expect(codexLines({ codexUsedPct: 55, codexAllowedPct: 6 })).toEqual({ main: '55 % verbraucht', sub: '6 % erlaubt' });
 		expect(codexLines({ codexAllowedPct: 6 })).toEqual({ main: '6 % erlaubt', sub: null });

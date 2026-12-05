@@ -4,7 +4,6 @@
  * `tests/reviewVariants.test.ts` compares it with the Swift constant.
  */
 export const REVIEW_UNDO_MINUTES = 5;
-export const REVIEW_UNDO_WINDOW_MS = REVIEW_UNDO_MINUTES * 60_000;
 
 /**
  * How long the undo banner after a decision stays (card 4411DBA1, Lino 5.12.: "30 Sekunden Sichtbarkeit reichen"). The
