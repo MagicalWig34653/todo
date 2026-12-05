@@ -3,7 +3,7 @@
 ## 05.12.2026: Review nennt die anzusehenden Anhänge (Karte `4667F414`, f-c08545c4, Branch `k1/review-anhaenge`)
 
 - `request_review` (MCP und REST) nimmt optional `attachmentIDs` (1 bis 20 fertige Anhänge derselben Karte, jeder Typ; sonst 422 `invalid_review_attachments`). Vertrag `command-center.yaml` 1.15.0, Handbuch 1.82.0, Migration `AddReviewAttachments`.
-- PWA: die Review zeigt nur diese Dateien; die übrigen Anhänge der Karte sind unter „Übrige Anhänge der Karte (n)“ eingeklappt. Ohne Liste wie bisher. Apple-App unverändert.
+- PWA: die Review zeigt nur diese Dateien; die übrigen Anhänge der Karte sind unter „Übrige Anhänge der Karte (n)“ eingeklappt. Im Karten-Chat sind die reinen Datei-Nachrichten dann ebenfalls eingeklappt. Ohne Liste wie bisher. Apple-App unverändert.
 - Tests: `ReviewAttachmentsTests` (rot: 23 Fehlschläge vor der Umsetzung), E2E `web/e2e/review-attachments.spec.ts`; Bilder `docs/screenshots/4667f414/`. Kein Deploy.
 
 ## Nachtrag 04.12.2026 – Blöcke holen (Karte `491F9845`, Erwartung f-15fd813d; Branch `k1/bloecke-holen`, kein Deploy)

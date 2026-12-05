@@ -102,6 +102,13 @@ test('card detail: named files at the review, the other attachments folded but r
 	await expect(folded.getByTestId('attachment').first()).toBeHidden();
 	// No second place shows the older pictures unfolded.
 	await expect(dialog().getByTestId('card-gallery')).toHaveCount(0);
+	// The card chat does not unfold them either: its file messages wait behind one button.
+	await expect(dialog().getByTestId('comment-attachment')).toHaveCount(0);
+	const toggle = dialog().getByTestId('chat-files-toggle');
+	await toggle.click();
+	await expect(dialog().getByTestId('comment-attachment').first()).toBeVisible();
+	await toggle.click();
+	await expect(dialog().getByTestId('comment-attachment')).toHaveCount(0);
 	await folded.locator('summary').click();
 	await expect(folded.getByTestId('attachment')).toHaveCount(2);
 	await expect(folded.getByTestId('attachment').first()).toBeVisible();
@@ -115,6 +122,8 @@ test('card detail without a list stays as before', async () => {
 	await expect(dialog().getByTestId('attachments-folded')).toHaveCount(0);
 	await expect(dialog().getByTestId('attachment')).toHaveCount(1);
 	await expect(dialog().getByTestId('attachment')).toBeVisible();
+	await expect(dialog().getByTestId('chat-files-toggle')).toHaveCount(0);
+	await expect(dialog().getByTestId('comment-attachment')).toHaveCount(1);
 });
 
 for (const width of [390, 1280]) {
@@ -125,7 +134,7 @@ for (const width of [390, 1280]) {
 			await openCard(named.title);
 			await loaded();
 			await noOverflow();
-			await dialog().getByTestId('review-files').evaluate((el) => el.scrollIntoView({ block: 'start' }));
+			await dialog().getByTestId('review-files').evaluate((el) => el.scrollIntoView({ block: 'center' }));
 			await page.waitForTimeout(400);
 			await page.screenshot({ path: `${SHOTS}/review-${width}-${name}.png` });
 			await dialog().getByTestId('attachments-folded').evaluate((el) => el.scrollIntoView({ block: 'center' }));

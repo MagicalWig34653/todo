@@ -1001,6 +1001,8 @@ export const de = {
 	'cc.review.title': 'Review angefordert von {who}',
 	'cc.review.note': 'Notiz (nötig bei Änderungswunsch)',
 	'cc.review.accept': 'Freigeben',
+	'cc.review.files.chatShow': 'Datei-Nachrichten einblenden ({count})',
+	'cc.review.files.chatHide': 'Datei-Nachrichten ausblenden ({count})',
 	'cc.review.files.title': 'Zum Ansehen ({count})',
 	'cc.review.files.missing': 'Nicht mehr vorhandene Dateien: {count}',
 	'cc.review.files.open': 'Groß ansehen',

@@ -3,7 +3,7 @@
 ## Checkpoint 05.12.2026: Anhänge am Review (`4667F414`, f-c08545c4)
 
 - Stand: Server, PWA, Vertrag und Handbuch auf `k1/review-anhaenge`; Details in STATUS.
-- Nächster Schritt: PR, CI, Merge. Kein Deploy, kein TestFlight.
+- PR #58; Merge nach grüner CI. Kein Deploy, kein TestFlight. Nach dem Merge: Abnahme.
 
 ## Checkpoint 05.12.2026 – Doppelte Helfer (`090F504D`, f-e53172a1)
 

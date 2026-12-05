@@ -646,7 +646,7 @@
 					{/if}
 
 					<div class="border-t pt-5">
-						<CardConversation taskID={task.id} readOnlyReason={canComment ? undefined : needCommentText} onchanged={() => onchanged?.()} onattached={changed} />
+						<CardConversation taskID={task.id} foldFiles={named.length > 0} readOnlyReason={canComment ? undefined : needCommentText} onchanged={() => onchanged?.()} onattached={changed} />
 					</div>
 
 					{:else if tab === 'history'}
