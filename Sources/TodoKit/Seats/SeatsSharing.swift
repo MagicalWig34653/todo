@@ -91,13 +91,14 @@ struct SharedSeats: Content, Equatable {
 }
 
 extension SeatsService {
-    /// "Wochenziel", "5-h-Fenster", "Maschine belastet", "Platte"; anything else (and no reason) is "other".
+    /// "Wochenziel", "5-h-Fenster", "Maschine belastet", "Platte", "…Kontingent…"; anything else (and no reason) is "other".
     static func blockCategory(_ reason: String?) -> String {
         let r = (reason ?? "").trimmingCharacters(in: .whitespaces).lowercased()
         if r.hasPrefix("wochenziel") { return "weeklyGoal" }
         if r.hasPrefix("5-h-fenster") || r.hasPrefix("5h-fenster") || r.hasPrefix("5-h fenster") { return "timeWindow" }
         if r.hasPrefix("maschine belastet") { return "machineLoad" }
         if r.hasPrefix("platte") { return "disk" }
+        if r.contains("kontingent") { return "quota" }   // 1.6.0 (Abnahme R2 N5): Codex-Wochenkontingent, Kontingent gedeckelt
         return "other"
     }
 
