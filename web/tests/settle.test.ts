@@ -31,6 +31,39 @@ describe('settle', () => {
 		expect(settle.status(['question:a'])).toBeNull();
 	});
 
+	it('goneAfter counts only entries done after a counter was asked for (card 82DC34E0)', async () => {
+		const asked = Date.now();
+		const run = settle.run('question:g', 'Beantwortet', async () => true);
+		await vi.advanceTimersByTimeAsync(CONFIRM_MS + COLLAPSE_MS);
+		expect(await run).toBe(true);
+		expect(settle.goneAfter('question:', asked)).toBe(1);
+		expect(settle.goneAfter('review:', asked)).toBe(0);
+		// A counter asked after the answer already leaves it out: nothing to take off.
+		expect(settle.goneAfter('question:', Date.now())).toBe(0);
+		settle.forget('question:g');
+		expect(settle.goneAfter('question:', asked)).toBe(0);
+	});
+
+	it('holds a done entry while a dialog is open: the list behind reloads only after it closes (card 82DC34E0)', async () => {
+		let open = true;
+		vi.stubGlobal('document', { querySelector: (sel: string) => (open && sel.includes('dialog') ? {} : null) });
+		try {
+			const run = settle.run('question:d', 'Beantwortet', async () => true);
+			await vi.advanceTimersByTimeAsync(CONFIRM_MS + COLLAPSE_MS);
+			expect(await run).toBe(true);
+			settle.release('question:d');
+			await vi.advanceTimersByTimeAsync(HOLD_MS * 3);
+			expect(settle.gone(['question:d'])).toBe(true);
+			open = false;
+			await vi.advanceTimersByTimeAsync(HOLD_MS - 1);
+			expect(settle.gone(['question:d'])).toBe(true);
+			await vi.advanceTimersByTimeAsync(1000);
+			expect(settle.gone(['question:d'])).toBe(false);
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+
 	it('forget shows a done entry again at once (an undone decision)', async () => {
 		const run = settle.run('review:u', 'Freigegeben', async () => true);
 		await vi.advanceTimersByTimeAsync(CONFIRM_MS + COLLAPSE_MS);

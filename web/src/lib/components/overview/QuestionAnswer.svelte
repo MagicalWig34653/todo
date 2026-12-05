@@ -37,8 +37,10 @@
 		runner?: boolean;
 		/** `answered`: false after a refused answer (the card shows again, the notice says why). */
 		onanswered: (answered: boolean) => void | Promise<void>;
+		/** In a personal list the card leaves at once when it is handed to somebody else. */
+		handoverLeaves?: boolean;
 	}
-	let { createdAt, answeredAt, id, prompt, options, blocking = false, askedBy, context, size = 'sm', onopen, bare = false, projectID, assigneeID, assigneeName, runner = false, onanswered }: Props = $props();
+	let { createdAt, answeredAt, id, prompt, options, blocking = false, askedBy, context, size = 'sm', onopen, bare = false, projectID, assigneeID, assigneeName, runner = false, onanswered, handoverLeaves = false }: Props = $props();
 
 	let text = $state('');
 	let busy = $state(false);
@@ -72,7 +74,7 @@
 		</div>
 	</div>
 	{/if}
-	<Responsibility kind="question" {id} {projectID} {assigneeID} {assigneeName} {runner} onchanged={() => onanswered(true)} />
+	<Responsibility kind="question" {id} {projectID} {assigneeID} {assigneeName} {runner} leaveKey={handoverLeaves ? settleKey.question(id) : undefined} onchanged={() => onanswered(true)} />
 	{#if options.length > 0}
 		<OptionButtons {size} items={options.map((o) => ({ key: o, label: o }))} onpick={(o) => send(o)} disabled={busy} label={t('cc.question.pick')} testid="question-option" />
 	{/if}

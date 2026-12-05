@@ -389,6 +389,12 @@ final class ChatAssistantTests: XCTestCase, @unchecked Sendable {
         func state(_ id: UUID) -> String? { list.first { ($0["id"] as? String) == id.uuidString }?["assistantState"] as? String }
         XCTAssertEqual(state(answered), "answered")
         XCTAssertEqual(state(forwarded), "brain")
+        // Card 8727B0D2: the hand-over is a small mark on the message (server reaction), not a hint text.
+        func marks(_ id: UUID) -> [[String: Any]] { list.first { ($0["id"] as? String) == id.uuidString }?["reactions"] as? [[String: Any]] ?? [] }
+        XCTAssertEqual(marks(forwarded).first?["kind"] as? String, "forwarded")
+        XCTAssertEqual(marks(forwarded).first?["actorKind"] as? String, "server")
+        XCTAssertEqual(marks(forwarded).first?["note"] as? String, "Brain")
+        XCTAssertTrue(marks(answered).isEmpty, "an answered message gets no hand-over mark")
         XCTAssertNil(state(untouched), "a message the server never handled carries no state")
         let agentReply = try XCTUnwrap(list.first { ($0["authorKind"] as? String) == "agent" })
         XCTAssertNil(agentReply["assistantState"])

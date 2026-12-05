@@ -216,6 +216,16 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - `settle` hält einen erledigten Eintrag nach Erfolg noch 5 s versteckt; Rückgängig und Fehler geben ihn sofort frei (`forget`).
 - Grund: Lino 5.12.: „Ursache zentral beheben, nicht je Ansicht“. Alle Ansichten lesen über `api.ts` und blenden über `settle` aus; damit gilt der Fix überall. Keine Versionsnummern pro Liste nötig.
 
+## Nach einer Aktion stimmen Zähler und Name sofort (05.12.2026, Karte 82DC34E0, Nachforderung)
+
+- Entscheidung:
+  - Die Zähler im Projekt-Überblick (Reiter-Zahl, Kopfzeile „Offene Fragen/Fällige Reviews“, „Alle (n)“) ziehen Einträge ab, die `settle` gerade ausblendet. Sie folgen damit der Liste und nicht erst dem langsamen Nachladen.
+  - Weitergeben zeigt die gewählte Person sofort (`Responsibility`, lokaler Stand `chosen`). Das gilt, bis die Liste sie liefert, bei Ablehnung bis zur Rücknahme, höchstens 20 s.
+  - Unter „Für mich“ verlässt eine weitergegebene Karte die Liste sofort wie eine beantwortete (`leaveKey` → `settle`). Das Laden dort läuft in einer Warteschlange (wie `CommandCenter.refresh`).
+  - In der geöffneten Karte verhalten sich Frage und Review wie in den Listen (`SettleSlot`, gleiche Schlüssel): Sie sind sofort bestätigt und weg, das Nachladen füllt danach nur das Ergebnis ein.
+  - `settle` hält erledigte Einträge 5 s ab dem Schließen des letzten Dialogs. Das Nachladen der Listen dahinter bleibt aufgeschoben (Fokus, Tippen), statt es während des Dialogs zu erzwingen.
+- Grund: Die Abnahme sah nach dem ersten Fix etwa 5 s alte Zähler. Beim Weitergeben stand bis zu 5 s noch die alte Person. Ein Nachladen, das vor der Aktion begann, liefert den alten Stand; die Anzeige darf darauf nicht warten.
+
 ## Exporte ohne Oberflächennutzung gelöscht, auch wenn Tests sie prüfen (05.12.2026, Karte F3B8C445)
 
 - Entscheidung: 23 Exporte in `web/src/lib` ohne Treffer außerhalb ihrer Definition und ihrer Tests sind gelöscht (Liste: `docs/pflege/2026-12-05.md`). Ihre Tests fallen mit weg, außer sie prüfen verbliebenes Verhalten (dann über die weiter genutzte Funktion). `web/tests/deadExports.test.ts` hält die Namen draußen.
@@ -260,6 +270,18 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Der Server bleibt unverändert: die Vorschau-Route liefert weiter nur Bilder, PDFs liest die PWA über `/download`.
   - Einklappen von Dateien geht überall über `FoldToggle` mit dem Wort „Übrige …“; gezählt werden nur Dateien, die die offene Review nicht nennt.
 - Grund: Am Handy laden Browser ein PDF herunter oder zeigen eingebettet nur die erste Seite; die Standalone-PWA verlässt man mit einem neuen Tab. Ein eingebettetes PDF bräuchte dazu eine gelockerte Sandbox-CSP an der Download-Route. Eine Einklapp-Bedienung statt zwei vermeidet widersprüchliche Zahlen (Abnahme B3).
+
+## Eingangsbestätigung ist eine Reaktion, keine Antwort (05.12.2026, Karte 8727B0D2)
+
+- Entscheidung:
+  - Eine Tabelle `comment_reactions` (Ziel: Kommentar oder Nachricht des Brain-Kanals; Art `received`, `forwarded`, `working`, `done`; Handelnder Person, Agent oder Server; `note`, bei `forwarded` Pflicht: an wen). Eine Reaktion je Handelnden und Art, erneutes Setzen ändert nur den Hinweis. Kein zweites System neben Antworten: `add_comment` bleibt für Inhalt.
+  - REST `PUT/DELETE /v1/tasks/{id}/comments/{cid}/reactions/{art}` und MCP `react_to_comment {commentID, reaction, note?}` (Scope `comments:write`, Kommentarrecht) teilen `ReactionService`. Reaktionen stehen als `reactions` an der Kommentarliste (REST und `list_comments`) und an Kanalnachrichten.
+  - Die servereigenen Quittungen sind Reaktionen: Der Assistent (ADR 0049) setzt bei der Übergabe `forwarded` (Server, „Brain“) statt eines Hinweistextes; die Quittung „Verstanden, ich habe es an das Brain weitergegeben“ für einen Sprachauftrag ist `forwarded` an der gesprochenen Nachricht statt einer Kanalnachricht (der Text bleibt als gesprochene Antwort im Lauf). `assistantState` bleibt im Vertrag (Mac-Wächter, ältere Clients), die PWA zeigt es nicht mehr als Text.
+  - Personen setzen selbst `received`, `working`, `done` (`forwarded` braucht einen Empfänger und ist für Agenten und den Server).
+  - Handbuch-Regel (1.87.0): eine reine Eingangsbestätigung ist eine Reaktion, keine Antwort.
+  - Reaktionen lösen weder Aktivitätsereignis noch Webhook noch Wächter-Weckruf aus (sie sind keine Nachricht); die Live-Aktualisierung läuft über die Aufgabe.
+- Grund: Lino (5.12. 11:05, HITL): eine reine „weitergegeben“-Nachricht soll ein kleines Icon an seiner Nachricht sein, wie Reaktionen bei WhatsApp. Eine eigene Tabelle statt Spalte am Kommentar, weil mehrere Handelnde mehrere Marken setzen und der Brain-Kanal (andere Tabelle) dieselbe Darstellung braucht.
+- Offen: Die Quittung des Mac-Wächters (`tools/chat_waechter.py` im Orchestrator, schreibt „Ein Agent hat die Nachricht übernommen“ per `add_comment`) liegt außerhalb dieses Repos und sollte auf `react_to_comment` (`working`) umgestellt werden.
 
 ## Einzelne Runner-Bindung widerrufen (05.12.2026, Karte 54374037)
 

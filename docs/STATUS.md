@@ -8,6 +8,56 @@
 - Zurückgestellt laut Entscheidung „Telefon T2, erster Ausbau“ (ENTSCHEIDUNGEN, PR #35): Weg lokal, Rückfrage bei Mac-Ausfall (Szene 03), Wechsel. Kein Serverereignis dafür; die Kapsel zeigt dann den Weg aus `route` an derselben Stelle.
 - Offen: Abnahme, Merge nach PR #35, Deploy (Lino).
 
+## 05.12.2026: Reaktionen an Chat-Nachrichten statt Eingangsbestätigung (Karte `8727B0D2`, f-d91fc349, Branch `k5/chat-reaktionen`; kein Deploy)
+
+- Neu: Tabelle `comment_reactions` (Migration `AddCommentReactions`, SQLite und MariaDB), Reaktionen `received`/`forwarded` (mit `note` = an wen, Pflicht)/`working`/`done` von Personen, Agenten und dem Server. REST `PUT/DELETE /v1/tasks/{id}/comments/{cid}/reactions/{art}`, MCP `react_to_comment {commentID, reaction, note?}`; `reactions` an der Kommentarliste (REST, `list_comments`) und an Kanalnachrichten. Verträge `collaboration.yaml` 1.2.0, `voice.yaml` 1.6.0, `oauth-mcp.yaml` 1.37.0; Handbuch 1.87.0 mit der Regel „reine Eingangsbestätigung ist eine Reaktion, keine Antwort“.
+- Servereigene Quittungen sind Reaktionen: Übergabe des Assistenten (ADR 0049) setzt `forwarded` (Server, „Brain“) statt des Hinweistextes; die Sprachquittung „Verstanden, ich habe es an das Brain weitergegeben“ ist `forwarded` an der gesprochenen Nachricht statt einer Kanalnachricht (der Text bleibt die gesprochene Antwort). `assistantState` bleibt im Vertrag.
+- PWA: `ReactionMarks.svelte` zeigt kleine Icons unten an der Nachricht (Karte, Frage, Review, Brain-Kanal) mit Tooltip; eigene Marken setzen und zurücknehmen. Der Hinweistext „Der Assistent hat das nicht selbst beantwortet …“ entfällt.
+- Tests: Swift `CommentReactionTests` (rot: 5 Tests, 16 Fehlschläge), `ChatAssistantTests`, `VoiceBrainReplyTests` (rot: 18 Fehlschläge in 6 Tests), vitest `reactions.test.ts` (rot: Modul fehlt), E2E `comment-reactions.spec.ts`, `assistant-chat.spec.ts` angepasst. Entscheidung in `docs/ENTSCHEIDUNGEN.md`.
+- Offen: (1) Apple-App zeigt die Marken noch nicht (Teilkarte im Board). (2) Der Mac-Wächter (`tools/chat_waechter.py` im Orchestrator) schreibt seine Quittung noch als Nachricht und sollte `react_to_comment` `working` nutzen.
+## Nachtrag 05.12.2026: Flackern, Nachforderung (Karte `82DC34E0`, f-2f32e840; nur PWA, kein Deploy)
+
+- **Was die Läufe zeigen** (lokal, langsames Netz, ein Nachladen läuft schon beim Tippen):
+  - Review im Überblick freigeben: auf `sha-41968ca` Spur `[true, false, true, false]` (weg, wieder da, weg).
+  - Frage im Überblick beantworten: auf `sha-ffb0279` dieselbe Spur; die Reiter-Zahl bleibt dabei auf 6 statt 5.
+  - Frage weitergeben im Überblick: kein Zurückspringen. Auf main (`sha-a52a395`) steht aber etwa 5 s noch „Für Anna“.
+    - Die frühere Spur `[false, true, false, true]` war ein Messfehler: Sie zählte „Ben“ in der offenen Auswahlliste mit. Die Spur liest jetzt nur die Zeile „Für …“.
+  - „Für mich“ (beantworten, weitergeben): kein Flackern, die Ansicht übernimmt nur das neueste Laden. Weitergeben ließ die Karte dort aber über 7 s stehen.
+  - Die Aussage im Review „alle drei Aktionen auf main rot“ war zu weit; richtig ist die Liste oben.
+- **Fix:**
+  - Die Zähler im Überblick ziehen ausgeblendete Einträge ab.
+  - Weitergeben zeigt die neue Person sofort.
+  - In „Für mich“ verlässt eine weitergegebene Karte die Liste sofort; das Laden läuft in einer Warteschlange.
+  - Entscheidung in `docs/ENTSCHEIDUNGEN.md`.
+- **Tests:** `web/e2e/no-flicker.spec.ts` mit 8 Fällen, neu Zählerprüfung (1,5 s) und Weitergeben im Überblick (Name in 1,5 s). Läufe mit `E2E_GREP` je Fall in frischer DB (`playwright.config.ts`).
+  - Rot auf main: Weitergeben im Überblick („Für Anna Flacker“ statt „Ben Flacker“).
+  - Grün mit Build: no-flicker 8/8, assignment 18/18, for-you 3/3, answer-no-jump 4/4, review-undo 4/4.
+  - vitest 1235, svelte-check 0 Fehler.
+- **HITL 18:20 auf dem Deploy `sha-24678a8` („noch da“, „Karte groß offen dauert ewig“), lokal mit diesem Image nachgestellt:**
+  - Neue E2E `web/e2e/card-detail-latency.spec.ts`: Handy 390, jede Anfrage 300 ms später, echter Live-Kanal (`/v1/sync/wait`), Ben ändert direkt nach dem Tippen etwas.
+    - Die Spec misst sechs Fälle: geöffnete Karte und Liste, je beantworten, weitergeben, freigeben.
+    - Sie misst „Tippen → weg“, ob der Eintrag wiederkommt, ob „N warten auf dich“ in 1 s folgt und ob die Liste nach dem Schließen der Karte den Eintrag zeigt.
+  - Rot auf `sha-24678a8`:
+    - Geöffnete Karte: Frage weg nach 1,2–1,6 s, weitergeben 1,2–2,0 s, Review 0,9 s.
+    - Nach dem Schließen zeigt die Liste dahinter den Eintrag noch bis 1 s. Das ist das „noch da“.
+    - In der Liste geht ein Review weg und kommt wieder (`[true, false, true]`).
+    - „warten auf dich“ bleibt alt.
+  - Ursachen:
+    - In der geöffneten Karte war nichts optimistisch. Frage und Review blieben stehen, bis POST, `GET question` und `GET context` nacheinander fertig waren (4 Rundreisen).
+    - Listen hinter einem offenen Dialog laden nicht nach (`liveRefresh.busy`), und `settle` hielt erledigte Einträge nur 5 s ab dem Server-Ok. Nach dem Schließen zeigte die Liste den alten Stand, bis ihr aufgeschobenes Nachladen fertig war.
+    - „N warten auf dich“ und die Reiter-Zahl kamen aus der Server-Zusammenfassung.
+  - Fix:
+    - Frage und Review in der geöffneten Karte stehen in einem `SettleSlot` und sind sofort weg.
+    - `settle.release` startet die 5 s erst, wenn kein Dialog mehr offen ist.
+    - `workspace.attention` zieht ab, was nach der Anfrage der Zahlen erledigt wurde (`settle.goneAfter`).
+    - vitest `settle.test.ts` deckt beide Fälle ab.
+  - Grün mit Build: alle sechs Fälle unter 0,3 s weg, Spur `[true, false]`, der Zähler folgt, die Liste nach dem Schließen ist leer.
+  - Randbefund für `0923C344`: Einzelne Schreibzugriffe dauern in der E2E 5,5–6,5 s, wenn gleichzeitig geschrieben wird (SQLite `busy_timeout` 5 s). Der Deploy nutzt laut `compose.yaml` MariaDB. Die Oberfläche wartet nicht mehr darauf.
+  - Video: `design/flackern/video-vorher.mp4` (`sha-24678a8`) und `video-nachher.mp4`, Handy 390. Skript `design/flackern/video.spec.ts`.
+- **Bilder:** `design/flackern/<vorher|nachher>-<review|frage|weitergeben>-<hell|dunkel>.png`, Handy 390.
+  - Je ein Bild vor dem Tippen, dann 0,5–9 s danach. Die Stelle vor dem Tippen ist rot gestrichelt, der Zähler steht unter jedem Bild.
+  - Die alten Bilder `vorher-/nachher-hell|dunkel.png` sind entfernt.
+
 ## 05.12.2026 (Runde 3): PWA mobil – lange Ketten ohne Leerzeichen (Karte `0127E0DD`, f-bca90721; Branch `fix/pwa-mobil-breite-r3`, nur Test, kein Deploy)
 
 - **Linos Antwort auf Frage `1C9CF90B`:** „Lange Zeilen ohne Leerzeichen wurden nicht umbrochen.“

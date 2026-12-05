@@ -250,6 +250,10 @@ enum ChatAssistant {
         case .skipped(let reason): record.outcome = "brain"; record.reason = reason
         }
         try await record.update(on: db)
+        // Card 8727B0D2: the hand-over is a small mark on the person's message, not a hint text.
+        if record.outcome == "brain", let comment = try await TaskComment.find(record.commentID, on: db) {
+            try await ReactionService.serverReceipt(target: .comment, id: record.commentID, taskID: comment.taskID, kind: .forwarded, note: "Brain", on: db)
+        }
         return outcome
     }
 

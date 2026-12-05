@@ -16,10 +16,12 @@ import { deUsage } from './de-usage.js';
 import { deSeats } from './de-seats.js';
 import { deAssistant } from './de-assistant.js';
 import { dePhone } from './de-phone.js';
+import { deReactions } from './de-reactions.js';
 
 export const de = {
 	...deAssistant,
 	...dePhone,
+	...deReactions,
 	...deVoicePrivacy,
 	...deNotify,
 	...deAssign,
@@ -1701,6 +1703,7 @@ export const de = {
 	'settle.changes': 'Änderungen angefordert',
 	'settle.chosen': 'Gewählt: {variant}',
 	'settle.action': 'Erledigt: {action}',
+	'settle.handedOver': 'Weitergegeben an {name}',
 } as const;
 
 export type MessageKey = keyof typeof de;
