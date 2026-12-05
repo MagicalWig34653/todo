@@ -142,13 +142,6 @@ export function freeForBrainText(n: number | null | undefined): string | null {
 	return n === 1 ? t('seats.accountsOne') : t('seats.accounts', { count: accountFormat.format(n) });
 }
 
-export function codexText(h: Pick<SeatsHeader, 'codexUsedPct' | 'codexAllowedPct'>): string | null {
-	const parts: string[] = [];
-	if (finite(h.codexUsedPct)) parts.push(t('seats.codexUsed', { pct: Math.round(h.codexUsedPct) }));
-	if (finite(h.codexAllowedPct)) parts.push(t('seats.codexAllowed', { pct: Math.round(h.codexAllowedPct) }));
-	return parts.length ? parts.join(' · ') : null;
-}
-
 /** The same share as two lines for the header tile: one line wrapped at random in the 4-column grid at 1280 px. */
 export function codexLines(h: Pick<SeatsHeader, 'codexUsedPct' | 'codexAllowedPct'>): { main: string; sub: string | null } | null {
 	const used = finite(h.codexUsedPct) ? t('seats.codexUsed', { pct: Math.round(h.codexUsedPct) }) : null;

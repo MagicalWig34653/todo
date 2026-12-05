@@ -501,11 +501,6 @@ export function layoutGraph(input: GraphInput, now: Date, full: GraphInput = inp
 	return { rows, nodes, edges: laidEdges, milestones: laidMilestones, laneCount: maxLanes, nowRow, truncated: false };
 }
 
-/** Filters, then lays out. Milestone state always comes from the unfiltered tasks. */
-export function buildTaskGraph(input: GraphInput, f: GraphFilter): GraphLayout {
-	return layoutGraph(filterGraph(input, f), f.now, input);
-}
-
 /**
  * Keeps the first `maxRows` rows. Edges leaving the window continue as a stub to the bottom edge; lane count shrinks to
  * what is still visible.
