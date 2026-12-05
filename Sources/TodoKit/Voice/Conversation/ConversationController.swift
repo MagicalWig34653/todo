@@ -16,7 +16,14 @@ struct ConversationController: RouteCollection {
         c.post(":id", "end", use: end)
         c.post(":id", "turns", use: turn)
         c.webSocket(":id", "stream", maxFrameSize: .init(integerLiteral: WebSocketRealtimeUpstream.maxFrame),
-                    shouldUpgrade: shouldUpgrade, onUpgrade: stream)
+                    shouldUpgrade: { req in req.eventLoop.makeFutureWithTask { try await self.shouldUpgrade(req) } },
+                    onUpgrade: { req, ws in
+                        // Synchronous on the event loop, before the first frame is read: Vapor's async variant starts the
+                        // handler in a Task, and a frame the phone sends right after connecting could arrive before onText.
+                        let inbox = Inbox()
+                        ws.onText { _, text in await inbox.receive(text) }
+                        Task { await self.stream(req, ws, inbox: inbox) }
+                    })
         let m = routes.grouped("v1", "voice", "metrics")
         m.get("turns.csv", use: turnsCSV)
         m.get("conversations.csv", use: conversationsCSV)
@@ -175,10 +182,8 @@ struct ConversationController: RouteCollection {
         return [:]
     }
 
-    @Sendable func stream(_ req: Request, _ ws: WebSocket) async {
-        // Registered before anything else: frames the phone sends while the conversation loads are kept, not lost.
-        let inbox = Inbox()
-        ws.onText { _, text in await inbox.receive(text) }
+    /// `inbox` already receives the phone's frames (registered at the upgrade); they wait there while the conversation loads.
+    @Sendable func stream(_ req: Request, _ ws: WebSocket, inbox: Inbox) async {
         guard let loaded = try? await load(req), let key = req.application.speechConfig.apiKey, let id = loaded.1.id else {
             try? await ws.close(); return
         }
