@@ -5,6 +5,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { signedInPage } from './support/session';
 import { makePdf } from './support/pdf';
+import { showManagementView } from './support/management';
 
 // Card BE8064D1: a variant that is a PDF opens as a PDF (never "Vorschau nicht verfügbar" without a way in), the files of the
 // review count as valid, all others fold under "Ältere Anhänge (n)", a superseded file folds away, equal files show once.
@@ -53,13 +54,16 @@ test.beforeAll(async ({ browser }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	const projectID = (await post<{ id: string }>('/v1/projects', { name: 'ShowerNow' })).id;
 
+	await showManagementView(page, projectID);
 	variantTask.id = (await post<{ id: string }>('/v1/tasks', { projectID, title: variantTask.title })).id;
 	await upload(variantTask.id, 'alter-entwurf-wind.png', 'image/png', image('windkarte'));
 	await upload(variantTask.id, 'alter-entwurf-wind-kopie.png', 'image/png', image('windkarte'));
 	await upload(variantTask.id, 'alter-entwurf-temperatur.png', 'image/png', image('temperaturkarte'));
 	const a = await upload(variantTask.id, 'Konzept-A-Windkarte.pdf', 'application/pdf', pdfA);
 	const b = await upload(variantTask.id, 'Konzept-B-Radarkarte.pdf', 'application/pdf', pdfB);
+	const me = ((await (await page.request.get('/v1/me')).json()) as { id: string }).id;
 	await post(`/v1/tasks/${variantTask.id}/review`, {
+		reviewerID: me,
 		summary: 'Zwei Konzepte als PDF. Bitte eines wählen.',
 		agentName: 'Claude Code',
 		variants: [

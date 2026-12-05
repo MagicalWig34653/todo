@@ -144,7 +144,7 @@ test('more than six files: a PDF behind "Alle … Dateien zeigen" still shows as
 	const projectID = (await (await page.request.get(`/v1/tasks/${named.id}/context`)).json()).task.projectID as string;
 	const id = (await post<{ id: string }>('/v1/tasks', { projectID, title: 'Sieben Entwürfe' })).id;
 	const pics: string[] = [];
-	for (let n = 1; n <= 7; n++) pics.push(await upload(id, `skizze-${n}.png`, 'image/png', image('windkarte')));
+	for (let n = 1; n <= 7; n++) pics.push(await upload(id, `skizze-${n}.png`, 'image/png', Buffer.concat([image('windkarte'), Buffer.from(`#${n}`)]))); // unique bytes: equal files show once (card BE8064D1)
 	const pdf = await upload(id, 'Konzept-Skizzen.pdf', 'application/pdf', PDF);
 	await post(`/v1/tasks/${id}/review`, { summary: 'Sieben Skizzen und das Konzept.', agentName: 'Claude Code', attachmentIDs: [...pics, pdf] });
 	await openReviews();
@@ -175,9 +175,11 @@ test('card detail: named files at the review, the other attachments folded but r
 	await expect(dialog().getByTestId('comment-attachment').filter({ hasText: 'alter-entwurf' })).toHaveCount(0);
 	await others.click();
 	await expect(dialog().getByTestId('attachment')).toHaveCount(2);
+	// The review marked the older result files superseded (card BE8064D1): they wait in the closed group "Überholt" inside the fold.
+	await dialog().getByTestId('attachments-superseded').locator('summary').click();
 	await expect(dialog().getByTestId('attachment').first()).toBeVisible();
-	await expect(dialog().getByTestId('attachments-list')).toContainText('alter-entwurf-wind.png');
-	await expect(dialog().getByTestId('attachments-list')).not.toContainText('regenkarte-neu.png');
+	await expect(dialog().getByTestId('attachments-superseded')).toContainText('alter-entwurf-wind.png');
+	await expect(dialog().getByTestId('attachments-superseded')).not.toContainText('regenkarte-neu.png');
 });
 
 test('card detail without a list stays as before', async () => {

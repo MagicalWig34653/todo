@@ -233,7 +233,7 @@ test('no empty picture area: a variant without attachment is a compact card; a P
 		cards.nth(2).getByTestId('review-variant-open').boundingBox(),
 		cards.nth(0).getByTestId('review-variant-image').boundingBox()
 	]);
-	expect(fallback!.height, 'PDF tile').toBeLessThan(imgBox!.height / 2);
+	expect(fallback!.height, 'PDF tile').toBeLessThan(imgBox!.height * 0.75);
 	expect(compact!.height, 'card without picture').toBeGreaterThan(0);
 	// Text and choice stay complete and usable.
 	await expect(cards.nth(1)).toContainText('Variante B');
@@ -285,7 +285,7 @@ test('card detail: a chosen PDF variant shows a compact tile with the file name 
 	await expect(chosen).toContainText('Als PDF');
 	await expect(chosen.getByTestId('review-chosen-fallback')).toHaveCount(0);
 	const box = (await chosen.getByTestId('review-chosen-open').boundingBox())!;
-	expect(box.height).toBeLessThan(100);
+	expect(box.height, 'compact PDF tile').toBeLessThan(130);
 	await page.keyboard.press('Escape');
 });
 

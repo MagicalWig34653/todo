@@ -5,6 +5,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { signedInPage } from './support/session';
 import { longPng } from './support/longImage';
+import { showManagementView } from './support/management';
 
 // Card 992DDF0D: a long screenshot is readable in the in-app viewer. It starts fitted to the width, has fixed zoom steps,
 // zooms with pinch and double tap, and only the picture zooms (never the page).
@@ -59,6 +60,7 @@ test.beforeAll(async ({ browser }) => {
 	page = await context.newPage();
 	cdp = await context.newCDPSession(page);
 	const projectID = (await post<{ id: string }>('/v1/projects', { name: 'Zoomprojekt' })).id;
+	await showManagementView(page, projectID);
 	const taskID = (await post<{ id: string }>('/v1/tasks', { projectID, title })).id;
 	const bytes = longPng(NATURAL.w, NATURAL.h);
 	const cap = await post<{ attachmentID: string; uploadURL: string; token: string }>('/v1/attachments/begin', {
@@ -67,7 +69,8 @@ test.beforeAll(async ({ browser }) => {
 	const put = await page.request.put(cap.uploadURL, { headers: { 'Content-Type': 'application/octet-stream', Authorization: `Bearer ${cap.token}` }, data: bytes });
 	expect(put.status(), 'upload').toBe(204);
 	await post(`/v1/attachments/${cap.attachmentID}/complete`, {});
-	await post(`/v1/tasks/${taskID}/review`, { summary: 'Der lange Screenshot ist da.', agentName: 'Claude Code', attachmentIDs: [cap.attachmentID] });
+	const me = ((await (await page.request.get('/v1/me')).json()) as { id: string }).id;
+	await post(`/v1/tasks/${taskID}/review`, { summary: 'Der lange Screenshot ist da.', reviewerID: me, agentName: 'Claude Code', attachmentIDs: [cap.attachmentID] });
 });
 test.afterAll(async () => {
 	await page?.context().close();

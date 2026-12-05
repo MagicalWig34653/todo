@@ -33,7 +33,8 @@ final class ReviewSupersedeTests: XCTestCase {
     }
 
     private func flag(_ e: Env, _ id: String) async throws -> Bool {
-        let a = try await XCTUnwrap(Attachment.find(UUID(uuidString: id), on: e.f.test.app.db))
+        let found = try await Attachment.find(UUID(uuidString: id), on: e.f.test.app.db)
+        let a = try XCTUnwrap(found)
         return a.supersededAt != nil
     }
 
