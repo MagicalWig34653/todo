@@ -502,6 +502,23 @@ struct DeployService: Sendable {
                 try await app.deployTransport.read(conn, paths: paths)
             }
             result.source = source?.info
+            if let source, var files = result.files {
+                // Card 6D52838B: a conflict whose server content is a version from the history of the commit is an old state.
+                var budget = DeployHistory.compareBytes
+                let conflicts = files.filter { $0.uploadState == "conflict" && $0.held == nil && $0.serverSize != nil }
+                    .prefix(DeployHistory.compareFiles).filter { file in
+                        guard let size = file.serverSize, size <= min(DeployLimits.maxReadFile, budget) else { return false }
+                        budget -= size
+                        return true
+                    }
+                if !conflicts.isEmpty {
+                    let contents = try await app.deployTransport.read(conn, paths: conflicts.map(\.serverPath))
+                    let known = await DeployHistory.known(conflicts.compactMap { f in contents[f.serverPath].map { (f.serverPath, f.path, $0) } },
+                                                          client: source.client, commit: source.info.commit)
+                    for i in files.indices where known.contains(files[i].serverPath) { files[i].uploadState = "older" }
+                    result.files = files
+                }
+            }
             if let source {
                 let excluded = source.files.keys.filter { rules.isExcluded($0) }
                 result.excludedCount = excluded.count

@@ -3,12 +3,15 @@
 	import { untrack } from 'svelte';
 	import { Select } from '#lib/components/ui/select/index.js';
 	import { api, type Attachment, type AttachmentRole } from '#lib/api.js';
-	import { ATTACHMENT_ROLES, checkFile, formatSize, isImage, sha256Hex } from '#lib/attachments.js';
+	import { ATTACHMENT_ROLES, checkFile, formatSize, formatUploadTime, isImage, sha256Hex, shortNames, splitSuperseded } from '#lib/attachments.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { attempt, attemptLoad } from '#lib/notice.svelte.js';
 	import { onMount } from 'svelte';
 	import { sameList, startLiveRefresh } from '#lib/liveRefresh.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import FileText from '@lucide/svelte/icons/file-text';
+	import FileViewer from './files/FileViewer.svelte';
+	import FoldToggle from './files/FoldToggle.svelte';
 
 	/** `readOnlyReason`: without edit rights the list stays, the upload is replaced by this reason. */
 	/** `folded`: attachment IDs shown elsewhere (by the pending review). With them the other files start folded away. */
@@ -18,15 +21,33 @@
 	const folding = $derived(folded.length > 0);
 	const shown = $derived.by(() => {
 		const hide = new Set(folded.map((id) => id.toLowerCase()));
-		return items.filter((a) => !hide.has(a.id.toLowerCase()));
+		// By name (numbers in order): the server lists by ID, which reads as random with many files.
+		return items.filter((a) => !hide.has(a.id.toLowerCase())).sort((a, b) => a.filename.localeCompare(b.filename, 'de', { numeric: true }));
 	});
 	let open = $state(false);
+	let viewing = $state<Attachment | null>(null);
 	let role = $state<AttachmentRole>('reference');
 	let busy = $state(false);
 	let loaded = $state(false);
 	let loadFailed = $state(false);
 	let problem = $state<string | null>(null);
 	let input = $state<HTMLInputElement | null>(null);
+	/** IDs whose full name was tapped open. */
+	let expanded = $state(new Set<string>());
+	const groups = $derived(splitSuperseded(shown));
+	/** Shortened per list, so two names that would look alike stay in full (card 6E62CE6E). */
+	const names = $derived.by(() => {
+		const short = shortNames(items.map((a) => a.filename), 22);
+		return new Map(items.map((a, i) => [a.id, short[i]]));
+	});
+
+	async function setSuperseded(a: Attachment, superseded: boolean) {
+		const ok = await attempt(async () => {
+			const updated = await api.setAttachmentSuperseded(a.id, superseded);
+			items = items.map((x) => (x.id === updated.id ? updated : x));
+		});
+		if (ok) await onchanged?.();
+	}
 
 	async function load() {
 		try {
@@ -102,36 +123,60 @@
 	{:else if loadFailed && items.length === 0}
 		<p class="text-destructive text-xs" role="alert" data-testid="attachments-error">{t('common.loadFailed')} <button type="button" class="underline" onclick={() => attempt(load)}>{t('common.retry')}</button></p>
 	{:else if items.length === 0}<p class="text-muted-foreground text-xs">{t('attachments.empty')}</p>{/if}
-	{#snippet list()}
-	<ul class="flex flex-wrap gap-2">
-		{#each shown as a (a.id)}
-			<li class="w-40 rounded-md border p-1 text-xs" data-testid="attachment">
+	{#snippet tile(a: Attachment)}
+		{@const full = expanded.has(a.id) || names.get(a.id) === a.filename}
+		<li class={['w-40 rounded-md border p-1 text-xs', a.supersededAt && 'opacity-60 grayscale']} data-testid="attachment" data-superseded={a.supersededAt ? 'true' : undefined}>
+			<button type="button" class="block w-full" tabindex="-1" aria-label={`${t('files.view')}: ${a.filename}`} onclick={() => (viewing = a)}>
 				{#if isImage(a.mediaType)}
-					<a href={api.attachmentPreviewURL(a.id)} target="_blank" rel="noopener">
-						<img
-							src={api.attachmentPreviewURL(a.id)}
-							alt={t('attachments.preview', { name: a.filename })}
-							class="h-24 w-full rounded object-cover"
-							loading="lazy"
-						/>
-					</a>
+					<img src={api.attachmentPreviewURL(a.id)} alt={t('attachments.preview', { name: a.filename })} class="h-24 w-full rounded object-cover" loading="lazy" />
 				{:else}
-					<div class="bg-muted text-muted-foreground flex h-24 items-center justify-center rounded">PDF</div>
+					<span class="bg-muted text-muted-foreground flex h-24 items-center justify-center gap-1 rounded"><FileText class="size-6" aria-hidden="true" /><span class="font-semibold">PDF</span></span>
 				{/if}
-				<p class="mt-1 truncate" title={a.filename}>{a.filename}</p>
-				<p class="text-muted-foreground">{t(`attachments.role.${a.role}` as MessageKey)} · {formatSize(a.size)}</p>
+			</button>
+			<!-- Shortened in the middle so -r2/-r3 and the extension stay visible; tapping shows the full name (card 6E62CE6E). -->
+			{#if full}
+				<p class="mt-1 [overflow-wrap:anywhere]" data-testid="attachment-name">{a.filename}</p>
+			{:else}
+				<button
+					type="button"
+					class="mt-1 block w-full text-left [overflow-wrap:anywhere]"
+					title={a.filename}
+					aria-label={t('attachments.showFullName', { name: a.filename })}
+					data-testid="attachment-name"
+					onclick={() => (expanded = new Set(expanded).add(a.id))}>{names.get(a.id)}</button
+				>
+			{/if}
+			<p class="text-muted-foreground">{t(`attachments.role.${a.role}` as MessageKey)} · {formatSize(a.size)}</p>
+			{#if a.createdAt}<p class="text-muted-foreground" data-testid="attachment-time">{t('attachments.uploadedAt', { time: formatUploadTime(a.createdAt) })}</p>{/if}
+			<span class="flex flex-wrap gap-x-3">
+				<button type="button" class="text-ui-accent-ink font-semibold underline" aria-label={`${t('files.view')}: ${a.filename}`} data-testid="file-open" onclick={() => (viewing = a)}>{t('files.view')}</button>
 				<a class="underline" href={api.attachmentDownloadURL(a.id)} download={a.filename}>{t('attachments.download')}</a>
-			</li>
-		{/each}
+				{#if !readOnlyReason}
+					<button type="button" class="text-muted-foreground underline" data-testid="attachment-supersede" onclick={() => setSuperseded(a, !a.supersededAt)}
+						>{a.supersededAt ? t('attachments.markValid') : t('attachments.markSuperseded')}</button
+					>
+				{/if}
+			</span>
+		</li>
+	{/snippet}
+	{#snippet list()}
+	<ul class="flex flex-wrap gap-2" data-testid="attachments-list">
+		{#each groups.current as a (a.id)}{@render tile(a)}{/each}
 	</ul>
+	{#if groups.superseded.length > 0}
+		<details class="rounded-md border" data-testid="attachments-superseded">
+			<summary class="text-muted-foreground cursor-pointer px-2 py-1.5 text-xs font-medium">{t('attachments.supersededGroup', { count: groups.superseded.length })}</summary>
+			<ul class="flex flex-wrap gap-2 px-2 pb-2">
+				{#each groups.superseded as a (a.id)}{@render tile(a)}{/each}
+			</ul>
+		</details>
+	{/if}
 {/snippet}
 	{#if !folding}
 		{@render list()}
 	{:else if shown.length > 0}
-		<details class="rounded-lg border" bind:open data-testid="attachments-folded">
-			<summary class="cursor-pointer px-3 py-2 text-sm font-medium">{t('cc.review.files.others', { count: shown.length })}</summary>
-			<div class="px-3 pb-3">{@render list()}</div>
-		</details>
+		<FoldToggle bind:open label={t('cc.review.files.others', { count: shown.length })} testid="attachments-fold" />
+		{#if open}{@render list()}{/if}
 	{/if}
 	<!-- The native file field stays hidden (it would speak the browser's language); the button opens it and the
 	     chosen file uploads at once, so there is never an active "Hochladen" without a file. -->
@@ -161,3 +206,4 @@
 	{/if}
 	{#if problem}<p role="alert" class="text-destructive text-xs">{problem}</p>{/if}
 </div>
+<FileViewer bind:file={viewing} />

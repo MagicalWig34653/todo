@@ -5,8 +5,6 @@ import type { ProgressNote, Question, Review } from './api.js';
 export const CARD_TABS = ['overview', 'history', 'tech'] as const;
 export type CardTab = (typeof CARD_TABS)[number];
 export const DEFAULT_TAB: CardTab = 'overview';
-/** Tabs that appear only with data. */
-export const DATA_TABS = ['tech'] as const satisfies readonly CardTab[];
 /** The six tab names before UX step 2: old links (mails, bookmarks, app) still open the tab that now holds the content. */
 const LEGACY_TABS: Record<string, CardTab> = { activity: 'history', report: 'history', pipeline: 'tech', changes: 'tech', tests: 'tech' };
 

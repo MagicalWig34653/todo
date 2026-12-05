@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { buildTaskGraph, filterGraph, layoutGraph, limitLayout, neighbourNode, type GraphInput, type GraphTask } from '../src/lib/taskGraph.js';
+import { filterGraph, layoutGraph, limitLayout, neighbourNode, type GraphFilter, type GraphInput, type GraphTask } from '../src/lib/taskGraph.js';
 
 // Performance regression tests for the layout on large boards (deterministic data, generous time limits so a slow CI
 // machine does not flake, but tight enough to catch a quadratic or worse step).
+const buildTaskGraph = (input: GraphInput, f: GraphFilter) => layoutGraph(filterGraph(input, f), f.now, input);
+
 const now = new Date('2026-11-03T12:00:00Z');
 let seed = 42;
 const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);

@@ -172,9 +172,38 @@ final class SeatsSharingTests: XCTestCase {
         }
     }
 
-    func testBlockReasonBecomesOneOfFiveFixedWords() async throws {
+    /// Abnahme f-4db85d4a R4 A1: the seats the Brain reports only as a number reach members as numbers, so their seat line matches the
+    /// owner's (26 seats, 24 busy), without anything about the projects behind them.
+    func testMemberGetsTheSeatsWithoutTileAsNumbersOnly() async throws {
         try await world { w in
-            let reasons = ["Wochenziel": "weeklyGoal", "5-h-Fenster": "timeWindow", "Maschine belastet": "machineLoad", "Platte": "disk", "Kubus bis 14 Uhr": "other"]
+            var report = try linoReport(w)
+            report["header"] = ["note": "Belegt 24", "hiddenRunning": 19, "hiddenFree": 0, "hiddenBlocked": 2]
+            _ = try await put(w, w.lino, report)
+            let list = try await shared(w, w.vaty)
+            let block = try XCTUnwrap(list.first)
+            let counts = try XCTUnwrap(block["counts"] as? [String: Any])
+            XCTAssertEqual(counts["total"] as? Int, 5, "total, free, running, blocked stay the tiles")
+            XCTAssertEqual(counts["running"] as? Int, 2)
+            XCTAssertEqual(counts["hiddenRunning"] as? Int, 19)
+            XCTAssertEqual(counts["hiddenBlocked"] as? Int, 2)
+            XCTAssertNil(counts["hiddenFree"], "zero is left out")
+            XCTAssertNil(block["header"])
+            let text = try await raw(w, w.vaty)
+            XCTAssertFalse(text.contains("Belegt 24"), "the note stays the owner's: \(text)")
+
+            // One report per 5 s: move the first one back so the second is taken.
+            for row in try await SeatSnapshot.query(on: w.db).all() { row.updatedAt = row.updatedAt.addingTimeInterval(-10); try await row.save(on: w.db) }
+            let second = try await put(w, w.lino, try linoReport(w))
+            XCTAssertEqual(second.status, .ok, String(describing: second.body))
+            let again = try await shared(w, w.vaty)
+            let plain = try XCTUnwrap(again.first?["counts"] as? [String: Any])
+            XCTAssertNil(plain["hiddenRunning"]); XCTAssertNil(plain["hiddenBlocked"])
+        }
+    }
+
+    func testBlockReasonBecomesOneOfSixFixedWords() async throws {
+        try await world { w in
+            let reasons = ["Wochenziel": "weeklyGoal", "5-h-Fenster": "timeWindow", "Maschine belastet": "machineLoad", "Platte": "disk", "Codex-Wochenkontingent bis jetzt verbraucht": "quota", "Kontingent gedeckelt": "quota", "Kubus bis 14 Uhr": "other"]
             let ordered = reasons.keys.sorted()
             let seats: [[String: Any]] = ordered.enumerated().map { i, reason in ["id": "claude-\(i + 1)", "kind": "claude", "state": "blocked", "blockReason": reason] }
                 + [["id": "claude-9", "kind": "claude", "state": "blocked"]]
@@ -183,7 +212,7 @@ final class SeatsSharingTests: XCTestCase {
             for (i, reason) in ordered.enumerated() {
                 XCTAssertEqual(got[i]["blockCategory"] as? String, reasons[reason], reason)
             }
-            XCTAssertEqual(got[5]["blockCategory"] as? String, "other", "blocked without reason")
+            XCTAssertEqual(got[ordered.count]["blockCategory"] as? String, "other", "blocked without reason")
             let text = try await raw(w, w.vaty)
             for reason in ordered { XCTAssertFalse(text.contains(reason), reason) }
         }

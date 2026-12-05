@@ -50,7 +50,8 @@ test('set up account and projects, then sign out', async () => {
 
 	if (chromiumPasskey) {
 		await page.getByTestId('account-menu').click();
-		await page.getByRole('button', { name: 'Abmelden' }).click();
+		await page.getByTestId('settings-link-konto').click();
+		await page.getByTestId('settings-logout').click();
 	} else {
 		savedCookies = await page.context().cookies();
 		await page.context().clearCookies();

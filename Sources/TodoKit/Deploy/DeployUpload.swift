@@ -99,6 +99,10 @@ struct DeployPlanDTO: Content {
     let canRollback: Bool
     /// Where the files come from, when the server read them from GitHub itself.
     let source: DeploySourceDTO?
+    /// `superseded`: the newer plan of the same target that replaced this one (card 6D52838B).
+    var supersededBy: UUID? = nil
+    /// Only in the answer of a request: the older open plans of the target this request superseded.
+    var replaced: [UUID]? = nil
 }
 
 struct DeployPlansResponse: Content { let items: [DeployPlanDTO] }
@@ -205,7 +209,7 @@ struct DeployUploadService: Sendable {
             guard let id else { return nil }
             return try await User.find(id, on: db)?.displayName
         }
-        return DeployPlanDTO(
+        var out = DeployPlanDTO(
             id: try p.requireID(), targetID: p.targetID, targetName: target.name, stage: target.stage, kind: p.kind,
             state: Self.isExpired(p) ? "expired" : p.state, ref: p.ref, commitTitle: data.commitTitle,
             note: p.note, sourcePlanID: p.sourcePlanID, taskIDs: data.taskIDs,
@@ -226,6 +230,8 @@ struct DeployUploadService: Sendable {
             // Nothing written, nothing to take back (card A6B8A6E0).
             canRollback: p.wrote && !data.written.isEmpty && ["succeeded", "failed"].contains(p.state) && p.runNumber == latest,
             source: data.github)
+        out.supersededBy = p.supersededBy
+        return out
     }
 
     func get(_ id: UUID) async throws -> DeployPlanDTO {
@@ -271,7 +277,7 @@ struct DeployUploadService: Sendable {
 
     private func prune(_ targetID: UUID) async throws {
         let old = try await DeployPlan.query(on: db).filter(\.$targetID == targetID).filter(\.$runNumber == 0)
-            .filter(\.$state ~~ ["rejected", "expired", "failed"]).sort(\.$createdAt, .descending).offset(DeployUploadLimits.keptClosed).limit(100).all()
+            .filter(\.$state ~~ ["rejected", "expired", "superseded", "failed"]).sort(\.$createdAt, .descending).offset(DeployUploadLimits.keptClosed).limit(100).all()
         for p in old {
             let id = try p.requireID()
             try await DeployBlob.query(on: db).filter(\.$planID == id).delete()
@@ -428,6 +434,15 @@ struct DeployUploadService: Sendable {
             // A chosen selection checks only what it touches; the rest of Todolino's knowledge stays as it is.
             let checked = request.only == nil ? last : last.filter { selected.files[$0.key] != nil || deletes.contains($0.key) }
             var out = DeployPlanner.upload(wanted: selected.files, last: checked, states: states, modified: modified, since: source?.committedAt)
+            // Card 6D52838B: a locked file whose server content is a version from the history of the commit is known.
+            if let source {
+                let known = await DeployHistory.known(DeployHistory.candidates(out.blockers, contents: onServer),
+                                                      client: source.client, commit: source.info.commit)
+                if !known.isEmpty {
+                    out = DeployPlanner.upload(wanted: selected.files, last: checked, states: states, modified: modified,
+                                               since: source.committedAt, inHistory: known)
+                }
+            }
             if request.only != nil { out.manifest = last.filter { checked[$0.key] == nil }.merging(out.manifest) { _, new in new } }
             DeployPlanner.delete(deletes, states: states, rules: rules, into: &out)
             out.findings = selected.findings
@@ -602,19 +617,30 @@ struct DeployUploadService: Sendable {
         let note = try Self.text(note, max: DeployUploadLimits.maxNote, reason: "deploy_plan_invalid")
         try await requireNotExpired(found)
         let userID = try user.requireID(), label = label
-        let p = try await locked(planID, targetID: found.targetID) { p, tx in
+        let (p, replaced): (DeployPlan, [UUID]) = try await locked(planID, targetID: found.targetID) { p, tx in
             switch p.state {
-            case "requested": return p
+            case "requested": return (p, [])
             case "planned":
                 p.state = "requested"; p.requestedBy = userID; p.requestedLabel = label; p.requestedAt = Date()
                 if let note { p.note = note }
                 try await p.save(on: tx)
-                return p
+                // Card 6D52838B: one proposal per target. The older open ones are replaced by this request; newer ones stay.
+                let older = try await DeployPlan.query(on: tx).filter(\.$targetID == p.targetID).filter(\.$state ~~ ["planned", "requested"])
+                    .filter(\.$createdAt < p.createdAt).filter(\.$id != planID).all()
+                for o in older {
+                    o.state = "superseded"; o.supersededBy = planID; o.decidedAt = Date()
+                    try await o.save(on: tx)
+                    try await DeployBlobStore.delete(plan: try o.requireID(), role: "content", on: tx)
+                }
+                return (p, try older.map { try $0.requireID() })
+            case "superseded": throw Abort(.conflict, reason: "deploy_plan_superseded")
             default: throw Abort(.conflict, reason: "deploy_plan_decided")
             }
         }
-        app.logger.info("deploy requested", metadata: ["plan": .string(planID.uuidString)])
-        return try await dto(p, target: t)
+        app.logger.info("deploy requested", metadata: ["plan": .string(planID.uuidString), "superseded": .stringConvertible(replaced.count)])
+        var out = try await dto(p, target: t)
+        if !replaced.isEmpty { out.replaced = replaced }
+        return out
     }
 
     func reject(planID: UUID) async throws -> DeployPlanDTO {
@@ -622,7 +648,7 @@ struct DeployUploadService: Sendable {
         let userID = try user.requireID()
         let p = try await locked(planID, targetID: found.targetID) { p, tx in
             switch p.state {
-            case "rejected": return p
+            case "rejected", "superseded": return p
             case "planned", "requested":
                 p.state = "rejected"; p.decidedBy = userID; p.decidedAt = Date()
                 try await p.save(on: tx)
@@ -649,6 +675,7 @@ struct DeployUploadService: Sendable {
             switch p.state {
             case "requested": break
             case "planned": throw Abort(.conflict, reason: "deploy_plan_not_requested")
+            case "superseded": throw Abort(.conflict, reason: "deploy_plan_superseded")
             default: throw Abort(.conflict, reason: "deploy_plan_decided")
             }
             guard !Self.isExpired(p) else { throw Abort(.gone, reason: "deploy_plan_expired") }

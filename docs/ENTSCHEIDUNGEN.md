@@ -120,6 +120,12 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Kartentitel: der Orchestrator meldet die Karte als Kurz-ID; der Server setzt den Titel aus Todolino ein, wo der Leser die Karte lesen darf.
   - Mitglieder (ändert die Zeile oben, Lino 4.12. 14:25): bei Projekten, die sie lesen dürfen, sehen sie das Lagebild des Platzes (`activity` bzw. der `job`-Satz, `verdict`, `history`, `waitingFor`); sonst nur „Belegt“ ohne Text. Aufträge, `idleWithWork`, `verdicts` und Prüfer bleiben beim Besitzer.
   - Die Kacheln stehen direkt unter den Kopfzahlen; Aufträge und Kontingent folgen darunter, überfällige Aufträge verlinkt der Kopf.
+- Nachtrag nach Abnahme f-4db85d4a Runde 2 (Needs changes, 05.12.; `contracts/seats.yaml` 1.6.0; ersetzt die Kopfzahl-Zeile oben):
+  - Der Kopf zählt Plätze, jeden einmal, aus dem Urteil des Platzes; belegte Plätze ohne Kachel (`hiddenRunning`) oder ohne Urteil stehen als „ohne Urteil“. Die Platzzeile („1 von 26 Plätzen frei · 24 belegt“) steht direkt über den Zahlen und geht auf (belegt = arbeitet + wartet + hängt + ohne Urteil). Grund: `tools/seats.py` zählt in `header.verdicts` Aufträge (25 + 14 bei 23 belegten Plätzen); zwei Zählweisen auf einer Seite beantworten „wie viele arbeiten?“ nicht (K4).
+  - Die Notiz des Brain verliert die Teile, die anders zählen oder die rote Zeile wiederholen („arbeitet N, wartet N, …“, „N Platz frei trotz bereiter Arbeit“, „Belegt N, M arbeiten (…)“). Mit der Orchestrator-Seite abgestimmt (Kommentar an 42EBA1D0, Rückfrage f-4db85d4a 05.12.): sie lässt die Teile weg und schickt den Grund freier Plätze als `idleWithWork.reason`.
+  - Rote Zeile ohne Grund sagt „Das Brain nennt keinen Grund.“: eine fehlende Ausrede ist für Lino selbst eine Auskunft.
+  - Aufträge aus der Warteschlange: „vergeben: f-…“ bekommt die Karte des Platzes oder Eintrags mit dieser f-ID aus derselben Meldung; „Frage XXXXXXXX-XX“ wird zur Frage in Todolino (Text, „Frage beantworten“), nur bei lesbarem Projekt.
+  - Sperrgrund „Kontingent“ als sechstes festes Wort für Mitglieder statt „Sonstiges“ (Codex-Wochenkontingent).
 
 ## „Heute“ enthält Überfälliges, in Zähler und Liste (04.12.2026, Karte DCFF6097)
 
@@ -194,14 +200,40 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Je eine Funktion für Namen/Titel (`boundedText`, Grenze und Fehlercode als Parameter), JSON-Textfeld (`optionalString`), Teillisten (`Array.chunked`) und den APNs-Sender (`APNsSender.configured`). Neue Stellen nutzen diese.
 - Grund: Eine Korrektur am Parser wirkt überall. Verhalten unverändert; `Tests/TodoKitTests/SharedHelperTests.swift` hält die Entscheidungen aller drei Regelwerke als Tabelle fest.
 
+## Anhänge: überholt markieren statt Kopien, Namen in der Mitte kürzen (05.12.2026, Karte 6E62CE6E)
+
+- Entscheidung:
+  - Ein fertiger Anhang trägt `superseded_at` (nullable, Migration `AddAttachmentSuperseded`). Markieren per REST `POST /v1/attachments/{id}/superseded {superseded}` und MCP `mark_attachment_superseded` (Scope `attachments:write`, Klasse A, umkehrbar, Bearbeitungsrecht an der Aufgabe, fremd = 404). Eine Regel: `AttachmentService.setSuperseded`.
+  - Überholte Dateien bleiben erhalten und abrufbar; die PWA zeigt sie ausgegraut in der eingeklappten Gruppe „Überholt (n)“. Agenten laden keine `UEBERHOLT-`-Kopien mehr hoch (Handbuch 1.85.0, Plugin-Skill).
+  - PWA-Kachel: Name in der Mitte gekürzt (Anfang…Ende, Revision und Endung bleiben); würden zwei Namen gleich aussehen, steht der volle Name (umbrechend). Voller Name per Tooltip und Tippen; Upload-Zeit aus `createdAt` (Berlin).
+- Grund: Elf ähnlich benannte PDFs waren am Ende abgeschnitten und nicht zu unterscheiden; Kopien mit Präfix vervielfachten die Liste. Löschen bleibt Klasse C, Überholt-Markieren ist harmlos und umkehrbar.
+
+## Gegen Flackern: Daten zentral frisch halten statt je Ansicht (05.12.2026, Karte 82DC34E0)
+
+- Entscheidung:
+  - Die API-Schicht verwirft keinen Lesestand, sie liest neu: Lief während eines geteilten GETs eine Schreibaktion, wird das GET wiederholt (höchstens dreimal).
+  - Ein Nachladen-Aufruf während eines laufenden Nachladens wird nicht verworfen, sondern danach einmal nachgeholt.
+  - `settle` hält einen erledigten Eintrag nach Erfolg noch 5 s versteckt; Rückgängig und Fehler geben ihn sofort frei (`forget`).
+- Grund: Lino 5.12.: „Ursache zentral beheben, nicht je Ansicht“. Alle Ansichten lesen über `api.ts` und blenden über `settle` aus; damit gilt der Fix überall. Keine Versionsnummern pro Liste nötig.
+
+## Exporte ohne Oberflächennutzung gelöscht, auch wenn Tests sie prüfen (05.12.2026, Karte F3B8C445)
+
+- Entscheidung: 23 Exporte in `web/src/lib` ohne Treffer außerhalb ihrer Definition und ihrer Tests sind gelöscht (Liste: `docs/pflege/2026-12-05.md`). Ihre Tests fallen mit weg, außer sie prüfen verbliebenes Verhalten (dann über die weiter genutzte Funktion). `web/tests/deadExports.test.ts` hält die Namen draußen.
+- Grund: Ein Test, der nur eine ungenutzte Funktion prüft, hält tote Logik am Leben. Verhalten der Oberfläche unverändert.
+
 ## UX-Umbau Schritt 6: Einstellungen in 10 Seiten (05.12.2026, Karte CA6A7FE4)
 
 - Entscheidung:
   - 36 Einstellungsseiten werden 10 Seiten; jede alte Seite ist ein Abschnitt. Zuordnung: [UX-EINSTELLUNGEN.md](UX-EINSTELLUNGEN.md), im Code nur `web/src/lib/settingsNav.ts`.
   - Alte Adressen werden auf `/settings/<seite>#<abschnitt>` umgeschrieben und springen zum Abschnitt.
   - Die alten Komponenten bleiben als Abschnitte; Sicherheitsbestätigungen (Vollmacht, Verbindungen, Webhook) ändern sich nicht.
-  - Erster Teilschnitt: Abschnitte untereinander. Die verbindungszentrierte Ansicht von „Agenten-Zugriff“ (Schalter „Vollmacht“ je Verbindung) folgt als eigener Schritt.
-- Grund: Konzept §4/§7 Schritt 6. Nur zusammenlegen ist klein und prüfbar; ein Umbau der Vollmacht-Bedienung im selben Schritt würde die Sicherheitsprüfung unübersichtlich machen.
+  - Nach der Abnahme (05.12., f-23bb867c) ist „Agenten-Zugriff“ verbindungszentriert (Konzept §4): eine Zeile je Verbindung mit Projekten/Gruppen und Schalter „Vollmacht“; der Abschnitt „Brain-Vollmacht“ entfällt, seine Adresse führt auf „Verbindungen & Vollmacht“. Zwei Aktionen heißen verschieden: „Zugriff ändern“ (Verbindung) und „Vollmacht-Umfang ändern“.
+  - Die Karte „Meine Teams“ in „Berechtigungen“ entfällt (die Teams stehen auf derselben Seite darüber).
+  - „Abmelden“ steht auf der Seite Konto statt in der Einstellungsliste.
+  - Einstellungen zeigen Liste und Seite erst ab 1024 px nebeneinander (vorher 768 px): dazwischen blieben neben der App-Leiste rund 200 px für den Inhalt und fünf Seiten liefen seitlich über.
+  - Ein Abschnitt hat genau eine Überschrift; die zweite Erklärzeile entfällt.
+- Grund: Konzept §4/§7 Schritt 6 und die Befunde der Abnahme (zwei Listen derselben Sache, ein toter Knopf, doppelte Texte).
+- Nicht geändert: Fachbegriffe der Verwaltungsfelder (APNs, STARTTLS, „aus“) standen schon vor dem Umbau so da und gehören zu den Server-Einstellungen, nicht zu diesem Schritt.
 
 ## Rückgängig-Banner: 30 s, eine Zeile, Server-Fenster bleibt 5 min (05.12.2026, Karte 4411DBA1)
 
@@ -210,3 +242,29 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Das Rückgängig-Fenster des Servers bleibt 5 min (`WorkflowLimits.reviewUndoWindow`). Im Kartenfenster gibt es weiter „Rückgängig“ mit Restzeit.
 - Grund: Lino (5.12.) „30 Sekunden Sichtbarkeit reichen“; gemeint ist das störende Banner. Eine kürzere Server-Frist hätte einen Vertrag, die native App und den Variantenhinweis „5 Minuten“ geändert, ohne dass die Karte das verlangt. Wer sich später umentscheidet, findet „Rückgängig“ im Kartenfenster.
 - Rückweg: `UNDO_BANNER_MS` in `web/src/lib/reviewUndo.ts`.
+
+## Ein Vorschlag je Ziel, Sperre nur für Inhalt außerhalb des Git-Verlaufs (05.12.2026, Karte 6D52838B)
+
+- Entscheidung:
+  - Wird ein Deploy-Plan beantragt (REST `.../request`, MCP `request_deploy`, auch die Freigabe in der PWA beantragt zuerst), werden alle älteren offenen Pläne desselben Ziels `superseded` mit `supersededBy`. Ihr Inhalt wird verworfen; Freigeben antwortet `deploy_plan_superseded`. Später angelegte Pläne bleiben. Kein eigenes Werkzeug zum Zurückziehen: Die Antwort nennt die überholten in `replaced`.
+  - Überholt wird beim Beantragen, nicht beim Planen: Ein Entwurf, den eine Person in der PWA gerade ansieht, oder ein Probeplan eines Agenten verdrängt keinen wartenden Vorschlag.
+  - Sperren mit Stand aus GitHub prüfen den Git-Verlauf statt nur den letzten Upload: Die Blob-ID des Serverinhalts (roh, LF, CRLF) wird im Verlauf der Datei im geplanten Commit gesucht (`commits?path` und `contents?ref`, je Datei die letzten 10 Fassungen, höchstens 60 Abfragen je Plan oder Abgleich). Treffer = bekannter alter Stand, Grund `older`, keine Sperre. Ohne Treffer, bei GitHub-Fehlern oder über der Grenze bleibt die Sperre (vorsichtig).
+  - Gepullt, aber nur in einem Branch, sperrt weiter; erst gemergt (im Verlauf des hochgeladenen Commits) ist der Stand bekannt.
+  - Die PWA erklärt `server_changed` in drei Sätzen (was, geht es verloren, Empfehlung) und bietet am Plan „Unterschied ansehen“ (vorhandenes Diff-Panel) und „Als Pull Request holen“ (vorhandener Holen-Weg). Keine zweite Diff- oder Holen-Logik.
+- Grund: Lino (5.12.): zwei Vorschläge für dieselbe Datei und eine Sperre für schon heruntergeladene Serveränderungen verwirren. Der Git-Verlauf ist die Quelle, was „bekannt“ ist; die Blob-ID lässt sich aus dem Serverinhalt selbst rechnen, ohne Dateien herunterzuladen.
+
+## Anhänge in der App ansehen: eine Ansicht, PDF mit pdf.js (05.12.2026, Karte 4667F414)
+
+- Entscheidung:
+  - Alle Anhänge öffnen in einer Ansicht in der App (`FileViewer`), nicht mehr in einem neuen Tab. PDFs zeichnet pdf.js (`pdfjs-dist`, genau 4.10.38) Seite für Seite auf Canvas; das Paket lädt erst beim Öffnen.
+  - Der Server bleibt unverändert: die Vorschau-Route liefert weiter nur Bilder, PDFs liest die PWA über `/download`.
+  - Einklappen von Dateien geht überall über `FoldToggle` mit dem Wort „Übrige …“; gezählt werden nur Dateien, die die offene Review nicht nennt.
+- Grund: Am Handy laden Browser ein PDF herunter oder zeigen eingebettet nur die erste Seite; die Standalone-PWA verlässt man mit einem neuen Tab. Ein eingebettetes PDF bräuchte dazu eine gelockerte Sandbox-CSP an der Download-Route. Eine Einklapp-Bedienung statt zwei vermeidet widersprüchliche Zahlen (Abnahme B3).
+
+## Einzelne Runner-Bindung widerrufen (05.12.2026, Karte 54374037)
+
+- Entscheidung:
+  - `DELETE /v1/agents/bindings/{id}` und MCP `revoke_runner_binding` widerrufen genau eine Bindung eines eigenen Geräts. Offene Aufträge werden abgebrochen, laufende Runs abgezäunt (der Slot bleibt bis „stopped“ vom Runner belegt), Pipelines gestoppt; dieselbe Routine wie beim Besitzerwechsel (`AgentService.withdraw`), kein zweiter Pfad.
+  - Bindungen mit Verlauf bleiben als Zeile mit `revoked_at` (Fremdschlüssel von Aufträgen/Runs); ohne Verlauf wird die Zeile gelöscht. `authorized`, Freigabe, Pipeline-Start und Auto-Start lehnen widerrufene Bindungen ab; Gerätelisten zeigen sie nicht mehr.
+  - `taskID` lieferte die Runner-Auftragsliste schon (`AgentJobDTO`); die PWA verlinkt den Auftrag jetzt mit der Karte (Kartenfenster, Deep-Link `?card=task:<id>`).
+- Grund: Bisher ließ sich nur das ganze Gerät widerrufen; ein Mac mit mehreren Repositories verlor damit alle Projekte.

@@ -178,6 +178,19 @@ html {
 	}
 }
 
+/*
+ * Card 0127E0DD: iOS Safari zooms into a text field under 16 px as soon as it is tapped (answer, comment, search) and stays
+ * zoomed, so the page is wider than the screen and moves sideways. On phones and touch screens every field gets at least
+ * 16 px. Outside the layers on purpose, so it also wins over text-sm/text-xs passed to single fields.
+ */
+@media (max-width: 47.999rem), (pointer: coarse) {
+	input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color'], [type='button'], [type='submit'], [type='reset'], [type='image'], [type='hidden']),
+	textarea,
+	select {
+		font-size: max(16px, 1rem);
+	}
+}
+
 @media (prefers-reduced-motion: reduce) {
 	* {
 		animation-duration: 0.01ms !important;

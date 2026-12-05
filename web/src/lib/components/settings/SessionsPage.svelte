@@ -41,11 +41,13 @@
 					{#if s.createdAt}<span class="text-muted-foreground text-xs">{t('account.sessions.created', { when: formatWhen(s.createdAt) })}</span>{/if}
 					<span class="text-muted-foreground text-xs">{t('account.sessions.expires', { when: formatWhen(s.expiresAt) })}</span>
 				</span>
-				<Button size="xs" variant="outline" onclick={() => endSession(s)}>{t('account.sessions.revoke')}</Button>
+				<Button size="xs" variant="outline" class="min-h-11 sm:min-h-6" onclick={() => endSession(s)} data-testid={s.current ? 'settings-logout' : undefined}>{t('account.sessions.revoke')}</Button>
 			</li>
 		{/each}
 	</ul>
-	{#if sessions.length > 1}
-		<div><Button size="sm" variant="outline" onclick={endOthers}>{t('account.sessions.revokeOthers')}</Button></div>
-	{/if}
+	<div class="flex flex-wrap gap-2">
+		{#if sessions.length > 1}<Button size="sm" variant="outline" onclick={endOthers}>{t('account.sessions.revokeOthers')}</Button>{/if}
+		<!-- The row of this session signs out; the extra button only stands in when the list has no such row. -->
+		{#if !sessions.some((s) => s.current)}<Button size="sm" variant="outline" class="min-h-11 sm:min-h-8" onclick={() => auth.logout()} data-testid="settings-logout">{t('user.logout')}</Button>{/if}
+	</div>
 </Panel>

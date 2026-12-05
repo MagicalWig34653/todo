@@ -73,6 +73,7 @@ enum AutoStartService {
         var candidates: [ProjectRunnerBinding] = []
         for binding in try await ProjectRunnerBinding.query(on: db).filter(\.$projectID == projectID).sort(\.$id).all() {
             if let deviceID, binding.deviceID != deviceID { continue }
+            if binding.revokedAt != nil { continue }
             guard let device = try await RunnerDevice.find(binding.deviceID, on: db), device.ownerID == user.id,
                   device.revokedAt == nil, device.tokenHash != nil else { continue }
             candidates.append(binding)

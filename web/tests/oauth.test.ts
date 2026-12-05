@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createApi, type FetchLike, type OAuthGrant, type Project } from '../src/lib/api';
 import { de } from '../src/lib/i18n/de';
-import { connectionName, connectionsForProject, projectsWith, wouldLeaveEmpty, redirectTarget, resolveGrantProjects, safeRedirect, scopeLabel, sortGrants } from '../src/lib/oauth';
+import { connectionName, connectionsForProject, redirectTarget, safeRedirect, scopeLabel, sortGrants } from '../src/lib/oauth';
 
 function recorder(body: unknown, status = 200) {
 	const calls: { url: string; init?: RequestInit }[] = [];
@@ -60,11 +60,6 @@ describe('oauth helpers', () => {
 		expect(redirectTarget('http://127.0.0.1:9/cb')).toBe('http://127.0.0.1:9');
 		expect(redirectTarget('com.app:/cb')).toBe('com.app:');
 	});
-	it('resolves grant project names and counts hidden ones', () => {
-		const projects = [{ id: 'a', name: 'A' }] as Project[];
-		const grant = { project_ids: ['a', 'zz'] } as OAuthGrant;
-		expect(resolveGrantProjects(grant, projects)).toEqual({ names: ['A'], unknown: 1 });
-	});
 	it('puts active grants first without reordering otherwise', () => {
 		const gs = [{ id: '1', revoked: true }, { id: '2', revoked: false }, { id: '3', revoked: true }, { id: '4', revoked: false }] as OAuthGrant[];
 		expect(sortGrants(gs).map((g) => g.id)).toEqual(['2', '4', '1', '3']);
@@ -93,17 +88,6 @@ describe('connections in the share dialog', () => {
 	});
 	it('falls back to a short id without a client name', () => {
 		expect(connectionName(g('1', ' ', []))).toBe('cccccccc');
-	});
-	it('switches one project on and off without touching the others', () => {
-		const grant = g('1', 'A', ['x', 'p']);
-		expect(projectsWith(grant, 'p', false)).toEqual(['x']);
-		expect(projectsWith(grant, 'q', true)).toEqual(['x', 'p', 'q']);
-		expect(projectsWith(grant, 'p', true)).toEqual(['x', 'p']);
-	});
-	it('refuses to empty a connection unless it may create projects', () => {
-		expect(wouldLeaveEmpty(g('1', 'A', ['p']), 'p')).toBe(true);
-		expect(wouldLeaveEmpty(g('1', 'A', ['p', 'x']), 'p')).toBe(false);
-		expect(wouldLeaveEmpty(g('1', 'A', ['p'], { scopes: ['projects:write'] }), 'p')).toBe(false);
 	});
 });
 

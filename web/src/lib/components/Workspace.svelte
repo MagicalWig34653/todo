@@ -175,11 +175,6 @@
 		routeArea = area;
 		syncUrl(true);
 	}
-	function accountNav(target: 'teams' | 'agents' | 'general' | 'project', projectID?: string) {
-		if (target === 'project' && projectID) openProject(projectID);
-		else if (target === 'general') accountArea(undefined);
-		else accountArea(target === 'teams' ? 'teams' : 'agenten');
-	}
 	function share(p: Project) {
 		shareProject = p;
 		shareOpen = true;
@@ -333,7 +328,7 @@
 					{:else if view === 'activity'}
 						{#await import('./ActivityView.svelte')}{@render viewSkeleton()}{:then m}<m.default onopen={openProject} />{/await}
 					{:else if view === 'account'}
-						{#await import('./SettingsView.svelte')}{@render viewSkeleton()}{:then m}<m.default area={routeArea} onarea={accountArea} onnav={accountNav} />{/await}
+						{#await import('./SettingsView.svelte')}{@render viewSkeleton()}{:then m}<m.default area={routeArea} onarea={accountArea} onproject={openProject} />{/await}
 					{/if}
 				</div>
 			{/if}

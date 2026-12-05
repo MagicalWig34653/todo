@@ -7,7 +7,7 @@
 	import { queueView, instantSlot } from '#lib/seatsQueue.js';
 	import { auth } from '#lib/auth.svelte.js';
 	import { ordersView, situationCounts, waitingForMe, waitsForMe } from '#lib/seatsSituation.js';
-	import { groupSeats, isStale, lastReportText, seatCounts, seatsLayout, seatsView, sharedIntroText, withInstant } from '#lib/seats.js';
+	import { groupSeats, isStale, lastReportText, seatCounts, seatsLayout, seatsView, sharedIntroText, summaryText, withInstant } from '#lib/seats.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import PageHeader from '../app/PageHeader.svelte';
@@ -144,7 +144,7 @@
 				>
 			{/if}
 			<!-- What runs comes first (Abnahme B9): head numbers, then the tiles; orders and quota below, overdue orders linked from the head. -->
-			<SituationHead counts={situation} header={snapshot.header} {mine} {onlyMine} ontoggle={() => (onlyMine = !onlyMine)} {overdueOrders} />
+			<SituationHead counts={situation} header={snapshot.header} {mine} {onlyMine} ontoggle={() => (onlyMine = !onlyMine)} {overdueOrders} summary={summaryText(counts)} />
 			<!-- Seats left, queue right (Lino's choice A); on the phone the queue sits below the seats (card 15E7AF83). -->
 			<div class="grid grid-cols-1 gap-8 @4xl/seats:grid-cols-[minmax(0,1fr)_minmax(18rem,20rem)] @4xl/seats:gap-6" data-testid="seats-columns">
 				<div class="@container min-w-0">
@@ -160,7 +160,7 @@
 			</div>
 			<div class="mt-8 flex flex-col gap-6">
 				<BrainOrders orders={snapshot.orders ?? []} {ref} />
-				<SeatsHeader header={snapshot.header} {counts} {ref} />
+				<SeatsHeader header={snapshot.header} {counts} {ref} summary={false} />
 			</div>
 		{/if}
 		{#if layout.sections.length > 0}

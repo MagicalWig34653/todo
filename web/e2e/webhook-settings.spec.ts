@@ -167,7 +167,7 @@ test('landing card and area: nothing is set up yet, the rest waits for an addres
 	await expect(page).toHaveURL(/\/settings\/agent-access$/);
 	await page.getByTestId('settings-jump-webhook').click();
 	await expect(page).toHaveURL(/\/settings\/agent-access#webhook$/);
-	await expect(page.getByTestId('settings-section-webhook')).toContainText('Weckruf bei Aktionen von dir');
+	await expect(page.getByTestId('settings-section-webhook')).toContainText('Todolino ruft die hier hinterlegte Adresse auf');
 	await expect(page.getByTestId('wh-status')).toHaveText('Nicht eingerichtet');
 	await expect(page.getByTestId('wh-masked')).toHaveCount(0);
 	await expect(page.getByTestId('wh-exclusions')).toHaveCount(0);

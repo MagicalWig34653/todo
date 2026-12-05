@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError, api } from '../src/lib/api.js';
-import { applyPhpStorm, phpStormAdded, blockerText, isFirstUploadLock, buildTree, compareChoice, deployErrorText, doneText, changedAnywayText, failureText, testFailureText, transferFailureText, testRights, emptyForm, endpointLabel, formOf, planSource, writeBody, canApprove, hasOpenRollback, isOpenPlan, sortPlans, isWritable, type DeployPlan, type DeployTarget } from '../src/lib/deploy.js';
+import { applyPhpStorm, phpStormAdded, blockerText, lockExplanation, pendingLockText, supersededText, isFirstUploadLock, buildTree, compareChoice, deployErrorText, doneText, changedAnywayText, failureText, testFailureText, transferFailureText, testRights, emptyForm, endpointLabel, formOf, planSource, writeBody, canApprove, hasOpenRollback, isOpenPlan, sortPlans, isWritable, type DeployPlan, type DeployTarget } from '../src/lib/deploy.js';
 
 const target: DeployTarget = {
 	id: 't1',
@@ -210,7 +210,7 @@ const plan = (over: Partial<DeployPlan> = {}): DeployPlan => ({
 
 describe('deploy upload plans', () => {
 	it('offers approval only for open plans whose locks can be overridden', () => {
-		expect(['planned', 'requested', 'rejected', 'expired', 'running', 'succeeded', 'failed'].filter((state) => isOpenPlan(plan({ state })))).toEqual(['planned', 'requested']);
+		expect(['planned', 'requested', 'rejected', 'expired', 'superseded', 'running', 'succeeded', 'failed'].filter((state) => isOpenPlan(plan({ state })))).toEqual(['planned', 'requested']);
 		expect(canApprove(plan())).toBe(true);
 		// Nobody asked for it yet: only a way back (planned by the person here) may be approved without a request.
 		expect(canApprove(plan({ state: 'planned' }))).toBe(false);
@@ -397,7 +397,7 @@ describe('first upload over a server PhpStorm filled (card 2A06456E)', () => {
 	it('names when the server file changed', () => {
 		expect(blockerText(newer)).toMatch(/^auf dem Server neuer als der Stand im Repo \(30\.11\.2026, \d{2}:15\)$/);
 		expect(blockerText({ ...newer, serverModified: undefined })).toBe('auf dem Server neuer als der Stand im Repo');
-		expect(blockerText(changed)).toBe('auf dem Server geändert');
+		expect(blockerText(changed)).toBe('Server-Änderung, steht nicht im Repo');
 	});
 
 	it('offers "Ist mein alter Stand" only when Todolino never wrote the locked files', () => {
@@ -423,5 +423,45 @@ describe('result of a finished run (abnahme f-6b118920, Runde 2, Befund 6)', () 
 		expect(changedAnywayText(3)).toBe('3 Dateien wurden trotzdem geändert.');
 		expect(changedAnywayText(1, true)).toBe('1 Datei wurde bereits geändert.');
 		expect(changedAnywayText(2, true)).toBe('2 Dateien wurden bereits geändert.');
+	});
+});
+
+describe('one proposal per target, locks in plain words (card 6D52838B)', () => {
+	const changed = (serverPath: string) => ({ path: serverPath, serverPath, reason: 'server_changed', overridable: true });
+
+	it('says what is different on the server, whether it gets lost and what to do', () => {
+		const one = lockExplanation([changed('index.php')]);
+		expect(one).toEqual({
+			what: 'Jemand hat index.php direkt auf dem Server geändert. Diese Fassung steht nirgends im Repo, auch nicht in älteren Ständen.',
+			loss: 'Geht verloren? Beim Überschreiben ja: Die Änderung ist dann nicht mehr live und fehlt im Repo. Todolino sichert sie vorher, du kannst sie zurückholen.',
+			advice: 'Empfehlung: Hol die Änderung als Pull Request ins Repo, führe ihn zusammen und schlag dann neu vor.',
+			override: null
+		});
+		expect(lockExplanation([changed('index.php'), changed('css/app.css')])?.what).toBe(
+			'Jemand hat 2 Dateien direkt auf dem Server geändert. Diese Fassungen stehen nirgends im Repo, auch nicht in älteren Ständen.'
+		);
+		// The way to overwrite is named where it is reachable (abnahme f-84961703, B4).
+		expect(lockExplanation([changed('index.php')], 'here')?.override).toBe('Soll die Änderung weg: unten „Server-Änderung überschreiben“ anhaken und freigeben.');
+		expect(lockExplanation([changed('index.php')], 'review')?.override).toBe('Soll die Änderung weg: „Vorschlag prüfen“ öffnen, dort „Server-Änderung überschreiben“ anhaken und freigeben.');
+		// Other locks keep their own texts.
+		expect(lockExplanation([{ ...changed('a.php'), reason: 'server_newer' }])).toBeNull();
+		expect(lockExplanation([])).toBeNull();
+	});
+
+	it('names the newer proposal that replaced an old one', () => {
+		const newer = plan({ id: 'neu', createdAt: '2026-12-05T12:10:00Z', requestedBy: 'Claude Code' });
+		const old = plan({ id: 'alt', state: 'superseded', supersededBy: 'neu' });
+		expect(supersededText(old, [old, newer])).toMatch(/^Ersetzt durch den neueren Vorschlag von Claude Code \(05\.12\.26, \d{2}:10\)\.$/);
+		expect(supersededText(old, [old])).toBe('Ersetzt durch einen neueren Vorschlag.');
+		expect(supersededText(newer, [old, newer])).toBeNull();
+		expect(sortPlans([old, newer]).map((p) => p.id)).toEqual(['neu', 'alt']);
+	});
+
+	it('shows on the waiting proposal that it is locked and by what (abnahme f-84961703, B1)', () => {
+		const lock = (serverPath: string, reason = 'server_changed') => ({ path: serverPath, serverPath, reason, overridable: true });
+		expect(pendingLockText(plan({ state: 'requested', blocked: true, blockers: [lock('index.php')] }))).toBe('Gesperrt: 1 Server-Änderung, steht nicht im Repo');
+		expect(pendingLockText(plan({ state: 'requested', blocked: true, blockers: [lock('a.php'), lock('b.php')] }))).toBe('Gesperrt: 2 Server-Änderungen, stehen nicht im Repo');
+		expect(pendingLockText(plan({ state: 'requested', blocked: true, blockers: [lock('a.php', 'server_newer')] }))).toBe('Gesperrt: Vor der Freigabe prüfen, was auf dem Server anders ist');
+		expect(pendingLockText(plan({ state: 'requested' }))).toBeNull();
 	});
 });

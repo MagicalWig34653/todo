@@ -300,7 +300,7 @@ test('confirming after the mandate lost the project fails with a readable messag
 	const card = page.getByTestId('oauth-requests').getByTestId('confirm-card');
 	await card.getByRole('button', { name: 'Anmeldung erlauben' }).click();
 	await expect(card).toHaveAttribute('data-state', 'failed');
-	await expect(card.getByTestId('confirm-outcome')).toHaveText('Nicht ausgeführt: Das Brain hat für Newsletter keine Vollmacht mehr. Es hat sich nichts geändert. Gib Newsletter unter „Brain-Vollmacht“ frei, dann kann das Brain neu beantragen.');
+	await expect(card.getByTestId('confirm-outcome')).toHaveText('Nicht ausgeführt: Das Brain hat für Newsletter keine Vollmacht mehr. Es hat sich nichts geändert. Nimm Newsletter unter „Agenten-Zugriff“ in die Vollmacht auf, dann kann das Brain neu beantragen.');
 	await shot('9-fehler', false, 'oauth-requests');
 	await shot('9-fehler', true, 'oauth-requests');
 	const m = await page.request.put('/v1/settings/brain-mandate', { data: { grantID: brain.grantID, projectIDs: [heizung, newsletter] } });

@@ -19,7 +19,8 @@ const MOVED: [string, string][] = [
 	['/settings/permissions', '/settings/teams#permissions'],
 	['/settings/connections', '/settings/agent-access#connections'],
 	['/settings/mcp', '/settings/agent-access#mcp'],
-	['/settings/brain-mandate', '/settings/agent-access#brain-mandate'],
+	['/settings/brain-mandate', '/settings/agent-access#connections'],
+	['/settings/agent-access#brain-mandate', '/settings/agent-access#connections'],
 	['/settings/project-groups', '/settings/agent-access#project-groups'],
 	['/settings/webhook', '/settings/agent-access#webhook'],
 	['/settings/github', '/settings/agent-access#github'],
@@ -48,7 +49,7 @@ const MOVED: [string, string][] = [
 	['/konto/berechtigungen', '/settings/teams#permissions'],
 	['/konto/verwaltung', '/settings/admin-accounts'],
 	['/einstellungen/verbindungen', '/settings/agent-access#connections'],
-	['/settings/brain-vollmacht', '/settings/agent-access#brain-mandate'],
+	['/settings/brain-vollmacht', '/settings/agent-access#connections'],
 	['/teams', '/settings/teams'],
 	['/agents', '/settings/agent-access#agents'],
 	['/help', '/settings/help#getting-started'],
@@ -70,29 +71,28 @@ describe('ten settings pages', () => {
 		]);
 		expect(visibleGroups(false).flatMap((g) => g.entries)).toHaveLength(6);
 	});
-	it('every section has a title, a description and lives on exactly one page', () => {
+	it('every section has a title and lives on exactly one page', () => {
 		const sections = pages.flatMap((p) => p.sections);
 		expect(new Set(sections.map((s) => s.id)).size).toBe(sections.length);
-		expect(sections).toHaveLength(36);
+		expect(sections).toHaveLength(35);
 		for (const s of sections) {
 			expect(de[s.label], s.id).toBeTruthy();
-			expect(de[s.description], s.id).toMatch(/\S/);
 		}
 	});
-	it('agent access bundles connections, MCP, mandate, project groups, webhook, GitHub and runners', () => {
-		expect(findEntry('agenten-zugriff')!.sections.map((s) => s.id)).toEqual(['verbindungen', 'mcp', 'brain-vollmacht', 'projektgruppen', 'webhook', 'github', 'agenten']);
+	it('agent access bundles connections with their mandate, MCP, project groups, webhook, GitHub and runners', () => {
+		expect(findEntry('agenten-zugriff')!.sections.map((s) => s.id)).toEqual(['verbindungen', 'mcp', 'projektgruppen', 'webhook', 'github', 'agenten']);
 	});
 	it('a section id leads to its page', () => {
-		expect(findEntry('brain-vollmacht')?.id).toBe('agenten-zugriff');
-		expect(findSection('brain-vollmacht')?.label).toBe('settings.brain-vollmacht');
+		expect(findEntry('verbindungen')?.id).toBe('agenten-zugriff');
+		expect(de[findSection('verbindungen')!.label]).toBe('Verbindungen & Vollmacht');
 		expect(findSection('konto')).toBeUndefined();
 		expect(findEntry('nix')).toBeUndefined();
 		expect(settingsPath('agenten-zugriff')).toBe('/settings/agent-access');
-		expect(settingsPath('brain-vollmacht')).toBe('/settings/agent-access#brain-mandate');
+		expect(settingsPath('verbindungen')).toBe('/settings/agent-access#connections');
 	});
 	it('search finds sections', () => {
 		const t = (k: keyof typeof de) => de[k];
-		expect(searchSettings(visibleGroups(false), 'vollmacht widerrufen', t).map((s) => s.id)).toEqual(['brain-vollmacht']);
+		expect(searchSettings(visibleGroups(false), 'vollmacht widerrufen', t).map((s) => s.id)).toEqual(['verbindungen']);
 		expect(searchSettings(visibleGroups(false), 'smtp', t)).toEqual([]);
 		expect(searchSettings(visibleGroups(true), 'smtp', t).map((s) => s.id)).toEqual(['verwaltung-mail']);
 	});
@@ -112,5 +112,11 @@ describe('old addresses', () => {
 	it('keeps the card parameter in front of the anchor', () => {
 		const to = redirect('/settings/webhook?card=task:AAAAAAAA-0000-0000-0000-000000000000');
 		expect(to).toMatch(/^\/settings\/agent-access\?card=task:[^#]+#webhook$/);
+	});
+});
+
+describe('help texts', () => {
+	it('point to "Claude Code verbinden" where it lives now', () => {
+		expect(de['help.start.s4.text']).toContain('Einstellungen › Agenten-Zugriff › Claude Code verbinden');
 	});
 });

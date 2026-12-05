@@ -310,13 +310,12 @@ describe('api', () => {
 });
 
 describe('settings entry', () => {
-	it('is the area "webhook" next to the brain mandate and the connections, with its own slug', () => {
+	it('is the area "webhook" next to the connections, with its own slug', () => {
 		const e = findSection('webhook');
 		expect(e).toBeDefined();
 		expect(t(e!.label)).toBe('Webhook');
-		expect(t(e!.description)).toBe('Weckruf bei Aktionen von dir');
 		expect(findEntry('webhook')?.id).toBe('agenten-zugriff');
-		expect(findEntry('webhook')?.sections.map((x) => x.id)).toContain('brain-vollmacht');
+		expect(findEntry('webhook')?.sections.map((x) => x.id)).toContain('verbindungen');
 		expect(settingsPath('webhook')).toBe('/settings/agent-access#webhook');
 		expect(normalizeArea('webhook')).toBe('webhook');
 	});
