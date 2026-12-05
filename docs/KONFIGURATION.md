@@ -155,6 +155,18 @@ Der Server spricht die Antworten der Sprachaufträge über OpenAI-TTS (`contract
 | `TODO_TTS_MODEL`, `TODO_TTS_VOICE` | gpt-4o-mini-tts, alloy | Modell und Stimme |
 | `TODO_OPENAI_BASE_URL` | https://api.openai.com | nur HTTPS oder Loopback (Tests) |
 
+Gespräche „Fragen klären“ (T2, `contracts/voice.yaml` 1.6.0) nutzen denselben Schlüssel, denselben Zähler und dieselbe Grenze je Person (Freigabe „Sprache nutzen“ kann eine eigene Grenze je Person setzen). Weg OpenAI: der Server öffnet `wss://…/v1/realtime` selbst. Optionale Werte, nur bei Bedarf in `stack.openai.yaml` ergänzen:
+
+| Variable | Standard | Bedeutung |
+|---|---|---|
+| `TODO_REALTIME_MODEL` | gpt-realtime-mini | Realtime-Modell |
+| `TODO_REALTIME_VOICE` | marin | Stimme |
+| `TODO_REALTIME_TRANSCRIPTION_MODEL` | gpt-4o-mini-transcribe | Erkennung der Sätze der Person |
+| `TODO_REALTIME_USD_PER_M_AUDIO_IN` / `_AUDIO_OUT` | 10 / 20 | Preis je Million Audio-Token zum Zählen |
+| `TODO_REALTIME_USD_PER_M_TEXT_IN` / `_CACHED_IN` / `_TEXT_OUT` | 0.6 / 0.3 / 2.4 | Preis je Million Text-Token |
+
+Kurs wie `TODO_TTS_EUR_PER_USD`. Ein ungültiger Realtime-Wert: Standardwerte, Fehler im Log. Preise sind Recherche (Konzept A14), nicht nachgemessen.
+
 Ein ungültiger Wert schaltet die OpenAI-Stimme ab (Fehler im Log). Swarm: `OPENAI_TTS_ENABLED=true` in `stack.env` bindet `stack.openai.yaml` ein (die drei Zusatzwerte außer der Grenze dort bei Bedarf ergänzen). Secret anlegen:
 ```sh
 read -rs KEY && printf '%s' "$KEY" | docker secret create todo_openai_key - && unset KEY

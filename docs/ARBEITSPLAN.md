@@ -128,6 +128,11 @@
 - Stand: Server-Endpunkt und Zähler pro Nutzer (STATUS Nachtrag 19), Runner im Apple-Repo ruft ihn.
 - Nächster Schritt: Deploy mit OpenAI-Secret (Lino), dann Hörprobe; Grenze je Person mit 4504D313.
 
+## Checkpoint 04.12.2026 (25): Telefon T2, Fragen klären per Gespräch, Server (`47829A7A`, f-7b3c1ef3)
+
+- Stand: Server-Teil auf Branch `t3/t2u-server` (PR #35), STATUS Nachtrag 25. Nur Weg OpenAI Realtime.
+- Nächster Schritt: CI grün, Deploy-Plan an der Karte, Deploy durch Lino; danach App-Teil und Weg lokal als eigener Stand.
+
 ## Checkpoint 04.12.2026 (23): update.sh und Deploy-Sperre (`2A623F30`, f-1ecc2a45)
 
 - Stand: gebaut und offline getestet (STATUS Nachtrag 23). Kein Deploy, kein Eingriff am Server.
