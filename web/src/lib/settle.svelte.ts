@@ -6,6 +6,11 @@
 export const CONFIRM_MS = 200;
 /** Length of the collapse transition in SettleSlot: a card leaves the list only after it, so nothing below moves at once. */
 export const COLLAPSE_MS = 200;
+/**
+ * A done entry stays hidden this long after `release` (card 82DC34E0): a list that still holds the old state (another view,
+ * a refresh that was already running) must not show it again before its next reload drops it.
+ */
+export const HOLD_MS = 5_000;
 
 export const settleKey = {
 	question: (id: string) => `question:${id}`,
@@ -48,7 +53,7 @@ class Settle {
 		if (result !== false && this.#entries[key]) this.#entries[key] = { text, gone: true };
 		const ok = await pending;
 		if (!ok) {
-			this.release(key);
+			this.forget(key);
 			return false;
 		}
 		// The slot is collapsed: wait for the end of the transition before the caller drops the card from its list.
@@ -56,8 +61,23 @@ class Settle {
 		return true;
 	}
 
-	/** After the list reloaded: the key may show again (for example a review whose decision was undone). */
+	/**
+	 * After the caller's list reloaded. A done (collapsed) entry stays hidden for `HOLD_MS`, so an older state elsewhere
+	 * cannot bring it back for a moment; an entry that never collapsed shows again at once.
+	 */
 	release(key: string) {
+		const entry = this.#entries[key];
+		if (!entry?.gone) {
+			delete this.#entries[key];
+			return;
+		}
+		setTimeout(() => {
+			if (this.#entries[key] === entry) delete this.#entries[key];
+		}, HOLD_MS);
+	}
+
+	/** Shows the entry again at once: a failed action, or a decision that was undone. */
+	forget(key: string) {
 		delete this.#entries[key];
 	}
 }
