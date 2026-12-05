@@ -1,5 +1,5 @@
 import type { ProjectConnection } from './api.js';
-import type { CompareFile, DeployPullRequestResult, DeployTarget } from './deploy.js';
+import type { CompareFile, DeployPartialUpload, DeployPullRequestResult, DeployTarget } from './deploy.js';
 
 /**
  * "In Branch holen" (card D784060E): files that are only on the server or differ go into a branch of the repository
@@ -32,10 +32,12 @@ export function reviewCardDraft(a: {
 	branch?: string;
 	pr: { number: number; url: string };
 	paths: string[];
+	/** Server paths of which only single sections were taken. */
+	partial?: string[];
 	repository: string;
 	connection?: string;
 }): { title: string; description: string } {
-	const listed = a.paths.slice(0, MAX_LISTED).map((p) => `- ${p}`);
+	const listed = a.paths.slice(0, MAX_LISTED).map((p) => `- ${p}${a.partial?.includes(p) ? ' (nur einzelne Abschnitte)' : ''}`);
 	if (a.paths.length > MAX_LISTED) listed.push(`- … und ${a.paths.length - MAX_LISTED} weitere`);
 	const stage = a.target.stage === 'prod' ? 'Produktion' : 'Test';
 	return {
@@ -63,7 +65,7 @@ export function reviewCardDraft(a: {
 
 /** The two calls it needs, so it can be tested without a network. */
 export interface BranchApi {
-	deployPullRequest(targetID: string, body: { repository?: string; paths: string[] }): Promise<DeployPullRequestResult>;
+	deployPullRequest(targetID: string, body: { repository?: string; paths: string[]; blocks?: DeployPartialUpload[]; baseCommit?: string }): Promise<DeployPullRequestResult>;
 	createTask(projectID: string, title: string, extra?: { description?: string }): Promise<{ id: string }>;
 	listProjectConnections(projectID: string): Promise<ProjectConnection[]>;
 	setTaskConnection(taskID: string, connectionID: string | null): Promise<unknown>;
@@ -90,10 +92,14 @@ export interface BranchOutcome {
 
 export async function fetchToBranch(
 	api: BranchApi,
-	a: { target: Pick<DeployTarget, 'id' | 'projectID' | 'name' | 'stage'>; repository: string; paths: string[]; reviewCard: boolean }
+	a: { target: Pick<DeployTarget, 'id' | 'projectID' | 'name' | 'stage'>; repository: string; paths: string[]; blocks?: DeployPartialUpload[]; baseCommit?: string; reviewCard: boolean }
 ): Promise<BranchOutcome> {
 	if (a.paths.length === 0) return { ok: false, code: 'deploy_pull_nothing' };
-	const pr = await api.deployPullRequest(a.target.id, { repository: a.repository, paths: a.paths });
+	const pr = await api.deployPullRequest(a.target.id, {
+		repository: a.repository, paths: a.paths,
+		// Sections address the exact snapshots of the compared commit.
+		...(a.blocks?.length ? { blocks: a.blocks, baseCommit: a.baseCommit } : {})
+	});
 	if (!pr.ok || !pr.pullRequest) return { ok: false, code: pr.code ?? 'deploy_failed', pr };
 	if (!a.reviewCard) return { ok: true, pr, noCard: true };
 	let agent: ProjectConnection | null = null;
@@ -104,7 +110,8 @@ export async function fetchToBranch(
 	}
 	let card: { id: string };
 	try {
-		const draft = reviewCardDraft({ target: a.target, branch: pr.branch, pr: pr.pullRequest, paths: a.paths, repository: a.repository, connection: agent?.name });
+		const draft = reviewCardDraft({ target: a.target, branch: pr.branch, pr: pr.pullRequest, paths: a.paths, repository: a.repository, connection: agent?.name,
+			partial: (pr.files ?? []).filter((f) => a.blocks?.some((b) => b.path === f.serverPath)).map((f) => f.path) });
 		card = { id: (await api.createTask(a.target.projectID, draft.title, { description: draft.description })).id };
 	} catch {
 		return { ok: true, pr, cardFailed: true };

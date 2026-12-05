@@ -102,6 +102,11 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - 4.12.2026 – Gebündelt wird auf dem Server beim Lesen, je Ziel bleibt eine Anfrage. Grund: PWA und Apple-App gleich, bestehende Anfragen eingeschlossen, keine zweite Ausführung.
 - Offen (Lino): Dürfen Agenten eigene, überholte Anhänge ohne Bestätigung entfernen oder nur als „überholt“ markieren? Bis zur Antwort: nein, nur gebündelt bestätigen.
 
+## Blöcke holen nutzt die Abschnitte des Teil-Uploads (04.12.2026, Karte 491F9845)
+
+- Entscheidung: Ein Abschnitt ist überall dasselbe: Zeilenbereiche plus SHA-256 beider Stände aus `.../diff` (`DeployPartialUpload`). Holen ist die Gegenrichtung, als Feld `blocks` der vorhandenen Pull-Wege, kein eigener Endpunkt. Nur mit Repo-Stand aus GitHub.
+- Grund: Eine Adressierung für beide Richtungen; die SHAs verhindern, dass veraltete Zeilennummern falsche Zeilen holen.
+
 ## Plätze-Seite als Lagebild (04.12.2026, Karten 42EBA1D0 und 382D5679)
 
 - Entscheidung:
@@ -153,3 +158,24 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 
 - Entscheidung: Eine Verbindung mit Brain-Vollmacht darf Löschanträge anderer Verbindungen (Anhänge, Kommentare, Kriterien) bestätigen oder ablehnen, mit Zitat, Protokoll und Notiz an der Karte; auf `action_requests` und `DeletionBundles`, kein zweites Datenmodell.
 - Grund: Linos Vorgabe vom 4.12. 18:30. Ändert ADR 0032 („keine Sammelentscheidung per MCP“) nur für diese drei Löscharten.
+
+## Lade-Effekte nennen ihre Abhängigkeiten selbst (05.12.2026, Karte 73582398)
+
+- Entscheidung: Der Lade-Effekt der Projektseite ruft `reload` in `untrack` auf; Auslöser sind nur die ausdrücklich genannten Werte. Beim Öffnen werden die Projekt-Einstellungen nicht neu gelesen, wenn sie jünger als 5 s sind (wie `CommandCenter`).
+- Grund: Mitverfolgte Lesezugriffe luden nach jedem Neulesen der Einstellungen die Karten doppelt. Die Kaltstart-Grenze bleibt bei 10.
+
+## Alte Sync-Baumansicht entfernt, Wächtertest statt Stehenlassen (05.12.2026, Karte F3B8C445)
+
+- Entscheidung:
+  - Die Hilfen der alten Sync-Baumansicht (EABB035C, ersetzt durch die Abgleich-Tabelle E3A96243) sind gelöscht, ebenso `BoardView.svelte` und vier Swift-Reste ohne Aufruf (`cleanTitle`, `BindingRequest`, `AttachmentConfigError`, `reconfigurePush`).
+  - `web/tests/deployDeadCode.test.ts` hält fest: kein `deploy.sync.*`-Text ohne wörtliche Verwendung im Quelltext, die gelöschten Namen bleiben weg.
+  - `buildTree`, `compareBy` und `sideBySide` in `deploy.ts` bleiben (laut Auftrag, mit Tests); `buildTree` und `compareBy` erreicht die Oberfläche derzeit nicht mehr.
+- Grund: Wer die Deploy-Ansicht ändert, soll keine zweite, tote Fassung mitpflegen. Der Wächtertest verhindert, dass tote Texte unbemerkt zurückkommen. Verhalten unverändert.
+
+## Ein IP-Parser, drei Sperrregeln; gemeinsame Helfer je einmal (05.12.2026, Karte 090F504D)
+
+- Entscheidung:
+  - `Security/IPAddress.octets` ist der einzige Zerleger für numerische Adressen. Er entfernt ein Klammerpaar `[…]` und danach die Zone `%…`.
+  - Die Sperrregeln SMTP/S3 (`OutboundGuard`), Webhook (`WebhookTarget`) und Deploy (`DeployNetworkPolicy`) bleiben getrennt (ADR 0025, 0045). Deploy lehnt die Klammer-Schreibweise weiter ab (`DeployNetworkPolicy.octets` gibt bei führendem `[` nil).
+  - Je eine Funktion für Namen/Titel (`boundedText`, Grenze und Fehlercode als Parameter), JSON-Textfeld (`optionalString`), Teillisten (`Array.chunked`) und den APNs-Sender (`APNsSender.configured`). Neue Stellen nutzen diese.
+- Grund: Eine Korrektur am Parser wirkt überall. Verhalten unverändert; `Tests/TodoKitTests/SharedHelperTests.swift` hält die Entscheidungen aller drei Regelwerke als Tabelle fest.

@@ -15,12 +15,6 @@ struct ColumnService: Sendable {
 
     // MARK: Validation
 
-    static func cleanName(_ raw: String) throws -> String {
-        let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty, name.count <= 100 else { throw Abort(.badRequest, reason: "invalid_name") }
-        return name
-    }
-
     /// `nil` input = unchanged handled by the caller; empty string clears.
     static func cleanColor(_ raw: String) throws -> String? {
         if raw.isEmpty { return nil }
@@ -105,7 +99,7 @@ struct ColumnService: Sendable {
         guard existing.count < Self.maxColumnsPerProject else { throw Abort(.unprocessableEntity, reason: "too_many_columns") }
         if let i = body.index, i < 0 { throw Abort(.badRequest, reason: "invalid_index") }
         let column = ProjectColumn(
-            projectID: projectID, name: try Self.cleanName(body.name), color: try body.color.flatMap(Self.cleanColor),
+            projectID: projectID, name: try boundedText(body.name, max: 100), color: try body.color.flatMap(Self.cleanColor),
             isDone: body.isDone ?? false, position: existing.count)
         column.id = id
         try await column.save(on: db)
@@ -121,7 +115,7 @@ struct ColumnService: Sendable {
         let column = try await self.column(id, role: .edit)
         guard column.version == body.version else { throw Abort(.conflict, reason: "version_conflict") }
         if let i = body.index, i < 0 { throw Abort(.badRequest, reason: "invalid_index") }
-        if let name = body.name { column.name = try Self.cleanName(name) }
+        if let name = body.name { column.name = try boundedText(name, max: 100) }
         if let color = body.color { column.color = try Self.cleanColor(color) }
         if let done = body.isDone { column.isDone = done }
         var list = try await columns(of: column.projectID)

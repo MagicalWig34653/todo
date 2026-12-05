@@ -261,12 +261,6 @@ struct SyncController: RouteCollection {
         return jsonResponse(outcome.status, outcome.json, replay: outcome.replay)
     }
 
-    private func labelName(_ raw: String) throws -> String {
-        let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !value.isEmpty, value.count <= 200 else { throw Abort(.badRequest, reason: "invalid_name") }
-        return value
-    }
-
     private func cursorNow(_ db: any Database) async throws -> String {
         guard let sql = db as? any SQLDatabase,
               let row = try await sql.raw("SELECT value FROM sync_counter WHERE id = \(bind: syncCounterID)").first()
@@ -362,7 +356,7 @@ struct SyncController: RouteCollection {
             return try await result(.ok, task: dto.task, planning: SyncPlanningDTO(try await TaskPlanning.find(m.id, on: db)))
         case "label.create":
             guard let raw = m.name else { throw Abort(.badRequest, reason: "invalid_name") }
-            let name = try labelName(raw)
+            let name = try boundedText(raw)
             try await requireFreshID()
             let label = DiscoveryLabel(ownerID: try user.requireID(), name: name)
             label.id = m.id
@@ -373,7 +367,7 @@ struct SyncController: RouteCollection {
             try await lockRow(table: DiscoveryLabel.schema, id: m.id, on: db)
             let label = try await DiscoveryService(user: user, db: db).label(m.id)
             guard label.version == (try requireVersion()) else { throw Abort(.conflict, reason: "version_conflict") }
-            label.name = try labelName(raw)
+            label.name = try boundedText(raw)
             label.version += 1
             try await label.save(on: db)
             return try await result(.ok, label: SyncLabelDTO.make(label, user: user, on: db))

@@ -133,10 +133,6 @@ struct MCPController: RouteCollection {
     func uuid(_ value: JSONValue) throws -> UUID {
         guard let s = value.string, let id = UUID(uuidString: s) else { throw Abort(.badRequest, reason: "invalid_id") }; return id
     }
-    func cleanTitle(_ title: String) throws -> String {
-        let value = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !value.isEmpty, value.count <= 200 else { throw Abort(.badRequest, reason: "invalid_title") }; return value
-    }
     func call(_ name: String, arguments a: JSONValue, user: User, grant: OAuthGrant, db: any Database, settings: AppSettings, app: Application? = nil) async throws -> JSONValue {
         let a: JSONValue = a.isNull ? .object([:]) : a
         guard case .object(let args) = a, let tool = Self.tools.first(where: { $0.name == name }),

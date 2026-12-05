@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 05.12.2026 – Doppelte Helfer (`090F504D`, f-e53172a1)
+
+- **Stand:** umgesetzt auf `k2/helfer-zusammen`, Details in STATUS und ENTSCHEIDUNGEN.
+- **Nächster Schritt:** PR nach main, CI, Merge. `SettingsRuntime` auf `APNsSender.configured` umstellen, sobald `k5/sync-baum-aufraeumen` (dieselbe Datei) gemergt ist.
+
 ## Checkpoint 05.12.2026 (27): Plätze-Lagebild, Nachforderung (`42EBA1D0`, f-4db85d4a)
 - Stand: Branch `plaetze-lagebild-2` (PR #49), Befunde B1–B11 umgesetzt (STATUS Nachtrag 27), main zweimal eingemischt. Grün: Swift 263 (0 Fehler), Vitest 1178, E2E seats-real-report/-orchestrator/-situation/seats/-team/-queue/-instant; echte Meldung von `tools/seats.py` an Wegwerfinstanz: 200, 24/24 Plätze, 21/21 Urteile.
 - Nächstes: Merge PR #49, Bilder an der Karte, Fertigmeldung f-4db85d4a, erneute Abnahme. Orchestrator-Seite: `orders` als eigene Liste, „wartet grundlos“ getrennt in `header.verdicts`. Kein Deploy.
@@ -770,3 +775,8 @@ Siehe STATUS.md (gleicher Titel) und ADR 0025. Backend, Vertrag `contracts/admin
 - Behoben: Vorschau je Datei, sichtbare Anleitung, Titel nach Teilentscheidung, Kontrast „löschen“ hell, Bilder mit Gerät und „Hier prüfen“. „Ablehnen“ dunkel war ein Aufnahmefehler (Farbübergang), Aufnahme korrigiert.
 - Frage an Lino ans Brain gemeldet (Karte stellt das Brain).
 - Offen: iPad-Test/-Bilder, Mac-Build, Apple-Kontrast „löschen“ dunkel, „Claude Code möchte:“ ohne Begründung, TestFlight.
+
+## Checkpoint 04.12.2026: Blöcke holen (`491F9845`, f-15fd813d)
+
+- Stand: gebaut (STATUS, Nachtrag „Blöcke holen“), PR auf `main`. Kein Deploy.
+- Nächster Schritt: Apple-Parität (Abschnitte holen) als Folgekarte.

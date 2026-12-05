@@ -44,8 +44,7 @@ extension PlanningService {
 
     func createMilestone(projectID: UUID, title: String, dueAt: Date?) async throws -> PlanningMilestone {
         _ = try await access.project(projectID, role: .edit)
-        let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !title.isEmpty, title.count <= 200 else { throw Abort(.badRequest, reason: "invalid_title") }
+        let title = try boundedText(title, reason: "invalid_title")
         let m = PlanningMilestone(projectID: projectID, title: title, dueAt: dueAt)
         try await m.save(on: db)
         return m
@@ -101,10 +100,6 @@ extension PlanningService {
 
     func readScope() async throws -> ReadScope { ReadScope(try await SharingAccess(user: user, db: db).snapshot().snapshot) }
 
-    private func chunks<T>(_ values: [T], _ size: Int = 500) -> [[T]] {
-        stride(from: 0, to: values.count, by: size).map { Array(values[$0..<min($0 + size, values.count)]) }
-    }
-
     /// Edges whose both ends are visible tasks inside the project (or its subtree); hidden ends never leak.
     /// A constant number of queries: one sharing snapshot, then batched reads. `details` adds per-task title, status,
     /// project and due date plus the milestones with their visible members, so the graph view needs only this call.
@@ -120,18 +115,18 @@ extension PlanningService {
         }
         let readable = try ids.filter { try scope.canRead($0) }
         var rows: [TodoTask] = []
-        for chunk in chunks(Array(readable)) { rows += try await TodoTask.query(on: db).filter(\.$projectID ~~ chunk).all() }
+        for chunk in Array(readable).chunked(into: 500) { rows += try await TodoTask.query(on: db).filter(\.$projectID ~~ chunk).all() }
         let taskIDs = Set(rows.compactMap(\.id))
         var edges: [PlanningDependency] = []
-        for chunk in chunks(Array(taskIDs)) { edges += try await PlanningDependency.query(on: db).filter(\.$taskID ~~ chunk).all() }
+        for chunk in Array(taskIDs).chunked(into: 500) { edges += try await PlanningDependency.query(on: db).filter(\.$taskID ~~ chunk).all() }
         edges.sort { ($0.id?.uuidString ?? "") < ($1.id?.uuidString ?? "") }
         let result = edges.filter { taskIDs.contains($0.prerequisiteID) }.map { PlanningDependencyEdgeDTO(taskID: $0.taskID, prerequisiteID: $0.prerequisiteID) }
         var flows: [UUID: TaskWorkflow] = [:]
-        for chunk in chunks(Array(taskIDs)) { for w in try await TaskWorkflow.query(on: db).filter(\.$id ~~ chunk).all() { if let id = w.id { flows[id] = w } } }
+        for chunk in Array(taskIDs).chunked(into: 500) { for w in try await TaskWorkflow.query(on: db).filter(\.$id ~~ chunk).all() { if let id = w.id { flows[id] = w } } }
         var plans: [UUID: TaskPlanning] = [:]
-        if details { for chunk in chunks(Array(taskIDs)) { for p in try await TaskPlanning.query(on: db).filter(\.$id ~~ chunk).all() { if let id = p.id { plans[id] = p } } } }
+        if details { for chunk in Array(taskIDs).chunked(into: 500) { for p in try await TaskPlanning.query(on: db).filter(\.$id ~~ chunk).all() { if let id = p.id { plans[id] = p } } } }
         var buildsByTask: [UUID: [BuildArtifactDTO]] = [:]
-        if details { for chunk in chunks(Array(taskIDs)) { buildsByTask.merge(try await WorkflowService.builds(of: chunk, on: db)) { a, _ in a } } }
+        if details { for chunk in Array(taskIDs).chunked(into: 500) { buildsByTask.merge(try await WorkflowService.builds(of: chunk, on: db)) { a, _ in a } } }
         var nodes: [PlanningGraphNodeDTO] = []
         for t in rows {
             guard let id = t.id else { continue }
@@ -178,10 +173,10 @@ extension PlanningService {
         let ms = try await query.all()
         guard !ms.isEmpty else { return [] }
         var links: [PlanningMilestoneTask] = []
-        for chunk in chunks(try ms.map { try $0.requireID() }) { links += try await PlanningMilestoneTask.query(on: db).filter(\.$milestoneID ~~ chunk).all() }
+        for chunk in (try ms.map { try $0.requireID() }).chunked(into: 500) { links += try await PlanningMilestoneTask.query(on: db).filter(\.$milestoneID ~~ chunk).all() }
         links.sort { ($0.id?.uuidString ?? "") < ($1.id?.uuidString ?? "") }
         var tasks: [UUID: TodoTask] = [:]
-        for chunk in chunks(Array(Set(links.map(\.taskID)))) { for t in try await TodoTask.query(on: db).filter(\.$id ~~ chunk).all() { if let id = t.id { tasks[id] = t } } }
+        for chunk in Array(Set(links.map(\.taskID))).chunked(into: 500) { for t in try await TodoTask.query(on: db).filter(\.$id ~~ chunk).all() { if let id = t.id { tasks[id] = t } } }
         var byMilestone: [UUID: [PlanningMilestoneTask]] = [:]
         for l in links { byMilestone[l.milestoneID, default: []].append(l) }
         var result: [(PlanningMilestone, [TodoTask])] = []

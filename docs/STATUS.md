@@ -1,5 +1,31 @@
 # Status
 
+## Nachtrag 05.12.2026: Flake `cold-start-requests` (11 statt 10 Aufrufe) behoben (Karte `73582398`, f-f746f584; nur PWA, kein Deploy)
+
+- **Ursache:** Kam die Antwort auf die Projekt-Einstellungen vor dem Aufbau der Projektseite an (langsames `/v1/projects`), las die Seite sie ein zweites Mal. Diese zweite Antwort startete den Lade-Effekt neu (`reload` las `display` mitverfolgt): `tasks` ein zweites Mal, solange `board` noch lief. 9 + 2 = 11.
+- **Fix (`ProjectPage.svelte`):** `refreshPrefs(5_000)`; `reload` im Effekt mit `untrack` (Abhängigkeiten stehen dort ausdrücklich). Grenze unverändert 10.
+- **Test:** `cold-start-requests.spec.ts`, „slow projects and board do not make the project page read anything twice“ (verzögert `/v1/projects` und `board`). Vorher rot (11 Aufrufe, Einstellungen 2×, gleiche Folge wie CI-Lauf `47326735858`), danach 20× grün, alle 40 Kaltstarts 9 Aufrufe.
+- **Zweiter Test:** „a late second prefs read does not load the cards again“ (`/v1/projects` 5,5 s). Ohne `untrack` rot (`tasks` 3× statt 2×). Der Test mit erzwungener Reihenfolge prüft nur Doppellesungen: seine Verzögerungen reißen unter Last die 3-s-Kappe (1 von 20 Läufen, 16 Aufrufe ohne Dopplung). Die Grenze 10 bleibt im ursprünglichen Test.
+- **Prüfung (05.12.):** Spec 20× grün (je 3 Tests); volle lokale Suite (`scripts/web-check.sh`, Chromium, natives Backend) OK: vitest 1180, alle Specs außer `mail`, `server-settings`, `review-variants-demo`, `deploy-variant-a`, `deploy-private`, `assistant-chat` (brauchen SMTP/Container). Gegenleser ohne Blocker.
+- **Offen:** Öffnet jemand ein Projekt innerhalb von 5 s nach dem letzten Lesen der Einstellungen, kommt ein neu abgeleiteter Modus erst mit der Live-Aktualisierung.
+
+## Nachtrag 04.12.2026 – Blöcke holen (Karte `491F9845`, Erwartung f-15fd813d; Branch `k1/bloecke-holen`, kein Deploy)
+
+- Einzelne Abschnitte einer geänderten Server-Datei gehen per Pull Request ins Repo; der Rest der Repo-Datei bleibt Byte für Byte.
+- REST `.../pull` und `.../pull-request`, MCP `pull_server_changes` und `open_server_changes_pr`: neues Feld `blocks` (`deploy.yaml` 1.18.0, `oauth-mcp.yaml` 1.34.0, Handbuch 1.81.0). Keine Migration.
+- Wiederverwendet: Abschnittsadresse und Zeilen-Splicing des Teil-Uploads (`DeployPartialUpload`), nur in Gegenrichtung.
+- PWA, Diff im Deploy-Reiter: „Diesen Abschnitt holen“; mehrere Abschnitte und ganze Dateien in einem Pull Request. Rückfrage, Commit-Nachricht und Prüfkarte nennen „einzelne Abschnitte“.
+- Rot zuerst: Swift 3 Tests, 16 Fehlschläge; Vitest `deploy-branch` 1 Fehlschlag.
+- Offen: Apple-App kann noch keine Abschnitte holen.
+
+## Nachtrag 05.12.2026 – Doppelte Helfer je einmal (Karte `090F504D`, f-e53172a1; Branch `k2/helfer-zusammen`, kein Deploy)
+
+- IP-Zerlegung nur noch in `Security/IPAddress.swift`; die drei Sperrregeln bleiben getrennt, Deploy lehnt `[…]` weiter ab.
+- `boundedText`, `Array.chunked` (`SharedHelpers.swift`), `optionalString` (`MCP/JSONValue.swift`), `APNsSender.configured`. Verhalten unverändert.
+- Tests: `SharedHelperTests` (vor der Umsetzung 27 Fehlschläge mit Stubs); `swift test` 1482, 37 übersprungen, 0 Fehler auf `cb562a0c`, der Merge von main danach läuft in der CI; security-auditor (Sonnet) ohne neuen Befund.
+- Noch eine zweite APNs-Baustelle in `ServerSettings/SettingsRuntime.swift:130` (Datei gehört parallel PR #54), folgt nach dessen Merge.
+- Offen, vorbestehend, nicht geändert: der Parser schneidet bei eingebettetem NUL ab und verwirft jede `%`-Zone ungeprüft; führende Nullen (macOS/glibc) ungeprüft.
+
 ## Nachtrag 04.12.2026 (27): Plätze-Lagebild, Nachforderung nach Abnahme f-4db85d4a (Block) (Karte `42EBA1D0`; Branch `plaetze-lagebild-2`; kein Deploy)
 
 - Befunde → Commits (Branch `plaetze-lagebild-2` ab `8c963ba9`):
@@ -30,6 +56,15 @@
 - Bilder (390 und 1280 px, hell und dunkel): `docs/screenshots/sofort-platz/`.
 - Gemergt am 05.12.: PR #43, `d0e9478d`. Auf `main` gruen: CI, Docker publish, Pages; E2E 136 von 137 Laeufen, alle Seat-Specs gruen. Rot nur `today-count` (seit PR #38, Fix in PR #52, nicht Teil dieser Karte).
 - Offen: Das Brain holt `instant` noch nicht ab (`08F8989E`); Server-Deploy bei Lino (neue Migration).
+
+## Nachtrag 05.12.2026 (29): Abnahme Runde 2 zu UX-Schritt 3 (Karte `BF97A6C6`, f-c0fd8b89, „Needs changes“)
+
+- **N2:** Am Handy zeigen leere „Projekte“ jetzt den beschrifteten Knopf „Projekt hinzufügen“ wie am Computer, der Hinweis steht nur einmal (`ProjectsView.svelte`, Commit `1ccbf6fd`). Test `e2e/projects-empty`: rot gegen `sha-073d793`, grün mit dem Fix (3/3), Erfolgsfall eingeschlossen (das neue Projekt öffnet sich).
+- **N1:** Für das Bild „Fehler“ lädt die Seite jetzt frisch und wartet fest auf die Meldung; vorher fing das Feld „Handy, dunkel“ den Platzhalter ein. Alle vier Felder zeigen „Konnte nicht geladen werden.“ mit „Erneut versuchen“.
+- **N5:** Alle Bilder sind auf dem Stand von main neu aufgenommen; „Heute“ zeigt die Unterzeile „Überfälliges zuerst, dann heute Fälliges.“.
+- **N7:** Für „ohne Admin“ wächst das Fenster auf die Seitenhöhe, statt eine ganzseitige Aufnahme zu machen; die Tableiste steht unten.
+- **Offen für spätere Schritte:** N3 (Kalender am Handy, B11), N4 (ein Team in den Einstellungen nicht vorgewählt), N6 (Kopfzeile Handy, Glocke → Schritt 4), N8 (Einstellungen doppelt → Schritt 6).
+- **Werkzeug:** `scripts/e2e-ci.sh` nimmt mit `E2E_WEB_ROOT=web/build` einen lokalen PWA-Build in das veröffentlichte Backend-Image. So lässt sich die PWA ohne Swift-Build und ohne `sparsam`-Platz prüfen.
 
 ## Nachtrag 05.12.2026 (28): UX-Schritt 3 auf main, E2E-Nachzügler `today-count` (Karte `BF97A6C6`)
 
@@ -160,7 +195,7 @@
   - Jetzt laufen Build und Deploy in getrennten Jobs; der Artefaktname trägt den Versuch und geht per Job-Output an den Deploy-Job.
 - **pipeline-e2e:** Die `sqlite3`-CLI hatte keinen busy timeout und brach während Server-Schreibzugriffen mit Exit 5 ab. Jetzt wartet sie bis zu 5 s (`.timeout 5000`).
 - **Offen:**
-  - `cold-start-requests`: 11 statt höchstens 10 Aufrufe vor dem ersten Inhalt, ein doppelter Lesezugriff der App. Das braucht eine Produktänderung, nicht diesen Auftrag.
+  - `cold-start-requests`: 11 statt höchstens 10 Aufrufe vor dem ersten Inhalt, ein doppelter Lesezugriff der App. Das braucht eine Produktänderung, nicht diesen Auftrag. (Behoben am 05.12.2026, Karte `73582398`.)
   - `assignment:340`: Der Hinweis nach einem fehlgeschlagenen „Für mich“ kam nicht innerhalb von 5 s. Die Ursache ist nicht belegt.
 
 ## Nachtrag 03.12.2026 – Claude-API Stufe 1, Chat-Antworten des Servers (Karte `A3402FAD`, Branch `t3/claude-api-chat-stufe1`; kein Deploy, kein echter API-Aufruf)
