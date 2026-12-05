@@ -3,13 +3,30 @@
 ## Nachtrag 04.12.2026: Karte von Hand an den Sofort-Platz (`0812C8D9`, Erwartung f-1a854839; Backend + PWA, kein Deploy)
 
 - Neu: Auf der Plätze-Ansicht „Karte wählen“ am Sofort-Platz (Suche, ohne Drag-and-drop), „Vergeben“ mit „Zurücknehmen“. Entscheidungen: ADR 0049, Ergänzung.
-- Server: `PUT/DELETE /v1/seats/instant`, `instant` in `GET /v1/seats` und `get_seats` (`contracts/seats.yaml` 1.4.0, Migration `CreateSeatAssignments`, Handbuch 1.78.0).
+- Server: `PUT/DELETE /v1/seats/instant`, `instant` in `GET /v1/seats` und `get_seats` (`contracts/seats.yaml` 1.4.0, Migration `CreateSeatAssignments`, Handbuch 1.79.0).
 - Mit der Warteschlange (`15E7AF83`): nie Wunsch `startNow` und Karte von Hand zugleich (`409 instant_busy`); der Kasten zeigt „Vergeben“.
 - Test zuerst rot: Commit `aa677db2`.
 - Nachgebessert aus der Selbstabnahme: Der Platz heißt auch beim Laufen „Dein Platz“; eine abgelehnte Karte verschwindet aus der Trefferliste (Tests `30d15201`; rot belegt nur der Unit-Test, die E2E-Rot-Probe brach schon beim Typ-Check ab).
 - Gruen am 04.12. (Stand `3f27fafc`): `swift test` 1458 (37 uebersprungen, 0 Fehler, SQLite), vitest 1147, E2E `seats-instant` 5, `seats` 14, `seats-team` 17, `seats-queue` 9 (1 uebersprungen).
 - Bilder (390 und 1280 px, hell und dunkel): `docs/screenshots/sofort-platz/`.
 - Offen: Das Brain holt `instant` noch nicht ab (`08F8989E`); Server-Deploy bei Lino (neue Migration).
+
+## Nachtrag 04.12.2026 – „Heute“: Zähler und Liste gleich (Karte `DCFF6097`, f-7b56b823; Branch `k8/heute-zaehler`, kein Deploy)
+
+- Ursache: Der PWA-Zähler (`counts.ts`) nahm Überfällige mit, `/v1/planning/today` nicht.
+- Fix: Parameter `includeOverdue=true` (planning-ext 1.5.2), nur die PWA sendet ihn; siehe `docs/entscheidungen.md`.
+- Tests: `web/e2e/today-count.spec.ts` (`scripts/web-check.sh today-count`), `PlanningExtTests.testTodayIncludesOverdueOnlyOnRequest`.
+
+## Nachtrag 04.12.2026 – Telefon T3 Server, Nachforderung der Abnahme (f-035a0d1d; Branch `t3/telefon-t3-nachtruhe`, PR #46, kein Deploy)
+
+- **Befunde der Abnahme `runtime/abnahmen/f-035a0d1d.md` (Orchestrator):**
+  - N0 Nachtruhe: `start_call`/`POST /v1/calls` lehnt von 22 bis 7 Uhr Berliner Zeit mit `409 quiet_hours` ab, nichts angelegt, nichts gesendet. Tool-Text und Handbuch (1.78.0) nennen die Regel. Entscheidung in ENTSCHEIDUNGEN.
+  - N1: `contracts/calls.yaml` 1.1.0 sagt, dass die App das Klingeln nach 45 s beendet und dann `missed` meldet.
+  - N2: neu `GET /v1/calls/{id}`; so liest die App nach dem Push den Grund.
+  - N3: Prüfen und Anlegen in einer Transaktion unter `lockRow` auf dem Konto.
+  - N4: Test für das Anonymisieren (Anrufliste und VoIP-Tokens gelöscht, andere Konten unberührt).
+  - N5: Recht zum Anrufen (`tasks:write`, auch bei Projektfreigabe) als Entscheidung festgehalten.
+- **Prüfung:** Tests zuerst (`536975bf`), Belege für rot und grün siehe Arbeitsplan-Checkpoint. `oauth-mcp.yaml` 1.33.0.
 
 ## Nachtrag 04.12.2026 – Telefon T3, Server-Teil: VoIP-Push und Anrufliste (Karte `385ECBD5`, f-035a0d1d; Branch `t3/telefon-t3-server`, PR #41, kein Deploy)
 
@@ -25,7 +42,7 @@
   - Grün: CI 47429690911 auf `9ac4b878`, 1467 Tests, 0 Fehler (37 übersprungen), `CallTests` 8/8 (Linux, SQLite).
   - Lokal nicht gelaufen: `swift test` bekam zweimal in je über 50 min keinen sparsam-Platz (Maschine voll). MariaDB nicht geprüft; neue Spalten sind `VARCHAR(255)`, `reason` höchstens 200 Zeichen.
 - **T2-U-Anschluss (Frage `686E9F8C`, gewählt 04.12. 21:06):** Die App startet nach „Annehmen“ das T2-U-Gespräch selbst und gibt die `callID` mit; die Server-Teile bleiben getrennt. Eine Verknüpfung `callID` ↔ Gesprächs-ID kann nach dem Merge von #35 additiv kommen.
-- **Offen:** Schwelle und Nachtruhe (18C85554, Konzeptteil) und die App-Seite (PushKit/CallKit) sind nicht Teil dieser Karte.
+- **Offen:** Die App-Seite (PushKit/CallKit) ist nicht Teil dieser Karte. Die Nachtruhe ist seit PR #46 im Server (Nachtrag oben).
 
 ## Nachtrag 04.12.2026 (26): Plätze-Seite als Lagebild (Karten `42EBA1D0` und `382D5679`, f-4db85d4a; Branch `plaetze-lagebild`, PR #39; kein Deploy)
 
