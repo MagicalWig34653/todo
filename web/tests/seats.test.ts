@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createApi, type Seat, type SeatsSnapshot, type SeatsTeamVisibility, type SharedSeat, type SharedSeats } from '../src/lib/api';
 import {
 	STALE_AFTER_MS, ampelInfo, blockCategoryText, codexLines, deadlineInfo, freeForBrainText, groupSeats, groupTitle, isStale, lastReportText, lastSignText,
-	nextResetText, otherProjectHint, ownerOnlyText, seatBlockedText, seatCardRef, seatCounts, seatShowsOtherProject, seatStateInfo, seatsLayout, seatsView,
+	nextResetText, otherProjectHint, ownerOnlyText, seatBlockedText, seatCardRef, seatCounts, sharedSeatCounts, seatShowsOtherProject, seatStateInfo, seatsLayout, seatsView,
 	sharedIntroText, sharedNoSeatsText, sharedStaleText, sharedTitle, sinceText, summaryText, teamLabel, visibleToText, withInstant, pickableHits, instantErrorText, seatName } from '../src/lib/seats';
 import { instantSlot } from '../src/lib/seatsQueue';
 import { deSeats as deSeats } from '../src/lib/i18n/de-seats';
@@ -326,5 +326,16 @@ describe('one word, one meaning (Abnahme f-1a854839 R2, 2)', () => {
 	it('keeps "vergeben" for what the Brain gives to a run, not for the card on the own instant seat', () => {
 		const own = Object.entries(deSeats).filter(([k]) => k.startsWith('seats.instant.') || k === 'seats.summaryAssigned');
 		expect(own.filter(([, v]) => /vergeb|vergab/i.test(v)).map(([k]) => k)).toEqual([]);
+	});
+});
+
+// Abnahme f-4db85d4a R4 A1: a member's line counts the seats the Brain reports only as a number, like the owner's.
+describe('sharedSeatCounts', () => {
+	it('adds the seats without tile from the shared counts, and names them "ohne Kachel"', () => {
+		const tiles = [seat('a', { state: 'running' }), seat('b'), seat('c', { state: 'blocked' })] as unknown as SharedSeat[];
+		const block = { seats: tiles, counts: { total: 3, free: 1, running: 1, blocked: 1, hiddenRunning: 19, hiddenBlocked: 2 } };
+		expect(sharedSeatCounts(block)).toEqual({ running: 20, free: 1, blocked: 3, hiddenRunning: 19 });
+		expect(summaryText(sharedSeatCounts(block))).toBe('1 von 24 Plätzen frei · 20 belegt · 3 gesperrt');
+		expect(sharedSeatCounts({ seats: tiles, counts: { total: 3, free: 1, running: 1, blocked: 1 } })).toEqual({ running: 1, free: 1, blocked: 1, hiddenRunning: 0 });
 	});
 });

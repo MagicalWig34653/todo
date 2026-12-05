@@ -1180,7 +1180,8 @@ export interface SharedSeats {
 	teamName: string;
 	updatedAt: string;
 	stale: boolean;
-	counts: { total: number; free: number; running: number; blocked: number };
+	/** total/free/running/blocked count the tiles; 1.7.0: the seats without tile as numbers, left out when zero. */
+	counts: { total: number; free: number; running: number; blocked: number; hiddenRunning?: number; hiddenFree?: number; hiddenBlocked?: number };
 	seats: SharedSeat[];
 	/** 1.2.0: the owner's queue, filtered (no reason, model, wish); finished entries only as the number `checking`. */
 	queue?: SharedQueueEntry[];
