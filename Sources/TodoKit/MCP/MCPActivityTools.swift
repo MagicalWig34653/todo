@@ -78,6 +78,11 @@ extension MCPController {
         Tool(name: "delete_attachment", scope: "attachments:write",
              description: "Delete a completed attachment (and its build entry)." + confirmationNote,
              properties: ["attachmentID": Schema.uuid("Attachment id.")], required: ["attachmentID"]),
+        Tool(name: "mark_attachment_superseded", scope: "attachments:write",
+             description: "Mark an attachment as superseded by a newer file (or valid again with superseded=false). The app shows superseded files greyed out and folded away. Use this instead of uploading copies named UEBERHOLT-…; attach the valid file directly to the review. Reversible, no confirmation needed. Needs edit rights on the task.",
+             properties: ["attachmentID": Schema.uuid("Attachment id."),
+                          "superseded": Schema.boolean("true (default) marks it superseded, false makes it valid again.")],
+             required: ["attachmentID"]),
     ]
 
     func callActivity(_ name: String, _ a: JSONValue, user: User, grant: OAuthGrant, db: any Database, settings: AppSettings) async throws -> JSONValue {
@@ -203,6 +208,18 @@ extension MCPController {
             guard let att = try await Attachment.find(id, on: db), att.status == "complete" else { throw Abort(.notFound) }
             _ = try await task(att.taskID, user: user, grant: grant, db: db, role: .edit)
             return try await confirm(["attachmentID": id.uuidString])
+        case "mark_attachment_superseded":
+            let id = try uuid(a["attachmentID"])
+            let superseded: Bool
+            switch a["superseded"] {
+            case .null: superseded = true
+            case .bool(let value): superseded = value
+            default: throw Abort(.badRequest, reason: "invalid_superseded")
+            }
+            // MCP grants are limited to consented projects: check the task through the grant first (foreign = not_found).
+            guard let att = try await Attachment.find(id, on: db), att.status == "complete", att.hasTask else { throw Abort(.notFound) }
+            _ = try await task(att.taskID, user: user, grant: grant, db: db, role: .edit)
+            return try .encoded(await AttachmentService.setSuperseded(id, superseded: superseded, user: user, db: db))
         default: throw Abort(.badRequest, reason: "unknown_tool")
         }
     }

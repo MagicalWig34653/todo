@@ -181,6 +181,14 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Je eine Funktion für Namen/Titel (`boundedText`, Grenze und Fehlercode als Parameter), JSON-Textfeld (`optionalString`), Teillisten (`Array.chunked`) und den APNs-Sender (`APNsSender.configured`). Neue Stellen nutzen diese.
 - Grund: Eine Korrektur am Parser wirkt überall. Verhalten unverändert; `Tests/TodoKitTests/SharedHelperTests.swift` hält die Entscheidungen aller drei Regelwerke als Tabelle fest.
 
+## Anhänge: überholt markieren statt Kopien, Namen in der Mitte kürzen (05.12.2026, Karte 6E62CE6E)
+
+- Entscheidung:
+  - Ein fertiger Anhang trägt `superseded_at` (nullable, Migration `AddAttachmentSuperseded`). Markieren per REST `POST /v1/attachments/{id}/superseded {superseded}` und MCP `mark_attachment_superseded` (Scope `attachments:write`, Klasse A, umkehrbar, Bearbeitungsrecht an der Aufgabe, fremd = 404). Eine Regel: `AttachmentService.setSuperseded`.
+  - Überholte Dateien bleiben erhalten und abrufbar; die PWA zeigt sie ausgegraut in der eingeklappten Gruppe „Überholt (n)“. Agenten laden keine `UEBERHOLT-`-Kopien mehr hoch (Handbuch 1.85.0, Plugin-Skill).
+  - PWA-Kachel: Name in der Mitte gekürzt (Anfang…Ende, Revision und Endung bleiben); würden zwei Namen gleich aussehen, steht der volle Name (umbrechend). Voller Name per Tooltip und Tippen; Upload-Zeit aus `createdAt` (Berlin).
+- Grund: Elf ähnlich benannte PDFs waren am Ende abgeschnitten und nicht zu unterscheiden; Kopien mit Präfix vervielfachten die Liste. Löschen bleibt Klasse C, Überholt-Markieren ist harmlos und umkehrbar.
+
 ## Gegen Flackern: Daten zentral frisch halten statt je Ansicht (05.12.2026, Karte 82DC34E0)
 
 - Entscheidung:
@@ -200,8 +208,13 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - 36 Einstellungsseiten werden 10 Seiten; jede alte Seite ist ein Abschnitt. Zuordnung: [UX-EINSTELLUNGEN.md](UX-EINSTELLUNGEN.md), im Code nur `web/src/lib/settingsNav.ts`.
   - Alte Adressen werden auf `/settings/<seite>#<abschnitt>` umgeschrieben und springen zum Abschnitt.
   - Die alten Komponenten bleiben als Abschnitte; Sicherheitsbestätigungen (Vollmacht, Verbindungen, Webhook) ändern sich nicht.
-  - Erster Teilschnitt: Abschnitte untereinander. Die verbindungszentrierte Ansicht von „Agenten-Zugriff“ (Schalter „Vollmacht“ je Verbindung) folgt als eigener Schritt.
-- Grund: Konzept §4/§7 Schritt 6. Nur zusammenlegen ist klein und prüfbar; ein Umbau der Vollmacht-Bedienung im selben Schritt würde die Sicherheitsprüfung unübersichtlich machen.
+  - Nach der Abnahme (05.12., f-23bb867c) ist „Agenten-Zugriff“ verbindungszentriert (Konzept §4): eine Zeile je Verbindung mit Projekten/Gruppen und Schalter „Vollmacht“; der Abschnitt „Brain-Vollmacht“ entfällt, seine Adresse führt auf „Verbindungen & Vollmacht“. Zwei Aktionen heißen verschieden: „Zugriff ändern“ (Verbindung) und „Vollmacht-Umfang ändern“.
+  - Die Karte „Meine Teams“ in „Berechtigungen“ entfällt (die Teams stehen auf derselben Seite darüber).
+  - „Abmelden“ steht auf der Seite Konto statt in der Einstellungsliste.
+  - Einstellungen zeigen Liste und Seite erst ab 1024 px nebeneinander (vorher 768 px): dazwischen blieben neben der App-Leiste rund 200 px für den Inhalt und fünf Seiten liefen seitlich über.
+  - Ein Abschnitt hat genau eine Überschrift; die zweite Erklärzeile entfällt.
+- Grund: Konzept §4/§7 Schritt 6 und die Befunde der Abnahme (zwei Listen derselben Sache, ein toter Knopf, doppelte Texte).
+- Nicht geändert: Fachbegriffe der Verwaltungsfelder (APNs, STARTTLS, „aus“) standen schon vor dem Umbau so da und gehören zu den Server-Einstellungen, nicht zu diesem Schritt.
 
 ## Rückgängig-Banner: 30 s, eine Zeile, Server-Fenster bleibt 5 min (05.12.2026, Karte 4411DBA1)
 
