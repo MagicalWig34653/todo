@@ -475,6 +475,9 @@ test('pictures', async ({ browser }) => {
 
 			await open('/settings', other);
 			await picture('nicht-admin-uebersicht', 'Konto ohne Administratorrolle', 'sechs Seiten, keine Verwaltung.', other);
+			await open('/settings/agent-access', other);
+			await expect(other.getByText('Keine Anwendung verbunden.')).toBeVisible();
+			await picture('leer', 'Agenten-Zugriff ohne Verbindung', 'leerer Zustand mit Weg zum Verbinden darüber.', other);
 			await open('/settings/admin-accounts', other);
 			await picture('nicht-admin-verwaltung', 'Konto ohne Administratorrolle, Adresse der Verwaltung aufgerufen', 'klare Absage statt Inhalt.', other);
 
