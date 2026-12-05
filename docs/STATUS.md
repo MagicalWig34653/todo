@@ -1,5 +1,12 @@
 # Status
 
+## Nachtrag 05.12.2026 (R2): Sofort-Platz nach zweiter Abnahme (`0812C8D9`, f-1a854839; nur PWA und Texte)
+
+- Der Sofort-Platz heißt mit Karte „Wartet auf Start“; „vergeben“ bleibt den Aufträgen ans Brain.
+- Gesperrter freier Platz sagt, dass eine Wahl erst nach der Freigabe durch das Brain geht. Die Auswahl zeigt ohne Eingabe offene Karten.
+- Die 8 Bilder des Builds `073d793f` an der Karte sind überholt (nicht gelöscht; Löschen entscheidet Lino).
+- Offen beim Brain: `08F8989E`, Bestätigung der Punkte „Offen vor dem Bau“.
+
 ## 05.12.2026: Review nennt die anzusehenden Anhänge (Karte `4667F414`, f-c08545c4, Branch `k1/review-anhaenge`)
 
 - `request_review` (MCP und REST) nimmt optional `attachmentIDs` (1 bis 20 fertige Anhänge derselben Karte, jeder Typ; sonst 422 `invalid_review_attachments`). Vertrag `command-center.yaml` 1.15.0, Handbuch 1.82.0, Migration `AddReviewAttachments`.

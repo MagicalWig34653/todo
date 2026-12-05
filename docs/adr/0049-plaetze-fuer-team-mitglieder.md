@@ -46,7 +46,9 @@ Lino: „Mir fehlt noch bisschen mein manueller Platz den ich vergeben kann. Mus
 - **Erfüllt durch die Meldung:** meldet `report_seats` einen Platz `instant`, `running` mit dieser Karte (oder ist die Karte erledigt), löscht der Server die Vergabe (Tabelle `seat_assignments`, Migration `CreateSeatAssignments`, `contracts/seats.yaml` 1.4.0, Handbuch 1.79.0).
 - **Neben der Warteschlange (`15E7AF83`):** Der Sofort-Platz trägt nur eines. Eine vorgemerkte `startNow`-Karte aus der Warteschlange und eine Karte von Hand schließen sich aus, belegt oder gesperrt nimmt er nichts an (`409 instant_busy`). Der Kasten der Warteschlange zeigt die Karte von Hand als „Vergeben“.
 - **Offen (Orchestrator, Karte `08F8989E`, Stand 05.12.: nicht gebaut):** Das Brain meldet noch keinen Sofort-Platz und holt `instant` nicht ab, eine Vergabe startet also nichts. Die Kachel sagt das („Noch holt das Brain vergebene Karten nicht selbst ab“). **Wer `08F8989E` baut, ändert `seats.instant.hint` und `seats.instant.waiting` in `web/src/lib/i18n/de-seats.ts` mit.**
-- **Ein Wort für den Zustand:** „Vergeben“. Die Karte zählt weder als belegt noch als frei, die Summenzeile nennt sie als „1 vergeben“, das Lagebild zählt sie nicht.
+- **Ein Wort für den Zustand:** „Wartet auf Start“ (Abnahme R2: „vergeben“ heißt auf derselben Seite, dass das Brain etwas an einen Lauf gegeben hat). Die Karte zählt weder als belegt noch als frei, die Summenzeile nennt sie als „1 wartet auf Start“, das Lagebild zählt sie nicht.
+- **Gesperrter freier Platz:** sagt, dass eine Wahl erst wieder geht, wenn das Brain ihn freigibt. Einen Zeitpunkt kennt der Vertrag nicht.
+- **Auswahl ohne Eingabe:** die offenen Karten (Status „offen“) aus `GET /v1/search`, ohne eigene Sortierung.
 - **Ablehnen mit Grund (Brain):** ohne neues Feld. Das Brain meldet den Platz `instant` als `blocked` mit `blockReason`; die Kachel zeigt den Grund, „startet aber nicht“ und „Zurücknehmen“.
 - **Selbst entschieden, von Lino oder Brain noch nicht bestätigt** (Rückfrage der Karte „Offen vor dem Bau“): genau eine Karte je Konto; laufende Arbeit wird nicht abgebrochen; ein belegter oder gesperrter Platz nimmt nichts an.
 
