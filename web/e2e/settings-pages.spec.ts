@@ -9,6 +9,7 @@ const SHOTS = process.env.SETTINGS_PAGES_SHOTS;
 
 test.describe.configure({ mode: 'serial' });
 let page: Page;
+let projectID: string;
 
 test.beforeAll(async ({ browser }) => {
 	test.skip(browser.browserType().name() !== 'chromium', 'passkey needs the Chromium CDP virtual authenticator');
@@ -26,7 +27,8 @@ test.beforeAll(async ({ browser }) => {
 	// A project and an agent connection, so that "Agenten-Zugriff" shows real content.
 	const project = await page.request.post('/v1/projects', { data: { name: 'Gartenhaus' }, headers: { 'Content-Type': 'application/json' } });
 	expect(project.ok(), await project.text()).toBeTruthy();
-	await connect(page, 'Claude Code (MacBook)', [((await project.json()) as { id: string }).id]);
+	projectID = ((await project.json()) as { id: string }).id;
+	await connect(page, 'Claude Code (MacBook)', [projectID]);
 });
 test.afterAll(async () => {
 	await page?.context().close();
@@ -122,6 +124,31 @@ test('search finds a section and jumps to it', async () => {
 	await page.getByTestId('settings-search-results').getByRole('link', { name: /Webhook/ }).click();
 	await expect(page).toHaveURL(/\/settings\/agent-access#webhook$/);
 	await landedOn('webhook');
+});
+
+// The sections stand side by side: what changes in one must not stay stale in the consent of another.
+test('a change in one section of Agenten-Zugriff reaches the others without reload', async () => {
+	await page.goto('/settings/agent-access');
+	const groups = section('projektgruppen');
+	const mandate = section('brain-vollmacht');
+	await groups.getByTestId('pg-new-name').fill('Haus');
+	await groups.getByTestId('pg-new-name').press('Enter');
+	const group = groups.locator('[data-testid="pg-group"][data-name="Haus"]');
+	await expect(group).toBeVisible();
+	await mandate.getByTestId('bm-grant-option').click();
+	await mandate.getByTestId('bm-group').check();
+	await expect(mandate.getByTestId('bm-effective-count')).toContainText('kein Projekt');
+	await group.getByRole('checkbox', { name: 'Gartenhaus' }).check();
+	await group.getByTestId('pg-save').click();
+	await expect(groups.getByTestId('pg-message')).toContainText('gespeichert');
+	await expect(mandate.getByTestId('bm-effective-list')).toHaveText('Gartenhaus');
+
+	const apps = section('verbindungen');
+	await apps.getByRole('button', { name: 'Zugriff widerrufen' }).click();
+	await apps.getByRole('button', { name: 'Zugriff widerrufen' }).last().click();
+	await expect(mandate.getByTestId('bm-grant-option')).toHaveCount(0);
+	// Connected again, so the following pictures show a real connection.
+	await connect(page, 'Claude Code (MacBook)', [projectID]);
 });
 
 test('phone 390px: list, page, jump; no horizontal scroll on any page', async () => {
