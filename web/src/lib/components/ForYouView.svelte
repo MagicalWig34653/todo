@@ -345,7 +345,7 @@
 						{/each}
 						{#each mine.reviews as r (r.id)}
 							<SettleSlot keys={[settleKey.review(r.taskID)]}><div class="min-w-0" data-testid="for-me-card" data-kind="review">
-								<ReviewDecision createdAt={r.createdAt} taskID={r.taskID} summary={r.summary} requestedBy={r.requestedByLabel} brainRecommended={r.brainRecommended} variants={r.variants} reviewID={r.id} projectID={r.projectID} reviewerID={r.reviewerID} assigneeName={r.assigneeName} runner={!!r.agentJobID} context={contextOf(r)} onopen={() => cardDetail.open({ type: 'review', id: r.taskID }, orderedCards)} ondecided={changed} />
+								<ReviewDecision createdAt={r.createdAt} taskID={r.taskID} summary={r.summary} requestedBy={r.requestedByLabel} brainRecommended={r.brainRecommended} variants={r.variants} attachmentIDs={r.attachmentIDs} reviewID={r.id} projectID={r.projectID} reviewerID={r.reviewerID} assigneeName={r.assigneeName} runner={!!r.agentJobID} context={contextOf(r)} onopen={() => cardDetail.open({ type: 'review', id: r.taskID }, orderedCards)} ondecided={changed} />
 							</div></SettleSlot>
 						{/each}
 						{#each myPlans as item (item.id)}

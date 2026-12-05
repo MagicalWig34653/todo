@@ -177,6 +177,8 @@
 	const latestNote = $derived(ctx?.progressNotes[0] ?? null);
 	const review = $derived(ctx?.review ?? null);
 	const chosen = $derived(chosenVariant(review));
+	/** A pending review that names its files shows them itself; every other attachment of the card is folded away (card 4667F414). */
+	const named = $derived(review?.state === 'pending' ? (review.attachmentIDs ?? []) : []);
 	const images = $derived(ctx ? galleryOf(ctx.builds, data?.attachments ?? [], api.attachmentPreviewURL) : []);
 	const pathLabel = $derived(projectChain(workspace.projects, projectID, 2).map((p) => p.name).join(' / '));
 
@@ -561,7 +563,7 @@
 								<CardConversation taskID={task.id} readOnlyReason={canComment ? undefined : needCommentText} thread={{ questionID: q.id }} title={t('card.chat.question')} onchanged={() => onchanged?.()} onattached={changed} />
 							{/each}
 							{#if review && review.state === 'pending'}
-								<ReviewDecision createdAt={review.createdAt} decidedAt={review.decidedAt} taskID={task.id} summary={review.summary} requestedBy={review.requestedByLabel} variants={review.variants} markdown reviewID={review.id} projectID={task.projectID} reviewerID={review.reviewerID} assigneeName={review.assigneeName} runner={!!review.agentJobID} ondecided={changed} />
+								<ReviewDecision createdAt={review.createdAt} decidedAt={review.decidedAt} taskID={task.id} summary={review.summary} requestedBy={review.requestedByLabel} variants={review.variants} attachmentIDs={review.attachmentIDs} markdown reviewID={review.id} projectID={task.projectID} reviewerID={review.reviewerID} assigneeName={review.assigneeName} runner={!!review.agentJobID} ondecided={changed} />
 								<CardConversation taskID={task.id} readOnlyReason={canComment ? undefined : needCommentText} thread={{ reviewID: review.id }} title={t('card.chat.review')} onchanged={() => onchanged?.()} onattached={changed} />
 							{/if}
 						</section>
@@ -598,7 +600,7 @@
 						</section>
 					{/if}
 
-					{#if images.length > 0}
+					{#if images.length > 0 && named.length === 0}
 						<section class="flex flex-col gap-1.5">
 							<h3 class="text-muted-foreground text-xs font-semibold tracking-wide uppercase">{t('card.images')}</h3>
 							<ImageGallery {images} />
@@ -627,10 +629,10 @@
 						</section>
 					{/if}
 
-					{#if isTask}
+					{#if task && (isTask || named.length > 0)}
 						<section class="flex flex-col gap-1.5" aria-label={t('card.attachments')} data-testid="card-attachments">
 							<h3 class="text-muted-foreground text-xs font-semibold tracking-wide uppercase">{t('card.attachments')}</h3>
-							{#key rev}<TaskAttachments taskID={task.id} onchanged={changed} readOnlyReason={canEdit ? undefined : needEditText} />{/key}
+							{#key rev}<TaskAttachments taskID={task.id} folded={named} onchanged={changed} readOnlyReason={canEdit ? undefined : needEditText} />{/key}
 						</section>
 					{/if}
 
@@ -644,7 +646,7 @@
 					{/if}
 
 					<div class="border-t pt-5">
-						<CardConversation taskID={task.id} readOnlyReason={canComment ? undefined : needCommentText} onchanged={() => onchanged?.()} onattached={changed} />
+						<CardConversation taskID={task.id} foldFiles={named.length > 0} readOnlyReason={canComment ? undefined : needCommentText} onchanged={() => onchanged?.()} onattached={changed} />
 					</div>
 
 					{:else if tab === 'history'}
@@ -765,7 +767,7 @@
 							<span class="min-w-0 [overflow-wrap:anywhere]">{pathLabel || project?.name || t('card.project')}</span>
 						</button>
 					</SideSection>
-					{#if images.length > 0}
+					{#if images.length > 0 && named.length === 0}
 						<SideSection title={t('card.side.attachments')} testid="side-attachments">
 							<ul class="flex flex-wrap gap-2">
 								{#each images as img (img.id)}

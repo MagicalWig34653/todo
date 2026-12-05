@@ -14,12 +14,13 @@
 		title,
 		onchanged,
 		onattached,
-		readOnlyReason
-	}: { taskID: string; thread?: CommentThread; title?: string; onchanged?: () => unknown; onattached?: () => unknown; readOnlyReason?: string } = $props();
+		readOnlyReason,
+		foldFiles = false
+	}: { taskID: string; thread?: CommentThread; title?: string; onchanged?: () => unknown; onattached?: () => unknown; readOnlyReason?: string; foldFiles?: boolean } = $props();
 	const kind = $derived(thread === 'task' ? 'task' : 'questionID' in thread ? 'question' : 'review');
 </script>
 
 <section class="flex flex-col gap-2" aria-label={title ?? t('card.conversation')} data-testid="card-conversation" data-thread={kind}>
 	{#if title}<h3 class="text-muted-foreground text-xs font-medium">{title}</h3>{/if}
-	<TaskComments {taskID} {thread} {onchanged} {onattached} {readOnlyReason} chat />
+	<TaskComments {taskID} {thread} {onchanged} {onattached} {readOnlyReason} {foldFiles} chat />
 </section>

@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 05.12.2026: Anhänge am Review (`4667F414`, f-c08545c4)
+
+- Stand: Server, PWA, Vertrag und Handbuch auf `k1/review-anhaenge`; Details in STATUS.
+- PR #58; Merge nach grüner CI. Kein Deploy, kein TestFlight. Nach dem Merge: Abnahme.
+
 ## Checkpoint 05.12.2026 – Sofort-Platz Nachforderung (`0812C8D9`, f-1a854839)
 
 - **Stand:** Befunde der Abnahme umgesetzt (Branch `t3/k2-sofort-platz`), Details in STATUS „Nachtrag 05.12.2026“.
