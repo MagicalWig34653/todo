@@ -259,6 +259,7 @@ Sechs Tools in `MCPRunTools.swift`, Tests `MCPRunToolsTests` (12). Fachpfad wie 
 | `list_runner_devices` | runs:read | A | keine; eigene Geräte (label, paired, revokedAt, activeRunCount, capabilities, disabledCapabilities, lastSeenAt), Bindungen nur zu Projekten im Grant, keine Tokens/Codes |
 | `start_agent_job` | runs:write | B | `taskID, deviceID?, mode? (clarify, implement), scope?, version?, releaseID? (UUID, Idempotenz, `release_id_conflict`), origin? (manual, scheduler)`; legt über eine bestehende Bindung einen queued-Job an. `origin: scheduler` nur mit Kontoschalter und Karten-Erlaubnis (Handbuch 1.32.0) |
 | `stop_agent_job` | runs:write | A | `jobID`; Zustand wird cancelled (Slot bleibt bis zur Bestätigung des Runners belegt) |
+| `revoke_runner_binding` | runs:write | A | `bindingID`; eine Bindung des eigenen Geräts widerrufen (offene Aufträge cancelled, keine neuen Aufträge, Gerät und andere Bindungen bleiben; REST `DELETE /v1/agents/bindings/{id}`, Karte 54374037) |
 
 Beispiele: `list_reviews {"status":"accepted","limit":10}`, `start_agent_job {"taskID":"…","deviceID":"…","version":3}`, `stop_agent_job {"jobID":"…"}`.
 

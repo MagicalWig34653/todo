@@ -271,4 +271,34 @@ final class MCPRunToolsTests: XCTestCase {
             XCTAssertTrue(v19)
         }
     }
+
+    // MARK: revoke_runner_binding (card 54374037)
+
+    func testRevokeRunnerBindingEndsOnlyThatBinding() async throws {
+        XCTAssertEqual(MCPController.tools.first { $0.name == "revoke_runner_binding" }?.scope, "runs:write")
+        try await fixture { f, t in
+            let task = try await task(f)
+            let (d, b) = try await device(f)
+            let binding = try XCTUnwrap(b)
+            let keep = ProjectRunnerBinding(projectID: try f.project.requireID(), deviceID: try d.requireID(), repositoryKey: UUID().uuidString.lowercased(), label: "keep")
+            try await keep.save(on: f.test.app.db)
+            let open = try await job(f, task, binding, state: "queued")
+            let c = try await call(f, "revoke_runner_binding", ["bindingID": binding.requireID().uuidString], t)
+            XCTAssertFalse(c.isError, c.text)
+            let state = try await AgentJob.find(open.requireID(), on: f.test.app.db)?.state
+            XCTAssertEqual(state, "cancelled")
+            let devices = try await call(f, "list_runner_devices", [:], t)
+            let ids = (list(devices).first?["bindings"] as? [[String: Any]])?.compactMap { $0["id"] as? String }
+            XCTAssertEqual(ids, [try keep.requireID().uuidString])
+            let again = try await call(f, "revoke_runner_binding", ["bindingID": binding.requireID().uuidString], t).text
+            XCTAssertEqual(again, "not_found")
+            // Outside the grant: invisible.
+            let (_, ob) = try await device(f, project: f.other)
+            let outside = try await call(f, "revoke_runner_binding", ["bindingID": try XCTUnwrap(ob).requireID().uuidString], t).text
+            XCTAssertEqual(outside, "not_found")
+            let ro = try await f.tokens(scope: "runs:read").access
+            let scoped = try await call(f, "revoke_runner_binding", ["bindingID": keep.requireID().uuidString], ro).text
+            XCTAssertEqual(scoped, "insufficient_scope")
+        }
+    }
 }

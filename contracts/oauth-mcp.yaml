@@ -402,6 +402,7 @@ x-mcp-tools:
   start_pipeline_execution: {scope: 'runs:write', required: [taskID, bindingID], notes: 'Siehe contracts/pipeline.yaml. Argumente: taskID, bindingID, executionID?. Nur Projekteigentümer und eigene Bindung; execution_active, execution_id_conflict, nothing_to_run. REST POST /v1/tasks/{id}/pipeline/execution.'}
   stop_agent_job: {scope: 'runs:write', required: [jobID], notes: 'Siehe docs/MCP-PARITAET.md, Stapel 7.'}
   list_runner_devices: {scope: 'runs:read', required: [], notes: 'Siehe docs/MCP-PARITAET.md, Stapel 7. Ohne Tokens.'}
+  revoke_runner_binding: {scope: 'runs:write', required: [bindingID], notes: 'Karte 54374037: eine einzelne Runner-Bindung widerrufen; Gerät und andere Bindungen bleiben.'}
   list_channel_messages: {scope: 'channels:read', required: [], notes: 'Siehe docs/MCP-PARITAET.md, Kanal #brain und contracts/voice.yaml. Kontobezogen, kein Projekt-Grant.'}
   post_channel_message: {scope: 'channels:write', required: [], notes: 'Siehe docs/MCP-PARITAET.md, Kanal #brain. Arten text, voice_out, status; voice_in nur durch die Person; Idempotenz über clientUUID.'}
   report_session_step: {scope: 'tasks:write', required: [taskID], notes: 'Siehe docs/MCP-PARITAET.md, Live-Ansicht und contracts/live-session.yaml. Rolle edit; Secrets werden vor dem Speichern maskiert.'}
