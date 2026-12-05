@@ -181,6 +181,14 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Je eine Funktion für Namen/Titel (`boundedText`, Grenze und Fehlercode als Parameter), JSON-Textfeld (`optionalString`), Teillisten (`Array.chunked`) und den APNs-Sender (`APNsSender.configured`). Neue Stellen nutzen diese.
 - Grund: Eine Korrektur am Parser wirkt überall. Verhalten unverändert; `Tests/TodoKitTests/SharedHelperTests.swift` hält die Entscheidungen aller drei Regelwerke als Tabelle fest.
 
+## Gegen Flackern: Daten zentral frisch halten statt je Ansicht (05.12.2026, Karte 82DC34E0)
+
+- Entscheidung:
+  - Die API-Schicht verwirft keinen Lesestand, sie liest neu: Lief während eines geteilten GETs eine Schreibaktion, wird das GET wiederholt (höchstens dreimal).
+  - Ein Nachladen-Aufruf während eines laufenden Nachladens wird nicht verworfen, sondern danach einmal nachgeholt.
+  - `settle` hält einen erledigten Eintrag nach Erfolg noch 5 s versteckt; Rückgängig und Fehler geben ihn sofort frei (`forget`).
+- Grund: Lino 5.12.: „Ursache zentral beheben, nicht je Ansicht“. Alle Ansichten lesen über `api.ts` und blenden über `settle` aus; damit gilt der Fix überall. Keine Versionsnummern pro Liste nötig.
+
 ## Exporte ohne Oberflächennutzung gelöscht, auch wenn Tests sie prüfen (05.12.2026, Karte F3B8C445)
 
 - Entscheidung: 23 Exporte in `web/src/lib` ohne Treffer außerhalb ihrer Definition und ihrer Tests sind gelöscht (Liste: `docs/pflege/2026-12-05.md`). Ihre Tests fallen mit weg, außer sie prüfen verbliebenes Verhalten (dann über die weiter genutzte Funktion). `web/tests/deadExports.test.ts` hält die Namen draußen.

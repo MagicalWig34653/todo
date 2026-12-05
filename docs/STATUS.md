@@ -8,6 +8,18 @@
 - Belege lokal: Suchtest erst rot, dann Swift 1503 (37 übersprungen, 0 Fehler); E2E seats-instant 9, seats 14, -situation 7, -team 17, -queue 9 (+1 übersprungen), -orchestrator 9; Vitest 1233; svelte-check 0 Fehler.
 - Offen beim Brain: `08F8989E` (der Orchestrator holt den Sofort-Platz noch nicht ab) und Bestätigung der Punkte „Offen vor dem Bau“.
 
+## Nachtrag 05.12.2026: Einträge flackern nicht mehr nach Aktionen (Karte `82DC34E0`, f-2f32e840; Branch `t3/flackern`, nur PWA, kein Deploy)
+
+- **Ursache (zentral, drei Stellen im Datenfluss):**
+  - `CommandCenter.refresh()` verwarf Aufrufe, solange schon ein Nachladen lief. Das Nachladen nach der Aktion fiel weg, `settle` gab den Eintrag frei, die alte Liste zeigte ihn wieder, erst die nächste Live-Aktualisierung nahm ihn weg.
+  - Ein Lesezugriff, der vor oder während einer Schreibaktion startete, lieferte den alten Stand nach der Aktion aus.
+  - `settle.release` gab den Eintrag sofort frei; kam eine ältere Antwort danach, war er kurz wieder da.
+- **Fix:** `api.ts` liest geteilte GETs neu, wenn währenddessen geschrieben wurde (`freshRead`, höchstens 3 Versuche). `refresh()` merkt sich weitere Aufrufe und lädt danach noch einmal. `settle` hält erledigte Einträge 5 s versteckt (`HOLD_MS`); Rückgängig ruft `settle.forget`.
+- **Tests:** `web/e2e/no-flicker.spec.ts` (langsames Netz, Bild-für-Bild-Spur „sichtbar ja/nein“, fünf Fälle: Review annehmen, Frage beantworten, Frage weitergeben in „Für mich“; Review annehmen und Frage beantworten im Projekt-Überblick mit laufendem Nachladen). `web/tests/freshRead.test.ts`, `web/tests/settle.test.ts`.
+- **Rot auf main (lokal, Image `sha-41968ca`):** „handing a question over“ Spur `[true]` (blieb stehen); Überblick allein: „accepting a review while a refresh is loading“ Spur `[true, false, true, false]` (weg, wieder da, weg). **Grün mit Fix:** no-flicker 5/5, answer-no-jump 4/4, review-undo, assignment 18/18; vitest grün, svelte-check 0 Fehler.
+- **Bilder:** `design/flackern/` (Filmstreifen Handy, hell/dunkel, vorher/nachher; Skript `design/flackern/bilder.spec.ts`).
+- **Offen:** keine.
+
 ## 05.12.2026: PWA mobil zu breit, nicht nachstellbar (Karte `0127E0DD`, f-bca90721; nur Test, kein Fix)
 
 - Neue E2E `web/e2e/mobile-wide-card.spec.ts`: iPhone-13-mini-Emulation (375 px, Touch), hell und dunkel, Chromium und WebKit. Geprüft werden Kartenfenster (Übersicht, Verlauf), „Für dich“, Projektliste und Board. Kein seitliches Scrollen, nichts ragt über den Rand, nichts wird abgeschnitten. Innen scrollende Leisten (Code, Reiter, Vorschaubilder, Board) sind erlaubt.
