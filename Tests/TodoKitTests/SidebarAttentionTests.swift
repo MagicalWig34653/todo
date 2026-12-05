@@ -76,7 +76,7 @@ final class SidebarAttentionTests: XCTestCase {
     func testContractDescribesTheBreakdown() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let center = (try? String(contentsOf: root.appendingPathComponent("contracts/command-center.yaml"), encoding: .utf8)) ?? ""
-        XCTAssertTrue(center.contains("version: 1.14.0"))
+        XCTAssertTrue(center.contains("version: 1.15.0"))
         XCTAssertTrue(center.contains("concerningByProject"))
     }
 }

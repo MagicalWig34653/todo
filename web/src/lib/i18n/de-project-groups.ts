@@ -32,7 +32,7 @@ export const deProjectGroups = {
 	'projectGroups.error.taken': 'Es gibt schon eine Gruppe mit diesem Namen.',
 	'projectGroups.ofProject': 'Projektgruppen',
 	'projectGroups.ofProjectHint': 'In welchen deiner Gruppen ist dieses Projekt? Vollmachten und Verbindungen mit diesen Gruppen gelten sofort auch hier.',
-	'projectGroups.ofProjectNone': 'Lege Gruppen in den Einstellungen unter „Projektgruppen“ an.',
+	'projectGroups.ofProjectNone': 'Lege Gruppen in den Einstellungen unter „Agenten-Zugriff“ an.',
 
 	'projectGroups.selection.own': 'Eigene',
 	'projectGroups.selection.legend': 'Umfang',

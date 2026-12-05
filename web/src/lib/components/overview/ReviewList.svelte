@@ -247,6 +247,7 @@
 						requestedBy={r.requestedByLabel}
 						brainRecommended={r.brainRecommended}
 						variants={r.variants}
+						attachmentIDs={r.attachmentIDs}
 						reviewID={r.id}
 						projectID={r.projectID}
 						reviewerID={r.reviewerID}

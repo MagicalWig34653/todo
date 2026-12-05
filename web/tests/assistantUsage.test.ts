@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { de } from '../src/lib/i18n/de.js';
 import { usageView, type AssistantStatus } from '../src/lib/assistantUsage.js';
-import { findEntry, SERVER_CATEGORY_BY_ENTRY, settingsPath } from '../src/lib/settingsNav.js';
+import { findEntry, findSection, SERVER_CATEGORY_BY_ENTRY, settingsPath } from '../src/lib/settingsNav.js';
 import { showsDefault, type ServerSetting } from '../src/lib/adminSettings.js';
 import { assistantNote, modelName, releaseValue, releaseView } from '../src/lib/assistantUsage.js';
 import { deAssistant } from '../src/lib/i18n/de-assistant.js';
@@ -62,11 +62,11 @@ describe('assistant usage view (A3402FAD)', () => {
 		}
 	});
 	it('lives under Verwaltung as "Claude-API" (settings of the category assistant)', () => {
-		const entry = findEntry('verwaltung-claude-api');
-		expect(entry?.adminOnly).toBe(true);
+		const entry = findSection('verwaltung-claude-api');
+		expect(findEntry('verwaltung-claude-api')?.adminOnly).toBe(true);
 		expect(de[entry!.label]).toBe('Claude-API');
 		expect(SERVER_CATEGORY_BY_ENTRY['verwaltung-claude-api']).toBe('assistant');
-		expect(settingsPath('verwaltung-claude-api')).toBe('/settings/admin-claude-api');
+		expect(settingsPath('verwaltung-claude-api')).toBe('/settings/admin-server#admin-claude-api');
 	});
 	it('shows no empty "Standard:" line (assistant.projects defaults to no project)', () => {
 		const setting = { key: 'assistant.projects', type: 'stringList', secret: false, defaultValue: '' } as unknown as ServerSetting;
