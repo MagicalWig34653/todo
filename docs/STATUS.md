@@ -1,5 +1,12 @@
 # Status
 
+## 05.12.2026: PWA mobil zu breit, nicht nachstellbar (Karte `0127E0DD`, f-bca90721; nur Test, kein Fix)
+
+- Neue E2E `web/e2e/mobile-wide-card.spec.ts`: iPhone-13-mini-Emulation (375 px, Touch), hell und dunkel, Chromium und WebKit. Geprüft werden Kartenfenster (Übersicht, Verlauf), „Für dich“, Projektliste und Board. Kein seitliches Scrollen, nichts ragt über den Rand, nichts wird abgeschnitten. Innen scrollende Leisten (Code, Reiter, Vorschaubilder, Board) sind erlaubt.
+- Karten: ein Nachbau (lange URLs, SHA, Pfade, Codeblock, Tabelle, 1600-px-Bild) und der anonymisierte Rohtext der Kundenkarte `C13C4A58` (Fixture `web/e2e/fixtures/wide-card-c13c4a58.json`, Review mit sechs Bildern 390/955/1280 px).
+- Ergebnis: 12/12 grün (WebKit 6, Chromium 6, vor und nach dem Anonymisieren). Der Fehler ist damit nicht nachgestellt; kein Fix auf Verdacht (Brain). Bleibt als Regressionstest.
+- Offen: Linos Antwort auf Frage `1C9CF90B` (wo genau zu breit). Die Deploy-Ansicht (Plan mit 335 Dateien) ist ungeprüft.
+
 ## Nachtrag 05.12.2026 (R2): Sofort-Platz nach zweiter Abnahme (`0812C8D9`, f-1a854839; nur PWA und Texte)
 
 - Der Sofort-Platz heißt mit Karte „Wartet auf Start“; „vergeben“ bleibt den Aufträgen ans Brain.
