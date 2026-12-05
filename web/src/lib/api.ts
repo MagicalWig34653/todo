@@ -1460,6 +1460,8 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		revokeDevice: (id: string) => request<void>('DELETE', `/agents/devices/${id}`),
 		createBinding: (b: { projectID: string; deviceID: string; repositoryKey: string; label: string }) =>
 			request<RunnerBinding>('POST', '/agents/bindings', b),
+		/** Revokes one project binding; the device and its other bindings stay (card 54374037). */
+		revokeBinding: (id: string) => request<void>('DELETE', `/agents/bindings/${id}`),
 		releaseJob: (j: { id: string; taskID: string; bindingID: string; taskRevision: number; mode: 'clarify' | 'implement'; scope: string }) =>
 			request<AgentJob>('POST', '/agents/jobs', j),
 		jobDetail: (id: string) => request<JobDetail>('GET', `/agents/jobs/${id}`),

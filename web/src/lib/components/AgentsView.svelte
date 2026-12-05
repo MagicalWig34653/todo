@@ -1,12 +1,14 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { api, type JobListItem, type JobState, type Pairing, type RunnerDevice, type Task } from '#lib/api.js';
+	import { api, type JobListItem, type JobState, type Pairing, type RunnerBinding, type RunnerDevice, type Task } from '#lib/api.js';
 	import { bindableDevices, bindingsForProject, canStopJob, validateBinding, validateRelease, SCOPE_MAX } from '#lib/agentsLogic.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { attempt } from '#lib/notice.svelte.js';
 	import { formatWhen } from '#lib/planning.js';
 	import { sameList, startLiveRefresh } from '#lib/liveRefresh.js';
 	import { workspace } from '#lib/workspace.svelte.js';
+	import { cardDetail } from '#lib/cardDetail.svelte.js';
+	import { buildPath } from '#lib/routing.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
@@ -29,6 +31,7 @@
 	// Two-step confirmation instead of a blocking browser dialog.
 	let confirmRevoke = $state<string | null>(null);
 	let confirmStop = $state<string | null>(null);
+	let confirmBinding = $state<string | null>(null);
 	// Binding form.
 	let bindDevice = $state('');
 	let bindProject = $state('');
@@ -102,6 +105,19 @@
 			done = t('agents.revokeDone');
 			await attempt(loadDevices);
 		}
+	}
+	async function revokeBinding(b: RunnerBinding) {
+		if (await attempt(() => api.revokeBinding(b.id), loadDevices)) {
+			confirmBinding = null;
+			done = t('agents.bindingRevokeDone');
+			await attempt(reload);
+		}
+	}
+	/** Card 54374037: the job's card opens in the card window; a new tab keeps the deep link. */
+	function openCard(e: MouseEvent, j: JobListItem) {
+		if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+		e.preventDefault();
+		cardDetail.open({ type: 'task', id: j.job.taskID });
 	}
 	async function bind(e: Event) {
 		e.preventDefault();
@@ -200,9 +216,20 @@
 						{:else}
 							<ul class="flex flex-col gap-0.5">
 								{#each d.bindings as b (b.id)}
-									<li class="flex flex-wrap gap-x-2 text-[13px]" data-testid="binding">
+									<li class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]" data-testid="binding">
 										<span class="font-medium">{projectName(b.projectID)}</span>
 										<span class="text-muted-foreground">{b.label}</span>
+										{#if !d.revokedAt}
+											{#if confirmBinding === b.id}
+												<span class="flex basis-full flex-wrap items-center gap-1 text-xs" role="alert">
+													<span class="text-muted-foreground">{t('agents.bindingRevokeConfirm', { project: projectName(b.projectID), label: b.label })}</span>
+													<Button size="xs" variant="destructive" data-testid="binding-revoke-confirm" onclick={() => revokeBinding(b)}>{t('agents.bindingRevoke')}</Button>
+													<Button size="xs" variant="ghost" onclick={() => (confirmBinding = null)}>{t('common.cancel')}</Button>
+												</span>
+											{:else}
+												<Button size="xs" variant="ghost" class="ml-auto" data-testid="binding-revoke" onclick={() => (confirmBinding = b.id)}>{t('agents.bindingRevoke')}</Button>
+											{/if}
+										{/if}
 									</li>
 								{/each}
 							</ul>
@@ -240,7 +267,6 @@
 				{#if bindError}<p class="text-destructive text-xs sm:col-span-2" role="alert">{bindError === 'key' ? t('agents.bindInvalidKey') : t('error.generic')}</p>{/if}
 			</form>
 		{/if}
-		<p class="text-muted-foreground text-xs">{t('agents.bindRevokeMissing')}</p>
 	</Panel>
 
 	<Panel title={t('agents.releaseTitle')} description={t('agents.releaseHint')}>
@@ -297,7 +323,13 @@
 			{#each jobs as j (j.job.id)}
 				<li class="flex flex-col gap-1 py-2.5 first:pt-0 last:pb-0" data-testid="job" data-state={j.job.state}>
 					<div class="flex flex-wrap items-center gap-2">
-						<span class="font-medium" data-testid="job-title">{j.taskTitle}</span>
+						{#if j.taskTitle}
+							<a class="text-ui-accent-ink font-medium underline-offset-2 hover:underline" data-testid="job-title" data-task-id={j.job.taskID}
+								href={buildPath({ view: 'project', projectID: j.job.projectID, card: { type: 'task', id: j.job.taskID } })}
+								aria-label={t('agents.jobOpenCard', { title: j.taskTitle })} onclick={(e) => openCard(e, j)}>{j.taskTitle}</a>
+						{:else}
+							<span class="font-medium" data-testid="job-title">{j.taskTitle}</span>
+						{/if}
 						<Badge variant={tone(j.job.state)} data-testid="job-state">{t(`agents.job.${j.job.state}` as MessageKey)}</Badge>
 						<span class="text-muted-foreground text-xs">{t(`agents.mode.${j.job.mode}` as MessageKey)}</span>
 						{#if j.createdAt}<span class="text-muted-foreground ml-auto text-xs" data-tabular>{formatWhen(j.createdAt)}</span>{/if}
