@@ -1140,11 +1140,13 @@ export interface BrainOrder {
 	taskID?: string | null;
 	projectID?: string | null;
 	question?: string | null;
+	/** 1.6.0: the question the Brain waits on, for the jump "Frage beantworten" (resolved by the server from "Frage 7F3A2B1C-0D"). */
+	questionID?: string | null;
 }
 /** `queue` is missing on servers before 1.2.0, `orders` before 1.3.0; the server already sorts the queue (rank, wishes, priority 1 in front). */
 export interface SeatsSnapshot { updatedAt: string; stale: boolean; header: SeatsHeader; seats: Seat[]; queue?: QueueEntry[]; orders?: BrainOrder[] }
 /** Fixed word for a blocked shared seat; the Brain's free text never reaches members. */
-export type SeatBlockCategory = 'weeklyGoal' | 'timeWindow' | 'machineLoad' | 'disk' | 'other';
+export type SeatBlockCategory = 'weeklyGoal' | 'timeWindow' | 'machineLoad' | 'disk' | 'quota' | 'other';
 /** A team the owner belongs to and whether it sees the owner's seats (`isDefault`: no own setting saved yet). */
 export interface SeatsTeamVisibility { teamID: string; teamName: string; memberCount: number; visible: boolean; isDefault: boolean }
 /** A seat filtered by the server: project, card and times only when the reader may read the project, otherwise `otherProject`. */

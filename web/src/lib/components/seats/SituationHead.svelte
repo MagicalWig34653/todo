@@ -18,8 +18,9 @@
 		mine = 0,
 		onlyMine = false,
 		ontoggle,
-		overdueOrders = 0
-	}: { counts: SituationCounts; header: SeatsHeader; mine?: number; onlyMine?: boolean; ontoggle?: () => void; overdueOrders?: number } = $props();
+		overdueOrders = 0,
+		summary = ''
+	}: { counts: SituationCounts; header: SeatsHeader; mine?: number; onlyMine?: boolean; ontoggle?: () => void; overdueOrders?: number; summary?: string } = $props();
 
 	const idle = $derived(idleWithWorkText(header));
 	// Darker red than --destructive: 4.5:1 on the light tint (Abnahme B5).
@@ -28,12 +29,20 @@
 		{ key: 'working', value: counts.working, label: t('seats.situation.working'), dot: 'bg-success' },
 		{ key: 'waiting', value: counts.waiting, label: t('seats.situation.waiting'), dot: 'bg-ui-accent' },
 		{ key: 'stuck', value: counts.stuck, label: t('seats.situation.stuck'), dot: 'bg-red-700 dark:bg-red-300', hint: t('seats.situation.stuckHint') },
-		{ key: 'free', value: counts.free, label: t('seats.situation.free'), dot: 'bg-muted-foreground/50' }
+		{ key: 'free', value: counts.free, label: t('seats.situation.free'), dot: 'bg-muted-foreground/50' },
+		// Busy seats the Brain gives no verdict for, so the numbers add up to "belegt" (Abnahme R2 N1).
+		...(counts.unknown > 0 ? [{ key: 'unknown', value: counts.unknown, label: t('seats.situation.unknown'), dot: 'border-muted-foreground border bg-transparent', hint: t('seats.situation.unknownHint') }] : [])
 	]);
 </script>
 
 <section class="mb-4 flex flex-col gap-3" aria-label={t('seats.situation')} data-testid="seats-situation">
-	<dl class="grid grid-cols-2 gap-2 @3xl/seats:grid-cols-4 @xl/seats:gap-3">
+	<!-- One count per seat: the line and the numbers below add up (busy = arbeitet + wartet + hängt + ohne Urteil). -->
+	{#if summary}
+		<p class="text-sm" aria-label="{t('seats.summaryLabel')}: {summary}. {t('seats.situation.rule')}">
+			<span class="font-medium" data-testid="seats-summary">{summary}</span> <span class="text-muted-foreground">{t('seats.situation.rule')}</span>
+		</p>
+	{/if}
+	<dl class={['grid grid-cols-2 gap-2 @xl/seats:gap-3', cells.length > 4 ? '@3xl/seats:grid-cols-5' : '@3xl/seats:grid-cols-4']}>
 		{#each cells as c (c.key)}
 			<div
 				class={['bg-card shadow-card flex min-w-0 flex-col gap-0.5 rounded-xl border px-3.5 py-2.5', c.key === 'stuck' && c.value > 0 && 'border-red-700/50 dark:border-red-300/50']}
@@ -43,7 +52,7 @@
 				<dt class="text-muted-foreground flex flex-wrap items-center gap-x-1.5 text-xs font-medium">
 					<span class={['size-2 shrink-0 rounded-full', c.dot]} aria-hidden="true"></span>{c.label}
 					<!-- Visible on the phone too, not only as a tooltip (Abnahme B6). -->
-					{#if c.hint}<span class="font-normal" data-testid="situation-stuck-hint">{c.hint}</span>{/if}
+					{#if c.hint}<span class="font-normal" data-testid="situation-{c.key}-hint">{c.hint}</span>{/if}
 				</dt>
 				<dd class={['m-0 text-2xl font-semibold tabular-nums', c.key === 'stuck' && c.value > 0 && 'text-red-700 dark:text-red-300']}>{c.value}</dd>
 			</div>

@@ -12,7 +12,8 @@ import { deadlineInfo } from './seats.js';
 /** ok green (arbeitet), wait blue (wartet berechtigt), warn orange (wartet grundlos), bad red (hängt). */
 export type VerdictTone = 'ok' | 'wait' | 'warn' | 'bad';
 export interface VerdictInfo { kind: SeatVerdictKind; text: string; tone: VerdictTone }
-export interface SituationCounts { working: number; waiting: number; stuck: number; free: number }
+/** One number per seat; `unknown`: busy seats the Brain gives no verdict for (no tile, or a tile without verdict). Blocked seats are not counted. */
+export interface SituationCounts { working: number; waiting: number; stuck: number; free: number; unknown: number }
 
 /** A check that runs longer than this is marked yellow (card 42EBA1D0). */
 export const REVIEW_LONG_MS = 60 * 60 * 1000;
@@ -49,32 +50,37 @@ export function seatVerdictInfo(s: VerdictSeat, ref: Date): VerdictInfo | null {
 const whole = (n: number | null | undefined) => (typeof n === 'number' && Number.isInteger(n) && n > 0 ? n : 0);
 
 /**
- * Busy seats without a verdict count as working; "wartet grundlos" counts as stuck (it is not a justified wait). Blocked seats are not counted.
- * With the Brain's own numbers over all seats (`header.verdicts`, tools/seats.py) those win, because hidden seats have no tile; the Brain counts
- * "wartet grundlos" as waiting, so each visible one moves to stuck (Abnahme f-4db85d4a B4/B6). A number the Brain leaves out comes from the seats.
+ * Counts seats, each once, so the head adds up to the seat line (busy + free) and to the tiles (Abnahme R2 N1). "wartet grundlos" counts as
+ * stuck (it is not a justified wait). `header.verdicts` is not used: tools/seats.py counts jobs there (25 + 14 for 23 busy seats).
+ * A busy seat without verdict, and the Brain's hidden busy seats, are "ohne Urteil" once the report carries verdicts at all; a report
+ * without any verdict (older reporter) counts them as working, as before.
  */
-export function situationCounts(seats: readonly Seat[], header: Pick<SeatsHeader, 'hiddenRunning' | 'hiddenFree' | 'verdicts'> = {}): SituationCounts {
-	const c: SituationCounts = { working: whole(header.hiddenRunning), waiting: 0, stuck: 0, free: whole(header.hiddenFree) };
-	let idle = 0;
+export function situationCounts(seats: readonly Seat[], header: Partial<SeatsHeader> = {}): SituationCounts {
+	const judged = seats.some((s) => busy(s) && (s.verdict || s.waitingFor));
+	const c: SituationCounts = { working: 0, waiting: 0, stuck: 0, free: whole(header.hiddenFree), unknown: 0 };
+	if (judged) c.unknown += whole(header.hiddenRunning);
+	else c.working += whole(header.hiddenRunning);
 	for (const s of seats) {
 		if (s.state === 'free') c.free += 1;
 		if (!busy(s)) continue;
-		const kind = s.verdict?.kind ?? (s.waitingFor ? 'waiting' : 'working');
+		const kind = s.verdict?.kind ?? (s.waitingFor ? 'waiting' : judged ? null : 'working');
 		if (kind === 'working') c.working += 1;
 		else if (kind === 'waiting') c.waiting += 1;
+		else if (kind === null) c.unknown += 1;
 		else c.stuck += 1;
-		if (kind === 'idle') idle += 1;
 	}
-	const v = header.verdicts;
-	if (!v) return c;
-	const pick = (n: number | null | undefined, own: number) => (typeof n === 'number' && Number.isInteger(n) && n >= 0 ? n : own);
-	const waiting = pick(v.waiting, -1);
-	return {
-		working: pick(v.working, c.working),
-		waiting: waiting < 0 ? c.waiting : Math.max(0, waiting - idle),
-		stuck: typeof v.stuck === 'number' && v.stuck >= 0 ? v.stuck + (waiting < 0 ? 0 : Math.min(idle, waiting)) : c.stuck,
-		free: pick(v.free, c.free)
-	};
+	return c;
+}
+
+/** Parts of the Brain's note that count again with another rule (jobs, signs of work) or repeat the red line; the head says it per seat. */
+const NOTE_DUPLICATES = [/^arbeitet \d+, wartet \d+, hängt \d+, frei \d+$/, /^\d+ (Platz|Plätze) frei trotz bereiter Arbeit$/, /^Belegt \d+, \d+ arbeite[nt]\b/];
+/** The Brain's note without those parts (Abnahme R2 N1); the rest in its order. Agreed with the orchestrator side to drop them there too. */
+export function brainNote(note: string | null | undefined): string {
+	return (note ?? '')
+		.split(' · ')
+		.map((part) => part.trim())
+		.filter((part) => part && !NOTE_DUPLICATES.some((re) => re.test(part)))
+		.join(' · ');
 }
 
 /** "gerade:" line (Lino 4.12. 14:25): the activity, else the Brain's job sentence (tools/seats.py writes it there); `job` only beside an activity. */
@@ -139,7 +145,7 @@ export function idleWithWorkText(h: Pick<SeatsHeader, 'idleWithWork' | 'verdicts
 	const i = h?.idleWithWork;
 	if (!i) {
 		const n = whole(h?.verdicts?.freeDespiteReadyWork);
-		return n > 0 ? t('seats.idle.ready', { seats: n === 1 ? t('seats.idle.seatOne') : t('seats.idle.seats', { count: n }) }) : null;
+		return n > 0 ? t('seats.idle.noReason', { seats: n === 1 ? t('seats.idle.seatOne') : t('seats.idle.seats', { count: n }) }) : null;
 	}
 	if (i.free <= 0) return null;
 	const seats = i.free === 1 ? t('seats.idle.seatOne') : t('seats.idle.seats', { count: i.free });
