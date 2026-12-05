@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+    # Draft PRs skip every job; ready_for_review starts the full run (card 57A7D9C0).
+    types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
   contents: read
@@ -15,6 +17,7 @@ concurrency:
 jobs:
   backend:
     name: Backend (swift build/test, SQLite)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     container: swift:6.2-noble
     steps:
@@ -79,6 +82,7 @@ jobs:
 
   deploy-scripts:
     name: Deploy scripts (settings.sh, offline)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -92,6 +96,7 @@ jobs:
 
   web:
     name: PWA (check, build, vitest)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     defaults:
       run:
