@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Todolino Plätze-Übersicht (Brain meldet Plätze, PWA zeigt sie)
-  version: 1.6.0
+  version: 1.7.0
   description: 'Karte 2E48429F, ADR 0036. Erster Schritt, nur lesend. Der Orchestrator ("Brain") meldet den Zustand seiner Arbeitsplätze als einen
     Schnappschuss je Konto (Upsert, jeder Aufruf überschreibt); die PWA liest ihn. Schreiben: REST PUT /v1/seats (Sitzung/Bearer) oder MCP
     report_seats (Scope tasks:write). Lesen: REST GET /v1/seats und MCP get_seats (Scope tasks:read). Der Schnappschuss gehört dem Konto, das ihn
@@ -46,7 +46,10 @@ info:
     Eintrags mit dieser f-ID derselben Meldung (card, taskID, projectID), bei "Frage XXXXXXXX-XX" die Frage aus Todolino (questionID,
     question = Fragetext, card, taskID), nur bei lesbarem Projekt; unbekannt bleibt question der Wortlaut des Brain. Neues Sperrwort
     quota ("Kontingent") für Sperrgründe mit "Kontingent". header.verdicts bleibt angenommen, die PWA zählt den Kopf aber je Platz
-    (tools/seats.py zählt dort Aufträge); idleWithWork mit reason ist der Weg für den Grund freier Plätze.'
+    (tools/seats.py zählt dort Aufträge); idleWithWork mit reason ist der Weg für den Grund freier Plätze.
+    1.7.0 (Abnahme f-4db85d4a Runde 4, additiv): shared[].counts trägt hiddenRunning, hiddenFree, hiddenBlocked aus dem Kopf des Eigentümers,
+    nur als Zahlen und nur wenn größer 0, damit die Platzzeile eines Mitglieds zu der des Eigentümers passt. total/free/running/blocked zählen
+    weiter die geteilten Kacheln. Kein Projekt, keine Notiz.'
 security:
 - bearerAuth: []
 - sessionCookie: []
@@ -381,11 +384,15 @@ components:
         counts:
           type: object
           required: [total, free, running, blocked]
+          description: 'total/free/running/blocked zählen die geteilten Kacheln; 1.7.0: hidden* sind die Plätze ohne Kachel, nur wenn größer 0.'
           properties:
             total: {type: integer}
             free: {type: integer}
             running: {type: integer}
             blocked: {type: integer}
+            hiddenRunning: {type: integer, description: '1.7.0'}
+            hiddenFree: {type: integer, description: '1.7.0'}
+            hiddenBlocked: {type: integer, description: '1.7.0'}
         seats:
           type: array
           items: {$ref: '#/components/schemas/SharedSeat'}

@@ -84,6 +84,12 @@
 - **B2/B4/B7 Bilder:** `docs/screenshots/4667f414/<szene>-<handy|computer>-<hell|dunkel>.png` für review, uebrige, liste, pdf, fuer-dich, viele-anhaenge (210 Anhänge), datei-chat. Erzeugt von `web/e2e/review-attachments.spec.ts`.
 - **B6:** PR-Text #58 nennt jetzt Handbuch 1.82.0.
 
+## Nachtrag 05.12.2026 (30): Plätze-Lagebild, Runde 5 nach Abnahme R4 f-4db85d4a (Karte `42EBA1D0`; Branch `plaetze-lagebild-5`; kein Deploy)
+
+- A1: Mitglieder bekommen die Plätze, die das Brain nur als Zahl meldet, als Zahlen: `shared[].counts.hiddenRunning/-Free/-Blocked` (nur > 0; Vertrag seats 1.7.0, additiv; MCP-Beschreibung von get_seats ergänzt). Vatys Platzzeile = Linos bei derselben Meldung: „1 von 26 Plätzen frei · 24 belegt · 1 gesperrt · 19 davon ohne Kachel“ (7 Kacheln + 19). Keine Projekte, keine Notiz. Commit `8fda0a74`.
+- Belege: Swift rot 2 Fehlschläge (alter Server), grün Seats/MCP 200 (0 Fehler); Vitest rot 1, grün 1241; svelte-check 0; E2E seats-team 18 (neu: Zeile mit hiddenRunning 19, 1 übersprungen), seats-orchestrator 9 (Vaty-Zeile), -situation 7, seats 14, -instant 8, -queue 9. 4 Vaty-Bilder an `42EBA1D0` (Build `8fda0a74`).
+- Optional A2–A4 nicht angefasst; überholte Bilder (A5) und `tools/seats.py` übernimmt das Brain.
+
 ## Nachtrag 05.12.2026 (29): Plätze-Lagebild, Runde 4 nach Abnahme R3 f-4db85d4a (Karte `42EBA1D0`; Branch `plaetze-lagebild-4`; nur PWA, kein Deploy)
 
 - N1: Platzzeile geht auf: „1 von 26 Plätzen frei · 24 belegt · 1 gesperrt · 19 davon ohne Kachel. 19 Plätze kommen nur als Zahl an, ohne Namen und Karte. Jeder Platz zählt einmal.“ „ohne Urteil des Brain“ entfällt; eine Kachel ohne Urteil heißt „ohne Einschätzung“. Gesperrte zählen jetzt in jeder Ansicht in der Zeile mit (auch Mitglieder), entgegen der früheren Auslassung aus `15E7AF83`. Commit `80a55a02`.

@@ -15,7 +15,8 @@ const KIND_ORDER: SeatKind[] = ['claude', 'codex', 'instant'];
 /** An own seat or one a team member shares (filtered by the server). */
 export type AnySeat = Seat | SharedSeat;
 export interface SeatGroup<T extends AnySeat = Seat> { kind: SeatKind; seats: T[] }
-export interface SeatCounts { running: number; free: number; blocked: number; assigned?: number }
+/** `hiddenRunning`: of `running`, the seats without tile (only in a member's counts, see sharedSeatCounts). */
+export interface SeatCounts { running: number; free: number; blocked: number; assigned?: number; hiddenRunning?: number }
 export type Tone = 'ok' | 'warn' | 'bad' | 'none';
 
 /** Claude seats, then the Codex seat, then the instant seat; seats stay in the reported order, empty groups are left out. */
@@ -66,6 +67,11 @@ export function seatCounts(seats: readonly AnySeat[], header: Pick<SeatsHeader, 
 		else if (s.state in c) c[s.state] += 1;
 	}
 	return c;
+}
+/** A member's counts (Abnahme f-4db85d4a R4 A1): the shared tiles plus the seats the owner's Brain reports only as a number, so the line
+ * matches the owner's; the server sends those as numbers only. */
+export function sharedSeatCounts(b: Pick<SharedSeats, 'seats' | 'counts'>): SeatCounts {
+	return { ...seatCounts(b.seats, b.counts), hiddenRunning: hidden(b.counts.hiddenRunning) };
 }
 /** "2 von 5 Plätzen frei · 2 belegt · 1 gesperrt": the total is the number of seats shown, and the parts add up to it (Abnahme f-4db85d4a R3 N1;
  * card 15E7AF83 had left the blocked ones out, their tiles still say why). Same line for the owner and for members. */
