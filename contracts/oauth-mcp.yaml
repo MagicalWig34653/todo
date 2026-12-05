@@ -1,11 +1,14 @@
 openapi: 3.1.0
 info:
   title: Todolino OAuth und MCP
-  version: 1.35.0
+  version: 1.36.0
   description: >-
     OAuth-Zustimmung als Browserseite und JSON-API.
     MCP Streamable HTTP mit Initialize-Profil bis 2025-11-25; keine vollständige
     Konformität mit 2026-07-28. Reale Clientkompatibilität separat prüfen.
+    1.36.0 (Karte 6D52838B Abnahme R2, additiv, Handbuch 1.85.0, contracts/deploy.yaml 1.20.0): get_deploy nennt an einem Blocker
+    server_changed `pullRequest` {number, url}, wenn genau dieser Serverstand schon in einem offenen Pull Request liegt (zusammenführen,
+    dann neu planen). Keine neuen Werkzeuge und Scopes.
     1.35.0 (Karte 6D52838B, additiv, Handbuch 1.83.0, contracts/deploy.yaml 1.19.0): request_deploy ersetzt ältere offene Pläne desselben
     Ziels (state superseded mit supersededBy) und nennt sie in replaced; get_deploy kennt den Zustand superseded. Sperren aus dem
     Git-Verlauf: Serverinhalt aus dem Verlauf des Commits sperrt nicht mehr. Keine neuen Werkzeuge und Scopes.
@@ -414,7 +417,7 @@ x-mcp-tools:
   open_server_changes_pr: {scope: 'projects:write', required: [targetID, files, baseCommit], notes: 'Siehe contracts/deploy.yaml. Argumente und Antwort wie POST /v1/deploy-targets/{targetID}/pull-request (DeployPublishResult). Nur neue Branches server/*, nie main; Schlüssel und Token der GitHub-App nie in der Antwort.'}
   plan_deploy: {scope: 'projects:write', required: [targetID, files], notes: 'Siehe contracts/deploy.yaml. Argumente und Antwort wie POST /v1/deploy-targets/{targetID}/plans (DeployPlanResult). Test- und Produktionsziele (Produktion nur verschlüsselt); schreibt nichts auf den Server.'}
   request_deploy: {scope: 'projects:write', required: [planID], notes: 'Siehe contracts/deploy.yaml. Optional note. Ergebnis DeployPlan mit state requested und replaced (IDs der älteren offenen Pläne desselben Ziels, die dadurch superseded wurden, 1.35.0); freigeben kann nur eine Person.'}
-  get_deploy: {scope: 'projects:read', required: [], notes: 'Siehe contracts/deploy.yaml. planID (ein DeployPlan) oder targetID ({items}).'}
+  get_deploy: {scope: 'projects:read', required: [], notes: 'Siehe contracts/deploy.yaml. planID (ein DeployPlan) oder targetID ({items}). Blocker server_changed mit pullRequest, wenn der Serverstand schon in einem offenen Pull Request liegt (1.36.0).'}
   plan_deploy_rollback: {scope: 'projects:write', required: [planID], notes: 'Siehe contracts/deploy.yaml. Plant den Rückweg des letzten Laufs; schreibt nichts.'}
   report_usage: {scope: 'tasks:write', required: [rows], notes: 'Siehe contracts/usage.yaml. Argument rows (1 bis 500 UsageRow); idempotent je Tag, Sitzung und Modell; Ergebnis UsageReportResult. REST POST /v1/usage.'}
   get_task_live: {scope: 'tasks:read', required: [taskID], notes: 'Siehe docs/MCP-PARITAET.md, Live-Ansicht. REST GET /v1/tasks/{id}/live.'}
