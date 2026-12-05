@@ -9,6 +9,13 @@
 - Tests: `DeployProposalTests` (rot 13:41: 13 Fehlschläge in 3 von 4), vitest `deploy.test.ts`, echte E2E am Ende von `deploy-variant-a.spec.ts` (SFTP-Container, GitHub-Stellvertreter mit Branch `historie`). `testOnlyOneRunPerTargetAtATime` fragt den zweiten Plan nun während des Laufs an, sonst wäre der erste überholt.
 - Randbefund: `scripts/deploy-pwa-e2e.sh` (`deploy-targets.spec.ts`) ist seit dem Deploy-Reiter (`c1269a7e`, 2.12.) im ersten Test rot (`deploy-empty` fehlt) und läuft nicht in der CI. Nicht in dieser Runde behoben.
 
+## Nachtrag 05.12.2026: Abnahme Runde 3 zu Review-Anhängen (Karte `4667F414`, f-c08545c4; Branch `t3/review-anhaenge-3`, nur PWA, kein Deploy)
+
+- **B4:** Bei mehr als sechs Dateien bleibt ein PDF unter den übrigen als Kachel sichtbar; E2E „more than six files: a PDF … still shows as a tile“ (rot auf main `sha-040fc1e`, grün).
+- **Kacheln:** Spalten richten sich nach der Breite des Kastens (Container-Abfrage), nicht nach dem Fenster; schmale Übersichtskarte zeigt zwei Spalten. Dateinamen brechen um (zwei Zeilen) statt abgeschnitten zu werden.
+- **PDF-Ansicht:** „Erneut versuchen“ nach Ladefehler, sichtbare „Seite n von m“ unter jeder Seite.
+- **Bilder neu:** viele-anhaenge (Zeile sichtbar), datei-chat (erste übrige Dateien), liste (mit PDF-Kachel), liste-alle, uebersichtskarte.
+
 ## Nachtrag 05.12.2026: Einträge flackern nicht mehr nach Aktionen (Karte `82DC34E0`, f-2f32e840; Branch `t3/flackern`, nur PWA, kein Deploy)
 
 - **Ursache (zentral, drei Stellen im Datenfluss):**

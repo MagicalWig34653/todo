@@ -143,6 +143,22 @@ test('a named picture shows a visible "Ansehen" and opens large; Escape closes o
 	await expect(dialog()).toBeVisible();
 });
 
+test('more than six files: a PDF behind "Alle … Dateien zeigen" still shows as a tile', async () => {
+	const projectID = (await (await page.request.get(`/v1/tasks/${named.id}/context`)).json()).task.projectID as string;
+	const id = (await post<{ id: string }>('/v1/tasks', { projectID, title: 'Sieben Entwürfe' })).id;
+	const pics: string[] = [];
+	for (let n = 1; n <= 7; n++) pics.push(await upload(id, `skizze-${n}.png`, 'image/png', image('windkarte')));
+	const pdf = await upload(id, 'Konzept-Skizzen.pdf', 'application/pdf', PDF);
+	await post(`/v1/tasks/${id}/review`, { summary: 'Sieben Skizzen und das Konzept.', agentName: 'Claude Code', attachmentIDs: [...pics, pdf] });
+	await openReviews();
+	const files = row('Sieben Entwürfe').getByTestId('review-file');
+	await expect(files.filter({ hasText: 'Konzept-Skizzen.pdf' })).toBeVisible();
+	await expect(files).toHaveCount(7);
+	await expect(row('Sieben Entwürfe').getByTestId('review-files-more')).toHaveText('Alle 8 Dateien zeigen');
+	await row('Sieben Entwürfe').getByTestId('review-files-more').click();
+	await expect(files).toHaveCount(8);
+});
+
 test('card detail: named files at the review, the other attachments folded but reachable', async () => {
 	await openCard(named.title);
 	await expect(dialog().getByTestId('card-decide').getByTestId('review-file')).toHaveCount(2);
@@ -217,13 +233,19 @@ for (const width of [390, 1280]) {
 			await shot('uebrige');
 			// Review list with three reviews; the new one names eleven files.
 			await openReviews();
-			// Eleven files: six tiles and one button for the rest, so the list stays short.
-			await expect(manyRow().getByTestId('review-file')).toHaveCount(6);
+			// Eleven files: six tiles, the PDF tile and one button for the rest, so the list stays short.
+			await expect(manyRow().getByTestId('review-file')).toHaveCount(7);
+			const pdfTile = manyRow().getByTestId('review-file').filter({ hasText: 'Konzept-Startseite.pdf' });
+			await expect(pdfTile).toBeVisible();
 			await expect(manyRow().getByTestId('review-files-more')).toHaveText('Alle 11 Dateien zeigen');
-			await manyRow().evaluate((el) => ((el as HTMLElement).style.scrollMarginTop = '72px', el.scrollIntoView({ block: 'start' })));
+			await manyRow().getByTestId('review-files-more').evaluate((el) => el.scrollIntoView({ block: 'end' }));
+			await page.evaluate(() => document.scrollingElement && window.scrollBy(0, 80));
 			await shot('liste');
 			await manyRow().getByTestId('review-files-more').click();
 			await expect(manyRow().getByTestId('review-file')).toHaveCount(11);
+			await manyRow().getByTestId('review-files-more').evaluate((el) => el.scrollIntoView({ block: 'end' }));
+			await page.evaluate(() => window.scrollBy(0, 80));
+			await shot('liste-alle');
 			// A named PDF opened in the app.
 			await manyRow().getByTestId('review-file').filter({ hasText: 'Konzept-Startseite.pdf' }).getByTestId('file-open').click();
 			await expect(page.getByTestId('file-viewer').getByTestId('pdf-page')).toHaveCount(2);
@@ -232,21 +254,32 @@ for (const width of [390, 1280]) {
 			// "Für dich": the review addressed to me with its files.
 			await page.goto('/for-you');
 			const mine = page.getByTestId('review-files').filter({ hasText: 'entwurf-200.png' }).first();
-			await expect(mine.getByTestId('review-file')).toHaveCount(6);
+			await expect(mine.getByTestId('review-file')).toHaveCount(7);
 			await mine.evaluate((el) => ((el as HTMLElement).style.scrollMarginTop = '180px', el.scrollIntoView({ block: 'start' })));
 			await shot('fuer-dich');
+			// The overview card (board) of the same task shows the same files.
+			await page.goto('/overview');
+			const oc = page.getByTestId('oc-card').filter({ hasText: many.title });
+			await expect(oc.getByTestId('review-file')).toHaveCount(7);
+			await oc.evaluate((el) => ((el as HTMLElement).style.scrollMarginTop = '80px', el.scrollIntoView({ block: 'start' })));
+			await shot('uebersichtskarte');
 			// Card with 210 attachments: the 199 other ones unfolded, then the other files in the chat unfolded.
 			await openCard(many.title);
 			const fold = dialog().getByTestId('attachments-fold');
 			await expect(fold).toHaveText('Übrige Anhänge der Karte (199)');
 			await fold.click();
 			await expect(dialog().getByTestId('attachment')).toHaveCount(199);
-			await fold.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+			// The sticky tab bar of the card window must not cover the row: keep room above it.
+			await fold.evaluate((el) => ((el as HTMLElement).style.scrollMarginTop = '96px', el.scrollIntoView({ block: 'start' })));
 			await shot('viele-anhaenge');
 			const chat = dialog().getByTestId('chat-files-toggle');
 			await expect(chat).toHaveText('Übrige Dateien im Chat (199)');
 			await chat.click();
-			await chat.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+			await expect(dialog().getByTestId('comment-attachment').filter({ hasText: 'entwurf-001.png' })).toHaveCount(1);
+			// Start of the history: the first of the 199 other files right under the row.
+			await dialog().getByTestId('chat-history').evaluate((el) => (el.scrollTop = 0));
+			await chat.evaluate((el) => ((el as HTMLElement).style.scrollMarginTop = '96px', el.scrollIntoView({ block: 'start' })));
+			await expect(dialog().getByTestId('comment-attachment').filter({ hasText: 'entwurf-001.png' })).toBeInViewport();
 			await shot('datei-chat');
 		});
 	}
