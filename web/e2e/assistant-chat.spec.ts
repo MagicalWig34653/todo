@@ -31,7 +31,8 @@ async function send(text: string, task = taskID) {
 
 // No promise of an answer: the receiver (Mac watcher) promises it itself when it takes over (f-b9ea9a80 B16).
 // It says how it goes on: someone takes over, which may take a few minutes (f-b9ea9a80 R4 N2).
-const FORWARDED = 'Der Assistent hat das nicht selbst beantwortet. Die Nachricht wartet hier, bis jemand aus dem Projekt antwortet.';
+// Card 8727B0D2: the hand-over is a small mark on the message (server reaction "forwarded"), no hint text.
+const FORWARDED = 'Weitergegeben an Brain (Server)';
 // The Mac watcher's receipt, word for word from orchestrator tools/chat_waechter.py (EINGANG, NAME); it posts it via MCP add_comment.
 const WATCHER = 'Chat-Wächter';
 // EINGANG in orchestrator tools/chat_waechter.py (f-b9ea9a80 R5 B19: third person, says who takes over, no "weitergegeben")
@@ -131,10 +132,10 @@ const shots = async (name: string, focus?: string) => {
 	await page.emulateMedia({ colorScheme: 'light' });
 };
 
-/** The note under the person's message in the card chat (f-b9ea9a80 B3). */
+/** The hand-over mark under the person's message in the card chat (card 8727B0D2; before: the hint text, f-b9ea9a80 B3). */
 async function noteOf(text: string, task = taskID) {
 	await page.goto(`/for-you?card=task:${task}`);
-	return page.getByTestId('card-dialog').getByTestId('comment').filter({ hasText: text }).getByTestId('comment-assistant-state');
+	return page.getByTestId('card-dialog').getByTestId('comment').filter({ hasText: text }).locator('[data-testid="reaction"][data-kind="forwarded"]');
 }
 
 test.beforeAll(async ({ browser }) => {
@@ -253,11 +254,11 @@ test('an unclear message is handed over: no server answer, the writer sees it', 
 	expect(status.forwarded).toBe(1);
 	expect(status.answered).toBe(1);
 	// The person sees that the message was handed over and that the answer comes later (f-b9ea9a80 B3).
-	await expect(await noteOf('Das ist mir unklar')).toHaveText(FORWARDED);
+	await expect(await noteOf('Das ist mir unklar')).toHaveAttribute('title', FORWARDED);
 	const dialog = page.getByTestId('card-dialog');
-	// The earlier note is gone: the server answered after it.
-	await expect(dialog.getByTestId('comment-assistant-state')).toHaveCount(1);
-	await shots('assistant-chat', FORWARDED);
+	// Only the unclear message carries the mark; the answered one does not.
+	await expect(dialog.locator('[data-testid="reaction"][data-kind="forwarded"]')).toHaveCount(1);
+	await shots('assistant-chat', 'Das ist mir unklar');
 	// 390: the composer below the last message stays visible and is not covered (tab bar or anything else).
 	await page.setViewportSize({ width: 390, height: 844 });
 	const composer = dialog.getByTestId('comment-composer');
@@ -345,8 +346,8 @@ test('at the limit every message is handed over and the writer sees it', async (
 	await send('Wie ist der Stand jetzt?');
 	await page.waitForTimeout(2500);
 	expect((await answers()).length).toBe(4);
-	await expect(await noteOf('Wie ist der Stand jetzt?')).toHaveText(FORWARDED);
-	await shots('assistant-chat-limit', FORWARDED);
+	await expect(await noteOf('Wie ist der Stand jetzt?')).toHaveAttribute('title', FORWARDED);
+	await shots('assistant-chat-limit', 'Wie ist der Stand jetzt?');
 	const status = await (await page.request.get('/v1/admin/assistant')).json();
 	expect(status).toMatchObject({ limitReached: true, reason: 'limit_reached', forwarded: 2, answered: 4 });
 });

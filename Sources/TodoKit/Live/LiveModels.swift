@@ -62,7 +62,7 @@ struct LiveEventMiddleware<M: Fluent.Model>: AsyncModelMiddleware {
 
 func registerLiveMiddleware(_ app: Application) {
     func use<M: Fluent.Model>(_ type: M.Type) { app.databases.middleware.use(LiveEventMiddleware<M>()) }
-    use(TaskComment.self); use(ActivityEvent.self); use(AcceptanceCriterion.self)
+    use(TaskComment.self); use(CommentReaction.self); use(ActivityEvent.self); use(AcceptanceCriterion.self)
     use(TaskWorkflow.self); use(TaskQuestion.self); use(TaskReview.self); use(TaskProgressNote.self)
     use(BuildArtifact.self); use(ProjectAgentBrief.self); use(Attachment.self)
     use(AgentJob.self); use(AgentQuestion.self); use(AgentAnswer.self)

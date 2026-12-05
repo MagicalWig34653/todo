@@ -14,6 +14,8 @@
 	import type { MessageKey } from '#lib/i18n/index.js';
 	import Avatar from './app/Avatar.svelte';
 	import ChatField from './card/ChatField.svelte';
+	import ReactionMarks from './card/ReactionMarks.svelte';
+	import type { ReactionKind } from '#lib/reactions.js';
 	import Lock from '@lucide/svelte/icons/lock';
 	import Bot from '@lucide/svelte/icons/bot';
 	import Paperclip from '@lucide/svelte/icons/paperclip';
@@ -148,6 +150,12 @@
 			await onchanged?.();
 		}
 	}
+	async function react(c: Comment, kind: ReactionKind, on: boolean) {
+		await attempt(async () => {
+			const reactions = on ? await api.reactToComment(c, kind) : await api.removeReaction(c, kind);
+			items = items.map((x) => (x.id === c.id ? { ...x, reactions } : x));
+		}, load);
+	}
 	async function remove(c: Comment) {
 		if (
 			await attempt(async () => {
@@ -218,7 +226,8 @@
 					{:else}
 						<p class="rounded-2xl px-3.5 py-2 text-sm [overflow-wrap:anywhere] whitespace-pre-wrap {mine ? 'bg-ui-accent text-ui-accent-foreground rounded-br-md' : agent ? 'bg-ui-accent-soft rounded-bl-md' : 'bg-muted rounded-bl-md'}">{c.body}</p>
 					{/if}
-					{#if assistantNote(c, items)}<span class="text-muted-foreground text-xs" data-testid="comment-assistant-state">{t(assistantNote(c, items)!)}</span>{/if}
+					{#if assistantNote(c)}<span class="text-muted-foreground text-xs" data-testid="comment-assistant-state">{t(assistantNote(c)!)}</span>{/if}
+					<ReactionMarks reactions={c.reactions} mineID={auth.user?.id} ontoggle={readOnlyReason ? undefined : (kind, on) => react(c, kind, on)} />
 					{#if mine}
 						<span class="flex gap-1">
 							<Button size="xs" variant="ghost" onclick={() => ((editingID = c.id), (draft = c.body))}>{t('comments.edit')}</Button>

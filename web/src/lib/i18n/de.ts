@@ -15,9 +15,11 @@ import { dePipeline } from './de-pipeline.js';
 import { deUsage } from './de-usage.js';
 import { deSeats } from './de-seats.js';
 import { deAssistant } from './de-assistant.js';
+import { deReactions } from './de-reactions.js';
 
 export const de = {
 	...deAssistant,
+	...deReactions,
 	...deVoicePrivacy,
 	...deNotify,
 	...deAssign,
