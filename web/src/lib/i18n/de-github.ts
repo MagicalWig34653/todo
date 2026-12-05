@@ -58,7 +58,7 @@ export const deGitHub = {
 	'github.repos.assign': 'Zuordnen',
 	'github.repos.assigned': 'Repository zugeordnet.',
 	'github.repos.connectFirst': 'Zum Zuordnen zuerst GitHub verbinden:',
-	'github.repos.settingsLink': 'Einstellungen › GitHub',
+	'github.repos.settingsLink': 'Einstellungen › Agenten-Zugriff',
 
 	'github.error.generic': 'Das hat nicht geklappt. Bitte noch einmal versuchen.',
 	'github.error.github_not_configured': 'Auf diesem Server ist die GitHub-App noch nicht eingerichtet.',

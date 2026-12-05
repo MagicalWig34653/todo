@@ -5,6 +5,7 @@ import {
 	nextResetText, otherProjectHint, ownerOnlyText, seatBlockedText, seatCardRef, seatCounts, seatShowsOtherProject, seatStateInfo, seatsLayout, seatsView,
 	sharedIntroText, sharedNoSeatsText, sharedStaleText, sharedTitle, sinceText, summaryText, teamLabel, visibleToText, withInstant, pickableHits, instantErrorText, seatName } from '../src/lib/seats';
 import { instantSlot } from '../src/lib/seatsQueue';
+import { deSeats as deSeats } from '../src/lib/i18n/de-seats';
 import { situationCounts } from '../src/lib/seatsSituation';
 import { t } from '../src/lib/i18n/index';
 import { de } from '../src/lib/i18n/de';
@@ -281,11 +282,11 @@ describe('instant seat by hand (card 0812C8D9)', () => {
 		expect(withInstant([], null)).toEqual([]);
 		expect(withInstant([{ id: 'claude-1', kind: 'claude', state: 'free' }], null).map((s) => s.kind)).toEqual(['claude', 'instant']);
 	});
-	it('calls a handed-over card "vergeben", never "belegt" (Abnahme f-1a854839, 3), and keeps a blocked seat blocked', () => {
+	it('calls a handed-over card "wartet auf Start", never "belegt" or "vergeben" (Abnahme f-1a854839 R2, 2), and keeps a blocked seat blocked', () => {
 		const free = withInstant([{ id: 'sofort', kind: 'instant', state: 'free' }], assignment);
 		expect(free).toEqual([{ id: 'sofort', kind: 'instant', state: 'free', assigned: true }]);
-		expect(summaryText(seatCounts(free))).toBe('0 von 1 Platz frei · 0 belegt · 1 vergeben');
-		expect(summaryText(seatCounts([...free, { id: 'claude-1', kind: 'claude', state: 'free' }]))).toBe('1 von 2 Plätzen frei · 0 belegt · 1 vergeben');
+		expect(summaryText(seatCounts(free))).toBe('0 von 1 Platz frei · 0 belegt · 1 wartet auf Start');
+		expect(summaryText(seatCounts([...free, { id: 'claude-1', kind: 'claude', state: 'free' }]))).toBe('1 von 2 Plätzen frei · 0 belegt · 1 wartet auf Start');
 		const blocked = withInstant([{ id: 'sofort', kind: 'instant', state: 'blocked' }], assignment);
 		expect(blocked[0]).toMatchObject({ state: 'blocked', assigned: true });
 		const busy = withInstant([{ id: 'sofort', kind: 'instant', state: 'running' }], assignment);
@@ -322,5 +323,12 @@ describe('situation picture with a card handed over by hand (cards 0812C8D9 and 
 		const assignment = { taskID: 't', projectID: 'p', projectName: 'P', title: 'T', assignedAt: '2026-12-04T10:00:00Z' };
 		const seats = withInstant([{ id: 'sofort', kind: 'instant', state: 'free', verdict: { kind: 'idle' } }], assignment);
 		expect(situationCounts(seats)).toEqual({ working: 0, waiting: 0, stuck: 0, free: 0, unknown: 0 });
+	});
+});
+
+describe('one word, one meaning (Abnahme f-1a854839 R2, 2)', () => {
+	it('keeps "vergeben" for what the Brain gives to a run, not for the card on the own instant seat', () => {
+		const own = Object.entries(deSeats).filter(([k]) => k.startsWith('seats.instant.') || k === 'seats.summaryAssigned');
+		expect(own.filter(([, v]) => /vergeb|vergab/i.test(v)).map(([k]) => k)).toEqual([]);
 	});
 });

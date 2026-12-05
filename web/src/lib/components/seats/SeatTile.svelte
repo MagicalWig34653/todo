@@ -167,6 +167,8 @@
 		{/if}
 	{:else if seat.state === 'blocked'}
 		<p class="text-sm [overflow-wrap:anywhere]" data-testid="seat-reason">{seatBlockedText(seat)}</p>
+		<!-- Only the owner receives the instant seat; say how it goes on (Abnahme f-1a854839 R2, 5). -->
+		{#if seat.kind === 'instant'}<p class="text-sm">{t('seats.instant.blockedHelp')}</p>{/if}
 	{:else}
 		<p class="text-muted-foreground text-sm" data-testid="seat-free-text">{t('seats.freeText')}</p>
 	{/if}

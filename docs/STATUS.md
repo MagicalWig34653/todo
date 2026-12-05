@@ -8,6 +8,13 @@
 - N4/N6: Handy-Ganzseitenbilder ohne verdeckende Leiste, jedes Bild mit „Hier prüfen: …“ (24 Anhänge an `42EBA1D0`, Build `57cb15ef`); Seitenleiste am Computer reicht bis unten.
 - Belege: Rot lokal gebündelt (alte Serverdateien zurückgesetzt): 11 Fehlschläge; grün: Swift 265 (0 Fehler), echte Meldung 200, 24/24 Plätze, 21/21 Urteile; E2E seats-orchestrator 9, -situation 7, seats 14, -team 17, -queue 9, -instant 5; Vitest 1180; svelte-check 0 Fehler.
 
+## Nachtrag 05.12.2026 (R2): Sofort-Platz nach zweiter Abnahme (`0812C8D9`, f-1a854839; nur PWA und Texte)
+
+- Der Sofort-Platz heißt mit Karte „Wartet auf Start“; „vergeben“ bleibt den Aufträgen ans Brain.
+- Gesperrter freier Platz sagt, dass eine Wahl erst nach der Freigabe durch das Brain geht. Die Auswahl zeigt ohne Eingabe offene Karten.
+- Die 8 Bilder des Builds `073d793f` an der Karte sind überholt (nicht gelöscht; Löschen entscheidet Lino).
+- Offen beim Brain: `08F8989E`, Bestätigung der Punkte „Offen vor dem Bau“.
+
 ## 05.12.2026: Review nennt die anzusehenden Anhänge (Karte `4667F414`, f-c08545c4, Branch `k1/review-anhaenge`)
 
 - `request_review` (MCP und REST) nimmt optional `attachmentIDs` (1 bis 20 fertige Anhänge derselben Karte, jeder Typ; sonst 422 `invalid_review_attachments`). Vertrag `command-center.yaml` 1.15.0, Handbuch 1.82.0, Migration `AddReviewAttachments`.
@@ -68,6 +75,15 @@
 - Beleg B1: die echte Meldung von `tools/seats.py` (4.12. 23:40, unverändert) an eine Wegwerfinstanz: `PUT /v1/seats` 200, kein `invalid_seats`, 24/24 Plätze, 21/21 Urteile (`E2E_SEATS_REAL_REPORT=<datei>`, Spec `seats-real-report`).
 - Offen für die Orchestrator-Seite: `orders` als eigene Liste senden (die Brücke über `queue` ist Übergang); „wartet grundlos“ in `header.verdicts` getrennt zählen.
 
+## Nachtrag 05.12.2026: UX-Umbau Schritt 6, Einstellungen in 10 Seiten (`CA6A7FE4`, Erwartung f-23bb867c; nur PWA, kein Deploy)
+
+- Neu: 10 Einstellungsseiten mit Abschnitten und Sprungmarken, Seite „Agenten-Zugriff“; alte Adressen springen zum Abschnitt. Zuordnung [UX-EINSTELLUNGEN.md](UX-EINSTELLUNGEN.md), Entscheidung in ENTSCHEIDUNGEN.md.
+- Code: `web/src/lib/settingsNav.ts` (einzige Quelle), `SettingsView.svelte`, `routing.ts` (Anker). Kein Server-, Vertrags- oder Migrationsanteil.
+- Test zuerst rot: Commit `b2b8af16` (`tests/settingsPages.test.ts`, `e2e/settings-pages.spec.ts`).
+- Gegenlesen ohne offene Funde, Bilder und Abnahme: `design/ux-konzept/schritt-6/`. E2E lokal je betroffener Spec grün.
+- Offen: doppelte Titel (Abschnitt/Karte), „Teams verwalten“ ohne Wirkung auf der Teams-Seite.
+- Nicht enthalten: verbindungszentrierte Ansicht von „Agenten-Zugriff“ (Schalter „Vollmacht“ je Verbindung), eigener Schritt.
+
 ## Nachtrag 04.12.2026: Karte von Hand an den Sofort-Platz (`0812C8D9`, Erwartung f-1a854839; Backend + PWA, kein Deploy)
 
 - Neu: Auf der Plätze-Ansicht „Karte wählen“ am Sofort-Platz (Suche, ohne Drag-and-drop), „Vergeben“ mit „Zurücknehmen“. Entscheidungen: ADR 0049, Ergänzung.
@@ -80,6 +96,12 @@
 - Bilder (390 und 1280 px, hell und dunkel): `docs/screenshots/sofort-platz/`.
 - Gemergt am 05.12.: PR #43, `d0e9478d`. Auf `main` gruen: CI, Docker publish, Pages; E2E 136 von 137 Laeufen, alle Seat-Specs gruen. Rot nur `today-count` (seit PR #38, Fix in PR #52, nicht Teil dieser Karte).
 - Offen: Das Brain holt `instant` noch nicht ab (`08F8989E`); Server-Deploy bei Lino (neue Migration).
+
+## Nachtrag 05.12.2026 (30): Rückgängig-Banner am Handy einzeilig, 30 s (Karte `4411DBA1`, f-71834481)
+
+- `ReviewUndoToast` ist das einzige Rückgängig-Banner der PWA. Am Handy steht es einzeilig über der Tableiste und der Safe-Area: kurzer Text, „Rückgängig“, kein Countdown. Nach 30 s verschwindet es (`UNDO_BANNER_MS`, `bannerUntil`), nie später als das Server-Fenster. Das Kartenfenster behält „Rückgängig“ mit den 5 min des Servers (ENTSCHEIDUNGEN.md).
+- Tests: `e2e/review-undo` (Handy einzeilig ohne Countdown über der Tableiste; nach 31 s weg) rot gegen `sha-41968ca`, beide Fälle einzeln belegt, mit dem Fix 4/4 grün. `review-variants` 15/15 (der Toast zeigt keinen Countdown mehr, das Kartenfenster weiter „noch 4:…“), `sidebar-attention` 6/6 (1 übersprungen), vitest 1182/1182 inkl. `tests/undoBanner.test.ts`.
+- Bilder vorher/nachher (390/1280, hell/dunkel): `design/rueckgaengig-banner/`.
 
 ## Nachtrag 05.12.2026 (29): Abnahme Runde 2 zu UX-Schritt 3 (Karte `BF97A6C6`, f-c0fd8b89, „Needs changes“)
 
