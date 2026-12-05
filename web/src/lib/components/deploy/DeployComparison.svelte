@@ -499,7 +499,7 @@
 				{#each approval.fetch.files as file (key(file))}
 					<li class="flex flex-wrap justify-between gap-2 px-3 py-2 text-sm [overflow-wrap:anywhere]" data-testid="deploy-approval-fetch">
 						<span class="font-medium">{pathLabel(file)}</span>
-						<span class="text-muted-foreground">{t('deploy.variant.fetchPr')}{#if approval.fetch.blocks.some((b) => b.path === file.serverPath)} · {t('deploy.variant.fetchSectionsOnly')}{/if}</span>
+						<span class="text-muted-foreground">{t('deploy.variant.fetchPr')}{#if approval.fetch.blocks.some((b) => b.path === file.serverPath)}{' · '}{t('deploy.variant.fetchSectionsOnly')}{/if}</span>
 					</li>
 				{/each}
 			{/if}
@@ -766,8 +766,8 @@
 								<p class="text-muted-foreground mt-1 text-xs tabular-nums">
 									<span class="block sm:hidden">{t('deploy.variant.local', { ref: source?.ref ?? '–' })}</span>
 									{file.repoSize == null ? t('deploy.variant.absent') : fmtSize(file.repoSize)}
-									{#if file.repoModified} · {t('deploy.variant.localChanged', { date: fmtDate(file.repoModified) })}
-									{:else if source?.committedAt && file.repoSize != null} · {t('deploy.variant.snapshotDate', { date: fmtDate(source.committedAt) })}{/if}
+									{#if file.repoModified}{' · '}{t('deploy.variant.localChanged', { date: fmtDate(file.repoModified) })}
+									{:else if source?.committedAt && file.repoSize != null}{' · '}{t('deploy.variant.snapshotDate', { date: fmtDate(source.committedAt) })}{/if}
 								</p>
 							{/if}
 						</div>
@@ -800,7 +800,7 @@
 								{/if}
 								<p class="text-muted-foreground text-xs tabular-nums">
 									<span class="block sm:hidden">{t('deploy.variant.server', { target: target.name })}</span>{fmtSize(file.serverSize)}
-									{#if file.serverModified} · {fmtDate(file.serverModified)}{/if}
+									{#if file.serverModified}{' · '}{fmtDate(file.serverModified)}{/if}
 								</p>
 							{:else}
 								<p class="text-muted-foreground text-xs"><span class="block sm:hidden">{t('deploy.variant.server', { target: target.name })}</span>{t('deploy.variant.absent')}</p>

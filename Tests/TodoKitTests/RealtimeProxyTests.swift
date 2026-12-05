@@ -201,7 +201,10 @@ final class RealtimeProxyTests: XCTestCase {
             await call(s, "next_item", id: "n1")
             await call(s, "propose_answer", ["option": "A"], id: "p1")
             let refusals = ["Stimmt nicht", "Passt nicht", "Ja, nee", "Okay, nee, B", "Richtig wäre B", "Genau das nicht", "Ja, aber B",
-                            "Ja, nein", "Klar nicht"]
+                            "Ja, nein", "Klar nicht",
+                            // Round 4: counter-proposals by option name or ordinal, abort sentences, the question back.
+                            "Okay, doch Behalten", "Ja, die zweite", "Richtig, die andere", "Okay, vergiss es", "Ok, überspring das",
+                            "Genau umgekehrt", "Sicher?"]
             for (i, phrase) in refusals.enumerated() {
                 await say(s, phrase)
                 await call(s, "confirm_answer", id: "r\(i)")
@@ -213,6 +216,18 @@ final class RealtimeProxyTests: XCTestCase {
             await say(s, "Mach das")
             await call(s, "confirm_answer", id: "ok")
             XCTAssertEqual(output(wire, "ok")["saved"] as? Bool, true, "„Mach das“ is a yes")
+        }
+    }
+
+    func testCounterProposalsAbortsAndQuestionsAreNoYes() {
+        let options = ["A": "Entschlacken", "B": "Behalten"]
+        func consent(_ text: String) -> Bool? { RealtimeConversation.consent(text: text, proposed: "A", options: options) }
+        for phrase in ["Ja", "Ja, die erste", "Ja, Entschlacken", "Warum nicht?", "Genau so", "Mach das"] {
+            XCTAssertEqual(consent(phrase), true, phrase)
+        }
+        for phrase in ["Okay, doch Behalten", "Ja, die zweite", "Richtig, die andere", "Okay, vergiss es", "Ok, überspring das",
+                       "Genau umgekehrt", "Sicher?", "Ja?", "Okay, später"] {
+            XCTAssertNotEqual(consent(phrase), true, phrase)
         }
     }
 
@@ -308,7 +323,7 @@ final class RealtimeProxyTests: XCTestCase {
     func testKubusEntriesNeverReachOpenAI() async throws {
         try await run(prepare: { f in
             _ = try await self.question(f, project: "Kubus Praxis", prompt: "Termin verschieben?", options: ["Ja", "Nein"])
-        }) { _, s, wire in
+        }) { f, s, wire in
             await s.open()
             await call(s, "next_item", id: "k1")
             XCTAssertEqual(output(wire, "k1")["done"] as? Bool, true)
@@ -318,10 +333,15 @@ final class RealtimeProxyTests: XCTestCase {
                            "fixed sentence that names a way that exists")
             XCTAssertTrue((wire.upstream("session.update").first.map { String(describing: $0) } ?? "").contains("das Feld say"))
             XCTAssertFalse(wire.upstream.map { String(describing: $0) }.joined().contains("Termin verschieben"))
+            // A second Kubus question arrives during the call: count and list of the summary come from the same moment.
+            _ = try await self.question(f, project: "Kubus Labor", prompt: "Probe holen?", options: ["Ja", "Nein"])
             await call(s, "end_conversation", id: "k2")
             await answerAudio(s)
-            XCTAssertEqual(wire.client("summary").last?["text"] as? String,
-                           "Fragen per Telefon: 0 beantwortet, 0 auf später, 1 offen (davon 1 aus Kubus-Projekten, in Todolino an der Karte zu beantworten).\n- Karte Kubus Praxis (Kubus): in Todolino an der Karte beantworten")
+            let summary = try XCTUnwrap(wire.client("summary").last?["text"] as? String)
+            XCTAssertTrue(summary.hasPrefix(
+                "Fragen per Telefon: 0 beantwortet, 0 auf später, 2 offen (davon 2 aus Kubus-Projekten, in Todolino an der Karte zu beantworten)."), summary)
+            XCTAssertTrue(summary.contains("- Karte Kubus Praxis (Kubus): in Todolino an der Karte beantworten"), summary)
+            XCTAssertTrue(summary.contains("- Karte Kubus Labor (Kubus): in Todolino an der Karte beantworten"), summary)
         }
     }
 

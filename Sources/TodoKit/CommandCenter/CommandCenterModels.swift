@@ -75,6 +75,8 @@ final class TaskReview: Model, @unchecked Sendable {
     @OptionalField(key: "variants") var variantsJSON: String?
     /// Variant picked when the review was accepted; only set on `accepted` reviews with variants.
     @OptionalField(key: "chosen_variant_id") var chosenVariantID: String?
+    /// Attachments to look at, as JSON text (`[UUID]`); nil = none named (card 4667F414).
+    @OptionalField(key: "attachment_ids") var attachmentIDsJSON: String?
     init() {}
 
     /// Asked for by this integration itself. Runner-backed reviews belong to their job and are nobody's "own".
@@ -101,6 +103,17 @@ struct ReviewVariantInput: Content {
 }
 
 extension TaskReview {
+    var attachmentIDs: [UUID]? {
+        get {
+            guard let json = attachmentIDsJSON, let list = try? JSONDecoder().decode([UUID].self, from: Data(json.utf8)), !list.isEmpty else { return nil }
+            return list
+        }
+        set {
+            guard let newValue, !newValue.isEmpty, let data = try? JSONEncoder().encode(newValue) else { attachmentIDsJSON = nil; return }
+            attachmentIDsJSON = String(decoding: data, as: UTF8.self)
+        }
+    }
+
     var variants: [ReviewVariantDTO]? {
         get {
             guard let json = variantsJSON, let list = try? JSONDecoder().decode([ReviewVariantDTO].self, from: Data(json.utf8)), !list.isEmpty else { return nil }
@@ -123,6 +136,16 @@ extension TaskReview {
     var decisionText: String? {
         guard let line = chosenVariantLine else { return decisionNote }
         return decisionNote.map { "\(line) – \($0)" } ?? line
+    }
+}
+
+/// Additive migration for the attachments of a review (card 4667F414): nullable, old rows name none.
+struct AddReviewAttachments: AsyncMigration {
+    func prepare(on db: any Database) async throws {
+        try await db.schema(TaskReview.schema).field("attachment_ids", .sql(raw: "TEXT")).update()
+    }
+    func revert(on db: any Database) async throws {
+        try await db.schema(TaskReview.schema).deleteField("attachment_ids").update()
     }
 }
 
@@ -351,7 +374,10 @@ struct ReviewDTO: Content {
     let variants: [ReviewVariantDTO]?
     /// Variant picked on acceptance; absent otherwise.
     let chosenVariantID: String?
+    /// Attachments the person is asked to look at; absent if none were named.
+    let attachmentIDs: [UUID]?
     init(_ r: TaskReview) throws {
+        attachmentIDs = r.attachmentIDs
         variants = r.variants; chosenVariantID = r.chosenVariantID
         id = try r.requireID(); taskID = r.taskID; state = r.state; requestedByType = r.requestedByType
         requestedByID = r.requestedByID; requestedByLabel = r.requestedByLabel; reviewerID = r.reviewerID; assigneeID = r.reviewerID
@@ -468,6 +494,8 @@ struct RequestReviewRequest: Content {
     let agentName: String?
     /// Optional 2-4 variants to choose from (card 1D9C8B0C).
     var variants: [ReviewVariantInput]? = nil
+    /// Optional attachments of this task that the person is to look at (card 4667F414); strings, so a malformed one gets its own code.
+    var attachmentIDs: [String]? = nil
     /// The one person who is to decide; same field as `reviewerID` (ADR 0043).
     var assigneeID: UUID? = nil
 }

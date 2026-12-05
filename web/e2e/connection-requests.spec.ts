@@ -577,6 +577,10 @@ test('undoing a new connection names the consequence and asks first, in the box 
 	await expect(mail.getByTestId('bm-audit-undo-no')).toBeFocused();
 	await shot('11e-protokoll-frage', false, mail, false, 'start');
 	await shot('11e-protokoll-frage', true, mail, false, 'start');
+	// Cancel gives the focus back to the protocol button, not to the same change under "Verbundene Apps" on this page.
+	await mail.getByTestId('bm-audit-undo-no').click();
+	await expect(mail.getByTestId('bm-audit-undo')).toBeFocused();
+	await mail.getByTestId('bm-audit-undo').click();
 	await mail.getByTestId('bm-audit-undo-yes').click();
 	await expect(mail.getByTestId('bm-audit-undo-done')).toHaveText(DONE);
 	await expect(mail.getByTestId('bm-audit-undone')).toBeVisible();
