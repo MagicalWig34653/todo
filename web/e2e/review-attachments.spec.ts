@@ -162,7 +162,7 @@ test('card detail: named files at the review, the other attachments folded but r
 	// One way to fold, the same words and numbers in both places: the two files the review names are not "other" files.
 	const others = dialog().getByTestId('attachments-fold');
 	const chat = dialog().getByTestId('chat-files-toggle');
-	await expect(others).toHaveText('Übrige Anhänge der Karte (2)');
+	await expect(others).toHaveText('Ältere Anhänge (2)');
 	await expect(chat).toHaveText('Übrige Dateien im Chat (2)');
 	await expect(others).toHaveAttribute('aria-expanded', 'false');
 	await expect(dialog().getByTestId('attachment')).toHaveCount(0);
@@ -200,7 +200,7 @@ async function seedMany() {
 	many.id = (await post<{ id: string }>('/v1/tasks', { projectID, title: many.title })).id;
 	const pics = ['radarkarte', 'windkarte', 'temperaturkarte'];
 	const ids: string[] = [];
-	for (let n = 1; n <= 209; n++) ids.push(await upload(many.id, `entwurf-${String(n).padStart(3, '0')}.png`, 'image/png', image(pics[n % 3])));
+	for (let n = 1; n <= 209; n++) ids.push(await upload(many.id, `entwurf-${String(n).padStart(3, '0')}.png`, 'image/png', Buffer.concat([image(pics[n % 3]), Buffer.from(`#${n}`)]))); // unique bytes: equal files would show once (card BE8064D1)
 	const pdf = await upload(many.id, 'Konzept-Startseite.pdf', 'application/pdf', PDF);
 	await post(`/v1/tasks/${many.id}/review`, {
 		summary: 'Neue Startseite: zehn Entwürfe und das Konzept. Bitte die Auswahl ansehen.', reviewerID: me, attachmentIDs: [...ids.slice(-10), pdf]
@@ -321,11 +321,11 @@ for (const width of [390, 1280]) {
 			// Card with 210 attachments: the 199 other ones unfolded, then the other files in the chat unfolded.
 			await openCard(many.title);
 			const fold = dialog().getByTestId('attachments-fold');
-			await expect(fold).toHaveText('Übrige Anhänge der Karte (199)');
+			await expect(fold).toHaveText('Ältere Anhänge (199)');
 			await fold.click();
 			await expect(dialog().getByTestId('attachment')).toHaveCount(199);
 			await place(fold, 'top', 72);
-			await clear(fold, 'row "Übrige Anhänge der Karte"');
+			await clear(fold, 'row "Ältere Anhänge"');
 			await shot('viele-anhaenge');
 			const chat = dialog().getByTestId('chat-files-toggle');
 			await expect(chat).toHaveText('Übrige Dateien im Chat (199)');

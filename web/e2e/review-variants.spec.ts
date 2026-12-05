@@ -208,31 +208,32 @@ test('the server delivers the variants and the app shows A and B in the overview
 	await expect(dialog()).toHaveCount(0);
 });
 
-test('no empty picture area: a variant without attachment is a compact card; a broken attachment gets a small fallback with the label', async () => {
+test('no empty picture area: a variant without attachment is a compact card; a PDF variant is a small tile that opens the PDF (card BE8064D1)', async () => {
 	await openReviews();
 	const r = row(made.v2);
 	const cards = r.getByTestId('review-variant');
 	await expect(cards).toHaveCount(3);
-	// C has a PDF, whose preview answers 415, so its broken image turns into the fallback (after the failed load; the images load
-	// lazily, so bring the last variant into view first).
+	// C has a PDF: a tile with the file name, never "Vorschau nicht verfügbar" without a way in.
 	await cards.nth(2).scrollIntoViewIfNeeded();
-	await expect(cards.nth(2).getByTestId('review-variant-placeholder')).toBeVisible();
-	// A (image) shows the picture, B (no attachment) has neither picture nor placeholder, C only the fallback.
+	await expect(cards.nth(2).getByTestId('review-variant-open')).toBeVisible();
+	await expect(cards.nth(2).getByTestId('review-variant-file')).toHaveText('skizze.pdf');
+	// A (image) shows the picture, B (no attachment) has neither picture nor tile, C only the PDF tile.
 	await expect(cards.nth(0).getByTestId('review-variant-image')).toBeVisible();
 	await expect(cards.nth(0).getByTestId('review-variant-placeholder')).toHaveCount(0);
 	await expect(cards.nth(1).getByTestId('review-variant-image')).toHaveCount(0);
 	await expect(cards.nth(1).getByTestId('review-variant-placeholder')).toHaveCount(0);
 	await expect(cards.nth(1).locator('img, svg')).toHaveCount(0);
 	await expect(cards.nth(2).getByTestId('review-variant-image')).toHaveCount(0);
-	await expect(cards.nth(2).getByTestId('review-variant-placeholder')).toContainText('Monochrom');
+	await expect(cards.nth(2).getByTestId('review-variant-placeholder')).toHaveCount(0);
+	await expect(cards.nth(2)).toContainText('Monochrom');
 	await expect.poll(() => cards.nth(0).getByTestId('review-variant-image').evaluate((e) => (e as HTMLImageElement).naturalWidth > 0)).toBe(true);
 	// Compact: the card of B is clearly smaller than the picture, the fallback is a small line, not a picture-sized area.
 	const [compact, fallback, imgBox] = await Promise.all([
 		cards.nth(1).boundingBox(),
-		cards.nth(2).getByTestId('review-variant-placeholder').boundingBox(),
+		cards.nth(2).getByTestId('review-variant-open').boundingBox(),
 		cards.nth(0).getByTestId('review-variant-image').boundingBox()
 	]);
-	expect(fallback!.height, 'fallback').toBeLessThan(imgBox!.height / 2);
+	expect(fallback!.height, 'PDF tile').toBeLessThan(imgBox!.height / 2);
 	expect(compact!.height, 'card without picture').toBeGreaterThan(0);
 	// Text and choice stay complete and usable.
 	await expect(cards.nth(1)).toContainText('Variante B');
@@ -267,7 +268,7 @@ test('card detail: text-only variants show no picture area; choosing one shows t
 	await page.keyboard.press('Escape');
 });
 
-test('card detail: a chosen variant whose attachment cannot be previewed shows the compact fallback with its label', async () => {
+test('card detail: a chosen PDF variant shows a compact tile with the file name that opens the PDF', async () => {
 	const t = await post<{ id: string }>('/v1/tasks', { projectID, title: 'Skizze als PDF' });
 	const pdf = await upload(t.id, 'skizze.pdf', 'application/pdf', PDF);
 	const rv = await post<{ id: string }>(`/v1/tasks/${t.id}/review`, {
@@ -279,10 +280,12 @@ test('card detail: a chosen variant whose attachment cannot be previewed shows t
 	await row(made.tc).getByTestId('card-open').click();
 	await choose(dialog().getByTestId('card-decide'), 'Wählen: Variante B, Als PDF').click();
 	const chosen = dialog().getByTestId('card-review-result').getByTestId('review-chosen');
-	await expect(chosen.getByTestId('review-chosen-fallback')).toBeVisible();
-	await expect(chosen.getByTestId('review-chosen-fallback')).toContainText('Als PDF');
-	const box = (await chosen.getByTestId('review-chosen-fallback').boundingBox())!;
-	expect(box.height).toBeLessThan(60);
+	await expect(chosen.getByTestId('review-chosen-open')).toBeVisible();
+	await expect(chosen.getByTestId('review-chosen-file')).toHaveText('skizze.pdf');
+	await expect(chosen).toContainText('Als PDF');
+	await expect(chosen.getByTestId('review-chosen-fallback')).toHaveCount(0);
+	const box = (await chosen.getByTestId('review-chosen-open').boundingBox())!;
+	expect(box.height).toBeLessThan(100);
 	await page.keyboard.press('Escape');
 });
 

@@ -451,6 +451,7 @@ struct WorkflowService: Sendable {
             guard task.status != "done" else { throw Abort(.conflict, reason: "task_done") }
             let variants = try await Self.validatedVariants(body.variants, taskID: id, on: tx)
             let attachmentIDs = try await Self.validatedReviewAttachments(body.attachmentIDs, taskID: id, on: tx)
+            try await Self.supersedeOlderResults(named: (attachmentIDs ?? []) + (variants ?? []).compactMap(\.attachmentID), taskID: id, on: tx)
             if let reviewer { try await Self.requireAssignable(reviewer, to: .review, projectID: task.projectID, reason: reviewerError, on: tx) }
             if let pending = try await TaskReview.query(on: tx).filter(\.$taskID == id).filter(\.$state == "pending").first() {
                 guard pending.agentJobID == nil, pending.requestedByID == actor.id else { throw Abort(.conflict, reason: "review_already_pending") }
@@ -571,6 +572,25 @@ struct WorkflowService: Sendable {
             result.append(id)
         }
         return result
+    }
+
+    /// A review names its files (`attachmentIDs` and the pictures/PDFs of its variants, card BE8064D1): those count as valid
+    /// again, and older finished `result` files of the same card that it does not name are marked superseded (`supersededAt`, card 6E62CE6E's field). Files that are
+    /// newer than the newest named one, other roles and anything unfinished stay as they are. No named file, no change.
+    static func supersedeOlderResults(named: [UUID], taskID: UUID, on db: any Database) async throws {
+        guard !named.isEmpty else { return }
+        let all = try await Attachment.query(on: db).filter(\.$taskID == taskID).filter(\.$status == "complete").all()
+        let keep = Set(named)
+        let newest = all.filter { a in a.id.map(keep.contains) ?? false }.compactMap(\.createdAt).max()
+        for a in all {
+            guard let id = a.id else { continue }
+            if keep.contains(id) {
+                if a.supersededAt != nil { a.supersededAt = nil; try await a.update(on: db) }
+            } else if a.role == "result", a.supersededAt == nil, let newest, (a.createdAt ?? .distantPast) < newest {
+                a.supersededAt = Date()
+                try await a.update(on: db)
+            }
+        }
     }
 
     // MARK: Review variants (card 1D9C8B0C)

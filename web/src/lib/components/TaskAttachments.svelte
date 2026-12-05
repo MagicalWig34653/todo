@@ -3,7 +3,7 @@
 	import { untrack } from 'svelte';
 	import { Select } from '#lib/components/ui/select/index.js';
 	import { api, type Attachment, type AttachmentRole } from '#lib/api.js';
-	import { ATTACHMENT_ROLES, checkFile, formatSize, formatUploadTime, isImage, sha256Hex, shortNames, splitSuperseded } from '#lib/attachments.js';
+	import { ATTACHMENT_ROLES, checkFile, dedupeFiles, formatSize, formatUploadTime, isImage, sha256Hex, shortNames, splitSuperseded } from '#lib/attachments.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { attempt, attemptLoad } from '#lib/notice.svelte.js';
 	import { onMount } from 'svelte';
@@ -14,15 +14,20 @@
 	import FoldToggle from './files/FoldToggle.svelte';
 
 	/** `readOnlyReason`: without edit rights the list stays, the upload is replaced by this reason. */
-	/** `folded`: attachment IDs shown elsewhere (by the pending review). With them the other files start folded away. */
+	/**
+	 * `folded`: attachment IDs shown elsewhere (by the pending review and its variants). With them the other files start folded
+	 * away under "Ältere Anhänge (n)". Equal files (same checksum) show once, and a copy of a named file counts as that file.
+	 */
 	let { taskID, onchanged, readOnlyReason, folded = [] }: { taskID: string; onchanged?: () => unknown; readOnlyReason?: string; folded?: string[] } = $props();
 
 	let items = $state<Attachment[]>([]);
 	const folding = $derived(folded.length > 0);
 	const shown = $derived.by(() => {
 		const hide = new Set(folded.map((id) => id.toLowerCase()));
+		const hideSums = new Set(items.filter((a) => hide.has(a.id.toLowerCase())).map((a) => a.checksum));
 		// By name (numbers in order): the server lists by ID, which reads as random with many files.
-		return items.filter((a) => !hide.has(a.id.toLowerCase())).sort((a, b) => a.filename.localeCompare(b.filename, 'de', { numeric: true }));
+		const sorted = items.filter((a) => !hide.has(a.id.toLowerCase()) && !hideSums.has(a.checksum)).sort((a, b) => a.filename.localeCompare(b.filename, 'de', { numeric: true }));
+		return dedupeFiles(sorted);
 	});
 	let open = $state(false);
 	let viewing = $state<Attachment | null>(null);

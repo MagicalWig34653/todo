@@ -93,16 +93,6 @@ export function choiceActivity(
 }
 
 /**
- * What the card shows for the picture of a variant. Only a variant that has an attachment gets a picture slot: without one there
- * is nothing to show, so no empty area and no "no image" placeholder (compact card). An attachment whose preview does not load
- * (e.g. a PDF, 415) becomes a small fallback with the label.
- */
-export function previewState(v: ReviewVariant, loadFailed: boolean): 'image' | 'fallback' | 'none' {
-	if (!v.attachmentID) return 'none';
-	return loadFailed ? 'fallback' : 'image';
-}
-
-/**
  * Roving focus over the "Wählen" buttons of one review (one tab stop per group). Arrow right/down = next, left/up = previous,
  * Home/End = first/last. Stops at the ends (no wrapping): a stray Enter then never lands on a surprising variant.
  * Returns the new index, or null when the key is not ours (Tab, Enter, Space stay native; modified keys such as Alt+Arrow

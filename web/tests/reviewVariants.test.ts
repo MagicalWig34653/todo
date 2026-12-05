@@ -12,7 +12,6 @@ import {
 	hasVariants,
 	needsChoice,
 	otherVariants,
-	previewState,
 	roveFocus,
 	variantName,
 	variantsOf
@@ -118,18 +117,6 @@ describe('api: choosing a variant', () => {
 	});
 	it('builds the preview URL of the variant attachment', () => {
 		expect(api.attachmentPreviewURL('att-1')).toBe('/v1/attachments/att-1/preview');
-	});
-});
-
-describe('image slot of a variant (no empty picture area without an attachment)', () => {
-	it('a variant without attachment has no preview at all, not even a placeholder', () => {
-		expect(previewState(B, false)).toBe('none');
-		expect(previewState(B, true)).toBe('none');
-		expect(previewState({ id: 'c', label: 'x', attachmentID: '' }, false)).toBe('none');
-	});
-	it('a variant with attachment shows the image until it fails to load, then a compact fallback', () => {
-		expect(previewState(A, false)).toBe('image');
-		expect(previewState(A, true)).toBe('fallback');
 	});
 });
 
