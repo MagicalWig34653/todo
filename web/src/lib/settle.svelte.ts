@@ -24,8 +24,11 @@ export const calm = () => typeof matchMedia !== 'undefined' && matchMedia('(pref
 export const motionMs = (ms: number) => (calm() ? 0 : ms);
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const DIALOG_POLL_MS = 500;
+const dialogOpen = () => typeof document !== 'undefined' && !!document.querySelector('[role="dialog"]');
 
-type Entry = { text: string; gone: boolean };
+/** `at`: when the entry collapsed (ms), for counters from the server that were asked before that. */
+type Entry = { text: string; gone: boolean; at?: number };
 
 class Settle {
 	#entries = $state<Record<string, Entry>>({});
@@ -41,6 +44,16 @@ class Settle {
 	}
 
 	/**
+	 * How many done entries whose key starts with `prefix` collapsed after `since` (ms): a server counter asked before then
+	 * still counts them (card 82DC34E0, "N warten auf dich" stayed on the old number until the next reload).
+	 */
+	goneAfter(prefix: string, since: number): number {
+		let n = 0;
+		for (const [k, e] of Object.entries(this.#entries)) if (e.gone && k.startsWith(prefix) && (e.at ?? 0) > since) n++;
+		return n;
+	}
+
+	/**
 	 * Shows `text` over the slot at once, collapses it after `CONFIRM_MS` unless `request` already failed, and rolls back
 	 * when it fails. The entry stays after success until `release`, so a slow reload never brings the card back.
 	 */
@@ -50,7 +63,7 @@ class Settle {
 		let result: boolean | undefined;
 		const pending = request().then((ok) => (result = ok));
 		await wait(confirmMs);
-		if (result !== false && this.#entries[key]) this.#entries[key] = { text, gone: true };
+		if (result !== false && this.#entries[key]) this.#entries[key] = { text, gone: true, at: Date.now() };
 		const ok = await pending;
 		if (!ok) {
 			this.forget(key);
@@ -71,9 +84,14 @@ class Settle {
 			delete this.#entries[key];
 			return;
 		}
-		setTimeout(() => {
-			if (this.#entries[key] === entry) delete this.#entries[key];
-		}, HOLD_MS);
+		// Lists behind an open dialog do not reload (live refresh defers them until it closes, see liveRefresh `busy`): the hold
+		// starts once no dialog is open, so closing the card window does not show the old list for a moment.
+		const hold = () => {
+			if (this.#entries[key] !== entry) return;
+			if (dialogOpen()) setTimeout(hold, DIALOG_POLL_MS);
+			else setTimeout(() => this.#entries[key] === entry && delete this.#entries[key], HOLD_MS);
+		};
+		hold();
 	}
 
 	/** Shows the entry again at once: a failed action, or a decision that was undone. */

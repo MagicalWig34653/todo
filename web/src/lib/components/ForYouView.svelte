@@ -95,10 +95,31 @@
 		if (!merged.keepCursor) next = page.nextCursor ?? null;
 		loaded = true;
 	}
-	let seq = 0;
-	/** The newest call wins, so a reload after an action is never swallowed by a running live refresh. */
-	async function load() {
-		const my = ++seq;
+	/**
+	 * One load at a time (card 82DC34E0): a call while one runs is not dropped and does not discard the running one, it asks
+	 * for one more run afterwards and waits for it. Before, every live refresh discarded the load still on its way, so with a
+	 * slow server and frequent changes no load ever landed and a handed-over question stayed in sight.
+	 */
+	let running: Promise<void> | null = null;
+	let again = false;
+	function load(): Promise<void> {
+		if (running) {
+			again = true;
+			return running;
+		}
+		running = (async () => {
+			try {
+				do {
+					again = false;
+					await loadOnce();
+				} while (again);
+			} finally {
+				running = null;
+			}
+		})();
+		return running;
+	}
+	async function loadOnce() {
 		try {
 			const [page, { own, failure }] = await Promise.all([api.forYou({ limit: 30 }), settleForMe(api.forMe())]);
 			const needsKind = (kind: string) => page.needsYou.some((n) => n.kind === kind);
@@ -107,7 +128,6 @@
 				needsKind('question') ? api.listQuestions({ state: 'open', limit: MAX_LIST_LIMIT }).catch(() => questions) : [],
 				needsKind('review') ? api.listReviews({ state: 'pending', limit: MAX_LIST_LIMIT }).catch(() => reviews) : []
 			]);
-			if (my !== seq) return;
 			if (!sameList(questions, qs)) questions = qs;
 			if (!sameList(reviews, rs)) reviews = rs;
 			if (own !== undefined && JSON.stringify(own && { ...own, generatedAt: '' }) !== JSON.stringify(mine && { ...mine, generatedAt: '' })) mine = own;
@@ -340,12 +360,12 @@
 						{/if}
 						{#each mine.questions as q (q.id)}
 							<SettleSlot keys={[settleKey.question(q.id)]}><div class="min-w-0" data-testid="for-me-card" data-kind="question">
-								<QuestionAnswer createdAt={q.createdAt} id={q.id} prompt={q.prompt} options={q.options} blocking={q.blocking} askedBy={q.askedByLabel ?? q.askedByName} context={contextOf(q)} projectID={q.projectID} assigneeID={q.assigneeID} assigneeName={q.assigneeName} runner={!!q.agentQuestionID} onopen={() => cardDetail.open({ type: 'question', id: q.id }, orderedCards)} onanswered={changed} />
+								<QuestionAnswer createdAt={q.createdAt} id={q.id} prompt={q.prompt} options={q.options} blocking={q.blocking} askedBy={q.askedByLabel ?? q.askedByName} context={contextOf(q)} projectID={q.projectID} assigneeID={q.assigneeID} assigneeName={q.assigneeName} runner={!!q.agentQuestionID} handoverLeaves onopen={() => cardDetail.open({ type: 'question', id: q.id }, orderedCards)} onanswered={changed} />
 							</div></SettleSlot>
 						{/each}
 						{#each mine.reviews as r (r.id)}
 							<SettleSlot keys={[settleKey.review(r.taskID)]}><div class="min-w-0" data-testid="for-me-card" data-kind="review">
-								<ReviewDecision createdAt={r.createdAt} taskID={r.taskID} summary={r.summary} requestedBy={r.requestedByLabel} brainRecommended={r.brainRecommended} variants={r.variants} attachmentIDs={r.attachmentIDs} reviewID={r.id} projectID={r.projectID} reviewerID={r.reviewerID} assigneeName={r.assigneeName} runner={!!r.agentJobID} context={contextOf(r)} onopen={() => cardDetail.open({ type: 'review', id: r.taskID }, orderedCards)} ondecided={changed} />
+								<ReviewDecision createdAt={r.createdAt} taskID={r.taskID} summary={r.summary} requestedBy={r.requestedByLabel} brainRecommended={r.brainRecommended} variants={r.variants} attachmentIDs={r.attachmentIDs} reviewID={r.id} projectID={r.projectID} reviewerID={r.reviewerID} assigneeName={r.assigneeName} runner={!!r.agentJobID} handoverLeaves context={contextOf(r)} onopen={() => cardDetail.open({ type: 'review', id: r.taskID }, orderedCards)} ondecided={changed} />
 							</div></SettleSlot>
 						{/each}
 						{#each myPlans as item (item.id)}
