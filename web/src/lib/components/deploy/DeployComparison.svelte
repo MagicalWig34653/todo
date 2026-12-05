@@ -60,6 +60,8 @@
 	let cancelled = $state(false);
 	let activeComparison: AbortController | undefined;
 	let partial = $state<Record<string, DeployPartialUpload>>({});
+	/** Card 491F9845: single sections to fetch, per file; none means the whole file. */
+	let sections = $state<Record<string, DeployPartialUpload[]>>({});
 	let compareError = $state('');
 	let filter = $state<Filter>('different');
 	let query = $state('');
@@ -71,7 +73,7 @@
 	let verificationStale = $state(false);
 	let run = $state<DeployPlan | null>(null);
 	let pull = $state<BranchOutcome | null>(null);
-	let approval = $state<{ plan: DeployPlan; overwrite: boolean; fetch: CompareFile[]; draft: boolean; own: boolean; restoresRemoved: boolean } | null>(null);
+	let approval = $state<{ plan: DeployPlan; overwrite: boolean; fetch: FetchChoice; draft: boolean; own: boolean; restoresRemoved: boolean } | null>(null);
 	let plans = $state<DeployPlan[]>([]);
 	let plansStatus = $state<'loading' | 'failed' | 'ready'>('loading');
 	let plansMessage = $state('');
@@ -204,6 +206,7 @@
 			opened = '';
 			actions = {};
 			partial = {};
+			sections = {};
 			limit = 60;
 			if (sourceSettings) sourceSettings.open = false;
 		} catch (error) {
@@ -227,8 +230,22 @@
 	});
 	onDestroy(() => activeComparison?.abort());
 
+	/** Sections count only while the file is set to fetch. */
+	const sectionsOf = (file: CompareFile) => (action(file) === 'fetch' ? (sections[key(file)] ?? []) : []);
+
+	function toggleFetchSection(selection: DeployPartialUpload) {
+		const file = files.find((f) => key(f) === opened);
+		if (!file) return;
+		const chosen = sectionsOf(file);
+		const rest = chosen.filter((b) => b.serverStart !== selection.serverStart || b.repoStart !== selection.repoStart);
+		sections[opened] = rest.length === chosen.length ? [...chosen, selection] : rest;
+		actions[opened] = sections[opened].length ? 'fetch' : 'skip';
+		delete partial[opened];
+	}
+
 	function chooseSection(selection: DeployPartialUpload | null) {
 		if (selection) {
+			delete sections[opened];
 			partial[opened] = selection;
 			actions[opened] = files.find((file) => key(file) === opened)?.uploadState === 'conflict' ? 'overwrite' : 'upload';
 		} else {
@@ -236,12 +253,16 @@
 		}
 	}
 
-	async function fetchFiles(selected: CompareFile[]) {
+	/** What the person chose, taken at the click: an upload before the fetch compares again and clears the selection. */
+	const fetchChoice = (files: CompareFile[]) => ({ files, blocks: files.flatMap(sectionsOf), commit: source?.commit });
+	type FetchChoice = ReturnType<typeof fetchChoice>;
+
+	async function fetchFiles({ files: selected, blocks, commit }: FetchChoice) {
 		if (selected.length === 0) return;
 		retryFailed = false;
 		alreadyOpen = undefined;
 		pull = await fetchToBranch(api, {
-			target, repository, paths: selected.map(pathLabel), reviewCard: target.reviewCardOnFetch !== false
+			target, repository, paths: selected.map(pathLabel), blocks, baseCommit: commit, reviewCard: target.reviewCardOnFetch !== false
 		});
 		if (!pull.ok) {
 			const open = pull.pr?.pullRequest?.number;
@@ -304,7 +325,7 @@
 		onhistory();
 	}
 
-	async function approve(plan: DeployPlan, overwrite: boolean, toFetch: CompareFile[]) {
+	async function approve(plan: DeployPlan, overwrite: boolean, toFetch: FetchChoice) {
 		if (plan.state === 'planned') await api.requestDeployPlan(plan.id);
 		run = await api.approveDeployPlan(plan.id, overwrite, plan.stage === 'prod');
 		if (historyOpen) {
@@ -322,8 +343,8 @@
 		await fetchFiles(toFetch);
 	}
 
-	async function showApproval(plan: DeployPlan, options: { overwrite?: boolean; fetch?: CompareFile[]; draft?: boolean; restoresRemoved?: boolean } = {}) {
-		const { overwrite = false, fetch = [], draft = false, restoresRemoved = false } = options;
+	async function showApproval(plan: DeployPlan, options: { overwrite?: boolean; fetch?: FetchChoice; draft?: boolean; restoresRemoved?: boolean } = {}) {
+		const { overwrite = false, fetch = fetchChoice([]), draft = false, restoresRemoved = false } = options;
 		transferError = '';
 		approval = { plan, overwrite, fetch, draft, own: draft || plan.ownProposal === true, restoresRemoved };
 		await tick();
@@ -338,11 +359,11 @@
 		pull = null;
 		try {
 			if (!uploads.length && !deletes.length) {
-				await fetchFiles(fetches);
+				await fetchFiles(fetchChoice(fetches));
 				return;
 			}
 			const selected = new Map([...uploads.map((file) => [key(file), 'upload'] as const), ...deletes.map((file) => [key(file), 'delete'] as const)]);
-			const toFetch = [...fetches];
+			const toFetch = fetchChoice([...fetches]);
 			const overrides = new Set(uploads.filter((file) => action(file) === 'overwrite').map(key));
 			const result = await api.createDeployPlan(target.id, {
 				repository: source.repository, ref: source.commit, only: uploads.map(key), deletes: deletes.map(key),
@@ -364,7 +385,7 @@
 			}
 			const draft = { ...plan, state: 'planned' };
 			// Befund 4: fetching together with uploads asks first; nothing preselected is written silently.
-			if (plan.stage === 'prod' || target.stage === 'prod' || deletes.length || overrides.size || toFetch.length) {
+			if (plan.stage === 'prod' || target.stage === 'prod' || deletes.length || overrides.size || toFetch.files.length) {
 				await showApproval(draft, { overwrite: plan.blocked, fetch: toFetch, draft: true });
 			} else {
 				await approve(draft, false, toFetch);
@@ -422,7 +443,7 @@
 			} else if (plan.stage === 'prod' || plan.blocked || previous.kind === 'rollback') {
 				await showApproval(plan, { draft: true, restoresRemoved: previous.kind === 'rollback' });
 			} else {
-				await approve(plan, false, []);
+				await approve(plan, false, fetchChoice([]));
 				await readPlans();
 			}
 		} catch (error) {
@@ -440,11 +461,11 @@
 	{@const red = plan.stage === 'prod' || plan.summary.delete > 0 || reapplying}
 	{@const mayConfirm = writeEnabled && (approval.draft ? !plan.blocked || plan.overridable : canApprove(plan))}
 	{@const origin = planSource(plan)}
-	{@const mixed = approval.draft && approval.fetch.length > 0 && !undoing}
+	{@const mixed = approval.draft && approval.fetch.files.length > 0 && !undoing}
 	<div class="bg-card flex flex-col gap-4 rounded-xl border p-4 sm:p-5" data-testid="deploy-approval">
 		<h2 bind:this={approvalHeading} tabindex="-1" class="text-xl font-semibold">
 			{undoing ? t(reapplying ? 'deploy.variant.reapplyQuestion' : 'deploy.variant.undoQuestion', { target: plan.targetName })
-				: mixed ? t(plan.summary.delete ? 'deploy.variant.mixedSyncQuestion' : 'deploy.variant.mixedQuestion', { changes: changes(plan.files.length), target: plan.targetName, fetches: changes(approval.fetch.length) })
+				: mixed ? t(plan.summary.delete ? 'deploy.variant.mixedSyncQuestion' : 'deploy.variant.mixedQuestion', { changes: changes(plan.files.length), target: plan.targetName, fetches: changes(approval.fetch.files.length) })
 				: t('deploy.variant.question', { changes: changes(plan.files.length), target: plan.targetName })}
 		</h2>
 		<p class="text-muted-foreground text-sm">{t('deploy.variant.backup')}</p>
@@ -475,10 +496,10 @@
 				</li>
 			{/each}
 			{#if mixed}
-				{#each approval.fetch as file (key(file))}
+				{#each approval.fetch.files as file (key(file))}
 					<li class="flex flex-wrap justify-between gap-2 px-3 py-2 text-sm [overflow-wrap:anywhere]" data-testid="deploy-approval-fetch">
 						<span class="font-medium">{pathLabel(file)}</span>
-						<span class="text-muted-foreground">{t('deploy.variant.fetchPr')}</span>
+						<span class="text-muted-foreground">{t('deploy.variant.fetchPr')}{#if approval.fetch.blocks.some((b) => b.path === file.serverPath)} · {t('deploy.variant.fetchSectionsOnly')}{/if}</span>
 					</li>
 				{/each}
 			{/if}
@@ -510,7 +531,7 @@
 				<Button variant={red ? 'destructive' : 'default'} disabled={transferring || (plan.blocked && !approval.overwrite)}
 					class={['h-auto min-h-9 max-w-full whitespace-normal px-3 py-2 [overflow-wrap:anywhere]', red && warningButton]} data-testid="deploy-approval-confirm" onclick={() => void settleApproval('approve')}>
 					{transferring ? t('deploy.variant.busy') : undoing ? t(reapplying ? 'deploy.variant.approveReapply' : 'deploy.variant.approveUndo', { target: plan.targetName })
-						: mixed ? t('deploy.variant.approveMixed', { changes: changes(plan.files.length), target: plan.targetName, fetches: changes(approval.fetch.length) })
+						: mixed ? t('deploy.variant.approveMixed', { changes: changes(plan.files.length), target: plan.targetName, fetches: changes(approval.fetch.files.length) })
 						: t('deploy.variant.approve', { changes: changes(plan.files.length), target: plan.targetName })}
 				</Button>
 			{/if}
@@ -738,6 +759,7 @@
 							{#if uses?.length}<p class="text-muted-foreground text-xs [overflow-wrap:anywhere]">{t('deploy.variant.requiredFor', { paths: uses.slice(0, 3).join(', ') })}</p>{/if}
 							{#if file.wasRolledBack}<p class="text-warning text-xs">{t('deploy.variant.skippedAfterRollback')}</p>{/if}
 							{#if partial[key(file)]}<p class="text-muted-foreground text-xs">{t('deploy.variant.partialSelected')}</p>{/if}
+							{#if sectionsOf(file).length}{@const n = sectionsOf(file).length}<p class="text-muted-foreground text-xs" data-testid="deploy-fetch-sections">{t(n === 1 ? 'deploy.variant.fetchSectionOne' : 'deploy.variant.fetchSectionMany', { n })}</p>{/if}
 							{#if prRef(file)}{@const pr = prRef(file)!}<p class="text-ui-accent-ink text-xs font-medium" data-testid="deploy-in-pr">{#if pr.url}<a class="underline underline-offset-2" href={pr.url} target="_blank" rel="noopener noreferrer">{t('deploy.variant.inPr', { n: pr.number })}</a>{:else}{t('deploy.variant.inPr', { n: pr.number })}{/if}</p>{/if}
 							{#if prOf(file) && action(file) === 'fetch'}<p class="text-muted-foreground text-xs" data-testid="deploy-fetch-again-note">{t('deploy.variant.fetchAgainNote', { n: prOf(file)! })}</p>{/if}
 							{#if file.status !== 'serverOnly'}
@@ -757,7 +779,7 @@
 									: state === 'conflict' && choice === 'skip' && !prOf(file) ? '[&_select]:border-warning/40 [&_select]:text-warning' : '']}
 									aria-label={t('deploy.variant.fileAction', { path: pathLabel(file) })}
 									disabled={transferring} value={choice}
-									onchange={(e: Event & { currentTarget: HTMLSelectElement }) => (actions[key(file)] = e.currentTarget.value as Action)}>
+									onchange={(e: Event & { currentTarget: HTMLSelectElement }) => { delete sections[key(file)]; actions[key(file)] = e.currentTarget.value as Action; }}>
 									<option value="skip">{t(state === 'conflict' && !prOf(file) ? 'deploy.variant.choose' : 'deploy.variant.skip')}</option>
 									{#if writeEnabled && state === 'conflict'}<option value="overwrite">{t('deploy.variant.overwrite')}</option>{/if}
 									{#if writeEnabled && ['new', 'changed', 'older'].includes(state)}<option value="upload">{t('deploy.variant.upload')}</option>{/if}
@@ -799,6 +821,9 @@
 				<DeployDiffPanel targetID={target.id} serverPath={opened} repository={source.repository} commit={source.commit}
 					serverLabel={target.name} onsection={writeEnabled && !verificationStale && !transferring && !compareError
 						&& files.some((file) => key(file) === opened && ['changed', 'older', 'conflict'].includes(stateOf(file))) ? chooseSection : undefined}
+					fetchBlocks={sections[opened] && actions[opened] === 'fetch' ? sections[opened] : []}
+					onfetchblock={!verificationStale && !transferring && !compareError
+						&& files.some((file) => key(file) === opened && !file.held && ['changed', 'older', 'conflict'].includes(stateOf(file)) && canFetch(file)) ? toggleFetchSection : undefined}
 					selection={partial[opened]} onclose={() => (opened = '')} />
 			{/if}
 

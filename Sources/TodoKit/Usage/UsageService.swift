@@ -84,10 +84,6 @@ struct UsageService: Sendable {
             guard let s = o[key]?.string else { throw invalid(key) }
             return s
         }
-        func optionalString(_ key: String) throws -> String? {
-            guard let v = o[key], !v.isNull else { return nil }
-            return try string(key)
-        }
         // Token counts exceed 32 bit: own whole-number check with the contract's limits (not the generic intArgument).
         func optionalCount(_ key: String, max: Double) throws -> Int64? {
             guard let v = o[key], !v.isNull else { return nil }
@@ -114,12 +110,12 @@ struct UsageService: Sendable {
             guard case .bool(let b) = v else { throw invalid("subagent") }
             r.subagent = b
         }
-        r.rawProjectID = try optionalString("projectID")
+        r.rawProjectID = try optionalString(value, "projectID")
         if let raw = r.rawProjectID {
             guard let id = UUID(uuidString: raw) else { throw invalid("projectID") }
             r.projectID = id
         }
-        r.repository = try optionalString("repository")
+        r.repository = try optionalString(value, "repository")
         if let raw = r.repository {
             guard raw.count <= 300 else { throw invalid("repository") }
             r.repositoryKey = try RepositoryKey.normalize(raw)

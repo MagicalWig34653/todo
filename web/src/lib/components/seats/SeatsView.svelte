@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
-	import { api, type SeatsResponse, type SeatsTeamVisibility } from '#lib/api.js';
+	import { api, type SeatInstant, type SeatsResponse, type SeatsTeamVisibility } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
 	import { liveRefresh, startLiveRefresh } from '#lib/liveRefresh.js';
 	import { allowRefetch, serverClock } from '#lib/now.js';
-	import { queueView } from '#lib/seatsQueue.js';
+	import { queueView, instantSlot } from '#lib/seatsQueue.js';
 	import { auth } from '#lib/auth.svelte.js';
-	import { situationCounts, waitingForMe, waitsForMe } from '#lib/seatsSituation.js';
-	import { groupSeats, isStale, lastReportText, seatCounts, seatsLayout, seatsView, sharedIntroText } from '#lib/seats.js';
+	import { ordersView, situationCounts, waitingForMe, waitsForMe } from '#lib/seatsSituation.js';
+	import { groupSeats, isStale, lastReportText, seatCounts, seatsLayout, seatsView, sharedIntroText, withInstant } from '#lib/seats.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import PageHeader from '../app/PageHeader.svelte';
@@ -44,14 +44,24 @@
 	function setVisibleTo(next: SeatsTeamVisibility[]) {
 		if (data) data = { ...data, visibleTo: next };
 	}
+	const assignment = $derived(data?.instant ?? null);
+	function setAssignment(next: SeatInstant | null) {
+		if (data) data = { ...data, instant: next };
+	}
+	const ownSeats = $derived(snapshot ? withInstant(snapshot.seats, assignment) : []);
 	/** Situation picture (card 42EBA1D0): the four head numbers, and the filter "Wartet auf mich" (card 382D5679). */
 	const me = $derived(auth.user?.id ?? null);
-	const situation = $derived(situationCounts(snapshot?.seats ?? [], snapshot?.header));
+	/** Numbers follow the Brain's report; the instant seat that is only offered counts once a card waits on it. */
+	const counted = $derived(assignment ? ownSeats : (snapshot?.seats ?? []));
+	const situation = $derived(situationCounts(counted, snapshot?.header));
 	const mine = $derived(waitingForMe(snapshot?.seats ?? [], me));
+	const overdueOrders = $derived(snapshot ? ordersView(snapshot.orders, ref).overdue : 0);
 	let onlyMine = $state(false);
-	const shownSeats = $derived(snapshot ? (onlyMine ? snapshot.seats.filter((s) => waitsForMe(s, me)) : snapshot.seats) : []);
+	const shownSeats = $derived(snapshot ? (onlyMine ? ownSeats.filter((s) => waitsForMe(s, me)) : ownSeats) : []);
 	const groups = $derived(groupSeats(shownSeats));
-	const counts = $derived(seatCounts(snapshot?.seats ?? [], snapshot?.header));
+	const counts = $derived(seatCounts(counted, snapshot?.header));
+	/** While a job from the queue is promised to the instant seat, no card is offered by hand (one thing at a time). */
+	const byHand = $derived({ assignment, onchange: setAssignment, offer: !snapshot || !instantSlot(snapshot).starting });
 	/** Numbered entries for the jump link on the phone (the queue sits below the seats there). */
 	const waiting = $derived(snapshot ? queueView(snapshot).ranked.length : 0);
 	function setSnapshot(next: typeof snapshot) {
@@ -133,9 +143,8 @@
 					data-testid="queue-jump">{t('seats.queue.jump', { count: waiting })}</a
 				>
 			{/if}
-			<SituationHead counts={situation} header={snapshot.header} {mine} {onlyMine} ontoggle={() => (onlyMine = !onlyMine)} />
-			<BrainOrders orders={snapshot.orders ?? []} {ref} />
-			<SeatsHeader header={snapshot.header} {counts} {ref} />
+			<!-- What runs comes first (Abnahme B9): head numbers, then the tiles; orders and quota below, overdue orders linked from the head. -->
+			<SituationHead counts={situation} header={snapshot.header} {mine} {onlyMine} ontoggle={() => (onlyMine = !onlyMine)} {overdueOrders} />
 			<!-- Seats left, queue right (Lino's choice A); on the phone the queue sits below the seats (card 15E7AF83). -->
 			<div class="grid grid-cols-1 gap-8 @4xl/seats:grid-cols-[minmax(0,1fr)_minmax(18rem,20rem)] @4xl/seats:gap-6" data-testid="seats-columns">
 				<div class="@container min-w-0">
@@ -144,10 +153,14 @@
 					{:else if groups.length === 0}
 						<p class="text-muted-foreground text-sm" data-testid="seats-none">{t('seats.noSeats')}</p>
 					{:else}
-						<SeatGroups {groups} {ref} {me} />
+						<SeatGroups {groups} {ref} {me} instant={byHand} />
 					{/if}
 				</div>
-				<SeatsQueue {snapshot} {ref} onupdate={setSnapshot} />
+				<SeatsQueue {snapshot} {ref} {assignment} onupdate={setSnapshot} />
+			</div>
+			<div class="mt-8 flex flex-col gap-6">
+				<BrainOrders orders={snapshot.orders ?? []} {ref} />
+				<SeatsHeader header={snapshot.header} {counts} {ref} />
 			</div>
 		{/if}
 		{#if layout.sections.length > 0}

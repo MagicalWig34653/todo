@@ -141,7 +141,7 @@ test('planning lists open the card from the title, without "Details"', async () 
 	await expect(item.getByRole('button', { name: /groß öffnen/ })).toHaveCount(0);
 	await item.getByTestId('task-title').click();
 	await expect(dialog()).toBeVisible();
-	await expect(page).toHaveURL(new RegExp(`/today\\?card=task:${ids.plain}$`));
+	await expect(page).toHaveURL(new RegExp(`/tasks\\?card=task:${ids.plain}$`));
 });
 
 test('phone: the row stays two controls wide and the menu opens with a tap', async () => {

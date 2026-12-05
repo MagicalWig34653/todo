@@ -4,7 +4,7 @@ import { ROUTE_TITLES, buildPath, loginRedirectTarget, parseRoute, safeRedirect 
 const id = '0DCBB03D-997B-4C08-80CB-9FBD69226644';
 describe('routing', () => {
 	it('maps simple views both ways', () => {
-		for (const p of ['/today', '/inbox', '/upcoming', '/up-next', '/calendar', '/search', '/overview', '/now', '/activity', '/agents', '/teams', '/brain', '/costs', '/filter', '/settings', '/help']) {
+		for (const p of ['/tasks', '/tasks/inbox', '/tasks/upcoming', '/tasks/up-next', '/tasks/calendar', '/projects', '/search', '/overview', '/now', '/activity', '/brain', '/costs', '/settings']) {
 			expect(buildPath(parseRoute(p))).toBe(p);
 		}
 		expect(parseRoute('/')).toEqual({ view: 'forYou' });
@@ -24,6 +24,7 @@ describe('routing', () => {
 		expect(buildPath({ view: 'search', filterID: id })).toBe(`/filter/${id}`);
 		expect(parseRoute('/settings/passkeys').area).toBe('passkeys');
 		expect(parseRoute(`/task/${id}`)).toEqual({ view: 'today', card: { type: 'task', id } });
+		expect(buildPath(parseRoute(`/task/${id}`))).toBe(`/tasks?card=task:${id}`);
 	});
 	it('unknown or malformed paths are notfound', () => {
 		for (const p of ['/nix', '/project', `/project/${id}/foo`, '/project/%E0%A4', '/today/x', '/project/a b']) expect(parseRoute(p).view).toBe('notfound');
@@ -56,8 +57,8 @@ describe('legacy German paths redirect to English ones', () => {
 	const redirect = (p: string) => buildPath(parseRoute(p));
 	it('top level views', () => {
 		const pairs: Record<string, string> = {
-			'/fuer-dich': '/for-you', '/heute': '/today', '/eingang': '/inbox', '/anstehend': '/upcoming', '/als-naechstes': '/up-next', '/suche': '/search',
-			'/ueberblick': '/overview', '/aktivitaet': '/activity', '/agenten': '/agents', '/einstellungen': '/settings', '/hilfe': '/help', '/konto': '/settings'
+			'/fuer-dich': '/for-you', '/heute': '/tasks', '/eingang': '/tasks/inbox', '/anstehend': '/tasks/upcoming', '/als-naechstes': '/tasks/up-next', '/suche': '/search',
+			'/ueberblick': '/overview', '/aktivitaet': '/activity', '/agenten': '/settings/agents', '/einstellungen': '/settings', '/hilfe': '/settings/getting-started', '/konto': '/settings'
 		};
 		for (const [old, now] of Object.entries(pairs)) expect(redirect(old), old).toBe(now);
 	});
@@ -66,14 +67,14 @@ describe('legacy German paths redirect to English ones', () => {
 		expect(redirect(`/projekt/${id}/liste`)).toBe(`/project/${id}/list`);
 		expect(redirect(`/projekt/${id}/ueberblick`)).toBe(`/project/${id}/overview`);
 		expect(parseRoute(`/projekt/${id}/kommentare`, `?task=${id}`)).toMatchObject({ view: 'project', sub: 'comments', card: { type: 'task', id } });
-		expect(redirect(`/aufgabe/${id}`)).toBe(`/today?card=task:${id}`);
+		expect(redirect(`/aufgabe/${id}`)).toBe(`/tasks?card=task:${id}`);
 	});
 	it('settings and help areas', () => {
 		expect(redirect('/einstellungen/verwaltung-mail')).toBe('/settings/admin-mail');
 		expect(redirect('/einstellungen/benachrichtigungen')).toBe('/settings/notifications');
 		expect(redirect('/konto/berechtigungen')).toBe('/settings/permissions');
 		expect(parseRoute('/settings/admin-mail').area).toBe('verwaltung-mail');
-		expect(redirect('/hilfe/erste-schritte')).toBe('/help/getting-started');
+		expect(redirect('/hilfe/erste-schritte')).toBe('/settings/getting-started');
 		expect(parseRoute('/help/agent-manual').area).toBe('agentenhandbuch');
 	});
 });

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { api, ApiError, type QueueEntry, type SeatsSnapshot } from '#lib/api.js';
+	import { api, ApiError, type QueueEntry, type SeatInstant, type SeatsSnapshot } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
 	import { reviewWait } from '#lib/seatsSituation.js';
 	import {
@@ -16,10 +16,15 @@
 	 * The owner's queue (card 15E7AF83, Lino's choice A "Rangliste"): the box "Sofort-Platz" above the numbered tiles, then what is stuck and
 	 * what the Brain checks. Button and drop on the box send the same wish (POST /v1/seats/queue/{id}/wish); the answer is the new snapshot.
 	 */
-	let { snapshot, ref, onupdate }: { snapshot: SeatsSnapshot; ref: Date; onupdate: (s: SeatsSnapshot) => void } = $props();
+	let {
+		snapshot,
+		ref,
+		assignment = null,
+		onupdate
+	}: { snapshot: SeatsSnapshot; ref: Date; assignment?: SeatInstant | null; onupdate: (s: SeatsSnapshot) => void } = $props();
 
 	const view = $derived(queueView(snapshot));
-	const slot = $derived(instantSlot(snapshot));
+	const slot = $derived(instantSlot(snapshot, assignment?.title));
 	const actions = $derived(new Map(view.ranked.map((r) => [r.entry.id, queueAction(r, view, slot.state)])));
 	/** Where "Auf Nr. …" puts a card without priority 1: right behind the waiting priority-1 run. */
 	const target = $derived.by(() => {
@@ -122,6 +127,7 @@
 				<Zap class="text-ui-accent-ink size-4 shrink-0" aria-hidden="true" />
 				<h3 id="seats-queue-slot" class="text-base font-semibold">{t('seats.queue.slot')}</h3>
 				{#if slot.state === 'free'}<Badge variant="success">{t('seats.queue.slotFree')}</Badge>
+				{:else if assignment && slot.state === 'busy'}<Badge variant="accent">{t('seats.instant.assigned')}</Badge>
 				{:else if slot.state === 'busy'}<Badge variant="warning" class="text-warning-ink">{t('seats.queue.slotBusyBadge')}</Badge>
 				{:else}<Badge variant="accent">{t('seats.queue.slotStarting')}</Badge>{/if}
 			</div>
@@ -140,6 +146,7 @@
 				<p class="text-sm [@media(pointer:fine)]:hidden">{t('seats.queue.slotFreeTextTouch')}</p>
 			{:else}
 				{#if slot.state === 'starting'}<p class="text-sm [overflow-wrap:anywhere]">{t('seats.queue.slotStartingText', { id: startingID, title: slot.starting?.card?.trim() ?? '' })}</p>
+				{:else if assignment}<p class="text-sm [overflow-wrap:anywhere]">{t('seats.instant.queueSlot', { title: assignment.title })}</p>
 				{:else if busyTitle}<p class="text-sm [overflow-wrap:anywhere]">{t('seats.queue.slotBusyWith', { title: busyTitle })}</p>{/if}
 				{#if view.ranked.length > target}<p class="text-muted-foreground text-sm">{t('seats.queue.slotBusyText', { number: target })}</p>{/if}
 			{/if}
