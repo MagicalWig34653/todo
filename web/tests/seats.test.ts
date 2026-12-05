@@ -315,6 +315,6 @@ describe('situation picture with a card handed over by hand (cards 0812C8D9 and 
 	it('counts it as waiting, not as working, until the Brain reports the start', () => {
 		const assignment = { taskID: 't', projectID: 'p', projectName: 'P', title: 'T', assignedAt: '2026-12-04T10:00:00Z' };
 		const seats = withInstant([{ id: 'sofort', kind: 'instant', state: 'free', verdict: { kind: 'idle' } }], assignment);
-		expect(situationCounts(seats)).toEqual({ working: 0, waiting: 1, stuck: 0, free: 0 });
+		expect(situationCounts(seats)).toEqual({ working: 0, waiting: 1, stuck: 0, free: 0, unknown: 0 });
 	});
 });
