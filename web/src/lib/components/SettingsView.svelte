@@ -186,8 +186,8 @@
 		testid="view-heading"
 	/>
 
-	<div class="grid gap-6 md:grid-cols-[15rem_minmax(0,1fr)]">
-		<nav bind:this={nav} class={['flex-col gap-3 md:sticky md:top-16 md:max-h-[calc(100dvh-5rem)] md:self-start md:overflow-y-auto md:pb-32', id !== undefined ? 'hidden md:flex' : 'flex']} aria-label={t('settings.nav')} data-testid="settings-nav">
+	<div class="grid gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]">
+		<nav bind:this={nav} class={['flex-col gap-3 lg:sticky lg:top-16 lg:max-h-[calc(100dvh-5rem)] lg:self-start lg:overflow-y-auto lg:pb-32', id !== undefined ? 'hidden lg:flex' : 'flex']} aria-label={t('settings.nav')} data-testid="settings-nav">
 			<Input type="search" bind:value={query} placeholder={t('settings.search')} aria-label={t('settings.search')} data-testid="settings-search" />
 			{#if query.trim()}
 				<ul class="flex flex-col gap-0.5" data-testid="settings-search-results">
@@ -211,9 +211,9 @@
 									<a class={item} href={settingsPath(e.id)} aria-current={entry?.id === e.id ? 'page' : undefined} data-testid="settings-link-{e.id}" onclick={(ev) => open(ev, e.id)}>
 										<span class="flex min-w-0 flex-1 flex-col">
 											<span class="truncate">{t(e.label)}{#if e.id === 'teams' && workspace.invitations.length > 0} <span class="bg-ui-accent text-ui-accent-foreground ml-1 rounded-full px-1.5 text-xs font-semibold" data-testid="settings-teams-invitations"  title={t('user.invitations', { count: workspace.invitations.length })}><span aria-hidden="true">{workspace.invitations.length}</span><span class="sr-only">{t('user.invitations', { count: workspace.invitations.length })}</span></span>{/if}</span>
-											<span class="text-muted-foreground text-xs font-normal md:hidden">{t(e.description)}</span>
+											<span class="text-muted-foreground text-xs font-normal lg:hidden">{t(e.description)}</span>
 										</span>
-										<ChevronRight class="text-muted-foreground size-4 shrink-0 md:hidden" aria-hidden="true" />
+										<ChevronRight class="text-muted-foreground size-4 shrink-0 lg:hidden" aria-hidden="true" />
 									</a>
 								</li>
 							{/each}
@@ -223,9 +223,9 @@
 			{/if}
 		</nav>
 
-		<div bind:this={content} class={['flex min-w-0 flex-col gap-4', id === undefined && 'hidden md:flex']} data-testid="settings-content">
+		<div bind:this={content} class={['flex min-w-0 flex-col gap-4', id === undefined && 'hidden lg:flex']} data-testid="settings-content">
 			{#if id !== undefined}
-				<a class="text-muted-foreground hover:text-foreground inline-flex w-fit items-center gap-1 text-sm md:hidden" href="/settings" data-testid="settings-back" onclick={(ev) => open(ev, undefined)}>
+				<a class="text-muted-foreground hover:text-foreground inline-flex min-h-11 w-fit items-center gap-1 text-sm lg:hidden" href="/settings" data-testid="settings-back" onclick={(ev) => open(ev, undefined)}>
 					<ChevronLeft class="size-4" aria-hidden="true" />{t('settings.back')}
 				</a>
 			{/if}

@@ -505,6 +505,22 @@ test('pictures', async ({ browser }) => {
 	await other.context().close();
 });
 
+test('between phone and desktop (768px) a settings page keeps the whole width and nothing scrolls sideways', async () => {
+	test.setTimeout(90_000);
+	await page.setViewportSize({ width: 768, height: 1024 });
+	for (const slug of ['account', 'sign-in', 'appearance', 'teams', 'agent-access', 'help', 'admin-accounts', 'admin-server', 'admin-delivery', 'admin-rules']) {
+		await page.goto(`/settings/${slug}`);
+		await expect(page.getByTestId('settings-content').locator('[data-testid^="settings-section-"]').first()).toBeVisible();
+		await page.waitForTimeout(300);
+		const w = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, inner: window.innerWidth }));
+		expect(w.doc, `${slug} overflows horizontally`).toBeLessThanOrEqual(w.inner);
+	}
+	await page.setViewportSize({ width: 390, height: 844 });
+	// WCAG 2.5.8 and the phone: the way back is a full touch target.
+	expect((await page.getByTestId('settings-back').boundingBox())!.height).toBeGreaterThanOrEqual(44);
+	await page.setViewportSize({ width: 1280, height: 800 });
+});
+
 test('phone 390px: list, page, jump; no horizontal scroll on any page', async () => {
 	test.setTimeout(90_000);
 	await page.setViewportSize({ width: 390, height: 844 });
