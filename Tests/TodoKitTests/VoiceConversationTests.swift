@@ -199,6 +199,11 @@ final class VoiceConversationTests: XCTestCase {
             XCTAssertTrue(summary.contains("- Logo: Grün wie die Wiese"), summary)
             XCTAssertTrue(summary.contains("- Logo (Review): Änderungen anfordern"), summary)
             XCTAssertTrue(summary.contains("- Impressum: später"), summary)
+
+            // An ended conversation stays as it was: "later" no longer changes it.
+            do { let v = try await f.app.json(.POST, "\(a)/question/\(q2)/later", token: f.human).status; XCTAssertEqual(v, .conflict) }
+            let after = try await f.app.json(.GET, a, token: f.human)
+            XCTAssertEqual((after.body?["items"] as? [[String: Any]])?.compactMap { $0["status"] as? String }, ["answered", "answered", "later"])
         }
     }
 
