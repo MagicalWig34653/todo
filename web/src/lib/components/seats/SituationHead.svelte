@@ -18,8 +18,9 @@
 		mine = 0,
 		onlyMine = false,
 		ontoggle,
-		overdueOrders = 0
-	}: { counts: SituationCounts; header: SeatsHeader; mine?: number; onlyMine?: boolean; ontoggle?: () => void; overdueOrders?: number } = $props();
+		overdueOrders = 0,
+		summary = ''
+	}: { counts: SituationCounts; header: SeatsHeader; mine?: number; onlyMine?: boolean; ontoggle?: () => void; overdueOrders?: number; summary?: string } = $props();
 
 	const idle = $derived(idleWithWorkText(header));
 	// Darker red than --destructive: 4.5:1 on the light tint (Abnahme B5).
@@ -33,6 +34,17 @@
 </script>
 
 <section class="mb-4 flex flex-col gap-3" aria-label={t('seats.situation')} data-testid="seats-situation">
+	<!-- One count per seat: the line and the numbers below add up (belegt = arbeitet + wartet + hängt + ohne Urteil, Abnahme R2 N1).
+	     Busy seats without a verdict stand in the line, not as a fifth cell, so the first tile stays in the phone's first view (B9). -->
+	{#if summary}
+		<p class="text-sm">
+			<span class="font-medium" data-testid="seats-summary">{summary}</span>{#if counts.unknown > 0}<span
+					class="font-medium"
+					data-testid="situation-unknown"
+					data-count={counts.unknown}>{' · '}{t('seats.situation.unknownLine', { count: counts.unknown })}</span
+				>{/if}<span class="text-muted-foreground">. {t('seats.situation.rule')}</span>
+		</p>
+	{/if}
 	<dl class="grid grid-cols-2 gap-2 @3xl/seats:grid-cols-4 @xl/seats:gap-3">
 		{#each cells as c (c.key)}
 			<div
@@ -43,7 +55,7 @@
 				<dt class="text-muted-foreground flex flex-wrap items-center gap-x-1.5 text-xs font-medium">
 					<span class={['size-2 shrink-0 rounded-full', c.dot]} aria-hidden="true"></span>{c.label}
 					<!-- Visible on the phone too, not only as a tooltip (Abnahme B6). -->
-					{#if c.hint}<span class="font-normal" data-testid="situation-stuck-hint">{c.hint}</span>{/if}
+					{#if c.hint}<span class="font-normal" data-testid="situation-{c.key}-hint">{c.hint}</span>{/if}
 				</dt>
 				<dd class={['m-0 text-2xl font-semibold tabular-nums', c.key === 'stuck' && c.value > 0 && 'text-red-700 dark:text-red-300']}>{c.value}</dd>
 			</div>

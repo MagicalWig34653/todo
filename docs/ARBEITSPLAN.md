@@ -2,8 +2,8 @@
 
 ## Checkpoint 05.12.2026 – Sofort-Platz, Nachforderung R2 (`0812C8D9`, f-1a854839)
 
-- **Stand:** Texte, Auswahl ohne Eingabe und Testdaten geändert (Branch `t3/k2-sofort-platz`).
-- **Nächster Schritt:** E2E `seats*`, PR, CI, Merge, Fertigmeldung mit neuem Inventar.
+- **Stand:** gemergt (PR #69, `20d8759a`); E2E auf `main` für diesen Commit grün (47516859883), CI grün auf dem PR und auf `009b12d3` (47517159984, enthält den Merge; der Lauf auf `20d8759a` wurde vom nächsten Push abgebrochen). Kein Deploy.
+- **Nächster Schritt:** erneute Abnahme (f-1a854839). Beim Brain: `08F8989E` und Bestätigung der Punkte „Offen vor dem Bau“.
 
 ## Checkpoint 05.12.2026: Anhänge am Review (`4667F414`, f-c08545c4)
 
@@ -19,6 +19,10 @@
 
 - **Stand:** umgesetzt auf `k2/helfer-zusammen`, Details in STATUS und ENTSCHEIDUNGEN.
 - **Nächster Schritt:** PR nach main, CI, Merge. `SettingsRuntime` auf `APNsSender.configured` umstellen, sobald `k5/sync-baum-aufraeumen` (dieselbe Datei) gemergt ist.
+
+## Checkpoint 05.12.2026 (28): Plätze-Lagebild Runde 3 (`42EBA1D0`, f-4db85d4a)
+- Stand: Branch `plaetze-lagebild-3` (PR #57), N1–N6 umgesetzt (STATUS Nachtrag 28), 24 Bilder an der Karte.
+- Nächstes: Merge PR #57, Fertigmeldung, Abnahme R3. Orchestrator-Seite (`tools/seats.py`: `idleWithWork.reason`, Notiz ohne Doppelzählung) setzt das Brain um. Kein Deploy.
 
 ## Checkpoint 05.12.2026 (27): Plätze-Lagebild, Nachforderung (`42EBA1D0`, f-4db85d4a)
 - Stand: Branch `plaetze-lagebild-2` (PR #49), Befunde B1–B11 umgesetzt (STATUS Nachtrag 27), main zweimal eingemischt. Grün: Swift 263 (0 Fehler), Vitest 1178, E2E seats-real-report/-orchestrator/-situation/seats/-team/-queue/-instant; echte Meldung von `tools/seats.py` an Wegwerfinstanz: 200, 24/24 Plätze, 21/21 Urteile.
