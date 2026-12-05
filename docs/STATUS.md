@@ -96,6 +96,15 @@
 - N4/N6: Handy-Ganzseitenbilder ohne verdeckende Leiste, jedes Bild mit „Hier prüfen: …“ (24 Anhänge an `42EBA1D0`, Build `57cb15ef`); Seitenleiste am Computer reicht bis unten.
 - Belege: Rot lokal gebündelt (alte Serverdateien zurückgesetzt): 11 Fehlschläge; grün: Swift 265 (0 Fehler), echte Meldung 200, 24/24 Plätze, 21/21 Urteile; E2E seats-orchestrator 9, -situation 7, seats 14, -team 17, -queue 9, -instant 5; Vitest 1180; svelte-check 0 Fehler.
 
+## Nachtrag 05.12.2026 (R3): Sofort-Platz nach dritter Abnahme (`0812C8D9`, f-1a854839; Branch `t3/k2-sofort-platz`; kein Deploy)
+
+- Auswahl und Suche am Sofort-Platz: zuletzt geänderte Karte zuerst (`GET /v1/search?sort=recent`, `discovery.yaml` 1.1.0).
+- Zustand heißt „Gewählt“ (Summenzeile „1 Karte gewählt“); „wartet“ bleibt Warteschlange und Prüfurteil. Bild „Mit Warteschlange“ mit belegtem Platz statt widersprüchlich freiem.
+- Bilder neu, mit Build im Dateinamen (`docs/screenshots/sofort-platz/`); 58 ältere Anhänge an der Karte sind überholt (nicht gelöscht, Linos Entscheidung).
+- Belege lokal: Suchtest erst rot, dann Swift 1503 (37 übersprungen, 0 Fehler); E2E seats-instant 9, seats 14, -situation 7, -team 17, -queue 9 (+1 übersprungen), -orchestrator 9; Vitest 1233; svelte-check 0 Fehler.
+- Nach dem Einmischen von `main` (PR #83, Summenzeile) die sechs Plätze-Specs erneut grün (9, 14, 7, 17, 9 +1 übersprungen, 9), Vitest 1241; Bilder neu mit Build `343a62c2`.
+- Offen beim Brain: `08F8989E` (der Orchestrator holt den Sofort-Platz noch nicht ab) und Bestätigung der Punkte „Offen vor dem Bau“.
+
 ## Nachtrag 05.12.2026 (R2): Sofort-Platz nach zweiter Abnahme (`0812C8D9`, f-1a854839; nur PWA und Texte)
 
 - Der Sofort-Platz heißt mit Karte „Wartet auf Start“; „vergeben“ bleibt den Aufträgen ans Brain.

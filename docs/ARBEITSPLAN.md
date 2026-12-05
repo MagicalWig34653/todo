@@ -4,6 +4,11 @@
 
 - Umgesetzt auf `k6/anhang-namen-ueberholt`: Kürzung in der Mitte, voller Name per Tippen/Tooltip, Upload-Zeit; `superseded_at` mit REST, MCP `mark_attachment_superseded`, PWA-Gruppe „Überholt (n)“; Handbuch 1.85.0, Plugin 1.9.0.
 - Nach Merge von PR #58 rebased: Handbuch 1.85.0 verweist auf `attachmentIDs`; ReviewFiles zeigt die Upload-Zeit. Nächster Schritt: PR, CI, Merge.
+## Checkpoint 05.12.2026 – Sofort-Platz, Nachforderung R3 (`0812C8D9`, f-1a854839)
+
+- **Stand:** Code und Bilder auf `t3/k2-sofort-platz` (Code `b0309537`, mit `main` zusammengeführt `343a62c2`), Details in STATUS „(R3)“. PR, grüne CI, Merge; kein Deploy.
+- **Nächster Schritt:** E2E auf `main` prüfen, dann erneute Abnahme (f-1a854839). Beim Brain: `08F8989E` und Bestätigung „Offen vor dem Bau“.
+
 ## Checkpoint 05.12.2026 – Sofort-Platz, Nachforderung R2 (`0812C8D9`, f-1a854839)
 
 - **Stand:** gemergt (PR #69, `20d8759a`); E2E auf `main` für diesen Commit grün (47516859883), CI grün auf dem PR und auf `009b12d3` (47517159984, enthält den Merge; der Lauf auf `20d8759a` wurde vom nächsten Push abgebrochen). Kein Deploy.

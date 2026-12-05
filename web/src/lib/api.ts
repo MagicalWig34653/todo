@@ -1540,7 +1540,8 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 			request<void>('DELETE', `/planning/milestones/${milestoneID}/tasks/${taskID}`),
 
 		// Discovery (contracts/discovery.yaml)
-		search: (criteria: Criteria, cursor?: string | null) =>
+		/** `sort: 'recent'`: tasks only, last changed first, one page without a cursor. */
+		search: (criteria: Criteria & { sort?: 'recent' }, cursor?: string | null) =>
 			request<Page<SearchHit>>('GET', `/search${query({ ...criteria, cursor })}`),
 		listLabels: (cursor?: string | null) => request<Page<Label>>('GET', `/labels${query({ cursor, limit: 100 })}`),
 		createLabel: (name: string) => request<Label>('POST', '/labels', { name }),
