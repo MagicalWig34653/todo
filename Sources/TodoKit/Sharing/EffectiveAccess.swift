@@ -127,7 +127,6 @@ extension SharingAccess {
             for p in rows { if loaded.updateValue(p, forKey: try p.requireID()) == nil { fresh.append(p) } }
             return fresh
         }
-        func chunks<T>(_ values: [T]) -> [[T]] { stride(from: 0, to: values.count, by: 500).map { Array(values[$0..<min($0 + 500, values.count)]) } }
 
         var seedIDs = Set<UUID>()
         let ownedRows = try await ProjectSharing.query(on: db).filter(\.$ownerType == "person").filter(\.$ownerID == uid).all()
@@ -139,12 +138,12 @@ extension SharingAccess {
         seedIDs.formUnion(try await ProjectGrant.query(on: db).filter(\.$principalType == "person").filter(\.$principalID == uid).all().map(\.projectID))
         // Projects without an overlay row are owned by projects.owner_id (a superset is harmless).
         var frontier = try add(try await Project.query(on: db).filter(\.$ownerID == uid).all())
-        for chunk in chunks(Array(seedIDs)) { frontier += try add(try await Project.query(on: db).filter(\.$id ~~ chunk).all()) }
+        for chunk in Array(seedIDs).chunked(into: 500) { frontier += try add(try await Project.query(on: db).filter(\.$id ~~ chunk).all()) }
         // Descendants, level by level.
         var level = frontier
         while !level.isEmpty {
             var next: [Project] = []
-            for chunk in chunks(try level.map { try $0.requireID() }) {
+            for chunk in (try level.map { try $0.requireID() }).chunked(into: 500) {
                 next += try add(try await Project.query(on: db).filter(\.$parentID ~~ chunk).all())
             }
             level = next
@@ -154,12 +153,12 @@ extension SharingAccess {
         while !level.isEmpty {
             let missing = Set(level.compactMap(\.parentID)).filter { loaded[$0] == nil }
             var next: [Project] = []
-            for chunk in chunks(Array(missing)) { next += try add(try await Project.query(on: db).filter(\.$id ~~ chunk).all()) }
+            for chunk in Array(missing).chunked(into: 500) { next += try add(try await Project.query(on: db).filter(\.$id ~~ chunk).all()) }
             level = next
         }
         let ids = Array(loaded.keys)
         var sharing: [UUID: ProjectSharing] = [:], grants: [UUID: [ProjectGrant]] = [:]
-        for chunk in chunks(ids) {
+        for chunk in ids.chunked(into: 500) {
             for row in try await ProjectSharing.query(on: db).filter(\.$projectID ~~ chunk).all() { sharing[row.projectID] = row }
             for g in try await ProjectGrant.query(on: db).filter(\.$projectID ~~ chunk).all() { grants[g.projectID, default: []].append(g) }
         }

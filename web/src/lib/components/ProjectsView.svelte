@@ -15,7 +15,7 @@
 	/**
 	 * Area "Projekte" (UX concept §3, step 3): recently opened projects, favourites and the tree. On the phone this is the
 	 * way to the projects (no drawer any more). On the desktop the tree is the sidebar's, so this page shows "Zuletzt" and
-	 * points there instead of repeating it (B4); without projects it shows one hint with one button.
+	 * points there instead of repeating it (B4); without projects both show one hint with one button (N2).
 	 */
 	let { onproject, onshare, onteams }: { onproject: (id: string) => void; onshare: (p: Project) => void; onteams: (teamID: string) => void } = $props();
 
@@ -31,7 +31,9 @@
 <section class="flex flex-col gap-4" data-testid="projects-view">
 	<PageHeader title={t('projects.title')} testid="view-heading" />
 
-	{#if ui.wide && workspace.projects.length === 0}
+	<!-- Phone and desktop alike (N2, round 2): without projects one hint with one labelled button; the big "+" in the
+	     phone header creates a task, so it is no first step for a project. -->
+	{#if workspace.projects.length === 0}
 		<EmptyState title={t('projects.empty')} icon={FolderTree}>
 			<Button variant="outline" size="sm" onclick={() => sections?.openAdd()} data-testid="projects-add"><Plus aria-hidden="true" />{t('projects.addProject')}</Button>
 		</EmptyState>
@@ -58,6 +60,6 @@
 		<p class="text-muted-foreground px-2.5 text-sm" data-testid="projects-sidebar-hint">{t('projects.inSidebar')}</p>
 	{/if}
 	<div class="flex flex-col gap-3">
-		<ProjectSections bind:this={sections} selectedID={null} {onproject} {onshare} {onteams} dialogOnly={ui.wide} />
+		<ProjectSections bind:this={sections} selectedID={null} {onproject} {onshare} {onteams} dialogOnly={ui.wide} emptyHint={false} />
 	</div>
 </section>
