@@ -521,10 +521,6 @@ export const canApprove = (p: DeployPlan): boolean => isDecidable(p) && (!p.bloc
 /** Test targets always; production only encrypted (ADR 0045). */
 export const isWritable = (target: Pick<DeployTarget, 'stage' | 'protocol'>): boolean => target.stage === 'test' || (target.stage === 'prod' && target.protocol !== 'ftp');
 
-/** The one-button way of a target, if it has one. */
-export const uploadLabel = (target: Pick<DeployTarget, 'stage' | 'protocol'>): string | undefined =>
-	isWritable(target) ? t(target.stage === 'prod' ? 'deploy.upload.prod' : 'deploy.upload.test') : undefined;
-
 /** The way back of this run is already waiting for a decision. */
 export const hasOpenRollback = (plans: DeployPlan[], run: DeployPlan): boolean => plans.some((p) => p.kind === 'rollback' && p.sourcePlanID === run.id && isOpenPlan(p));
 
@@ -537,13 +533,6 @@ export function sortPlans(plans: DeployPlan[]): DeployPlan[] {
 
 /** What the compare asks for: a typed commit (or a branch that is not listed) wins over the chosen branch. */
 export const compareChoice = (repository: string, branch: string, typed: string): { repository: string; ref: string } => ({ repository, ref: typed.trim() || branch });
-
-/** Which state was compared, with the short commit id. */
-export function sourceText(source: DeploySource): string {
-	const commit = source.commit.slice(0, 7);
-	const byID = source.commit.startsWith(source.ref.toLowerCase());
-	return byID ? t('deploy.sync.source.commit', { repository: source.repository, commit }) : t('deploy.sync.source.branch', { repository: source.repository, ref: source.ref, commit });
-}
 
 /** Where the files of a plan come from, for the person who approves: read from GitHub by the server, or only claimed by the caller. */
 export function planSource(plan: Pick<DeployPlan, 'kind' | 'ref' | 'source' | 'commitTitle'>): { text: string; warning: boolean } | null {
@@ -628,91 +617,8 @@ function sortTree(dir: TreeDir) {
 	for (const c of dir.children) if (c.kind === 'dir') sortTree(c);
 }
 
-/** Counts per status from the summary, falling back to counting the files. */
-export function summaryOf(result: DeployCompareResult): Record<SyncStatus, number> {
-	const out = Object.fromEntries(SYNC_STATUSES.map((s) => [s, 0])) as Record<SyncStatus, number>;
-	if (result.summary) {
-		for (const s of SYNC_STATUSES) out[s] = result.summary[s] ?? 0;
-		return out;
-	}
-	for (const f of result.files ?? []) if (f.status in out) out[f.status] += 1;
-	return out;
-}
-
-/** All files below a folder (for the folder actions). */
-export const treeFiles = (dir: TreeDir): TreeFile[] => dir.children.flatMap((c) => (c.kind === 'dir' ? treeFiles(c) : [c]));
-
-/** The folder action: sets it for every file below it can apply to. */
-export function folderChoice(dir: TreeDir, action: SyncAction): Record<string, SyncAction> {
-	return Object.fromEntries(treeFiles(dir).filter((f) => !f.held && syncActions(f.status).includes(action)).map((f) => [f.path, action]));
-}
-
-/** Folders with more files than this start collapsed (a vendor/ folder would otherwise fill the view). */
-export const OPEN_FOLDER_LIMIT = 50;
-
-export const statusKey = (s: SyncStatus): MessageKey => `deploy.sync.status.${s}` as MessageKey;
-export const countKey = (s: SyncStatus): MessageKey => `deploy.sync.count.${s}` as MessageKey;
-
-// ---- actions per file, like "Diff Between" in PhpStorm (card EABB035C) ----------------------------------------------------
-
-export type SyncAction = 'upload' | 'fetch' | 'delete' | 'skip';
-/** The kinds the toggles above the table show or hide ("nur lokal", "verschieden", "gleich", "nur auf dem Server"). */
-export type SyncKind = 'new' | 'changed' | 'same' | 'serverOnly';
-export const SYNC_KINDS: SyncKind[] = ['new', 'changed', 'same', 'serverOnly'];
-
-/** Possible actions per status; the first one is the proposal. Deleting on the server is never the proposal. */
-export function syncActions(status: SyncStatus): SyncAction[] {
-	switch (status) {
-		case 'new':
-			return ['upload', 'skip'];
-		case 'changed':
-			return ['upload', 'fetch', 'skip'];
-		case 'serverOnly':
-			return ['skip', 'delete', 'fetch'];
-		case 'unverified':
-			return ['skip', 'upload'];
-		default:
-			return ['skip'];
-	}
-}
-
-export const defaultSyncAction = (status: SyncStatus): SyncAction => (status === 'new' || status === 'changed' ? 'upload' : 'skip');
-
-/** The action of a file: the choice when it still fits the status, otherwise the proposal. */
-export function chosenAction(f: CompareFile, chosen: Record<string, SyncAction>): SyncAction {
-	if (f.held) return 'skip';
-	const c = chosen[f.serverPath || f.path];
-	return c && syncActions(f.status).includes(c) ? c : defaultSyncAction(f.status);
-}
-
-/** A click or the space bar: the next possible action. */
-export function nextSyncAction(status: SyncStatus, current: SyncAction): SyncAction {
-	const list = syncActions(status);
-	return list[(Math.max(0, list.indexOf(current)) + 1) % list.length];
-}
-
-/** What "Ausgewählte synchronisieren" sends: server paths to upload and delete, repo paths (server path when there is none) to fetch. */
-export function syncSelection(files: CompareFile[], chosen: Record<string, SyncAction>): { only: string[]; deletes: string[]; fetch: string[] } {
-	const out = { only: [] as string[], deletes: [] as string[], fetch: [] as string[] };
-	for (const f of files) {
-		const server = f.serverPath || f.path;
-		const action = chosenAction(f, chosen);
-		if (action === 'upload') out.only.push(server);
-		else if (action === 'delete') out.deletes.push(server);
-		else if (action === 'fetch') out.fetch.push(f.path || server);
-	}
-	return out;
-}
-
-/** Filter of the table: kinds (unverified files count as "verschieden") and a part of the name. */
-export function syncVisible(kinds: ReadonlySet<SyncKind>, filter: string): (f: CompareFile) => boolean {
-	const needle = filter.trim().toLowerCase();
-	return (f) => kinds.has(f.status === 'unverified' ? 'changed' : f.status) && (!needle || (f.serverPath || f.path).toLowerCase().includes(needle));
-}
-
 /** "Vergleichen nach": the server compares contents; by size, files of equal size on both sides count as equal. */
 export type CompareMode = 'content' | 'size';
-export const COMPARE_MODES: CompareMode[] = ['content', 'size'];
 
 export function compareBy(result: DeployCompareResult, mode: CompareMode): DeployCompareResult {
 	if (mode === 'content' || !result.files) return result;
@@ -723,9 +629,6 @@ export function compareBy(result: DeployCompareResult, mode: CompareMode): Deplo
 	const summary = Object.fromEntries(SYNC_STATUSES.map((s) => [s, files.filter((f) => f.status === s).length]));
 	return { ...result, files, summary };
 }
-
-export const eolLabel = (eol?: string): string =>
-	eol === 'lf' ? 'LF' : eol === 'crlf' ? 'CRLF' : eol === 'mixed' ? 'LF und CRLF gemischt' : eol === 'none' ? 'ohne Zeilenende' : '';
 
 export interface DiffLine {
 	n: number;

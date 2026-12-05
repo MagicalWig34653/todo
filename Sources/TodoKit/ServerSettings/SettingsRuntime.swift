@@ -191,10 +191,4 @@ extension Application {
         let cfg = settings.mail
         mailTransport = cfg.enabled ? try SMTPClient(config: cfg) : nil
     }
-
-    /// Rebuilds the APNs sender from `settings.apns`.
-    func reconfigurePush() throws {
-        let cfg = settings.apns
-        apnsSender = cfg.enabled ? try APNsSender(config: cfg, transport: VaporAPNsTransport(client: client)) : nil
-    }
 }

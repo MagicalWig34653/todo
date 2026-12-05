@@ -27,6 +27,8 @@ struct DeployPullRequest: Decodable {
     /// Only without `files`: the commit the answer is based on (default: head of the default branch).
     var baseCommit: String?
     var repository: String?
+    /// Single sections (card 491F9845): only these parts of these files; line ranges of the snapshots of `POST .../diff`.
+    var blocks: [DeployPartialUpload]?
 }
 
 struct DeployPullFile: Content, Equatable {
@@ -115,6 +117,8 @@ struct DeployPullOutcome {
     var files: [DeployPullFile] = []
     var findings: [DeployPullFinding] = []
     var remaining: [String] = []
+    /// Repo paths of which only single sections were taken.
+    var partial: Set<String> = []
 }
 
 extension DeployService {
@@ -134,12 +138,33 @@ extension DeployService {
         return (maxBytes, eol, selection)
     }
 
+    /// Sections by server path and the selection that goes with them: without `paths` the files of the sections, otherwise every
+    /// section file must be among `paths` (the others are taken whole). Sections need the repository bytes, so no `files`.
+    static func validBlocks(_ blocks: [DeployPartialUpload]?, rules: DeployRules, selection: Set<String>?,
+                            hasManifest: Bool) throws -> (blocks: [String: [DeployPartialUpload]], selection: Set<String>?) {
+        guard let blocks else { return ([:], selection) }
+        guard !blocks.isEmpty, blocks.count <= DeployPullLimits.maxFindings, !hasManifest else {
+            throw Abort(.badRequest, reason: "deploy_selection_invalid")
+        }
+        let grouped = Dictionary(grouping: blocks, by: \.path)
+        var paths = Set<String>()
+        for server in grouped.keys {
+            guard DeployPath.isSafeRelative(server, allowEmpty: false), let repo = rules.repoPath(forServer: server),
+                  rules.serverPath(forRepo: repo) == server, selection?.contains(repo) ?? true else {
+                throw Abort(.badRequest, reason: "deploy_selection_invalid")
+            }
+            paths.insert(repo)
+        }
+        return (grouped, selection ?? paths)
+    }
+
     /// Pure pull: the server listing against the repo manifest, after rules and mappings. Files named as secrets, in blocked
     /// paths or excluded are never read; files that may only differ in line endings are read to find out; what is left
     /// (changed or only on the server) is read within the byte budget, checked for secret content and delivered with the line
     /// endings of the repo. `repoEOL` tells them for a repo read from GitHub, where no manifest names them.
     static func pull(repo: [String: DeployManifestEntry], server listed: [DeployRemoteFile], rules: DeployRules, selection: Set<String>?,
                      maxBytes: Int, defaultEOL: String, repoEOL: ((DeployManifestEntry) async throws -> String)? = nil,
+                     blocks: [String: [DeployPartialUpload]] = [:], repoBytes repoData: ((DeployManifestEntry) async throws -> Data)? = nil,
                      read: ([String]) async throws -> [String: Data]) async throws -> DeployPullOutcome {
         var wanted: [String: (repoPath: String, entry: DeployManifestEntry)] = [:]
         for (path, entry) in repo where !rules.isExcluded(path) {
@@ -166,6 +191,10 @@ extension DeployService {
             candidates.append(Candidate(repoPath: repoPath, serverPath: serverPath, size: size, entry: wanted[serverPath]?.entry))
         }
         candidates.sort { $0.repoPath < $1.repoPath }
+        // Sections exist only in a file that is on both sides.
+        guard blocks.keys.allSatisfy({ path in onServer[path] != nil && wanted[path] != nil }) else {
+            throw Abort(.badRequest, reason: "deploy_selection_invalid")
+        }
 
         func policy(_ c: Candidate) -> String { c.entry?.eol ?? defaultEOL }
         func isSame(_ data: Data, _ c: Candidate) -> Bool {
@@ -224,7 +253,18 @@ extension DeployService {
             let binary = DeployEOL.isBinary(data)
             var applied = policy(c)
             if !binary, let repoEOL, let entry = c.entry { applied = try await repoEOL(entry) }
-            let result = DeployEOL.apply(applied, to: data)
+            let result: Data
+            if let sections = blocks[c.serverPath] {
+                guard let entry = c.entry, let repoData else { throw Abort(.badRequest, reason: "deploy_selection_invalid") }
+                let repository = try await repoData(entry)
+                result = try DeployPartialUpload.pull(sections, repo: repository, server: data)
+                // The result holds repository lines too.
+                if DeploySecretGuard.containsSecret(path: c.repoPath, data: result) { finding(c.repoPath, c.serverPath, "secret_content"); continue }
+                applied = "keep"
+                out.partial.insert(c.repoPath)
+            } else {
+                result = DeployEOL.apply(applied, to: data)
+            }
             // Text goes as a JSON string. A leading BOM would be lost in some JSON readers (Foundation drops it), so such a file
             // travels as base64, like any file that is not valid UTF-8.
             let text = binary || result.starts(with: [0xef, 0xbb, 0xbf]) || String(data: result, encoding: .utf8) == nil ? nil : String(decoding: result, as: UTF8.self)
@@ -233,6 +273,14 @@ extension DeployService {
                                             content: text ?? result.base64EncodedString(), size: result.count, sha256: sha256(result)))
         }
         return out
+    }
+
+    /// Bytes of a repository file as GitHub stores it (for single sections).
+    static func blobBytes(of client: GitHubRepoClient) -> (DeployManifestEntry) async throws -> Data {
+        { entry in
+            guard let id = entry.gitBlob, entry.size <= DeployDiff.maxBytes else { throw Abort(.badRequest, reason: "deploy_selection_invalid") }
+            return try await client.blob(id)
+        }
     }
 
     /// Line endings of a file as GitHub stores it.
@@ -268,8 +316,9 @@ extension DeployService {
 
     static func commitMessage(target: String, outcome: DeployPullOutcome, now: Date = Date()) -> String {
         let changed = outcome.files.filter { $0.status == "changed" }, added = outcome.files.filter { $0.status == "serverOnly" }
+        func name(_ f: DeployPullFile) -> String { "- \(f.path)" + (outcome.partial.contains(f.path) ? " (einzelne Abschnitte)" : "") }
         var lines = ["Server-Änderungen von „\(target)“ geholt (\(day(now)), \(outcome.files.count) \(outcome.files.count == 1 ? "Datei" : "Dateien"))", ""]
-        if !changed.isEmpty { lines += ["Auf dem Server geändert:"] + changed.map { "- \($0.path)" } + [""] }
+        if !changed.isEmpty { lines += ["Auf dem Server geändert:"] + changed.map(name) + [""] }
         if !added.isEmpty { lines += ["Neu auf dem Server:"] + added.map { "- \($0.path)" } + [""] }
         let names: [String: String] = ["secret_name": "Dateiname wie ein Geheimnis", "blocked_path": "Pfad gesperrt", "secret_content": "Inhalt wie ein Geheimnis",
                                        "excluded": "ausgeschlossen", "too_large": "zu groß", "unreadable": "nicht lesbar", "unverified": "nicht prüfbar"]
@@ -292,13 +341,15 @@ extension DeployService {
         let options = try Self.validPull(request, defaultBytes: defaultBytes)
         let rules = try DeployRulesDTO.decode(t.rules).rules()
         guard t.protocolName != DeployProtocol.sftp.rawValue || t.hostKey != nil else { return .failure("deploy_host_key_unconfirmed") }
+        let sections = try Self.validBlocks(request.blocks, rules: rules, selection: options.selection, hasManifest: manifest != nil)
         do {
             let source = manifest == nil ? try await githubSource(t, repository: request.repository, ref: base) : nil
             let conn = try connection(t, address: try await connectAddress(t))
             let listed = try await app.deployTransport.list(conn)
-            let outcome = try await Self.pull(repo: manifest ?? source?.files ?? [:], server: listed, rules: rules, selection: options.selection,
+            let outcome = try await Self.pull(repo: manifest ?? source?.files ?? [:], server: listed, rules: rules, selection: sections.selection,
                                               maxBytes: options.maxBytes, defaultEOL: options.eol,
-                                              repoEOL: source.map { Self.lineEndings(of: $0.client) }) { paths in
+                                              repoEOL: source.map { Self.lineEndings(of: $0.client) }, blocks: sections.blocks,
+                                              repoBytes: source.map { Self.blobBytes(of: $0.client) }) { paths in
                 try await app.deployTransport.read(conn, paths: paths)
             }
             app.logger.info("deploy pull ok", metadata: ["target": .string(id.uuidString), "files": .stringConvertible(outcome.files.count),
@@ -312,7 +363,7 @@ extension DeployService {
             return .failure(e.code)
         } catch let e as DeployTransportError {
             return .failure(failure(t, e.code, "pull"))
-        } catch let e as any AbortError where DeployRefusal.codes.contains(e.reason) {
+        } catch let e as any AbortError where DeployRefusal.codes.contains(e.reason) || DeployPartialUpload.codes.contains(e.reason) {
             return .failure(failure(t, e.reason, "pull"))
         }
     }

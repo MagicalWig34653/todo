@@ -72,6 +72,15 @@ describe('fetching into a branch', () => {
 		expect(r).toMatchObject({ ok: true, card: { id: 'card-1' } });
 	});
 
+	it('sends chosen sections with their commit and names them on the card (Blöcke holen)', async () => {
+		const api = make();
+		const blocks = [{ path: 'about.php', repoSHA: 'r', serverSHA: 's', repoStart: 0, repoCount: 1, serverStart: 0, serverCount: 1 }];
+		await fetchToBranch(api, { target, repository: 'acme/beispiel', paths: ['about.php', 'style.css'], blocks, baseCommit: 'abc', reviewCard: true });
+		expect(api.deployPullRequest).toHaveBeenCalledWith('t1', { repository: 'acme/beispiel', paths: ['about.php', 'style.css'], blocks, baseCommit: 'abc' });
+		const [, , extra] = (api.createTask as ReturnType<typeof vi.fn>).mock.calls[0];
+		expect(extra.description).toContain('- about.php (nur einzelne Abschnitte)\n- style.css\n');
+	});
+
 	it('creates no card with the switch off', async () => {
 		const api = make();
 		const r = await fetchToBranch(api, { target, repository: 'acme/beispiel', paths: ['about.php'], reviewCard: false });
