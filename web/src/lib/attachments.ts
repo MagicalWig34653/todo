@@ -30,3 +30,6 @@ export function formatSize(bytes: number): string {
 }
 
 export const isImage = (mediaType: string) => mediaType.startsWith('image/');
+
+/** What the in-app viewer needs of an attachment (a card attachment or one carried by a chat message). */
+export type ViewedFile = { id: string; filename: string; mediaType: string };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attentionByProject, capCount, markOf, markParts, totalMark } from '../src/lib/sidebarAttention';
+import { attentionByProject, capCount, markOf, markParts } from '../src/lib/sidebarAttention';
 
 // Card 24F7DABC: open questions and reviews that wait for the person, per project; blocking questions stronger.
 const summary = {
@@ -21,11 +21,10 @@ describe('sidebar attention', () => {
 		expect(attentionByProject(null).size).toBe(0);
 		expect(attentionByProject({}).size).toBe(0);
 	});
-	it('adds up the marks of several projects (collapsed parent, whole account)', () => {
+	it('adds up the marks of several projects (collapsed parent)', () => {
 		const m = attentionByProject(summary);
 		expect(markOf(m, ['p1', 'p2', 'unknown'])).toEqual({ count: 5, blocking: 1, reviews: 3 });
 		expect(markOf(m, ['unknown'])).toEqual({ count: 0, blocking: 0, reviews: 0 });
-		expect(totalMark(summary)).toEqual({ count: 5, blocking: 1, reviews: 3 });
 	});
 	it('never lets blocking exceed the count (inconsistent input)', () => {
 		const m = attentionByProject({ concerningByProject: [{ projectID: 'x', questions: 1, reviews: 0, blocking: 4 }] });

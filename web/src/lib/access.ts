@@ -6,8 +6,6 @@ export const ROLES: Role[] = ['read', 'comment', 'edit', 'manage'];
 
 export const roleRank = (r: Role | null | undefined): number => (r ? ROLES.indexOf(r) : -1);
 export const hasRole = (have: Role | null | undefined, need: Role): boolean => roleRank(have) >= roleRank(need);
-export const maxRole = (a: Role | null | undefined, b: Role | null | undefined): Role | undefined => (roleRank(a) >= roleRank(b) ? (a ?? undefined) : (b ?? undefined));
-
 /** Things a person does in a project, and the lowest role that allows them (backend: PlanningController, ADR 0005). */
 /** `deploy`: upload, approve, fetch, delete and roll back at a deploy target (ADR 0039, 3.12.2026); targets and credentials need `editProject`. */
 export type Action = 'comment' | 'addTask' | 'editTask' | 'editProject' | 'share' | 'deploy';
@@ -27,12 +25,6 @@ export const missingRole = (role: Role | null | undefined, action: Action): Role
 export const roleOf = (p: Pick<Project, 'role'>): Role => p.role ?? 'manage';
 export const isOwner = (p: Pick<Project, 'isOwner'>): boolean => p.isOwner ?? true;
 
-/** Roots of the visible tree, split into own projects and projects of other people ("Mit mir geteilt"). */
-export function splitRoots(projects: Project[]): { mine: Project[]; shared: Project[] } {
-	const ids = new Set(projects.map((p) => p.id));
-	const roots = projects.filter((p) => !p.parentID || !ids.has(p.parentID));
-	return { mine: roots.filter(isOwner), shared: roots.filter((p) => !isOwner(p)) };
-}
 export const sharedWithMe = (projects: Project[]): Project[] => projects.filter((p) => !isOwner(p));
 
 /** Ancestor chain (nearest first) as far as it is visible. */

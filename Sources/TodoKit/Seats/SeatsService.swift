@@ -98,22 +98,46 @@ struct SeatsService: Sendable {
 
     /// 1.5.0 (Abnahme f-4db85d4a): the orchestrator reports a seat's card as its short id ("47829A7A"); where the reader may read the
     /// task (and, over MCP, the connection reaches its project), the seat shows the card's title from Todolino instead.
+    /// Card titles instead of short ids, for seats and orders, and a question an order waits on ("Frage 7F3A2B1C-0D", 1.6.0): only for
+    /// projects the reader (and an MCP connection) may read; anything else stays as reported.
     private func withCardTitles(_ snap: SeatsSnapshotDTO) async throws -> SeatsSnapshotDTO {
-        let ids = Set(snap.seats.compactMap { $0.taskID.flatMap(UUID.init(uuidString:)) })
-        guard !ids.isEmpty else { return snap }
+        let refs = Set(snap.orders.compactMap(Self.questionRef))
+        var ids = Set((snap.seats.map(\.taskID) + snap.orders.map(\.taskID)).compactMap { $0.flatMap(UUID.init(uuidString:)) })
+        guard !ids.isEmpty || !refs.isEmpty else { return snap }
+        var questions: [String: TaskQuestion] = [:]
+        if !refs.isEmpty {
+            for q in try await TaskQuestion.query(on: db).filter(\.$state == "open").all() {
+                guard let id = q.id?.uuidString.uppercased(), let ref = refs.first(where: { id.hasPrefix($0) }), questions[ref] == nil else { continue }
+                questions[ref] = q
+                ids.insert(q.taskID)
+            }
+        }
         var readable = Set(try await ProjectAccess(user: user, db: db).visibleProjects().map { try $0.requireID() })
         if let allowedProjects { readable.formIntersection(allowedProjects) }
-        var titles: [UUID: String] = [:]
+        var tasks: [UUID: TodoTask] = [:]
         for task in try await TodoTask.query(on: db).filter(\.$id ~~ Array(ids)).all() where readable.contains(task.projectID) {
-            if let id = task.id { titles[id] = task.title }
+            if let id = task.id { tasks[id] = task }
         }
-        guard !titles.isEmpty else { return snap }
+        guard !tasks.isEmpty else { return snap }
         let seats = snap.seats.map { seat -> Seat in
             var seat = seat
-            if let id = seat.taskID.flatMap(UUID.init(uuidString:)), let title = titles[id] { seat.card = title }
+            if let id = seat.taskID.flatMap(UUID.init(uuidString:)), let task = tasks[id] { seat.card = task.title }
             return seat
         }
-        return SeatsSnapshotDTO(updatedAt: snap.updatedAt, stale: snap.stale, header: snap.header, seats: seats, queue: snap.queue, orders: snap.orders)
+        let orders = snap.orders.map { order -> BrainOrder in
+            var order = order
+            if let ref = Self.questionRef(order), let q = questions[ref], let task = tasks[q.taskID] {
+                order.questionID = q.id?.uuidString
+                order.question = String(q.prompt.prefix(200))
+                order.taskID = q.taskID.uuidString
+                order.projectID = task.projectID.uuidString
+                order.card = task.title
+            } else if let id = order.taskID.flatMap(UUID.init(uuidString:)), let task = tasks[id] {
+                order.card = task.title
+            }
+            return order
+        }
+        return SeatsSnapshotDTO(updatedAt: snap.updatedAt, stale: snap.stale, header: snap.header, seats: seats, queue: snap.queue, orders: orders)
     }
 
     private static var rateLimited: Abort { Abort(.tooManyRequests, headers: ["Retry-After": "5"], reason: "rate_limited") }
@@ -166,7 +190,7 @@ struct SeatsService: Sendable {
             header.hiddenRunning = try count(h["hiddenRunning"])
             header.hiddenFree = try count(h["hiddenFree"])
             header.hiddenBlocked = try count(h["hiddenBlocked"])
-            header.idleWithWork = try idleWithWork(h["idleWithWork"])
+            header.idleWithWork = idleWithWork(h["idleWithWork"])
             header.verdicts = verdictCounts(h["verdicts"])
         default: throw invalid
         }
@@ -203,8 +227,9 @@ struct SeatsService: Sendable {
         var queue = try validateQueue(top["queue"])
         var orders = try validateOrders(top["orders"])
         if orders == nil, let q = queue, q.contains(where: isOrderEntry) {
-            orders = q.filter(isOrderEntry).map(order(from:))
-            queue = q.filter { !isOrderEntry($0) }
+            let rest = q.filter { !isOrderEntry($0) }
+            orders = q.filter(isOrderEntry).map { linked(order(from: $0), seats: seats, queue: rest) }
+            queue = rest
         }
         return SeatsPayload(header: header, seats: seats, queue: queue, orders: orders)
     }
@@ -227,9 +252,32 @@ struct SeatsService: Sendable {
         order.createdAt = e.since
         order.deadline = e.deadline
         if status == "assigned", let r = state.range(of: #"f-[0-9a-f]{8}"#, options: .regularExpression) { order.job = String(state[r]) }
+        // 1.6.0 (Abnahme R2 N3): the reporter names the question as "Frage 7F3A2B1C-0D"; read() resolves it to the question itself.
+        if status == "question", let r = state.range(of: #"Frage [0-9A-Fa-f]{8}(-[0-9A-Fa-f]{1,4})?"#, options: .regularExpression) {
+            order.question = String(state[r])
+        }
         order.projectID = e.projectID
         order.taskID = e.taskID
         return order
+    }
+
+    /// 1.6.0 (Abnahme R2 N3): an assigned order gets the card of the seat or queue entry that carries its job's f-ID in the same report.
+    static func linked(_ order: BrainOrder, seats: [Seat], queue: [QueueEntry]) -> BrainOrder {
+        guard let job = order.job, order.taskID == nil, order.card == nil else { return order }
+        var order = order
+        if let seat = seats.first(where: { ($0.id == job || ($0.tags ?? []).contains(job)) && ($0.taskID != nil || $0.card != nil) }) {
+            order.card = seat.card; order.taskID = seat.taskID; order.projectID = order.projectID ?? seat.projectID
+        } else if let entry = queue.first(where: { ($0.id == job || ($0.tags ?? []).contains(job)) && ($0.taskID != nil || $0.card != nil) }) {
+            order.card = entry.card; order.taskID = entry.taskID; order.projectID = order.projectID ?? entry.projectID
+        }
+        return order
+    }
+
+    /// "Frage 7F3A2B1C-0D" → "7F3A2B1C-0D" (upper case), the start of the question's id.
+    static func questionRef(_ order: BrainOrder) -> String? {
+        guard order.status == "question", order.questionID == nil, let q = order.question,
+              let r = q.range(of: #"^Frage [0-9A-Fa-f]{8}(-[0-9A-Fa-f]{1,4})?$"#, options: .regularExpression) else { return nil }
+        return String(q[r].dropFirst("Frage ".count)).uppercased()
     }
 
     // 1.5.0: `verdict`, `history` and `header.verdicts` only decorate the picture. A value the server cannot read is dropped,
@@ -279,9 +327,12 @@ struct SeatsService: Sendable {
         }
     }
 
-    private static func idleWithWork(_ value: JSONValue?) throws -> SeatsIdleWithWork? {
-        guard let o = try object(value) else { return nil }
-        guard let free = try count(o["free"]), let ready = try count(o["ready"]), let reason = try text(o["reason"], max: 200) else { throw invalid }
+    /// 1.6.0 (agreed with the orchestrator side): `reason` is optional, and an unreadable value is dropped like the other decorations;
+    /// a refused report would freeze the page.
+    private static func idleWithWork(_ value: JSONValue?) -> SeatsIdleWithWork? {
+        guard let o = try? object(value), let free = try? count(o["free"]), let ready = try? count(o["ready"]) else { return nil }
+        let reason: String?
+        do { reason = try text(o["reason"], max: 200) } catch { return nil }   // missing is fine, unreadable drops the field
         return SeatsIdleWithWork(free: free, ready: ready, reason: reason)
     }
 

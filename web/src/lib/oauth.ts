@@ -55,19 +55,6 @@ export function redirectTarget(url: string): string {
 	}
 }
 
-/** Project names for the ids of a grant; ids the user can no longer see are reported separately. */
-export function resolveGrantProjects(grant: OAuthGrant, projects: Project[]): { names: string[]; unknown: number } {
-	const byID = new Map(projects.map((p) => [p.id, p.name]));
-	const names: string[] = [];
-	let unknown = 0;
-	for (const id of grant.project_ids) {
-		const name = byID.get(id);
-		if (name === undefined) unknown++;
-		else names.push(name);
-	}
-	return { names, unknown };
-}
-
 /** Active grants first (stable otherwise). */
 export function sortGrants(grants: OAuthGrant[]): OAuthGrant[] {
 	return [...grants].sort((a, b) => Number(a.revoked) - Number(b.revoked));
@@ -109,33 +96,11 @@ export function connectionsForProject(grants: OAuthGrant[], projectID: string): 
 		.sort((a, b) => Number(b.allowed) - Number(a.allowed) || connectionName(a.grant).localeCompare(connectionName(b.grant), 'de'));
 }
 
-/** New project list of a connection after switching one project on or off (order kept, no duplicates). */
-export function projectsWith(grant: OAuthGrant, projectID: string, allowed: boolean): string[] {
-	const rest = grant.project_ids.filter((id) => id !== projectID);
-	return allowed ? [...rest, projectID] : rest;
-}
-
-/** Switching `projectID` off would leave a connection without projects, which only projects:write connections may have. */
-export function wouldLeaveEmpty(grant: OAuthGrant, projectID: string): boolean {
-	return !mayBeEmpty(grant) && grant.project_ids.every((id) => id === projectID);
-}
-
 /** The viewer's own connections that reach `projectID`, shaped like the participants list (used when the viewer cannot list others'). */
 export function connectionRows(grants: OAuthGrant[], projectID: string, role?: Role | null): ProjectConnection[] {
 	return connectionsForProject(grants, projectID)
 		.filter((c) => c.allowed)
 		.map((c) => ({ grantID: c.grant.id, name: connectionName(c.grant), clientName: c.grant.client_name ?? null, ownerID: '', ownerName: null, isOwn: true, role: role ?? null, scopes: c.grant.scopes, lastUsedAt: c.grant.last_used_at ?? null }));
-}
-
-/** Card 5DE65616: ids of live connections whose name another live connection shares (case and spaces ignored). */
-export function duplicateConnectionIDs(grants: OAuthGrant[]): Set<string> {
-	const byName = new Map<string, string[]>();
-	for (const g of grants) {
-		if (g.revoked) continue;
-		const key = connectionName(g).trim().replace(/\s+/g, ' ').toLowerCase();
-		byName.set(key, [...(byName.get(key) ?? []), g.id]);
-	}
-	return new Set([...byName.values()].filter((ids) => ids.length > 1).flat());
 }
 
 /** Card 5DE65616: requests of the brain to sign a service in again (or anew) that wait for the person's tap. */
@@ -201,11 +166,6 @@ export function duplicateInfo(grants: OAuthGrant[]): Map<string, DuplicateInfo> 
 /** Round 3 nit 5: the reason line of a surplus duplicate; a never used one does not read „die andere wurde später genutzt“. */
 export function surplusReasonKey(reason: DuplicateInfo['reason'], g: OAuthGrant): DuplicateInfo['reason'] | 'usedNever' {
 	return reason === 'used' && !time(g.last_used_at) ? 'usedNever' : reason;
-}
-
-/** Ids of the connections that are probably surplus (every duplicate but the kept one). */
-export function surplusConnectionIDs(grants: OAuthGrant[]): Set<string> {
-	return new Set([...duplicateInfo(grants)].filter(([, d]) => !d.keep).map(([id]) => id));
 }
 
 export interface SignInNotice {
