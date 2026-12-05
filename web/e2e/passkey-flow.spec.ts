@@ -35,7 +35,8 @@ async function nav(name: string) {
 const accountMenu = () => page.getByTestId('account-menu');
 async function logout(p: Page = page) {
 	await p.getByTestId('account-menu').click();
-	await p.getByRole('button', { name: 'Abmelden' }).click();
+	await p.getByTestId('settings-link-konto').click();
+	await p.getByTestId('settings-logout').click();
 }
 /** UX step 2: a card opens in the card window from its title (no inline details); planning lives in its sidebar. */
 const cardWin = (p: Page = page) => p.getByTestId('card-dialog');

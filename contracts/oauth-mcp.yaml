@@ -1,11 +1,13 @@
 openapi: 3.1.0
 info:
   title: Todolino OAuth und MCP
-  version: 1.35.0
+  version: 1.36.0
   description: >-
     OAuth-Zustimmung als Browserseite und JSON-API.
     MCP Streamable HTTP mit Initialize-Profil bis 2025-11-25; keine vollständige
     Konformität mit 2026-07-28. Reale Clientkompatibilität separat prüfen.
+    1.36.0 (Karte 6E62CE6E, additiv, Handbuch 1.85.0, contracts/attachments.yaml 1.3.0): neues Werkzeug
+    mark_attachment_superseded (attachments:write); Anhänge tragen createdAt und supersededAt.
     1.35.0 (Karte 6D52838B, additiv, Handbuch 1.83.0, contracts/deploy.yaml 1.19.0): request_deploy ersetzt ältere offene Pläne desselben
     Ziels (state superseded mit supersededBy) und nennt sie in replaced; get_deploy kennt den Zustand superseded. Sperren aus dem
     Git-Verlauf: Serverinhalt aus dem Verlauf des Commits sperrt nicht mehr. Keine neuen Werkzeuge und Scopes.
@@ -373,6 +375,7 @@ x-mcp-tools:
   begin_task_upload: {scope: 'attachments:write', notes: 'Siehe docs/MCP-PARITAET.md, Stapel 4; Argumente: taskID, filename, role, mediaType, size, checksum; Löschungen nur als Bestätigungsanfrage.'}
   complete_task_upload: {scope: 'attachments:write', notes: 'Siehe docs/MCP-PARITAET.md, Stapel 4; Argumente: attachmentID; Löschungen nur als Bestätigungsanfrage.'}
   delete_attachment: {scope: 'attachments:write', notes: 'Siehe docs/MCP-PARITAET.md, Stapel 4; Argumente: attachmentID; Löschungen nur als Bestätigungsanfrage.'}
+  mark_attachment_superseded: {scope: 'attachments:write', notes: 'Argumente: attachmentID, superseded? (Standard true); umkehrbar, ohne Bestätigung; gleiche Regel wie REST POST /v1/attachments/{id}/superseded.'}
   search_tasks: {scope: 'tasks:read', required: [query], notes: 'Siehe docs/MCP-PARITAET.md, Stapel 3; Löschungen nur confirmation_required.'}
   list_labels: {scope: 'labels:read', required: [], notes: 'Siehe docs/MCP-PARITAET.md, Stapel 3; Löschungen nur confirmation_required.'}
   create_label: {scope: 'labels:write', required: [name], notes: 'Siehe docs/MCP-PARITAET.md, Stapel 3; Löschungen nur confirmation_required.'}

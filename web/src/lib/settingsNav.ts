@@ -9,8 +9,6 @@ export interface SettingsSection {
 	/** Internal id (also test id and i18n key part); the URL segment is its English slug, see SETTINGS_SLUGS. */
 	id: string;
 	label: MessageKey;
-	/** One explanatory line. */
-	description: MessageKey;
 	/** Extra German search terms. */
 	keywords: string;
 }
@@ -40,39 +38,38 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
 		label: 'settings.group.personal',
 		entries: [
 			page('konto', 'settings.page.account', [
-				{ id: 'profil', label: 'settings.profil', description: 'settings.profil.description', keywords: 'name konto id benutzername anzeigename' },
-				{ id: 'sitzungen', label: 'settings.sitzungen', description: 'settings.sitzungen.description', keywords: 'sitzung abmelden geräte login' },
-				{ id: 'daten', label: 'settings.daten', description: 'settings.daten.description', keywords: 'export löschen datenschutz dsgvo auskunft download sperren anonymisieren konto' }
+				{ id: 'profil', label: 'settings.profil', keywords: 'name konto id benutzername anzeigename' },
+				{ id: 'sitzungen', label: 'settings.sitzungen', keywords: 'sitzung abmelden geräte login' },
+				{ id: 'daten', label: 'settings.daten', keywords: 'export löschen datenschutz dsgvo auskunft download sperren anonymisieren konto' }
 			]),
 			page('anmeldung', 'settings.page.signIn', [
-				{ id: 'passkeys', label: 'settings.passkeys', description: 'settings.passkeys.description', keywords: 'passkey anmeldung sicherheit schlüssel' },
-				{ id: 'wiederherstellung', label: 'settings.wiederherstellung', description: 'settings.wiederherstellung.description', keywords: 'recovery code verloren zugang' }
+				{ id: 'passkeys', label: 'settings.passkeys', keywords: 'passkey anmeldung sicherheit schlüssel' },
+				{ id: 'wiederherstellung', label: 'settings.wiederherstellung', keywords: 'recovery code verloren zugang' }
 			]),
 			page('darstellung', 'settings.page.appearance', [
-				{ id: 'darstellung', label: 'settings.darstellung', description: 'settings.darstellung.description', keywords: 'hell dunkel akzent farbe theme glow transparenz design' },
-				{ id: 'benachrichtigungen', label: 'settings.benachrichtigungen', description: 'settings.benachrichtigungen.description', keywords: 'push apns mitteilungen geräte erinnerung' },
-				{ id: 'email', label: 'settings.email', description: 'settings.email.description', keywords: 'mail adresse bestätigung testmail' }
+				{ id: 'darstellung', label: 'settings.darstellung', keywords: 'hell dunkel akzent farbe theme glow transparenz design' },
+				{ id: 'benachrichtigungen', label: 'settings.benachrichtigungen', keywords: 'push apns mitteilungen geräte erinnerung' },
+				{ id: 'email', label: 'settings.email', keywords: 'mail adresse bestätigung testmail' }
 			]),
 			page('teams', 'settings.page.teams', [
-				{ id: 'teams', label: 'settings.teams', description: 'settings.teams.description', keywords: 'team teams einladen einladung mitglieder annehmen gruppe' },
-				{ id: 'berechtigungen', label: 'settings.berechtigungen', description: 'settings.berechtigungen.description', keywords: 'rollen freigaben teilen zugriff team rechte' }
+				{ id: 'teams', label: 'settings.teams', keywords: 'team teams einladen einladung mitglieder annehmen gruppe' },
+				{ id: 'berechtigungen', label: 'settings.berechtigungen', keywords: 'rollen freigaben teilen zugriff team rechte' }
 			]),
 			// UX concept §4 "Agenten-Zugriff": everything that lets software act for the person.
 			page('agenten-zugriff', 'settings.page.agentAccess', [
-				{ id: 'verbindungen', label: 'settings.verbindungen', description: 'settings.verbindungen.description', keywords: 'oauth claude chatgpt mcp apps zugriff widerrufen' },
-				{ id: 'mcp', label: 'settings.mcp', description: 'settings.mcp.description', keywords: 'mcp claude code verbinden plugin befehl' },
-				{ id: 'brain-vollmacht', label: 'settings.brain-vollmacht', description: 'settings.brain-vollmacht.description', keywords: 'brain vollmacht mandat orchestrator entscheiden review frage plan freigabe widerrufen codex' },
-				{ id: 'projektgruppen', label: 'settings.projektgruppen', description: 'settings.projektgruppen.description', keywords: 'projektgruppen gruppen tags auswahl alle außer vollmacht verbindungen bündeln' },
-				{ id: 'webhook', label: 'settings.webhook', description: 'settings.webhook.description', keywords: 'webhook weckruf wecken aufruf url adresse brain orchestrator t3 relay signatur ausschluss ausgeschlossene projekte zustellung protokoll test' },
-				{ id: 'github', label: 'settings.github', description: 'settings.github.description', keywords: 'github app repository repo pull request installation organisation deploy verbinden' },
-				{ id: 'agenten', label: 'settings.agenten', description: 'settings.agenten.description', keywords: 'agenten runner runner-geräte rechner aufträge auftrag freigeben koppeln gerät projekt verbinden claude code mac' }
+				{ id: 'verbindungen', label: 'settings.verbindungen', keywords: 'oauth claude chatgpt mcp apps zugriff widerrufen brain vollmacht mandat orchestrator entscheiden review frage plan freigabe codex verbundene' },
+				{ id: 'mcp', label: 'settings.mcp', keywords: 'mcp claude code verbinden plugin befehl' },
+				{ id: 'projektgruppen', label: 'settings.projektgruppen', keywords: 'projektgruppen gruppen tags auswahl alle außer vollmacht verbindungen bündeln' },
+				{ id: 'webhook', label: 'settings.webhook', keywords: 'webhook weckruf wecken aufruf url adresse brain orchestrator t3 relay signatur ausschluss ausgeschlossene projekte zustellung protokoll test' },
+				{ id: 'github', label: 'settings.github', keywords: 'github app repository repo pull request installation organisation deploy verbinden' },
+				{ id: 'agenten', label: 'settings.agenten', keywords: 'agenten runner runner-geräte rechner aufträge auftrag freigeben koppeln gerät projekt verbinden claude code mac' }
 			]),
 			// The manual is long, so it comes last.
 			page('hilfe', 'settings.group.help', [
-				{ id: 'erste-schritte', label: 'help.start', description: 'help.start.description', keywords: 'hilfe anleitung start einstieg erste schritte' },
-				{ id: 'tastaturkuerzel', label: 'help.keys', description: 'help.keys.description', keywords: 'hilfe tastatur kürzel shortcuts tasten' },
-				{ id: 'ueber', label: 'help.about', description: 'help.about.description', keywords: 'hilfe über version status dokumentation änderungen problem melden' },
-				{ id: 'agentenhandbuch', label: 'help.manual', description: 'help.manual.description', keywords: 'hilfe agenten handbuch regeln mcp' }
+				{ id: 'erste-schritte', label: 'help.start', keywords: 'hilfe anleitung start einstieg erste schritte' },
+				{ id: 'tastaturkuerzel', label: 'help.keys', keywords: 'hilfe tastatur kürzel shortcuts tasten' },
+				{ id: 'ueber', label: 'help.about', keywords: 'hilfe über version status dokumentation änderungen problem melden' },
+				{ id: 'agentenhandbuch', label: 'help.manual', keywords: 'hilfe agenten handbuch regeln mcp' }
 			])
 		]
 	},
@@ -82,27 +79,27 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
 		adminOnly: true,
 		entries: [
 			page('verwaltung-konten', 'settings.page.adminAccounts', true, [
-				{ id: 'verwaltung-konten', label: 'settings.verwaltung-konten', description: 'settings.verwaltung-konten.description', keywords: 'konten benutzer recovery sperren admin' },
-				{ id: 'verwaltung-einladungen', label: 'settings.verwaltung-einladungen', description: 'settings.verwaltung-einladungen.description', keywords: 'einladung einladen registrierung token' }
+				{ id: 'verwaltung-konten', label: 'settings.verwaltung-konten', keywords: 'konten benutzer recovery sperren admin' },
+				{ id: 'verwaltung-einladungen', label: 'settings.verwaltung-einladungen', keywords: 'einladung einladen registrierung token' }
 			]),
 			page('verwaltung-server', 'settings.page.adminServer', true, [
-				{ id: 'verwaltung-server', label: 'settings.verwaltung-server', description: 'settings.verwaltung-server.description', keywords: 'server überblick schlüssel verschlüsselung protokoll änderungen audit umgebung' },
-				{ id: 'verwaltung-system', label: 'settings.verwaltung-system', description: 'settings.verwaltung-system.description', keywords: 'system health status bereit datenbank wartung' },
-				{ id: 'verwaltung-instanz', label: 'settings.verwaltung-instanz', description: 'settings.verwaltung-instanz.description', keywords: 'instanz name darstellung branding' },
-				{ id: 'verwaltung-apple', label: 'settings.verwaltung-apple', description: 'settings.verwaltung-apple.description', keywords: 'apple app ids passkey aasa' },
-				{ id: 'verwaltung-claude-api', label: 'settings.verwaltung-claude-api', description: 'settings.verwaltung-claude-api.description', keywords: 'claude api anthropic assistent chat antworten haiku sonnet verbrauch kosten limit' }
+				{ id: 'verwaltung-server', label: 'settings.verwaltung-server', keywords: 'server überblick schlüssel verschlüsselung protokoll änderungen audit umgebung' },
+				{ id: 'verwaltung-system', label: 'settings.verwaltung-system', keywords: 'system health status bereit datenbank wartung' },
+				{ id: 'verwaltung-instanz', label: 'settings.verwaltung-instanz', keywords: 'instanz name darstellung branding' },
+				{ id: 'verwaltung-apple', label: 'settings.verwaltung-apple', keywords: 'apple app ids passkey aasa' },
+				{ id: 'verwaltung-claude-api', label: 'settings.verwaltung-claude-api', keywords: 'claude api anthropic assistent chat antworten haiku sonnet verbrauch kosten limit' }
 			]),
 			page('verwaltung-zustellung', 'settings.page.adminDelivery', true, [
-				{ id: 'verwaltung-mail', label: 'settings.verwaltung-mail', description: 'settings.verwaltung-mail.description', keywords: 'mail smtp server versand passwort absender testmail' },
-				{ id: 'verwaltung-push', label: 'settings.verwaltung-push', description: 'settings.verwaltung-push.description', keywords: 'apns push apple schlüssel key team bundle' }
+				{ id: 'verwaltung-mail', label: 'settings.verwaltung-mail', keywords: 'mail smtp server versand passwort absender testmail' },
+				{ id: 'verwaltung-push', label: 'settings.verwaltung-push', keywords: 'apns push apple schlüssel key team bundle' }
 			]),
 			page('verwaltung-regeln', 'settings.page.adminRules', true, [
-				{ id: 'verwaltung-anmeldung', label: 'settings.verwaltung-anmeldung', description: 'settings.verwaltung-anmeldung.description', keywords: 'anmeldung passwort passkey login' },
-				{ id: 'verwaltung-sicherheit', label: 'settings.verwaltung-sicherheit', description: 'settings.verwaltung-sicherheit.description', keywords: 'sicherheit zielschutz interne ziele deploy erlaubnisliste private adressen netz cidr intern ssrf' },
-				{ id: 'verwaltung-limits', label: 'settings.verwaltung-limits', description: 'settings.verwaltung-limits.description', keywords: 'limits rate ratenbegrenzung recovery versuche' },
-				{ id: 'verwaltung-live', label: 'settings.verwaltung-live', description: 'settings.verwaltung-live.description', keywords: 'live aktualisierung polling warten' },
-				{ id: 'verwaltung-aufraeumen', label: 'settings.verwaltung-aufraeumen', description: 'settings.verwaltung-aufraeumen.description', keywords: 'aufräumen cleanup sync aufbewahrung tage' },
-				{ id: 'verwaltung-speicher', label: 'settings.verwaltung-speicher', description: 'settings.verwaltung-speicher.description', keywords: 'speicher anhänge dateien limit s3 bucket' }
+				{ id: 'verwaltung-anmeldung', label: 'settings.verwaltung-anmeldung', keywords: 'anmeldung passwort passkey login' },
+				{ id: 'verwaltung-sicherheit', label: 'settings.verwaltung-sicherheit', keywords: 'sicherheit zielschutz interne ziele deploy erlaubnisliste private adressen netz cidr intern ssrf' },
+				{ id: 'verwaltung-limits', label: 'settings.verwaltung-limits', keywords: 'limits rate ratenbegrenzung recovery versuche' },
+				{ id: 'verwaltung-live', label: 'settings.verwaltung-live', keywords: 'live aktualisierung polling warten' },
+				{ id: 'verwaltung-aufraeumen', label: 'settings.verwaltung-aufraeumen', keywords: 'aufräumen cleanup sync aufbewahrung tage' },
+				{ id: 'verwaltung-speicher', label: 'settings.verwaltung-speicher', keywords: 'speicher anhänge dateien limit s3 bucket' }
 			])
 		]
 	}
@@ -139,7 +136,6 @@ export const SETTINGS_SLUGS: Record<string, string> = {
 	berechtigungen: 'permissions',
 	verbindungen: 'connections',
 	projektgruppen: 'project-groups',
-	'brain-vollmacht': 'brain-mandate',
 	daten: 'data',
 	agenten: 'agents',
 	'erste-schritte': 'getting-started',
@@ -166,7 +162,7 @@ const ID_OF_SLUG: Record<string, string> = Object.fromEntries(Object.entries(SET
 export const slugOfEntry = (id: string) => SETTINGS_SLUGS[id] ?? id;
 
 /** Old `/konto/<bereich>` values and the one-segment admin page of the first permission build. */
-export const LEGACY_AREAS: Record<string, string> = { verwaltung: 'verwaltung-konten', allgemein: 'profil', general: 'profil', runner: 'agenten' };
+export const LEGACY_AREAS: Record<string, string> = { verwaltung: 'verwaltung-konten', allgemein: 'profil', general: 'profil', runner: 'agenten', 'brain-vollmacht': 'verbindungen', 'brain-mandate': 'verbindungen' };
 
 /**
  * Area segment from an old (German) or new (English) URL -> page or section id (unknown values are kept so the hub can show

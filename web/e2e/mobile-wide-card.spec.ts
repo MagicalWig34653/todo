@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { devices, expect, test, type Page } from '@playwright/test';
+import { installMocks, setMocks } from './support/fetchMock.js';
 import { signedInPage } from './support/session.js';
 
 // Card 0127E0DD (Lino 5.12.): some cards made the PWA on the phone far too wide, the page scrolled sideways. The card here
@@ -17,7 +18,7 @@ const json = { headers: { 'Content-Type': 'application/json' } };
 test.describe.configure({ mode: 'serial' });
 
 let page: Page;
-const ids = { project: '', task: '', real: '' };
+const ids = { project: '', task: '', real: '', target: '' };
 const REAL = JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures/wide-card-c13c4a58.json'), 'utf8')) as {
 	title: string; description: string; comments: string[]; notes: string[]; review: string; attachments: string[];
 };
@@ -75,12 +76,18 @@ test.beforeAll(async ({ browser }) => {
 	for (const name of REAL.attachments) attachmentIDs.push(await upload(ids.real, name.replace(/\.webp$/, '.png'), Number(/-(\d+)\./.exec(name)![1])));
 	await call('post', `/v1/tasks/${ids.real}/review`, { summary: REAL.review, agentName: 'Claude Code', attachmentIDs });
 
+	// A deploy target, so the Deploy tab of the same project shows (GitHub and server answers are mocked below).
+	ids.target = (await call('post', `/v1/projects/${ids.project}/deploy-targets`, {
+		name: 'Kunden-Website Testserver', stage: 'test', protocol: 'sftp', host: '203.0.113.10', basePath: 'site', username: 'deploy', password: 'breite-Karte-4711', healthURL: 'https://test.example.org/'
+	})).id;
+
 	// Look at it like on Lino's iPhone: phone emulation (375 px, touch, mobile viewport), signed in with the same session.
 	const { defaultBrowserType: _, ...phone } = devices['iPhone 13 Mini'];
 	const { baseURL, ignoreHTTPSErrors } = test.info().project.use;
 	const storageState = await page.context().storageState();
 	await page.context().close();
 	page = await (await browser.newContext({ ...phone, baseURL, ignoreHTTPSErrors, storageState })).newPage();
+	await installMocks(page);
 });
 
 /** Uploads a screenshot of the app taken `width` px wide as an image attachment of the task. */
@@ -101,42 +108,85 @@ test.afterAll(async () => {
 });
 
 /**
- * The page must not scroll sideways, and no visible element may end beyond the viewport unless a sideways scroll box
- * (code block, tab bar) holds it on purpose or a `truncate` line cuts it with an ellipsis.
+ * Measures one view the way it scrolls on the phone: the page, and every wide scroll box (the card window scrolls in its
+ * own box, so a too wide card moves inside it, not the page). Everything is scrolled once from top to bottom first, so
+ * lazy images and content further down count too. Sideways strips meant to scroll (code blocks, tab bar, thumbnail strip,
+ * board lanes) are fine; a wide box that scrolls or cuts its content sideways is not. Logs the measurement per view.
  */
 async function expectNoSidewaysScroll(where: string) {
+	await page.evaluate(async () => {
+		const boxes = [document.scrollingElement!, ...document.querySelectorAll('body *')].filter((el) => el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY) || el === document.scrollingElement);
+		for (const box of boxes) {
+			for (let y = 0; y <= box.scrollHeight; y += 400) {
+				box.scrollTop = y;
+				await new Promise((r) => requestAnimationFrame(() => r(null)));
+			}
+		}
+		await Promise.all([...document.images].map((img) => (img.complete ? null : new Promise((r) => { img.onload = img.onerror = r; }))));
+		for (const box of boxes) box.scrollTop = 0;
+	});
 	const m = await page.evaluate(() => {
 		const doc = document.documentElement;
 		const width = doc.clientWidth;
+		const name = (el: Element) => `${el.tagName} [${el.getAttribute('data-testid') ?? ''}] ${String(el.getAttribute('class')).slice(0, 60)}`;
+		const meant = (el: Element) => el.matches('pre, [role=tablist], [data-testid=board], [data-testid=card-gallery] *');
 		const held = (el: Element) => {
 			for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
 				if (p.classList.contains('truncate')) return true;
-				const ox = getComputedStyle(p).overflowX;
-				if (ox === 'auto' || ox === 'scroll') return p.getBoundingClientRect().right <= width + 0.5;
+				if (/auto|scroll/.test(getComputedStyle(p).overflowX) && meant(p)) return true;
 			}
 			return false;
 		};
-		const wide = [...document.querySelectorAll('body *')]
+		const all = [...document.querySelectorAll('body *')];
+		const wide = all
 			.filter((el) => {
 				const r = el.getBoundingClientRect();
 				return r.width > 0 && r.height > 0 && r.right > width + 0.5 && !held(el);
 			})
-			.slice(0, 6)
-			.map((el) => `${el.tagName} [${el.getAttribute('data-testid') ?? ''}] ${String(el.getAttribute('class')).slice(0, 70)} → ${Math.round(el.getBoundingClientRect().right)}`);
-		const scrollers = [...document.querySelectorAll('body *')]
+			.map((el) => `${name(el)} → ${Math.round(el.getBoundingClientRect().right)}`);
+		const boxes = all
+			.filter((el) => /auto|scroll|hidden|clip/.test(getComputedStyle(el).overflowX) && el.scrollWidth > el.clientWidth + 1 && el.clientWidth > width * 0.6 && !meant(el))
+			.map((el) => `${name(el)} +${el.scrollWidth - el.clientWidth}`);
+		// A select shows its chosen option in its own box; if that text is wider than the box, it is cut off.
+		const ctx = document.createElement('canvas').getContext('2d')!;
+		const clipped = [...document.querySelectorAll('select')]
 			.filter((el) => {
-				// Sideways scroll boxes (code blocks, tab bar, thumbnail strip, board lanes) are fine; a wide box that cuts its
-				// content off is not.
-				const ox = getComputedStyle(el).overflowX;
-				return (ox === 'hidden' || ox === 'clip') && el.scrollWidth > el.clientWidth + 1 && el.clientWidth > width * 0.6;
+				const r = el.getBoundingClientRect();
+				if (!r.width || !r.height) return false;
+				const st = getComputedStyle(el);
+				ctx.font = `${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
+				const text = el.selectedOptions[0]?.text ?? '';
+				return ctx.measureText(text).width > el.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight) + 1;
 			})
-			.map((el) => `${el.tagName} [${el.getAttribute('data-testid') ?? ''}] ${String(el.getAttribute('class')).slice(0, 70)} +${el.scrollWidth - el.clientWidth}`);
-		return { page: doc.scrollWidth - width, body: document.body.scrollWidth - width, wide, scrollers };
+			.map((el) => `SELECT ${el.getAttribute('aria-label') ?? ''}: „${el.selectedOptions[0]?.text}“ ${getComputedStyle(el).fontSize} in ${el.clientWidth} px`);
+		const widest = all.reduce<Element | null>((a, el) => (!a || el.scrollWidth > a.scrollWidth ? el : a), null);
+		return { width, scrollWidth: doc.scrollWidth, page: doc.scrollWidth - width, body: document.body.scrollWidth - width, wide: wide.slice(0, 6), boxes, clipped, widest: widest ? `${name(widest)} scrollWidth ${widest.scrollWidth}` : '' };
 	});
-	expect(m.page, `${where}: page scrolls sideways; wide: ${m.wide.join(' | ')}`).toBeLessThanOrEqual(0);
-	expect(m.body, `${where}: body scrolls sideways`).toBeLessThanOrEqual(0);
-	expect(m.wide, `${where}: elements beyond the right edge`).toEqual([]);
-	expect(m.scrollers, `${where}: content cut off at the side`).toEqual([]);
+	console.log(`MESSUNG ${where}: scrollWidth ${m.scrollWidth} / clientWidth ${m.width}; breitester Inhalt: ${m.widest}; Boxen: ${m.boxes.join(' | ') || 'keine'}; abgeschnittene Auswahl: ${m.clipped.slice(0, 3).join(' | ') || 'keine'}`);
+	expect.soft(m.page, `${where}: page scrolls sideways; wide: ${m.wide.join(' | ')}`).toBeLessThanOrEqual(0);
+	expect.soft(m.body, `${where}: body scrolls sideways`).toBeLessThanOrEqual(0);
+	expect.soft(m.wide, `${where}: elements beyond the right edge`).toEqual([]);
+	expect.soft(m.clipped, `${where}: select text cut off`).toEqual([]);
+	expect.soft(m.boxes, `${where}: wide content boxes scroll or cut sideways`).toEqual([]);
+}
+
+/**
+ * iOS Safari zooms into a text field whose font is smaller than 16 px as soon as it is tapped, and stays zoomed: the page
+ * is then wider than the screen and moves sideways. Every visible text field must therefore have at least 16 px on phones.
+ */
+async function expectNoZoomingFields(where: string) {
+	const small = await page.evaluate(() =>
+		[...document.querySelectorAll('input, textarea, select, [contenteditable=true]')]
+			.filter((el) => {
+				const type = (el as HTMLInputElement).type;
+				if (el.tagName === 'INPUT' && ['checkbox', 'radio', 'file', 'hidden', 'range', 'button', 'submit', 'color'].includes(type)) return false;
+				const r = el.getBoundingClientRect();
+				return r.width > 0 && r.height > 0 && parseFloat(getComputedStyle(el).fontSize) < 16;
+			})
+			.map((el) => `${el.tagName} ${el.getAttribute('aria-label') ?? el.getAttribute('placeholder') ?? ''} ${getComputedStyle(el).fontSize}`)
+	);
+	console.log(`MESSUNG ${where}: Eingabefelder unter 16 px: ${small.length ? small.join(' | ') : 'keine'}`);
+	expect.soft(small, `${where}: text fields below 16 px make iOS zoom in`).toEqual([]);
 }
 
 const shot = async (name: string, scheme: string) => {
@@ -160,6 +210,9 @@ for (const scheme of ['light', 'dark'] as const) {
 			await expect(page.getByTestId('card-dialog')).toContainText(card === 'nachbau' ? 'rsync' : '1E6BBCD0');
 			await shot(`${card}-verlauf`, scheme);
 			await expectNoSidewaysScroll(`${card} history`);
+			await page.goto(`/for-you?card=task:${id}&tab=tech`);
+			await expect(page.getByTestId('card-dialog')).toBeVisible();
+			await expectNoSidewaysScroll(`${card} tech`);
 		});
 	}
 
@@ -179,4 +232,118 @@ for (const scheme of ['light', 'dark'] as const) {
 		await shot('projekt-board', scheme);
 		await expectNoSidewaysScroll('project board');
 	});
+
+	test(`375 px ${scheme}: Deploy view with 335 files, a long diff line and a 335-file plan`, async () => {
+		test.setTimeout(120_000);
+		await page.setViewportSize({ width: 375, height: 812 });
+		await page.emulateMedia({ colorScheme: scheme });
+		await page.goto(`/project/${ids.project}/deploy`);
+		await setMocks(page, deployMocks());
+		await page.reload();
+		const view = page.getByTestId('deploy-tab');
+		await expect(view.getByTestId('deploy-sync-file').first()).toBeVisible({ timeout: 20_000 });
+		await shot('deploy-vergleich', scheme);
+		await expectNoSidewaysScroll('deploy comparison, 335 files');
+
+		await view.getByTestId('deploy-sync-open').first().click();
+		await expect(view.getByTestId('deploy-diff')).toBeVisible();
+		await shot('deploy-diff', scheme);
+		await expectNoSidewaysScroll('deploy diff, minified line');
+
+		await page.reload();
+		await view.getByTestId('deploy-pending').getByRole('button', { name: 'Vorschlag prüfen' }).click();
+		await expect(view.getByTestId('deploy-approval')).toContainText(DEPLOY_FILES[334].serverPath);
+		await shot('deploy-freigabe', scheme);
+		await expectNoSidewaysScroll('deploy approval, 335 files');
+
+		await page.reload();
+		await view.getByRole('button', { name: 'Verlauf', exact: true }).click();
+		const plans = view.getByTestId('deploy-plans');
+		await plans.getByText('Dateien (335)').click();
+		await expect(plans.getByTestId('deploy-plan-file')).toHaveCount(335);
+		await shot('deploy-plan', scheme);
+		await expectNoSidewaysScroll('deploy plan history, 335 files');
+	});
+}
+
+test('375 px: every text field has at least 16 px, so iOS does not zoom in and push the page sideways', async () => {
+	await page.setViewportSize({ width: 375, height: 812 });
+	for (const tab of ['overview', 'history', 'tech']) {
+		await page.goto(`/for-you?card=task:${ids.task}&tab=${tab}`);
+		await expect(page.getByTestId('card-dialog')).toBeVisible();
+		await page.waitForTimeout(300);
+		await expectNoZoomingFields(`card window ${tab}`);
+	}
+	await page.goto('/for-you');
+	await expect(page.getByText(/Deploy fertig/).first()).toBeVisible();
+	await expectNoZoomingFields('for you');
+	await page.goto(`/project/${ids.project}`);
+	await expect(page.getByText(/Deploy-Notizen/).first()).toBeVisible();
+	await expectNoZoomingFields('project list');
+	await page.goto(`/project/${ids.project}/deploy`);
+	await setMocks(page, deployMocks());
+	await page.reload();
+	await expect(page.getByTestId('deploy-sync-file').first()).toBeVisible({ timeout: 20_000 });
+	await expectNoZoomingFields('deploy comparison');
+});
+
+// Evidence pictures only (ZOOM_SHOTS=<dir>): the answer field of the card window, tapped, at 375 px. iOS zooms by 16 px /
+// field size (14 px: 1.14×) and then shows only the red frame; the rest of the page is reached by wiping sideways.
+test('375 px pictures: what iOS shows after tapping the answer field', async () => {
+	const directory = process.env.ZOOM_SHOTS;
+	test.skip(!directory, 'evidence run only');
+	mkdirSync(directory!, { recursive: true });
+	for (const scheme of ['light', 'dark'] as const) {
+		await page.setViewportSize({ width: 375, height: 812 });
+		await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+		await page.goto(`/for-you?card=task:${ids.task}`);
+		const field = page.getByTestId('card-dialog').getByRole('textbox', { name: 'Deine Antwort' }).first();
+		await field.scrollIntoViewIfNeeded();
+		await field.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+		await field.focus();
+		const size = await field.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+		const zoom = Math.max(1, 16 / size);
+		await field.evaluate((el, { z, size }) => {
+			const r = el.getBoundingClientRect();
+			const w = 375 / z;
+			const h = 812 / z;
+			const frame = document.createElement('div');
+			frame.setAttribute('aria-hidden', 'true');
+			const top = Math.max(0, Math.min(812 - h, r.top + r.height / 2 - h / 2));
+			const left = Math.max(0, Math.min(375 - w, r.left - 8));
+			frame.style.cssText = `position:fixed;z-index:2147483647;pointer-events:none;left:${left}px;top:${top}px;width:${w}px;height:${h}px;outline:3px solid #dc2626;outline-offset:-3px;box-shadow:0 0 0 9999px rgba(0,0,0,${z > 1 ? 0.45 : 0})`;
+			const label = document.createElement('div');
+			label.style.cssText = 'position:fixed;z-index:2147483647;left:8px;right:8px;bottom:8px;padding:6px 8px;border-radius:8px;background:#111;color:#fff;font:600 13px/1.35 system-ui';
+			label.textContent = z > 1
+				? `Antwortfeld ${size} px: iOS zoomt beim Antippen ${z.toFixed(2).replace('.', ',')}× – sichtbar bleibt nur der rote Rahmen, der Rest verlangt seitliches Wischen.`
+				: `Antwortfeld ${size} px: kein Zoom beim Antippen, die ganze Breite bleibt sichtbar.`;
+			document.body.append(frame, label);
+		}, { z: zoom, size });
+		await page.waitForTimeout(300);
+		await page.screenshot({ path: join(directory!, `antwortfeld-zoom-375-${scheme === 'light' ? 'hell' : 'dunkel'}.png`) });
+	}
+});
+
+/** 335 files with deep paths and long names, as a real site upload of Lino's customer projects has them. */
+const DEPLOY_FILES = Array.from({ length: 335 }, (_, i) => {
+	const path = `wp-content/themes/kunden-website-child/assets/js/vendor/${i % 7 === 0 ? 'seiten-logik-kontaktformular-terminbuchung-mit-sehr-langem-namen' : `modul-${i}`}.min.${i}.js`;
+	return { path, serverPath: path, status: i % 3 === 0 ? 'changed' : i % 3 === 1 ? 'new' : 'same', repoSize: 1000 + i, serverSize: i % 3 === 1 ? undefined : 900 + i };
+});
+const MINIFIED = `!function(e){"use strict";var t=document.querySelector("#kontaktformular-terminbuchung");${'e.addEventListener("submit",function(n){n.preventDefault();fetch("/wp-json/kunde/v1/termin",{method:"POST",body:new FormData(e)})});'.repeat(25)}}(window);`;
+
+function deployMocks() {
+	const base = `/v1/deploy-targets/${ids.target}`;
+	const files = DEPLOY_FILES.map((f) => ({ path: f.path, serverPath: f.serverPath, action: 'upload', reason: f.status === 'new' ? 'new' : 'changed' }));
+	const plan = {
+		id: '7d1f3a52-0c4e-4d1b-9a77-335335335335', targetID: ids.target, targetName: 'Kunden-Website Testserver', stage: 'test', kind: 'upload',
+		state: 'requested', ownProposal: false, requestedBy: 'Claude Code', createdAt: '2026-12-05T10:00:00Z',
+		note: `Komplett-Upload nach ${URL}: ${PATH} und 334 weitere Dateien, Commit ${COMMIT}`,
+		files, summary: { upload: 335, delete: 0, unchanged: 0, serverOnly: 0 }, blockers: [], findings: [], blocked: false, written: []
+	};
+	return [
+		{ url: `${base}/plans`, method: 'GET', json: { items: [plan] } },
+		{ url: `${base}/github`, json: { ok: true, repositories: ['example-org/kunden-website'], repository: 'example-org/kunden-website', defaultBranch: 'main', branches: ['main'], more: false } },
+		{ url: `${base}/compare`, json: { ok: true, source: { repository: 'example-org/kunden-website', ref: 'main', commit: COMMIT, defaultBranch: 'main', onDefaultBranch: true, committedAt: '2026-12-05T09:30:00Z' }, files: DEPLOY_FILES } },
+		{ url: `${base}/diff`, json: { ok: true, path: DEPLOY_FILES[0].path, serverPath: DEPLOY_FILES[0].serverPath, repoText: `${MINIFIED}\n`, serverText: `${MINIFIED.replace('submit', 'click')}\n`, repoEol: 'lf', serverEol: 'lf', binary: false } }
+	];
 }

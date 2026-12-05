@@ -122,12 +122,11 @@ describe('error messages', () => {
 
 describe('mandate page texts', () => {
 	it('say that the mandate also covers plans, with a mandatory quote and never for an own plan', () => {
-		expect(de['settings.brain-vollmacht.description']).toContain('Pläne');
 		expect(de['brainMandate.intro.allows']).toContain('Pläne freigeben oder Änderungen daran verlangen');
 		expect(de['brainMandate.intro.allows']).toContain('Pflichtzitat');
 		expect(de['brainMandate.intro.limits']).toContain('nie für Reviews oder Fragen, die die Verbindung selbst gestellt hat, und nie für Pläne, die sie selbst geschrieben hat');
 		expect(de['brainMandate.intro.limits']).toContain('keine fremden Reviews, Fragen oder Pläne entscheiden');
-		expect(findSection('brain-vollmacht')?.keywords).toContain('plan');
+		expect(findSection('verbindungen')?.keywords).toContain('plan');
 	});
 });
 
@@ -149,13 +148,12 @@ describe('audit helpers', () => {
 });
 
 describe('settings entry', () => {
-	it('is reachable as /settings/brain-mandate with German texts', () => {
-		const e = findSection('brain-vollmacht');
-		expect(e?.label).toBe('settings.brain-vollmacht');
-		expect(de[e!.label]).toBe('Brain-Vollmacht');
-		expect(de[e!.description]).toMatch(/\S/);
-		expect(settingsPath('brain-vollmacht')).toBe('/settings/agent-access#brain-mandate');
-		expect(normalizeArea('brain-mandate')).toBe('brain-vollmacht');
+	it('is part of the connections: the old address leads there, found under "Vollmacht"', () => {
+		const e = findSection('verbindungen');
+		expect(de[e!.label]).toBe('Verbindungen & Vollmacht');
+		expect(normalizeArea('brain-mandate')).toBe('verbindungen');
+		expect(normalizeArea('brain-vollmacht')).toBe('verbindungen');
+		expect(settingsPath('verbindungen')).toBe('/settings/agent-access#connections');
 	});
 });
 
