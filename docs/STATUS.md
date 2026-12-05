@@ -1,12 +1,21 @@
 # Status
 
+## 05.12.2026: Ein Vorschlag je Ziel, Sperre nur für Fremdes (Karte `6D52838B`, f-84961703, Branch `feat/deploy-vorschlaege-ersetzen`; kein Deploy)
+
+- Wird ein Deploy-Vorschlag angefragt (`request_deploy`/REST), werden ältere offene Pläne desselben Ziels „überholt“ (`superseded`, `supersededBy`). Die Antwort nennt sie in `replaced`. Freigeben eines überholten Plans gibt 409 `deploy_plan_superseded`. Migration `AddDeployPlanSupersededBy`.
+- Ist der Serverinhalt einer Datei eine Fassung aus dem Git-Verlauf des hochzuladenden Commits, sperrt `server_changed`/`unknown_server_state`/`server_newer` nicht mehr; Grund „older“. Das gilt für alte Stände ebenso wie für gepullte und gemergte Serveränderungen. Verglichen wird über die Git-Blob-ID (roh, LF, CRLF), höchstens 10 Fassungen je Datei und 60 GitHub-Aufrufe (`DeployHistory`). Antwortet GitHub nicht, bleibt die Sperre. Der Abgleich zeigt solche Dateien als „older“ statt „conflict“.
+- PWA: Die Sperre erklärt in Alltagssprache, was anders ist, ob etwas verloren geht und was zu tun ist. Dazu kommen „Unterschied ansehen“ (Diff) und „Als Pull Request holen“. Ein überholter Vorschlag nennt seinen Nachfolger.
+- Verträge `deploy.yaml` 1.19.0, `oauth-mcp.yaml` 1.35.0, Handbuch 1.84.0; Entscheidung in `docs/ENTSCHEIDUNGEN.md`.
+- Tests: `DeployProposalTests` (rot 13:41: 13 Fehlschläge in 3 von 4), vitest `deploy.test.ts`, echte E2E am Ende von `deploy-variant-a.spec.ts` (SFTP-Container, GitHub-Stellvertreter mit Branch `historie`). `testOnlyOneRunPerTargetAtATime` fragt den zweiten Plan nun während des Laufs an, sonst wäre der erste überholt.
+- Randbefund: `scripts/deploy-pwa-e2e.sh` (`deploy-targets.spec.ts`) ist seit dem Deploy-Reiter (`c1269a7e`, 2.12.) im ersten Test rot (`deploy-empty` fehlt) und läuft nicht in der CI. Nicht in dieser Runde behoben.
+
 ## Nachtrag 05.12.2026 – Anhang-Namen und „überholt“ (Karte `6E62CE6E` Punkte 2–4, f-3e38b50f; Branch `k6/anhang-namen-ueberholt`, kein Deploy)
 
 - PWA-Anhänge: Name in der Mitte gekürzt (Revision und Endung sichtbar), bei Verwechslungsgefahr voll; Tooltip und Tippen zeigen den vollen Namen; „Hochgeladen TT.MM.JJJJ, HH:MM“.
-- Überholt: Spalte `attachments.superseded_at` (Migration `AddAttachmentSuperseded`), REST `POST /v1/attachments/{id}/superseded`, MCP `mark_attachment_superseded`; Anhänge tragen `createdAt`/`supersededAt` (`attachments.yaml` 1.3.0, `oauth-mcp.yaml` 1.35.0, Handbuch 1.84.0, Plugin 1.9.0). PWA: Knopf „Als überholt markieren“/„Wieder gültig“, Gruppe „Überholt (n)“ eingeklappt und ausgegraut.
+- Überholt: Spalte `attachments.superseded_at` (Migration `AddAttachmentSuperseded`), REST `POST /v1/attachments/{id}/superseded`, MCP `mark_attachment_superseded`; Anhänge tragen `createdAt`/`supersededAt` (`attachments.yaml` 1.3.0, `oauth-mcp.yaml` 1.35.0, Handbuch 1.85.0, Plugin 1.9.0). PWA: Knopf „Als überholt markieren“/„Wieder gültig“, Gruppe „Überholt (n)“ eingeklappt und ausgegraut.
 - Tests: `AttachmentSupersededTests` (Swift), `web/tests/attachmentNames.test.ts` (Vitest), `web/e2e/attachment-names.spec.ts` (11 ähnliche PDFs, Agent markiert per MCP, Person per PWA).
 - Punkt 1 (Anhänge am Review) kam mit Karte 4667F414 (PR #58, gemergt); das Handbuch verweist im Abschnitt „Replacing a file“ auf `attachmentIDs`.
-- Nach k1-Nachforderung (PR #74) gemergt: auch die Review-Kacheln (`ReviewFiles`, ab 3 Dateien) kürzen in der Mitte statt am Ende (Tooltip voller Name) und zeigen die Hochladezeit; Handbuch 1.84.0, weil main 1.83.0 belegt.
+- Nach k1-Nachforderung (PR #74) gemergt: auch die Review-Kacheln (`ReviewFiles`, ab 3 Dateien) kürzen in der Mitte statt am Ende (Tooltip voller Name) und zeigen die Hochladezeit; Handbuch 1.85.0, weil main 1.83.0 und 1.85.0 belegt.
 - Offen: Apple-App zeigt „überholt“ noch nicht (nur PWA beauftragt).
 
 ## Nachtrag 05.12.2026: Abnahme Runde 3 zu Review-Anhängen (Karte `4667F414`, f-c08545c4; Branch `t3/review-anhaenge-3`, nur PWA, kein Deploy)

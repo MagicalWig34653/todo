@@ -426,6 +426,30 @@ export function blockerText(b: DeployPlanBlocker): string {
 	return t('deploy.plans.block.server_newerAt', { date: when.toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) });
 }
 
+/**
+ * Card 6D52838B: a change on the server that is nowhere in the repository (the server already checked the git history) in plain
+ * words: what differs, whether it gets lost, what to do. `null` for every other kind of lock, which keeps its own text.
+ */
+export function lockExplanation(blockers: DeployPlanBlocker[]): { what: string; loss: string; advice: string } | null {
+	const changed = blockers.filter((b) => b.reason === 'server_changed');
+	if (changed.length === 0) return null;
+	return {
+		what: changed.length === 1 ? t('deploy.plans.explain.whatOne', { path: changed[0].serverPath }) : t('deploy.plans.explain.what', { n: changed.length }),
+		loss: t('deploy.plans.explain.loss'),
+		advice: t('deploy.plans.explain.advice')
+	};
+}
+
+/** Where a superseded proposal went: the newer one, by whom and when, if the list still holds it. */
+export function supersededText(plan: DeployPlan, plans: DeployPlan[]): string | null {
+	if (plan.state !== 'superseded') return null;
+	const newer = plans.find((p) => p.id === plan.supersededBy);
+	if (!newer) return t('deploy.plans.supersededUnknown');
+	const when = new Date(newer.requestedAt ?? newer.createdAt).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
+	const by = newer.requestedBy ?? newer.createdBy;
+	return by ? t('deploy.plans.supersededBy', { name: by, date: when }) : t('deploy.plans.supersededAt', { date: when });
+}
+
 /** Every lock is a file Todolino never wrote: a first upload, where the person may say it is their old state. */
 export function isFirstUploadLock(blockers: DeployPlanBlocker[]): boolean {
 	return blockers.length > 0 && blockers.every((b) => b.reason === 'server_newer' || b.reason === 'unknown_server_state');
@@ -441,8 +465,10 @@ export interface DeployPlan {
 	kind: string;
 	/** For a way back: the run it undoes. */
 	sourcePlanID?: string;
-	/** `planned` | `requested` | `rejected` | `expired` | `running` | `succeeded` | `failed` */
+	/** `planned` | `requested` | `rejected` | `expired` | `superseded` | `running` | `succeeded` | `failed` */
 	state: string;
+	/** `superseded`: the newer proposal of the same target that replaced this one (card 6D52838B). */
+	supersededBy?: string;
 	/** Set when the server read the files from GitHub. */
 	source?: DeploySource | null;
 	ref?: string;
