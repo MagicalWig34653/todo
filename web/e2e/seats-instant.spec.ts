@@ -149,7 +149,8 @@ test('keyboard only: choose a card, the seat is taken, it stays after a reload, 
 	await page.keyboard.press('Enter');
 	await expect(search()).toBeFocused();
 	// Without typing there is already something to choose from (open cards only).
-	await expect(tile()).toContainText('Wähle eine offene Karte oder suche');
+	await expect(tile()).toContainText('Wähle eine offene Karte (zuletzt geänderte zuerst) oder suche');
+	await expect(tile().getByRole('list', { name: 'Gefundene Karten' }).getByRole('button').first(), 'the last changed card first, not the internal ID').toContainText(titles.second);
 	await expect(hit(titles.wanted)).toBeVisible();
 	await expect(hit(titles.second)).toBeVisible();
 	await expect(hit(titles.done)).toHaveCount(0);
@@ -162,18 +163,18 @@ test('keyboard only: choose a card, the seat is taken, it stays after a reload, 
 
 	await hit(titles.wanted).focus();
 	await page.keyboard.press('Enter');
-	await expect(tile().getByTestId('seat-state')).toHaveText('Wartet auf Start');
+	await expect(tile().getByTestId('seat-state')).toHaveText('Gewählt');
 	await expect(tile()).toContainText('Kubus Website');
 	await expect(tile()).toContainText(titles.wanted);
 	await expect(tile()).toContainText('Noch nicht gestartet. Das Brain holt Karten von hier noch nicht selbst ab');
 	await expect(withdraw(), 'focus stays on the seat').toBeFocused();
-	await expect(page.getByTestId('seats-summary')).toContainText('1 von 2 Plätzen frei · 0 belegt · 1 wartet auf Start');
+	await expect(page.getByTestId('seats-summary')).toContainText('1 von 2 Plätzen frei · 0 belegt · 1 Karte gewählt');
 	await expect(choose()).toHaveCount(0);
 	await readableBadge();
 
 	await page.reload();
 	await expect(tile()).toContainText(titles.wanted);
-	await shots('3-wartet-auf-start');
+	await shots('3-gewaehlt');
 	// The card opens from the seat.
 	await tile().getByRole('button', { name: new RegExp(titles.wanted) }).click();
 	await expect(page.getByRole('dialog', { name: titles.wanted })).toBeVisible();
@@ -243,18 +244,21 @@ test('phone: choose by tap, targets are large enough; no hit, closing and a refu
 
 	await search().fill('Absenden');
 	await hit(titles.wanted).click();
-	await expect(tile().getByTestId('seat-state')).toHaveText('Wartet auf Start');
+	await expect(tile().getByTestId('seat-state')).toHaveText('Gewählt');
 	expect((await withdraw().boundingBox())!.height).toBeGreaterThanOrEqual(40);
 	await noSideways();
 });
 
 test('with a queue (card 15E7AF83): the box says the seat is taken and no queued job can be started on top', async () => {
 	await page.setViewportSize({ width: 1280, height: 900 });
-	await report([worker, instantFree], [{ id: 'f-1', type: 'folge', rank: 1, card: 'Zahlungsseite prüfen', reason: 'Startet beim nächsten freien Platz.' }]);
+	// The other seat is taken, so the queued job really has nowhere to start (picture 6 must not contradict itself).
+	const taken = { ...worker, state: 'running', projectID, taskID: ids.second, project: 'Kubus Website', card: titles.second, since: new Date().toISOString() };
+	await report([taken, instantFree], [{ id: 'f-1', type: 'folge', rank: 1, card: 'Zahlungsseite prüfen', reason: 'Startet beim nächsten freien Platz.' }]);
 	await page.goto('/seats');
+	await expect(page.getByTestId('seats-summary')).toContainText('0 von 2 Plätzen frei · 1 belegt · 1 Karte gewählt');
 	const box = page.getByTestId('queue-slot');
 	await expect(box).toHaveAttribute('data-state', 'busy');
-	await expect(box).toContainText('Wartet auf Start');
+	await expect(box).toContainText('Gewählt');
 	await expect(box).toContainText(titles.wanted);
 	await expect(page.getByRole('button', { name: /Sofort starten/ })).toHaveCount(0);
 	await shots('6-mit-warteschlange');
@@ -271,7 +275,7 @@ test('with a queue (card 15E7AF83): the box says the seat is taken and no queued
 	await choose().click();
 	await search().fill('Absenden');
 	await hit(titles.wanted).click();
-	await expect(tile().getByTestId('seat-state')).toHaveText('Wartet auf Start');
+	await expect(tile().getByTestId('seat-state')).toHaveText('Gewählt');
 });
 
 test('when the seat reports the card as running, the request is fulfilled and the seat shows the work', async () => {
@@ -305,7 +309,7 @@ test('a card waiting on a blocked seat says why it does not start and can be tak
 	await choose().click();
 	await search().fill('Absenden');
 	await hit(titles.wanted).click();
-	await expect(tile().getByTestId('seat-state')).toHaveText('Wartet auf Start');
+	await expect(tile().getByTestId('seat-state')).toHaveText('Gewählt');
 	await report([worker, { ...instantFree, state: 'blocked', blockReason: 'Maschine belastet' }]);
 	await page.reload();
 	await expect(tile().getByTestId('seat-state')).toHaveText('Gesperrt');
@@ -344,4 +348,19 @@ test('a card the owner may only read is refused by name', async ({ browser }) =>
 	await expect(tile().getByRole('alert')).toHaveText(`„${title}“ darfst du nur lesen. Wähle eine Karte, die du bearbeiten darfst.`);
 	await expect(tile().getByTestId('seat-state')).toHaveText('Frei');
 	await shots('10-nur-lesbar');
+});
+
+test('many open cards: the eight changed last are offered, and the list says there are more', async () => {
+	const names = ['Startseite', 'Preise', 'Über uns', 'Referenzen', 'Karriere', 'Datenschutz', 'Fußzeile', 'Suche', 'Anfahrt', 'Newsletter'];
+	for (const name of names) await call('post', '/v1/tasks', { projectID, title: `${name} überarbeiten` });
+	await report([worker, instantFree]);
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await page.goto('/seats');
+	await choose().click();
+	const offered = tile().getByRole('list', { name: 'Gefundene Karten' }).getByRole('button');
+	await expect(offered).toHaveCount(8);
+	await expect(offered.first()).toContainText('Newsletter überarbeiten');
+	await expect(offered.last()).toContainText('Über uns überarbeiten');
+	await expect(tile()).toContainText('Es gibt weitere offene Karten');
+	await shots('11-viele-karten', page, tile().getByRole('list', { name: 'Gefundene Karten' }));
 });

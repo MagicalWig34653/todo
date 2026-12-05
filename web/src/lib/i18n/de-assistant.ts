@@ -2,7 +2,6 @@
 // No technical terms here (f-b9ea9a80 B4): people read these, tests/assistantUsage.test.ts checks it.
 export const deAssistant = {
 	'settings.verwaltung-claude-api': 'Claude-API',
-	'settings.verwaltung-claude-api.description': 'Antworten des Servers im Karten-Chat: freigegebene Projekte, Monatslimit und Verbrauch.',
 	'assistant.title': 'Verbrauch diesen Monat',
 	'assistant.hint':
 		'Der Server beantwortet Fragen von Personen im Karten-Chat selbst. Was er nicht selbst beantwortet, übernehmen deine Agenten, aber nur in Projekten, die sie betreuen. Nur Karten aus freigegebenen Projekten gehen dafür an Anthropic.',

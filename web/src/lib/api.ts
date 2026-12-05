@@ -479,6 +479,10 @@ export interface Attachment {
 	size: number;
 	checksum: string;
 	status: 'complete';
+	/** Upload time (attachments 1.3.0); absent on rows from before the column existed. */
+	createdAt?: string | null;
+	/** Set when someone marked the file superseded (attachments 1.3.0); null = valid. */
+	supersededAt?: string | null;
 }
 export interface UploadCapability {
 	attachmentID: string;
@@ -1480,6 +1484,8 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		revokeDevice: (id: string) => request<void>('DELETE', `/agents/devices/${id}`),
 		createBinding: (b: { projectID: string; deviceID: string; repositoryKey: string; label: string }) =>
 			request<RunnerBinding>('POST', '/agents/bindings', b),
+		/** Revokes one project binding; the device and its other bindings stay (card 54374037). */
+		revokeBinding: (id: string) => request<void>('DELETE', `/agents/bindings/${id}`),
 		releaseJob: (j: { id: string; taskID: string; bindingID: string; taskRevision: number; mode: 'clarify' | 'implement'; scope: string }) =>
 			request<AgentJob>('POST', '/agents/jobs', j),
 		jobDetail: (id: string) => request<JobDetail>('GET', `/agents/jobs/${id}`),
@@ -1539,7 +1545,8 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 			request<void>('DELETE', `/planning/milestones/${milestoneID}/tasks/${taskID}`),
 
 		// Discovery (contracts/discovery.yaml)
-		search: (criteria: Criteria, cursor?: string | null) =>
+		/** `sort: 'recent'`: tasks only, last changed first, one page without a cursor. */
+		search: (criteria: Criteria & { sort?: 'recent' }, cursor?: string | null) =>
 			request<Page<SearchHit>>('GET', `/search${query({ ...criteria, cursor })}`),
 		listLabels: (cursor?: string | null) => request<Page<Label>>('GET', `/labels${query({ cursor, limit: 100 })}`),
 		createLabel: (name: string) => request<Label>('POST', '/labels', { name }),
@@ -1639,6 +1646,9 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		completeAttachment: (id: string, thread?: { questionID?: string; reviewID?: string }) =>
 			request<Attachment>('POST', `/attachments/${id}/complete`, thread ?? {}),
 		abortAttachment: (id: string) => request<void>('DELETE', `/attachments/${id}`),
+		/** Marks a completed file superseded (greyed out and folded) or valid again. */
+		setAttachmentSuperseded: (id: string, superseded: boolean) =>
+			request<Attachment>('POST', `/attachments/${id}/superseded`, { superseded }),
 		attachmentPreviewURL: (id: string) => `${base}/attachments/${id}/preview`,
 		attachmentDownloadURL: (id: string) => `${base}/attachments/${id}/download`,
 

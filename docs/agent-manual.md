@@ -1,4 +1,4 @@
-<!-- manual-version: 1.85.0 -->
+<!-- manual-version: 1.87.0 -->
 # Todolino agent manual
 
 This manual is written for coding agents (Claude Code and others) that work for a person through the Todolino MCP server. It is served by the MCP tool `get_manual`, the MCP resource `todo://manual` and `GET /v1/manual`. Fetch it once at the start of a session and re-read the section you need when unsure. The manual is versioned (see the first line); `get_manual` returns the version and a structured `conventions` object.
@@ -134,6 +134,12 @@ A project can switch steps off, choose a model and an effort per role and limit 
 - Larger files: `begin_attachment {taskID, filename, mediaType, size, checksum (SHA-256 hex), buildID, ...}` returns an `uploadURL` and a one-time `token`; send the bytes with `PUT <uploadURL>` and `Authorization: Bearer <token>`, then call `complete_attachment {attachmentID}`. The size limit of the instance applies (default 10 MiB).
 - `list_builds {taskID}` returns the build artifacts of a task. The overview groups screenshots by `buildID`.
 - Do not attach secrets, tokens or personal data in screenshots.
+
+## Replacing a file (superseded attachments, since 1.85.0)
+
+- When a newer version of a file replaces an older one (a revised PDF, a new screenshot), upload the new file under a clear name and mark the old one with `mark_attachment_superseded {attachmentID}` (scope `attachments:write`, REST `POST /v1/attachments/{id}/superseded {"superseded": true}`). Never upload copies named `UEBERHOLT-…` or delete the old file to signal this. The app shows superseded files greyed out and folded away; `superseded: false` makes a file valid again (reversible, no confirmation).
+- Attach the valid file directly to the review: upload it to the task, then pass its id in `attachmentIDs` of `request_review` (section "Reviews"), so the person sees exactly that file and never has to pick the right one out of similar names.
+- `list_attachments` and `get_attachment` return `createdAt` (upload time; absent on old files) and `supersededAt` (absent = valid). Skip superseded files when you look for the current version.
 
 ## Command center
 
@@ -431,6 +437,7 @@ All tool arguments are JSON objects; unknown fields are rejected. Ids are UUID s
 | `begin_task_upload` | attachments:write | Start an upload with a chosen role (reference, progress, result). |
 | `complete_task_upload` | attachments:write | Finish your own upload. |
 | `delete_attachment` | attachments:write | Class C: asks the person to confirm deleting an attachment. |
+| `mark_attachment_superseded` | attachments:write | Mark an attachment superseded (or valid again with `superseded: false`); shown greyed out and folded. |
 | `update_column` | tasks:write | Change a board column: name, color, done flag, position. |
 | `apply_column_template` | tasks:write | Class B: give a project without columns a column set (status, agent workflow or another project's). |
 | `reorder_tasks` | tasks:write | Set the manual order of the tasks of one status (classic board). |
@@ -458,12 +465,17 @@ All tool arguments are JSON objects; unknown fields are rejected. Ids are UUID s
 | `start_agent_job` | runs:write | Class B: queue a job through an existing repository binding (`no_binding`, `device_required`). Optional `releaseID` (UUID, idempotent) and `origin` (`manual` default, `scheduler`). |
 | `start_pipeline_execution` | runs:write | Class B: start the pipeline of a card on a paired Mac (`taskID, bindingID, executionID?`); owner rights; `execution_active`, `nothing_to_run`. |
 | `stop_agent_job` | runs:write | Cancel a job. |
+| `revoke_runner_binding` | runs:write | Revoke one project binding of your own Mac (`bindingID` from `list_runner_devices`): its open jobs are cancelled, it gets no more jobs; the device and its other bindings stay. |
 
 Prompts: `setup_project`, `sync_project`, `session_start` (see "Project onboarding and keeping Todolino current").
 
 Resources: `todo://manual` (this manual, Markdown), `todo://conventions` (JSON), and the template `todo://projects/{projectID}/structure`.
 
-**Changed in 1.85.0:** reactions on chat messages (card 8727B0D2, `contracts/collaboration.yaml` 1.2.0, `voice.yaml` 1.6.0, `oauth-mcp.yaml` 1.36.0). New tool `react_to_comment` (scope `comments:write`); `list_comments` and the comment list carry `reactions`. Rule: a pure receipt is a reaction, not a reply. The server's own receipts are reactions too: the hand-over of the Claude API assistant (`assistantState` `brain`) and "handed to the brain" for a spoken request (server reaction `forwarded`, note `Brain`), no longer a message in the channel.
+**Changed in 1.87.0:** reactions on chat messages (card 8727B0D2, `contracts/collaboration.yaml` 1.2.0, `voice.yaml` 1.6.0, `oauth-mcp.yaml` 1.37.0). New tool `react_to_comment` (scope `comments:write`); `list_comments` and the comment list carry `reactions`. Rule: a pure receipt is a reaction, not a reply. The server's own receipts are reactions too: the hand-over of the Claude API assistant (`assistantState` `brain`) and "handed to the brain" for a spoken request (server reaction `forwarded`, note `Brain`), no longer a message in the channel.
+
+**Changed in 1.86.0:** card 54374037, additive. New tool `revoke_runner_binding {bindingID}` (scope `runs:write`, REST `DELETE /v1/agents/bindings/{id}`) revokes a single runner binding instead of the whole device; revoked bindings no longer appear in `list_runner_devices`. Runner jobs already carried `taskID`.
+
+**Changed in 1.85.0:** superseded attachments (card 6E62CE6E, after 1.82.0 review files, 1.83.0 seats page and 1.84.0 deploy proposals, `contracts/attachments.yaml` 1.3.0, `oauth-mcp.yaml` 1.36.0), additive. New tool `mark_attachment_superseded {attachmentID, superseded?}` (scope `attachments:write`, REST `POST /v1/attachments/{id}/superseded`); attachments carry `createdAt` and `supersededAt`; new migration `AddAttachmentSuperseded` (one nullable column on `attachments`). Mark old files superseded instead of uploading `UEBERHOLT-` copies (section "Replacing a file").
 
 **Changed in 1.84.0:** one proposal per target and locks by git history (card 6D52838B, `contracts/deploy.yaml` 1.19.0, `oauth-mcp.yaml` 1.35.0), without new tools or scopes. `request_deploy` supersedes the older open plans of the same target (new state `superseded`, field `supersededBy`, answer field `replaced`, approve answers 409 `deploy_plan_superseded`). A server file whose content is in the git history of the planned commit no longer locks (`server_changed`, `unknown_server_state` and `server_newer` only for content found nowhere in that history); the compare marks such files `older` instead of `conflict`. See Deploy.
 

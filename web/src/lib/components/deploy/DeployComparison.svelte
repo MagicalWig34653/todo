@@ -10,7 +10,7 @@
 	import { api } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
 	import {
-		blockerText, canApprove, changedAnywayText, compareChoice, deployErrorText, endpointLabel, isDecidable, isFirstUploadLock, isOpenPlan, isWritable, planSource, transferFailureText,
+		blockerText, canApprove, changedAnywayText, compareChoice, deployErrorText, endpointLabel, isDecidable, isFirstUploadLock, isOpenPlan, isWritable, pendingLockText, planSource, transferFailureText,
 		type CompareFile, type DeployPartialUpload, type DeployCompareResult, type DeployGitHubInfo, type DeployPlan, type DeployTarget
 	} from '#lib/deploy.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
@@ -23,6 +23,8 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Select } from '#lib/components/ui/select/index.js';
 	import DeployDiffPanel from './DeployDiffPanel.svelte';
+	import DeployLockBox from './DeployLockBox.svelte';
+	import Lock from '@lucide/svelte/icons/lock';
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import Check from '@lucide/svelte/icons/check';
@@ -297,7 +299,9 @@
 		transferError = '';
 		try {
 			const known = chosen.map((c) => files.find((file) => key(file) === c.serverPath) ?? ({ ...c } as CompareFile));
-			toggleHistory();
+			// From the approval or the history: back to the compare view, where the pull request shows.
+			approval = null;
+			if (historyOpen) toggleHistory();
 			await fetchFiles({ files: known, blocks: [], commit: undefined }, from);
 		} catch (error) {
 			transferError = deployErrorText(error);
@@ -520,16 +524,17 @@
 				{/each}
 			{/if}
 		</ul>
-		{#each plan.blockers as blocker (blocker.serverPath)}
-			<p class="text-red-800 dark:text-red-300 text-sm [overflow-wrap:anywhere]">{blocker.serverPath}: {blockerText(blocker)}</p>
-		{/each}
-		{#if plan.blocked && plan.overridable}
-			<label class="flex items-center gap-2 text-sm">
-				<Checkbox bind:checked={approval.overwrite} data-testid="deploy-plan-override" />
-				{t(isFirstUploadLock(plan.blockers) ? 'deploy.plans.overrideFirst' : 'deploy.plans.override')}
-			</label>
-		{:else if plan.blocked}
-			<p class="text-sm">{t('deploy.plans.hardLocked')}</p>
+		{#if plan.blocked}
+			<!-- The same explanation, diff and pull request as on the history card, with the checkbox the text names (abnahme f-84961703, B1, B4). -->
+			<DeployLockBox {plan} targetID={target.id} serverLabel={target.name} busy={transferring} overrideWay={mayConfirm ? 'here' : null}
+				onfetch={canEdit ? (chosen, from) => void fetchFromPlan(chosen, from) : undefined}>
+				{#if plan.overridable}
+					<label class="flex min-h-11 items-center gap-2 font-medium">
+						<Checkbox bind:checked={approval.overwrite} data-testid="deploy-plan-override" />
+						{t(isFirstUploadLock(plan.blockers) ? 'deploy.plans.overrideFirst' : 'deploy.plans.override')}
+					</label>
+				{/if}
+			</DeployLockBox>
 		{/if}
 		{#if !approval.draft && !isDecidable(plan)}
 			<p class="text-muted-foreground text-sm">{t('deploy.plans.unasked')}</p>
@@ -598,7 +603,12 @@
 				<ul class="mt-1 divide-y">
 					{#each pending as plan (plan.id)}
 						<li class="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-							<span class="min-w-0 [overflow-wrap:anywhere]">{plan.requestedBy ?? plan.createdBy ?? t('deploy.variant.proposal')} · {changes(plan.files.length)}</span>
+							<div class="flex min-w-0 flex-col gap-1">
+								<span class="[overflow-wrap:anywhere]">{plan.requestedBy ?? plan.createdBy ?? t('deploy.variant.proposal')} · {changes(plan.files.length)}</span>
+								{#if pendingLockText(plan)}
+									<span class="text-warning flex items-center gap-1.5 text-xs font-medium [overflow-wrap:anywhere]" data-testid="deploy-pending-locked"><Lock class="size-3.5 shrink-0" aria-hidden="true" />{pendingLockText(plan)}</span>
+								{/if}
+							</div>
 							{#if canDeploy}<Button variant="outline" size="sm" disabled={transferring} onclick={() => void showApproval(plan)}>{t('deploy.variant.reviewPlan')}</Button>{/if}
 						</li>
 					{/each}
@@ -790,7 +800,7 @@
 						</div>
 						<div role="cell" class="file-action justify-self-center">
 							{#if !file.held && state !== 'same' && (writeEnabled || canFetch(file))}
-								<Select class={['max-w-[8.8rem] sm:max-w-none [&_select]:h-9 [&_select]:text-xs [&_select]:font-semibold',
+								<Select class={['max-w-[11rem] sm:max-w-none [&_select]:h-9 [&_select]:text-xs [&_select]:font-semibold',
 									choice === 'upload' ? '[&_select]:border-ui-accent/40 [&_select]:bg-ui-accent/10 [&_select]:text-ui-accent-ink'
 									: choice === 'delete' || choice === 'overwrite' ? '[&_select]:border-destructive/40 [&_select]:text-destructive'
 									: state === 'conflict' && choice === 'skip' && !prOf(file) ? '[&_select]:border-warning/40 [&_select]:text-warning' : '']}

@@ -1,8 +1,10 @@
 openapi: 3.0.3
 info:
   title: Todolino attachment REST API
-  version: 1.2.1
+  version: 1.3.0
   description: |
+    1.3.0 (card 6E62CE6E, additive): Attachment carries createdAt (upload time) and supersededAt; POST
+    /v1/attachments/{id}/superseded marks a completed file superseded or valid again (MCP: mark_attachment_superseded).
     Backend upload capability, valid for 15 minutes and one successful PUT.
     Maximum file size is 10485760 bytes by default (server setting ATTACHMENT_MAX_BYTES, 1024 to 134217728).
     Bytes are stored in the database by default (ATTACHMENT_STORAGE=database) or optionally in S3; the REST flow
@@ -107,6 +109,32 @@ paths:
         '404': { description: Missing or inaccessible attachment }
         '409': { description: Attachment is already complete }
         '502': { description: Storage failed; retry is safe }
+  /v1/attachments/{id}/superseded:
+    parameters:
+      - $ref: '#/components/parameters/AttachmentID'
+    post:
+      operationId: setAttachmentSuperseded
+      description: |
+        Marks a completed task attachment superseded (supersededAt = now; marking again keeps the first time) or valid
+        again (supersededAt = null). Needs edit rights on the task. The PWA shows superseded files greyed out and folded.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [superseded]
+              properties:
+                superseded: { type: boolean }
+      responses:
+        '200':
+          description: The updated attachment
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Attachment' }
+        '400': { description: invalid_superseded (body missing or not a boolean) }
+        '401': { description: Session required }
+        '404': { description: Missing, pending, task-less or inaccessible attachment }
   /v1/tasks/{id}/attachments:
     parameters:
       - name: id
@@ -220,3 +248,5 @@ components:
           properties:
             id: { type: string, format: uuid }
             status: { type: string, enum: [complete] }
+            createdAt: { type: string, format: date-time, description: Upload time; absent on rows from before 1.3.0 }
+            supersededAt: { type: string, format: date-time, description: Set when marked superseded; absent = valid }
