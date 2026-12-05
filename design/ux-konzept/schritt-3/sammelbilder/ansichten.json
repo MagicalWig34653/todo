@@ -24,7 +24,7 @@
  {
   "id": "aufgaben-heute",
   "title": "Bereich Aufgaben, Segment Heute",
-  "check": "Segment „Heute“ mit der Zahl 4, darunter genau 4 Karten: zuerst die zwei überfälligen (Datum rot, z. B. „Angebot nachfassen“ seit gestern), dann die zwei heute fälligen. Unterzeile „Heute fällig, Überfälliges zuerst.“"
+  "check": "Segment „Heute“ mit der Zahl 4, darunter genau 4 Karten: zuerst die zwei überfälligen (Datum rot, z. B. „Angebot nachfassen“ seit gestern), dann die zwei heute fälligen. Unterzeile „Überfälliges zuerst, dann heute Fälliges.“ (Stand main)"
  },
  {
   "id": "aufgaben-eingang",
@@ -79,12 +79,12 @@
  {
   "id": "leer-projekte",
   "title": "Leerzustand: neue Person ohne Projekte",
-  "check": "Ohne Projekte genau ein Hinweis „Noch keine Projekte“ und ein Knopf zum Anlegen: am Computer in der Seite (Seitenleiste nur mit dem kleinen „+“), am Handy unter „Meine Projekte“ (das „+“ daneben)."
+  "check": "Ohne Projekte genau ein Hinweis „Noch keine Projekte“ und darunter der beschriftete Knopf „Projekt hinzufügen“, am Computer wie am Handy (Abnahme Runde 2, N2). Das große „+“ oben legt eine Aufgabe an."
  },
  {
   "id": "einstellungen-ohne-admin",
   "title": "Einstellungen ohne Admin-Rechte",
-  "check": "Die ganze Liste einer Person ohne Admin-Rechte: „Teams“, „Agenten & Runner“ und die Gruppe „Hilfe“ sind da, die Gruppe „Verwaltung“ fehlt; ganz unten „Abmelden“."
+  "check": "Die ganze Liste einer Person ohne Admin-Rechte: „Teams“, „Agenten & Runner“ und die Gruppe „Hilfe“ sind da, die Gruppe „Verwaltung“ fehlt; ganz unten „Abmelden“. Am Handy steht die Tableiste unten wie in der App (N7)."
  },
  {
   "id": "laden",
@@ -94,6 +94,6 @@
  {
   "id": "fehler",
   "title": "Fehler: die Liste „Anstehend“ kann nicht geladen werden",
-  "check": "Statt „Keine anstehenden Fälligkeiten.“ steht „Konnte nicht geladen werden.“ mit dem Knopf „Erneut versuchen“ direkt in der Liste."
+  "check": "Statt „Keine anstehenden Fälligkeiten.“ steht „Konnte nicht geladen werden.“ mit dem Knopf „Erneut versuchen“ direkt in der Liste, in allen vier Feldern (N1). Oben meldet die Leiste „Der Server ist nicht erreichbar.“, weil die Anfrage für das Bild absichtlich abbricht."
  }
 ]

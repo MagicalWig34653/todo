@@ -847,13 +847,12 @@ struct WorkflowService: Sendable {
     static func builds(of taskIDs: [UUID], on db: any Database, limitPerTask: Int? = nil, chunkSize: Int = 500) async throws -> [UUID: [BuildArtifactDTO]] {
         guard !taskIDs.isEmpty else { return [:] }
         let size = max(1, chunkSize)
-        func chunked<T>(_ values: [T]) -> [[T]] { stride(from: 0, to: values.count, by: size).map { Array(values[$0..<min($0 + size, values.count)]) } }
         var artifacts: [BuildArtifact] = []
-        for chunk in chunked(taskIDs) { artifacts += try await BuildArtifact.query(on: db).filter(\.$taskID ~~ chunk).all() }
+        for chunk in taskIDs.chunked(into: size) { artifacts += try await BuildArtifact.query(on: db).filter(\.$taskID ~~ chunk).all() }
         guard !artifacts.isEmpty else { return [:] }
         artifacts.sort { ($0.createdAt ?? .distantPast, $0.id?.uuidString ?? "") > ($1.createdAt ?? .distantPast, $1.id?.uuidString ?? "") }
         var attachments: [UUID: Attachment] = [:]
-        for chunk in chunked(artifacts.map(\.attachmentID)) {
+        for chunk in artifacts.map(\.attachmentID).chunked(into: size) {
             for a in try await Attachment.query(on: db).filter(\.$id ~~ chunk).filter(\.$status == "complete").all() { attachments[try a.requireID()] = a }
         }
         var result: [UUID: [BuildArtifactDTO]] = [:]

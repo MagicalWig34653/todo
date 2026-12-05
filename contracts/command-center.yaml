@@ -33,7 +33,7 @@ info:
     Zugriff erscheinen nie. Nur bei Anfragen einer Person (Sitzung/REST, PWA-Seitenleiste); bei Verbindungen (MCP get_command_center)
     fehlt das Feld, das Handbuch bleibt unverändert.
 
-    1.15.0 (Karte 4667F414, additiv): POST /v1/tasks/{id}/review und das MCP-Werkzeug request_review nehmen optional attachmentIDs (1 bis 20 IDs fertiger Anhänge derselben Aufgabe, jeder Dateityp; Doppelte entfallen, Reihenfolge bleibt; sonst 422 invalid_review_attachments, nichts wird gespeichert). ReviewDTO und pendingReview der Karten tragen attachmentIDs; fehlt ohne Liste, ältere Clients ignorieren es. Die PWA zeigt an der Review nur diese Dateien und klappt die übrigen Anhänge der Karte ein. Migration AddReviewAttachments (task_reviews.attachment_ids TEXT/JSON, nullable). Handbuch 1.81.0.'
+    1.15.0 (Karte 4667F414, additiv): POST /v1/tasks/{id}/review und das MCP-Werkzeug request_review nehmen optional attachmentIDs (1 bis 20 IDs fertiger Anhänge derselben Aufgabe, jeder Dateityp; Doppelte entfallen, Reihenfolge bleibt; sonst 422 invalid_review_attachments, nichts wird gespeichert). ReviewDTO und pendingReview der Karten tragen attachmentIDs; fehlt ohne Liste, ältere Clients ignorieren es. Die PWA zeigt an der Review nur diese Dateien und klappt die übrigen Anhänge der Karte ein. Migration AddReviewAttachments (task_reviews.attachment_ids TEXT/JSON, nullable). Handbuch 1.82.0.'
 security:
 - bearerAuth: []
 - sessionCookie: []
