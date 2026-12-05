@@ -117,7 +117,7 @@ test('the way there: "Für dich", then "Mehr", then "Plätze" (navigation since 
 	for (const width of [390, 1280]) {
 		await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
 		await page.goto('/');
-		await page.getByTestId('area-forYou').click();
+		await page.getByTestId(width < 1024 ? 'tab-forYou' : 'area-forYou').click();
 		const entry = page.getByRole('navigation', { name: 'Weitere Ansichten' }).getByRole('link', { name: 'Plätze', exact: true });
 		await expect(entry).toBeVisible();
 		await entry.click();

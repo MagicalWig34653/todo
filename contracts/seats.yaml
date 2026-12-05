@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Todolino Plätze-Übersicht (Brain meldet Plätze, PWA zeigt sie)
-  version: 1.4.0
+  version: 1.5.0
   description: 'Karte 2E48429F, ADR 0036. Erster Schritt, nur lesend. Der Orchestrator ("Brain") meldet den Zustand seiner Arbeitsplätze als einen
     Schnappschuss je Konto (Upsert, jeder Aufruf überschreibt); die PWA liest ihn. Schreiben: REST PUT /v1/seats (Sitzung/Bearer) oder MCP
     report_seats (Scope tasks:write). Lesen: REST GET /v1/seats und MCP get_seats (Scope tasks:read). Der Schnappschuss gehört dem Konto, das ihn
@@ -35,7 +35,13 @@ info:
     1.4.0 (Karte 0812C8D9, additiv): Sofort-Platz. Die Person selbst gibt EINE Karte an ihren Sofort-Platz (PUT /v1/seats/instant, DELETE nimmt
     sie zurück; nur REST, kein MCP-Werkzeug). Nie gleichzeitig mit einem "startNow" der Warteschlange und nie bei belegtem oder gesperrtem Sofort-Platz (409 instant_busy, in beide Richtungen). GET und MCP get_seats liefern sie in "instant" (nur dem eigenen Konto, über MCP nur bei erlaubtem
     Projekt). Das Brain liest "instant" und startet die Karte (im Orchestrator noch nicht gebaut, Karte 08F8989E); will es nicht starten, meldet es den Platz als "blocked" mit blockReason; sobald seine Meldung einen Platz kind "instant", state "running" mit dieser taskID
-    enthält, ist die Vergabe erfüllt und wird gelöscht. Eine erledigte oder nicht mehr schreibbare Karte erscheint nicht.'
+    enthält, ist die Vergabe erfüllt und wird gelöscht. Eine erledigte oder nicht mehr schreibbare Karte erscheint nicht.
+    1.5.0 (Abnahme f-4db85d4a, additiv): Annahme der Meldung, wie tools/seats.py sie schickt. verdict auch als code (deutsch), je Platz
+    history (letzte 5 Schritte), im Kopf verdicts; diese drei sind nachsichtig (unlesbar → weggelassen, die Meldung bleibt gültig), weil
+    eine abgelehnte Meldung die Seite einfriert und der Melder nur bei invalid_arguments zurückfällt. Ohne orders werden Einträge der
+    Warteschlange mit priorityLabel "Lino-Auftrag" (reason "<Text> · <Stand>") zu orders und verlassen die Warteschlange. Mitglieder
+    sehen bei lesbaren Projekten das Lagebild des Platzes (activity bzw. job-Satz, verdict, history, waitingFor; Lino 4.12. 14:25),
+    sonst nur "belegt".'
 security:
 - bearerAuth: []
 - sessionCookie: []
@@ -243,6 +249,17 @@ components:
             free: {type: integer, minimum: 0, maximum: 1000, description: 'Freie Plätze.'}
             ready: {type: integer, minimum: 0, maximum: 1000, description: 'Bereite Karten.'}
             reason: {type: string, maxLength: 200, description: 'Grund des Brain in einem Satz.'}
+        verdicts:
+          type: object
+          nullable: true
+          description: '1.5.0 (Abnahme f-4db85d4a B4): Kopfzahlen des Brain über alle Plätze, auch die ohne Kachel (tools/seats.py). Nachsichtig:
+            ein unlesbarer Wert lässt das Feld weg, die Meldung bleibt gültig. freeDespiteReadyWork > 0 zeigt die PWA rot im Kopf.'
+          properties:
+            working: {type: integer, minimum: 0, maximum: 1000, nullable: true}
+            waiting: {type: integer, minimum: 0, maximum: 1000, nullable: true}
+            stuck: {type: integer, minimum: 0, maximum: 1000, nullable: true}
+            free: {type: integer, minimum: 0, maximum: 1000, nullable: true}
+            freeDespiteReadyWork: {type: integer, minimum: 0, maximum: 1000, nullable: true}
     Seat:
       type: object
       required: [id, kind, state]
@@ -265,13 +282,23 @@ components:
           items: {type: string, maxLength: 40}
           description: 'Kurze Marken, z. B. "Kubus-Vorrang".'
         activity: {type: string, maxLength: 160, nullable: true, description: '1.3.0: was der Auftrag gerade tut, ein Satz.'}
+        history:
+          type: array
+          maxItems: 5
+          nullable: true
+          items: {type: string, maxLength: 80}
+          description: '1.5.0 (Lino 4.12. 14:25): die letzten Schritte, älteste zuerst, je "HH:MM Schritt". Nachsichtig: mehr als 5 → die letzten 5,
+            zu lange werden gekürzt, Nicht-Texte fallen weg.'
         verdict:
           type: object
           nullable: true
           required: [kind]
-          description: '1.3.0: Urteil der Platzbewertung.'
+          description: '1.3.0: Urteil der Platzbewertung. 1.5.0: statt kind geht auch code (Form des Orchestrators: arbeitet|wartet_berechtigt|
+            wartet_grundlos|haengt|leiche); der Server speichert kind, bei wartet_berechtigt wird der Text nach "wartet:" zu worauf, since
+            entfällt (Zeit der Bewertung, nicht des Hängens). Nachsichtig: ein unlesbares Urteil fällt weg, die Meldung bleibt gültig.'
           properties:
             kind: {type: string, enum: [working, waiting, stuck, idle], description: 'arbeitet / wartet berechtigt / hängt / wartet grundlos.'}
+            code: {type: string, enum: [arbeitet, wartet_berechtigt, wartet_grundlos, haengt, leiche], description: '1.5.0, nur beim Melden.'}
             text: {type: string, maxLength: 120, nullable: true, description: 'Bei waiting: worauf (z. B. "Lino"); bei stuck: warum.'}
             since: {type: string, format: date-time, nullable: true}
         waitingFor:
@@ -362,7 +389,8 @@ components:
     SharedSeat:
       type: object
       required: [id, kind, state, otherProject]
-      description: 'Gefilterter Platz. Nie: job, tags, blockReason, Texte des Brain.'
+      description: 'Gefilterter Platz. Nie: tags, blockReason, Kopf, Aufträge. 1.5.0 (Lino 4.12. 14:25): bei lesbarem Projekt auch das Lagebild
+        (activity, sonst der Satz aus job; verdict, history, waitingFor); sonst nur "belegt" (otherProject) ohne Text.'
       properties:
         id: {type: string, description: '"<Art>-<Nummer>" wie gemeldet, sonst "Platz n".'}
         kind: {type: string, enum: [claude, codex]}
@@ -376,6 +404,18 @@ components:
         since: {type: string, format: date-time, nullable: true}
         deadline: {type: string, format: date-time, nullable: true}
         lastSign: {type: string, format: date-time, nullable: true}
+        activity: {type: string, nullable: true, description: '1.5.0, nur bei lesbarem Projekt und belegtem Platz.'}
+        verdict: {$ref: '#/components/schemas/SharedSeatVerdict'}
+        history: {type: array, items: {type: string}, nullable: true}
+        waitingFor: {type: object, nullable: true, description: 'Wie Seat.waitingFor, nur bei lesbarem Projekt.'}
+    SharedSeatVerdict:
+      type: object
+      nullable: true
+      required: [kind]
+      properties:
+        kind: {type: string, enum: [working, waiting, stuck, idle]}
+        text: {type: string, nullable: true}
+        since: {type: string, format: date-time, nullable: true}
     SharedQueueEntry:
       type: object
       required: [position, type, otherProject]

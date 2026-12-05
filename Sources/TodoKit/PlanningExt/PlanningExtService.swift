@@ -205,9 +205,7 @@ struct PlanningService: Sendable {
         let actorType: ActivityActorType = integrationGrant == nil ? .person : .integration
         let actorID = try integrationGrant ?? user.requireID()
         if let title = body.title {
-            let value = title.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !value.isEmpty, value.count <= 200 else { throw Abort(.badRequest, reason: "invalid_title") }
-            t.title = value
+            t.title = try boundedText(title, reason: "invalid_title")
         }
         if let details = body.description { t.details = details }
         if let status = body.status {

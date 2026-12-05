@@ -8,6 +8,41 @@
 - Bilder am Stand nach PR #38 (Weg über „Für dich“ → „Mehr“) samt gesperrt, Suche läuft/fehlgeschlagen, Hinweis, nur lesbar: `docs/screenshots/sofort-platz/`.
 - Offen: `08F8989E`; die selbst entschiedenen Punkte im ADR 0049 sind nicht bestätigt. Der Sofort-Platz liegt auf 390 px unter den Kopfkacheln (nicht im ersten Bildschirm).
 
+## Nachtrag 04.12.2026 – Blöcke holen (Karte `491F9845`, Erwartung f-15fd813d; Branch `k1/bloecke-holen`, kein Deploy)
+
+- Einzelne Abschnitte einer geänderten Server-Datei gehen per Pull Request ins Repo; der Rest der Repo-Datei bleibt Byte für Byte.
+- REST `.../pull` und `.../pull-request`, MCP `pull_server_changes` und `open_server_changes_pr`: neues Feld `blocks` (`deploy.yaml` 1.18.0, `oauth-mcp.yaml` 1.34.0, Handbuch 1.81.0). Keine Migration.
+- Wiederverwendet: Abschnittsadresse und Zeilen-Splicing des Teil-Uploads (`DeployPartialUpload`), nur in Gegenrichtung.
+- PWA, Diff im Deploy-Reiter: „Diesen Abschnitt holen“; mehrere Abschnitte und ganze Dateien in einem Pull Request. Rückfrage, Commit-Nachricht und Prüfkarte nennen „einzelne Abschnitte“.
+- Rot zuerst: Swift 3 Tests, 16 Fehlschläge; Vitest `deploy-branch` 1 Fehlschlag.
+- Offen: Apple-App kann noch keine Abschnitte holen.
+
+## Nachtrag 05.12.2026 – Doppelte Helfer je einmal (Karte `090F504D`, f-e53172a1; Branch `k2/helfer-zusammen`, kein Deploy)
+
+- IP-Zerlegung nur noch in `Security/IPAddress.swift`; die drei Sperrregeln bleiben getrennt, Deploy lehnt `[…]` weiter ab.
+- `boundedText`, `Array.chunked` (`SharedHelpers.swift`), `optionalString` (`MCP/JSONValue.swift`), `APNsSender.configured`. Verhalten unverändert.
+- Tests: `SharedHelperTests` (vor der Umsetzung 27 Fehlschläge mit Stubs); `swift test` 1482, 37 übersprungen, 0 Fehler auf `cb562a0c`, der Merge von main danach läuft in der CI; security-auditor (Sonnet) ohne neuen Befund.
+- Noch eine zweite APNs-Baustelle in `ServerSettings/SettingsRuntime.swift:130` (Datei gehört parallel PR #54), folgt nach dessen Merge.
+- Offen, vorbestehend, nicht geändert: der Parser schneidet bei eingebettetem NUL ab und verwirft jede `%`-Zone ungeprüft; führende Nullen (macOS/glibc) ungeprüft.
+
+## Nachtrag 04.12.2026 (27): Plätze-Lagebild, Nachforderung nach Abnahme f-4db85d4a (Block) (Karte `42EBA1D0`; Branch `plaetze-lagebild-2`; kein Deploy)
+
+- Befunde → Commits (Branch `plaetze-lagebild-2` ab `8c963ba9`):
+  - B1 (Server lehnt `verdict.code` ab) → `7bf311fd`: Alias code→kind, `verdict`/`history`/`header.verdicts` nachsichtig; Tests `94836f13` (`testOrchestratorReportAsSentIsAcceptedAndNormalised`, `testVerdictAndHistoryAreLenient`).
+  - B2 (kein Verlauf, „vor N Min.“) → `7bf311fd` (`history`) und `6e239a44` (Verlauf aufklappbar, „zuletzt aktiv HH:MM“).
+  - B3 (Vaty sieht nichts) → `7bf311fd`: `SharedSeat` mit `activity`, `verdict`, `history`, `waitingFor` bei lesbaren Projekten; Test `testMemberSeesTheSituationOfReadableProjectsOnly`, E2E `seats-orchestrator`.
+  - B4/B8 (echte Felder kommen nicht an) → `7bf311fd` (Lino-Aufträge aus `queue` → `orders`, Kartentitel statt Kurz-ID) und `6e239a44` („gerade:“ aus `job`, Kopfzahlen aus `header.verdicts`, rote Zeile aus `freeDespiteReadyWork`).
+  - B5 (Kontrast 3,99:1) → `6e239a44`: rote Zeile, „hängt“-Abzeichen und Zahl in `red-700`/`red-300` wie die überfälligen Fristen.
+  - B6/B7 (Zählregel, Widerspruch) → `6e239a44`: Hinweis „mit „wartet grundlos““ sichtbar; Warteschlange „leer“ statt „Nichts wartet. Alle Aufträge haben einen Platz.“.
+  - B9 (Kacheln nicht im ersten Blick) → `6e239a44`: Kacheln direkt unter dem Kopf, Aufträge darunter, Kopf verlinkt Überfällige.
+  - B10 (Nachweise) → `446bb7e9`: E2E `seats-orchestrator` mit originalgetreuer Meldung, Bilder hell/dunkel, 390/1280, Handy ganz, Verlauf, Vaty, Leerzustände.
+  - B11 → „1 erledigten Auftrag zeigen“. B12 (Ganzseitenbild) offen als Politur.
+- Verträge: `contracts/seats.yaml` 1.5.0, Handbuch 1.80.0.
+- Tests zuerst rot: Swift auf `94836f13` mit altem Server 8 Fehler (echte Meldung → `400 invalid_seats`), Vitest 10 rot.
+- Grün nach Merge von main (05.12., `56598553` + Merge): Swift 263 (1 übersprungen, 0 Fehler), Vitest 1178, svelte-check 0 Fehler; E2E `seats-real-report` 1, `seats-orchestrator` 8, `seats-situation` 7, `seats` 14, `seats-team` 17 (1 übersprungen), `seats-queue` 9, `seats-instant` 5.
+- Beleg B1: die echte Meldung von `tools/seats.py` (4.12. 23:40, unverändert) an eine Wegwerfinstanz: `PUT /v1/seats` 200, kein `invalid_seats`, 24/24 Plätze, 21/21 Urteile (`E2E_SEATS_REAL_REPORT=<datei>`, Spec `seats-real-report`).
+- Offen für die Orchestrator-Seite: `orders` als eigene Liste senden (die Brücke über `queue` ist Übergang); „wartet grundlos“ in `header.verdicts` getrennt zählen.
+
 ## Nachtrag 04.12.2026: Karte von Hand an den Sofort-Platz (`0812C8D9`, Erwartung f-1a854839; Backend + PWA, kein Deploy)
 
 - Neu: Auf der Plätze-Ansicht „Karte wählen“ am Sofort-Platz (Suche, ohne Drag-and-drop), „Vergeben“ mit „Zurücknehmen“. Entscheidungen: ADR 0049, Ergänzung.
@@ -20,6 +55,15 @@
 - Bilder (390 und 1280 px, hell und dunkel): `docs/screenshots/sofort-platz/`.
 - Gemergt am 05.12.: PR #43, `d0e9478d`. Auf `main` gruen: CI, Docker publish, Pages; E2E 136 von 137 Laeufen, alle Seat-Specs gruen. Rot nur `today-count` (seit PR #38, Fix in PR #52, nicht Teil dieser Karte).
 - Offen: Das Brain holt `instant` noch nicht ab (`08F8989E`); Server-Deploy bei Lino (neue Migration).
+
+## Nachtrag 05.12.2026 (29): Abnahme Runde 2 zu UX-Schritt 3 (Karte `BF97A6C6`, f-c0fd8b89, „Needs changes“)
+
+- **N2:** Am Handy zeigen leere „Projekte“ jetzt den beschrifteten Knopf „Projekt hinzufügen“ wie am Computer, der Hinweis steht nur einmal (`ProjectsView.svelte`, Commit `1ccbf6fd`). Test `e2e/projects-empty`: rot gegen `sha-073d793`, grün mit dem Fix (3/3), Erfolgsfall eingeschlossen (das neue Projekt öffnet sich).
+- **N1:** Für das Bild „Fehler“ lädt die Seite jetzt frisch und wartet fest auf die Meldung; vorher fing das Feld „Handy, dunkel“ den Platzhalter ein. Alle vier Felder zeigen „Konnte nicht geladen werden.“ mit „Erneut versuchen“.
+- **N5:** Alle Bilder sind auf dem Stand von main neu aufgenommen; „Heute“ zeigt die Unterzeile „Überfälliges zuerst, dann heute Fälliges.“.
+- **N7:** Für „ohne Admin“ wächst das Fenster auf die Seitenhöhe, statt eine ganzseitige Aufnahme zu machen; die Tableiste steht unten.
+- **Offen für spätere Schritte:** N3 (Kalender am Handy, B11), N4 (ein Team in den Einstellungen nicht vorgewählt), N6 (Kopfzeile Handy, Glocke → Schritt 4), N8 (Einstellungen doppelt → Schritt 6).
+- **Werkzeug:** `scripts/e2e-ci.sh` nimmt mit `E2E_WEB_ROOT=web/build` einen lokalen PWA-Build in das veröffentlichte Backend-Image. So lässt sich die PWA ohne Swift-Build und ohne `sparsam`-Platz prüfen.
 
 ## Nachtrag 05.12.2026 (28): UX-Schritt 3 auf main, E2E-Nachzügler `today-count` (Karte `BF97A6C6`)
 

@@ -27,6 +27,8 @@ struct DeployPublishRequest: Decodable {
     var branch: String?
     /// `owner/repo`, needed only when the operator allows several for the project.
     var repository: String?
+    /// Single sections of changed files, see `DeployPullRequest.blocks`; only without `files`.
+    var blocks: [DeployPartialUpload]?
 }
 
 struct DeployPublishFile: Content, Equatable { let path: String; let serverPath: String; let status: String; let size: Int; let sha256: String }
@@ -145,6 +147,8 @@ extension DeployService {
                                          defaultBytes: DeployPullLimits.defaultBytesREST)
         let rules = try DeployRulesDTO.decode(t.rules).rules()
 
+        let sections = try Self.validBlocks(request.blocks, rules: rules, selection: options.selection, hasManifest: manifest != nil)
+
         func refused(_ code: String) -> DeployPublishResult { DeployPublishResult(code: failure(t, code, "pull-request")) }
         let config: GitHubAppConfig
         let route: DeployGitHubRoute
@@ -175,8 +179,9 @@ extension DeployService {
 
             let conn = try connection(t, address: try await connectAddress(t))
             let listed = try await app.deployTransport.list(conn)
-            var outcome = try await Self.pull(repo: repo, server: listed, rules: rules, selection: options.selection, maxBytes: options.maxBytes,
-                                              defaultEOL: options.eol, repoEOL: fromGitHub ? Self.lineEndings(of: client) : nil) { paths in
+            var outcome = try await Self.pull(repo: repo, server: listed, rules: rules, selection: sections.selection, maxBytes: options.maxBytes,
+                                              defaultEOL: options.eol, repoEOL: fromGitHub ? Self.lineEndings(of: client) : nil,
+                                              blocks: sections.blocks, repoBytes: fromGitHub ? Self.blobBytes(of: client) : nil) { paths in
                 try await app.deployTransport.read(conn, paths: paths)
             }
             let changes = try await Self.changes(&outcome, root: rootTree, client: client)
@@ -238,7 +243,7 @@ extension DeployService {
             return refused(e.code)
         } catch let e as DeployTransportError {
             return refused(e.code)
-        } catch let e as any AbortError where DeployRefusal.codes.contains(e.reason) {
+        } catch let e as any AbortError where DeployRefusal.codes.contains(e.reason) || DeployPartialUpload.codes.contains(e.reason) {
             return refused(e.reason)
         }
     }

@@ -130,8 +130,7 @@ struct AuthController: RouteCollection {
 
     @Sendable func registerBegin(_ req: Request) async throws -> RegisterBeginResponse {
         let body = try req.content.decode(RegisterBeginRequest.self)
-        let name = body.displayName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty, name.count <= 100 else { throw Abort(.badRequest, reason: "invalid_display_name") }
+        let name = try boundedText(body.displayName, max: 100, reason: "invalid_display_name")
 
         var invitationID: UUID?
         if try await bootstrapOpen(req.db) {

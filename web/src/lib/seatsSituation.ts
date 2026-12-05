@@ -2,7 +2,7 @@
  * Seats page as a situation picture (card 42EBA1D0, card 382D5679; contracts/seats.yaml 1.3.0): verdict per seat, the four head numbers,
  * whom a seat waits for, the free seats despite ready cards, Lino's orders to the Brain and how long a check takes. Pure and testable.
  */
-import type { BrainOrder, QueueEntry, Seat, SeatsHeader, SeatVerdictKind, SeatWaitingFor } from './api.js';
+import type { BrainOrder, QueueEntry, Seat, SeatsHeader, SeatVerdict, SeatVerdictKind, SeatWaitingFor } from './api.js';
 import type { CardRef } from './cardRef.js';
 import type { MessageKey } from './i18n/de.js';
 import { t } from './i18n/index.js';
@@ -28,8 +28,11 @@ const sinceWords = (iso: string | null | undefined, ref: Date): string => {
 };
 const busy = (s: Pick<Seat, 'state'>) => s.state === 'running';
 
+/** What a verdict needs; own seats and a member's shared seat of a readable project (1.5.0) both have it. */
+type VerdictSeat = Pick<Seat, 'state' | 'since' | 'lastSign'> & { verdict?: SeatVerdict | null; waitingFor?: SeatWaitingFor | null };
+
 /** The verdict word of a busy seat; a seat that only reports `waitingFor` waits with reason. Null without a verdict (the tile then shows "belegt"). */
-export function seatVerdictInfo(s: Seat, ref: Date): VerdictInfo | null {
+export function seatVerdictInfo(s: VerdictSeat, ref: Date): VerdictInfo | null {
 	if (!busy(s)) return null;
 	const kind: SeatVerdictKind | null = s.verdict?.kind ?? (s.waitingFor ? 'waiting' : null);
 	if (!kind) return null;
@@ -43,10 +46,16 @@ export function seatVerdictInfo(s: Seat, ref: Date): VerdictInfo | null {
 	return { kind, text: age === null ? t('seats.verdict.stuck') : t('seats.verdict.stuckSince', { duration: durationText(age) }), tone: 'bad' };
 }
 
-/** Busy seats without a verdict count as working; "wartet grundlos" counts as stuck (it is not a justified wait). Blocked seats are not counted. */
-export function situationCounts(seats: readonly Seat[], header: Pick<SeatsHeader, 'hiddenRunning' | 'hiddenFree'> = {}): SituationCounts {
-	const hidden = (n: number | null | undefined) => (typeof n === 'number' && Number.isInteger(n) && n > 0 ? n : 0);
-	const c: SituationCounts = { working: hidden(header.hiddenRunning), waiting: 0, stuck: 0, free: hidden(header.hiddenFree) };
+const whole = (n: number | null | undefined) => (typeof n === 'number' && Number.isInteger(n) && n > 0 ? n : 0);
+
+/**
+ * Busy seats without a verdict count as working; "wartet grundlos" counts as stuck (it is not a justified wait). Blocked seats are not counted.
+ * With the Brain's own numbers over all seats (`header.verdicts`, tools/seats.py) those win, because hidden seats have no tile; the Brain counts
+ * "wartet grundlos" as waiting, so each visible one moves to stuck (Abnahme f-4db85d4a B4/B6). A number the Brain leaves out comes from the seats.
+ */
+export function situationCounts(seats: readonly Seat[], header: Pick<SeatsHeader, 'hiddenRunning' | 'hiddenFree' | 'verdicts'> = {}): SituationCounts {
+	const c: SituationCounts = { working: whole(header.hiddenRunning), waiting: 0, stuck: 0, free: whole(header.hiddenFree) };
+	let idle = 0;
 	for (const s of seats) {
 		// A card handed over by hand that has not started is none of the four (the summary line counts it as "vergeben").
 		if ((s as { assigned?: boolean }).assigned) continue;
@@ -56,8 +65,45 @@ export function situationCounts(seats: readonly Seat[], header: Pick<SeatsHeader
 		if (kind === 'working') c.working += 1;
 		else if (kind === 'waiting') c.waiting += 1;
 		else c.stuck += 1;
+		if (kind === 'idle') idle += 1;
 	}
-	return c;
+	const v = header.verdicts;
+	if (!v) return c;
+	const pick = (n: number | null | undefined, own: number) => (typeof n === 'number' && Number.isInteger(n) && n >= 0 ? n : own);
+	const waiting = pick(v.waiting, -1);
+	return {
+		working: pick(v.working, c.working),
+		waiting: waiting < 0 ? c.waiting : Math.max(0, waiting - idle),
+		stuck: typeof v.stuck === 'number' && v.stuck >= 0 ? v.stuck + (waiting < 0 ? 0 : Math.min(idle, waiting)) : c.stuck,
+		free: pick(v.free, c.free)
+	};
+}
+
+/** "gerade:" line (Lino 4.12. 14:25): the activity, else the Brain's job sentence (tools/seats.py writes it there); `job` only beside an activity. */
+export function seatNow(s: Pick<Seat, 'state' | 'activity' | 'job'>): { now: string; job: string } {
+	if (!busy(s)) return { now: '', job: '' };
+	const activity = s.activity?.trim() ?? '';
+	const job = s.job?.trim() ?? '';
+	return activity ? { now: activity, job } : { now: job, job: '' };
+}
+
+export interface HistoryStep { time: string; text: string }
+/** "22:41 CI grün" → time and step; oldest first, the last five. */
+export function historySteps(history: readonly string[] | null | undefined): HistoryStep[] {
+	return (history ?? [])
+		.map((line) => line.trim())
+		.filter(Boolean)
+		.slice(-5)
+		.map((line) => {
+			const m = /^(\d{1,2}:\d{2})\s+(.+)$/.exec(line);
+			return m ? { time: m[1]!, text: m[2]! } : { time: '', text: line };
+		});
+}
+
+/** The Brain repeats its verdict as a tag ("wartet: Rechenlauf", "hängt seit 21:40"); beside the verdict badge that would stand twice. */
+const VERDICT_TAG = /^(arbeitet|wartet grundlos|wartet:.*|hängt( seit .*)?)$/i;
+export function visibleTags(tags: readonly string[] | null | undefined, hasVerdict: boolean): string[] {
+	return (tags ?? []).map((x) => x.trim()).filter((x) => x && !(hasVerdict && VERDICT_TAG.test(x)));
 }
 
 export const waitsForMe = (s: Seat, userID: string | null | undefined): boolean => !!userID && busy(s) && s.waitingFor?.personID === userID;
@@ -90,9 +136,14 @@ export function waitingRef(s: Pick<Seat, 'waitingFor' | 'taskID'>): CardRef | nu
 /** "Zur Rückfrage", "Zum Review", "Zur Freigabe", "Zur Karte". */
 export const waitingOpenText = (r: CardRef): string => t(`seats.waitingOpen.${r.type === 'confirmation' ? 'confirmation' : r.type}` as MessageKey);
 
-/** The red head line; null when no seat lies idle. */
-export function idleWithWorkText(i: SeatsHeader['idleWithWork']): string | null {
-	if (!i || i.free <= 0) return null;
+/** The red head line; null when no seat lies idle. Without `idleWithWork` the Brain's `verdicts.freeDespiteReadyWork` says it (tools/seats.py). */
+export function idleWithWorkText(h: Pick<SeatsHeader, 'idleWithWork' | 'verdicts'> | null | undefined): string | null {
+	const i = h?.idleWithWork;
+	if (!i) {
+		const n = whole(h?.verdicts?.freeDespiteReadyWork);
+		return n > 0 ? t('seats.idle.ready', { seats: n === 1 ? t('seats.idle.seatOne') : t('seats.idle.seats', { count: n }) }) : null;
+	}
+	if (i.free <= 0) return null;
 	const seats = i.free === 1 ? t('seats.idle.seatOne') : t('seats.idle.seats', { count: i.free });
 	const cards = i.ready === 1 ? t('seats.idle.cardOne') : t('seats.idle.cards', { count: i.ready });
 	return t('seats.idle.text', { seats, cards, reason: i.reason });
@@ -102,6 +153,8 @@ export interface OrderRow { order: BrainOrder; overdue: boolean; status: string;
 export interface OrdersView { active: OrderRow[]; done: OrderRow[]; overdue: number }
 
 const STATUS_RANK = { question: 0, open: 1, assigned: 2, done: 3 } as const;
+/** "Nr. 7", else a short id like "L-3b04" (Lino's order book); a long id (UUID) is no label. */
+const orderLabel = (o: BrainOrder): string | null => (o.number ? t('seats.orders.number', { number: o.number }) : o.id.length <= 12 ? o.id : null);
 
 /** Overdue first (oldest deadline on top), then questions to the person, open, assigned; done ones apart. Ties keep the reported order. */
 export function ordersView(orders: readonly BrainOrder[] | null | undefined, ref: Date): OrdersView {
@@ -109,7 +162,7 @@ export function ordersView(orders: readonly BrainOrder[] | null | undefined, ref
 		const due = order.status === 'done' ? null : deadlineInfo(order, ref);
 		const status =
 			order.status === 'assigned' && order.job?.trim() ? t('seats.orders.status.assignedTo', { job: order.job.trim() }) : t(`seats.orders.status.${order.status}` as MessageKey);
-		const row: OrderRow = { order, overdue: !!due?.overdue, status, deadline: due?.text ?? null, label: order.number ? t('seats.orders.number', { number: order.number }) : null };
+		const row: OrderRow = { order, overdue: !!due?.overdue, status, deadline: due?.text ?? null, label: orderLabel(order) };
 		return { row, index };
 	});
 	const active = rows
