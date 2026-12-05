@@ -3,10 +3,16 @@
 ## Nachtrag 05.12.2026 (28): Plätze-Lagebild, Runde 3 nach Abnahme R2 f-4db85d4a (Karte `42EBA1D0`; Branch `plaetze-lagebild-3`, PR #57; kein Deploy)
 
 - N1 Kopf eindeutig: jeder Platz zählt einmal nach seinem eigenen Urteil (Zeile „X von N frei · M belegt · davon K ohne Urteil des Brain. Jeder Platz zählt einmal.“), vier Zellen. Der Notiz-Teil „arbeitet/wartet/hängt/frei“ und „Belegt N, M arbeiten“ wird ausgefiltert (`brainNote`). Absprache mit dem Brain (Kommentar 791E3FDE, Antwort 05.12.): `idleWithWork {free, ready, reason}` nur bei freien Plätzen trotz Arbeit, `reason` darf fehlen; das Brain baut das in `tools/seats.py`. `header.verdicts` bleibt, wird nicht angezeigt. Commits `e0b5aa5b`, `75b400a2`, `57cb15ef`.
-- N2 rote Zeile nennt `idleWithWork.reason`; ohne Grund „Das Brain nennt keinen Grund.“; `idleWithWork` ohne/leeren `reason` wird nicht mehr mit `invalid_seats` abgelehnt (Vertrag 1.6.0, Handbuch 1.82.0).
+- N2 rote Zeile nennt `idleWithWork.reason`; ohne Grund „Das Brain nennt keinen Grund.“; `idleWithWork` ohne/leeren `reason` wird nicht mehr mit `invalid_seats` abgelehnt (Vertrag 1.6.0, Handbuch 1.83.0).
 - N3 Auftrag „vergeben: f-…“ zeigt die Karte des Platzes/Eintrags mit dieser f-ID; „Frage XXXXXXXX-XX“ wird zur offenen Frage aufgelöst (`questionID`, Fragetext, „Frage beantworten“ öffnet sie). N5 „Kontingent“ als sechstes Sperrwort (`quota`).
 - N4/N6: Handy-Ganzseitenbilder ohne verdeckende Leiste, jedes Bild mit „Hier prüfen: …“ (24 Anhänge an `42EBA1D0`, Build `57cb15ef`); Seitenleiste am Computer reicht bis unten.
 - Belege: Rot lokal gebündelt (alte Serverdateien zurückgesetzt): 11 Fehlschläge; grün: Swift 265 (0 Fehler), echte Meldung 200, 24/24 Plätze, 21/21 Urteile; E2E seats-orchestrator 9, -situation 7, seats 14, -team 17, -queue 9, -instant 5; Vitest 1180; svelte-check 0 Fehler.
+
+## 05.12.2026: Review nennt die anzusehenden Anhänge (Karte `4667F414`, f-c08545c4, Branch `k1/review-anhaenge`)
+
+- `request_review` (MCP und REST) nimmt optional `attachmentIDs` (1 bis 20 fertige Anhänge derselben Karte, jeder Typ; sonst 422 `invalid_review_attachments`). Vertrag `command-center.yaml` 1.15.0, Handbuch 1.82.0, Migration `AddReviewAttachments`.
+- PWA: die Review zeigt nur diese Dateien; die übrigen Anhänge der Karte sind unter „Übrige Anhänge der Karte (n)“ eingeklappt. Im Karten-Chat sind die reinen Datei-Nachrichten dann ebenfalls eingeklappt. Ohne Liste wie bisher. Apple-App unverändert.
+- Tests: `ReviewAttachmentsTests` (rot: 23 Fehlschläge vor der Umsetzung), E2E `web/e2e/review-attachments.spec.ts`; Bilder `docs/screenshots/4667f414/`. Kein Deploy.
 
 ## Nachtrag 05.12.2026: Abnahme „Needs changes“ am Sofort-Platz (`0812C8D9`, f-1a854839; nur PWA und Texte)
 
@@ -14,6 +20,8 @@
 - Ein Wort „Vergeben“: Summenzeile „… · 0 belegt · 1 vergeben“, im Lagebild nicht gezählt.
 - Ablehnung: eine Meldung mit Kartentitel; fehlgeschlagene Suche hat „Erneut versuchen“.
 - Bilder am Stand nach PR #38 (Weg über „Für dich“ → „Mehr“) samt gesperrt, Suche läuft/fehlgeschlagen, Hinweis, nur lesbar: `docs/screenshots/sofort-platz/`.
+- Grün: lokal Vitest, svelte-check, E2E `seats-instant` 8, `seats` 14, `-situation` 7, `-team` 17, `-queue`, `-orchestrator`; PR #60 gemergt (`e77ffa7e`), CI und E2E auf `main` grün.
+- Randbefund: `seats.spec` ist mit `SEATS_REAL=1` rot (der Server ergänzt seit `seats.yaml` 1.5.0 den Kartentitel); CI läuft ohne die Variable.
 - Offen: `08F8989E`; die selbst entschiedenen Punkte im ADR 0049 sind nicht bestätigt.
 
 ## Nachtrag 05.12.2026: Flake `cold-start-requests` (11 statt 10 Aufrufe) behoben (Karte `73582398`, f-f746f584; nur PWA, kein Deploy)
@@ -63,7 +71,7 @@
 ## Nachtrag 04.12.2026: Karte von Hand an den Sofort-Platz (`0812C8D9`, Erwartung f-1a854839; Backend + PWA, kein Deploy)
 
 - Neu: Auf der Plätze-Ansicht „Karte wählen“ am Sofort-Platz (Suche, ohne Drag-and-drop), „Vergeben“ mit „Zurücknehmen“. Entscheidungen: ADR 0049, Ergänzung.
-- Server: `PUT/DELETE /v1/seats/instant`, `instant` in `GET /v1/seats` und `get_seats` (`contracts/seats.yaml` 1.4.0, Migration `CreateSeatAssignments`, Handbuch 1.79.0).
+- Server: `PUT/DELETE /v1/seats/instant`, `instant` in `GET /v1/seats` und `get_seats` (`contracts/seats.yaml` 1.4.0, Migration `CreateSeatAssignments`, Handbuch 1.81.0).
 - Mit der Warteschlange (`15E7AF83`): nie Wunsch `startNow` und Karte von Hand zugleich (`409 instant_busy`); der Kasten zeigt „Vergeben“.
 - Test zuerst rot: Commit `aa677db2`.
 - Nachgebessert aus der Selbstabnahme: Der Platz heißt auch beim Laufen „Dein Platz“; eine abgelehnte Karte verschwindet aus der Trefferliste (Tests `30d15201`; rot belegt nur der Unit-Test, die E2E-Rot-Probe brach schon beim Typ-Check ab).
@@ -162,6 +170,16 @@
   - Vitest 85 Dateien / 1153, `svelte-check` 0 Fehler.
   - E2E lokal: `seats` 14, `seats-queue` 9 (+1 übersprungen), `seats-team` 17; `seats-situation` fand einen Leerzeichen-Fehler (`708170ef`), Neulauf mit Bildern siehe Karte.
 - **Offen:** Orchestrator-Seite (`seats.py`, `lino_auftraege.py`, HITL-Kind) meldet die Felder noch nicht; Feldnamen als Kommentar an Karte 42EBA1D0. Apple folgt später. UX-Schritt 4 bindet `SituationHead`/`BrainOrders` ein statt nachzubauen.
+
+## Nachtrag 05.12.2026 – Zeitanzeige, Abnahme Runde 3 (Karte `330C57F8`, f-db3b4659; Branch `t3/zeitanzeige-r3`, kein Deploy)
+
+- Anlass: Abnahme R2 (`runtime/abnahmen/f-db3b4659.md`) mit einem mittleren Befund und Nits. Lino hatte C0669DC8 schon angenommen, hat aber die Änderungen aus R2 noch nicht gesehen.
+  - **Leerzeichen vor „·“:** Svelte kürzt Leerzeichen am Anfang eines `{#if}` weg, deshalb steht dort jetzt `{' · '}`. Betroffen sind 8 Stellen: CardDetailBody, ForYouView, CardReport, ProjectTransferDialog, DeployComparison (2×), QuestionAnswer und ReviewDecision (`354f2b4e`).
+  - **Board-Karte:** Sie behält bewusst die Kurzform „geändert“. „zuletzt geändert gerade eben“ passt in schmalen Spalten nicht (E2E-Prüfung „nicht abgeschnitten“ war rot), die Begründung steht in `TaskTimes.svelte` (`197a2ac6`).
+  - **Zeitangabe bricht nicht in sich um:** Am Handy stand „vor 2 / Std.“ auf zwei Zeilen, jetzt hat `<time>` `whitespace-nowrap` (Test `43574318`, Behebung `a57c5a3d`).
+  - **Bilder:** 8 neue Bilder „Runde 3“ aus einem gealterten Datensatz (Aufgabe vor 3 Tagen erstellt, vor 2 Std. geändert, Review vor 3 Std. angefragt, vor 2 Std. entschieden). Die 8 Bilder aus Runde 1 sind zum Löschen beantragt (delete_attachment); die Bestätigung durch Lino steht aus.
+- **Prüfung:** Tests zuerst (`8dc87f74`, `43574318`), E2E jeweils rot belegt. E2E `timestamps` grün auf `e058cd3f` (= `a57c5a3d` vor dem Rebase): Chromium, WebKit und mobile Safari je 8/8. vitest timestamps 14/14, svelte-check 0 Fehler.
+- **Lehre:** Ein fremdes Wegwerf-Backend auf demselben Port lässt die E2E-Registrierung scheitern („Code ungültig“). Vor dem Start den Port prüfen.
 
 ## Nachtrag 04.12.2026 (spät) – Zeitanzeige, Abnahme Runde 2 (Karte `330C57F8`, f-db3b4659; Branch `t3/zeitanzeige-r2`, kein Deploy)
 

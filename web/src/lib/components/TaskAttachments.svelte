@@ -11,9 +11,16 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 
 	/** `readOnlyReason`: without edit rights the list stays, the upload is replaced by this reason. */
-	let { taskID, onchanged, readOnlyReason }: { taskID: string; onchanged?: () => unknown; readOnlyReason?: string } = $props();
+	/** `folded`: attachment IDs shown elsewhere (by the pending review). With them the other files start folded away. */
+	let { taskID, onchanged, readOnlyReason, folded = [] }: { taskID: string; onchanged?: () => unknown; readOnlyReason?: string; folded?: string[] } = $props();
 
 	let items = $state<Attachment[]>([]);
+	const folding = $derived(folded.length > 0);
+	const shown = $derived.by(() => {
+		const hide = new Set(folded.map((id) => id.toLowerCase()));
+		return items.filter((a) => !hide.has(a.id.toLowerCase()));
+	});
+	let open = $state(false);
 	let role = $state<AttachmentRole>('reference');
 	let busy = $state(false);
 	let loaded = $state(false);
@@ -81,6 +88,7 @@
 				throw err;
 			}
 			await load();
+			open = true;
 		});
 		busy = false;
 		if (ok && input) input.value = '';
@@ -94,8 +102,9 @@
 	{:else if loadFailed && items.length === 0}
 		<p class="text-destructive text-xs" role="alert" data-testid="attachments-error">{t('common.loadFailed')} <button type="button" class="underline" onclick={() => attempt(load)}>{t('common.retry')}</button></p>
 	{:else if items.length === 0}<p class="text-muted-foreground text-xs">{t('attachments.empty')}</p>{/if}
+	{#snippet list()}
 	<ul class="flex flex-wrap gap-2">
-		{#each items as a (a.id)}
+		{#each shown as a (a.id)}
 			<li class="w-40 rounded-md border p-1 text-xs" data-testid="attachment">
 				{#if isImage(a.mediaType)}
 					<a href={api.attachmentPreviewURL(a.id)} target="_blank" rel="noopener">
@@ -115,6 +124,15 @@
 			</li>
 		{/each}
 	</ul>
+{/snippet}
+	{#if !folding}
+		{@render list()}
+	{:else if shown.length > 0}
+		<details class="rounded-lg border" bind:open data-testid="attachments-folded">
+			<summary class="cursor-pointer px-3 py-2 text-sm font-medium">{t('cc.review.files.others', { count: shown.length })}</summary>
+			<div class="px-3 pb-3">{@render list()}</div>
+		</details>
+	{/if}
 	<!-- The native file field stays hidden (it would speak the browser's language); the button opens it and the
 	     chosen file uploads at once, so there is never an active "Hochladen" without a file. -->
 	{#if readOnlyReason}

@@ -24,7 +24,9 @@
 	 * `thread` selects whose chat it is: the task's own (default) or one question's / review's.
 	 */
 	/** `readOnlyReason`: without the role to comment the history stays, the composer is replaced by this reason. */
-	let { taskID, onchanged, chat = false, onattached, thread = 'task', readOnlyReason }: { taskID: string; onchanged?: () => unknown; chat?: boolean; onattached?: () => unknown; thread?: CommentThread; readOnlyReason?: string } = $props();
+	let { taskID, onchanged, chat = false, onattached, thread = 'task', readOnlyReason, foldFiles = false }: { taskID: string; onchanged?: () => unknown; chat?: boolean; onattached?: () => unknown; thread?: CommentThread; readOnlyReason?: string; foldFiles?: boolean } = $props();
+	/** `foldFiles`: messages that only carry files start folded away (a pending review names the ones to look at, card 4667F414). */
+	let showFiles = $state(false);
 	const threadKey = $derived(JSON.stringify(thread));
 	let fileInput = $state<HTMLInputElement | null>(null);
 	let attaching = $state(false);
@@ -34,6 +36,7 @@
 		if (!file) return;
 		attachProblem = null;
 		attaching = true;
+		showFiles = true;
 		try {
 			await attempt(async () => {
 				try {
@@ -166,8 +169,12 @@
 {/snippet}
 
 {#snippet bubbles()}
+	{@const fileCount = foldFiles ? items.filter((c) => c.kind === 'attachment').length : 0}
+	{#if fileCount > 0}
+		<button type="button" class="text-ui-accent-ink self-start text-sm font-medium underline" aria-expanded={showFiles} data-testid="chat-files-toggle" onclick={() => (showFiles = !showFiles)}>{t(showFiles ? 'cc.review.files.chatHide' : 'cc.review.files.chatShow', { count: fileCount })}</button>
+	{/if}
 	<ul class="flex max-h-80 min-h-0 flex-col gap-3 overflow-y-auto py-1" bind:this={scroller} {onscroll} data-testid="chat-history" aria-live="polite">
-		{#each items as c (c.id)}
+		{#each foldFiles && !showFiles ? items.filter((c) => c.kind !== 'attachment') : items as c (c.id)}
 			{@const mine = isMine(c)}
 			{@const agent = c.authorKind === 'agent'}
 			<li class="flex max-w-[85%] flex-col gap-0.5 {mine ? 'items-end self-end' : 'items-start self-start'}" data-testid="comment" data-author-kind={agent ? 'agent' : 'person'} data-mine={mine}>

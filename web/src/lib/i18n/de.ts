@@ -1001,6 +1001,12 @@ export const de = {
 	'cc.review.title': 'Review angefordert von {who}',
 	'cc.review.note': 'Notiz (nötig bei Änderungswunsch)',
 	'cc.review.accept': 'Freigeben',
+	'cc.review.files.chatShow': 'Datei-Nachrichten einblenden ({count})',
+	'cc.review.files.chatHide': 'Datei-Nachrichten ausblenden ({count})',
+	'cc.review.files.title': 'Zum Ansehen ({count})',
+	'cc.review.files.missing': 'Nicht mehr vorhandene Dateien: {count}',
+	'cc.review.files.open': 'Groß ansehen',
+	'cc.review.files.others': 'Übrige Anhänge der Karte ({count})',
 	'cc.review.sendHint': 'Senden fordert Änderungen an.',
 	'cc.review.changes': 'Änderungen anfordern',
 	'cc.review.noteRequired': 'Bitte beschreibe, was geändert werden soll.',
@@ -1676,7 +1682,7 @@ export const de = {
 	// The task's own times next to a question's or review's "gestellt"/"angefragt" (card 330C57F8, finding B3).
 	'time.taskCreated': 'Aufgabe erstellt',
 	'time.taskUpdated': 'Aufgabe zuletzt geändert',
-	// Short form on board cards, after "erstellt …" on the same line.
+	// Short form of "zuletzt geändert" on board cards: the long form does not fit a narrow column (finding B4, round 3).
 	'time.changed': 'geändert',
 	// Confirmation over an answered card before it collapses (card E6895483).
 	'settle.answered': 'Beantwortet: „{answer}“',

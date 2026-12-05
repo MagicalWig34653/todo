@@ -1,9 +1,14 @@
 # Arbeitsplan
 
+## Checkpoint 05.12.2026: Anhänge am Review (`4667F414`, f-c08545c4)
+
+- Stand: Server, PWA, Vertrag und Handbuch auf `k1/review-anhaenge`; Details in STATUS.
+- PR #58; Merge nach grüner CI. Kein Deploy, kein TestFlight. Nach dem Merge: Abnahme.
+
 ## Checkpoint 05.12.2026 – Sofort-Platz Nachforderung (`0812C8D9`, f-1a854839)
 
-- **Stand:** Befunde der Abnahme umgesetzt (Branch `t3/k2-sofort-platz`), Details in STATUS „Nachtrag 05.12.2026“.
-- **Nächster Schritt:** E2E, PR, CI auf dem Endstand, Fertigmeldung mit Inventar.
+- **Stand:** Befunde der Abnahme umgesetzt und gemergt (PR #60, `e77ffa7e`); CI und E2E auf `main` für diesen Commit grün (Läufe 47504732669, 47504880215). Details in STATUS „Nachtrag 05.12.2026“. Kein Deploy.
+- **Nächster Schritt:** erneute Abnahme (f-1a854839). Danach `08F8989E` (Orchestrator holt die Vergabe ab, Kacheltexte mitändern); offene Entscheidungen siehe ADR 0049.
 
 ## Checkpoint 05.12.2026 – Doppelte Helfer (`090F504D`, f-e53172a1)
 
@@ -17,6 +22,11 @@
 ## Checkpoint 05.12.2026 (27): Plätze-Lagebild, Nachforderung (`42EBA1D0`, f-4db85d4a)
 - Stand: Branch `plaetze-lagebild-2` (PR #49), Befunde B1–B11 umgesetzt (STATUS Nachtrag 27), main zweimal eingemischt. Grün: Swift 263 (0 Fehler), Vitest 1178, E2E seats-real-report/-orchestrator/-situation/seats/-team/-queue/-instant; echte Meldung von `tools/seats.py` an Wegwerfinstanz: 200, 24/24 Plätze, 21/21 Urteile.
 - Nächstes: Merge PR #49, Bilder an der Karte, Fertigmeldung f-4db85d4a, erneute Abnahme. Orchestrator-Seite: `orders` als eigene Liste, „wartet grundlos“ getrennt in `header.verdicts`. Kein Deploy.
+
+## Checkpoint 05.12.2026 – Zeitanzeige Abnahme R3 (`330C57F8`)
+
+- **Stand:** Nits aus R2 behoben (`354f2b4e`, `197a2ac6`, `a57c5a3d`); 8 Bilder „Runde 3“ an der Karte. Details in STATUS „Abnahme Runde 3“.
+- **Nächster Schritt:** PR nach main, CI prüfen, Fertigmeldung f-db3b4659. Offen: Löschbestätigungen der Bilder aus Runde 1 durch Lino.
 
 ## Checkpoint 04.12.2026 (spät) – Zeitanzeige Abnahme R2 (`330C57F8`)
 
