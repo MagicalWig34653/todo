@@ -156,7 +156,7 @@ actor RealtimeConversation {
     static let consentWait: UInt64 = 3_000_000_000
 
     /// true = yes, false = no, nil = neither. The first word decides; "warum nicht" is a yes, a request for more is neither.
-    static func consent(_ words: [String]) -> Bool? {
+    static func consent(_ words: [String], proposed: String? = nil) -> Bool? {
         guard let first = words.first else { return nil }
         if noWords.contains(first) || words.contains("nein") || words.contains("falsch") { return false }
         if words.contains(where: { holdWords.contains($0) }) { return nil }
