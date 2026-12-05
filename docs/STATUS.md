@@ -98,7 +98,7 @@
   - **B7:** Die Langdruck-Blase steht rechts neben der Zeit, ohne Platz darüber, sonst darunter.
   - **B8:** Die genaue Zeit endet auf MEZ/MESZ statt GMT+1/GMT+2 (`formatTimestamp`, aus dem Offset abgeleitet).
   - **B1, B2, B9:** neue Bilder mit gealterten Beispieldaten („Beispielprojekt“, Zeiten per SQLite zurückgesetzt), ohne inszenierte Entscheidungen, Markierung innen.
-- **Prüfung:** Tests zuerst `725cbcb6`. vitest rot (4×), E2E auf `725cbcb6` rot (Tooltip „GMT+1“). Umsetzung `2c62b96b`, `b9e723ae`; vitest 1143/1143, svelte-check 0 Fehler.
+- **Prüfung:** Tests zuerst `2012bde0` (vor dem Rebase `725cbcb6`). vitest rot (4×), E2E auf `725cbcb6` rot (Tooltip „GMT+1“). Umsetzung `2f048488`, `93395117`; vitest 1165/1165 (nach Rebase), svelte-check 0 Fehler. E2E `timestamps` (8 Tests) Chromium, WebKit, mobile Safari je 8/8 grün (`7faf7eb3`). 14 Bilder an der Karte (Build `b9e723ae` = `93395117` vor Rebase).
 - **Wegwerf-Instanz:** nicht dauerhaft gestartet (keine liegengelassenen Prozesse). Nachbau: natives Backend mit frischer SQLite und `WEB_ROOT=web/build` wie `scripts/web-check.sh`.
 >>>>>>> 1c4512ad (330C57F8 Abnahme R2: STATUS, ARBEITSPLAN, ENTSCHEIDUNGEN)
 
