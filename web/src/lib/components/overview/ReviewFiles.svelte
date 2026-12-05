@@ -16,16 +16,19 @@
 	let viewing = $state<Attachment | null>(null);
 	/** Up to two files are shown large; more become a grid of tiles so a list of reviews stays short. */
 	const tiles = $derived(ids.length > 2);
-	/** In tiles, the first six show; the rest wait behind one button so a review in a list stays a screen high. */
+	/**
+	 * In tiles, the first six show; the rest wait behind one button so a review in a list stays a screen high. A PDF
+	 * among the rest still shows (a concept is what the person usually wants to read, Abnahme Runde 3 B4).
+	 */
 	const FIRST = 6;
 	let all = $state(false);
-	const visible = $derived(files && tiles && !all ? files.slice(0, FIRST) : (files ?? []));
 	/** Tiles shorten in the middle, so -r2/-r3 and the extension stay visible; the tooltip has the full name (card 6E62CE6E). */
 	const short = $derived.by(() => {
 		const list = files ?? [];
 		const names = shortNames(list.map((a) => a.filename), 22);
 		return new Map(list.map((a, i) => [a.id, names[i]]));
 	});
+	const visible = $derived(files && tiles && !all ? files.filter((a, i) => i < FIRST || !isImage(a.mediaType)) : (files ?? []));
 
 	async function load() {
 		failed = false;
@@ -46,14 +49,14 @@
 	});
 </script>
 
-<section class="flex min-w-0 flex-col gap-1.5" data-testid="review-files">
+<section class="@container flex min-w-0 flex-col gap-1.5" data-testid="review-files">
 	<h3 class="text-sm font-semibold">{t('cc.review.files.title', { count: ids.length })}</h3>
 	{#if failed}
 		<p class="text-destructive text-xs" role="alert">{t('common.loadFailed')} <button type="button" class="underline" onclick={() => attempt(load)}>{t('common.retry')}</button></p>
 	{:else if !files}
 		<div class="bg-muted/60 h-24 animate-pulse rounded-md" role="status" aria-label={t('common.loading')}></div>
 	{:else}
-		<ul class={tiles ? 'grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4' : 'flex flex-col gap-2'}>
+		<ul class={tiles ? 'grid grid-cols-2 gap-2 @md:grid-cols-3 @2xl:grid-cols-4' : 'flex flex-col gap-2'}>
 			{#each visible as a (a.id)}
 				<li class="bg-card flex min-w-0 flex-col overflow-hidden rounded-lg border" data-testid="review-file">
 					{#if isImage(a.mediaType)}
@@ -89,7 +92,7 @@
 				</li>
 			{/each}
 		</ul>
-		{#if tiles && files.length > FIRST}
+		{#if tiles && (all || files.length > visible.length)}
 			<button type="button" class="text-ui-accent-ink self-start text-sm font-medium underline" aria-expanded={all} data-testid="review-files-more" onclick={() => (all = !all)}>{all ? t('cc.review.files.fewer') : t('cc.review.files.all', { count: files.length })}</button>
 		{/if}
 		{#if files.length < ids.length}<p class="text-muted-foreground text-xs">{t('cc.review.files.missing', { count: ids.length - files.length })}</p>{/if}
