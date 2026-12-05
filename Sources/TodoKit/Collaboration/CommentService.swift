@@ -55,8 +55,7 @@ enum CommentService {
         try scope(try await ProjectAccess(user: user, db: database).task(taskID, role: .comment))
         let body = try text(body)
         let label = try agentLabel.map { raw -> String in
-            let v = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !v.isEmpty, v.count <= 100 else { throw Abort(.badRequest, reason: "invalid_agent_name") }
+            let v = try boundedText(raw, max: 100, reason: "invalid_agent_name")
             // The label of decisions under the brain mandate (ADR 0032) is written by the server only.
             if !allowReservedLabel, v.lowercased().hasPrefix(reservedLabelPrefix.lowercased()) { throw Abort(.badRequest, reason: "invalid_agent_name") }
             return v
