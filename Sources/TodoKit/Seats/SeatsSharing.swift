@@ -54,6 +54,12 @@ struct SharedSeat: Content, Equatable {
     var since: String?
     var deadline: String?
     var lastSign: String?
+    /// 1.5.0 (Lino 4.12. 14:25, card 42EBA1D0): only for projects the member may read: what runs now (`activity`, else the
+    /// Brain's `job` sentence), the verdict, the last steps and whom the seat waits for.
+    var activity: String?
+    var verdict: SeatVerdict?
+    var history: [String]?
+    var waitingFor: SeatWaitingFor?
 }
 
 /// A queue entry for members (1.2.0, C10D41E1 chapter seats): place, type, priority and deadline; project and card from Todolino only
@@ -187,6 +193,9 @@ extension SeatsService {
                         out.card = task.title; out.taskID = tid.uuidString
                     }
                     out.since = seat.since; out.deadline = seat.deadline; out.lastSign = seat.lastSign
+                    if seat.state == "running" {
+                        out.activity = seat.activity ?? seat.job; out.verdict = seat.verdict; out.history = seat.history; out.waitingFor = seat.waitingFor
+                    }
                 } else {
                     out.otherProject = seat.state == "running" || seat.projectID != nil || seat.project != nil || seat.card != nil || seat.taskID != nil || seat.job != nil
                 }

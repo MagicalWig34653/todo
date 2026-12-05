@@ -343,8 +343,8 @@ test('an empty queue says so in plain words', async () => {
 	await lino.setViewportSize({ width: 1280, height: 1000 });
 	await publish(report([], 'free'));
 	await lino.goto('/seats');
-	await expect(lino.getByTestId('seats-queue').getByRole('heading', { level: 2 })).toHaveText('Warteschlange (Nichts wartet)');
-	await expect(lino.getByTestId('queue-empty')).toHaveText('Nichts wartet. Alle Aufträge haben einen Platz. Neue Aufträge ohne Platz erscheinen hier.');
+	await expect(lino.getByTestId('seats-queue').getByRole('heading', { level: 2 })).toHaveText('Warteschlange (leer)');
+	await expect(lino.getByTestId('queue-empty')).toHaveText('Die Warteschlange ist leer. Aufträge, die auf einen Platz warten, erscheinen hier.');
 	await expect(lino.getByTestId('queue-slot')).toHaveCount(0);
 	await shot(lino, 'a-1280-hell-leer');
 });

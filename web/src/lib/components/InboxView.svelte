@@ -4,7 +4,7 @@
 	import { attempt } from '#lib/notice.svelte.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import TaskLine from './TaskLine.svelte';
-	import PageHeader from './app/PageHeader.svelte';
+	import Explainer from './app/Explainer.svelte';
 	import EmptyState from './app/EmptyState.svelte';
 	import Inbox from '@lucide/svelte/icons/inbox';
 
@@ -16,7 +16,8 @@
 </script>
 
 <section class="flex flex-col gap-3">
-	<PageHeader title={t('nav.inbox')} description={t('inbox.hint')} testid="view-heading" />
+	<!-- Segment of "Aufgaben" (UX step 3): the page brings the heading. -->
+	<Explainer text={t('inbox.hint')} />
 	{#if items.length === 0}<EmptyState title={t('inbox.empty')} icon={Inbox} />{/if}
 	<ul class="flex flex-col gap-2">
 		{#each items as task (task.id)}

@@ -181,7 +181,8 @@ test('a seat that waits for Lino says so, what for and since when, and jumps to 
 	await expect(lino.getByTestId('seat-tile')).toHaveCount(1);
 	await expect(tile(lino, 'claude-2')).toBeVisible();
 	await mine.click();
-	await expect(lino.getByTestId('seat-tile')).toHaveCount(6);
+	// Six reported seats plus the offered instant seat (card 0812C8D9); it is not part of the numbers in the head.
+	await expect(lino.getByTestId('seat-tile')).toHaveCount(7);
 
 	await box.getByTestId('seat-waiting-jump').click();
 	await expect(lino.getByTestId('card-dialog')).toBeVisible();
