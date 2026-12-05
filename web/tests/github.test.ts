@@ -116,8 +116,8 @@ describe('texts and choices', () => {
 	it('is a settings page everybody finds', () => {
 		const entry = findEntry('github');
 		expect(entry?.adminOnly).toBeFalsy();
-		expect(visibleGroups(false).find((g) => g.entries.some((x) => x.id === 'github'))?.id).toBe('connected');
-		expect(settingsPath('github')).toBe('/settings/github');
+		expect(findEntry('github')?.id).toBe('agenten-zugriff');
+		expect(settingsPath('github')).toBe('/settings/agent-access#github');
 		expect(normalizeArea('github')).toBe('github');
 		for (const word of ['github', 'repository', 'pull request']) expect(searchSettings(visibleGroups(false), word, t).map((x) => x.id), word).toContain('github');
 	});
