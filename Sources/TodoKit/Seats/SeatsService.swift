@@ -11,6 +11,11 @@ struct SeatsService: Sendable {
     static let maxTags = 4
     static let maxOrders = 50
     static let verdictKinds = ["working", "waiting", "stuck", "idle"]
+    /// 1.5.0: the orchestrator's German verdict codes (tools/seats.py since 1a78928d).
+    static let verdictCodes = ["arbeitet": "working", "wartet_berechtigt": "waiting", "wartet_grundlos": "idle", "haengt": "stuck", "leiche": "stuck"]
+    static let maxHistory = 5
+    /// Queue entries the orchestrator uses for the person's orders while it sends no `orders` (tools/seats.py lino_warteschlange).
+    static let ordersLabel = "Lino-Auftrag"
     static let waitingKinds = ["question", "review", "deploy", "deleteConfirm", "chat", "other"]
     static let orderStatuses = ["open", "assigned", "done", "question"]
     /// At most one write per account in this window.
@@ -85,8 +90,30 @@ struct SeatsService: Sendable {
         let uid = try user.requireID()
         let row = try await SeatSnapshot.query(on: db).filter(\.$userID == uid).first()
         let wishes = row == nil ? [] : try await SeatWish.query(on: db).filter(\.$userID == uid).all()
-        return SeatsResponse(serverTime: LiveSessionService.iso(now), snapshot: try row.map { try Self.dto($0, now: now, wishes: wishes) },
+        var snapshot = try row.map { try Self.dto($0, now: now, wishes: wishes) }
+        if let current = snapshot { snapshot = try await withCardTitles(current) }
+        return SeatsResponse(serverTime: LiveSessionService.iso(now), snapshot: snapshot,
                              visibleTo: row == nil ? [] : try await visibleTo(), instant: try await instant(), shared: try await shared(now: now))
+    }
+
+    /// 1.5.0 (Abnahme f-4db85d4a): the orchestrator reports a seat's card as its short id ("47829A7A"); where the reader may read the
+    /// task (and, over MCP, the connection reaches its project), the seat shows the card's title from Todolino instead.
+    private func withCardTitles(_ snap: SeatsSnapshotDTO) async throws -> SeatsSnapshotDTO {
+        let ids = Set(snap.seats.compactMap { $0.taskID.flatMap(UUID.init(uuidString:)) })
+        guard !ids.isEmpty else { return snap }
+        var readable = Set(try await ProjectAccess(user: user, db: db).visibleProjects().map { try $0.requireID() })
+        if let allowedProjects { readable.formIntersection(allowedProjects) }
+        var titles: [UUID: String] = [:]
+        for task in try await TodoTask.query(on: db).filter(\.$id ~~ Array(ids)).all() where readable.contains(task.projectID) {
+            if let id = task.id { titles[id] = task.title }
+        }
+        guard !titles.isEmpty else { return snap }
+        let seats = snap.seats.map { seat -> Seat in
+            var seat = seat
+            if let id = seat.taskID.flatMap(UUID.init(uuidString:)), let title = titles[id] { seat.card = title }
+            return seat
+        }
+        return SeatsSnapshotDTO(updatedAt: snap.updatedAt, stale: snap.stale, header: snap.header, seats: seats, queue: snap.queue, orders: snap.orders)
     }
 
     private static var rateLimited: Abort { Abort(.tooManyRequests, headers: ["Retry-After": "5"], reason: "rate_limited") }
@@ -140,6 +167,7 @@ struct SeatsService: Sendable {
             header.hiddenFree = try count(h["hiddenFree"])
             header.hiddenBlocked = try count(h["hiddenBlocked"])
             header.idleWithWork = try idleWithWork(h["idleWithWork"])
+            header.verdicts = verdictCounts(h["verdicts"])
         default: throw invalid
         }
         var seen = Set<String>()
@@ -160,8 +188,9 @@ struct SeatsService: Sendable {
             seat.deadline = try date(o["deadline"])
             seat.lastSign = try date(o["lastSign"])
             seat.activity = try text(o["activity"], max: 160)
-            seat.verdict = try verdict(o["verdict"])
+            seat.verdict = verdict(o["verdict"])
             seat.waitingFor = try waitingFor(o["waitingFor"])
+            seat.history = history(o["history"])
             switch o["tags"] {
             case nil, .null?: break
             case .array(let tags)?:
@@ -171,7 +200,73 @@ struct SeatsService: Sendable {
             }
             seats.append(seat)
         }
-        return SeatsPayload(header: header, seats: seats, queue: try validateQueue(top["queue"]), orders: try validateOrders(top["orders"]))
+        var queue = try validateQueue(top["queue"])
+        var orders = try validateOrders(top["orders"])
+        if orders == nil, let q = queue, q.contains(where: isOrderEntry) {
+            orders = q.filter(isOrderEntry).map(order(from:))
+            queue = q.filter { !isOrderEntry($0) }
+        }
+        return SeatsPayload(header: header, seats: seats, queue: queue, orders: orders)
+    }
+
+    // 1.5.0 (Abnahme f-4db85d4a B4): while the orchestrator reports the person's orders as queue entries ("Lino-Auftrag L-…",
+    // reason "<text> · <state>"), they become `orders`, so they show once, in their own section. A reported `orders` list wins.
+
+    private static func isOrderEntry(_ e: QueueEntry) -> Bool { e.priorityLabel == ordersLabel }
+
+    static func order(from e: QueueEntry) -> BrainOrder {
+        let reason = e.reason ?? ""
+        let cut = reason.range(of: " · ", options: .backwards)
+        let text = cut.map { String(reason[..<$0.lowerBound]) } ?? reason
+        let state = cut.map { String(reason[$0.upperBound...]) } ?? ""
+        let status: String
+        if state.hasPrefix("vergeben") { status = "assigned" }
+        else if state.hasPrefix("wartet auf") { status = "question" }
+        else { status = "open" }
+        var order = BrainOrder(id: e.id, text: text.isEmpty ? (e.card ?? e.id) : text, status: status)
+        order.createdAt = e.since
+        order.deadline = e.deadline
+        if status == "assigned", let r = state.range(of: #"f-[0-9a-f]{8}"#, options: .regularExpression) { order.job = String(state[r]) }
+        order.projectID = e.projectID
+        order.taskID = e.taskID
+        return order
+    }
+
+    // 1.5.0: `verdict`, `history` and `header.verdicts` only decorate the picture. A value the server cannot read is dropped,
+    // the report still lands (Abnahme B1: a refused report freezes the page; the reporter retries only on invalid_arguments).
+
+    private static func verdict(_ value: JSONValue?) -> SeatVerdict? {
+        guard case .object(let o)? = value else { return nil }
+        if let kind = try? enumValue(o["kind"], verdictKinds) {
+            return SeatVerdict(kind: kind, text: try? text(o["text"], max: 120), since: try? date(o["since"]))
+        }
+        // The orchestrator's form: its text is the whole marker ("wartet: Rechenlauf", "hängt seit 21:40") and its since is the
+        // time of the evaluation. Keep only whom a waiting seat waits for; "hängt seit" then comes from lastSign.
+        guard case .string(let code)? = o["code"], let kind = verdictCodes[code] else { return nil }
+        var on: String? = nil
+        if kind == "waiting", let t = (try? text(o["text"], max: 120)) ?? nil {
+            let rest = t.replacingOccurrences(of: #"^wartet( berechtigt)?(:| auf)?\s*"#, with: "", options: .regularExpression)
+            on = rest.isEmpty ? nil : rest
+        }
+        return SeatVerdict(kind: kind, text: on, since: nil)
+    }
+
+    private static func history(_ value: JSONValue?) -> [String]? {
+        guard case .array(let items)? = value else { return nil }
+        let steps = items.compactMap { item -> String? in
+            guard case .string(let s) = item else { return nil }
+            return (try? text(.string(String(s.prefix(80))), max: 80)) ?? nil
+        }.suffix(maxHistory)
+        return steps.isEmpty ? nil : Array(steps)
+    }
+
+    private static func verdictCounts(_ value: JSONValue?) -> SeatsVerdictCounts? {
+        guard case .object(let o)? = value else { return nil }
+        do {
+            let v = SeatsVerdictCounts(working: try count(o["working"]), waiting: try count(o["waiting"]), stuck: try count(o["stuck"]),
+                                       free: try count(o["free"]), freeDespiteReadyWork: try count(o["freeDespiteReadyWork"]))
+            return v == SeatsVerdictCounts() ? nil : v
+        } catch { return nil }
     }
 
     // 1.3.0 (cards 42EBA1D0, 382D5679). Same rule as `queue`: a malformed value rejects the whole report.
@@ -188,12 +283,6 @@ struct SeatsService: Sendable {
         guard let o = try object(value) else { return nil }
         guard let free = try count(o["free"]), let ready = try count(o["ready"]), let reason = try text(o["reason"], max: 200) else { throw invalid }
         return SeatsIdleWithWork(free: free, ready: ready, reason: reason)
-    }
-
-    private static func verdict(_ value: JSONValue?) throws -> SeatVerdict? {
-        guard let o = try object(value) else { return nil }
-        guard let kind = try enumValue(o["kind"], verdictKinds) else { throw invalid }
-        return SeatVerdict(kind: kind, text: try text(o["text"], max: 120), since: try date(o["since"]))
     }
 
     private static func waitingFor(_ value: JSONValue?) throws -> SeatWaitingFor? {
