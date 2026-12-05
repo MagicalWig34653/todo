@@ -37,14 +37,14 @@ const dialog = () => page.getByTestId('card-dialog');
 const tiles = () => dialog().getByTestId('attachment');
 const supersededGroup = () => dialog().getByTestId('attachments-superseded');
 
-async function pictures(name: string) {
+async function pictures(name: string, target = () => tiles().first()) {
 	const dir = process.env.E2E_SHOT_DIR;
 	if (!dir) return;
 	for (const width of [390, 1280]) {
 		await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
 		for (const scheme of ['light', 'dark'] as const) {
 			await page.emulateMedia({ colorScheme: scheme });
-			await dialog().getByTestId('attachment').first().scrollIntoViewIfNeeded();
+			await target().evaluate((el) => el.scrollIntoView({ block: 'end' }));
 			await page.waitForTimeout(400);
 			await page.screenshot({ path: `${dir}/${name}-${width}-${scheme === 'light' ? 'hell' : 'dunkel'}.png` });
 		}
@@ -97,7 +97,7 @@ test('the agent marks a file superseded through MCP, the person marks another in
 	// Folded: the superseded tile is in the DOM but not visible until the group opens.
 	await expect(supersededGroup()).not.toHaveAttribute('open', /.*/);
 	await expect(supersededGroup().getByTestId('attachment')).toBeHidden();
-	await pictures('ueberholt-eingeklappt');
+	await pictures('ueberholt-eingeklappt', supersededGroup);
 
 	const second = tiles().filter({ has: page.locator(`[title="${names[1]}"]`) });
 	await second.getByTestId('attachment-supersede').click();
@@ -107,7 +107,7 @@ test('the agent marks a file superseded through MCP, the person marks another in
 	await expect(folded).toHaveCount(2);
 	await expect(folded.first()).toHaveAttribute('data-superseded', 'true');
 	expect(await folded.first().evaluate((el) => Number(getComputedStyle(el).opacity))).toBeLessThan(1);
-	await pictures('ueberholt-offen');
+	await pictures('ueberholt-offen', supersededGroup);
 
 	const listed = (await (await page.request.get(`/v1/tasks/${taskID}/attachments`)).json()) as { id: string; supersededAt?: string | null }[];
 	expect(listed.filter((a) => a.supersededAt).map((a) => a.id.toLowerCase()).sort()).toEqual([ids[0], ids[1]].map((x) => x.toLowerCase()).sort());
