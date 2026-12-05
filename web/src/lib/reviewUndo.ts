@@ -6,6 +6,17 @@
 export const REVIEW_UNDO_MINUTES = 5;
 export const REVIEW_UNDO_WINDOW_MS = REVIEW_UNDO_MINUTES * 60_000;
 
+/**
+ * How long the undo banner after a decision stays (card 4411DBA1, Lino 5.12.: "30 Sekunden Sichtbarkeit reichen"). The
+ * server window stays 5 minutes for the card window's own "Rückgängig"; the banner closes after 30 s.
+ */
+export const UNDO_BANNER_MS = 30_000;
+
+/** End of the banner: 30 s from `now`, never later than the server's undo window. */
+export function bannerUntil(serverUntil: string, now: number = Date.now()): string {
+	return new Date(Math.min(Date.parse(serverUntil), now + UNDO_BANNER_MS)).toISOString();
+}
+
 /** Milliseconds left until `until` (ISO string), 0 when passed or invalid. */
 export function undoRemainingMs(until: string | null | undefined, now: number = Date.now()): number {
 	if (!until) return 0;

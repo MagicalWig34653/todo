@@ -18,8 +18,10 @@
 		/** What was decided (e.g. "Variante B gewählt: Radarkarte"); shown as a status line in front of the button. */
 		message?: string | null;
 		onundone?: () => void | Promise<void>;
+		/** The banner (card 4411DBA1): only the button, one line, no countdown (the banner closes after 30 s anyway). */
+		compact?: boolean;
 	}
-	let { taskID, until, message = null, onundone }: Props = $props();
+	let { taskID, until, message = null, onundone, compact = false }: Props = $props();
 
 	let now = $state(Date.now());
 	let busy = $state(false);
@@ -44,7 +46,7 @@
 
 {#if remaining > 0}
 	<div
-		class="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm {message ? 'border-success/40 bg-success-soft/60 rounded-lg border px-2.5 py-2' : ''}"
+		class="flex {compact ? 'shrink-0' : 'flex-wrap'} items-center gap-x-3 gap-y-2 text-sm {message ? 'border-success/40 bg-success-soft/60 rounded-lg border px-2.5 py-2' : ''}"
 		role={message ? 'status' : undefined}
 		data-testid="review-undo-bar"
 	>
@@ -52,6 +54,6 @@
 		<Button size="sm" variant="outline" disabled={busy} data-testid="review-undo" onclick={undo}>
 			<Undo2 class="size-3.5" aria-hidden="true" />{t('cc.review.undo')}
 		</Button>
-		<span class="text-muted-foreground text-xs tabular-nums" data-testid="review-undo-time">{t('cc.review.undoLeft', { time: formatUndoRemaining(remaining) })}</span>
+		{#if !compact}<span class="text-muted-foreground text-xs tabular-nums" data-testid="review-undo-time">{t('cc.review.undoLeft', { time: formatUndoRemaining(remaining) })}</span>{/if}
 	</div>
 {/if}

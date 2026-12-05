@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 05.12.2026 – Sofort-Platz, Nachforderung R2 (`0812C8D9`, f-1a854839)
+
+- **Stand:** Texte, Auswahl ohne Eingabe und Testdaten geändert (Branch `t3/k2-sofort-platz`).
+- **Nächster Schritt:** E2E `seats*`, PR, CI, Merge, Fertigmeldung mit neuem Inventar.
+
 ## Checkpoint 05.12.2026: Anhänge am Review (`4667F414`, f-c08545c4)
 
 - Stand: Server, PWA, Vertrag und Handbuch auf `k1/review-anhaenge`; Details in STATUS.
@@ -29,6 +34,11 @@
 - **Stand:** B1 bis B9 umgesetzt (`2f048488`, `93395117`), Apple-Reste in Unterkarte 65124E26. Details in STATUS „Abnahme Runde 2“.
 - **Geprüft:** E2E Chromium, WebKit, mobile Safari je 8/8; 14 Bilder an der Karte.
 - **Nächster Schritt:** PR nach main, CI, Fertigmeldung f-db3b4659, erneute Abnahme.
+
+## Checkpoint 05.12.2026: UX-Umbau Schritt 6 „Einstellungen“ (`CA6A7FE4`)
+
+- Stand: erster Teilschnitt (10 Seiten, Weiterleitungen) auf Branch `k2/ux-s6-einstellungen`; Details STATUS 05.12.
+- Nächster Schritt: „Agenten-Zugriff“ verbindungszentriert (UX-Konzept §4: eine Zeile je Verbindung mit Projekten/Gruppen und Schalter „Vollmacht“).
 
 ## Checkpoint 04.12.2026: Karte von Hand an den Sofort-Platz (`0812C8D9`)
 
