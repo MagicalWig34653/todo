@@ -423,7 +423,8 @@ final class SeatsSituationTests: XCTestCase {
             report["queue"] = queue
             let saved = try await put(f, report)
             XCTAssertEqual(saved.status, .ok, String(describing: saved.body))
-            let orders = try XCTUnwrap(try await snapshot(f)["orders"] as? [[String: Any]])
+            let snap = try await snapshot(f)
+            let orders = try XCTUnwrap(snap["orders"] as? [[String: Any]])
             XCTAssertEqual(orders[0]["job"] as? String, "f-7b3c1ef3")
             XCTAssertEqual(orders[0]["taskID"] as? String, taskID, "card of the seat working on f-7b3c1ef3")
             XCTAssertEqual(orders[0]["card"] as? String, "Fragen per Telefon klären")
@@ -444,7 +445,8 @@ final class SeatsSituationTests: XCTestCase {
         try await fixture { f, _ in
             let saved = try await put(f, ["header": ["idleWithWork": ["free": 1, "ready": 2]], "seats": [runningSeat()]])
             XCTAssertEqual(saved.status, .ok, String(describing: saved.body))
-            let idle = try XCTUnwrap((try await snapshot(f)["header"] as? [String: Any])?["idleWithWork"] as? [String: Any])
+            let first = try await snapshot(f)
+            let idle = try XCTUnwrap((first["header"] as? [String: Any])?["idleWithWork"] as? [String: Any])
             XCTAssertEqual(idle["free"] as? Int, 1)
             XCTAssertEqual(idle["ready"] as? Int, 2)
             XCTAssertNil(idle["reason"])
@@ -452,7 +454,8 @@ final class SeatsSituationTests: XCTestCase {
                 try await backdate(f)
                 let r = try await put(f, ["header": ["idleWithWork": bad], "seats": [runningSeat()]])
                 XCTAssertEqual(r.status, .ok, String(describing: bad))
-                XCTAssertNil((try await snapshot(f)["header"] as? [String: Any])?["idleWithWork"], String(describing: bad))
+                let again = try await snapshot(f)
+                XCTAssertNil((again["header"] as? [String: Any])?["idleWithWork"], String(describing: bad))
             }
         }
     }

@@ -223,13 +223,13 @@ test('head: one count per seat that adds up to the seat line and the tiles; the 
 	const head = lino.getByTestId('seats-situation');
 	// 5 busy tiles (2 arbeitet, 1 wartet, 1 hängt, 1 wartet grundlos) + 19 busy without tile; header.verdicts (25/14/1 jobs) is not used.
 	await expect(head.getByTestId('seats-summary')).toHaveText('1 von 26 Plätzen frei · 24 belegt');
-	await expect(head).toContainText('Jeder Platz zählt einmal.');
+	await expect(head).toContainText('1 von 26 Plätzen frei · 24 belegt · davon 19 ohne Urteil des Brain. Jeder Platz zählt einmal.');
 	await expect(head.getByTestId('situation-working')).toHaveAttribute('data-count', '2');
 	await expect(head.getByTestId('situation-waiting')).toHaveAttribute('data-count', '1');
 	await expect(head.getByTestId('situation-stuck')).toHaveAttribute('data-count', '2');
 	await expect(head.getByTestId('situation-free')).toHaveAttribute('data-count', '1');
 	await expect(head.getByTestId('situation-unknown')).toHaveAttribute('data-count', '19');
-	await expect(head.getByTestId('situation-unknown-hint')).toHaveText('belegt, ohne Kachel oder Urteil');
+	await expect(head.getByTestId('situation-unknown')).toHaveText(/davon 19 ohne Urteil des Brain$/);
 	await expect(head.getByTestId('situation-stuck-hint')).toHaveText('mit „wartet grundlos“');
 	const visible = await lino.locator('[data-testid="seat-tile"][data-state="running"]').count();
 	expect(visible + 19, 'busy tiles + hidden = belegt').toBe(24);
