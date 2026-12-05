@@ -165,6 +165,11 @@ actor RealtimeConversation {
     /// true = yes, false = no, nil = neither. A yes needs a yes word at the start (or „mach das“, „warum nicht“) and nothing
     /// after it that takes it back: any negation („Stimmt nicht“, „Ja, nee“) is a no; a counter-proposal („Ja, aber B“,
     /// another option letter than the proposed one) or a request for more is neither.
+    /// Consent from the raw transcript, with the options of the current entry (letter -> label).
+    static func consent(text: String, proposed: String?, options: [String: String]) -> Bool? {
+        consent(BrainResponder.words(text), proposed: proposed)
+    }
+
     static func consent(_ words: [String], proposed: String? = nil) -> Bool? {
         guard let first = words.first else { return nil }
         var rest = words
