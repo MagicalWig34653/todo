@@ -192,6 +192,10 @@ test('phone: a task card shows created and last changed right under the title, w
 	await expectInstant(line.locator('time').nth(0), api.task.createdAt, 'phone created');
 	await expectInstant(line.locator('time').nth(1), api.task.updatedAt, 'phone updated');
 	await expect(dialog().getByTestId('side-more')).toHaveAttribute('aria-expanded', 'false');
+	// A time never breaks inside itself ("vor 2 / Std." in the review line, round 3).
+	const spaces = await dialog().locator('time').evaluateAll((els) => els.map((e) => getComputedStyle(e).whiteSpace));
+	expect(spaces.length).toBeGreaterThan(2);
+	expect(spaces.every((w) => w === 'nowrap')).toBe(true);
 	// Desktop keeps them in "Details" only: one place per screen size.
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await expect(line).toBeHidden();
