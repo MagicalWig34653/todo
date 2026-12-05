@@ -156,3 +156,11 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Die Sperrregeln SMTP/S3 (`OutboundGuard`), Webhook (`WebhookTarget`) und Deploy (`DeployNetworkPolicy`) bleiben getrennt (ADR 0025, 0045). Deploy lehnt die Klammer-Schreibweise weiter ab (`DeployNetworkPolicy.octets` gibt bei führendem `[` nil).
   - Je eine Funktion für Namen/Titel (`boundedText`, Grenze und Fehlercode als Parameter), JSON-Textfeld (`optionalString`), Teillisten (`Array.chunked`) und den APNs-Sender (`APNsSender.configured`). Neue Stellen nutzen diese.
 - Grund: Eine Korrektur am Parser wirkt überall. Verhalten unverändert; `Tests/TodoKitTests/SharedHelperTests.swift` hält die Entscheidungen aller drei Regelwerke als Tabelle fest.
+
+## Rückgängig-Banner: 30 s, eine Zeile, Server-Fenster bleibt 5 min (05.12.2026, Karte 4411DBA1)
+
+- Entscheidung:
+  - Das Banner nach einer Entscheidung (`ReviewUndoToast`, das einzige Rückgängig-Banner der PWA) bleibt 30 s (`UNDO_BANNER_MS`, `bannerUntil`), nie länger als das Server-Fenster. Am Handy steht es einzeilig über der Tableiste und der Safe-Area, mit kurzem Text und „Rückgängig“, ohne Countdown.
+  - Das Rückgängig-Fenster des Servers bleibt 5 min (`WorkflowLimits.reviewUndoWindow`). Im Kartenfenster gibt es weiter „Rückgängig“ mit Restzeit.
+- Grund: Lino (5.12.) „30 Sekunden Sichtbarkeit reichen“; gemeint ist das störende Banner. Eine kürzere Server-Frist hätte einen Vertrag, die native App und den Variantenhinweis „5 Minuten“ geändert, ohne dass die Karte das verlangt. Wer sich später umentscheidet, findet „Rückgängig“ im Kartenfenster.
+- Rückweg: `UNDO_BANNER_MS` in `web/src/lib/reviewUndo.ts`.

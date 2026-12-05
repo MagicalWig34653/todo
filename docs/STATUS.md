@@ -48,6 +48,12 @@
 - Gemergt am 05.12.: PR #43, `d0e9478d`. Auf `main` gruen: CI, Docker publish, Pages; E2E 136 von 137 Laeufen, alle Seat-Specs gruen. Rot nur `today-count` (seit PR #38, Fix in PR #52, nicht Teil dieser Karte).
 - Offen: Das Brain holt `instant` noch nicht ab (`08F8989E`); Server-Deploy bei Lino (neue Migration).
 
+## Nachtrag 05.12.2026 (30): Rückgängig-Banner am Handy einzeilig, 30 s (Karte `4411DBA1`, f-71834481)
+
+- `ReviewUndoToast` ist das einzige Rückgängig-Banner der PWA. Am Handy steht es einzeilig über der Tableiste und der Safe-Area: kurzer Text, „Rückgängig“, kein Countdown. Nach 30 s verschwindet es (`UNDO_BANNER_MS`, `bannerUntil`), nie später als das Server-Fenster. Das Kartenfenster behält „Rückgängig“ mit den 5 min des Servers (ENTSCHEIDUNGEN.md).
+- Tests: `e2e/review-undo` (Handy einzeilig ohne Countdown über der Tableiste; nach 31 s weg) rot gegen `sha-41968ca`, beide Fälle einzeln belegt, mit dem Fix 4/4 grün. `review-variants` 15/15 (der Toast zeigt keinen Countdown mehr, das Kartenfenster weiter „noch 4:…“), `sidebar-attention` 6/6 (1 übersprungen), vitest 1182/1182 inkl. `tests/undoBanner.test.ts`.
+- Bilder vorher/nachher (390/1280, hell/dunkel): `design/rueckgaengig-banner/`.
+
 ## Nachtrag 05.12.2026 (29): Abnahme Runde 2 zu UX-Schritt 3 (Karte `BF97A6C6`, f-c0fd8b89, „Needs changes“)
 
 - **N2:** Am Handy zeigen leere „Projekte“ jetzt den beschrifteten Knopf „Projekt hinzufügen“ wie am Computer, der Hinweis steht nur einmal (`ProjectsView.svelte`, Commit `1ccbf6fd`). Test `e2e/projects-empty`: rot gegen `sha-073d793`, grün mit dem Fix (3/3), Erfolgsfall eingeschlossen (das neue Projekt öffnet sich).
