@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 04.12.2026: Karte von Hand an den Sofort-Platz (`0812C8D9`)
+
+- Stand: Vergabe und Zurücknehmen in PWA und Server, auf der Warteschlange aus `15E7AF83` aufgebaut (STATUS, ADR 0049 Ergänzung).
+- Nächster Schritt: Brain liest `get_seats.instant` und startet (`08F8989E`); danach Server-Deploy durch Lino.
+
 ## Checkpoint 04.12.2026: UX-Umbau Schritt 3 „Navigation + Aufgaben“ (`BF97A6C6`, f-c0fd8b89)
 
 - Stand: umgesetzt auf PR #38 (Branch `t3/ux-umbau-schritt3-navigation-aufgaben`), Tests grün, Klickwege und Bilder in `design/ux-konzept/schritt-3/`. Vier statt fünf Bereiche bis Schritt 8 (Brain). Details STATUS 04.12. (26).

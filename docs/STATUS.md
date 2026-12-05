@@ -1,5 +1,17 @@
 # Status
 
+## Nachtrag 04.12.2026: Karte von Hand an den Sofort-Platz (`0812C8D9`, Erwartung f-1a854839; Backend + PWA, kein Deploy)
+
+- Neu: Auf der Plätze-Ansicht „Karte wählen“ am Sofort-Platz (Suche, ohne Drag-and-drop), „Vergeben“ mit „Zurücknehmen“. Entscheidungen: ADR 0049, Ergänzung.
+- Server: `PUT/DELETE /v1/seats/instant`, `instant` in `GET /v1/seats` und `get_seats` (`contracts/seats.yaml` 1.4.0, Migration `CreateSeatAssignments`, Handbuch 1.79.0).
+- Mit der Warteschlange (`15E7AF83`): nie Wunsch `startNow` und Karte von Hand zugleich (`409 instant_busy`); der Kasten zeigt „Vergeben“.
+- Test zuerst rot: Commit `aa677db2`.
+- Nachgebessert aus der Selbstabnahme: Der Platz heißt auch beim Laufen „Dein Platz“; eine abgelehnte Karte verschwindet aus der Trefferliste (Tests `30d15201`; rot belegt nur der Unit-Test, die E2E-Rot-Probe brach schon beim Typ-Check ab).
+- Gruen am 04.12. (Stand `3f27fafc`): `swift test` 1458 (37 uebersprungen, 0 Fehler, SQLite), vitest 1147, E2E `seats-instant` 5, `seats` 14, `seats-team` 17, `seats-queue` 9 (1 uebersprungen).
+- Mit dem Lagebild (`42EBA1D0`) zusammengefuehrt: Zahlen folgen der Meldung des Brain, der nur angebotene Sofort-Platz zaehlt nicht mit; eine vergebene, noch nicht gestartete Karte zaehlt als „wartet“. Gruen am 05.12. (Stand `155998cc`): `swift test` 1465 bei `7abef8b6`, vitest 1159, E2E `seats-situation` 7, `seats-instant` 5; `seats`, `seats-team`, `seats-queue` zuletzt bei `7abef8b6`.
+- Bilder (390 und 1280 px, hell und dunkel): `docs/screenshots/sofort-platz/`.
+- Offen: Das Brain holt `instant` noch nicht ab (`08F8989E`); Server-Deploy bei Lino (neue Migration).
+
 ## Nachtrag 04.12.2026 (27): Abnahme-Nachforderung zu UX-Schritt 3 (Karte `BF97A6C6`, f-c0fd8b89, Urteil „Needs changes“)
 
 - **origin/main eingemergt** (`9911c566`, Merge statt Rebase: der Branch liegt schon auf origin, kein Force-Push).
@@ -63,7 +75,7 @@
 ## Nachtrag 04.12.2026 (26): Plätze-Seite als Lagebild (Karten `42EBA1D0` und `382D5679`, f-4db85d4a; Branch `plaetze-lagebild`, PR #39; kein Deploy)
 
 - **Was:** Ein Blick auf die Plätze-Seite beantwortet „Was läuft, was hängt, was wartet auf mich, was hat das Brain liegen lassen?“ (Lino HITL 4.12. 14:15).
-  - Server: `report_seats` nimmt je Platz `activity`, `verdict`, `waitingFor`, im Kopf `idleWithWork`, je Prüf-Eintrag `reviewer` und die Liste `orders` an (`contracts/seats.yaml` 1.3.0, Handbuch 1.76.0). Der Server reicht durch, rechnet nichts nach. Mitglieder sehen nichts davon.
+  - Server: `report_seats` nimmt je Platz `activity`, `verdict`, `waitingFor`, im Kopf `idleWithWork`, je Prüf-Eintrag `reviewer` und die Liste `orders` an (`contracts/seats.yaml` 1.3.0, Handbuch 1.78.0). Der Server reicht durch, rechnet nichts nach. Mitglieder sehen nichts davon.
   - PWA: Kopf mit arbeitet / wartet berechtigt / hängt / frei, rote Zeile bei freien Plätzen trotz bereiter Karten, Filter „Wartet auf mich (N)“; je Platz Urteil als Wort und Farbe, Tätigkeit, seit wann, „Wartet auf dich“ mit Sprung zu Frage/Review/Freigabe/Karte; Bereich „Deine Aufträge ans Brain“ (Überfällige oben, rot); Prüfer und seit wann, über 60 min gelb.
   - Code: `Sources/TodoKit/Seats/`, `web/src/lib/seatsSituation.ts`, `components/seats/SituationHead.svelte`, `BrainOrders.svelte`. Entscheidung in `docs/ENTSCHEIDUNGEN.md`.
   - Karte 382D5679 war nicht begonnen und ist hier mit erledigt.

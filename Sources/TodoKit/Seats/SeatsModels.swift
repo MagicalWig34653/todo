@@ -59,6 +59,7 @@ struct CreateSeatWishes: AsyncMigration {
 func configureSeats(_ app: Application) {
     app.migrations.add(CreateSeatSnapshots())
     app.migrations.add(CreateSeatVisibility())
+    app.migrations.add(CreateSeatAssignments())
     app.migrations.add(CreateSeatWishes())
 }
 
@@ -189,13 +190,15 @@ struct SeatsResponse: Content, Equatable {
     let serverTime: String
     let snapshot: SeatsSnapshotDTO?
     var visibleTo: [SeatsTeamVisibility] = []
+    var instant: SeatInstant? = nil
     var shared: [SharedSeats] = []
-    enum CodingKeys: String, CodingKey { case serverTime, snapshot, visibleTo, shared }
+    enum CodingKeys: String, CodingKey { case serverTime, snapshot, visibleTo, instant, shared }
     func encode(to encoder: any Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(serverTime, forKey: .serverTime)
         if let snapshot { try c.encode(snapshot, forKey: .snapshot) } else { try c.encodeNil(forKey: .snapshot) }
         try c.encode(visibleTo, forKey: .visibleTo)
+        if let instant { try c.encode(instant, forKey: .instant) } else { try c.encodeNil(forKey: .instant) }
         try c.encode(shared, forKey: .shared)
     }
 }
