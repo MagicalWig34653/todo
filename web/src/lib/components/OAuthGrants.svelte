@@ -354,7 +354,7 @@
 			{#if entries.entries.some((e) => e.isNew)}
 				{t('account.oauth.projects', { names: '' })}{#each entries.entries as e, i (e.id)}{i > 0 ? ', ' : ''}{#if e.isNew}<strong class="text-foreground">{e.name}</strong> <span class="border-ui-accent/45 text-ui-accent-ink rounded border px-1 text-[10px] font-semibold" data-testid="oauth-project-new">{t('account.oauth.newProject')}</span>{:else}{e.name}{/if}{/each}
 			{:else}
-				{t('account.oauth.projects', { names: entries.entries.map((e) => e.name).join(', ') || '–' })}
+				{t('account.oauth.projects', { names: entries.entries.map((e) => e.name).join(', ') || (entries.unknown > 0 ? '–' : t('account.oauth.noProjects')) })}
 			{/if}{#if entries.unknown > 0} ({t('account.oauth.unknownProjects', { count: entries.unknown })}){/if}
 		</p>
 		{#if editID === g.id}

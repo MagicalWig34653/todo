@@ -527,6 +527,7 @@ export const de = {
 	'account.oauth.clientNamed': '{name} ({id})',
 	'account.oauth.scopes': 'Rechte: {scopes}',
 	'account.oauth.projects': 'Projekte: {names}',
+	'account.oauth.noProjects': 'keine',
 	'account.oauth.unknownProjects': '{count} nicht mehr sichtbar',
 	'account.oauth.revoked': 'Widerrufen',
 	'account.oauth.revoked.replay': 'Sicherheitsabmeldung',

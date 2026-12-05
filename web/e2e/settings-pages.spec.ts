@@ -172,6 +172,7 @@ test('a mandate without any project left says so and offers the next step', asyn
 	await expect(row.getByTestId('bm-scope-empty')).toContainText('wirkt zurzeit nirgends');
 	await expect(row.getByTestId('bm-scope-empty')).toContainText('Schalter');
 	await expect(row.getByTestId('bm-edit')).toBeVisible();
+	await expect(row.getByTestId('oauth-projects')).toHaveText('Projekte: keine');
 	await row.getByRole('switch').click();
 	await row.getByTestId('bm-revoke-go').click();
 	await expect(row.getByTestId('bm-scope-empty')).toHaveCount(0);
@@ -409,10 +410,16 @@ test('pictures', async ({ browser }) => {
 				await frame.screenshot({ path: `${SHOTS}/${what}-${look}.png`, fullPage: true });
 				await frame.context().close();
 			};
+			/** Pictures show content, so wait until no section is loading any more. */
+			const settled = async (p: Page = page) => {
+				await p.waitForTimeout(1500);
+				await expect(p.getByText(/^Wird geladen/)).toHaveCount(0, { timeout: 15_000 });
+				await p.waitForTimeout(300);
+			};
 			const open = async (url: string, p: Page = page) => {
 				await p.goto('/tasks');
 				await p.goto(url);
-				await p.waitForTimeout(1500);
+				await settled(p);
 			};
 			const row = (name: string) => rowOf(name).first();
 			const toTop = async (target: ReturnType<typeof row>) => {
@@ -447,13 +454,13 @@ test('pictures', async ({ browser }) => {
 			] as const) {
 				await open('/settings/teams#permissions');
 				await section('berechtigungen').getByRole('button', { name: button }).click();
-				await page.waitForTimeout(1500);
+				await settled();
 				await picture(what, `nach Klick auf „${button}“`, `man steht bei ${where}.`, page, `Adresse danach: ${new URL(page.url()).pathname}${new URL(page.url()).hash}`);
 			}
 			await page.goto('/tasks');
 			await page.goto('/settings/webhook');
 			await expect(page).toHaveURL(/agent-access#webhook$/);
-			await page.waitForTimeout(2000);
+			await settled();
 			await picture('alte-adresse', 'Altes Lesezeichen geöffnet', 'der Abschnitt „Webhook“ steht oben.', page, `Aufgerufen: /settings/webhook → Adresse danach: ${new URL(page.url()).pathname}${new URL(page.url()).hash}`);
 
 			for (const [slug, view, check] of [

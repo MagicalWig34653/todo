@@ -114,3 +114,9 @@ describe('old addresses', () => {
 		expect(to).toMatch(/^\/settings\/agent-access\?card=task:[^#]+#webhook$/);
 	});
 });
+
+describe('help texts', () => {
+	it('point to "Claude Code verbinden" where it lives now', () => {
+		expect(de['help.start.s4.text']).toContain('Einstellungen › Agenten-Zugriff › Claude Code verbinden');
+	});
+});

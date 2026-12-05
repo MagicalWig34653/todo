@@ -146,7 +146,7 @@ export const deSettings = {
 	'help.start.s3.title': '3. Teilen und Teams',
 	'help.start.s3.text': 'Teile ein Projekt mit Personen oder Teams. Rollen: Lesen, Kommentieren, Bearbeiten, Verwalten. Was du darfst, siehst du unter Einstellungen › Teams & Freigaben.',
 	'help.start.s4.title': '4. Agenten arbeiten lassen',
-	'help.start.s4.text': 'Verbinde Claude Code (Einstellungen > Claude Code verbinden). Agenten stellen Rückfragen, melden Fortschritt und hängen Screenshots direkt an Aufgaben.',
+	'help.start.s4.text': 'Verbinde Claude Code (Einstellungen › Agenten-Zugriff › Claude Code verbinden). Agenten stellen Rückfragen, melden Fortschritt und hängen Screenshots direkt an Aufgaben.',
 	'help.start.go': 'Zu den Einstellungen',
 	'help.keys.q': 'Aufgabe schnell hinzufügen',
 	'help.keys.esc': 'Dialog oder Menü schließen',
