@@ -7,8 +7,8 @@
 
 ## Checkpoint 05.12.2026 – Sofort-Platz Nachforderung (`0812C8D9`, f-1a854839)
 
-- **Stand:** Befunde der Abnahme umgesetzt (Branch `t3/k2-sofort-platz`), Details in STATUS „Nachtrag 05.12.2026“.
-- **Nächster Schritt:** E2E, PR, CI auf dem Endstand, Fertigmeldung mit Inventar.
+- **Stand:** Befunde der Abnahme umgesetzt und gemergt (PR #60, `e77ffa7e`); CI und E2E auf `main` für diesen Commit grün (Läufe 47504732669, 47504880215). Details in STATUS „Nachtrag 05.12.2026“. Kein Deploy.
+- **Nächster Schritt:** erneute Abnahme (f-1a854839). Danach `08F8989E` (Orchestrator holt die Vergabe ab, Kacheltexte mitändern); offene Entscheidungen siehe ADR 0049.
 
 ## Checkpoint 05.12.2026 – Doppelte Helfer (`090F504D`, f-e53172a1)
 
