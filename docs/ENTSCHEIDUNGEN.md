@@ -174,3 +174,12 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Die Sperrregeln SMTP/S3 (`OutboundGuard`), Webhook (`WebhookTarget`) und Deploy (`DeployNetworkPolicy`) bleiben getrennt (ADR 0025, 0045). Deploy lehnt die Klammer-Schreibweise weiter ab (`DeployNetworkPolicy.octets` gibt bei führendem `[` nil).
   - Je eine Funktion für Namen/Titel (`boundedText`, Grenze und Fehlercode als Parameter), JSON-Textfeld (`optionalString`), Teillisten (`Array.chunked`) und den APNs-Sender (`APNsSender.configured`). Neue Stellen nutzen diese.
 - Grund: Eine Korrektur am Parser wirkt überall. Verhalten unverändert; `Tests/TodoKitTests/SharedHelperTests.swift` hält die Entscheidungen aller drei Regelwerke als Tabelle fest.
+
+## UX-Umbau Schritt 6: Einstellungen in 10 Seiten (05.12.2026, Karte CA6A7FE4)
+
+- Entscheidung:
+  - 36 Einstellungsseiten werden 10 Seiten; jede alte Seite ist ein Abschnitt. Zuordnung: [UX-EINSTELLUNGEN.md](UX-EINSTELLUNGEN.md), im Code nur `web/src/lib/settingsNav.ts`.
+  - Alte Adressen werden auf `/settings/<seite>#<abschnitt>` umgeschrieben und springen zum Abschnitt.
+  - Die alten Komponenten bleiben als Abschnitte; Sicherheitsbestätigungen (Vollmacht, Verbindungen, Webhook) ändern sich nicht.
+  - Erster Teilschnitt: Abschnitte untereinander. Die verbindungszentrierte Ansicht von „Agenten-Zugriff“ (Schalter „Vollmacht“ je Verbindung) folgt als eigener Schritt.
+- Grund: Konzept §4/§7 Schritt 6. Nur zusammenlegen ist klein und prüfbar; ein Umbau der Vollmacht-Bedienung im selben Schritt würde die Sicherheitsprüfung unübersichtlich machen.
