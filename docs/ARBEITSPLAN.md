@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 05.12.2026 – Sofort-Platz Nachforderung (`0812C8D9`, f-1a854839)
+
+- **Stand:** Befunde der Abnahme umgesetzt (Branch `t3/k2-sofort-platz`), Details in STATUS „Nachtrag 05.12.2026“.
+- **Nächster Schritt:** E2E, PR, CI auf dem Endstand, Fertigmeldung mit Inventar.
+
 ## Checkpoint 04.12.2026 (spät) – Zeitanzeige Abnahme R2 (`330C57F8`)
 
 - **Stand:** B1 bis B9 umgesetzt (`2f048488`, `93395117`), Apple-Reste in Unterkarte 65124E26. Details in STATUS „Abnahme Runde 2“.

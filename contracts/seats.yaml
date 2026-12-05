@@ -34,7 +34,7 @@ info:
 
     1.4.0 (Karte 0812C8D9, additiv): Sofort-Platz. Die Person selbst gibt EINE Karte an ihren Sofort-Platz (PUT /v1/seats/instant, DELETE nimmt
     sie zurück; nur REST, kein MCP-Werkzeug). Nie gleichzeitig mit einem "startNow" der Warteschlange und nie bei belegtem oder gesperrtem Sofort-Platz (409 instant_busy, in beide Richtungen). GET und MCP get_seats liefern sie in "instant" (nur dem eigenen Konto, über MCP nur bei erlaubtem
-    Projekt). Das Brain liest "instant" und startet die Karte; sobald seine Meldung einen Platz kind "instant", state "running" mit dieser taskID
+    Projekt). Das Brain liest "instant" und startet die Karte (im Orchestrator noch nicht gebaut, Karte 08F8989E); will es nicht starten, meldet es den Platz als "blocked" mit blockReason; sobald seine Meldung einen Platz kind "instant", state "running" mit dieser taskID
     enthält, ist die Vergabe erfüllt und wird gelöscht. Eine erledigte oder nicht mehr schreibbare Karte erscheint nicht.'
 security:
 - bearerAuth: []
@@ -319,7 +319,7 @@ components:
         instant:
           nullable: true
           allOf: [{$ref: '#/components/schemas/SeatInstant'}]
-          description: '1.3.0. Immer vorhanden; null ohne Vergabe.'
+          description: '1.4.0. Immer vorhanden; null ohne Vergabe.'
         shared:
           type: array
           description: '1.1.0. Plätze anderer Konten, die das Konto als Team-Mitglied sieht (nach Name des Eigentümers sortiert).'

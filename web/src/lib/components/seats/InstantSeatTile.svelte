@@ -29,6 +29,8 @@
 	/** Null while a search is running or nothing was asked yet. */
 	let hits = $state<SearchHit[] | null>(null);
 	let searchFailed = $state(false);
+	/** Counted up by "Erneut versuchen": the same input is searched again. */
+	let attempt = $state(0);
 	/** More cards match than are offered. */
 	let more = $state(false);
 	let busy = $state(false);
@@ -42,6 +44,7 @@
 
 	$effect(() => {
 		const text = q.trim();
+		void attempt;
 		hits = null;
 		searchFailed = false;
 		more = false;
@@ -71,13 +74,18 @@
 		await tick();
 		box?.querySelector('input')?.focus();
 	}
+	async function retry() {
+		attempt += 1;
+		await tick();
+		box?.querySelector('input')?.focus();
+	}
 	async function close() {
 		picking = false;
 		error = '';
 		await tick();
 		chooseButton?.focus();
 	}
-	async function assign(taskID: string) {
+	async function assign(taskID: string, title: string) {
 		if (busy) return;
 		busy = true;
 		error = '';
@@ -89,7 +97,7 @@
 			withdrawButton?.focus();
 		} catch (e) {
 			const refusal = e instanceof ApiError ? e : null;
-			error = instantErrorText(refusal);
+			error = instantErrorText(refusal, title);
 			// This card cannot be handed over (finished, gone or no longer writable): do not offer it again.
 			if (refusal && (refusal.reason === 'task_done' || refusal.status === 403 || refusal.status === 404)) hits = hits?.filter((h) => h.id !== taskID) ?? null;
 		} finally {
@@ -118,7 +126,7 @@
 	class={['flex min-w-0 flex-col gap-2 rounded-xl border p-3.5', blocked ? 'bg-warning-soft border-warning/40' : assignment ? 'bg-card shadow-card border-ui-accent/50' : 'bg-muted/40 border-dashed']}
 	data-testid="seat-tile"
 	data-seat={seat.id}
-	data-state={seat.state}
+	data-state={assignment && !blocked ? 'assigned' : seat.state}
 	data-kind="instant"
 >
 	<div class="flex min-w-0 items-center justify-between gap-2">
@@ -160,13 +168,16 @@
 		>
 			<label class="flex flex-col gap-1 text-sm font-medium">
 				{t('seats.instant.search')}
-				<Input type="search" class="max-menu:h-11" autocomplete="off" bind:value={q} />
+				<Input type="search" class="max-menu:h-11" autocomplete="off" bind:value={q} oninput={() => (error = '')} />
 			</label>
 			<div aria-live="polite">
-				{#if !asked}
+				{#if error}
+					<p class="text-warning-ink text-sm [overflow-wrap:anywhere]" role="alert">{error}</p>
+				{:else if !asked}
 					<p class="text-muted-foreground text-[13px]">{t('seats.instant.searchHint')}</p>
 				{:else if searchFailed}
 					<p class="text-warning-ink text-sm">{t('seats.instant.searchFailed')}</p>
+					<Button variant="outline" class="max-menu:h-11 mt-1" onclick={retry}>{t('seats.instant.retry')}</Button>
 				{:else if hits === null}
 					<p class="text-muted-foreground text-sm">{t('seats.instant.searching')}</p>
 				{:else if hits.length === 0 && !more}
@@ -181,7 +192,7 @@
 								type="button"
 								class="bg-background hover:bg-muted focus-visible:ring-ui-accent-ink border-border max-menu:min-h-11 flex min-h-10 w-full min-w-0 flex-col items-start rounded-lg border px-3 py-1.5 text-left outline-none focus-visible:ring-2"
 								aria-disabled={busy}
-								onclick={() => assign(hit.id)}
+								onclick={() => assign(hit.id, hit.task?.title ?? '')}
 							>
 								<span class="max-w-full text-sm font-medium [overflow-wrap:anywhere]">{hit.task?.title}</span>
 								<span class="text-muted-foreground max-w-full truncate text-xs">{hit.project.name}</span>
@@ -194,5 +205,5 @@
 			<Button variant="ghost" class="max-menu:h-11 self-start" onclick={close}>{t('seats.instant.cancel')}</Button>
 		</div>
 	{/if}
-	{#if error}<p class="text-warning-ink text-sm" role="alert">{error}</p>{/if}
+	{#if error && !(picking && !assignment)}<p class="text-warning-ink text-sm" role="alert">{error}</p>{/if}
 </li>
