@@ -31,6 +31,15 @@
 - Gemergt am 05.12.: PR #43, `d0e9478d`. Auf `main` gruen: CI, Docker publish, Pages; E2E 136 von 137 Laeufen, alle Seat-Specs gruen. Rot nur `today-count` (seit PR #38, Fix in PR #52, nicht Teil dieser Karte).
 - Offen: Das Brain holt `instant` noch nicht ab (`08F8989E`); Server-Deploy bei Lino (neue Migration).
 
+## Nachtrag 05.12.2026 (29): Abnahme Runde 2 zu UX-Schritt 3 (Karte `BF97A6C6`, f-c0fd8b89, „Needs changes“)
+
+- **N2:** Am Handy zeigen leere „Projekte“ jetzt den beschrifteten Knopf „Projekt hinzufügen“ wie am Computer, der Hinweis steht nur einmal (`ProjectsView.svelte`, Commit `1ccbf6fd`). Test `e2e/projects-empty`: rot gegen `sha-073d793`, grün mit dem Fix (3/3), Erfolgsfall eingeschlossen (das neue Projekt öffnet sich).
+- **N1:** Für das Bild „Fehler“ lädt die Seite jetzt frisch und wartet fest auf die Meldung; vorher fing das Feld „Handy, dunkel“ den Platzhalter ein. Alle vier Felder zeigen „Konnte nicht geladen werden.“ mit „Erneut versuchen“.
+- **N5:** Alle Bilder sind auf dem Stand von main neu aufgenommen; „Heute“ zeigt die Unterzeile „Überfälliges zuerst, dann heute Fälliges.“.
+- **N7:** Für „ohne Admin“ wächst das Fenster auf die Seitenhöhe, statt eine ganzseitige Aufnahme zu machen; die Tableiste steht unten.
+- **Offen für spätere Schritte:** N3 (Kalender am Handy, B11), N4 (ein Team in den Einstellungen nicht vorgewählt), N6 (Kopfzeile Handy, Glocke → Schritt 4), N8 (Einstellungen doppelt → Schritt 6).
+- **Werkzeug:** `scripts/e2e-ci.sh` nimmt mit `E2E_WEB_ROOT=web/build` einen lokalen PWA-Build in das veröffentlichte Backend-Image. So lässt sich die PWA ohne Swift-Build und ohne `sparsam`-Platz prüfen.
+
 ## Nachtrag 05.12.2026 (28): UX-Schritt 3 auf main, E2E-Nachzügler `today-count` (Karte `BF97A6C6`)
 
 - **PR #38 gemergt** (Merge-Commit `b8e15375`; Freigabe Lino, Frage `BA8ECECA`). Auf main grün: CI (Backend, PWA, Deploy-Skripte), Pages und Docker publish (`:edge`, `sha-b8e1537`). Produktion ist nicht berührt, `update.sh` bleibt bei Lino.
