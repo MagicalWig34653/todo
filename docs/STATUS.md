@@ -43,11 +43,20 @@
   - Je ein Bild vor dem Tippen, dann 0,5–9 s danach. Die Stelle vor dem Tippen ist rot gestrichelt, der Zähler steht unter jedem Bild.
   - Die alten Bilder `vorher-/nachher-hell|dunkel.png` sind entfernt.
 
+## 05.12.2026 (Runde 3): PWA mobil – lange Ketten ohne Leerzeichen (Karte `0127E0DD`, f-bca90721; Branch `fix/pwa-mobil-breite-r3`, nur Test, kein Deploy)
+
+- **Linos Antwort auf Frage `1C9CF90B`:** „Lange Zeilen ohne Leerzeichen wurden nicht umbrochen.“
+- **Nachgestellt:** `web/e2e/mobile-wide-card.spec.ts` legt eine 180-Zeichen-Kette ohne Leerzeichen (Prüfsumme + Dateiname) in Beschreibung, Liste, Kommentar, Fortschrittsnotiz, Kriterium, Unteraufgabe, Frageoptionen, Review-Text und Titel einer eigenen Karte. Gemessen bei 375 px (WebKit, Chromium, hell/dunkel): Kartenfenster (Übersicht, Verlauf, Technik), „Für dich“, Übersicht, Jetzt, Aktivität, Suche, Liste, Board, Deploy mit 335 Dateien. Überall `scrollWidth 375 / clientWidth 375`, keine zu breite Box. Derselbe Lauf auf dem Stand zur Meldezeit (`08b304c7`, vor dem 16-px-Fix) ist ebenfalls 375/375.
+- **Ergebnis:** Kein Code-Fix nötig; die Ketten brechen schon um (`overflow-wrap: anywhere` in Kartentext, Chat und Notizen). Vorschauen in „Für dich“ kürzen nach wenigen Zeilen mit „…“. Die Ursache für das gemeldete Bild bleibt der iOS-Eingabezoom aus Runde 2 (live seit Build 17:56Z): Nach dem Antippen eines Feldes unter 16 px sieht man nur einen Ausschnitt; Zeilen wirken dann abgeschnitten statt umbrochen.
+- **Belege:** Bildtest „long strings without break points wrap“ (nur mit `ZOOM_SHOTS=<dir>`), Bilder mit roter Markierung an der Karte.
+- **Offen:** Bestätigung durch Lino auf dem echten iPhone.
+
 ## 05.12.2026: Einzelne Runner-Bindung widerrufen, Auftrag verlinkt die Karte (Karte `54374037`, f-f484c646; Branch `k6/runner-bindung`, kein Deploy)
 
 - Server: `DELETE /v1/agents/bindings/{id}` und MCP `revoke_runner_binding` (runs:write) widerrufen eine Bindung eines eigenen Geräts. Offene Aufträge cancelled, Runs abgezäunt, Pipelines gestoppt (gemeinsame Routine `AgentService.withdraw` mit dem Besitzerwechsel). Bindung mit Verlauf bekommt `revoked_at` (Migration `AddRunnerBindingRevokedAt`), ohne Verlauf wird sie gelöscht; widerrufene Bindungen sind nicht mehr gelistet, nicht autorisiert, nicht freigebbar.
 - `taskID` stand schon in der Runner-Auftragsliste (`AgentJobDTO`). PWA (Einstellungen › Agenten & Runner): Knopf „Bindung widerrufen“ mit Bestätigung je Bindung; Auftragstitel ist Link zur Karte (Kartenfenster, Deep-Link). Alter Hinweis „Bindungen lassen sich noch nicht widerrufen“ entfernt.
 - Tests: `AgentBindingRevokeTests` (REST), `MCPRunToolsTests.testRevokeRunnerBindingEndsOnlyThatBinding`, vitest `agents.test.ts`, E2E `web/e2e/runner-binding.spec.ts`; Bilder `docs/screenshots/runner-bindung/` (390/1280, hell/dunkel). Handbuch 1.86.0, Verträge `agents.yaml`, `oauth-mcp.yaml`.
+
 ## 05.12.2026 (Runde 2): PWA mobil zu breit – Ursache iOS-Eingabezoom, behoben (Karte `0127E0DD`, f-bca90721; Branch `fix/pwa-mobil-breite-r2`, kein Deploy)
 
 - **Messung je Ansicht** (375 px, iPhone-13-mini-Emulation, WebKit und Chromium, hell und dunkel; `web/e2e/mobile-wide-card.spec.ts`, Zeilen `MESSUNG` im Log): Kartenfenster beider Karten mit Übersicht, Verlauf und Technik; „Für dich“, Liste, Board; Deploy mit Vergleich (335 Dateien, lange Pfade), Diff (minifizierte Zeile, ca. 3000 Zeichen), Freigabe (335 Dateien) und Verlauf (Plan mit 335 Dateien, ausgeklappt). Überall `scrollWidth 375 / clientWidth 375`, keine zu breite Box. Die Messung zählt jetzt auch den eigenen Scroller des Kartenfensters; vorher übersah sie dort Überlauf.
@@ -126,6 +135,12 @@
 - **Liste bleibt kurz:** Nennt eine Review mehr als zwei Dateien, zeigt `ReviewFiles` Kacheln (2/3/4 Spalten) statt großer Bilder.
 - **B2/B4/B7 Bilder:** `docs/screenshots/4667f414/<szene>-<handy|computer>-<hell|dunkel>.png` für review, uebrige, liste, pdf, fuer-dich, viele-anhaenge (210 Anhänge), datei-chat. Erzeugt von `web/e2e/review-attachments.spec.ts`.
 - **B6:** PR-Text #58 nennt jetzt Handbuch 1.82.0.
+
+## Nachtrag 05.12.2026 (30): Plätze-Lagebild, Runde 5 nach Abnahme R4 f-4db85d4a (Karte `42EBA1D0`; Branch `plaetze-lagebild-5`; kein Deploy)
+
+- A1: Mitglieder bekommen die Plätze, die das Brain nur als Zahl meldet, als Zahlen: `shared[].counts.hiddenRunning/-Free/-Blocked` (nur > 0; Vertrag seats 1.7.0, additiv; MCP-Beschreibung von get_seats ergänzt). Vatys Platzzeile = Linos bei derselben Meldung: „1 von 26 Plätzen frei · 24 belegt · 1 gesperrt · 19 davon ohne Kachel“ (7 Kacheln + 19). Keine Projekte, keine Notiz. Commit `8fda0a74`.
+- Belege: Swift rot 2 Fehlschläge (alter Server), grün Seats/MCP 200 (0 Fehler); Vitest rot 1, grün 1241; svelte-check 0; E2E seats-team 18 (neu: Zeile mit hiddenRunning 19, 1 übersprungen), seats-orchestrator 9 (Vaty-Zeile), -situation 7, seats 14, -instant 8, -queue 9. 4 Vaty-Bilder an `42EBA1D0` (Build `8fda0a74`).
+- Optional A2–A4 nicht angefasst; überholte Bilder (A5) und `tools/seats.py` übernimmt das Brain.
 
 ## Nachtrag 05.12.2026 (29): Plätze-Lagebild, Runde 4 nach Abnahme R3 f-4db85d4a (Karte `42EBA1D0`; Branch `plaetze-lagebild-4`; nur PWA, kein Deploy)
 
@@ -227,6 +242,7 @@
 - Selbstabnahme: „Projekte: keine“ statt „–“, Pfad in Hilfe Schritt 4 (`0f9c3d0d`); Einstellungen zweispaltig erst ab 1024 px, damit bei 768 px nichts seitlich scrollt, Rückweg „Alle Einstellungen“ als volle Tippfläche (`2dee2a8f`). Je zuerst rot.
 - Beobachtet: `connection-requests.spec.ts:404` einmal unter Last an der 5-s-Grenze rot, danach zweimal allein grün.
 - Befunde, Bilder, Startanleitung, Sicherheitsprüfung: `design/ux-konzept/schritt-6/`.
+- Nach dem Merge (`ce46f402`): `assistant-chat.spec.ts:301` war auf `main` seit `a1f6132a` wechselnd rot. Ursache aus Schritt 6: Nach einem Sprung zum Abschnitt zog eine Fenstergrößenänderung innerhalb von 5 s die Ansicht zurück. Eine Größenänderung beendet das Festhalten jetzt (Test in `settings-pages.spec.ts`, zuerst rot; Branch `k2/e2e-assistant-save`).
 
 ## Nachtrag 05.12.2026: UX-Umbau Schritt 6, Einstellungen in 10 Seiten (`CA6A7FE4`, Erwartung f-23bb867c; nur PWA, kein Deploy)
 

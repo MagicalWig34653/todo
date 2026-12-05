@@ -71,7 +71,7 @@
 	let stopHolding = () => {};
 	/**
 	 * Jumps to a section (or the top of the page) and keeps it there while the sections above are still loading,
-	 * until the person scrolls, taps or types.
+	 * until the person scrolls, taps or types, or the window is resized.
 	 */
 	function show(area: string) {
 		stopHolding();
@@ -85,7 +85,8 @@
 		el.querySelector<HTMLElement>('h3')?.focus({ preventScroll: true });
 		const observer = new ResizeObserver(jump);
 		observer.observe(content);
-		const events = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
+		// A resize also ends it: the observer would take the new layout for late content and pull the person back.
+		const events = ['wheel', 'touchstart', 'pointerdown', 'keydown', 'resize'] as const;
 		const timer = setTimeout(() => stopHolding(), 5000);
 		stopHolding = () => {
 			clearTimeout(timer);
