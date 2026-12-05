@@ -96,6 +96,11 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Entscheidung: `Timestamp.svelte` ist die einzige Zeitanzeige. Auf Touch öffnet ein Langdruck (500 ms) eine Blase mit der genauen Berliner Zeit; mit Maus bleibt der Tooltip (`title`). Kurzes Tippen auf die Zeit öffnet wie bisher die Karte.
 - Nachtrag Abnahme R2 (04.12.2026): Die genaue Zeit endet auf MEZ/MESZ statt GMT+n. Board-Karten zeigen „erstellt … · geändert …“. Am Handy stehen die Aufgabenzeiten unter dem Titel statt hinter „Weitere Felder“.
 - Grund: Lino wollte „genaues Datum im Tooltip/Langdruck“. Touch-Geräte zeigen `title` nie. Ein Tippen zum Umschalten würde in klickbaren Karten das Öffnen stören.
+## Löschanträge gebündelt (4.12.2026, Karte E0BAE513, ADR 0026 Nachtrag)
+
+- 4.12.2026 – In „Für dich“ werden Löschanfragen je Verbindung, Karte und Art gebündelt; **ein Tipp** bestätigt oder lehnt ab (Einzelauswahl optional). Grund: Lino, „~150 Einzel-Löschanträge sind zu viele“.
+- 4.12.2026 – Gebündelt wird auf dem Server beim Lesen, je Ziel bleibt eine Anfrage. Grund: PWA und Apple-App gleich, bestehende Anfragen eingeschlossen, keine zweite Ausführung.
+- Offen (Lino): Dürfen Agenten eigene, überholte Anhänge ohne Bestätigung entfernen oder nur als „überholt“ markieren? Bis zur Antwort: nein, nur gebündelt bestätigen.
 
 ## Blöcke holen nutzt die Abschnitte des Teil-Uploads (04.12.2026, Karte 491F9845)
 
@@ -148,6 +153,11 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Lino hat für T3 entschieden: „nie in der Nachtruhe“ (Karte 18C85554, 3.12.). Die Zeiten waren dort offen. 22 bis 7 Uhr deckt die übliche Nachtruhe ab. Die Sperre sitzt im Server, nicht nur im Handbuch, damit auch ein Brain, das das Handbuch nicht liest, nachts nicht klingelt.
   - Ein Anruf gehört zum Konto, nicht zu einem Projekt: Er verrät keine Projektdaten über den `reason` hinaus, den der Aufrufer selbst schreibt, und erreicht nur den eigenen Menschen. Ein zusätzliches Projektrecht schützt hier nichts. Die Freigabe ist der OAuth-Scope beim Verbinden; wer der Verbindung `tasks:write` nicht geben will, gibt nur `tasks:read`.
 - Rückweg: `QuietHours` anpassen oder `start_call` eine eigene Scope-Prüfung geben; beides betrifft nur `Calls.swift` und `MCPCallTools.swift`.
+
+## Vollmacht entscheidet gebündelte Löschanträge (05.12.2026, Karte 0843D13A)
+
+- Entscheidung: Eine Verbindung mit Brain-Vollmacht darf Löschanträge anderer Verbindungen (Anhänge, Kommentare, Kriterien) bestätigen oder ablehnen, mit Zitat, Protokoll und Notiz an der Karte; auf `action_requests` und `DeletionBundles`, kein zweites Datenmodell.
+- Grund: Linos Vorgabe vom 4.12. 18:30. Ändert ADR 0032 („keine Sammelentscheidung per MCP“) nur für diese drei Löscharten.
 
 ## Anzusehende Anhänge am Review (05.12.2026, Karte 4667F414)
 

@@ -87,9 +87,11 @@ struct MCPController: RouteCollection {
                 let text = String(decoding: try JSONEncoder().encode(value), as: UTF8.self)
                 result = .object(["content": .array([.object(["type": .string("text"), "text": .string(text)])]), "isError": .bool(false)])
             } catch let pending as ConfirmationRequired {
-                let text = String(decoding: try JSONEncoder().encode(JSONValue.object([
+                var answer: [String: JSONValue] = [
                     "error": .string("confirmation_required"), "actionRequestID": .string(pending.requestID.uuidString), "state": .string("pending"),
-                    "message": .string("Wartet auf Bestätigung des Nutzers in Todolino. Mit wait_for_events oder get_action_request auf das Ergebnis warten, nicht erneut auslösen.")])), as: UTF8.self)
+                    "message": .string("Wartet auf Bestätigung des Nutzers in Todolino. Mit wait_for_events oder get_action_request auf das Ergebnis warten, nicht erneut auslösen.")]
+                if let all = pending.allIDs { answer["actionRequestIDs"] = .strings(all.map(\.uuidString)) }
+                let text = String(decoding: try JSONEncoder().encode(JSONValue.object(answer)), as: UTF8.self)
                 result = .object(["content": .array([.object(["type": .string("text"), "text": .string(text)])]), "isError": .bool(true)])
             } catch {
                 // ADR 0028: a denied project/task is noted for the person (only if they can read it); the agent's answer is unchanged.
@@ -116,7 +118,7 @@ struct MCPController: RouteCollection {
             "inputSchema": .object(["type": .string("object"), "properties": .object(properties), "required": .strings(required), "additionalProperties": .bool(false)])]) }
     }
     /// All tools: the planning core (below) plus the command-center/workflow tools (`MCPWorkflowTools.swift`).
-    static let tools: [Tool] = coreTools + workflowTools + syncTools + eventTools + actionTools + projectTools + planningTools + discoveryTools + sharingTools + activityTools + boardTools + accountTools + runTools + channelTools + liveSessionTools + connectionTools + pipelineTools + usageTools + deployTools + assignmentTools + seatsTools + callTools
+    static let tools: [Tool] = coreTools + workflowTools + syncTools + eventTools + actionTools + projectTools + planningTools + discoveryTools + sharingTools + activityTools + boardTools + accountTools + runTools + channelTools + liveSessionTools + connectionTools + deletionTools + pipelineTools + usageTools + deployTools + assignmentTools + seatsTools + callTools
     /// Task access = the grant lists the task's project AND the user's current role suffices (REST rules).
     func task(_ id: UUID, user: User, grant: OAuthGrant, db: any Database, role: ProjectRole = .read) async throws -> TodoTask {
         let task = try await ProjectAccess(user: user, db: db).task(id, role: role)
@@ -156,6 +158,9 @@ struct MCPController: RouteCollection {
         if Self.deployTools.contains(where: { $0.name == name }) {
             guard let app else { throw Abort(.internalServerError) }
             return try await callDeploy(name, a, user: user, grant: grant, db: db, app: app)
+        }
+        if Self.deletionTools.contains(where: { $0.name == name }) {
+            return try await callDeletion(name, a, user: user, grant: grant, db: db)
         }
         if Self.connectionTools.contains(where: { $0.name == name }) {
             return try await callConnection(name, a, user: user, grant: grant, db: db, issuer: settings.oauthIssuer)

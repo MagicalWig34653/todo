@@ -1,4 +1,4 @@
-<!-- manual-version: 1.82.0 -->
+<!-- manual-version: 1.83.0 -->
 # Todolino agent manual
 
 This manual is written for coding agents (Claude Code and others) that work for a person through the Todolino MCP server. It is served by the MCP tool `get_manual`, the MCP resource `todo://manual` and `GET /v1/manual`. Fetch it once at the start of a session and re-read the section you need when unsure. The manual is versioned (see the first line); `get_manual` returns the version and a structured `conventions` object.
@@ -430,6 +430,7 @@ All tool arguments are JSON objects; unknown fields are rejected. Ids are UUID s
 | `begin_task_upload` | attachments:write | Start an upload with a chosen role (reference, progress, result). |
 | `complete_task_upload` | attachments:write | Finish your own upload. |
 | `delete_attachment` | attachments:write | Class C: asks the person to confirm deleting an attachment. |
+| `delete_attachments` | attachments:write | Class C: one bundled request for 1 to 200 attachments with one `reason` (German). All or nothing; answers `actionRequestIDs`. Use it instead of repeated `delete_attachment`. |
 | `update_column` | tasks:write | Change a board column: name, color, done flag, position. |
 | `apply_column_template` | tasks:write | Class B: give a project without columns a column set (status, agent workflow or another project's). |
 | `reorder_tasks` | tasks:write | Set the manual order of the tasks of one status (classic board). |
@@ -444,6 +445,8 @@ All tool arguments are JSON objects; unknown fields are rejected. Ids are UUID s
 | `get_system_status` | account:read | Latest situation report of the Mac watcher: traffic lights for Claude quota, Codex and disk, per source with `reportedAt` and the server time `now` (older than 30 minutes = stale). |
 | `get_connection` | (none) | Describe this connection: client, name (chosen by the person), scopes, the projects it reaches now, `selection {mode: selected\|all_except, groups, excludedGroups, excludedProjectCount}`, `brainMandate {active, projectIDs, mode?, groups?, …}` (read-only: does this connection hold the person's brain mandate and what it covers now), expiry. No tokens. |
 | `list_project_groups` | projects:read | The person's project groups as far as this connection sees them: `[{id, name, projects}]`, only projects it reaches. Read-only; agents cannot change groups. |
+| `list_deletion_requests` | tasks:read | A | Brain mandate only: open deletion requests (attachments, comments, criteria) of the person's other connections, bundled per card as in "Für dich". |
+| `decide_deletion_requests` | tasks:write | B | Brain mandate only: `actionRequestIDs` (1 to 500), `decision` confirm or reject, `quote` (the person's words, required). All ids are checked first; confirming deletes for good. |
 | `list_connections` | projects:read | Brain mandate only: the person's other connections with `grantID`, name, scopes, last use and the projects of YOUR mandate they hold (nothing outside your mandate is shown). |
 | `set_connection_projects` | projects:write | Brain mandate only: add/remove projects (`addProjectIDs`, `removeProjectIDs`, up to 50 each) in another connection of the same person, only projects of your own mandate; needs `quote`; audited. Never your own connection. |
 | `revoke_connection` | projects:write | Brain mandate only: end another connection of the same person right away (for example a duplicate) with `grantID` and `quote`; audited, no confirmation. Never your own connection. |
@@ -461,6 +464,8 @@ All tool arguments are JSON objects; unknown fields are rejected. Ids are UUID s
 Prompts: `setup_project`, `sync_project`, `session_start` (see "Project onboarding and keeping Todolino current").
 
 Resources: `todo://manual` (this manual, Markdown), `todo://conventions` (JSON), and the template `todo://projects/{projectID}/structure`.
+
+**Changed in 1.83.0:** the brain mandate covers deletion requests (card 0843D13A, ADR 0032 addendum 5.12.2026, `connections.yaml` 1.13.0), no new scope. New tools `list_deletion_requests` (`tasks:read`) and `decide_deletion_requests` (`tasks:write`): a mandated connection sees the bundled deletion requests of the person's other connections and confirms or rejects them with the person's quote; audit kinds `deletion.confirmed`, `deletion.rejected`, one chat note per card. Never its own requests, never other class C actions.
 
 **Changed in 1.82.0:** files to look at on a review (card 4667F414, `command-center.yaml` 1.15.0), additive, no new tool or scope. `request_review` (and REST `POST /v1/tasks/{id}/review`) takes the optional `attachmentIDs`; review objects and `pendingReview` of the cards carry it; new 422 `invalid_review_attachments`; new migration `AddReviewAttachments` (one nullable column on `task_reviews`). See Reviews.
 
@@ -622,7 +627,7 @@ Resources: `todo://manual` (this manual, Markdown), `todo://conventions` (JSON),
 
 **Changed in 1.8.0:** stacks 4 and 5. New scopes `sharing:read`/`sharing:write` and `teams:read`/`teams:write` (an existing connection must be reconnected to get them). `update_comment` only edits agent messages, not texts of people (`not_agent_comment`). Sharing never widens this connection: a share that reaches sub-projects outside the connection becomes a confirmation request.
 
-**Class C tools** (deleting or irreversible actions: `delete_comment`, `delete_project_comment`, `delete_attachment`, `revoke_project_grant`, `delete_project`, `delete_task`, `delete_column`, `delete_criterion`, `delete_milestone`, `delete_label`, `delete_filter`, `transfer_project_owner`) never act directly. They answer `confirmation_required` with an action request ID; the person confirms in the app. Do not repeat the call; read the result with `get_action_request` or wait with `wait_for_events`.
+**Class C tools** (deleting or irreversible actions: `delete_comment`, `delete_project_comment`, `delete_attachment`, `delete_attachments`, `revoke_project_grant`, `delete_project`, `delete_task`, `delete_column`, `delete_criterion`, `delete_milestone`, `delete_label`, `delete_filter`, `transfer_project_owner`) never act directly. They answer `confirmation_required` with an action request ID; the person confirms in the app. Do not repeat the call; read the result with `get_action_request` or wait with `wait_for_events`.
 
 ## Errors and retries
 

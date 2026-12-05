@@ -116,6 +116,15 @@
 - Stand: gebaut und offline getestet (STATUS Nachtrag 23). Kein Deploy, kein Eingriff am Server.
 - **Nächster Schritt:** Lino führt `deploy/swarm/update.sh` auf dem Server aus, nachdem der Branch `deploy` neu geschrieben wurde. Hängt dort noch die alte Sperre ohne Angaben, meldet das Skript sie und bietet die Freigabe an, wenn sie verwaist ist.
 
+## Checkpoint 04.12.2026: Löschanträge gebündelt (`E0BAE513`, f-fcfb55d2)
+
+- Stand 12:20: Code fertig, Vitest 1105/1105 grün; Backend-Filterlauf 87/89 (2 Fehler im Testaufbau, behoben, Nachlauf offen); Backend-Gesamtlauf, svelte-check und E2E `deletion-bundles` warten auf einen freien Platz.
+- Nächster Schritt: Prüfungen, Bilder, Push, CI, Validierung, Apple-Branch prüfen, Upload-Tor.
+- Stand 14:12: `DeletionBundleTests` 6/6 und `swift build` grün. E2E 12:55 rot (Upload im neuen Spec ohne Upload-Token, behoben; `action-requests` blieb bei der Passkey-Einrichtung hängen, Ursache offen). Nachlauf und Apple-Tests warten seit über 1 h auf einen `sparsam`-Platz. Nicht gepusht. Apple: uncommittet in `/Users/linolaske/.t3/worktrees/todo/loeschbuendel`.
+- Stand 18:20: Backend und Apple auf `origin/main` rebast. Apple committet (`37d9ef0`, Branch `k1/loeschantraege-buendeln` im Apple-Repo, Worktree `~/.t3/worktrees/todo/loeschbuendel`): TodoCore 640 Tests, 0 Fehler (44 übersprungen), iOS- und Mac-Build grün, beides vor dem Rebase. Nach dem Rebase ist nichts gebaut oder getestet.
+- Blocker: Der Lauf (volle Swift-Suite, Build, E2E) wartete 16:15–18:15 vergeblich auf einen `sparsam`-Platz (rund 50 wartende Prozesse). Nächster Schritt in ruhiger Zeit: volle Suite, `scripts/web-check.sh deletion-bundles action-requests for-you`, Apple-UI-Test mit Bildern (`DeletionBundleUITests`), Push, CI, Validierung, Upload-Tor, TestFlight.
+
+
 ## Checkpoint 04.12.2026 (19): Plätze-Warteschlange gebaut (`15E7AF83` Teil 2, f-875cbf10)
 
 - Stand: gebaut und getestet (STATUS Nachtrag 19), Bilder an der Karte, Review an Lino. Kein Deploy.
@@ -780,7 +789,25 @@ Siehe STATUS.md (gleicher Titel) und ADR 0025. Backend, Vertrag `contracts/admin
 - [ ] Lokaler Commit `Add MCP planning tools with shared REST operations`: blockiert durch Sandbox-Verbot von `index.lock` im gemeinsamen Git-Verzeichnis außerhalb des Worktrees. Hauptsession muss alle zwölf Dateien erneut explizit stagen (Index enthält drei neue Dateien in älterem Stand) und committen. Vollständiger Patch: `/private/tmp/codex-s2.patch`.
 - [ ] Hauptsession: Board-Fortschritt nachtragen (Werkzeuge fehlen); Merge/Review, Handbuch gesammelt einbetten und Dokumentationstest wieder vereinheitlichen; vollständige Suite außerhalb Socket-Sandbox sowie spätere Linux/MariaDB-Prüfung.
 
+### E0BAE513 Löschanträge gebündelt — Stand 04.12. 23:55 (Fortsetzung f-fcfb55d2, blockiert an Apple)
+- Backend/PWA: PR #44, CI grün; lokal swift test 1458 (1 veralteter Vertragstest, nachgezogen und grün), vitest 1146, web-check deletion-bundles/action-requests/for-you grün. Bilder: docs/screenshots/loeschbuendel/. Merge erst nach Abnahme.
+- Apple (Zweig k1/loeschantraege-buendeln, nur lokal, Worktree ~/.t3/worktrees/todo/loeschbuendel): Mac-Build grün; TodoCore nach Rebase nicht gelaufen; UI-Test nie gelaufen (erst fehlende OAUTH_ISSUER im Testserver, dann Seed-Fehler, beides korrigiert; Wiederholung bekam in 2 h keinen sparsam-Platz). Testserver braucht OAUTH_ISSUER=http://127.0.0.1:<Port>.
+- Offen: Apple-UI-Test und Bilder, Apple-Push, Selbstabnahme, TestFlight, Frage an Lino (überholte Agenten-Anhänge).
+- PWA prüfen: „Ablehnen“ wirkt in einigen Dunkel-Bildern wie deaktiviert; Ergebniskarte nennt weiter „5 Anhänge“, wenn 3 gelöscht wurden.
+
+### E0BAE513 Nachforderung f-fcfb55d2 — Stand 05.12. 03:30
+- PR #44 (a33a337e): CI grün, Konflikte gelöst (Merge von main). Apple-Zweig gepusht (4ce6fe8).
+- Behoben: Vorschau je Datei, sichtbare Anleitung, Titel nach Teilentscheidung, Kontrast „löschen“ hell, Bilder mit Gerät und „Hier prüfen“. „Ablehnen“ dunkel war ein Aufnahmefehler (Farbübergang), Aufnahme korrigiert.
+- Frage an Lino ans Brain gemeldet (Karte stellt das Brain).
+- Offen: iPad-Test/-Bilder, Mac-Build, Apple-Kontrast „löschen“ dunkel, „Claude Code möchte:“ ohne Begründung, TestFlight.
+
 ## Checkpoint 04.12.2026: Blöcke holen (`491F9845`, f-15fd813d)
 
 - Stand: gebaut (STATUS, Nachtrag „Blöcke holen“), PR auf `main`. Kein Deploy.
 - Nächster Schritt: Apple-Parität (Abschnitte holen) als Folgekarte.
+
+## Stand 05.12. mittags (f-e8ead477): Löschanträge gebündelt, Runde 3 und Vollmacht
+
+- E0BAE513: Apple-Befunde behoben (PR todo-apple#24); Bilder und Inventar in `docs/screenshots/loeschbuendel/`.
+- 0843D13A: Brain-Vollmacht entscheidet gebündelte Löschanträge (`list_deletion_requests`, `decide_deletion_requests`), PR #44, Handbuch 1.83.0. Kein Deploy.
+- Offen: Bilder an die Karte (Brain), TestFlight (braucht Sichtung durch das Brain; Build-Nummer erst auf aktuellem `main` reservieren), Mac-Bild des Löschknopfs im Vordergrundfenster.

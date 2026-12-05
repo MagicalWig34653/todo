@@ -403,7 +403,10 @@ struct PushTriggers: Sendable {
         for r in try await ActionRequest.query(on: db).filter(\.$state == "pending").filter(\.$createdAt >= since).filter(\.$expiresAt > now).limit(200).all() {
             guard let rid = r.id, let c = who.first(where: { $0.id == r.userID }) else { continue }
             let payload = String(decoding: try JSONEncoder().encode(PushConfirmationEvent(subjectID: rid)), as: UTF8.self)
-            if try await enqueueRaw(c.id, .confirmations, payload, key: "confirmation:\(rid)") { count += 1 }
+            // Deletions of one connection announce once per hour, not once per file (card E0BAE513).
+            let key = DeletionBundles.tools[r.tool] == nil ? "confirmation:\(rid)"
+                : "confirmation:delete:\(r.grantID?.uuidString ?? "-"):\(r.tool):\(Int((r.createdAt ?? now).timeIntervalSince1970) / 3600)"
+            if try await enqueueRaw(c.id, .confirmations, payload, key: key) { count += 1 }
         }
         return count
     }
