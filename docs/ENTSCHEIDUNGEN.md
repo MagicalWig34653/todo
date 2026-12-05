@@ -134,3 +134,8 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Lino hat für T3 entschieden: „nie in der Nachtruhe“ (Karte 18C85554, 3.12.). Die Zeiten waren dort offen. 22 bis 7 Uhr deckt die übliche Nachtruhe ab. Die Sperre sitzt im Server, nicht nur im Handbuch, damit auch ein Brain, das das Handbuch nicht liest, nachts nicht klingelt.
   - Ein Anruf gehört zum Konto, nicht zu einem Projekt: Er verrät keine Projektdaten über den `reason` hinaus, den der Aufrufer selbst schreibt, und erreicht nur den eigenen Menschen. Ein zusätzliches Projektrecht schützt hier nichts. Die Freigabe ist der OAuth-Scope beim Verbinden; wer der Verbindung `tasks:write` nicht geben will, gibt nur `tasks:read`.
 - Rückweg: `QuietHours` anpassen oder `start_call` eine eigene Scope-Prüfung geben; beides betrifft nur `Calls.swift` und `MCPCallTools.swift`.
+
+## Lade-Effekte nennen ihre Abhängigkeiten selbst (05.12.2026, Karte 73582398)
+
+- Entscheidung: Der Lade-Effekt der Projektseite ruft `reload` in `untrack` auf; Auslöser sind nur die ausdrücklich genannten Werte. Beim Öffnen werden die Projekt-Einstellungen nicht neu gelesen, wenn sie jünger als 5 s sind (wie `CommandCenter`).
+- Grund: Mitverfolgte Lesezugriffe luden nach jedem Neulesen der Einstellungen die Karten doppelt. Die Kaltstart-Grenze bleibt bei 10.

@@ -1,5 +1,11 @@
 # Status
 
+## Nachtrag 05.12.2026: Flake `cold-start-requests` (11 statt 10 Aufrufe) behoben (Karte `73582398`, f-f746f584; nur PWA, kein Deploy)
+
+- **Ursache:** Kam die Antwort auf die Projekt-Einstellungen vor dem Aufbau der Projektseite an (langsames `/v1/projects`), las die Seite sie ein zweites Mal. Diese zweite Antwort startete den Lade-Effekt neu (`reload` las `display` mitverfolgt): `tasks` ein zweites Mal, solange `board` noch lief. 9 + 2 = 11.
+- **Fix (`ProjectPage.svelte`):** `refreshPrefs(5_000)`; `reload` im Effekt mit `untrack` (Abhängigkeiten stehen dort ausdrücklich). Grenze unverändert 10.
+- **Test:** `cold-start-requests.spec.ts`, „slow projects and board do not make the project page read anything twice“ (verzögert `/v1/projects` und `board`). Vorher rot (11 Aufrufe, Einstellungen 2×, gleiche Folge wie CI-Lauf `47326735858`), danach 20× grün, alle 40 Kaltstarts 9 Aufrufe.
+
 ## Nachtrag 04.12.2026: Karte von Hand an den Sofort-Platz (`0812C8D9`, Erwartung f-1a854839; Backend + PWA, kein Deploy)
 
 - Neu: Auf der Plätze-Ansicht „Karte wählen“ am Sofort-Platz (Suche, ohne Drag-and-drop), „Vergeben“ mit „Zurücknehmen“. Entscheidungen: ADR 0049, Ergänzung.
