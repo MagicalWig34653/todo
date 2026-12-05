@@ -263,6 +263,11 @@ enum AgendaService {
         return ProposalDTO(kind: kind, id: id, status: s.status, confirm: confirm)
     }
 
+    /// Number of open Kubus entries right now (the spoken sentence and the summary use the same moment).
+    static func localOnlyCount(user: User, db: any Database) async throws -> Int {
+        try await candidates(user: user, db: db).localOnly.count
+    }
+
     /// Fixed sentence for entries from Kubus projects, which never go to OpenAI: they are answered in Todolino on the card.
     static func kubusSentence(_ n: Int) -> String {
         n == 1 ? "1 Eintrag aus Kubus-Projekten lese ich über OpenAI nicht vor. Welche Karte das ist, steht in der Zusammenfassung im Brain."

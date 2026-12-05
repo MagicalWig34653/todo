@@ -231,6 +231,64 @@ final class RealtimeProxyTests: XCTestCase {
         }
     }
 
+    /// Round 5, finding 1: another option called like a yes word („Ja“ in a Ja/Nein question) must not block the yes, and a
+    /// refused confirmation tells the assistant which sentence works.
+    func testYesConfirmsWhenAnotherOptionIsCalledYes() async throws {
+        let options = ["A": "Ja", "B": "Nein"]
+        for (proposed, phrase) in [("B", "Ja"), ("B", "Ja genau"), ("B", "Ja, Nein"), ("A", "Ja"), ("A", "Ja, ja")] {
+            let r = RealtimeConversation.consent(text: phrase, proposed: proposed, options: options)
+            print("Ja/Nein-Frage, Vorschlag \(proposed), „\(phrase)“ → \(r.map(String.init(describing:)) ?? "nil")")
+            XCTAssertEqual(r, true, "\(proposed): \(phrase)")
+        }
+        XCTAssertEqual(RealtimeConversation.consent(text: "Nein", proposed: "B", options: options) == true, false)
+        try await run(prepare: { f in
+            _ = try await self.question(f, project: "Todolino", prompt: "Soll das so bleiben?", options: ["Ja", "Nein"])
+        }) { f, s, wire in
+            await s.open()
+            await call(s, "next_item", id: "n1")
+            await call(s, "propose_answer", ["option": "B"], id: "p1")
+            await say(s, "Hm")
+            await call(s, "confirm_answer", id: "c1")
+            XCTAssertEqual(output(wire, "c1")["error"] as? String, "no_consent")
+            let hint = output(wire, "c1")["say"] as? String ?? ""
+            print("no_consent sagt: \(hint)")
+            XCTAssertTrue(hint.contains("„Ja, speichern“"), hint)
+            await say(s, "Ja")
+            await call(s, "confirm_answer", id: "c2")
+            XCTAssertEqual(output(wire, "c2")["saved"] as? Bool, true, "\(output(wire, "c2"))")
+            let answer = try await TaskQuestion.query(on: f.app.app.db).first()?.answer
+            XCTAssertEqual(answer, "Nein")
+        }
+    }
+
+    /// Round 5, finding 2: counter-proposals by name with realistic option texts (recommended option, several words, bent
+    /// forms, review options) and hesitations are no yes; the proposed option's own words still are.
+    func testCounterProposalsWithRealisticOptionTexts() {
+        let smoke = ["A": "A) Du gibst den Schlüssel einmalig über die Geheimnis-Karte, die Session lässt den Smoke lokal laufen (Empfehlung)",
+                     "B": "B) Du lässt ihn selbst laufen: TODO_REALTIME_SMOKE=1 OPENAI_API_KEY=… swift test --filter RealtimeSmokeTests",
+                     "C": "C) Smoke erst nach deinem Deploy auf dem Server"]
+        let keep = ["A": "Entschlacken", "B": "Behalten (Empfehlung)"]
+        let review = ["A": "Annehmen", "B": "Änderungen anfordern"]
+        let negated = ["A": "Nicht verschieben", "B": "Verschieben"]
+        let cases: [([String: String], String, String, Bool)] = [
+            (keep, "A", "Okay, doch Behalten", false), (keep, "A", "Ja, Behalten", false), (keep, "A", "Ja, behalte es", false),
+            (keep, "A", "Genau das Gegenteil", false), (keep, "A", "Okay, ich überleg noch", false), (keep, "A", "Ja, vielleicht", false),
+            (keep, "A", "Ja", true), (keep, "A", "Ja, Entschlacken", true), (keep, "B", "Ja, behalten", true),
+            (keep, "B", "Ja, wie beim ersten Mal", true), (keep, "B", "Ja, die erste", false), (keep, "A", "Ja, die erste", true),
+            (smoke, "A", "Ok, erst nach dem Deploy", false), (smoke, "A", "Okay, ich mach das selbst", false),
+            (smoke, "A", "Ja, mach das", true), (smoke, "A", "Ja, lokal laufen lassen", true),
+            (smoke, "C", "Ja, nach dem Deploy", true), (smoke, "C", "Okay, über die Karte", false),
+            (review, "A", "Okay, Änderungen", false), (review, "A", "Ja, annehmen", true),
+            (review, "B", "Ja, Änderungen anfordern", true), (review, "B", "Okay, annehmen", false),
+            (negated, "A", "Ja, nicht verschieben", true), (negated, "A", "Ja, verschieben", false),
+        ]
+        for (options, proposed, phrase, yes) in cases {
+            let r = RealtimeConversation.consent(text: phrase, proposed: proposed, options: options)
+            print("Vorschlag \(proposed) (\(options[proposed] ?? "")) „\(phrase)“ → \(r == true ? "Ja" : "kein Ja")")
+            XCTAssertEqual(r == true, yes, "\(proposed): \(phrase)")
+        }
+    }
+
     func testCommonYesPhrasesAndRefusals() {
         for phrase in ["Ja", "Klar", "Jo", "Gerne", "Gern", "Mach das", "Ja, warum nicht", "Ja genau", "Okay", "Ja, A", "Einverstanden"] {
             XCTAssertEqual(RealtimeConversation.consent(BrainResponder.words(phrase), proposed: "A"), true, phrase)
@@ -335,6 +393,10 @@ final class RealtimeProxyTests: XCTestCase {
             XCTAssertFalse(wire.upstream.map { String(describing: $0) }.joined().contains("Termin verschieben"))
             // A second Kubus question arrives during the call: count and list of the summary come from the same moment.
             _ = try await self.question(f, project: "Kubus Labor", prompt: "Probe holen?", options: ["Ja", "Nein"])
+            // Round 5, nit 4: the spoken count is the count of now, like the summary.
+            await call(s, "next_item", id: "k3")
+            XCTAssertEqual(output(wire, "k3")["say"] as? String,
+                           "2 Einträge aus Kubus-Projekten lese ich über OpenAI nicht vor. Welche Karten das sind, steht in der Zusammenfassung im Brain.")
             await call(s, "end_conversation", id: "k2")
             await answerAudio(s)
             let summary = try XCTUnwrap(wire.client("summary").last?["text"] as? String)

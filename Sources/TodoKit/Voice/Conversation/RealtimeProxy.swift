@@ -94,7 +94,7 @@ actor RealtimeConversation {
         und freundlich. Hole mit next_item den nächsten Eintrag und lies Projekt, Karte, Frage und die Optionen mit Buchstaben vor; \
         nenne die Empfehlung. Ordne die Antwort der Person einer Option oder einem Freitext zu und rufe propose_answer auf. Sprich \
         danach genau den Satz aus dem Feld confirm und warte auf die Bestätigung. Erst nach einem klaren Ja rufst du confirm_answer \
-        auf; sonst fragst du nach oder schlägst neu vor. Antwortet confirm_answer mit no_consent, frag noch einmal nach. Bei „später“ rufst du later_item auf, bei „erklär genauer“ explain_item, bei \
+        auf; sonst fragst du nach oder schlägst neu vor. Antwortet confirm_answer mit no_consent, sprich genau den Satz aus dem Feld say. Bei „später“ rufst du later_item auf, bei „erklär genauer“ explain_item, bei \
         „weiter“ next_item. Ist nichts mehr offen oder will die Person aufhören, fasse kurz zusammen und rufe end_conversation auf. \
         Liefert next_item das Feld say, sprich genau diesen Satz. \
         Lösche, übertrage, deploye und entziehe nichts. Erfinde keine Einträge.
@@ -162,9 +162,23 @@ actor RealtimeConversation {
     static let holdWords: Set<String> = ["erklaer", "erklaere", "genauer", "moment", "warte", "wieso", "was", "welche", "welcher",
                                          // the other one, the reverse, or leaving the entry: no yes for the proposal
                                          "andere", "anderen", "anderes", "umgekehrt", "vergiss", "vergessen", "ueberspring",
-                                         "ueberspringe", "ueberspringen", "abbrechen", "spaeter", "naechste", "naechsten"]
-    static let ordinals = ["erste", "zweite", "dritte", "vierte", "fuenfte", "sechste", "siebte", "achte"]
-    static let yesPhrases: [[String]] = [["mach", "das"], ["machs"], ["mach", "es"], ["machen", "wir", "so"], ["gerne", "doch"]]
+                                         "ueberspringe", "ueberspringen", "abbrechen", "spaeter", "naechste", "naechsten",
+                                         // hesitation or the opposite: no yes yet
+                                         "gegenteil", "vielleicht", "eventuell", "schauen", "unsicher"]
+    /// Bent forms of hesitation („überleg“, „überlege“, „nachdenken“).
+    static let holdStems = ["ueberleg", "nachdenk"]
+    /// Ordinal stems; only the forms „erste, ersten, erster, erstes“ count, not „zweitens“ or „beim ersten Mal“.
+    static let ordinals = ["erst", "zweit", "dritt", "viert", "fuenft", "sechst", "siebt", "acht"]
+    static let yesPhrases: [[String]] = [["mach", "das"], ["machs"], ["mach", "es"], ["machen", "wir", "so"], ["gerne", "doch"],
+                                         ["speichern"], ["speicher", "das"]]
+    /// Words that never name an option: fillers and function words of five letters or more (shorter words never do).
+    static let fillerWords: Set<String> = ["deine", "deinem", "deinen", "deiner", "meine", "meinem", "meinen", "meiner", "einen",
+                                           "einem", "einer", "diese", "dieser", "dieses", "diesem", "werden", "wurde", "haben",
+                                           "jetzt", "heute", "morgen", "schon", "immer", "wieder", "alles", "nichts", "bitte",
+                                           "machen", "mache", "speichern", "speicher", "speichere", "einfach", "genauso",
+                                           "danke", "lassen", "ueber", "unter", "durch", "zuerst", "nochmal"]
+    /// The sentence after a refused confirmation: it names the words that work (no loop without a way out).
+    static let noConsentText = "Ich speichere erst nach einem klaren Ja. Sag „Ja, speichern“, oder nenne, was stattdessen gelten soll."
     static let optionLetters: Set<String> = ["a", "b", "c", "d", "e", "f", "g", "h"]
     static let consentWait: UInt64 = 3_000_000_000
 
@@ -175,20 +189,54 @@ actor RealtimeConversation {
     /// is no yes (except „Warum nicht?“); naming another option by its label („doch Behalten“) or by its position („die
     /// zweite“) is a counter-proposal.
     static func consent(text: String, proposed: String?, options: [String: String]) -> Bool? {
-        let words = BrainResponder.words(text)
+        var words = BrainResponder.words(text)
         let whyNot = zip(words, words.dropFirst()).contains { $0 == "warum" && $1 == "nicht" }
         if text.contains("?") && !whyNot { return nil }
         let letter = proposed?.trimmingCharacters(in: .whitespaces).uppercased()
+        let own = options.first { $0.key.uppercased() == letter }.map { optionWords($0.value) } ?? []
+        // Repeating the proposed option („Ja, nicht verschieben“, „Ja, Nein“) is part of the yes, not a no or a counter-proposal.
+        if let i = sequence(own, in: words) {
+            let rest = Array(words[..<i] + words[(i + own.count)...])
+            if !rest.isEmpty { words = rest }
+        }
         for (key, label) in options where key.uppercased() != letter {
-            let name = BrainResponder.words(label)
-            if !name.isEmpty, words.count >= name.count,
-               (0...(words.count - name.count)).contains(where: { Array(words[$0..<($0 + name.count)]) == name }) { return nil }
+            let name = optionWords(label)
+            // The whole name of another option, unless it is only yes words („Ja“ in a Ja/Nein question).
+            if !name.isEmpty, !name.allSatisfy({ yesWords.contains($0) }), sequence(name, in: words) != nil { return nil }
+            // Or one of its own content words, also bent („behalte“ for „Behalten“, „Änderungen“ for „Änderungen anfordern“).
+            let marks = name.filter { w in significant(w) && !own.contains { sameStem($0, w) } }
+            if words.contains(where: { w in significant(w) && marks.contains { sameStem($0, w) } }) { return nil }
         }
         let keys = options.keys.map { $0.uppercased() }.sorted()
-        for (i, ordinal) in ordinals.enumerated() where words.contains(where: { $0.hasPrefix(ordinal) }) {
-            if i >= keys.count || keys[i] != letter { return nil }
+        for (i, w) in words.enumerated() {
+            guard let n = ordinals.firstIndex(where: { o in ["e", "en", "er", "es"].contains { o + $0 == w } }) else { continue }
+            if i + 1 < words.count, words[i + 1] == "mal" { continue }
+            if n >= keys.count || keys[n] != letter { return nil }
         }
         return consent(words, proposed: proposed)
+    }
+
+    /// Words of an option label without the letter prefix („A) “) and remarks in brackets („(Empfehlung)“).
+    static func optionWords(_ label: String) -> [String] {
+        var clean = label.replacingOccurrences(of: #"\([^)]*\)"#, with: " ", options: .regularExpression)
+        clean = clean.replacingOccurrences(of: #"^\s*[A-Ha-h]\)\s*"#, with: "", options: .regularExpression)
+        return BrainResponder.words(clean)
+    }
+
+    private static func sequence(_ name: [String], in words: [String]) -> Int? {
+        guard !name.isEmpty, words.count >= name.count else { return nil }
+        return (0...(words.count - name.count)).first { Array(words[$0..<($0 + name.count)]) == name }
+    }
+
+    private static func significant(_ w: String) -> Bool {
+        w.count >= 5 && !fillerWords.contains(w) && !yesWords.contains(w) && !noWords.contains(w) && !holdWords.contains(w)
+            && !counterWords.contains(w)
+    }
+
+    /// Same word up to an ending: a common start of at least five letters that leaves at most two letters of the shorter word.
+    static func sameStem(_ a: String, _ b: String) -> Bool {
+        let common = zip(a, b).prefix { $0 == $1 }.count
+        return common >= max(5, min(a.count, b.count) - 2)
     }
 
     static func consent(_ words: [String], proposed: String? = nil) -> Bool? {
@@ -199,7 +247,9 @@ actor RealtimeConversation {
             rest.removeSubrange(i...(i + 1)); whyNot = true
         }
         if rest.contains(where: { noWords.contains($0) }) { return false }
-        if rest.contains(where: { holdWords.contains($0) || counterWords.contains($0) }) { return nil }
+        if rest.contains(where: { w in holdWords.contains(w) || counterWords.contains(w) || holdStems.contains { w.hasPrefix($0) } }) {
+            return nil
+        }
         let letter = proposed?.trimmingCharacters(in: .whitespaces).lowercased()
         if rest.contains(where: { optionLetters.contains($0) && $0 != letter }) { return nil }
         if whyNot || yesWords.contains(first) || yesPhrases.contains(where: { words.starts(with: $0) }) { return true }
@@ -404,8 +454,10 @@ actor RealtimeConversation {
         do {
             guard let item = try await AgendaService.next(c, after: current?.position, user: owner, db: db) else {
                 current = nil
-                var done: [String: Any] = ["done": true, "localOnlySkipped": c.localOnlySkipped]
-                if c.localOnlySkipped > 0 { done["say"] = AgendaService.kubusSentence(c.localOnlySkipped) }
+                // The count of now, like the summary at the end (a Kubus entry may have arrived during the call).
+                let kubus = try await AgendaService.localOnlyCount(user: owner, db: db)
+                var done: [String: Any] = ["done": true, "localOnlySkipped": kubus]
+                if kubus > 0 { done["say"] = AgendaService.kubusSentence(kubus) }
                 return done
             }
             current = (item.kind, item.id, item.position)
@@ -446,7 +498,7 @@ actor RealtimeConversation {
             try? await Task.sleep(nanoseconds: step); waited += step
         }
         guard current?.id == cur.id, awaitingConsent == cur.id else { return ["error": "no_proposal"] }
-        guard consentFor == cur.id else { return ["error": "no_consent"] }
+        guard consentFor == cur.id else { return ["error": "no_consent", "say": Self.noConsentText] }
         do {
             let saved = try await AgendaService.confirm(c, kind: cur.kind, id: cur.id, user: owner, db: db)
             awaitingConsent = nil; consentFor = nil; consentItems = []; pendingConsentItems = []
