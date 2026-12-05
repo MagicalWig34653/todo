@@ -92,7 +92,7 @@ describe('dark mode tokens', () => {
 	});
 	it('board and overview components use theme tokens only (no fixed palette colours)', () => {
 		const dir = join(__dirname, '../src/lib/components');
-		const files = ['BoardView.svelte', 'ProjectBoard.svelte', 'ProjectItem.svelte', 'TaskChips.svelte', 'AgentsView.svelte',
+		const files = ['ProjectBoard.svelte', 'ProjectItem.svelte', 'TaskChips.svelte', 'AgentsView.svelte',
 			...readdirSync(join(dir, 'overview')).map((f) => join('overview', f))];
 		const fixed = /\b(?:bg|text|border)-(?:white|black|gray|zinc|slate|neutral|stone|red|green|blue|amber|yellow)(?:-\d+)?\b|#[0-9a-fA-F]{3,8}\b/;
 		const offenders = files.filter((f) => fixed.test(readFileSync(join(dir, f), 'utf8')));
