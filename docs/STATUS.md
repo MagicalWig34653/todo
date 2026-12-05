@@ -147,6 +147,16 @@
   - E2E lokal: `seats` 14, `seats-queue` 9 (+1 übersprungen), `seats-team` 17; `seats-situation` fand einen Leerzeichen-Fehler (`708170ef`), Neulauf mit Bildern siehe Karte.
 - **Offen:** Orchestrator-Seite (`seats.py`, `lino_auftraege.py`, HITL-Kind) meldet die Felder noch nicht; Feldnamen als Kommentar an Karte 42EBA1D0. Apple folgt später. UX-Schritt 4 bindet `SituationHead`/`BrainOrders` ein statt nachzubauen.
 
+## Nachtrag 05.12.2026 – Zeitanzeige, Abnahme Runde 3 (Karte `330C57F8`, f-db3b4659; Branch `t3/zeitanzeige-r3`, kein Deploy)
+
+- Anlass: Abnahme R2 (`runtime/abnahmen/f-db3b4659.md`) mit einem mittleren Befund und Nits. Lino hatte C0669DC8 schon angenommen, hat aber die Änderungen aus R2 noch nicht gesehen.
+  - **Leerzeichen vor „·“:** Svelte kürzt Leerzeichen am Anfang eines `{#if}` weg, deshalb steht dort jetzt `{' · '}`. Betroffen sind 8 Stellen: CardDetailBody, ForYouView, CardReport, ProjectTransferDialog, DeployComparison (2×), QuestionAnswer und ReviewDecision (`c32ad620`).
+  - **Board-Karte:** Sie behält bewusst die Kurzform „geändert“. „zuletzt geändert gerade eben“ passt in schmalen Spalten nicht (E2E-Prüfung „nicht abgeschnitten“ war rot), die Begründung steht in `TaskTimes.svelte` (`354c0f05`).
+  - **Zeitangabe bricht nicht in sich um:** Am Handy stand „vor 2 / Std.“ auf zwei Zeilen, jetzt hat `<time>` `whitespace-nowrap` (Test `69cdae77`, Behebung `e058cd3f`).
+  - **Bilder:** 8 neue Bilder „Runde 3“ aus einem gealterten Datensatz (Aufgabe vor 3 Tagen erstellt, vor 2 Std. geändert, Review vor 3 Std. angefragt, vor 2 Std. entschieden). Die 8 Bilder aus Runde 1 sind zum Löschen beantragt (delete_attachment); die Bestätigung durch Lino steht aus.
+- **Prüfung:** Tests zuerst (`a2a1bcde`, `69cdae77`), E2E jeweils rot belegt. E2E `timestamps` grün auf `e058cd3f`: Chromium, WebKit und mobile Safari je 8/8. vitest timestamps 14/14, svelte-check 0 Fehler.
+- **Lehre:** Ein fremdes Wegwerf-Backend auf demselben Port lässt die E2E-Registrierung scheitern („Code ungültig“). Vor dem Start den Port prüfen.
+
 ## Nachtrag 04.12.2026 (spät) – Zeitanzeige, Abnahme Runde 2 (Karte `330C57F8`, f-db3b4659; Branch `t3/zeitanzeige-r2`, kein Deploy)
 
 - Lino hat Review C0669DC8 angenommen; die Abnahme (`runtime/abnahmen/f-db3b4659.md`, Needs changes) ist trotzdem abgearbeitet:
