@@ -179,3 +179,20 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 
 - Entscheidung: Bei „Für dich“ übernimmt weiterhin nur der neueste `load()`-Aufruf die Daten. Ein verdrängter Aufruf meldet aber den Fehler von `GET /v1/for-me` an seinen Aufrufer (`ForYouView.svelte`). Fehler von `GET /v1/for-you` hielten es schon so.
 - Grund: Der Live-Refresh ist absichtlich still. Startet er während des Nachladens nach einer Antwort, ging der Hinweis verloren (E2E-Flake `assignment.spec.ts` „a failing "Für mich" …“, PR #36). Der Test hält das Nachladen jetzt fest, bis ein Live-Refresh gestartet ist, und prüft so die Race in jedem Lauf.
+
+## UX-Umbau Schritt 6: Einstellungen in 10 Seiten (05.12.2026, Karte CA6A7FE4)
+
+- Entscheidung:
+  - 36 Einstellungsseiten werden 10 Seiten; jede alte Seite ist ein Abschnitt. Zuordnung: [UX-EINSTELLUNGEN.md](UX-EINSTELLUNGEN.md), im Code nur `web/src/lib/settingsNav.ts`.
+  - Alte Adressen werden auf `/settings/<seite>#<abschnitt>` umgeschrieben und springen zum Abschnitt.
+  - Die alten Komponenten bleiben als Abschnitte; Sicherheitsbestätigungen (Vollmacht, Verbindungen, Webhook) ändern sich nicht.
+  - Erster Teilschnitt: Abschnitte untereinander. Die verbindungszentrierte Ansicht von „Agenten-Zugriff“ (Schalter „Vollmacht“ je Verbindung) folgt als eigener Schritt.
+- Grund: Konzept §4/§7 Schritt 6. Nur zusammenlegen ist klein und prüfbar; ein Umbau der Vollmacht-Bedienung im selben Schritt würde die Sicherheitsprüfung unübersichtlich machen.
+
+## Rückgängig-Banner: 30 s, eine Zeile, Server-Fenster bleibt 5 min (05.12.2026, Karte 4411DBA1)
+
+- Entscheidung:
+  - Das Banner nach einer Entscheidung (`ReviewUndoToast`, das einzige Rückgängig-Banner der PWA) bleibt 30 s (`UNDO_BANNER_MS`, `bannerUntil`), nie länger als das Server-Fenster. Am Handy steht es einzeilig über der Tableiste und der Safe-Area, mit kurzem Text und „Rückgängig“, ohne Countdown.
+  - Das Rückgängig-Fenster des Servers bleibt 5 min (`WorkflowLimits.reviewUndoWindow`). Im Kartenfenster gibt es weiter „Rückgängig“ mit Restzeit.
+- Grund: Lino (5.12.) „30 Sekunden Sichtbarkeit reichen“; gemeint ist das störende Banner. Eine kürzere Server-Frist hätte einen Vertrag, die native App und den Variantenhinweis „5 Minuten“ geändert, ohne dass die Karte das verlangt. Wer sich später umentscheidet, findet „Rückgängig“ im Kartenfenster.
+- Rückweg: `UNDO_BANNER_MS` in `web/src/lib/reviewUndo.ts`.
