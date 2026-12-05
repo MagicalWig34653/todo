@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { connect } from './support/oauth';
 import { signedInPage } from './support/session';
 
 // Needs a fresh backend database. Run on its own:
@@ -85,7 +86,10 @@ test('card window: tabs without data are hidden, a deep link keeps its tab', asy
 
 test('explanations: one sentence, the rest behind "Mehr erfahren" (Brain-Vollmacht, Graph, Kalender)', async () => {
 	await page.setViewportSize(PHONE);
+	// The consent text stands in the form, which opens with the switch in a connection's row.
+	await connect(page, 'Brain', [ids.project]);
 	await page.goto('/settings/brain-mandate');
+	await page.getByTestId('bm-switch').click();
 	const intro = page.getByTestId('bm-intro');
 	await expect(intro).toBeVisible();
 	await expect(intro).toContainText('Eine Vollmacht lässt eine deiner Verbindungen, etwa das Brain, in deinem Auftrag entscheiden');

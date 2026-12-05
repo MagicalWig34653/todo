@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getContext } from 'svelte';
 	import { api, type PushDevice, type PushPrefs, type PushTestResult } from '#lib/api.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { attempt } from '#lib/notice.svelte.js';
@@ -6,6 +7,9 @@
 	import { formatWhen } from '#lib/planning.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
+
+	// A settings page already heads the section: the card with the same title does not say it again.
+	const headed = getContext<(() => string[]) | undefined>('settings.sectionTitles');
 
 	let serverEnabled = $state<boolean | null>(null);
 	let devices = $state<PushDevice[]>([]);
@@ -54,8 +58,8 @@
 
 <div class="bg-card flex flex-col gap-4 rounded-xl border p-4 shadow-card sm:p-5" data-testid="notify-settings">
 	<div>
-		<h3 class="text-base font-semibold">{t('notify.title')}</h3>
-		<p class="text-muted-foreground mt-1 text-xs">{t('notify.intro')}</p>
+		{#if !headed?.().includes(t('notify.title'))}<h3 class="text-base font-semibold">{t('notify.title')}</h3>{/if}
+		<p class="text-muted-foreground text-xs not-first:mt-1">{t('notify.intro')}</p>
 	</div>
 
 	{#if serverEnabled !== null}

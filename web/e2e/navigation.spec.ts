@@ -148,6 +148,7 @@ test('desktop: name at the bottom opens the settings, a team row opens that team
 	await expect(page.getByTestId('menu-settings')).toHaveCount(0);
 	// What the old account popover held is in the settings: appearance, permissions, help, sign out.
 	for (const e of ['darstellung', 'teams', 'hilfe']) await expect(page.getByTestId(`settings-link-${e}`), e).toBeVisible();
+	await page.goto('/settings/account');
 	await expect(page.getByTestId('settings-logout')).toHaveText('Abmelden');
 	await page.getByTestId('sidebar-teams').getByRole('button', { name: 'Familie' }).click();
 	await expect(page).toHaveURL(/\/settings\/teams$/);

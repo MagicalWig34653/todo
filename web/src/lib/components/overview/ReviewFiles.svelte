@@ -3,7 +3,7 @@
 	import Download from '@lucide/svelte/icons/download';
 	import { untrack } from 'svelte';
 	import { api, type Attachment } from '#lib/api.js';
-	import { formatSize, isImage } from '#lib/attachments.js';
+	import { formatSize, formatUploadTime, isImage, shortNames } from '#lib/attachments.js';
 	import { t } from '#lib/i18n/index.js';
 	import { attempt, attemptLoad } from '#lib/notice.svelte.js';
 	import FileViewer from '../files/FileViewer.svelte';
@@ -16,10 +16,19 @@
 	let viewing = $state<Attachment | null>(null);
 	/** Up to two files are shown large; more become a grid of tiles so a list of reviews stays short. */
 	const tiles = $derived(ids.length > 2);
-	/** In tiles, the first six show; the rest wait behind one button so a review in a list stays a screen high. */
+	/**
+	 * In tiles, the first six show; the rest wait behind one button so a review in a list stays a screen high. A PDF
+	 * among the rest still shows (a concept is what the person usually wants to read, Abnahme Runde 3 B4).
+	 */
 	const FIRST = 6;
 	let all = $state(false);
-	const visible = $derived(files && tiles && !all ? files.slice(0, FIRST) : (files ?? []));
+	/** Tiles shorten in the middle, so -r2/-r3 and the extension stay visible; the tooltip has the full name (card 6E62CE6E). */
+	const short = $derived.by(() => {
+		const list = files ?? [];
+		const names = shortNames(list.map((a) => a.filename), 22);
+		return new Map(list.map((a, i) => [a.id, names[i]]));
+	});
+	const visible = $derived(files && tiles && !all ? files.filter((a, i) => i < FIRST || !isImage(a.mediaType)) : (files ?? []));
 
 	async function load() {
 		failed = false;
@@ -40,14 +49,14 @@
 	});
 </script>
 
-<section class="flex min-w-0 flex-col gap-1.5" data-testid="review-files">
+<section class="@container flex min-w-0 flex-col gap-1.5" data-testid="review-files">
 	<h3 class="text-sm font-semibold">{t('cc.review.files.title', { count: ids.length })}</h3>
 	{#if failed}
 		<p class="text-destructive text-xs" role="alert">{t('common.loadFailed')} <button type="button" class="underline" onclick={() => attempt(load)}>{t('common.retry')}</button></p>
 	{:else if !files}
 		<div class="bg-muted/60 h-24 animate-pulse rounded-md" role="status" aria-label={t('common.loading')}></div>
 	{:else}
-		<ul class={tiles ? 'grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4' : 'flex flex-col gap-2'}>
+		<ul class={tiles ? 'grid grid-cols-2 gap-2 @md:grid-cols-3 @2xl:grid-cols-4' : 'flex flex-col gap-2'}>
 			{#each visible as a (a.id)}
 				<li class="bg-card flex min-w-0 flex-col overflow-hidden rounded-lg border" data-testid="review-file">
 					{#if isImage(a.mediaType)}
@@ -61,7 +70,8 @@
 					{/if}
 					{#if tiles}
 						<div class="flex min-w-0 flex-col gap-1 px-2 py-1.5 text-xs">
-							<p class="truncate font-medium" title={a.filename}>{a.filename}</p>
+							<p class="font-medium [overflow-wrap:anywhere]" title={a.filename} data-testid="review-file-name">{short.get(a.id) ?? a.filename}</p>
+							{#if a.createdAt}<p class="text-muted-foreground" data-testid="review-file-time">{t('attachments.uploadedAt', { time: formatUploadTime(a.createdAt) })}</p>{/if}
 							<span class="flex items-center justify-between gap-2">
 								<button type="button" class="text-ui-accent-ink font-semibold underline" aria-label={`${t('files.view')}: ${a.filename}`} data-testid="file-open" onclick={() => (viewing = a)}>{t('files.view')}</button>
 								<a class="text-muted-foreground hover:bg-muted -m-1 inline-flex size-7 items-center justify-center rounded-md" href={api.attachmentDownloadURL(a.id)} download={a.filename} aria-label={`${t('attachments.download')}: ${a.filename}`} title={t('attachments.download')}><Download class="size-4" aria-hidden="true" /></a>
@@ -71,7 +81,7 @@
 						<div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 px-2.5 py-2 text-xs">
 							<p class="flex min-w-0 flex-1 items-center gap-2">
 								{#if !isImage(a.mediaType)}<FileText class="text-muted-foreground size-5 shrink-0" aria-hidden="true" />{/if}
-								<span class="min-w-0 [overflow-wrap:anywhere]"><span class="font-medium">{a.filename}</span> <span class="text-muted-foreground">· {formatSize(a.size)}</span></span>
+								<span class="min-w-0 [overflow-wrap:anywhere]"><span class="font-medium">{a.filename}</span> <span class="text-muted-foreground">· {formatSize(a.size)}{#if a.createdAt}{' · '}{t('attachments.uploadedAt', { time: formatUploadTime(a.createdAt) })}{/if}</span></span>
 							</p>
 							<span class="flex shrink-0 items-center gap-3">
 								<button type="button" class="text-ui-accent-ink font-semibold underline" aria-label={`${t('files.view')}: ${a.filename}`} data-testid="file-open" onclick={() => (viewing = a)}>{t('files.view')}</button>
@@ -82,7 +92,7 @@
 				</li>
 			{/each}
 		</ul>
-		{#if tiles && files.length > FIRST}
+		{#if tiles && (all || files.length > visible.length)}
 			<button type="button" class="text-ui-accent-ink self-start text-sm font-medium underline" aria-expanded={all} data-testid="review-files-more" onclick={() => (all = !all)}>{all ? t('cc.review.files.fewer') : t('cc.review.files.all', { count: files.length })}</button>
 		{/if}
 		{#if files.length < ids.length}<p class="text-muted-foreground text-xs">{t('cc.review.files.missing', { count: ids.length - files.length })}</p>{/if}

@@ -1,0 +1,191 @@
+import _CryptoExtras
+import Fluent
+import Foundation
+import XCTVapor
+@testable import TodoKit
+
+/// Card 6D52838B (Lino 5.12.): one proposal per target and no lock for what the repository already knows.
+/// - A newly requested proposal supersedes the older open ones of the same target (`superseded`, `supersededBy`).
+/// - A server file whose content is a version from the git history of the uploaded commit is no change on the server
+///   (ancestor, or pulled and merged); only content found nowhere in that history locks.
+extension DeployTargetTests {
+    private static let historyKey = try! _RSA.Signing.PrivateKey(keySize: .bits2048)
+
+    private func proposalCall(_ f: Fixture, _ method: HTTPMethod, _ path: String, _ body: Obj? = nil) async throws
+        -> (status: HTTPStatus, body: Obj, text: String) {
+        let r = try await f.test.json(method, path, body, token: f.session)
+        let out = r.body ?? [:]
+        return (r.status, out, String(decoding: try JSONSerialization.data(withJSONObject: out), as: UTF8.self))
+    }
+
+    private func proposal(_ f: Fixture, _ target: String, _ body: Obj, line: UInt = #line) async throws -> Obj {
+        let r = try await proposalCall(f, .POST, "/v1/deploy-targets/\(target)/plans", body)
+        XCTAssertEqual(r.body["ok"] as? Bool, true, r.text, line: line)
+        return try XCTUnwrap(r.body["plan"] as? Obj, r.text, line: line)
+    }
+
+    private func states(_ f: Fixture, _ target: String) async throws -> [String: (state: String, by: String?)] {
+        let list = try await proposalCall(f, .GET, "/v1/deploy-targets/\(target)/plans")
+        return Dictionary(uniqueKeysWithValues: (list.body["items"] as? [Obj] ?? []).map {
+            ($0["id"] as? String ?? "?", ($0["state"] as? String ?? "?", $0["supersededBy"] as? String))
+        })
+    }
+
+    func testANewRequestSupersedesTheOlderOpenProposalsOfTheSameTarget() async throws {
+        try await fixture { f in
+            let madeTarget = try await f.created(["protocol": "ftps", "port": 21])
+            let madeOther = try await f.created(["protocol": "ftps", "port": 21, "name": "Zweites Ziel"])
+            let t = try XCTUnwrap(madeTarget["id"] as? String)
+            let other = try XCTUnwrap(madeOther["id"] as? String)
+            let files: Obj = ["files": [Self.upload("index.php", "v1\n")]]
+            let first = try await proposal(f, t, files)
+            _ = try await proposalCall(f, .POST, "/v1/deploy-plans/\(first["id"] as! String)/request", [:])
+            let unasked = try await proposal(f, t, files)
+            let elsewhere = try await proposal(f, other, files)
+            _ = try await proposalCall(f, .POST, "/v1/deploy-plans/\(elsewhere["id"] as! String)/request", [:])
+            let newer = try await proposal(f, t, ["files": [Self.upload("index.php", "v2\n")]])
+            let later = try await proposal(f, t, files)
+            let ids = [first, unasked, newer, later].map { $0["id"] as! String }
+
+            let requested = try await proposalCall(f, .POST, "/v1/deploy-plans/\(ids[2])/request", [:])
+            XCTAssertEqual(requested.body["state"] as? String, "requested", requested.text)
+            XCTAssertEqual(Set(requested.body["replaced"] as? [String] ?? []), [ids[0], ids[1]], requested.text)
+            let now = try await states(f, t)
+            XCTAssertEqual(now[ids[0]]?.state, "superseded")
+            XCTAssertEqual(now[ids[0]]?.by, ids[2])
+            XCTAssertEqual(now[ids[1]]?.state, "superseded")
+            XCTAssertEqual(now[ids[2]]?.state, "requested")
+            XCTAssertEqual(now[ids[3]]?.state, "planned", "a proposal made after the requested one stays")
+            let otherStates = try await states(f, other)
+            XCTAssertEqual(otherStates[elsewhere["id"] as! String]?.state, "requested", "another target is untouched")
+
+            // A superseded proposal is closed: no approval, its content is gone, rejecting changes nothing.
+            let approve = try await proposalCall(f, .POST, "/v1/deploy-plans/\(ids[0])/approve", ["overrideDrift": false])
+            XCTAssertEqual(approve.status, .conflict, approve.text)
+            XCTAssertEqual(approve.body["reason"] as? String, "deploy_plan_superseded")
+            let reject = try await proposalCall(f, .POST, "/v1/deploy-plans/\(ids[0])/reject", [:])
+            XCTAssertEqual(reject.body["state"] as? String, "superseded", reject.text)
+            let blobs = try await DeployBlob.query(on: f.app.db).filter(\.$planID == UUID(uuidString: ids[0])!).count()
+            XCTAssertEqual(blobs, 0)
+            XCTAssertEqual(f.transport.writes, [])
+
+            // Asking again for the same proposal replaces nothing more.
+            let again = try await proposalCall(f, .POST, "/v1/deploy-plans/\(ids[2])/request", [:])
+            XCTAssertEqual(again.body["state"] as? String, "requested", again.text)
+
+            // An agent's request_deploy names what it withdrew; get_deploy shows where the old one went.
+            let token = try await f.o.tokens(scope: CommandCenterTests.scopes + " projects:write").access
+            let agent = try await f.mcp(token, "plan_deploy", ["targetID": t, "ref": "abc123", "files": [Self.upload("index.php", "v3\n")]])
+            let agentPlan = try XCTUnwrap((agent.json?["plan"] as? Obj)?["id"] as? String, agent.text)
+            let asked = try await f.mcp(token, "request_deploy", ["planID": agentPlan])
+            XCTAssertEqual(Set(asked.json?["replaced"] as? [String] ?? []), [ids[2], ids[3]], asked.text)
+            let old = try await f.mcp(token, "get_deploy", ["planID": ids[2]])
+            XCTAssertEqual(old.json?["state"] as? String, "superseded", old.text)
+            XCTAssertEqual(old.json?["supersededBy"] as? String, agentPlan, old.text)
+            let tools = try await f.o.rpc("tools/list", [:], access: token)
+            let request = ((tools.body?["result"] as? Obj)?["tools"] as? [Obj] ?? []).first { $0["name"] as? String == "request_deploy" }
+            XCTAssertTrue((request?["description"] as? String ?? "").contains("superseded"), "the tool tells the agent")
+        }
+    }
+
+    // MARK: Git history instead of the last upload
+
+    private func historyFixture(_ files: [String: String], _ run: (Fixture, FakeGitHub, String) async throws -> Void) async throws {
+        try await fixture { f in
+            let github = FakeGitHub(publicKey: Self.historyKey.publicKey, files: files.mapValues { FakeGitHub.File($0) })
+            let env = ["GITHUB_APP_ID": "424242", "GITHUB_APP_INSTALLATION_ID": "777", "GITHUB_APP_PRIVATE_KEY": Self.historyKey.pemRepresentation,
+                       "GITHUB_APP_REPOSITORIES": "\(f.projectID)=acme/site"]
+            f.app.githubApp = GitHubAppSetup.fromEnvironment { env[$0] }
+            f.app.githubTransport = github
+            let made = try await f.created(["protocol": "ftps", "port": 21])
+            try await run(f, github, try XCTUnwrap(made["id"] as? String))
+        }
+    }
+
+    private func blockers(_ plan: Obj) -> [String: String] {
+        Dictionary((plan["blockers"] as? [Obj] ?? []).map { ($0["serverPath"] as? String ?? "?", $0["reason"] as? String ?? "?") }, uniquingKeysWith: { a, _ in a })
+    }
+
+    private func uploadStates(_ f: Fixture, _ target: String) async throws -> [String: String] {
+        let r = try await proposalCall(f, .POST, "/v1/deploy-targets/\(target)/compare", [:])
+        return Dictionary((r.body["files"] as? [Obj] ?? []).map { ($0["serverPath"] as? String ?? "?", $0["uploadState"] as? String ?? "-") }, uniquingKeysWith: { a, _ in a })
+    }
+
+    /// Uploads main and approves it: Todolino then knows the server state.
+    private func uploadMain(_ f: Fixture, _ target: String, override: Bool = false) async throws {
+        let plan = try await proposal(f, target, [:])
+        let id = try XCTUnwrap(plan["id"] as? String)
+        _ = try await proposalCall(f, .POST, "/v1/deploy-plans/\(id)/request", [:])
+        let done = try await proposalCall(f, .POST, "/v1/deploy-plans/\(id)/approve", ["overrideDrift": override])
+        XCTAssertEqual(done.body["state"] as? String, "succeeded", done.text)
+    }
+
+    /// (a) The server holds an older version from the history of main: after a known upload (once `server_changed`) and on a
+    /// first upload (once `unknown_server_state`). Neither locks; the plan replaces the old state.
+    func testServerContentThatIsAnAncestorInTheHistoryDoesNotLock() async throws {
+        try await historyFixture(["index.php": "v1\n", "kontakt.php": "k1\n"]) { f, github, t in
+            _ = github.commit(on: "main", files: ["index.php": .init("v2\n")])
+            f.transport.files = [:]
+            try await uploadMain(f, t)
+            _ = github.commit(on: "main", files: ["index.php": .init("v3\n"), "kontakt.php": .init("k2\n")])
+            // Somebody puts the version of the first commit back on the server (PhpStorm with an old checkout).
+            f.transport.files["index.php"] = Data("v1\n".utf8)
+            let plan = try await proposal(f, t, [:])
+            XCTAssertEqual(blockers(plan), [:], "\(plan)")
+            XCTAssertEqual((plan["files"] as? [Obj] ?? []).first { $0["serverPath"] as? String == "index.php" }?["reason"] as? String, "older")
+            let compared = try await uploadStates(f, t)
+            XCTAssertEqual(compared["index.php"], "older")
+
+            // A CRLF copy of a version in the history is that version too.
+            f.transport.files["index.php"] = Data("v1\r\n".utf8)
+            let crlf = try await proposal(f, t, [:])
+            XCTAssertEqual(blockers(crlf), [:])
+        }
+        try await historyFixture(["index.php": "v1\n"]) { f, github, t in
+            _ = github.commit(on: "main", files: ["index.php": .init("v2\n")])
+            f.transport.files = ["index.php": Data("v1\n".utf8)]   // first upload, the server holds the first commit
+            let first = try await proposal(f, t, [:])
+            XCTAssertEqual(blockers(first), [:])
+        }
+    }
+
+    /// (b) Content found nowhere in the history still locks, as before.
+    func testForeignServerContentStillLocks() async throws {
+        try await historyFixture(["index.php": "v1\n"]) { f, github, t in
+            f.transport.files = [:]
+            try await uploadMain(f, t)
+            _ = github.commit(on: "main", files: ["index.php": .init("v2\n")])
+            f.transport.files["index.php"] = Data("Designer\n".utf8)
+            let locked = try await proposal(f, t, [:])
+            XCTAssertEqual(blockers(locked), ["index.php": "server_changed"])
+            let compared = try await uploadStates(f, t)
+            XCTAssertEqual(compared["index.php"], "conflict")
+        }
+    }
+
+    /// (c) Pulled into a branch it still locks (main does not hold it yet); once merged into main and worked on further, the
+    /// server state is known and the next upload goes through without a lock.
+    func testPulledAndMergedServerChangesNoLongerLock() async throws {
+        try await historyFixture(["index.php": "v1\n"]) { f, github, t in
+            f.transport.files = [:]
+            try await uploadMain(f, t)
+            f.transport.files["index.php"] = Data("Designer\n".utf8)
+            _ = github.commit(on: "server-aenderungen", files: ["index.php": .init("Designer\n")])
+            _ = github.commit(on: "main", files: ["index.php": .init("v2\n")])
+            let branchOnly = try await proposal(f, t, [:])
+            XCTAssertEqual(blockers(branchOnly), ["index.php": "server_changed"], "only in a branch, not in main")
+
+            _ = github.commit(on: "main", files: ["index.php": .init("Designer\n")])     // the pull request is merged
+            _ = github.commit(on: "main", files: ["index.php": .init("Designer und v3\n")])
+            let plan = try await proposal(f, t, [:])
+            XCTAssertEqual(blockers(plan), [:], "\(plan)")
+            let compared = try await uploadStates(f, t)
+            XCTAssertEqual(compared["index.php"], "older")
+            let id = try XCTUnwrap(plan["id"] as? String)
+            _ = try await proposalCall(f, .POST, "/v1/deploy-plans/\(id)/request", [:])
+            let done = try await proposalCall(f, .POST, "/v1/deploy-plans/\(id)/approve", ["overrideDrift": false])
+            XCTAssertEqual(done.body["state"] as? String, "succeeded", done.text)
+            XCTAssertEqual(f.transport.files["index.php"], Data("Designer und v3\n".utf8))
+        }
+    }
+}

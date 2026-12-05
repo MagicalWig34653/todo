@@ -1,3 +1,5 @@
+import { t } from '#lib/i18n/index.js';
+
 /**
  * Renders a PDF into one canvas per page, inside the app (card 4667F414: a named concept PDF must be viewable on the phone,
  * where browsers either download PDFs or show only the first page of an embedded one). pdf.js loads on first use only.
@@ -20,8 +22,17 @@ export async function renderPdf(url: string, into: HTMLElement, width: number, s
 			canvas.className = 'w-full rounded-md bg-white shadow-sm';
 			canvas.dataset.testid = 'pdf-page';
 			canvas.setAttribute('role', 'img');
-			canvas.setAttribute('aria-label', `Seite ${n} von ${doc.numPages}`);
-			into.appendChild(canvas);
+			canvas.setAttribute('aria-label', t('files.viewer.page', { n, count: doc.numPages }));
+			// Visible page number under each page (Abnahme Runde 3 B5); on the phone the page can be zoomed with two fingers.
+			const figure = document.createElement('figure');
+			figure.className = 'flex flex-col gap-1';
+			const caption = document.createElement('figcaption');
+			caption.className = 'text-muted-foreground text-center text-xs';
+			caption.setAttribute('aria-hidden', 'true');
+			caption.dataset.testid = 'pdf-page-label';
+			caption.textContent = t('files.viewer.page', { n, count: doc.numPages });
+			figure.append(canvas, caption);
+			into.appendChild(figure);
 			await page.render({ canvasContext: canvas.getContext('2d')!, viewport }).promise;
 		}
 		return doc.numPages;

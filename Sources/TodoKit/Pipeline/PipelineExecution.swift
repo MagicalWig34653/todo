@@ -143,7 +143,7 @@ enum PipelineExecution {
         }
         // The right of the person who started it is checked again for every job.
         guard let binding = try await ProjectRunnerBinding.find(execution.bindingID, on: db), binding.projectID == task.projectID,
-              let device = try await RunnerDevice.find(binding.deviceID, on: db), device.revokedAt == nil,
+              binding.revokedAt == nil, let device = try await RunnerDevice.find(binding.deviceID, on: db), device.revokedAt == nil,
               device.ownerID == execution.requestedBy, let owner = try await User.find(execution.requestedBy, on: db),
               try await canStart(owner, projectID: task.projectID, on: db) else {
             return try await stop(execution, actor: trigger.actor, on: db)
@@ -458,7 +458,7 @@ extension WorkflowService {
         return try await locked(taskID, deviceID: deviceID) { task, tx in
             let userID = try user.requireID()
             guard let binding = try await ProjectRunnerBinding.find(request.bindingID, on: tx), binding.projectID == task.projectID,
-                  let device = try await RunnerDevice.find(binding.deviceID, on: tx), device.ownerID == userID,
+                  binding.revokedAt == nil, let device = try await RunnerDevice.find(binding.deviceID, on: tx), device.ownerID == userID,
                   device.revokedAt == nil else { throw Abort(.notFound) }
             if let existing = try await TaskPipelineExecution.find(request.id, on: tx) {
                 guard existing.taskID == taskID, existing.bindingID == request.bindingID, existing.requestedBy == userID else {
