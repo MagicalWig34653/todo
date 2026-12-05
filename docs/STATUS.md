@@ -1,5 +1,13 @@
 # Status
 
+## Nachtrag 05.12.2026: Abnahme Runde 4 zu Review-Anhängen (Karte `4667F414`, f-c08545c4; Branch `t3/review-anhaenge-4`, nur PWA, kein Deploy)
+
+- **Bilder prüfen sich selbst:** `web/e2e/review-attachments.spec.ts` scrollt jede Szene so, dass das Versprochene ganz und unverdeckt im Bild ist, und prüft das vor der Aufnahme (Ecken per `elementFromPoint`, frei von Kopfleiste und unterer Navigation): PDF-Kachel in „Für dich“, „Seite 1 von 2“ in der PDF-Ansicht, PDF-Kachel der Übersichtskarte, Köpfe von Review und Liste.
+- **Handy:** Die Review-Liste mit 11 Dateien passt nicht auf einen Bildschirm; sie steht in zwei Bildern (`liste-handy-*` Kopf, `liste-pdf-handy-*` PDF-Kachel mit „Alle 11 Dateien zeigen“).
+- **Test „Erneut versuchen“:** PDF-Download schlägt einmal fehl, Fehlertext erscheint, „Erneut versuchen“ lädt beide Seiten (`pdf-page-label` „Seite 1 von 2“).
+- **Nicht geändert:** PDF-Kachel wechselt beim Aufklappen die Position (Dokumente zuerst würde die vom Agenten genannte Reihenfolge umdrehen); PDF-Text am Handy klein (Zoom mit zwei Fingern).
+- Lokal: review-attachments 11/11, card-window-acceptance 16/16 grün.
+
 ## Nachtrag 05.12.2026: Abnahme Runde 3 zu Review-Anhängen (Karte `4667F414`, f-c08545c4; Branch `t3/review-anhaenge-3`, nur PWA, kein Deploy)
 
 - **B4:** Bei mehr als sechs Dateien bleibt ein PDF unter den übrigen als Kachel sichtbar; E2E „more than six files: a PDF … still shows as a tile“ (rot auf main `sha-040fc1e`, grün).
