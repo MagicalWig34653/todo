@@ -286,7 +286,7 @@ test('card detail: a chosen variant whose attachment cannot be previewed shows t
 	await page.keyboard.press('Escape');
 });
 
-test('one tap on "Wählen" accepts with that variant; the toast names the choice and the real undo window', async () => {
+test('one tap on "Wählen" accepts with that variant; the toast names the choice, the server keeps its undo window', async () => {
 	await openReviews();
 	const r = row(made.v1);
 	await choose(r, 'Wählen: Variante B, Radarkarte').click();
@@ -299,9 +299,9 @@ test('one tap on "Wählen" accepts with that variant; the toast names the choice
 	const toast = page.getByTestId('review-undo-toast');
 	await expect(toast).toBeVisible();
 	await expect(toast.getByTestId('review-undo-message')).toHaveText('Variante B gewählt: Radarkarte');
-	const left = await undoSeconds(toast);
-	expect(left).toBeGreaterThan(4 * 60 + 40);
-	expect(left).toBeLessThanOrEqual(5 * 60);
+	// Card 4411DBA1: the banner is one line without countdown and closes after 30 s; the card window keeps the server's
+	// 5 minutes (checked below with the bar in the card detail).
+	await expect(toast.getByTestId('review-undo-time')).toHaveCount(0);
 	await expect(toast.getByTestId('review-undo')).toBeVisible();
 });
 

@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { onMount, tick } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
+	import { ui } from '#lib/ui.svelte.js';
 	import { api, ApiError, type OAuthGrant, type Project } from '#lib/api.js';
 	import { auth } from '#lib/auth.svelte.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
@@ -163,6 +164,16 @@
 	onMount(() => {
 		void init();
 	});
+	// A connection, project or group changed next door: an open confirmation is outdated at once, then reload.
+	let seenTick = ui.accessTick;
+	$effect(() => {
+		if (ui.accessTick === seenTick) return;
+		seenTick = ui.accessTick;
+		untrack(() => {
+			confirming = false;
+			void load(true).catch((e) => (error = describeError(e)));
+		});
+	});
 
 	async function failure(e: unknown) {
 		confirming = false;
@@ -223,6 +234,7 @@
 				api.listBrainAudit().then((a) => (audit = a))
 			]).catch(() => undefined);
 			resetForm();
+			ui.accessTick++;
 			await tick();
 			listEl?.focus();
 		} catch (e) {
@@ -250,6 +262,8 @@
 	let auditMessage = $state('');
 	let auditUndoError = $state<{ id: string; text: string; retry: boolean } | null>(null);
 	let auditStatusEl = $state<HTMLElement | null>(null);
+	// Focus targets are looked up here only: "Verbundene Apps" on the same page shows the same audit entries.
+	let rootEl = $state<HTMLElement | null>(null);
 	/** Entries about a whole connection: the row names the connection itself, not "für Verbindung". */
 	const CONNECTION_KINDS = ['connection.renewed', 'connection.created', 'connection.revoked'];
 	// Round 2 nit: the success of an undo stands at its entry, in the success colour.
@@ -261,13 +275,13 @@
 		if (!undoConfirmKey(a.kind)) return undoEntry(a);
 		undoAsk = a.id;
 		await tick();
-		document.querySelector<HTMLElement>('[data-testid="bm-audit-undo-no"]')?.focus();
+		rootEl?.querySelector<HTMLElement>('[data-testid="bm-audit-undo-no"]')?.focus();
 	}
 	async function cancelUndoEntry() {
 		const id = undoAsk;
 		undoAsk = null;
 		await tick();
-		document.querySelector<HTMLElement>(`[data-undo-for="${id}"]`)?.focus();
+		rootEl?.querySelector<HTMLElement>(`[data-undo-for="${id}"]`)?.focus();
 	}
 	async function undoEntry(a: BrainAuditItem) {
 		if (undoBusy) return;
@@ -282,8 +296,9 @@
 			await load(true).catch(() => undefined);
 			if (audit.some((x) => x.id === a.id)) auditDone = { id: a.id, text };
 			else auditMessage = text;
+			ui.accessTick++;
 			await tick();
-			(document.querySelector('[data-testid="bm-audit-undo-done"]') as HTMLElement | null ?? auditStatusEl)?.focus();
+			(rootEl?.querySelector('[data-testid="bm-audit-undo-done"]') as HTMLElement | null ?? auditStatusEl)?.focus();
 		} catch (e) {
 			if (e instanceof ApiError && e.isUnauthorized) {
 				auth.user = null;
@@ -299,7 +314,7 @@
 		// Round 3 nit 7: the pressed button gave way to „Erneut versuchen“, the focus moves there.
 		if (auditUndoError?.id === a.id && auditUndoError.retry) {
 			await tick();
-			(document.querySelector('[data-testid="bm-audit-undo-retry"]') as HTMLElement | null)?.focus();
+			(rootEl?.querySelector('[data-testid="bm-audit-undo-retry"]') as HTMLElement | null)?.focus();
 		}
 	}
 
@@ -314,6 +329,7 @@
 			revokeFor = null;
 			mandates = await api.listBrainMandates();
 			message = t('brainMandate.revoke.done', { name });
+			ui.accessTick++;
 			// The revoked connection in the form starts empty again; a connection the person is editing elsewhere stays as it is.
 			if (grantID.toLowerCase() === id.toLowerCase()) pick(grantID);
 			await tick();
@@ -342,7 +358,7 @@
 	const muted = 'text-muted-foreground text-sm';
 </script>
 
-<div class="flex max-w-3xl flex-col gap-4" data-testid="brain-mandate">
+<div class="flex max-w-3xl flex-col gap-4" data-testid="brain-mandate" bind:this={rootEl}>
 	<section class={card} data-testid="bm-intro">
 		<Explainer class="text-foreground" text="{t('brainMandate.intro.lead')} {t('brainMandate.intro.allows', { name: auth.user?.displayName ?? '…' })} {t('brainMandate.intro.limits')}" />
 	</section>

@@ -1,6 +1,6 @@
-import { undoRemainingMs } from './reviewUndo.js';
+import { bannerUntil, undoRemainingMs } from './reviewUndo.js';
 
-/** The most recent review decision the user may still take back (shown as a toast outside the card window). */
+/** The most recent review decision the user may still take back (shown as a banner outside the card window, 30 s). */
 class ReviewUndoOffer {
 	taskID = $state<string | null>(null);
 	until = $state<string | null>(null);
@@ -10,7 +10,7 @@ class ReviewUndoOffer {
 	offer(taskID: string, until: string | null | undefined, message: string | null = null): void {
 		if (until && undoRemainingMs(until) > 0) {
 			this.taskID = taskID;
-			this.until = until;
+			this.until = bannerUntil(until);
 			this.message = message;
 		}
 	}

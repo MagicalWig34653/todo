@@ -66,7 +66,7 @@
 		<section class="flex flex-col gap-1.5" data-testid="report-review">
 			<h3 class={heading}>{t('card.report.review')}</h3>
 			<div class="flex flex-col gap-1.5 rounded-xl border p-3">
-				<p class="text-muted-foreground text-xs" data-tabular>{review.requestedByLabel ?? ''} · <Timestamp value={review.createdAt} label="time.requested" />{#if review.decidedAt} · <Timestamp value={review.decidedAt} label="time.decided" />{/if}</p>
+				<p class="text-muted-foreground text-xs" data-tabular>{review.requestedByLabel ?? ''} · <Timestamp value={review.createdAt} label="time.requested" />{#if review.decidedAt}{' · '}<Timestamp value={review.decidedAt} label="time.decided" />{/if}</p>
 				{#if review.state === 'pending'}
 					<p class="text-muted-foreground">{t('card.report.reviewPending')}</p>
 				{:else}

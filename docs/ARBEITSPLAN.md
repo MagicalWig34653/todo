@@ -4,6 +4,11 @@
 
 - Umgesetzt auf `k6/anhang-namen-ueberholt`: Kürzung in der Mitte, voller Name per Tippen/Tooltip, Upload-Zeit; `superseded_at` mit REST, MCP `mark_attachment_superseded`, PWA-Gruppe „Überholt (n)“; Handbuch 1.83.0, Plugin 1.9.0.
 - Nach Merge von PR #58 rebased: Handbuch 1.83.0 verweist auf `attachmentIDs`; ReviewFiles zeigt die Upload-Zeit. Nächster Schritt: PR, CI, Merge.
+## Checkpoint 05.12.2026 – Sofort-Platz, Nachforderung R2 (`0812C8D9`, f-1a854839)
+
+- **Stand:** Texte, Auswahl ohne Eingabe und Testdaten geändert (Branch `t3/k2-sofort-platz`).
+- **Nächster Schritt:** E2E `seats*`, PR, CI, Merge, Fertigmeldung mit neuem Inventar.
+
 ## Checkpoint 05.12.2026: Anhänge am Review (`4667F414`, f-c08545c4)
 
 - Stand: Server, PWA, Vertrag und Handbuch auf `k1/review-anhaenge`; Details in STATUS.
@@ -23,11 +28,21 @@
 - Stand: Branch `plaetze-lagebild-2` (PR #49), Befunde B1–B11 umgesetzt (STATUS Nachtrag 27), main zweimal eingemischt. Grün: Swift 263 (0 Fehler), Vitest 1178, E2E seats-real-report/-orchestrator/-situation/seats/-team/-queue/-instant; echte Meldung von `tools/seats.py` an Wegwerfinstanz: 200, 24/24 Plätze, 21/21 Urteile.
 - Nächstes: Merge PR #49, Bilder an der Karte, Fertigmeldung f-4db85d4a, erneute Abnahme. Orchestrator-Seite: `orders` als eigene Liste, „wartet grundlos“ getrennt in `header.verdicts`. Kein Deploy.
 
+## Checkpoint 05.12.2026 – Zeitanzeige Abnahme R3 (`330C57F8`)
+
+- **Stand:** Nits aus R2 behoben (`354f2b4e`, `197a2ac6`, `a57c5a3d`); 8 Bilder „Runde 3“ an der Karte. Details in STATUS „Abnahme Runde 3“.
+- **Nächster Schritt:** PR nach main, CI prüfen, Fertigmeldung f-db3b4659. Offen: Löschbestätigungen der Bilder aus Runde 1 durch Lino.
+
 ## Checkpoint 04.12.2026 (spät) – Zeitanzeige Abnahme R2 (`330C57F8`)
 
 - **Stand:** B1 bis B9 umgesetzt (`2f048488`, `93395117`), Apple-Reste in Unterkarte 65124E26. Details in STATUS „Abnahme Runde 2“.
 - **Geprüft:** E2E Chromium, WebKit, mobile Safari je 8/8; 14 Bilder an der Karte.
 - **Nächster Schritt:** PR nach main, CI, Fertigmeldung f-db3b4659, erneute Abnahme.
+
+## Checkpoint 05.12.2026: UX-Umbau Schritt 6 „Einstellungen“ (`CA6A7FE4`)
+
+- Stand: erster Teilschnitt (10 Seiten, Weiterleitungen) auf Branch `k2/ux-s6-einstellungen`; Details STATUS 05.12.
+- Nächster Schritt: „Agenten-Zugriff“ verbindungszentriert (UX-Konzept §4: eine Zeile je Verbindung mit Projekten/Gruppen und Schalter „Vollmacht“).
 
 ## Checkpoint 04.12.2026: Karte von Hand an den Sofort-Platz (`0812C8D9`)
 

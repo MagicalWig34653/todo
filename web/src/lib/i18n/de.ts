@@ -1333,7 +1333,7 @@ export const de = {
 	'confirm.fail.conflict': 'Jemand hat es inzwischen geändert. Bitte den Agenten, es mit dem neuen Stand noch einmal zu beantragen.',
 	'confirm.fail.revoked': 'Die Verbindung wurde inzwischen widerrufen. Bitte das Brain um einen neuen Antrag, wenn du sie weiter brauchst.',
 	'confirm.fail.other': 'Der Grund ist nicht bekannt. Bitte den Agenten, es noch einmal zu beantragen.',
-	'confirm.fail.mandate': 'Die Brain-Vollmacht deckt das nicht mehr ab. Erweitere sie unter Einstellungen → Brain-Vollmacht, wenn das Brain das darf.',
+	'confirm.fail.mandate': 'Die Brain-Vollmacht deckt das nicht mehr ab. Erweitere sie unter Einstellungen → Agenten-Zugriff → Brain-Vollmacht, wenn das Brain das darf.',
 	'confirm.fail.connect.mandate': 'Das Brain hat für {projects} keine Vollmacht mehr. Es hat sich nichts geändert. Gib {projects} unter „Brain-Vollmacht“ frei, dann kann das Brain neu beantragen.',
 	'confirm.fail.connect.someProject': 'ein Projekt dieses Antrags',
 	'confirm.fail.connect.noMandate': 'Das Brain hat keine Vollmacht mehr. Es hat sich nichts geändert. Erteile sie unter „Brain-Vollmacht“, dann kann das Brain neu beantragen.',
@@ -1688,7 +1688,7 @@ export const de = {
 	// The task's own times next to a question's or review's "gestellt"/"angefragt" (card 330C57F8, finding B3).
 	'time.taskCreated': 'Aufgabe erstellt',
 	'time.taskUpdated': 'Aufgabe zuletzt geändert',
-	// Short form on board cards, after "erstellt …" on the same line.
+	// Short form of "zuletzt geändert" on board cards: the long form does not fit a narrow column (finding B4, round 3).
 	'time.changed': 'geändert',
 	// Confirmation over an answered card before it collapses (card E6895483).
 	'settle.answered': 'Beantwortet: „{answer}“',
