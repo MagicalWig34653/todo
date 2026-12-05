@@ -177,6 +177,17 @@ actor RealtimeConversation {
                                            "jetzt", "heute", "morgen", "schon", "immer", "wieder", "alles", "nichts", "bitte",
                                            "machen", "mache", "speichern", "speicher", "speichere", "einfach", "genauso",
                                            "danke", "lassen", "ueber", "unter", "durch", "zuerst", "nochmal"]
+    /// Short function words that never name an option (shorter content words such as „ohne“ or „drei“ do).
+    static let functionWords: Set<String> = ["ich", "du", "er", "es", "wir", "ihr", "sie", "ihn", "ihm", "mir", "dir", "uns", "der",
+                                             "die", "das", "dem", "den", "des", "ein", "eine", "und", "oder", "mit", "auf", "aus",
+                                             "bei", "fuer", "von", "vom", "zu", "zum", "zur", "in", "im", "an", "am", "um", "so",
+                                             "wie", "als", "nach", "noch", "nur", "erst", "dann", "doch", "mal", "auch", "hier",
+                                             "da", "dort", "wenn", "dass", "ob", "bis", "man", "sein", "ist", "sind", "war", "hat",
+                                             "habe", "wird", "will", "soll", "kann", "muss", "beim", "mach", "machs", "nimm",
+                                             "lass", "gib", "tu", "tun"]
+    /// Numbers as words count like digits („Version drei“ = „Version 3“).
+    static let numberWords = ["eins": "1", "zwei": "2", "drei": "3", "vier": "4", "fuenf": "5", "sechs": "6", "sieben": "7",
+                              "acht": "8", "neun": "9", "zehn": "10"]
     /// The sentence after a refused confirmation: it names the words that work (no loop without a way out).
     static let noConsentText = "Ich speichere erst nach einem klaren Ja. Sag „Ja, speichern“, oder nenne, was stattdessen gelten soll."
     static let optionLetters: Set<String> = ["a", "b", "c", "d", "e", "f", "g", "h"]
@@ -189,13 +200,19 @@ actor RealtimeConversation {
     /// is no yes (except „Warum nicht?“); naming another option by its label („doch Behalten“) or by its position („die
     /// zweite“) is a counter-proposal.
     static func consent(text: String, proposed: String?, options: [String: String]) -> Bool? {
-        var words = BrainResponder.words(text)
+        var words = BrainResponder.words(text).map { numberWords[$0] ?? $0 }
         let whyNot = zip(words, words.dropFirst()).contains { $0 == "warum" && $1 == "nicht" }
         if text.contains("?") && !whyNot { return nil }
         let letter = proposed?.trimmingCharacters(in: .whitespaces).uppercased()
         let own = options.first { $0.key.uppercased() == letter }.map { optionWords($0.value) } ?? []
-        // Repeating the proposed option („Ja, nicht verschieben“, „Ja, Nein“) is part of the yes, not a no or a counter-proposal.
-        if let i = sequence(own, in: words) {
+        // „Die Empfehlung“ names the recommended option: a counter-proposal unless that is the proposed one.
+        let recommended = options.filter { $0.value.localizedCaseInsensitiveContains("Empfehlung") }.map { $0.key.uppercased() }
+        if !recommended.isEmpty, !recommended.contains(letter ?? ""),
+           words.contains(where: { w in ["empfehl", "empfohl", "empfiehl"].contains { w.hasPrefix($0) } }) { return nil }
+        // Repeating the proposed option („Ja, nicht verschieben“, „Ja, Nein“) is part of the yes, not a no or a counter-proposal;
+        // an option of only no words counts as repeated only after a yes word („Nein, ja“ stays a no).
+        if let i = sequence(own, in: words),
+           !(own.allSatisfy { noWords.contains($0) } && (i == 0 || !yesWords.contains(words[0]))) {
             let rest = Array(words[..<i] + words[(i + own.count)...])
             if !rest.isEmpty { words = rest }
         }
@@ -220,7 +237,7 @@ actor RealtimeConversation {
     static func optionWords(_ label: String) -> [String] {
         var clean = label.replacingOccurrences(of: #"\([^)]*\)"#, with: " ", options: .regularExpression)
         clean = clean.replacingOccurrences(of: #"^\s*[A-Ha-h]\)\s*"#, with: "", options: .regularExpression)
-        return BrainResponder.words(clean)
+        return BrainResponder.words(clean).map { numberWords[$0] ?? $0 }
     }
 
     private static func sequence(_ name: [String], in words: [String]) -> Int? {
@@ -229,12 +246,14 @@ actor RealtimeConversation {
     }
 
     private static func significant(_ w: String) -> Bool {
-        w.count >= 5 && !fillerWords.contains(w) && !yesWords.contains(w) && !noWords.contains(w) && !holdWords.contains(w)
+        !functionWords.contains(w) && !fillerWords.contains(w) && !yesWords.contains(w) && !noWords.contains(w) && !holdWords.contains(w)
             && !counterWords.contains(w)
     }
 
-    /// Same word up to an ending: a common start of at least five letters that leaves at most two letters of the shorter word.
+    /// Same word up to an ending: a common start of at least five letters that leaves at most two letters of the shorter word;
+    /// shorter words only when equal.
     static func sameStem(_ a: String, _ b: String) -> Bool {
+        if a.count < 5 || b.count < 5 { return a == b }
         let common = zip(a, b).prefix { $0 == $1 }.count
         return common >= max(5, min(a.count, b.count) - 2)
     }

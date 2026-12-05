@@ -281,6 +281,17 @@ final class RealtimeProxyTests: XCTestCase {
             (review, "A", "Okay, Änderungen", false), (review, "A", "Ja, annehmen", true),
             (review, "B", "Ja, Änderungen anfordern", true), (review, "B", "Okay, annehmen", false),
             (negated, "A", "Ja, nicht verschieben", true), (negated, "A", "Ja, verschieben", false),
+            // Round 6: a reference to the recommendation, option words under five letters, numbers as words.
+            (keep, "A", "Okay, nimm die Empfehlung", false), (keep, "A", "Ja, dann doch die Empfehlung", false),
+            (keep, "B", "Ja, die Empfehlung", true), (keep, "A", "Ja, speichern", true),
+            (["A": "Mit Tests", "B": "Ohne Tests"], "A", "Okay, ohne", false), (["A": "Mit Tests", "B": "Ohne Tests"], "A", "Ja, mit Tests", true),
+            (["A": "Version 2", "B": "Version 3"], "A", "Ja, drei", false), (["A": "Version 2", "B": "Version 3"], "A", "Ja, Version 3", false),
+            (["A": "Version 2", "B": "Version 3"], "A", "Ja, Version zwei", true), (["A": "Version 2", "B": "Version 3"], "A", "Ja", true),
+            (["A": "Schnell und günstig", "B": "Gründlich und teuer"], "A", "Okay, teuer", false),
+            (["A": "Freitag", "B": "Montag (Empfehlung)"], "A", "Okay, dann Montag", false),
+            (["A": "Server", "B": "Lokal"], "A", "Ja, lokal", false), (["A": "Server", "B": "Lokal"], "A", "Ja, mach das so", true),
+            (smoke, "C", "Ja, mach du das", true), (smoke, "A", "Ja, nach Plan", true),
+            (["A": "Ja", "B": "Nein"], "B", "Nein, ja", false), (["A": "Ja", "B": "Nein"], "B", "Ja, Nein", true),
         ]
         for (options, proposed, phrase, yes) in cases {
             let r = RealtimeConversation.consent(text: phrase, proposed: proposed, options: options)
