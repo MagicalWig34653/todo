@@ -1699,6 +1699,7 @@ export const de = {
 	'settle.changes': 'Änderungen angefordert',
 	'settle.chosen': 'Gewählt: {variant}',
 	'settle.action': 'Erledigt: {action}',
+	'settle.handedOver': 'Weitergegeben an {name}',
 } as const;
 
 export type MessageKey = keyof typeof de;
