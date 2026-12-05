@@ -2,8 +2,9 @@
 
 ## Checkpoint 04.12.2026 (spät) – Zeitanzeige Abnahme R2 (`330C57F8`)
 
-- **Stand:** B1 bis B9 umgesetzt (`2c62b96b`, `b9e723ae`), Apple-Reste in Unterkarte 65124E26. Details in STATUS „Abnahme Runde 2“.
-- **Nächster Schritt:** grüner E2E-Lauf, Bilder an der Karte, PR nach main, Fertigmeldung f-db3b4659.
+- **Stand:** B1 bis B9 umgesetzt (`2f048488`, `93395117`), Apple-Reste in Unterkarte 65124E26. Details in STATUS „Abnahme Runde 2“.
+- **Geprüft:** E2E Chromium, WebKit, mobile Safari je 8/8; 14 Bilder an der Karte.
+- **Nächster Schritt:** PR nach main, CI, Fertigmeldung f-db3b4659, erneute Abnahme.
 
 ## Checkpoint 04.12.2026: UX-Umbau Schritt 3 „Navigation + Aufgaben“ (`BF97A6C6`, f-c0fd8b89)
 
