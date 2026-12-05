@@ -197,7 +197,7 @@ test('a non-admin does not see the area and the API refuses', async ({ browser }
 	await member.goto('/settings');
 	await expect(member.getByTestId('settings-hub')).toBeVisible();
 	await expect(member.getByTestId('settings-group-admin')).toHaveCount(0);
-	await expect(member.getByTestId('settings-link-verwaltung-mail')).toHaveCount(0);
+	await expect(member.getByTestId('settings-link-verwaltung-zustellung')).toHaveCount(0);
 	await member.goto('/settings/admin-mail');
 	await expect(member.getByTestId('admin-denied')).toBeVisible();
 	await expect(member.getByTestId('server-settings-mail')).toHaveCount(0);

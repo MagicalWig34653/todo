@@ -29,7 +29,7 @@ async function nav(name: string) {
 		await page.getByRole('navigation', { name: 'Weitere Ansichten' }).getByRole('link', { name, exact: true }).click();
 	} else if (name === 'Teams' || name === 'Agenten') {
 		await page.getByTestId('account-menu').click();
-		await page.getByTestId(name === 'Teams' ? 'settings-link-teams' : 'settings-link-agenten').click();
+		await page.getByTestId(name === 'Teams' ? 'settings-link-teams' : 'settings-link-agenten-zugriff').click();
 	} else throw new Error(`nav: unknown target ${name}`);
 }
 const accountMenu = () => page.getByTestId('account-menu');
@@ -1215,11 +1215,11 @@ test('account: passkeys, sessions and recovery', async () => {
 	await second.getByRole('button', { name: 'Widerrufen' }).last().click();
 	await expect(second).toContainText('Widerrufen');
 
-	await page.getByTestId('settings-link-sitzungen').click();
+	await page.getByTestId('settings-link-konto').click();
 	await expect(page.getByTestId('session-item').filter({ hasText: 'Diese Sitzung' })).toHaveCount(1);
 
 	// Admin issues a recovery code in the UI (shown once); the user redeems it on /recover.
-	await page.getByTestId('settings-link-profil').click();
+	await page.getByTestId('settings-link-konto').click();
 	const ownAccountID = (await page.getByTestId('account-id').innerText()).trim();
 	await page.getByTestId('settings-link-verwaltung-konten').click();
 	await page.getByLabel('Konto-ID', { exact: true }).fill(ownAccountID);
@@ -1311,7 +1311,7 @@ test('mobile 390px: tab bar, area "Projekte", board and no horizontal page scrol
 	// Teams, Agenten (settings) and Aktivität ("Weitere Ansichten") are reachable without a drawer.
 	for (const [view, open] of [
 		['Teams', async () => { await page.getByTestId('account-menu').click(); await page.getByTestId('settings-link-teams').click(); }],
-		['Agenten & Runner', async () => { await page.getByTestId('account-menu').click(); await page.getByTestId('settings-link-agenten').click(); }],
+		['Agenten & Runner', async () => { await page.getByTestId('account-menu').click(); await page.getByTestId('settings-link-agenten-zugriff').click(); }],
 		['Aktivität', async () => { await bottom.getByRole('button', { name: /^Für dich/ }).click(); await page.getByRole('navigation', { name: 'Weitere Ansichten' }).getByRole('link', { name: 'Aktivität' }).click(); }],
 		['Einstellungen', async () => { await page.getByTestId('account-menu').click(); }]
 	] as const) {
