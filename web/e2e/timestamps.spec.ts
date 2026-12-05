@@ -65,6 +65,8 @@ test('setup: a task with a question, a review, a comment and a progress note', a
 });
 
 test('task card: created and last changed, comment time, progress note time', async () => {
+	// Desktop: the task's times stand in "Details" (the phone variant is its own test below).
+	await page.setViewportSize({ width: 1280, height: 800 });
 	await open(`task:${ids.task}`);
 	await expectInstant(dialog().getByTestId('card-time').locator('time'), api.task.createdAt, 'task created');
 	await expectInstant(dialog().getByTestId('card-updated').locator('time'), api.task.updatedAt, 'task updated');
@@ -98,12 +100,23 @@ test('review card: requested, then decided after accepting', async () => {
 	// Decide through the API (same rule as the button) and reopen: the decision time appears next to the request time.
 	const decided = await post<{ decidedAt: string }>(`/v1/tasks/${ids.task}/review/decision`, { decision: 'accept' });
 	api.review.decidedAt = decided.decidedAt;
+	// The decision changes the task too: later checks compare "zuletzt geändert" with the fresh value.
+	api.task.updatedAt = ((await (await page.request.get(`/v1/tasks/${ids.task}/context`)).json()) as { task: { updatedAt: string } }).task.updatedAt;
 	await open(`review:${ids.task}`);
 	await expect(dialog().getByText(/entschieden/).first()).toBeVisible();
 	await expectInstant(dialog().locator(`time[datetime="${new Date(api.review.decidedAt).toISOString()}"]`).first(), api.review.decidedAt, 'review decided');
 });
 
 test('board card: dezent "erstellt" with the exact instant', async () => {
+	// "geändert" shows from one second after creation on: make sure the task changed later than that (fast runs finish
+	// the whole setup within a second), then compare with the fresh value.
+	await page.waitForTimeout(1100);
+	// A change to the task row itself (notes and comments do not touch it).
+	const before = ((await (await page.request.get(`/v1/tasks/${ids.task}/context`)).json()) as { task: { version: number } }).task;
+	const patched = await page.request.patch(`/v1/tasks/${ids.task}`, { ...json, data: { version: before.version, description: 'Beschreibung nachgetragen' } });
+	expect(patched.status(), await patched.text()).toBeLessThan(300);
+	api.task.updatedAt = ((await (await page.request.get(`/v1/tasks/${ids.task}/context`)).json()) as { task: { updatedAt: string } }).task.updatedAt;
+	expect(Date.parse(api.task.updatedAt) - Date.parse(api.task.createdAt), 'task changed a second after creation').toBeGreaterThanOrEqual(1000);
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await page.goto(`/project/${ids.project}`);
 	await page.getByTestId('display-menu').click();
