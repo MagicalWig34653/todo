@@ -70,8 +70,9 @@
 	data-verdict={verdict?.kind}
 	data-other-project={other || undefined}
 >
-	<div class="flex min-w-0 items-center justify-between gap-2">
-		<svelte:element this={`h${level}`} class="min-w-0 text-base font-semibold [overflow-wrap:anywhere]" data-testid="seat-name">{seat.id}</svelte:element>
+	<!-- The name keeps its width; a long verdict wraps below it instead of splitting "claude-1". -->
+	<div class="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1">
+		<svelte:element this={`h${level}`} class="max-w-full shrink-0 text-base font-semibold [overflow-wrap:anywhere]" data-testid="seat-name">{seat.id}</svelte:element>
 		{#if verdict}
 			<!-- Word first, colour only adds (card 42EBA1D0): arbeitet / wartet auf … / hängt seit … / wartet grundlos. -->
 			<Badge class={['shrink-0 border text-[13px] font-semibold', verdictPill[verdict.tone]]} data-testid="seat-verdict" data-tone={verdict.tone}

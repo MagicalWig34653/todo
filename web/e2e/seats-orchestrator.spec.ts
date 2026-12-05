@@ -213,6 +213,8 @@ test('a tile says what runs now, since when, last active as clock time, the verd
 	await expect(one.getByTestId('seat-since')).toHaveText('seit 10 Std.');
 	await expect(one.getByRole('button', { name: `Karte „${titles.telefon}“ öffnen` })).toBeVisible();
 	await expect(one.getByTestId('seat-tag')).toHaveText(['f-7b3c1ef3', 'Wartet auf langen Lauf']);
+	const name = await one.getByTestId('seat-name').evaluate((el) => el.getBoundingClientRect().height);
+	expect(name, 'the seat name stays on one line').toBeLessThan(30);
 	const history = one.getByTestId('seat-history');
 	await expect(history.locator('summary')).toHaveText('Verlauf (3 Schritte)');
 	await expect(history.getByTestId('seat-history-step').first()).toBeHidden();
@@ -282,7 +284,7 @@ test('pictures: light and dark, phone (first screen and below) and desktop, hist
 		await shoot(lino, `orchestrator-handy-${mode}-oben`);
 		await shoot(lino, `orchestrator-handy-${mode}-ganz`, true);
 		await tile(lino, 'claude-1').getByTestId('seat-history').locator('summary').click();
-		await tile(lino, 'claude-1').scrollIntoViewIfNeeded();
+		await tile(lino, 'claude-1').getByTestId('seat-history').evaluate((el) => el.scrollIntoView({ block: 'center' }));
 		await shoot(lino, `orchestrator-handy-${mode}-verlauf`);
 
 		await vaty.setViewportSize({ width: 1280, height: 1000 });
