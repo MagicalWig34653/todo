@@ -34,6 +34,7 @@ struct AttachmentController: RouteCollection {
         v1.get("attachments", ":id", "download", use: download)
         v1.get("attachments", ":id", "preview", use: preview)
         v1.get("tasks", ":id", "attachments", use: list)
+        v1.post("attachments", ":id", "superseded", use: superseded)
     }
     private func id(_ req: Request) throws -> UUID {
         guard let id = req.parameters.get("id", as: UUID.self) else { throw Abort(.badRequest) }
@@ -85,6 +86,12 @@ struct AttachmentController: RouteCollection {
         let user = try await req.requireUser()
         try await service(req).abort(id(req), user: user, db: req.db)
         return .noContent
+    }
+    struct SupersededInput: Content { var superseded: Bool }
+    @Sendable func superseded(_ req: Request) async throws -> AttachmentDTO {
+        let user = try await req.requireUser()
+        guard let input = try? req.content.decode(SupersededInput.self) else { throw Abort(.badRequest, reason: "invalid_superseded") }
+        return try await AttachmentService.setSuperseded(id(req), superseded: input.superseded, user: user, db: req.db)
     }
     @Sendable func list(_ req: Request) async throws -> [AttachmentDTO] {
         let user = try await req.requireUser()
@@ -161,6 +168,7 @@ struct CleanupAttachmentsCommand: AsyncCommand {
 func configureAttachments(_ app: Application) {
     app.migrations.add(CreateAttachmentSchema())
     app.migrations.add(AddAttachmentBlobStorage())
+    app.migrations.add(AddAttachmentSuperseded())
     app.asyncCommands.use(AttachmentsCommandGroup(), as: "attachments")
     app.asyncCommands.use(CleanupAttachmentsCommand(), as: "cleanup-uploads")
 }

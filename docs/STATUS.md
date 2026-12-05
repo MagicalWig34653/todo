@@ -6,6 +6,14 @@
 - Tests: `RunMCPTokenTests` (rot 19:02: 6 von 6 ohne Token; danach grün).
 - **Offen / nächster Schritt:** Deploy macht Lino. Danach Runner-Teil im Apple-Repo (eigene Karte „Runner: MCP-Token je Lauf nutzen“): Token aus der Claim-Antwort in die MCP-Konfiguration des gestarteten Claude-Laufs schreiben (nur im Speicher/Temp, nicht dauerhaft), nach Laufende verwerfen.
 
+## 05.12.2026 (Runde 2): PWA mobil zu breit – Ursache iOS-Eingabezoom, behoben (Karte `0127E0DD`, f-bca90721; Branch `fix/pwa-mobil-breite-r2`, kein Deploy)
+
+- **Messung je Ansicht** (375 px, iPhone-13-mini-Emulation, WebKit und Chromium, hell und dunkel; `web/e2e/mobile-wide-card.spec.ts`, Zeilen `MESSUNG` im Log): Kartenfenster beider Karten mit Übersicht, Verlauf und Technik; „Für dich“, Liste, Board; Deploy mit Vergleich (335 Dateien, lange Pfade), Diff (minifizierte Zeile, ca. 3000 Zeichen), Freigabe (335 Dateien) und Verlauf (Plan mit 335 Dateien, ausgeklappt). Überall `scrollWidth 375 / clientWidth 375`, keine zu breite Box. Die Messung zählt jetzt auch den eigenen Scroller des Kartenfensters; vorher übersah sie dort Überlauf.
+- **Ursache, rot belegt:** Alle Eingabefelder hatten 12–15 px (Antwort, Kommentar, Notiz, Zuständig, Priorität, Dateisuche, Aktion je Datei). iOS Safari zoomt beim Antippen eines Feldes unter 16 px hinein und bleibt gezoomt. Die Seite ist dann breiter als der Bildschirm und wischt seitlich. Das betrifft „manche Karten“: die mit offener Frage oder Review (Antwortfeld).
+- **Fix:** `web/src/routes/layout.css`, außerhalb der Layer: bei Breite unter 48rem oder Touch `input`/`textarea`/`select` mit `font-size: max(16px, 1rem)`. Mit 200 % Systemschrift wachsen die Felder mit. Folgefehler gleich mit behoben (rot belegt): Die Auswahl je Datei im Deploy-Abgleich (`max-w-[8.8rem]`) schnitt „→ Hochladen“ bei 16 px ab. Auf dem Telefon jetzt `max-w-[11rem]`; der Test misst abgeschnittenen Auswahltext in allen Ansichten.
+- **Tests:** Neuer Test „every text field has at least 16 px“ (vorher rot, jetzt grün), Deploy-Test neu. Lokal grün: `mobile-wide-card` 10/10 (WebKit, Chromium), `deploy-tab` 24 grün + 2 übersprungen (beide), `question-overflow` 7/7 (Chromium; WebKit überspringt ihn wegen Passkey). Bildtest nur mit `ZOOM_SHOTS=<dir>`: Antwortfeld angetippt, roter Rahmen = was iOS nach dem Zoom noch zeigt.
+- **Offen:** Frage `1C9CF90B` (wo Lino es sah) bleibt zur Bestätigung auf dem echten iPhone.
+
 ## Nachtrag 05.12.2026: Abnahme Runde 4 zu Review-Anhängen (Karte `4667F414`, f-c08545c4; Branch `t3/review-anhaenge-4`, nur PWA, kein Deploy)
 
 - **Bilder prüfen sich selbst:** `web/e2e/review-attachments.spec.ts` scrollt jede Szene so, dass das Versprochene ganz und unverdeckt im Bild ist, und prüft das vor der Aufnahme (Ecken per `elementFromPoint`, frei von Kopfleiste und unterer Navigation): PDF-Kachel in „Für dich“, „Seite 1 von 2“ in der PDF-Ansicht, PDF-Kachel der Übersichtskarte, Köpfe von Review und Liste.
@@ -32,6 +40,15 @@
 - Verträge `deploy.yaml` 1.19.0, `oauth-mcp.yaml` 1.35.0, Handbuch 1.84.0; Entscheidung in `docs/ENTSCHEIDUNGEN.md`.
 - Tests: `DeployProposalTests` (rot 13:41: 13 Fehlschläge in 3 von 4), vitest `deploy.test.ts`, echte E2E am Ende von `deploy-variant-a.spec.ts` (SFTP-Container, GitHub-Stellvertreter mit Branch `historie`). `testOnlyOneRunPerTargetAtATime` fragt den zweiten Plan nun während des Laufs an, sonst wäre der erste überholt.
 - Randbefund: `scripts/deploy-pwa-e2e.sh` (`deploy-targets.spec.ts`) ist seit dem Deploy-Reiter (`c1269a7e`, 2.12.) im ersten Test rot (`deploy-empty` fehlt) und läuft nicht in der CI. Nicht in dieser Runde behoben.
+
+## Nachtrag 05.12.2026 – Anhang-Namen und „überholt“ (Karte `6E62CE6E` Punkte 2–4, f-3e38b50f; Branch `k6/anhang-namen-ueberholt`, kein Deploy)
+
+- PWA-Anhänge: Name in der Mitte gekürzt (Revision und Endung sichtbar), bei Verwechslungsgefahr voll; Tooltip und Tippen zeigen den vollen Namen; „Hochgeladen TT.MM.JJJJ, HH:MM“.
+- Überholt: Spalte `attachments.superseded_at` (Migration `AddAttachmentSuperseded`), REST `POST /v1/attachments/{id}/superseded`, MCP `mark_attachment_superseded`; Anhänge tragen `createdAt`/`supersededAt` (`attachments.yaml` 1.3.0, `oauth-mcp.yaml` 1.35.0, Handbuch 1.85.0, Plugin 1.9.0). PWA: Knopf „Als überholt markieren“/„Wieder gültig“, Gruppe „Überholt (n)“ eingeklappt und ausgegraut.
+- Tests: `AttachmentSupersededTests` (Swift), `web/tests/attachmentNames.test.ts` (Vitest), `web/e2e/attachment-names.spec.ts` (11 ähnliche PDFs, Agent markiert per MCP, Person per PWA).
+- Punkt 1 (Anhänge am Review) kam mit Karte 4667F414 (PR #58, gemergt); das Handbuch verweist im Abschnitt „Replacing a file“ auf `attachmentIDs`.
+- Nach k1-Nachforderung (PR #74) gemergt: auch die Review-Kacheln (`ReviewFiles`, ab 3 Dateien) kürzen in der Mitte statt am Ende (Tooltip voller Name) und zeigen die Hochladezeit; Handbuch 1.85.0, weil main 1.83.0 und 1.85.0 belegt.
+- Offen: Apple-App zeigt „überholt“ noch nicht (nur PWA beauftragt).
 
 ## Nachtrag 05.12.2026: Abnahme Runde 3 zu Review-Anhängen (Karte `4667F414`, f-c08545c4; Branch `t3/review-anhaenge-3`, nur PWA, kein Deploy)
 
@@ -84,6 +101,15 @@
 - N3 Auftrag „vergeben: f-…“ zeigt die Karte des Platzes/Eintrags mit dieser f-ID; „Frage XXXXXXXX-XX“ wird zur offenen Frage aufgelöst (`questionID`, Fragetext, „Frage beantworten“ öffnet sie). N5 „Kontingent“ als sechstes Sperrwort (`quota`).
 - N4/N6: Handy-Ganzseitenbilder ohne verdeckende Leiste, jedes Bild mit „Hier prüfen: …“ (24 Anhänge an `42EBA1D0`, Build `57cb15ef`); Seitenleiste am Computer reicht bis unten.
 - Belege: Rot lokal gebündelt (alte Serverdateien zurückgesetzt): 11 Fehlschläge; grün: Swift 265 (0 Fehler), echte Meldung 200, 24/24 Plätze, 21/21 Urteile; E2E seats-orchestrator 9, -situation 7, seats 14, -team 17, -queue 9, -instant 5; Vitest 1180; svelte-check 0 Fehler.
+
+## Nachtrag 05.12.2026 (R3): Sofort-Platz nach dritter Abnahme (`0812C8D9`, f-1a854839; Branch `t3/k2-sofort-platz`; kein Deploy)
+
+- Auswahl und Suche am Sofort-Platz: zuletzt geänderte Karte zuerst (`GET /v1/search?sort=recent`, `discovery.yaml` 1.1.0).
+- Zustand heißt „Gewählt“ (Summenzeile „1 Karte gewählt“); „wartet“ bleibt Warteschlange und Prüfurteil. Bild „Mit Warteschlange“ mit belegtem Platz statt widersprüchlich freiem.
+- Bilder neu, mit Build im Dateinamen (`docs/screenshots/sofort-platz/`); 58 ältere Anhänge an der Karte sind überholt (nicht gelöscht, Linos Entscheidung).
+- Belege lokal: Suchtest erst rot, dann Swift 1503 (37 übersprungen, 0 Fehler); E2E seats-instant 9, seats 14, -situation 7, -team 17, -queue 9 (+1 übersprungen), -orchestrator 9; Vitest 1233; svelte-check 0 Fehler.
+- Nach dem Einmischen von `main` (PR #83, Summenzeile) die sechs Plätze-Specs erneut grün (9, 14, 7, 17, 9 +1 übersprungen, 9), Vitest 1241; Bilder neu mit Build `343a62c2`.
+- Offen beim Brain: `08F8989E` (der Orchestrator holt den Sofort-Platz noch nicht ab) und Bestätigung der Punkte „Offen vor dem Bau“.
 
 ## Nachtrag 05.12.2026 (R2): Sofort-Platz nach zweiter Abnahme (`0812C8D9`, f-1a854839; nur PWA und Texte)
 
@@ -152,14 +178,21 @@
 - Beleg B1: die echte Meldung von `tools/seats.py` (4.12. 23:40, unverändert) an eine Wegwerfinstanz: `PUT /v1/seats` 200, kein `invalid_seats`, 24/24 Plätze, 21/21 Urteile (`E2E_SEATS_REAL_REPORT=<datei>`, Spec `seats-real-report`).
 - Offen für die Orchestrator-Seite: `orders` als eigene Liste senden (die Brücke über `queue` ist Übergang); „wartet grundlos“ in `header.verdicts` getrennt zählen.
 
+## Nachtrag 05.12.2026: Nachforderung zu UX-Schritt 6 (`CA6A7FE4`, f-23bb867c; Branch `k2/ux-s6-nachforderung`; nur PWA, kein Deploy)
+
+- „Agenten-Zugriff“ verbindungszentriert (Zeile je Verbindung, Schalter „Vollmacht“), Knöpfe in „Berechtigungen“ springen zum Abschnitt, eine Überschrift je Abschnitt, Konten am Handy lesbar, „Abmelden“ auf Konto, Fehlermeldungen nennen „Agenten-Zugriff“.
+- Test zuerst rot: `7676390e` sowie einzeln lokal (Vollmacht ohne Projekt, Ladezustand, Speicherfehler in der Zeile, Fehlertext).
+- Selbstabnahme: „Projekte: keine“ statt „–“, Pfad in Hilfe Schritt 4 (`0f9c3d0d`); Einstellungen zweispaltig erst ab 1024 px, damit bei 768 px nichts seitlich scrollt, Rückweg „Alle Einstellungen“ als volle Tippfläche (`2dee2a8f`). Je zuerst rot.
+- Beobachtet: `connection-requests.spec.ts:404` einmal unter Last an der 5-s-Grenze rot, danach zweimal allein grün.
+- Befunde, Bilder, Startanleitung, Sicherheitsprüfung: `design/ux-konzept/schritt-6/`.
+
 ## Nachtrag 05.12.2026: UX-Umbau Schritt 6, Einstellungen in 10 Seiten (`CA6A7FE4`, Erwartung f-23bb867c; nur PWA, kein Deploy)
 
 - Neu: 10 Einstellungsseiten mit Abschnitten und Sprungmarken, Seite „Agenten-Zugriff“; alte Adressen springen zum Abschnitt. Zuordnung [UX-EINSTELLUNGEN.md](UX-EINSTELLUNGEN.md), Entscheidung in ENTSCHEIDUNGEN.md.
 - Code: `web/src/lib/settingsNav.ts` (einzige Quelle), `SettingsView.svelte`, `routing.ts` (Anker). Kein Server-, Vertrags- oder Migrationsanteil.
-- Test zuerst rot: Commit `b2b8af16` (`tests/settingsPages.test.ts`, `e2e/settings-pages.spec.ts`).
+- Test zuerst rot: Commit `01b3542b` (`tests/settingsPages.test.ts`, `e2e/settings-pages.spec.ts`).
 - Gegenlesen ohne offene Funde, Bilder und Abnahme: `design/ux-konzept/schritt-6/`. E2E lokal je betroffener Spec grün.
-- Offen: doppelte Titel (Abschnitt/Karte), „Teams verwalten“ ohne Wirkung auf der Teams-Seite.
-- Nicht enthalten: verbindungszentrierte Ansicht von „Agenten-Zugriff“ (Schalter „Vollmacht“ je Verbindung), eigener Schritt.
+- Die damals offenen Punkte (doppelte Titel, „Teams verwalten“, verbindungszentrierte Ansicht) sind im Nachtrag darüber erledigt.
 
 ## Nachtrag 04.12.2026: Karte von Hand an den Sofort-Platz (`0812C8D9`, Erwartung f-1a854839; Backend + PWA, kein Deploy)
 

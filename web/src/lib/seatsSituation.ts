@@ -61,7 +61,7 @@ export function situationCounts(seats: readonly Seat[], header: Partial<SeatsHea
 	const judged = seats.some((s) => busy(s) && (s.verdict || s.waitingFor));
 	const c: SituationCounts = { working: 0, waiting: 0, stuck: 0, free: whole(header.hiddenFree), unknown: 0, hidden: whole(header.hiddenRunning) };
 	for (const s of seats) {
-		// A card handed over by hand that has not started is none of the four (the summary line counts it as "vergeben").
+		// A card handed over by hand that has not started is none of the four (the summary line counts it as "gewählt").
 		if ((s as { assigned?: boolean }).assigned) continue;
 		if (s.state === 'free') c.free += 1;
 		if (!busy(s)) continue;

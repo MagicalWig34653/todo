@@ -278,11 +278,11 @@ describe('instant seat by hand (card 0812C8D9)', () => {
 		expect(withInstant([], null)).toEqual([]);
 		expect(withInstant([{ id: 'claude-1', kind: 'claude', state: 'free' }], null).map((s) => s.kind)).toEqual(['claude', 'instant']);
 	});
-	it('calls a handed-over card "wartet auf Start", never "belegt" or "vergeben" (Abnahme f-1a854839 R2, 2), and keeps a blocked seat blocked', () => {
+	it('calls a handed-over card "gewählt", never "belegt", "vergeben" or "wartet" (Abnahme f-1a854839 R2, 2 and R3, 7), and keeps a blocked seat blocked', () => {
 		const free = withInstant([{ id: 'sofort', kind: 'instant', state: 'free' }], assignment);
 		expect(free).toEqual([{ id: 'sofort', kind: 'instant', state: 'free', assigned: true }]);
-		expect(summaryText(seatCounts(free))).toBe('0 von 1 Platz frei · 0 belegt · 1 wartet auf Start');
-		expect(summaryText(seatCounts([...free, { id: 'claude-1', kind: 'claude', state: 'free' }]))).toBe('1 von 2 Plätzen frei · 0 belegt · 1 wartet auf Start');
+		expect(summaryText(seatCounts(free))).toBe('0 von 1 Platz frei · 0 belegt · 1 Karte gewählt');
+		expect(summaryText(seatCounts([...free, { id: 'claude-1', kind: 'claude', state: 'free' }]))).toBe('1 von 2 Plätzen frei · 0 belegt · 1 Karte gewählt');
 		const blocked = withInstant([{ id: 'sofort', kind: 'instant', state: 'blocked' }], assignment);
 		expect(blocked[0]).toMatchObject({ state: 'blocked', assigned: true });
 		const busy = withInstant([{ id: 'sofort', kind: 'instant', state: 'running' }], assignment);
@@ -326,5 +326,9 @@ describe('one word, one meaning (Abnahme f-1a854839 R2, 2)', () => {
 	it('keeps "vergeben" for what the Brain gives to a run, not for the card on the own instant seat', () => {
 		const own = Object.entries(deSeats).filter(([k]) => k.startsWith('seats.instant.') || k === 'seats.summaryAssigned');
 		expect(own.filter(([, v]) => /vergeb|vergab/i.test(v)).map(([k]) => k)).toEqual([]);
+	});
+	it('keeps "wartet" for the queue and the check, not for the own instant seat (R3, 7)', () => {
+		const own = Object.entries(deSeats).filter(([k]) => k.startsWith('seats.instant.') || k === 'seats.summaryAssigned');
+		expect(own.filter(([, v]) => /wartet|warten/i.test(v)).map(([k]) => k)).toEqual([]);
 	});
 });

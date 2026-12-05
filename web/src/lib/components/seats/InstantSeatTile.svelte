@@ -38,7 +38,7 @@
 	let chooseButton = $state<HTMLElement | null>(null);
 	let withdrawButton = $state<HTMLElement | null>(null);
 	let box = $state<HTMLElement | null>(null);
-	/** From two characters on it is a search; before that the open cards are offered to choose from. */
+	/** From two characters on it is a search; before that the open cards are offered to choose from. Both: last changed first. */
 	const term = $derived(q.trim().length >= 2 ? q.trim() : '');
 	const blocked = $derived(seat.state === 'blocked');
 	const since = $derived(assignment ? sinceText({ since: assignment.assignedAt }, ref) : '');
@@ -53,7 +53,7 @@
 		let current = true;
 		const timer = setTimeout(async () => {
 			try {
-				const page = await api.search(text ? { q: text } : { status: 'open' });
+				const page = await api.search({ ...(text ? { q: text } : { status: 'open' }), sort: 'recent' });
 				if (!current) return;
 				const open = pickableHits(page.items);
 				hits = open.slice(0, 8);
