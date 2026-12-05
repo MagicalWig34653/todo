@@ -41,8 +41,8 @@
 
 ## Checkpoint 05.12.2026: UX-Umbau Schritt 6 „Einstellungen“ (`CA6A7FE4`)
 
-- Stand: erster Teilschnitt (10 Seiten, Weiterleitungen) auf Branch `k2/ux-s6-einstellungen`; Details STATUS 05.12.
-- Nächster Schritt: „Agenten-Zugriff“ verbindungszentriert (UX-Konzept §4: eine Zeile je Verbindung mit Projekten/Gruppen und Schalter „Vollmacht“).
+- Stand: 10 Seiten gemergt (PR #64); Nachforderung (u. a. „Agenten-Zugriff“ verbindungszentriert) auf Branch `k2/ux-s6-nachforderung`; Details STATUS 05.12.
+- Nächster Schritt: PR, CI, erneute Abnahme f-23bb867c. Kein Deploy.
 
 ## Checkpoint 04.12.2026: Karte von Hand an den Sofort-Platz (`0812C8D9`)
 
