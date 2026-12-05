@@ -1,0 +1,31 @@
+/**
+ * Renders a PDF into one canvas per page, inside the app (card 4667F414: a named concept PDF must be viewable on the phone,
+ * where browsers either download PDFs or show only the first page of an embedded one). pdf.js loads on first use only.
+ */
+export async function renderPdf(url: string, into: HTMLElement, width: number, signal: AbortSignal): Promise<number> {
+	const [pdfjs, worker] = await Promise.all([import('pdfjs-dist'), import('pdfjs-dist/build/pdf.worker.min.mjs?url')]);
+	pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
+	const res = await fetch(url, { credentials: 'same-origin', signal });
+	if (!res.ok) throw new Error(`pdf ${res.status}`);
+	const doc = await pdfjs.getDocument({ data: new Uint8Array(await res.arrayBuffer()), isEvalSupported: false }).promise;
+	try {
+		const ratio = Math.min(window.devicePixelRatio || 1, 2);
+		for (let n = 1; n <= doc.numPages && !signal.aborted; n++) {
+			const page = await doc.getPage(n);
+			const base = page.getViewport({ scale: 1 });
+			const viewport = page.getViewport({ scale: (width / base.width) * ratio });
+			const canvas = document.createElement('canvas');
+			canvas.width = Math.floor(viewport.width);
+			canvas.height = Math.floor(viewport.height);
+			canvas.className = 'w-full rounded-md bg-white shadow-sm';
+			canvas.dataset.testid = 'pdf-page';
+			canvas.setAttribute('role', 'img');
+			canvas.setAttribute('aria-label', `Seite ${n} von ${doc.numPages}`);
+			into.appendChild(canvas);
+			await page.render({ canvasContext: canvas.getContext('2d')!, viewport }).promise;
+		}
+		return doc.numPages;
+	} finally {
+		void doc.destroy();
+	}
+}
