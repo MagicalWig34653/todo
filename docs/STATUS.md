@@ -12,6 +12,13 @@
 - Bilder (390 und 1280 px, hell und dunkel): `docs/screenshots/sofort-platz/`.
 - Offen: Das Brain holt `instant` noch nicht ab (`08F8989E`); Server-Deploy bei Lino (neue Migration).
 
+## Nachtrag 05.12.2026 (28): UX-Schritt 3 auf main, E2E-Nachzügler `today-count` (Karte `BF97A6C6`)
+
+- **PR #38 gemergt** (Merge-Commit `b8e15375`; Freigabe Lino, Frage `BA8ECECA`). Auf main grün: CI (Backend, PWA, Deploy-Skripte), Pages und Docker publish (`:edge`, `sha-b8e1537`). Produktion ist nicht berührt, `update.sh` bleibt bei Lino.
+- **E2E auf main rot (Lauf 47463729178), einziger Fehler `today-count.spec.ts`** (aus PR #48, Karte `DCFF6097`): Der Test öffnete das Handy-Menü „Menü“, das mit Schritt 3 weggefallen ist. Er liest den Zähler jetzt am Segment „Heute“ im Bereich „Aufgaben“; Reihenfolge und Inhalt der Liste sind unverändert.
+- **Nachweis lokal gegen `sha-b8e1537`:** `scripts/e2e-ci.sh … today-count:chromium navigation:chromium` → 1/1 und 10/10 grün. Den roten Fall zeigt der E2E-Lauf auf main.
+- **Lehre:** Wer die Navigation umbaut, sucht vor dem Merge in den Specs von main nach entfernten Bedienelementen (`grep "name: 'Menü'" web/e2e`), denn ci.yml führt die E2E-Specs nicht aus, sie laufen erst nach Docker publish auf main.
+
 ## Nachtrag 04.12.2026 (27): Abnahme-Nachforderung zu UX-Schritt 3 (Karte `BF97A6C6`, f-c0fd8b89, Urteil „Needs changes“)
 
 - **origin/main eingemergt** (`9911c566`, Merge statt Rebase: der Branch liegt schon auf origin, kein Force-Push).
