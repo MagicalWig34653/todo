@@ -11,7 +11,7 @@
 
 ## Checkpoint 05.12.2026 – Zeitanzeige Abnahme R3 (`330C57F8`)
 
-- **Stand:** Nits aus R2 behoben (`c32ad620`, `354c0f05`, `e058cd3f`); 8 Bilder „Runde 3“ an der Karte. Details in STATUS „Abnahme Runde 3“.
+- **Stand:** Nits aus R2 behoben (`354f2b4e`, `197a2ac6`, `a57c5a3d`); 8 Bilder „Runde 3“ an der Karte. Details in STATUS „Abnahme Runde 3“.
 - **Nächster Schritt:** PR nach main, CI prüfen, Fertigmeldung f-db3b4659. Offen: Löschbestätigungen der Bilder aus Runde 1 durch Lino.
 
 ## Checkpoint 04.12.2026 (spät) – Zeitanzeige Abnahme R2 (`330C57F8`)
