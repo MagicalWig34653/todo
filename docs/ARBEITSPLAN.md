@@ -19,6 +19,11 @@
 - Stand: Branch `plaetze-lagebild-2` (PR #49), Befunde B1–B11 umgesetzt (STATUS Nachtrag 27), main zweimal eingemischt. Grün: Swift 263 (0 Fehler), Vitest 1178, E2E seats-real-report/-orchestrator/-situation/seats/-team/-queue/-instant; echte Meldung von `tools/seats.py` an Wegwerfinstanz: 200, 24/24 Plätze, 21/21 Urteile.
 - Nächstes: Merge PR #49, Bilder an der Karte, Fertigmeldung f-4db85d4a, erneute Abnahme. Orchestrator-Seite: `orders` als eigene Liste, „wartet grundlos“ getrennt in `header.verdicts`. Kein Deploy.
 
+## Checkpoint 05.12.2026 – Zeitanzeige Abnahme R3 (`330C57F8`)
+
+- **Stand:** Nits aus R2 behoben (`354f2b4e`, `197a2ac6`, `a57c5a3d`); 8 Bilder „Runde 3“ an der Karte. Details in STATUS „Abnahme Runde 3“.
+- **Nächster Schritt:** PR nach main, CI prüfen, Fertigmeldung f-db3b4659. Offen: Löschbestätigungen der Bilder aus Runde 1 durch Lino.
+
 ## Checkpoint 04.12.2026 (spät) – Zeitanzeige Abnahme R2 (`330C57F8`)
 
 - **Stand:** B1 bis B9 umgesetzt (`2f048488`, `93395117`), Apple-Reste in Unterkarte 65124E26. Details in STATUS „Abnahme Runde 2“.
