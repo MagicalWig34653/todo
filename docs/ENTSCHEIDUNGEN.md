@@ -94,6 +94,11 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Mitglieder sehen keines der neuen Felder (ADR 0049 unverändert).
 - Grund: Lino (HITL 4.12. 14:15) sieht nicht, was läuft und wo es hängt, und dass das Brain Aufträge liegen lässt. Die Bewertung kennt nur der Orchestrator; eine zweite Bewertung im Server wäre eine zweite Wahrheit.
 
+## „Heute“ enthält Überfälliges, in Zähler und Liste (04.12.2026, Karte DCFF6097)
+
+- Entscheidung: Überfällige gehören in „Heute“, zuoberst. Die PWA fragt `GET /v1/planning/today?includeOverdue=true`; ohne Parameter bleibt die Route beim Kalendertag.
+- Grund: Konzept §4 („Überfälliges steht in Heute oben“). Der Zähler zählte sie schon. Die Apple-App setzt Überfällige selbst über die Liste; ein geänderter Standard zeigte sie dort doppelt. MCP `list_planned_tasks` bleibt unverändert.
+
 ## Anrufe: eigene VoIP-Token-Tabelle, nur das eigene Konto (04.12.2026, Karte 385ECBD5)
 
 - Entscheidung:

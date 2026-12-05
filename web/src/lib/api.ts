@@ -1467,7 +1467,7 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 			request<PlanningTask[]>('GET', `/planning/board${query({ projectID, status })}`),
 		reorderBoard: (projectID: string, status: TaskStatus, taskIDs: string[]) =>
 			request<void>('PUT', '/planning/board/reorder', { projectID, status, taskIDs }),
-		today: (timeZone: string) => request<PlanningTask[]>('GET', `/planning/today${query({ timeZone })}`),
+		today: (timeZone: string) => request<PlanningTask[]>('GET', `/planning/today${query({ timeZone, includeOverdue: 'true' })}`),
 		upcoming: (timeZone: string) => request<PlanningTask[]>('GET', `/planning/upcoming${query({ timeZone })}`),
 		upNext: (timeZone: string) => request<PlanningTask[]>('GET', `/planning/up-next${query({ timeZone })}`),
 		schedule: (from: string, to: string, projectID?: string) =>
