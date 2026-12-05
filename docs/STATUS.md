@@ -1,5 +1,13 @@
 # Status
 
+## Nachtrag 05.12.2026 (R3): Sofort-Platz nach dritter Abnahme (`0812C8D9`, f-1a854839; Branch `t3/k2-sofort-platz`; kein Deploy)
+
+- Auswahl und Suche am Sofort-Platz: zuletzt geänderte Karte zuerst (`GET /v1/search?sort=recent`, `discovery.yaml` 1.1.0).
+- Zustand heißt „Gewählt“ (Summenzeile „1 Karte gewählt“); „wartet“ bleibt Warteschlange und Prüfurteil. Bild „Mit Warteschlange“ mit belegtem Platz statt widersprüchlich freiem.
+- Bilder neu, mit Build im Dateinamen (`docs/screenshots/sofort-platz/`); 58 ältere Anhänge an der Karte sind überholt (nicht gelöscht, Linos Entscheidung).
+- Belege lokal: Suchtest erst rot, dann Swift 1503 (37 übersprungen, 0 Fehler); E2E seats-instant 9, seats 14, -situation 7, -team 17, -queue 9 (+1 übersprungen), -orchestrator 9; Vitest 1233; svelte-check 0 Fehler.
+- Offen beim Brain: `08F8989E` (der Orchestrator holt den Sofort-Platz noch nicht ab) und Bestätigung der Punkte „Offen vor dem Bau“.
+
 ## 05.12.2026: PWA mobil zu breit, nicht nachstellbar (Karte `0127E0DD`, f-bca90721; nur Test, kein Fix)
 
 - Neue E2E `web/e2e/mobile-wide-card.spec.ts`: iPhone-13-mini-Emulation (375 px, Touch), hell und dunkel, Chromium und WebKit. Geprüft werden Kartenfenster (Übersicht, Verlauf), „Für dich“, Projektliste und Board. Kein seitliches Scrollen, nichts ragt über den Rand, nichts wird abgeschnitten. Innen scrollende Leisten (Code, Reiter, Vorschaubilder, Board) sind erlaubt.
