@@ -73,6 +73,24 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Im selben Job sah deploy-pages das frische Artefakt noch nicht. Ein Rerun fand zwei Artefakte.
   - Flakes zeigen sich unter Linux. Lokale Schleifen warten auf einen sparsam-Platz.
 
+## UX-Umbau Schritt 3: Navigation in Bereichen (04.12.2026, Karte BF97A6C6)
+
+- Entscheidung:
+  - Hauptnavigation: Für dich · Aufgaben · Projekte · Suche (Seitenleiste am Computer, Tableiste am Handy). Der fünfte Bereich „Zeitleiste“ kommt mit Schritt 8 (die PWA-Ansicht fehlt noch); ihn hinzuzufügen heißt nur `AREAS` in `web/src/lib/areas.ts` ergänzen.
+  - Keine Schublade „Mehr“ mehr. Überblick, Jetzt, Aktivität, Brain, Plätze und Kosteneffizienz sind bis Schritt 4 Knöpfe oben auf „Für dich“ und zählen zum Bereich Für dich.
+  - Aufgaben unter `/tasks…` mit den Segmenten Heute · Anstehend · Als Nächstes · Eingang; der Kalender ist die Darstellung „Kalender“ (`/tasks/calendar`), kein Segment.
+  - Teams, Agenten und Hilfe sind Einträge der Einstellungen (Hilfe als eigene Gruppe am Ende). Die Hilfeseite „Claude Code“ ist dieselbe wie „Claude Code (MCP)“ und führt dorthin.
+  - Team-Einladungen am Handy im Konto-Menü (Punkt am Avatar, Eintrag „Team-Einladungen (n)“ → Einstellungen › Teams); am Computer bleibt die Glocke.
+  - Die eigene Ansicht „Filter & Labels“ entfällt: Die Suche zeigt gespeicherte Filter und „Labels verwalten“ schon selbst.
+  - Alte Adressen (`/today`, `/inbox`, `/calendar`, `/teams`, `/agents`, `/help/…`, deutsche Pfade) leiten per `replaceState` auf die neuen.
+- Nachtrag nach der Abnahme (04.12.2026, f-c0fd8b89):
+  - „Heute“ in der PWA enthält Überfälliges, zuerst (über `includeOverdue` aus Karte `DCFF6097`); „Anstehend“ bleibt ab morgen.
+  - Kein Konto-Popover: Name/Avatar öffnet die Einstellungen; „Abmelden“ unten in der Einstellungsliste, Einladungen als Zahl an „Teams“.
+  - Ein Eintrag „Agenten & Runner“ statt zwei.
+  - Die Seite „Projekte“ wiederholt am Computer den Baum der Seitenleiste nicht.
+  - „Weitere Ansichten“ als Liste unter „Braucht dich“, „Brain“ nur mit Verbindung (Vollmacht oder Kanalnachrichten).
+- Grund: UX-Konzept §2/§3/§7 Schritt 3; jede Funktion an genau einem Ort (Linos Kritik K4), am Handy ohne versteckte Schublade.
+
 ## Genaues Datum auf Touch per Langdruck (04.12.2026, Karte 330C57F8)
 
 - Entscheidung: `Timestamp.svelte` ist die einzige Zeitanzeige. Auf Touch öffnet ein Langdruck (500 ms) eine Blase mit der genauen Berliner Zeit; mit Maus bleibt der Tooltip (`title`). Kurzes Tippen auf die Zeit öffnet wie bisher die Karte.
