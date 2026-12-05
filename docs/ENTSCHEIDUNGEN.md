@@ -167,7 +167,7 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 
 ## Regelwerk in Todolino: Konzeptentscheidungen (05.12.2026, Karte 3C7CD471)
 
-Konzept `docs/konzept-regelwerk.md`, noch nicht gebaut; F1–F5 darin entscheidet Lino.
+Konzept `docs/konzept-regelwerk.md`, noch nicht gebaut; F1–F7 darin entscheidet Lino.
 
 - Entscheidung: Regeln hängen an einem Projekt und gelten im Teilbaum; Aufstieg wie bei Freigaben (ADR 0005), Speicherung mit `revision` und Verlauf wie Pipeline-Einstellungen. `inherits=false` beendet die Regeln nicht.
 - Grund: Kein Einstellungswert vererbt sich heute; so entsteht kein zweites Baum- oder Speichermuster. Der Freigabeschalter regelt Sichtbarkeit, nicht Geltung.

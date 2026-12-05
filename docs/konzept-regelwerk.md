@@ -7,8 +7,10 @@ Lino, 4.12. 11:34: „Regelwerk soll in Todolino integriert werden. Regeln solle
 ## 1 In Kürze
 
 - Eine Regel gehört zu **einem Projekt** und gilt für dieses und alle Unterprojekte.
-- Ein Unterprojekt kann je Regel eine **Abweichung** eintragen, immer mit Begründung. Die nächste Eintragung im Baum zählt.
-- Verwaltet wird in der PWA: Projekt → Menü „…“ → **Regeln** (neben den Pipeline-Einstellungen).
+- Ein Unterprojekt kann je Regel eine **Ausnahme** eintragen, immer mit Begründung. Der nächste Eintrag im Baum zählt.
+- Zwei Wörter, überall gleich: **Ausnahme** = begründet und gewollt (die Karte nennt das „Abweichung“); **Verstoß** = Fund des
+  Prüfskripts. „Abweichung“ entfällt in PWA und Skriptausgabe.
+- Verwaltet wird in der PWA im Projekt, empfohlen als Reiter **Regeln** (Abschnitt 5).
 - Das Prüfskript liest die Regeln mit einem MCP-Werkzeug, **nur lesend**. Wie geprüft wird, bleibt im Skript.
 - Nach der Übernahme ist Todolino die einzige Quelle für die Regeltexte.
 
@@ -22,11 +24,11 @@ Projektbaum vererben sich nur die **Freigaben** (ADR 0005). Das Konzept setzt de
 |---|---|---|
 | Aufstieg im Baum | Freigaben, ADR 0005 (`Assignments/Responsibility.swift`: Vorfahren, eine Abfrage je Ebene) | vom Projekt zur Wurzel, Zyklusschutz |
 | Speichern | Pipeline-Einstellungen (`Pipeline/PipelineSettings.swift`) | eigene Tabelle, `revision` gegen Überschreiben, Verlauf wer/wann |
-| Oberfläche | `ProjectPipelineSettings.svelte` | Dialog aus dem Projektmenü, ohne Recht nur lesen |
+| Oberfläche | Projektreiter (`ProjectPage.svelte`), Formular wie `ProjectPipelineSettings.svelte` | Reiter, ohne Recht nur lesen |
 | Rechte | ADR 0005 | lesen ab `read`, ändern nur mit `manage` |
 
 Anders als bei Freigaben beendet „Vererbung aus“ (`inherits=false`) die Regeln **nicht**: Der Schalter regelt, wer etwas sehen
-darf, nicht, was gilt. Wer eine Regel im Unterprojekt nicht will, trägt eine Abweichung ein, sichtbar und begründet.
+darf, nicht, was gilt. Wer eine Regel im Unterprojekt nicht will, trägt eine Ausnahme ein, sichtbar und begründet.
 
 ## 3 Datenmodell
 
@@ -44,63 +46,75 @@ darf, nicht, was gilt. Wer eine Regel im Unterprojekt nicht will, trägt eine Ab
 
 Eindeutig: `(project_id, key)`.
 
-**`project_rule_overrides`** (Abweichung)
+**`project_rule_overrides`** (Ausnahme)
 
 | Feld | Inhalt |
 |---|---|
 | `project_id`, `rule_id` | eindeutig zusammen |
-| `applies` | `false` = Ausnahme; `true` = in einem Teilbaum wieder gültig, obwohl weiter oben ausgenommen |
+| `applies` | `false` = Ausnahme (Regel gilt nicht); `true` = in einem Teilbaum wieder gültig, obwohl weiter oben ausgenommen |
 | `reason` | Pflicht, höchstens 2000 Zeichen |
-| `reference` | z. B. `docs/adr/0001-postgresql.md`; **Pflicht bei Muss-Regeln** (heutige Regel: „Abweichung nur mit begründeter ADR“) |
+| `reference` | z. B. `docs/adr/0001-postgresql.md`; **Pflicht bei Muss-Regeln** (heutiges Regelwerk: nur mit begründeter ADR) |
 | `revision`, `updated_*` | |
 
 **`project_rule_events`**: Verlauf (wer, wann, ein Satz), wie `project_pipeline_settings_events`.
 
 Grenzen: 200 Regeln je Projekt.
 
-## 4 Vererbung und Abweichung
+## 4 Vererbung und Ausnahme
 
 Wirksame Regeln eines Projekts:
 
 1. Kette bilden: Projekt, Eltern, … Wurzel.
 2. Je Kennung zählt die **nächste** Definition in der Kette. Stillgelegte fallen weg.
-3. Je Regel zählt die **nächste** Abweichung zwischen dem Projekt und der definierenden Ebene. Ohne Abweichung gilt die Regel.
+3. Je Regel zählt die **nächste** Ausnahme zwischen dem Projekt und der definierenden Ebene. Ohne Ausnahme gilt die Regel.
 
 Folgen:
 
 - Eine Kennung, die weiter oben schon existiert, lässt sich darunter nicht neu anlegen (`422 rule_key_taken`); die PWA bietet
-  stattdessen „Abweichen“ an. Entsteht der Doppelfall durch Verschieben, gewinnt die nähere Definition und die
+  stattdessen „Ausnahme eintragen“ an. Entsteht der Doppelfall durch Verschieben, gewinnt die nähere Definition und die
   Liste weist darauf hin.
-- Verschieben eines Projekts ändert seine Regeln. Abweichungen zu Regeln, die nicht mehr in der Kette liegen, ruhen und
+- Verschieben eines Projekts ändert seine Regeln. Ausnahmen zu Regeln, die nicht mehr in der Kette liegen, ruhen und
   wirken wieder, wenn das Projekt zurückkommt. Der Verschiebe-Dialog nennt die Zahl der Regeln, die wegfallen oder dazukommen.
-- Eine **Abweichung** ist eine bewusste, begründete Ausnahme. Ein **Verstoß**, den das Skript findet, ist keine: Er bleibt
-  rot, bis das Projekt angeglichen ist oder jemand eine Abweichung einträgt.
+- Eine **Ausnahme** ist bewusst und begründet. Ein **Verstoß**, den das Skript findet, ist keine: Er bleibt
+  rot, bis das Projekt angeglichen ist oder jemand eine Ausnahme einträgt.
 - Wer ein Unterprojekt lesen darf, sieht dessen wirksame Regeln mit Text, auch geerbte. Den Namen des Quellprojekts sieht er
   nur, wenn er dieses Projekt lesen darf, sonst steht dort „aus einem übergeordneten Projekt“ (ADR 0005 Punkt 5). → Frage F4.
 
 ## 5 Oberfläche (PWA)
 
-Bilder: `design/regelwerk/bilder/`, Prototyp: `design/regelwerk/mockups/index.html` (`?screen=list|edit|project&theme=light|dark`).
+Bilder: `design/regelwerk/bilder/` (je Ansicht 390 px und Desktop, hell und dunkel, mit „Hier prüfen“), Prototyp
+`design/regelwerk/mockups/index.html`.
+
+| Variante | Einstieg | Dafür | Dagegen |
+|---|---|---|---|
+| **A, empfohlen** | Reiter „Regeln 35“ neben Aufgaben, Übersicht, Deploy | auf einen Blick: dieses Projekt hat Regeln, und wie viele; Platz für 35 Einträge | ein Reiter mehr |
+| B | Menü „…“ → „Regeln (35)“, Fenster wie Pipeline-Einstellungen | Projektkopf bleibt ruhig | versteckt, man sieht nicht, dass Regeln gelten |
+
+Variante A: Der Reiter erscheint, sobald Regeln gelten (eigene oder geerbte). Ohne Regeln führt „Regeln“ im Menü „…“ zur
+leeren Ansicht mit „Regel anlegen“. → Frage F6.
 
 | Bild | Zeigt |
 |---|---|
-| `regelliste-*` | Projekt „Server-Projekte“: Regeln nach Bereich, Stufe, „Regel anlegen“ |
-| `regel-bearbeiten-*` | Kennung fest, Titel, Text, Stufe, Bereich, wo sie gilt, Speichern, Stilllegen |
-| `projekt-abweichung-*` | Projekt „lab-hub“ nach dem Speichern: MARIADB als Ausnahme mit Grund und ADR, übrige geerbt |
+| `regelliste-*`, `variante-b-menue-*` | Einstieg in beiden Varianten; im Wurzelprojekt steht, wo eine Regel nicht gilt; stillgelegte Regeln mit Rückweg |
+| `regel-bearbeiten-*`, `regel-gespeichert-*` | Bearbeiten und der Zustand nach „Speichern“ |
+| `regel-anlegen-*` | Kennungsregel und Fall „gibt es schon“ |
+| `ausnahme-eintragen-*`, `projekt-ausnahme-*` | Grund und ADR mit Fehler am Pflichtfeld; Ergebnis in „lab-hub“ |
+| `bestaetigungen-*` | Folge und Rückweg für „Stilllegen“ und „Ausnahme aufheben“ |
+| `leer-*`, `ladefehler-*`, `ohne-recht-*` | übrige Zustände |
 
-Aktionen: In der definierenden Ebene „Bearbeiten“, in Unterprojekten „Abweichen“ (öffnet die Eingabe für Grund und ADR), bei vorhandener Abweichung
-„Ändern“ und „Wieder anwenden“ (löscht die Abweichung, der Verlauf bleibt).
+Aktionen: „Bearbeiten“ (Regel wie Ausnahme), „Ausnahme eintragen“, „Ausnahme aufheben“ (mit Rückfrage), „Regel stilllegen“
+(mit Rückfrage, Rückweg „Wieder aktivieren“ unter „Stillgelegt“).
 
 | Zustand | Anzeige |
 |---|---|
+| Nach „Speichern“ | Liste mit „Regel gespeichert. Sie gilt ab dem nächsten Prüflauf in 8 Projekten.“ |
 | Lädt | „Regeln werden geladen …“ |
 | Keine Regeln | „Für dieses Projekt gelten keine Regeln.“ mit „Regel anlegen“ und „Aus Datei übernehmen“ (nur mit `manage`) |
-| Ohne `manage` | Liste lesbar, Hinweis „Ändern darf, wer das Projekt verwaltet.“, keine Knöpfe |
-| Ladefehler | „Die Regeln konnten nicht geladen werden.“ mit „Erneut versuchen“ |
-| Offline | wie Ladefehler; Regeln werden in V1 nicht offline gespeichert |
+| Ohne `manage` | Liste lesbar, „Ändern darf, wer das Projekt verwaltet.“, keine Knöpfe |
+| Ladefehler, offline | „Die Regeln konnten nicht geladen werden.“ mit „Erneut versuchen“ |
 | Gleichzeitig geändert (`409`) | „Jemand hat die Regel inzwischen geändert. Deine Eingabe bleibt stehen.“ |
-| Begründung oder ADR fehlt | Meldung am Feld („Bitte eine Begründung eintragen.“), nichts wird gespeichert, die Eingabe bleibt |
-| Server ohne Funktion | „Dieser Server kennt noch keine Regeln.“ (wie bei den Pipeline-Einstellungen) |
+| Pflichtfeld fehlt | Meldung am Feld, nichts wird gespeichert, die Eingabe bleibt |
+| Server ohne Funktion | „Dieser Server kennt noch keine Regeln.“ |
 
 ## 6 Schnittstellen
 
@@ -108,7 +122,7 @@ Aktionen: In der definierenden Ebene „Bearbeiten“, in Unterprojekten „Abwe
 
 - `GET /v1/projects/{id}/rules` – wirksame und stillgelegte eigene Regeln (`read`)
 - `POST /v1/projects/{id}/rules`, `PATCH /v1/rules/{id}` mit `revision` (`manage` am definierenden Projekt)
-- `PUT` / `DELETE /v1/projects/{id}/rules/{ruleID}/override` (`manage` am Projekt mit der Abweichung)
+- `PUT` / `DELETE /v1/projects/{id}/rules/{ruleID}/override` (`manage` am Projekt mit der Ausnahme)
 - `POST /v1/projects/{id}/rules/import` mit `dryRun`
 
 **MCP, V1: ein Werkzeug**, Scope `projects:read`, Projekt in der Freigabe der Verbindung:
@@ -128,14 +142,14 @@ get_project_rules {projectID, knownRevision?}
      "source": {"projectID": "…", "name": "Server-Projekte"}},
     {"key": "MARIADB", "level": "should", "area": "Laufzeit", "title": "Datenbank MariaDB", "body": "…", "applies": false,
      "source": {"projectID": "…", "name": "Server-Projekte"},
-     "deviation": {"reason": "PostgreSQL ist entschieden (F2)", "reference": "docs/adr/0001-postgresql.md",
+     "exception": {"reason": "PostgreSQL ist entschieden (F2)", "reference": "docs/adr/0001-postgresql.md",
                    "projectID": "…", "updatedAt": "2026-12-05T09:00:00Z", "updatedBy": "Lino"}}
   ]
 }
 ```
 
 `revision` ist ein Prüfwert über die wirksame Liste; passt `knownRevision`, kommt nur `unchanged: true`. `source` und
-`deviation.projectID` fehlen, wenn die Verbindung das Projekt nicht erreicht.
+`exception.projectID` fehlen, wenn die Verbindung das Projekt nicht erreicht.
 
 **Agenten schreiben in V1 nicht.** Sonst könnte der geprüfte Agent seine eigene Regel abschalten. → Frage F3.
 
@@ -145,8 +159,8 @@ Ablauf je Projekt: `projectID` aus `.todolino.json` → `get_project_rules` → 
 
 | Fall | Ausgabe |
 |---|---|
-| Regel gilt, Skript kennt die Kennung | ✓ oder ✗ wie heute, Stufe aus Todolino |
-| Ausnahme | „Ausnahme“ mit Grund; zählt nicht als Abweichung, `--streng` bleibt grün |
+| Regel gilt, Skript kennt die Kennung | ✓ oder ✗ („Verstoß“, heute „Abweichung“), Stufe aus Todolino |
+| Ausnahme | „Ausnahme“ mit Grund; zählt nicht als Verstoß, `--streng` bleibt grün |
 | Neue Regel ohne Prüffunktion | „von Hand prüfen“ |
 | Prüffunktion ohne Regel (stillgelegt) | läuft nicht |
 | Kein `.todolino.json` | Fehler mit Hinweis (heute: Timetrack) |
@@ -178,25 +192,27 @@ wird aktualisiert statt doppelt angelegt.
 
 27 geprüfte + 8 von Hand = **35 Regeln**. Stufen und Wortlaut wie im Dokument.
 
-Abweichungen beim Start: genau **eine**, lab-hub/MARIADB (F2, ADR 0001). Die übrigen heutigen ✗ sind Verstöße, die laut F5
+Ausnahmen beim Start: genau **eine**, lab-hub/MARIADB (F2, ADR 0001). Die übrigen heutigen ✗ sind Verstöße, die laut F5
 je Projekt angeglichen werden; sie werden nicht als Ausnahme eingetragen.
 
 Reihenfolge:
 
-1. Server und PWA (Tabellen, Dienst, REST, Dialog, Import), MCP-Werkzeug; Tests zuerst rot, E2E für Anlegen, Erben, Abweichen.
+1. Server und PWA (Tabellen, Dienst, REST, Reiter, Import), MCP-Werkzeug; Tests zuerst rot, E2E für Anlegen, Erben, Ausnahme.
 2. Import als JSON aus dem Dokument erzeugen, Vorschau ansehen, übernehmen (Handgriff Lino).
 3. Skript umstellen; **Gegenprobe**: Ergebnis mit alter und neuer Quelle ist je Projekt gleich (außer der Ausnahme).
 4. Im Dokument die Regeltexte durch den Verweis auf Todolino ersetzen und die fest eingetragenen Titel/Stufen im Skript
    löschen. Bestandsaufnahme, Entscheidungen und Vorlage bleiben im Dokument (→ Frage F5).
 
-Nicht in V1: Prüfergebnisse in Todolino speichern, Regeln in der Apple-App, automatische Karten bei Verstößen.
+Nicht in V1: Prüfergebnisse in Todolino speichern, Regeln in der Apple-App, automatische Karten bei Verstößen (Prüfstand: → Frage F7).
 
 ## 9 Offene Fragen an Lino
 
 | Nr. | Frage | Empfehlung | Sonst |
 |---|---|---|---|
 | F1 | Wo liegen die Regeln? Achtung: Verschieben unter ein neues Projekt ändert auch, wer die sieben Projekte sieht (ADR 0005). | Neues Projekt „Server-Projekte“, die sieben darunter, Freigaben vorher ansehen | Regeln an eine Projektgruppe hängen (Gruppen vererben heute bewusst nichts, ADR 0037) |
-| F2 | Muss eine Abweichung von einer Muss-Regel weiterhin eine ADR nennen? | Ja, Pflichtfeld | Begründung reicht |
+| F2 | Muss eine Ausnahme von einer Muss-Regel weiterhin eine ADR nennen? | Ja, Pflichtfeld | Begründung reicht |
 | F3 | Dürfen Agenten Regeln ändern? | Nein, nur Personen in der PWA | Brain mit Vollmacht und deinem Zitat, wie bei den Pipeline-Einstellungen |
 | F4 | Sieht jemand, der nur ein Unterprojekt hat, auch die geerbten Regeltexte? | Ja, sie gelten ja für ihn; Quellname bleibt verborgen | Nur Regeln aus Projekten, die er lesen darf |
 | F5 | Was passiert mit dem Dokument im Orchestrator? | Regeltexte dort löschen, Verweis auf Todolino | Zusätzlich als Export erzeugen lassen |
+| F6 | Wie kommt man zu den Regeln? | Variante A: eigener Reiter im Projekt | Variante B: Menü „…“ wie Pipeline-Einstellungen |
+| F7 | Soll Todolino auch den Prüfstand je Projekt zeigen (✓/Verstoß)? | Erst nur Regeln verwalten; Prüfstand als eigene Karte danach | Gleich mitbauen: das Skript bräuchte dann ein Schreibwerkzeug |

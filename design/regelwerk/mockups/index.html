@@ -1,5 +1,6 @@
 <!doctype html>
-<!-- Static prototype of the rules dialog (card 3C7CD471). ?screen=list|edit|project&theme=light|dark. Tokens and font: permission concept. -->
+<!-- Static prototype of the project rules (card 3C7CD471). ?screen=<id>&theme=light|dark&caption=<text>. Tokens and font: permission concept.
+     Recommended variant A: tab "Regeln" on the project page. Variant B (screen=variant-b): dialog from the project menu. -->
 <html lang="de">
 <head>
 <meta charset="utf-8">
@@ -7,103 +8,181 @@
 <title>Todolino Regeln (Prototyp)</title>
 <link rel="stylesheet" href="../../berechtigungskonzept/mockups/mockup.css">
 <style>
-body { background: var(--muted); }
-.scrim { min-height: 100vh; padding: 32px 16px; background: var(--scrim); display: flex; justify-content: center; align-items: flex-start; }
-.dlg { width: 672px; max-width: 100%; background: var(--popover); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow-pop); padding: 20px 24px 24px; }
-.head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
-h2 { margin: 0; font-size: 18px; font-weight: 650; }
+.cap { padding: 8px 16px; background: var(--warning-soft); border-bottom: 2px solid var(--warning); font-size: 13px; font-weight: 600; }
+main { max-width: 704px; margin: 0 auto; padding: 20px 16px 28px; }
+.title { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.tabs { display: flex; gap: 16px; border-bottom: 1px solid var(--border); margin: 12px 0 16px; white-space: nowrap; }
+.tabs span { padding: 10px 0; color: var(--muted-foreground); border-bottom: 2px solid transparent; }
+.tabs .on { color: var(--foreground); font-weight: 600; border-color: var(--ui-accent); }
+h2 { margin: 0 0 2px; font-size: 18px; font-weight: 650; }
 h3 { margin: 18px 0 8px; font-size: 13px; color: var(--muted-foreground); }
 ul { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 12px; }
-li { display: flex; gap: 12px; align-items: center; padding: 10px 12px; min-height: 56px; }
+li { display: flex; gap: 10px; align-items: center; padding: 10px 12px; min-height: 56px; }
 li + li { border-top: 1px solid var(--border); }
 li > div { flex: 1; min-width: 0; }
 li b { display: block; font-weight: 600; }
-.key { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted-foreground); overflow-wrap: anywhere; }
+.key { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted-foreground); }
+.link { color: var(--ui-accent-ink); text-decoration: underline; }
 .badge { font-size: 12px; font-weight: 600; border-radius: 999px; padding: 2px 9px; white-space: nowrap; background: var(--secondary); }
 .badge.must { background: var(--ui-accent-soft); color: var(--ui-accent-ink); }
 .badge.dev { background: var(--warning-soft); color: var(--warning); }
 .btn { font: inherit; font-weight: 600; min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--input); background: transparent; color: inherit; white-space: nowrap; }
 .btn.primary { background: var(--ui-accent); border-color: var(--ui-accent); color: var(--ui-accent-foreground); }
-.btn.quiet { border: 0; padding: 0 8px; color: var(--ui-accent-ink); }
+.btn.quiet { border: 0; padding: 0 6px; color: var(--ui-accent-ink); }
 .btn.danger { color: var(--destructive); }
-.x { border: 0; background: none; color: var(--muted-foreground); font-size: 24px; line-height: 1; min-width: 44px; min-height: 44px; margin: -10px -12px 0 0; }
 label { display: block; font-weight: 600; font-size: 13px; margin: 14px 0 4px; }
 .field { font: inherit; width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--input); border-radius: 10px; background: var(--background); color: inherit; }
-textarea.field { min-height: 112px; resize: none; }
+textarea.field { min-height: 96px; resize: none; }
+.field.bad { border-color: var(--destructive); }
+.err { color: var(--destructive); font-size: 13px; margin: 4px 0 0; }
+.hint { color: var(--muted-foreground); font-size: 13px; margin: 4px 0 0; }
 .seg { display: inline-flex; border: 1px solid var(--input); border-radius: 10px; overflow: hidden; }
 .seg span { padding: 0 20px; line-height: 42px; }
 .seg .on { background: var(--ui-accent); color: var(--ui-accent-foreground); font-weight: 600; }
 .note { background: var(--muted); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; margin: 12px 0 0; font-size: 13px; }
-.ok { background: var(--success-soft); color: var(--success); font-weight: 600; }
-.dev-card { border: 1.5px solid var(--warning); border-radius: 12px; padding: 12px; }
-.dev-card dl { margin: 8px 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 13px; }
-.dev-card dt { color: var(--muted-foreground); } .dev-card dd { margin: 0; overflow-wrap: anywhere; }
-.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
-.actions .end { margin-left: auto; }
-section[hidden] { display: none; }
-@media (max-width: 600px) {
-  .scrim { padding: 0; background: var(--popover); }
-  .dlg { border: 0; border-radius: 0; box-shadow: none; padding: 16px; }
-  .wide { display: none; }
-}
+.ok { background: var(--success-soft); color: var(--success); font-weight: 600; margin: 0 0 12px; }
+.card { border: 1px solid var(--border); border-radius: 12px; padding: 14px; background: var(--popover); }
+.card.warn { border: 1.5px solid var(--warning); }
+.card + .card { margin-top: 16px; }
+dl { margin: 8px 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 13px; }
+dt { color: var(--muted-foreground); } dd { margin: 0; overflow-wrap: anywhere; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.blank { text-align: center; padding: 32px 16px; }
+.blank .actions { justify-content: center; }
+.menu { width: 260px; margin: 6px 0 0 auto; box-shadow: var(--shadow-pop); padding: 6px; }
+.menu div { padding: 10px 12px; border-radius: 8px; }
+.menu .on { background: var(--ui-accent-soft); font-weight: 600; }
+section[hidden], [data-chrome][hidden] { display: none; }
 </style>
 </head>
 <body>
-<div class="scrim"><main class="dlg">
+<div class="cap" id="cap" hidden></div>
+<main>
 
-<section data-screen="list" hidden>
-  <div class="head"><div><h2>Regeln</h2><div class="meta">Server-Projekte · gelten auch für 7 Unterprojekte</div></div><button class="x" aria-label="Schließen">×</button></div>
+<div data-chrome>
+  <div class="title"><h1 id="project">Server-Projekte</h1><button class="btn" aria-label="Projektmenü">…</button></div>
+  <div class="tabs"><span>Aufgaben</span><span>Übersicht</span><span>Deploy</span><span class="on" id="tab">Regeln 35</span></div>
+</div>
+
+<section data-screen="list">
+  <p class="hint" style="margin:0 0 12px">Diese Regeln gelten hier und in 7 Unterprojekten.</p>
   <button class="btn primary">Regel anlegen</button>
   <h3>Repo-Aufbau</h3>
   <ul>
     <li><div><b>.env.example im Repo-Wurzelordner</b><span class="key">ENV-WURZEL</span></div><span class="badge must">Muss</span><button class="btn quiet">Bearbeiten</button></li>
     <li><div><b>.env in .gitignore</b><span class="key">ENV-IGNORIERT</span></div><span class="badge must">Muss</span><button class="btn quiet">Bearbeiten</button></li>
-    <li><div><b>Keine festen Schlüssel in .env.example</b><span class="key">FESTE-SCHLUESSEL</span></div><span class="badge must">Muss</span><button class="btn quiet">Bearbeiten</button></li>
-    <li><div><b>Entscheidungen in docs/adr/</b><span class="key">ADR</span></div><span class="badge">Soll</span><button class="btn quiet">Bearbeiten</button></li>
   </ul>
   <h3>Laufzeit</h3>
   <ul>
     <li><div><b>Kein Zustand im Container</b><span class="key">STATELESS</span></div><span class="badge must">Muss</span><button class="btn quiet">Bearbeiten</button></li>
-    <li><div><b>Datenbank MariaDB</b><span class="key">MARIADB · 1 Ausnahme</span></div><span class="badge">Soll</span><button class="btn quiet">Bearbeiten</button></li>
-    <li><div><b>Healthcheck im Image oder Stack</b><span class="key">HEALTH</span></div><span class="badge must">Muss</span><button class="btn quiet">Bearbeiten</button></li>
+    <li><div><b>Datenbank MariaDB</b><span class="key">MARIADB</span><div class="hint">Ausnahme in <span class="link">lab-hub</span></div></div><span class="badge">Soll</span><button class="btn quiet">Bearbeiten</button></li>
   </ul>
-  <p class="meta" style="margin-top:12px">Ausschnitt: 7 von 35 Regeln.</p>
+  <h3>Stillgelegt</h3>
+  <ul><li><div><b>Compose als einziger Weg</b><span class="key">NUR-COMPOSE · Beispiel</span></div><button class="btn quiet">Wieder aktivieren</button></li></ul>
+  <p class="hint">Ausschnitt aus 35 Regeln.</p>
 </section>
 
-<section data-screen="edit" hidden>
-  <div class="head"><div><h2>Regel bearbeiten</h2><div class="meta">Server-Projekte · <span class="key">ENV-WURZEL</span> (Kennung bleibt)</div></div><button class="x" aria-label="Schließen">×</button></div>
-  <label for="t">Titel</label><input id="t" class="field" value=".env.example im Repo-Wurzelordner">
-  <label for="b">Regeltext</label><textarea id="b" class="field">.env.example liegt im Repo-Wurzelordner. Auf dem Server liegt .env im Projektordner, also in der Wurzel des deploy-Checkouts, nicht in deploy/swarm/.</textarea>
+<section data-screen="saved">
+  <p class="note ok" role="status">Regel gespeichert. Sie gilt ab dem nächsten Prüflauf in 8 Projekten.</p>
+  <h3>Repo-Aufbau</h3>
+  <ul>
+    <li><div><b>.env.example im Repo-Wurzelordner</b><span class="key">ENV-WURZEL · gerade geändert</span></div><span class="badge must">Muss</span><button class="btn quiet">Bearbeiten</button></li>
+    <li><div><b>.env in .gitignore</b><span class="key">ENV-IGNORIERT</span></div><span class="badge must">Muss</span><button class="btn quiet">Bearbeiten</button></li>
+  </ul>
+</section>
+
+<section data-screen="edit">
+  <h2>Regel bearbeiten</h2><p class="hint"><span class="key">ENV-WURZEL</span> · die Kennung bleibt</p>
+  <label>Titel</label><input class="field" value=".env.example im Repo-Wurzelordner">
+  <label>Regeltext</label><textarea class="field">.env.example liegt im Repo-Wurzelordner. Auf dem Server liegt .env im Projektordner, nicht in deploy/swarm/.</textarea>
   <label>Stufe</label><div class="seg"><span class="on">Muss</span><span>Soll</span><span>Kann</span></div>
-  <label for="a">Bereich</label><input id="a" class="field" value="Repo-Aufbau">
-  <p class="note">Gilt in Server-Projekte und 7 Unterprojekten, keine Ausnahmen. Die Änderung wirkt beim nächsten Lauf des Prüfskripts.</p>
-  <div class="actions"><button class="btn primary">Speichern</button><button class="btn">Abbrechen</button><button class="btn danger end">Regel stilllegen</button></div>
+  <label>Bereich</label><input class="field" value="Repo-Aufbau">
+  <p class="note">Gilt im Projekt „Server-Projekte“ und in 7 Unterprojekten. Ausnahmen: keine.</p>
+  <div class="actions"><button class="btn primary">Speichern</button><button class="btn">Abbrechen</button><button class="btn danger">Regel stilllegen</button></div>
 </section>
 
-<section data-screen="project" hidden>
-  <div class="head"><div><h2>Regeln</h2><div class="meta">lab-hub · 34 gelten, 1 Ausnahme</div></div><button class="x" aria-label="Schließen">×</button></div>
-  <p class="note ok" role="status">Abweichung gespeichert.</p>
-  <h3>Abweichungen in diesem Projekt</h3>
-  <div class="dev-card">
-    <div class="row"><b>Datenbank MariaDB</b><span class="badge dev">Gilt hier nicht</span></div>
-    <div class="key">MARIADB · Soll · geerbt von Server-Projekte</div>
+<section data-screen="create">
+  <h2>Regel anlegen</h2><p class="hint">Gilt hier und in allen Unterprojekten.</p>
+  <label>Kennung</label><input class="field bad" value="MARIADB" aria-invalid="true">
+  <p class="err">Diese Kennung gibt es im Projekt „Server-Projekte“ schon. Wähle eine andere, oder trage hier eine <span class="link">Ausnahme</span> ein.</p>
+  <p class="hint">Großbuchstaben, Ziffern und Bindestrich. Nach dem Anlegen nicht mehr änderbar.</p>
+  <label>Titel</label><input class="field" value="Datenbank PostgreSQL">
+  <label>Regeltext</label><textarea class="field">Neue Dienste nutzen PostgreSQL mit TLS.</textarea>
+  <label>Stufe</label><div class="seg"><span>Muss</span><span class="on">Soll</span><span>Kann</span></div>
+  <label>Bereich</label><input class="field" value="Laufzeit">
+  <div class="actions"><button class="btn primary">Regel anlegen</button><button class="btn">Abbrechen</button></div>
+</section>
+
+<section data-screen="exception">
+  <h2>Ausnahme eintragen</h2><p class="hint">„.env.example im Repo-Wurzelordner“ (Muss) gilt dann in lab-hub nicht.</p>
+  <label>Grund</label><textarea class="field">Die Beispieldatei liegt bis zum Umzug unter deploy/.</textarea>
+  <label>ADR (Pflicht bei Muss-Regeln)</label><input class="field bad" placeholder="docs/adr/0002-….md" aria-invalid="true">
+  <p class="err">Bitte die ADR angeben, die diese Ausnahme begründet.</p>
+  <div class="actions"><button class="btn primary">Ausnahme speichern</button><button class="btn">Abbrechen</button></div>
+</section>
+
+<section data-screen="project">
+  <p class="note ok" role="status">Ausnahme gespeichert.</p>
+  <p class="hint">34 Regeln gelten, 1 Ausnahme.</p>
+  <h3>Ausnahmen in diesem Projekt</h3>
+  <div class="card warn">
+    <div class="row"><b>Datenbank MariaDB</b><span class="badge dev">Ausnahme</span></div>
+    <div class="hint">MARIADB · Soll · aus „Server-Projekte“</div>
     <dl><dt>Grund</dt><dd>PostgreSQL ist entschieden, kein Umbau.</dd><dt>ADR</dt><dd>docs/adr/0001-postgresql.md</dd><dt>Von</dt><dd>Lino, 05.12.2026</dd></dl>
-    <div class="row"><button class="btn">Ändern</button><button class="btn">Wieder anwenden</button></div>
+    <div class="row"><button class="btn">Bearbeiten</button><button class="btn">Ausnahme aufheben</button></div>
   </div>
   <h3>Gelten wie geerbt</h3>
   <ul>
-    <li><div><b>.env.example im Repo-Wurzelordner</b><span class="meta">Muss · von Server-Projekte</span></div><button class="btn quiet">Abweichen</button></li>
-    <li><div><b>Kein Zustand im Container</b><span class="meta">Muss · von Server-Projekte</span></div><button class="btn quiet">Abweichen</button></li>
-    <li><div><b>update.sh --rollback</b><span class="meta">Muss · von Server-Projekte</span></div><button class="btn quiet">Abweichen</button></li>
+    <li><div><b>.env.example im Repo-Wurzelordner</b><span class="hint">Muss · aus „Server-Projekte“</span></div><button class="btn quiet">Ausnahme eintragen</button></li>
+    <li><div><b>Kein Zustand im Container</b><span class="hint">Muss · aus „Server-Projekte“</span></div><button class="btn quiet">Ausnahme eintragen</button></li>
   </ul>
-  <p class="meta" style="margin-top:12px">Ausschnitt: 3 von 34 geerbten Regeln.</p>
 </section>
 
-</main></div>
+<section data-screen="confirm">
+  <div class="card"><h2>Regel stilllegen?</h2>
+    <p>ENV-WURZEL gilt dann in 8 Projekten nicht mehr und wird nicht mehr geprüft. Text und Ausnahmen bleiben erhalten; unter „Stillgelegt“ kannst du sie wieder aktivieren.</p>
+    <div class="actions"><button class="btn danger">Stilllegen</button><button class="btn">Abbrechen</button></div></div>
+  <div class="card"><h2>Ausnahme aufheben?</h2>
+    <p>MARIADB gilt dann wieder in lab-hub und wird beim nächsten Lauf geprüft. Grund und ADR stehen danach nur noch im Verlauf.</p>
+    <div class="actions"><button class="btn primary">Ausnahme aufheben</button><button class="btn">Abbrechen</button></div></div>
+</section>
+
+<section data-screen="empty">
+  <div class="card blank"><b>Für dieses Projekt gelten keine Regeln.</b><p class="hint">Regeln, die du hier anlegst, gelten auch in allen Unterprojekten.</p>
+    <div class="actions"><button class="btn primary">Regel anlegen</button><button class="btn">Aus Datei übernehmen</button></div></div>
+</section>
+
+<section data-screen="error">
+  <div class="card blank" role="alert"><b>Die Regeln konnten nicht geladen werden.</b><p class="hint">Prüfe die Verbindung und versuche es erneut.</p>
+    <div class="actions"><button class="btn primary">Erneut versuchen</button></div></div>
+</section>
+
+<section data-screen="readonly">
+  <p class="note" style="margin:0">Ändern darf, wer das Projekt verwaltet.</p>
+  <h3>Repo-Aufbau</h3>
+  <ul>
+    <li><div><b>.env.example im Repo-Wurzelordner</b><span class="hint">Muss · aus einem übergeordneten Projekt</span></div><span class="badge must">Muss</span></li>
+    <li><div><b>.env in .gitignore</b><span class="hint">Muss · aus einem übergeordneten Projekt</span></div><span class="badge must">Muss</span></li>
+  </ul>
+</section>
+
+<section data-screen="variant-b">
+  <div class="card menu"><div>Umbenennen</div><div>Meilensteine</div><div>Pipeline-Einstellungen</div><div class="on">Regeln (35)</div><div>Deploy-Ziele</div></div>
+  <div class="card" style="margin-top:16px"><h2>Regeln</h2><p class="hint">Öffnet sich als Fenster über den Aufgaben.</p>
+    <ul><li><div><b>.env.example im Repo-Wurzelordner</b><span class="key">ENV-WURZEL</span></div><span class="badge must">Muss</span><button class="btn quiet">Bearbeiten</button></li></ul></div>
+</section>
+
+</main>
 <script>
 const q = new URLSearchParams(location.search);
+const screen = q.get('screen') || 'list';
 document.documentElement.classList.toggle('dark', q.get('theme') === 'dark');
-document.querySelector(`[data-screen="${q.get('screen') || 'list'}"]`).hidden = false;
+for (const s of document.querySelectorAll('section')) s.hidden = s.dataset.screen !== screen;
+if (['project', 'exception', 'readonly'].includes(screen)) document.getElementById('project').textContent = 'lab-hub';
+if (screen === 'empty') document.getElementById('tab').textContent = 'Regeln';
+if (screen === 'variant-b') document.querySelector('.tabs').innerHTML = '<span class="on">Aufgaben</span><span>Übersicht</span><span>Deploy</span>';
+const cap = document.getElementById('cap');
+cap.textContent = q.get('caption') || ''; cap.hidden = !cap.textContent;
 </script>
 </body>
 </html>
