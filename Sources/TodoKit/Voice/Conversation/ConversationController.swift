@@ -60,7 +60,10 @@ struct ConversationController: RouteCollection {
                 "title": "Gespräche sind für dich nicht freigeschaltet",
                 "text": "\(manager) kann Gespräche für dich freischalten. Schreiben kannst du dem Brain jederzeit."], req)
         } catch let e as ConversationService.NoRoute {
-            return try await refusal(.conflict, ["error": true, "reason": "no_route", "case": e.c.rawValue, "title": e.c.title], req)
+            let text: String
+            if e.c == .openAINotConfigured { text = try await ConversationService.missingKeySentence(user, db: req.db) }
+            else { text = try await ConversationService.limitReachedSentence(user, db: req.db) }
+            return try await refusal(.conflict, ["error": true, "reason": "no_route", "case": e.c.rawValue, "title": e.c.title, "text": text], req)
         }
     }
 

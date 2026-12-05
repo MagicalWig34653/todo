@@ -96,7 +96,7 @@ actor RealtimeConversation {
         danach genau den Satz aus dem Feld confirm und warte auf die Bestätigung. Erst nach einem klaren Ja rufst du confirm_answer \
         auf; sonst fragst du nach oder schlägst neu vor. Antwortet confirm_answer mit no_consent, frag noch einmal nach. Bei „später“ rufst du later_item auf, bei „erklär genauer“ explain_item, bei \
         „weiter“ next_item. Ist nichts mehr offen oder will die Person aufhören, fasse kurz zusammen und rufe end_conversation auf. \
-        Meldet next_item localOnlySkipped größer 0, sage, dass so viele Einträge aus Kubus-Projekten nur über den lokalen Weg kommen. \
+        Liefert next_item das Feld say, sprich genau diesen Satz. \
         Lösche, übertrage, deploye und entziehe nichts. Erfinde keine Einträge.
         """
     static var tools: [[String: Any]] { [
@@ -145,8 +145,26 @@ actor RealtimeConversation {
     /// the proposal counts; the assistant alone can never confirm).
     private var awaitingConsent: UUID?
     private var consentFor: UUID?
+    /// Speech that began after the repetition (`propose_answer`); only it can carry the yes.
+    private var consentItems: Set<String> = []
+    /// Of those, the ones whose transcript is still missing; `confirm_answer` waits briefly for them.
+    private var pendingConsentItems: Set<String> = []
     static let yesWords: Set<String> = ["ja", "genau", "richtig", "stimmt", "korrekt", "passt", "jawohl", "jep", "okay", "ok", "bestaetigt"]
     static let noWords: Set<String> = ["nein", "nicht", "falsch", "nee", "stopp", "stop"]
+    /// A question or a request for more: neither yes nor no.
+    static let holdWords: Set<String> = ["erklaer", "erklaere", "genauer", "moment", "warte", "wieso", "was", "welche", "welcher", "anders", "lieber"]
+    static let consentWait: UInt64 = 3_000_000_000
+
+    /// true = yes, false = no, nil = neither. The first word decides; "warum nicht" is a yes, a request for more is neither.
+    static func consent(_ words: [String]) -> Bool? {
+        guard let first = words.first else { return nil }
+        if noWords.contains(first) || words.contains("nein") || words.contains("falsch") { return false }
+        if words.contains(where: { holdWords.contains($0) }) { return nil }
+        let whyNot = zip(words, words.dropFirst()).contains { $0 == "warum" && $1 == "nicht" }
+        if yesWords.contains(first) || whyNot { return true }
+        if words.contains("nicht") { return false }
+        return nil
+    }
     private var turnNr = 0
     private var speechStoppedAt: Date?
     private var firstAudioSent = true
@@ -346,7 +364,9 @@ actor RealtimeConversation {
         do {
             guard let item = try await AgendaService.next(c, after: current?.position, user: owner, db: db) else {
                 current = nil
-                return ["done": true, "localOnlySkipped": c.localOnlySkipped]
+                var done: [String: Any] = ["done": true, "localOnlySkipped": c.localOnlySkipped]
+                if c.localOnlySkipped > 0 { done["say"] = AgendaService.kubusSentence(c.localOnlySkipped) }
+                return done
             }
             current = (item.kind, item.id, item.position)
             var event = agendaItem(item); event["type"] = "item"
@@ -368,7 +388,7 @@ actor RealtimeConversation {
         do {
             let p = try await AgendaService.propose(c, kind: cur.kind, id: cur.id,
                 body: ProposeRequest(option: args["option"] as? String, text: args["text"] as? String), user: owner, db: db)
-            awaitingConsent = cur.id; consentFor = nil
+            awaitingConsent = cur.id; consentFor = nil; consentItems = []; pendingConsentItems = []
             await client(["type": "proposed", "kind": p.kind, "id": p.id.uuidString, "confirm": p.confirm])
             return ["confirm": p.confirm]
         } catch { return failure(error) }
@@ -377,10 +397,17 @@ actor RealtimeConversation {
     private func confirmAnswer() async -> [String: Any] {
         guard let c = await load(), let cur = current else { return ["error": "no_item"] }
         guard awaitingConsent == cur.id else { return ["error": "no_proposal"] }
+        // The yes may still be on its way: the transcript of speech after the repetition can follow the tool call.
+        let step: UInt64 = 100_000_000
+        var waited: UInt64 = 0
+        while consentFor != cur.id, !pendingConsentItems.isEmpty, waited < Self.consentWait {
+            try? await Task.sleep(nanoseconds: step); waited += step
+        }
+        guard current?.id == cur.id, awaitingConsent == cur.id else { return ["error": "no_proposal"] }
         guard consentFor == cur.id else { return ["error": "no_consent"] }
         do {
             let saved = try await AgendaService.confirm(c, kind: cur.kind, id: cur.id, user: owner, db: db)
-            awaitingConsent = nil; consentFor = nil
+            awaitingConsent = nil; consentFor = nil; consentItems = []; pendingConsentItems = []
             await client(["type": "saved", "kind": saved.kind, "id": saved.id.uuidString, "answer": saved.answer])
             return ["saved": true, "answer": saved.answer]
         } catch { return failure(error) }
@@ -421,6 +448,7 @@ actor RealtimeConversation {
         case "input_audio_buffer.speech_started":
             guard !ended else { return }
             lastActivity = now()
+            if awaitingConsent != nil, let item = o["item_id"] as? String { consentItems.insert(item); pendingConsentItems.insert(item) }
             await personSpeaks()
         case "input_audio_buffer.speech_stopped":
             guard !ended else { return }
@@ -429,8 +457,10 @@ actor RealtimeConversation {
             await newTurn(kind: "antwort")
             if state == .z2 { await move(.speechPause) }
         case "conversation.item.input_audio_transcription.completed":
+            let item = o["item_id"] as? String
+            if let item { pendingConsentItems.remove(item) }
             guard !ended, let t = (o["transcript"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty else { return }
-            await transcript(String(t.prefix(ChannelService.maxText)))
+            await transcript(String(t.prefix(ChannelService.maxText)), item: item)
         case "response.created":
             guard !ended else { return }
             if speaking == nil { speaking = .assistant }
@@ -480,11 +510,11 @@ actor RealtimeConversation {
 
     private static let stopWords: [[String]] = [["stopp"], ["stop"], ["vergiss", "das"], ["abbrechen"]]
 
-    private func transcript(_ text: String) async {
+    private func transcript(_ text: String, item: String? = nil) async {
         let words = BrainResponder.words(text)
-        if let waiting = awaitingConsent {
-            if words.contains(where: { Self.noWords.contains($0) }) { consentFor = nil }
-            else if words.contains(where: { Self.yesWords.contains($0) }) { consentFor = waiting }
+        // Only speech that began after the repetition counts; a late transcript of an earlier sentence never does.
+        if let waiting = awaitingConsent, let item, consentItems.contains(item) {
+            consentFor = Self.consent(words) == true ? waiting : nil
         }
         if Self.stopWords.contains(words) {
             if speaking != nil { await upstream(["type": "response.cancel"]); await client(["type": "stop"]) }

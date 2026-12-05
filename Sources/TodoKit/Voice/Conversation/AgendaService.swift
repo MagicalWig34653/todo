@@ -254,6 +254,12 @@ enum AgendaService {
         return ProposalDTO(kind: kind, id: id, status: s.status, confirm: confirm)
     }
 
+    /// Fixed sentence for entries from Kubus projects, which never go to OpenAI: they are answered in Todolino on the card.
+    static func kubusSentence(_ n: Int) -> String {
+        n == 1 ? "1 Eintrag aus Kubus-Projekten lese ich über OpenAI nicht vor. Du findest ihn in Todolino an der Karte."
+               : "\(n) Einträge aus Kubus-Projekten lese ich über OpenAI nicht vor. Du findest sie in Todolino an den Karten."
+    }
+
     /// Saves the remembered proposal (only after the person's "Ja"), like answer_question / decide_review, with "per Telefon".
     static func confirm(_ c: VoiceConversation, kind: String, id: UUID, user: User, db: any Database) async throws -> SavedDTO {
         guard !c.conversationState.isEnded else { throw Abort(.conflict, reason: "conversation_ended") }
@@ -306,7 +312,7 @@ enum AgendaService {
         let answered = all.filter { $0.status == "answered" }.count
         let later = all.filter { $0.status == "later" }.count
         let open = all.count - answered - later + skipped
-        let kubus = skipped > 0 ? " (davon \(skipped) aus Kubus-Projekten, nur über den lokalen Weg)" : ""
+        let kubus = skipped > 0 ? " (davon \(skipped) aus Kubus-Projekten, in Todolino an der Karte zu beantworten)" : ""
         var lines = ["Fragen per Telefon: \(answered) beantwortet, \(later) auf später, \(open) offen\(kubus)."]
         for step in all where step.status == "answered" || step.status == "later" {
             let title: String

@@ -367,7 +367,7 @@ paths:
       responses:
         '201': {description: begonnen, content: {application/json: {schema: {$ref: '#/components/schemas/Conversation'}}}}
         '403': {description: 'voice_not_allowed: title „Gespräche sind für dich nicht freigeschaltet“, text „<Name> kann Gespräche für dich freischalten. Schreiben kannst du dem Brain jederzeit.“'}
-        '409': {description: 'no_route mit case und title: openai_not_configured („Auf dem Server fehlt der OpenAI-Schlüssel“) | limit_reached („Monatsgrenze erreicht“)'}
+        '409': {description: 'no_route mit case, title und text: openai_not_configured („Auf dem Server fehlt der OpenAI-Schlüssel“; text nennt, wer ihn hinterlegt: als Administrator „Du kannst ihn auf dem Server als Secret todo_openai_key hinterlegen. …“, sonst „<Administrator> kann ihn auf dem Server hinterlegen. …“) | limit_reached („Monatsgrenze erreicht“; text wie die Ansage an der Grenze)'}
   /v1/voice/conversations/{id}:
     get:
       operationId: getConversation

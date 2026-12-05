@@ -131,7 +131,7 @@ enum ConversationService {
         if let manager = try await limitManager(user, db: db) {
             return "Deine Monatsgrenze für OpenAI ist erreicht. \(manager) kann sie anheben. Schreib mir bis dahin."
         }
-        return "Deine Monatsgrenze für OpenAI ist erreicht. Du kannst sie in den Einstellungen anheben."
+        return "Deine Monatsgrenze für OpenAI ist erreicht. Du kannst sie auf dem Server anheben."
     }
 
     /// nil when the person manages the limit (administrator without a person grant from someone else).
@@ -140,6 +140,13 @@ enum ConversationService {
         if let by = r.grantedBy, by != (try user.requireID()), let granter = try await User.find(by, on: db) { return granter.displayName }
         if user.isAdmin { return nil }
         return try await User.query(on: db).filter(\.$isAdmin == true).first()?.displayName
+    }
+
+    /// Who adds the missing OpenAI key: the person themself as administrator, otherwise an administrator by name.
+    static func missingKeySentence(_ user: User, db: any Database) async throws -> String {
+        if user.isAdmin { return "Du kannst ihn auf dem Server als Secret todo_openai_key hinterlegen. Schreiben kannst du dem Brain jederzeit." }
+        let admin = try await User.query(on: db).filter(\.$isAdmin == true).first()?.displayName ?? "Die Verwaltung"
+        return "\(admin) kann ihn auf dem Server hinterlegen. Schreiben kannst du dem Brain jederzeit."
     }
 
     static func hasKubusProjects(_ user: User, db: any Database) async throws -> Bool {
