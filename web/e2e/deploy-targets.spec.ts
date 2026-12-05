@@ -454,7 +454,7 @@ test('real SFTP server: a person sees the request, overrides the lock, uploads, 
 	await expect(card.getByTestId('deploy-plan-note')).toHaveText('Kontaktseite ist fertig');
 	await expect(card.getByTestId('deploy-plan-counts')).toHaveText('2 hochladen, 0 löschen, 1 unverändert');
 	await expect(card.getByTestId('deploy-plan-file')).toHaveCount(2);
-	await expect(card.getByTestId('deploy-plan-file').filter({ hasText: 'about.php' })).toContainText('überschreibt Server-Änderung');
+	await expect(card.getByTestId('deploy-plan-file').filter({ hasText: 'about.php' })).toContainText('überschreibt die Server-Änderung');
 	// The server file is not Todolino's: locked until the person says so.
 	await expect(card.getByTestId('deploy-plan-blocker')).toContainText('about.php');
 	await reviewPlan(id);
@@ -616,8 +616,8 @@ test('real SFTP server and GitHub: a first upload over files PhpStorm put there 
 	expect((await page.request.post(`/v1/deploy-plans/${id}/request`, { ...json, data: {} })).ok()).toBe(true);
 	await openPlans('Erstupload');
 	const card = planCard(id);
-	await expect(card.getByTestId('deploy-plan-file').filter({ hasText: 'index.php' })).toContainText('ersetzt alten Stand');
-	await expect(card.getByTestId('deploy-plan-file').filter({ hasText: 'about.php' })).toContainText('überschreibt Server-Änderung');
+	await expect(card.getByTestId('deploy-plan-file').filter({ hasText: 'index.php' })).toContainText('Ersetzt alten Stand');
+	await expect(card.getByTestId('deploy-plan-file').filter({ hasText: 'about.php' })).toContainText('überschreibt die Server-Änderung');
 	await expect(card.getByTestId('deploy-plan-blocker')).toHaveCount(1);
 	await expect(card.getByTestId('deploy-plan-blocker')).toHaveText(/^about\.php: auf dem Server neuer als der Stand im Repo \(01\.01\.2099, \d{2}:00\)$/);
 	await expect(card.getByTestId('deploy-plan-locked')).toContainText('nach dem Stand im Repo geändert');
