@@ -87,9 +87,14 @@ async function shots(name: string, page_: Page = page, focus: Locator | 'top' = 
 		for (const width of [390, 1280]) {
 			await page_.setViewportSize({ width, height: width === 390 ? 844 : 900 });
 			// The window as the person sees it (a full-page picture would put the sticky bar into the middle on the phone).
-			if (focus === 'top') await page_.evaluate(() => window.scrollTo(0, 0));
-			else await focus.evaluate((el) => el.scrollIntoView({ block: 'center' }));
 			await noSideways(page_);
+			// The layout follows a window resize a moment later, so scroll until the subject stays on screen.
+			await expect(async () => {
+				if (focus === 'top') await page_.evaluate(() => window.scrollTo(0, 0));
+				else await focus.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+				await page_.waitForTimeout(400);
+				if (focus !== 'top') await expect(focus).toBeInViewport({ ratio: 0.95, timeout: 1 });
+			}).toPass({ timeout: 10_000 });
 			await page_.screenshot({ path: `${SHOTS}/${name}-${width}-${mode === 'dark' ? 'dunkel' : 'hell'}.png`, animations: 'disabled' });
 		}
 	}
