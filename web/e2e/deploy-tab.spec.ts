@@ -395,6 +395,8 @@ test('single sections of a file are fetched: only they go into the pull request 
 			repoEol: 'lf', serverEol: 'lf', binary: false } }
 	]);
 	await page.goto(`/project/${project.id}/deploy`);
+	// Only calls made in this test count (the record log lives for the whole session).
+	const before = (await sentBodies(page, '/pull-request')).length;
 	await row('kontakt.php').getByRole('combobox').selectOption('skip');
 	await row('about.php').getByTestId('deploy-sync-open').click();
 	const diff = view().getByTestId('deploy-diff');
@@ -412,23 +414,23 @@ test('single sections of a file are fetched: only they go into the pull request 
 	await expect(row('about.php')).toContainText('1 Abschnitt wird geholt');
 	await view().getByTestId('deploy-transfer').click();
 	await expect(view().getByTestId('deploy-branch-result')).toContainText('Pull Request #12');
-	expect(await sentBodies(page, '/pull-request')).toEqual([{ repository: 'acme/example-site', paths: ['about.php'], baseCommit: commit,
+	expect((await sentBodies(page, '/pull-request')).slice(before)).toEqual([{ repository: 'acme/example-site', paths: ['about.php'], baseCommit: commit,
 		blocks: [{ path: 'about.php', repoSHA: 'r'.repeat(64), serverSHA: 's'.repeat(64), repoStart: 0, repoCount: 1, serverStart: 0, serverCount: 1 }] }]);
-	if (process.env.BLOCK_SHOTS) {
-		for (const mode of ['light', 'dark'] as const) {
+	// Phone and desktop in both themes: the width is set before the page loads, like the other width tests.
+	for (const mode of ['light', 'dark'] as const) {
+		for (const width of [1280, 390]) {
+			await page.setViewportSize({ width, height: 900 });
 			await scheme(mode);
 			await row('kontakt.php').getByRole('combobox').selectOption('skip');
 			await row('about.php').getByTestId('deploy-sync-open').click();
 			await take.click();
-			for (const width of [1280, 390]) {
-				await page.setViewportSize({ width, height: 900 });
-				await noOverflow(`blocks ${mode} ${width}`);
-				await view().screenshot({ path: `${process.env.BLOCK_SHOTS}/abschnitt-${width}-${mode}.png`, animations: 'disabled' });
-			}
-			await page.setViewportSize({ width: 1280, height: 900 });
+			await expect(take).toHaveText('Abschnitt nicht holen');
+			await noOverflow(`blocks ${mode} ${width}`);
+			if (process.env.BLOCK_SHOTS) await view().screenshot({ path: `${process.env.BLOCK_SHOTS}/abschnitt-${width}-${mode}.png`, animations: 'disabled' });
 		}
-		await scheme('light');
 	}
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await scheme('light');
 });
 
 test('chosen sections survive an upload that runs before the fetch (Blöcke holen)', async () => {
@@ -440,7 +442,7 @@ test('chosen sections survive an upload that runs before the fetch (Blöcke hole
 		pullRequestRule(branchPr),
 		{ url: `/v1/deploy-targets/${targetID}/plans`, method: 'POST', json: { ok: true, plan } },
 		{ url: `/v1/deploy-plans/${id}/request`, method: 'POST', json: { ...plan, state: 'requested' } },
-		{ url: `/v1/deploy-plans/${id}/approve`, method: 'POST', record: true, json: { ...plan, state: 'succeeded', written: ['kontakt.php'] } },
+		{ url: `/v1/deploy-plans/${id}/approve`, method: 'POST', json: { ...plan, state: 'succeeded', written: ['kontakt.php'] } },
 		{ url: `/v1/deploy-targets/${targetID}/diff`, json: { ok: true, path: 'about.php', serverPath: 'about.php',
 			repoText: 'eins\n', serverText: 'EINS\n', repoSHA: 'r'.repeat(64), serverSHA: 's'.repeat(64), binary: false } }
 	]);
