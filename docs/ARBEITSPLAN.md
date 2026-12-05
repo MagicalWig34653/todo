@@ -1,5 +1,11 @@
 # Arbeitsplan
 
+## Checkpoint 04.12.2026 (spät) – Zeitanzeige Abnahme R2 (`330C57F8`)
+
+- **Stand:** B1 bis B9 umgesetzt (`2f048488`, `93395117`), Apple-Reste in Unterkarte 65124E26. Details in STATUS „Abnahme Runde 2“.
+- **Geprüft:** E2E Chromium, WebKit, mobile Safari je 8/8; 14 Bilder an der Karte.
+- **Nächster Schritt:** PR nach main, CI, Fertigmeldung f-db3b4659, erneute Abnahme.
+
 ## Checkpoint 04.12.2026: Karte von Hand an den Sofort-Platz (`0812C8D9`)
 
 - Stand: Vergabe und Zurücknehmen in PWA und Server, auf der Warteschlange aus `15E7AF83` aufgebaut (STATUS, ADR 0049 Ergänzung).
