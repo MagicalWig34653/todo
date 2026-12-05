@@ -37,8 +37,8 @@ describe('counts and summary', () => {
 	const seats = [seat('a', { state: 'running' }), seat('b', { state: 'running' }), seat('c'), seat('d', { state: 'blocked' })];
 	it('counts seats by state', () => expect(seatCounts(seats)).toEqual({ running: 2, free: 1, blocked: 1 }));
 	it('writes the summary line with the total of the shown seats', () => {
-		expect(summaryText(seatCounts(seats))).toBe('1 von 4 Plätzen frei · 2 belegt');
-		expect(summaryText({ running: 2, free: 2, blocked: 1 })).toBe('2 von 5 Plätzen frei · 2 belegt');
+		expect(summaryText(seatCounts(seats))).toBe('1 von 4 Plätzen frei · 2 belegt · 1 gesperrt');
+		expect(summaryText({ running: 2, free: 2, blocked: 1 })).toBe('2 von 5 Plätzen frei · 2 belegt · 1 gesperrt');
 	});
 	it('says "Platz" for a single seat', () => expect(summaryText({ running: 0, free: 1, blocked: 0 })).toBe('1 von 1 Platz frei · 0 belegt'));
 	it('counts nothing for no seats', () => expect(seatCounts([])).toEqual({ running: 0, free: 0, blocked: 0 }));
@@ -318,7 +318,7 @@ describe('situation picture with a card handed over by hand (cards 0812C8D9 and 
 	it('does not count it as working, waiting, stuck or free until the Brain reports the start', () => {
 		const assignment = { taskID: 't', projectID: 'p', projectName: 'P', title: 'T', assignedAt: '2026-12-04T10:00:00Z' };
 		const seats = withInstant([{ id: 'sofort', kind: 'instant', state: 'free', verdict: { kind: 'idle' } }], assignment);
-		expect(situationCounts(seats)).toEqual({ working: 0, waiting: 0, stuck: 0, free: 0, unknown: 0 });
+		expect(situationCounts(seats)).toEqual({ working: 0, waiting: 0, stuck: 0, free: 0, unknown: 0, hidden: 0 });
 	});
 });
 

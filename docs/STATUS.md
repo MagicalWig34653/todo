@@ -62,6 +62,15 @@
 - **B2/B4/B7 Bilder:** `docs/screenshots/4667f414/<szene>-<handy|computer>-<hell|dunkel>.png` für review, uebrige, liste, pdf, fuer-dich, viele-anhaenge (210 Anhänge), datei-chat. Erzeugt von `web/e2e/review-attachments.spec.ts`.
 - **B6:** PR-Text #58 nennt jetzt Handbuch 1.82.0.
 
+## Nachtrag 05.12.2026 (29): Plätze-Lagebild, Runde 4 nach Abnahme R3 f-4db85d4a (Karte `42EBA1D0`; Branch `plaetze-lagebild-4`; nur PWA, kein Deploy)
+
+- N1: Platzzeile geht auf: „1 von 26 Plätzen frei · 24 belegt · 1 gesperrt · 19 davon ohne Kachel. 19 Plätze kommen nur als Zahl an, ohne Namen und Karte. Jeder Platz zählt einmal.“ „ohne Urteil des Brain“ entfällt; eine Kachel ohne Urteil heißt „ohne Einschätzung“. Gesperrte zählen jetzt in jeder Ansicht in der Zeile mit (auch Mitglieder), entgegen der früheren Auslassung aus `15E7AF83`. Commit `80a55a02`.
+- N2: Ganzseitenbilder warten, bis die Seitenhöhe nach dem Laden stillsteht (vorher teils nur Fensterhöhe); neues Bild rote Zeile ohne Grund.
+- N3: Fortschrittsnotiz korrigiert: Orchestrator-Seite (`idleWithWork.reason`, Notiz ohne Zählteile) ist auf Orchestrator-main `f4722f9c` noch NICHT umgesetzt; das übernimmt das Brain. Bis dahin zeigt die rote Zeile „Das Brain nennt keinen Grund.“
+- N6 (Nit): unauflösbare Frage-Referenz zeigt „Die Frage dazu ist schon beantwortet oder für dich nicht sichtbar.“ statt Rohcode.
+- Belege: Vitest rot 6 Fehlschläge, dann 1237 grün; svelte-check 0 Fehler; E2E seats-orchestrator 9, -situation 7, seats 14, -instant 8, -team 17 (1 übersprungen), -queue 9. 18 neue Bilder an `42EBA1D0` (Build `80a55a02`).
+- Offen: N5 (Nit, schwarzer Streifen unter der Handy-Leiste im Ganzseitenbild) nicht angefasst; der angebotene Sofort-Platz zählt weiter nicht in der Zeile (frühere Entscheidung).
+
 ## Nachtrag 05.12.2026 (28): Plätze-Lagebild, Runde 3 nach Abnahme R2 f-4db85d4a (Karte `42EBA1D0`; Branch `plaetze-lagebild-3`, PR #57; kein Deploy)
 
 - N1 Kopf eindeutig: jeder Platz zählt einmal nach seinem eigenen Urteil (Zeile „X von N frei · M belegt · davon K ohne Urteil des Brain. Jeder Platz zählt einmal.“), vier Zellen. Der Notiz-Teil „arbeitet/wartet/hängt/frei“ und „Belegt N, M arbeiten“ wird ausgefiltert (`brainNote`). Absprache mit dem Brain (Kommentar 791E3FDE, Antwort 05.12.): `idleWithWork {free, ready, reason}` nur bei freien Plätzen trotz Arbeit, `reason` darf fehlen; das Brain baut das in `tools/seats.py`. `header.verdicts` bleibt, wird nicht angezeigt. Commits `e0b5aa5b`, `75b400a2`, `57cb15ef`.

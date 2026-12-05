@@ -169,8 +169,24 @@ async function shoot(p: Page, name: string, whole = false) {
 	if (!SHOTS) return;
 	if (!whole) return void (await p.screenshot({ path: `${SHOTS}/${name}.png` }));
 	const size = p.viewportSize()!;
-	const height = await p.evaluate(() => document.documentElement.scrollHeight);
-	await p.setViewportSize({ width: size.width, height: Math.max(size.height, height) });
+	// The document scrolls (Workspace: min-h-dvh); the tiles render after the snapshot loads (Abnahme R3 N2).
+	const needed = () => p.evaluate(() => document.documentElement.scrollHeight);
+	// Wait until the height stays the same for 300 ms (the seat line stands in the owner's and the member's view).
+	await p.getByTestId('seats-summary').first().waitFor();
+	for (let last = -1, i = 0; i < 20; i++) {
+		const now = await needed();
+		if (now === last) break;
+		last = now;
+		await p.waitForTimeout(300);
+	}
+	let height = size.height;
+	for (let i = 0; i < 3; i++) {
+		const want = Math.max(height, await needed());
+		if (want === p.viewportSize()!.height) break;
+		height = want;
+		await p.setViewportSize({ width: size.width, height });
+		await p.waitForTimeout(200);
+	}
 	await p.evaluate(() => window.scrollTo(0, 0));
 	await p.waitForTimeout(150);
 	await p.screenshot({ path: `${SHOTS}/${name}.png` });
@@ -222,14 +238,16 @@ test('head: one count per seat that adds up to the seat line and the tiles; the 
 	await lino.goto('/seats');
 	const head = lino.getByTestId('seats-situation');
 	// 5 busy tiles (2 arbeitet, 1 wartet, 1 hängt, 1 wartet grundlos) + 19 busy without tile; header.verdicts (25/14/1 jobs) is not used.
-	await expect(head.getByTestId('seats-summary')).toHaveText('1 von 26 Plätzen frei · 24 belegt');
-	await expect(head).toContainText('1 von 26 Plätzen frei · 24 belegt · davon 19 ohne Urteil des Brain. Jeder Platz zählt einmal.');
+	await expect(head.getByTestId('seats-summary')).toHaveText('1 von 26 Plätzen frei · 24 belegt · 1 gesperrt');
+	// Abnahme R3 N1: the 19 without tile are named as such, not as the Brain's omission, and the line adds up with the blocked seat (1 + 24 + 1).
+	await expect(head).toContainText('1 von 26 Plätzen frei · 24 belegt · 1 gesperrt · 19 davon ohne Kachel. 19 Plätze kommen nur als Zahl an, ohne Namen und Karte. Jeder Platz zählt einmal.');
+	await expect(head).not.toContainText('ohne Urteil');
 	await expect(head.getByTestId('situation-working')).toHaveAttribute('data-count', '2');
 	await expect(head.getByTestId('situation-waiting')).toHaveAttribute('data-count', '1');
 	await expect(head.getByTestId('situation-stuck')).toHaveAttribute('data-count', '2');
 	await expect(head.getByTestId('situation-free')).toHaveAttribute('data-count', '1');
-	await expect(head.getByTestId('situation-unknown')).toHaveAttribute('data-count', '19');
-	await expect(head.getByTestId('situation-unknown')).toHaveText(/davon 19 ohne Urteil des Brain$/);
+	await expect(head.getByTestId('situation-hidden')).toHaveAttribute('data-count', '19');
+	await expect(head.getByTestId('situation-unknown')).toHaveCount(0);
 	await expect(head.getByTestId('situation-stuck-hint')).toHaveText('mit „wartet grundlos“');
 	const visible = await lino.locator('[data-testid="seat-tile"][data-state="running"]').count();
 	expect(visible + 19, 'busy tiles + hidden = belegt').toBe(24);
@@ -263,6 +281,12 @@ test('red line with the Brain\'s reason; without one it says so (Abnahme R2 N2);
 	await publish(noReason);
 	await lino.goto('/seats');
 	await expect(head.getByTestId('seats-idle-with-work')).toHaveText('1 Platz frei, obwohl 2 Karten bereit sind. Das Brain nennt keinen Grund.');
+	for (const mode of ['light', 'dark'] as const) {
+		if (!SHOTS) break;
+		await scheme(lino, mode);
+		await head.screenshot({ path: `${SHOTS}/grund-ohne-desktop-${mode}.png` });
+	}
+	await scheme(lino, 'light');
 	await publish(orchestratorReport());
 });
 
@@ -347,7 +371,7 @@ test('Vaty sees the full picture where he may read the project, and only "Belegt
 });
 
 test('pictures: light and dark, phone (first screen and below) and desktop, history open, Vaty', async () => {
-	test.setTimeout(180_000);
+	test.setTimeout(300_000);
 	for (const mode of ['light', 'dark'] as const) {
 		await lino.setViewportSize({ width: 1280, height: 1000 });
 		await lino.goto('/seats');
@@ -357,7 +381,13 @@ test('pictures: light and dark, phone (first screen and below) and desktop, hist
 		const long = lino.locator('[data-testid="queue-check"][data-long]');
 		await expect(long).toHaveCount(1);
 		await expect(long).toContainText('prüft: Abnahme-Agent · seit 1 Std.');
-		if (SHOTS) await lino.getByTestId('seats-queue').screenshot({ path: `${SHOTS}/pruefung-gelb-desktop-${mode}.png` });
+		if (SHOTS) {
+			// The queue column stretches to the row height: cut the picture at the end of the review list (Abnahme R2 N4).
+			const top = (await lino.getByTestId('seats-queue').boundingBox())!;
+			const end = (await lino.getByTestId('queue-checking').boundingBox())!;
+			const clip = { x: top.x - 8, y: top.y - 8, width: top.width + 16, height: end.y + end.height - top.y + 16 };
+			await lino.screenshot({ path: `${SHOTS}/pruefung-gelb-desktop-${mode}.png`, clip });
+		}
 		await lino.setViewportSize({ width: 390, height: 844 });
 		await lino.reload();
 		await expect(tile(lino, 'claude-1')).toBeVisible();

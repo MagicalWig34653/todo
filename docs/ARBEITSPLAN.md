@@ -25,6 +25,10 @@
 - **Stand:** umgesetzt auf `k2/helfer-zusammen`, Details in STATUS und ENTSCHEIDUNGEN.
 - **Nächster Schritt:** PR nach main, CI, Merge. `SettingsRuntime` auf `APNsSender.configured` umstellen, sobald `k5/sync-baum-aufraeumen` (dieselbe Datei) gemergt ist.
 
+## Checkpoint 05.12.2026 (29): Plätze-Lagebild Runde 4 (`42EBA1D0`, f-4db85d4a)
+- Stand: Branch `plaetze-lagebild-4`, N1–N3 (+ Nit N6) aus Abnahme R3 umgesetzt (STATUS Nachtrag 29), 18 Bilder an der Karte.
+- Nächstes: PR, Merge, Fertigmeldung, Abnahme R4. Orchestrator-Seite bleibt beim Brain. Kein Deploy.
+
 ## Checkpoint 05.12.2026 (28): Plätze-Lagebild Runde 3 (`42EBA1D0`, f-4db85d4a)
 - Stand: Branch `plaetze-lagebild-3` (PR #57), N1–N6 umgesetzt (STATUS Nachtrag 28), 24 Bilder an der Karte.
 - Nächstes: Merge PR #57, Fertigmeldung, Abnahme R3. Orchestrator-Seite (`tools/seats.py`: `idleWithWork.reason`, Notiz ohne Doppelzählung) setzt das Brain um. Kein Deploy.
