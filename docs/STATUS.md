@@ -4,7 +4,8 @@
 
 - IP-Zerlegung nur noch in `Security/IPAddress.swift`; die drei Sperrregeln bleiben getrennt, Deploy lehnt `[…]` weiter ab.
 - `boundedText`, `Array.chunked` (`SharedHelpers.swift`), `optionalString` (`MCP/JSONValue.swift`), `APNsSender.configured`. Verhalten unverändert.
-- Tests: `SharedHelperTests` (vor der Umsetzung 27 Fehlschläge mit Stubs); security-auditor (Sonnet) ohne neuen Befund.
+- Tests: `SharedHelperTests` (vor der Umsetzung 27 Fehlschläge mit Stubs); `swift test` 1482, 37 übersprungen, 0 Fehler auf `cb562a0c`, der Merge von main danach läuft in der CI; security-auditor (Sonnet) ohne neuen Befund.
+- Noch eine zweite APNs-Baustelle in `ServerSettings/SettingsRuntime.swift:130` (Datei gehört parallel PR #54), folgt nach dessen Merge.
 - Offen, vorbestehend, nicht geändert: der Parser schneidet bei eingebettetem NUL ab und verwirft jede `%`-Zone ungeprüft; führende Nullen (macOS/glibc) ungeprüft.
 
 ## Nachtrag 04.12.2026 (27): Plätze-Lagebild, Nachforderung nach Abnahme f-4db85d4a (Block) (Karte `42EBA1D0`; Branch `plaetze-lagebild-2`; kein Deploy)
