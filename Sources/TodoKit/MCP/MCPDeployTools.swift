@@ -4,6 +4,23 @@ import Vapor
 /// Deploy targets for agents (ADR 0039, contracts/deploy.yaml, phase 1a): list, connection test and read-only compare. Agents see
 /// target id, name, stage, protocol and results only; there is no tool to create or change a target (persons only, REST).
 extension MCPController {
+    /// Single sections for pull_server_changes and open_server_changes_pr (card 491F9845).
+    private static let deployBlocks: JSONValue = .object([
+        "type": .string("array"), "minItems": .number(1), "maxItems": .number(Double(DeployPullLimits.maxFindings)),
+        "description": .string("Take only these sections of changed text files into the repository file, the rest of it stays. Without files only. path = server path; repoSHA/serverSHA = SHA-256 of both sides as read; start (0-based) and count are line ranges of the two sides, not overlapping, several per file allowed. Without paths only the files named here; with paths each of them must be listed, other paths are taken whole. A side that changed since: deploy_plan_stale; ranges that do not fit: deploy_selection_invalid."),
+        "items": .object(["type": .string("object"), "additionalProperties": .bool(false),
+                          "required": .strings(["path", "repoSHA", "serverSHA", "repoStart", "repoCount", "serverStart", "serverCount"]),
+                          "properties": .object([
+                              "path": Schema.string("Server path relative to the base path.", maxLength: DeployLimits.maxRepoPath),
+                              "repoSHA": Schema.string("SHA-256 of the repository file.", maxLength: 64),
+                              "serverSHA": Schema.string("SHA-256 of the server file.", maxLength: 64),
+                              "repoStart": Schema.integer("First repository line, from 0.", min: 0),
+                              "repoCount": Schema.integer("Repository lines replaced.", min: 0),
+                              "serverStart": Schema.integer("First server line, from 0.", min: 0),
+                              "serverCount": Schema.integer("Server lines taken.", min: 0),
+                          ])]),
+    ])
+
     static let deployTools: [Tool] = [
         Tool(name: "list_deploy_targets", scope: "projects:read",
              description: "List the deploy targets (SFTP, FTP, FTPS servers) of a project: {targets: [{id, name, stage, protocol, hostKeyConfirmed, healthCheckCount}]}. With zero HTTP checks a person can still approve a transfer; Todolino verifies the written files and skips HTTP checks. Never host, user, path or credentials. Targets are created and changed only by persons in the PWA.",
@@ -39,6 +56,7 @@ extension MCPController {
                                                         "sha256": Schema.string("SHA-256 of the file content, 64 hex characters.", maxLength: 64),
                                                         "eol": Schema.string("Line endings in the repo: lf (default), crlf or keep.", maxLength: 4),
                                                     ])])]),
+                "blocks": Self.deployBlocks,
                 "paths": .object(["type": .string("array"), "maxItems": .number(Double(DeployPullLimits.maxSelection)),
                                   "description": .string("Only these repo paths (for example the `remaining` of the last answer)."),
                                   "items": .object(["type": .string("string"), "maxLength": .number(Double(DeployLimits.maxRepoPath))])]),
@@ -61,6 +79,7 @@ extension MCPController {
                                                         "eol": Schema.string("Line endings in the repo: lf (default), crlf or keep.", maxLength: 4),
                                                     ])])]),
                 "baseCommit": Schema.string("Full commit id of the default branch the new branch starts at; required with files (the state they describe).", maxLength: 64),
+                "blocks": Self.deployBlocks,
                 "paths": .object(["type": .string("array"), "maxItems": .number(Double(DeployPullLimits.maxSelection)),
                                   "description": .string("Only these repo paths (for example the `remaining` of the last answer)."),
                                   "items": .object(["type": .string("string"), "maxLength": .number(Double(DeployLimits.maxRepoPath))])]),

@@ -149,12 +149,6 @@ struct DiscoveryService {
 }
 
 extension DiscoveryService {
-    static func cleanName(_ raw: String) throws -> String {
-        let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty, name.count <= 200 else { throw Abort(.badRequest, reason: "invalid_name") }
-        return name
-    }
-
     static func cleanColor(_ raw: String?) throws -> String? {
         guard let raw else { return nil }
         guard raw.count == 7, raw.range(of: "^#[0-9a-fA-F]{6}$", options: .regularExpression) != nil else { throw Abort(.badRequest, reason: "invalid_color") }
@@ -162,7 +156,7 @@ extension DiscoveryService {
     }
 
     func createLabel(name: String, color: String?) async throws -> DiscoveryLabelDTO {
-        let label = DiscoveryLabel(ownerID: try user.requireID(), name: try Self.cleanName(name))
+        let label = DiscoveryLabel(ownerID: try user.requireID(), name: try boundedText(name))
         label.color = try Self.cleanColor(color)
         try await label.save(on: db)
         return try DiscoveryLabelDTO(label)
@@ -173,7 +167,7 @@ extension DiscoveryService {
             try await lockRow(table: DiscoveryLabel.schema, id: id, on: tx)
             let label = try await DiscoveryService(user: user, db: tx).label(id)
             guard label.version == version else { throw Abort(.conflict, reason: "version_conflict") }
-            if let name { label.name = try Self.cleanName(name) }
+            if let name { label.name = try boundedText(name) }
             if let color { label.color = try Self.cleanColor(color) }
             label.version += 1
             try await label.save(on: tx)
@@ -215,7 +209,7 @@ extension DiscoveryService {
 
     func createFilter(name: String, criteria: DiscoveryCriteria) async throws -> DiscoveryFilterDTO {
         try await validate(criteria)
-        let row = try DiscoverySavedFilter(ownerID: user.requireID(), name: Self.cleanName(name), criteria: criteria)
+        let row = try DiscoverySavedFilter(ownerID: user.requireID(), name: boundedText(name), criteria: criteria)
         try await row.save(on: db)
         return try DiscoveryFilterDTO(row)
     }
@@ -226,7 +220,7 @@ extension DiscoveryService {
             let service = DiscoveryService(user: user, db: tx)
             let row = try await service.savedFilter(id)
             guard row.version == version else { throw Abort(.conflict, reason: "version_conflict") }
-            if let name { row.name = try Self.cleanName(name) }
+            if let name { row.name = try boundedText(name) }
             if let criteria {
                 try await service.validate(criteria)
                 row.criteria = String(decoding: try JSONEncoder().encode(criteria), as: UTF8.self)

@@ -2,6 +2,8 @@
 
 Ansicht „Plätze“ der PWA, echtes Backend, erzeugt mit `E2E_INSTANT_SHOTS=<dir> scripts/web-check.sh seats-instant`. Je Zustand 390 px (Telefon) und 1280 px (Desktop), hell und dunkel: `<Zustand>-<Breite>-<hell|dunkel>.png`.
 
+Stand der Bilder: 05.12. mit Lagebild (`42EBA1D0`), vor dem Navigationsumbau (PR #38): die Seitenleiste zeigt noch den alten Eintrag „Plätze“.
+
 | Zustand | Hier prüfen |
 | --- | --- |
 | `1-frei` | freier Platz mit Knopf „Karte wählen“ unter „Sofort-Platz“ |

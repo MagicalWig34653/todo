@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { BrainOrder, QueueEntry, Seat } from '../src/lib/api';
 import {
-	idleWithWorkText, ordersView, reviewWait, seatVerdictInfo, situationCounts, waitingForMe, waitingForInfo, waitingRef
+	historySteps, idleWithWorkText, ordersView, reviewWait, seatNow, seatVerdictInfo, situationCounts, visibleTags, waitingForMe, waitingForInfo, waitingRef
 } from '../src/lib/seatsSituation';
+import { lastSignText } from '../src/lib/seats';
 
 const NOW = new Date('2026-12-04T14:00:00Z');
 const ago = (min: number) => new Date(NOW.getTime() - min * 60_000).toISOString();
@@ -46,6 +47,47 @@ describe('situationCounts', () => {
 	});
 });
 
+describe('the Brain\'s head numbers (header.verdicts, tools/seats.py)', () => {
+	it('take the Brain\'s counts over all seats; a visible "wartet grundlos" moves from waiting to stuck', () => {
+		const seats = [seat('a', { verdict: { kind: 'working' } }), seat('b', { verdict: { kind: 'idle' } }), seat('c', { state: 'free' })];
+		expect(situationCounts(seats, { verdicts: { working: 25, waiting: 14, stuck: 0, free: 2 }, hiddenRunning: 19 })).toEqual({ working: 25, waiting: 13, stuck: 1, free: 2 });
+	});
+	it('fill a missing number from the seats', () => {
+		expect(situationCounts([seat('a'), seat('b', { state: 'free' })], { verdicts: { working: 4 } })).toEqual({ working: 4, waiting: 0, stuck: 0, free: 1 });
+	});
+});
+
+describe('what runs now (Lino 4.12. 14:25)', () => {
+	it('"gerade:" is the activity, else the Brain\'s job sentence; the job only stands apart next to an activity', () => {
+		expect(seatNow(seat('a', { job: 'Testlauf läuft seit 25 min' }))).toEqual({ now: 'Testlauf läuft seit 25 min', job: '' });
+		expect(seatNow(seat('a', { activity: 'Schreibt Tests.', job: 'f-4db85d4a' }))).toEqual({ now: 'Schreibt Tests.', job: 'f-4db85d4a' });
+		expect(seatNow(seat('a', { state: 'free', job: 'x' }))).toEqual({ now: '', job: '' });
+	});
+	it('the last life sign is a clock time, not "vor 30 Min."', () => {
+		const local = new Date(NOW.getTime() - 25 * 60_000);
+		const hm = `${String(local.getHours()).padStart(2, '0')}:${String(local.getMinutes()).padStart(2, '0')}`;
+		expect(lastSignText(seat('a', { lastSign: ago(25) }), NOW)).toBe(`zuletzt aktiv ${hm}`);
+		expect(lastSignText(seat('a', { lastSign: ago(26 * 60) }), NOW)).toMatch(/^zuletzt aktiv 03\.12\., \d\d:\d\d$/);
+		expect(lastSignText(seat('a'), NOW)).toBe('');
+	});
+	it('reads the history as time and step, oldest first, at most five', () => {
+		expect(historySteps(['22:41 CI grün', '22:43 Commit', 'ohne Zeit'])).toEqual([
+			{ time: '22:41', text: 'CI grün' }, { time: '22:43', text: 'Commit' }, { time: '', text: 'ohne Zeit' }
+		]);
+		expect(historySteps(['1:00 a', '2:00 b', '3:00 c', '4:00 d', '5:00 e', '6:00 f']).map((s) => s.text)).toEqual(['b', 'c', 'd', 'e', 'f']);
+		expect(historySteps(null)).toEqual([]);
+	});
+	it('drops the tag that only repeats the verdict', () => {
+		expect(visibleTags(['f-7b3c1ef3', 'wartet: Rechenlauf', 'Wartet auf langen Lauf'], true)).toEqual(['f-7b3c1ef3', 'Wartet auf langen Lauf']);
+		expect(visibleTags(['f-1', 'arbeitet', 'hängt seit 21:40', 'wartet grundlos', 'Konto #5'], true)).toEqual(['f-1', 'Konto #5']);
+		expect(visibleTags(['arbeitet', ' '], false)).toEqual(['arbeitet']);
+	});
+	it('works for a member\'s shared seat of a readable project too', () => {
+		const shared = { id: 'claude-1', kind: 'claude' as const, state: 'running' as const, otherProject: false, verdict: { kind: 'stuck' as const }, lastSign: ago(90) };
+		expect(seatVerdictInfo(shared, NOW)?.text).toBe('hängt seit 1 Std.');
+	});
+});
+
 describe('waiting for a person (card 382D5679)', () => {
 	const w = { person: 'Lino', personID: LINO, kind: 'question' as const, refID: '22222222-2222-4222-8222-222222222222', since: ago(20), text: 'Welche Farbe?' };
 	it('counts the seats that wait for the signed-in person', () => {
@@ -70,10 +112,15 @@ describe('waiting for a person (card 382D5679)', () => {
 
 describe('idleWithWorkText', () => {
 	it('writes the red head line with the Brain\'s reason', () => {
-		expect(idleWithWorkText({ free: 2, ready: 3, reason: 'Wochenziel-Bremse' })).toBe('2 Plätze frei, obwohl 3 Karten bereit sind. Grund des Brain: Wochenziel-Bremse');
-		expect(idleWithWorkText({ free: 1, ready: 1, reason: 'x' })).toBe('1 Platz frei, obwohl 1 Karte bereit ist. Grund des Brain: x');
+		expect(idleWithWorkText({ idleWithWork: { free: 2, ready: 3, reason: 'Wochenziel-Bremse' } })).toBe('2 Plätze frei, obwohl 3 Karten bereit sind. Grund des Brain: Wochenziel-Bremse');
+		expect(idleWithWorkText({ idleWithWork: { free: 1, ready: 1, reason: 'x' } })).toBe('1 Platz frei, obwohl 1 Karte bereit ist. Grund des Brain: x');
 		expect(idleWithWorkText(null)).toBeNull();
-		expect(idleWithWorkText({ free: 0, ready: 2, reason: 'x' })).toBeNull();
+		expect(idleWithWorkText({ idleWithWork: { free: 0, ready: 2, reason: 'x' } })).toBeNull();
+	});
+	it('falls back to the Brain\'s head numbers when it sends no idleWithWork (tools/seats.py, Abnahme B4)', () => {
+		expect(idleWithWorkText({ verdicts: { free: 2, freeDespiteReadyWork: 2 } })).toBe('2 Plätze frei, obwohl Arbeit bereitliegt.');
+		expect(idleWithWorkText({ verdicts: { free: 1, freeDespiteReadyWork: 1 } })).toBe('1 Platz frei, obwohl Arbeit bereitliegt.');
+		expect(idleWithWorkText({ verdicts: { free: 3, freeDespiteReadyWork: 0 } })).toBeNull();
 	});
 });
 
@@ -105,6 +152,8 @@ describe('ordersView', () => {
 		expect(late!.status).toBe('offen');
 		expect(ordersView([order('d', { status: 'done' })], NOW).done[0]!.status).toBe('erledigt');
 		expect(ordersView(undefined, NOW)).toEqual({ active: [], done: [], overdue: 0 });
+		expect(ordersView([order('L-3b04')], NOW).active[0]!.label).toBe('L-3b04');
+		expect(ordersView([order('7f3a2b1c-0d4e-4f5a-8b6c-7d8e9f0a1b2c')], NOW).active[0]!.label).toBeNull();
 	});
 });
 

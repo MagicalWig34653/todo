@@ -156,7 +156,7 @@ test.afterEach(() => {
 
 test('the answer for Vaty carries nothing about the project he may not read', async () => {
 	const raw = await (await vaty.request.get('/v1/seats')).text();
-	for (const secret of [formular.name, formular.card, formular.id, formular.taskID, 'job-47', 'Kubus-Vorrang', 'Nur noch Kubus', 'gelb']) {
+	for (const secret of [formular.name, formular.card, formular.id, formular.taskID, 'job-4712', 'Kubus-Vorrang', 'Nur noch Kubus', 'gelb']) {
 		expect(raw, `raw answer leaks "${secret}"`).not.toContain(secret);
 	}
 	const body = JSON.parse(raw) as { snapshot: unknown; shared: { ownerName: string; teamName: string; seats: { id: string }[] }[] };
@@ -186,15 +186,16 @@ test('Vaty sees whose seats these are, the count line and the tiles, but not the
 	await expect(vaty.getByTestId('seats-group').nth(0).getByRole('heading', { level: 3 })).toContainText('Claude-Plätze');
 	await expect(vaty.getByTestId('seats-group').nth(1).getByRole('heading', { level: 3 })).toContainText('Codex-Platz');
 
-	// Readable project: project, card with link, times; no job, no tags.
+	// Readable project: project, card with link, times and what runs now (Lino 4.12. 14:25, seats.yaml 1.4.0); no tags.
 	const readable = tile(vaty, 'claude-1');
 	await expect(readable.getByTestId('seat-state')).toHaveText('Belegt');
 	await expect(readable.getByTestId('seat-project')).toContainText(kubus.name);
 	await expect(readable.getByRole('button', { name: `Karte „${kubus.card}“ öffnen` })).toBeVisible();
 	await expect(readable.getByTestId('seat-since')).toHaveText(/^seit (39|40|41) Min\.$/);
-	await expect(readable.getByTestId('seat-last-sign')).toHaveText(/^Lebenszeichen vor [234] Min\.$/);
+	await expect(readable.getByTestId('seat-last-sign')).toHaveText(/^zuletzt aktiv \d\d:\d\d$/);
 	await expect(readable.getByTestId('seat-deadline')).toContainText('Frist');
 	await expect(readable.getByTestId('seat-job')).toHaveCount(0);
+	await expect(readable.getByTestId('seat-activity')).toHaveText('gerade: job-4711 Startseite');
 	await expect(readable.getByTestId('seat-tags')).toHaveCount(0);
 
 	// Project Vaty may not read: no name, no card, no times, the reason in one sentence, calm look.
@@ -211,9 +212,9 @@ test('Vaty sees whose seats these are, the count line and the tiles, but not the
 	await expect(tile(vaty, 'claude-4').getByTestId('seat-reason')).toHaveText('Grund: Wochenziel');
 	await expect(tile(vaty, 'codex-1')).toHaveAttribute('data-state', 'free');
 
-	// Nothing of the hidden project, the jobs or the head is in the page at all.
+	// Nothing of the hidden project, its job or the head is in the page at all.
 	const html = await vaty.content();
-	for (const secret of [formular.name, formular.card, 'job-47', 'Kubus-Vorrang', 'Nur noch Kubus', 'Kontingent-Ampel', 'Frei für das Brain', 'Nächster Reset']) {
+	for (const secret of [formular.name, formular.card, 'job-4712', 'Kubus-Vorrang', 'Nur noch Kubus', 'Kontingent-Ampel', 'Frei für das Brain', 'Nächster Reset']) {
 		expect(html, `page shows "${secret}"`).not.toContain(secret);
 	}
 	await expect(view(vaty)).not.toContainText('Gelb');
@@ -322,7 +323,7 @@ test('Vaty: loading, load error with retry, stale note in plain words', async ()
 		await expect(vaty.getByTestId('seats-live')).toHaveCount(0);
 		// The age stands once, in the note, not again right above it (Abnahme R3, N2).
 		await expect(vaty.getByTestId('seats-last-report')).toHaveCount(0);
-		await expect(tile(vaty, 'claude-1').getByTestId('seat-last-sign')).toHaveText(/^Lebenszeichen vor (4[89]|5\d) Min\.$/);
+		await expect(tile(vaty, 'claude-1').getByTestId('seat-last-sign')).toHaveText(/^zuletzt aktiv \d\d:\d\d$/);
 		await expect(tile(vaty, 'claude-1').getByTestId('seat-since')).toHaveText(/1 Std\./);
 		expect(await textContrast(note.locator('p')), `stale note ${mode}`).toBeGreaterThanOrEqual(4.5);
 		await noOverflow(vaty, `Vaty stale ${width} px ${mode}`);

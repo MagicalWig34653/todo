@@ -30,15 +30,17 @@ export function formatWhen(iso: string | null | undefined, locale = 'de-DE'): st
 	return new Intl.DateTimeFormat(locale, midnight ? { dateStyle: 'medium' } : { dateStyle: 'medium', timeStyle: 'short' }).format(d);
 }
 
-/** Audit timestamps always use Berlin, including seconds and the offset at a DST transition. */
+/**
+ * Audit timestamps always use Berlin, including seconds and the zone: MEZ (UTC+1) or MESZ (UTC+2) tells the two 02:30 of
+ * the autumn clock change apart. The zone name is derived from the offset, not from the browser's zone-name data.
+ */
 export function formatTimestamp(iso: string | null | undefined, dateOnly = false): string {
 	if (!iso) return '';
 	const date = new Date(iso);
 	if (Number.isNaN(date.getTime())) return '';
-	return new Intl.DateTimeFormat('de-DE', dateOnly
-		? { timeZone: 'Europe/Berlin', dateStyle: 'medium' }
-		: { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', timeZoneName: 'shortOffset' }
-	).format(date);
+	if (dateOnly) return new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'medium' }).format(date);
+	const parts = new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', timeZoneName: 'shortOffset' }).formatToParts(date);
+	return parts.map((p) => (p.type === 'timeZoneName' ? (p.value === 'GMT+2' ? 'MESZ' : 'MEZ') : p.value)).join('');
 }
 
 export function isOverdue(iso: string | null | undefined, done: boolean, now = new Date()): boolean {
