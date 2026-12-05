@@ -54,6 +54,12 @@ describe('agent api calls', () => {
 		expect(calls[0].url).toBe('/v1/agents/devices/d1');
 		expect(calls[0].init?.method).toBe('DELETE');
 	});
+	it('revokes one binding with DELETE (card 54374037)', async () => {
+		const { calls, api } = rec(null, 204);
+		await api.revokeBinding('b1');
+		expect(calls[0].url).toBe('/v1/agents/bindings/b1');
+		expect(calls[0].init?.method).toBe('DELETE');
+	});
 	it('creates a binding', async () => {
 		const { calls, api } = rec({ id: 'b' });
 		await api.createBinding({ projectID: 'p', deviceID: 'd', repositoryKey: UUID, label: 'R' });

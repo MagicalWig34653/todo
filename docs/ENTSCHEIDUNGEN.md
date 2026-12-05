@@ -241,3 +241,11 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Der Server bleibt unverändert: die Vorschau-Route liefert weiter nur Bilder, PDFs liest die PWA über `/download`.
   - Einklappen von Dateien geht überall über `FoldToggle` mit dem Wort „Übrige …“; gezählt werden nur Dateien, die die offene Review nicht nennt.
 - Grund: Am Handy laden Browser ein PDF herunter oder zeigen eingebettet nur die erste Seite; die Standalone-PWA verlässt man mit einem neuen Tab. Ein eingebettetes PDF bräuchte dazu eine gelockerte Sandbox-CSP an der Download-Route. Eine Einklapp-Bedienung statt zwei vermeidet widersprüchliche Zahlen (Abnahme B3).
+
+## Einzelne Runner-Bindung widerrufen (05.12.2026, Karte 54374037)
+
+- Entscheidung:
+  - `DELETE /v1/agents/bindings/{id}` und MCP `revoke_runner_binding` widerrufen genau eine Bindung eines eigenen Geräts. Offene Aufträge werden abgebrochen, laufende Runs abgezäunt (der Slot bleibt bis „stopped“ vom Runner belegt), Pipelines gestoppt; dieselbe Routine wie beim Besitzerwechsel (`AgentService.withdraw`), kein zweiter Pfad.
+  - Bindungen mit Verlauf bleiben als Zeile mit `revoked_at` (Fremdschlüssel von Aufträgen/Runs); ohne Verlauf wird die Zeile gelöscht. `authorized`, Freigabe, Pipeline-Start und Auto-Start lehnen widerrufene Bindungen ab; Gerätelisten zeigen sie nicht mehr.
+  - `taskID` lieferte die Runner-Auftragsliste schon (`AgentJobDTO`); die PWA verlinkt den Auftrag jetzt mit der Karte (Kartenfenster, Deep-Link `?card=task:<id>`).
+- Grund: Bisher ließ sich nur das ganze Gerät widerrufen; ein Mac mit mehreren Repositories verlor damit alle Projekte.
