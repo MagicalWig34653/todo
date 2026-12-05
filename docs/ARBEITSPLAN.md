@@ -9,6 +9,11 @@
 - **Stand:** Code und Bilder auf `t3/k2-sofort-platz` (Code `b0309537`, mit `main` zusammengeführt `343a62c2`), Details in STATUS „(R3)“. PR, grüne CI, Merge; kein Deploy.
 - **Nächster Schritt:** E2E auf `main` prüfen, dann erneute Abnahme (f-1a854839). Beim Brain: `08F8989E` und Bestätigung „Offen vor dem Bau“.
 
+## Checkpoint 05.12.2026 – ChatGPT-Connector (`D59716DA`, f-be638e80)
+
+- Stand: Beide Kandidaten (Origin an `/mcp`, `client_id` per Basic) behoben, Tests rot→grün, E2E grün; Projektpflicht für ChatGPT nach Lino 4.12. 14:50 nicht gebaut; siehe STATUS 05.12. „ChatGPT als MCP-Client“.
+- Nächster Schritt: nach Deploy durch Lino ChatGPT einmal echt verbinden (Anleitung `docs/CHATGPT-VERBINDEN.md`) und dabei die Server-Logs lesen, um den tatsächlichen Kandidaten festzuhalten.
+
 ## Checkpoint 05.12.2026 – Sofort-Platz, Nachforderung R2 (`0812C8D9`, f-1a854839)
 
 - **Stand:** gemergt (PR #69, `20d8759a`); E2E auf `main` für diesen Commit grün (47516859883), CI grün auf dem PR und auf `009b12d3` (47517159984, enthält den Merge; der Lauf auf `20d8759a` wurde vom nächsten Push abgebrochen). Kein Deploy.
