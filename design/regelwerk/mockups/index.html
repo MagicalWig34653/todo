@@ -1,0 +1,109 @@
+<!doctype html>
+<!-- Static prototype of the rules dialog (card 3C7CD471). ?screen=list|edit|project&theme=light|dark. Tokens and font: permission concept. -->
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Todolino Regeln (Prototyp)</title>
+<link rel="stylesheet" href="../../berechtigungskonzept/mockups/mockup.css">
+<style>
+body { background: var(--muted); }
+.scrim { min-height: 100vh; padding: 32px 16px; background: var(--scrim); display: flex; justify-content: center; align-items: flex-start; }
+.dlg { width: 672px; max-width: 100%; background: var(--popover); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow-pop); padding: 20px 24px 24px; }
+.head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+h2 { margin: 0; font-size: 18px; font-weight: 650; }
+h3 { margin: 18px 0 8px; font-size: 13px; color: var(--muted-foreground); }
+ul { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 12px; }
+li { display: flex; gap: 12px; align-items: center; padding: 10px 12px; min-height: 56px; }
+li + li { border-top: 1px solid var(--border); }
+li > div { flex: 1; min-width: 0; }
+li b { display: block; font-weight: 600; }
+.key { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted-foreground); overflow-wrap: anywhere; }
+.badge { font-size: 12px; font-weight: 600; border-radius: 999px; padding: 2px 9px; white-space: nowrap; background: var(--secondary); }
+.badge.must { background: var(--ui-accent-soft); color: var(--ui-accent-ink); }
+.badge.dev { background: var(--warning-soft); color: var(--warning); }
+.btn { font: inherit; font-weight: 600; min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--input); background: transparent; color: inherit; white-space: nowrap; }
+.btn.primary { background: var(--ui-accent); border-color: var(--ui-accent); color: var(--ui-accent-foreground); }
+.btn.quiet { border: 0; padding: 0 8px; color: var(--ui-accent-ink); }
+.btn.danger { color: var(--destructive); }
+.x { border: 0; background: none; color: var(--muted-foreground); font-size: 24px; line-height: 1; min-width: 44px; min-height: 44px; margin: -10px -12px 0 0; }
+label { display: block; font-weight: 600; font-size: 13px; margin: 14px 0 4px; }
+.field { font: inherit; width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--input); border-radius: 10px; background: var(--background); color: inherit; }
+textarea.field { min-height: 112px; resize: none; }
+.seg { display: inline-flex; border: 1px solid var(--input); border-radius: 10px; overflow: hidden; }
+.seg span { padding: 0 20px; line-height: 42px; }
+.seg .on { background: var(--ui-accent); color: var(--ui-accent-foreground); font-weight: 600; }
+.note { background: var(--muted); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; margin: 12px 0 0; font-size: 13px; }
+.ok { background: var(--success-soft); color: var(--success); font-weight: 600; }
+.dev-card { border: 1.5px solid var(--warning); border-radius: 12px; padding: 12px; }
+.dev-card dl { margin: 8px 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 13px; }
+.dev-card dt { color: var(--muted-foreground); } .dev-card dd { margin: 0; overflow-wrap: anywhere; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.actions .end { margin-left: auto; }
+section[hidden] { display: none; }
+@media (max-width: 600px) {
+  .scrim { padding: 0; background: var(--popover); }
+  .dlg { border: 0; border-radius: 0; box-shadow: none; padding: 16px; }
+  .wide { display: none; }
+}
+</style>
+</head>
+<body>
+<div class="scrim"><main class="dlg">
+
+<section data-screen="list" hidden>
+  <div class="head"><div><h2>Regeln</h2><div class="meta">Server-Projekte · gelten auch für 7 Unterprojekte</div></div><button class="x" aria-label="Schließen">×</button></div>
+  <button class="btn primary">Regel anlegen</button>
+  <h3>Repo-Aufbau</h3>
+  <ul>
+    <li><div><b>.env.example im Repo-Wurzelordner</b><span class="key">ENV-WURZEL</span></div><span class="badge must">Muss</span><button class="btn quiet">Bearbeiten</button></li>
+    <li><div><b>.env in .gitignore</b><span class="key">ENV-IGNORIERT</span></div><span class="badge must">Muss</span><button class="btn quiet">Bearbeiten</button></li>
+    <li><div><b>Keine festen Schlüssel in .env.example</b><span class="key">FESTE-SCHLUESSEL</span></div><span class="badge must">Muss</span><button class="btn quiet">Bearbeiten</button></li>
+    <li><div><b>Entscheidungen in docs/adr/</b><span class="key">ADR</span></div><span class="badge">Soll</span><button class="btn quiet">Bearbeiten</button></li>
+  </ul>
+  <h3>Laufzeit</h3>
+  <ul>
+    <li><div><b>Kein Zustand im Container</b><span class="key">STATELESS</span></div><span class="badge must">Muss</span><button class="btn quiet">Bearbeiten</button></li>
+    <li><div><b>Datenbank MariaDB</b><span class="key">MARIADB · 1 Ausnahme</span></div><span class="badge">Soll</span><button class="btn quiet">Bearbeiten</button></li>
+    <li><div><b>Healthcheck im Image oder Stack</b><span class="key">HEALTH</span></div><span class="badge must">Muss</span><button class="btn quiet">Bearbeiten</button></li>
+  </ul>
+  <p class="meta" style="margin-top:12px">Ausschnitt: 7 von 35 Regeln.</p>
+</section>
+
+<section data-screen="edit" hidden>
+  <div class="head"><div><h2>Regel bearbeiten</h2><div class="meta">Server-Projekte · <span class="key">ENV-WURZEL</span> (Kennung bleibt)</div></div><button class="x" aria-label="Schließen">×</button></div>
+  <label for="t">Titel</label><input id="t" class="field" value=".env.example im Repo-Wurzelordner">
+  <label for="b">Regeltext</label><textarea id="b" class="field">.env.example liegt im Repo-Wurzelordner. Auf dem Server liegt .env im Projektordner, also in der Wurzel des deploy-Checkouts, nicht in deploy/swarm/.</textarea>
+  <label>Stufe</label><div class="seg"><span class="on">Muss</span><span>Soll</span><span>Kann</span></div>
+  <label for="a">Bereich</label><input id="a" class="field" value="Repo-Aufbau">
+  <p class="note">Gilt in Server-Projekte und 7 Unterprojekten, keine Ausnahmen. Die Änderung wirkt beim nächsten Lauf des Prüfskripts.</p>
+  <div class="actions"><button class="btn primary">Speichern</button><button class="btn">Abbrechen</button><button class="btn danger end">Regel stilllegen</button></div>
+</section>
+
+<section data-screen="project" hidden>
+  <div class="head"><div><h2>Regeln</h2><div class="meta">lab-hub · 34 gelten, 1 Ausnahme</div></div><button class="x" aria-label="Schließen">×</button></div>
+  <p class="note ok" role="status">Abweichung gespeichert.</p>
+  <h3>Abweichungen in diesem Projekt</h3>
+  <div class="dev-card">
+    <div class="row"><b>Datenbank MariaDB</b><span class="badge dev">Gilt hier nicht</span></div>
+    <div class="key">MARIADB · Soll · geerbt von Server-Projekte</div>
+    <dl><dt>Grund</dt><dd>PostgreSQL ist entschieden, kein Umbau.</dd><dt>ADR</dt><dd>docs/adr/0001-postgresql.md</dd><dt>Von</dt><dd>Lino, 05.12.2026</dd></dl>
+    <div class="row"><button class="btn">Ändern</button><button class="btn">Wieder anwenden</button></div>
+  </div>
+  <h3>Gelten wie geerbt</h3>
+  <ul>
+    <li><div><b>.env.example im Repo-Wurzelordner</b><span class="meta">Muss · von Server-Projekte</span></div><button class="btn quiet">Abweichen</button></li>
+    <li><div><b>Kein Zustand im Container</b><span class="meta">Muss · von Server-Projekte</span></div><button class="btn quiet">Abweichen</button></li>
+    <li><div><b>update.sh --rollback</b><span class="meta">Muss · von Server-Projekte</span></div><button class="btn quiet">Abweichen</button></li>
+  </ul>
+  <p class="meta" style="margin-top:12px">Ausschnitt: 3 von 34 geerbten Regeln.</p>
+</section>
+
+</main></div>
+<script>
+const q = new URLSearchParams(location.search);
+document.documentElement.classList.toggle('dark', q.get('theme') === 'dark');
+document.querySelector(`[data-screen="${q.get('screen') || 'list'}"]`).hidden = false;
+</script>
+</body>
+</html>

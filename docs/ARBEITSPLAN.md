@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 05.12.2026 – Konzept Regelwerk
+
+Karte `3C7CD471`, f-74f1adb9, Branch `k8/regelwerk-konzept`. Nur Konzept: `docs/konzept-regelwerk.md`, Prototyp, Bilder und PDF unter `design/regelwerk/` (Neubau: `PW_ROOT=<Checkout mit node_modules> node design/regelwerk/render.mjs`). Kein Produktcode, nicht mergen. Nächstes: Lino beantwortet F1–F5, danach Umsetzungsschritte aus Abschnitt 8.
+
+
 ## Checkpoint 05.12.2026 – Doppelte Helfer (`090F504D`, f-e53172a1)
 
 - **Stand:** umgesetzt auf `k2/helfer-zusammen`, Details in STATUS und ENTSCHEIDUNGEN.

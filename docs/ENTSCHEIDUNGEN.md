@@ -164,3 +164,12 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Die Sperrregeln SMTP/S3 (`OutboundGuard`), Webhook (`WebhookTarget`) und Deploy (`DeployNetworkPolicy`) bleiben getrennt (ADR 0025, 0045). Deploy lehnt die Klammer-Schreibweise weiter ab (`DeployNetworkPolicy.octets` gibt bei führendem `[` nil).
   - Je eine Funktion für Namen/Titel (`boundedText`, Grenze und Fehlercode als Parameter), JSON-Textfeld (`optionalString`), Teillisten (`Array.chunked`) und den APNs-Sender (`APNsSender.configured`). Neue Stellen nutzen diese.
 - Grund: Eine Korrektur am Parser wirkt überall. Verhalten unverändert; `Tests/TodoKitTests/SharedHelperTests.swift` hält die Entscheidungen aller drei Regelwerke als Tabelle fest.
+
+## Regelwerk in Todolino: Konzeptentscheidungen (05.12.2026, Karte 3C7CD471)
+
+Konzept `docs/konzept-regelwerk.md`, noch nicht gebaut; F1–F5 darin entscheidet Lino.
+
+- Entscheidung: Regeln hängen an einem Projekt und gelten im Teilbaum; Aufstieg wie bei Freigaben (ADR 0005), Speicherung mit `revision` und Verlauf wie Pipeline-Einstellungen. `inherits=false` beendet die Regeln nicht.
+- Grund: Kein Einstellungswert vererbt sich heute; so entsteht kein zweites Baum- oder Speichermuster. Der Freigabeschalter regelt Sichtbarkeit, nicht Geltung.
+- Entscheidung: Ein MCP-Lesewerkzeug `get_project_rules`; Prüflogik bleibt im Skript, das Skript meldet sich als eigene Nur-Lese-Verbindung an und hält einen datierten Zwischenspeicher.
+- Grund: Regeltexte vom Server werden nie ausgeführt; der geprüfte Agent kann seine Regel nicht ändern.
