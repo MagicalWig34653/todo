@@ -773,7 +773,7 @@
 						</div>
 						<div role="cell" class="file-action justify-self-center">
 							{#if !file.held && state !== 'same' && (writeEnabled || canFetch(file))}
-								<Select class={['max-w-[8.8rem] sm:max-w-none [&_select]:h-9 [&_select]:text-xs [&_select]:font-semibold',
+								<Select class={['max-w-[11rem] sm:max-w-none [&_select]:h-9 [&_select]:text-xs [&_select]:font-semibold',
 									choice === 'upload' ? '[&_select]:border-ui-accent/40 [&_select]:bg-ui-accent/10 [&_select]:text-ui-accent-ink'
 									: choice === 'delete' || choice === 'overwrite' ? '[&_select]:border-destructive/40 [&_select]:text-destructive'
 									: state === 'conflict' && choice === 'skip' && !prOf(file) ? '[&_select]:border-warning/40 [&_select]:text-warning' : '']}
