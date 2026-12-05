@@ -41,7 +41,7 @@
 			<span class="font-medium" data-testid="seats-summary">{summary}</span>{#if counts.unknown > 0}<span
 					class="font-medium"
 					data-testid="situation-unknown"
-					data-count={counts.unknown}> · {t('seats.situation.unknownLine', { count: counts.unknown })}</span
+					data-count={counts.unknown}>{' · '}{t('seats.situation.unknownLine', { count: counts.unknown })}</span
 				>{/if}<span class="text-muted-foreground">. {t('seats.situation.rule')}</span>
 		</p>
 	{/if}
