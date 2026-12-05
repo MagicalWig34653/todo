@@ -159,6 +159,11 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Entscheidung: Eine Verbindung mit Brain-Vollmacht darf Löschanträge anderer Verbindungen (Anhänge, Kommentare, Kriterien) bestätigen oder ablehnen, mit Zitat, Protokoll und Notiz an der Karte; auf `action_requests` und `DeletionBundles`, kein zweites Datenmodell.
 - Grund: Linos Vorgabe vom 4.12. 18:30. Ändert ADR 0032 („keine Sammelentscheidung per MCP“) nur für diese drei Löscharten.
 
+## Anzusehende Anhänge am Review (05.12.2026, Karte 4667F414)
+
+- Entscheidung: Die Review führt eine eigene Liste `attachmentIDs` (Spalte an `task_reviews`), neben `variants`; kein Kennzeichen am Anhang selbst. Die PWA zeigt an der Review nur diese und klappt die übrigen Kartenanhänge ein.
+- Grund: Welche Datei anzusehen ist, gehört zur einzelnen Anfrage (Lino 4.12.: „die Anhänge, die ich mir angucken soll, direkt ans Review hängen“). Die Anhänge selbst und ihre Rechte bleiben unverändert.
+
 ## Lade-Effekte nennen ihre Abhängigkeiten selbst (05.12.2026, Karte 73582398)
 
 - Entscheidung: Der Lade-Effekt der Projektseite ruft `reload` in `untrack` auf; Auslöser sind nur die ausdrücklich genannten Werte. Beim Öffnen werden die Projekt-Einstellungen nicht neu gelesen, wenn sie jünger als 5 s sind (wie `CommandCenter`).

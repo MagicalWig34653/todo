@@ -766,7 +766,7 @@
 								<p class="text-muted-foreground mt-1 text-xs tabular-nums">
 									<span class="block sm:hidden">{t('deploy.variant.local', { ref: source?.ref ?? '–' })}</span>
 									{file.repoSize == null ? t('deploy.variant.absent') : fmtSize(file.repoSize)}
-									{#if file.repoModified} · {t('deploy.variant.localChanged', { date: fmtDate(file.repoModified) })}
+									{#if file.repoModified}{' · '}{t('deploy.variant.localChanged', { date: fmtDate(file.repoModified) })}
 									{:else if source?.committedAt && file.repoSize != null} · {t('deploy.variant.snapshotDate', { date: fmtDate(source.committedAt) })}{/if}
 								</p>
 							{/if}
@@ -800,7 +800,7 @@
 								{/if}
 								<p class="text-muted-foreground text-xs tabular-nums">
 									<span class="block sm:hidden">{t('deploy.variant.server', { target: target.name })}</span>{fmtSize(file.serverSize)}
-									{#if file.serverModified} · {fmtDate(file.serverModified)}{/if}
+									{#if file.serverModified}{' · '}{fmtDate(file.serverModified)}{/if}
 								</p>
 							{:else}
 								<p class="text-muted-foreground text-xs"><span class="block sm:hidden">{t('deploy.variant.server', { target: target.name })}</span>{t('deploy.variant.absent')}</p>

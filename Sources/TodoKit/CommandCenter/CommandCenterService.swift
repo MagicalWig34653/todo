@@ -61,6 +61,8 @@ struct ReviewBrief: Content {
     let createdAt: Date?
     /// Offered variants of a review with a choice (absent otherwise).
     var variants: [ReviewVariantDTO]? = nil
+    /// Attachments to look at (absent if none were named).
+    var attachmentIDs: [UUID]? = nil
     /// Same person as `reviewerID`.
     var assigneeID: UUID? = nil
     var assigneeName: String? = nil
@@ -526,7 +528,7 @@ struct CommandCenterService: Sendable {
                     blocking: $0.blocking, askedByType: $0.askedByType, askedByLabel: $0.askedByLabel, createdAt: $0.createdAt,
                     assigneeID: $0.assigneeID, assigneeName: questionNames[try $0.requireID()]) },
                 pendingReview: try review.map { ReviewBrief(id: try $0.requireID(), summary: $0.summary, requestedByType: $0.requestedByType,
-                    requestedByLabel: $0.requestedByLabel, reviewerID: $0.reviewerID, agentJobID: $0.agentJobID, createdAt: $0.createdAt, variants: $0.variants,
+                    requestedByLabel: $0.requestedByLabel, reviewerID: $0.reviewerID, agentJobID: $0.agentJobID, createdAt: $0.createdAt, variants: $0.variants, attachmentIDs: $0.attachmentIDs,
                     assigneeID: $0.reviewerID, assigneeName: reviewNames[try $0.requireID()]) },
                 blockedReason: s.wf?.blockedReason, blockedBy: s.blockedBy, latestUpdate: update,
                 builds: Array(sortedBuilds.prefix(3)), buildCount: sortedBuilds.count,

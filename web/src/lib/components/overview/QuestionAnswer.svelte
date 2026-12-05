@@ -67,7 +67,7 @@
 		<div class="min-w-0 flex-1">
 			{#if context}<p class="text-muted-foreground mb-0.5 text-xs">{context}</p>{/if}
 			{#if askedBy}<p class="text-muted-foreground text-xs">{t('cc.question.title', { who: askedBy })}{blocking ? ` · ${t('cc.question.blocking')}` : ''}</p>{/if}
-			<p class="text-muted-foreground text-xs"><Timestamp value={createdAt} label="time.asked" />{#if answeredAt} · <Timestamp value={answeredAt} label="time.answered" />{/if}</p>
+			<p class="text-muted-foreground text-xs"><Timestamp value={createdAt} label="time.asked" />{#if answeredAt}{' · '}<Timestamp value={answeredAt} label="time.answered" />{/if}</p>
 			<div class="min-w-0" data-testid="question-prompt"><Markdown text={prompt} ordered /></div>
 		</div>
 	</div>

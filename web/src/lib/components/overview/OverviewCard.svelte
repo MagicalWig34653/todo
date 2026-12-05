@@ -111,7 +111,7 @@
 	{/if}
 
 	{#if card.pendingReview}
-		<ReviewDecision createdAt={card.pendingReview.createdAt} taskID={card.task.id} summary={card.pendingReview.summary} requestedBy={card.pendingReview.requestedByLabel ?? who(null)} variants={card.pendingReview.variants} reviewID={card.pendingReview.id} projectID={card.project.id} reviewerID={card.pendingReview.reviewerID} assigneeName={card.pendingReview.assigneeName} runner={!!card.pendingReview.agentJobID} ondecided={onchanged} />
+		<ReviewDecision createdAt={card.pendingReview.createdAt} taskID={card.task.id} summary={card.pendingReview.summary} requestedBy={card.pendingReview.requestedByLabel ?? who(null)} variants={card.pendingReview.variants} attachmentIDs={card.pendingReview.attachmentIDs} reviewID={card.pendingReview.id} projectID={card.project.id} reviewerID={card.pendingReview.reviewerID} assigneeName={card.pendingReview.assigneeName} runner={!!card.pendingReview.agentJobID} ondecided={onchanged} />
 	{/if}
 
 	{#if card.subtasks.length > 0}
