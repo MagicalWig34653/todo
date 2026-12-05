@@ -94,19 +94,9 @@ export const releaseValue = (ids: Set<string>) => [...ids].sort().join(',');
 type AssistantState = 'pending' | 'answered' | 'brain' | null;
 
 /**
- * Note under a person's chat message (ADR 0049, f-b9ea9a80 B3): "answer comes in a moment" while the server works on it,
- * "handed over, the answer comes later here" when it did not answer itself (only in released projects, B9), until someone
- * else answered after the message.
+ * Note under a person's chat message (ADR 0049): "answer comes in a moment" while the server works on it. The hand-over to
+ * the brain is a small mark on the message instead (server reaction "forwarded", card 8727B0D2).
  */
-export function assistantNote(
-	c: { id: string; authorID?: string; authorKind?: string; assistantState?: AssistantState },
-	list: { id: string; authorID?: string; authorKind?: string }[]
-): MessageKey | null {
-	if (c.assistantState === 'pending') return 'comments.assistant.pending';
-	if (c.assistantState !== 'brain') return null;
-	// Someone else answered after it (an agent or another person, B9): the note has done its job.
-	const at = list.findIndex((x) => x.id === c.id);
-	const answered = (x: { authorID?: string; authorKind?: string }) => x.authorKind === 'agent' || x.authorID !== c.authorID;
-	if (at >= 0 && list.slice(at + 1).some(answered)) return null;
-	return 'comments.assistant.forwarded';
+export function assistantNote(c: { assistantState?: AssistantState | null }): MessageKey | null {
+	return c.assistantState === 'pending' ? 'comments.assistant.pending' : null;
 }

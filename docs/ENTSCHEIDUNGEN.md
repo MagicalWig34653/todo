@@ -252,6 +252,18 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Einklappen von Dateien geht überall über `FoldToggle` mit dem Wort „Übrige …“; gezählt werden nur Dateien, die die offene Review nicht nennt.
 - Grund: Am Handy laden Browser ein PDF herunter oder zeigen eingebettet nur die erste Seite; die Standalone-PWA verlässt man mit einem neuen Tab. Ein eingebettetes PDF bräuchte dazu eine gelockerte Sandbox-CSP an der Download-Route. Eine Einklapp-Bedienung statt zwei vermeidet widersprüchliche Zahlen (Abnahme B3).
 
+## Eingangsbestätigung ist eine Reaktion, keine Antwort (05.12.2026, Karte 8727B0D2)
+
+- Entscheidung:
+  - Eine Tabelle `comment_reactions` (Ziel: Kommentar oder Nachricht des Brain-Kanals; Art `received`, `forwarded`, `working`, `done`; Handelnder Person, Agent oder Server; `note`, bei `forwarded` Pflicht: an wen). Eine Reaktion je Handelnden und Art, erneutes Setzen ändert nur den Hinweis. Kein zweites System neben Antworten: `add_comment` bleibt für Inhalt.
+  - REST `PUT/DELETE /v1/tasks/{id}/comments/{cid}/reactions/{art}` und MCP `react_to_comment {commentID, reaction, note?}` (Scope `comments:write`, Kommentarrecht) teilen `ReactionService`. Reaktionen stehen als `reactions` an der Kommentarliste (REST und `list_comments`) und an Kanalnachrichten.
+  - Die servereigenen Quittungen sind Reaktionen: Der Assistent (ADR 0049) setzt bei der Übergabe `forwarded` (Server, „Brain“) statt eines Hinweistextes; die Quittung „Verstanden, ich habe es an das Brain weitergegeben“ für einen Sprachauftrag ist `forwarded` an der gesprochenen Nachricht statt einer Kanalnachricht (der Text bleibt als gesprochene Antwort im Lauf). `assistantState` bleibt im Vertrag (Mac-Wächter, ältere Clients), die PWA zeigt es nicht mehr als Text.
+  - Personen setzen selbst `received`, `working`, `done` (`forwarded` braucht einen Empfänger und ist für Agenten und den Server).
+  - Handbuch-Regel (1.87.0): eine reine Eingangsbestätigung ist eine Reaktion, keine Antwort.
+  - Reaktionen lösen weder Aktivitätsereignis noch Webhook noch Wächter-Weckruf aus (sie sind keine Nachricht); die Live-Aktualisierung läuft über die Aufgabe.
+- Grund: Lino (5.12. 11:05, HITL): eine reine „weitergegeben“-Nachricht soll ein kleines Icon an seiner Nachricht sein, wie Reaktionen bei WhatsApp. Eine eigene Tabelle statt Spalte am Kommentar, weil mehrere Handelnde mehrere Marken setzen und der Brain-Kanal (andere Tabelle) dieselbe Darstellung braucht.
+- Offen: Die Quittung des Mac-Wächters (`tools/chat_waechter.py` im Orchestrator, schreibt „Ein Agent hat die Nachricht übernommen“ per `add_comment`) liegt außerhalb dieses Repos und sollte auf `react_to_comment` (`working`) umgestellt werden.
+
 ## Einzelne Runner-Bindung widerrufen (05.12.2026, Karte 54374037)
 
 - Entscheidung:

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Todolino OAuth und MCP
-  version: 1.36.0
+  version: 1.37.0
   description: >-
     OAuth-Zustimmung als Browserseite und JSON-API.
     MCP Streamable HTTP mit Initialize-Profil bis 2025-11-25; keine vollständige
@@ -363,6 +363,7 @@ x-mcp-tools:
   update_milestone: {scope: 'tasks:write', required: [milestoneID], optional: [title, dueDate], result: Milestone}
   get_timeline: {scope: 'tasks:read', required: [], optional: [from, to, timeZone, projectID, groupID, limit, cursor, unscheduled], result: 'TimelineResponse | TimelineUnscheduledResponse'}
 
+  react_to_comment: {scope: 'comments:write', notes: 'Karte 8727B0D2: kleine Reaktion statt Antwort (received, forwarded mit note = an wen, working, done); Argumente: commentID, reaction, note, agentName. Die Reaktionen stehen in list_comments als reactions.'}
   update_comment: {scope: 'comments:write', notes: 'Siehe docs/MCP-PARITAET.md, Stapel 4; Argumente: taskID, commentID, version, body; Löschungen nur als Bestätigungsanfrage.'}
   delete_comment: {scope: 'comments:write', notes: 'Siehe docs/MCP-PARITAET.md, Stapel 4; Argumente: taskID, commentID, version?; Löschungen nur als Bestätigungsanfrage.'}
   list_project_comments: {scope: 'projects:read', notes: 'Siehe docs/MCP-PARITAET.md, Stapel 4; Argumente: projectID, limit?; Löschungen nur als Bestätigungsanfrage.'}
