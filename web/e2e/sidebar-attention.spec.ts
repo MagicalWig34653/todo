@@ -263,11 +263,10 @@ test('open questions and reviews mark the project and "Für dich", blocking ones
 	// Gartenhaus 3 + Website 1; the foreign project's blocking question is not counted (4, not 5).
 	const forYou = sidebar(anna).getByTestId('nav-mark-forYou');
 	await expect(forYou).toHaveAttribute('data-count', '4');
-	await expect(forYou.locator('[data-part=blocking]')).toHaveText('1');
-	await expect(forYou.locator('[data-part=open]')).toHaveText('3');
-	// "Für dich" counts more than questions and reviews, so it looks different: filled, no question or review icon.
-	await expect(forYou.locator('[data-part=open]')).toHaveAttribute('data-kind', 'total');
-	await expect(forYou.locator('[data-part=open] [data-icon]')).toHaveCount(0);
+	// One sum, not two counters (Nachforderung B7): the octagon only says that something blocks, the number is the total.
+	await expect(forYou.locator('[data-part]')).toHaveCount(1);
+	await expect(forYou.locator('[data-part=blocking]')).toHaveText('4');
+	await expect(forYou.locator('[data-part=open]')).toHaveCount(0);
 	await expect(mark.locator('[data-part=open]')).toHaveAttribute('data-kind', 'project');
 	// "Für dich" also counts plans, confirmations and access requests, so its words are not "Fragen und Reviews".
 	await expect(sidebar(anna).getByRole('button', { name: 'Für dich 4 warten auf dich, davon 1 blockierend' })).toBeVisible();
@@ -544,8 +543,9 @@ test('many waiting: big numbers are capped and still fit on the tab and in a sha
 	await expect(count).toHaveAttribute('title', '101 offene Aufgaben');
 	await expect(count.locator('.sr-only')).toHaveText('101 offene Aufgaben');
 	const forYou = sidebar(anna).getByTestId('nav-mark-forYou');
-	await expect(forYou.locator('[data-part=open]')).toHaveText('99+');
-	await expect(forYou.locator('[data-part=blocking]')).toHaveText(/^\s*\d{2}$/);
+	// One sum (Nachforderung B7): the capped total sits in the one mark.
+	await expect(forYou.locator('[data-part]')).toHaveCount(1);
+	await expect(forYou.locator('[data-part=blocking]')).toHaveText('99+');
 	const dir = process.env.E2E_SHOT_DIR;
 	for (const scheme of ['light', 'dark'] as const) {
 		await anna.emulateMedia({ colorScheme: scheme });
@@ -561,7 +561,7 @@ test('many waiting: big numbers are capped and still fit on the tab and in a sha
 		await anna.goto('/for-you');
 		const tab = anna.getByTestId('tab-attention');
 		await expect(tab.locator('[data-part=blocking]')).toHaveText('9+');
-		await expect(tab.locator('[data-part=open]')).toHaveText('9+');
+		await expect(tab.locator('[data-part]')).toHaveCount(1);
 		await expect(tab).toHaveAttribute('title', /^\d{3} warten auf dich, davon \d{2} blockierend$/);
 		await expectTabIconFree(anna);
 		await expectReadable(anna, 'tab-attention', false);

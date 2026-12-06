@@ -185,10 +185,17 @@ export interface ChatThreads {
 	canWriteCards: boolean;
 	unreadTotal: number;
 	notifyProjectChat?: boolean;
+	notifyMentions?: boolean;
+	notifyReplies?: boolean;
+	/** The role the person asked for and nobody granted yet. */
+	roleRequest?: 'comment' | 'edit' | null;
 	threads: ChatThread[];
 }
+export type ChatRoleAsk = 'comment' | 'edit';
 export interface ChatPrefs {
 	notifyProjectChat: boolean;
+	notifyMentions: boolean;
+	notifyReplies: boolean;
 }
 export interface ChatForYouEntry {
 	projectID: string;
@@ -1485,7 +1492,10 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		markChatRead: (projectID: string, key: string) =>
 			request<void>('POST', `/projects/${projectID}/chat/threads/${encodeURIComponent(key).replaceAll('%3A', ':')}/read`),
 		chatPrefs: (projectID: string) => request<ChatPrefs>('GET', `/projects/${projectID}/chat/prefs`),
-		setChatPrefs: (projectID: string, notifyProjectChat: boolean) => request<ChatPrefs>('PUT', `/projects/${projectID}/chat/prefs`, { notifyProjectChat }),
+		/** Only the sent switches change. */
+		setChatPrefs: (projectID: string, patch: Partial<ChatPrefs>) => request<ChatPrefs>('PUT', `/projects/${projectID}/chat/prefs`, patch),
+		chatRoleRequest: (projectID: string) => request<{ role?: ChatRoleAsk | null }>('GET', `/projects/${projectID}/chat/role-request`),
+		requestChatRole: (projectID: string, role: ChatRoleAsk) => request<{ role?: ChatRoleAsk | null }>('POST', `/projects/${projectID}/chat/role-request`, { role }),
 		chatUnread: () => request<ChatUnread>('GET', '/me/chat/unread'),
 		forYou: (params: { cursor?: string | null; limit?: number; projectID?: string; mode?: string } = {}) =>
 			request<ForYouPage>('GET', `/feed${query({ ...params, bundled: 'true' })}`),

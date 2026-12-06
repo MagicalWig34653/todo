@@ -63,10 +63,11 @@
 			<!-- Its own colour and its own shape: an octagon, not only red. -->
 			<span class={[blockingPart, 'bg-destructive text-background font-semibold']} data-part="blocking">
 				<OctagonAlert class={icon} aria-hidden="true" data-icon="blocking" />
-				<span aria-hidden="true">{capCount(parts.blocking, max)}</span>
+				<span aria-hidden="true">{capCount(all ? mark.count : parts.blocking, max)}</span>
 			</span>
 		{/if}
-		{#if parts.open > 0}
+		<!-- "Für dich": one sum (nach Konzept 10.10); the octagon says that something blocks, the screen reader names both numbers. -->
+		{#if parts.open > 0 && !(all && blocking)}
 			{#if all}
 				<!-- "Für dich" counts more than questions and reviews: filled, without their icons, so it does not read like a project mark. -->
 				<span class={[part, 'bg-ui-accent text-ui-accent-foreground font-semibold']} data-part="open" data-kind="total">

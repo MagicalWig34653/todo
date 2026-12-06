@@ -33,10 +33,21 @@ describe('chat api (contracts/chat.yaml)', () => {
 	it('reads and writes the prefs and reads the account counter', async () => {
 		const { calls, api } = recorder(Response.json({ notifyProjectChat: true }));
 		expect(await api.chatPrefs(P)).toEqual({ notifyProjectChat: true });
-		await api.setChatPrefs(P, true);
+		await api.setChatPrefs(P, { notifyProjectChat: true });
 		expect(calls[1].init?.method).toBe('PUT');
 		expect(JSON.parse(calls[1].init?.body as string)).toEqual({ notifyProjectChat: true });
+		await api.setChatPrefs(P, { notifyMentions: false });
+		expect(JSON.parse(calls[2].init?.body as string)).toEqual({ notifyMentions: false });
 		await api.chatUnread();
-		expect(calls[2].url).toBe('/v1/me/chat/unread');
+		expect(calls[3].url).toBe('/v1/me/chat/unread');
+	});
+	it('asks for a role and reads the open request', async () => {
+		const { calls, api } = recorder(Response.json({ role: 'edit' }));
+		expect(await api.chatRoleRequest(P)).toEqual({ role: 'edit' });
+		expect(calls[0].url).toBe(`/v1/projects/${P}/chat/role-request`);
+		await api.requestChatRole(P, 'edit');
+		expect(calls[1].url).toBe(`/v1/projects/${P}/chat/role-request`);
+		expect(calls[1].init?.method).toBe('POST');
+		expect(JSON.parse(calls[1].init?.body as string)).toEqual({ role: 'edit' });
 	});
 });
