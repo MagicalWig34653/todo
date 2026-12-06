@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Todolino – Steuerzentrale, Agentenhandbuch, Fragen, Reviews, Fortschritt, Build-Screenshots
-  version: 1.15.0
+  version: 1.16.0
   description: 'Seit 1.13.0 (ADR 0046) trägt card.task zusätzlich createdVia (app|web|mcp) und bei mcp createdViaName; fehlt bei Altdaten.
 
     ADR 0014. Alle Pfade außer /v1/manual verlangen Sitzung oder Bearer. Unsichtbare/fremde Objekte: 404, zu geringe Rolle: 403,
@@ -33,7 +33,12 @@ info:
     Zugriff erscheinen nie. Nur bei Anfragen einer Person (Sitzung/REST, PWA-Seitenleiste); bei Verbindungen (MCP get_command_center)
     fehlt das Feld, das Handbuch bleibt unverändert.
 
-    1.15.0 (Karte 4667F414, additiv): POST /v1/tasks/{id}/review und das MCP-Werkzeug request_review nehmen optional attachmentIDs (1 bis 20 IDs fertiger Anhänge derselben Aufgabe, jeder Dateityp; Doppelte entfallen, Reihenfolge bleibt; sonst 422 invalid_review_attachments, nichts wird gespeichert). ReviewDTO und pendingReview der Karten tragen attachmentIDs; fehlt ohne Liste, ältere Clients ignorieren es. Die PWA zeigt an der Review nur diese Dateien und klappt die übrigen Anhänge der Karte ein. Migration AddReviewAttachments (task_reviews.attachment_ids TEXT/JSON, nullable). Handbuch 1.82.0.'
+    1.15.0 (Karte 4667F414, additiv): POST /v1/tasks/{id}/review und das MCP-Werkzeug request_review nehmen optional attachmentIDs (1 bis 20 IDs fertiger Anhänge derselben Aufgabe, jeder Dateityp; Doppelte entfallen, Reihenfolge bleibt; sonst 422 invalid_review_attachments, nichts wird gespeichert). ReviewDTO und pendingReview der Karten tragen attachmentIDs; fehlt ohne Liste, ältere Clients ignorieren es. Die PWA zeigt an der Review nur diese Dateien und klappt die übrigen Anhänge der Karte ein. Migration AddReviewAttachments (task_reviews.attachment_ids TEXT/JSON, nullable). Handbuch 1.82.0.
+
+    1.16.0 (Karte BE8064D1, additiv): Nennt POST /v1/tasks/{id}/review oder request_review Dateien (attachmentIDs oder attachmentID einer
+    Variante), gelten diese als gültig (supersededAt wird geleert), und ältere fertige Anhänge der Aufgabe mit Rolle result, die die
+    Anfrage nicht nennt, werden als überholt markiert (supersededAt, Feld aus attachments.yaml 1.3.0). Andere Rollen, neuere Dateien und
+    andere Aufgaben bleiben unberührt; ohne genannte Dateien ändert sich nichts. Keine neuen Felder, keine neue Fehlermeldung.'
 security:
 - bearerAuth: []
 - sessionCookie: []

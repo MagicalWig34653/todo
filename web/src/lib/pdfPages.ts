@@ -40,3 +40,17 @@ export async function renderPdf(url: string, into: HTMLElement, width: number, s
 		void doc.destroy();
 	}
 }
+
+/** Number of pages of a PDF (card BE8064D1: the variant tile says "2 Seiten"). Loads pdf.js like `renderPdf`, draws nothing. */
+export async function pdfPageCount(url: string): Promise<number> {
+	const [pdfjs, worker] = await Promise.all([import('pdfjs-dist'), import('pdfjs-dist/build/pdf.worker.min.mjs?url')]);
+	pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
+	const res = await fetch(url, { credentials: 'same-origin' });
+	if (!res.ok) throw new Error(`pdf ${res.status}`);
+	const doc = await pdfjs.getDocument({ data: new Uint8Array(await res.arrayBuffer()), isEvalSupported: false }).promise;
+	try {
+		return doc.numPages;
+	} finally {
+		void doc.destroy();
+	}
+}
