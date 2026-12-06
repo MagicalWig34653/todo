@@ -37,7 +37,7 @@
 	import ReviewUndoBar from '../overview/ReviewUndoBar.svelte';
 	import { reviewUndo } from '#lib/reviewUndo.svelte.js';
 	import ReviewChosenVariant from '../overview/ReviewChosenVariant.svelte';
-	import { chosenText, chosenVariant, variantName } from '#lib/reviewVariants.js';
+	import { chosenText, chosenVariant, variantName, variantsOf } from '#lib/reviewVariants.js';
 	import TaskActivity from '../TaskActivity.svelte';
 	import TaskLive from './TaskLive.svelte';
 	import TaskAttachments from '../TaskAttachments.svelte';
@@ -181,7 +181,9 @@
 	const review = $derived(ctx?.review ?? null);
 	const chosen = $derived(chosenVariant(review));
 	/** A pending review that names its files shows them itself; every other attachment of the card is folded away (card 4667F414). */
-	const named = $derived(review?.state === 'pending' ? (review.attachmentIDs ?? []) : []);
+	const named = $derived(
+		review?.state === 'pending' ? [...(review.attachmentIDs ?? []), ...variantsOf(review).flatMap((v) => (v.attachmentID ? [v.attachmentID] : []))] : []
+	);
 	const images = $derived(ctx ? galleryOf(ctx.builds, data?.attachments ?? [], api.attachmentPreviewURL) : []);
 	const pathLabel = $derived(projectChain(workspace.projects, projectID, 2).map((p) => p.name).join(' / '));
 
@@ -596,7 +598,7 @@
 							</h3>
 							<p class="text-muted-foreground text-xs">{review.requestedByLabel ?? ''} · <Timestamp value={review.createdAt} label="time.requested" />{#if review.decidedAt}{' · '}<Timestamp value={review.decidedAt} label="time.decided" />{/if}</p>
 							{#if review.undoUntil}<ReviewUndoBar taskID={task.id} until={review.undoUntil} message={chosenText(review)} onundone={changed} />{/if}
-							{#if chosen}<ReviewChosenVariant {review} {chosen} />{/if}
+							{#if chosen}<ReviewChosenVariant {review} {chosen} taskID={task.id} />{/if}
 							<Markdown text={review.summary} />
 							{#if review.decisionNote}<p class="border-l-2 pl-2 [overflow-wrap:anywhere] whitespace-pre-wrap" data-testid="review-note-shown">{review.decisionNote}</p>{/if}
 							<CardConversation taskID={task.id} readOnlyReason={canComment ? undefined : needCommentText} thread={{ reviewID: review.id }} title={t('card.chat.review')} onchanged={() => onchanged?.()} onattached={changed} />
