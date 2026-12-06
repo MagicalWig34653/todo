@@ -58,7 +58,7 @@ Geprüft im Code (Stand `origin/main` fb1239a2): `Sources/TodoKit/MCP/MCPControl
 |---|---|---|---|---|
 | L1 | **Keine Tool-Annotationen** (`readOnlyHint`, `destructiveHint`, `openWorldHint`) in `tools/list`. | A14, MCPController.swift:122 | Dots im Hintergrund dürfen nur Nur-Lesen-Werkzeuge; ohne Hinweis gilt jedes Werkzeug als schreibend, ChatGPT fragt bei jedem nach oder sperrt. **Größte Lücke.** | 51779C08 (Bau begonnen) |
 | L2 | Kein `title` je Werkzeug. | A15 | Schlechtere Anzeige/Auswahl. | 51779C08 |
-| L3 | Keine Resource-Metadaten unter `/.well-known/oauth-protected-resource` (nur Pfadform `/mcp`). | A3 | ChatGPT folgt dem Header, daher vermutlich unkritisch; Alias ist billig. | 51779C08 |
+| L3 | (Korrigiert: vorhanden.) Resource-Metadaten gibt es auch unter `/.well-known/oauth-protected-resource` (OAuthController.swift:13); die erste Fassung dieser Liste nannte das fälschlich als Lücke. Test dazu: `testProtectedResourceMetadataAlsoAtRootWellKnownPath`. | A3 | keine | erledigt |
 | L4 | Kein Profilwerkzeug mit `_meta["openai/profile"]`, kein `outputSchema`/`structuredContent`. | A15, A17 | Mehrkonto-Anzeige, Duplikaterkennung; optional. | neue Karte „Dot: Profilwerkzeug und strukturierte Antworten“ |
 | L5 | Kein `securitySchemes` je Werkzeug, kein `_meta["mcp/www_authenticate"]`. | A16 | Nur nötig für gemischte Authentifizierung; mit „OAuth“ allein verzichtbar. | neue Karte „Dot: securitySchemes (nur falls nötig)“ |
 | L6 | CIMD nicht unterstützt (`client_id_metadata_document_supported: false`). | A6 | DCR reicht (belegt als unterstützt); CIMD wäre nur Komfort. | neue Karte, niedrig |
@@ -66,6 +66,22 @@ Geprüft im Code (Stand `origin/main` fb1239a2): `Sources/TodoKit/MCP/MCPControl
 | L8 | 174 Werkzeuge in einer Liste. Grenze nicht dokumentiert (A19), aber Auswahlqualität des Modells sinkt; Sprache braucht eine schlanke Teilmenge. | A15, A19 | Sprachanruf und Dot-Hintergrund brauchen wenige, nur lesende Werkzeuge. | 29C9D538 |
 | L9 | Rechte „pro Nutzer“ für Sprache: Scopes gelten je Verbindung (Freigabeseite); eine Sprach-/Dot-Verbindung ohne Schreibrechte ist heute nur über die Scope-Wahl beim Verbinden möglich. | docs/entscheidungen.md (Telefon), A14 | Muss mit Telefonie einmal gebaut werden. | 29C9D538 |
 | L10 | Keine Antwortgrößen-/Laufzeitgrenzen je Werkzeug dokumentiert oder geprüft. | A19 | Vermutet unkritisch; messen im Durchlauf. | AAA3A830 |
+
+| L11 | DCR lehnt jede `token_endpoint_auth_method` außer `none` ab (`OAuthController.swift`, `invalid_client_metadata`); Metadaten nennen nur `none`. Was ChatGPT beim DCR tatsächlich sendet, ist nicht dokumentiert (die Doku nennt für andere Clients `client_secret_post`/`client_secret_basic`). | A6, A7; **vermutet** | Wenn ChatGPT `client_secret_basic` anfordert, scheitert die Registrierung. Der Test vom 05.12. spielt `none` nach. Im Durchlauf prüfen; Rückweg: unbekannte Methode auf `none` abbilden statt ablehnen. | AAA3A830 / neue Karte „Dot: DCR toleranter“ |
+
+### Abgleich mit den Kartenkommentaren (Brain-Auftrag 17:45)
+
+Die Kartenkommentare an 579F59D9, 51779C08, 29C9D538 und AAA3A830 konnte ich nicht lesen (Todolino-Anmeldung in dieser Session fehlt). Stattdessen gegen die vom Brain genannten Themen geprüft:
+
+| Thema | Abschnitt | Stand im Code |
+|---|---|---|
+| CIMD / DCR | A6, A7, L6, L11 | DCR ja (nur `none`), CIMD nein |
+| Metadaten-Endpunkte | A3, A4, L3 | alle drei Well-known-Pfade vorhanden, `resource` = `<issuer>/mcp` |
+| PKCE S256 | A5 | in den Metadaten, beim Autorisieren erzwungen |
+| Tool-Annotationen readOnly/destructive/openWorld | A14, L1 | gebaut (Karte 51779C08), per Test belegt |
+| Streamable HTTP | A1 | `POST /mcp`, `GET` liefert `405` (erlaubt) |
+
+Weicht ein Kartenkommentar davon ab, gilt der Kommentar nachzutragen; dann diese Datei anpassen.
 
 ### Lücken: falsch
 
