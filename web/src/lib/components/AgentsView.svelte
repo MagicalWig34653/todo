@@ -15,6 +15,7 @@
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import { Select } from '#lib/components/ui/select/index.js';
 	import Panel from './app/Panel.svelte';
+	import AutoStartAccount from './AutoStartAccount.svelte';
 	import JobOriginNote from './JobOriginNote.svelte';
 
 	const STATES: JobState[] = ['queued', 'claimed', 'running', 'waiting_for_answer', 'awaiting_review', 'succeeded', 'failed', 'cancelled'];
@@ -173,6 +174,7 @@
 <section class="flex flex-col gap-4" data-testid="agents-view">
 	<!-- Settings › Agenten (UX step 3): the settings bring the heading and description. -->
 	<div><Button variant="outline" size="sm" onclick={() => attempt(reload)}>{t('agents.reload')}</Button></div>
+	<AutoStartAccount />
 	<Panel title={t('agents.pairTitle')} description={t('agents.pairHint')}>
 		<form class="flex gap-2" onsubmit={pair}>
 			<Input bind:value={label} placeholder={t('agents.labelPlaceholder')} aria-label={t('agents.label')} maxlength={100} />
