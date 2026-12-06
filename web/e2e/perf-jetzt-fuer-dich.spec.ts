@@ -29,6 +29,7 @@ const pages = [
 const median = (v: number[]) => [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)];
 
 test('measure /now and /for-you cold (desktop and phone)', async ({ browser }) => {
+	test.skip(!process.env.PERF_LABEL, 'only for a measurement run (PERF_LABEL=before|after)');
 	test.setTimeout(900_000);
 	mkdirSync(OUT, { recursive: true });
 	const setup = await signedInPage(browser, 'Tempo Jetzt');
