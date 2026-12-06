@@ -30,7 +30,7 @@
 		{
 			sidebar: 'text-ui-accent-ink border-ui-accent/40 hover:bg-ui-accent-soft flex min-h-10 w-full items-center gap-2.5 rounded-lg border px-2.5 text-left text-sm font-semibold',
 			header:
-				'text-ui-accent-ink border-ui-accent/40 hover:bg-ui-accent-soft focus-visible:ring-ring/60 inline-flex h-10 min-w-10 items-center justify-center gap-2 rounded-full border px-3 text-sm font-semibold outline-none focus-visible:ring-2 menu:hidden',
+				'text-ui-accent-ink border-ui-accent/40 hover:bg-ui-accent-soft focus-visible:ring-ring/60 inline-flex min-h-10 min-w-10 items-center justify-center gap-2 rounded-full border px-3 text-sm font-semibold leading-tight outline-none focus-visible:ring-2 menu:hidden',
 			card: 'text-ui-accent-ink border-ui-accent/40 hover:bg-ui-accent-soft inline-flex min-h-9 max-w-full items-center gap-2 rounded-lg border px-2.5 text-sm font-medium',
 			head: 'text-ui-accent-ink border-ui-accent/40 hover:bg-ui-accent-soft inline-flex min-h-9 items-center gap-2 rounded-lg border px-3 text-sm font-medium'
 		}[variant]
@@ -45,11 +45,16 @@
 		data-state={phoneEntry.state}
 		aria-label={label}
 		aria-describedby={showNote ? noteID : undefined}
-		title={variant === 'header' && compact ? t('phone.button') : undefined}
+		title={variant === 'header' ? t('phone.button') : undefined}
 		onclick={() => phoneEntry.open(focus)}
 	>
 		<Phone class="size-[18px] shrink-0" aria-hidden="true" />
-		{#if !(variant === 'header' && compact)}<span class="min-w-0 truncate">{t(variant === 'card' ? 'phone.button.question' : 'phone.button')}</span>{/if}
+		{#if !(variant === 'header' && compact)}
+			<span class={['flex min-w-0 flex-col items-start', variant === 'header' && 'max-[359px]:hidden']}>
+				<span class="min-w-0 truncate">{t(variant === 'card' ? 'phone.button.question' : 'phone.button')}</span>
+				{#if variant === 'header' && phoneEntry.state === 'ready' && phoneEntry.macOffline}<span class="text-muted-foreground text-xs font-normal" data-testid="phone-entry-mac">{t('phone.entry.note.macOfflineShort')}</span>{/if}
+			</span>
+		{/if}
 	</button>
 {/snippet}
 

@@ -170,12 +170,29 @@ test('monthly limit reached: text only, said at the entry and on the question', 
 	await expect(nav.getByTestId('phone-entry-note')).toContainText('Monatsgrenze erreicht');
 	await expect(nav.getByTestId('phone-entry-note')).toContainText('Weiter mit Text');
 	await nav.getByTestId('phone-entry').click();
-	await expect(explain(guest)).toContainText('Deine Monatsgrenze für OpenAI ist erreicht');
-	await expect(explain(guest)).toContainText('0 € von 0 €');
+	await expect(explain(guest)).toContainText('Bis dahin kannst du schreiben');
+	await expect(explain(guest)).toContainText('steht auf 0 €');
+	await expect(explain(guest)).not.toContainText('0 € von 0 €');
 	await shot(guest, 'entry-limit-reached');
-	await explain(guest).getByRole('button', { name: 'Dem Brain schreiben' }).click();
+	await explain(guest).getByRole('button', { name: 'Nachricht schreiben' }).click();
 	await expect(guest).toHaveURL(/\/brain$/);
 	await expect(guest.getByTestId('brain-view')).toBeVisible();
+});
+
+test('phone: the header says "Mac offline" in the pill; "Für dich" has the button on a free-text question', async () => {
+	await admin.setViewportSize({ width: 390, height: 844 });
+	await admin.goto('/');
+	await expect(admin.getByTestId('app-header').getByTestId('phone-entry-mac')).toHaveText('Mac offline');
+	await expect(admin.getByTestId('brain-call')).toHaveCount(0);
+	// The question without options in "Für dich" (second question) has its own button for exactly this question.
+	await expect(admin.getByTestId('question-talk').first()).toBeVisible();
+	const started = admin.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/v1/voice/conversations'));
+	await admin.getByTestId('question-talk').last().click();
+	const response = await started;
+	expect(response.request().postDataJSON().focus).toEqual({ kind: 'question', id: secondQuestionID });
+	await expect(admin.getByTestId('phone-call')).toBeVisible();
+	await admin.getByRole('button', { name: 'Gespräch beenden' }).click();
+	await admin.getByRole('button', { name: 'Fertig' }).click();
 });
 
 test('allowed again with room left: the entry is plain, only the Mac note remains', async () => {

@@ -38,7 +38,7 @@
 <Dialog bind:open={phoneEntry.explaining} title={kind ? t(`phone.entry.${kind}.title`) : ''} class="max-w-md" testid="phone-entry-explain">
 	{#if kind}
 		<p class="text-sm">
-			{#if kind === 'limitReached'}{t('phone.entry.limitReached.text', { amount: settings?.usage?.label ?? '', who })}
+			{#if kind === 'limitReached'}{settings?.usage?.limitCents === 0 ? t('phone.entry.limitReached.textZero', { who }) : t('phone.entry.limitReached.text', { amount: settings?.usage?.label ?? '', who })}
 			{:else if kind === 'noRoute'}{t('phone.entry.noRoute.text', { who })}
 			{:else}{t('phone.entry.notAllowed.text', { who })}{/if}
 		</p>

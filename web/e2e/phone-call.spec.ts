@@ -97,7 +97,7 @@ test.afterAll(async () => {
 
 test('Z0: the button "Mit dem Brain sprechen" sits in the head of #brain; the first time asks for consent', async () => {
 	await page.goto('/brain');
-	const button = page.getByTestId('brain-view').getByTestId('brain-call');
+	const button = page.getByTestId('app-header').getByTestId('phone-entry');
 	await expect(button).toBeVisible();
 	await expect(button).toHaveText(/Mit dem Brain sprechen/);
 	await expect(page.getByTestId('brain-empty')).toContainText('Zum Sprechen tippe oben auf „Mit dem Brain sprechen“.');
@@ -217,10 +217,10 @@ test('limit reached: the limit sentence is the last one, the call ends with text
 });
 
 test('no route: at the limit the entry explains why instead of starting a call (scene 06, card 18ADA170)', async () => {
-	await page.getByTestId('brain-view').getByTestId('brain-call').click();
+	await page.getByTestId('app-header').getByTestId('phone-entry').click();
 	const explain = page.getByTestId('phone-entry-explain');
 	await expect(explain).toContainText('Monatsgrenze');
-	await expect(explain).toContainText('Bis dahin geht es mit Text weiter');
+	await expect(explain).toContainText('Bis dahin kannst du schreiben');
 	await expect(page.getByTestId('phone-call')).toHaveCount(0);
 	await shot('phone-no-route');
 	await explain.getByTestId('phone-entry-close').click();

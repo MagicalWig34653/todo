@@ -11,7 +11,6 @@
 	import ReactionMarks from './card/ReactionMarks.svelte';
 	import MessagesSquare from '@lucide/svelte/icons/messages-square';
 	import { phoneEntry } from '#lib/phoneEntry.svelte.js';
-	import PhoneEntryButton from './PhoneEntryButton.svelte';
 
 	let items = $state<ChannelMessage[]>([]);
 	let nextCursor = $state<string | null>(null);
@@ -79,11 +78,7 @@
 </script>
 
 <section bind:this={root} data-testid="brain-view" aria-labelledby="brain-heading">
-	<PageHeader title={t('brain.title')} description={t('brain.hint')} testid="view-heading">
-		{#snippet actions()}
-			<PhoneEntryButton variant="head" />
-		{/snippet}
-	</PageHeader>
+	<PageHeader title={t('brain.title')} description={t('brain.hint')} testid="view-heading" />
 	{#if loading}
 		<p class="text-muted-foreground text-sm" role="status">…</p>
 	{:else if failed && items.length === 0}
