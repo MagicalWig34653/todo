@@ -1,5 +1,10 @@
 # Status
 
+## 06.12.2026: Schalter „Automatische Starts erlauben“ wieder in der PWA (Karte `4418B02D`, f-75211a7b, Branch `k8/autostart-schalter`; kein Deploy)
+
+- Block oben unter Einstellungen › Agenten & Runner (`AutoStartAccount.svelte`); Hinweis an der Karte nennt den Ort und verlinkt ihn („Zum Schalter“).
+- Tests: `scripts/web-check.sh autostart-setting` (rot zuerst: Schalter nicht gefunden). Bilder `docs/screenshots/autostart-schalter/`.
+
 ## 05.12.2026: Bildansicht mit Zoom, PDF-Varianten, Review-Dateien eindeutig (Karten `992DDF0D`, `BE8064D1`, f-c7fc2b1a; Branch `k5/bildansicht-zoom`, kein Deploy)
 
 - **Bildansicht (992DDF0D):** Bilder öffnen überall (Karte, Review, Frage, Kommentare, Galerie) im FileViewer mit einem gemeinsamen Zoom-Bauteil `components/files/ZoomPane.svelte` + `lib/zoom.ts`. Start „Breite“ (nie über 100 % hinaus), feste Stufen Breite/100 %/200 %/Plus/Minus, Pinch und Doppeltipp (Touch-Events, `passive:false`), Tastatur `+ - 0`; nur das Bild zoomt (`touch-action: pan-x pan-y`, `overscroll-behavior: contain`), lange Bilder scrollen senkrecht. Schließen per Wisch nach unten, Esc, Knopf. Die Galerie nutzt den FileViewer statt Vollbild-API.
