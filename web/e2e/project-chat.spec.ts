@@ -1,4 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
+import { mkdirSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 // Tab "Chat" of a project (card 1E22D7E9, concept 10.3). Needs a fresh backend database (bootstrap happens here); run on its own:
 //   E2E_BASE_URL=... npx playwright test e2e/project-chat.spec.ts --project=chromium
@@ -200,4 +203,53 @@ test('phone: list first, tap opens the conversation, back leads to the list', as
 	} finally {
 		await b.setViewportSize({ width: 1280, height: 900 });
 	}
+});
+
+// Pictures for the acceptance (card 1E22D7E9): real screens of the finished flow, 390 and 1280 px wide, light and dark.
+const SHOTS = resolve(dirname(fileURLToPath(import.meta.url)), '../../docs/screenshots/1e22d7e9');
+test('pictures: tab Chat, card conversation with question, roles, new messages', async () => {
+	mkdirSync(SHOTS, { recursive: true });
+	await api(a, 'post', `/v1/tasks/${taskID}/questions`, { prompt: 'Soll ich zuerst den Server oder die App prüfen?', options: ['Server', 'App'] });
+	await api(a, 'post', `/v1/projects/${projectID}/comments`, { body: 'Guten Morgen, heute geht der Chat live.' });
+	await api(a, 'post', `/v1/tasks/${taskID}/comments`, { body: 'Bitte vor dem Mittag prüfen, danke.' });
+	const sizes = [{ n: 'desktop', w: 1280, h: 900 }, { n: 'handy', w: 390, h: 844 }];
+	const shot = async (p: Page, name: string, scheme: 'light' | 'dark', size: { n: string; w: number; h: number }) => {
+		await p.emulateMedia({ colorScheme: scheme });
+		await p.waitForTimeout(400);
+		await p.screenshot({ path: `${SHOTS}/${name}-${size.n}-${scheme === 'light' ? 'hell' : 'dunkel'}.png` });
+	};
+	for (const scheme of ['light', 'dark'] as const) {
+		for (const size of sizes) {
+			const phone = size.n === 'handy';
+			for (const p of [a, b]) await p.setViewportSize({ width: size.w, height: size.h });
+			// B has not looked yet: "n neu" next to the project outside of it.
+			await grant('edit');
+			await b.goto('/for-you');
+			await expect(b.getByTestId('chat-for-you')).toBeVisible().catch(() => {});
+			await shot(b, 'neu-fuer-dich', scheme, size);
+			await b.goto('/projects');
+			await shot(b, 'neu-projekte', scheme, size);
+			// Owner: list and project chat, then the card conversation with the open question.
+			await openChatTab(a);
+			if (phone) await shot(a, 'liste', scheme, size);
+			await thread(a, 'Projekt-Chat').click();
+			await shot(a, 'projekt-chat', scheme, size);
+			if (phone) await a.getByTestId('chat-back').click();
+			await thread(a, 'Deploy prüfen').click();
+			await expect(a.getByTestId('chat-question')).toBeVisible();
+			await shot(a, 'kartengespraech-rueckfrage', scheme, size);
+			// Roles of B.
+			for (const role of ['comment', 'read'] as const) {
+				await grant(role);
+				await openChatTab(b);
+				await thread(b, 'Projekt-Chat').click();
+				await shot(b, `rolle-${role === 'read' ? 'lesen' : 'kommentieren'}-projekt-chat`, scheme, size);
+				if (phone) await b.getByTestId('chat-back').click();
+				await thread(b, 'Deploy prüfen').click();
+				await shot(b, `rolle-${role === 'read' ? 'lesen' : 'kommentieren'}-kartengespraech`, scheme, size);
+			}
+		}
+	}
+	for (const p of [a, b]) { await p.setViewportSize({ width: 1280, height: 900 }); await p.emulateMedia({ colorScheme: 'light' }); }
+	await grant('edit');
 });
