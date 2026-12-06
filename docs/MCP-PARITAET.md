@@ -147,6 +147,7 @@ Zwölf Tools in `MCPActivityTools.swift`, keine neuen Scopes, keine Migration. F
 
 | Tool | Scope | Klasse | Parameter / Ergebnis |
 | --- | --- | --- | --- |
+| `react_to_comment` | comments:write | A | `commentID, reaction, note?, agentName?`; Reaktion statt Antwort (Karte 8727B0D2); `forwarded` braucht `note` |
 | `update_comment` | comments:write | A | `taskID, commentID, version, body`; nur eigene Agentennachrichten (Texte von Personen: `not_agent_comment`); CommentDTO |
 | `delete_comment` | comments:write | C | `taskID, commentID, version?`; Bestätigungsanfrage (Autor oder manage) |
 | `list_project_comments` | projects:read | A | `projectID, limit?` (1..200, Standard 100, die neuesten); ProjectCommentDTO-Liste |
@@ -160,6 +161,7 @@ Zwölf Tools in `MCPActivityTools.swift`, keine neuen Scopes, keine Migration. F
 | `complete_task_upload` | attachments:write | A | `attachmentID`; nur eigene Uploads auf erlaubter Aufgabe |
 | `delete_attachment` | attachments:write | C | `attachmentID`; Bestätigungsanfrage; Bestätigen blendet die Datei und ihren Build-Eintrag aus (Status `deleted`, Aktivität `attachment.deleted`), `cleanup-uploads` entfernt die Bytes |
 | `delete_attachments` | attachments:write | C | `attachmentIDs` (1–200), `reason` (Pflicht, ≤ 500); je Anhang eine Bestätigungsanfrage, alle oder keine; „Für dich“ zeigt sie je Karte gebündelt. |
+| `mark_attachment_superseded` | attachments:write | A | `attachmentID`, `superseded?` (Standard true); umkehrbar, gleiche Regel wie `POST /v1/attachments/{id}/superseded` (Bearbeitungsrecht an der Aufgabe, fremd = 404); Karte 6E62CE6E |
 
 Beispiele: `update_comment {"taskID":"…","commentID":"…","version":1,"body":"neu"}`; `list_activity {"limit":20}`; `read_attachment {"id":"…","preview":true}`; `delete_attachment {"attachmentID":"…"}` gibt `confirmation_required` mit `actionRequestID` zurück.
 
@@ -259,6 +261,7 @@ Sechs Tools in `MCPRunTools.swift`, Tests `MCPRunToolsTests` (12). Fachpfad wie 
 | `list_runner_devices` | runs:read | A | keine; eigene Geräte (label, paired, revokedAt, activeRunCount, capabilities, disabledCapabilities, lastSeenAt), Bindungen nur zu Projekten im Grant, keine Tokens/Codes |
 | `start_agent_job` | runs:write | B | `taskID, deviceID?, mode? (clarify, implement), scope?, version?, releaseID? (UUID, Idempotenz, `release_id_conflict`), origin? (manual, scheduler)`; legt über eine bestehende Bindung einen queued-Job an. `origin: scheduler` nur mit Kontoschalter und Karten-Erlaubnis (Handbuch 1.32.0) |
 | `stop_agent_job` | runs:write | A | `jobID`; Zustand wird cancelled (Slot bleibt bis zur Bestätigung des Runners belegt) |
+| `revoke_runner_binding` | runs:write | A | `bindingID`; eine Bindung des eigenen Geräts widerrufen (offene Aufträge cancelled, keine neuen Aufträge, Gerät und andere Bindungen bleiben; REST `DELETE /v1/agents/bindings/{id}`, Karte 54374037) |
 
 Beispiele: `list_reviews {"status":"accepted","limit":10}`, `start_agent_job {"taskID":"…","deviceID":"…","version":3}`, `stop_agent_job {"jobID":"…"}`.
 

@@ -7,7 +7,7 @@ import { signedInPage } from './support/session';
 
 // Needs a fresh backend database (first account via the bootstrap token):
 //   npx playwright test e2e/brain-mandate.spec.ts --project=chromium   (also --project=webkit)
-// Cards 11DA4A38 and 2280A2F1 (ADR 0032 and addendum): the settings page "Brain-Vollmacht", one mandate per connection. Everything
+// Cards 11DA4A38 and 2280A2F1 (ADR 0032 and addendum): the switch "Vollmacht" in each connection's row, one mandate per connection. Everything
 // runs against the real backend: real OAuth connections (dynamic client registration, code + PKCE, consent), the person manages
 // the mandates in the real UI, and the effect is checked through REST (GET /v1/settings/brain-mandate) and MCP (get_connection,
 // decide_review with the connections' tokens): two connections hold a mandate at the same time, each decides only in its projects,
@@ -148,7 +148,15 @@ async function tabTo(target: Locator) {
 	if (page.context().browser()?.browserType().name() === 'webkit') await target.focus();
 	await expect(target).toBeFocused();
 }
-const grantOption = (name: string) => page.getByRole('radio', { name: new RegExp(name) });
+/** The switch "Vollmacht" in the row of a connection. */
+const toggle = (name: string) => page.getByRole('switch', { name: `Vollmacht für „${name}“` });
+/** Opens the form in that connection's row: switching on, or "Vollmacht-Umfang ändern" while it holds a mandate. */
+async function openForm(name: string) {
+	await expect(toggle(name)).toBeVisible();
+	if ((await toggle(name).getAttribute('aria-checked')) === 'true') await page.getByRole('button', { name: `Vollmacht-Umfang von „${name}“ ändern` }).click();
+	else await toggle(name).click();
+	await expect(page.getByTestId('bm-form')).toBeVisible();
+}
 const projectBox = (name: string) => page.getByTestId('bm-project-list').getByRole('checkbox', { name });
 const save = () => page.getByTestId('bm-save');
 const message = () => page.getByTestId('bm-message');
@@ -173,38 +181,38 @@ test.afterAll(async () => {
 
 test('(a) empty state: no connection and no mandate, then the connections show up unselected; reachable from the settings hub', async () => {
 	await page.goto('/settings');
-	await page.getByTestId('settings-link-brain-vollmacht').click();
-	await expect(page).toHaveURL(/\/settings\/brain-mandate$/);
-	await expect(page.getByTestId('view-heading')).toHaveText('Brain-Vollmacht');
+	await page.getByTestId('settings-link-agenten-zugriff').click();
+	await expect(page).toHaveURL(/\/settings\/agent-access$/);
+	await expect(page.getByTestId('view-heading')).toHaveText('Agenten-Zugriff');
+	await expect(page.getByTestId('oauth-grants')).toContainText('Keine Anwendung verbunden.');
+	await expect(page.getByTestId('bm-switch')).toHaveCount(0);
+	expect(await apiMandates()).toEqual([]);
+
+	// Two real connections (the person approves them like in the consent screen).
+	codex = await connect('Codex-Verbindung');
+	brain = await connect('Brain-Verbindung');
+	await openPage();
+	// Nothing is switched on, no form is open.
+	await expect(page.getByTestId('bm-switch')).toHaveCount(2);
+	await expect(page.getByRole('switch', { checked: true })).toHaveCount(0);
+	await expect(page.getByTestId('bm-form')).toHaveCount(0);
+	await openForm('Codex-Verbindung');
 	await page.getByTestId('bm-intro').getByRole('button', { name: 'Mehr erfahren' }).click();
 	await expect(page.getByTestId('bm-intro')).toContainText('Pflichtzitat');
 	await expect(page.getByTestId('bm-intro')).toContainText('Brain im Auftrag von Vollmacht Tester');
 	await expect(page.getByTestId('bm-intro')).toContainText('Jede Verbindung bekommt ihre eigene Vollmacht');
 	await expect(page.getByTestId('bm-intro')).toContainText('nicht für deren Unterprojekte');
 	await expect(page.getByTestId('bm-intro')).toContainText('nie für Reviews oder Fragen, die die Verbindung selbst gestellt hat');
-	await expect(page.getByTestId('bm-empty')).toContainText('Keine Vollmacht erteilt');
-	await expect(page.getByTestId('bm-no-grants')).toContainText('keine aktive Verbindung');
-	expect(await apiMandates()).toEqual([]);
-	await expect(save()).toBeDisabled();
-
-	// Two real connections (the person approves them like in the consent screen).
-	codex = await connect('Codex-Verbindung');
-	brain = await connect('Brain-Verbindung');
-	await openPage();
-	await expect(page.getByTestId('bm-empty')).toBeVisible();
-	await expect(page.getByTestId('bm-grant-option')).toHaveCount(2);
-	// Nothing is preselected: no connection, no project.
-	await expect(page.getByTestId('bm-grants').getByRole('radio', { checked: true })).toHaveCount(0);
 	await expect(page.getByTestId('bm-project-list').getByRole('checkbox', { checked: true })).toHaveCount(0);
-	await expect(page.getByTestId('bm-problem')).toHaveText('Wähle eine Verbindung.');
+	await expect(page.getByTestId('bm-problem')).toHaveText('Wähle mindestens ein Projekt.');
 	await expect(save()).toBeDisabled();
 	await expect(page.getByTestId('bm-selected-count')).toHaveText('0 von 200 einzeln gewählt');
-	await lookMatrix('leerzustand');
+	await lookMatrix('leerzustand', () => openForm('Codex-Verbindung'));
 });
 
 test('(b) grant the first connection: pick one of two connections and two of three projects; the API and get_connection confirm exactly that', async () => {
 	await openPage();
-	await grantOption('Codex-Verbindung').check();
+	await openForm('Codex-Verbindung');
 	await expect(save()).toBeDisabled();
 	await expect(page.getByTestId('bm-problem')).toHaveText('Wähle mindestens ein Projekt.');
 	// Search narrows the list, selection survives the filter.
@@ -216,7 +224,7 @@ test('(b) grant the first connection: pick one of two connections and two of thr
 	await expect(page.getByTestId('bm-summary')).toContainText('„Codex-Verbindung“ darf in 2 Projekten');
 	await expect(save()).toHaveText('Vollmacht erteilen');
 	const choose = async () => {
-		await grantOption('Codex-Verbindung').check();
+		await openForm('Codex-Verbindung');
 		await pickProjects(alpha.name, beta.name);
 		await expect(save()).toBeEnabled();
 	};
@@ -228,12 +236,11 @@ test('(b) grant the first connection: pick one of two connections and two of thr
 	await expect(message()).toHaveAttribute('role', 'status');
 	const mine = entry(codex);
 	await expect(mine.getByTestId('bm-status')).toHaveText('Aktiv');
-	await expect(mine.getByTestId('bm-grant-name')).toHaveText('Codex-Verbindung');
 	await expect(mine.getByTestId('bm-scope-project')).toHaveText([alpha.name, beta.name]);
 	await expect(mine.getByTestId('bm-used')).toHaveText('Noch nie benutzt');
 	await expect(page.getByTestId('bm-mandate')).toHaveCount(1);
-	// Focus moves to the result, not into the void.
-	await expect(page.getByTestId('bm-list')).toBeFocused();
+	// Focus stays with the switch of that connection, not in the void.
+	await expect(toggle('Codex-Verbindung')).toBeFocused();
 
 	const m = await apiMandate(codex);
 	expect(m?.active).toBe(true);
@@ -247,10 +254,9 @@ test('(b) grant the first connection: pick one of two connections and two of thr
 test('(b2) add a second connection: both hold a mandate with their own projects; the form of the new one does not take over the first one\'s projects', async () => {
 	await openPage();
 	// The connection that already has a mandate is marked; the other one starts empty.
-	await expect(page.locator('[data-testid="bm-grant-option"]', { hasText: 'Codex-Verbindung' })).toContainText('hat die Vollmacht');
-	await expect(page.locator('[data-testid="bm-grant-option"]', { hasText: 'Brain-Verbindung' })).not.toContainText('hat die Vollmacht');
-	await expect(page.getByTestId('bm-form-title')).toHaveText('Vollmacht hinzufügen');
-	await grantOption('Brain-Verbindung').check();
+	await expect(toggle('Codex-Verbindung')).toHaveAttribute('aria-checked', 'true');
+	await expect(toggle('Brain-Verbindung')).toHaveAttribute('aria-checked', 'false');
+	await openForm('Brain-Verbindung');
 	await expect(page.getByTestId('bm-project-list').getByRole('checkbox', { checked: true })).toHaveCount(0);
 	await expect(page.getByTestId('bm-form-title')).toHaveText('Vollmacht hinzufügen');
 	await pickProjects(beta.name, gamma.name);
@@ -278,7 +284,6 @@ test('(c) change the project scope of one connection: add one, remove one; the d
 	// The mandate of that connection is the starting point of the change; nothing of the other one leaks in.
 	await expect(page.getByTestId('bm-form-title')).toHaveText('Vollmacht von „Codex-Verbindung“ ändern');
 	await expect(page.getByTestId('bm-form-title')).toBeFocused();
-	await expect(page.getByRole('radio', { name: /Codex-Verbindung/ })).toBeChecked();
 	await expect(projectBox(alpha.name)).toBeChecked();
 	await expect(projectBox(beta.name)).toBeChecked();
 	await expect(projectBox(gamma.name)).not.toBeChecked();
@@ -314,7 +319,7 @@ test('(c) change the project scope of one connection: add one, remove one; the d
 
 test('(d) cancel changes nothing; choosing a connection that has a mandate shows its own projects; the confirmation looks right in all four looks', async () => {
 	await openPage();
-	await grantOption('Brain-Verbindung').check();
+	await openForm('Brain-Verbindung');
 	await expect(page.getByTestId('bm-form-title')).toHaveText('Vollmacht von „Brain-Verbindung“ ändern');
 	await expect(projectBox(alpha.name)).not.toBeChecked();
 	await expect(projectBox(beta.name)).toBeChecked();
@@ -331,7 +336,7 @@ test('(d) cancel changes nothing; choosing a connection that has a mandate shows
 	await expect(page.getByTestId('bm-confirm-go')).toHaveText('Projektumfang jetzt ändern');
 	// The same confirmation in all four looks (each reload rebuilds it).
 	await lookMatrix('bestaetigung', async () => {
-		await grantOption('Brain-Verbindung').check();
+		await openForm('Brain-Verbindung');
 		await projectBox(gamma.name).uncheck();
 		await pickProjects(alpha.name);
 		await save().click();
@@ -341,7 +346,7 @@ test('(d) cancel changes nothing; choosing a connection that has a mandate shows
 
 	// Cancel: nothing changed, neither in the API nor on the connections.
 	await openPage();
-	await grantOption('Brain-Verbindung').check();
+	await openForm('Brain-Verbindung');
 	await projectBox(gamma.name).uncheck();
 	await save().click();
 	await page.getByTestId('bm-confirm-cancel').click();
@@ -389,7 +394,7 @@ test('protocol: real decisions of both mandated connections show up with the dec
 
 test('(e) revoke one connection with confirmation: cancel keeps it, confirming ends only that one; its token can no longer decide, the other still can', async () => {
 	await openPage();
-	await entry(brain).getByTestId('bm-revoke').click();
+	await toggle('Brain-Verbindung').click();
 	const ask = entry(brain).getByTestId('bm-revoke-confirm');
 	await expect(ask).toContainText('Vollmacht von „Brain-Verbindung“ widerrufen?');
 	await expect(ask).toContainText('Wirkt sofort für die nächste Entscheidung dieser Verbindung');
@@ -398,17 +403,17 @@ test('(e) revoke one connection with confirmation: cancel keeps it, confirming e
 	await expect(page.getByTestId('bm-revoke-confirm')).toHaveCount(1);
 	await page.keyboard.press('Escape');
 	await expect(ask).toHaveCount(0);
-	await expect(entry(brain).getByTestId('bm-revoke')).toBeFocused();
+	await expect(toggle('Brain-Verbindung')).toBeFocused();
 	expect((await apiMandate(brain))!.active).toBe(true);
 
-	await entry(brain).getByTestId('bm-revoke').click();
+	await toggle('Brain-Verbindung').click();
 	await entry(brain).getByTestId('bm-revoke-go').click();
 	await expect(message()).toContainText('Vollmacht von „Brain-Verbindung“ widerrufen');
 	await expect(entry(brain)).toHaveAttribute('data-status', 'revoked');
 	await expect(entry(brain).getByTestId('bm-status')).toHaveText('Widerrufen');
 	await expect(entry(brain).getByTestId('bm-was-revoked')).toContainText('Brain-Verbindung');
 	await expect(entry(codex)).toHaveAttribute('data-status', 'active');
-	await expect(page.getByTestId('bm-list')).toBeFocused();
+	await expect(toggle('Brain-Verbindung')).toBeFocused();
 	// The protocol of the earlier decisions stays.
 	await expect(page.getByTestId('bm-audit-item')).toHaveCount(2);
 	const gone = await apiMandate(brain);
@@ -428,15 +433,15 @@ test('(e) revoke one connection with confirmation: cancel keeps it, confirming e
 	const ok = await mcpCall(mcpApi, codex.token, 'decide_review', { taskID: reviews[2].taskID, decision: 'accept', quote: 'Lino: ja, annehmen.' });
 	expect(ok.isError, ok.text).toBe(false);
 	expect(await statusOf(reviews[2].taskID)).toBe('done');
-	await expect(entry(brain).getByTestId('bm-regrant')).toBeVisible();
+	await expect(toggle('Brain-Verbindung')).toHaveAttribute('aria-checked', 'false');
 	await lookMatrix('widerrufen');
 });
 
 test('(f) error: a connection revoked meanwhile gives a clear message, the list is refreshed and the choices stay; a revoked connection voids only its own mandate', async () => {
 	const third = await connect('Dritte Verbindung');
 	await openPage();
-	await expect(page.getByTestId('bm-grant-option')).toHaveCount(3);
-	await grantOption('Dritte Verbindung').check();
+	await expect(page.getByTestId('bm-switch')).toHaveCount(3);
+	await openForm('Dritte Verbindung');
 	await pickProjects(alpha.name);
 	await expect(save()).toBeEnabled();
 	// Another tab / device revokes the connection after the page was loaded.
@@ -446,14 +451,13 @@ test('(f) error: a connection revoked meanwhile gives a clear message, the list 
 	const error = page.getByTestId('bm-error');
 	await expect(error).toHaveText('Diese Verbindung wurde zwischenzeitlich widerrufen. Wähle eine andere aktive Verbindung.');
 	await expect(error).toHaveAttribute('role', 'alert');
-	await expect(page.getByTestId('bm-grant-option')).toHaveCount(2);
-	await expect(page.getByTestId('bm-grants').getByRole('radio', { checked: true })).toHaveCount(0);
-	await expect(projectBox(alpha.name)).toBeChecked();
-	await expect(save()).toBeDisabled();
+	// The row of the revoked connection loses its switch and its form.
+	await expect(page.getByTestId('bm-switch')).toHaveCount(2);
+	await expect(page.getByTestId('bm-form')).toHaveCount(0);
 	// Nothing was granted: still exactly the two earlier mandates.
 	expect(await apiMandates()).toHaveLength(2);
 	// Re-grant the revoked brain connection (a revoked mandate gives nobody power, so this is a plain grant).
-	await entry(brain).getByTestId('bm-regrant').click();
+	await openForm('Brain-Verbindung');
 	await expect(page.getByTestId('bm-form-title')).toHaveText('Vollmacht hinzufügen');
 	await expect(page.getByTestId('bm-project-list').getByRole('checkbox', { checked: true })).toHaveCount(0);
 	await pickProjects(alpha.name);
@@ -472,16 +476,15 @@ test('(f) error: a connection revoked meanwhile gives a clear message, the list 
 	await expect(entry(brain)).toHaveAttribute('data-status', 'active');
 	expect((await apiMandate(codex))!.active).toBe(false);
 	expect((await apiMandate(brain))!.active).toBe(true);
-	await expect(page.getByTestId('bm-grant-option')).toHaveCount(1);
+	await expect(page.getByTestId('bm-switch')).toHaveCount(1);
 });
 
-test('(g) keyboard: connection and projects by Space, grant by Enter; "Projekte ändern" by keyboard; the confirmation takes focus, Escape cancels, Enter confirms', async () => {
+test('(g) keyboard: switch and projects by Space, grant by Enter; "Vollmacht-Umfang ändern" by keyboard; the confirmation takes focus, Escape cancels, Enter confirms', async () => {
 	const spare = await connect('Ersatz-Verbindung');
 	await openPage();
-	const radio = grantOption('Ersatz-Verbindung');
-	await radio.focus();
+	await toggle('Ersatz-Verbindung').focus();
 	await page.keyboard.press('Space');
-	await expect(radio).toBeChecked();
+	await expect(page.getByTestId('bm-form-title')).toBeFocused();
 	await page.getByTestId('bm-project-search').focus();
 	await page.keyboard.type('Beta');
 	await expect(page.getByTestId('bm-project-list').getByRole('checkbox')).toHaveCount(1);
@@ -503,7 +506,6 @@ test('(g) keyboard: connection and projects by Space, grant by Enter; "Projekte 
 	await entry(spare).getByTestId('bm-edit').focus();
 	await page.keyboard.press('Enter');
 	await expect(page.getByTestId('bm-form-title')).toBeFocused();
-	await expect(grantOption('Ersatz-Verbindung')).toBeChecked();
 	await expect(projectBox(beta.name)).toBeChecked();
 	await page.getByTestId('bm-project-search').focus();
 	await page.keyboard.type('Gamma');
@@ -532,14 +534,20 @@ test('(g) keyboard: connection and projects by Space, grant by Enter; "Projekte 
 
 test('labels, live regions and layout: every control has a name; mobile and dark mode have no overflow', async () => {
 	await openPage();
+	// The form lives in a connection's row and opens from there.
+	await expect(page.getByTestId('bm-switch').first()).toBeVisible();
+	const editFirst = page.getByTestId('bm-edit').first();
+	if (await editFirst.count()) await editFirst.click();
+	else await page.getByTestId('bm-switch').first().click();
+	await expect(page.getByTestId('bm-form')).toBeVisible();
 	for (const box of await page.getByTestId('bm-project-list').getByRole('checkbox').all()) await expect(box).toHaveAccessibleName(/\S/);
 	for (const radio of await page.getByRole('radio').all()) await expect(radio).toHaveAccessibleName(/\S/);
 	await expect(page.getByTestId('bm-project-search')).toHaveAccessibleName('Projekte suchen');
 	await expect(message()).toHaveAttribute('aria-live', 'polite');
 	// Every list button says which connection it acts on.
-	for (const b of await page.getByTestId('bm-edit').all()) await expect(b).toHaveAccessibleName(/Projekte von „.+“ ändern/);
-	for (const b of await page.getByTestId('bm-revoke').all()) await expect(b).toHaveAccessibleName(/Vollmacht von „.+“ widerrufen/);
-	const small: Locator[] = [page.getByTestId('bm-save'), page.getByTestId('bm-revoke').first(), page.getByTestId('bm-edit').first()];
+	for (const b of await page.getByTestId('bm-edit').all()) await expect(b).toHaveAccessibleName(/Vollmacht-Umfang von „.+“ ändern/);
+	for (const b of await page.getByTestId('bm-switch').all()) await expect(b).toHaveAccessibleName(/Vollmacht für „.+“/);
+	const small: Locator[] = [page.getByTestId('bm-switch').first(), page.getByTestId('bm-edit').first()];
 	await mobile();
 	await noOverflow('final mobile');
 	for (const l of small) if (await l.count()) expect((await l.boundingBox())!.height).toBeGreaterThanOrEqual(32);

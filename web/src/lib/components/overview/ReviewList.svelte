@@ -29,7 +29,7 @@
 	import EmptyState from '../app/EmptyState.svelte';
 	import ReviewDecision from './ReviewDecision.svelte';
 	import SettleSlot from '../SettleSlot.svelte';
-	import { settleKey } from '#lib/settle.svelte.js';
+	import { settle, settleKey } from '#lib/settle.svelte.js';
 	import Gauge from '@lucide/svelte/icons/gauge';
 	import X from '@lucide/svelte/icons/x';
 
@@ -54,7 +54,9 @@
 	let confirmButton = $state<HTMLButtonElement | null>(null);
 	let resultBox = $state<HTMLElement | null>(null);
 
-	const brainCount = $derived(reviews.filter((r) => r.brainRecommended).length);
+	/** Counters leave out a review that is already decided here and only waits for the reload (card 82DC34E0). */
+	const open = $derived(reviews.filter((r) => !settle.gone([settleKey.review(r.taskID)])));
+	const brainCount = $derived(open.filter((r) => r.brainRecommended).length);
 	const listed = $derived(filter === 'brain' ? reviews.filter((r) => r.brainRecommended) : reviews);
 	// Reviews with variants need a deliberate choice: they are listed but never part of the selection (card 1D9C8B0C).
 	/** Reviews somebody else decides (named, ADR 0043) are listed but never part of the selection. */
@@ -171,7 +173,7 @@
 					class="rounded-full"
 					aria-pressed={filter === 'all'}
 					data-testid="review-filter-all"
-					onclick={() => (filter = 'all')}>{t('cc.review.filter.all', { count: reviews.length })}</Button
+					onclick={() => (filter = 'all')}>{t('cc.review.filter.all', { count: open.length })}</Button
 				>
 				<Button
 					variant={filter === 'brain' ? 'secondary' : 'outline'}

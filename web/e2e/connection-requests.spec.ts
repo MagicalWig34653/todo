@@ -300,7 +300,7 @@ test('confirming after the mandate lost the project fails with a readable messag
 	const card = page.getByTestId('oauth-requests').getByTestId('confirm-card');
 	await card.getByRole('button', { name: 'Anmeldung erlauben' }).click();
 	await expect(card).toHaveAttribute('data-state', 'failed');
-	await expect(card.getByTestId('confirm-outcome')).toHaveText('Nicht ausgeführt: Das Brain hat für Newsletter keine Vollmacht mehr. Es hat sich nichts geändert. Gib Newsletter unter „Brain-Vollmacht“ frei, dann kann das Brain neu beantragen.');
+	await expect(card.getByTestId('confirm-outcome')).toHaveText('Nicht ausgeführt: Das Brain hat für Newsletter keine Vollmacht mehr. Es hat sich nichts geändert. Nimm Newsletter unter „Agenten-Zugriff“ in die Vollmacht auf, dann kann das Brain neu beantragen.');
 	await shot('9-fehler', false, 'oauth-requests');
 	await shot('9-fehler', true, 'oauth-requests');
 	const m = await page.request.put('/v1/settings/brain-mandate', { data: { grantID: brain.grantID, projectIDs: [heizung, newsletter] } });
@@ -577,6 +577,10 @@ test('undoing a new connection names the consequence and asks first, in the box 
 	await expect(mail.getByTestId('bm-audit-undo-no')).toBeFocused();
 	await shot('11e-protokoll-frage', false, mail, false, 'start');
 	await shot('11e-protokoll-frage', true, mail, false, 'start');
+	// Cancel gives the focus back to the protocol button, not to the same change under "Verbundene Apps" on this page.
+	await mail.getByTestId('bm-audit-undo-no').click();
+	await expect(mail.getByTestId('bm-audit-undo')).toBeFocused();
+	await mail.getByTestId('bm-audit-undo').click();
 	await mail.getByTestId('bm-audit-undo-yes').click();
 	await expect(mail.getByTestId('bm-audit-undo-done')).toHaveText(DONE);
 	await expect(mail.getByTestId('bm-audit-undone')).toBeVisible();

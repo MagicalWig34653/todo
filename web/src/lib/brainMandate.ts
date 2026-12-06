@@ -129,34 +129,6 @@ export function eligibleGrants(grants: readonly OAuthGrant[]): OAuthGrant[] {
 	return grants.filter((g) => !g.revoked).sort((a, b) => nameOf(a).localeCompare(nameOf(b), 'de'));
 }
 
-/** Projects matching all words of the query in their label (parent path included), sorted by label. */
-export function filterProjects(projects: readonly Project[], query: string): Project[] {
-	const labels = projectLabels(projects);
-	const label = (p: Project) => labels.get(key(p.id)) ?? p.name;
-	const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-	return projects
-		.filter((p) => words.every((w) => label(p).toLowerCase().includes(w)))
-		.sort((a, b) => label(a).localeCompare(label(b), 'de'));
-}
-
-/** Adds or removes one project; the 201st is refused, removing always works. */
-export function toggleProject(sel: ReadonlySet<string>, id: string): Set<string> {
-	const next = new Set(sel);
-	if (next.has(id)) next.delete(id);
-	else if (next.size < MAX_PROJECTS) next.add(id);
-	return next;
-}
-
-export type SelectionProblem = 'grant_required' | 'projects_required' | 'too_many';
-
-/** A mandate needs one connection and 1 to 200 explicitly chosen projects (there is no "all"). */
-export function selectionProblem(grantID: string, selected: ReadonlySet<string>): SelectionProblem | null {
-	if (!grantID) return 'grant_required';
-	if (selected.size === 0) return 'projects_required';
-	if (selected.size > MAX_PROJECTS) return 'too_many';
-	return null;
-}
-
 export interface MandateScope {
 	grantID: string;
 	projectIDs: readonly string[];
@@ -184,18 +156,6 @@ export function diffMandate(before: MandateScope, after: MandateScope, projects:
 /** The mandate of one connection (ids compared case-insensitively), or `undefined`: every connection has its own. */
 export function mandateFor(mandates: readonly BrainMandate[], grantID: string): BrainMandate | undefined {
 	return mandates.find((m) => sameID(m.grantID, grantID));
-}
-
-/**
- * How a save goes for the chosen connection's own mandate: `first` (none yet, or one that gives nobody power: revoked or
- * void) is a plain save with a summary; `replace` (an active mandate gets other projects) needs the confirmation diff,
- * because rights are taken away; `unchanged` has nothing to save. Other connections' mandates are never touched.
- */
-export type SaveKind = 'first' | 'replace' | 'unchanged';
-
-export function saveKind(current: BrainMandate | null | undefined, next: MandateScope): SaveKind {
-	if (!current || mandateStatus(current) !== 'active') return 'first';
-	return diffMandate(current, next, []).changed ? 'replace' : 'unchanged';
 }
 
 /**

@@ -1,5 +1,29 @@
 # Arbeitsplan
 
+## Checkpoint 05.12.2026 (27): Telefon T2-U, PWA-Gesprächsbildschirm (`C40D42B2`, f-c154d42a)
+
+- Erledigt: PR #42 (auf PR #35). Gesprächsbildschirm Variante A mit Kapsel, Fragen-Karte, Z0–Z11, Barge-in, Z10, Warnung und Grenze. E2E phone-call grün; Bilder hell/dunkel 390/1280 an der Karte.
+- Nächster Schritt: Abnahme; nach dem Merge von PR #35 auf main umstellen. Weg lokal und Rückfrage folgen, sobald der Server die Ereignisse liefert (7F1575D3).
+
+## Checkpoint 05.12.2026 – Anhang-Namen und „überholt“ (`6E62CE6E` Punkte 2–4, f-3e38b50f)
+
+- Umgesetzt auf `k6/anhang-namen-ueberholt`: Kürzung in der Mitte, voller Name per Tippen/Tooltip, Upload-Zeit; `superseded_at` mit REST, MCP `mark_attachment_superseded`, PWA-Gruppe „Überholt (n)“; Handbuch 1.85.0, Plugin 1.9.0.
+- Nach Merge von PR #58 rebased: Handbuch 1.85.0 verweist auf `attachmentIDs`; ReviewFiles zeigt die Upload-Zeit. Nächster Schritt: PR, CI, Merge.
+## Checkpoint 05.12.2026 – Sofort-Platz, Nachforderung R3 (`0812C8D9`, f-1a854839)
+
+- **Stand:** Code und Bilder auf `t3/k2-sofort-platz` (Code `b0309537`, mit `main` zusammengeführt `343a62c2`), Details in STATUS „(R3)“. PR, grüne CI, Merge; kein Deploy.
+- **Nächster Schritt:** E2E auf `main` prüfen, dann erneute Abnahme (f-1a854839). Beim Brain: `08F8989E` und Bestätigung „Offen vor dem Bau“.
+
+## Checkpoint 05.12.2026 – ChatGPT-Connector (`D59716DA`, f-be638e80)
+
+- Stand: Beide Kandidaten (Origin an `/mcp`, `client_id` per Basic) behoben, Tests rot→grün, E2E grün; Projektpflicht für ChatGPT nach Lino 4.12. 14:50 nicht gebaut; siehe STATUS 05.12. „ChatGPT als MCP-Client“.
+- Nächster Schritt: nach Deploy durch Lino ChatGPT einmal echt verbinden (Anleitung `docs/CHATGPT-VERBINDEN.md`) und dabei die Server-Logs lesen, um den tatsächlichen Kandidaten festzuhalten.
+
+## Checkpoint 05.12.2026 – Sofort-Platz, Nachforderung R2 (`0812C8D9`, f-1a854839)
+
+- **Stand:** gemergt (PR #69, `20d8759a`); E2E auf `main` für diesen Commit grün (47516859883), CI grün auf dem PR und auf `009b12d3` (47517159984, enthält den Merge; der Lauf auf `20d8759a` wurde vom nächsten Push abgebrochen). Kein Deploy.
+- **Nächster Schritt:** erneute Abnahme (f-1a854839). Beim Brain: `08F8989E` und Bestätigung der Punkte „Offen vor dem Bau“.
+
 ## Checkpoint 05.12.2026: Anhänge am Review (`4667F414`, f-c08545c4)
 
 - Stand: Server, PWA, Vertrag und Handbuch auf `k1/review-anhaenge`; Details in STATUS.
@@ -15,6 +39,18 @@
 - **Stand:** umgesetzt auf `k2/helfer-zusammen`, Details in STATUS und ENTSCHEIDUNGEN.
 - **Nächster Schritt:** PR nach main, CI, Merge. `SettingsRuntime` auf `APNsSender.configured` umstellen, sobald `k5/sync-baum-aufraeumen` (dieselbe Datei) gemergt ist.
 
+## Checkpoint 05.12.2026 (30): Plätze-Lagebild Runde 5 (`42EBA1D0`, f-4db85d4a)
+- Stand: Branch `plaetze-lagebild-5`, A1 umgesetzt (STATUS Nachtrag 30), Vaty-Bilder an der Karte.
+- Nächstes: PR, Merge, Fertigmeldung, Abnahme R5. Kein Deploy.
+
+## Checkpoint 05.12.2026 (29): Plätze-Lagebild Runde 4 (`42EBA1D0`, f-4db85d4a)
+- Stand: Branch `plaetze-lagebild-4`, N1–N3 (+ Nit N6) aus Abnahme R3 umgesetzt (STATUS Nachtrag 29), 18 Bilder an der Karte.
+- Nächstes: PR, Merge, Fertigmeldung, Abnahme R4. Orchestrator-Seite bleibt beim Brain. Kein Deploy.
+
+## Checkpoint 05.12.2026 (28): Plätze-Lagebild Runde 3 (`42EBA1D0`, f-4db85d4a)
+- Stand: Branch `plaetze-lagebild-3` (PR #57), N1–N6 umgesetzt (STATUS Nachtrag 28), 24 Bilder an der Karte.
+- Nächstes: Merge PR #57, Fertigmeldung, Abnahme R3. Orchestrator-Seite (`tools/seats.py`: `idleWithWork.reason`, Notiz ohne Doppelzählung) setzt das Brain um. Kein Deploy.
+
 ## Checkpoint 05.12.2026 (27): Plätze-Lagebild, Nachforderung (`42EBA1D0`, f-4db85d4a)
 - Stand: Branch `plaetze-lagebild-2` (PR #49), Befunde B1–B11 umgesetzt (STATUS Nachtrag 27), main zweimal eingemischt. Grün: Swift 263 (0 Fehler), Vitest 1178, E2E seats-real-report/-orchestrator/-situation/seats/-team/-queue/-instant; echte Meldung von `tools/seats.py` an Wegwerfinstanz: 200, 24/24 Plätze, 21/21 Urteile.
 - Nächstes: Merge PR #49, Bilder an der Karte, Fertigmeldung f-4db85d4a, erneute Abnahme. Orchestrator-Seite: `orders` als eigene Liste, „wartet grundlos“ getrennt in `header.verdicts`. Kein Deploy.
@@ -29,6 +65,11 @@
 - **Stand:** B1 bis B9 umgesetzt (`2f048488`, `93395117`), Apple-Reste in Unterkarte 65124E26. Details in STATUS „Abnahme Runde 2“.
 - **Geprüft:** E2E Chromium, WebKit, mobile Safari je 8/8; 14 Bilder an der Karte.
 - **Nächster Schritt:** PR nach main, CI, Fertigmeldung f-db3b4659, erneute Abnahme.
+
+## Checkpoint 05.12.2026: UX-Umbau Schritt 6 „Einstellungen“ (`CA6A7FE4`)
+
+- Stand: 10 Seiten gemergt (PR #64); Nachforderung (u. a. „Agenten-Zugriff“ verbindungszentriert) auf Branch `k2/ux-s6-nachforderung`; Details STATUS 05.12.
+- Nächster Schritt: PR, CI, erneute Abnahme f-23bb867c. Kein Deploy.
 
 ## Checkpoint 04.12.2026: Karte von Hand an den Sofort-Platz (`0812C8D9`)
 
@@ -58,6 +99,11 @@
 - **Stand:** VoIP-Tokens, Anrufstart mit VoIP-Push und Anrufliste per REST und MCP auf `t3/telefon-t3-server` (PR #41). Details in STATUS „Nachtrag 04.12.2026 – Telefon T3“.
 - **Geprüft:** CI 47429690911 grün (1467 Tests, `CallTests` 8/8). Lokal kein sparsam-Platz, MariaDB offen.
 - **Nächster Schritt:** Merge PR #41. Danach App-Seite (PushKit-Token an `/v1/push/voip-devices`, CallKit meldet Ausgang an `/v1/calls/{id}/outcome`): nach „Annehmen“ startet die App das T2-U-Gespräch mit `callID` (Frage `686E9F8C`).
+
+## Checkpoint 05.12.2026: Bildansicht-Zoom und PDF-Varianten (`992DDF0D`, `BE8064D1`, f-c7fc2b1a)
+
+- Stand: Code, Tests und Doku committet (Branch `k5/bildansicht-zoom`, nicht gepusht bis lokal grün). Details in STATUS (05.12.2026).
+- **Nächster Schritt:** grüne Gesamtläufe (E2E, `swift test`), Screenshots hell/dunkel bei 390 und 1280, PR; danach 98722EC1 kann `ZoomPane` für die PDF-Ansicht nutzen.
 
 ## Checkpoint 04.12.2026 (26): Plätze-Seite als Lagebild (`42EBA1D0`, `382D5679`, f-4db85d4a)
 
@@ -100,6 +146,11 @@
 
 - Stand: Server-Endpunkt und Zähler pro Nutzer (STATUS Nachtrag 19), Runner im Apple-Repo ruft ihn.
 - Nächster Schritt: Deploy mit OpenAI-Secret (Lino), dann Hörprobe; Grenze je Person mit 4504D313.
+
+## Checkpoint 04.12.2026 (25): Telefon T2, Fragen klären per Gespräch, Server (`47829A7A`, f-7b3c1ef3)
+
+- Stand: Server-Teil auf Branch `t3/t2u-server` (PR #35), STATUS Nachtrag 25. Nur Weg OpenAI Realtime.
+- Nächster Schritt: CI grün, Deploy-Plan an der Karte, Deploy durch Lino; danach App-Teil und Weg lokal als eigener Stand.
 
 ## Checkpoint 04.12.2026 (23): update.sh und Deploy-Sperre (`2A623F30`, f-1ecc2a45)
 

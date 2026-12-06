@@ -1,5 +1,231 @@
 # Status
 
+## 06.12.2026: Flackern, Nachprüfung 1: geöffnete Karte (Karte `82DC34E0`, f-2f32e840, Branch `t3/flackern-3`; nur PWA, kein Deploy)
+
+- Befund 1 (hoch): In der geöffneten Karte klappte der Frage-/Review-Block nach dem Tippen zu; 1–2 s später kam an derselben Stelle der beantwortete Block (dazwischen zwei leere Chatfelder, kein „Rückgängig“). Jetzt `SettleSlot keep`: Die Bestätigung bleibt über dem Block, bis das Ergebnis ihn ersetzt. „Rückgängig“ steht in der Bestätigung (`extra`).
+- Test: `e2e/card-detail-latency.spec.ts` verfolgt in der Karte zusätzlich die ganze Stelle (offener Block oder Ergebnisblock). Sie muss in jedem Bild gefüllt sein, die Bestätigung (bei Review mit „Rückgängig“) muss nach ≤ 1 s da sein.
+- Befund 6: `settle` stempelt den Eintrag beim Tippen (`at`), nicht beim Zuklappen; vitest `settle.test.ts` (rot auf dem alten Stand).
+- Befund 5: `design/flackern/bilder.spec.ts` hat eine eigene „Hier prüfen“-Zeile für vorher (`checkBefore`).
+- Befund 2: neue Filmstreifen der geöffneten Karte `design/flackern/karte.spec.ts` → `design/flackern/<vorher|nachher>-karte-<frage|review>-<hell|dunkel>.png`. Die Video-Bildbögen an der Karte sind überholt.
+- Befund 4: Der Schritt „Deploy tab against disposable SFTP and PHP servers“ war auf ea47ddbe und cc5078c6 rot, auf 99e1e25a ohne Änderung am Deploy grün (lastabhängig). Auf 99e1e25a ist stattdessen `assistant-chat.spec.ts:349` rot (Karte 8727B0D2, eigener Auftrag, nicht diese Karte).
+
+## Nachtrag 05.12.2026 (27): Telefon T2-U, PWA-Gesprächsbildschirm (Karte `C40D42B2`, f-c154d42a; Branch `t3/telefon-t2u-anzeige-pwa`, PR #42 auf PR #35, kein Deploy)
+
+- Neu: Knopf „Gespräch“ im Kopf von #brain. Einwilligung einmal je Konto und Gerät. Gesprächsbildschirm Variante A: Kapsel mit Weg aus `route` und Verbrauch (`label` vom Server), ab 80 % orange mit Hinweis, an der Grenze Ende mit Text (Z8) und Zusammenfassung. Fragen-Karte mit Optionen, Empfehlung, Vorschlag und „Ja, speichern“ (REST `propose`/`confirm`), Weiter/Später/Erklär genauer über den WebSocket. Z0–Z11 aus `state`, Barge-in über `stop`, Z10 mit 10 s Wiederverbinden. Mikrofon PCM16 24 kHz. Texte wie Apple 48BD0E19.
+- Code: `web/src/lib/phoneCall.ts` (reine Logik), `phoneAudio.ts`, `phoneSession.svelte.ts`, `components/PhoneCallView.svelte`, `i18n/de-phone.ts`; Token `--call` (Lila des Gesprächs).
+- Tests: E2E `web/e2e/phone-call.spec.ts` (10 Tests, echtes Backend und PWA; OpenAI Realtime über den Stub `scripts/realtime-mock.py`, eingebunden in `web-check.sh` und `e2e-ci.sh`). Rot `e99f87c7` (neu `ba73748a`) gegen den PWA-Build ohne Umsetzung; grün 10/10 auf `88fb7505` (Lauf 05.12. ~03:50), Unit-Tests `tests/phoneCall.test.ts`, vitest 1154/1154, CI auf PR #42 grün.
+- Zurückgestellt laut Entscheidung „Telefon T2, erster Ausbau“ (ENTSCHEIDUNGEN, PR #35): Weg lokal, Rückfrage bei Mac-Ausfall (Szene 03), Wechsel. Kein Serverereignis dafür; die Kapsel zeigt dann den Weg aus `route` an derselben Stelle.
+- Offen: Abnahme, Merge nach PR #35, Deploy (Lino).
+
+## 05.12.2026: Bildansicht mit Zoom, PDF-Varianten, Review-Dateien eindeutig (Karten `992DDF0D`, `BE8064D1`, f-c7fc2b1a; Branch `k5/bildansicht-zoom`, kein Deploy)
+
+- **Bildansicht (992DDF0D):** Bilder öffnen überall (Karte, Review, Frage, Kommentare, Galerie) im FileViewer mit einem gemeinsamen Zoom-Bauteil `components/files/ZoomPane.svelte` + `lib/zoom.ts`. Start „Breite“ (nie über 100 % hinaus), feste Stufen Breite/100 %/200 %/Plus/Minus, Pinch und Doppeltipp (Touch-Events, `passive:false`), Tastatur `+ - 0`; nur das Bild zoomt (`touch-action: pan-x pan-y`, `overscroll-behavior: contain`), lange Bilder scrollen senkrecht. Schließen per Wisch nach unten, Esc, Knopf. Die Galerie nutzt den FileViewer statt Vollbild-API.
+- **Wiederverwendung (Karte 98722EC1):** Die PDF-Ansicht kann `ZoomPane` übernehmen: `naturalWidth` = Seitenbreite bei 100 %, Inhalt zeichnet sich in der übergebenen `width`. Die PDF-Vorschau selbst ist nicht gebaut.
+- **PDF-Varianten (BE8064D1):** `overview/VariantFile.svelte`: Bild oder PDF-Kachel mit Dateiname und Seitenzahl, Tippen öffnet im FileViewer; immer ein „Datei öffnen“-Link. Review/Variante-Anhänge gelten, `request_review` setzt Varianten-Anhänge gültig und markiert ältere Ergebnis-Anhänge der Karte als überholt (`superseded_at` aus Karte 6E62CE6E, `WorkflowService.supersedeOlderResults`); Rest unter „Ältere Anhänge (n)“; gleiche Prüfsumme wird einmal gezeigt. Handbuch 1.88.0, Vertrag command-center 1.16.0, ADR in `docs/ENTSCHEIDUNGEN.md`.
+- **Tests:** E2E `image-viewer-zoom`, `review-variant-pdf` (rot zuerst, Nachweise siehe Lauf-Logs), Swift `ReviewSupersedeTests`, vitest `zoom.test.ts`. Stand dieses Eintrags: `npm run check` 0 Fehler, vitest grün; volle E2E- und `swift test`-Läufe laufen über validiere/sparsam (Maschine ausgelastet).
+- **Nächste Schritte:** grüne Läufe nachtragen, Screenshots `docs/screenshots/992ddf0d/`, PR, CI prüfen.
+
+## 05.12.2026: Reaktionen an Chat-Nachrichten statt Eingangsbestätigung (Karte `8727B0D2`, f-d91fc349, Branch `k5/chat-reaktionen`; kein Deploy)
+
+- Neu: Tabelle `comment_reactions` (Migration `AddCommentReactions`, SQLite und MariaDB), Reaktionen `received`/`forwarded` (mit `note` = an wen, Pflicht)/`working`/`done` von Personen, Agenten und dem Server. REST `PUT/DELETE /v1/tasks/{id}/comments/{cid}/reactions/{art}`, MCP `react_to_comment {commentID, reaction, note?}`; `reactions` an der Kommentarliste (REST, `list_comments`) und an Kanalnachrichten. Verträge `collaboration.yaml` 1.2.0, `voice.yaml` 1.6.0, `oauth-mcp.yaml` 1.37.0; Handbuch 1.87.0 mit der Regel „reine Eingangsbestätigung ist eine Reaktion, keine Antwort“.
+- Servereigene Quittungen sind Reaktionen: Übergabe des Assistenten (ADR 0049) setzt `forwarded` (Server, „Brain“) statt des Hinweistextes; die Sprachquittung „Verstanden, ich habe es an das Brain weitergegeben“ ist `forwarded` an der gesprochenen Nachricht statt einer Kanalnachricht (der Text bleibt die gesprochene Antwort). `assistantState` bleibt im Vertrag.
+- PWA: `ReactionMarks.svelte` zeigt kleine Icons unten an der Nachricht (Karte, Frage, Review, Brain-Kanal) mit Tooltip; eigene Marken setzen und zurücknehmen. Der Hinweistext „Der Assistent hat das nicht selbst beantwortet …“ entfällt.
+- Tests: Swift `CommentReactionTests` (rot: 5 Tests, 16 Fehlschläge), `ChatAssistantTests`, `VoiceBrainReplyTests` (rot: 18 Fehlschläge in 6 Tests), vitest `reactions.test.ts` (rot: Modul fehlt), E2E `comment-reactions.spec.ts`, `assistant-chat.spec.ts` angepasst. Entscheidung in `docs/ENTSCHEIDUNGEN.md`.
+- Offen: (1) Apple-App zeigt die Marken noch nicht (Teilkarte im Board). (2) Der Mac-Wächter (`tools/chat_waechter.py` im Orchestrator) schreibt seine Quittung noch als Nachricht und sollte `react_to_comment` `working` nutzen.
+## Nachtrag 05.12.2026: Flackern, Nachforderung (Karte `82DC34E0`, f-2f32e840; nur PWA, kein Deploy)
+
+- **Was die Läufe zeigen** (lokal, langsames Netz, ein Nachladen läuft schon beim Tippen):
+  - Review im Überblick freigeben: auf `sha-41968ca` Spur `[true, false, true, false]` (weg, wieder da, weg).
+  - Frage im Überblick beantworten: auf `sha-ffb0279` dieselbe Spur; die Reiter-Zahl bleibt dabei auf 6 statt 5.
+  - Frage weitergeben im Überblick: kein Zurückspringen. Auf main (`sha-a52a395`) steht aber etwa 5 s noch „Für Anna“.
+    - Die frühere Spur `[false, true, false, true]` war ein Messfehler: Sie zählte „Ben“ in der offenen Auswahlliste mit. Die Spur liest jetzt nur die Zeile „Für …“.
+  - „Für mich“ (beantworten, weitergeben): kein Flackern, die Ansicht übernimmt nur das neueste Laden. Weitergeben ließ die Karte dort aber über 7 s stehen.
+  - Die Aussage im Review „alle drei Aktionen auf main rot“ war zu weit; richtig ist die Liste oben.
+- **Fix:**
+  - Die Zähler im Überblick ziehen ausgeblendete Einträge ab.
+  - Weitergeben zeigt die neue Person sofort.
+  - In „Für mich“ verlässt eine weitergegebene Karte die Liste sofort; das Laden läuft in einer Warteschlange.
+  - Entscheidung in `docs/ENTSCHEIDUNGEN.md`.
+- **Tests:** `web/e2e/no-flicker.spec.ts` mit 8 Fällen, neu Zählerprüfung (1,5 s) und Weitergeben im Überblick (Name in 1,5 s). Läufe mit `E2E_GREP` je Fall in frischer DB (`playwright.config.ts`).
+  - Rot auf main: Weitergeben im Überblick („Für Anna Flacker“ statt „Ben Flacker“).
+  - Grün mit Build: no-flicker 8/8, assignment 18/18, for-you 3/3, answer-no-jump 4/4, review-undo 4/4.
+  - vitest 1235, svelte-check 0 Fehler.
+- **HITL 18:20 auf dem Deploy `sha-24678a8` („noch da“, „Karte groß offen dauert ewig“), lokal mit diesem Image nachgestellt:**
+  - Neue E2E `web/e2e/card-detail-latency.spec.ts`: Handy 390, jede Anfrage 300 ms später, echter Live-Kanal (`/v1/sync/wait`), Ben ändert direkt nach dem Tippen etwas.
+    - Die Spec misst sechs Fälle: geöffnete Karte und Liste, je beantworten, weitergeben, freigeben.
+    - Sie misst „Tippen → weg“, ob der Eintrag wiederkommt, ob „N warten auf dich“ in 1 s folgt und ob die Liste nach dem Schließen der Karte den Eintrag zeigt.
+  - Rot auf `sha-24678a8`:
+    - Geöffnete Karte: Frage weg nach 1,2–1,6 s, weitergeben 1,2–2,0 s, Review 0,9 s.
+    - Nach dem Schließen zeigt die Liste dahinter den Eintrag noch bis 1 s. Das ist das „noch da“.
+    - In der Liste geht ein Review weg und kommt wieder (`[true, false, true]`).
+    - „warten auf dich“ bleibt alt.
+  - Ursachen:
+    - In der geöffneten Karte war nichts optimistisch. Frage und Review blieben stehen, bis POST, `GET question` und `GET context` nacheinander fertig waren (4 Rundreisen).
+    - Listen hinter einem offenen Dialog laden nicht nach (`liveRefresh.busy`), und `settle` hielt erledigte Einträge nur 5 s ab dem Server-Ok. Nach dem Schließen zeigte die Liste den alten Stand, bis ihr aufgeschobenes Nachladen fertig war.
+    - „N warten auf dich“ und die Reiter-Zahl kamen aus der Server-Zusammenfassung.
+  - Fix:
+    - Frage und Review in der geöffneten Karte stehen in einem `SettleSlot` und sind sofort weg.
+    - `settle.release` startet die 5 s erst, wenn kein Dialog mehr offen ist.
+    - `workspace.attention` zieht ab, was nach der Anfrage der Zahlen erledigt wurde (`settle.goneAfter`).
+    - vitest `settle.test.ts` deckt beide Fälle ab.
+  - Grün mit Build: alle sechs Fälle unter 0,3 s weg, Spur `[true, false]`, der Zähler folgt, die Liste nach dem Schließen ist leer.
+  - Randbefund für `0923C344`: Einzelne Schreibzugriffe dauern in der E2E 5,5–6,5 s, wenn gleichzeitig geschrieben wird (SQLite `busy_timeout` 5 s). Der Deploy nutzt laut `compose.yaml` MariaDB. Die Oberfläche wartet nicht mehr darauf.
+  - Video: `design/flackern/video-vorher.mp4` (`sha-24678a8`) und `video-nachher.mp4`, Handy 390. Skript `design/flackern/video.spec.ts`.
+- **Bilder:** `design/flackern/<vorher|nachher>-<review|frage|weitergeben>-<hell|dunkel>.png`, Handy 390.
+  - Je ein Bild vor dem Tippen, dann 0,5–9 s danach. Die Stelle vor dem Tippen ist rot gestrichelt, der Zähler steht unter jedem Bild.
+  - Die alten Bilder `vorher-/nachher-hell|dunkel.png` sind entfernt.
+
+## 06.12.2026 (Runde 4): PWA mobil – Labels mit langen Namen brachen nicht um, behoben (Karte `0127E0DD`, f-bca90721; Branch `fix/pwa-mobil-breite-r4`, kein Deploy)
+
+- **Lücke der Messung:** Bisher zählte nur, was die Seite verbreitert. Text, der in einer Board- oder Übersichtsbahn über seine Karte hinauslief, war ausgenommen, und abgeschnittener Text in einer Box ebenso. Neue Messung „nicht umbrochen“ in `web/e2e/mobile-wide-card.spec.ts`: Jede Textzeile mit einer Kette ab 25 Zeichen ohne Leerzeichen darf über keine Box um sie hinauslaufen, bis zum nächsten gewollten Seitwärts-Scroller. Absichtlich mit „…“ oder line-clamp gekürzter Text zählt nicht.
+- **Rot belegt (WebKit und Chromium):** Label-Chips brechen nicht um (`flex`/`inline-flex` ohne Umbruch). In der Suche („Labels verwalten“) wird die Seite 497 statt 375 px breit, auf dem Board läuft der Chip 214 px über die Karte.
+- **Fix:** `max-w-full` und `[overflow-wrap:anywhere]` für die Chips in `SearchView`, `ProjectBoard`, `TaskLabels` und `QuickAdd`. `break-words` reicht nicht, weil es die Mindestbreite eines Flex-Elements nicht senkt.
+- **Mehr Stellen mit Kette:** Frage- und Review-Chat, Fragetext, Label, Projektkommentar, Inline-Code.
+- **CI:** `scripts/e2e-ci.sh` fährt `mobile-wide-card` jetzt in Chromium und WebKit (Firefox kann die iPhone-Emulation nicht).
+- **Tests:** lokal 12/12 in WebKit und Chromium, 68 Messungen mit „nicht umbrochen: 0“. Neue Bildtests (nur mit `ZOOM_SHOTS`): Label vorher/nachher in Suche und Board, Deploy-Aktion je Datei vorher (12 px, Zoom) und nachher (16 px), jeweils markiert und mit „Hier prüfen“.
+
+## 05.12.2026 (Runde 3): PWA mobil – lange Ketten ohne Leerzeichen (Karte `0127E0DD`, f-bca90721; Branch `fix/pwa-mobil-breite-r3`, nur Test, kein Deploy)
+
+- **Linos Antwort auf Frage `1C9CF90B`:** „Lange Zeilen ohne Leerzeichen wurden nicht umbrochen.“
+- **Nachgestellt:** `web/e2e/mobile-wide-card.spec.ts` legt eine 180-Zeichen-Kette ohne Leerzeichen (Prüfsumme + Dateiname) in Beschreibung, Liste, Kommentar, Fortschrittsnotiz, Kriterium, Unteraufgabe, Frageoptionen, Review-Text und Titel einer eigenen Karte. Gemessen bei 375 px (WebKit, Chromium, hell/dunkel): Kartenfenster (Übersicht, Verlauf, Technik), „Für dich“, Übersicht, Jetzt, Aktivität, Suche, Liste, Board, Deploy mit 335 Dateien. Überall `scrollWidth 375 / clientWidth 375`, keine zu breite Box. Derselbe Lauf auf dem Stand zur Meldezeit (`08b304c7`, vor dem 16-px-Fix) ist ebenfalls 375/375.
+- **Ergebnis:** Kein Code-Fix nötig; die Ketten brechen schon um (`overflow-wrap: anywhere` in Kartentext, Chat und Notizen). Vorschauen in „Für dich“ kürzen nach wenigen Zeilen mit „…“. Die Ursache für das gemeldete Bild bleibt der iOS-Eingabezoom aus Runde 2 (live seit Build 17:56Z): Nach dem Antippen eines Feldes unter 16 px sieht man nur einen Ausschnitt; Zeilen wirken dann abgeschnitten statt umbrochen.
+- **Belege:** Bildtest „long strings without break points wrap“ (nur mit `ZOOM_SHOTS=<dir>`), Bilder mit roter Markierung an der Karte.
+- **Offen:** Bestätigung durch Lino auf dem echten iPhone.
+
+## 05.12.2026: Einzelne Runner-Bindung widerrufen, Auftrag verlinkt die Karte (Karte `54374037`, f-f484c646; Branch `k6/runner-bindung`, kein Deploy)
+
+- Server: `DELETE /v1/agents/bindings/{id}` und MCP `revoke_runner_binding` (runs:write) widerrufen eine Bindung eines eigenen Geräts. Offene Aufträge cancelled, Runs abgezäunt, Pipelines gestoppt (gemeinsame Routine `AgentService.withdraw` mit dem Besitzerwechsel). Bindung mit Verlauf bekommt `revoked_at` (Migration `AddRunnerBindingRevokedAt`), ohne Verlauf wird sie gelöscht; widerrufene Bindungen sind nicht mehr gelistet, nicht autorisiert, nicht freigebbar.
+- `taskID` stand schon in der Runner-Auftragsliste (`AgentJobDTO`). PWA (Einstellungen › Agenten & Runner): Knopf „Bindung widerrufen“ mit Bestätigung je Bindung; Auftragstitel ist Link zur Karte (Kartenfenster, Deep-Link). Alter Hinweis „Bindungen lassen sich noch nicht widerrufen“ entfernt.
+- Tests: `AgentBindingRevokeTests` (REST), `MCPRunToolsTests.testRevokeRunnerBindingEndsOnlyThatBinding`, vitest `agents.test.ts`, E2E `web/e2e/runner-binding.spec.ts`; Bilder `docs/screenshots/runner-bindung/` (390/1280, hell/dunkel). Handbuch 1.86.0, Verträge `agents.yaml`, `oauth-mcp.yaml`.
+
+## 05.12.2026 (Runde 2): PWA mobil zu breit – Ursache iOS-Eingabezoom, behoben (Karte `0127E0DD`, f-bca90721; Branch `fix/pwa-mobil-breite-r2`, kein Deploy)
+
+- **Messung je Ansicht** (375 px, iPhone-13-mini-Emulation, WebKit und Chromium, hell und dunkel; `web/e2e/mobile-wide-card.spec.ts`, Zeilen `MESSUNG` im Log): Kartenfenster beider Karten mit Übersicht, Verlauf und Technik; „Für dich“, Liste, Board; Deploy mit Vergleich (335 Dateien, lange Pfade), Diff (minifizierte Zeile, ca. 3000 Zeichen), Freigabe (335 Dateien) und Verlauf (Plan mit 335 Dateien, ausgeklappt). Überall `scrollWidth 375 / clientWidth 375`, keine zu breite Box. Die Messung zählt jetzt auch den eigenen Scroller des Kartenfensters; vorher übersah sie dort Überlauf.
+- **Ursache, rot belegt:** Alle Eingabefelder hatten 12–15 px (Antwort, Kommentar, Notiz, Zuständig, Priorität, Dateisuche, Aktion je Datei). iOS Safari zoomt beim Antippen eines Feldes unter 16 px hinein und bleibt gezoomt. Die Seite ist dann breiter als der Bildschirm und wischt seitlich. Das betrifft „manche Karten“: die mit offener Frage oder Review (Antwortfeld).
+- **Fix:** `web/src/routes/layout.css`, außerhalb der Layer: bei Breite unter 48rem oder Touch `input`/`textarea`/`select` mit `font-size: max(16px, 1rem)`. Mit 200 % Systemschrift wachsen die Felder mit. Folgefehler gleich mit behoben (rot belegt): Die Auswahl je Datei im Deploy-Abgleich (`max-w-[8.8rem]`) schnitt „→ Hochladen“ bei 16 px ab. Auf dem Telefon jetzt `max-w-[11rem]`; der Test misst abgeschnittenen Auswahltext in allen Ansichten.
+- **Tests:** Neuer Test „every text field has at least 16 px“ (vorher rot, jetzt grün), Deploy-Test neu. Lokal grün: `mobile-wide-card` 10/10 (WebKit, Chromium), `deploy-tab` 24 grün + 2 übersprungen (beide), `question-overflow` 7/7 (Chromium; WebKit überspringt ihn wegen Passkey). Bildtest nur mit `ZOOM_SHOTS=<dir>`: Antwortfeld angetippt, roter Rahmen = was iOS nach dem Zoom noch zeigt.
+- **Offen:** Frage `1C9CF90B` (wo Lino es sah) bleibt zur Bestätigung auf dem echten iPhone.
+
+## 05.12.2026: ChatGPT als MCP-Client verbindet (Karte `D59716DA`, f-be638e80, Branch `k6/chatgpt-oauth`; kein Deploy)
+
+- Ursache (nicht live belegt): Server-Logs und Datenbank des Live-Servers sind ohne Eingriff nicht lesbar (kein Zugang aus dieser Sitzung), OpenAI dokumentiert keine `Origin`-Header. Belegt ist nur der Kartenbefund: Grant 575C1152 „ChatGPT“ hat ein leeres `lastUsedAt`, also kam nach der Freigabe kein `/mcp`-Aufruf mit Token durch (`touch` läuft erst nach `validateOrigin` und Bearer-Prüfung). Zwei Kandidaten passen dazu, beide sind lokal nachgestellt und behoben:
+  1. `Origin: https://chatgpt.com` an `/mcp` → `403` vor der Token-Prüfung. Quelle: moritzbrantner/formal-logos PR #2045 („hosted MCP clients (claude.ai, ChatGPT) send an `Origin` header … answered `403 origin not allowed`“, Fix: `https://chatgpt.com,https://chat.openai.com` zulassen). Gegenbeleg: Moonbot-Tech/MoonTerminal Issue #1433, dort trugen ChatGPTs Server-Aufrufe (`Python aiohttp`) kein `Origin`.
+  2. Token-Anfrage mit `client_id` nur per HTTP-Basic → vorher `400`, weil `client_id` im Formular Pflicht war.
+- Widerspruch „403 beim Erkennungsaufruf“ ↔ „Freigabeseite kam“: aufgelöst. ChatGPT findet die OAuth-Metadaten auch ohne `/mcp`: Laut OpenAI Apps SDK („Authentication“) und den Logs in #1433 fragt es `/.well-known/oauth-protected-resource` bzw. `/.well-known/oauth-authorization-server` direkt ab; diese Endpunkte prüfen kein `Origin`. Registrierung und Freigabe gehen also in jedem Fall, scheitern kann erst Token oder `/mcp` nach dem Token. Die frühere Aussage „ChatGPT ruft `/mcp` mit Origin, 403 schon beim Erkennungsaufruf“ war als Tatsache formuliert und ist zurückgenommen.
+- Fix: Origins gehosteter Clients an `/mcp` (`MCPController.clientOrigins`: chatgpt.com, chat.openai.com; andere Browser-Origins weiter `403`), `client_id` am Token-Endpunkt auch per HTTP-Basic. Keine ChatGPT-eigene Projektpflicht (Lino 4.12. 14:50: „Kubus kann drinnen bleiben“); Freigabeseite unverändert. Vertrag `oauth-mcp.yaml` 1.38.0, Anleitung [CHATGPT-VERBINDEN.md](CHATGPT-VERBINDEN.md), Entscheidung in `ENTSCHEIDUNGEN.md`.
+- Prüfung: Swift-Tests zuerst rot (Beleg `docs/belege/2026-12-05-chatgpt-rot.log`: 403 statt 401/200, Basic 400), dann grün. E2E `chatgpt-connect` (Registrierung → Freigabe → Token → initialize → tools/list → list_projects) und `oauth-consent` über `scripts/web-check.sh`. Grüner CI-Lauf: siehe PR.
+- Offen: Live-Bestätigung mit echtem ChatGPT nach Linos Deploy; erst dann ist klar, welcher der beiden Kandidaten es war.
+
+## Nachtrag 05.12.2026: Abnahme Runde 4 zu Review-Anhängen (Karte `4667F414`, f-c08545c4; Branch `t3/review-anhaenge-4`, nur PWA, kein Deploy)
+
+- **Bilder prüfen sich selbst:** `web/e2e/review-attachments.spec.ts` scrollt jede Szene so, dass das Versprochene ganz und unverdeckt im Bild ist, und prüft das vor der Aufnahme (Ecken per `elementFromPoint`, frei von Kopfleiste und unterer Navigation): PDF-Kachel in „Für dich“, „Seite 1 von 2“ in der PDF-Ansicht, PDF-Kachel der Übersichtskarte, Köpfe von Review und Liste.
+- **Handy:** Die Review-Liste mit 11 Dateien passt nicht auf einen Bildschirm; sie steht in zwei Bildern (`liste-handy-*` Kopf, `liste-pdf-handy-*` PDF-Kachel mit „Alle 11 Dateien zeigen“).
+- **Test „Erneut versuchen“:** PDF-Download schlägt einmal fehl, Fehlertext erscheint, „Erneut versuchen“ lädt beide Seiten (`pdf-page-label` „Seite 1 von 2“).
+- **Nicht geändert:** PDF-Kachel wechselt beim Aufklappen die Position (Dokumente zuerst würde die vom Agenten genannte Reihenfolge umdrehen); PDF-Text am Handy klein (Zoom mit zwei Fingern).
+- Lokal: review-attachments 11/11, card-window-acceptance 16/16 grün.
+
+## 05.12.2026: Sperre auf dem Standardweg erklärt (Nachforderung f-84961703, Karte `6D52838B`, Branch `feat/deploy-sperre-standardweg`; nur PWA, kein Deploy)
+
+- Abnahme „Needs changes“: Erklärung, Diff und „Als Pull Request holen“ standen nur im Verlauf. Neu ist `DeployLockBox.svelte`, eine gemeinsame Sperr-Box für die Verlaufskarte und den Freigabedialog. Im Dialog steht das Kästchen „Server-Änderung überschreiben“ in der Box (B1).
+- Der Kasten „Vorschlag wartet auf Freigabe“ zeigt die Sperre in einer Zeile (`pendingLockText`, z. B. „Gesperrt: 1 Server-Änderung, steht nicht im Repo“) (B1).
+- Die Empfehlung nennt den Weg zum Überschreiben dort, wo sie steht: im Dialog „unten … anhaken“, im Verlauf „„Vorschlag prüfen“ öffnen …“. Ohne Freigaberecht fehlt der Satz (B4).
+- „Unterschied ansehen“ ist ein umrandeter Knopf mit Symbol und 44 px Höhe am Handy (B5).
+- Einheitlich „Server-Änderung“: Titel, Sperrzeile, Chip und Kästchen; der Chip „Alter Stand“ heißt jetzt „Ersetzt alten Stand“ (B6).
+- „Als Pull Request holen“ aus dem Dialog schließt ihn und zeigt das Ergebnis im Abgleich.
+- E2E-Aufnahmen: Übergänge abgeschaltet, das Fenster wächst nur bis zur Inhaltshöhe, auch bei 1280 px (B2, B3, B8). Neue Zustände sind der Normalfall ohne Sperre, der Abgleich mit wartendem gesperrtem Vorschlag, der Freigabedialog (mit Diff) und der Zustand nach dem Pull Request (B7).
+
+## 05.12.2026: Ein Vorschlag je Ziel, Sperre nur für Fremdes (Karte `6D52838B`, f-84961703, Branch `feat/deploy-vorschlaege-ersetzen`; kein Deploy)
+
+- Wird ein Deploy-Vorschlag angefragt (`request_deploy`/REST), werden ältere offene Pläne desselben Ziels „überholt“ (`superseded`, `supersededBy`). Die Antwort nennt sie in `replaced`. Freigeben eines überholten Plans gibt 409 `deploy_plan_superseded`. Migration `AddDeployPlanSupersededBy`.
+- Ist der Serverinhalt einer Datei eine Fassung aus dem Git-Verlauf des hochzuladenden Commits, sperrt `server_changed`/`unknown_server_state`/`server_newer` nicht mehr; Grund „older“. Das gilt für alte Stände ebenso wie für gepullte und gemergte Serveränderungen. Verglichen wird über die Git-Blob-ID (roh, LF, CRLF), höchstens 10 Fassungen je Datei und 60 GitHub-Aufrufe (`DeployHistory`). Antwortet GitHub nicht, bleibt die Sperre. Der Abgleich zeigt solche Dateien als „older“ statt „conflict“.
+- PWA: Die Sperre erklärt in Alltagssprache, was anders ist, ob etwas verloren geht und was zu tun ist. Dazu kommen „Unterschied ansehen“ (Diff) und „Als Pull Request holen“. Ein überholter Vorschlag nennt seinen Nachfolger.
+- Verträge `deploy.yaml` 1.19.0, `oauth-mcp.yaml` 1.35.0, Handbuch 1.84.0; Entscheidung in `docs/ENTSCHEIDUNGEN.md`.
+- Tests: `DeployProposalTests` (rot 13:41: 13 Fehlschläge in 3 von 4), vitest `deploy.test.ts`, echte E2E am Ende von `deploy-variant-a.spec.ts` (SFTP-Container, GitHub-Stellvertreter mit Branch `historie`). `testOnlyOneRunPerTargetAtATime` fragt den zweiten Plan nun während des Laufs an, sonst wäre der erste überholt.
+- Randbefund: `scripts/deploy-pwa-e2e.sh` (`deploy-targets.spec.ts`) ist seit dem Deploy-Reiter (`c1269a7e`, 2.12.) im ersten Test rot (`deploy-empty` fehlt) und läuft nicht in der CI. Nicht in dieser Runde behoben.
+
+## Nachtrag 05.12.2026 – Anhang-Namen und „überholt“ (Karte `6E62CE6E` Punkte 2–4, f-3e38b50f; Branch `k6/anhang-namen-ueberholt`, kein Deploy)
+
+- PWA-Anhänge: Name in der Mitte gekürzt (Revision und Endung sichtbar), bei Verwechslungsgefahr voll; Tooltip und Tippen zeigen den vollen Namen; „Hochgeladen TT.MM.JJJJ, HH:MM“.
+- Überholt: Spalte `attachments.superseded_at` (Migration `AddAttachmentSuperseded`), REST `POST /v1/attachments/{id}/superseded`, MCP `mark_attachment_superseded`; Anhänge tragen `createdAt`/`supersededAt` (`attachments.yaml` 1.3.0, `oauth-mcp.yaml` 1.35.0, Handbuch 1.85.0, Plugin 1.9.0). PWA: Knopf „Als überholt markieren“/„Wieder gültig“, Gruppe „Überholt (n)“ eingeklappt und ausgegraut.
+- Tests: `AttachmentSupersededTests` (Swift), `web/tests/attachmentNames.test.ts` (Vitest), `web/e2e/attachment-names.spec.ts` (11 ähnliche PDFs, Agent markiert per MCP, Person per PWA).
+- Punkt 1 (Anhänge am Review) kam mit Karte 4667F414 (PR #58, gemergt); das Handbuch verweist im Abschnitt „Replacing a file“ auf `attachmentIDs`.
+- Nach k1-Nachforderung (PR #74) gemergt: auch die Review-Kacheln (`ReviewFiles`, ab 3 Dateien) kürzen in der Mitte statt am Ende (Tooltip voller Name) und zeigen die Hochladezeit; Handbuch 1.85.0, weil main 1.83.0 und 1.85.0 belegt.
+- Offen: Apple-App zeigt „überholt“ noch nicht (nur PWA beauftragt).
+
+## Nachtrag 05.12.2026: Abnahme Runde 3 zu Review-Anhängen (Karte `4667F414`, f-c08545c4; Branch `t3/review-anhaenge-3`, nur PWA, kein Deploy)
+
+- **B4:** Bei mehr als sechs Dateien bleibt ein PDF unter den übrigen als Kachel sichtbar; E2E „more than six files: a PDF … still shows as a tile“ (rot auf main `sha-040fc1e`, grün).
+- **Kacheln:** Spalten richten sich nach der Breite des Kastens (Container-Abfrage), nicht nach dem Fenster; schmale Übersichtskarte zeigt zwei Spalten. Dateinamen brechen um (zwei Zeilen) statt abgeschnitten zu werden.
+- **PDF-Ansicht:** „Erneut versuchen“ nach Ladefehler, sichtbare „Seite n von m“ unter jeder Seite.
+- **Bilder neu:** viele-anhaenge (Zeile sichtbar), datei-chat (erste übrige Dateien), liste (mit PDF-Kachel), liste-alle, uebersichtskarte.
+
+## Nachtrag 05.12.2026: Einträge flackern nicht mehr nach Aktionen (Karte `82DC34E0`, f-2f32e840; Branch `t3/flackern`, nur PWA, kein Deploy)
+
+- **Ursache (zentral, drei Stellen im Datenfluss):**
+  - `CommandCenter.refresh()` verwarf Aufrufe, solange schon ein Nachladen lief. Das Nachladen nach der Aktion fiel weg, `settle` gab den Eintrag frei, die alte Liste zeigte ihn wieder, erst die nächste Live-Aktualisierung nahm ihn weg.
+  - Ein Lesezugriff, der vor oder während einer Schreibaktion startete, lieferte den alten Stand nach der Aktion aus.
+  - `settle.release` gab den Eintrag sofort frei; kam eine ältere Antwort danach, war er kurz wieder da.
+- **Fix:** `api.ts` liest geteilte GETs neu, wenn währenddessen geschrieben wurde (`freshRead`, höchstens 3 Versuche). `refresh()` merkt sich weitere Aufrufe und lädt danach noch einmal. `settle` hält erledigte Einträge 5 s versteckt (`HOLD_MS`); Rückgängig ruft `settle.forget`.
+- **Tests:** `web/e2e/no-flicker.spec.ts` (langsames Netz, Bild-für-Bild-Spur „sichtbar ja/nein“, fünf Fälle: Review annehmen, Frage beantworten, Frage weitergeben in „Für mich“; Review annehmen und Frage beantworten im Projekt-Überblick mit laufendem Nachladen). `web/tests/freshRead.test.ts`, `web/tests/settle.test.ts`.
+- **Rot auf main (lokal, Image `sha-41968ca`):** „handing a question over“ Spur `[true]` (blieb stehen); Überblick allein: „accepting a review while a refresh is loading“ Spur `[true, false, true, false]` (weg, wieder da, weg). **Grün mit Fix:** no-flicker 5/5, answer-no-jump 4/4, review-undo, assignment 18/18; vitest grün, svelte-check 0 Fehler.
+- **Bilder:** `design/flackern/` (Filmstreifen Handy, hell/dunkel, vorher/nachher; Skript `design/flackern/bilder.spec.ts`).
+- **Offen:** keine.
+
+## 05.12.2026: PWA mobil zu breit, nicht nachstellbar (Karte `0127E0DD`, f-bca90721; nur Test, kein Fix)
+
+- Neue E2E `web/e2e/mobile-wide-card.spec.ts`: iPhone-13-mini-Emulation (375 px, Touch), hell und dunkel, Chromium und WebKit. Geprüft werden Kartenfenster (Übersicht, Verlauf), „Für dich“, Projektliste und Board. Kein seitliches Scrollen, nichts ragt über den Rand, nichts wird abgeschnitten. Innen scrollende Leisten (Code, Reiter, Vorschaubilder, Board) sind erlaubt.
+- Karten: ein Nachbau (lange URLs, SHA, Pfade, Codeblock, Tabelle, 1600-px-Bild) und der anonymisierte Rohtext der Kundenkarte `C13C4A58` (Fixture `web/e2e/fixtures/wide-card-c13c4a58.json`, Review mit sechs Bildern 390/955/1280 px).
+- Ergebnis: 12/12 grün (WebKit 6, Chromium 6, vor und nach dem Anonymisieren). Der Fehler ist damit nicht nachgestellt; kein Fix auf Verdacht (Brain). Bleibt als Regressionstest.
+- Offen: Linos Antwort auf Frage `1C9CF90B` (wo genau zu breit). Die Deploy-Ansicht (Plan mit 335 Dateien) ist ungeprüft.
+
+## Nachtrag 05.12.2026: Nachforderung „Needs changes“ zu Review-Anhängen (Karte `4667F414`, f-c08545c4; Branch `t3/review-anhaenge-2`, nur PWA, kein Deploy)
+
+- **B1 PDF ansehen:** Eine Ansicht in der App für alle Anhänge (`components/files/FileViewer.svelte`): Bild groß, PDF Seite für Seite (pdf.js `pdfjs-dist` 4.10.38, erst beim Öffnen geladen, liest über `/download`). Gilt an der Review, unter „Anhänge“ und im Karten-Chat; Escape schließt nur die Ansicht.
+- **B5:** Jede Datei hat einen sichtbaren Knopf „Ansehen“ neben „Herunterladen“.
+- **B3 Einklappen:** eine Zeile `components/files/FoldToggle.svelte` an beiden Stellen: „Übrige Anhänge der Karte (n)“ und „Übrige Dateien im Chat (n)“. Beide zählen nur Dateien, die die Review nicht nennt; Datei-Nachrichten mit genannten Dateien bleiben im Chat sichtbar.
+- **Liste bleibt kurz:** Nennt eine Review mehr als zwei Dateien, zeigt `ReviewFiles` Kacheln (2/3/4 Spalten) statt großer Bilder.
+- **B2/B4/B7 Bilder:** `docs/screenshots/4667f414/<szene>-<handy|computer>-<hell|dunkel>.png` für review, uebrige, liste, pdf, fuer-dich, viele-anhaenge (210 Anhänge), datei-chat. Erzeugt von `web/e2e/review-attachments.spec.ts`.
+- **B6:** PR-Text #58 nennt jetzt Handbuch 1.82.0.
+
+## Nachtrag 05.12.2026 (30): Plätze-Lagebild, Runde 5 nach Abnahme R4 f-4db85d4a (Karte `42EBA1D0`; Branch `plaetze-lagebild-5`; kein Deploy)
+
+- A1: Mitglieder bekommen die Plätze, die das Brain nur als Zahl meldet, als Zahlen: `shared[].counts.hiddenRunning/-Free/-Blocked` (nur > 0; Vertrag seats 1.7.0, additiv; MCP-Beschreibung von get_seats ergänzt). Vatys Platzzeile = Linos bei derselben Meldung: „1 von 26 Plätzen frei · 24 belegt · 1 gesperrt · 19 davon ohne Kachel“ (7 Kacheln + 19). Keine Projekte, keine Notiz. Commit `8fda0a74`.
+- Belege: Swift rot 2 Fehlschläge (alter Server), grün Seats/MCP 200 (0 Fehler); Vitest rot 1, grün 1241; svelte-check 0; E2E seats-team 18 (neu: Zeile mit hiddenRunning 19, 1 übersprungen), seats-orchestrator 9 (Vaty-Zeile), -situation 7, seats 14, -instant 8, -queue 9. 4 Vaty-Bilder an `42EBA1D0` (Build `8fda0a74`).
+- Optional A2–A4 nicht angefasst; überholte Bilder (A5) und `tools/seats.py` übernimmt das Brain.
+
+## Nachtrag 05.12.2026 (29): Plätze-Lagebild, Runde 4 nach Abnahme R3 f-4db85d4a (Karte `42EBA1D0`; Branch `plaetze-lagebild-4`; nur PWA, kein Deploy)
+
+- N1: Platzzeile geht auf: „1 von 26 Plätzen frei · 24 belegt · 1 gesperrt · 19 davon ohne Kachel. 19 Plätze kommen nur als Zahl an, ohne Namen und Karte. Jeder Platz zählt einmal.“ „ohne Urteil des Brain“ entfällt; eine Kachel ohne Urteil heißt „ohne Einschätzung“. Gesperrte zählen jetzt in jeder Ansicht in der Zeile mit (auch Mitglieder), entgegen der früheren Auslassung aus `15E7AF83`. Commit `80a55a02`.
+- N2: Ganzseitenbilder warten, bis die Seitenhöhe nach dem Laden stillsteht (vorher teils nur Fensterhöhe); neues Bild rote Zeile ohne Grund.
+- N3: Fortschrittsnotiz korrigiert: Orchestrator-Seite (`idleWithWork.reason`, Notiz ohne Zählteile) ist auf Orchestrator-main `f4722f9c` noch NICHT umgesetzt; das übernimmt das Brain. Bis dahin zeigt die rote Zeile „Das Brain nennt keinen Grund.“
+- N6 (Nit): unauflösbare Frage-Referenz zeigt „Die Frage dazu ist schon beantwortet oder für dich nicht sichtbar.“ statt Rohcode.
+- Belege: Vitest rot 6 Fehlschläge, dann 1237 grün; svelte-check 0 Fehler; E2E seats-orchestrator 9, -situation 7, seats 14, -instant 8, -team 17 (1 übersprungen), -queue 9. 18 neue Bilder an `42EBA1D0` (Build `80a55a02`).
+- Offen: N5 (Nit, schwarzer Streifen unter der Handy-Leiste im Ganzseitenbild) nicht angefasst; der angebotene Sofort-Platz zählt weiter nicht in der Zeile (frühere Entscheidung).
+
+## Nachtrag 05.12.2026 (28): Plätze-Lagebild, Runde 3 nach Abnahme R2 f-4db85d4a (Karte `42EBA1D0`; Branch `plaetze-lagebild-3`, PR #57; kein Deploy)
+
+- N1 Kopf eindeutig: jeder Platz zählt einmal nach seinem eigenen Urteil (Zeile „X von N frei · M belegt · davon K ohne Urteil des Brain. Jeder Platz zählt einmal.“), vier Zellen. Der Notiz-Teil „arbeitet/wartet/hängt/frei“ und „Belegt N, M arbeiten“ wird ausgefiltert (`brainNote`). Absprache mit dem Brain (Kommentar 791E3FDE, Antwort 05.12.): `idleWithWork {free, ready, reason}` nur bei freien Plätzen trotz Arbeit, `reason` darf fehlen; das Brain baut das in `tools/seats.py`. `header.verdicts` bleibt, wird nicht angezeigt. Commits `e0b5aa5b`, `75b400a2`, `57cb15ef`.
+- N2 rote Zeile nennt `idleWithWork.reason`; ohne Grund „Das Brain nennt keinen Grund.“; `idleWithWork` ohne/leeren `reason` wird nicht mehr mit `invalid_seats` abgelehnt (Vertrag 1.6.0, Handbuch 1.83.0).
+- N3 Auftrag „vergeben: f-…“ zeigt die Karte des Platzes/Eintrags mit dieser f-ID; „Frage XXXXXXXX-XX“ wird zur offenen Frage aufgelöst (`questionID`, Fragetext, „Frage beantworten“ öffnet sie). N5 „Kontingent“ als sechstes Sperrwort (`quota`).
+- N4/N6: Handy-Ganzseitenbilder ohne verdeckende Leiste, jedes Bild mit „Hier prüfen: …“ (24 Anhänge an `42EBA1D0`, Build `57cb15ef`); Seitenleiste am Computer reicht bis unten.
+- Belege: Rot lokal gebündelt (alte Serverdateien zurückgesetzt): 11 Fehlschläge; grün: Swift 265 (0 Fehler), echte Meldung 200, 24/24 Plätze, 21/21 Urteile; E2E seats-orchestrator 9, -situation 7, seats 14, -team 17, -queue 9, -instant 5; Vitest 1180; svelte-check 0 Fehler.
+
+## Nachtrag 05.12.2026 (R3): Sofort-Platz nach dritter Abnahme (`0812C8D9`, f-1a854839; Branch `t3/k2-sofort-platz`; kein Deploy)
+
+- Auswahl und Suche am Sofort-Platz: zuletzt geänderte Karte zuerst (`GET /v1/search?sort=recent`, `discovery.yaml` 1.1.0).
+- Zustand heißt „Gewählt“ (Summenzeile „1 Karte gewählt“); „wartet“ bleibt Warteschlange und Prüfurteil. Bild „Mit Warteschlange“ mit belegtem Platz statt widersprüchlich freiem.
+- Bilder neu, mit Build im Dateinamen (`docs/screenshots/sofort-platz/`); 58 ältere Anhänge an der Karte sind überholt (nicht gelöscht, Linos Entscheidung).
+- Belege lokal: Suchtest erst rot, dann Swift 1503 (37 übersprungen, 0 Fehler); E2E seats-instant 9, seats 14, -situation 7, -team 17, -queue 9 (+1 übersprungen), -orchestrator 9; Vitest 1233; svelte-check 0 Fehler.
+- Nach dem Einmischen von `main` (PR #83, Summenzeile) die sechs Plätze-Specs erneut grün (9, 14, 7, 17, 9 +1 übersprungen, 9), Vitest 1241; Bilder neu mit Build `343a62c2`.
+- Offen beim Brain: `08F8989E` (der Orchestrator holt den Sofort-Platz noch nicht ab) und Bestätigung der Punkte „Offen vor dem Bau“.
+
+## Nachtrag 05.12.2026 (R2): Sofort-Platz nach zweiter Abnahme (`0812C8D9`, f-1a854839; nur PWA und Texte)
+
+- Der Sofort-Platz heißt mit Karte „Wartet auf Start“; „vergeben“ bleibt den Aufträgen ans Brain.
+- Gesperrter freier Platz sagt, dass eine Wahl erst nach der Freigabe durch das Brain geht. Die Auswahl zeigt ohne Eingabe offene Karten.
+- Die 8 Bilder des Builds `073d793f` an der Karte sind überholt (nicht gelöscht; Löschen entscheidet Lino).
+- Offen beim Brain: `08F8989E`, Bestätigung der Punkte „Offen vor dem Bau“.
+
 ## 05.12.2026: Review nennt die anzusehenden Anhänge (Karte `4667F414`, f-c08545c4, Branch `k1/review-anhaenge`)
 
 - `request_review` (MCP und REST) nimmt optional `attachmentIDs` (1 bis 20 fertige Anhänge derselben Karte, jeder Typ; sonst 422 `invalid_review_attachments`). Vertrag `command-center.yaml` 1.15.0, Handbuch 1.82.0, Migration `AddReviewAttachments`.
@@ -60,6 +286,23 @@
 - Beleg B1: die echte Meldung von `tools/seats.py` (4.12. 23:40, unverändert) an eine Wegwerfinstanz: `PUT /v1/seats` 200, kein `invalid_seats`, 24/24 Plätze, 21/21 Urteile (`E2E_SEATS_REAL_REPORT=<datei>`, Spec `seats-real-report`).
 - Offen für die Orchestrator-Seite: `orders` als eigene Liste senden (die Brücke über `queue` ist Übergang); „wartet grundlos“ in `header.verdicts` getrennt zählen.
 
+## Nachtrag 05.12.2026: Nachforderung zu UX-Schritt 6 (`CA6A7FE4`, f-23bb867c; Branch `k2/ux-s6-nachforderung`; nur PWA, kein Deploy)
+
+- „Agenten-Zugriff“ verbindungszentriert (Zeile je Verbindung, Schalter „Vollmacht“), Knöpfe in „Berechtigungen“ springen zum Abschnitt, eine Überschrift je Abschnitt, Konten am Handy lesbar, „Abmelden“ auf Konto, Fehlermeldungen nennen „Agenten-Zugriff“.
+- Test zuerst rot: `7676390e` sowie einzeln lokal (Vollmacht ohne Projekt, Ladezustand, Speicherfehler in der Zeile, Fehlertext).
+- Selbstabnahme: „Projekte: keine“ statt „–“, Pfad in Hilfe Schritt 4 (`0f9c3d0d`); Einstellungen zweispaltig erst ab 1024 px, damit bei 768 px nichts seitlich scrollt, Rückweg „Alle Einstellungen“ als volle Tippfläche (`2dee2a8f`). Je zuerst rot.
+- Beobachtet: `connection-requests.spec.ts:404` einmal unter Last an der 5-s-Grenze rot, danach zweimal allein grün.
+- Befunde, Bilder, Startanleitung, Sicherheitsprüfung: `design/ux-konzept/schritt-6/`.
+- Nach dem Merge (`ce46f402`): `assistant-chat.spec.ts:301` war auf `main` seit `a1f6132a` wechselnd rot. Ursache aus Schritt 6: Nach einem Sprung zum Abschnitt zog eine Fenstergrößenänderung innerhalb von 5 s die Ansicht zurück. Eine Größenänderung beendet das Festhalten jetzt (Test in `settings-pages.spec.ts`, zuerst rot; Branch `k2/e2e-assistant-save`).
+
+## Nachtrag 05.12.2026: UX-Umbau Schritt 6, Einstellungen in 10 Seiten (`CA6A7FE4`, Erwartung f-23bb867c; nur PWA, kein Deploy)
+
+- Neu: 10 Einstellungsseiten mit Abschnitten und Sprungmarken, Seite „Agenten-Zugriff“; alte Adressen springen zum Abschnitt. Zuordnung [UX-EINSTELLUNGEN.md](UX-EINSTELLUNGEN.md), Entscheidung in ENTSCHEIDUNGEN.md.
+- Code: `web/src/lib/settingsNav.ts` (einzige Quelle), `SettingsView.svelte`, `routing.ts` (Anker). Kein Server-, Vertrags- oder Migrationsanteil.
+- Test zuerst rot: Commit `01b3542b` (`tests/settingsPages.test.ts`, `e2e/settings-pages.spec.ts`).
+- Gegenlesen ohne offene Funde, Bilder und Abnahme: `design/ux-konzept/schritt-6/`. E2E lokal je betroffener Spec grün.
+- Die damals offenen Punkte (doppelte Titel, „Teams verwalten“, verbindungszentrierte Ansicht) sind im Nachtrag darüber erledigt.
+
 ## Nachtrag 04.12.2026: Karte von Hand an den Sofort-Platz (`0812C8D9`, Erwartung f-1a854839; Backend + PWA, kein Deploy)
 
 - Neu: Auf der Plätze-Ansicht „Karte wählen“ am Sofort-Platz (Suche, ohne Drag-and-drop), „Vergeben“ mit „Zurücknehmen“. Entscheidungen: ADR 0049, Ergänzung.
@@ -72,6 +315,12 @@
 - Bilder (390 und 1280 px, hell und dunkel): `docs/screenshots/sofort-platz/`.
 - Gemergt am 05.12.: PR #43, `d0e9478d`. Auf `main` gruen: CI, Docker publish, Pages; E2E 136 von 137 Laeufen, alle Seat-Specs gruen. Rot nur `today-count` (seit PR #38, Fix in PR #52, nicht Teil dieser Karte).
 - Offen: Das Brain holt `instant` noch nicht ab (`08F8989E`); Server-Deploy bei Lino (neue Migration).
+
+## Nachtrag 05.12.2026 (30): Rückgängig-Banner am Handy einzeilig, 30 s (Karte `4411DBA1`, f-71834481)
+
+- `ReviewUndoToast` ist das einzige Rückgängig-Banner der PWA. Am Handy steht es einzeilig über der Tableiste und der Safe-Area: kurzer Text, „Rückgängig“, kein Countdown. Nach 30 s verschwindet es (`UNDO_BANNER_MS`, `bannerUntil`), nie später als das Server-Fenster. Das Kartenfenster behält „Rückgängig“ mit den 5 min des Servers (ENTSCHEIDUNGEN.md).
+- Tests: `e2e/review-undo` (Handy einzeilig ohne Countdown über der Tableiste; nach 31 s weg) rot gegen `sha-41968ca`, beide Fälle einzeln belegt, mit dem Fix 4/4 grün. `review-variants` 15/15 (der Toast zeigt keinen Countdown mehr, das Kartenfenster weiter „noch 4:…“), `sidebar-attention` 6/6 (1 übersprungen), vitest 1182/1182 inkl. `tests/undoBanner.test.ts`.
+- Bilder vorher/nachher (390/1280, hell/dunkel): `design/rueckgaengig-banner/`.
 
 ## Nachtrag 05.12.2026 (29): Abnahme Runde 2 zu UX-Schritt 3 (Karte `BF97A6C6`, f-c0fd8b89, „Needs changes“)
 
@@ -169,7 +418,8 @@
   - **Leerzeichen vor „·“:** Svelte kürzt Leerzeichen am Anfang eines `{#if}` weg, deshalb steht dort jetzt `{' · '}`. Betroffen sind 8 Stellen: CardDetailBody, ForYouView, CardReport, ProjectTransferDialog, DeployComparison (2×), QuestionAnswer und ReviewDecision (`354f2b4e`).
   - **Board-Karte:** Sie behält bewusst die Kurzform „geändert“. „zuletzt geändert gerade eben“ passt in schmalen Spalten nicht (E2E-Prüfung „nicht abgeschnitten“ war rot), die Begründung steht in `TaskTimes.svelte` (`197a2ac6`).
   - **Zeitangabe bricht nicht in sich um:** Am Handy stand „vor 2 / Std.“ auf zwei Zeilen, jetzt hat `<time>` `whitespace-nowrap` (Test `43574318`, Behebung `a57c5a3d`).
-  - **Bilder:** 8 neue Bilder „Runde 3“ aus einem gealterten Datensatz (Aufgabe vor 3 Tagen erstellt, vor 2 Std. geändert, Review vor 3 Std. angefragt, vor 2 Std. entschieden). Die 8 Bilder aus Runde 1 sind zum Löschen beantragt (delete_attachment); die Bestätigung durch Lino steht aus.
+  - **Nachtrag Abnahme R3 (N2):** In `DeployComparison.svelte` standen noch zwei Trennpunkte ohne `{' · '}` (Zeilen 502, 770); behoben in `6451b301`. Der Wächtertest `web/tests/separatorSpacing.test.ts` (`7f62d567`, zuerst rot) prüft alle `.svelte`-Dateien.
+  - **Bilder:** 14 neue Bilder „Runde 3“ aus einem gealterten Datensatz (Aufgabe vor 3 Tagen erstellt, vor 2 Std. geändert, Review vor 3 Std. angefragt, vor 2 Std. entschieden). Die 8 Bilder aus Runde 1 und die 14 aus Runde 2 sind zum Löschen beantragt (delete_attachment), die Bestätigung durch Lino steht aus. Bis dahin listet ein Kommentar an der Karte sie als überholt; Bildunterschriften lassen sich nachträglich nicht ändern.
 - **Prüfung:** Tests zuerst (`8dc87f74`, `43574318`), E2E jeweils rot belegt. E2E `timestamps` grün auf `e058cd3f` (= `a57c5a3d` vor dem Rebase): Chromium, WebKit und mobile Safari je 8/8. vitest timestamps 14/14, svelte-check 0 Fehler.
 - **Lehre:** Ein fremdes Wegwerf-Backend auf demselben Port lässt die E2E-Registrierung scheitern („Code ungültig“). Vor dem Start den Port prüfen.
 
@@ -298,6 +548,15 @@
   - B14 Merkmal „Kundenprojekt“ hängt an Linos Entscheidung C10D41E1.
   - Stufe 2 (Sofortbestätigung Sprache).
   - Schlüssel und Deploy bei Lino.
+## Nachtrag 04.12.2026 (25): Telefon T2, Fragen klären per Gespräch, Server-Teil (Karte `47829A7A`, f-7b3c1ef3; Branch `t3/t2u-server`, PR #35, kein Deploy)
+
+- **Deploy-Plan T1-5 + T2-U (ein Deploy):** `docs/telefon-t2/FRAGEN-PER-GESPRAECH.md`, Abschnitt „Deploy-Plan“ (Image, Secret, stack.env, Proxy-WebSocket ≥ 35 Min., update.sh, Smokes, Rückweg). Realtime-Smoke gegen echtes OpenAI noch offen (Frage 463CB8A9), sonst Schritt nach dem Deploy.
+- Neuzuschnitt Lino 15:20 (Kommentar 74CB3535): erster Stand „Fragen klären per Gespräch“, nur Weg OpenAI Realtime vom Server. Wegwahl, Weg lokal, Rückfrage bei Mac-Ausfall zurückgestellt (Code entfernt).
+- Neu: Start mit Tagesordnung (blockierend zuerst, dann Projekt, älteste; Kubus gefiltert), Optionen mit Empfehlung, `propose`/`confirm` (Speichern erst nach Ja, Vermerk „per Telefon“), `later`, Einzelheiten für „erklär genauer“, Zusammenfassung in #brain; Realtime-Proxy mit Werkzeugen und Knöpfen, Barge-in, Klasse C, Kosten und Grenze mit T1-5; Recht „Sprache nutzen“ (`voice_grants`); Messprotokoll CSV. Vertrag `voice.yaml` 1.6.0, Blatt `docs/telefon-t2/FRAGEN-PER-GESPRAECH.md`, ADR 0030 Nachtrag, ENTSCHEIDUNGEN.
+- Tests zuerst rot: `806a1996` (alter Zuschnitt), `e7ece0d8` (neuer Zuschnitt, CI rot). Umsetzung `62f029cb`. Lokal kein sparsam-Platz; Nachweis über CI auf PR #35.
+- Migration `CreateVoiceConversations` (additiv: `voice_grants`, `voice_conversations`, `voice_agenda_steps`, `voice_turns`).
+- Offen: Deploy (Lino; Reverse-Proxy muss WebSocket-Upgrade für `/v1/voice/conversations/*/stream` durchlassen); App-Teil (Apple-Repo); echter OpenAI-Aufruf nicht geprüft (kein Schlüssel in der Session); Weg lokal als nächster Stand.
+
 ## Nachtrag 04.12.2026 (23): Telefon T1-5, OpenAI-Stimme vom Server (Karte `E0D21E27`, Erwartung f-af159cb8; Backend, kein Deploy)
 
 - Neu: `POST /v1/runner/voice/jobs/{id}/speech` (WAV), Kosten je Person und Monat (`voice_speech_usage`, Grenze 5 EUR), Schlüssel nur aus der Umgebung, Export `speechUsage`, Overlay `stack.openai.yaml` (`OPENAI_TTS_ENABLED`). Vertrag `voice.yaml` 1.5.0, ADR 0030 Nachtrag T1-5, ENTSCHEIDUNGEN Nr. 17. Migration `AddVoiceSpeech` (additiv).

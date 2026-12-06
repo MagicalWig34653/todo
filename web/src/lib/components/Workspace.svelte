@@ -33,7 +33,7 @@
 	import Plus from '@lucide/svelte/icons/plus';
 
 	// Start on the view named by the URL: mounting "Für dich" first (and fetching its feed) just to replace it was wasted work.
-	const initialRoute = parseRoute(location.pathname, location.search);
+	const initialRoute = parseRoute(location.pathname, location.search, location.hash);
 	let view = $state<RouteView | 'notfound'>(initialRoute.view);
 	let routeSub = $state<ProjectSub | undefined>(initialRoute.sub);
 	let routeArea = $state<string | undefined>(initialRoute.area);
@@ -83,7 +83,7 @@
 	function syncUrl(push: boolean) {
 		if (push) cardDetail.leave();
 		const path = buildPath(currentRoute());
-		if (path === location.pathname + location.search) return;
+		if (path === location.pathname + location.search + location.hash) return;
 		if (push) history.pushState(null, '', path);
 		else history.replaceState(null, '', path);
 	}
@@ -112,7 +112,7 @@
 		applyRoute(initial);
 		if (initial.view !== 'notfound') syncUrl(false);
 		const pop = () => {
-			const route = parseRoute(location.pathname, location.search);
+			const route = parseRoute(location.pathname, location.search, location.hash);
 			// A tab route can change within the same project. Card-only history keeps the current page mounted.
 			if (
 				route.view === 'project' && view === 'project' && route.projectID === selectedID &&
@@ -174,11 +174,6 @@
 	function accountArea(area: string | undefined) {
 		routeArea = area;
 		syncUrl(true);
-	}
-	function accountNav(target: 'teams' | 'agents' | 'general' | 'project', projectID?: string) {
-		if (target === 'project' && projectID) openProject(projectID);
-		else if (target === 'general') accountArea(undefined);
-		else accountArea(target === 'teams' ? 'teams' : 'agenten');
 	}
 	function share(p: Project) {
 		shareProject = p;
@@ -333,7 +328,7 @@
 					{:else if view === 'activity'}
 						{#await import('./ActivityView.svelte')}{@render viewSkeleton()}{:then m}<m.default onopen={openProject} />{/await}
 					{:else if view === 'account'}
-						{#await import('./SettingsView.svelte')}{@render viewSkeleton()}{:then m}<m.default area={routeArea} onarea={accountArea} onnav={accountNav} />{/await}
+						{#await import('./SettingsView.svelte')}{@render viewSkeleton()}{:then m}<m.default area={routeArea} onarea={accountArea} onproject={openProject} />{/await}
 					{/if}
 				</div>
 			{/if}

@@ -6,6 +6,11 @@
 export const CONFIRM_MS = 200;
 /** Length of the collapse transition in SettleSlot: a card leaves the list only after it, so nothing below moves at once. */
 export const COLLAPSE_MS = 200;
+/**
+ * A done entry stays hidden this long after `release` (card 82DC34E0): a list that still holds the old state (another view,
+ * a refresh that was already running) must not show it again before its next reload drops it.
+ */
+export const HOLD_MS = 5_000;
 
 export const settleKey = {
 	question: (id: string) => `question:${id}`,
@@ -19,8 +24,11 @@ export const calm = () => typeof matchMedia !== 'undefined' && matchMedia('(pref
 export const motionMs = (ms: number) => (calm() ? 0 : ms);
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const DIALOG_POLL_MS = 500;
+const dialogOpen = () => typeof document !== 'undefined' && !!document.querySelector('[role="dialog"]');
 
-type Entry = { text: string; gone: boolean };
+/** `at`: when the action started (the tap, ms): a server counter asked before that still counts the entry, one asked later does not. */
+type Entry = { text: string; gone: boolean; at?: number };
 
 class Settle {
 	#entries = $state<Record<string, Entry>>({});
@@ -36,19 +44,31 @@ class Settle {
 	}
 
 	/**
+	 * How many done entries whose key starts with `prefix` started after `since` (ms): a server counter asked before the tap
+	 * still counts them (card 82DC34E0, "N warten auf dich" stayed on the old number until the next reload). Counted from the
+	 * tap, not the collapse: a fast server (< CONFIRM_MS) already left the entry out of a counter asked in between.
+	 */
+	goneAfter(prefix: string, since: number): number {
+		let n = 0;
+		for (const [k, e] of Object.entries(this.#entries)) if (e.gone && k.startsWith(prefix) && (e.at ?? 0) > since) n++;
+		return n;
+	}
+
+	/**
 	 * Shows `text` over the slot at once, collapses it after `CONFIRM_MS` unless `request` already failed, and rolls back
 	 * when it fails. The entry stays after success until `release`, so a slow reload never brings the card back.
 	 */
 	async run(key: string, text: string, request: () => Promise<boolean>, confirmMs = CONFIRM_MS): Promise<boolean> {
 		if (this.#entries[key]) return false;
-		this.#entries[key] = { text, gone: false };
+		const at = Date.now();
+		this.#entries[key] = { text, gone: false, at };
 		let result: boolean | undefined;
 		const pending = request().then((ok) => (result = ok));
 		await wait(confirmMs);
-		if (result !== false && this.#entries[key]) this.#entries[key] = { text, gone: true };
+		if (result !== false && this.#entries[key]) this.#entries[key] = { text, gone: true, at };
 		const ok = await pending;
 		if (!ok) {
-			this.release(key);
+			this.forget(key);
 			return false;
 		}
 		// The slot is collapsed: wait for the end of the transition before the caller drops the card from its list.
@@ -56,8 +76,28 @@ class Settle {
 		return true;
 	}
 
-	/** After the list reloaded: the key may show again (for example a review whose decision was undone). */
+	/**
+	 * After the caller's list reloaded. A done (collapsed) entry stays hidden for `HOLD_MS`, so an older state elsewhere
+	 * cannot bring it back for a moment; an entry that never collapsed shows again at once.
+	 */
 	release(key: string) {
+		const entry = this.#entries[key];
+		if (!entry?.gone) {
+			delete this.#entries[key];
+			return;
+		}
+		// Lists behind an open dialog do not reload (live refresh defers them until it closes, see liveRefresh `busy`): the hold
+		// starts once no dialog is open, so closing the card window does not show the old list for a moment.
+		const hold = () => {
+			if (this.#entries[key] !== entry) return;
+			if (dialogOpen()) setTimeout(hold, DIALOG_POLL_MS);
+			else setTimeout(() => this.#entries[key] === entry && delete this.#entries[key], HOLD_MS);
+		};
+		hold();
+	}
+
+	/** Shows the entry again at once: a failed action, or a decision that was undone. */
+	forget(key: string) {
 		delete this.#entries[key];
 	}
 }

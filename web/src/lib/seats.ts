@@ -15,7 +15,8 @@ const KIND_ORDER: SeatKind[] = ['claude', 'codex', 'instant'];
 /** An own seat or one a team member shares (filtered by the server). */
 export type AnySeat = Seat | SharedSeat;
 export interface SeatGroup<T extends AnySeat = Seat> { kind: SeatKind; seats: T[] }
-export interface SeatCounts { running: number; free: number; blocked: number; assigned?: number }
+/** `hiddenRunning`: of `running`, the seats without tile (only in a member's counts, see sharedSeatCounts). */
+export interface SeatCounts { running: number; free: number; blocked: number; assigned?: number; hiddenRunning?: number }
 export type Tone = 'ok' | 'warn' | 'bad' | 'none';
 
 /** Claude seats, then the Codex seat, then the instant seat; seats stay in the reported order, empty groups are left out. */
@@ -67,11 +68,19 @@ export function seatCounts(seats: readonly AnySeat[], header: Pick<SeatsHeader, 
 	}
 	return c;
 }
-/** "2 von 5 Plätzen frei · 2 belegt" (no count of blocked seats, card 15E7AF83: their tiles say why); the total is the number of seats shown. Same line for the owner and for members. */
+/** A member's counts (Abnahme f-4db85d4a R4 A1): the shared tiles plus the seats the owner's Brain reports only as a number, so the line
+ * matches the owner's; the server sends those as numbers only. */
+export function sharedSeatCounts(b: Pick<SharedSeats, 'seats' | 'counts'>): SeatCounts {
+	return { ...seatCounts(b.seats, b.counts), hiddenRunning: hidden(b.counts.hiddenRunning) };
+}
+/** "2 von 5 Plätzen frei · 2 belegt · 1 gesperrt": the total is the number of seats shown, and the parts add up to it (Abnahme f-4db85d4a R3 N1;
+ * card 15E7AF83 had left the blocked ones out, their tiles still say why). Same line for the owner and for members. */
 export function summaryText(c: SeatCounts): string {
 	const total = c.running + c.free + c.blocked + (c.assigned ?? 0);
-	const line = t(total === 1 ? 'seats.summaryOne' : 'seats.summary', { total, running: c.running, free: c.free, blocked: c.blocked });
-	return c.assigned ? `${line} · ${t('seats.summaryAssigned', { assigned: c.assigned })}` : line;
+	const parts = [t(total === 1 ? 'seats.summaryOne' : 'seats.summary', { total, running: c.running, free: c.free, blocked: c.blocked })];
+	if (c.blocked > 0) parts.push(t('seats.summaryBlocked', { blocked: c.blocked }));
+	if (c.assigned) parts.push(t('seats.summaryAssigned', { assigned: c.assigned }));
+	return parts.join(' · ');
 }
 
 const isShared = (s: AnySeat): s is SharedSeat => 'otherProject' in s;
@@ -140,13 +149,6 @@ const accountFormat = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 
 export function freeForBrainText(n: number | null | undefined): string | null {
 	if (!finite(n)) return null;
 	return n === 1 ? t('seats.accountsOne') : t('seats.accounts', { count: accountFormat.format(n) });
-}
-
-export function codexText(h: Pick<SeatsHeader, 'codexUsedPct' | 'codexAllowedPct'>): string | null {
-	const parts: string[] = [];
-	if (finite(h.codexUsedPct)) parts.push(t('seats.codexUsed', { pct: Math.round(h.codexUsedPct) }));
-	if (finite(h.codexAllowedPct)) parts.push(t('seats.codexAllowed', { pct: Math.round(h.codexAllowedPct) }));
-	return parts.length ? parts.join(' · ') : null;
 }
 
 /** The same share as two lines for the header tile: one line wrapped at random in the 4-column grid at 1280 px. */

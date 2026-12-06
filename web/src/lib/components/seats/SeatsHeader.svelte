@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { SeatsHeader } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
+	import { brainNote } from '#lib/seatsSituation.js';
 	import { ampelInfo, codexLines, freeForBrainText, nextResetText, type SeatCounts, summaryText } from '#lib/seats.js';
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
@@ -8,13 +9,14 @@
 	import CircleHelp from '@lucide/svelte/icons/circle-help';
 
 	/** Top of the page: quota ampel, accounts free for the Brain, Codex share, next reset, the Brain's note and the seat summary. `ref` follows the server clock. */
-	let { header, counts, ref }: { header: SeatsHeader; counts: SeatCounts; ref: Date } = $props();
+	/** `summary` false: the seat line stands in the situation head instead, beside the numbers it adds up to (Abnahme R2 N1). */
+	let { header, counts, ref, summary = true }: { header: SeatsHeader; counts: SeatCounts; ref: Date; summary?: boolean } = $props();
 
 	const ampel = $derived(ampelInfo(header.ampel));
 	const free = $derived(freeForBrainText(header.freeForBrain));
 	const codex = $derived(codexLines(header));
 	const reset = $derived(nextResetText(header.nextReset, ref));
-	const note = $derived(header.note?.trim() || '');
+	const note = $derived(brainNote(header.note));
 	const tone = {
 		ok: 'bg-success-soft text-success border-success/40',
 		warn: 'bg-warning-soft text-warning-ink border-warning/40',
@@ -53,5 +55,5 @@
 		{/if}
 	</dl>
 	{#if note}<p class="bg-muted/60 rounded-xl border px-3.5 py-2.5 text-sm [overflow-wrap:anywhere]" data-testid="seats-note">{note}</p>{/if}
-	<p class="text-sm font-medium" data-testid="seats-summary" aria-label="{t('seats.summaryLabel')}: {summaryText(counts)}">{summaryText(counts)}</p>
+	{#if summary}<p class="text-sm font-medium" data-testid="seats-summary" aria-label="{t('seats.summaryLabel')}: {summaryText(counts)}">{summaryText(counts)}</p>{/if}
 </section>

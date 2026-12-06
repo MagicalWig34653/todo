@@ -2,24 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { ApiError, createApi, type FetchLike, type OAuthGrant, type Project } from '../src/lib/api';
 import { de } from '../src/lib/i18n/de';
 import {
-	MAX_PROJECTS,
 	auditCardParam,
 	auditKindKey,
 	diffMandate,
 	eligibleGrants,
-	filterProjects,
 	mandateErrorKey,
 	mandateFor,
 	mandateStatus,
 	prefillProjects,
 	projectLabels,
 	resolveScope,
-	saveKind,
-	selectionProblem,
-	toggleProject,
 	type BrainMandate
 } from '../src/lib/brainMandate';
-import { findEntry, normalizeArea, settingsPath } from '../src/lib/settingsNav';
+import { findEntry, findSection, normalizeArea, settingsPath } from '../src/lib/settingsNav';
 
 const project = (id: string, name: string, parentID: string | null = null): Project => ({ id, name, parentID, version: 1 });
 const grant = (id: string, over: Partial<OAuthGrant> = {}): OAuthGrant => ({ id, client_id: `${id}-client-xyz`, scopes: [], project_ids: [], revoked: false, ...over });
@@ -62,32 +57,6 @@ describe('eligible connections', () => {
 			grant('b', { name: 'Zeta' }), grant('r', { name: 'Alt', revoked: true }), grant('a', { client_name: 'Codex' })
 		]);
 		expect(list.map((g) => g.id)).toEqual(['a', 'b']);
-	});
-});
-
-describe('project picking', () => {
-	it('finds by words in any case, over the whole path, sorted by label', () => {
-		expect(filterProjects(projects, '').map((p) => p.id)).toEqual(['P1', 'P4', 'P2', 'P3']);
-		expect(filterProjects(projects, 'BETA').map((p) => p.id)).toEqual(['P4', 'P2']);
-		expect(filterProjects(projects, 'alpha beta').map((p) => p.id)).toEqual(['P4']);
-		expect(filterProjects(projects, 'nichts')).toEqual([]);
-	});
-	it('toggles one id without touching the others', () => {
-		const a = toggleProject(new Set(['x']), 'y');
-		expect([...a].sort()).toEqual(['x', 'y']);
-		expect([...toggleProject(a, 'x')]).toEqual(['y']);
-	});
-	it('refuses a 201st project but always allows removing', () => {
-		const full = new Set(Array.from({ length: MAX_PROJECTS }, (_, i) => `p${i}`));
-		expect(MAX_PROJECTS).toBe(200);
-		expect(toggleProject(full, 'extra').size).toBe(MAX_PROJECTS);
-		expect(toggleProject(full, 'p0').size).toBe(MAX_PROJECTS - 1);
-	});
-	it('needs a connection and 1 to 200 explicit projects (no "all")', () => {
-		expect(selectionProblem('', new Set(['p']))).toBe('grant_required');
-		expect(selectionProblem('g', new Set())).toBe('projects_required');
-		expect(selectionProblem('g', new Set(Array.from({ length: 201 }, (_, i) => `p${i}`)))).toBe('too_many');
-		expect(selectionProblem('g', new Set(['p']))).toBeNull();
 	});
 });
 
@@ -135,25 +104,6 @@ describe('form prefill', () => {
 	});
 });
 
-describe('how to save', () => {
-	const next = { grantID: 'G2', projectIDs: ['P2'] };
-	it('first grant without a mandate needs no confirmation step', () => {
-		expect(saveKind(null, next)).toBe('first');
-		expect(saveKind(undefined, next)).toBe('first');
-	});
-	it('a revoked or void mandate gives nobody power, so granting again is a plain save', () => {
-		expect(saveKind(mandate({ active: false, revokedAt: '2026-11-19T09:00:00Z' }), next)).toBe('first');
-		expect(saveKind(mandate({ active: false }), next)).toBe('first');
-	});
-	it('changing the projects of an active mandate needs the confirmation diff (other connections are not touched)', () => {
-		expect(saveKind(mandate(), { grantID: 'G1', projectIDs: ['P2'] })).toBe('replace');
-		expect(saveKind(mandate(), { grantID: 'G1', projectIDs: ['P1', 'P2'] })).toBe('replace');
-	});
-	it('the very same active mandate is "unchanged"', () => {
-		expect(saveKind(mandate(), { grantID: 'g1', projectIDs: ['p1'] })).toBe('unchanged');
-	});
-});
-
 describe('error messages', () => {
 	it('maps the documented answers to German texts that exist', () => {
 		const key = (status: number, reason?: string) => mandateErrorKey(new ApiError(status, reason));
@@ -172,12 +122,11 @@ describe('error messages', () => {
 
 describe('mandate page texts', () => {
 	it('say that the mandate also covers plans, with a mandatory quote and never for an own plan', () => {
-		expect(de['settings.brain-vollmacht.description']).toContain('Pläne');
 		expect(de['brainMandate.intro.allows']).toContain('Pläne freigeben oder Änderungen daran verlangen');
 		expect(de['brainMandate.intro.allows']).toContain('Pflichtzitat');
 		expect(de['brainMandate.intro.limits']).toContain('nie für Reviews oder Fragen, die die Verbindung selbst gestellt hat, und nie für Pläne, die sie selbst geschrieben hat');
 		expect(de['brainMandate.intro.limits']).toContain('keine fremden Reviews, Fragen oder Pläne entscheiden');
-		expect(findEntry('brain-vollmacht')?.keywords).toContain('plan');
+		expect(findSection('verbindungen')?.keywords).toContain('plan');
 	});
 });
 
@@ -201,13 +150,12 @@ describe('audit helpers', () => {
 });
 
 describe('settings entry', () => {
-	it('is reachable as /settings/brain-mandate with German texts', () => {
-		const e = findEntry('brain-vollmacht');
-		expect(e?.label).toBe('settings.brain-vollmacht');
-		expect(de[e!.label]).toBe('Brain-Vollmacht');
-		expect(de[e!.description]).toMatch(/\S/);
-		expect(settingsPath('brain-vollmacht')).toBe('/settings/brain-mandate');
-		expect(normalizeArea('brain-mandate')).toBe('brain-vollmacht');
+	it('is part of the connections: the old address leads there, found under "Vollmacht"', () => {
+		const e = findSection('verbindungen');
+		expect(de[e!.label]).toBe('Verbindungen & Vollmacht');
+		expect(normalizeArea('brain-mandate')).toBe('verbindungen');
+		expect(normalizeArea('brain-vollmacht')).toBe('verbindungen');
+		expect(settingsPath('verbindungen')).toBe('/settings/agent-access#connections');
 	});
 });
 

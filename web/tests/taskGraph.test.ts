@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
 	MAX_BUILD_PILLS,
 	PALETTE_SIZE,
-	buildTaskGraph,
 	edgePath,
 	filterGraph,
 	layoutGraph,
@@ -10,9 +9,12 @@ import {
 	milestoneState,
 	neighbourNode,
 	shortID,
+	type GraphFilter,
 	type GraphInput,
 	type GraphTask
 } from '../src/lib/taskGraph.js';
+
+const buildTaskGraph = (input: GraphInput, f: GraphFilter) => layoutGraph(filterGraph(input, f), f.now, input);
 
 const now = new Date('2026-11-03T12:00:00Z');
 const t = (id: string, over: Partial<GraphTask> = {}): GraphTask => ({ id, title: id, status: 'open', projectID: 'p', isFeature: false, ...over });

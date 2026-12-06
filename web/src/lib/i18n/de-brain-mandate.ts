@@ -1,7 +1,5 @@
-// German strings of the settings page "Brain-Vollmacht" (ADR 0032, lib/brainMandate.ts, settings/BrainMandatePage.svelte).
+// German strings of the Brain-Vollmacht in "Verbindungen & Vollmacht" (ADR 0032, lib/brainMandate.ts, settings/ConnectionsPage.svelte).
 export const deBrainMandate = {
-	'settings.brain-vollmacht': 'Brain-Vollmacht',
-	'settings.brain-vollmacht.description': 'Welche deiner Verbindungen in deinem Auftrag Reviews, Fragen und Pläne entscheiden darf, je Verbindung mit eigener Projektliste.',
 
 	'brainMandate.audit.kind.groupAdded': 'Projekt durch Gruppe hinzugekommen',
 	'brainMandate.audit.kind.groupRemoved': 'Projekt durch Gruppe weggefallen',
@@ -45,14 +43,14 @@ export const deBrainMandate = {
 	'brainMandate.loadFailed': 'Die Vollmacht konnte nicht geladen werden.',
 	'brainMandate.retry': 'Erneut versuchen',
 
-	'brainMandate.list.title': 'Vollmachten',
-	'brainMandate.current.empty.title': 'Keine Vollmacht erteilt',
-	'brainMandate.current.empty.text': 'Zurzeit darf keine Verbindung in deinem Auftrag entscheiden. Füge unten eine Vollmacht hinzu.',
 	'brainMandate.current.wasRevoked': 'Die letzte Vollmacht für „{name}“ wurde am {when} widerrufen.',
-	'brainMandate.current.edit': 'Projekte ändern',
-	'brainMandate.current.editFor': 'Projekte von „{name}“ ändern',
-	'brainMandate.current.regrant': 'Erneut erteilen',
-	'brainMandate.current.regrantFor': 'Vollmacht für „{name}“ erneut erteilen',
+	'brainMandate.current.edit': 'Vollmacht-Umfang ändern',
+	'brainMandate.current.editFor': 'Vollmacht-Umfang von „{name}“ ändern',
+	'brainMandate.switch': 'Vollmacht für „{name}“',
+	'brainMandate.switch.label': 'Vollmacht',
+	'brainMandate.off': 'Aus',
+	'brainMandate.details': 'Details',
+	'brainMandate.scope.empty': 'Kein Projekt im Umfang: Die Vollmacht wirkt zurzeit nirgends. Wähle mit „Vollmacht-Umfang ändern“ neue Projekte oder schalte sie mit dem Schalter aus.',
 	'brainMandate.current.projects': 'Projekte im Umfang',
 	'brainMandate.current.granted': 'Erteilt am',
 	'brainMandate.current.updated': 'Zuletzt geändert am',
@@ -81,13 +79,7 @@ export const deBrainMandate = {
 
 	'brainMandate.form.titleGrant': 'Vollmacht hinzufügen',
 	'brainMandate.form.titleChange': 'Vollmacht von „{name}“ ändern',
-	'brainMandate.form.connection': 'Verbindung',
-	'brainMandate.form.connectionHint': 'Wähle die Verbindung, die entscheiden soll (zum Beispiel das Brain oder Codex). Hat sie schon eine Vollmacht, änderst du deren Projekte. Nutzen mehrere Sitzungen dieselbe Verbindung, entscheiden alle in deinem Auftrag mit.',
-	'brainMandate.form.connectionNone': 'Du hast keine aktive Verbindung. Richte zuerst eine eigene Verbindung ein, zum Beispiel für das Brain oder Codex.',
-	'brainMandate.form.connectionSetup': 'Claude Code verbinden',
-	'brainMandate.form.holder': 'hat die Vollmacht',
-	'brainMandate.form.lastUsed': 'zuletzt benutzt {when}',
-	'brainMandate.form.neverUsed': 'noch nie benutzt',
+	'brainMandate.form.connectionHint': 'Nutzen mehrere Sitzungen dieselbe Verbindung, entscheiden alle in deinem Auftrag mit.',
 	'brainMandate.form.projects': 'Projekte',
 	'brainMandate.form.projectsHint': 'Wähle, wo entschieden werden darf: einzelne Projekte, Projektgruppen oder „alle meine außer“. Unterprojekte gehören nicht automatisch dazu.',
 	'brainMandate.form.search': 'Projekte suchen',
@@ -95,7 +87,6 @@ export const deBrainMandate = {
 	'brainMandate.form.noProjects': 'Du hast noch keine Projekte.',
 	'brainMandate.form.count': '{count} von {max} Projekten gewählt',
 	'brainMandate.form.clear': 'Auswahl leeren',
-	'brainMandate.form.problem.grant': 'Wähle eine Verbindung.',
 	'brainMandate.form.problem.projects': 'Wähle mindestens ein Projekt.',
 	'brainMandate.form.problem.tooMany': 'Es sind höchstens {max} Projekte möglich.',
 	'brainMandate.form.summaryOne': 'Zusammenfassung: „{name}“ darf in einem Projekt in deinem Auftrag entscheiden: {projects}.',

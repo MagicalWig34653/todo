@@ -200,7 +200,11 @@ enum ChatAssistant {
         if try await monthCostMicroUSD(db: db) >= Int64(app.settings.assistantMonthlyLimitUSD) * 1_000_000 { forward = "limit_reached" }
         if let reason = forward { record.outcome = "brain"; record.reason = reason }
         do { try await record.create(on: db) } catch { return .done(.skipped("already_handled")) }   // another replica was faster
-        if let reason = forward { return .done(.brain(reason)) }
+        if let reason = forward {
+            // Card 8727B0D2: the hand-over at the limit is a mark on the message too.
+            try await ReactionService.serverReceipt(target: .comment, id: commentID, taskID: comment.taskID, kind: .forwarded, note: "Brain", on: db)
+            return .done(.brain(reason))
+        }
         return .claimed(Claim(comment: comment, task: task, record: record, config: config))
     }
 
@@ -250,6 +254,10 @@ enum ChatAssistant {
         case .skipped(let reason): record.outcome = "brain"; record.reason = reason
         }
         try await record.update(on: db)
+        // Card 8727B0D2: the hand-over is a small mark on the person's message, not a hint text.
+        if record.outcome == "brain", let comment = try await TaskComment.find(record.commentID, on: db) {
+            try await ReactionService.serverReceipt(target: .comment, id: record.commentID, taskID: comment.taskID, kind: .forwarded, note: "Brain", on: db)
+        }
         return outcome
     }
 

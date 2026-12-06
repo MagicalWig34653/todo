@@ -16,6 +16,13 @@ extension MCPController {
                           "version": Schema.integer("Current comment version.", min: 1),
                           "body": Schema.string("New message text (Markdown, up to 10000 characters).")],
              required: ["taskID", "commentID", "version", "body"]),
+        Tool(name: "react_to_comment", scope: "comments:write",
+             description: "Put a small reaction on a chat message instead of replying: received (arrived), forwarded (passed on; note says to whom, required), working (on it) or done. A pure receipt is a reaction, never a message. Setting the same reaction again only updates its note.",
+             properties: ["commentID": Schema.uuid("Message (comment) id, see list_comments."),
+                          "reaction": Schema.string("What the reaction says.", values: ReactionKind.allCases.map(\.rawValue)),
+                          "note": Schema.string("Short text shown on hover; for forwarded: to whom (up to 200 characters).", maxLength: 200),
+                          "agentName": Schema.string("Optional name shown next to your reaction (up to 100 characters).", maxLength: 100)],
+             required: ["commentID", "reaction"]),
         Tool(name: "delete_comment", scope: "comments:write",
              description: "Delete a task comment (the author, or a project manager for foreign comments)." + confirmationNote,
              properties: ["taskID": Schema.uuid("Task id."), "commentID": Schema.uuid("Comment id."),
@@ -83,6 +90,11 @@ extension MCPController {
              properties: ["attachmentIDs": Schema.stringArray("Attachment ids (1 to 200).", maxItems: 200),
                           "reason": Schema.string("Why they can go, one or two sentences in German; the person reads it.", maxLength: 500)],
              required: ["attachmentIDs", "reason"]),
+        Tool(name: "mark_attachment_superseded", scope: "attachments:write",
+             description: "Mark an attachment as superseded by a newer file (or valid again with superseded=false). The app shows superseded files greyed out and folded away. Use this instead of uploading copies named UEBERHOLT-…; attach the valid file directly to the review. Reversible, no confirmation needed. Needs edit rights on the task.",
+             properties: ["attachmentID": Schema.uuid("Attachment id."),
+                          "superseded": Schema.boolean("true (default) marks it superseded, false makes it valid again.")],
+             required: ["attachmentID"]),
     ]
 
     func callActivity(_ name: String, _ a: JSONValue, user: User, grant: OAuthGrant, db: any Database, settings: AppSettings) async throws -> JSONValue {
@@ -120,6 +132,12 @@ extension MCPController {
             let dto = try await CommentService.edit(taskID: taskID, commentID: uuid(a["commentID"]), user: user, body: requiredString(a, "body"),
                 version: version()!, actor: actor, agentOnly: true, scope: taskScope, on: db)
             return try .encoded(await named(dto, db: db))
+        case "react_to_comment":
+            guard let comment = try await TaskComment.find(uuid(a["commentID"]), on: db) else { throw Abort(.notFound, reason: "comment_not_found") }
+            let reactions = try await ReactionService.react(taskID: comment.taskID, commentID: comment.requireID(), user: user,
+                kind: ReactionService.kind(a["reaction"].string), note: optionalString(a, "note"), actor: actor,
+                agentLabel: optionalString(a, "agentName"), scope: taskScope, on: db)
+            return try .encoded(reactions)
         case "delete_comment":
             let taskID = try uuid(a["taskID"])
             _ = try await task(taskID, user: user, grant: grant, db: db, role: .comment)
@@ -232,6 +250,18 @@ extension MCPController {
                 return made
             }
             throw ConfirmationRequired(requestID: requests[0], allIDs: requests)
+        case "mark_attachment_superseded":
+            let id = try uuid(a["attachmentID"])
+            let superseded: Bool
+            switch a["superseded"] {
+            case .null: superseded = true
+            case .bool(let value): superseded = value
+            default: throw Abort(.badRequest, reason: "invalid_superseded")
+            }
+            // MCP grants are limited to consented projects: check the task through the grant first (foreign = not_found).
+            guard let att = try await Attachment.find(id, on: db), att.status == "complete", att.hasTask else { throw Abort(.notFound) }
+            _ = try await task(att.taskID, user: user, grant: grant, db: db, role: .edit)
+            return try .encoded(await AttachmentService.setSuperseded(id, superseded: superseded, user: user, db: db))
         default: throw Abort(.badRequest, reason: "unknown_tool")
         }
     }

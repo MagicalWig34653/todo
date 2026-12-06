@@ -1,5 +1,7 @@
 import type { AuthenticationPayload, CreationOptionsJSON, RegistrationPayload, RequestOptionsJSON } from './webauthn.js';
+import type { Reaction, ReactionKind } from './reactions.js';
 import type { ChannelMessagePage } from './brainChannel.js';
+import type { PhoneConversation } from './phoneCall.js';
 import type { ActionRequest, ForYouPage } from './forYou.js';
 import type { Decision, DecisionResult } from './deletionBundles.js';
 import type { BatchResponse } from './reviewBulk.js';
@@ -411,6 +413,8 @@ export interface Comment {
 	/** `attachment` = announces an upload (see `attachments`). */
 	kind?: string | null;
 	attachments?: { id: string; filename: string; mediaType: string; size: number }[] | null;
+	/** Small marks on the message (card 8727B0D2); absent when there are none. */
+	reactions?: Reaction[] | null;
 }
 /** Which chat of a task: its own (`task`), or the chat of one question or review. */
 export type CommentThread = { questionID: string } | { reviewID: string } | 'task';
@@ -477,6 +481,10 @@ export interface Attachment {
 	size: number;
 	checksum: string;
 	status: 'complete';
+	/** Upload time (attachments 1.3.0); absent on rows from before the column existed. */
+	createdAt?: string | null;
+	/** Set when someone marked the file superseded (attachments 1.3.0); null = valid. */
+	supersededAt?: string | null;
 }
 export interface UploadCapability {
 	attachmentID: string;
@@ -1061,8 +1069,8 @@ export interface SeatsHeader {
 	hiddenRunning?: number | null;
 	hiddenFree?: number | null;
 	hiddenBlocked?: number | null;
-	/** 1.3.0 (card 42EBA1D0): seats lie free although cards are ready, with the Brain's reason. */
-	idleWithWork?: { free: number; ready: number; reason: string } | null;
+	/** 1.3.0 (card 42EBA1D0): seats lie free although cards are ready, with the Brain's reason (1.6.0: optional, the orchestrator sends none when the round named none). */
+	idleWithWork?: { free: number; ready: number; reason?: string | null } | null;
 	/** 1.5.0 (tools/seats.py): the Brain's head numbers over all seats, hidden ones included; freeDespiteReadyWork > 0 = seats idle with work ready. */
 	verdicts?: { working?: number | null; waiting?: number | null; stuck?: number | null; free?: number | null; freeDespiteReadyWork?: number | null } | null;
 }
@@ -1145,11 +1153,13 @@ export interface BrainOrder {
 	taskID?: string | null;
 	projectID?: string | null;
 	question?: string | null;
+	/** 1.6.0: the question the Brain waits on, for the jump "Frage beantworten" (resolved by the server from "Frage 7F3A2B1C-0D"). */
+	questionID?: string | null;
 }
 /** `queue` is missing on servers before 1.2.0, `orders` before 1.3.0; the server already sorts the queue (rank, wishes, priority 1 in front). */
 export interface SeatsSnapshot { updatedAt: string; stale: boolean; header: SeatsHeader; seats: Seat[]; queue?: QueueEntry[]; orders?: BrainOrder[] }
 /** Fixed word for a blocked shared seat; the Brain's free text never reaches members. */
-export type SeatBlockCategory = 'weeklyGoal' | 'timeWindow' | 'machineLoad' | 'disk' | 'other';
+export type SeatBlockCategory = 'weeklyGoal' | 'timeWindow' | 'machineLoad' | 'disk' | 'quota' | 'other';
 /** A team the owner belongs to and whether it sees the owner's seats (`isDefault`: no own setting saved yet). */
 export interface SeatsTeamVisibility { teamID: string; teamName: string; memberCount: number; visible: boolean; isDefault: boolean }
 /** A seat filtered by the server: project, card and times only when the reader may read the project, otherwise `otherProject`. */
@@ -1179,7 +1189,8 @@ export interface SharedSeats {
 	teamName: string;
 	updatedAt: string;
 	stale: boolean;
-	counts: { total: number; free: number; running: number; blocked: number };
+	/** total/free/running/blocked count the tiles; 1.7.0: the seats without tile as numbers, left out when zero. */
+	counts: { total: number; free: number; running: number; blocked: number; hiddenRunning?: number; hiddenFree?: number; hiddenBlocked?: number };
 	seats: SharedSeat[];
 	/** 1.2.0: the owner's queue, filtered (no reason, model, wish); finished entries only as the number `checking`. */
 	queue?: SharedQueueEntry[];
@@ -1210,6 +1221,19 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 	 */
 	const shared = new Map<string, { promise: Promise<unknown>; primed: boolean; expires: number }>();
 	let priming = false;
+	/**
+	 * Counts the start and the end of every write (card 82DC34E0). A read that overlapped a write may carry the state from
+	 * before it; landing after the write it would bring back an entry the action just removed ("weg, wieder da, weg").
+	 */
+	let writes = 0;
+	/** A shared read whose lifetime overlapped a write is asked again (at most twice), so no view gets a state older than the write. */
+	async function freshRead<T>(path: string): Promise<T> {
+		for (let attempt = 0; ; attempt++) {
+			const before = writes;
+			const value = await send<T>('GET', path);
+			if (before === writes || attempt >= 2) return value;
+		}
+	}
 	/** Requests currently on their way; `whenQuiet` waits for this to drop to 0. */
 	let pending = 0;
 	const copy = <T>(v: T): T => (v !== null && typeof v === 'object' ? structuredClone(v) : v);
@@ -1225,7 +1249,11 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 	): Promise<T> {
 		if (method !== 'GET') {
 			shared.clear();
-			return send<T>(method, path, body, bearer, extraHeaders, signal).finally(() => shared.clear());
+			writes++;
+			return send<T>(method, path, body, bearer, extraHeaders, signal).finally(() => {
+				writes++;
+				shared.clear();
+			});
 		}
 		if (bearer || extraHeaders || signal) return send<T>(method, path, body, bearer, extraHeaders, signal);
 		const hit = shared.get(path);
@@ -1235,7 +1263,7 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 			return hit.promise.then((v) => copy(v as T));
 		}
 		const entry = { promise: undefined as unknown as Promise<unknown>, primed: priming, expires: Infinity };
-		entry.promise = send<T>(method, path).finally(() => {
+		entry.promise = freshRead<T>(path).finally(() => {
 			if (shared.get(path) !== entry) return;
 			if (entry.primed) entry.expires = Date.now() + PRIME_TTL_MS;
 			else shared.delete(path);
@@ -1329,6 +1357,13 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		me: () => request<User>('GET', '/me'),
 		/** contracts/voice.yaml: the own channel #brain, newest first; `cursor` is `nextCursor` of the previous page. */
 		brainMessages: (cursor?: string | null) => request<ChannelMessagePage>('GET', `/channels/brain/messages${query({ limit: 50, cursor })}`),
+		/** contracts/voice.yaml 1.6.0, Fragen klären per Gespräch (card C40D42B2). */
+		startConversation: () => request<PhoneConversation>('POST', '/voice/conversations', { client: 'pwa', network: 'web' }),
+		conversationPropose: (id: string, kind: string, itemID: string, body: { option?: string; text?: string }) =>
+			request<{ confirm: string }>('POST', `/voice/conversations/${id}/agenda/${kind}/${itemID}/propose`, body),
+		conversationConfirm: (id: string, kind: string, itemID: string) =>
+			request<{ answer: string }>('POST', `/voice/conversations/${id}/agenda/${kind}/${itemID}/confirm`, {}),
+		endConversation: (id: string, reason: string) => request<PhoneConversation>('POST', `/voice/conversations/${id}/end`, { reason }),
 		registerBegin: (token: string, displayName: string) =>
 			request<{ challengeID: string; options: CreationOptionsJSON }>('POST', '/auth/register/begin', {
 				token,
@@ -1461,6 +1496,8 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		revokeDevice: (id: string) => request<void>('DELETE', `/agents/devices/${id}`),
 		createBinding: (b: { projectID: string; deviceID: string; repositoryKey: string; label: string }) =>
 			request<RunnerBinding>('POST', '/agents/bindings', b),
+		/** Revokes one project binding; the device and its other bindings stay (card 54374037). */
+		revokeBinding: (id: string) => request<void>('DELETE', `/agents/bindings/${id}`),
 		releaseJob: (j: { id: string; taskID: string; bindingID: string; taskRevision: number; mode: 'clarify' | 'implement'; scope: string }) =>
 			request<AgentJob>('POST', '/agents/jobs', j),
 		jobDetail: (id: string) => request<JobDetail>('GET', `/agents/jobs/${id}`),
@@ -1520,7 +1557,8 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 			request<void>('DELETE', `/planning/milestones/${milestoneID}/tasks/${taskID}`),
 
 		// Discovery (contracts/discovery.yaml)
-		search: (criteria: Criteria, cursor?: string | null) =>
+		/** `sort: 'recent'`: tasks only, last changed first, one page without a cursor. */
+		search: (criteria: Criteria & { sort?: 'recent' }, cursor?: string | null) =>
 			request<Page<SearchHit>>('GET', `/search${query({ ...criteria, cursor })}`),
 		listLabels: (cursor?: string | null) => request<Page<Label>>('GET', `/labels${query({ cursor, limit: 100 })}`),
 		createLabel: (name: string) => request<Label>('POST', '/labels', { name }),
@@ -1552,6 +1590,9 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 			request<Comment>('POST', `/tasks/${taskID}/comments`, { body, ...(thread && thread !== 'task' ? thread : {}) }),
 		updateComment: (c: Comment, body: string) =>
 			request<Comment>('PATCH', `/tasks/${c.taskID}/comments/${c.id}`, { body, version: c.version }),
+		reactToComment: (c: Comment, kind: ReactionKind, note?: string) =>
+			request<Reaction[]>('PUT', `/tasks/${c.taskID}/comments/${c.id}/reactions/${kind}`, note ? { note } : undefined),
+		removeReaction: (c: Comment, kind: ReactionKind) => request<Reaction[]>('DELETE', `/tasks/${c.taskID}/comments/${c.id}/reactions/${kind}`),
 		deleteComment: (c: Comment) =>
 			request<void>('DELETE', `/tasks/${c.taskID}/comments/${c.id}`, { version: c.version }),
 		listCriteria: (taskID: string) => request<Criterion[]>('GET', `/tasks/${taskID}/acceptance-criteria`),
@@ -1617,6 +1658,9 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		completeAttachment: (id: string, thread?: { questionID?: string; reviewID?: string }) =>
 			request<Attachment>('POST', `/attachments/${id}/complete`, thread ?? {}),
 		abortAttachment: (id: string) => request<void>('DELETE', `/attachments/${id}`),
+		/** Marks a completed file superseded (greyed out and folded) or valid again. */
+		setAttachmentSuperseded: (id: string, superseded: boolean) =>
+			request<Attachment>('POST', `/attachments/${id}/superseded`, { superseded }),
 		attachmentPreviewURL: (id: string) => `${base}/attachments/${id}/preview`,
 		attachmentDownloadURL: (id: string) => `${base}/attachments/${id}/download`,
 

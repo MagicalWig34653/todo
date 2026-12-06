@@ -123,11 +123,13 @@ public func configureMigrations(_ app: Application) {
     configureLive(app)
     app.migrations.add(AddCommentThreads())
     app.migrations.add(AddCommentAttachment())
+    app.migrations.add(AddCommentReactions())
     app.migrations.add(AddBuildStatusCommit())
     configureActionRequests(app)
     configureSystemStatus(app)
     configureChannels(app)
     configureVoice(app)
+    configureVoiceConversations(app)
     configureLiveSessions(app)
     configureSessionStatuses(app)
     configureSeats(app)
@@ -139,6 +141,7 @@ public func configureMigrations(_ app: Application) {
     configureUsage(app)
     configureAssistant(app)
     configureDeploy(app)
+    app.migrations.add(AddRunnerBindingRevokedAt())
     // Last: appends label upserts to the change log (needs the sync tables and the discovery tables).
     app.migrations.add(BackfillLabelSync())
 }

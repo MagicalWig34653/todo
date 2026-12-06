@@ -38,7 +38,7 @@
 	import OverviewCard from './overview/OverviewCard.svelte';
 	import QuestionAnswer from './overview/QuestionAnswer.svelte';
 	import SettleSlot from './SettleSlot.svelte';
-	import { settleKey } from '#lib/settle.svelte.js';
+	import { settle, settleKey } from '#lib/settle.svelte.js';
 	import SyncChip from './overview/SyncChip.svelte';
 	import SystemStatusBar from './overview/SystemStatusBar.svelte';
 	import RepositoryLine from './overview/RepositoryLine.svelte';
@@ -100,8 +100,20 @@
 	/** One visible list per section drives cards, counters and empty states (management projects only in account scope). */
 	const visibleQuestions = $derived(questions.filter((q) => shown(q.projectID)));
 	const visibleReviews = $derived(reviews.filter((r) => shown(r.projectID)));
+	/**
+	 * An answered question or decided review leaves the list at once (settle) but the server counts only change with the next
+	 * reload: the counters subtract those entries meanwhile, so list and numbers agree (card 82DC34E0).
+	 */
+	const doneQuestions = $derived(visibleQuestions.filter((q) => settle.gone([settleKey.question(q.id)])).length);
+	const doneReviews = $derived(visibleReviews.filter((r) => settle.gone([settleKey.review(r.taskID)])).length);
 	const boardEmpty = $derived(lanes.every((l) => l.cards.length === 0) && updates.length === 0);
-	const summary = $derived(cc?.summary);
+	const summary = $derived(
+		cc?.summary && {
+			...cc.summary,
+			openQuestions: Math.max(0, cc.summary.openQuestions - doneQuestions),
+			pendingReviews: Math.max(0, cc.summary.pendingReviews - doneReviews)
+		}
+	);
 	const syncEntries = $derived((cc?.projects ?? []).filter((e) => shown(e.projectID)));
 	/** Project scope: the entry of the project itself (the response may also list its sub-projects). */
 	const ownSync = $derived(projectID ? syncEntries.find((e) => e.projectID === projectID) : undefined);
@@ -136,21 +148,23 @@
 	/** Board data and counters. The prefs refresh (derived modes) runs beside it, not before it. */
 	async function fetchCC() {
 		const my = ++seq;
+		const askedAt = Date.now();
 		const [center] = await Promise.all([api.commandCenter(params()), scope === 'account' ? workspace.refreshPrefs(5000) : undefined]);
 		if (my !== seq) return;
 		if (!sameList([cc], [center])) cc = center;
 		loaded = true;
 		remember({ cc: center });
-		if (scope === 'account') workspace.attention = center.summary;
+		if (scope === 'account') workspace.setAttention(center.summary, askedAt);
 	}
 	let seqUpdates = 0;
 	async function fetchUpdates() {
 		const my = ++seqUpdates;
+		const askedAt = Date.now();
 		const center = await api.commandCenter({ scope: scope as 'account' | 'project', projectID, view: 'list', limit: 1, updatesLimit: 50 });
 		if (my !== seqUpdates) return;
 		if (!sameList(moreUpdates ?? [], center.updates)) moreUpdates = center.updates;
 		remember({ moreUpdates: center.updates });
-		if (scope === 'account') workspace.attention = center.summary;
+		if (scope === 'account') workspace.setAttention(center.summary, askedAt);
 	}
 	async function fetchQuestions() {
 		const my = ++seqQuestions;
@@ -183,16 +197,34 @@
 		return attempt(() => fetchAll());
 	}
 	/** Background and post-action reload: never replaces a notice, only a lost session matters. */
-	async function refresh() {
-		if (refreshing) return;
-		refreshing = true;
-		try {
-			await fetchAll();
-		} catch (e) {
-			if (e instanceof ApiError && e.isUnauthorized) auth.user = null;
-		} finally {
-			refreshing = false;
+	/**
+	 * A reload asked for while one is running is not dropped (card 82DC34E0): it runs once more afterwards, and the caller
+	 * waits for that run, so an action's own reload never ends with the state from before the action.
+	 */
+	let running: Promise<void> | null = null;
+	let again = false;
+	function refresh(): Promise<void> {
+		if (running) {
+			again = true;
+			return running;
 		}
+		refreshing = true;
+		running = (async () => {
+			try {
+				do {
+					again = false;
+					try {
+						await fetchAll();
+					} catch (e) {
+						if (e instanceof ApiError && e.isUnauthorized) auth.user = null;
+					}
+				} while (again);
+			} finally {
+				refreshing = false;
+				running = null;
+			}
+		})();
+		return running;
 	}
 
 	// Board data: only filters, view, project and the updates length matter; switching tabs does not refetch it.
@@ -247,11 +279,11 @@
 	const countOf = (id: OverviewSection) =>
 		id === 'questions'
 			? questionsLoaded && section === 'questions'
-				? visibleQuestions.length
+				? visibleQuestions.length - doneQuestions
 				: summary?.openQuestions
 			: id === 'reviews'
 				? reviewsLoaded && section === 'reviews'
-					? visibleReviews.length
+					? visibleReviews.length - doneReviews
 					: summary?.pendingReviews
 				: undefined;
 	/** Arrow keys, Home and End move between the tabs (roving tabindex); the focused tab is activated at once. */

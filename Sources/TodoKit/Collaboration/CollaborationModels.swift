@@ -86,6 +86,8 @@ struct CommentDTO: Content {
     var kind: String?
     var attachmentID: UUID?
     var attachments: [AttachmentRef]?
+    /// Additive (card 8727B0D2): small marks on the message (received, forwarded, working, done); absent when there are none.
+    var reactions: [ReactionDTO]?
     init(_ c: TaskComment) throws {
         id = try c.requireID(); taskID = c.taskID; authorID = c.authorID; body = c.body; version = c.version
         questionID = c.questionID; reviewID = c.reviewID; authorKind = c.authorKind ?? "person"

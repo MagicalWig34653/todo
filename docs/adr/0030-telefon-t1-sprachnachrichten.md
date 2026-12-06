@@ -167,3 +167,13 @@ Beantwortet offene Frage 3 so, wie der T1-Vorschlag lautete: Lage-Antwort lokal 
 - Preis ist eine Schätzung (15 USD je Million Zeichen, Kurs 0,92, beides einstellbar), nicht an der OpenAI-Rechnung nachgemessen.
 - Offen: Grenze je Person änderbar und Recht „Sprache nutzen“ (S1/S2) gehören zur Berechtigungskarte 4504D313; bis dahin gilt für jedes Konto dieselbe Grenze. Die Anzeige in der App wartet auf Linos Variantenwahl (Review 0E324BAB).
 
+
+## Nachtrag T2 erster Ausbau (04.12.2026, Karte 47829A7A): Fragen klären per Gespräch
+
+Server-Teil nach Konzept 046BF783 (Apple-Repo `docs/telefon-t2/KONZEPT.md`, Stand 4b6854e), zugeschnitten auf Linos ersten Stand (Kommentar 74CB3535). Blatt `docs/telefon-t2/FRAGEN-PER-GESPRAECH.md`, Vertrag `contracts/voice.yaml` 1.6.0, Code `Sources/TodoKit/Voice/Conversation/`.
+
+- **Ein Weg:** OpenAI Realtime über den WebSocket `…/stream` dieses Servers; Schlüssel nur aus der Umgebung, nur im Handshake zu OpenAI. Wegwahl und Weg lokal folgen als eigener Stand.
+- **Tagesordnung und Speichern:** `AgendaService` (Reihenfolge, Optionen, Empfehlung, Kubus-Filter, Vorschlag, Bestätigung, später, Zusammenfassung). REST-Pfade und Werkzeuge des Assistenten rufen dieselben Funktionen.
+- **Proxy:** Werkzeuge `next_item`, `explain_item`, `propose_answer`, `confirm_answer`, `later_item`, `end_conversation`; Knöpfe als `control`. Dazwischenreden bricht die Antwort ab (`response.cancel`, Telefon bekommt `stop`). Klasse C: Antwort abgebrochen, fester Satz des Konzepts.
+- **Kosten:** derselbe Zähler wie T1-5, gebucht nach jeder Antwort aus den Token; Warnung ab 80 % einmal je Gespräch; an der Grenze Ansage, dann nur Text (Z8).
+- **Daten:** `voice_conversations`, `voice_agenda_steps` (Vorschlag nur bis zur Bestätigung), `voice_turns` (Zeiten, keine Inhalte), `voice_grants`; 90 Tage Aufbewahrung.

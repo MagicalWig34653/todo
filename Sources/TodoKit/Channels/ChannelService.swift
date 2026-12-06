@@ -9,6 +9,8 @@ struct ChannelMessageDTO: Content, Equatable {
     let attachmentID: UUID?
     let clientUUID: UUID?
     let createdAt: Date
+    /// Additive (card 8727B0D2): small marks such as the receipt "forwarded to the brain"; absent when there are none.
+    var reactions: [ReactionDTO]?
     init(_ m: ChannelMessage) throws {
         id = try m.requireID(); kind = m.kind; author = m.author; text = m.text
         attachmentID = m.attachmentID; clientUUID = m.clientUUID; createdAt = m.createdAt
@@ -16,7 +18,7 @@ struct ChannelMessageDTO: Content, Equatable {
 
     // The global encoder (`.iso8601`) drops fractions; the channel contract needs milliseconds so that messages within
     // one second keep their order and match the `<ms>:<uuid>` cursor. Only this DTO is affected (REST and MCP).
-    private enum CodingKeys: String, CodingKey { case id, kind, author, text, attachmentID, clientUUID, createdAt }
+    private enum CodingKeys: String, CodingKey { case id, kind, author, text, attachmentID, clientUUID, createdAt, reactions }
     private static func formatter() -> ISO8601DateFormatter {
         let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f
     }
@@ -30,6 +32,7 @@ struct ChannelMessageDTO: Content, Equatable {
             throw DecodingError.dataCorruptedError(forKey: .createdAt, in: c, debugDescription: "invalid ISO 8601 date")
         }
         createdAt = date
+        reactions = try c.decodeIfPresent([ReactionDTO].self, forKey: .reactions)
     }
     func encode(to encoder: any Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
@@ -37,6 +40,7 @@ struct ChannelMessageDTO: Content, Equatable {
         try c.encodeIfPresent(text, forKey: .text); try c.encodeIfPresent(attachmentID, forKey: .attachmentID)
         try c.encodeIfPresent(clientUUID, forKey: .clientUUID)
         try c.encode(Self.formatter().string(from: createdAt), forKey: .createdAt)
+        try c.encodeIfPresent(reactions, forKey: .reactions)
     }
 }
 
@@ -201,7 +205,9 @@ struct ChannelService {
         let rows = try await query.sort(\.$createdAt, .descending).sort(\.$id, .descending).limit(limit + 1).all()
         let page = Array(rows.prefix(limit))
         let next = rows.count > limit ? try page.last.map(Self.cursor) : nil
-        return ChannelMessagePage(items: try page.map(ChannelMessageDTO.init), nextCursor: next)
+        let marks = try await ReactionService.list(target: .channelMessage, ids: page.compactMap(\.id), on: db)
+        let items = try page.map { m -> ChannelMessageDTO in var d = try ChannelMessageDTO(m); d.reactions = marks[try m.requireID()]; return d }
+        return ChannelMessagePage(items: items, nextCursor: next)
     }
 
     // MARK: Post
