@@ -15,3 +15,10 @@ Status: angenommen (Karte 1E22D7E9, Baukarte 10a; Konzept `design/ux-konzept/kon
 
 - Bestehende Konten bekommen durch den neuen Standard für `comments` Mitteilungen zu Antworten in ihren Kartengesprächen; abschaltbar unter Mitteilungen.
 - Clients mit Projekt-Chat-Eingabe müssen für Rollen unter `edit` „nur mitlesen“ zeigen (`canWriteProjectChat`).
+
+## Nachtrag 07.12.2026 (Abnahme f-5270e5cd, Contract 1.1.0)
+
+- `chat_prefs` bekommt `notify_mentions` und `notify_replies` (Standard an); `PUT chat/prefs` ändert nur die gesendeten Schalter. Der Push-Worker überspringt @-Erwähnungen (Projekt-Chat und Karten) und Antworten für Projekte, in denen die Person sie abgeschaltet hat; die Zustellung prüft die Erwähnung im Projekt-Chat noch einmal.
+- Neue Tabelle `chat_role_requests` (eine offene Anfrage je Person und Projekt) und `POST/GET chat/role-request`: Rolle `comment` oder `edit`, Fehler `invalid_role_request` (400) und `role_already_granted` (409); im Projektprotokoll als `role.requested`. Beantwortet ist sie, sobald die Rolle erteilt ist.
+- „Deine Entscheidung“: nur bei `assigneeID == ich`. `openQuestionForMe` der Gesprächsliste bleibt wie im Vertrag (an mich oder an niemanden); die PWA richtet sich nicht mehr danach.
+
