@@ -422,6 +422,14 @@ export interface DeployPlanBlocker {
 
 export type PulledRefs = Record<string, { number: number; url: string }>;
 
+/**
+ * Where "Neu vorschlagen" plans from: always the default branch, because "Als Pull Request holen" opens its pull request against it
+ * and that is where the merge lands. A proposal from another branch would not contain the merge (abnahme f-84961703 R3, N1).
+ */
+export function reproposeRef(source: DeploySource): string {
+	return source.defaultBranch;
+}
+
 /** The pull request that holds a blocker's server state: from the plan, or from a pull made in this view (`pulled` by server path). */
 export function blockerPullRequest(b: DeployPlanBlocker, pulled: PulledRefs = {}): { number: number; url: string } | undefined {
 	return b.reason === 'server_changed' ? (b.pullRequest ?? pulled[b.serverPath]) : undefined;

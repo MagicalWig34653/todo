@@ -556,6 +556,17 @@ final class FakeGitHub: GitHubTransport, @unchecked Sendable {
     var pulls: [Pull] { lock.withLock { _pulls } }
     /// Closes pull request `number` (1-based, like GitHub's numbers here).
     func close(_ number: Int) { lock.withLock { _pulls[number - 1].open = false } }
+    /// Merges pull request `number` into its base branch like GitHub: the base gets the files of the head, the request is closed.
+    func merge(_ number: Int) {
+        lock.withLock {
+            let pull = _pulls[number - 1]
+            _pulls[number - 1].open = false
+            guard let head = refs[pull.head], let base = refs[pull.base], let headFiles = commits[head]?.files else { return }
+            var all = commits[base]?.files ?? [:]
+            for (path, file) in headFiles { all[path] = file }
+            refs[pull.base] = store(Commit(files: all, parents: [base, head], message: "Merge pull request #\(number)"))
+        }
+    }
     var jwts: [String] { lock.withLock { _jwts } }
     var claims: [[String: Any]] { lock.withLock { _claims } }
     /// (URL suffix, status) to fail, or ("transport", 0) for a network error.

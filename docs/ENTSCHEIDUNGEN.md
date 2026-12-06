@@ -318,6 +318,14 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Entscheidung: Der Schalter ist ein Block oben auf der bestehenden Seite (`AutoStartAccount.svelte`, vorhandene API und Texte), keine neue Seite. Hinweise auf Karten nennen diesen Ort und verlinken ihn.
 - Grund: Beim Zusammenlegen zu „Agenten & Runner“ (BF97A6C6 B3, `RunnerPage` entfernt) ging der Block verloren; seither ließ sich der automatische Start in der PWA nicht mehr einschalten.
 
+## „Neu vorschlagen“ plant vom Standard-Branch, gemergte PRs warten nicht mehr (06.12.2026, Karte 5CBCED96, Abnahme f-84961703 N1–N3)
+
+- Entscheidung:
+  - „Neu vorschlagen“ plant immer vom Standard-Branch (`reproposeRef`), nicht mehr vom Branch des alten Vorschlags. Das ersetzt die Zeile „vom selben Branch“ aus dem Status vom 05.12.
+  - `DeployUploadService.pulledBlockers` nennt einen Pull Request nur, solange er bei GitHub offen ist. Gemergt oder geschlossen: kein `pullRequest` am Blocker, die Zeilen in `deploy_pulled_files` dieser Nummer werden gelöscht (wie schon in `openPullHolding`). Ist GitHub nicht erreichbar, bleibt die Angabe stehen.
+  - Der Knopf in der Sperr-Box heißt „Zusammengeführt? Neu vorschlagen“ und steht bei jeder Sperre mit Server-Änderung, auch ohne offenen PR (nach dem Merge ist der Plan noch derselbe, der Knopf ist der Weg weiter). Keine zweite Lösung: derselbe `repropose`-Weg.
+- Grund: „Als Pull Request holen“ öffnet den PR gegen den Standard-Branch. Vom alten Branch geplant, fehlte der Merge im neuen Vorschlag, die Sperre kam wieder (N1).
+
 ## Flaky ProjectGroupTests: MariaDB-Sperrreihenfolge (06.12.2026, Karte 37502186)
 
 - Entscheidung:

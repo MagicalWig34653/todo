@@ -193,6 +193,34 @@ extension DeployTargetTests {
         }
     }
 
+    /// (e) Abnahme f-84961703 (N1): once the pull request is merged into main (or closed), the lock no longer shows it as waiting.
+    func testAMergedPullRequestIsNoLongerShownAsWaiting() async throws {
+        try await historyFixture(["index.php": "v1\n"]) { f, github, t in
+            f.transport.files = [:]
+            try await uploadMain(f, t)
+            _ = github.commit(on: "main", files: ["index.php": .init("v2\n")])
+            f.transport.files["index.php"] = Data("Designer\n".utf8)
+            let locked = try await proposal(f, t, [:])
+            let id = try XCTUnwrap(locked["id"] as? String)
+            let pulled = try await proposalCall(f, .POST, "/v1/deploy-targets/\(t)/pull-request",
+                                                ["files": [Self.entry("index.php", "v2\n")], "baseCommit": github.head("main")])
+            XCTAssertEqual(pulled.body["ok"] as? Bool, true, pulled.text)
+            func reference() async throws -> Obj? {
+                let list = try await proposalCall(f, .GET, "/v1/deploy-targets/\(t)/plans")
+                let listed = (list.body["items"] as? [Obj] ?? []).first { $0["id"] as? String == id }
+                return (listed?["blockers"] as? [Obj])?.first?["pullRequest"] as? Obj
+            }
+            let open = try await reference()
+            XCTAssertEqual(open?["number"] as? Int, 1, "open: named")
+            github.merge(1)
+            XCTAssertEqual(github.files("main")["index.php"]?.data, Data("Designer\n".utf8), "merged into main for real")
+            let merged = try await reference()
+            XCTAssertNil(merged, "merged: not waiting any more")
+            let again = try await proposal(f, t, [:])
+            XCTAssertNil((again["blockers"] as? [Obj])?.first?["pullRequest"], "nor on a new proposal")
+        }
+    }
+
     /// (c) Pulled into a branch it still locks (main does not hold it yet); once merged into main and worked on further, the
     /// server state is known and the next upload goes through without a lock.
     func testPulledAndMergedServerChangesNoLongerLock() async throws {

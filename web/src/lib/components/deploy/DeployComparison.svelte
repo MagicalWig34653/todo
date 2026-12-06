@@ -10,7 +10,7 @@
 	import { api } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
 	import {
-		blockerText, canApprove, changedAnywayText, compareChoice, deployErrorText, endpointLabel, isDecidable, isFirstUploadLock, isOpenPlan, isWritable, pendingLockText, planSource, transferFailureText,
+		blockerText, reproposeRef, canApprove, changedAnywayText, compareChoice, deployErrorText, endpointLabel, isDecidable, isFirstUploadLock, isOpenPlan, isWritable, pendingLockText, planSource, transferFailureText,
 		type CompareFile, type DeployPartialUpload, type DeployCompareResult, type DeployGitHubInfo, type DeployPlan, type DeployTarget
 	} from '#lib/deploy.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
@@ -314,7 +314,7 @@
 
 	/**
 	 * Abnahme R2, B1: the server change of a lock sits in a pull request; once it is merged, the same files are proposed anew from
-	 * the same branch (a plan made from a commit uses the default branch, where the merge lands). The request replaces the old one.
+	 * the default branch, where the merge lands, whatever branch the old proposal came from (abnahme R3, N1). The request replaces the old one.
 	 */
 	async function repropose(old: DeployPlan) {
 		const from = old.source;
@@ -325,7 +325,7 @@
 		try {
 			const uploads = [...new Set([...old.files.filter((f) => f.action === 'upload').map((f) => f.serverPath), ...old.blockers.map((b) => b.serverPath)])];
 			const result = await api.createDeployPlan(target.id, {
-				repository: from.repository, ref: from.ref === from.commit ? from.defaultBranch : from.ref,
+				repository: from.repository, ref: reproposeRef(from),
 				only: uploads, deletes: old.files.filter((f) => f.action === 'delete').map((f) => f.serverPath)
 			});
 			if (!result.ok || !result.plan) {

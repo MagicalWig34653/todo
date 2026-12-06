@@ -212,7 +212,7 @@ struct DeployUploadService: Sendable {
             guard let id else { return nil }
             return try await User.find(id, on: db)?.displayName
         }
-        let pulled = try await pulledBlockers(p, data)
+        let pulled = try await pulledBlockers(p, data, projectID: target.projectID)
         var out = DeployPlanDTO(
             id: try p.requireID(), targetID: p.targetID, targetName: target.name, stage: target.stage, kind: p.kind,
             state: Self.isExpired(p) ? "expired" : p.state, ref: p.ref, commitTitle: data.commitTitle,
@@ -241,14 +241,15 @@ struct DeployUploadService: Sendable {
 
     /// Server paths of an open locked plan whose observed server state was pulled into a pull request of the plan's repository
     /// (same content hash as pulled). A converted line ending changes the hash; then the pull itself names the open request.
-    private func pulledBlockers(_ p: DeployPlan, _ data: DeployPlanData) async throws -> [String: DeployPullRequestRef] {
+    private func pulledBlockers(_ p: DeployPlan, _ data: DeployPlanData, projectID: UUID) async throws -> [String: DeployPullRequestRef] {
         let paths = data.blockers.filter { $0.reason == "server_changed" }.map(\.serverPath)
         guard ["planned", "requested"].contains(p.state), !paths.isEmpty, let repository = data.github?.repository else { return [:] }
         let rows = try await DeployPulledFile.query(on: db).filter(\.$targetID == p.targetID).filter(\.$serverPath ~~ paths).all()
+        let matching = rows.filter { $0.repository.lowercased() == repository.lowercased() && data.observed[$0.serverPath] == $0.sha256 }
+        // Only a request that is still open is waiting: merged or closed ones no longer lock the way on (abnahme f-84961703 R3, N1).
+        let open = await targets.openPulls(Set(matching.map(\.number)), targetID: p.targetID, projectID: projectID, repository: repository)
         var out: [String: DeployPullRequestRef] = [:]
-        for row in rows where row.repository.lowercased() == repository.lowercased() && data.observed[row.serverPath] == row.sha256 {
-            out[row.serverPath] = DeployPullRequestRef(number: row.number, url: row.url)
-        }
+        for row in matching where open.contains(row.number) { out[row.serverPath] = DeployPullRequestRef(number: row.number, url: row.url) }
         return out
     }
 

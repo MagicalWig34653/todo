@@ -69,7 +69,9 @@
 		<div><Button size="sm" variant="outline" class="bg-background min-h-11 sm:min-h-9" data-testid="deploy-plan-fetch" disabled={busy}
 			onclick={() => onfetch(toFetch.map((b) => ({ path: b.path, serverPath: b.serverPath })), plan.source!.repository)}>
 			<GitPullRequest aria-hidden="true" />{t('deploy.plans.explain.fetch')}</Button></div>
-	{:else if onrepropose && plan.source && explain?.inPr}
+	{/if}
+	<!-- The merge is not visible here, so the button names the condition (abnahme R3, N2); it also helps once the request is closed. -->
+	{#if onrepropose && plan.source && explain}
 		<div><Button size="sm" variant="outline" class="bg-background min-h-11 sm:min-h-9" data-testid="deploy-plan-repropose" disabled={busy} onclick={onrepropose}>
 			<RefreshCw aria-hidden="true" />{t('deploy.plans.explain.repropose')}</Button></div>
 	{/if}

@@ -446,7 +446,7 @@ export const deDeploy = {
 	'deploy.plans.explain.fetch': 'Als Pull Request holen',
 	'deploy.plans.explain.nextInPr': 'Nächster Schritt: Pull Request #{n} auf GitHub zusammenführen. Das macht, wer im Repo schreiben darf. Danach hier „Neu vorschlagen“ (wer das Projekt bearbeiten darf): Der neue Vorschlag ist dann ohne Sperre.',
 	'deploy.plans.explain.nextInPrs': 'Nächster Schritt: die Pull Requests {list} auf GitHub zusammenführen. Das macht, wer im Repo schreiben darf. Danach hier „Neu vorschlagen“ (wer das Projekt bearbeiten darf): Der neue Vorschlag ist dann ohne Sperre.',
-	'deploy.plans.explain.repropose': 'Neu vorschlagen',
+	'deploy.plans.explain.repropose': 'Zusammengeführt? Neu vorschlagen',
 	'deploy.plans.reproposed': 'Neuer Vorschlag angefragt.',
 	'deploy.plans.state.running': 'läuft',
 	'deploy.plans.state.succeeded': 'ausgeführt',
