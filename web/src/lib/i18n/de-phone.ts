@@ -54,11 +54,23 @@ export const dePhone = {
 	'phone.failure.microphone': 'Ohne Mikrofon geht kein Gespräch. Erlaube den Zugriff in den Einstellungen.',
 	'phone.failure.unreachable': 'Der Server ist nicht erreichbar. Prüfe die Verbindung und beginne neu.',
 	'phone.failure.refused':
-		'Dein Server hat den Gesprächsbeginn nicht angenommen. Das liegt nicht an deiner Verbindung. Schreib dem Brain; wer den Server betreibt, schaut ins Server-Protokoll.',
+		'Das Gespräch konnte nicht starten. Der Fehler liegt bei deinem Server, nicht bei dir. Versuche es gleich noch einmal. Klappt es weiter nicht, sag dem Betreiber des Servers den Code unten.',
 	'phone.failure.streamBlocked':
-		'Der Server ist erreichbar, aber die Leitung für die Stimme (WebSocket) kommt nicht durch. Meist lässt die Vorschaltung (Proxy) sie nicht passieren. Wer den Server betreibt, muss das freigeben. Bis dahin kannst du schreiben.',
+		'Das Gespräch hat angefangen, aber die Verbindung für die Stimme kommt nicht durch. Das muss der Betreiber deines Servers einrichten. Bis dahin kannst du schreiben.',
 	'phone.failure.provider':
-		'Dein Server kommt gerade nicht zu OpenAI durch. Wer den Server betreibt, prüft Schlüssel und Internetzugang. Bis dahin kannst du schreiben.',
+		'Dein Server erreicht den Sprachdienst (OpenAI) gerade nicht. Das muss der Betreiber prüfen. Bis dahin kannst du schreiben.',
+	'phone.failure.signedOut': 'Du bist nicht mehr angemeldet. Melde dich neu an und versuche es dann noch einmal.',
+	'phone.failure.title.notAllowed': 'Gespräch nicht freigeschaltet',
+	'phone.failure.title.noRoute': 'Gespräch gerade nicht möglich',
+	'phone.failure.title.serverTooOld': 'Gespräch noch nicht verfügbar',
+	'phone.failure.title.microphone': 'Kein Mikrofon',
+	'phone.failure.title.unreachable': 'Keine Verbindung',
+	'phone.failure.title.refused': 'Gespräch nicht gestartet',
+	'phone.failure.title.streamBlocked': 'Stimme kommt nicht durch',
+	'phone.failure.title.provider': 'Sprachdienst nicht erreichbar',
+	'phone.failure.title.signedOut': 'Nicht mehr angemeldet',
+	'phone.failure.title.disconnected': 'Gespräch unterbrochen',
+	'phone.retry': 'Noch einmal versuchen',
 	'phone.failure.detail': 'Technik: {detail}',
 	'phone.failure.disconnected': 'Das Gespräch wurde getrennt. Gespeicherte Antworten bleiben erhalten.'
 } as const;

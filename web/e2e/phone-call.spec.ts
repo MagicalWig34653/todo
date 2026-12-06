@@ -244,18 +244,25 @@ async function cutServer(handler: Parameters<Page['routeWebSocket']>[1]) {
 test('error: the start answered 502 by a proxy is not „Server nicht erreichbar“, and the status is shown', async () => {
 	await page.route('**/v1/voice/conversations', (r) => r.fulfill({ status: 502, headers: { 'Content-Type': 'text/html' }, body: '<html>Bad Gateway</html>' }));
 	await beginCall();
-	await expect(page.getByTestId('phone-failure')).toContainText('Dein Server hat den Gesprächsbeginn nicht angenommen');
+	await expect(page.getByTestId('phone-failure')).toContainText('Das Gespräch konnte nicht starten');
 	await expect(page.getByTestId('phone-failure')).not.toContainText('nicht erreichbar');
+	await expect(page.getByTestId('phone-failure-title')).toHaveText('Gespräch nicht gestartet');
+	await expect(page.getByTestId('phone-failure')).not.toContainText(/WebSocket|Proxy|Protokoll/);
 	await expect(page.getByTestId('phone-failure-detail')).toHaveText('Technik: Code 502');
 	await shot('phone-error-refused');
-	await page.getByRole('button', { name: 'Fertig' }).click();
+	await expect(page.getByTestId('phone-retry')).toHaveText('Noch einmal versuchen');
+	// Retry starts a fresh call on the same screen: now the server answers (cut channel), so the screen changes to that failure.
 	await page.unroute('**/v1/voice/conversations');
+	await cutServer((ws) => void ws.close({ code: 1006 }));
+	await page.getByTestId('phone-retry').click();
+	await expect(page.getByTestId('phone-failure-title')).toHaveText('Stimme kommt nicht durch', { timeout: 30_000 });
+	await page.getByRole('button', { name: 'Fertig' }).click();
 });
 
 test('error: a call channel that is cut at once says so after the retry window, not „getrennt“', async () => {
 	await cutServer((ws) => void ws.close({ code: 1006 }));
 	await beginCall();
-	await expect(page.getByTestId('phone-failure')).toContainText('die Leitung für die Stimme (WebSocket) kommt nicht durch', { timeout: 30_000 });
+	await expect(page.getByTestId('phone-failure')).toContainText('die Verbindung für die Stimme kommt nicht durch', { timeout: 30_000 });
 	await expect(page.getByTestId('phone-failure')).not.toContainText('getrennt');
 	await shot('phone-error-channel');
 	await page.getByRole('button', { name: 'Fertig' }).click();
@@ -267,7 +274,18 @@ test('error: a server that cannot reach OpenAI ends the call with that reason', 
 		ws.send(JSON.stringify({ type: 'ended', reason: 'fehler' }));
 	});
 	await beginCall();
-	await expect(page.getByTestId('phone-failure')).toContainText('Dein Server kommt gerade nicht zu OpenAI durch', { timeout: 15_000 });
+	await expect(page.getByTestId('phone-failure')).toContainText('Dein Server erreicht den Sprachdienst (OpenAI) gerade nicht', { timeout: 15_000 });
 	await shot('phone-error-provider');
 	await page.getByRole('button', { name: 'Fertig' }).click();
+});
+
+test('error: a 401 at the start asks to sign in again instead of blaming the server', async () => {
+	await page.route('**/v1/voice/conversations', (r) => r.fulfill({ status: 401, ...json, body: '{"error":true,"reason":"Unauthorized"}' }));
+	await beginCall();
+	await expect(page.getByTestId('phone-failure-title')).toHaveText('Nicht mehr angemeldet');
+	await expect(page.getByTestId('phone-failure')).toContainText('Melde dich neu an');
+	await expect(page.getByTestId('phone-failure-detail')).toHaveCount(0);
+	await shot('phone-error-signedout');
+	await page.getByRole('button', { name: 'Fertig' }).click();
+	await page.unroute('**/v1/voice/conversations');
 });

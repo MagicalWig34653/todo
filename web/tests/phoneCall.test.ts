@@ -105,10 +105,11 @@ describe('phone call state (card C40D42B2)', () => {
 		// 0612 (AB95EE20): an answer with an error is not „Server nicht erreichbar“; the status goes with it.
 		expect(failureOf(500)).toBe('refused');
 		expect(failureOf(502)).toBe('refused');
-		expect(failureOf(401)).toBe('refused');
+		expect(failureOf(401)).toBe('signedOut');
 		expect(failureOf(0)).toBe('unreachable');
 		expect(failureDetail(503)).toBe('Code 503');
 		expect(failureDetail(0)).toBeNull();
+		expect(failureDetail(401)).toBeNull();
 	});
 
 	it('a server that could not reach OpenAI ends the call with a failure the person sees', () => {
