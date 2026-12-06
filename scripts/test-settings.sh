@@ -580,6 +580,8 @@ check "auto-update: cron-install writes the cron file (mode 0644)" bash -c "cd '
 check "auto-update: cron-install does not switch AUTO_UPDATE on" bash -c "! grep -q '^AUTO_UPDATE=on' '$ENVF'"
 check "auto-update: status then reports the cron file" bash -c "cd '$DIR' && AUTO_UPDATE_CRON_FILE='$CRONF' ./settings.sh --env '$ENVF' --auto-update status | grep -q 'Cron-Eintrag: vorhanden'"
 check "auto-update: cron-remove deletes the cron file" bash -c "cd '$DIR' && AUTO_UPDATE_CRON_FILE='$CRONF' ./settings.sh --env '$ENVF' --auto-update cron-remove >/dev/null && [ ! -e '$CRONF' ]"
+check "auto-update: status shows a held-back update (pending note next to the env file)" bash -c "cd '$DIR' && printf 'Breaking: Die Route entfällt\n' > '$ENVF.pending' && ./settings.sh --env '$ENVF' --auto-update status | grep -q 'Zurückgehalten.*Breaking: Die Route entfällt'; r=\$?; rm -f '$ENVF.pending'; exit \$r"
+check "auto-update: cron file and log name follow AUTO_UPDATE_NAME (neutral for other projects)" bash -c "cd '$DIR' && AUTO_UPDATE_NAME=myapp ./settings.sh --env '$ENVF' --auto-update status | grep -q '/etc/cron.d/myapp-auto-update-' && AUTO_UPDATE_NAME=myapp ./settings.sh --env '$ENVF' --auto-update cron-show | grep -q '/var/log/myapp-auto-update.log'"
 check "auto-update: an unknown action exits with 64" bash -c "cd '$DIR' && ./settings.sh --env '$ENVF' --auto-update bogus >/dev/null 2>&1; [ \$? -eq 64 ]"
 
 # ------------------------------------------------------------- repository consistency

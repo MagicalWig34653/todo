@@ -66,7 +66,7 @@ else bad "nothing new (rc $rc): $out $(cat "$CALLS")"; fi
 reset AUTO_UPDATE=on
 printf '%s\n' "Was ist neu (sha-old -> sha-new):" "  - Breaking: Die Route /v1/export entfällt (abc1234)" "  - Import aus CSV (def5678)" > "$tmp/preview"
 run
-if [ "$rc" = 0 ] && nocall "--yes" && nocall "backup-db.sh" && has "$out" "Breaking: Die Route /v1/export entfällt" && has "$out" "nicht automatisch"; then
+if [ "$rc" = 3 ] && nocall "--yes" && nocall "backup-db.sh" && has "$out" "Breaking: Die Route /v1/export entfällt" && has "$out" "nicht automatisch"; then
   ok "Breaking changes: only reported, no backup, no update"
 else bad "Breaking (rc $rc): $out $(cat "$CALLS")"; fi
 
@@ -105,6 +105,43 @@ if [ "$rc" != 0 ] && has "$out" "Rollback fehlgeschlagen"; then ok "rollback fai
 reset AUTO_UPDATE=on
 run --dry-run
 if [ "$rc" = 0 ] && nocall "backup-db.sh" && nocall "--yes"; then ok "--dry-run: preview only"; else bad "--dry-run (rc $rc): $out $(cat "$CALLS")"; fi
+
+# Breaking held back: not a success. Exit code 3, a pending note for settings.sh, no "fertig" line.
+reset AUTO_UPDATE=on
+printf '%s\n' "Was ist neu (sha-old -> sha-new):" "  - Breaking: Die Route /v1/export entfällt (abc1234)" > "$tmp/preview"
+run
+if [ "$rc" = 3 ] && ! has "$out" "Automatisches Update fertig" && [ -s "$tmp/stack.env.pending" ] && grep -q 'Breaking: Die Route' "$tmp/stack.env.pending"; then
+  ok "Breaking held back: exit code 3, no success message, pending note written"
+else bad "Breaking held back (rc $rc): $out $(cat "$tmp/stack.env.pending" 2>/dev/null)"; fi
+# A later run without Breaking (or an up-to-date stack) clears the note.
+printf '%s\n' "Already on the newest tag. Nothing to do (use --force to redeploy anyway)." > "$tmp/preview"
+run
+if [ "$rc" = 0 ] && [ ! -e "$tmp/stack.env.pending" ]; then ok "pending note is cleared when nothing is held back"; else bad "pending note stays (rc $rc)"; fi
+
+# No change list in the image: nothing can be checked for Breaking, so nothing is rolled out automatically.
+reset AUTO_UPDATE=on
+printf '%s\n' "Was ist neu: keine Änderungsliste im Image ghcr.io/x/y:sha-new (das Update geht trotzdem weiter)." > "$tmp/preview"
+run
+if [ "$rc" = 3 ] && nocall "--yes" && nocall "backup-db.sh" && has "$out" "Änderungsliste" && has "$out" "nicht automatisch" && [ -s "$tmp/stack.env.pending" ]; then
+  ok "no change list in the image: held back, no backup, no update"
+else bad "no change list (rc $rc): $out $(cat "$CALLS")"; fi
+
+# Neutral names: the tag variable, the URL variable, the health path and the backup command come from the env file.
+reset AUTO_UPDATE=on AUTO_UPDATE_TAG_VAR=MYAPP_TAG MYAPP_TAG=v1 AUTO_UPDATE_URL_VAR=MYAPP_URL MYAPP_URL=https://app.example/ AUTO_UPDATE_HEALTH_PATH=/up
+sed -i.bak '/^TODO_IMAGE_TAG=/d;/^RP_ORIGIN=/d' "$tmp/stack.env"; rm -f "$tmp/stack.env.bak"
+run
+if [ "$rc" = 0 ] && grep -qF 'https://app.example/up' "$CALLS" && nocall "health/ready"; then ok "neutral: health URL from AUTO_UPDATE_URL_VAR and AUTO_UPDATE_HEALTH_PATH"
+else bad "neutral health (rc $rc): $out $(cat "$CALLS")"; fi
+reset AUTO_UPDATE=on AUTO_UPDATE_TAG_VAR=MYAPP_TAG MYAPP_TAG=v1 AUTO_UPDATE_URL_VAR=MYAPP_URL MYAPP_URL=https://app.example; echo 1 > "$tmp/update_rc"
+sed -i.bak '/^TODO_IMAGE_TAG=/d' "$tmp/stack.env"; rm -f "$tmp/stack.env.bak"
+run
+if [ "$rc" != 0 ] && grep -F -- '--force' "$CALLS" | grep -qF -- '--tag v1'; then ok "neutral: rollback uses the tag from AUTO_UPDATE_TAG_VAR"; else bad "neutral rollback (rc $rc): $(cat "$CALLS")"; fi
+
+# Adoption guide (3-5 numbered lines) and no project name in the script itself.
+ag="$(sed -n '/^# Übernahme/,/^# Ende Übernahme/p' "$root/deploy/swarm/auto-update.sh" | grep -c '^#   [0-9]\.')"
+if [ "$ag" -ge 3 ] && [ "$ag" -le 5 ] && ! sed -e '/^# Übernahme/,/^# Ende Übernahme/d' -e '/^# Projektwerte/,/^# Ende Projektwerte/d' "$root/deploy/swarm/auto-update.sh" | grep -v '^#' | grep -qiE 'todo|ghcr'; then
+  ok "auto-update.sh: adoption guide of $ag lines, no project name in the code"
+else bad "auto-update.sh: guide has $ag numbered lines or the code names the project"; fi
 
 # Nothing in the repository switches auto-update on: no active AUTO_UPDATE=on line in the template or scripts.
 if ! grep -rnE '^[[:space:]]*AUTO_UPDATE=on' "$root/deploy" "$root/scripts/swarm-deploy.sh" 2>/dev/null | grep -q . \

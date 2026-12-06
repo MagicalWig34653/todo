@@ -194,8 +194,20 @@ show_whats_new() {
   running="$(revision_in_config "$config")"
   if [ -z "$running" ] && [[ "$from" =~ ^sha-[0-9a-f]{7,40}$ ]]; then running="${from#sha-}"; fi
   local shown; shown="$(print_changes "$list" "$running")"
-  # In the dialog (no colours) Breaking lines get "!!" in front.
-  WHATS_NEW_TEXT="Was ist neu (${from} -> ${TAG}):"$'\n'"$(printf '%s\n' "$shown" | sed -E 's/^  - ([Bb]reaking:)/  !! \1/')"
+  # In the dialog (no colours) the groups get their own banners: Breaking, then what has to be done by hand (Migration,
+  # Handgriff), then the news.
+  WHATS_NEW_TEXT="Was ist neu (${from} -> ${TAG}):"$'\n'"$(printf '%s\n' "$shown" | awk '
+    /^  - [Bb][Rr][Ee][Aa][Kk][Ii][Nn][Gg]:/ { b[++nb] = "  !! " substr($0, 5); next }
+    /^  - ([Mm]igration|[Hh]andgriff):/ { m[++nm] = "  >> " substr($0, 5); next }
+    /^  - / { o[++no] = $0; next }
+    { n[++nn] = $0 }
+    END {
+      for (i = 1; i <= nn; i++) print n[i]
+      if (nb) { print ""; print "!!! ACHTUNG: BREAKING CHANGES (vor dem Update lesen) !!!"; for (i = 1; i <= nb; i++) print b[i] }
+      if (nm) { print ""; print "=== VON HAND NÖTIG (Migration / Handgriff) ==="; for (i = 1; i <= nm; i++) print m[i] }
+      if ((nb || nm) && no) { print ""; print "--- NEU: ---" }
+      for (i = 1; i <= no; i++) print o[i]
+    }')"
   ui_bold "Was ist neu (${from} -> ${TAG}):"; echo
   printf '%s\n' "$shown" | ui_changes
 }

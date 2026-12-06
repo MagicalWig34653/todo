@@ -443,6 +443,12 @@ yesnos="$(grep -c -- '--yesno' "$S/whip.log" 2>/dev/null || true)"
 if [ "$urc" = 0 ] && [ "$yesnos" = 1 ] && grep -q -- '--scrolltext' "$S/whip.log" && grep -q 'Breaking: Die Route' "$S/whip.log" \
    && [ "$(count_prompts)" = 0 ] && [ -f "$S/deploy.log" ]; then ok "terminal UI: scrollable what's-new list is the one confirmation"
 else bad "terminal UI (rc $urc, yesnos $yesnos): $(cat "$S/whip.log" 2>/dev/null) $uout"; fi
+# Dialog (no colours): Breaking and Migration/Handgriff are set apart with their own banner, Neues comes last.
+wl="$(cat "$S/whip.log" 2>/dev/null)"
+if has "$wl" "ACHTUNG: BREAKING CHANGES" && has "$wl" "VON HAND NÖTIG" && has "$wl" "Migration: Nach dem Update" \
+   && [ "$(grep -o 'ACHTUNG: BREAKING CHANGES\|VON HAND NÖTIG\|NEU:' "$S/whip.log" | tr '\n' ' ')" = "ACHTUNG: BREAKING CHANGES VON HAND NÖTIG NEU: " ]; then
+  ok "terminal UI: Breaking and Migration have their own banners, in that order, before the news"
+else bad "dialog banners missing or in the wrong order: $wl"; fi
 # (uenv clears the state directory, so the answers for the next runs are written by a wrapper)
 tuians() { # tuians MENU YESNO INPUT ARGS...
   local m="$1" y="$2" i="$3"; shift 3
@@ -472,6 +478,25 @@ rm -rf "$S"; mkdir -p "$S"
 uin='y\n'; uenv UI_FORCE_TTY=1 UI_DIALOG="$tmp/bin/whiptail" -- --tag "$tag_ui" --plain
 if [ "$urc" = 0 ] && [ "$(count_prompts)" = 1 ] && [ ! -f "$S/whip.log" ]; then ok "--plain: no dialog even with whiptail"
 else bad "--plain (rc $urc): $uout"; fi
+
+# Breaking detection follows Conventional Commits: "type!:" / "type(scope)!:" in the subject and a "BREAKING CHANGE:" (or
+# "BREAKING-CHANGE:") footer become "- Breaking: ..." bullets, next to the own "Breaking:" marker.
+cc="$tmp/ccrepo"; mkdir -p "$cc"; git -C "$cc" init -q; git -C "$cc" config user.email t@t; git -C "$cc" config user.name t
+cc_commit() { mkdir -p "$cc/Sources"; echo "$1" >> "$cc/Sources/x.swift"; git -C "$cc" add -A; git -C "$cc" commit -q -m "$2" ${3:+-m "$3"}; }
+cc_commit 1 "feat: normal feature"
+cc_commit 2 "feat(api)!: drop the v1 login"
+cc_commit 3 "fix: session store" "BREAKING CHANGE: old sessions become invalid after the update"
+cc_commit 4 "refactor: rename" "Some text.
+
+BREAKING-CHANGE: the cookie is now called sid"
+cc_commit 5 "docs: mention breaking change in text only"
+ccl="$(cd "$cc" && bash "$root/scripts/image-changes.sh")"
+if has "$ccl" "- Breaking: drop the v1 login" && has "$ccl" "- Breaking: old sessions become invalid after the update" \
+   && has "$ccl" "- Breaking: the cookie is now called sid" && has "$ccl" "normal feature" && ! has "$ccl" "- Breaking: normal feature"; then
+  ok "list: Conventional Commits ! and BREAKING CHANGE footers become Breaking bullets"
+else bad "list: Conventional Commits not recognised: $ccl"; fi
+if grep -q 'BREAKING CHANGE' "$root/scripts/image-changes.sh" && sed -n '2,25p' "$root/scripts/image-changes.sh" | grep -qi 'conventional'; then ok "image-changes.sh documents the Breaking rule"
+else bad "image-changes.sh does not document the Breaking rule"; fi
 
 # lib-ui.sh is project-neutral and carries a 3-5 line adoption guide.
 ui="$root/deploy/swarm/lib-ui.sh"

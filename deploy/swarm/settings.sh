@@ -1047,8 +1047,11 @@ main_menu() {
 }
 
 # ---------------------------------------------------------------- Automatische Updates
+# Projektwerte für die Übernahme in ein anderes Projekt: Name (Cron-Datei, Log), Stack-Variable, Standard-Stack (siehe auto-update.sh).
 AUTO_CRON_MINUTE=17
-auto_cron_file() { local st; st="$(eff_value TODO_STACK)"; printf '%s' "${AUTO_UPDATE_CRON_FILE:-/etc/cron.d/todolino-auto-update-${st:-todo}}"; }
+AUTO_NAME_DEFAULT=todolino; AUTO_STACK_VAR=TODO_STACK; AUTO_STACK_DEFAULT=todo
+auto_name() { printf '%s' "${AUTO_UPDATE_NAME:-$AUTO_NAME_DEFAULT}"; }
+auto_cron_file() { local st; st="$(eff_value "$AUTO_STACK_VAR")"; printf '%s' "${AUTO_UPDATE_CRON_FILE:-/etc/cron.d/$(auto_name)-auto-update-${st:-$AUTO_STACK_DEFAULT}}"; }
 auto_cron_line() { # crontab-Zeile (mit Benutzer root, wie /etc/cron.d sie erwartet)
   local f h sched
   f="$(eff_value AUTO_UPDATE_FREQUENCY)"; h="$(eff_value AUTO_UPDATE_HOUR)"
@@ -1057,7 +1060,7 @@ auto_cron_line() { # crontab-Zeile (mit Benutzer root, wie /etc/cron.d sie erwar
     weekly) sched="$AUTO_CRON_MINUTE $h * * 1" ;;
     *) sched="$AUTO_CRON_MINUTE $h * * *" ;;
   esac
-  printf '%s root %s --env-file %s >> %s 2>&1\n' "$sched" "$SCRIPT_DIR/auto-update.sh" "$ENV_FILE" "${AUTO_UPDATE_LOG:-/var/log/todolino-auto-update.log}"
+  printf '%s root %s --env-file %s >> %s 2>&1\n' "$sched" "$SCRIPT_DIR/auto-update.sh" "$ENV_FILE" "${AUTO_UPDATE_LOG:-/var/log/$(auto_name)-auto-update.log}"
 }
 auto_status() {
   local on cf have="nicht vorhanden"
@@ -1067,10 +1070,11 @@ auto_status() {
   printf 'Kanal: %s, Häufigkeit: %s, Stunde: %s (Minute :%s)\n' "$(eff_value AUTO_UPDATE_CHANNEL)" "$(eff_value AUTO_UPDATE_FREQUENCY)" "$(eff_value AUTO_UPDATE_HOUR)" "$AUTO_CRON_MINUTE"
   printf 'Cron-Eintrag: %s (%s)\n' "$have" "$cf"
   printf 'Ablauf: Vorschau, Sicherung, Update, Health-Check, bei Fehler Rollback. Breaking Changes werden nur gemeldet.\n'
+  if [ -s "$ENV_FILE.pending" ]; then printf 'Zurückgehalten: %s\n' "$(head -n 1 "$ENV_FILE.pending")"; sed -n '2,6p' "$ENV_FILE.pending" | sed 's/^/  /'; printf '  Von Hand aktualisieren (update.sh); der Hinweis verschwindet, wenn nichts mehr zurückgehalten wird.\n'; fi
 }
 auto_cron_install() {
   local cf; cf="$(auto_cron_file)"
-  { printf '# Todolino: automatisches Update (settings.sh --auto-update cron-install). Entfernen mit cron-remove.\n'
+  { printf '# %s: automatisches Update (settings.sh --auto-update cron-install). Entfernen mit cron-remove.\n' "$(auto_name)"
     printf '# Läuft nur, wenn AUTO_UPDATE=on in %s steht.\n' "$ENV_FILE"
     auto_cron_line; } > "$cf.new" 2>/dev/null || { rm -f "$cf.new"; echo "Kann $cf nicht schreiben (als root ausführen oder AUTO_UPDATE_CRON_FILE setzen)." >&2; return 1; }
   chmod 644 "$cf.new"; mv "$cf.new" "$cf"
