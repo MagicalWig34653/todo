@@ -155,6 +155,25 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Ein Anruf gehört zum Konto, nicht zu einem Projekt: Er verrät keine Projektdaten über den `reason` hinaus, den der Aufrufer selbst schreibt, und erreicht nur den eigenen Menschen. Ein zusätzliches Projektrecht schützt hier nichts. Die Freigabe ist der OAuth-Scope beim Verbinden; wer der Verbindung `tasks:write` nicht geben will, gibt nur `tasks:read`.
 - Rückweg: `QuietHours` anpassen oder `start_call` eine eigene Scope-Prüfung geben; beides betrifft nur `Calls.swift` und `MCPCallTools.swift`.
 
+## Telefon T2, erster Ausbau: Fragen klären per Gespräch (04.12.2026, Karte 47829A7A)
+
+- Entscheidung:
+  - Neuzuschnitt durch Lino (04.12. 15:20, Kommentar 74CB3535): Der erste Stand klärt offene Fragen und Reviews per Gespräch. Nur ein Weg: **OpenAI Realtime vom Server**, weil er schneller steht (die App braucht nur einen WebSocket, der Mac nichts; Schlüssel bleibt auf dem Server, Frage 7C8589C6). Wegwahl per Heartbeat, Weg lokal, Rückfrage bei Mac-Ausfall und Plakette mit Weg sind zurückgestellt und als Code entfernt, nicht halb gebaut.
+  - Tagesordnung beim Start fest: offene Fragen und wartende Reviews, die die Person sieht; blockierend zuerst, dann Projektname, dann älteste. Optionen mit Buchstaben, Empfehlung = Option mit „Empfehlung“, sonst die erste.
+  - Gespeichert wird nur ein vorher gemerkter Vorschlag nach dem Ja (`propose` → `confirm`), über dieselben Dienste wie answer_question/decide_review, mit `answeredVia` = `telefon` und Kommentar „Per Telefon beantwortet: …“ bzw. Notiz „Per Telefon: …“. Am Ende Zusammenfassung in #brain.
+  - Der Assistent (OpenAI) antwortet selbst und ruft Werkzeuge, die der Server ausführt; die Knöpfe „Weiter“, „Später“, „Erklär genauer“ führt der Server direkt aus und teilt dem Assistenten das Ergebnis mit.
+  - Kubus: Einträge aus Kubus-Projekten (lokal-only wie `VoicePrivacy`) liest der Weg OpenAI nicht vor; sie bleiben für den Weg lokal (`localOnlySkipped`). Das ersetzt für diesen Ausbau die frühere Regel „Kubus ohne Sonderregel“ (E34C6945), die für frei gesprochene Lagefragen galt; `kubusNotice` bleibt. Klasse C bleibt per Sprache gesperrt.
+  - Ein Zähler und eine Grenze je Person mit T1-5 (`voice_speech_usage`, `SpeechService.book` nur sichtbar gemacht). Recht „Sprache nutzen“ über `voice_grants` (Person oder Team, nur Administratoren vergeben; Administratoren immer; Team ohne Zeile = aus).
+- Grund: Linos Neuzuschnitt; Konzept 046BF783 (Stand 4b6854e), Berechtigungskonzept 6.3. Ein deploybarer Stand statt aller Wege halb.
+
+## Telefon T2-U, PWA-Anzeige (05.12.2026, Karte C40D42B2)
+
+- Entscheidung:
+  - Die PWA zeigt nur, was der Server meldet: Weg aus `route`, Betrag aus `usage.label`, Zustände aus `state`. Kein eigenes Ereignis, keine Oberfläche für Weg lokal oder Rückfrage ohne Serverereignis (Brain, 04.12.).
+  - Eigene Einwilligung fürs Gespräch, einmal je Konto und Gerät (localStorage), wie die App 48BD0E19. Sie unterscheidet sich von der Einwilligung für Sprachnachrichten.
+  - E2E mit dem Stub `scripts/realtime-mock.py` (OpenAI Realtime, nie ein echter Aufruf). Der Stub ist wie der Anthropic-Stub in `web-check.sh` und `e2e-ci.sh` eingebunden.
+- Grund: Kein zweiter Weg neben dem Server. Der Weg lokal (7F1575D3) soll ohne Umbau an derselben Stelle erscheinen.
+
 ## Anzusehende Anhänge am Review (05.12.2026, Karte 4667F414)
 
 - Entscheidung: Die Review führt eine eigene Liste `attachmentIDs` (Spalte an `task_reviews`), neben `variants`; kein Kennzeichen am Anhang selbst. Die PWA zeigt an der Review nur diese und klappt die übrigen Kartenanhänge ein.
@@ -203,7 +222,8 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Die Zähler im Projekt-Überblick (Reiter-Zahl, Kopfzeile „Offene Fragen/Fällige Reviews“, „Alle (n)“) ziehen Einträge ab, die `settle` gerade ausblendet. Sie folgen damit der Liste und nicht erst dem langsamen Nachladen.
   - Weitergeben zeigt die gewählte Person sofort (`Responsibility`, lokaler Stand `chosen`). Das gilt, bis die Liste sie liefert, bei Ablehnung bis zur Rücknahme, höchstens 20 s.
   - Unter „Für mich“ verlässt eine weitergegebene Karte die Liste sofort wie eine beantwortete (`leaveKey` → `settle`). Das Laden dort läuft in einer Warteschlange (wie `CommandCenter.refresh`).
-  - In der geöffneten Karte verhalten sich Frage und Review wie in den Listen (`SettleSlot`, gleiche Schlüssel): Sie sind sofort bestätigt und weg, das Nachladen füllt danach nur das Ergebnis ein.
+  - In der geöffneten Karte sind Frage und Review sofort bestätigt (`SettleSlot`, gleiche Schlüssel wie in den Listen), klappen aber nicht zu (`keep`). Die Bestätigung bleibt über dem Block, bis das Nachladen ihn an derselben Stelle durch den beantworteten bzw. entschiedenen Block ersetzt. „Rückgängig“ steht schon in der Bestätigung, sobald der Server die Entscheidung gespeichert hat. (Nachprüfung 1: Das Zuklappen ließ die Stelle 1–2 s leer, dann kam ein neuer Block; das war wieder „weg, wieder da“.)
+  - Abzug der Zähler ab dem Tippen, nicht ab dem Zuklappen: Ein Zählerstand, der nach dem Tippen erfragt wurde, wird nicht mehr abgezogen (bei schnellem Server sonst doppelt).
   - `settle` hält erledigte Einträge 5 s ab dem Schließen des letzten Dialogs. Das Nachladen der Listen dahinter bleibt aufgeschoben (Fokus, Tippen), statt es während des Dialogs zu erzwingen.
 - Grund: Die Abnahme sah nach dem ersten Fix etwa 5 s alte Zähler. Beim Weitergeben stand bis zu 5 s noch die alte Person. Ein Nachladen, das vor der Aktion begann, liefert den alten Stand; die Anzeige darf darauf nicht warten.
 

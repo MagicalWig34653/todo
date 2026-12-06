@@ -14,13 +14,20 @@
 		/** Element of the slot, for example `li` inside a list. */
 		as?: 'div' | 'li';
 		class?: string;
+		/**
+		 * Never collapse: the confirmation stays over the entry until the owner replaces it with the result (the opened card,
+		 * card 82DC34E0: a collapsed block followed by the answered block a second later read as "gone, back again").
+		 */
+		keep?: boolean;
+		/** More content inside the confirmation, for example "Rückgängig". */
+		extra?: Snippet;
 		children: Snippet;
 	}
-	let { keys: rawKeys, as = 'div', class: cls = '', children }: Props = $props();
+	let { keys: rawKeys, as = 'div', class: cls = '', keep = false, extra, children }: Props = $props();
 
 	const keys = $derived(rawKeys.filter((k): k is string => !!k));
 	const status = $derived(settle.status(keys));
-	const gone = $derived(settle.gone(keys));
+	const gone = $derived(!keep && settle.gone(keys));
 	let el = $state<HTMLElement | null>(null);
 	/** The list's row gap, measured once mounted (and again when collapsing, in case the layout changed). */
 	let gap = $state('0px');
@@ -40,16 +47,17 @@
 	data-gone={gone ? '' : undefined}
 >
 	<div class="relative min-h-0 min-w-0">
-		{@render children()}
+		<div class="contents" inert={keep && !!status}>{@render children()}</div>
 		{#if status}
 			<div
-				class="bg-card/90 text-success absolute inset-0 z-10 flex items-center justify-center gap-2 rounded-xl px-4 text-center text-sm font-semibold"
+				class="bg-card/90 text-success absolute inset-0 z-10 flex flex-wrap items-center justify-center gap-2 rounded-xl px-4 text-center text-sm font-semibold"
 				role="status"
 				data-testid="settle-status"
 				transition:fade={{ duration: motionMs(120) }}
 			>
 				<CircleCheck class="size-5 shrink-0" aria-hidden="true" />
 				<span class="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">{status}</span>
+				{#if extra}<span class="text-foreground font-normal">{@render extra()}</span>{/if}
 			</div>
 		{/if}
 	</div>
