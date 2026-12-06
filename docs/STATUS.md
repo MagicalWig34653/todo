@@ -1,5 +1,11 @@
 # Status
 
+## 06.12.2026: Telefon, Soll/Ist und „Verbindung nicht möglich“ (Karten `EC801178`, `AB95EE20`, f-080b9ae2, Branch `k8/telefon-0612-diagnose`; kein Deploy, kein TestFlight)
+
+- Stand: `docs/telefon-t2/SOLL-IST-0612.md` (13 Punkte), `docs/telefon-t2/DIAGNOSE-0612.md` (Ursache eingegrenzt, nicht live bewiesen), PWA zeigt je Fehlerart eigenen Text + Code, `scripts/telefon-diagnose.py`. App-Seite in `todo-apple`, Branch `k8/telefon-0612-diagnose-app`.
+- Tests: vitest 1281 grün, E2E `phone-call` 13/13 grün (neue Fälle vorher rot), TodoCore siehe App-Repo.
+- Offen: Live-Ursache braucht Linos Sitzung (PWA „Gespräch“ drücken oder Skript); Build 40 und Deploy nur mit Freigabe; `vite.config.ts` ohne `ws: true` im Dev-Proxy.
+
 ## 06.12.2026: „Neu vorschlagen“ nach dem PR-Merge (Karte `5CBCED96`, Abnahme f-84961703 N1–N3, Branch `k5/deploy-neu-vorschlagen`; kein Deploy)
 
 - **N1:** „Neu vorschlagen“ plant immer vom Standard-Branch (`reproposeRef`). `pulledBlockers` nennt einen PR nur, solange er bei GitHub offen ist; gemergt oder geschlossen: kein `pullRequest`, die Zeilen in `deploy_pulled_files` werden gelöscht (GitHub nicht erreichbar: Angabe bleibt).

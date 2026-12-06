@@ -181,6 +181,9 @@
 						<TriangleAlert class="text-call size-11" aria-hidden="true" />
 						<h3 class="text-lg font-semibold">{t('phone.ended.title')}</h3>
 						<p class="max-w-md" role="alert" data-testid="phone-failure">{failureText(view.failure)}</p>
+						{#if view.failureDetail}
+							<p class="text-muted-foreground text-sm select-text" data-testid="phone-failure-detail">{t('phone.failure.detail', { detail: view.failureDetail })}</p>
+						{/if}
 					{:else}
 						<PhoneOff class="text-call size-11" aria-hidden="true" />
 						<h3 class="text-lg font-semibold">{t('phone.ended.title')}</h3>

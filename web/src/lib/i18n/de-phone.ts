@@ -53,5 +53,12 @@ export const dePhone = {
 	'phone.failure.serverTooOld': 'Dein Server kann noch keine Gespräche. Er braucht zuerst ein Update.',
 	'phone.failure.microphone': 'Ohne Mikrofon geht kein Gespräch. Erlaube den Zugriff in den Einstellungen.',
 	'phone.failure.unreachable': 'Der Server ist nicht erreichbar. Prüfe die Verbindung und beginne neu.',
+	'phone.failure.refused':
+		'Dein Server hat den Gesprächsbeginn nicht angenommen. Das liegt nicht an deiner Verbindung. Schreib dem Brain; wer den Server betreibt, schaut ins Server-Protokoll.',
+	'phone.failure.streamBlocked':
+		'Der Server ist erreichbar, aber die Leitung für die Stimme (WebSocket) kommt nicht durch. Meist lässt die Vorschaltung (Proxy) sie nicht passieren. Wer den Server betreibt, muss das freigeben. Bis dahin kannst du schreiben.',
+	'phone.failure.provider':
+		'Dein Server kommt gerade nicht zu OpenAI durch. Wer den Server betreibt, prüft Schlüssel und Internetzugang. Bis dahin kannst du schreiben.',
+	'phone.failure.detail': 'Technik: {detail}',
 	'phone.failure.disconnected': 'Das Gespräch wurde getrennt. Gespeicherte Antworten bleiben erhalten.'
 } as const;
