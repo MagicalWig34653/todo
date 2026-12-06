@@ -68,9 +68,9 @@ test('the note on a card leads to the switch; pictures 390 and 1280, light and d
 			const dialog = page.getByTestId('card-dialog');
 			if (width === 390) await dialog.getByTestId('side-more').click();
 			const note = dialog.getByTestId('autostart-account-off');
-			await expect(note).toContainText('Einstellungen › Agenten & Runner');
+			await expect(note).toContainText('Einstellungen › Agenten-Zugriff › Agenten & Runner');
 			await note.scrollIntoViewIfNeeded();
-			await dialog.getByTestId('side-autostart').screenshot({ path: `${SHOTS}/karte-hinweis-${label}-${name}.png` });
+			await dialog.screenshot({ path: `${SHOTS}/karte-hinweis-${label}-${name}.png` });
 			await note.getByRole('link', { name: 'Zum Schalter' }).click();
 			await expect(page).toHaveURL(/\/settings\/agent-access#agents$/);
 			await expect(toggle()).toBeInViewport();
