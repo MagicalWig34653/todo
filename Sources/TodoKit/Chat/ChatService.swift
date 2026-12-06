@@ -27,10 +27,18 @@ struct ChatThreads: Content {
     var canWriteCards: Bool
     var unreadTotal: Int
     var notifyProjectChat: Bool
+    var notifyMentions: Bool
+    var notifyReplies: Bool
+    /// The role the person asked for and nobody granted yet (`comment` or `edit`); nil without an open request.
+    var roleRequest: String?
     var threads: [ChatThread]
 }
 
-struct ChatPrefsDTO: Content { var notifyProjectChat: Bool }
+struct ChatPrefsDTO: Content { var notifyProjectChat: Bool; var notifyMentions: Bool; var notifyReplies: Bool }
+/// Partial update: only the sent switches change.
+struct ChatPrefsPatch: Content { var notifyProjectChat: Bool?; var notifyMentions: Bool?; var notifyReplies: Bool? }
+struct RoleRequestDTO: Content { var role: String? }
+struct RoleRequestBody: Content { var role: String }
 
 struct ChatUnread: Content {
     struct PerProject: Content { var projectID: UUID; var unread: Int }
@@ -147,9 +155,10 @@ struct ChatService: Sendable {
             result.append(ChatThread(key: "task:\(id)", kind: "card", taskID: id, title: task.title, lastMessage: last, unread: card.unread,
                 openQuestions: card.questions, openQuestionForMe: card.forMe, canWrite: canWriteCards))
         }
-        let notify = try await ChatPref.query(on: db).filter(\.$userID == me).filter(\.$projectID == projectID).first()?.notifyProjectChat ?? false
+        let pref = try await prefsDTO(projectID)
         return ChatThreads(projectID: projectID, role: role, canWriteProjectChat: canWriteChat, canWriteCards: canWriteCards,
-                           unreadTotal: unreadTotal, notifyProjectChat: notify, threads: result)
+                           unreadTotal: unreadTotal, notifyProjectChat: pref.notifyProjectChat, notifyMentions: pref.notifyMentions,
+                           notifyReplies: pref.notifyReplies, roleRequest: try await openRoleRequest(projectID, current: role), threads: result)
     }
 
     // MARK: Read marker
@@ -178,27 +187,79 @@ struct ChatService: Sendable {
 
     // MARK: Prefs
 
-    func prefs(_ projectID: UUID) async throws -> ChatPrefsDTO {
-        _ = try await access.project(projectID)
+    private func prefsDTO(_ projectID: UUID) async throws -> ChatPrefsDTO {
         let me = try user.requireID()
         let row = try await ChatPref.query(on: db).filter(\.$userID == me).filter(\.$projectID == projectID).first()
-        return ChatPrefsDTO(notifyProjectChat: row?.notifyProjectChat ?? false)
+        return ChatPrefsDTO(notifyProjectChat: row?.notifyProjectChat ?? false, notifyMentions: row?.notifyMentions ?? true, notifyReplies: row?.notifyReplies ?? true)
     }
 
-    func setPrefs(_ projectID: UUID, notifyProjectChat: Bool) async throws -> ChatPrefsDTO {
+    func prefs(_ projectID: UUID) async throws -> ChatPrefsDTO {
+        _ = try await access.project(projectID)
+        return try await prefsDTO(projectID)
+    }
+
+    func setPrefs(_ projectID: UUID, _ patch: ChatPrefsPatch) async throws -> ChatPrefsDTO {
+        guard patch.notifyProjectChat != nil || patch.notifyMentions != nil || patch.notifyReplies != nil else { throw Abort(.badRequest, reason: "invalid_chat_prefs") }
         _ = try await access.project(projectID)
         let me = try user.requireID()
+        func apply(_ row: ChatPref) {
+            if let on = patch.notifyProjectChat, on != row.notifyProjectChat { row.notifyProjectChat = on; row.changedAt = Date() }
+            if let on = patch.notifyMentions { row.notifyMentions = on }
+            if let on = patch.notifyReplies { row.notifyReplies = on }
+        }
         func update() async throws -> Bool {
             guard let row = try await ChatPref.query(on: db).filter(\.$userID == me).filter(\.$projectID == projectID).first() else { return false }
-            row.notifyProjectChat = notifyProjectChat; row.changedAt = Date()
+            apply(row)
             try await row.save(on: db)
             return true
         }
         if try await !update() {
-            do { try await ChatPref(userID: me, projectID: projectID, notifyProjectChat: notifyProjectChat).save(on: db) }
+            let row = ChatPref(userID: me, projectID: projectID)
+            apply(row)
+            if patch.notifyProjectChat != nil { row.changedAt = Date() }
+            do { try await row.save(on: db) }
             catch { guard try await update() else { throw error } }
         }
-        return ChatPrefsDTO(notifyProjectChat: notifyProjectChat)
+        return try await prefsDTO(projectID)
+    }
+
+    // MARK: Role request
+
+    /// The open request: only while the person still has a lower role than asked for.
+    private func openRoleRequest(_ projectID: UUID, current: ProjectRole) async throws -> String? {
+        let me = try user.requireID()
+        guard let row = try await RoleRequest.query(on: db).filter(\.$userID == me).filter(\.$projectID == projectID).first(),
+              let asked = ProjectRole(rawValue: row.role), asked.rank > current.rank else { return nil }
+        return row.role
+    }
+
+    private func currentRole(_ projectID: UUID) async throws -> ProjectRole {
+        guard let project = try await Project.find(projectID, on: db) else { throw Abort(.notFound) }
+        return try await SharingAccess(user: user, db: db).require(project, role: .read).role ?? .read
+    }
+
+    func roleRequest(_ projectID: UUID) async throws -> RoleRequestDTO {
+        RoleRequestDTO(role: try await openRoleRequest(projectID, current: try await currentRole(projectID)))
+    }
+
+    /// Asking for "Kommentieren" or "Bearbeiten": one open request per person, a new ask replaces the old one. The project
+    /// activity says who asked, so whoever manages the project sees it and grants the role in the sharing dialog.
+    func requestRole(_ projectID: UUID, role raw: String) async throws -> RoleRequestDTO {
+        guard let asked = ProjectRole(rawValue: raw), asked == .comment || asked == .edit else { throw Abort(.badRequest, reason: "invalid_role_request") }
+        let me = try user.requireID()
+        guard try await currentRole(projectID).rank < asked.rank else { throw Abort(.conflict, reason: "role_already_granted") }
+        try await db.transaction { db in
+            try await lockRow(table: Project.schema, id: projectID, on: db)
+            if let row = try await RoleRequest.query(on: db).filter(\.$userID == me).filter(\.$projectID == projectID).first() {
+                guard row.role != asked.rawValue else { return }
+                row.role = asked.rawValue
+                try await row.save(on: db)
+            } else {
+                try await RoleRequest(userID: me, projectID: projectID, role: asked).save(on: db)
+            }
+            try await appendProjectActivity(projectID: projectID, actorType: .person, actorID: me, kind: "role.requested", subjectID: nil, on: db)
+        }
+        return RoleRequestDTO(role: asked.rawValue)
     }
 
     // MARK: Unread overview

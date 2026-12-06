@@ -9,6 +9,8 @@ struct ChatController: RouteCollection {
         v1.post("projects", ":id", "chat", "threads", ":key", "read", use: markRead)
         v1.get("projects", ":id", "chat", "prefs", use: prefs)
         v1.put("projects", ":id", "chat", "prefs", use: setPrefs)
+        v1.get("projects", ":id", "chat", "role-request", use: roleRequest)
+        v1.post("projects", ":id", "chat", "role-request", use: requestRole)
         v1.get("me", "chat", "unread", use: unread)
     }
 
@@ -32,9 +34,17 @@ struct ChatController: RouteCollection {
     @Sendable func prefs(_ req: Request) async throws -> ChatPrefsDTO { try await service(req).prefs(param(req)) }
 
     @Sendable func setPrefs(_ req: Request) async throws -> ChatPrefsDTO {
-        let body: ChatPrefsDTO
-        do { body = try req.content.decode(ChatPrefsDTO.self) } catch { throw Abort(.badRequest, reason: "invalid_chat_prefs") }
-        return try await service(req).setPrefs(param(req), notifyProjectChat: body.notifyProjectChat)
+        let body: ChatPrefsPatch
+        do { body = try req.content.decode(ChatPrefsPatch.self) } catch { throw Abort(.badRequest, reason: "invalid_chat_prefs") }
+        return try await service(req).setPrefs(param(req), body)
+    }
+
+    @Sendable func roleRequest(_ req: Request) async throws -> RoleRequestDTO { try await service(req).roleRequest(param(req)) }
+
+    @Sendable func requestRole(_ req: Request) async throws -> RoleRequestDTO {
+        let body: RoleRequestBody
+        do { body = try req.content.decode(RoleRequestBody.self) } catch { throw Abort(.badRequest, reason: "invalid_role_request") }
+        return try await service(req).requestRole(param(req), role: body.role)
     }
 
     @Sendable func unread(_ req: Request) async throws -> ChatUnread { try await service(req).unread() }

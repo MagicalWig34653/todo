@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Todolino Chat (Reiter „Chat“ im Projekt, Baukarte 10a)
-  version: 1.0.0
+  version: 1.1.0
   description: |
     Konzept `design/ux-konzept/konzept.md` §10 (Karte 8085EBED). Der Reiter zeigt zwei Arten von Gesprächen:
     den Projekt-Chat (die Projekt-Kommentare) und die Kartengespräche (die Kommentare der Karten). Nachrichten lesen und
@@ -15,6 +15,12 @@ info:
     Antworten in eigenen Kartengesprächen laufen über die Kategorie `comments` (Standard an). Projekt-Chat-Nachrichten melden
     sich bei Nicht-Erwähnten nur, wenn `notifyProjectChat` des Projekts an ist, und nur für Nachrichten nach dem Zuschalten.
     Gelesen-Stand: ohne eigene Markierung zählen nur Nachrichten seit dem Ausrollen (Basiszeitpunkt der Migration).
+
+    1.1.0 (Nachforderung f-5270e5cd, additiv): `chat/prefs` trägt je Projekt drei Schalter: `notifyProjectChat` (Standard aus),
+    `notifyMentions` (@-Erwähnungen in Projekt-Chat und Karten dieses Projekts, Standard an) und `notifyReplies` (Antworten in eigenen
+    Kartengesprächen, Standard an); PUT ändert nur die gesendeten. Die Gesprächsliste meldet sie und `roleRequest`. Neu:
+    `chat/role-request` (Rolle „Kommentieren“ oder „Bearbeiten“ anfragen; eine offene Anfrage je Person und Projekt, im
+    Projektprotokoll als `role.requested` sichtbar, gilt als beantwortet, sobald die Rolle erteilt ist).
 
     Rollen: Projekt-Chat schreiben ab `edit` (vorher `comment`; geändert mit 10a), Kartengespräche schreiben ab `comment`,
     mitlesen ab `read`. Offene Rückfragen sieht jede Rolle; beantworten ab `comment`.
@@ -39,10 +45,24 @@ paths:
       responses:
         '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/ChatPrefs' } } } }
     put:
-      summary: Mitteilungen für alle Nachrichten im Projekt-Chat an- oder abschalten (Standard aus; @-Erwähnungen kommen immer)
+      summary: Mitteilungen des Projekts ändern (nur die gesendeten Schalter; leerer Körper: 400)
       requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/ChatPrefs' } } } }
       responses:
         '200': { description: gesetzt, content: { application/json: { schema: { $ref: '#/components/schemas/ChatPrefs' } } } }
+  /v1/projects/{id}/chat/role-request:
+    get:
+      summary: Offene Rollenanfrage des eigenen Kontos (`role` fehlt ohne Anfrage oder wenn die Rolle schon erteilt ist)
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/RoleRequest' } } } }
+        '404': { description: Projekt unbekannt oder nicht sichtbar }
+    post:
+      summary: Rolle „comment“ oder „edit“ anfragen
+      requestBody: { content: { application/json: { schema: { type: object, required: [role], properties: { role: { type: string, enum: [comment, edit] } } } } } }
+      responses:
+        '200': { description: angefragt, content: { application/json: { schema: { $ref: '#/components/schemas/RoleRequest' } } } }
+        '400': { description: invalid_role_request }
+        '404': { description: Projekt unbekannt oder nicht sichtbar }
+        '409': { description: role_already_granted }
   /v1/me/chat/unread:
     get:
       summary: Zähler „n neu“ über alle sichtbaren Projekte und Gespräche mit Bezug zur Person
@@ -81,12 +101,20 @@ components:
         canWriteCards: { type: boolean }
         unreadTotal: { type: integer }
         notifyProjectChat: { type: boolean }
+        notifyMentions: { type: boolean }
+        notifyReplies: { type: boolean }
+        roleRequest: { type: string, enum: [comment, edit], description: offene Anfrage des Kontos }
         threads: { type: array, items: { $ref: '#/components/schemas/ChatThread' } }
     ChatPrefs:
       type: object
-      required: [notifyProjectChat]
       properties:
         notifyProjectChat: { type: boolean }
+        notifyMentions: { type: boolean }
+        notifyReplies: { type: boolean }
+    RoleRequest:
+      type: object
+      properties:
+        role: { type: string, enum: [comment, edit] }
     ChatUnread:
       type: object
       required: [total, projects, forYou]

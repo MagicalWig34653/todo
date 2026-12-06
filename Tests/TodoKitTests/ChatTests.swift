@@ -259,6 +259,62 @@ final class ChatTests: XCTestCase {
     }
 }
 
+extension ChatTests {
+    // MARK: Role request (Nachforderung B3, concept 10.3)
+
+    func testRoleRequestReaderAsksForCommentAndEdit() async throws {
+        let t = try await TestApp.make(); defer { Task { await t.shutdown() } }
+        let owner = try await account(t, "Olga"), reader = try await account(t, "Rita"), outsider = try await account(t, "Otto")
+        let pid = try await project(t, owner)
+        try await grant(t, owner, pid, reader, "read")
+        let url = "/v1/projects/\(pid)/chat/role-request"
+        var r = try await t.json(.GET, url, token: reader.token)
+        XCTAssertEqual(r.status, .ok); XCTAssertNil(r.body?["role"] as? String, "no request yet")
+        r = try await t.json(.POST, url, ["role": "comment"], token: reader.token)
+        XCTAssertEqual(r.status, .ok, "\(r.body ?? [:])"); XCTAssertEqual(r.body?["role"] as? String, "comment")
+        // Asking again for a higher role replaces the request; the same twice stays one.
+        r = try await t.json(.POST, url, ["role": "edit"], token: reader.token)
+        XCTAssertEqual(r.body?["role"] as? String, "edit")
+        r = try await t.json(.POST, url, ["role": "edit"], token: reader.token)
+        XCTAssertEqual(r.status, .ok)
+        eq(try await RoleRequest.query(on: t.app.db).count(), 1)
+        eq(try await t.json(.GET, url, token: reader.token).body?["role"] as? String, "edit")
+        eq(try await threads(t, reader, pid).body?["roleRequest"] as? String, "edit", "the list carries the open request")
+        // The owner sees it in the project activity (nobody has to guess who asked).
+        let feed = try await t.json(.GET, "/v1/activity?projectID=\(pid)", token: owner.token)
+        let items = feed.body?["items"] as? [[String: Any]] ?? []
+        XCTAssertTrue(items.contains { $0["kind"] as? String == "role.requested" && ($0["actorID"] as? String)?.lowercased() == reader.id.uuidString.lowercased() }, "\(items)")
+        // Rejected: nothing to ask for, wrong value, no access.
+        eq(try await t.json(.POST, url, ["role": "manage"], token: reader.token).status, .badRequest)
+        eq(try await t.json(.POST, url, ["role": "read"], token: reader.token).status, .badRequest)
+        eq(try await t.json(.POST, url, ["role": "comment"], token: outsider.token).status, .notFound)
+        eq(try await t.json(.GET, url, token: outsider.token).status, .notFound)
+        // Once the role is granted the request is answered: it no longer shows and asking for it again is refused.
+        try await grant(t, owner, pid, reader, "edit")
+        let answered = try await t.json(.GET, url, token: reader.token)
+        XCTAssertNil(answered.body?["role"] as? String)
+        eq(try await t.json(.POST, url, ["role": "edit"], token: reader.token).status, .conflict)
+        eq(try await t.json(.POST, url, ["role": "comment"], token: reader.token).status, .conflict)
+    }
+
+    func testPrefsCarryMentionsAndRepliesPerProject() async throws {
+        let t = try await TestApp.make(); defer { Task { await t.shutdown() } }
+        let owner = try await account(t, "Olga"), guest = try await account(t, "Gina")
+        let pid = try await project(t, owner), other = try await project(t, owner, "Other")
+        try await grant(t, owner, pid, guest, "comment"); try await grant(t, owner, other, guest, "comment")
+        var r = try await t.json(.GET, "/v1/projects/\(pid)/chat/prefs", token: guest.token)
+        eq(r.body?["notifyMentions"] as? Bool, true); eq(r.body?["notifyReplies"] as? Bool, true); eq(r.body?["notifyProjectChat"] as? Bool, false)
+        r = try await t.json(.PUT, "/v1/projects/\(pid)/chat/prefs", ["notifyMentions": false], token: guest.token)
+        eq(r.status, .ok, "\(r.body ?? [:])")
+        eq(r.body?["notifyMentions"] as? Bool, false); eq(r.body?["notifyReplies"] as? Bool, true, "a partial body leaves the rest alone")
+        eq(try await t.json(.GET, "/v1/projects/\(other)/chat/prefs", token: guest.token).body?["notifyMentions"] as? Bool, true, "per project")
+        eq(try await threads(t, guest, pid).body?["notifyMentions"] as? Bool, false)
+        r = try await t.json(.PUT, "/v1/projects/\(pid)/chat/prefs", ["notifyProjectChat": true, "notifyReplies": false], token: guest.token)
+        eq(r.body?["notifyProjectChat"] as? Bool, true); eq(r.body?["notifyReplies"] as? Bool, false); eq(r.body?["notifyMentions"] as? Bool, false)
+        eq(try await t.json(.PUT, "/v1/projects/\(pid)/chat/prefs", [String: Bool](), token: guest.token).status, .badRequest)
+    }
+}
+
 /// Push rules of the chat (category `mentions`, replies in own card conversations, project chat opt-in).
 final class ChatPushTests: XCTestCase {
     private struct Fx {
@@ -360,5 +416,36 @@ final class ChatPushTests: XCTestCase {
         XCTAssertEqual(tokens(f).last, String(repeating: "02", count: 32))
         XCTAssertEqual(tokens(f).count, 2)
         XCTAssertFalse(String(decoding: (f.mock.requests.dropFirst().first?.body ?? Data()), as: UTF8.self).contains("second plain"), "text stays on the server")
+    }
+
+    func testMentionsSwitchedOffForTheProjectSendNothingButOtherProjectsStillDo() async throws {
+        let f = try await fixture(); defer { Task { await f.t.shutdown() } }
+        let off = try await f.t.json(.PUT, "/v1/projects/\(f.project)/chat/prefs", ["notifyMentions": false], token: f.guest.token)
+        XCTAssertEqual(off.status, .ok, "\(off.body ?? [:])")
+        _ = try await f.t.json(.POST, "/v1/projects/\(f.project)/comments", ["body": "ping @[Guest](user:\(f.guest.id.uuidString))"], token: f.owner.token)
+        _ = try await f.t.json(.POST, "/v1/tasks/\(f.task)/comments", ["body": "@[Guest](user:\(f.guest.id.uuidString)) hi"], token: f.owner.token)
+        let report = try await f.worker.tick()
+        XCTAssertEqual(report.enqueued, 0, "mentions are off for this project, in the project chat and at its cards")
+        XCTAssertTrue(f.mock.requests.isEmpty)
+        // Switched on again: the next mention arrives.
+        _ = try await f.t.json(.PUT, "/v1/projects/\(f.project)/chat/prefs", ["notifyMentions": true], token: f.guest.token)
+        _ = try await f.t.json(.POST, "/v1/projects/\(f.project)/comments", ["body": "again @[Guest](user:\(f.guest.id.uuidString))"], token: f.owner.token)
+        let on = try await f.worker.tick()
+        XCTAssertGreaterThan(on.sent, 0, "the worker window still holds the muted ones; what counts is that mentions flow again")
+        XCTAssertEqual(tokens(f).last, String(repeating: "02", count: 32))
+    }
+
+    func testRepliesSwitchedOffForTheProjectSendNothing() async throws {
+        let f = try await fixture(); defer { Task { await f.t.shutdown() } }
+        let off = try await f.t.json(.PUT, "/v1/projects/\(f.project)/chat/prefs", ["notifyReplies": false], token: f.owner.token)
+        XCTAssertEqual(off.status, .ok, "\(off.body ?? [:])")
+        _ = try await f.t.json(.POST, "/v1/tasks/\(f.task)/comments", ["body": "reply"], token: f.guest.token)
+        let report = try await f.worker.tick()
+        XCTAssertEqual(report.enqueued, 0, "the card owner switched replies off for this project")
+        XCTAssertTrue(f.mock.requests.isEmpty)
+        // Mentions are a separate switch: still on, so a mention gets through.
+        _ = try await f.t.json(.POST, "/v1/tasks/\(f.task)/comments", ["body": "@[Owner](user:\(f.owner.id.uuidString)) look"], token: f.guest.token)
+        let m = try await f.worker.tick()
+        XCTAssertEqual(m.sent, 1)
     }
 }
