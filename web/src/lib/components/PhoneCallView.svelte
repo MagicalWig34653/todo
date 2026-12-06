@@ -275,8 +275,11 @@
 
 		{#if ended}
 			{#if view.failure}
-				<Button size="lg" class="w-full" data-testid="phone-retry" onclick={retry}>{t('phone.retry')}</Button>
-				<Button size="lg" variant="outline" class="w-full" onclick={onclose}>{t('phone.done')}</Button>
+				<!-- Same rule as the app: without the right, against an old server or without a sign-in a retry cannot help. -->
+				{#if view.failure !== 'notAllowed' && view.failure !== 'serverTooOld' && view.failure !== 'signedOut'}
+					<Button size="lg" class="w-full" data-testid="phone-retry" onclick={retry}>{t('phone.retry')}</Button>
+				{/if}
+				<Button size="lg" variant={view.failure === 'notAllowed' || view.failure === 'serverTooOld' || view.failure === 'signedOut' ? 'default' : 'outline'} class="w-full" onclick={onclose}>{t('phone.done')}</Button>
 			{:else}
 				<Button size="lg" class="w-full" onclick={onclose}>{t('phone.done')}</Button>
 			{/if}

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Telefon-Gespräch Schritt für Schritt gegen einen Server prüfen, mit denselben Aufrufen wie die iOS-App (Karte AB95EE20).
 
-Aufruf:  telefon-diagnose.py BASIS_URL SITZUNGS_TOKEN        (nur Standardbibliothek)
+Aufruf:  telefon-diagnose.py BASIS_URL                       Außenprobe ohne Anmeldung (Vorschaltung und Pfade, 2 Schritte)
+         telefon-diagnose.py BASIS_URL SITZUNGS_TOKEN        volle Prüfung (nur Standardbibliothek)
          z. B. telefon-diagnose.py https://todo.example 0123abc…   (Token einer Anmeldung der Person, nie ausgeben oder ablegen)
 
 Schritte (jeder meldet ok/FEHLER mit dem HTTP-Status und sagt, wo das Problem liegt):
@@ -25,10 +26,10 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-if len(sys.argv) != 3:
+if len(sys.argv) not in (2, 3):
     sys.exit(__doc__)
 base = sys.argv[1].rstrip("/")
-token = sys.argv[2]
+token = sys.argv[2] if len(sys.argv) == 3 else ""
 url = urllib.parse.urlparse(base)
 failures = []
 
@@ -92,6 +93,42 @@ def frames(sock, seconds):
             if op == 1:
                 yield parse(payload)
 
+
+def edge_probe():
+    """Ohne Anmeldung: kommt jede Antwort vom Server der App (JSON) oder schon von der Vorschaltung (Proxy-Seite)?"""
+    import uuid
+    st, raw = http("POST", "/v1/voice/conversations", {"client": "iphone"})
+    say(st == 401 and bool(raw.lstrip().startswith(b"{")), "A Gesprächsbeginn erreicht den Server",
+        f"HTTP {st}" + ("" if st == 401 else ": erwartet 401 (JSON) ohne Anmeldung; anderes Ergebnis = Vorschaltung oder alter Server"))
+    port = url.port or (443 if url.scheme == "https" else 80)
+    code, body = "?", b""
+    try:
+        sock = socket.create_connection((url.hostname, port), timeout=15)
+        if url.scheme == "https":
+            sock = ssl.create_default_context().wrap_socket(sock, server_hostname=url.hostname)
+        sock.sendall((f"GET /v1/voice/conversations/{uuid.uuid4()}/stream HTTP/1.1\r\nHost: {url.netloc}\r\nUpgrade: websocket\r\n"
+                      "Connection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n").encode())
+        sock.settimeout(15)
+        head = sock.recv(8192)
+        code = head.split(b"\r\n", 1)[0].decode(errors="replace").split(" ")[1] if head else "ohne Antwort"
+        body = head.split(b"\r\n\r\n", 1)[-1]
+        sock.close()
+    except Exception as e:  # noqa: BLE001
+        say(False, "B Gesprächskanal (WebSocket) erreicht den Server", f"keine Verbindung ({type(e).__name__})")
+        return
+    # Ohne Anmeldung weist der Server den Upgrade ab, indem er die Verbindung ohne Antwort schließt; eine Vorschaltung macht daraus 502/503/521.
+    # Diese Probe kann „Vorschaltung blockiert“ von „Server weist ab“ deshalb nicht trennen: nur der Hinweis, die Entscheidung bringt die volle Prüfung.
+    if code in ("101", "401", "403", "404"):
+        say(True, "B Gesprächskanal (WebSocket) beantwortet", f"HTTP {code}")
+    else:
+        print(f"unklar B Gesprächskanal (WebSocket) ohne Anmeldung: HTTP {code} (Vorschaltung oder abgewiesener Upgrade); entscheidet erst die volle Prüfung mit Token")
+    print("\nErgebnis (Außenprobe):", "Server hinter der Vorschaltung antwortet" if not failures else "Fehler bei: " + "; ".join(failures))
+    print("Für die volle Prüfung mit Anmeldung: Token als zweites Argument.")
+
+
+if not token:
+    edge_probe()
+    sys.exit(1 if failures else 0)
 
 # 1
 st, raw = http("GET", "/v1/me/voice-conversation")

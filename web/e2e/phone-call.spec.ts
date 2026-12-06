@@ -285,7 +285,19 @@ test('error: a 401 at the start asks to sign in again instead of blaming the ser
 	await expect(page.getByTestId('phone-failure-title')).toHaveText('Nicht mehr angemeldet');
 	await expect(page.getByTestId('phone-failure')).toContainText('Melde dich neu an');
 	await expect(page.getByTestId('phone-failure-detail')).toHaveCount(0);
+	await expect(page.getByTestId('phone-retry')).toHaveCount(0); // a retry cannot help without a sign-in, as in the app
 	await shot('phone-error-signedout');
+	await page.getByRole('button', { name: 'Fertig' }).click();
+	await page.unroute('**/v1/voice/conversations');
+});
+
+test('error: no network at the start says „Keine Verbindung“ and offers a retry', async () => {
+	await page.route('**/v1/voice/conversations', (r) => r.abort('connectionrefused'));
+	await beginCall();
+	await expect(page.getByTestId('phone-failure-title')).toHaveText('Keine Verbindung');
+	await expect(page.getByTestId('phone-failure')).toContainText('Der Server ist nicht erreichbar');
+	await expect(page.getByTestId('phone-retry')).toBeVisible();
+	await shot('phone-error-unreachable');
 	await page.getByRole('button', { name: 'Fertig' }).click();
 	await page.unroute('**/v1/voice/conversations');
 });
