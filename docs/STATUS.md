@@ -16,6 +16,12 @@
 - **Tests:** `scripts/test-update.sh` (57 ok; vorher rot: 14 Fehlschläge in Abschnitt 4), `scripts/test-auto-update.sh` (12 ok), `scripts/test-settings.sh` (280 ok, davor 12 rot), `test-deploy-branch.sh`, `test-placement.sh` grün; CI-Job „Deploy scripts“ führt die neue Prüfung aus. Echte Pseudo-Terminals (python pty) und whiptail-Attrappe.
 - **Bilder** hell/dunkel: `docs/screenshots/update-sh-bunter/` (echter Lauf in einem Pseudo-Terminal, mit pyte/Pillow gerendert).
 - **Offen:** Vorlage in den Karten 4B3FA1A8, 1C44BE9F, D3155BFD übernehmen (Pilot), 409945C2 (f-633636a7) nachziehen lassen; Review an Lino. Todolino-Anmeldung war in dieser Sitzung abgelaufen: Board-Einträge trägt das Brain nach.
+## 06.12.2026: Reiter „Chat“ im Projekt (Karte `1E22D7E9`, Baukarte 10a PWA, Branch `k5/chat-10a-pwa`; kein Deploy)
+
+- Gebaut: Reiter „Chat“ (Liste, Gelesen-Stand, #/@-Verweise, Rollen, „n neu“ in Seitenleiste, Projektliste, Tableiste und „Für dich“), Server `contracts/chat.yaml`, Mitteilungen bei @ und Antworten, Schalter je Projekt, MCP `list_chat_threads`, ADR 0050.
+- Tests: Swift komplett 1584 (1 roter Test erwartete den alten Standardwert „Kommentar-Mitteilungen aus“, angepasst, dann grün); vitest 1316 grün; E2E mit echtem Backend `project-chat` 10/10, `passkey-flow` 21/21 und die Specs navigation, ui-nav, project-tabs, for-you, sidebar-attention, permissions, connection-requests, cold-start-requests grün.
+- Bilder hell/dunkel, Handy 390 und Desktop 1280: `docs/screenshots/1e22d7e9/` (34 Dateien, vom E2E erzeugt).
+- Offen: Knopf „Rolle anfragen“ (kein Anfrageweg im Server), Apple-App (Karte 9D7426AB), Assistent (10b/10c).
 
 ## 06.12.2026: „Neu vorschlagen“ nach dem PR-Merge (Karte `5CBCED96`, Abnahme f-84961703 N1–N3, Branch `k5/deploy-neu-vorschlagen`; kein Deploy)
 

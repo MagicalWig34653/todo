@@ -1,0 +1,115 @@
+openapi: 3.1.0
+info:
+  title: Todolino Chat (Reiter „Chat“ im Projekt, Baukarte 10a)
+  version: 1.0.0
+  description: |
+    Konzept `design/ux-konzept/konzept.md` §10 (Karte 8085EBED). Der Reiter zeigt zwei Arten von Gesprächen:
+    den Projekt-Chat (die Projekt-Kommentare) und die Kartengespräche (die Kommentare der Karten). Nachrichten lesen und
+    schreiben bleibt an den vorhandenen Endpunkten (`/v1/projects/{id}/comments`, `/v1/tasks/{id}/comments`); neu sind
+    Gesprächsliste, Gelesen-Stand, Zähler und die Einstellung für Mitteilungen.
+
+    Schlüssel eines Gesprächs (`key`): `project` oder `task:<taskID>`.
+
+    Verweise im Nachrichtentext (Klartext, für Agenten lesbar):
+    `#[Kartentitel](task:<taskID>)` und `@[Name](user:<userID>)`. `@` löst die Mitteilung aus (Push-Kategorie `mentions`, Standard an; nur für Personen mit Leserecht, nie für den Autor).
+    Antworten in eigenen Kartengesprächen laufen über die Kategorie `comments` (Standard an). Projekt-Chat-Nachrichten melden
+    sich bei Nicht-Erwähnten nur, wenn `notifyProjectChat` des Projekts an ist, und nur für Nachrichten nach dem Zuschalten.
+    Gelesen-Stand: ohne eigene Markierung zählen nur Nachrichten seit dem Ausrollen (Basiszeitpunkt der Migration).
+
+    Rollen: Projekt-Chat schreiben ab `edit` (vorher `comment`; geändert mit 10a), Kartengespräche schreiben ab `comment`,
+    mitlesen ab `read`. Offene Rückfragen sieht jede Rolle; beantworten ab `comment`.
+paths:
+  /v1/projects/{id}/chat/threads:
+    get:
+      summary: Gesprächsliste des Projekts (Projekt-Chat zuerst, dann Kartengespräche, neueste zuerst)
+      parameters:
+        - { name: unreadOnly, in: query, schema: { type: boolean }, description: nur Gespräche mit „n neu“ (der Projekt-Chat bleibt immer in der Liste) }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/ChatThreads' } } } }
+        '404': { description: Projekt unbekannt oder nicht sichtbar }
+  /v1/projects/{id}/chat/threads/{key}/read:
+    post:
+      summary: Gespräch als gelesen markieren (setzt den Gelesen-Stand auf jetzt, nur für das eigene Konto)
+      responses:
+        '204': { description: gesetzt }
+        '404': { description: Gespräch unbekannt oder nicht sichtbar }
+  /v1/projects/{id}/chat/prefs:
+    get:
+      summary: Mitteilungen des Projekt-Chats für das eigene Konto
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/ChatPrefs' } } } }
+    put:
+      summary: Mitteilungen für alle Nachrichten im Projekt-Chat an- oder abschalten (Standard aus; @-Erwähnungen kommen immer)
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/ChatPrefs' } } } }
+      responses:
+        '200': { description: gesetzt, content: { application/json: { schema: { $ref: '#/components/schemas/ChatPrefs' } } } }
+  /v1/me/chat/unread:
+    get:
+      summary: Zähler „n neu“ über alle sichtbaren Projekte und Gespräche mit Bezug zur Person
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/ChatUnread' } } } }
+components:
+  schemas:
+    ChatMessagePreview:
+      type: object
+      required: [body, createdAt]
+      properties:
+        authorName: { type: [string, 'null'] }
+        authorKind: { type: [string, 'null'], description: '`person` oder `agent`' }
+        body: { type: string }
+        createdAt: { type: string, format: date-time }
+    ChatThread:
+      type: object
+      required: [key, kind, title, unread, openQuestions, openQuestionForMe, canWrite]
+      properties:
+        key: { type: string, description: '`project` oder `task:<uuid>`' }
+        kind: { type: string, enum: [project, card] }
+        taskID: { type: [string, 'null'], format: uuid }
+        title: { type: string, description: Projektname beim Projekt-Chat, sonst Kartentitel }
+        lastMessage: { oneOf: [{ $ref: '#/components/schemas/ChatMessagePreview' }, { type: 'null' }] }
+        unread: { type: integer, minimum: 0, description: 'fremde Nachrichten nach dem Gelesen-Stand; eigene zählen nicht' }
+        openQuestions: { type: integer, minimum: 0 }
+        openQuestionForMe: { type: boolean, description: 'eine offene Rückfrage ist an die Person selbst gerichtet (oder an niemanden)' }
+        canWrite: { type: boolean, description: 'false = „nur mitlesen“' }
+    ChatThreads:
+      type: object
+      required: [projectID, role, canWriteProjectChat, canWriteCards, unreadTotal, threads]
+      properties:
+        projectID: { type: string, format: uuid }
+        role: { type: string, enum: [read, comment, edit, manage] }
+        canWriteProjectChat: { type: boolean }
+        canWriteCards: { type: boolean }
+        unreadTotal: { type: integer }
+        notifyProjectChat: { type: boolean }
+        threads: { type: array, items: { $ref: '#/components/schemas/ChatThread' } }
+    ChatPrefs:
+      type: object
+      required: [notifyProjectChat]
+      properties:
+        notifyProjectChat: { type: boolean }
+    ChatUnread:
+      type: object
+      required: [total, projects, forYou]
+      properties:
+        total: { type: integer }
+        projects:
+          type: array
+          items:
+            type: object
+            required: [projectID, unread]
+            properties: { projectID: { type: string, format: uuid }, unread: { type: integer } }
+        forYou:
+          type: array
+          description: 'Gespräche mit ungelesenen Nachrichten, in denen die Person mit @ genannt wurde oder beteiligt ist (selbst geschrieben oder zuständig)'
+          items:
+            type: object
+            required: [projectID, projectName, key, title, unread, reason]
+            properties:
+              projectID: { type: string, format: uuid }
+              projectName: { type: string }
+              key: { type: string }
+              taskID: { type: [string, 'null'], format: uuid }
+              title: { type: string }
+              unread: { type: integer }
+              reason: { type: string, enum: [mention, reply] }
+              lastMessage: { oneOf: [{ $ref: '#/components/schemas/ChatMessagePreview' }, { type: 'null' }] }

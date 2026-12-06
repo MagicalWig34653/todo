@@ -351,3 +351,13 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Auto-Update ist `AUTO_UPDATE=off` per Tabellenstandard; Cron-Eintrag nur per ausdrücklichem `--auto-update cron-install`, der den Schalter nie setzt. Breaking nur melden, Sicherung vor dem Update, Health-Check, Rollback auf den vorherigen Tag; Cron statt eigenem Dienst (Swarm kennt keinen CronJob).
 - Grund: Lino 6.12. (Karte A7695A4A): bunter, aber ohne zusätzliche Hürde; Auto-Update nur auf ausdrückliche Anweisung am Server.
 
+## Reiter „Chat“ im Projekt (06.12.2026, Karte 1E22D7E9, Baukarte 10a PWA, ADR 0050)
+
+- Entscheidung:
+  - Der Reiter „Chat“ ist der eine Ort für Projekt-Chat und Kartengespräche. Kopfknopf „Kommentare“ und Kommentar-Dialog entfallen; `/project/<id>/comments` leitet auf `/chat` um.
+  - Projekt-Chat schreiben ab „Bearbeiten“ (Linos Antwort 4.12.), Kartengespräche ab „Kommentieren“, Rückfragen sieht jede Rolle. Der Server erzwingt es (`ProjectCommentService.create`).
+  - Gelesen-Stand je Konto und Gespräch (`chat_reads`), Basis `chat_baseline`: beim Ausrollen ist nichts „neu“.
+  - Verweise im Text als `#[Titel](task:<id>)` und `@[Name](user:<id>)`; `@` löst die Mitteilung aus (Kategorie `mentions`, Standard an). Antworten in eigenen Kartengesprächen: Kategorie `comments` jetzt Standard an. Projekt-Chat je Projekt zuschaltbar (`chat_prefs`).
+  - Vertrag `contracts/chat.yaml`; MCP `list_chat_threads`.
+- Grund: Linos sieben Antworten vom 4.12. (Konzept §10.0). Eine Rechteprüfung auf dem Server, keine zweite in der PWA.
+- Offen: „Rolle ‚Bearbeiten‘/‚Kommentieren‘ anfragen“ fehlt; es gibt noch keinen Anfrageweg für Rollen im Server (nur der Hinweistext steht da).

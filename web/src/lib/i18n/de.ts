@@ -1,6 +1,7 @@
 // German UI strings. Components must only reference keys, never literal text.
 import { deNotify } from './de-notify.js';
 import { deAssign } from './de-assign.js';
+import { deChat } from './de-chat.js';
 import { deSettings } from './de-settings.js';
 import { deAdminSettings } from './de-admin-settings.js';
 import { deAutoStart } from './de-autostart.js';
@@ -19,6 +20,7 @@ import { dePhone } from './de-phone.js';
 import { deReactions } from './de-reactions.js';
 
 export const de = {
+	...deChat,
 	...deAssistant,
 	...dePhone,
 	...deReactions,
@@ -826,11 +828,6 @@ export const de = {
 	'project.share': 'Teilen',
 	'project.shareTitle': 'Teilen: {name}',
 	'project.breadcrumb': 'Brotkrumen',
-	'project.comments': 'Kommentare',
-	'project.commentsTitle': 'Kommentare: {name}',
-	'project.commentsEmpty': 'Noch keine Projektkommentare.',
-	'project.commentsNew': 'Kommentar zum Projekt schreiben',
-	'project.commentsReadOnly': 'Mit deiner Rolle kannst du Kommentare lesen, aber nicht schreiben.',
 	'project.color': 'Farbe',
 	'project.colorTitle': 'Projektfarbe',
 	'project.colorAuto': 'Automatisch',

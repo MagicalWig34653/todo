@@ -1,7 +1,7 @@
 import type { ProjectSub } from './routing.js';
 
-/** `deploy` only exists while the project has a deploy target (card E3A96243); it is never remembered. */
-export type ProjectTab = 'tasks' | 'overview' | 'deploy';
+/** `chat` follows the address and is always offered (every mode, with or without messages); `deploy` and `chat` are never remembered. */
+export type ProjectTab = 'tasks' | 'overview' | 'chat' | 'deploy';
 
 interface ProjectTabScope {
 	accountID: string | undefined;
@@ -14,6 +14,7 @@ function storageKey(accountID: string, projectID: string): string {
 
 /** Explicit routes govern this visit. Only a tab click changes the browser preference. */
 export function initialProjectTab({ accountID, projectID }: ProjectTabScope, management: boolean, sub?: ProjectSub): ProjectTab {
+	if (sub === 'chat') return 'chat';
 	if (!management) return 'tasks';
 	if (sub) return sub === 'overview' ? 'overview' : 'tasks';
 	if (!accountID) return 'tasks';
@@ -26,7 +27,7 @@ export function initialProjectTab({ accountID, projectID }: ProjectTabScope, man
 }
 
 export function rememberProjectTab({ accountID, projectID }: ProjectTabScope, tab: ProjectTab) {
-	if (!accountID || tab === 'deploy') return;
+	if (!accountID || tab === 'deploy' || tab === 'chat') return;
 	try {
 		localStorage.setItem(storageKey(accountID, projectID), tab);
 	} catch {
