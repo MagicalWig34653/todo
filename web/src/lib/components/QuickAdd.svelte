@@ -141,7 +141,7 @@
 			<p id="qa-hint" class="text-muted-foreground text-xs">{t('quickAdd.hint')}</p>
 			<div class="flex min-h-6 flex-wrap gap-1.5" aria-live="polite" data-testid="quick-add-chips">
 				{#each uniqueKeys(chips, (x) => x.kind + x.text) as { item: c, key } (key)}
-					<span class={['rounded-full border px-2 py-0.5 text-xs', c.bad ? 'border-warning text-warning' : 'bg-muted']} data-testid="qa-chip" data-kind={c.kind}>{c.text}</span>
+					<span class={['max-w-full rounded-full border px-2 py-0.5 text-xs [overflow-wrap:anywhere]', c.bad ? 'border-warning text-warning' : 'bg-muted']} data-testid="qa-chip" data-kind={c.kind}>{c.text}</span>
 				{/each}
 			</div>
 			{#if error}<p role="alert" class="text-destructive text-sm" data-testid="quick-add-error">{error}</p>{/if}

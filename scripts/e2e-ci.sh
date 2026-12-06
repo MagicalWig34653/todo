@@ -15,6 +15,9 @@ ORIGIN="http://localhost:$PORT"
 # Not run: mail and server-settings (need an SMTP sink and a specially configured backend), review-variants-demo (only produces
 # example pictures for the owner's review).
 MULTI="timestamps repo-line-refresh comment-limits comment-compare menus-and-modes review-note-multiline review-withdraw recurrence-rules plan-approval pipeline-settings pipeline-retry pipeline-overview pipeline-execution overview-pages now-redesign app-icons mandate-relogin project-groups task-move deploy-tab seats connection-requests"
+# Phone specs (iPhone emulation, isMobile: Firefox cannot) run in Chromium and WebKit, the engine of Safari on the iPhone
+# (card 0127E0DD: the 375 px width measurements must hold in WebKit, not only in Chromium).
+PHONE="mobile-wide-card"
 SKIP=" mail server-settings review-variants-demo repo-line-stability deploy-variant-a "
 # Advisory: run and reported, but a red result does not fail the run. Only passkey-flow is left: its "invited person" test hangs
 # for 90 s in the guest browser in roughly 1 of 20 Linux runs (cause not proven, cards CB70D313 and 188D611F). calendar and
@@ -24,10 +27,11 @@ ADVISORY=" passkey-flow "
 if [ $# -eq 0 ]; then
   list=""
   for s in $MULTI; do list="$list $s:chromium,firefox,webkit"; done
+  for s in $PHONE; do list="$list $s:chromium,webkit"; done
   list="$list repo-line-stability:chromium"
   for f in "$(dirname "$0")"/../web/e2e/*.spec.ts; do
     s="$(basename "$f" .spec.ts)"
-    case " $MULTI $SKIP " in *" $s "*) continue ;; esac
+    case " $MULTI $PHONE $SKIP " in *" $s "*) continue ;; esac
     list="$list $s:chromium"
   done
   # shellcheck disable=SC2086  # the list is meant to split into one entry per word
