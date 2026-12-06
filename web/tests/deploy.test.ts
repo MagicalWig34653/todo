@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError, api } from '../src/lib/api.js';
-import { applyPhpStorm, phpStormAdded, blockerText, lockExplanation, pendingLockText, supersededText, isFirstUploadLock, buildTree, compareChoice, deployErrorText, doneText, changedAnywayText, failureText, testFailureText, transferFailureText, testRights, emptyForm, endpointLabel, formOf, planSource, writeBody, canApprove, hasOpenRollback, isOpenPlan, sortPlans, isWritable, type DeployPlan, type DeployTarget } from '../src/lib/deploy.js';
+import { reproposeRef, applyPhpStorm, phpStormAdded, blockerText, lockExplanation, pendingLockText, supersededText, isFirstUploadLock, buildTree, compareChoice, deployErrorText, doneText, changedAnywayText, failureText, testFailureText, transferFailureText, testRights, emptyForm, endpointLabel, formOf, planSource, writeBody, canApprove, hasOpenRollback, isOpenPlan, sortPlans, isWritable, type DeployPlan, type DeployTarget } from '../src/lib/deploy.js';
 
 const target: DeployTarget = {
 	id: 't1',
@@ -464,6 +464,13 @@ describe('one proposal per target, locks in plain words (card 6D52838B)', () => 
 		expect(pendingLockText(plan({ state: 'requested', blocked: true, blockers: [lock('a.php'), lock('b.php')] }))).toBe('Gesperrt: 2 Server-Änderungen, stehen nicht im Repo');
 		expect(pendingLockText(plan({ state: 'requested', blocked: true, blockers: [lock('a.php', 'server_newer')] }))).toBe('Gesperrt: Vor der Freigabe prüfen, was auf dem Server anders ist');
 		expect(pendingLockText(plan({ state: 'requested' }))).toBeNull();
+	});
+
+	it('plans a new proposal from the default branch: the pull request merges there, whatever branch the old one came from (abnahme f-84961703 R3, N1)', () => {
+		const source = { repository: 'acme/site', ref: 'historie', commit: 'abcdef1', defaultBranch: 'main', onDefaultBranch: false };
+		expect(reproposeRef(source)).toBe('main');
+		expect(reproposeRef({ ...source, ref: 'abcdef1' })).toBe('main');
+		expect(reproposeRef({ ...source, ref: 'main', onDefaultBranch: true })).toBe('main');
 	});
 
 	it('names the open pull request and the next step instead of fetching again (abnahme f-84961703 R2, B1)', () => {

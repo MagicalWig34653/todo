@@ -127,7 +127,10 @@ def git_route(bare, repository, pulls, method, rest, body, query=""):
     if method == "GET" and rest.startswith("/pulls/") and rest[7:].isdigit():
         n = int(rest[7:])
         if not 1 <= n <= len(pulls): return 404, {"message": "Not Found"}
-        return 200, {"number": n, "state": "open"}
+        # Merged like on GitHub: once the head is part of the base branch the request is closed (abnahme f-84961703 R3, N1).
+        pull = pulls[n - 1]
+        merged = git(bare, "merge-base", "--is-ancestor", "refs/heads/" + pull["head"], "refs/heads/" + pull.get("base", "main"), check=False).returncode == 0
+        return 200, {"number": n, "state": "closed" if merged else "open", "merged": merged}
     if method == "POST" and rest == "/pulls":
         git(bare, "rev-parse", "--verify", "-q", "refs/heads/" + body["head"])
         pulls.append(body)

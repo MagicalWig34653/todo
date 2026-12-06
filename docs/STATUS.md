@@ -1,5 +1,13 @@
 # Status
 
+## 06.12.2026: „Neu vorschlagen“ nach dem PR-Merge (Karte `5CBCED96`, Abnahme f-84961703 N1–N3, Branch `k5/deploy-neu-vorschlagen`; kein Deploy)
+
+- **N1:** „Neu vorschlagen“ plant immer vom Standard-Branch (`reproposeRef`). `pulledBlockers` nennt einen PR nur, solange er bei GitHub offen ist; gemergt oder geschlossen: kein `pullRequest`, die Zeilen in `deploy_pulled_files` werden gelöscht (GitHub nicht erreichbar: Angabe bleibt).
+- **N2:** Knopf heißt „Zusammengeführt? Neu vorschlagen“ und steht bei jeder Sperre mit Server-Änderung (auch nach dem Merge).
+- **N3:** Bildunterschriften der neuen Bilder mit „Hier prüfen: …“ ohne interne Kürzel (beim Hochladen an die Karte).
+- Tests: `testAMergedPullRequestIsNoLongerShownAsWaiting` (rot: `XCTAssertNil failed … pull/1`, dann grün), vitest `reproposeRef` (rot 1, dann grün; 1274 grün), E2E `deploy-variant-a.spec.ts` mit echtem Merge von PR #2 und Branch historie nach main (`scripts/fake-github-api.py` meldet gemergte PRs als closed) grün, neue Bilder `nach-merge-verlauf-*`.
+- Lokal: Docker-VM-Platte voll (SFTP-Schreiben scheitert); E2E lief mit tmpfs-Volume. Fremde Docker-Daten nicht angefasst.
+
 ## 06.12.2026: UX-Schritt 6, Abnahme Runde 2 (Karte `CA6A7FE4`, f-23bb867c, Branch `k2/ux-s6-bilder-r2`; nur Bilder und Test, kein Deploy)
 
 - N1 behoben: Die vier Bilder `vollmacht-einschalten-*` zeigen jetzt Verbindungsname, Schalter, Projektwahl und den Knopf „Vollmacht erteilen“ (höheres Fenster bei der Aufnahme, App unverändert).

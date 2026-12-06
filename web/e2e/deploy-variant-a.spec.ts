@@ -363,7 +363,7 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 		await expect(prLock.getByTestId('deploy-plan-inpr')).toHaveAttribute('href', /\/pull\/2$/);
 		await expect(prLock.getByTestId('deploy-plan-fetch')).toHaveCount(0);
 		await expect(prLock.getByTestId('deploy-plan-explain-advice')).toHaveText('Nächster Schritt: Pull Request #2 auf GitHub zusammenführen. Das macht, wer im Repo schreiben darf. Danach hier „Neu vorschlagen“ (wer das Projekt bearbeiten darf): Der neue Vorschlag ist dann ohne Sperre.');
-		await expect(prLock.getByTestId('deploy-plan-repropose')).toHaveText('Neu vorschlagen');
+		await expect(prLock.getByTestId('deploy-plan-repropose')).toHaveText('Zusammengeführt? Neu vorschlagen');
 		// B2: the same chips as the history; B4: each button says what it does.
 		const approvalFiles = approvalBox.getByTestId('deploy-approval-file');
 		await expect(approvalFiles.filter({ has: page.getByText('index.php', { exact: true }) })).toContainText('Ersetzt alten Stand');
@@ -379,15 +379,28 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 		await expect(card.getByTestId('deploy-plan-repropose')).toBeVisible();
 		await capture('verlauf-pr-offen');
 
-		// Pull request #2 is merged (here: the server change lands in "historie"). "Neu vorschlagen" replaces the locked proposal
-		// with the same files from the same branch: no lock, approved, the merged state goes up and the server change stays.
+		// Pull request #2 is really merged into main (abnahme f-84961703 R3, N1): the request branch goes into main with a merge commit,
+		// and the feature branch "historie" has landed there too. The proposal came from "historie", the merge is only in main.
 		const merge = mkdtempSync(join(tmpdir(), 'merge-'));
 		const gitMerge = (...args: string[]) => execFileSync('git', ['-C', merge, '-c', 'user.name=E2E', '-c', 'user.email=e2e@example.invalid', ...args]);
-		execFileSync('git', ['clone', '-q', '-b', 'historie', bare, merge]);
-		writeFileSync(join(merge, 'dialog', 'index.php'), 'fremd vom Server\n');
-		gitMerge('commit', '-qam', 'Merge pull request #2');
-		gitMerge('push', '-q', 'origin', 'historie');
+		const requestBranch = execFileSync('git', ['-C', bare, 'for-each-ref', '--sort=-committerdate', '--format=%(refname:short)', 'refs/heads'])
+			.toString().split('\n').find((name) => name && name !== 'main' && name !== 'historie');
+		expect(requestBranch, 'the branch of pull request #2').toBeTruthy();
+		execFileSync('git', ['clone', '-q', '-b', 'main', bare, merge]);
+		gitMerge('merge', '-q', '--no-ff', '-m', 'Merge pull request #2', `origin/${requestBranch}`);
+		gitMerge('merge', '-q', '--no-ff', '-m', 'Merge branch historie', 'origin/historie');
+		gitMerge('push', '-q', 'origin', 'main');
 		rmSync(merge, { recursive: true, force: true });
+		// The merged request is not waiting any more: no link, no "Zusammenführen" line; the way on is "Neu vorschlagen" (N1).
+		await page.reload();
+		await view.getByRole('button', { name: 'Verlauf', exact: true }).click();
+		await expect(card.getByTestId('deploy-plan-inpr')).toHaveCount(0);
+		await expect(card.getByTestId('deploy-plan-explain-advice')).not.toContainText('zusammenführen');
+		await expect(card.getByTestId('deploy-plan-repropose')).toBeVisible();
+		await capture('nach-merge-verlauf');
+		await view.getByTestId('deploy-plans-back').click();
+		await expect(pending.getByTestId('deploy-pending-locked')).not.toContainText('Pull Request #2');
+		await view.getByRole('button', { name: 'Verlauf', exact: true }).click();
 		await card.getByTestId('deploy-plan-repropose').click();
 		await expect(approvalBox.getByRole('heading')).toBeFocused();
 		await expect(approvalBox.getByTestId('deploy-plan-locked')).toHaveCount(0);
