@@ -317,3 +317,10 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 
 - Entscheidung: Der Schalter ist ein Block oben auf der bestehenden Seite (`AutoStartAccount.svelte`, vorhandene API und Texte), keine neue Seite. Hinweise auf Karten nennen diesen Ort und verlinken ihn.
 - Grund: Beim Zusammenlegen zu „Agenten & Runner“ (BF97A6C6 B3, `RunnerPage` entfernt) ging der Block verloren; seither ließ sich der automatische Start in der PWA nicht mehr einschalten.
+
+## Flaky ProjectGroupTests: MariaDB-Sperrreihenfolge (06.12.2026, Karte 37502186)
+
+- Entscheidung:
+  - `BrainMandateService.grant` liest das Mandat per `FOR UPDATE` (`lockedMandate`) statt plain lesen + sperren: ein plain Read öffnet den Snapshot, und die Grant-Zeile (bei jedem Aufruf der Verbindung `lastUsedAt` geändert) schlug danach mit Fehler 1020 fehl.
+  - `ConnectionService.record` sperrt erst die User-Zeile, dann die Grant-Zeile (wie Mandat/Zugriffsänderung); vorher Deadlock (Grant -> User-FK) gegen `PUT /v1/settings/brain-mandate`.
+- Grund: Test blieb rot unter Last; Ursache im Produktcode, Test unverändert. Belege: 20/20 grün auf MariaDB 13.1 (Snapshot-Isolation an), vorher 1020 reproduziert.
