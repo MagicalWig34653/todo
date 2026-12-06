@@ -1,5 +1,12 @@
 # Status
 
+## 06.12.2026: UX-Schritt 6, Abnahme Runde 2 (Karte `CA6A7FE4`, f-23bb867c, Branch `k2/ux-s6-bilder-r2`; nur Bilder und Test, kein Deploy)
+
+- N1 behoben: Die vier Bilder `vollmacht-einschalten-*` zeigen jetzt Verbindungsname, Schalter, Projektwahl und den Knopf „Vollmacht erteilen“ (höheres Fenster bei der Aufnahme, App unverändert).
+- Test: `e2e/settings-pages.spec.ts` (`pictures`) prüft vor dem Bild, dass diese vier Elemente im Fenster liegen. `settings-pages` 20/20 grün lokal.
+- Nits N2 bis N5 bewusst offen (freiwillig; N3 würde Bestätigungstext berühren).
+- Die rote Validierung von 01:38 war ein Docker-Ausfall; Nachholen auf main liegt beim Brain.
+
 ## 05.12.2026: Sperre mit offenem Pull Request (Nachforderung f-84961703 Runde 3, Karte `6D52838B`, Branch `feat/deploy-sperre-pr-offen`; kein Deploy)
 
 - **B1:** Ein Blocker `server_changed` eines offenen Plans nennt `pullRequest` {number, url}, wenn genau dieser Serverstand schon geholt wurde (gleicher SHA-256 wie beim Holen, gleiches Repo; `DeployUploadService.pulledBlockers`). Die Sperr-Box zeigt dann „Im Pull Request #N“ als Link statt „Als Pull Request holen“ und nennt den nächsten Schritt mit „wer“: zusammenführen auf GitHub (Schreibrecht im Repo), danach „Neu vorschlagen“ (Bearbeitungsrecht im Projekt). „Neu vorschlagen“ plant dieselben Dateien vom selben Branch (bei einem Commit: Standard-Branch), beantragt und ersetzt den alten Vorschlag. Die wartende Zeile lautet „Gesperrt: Server-Änderung liegt im Pull Request #N. Zusammenführen, dann neu vorschlagen“. Grenze: Hat das Holen die Zeilenenden umgestellt, fehlt `pullRequest`; dann nennt das Holen den offenen PR und die PWA merkt ihn sich für die Sitzung.
