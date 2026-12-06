@@ -430,7 +430,7 @@ cat > "$tmp/bin/whiptail" <<WEOF
 #!/usr/bin/env bash
 mkdir -p "$S"; printf '%s\n' "ARGS: \$*" >> "$S/whip.log"
 case " \$* " in
-  *" --menu "*) cat "$S/whip_menu" >&2 2>/dev/null || echo newest >&2; exit 0 ;;
+  *" --menu "*) cat "$S/whip_menu" >&2 2>/dev/null || echo Neuester >&2; exit 0 ;;
   *" --inputbox "*) cat "$S/whip_input" >&2; exit 0 ;;
   *" --yesno "*) exit "\$(cat "$S/whip_yesno" 2>/dev/null || echo 0)" ;;
 esac
@@ -453,15 +453,15 @@ tuians() { # tuians MENU YESNO INPUT ARGS...
 }
 cp "$tmp/reg/manifest-$tag_ui" "$tmp/reg/manifest-edge"
 hexe=$(printf '1%.0s' $(seq 64)); publish sha-1111111 "$hexe" "$rev1"; cp "$tmp/reg/manifest-sha-1111111" "$tmp/reg/manifest-edge.other"
-tuians newest 0 ""
+tuians Neuester 0 ""
 if [ "$urc" = 0 ] && grep -q -- '--menu' "$S/whip.log" && grep -q "$tag_ui" "$S/whip.log" && [ -f "$S/deploy.log" ]; then ok "terminal UI: version menu offers the newest tag"
 else bad "version menu (rc $urc): $(cat "$S/whip.log" 2>/dev/null) $uout"; fi
 cp "$tmp/reg/manifest-edge.other" "$tmp/reg/manifest-edge"
-tuians other 0 "$tag_ui"
+tuians Anderer 0 "$tag_ui"
 cp "$tmp/reg/manifest-$tag_ui" "$tmp/reg/manifest-edge"
 if [ "$urc" = 0 ] && grep -q -- '--inputbox' "$S/whip.log" && [ "$(sed -n 's/^TODO_IMAGE_TAG=//p' "$tmp/stack.env")" = "$tag_ui" ]; then ok "terminal UI: another tag can be typed"
 else bad "version menu, other tag (rc $urc): log=[$(cut -c1-60 "$S/whip.log")] env=[$(sed -n "s/^TODO_IMAGE_TAG=//p" "$tmp/stack.env")] want=$tag_ui"; fi
-tuians newest 1 ""
+tuians Neuester 1 ""
 if [ "$urc" != 0 ] && has "$uout" "Aborted." && [ ! -f "$S/deploy.log" ] && [ "$(sed -n 's/^TODO_IMAGE_TAG=//p' "$tmp/stack.env")" = "sha-${old_rev:0:7}" ]; then ok "terminal UI: No aborts, nothing changed"
 else bad "terminal UI No (rc $urc): $uout"; fi
 # Without whiptail/dialog (or with --plain) the plain prompt comes back, still exactly one.

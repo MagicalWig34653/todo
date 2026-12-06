@@ -91,19 +91,21 @@ ui_size() {
   [ "$UI_H" -ge 12 ] || UI_H=12
   [ "$UI_W" -ge 40 ] || UI_W=40
 }
+# ui_fit ZEILEN EXTRA: Fensterhöhe für ZEILEN Einträge plus EXTRA Zeilen Rand, höchstens UI_H.
+ui_fit() { local h=$(( $1 + $2 + 4 )); [ "$h" -le "$UI_H" ] || h="$UI_H"; printf '%s' "$h"; }
 # ui_menu TITEL TEXT TAG BESCHREIBUNG ...: Auswahl in UI_OUT; Rückgabe 1 bei Abbruch oder ohne Dialogprogramm.
 ui_menu() {
   local tool title="$1" text="$2" n; shift 2
   tool="$(ui_dialog_tool)" || return 1
   ui_size; n=$(( $# / 2 ))
-  UI_OUT="$("$tool" --title "$title" --menu "$text" "$UI_H" "$UI_W" "$n" "$@" 3>&1 1>&2 2>&3)" || return 1
+  UI_OUT="$("$tool" --title "$title" --ok-button Weiter --cancel-button Abbrechen --menu "$text" "$(ui_fit "$n" 8)" "$UI_W" "$n" "$@" 3>&1 1>&2 2>&3)" || return 1
 }
 # ui_input TITEL TEXT STARTWERT: Eingabe in UI_OUT; Rückgabe 1 bei Abbruch oder ohne Dialogprogramm.
 ui_input() {
   local tool
   tool="$(ui_dialog_tool)" || return 1
   ui_size
-  UI_OUT="$("$tool" --title "$1" --inputbox "$2" 10 "$UI_W" "$3" 3>&1 1>&2 2>&3)" || return 1
+  UI_OUT="$("$tool" --title "$1" --ok-button Weiter --cancel-button Abbrechen --inputbox "$2" 10 "$UI_W" "$3" 3>&1 1>&2 2>&3)" || return 1
 }
 # ui_review_confirm TITEL TEXT FRAGE ZEILENFRAGE: die eine Bestätigung. Mit Dialogprogramm: whiptail zeigt TEXT scrollbar
 # mit Ja/Nein (dialog: erst scrollbarer Textkasten, dann Ja/Nein); ohne: ZEILENFRAGE auf stdin lesen. Rückgabe 0 = ja.
@@ -112,11 +114,11 @@ ui_review_confirm() {
   if tool="$(ui_dialog_tool)"; then
     ui_size
     case "$(basename "$tool")" in
-      whiptail) "$tool" --title "$title" --scrolltext --yesno "${text}"$'\n\n'"${question}" "$UI_H" "$UI_W" ;;
+      whiptail) "$tool" --title "$title" --yes-button Ja --no-button Nein --scrolltext --yesno "${text}"$'\n\n'"${question}" "$(ui_fit "$(printf '%s\n\n%s\n' "$text" "$question" | wc -l | tr -d ' ')" 4)" "$UI_W" ;;
       *) f="$(mktemp)"; printf '%s\n' "$text" > "$f"
          "$tool" --title "$title" --textbox "$f" "$UI_H" "$UI_W" || true
          rm -f "$f"
-         "$tool" --title "$title" --yesno "$question" 8 "$UI_W" ;;
+         "$tool" --title "$title" --yes-button Ja --no-button Nein --yesno "$question" 8 "$UI_W" ;;
     esac
     return $?
   fi

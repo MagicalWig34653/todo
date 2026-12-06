@@ -110,9 +110,9 @@ fi
 
 # Terminal with whiptail/dialog: choose the newest tag or type another one (no menu with --tag, --yes, --dry-run, --plain).
 if [ "$TAG_FROM_LOOKUP" = 1 ] && [ "$YES" = 0 ] && [ "$DRY" = 0 ] && ui_dialog_tool >/dev/null; then
-  ui_menu "Version wählen" "Läuft: ${CURRENT_TAG} (Stack ${STACK})" newest "Neuester Stand: ${TAG}" other "Anderen Tag eingeben ..." \
+  ui_menu "Version wählen" "Läuft: ${CURRENT_TAG} (Stack ${STACK})" Neuester "${TAG} (empfohlen)" Anderer "Tag selbst eingeben" \
     || { echo "Aborted."; exit 1; }
-  if [ "$UI_OUT" = other ]; then
+  if [ "$UI_OUT" = Anderer ]; then
     ui_input "Tag" "Image-Tag eingeben (z. B. sha-6c074f7 oder 0.1.0)" "$TAG" || { echo "Aborted."; exit 1; }
     [[ "$UI_OUT" =~ ^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$ ]] || die "invalid tag: ${UI_OUT}"
     TAG="$UI_OUT"; TAG_FROM_LOOKUP=0
@@ -194,7 +194,8 @@ show_whats_new() {
   running="$(revision_in_config "$config")"
   if [ -z "$running" ] && [[ "$from" =~ ^sha-[0-9a-f]{7,40}$ ]]; then running="${from#sha-}"; fi
   local shown; shown="$(print_changes "$list" "$running")"
-  WHATS_NEW_TEXT="Was ist neu (${from} -> ${TAG}):"$'\n'"${shown}"
+  # In the dialog (no colours) Breaking lines get "!!" in front.
+  WHATS_NEW_TEXT="Was ist neu (${from} -> ${TAG}):"$'\n'"$(printf '%s\n' "$shown" | sed -E 's/^  - ([Bb]reaking:)/  !! \1/')"
   ui_bold "Was ist neu (${from} -> ${TAG}):"; echo
   printf '%s\n' "$shown" | ui_changes
 }

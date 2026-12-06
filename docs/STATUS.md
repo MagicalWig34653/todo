@@ -1,5 +1,14 @@
 # Status
 
+## 06.12.2026: update.sh bunter und Auto-Update (Karte `A7695A4A`, f-2b144f49, Branch `k6/update-sh-bunter`; kein Deploy, Auto-Update nirgends eingeschaltet)
+
+- **Anzeige:** `update.sh` sortiert „Was ist neu“ (Breaking rot/fett oben, Migration/Handgriff gelb, Neues grün), Fehler rot, Schrittzeile mit Balken im Farbmodus. Genau eine Bestätigung, auch mit Breaking. `NO_COLOR` und Ausgaben ohne Terminal: reiner Text. Commit-Marker `Breaking:`/`Migration:`/`Handgriff:` (`scripts/image-changes.sh`, `changes.sh`).
+- **Terminal-Oberfläche:** whiptail/dialog (Versionsmenü, scrollbare Liste mit Ja/Nein als die eine Bestätigung); Rückfall auf eine Zeile ohne die Programme, mit `--plain` oder ohne Terminal. Projektneutral in `deploy/swarm/lib-ui.sh` (Übernahmeanleitung im Kopf).
+- **Auto-Update:** `AUTO_UPDATE` (Standard `off`), Kanal, Häufigkeit, Stunde in `settings.sh` (Gruppe „Automatische Updates“, `--auto-update status|cron-show|cron-install|cron-remove`, Menü „AutoUpdate“); `deploy/swarm/auto-update.sh` (Vorschau, Breaking nur melden, Sicherung, update, Health-Check, Rollback). Nirgends eingeschaltet; `cron-install` setzt den Schalter nie.
+- **Tests:** `scripts/test-update.sh` (57 ok; vorher rot: 14 Fehlschläge in Abschnitt 4), `scripts/test-auto-update.sh` (12 ok), `scripts/test-settings.sh` (280 ok, davor 12 rot), `test-deploy-branch.sh`, `test-placement.sh` grün; CI-Job „Deploy scripts“ führt die neue Prüfung aus. Echte Pseudo-Terminals (python pty) und whiptail-Attrappe.
+- **Bilder** hell/dunkel: `docs/screenshots/update-sh-bunter/` (echter Lauf in einem Pseudo-Terminal, mit pyte/Pillow gerendert).
+- **Offen:** Vorlage in den Karten 4B3FA1A8, 1C44BE9F, D3155BFD übernehmen (Pilot), 409945C2 (f-633636a7) nachziehen lassen; Review an Lino. Todolino-Anmeldung war in dieser Sitzung abgelaufen: Board-Einträge trägt das Brain nach.
+
 ## 06.12.2026: „Neu vorschlagen“ nach dem PR-Merge (Karte `5CBCED96`, Abnahme f-84961703 N1–N3, Branch `k5/deploy-neu-vorschlagen`; kein Deploy)
 
 - **N1:** „Neu vorschlagen“ plant immer vom Standard-Branch (`reproposeRef`). `pulledBlockers` nennt einen PR nur, solange er bei GitHub offen ist; gemergt oder geschlossen: kein `pullRequest`, die Zeilen in `deploy_pulled_files` werden gelöscht (GitHub nicht erreichbar: Angabe bleibt).
