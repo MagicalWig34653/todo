@@ -7,7 +7,7 @@ import { signedInPage } from './support/session';
 // visible, and still be requested afterwards (sidebar teams, label chips, live refresh keep working).
 //   scripts/web-check.sh cold-start-requests
 const json = { headers: { 'Content-Type': 'application/json' } };
-const DEFERRED = ['/v1/teams', '/v1/team-invitations', '/v1/labels', '/v1/filters', '/v1/command-center', '/v1/capabilities'];
+const DEFERRED = ['/v1/teams', '/v1/team-invitations', '/v1/labels', '/v1/filters', '/v1/command-center', '/v1/me/chat/unread', '/v1/capabilities'];
 // me, projects, project-prefs, preferences, tasks, project grants, project tasks, board and the one head read for the live-refresh
 // baseline (9); one more when a second reader asks for the project prefs after the primed answer was taken (timing, was 15 before).
 const FIRST_PAINT_LIMIT = 10;

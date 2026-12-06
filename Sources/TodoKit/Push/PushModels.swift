@@ -88,12 +88,21 @@ struct PushDailyBriefEvent: Codable, Equatable, Sendable {
 /// Outbox payload of category `confirmations` (ADR 0026): only the request id.
 struct PushConfirmationEvent: Codable, Equatable, Sendable { var subjectID: UUID }
 
+/// Outbox payload for a message in the project chat (no card, so not a `PushEvent`). `subjectID` is the project comment;
+/// `mention` says whether the recipient was named (category `mentions`) or opted in for the project (category `comments`).
+struct PushChatEvent: Codable, Equatable, Sendable {
+    var kind: String = "chat"
+    var projectID: UUID
+    var subjectID: UUID
+    var mention: Bool
+}
+
 enum PushCategory: String, CaseIterable, Sendable {
-    case reminders, agentQuestions = "agent_questions", agentReviews = "agent_reviews", assignments, comments, confirmations
+    case reminders, agentQuestions = "agent_questions", agentReviews = "agent_reviews", assignments, comments, confirmations, mentions
     case dailyBrief = "daily_brief"
     static let defaults: [String: Bool] = [
-        "reminders": true, "agent_questions": true, "agent_reviews": true, "assignments": false, "comments": false, "confirmations": true,
-        "daily_brief": false,
+        "reminders": true, "agent_questions": true, "agent_reviews": true, "assignments": false, "comments": true, "confirmations": true,
+        "daily_brief": false, "mentions": true,
     ]
     static let defaultDailyBriefHour = 8
 }

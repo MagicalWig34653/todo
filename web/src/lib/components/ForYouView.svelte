@@ -23,6 +23,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import PageHeader from './app/PageHeader.svelte';
+	import ChatForYou from './chat/ChatForYou.svelte';
 	import EmptyState from './app/EmptyState.svelte';
 	import QuestionAnswer from './overview/QuestionAnswer.svelte';
 	import OptionButtons from './overview/OptionButtons.svelte';
@@ -38,7 +39,8 @@
 	import NowEntry from './NowEntry.svelte';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
 
-	let { onnow, onview }: { onnow?: () => void; onview?: (v: RouteView) => void } = $props();
+	let { onnow, onview, onchat }: { onnow?: () => void; onview?: (v: RouteView) => void; onchat?: (projectID: string, key: string) => void } = $props();
+	const chatCount = $derived(workspace.chatUnread?.forYou.length ?? 0);
 
 	let needs = $state<ForYouNeed[]>([]);
 	let needsTotal = $state(0);
@@ -334,11 +336,12 @@
 <section class="flex flex-col gap-4" data-testid="for-you">
 	<PageHeader title={t('forYou.title')} description={t('forYou.hint')} testid="view-heading" />
 	{#if onnow}<NowEntry onopen={onnow} />{/if}
+	{#if onchat}<ChatForYou onopen={onchat} />{/if}
 
 	{#if unsupported}
 		<EmptyState title={t('forYou.unsupported')} icon={Sparkles} />
 		{#if onview}<ForYouMore {onview} />{/if}
-	{:else if loaded && needs.length === 0 && mineCount === 0 && posts.length === 0 && confirmationCards.length === 0 && bundleCards.length === 0 && accessRequests.length === 0}
+	{:else if loaded && needs.length === 0 && mineCount === 0 && posts.length === 0 && confirmationCards.length === 0 && bundleCards.length === 0 && accessRequests.length === 0 && chatCount === 0}
 		<EmptyState title={t('forYou.empty')} icon={Sparkles}><p>{t('forYou.emptyHint')}</p></EmptyState>
 		{#if onview}<ForYouMore {onview} />{/if}
 	{:else if loaded}

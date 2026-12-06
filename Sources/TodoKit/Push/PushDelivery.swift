@@ -67,6 +67,10 @@ enum PushContent {
             (cat, priority, ttl) = ("TODO_REVIEW", 10, 24 * 3600)
             title = showContent ? "Review: " + name : (de ? "Review bereit" : "Review ready")
             body = showContent ? clip(detail ?? "", 160) : (de ? "Ein Ergebnis wartet auf deine Prüfung." : "A result is waiting for your review.")
+        case "mention":
+            (cat, priority, ttl) = ("TODO_MENTION", 10, 24 * 3600)
+            title = showContent ? (de ? "Erwähnt: " : "Mentioned: ") + name : (de ? "Du wurdest erwähnt" : "You were mentioned")
+            body = de ? "In einer Karte hat dich jemand erwähnt." : "Somebody mentioned you on a card."
         default:
             (cat, priority, ttl) = ("TODO_COMMENT", 5, 12 * 3600)
             title = showContent ? (de ? "Kommentar: " : "Comment: ") + name : (de ? "Neuer Kommentar" : "New comment")
@@ -148,6 +152,9 @@ struct PushDelivery: Sendable {
                   try await concerns(resolver.audience(of: plan, task: task)) else { return nil }
             return (task, nil)
         case "comment":
+            return (task, nil)
+        case "mention":
+            guard let id = event.subjectID, try await TaskComment.find(id, on: db) != nil else { return nil }
             return (task, nil)
         default:
             return nil
@@ -266,12 +273,55 @@ struct PushDelivery: Sendable {
         return result
     }
 
+    /// Project chat message (`PushChatEvent`): rights, the comment and (without a mention) the opt-in are checked again.
+    /// Text without the content opt-in is generic; with it the project name, never the message.
+    private func deliverChat(_ row: PushOutbox, event: PushChatEvent, user: User, prefs: PushPrefsDTO) async throws -> Result {
+        guard let project = try? await ProjectAccess(user: user, db: db).project(event.projectID, role: .read),
+              try await ProjectComment.find(event.subjectID, on: db) != nil else { return Result(state: "skipped", error: "no_longer_relevant") }
+        if !event.mention {
+            let on = try await ChatPref.query(on: db).filter(\.$userID == row.userID).filter(\.$projectID == event.projectID)
+                .filter(\.$notifyProjectChat == true).count() > 0
+            guard on else { return Result(state: "skipped", error: "no_longer_relevant") }
+        }
+        let devices = try await PushDevice.query(on: db).filter(\.$userID == row.userID).filter(\.$revokedAt == nil).sort(\.$id).all()
+        guard !devices.isEmpty else { return Result(state: "skipped", error: "no_device") }
+        let badge = prefs.badge ? await badge(for: user) : nil
+        var result = Result(state: "sent")
+        var retry: String?, permanent: String?
+        for device in devices {
+            let de = PushContent.isGerman(device.locale)
+            let name = PushContent.clip(project.name, 80)
+            let title = event.mention ? (prefs.showContent ? (de ? "Erwähnt: " : "Mentioned: ") + name : (de ? "Du wurdest erwähnt" : "You were mentioned"))
+                : (prefs.showContent ? (de ? "Projekt-Chat: " : "Project chat: ") + name : (de ? "Neue Nachricht im Projekt-Chat" : "New project chat message"))
+            let text = event.mention ? (de ? "Im Projekt-Chat hat dich jemand erwähnt." : "Somebody mentioned you in the project chat.")
+                : (de ? "Im Projekt-Chat gibt es eine neue Nachricht." : "The project chat has a new message.")
+            let message = PushMessage(title: title, body: text, kind: "chat", taskID: nil, projectID: event.projectID, subjectID: event.subjectID,
+                badge: badge, threadID: event.projectID.uuidString, category: "TODO_CHAT", priority: event.mention ? 10 : 5, ttl: 12 * 3600)
+            let outcome = await sender.send(to: device, payload: try message.payload(), priority: message.priority, ttl: message.ttl, collapseKey: row.dedupeKey)
+            switch outcome {
+            case .delivered: result.delivered += 1
+            case .revoke: device.revokedAt = Date(); try await device.save(on: db); result.revoked += 1
+            case .retry(let why): retry = why
+            case .permanent(let why): permanent = why
+            }
+        }
+        if let retry, row.attempts + 1 < Self.maxAttempts {
+            return Result(state: "pending", error: retry, retryAfter: Self.backoff(attempt: row.attempts + 1), revoked: result.revoked, delivered: result.delivered)
+        }
+        if let why = retry ?? permanent, result.delivered == 0 { result.state = "failed"; result.error = why }
+        else if result.delivered == 0 { result.state = "skipped"; result.error = "all_devices_revoked" }
+        return result
+    }
+
     func deliver(_ row: PushOutbox) async throws -> Result {
         guard let user = try await User.find(row.userID, on: db) else { return Result(state: "skipped", error: "account_gone") }
         let prefs = try await PushService.prefs(of: row.userID, on: db)
         guard prefs.categories[row.category] == true else { return Result(state: "skipped", error: "category_disabled") }
         if row.category == PushCategory.dailyBrief.rawValue { return try await deliverDailyBrief(row, user: user, prefs: prefs) }
         if row.category == PushCategory.confirmations.rawValue { return try await deliverConfirmation(row, user: user, prefs: prefs) }
+        if let data = row.payload.data(using: .utf8), let chat = try? JSONDecoder().decode(PushChatEvent.self, from: data), chat.kind == "chat" {
+            return try await deliverChat(row, event: chat, user: user, prefs: prefs)
+        }
         guard let data = row.payload.data(using: .utf8), let event = try? JSONDecoder().decode(PushEvent.self, from: data) else {
             return Result(state: "failed", error: "invalid_payload")
         }

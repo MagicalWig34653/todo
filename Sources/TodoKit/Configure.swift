@@ -113,6 +113,7 @@ public func configureMigrations(_ app: Application) {
     app.migrations.add(AddSyncRetentionSchema())
     app.migrations.add(WidenLongTextColumns())
     configureProjectState(app)
+    configureChat(app)
     app.migrations.add(AddProjectActivityChannel())
     configureCommandCenter(app)
     configureProjectSync(app)

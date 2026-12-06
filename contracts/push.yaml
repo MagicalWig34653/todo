@@ -143,13 +143,14 @@ components:
       properties:
         categories:
           type: object
-          description: 'Alle Schlüssel sind immer vorhanden. Standard: reminders, agent_questions, agent_reviews, confirmations true; assignments, comments, daily_brief false.'
+          description: 'Alle Schlüssel sind immer vorhanden. Standard: reminders, agent_questions, agent_reviews, confirmations, comments, mentions true; assignments, daily_brief false. mentions = Erwähnung mit @[Name](user:<id>) in Karten- oder Projekt-Chat-Text (nur mit Leserecht, nie der Autor); comments = Antworten in eigenen Kartengesprächen sowie Projekt-Chat-Nachrichten, wenn das Konto sie für das Projekt zugeschaltet hat (contracts/chat.yaml).'
           properties:
             reminders: {type: boolean}
             agent_questions: {type: boolean}
             agent_reviews: {type: boolean}
             assignments: {type: boolean}
             comments: {type: boolean}
+            mentions: {type: boolean}
             confirmations: {type: boolean}
             daily_brief: {type: boolean, description: 'Additiv 1.1.0: täglicher Tagesbericht (Zeile mit Zählern, höchstens 200 Zeichen, nie Titel), Standard aus. kind daily_brief, aps.category TODO_DAILY_BRIEF.'}
         dailyBriefHour: {type: integer, minimum: 0, maximum: 23, description: 'Additiv 1.1.0: UTC-Stunde, ab der der Tagesbericht gesendet wird (Standard 8); höchstens einmal je Konto und UTC-Tag, nur innerhalb von 6 Stunden nach dieser Stunde.'}
