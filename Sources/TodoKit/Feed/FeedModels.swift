@@ -107,21 +107,6 @@ struct FeedConfirmationDTO: Content {
     let rejectPath: String
 }
 
-/// Card 5E80AD8D: several similar requests of one connection as one row; the paths decide all of them at once.
-struct FeedConfirmationGroupDTO: Content {
-    let id: UUID
-    let tool: String
-    let agentLabel: String?
-    let count: Int
-    let summary: String
-    let destructive: Bool
-    let createdAt: Date?
-    let expiresAt: Date
-    let items: [FeedConfirmationDTO]
-    let confirmPath: String
-    let rejectPath: String
-}
-
 struct FeedResponse: Content {
     let generatedAt: Date
     /// all | classic | management (all = management)
@@ -132,8 +117,8 @@ struct FeedResponse: Content {
     let needsYouTotal: Int
     /// Open confirmation requests (first page only, at most 20); absent on older servers.
     var confirmations: [FeedConfirmationDTO] = []
-    /// Card 5E80AD8D: similar open requests of one connection, shown as one row each (not repeated in `confirmations`).
-    var confirmationGroups: [FeedConfirmationGroupDTO] = []
+    /// Card E0BAE513: deletion requests bundled per card (only with `bundled=true`; then not in `confirmations`).
+    var confirmationBundles: [DeletionBundleDTO] = []
     /// Connections that asked for a project outside their grant (ADR 0028); absent on older servers.
     var accessRequests: [FeedAccessRequestDTO] = []
     let posts: [FeedPostDTO]

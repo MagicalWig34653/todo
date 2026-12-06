@@ -30,7 +30,7 @@ final class BrainDecisionAudit: Model, @unchecked Sendable {
     @Field(key: "mandate_id") var mandateID: UUID
     @Field(key: "user_id") var userID: UUID
     @Field(key: "grant_id") var grantID: UUID
-    /// `review.accepted` | `review.changes_requested` | `question.answered` | `plan.approved` | `plan.changes_requested`
+    /// `review.accepted` | `review.changes_requested` | `question.answered` | `plan.approved` | `plan.changes_requested` | `deletion.confirmed` | `deletion.rejected`
     @Field(key: "kind") var kind: String
     @Field(key: "task_id") var taskID: UUID
     @Field(key: "project_id") var projectID: UUID

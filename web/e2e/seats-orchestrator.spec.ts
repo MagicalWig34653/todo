@@ -16,9 +16,12 @@ test.use({ serviceWorkers: 'block' });
 const SHOTS = process.env.E2E_SEATS_SITUATION_SHOTS ?? '';
 const json = { headers: { 'Content-Type': 'application/json' } };
 const MIN = 60_000;
-const at = (offsetMs: number) => new Date(Date.now() + offsetMs).toISOString();
+// Every time in a report and every expected clock time derives from ONE instant, taken when the report is built. Reading
+// Date.now() again at assertion time made "Zug beendet 11:21" vs. expected 11:22 whenever a minute turned in between (CI 47645142687).
+let base = Date.now();
+const at = (offsetMs: number) => new Date(base + offsetMs).toISOString();
 /** "HH:MM" in the browser's zone, like the orchestrator's history lines. */
-const hm = (offsetMs: number) => new Date(Date.now() + offsetMs).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+const hm = (offsetMs: number) => new Date(base + offsetMs).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 
 let lino: Page;
 let vaty: Page;
@@ -49,6 +52,7 @@ const short = (id: string) => id.slice(0, 8).toUpperCase();
  * Seats: 5 busy tiles + 19 hidden busy + 1 free + 1 blocked = 26; header.verdicts counts jobs (25 + 14 + 1), as tools/seats.py does.
  */
 function orchestratorReport({ idle = true, lino: withOrders = true, reason = true } = {}): Obj {
+	base = Date.now();
 	const todolino = { project: open.name, projectID: open.id };
 	const seat = (key: string, extra: Obj): Obj => ({ kind: 'claude', state: 'running', ...todolino, card: short(cards[key]!), taskID: cards[key], ...extra });
 	return {

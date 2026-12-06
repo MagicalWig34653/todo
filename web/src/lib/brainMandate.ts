@@ -191,6 +191,10 @@ export function auditKindKey(kind: string): MessageKey {
 			return 'brainMandate.audit.kind.planApproved';
 		case 'plan.changes_requested':
 			return 'brainMandate.audit.kind.planChanges';
+		case 'deletion.confirmed':
+			return 'brainMandate.audit.kind.deletionConfirmed';
+		case 'deletion.rejected':
+			return 'brainMandate.audit.kind.deletionRejected';
 		case 'connection.project_added':
 			return 'brainMandate.audit.kind.projectAdded';
 		case 'connection.project_removed':

@@ -128,3 +128,13 @@ Leitregel (Kapitel 8 im Berechtigungskonzept, `design/berechtigungskonzept/kapit
 5. Der Apple-Push einer Anmeldeanfrage nennt die Verbindung („Das Brain möchte „Wächter (Mac)“ neu anmelden“).
 
 Weiter offen (Fragen V1–V4 an Lino im Kapitel): Web-Push in der PWA, Vorbelegung nach Portfolio und Sperrliste, Einrichtungs- und Anmeldeskripte auf `request_connection` umstellen, Frist für Wiederherstellen.
+
+## Nachtrag 5.12.2026: gebündelte Löschanträge unter der Vollmacht (Karte `0843D13A`)
+
+Lino 4.12. 18:30: Die Vollmacht soll gebündelte Löschanträge bestätigen können. Das ändert den Satz „Keine Sammelentscheidung per MCP“ (Angriffsfläche oben) für genau diesen Fall.
+
+- Kein zweites Datenmodell: dieselben `action_requests`, dieselbe Bündelung (`DeletionBundles`), derselbe Bestätigungs- und Ablehnungsweg wie die Person (ADR 0026), Protokoll in `brain_decision_audits` (keine Migration).
+- MCP `list_deletion_requests` und `decide_deletion_requests`. Nur `delete_attachment`, `delete_comment`, `delete_criterion`; Aufgaben, Projekte, Eigentum, Freigaben und Verbindungen bleiben beim Tipp der Person.
+- Je Anfrage: Vollmacht und Projektliste der Verbindung für das Projekt der Karte, Pflicht-Zitat, nie Anfragen der eigenen Verbindung (auch nicht der Vorgänger, ADR 0036). Alle IDs werden geprüft, bevor die erste entschieden wird; die Vollmacht wird in jeder Entscheidungstransaktion erneut unter Sperre gelesen.
+- Sichtbar: je Anfrage eine Protokollzeile (`deletion.confirmed|rejected`), je Karte ein Chatkommentar „Brain im Auftrag von …“ mit Zitat.
+- Angriffsfläche: Löschen ist nicht rückgängig zu machen und das Zitat nicht beweisbar. Eine Verbindung mit Vollmacht kann Löschungen anderer Verbindungen in ihren Projekten durchwinken; Gegenmittel bleiben Projektliste, Widerruf und Protokoll.

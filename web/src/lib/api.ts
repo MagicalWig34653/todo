@@ -3,6 +3,7 @@ import type { Reaction, ReactionKind } from './reactions.js';
 import type { ChannelMessagePage } from './brainChannel.js';
 import type { PhoneConversation } from './phoneCall.js';
 import type { ActionRequest, ForYouPage } from './forYou.js';
+import type { Decision, DecisionResult } from './deletionBundles.js';
 import type { BatchResponse } from './reviewBulk.js';
 import type { ReviewVariant } from './reviewVariants.js';
 import type { BrainAuditItem, BrainMandate } from './brainMandate.js';
@@ -1433,7 +1434,7 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		deleteProjectComment: (c: ProjectComment) =>
 			request<void>('DELETE', `/projects/${c.projectID}/comments/${c.id}`, { version: c.version }),
 		forYou: (params: { cursor?: string | null; limit?: number; projectID?: string; mode?: string } = {}) =>
-			request<ForYouPage>('GET', `/feed${query(params)}`),
+			request<ForYouPage>('GET', `/feed${query({ ...params, bundled: 'true' })}`),
 		actionRequest: (id: string) => request<ActionRequest>('GET', `/action-requests/${id}`),
 		/** Card 5DE65616: pending connection requests of the brain in "Verbundene Apps". */
 		listActionRequests: (state?: ActionRequest['state']) => request<ActionRequest[]>('GET', `/action-requests${state ? `?state=${state}` : ''}`),
@@ -1441,8 +1442,8 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		confirmActionRequest: (id: string, dropProjectIDs: string[] = []) =>
 			request<ActionRequest>('POST', `/action-requests/${id}/confirm`, dropProjectIDs.length ? { dropProjectIDs } : undefined),
 		rejectActionRequest: (id: string) => request<ActionRequest>('POST', `/action-requests/${id}/reject`),
-		/** Card 5E80AD8D: the collective row decides all its requests in one call. */
-		decideActionRequests: (kind: 'confirm' | 'reject', ids: string[]) => request<ActionRequest[]>('POST', `/action-requests/bulk/${kind}`, { ids }),
+		/** Card E0BAE513: one tap decides a bundle of deletion requests. */
+		decideActionRequests: (decision: Decision, ids: string[]) => request<{ results: DecisionResult[] }>('POST', '/action-requests/decide', { decision, ids }),
 		performAction: (method: string, path: string, body: unknown) => request<unknown>(method, path, body),
 		/** contracts/usage.yaml; `until` is the browser's local calendar date. */
 		usageSummary: (days: UsageDays, until: string) => request<UsageSummary>('GET', `/usage/summary?days=${days}&until=${until}`),

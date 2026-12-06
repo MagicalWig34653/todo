@@ -20,6 +20,8 @@ struct ConfirmableAction: Sendable {
 /// MCP error: the call was turned into a request, nothing happened yet.
 struct ConfirmationRequired: Error {
     let requestID: UUID
+    /// `delete_attachments`: one request per item.
+    var allIDs: [UUID]? = nil
 }
 
 enum ConfirmableActions {
@@ -128,12 +130,24 @@ enum ConfirmableActions {
         })
 }
 
+struct DecisionResult: Content {
+    let id: UUID
+    /// State after the call; nil when the request could not be decided at all (`code` says why).
+    let state: String?
+    let code: String
+}
+
+/// A decision by a connection instead of the person: checks under the decision's transaction and returns what to record
+/// once the decision stands (nothing is recorded when the action fails, because nothing happened).
+typealias AgentCheck = @Sendable (ActionRequest, any Database) async throws -> (@Sendable (any Database) async throws -> Void)
+
 struct ActionRequestService: Sendable {
     let user: User
     let db: any Database
 
+    /// The agent's `reason` is only shown to the person; the same deletion asked with another reason is the same request.
     static func fingerprint(grantID: UUID?, tool: String, args: [String: String]) -> String {
-        let canonical = args.keys.sorted().map { "\($0)=\(args[$0] ?? "")" }.joined(separator: "&")
+        let canonical = args.keys.filter { $0 != "reason" }.sorted().map { "\($0)=\(args[$0] ?? "")" }.joined(separator: "&")
         return AuthSupport.hash("\(grantID?.uuidString ?? "-")|\(tool)|\(canonical)")
     }
 
@@ -181,16 +195,18 @@ struct ActionRequestService: Sendable {
 
     func get(_ id: UUID) async throws -> ActionRequest { try await owned(id) }
 
-    func reject(_ id: UUID) async throws -> ActionRequest {
+    func reject(_ id: UUID, agent: AgentCheck? = nil) async throws -> ActionRequest {
         try await db.transaction { tx in
             try await lockRow(table: ActionRequest.schema, id: id, on: tx)
             let r = try await ActionRequestService(user: user, db: tx).owned(id)
             switch r.state {
             case "rejected": return r
             case "pending":
+                let record = try await agent?(r, tx)
                 guard r.expiresAt > Date() else { r.state = "expired"; try await r.save(on: tx); throw Abort(.gone, reason: "request_expired") }
                 r.state = "rejected"; r.decidedAt = Date(); try await r.save(on: tx)
                 try await ConnectionRequestService.recordRejection(r, on: tx)
+                try await record?(tx)
                 return r
             case "expired": throw Abort(.gone, reason: "request_expired")
             default: throw Abort(.conflict, reason: "already_decided")
@@ -215,23 +231,8 @@ struct ActionRequestService: Sendable {
         }
     }
 
-    /// Card 5E80AD8D: decide several open requests in one call (the collective row). Every id must be the account's own,
-    /// otherwise nothing happens. Requests that are no longer open are returned unchanged; the rest go through the normal
-    /// `confirm`/`reject`, one transaction each, so a failing one does not block the others.
-    func decideAll(_ ids: [UUID], confirm: Bool) async throws -> [ActionRequest] {
-        guard !ids.isEmpty, ids.count <= 200 else { throw Abort(.badRequest, reason: "invalid_ids") }
-        var result: [ActionRequest] = []
-        for id in Array(NSOrderedSet(array: ids)) as! [UUID] { _ = try await owned(id) }
-        for id in Array(NSOrderedSet(array: ids)) as! [UUID] {
-            let r = try await owned(id)
-            guard r.state == "pending" else { result.append(r); continue }
-            result.append(confirm ? try await self.confirm(id) : try await reject(id))
-        }
-        return result
-    }
-
     /// Confirm and run. A second confirmation returns the stored outcome without running anything again.
-    func confirm(_ id: UUID, drop: [UUID] = []) async throws -> ActionRequest {
+    func confirm(_ id: UUID, drop: [UUID] = [], agent: AgentCheck? = nil) async throws -> ActionRequest {
         struct Failed: Error { let code: String }
         do {
             return try await db.transaction { tx in
@@ -250,6 +251,8 @@ struct ActionRequestService: Sendable {
                     guard r.tool == ConnectionRequestService.tool else { throw Abort(.badRequest, reason: "cannot_drop_projects") }
                     try ConnectionRequestService.strike(drop, from: &r.args)
                 }
+                // Lock order of ADR 0032: mandate and grants before anything the action touches.
+                let record = try await agent?(r, tx)
                 guard let action = ConfirmableActions.all[r.tool] else { throw Failed(code: "unknown_action") }
                 // The connection's limits apply at execution time too.
                 guard let grantID = r.grantID, let grant = try await OAuthGrant.find(grantID, on: tx), !grant.revoked else { throw Failed(code: "connection_revoked") }
@@ -268,6 +271,7 @@ struct ActionRequestService: Sendable {
                 catch { throw Failed(code: Self.code(error)) }
                 r.decidedAt = Date(); r.executedAt = Date()
                 try await r.save(on: tx)
+                try await record?(tx)
                 return r
             }
         } catch let failure as Failed {
@@ -286,32 +290,26 @@ struct ActionRequestService: Sendable {
         }
     }
 
+    /// Card E0BAE513: one tap decides a bundle. Every request runs on its own (same rights checks as the single route),
+    /// so one that cannot run does not stop the others.
+    func decide(_ decision: String, ids: [UUID], agent: AgentCheck? = nil) async throws -> [DecisionResult] {
+        guard ["confirm", "reject"].contains(decision) else { throw Abort(.badRequest, reason: "invalid_decision") }
+        guard (1...500).contains(ids.count) else { throw Abort(.badRequest, reason: "invalid_ids") }
+        var results: [DecisionResult] = []
+        for id in ids {
+            do {
+                let r = decision == "confirm" ? try await confirm(id, agent: agent) : try await reject(id, agent: agent)
+                results.append(DecisionResult(id: id, state: r.state, code: r.result?.code ?? r.state))
+            } catch let error as any AbortError {
+                results.append(DecisionResult(id: id, state: nil, code: Self.code(error)))
+            }
+        }
+        return results
+    }
+
     static func code(_ error: any Error) -> String {
         guard let abort = error as? any AbortError else { return "failed" }
         return abort.status == .notFound ? "not_found" : abort.reason
-    }
-
-    /// Card 5E80AD8D: requests of one connection and one tool that follow each other within this gap are one collective row.
-    static let groupGap: TimeInterval = 600
-
-    /// Splits open requests (newest first) into singles and groups of two or more (same connection, same tool, gaps <= `groupGap`).
-    static func grouped(_ items: [ActionRequest]) -> (singles: [ActionRequest], groups: [[ActionRequest]]) {
-        var open: [String: [ActionRequest]] = [:]      // key -> the group still growing
-        var order: [String] = []                       // keys in first-seen order
-        var closed: [[ActionRequest]] = []
-        for r in items {
-            guard let grant = r.grantID else { closed.append([r]); continue }
-            let key = "\(grant.uuidString)|\(r.tool)"
-            if let last = open[key]?.last, let a = last.createdAt, let b = r.createdAt, a.timeIntervalSince(b) <= groupGap {
-                open[key]!.append(r)
-            } else {
-                if let done = open[key] { closed.append(done) }
-                open[key] = [r]; order.append(key)
-            }
-        }
-        closed += order.compactMap { open[$0] }
-        let sorted = closed.sorted { ($0[0].createdAt ?? .distantPast) > ($1[0].createdAt ?? .distantPast) }
-        return (sorted.filter { $0.count == 1 }.map { $0[0] }, sorted.filter { $0.count > 1 })
     }
 
     /// Pending requests of the account, newest first (the feed's confirmation cards).
@@ -329,11 +327,10 @@ struct ActionRequestController: RouteCollection {
     func boot(routes: any RoutesBuilder) throws {
         let g = routes.grouped("v1", "action-requests")
         g.get(use: list)
+        g.post("decide", use: decide)
         g.get(":id", use: get)
         g.post(":id", "confirm", use: confirm)
         g.post(":id", "reject", use: reject)
-        g.post("bulk", "confirm") { try await bulk($0, confirm: true) }
-        g.post("bulk", "reject") { try await bulk($0, confirm: false) }
     }
 
     private func id(_ req: Request) throws -> UUID {
@@ -352,10 +349,11 @@ struct ActionRequestController: RouteCollection {
         let drop = req.body.data == nil ? [] : (try req.content.decode(ConfirmBody.self).dropProjectIDs ?? [])
         return try ActionRequestDTO(try await service(req).confirm(id(req), drop: drop))
     }
-    @Sendable func reject(_ req: Request) async throws -> ActionRequestDTO { try ActionRequestDTO(try await service(req).reject(id(req))) }
-    /// Card 5E80AD8D: body `{"ids": [...]}`, the collective row's "confirm all" / "reject all".
-    struct BulkBody: Content { var ids: [UUID] }
-    @Sendable func bulk(_ req: Request, confirm: Bool) async throws -> [ActionRequestDTO] {
-        try await service(req).decideAll(req.content.decode(BulkBody.self).ids, confirm: confirm).map { try ActionRequestDTO($0) }
+    struct DecideBody: Content { var decision: String; var ids: [UUID] }
+    struct DecideResponse: Content { var results: [DecisionResult] }
+    @Sendable func decide(_ req: Request) async throws -> DecideResponse {
+        let body = try req.content.decode(DecideBody.self)
+        return DecideResponse(results: try await service(req).decide(body.decision, ids: body.ids))
     }
+    @Sendable func reject(_ req: Request) async throws -> ActionRequestDTO { try ActionRequestDTO(try await service(req).reject(id(req))) }
 }

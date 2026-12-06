@@ -1,13 +1,12 @@
 # Status
 
-## 06.12.2026: Agent zieht Anfragen zurück, Sammelzeile in „Für dich“ (Karte `5E80AD8D`, f-1e1b1ba0, Branch `k5/anfragen-zurueckziehen`; kein Deploy, keine Migration)
+## 06.12.2026: Agent zieht Anfragen zurück (Karte `5E80AD8D`, f-1e1b1ba0, Branch `k5/anfragen-zurueckziehen`; kein Deploy, keine Migration)
 
-- **Zurückziehen:** MCP `withdraw_action_request {id}`: nur eigene Verbindung (fremde `not_found`), nur `pending` (sonst `not_pending`), danach `state=withdrawn` (Textspalte, keine Migration), nicht mehr in „Für dich“/Zähler, Bestätigen = 409. Die 49 `delete_attachment`-Anfragen der Brain-Verbindung (B3AE896D) sind damit zurückziehbar; nicht selbst zurückgezogen (Altlast liegt beim Brain).
-- **Sammelzeile:** Feed `confirmationGroups` (gleiche Verbindung + gleiches Werkzeug, Abstand ≤ 10 min, ab 2 Stück); `confirmations` nur noch Einzelne. `POST /v1/action-requests/bulk/{confirm|reject}` `{ids}`. PWA `ConfirmationGroupCard` (Ansehen, Alle bestätigen mit einem Haken bei Unwiderruflichem, Alle ablehnen).
-- **Keine Obergrenze** offener Anfragen (optional im Auftrag), Begründung in `docs/entscheidungen.md`.
-- Tests: `ActionRequestTests` 4 neue (rot vor Umsetzung: 5 Fehlschläge, dann grün), vitest `forYouGroup.test.ts`, E2E `action-request-group.spec.ts` (4 Fälle, echtes Backend + OAuth + MCP; fand dabei einen echten Fehler: `hit-area` am „Ansehen“-Knopf verdeckte „Alle ablehnen“). Handbuch 1.90.0, Vertrag `action-requests.yaml` 1.4.0.
-- Bilder (hell/dunkel, Desktop/Handy): `sammelanfrage-*`, `zurueckgezogen-3-von-4-*`, `alle-bestaetigen-schritt-*`, `alle-bestaetigt-*` aus `E2E_SHOTS=… scripts/web-check.sh action-request-group`.
-- TestFlight: entfällt, die Änderung liegt nur in Backend und PWA (der Apple-Quelltext liegt nicht in diesem Repository und wurde nicht geändert).
+- **Zurückziehen:** MCP `withdraw_action_request {id}`: nur eigene Verbindung (fremde `not_found`), nur `pending` (sonst `not_pending`), danach `state=withdrawn`, nicht mehr in „Für dich“, Bündeln und Zähler; Bestätigen = 409. Die 49 `delete_attachment`-Anfragen der Brain-Verbindung sind damit zurückziehbar (nicht selbst zurückgezogen).
+- **Sammelanfrage:** nicht neu gebaut, es gilt das Bündel aus Karte E0BAE513 (ein erster Entwurf wäre die zweite Lösung gewesen). Kartenübergreifendes Bündeln: Rückfrage an das Brain offen.
+- Tests: `ActionRequestTests` (rot, dann grün), PWA kennt `withdrawn` (`forYou.ts`). Handbuch 1.90.0, Vertrag `action-requests.yaml` 1.4.0.
+- Bilder: `docs/screenshots/anfragen-zurueckziehen/` (hell/dunkel, Desktop/Handy; E2E `action-request-withdraw.spec.ts`).
+- TestFlight entfällt (nur Backend; Apple-Quelltext nicht in diesem Repo).
 
 ## 06.12.2026: „Neu vorschlagen“ nach dem PR-Merge (Karte `5CBCED96`, Abnahme f-84961703 N1–N3, Branch `k5/deploy-neu-vorschlagen`; kein Deploy)
 
@@ -691,6 +690,12 @@
   - Zuerst rot: `expectCrowdedRowFits` verlangt den ganzen Namen („Neubau Ost“ war gekürzt); „Neu laden“ im Menü war 16 px hoch.
   - Danach grün: `sidebar-attention` 7/7 (31 Bilder), `review-undo` 2/2, `passkey-flow` 21/21, `assignment` 18/18, Vitest 1101/1101, svelte-check 0 Fehler.
 - Offen: Abnahme R6; Apple-App in Folgekarte `652BCAD4`; Server-Deploy bei Lino.
+
+## Nachtrag 04.12.2026 (21): Löschanträge gebündelt (Karte `E0BAE513`, f-fcfb55d2; Backend + PWA + Verträge, Apple im eigenen Repo; kein Deploy)
+
+- Umgesetzt: `DeletionBundles` (Bündel je Verbindung, Karte, Art, beim Lesen), `GET /v1/feed?bundled=true`, `POST /v1/action-requests/decide`, MCP `delete_attachments`, PWA `DeletionBundleCard`; ADR 0026 Nachtrag, ENTSCHEIDUNGEN, Verträge `action-requests.yaml` 1.4.0 / `feed.yaml` 1.4.0.
+- Branch `k1/loeschantraege-buendeln` (Backend und Apple). Prüfstand: siehe nächsten Eintrag im Arbeitsplan.
+- Offen: Frage an Lino (überholte Agenten-Anhänge ohne Bestätigung?), Bilder, TestFlight.
 
 ## Nachtrag 04.12.2026 (20): Server-Änderungen holen, Nachforderung nach Abnahme R1 (Karte `D784060E`, f-8295eda5; nur PWA, kein Deploy)
 
@@ -3594,3 +3599,17 @@ Stand (Worktree-Branch `worktree-agent-a4d5b784cdee75772`, nicht gemergt; Backen
 - Playwright `voice-privacy.spec.ts` gegen das echte Backend (native App, frische SQLite-DB, Vite-Proxy): 6/6 Chromium grün (Fristen/Zähler, Einwilligung und Audio behalten, Tastatur, Export per Download, Verlauf löschen, Bilder hell/dunkel 1280/390/320/320 bei 200 % Schrift ohne Überlauf). Der Lauf fand, dass `DELETE` ohne `Content-Type: application/json` mit 415 `json_required` abgelehnt wird: rot 6329a4f, grün 7eced30. `settings-hub.spec.ts` 11/11. Firefox/WebKit/Mobile nicht gelaufen. Aufruf: `E2E_SHOTS=<dir> npx playwright test e2e/voice-privacy.spec.ts --project=chromium` gegen ein Backend mit `RP_ORIGIN=http://localhost:25173`, `BOOTSTRAP_TOKEN=dev-bootstrap-only`, Port 28080.
 - Nebenbei: Überschriften in `Panel`/`PageHeader` und Buttons der Daten-Seite brechen um (Überlauf bei 320 px und 200 %).
 - Offen: Einwilligung wird serverseitig nicht erzwungen (Clients), Firefox/WebKit-Läufe; Seitenkopf der Daten-Seite ohne den veralteten Hinweis (behoben).
+
+## Stand 05.12. mittags (f-e8ead477): Löschanträge gebündelt, Runde 3 und Vollmacht
+
+- E0BAE513: Apple-Befunde behoben (PR todo-apple#24); Bilder und Inventar in `docs/screenshots/loeschbuendel/`.
+- 0843D13A: Brain-Vollmacht entscheidet gebündelte Löschanträge (`list_deletion_requests`, `decide_deletion_requests`), PR #44, Handbuch 1.83.0. Kein Deploy.
+- Offen: Bilder an die Karte (Brain), TestFlight (braucht Sichtung durch das Brain; Build-Nummer erst auf aktuellem `main` reservieren), Mac-Bild des Löschknopfs im Vordergrundfenster.
+
+## Stand 06.12. mittags (f-d7172931): PR #44 auf main gebracht, mergefertig, nicht gemergt
+
+- main zweimal in `k1/loeschantraege-buendeln` gemergt (`abd0828b`, `65b3e143`), Konflikte fachlich gelöst: Handbuch **1.90.0** (main belegt 1.89.0), `oauth-mcp.yaml` **1.40.0** mit `delete_attachments`, `list_deletion_requests`, `decide_deletion_requests` (fehlten dort), `connections.yaml` 1.13.0, `feed.yaml` 1.4.0, `action-requests.yaml` 1.4.0 unverändert höher als main; ADR-Abschnitte beider Seiten behalten. Kopf `1bd0d132`.
+- Tests am Kopf `1bd0d132`: SQLite 1572 Tests, 0 Fehler; MariaDB (12.3, Dev-Container) 1572 Tests, 0 Fehler, 21 übersprungen; Vitest 1278, svelte-check 0 Fehler. CI grün (Run 47620013922).
+- Brain-Validierung `319382f9` rot war ein Umgebungsfehler: Colima-VM-Platte voll (0 Byte frei, MariaDB „No more room in record file“), die roten Tests begannen bei `AccountLockTests`. Nach Platzfreigabe läuft die Suite grün. Lehre: vor MariaDB-Läufen `docker exec todo-dev-db-1 df -h /var/lib/mysql` prüfen.
+- **Nicht gemergt:** Für Code- und Security-Review fehlt ein Beleg (PR ohne Reviews, keine Review-Sitzung zu diesem Branch, nur UX-Abnahmen). 0843D13A berührt Rechte. Rückfrage ans Brain gemeldet; Merge erst nach Beleg oder Freigabe.
+- Deploy-Plan: keine Migration, keine neue Umgebungsvariable; nach Merge Image von main, `deploy/swarm/update.sh --dry-run --tag sha-<neu>`, dann Update durch Lino. Prüfen: „Für dich“ zeigt Löschanträge gebündelt, `list_deletion_requests` ohne Vollmacht `brain_mandate_required`. Apple-Teil: PR todo-apple#24, TestFlight bei Lino.

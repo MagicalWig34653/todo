@@ -118,6 +118,8 @@ export const deBrainMandate = {
 	'brainMandate.audit.kind.changes': 'Änderungen angefordert',
 	'brainMandate.audit.kind.answered': 'Frage beantwortet',
 	'brainMandate.audit.kind.planApproved': 'Plan freigegeben',
+	'brainMandate.audit.kind.deletionConfirmed': 'Löschen bestätigt',
+	'brainMandate.audit.kind.deletionRejected': 'Löschen abgelehnt',
 	'brainMandate.audit.kind.planChanges': 'Änderungen am Plan verlangt',
 	'brainMandate.audit.kind.projectAdded': 'Projekt freigegeben',
 	'brainMandate.audit.kind.projectRemoved': 'Projekt entzogen',
