@@ -347,3 +347,9 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 
 - Entscheidung: Beim Gesprächsstart unterscheiden App und PWA „nicht erreichbar“ (kein Netz), „Server lehnt ab“ (mit Code), „Kanal kommt nicht durch“ und „Server erreicht OpenAI nicht“. Der Code wird als „Technik: Code 502“ gezeigt, nie Serverantworttext.
 - Grund: Eine einzige Meldung machte die Ursache bei Linos Test unsichtbar. Der Live-Befund bleibt offen, bis eine Sitzung ihn zeigt.
+
+## Telefon: kein Neuversuch ohne Anmeldung, Titel je Fehlerart, keine Fachwörter (06.12.2026, Karte EC801178, Abnahme f-080b9ae2)
+
+- Entscheidung: Ein 401 beim Gesprächsstart heißt „Nicht mehr angemeldet“ und schickt zur Anmeldung. Ein Neuversuch wird nach jedem Fehler angeboten, außer ohne Recht, bei altem Server und ohne Anmeldung (PWA und App gleich). Die Fehlerseite hat je Fehlerart einen eigenen Titel; Fachwörter (WebSocket, Proxy, Vorschaltung) stehen nicht im Text, der Code bleibt als „Technik: Code …“.
+- Grund: Die Funktion ist für alle Nutzer, nicht für Betreiber. Ein 401 ist keine Serverstörung, ein Neuversuch hilft dort nicht.
+
