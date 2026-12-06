@@ -39,7 +39,7 @@ struct FeedService: Sendable {
     ]
     static let classicKinds = ["comment.created", "task.status_changed"]
 
-    func feed(projectID: UUID?, mode rawMode: String?, cursor rawCursor: String?, limit rawLimit: Int?) async throws -> FeedResponse {
+    func feed(projectID: UUID?, mode rawMode: String?, cursor rawCursor: String?, limit rawLimit: Int?, bundled: Bool = false) async throws -> FeedResponse {
         let mode = rawMode ?? "all"
         guard ["all", "classic", "management"].contains(mode) else { throw Abort(.badRequest, reason: "invalid_mode") }
         let limit = rawLimit ?? 30
@@ -50,12 +50,21 @@ struct FeedService: Sendable {
         var needs: [FeedNeedsYouDTO] = []
         var total = 0
         var confirmations: [FeedConfirmationDTO] = []
+        var bundles: [DeletionBundleDTO] = []
         var accessRequests: [FeedAccessRequestDTO] = []
         if cursor == nil, mode != "classic", projectID == nil, allowedProjects == nil {
             accessRequests = try await ConnectionService.openRequests(user: user, scopeProjects: scope.projects, db: db)
         }
         if cursor == nil, mode != "classic", projectID == nil, allowedProjects == nil {
-            confirmations = try await ActionRequestService.pending(of: user.requireID(), on: db).items.map {
+            let items: [ActionRequest]
+            if bundled {
+                let parts = try await DeletionBundles.split(user: user, on: db)
+                bundles = parts.bundles
+                items = Array(parts.singles.prefix(20))
+            } else {
+                items = try await ActionRequestService.pending(of: user.requireID(), on: db).items
+            }
+            confirmations = try items.map {
                 let id = try $0.requireID()
                 return FeedConfirmationDTO(id: id, tool: $0.tool, summary: $0.summary, impact: $0.impact, agentLabel: $0.agentLabel,
                     createdAt: $0.createdAt, expiresAt: $0.expiresAt, confirmPath: "/v1/action-requests/\(id)/confirm", rejectPath: "/v1/action-requests/\(id)/reject")
@@ -67,7 +76,7 @@ struct FeedService: Sendable {
             needs = try await responsibility(Array(all.prefix(Self.maxNeedsYou)), sources: sources)
         }
         let (posts, next) = try await posts(scope: scope, kinds: mode == "classic" ? Self.classicKinds : Self.managementKinds, cursor: cursor, limit: limit)
-        return FeedResponse(generatedAt: now, mode: mode, projectID: projectID, needsYou: needs, needsYouTotal: total, confirmations: confirmations, accessRequests: accessRequests, posts: posts, nextCursor: next)
+        return FeedResponse(generatedAt: now, mode: mode, projectID: projectID, needsYou: needs, needsYouTotal: total, confirmations: confirmations, confirmationBundles: bundles, accessRequests: accessRequests, posts: posts, nextCursor: next)
     }
 
     // MARK: Needs you

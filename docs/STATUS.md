@@ -683,6 +683,12 @@
   - Danach grün: `sidebar-attention` 7/7 (31 Bilder), `review-undo` 2/2, `passkey-flow` 21/21, `assignment` 18/18, Vitest 1101/1101, svelte-check 0 Fehler.
 - Offen: Abnahme R6; Apple-App in Folgekarte `652BCAD4`; Server-Deploy bei Lino.
 
+## Nachtrag 04.12.2026 (21): Löschanträge gebündelt (Karte `E0BAE513`, f-fcfb55d2; Backend + PWA + Verträge, Apple im eigenen Repo; kein Deploy)
+
+- Umgesetzt: `DeletionBundles` (Bündel je Verbindung, Karte, Art, beim Lesen), `GET /v1/feed?bundled=true`, `POST /v1/action-requests/decide`, MCP `delete_attachments`, PWA `DeletionBundleCard`; ADR 0026 Nachtrag, ENTSCHEIDUNGEN, Verträge `action-requests.yaml` 1.4.0 / `feed.yaml` 1.4.0.
+- Branch `k1/loeschantraege-buendeln` (Backend und Apple). Prüfstand: siehe nächsten Eintrag im Arbeitsplan.
+- Offen: Frage an Lino (überholte Agenten-Anhänge ohne Bestätigung?), Bilder, TestFlight.
+
 ## Nachtrag 04.12.2026 (20): Server-Änderungen holen, Nachforderung nach Abnahme R1 (Karte `D784060E`, f-8295eda5; nur PWA, kein Deploy)
 
 - Anlass: Abnahme R1 „Block“ (`orchestrator/runtime/abnahmen/f-8295eda5.md`).
@@ -3585,3 +3591,17 @@ Stand (Worktree-Branch `worktree-agent-a4d5b784cdee75772`, nicht gemergt; Backen
 - Playwright `voice-privacy.spec.ts` gegen das echte Backend (native App, frische SQLite-DB, Vite-Proxy): 6/6 Chromium grün (Fristen/Zähler, Einwilligung und Audio behalten, Tastatur, Export per Download, Verlauf löschen, Bilder hell/dunkel 1280/390/320/320 bei 200 % Schrift ohne Überlauf). Der Lauf fand, dass `DELETE` ohne `Content-Type: application/json` mit 415 `json_required` abgelehnt wird: rot 6329a4f, grün 7eced30. `settings-hub.spec.ts` 11/11. Firefox/WebKit/Mobile nicht gelaufen. Aufruf: `E2E_SHOTS=<dir> npx playwright test e2e/voice-privacy.spec.ts --project=chromium` gegen ein Backend mit `RP_ORIGIN=http://localhost:25173`, `BOOTSTRAP_TOKEN=dev-bootstrap-only`, Port 28080.
 - Nebenbei: Überschriften in `Panel`/`PageHeader` und Buttons der Daten-Seite brechen um (Überlauf bei 320 px und 200 %).
 - Offen: Einwilligung wird serverseitig nicht erzwungen (Clients), Firefox/WebKit-Läufe; Seitenkopf der Daten-Seite ohne den veralteten Hinweis (behoben).
+
+## Stand 05.12. mittags (f-e8ead477): Löschanträge gebündelt, Runde 3 und Vollmacht
+
+- E0BAE513: Apple-Befunde behoben (PR todo-apple#24); Bilder und Inventar in `docs/screenshots/loeschbuendel/`.
+- 0843D13A: Brain-Vollmacht entscheidet gebündelte Löschanträge (`list_deletion_requests`, `decide_deletion_requests`), PR #44, Handbuch 1.83.0. Kein Deploy.
+- Offen: Bilder an die Karte (Brain), TestFlight (braucht Sichtung durch das Brain; Build-Nummer erst auf aktuellem `main` reservieren), Mac-Bild des Löschknopfs im Vordergrundfenster.
+
+## Stand 06.12. mittags (f-d7172931): PR #44 auf main gebracht, mergefertig, nicht gemergt
+
+- main zweimal in `k1/loeschantraege-buendeln` gemergt (`abd0828b`, `65b3e143`), Konflikte fachlich gelöst: Handbuch **1.90.0** (main belegt 1.89.0), `oauth-mcp.yaml` **1.40.0** mit `delete_attachments`, `list_deletion_requests`, `decide_deletion_requests` (fehlten dort), `connections.yaml` 1.13.0, `feed.yaml` 1.4.0, `action-requests.yaml` 1.4.0 unverändert höher als main; ADR-Abschnitte beider Seiten behalten. Kopf `1bd0d132`.
+- Tests am Kopf `1bd0d132`: SQLite 1572 Tests, 0 Fehler; MariaDB (12.3, Dev-Container) 1572 Tests, 0 Fehler, 21 übersprungen; Vitest 1278, svelte-check 0 Fehler. CI grün (Run 47620013922).
+- Brain-Validierung `319382f9` rot war ein Umgebungsfehler: Colima-VM-Platte voll (0 Byte frei, MariaDB „No more room in record file“), die roten Tests begannen bei `AccountLockTests`. Nach Platzfreigabe läuft die Suite grün. Lehre: vor MariaDB-Läufen `docker exec todo-dev-db-1 df -h /var/lib/mysql` prüfen.
+- **Nicht gemergt:** Für Code- und Security-Review fehlt ein Beleg (PR ohne Reviews, keine Review-Sitzung zu diesem Branch, nur UX-Abnahmen). 0843D13A berührt Rechte. Rückfrage ans Brain gemeldet; Merge erst nach Beleg oder Freigabe.
+- Deploy-Plan: keine Migration, keine neue Umgebungsvariable; nach Merge Image von main, `deploy/swarm/update.sh --dry-run --tag sha-<neu>`, dann Update durch Lino. Prüfen: „Für dich“ zeigt Löschanträge gebündelt, `list_deletion_requests` ohne Vollmacht `brain_mandate_required`. Apple-Teil: PR todo-apple#24, TestFlight bei Lino.

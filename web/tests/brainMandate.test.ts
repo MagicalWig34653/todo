@@ -139,6 +139,8 @@ describe('audit helpers', () => {
 		expect(auditKindKey('connection.project_removed')).toBe('brainMandate.audit.kind.projectRemoved');
 		expect(auditKindKey('plan.approved')).toBe('brainMandate.audit.kind.planApproved');
 		expect(auditKindKey('plan.changes_requested')).toBe('brainMandate.audit.kind.planChanges');
+		expect(auditKindKey('deletion.confirmed')).toBe('brainMandate.audit.kind.deletionConfirmed');
+		expect(auditKindKey('deletion.rejected')).toBe('brainMandate.audit.kind.deletionRejected');
 		expect(de[auditKindKey('plan.approved')]).toBe('Plan freigegeben');
 		expect(de[auditKindKey('plan.changes_requested')]).toBe('Änderungen am Plan verlangt');
 		expect(auditKindKey('unbekannt')).toBe('brainMandate.audit.kind.other');

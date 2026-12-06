@@ -1,11 +1,14 @@
 openapi: 3.1.0
 info:
   title: Todolino OAuth und MCP
-  version: 1.39.0
+  version: 1.40.0
   description: >-
     OAuth-Zustimmung als Browserseite und JSON-API.
     MCP Streamable HTTP mit Initialize-Profil bis 2025-11-25; keine vollständige
     Konformität mit 2026-07-28. Reale Clientkompatibilität separat prüfen.
+    1.40.0 (Karten E0BAE513 und 0843D13A, additiv, Handbuch 1.90.0, contracts/action-requests.yaml 1.4.0, contracts/connections.yaml 1.13.0):
+    neue Werkzeuge delete_attachments (attachments:write, eine gebündelte Löschanfrage, alle oder keine), list_deletion_requests (tasks:read)
+    und decide_deletion_requests (tasks:write, nur mit Brain-Vollmacht, Zitat Pflicht).
     1.39.0 (Karte 6D52838B Abnahme R2, additiv, Handbuch 1.89.0, contracts/deploy.yaml 1.20.0): get_deploy nennt an einem Blocker
     server_changed `pullRequest` {number, url}, wenn genau dieser Serverstand schon in einem offenen Pull Request liegt (zusammenführen,
     dann neu planen). Keine neuen Werkzeuge und Scopes.
@@ -382,6 +385,9 @@ x-mcp-tools:
   begin_task_upload: {scope: 'attachments:write', notes: 'Siehe docs/MCP-PARITAET.md, Stapel 4; Argumente: taskID, filename, role, mediaType, size, checksum; Löschungen nur als Bestätigungsanfrage.'}
   complete_task_upload: {scope: 'attachments:write', notes: 'Siehe docs/MCP-PARITAET.md, Stapel 4; Argumente: attachmentID; Löschungen nur als Bestätigungsanfrage.'}
   delete_attachment: {scope: 'attachments:write', notes: 'Siehe docs/MCP-PARITAET.md, Stapel 4; Argumente: attachmentID; Löschungen nur als Bestätigungsanfrage.'}
+  delete_attachments: {scope: 'attachments:write', required: [attachmentIDs, reason], notes: 'Karte E0BAE513: 1 bis 200 Anhänge, ein Grund; eine Bestätigungsanfrage je Anhang, alle oder keine; Antwort confirmation_required mit allen IDs.'}
+  list_deletion_requests: {scope: 'tasks:read', required: [], notes: 'Karte 0843D13A: offene Löschanträge anderer Verbindungen, gebündelt; nur mit Brain-Vollmacht (sonst brain_mandate_required).'}
+  decide_deletion_requests: {scope: 'tasks:write', required: [actionRequestIDs, decision], notes: 'Karte 0843D13A: confirm oder reject, quote = Worte der Person; nur Löscharten Anhang, Kommentar, Kriterium.'}
   mark_attachment_superseded: {scope: 'attachments:write', notes: 'Argumente: attachmentID, superseded? (Standard true); umkehrbar, ohne Bestätigung; gleiche Regel wie REST POST /v1/attachments/{id}/superseded.'}
   search_tasks: {scope: 'tasks:read', required: [query], notes: 'Siehe docs/MCP-PARITAET.md, Stapel 3; Löschungen nur confirmation_required.'}
   list_labels: {scope: 'labels:read', required: [], notes: 'Siehe docs/MCP-PARITAET.md, Stapel 3; Löschungen nur confirmation_required.'}

@@ -85,6 +85,11 @@ extension MCPController {
         Tool(name: "delete_attachment", scope: "attachments:write",
              description: "Delete a completed attachment (and its build entry)." + confirmationNote,
              properties: ["attachmentID": Schema.uuid("Attachment id.")], required: ["attachmentID"]),
+        Tool(name: "delete_attachments", scope: "attachments:write",
+             description: "Ask to delete several attachments at once with one reason. Use this instead of repeated delete_attachment calls: the person sees one entry per task and decides it with one tap (or picks single files). Nothing runs immediately: the call returns confirmation_required with actionRequestIDs (one per attachment, same order). Either every id is accepted or nothing is requested. Wait with wait_for_events / get_action_request, do not call it again.",
+             properties: ["attachmentIDs": Schema.stringArray("Attachment ids (1 to 200).", maxItems: 200),
+                          "reason": Schema.string("Why they can go, one or two sentences in German; the person reads it.", maxLength: 500)],
+             required: ["attachmentIDs", "reason"]),
         Tool(name: "mark_attachment_superseded", scope: "attachments:write",
              description: "Mark an attachment as superseded by a newer file (or valid again with superseded=false). The app shows superseded files greyed out and folded away. Use this instead of uploading copies named UEBERHOLT-…; attach the valid file directly to the review. Reversible, no confirmation needed. Needs edit rights on the task.",
              properties: ["attachmentID": Schema.uuid("Attachment id."),
@@ -221,6 +226,30 @@ extension MCPController {
             guard let att = try await Attachment.find(id, on: db), att.status == "complete" else { throw Abort(.notFound) }
             _ = try await task(att.taskID, user: user, grant: grant, db: db, role: .edit)
             return try await confirm(["attachmentID": id.uuidString])
+        case "delete_attachments":
+            guard case .array(let raw) = a["attachmentIDs"], (1...200).contains(raw.count) else { throw Abort(.badRequest, reason: "invalid_attachmentIDs") }
+            var ids: [UUID] = []
+            for value in raw {
+                let id = try uuid(value)
+                if !ids.contains(id) { ids.append(id) }
+            }
+            let reason = (a["reason"].string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            guard (1...500).contains(reason.count) else { throw Abort(.badRequest, reason: "invalid_reason") }
+            let label = try await OAuthClient.find(grant.clientID, on: db)?.name
+            let wanted = ids
+            // One transaction: an id the connection may not delete leaves no request behind.
+            let requests = try await db.transaction { tx in
+                var made: [UUID] = []
+                for id in wanted {
+                    guard let att = try await Attachment.find(id, on: tx), att.status == "complete" else { throw Abort(.notFound) }
+                    _ = try await task(att.taskID, user: user, grant: grant, db: tx, role: .edit)
+                    let args = ["attachmentID": id.uuidString, "reason": reason]
+                    let request = try await ActionRequestService.create(tool: "delete_attachment", args: args, user: user, grant: grant, label: label, on: tx)
+                    made.append(try request.requireID())
+                }
+                return made
+            }
+            throw ConfirmationRequired(requestID: requests[0], allIDs: requests)
         case "mark_attachment_superseded":
             let id = try uuid(a["attachmentID"])
             let superseded: Bool
