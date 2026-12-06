@@ -25,7 +25,7 @@ extension MCPController {
              required: ["projectID", "ownerType", "ownerID", "version"]),
         Tool(name: "list_action_requests", scope: "",
              description: "List the confirmation requests this connection created (newest first) with state pending|rejected|expired|executed|failed, summary and result.",
-             properties: ["state": Schema.string("Optional filter.", values: ["pending", "confirmed", "rejected", "expired", "executed", "failed"])]),
+             properties: ["state": Schema.string("Optional filter.", values: ["pending", "confirmed", "rejected", "expired", "executed", "failed", "withdrawn"])]),
         Tool(name: "get_action_request", scope: "",
              description: "Read one confirmation request of this connection: state, summary and, once decided, the result ({ok, code}). pending means the user has not decided yet.",
              properties: ["id": Schema.uuid("actionRequestID from confirmation_required.")], required: ["id"]),

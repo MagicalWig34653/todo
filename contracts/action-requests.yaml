@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Todolino Bestätigungsanfragen
-  version: 1.3.0
+  version: 1.4.0
   description: 'ADR 0026. Große oder unumkehrbare MCP-Aktionen (delete_project, delete_task, transfer_project_owner) werden nicht ausgeführt,
     sondern als Anfrage gespeichert. Nur der Kontoinhaber, dessen Verbindung sie ausgelöst hat, sieht und entscheidet sie (fremde Konten: 404).
     Bestätigen führt die Aktion mit den aktuellen Rechten des Kontos und den Grenzen der Verbindung aus (OAuth-Grant: nicht widerrufen, alle

@@ -1,5 +1,14 @@
 # Status
 
+## 06.12.2026: Agent zieht Anfragen zurück, Sammelzeile in „Für dich“ (Karte `5E80AD8D`, f-1e1b1ba0, Branch `k5/anfragen-zurueckziehen`; kein Deploy, keine Migration)
+
+- **Zurückziehen:** MCP `withdraw_action_request {id}`: nur eigene Verbindung (fremde `not_found`), nur `pending` (sonst `not_pending`), danach `state=withdrawn` (Textspalte, keine Migration), nicht mehr in „Für dich“/Zähler, Bestätigen = 409. Die 49 `delete_attachment`-Anfragen der Brain-Verbindung (B3AE896D) sind damit zurückziehbar; nicht selbst zurückgezogen (Altlast liegt beim Brain).
+- **Sammelzeile:** Feed `confirmationGroups` (gleiche Verbindung + gleiches Werkzeug, Abstand ≤ 10 min, ab 2 Stück); `confirmations` nur noch Einzelne. `POST /v1/action-requests/bulk/{confirm|reject}` `{ids}`. PWA `ConfirmationGroupCard` (Ansehen, Alle bestätigen mit einem Haken bei Unwiderruflichem, Alle ablehnen).
+- **Keine Obergrenze** offener Anfragen (optional im Auftrag), Begründung in `docs/entscheidungen.md`.
+- Tests: `ActionRequestTests` 4 neue (rot vor Umsetzung: 5 Fehlschläge, dann grün), vitest `forYouGroup.test.ts`, E2E `action-request-group.spec.ts` (4 Fälle, echtes Backend + OAuth + MCP; fand dabei einen echten Fehler: `hit-area` am „Ansehen“-Knopf verdeckte „Alle ablehnen“). Handbuch 1.90.0, Vertrag `action-requests.yaml` 1.4.0.
+- Bilder (hell/dunkel, Desktop/Handy): `sammelanfrage-*`, `zurueckgezogen-3-von-4-*`, `alle-bestaetigen-schritt-*`, `alle-bestaetigt-*` aus `E2E_SHOTS=… scripts/web-check.sh action-request-group`.
+- TestFlight: entfällt, die Änderung liegt nur in Backend und PWA (der Apple-Quelltext liegt nicht in diesem Repository und wurde nicht geändert).
+
 ## 06.12.2026: „Neu vorschlagen“ nach dem PR-Merge (Karte `5CBCED96`, Abnahme f-84961703 N1–N3, Branch `k5/deploy-neu-vorschlagen`; kein Deploy)
 
 - **N1:** „Neu vorschlagen“ plant immer vom Standard-Branch (`reproposeRef`). `pulledBlockers` nennt einen PR nur, solange er bei GitHub offen ist; gemergt oder geschlossen: kein `pullRequest`, die Zeilen in `deploy_pulled_files` werden gelöscht (GitHub nicht erreichbar: Angabe bleibt).
