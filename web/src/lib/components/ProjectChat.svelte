@@ -129,7 +129,7 @@
 			{#each [0, 1, 2] as i (i)}<div class="bg-muted h-14 rounded-xl motion-safe:animate-pulse"></div>{/each}
 		</div>
 	{:else}
-		<div class={['bg-background overflow-hidden rounded-xl border', twoPane ? 'grid h-[min(46rem,calc(100dvh-16rem))] min-h-[24rem] grid-cols-[minmax(15rem,20rem)_1fr]' : '']}>
+		<div class={['bg-background overflow-hidden rounded-xl border', twoPane ? 'grid h-[min(46rem,calc(100dvh-23rem))] min-h-[22rem] grid-cols-[minmax(15rem,20rem)_1fr]' : '']}>
 			{#if twoPane || !opened}
 				<aside class={['flex min-h-0 flex-col gap-3 overflow-y-auto p-2', twoPane && 'border-r']}>
 					<ChatThreadList threads={data.threads} selectedKey={selected.key} {filter} selfName={auth.user?.displayName} onfilter={(f) => (filter = f)} onpick={pick} />

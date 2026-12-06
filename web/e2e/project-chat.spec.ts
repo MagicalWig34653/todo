@@ -208,10 +208,9 @@ test('phone: list first, tap opens the conversation, back leads to the list', as
 // Pictures for the acceptance (card 1E22D7E9): real screens of the finished flow, 390 and 1280 px wide, light and dark.
 const SHOTS = resolve(dirname(fileURLToPath(import.meta.url)), '../../docs/screenshots/1e22d7e9');
 test('pictures: tab Chat, card conversation with question, roles, new messages', async () => {
+	test.setTimeout(300_000);
 	mkdirSync(SHOTS, { recursive: true });
 	await api(a, 'post', `/v1/tasks/${taskID}/questions`, { prompt: 'Soll ich zuerst den Server oder die App prüfen?', options: ['Server', 'App'] });
-	await api(a, 'post', `/v1/projects/${projectID}/comments`, { body: 'Guten Morgen, heute geht der Chat live.' });
-	await api(a, 'post', `/v1/tasks/${taskID}/comments`, { body: 'Bitte vor dem Mittag prüfen, danke.' });
 	const sizes = [{ n: 'desktop', w: 1280, h: 900 }, { n: 'handy', w: 390, h: 844 }];
 	const shot = async (p: Page, name: string, scheme: 'light' | 'dark', size: { n: string; w: number; h: number }) => {
 		await p.emulateMedia({ colorScheme: scheme });
@@ -224,10 +223,16 @@ test('pictures: tab Chat, card conversation with question, roles, new messages',
 			for (const p of [a, b]) await p.setViewportSize({ width: size.w, height: size.h });
 			// B has not looked yet: "n neu" next to the project outside of it.
 			await grant('edit');
+			await api(a, 'post', `/v1/projects/${projectID}/comments`, { body: 'Guten Morgen, heute geht der Chat live.' });
+			await api(a, 'post', `/v1/tasks/${taskID}/comments`, { body: `Bitte vor dem Mittag prüfen, @[Ben Gast](user:${bID}) danke.` });
 			await b.goto('/for-you');
-			await expect(b.getByTestId('chat-for-you')).toBeVisible().catch(() => {});
+			await expect(b.getByTestId('chat-for-you')).toBeVisible();
+			// No sidebar on the phone: the number sits on the tab "Projekte" there.
+			if (phone) await expect(b.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: /neu Projekte/ })).toBeVisible();
+			else await expect(b.getByTestId('project-chat-new').first()).toBeVisible();
 			await shot(b, 'neu-fuer-dich', scheme, size);
 			await b.goto('/projects');
+			await expect(b.getByTestId('project-chat-new').first()).toBeVisible();
 			await shot(b, 'neu-projekte', scheme, size);
 			// Owner: list and project chat, then the card conversation with the open question.
 			await openChatTab(a);
