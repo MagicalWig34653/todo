@@ -732,23 +732,18 @@ test('sidebar order: drag and drop, move under a parent, menu alternatives, cycl
 	await page.getByTestId('notice').getByRole('button', { name: 'Schließen' }).click({ timeout: 5000 }).catch(() => undefined);
 });
 
-test('project comments panel', async () => {
+test('project chat tab (replaces the comment dialog)', async () => {
 	await openProject('Haushalt');
-	await page.getByTestId('project-comments-open').click();
-	const dlg = page.getByTestId('project-comments-dialog');
-	await expect(dlg).toBeVisible();
-	await expect(dlg).toContainText('Noch keine Projektkommentare');
-	await dlg.getByLabel('Kommentar zum Projekt schreiben').fill('Wochenplan bitte bis Freitag');
-	await dlg.getByRole('button', { name: 'Kommentieren' }).click();
-	const c = dlg.getByTestId('project-comment').filter({ hasText: 'Wochenplan bitte bis Freitag' });
+	await page.getByTestId('project-tab-chat').click();
+	await expect(page).toHaveURL(/\/chat$/);
+	await expect(page.getByTestId('chat-empty')).toContainText('Noch keine Nachrichten in diesem Projekt');
+	await page.getByTestId('chat-input').fill('Wochenplan bitte bis Freitag');
+	await page.getByTestId('chat-input').press('Enter');
+	const c = page.getByTestId('chat-message').filter({ hasText: 'Wochenplan bitte bis Freitag' });
 	await expect(c).toBeVisible();
-	await expect(c.getByTestId('comment-author')).toHaveText('Du');
-	await c.getByRole('button', { name: 'Bearbeiten' }).click();
-	await dlg.getByLabel('Bearbeiten', { exact: true }).fill('Wochenplan bitte bis Donnerstag');
-	await dlg.getByRole('button', { name: 'Speichern' }).click();
-	await expect(dlg.getByTestId('project-comment')).toContainText('bis Donnerstag');
+	await expect(c.getByTestId('chat-author')).toContainText('Du');
 
-	// A second account with comment rights: author name for the owner, no delete of foreign comments.
+	// A second account with the comment role reads the project chat but may not write there (writing starts at "Bearbeiten").
 	const invitation = await page.request.post('/v1/invitations', { data: {}, headers: { 'Content-Type': 'application/json' } });
 	const { token } = (await invitation.json()) as { token: string };
 	const guestCtx = await page.context().browser()!.newContext();
@@ -771,31 +766,13 @@ test('project comments panel', async () => {
 		expect(grant.ok(), await grant.text()).toBeTruthy();
 		await guest.reload();
 		await guest.getByTestId('project-item').getByRole('button', { name: /^Haushalt/ }).first().click();
-		await guest.getByTestId('project-comments-open').click();
-		const gd = guest.getByTestId('project-comments-dialog');
-		await expect(gd.getByTestId('comment-author').first()).toHaveText('Test Admin');
-		await expect(gd.getByRole('button', { name: 'Löschen' })).toHaveCount(0);
-		await gd.getByLabel('Kommentar zum Projekt schreiben').fill('Passt, mache ich');
-		await gd.getByRole('button', { name: 'Kommentieren' }).click();
-		await expect(gd.getByTestId('project-comment').filter({ hasText: 'Passt, mache ich' }).getByTestId('comment-author')).toHaveText('Du');
-
-		// The owner sees the guest by name and may delete the foreign comment (manage).
-		await page.reload();
-		// /comments in the URL reopens the dialog after a reload.
-		await expect(page.getByTestId('project-comments-dialog')).toBeVisible();
-		await closeDialogs();
-		await page.getByTestId('project-comments-open').click();
-		const again = page.getByTestId('project-comments-dialog');
-		const foreign = again.getByTestId('project-comment').filter({ hasText: 'Passt, mache ich' });
-		await expect(foreign.getByTestId('comment-author')).toHaveText('Carla Gast');
-		await foreign.getByRole('button', { name: 'Löschen' }).click();
-		await expect(foreign).toHaveCount(0);
-		await again.getByTestId('project-comment').getByRole('button', { name: 'Löschen' }).click();
-		await expect(again).toContainText('Noch keine Projektkommentare');
+		await guest.getByTestId('project-tab-chat').click();
+		await expect(guest.getByTestId('chat-message').first().getByTestId('chat-author')).toContainText('Test Admin');
+		await expect(guest.getByTestId('chat-hint')).toContainText('Im Projekt-Chat liest du mit');
+		await expect(guest.getByTestId('chat-input')).toHaveCount(0);
 	} finally {
 		await guestCtx.close();
 	}
-	await closeDialogs();
 });
 
 /** Drives the infinite list until more than one page (30) is shown: scroll to the end, click "more" when it is offered. */

@@ -155,6 +155,56 @@ export interface ProjectComment {
 	version: number;
 	createdAt?: string;
 }
+/** Chat of a project (contracts/chat.yaml, card 1E22D7E9). Thread key: `project` or `task:<taskID>`. */
+export interface ChatMessagePreview {
+	authorName?: string | null;
+	/** `person` or `agent`. */
+	authorKind?: string | null;
+	body: string;
+	createdAt: string;
+}
+export interface ChatThread {
+	key: string;
+	kind: 'project' | 'card';
+	taskID?: string | null;
+	/** Project name for the project chat, else the card title. */
+	title: string;
+	lastMessage?: ChatMessagePreview | null;
+	/** Foreign messages after the read state; own ones do not count. */
+	unread: number;
+	openQuestions: number;
+	/** An open question is addressed to the person (or to nobody). */
+	openQuestionForMe: boolean;
+	/** False = "nur mitlesen". */
+	canWrite: boolean;
+}
+export interface ChatThreads {
+	projectID: string;
+	role: Role;
+	canWriteProjectChat: boolean;
+	canWriteCards: boolean;
+	unreadTotal: number;
+	notifyProjectChat?: boolean;
+	threads: ChatThread[];
+}
+export interface ChatPrefs {
+	notifyProjectChat: boolean;
+}
+export interface ChatForYouEntry {
+	projectID: string;
+	projectName: string;
+	key: string;
+	taskID?: string | null;
+	title: string;
+	unread: number;
+	reason: 'mention' | 'reply';
+	lastMessage?: ChatMessagePreview | null;
+}
+export interface ChatUnread {
+	total: number;
+	projects: { projectID: string; unread: number }[];
+	forYou: ChatForYouEntry[];
+}
 export interface FeedItem {
 	id: string;
 	source: 'task' | 'project';
@@ -1429,10 +1479,14 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 				undefined,
 				idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined
 			),
-		updateProjectComment: (c: ProjectComment, body: string) =>
-			request<ProjectComment>('PATCH', `/projects/${c.projectID}/comments/${c.id}`, { body, version: c.version }),
-		deleteProjectComment: (c: ProjectComment) =>
-			request<void>('DELETE', `/projects/${c.projectID}/comments/${c.id}`, { version: c.version }),
+		chatThreads: (projectID: string, unreadOnly = false) =>
+			request<ChatThreads>('GET', `/projects/${projectID}/chat/threads${unreadOnly ? '?unreadOnly=true' : ''}`),
+		/** Sets the read state of the own account to now; the key (`project`, `task:<id>`) keeps its colon. */
+		markChatRead: (projectID: string, key: string) =>
+			request<void>('POST', `/projects/${projectID}/chat/threads/${encodeURIComponent(key).replaceAll('%3A', ':')}/read`),
+		chatPrefs: (projectID: string) => request<ChatPrefs>('GET', `/projects/${projectID}/chat/prefs`),
+		setChatPrefs: (projectID: string, notifyProjectChat: boolean) => request<ChatPrefs>('PUT', `/projects/${projectID}/chat/prefs`, { notifyProjectChat }),
+		chatUnread: () => request<ChatUnread>('GET', '/me/chat/unread'),
 		forYou: (params: { cursor?: string | null; limit?: number; projectID?: string; mode?: string } = {}) =>
 			request<ForYouPage>('GET', `/feed${query({ ...params, bundled: 'true' })}`),
 		actionRequest: (id: string) => request<ActionRequest>('GET', `/action-requests/${id}`),
