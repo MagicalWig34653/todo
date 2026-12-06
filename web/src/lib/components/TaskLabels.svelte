@@ -52,7 +52,7 @@
 
 <div class="flex flex-wrap items-center gap-1">
 	{#each assigned as l (l.id)}
-		<span class="bg-secondary inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs" data-testid="task-label">
+		<span class="bg-secondary inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-xs [overflow-wrap:anywhere]" data-testid="task-label">
 			{l.name}
 			{#if !readonly}<button aria-label={t('labels.remove', { name: l.name })} class="text-muted-foreground" onclick={() => remove(l)}>×</button>{/if}
 		</span>

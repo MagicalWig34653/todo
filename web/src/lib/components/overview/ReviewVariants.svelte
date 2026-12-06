@@ -1,18 +1,18 @@
 <script lang="ts">
-	import { api } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
-	import { chooseLabel, previewState, roveFocus, variantName, type ReviewVariant } from '#lib/reviewVariants.js';
+	import { chooseLabel, roveFocus, variantName, type ReviewVariant } from '#lib/reviewVariants.js';
 	import { REVIEW_UNDO_MINUTES } from '#lib/reviewUndo.js';
 	import { LOCKED_BUTTON } from '#lib/reviewNoteLock.js';
 	import { Button } from '#lib/components/ui/button/index.js';
-	import ImageOff from '@lucide/svelte/icons/image-off';
+	import VariantFile from './VariantFile.svelte';
 
 	/**
 	 * The offered variants of a pending review (card 1D9C8B0C): one card per variant with image, label and description. One tap
 	 * on "Wählen" accepts the review with that variant (no extra dialog). Plain buttons in a labelled group, not a radio group,
 	 * because nothing is selected first and confirmed after. Keyboard: the group is ONE tab stop (the last focused button, roving
 	 * tabindex); arrow keys move between the buttons (stopping at the ends), Home/End jump, Enter/Space choose. A variant without
-	 * attachment has no picture area at all (compact card); an attachment whose preview fails gets a small fallback with the label.
+	 * attachment has no picture area at all (compact card); a PDF shows as a tile with file name and page count, and every file opens
+	 * in the viewer (VariantFile).
 	 * Focus: the primary button's own ring is replaced by the accent glow (layout.css), only a faint halo, so the button turns on the
 	 * real outline (`focus-visible:outline-solid`; colour from the global focus rule, 5:1 on the card in dark).
 	 */
@@ -27,11 +27,12 @@
 		readonly?: boolean;
 		/** The review's note field holds text: no variant can be chosen (card 05B87E9E). */
 		locked?: boolean;
+		/** The card of the review: its attachments tell a picture from a PDF (card BE8064D1). */
+		taskID: string;
 	}
-	let { variants, busy = false, choosing = null, onchoose, readonly = false, locked = false }: Props = $props();
+	let { variants, busy = false, choosing = null, onchoose, readonly = false, locked = false, taskID }: Props = $props();
 
 	const uid = $props.id();
-	let failed = $state<Record<string, boolean>>({});
 	let group = $state<HTMLElement>();
 	/** Index of the button that is the tab stop (last focused). */
 	let active = $state(0);
@@ -70,21 +71,7 @@
 		{#each variants as v, i (v.id)}
 			<li class="min-w-0">
 				<article class="bg-card focus-within:border-ui-accent focus-within:ring-ui-accent flex h-full flex-col gap-2 rounded-xl border p-2.5 shadow-xs focus-within:ring-1" aria-labelledby="{uid}-{v.id}-label" data-testid="review-variant" data-variant-id={v.id}>
-					{#if previewState(v, !!failed[v.id]) === 'image'}
-						<img
-							src={api.attachmentPreviewURL(v.attachmentID!)}
-							alt={t('cc.review.variants.imageAlt', { name: variantName(v.id), label: v.label })}
-							loading="lazy"
-							class="bg-muted aspect-video w-full rounded-lg border object-cover"
-							data-testid="review-variant-image"
-							onerror={() => (failed = { ...failed, [v.id]: true })}
-						/>
-					{:else if previewState(v, !!failed[v.id]) === 'fallback'}
-						<div class="bg-muted text-muted-foreground flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs" data-testid="review-variant-placeholder">
-							<ImageOff class="size-4 shrink-0" aria-hidden="true" />
-							<span class="min-w-0 break-words"><span class="font-medium">{v.label}</span> · {t('cc.review.variants.noPreview')}</span>
-						</div>
-					{/if}
+					{#if v.attachmentID}<VariantFile {taskID} attachmentID={v.attachmentID} variantID={v.id} label={v.label} prefix="review-variant" />{/if}
 					<div class="min-w-0">
 						<span class="text-ui-accent-ink text-xs font-semibold" aria-hidden="true">{t('cc.review.variants.tag', { name: variantName(v.id) })}</span>
 						<h4 id="{uid}-{v.id}-label" class="font-semibold break-words max-sm:text-base">
