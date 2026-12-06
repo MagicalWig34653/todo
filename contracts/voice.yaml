@@ -46,7 +46,22 @@ info:
     Antwort des Servers aus /transcript (höchstens 1200 Zeichen, sonst gekürzt mit „Den Rest findest du im Kanal.“), nie ein Text des Clients und
     nie eine Antwort mit cloudVoice false. Kosten zählt der Server je Person und Kalendermonat (Europe/Berlin), Grenze 5 EUR
     (TODO_TTS_MONTHLY_LIMIT_CENTS, Preisschätzung TODO_TTS_USD_PER_MILLION_CHARS 15, Kurs TODO_TTS_EUR_PER_USD 0,92), gebucht vor dem Aufruf,
-    ohne gelieferte Antwort zurückgenommen. Jeder Fehler heißt für den Runner: lokal sprechen.'
+    ohne gelieferte Antwort zurückgenommen. Jeder Fehler heißt für den Runner: lokal sprechen.
+    Fragen klären per Gespräch (1.6.0, Telefon T2 erster Ausbau, Karte 47829A7A, docs/telefon-t2/FRAGEN-PER-GESPRAECH.md): nur der Weg OpenAI Realtime vom Server
+    (Wegwahl, Weg lokal und Rückfrage bei Mac-Ausfall folgen). POST /v1/voice/conversations legt die Tagesordnung fest: offene Fragen und wartende Reviews, die die Person sieht,
+    blockierend zuerst, dann nach Projektname, dann älteste zuerst; Einträge aus Kubus-Projekten (lokal-only wie VoicePrivacy) fehlen auf diesem Weg und werden als
+    localOnlySkipped gezählt. Ohne Server-Schlüssel 409 no_route case openai_not_configured, an der Monatsgrenze 409 no_route case limit_reached, ohne Recht
+    „Sprache nutzen“ 403 voice_not_allowed. Recht: Administratoren immer; sonst Freigabe für Person oder Team (GET/PUT /v1/voice/grants, DELETE /v1/voice/grants/{id},
+    nur Administratoren; monthlyLimitCents je Person, sonst TODO_TTS_MONTHLY_LIMIT_CENTS). Ein Zähler und eine Grenze je Person für T1-Stimme und Gespräche.
+    Optionen tragen Buchstaben (A, B, …); Empfehlung ist die Option mit „Empfehlung“ im Text, sonst die erste; Reviews: Annehmen (bzw. Varianten) und Änderungen anfordern.
+    propose merkt einen Vorschlag (option und/oder text) und liefert den Satz zum Wiederholen; erst confirm speichert wie answer_question bzw. decide_review mit
+    answeredVia telefon und Kommentar „Per Telefon beantwortet: …“ (über den Assistenten nur, wenn die Person nach dem Vorschlag zugestimmt hat; sonst no_consent) bzw. Notiz „Per Telefon: …“. later legt den Eintrag für dieses Gespräch zur Seite. end schreibt die
+    Zusammenfassung („Fragen per Telefon: n beantwortet, n auf später, n offen.“, Kubus-Einträge zählen als offen und werden genannt) und die Kopfzeile in #brain. WebSocket …/stream (nur Sitzung des Besitzers):
+    Telefon schickt {type: audio, audio: base64 PCM16 24 kHz}, {type: control, action: next|later|explain}, {type: mute, on}, {type: end}; Server schickt state, audio,
+    stop (Wiedergabe sofort verwerfen), item, proposed, saved, later, usage, summary, error (code), ended (reason). Der Assistent nutzt die Werkzeuge next_item,
+    explain_item, propose_answer, confirm_answer, later_item, end_conversation, die der Server ausführt. Klasse C wird per Sprache abgelehnt („Das mache ich nicht
+    per Sprache. Du findest es in der Karte.“). kubusNotice und kubusNoticeText („Über OpenAI bitte keine Patientendaten nennen.“) für Personen mit Kubus-Projekten.
+    Messprotokoll ohne Inhalte: POST …/turns, GET /v1/voice/metrics/turns.csv und conversations.csv (eigene Zeilen, Administratoren alle), Aufbewahrung 90 Tage.'
 security:
 - bearerAuth: []
 - sessionCookie: []
@@ -344,12 +359,176 @@ paths:
         '404': {description: fremdes Konto oder nicht der Halter}
         '409': {description: stale_generation}
         '410': {description: job_ended oder lease_lost}
+  /v1/voice/conversations:
+    post:
+      operationId: startConversation
+      summary: Gespräch beginnen (Weg openai), Tagesordnung festlegen (Sitzung)
+      requestBody: {content: {application/json: {schema: {type: object, properties: {client: {type: string, description: 'iphone | mac_app'}, appVersion: {type: string}, network: {type: string, description: 'wlan | mobil'}}}}}}
+      responses:
+        '201': {description: begonnen, content: {application/json: {schema: {$ref: '#/components/schemas/Conversation'}}}}
+        '403': {description: 'voice_not_allowed: title „Gespräche sind für dich nicht freigeschaltet“, text „<Name> kann Gespräche für dich freischalten. Schreiben kannst du dem Brain jederzeit.“'}
+        '409': {description: 'no_route mit case, title und text: openai_not_configured („Auf dem Server fehlt der OpenAI-Schlüssel“; text nennt, wer ihn hinterlegt: als Administrator „Du kannst ihn auf dem Server als Secret todo_openai_key hinterlegen. …“, sonst „<Administrator> kann ihn auf dem Server hinterlegen. …“) | limit_reached („Monatsgrenze erreicht“; text wie die Ansage an der Grenze)'}
+  /v1/voice/conversations/{id}:
+    get:
+      operationId: getConversation
+      summary: Zustand, Verbrauch und Tagesordnung in Zahlen
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/Conversation'}}}}
+        '404': {description: kein eigenes Gespräch}
+  /v1/voice/conversations/{id}/agenda:
+    get:
+      operationId: conversationAgenda
+      summary: Einträge in Sprechreihenfolge mit Status
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/Agenda'}}}}
+  /v1/voice/conversations/{id}/agenda/{kind}/{itemID}:
+    get:
+      operationId: conversationAgendaItem
+      summary: 'Einzelheiten für „erklär genauer“: Beschreibung der Karte (1000 Zeichen), letzte drei Kommentare des Fadens (je 300)'
+      responses:
+        '200': {description: '{kind, id, project, task, text, details, comments}'}
+        '404': {description: nicht in der Tagesordnung oder nicht mehr sichtbar}
+  /v1/voice/conversations/{id}/agenda/{kind}/{itemID}/propose:
+    post:
+      operationId: conversationPropose
+      summary: Vorschlag merken, nichts speichern; kind question | review
+      requestBody: {content: {application/json: {schema: {type: object, properties: {option: {type: string, description: 'Buchstabe A, B, …'}, text: {type: string, description: 'Freitext (Frage) oder Notiz (Review)'}}}}}}
+      responses:
+        '200': {description: '{kind, id, status: proposed, confirm: Satz zum Wiederholen}'}
+        '400': {description: invalid_option | invalid_proposal}
+        '409': {description: item_done | conversation_ended}
+  /v1/voice/conversations/{id}/agenda/{kind}/{itemID}/confirm:
+    post:
+      operationId: conversationConfirm
+      summary: 'Gemerkten Vorschlag speichern (answer_question bzw. decide_review, Vermerk per Telefon)'
+      responses:
+        '200': {description: '{kind, id, status: answered, answer}'}
+        '409': {description: no_proposal | item_done | conversation_ended}
+  /v1/voice/conversations/{id}/agenda/{kind}/{itemID}/later:
+    post:
+      operationId: conversationLater
+      summary: '„später“: bleibt auf dem Board offen, kommt in diesem Gespräch nicht mehr'
+      responses:
+        '200': {description: '{kind, id, status: later, answer: später}'}
+  /v1/voice/conversations/{id}/end:
+    post:
+      operationId: endConversation
+      summary: 'Gespräch beenden (Z11, idempotent); Zusammenfassung und Kopfzeile in #brain'
+      requestBody: {content: {application/json: {schema: {type: object, properties: {reason: {type: string, description: 'person | stille | verbindung | grenze | hoechstdauer | fehler'}}}}}}
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/Conversation'}}}}
+  /v1/voice/conversations/{id}/turns:
+    post:
+      operationId: conversationTurn
+      summary: 'Zeiten eines Wortwechsels (Konzept 4.3, Uhr der App, ms 0 bis 3600000); erster Ton = kleinerer Wert aus Sofort- und Antwortton'
+      requestBody: {content: {application/json: {schema: {type: object, required: [nr], properties: {nr: {type: integer}, kind: {type: string, description: 'lagefrage | auftrag | antwort | abgelehnt | abgebrochen | unverstanden'}, speechMs: {type: integer}, pauseMs: {type: integer}, immediateToneMs: {type: integer}, answerTextMs: {type: integer}, answerToneMs: {type: integer}, answerDurationMs: {type: integer}, interrupted: {type: boolean}, interruptedIn: {type: string}, stopMs: {type: integer}, queued: {type: boolean}, gaps: {type: integer}, error: {type: string}}}}}}
+      responses:
+        '200': {description: '{nr, firstToneMs, withinTarget (höchstens 3000 ms)}'}
+  /v1/voice/conversations/{id}/stream:
+    get:
+      operationId: conversationStream
+      summary: 'WebSocket zu OpenAI Realtime (Upgrade nur mit Sitzung des Besitzers und gesetztem Server-Schlüssel)'
+      responses:
+        '101': {description: Upgrade}
+  /v1/voice/metrics/turns.csv:
+    get:
+      operationId: conversationTurnsCSV
+      summary: 'Wortwechsel als CSV (Spalten wie Konzept 4.3 plus server_erster_ton_ms); eigene, Administratoren alle'
+      responses:
+        '200': {description: text/csv}
+  /v1/voice/metrics/conversations.csv:
+    get:
+      operationId: conversationsCSV
+      summary: 'Gespräche als CSV (Spalten wie Konzept 4.2; Wegwahl und Mac fest bis zum Weg lokal); eigene, Administratoren alle'
+      responses:
+        '200': {description: text/csv}
+  /v1/voice/grants:
+    get:
+      operationId: listVoiceGrants
+      summary: 'Freigaben „Sprache nutzen“ (nur Administratoren)'
+      responses:
+        '200': {description: '{grants: [{id, principalType, principalID, principalName, monthlyLimitCents}]}'}
+    put:
+      operationId: putVoiceGrant
+      summary: 'Freigabe für Person oder Team setzen (nur Administratoren; Team ohne eigene Grenze)'
+      requestBody: {content: {application/json: {schema: {type: object, required: [principalType, principalID], properties: {principalType: {type: string, description: 'person | team'}, principalID: {type: string, format: uuid}, monthlyLimitCents: {type: integer, minimum: 0, maximum: 1000000}}}}}}
+      responses:
+        '200': {description: Freigabe}
+        '403': {description: admin_required}
+  /v1/voice/grants/{id}:
+    delete:
+      operationId: deleteVoiceGrant
+      summary: Freigabe entfernen (nur Administratoren)
+      responses:
+        '204': {description: entfernt}
+  /v1/me/voice-conversation:
+    get:
+      operationId: getVoiceConversationSettings
+      summary: 'Recht, Verbrauch, wer die Grenze verwaltet'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [allowed]
+                properties:
+                  allowed: {type: boolean}
+                  usage: {$ref: '#/components/schemas/ConversationUsage'}
+                  limitManagedBy: {type: string, description: 'Name der Person, die die Grenze anhebt; fehlt, wenn die Person sie selbst verwaltet'}
 components:
   securitySchemes:
     bearerAuth: {type: http, scheme: bearer}
     runnerToken: {type: http, scheme: bearer, description: 'Gekoppeltes Runner-Gerät (contracts/agents.yaml), keine Sitzung und kein MCP-Token'}
     sessionCookie: {type: apiKey, in: cookie, name: todo_session}
   schemas:
+    Conversation:
+      type: object
+      required: [id, state, route, kubusNotice]
+      properties:
+        id: {type: string, format: uuid}
+        state: {type: string, description: 'Z0 bis Z11 (Konzept 1.2)'}
+        route: {type: string, description: 'openai | text (Z8)'}
+        usage: {$ref: '#/components/schemas/ConversationUsage'}
+        agenda: {type: object, description: 'total, open, localOnlySkipped'}
+        streamPath: {type: string, description: 'fehlt nach dem Ende'}
+        kubusNotice: {type: boolean, description: 'fester Hinweis Szene 02 für Personen mit Kubus-Projekten'}
+        kubusNoticeText: {type: string, description: 'Über OpenAI bitte keine Patientendaten nennen. (nur wenn kubusNotice)'}
+    ConversationUsage:
+      type: object
+      description: 'Verbrauch des Monats (Europe/Berlin) mit dem T1-5-Zähler; fehlt ohne Recht „Sprache nutzen“'
+      required: [usedCents, limitCents, warning, reached, label]
+      properties:
+        usedCents: {type: integer}
+        limitCents: {type: integer, description: 'Grenze der Freigabe oder TODO_TTS_MONTHLY_LIMIT_CENTS'}
+        warning: {type: boolean, description: 'ab 80 %'}
+        reached: {type: boolean}
+        label: {type: string, description: '„1,20 € von 5 €“ mit geschützten Leerzeichen'}
+    Agenda:
+      type: object
+      required: [items, total, open, localOnlySkipped]
+      properties:
+        total: {type: integer}
+        open: {type: integer}
+        localOnlySkipped: {type: integer}
+        items:
+          type: array
+          items:
+            type: object
+            required: [kind, id, position, total, status, blocking, project, task, text, options]
+            properties:
+              kind: {type: string, description: 'question | review'}
+              id: {type: string, format: uuid}
+              position: {type: integer}
+              total: {type: integer}
+              status: {type: string, description: 'open | proposed | answered | later'}
+              blocking: {type: boolean}
+              project: {type: string}
+              task: {type: string}
+              text: {type: string, description: 'Frage bzw. Zusammenfassung des Reviews'}
+              options: {type: array, items: {type: object, properties: {key: {type: string}, label: {type: string}}}}
+              recommended: {type: string, description: 'Buchstabe der Empfehlung, fehlt ohne Empfehlung'}
     ChannelMessage:
       type: object
       required: [id, kind, author, createdAt]

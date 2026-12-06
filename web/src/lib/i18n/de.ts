@@ -15,10 +15,12 @@ import { dePipeline } from './de-pipeline.js';
 import { deUsage } from './de-usage.js';
 import { deSeats } from './de-seats.js';
 import { deAssistant } from './de-assistant.js';
+import { dePhone } from './de-phone.js';
 import { deReactions } from './de-reactions.js';
 
 export const de = {
 	...deAssistant,
+	...dePhone,
 	...deReactions,
 	...deVoicePrivacy,
 	...deNotify,

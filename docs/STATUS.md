@@ -1,5 +1,13 @@
 # Status
 
+## Nachtrag 05.12.2026 (27): Telefon T2-U, PWA-Gesprächsbildschirm (Karte `C40D42B2`, f-c154d42a; Branch `t3/telefon-t2u-anzeige-pwa`, PR #42 auf PR #35, kein Deploy)
+
+- Neu: Knopf „Gespräch“ im Kopf von #brain. Einwilligung einmal je Konto und Gerät. Gesprächsbildschirm Variante A: Kapsel mit Weg aus `route` und Verbrauch (`label` vom Server), ab 80 % orange mit Hinweis, an der Grenze Ende mit Text (Z8) und Zusammenfassung. Fragen-Karte mit Optionen, Empfehlung, Vorschlag und „Ja, speichern“ (REST `propose`/`confirm`), Weiter/Später/Erklär genauer über den WebSocket. Z0–Z11 aus `state`, Barge-in über `stop`, Z10 mit 10 s Wiederverbinden. Mikrofon PCM16 24 kHz. Texte wie Apple 48BD0E19.
+- Code: `web/src/lib/phoneCall.ts` (reine Logik), `phoneAudio.ts`, `phoneSession.svelte.ts`, `components/PhoneCallView.svelte`, `i18n/de-phone.ts`; Token `--call` (Lila des Gesprächs).
+- Tests: E2E `web/e2e/phone-call.spec.ts` (10 Tests, echtes Backend und PWA; OpenAI Realtime über den Stub `scripts/realtime-mock.py`, eingebunden in `web-check.sh` und `e2e-ci.sh`). Rot `e99f87c7` (neu `ba73748a`) gegen den PWA-Build ohne Umsetzung; grün 10/10 auf `88fb7505` (Lauf 05.12. ~03:50), Unit-Tests `tests/phoneCall.test.ts`, vitest 1154/1154, CI auf PR #42 grün.
+- Zurückgestellt laut Entscheidung „Telefon T2, erster Ausbau“ (ENTSCHEIDUNGEN, PR #35): Weg lokal, Rückfrage bei Mac-Ausfall (Szene 03), Wechsel. Kein Serverereignis dafür; die Kapsel zeigt dann den Weg aus `route` an derselben Stelle.
+- Offen: Abnahme, Merge nach PR #35, Deploy (Lino).
+
 ## 05.12.2026: Bildansicht mit Zoom, PDF-Varianten, Review-Dateien eindeutig (Karten `992DDF0D`, `BE8064D1`, f-c7fc2b1a; Branch `k5/bildansicht-zoom`, kein Deploy)
 
 - **Bildansicht (992DDF0D):** Bilder öffnen überall (Karte, Review, Frage, Kommentare, Galerie) im FileViewer mit einem gemeinsamen Zoom-Bauteil `components/files/ZoomPane.svelte` + `lib/zoom.ts`. Start „Breite“ (nie über 100 % hinaus), feste Stufen Breite/100 %/200 %/Plus/Minus, Pinch und Doppeltipp (Touch-Events, `passive:false`), Tastatur `+ - 0`; nur das Bild zoomt (`touch-action: pan-x pan-y`, `overscroll-behavior: contain`), lange Bilder scrollen senkrecht. Schließen per Wisch nach unten, Esc, Knopf. Die Galerie nutzt den FileViewer statt Vollbild-API.
@@ -531,6 +539,15 @@
   - B14 Merkmal „Kundenprojekt“ hängt an Linos Entscheidung C10D41E1.
   - Stufe 2 (Sofortbestätigung Sprache).
   - Schlüssel und Deploy bei Lino.
+## Nachtrag 04.12.2026 (25): Telefon T2, Fragen klären per Gespräch, Server-Teil (Karte `47829A7A`, f-7b3c1ef3; Branch `t3/t2u-server`, PR #35, kein Deploy)
+
+- **Deploy-Plan T1-5 + T2-U (ein Deploy):** `docs/telefon-t2/FRAGEN-PER-GESPRAECH.md`, Abschnitt „Deploy-Plan“ (Image, Secret, stack.env, Proxy-WebSocket ≥ 35 Min., update.sh, Smokes, Rückweg). Realtime-Smoke gegen echtes OpenAI noch offen (Frage 463CB8A9), sonst Schritt nach dem Deploy.
+- Neuzuschnitt Lino 15:20 (Kommentar 74CB3535): erster Stand „Fragen klären per Gespräch“, nur Weg OpenAI Realtime vom Server. Wegwahl, Weg lokal, Rückfrage bei Mac-Ausfall zurückgestellt (Code entfernt).
+- Neu: Start mit Tagesordnung (blockierend zuerst, dann Projekt, älteste; Kubus gefiltert), Optionen mit Empfehlung, `propose`/`confirm` (Speichern erst nach Ja, Vermerk „per Telefon“), `later`, Einzelheiten für „erklär genauer“, Zusammenfassung in #brain; Realtime-Proxy mit Werkzeugen und Knöpfen, Barge-in, Klasse C, Kosten und Grenze mit T1-5; Recht „Sprache nutzen“ (`voice_grants`); Messprotokoll CSV. Vertrag `voice.yaml` 1.6.0, Blatt `docs/telefon-t2/FRAGEN-PER-GESPRAECH.md`, ADR 0030 Nachtrag, ENTSCHEIDUNGEN.
+- Tests zuerst rot: `806a1996` (alter Zuschnitt), `e7ece0d8` (neuer Zuschnitt, CI rot). Umsetzung `62f029cb`. Lokal kein sparsam-Platz; Nachweis über CI auf PR #35.
+- Migration `CreateVoiceConversations` (additiv: `voice_grants`, `voice_conversations`, `voice_agenda_steps`, `voice_turns`).
+- Offen: Deploy (Lino; Reverse-Proxy muss WebSocket-Upgrade für `/v1/voice/conversations/*/stream` durchlassen); App-Teil (Apple-Repo); echter OpenAI-Aufruf nicht geprüft (kein Schlüssel in der Session); Weg lokal als nächster Stand.
+
 ## Nachtrag 04.12.2026 (23): Telefon T1-5, OpenAI-Stimme vom Server (Karte `E0D21E27`, Erwartung f-af159cb8; Backend, kein Deploy)
 
 - Neu: `POST /v1/runner/voice/jobs/{id}/speech` (WAV), Kosten je Person und Monat (`voice_speech_usage`, Grenze 5 EUR), Schlüssel nur aus der Umgebung, Export `speechUsage`, Overlay `stack.openai.yaml` (`OPENAI_TTS_ENABLED`). Vertrag `voice.yaml` 1.5.0, ADR 0030 Nachtrag T1-5, ENTSCHEIDUNGEN Nr. 17. Migration `AddVoiceSpeech` (additiv).
