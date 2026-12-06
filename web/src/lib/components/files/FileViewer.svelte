@@ -3,7 +3,7 @@
 	import Download from '@lucide/svelte/icons/download';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
-	import Share2 from '@lucide/svelte/icons/share-2';
+	import Share from '@lucide/svelte/icons/share';
 	import { api } from '#lib/api.js';
 	import { isImage, type ViewedFile } from '#lib/attachments.js';
 	import { t } from '#lib/i18n/index.js';
@@ -108,7 +108,7 @@
 		<header class="flex items-center gap-1.5 border-b px-3 py-2 md:px-5 md:pt-[max(0.5rem,env(safe-area-inset-top))]">
 			<h2 class="min-w-0 flex-1 truncate text-sm font-semibold" title={file.filename}>{file.filename}</h2>
 			{#if canShare}
-				<button type="button" class="text-ui-accent-ink hover:bg-muted inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg text-sm font-medium max-sm:w-9 sm:px-2.5" aria-label={t('files.viewer.share')} data-testid="file-viewer-share" onclick={share}><Share2 class="size-4" aria-hidden="true" /><span class="max-sm:sr-only">{t('files.viewer.share')}</span></button>
+				<button type="button" class="text-ui-accent-ink hover:bg-muted inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg text-sm font-medium max-sm:w-9 sm:px-2.5" aria-label={t('files.viewer.share')} data-testid="file-viewer-share" onclick={share}><Share class="size-4" aria-hidden="true" /><span class="max-sm:sr-only">{t('files.viewer.share')}</span></button>
 			{/if}
 			<a class="text-ui-accent-ink hover:bg-muted inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg text-sm font-medium max-sm:w-9 sm:px-2.5" href={api.attachmentDownloadURL(file.id)} download={file.filename} aria-label={t('attachments.download')} data-testid="file-viewer-download">
 				<Download class="size-4" aria-hidden="true" /><span class="max-sm:sr-only">{t('attachments.download')}</span>

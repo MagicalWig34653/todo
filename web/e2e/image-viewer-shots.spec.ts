@@ -175,21 +175,30 @@ for (const [scheme, name] of [['light', 'hell'], ['dark', 'dunkel']] as const) {
 }
 
 /** Marks the spot to look at: a ring around the element and a short label next to it (for the acceptance pictures only). */
-async function mark(el: import('@playwright/test').Locator, text: string) {
-	await el.evaluate((node, label) => {
+async function mark(el: import('@playwright/test').Locator, text: string, side: 'above' | 'left' = 'above') {
+	await el.evaluate((node, [label, where]) => {
 		const r = node.getBoundingClientRect();
 		const ring = document.createElement('div');
+		ring.dataset.mark = '1';
 		ring.style.cssText = `position:fixed;left:${r.left - 4}px;top:${r.top - 4}px;width:${r.width + 8}px;height:${r.height + 8}px;border:3px solid #e11d48;border-radius:12px;pointer-events:none;z-index:99999`;
 		const tag = document.createElement('div');
+		tag.dataset.mark = '1';
 		tag.textContent = label;
-		const below = r.top < 40;
-		tag.style.cssText = `position:fixed;left:0;top:${below ? r.bottom + 8 : r.top - 30}px;background:#e11d48;color:#fff;font:600 13px system-ui;padding:3px 8px;border-radius:6px;pointer-events:none;z-index:99999`;
+		tag.style.cssText = 'position:fixed;left:0;top:0;background:#e11d48;color:#fff;font:600 13px system-ui;padding:3px 8px;border-radius:6px;pointer-events:none;z-index:99999;max-width:140px';
 		document.body.append(ring, tag);
-		// Keep the label on the screen: right edge of the ring if it would run off.
-		const w = tag.getBoundingClientRect().width;
-		tag.style.left = `${Math.max(8, Math.min(r.left - 4, window.innerWidth - w - 8))}px`;
-	}, text);
+		const box = tag.getBoundingClientRect();
+		if (where === 'left') {
+			// Beside the picture, in the empty part of the chat: nothing of the message is covered.
+			tag.style.left = '8px';
+			tag.style.top = `${r.top + (r.height - box.height) / 2}px`;
+		} else {
+			tag.style.left = `${Math.max(8, Math.min(r.left - 4, window.innerWidth - box.width - 8))}px`;
+			tag.style.top = `${r.top < 40 ? r.bottom + 8 : r.top - 30}px`;
+		}
+	}, [text, side] as const);
 }
+/** Takes every marking away again, so a later picture never shows a leftover. */
+const unmark = (page: Page) => page.evaluate(() => document.querySelectorAll('[data-mark]').forEach((n) => n.remove()));
 
 for (const [scheme, name] of [['light', 'hell'], ['dark', 'dunkel']] as const) {
 	test(`phone viewer, 390 px, ${name}: several pictures with the full header, one picture, chat with several pictures`, async ({ browser }) => {
@@ -213,17 +222,24 @@ for (const [scheme, name] of [['light', 'hell'], ['dark', 'dunkel']] as const) {
 		// The second colour scheme meets the chat the first one filled.
 		await dialog.getByTestId('comment-attachment').first().waitFor({ timeout: 4000 }).catch(() => undefined);
 		const already = await dialog.getByTestId('comment-attachment').count();
-		for (const [i, bytes] of (already ? [] : pics).entries()) {
+		// Three different pictures with content (the third differs by a trailing byte so no check treats it as a copy).
+		const chatPics = [pics[0], pics[2], Buffer.concat([pics[0], Buffer.from('#3')])];
+		for (const [i, bytes] of (already ? [] : chatPics).entries()) {
 			await dialog.getByTestId('comment-file').setInputFiles({ name: `chat-seite-${i + 1}.png`, mimeType: 'image/png', buffer: bytes });
 			await expect(dialog.getByTestId('comment-attachment')).toHaveCount(i + 1);
 		}
 		await expect(dialog.getByTestId('comment-attachment')).toHaveCount(3);
-		await dialog.getByTestId('chat-history').scrollIntoViewIfNeeded();
-		await dialog.getByTestId('comment-attachment').first().evaluate((el) => el.scrollIntoView({ block: 'center' }));
+		// The picture shows all three messages: the history is let grow and scrolled so the first message starts at the top.
+		await dialog.getByTestId('chat-history').evaluate((el) => {
+			el.classList.remove('max-h-80');
+			el.style.maxHeight = 'none';
+		});
+		await dialog.getByTestId('comment-attachment').first().evaluate((el) => el.scrollIntoView({ block: 'start' }));
 		await page.waitForTimeout(400);
-		await mark(dialog.getByTestId('comment-attachment').first(), 'Tippen: Bild öffnen');
-		await page.waitForTimeout(500);
+		for (const n of [0, 1, 2]) await expect(dialog.getByTestId('comment-attachment').nth(n)).toBeInViewport({ ratio: 0.9 });
+		await mark(dialog.getByTestId('comment-attachment').first(), 'Tippen: Bild öffnen', 'left');
 		await page.screenshot({ path: names(390, 'chat-bilder', name) });
+		await unmark(page);
 		await dialog.getByTestId('comment-attachment').first().getByRole('button').click();
 		const v = page.getByTestId('file-viewer');
 		await expect(v.getByTestId('file-viewer-count')).toHaveText('Bild 1 von 3');

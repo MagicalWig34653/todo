@@ -329,6 +329,8 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Chat (`TaskComments`) gibt dem `FileViewer` die Bilder der gerade sichtbaren Chat-Einträge als `siblings`; kein eigener Viewer-Pfad.
   - Wischen zum Schließen wird am Handy durch einen Griff (kleiner Balken) über dem Kopf angedeutet; ein Zug nach unten auf dem Griff schließt ebenfalls (sonst wäre der Hinweis gelogen). Am Desktop nicht sichtbar (`md:hidden`).
 - Grund: Abnahme „Block“: bei mehreren Bildern rutschte ✕ am Handy aus dem Bild, im Chat fehlte das Blättern.
+  - Teilen-Symbol: Kasten mit Pfeil nach oben (lucide `share`) statt drei verbundener Punkte, wie es iPhone-Nutzer vom Teilen-Blatt kennen (Abnahme f-9d506265, Befund 4).
+  - Playwright-E2E läuft nicht in der PR-CI, sondern im eigenen Workflow `e2e.yml` nach „Docker publish“ auf `main` (braucht ein Backend-Image mit frischer Datenbank je Spec); neue Specs wie `image-viewer-zoom` werden dort automatisch aufgenommen. Kein zweiter Weg in die PR-CI (Befund 3).
 - Grenze: Ein Video von einem echten iPhone mit echtem langem Screenshot kann diese Session nicht liefern (kein Gerät); belegt ist die Handy-Emulation (Chromium, Touch über CDP). Das echte Gerät bleibt bei Lino.
 
 ## 06.12.2026: Konto-Schalter „Automatische Starts erlauben“ steht unter Einstellungen › Agenten & Runner (Karte 4418B02D)
