@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { t, type MessageKey } from '#lib/i18n/index.js';
-	import { changedAnywayText, doneText, supersededText, transferFailureText, hasOpenRollback, isDecidable, isOpenPlan, isWritable, planSource, sortPlans, stageLabel, type DeployPlan, type DeployTarget } from '#lib/deploy.js';
+	import { changedAnywayText, doneText, supersededText, transferFailureText, hasOpenRollback, isDecidable, isOpenPlan, isWritable, planSource, sortPlans, stageLabel, type DeployPlan, type DeployTarget, type PulledRefs } from '#lib/deploy.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import DeployFileStatus from './DeployFileStatus.svelte';
@@ -8,7 +8,7 @@
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 
-	let { target, canDeploy, onback, onreload, plans, status, busy, onreview, onrollback, onfetch, message }: {
+	let { target, canDeploy, onback, onreload, plans, status, busy, onreview, onrollback, onfetch, onrepropose, pulled = {}, message }: {
 		target: DeployTarget;
 		canDeploy: boolean;
 		onback: () => void;
@@ -20,6 +20,9 @@
 		onrollback: (plan: DeployPlan) => void;
 		/** Card 6D52838B: fetch the server changes that lock a plan as a pull request (back in the compare view, where it shows). */
 		onfetch?: (files: { path: string; serverPath: string }[], repository: string) => void;
+		/** Abnahme R2, B1: the server change is in a pull request; after the merge, propose the same files anew. */
+		onrepropose?: (plan: DeployPlan) => void;
+		pulled?: PulledRefs;
 		message: string;
 	} = $props();
 
@@ -84,7 +87,8 @@
 					{#if plan.summary.serverOnly > 0}<p class="text-muted-foreground text-xs">{t('deploy.plans.serverOnly', { n: plan.summary.serverOnly })}</p>{/if}
 
 					{#if plan.blocked && isOpenPlan(plan)}
-						<DeployLockBox {plan} targetID={target.id} serverLabel={target.name} {busy} overrideWay={canDeploy ? 'review' : null} {onfetch} />
+						<DeployLockBox {plan} targetID={target.id} serverLabel={target.name} {busy} overrideWay={canDeploy ? 'review' : null} {pulled} {onfetch}
+							onrepropose={onrepropose ? () => onrepropose(plan) : undefined} />
 					{/if}
 
 					{#if plan.files.length > 0}

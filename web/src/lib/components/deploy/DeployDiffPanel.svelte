@@ -96,7 +96,8 @@
 					<Button size="sm" variant={cssMode ? 'secondary' : 'ghost'} aria-pressed={cssMode} onclick={() => { cssMode = true; current = 0; }}>{t('deploy.variant.cssRules')}</Button>
 				</div>
 			{/if}
-			{#if diff && diff.blocks > 0}
+			<!-- Only with something to jump to (abnahme R2, B3): one difference shows at once. -->
+			{#if diff && diff.blocks > 1}
 				<Button size="sm" variant="outline" data-testid="deploy-diff-next" onclick={next}>{t('deploy.sync.diff.next')}</Button>
 			{/if}
 			<Button size="sm" variant="ghost" data-testid="deploy-diff-close" onclick={onclose}>{t('deploy.sync.diff.close')}</Button>
