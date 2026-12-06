@@ -155,6 +155,25 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Ein Anruf gehört zum Konto, nicht zu einem Projekt: Er verrät keine Projektdaten über den `reason` hinaus, den der Aufrufer selbst schreibt, und erreicht nur den eigenen Menschen. Ein zusätzliches Projektrecht schützt hier nichts. Die Freigabe ist der OAuth-Scope beim Verbinden; wer der Verbindung `tasks:write` nicht geben will, gibt nur `tasks:read`.
 - Rückweg: `QuietHours` anpassen oder `start_call` eine eigene Scope-Prüfung geben; beides betrifft nur `Calls.swift` und `MCPCallTools.swift`.
 
+## Telefon T2, erster Ausbau: Fragen klären per Gespräch (04.12.2026, Karte 47829A7A)
+
+- Entscheidung:
+  - Neuzuschnitt durch Lino (04.12. 15:20, Kommentar 74CB3535): Der erste Stand klärt offene Fragen und Reviews per Gespräch. Nur ein Weg: **OpenAI Realtime vom Server**, weil er schneller steht (die App braucht nur einen WebSocket, der Mac nichts; Schlüssel bleibt auf dem Server, Frage 7C8589C6). Wegwahl per Heartbeat, Weg lokal, Rückfrage bei Mac-Ausfall und Plakette mit Weg sind zurückgestellt und als Code entfernt, nicht halb gebaut.
+  - Tagesordnung beim Start fest: offene Fragen und wartende Reviews, die die Person sieht; blockierend zuerst, dann Projektname, dann älteste. Optionen mit Buchstaben, Empfehlung = Option mit „Empfehlung“, sonst die erste.
+  - Gespeichert wird nur ein vorher gemerkter Vorschlag nach dem Ja (`propose` → `confirm`), über dieselben Dienste wie answer_question/decide_review, mit `answeredVia` = `telefon` und Kommentar „Per Telefon beantwortet: …“ bzw. Notiz „Per Telefon: …“. Am Ende Zusammenfassung in #brain.
+  - Der Assistent (OpenAI) antwortet selbst und ruft Werkzeuge, die der Server ausführt; die Knöpfe „Weiter“, „Später“, „Erklär genauer“ führt der Server direkt aus und teilt dem Assistenten das Ergebnis mit.
+  - Kubus: Einträge aus Kubus-Projekten (lokal-only wie `VoicePrivacy`) liest der Weg OpenAI nicht vor; sie bleiben für den Weg lokal (`localOnlySkipped`). Das ersetzt für diesen Ausbau die frühere Regel „Kubus ohne Sonderregel“ (E34C6945), die für frei gesprochene Lagefragen galt; `kubusNotice` bleibt. Klasse C bleibt per Sprache gesperrt.
+  - Ein Zähler und eine Grenze je Person mit T1-5 (`voice_speech_usage`, `SpeechService.book` nur sichtbar gemacht). Recht „Sprache nutzen“ über `voice_grants` (Person oder Team, nur Administratoren vergeben; Administratoren immer; Team ohne Zeile = aus).
+- Grund: Linos Neuzuschnitt; Konzept 046BF783 (Stand 4b6854e), Berechtigungskonzept 6.3. Ein deploybarer Stand statt aller Wege halb.
+
+## Telefon T2-U, PWA-Anzeige (05.12.2026, Karte C40D42B2)
+
+- Entscheidung:
+  - Die PWA zeigt nur, was der Server meldet: Weg aus `route`, Betrag aus `usage.label`, Zustände aus `state`. Kein eigenes Ereignis, keine Oberfläche für Weg lokal oder Rückfrage ohne Serverereignis (Brain, 04.12.).
+  - Eigene Einwilligung fürs Gespräch, einmal je Konto und Gerät (localStorage), wie die App 48BD0E19. Sie unterscheidet sich von der Einwilligung für Sprachnachrichten.
+  - E2E mit dem Stub `scripts/realtime-mock.py` (OpenAI Realtime, nie ein echter Aufruf). Der Stub ist wie der Anthropic-Stub in `web-check.sh` und `e2e-ci.sh` eingebunden.
+- Grund: Kein zweiter Weg neben dem Server. Der Weg lokal (7F1575D3) soll ohne Umbau an derselben Stelle erscheinen.
+
 ## Anzusehende Anhänge am Review (05.12.2026, Karte 4667F414)
 
 - Entscheidung: Die Review führt eine eigene Liste `attachmentIDs` (Spalte an `task_reviews`), neben `variants`; kein Kennzeichen am Anhang selbst. Die PWA zeigt an der Review nur diese und klappt die übrigen Kartenanhänge ein.
@@ -272,6 +291,15 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Bindungen mit Verlauf bleiben als Zeile mit `revoked_at` (Fremdschlüssel von Aufträgen/Runs); ohne Verlauf wird die Zeile gelöscht. `authorized`, Freigabe, Pipeline-Start und Auto-Start lehnen widerrufene Bindungen ab; Gerätelisten zeigen sie nicht mehr.
   - `taskID` lieferte die Runner-Auftragsliste schon (`AgentJobDTO`); die PWA verlinkt den Auftrag jetzt mit der Karte (Kartenfenster, Deep-Link `?card=task:<id>`).
 - Grund: Bisher ließ sich nur das ganze Gerät widerrufen; ein Mac mit mehreren Repositories verlor damit alle Projekte.
+
+## ChatGPT als MCP-Client: Origin und Basic-Auth (05.12.2026, Karte D59716DA)
+
+- Entscheidung:
+  - `/mcp` lässt neben RP-Origin und Issuer die Origins gehosteter MCP-Clients zu (`MCPController.clientOrigins`: `https://chatgpt.com`, `https://chat.openai.com`). Andere Browser-Origins bleiben `403`.
+  - Der Token-Endpunkt nimmt `client_id` auch als HTTP-Basic-Benutzername mit leerem Secret; widersprechen sich Formular und Basic, `invalid_client`.
+  - Keine ChatGPT-eigene Projektpflicht und keine Kundenprojekt-Sperre: Lino 4.12. 14:50 „Kubus kann drinnen bleiben“. ChatGPT-Verbindungen folgen der normalen Freigabe (ADR 0037).
+- Grund: Nach der Freigabe kam kein `/mcp`-Aufruf mit Token an (Grant 575C1152, `lastUsedAt` leer). Beide Änderungen beseitigen je einen Kandidaten dafür; Quellen und Gegenbelege stehen in STATUS 05.12. Live-Logs waren ohne Eingriff nicht lesbar. Der Origin-Schutz richtet sich gegen DNS-Rebinding aus dem Browser; die zugelassenen Origins gehören OpenAI, und `/mcp` verlangt weiter ein Bearer-Token.
+- Rückweg: `clientOrigins` in einer Zeile; Basic-Zweig im Token-Endpunkt.
 
 ## Bildansicht mit einem gemeinsamen Zoom-Bauteil; Review-Dateien eindeutig (05.12.2026, Karten 992DDF0D und BE8064D1)
 

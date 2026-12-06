@@ -1,11 +1,12 @@
 openapi: 3.1.0
 info:
   title: Todolino OAuth und MCP
-  version: 1.37.0
+  version: 1.38.0
   description: >-
     OAuth-Zustimmung als Browserseite und JSON-API.
     MCP Streamable HTTP mit Initialize-Profil bis 2025-11-25; keine vollständige
     Konformität mit 2026-07-28. Reale Clientkompatibilität separat prüfen.
+    1.38.0 (Karte D59716DA, additiv): ChatGPT als MCP-Client: Origins gehosteter Clients an /mcp, client_id per HTTP-Basic.
     1.36.0 (Karte 6E62CE6E, additiv, Handbuch 1.85.0, contracts/attachments.yaml 1.3.0): neues Werkzeug
     mark_attachment_superseded (attachments:write); Anhänge tragen createdAt und supersededAt.
     1.35.0 (Karte 6D52838B, additiv, Handbuch 1.83.0, contracts/deploy.yaml 1.19.0): request_deploy ersetzt ältere offene Pläne desselben
@@ -306,7 +307,7 @@ paths:
         '202': {description: Notification akzeptiert, leerer Body.}
         '400': {description: Nicht unterstützter Versionsheader.}
         '401': {description: Fehlendes oder ungültiges OAuth-Token; WWW-Authenticate enthält resource_metadata.}
-        '403': {description: Ungültiger Origin.}
+        '403': {description: 'Ungültiger Origin. Erlaubt sind RP-Origin, Issuer und gehostete MCP-Clients (https://chatgpt.com, https://chat.openai.com; seit 1.38.0).'}
     get:
       responses:
         '405': {description: Kein SSE-Stream angeboten.}
@@ -317,8 +318,10 @@ components:
   schemas:
     TokenRequest:
       type: object
-      required: [grant_type, client_id]
-      description: resource ist Pflicht außer beim Gerätecode (seit 1.28.0).
+      required: [grant_type]
+      description: >-
+        resource ist Pflicht außer beim Gerätecode (seit 1.28.0). client_id im Formular oder (seit 1.38.0) als HTTP-Basic-Benutzername
+        mit leerem Secret; fehlt beides oder widersprechen sie sich, 400 invalid_client.
       properties:
         grant_type: {enum: [authorization_code, refresh_token, 'urn:ietf:params:oauth:grant-type:device_code']}
         device_code: {type: string, description: 'Seit 1.28.0, nur beim Gerätecode.'}

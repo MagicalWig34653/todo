@@ -230,7 +230,8 @@ struct OAuthController: RouteCollection {
         }
     }
     struct TokenRequest: Content {
-        var grant_type: String; var client_id: UUID; var resource: String?
+        /// `client_id` may instead come as HTTP Basic user name (public client, empty secret).
+        var grant_type: String; var client_id: UUID?; var resource: String?
         var code: String?; var redirect_uri: String?; var code_verifier: String?; var refresh_token: String?; var scope: String?
         /// Card 5DE65616: the device code a brain request handed to the service (grant type `ConnectionRequestService.deviceGrantType`).
         var device_code: String?
@@ -238,10 +239,19 @@ struct OAuthController: RouteCollection {
     @Sendable func token(_ req: Request) async throws -> Response {
         var decoded = try req.content.decode(TokenRequest.self)
         if decoded.resource == nil { decoded.resource = req.application.settings.oauthResource }
+        // Card D59716DA: public clients may send their id as HTTP Basic (`client_secret_basic`, empty secret). Both given must agree.
+        let basic = req.headers.basicAuthorization.map { UUID(uuidString: $0.username) }
+        switch (decoded.client_id, basic) {
+        case (nil, .some(.some(let id))): decoded.client_id = id
+        case (.some(let id), .some(let other)) where other != id: return try await tokenError(req, "invalid_client")
+        case (nil, _), (_, .some(nil)): return try await tokenError(req, "invalid_client")
+        default: break
+        }
+        guard let clientID = decoded.client_id else { return try await tokenError(req, "invalid_client") }
         let b = decoded
         if b.grant_type == ConnectionRequestService.deviceGrantType {
             guard b.resource == req.application.settings.oauthResource, let raw = b.device_code else { return try await tokenError(req) }
-            switch try await ConnectionRequestService.poll(deviceCode: raw, clientID: b.client_id, on: req.db) {
+            switch try await ConnectionRequestService.poll(deviceCode: raw, clientID: clientID, on: req.db) {
             case .pending: return try await tokenError(req, "authorization_pending")
             case .denied: return try await tokenError(req, "access_denied")
             case .expired: return try await tokenError(req, "expired_token")
@@ -267,7 +277,7 @@ struct OAuthController: RouteCollection {
                 try await lockRow(table: OAuthGrant.schema, id: gid, on: db)
                 guard let s = try await OAuthSecret.find(found.id, on: db),
                       let g = try await OAuthGrant.find(gid, on: db), !g.revoked,
-                      g.clientID == b.client_id, g.resource == b.resource,
+                      g.clientID == clientID, g.resource == b.resource,
                       s.kind == (b.grant_type == "authorization_code" ? "code" : "refresh") else { return nil }
                 // ADR 0036: a used secret revokes the connection unless it is the just rotated refresh token coming again.
                 let now = Date(), repeated = s.consumed
@@ -305,7 +315,7 @@ struct OAuthController: RouteCollection {
             return (json, event.repeated, event.replay)
         }
         let result = outcome.json, event = (repeated: outcome.repeated, replay: outcome.replay)
-        let meta: Logger.Metadata = ["grant": .string(gid.uuidString), "client": .string(b.client_id.uuidString), "secret": .string(found.id?.uuidString ?? "")]
+        let meta: Logger.Metadata = ["grant": .string(gid.uuidString), "client": .string(clientID.uuidString), "secret": .string(found.id?.uuidString ?? "")]
         if let why = event.replay {
             logger.warning("oauth.replay_revoked", metadata: meta.merging(["reason": .string(why)]) { $1 })
         } else if let n = event.repeated, result != nil {

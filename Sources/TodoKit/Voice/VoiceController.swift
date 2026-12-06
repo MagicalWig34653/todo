@@ -162,6 +162,8 @@ final class VoiceExpiryWorker: LifecycleHandler, @unchecked Sendable {
                     lastRetention = Date()
                     do { try await VoiceRetention.sweep(db: db, service: AttachmentService(settings: app.settings)) }
                     catch { app.logger.warning("voice retention sweep failed (\(type(of: error)))") }
+                    do { try await ConversationService.sweep(db: db) }
+                    catch { app.logger.warning("conversation retention sweep failed (\(type(of: error)))") }
                 }
             }
         }
