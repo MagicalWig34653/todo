@@ -18,7 +18,7 @@ export type TaskSegment = (typeof TASK_SEGMENTS)[number];
 export const FOR_YOU_MORE = ['overview', 'activity', 'brain', 'seats', 'costs'] as const;
 
 const AREA_OF: Partial<Record<RouteView, Area>> = {
-	forYou: 'forYou', overview: 'forYou', now: 'forYou', activity: 'forYou', brain: 'forYou', seats: 'forYou', costs: 'forYou',
+	forYou: 'forYou', overview: 'forYou', activity: 'forYou', brain: 'forYou', seats: 'forYou', costs: 'forYou',
 	today: 'tasks', upcoming: 'tasks', upNext: 'tasks', inbox: 'tasks', calendar: 'tasks',
 	projects: 'projects', project: 'projects',
 	search: 'search'

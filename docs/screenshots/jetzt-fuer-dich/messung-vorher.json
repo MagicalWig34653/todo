@@ -1,0 +1,472 @@
+{
+  "desktop-now": {
+    "usableMsMedian": 216,
+    "lcpMedian": 184,
+    "requests": 62,
+    "apiCount": 14,
+    "apiKB": 45.1,
+    "totalKB": 453.6,
+    "api": [
+      {
+        "path": "/v1/me",
+        "bytes": 88,
+        "ms": 3
+      },
+      {
+        "path": "/v1/projects",
+        "bytes": 2809,
+        "ms": 10
+      },
+      {
+        "path": "/v1/me/project-prefs?includeDefaults=true",
+        "bytes": 1971,
+        "ms": 12
+      },
+      {
+        "path": "/v1/me/preferences",
+        "bytes": 96,
+        "ms": 3
+      },
+      {
+        "path": "/v1/tasks",
+        "bytes": 8688,
+        "ms": 8
+      },
+      {
+        "path": "/v1/sync/head",
+        "bytes": 38,
+        "ms": 3
+      },
+      {
+        "path": "/v1/overview/now",
+        "bytes": 25275,
+        "ms": 68
+      },
+      {
+        "path": "/v1/capabilities",
+        "bytes": 184,
+        "ms": 5
+      },
+      {
+        "path": "/v1/teams",
+        "bytes": 2,
+        "ms": 4
+      },
+      {
+        "path": "/v1/team-invitations",
+        "bytes": 2,
+        "ms": 5
+      },
+      {
+        "path": "/v1/labels?limit=100",
+        "bytes": 12,
+        "ms": 4
+      },
+      {
+        "path": "/v1/filters?limit=100",
+        "bytes": 12,
+        "ms": 6
+      },
+      {
+        "path": "/v1/command-center?scope=account&view=list&updatesLimit=1&limit=1",
+        "bytes": 7008,
+        "ms": 28
+      },
+      {
+        "path": "/v1/sync/head",
+        "bytes": 0,
+        "ms": 2
+      }
+    ],
+    "runsUsableMs": [
+      216,
+      225,
+      211
+    ]
+  },
+  "desktop-for-you": {
+    "usableMsMedian": 213,
+    "lcpMedian": 156,
+    "requests": 73,
+    "apiCount": 27,
+    "apiKB": 60.6,
+    "totalKB": 460.7,
+    "api": [
+      {
+        "path": "/v1/me",
+        "bytes": 88,
+        "ms": 3
+      },
+      {
+        "path": "/v1/projects",
+        "bytes": 2809,
+        "ms": 6
+      },
+      {
+        "path": "/v1/me/preferences",
+        "bytes": 96,
+        "ms": 3
+      },
+      {
+        "path": "/v1/me/project-prefs?includeDefaults=true",
+        "bytes": 1971,
+        "ms": 7
+      },
+      {
+        "path": "/v1/tasks",
+        "bytes": 8688,
+        "ms": 7
+      },
+      {
+        "path": "/v1/overview/now?compact=true&limit=1",
+        "bytes": 1089,
+        "ms": 30
+      },
+      {
+        "path": "/v1/for-me",
+        "bytes": 95,
+        "ms": 7
+      },
+      {
+        "path": "/v1/feed?limit=30",
+        "bytes": 34178,
+        "ms": 43
+      },
+      {
+        "path": "/v1/sync/head",
+        "bytes": 38,
+        "ms": 3
+      },
+      {
+        "path": "/v1/questions?state=open&limit=200",
+        "bytes": 2172,
+        "ms": 8
+      },
+      {
+        "path": "/v1/reviews?state=pending&limit=200",
+        "bytes": 2620,
+        "ms": 9
+      },
+      {
+        "path": "/v1/projects/F158DA57-0BBE-4F53-B68F-118B898F3720/assignees",
+        "bytes": 135,
+        "ms": 10
+      },
+      {
+        "path": "/v1/projects/F8F4E76B-4A82-4B10-9777-2942ABC0E2E7/assignees",
+        "bytes": 135,
+        "ms": 10
+      },
+      {
+        "path": "/v1/projects/0CC19E4E-D1D0-4D8F-AD9B-1772B7B3D6EC/assignees",
+        "bytes": 135,
+        "ms": 14
+      },
+      {
+        "path": "/v1/projects/94304011-35F3-48FA-8164-9031A2239E15/assignees",
+        "bytes": 135,
+        "ms": 10
+      },
+      {
+        "path": "/v1/projects/AE29F56B-B08D-4A39-84B0-7D6231AC40A8/assignees",
+        "bytes": 135,
+        "ms": 10
+      },
+      {
+        "path": "/v1/projects/63EC955D-8261-424B-AEAD-0945260C8B86/assignees",
+        "bytes": 135,
+        "ms": 11
+      },
+      {
+        "path": "/v1/projects/ECC96331-762C-4118-A892-CC38AB174B22/assignees",
+        "bytes": 135,
+        "ms": 15
+      },
+      {
+        "path": "/v1/settings/brain-mandate",
+        "bytes": 15,
+        "ms": 12
+      },
+      {
+        "path": "/v1/channels/brain/messages?limit=50",
+        "bytes": 12,
+        "ms": 13
+      },
+      {
+        "path": "/v1/capabilities",
+        "bytes": 184,
+        "ms": 2
+      },
+      {
+        "path": "/v1/sync/head",
+        "bytes": 0,
+        "ms": 2
+      },
+      {
+        "path": "/v1/teams",
+        "bytes": 2,
+        "ms": 3
+      },
+      {
+        "path": "/v1/team-invitations",
+        "bytes": 2,
+        "ms": 4
+      },
+      {
+        "path": "/v1/labels?limit=100",
+        "bytes": 12,
+        "ms": 3
+      },
+      {
+        "path": "/v1/filters?limit=100",
+        "bytes": 12,
+        "ms": 3
+      },
+      {
+        "path": "/v1/command-center?scope=account&view=list&updatesLimit=1&limit=1",
+        "bytes": 7008,
+        "ms": 19
+      }
+    ],
+    "runsUsableMs": [
+      213,
+      214,
+      212
+    ]
+  },
+  "mobile-now": {
+    "usableMsMedian": 3458,
+    "lcpMedian": 3448,
+    "requests": 62,
+    "apiCount": 14,
+    "apiKB": 45.1,
+    "totalKB": 453.6,
+    "api": [
+      {
+        "path": "/v1/me",
+        "bytes": 88,
+        "ms": 156
+      },
+      {
+        "path": "/v1/projects",
+        "bytes": 2809,
+        "ms": 184
+      },
+      {
+        "path": "/v1/me/preferences",
+        "bytes": 96,
+        "ms": 164
+      },
+      {
+        "path": "/v1/me/project-prefs?includeDefaults=true",
+        "bytes": 1971,
+        "ms": 199
+      },
+      {
+        "path": "/v1/tasks",
+        "bytes": 8688,
+        "ms": 277
+      },
+      {
+        "path": "/v1/sync/head",
+        "bytes": 38,
+        "ms": 178
+      },
+      {
+        "path": "/v1/teams",
+        "bytes": 2,
+        "ms": 168
+      },
+      {
+        "path": "/v1/team-invitations",
+        "bytes": 2,
+        "ms": 162
+      },
+      {
+        "path": "/v1/labels?limit=100",
+        "bytes": 12,
+        "ms": 182
+      },
+      {
+        "path": "/v1/filters?limit=100",
+        "bytes": 12,
+        "ms": 175
+      },
+      {
+        "path": "/v1/command-center?scope=account&view=list&updatesLimit=1&limit=1",
+        "bytes": 7008,
+        "ms": 218
+      },
+      {
+        "path": "/v1/overview/now",
+        "bytes": 25289,
+        "ms": 773
+      },
+      {
+        "path": "/v1/capabilities",
+        "bytes": 184,
+        "ms": 156
+      },
+      {
+        "path": "/v1/sync/head",
+        "bytes": 0,
+        "ms": 155
+      }
+    ],
+    "runsUsableMs": [
+      3471,
+      3457,
+      3458
+    ]
+  },
+  "mobile-for-you": {
+    "usableMsMedian": 3463,
+    "lcpMedian": 3300,
+    "requests": 73,
+    "apiCount": 27,
+    "apiKB": 60.6,
+    "totalKB": 460.7,
+    "api": [
+      {
+        "path": "/v1/me",
+        "bytes": 88,
+        "ms": 163
+      },
+      {
+        "path": "/v1/projects",
+        "bytes": 2809,
+        "ms": 190
+      },
+      {
+        "path": "/v1/me/project-prefs?includeDefaults=true",
+        "bytes": 1971,
+        "ms": 197
+      },
+      {
+        "path": "/v1/me/preferences",
+        "bytes": 96,
+        "ms": 168
+      },
+      {
+        "path": "/v1/tasks",
+        "bytes": 8688,
+        "ms": 276
+      },
+      {
+        "path": "/v1/overview/now?compact=true&limit=1",
+        "bytes": 1090,
+        "ms": 171
+      },
+      {
+        "path": "/v1/feed?limit=30",
+        "bytes": 34178,
+        "ms": 549
+      },
+      {
+        "path": "/v1/for-me",
+        "bytes": 95,
+        "ms": 178
+      },
+      {
+        "path": "/v1/sync/head",
+        "bytes": 38,
+        "ms": 189
+      },
+      {
+        "path": "/v1/questions?state=open&limit=200",
+        "bytes": 2172,
+        "ms": 298
+      },
+      {
+        "path": "/v1/reviews?state=pending&limit=200",
+        "bytes": 2620,
+        "ms": 363
+      },
+      {
+        "path": "/v1/projects/F158DA57-0BBE-4F53-B68F-118B898F3720/assignees",
+        "bytes": 135,
+        "ms": 161
+      },
+      {
+        "path": "/v1/projects/F8F4E76B-4A82-4B10-9777-2942ABC0E2E7/assignees",
+        "bytes": 135,
+        "ms": 159
+      },
+      {
+        "path": "/v1/projects/94304011-35F3-48FA-8164-9031A2239E15/assignees",
+        "bytes": 135,
+        "ms": 167
+      },
+      {
+        "path": "/v1/projects/0CC19E4E-D1D0-4D8F-AD9B-1772B7B3D6EC/assignees",
+        "bytes": 135,
+        "ms": 173
+      },
+      {
+        "path": "/v1/projects/63EC955D-8261-424B-AEAD-0945260C8B86/assignees",
+        "bytes": 135,
+        "ms": 180
+      },
+      {
+        "path": "/v1/projects/AE29F56B-B08D-4A39-84B0-7D6231AC40A8/assignees",
+        "bytes": 135,
+        "ms": 188
+      },
+      {
+        "path": "/v1/projects/ECC96331-762C-4118-A892-CC38AB174B22/assignees",
+        "bytes": 135,
+        "ms": 309
+      },
+      {
+        "path": "/v1/settings/brain-mandate",
+        "bytes": 15,
+        "ms": 316
+      },
+      {
+        "path": "/v1/channels/brain/messages?limit=50",
+        "bytes": 12,
+        "ms": 322
+      },
+      {
+        "path": "/v1/capabilities",
+        "bytes": 184,
+        "ms": 161
+      },
+      {
+        "path": "/v1/teams",
+        "bytes": 2,
+        "ms": 164
+      },
+      {
+        "path": "/v1/team-invitations",
+        "bytes": 2,
+        "ms": 172
+      },
+      {
+        "path": "/v1/labels?limit=100",
+        "bytes": 12,
+        "ms": 178
+      },
+      {
+        "path": "/v1/filters?limit=100",
+        "bytes": 12,
+        "ms": 185
+      },
+      {
+        "path": "/v1/command-center?scope=account&view=list&updatesLimit=1&limit=1",
+        "bytes": 7008,
+        "ms": 220
+      },
+      {
+        "path": "/v1/sync/head",
+        "bytes": 0,
+        "ms": 163
+      }
+    ],
+    "runsUsableMs": [
+      3466,
+      3463,
+      3457
+    ]
+  }
+}

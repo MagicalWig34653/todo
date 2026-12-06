@@ -306,15 +306,13 @@
 			{:else}
 				<div class={['mx-auto', view === 'overview' || view === 'calendar' ? 'max-w-none' : view === 'costs' ? 'max-w-5xl' : 'max-w-4xl']}>
 					{#if view === 'forYou'}
-						<ForYouView onnow={() => go('now')} onview={go} />
+						<ForYouView onview={go} />
 					{:else if view === 'today' || view === 'upcoming' || view === 'upNext' || view === 'inbox' || view === 'calendar'}
 						<TasksView mode={view} onmode={go} />
 					{:else if view === 'projects'}
 						{#await import('./ProjectsView.svelte')}{@render viewSkeleton()}{:then m}<m.default onproject={openProject} onshare={share} onteams={openTeam} />{/await}
 					{:else if view === 'overview'}
 						<CommandCenter />
-					{:else if view === 'now'}
-						{#await import('./NowView.svelte')}{@render viewSkeleton()}{:then m}<m.default />{/await}
 					{:else if view === 'seats'}
 						{#await import('./seats/SeatsView.svelte')}{@render viewSkeleton()}{:then m}<m.default />{/await}
 					{:else if view === 'costs'}

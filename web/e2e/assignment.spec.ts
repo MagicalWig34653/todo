@@ -277,20 +277,17 @@ test('phone: segments and handover fit without horizontal scrolling', async () =
 	await anna.setViewportSize({ width: 1280, height: 860 });
 });
 
-test('the shortcut "Jetzt" counts like the navigation: only what concerns the account', async () => {
+test('the tile "Wartet auf dich" counts like the navigation: only what concerns the account', async () => {
 	const own = await createTask('Frage nur an Ben');
 	const question = await call<{ id: string }>(anna, 'post', `/v1/tasks/${own}/questions`, { prompt: 'Passt der Termin?', options: ['Ja', 'Nein'] });
 	await call(anna, 'put', `/v1/questions/${question.id}/assignee`, { assigneeID: benID });
 	// Three things wait in the project: two reviews Anna decides and one question for Ben.
 	await anna.goto('/for-you');
 	await expect(navCount(anna)).toHaveAttribute('data-count', '2');
-	await expect(anna.getByTestId('now-entry-waiting')).toHaveText('· 2 warten auf dich');
+	await expect(anna.locator('[data-tile="waiting"]').getByTestId('now-tile-count')).toHaveText('2');
 	await ben.goto('/for-you');
 	await expect(navCount(ben)).toHaveAttribute('data-count', '1');
-	await expect(ben.getByTestId('now-entry-waiting')).toHaveText('· 1 wartet auf dich');
-	// The page "Jetzt" itself keeps showing everything.
-	await anna.goto('/now');
-	await expect(anna.getByTestId('now-block').getByTestId('now-waiting-item')).toHaveCount(3);
+	await expect(ben.locator('[data-tile="waiting"]').getByTestId('now-tile-count')).toHaveText('1');
 });
 
 test('an entry the capped lists do not reach still says who it is for', async () => {

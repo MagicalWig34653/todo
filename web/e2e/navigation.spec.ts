@@ -103,15 +103,15 @@ test('tasks: the list shows a placeholder while it loads and a retry when it fai
 	await expect(failed).toHaveCount(0);
 });
 
-test('"Für dich" reaches overview, now, activity, brain, seats and costs until step 4', async () => {
+test('"Für dich" reaches overview, activity, brain, seats and costs until step 4', async () => {
 	await page.goto('/for-you');
 	const more = page.getByRole('navigation', { name: 'Weitere Ansichten' });
 	// "Brain" only with a brain connection (UX concept §2); this person has none.
 	await expect(more.getByRole('link')).toHaveText(['Überblick', 'Aktivität', 'Plätze', 'Kosteneffizienz']);
-	// "Jetzt" keeps its own entry with live numbers; the list of further views sits below the content, not above "Braucht dich" (B5).
-	await expect(page.getByTestId('now-entry')).toBeVisible();
+	// "Jetzt" is part of this page (tiles with live numbers); the list of further views sits below the content, not above "Braucht dich" (B5).
+	await expect(page.getByTestId('now-tiles')).toBeVisible();
 	const below = await page.evaluate(() => {
-		const now = document.querySelector('[data-testid="now-entry"]')!, list = document.querySelector('[data-testid="for-you-more"]')!;
+		const now = document.querySelector('[data-testid="now-tiles"]')!, list = document.querySelector('[data-testid="for-you-more"]')!;
 		return !!(now.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING);
 	});
 	expect(below).toBe(true);

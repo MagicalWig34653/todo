@@ -5,12 +5,9 @@
 	import { liveRefresh, startLiveRefresh } from '#lib/liveRefresh.js';
 	import { uniqueKeys } from '#lib/keys.js';
 	import { allowRefetch, blockOf, groupProjects, isExpanded, loadExpanded, saveExpanded, serverClock, showEmptyPage, type ExpandedMap } from '#lib/now.js';
-	import { Badge } from '#lib/components/ui/badge/index.js';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import PageHeader from './app/PageHeader.svelte';
-	import EmptyState from './app/EmptyState.svelte';
-	import NowBlock from './now/NowBlock.svelte';
-	import NowProject from './now/NowProject.svelte';
+		import { Button } from '#lib/components/ui/button/index.js';
+		import EmptyState from './app/EmptyState.svelte';
+		import NowProject from './now/NowProject.svelte';
 	import Radio from '@lucide/svelte/icons/radio';
 
 	let data = $state<OverviewNow | null>(null);
@@ -26,11 +23,6 @@
 	const ref = $derived(data && lastFetchAt !== null ? serverClock(data.serverTime, lastFetchAt, now.getTime()) : now);
 	/** Block "Jetzt" (field `now`); null for an old server, then only the project sections are shown. */
 	const block = $derived(blockOf(data, ref));
-	const asOf = $derived(
-		data
-			? new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(data.serverTime))
-			: ''
-	);
 
 	async function load() {
 		try {
@@ -76,18 +68,7 @@
 	{/each}
 {/snippet}
 
-<div class="@container" data-testid="now-view">
-	<PageHeader title={t('now.title')} description={t('now.hint')} testid="view-heading">
-		{#snippet actions()}
-			{#if data}
-				<span class="inline-flex items-center gap-1.5" role="status" aria-live="polite">
-					<Badge variant="success" data-testid="now-live"><Radio class="size-3" aria-hidden="true" />{t('now.live')}</Badge>
-					<span class="text-muted-foreground text-[13px]" data-testid="now-asof">{t('now.asOf', { time: asOf })}</span>
-				</span>
-			{/if}
-		{/snippet}
-	</PageHeader>
-
+<div class="@container" data-testid="projects-overview-body">
 	{#if loading && !data}
 		<p class="text-muted-foreground text-sm" role="status" data-testid="now-loading">{t('now.loading')}</p>
 	{:else if !data}
@@ -102,11 +83,7 @@
 				<EmptyState title={t('now.empty')} icon={Radio}><p>{t('now.emptyHint')}</p></EmptyState>
 			</div>
 		{:else}
-			{#if block}<NowBlock {block} {ref} {now} />{/if}
-			{#if groups.active.length + groups.quiet.length > 0}
-				<h3 class={block ? 'mb-2 text-base font-semibold' : 'sr-only'}>{t('now.block.projects')}</h3>
-			{/if}
-			<div class="flex flex-col gap-2" data-testid="now-active">{@render projectRows(groups.active, false)}</div>
+						<div class="flex flex-col gap-2" data-testid="now-active">{@render projectRows(groups.active, false)}</div>
 			{#if groups.quiet.length > 0}
 				<h3 class="text-muted-foreground mt-6 mb-2 text-[13px]" data-testid="now-quiet-heading">
 					{groups.quiet.length === 1 ? t('now.quietOne') : t('now.quiet', { count: groups.quiet.length })}

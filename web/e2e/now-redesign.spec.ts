@@ -35,9 +35,13 @@ const boxOf = async (l: Locator) => (await l.boundingBox())!;
 async function open(over: Partial<Rewrite> = {}, keepChoice = false) {
 	Object.assign(rewrite, defaultRewrite(), over);
 	if (!keepChoice) await page.evaluate(() => localStorage.removeItem('todo.nowExpanded'));
-	await page.goto('/now');
-	await expect(page.getByTestId('now-view')).toBeVisible(LIVE);
-	await expect(page.getByTestId('now-asof')).toBeVisible(LIVE);
+	await page.goto('/for-you');
+	await expect(page.getByTestId('for-you')).toBeVisible(LIVE);
+	if (!over.oldServer && !over.emptyBlock) await expect(block()).toBeVisible(LIVE);
+	// The project rows (card 3C50337B) sit in a closed section of the merged page and load when it opens.
+	const section = page.getByTestId('projects-overview');
+	if (!(await section.evaluate((e) => (e as HTMLDetailsElement).open))) await section.locator('summary').first().click();
+	await expect(page.getByTestId('now-project').first()).toBeVisible(LIVE);
 }
 async function openProject(id: string) {
 	const details = row(id);
@@ -73,7 +77,6 @@ test('pictures of the seeded page: light and dark, desktop, phone and 320 px', a
 			await page.screenshot({ path: `${SHOTS}/${PREFIX}-${name}-${suffix}.png`, fullPage: true });
 			if (PREFIX === 'vorher' || width === 320) continue;
 			// Everything the redesign folds away, unfolded: all waiting entries, no life sign, one project.
-			await block().getByTestId('now-waiting-toggle').click();
 			await block().getByTestId('now-silent').locator('summary').click();
 			await openProject(ids.projects.todolino);
 			await page.evaluate(() => {
@@ -115,12 +118,15 @@ test('four tiles show the counted numbers: four in a row on wide screens, two by
 test('a tile leads to its section by mouse and keyboard; "Ohne Lebenszeichen" opens', async () => {
 	await page.setViewportSize({ width: 390, height: 700 });
 	await open();
-	for (const [id, section] of [['done', 'now-done'], ['waiting', 'now-waiting'], ['running', 'now-running']] as const) {
+	for (const [id, section] of [['done', 'now-done'], ['running', 'now-running']] as const) {
 		await tile(id).click();
 		const heading = block().getByTestId(section).getByRole('heading', { level: 3 });
 		await expect(heading).toBeFocused();
 		await expect(heading).toBeInViewport();
 	}
+	// "Wartet auf dich" leads to the cards of "Braucht dich" on the same page.
+	await tile('waiting').click();
+	await expect(page.getByTestId('needs-you')).toBeInViewport();
 	const silent = block().getByTestId('now-silent');
 	await expect(silent).toHaveJSProperty('open', false);
 	await tile('silent').getByRole('button').focus();
@@ -134,8 +140,10 @@ test('a tile leads to its section by mouse and keyboard; "Ohne Lebenszeichen" op
 test('tiles with zero are calm and not clickable, nothing pulses', async () => {
 	await open({ emptyBlock: true, silent: false });
 	await expect(tiles().getByTestId('now-tile')).toHaveCount(4);
-	await expect(tiles().getByRole('button')).toHaveCount(0);
-	for (const id of ['waiting', 'running', 'done', 'silent']) await expect(tile(id).getByTestId('now-tile-count')).toHaveText('0');
+	// "Wartet auf dich" counts like the navigation badge (the account's own entries), so it stays 9 and clickable.
+	await expect(tiles().getByRole('button')).toHaveCount(1);
+	await expect(tile('waiting').getByTestId('now-tile-count')).toHaveText(String(NOW_SEED.waiting));
+	for (const id of ['running', 'done', 'silent']) await expect(tile(id).getByTestId('now-tile-count')).toHaveText('0');
 	await expect(page.getByTestId('now-tile-pulse')).toHaveCount(0);
 	await expect(block().getByTestId('now-running-empty')).toHaveText('Gerade läuft nichts mit Lebenszeichen.');
 });
@@ -198,56 +206,6 @@ test('running work is a grid of cards with project mark, percent, due chip and s
 	await page.setViewportSize(DESKTOP);
 });
 
-test('waiting: five first, all on demand, plain previews of at most two lines', async () => {
-	await page.setViewportSize({ width: 390, height: 844 });
-	await open();
-	const waiting = block().getByTestId('now-waiting');
-	const items = waiting.getByTestId('now-waiting-item');
-	await expect(items).toHaveCount(5);
-	const toggle = waiting.getByTestId('now-waiting-toggle');
-	await expect(toggle).toHaveText(`Alle ${NOW_SEED.waiting} anzeigen`);
-	await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-	await toggle.focus();
-	await page.keyboard.press('Enter');
-	await expect(items).toHaveCount(NOW_SEED.waiting);
-	await expect(toggle).toHaveText('Weniger anzeigen');
-	await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-	await expect(waiting.getByTestId('now-waiting-more')).toHaveCount(0);
-
-	const previews = waiting.getByTestId('now-waiting-text');
-	for (const text of await previews.allTextContents()) expect(text).not.toMatch(/\*\*|`|##|\]\(/);
-	for (let i = 0; i < NOW_SEED.waiting; i++) {
-		const lines = await previews.nth(i).evaluate((e) => e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight));
-		expect(lines, `entry ${i}`).toBeLessThanOrEqual(2.1);
-		await expect(items.nth(i).locator('svg').first()).toBeVisible();
-	}
-	const question = items.filter({ hasText: 'Wie soll die Anmeldung weiterlaufen?' });
-	await expect(question).toHaveAttribute('data-kind', 'question');
-	await expect(question).toContainText('Frage');
-	await expect(question).toContainText('Variante A: Passkey zuerst, E-Mail nur als Rückfall');
-	await expect(question).toContainText('Todolino');
-	await expect(question).toContainText('Anmeldung und Rückfall festlegen');
-	const review = items.filter({ hasText: NOW_SEED.longTitle });
-	await expect(review).toHaveAttribute('data-kind', 'review');
-	await expect(review).toContainText('Review');
-
-	await question.getByRole('button', { name: 'Antworten' }).click();
-	await expect(page.getByRole('dialog')).toContainText('Wie soll die Anmeldung weiterlaufen?');
-	await page.keyboard.press('Escape');
-	await expect(page.getByRole('dialog')).toHaveCount(0);
-	await toggle.click();
-	await expect(items).toHaveCount(5);
-	await page.setViewportSize(DESKTOP);
-});
-
-test('says so when more entries are counted than delivered', async () => {
-	await open({ extraWaiting: 3 });
-	await expect(tile('waiting').getByTestId('now-tile-count')).toHaveText(String(NOW_SEED.waiting + 3));
-	const waiting = block().getByTestId('now-waiting');
-	await expect(waiting.getByTestId('now-waiting-toggle')).toHaveText(`Alle ${NOW_SEED.waiting} geladenen anzeigen`);
-	await expect(waiting.getByTestId('now-waiting-more')).toHaveText(`3 weitere sind mitgezählt, werden hier aber nicht aufgeführt.`);
-});
-
 test('project rows are compact, closed by default, and the stored choice holds', async () => {
 	await open();
 	const rows = page.getByTestId('now-project');
@@ -266,7 +224,7 @@ test('project rows are compact, closed by default, and the stored choice holds',
 	expect(JSON.parse((await page.evaluate(() => localStorage.getItem('todo.nowExpanded'))) ?? '{}')).toEqual({ [ids.projects.todolino]: true });
 });
 
-test('inside a project: builds per build, five events first, waiting entries as on top', async () => {
+test('inside a project: builds per build, five events first, waiting entries', async () => {
 	await open();
 	await openProject(ids.projects.todolino);
 	const todolino = row(ids.projects.todolino);
@@ -301,7 +259,7 @@ test('inside a project: builds per build, five events first, waiting entries as 
 test('headings are in order', async () => {
 	await open();
 	await openProject(ids.projects.todolino);
-	const levels = await page.getByTestId('now-view').locator('h1, h2, h3, h4, h5, h6').evaluateAll((all) => all.map((h) => Number(h.tagName[1])));
+	const levels = await page.getByTestId('for-you').locator('h1, h2, h3, h4, h5, h6').evaluateAll((all) => all.map((h) => Number(h.tagName[1])));
 	expect(levels[0]).toBe(2);
 	levels.forEach((level, i) => expect(level, `heading ${i} of ${levels.join(',')}`).toBeLessThanOrEqual((levels[i - 1] ?? 1) + 1));
 });
@@ -320,7 +278,6 @@ for (const width of [320, 375]) {
 	test(`${width} px with everything unfolded: no horizontal scrolling, targets are easy to hit, the plus button covers nothing`, async () => {
 		await page.setViewportSize({ width, height: 720 });
 		await open();
-		await block().getByTestId('now-waiting-toggle').click();
 		await block().getByTestId('now-silent').locator('summary').click();
 		for (const details of await page.getByTestId('now-project').all()) {
 			await details.locator('summary').first().click();
@@ -328,10 +285,10 @@ for (const width of [320, 375]) {
 		}
 		const size = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, inner: window.innerWidth }));
 		expect(size.doc).toBeLessThanOrEqual(size.inner);
-		const outside = await page.getByTestId('now-view').locator('*:visible').evaluateAll((all) =>
+		const outside = await page.locator('[data-testid="now-block"], [data-testid="projects-overview"]').locator('*:visible').evaluateAll((all) =>
 			all.filter((e) => !e.closest('.sr-only') && e.getBoundingClientRect().right > window.innerWidth + 1).map((e) => `${e.tagName}.${e.getAttribute('class')}`).slice(0, 5));
 		expect(outside).toEqual([]);
-		const small = await page.getByTestId('now-view').locator('button:visible:not([data-testid="id-chip"]), summary:visible').evaluateAll((all) =>
+		const small = await page.locator('[data-testid="now-block"], [data-testid="projects-overview"]').locator('button:visible:not([data-testid="id-chip"]), summary:visible').evaluateAll((all) =>
 			all.map((e) => ({ name: e.textContent!.trim().slice(0, 40), height: Math.round(e.getBoundingClientRect().height) })).filter((x) => x.height < 40));
 		expect(small).toEqual([]);
 		await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));

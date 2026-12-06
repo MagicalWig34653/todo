@@ -5,7 +5,7 @@ import { buildCardParam, parseCardParam, type CardRef } from './cardRef.js';
 import { DEFAULT_TAB, parseCardTab, type CardTab } from './cardTabs.js';
 
 export type RouteView =
-	| 'project' | 'projects' | 'forYou' | 'inbox' | 'overview' | 'now' | 'today' | 'upcoming' | 'upNext' | 'calendar' | 'search' | 'brain' | 'costs' | 'seats' | 'activity' | 'account';
+	| 'project' | 'projects' | 'forYou' | 'inbox' | 'overview' | 'today' | 'upcoming' | 'upNext' | 'calendar' | 'search' | 'brain' | 'costs' | 'seats' | 'activity' | 'account';
 
 export type ProjectSub = 'list' | 'board' | 'overview' | 'comments' | 'graph' | 'pipeline' | 'deploy';
 
@@ -27,7 +27,7 @@ export interface Route {
 
 const SIMPLE: Record<string, RouteView> = {
 	'for-you': 'forYou', tasks: 'today', projects: 'projects', search: 'search',
-	overview: 'overview', now: 'now', activity: 'activity', brain: 'brain', costs: 'costs', seats: 'seats'
+	overview: 'overview', activity: 'activity', brain: 'brain', costs: 'costs', seats: 'seats'
 };
 /** `/tasks/<segment>`: the segments of "Aufgaben" and its calendar display (UX step 3). */
 const TASK_SUBS: Record<string, RouteView> = { upcoming: 'upcoming', 'up-next': 'upNext', inbox: 'inbox', calendar: 'calendar' };
@@ -37,14 +37,14 @@ const TASK_SUBS: Record<string, RouteView> = { upcoming: 'upcoming', 'up-next': 
  */
 const LEGACY_SIMPLE: Record<string, RouteView> = {
 	'fuer-dich': 'forYou', heute: 'today', eingang: 'inbox', anstehend: 'upcoming', 'als-naechstes': 'upNext', suche: 'search',
-	ueberblick: 'overview', aktivitaet: 'activity',
+	ueberblick: 'overview', aktivitaet: 'activity', now: 'forYou',
 	today: 'today', inbox: 'inbox', upcoming: 'upcoming', 'up-next': 'upNext', calendar: 'calendar', filter: 'search'
 };
 /** Old pages that moved into the settings with step 3 -> settings entry. */
 const LEGACY_SETTINGS: Record<string, string> = { teams: 'teams', agents: 'agenten', agenten: 'agenten' };
 const PATH_OF: Partial<Record<RouteView, string>> = {
 	forYou: '/for-you', today: '/tasks', upcoming: '/tasks/upcoming', upNext: '/tasks/up-next', inbox: '/tasks/inbox', calendar: '/tasks/calendar',
-	projects: '/projects', search: '/search', overview: '/overview', now: '/now', activity: '/activity', brain: '/brain', costs: '/costs', seats: '/seats', account: '/settings'
+	projects: '/projects', search: '/search', overview: '/overview', activity: '/activity', brain: '/brain', costs: '/costs', seats: '/seats', account: '/settings'
 };
 const SUBS: ProjectSub[] = ['list', 'board', 'overview', 'comments', 'graph', 'pipeline', 'deploy'];
 const LEGACY_SUBS: Record<string, ProjectSub> = { liste: 'list', ueberblick: 'overview', kommentare: 'comments' };
@@ -105,7 +105,7 @@ export function buildPath(r: Route): string {
 }
 
 export const ROUTE_TITLES: Record<RouteView | 'notfound', string> = {
-	project: 'Projekt', projects: 'Projekte', forYou: 'Für dich', inbox: 'Eingang', overview: 'Überblick', now: 'Jetzt', today: 'Heute', upcoming: 'Anstehend', upNext: 'Als Nächstes', calendar: 'Kalender',
+	project: 'Projekt', projects: 'Projekte', forYou: 'Für dich', inbox: 'Eingang', overview: 'Überblick', today: 'Heute', upcoming: 'Anstehend', upNext: 'Als Nächstes', calendar: 'Kalender',
 	search: 'Suche', brain: 'Brain', costs: 'Kosteneffizienz', seats: 'Plätze', activity: 'Aktivität', account: 'Einstellungen', notfound: 'Nicht gefunden'
 };
 

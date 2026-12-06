@@ -152,7 +152,7 @@ export const defaultRewrite = (): Rewrite => ({ silent: true, extraWaiting: 0, o
 /** Installs the rewrite of `GET /v1/overview/now`; the returned object is read on every request. */
 export async function rewriteOverview(page: Page, ids: NowIds): Promise<Rewrite> {
 	const state = defaultRewrite();
-	await page.route('**/v1/overview/now', async (route: Route) => {
+	await page.route('**/v1/overview/now*', async (route: Route) => {
 		const res = await route.fetch();
 		if (res.status() !== 200) return route.fulfill({ response: res });
 		const body = await res.json();

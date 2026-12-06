@@ -1,5 +1,12 @@
 # Status
 
+## 06.12.2026: „Jetzt“ und „Für dich“ zusammengeführt (Karte `3C50337B`, Branch `k6/jetzt-fuer-dich`; kein Deploy)
+
+- Eine Seite `/for-you`; `/now` leitet um. Konzept, Messung, Ist/Soll-Bilder: `docs/KONZEPT-JETZT-FUER-DICH.md`; Seitenbeschreibung `docs/PWA-JETZT.md`; ADR in `docs/entscheidungen.md`.
+- Messung vorher/nachher (Requests beide Seiten 41 → 19, Daten 106 → 48 KB, Reise Für dich → Jetzt Desktop 416 → 129 ms, Mobil 4323 → 3469 ms): siehe Konzept. Eine einzelne Seite mobil kalt unverändert (~3,46 s, Skript-Paket bestimmt); nächster Hebel: App-Hülle verkleinern.
+- Tests: vitest 1273 grün (rot zuerst: `routing.test.ts` `/now` → `/for-you`); E2E `for-you-now` (rot zuerst: `/now` leitet nicht um, Feed `limit=30`), `now`, `now-redesign`, `overview-pages`, `build-status`, `assignment`, `card-detail-latency`, `mobile-wide-card`, `for-you` grün lokal (Chromium). Auf unverändertem origin/main rot (kein Zusammenhang): `navigation` (Test „Heute“), `today-count`, `sidebar-attention` (Test 1).
+- Lokal lief das Backend aus dem Binary des Hauptordners (3.12.), Backend-Code ist nicht angefasst.
+
 ## 06.12.2026: „Neu vorschlagen“ nach dem PR-Merge (Karte `5CBCED96`, Abnahme f-84961703 N1–N3, Branch `k5/deploy-neu-vorschlagen`; kein Deploy)
 
 - **N1:** „Neu vorschlagen“ plant immer vom Standard-Branch (`reproposeRef`). `pulledBlockers` nennt einen PR nur, solange er bei GitHub offen ist; gemergt oder geschlossen: kein `pullRequest`, die Zeilen in `deploy_pulled_files` werden gelöscht (GitHub nicht erreichbar: Angabe bleibt).

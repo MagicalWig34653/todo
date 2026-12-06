@@ -11,15 +11,13 @@
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import NowTiles from './NowTiles.svelte';
 	import NowActiveItem from './NowActiveItem.svelte';
-	import NowWaitingList from './NowWaitingList.svelte';
 	import ProjectMark from './ProjectMark.svelte';
 
 	/** `ref` follows the server clock (ages and due dates), `now` the device clock like the rest of the app. */
-	let { block: b, ref, now }: { block: NowBlock; ref: Date; now: Date } = $props();
+	let { block: b, ref, now, part, onwaiting }: { block: NowBlock; ref: Date; now: Date; part: 'tiles' | 'rest'; onwaiting?: () => void } = $props();
 
 	const activeKey = (item: NowActive) => `${item.kind}:${item.taskID ?? item.projectID + item.title}`;
 	const heading = 'focus-visible:ring-ring/50 mb-2 flex scroll-mt-16 flex-wrap items-baseline gap-x-2 rounded text-base font-semibold outline-none focus-visible:ring-2';
-	let root = $state<HTMLElement>();
 	/** The list shows five at most; the tile counts all cards of the window, so the difference is said here. */
 	const doneHint = $derived(
 		b.counts.recentlyDone > b.recentlyDone.length
@@ -29,7 +27,9 @@
 
 	/** A tile moves focus and view to its section; "Ohne Lebenszeichen" opens first. */
 	function jump(id: NowTileID) {
-		const target = root?.querySelector<HTMLElement>(`[data-jump="${id}"]`);
+		// The waiting entries are the cards of "Braucht dich" on the same page: the tile leads there.
+		if (id === 'waiting') return onwaiting?.();
+		const target = document.querySelector<HTMLElement>(`[data-jump="${id}"]`);
 		if (!target) return;
 		const details = target.closest('details');
 		if (details) details.open = true;
@@ -39,8 +39,10 @@
 	}
 </script>
 
-<div class="mb-8 flex flex-col gap-6" data-testid="now-block" bind:this={root}>
+{#if part === 'tiles'}
 	<NowTiles tiles={nowTiles(b)} onpick={jump} />
+{:else}
+<div class="flex flex-col gap-6" data-testid="now-block">
 
 	<section aria-labelledby="nb-running" data-testid="now-running">
 		<h3 id="nb-running" class={heading} tabindex="-1" data-jump="running">
@@ -57,15 +59,6 @@
 			</ul>
 		{/if}
 	</section>
-
-	{#if b.counts.waiting > 0 || b.waiting.length > 0}
-		<section aria-labelledby="nb-waiting" data-testid="now-waiting">
-			<h3 id="nb-waiting" class={heading} tabindex="-1" data-jump="waiting">
-				{t('now.block.waiting')}<span class="text-muted-foreground text-sm font-normal">({b.counts.waiting})</span>
-			</h3>
-			<NowWaitingList items={b.waiting} total={b.counts.waiting} {now} />
-		</section>
-	{/if}
 
 	{#if b.counts.recentlyDone > 0 || b.recentlyDone.length > 0}
 		<section aria-labelledby="nb-done" data-testid="now-done">
@@ -102,3 +95,4 @@
 		</details>
 	{/if}
 </div>
+{/if}

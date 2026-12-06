@@ -274,7 +274,7 @@ for (const scheme of ['light', 'dark'] as const) {
 		await expect(page.getByText(/Deploy fertig/).first()).toBeVisible();
 		await shot('fuer-dich', scheme);
 		await expectNoSidewaysScroll('for you');
-		for (const [path, name] of [['/overview', 'overview'], ['/now', 'now'], ['/activity', 'activity'], [`/search?q=${NOBREAK.slice(0, 30)}`, 'search']]) {
+		for (const [path, name] of [['/overview', 'overview'], ['/activity', 'activity'], [`/search?q=${NOBREAK.slice(0, 30)}`, 'search']]) {
 			await page.goto(path);
 			await expect(page.locator('main')).toBeVisible();
 			await page.waitForTimeout(1000);
