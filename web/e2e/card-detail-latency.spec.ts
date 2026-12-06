@@ -147,7 +147,7 @@ async function measure(name: string, text: string, inWindow: boolean, selector: 
 	const log: string[] = [];
 	let tap = 0;
 	await realNetwork(anna, log, () => tap);
-	const waiting = anna.getByTestId('now-entry-waiting');
+	const waiting = anna.locator('[data-tile="waiting"]').getByTestId('now-tile-count');
 	const before = Number((await waiting.textContent())?.match(/\d+/)?.[0]);
 	await startTrace(anna, selector, traceText);
 	if (spotCheck) {
@@ -159,8 +159,7 @@ async function measure(name: string, text: string, inWindow: boolean, selector: 
 	await act(scope);
 	await call(other, 'post', '/v1/tasks', { projectID, title: `Woanders ${Date.now()}` });
 	// "N warten auf dich" follows at once too, not only after the next reload.
-	// At 0 the line has no "warten auf dich" part at all.
-	const counter = await (before - 1 === 0 ? expect(waiting).toHaveCount(0, { timeout: GONE_WITHIN_MS }) : expect(waiting).toContainText(String(before - 1), { timeout: GONE_WITHIN_MS }))
+	const counter = await expect(waiting).toHaveText(String(before - 1), { timeout: GONE_WITHIN_MS })
 		.then(() => `${before} → ${before - 1} in ≤ ${GONE_WITHIN_MS} ms`)
 		.catch(async () => `${before}, nach ${GONE_WITHIN_MS} ms noch „${(await waiting.textContent({ timeout: 500 }).catch(() => ''))?.trim()}“`);
 	await sleep(7000);

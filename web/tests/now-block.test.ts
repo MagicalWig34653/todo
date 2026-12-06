@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createApi, type NowActive, type NowBlock, type NowDone, type NowWaiting, type OverviewNow, type OverviewProject } from '../src/lib/api';
 import {
-	NOW_DONE_LIMIT, blockOf, cleanBlock, dueInfo, durationText, isEmptyNow, isEndedText, isQuiet, lifeSignText, nowEntry, nowEntryLabel, projectStats, recentDone, serverClock,
+	NOW_DONE_LIMIT, blockOf, cleanBlock, dueInfo, durationText, isEmptyNow, isEndedText, isQuiet, lifeSignText, nowEntry, projectStats, recentDone, serverClock,
 	showEmptyPage, sinceText, visibleSessions, waitingCard
 } from '../src/lib/now';
 
@@ -165,12 +165,6 @@ describe('nowEntry (shortcut from the start page)', () => {
 		expect(nowEntry(b, {})).toEqual({ running: 2, waiting: 4 });
 		expect(nowEntry(b, null)).toEqual({ running: 2, waiting: 4 });
 		expect(nowEntry(undefined, summary)).toEqual({ running: null, waiting: null });
-	});
-	it('labels running entries, singular and zero', () => {
-		expect(nowEntryLabel({ running: null, waiting: null })).toBe('');
-		expect(nowEntryLabel({ running: 0, waiting: 0 })).toBe('nichts läuft');
-		expect(nowEntryLabel({ running: 1, waiting: 0 })).toBe('1 läuft');
-		expect(nowEntryLabel({ running: 3, waiting: 0 })).toBe('3 laufen');
 	});
 });
 

@@ -301,8 +301,3 @@ export function nowEntry(block: NowBlock | undefined | null, summary?: Pick<Comm
 	const { concerningQuestions: questions, concerningReviews: reviews } = summary ?? {};
 	return { running: block.counts.running, waiting: questions !== undefined && reviews !== undefined ? questions + reviews : block.counts.waiting };
 }
-export function nowEntryLabel(e: NowEntry): string {
-	if (e.running === null) return '';
-	if (e.running === 0) return t('now.entry.none');
-	return e.running === 1 ? t('now.entry.runningOne') : t('now.entry.running', { count: e.running });
-}

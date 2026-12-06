@@ -24,6 +24,7 @@ class Directory {
 		this.lists = {};
 		this.asked.clear();
 		this.supported = true;
+		this.probed = false;
 	}
 
 	people(projectID: string | null | undefined): Assignee[] {
@@ -34,6 +35,14 @@ class Directory {
 	mayAssign(projectID: string | null | undefined): boolean {
 		const project = workspace.projects.find((p) => p.id === projectID);
 		return this.supported && !!project && can(roleOf(project), 'editTask');
+	}
+
+	private probed = false;
+	/** One load for the whole page: answers `supported`, the lists of the other projects follow when somebody needs them. */
+	async probe(projectID: string | null | undefined): Promise<void> {
+		if (this.probed || !this.mayAssign(projectID)) return;
+		this.probed = true;
+		await this.load(projectID);
 	}
 
 	/** Fetches the list when allowed and not fresh. Failures (older server) leave the names unknown. */

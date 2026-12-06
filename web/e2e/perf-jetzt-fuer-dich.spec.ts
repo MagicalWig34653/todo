@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { expect, request, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, request, test, type APIRequestContext, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { signedInPage } from './support/session';
 import { seedNow, type NowIds } from './support/nowSeed';
 
@@ -22,14 +22,14 @@ const profiles = {
 } as const;
 /** The route(s) under test: before the merge two pages, afterwards the merged page is reachable under both addresses. */
 const pages = [
-	{ name: 'now', path: '/now', ready: '[data-testid="now-asof"], [data-testid="now-block"]' },
+	{ name: 'now', path: '/now', ready: '[data-testid="now-block"]' },
 	{ name: 'for-you', path: '/for-you', ready: '[data-testid="needs-you"], [data-testid="for-me"], [data-testid="posts"], [data-testid="for-you-empty"]' }
 ];
 
 const median = (v: number[]) => [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)];
 
 test('measure /now and /for-you cold (desktop and phone)', async ({ browser }) => {
-	test.setTimeout(600_000);
+	test.setTimeout(900_000);
 	mkdirSync(OUT, { recursive: true });
 	const setup = await signedInPage(browser, 'Tempo Jetzt');
 	const helper: APIRequestContext = await request.newContext({ baseURL: test.info().project.use.baseURL });
@@ -85,6 +85,41 @@ test('measure /now and /for-you cold (desktop and phone)', async ({ browser }) =
 		}
 	}
 	await helper.dispose();
+	await journey(browser, state);
 	writeFileSync(join(OUT, `perf-jff-${LABEL}.json`), JSON.stringify(result, null, 2));
 	expect(Object.keys(result).length).toBe(4);
 });
+
+// The journey of the person: open "Für dich" cold, then look at "Jetzt" (before: click the entry, after: it is on the page).
+// Time from navigation start until both contents are visible, ms, median of RUNS.
+
+async function journey(browser: Browser, state: Awaited<ReturnType<BrowserContext['storageState']>>) {
+	const out: Record<string, number[]> = {};
+	for (const [pname, prof] of Object.entries(profiles)) {
+		const runs: number[] = [];
+		for (let r = 0; r < RUNS; r++) {
+			const ctx = await browser.newContext({ storageState: state, viewport: prof.viewport, serviceWorkers: 'block' });
+			const page = await ctx.newPage();
+			if (prof.throttle) {
+				const cdp = await ctx.newCDPSession(page);
+				await cdp.send('Network.enable');
+				await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 150, downloadThroughput: (1.6 * 1024 * 1024) / 8, uploadThroughput: (750 * 1024) / 8 });
+				await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+			}
+			const t0 = Date.now();
+			await page.goto('/for-you');
+			await page.locator('[data-testid="needs-you"]').first().waitFor({ timeout: 90_000 });
+			if (await page.getByTestId('now-entry').count()) {
+				await page.getByTestId('now-entry').click();
+				await page.getByTestId('now-asof').waitFor({ timeout: 90_000 });
+			} else {
+				await page.getByTestId('now-block').waitFor({ timeout: 90_000 });
+			}
+			runs.push(Date.now() - t0);
+			await ctx.close();
+		}
+		out[pname] = runs;
+	}
+	writeFileSync(join(OUT, `journey-${LABEL}.json`), JSON.stringify(out));
+	console.log('JOURNEY', LABEL, JSON.stringify(out));
+}

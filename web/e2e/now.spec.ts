@@ -17,6 +17,18 @@ let rewrite = true;
 let silentMode: 'off' | 'add' | 'move' = 'off';
 const MIN = 60_000;
 const block = () => page.getByTestId('now-block');
+/** The merged page (card 3C50337B): the block is on "Für dich", the project rows sit in a closed section that loads on opening. */
+async function openNow() {
+	await page.goto('/for-you');
+	await expect(block()).toBeVisible();
+	await openProjects();
+}
+async function openProjects() {
+	const d = page.getByTestId('projects-overview');
+	await expect(d).toBeVisible();
+	if (!(await d.evaluate((e) => (e as HTMLDetailsElement).open))) await d.locator('summary').first().click();
+}
+const noCompact = (u: URL) => u.pathname === '/v1/overview/now' && !u.searchParams.has('compact');
 
 async function api<T>(method: 'post' | 'patch' | 'put' | 'get', path: string, data?: unknown): Promise<T> {
 	const r = await page.request[method](path, method === 'get' ? undefined : { ...json, data });
@@ -60,11 +72,11 @@ test.beforeAll(async ({ browser }) => {
 	await api('put', `/v1/projects/${alpha.id}/session-status`, { sessionName: 'web-passkey', activity: 'Führt vitest aus' });
 	await api('put', `/v1/projects/${alpha.id}/session-status`, { sessionName: 'backend-oauth', activity: 'Migration prüfen' });
 
-	await page.route('**/v1/overview/now', async (route) => {
+	await page.route('**/v1/overview/now*', async (route) => {
 		const res = await route.fetch();
 		if (!rewrite || res.status() !== 200) return route.fulfill({ response: res });
 		const body = await res.json();
-		for (const p of body.projects) {
+		for (const p of body.projects ?? []) {
 			if (p.projectID === ids.quiet || p.projectID === ids.old) p.lastActivityAt = new Date(Date.now() - 3 * 24 * 3600 * 1000).toISOString();
 			for (const s of p.sessions) if (s.sessionName === 'backend-oauth') Object.assign(s, { orphaned: true, ageSeconds: 47 * 60, updatedAt: new Date(Date.now() - 47 * 60000).toISOString() });
 		}
@@ -79,17 +91,13 @@ test.beforeAll(async ({ browser }) => {
 		}
 		await route.fulfill({ response: res, json: body });
 	});
-	await page.goto('/now');
-	await expect(page.getByTestId('now-view')).toBeVisible();
+	await openNow();
 	await expect(project('Todolino Jetzt')).toBeVisible();
 });
 
-test('shows header, live badge, stand time and the active project as a closed row that opens', async () => {
-	await expect(page.getByTestId('view-heading')).toHaveText('Jetzt');
-	await expect(page.getByTestId('now-live')).toHaveText('Live');
-	await expect(page.getByTestId('now-asof')).toContainText('Stand');
-	await expect(page).toHaveTitle(/Jetzt/);
-	await expect(page.getByRole('link', { name: 'Jetzt' }).or(page.getByRole('button', { name: 'Jetzt' })).first()).toBeVisible();
+test('shows the page "Für dich" and the active project as a closed row that opens', async () => {
+	await expect(page.getByTestId('view-heading')).toHaveText('Für dich');
+	await expect(page.getByTestId('now-entry')).toHaveCount(0);
 	// Below the block "Jetzt" the project rows start closed (redesign, card B0CF5F73); opening one is stored for this device.
 	const row = project('Todolino Jetzt');
 	await expect(row).toHaveJSProperty('open', false);
@@ -136,7 +144,7 @@ test('quiet projects are grouped, collapsed, and the expand state survives a rel
 	await expect(quiet).toContainText('nichts offen');
 	await summaryOf('Todolino Jetzt').click();
 	await expect(project('Todolino Jetzt')).toHaveJSProperty('open', false);
-	await page.reload();
+	await openNow();
 	await expect(project('Formular Ruhig')).toHaveJSProperty('open', true);
 	await expect(project('Todolino Jetzt')).toHaveJSProperty('open', false);
 	const stored = await page.evaluate(() => localStorage.getItem('todo.nowExpanded'));
@@ -165,7 +173,7 @@ test('updates live when an agent reports something new', async () => {
 });
 
 test('block "Läuft gerade": claimed card with note and reported sessions, with project, sentence and life sign', async () => {
-	await page.goto('/now');
+	await openNow();
 	const running = block().getByTestId('now-running');
 	await expect(running.getByRole('heading', { name: /Läuft gerade/ })).toBeVisible();
 	await expect(running.getByTestId('now-running-empty')).toHaveCount(0);
@@ -187,26 +195,21 @@ test('block "Läuft gerade": claimed card with note and reported sessions, with 
 	await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
-test('block "Wartet auf dich" is separate from "Läuft gerade" and links to the card', async () => {
-	const waiting = block().getByTestId('now-waiting');
-	await expect(waiting.getByRole('heading', { name: /Wartet auf dich/ })).toBeVisible();
-	await expect(waiting.getByTestId('now-waiting-item')).toHaveCount(3);
-	await expect(waiting).toContainText('Soll der Runner pausieren?');
-	await expect(waiting).toContainText('Kalender Stufe A fertig');
-	await expect(waiting).toContainText('Rate-Limit fertig');
-	const running = block().getByTestId('now-running');
-	await expect(running).not.toContainText('Soll der Runner pausieren?');
-	await expect(running).not.toContainText('Kalender Stufe A fertig');
-	await expect(waiting).not.toContainText('Passkey-Anmeldung absichern');
-	await waiting.getByRole('button', { name: 'Antworten' }).click();
-	await expect(page.getByRole('dialog')).toContainText('Soll der Runner pausieren?');
-	await page.keyboard.press('Escape');
-	await expect(page.getByRole('dialog')).toHaveCount(0);
+test('the tile "Wartet auf dich" counts the entries and leads to "Braucht dich"; there is no second waiting list', async () => {
+	await openNow();
+	await expect(block().getByTestId('now-waiting')).toHaveCount(0);
+	const tile = page.locator('[data-tile="waiting"]');
+	await expect(tile).toContainText('3');
+	await tile.click();
+	await expect(page.getByTestId('needs-you')).toBeInViewport();
+	await expect(page.getByTestId('needs-you')).toContainText('Soll der Runner pausieren?');
+	await expect(page.getByTestId('needs-you')).toContainText('Kalender Stufe A fertig');
+	await expect(page.getByTestId('needs-you')).toContainText('Rate-Limit fertig');
 });
 
 test('a sentence starting with "Beendet" is shown nowhere: not in the block, not in the project sessions, not counted', async () => {
 	await api('put', `/v1/projects/${ids.alpha}/session-status`, { sessionName: 'web-ende', activity: 'Beendet: alles erledigt' });
-	await page.goto('/now');
+	await openNow();
 	await expect(project('Todolino Jetzt')).toBeVisible();
 	await expect(page.getByText('Beendet: alles erledigt')).toHaveCount(0);
 	await expect(page.getByText('web-ende')).toHaveCount(0);
@@ -219,7 +222,7 @@ test('block "Zuletzt fertig": cards done in the last 6 hours, at most 5 visible'
 		const t = await api<{ id: string }>('post', '/v1/tasks', { projectID: ids.alpha, title: `Erledigt Nr ${i}` });
 		await api('patch', `/v1/tasks/${t.id}`, { version: 1, status: 'done' });
 	}
-	await page.goto('/now');
+	await openNow();
 	const done = block().getByTestId('now-done');
 	await expect(done.getByRole('heading', { name: /Zuletzt fertig/ })).toBeVisible();
 	await expect(done.getByTestId('now-done-item')).toHaveCount(5);
@@ -230,7 +233,7 @@ test('block "Zuletzt fertig": cards done in the last 6 hours, at most 5 visible'
 
 test('"Ohne Lebenszeichen (n)": collapsed by default, counter, expandable by keyboard, never inside "Läuft gerade"', async () => {
 	silentMode = 'add';
-	await page.goto('/now');
+	await openNow();
 	const silent = block().getByTestId('now-silent');
 	await expect(silent).toBeVisible();
 	await expect(silent).toHaveJSProperty('open', false);
@@ -248,7 +251,7 @@ test('"Ohne Lebenszeichen (n)": collapsed by default, counter, expandable by key
 
 	// Everything without a life sign: "Läuft gerade" shows the calm sentence, the counter follows the list.
 	silentMode = 'move';
-	await page.goto('/now');
+	await openNow();
 	await expect(block().getByTestId('now-running-empty')).toHaveText('Gerade läuft nichts mit Lebenszeichen.');
 	await expect(block().getByTestId('now-running').getByTestId('now-running-item')).toHaveCount(0);
 	const silent2 = block().getByTestId('now-silent');
@@ -266,7 +269,7 @@ test('screenshots of the block: light and dark, desktop and 375 px, without hori
 	silentMode = 'add';
 	for (const [size, prefix] of [[{ width: 1280, height: 1100 }, 'jetzt-block'], [{ width: 375, height: 1500 }, 'jetzt-block-mobil']] as const) {
 		await page.setViewportSize(size);
-		await page.goto('/now');
+		await openNow();
 		await expect(block()).toBeVisible();
 		await block().getByTestId('now-silent').locator('summary').click();
 		for (const [scheme, suffix] of [['light', 'hell'], ['dark', 'dunkel']] as const) {
@@ -283,39 +286,26 @@ test('screenshots of the block: light and dark, desktop and 375 px, without hori
 	silentMode = 'off';
 });
 
-test('shortcut "Jetzt" on the start page shows the running count and leads to the page (mouse and keyboard)', async () => {
-	await page.goto('/for-you');
-	const entry = page.getByTestId('now-entry');
-	await expect(entry).toBeVisible();
-	await expect(entry).toContainText('Jetzt');
-	await expect(entry.getByTestId('now-entry-running')).toHaveText('3 laufen');
-	await expect(entry.getByTestId('now-entry-waiting')).toContainText('warten auf dich');
-	await entry.focus();
-	await page.keyboard.press('Enter');
-	await expect(page).toHaveURL(/\/now$/);
-	await expect(block()).toBeVisible();
-});
-
 test('screenshots desktop and mobile (light)', async () => {
 	mkdirSync(SHOTS, { recursive: true });
-	await page.goto('/now');
+	await openNow();
 	await summaryOf('Formular Ruhig').click();
 	await expect(project('Formular Ruhig')).toHaveJSProperty('open', true);
 	await page.screenshot({ path: `${SHOTS}/jetzt-desktop.png`, fullPage: true });
 	await page.setViewportSize({ width: 390, height: 844 });
-	await page.goto('/now');
+	await openNow();
 	await expect(project('Todolino Jetzt')).toBeVisible();
 	await page.screenshot({ path: `${SHOTS}/jetzt-mobil.png`, fullPage: true });
 	await page.setViewportSize({ width: 1280, height: 900 });
 });
 
-test('empty state and error state are announced in words', async () => {
-	await page.route('**/v1/overview/now', (route) => route.fulfill({ json: { serverTime: new Date().toISOString(), projects: [] } }), { times: 1 });
-	await page.goto('/now');
+test('empty state and error state of the project section are announced in words', async () => {
+	await page.route(noCompact, (route) => route.fulfill({ json: { serverTime: new Date().toISOString(), projects: [] } }), { times: 1 });
+	await openNow();
 	await expect(page.getByTestId('now-empty')).toContainText('Gerade passiert nichts');
-	await page.unroute('**/v1/overview/now');
-	await page.route('**/v1/overview/now', (route) => route.fulfill({ status: 500, json: { reason: 'boom' } }));
-	await page.goto('/now');
+	await page.unroute(noCompact);
+	await page.route(noCompact, (route) => route.fulfill({ status: 500, json: { reason: 'boom' } }));
+	await openNow();
 	await expect(page.getByTestId('now-error')).toContainText('Der Stand konnte nicht geladen werden.');
 	await expect(page.getByRole('button', { name: 'Erneut versuchen' })).toBeVisible();
 });

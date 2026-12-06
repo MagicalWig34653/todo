@@ -12,7 +12,7 @@ describe('areas', () => {
 		expect(AREAS).toEqual(['forYou', 'tasks', 'projects', 'search']);
 	});
 	it('every view belongs to one area', () => {
-		for (const v of ['forYou', 'overview', 'now', 'activity', 'brain', 'seats', 'costs'] as const) expect(areaOf(v)).toBe('forYou');
+		for (const v of ['forYou', 'overview', 'activity', 'brain', 'seats', 'costs'] as const) expect(areaOf(v)).toBe('forYou');
 		for (const v of ['today', 'upcoming', 'upNext', 'inbox', 'calendar'] as const) expect(areaOf(v)).toBe('tasks');
 		for (const v of ['projects', 'project'] as const) expect(areaOf(v)).toBe('projects');
 		expect(areaOf('search')).toBe('search');

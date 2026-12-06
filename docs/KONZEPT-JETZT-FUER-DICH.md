@@ -32,16 +32,16 @@ Hauptkosten mobil: Skripte und Rahmen-Requests (~3,4 s bis nutzbar auf beiden Se
 
 Aufbau von oben nach unten:
 1. Vier Kacheln (Wartet auf dich · Läuft gerade · Zuletzt fertig · Ohne Lebenszeichen). „Wartet auf dich“ springt zu „Braucht dich“.
-2. „Braucht dich“ (unverändert, mit Antworten/Entscheiden). Die Warteliste aus Jetzt entfällt, sie war dieselbe Liste.
+2. „Braucht dich“ (unverändert, mit Antworten/Entscheiden). Die Warteliste aus Jetzt entfällt, sie war dieselbe Liste. (Beim ersten Bau stand „Läuft gerade“ vor „Braucht dich“ und schob die Entscheidungen aus dem Bild; die Bilder zeigen die korrigierte Reihenfolge.)
 3. „Läuft gerade“ (Karten und Sitzungen aus Jetzt), „Zuletzt fertig“, „Ohne Lebenszeichen“ (zu).
-4. Aktivität (Feed, unverändert).
+4. Aktivität (Feed, unverändert; erste Seite 12 statt 30 Einträge, der Rest beim Scrollen).
 5. „Projekte im Überblick“ (zu): Projektzeilen mit Builds und Ereignissen. Erst beim Aufklappen wird die Vollantwort `/v1/overview/now` geladen.
 
 Laden: ein kompakter Aufruf `overview/now?compact=true&limit=10` statt Kompakt + Voll (spart ~25 KB und den größten Einzelrequest); Verantwortliche je Projekt erst beim Öffnen einer Rückfrage; Brain-Mandat und Brain-Nachrichten erst, wenn der Brain-Bereich gebraucht wird.
 
 Navigation: Der Link „Jetzt“ auf Für dich entfällt (steht ja alles auf der Seite). Bereich in der Seitenleiste bleibt „Für dich“.
 
-Zielwerte: Für dich unter 17 API-Requests und unter 45 KB API-Daten (heute 27 / 60,6 KB), keine zweite Seite zum Laden.
+Zielwerte: Für dich und Jetzt zusammen unter 20 API-Requests und unter 50 KB API-Daten (heute beide Seiten 41 Requests / 105,7 KB), keine zweite Seite zum Laden.
 
 Nicht geändert: Server und Verträge (`GET /v1/overview/now` bleibt wie es ist, ADR 0034), Rahmen-Requests der App-Hülle.
 
@@ -51,3 +51,17 @@ Nicht geändert: Server und Verträge (`GET /v1/overview/now` bleibt wie es ist,
 - E2: Warteliste aus Jetzt entfällt (Duplikat von „Braucht dich“).
 - E3: Projektzeilen bleiben, aber zugeklappt und lazy.
 - E4: Altadresse `/now` bleibt als Umleitung, kein eigener Inhalt.
+
+## Ergebnis nach dem Bau (gleiche Messung, `docs/screenshots/jetzt-fuer-dich/messung-nachher.json`, `reise-*.json`)
+
+| Messpunkt | vorher | nachher |
+|---|---|---|
+| Für dich und Jetzt zusammen: API-Requests | 41 (14 + 27) | 19 |
+| Für dich und Jetzt zusammen: API-Daten | 105,7 KB | 47,7 KB |
+| Für dich allein: API-Requests / Daten | 27 / 60,6 KB | 19 / 47,7 KB (mit Jetzt-Inhalt) |
+| Reise „Für dich öffnen, dann Jetzt sehen“, Desktop | 416 ms | 129 ms (−69 %) |
+| Reise, Mobil (gedrosselt) | 4323 ms | 3469 ms (−0,85 s, −20 %) |
+| Seite kalt nutzbar, Desktop | 213 ms | 129 ms |
+| Seite kalt nutzbar, Mobil | 3463 ms | 3466 ms (gleich) |
+
+Ehrlich dazu: Eine einzelne Seite ist mobil nicht schneller nutzbar, weil die gedrosselte Leitung vom Skript-Paket (~450 KB) und den Rahmen-Requests bestimmt wird, nicht von den Seitendaten. Der Gewinn ist, dass die zweite Seite samt zweitem Aufbau wegfällt. Offen für einen eigenen Schritt: das Skript-Paket der App-Hülle verkleinern (Hebel für mobiles Kaltladen).

@@ -33,10 +33,18 @@
 	import Responsibility from './Responsibility.svelte';
 	import ReviewDecision from './overview/ReviewDecision.svelte';
 	import { buildEventHead, buildStatusOf } from '#lib/now.js';
-	import NowEntry from './NowEntry.svelte';
+	import NowGlance from './NowGlance.svelte';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 
-	let { onnow, onview }: { onnow?: () => void; onview?: (v: RouteView) => void } = $props();
+	let { onview }: { onview?: (v: RouteView) => void } = $props();
+	let projectsOpen = $state(false);
+	let needsRoot = $state<HTMLElement>();
+	/** The tile "Wartet auf dich" leads to the cards below it. */
+	function toNeeds() {
+		const target = needsRoot ?? document.querySelector<HTMLElement>('[data-testid="needs-you"]');
+		target?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+	}
 
 	let needs = $state<ForYouNeed[]>([]);
 	let needsTotal = $state(0);
@@ -73,6 +81,8 @@
 	const contextOf = (x: { taskTitle?: string | null; projectName?: string | null }) => t('cc.question.in', { task: x.taskTitle ?? '', project: x.projectName ?? '' });
 	const projectName = (id: string) => workspace.projects.find((p) => p.id === id)?.name ?? '';
 	let next = $state<string | null>(null);
+	/** Short first page (card 3C50337B: the feed was the largest answer of the start page); older entries load on scrolling. */
+	const FIRST_PAGE = 12;
 	let loaded = $state(false);
 	let unsupported = $state(false);
 	let loading = $state(false);
@@ -121,7 +131,7 @@
 	}
 	async function loadOnce() {
 		try {
-			const [page, { own, failure }] = await Promise.all([api.forYou({ limit: 30 }), settleForMe(api.forMe())]);
+			const [page, { own, failure }] = await Promise.all([api.forYou({ limit: FIRST_PAGE }), settleForMe(api.forMe())]);
 			const needsKind = (kind: string) => page.needsYou.some((n) => n.kind === kind);
 			// Loaded before the cards are shown, so a decision somebody else has to take never flashes up.
 			const [qs, rs] = await Promise.all([
@@ -317,17 +327,19 @@
 
 <section class="flex flex-col gap-4" data-testid="for-you">
 	<PageHeader title={t('forYou.title')} description={t('forYou.hint')} testid="view-heading" />
-	{#if onnow}<NowEntry onopen={onnow} />{/if}
+	<NowGlance part="tiles" onwaiting={toNeeds} />
 
 	{#if unsupported}
 		<EmptyState title={t('forYou.unsupported')} icon={Sparkles} />
+		<NowGlance part="rest" />
 		{#if onview}<ForYouMore {onview} />{/if}
 	{:else if loaded && needs.length === 0 && mineCount === 0 && posts.length === 0 && confirmationCards.length === 0 && accessRequests.length === 0}
 		<EmptyState title={t('forYou.empty')} icon={Sparkles}><p>{t('forYou.emptyHint')}</p></EmptyState>
+		<NowGlance part="rest" />
 		{#if onview}<ForYouMore {onview} />{/if}
 	{:else if loaded}
 		{#if needs.length > 0 || mineCount > 0 || confirmationCards.length > 0 || accessRequests.length > 0}
-			<div class="flex flex-col gap-2" data-testid="needs-you">
+			<div class="flex scroll-mt-16 flex-col gap-2" data-testid="needs-you" bind:this={needsRoot}>
 				<div class="flex min-h-9 flex-wrap items-center justify-between gap-2">
 					<h3 class="text-muted-foreground flex items-baseline gap-2 text-xs font-semibold tracking-wide uppercase">
 						{t('forYou.needsYou')}
@@ -388,6 +400,7 @@
 				{/each}
 			</div>
 		{/if}
+		<NowGlance part="rest" />
 		<!-- Further views below "Braucht dich", above the feed (B5). -->
 		{#if onview}<ForYouMore {onview} />{/if}
 
@@ -426,6 +439,16 @@
 			</div>
 		{/if}
 	{/if}
+	<!-- The per-project rows of the former page "Jetzt": the full answer loads only when this opens. -->
+	<details class="group bg-card rounded-xl border" data-testid="projects-overview" ontoggle={(e) => (projectsOpen ||= e.currentTarget.open)}>
+		<summary class="focus-visible:ring-ring/50 flex min-h-11 cursor-pointer items-center gap-2 rounded-xl px-3 py-2.5 outline-none focus-visible:ring-2 [&::-webkit-details-marker]:hidden">
+			<ChevronRight class="text-muted-foreground size-4 shrink-0 group-open:rotate-90" aria-hidden="true" />
+			<h3 class="text-base font-semibold">{t('forYou.projectsOverview')}</h3>
+		</summary>
+		<div class="px-3 pb-3">
+			{#if projectsOpen}{#await import('./ProjectsOverview.svelte') then m}<m.default />{/await}{/if}
+		</div>
+	</details>
 </section>
 
 <Dialog bind:open={zoomOpen} title={zoom?.label ?? zoom?.filename ?? ''} class="max-w-4xl" testid="image-dialog">

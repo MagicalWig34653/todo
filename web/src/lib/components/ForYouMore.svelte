@@ -12,7 +12,17 @@
 	 */
 	let { onview }: { onview: (v: RouteView) => void } = $props();
 	let brain = $state(false);
+	let root = $state<HTMLElement>();
+	let near = $state(false);
+	// The link list sits below the content: the two probes for "Brain" run when it comes into view (card 3C50337B).
 	$effect(() => {
+		if (!root || near) return;
+		const io = new IntersectionObserver((e) => e.some((x) => x.isIntersecting) && (near = true), { rootMargin: '200px' });
+		io.observe(root);
+		return () => io.disconnect();
+	});
+	$effect(() => {
+		if (!near) return;
 		let alive = true;
 		Promise.all([api.listBrainMandates().catch(() => []), api.brainMessages().catch(() => ({ items: [] }))]).then(([m, page]) => {
 			if (alive) brain = m.length > 0 || page.items.length > 0;
@@ -28,7 +38,7 @@
 	}
 </script>
 
-<nav aria-labelledby="for-you-more-heading" data-testid="for-you-more">
+<nav aria-labelledby="for-you-more-heading" data-testid="for-you-more" bind:this={root}>
 	<h3 id="for-you-more-heading" class="text-muted-foreground px-2.5 pb-1 text-xs font-semibold tracking-wide uppercase">{t('forYou.more')}</h3>
 	<ul class="bg-card divide-y rounded-xl border shadow-card">
 		{#each views as v (v)}

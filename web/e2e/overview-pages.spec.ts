@@ -159,6 +159,9 @@ const visible = (l: Locator) => expect(l.first()).toBeVisible(LIVE);
 
 /** Opens every collapsed project row so that its sections (builds among them) are really rendered. */
 async function expandAll() {
+	// The project rows of the merged page "Für dich" sit in a closed section (card 3C50337B).
+	const section = page.getByTestId('projects-overview');
+	if (!(await section.evaluate((e) => (e as HTMLDetailsElement).open))) await section.locator('summary').first().click();
 	await visible(page.getByTestId('now-project'));
 	for (const row of await page.getByTestId('now-project').all()) {
 		if (!(await row.evaluate((e) => (e as HTMLDetailsElement).open))) await row.locator('summary').click();
@@ -175,8 +178,8 @@ test('every overview page renders its content without an error', async ({ browse
 	await seed();
 	watch(page);
 
-	await healthy('/now', async () => {
-		await visible(page.getByTestId('now-view'));
+	await healthy('/for-you', async () => {
+		await visible(page.getByTestId('for-you'));
 		await expandAll();
 		// Backend: five artifacts, three of them of one build on one card, a fourth of that build on another card: one line
 		// per build (redesign, card B0CF5F73), with the number of its files.
@@ -193,7 +196,7 @@ test('every overview page renders its content without an error', async ({ browse
 			for (const width of [1280, 390]) {
 				await page.emulateMedia({ colorScheme: scheme });
 				await page.setViewportSize({ width, height: 900 });
-				await healthy('/now', async () => {
+				await healthy('/for-you', async () => {
 					await expandAll();
 					await expect(page.getByTestId('now-build')).toHaveCount(7);
 				});

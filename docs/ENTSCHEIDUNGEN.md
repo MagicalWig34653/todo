@@ -332,3 +332,13 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - `BrainMandateService.grant` liest das Mandat per `FOR UPDATE` (`lockedMandate`) statt plain lesen + sperren: ein plain Read öffnet den Snapshot, und die Grant-Zeile (bei jedem Aufruf der Verbindung `lastUsedAt` geändert) schlug danach mit Fehler 1020 fehl.
   - `ConnectionService.record` sperrt erst die User-Zeile, dann die Grant-Zeile (wie Mandat/Zugriffsänderung); vorher Deadlock (Grant -> User-FK) gegen `PUT /v1/settings/brain-mandate`.
 - Grund: Test blieb rot unter Last; Ursache im Produktcode, Test unverändert. Belege: 20/20 grün auf MariaDB 13.1 (Snapshot-Isolation an), vorher 1020 reproduziert.
+
+## „Jetzt“ und „Für dich“ sind eine Seite (06.12.2026, Karte 3C50337B)
+
+- Entscheidung:
+  - „Für dich“ (`/for-you`) ist die eine Übersichtsseite. `/now` leitet dorthin um; `RouteView` `now`, `NowView`, `NowEntry` und `nowEntryLabel` sind weg.
+  - Reihenfolge: Kacheln, „Braucht dich“, „Läuft gerade/Zuletzt fertig/Ohne Lebenszeichen“, Aktivität, „Projekte im Überblick“ (zu, lädt erst beim Aufklappen die Vollantwort).
+  - Die Warteliste aus Jetzt entfällt (Duplikat von „Braucht dich“); die Kachel „Wartet auf dich“ zählt wie das Zählerschild der Navigation und springt dorthin.
+  - Geladen wird ein kompakter `overview/now`-Aufruf; Feed-Erstseite 12 statt 30; Verantwortliche ein Probe-Aufruf je Seite; Brain-Abfragen erst wenn die Linkliste sichtbar wird.
+  - Server und Vertrag unverändert (ADR 0034).
+- Grund: Zwei Seiten zeigten dieselben Fragen/Reviews und luden dieselben Rahmendaten doppelt (41 Requests, 106 KB gegen 19 / 48 KB). Messung und Bilder: `docs/KONZEPT-JETZT-FUER-DICH.md`.

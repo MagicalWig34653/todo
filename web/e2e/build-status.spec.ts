@@ -80,7 +80,8 @@ async function seedCapture(task: string, filename: string): Promise<string> {
 }
 
 test('Jetzt shows status badges as text, commit short with full title; no badge without status', async () => {
-	await page.goto('/now');
+	await page.goto('/for-you');
+	await page.getByTestId('projects-overview').locator('summary').first().click();
 	await page.getByTestId('now-project').locator('summary').click();
 	const rows = page.getByTestId('now-build');
 	await expect(rows).toHaveCount(4);

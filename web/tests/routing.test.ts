@@ -4,7 +4,7 @@ import { ROUTE_TITLES, buildPath, loginRedirectTarget, parseRoute, safeRedirect 
 const id = '0DCBB03D-997B-4C08-80CB-9FBD69226644';
 describe('routing', () => {
 	it('maps simple views both ways', () => {
-		for (const p of ['/tasks', '/tasks/inbox', '/tasks/upcoming', '/tasks/up-next', '/tasks/calendar', '/projects', '/search', '/overview', '/now', '/activity', '/brain', '/costs', '/settings']) {
+		for (const p of ['/tasks', '/tasks/inbox', '/tasks/upcoming', '/tasks/up-next', '/tasks/calendar', '/projects', '/search', '/overview', '/activity', '/brain', '/costs', '/settings']) {
 			expect(buildPath(parseRoute(p))).toBe(p);
 		}
 		expect(parseRoute('/')).toEqual({ view: 'forYou' });
@@ -58,7 +58,7 @@ describe('legacy German paths redirect to English ones', () => {
 	it('top level views', () => {
 		const pairs: Record<string, string> = {
 			'/fuer-dich': '/for-you', '/heute': '/tasks', '/eingang': '/tasks/inbox', '/anstehend': '/tasks/upcoming', '/als-naechstes': '/tasks/up-next', '/suche': '/search',
-			'/ueberblick': '/overview', '/aktivitaet': '/activity', '/agenten': '/settings/agent-access#agents', '/einstellungen': '/settings', '/hilfe': '/settings/help#getting-started', '/konto': '/settings'
+			'/now': '/for-you', '/ueberblick': '/overview', '/aktivitaet': '/activity', '/agenten': '/settings/agent-access#agents', '/einstellungen': '/settings', '/hilfe': '/settings/help#getting-started', '/konto': '/settings'
 		};
 		for (const [old, now] of Object.entries(pairs)) expect(redirect(old), old).toBe(now);
 	});

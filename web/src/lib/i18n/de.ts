@@ -151,6 +151,7 @@ export const de = {
 	'nav.today': 'Heute',
 	'nav.forYou': 'Für dich',
 	'forYou.title': 'Für dich',
+	'forYou.projectsOverview': 'Projekte im Überblick',
 	'forYou.hint': 'Was dich braucht und was in deinen Projekten passiert.',
 	'forYou.needsYou': 'Braucht dich',
 	'forYou.needsYouMore': '+{count} weitere',

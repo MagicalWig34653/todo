@@ -58,9 +58,11 @@
 	let open = $state(false);
 	let busy = $state(false);
 
-	// Also when only "Weitergeben" is offered: that finds out early whether the server knows responsibility at all.
+	// The list itself loads when the menu opens or a name is missing; one early probe (for the whole page) finds out whether
+	// the server knows responsibility at all, so "Weitergeben" disappears on an old server (card 3C50337B: not one call per card).
 	$effect(() => {
-		if (allowed || (assigneeID && !assigneeName)) void directory.load(projectID);
+		if (assigneeID && !assigneeName) void directory.load(projectID);
+		else if (allowed) void directory.probe(projectID);
 	});
 
 	function toggle() {
