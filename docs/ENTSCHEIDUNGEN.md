@@ -317,3 +317,12 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 
 - Entscheidung: Der Schalter ist ein Block oben auf der bestehenden Seite (`AutoStartAccount.svelte`, vorhandene API und Texte), keine neue Seite. Hinweise auf Karten nennen diesen Ort und verlinken ihn.
 - Grund: Beim Zusammenlegen zu „Agenten & Runner“ (BF97A6C6 B3, `RunnerPage` entfernt) ging der Block verloren; seither ließ sich der automatische Start in der PWA nicht mehr einschalten.
+
+### Nachtrag 06.12.2026 (Abnahme f-c7fc2b1a, Nachforderung)
+
+- Entscheidung (dieselbe Lösung, keine zweite):
+  - Blättern im `FileViewer` über `siblings` (die Bilder desselben Eintrags): Zurück-/Weiter-Knöpfe, Zähler „Bild n von m“, Pfeiltasten und Wischen zur Seite, solange das Bild bei „Breite“ steht. Das nächste Bild startet wieder bei „Breite“ (`{#key file.id}`).
+  - Doppeltipp/Doppelklick wechselt Breite ↔ 100 % (nur wenn das Bild bei Breite schon 100 % erreicht, 200 %). Auf dem Desktop erscheint „100 %“ nur, wenn es sich von „Breite“ unterscheidet; die Stufe steht als Text nur, wenn keine Stufe gedrückt ist.
+  - Teilen (`navigator.share`, mit Datei wo möglich) im Kopf, nur wo die Schnittstelle existiert. Das Zoom-Feld nimmt nach dem Laden den Fokus, damit Tasten sofort wirken.
+  - Einstiege: Vorschaubilder im Überblick und das große Galeriebild öffnen den Viewer (kein neuer Tab).
+- Grund: Abnahme „Needs changes“: Blättern, Teilen, 100 %-Doppeltipp, Desktop-Leiste und Fokus fehlten oder waren falsch.

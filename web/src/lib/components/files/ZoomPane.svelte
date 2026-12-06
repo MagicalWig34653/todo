@@ -16,7 +16,8 @@
 		naturalWidth,
 		children,
 		label,
-		onclose
+		onclose,
+		onnavigate
 	}: {
 		/** Width of the content at 100 % in CSS px; 0 while unknown (nothing is shown yet). */
 		naturalWidth: number;
@@ -26,6 +27,8 @@
 		label: string;
 		/** Called after a swipe down from the top of the content. */
 		onclose?: () => void;
+		/** Previous (-1) or next (1) picture: by a swipe sideways or the arrow keys while the content is fitted to the width. */
+		onnavigate?: (dir: -1 | 1) => void;
 	} = $props();
 
 	let pane = $state<HTMLDivElement | null>(null);
@@ -103,7 +106,9 @@
 		const dx = t0.clientX - swipe.x;
 		const dy = t0.clientY - swipe.y;
 		swipe = null;
-		if (Math.abs(dx) < 12 && Math.abs(dy) < 12) {
+		if (isFit && onnavigate && Math.abs(dx) > 70 && Math.abs(dy) < Math.abs(dx) / 2) {
+			onnavigate(dx < 0 ? 1 : -1);
+		} else if (Math.abs(dx) < 12 && Math.abs(dy) < 12) {
 			const now = e.timeStamp;
 			if (now - lastTap.at < 320 && Math.hypot(t0.clientX - lastTap.x, t0.clientY - lastTap.y) < 40) {
 				e.preventDefault();
@@ -129,6 +134,8 @@
 		if (e.key === '+' || e.key === '=') (e.preventDefault(), step(1));
 		else if (e.key === '-' || e.key === '_') (e.preventDefault(), step(-1));
 		else if (e.key === '0') (e.preventDefault(), zoomTo(fit));
+		// While fitted there is nothing to scroll sideways, so the arrows turn to the previous/next picture.
+		else if (onnavigate && isFit && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) (e.preventDefault(), onnavigate(e.key === 'ArrowLeft' ? -1 : 1));
 	}
 	/** Trackpad pinch and Ctrl+wheel zoom the picture instead of the page. */
 	function wheel(e: WheelEvent) {
@@ -159,6 +166,19 @@
 		on ? 'bg-ui-accent-soft text-ui-accent-ink' : 'text-foreground hover:bg-muted'
 	];
 	const at = (s: number) => naturalWidth > 0 && Math.abs(scale - s) < 0.005 && !isFit;
+	/** "100 %" is the same as "Breite" when the content is not wider than the pane; then the button is left out. */
+	const showHundred = $derived(fit < 0.995);
+	/** The level text only adds something when no button is pressed (after a pinch: "137 %"). */
+	const showLevel = $derived(!isFit && !at(1) && !at(2));
+
+	// The keyboard reaches the zoom at once: focus the pane when the content appears (not the first button of the dialog).
+	let focused = false;
+	$effect(() => {
+		if (pane && naturalWidth > 0 && !focused) {
+			focused = true;
+			pane.focus({ preventScroll: true });
+		}
+	});
 </script>
 
 <div class="flex min-h-0 flex-1 flex-col" style="touch-action: pan-x pan-y">
@@ -186,10 +206,10 @@
 	<div class="bg-background flex items-center justify-center gap-1 border-t px-2 py-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))]" role="group" aria-label={t('files.zoom.group')} data-testid="zoom-bar">
 		<button type="button" class={stepClass(false)} aria-label={t('files.zoom.out')} data-testid="zoom-out" onclick={() => step(-1)}><Minus class="size-4" aria-hidden="true" /></button>
 		<button type="button" class={stepClass(isFit)} aria-label={t('files.zoom.fitAria')} aria-pressed={isFit} data-testid="zoom-fit" onclick={() => zoomTo(fit)}>{t('files.zoom.fit')}</button>
-		<button type="button" class={stepClass(at(1))} aria-pressed={at(1)} data-testid="zoom-100" onclick={() => zoomTo(1)}>100 %</button>
+		{#if showHundred}<button type="button" class={stepClass(at(1))} aria-pressed={at(1)} data-testid="zoom-100" onclick={() => zoomTo(1)}>100 %</button>{/if}
 		<button type="button" class={stepClass(at(2))} aria-pressed={at(2)} data-testid="zoom-200" onclick={() => zoomTo(2)}>200 %</button>
 		<button type="button" class={stepClass(false)} aria-label={t('files.zoom.in')} data-testid="zoom-in" onclick={() => step(1)}><Plus class="size-4" aria-hidden="true" /></button>
-		<span class="text-muted-foreground ms-2 min-w-14 text-xs tabular-nums" aria-hidden="true" data-testid="zoom-level">{text}</span>
+		{#if showLevel}<span class="text-muted-foreground ms-2 min-w-14 text-xs tabular-nums" aria-hidden="true" data-testid="zoom-level">{text}</span>{/if}
 		<span class="sr-only" role="status">{t('files.zoom.status', { level: text })}</span>
 	</div>
 </div>
