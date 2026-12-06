@@ -325,3 +325,10 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - `DeployUploadService.pulledBlockers` nennt einen Pull Request nur, solange er bei GitHub offen ist. Gemergt oder geschlossen: kein `pullRequest` am Blocker, die Zeilen in `deploy_pulled_files` dieser Nummer werden gelöscht (wie schon in `openPullHolding`). Ist GitHub nicht erreichbar, bleibt die Angabe stehen.
   - Der Knopf in der Sperr-Box heißt „Zusammengeführt? Neu vorschlagen“ und steht bei jeder Sperre mit Server-Änderung, auch ohne offenen PR (nach dem Merge ist der Plan noch derselbe, der Knopf ist der Weg weiter). Keine zweite Lösung: derselbe `repropose`-Weg.
 - Grund: „Als Pull Request holen“ öffnet den PR gegen den Standard-Branch. Vom alten Branch geplant, fehlte der Merge im neuen Vorschlag, die Sperre kam wieder (N1).
+
+## Flaky ProjectGroupTests: MariaDB-Sperrreihenfolge (06.12.2026, Karte 37502186)
+
+- Entscheidung:
+  - `BrainMandateService.grant` liest das Mandat per `FOR UPDATE` (`lockedMandate`) statt plain lesen + sperren: ein plain Read öffnet den Snapshot, und die Grant-Zeile (bei jedem Aufruf der Verbindung `lastUsedAt` geändert) schlug danach mit Fehler 1020 fehl.
+  - `ConnectionService.record` sperrt erst die User-Zeile, dann die Grant-Zeile (wie Mandat/Zugriffsänderung); vorher Deadlock (Grant -> User-FK) gegen `PUT /v1/settings/brain-mandate`.
+- Grund: Test blieb rot unter Last; Ursache im Produktcode, Test unverändert. Belege: 20/20 grün auf MariaDB 13.1 (Snapshot-Isolation an), vorher 1020 reproduziert.
