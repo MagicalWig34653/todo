@@ -13,6 +13,10 @@
 #                     SETTINGS_KEY_ENABLED=true (ein vorhandenes Secret bleibt unverändert; der Wert wird nie angezeigt)
 #   --secret-file KEY=PFAD  GitHub-App: Swarm-Secret für GITHUB_APP_PRIVATE_KEY (.pem) oder GITHUB_APP_CLIENT_SECRET (eine Zeile)
 #                     aus der Datei anlegen, wenn es fehlt; Name aus GITHUB_APP_KEY_SECRET bzw. GITHUB_APP_CLIENT_SECRET_SECRET
+#   --auto-update AKTION  automatische Updates (auto-update.sh): status | cron-show | cron-install | cron-remove. Der Schalter selbst
+#                     ist AUTO_UPDATE (Standard off; --set AUTO_UPDATE=on); Kanal, Häufigkeit und Stunde sind AUTO_UPDATE_CHANNEL,
+#                     AUTO_UPDATE_FREQUENCY und AUTO_UPDATE_HOUR. cron-install schreibt /etc/cron.d/todolino-auto-update-<Stack>
+#                     (AUTO_UPDATE_CRON_FILE überschreibt den Pfad), schaltet AUTO_UPDATE aber nie ein. Breaking Changes werden nur gemeldet.
 #   --check           gesamte Datei prüfen (Typ, Grenzen, Konflikte, unbekannte Variablen, Geheimnisse)
 #   -h, --help        diese Hilfe
 #
@@ -1020,7 +1024,7 @@ main_menu() {
     done
     d="Prüfen, speichern ($(pending_count) offen)"
     items+=("Suchen" "Filtern nach Text" "Hinweise" "live / Neustart / nur ENV" "Schluessel" "Konfigurationsschlüssel anlegen" "GitHubSchluessel" "GitHub-App-Secret aus Datei" \
-            "Speichern" "${d:0:dw}" "Anwenden" "Ausrollen (mit Bestätigung)")
+            "Speichern" "${d:0:dw}" "AutoUpdate" "Automatische Updates (Cron)" "Anwenden" "Ausrollen (mit Bestätigung)")
     t="Gruppe wählen (Enter), Esc beendet."
     if [ "$ROWS" -lt 24 ] || [ "$COLS" -lt 80 ]; then t+=$'\n'"Terminal ${COLS}x${ROWS}: empfohlen 80x24 oder größer."; fi
     fit_menu $(( ${#items[@]} / 2 )) "$(grep -c '' <<< "$t")"
@@ -1032,12 +1036,71 @@ main_menu() {
         Schluessel) key_flow ;;
         GitHubSchluessel) github_key_flow ;;
         Speichern) save_flow || true ;;
+        AutoUpdate) auto_menu ;;
         Anwenden) apply_now ;;
         *) for i in "${!MENU_TITLES[@]}"; do if [ "${MENU_TITLES[$i]}" = "$sel" ]; then group_menu "$i"; break; fi; done ;;
       esac
     else
       if leave_menu; then return 0; fi
     fi
+  done
+}
+
+# ---------------------------------------------------------------- Automatische Updates
+AUTO_CRON_MINUTE=17
+auto_cron_file() { local st; st="$(eff_value TODO_STACK)"; printf '%s' "${AUTO_UPDATE_CRON_FILE:-/etc/cron.d/todolino-auto-update-${st:-todo}}"; }
+auto_cron_line() { # crontab-Zeile (mit Benutzer root, wie /etc/cron.d sie erwartet)
+  local f h sched
+  f="$(eff_value AUTO_UPDATE_FREQUENCY)"; h="$(eff_value AUTO_UPDATE_HOUR)"
+  case "$f" in
+    hourly) sched="$AUTO_CRON_MINUTE * * * *" ;;
+    weekly) sched="$AUTO_CRON_MINUTE $h * * 1" ;;
+    *) sched="$AUTO_CRON_MINUTE $h * * *" ;;
+  esac
+  printf '%s root %s --env-file %s >> %s 2>&1\n' "$sched" "$SCRIPT_DIR/auto-update.sh" "$ENV_FILE" "${AUTO_UPDATE_LOG:-/var/log/todolino-auto-update.log}"
+}
+auto_status() {
+  local on cf have="nicht vorhanden"
+  on="$(eff_value AUTO_UPDATE)"; cf="$(auto_cron_file)"
+  [ ! -f "$cf" ] || have="vorhanden"
+  printf 'Automatische Updates: %s\n' "$([ "$on" = on ] && echo an || echo aus)"
+  printf 'Kanal: %s, Häufigkeit: %s, Stunde: %s (Minute :%s)\n' "$(eff_value AUTO_UPDATE_CHANNEL)" "$(eff_value AUTO_UPDATE_FREQUENCY)" "$(eff_value AUTO_UPDATE_HOUR)" "$AUTO_CRON_MINUTE"
+  printf 'Cron-Eintrag: %s (%s)\n' "$have" "$cf"
+  printf 'Ablauf: Vorschau, Sicherung, Update, Health-Check, bei Fehler Rollback. Breaking Changes werden nur gemeldet.\n'
+}
+auto_cron_install() {
+  local cf; cf="$(auto_cron_file)"
+  { printf '# Todolino: automatisches Update (settings.sh --auto-update cron-install). Entfernen mit cron-remove.\n'
+    printf '# Läuft nur, wenn AUTO_UPDATE=on in %s steht.\n' "$ENV_FILE"
+    auto_cron_line; } > "$cf.new" 2>/dev/null || { rm -f "$cf.new"; echo "Kann $cf nicht schreiben (als root ausführen oder AUTO_UPDATE_CRON_FILE setzen)." >&2; return 1; }
+  chmod 644 "$cf.new"; mv "$cf.new" "$cf"
+  echo "Cron-Eintrag geschrieben: $cf"
+  [ "$(eff_value AUTO_UPDATE)" = on ] || echo "Hinweis: AUTO_UPDATE steht auf off; der Eintrag tut erst etwas nach --set AUTO_UPDATE=on."
+}
+auto_cron_remove() {
+  local cf; cf="$(auto_cron_file)"
+  if [ -f "$cf" ]; then rm -f "$cf" && echo "Cron-Eintrag entfernt: $cf"; else echo "Kein Cron-Eintrag: $cf"; fi
+}
+cli_auto_update() {
+  case "$1" in
+    status) auto_status ;;
+    cron-show) auto_cron_line ;;
+    cron-install) auto_cron_install ;;
+    cron-remove) auto_cron_remove ;;
+    *) echo "Unbekannte Aktion für --auto-update: $1 (status, cron-show, cron-install, cron-remove)" >&2; return 64 ;;
+  esac
+}
+auto_menu() {
+  local t
+  while :; do
+    t="$(auto_status)"$'\n\n'"Ein- und ausschalten sowie Kanal, Häufigkeit und Stunde: Gruppe „Automatische Updates“."
+    wt --title "$(crumb "Automatische Updates")" --cancel-button Zurück --menu "$t" @H @W 3 \
+      I "Cron-Eintrag einrichten (schaltet AUTO_UPDATE nicht ein)" R "Cron-Eintrag entfernen" || return 0
+    case "$WT_OUT" in
+      I) ui_yesno "Cron-Eintrag" "Eintrag schreiben nach $(auto_cron_file)?
+$(auto_cron_line)" && ui_msg "Cron-Eintrag" "$(auto_cron_install 2>&1 || true)" ;;
+      R) ui_msg "Cron-Eintrag" "$(auto_cron_remove 2>&1 || true)" ;;
+    esac
   done
 }
 
@@ -1137,6 +1200,7 @@ main() {
       --info) actions+=("info:${2:?--info braucht einen Namen}"); want_menu=0; shift 2 ;;
       --generate) actions+=("generate:${2:?--generate braucht SETTINGS_ENCRYPTION_KEY}"); want_menu=0; shift 2 ;;
       --secret-file) actions+=("secretfile:${2:?--secret-file braucht KEY=PFAD}"); want_menu=0; shift 2 ;;
+      --auto-update) actions+=("auto:${2:?--auto-update braucht eine Aktion (status, cron-show, cron-install, cron-remove)}"); want_menu=0; shift 2 ;;
       --check) actions+=("check"); want_menu=0; shift ;;
       -h|--help) usage; exit 0 ;;
       *) echo "Unbekannte Option: $1 (siehe --help)" >&2; exit 64 ;;
@@ -1169,6 +1233,7 @@ main() {
       info:*) cli_info "${act#info:}" || rc=$? ;;
       set:*) cli_set "${act#set:}" || { rc=$?; break; } ;;
       unset:*) cli_unset "${act#unset:}" || { rc=$?; break; } ;;
+      auto:*) cli_auto_update "${act#auto:}" || { rc=$?; break; } ;;
       check) check_all; print_check || rc=1 ;;
     esac
   done
