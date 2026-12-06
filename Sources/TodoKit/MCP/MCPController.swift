@@ -13,8 +13,9 @@ struct MCPController: RouteCollection {
     static let versions = ["2025-03-26", "2025-06-18", "2025-11-25"]
     /// Returned in the `initialize` result (MCP `instructions`).
     static let instructions = "Todo project management for agents. FIRST call the tool get_manual (or read the resource todo://manual) and follow it: it explains the board workflow, conventions and every tool. Then call find_project_by_repository for the repository you work in (or list_projects), get_project_structure for the project and obey its agent brief. Communicate with the user only through the board: post_progress, ask_question, add_attachment, request_review. Keep Todolino current: at the end of a session post progress and call record_sync. Prompts setup_project, sync_project and session_start guide onboarding and reconciliation."
-    /// Hosted MCP clients that call from their own backend with their web origin (card D59716DA: ChatGPT sends
-    /// `Origin: https://chatgpt.com`). They never hold a browser session here; the bearer token is checked as usual.
+    /// Hosted MCP clients that may call from their own backend with their web origin (card D59716DA). Whether ChatGPT
+    /// sends `Origin: https://chatgpt.com` is not documented by OpenAI and not proven by live logs; see docs/STATUS.md.
+    /// They never hold a browser session here; the bearer token is checked as usual.
     static let clientOrigins: Set<String> = ["https://chatgpt.com", "https://chat.openai.com"]
     /// DNS-rebinding guard: any other browser origin is refused.
     static func validateOrigin(_ req: Request) throws {

@@ -1,5 +1,25 @@
 # Status
 
+## 06.12.2026: UX-Schritt 6, Abnahme Runde 2 (Karte `CA6A7FE4`, f-23bb867c, Branch `k2/ux-s6-bilder-r2`; nur Bilder und Test, kein Deploy)
+
+- N1 behoben: Die vier Bilder `vollmacht-einschalten-*` zeigen jetzt Verbindungsname, Schalter, Projektwahl und den Knopf „Vollmacht erteilen“ (höheres Fenster bei der Aufnahme, App unverändert).
+- Test: `e2e/settings-pages.spec.ts` (`pictures`) prüft vor dem Bild, dass diese vier Elemente im Fenster liegen. `settings-pages` 20/20 grün lokal.
+- Nits N2 bis N5 bewusst offen (freiwillig; N3 würde Bestätigungstext berühren).
+- Die rote Validierung von 01:38 war ein Docker-Ausfall; Nachholen auf main liegt beim Brain.
+
+## 05.12.2026: Sperre mit offenem Pull Request (Nachforderung f-84961703 Runde 3, Karte `6D52838B`, Branch `feat/deploy-sperre-pr-offen`; kein Deploy)
+
+- **B1:** Ein Blocker `server_changed` eines offenen Plans nennt `pullRequest` {number, url}, wenn genau dieser Serverstand schon geholt wurde (gleicher SHA-256 wie beim Holen, gleiches Repo; `DeployUploadService.pulledBlockers`). Die Sperr-Box zeigt dann „Im Pull Request #N“ als Link statt „Als Pull Request holen“ und nennt den nächsten Schritt mit „wer“: zusammenführen auf GitHub (Schreibrecht im Repo), danach „Neu vorschlagen“ (Bearbeitungsrecht im Projekt). „Neu vorschlagen“ plant dieselben Dateien vom selben Branch (bei einem Commit: Standard-Branch), beantragt und ersetzt den alten Vorschlag. Die wartende Zeile lautet „Gesperrt: Server-Änderung liegt im Pull Request #N. Zusammenführen, dann neu vorschlagen“. Grenze: Hat das Holen die Zeilenenden umgestellt, fehlt `pullRequest`; dann nennt das Holen den offenen PR und die PWA merkt ihn sich für die Sitzung.
+- **B2:** Die Dateiliste im Freigabedialog zeigt dieselben Chips wie der Verlauf. **B3:** „Nächster Unterschied“ erst ab zwei Unterschieden. **B4:** „Zurück“ heißt „Später entscheiden“, beim eigenen Vorschlag heißt „Abbrechen“ „Vorschlag zurückziehen“ (Entwurf bleibt „Abbrechen“). **B5:** „Repo“ und „Pull Request“ bleiben (GitHub-Begriffe der Zielgruppe, überall gleich verwendet; der Link öffnet den Pull Request).
+- Rolle „Lesen“: Der Deploy-Reiter zeigt nur „Zum Vergleichen brauchst du das Recht „Bearbeiten““, keine Vorschläge und keine Sperre.
+- Verträge `deploy.yaml` 1.20.0, `oauth-mcp.yaml` 1.39.0, Handbuch 1.89.0.
+- Tests: `testALockedProposalNamesThePullRequestHoldingTheServerChange` (rot ohne Umsetzung: 3 Fehlschläge), vitest `deploy.test.ts` (rot: 2), E2E `deploy-variant-a.spec.ts` grün mit neuen Bildern: freigabe-pr-offen, verlauf-pr-offen, nach-merge-neu-vorgeschlagen, nach-merge-hochgeladen, ohne-bearbeitungsrecht.
+
+## 06.12.2026: Schalter „Automatische Starts erlauben“ wieder in der PWA (Karte `4418B02D`, f-75211a7b, Branch `k8/autostart-schalter`; kein Deploy)
+
+- Block oben unter Einstellungen › Agenten & Runner (`AutoStartAccount.svelte`); Hinweis an der Karte nennt den Ort und verlinkt ihn („Zum Schalter“).
+- Tests: `scripts/web-check.sh autostart-setting` (rot zuerst: Schalter nicht gefunden). Bilder `docs/screenshots/autostart-schalter/`.
+
 ## 06.12.2026: Flackern, Nachprüfung 1: geöffnete Karte (Karte `82DC34E0`, f-2f32e840, Branch `t3/flackern-3`; nur PWA, kein Deploy)
 
 - Befund 1 (hoch): In der geöffneten Karte klappte der Frage-/Review-Block nach dem Tippen zu; 1–2 s später kam an derselben Stelle der beantwortete Block (dazwischen zwei leere Chatfelder, kein „Rückgängig“). Jetzt `SettleSlot keep`: Die Bestätigung bleibt über dem Block, bis das Ergebnis ihn ersetzt. „Rückgängig“ steht in der Bestätigung (`extra`).
@@ -113,7 +133,7 @@
   2. Token-Anfrage mit `client_id` nur per HTTP-Basic → vorher `400`, weil `client_id` im Formular Pflicht war.
 - Widerspruch „403 beim Erkennungsaufruf“ ↔ „Freigabeseite kam“: aufgelöst. ChatGPT findet die OAuth-Metadaten auch ohne `/mcp`: Laut OpenAI Apps SDK („Authentication“) und den Logs in #1433 fragt es `/.well-known/oauth-protected-resource` bzw. `/.well-known/oauth-authorization-server` direkt ab; diese Endpunkte prüfen kein `Origin`. Registrierung und Freigabe gehen also in jedem Fall, scheitern kann erst Token oder `/mcp` nach dem Token. Die frühere Aussage „ChatGPT ruft `/mcp` mit Origin, 403 schon beim Erkennungsaufruf“ war als Tatsache formuliert und ist zurückgenommen.
 - Fix: Origins gehosteter Clients an `/mcp` (`MCPController.clientOrigins`: chatgpt.com, chat.openai.com; andere Browser-Origins weiter `403`), `client_id` am Token-Endpunkt auch per HTTP-Basic. Keine ChatGPT-eigene Projektpflicht (Lino 4.12. 14:50: „Kubus kann drinnen bleiben“); Freigabeseite unverändert. Vertrag `oauth-mcp.yaml` 1.38.0, Anleitung [CHATGPT-VERBINDEN.md](CHATGPT-VERBINDEN.md), Entscheidung in `ENTSCHEIDUNGEN.md`.
-- Prüfung: Swift-Tests zuerst rot (Beleg `docs/belege/2026-12-05-chatgpt-rot.log`: 403 statt 401/200, Basic 400), dann grün. E2E `chatgpt-connect` (Registrierung → Freigabe → Token → initialize → tools/list → list_projects) und `oauth-consent` über `scripts/web-check.sh`. Grüner CI-Lauf: siehe PR.
+- Prüfung: Swift-Tests zuerst rot (Beleg `docs/belege/2026-12-05-chatgpt-rot.log`: 403 statt 401/200, Basic 400; am 06.12. mit den gemergten Tests gegen den Code vor dem Fix neu erzeugt, 3 Tests, 14 Fehlschläge), dann grün. E2E `chatgpt-connect` (Registrierung → Freigabe → Token → initialize → tools/list → list_projects) und `oauth-consent` über `scripts/web-check.sh`. Grüner CI-Lauf: siehe PR.
 - Offen: Live-Bestätigung mit echtem ChatGPT nach Linos Deploy; erst dann ist klar, welcher der beiden Kandidaten es war.
 
 ## Nachtrag 05.12.2026: Abnahme Runde 4 zu Review-Anhängen (Karte `4667F414`, f-c08545c4; Branch `t3/review-anhaenge-4`, nur PWA, kein Deploy)

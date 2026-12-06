@@ -13,7 +13,7 @@ Stand 05.12.2026, Karte D59716DA.
 2. MCP-Server-URL: `https://<dein-server>/mcp` (genau mit `/mcp`, ohne Schrägstrich am Ende).
 3. Authentifizierung: **OAuth**. Client-ID und Secret leer lassen; ChatGPT registriert sich selbst.
 4. „Erstellen“ → ChatGPT öffnet Todolino. Anmelden (Passkey), dann auf der Freigabeseite die Projekte wählen, wie bei jeder anderen Verbindung.
-5. „Freigeben“ → ChatGPT meldet den Connector als verbunden und listet die Werkzeuge.
+5. „Erlauben“ → ChatGPT meldet den Connector als verbunden und listet die Werkzeuge.
 
 Die Verbindung steht danach unter Einstellungen › Agenten-Zugriff › Verbundene Apps. Dort lassen sich Projekte ändern oder die Verbindung widerrufen.
 

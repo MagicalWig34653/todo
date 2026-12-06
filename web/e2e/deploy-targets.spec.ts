@@ -459,7 +459,7 @@ test('real SFTP server: a person sees the request, overrides the lock, uploads, 
 	await expect(card.getByTestId('deploy-plan-blocker')).toContainText('about.php');
 	await reviewPlan(id);
 	await expect(confirmPlan()).toBeDisabled();
-	await approval().getByRole('button', { name: 'Zurück', exact: true }).click();
+	await approval().getByRole('button', { name: 'Später entscheiden' }).click();
 	expect(onServer('kontakt.php')).toBe('FEHLT\n');
 
 	if (SHOTS) await shotPlans('gesperrt', 'Kubus Echt', id);
@@ -479,7 +479,7 @@ test('real SFTP server: a person sees the request, overrides the lock, uploads, 
 	await expect(planCard(unasked).getByTestId('deploy-plan-unasked')).toBeVisible();
 	await reviewPlan(unasked);
 	await expect(confirmPlan()).toHaveCount(0);
-	await approval().getByRole('button', { name: 'Abbrechen' }).click();
+	await approval().getByRole('button', { name: 'Vorschlag zurückziehen' }).click();
 	await expect(planCard(unasked).getByTestId('deploy-plan-state')).toHaveText('abgebrochen');
 
 	// A second request is rejected: nothing changes.
@@ -624,7 +624,7 @@ test('real SFTP server and GitHub: a first upload over files PhpStorm put there 
 	await reviewPlan(id);
 	await expect(approval().getByText('Ist mein alter Stand, überschreiben')).toBeVisible();
 	await expect(confirmPlan()).toBeDisabled();
-	await approval().getByRole('button', { name: 'Zurück', exact: true }).click();
+	await approval().getByRole('button', { name: 'Später entscheiden' }).click();
 	if (SHOTS) await shotPlans('erstupload', 'Erstupload', id);
 
 	await openPlans('Erstupload');
@@ -737,7 +737,7 @@ test('real FTPS server: production uploads only after a person confirms it, and 
 	await expect(approval()).toContainText('Live');
 	expect(sh('ls -A /home/deploy/prod-pwa')).toBe('');
 	if (SHOTS) await shotBoth('prod-bestaetigen', approval());
-	await approval().getByRole('button', { name: 'Zurück', exact: true }).click();
+	await approval().getByRole('button', { name: 'Später entscheiden' }).click();
 	await expect(approval()).toHaveCount(0);
 	expect(sh('ls -A /home/deploy/prod-pwa')).toBe('');
 	await reviewPlan(id);
