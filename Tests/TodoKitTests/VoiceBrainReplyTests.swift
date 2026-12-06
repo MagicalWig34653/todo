@@ -306,6 +306,24 @@ final class VoiceBrainReplyTests: XCTestCase {
         }
     }
 
+    /// Card 8727B0D2: the server's receipt for a request handed to the brain is a mark on the spoken message, no extra message.
+    func testReceiptForTheBrainIsAReactionNotAMessage() async throws {
+        let f = try await AgentFixture.make()
+        try await run(f) {
+            let job = try await spokenJob(f)
+            let done = try await f.app.json(.POST, "/v1/runner/voice/jobs/\(job)/result",
+                                            ["generation": 1, "transcript": "Plane morgen den Einkauf"], token: f.runner)
+            XCTAssertEqual(done.status, .ok, "\(done.body ?? [:])")
+            let list = try await messages(f)
+            XCTAssertEqual(list.count, 1, "no 'Verstanden …' message from the server")
+            XCTAssertEqual(list.first?["text"] as? String, "Plane morgen den Einkauf")
+            let marks = try XCTUnwrap(list.first?["reactions"] as? [[String: Any]])
+            XCTAssertEqual(marks.first?["kind"] as? String, "forwarded")
+            XCTAssertEqual(marks.first?["actorKind"] as? String, "server")
+            XCTAssertEqual(marks.first?["note"] as? String, "Brain")
+        }
+    }
+
     /// The brain session reads transcripts over MCP: the tool tells it that speech never justifies a class C action.
     func testChannelToolWarnsThatSpeechNeverRunsClassCActions() throws {
         let tool = try XCTUnwrap(MCPController.tools.first { $0.name == "list_channel_messages" })

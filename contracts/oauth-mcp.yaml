@@ -1,12 +1,12 @@
 openapi: 3.1.0
 info:
   title: Todolino OAuth und MCP
-  version: 1.37.0
+  version: 1.38.0
   description: >-
     OAuth-Zustimmung als Browserseite und JSON-API.
     MCP Streamable HTTP mit Initialize-Profil bis 2025-11-25; keine vollständige
     Konformität mit 2026-07-28. Reale Clientkompatibilität separat prüfen.
-    1.37.0 (Karte 6D52838B Abnahme R2, additiv, Handbuch 1.87.0, contracts/deploy.yaml 1.20.0): get_deploy nennt an einem Blocker
+    1.38.0 (Karte 6D52838B Abnahme R2, additiv, Handbuch 1.88.0, contracts/deploy.yaml 1.20.0): get_deploy nennt an einem Blocker
     server_changed `pullRequest` {number, url}, wenn genau dieser Serverstand schon in einem offenen Pull Request liegt (zusammenführen,
     dann neu planen). Keine neuen Werkzeuge und Scopes.
     1.36.0 (Karte 6E62CE6E, additiv, Handbuch 1.85.0, contracts/attachments.yaml 1.3.0): neues Werkzeug
@@ -366,6 +366,7 @@ x-mcp-tools:
   update_milestone: {scope: 'tasks:write', required: [milestoneID], optional: [title, dueDate], result: Milestone}
   get_timeline: {scope: 'tasks:read', required: [], optional: [from, to, timeZone, projectID, groupID, limit, cursor, unscheduled], result: 'TimelineResponse | TimelineUnscheduledResponse'}
 
+  react_to_comment: {scope: 'comments:write', notes: 'Karte 8727B0D2: kleine Reaktion statt Antwort (received, forwarded mit note = an wen, working, done); Argumente: commentID, reaction, note, agentName. Die Reaktionen stehen in list_comments als reactions.'}
   update_comment: {scope: 'comments:write', notes: 'Siehe docs/MCP-PARITAET.md, Stapel 4; Argumente: taskID, commentID, version, body; Löschungen nur als Bestätigungsanfrage.'}
   delete_comment: {scope: 'comments:write', notes: 'Siehe docs/MCP-PARITAET.md, Stapel 4; Argumente: taskID, commentID, version?; Löschungen nur als Bestätigungsanfrage.'}
   list_project_comments: {scope: 'projects:read', notes: 'Siehe docs/MCP-PARITAET.md, Stapel 4; Argumente: projectID, limit?; Löschungen nur als Bestätigungsanfrage.'}
@@ -421,7 +422,7 @@ x-mcp-tools:
   open_server_changes_pr: {scope: 'projects:write', required: [targetID, files, baseCommit], notes: 'Siehe contracts/deploy.yaml. Argumente und Antwort wie POST /v1/deploy-targets/{targetID}/pull-request (DeployPublishResult). Nur neue Branches server/*, nie main; Schlüssel und Token der GitHub-App nie in der Antwort.'}
   plan_deploy: {scope: 'projects:write', required: [targetID, files], notes: 'Siehe contracts/deploy.yaml. Argumente und Antwort wie POST /v1/deploy-targets/{targetID}/plans (DeployPlanResult). Test- und Produktionsziele (Produktion nur verschlüsselt); schreibt nichts auf den Server.'}
   request_deploy: {scope: 'projects:write', required: [planID], notes: 'Siehe contracts/deploy.yaml. Optional note. Ergebnis DeployPlan mit state requested und replaced (IDs der älteren offenen Pläne desselben Ziels, die dadurch superseded wurden, 1.35.0); freigeben kann nur eine Person.'}
-  get_deploy: {scope: 'projects:read', required: [], notes: 'Siehe contracts/deploy.yaml. planID (ein DeployPlan) oder targetID ({items}). Blocker server_changed mit pullRequest, wenn der Serverstand schon in einem offenen Pull Request liegt (1.37.0).'}
+  get_deploy: {scope: 'projects:read', required: [], notes: 'Siehe contracts/deploy.yaml. planID (ein DeployPlan) oder targetID ({items}). Blocker server_changed mit pullRequest, wenn der Serverstand schon in einem offenen Pull Request liegt (1.38.0).'}
   plan_deploy_rollback: {scope: 'projects:write', required: [planID], notes: 'Siehe contracts/deploy.yaml. Plant den Rückweg des letzten Laufs; schreibt nichts.'}
   report_usage: {scope: 'tasks:write', required: [rows], notes: 'Siehe contracts/usage.yaml. Argument rows (1 bis 500 UsageRow); idempotent je Tag, Sitzung und Modell; Ergebnis UsageReportResult. REST POST /v1/usage.'}
   get_task_live: {scope: 'tasks:read', required: [taskID], notes: 'Siehe docs/MCP-PARITAET.md, Live-Ansicht. REST GET /v1/tasks/{id}/live.'}

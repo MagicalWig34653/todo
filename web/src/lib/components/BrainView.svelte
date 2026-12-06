@@ -8,6 +8,7 @@
 	import PageHeader from './app/PageHeader.svelte';
 	import EmptyState from './app/EmptyState.svelte';
 	import BrainAudio from './BrainAudio.svelte';
+	import ReactionMarks from './card/ReactionMarks.svelte';
 	import MessagesSquare from '@lucide/svelte/icons/messages-square';
 
 	let items = $state<ChannelMessage[]>([]);
@@ -114,6 +115,7 @@
 					{:else if src}
 						<p class="text-muted-foreground text-[13px]" data-testid="brain-transcript">{t('brain.noTranscript')}</p>
 					{/if}
+					<ReactionMarks reactions={m.reactions} />
 				</li>
 			{/each}
 		</ol>
