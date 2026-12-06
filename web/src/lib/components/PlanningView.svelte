@@ -5,6 +5,7 @@
 	import { startLiveRefresh, sameList } from '#lib/liveRefresh.js';
 	import { attempt } from '#lib/notice.svelte.js';
 	import { browserTimeZone } from '#lib/planning.js';
+	import { rememberPlanning, seenPlanning } from '#lib/planningCache.js';
 	import { ui } from '#lib/ui.svelte.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import TaskLine from './TaskLine.svelte';
@@ -29,6 +30,7 @@
 		const tz = browserTimeZone();
 		const next = await (mode === 'today' ? api.today(tz) : mode === 'upcoming' ? api.upcoming(tz) : api.upNext(tz));
 		if (mine !== seq) return;
+		rememberPlanning(mode, next);
 		if (!sameList(items, next)) items = next;
 		loaded = true;
 	}
@@ -42,8 +44,10 @@
 	$effect(() => {
 		void mode;
 		untrack(() => {
-			loaded = false;
-			items = [];
+			// A list seen before stays on screen while the fresh answer is on its way.
+			const seen = seenPlanning(mode);
+			loaded = !!seen;
+			items = seen ?? [];
 			void load();
 		});
 	});

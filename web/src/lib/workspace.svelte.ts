@@ -9,6 +9,7 @@ import { KEYS, readJSON, writeJSON } from './localPrefs.js';
 import { collectAll } from './planning.js';
 import { sameList } from './liveRefresh.js';
 import { projectColor } from './boardLogic.js';
+import { forgetPlanning } from './planningCache.js';
 import { descendantIDs, modeOfPrefs, MAX_APPLY_SUBPROJECTS, defaultPrefs, displayChangeToPrefs, favoriteProjects, hasLegacyState, importLegacyState, prefsToDisplay, applyPrefsChange, savePrefs } from './projectState.js';
 
 /** Shared client state of the signed-in workspace: projects, all own tasks (for counts), teams, labels, filters. */
@@ -73,6 +74,7 @@ class Workspace {
 	reset() {
 		this.#gen++;
 		directory.reset();
+		forgetPlanning();
 		this.projects = [];
 		this.tasks = [];
 		this.teams = [];

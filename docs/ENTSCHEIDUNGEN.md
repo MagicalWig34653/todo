@@ -342,3 +342,9 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - `BrainMandateService.grant` liest das Mandat per `FOR UPDATE` (`lockedMandate`) statt plain lesen + sperren: ein plain Read öffnet den Snapshot, und die Grant-Zeile (bei jedem Aufruf der Verbindung `lastUsedAt` geändert) schlug danach mit Fehler 1020 fehl.
   - `ConnectionService.record` sperrt erst die User-Zeile, dann die Grant-Zeile (wie Mandat/Zugriffsänderung); vorher Deadlock (Grant -> User-FK) gegen `PUT /v1/settings/brain-mandate`.
 - Grund: Test blieb rot unter Last; Ursache im Produktcode, Test unverändert. Belege: 20/20 grün auf MariaDB 13.1 (Snapshot-Isolation an), vorher 1020 reproduziert.
+
+## „Denksekunde“ beim Öffnen von Aufgaben-Segmenten (06.12.2026, Karte 0923C344)
+
+- Entscheidung: Die Planungslisten „Heute“, „Anstehend“, „Als Nächstes“ merken ihre letzte Antwort (`web/src/lib/planningCache.ts`, nur im Speicher, beim Konto-Wechsel/Abmelden geleert). Ein schon gesehenes Segment steht beim erneuten Öffnen sofort da, die frische Antwort ersetzt es im Hintergrund; ein Fehler dabei lässt die Liste stehen. Erstes Öffnen bleibt mit Platzhalter (ein Round-Trip).
+- Grund: `PlanningView` setzte bei jedem Segmentwechsel `items = []; loaded = false` und wartete einen vollen Round-Trip; der Platzhalter ist die ersten 150 ms unsichtbar (ADR „kein Flackern“), also leere Seite = Denksekunde. Gemessen (API 400 ms spät, Handy): 432 ms und Platzhalter sichtbar → 7–9 ms ohne Platzhalter. Andere Bereiche (Projekte, Suche, Einstellungen, Projektseite, Für dich) waren schon unter 30 ms (Chunk-Prefetch, Daten aus dem Arbeitsbereich).
+- Messung/Test: `web/e2e/nav-denksekunde.spec.ts` (Spec „a task segment seen before is on screen at once“; Messwerte vorher/nachher in `PERF_OUT/nav-*.json`).

@@ -1,5 +1,12 @@
 # Status
 
+## 06.12.2026: „Denksekunde“ in den Aufgaben-Segmenten (Karte `0923C344`, f-a5984d69, Branch `k5/pwa-denksekunde`; nur PWA, kein Deploy)
+
+- Ursache: `PlanningView` leerte beim Segmentwechsel die Liste und wartete einen Round-Trip (Platzhalter erst nach 150 ms sichtbar).
+- Fix: `planningCache.ts` (letzte Antwort je Segment, beim Konto-Wechsel geleert), Anzeige sofort, frische Antwort im Hintergrund.
+- Beleg: Messung Handy, API 400 ms spät: vorher 432 ms mit Platzhalter, nachher 7–9 ms ohne. vitest 1281/1281, svelte-check 0 Fehler, E2E nav-denksekunde, navigation, today-count, ui-lists, cold-start-requests, card-window, passkey-flow grün.
+- Offen: Bei kalter Adresse (Neuladen) bleiben me → Daten hintereinander (je ein Round-Trip); nicht Teil dieser Karte.
+
 ## 06.12.2026: „Neu vorschlagen“ nach dem PR-Merge (Karte `5CBCED96`, Abnahme f-84961703 N1–N3, Branch `k5/deploy-neu-vorschlagen`; kein Deploy)
 
 - **N1:** „Neu vorschlagen“ plant immer vom Standard-Branch (`reproposeRef`). `pulledBlockers` nennt einen PR nur, solange er bei GitHub offen ist; gemergt oder geschlossen: kein `pullRequest`, die Zeilen in `deploy_pulled_files` werden gelöscht (GitHub nicht erreichbar: Angabe bleibt).
