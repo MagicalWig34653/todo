@@ -277,6 +277,10 @@ final class ChatAssistantTests: XCTestCase, @unchecked Sendable {
         let limited = try await AssistantRun.query(on: f.app.db).filter(\.$commentID == id).first()
         XCTAssertEqual(limited?.outcome, "brain")
         XCTAssertEqual(limited?.reason, "limit_reached")
+        // Card 8727B0D2: at the limit the person sees the same hand-over mark as for any other hand-over (E2E assistant-chat:335).
+        let marks = try await CommentReaction.query(on: f.app.db).filter(\.$targetID == id).all()
+        XCTAssertEqual(marks.map(\.kind), ["forwarded"])
+        XCTAssertEqual(marks.first?.actorKind, "server")
         let after = try await ChatAssistant.status(app: f.app, db: f.app.db)
         XCTAssertTrue(after.limitReached)
         XCTAssertEqual(after.reason, "limit_reached")
