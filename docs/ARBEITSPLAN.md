@@ -852,3 +852,11 @@ Siehe STATUS.md (gleicher Titel) und ADR 0025. Backend, Vertrag `contracts/admin
 - E0BAE513: Apple-Befunde behoben (PR todo-apple#24); Bilder und Inventar in `docs/screenshots/loeschbuendel/`.
 - 0843D13A: Brain-Vollmacht entscheidet gebündelte Löschanträge (`list_deletion_requests`, `decide_deletion_requests`), PR #44, Handbuch 1.83.0. Kein Deploy.
 - Offen: Bilder an die Karte (Brain), TestFlight (braucht Sichtung durch das Brain; Build-Nummer erst auf aktuellem `main` reservieren), Mac-Bild des Löschknopfs im Vordergrundfenster.
+
+## Stand 06.12. mittags (f-d7172931): PR #44 auf main gebracht, mergefertig, nicht gemergt
+
+- main zweimal in `k1/loeschantraege-buendeln` gemergt (`abd0828b`, `65b3e143`), Konflikte fachlich gelöst: Handbuch **1.90.0** (main belegt 1.89.0), `oauth-mcp.yaml` **1.40.0** mit `delete_attachments`, `list_deletion_requests`, `decide_deletion_requests` (fehlten dort), `connections.yaml` 1.13.0, `feed.yaml` 1.4.0, `action-requests.yaml` 1.4.0 unverändert höher als main; ADR-Abschnitte beider Seiten behalten. Kopf `1bd0d132`.
+- Tests am Kopf `1bd0d132`: SQLite 1572 Tests, 0 Fehler; MariaDB (12.3, Dev-Container) 1572 Tests, 0 Fehler, 21 übersprungen; Vitest 1278, svelte-check 0 Fehler. CI grün (Run 47620013922).
+- Brain-Validierung `319382f9` rot war ein Umgebungsfehler: Colima-VM-Platte voll (0 Byte frei, MariaDB „No more room in record file“), die roten Tests begannen bei `AccountLockTests`. Nach Platzfreigabe läuft die Suite grün. Lehre: vor MariaDB-Läufen `docker exec todo-dev-db-1 df -h /var/lib/mysql` prüfen.
+- **Nicht gemergt:** Für Code- und Security-Review fehlt ein Beleg (PR ohne Reviews, keine Review-Sitzung zu diesem Branch, nur UX-Abnahmen). 0843D13A berührt Rechte. Rückfrage ans Brain gemeldet; Merge erst nach Beleg oder Freigabe.
+- Deploy-Plan: keine Migration, keine neue Umgebungsvariable; nach Merge Image von main, `deploy/swarm/update.sh --dry-run --tag sha-<neu>`, dann Update durch Lino. Prüfen: „Für dich“ zeigt Löschanträge gebündelt, `list_deletion_requests` ohne Vollmacht `brain_mandate_required`. Apple-Teil: PR todo-apple#24, TestFlight bei Lino.
