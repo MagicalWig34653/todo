@@ -1,5 +1,12 @@
 # Status
 
+## 06.12.2026: UX-Schritt 6, Abnahme Runde 2 (Karte `CA6A7FE4`, f-23bb867c, Branch `k2/ux-s6-bilder-r2`; nur Bilder und Test, kein Deploy)
+
+- N1 behoben: Die vier Bilder `vollmacht-einschalten-*` zeigen jetzt Verbindungsname, Schalter, Projektwahl und den Knopf „Vollmacht erteilen“ (höheres Fenster bei der Aufnahme, App unverändert).
+- Test: `e2e/settings-pages.spec.ts` (`pictures`) prüft vor dem Bild, dass diese vier Elemente im Fenster liegen. `settings-pages` 20/20 grün lokal.
+- Nits N2 bis N5 bewusst offen (freiwillig; N3 würde Bestätigungstext berühren).
+- Die rote Validierung von 01:38 war ein Docker-Ausfall; Nachholen auf main liegt beim Brain.
+
 ## 06.12.2026: Flackern, Nachprüfung 1: geöffnete Karte (Karte `82DC34E0`, f-2f32e840, Branch `t3/flackern-3`; nur PWA, kein Deploy)
 
 - Befund 1 (hoch): In der geöffneten Karte klappte der Frage-/Review-Block nach dem Tippen zu; 1–2 s später kam an derselben Stelle der beantwortete Block (dazwischen zwei leere Chatfelder, kein „Rückgängig“). Jetzt `SettleSlot keep`: Die Bestätigung bleibt über dem Block, bis das Ergebnis ihn ersetzt. „Rückgängig“ steht in der Bestätigung (`extra`).
