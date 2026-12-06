@@ -18,6 +18,7 @@ test.skip(({ browserName }) => browserName !== 'chromium', 'touch emulation thro
 
 let page: Page;
 let cdp: CDPSession;
+let saved: Awaited<ReturnType<Page['context']>['storageState']> extends Promise<infer S> ? S : never;
 const json = { headers: { 'Content-Type': 'application/json' } };
 async function post<T>(path: string, data: unknown): Promise<T> {
 	const r = await page.request.post(path, { ...json, data });
@@ -29,12 +30,11 @@ const viewer = () => page.getByTestId('file-viewer');
 const pane = () => viewer().getByTestId('zoom-pane');
 const img = () => viewer().getByTestId('file-viewer-image');
 const imgWidth = async () => (await img().boundingBox())!.width;
-const level = () => viewer().getByTestId('zoom-level');
 
 async function open() {
 	await page.goto('/overview');
 	await page.getByTestId('cc-section-reviews').click();
-	await page.getByTestId('cc-reviews').getByTestId('review-row').filter({ hasText: title }).getByTestId('file-open').click();
+	await page.getByTestId('cc-reviews').getByTestId('review-row').filter({ hasText: title }).getByTestId('file-open').first().click();
 	await expect(img()).toBeVisible();
 	await expect.poll(() => img().evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);
 }
@@ -59,18 +59,31 @@ test.beforeAll(async ({ browser }) => {
 	const context = await browser.newContext({ storageState: state, viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
 	page = await context.newPage();
 	cdp = await context.newCDPSession(page);
+	// A phone has a share sheet; Chromium here has none, so the call is recorded instead.
+	await context.addInitScript(() => {
+		(navigator as any).canShare = () => true;
+		(navigator as any).share = async (data: unknown) => ((window as any).__shared = data);
+	});
+	saved = state;
 	const projectID = (await post<{ id: string }>('/v1/projects', { name: 'Zoomprojekt' })).id;
 	await showManagementView(page, projectID);
 	const taskID = (await post<{ id: string }>('/v1/tasks', { projectID, title })).id;
-	const bytes = longPng(NATURAL.w, NATURAL.h);
-	const cap = await post<{ attachmentID: string; uploadURL: string; token: string }>('/v1/attachments/begin', {
-		taskID, filename: 'langer-screenshot.png', role: 'result', mediaType: 'image/png', size: bytes.length, checksum: createHash('sha256').update(bytes).digest('hex')
-	});
-	const put = await page.request.put(cap.uploadURL, { headers: { 'Content-Type': 'application/octet-stream', Authorization: `Bearer ${cap.token}` }, data: bytes });
-	expect(put.status(), 'upload').toBe(204);
-	await post(`/v1/attachments/${cap.attachmentID}/complete`, {});
+	const upload = async (filename: string, bytes: Buffer) => {
+		const cap = await post<{ attachmentID: string; uploadURL: string; token: string }>('/v1/attachments/begin', {
+			taskID, filename, role: 'result', mediaType: 'image/png', size: bytes.length, checksum: createHash('sha256').update(bytes).digest('hex')
+		});
+		const put = await page.request.put(cap.uploadURL, { headers: { 'Content-Type': 'application/octet-stream', Authorization: `Bearer ${cap.token}` }, data: bytes });
+		expect(put.status(), 'upload').toBe(204);
+		await post(`/v1/attachments/${cap.attachmentID}/complete`, {});
+		return cap.attachmentID;
+	};
+	const ids = [
+		await upload('langer-screenshot.png', longPng(NATURAL.w, NATURAL.h)),
+		await upload('zweiter-screenshot.png', longPng(NATURAL.w, 3000)),
+		await upload('dritter-screenshot.png', longPng(NATURAL.w, 2000))
+	];
 	const me = ((await (await page.request.get('/v1/me')).json()) as { id: string }).id;
-	await post(`/v1/tasks/${taskID}/review`, { summary: 'Der lange Screenshot ist da.', reviewerID: me, agentName: 'Claude Code', attachmentIDs: [cap.attachmentID] });
+	await post(`/v1/tasks/${taskID}/review`, { summary: 'Der lange Screenshot ist da.', reviewerID: me, agentName: 'Claude Code', attachmentIDs: ids });
 });
 test.afterAll(async () => {
 	await page?.context().close();
@@ -79,7 +92,7 @@ test.afterAll(async () => {
 test('opens fitted to the width and a long picture scrolls vertically', async () => {
 	await open();
 	const box = await pane().boundingBox();
-	await expect(level()).toHaveText('Breite');
+	await expect(pane()).toHaveAttribute('data-zoom', 'fit');
 	await expect(pane()).toHaveAttribute('data-zoom', 'fit');
 	const clientWidth = await pane().evaluate((e) => e.clientWidth);
 	expect(Math.abs((await imgWidth()) - (clientWidth - 0)), 'picture fills the width').toBeLessThanOrEqual(24);
@@ -95,18 +108,18 @@ test('opens fitted to the width and a long picture scrolls vertically', async ()
 test('fixed steps: 100 %, 200 %, plus, minus and back to the width', async () => {
 	await open();
 	await viewer().getByTestId('zoom-100').click();
-	await expect(level()).toHaveText('100 %');
+	await expect(pane()).toHaveAttribute('data-zoom', '100');
 	expect(await imgWidth()).toBeCloseTo(NATURAL.w, -1);
 	await viewer().getByTestId('zoom-200').click();
-	await expect(level()).toHaveText('200 %');
+	await expect(pane()).toHaveAttribute('data-zoom', '200');
 	expect(await imgWidth()).toBeCloseTo(NATURAL.w * 2, -1);
 	expect(await pane().evaluate((e) => e.scrollWidth), 'zoomed in scrolls sideways inside the picture').toBeGreaterThan(await pane().evaluate((e) => e.clientWidth));
 	await viewer().getByTestId('zoom-out').click();
-	await expect(level()).not.toHaveText('200 %');
+	await expect(pane()).not.toHaveAttribute('data-zoom', '200');
 	await viewer().getByTestId('zoom-in').click();
-	await expect(level()).toHaveText('200 %');
+	await expect(pane()).toHaveAttribute('data-zoom', '200');
 	await viewer().getByTestId('zoom-fit').click();
-	await expect(level()).toHaveText('Breite');
+	await expect(pane()).toHaveAttribute('data-zoom', 'fit');
 	await expect(pane()).toHaveAttribute('data-zoom', 'fit');
 	await pageIsNotZoomed();
 });
@@ -125,7 +138,7 @@ test('keyboard: + - 0 zoom the picture, the buttons have names', async () => {
 	await expect(pane()).toHaveAttribute('aria-label', /Zoom/);
 });
 
-test('double tap zooms in on the spot and back; the page does not zoom', async () => {
+test('double tap goes between the width and 100 % on the spot; the page does not zoom', async () => {
 	await open();
 	const b = (await pane().boundingBox())!;
 	const x = b.x + b.width / 2;
@@ -133,12 +146,12 @@ test('double tap zooms in on the spot and back; the page does not zoom', async (
 	await tap(x, y);
 	await page.waitForTimeout(80);
 	await tap(x, y);
-	await expect(level()).toHaveText('200 %');
+	await expect(pane()).toHaveAttribute('data-zoom', '100');
 	await pageIsNotZoomed();
 	await tap(x, y);
 	await page.waitForTimeout(80);
 	await tap(x, y);
-	await expect(level()).toHaveText('Breite');
+	await expect(pane()).toHaveAttribute('data-zoom', 'fit');
 	await pageIsNotZoomed();
 });
 
@@ -173,6 +186,106 @@ test('closes with Escape, the button and a swipe down', async () => {
 	for (let i = 1; i <= 10; i++) await touch('touchMove', [{ x, y: b.y + 40 + i * 22 }]);
 	await touch('touchEnd', []);
 	await expect(viewer()).toHaveCount(0);
+});
+
+test('several pictures: counter, buttons, arrow keys and a swipe walk through them', async () => {
+	await open();
+	const count = viewer().getByTestId('file-viewer-count');
+	await expect(count).toHaveText('Bild 1 von 3');
+	await viewer().getByTestId('zoom-200').click();
+	await viewer().getByTestId('file-viewer-next').click();
+	await expect(count).toHaveText('Bild 2 von 3');
+	await expect(viewer()).toContainText('zweiter-screenshot.png');
+	await expect(pane(), 'the next picture starts at the width again').toHaveAttribute('data-zoom', 'fit');
+	await pane().focus();
+	await page.keyboard.press('ArrowRight');
+	await expect(count).toHaveText('Bild 3 von 3');
+	// The next picture's pane takes the focus as soon as it has loaded, so the arrow keys keep working.
+	await expect(pane()).toBeFocused();
+	await page.keyboard.press('ArrowRight');
+	await expect(count).toHaveText('Bild 1 von 3');
+	await viewer().getByTestId('file-viewer-prev').click();
+	await expect(count).toHaveText('Bild 3 von 3');
+	// Swipe sideways while fitted: right = previous.
+	const b = (await pane().boundingBox())!;
+	const y = b.y + b.height / 2;
+	await touch('touchStart', [{ x: b.x + 60, y }]);
+	for (let i = 1; i <= 8; i++) await touch('touchMove', [{ x: b.x + 60 + i * 30, y }]);
+	await touch('touchEnd', []);
+	await expect(count).toHaveText('Bild 2 von 3');
+	await pageIsNotZoomed();
+});
+
+test('the keyboard works at once: the zoom pane has the focus after opening', async () => {
+	await open();
+	await expect(pane()).toBeFocused();
+	await page.keyboard.press('+');
+	await expect(pane()).not.toHaveAttribute('data-zoom', 'fit');
+});
+
+test('share hands the file to the share sheet', async () => {
+	await open();
+	await viewer().getByTestId('file-viewer-share').click();
+	await expect.poll(() => page.evaluate(() => ((window as any).__shared?.files ?? [])[0]?.name)).toBe('langer-screenshot.png');
+});
+
+test('desktop: a narrow picture at 100 % is not offered twice and the level shows only when no button does', async ({ browser }) => {
+	const ctx = await browser.newContext({ storageState: saved, viewport: { width: 1280, height: 900 } });
+	const desk = await ctx.newPage();
+	await desk.goto('/overview');
+	await desk.getByTestId('cc-section-reviews').click();
+	await desk.getByTestId('cc-reviews').getByTestId('review-row').filter({ hasText: title }).getByTestId('file-open').first().click();
+	const v = desk.getByTestId('file-viewer');
+	await expect(v.getByTestId('file-viewer-image')).toBeVisible();
+	await expect(v.getByTestId('zoom-pane')).toHaveAttribute('data-zoom', 'fit');
+	await expect(v.getByTestId('zoom-100'), '"100 %" would equal "Breite"').toHaveCount(0);
+	await expect(v.getByTestId('zoom-level'), 'no second "Breite" next to the pressed button').toHaveCount(0);
+	await v.getByTestId('zoom-in').click();
+	await expect(v.getByTestId('zoom-pane')).toHaveAttribute('data-zoom', '200');
+	await expect(v.getByTestId('zoom-level')).toHaveCount(0);
+	await v.getByTestId('zoom-in').click();
+	await expect(v.getByTestId('zoom-level')).toHaveText('300 %');
+	await ctx.close();
+});
+
+test('phone: with several pictures the close button, the file name and every control are inside the 390 px screen', async () => {
+	await open();
+	const inside = async (id: string) => {
+		const b = (await viewer().getByTestId(id).boundingBox())!;
+		expect(b.x, `${id} left`).toBeGreaterThanOrEqual(0);
+		expect(b.x + b.width, `${id} right`).toBeLessThanOrEqual(390);
+		return b;
+	};
+	for (const id of ['file-viewer-close', 'file-viewer-prev', 'file-viewer-next', 'file-viewer-count', 'file-viewer-share', 'file-viewer-download']) await inside(id);
+	const name = (await viewer().locator('h2').boundingBox())!;
+	expect(name.width, 'the file name keeps room to be read').toBeGreaterThanOrEqual(120);
+	await viewer().getByTestId('file-viewer-close').click();
+	await expect(viewer()).toHaveCount(0);
+});
+
+test('phone: swiping down is hinted at the top of the picture', async () => {
+	await open();
+	await expect(viewer().getByTestId('swipe-hint')).toBeVisible();
+	await viewer().getByTestId('file-viewer-close').click();
+});
+
+test('chat: the pictures of a card chat can be walked through in the viewer, like everywhere else', async () => {
+	const projectID = ((await (await page.request.get('/v1/projects')).json()) as { id: string }[])[0].id;
+	const chatTask = (await post<{ id: string }>('/v1/tasks', { projectID, title: 'Chat mit Bildern' })).id;
+	await page.goto(`/for-you?card=task:${chatTask}`);
+	const dialog = page.getByRole('dialog');
+	for (const [i, h] of [1200, 900, 700].entries()) {
+		await dialog.getByTestId('comment-file').setInputFiles({ name: `chat-bild-${i + 1}.png`, mimeType: 'image/png', buffer: longPng(600, h) });
+		await expect(dialog.getByTestId('comment-attachment')).toHaveCount(i + 1);
+	}
+	await dialog.getByTestId('comment-attachment').first().getByRole('button').click();
+	await expect(img()).toBeVisible();
+	const count = viewer().getByTestId('file-viewer-count');
+	await expect(count).toHaveText('Bild 1 von 3');
+	await viewer().getByTestId('file-viewer-next').click();
+	await expect(count).toHaveText('Bild 2 von 3');
+	await expect(viewer()).toContainText('chat-bild-2.png');
+	await viewer().getByTestId('file-viewer-close').click();
 });
 
 test('screenshots of the viewer, long picture at the top and zoomed', async () => {

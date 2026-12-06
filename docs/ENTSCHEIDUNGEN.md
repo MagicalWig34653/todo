@@ -313,6 +313,26 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Grund: Lino (5.12.): lange Screenshots waren am Handy nicht lesbar, Zoomen zoomte die ganze Seite; PDF-Varianten zeigten „Vorschau nicht verfügbar“ ohne Weg zur Datei, und alte Entwürfe standen gleichberechtigt neben der gültigen Fassung. Ein Zoom-Bauteil für Bild und PDF verhindert zwei Fassungen derselben Bedienung.
 - Rückweg: `supersedeOlderResults` aus `requestReview` nehmen; die PWA-Teile sind einzelne Svelte-Dateien (`ZoomPane`, `VariantFile`).
 
+### Nachtrag 06.12.2026 (Abnahme f-c7fc2b1a, Nachforderung)
+
+- Entscheidung (dieselbe Lösung, keine zweite):
+  - Blättern im `FileViewer` über `siblings` (die Bilder desselben Eintrags): Zurück-/Weiter-Knöpfe, Zähler „Bild n von m“, Pfeiltasten und Wischen zur Seite, solange das Bild bei „Breite“ steht. Das nächste Bild startet wieder bei „Breite“ (`{#key file.id}`).
+  - Doppeltipp/Doppelklick wechselt Breite ↔ 100 % (nur wenn das Bild bei Breite schon 100 % erreicht, 200 %). Auf dem Desktop erscheint „100 %“ nur, wenn es sich von „Breite“ unterscheidet; die Stufe steht als Text nur, wenn keine Stufe gedrückt ist.
+  - Teilen (`navigator.share`, mit Datei wo möglich) im Kopf, nur wo die Schnittstelle existiert. Das Zoom-Feld nimmt nach dem Laden den Fokus, damit Tasten sofort wirken.
+  - Einstiege: Vorschaubilder im Überblick und das große Galeriebild öffnen den Viewer (kein neuer Tab).
+- Grund: Abnahme „Needs changes“: Blättern, Teilen, 100 %-Doppeltipp, Desktop-Leiste und Fokus fehlten oder waren falsch.
+
+### Nachtrag 06.12.2026 (Abnahme f-c7fc2b1a, Nachprüfung 1: Block)
+
+- Entscheidung (dieselbe Lösung, keine zweite):
+  - Kopf des Viewers am Handy: Dateiname, Teilen, Herunterladen und ✕ stehen in einer Zeile (Teilen/Herunterladen am Handy nur als Symbol mit Namen für Screenreader, ab `sm` mit Text); ✕ ist `shrink-0` und bleibt immer im Bild. Zurück/Zähler/Weiter stehen in einer eigenen Zeile darunter. Test: `image-viewer-zoom` „phone: … inside the 390 px screen“.
+  - Chat (`TaskComments`) gibt dem `FileViewer` die Bilder der gerade sichtbaren Chat-Einträge als `siblings`; kein eigener Viewer-Pfad.
+  - Wischen zum Schließen wird am Handy durch einen Griff (kleiner Balken) über dem Kopf angedeutet; ein Zug nach unten auf dem Griff schließt ebenfalls (sonst wäre der Hinweis gelogen). Am Desktop nicht sichtbar (`md:hidden`).
+- Grund: Abnahme „Block“: bei mehreren Bildern rutschte ✕ am Handy aus dem Bild, im Chat fehlte das Blättern.
+  - Teilen-Symbol: Kasten mit Pfeil nach oben (lucide `share`) statt drei verbundener Punkte, wie es iPhone-Nutzer vom Teilen-Blatt kennen (Abnahme f-9d506265, Befund 4).
+  - Playwright-E2E läuft nicht in der PR-CI, sondern im eigenen Workflow `e2e.yml` nach „Docker publish“ auf `main` (braucht ein Backend-Image mit frischer Datenbank je Spec); neue Specs wie `image-viewer-zoom` werden dort automatisch aufgenommen. Kein zweiter Weg in die PR-CI (Befund 3).
+- Grenze: Ein Video von einem echten iPhone mit echtem langem Screenshot kann diese Session nicht liefern (kein Gerät); belegt ist die Handy-Emulation (Chromium, Touch über CDP). Das echte Gerät bleibt bei Lino.
+
 ## 06.12.2026: Konto-Schalter „Automatische Starts erlauben“ steht unter Einstellungen › Agenten & Runner (Karte 4418B02D)
 
 - Entscheidung: Der Schalter ist ein Block oben auf der bestehenden Seite (`AutoStartAccount.svelte`, vorhandene API und Texte), keine neue Seite. Hinweise auf Karten nennen diesen Ort und verlinken ihn.
