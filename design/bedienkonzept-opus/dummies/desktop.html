@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Desktop – Bedienkonzept Opus</title>
+<link rel="stylesheet" href="dummy.css">
+<style>
+	/* Desktop 1440x900: Seitenleiste mit drei Orten + Projekten, Inspektor rechts statt Kartendialog, Befehlspalette. */
+	.screen.on { flex-direction: row; }
+	.side { width: 248px; flex: none; border-right: 1px solid var(--line); background: var(--surface); display: flex; flex-direction: column; padding: 12px 10px; gap: 2px; }
+	.side .brand { font-weight: 700; font-size: 15px; padding: 4px 8px 10px; display: flex; align-items: center; gap: 8px; }
+	.side .brand .logo { width: 22px; height: 22px; border-radius: 6px; background: var(--accent); }
+	.nv { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 0 10px; border-radius: 8px; font-size: 14px; font-weight: 500; color: var(--text); }
+	.nv .ico { width: 18px; height: 18px; color: var(--muted); }
+	.nv.on { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
+	.nv.on .ico { color: var(--accent-ink); }
+	.nv .n { margin-left: auto; font-size: 12px; color: var(--muted); }
+	.sh { font-size: 12px; font-weight: 700; color: var(--muted); padding: 14px 10px 4px; display: flex; justify-content: space-between; }
+	.nv.sub { padding-left: 30px; }
+	.quick { display: flex; gap: 6px; margin-bottom: 8px; }
+	.quick .btn { flex: 1; justify-content: flex-start; }
+	.foot { margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 8px; border-top: 1px solid var(--line); }
+	.av { width: 30px; height: 30px; border-radius: 15px; background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+	.main { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
+	.top { height: 52px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 24px; border-bottom: 1px solid var(--line); background: var(--surface); }
+	.crumb { font-size: 14px; color: var(--muted); }
+	.crumb b { color: var(--text); }
+	.content { flex: 1; overflow: hidden; padding: 24px 32px; display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+	h1 { margin: 0; font-size: 26px; letter-spacing: -.015em; }
+	.cols { display: grid; grid-template-columns: 1fr 340px; gap: 20px; min-height: 0; }
+	.stack { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+	.seg { display: inline-flex; background: var(--surface-2); border-radius: 9px; padding: 2px; }
+	.seg a { font-size: 13px; font-weight: 600; padding: 5px 12px; border-radius: 7px; color: var(--muted); }
+	.seg a.on { background: var(--seg-on); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+	.board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; min-height: 0; }
+	.lanecol { background: var(--surface-2); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+	.ttl { font-size: 14px; font-weight: 600; }
+	.prog { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
+	.prog i { display: block; height: 100%; background: var(--accent); }
+	.insp { position: absolute; top: 0; right: 0; bottom: 0; width: 520px; background: var(--bg); border-left: 1px solid var(--line); box-shadow: -10px 0 30px rgba(0,0,0,.12); display: flex; flex-direction: column; z-index: 30; }
+	.insp .head { display: flex; align-items: center; gap: 8px; padding: 12px 18px; border-bottom: 1px solid var(--line); background: var(--surface); }
+	.insp .in { padding: 18px; display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
+	.ov { position: absolute; inset: 0; background: var(--dim); z-index: 40; display: flex; align-items: flex-start; justify-content: center; padding-top: 110px; }
+	.dlg { width: 620px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 20px 60px rgba(0,0,0,.35); overflow: hidden; }
+	.pal .res { display: flex; align-items: center; gap: 10px; padding: 9px 16px; font-size: 14px; }
+	.pal .res.sel { background: var(--accent-soft); color: var(--accent-ink); }
+	.pal .grp { font-size: 12px; font-weight: 700; color: var(--muted); padding: 10px 16px 4px; }
+	.list { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; flex: none; }
+	.li { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 8px 14px; border-top: 1px solid var(--line); font-size: 14px; }
+	.li:first-child { border-top: 0; }
+	.li.on { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
+	.consent { margin: auto; width: 560px; display: flex; flex-direction: column; gap: 14px; }
+</style>
+</head>
+<body>
+
+
+<!-- ======================= Eingang ======================= -->
+<section class="screen" id="eingang" data-title="Eingang">
+	<aside class="side" data-nav="eingang"></aside>
+	<div class="main">
+		<div class="top"><span class="crumb"><b>Eingang</b></span><span class="grow"></span><span class="chip ok"><span class="live"></span>2 Agenten arbeiten</span></div>
+		<div class="content">
+			<div class="row"><h1 class="grow">Eingang</h1><span class="seg"><a class="on">Für mich · 4</a><a>Alles</a><a>Erledigt</a></span></div>
+			<div class="cols">
+				<div class="stack">
+					<div class="card"><div class="kind"><svg data-i="q" class="ico s"></svg>Rückfrage · Todolino › Apple-App<span class="chip warn" style="margin-left:auto">blockiert</span></div><div class="ttl" style="margin-top:6px;font-size:16px">Tab-Leiste auf dem iPhone: 5 Einträge mit „Agenten“ oder 4 ohne?</div><div class="small muted" style="margin-top:4px">Claude Code · vor 8 Min. · Karte 03BA</div><div class="opt"><a class="btn pri" href="#eingang">5 mit Agenten</a><a class="btn" href="#eingang">4 ohne</a><span class="field grow">Eigene Antwort …</span></div></div>
+					<div class="card"><div class="kind"><svg data-i="eye" class="ico s"></svg>Review · Todolino › PWA</div><a href="#karte" class="ttl" style="display:block;margin-top:6px;font-size:16px">Karten ohne Springen beim Beantworten</a><div class="row" style="margin-top:8px"><span class="thumb" style="width:120px;height:76px"></span><span class="thumb" style="width:120px;height:76px"></span><span class="small muted grow">Tests grün · CLS 0,069 → 0 · 3 Dateien</span></div><div class="opt"><a class="btn pri" href="#eingang">Freigeben</a><span class="field grow">Anmerkung für „Änderungen anfordern“ …</span><a class="btn" href="#karte">Änderungen</a></div></div>
+					<div class="card"><div class="kind"><svg data-i="key" class="ico s"></svg>Zugriff · Verbindung</div><div class="ttl" style="margin-top:6px;font-size:16px">Wächter (Mac mini) möchte „Formular-Backend“ bearbeiten</div><div class="small muted">3× angefragt heute · Rolle: Bearbeiten</div><div class="opt"><a class="btn pri" href="#eingang">Zulassen</a><a class="btn" href="#verbindung">Mehr Projekte …</a><a class="btn ghost" href="#eingang">Ignorieren</a></div></div>
+				</div>
+				<div class="stack">
+					<div class="card"><div class="b small">Läuft gerade</div><a href="#karte" class="row small" style="margin-top:8px"><span class="live"></span><span class="grow trunc">Bedienkonzept PWA und Swift</span><span class="muted xs">3/5</span></a><div class="prog" style="margin:6px 0 10px"><i style="width:60%"></i></div><a href="#karte" class="row small"><span class="live"></span><span class="grow trunc">Formular-Backend: Captcha</span><span class="muted xs">1/5</span></a><div class="prog" style="margin-top:6px"><i style="width:20%"></i></div><a class="btn ghost" href="#agenten" style="margin-top:6px;padding:0">Alle Agenten →</a></div>
+					<div class="card"><div class="b small">Neu seit gestern</div><div class="small" style="margin-top:6px">✓ Kanal je Aktivität erledigt</div><div class="small">✓ Projekt-Freigabe beim Anlegen</div><div class="small muted">+ 6 weitere Meldungen</div></div>
+				</div>
+			</div>
+		</div>
+	</div>
+</section>
+
+<!-- ======================= Projekt / Board ======================= -->
+<section class="screen" id="projekt" data-title="Projekt">
+	<aside class="side" data-nav="projekt"></aside>
+	<div class="main">
+		<div class="top"><span class="crumb">Projekte › <b>Todolino</b></span><span class="grow"></span><span class="seg"><a class="on">Board</a><a>Liste</a><a>Überblick</a></span><a class="btn" href="#verbindung"><svg data-i="team" class="ico s"></svg>Zugriff</a><a class="btn" href="#projekt"><svg data-i="more" class="ico s"></svg></a></div>
+		<div class="content">
+			<div class="row"><h1 class="grow">Todolino</h1><span class="small muted">7 offen · 2 Agenten aktiv · 1 Review</span></div>
+			<div class="board">
+				<div class="lanecol"><div class="row b small"><span class="grow">Offen</span><span class="muted">3</span></div>
+					<a class="card" href="#karte"><div class="ttl">Kalender: Serien bearbeiten</div><div class="row xs muted" style="margin-top:6px">morgen · !2</div></a>
+					<a class="card" href="#karte"><div class="ttl">Suche: Einstellungen finden</div></a>
+					<a class="field" href="#neu" style="color:var(--muted)"><svg data-i="plus" class="ico s"></svg>Karte hinzufügen</a></div>
+				<div class="lanecol"><div class="row b small"><span class="grow">In Arbeit</span><span class="muted">2</span></div>
+					<a class="card" href="#karte"><div class="row xs muted"><span class="live"></span>Claude Code · Mac mini</div><div class="ttl" style="margin-top:4px">Bedienkonzept PWA und Swift</div><div class="prog" style="margin-top:8px"><i style="width:60%"></i></div></a>
+					<a class="card" href="#karte"><span class="chip warn">Rückfrage</span><div class="ttl" style="margin-top:6px">Tab-Leiste iPhone</div></a></div>
+				<div class="lanecol"><div class="row b small"><span class="grow">Review</span><span class="muted">1</span></div>
+					<a class="card" href="#karte"><span class="chip acc">Review</span><div class="ttl" style="margin-top:6px">Karten ohne Springen</div><div class="row" style="margin-top:8px;gap:6px"><span class="thumb" style="width:70px;height:46px"></span><span class="thumb" style="width:70px;height:46px"></span></div></a></div>
+				<div class="lanecol"><div class="row b small"><span class="grow">Erledigt</span><span class="muted">24</span></div>
+					<a class="card" href="#karte"><div class="ttl muted">Kanal je Aktivität</div></a></div>
+			</div>
+		</div>
+	</div>
+</section>
+
+<!-- ======================= Karte im Inspektor ======================= -->
+<section class="screen" id="karte" data-title="Karte">
+	<aside class="side" data-nav="projekt"></aside>
+	<div class="main">
+		<div class="top"><span class="crumb">Projekte › <b>Todolino</b></span><span class="grow"></span><span class="seg"><a class="on">Board</a><a>Liste</a><a>Überblick</a></span></div>
+		<div class="content" style="opacity:.55">
+			<h1>Todolino</h1>
+			<div class="board" style="grid-template-columns:repeat(2,minmax(0,1fr));width:52%">
+				<div class="lanecol"><div class="b small">In Arbeit</div><div class="card"><div class="ttl">Bedienkonzept PWA und Swift</div></div></div>
+				<div class="lanecol"><div class="b small">Review</div><div class="card" style="outline:2px solid var(--accent)"><div class="ttl">Karten ohne Springen</div></div></div>
+			</div>
+		</div>
+		<div class="insp">
+			<div class="head"><span class="chip">6E89</span><span class="small muted grow">Todolino › PWA</span><a class="btn ghost" href="#karte">Großansicht</a><a class="btn ghost" href="#projekt" aria-label="Schließen"><svg data-i="x" class="ico s"></svg></a></div>
+			<div class="in">
+				<div style="font-size:22px;font-weight:700">Karten ohne Springen beim Beantworten</div>
+				<div class="card" style="border-color:var(--accent)"><div class="kind"><svg data-i="eye" class="ico s"></svg>Review wartet auf dich</div><div class="small" style="margin-top:6px">Bestätigung sofort, Karte klappt weich ein, Zurücknahme bei Fehler. CLS Frage 0,069 → 0, Review 0,059 → 0,015.</div><div class="field" style="margin-top:10px">Anmerkung (nötig für „Änderungen“) …</div><div class="opt"><a class="btn pri" href="#projekt">Freigeben</a><a class="btn" href="#projekt">Änderungen anfordern</a></div></div>
+				<div class="card"><div class="row small"><span class="live"></span><span class="b grow">Stand: Schritt 5 von 5 · Doku</span><span class="muted xs">vor 12 Min.</span></div><div class="prog" style="margin-top:8px"><i style="width:100%"></i></div><div class="row" style="margin-top:10px;gap:8px"><span class="thumb" style="width:132px;height:84px"></span><span class="thumb" style="width:132px;height:84px"></span><span class="chip"><svg data-i="img" class="ico s"></svg>+4 Bilder</span></div></div>
+				<div class="row"><span class="seg"><a class="on">Verlauf</a><a>Bericht</a><a>Pipeline</a><a>Details</a></span><span class="grow"></span><a class="btn" href="#karte"><svg data-i="play" class="ico s"></svg>An Agent geben</a></div>
+				<div class="small"><b>12:04</b> Claude Code: Tests grün (answer-no-jump 4/4)</div>
+				<div class="small"><b>11:52</b> Schritt 3 erledigt: Einklappen statt FLIP</div>
+				<div class="small muted"><b>11:30</b> Auftrag angenommen (Mac mini · todo)</div>
+			</div>
+		</div>
+	</div>
+</section>
+
+<!-- ======================= Verbindung freigeben (OAuth-Zustimmung) ======================= -->
+<section class="screen" id="verbindung" data-title="Verbindung freigeben">
+	<div class="main" style="background:var(--bg)">
+		<div class="consent">
+			<div class="row"><span class="logo" style="width:28px;height:28px;border-radius:8px;background:var(--accent)"></span><span class="b">Todolino</span></div>
+			<h1>Verbindung zulassen</h1>
+			<div class="card row" style="gap:14px"><span class="av" style="width:44px;height:44px;border-radius:12px;background:#0f766e;color:#fff"><svg data-i="mac"></svg></span><span class="grow"><span class="b">Todolino Wächter</span> <span class="chip">neu</span><br><span class="small muted">Mac mini · Anmeldung über diesen Browser · Name änderbar</span></span></div>
+			<div class="small">Darf <b>Karten lesen und bearbeiten, Fortschritt melden, Rückfragen stellen</b>.</div>
+			<div class="list">
+				<div class="li on"><span class="check on"><svg data-i="check" class="ico s"></svg></span><span class="grow">Gruppe „Agentenprojekte“<br><span class="xs" style="font-weight:400">Todolino, Apple-App, Orchestrator, Formular-Backend, Wächter · neue Projekte automatisch</span></span><span class="chip acc">wie „Brain“</span></div>
+				<div class="li"><span class="check"></span><span class="grow">Alle meine Projekte (12)</span></div>
+				<div class="li"><span class="check"></span><span class="grow">Einzelne Projekte wählen …</span><svg data-i="chev" class="ico s muted"></svg></div>
+			</div>
+			<div class="list"><div class="li"><span class="grow">Brain-Vollmacht: darf Reviews und Rückfragen für mich entscheiden</span><span class="toggle"></span></div></div>
+			<div class="row"><a class="btn pri lg" href="#eingang">Zulassen</a><a class="btn lg" href="#eingang">Ablehnen</a><span class="grow"></span><span class="xs muted">Später: Einstellungen › Verbindungen</span></div>
+		</div>
+	</div>
+</section>
+
+<!-- ======================= Einstellungen ======================= -->
+<section class="screen" id="einstellungen" data-title="Einstellungen">
+	<aside class="side" data-nav="einstellungen"></aside>
+	<div class="main">
+		<div class="top"><span class="crumb">Einstellungen › <b>Verbindungen</b></span><span class="grow"></span><span class="field" style="width:280px"><svg data-i="search" class="ico s"></svg>Einstellung suchen</span></div>
+		<div class="content" style="flex-direction:row;gap:24px">
+			<div style="width:250px;flex:none;gap:0" class="stack">
+				<div class="sec-h" style="margin-top:0">Konto</div>
+				<div class="list"><div class="li">Profil und Anmeldung</div><div class="li">Daten und Datenschutz</div></div>
+				<div class="sec-h">Agenten und Verbindungen</div>
+				<div class="list"><div class="li on">Verbindungen</div><div class="li">Geräte (Runner)</div><div class="li">Projektgruppen</div><div class="li">Einrichten</div></div>
+				<div class="sec-h">App</div>
+				<div class="list"><div class="li">Darstellung</div><div class="li">Mitteilungen und E-Mail</div></div>
+				<div class="sec-h">Zusammenarbeit</div>
+				<div class="list"><div class="li">Teams und Freigaben</div></div>
+				<div class="sec-h">Verwaltung (Admin)</div>
+				<div class="list"><div class="li">Konten und Einladungen</div><div class="li">Server und System</div></div>
+			</div>
+			<div class="stack grow">
+				<h1>Verbindungen</h1>
+				<div class="small muted">Wer in deinem Namen arbeitet: Apps, Agenten und Geräte. Je Verbindung: Projekte, Rolle, Brain-Vollmacht.</div>
+				<div class="list">
+					<div class="li"><span class="av" style="background:#4f46e5;color:#fff"><svg data-i="bot" class="ico s"></svg></span><span class="grow"><b>Brain</b> · Orchestrator<br><span class="xs muted">Gruppe „Agentenprojekte“ · Vollmacht aktiv · zuletzt vor 1 Min.</span></span><span class="chip ok">Vollmacht</span><a class="btn" href="#verbindung">Bearbeiten</a></div>
+					<div class="li"><span class="av" style="background:#0f766e;color:#fff"><svg data-i="mac" class="ico s"></svg></span><span class="grow"><b>Todolino Wächter</b> · Mac mini<br><span class="xs muted">Gruppe „Agentenprojekte“ · 1 offene Anfrage</span></span><span class="chip warn">Anfrage</span><a class="btn" href="#verbindung">Bearbeiten</a></div>
+					<div class="li"><span class="av" style="background:#334155;color:#fff"><svg data-i="cmd" class="ico s"></svg></span><span class="grow"><b>Claude Code</b> · MacBook<br><span class="xs muted">3 Projekte · zuletzt gestern</span></span><a class="btn" href="#verbindung">Bearbeiten</a></div>
+				</div>
+				<div class="row"><a class="btn" href="#verbindung"><svg data-i="plus" class="ico s"></svg>Verbindung einrichten</a><span class="small muted">MCP-Befehl, GitHub, Webhook liegen unter „Einrichten“.</span></div>
+			</div>
+		</div>
+	</div>
+</section>
+
+<!-- ======================= Neu (Schnellerfassung) ======================= -->
+<section class="screen" id="neu" data-title="Neue Aufgabe">
+	<aside class="side" data-nav="projekt"></aside>
+	<div class="main">
+		<div class="top"><span class="crumb">Projekte › <b>Todolino</b></span></div>
+		<div class="content"><h1>Todolino</h1></div>
+		<div class="ov">
+			<div class="dlg">
+				<div style="padding:16px 18px 6px" class="row"><span class="b grow">Neue Karte</span><kbd>N</kbd></div>
+				<div style="padding:6px 18px"><div class="field" style="color:var(--text);font-size:17px;min-height:48px">Tab-Leiste prüfen morgen !2 #Apple-App</div></div>
+				<div style="padding:6px 18px" class="row"><span class="chip acc"><svg data-i="folder" class="ico s"></svg>Todolino › Apple-App</span><span class="chip acc"><svg data-i="cal" class="ico s"></svg>morgen</span><span class="chip warn">Priorität 2</span><span class="grow"></span><span class="xs muted">erkannt</span></div>
+				<div style="padding:6px 18px" class="row"><span class="field grow">Beschreibung (optional) …</span></div>
+				<div style="padding:10px 18px 16px" class="row"><span class="row small"><span class="toggle"></span>An Agent geben (Claude Code · Mac mini)</span><span class="grow"></span><a class="btn" href="#projekt">Abbrechen</a><a class="btn pri" href="#karte">Anlegen <kbd style="margin-left:4px">↵</kbd></a></div>
+			</div>
+		</div>
+	</div>
+</section>
+
+<!-- ======================= Suche / Befehlspalette ======================= -->
+<section class="screen" id="suche" data-title="Suche">
+	<aside class="side" data-nav="eingang"></aside>
+	<div class="main">
+		<div class="top"><span class="crumb"><b>Eingang</b></span></div>
+		<div class="content"><h1>Eingang</h1></div>
+		<div class="ov">
+			<div class="dlg pal">
+				<div style="padding:12px 16px;border-bottom:1px solid var(--line)" class="row"><svg data-i="search" class="ico"></svg><span class="grow" style="font-size:17px">brain</span><kbd>esc</kbd></div>
+				<div class="grp">Karten</div>
+				<a class="res sel" href="#karte"><svg data-i="check" class="ico s"></svg><span class="grow">Brain-Vollmacht bei Neuanmeldung</span><span class="xs">Todolino</span><kbd>↵</kbd></a>
+				<a class="res" href="#karte"><svg data-i="check" class="ico s"></svg><span class="grow">Brain-Kanal: Sprachnachrichten</span><span class="xs muted">Apple-App</span></a>
+				<div class="grp">Projekte</div>
+				<a class="res" href="#projekt"><svg data-i="folder" class="ico s"></svg><span class="grow">Orchestrator (Brain)</span></a>
+				<div class="grp">Einstellungen</div>
+				<a class="res" href="#einstellungen"><svg data-i="link" class="ico s"></svg><span class="grow">Verbindungen › Brain › Vollmacht</span></a>
+				<div class="grp">Befehle</div>
+				<a class="res" href="#agenten"><svg data-i="mic" class="ico s"></svg><span class="grow">Nachricht an Brain senden</span><kbd>B</kbd></a>
+				<a class="res" href="#neu"><svg data-i="plus" class="ico s"></svg><span class="grow">Neue Karte „brain“</span><kbd>N</kbd></a>
+				<div class="row xs muted" style="padding:8px 16px;border-top:1px solid var(--line)"><span class="grow">↑↓ wählen · ↵ öffnen · ⌘↵ im Inspektor</span><span>Filter: <b>Wartet auf mich</b>, <b>Überfällig</b></span></div>
+			</div>
+		</div>
+	</div>
+</section>
+
+<!-- ======================= Agenten ======================= -->
+<section class="screen" id="agenten" data-title="Agenten">
+	<aside class="side" data-nav="agenten"></aside>
+	<div class="main">
+		<div class="top"><span class="crumb"><b>Agenten</b></span><span class="grow"></span><span class="seg"><a class="on">Jetzt</a><a>Läufe</a><a>Brain</a><a>Kosten</a></span></div>
+		<div class="content">
+			<h1>Agenten</h1>
+			<div class="board" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+				<div class="card"><div class="row small"><span class="live"></span><span class="b grow">Claude Code · Mac mini</span><span class="xs muted">18 Min.</span></div><a href="#karte" class="ttl" style="display:block;margin-top:6px">Bedienkonzept PWA und Swift</a><div class="prog" style="margin-top:8px"><i style="width:60%"></i></div><div class="xs muted" style="margin-top:6px">Schritt 3/5 · Screenshots rendern</div></div>
+				<div class="card"><div class="row small"><span class="live"></span><span class="b grow">Codex · MacBook</span><span class="xs muted">4 Min.</span></div><a href="#karte" class="ttl" style="display:block;margin-top:6px">Formular-Backend: Captcha</a><div class="prog" style="margin-top:8px"><i style="width:20%"></i></div></div>
+				<div class="card"><div class="kind"><svg data-i="mac" class="ico s"></svg>Wächter</div><div class="small" style="margin-top:6px">Kontingent grün · Codex frei · Platte 212 GB</div><div class="xs muted" style="margin-top:4px">Geräte verwalten: Einstellungen › Geräte</div></div>
+			</div>
+			<div class="card"><div class="row"><span class="b grow">Brain</span><span class="field" style="width:60%"><svg data-i="mic" class="ico s"></svg>Nachricht an Brain …</span></div></div>
+		</div>
+	</div>
+</section>
+
+<!-- ======================= Planen ======================= -->
+<section class="screen" id="planen" data-title="Planen">
+	<aside class="side" data-nav="planen"></aside>
+	<div class="main">
+		<div class="top"><span class="crumb"><b>Planen</b></span><span class="grow"></span><span class="seg"><a class="on">Heute</a><a>Anstehend</a><a>Kalender</a><a>Ohne Datum</a></span></div>
+		<div class="content"><h1>Heute</h1>
+			<div class="list" style="max-width:760px">
+				<a class="li" href="#karte"><span class="check"></span><span class="grow">Tab-Leiste prüfen<br><span class="xs muted">Todolino › Apple-App · 10:00</span></span></a>
+				<a class="li" href="#karte"><span class="check"></span><span class="grow">Rechnung Server<br><span class="xs muted">Haushalt</span></span><span class="chip warn">gestern</span></a>
+				<a class="li" href="#karte"><span class="check"></span><span class="grow">Formular-Backend deployen (Lino)</span></a>
+			</div>
+		</div>
+	</div>
+</section>
+
+<script>
+	// Gemeinsame Seitenleiste: drei Orte, Projekte, Konto unten. Vor dummy.js, damit die Symbole mit gefuellt werden.
+	const sideHTML = (on) => `
+		<div class="brand"><span class="logo"></span>Todolino</div>
+		<div class="quick"><a class="btn" href="#neu"><svg data-i="plus"></svg>Neu <kbd style="margin-left:auto">N</kbd></a><a class="btn" href="#suche"><svg data-i="search"></svg><kbd style="margin-left:auto">⌘K</kbd></a></div>
+		<a class="nv ${on === 'eingang' ? 'on' : ''}" href="#eingang"><svg data-i="inbox"></svg>Eingang<span class="badge" style="margin-left:auto">4</span></a>
+		<a class="nv ${on === 'planen' ? 'on' : ''}" href="#planen"><svg data-i="cal"></svg>Planen<span class="n">3</span></a>
+		<a class="nv ${on === 'agenten' ? 'on' : ''}" href="#agenten"><svg data-i="bot"></svg>Agenten<span class="n"><span class="live"></span> 2</span></a>
+		<div class="sh"><span>Favoriten</span></div>
+		<a class="nv ${on === 'projekt' ? 'on' : ''}" href="#projekt"><span class="dot" style="background:#4f46e5"></span>Todolino<span class="n">7</span></a>
+		<a class="nv" href="#projekt"><span class="dot" style="background:#16a34a"></span>Formular-Backend<span class="n">3</span></a>
+		<div class="sh"><span>Projekte</span><span>+</span></div>
+		<a class="nv" href="#projekt"><span class="dot" style="background:#4f46e5"></span>Todolino</a>
+		<a class="nv sub" href="#projekt"><span class="dot" style="background:#7c3aed"></span>Apple-App</a>
+		<a class="nv" href="#projekt"><span class="dot" style="background:#d97706"></span>Orchestrator</a>
+		<a class="nv" href="#projekt"><span class="dot" style="background:#db2777"></span>Rezeptbuch</a>
+		<div class="sh"><span>Mit mir geteilt</span></div>
+		<a class="nv" href="#projekt"><span class="dot" style="background:#0891b2"></span>Vereinsseite</a>
+		<a class="foot" href="#einstellungen"><span class="av">LL</span><span class="grow small b">Lino Laske</span><svg data-i="gear" class="${on === 'einstellungen' ? '' : 'muted'}"></svg></a>`;
+	document.querySelectorAll('aside.side').forEach((a) => (a.innerHTML = sideHTML(a.dataset.nav)));
+</script>
+<script src="dummy.js"></script>
+</body>
+</html>
