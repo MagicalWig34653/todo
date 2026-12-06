@@ -272,6 +272,15 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - `taskID` lieferte die Runner-Auftragsliste schon (`AgentJobDTO`); die PWA verlinkt den Auftrag jetzt mit der Karte (Kartenfenster, Deep-Link `?card=task:<id>`).
 - Grund: Bisher ließ sich nur das ganze Gerät widerrufen; ein Mac mit mehreren Repositories verlor damit alle Projekte.
 
+## ChatGPT als MCP-Client: Origin und Basic-Auth (05.12.2026, Karte D59716DA)
+
+- Entscheidung:
+  - `/mcp` lässt neben RP-Origin und Issuer die Origins gehosteter MCP-Clients zu (`MCPController.clientOrigins`: `https://chatgpt.com`, `https://chat.openai.com`). Andere Browser-Origins bleiben `403`.
+  - Der Token-Endpunkt nimmt `client_id` auch als HTTP-Basic-Benutzername mit leerem Secret; widersprechen sich Formular und Basic, `invalid_client`.
+  - Keine ChatGPT-eigene Projektpflicht und keine Kundenprojekt-Sperre: Lino 4.12. 14:50 „Kubus kann drinnen bleiben“. ChatGPT-Verbindungen folgen der normalen Freigabe (ADR 0037).
+- Grund: Nach der Freigabe kam kein `/mcp`-Aufruf mit Token an (Grant 575C1152, `lastUsedAt` leer). Beide Änderungen beseitigen je einen Kandidaten dafür; Quellen und Gegenbelege stehen in STATUS 05.12. Live-Logs waren ohne Eingriff nicht lesbar. Der Origin-Schutz richtet sich gegen DNS-Rebinding aus dem Browser; die zugelassenen Origins gehören OpenAI, und `/mcp` verlangt weiter ein Bearer-Token.
+- Rückweg: `clientOrigins` in einer Zeile; Basic-Zweig im Token-Endpunkt.
+
 ## Bildansicht mit einem gemeinsamen Zoom-Bauteil; Review-Dateien eindeutig (05.12.2026, Karten 992DDF0D und BE8064D1)
 
 - Entscheidung:
