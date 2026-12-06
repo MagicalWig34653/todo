@@ -1,0 +1,68 @@
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { t } from '#lib/i18n/index.js';
+	import { phoneEntry } from '#lib/phoneEntry.svelte.js';
+	import type { PhoneFocus } from '#lib/phoneCall.js';
+	import Phone from '@lucide/svelte/icons/phone';
+	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+
+	/**
+	 * "Mit dem Brain sprechen" (card 18ADA170). `sidebar`: row above the areas with the state line below; `header`: phone head,
+	 * a pill with the words (`compact`: icon only when a project toolbar needs the room); `card`: on an open question, talks
+	 * about exactly that one (`focus`); `head`: head of #brain. Never hidden: what is missing stands in the line or in the
+	 * explanation behind the tap.
+	 */
+	interface Props {
+		variant: 'sidebar' | 'header' | 'card' | 'head';
+		focus?: PhoneFocus;
+		compact?: boolean;
+	}
+	let { variant, focus, compact = false }: Props = $props();
+
+	onMount(() => void phoneEntry.load());
+
+	const blocked = $derived(phoneEntry.state !== 'ready');
+	// Cards repeat in lists: they only say what blocks; the Mac line stays with the sidebar and the consent.
+	const showNote = $derived(variant === 'sidebar' ? phoneEntry.note !== null : variant === 'card' && blocked);
+	const noteID = $derived(`phone-entry-note-${variant}-${focus?.id ?? 'x'}`);
+	const label = $derived(variant === 'card' ? t('phone.button.question.a11y') : t('phone.button.a11y'));
+	const classes = $derived(
+		{
+			sidebar: 'text-ui-accent-ink border-ui-accent/40 hover:bg-ui-accent-soft flex min-h-10 w-full items-center gap-2.5 rounded-lg border px-2.5 text-left text-sm font-semibold',
+			header:
+				'text-ui-accent-ink border-ui-accent/40 hover:bg-ui-accent-soft focus-visible:ring-ring/60 inline-flex h-10 min-w-10 items-center justify-center gap-2 rounded-full border px-3 text-sm font-semibold outline-none focus-visible:ring-2 menu:hidden',
+			card: 'text-ui-accent-ink border-ui-accent/40 hover:bg-ui-accent-soft inline-flex min-h-9 max-w-full items-center gap-2 rounded-lg border px-2.5 text-sm font-medium',
+			head: 'text-ui-accent-ink border-ui-accent/40 hover:bg-ui-accent-soft inline-flex min-h-9 items-center gap-2 rounded-lg border px-3 text-sm font-medium'
+		}[variant]
+	);
+</script>
+
+{#snippet button()}
+	<button
+		type="button"
+		class={classes}
+		data-testid={variant === 'card' ? 'question-talk' : variant === 'head' ? 'brain-call' : 'phone-entry'}
+		data-state={phoneEntry.state}
+		aria-label={label}
+		aria-describedby={showNote ? noteID : undefined}
+		title={variant === 'header' && compact ? t('phone.button') : undefined}
+		onclick={() => phoneEntry.open(focus)}
+	>
+		<Phone class="size-[18px] shrink-0" aria-hidden="true" />
+		{#if !(variant === 'header' && compact)}<span class="min-w-0 truncate">{t(variant === 'card' ? 'phone.button.question' : 'phone.button')}</span>{/if}
+	</button>
+{/snippet}
+
+{#if variant === 'sidebar' || variant === 'card'}
+	<div class={['flex min-w-0 flex-col gap-1', variant === 'sidebar' && 'w-full']}>
+		{@render button()}
+		{#if showNote}
+			<p id={noteID} class={['flex items-start gap-1.5 px-1 text-xs', blocked ? 'text-foreground/80' : 'text-muted-foreground']} data-testid="phone-entry-note" data-state={phoneEntry.state}>
+				{#if blocked}<TriangleAlert class="text-warning mt-px size-3.5 shrink-0" aria-hidden="true" />{/if}
+				<span>{t(phoneEntry.note as 'phone.entry.note.macOffline')}</span>
+			</p>
+		{/if}
+	</div>
+{:else}
+	{@render button()}
+{/if}

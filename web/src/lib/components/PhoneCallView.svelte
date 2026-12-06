@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
 	import { t } from '#lib/i18n/index.js';
-	import { capsuleTone, euro, euroSpoken, phase, routeName, type PhoneFailure } from '#lib/phoneCall.js';
+	import { capsuleTone, euro, euroSpoken, phase, routeName, type PhoneFailure, type PhoneFocus } from '#lib/phoneCall.js';
 	import { PhoneSession } from '#lib/phoneSession.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import Cloud from '@lucide/svelte/icons/cloud';
@@ -26,7 +26,7 @@
 	 * OpenAI). Covers the brain view; title and duration on top, the route capsule below, hints, the status in the middle with
 	 * the current agenda entry, three round buttons at the bottom. `onclose` returns to #brain.
 	 */
-	let { onclose }: { onclose: () => void } = $props();
+	let { onclose, focus }: { onclose: () => void; focus?: PhoneFocus } = $props();
 
 	const call = new PhoneSession();
 	const view = $derived(call.view);
@@ -75,7 +75,7 @@
 	let tick: ReturnType<typeof setInterval> | undefined;
 	onMount(() => {
 		root?.focus();
-		void call.start();
+		void call.start(focus);
 		// The duration starts with Z2 (concept 3.2, Ladezustand).
 		tick = setInterval(() => {
 			if (!ended && now !== 'connecting') seconds += 1;
@@ -103,7 +103,7 @@
 
 <div
 	bind:this={root}
-	class="bg-background fixed inset-0 z-50 flex flex-col overflow-y-auto outline-none"
+	class="bg-background fixed inset-0 z-[70] flex flex-col overflow-y-auto outline-none"
 	role="dialog"
 	aria-modal="true"
 	aria-labelledby="phone-title"

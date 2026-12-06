@@ -36,8 +36,8 @@ failed=
 for spec in "$@"; do
   export DB_NAME="$scratch/$spec.sqlite"; rm -f "$DB_NAME"
   unset OPENAI_API_KEY TODO_OPENAI_BASE_URL
-  # phone-call needs the OpenAI Realtime stand-in (never a real call): WebSocket 18091 for the backend, control 18092 for the spec.
-  if [ "$spec" = phone-call ]; then
+  # phone-call and phone-entry need the OpenAI Realtime stand-in (never a real call): WebSocket 18091 for the backend, control 18092 for the spec.
+  if [ "$spec" = phone-call ] || [ "$spec" = phone-entry ]; then
     python3 -I scripts/realtime-mock.py 18091 18092 e2e-test-key 2>"$scratch/realtime-mock.log" & mock_pid=$!
     export OPENAI_API_KEY=e2e-test-key TODO_OPENAI_BASE_URL=http://127.0.0.1:18091
   fi

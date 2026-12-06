@@ -9,6 +9,7 @@ import {
 	streamURL,
 	type PhoneConversation,
 	type PhoneFailure,
+	type PhoneFocus,
 	type PhoneView
 } from './phoneCall.js';
 
@@ -33,9 +34,9 @@ export class PhoneSession {
 	private closed = false;
 	private endTimer: ReturnType<typeof setTimeout> | null = null;
 
-	async start() {
+	async start(focus?: PhoneFocus) {
 		try {
-			this.conversation = await api.startConversation();
+			this.conversation = await api.startConversation(focus);
 		} catch (e) {
 			const err = e instanceof ApiError ? e : new ApiError(0);
 			return this.fail(err.status === 0 ? 'unreachable' : failureOf(err.status, err.reason));

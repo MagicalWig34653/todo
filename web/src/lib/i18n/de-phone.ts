@@ -1,9 +1,25 @@
 // German strings of the conversation "Fragen klären per Gespräch" (card C40D42B2). Same wording as the Apple app (card 48BD0E19,
 // Localizable.xcstrings `phone.*`) and concept 046BF783 3.2 to 3.7; the word "Deckel" never appears in the interface (3.10).
 export const dePhone = {
-	'brain.emptyHintCall': 'Für ein Gespräch tippe oben auf „Gespräch“.',
-	'phone.button': 'Gespräch',
-	'phone.button.a11y': 'Gespräch beginnen',
+	'brain.emptyHintCall': 'Zum Sprechen tippe oben auf „Mit dem Brain sprechen“.',
+	'phone.button': 'Mit dem Brain sprechen',
+	'phone.button.a11y': 'Mit dem Brain sprechen',
+	'phone.button.question': 'Mit dem Brain sprechen',
+	'phone.button.question.a11y': 'Mit dem Brain über diese Frage sprechen',
+	// Entry "Mit dem Brain sprechen" (card 18ADA170): always visible; what is missing is said, never hidden.
+	'phone.entry.note.macOffline': 'Mac offline: Das Brain liest deine Antworten, sobald der Mac wieder online ist.',
+	'phone.entry.note.notAllowed': 'Nicht freigeschaltet. Tippen für Details.',
+	'phone.entry.note.noRoute': 'Noch nicht eingerichtet. Tippen für Details.',
+	'phone.entry.note.limitReached': 'Monatsgrenze erreicht. Weiter mit Text.',
+	'phone.entry.write': 'Dem Brain schreiben',
+	'phone.entry.close': 'Schließen',
+	'phone.entry.notAllowed.title': 'Gespräche sind für dich nicht freigeschaltet',
+	'phone.entry.notAllowed.text': '{who} kann Gespräche für dich freischalten. Schreiben kannst du dem Brain jederzeit.',
+	'phone.entry.noRoute.title': 'Gespräche sind noch nicht eingerichtet',
+	'phone.entry.noRoute.text': 'Auf dem Server fehlt der Zugang zu OpenAI. {who} kann das einrichten. Schreib dem Brain so lange.',
+	'phone.entry.limitReached.title': 'Monatsgrenze erreicht',
+	'phone.entry.limitReached.text': 'Deine Monatsgrenze für OpenAI ist erreicht ({amount}). {who} kann sie anheben. Bis dahin geht es mit Text weiter.',
+	'phone.entry.who.fallback': 'Die Verwaltung',
 	'phone.title': 'Gespräch',
 	'phone.consent.title': 'Gespräch über OpenAI',
 	'phone.consent.message':

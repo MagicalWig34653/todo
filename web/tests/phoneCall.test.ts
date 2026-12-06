@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	capsuleTone,
+	entryState,
 	euro,
 	euroSpoken,
 	failureOf,
@@ -116,4 +117,16 @@ describe('phone call state (card C40D42B2)', () => {
 		expect(resample(new Float32Array(4800), 48000, 24000).length).toBe(2400);
 		expect(fromPCM16Base64(toPCM16Base64(new Float32Array(960), 48000)).length).toBe(480);
 	});
+});
+
+describe('entryState (entry "Mit dem Brain sprechen", card 18ADA170)', () => {
+	const ok = { allowed: true, routeConfigured: true, brainReachable: true, usage: { usedCents: 0, limitCents: 500, warning: false, reached: false, label: '0 € von 5 €' } };
+	it('is ready while loading or unknown: the start names the reason', () => expect(entryState(null)).toBe('ready'));
+	it('is ready with the right, the key and room left', () => expect(entryState(ok)).toBe('ready'));
+	it('says notAllowed first, then noRoute, then limitReached', () => {
+		expect(entryState({ ...ok, allowed: false, routeConfigured: false })).toBe('notAllowed');
+		expect(entryState({ ...ok, routeConfigured: false })).toBe('noRoute');
+		expect(entryState({ ...ok, usage: { ...ok.usage, reached: true } })).toBe('limitReached');
+	});
+	it('does not block when only the Mac is away', () => expect(entryState({ ...ok, brainReachable: false })).toBe('ready'));
 });

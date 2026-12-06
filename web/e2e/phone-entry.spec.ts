@@ -1,0 +1,191 @@
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { expect, test, type Page } from '@playwright/test';
+import { signedInPage } from './support/session';
+
+// Card 18ADA170 (Lino 6.12., "Erstmal ist die Funktion komplett versteckt, auch in der PWA"): a visible entry "Mit dem Brain
+// sprechen" in the sidebar (desktop), the header (phone) and on every open question; people without the right, with the monthly
+// limit reached or with the Mac offline see why instead of nothing (concept 046BF783, variant A). The conversation screen itself
+// is card 484EFAA9; here only that it opens (and for which question). Real backend; OpenAI Realtime is the stand-in
+// scripts/realtime-mock.py (OPENAI_API_KEY=e2e-test-key, see phone-call.spec.ts). Chromium only (passkey, fake microphone).
+// Pictures (light and dark, 390 and 1280) go to E2E_SHOTS.
+const SHOTS = process.env.E2E_SHOTS;
+test.describe.configure({ mode: 'serial' });
+test.use({ launchOptions: { args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] } });
+const json = { headers: { 'Content-Type': 'application/json' } };
+const WORDING = 'Mit dem Brain sprechen';
+let admin: Page;
+let guest: Page;
+let guestID = '';
+let projectID = '';
+let taskID = '';
+let questionID = '';
+let secondQuestionID = '';
+
+const entry = (p: Page) => p.getByTestId('phone-entry').filter({ visible: true });
+const note = (p: Page) => p.getByTestId('phone-entry-note').filter({ visible: true });
+const explain = (p: Page) => p.getByTestId('phone-entry-explain');
+const noOverflow = async (p: Page) => expect(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+async function api<T>(p: Page, method: 'post' | 'get' | 'put', url: string, data?: unknown): Promise<T> {
+	const r = await p.request[method](url, method === 'get' ? undefined : { ...json, data: data ?? {} });
+	expect(r.ok(), `${method} ${url}: ${r.status()} ${await r.text()}`).toBeTruthy();
+	return (await r.json()) as T;
+}
+
+async function shot(p: Page, name: string) {
+	if (!SHOTS) return;
+	const size = p.viewportSize()!;
+	for (const scheme of ['light', 'dark'] as const) {
+		for (const [w, h] of [[1280, 860], [390, 844]] as const) {
+			await p.setViewportSize({ width: w, height: h });
+			await p.emulateMedia({ colorScheme: scheme });
+			await p.waitForTimeout(400);
+			await noOverflow(p);
+			await p.screenshot({ path: join(SHOTS, `${name}-${scheme}-${w}.png`), animations: 'disabled' });
+		}
+	}
+	await p.emulateMedia({ colorScheme: 'light' });
+	await p.setViewportSize(size);
+}
+
+test.beforeAll(async ({ browser }) => {
+	test.skip(browser.browserType().name() !== 'chromium', 'passkey and fake microphone need Chromium');
+	if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+	admin = await signedInPage(browser, 'Lino Einstieg');
+	await admin.context().grantPermissions(['microphone']);
+	projectID = (await api<{ id: string }>(admin, 'post', '/v1/projects', { name: 'Website' })).id;
+	taskID = (await api<{ id: string }>(admin, 'post', '/v1/tasks', { projectID, title: 'Startseite' })).id;
+	questionID = (await api<{ id: string }>(admin, 'post', `/v1/tasks/${taskID}/questions`, { prompt: 'Welche Farbe bekommt der Kopf?', options: ['Blau', 'Grün'] })).id;
+	const other = (await api<{ id: string }>(admin, 'post', '/v1/tasks', { projectID, title: 'Impressum' })).id;
+	secondQuestionID = (await api<{ id: string }>(admin, 'post', `/v1/tasks/${other}/questions`, { prompt: 'Wer steht im Impressum?' })).id;
+	// A second person without the right "Sprache nutzen", invited into the project.
+	const invite = await api<{ token: string }>(admin, 'post', '/v1/invitations', {});
+	guest = await signedInPage(browser, 'Vaty Einstieg', invite.token);
+	guestID = (await api<{ id: string }>(guest, 'get', '/v1/me')).id;
+});
+test.afterAll(async () => {
+	await admin?.context().close();
+	await guest?.context().close();
+});
+
+test('desktop: the sidebar has a fixed button "Mit dem Brain sprechen" and says that the Mac is offline', async () => {
+	await admin.setViewportSize({ width: 1280, height: 860 });
+	await admin.goto('/');
+	const nav = admin.getByRole('navigation', { name: 'Seitenleiste' });
+	const button = nav.getByTestId('phone-entry');
+	await expect(button).toBeVisible();
+	await expect(button).toHaveText(new RegExp(WORDING));
+	await expect(button).toBeEnabled();
+	// No Mac runner reports the capability "sprache" in this stack: said next to the button, not hidden.
+	await expect(nav.getByTestId('phone-entry-note')).toContainText('Mac offline');
+	await expect(nav.getByTestId('phone-entry-note')).toContainText('Das Brain liest deine Antworten, sobald der Mac wieder online ist');
+	await shot(admin, 'entry-sidebar-macoffline');
+});
+
+test('phone: the header has the entry on every screen, labelled and finger-sized', async () => {
+	await admin.setViewportSize({ width: 390, height: 844 });
+	for (const path of ['/', '/projects', '/brain']) {
+		await admin.goto(path);
+		const button = admin.getByTestId('app-header').getByTestId('phone-entry');
+		await expect(button, path).toBeVisible();
+		await expect(button).toHaveAccessibleName(new RegExp(WORDING));
+		const box = (await button.boundingBox())!;
+		expect(box.height).toBeGreaterThanOrEqual(40);
+		await noOverflow(admin);
+	}
+	await shot(admin, 'entry-header-phone');
+});
+
+test('the entry asks for consent once, then opens the conversation', async () => {
+	await admin.setViewportSize({ width: 1280, height: 860 });
+	await admin.goto('/');
+	await admin.getByRole('navigation', { name: 'Seitenleiste' }).getByTestId('phone-entry').click();
+	const consent = admin.getByTestId('phone-consent');
+	await expect(consent).toContainText('Dein Server schickt den Ton und die Fragetexte an OpenAI');
+	await consent.getByRole('button', { name: 'Einverstanden' }).click();
+	await expect(admin.getByTestId('phone-call')).toBeVisible();
+	await admin.getByRole('button', { name: 'Gespräch beenden' }).click();
+	await admin.getByRole('button', { name: 'Fertig' }).click();
+	await expect(admin.getByTestId('phone-call')).toHaveCount(0);
+});
+
+test('a card with an open question has "Mit dem Brain sprechen" for exactly this question', async () => {
+	await admin.setViewportSize({ width: 390, height: 844 });
+	await admin.goto(`/project/${projectID}?card=task:${taskID}`);
+	const dialog = admin.getByTestId('card-dialog');
+	const talk = dialog.getByTestId('question').getByTestId('question-talk');
+	await expect(talk).toBeVisible();
+	await expect(talk).toHaveText(/Mit dem Brain sprechen/);
+	await shot(admin, 'entry-question-card');
+	const started = admin.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/v1/voice/conversations'));
+	await talk.click();
+	const response = await started;
+	expect(response.request().postDataJSON().focus).toEqual({ kind: 'question', id: questionID });
+	await expect(admin.getByTestId('phone-call')).toBeVisible();
+	// The server fixed an agenda of exactly this question, although a second one is open.
+	const conversation = (await response.json()) as { id: string; agenda: { total: number } };
+	expect(conversation.agenda.total).toBe(1);
+	const items = await api<{ items: { id: string }[] }>(admin, 'get', `/v1/voice/conversations/${conversation.id}/agenda`);
+	expect(items.items.map((i) => i.id)).toEqual([questionID]);
+	expect(items.items.map((i) => i.id)).not.toContain(secondQuestionID);
+	await admin.getByRole('button', { name: 'Gespräch beenden' }).click();
+	await admin.getByRole('button', { name: 'Fertig' }).click();
+});
+
+test('without the right: the entry stays, and says in plain words why and who can change it', async () => {
+	await guest.setViewportSize({ width: 1280, height: 860 });
+	await guest.goto('/');
+	const nav = guest.getByRole('navigation', { name: 'Seitenleiste' });
+	await expect(nav.getByTestId('phone-entry')).toBeVisible();
+	await expect(nav.getByTestId('phone-entry-note')).toContainText('Nicht freigeschaltet');
+	await nav.getByTestId('phone-entry').click();
+	await expect(explain(guest)).toBeVisible();
+	await expect(explain(guest)).toContainText('Gespräche sind für dich nicht freigeschaltet');
+	await expect(explain(guest)).toContainText('Lino Einstieg kann Gespräche für dich freischalten');
+	await expect(explain(guest)).toContainText('Schreiben kannst du dem Brain jederzeit');
+	await expect(guest.getByTestId('phone-call')).toHaveCount(0);
+	await shot(guest, 'entry-not-allowed');
+	await explain(guest).getByTestId('phone-entry-close').click();
+	await expect(explain(guest)).toHaveCount(0);
+	// The same on an open question inside the card window, which makes the page behind it inert: the explanation still works.
+	const ownProject = (await api<{ id: string }>(guest, 'post', '/v1/projects', { name: 'Eigenes' })).id;
+	const ownTask = (await api<{ id: string }>(guest, 'post', '/v1/tasks', { projectID: ownProject, title: 'Eigene Karte' })).id;
+	await api(guest, 'post', `/v1/tasks/${ownTask}/questions`, { prompt: 'Soll das rot sein?' });
+	await guest.goto(`/project/${ownProject}?card=task:${ownTask}`);
+	const talk = guest.getByTestId('card-dialog').getByTestId('question-talk');
+	await expect(talk).toBeVisible();
+	await expect(guest.getByTestId('card-dialog').getByTestId('phone-entry-note')).toContainText('Nicht freigeschaltet');
+	await talk.click();
+	await expect(explain(guest)).toContainText('Gespräche sind für dich nicht freigeschaltet');
+	await explain(guest).getByTestId('phone-entry-close').click();
+	await expect(explain(guest)).toHaveCount(0);
+});
+
+test('monthly limit reached: text only, said at the entry and on the question', async () => {
+	await api(admin, 'put', '/v1/voice/grants', { principalType: 'person', principalID: guestID, monthlyLimitCents: 0 });
+	await guest.setViewportSize({ width: 1280, height: 860 });
+	await guest.goto('/');
+	const nav = guest.getByRole('navigation', { name: 'Seitenleiste' });
+	await expect(nav.getByTestId('phone-entry-note')).toContainText('Monatsgrenze erreicht');
+	await expect(nav.getByTestId('phone-entry-note')).toContainText('Weiter mit Text');
+	await nav.getByTestId('phone-entry').click();
+	await expect(explain(guest)).toContainText('Deine Monatsgrenze für OpenAI ist erreicht');
+	await expect(explain(guest)).toContainText('0 € von 0 €');
+	await shot(guest, 'entry-limit-reached');
+	await explain(guest).getByRole('button', { name: 'Dem Brain schreiben' }).click();
+	await expect(guest).toHaveURL(/\/brain$/);
+	await expect(guest.getByTestId('brain-view')).toBeVisible();
+});
+
+test('allowed again with room left: the entry is plain, only the Mac note remains', async () => {
+	await api(admin, 'put', '/v1/voice/grants', { principalType: 'person', principalID: guestID, monthlyLimitCents: 500 });
+	await guest.setViewportSize({ width: 390, height: 844 });
+	await guest.goto('/');
+	const button = guest.getByTestId('app-header').getByTestId('phone-entry');
+	await expect(button).toBeVisible();
+	await button.click();
+	await guest.getByTestId('phone-consent').getByRole('button', { name: 'Einverstanden' }).click();
+	await expect(guest.getByTestId('phone-call')).toBeVisible();
+	await expect(explain(guest)).toHaveCount(0);
+});
