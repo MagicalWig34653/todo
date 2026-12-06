@@ -171,7 +171,8 @@ function localToday(hour: number) {
 
 async function openProject(name: string) {
 	await closeDialogs();
-	await page.getByTestId('project-item').getByRole('button', { name, exact: true }).first().click();
+	// A project with unread chat messages is named "<name> n neu" (card 1E22D7E9).
+	await page.getByTestId('project-item').getByRole('button', { name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( \\d+ neu)?$`) }).first().click();
 	await expect(page.getByTestId('task-heading')).toHaveText(name);
 }
 
@@ -1262,10 +1263,11 @@ test('mobile 390px: tab bar, area "Projekte", board and no horizontal page scrol
 	await expect(page.getByTestId('board')).toBeVisible();
 	await expect(page.getByTestId('board-lane').first()).toBeVisible();
 	await noOverflow('board');
-	await page.getByTestId('project-comments-open').click();
-	await expect(page.getByTestId('project-comments-dialog')).toBeVisible();
-	await noOverflow('project comments');
-	await closeDialogs();
+	await page.getByTestId('project-tab-chat').click();
+	await expect(page.getByTestId('project-chat')).toBeVisible();
+	await noOverflow('project chat');
+	await page.getByTestId('project-tab-tasks').click();
+	await expect(page.getByTestId('board')).toBeVisible();
 	const scroller = await page.getByTestId('board').evaluate((e) => ({ sw: e.scrollWidth, cw: e.clientWidth, snap: getComputedStyle(e).scrollSnapType }));
 	expect(scroller.sw).toBeGreaterThan(scroller.cw);
 	expect(scroller.snap).toContain('x');
@@ -1275,7 +1277,8 @@ test('mobile 390px: tab bar, area "Projekte", board and no horizontal page scrol
 	// The tab bar reaches the areas directly; the task segments sit on "Aufgaben".
 	await expect(bottom).toBeVisible();
 	for (const view of ['Aufgaben', 'Suche', 'Projekte']) {
-		await bottom.getByRole('button', { name: view, exact: true }).click();
+		// "Projekte" may carry "n neu" (unread chat messages), the name then starts with the number.
+		await bottom.getByRole('button', { name: new RegExp(`^(\\d+ neu )?${view}$`) }).click();
 		await expect(page.getByTestId('view-heading')).toHaveText(view);
 		await page.waitForTimeout(300);
 		await noOverflow(view);
