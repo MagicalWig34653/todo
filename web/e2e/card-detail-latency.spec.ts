@@ -41,34 +41,38 @@ async function realNetwork(p: Page, log: string[], t0: () => number) {
 	});
 }
 
-/** Records every change of "`selector` matching `text` is on screen" (visible, not collapsed) with its time. */
-async function startTrace(p: Page, selector: string, text: string) {
+/**
+ * Records every change of "`selector` matching `text` is on screen" (visible, not collapsed) with its time. Several traces
+ * (`name`) can run at once; `text` may list alternatives separated by "|".
+ */
+async function startTrace(p: Page, selector: string, text: string, name = 'main') {
 	await p.evaluate(
-		([selector, text]) => {
-			const w = window as unknown as { __trace: [number, boolean][]; __rec: boolean };
-			w.__trace = [];
-			w.__rec = true;
+		([selector, text, name]) => {
+			const w = window as unknown as { __traces: Record<string, [number, boolean][]>; __rec: Record<string, boolean> };
+			w.__traces = { ...w.__traces, [name]: [] };
+			w.__rec = { ...w.__rec, [name]: true };
 			const t0 = performance.now();
+			const texts = text.split('|');
 			let last: boolean | null = null;
 			const tick = () => {
 				const shown = [...document.querySelectorAll<HTMLElement>(selector)].some(
-					(e) => !!e.textContent?.includes(text) && !e.closest('[data-gone]') && e.getBoundingClientRect().height > 4 && e.checkVisibility()
+					(e) => texts.some((t) => !!e.textContent?.includes(t)) && !e.closest('[data-gone]') && e.getBoundingClientRect().height > 4 && e.checkVisibility()
 				);
-				if (shown !== last) w.__trace.push([Math.round(performance.now() - t0), shown]);
+				if (shown !== last) w.__traces[name].push([Math.round(performance.now() - t0), shown]);
 				last = shown;
-				if (w.__rec) requestAnimationFrame(tick);
+				if (w.__rec[name]) requestAnimationFrame(tick);
 			};
 			tick();
 		},
-		[selector, text] as const
+		[selector, text, name] as const
 	);
 }
-async function stopTrace(p: Page): Promise<[number, boolean][]> {
-	return p.evaluate(() => {
-		const w = window as unknown as { __trace: [number, boolean][]; __rec: boolean };
-		w.__rec = false;
-		return w.__trace;
-	});
+async function stopTrace(p: Page, name = 'main'): Promise<[number, boolean][]> {
+	return p.evaluate((name) => {
+		const w = window as unknown as { __traces: Record<string, [number, boolean][]>; __rec: Record<string, boolean> };
+		w.__rec[name] = false;
+		return w.__traces[name];
+	}, name);
 }
 
 test.beforeAll(async ({ browser }) => {
@@ -102,7 +106,16 @@ test.afterAll(async () => {
 const forMe = (text: string) => anna.getByTestId('for-me').getByTestId('for-me-card').filter({ hasText: text });
 const dialog = () => anna.getByTestId('card-dialog');
 
-type Result = { name: string; goneAt: number; states: boolean[]; counter: string; behind: string };
+type Result = { name: string; goneAt: number; states: boolean[]; counter: string; behind: string; spot?: Spot };
+/**
+ * The opened card (finding 1 of the acceptance, 5.12.): the open block and the block that replaces it after the server's
+ * answer (answered question, decided review) are one spot for the eye. It must stay filled the whole time (no gap with only
+ * empty chat fields), and the confirmation must show there within a second.
+ */
+/** An entry in the opened card that can still be decided: no confirmation over it and not collapsed. */
+const OPEN = '[data-testid=card-decide] [data-testid=settle-slot]:not(:has([data-testid=settle-status]))';
+type SpotCheck = { area: string; areaText: string; done: string; doneText: string };
+type Spot = { area: [number, boolean][]; doneAt: number };
 const results: Result[] = [];
 
 /**
@@ -111,7 +124,7 @@ const results: Result[] = [];
  * left the screen, whether it came back, whether "N warten auf dich" followed within a second, and (card window) whether the
  * list behind still shows the entry after closing the window.
  */
-async function measure(name: string, text: string, inWindow: boolean, selector: string, traceText: string, act: (scope: Locator) => Promise<void>) {
+async function measure(name: string, text: string, inWindow: boolean, selector: string, traceText: string, act: (scope: Locator) => Promise<void>, spotCheck?: SpotCheck) {
 	await anna.unrouteAll({ behavior: 'ignoreErrors' });
 	// "N warten auf dich" is read from the account counters: wait for them, the first number on the page is a rough one.
 	const counters = anna.waitForResponse((r) => r.url().includes('/v1/command-center') && r.ok());
@@ -132,6 +145,10 @@ async function measure(name: string, text: string, inWindow: boolean, selector: 
 	const waiting = anna.getByTestId('now-entry-waiting');
 	const before = Number((await waiting.textContent())?.match(/\d+/)?.[0]);
 	await startTrace(anna, selector, traceText);
+	if (spotCheck) {
+		await startTrace(anna, spotCheck.area, spotCheck.areaText, 'area');
+		await startTrace(anna, spotCheck.done, spotCheck.doneText, 'done');
+	}
 	tap = Date.now();
 	await act(scope);
 	await call(other, 'post', '/v1/tasks', { projectID, title: `Woanders ${Date.now()}` });
@@ -142,6 +159,9 @@ async function measure(name: string, text: string, inWindow: boolean, selector: 
 		.catch(async () => `${before}, nach ${GONE_WITHIN_MS} ms noch „${(await waiting.textContent({ timeout: 500 }).catch(() => ''))?.trim()}“`);
 	await sleep(7000);
 	const trace = await stopTrace(anna);
+	const spot: Spot | undefined = spotCheck
+		? { area: await stopTrace(anna, 'area'), doneAt: (await stopTrace(anna, 'done')).find(([, shown]) => shown)?.[0] ?? Infinity }
+		: undefined;
 	let behind = '';
 	if (inWindow) {
 		// Closing the window: the list behind (not reloaded while the window was open) must not show the entry, not even briefly.
@@ -152,14 +172,26 @@ async function measure(name: string, text: string, inWindow: boolean, selector: 
 		const after = await stopTrace(anna);
 		if (after.some(([, shown]) => shown)) behind = `Liste dahinter zeigt den Eintrag nach dem Schließen: ${JSON.stringify(after)}`;
 	}
-	const result = { name, goneAt: trace.find(([, shown]) => !shown)?.[0] ?? Infinity, states: trace.map(([, shown]) => shown), counter, behind };
+	const result = { name, goneAt: trace.find(([, shown]) => !shown)?.[0] ?? Infinity, states: trace.map(([, shown]) => shown), counter, behind, spot };
 	results.push(result);
 	console.log(`[${name}] ${JSON.stringify(result)} trace ${JSON.stringify(trace)}\n${log.join('\n')}`);
 }
 
 test('card window: answering a question closes it at once', async () => {
-	await measure('Karte offen: Frage beantworten', 'Blau oder Grün?', true, '[data-testid=card-decide] [data-testid=question]', 'Blau oder Grün?', (s) =>
-		s.getByRole('button', { name: 'Blau', exact: true }).click()
+	await measure(
+		'Karte offen: Frage beantworten',
+		'Blau oder Grün?',
+		true,
+		// The open, still answerable question: it ends at once (confirmation over it, or collapsed) and never comes back.
+		`${OPEN} [data-testid=question]`,
+		'Blau oder Grün?',
+		(s) => s.getByRole('button', { name: 'Blau', exact: true }).click(),
+		{
+			area: '[data-testid=card-decide] [data-testid=question], [data-testid=card-answer] [data-testid=question-prompt]',
+			areaText: 'Blau oder Grün?',
+			done: '[data-testid=card-decide] [data-testid=settle-status], [data-testid=card-answer] [data-testid=question-answered]',
+			doneText: 'Blau'
+		}
 	);
 });
 
@@ -187,7 +219,21 @@ test('card window: handing a question over shows the new person at once', async 
 });
 
 test('card window: accepting a review closes it at once', async () => {
-	await measure('Karte offen: Review freigeben', 'Startseite prüfen', true, '[data-testid=card-decide] [data-testid=review-accept]', 'Freigeben', (s) => s.getByTestId('review-accept').click());
+	await measure(
+		'Karte offen: Review freigeben',
+		'Startseite prüfen',
+		true,
+		`${OPEN} [data-testid=review-accept]`,
+		'Freigeben',
+		(s) => s.getByTestId('review-accept').click(),
+		{
+			area: '[data-testid=card-decide] [data-testid=review], [data-testid=card-review-result]',
+			areaText: 'Startseite prüfen fertig.',
+			// "Rückgängig" belongs to the confirmation: the way back must be there as soon as the decision is saved.
+			done: '[data-testid=card-decide] [data-testid=settle-status], [data-testid=card-review-result]',
+			doneText: 'Rückgängig'
+		}
+	);
 });
 
 test('list: answering a question removes it at once', async () => {
@@ -206,12 +252,24 @@ test('list: handing a question over removes it at once', async () => {
 });
 
 test('every action: gone within a second, never back, counter follows, list behind agrees', () => {
-	console.log(results.map((r) => `${r.name.padEnd(48)} weg nach ${String(r.goneAt).padStart(5)} ms · Spur ${JSON.stringify(r.states)} · Zähler ${r.counter}${r.behind ? ` · ${r.behind}` : ''}`).join('\n'));
+	console.log(
+		results
+			.map(
+				(r) =>
+					`${r.name.padEnd(48)} weg nach ${String(r.goneAt).padStart(5)} ms · Spur ${JSON.stringify(r.states)} · Zähler ${r.counter}${r.behind ? ` · ${r.behind}` : ''}${r.spot ? ` · Stelle ${JSON.stringify(r.spot.area)}, Bestätigung nach ${r.spot.doneAt} ms` : ''}`
+			)
+			.join('\n')
+	);
 	expect(results).toHaveLength(6);
 	for (const r of results) {
 		expect.soft(r.goneAt, `${r.name}: tap → gone in ms`).toBeLessThanOrEqual(GONE_WITHIN_MS);
 		expect.soft(r.states, `${r.name}: on screen over time`).toEqual([true, false]);
 		if (r.counter !== '–') expect.soft(r.counter, `${r.name}: "warten auf dich"`).toContain('in ≤');
 		expect.soft(r.behind, `${r.name}: list behind the window`).toBe('');
+		if (r.spot) {
+			// The spot of the question/review in the opened card never empties: no gap between the open and the result block.
+			expect.soft(r.spot.area.map(([, shown]) => shown), `${r.name}: spot filled the whole time ${JSON.stringify(r.spot.area)}`).toEqual([true]);
+			expect.soft(r.spot.doneAt, `${r.name}: tap → confirmation in the spot in ms`).toBeLessThanOrEqual(GONE_WITHIN_MS);
+		}
 	}
 });

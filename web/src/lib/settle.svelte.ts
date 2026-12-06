@@ -27,7 +27,7 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const DIALOG_POLL_MS = 500;
 const dialogOpen = () => typeof document !== 'undefined' && !!document.querySelector('[role="dialog"]');
 
-/** `at`: when the entry collapsed (ms), for counters from the server that were asked before that. */
+/** `at`: when the action started (the tap, ms): a server counter asked before that still counts the entry, one asked later does not. */
 type Entry = { text: string; gone: boolean; at?: number };
 
 class Settle {
@@ -44,8 +44,9 @@ class Settle {
 	}
 
 	/**
-	 * How many done entries whose key starts with `prefix` collapsed after `since` (ms): a server counter asked before then
-	 * still counts them (card 82DC34E0, "N warten auf dich" stayed on the old number until the next reload).
+	 * How many done entries whose key starts with `prefix` started after `since` (ms): a server counter asked before the tap
+	 * still counts them (card 82DC34E0, "N warten auf dich" stayed on the old number until the next reload). Counted from the
+	 * tap, not the collapse: a fast server (< CONFIRM_MS) already left the entry out of a counter asked in between.
 	 */
 	goneAfter(prefix: string, since: number): number {
 		let n = 0;
@@ -59,11 +60,12 @@ class Settle {
 	 */
 	async run(key: string, text: string, request: () => Promise<boolean>, confirmMs = CONFIRM_MS): Promise<boolean> {
 		if (this.#entries[key]) return false;
-		this.#entries[key] = { text, gone: false };
+		const at = Date.now();
+		this.#entries[key] = { text, gone: false, at };
 		let result: boolean | undefined;
 		const pending = request().then((ok) => (result = ok));
 		await wait(confirmMs);
-		if (result !== false && this.#entries[key]) this.#entries[key] = { text, gone: true, at: Date.now() };
+		if (result !== false && this.#entries[key]) this.#entries[key] = { text, gone: true, at };
 		const ok = await pending;
 		if (!ok) {
 			this.forget(key);
