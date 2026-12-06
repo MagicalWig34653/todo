@@ -187,6 +187,8 @@ test('phone: the header says "Mac offline" in the pill; "Für dich" has the butt
 	// The question without options in "Für dich" (second question) has its own button for exactly this question.
 	await expect(admin.getByTestId('question-talk').first()).toBeVisible();
 	const started = admin.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/v1/voice/conversations'));
+	await admin.getByTestId('question-talk').last().scrollIntoViewIfNeeded();
+	await shot(admin, 'entry-foryou-freetext');
 	await admin.getByTestId('question-talk').last().click();
 	const response = await started;
 	expect(response.request().postDataJSON().focus).toEqual({ kind: 'question', id: secondQuestionID });
