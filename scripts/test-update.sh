@@ -324,4 +324,183 @@ lreset; lockfix 300 update.sh build-2 lino 4242 sha-x; mig complete
 sd
 check "swarm-deploy.sh when the lock is held: German message, lock kept, nothing deployed" \
   '[ $lrc != 0 ] && has "$lout" "Deploy-Sperre todo_deployment-lock besteht bereits" && has "$lout" "update.sh auf build-2" && haslock && ! grep -q "service scale" "$S/docker.log"'
+
+# ---------- 4. colours, one confirmation, terminal UI (card A7695A4A) ----------
+# History on top of the earlier one: a new feature, a Breaking change and a migration step (commit-message lines
+# "Neu:", "Breaking:", "Migration:"). The running image is built from old_rev, the new one from the last commit.
+ncommit() { # ncommit DAY FILE SUBJECT BODY
+  mkdir -p "$repo/$(dirname "$2")"; echo "$1" >> "$repo/$2"; g add -A
+  GIT_AUTHOR_DATE="2026-12-${1}T10:00:00Z" GIT_COMMITTER_DATE="2026-12-${1}T10:00:00Z" g commit -q -m "$3" -m "$4"
+}
+ncommit 20 Sources/f.swift "Add import" "Neu: Import aus CSV"
+ncommit 21 Sources/g.swift "Drop old export route" "Breaking: Die Route /v1/export entfällt, bitte /v2/export nutzen"
+ncommit 22 Sources/h.swift "Schema change" "Migration: Nach dem Update einmal App cleanup-expired ausführen"
+rev_ui="$(git -C "$repo" rev-parse HEAD)"; tag_ui="sha-${rev_ui:0:7}"
+publish "sha-${old_rev:0:7}" "$hexa" "$old_rev"
+hexu=$(printf 'e%.0s' $(seq 64))
+publish "$tag_ui" "$hexu" "$rev_ui" <(cd "$repo" && bash "$root/scripts/image-changes.sh" --label)
+changes_ui="$(cd "$repo" && bash "$root/scripts/image-changes.sh")"
+if has "$changes_ui" "- Breaking: Die Route /v1/export entfällt" && has "$changes_ui" "- Migration: Nach dem Update" && has "$changes_ui" "- Import aus CSV"; then
+  ok "list: Breaking:/Migration:/Neu: lines become bullets with their marker"
+else bad "list: markers lost: $changes_ui"; fi
+
+ESC=$'\033'
+RED_BOLD="${ESC}[1;31m"; YELLOW="${ESC}[33m"; GREEN="${ESC}[32m"; RED="${ESC}[31m"
+# uenv ENV... -- ARGS...: update.sh with a clean environment plus ENV, stdin from $uin (default: nothing)
+uenv() {
+  local -a e=(); while [ $# -gt 0 ] && [ "$1" != -- ]; do e+=("$1"); shift; done; shift
+  printf '%s\n' "TODO_IMAGE_TAG=sha-${old_rev:0:7}" "RP_ORIGIN=https://todo.example" > "$tmp/stack.env"; : > "$tmp/curl.log"; rm -rf "$S"; mkdir -p "$S"
+  urc=0; printf '%b' "${uin:-}" | env -i PATH="$tmp/bin:$PATH" "${e[@]}" bash "$tmp/tree/deploy/swarm/update.sh" --env-file "$tmp/stack.env" "$@" >"$tmp/out" 2>&1 || urc=$?
+  uout="$(cat "$tmp/out")"
+}
+plain_out() { sed "s/${ESC}\[[0-9;]*m//g" "$tmp/out"; }
+pline() { plain_out | grep -nF -- "$1" | head -n 1 | cut -d: -f1; }
+porder() { local a b c; a="$(pline "$1")"; b="$(pline "$2")"; c="$(pline "$3")"; [ -n "$a" ] && [ -n "$b" ] && [ -n "$c" ] && [ "$a" -lt "$b" ] && [ "$b" -lt "$c" ]; }
+
+# Colours: Breaking red and bold on top, migrations yellow, new things green.
+uin=''; uenv UI_COLOR=always -- --tag "$tag_ui" --dry-run
+if [ "$urc" = 0 ] && grep -qF "${RED_BOLD}  - Breaking: Die Route" "$tmp/out" && grep -qF "${YELLOW}  - Migration: Nach dem Update" "$tmp/out" \
+   && grep -qF "${GREEN}  - Import aus CSV" "$tmp/out" && porder "- Breaking: Die Route" "- Migration: Nach dem Update" "- Import aus CSV"; then
+  ok "colours: Breaking red/bold first, migration yellow, new green"
+else bad "colours (rc $urc): $(cat -v "$tmp/out" | tr -d "\n" | cut -c1-900)"; fi
+# Plain text: NO_COLOR wins over a forced colour; without a terminal nothing is coloured either; the order stays.
+uenv UI_COLOR=always NO_COLOR=1 -- --tag "$tag_ui" --dry-run
+if [ "$urc" = 0 ] && ! grep -q "$ESC" "$tmp/out" && porder "- Breaking: Die Route" "- Migration: Nach dem Update" "- Import aus CSV"; then ok "NO_COLOR: plain text, no escape codes, Breaking still first"
+else bad "NO_COLOR (rc $urc): $(cat -v "$tmp/out")"; fi
+uenv -- --tag "$tag_ui" --dry-run
+if [ "$urc" = 0 ] && ! grep -q "$ESC" "$tmp/out" && has "$uout" "- Breaking: Die Route" && has "$uout" "Dry run:"; then ok "no terminal: plain text, no escape codes"
+else bad "no terminal (rc $urc): $(cat -v "$tmp/out")"; fi
+# A real pseudo-terminal: colours by default, none with NO_COLOR (python3 pty; skipped without python3).
+ptyrun() { # ptyrun ENV... -> output in $tmp/pty.out
+  python3 -I - "$@" <<'PYEOF' > "$tmp/pty.out" 2>/dev/null
+import os, pty, sys
+env = {"PATH": os.environ["PATH"], "TERM": "xterm"}
+env.update(a.split("=", 1) for a in sys.argv[1:] if "=" in a)
+script = os.environ["UPD"]
+out = b""
+def read(fd):
+    global out
+    d = os.read(fd, 4096)
+    out += d
+    return d
+pid, fd = pty.fork()
+if pid == 0:
+    os.execvpe("bash", ["bash", script, "--env-file", os.environ["ENVF"], "--tag", os.environ["TG"], "--dry-run"], env)
+while True:
+    try:
+        if not read(fd): break
+    except OSError: break
+os.waitpid(pid, 0)
+sys.stdout.buffer.write(out)
+PYEOF
+}
+if command -v python3 >/dev/null 2>&1; then
+  printf '%s\n' "TODO_IMAGE_TAG=sha-${old_rev:0:7}" "RP_ORIGIN=https://todo.example" > "$tmp/stack.env"
+  export UPD="$tmp/tree/deploy/swarm/update.sh" ENVF="$tmp/stack.env" TG="$tag_ui"
+  ptyrun "PATH=$tmp/bin:$PATH"
+  if grep -q "${ESC}\[1;31m" "$tmp/pty.out"; then ok "real terminal: colours on by default"; else bad "real terminal without colours: $(cat -v "$tmp/pty.out" | head -n 20)"; fi
+  ptyrun "PATH=$tmp/bin:$PATH" NO_COLOR=1
+  if [ -s "$tmp/pty.out" ] && ! grep -q "$ESC" "$tmp/pty.out"; then ok "real terminal with NO_COLOR: no escape codes"; else bad "real terminal NO_COLOR: $(cat -v "$tmp/pty.out" | head -n 20)"; fi
+  unset UPD ENVF TG
+else echo "skip real terminal tests (no python3)"; fi
+# Errors red (stderr); the step line shows a progress bar in colour mode only.
+uenv UI_COLOR=always -- --tag "bad tag" --env-file "$tmp/missing.env"
+if [ "$urc" != 0 ] && grep -qF "${RED}" "$tmp/out" && has "$(plain_out)" "env file not found"; then ok "errors red"; else bad "errors (rc $urc): $(cat -v "$tmp/out")"; fi
+uin='n\n'; uenv UI_COLOR=always -- --tag "$tag_ui"
+if has "$(plain_out)" "== Step 2/6" && has "$(plain_out)" "[##"; then ok "progress bar in the step line (colour mode)"; else bad "progress bar: $(plain_out)"; fi
+uenv -- --tag "$tag_ui"
+if has "$uout" "== Step 2/6" && ! has "$uout" "[##"; then ok "plain mode: step line unchanged"; else bad "plain step line: $uout"; fi
+
+# Exactly one confirmation, with and without Breaking; --yes asks nothing.
+count_prompts() { grep -c "Continue with the update?" "$tmp/out"; }
+uin='y\n'; uenv -- --tag "$tag_ui"
+if [ "$urc" = 0 ] && [ "$(count_prompts)" = 1 ] && has "$uout" "- Breaking: Die Route" && [ -f "$S/deploy.log" ]; then ok "with Breaking: exactly one confirmation, update runs"
+else bad "one confirmation with Breaking (rc $urc, prompts $(count_prompts)): $uout"; fi
+publish "sha-${new_rev:0:7}" "$hexb" "$new_rev" "$tmp/changes.label"
+uin='y\n'; uenv -- --tag "sha-${new_rev:0:7}"
+if [ "$urc" = 0 ] && [ "$(count_prompts)" = 1 ] && ! has "$uout" "Breaking:" && [ -f "$S/deploy.log" ]; then ok "without Breaking: exactly one confirmation"
+else bad "one confirmation without Breaking (rc $urc, prompts $(count_prompts)): $uout"; fi
+uin=''; uenv -- --tag "$tag_ui" --yes
+if [ "$urc" = 0 ] && [ "$(count_prompts)" = 0 ] && has "$uout" "Confirmation skipped (--yes)" && [ -f "$S/deploy.log" ]; then ok "--yes with Breaking: no prompt"
+else bad "--yes with Breaking (rc $urc): $uout"; fi
+
+# Terminal UI (whiptail stub; UI_FORCE_TTY is the test hook for "stdin and stdout are a terminal"). The stub logs its
+# arguments to $S/whip.log; --menu answers with $S/whip_menu (default "newest"), --yesno with the exit code in $S/whip_yesno.
+cat > "$tmp/bin/whiptail" <<WEOF
+#!/usr/bin/env bash
+mkdir -p "$S"; printf '%s\n' "ARGS: \$*" >> "$S/whip.log"
+case " \$* " in
+  *" --menu "*) cat "$S/whip_menu" >&2 2>/dev/null || echo Neuester >&2; exit 0 ;;
+  *" --inputbox "*) cat "$S/whip_input" >&2; exit 0 ;;
+  *" --yesno "*) exit "\$(cat "$S/whip_yesno" 2>/dev/null || echo 0)" ;;
+esac
+exit 0
+WEOF
+chmod +x "$tmp/bin/whiptail"
+tui() { uenv UI_FORCE_TTY=1 UI_DIALOG="$tmp/bin/whiptail" "$@"; }
+uin=''; mkdir -p "$S"; tui -- --tag "$tag_ui"
+yesnos="$(grep -c -- '--yesno' "$S/whip.log" 2>/dev/null || true)"
+if [ "$urc" = 0 ] && [ "$yesnos" = 1 ] && grep -q -- '--scrolltext' "$S/whip.log" && grep -q 'Breaking: Die Route' "$S/whip.log" \
+   && [ "$(count_prompts)" = 0 ] && [ -f "$S/deploy.log" ]; then ok "terminal UI: scrollable what's-new list is the one confirmation"
+else bad "terminal UI (rc $urc, yesnos $yesnos): $(cat "$S/whip.log" 2>/dev/null) $uout"; fi
+# Dialog (no colours): Breaking and Migration/Handgriff are set apart with their own banner, Neues comes last.
+wl="$(cat "$S/whip.log" 2>/dev/null)"
+if has "$wl" "ACHTUNG: BREAKING CHANGES" && has "$wl" "VON HAND NÖTIG" && has "$wl" "Migration: Nach dem Update" \
+   && [ "$(grep -o 'ACHTUNG: BREAKING CHANGES\|VON HAND NÖTIG\|NEU:' "$S/whip.log" | tr '\n' ' ')" = "ACHTUNG: BREAKING CHANGES VON HAND NÖTIG NEU: " ]; then
+  ok "terminal UI: Breaking and Migration have their own banners, in that order, before the news"
+else bad "dialog banners missing or in the wrong order: $wl"; fi
+# (uenv clears the state directory, so the answers for the next runs are written by a wrapper)
+tuians() { # tuians MENU YESNO INPUT ARGS...
+  local m="$1" y="$2" i="$3"; shift 3
+  printf '%s\n' "TODO_IMAGE_TAG=sha-${old_rev:0:7}" "RP_ORIGIN=https://todo.example" > "$tmp/stack.env"; : > "$tmp/curl.log"; rm -rf "$S"; mkdir -p "$S"
+  printf '%s\n' "$m" > "$S/whip_menu"; printf '%s\n' "$y" > "$S/whip_yesno"; printf '%s\n' "$i" > "$S/whip_input"
+  urc=0; env -i PATH="$tmp/bin:$PATH" UI_FORCE_TTY=1 UI_DIALOG="$tmp/bin/whiptail" bash "$tmp/tree/deploy/swarm/update.sh" --env-file "$tmp/stack.env" "$@" >"$tmp/out" 2>&1 </dev/null || urc=$?
+  uout="$(cat "$tmp/out")"
+}
+cp "$tmp/reg/manifest-$tag_ui" "$tmp/reg/manifest-edge"
+hexe=$(printf '1%.0s' $(seq 64)); publish sha-1111111 "$hexe" "$rev1"; cp "$tmp/reg/manifest-sha-1111111" "$tmp/reg/manifest-edge.other"
+tuians Neuester 0 ""
+if [ "$urc" = 0 ] && grep -q -- '--menu' "$S/whip.log" && grep -q "$tag_ui" "$S/whip.log" && [ -f "$S/deploy.log" ]; then ok "terminal UI: version menu offers the newest tag"
+else bad "version menu (rc $urc): $(cat "$S/whip.log" 2>/dev/null) $uout"; fi
+cp "$tmp/reg/manifest-edge.other" "$tmp/reg/manifest-edge"
+tuians Anderer 0 "$tag_ui"
+cp "$tmp/reg/manifest-$tag_ui" "$tmp/reg/manifest-edge"
+if [ "$urc" = 0 ] && grep -q -- '--inputbox' "$S/whip.log" && [ "$(sed -n 's/^TODO_IMAGE_TAG=//p' "$tmp/stack.env")" = "$tag_ui" ]; then ok "terminal UI: another tag can be typed"
+else bad "version menu, other tag (rc $urc): log=[$(cut -c1-60 "$S/whip.log")] env=[$(sed -n "s/^TODO_IMAGE_TAG=//p" "$tmp/stack.env")] want=$tag_ui"; fi
+tuians Neuester 1 ""
+if [ "$urc" != 0 ] && has "$uout" "Aborted." && [ ! -f "$S/deploy.log" ] && [ "$(sed -n 's/^TODO_IMAGE_TAG=//p' "$tmp/stack.env")" = "sha-${old_rev:0:7}" ]; then ok "terminal UI: No aborts, nothing changed"
+else bad "terminal UI No (rc $urc): $uout"; fi
+# Without whiptail/dialog (or with --plain) the plain prompt comes back, still exactly one.
+uin='y\n'; uenv UI_FORCE_TTY=1 UI_DIALOG=none -- --tag "$tag_ui"
+if [ "$urc" = 0 ] && [ "$(count_prompts)" = 1 ] && [ -f "$S/deploy.log" ]; then ok "fallback without whiptail: plain prompt, one confirmation"
+else bad "fallback (rc $urc): $uout"; fi
+rm -rf "$S"; mkdir -p "$S"
+uin='y\n'; uenv UI_FORCE_TTY=1 UI_DIALOG="$tmp/bin/whiptail" -- --tag "$tag_ui" --plain
+if [ "$urc" = 0 ] && [ "$(count_prompts)" = 1 ] && [ ! -f "$S/whip.log" ]; then ok "--plain: no dialog even with whiptail"
+else bad "--plain (rc $urc): $uout"; fi
+
+# Breaking detection follows Conventional Commits: "type!:" / "type(scope)!:" in the subject and a "BREAKING CHANGE:" (or
+# "BREAKING-CHANGE:") footer become "- Breaking: ..." bullets, next to the own "Breaking:" marker.
+cc="$tmp/ccrepo"; mkdir -p "$cc"; git -C "$cc" init -q; git -C "$cc" config user.email t@t; git -C "$cc" config user.name t
+cc_commit() { mkdir -p "$cc/Sources"; echo "$1" >> "$cc/Sources/x.swift"; git -C "$cc" add -A; git -C "$cc" commit -q -m "$2" ${3:+-m "$3"}; }
+cc_commit 1 "feat: normal feature"
+cc_commit 2 "feat(api)!: drop the v1 login"
+cc_commit 3 "fix: session store" "BREAKING CHANGE: old sessions become invalid after the update"
+cc_commit 4 "refactor: rename" "Some text.
+
+BREAKING-CHANGE: the cookie is now called sid"
+cc_commit 5 "docs: mention breaking change in text only"
+ccl="$(cd "$cc" && bash "$root/scripts/image-changes.sh")"
+if has "$ccl" "- Breaking: drop the v1 login" && has "$ccl" "- Breaking: old sessions become invalid after the update" \
+   && has "$ccl" "- Breaking: the cookie is now called sid" && has "$ccl" "normal feature" && ! has "$ccl" "- Breaking: normal feature"; then
+  ok "list: Conventional Commits ! and BREAKING CHANGE footers become Breaking bullets"
+else bad "list: Conventional Commits not recognised: $ccl"; fi
+if grep -q 'BREAKING CHANGE' "$root/scripts/image-changes.sh" && sed -n '2,25p' "$root/scripts/image-changes.sh" | grep -qi 'conventional'; then ok "image-changes.sh documents the Breaking rule"
+else bad "image-changes.sh does not document the Breaking rule"; fi
+
+# lib-ui.sh is project-neutral and carries a 3-5 line adoption guide.
+ui="$root/deploy/swarm/lib-ui.sh"
+if [ -f "$ui" ] && ! grep -qiE 'todo|swarm|ghcr' "$ui"; then ok "lib-ui.sh: no project-specific names"; else bad "lib-ui.sh missing or project-specific"; fi
+guide="$(sed -n '/^# Übernahme/,/^# Ende Übernahme/p' "$ui" 2>/dev/null | grep -c '^#   [0-9]\.')"
+if [ "$guide" -ge 3 ] && [ "$guide" -le 5 ]; then ok "lib-ui.sh: adoption guide of $guide lines"; else bad "lib-ui.sh adoption guide has $guide numbered lines (want 3-5)"; fi
 exit $fail

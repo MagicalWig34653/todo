@@ -17,17 +17,26 @@ changes_from_config() {
 }
 
 # print_changes LIST RUNNING_REVISION: prints the bullets of all commits after the running revision (a commit prefix,
-# empty when unknown), newest first, at most CHANGES_SHOW_MAX.
+# empty when unknown), newest first, at most CHANGES_SHOW_MAX. Bullets starting with "Breaking:" come first, then
+# "Migration:"/"Handgriff:", then the rest; the first two groups are never cut (lib-ui.sh colours them).
 print_changes() {
   printf '%s\n' "$1" | awk -v cur="$2" -v max="$CHANGES_SHOW_MAX" '
     function hit(s) { return cur != "" && index(s, cur) == 1 }
     /^## [0-9a-f]+ / { if (hit($2)) { found = 1; exit } sha = substr($2, 1, 7); next }
     /^<!-- skip [0-9a-f]+ -->/ { if (hit($3)) { found = 1; exit } next }
-    /^- / { total++; if (total <= max) line[total] = "  " $0 " (" sha ")"; next }
+    /^- / {
+      text = "  " $0 " (" sha ")"; head = tolower(substr($0, 3, 10))
+      if (head ~ /^breaking:/) b[++nb] = text
+      else if (head ~ /^migration:/ || head ~ /^handgriff:/) m[++nm] = text
+      else { total++; if (total <= max) line[total] = text }
+      next
+    }
     END {
       if (cur == "") print "  Laufende Revision unbekannt; hier die neuesten Einträge der Liste:"
       else if (!found) print "  Laufende Revision " substr(cur, 1, 7) " steht nicht in der Liste (älter als die Liste); hier die neuesten Einträge:"
-      if (total == 0) { print "  - keine für Nutzer sichtbaren Änderungen (nur Tests, CI, Doku oder Merges)"; exit }
+      if (total + nb + nm == 0) { print "  - keine für Nutzer sichtbaren Änderungen (nur Tests, CI, Doku oder Merges)"; exit }
+      for (i = 1; i <= nb; i++) print b[i]
+      for (i = 1; i <= nm; i++) print m[i]
       for (i = 1; i <= total && i <= max; i++) print line[i]
       if (total > max) print "  - … und " (total - max) " weitere"
     }'

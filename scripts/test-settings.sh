@@ -15,7 +15,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$ROOT/deploy/swarm"
 WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
 DIR="$WORK/repo/deploy/swarm"; mkdir -p "$DIR" "$WORK/repo/scripts" "$WORK/bin" "$WORK/secrets" "$WORK/envdir"
-cp "$SRC"/settings.sh "$SRC"/config-registry.tsv "$SRC"/config-extra.tsv "$SRC"/stack.env.example "$SRC"/placement.sh "$SRC"/stack*.yaml "$DIR/" 2>/dev/null
+cp "$SRC"/settings.sh "$SRC"/lib-ui.sh "$SRC"/auto-update.sh "$SRC"/config-registry.tsv "$SRC"/config-extra.tsv "$SRC"/stack.env.example "$SRC"/placement.sh "$SRC"/stack*.yaml "$DIR/" 2>/dev/null
 [ -f "$SRC/config-help.tsv" ] && cp "$SRC/config-help.tsv" "$DIR/"
 chmod +x "$DIR/settings.sh" 2>/dev/null
 # Roll-out scripts are stubs that only log: --set/--unset/--generate must never call them.
@@ -557,6 +557,32 @@ if [ -x /bin/bash ] && /bin/bash -c '[ "${BASH_VERSINFO[0]}" -lt 4 ]' 2>/dev/nul
   out="$(cd "$DIR" && /bin/bash ./settings.sh --env "$ENVF" --list 2>&1)"; rc=$?
   check "bash: the real old /bin/bash is refused with a clear message" bash -c "[ $rc -eq 1 ] && grep -q 'Bash 4.4' <<< \"\$1\"" _ "$out"
 fi
+
+# ------------------------------------------------------------- automatic updates (card A7695A4A)
+CRONF="$WORK/cron.d-todolino"
+fresh
+check "auto-update: off by default (--get shows the table default)" eq "$(S --get AUTO_UPDATE 2>&1)" "off"
+check "auto-update: the keys are listed in their own group" has "$(S --list 2>&1)" "AUTO_UPDATE_CHANNEL"
+check "auto-update: --set AUTO_UPDATE=on is written and never rolls out" bash -c "cd '$DIR' && rm -f '$WORK/log.rollout' && ./settings.sh --env '$ENVF' --set AUTO_UPDATE=on >/dev/null 2>&1 && grep -qx 'AUTO_UPDATE=on' '$ENVF' && [ ! -e '$WORK/log.rollout' ]"
+fresh
+check "auto-update: an invalid channel is rejected" fails bash -c "cd '$DIR' && ./settings.sh --env '$ENVF' --set AUTO_UPDATE_CHANNEL=nightly"
+check "auto-update: an invalid hour is rejected" fails bash -c "cd '$DIR' && ./settings.sh --env '$ENVF' --set AUTO_UPDATE_HOUR=24"
+check "auto-update: frequency, channel and hour are accepted" bash -c "cd '$DIR' && ./settings.sh --env '$ENVF' --set AUTO_UPDATE_FREQUENCY=weekly --set AUTO_UPDATE_CHANNEL=latest --set AUTO_UPDATE_HOUR=3"
+fresh
+AUTO_UPDATE_CRON_FILE="$CRONF" check "auto-update: --auto-update status names the state and that Breaking is only reported" bash -c "cd '$DIR' && ./settings.sh --env '$ENVF' --auto-update status | grep -q 'aus' && ./settings.sh --env '$ENVF' --auto-update status | grep -q 'Breaking'"
+check "auto-update: cron-show prints a daily line for 04:17 by default" bash -c "cd '$DIR' && ./settings.sh --env '$ENVF' --auto-update cron-show | grep -qE '^17 4 \\* \\* \\* root .*auto-update.sh --env-file '"
+check "auto-update: cron-show follows frequency and hour (weekly, 3 o'clock: Monday)" bash -c "cd '$DIR' && ./settings.sh --env '$ENVF' --set AUTO_UPDATE_FREQUENCY=weekly --set AUTO_UPDATE_HOUR=3 >/dev/null && ./settings.sh --env '$ENVF' --auto-update cron-show | grep -qE '^17 3 \\* \\* 1 root '"
+check "auto-update: cron-show for hourly" bash -c "cd '$DIR' && ./settings.sh --env '$ENVF' --set AUTO_UPDATE_FREQUENCY=hourly >/dev/null && ./settings.sh --env '$ENVF' --auto-update cron-show | grep -qE '^17 \\* \\* \\* \\* root '"
+fresh
+rm -f "$CRONF"
+check "auto-update: cron-show and status never create the cron file" bash -c "cd '$DIR' && AUTO_UPDATE_CRON_FILE='$CRONF' ./settings.sh --env '$ENVF' --auto-update cron-show >/dev/null && AUTO_UPDATE_CRON_FILE='$CRONF' ./settings.sh --env '$ENVF' --auto-update status >/dev/null && [ ! -e '$CRONF' ]"
+check "auto-update: cron-install writes the cron file (mode 0644)" bash -c "cd '$DIR' && AUTO_UPDATE_CRON_FILE='$CRONF' ./settings.sh --env '$ENVF' --auto-update cron-install >/dev/null && grep -q 'auto-update.sh --env-file $ENVF' '$CRONF' && grep -q '^# ' '$CRONF'"
+check "auto-update: cron-install does not switch AUTO_UPDATE on" bash -c "! grep -q '^AUTO_UPDATE=on' '$ENVF'"
+check "auto-update: status then reports the cron file" bash -c "cd '$DIR' && AUTO_UPDATE_CRON_FILE='$CRONF' ./settings.sh --env '$ENVF' --auto-update status | grep -q 'Cron-Eintrag: vorhanden'"
+check "auto-update: cron-remove deletes the cron file" bash -c "cd '$DIR' && AUTO_UPDATE_CRON_FILE='$CRONF' ./settings.sh --env '$ENVF' --auto-update cron-remove >/dev/null && [ ! -e '$CRONF' ]"
+check "auto-update: status shows a held-back update (pending note next to the env file)" bash -c "cd '$DIR' && printf 'Breaking: Die Route entfällt\n' > '$ENVF.pending' && ./settings.sh --env '$ENVF' --auto-update status | grep -q 'Zurückgehalten.*Breaking: Die Route entfällt'; r=\$?; rm -f '$ENVF.pending'; exit \$r"
+check "auto-update: cron file and log name follow AUTO_UPDATE_NAME (neutral for other projects)" bash -c "cd '$DIR' && AUTO_UPDATE_NAME=myapp ./settings.sh --env '$ENVF' --auto-update status | grep -q '/etc/cron.d/myapp-auto-update-' && AUTO_UPDATE_NAME=myapp ./settings.sh --env '$ENVF' --auto-update cron-show | grep -q '/var/log/myapp-auto-update.log'"
+check "auto-update: an unknown action exits with 64" bash -c "cd '$DIR' && ./settings.sh --env '$ENVF' --auto-update bogus >/dev/null 2>&1; [ \$? -eq 64 ]"
 
 # ------------------------------------------------------------- repository consistency
 check "repo: config-registry.tsv is present (generated by SettingsRegistryTSVTests)" test -s "$SRC/config-registry.tsv"
