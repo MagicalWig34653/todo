@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Todolino Deploy-Ziele (SFTP, FTP, FTPS) – Phase 1a bis 3 (Schreiben nur auf Test-Ziele, nur nach Freigabe)
-  version: 1.19.0
+  version: 1.20.0
   description: |
     Karte 354ADE12, ADR 0039, Konzept im Orchestrator docs/konzept-deploy-sftp.md (Abschnitt 8 vor 1–7).
 
@@ -145,6 +145,12 @@ info:
     (`failedFolder`, "" = Basispfad). Ein fehlgeschlagener Lauf nennt ebenso `failedStep` (login, read, backup, write, verify) und
     `failedFolder`. Hat ein Lauf nichts geschrieben (`written` leer), ist `canRollback` false und rollback antwortet 409
     deploy_rollback_nothing_written.
+
+    Sperre mit offenem Pull Request (1.20.0, Karte 6D52838B Abnahme R2, additiv): Ein Blocker `server_changed` eines offenen Plans
+    (planned, requested) nennt `pullRequest` {number, url}, wenn genau dieser Serverstand (gleicher SHA-256 wie beim Holen, gleiches
+    Repo) schon per .../pull-request geholt wurde. Dann ist der nächste Schritt: den Pull Request zusammenführen und neu vorschlagen;
+    ein zweites Holen desselben Stands antwortet weiter deploy_pull_already_open. Hat das Holen die Zeilenenden umgestellt, fehlt
+    `pullRequest` (anderer Hash); das Holen nennt den offenen Pull Request dann selbst.
 
     Ein Vorschlag je Ziel und Sperren aus dem Git-Verlauf (1.19.0, Karte 6D52838B, additiv): Wird ein Plan beantragt (.../request,
     MCP request_deploy, auch die Freigabe in der PWA beantragt zuerst), werden alle älteren offenen Pläne (planned, requested) desselben
@@ -604,7 +610,7 @@ components:
         overrideDrift: {type: boolean}
         summary: {type: object, properties: {upload: {type: integer}, delete: {type: integer}, unchanged: {type: integer}, serverOnly: {type: integer}, blocked: {type: integer}, skipped: {type: integer}}}
         files: {type: array, maxItems: 500, items: {type: object, required: [path, serverPath, action, reason], properties: {path: {type: string}, serverPath: {type: string}, action: {type: string, enum: [upload, delete]}, reason: {type: string, enum: [new, changed, older, drift, restore, remove]}, oldSize: {type: integer}, newSize: {type: integer}}}}
-        blockers: {type: array, items: {type: object, required: [path, serverPath, reason, overridable], properties: {path: {type: string}, serverPath: {type: string}, reason: {type: string, enum: [unknown_server_state, server_newer, server_changed, server_deleted, symlink, unverified]}, overridable: {type: boolean}, serverModified: {type: string, format: date-time}}}}
+        blockers: {type: array, items: {type: object, required: [path, serverPath, reason, overridable], properties: {path: {type: string}, serverPath: {type: string}, reason: {type: string, enum: [unknown_server_state, server_newer, server_changed, server_deleted, symlink, unverified]}, overridable: {type: boolean}, serverModified: {type: string, format: date-time}, pullRequest: {type: object, required: [number, url], description: '1.20.0: server_changed, Serverstand liegt schon in diesem offenen Pull Request', properties: {number: {type: integer}, url: {type: string}}}}}}
         findings: {type: array, items: {type: object, required: [path, serverPath, reason], properties: {path: {type: string}, serverPath: {type: string}, reason: {type: string, enum: [secret_name, blocked_path, secret_content, excluded]}}}}
         blocked: {type: boolean}
         overridable: {type: boolean, description: gesperrt, aber jede Sperre ist übergehbar}

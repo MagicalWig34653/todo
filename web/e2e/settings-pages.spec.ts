@@ -439,8 +439,21 @@ test('pictures', async ({ browser }) => {
 			await picture('vollmacht-details', 'Agenten-Zugriff, Details aufgeklappt', 'Daten der Vollmacht und Zustimmungstext klappen in der Zeile auf.');
 			await open('/settings/agent-access');
 			await row('Codex (Laptop)').getByTestId('bm-switch').click();
-			await toTop(row('Codex (Laptop)').getByTestId('bm-form-card'));
-			await picture('vollmacht-einschalten', 'Agenten-Zugriff, Schalter gerade betätigt', 'Zustimmungstext und Projektwahl in der Zeile; erst „Vollmacht erteilen“ schaltet ein.');
+			// The whole row must fit: connection name, switch, project choice and the button that really switches on.
+			await page.setViewportSize({ width, height: device === 'handy' ? 1700 : 1100 });
+			await toTop(row('Codex (Laptop)'));
+			const inView = async (target: ReturnType<typeof row>) => {
+				const box = await target.boundingBox();
+				expect(box, 'element has a box').not.toBeNull();
+				expect(box!.y).toBeGreaterThanOrEqual(0);
+				expect(box!.y + box!.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+			};
+			await inView(row('Codex (Laptop)').getByText('Codex (Laptop)').first());
+			await inView(row('Codex (Laptop)').getByTestId('bm-switch'));
+			await inView(row('Codex (Laptop)').getByTestId('bm-form-card').getByText('Projekte', { exact: false }).first());
+			await inView(row('Codex (Laptop)').getByTestId('bm-save'));
+			await picture('vollmacht-einschalten', 'Agenten-Zugriff, Schalter gerade betätigt', 'Verbindungsname, Schalter, Projektwahl und Knopf „Vollmacht erteilen“ in der Zeile; erst der Knopf schaltet ein.');
+			await page.setViewportSize({ width, height });
 			await open('/settings/agent-access');
 			await toTop(row('Brain (Server)'));
 			await picture('vollmacht-ohne-projekt', 'Agenten-Zugriff, Vollmacht ohne Projekt', 'der Hinweis sagt, dass die Vollmacht nirgends wirkt, und nennt beide Wege.');

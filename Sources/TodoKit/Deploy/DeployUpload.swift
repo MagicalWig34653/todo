@@ -56,6 +56,9 @@ struct DeployBlockerDTO: Content {
     let overridable: Bool
     /// `server_newer`: when the server file changed (ISO 8601).
     var serverModified: String?
+    /// The pull request that already holds exactly this server state (abnahme f-84961703 R2, B1): merge it, then propose anew;
+    /// pulling the same state again is refused (`deploy_pull_already_open`).
+    var pullRequest: DeployPullRequestRef?
 }
 
 struct DeployPlanDTO: Content {
@@ -209,6 +212,7 @@ struct DeployUploadService: Sendable {
             guard let id else { return nil }
             return try await User.find(id, on: db)?.displayName
         }
+        let pulled = try await pulledBlockers(p, data)
         var out = DeployPlanDTO(
             id: try p.requireID(), targetID: p.targetID, targetName: target.name, stage: target.stage, kind: p.kind,
             state: Self.isExpired(p) ? "expired" : p.state, ref: p.ref, commitTitle: data.commitTitle,
@@ -222,7 +226,8 @@ struct DeployUploadService: Sendable {
             files: data.items.map { DeployPlanFileDTO(path: $0.path, serverPath: $0.serverPath, action: $0.action, reason: $0.reason,
                                                       oldSize: $0.baseSize, newSize: $0.newSize) },
             blockers: data.blockers.prefix(DeployUploadLimits.maxListed).map {
-                DeployBlockerDTO(path: $0.path, serverPath: $0.serverPath, reason: $0.reason, overridable: $0.overridable, serverModified: $0.serverModified) },
+                DeployBlockerDTO(path: $0.path, serverPath: $0.serverPath, reason: $0.reason, overridable: $0.overridable, serverModified: $0.serverModified,
+                                 pullRequest: pulled[$0.serverPath]) },
             findings: Array(data.findings.prefix(DeployUploadLimits.maxListed)),
             blocked: !data.blockers.isEmpty, overridable: !data.blockers.isEmpty && data.blockers.allSatisfy(\.overridable),
             written: data.written, code: p.code, healthStatus: data.healthStatus, failedHealthURL: label == nil ? data.failedHealthURL : nil,
@@ -231,6 +236,19 @@ struct DeployUploadService: Sendable {
             canRollback: p.wrote && !data.written.isEmpty && ["succeeded", "failed"].contains(p.state) && p.runNumber == latest,
             source: data.github)
         out.supersededBy = p.supersededBy
+        return out
+    }
+
+    /// Server paths of an open locked plan whose observed server state was pulled into a pull request of the plan's repository
+    /// (same content hash as pulled). A converted line ending changes the hash; then the pull itself names the open request.
+    private func pulledBlockers(_ p: DeployPlan, _ data: DeployPlanData) async throws -> [String: DeployPullRequestRef] {
+        let paths = data.blockers.filter { $0.reason == "server_changed" }.map(\.serverPath)
+        guard ["planned", "requested"].contains(p.state), !paths.isEmpty, let repository = data.github?.repository else { return [:] }
+        let rows = try await DeployPulledFile.query(on: db).filter(\.$targetID == p.targetID).filter(\.$serverPath ~~ paths).all()
+        var out: [String: DeployPullRequestRef] = [:]
+        for row in rows where row.repository.lowercased() == repository.lowercased() && data.observed[row.serverPath] == row.sha256 {
+            out[row.serverPath] = DeployPullRequestRef(number: row.number, url: row.url)
+        }
         return out
     }
 

@@ -49,11 +49,12 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 	await page.keyboard.press('Escape');
 	await expect(page.getByTestId('project-tabs').getByRole('tab')).toHaveText(['Aufgaben', 'Überblick', 'Deploy']);
 	const view = page.getByTestId('deploy-tab');
+	const mainPage = page;
 	const transfer = view.getByTestId('deploy-transfer');
 	const result = view.getByTestId('deploy-result');
 	const refresh = view.getByRole('button', { name: 'Neu vergleichen' });
 	const dependency = view.locator('[data-testid="deploy-sync-file"][data-path="z/feature.php"]');
-	async function capture(name: string, widths = [390, 1280], contrast = false) {
+	async function capture(name: string, widths = [390, 1280], contrast = false, page = mainPage) {
 		if (!screenshots) return;
 		mkdirSync(screenshots, { recursive: true });
 		// No colour transition may be caught half way (abnahme f-84961703, B2).
@@ -322,6 +323,9 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 		await capture('vorschlag-ueberholt-sperre');
 		await card.getByTestId('deploy-plan-diff').click();
 		await expect(card.getByTestId('deploy-diff')).toContainText('fremd vom Server');
+		// One difference: nothing to jump to, no "Nächster Unterschied" (abnahme R2, B3).
+		await expect(card.getByTestId('deploy-diff-count')).toHaveText('Unterschiede: 1');
+		await expect(card.getByTestId('deploy-diff-next')).toHaveCount(0);
 		await capture('sperre-unterschied');
 		await card.getByTestId('deploy-plan-diff').click();
 
@@ -347,9 +351,74 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 		await lock.getByTestId('deploy-plan-fetch').click();
 		await expect(approvalBox).toHaveCount(0);
 		await expect(pull).toContainText('Pull Request #2', { timeout: 75_000 });
-		await expect(pending.getByTestId('deploy-pending-locked')).toBeVisible();
+		// Abnahme R2, B1: the waiting proposal names the pull request and the next step.
+		await expect(pending.getByTestId('deploy-pending-locked')).toHaveText('Gesperrt: Server-Änderung liegt im Pull Request #2. Zusammenführen, dann neu vorschlagen');
 		await capture('nach-pull-request');
 		expect(onServer('cat /home/deploy/site/dialog/index.php /home/deploy/site/index.php')).toBe("fremd vom Server\n<?php echo 'Designer';\n");
+
+		// The lock with the pull request open: a link to #2 instead of a second fetch, the next step and who takes it.
+		await pending.getByRole('button', { name: 'Vorschlag prüfen' }).click();
+		const prLock = approvalBox.getByTestId('deploy-plan-locked');
+		await expect(prLock.getByTestId('deploy-plan-inpr')).toHaveText('Im Pull Request #2');
+		await expect(prLock.getByTestId('deploy-plan-inpr')).toHaveAttribute('href', /\/pull\/2$/);
+		await expect(prLock.getByTestId('deploy-plan-fetch')).toHaveCount(0);
+		await expect(prLock.getByTestId('deploy-plan-explain-advice')).toHaveText('Nächster Schritt: Pull Request #2 auf GitHub zusammenführen. Das macht, wer im Repo schreiben darf. Danach hier „Neu vorschlagen“ (wer das Projekt bearbeiten darf): Der neue Vorschlag ist dann ohne Sperre.');
+		await expect(prLock.getByTestId('deploy-plan-repropose')).toHaveText('Neu vorschlagen');
+		// B2: the same chips as the history; B4: each button says what it does.
+		const approvalFiles = approvalBox.getByTestId('deploy-approval-file');
+		await expect(approvalFiles.filter({ has: page.getByText('index.php', { exact: true }) })).toContainText('Ersetzt alten Stand');
+		await expect(approvalFiles.filter({ has: page.getByText('dialog/index.php', { exact: true }) })).toContainText('Server-Änderung');
+		await expect(approvalBox.getByTestId('deploy-approval-later')).toHaveText('Später entscheiden');
+		await expect(approvalBox.getByTestId('deploy-approval-cancel')).toHaveText('Vorschlag zurückziehen');
+		await capture('freigabe-pr-offen');
+		await approvalBox.getByTestId('deploy-approval-later').click();
+		await expect(approvalBox).toHaveCount(0);
+		await view.getByRole('button', { name: 'Verlauf', exact: true }).click();
+		await expect(card.getByTestId('deploy-plan-inpr')).toHaveText('Im Pull Request #2');
+		await expect(card.getByTestId('deploy-plan-fetch')).toHaveCount(0);
+		await expect(card.getByTestId('deploy-plan-repropose')).toBeVisible();
+		await capture('verlauf-pr-offen');
+
+		// Pull request #2 is merged (here: the server change lands in "historie"). "Neu vorschlagen" replaces the locked proposal
+		// with the same files from the same branch: no lock, approved, the merged state goes up and the server change stays.
+		const merge = mkdtempSync(join(tmpdir(), 'merge-'));
+		const gitMerge = (...args: string[]) => execFileSync('git', ['-C', merge, '-c', 'user.name=E2E', '-c', 'user.email=e2e@example.invalid', ...args]);
+		execFileSync('git', ['clone', '-q', '-b', 'historie', bare, merge]);
+		writeFileSync(join(merge, 'dialog', 'index.php'), 'fremd vom Server\n');
+		gitMerge('commit', '-qam', 'Merge pull request #2');
+		gitMerge('push', '-q', 'origin', 'historie');
+		rmSync(merge, { recursive: true, force: true });
+		await card.getByTestId('deploy-plan-repropose').click();
+		await expect(approvalBox.getByRole('heading')).toBeFocused();
+		await expect(approvalBox.getByTestId('deploy-plan-locked')).toHaveCount(0);
+		await expect(approvalBox.getByTestId('deploy-approval-confirm')).toBeEnabled();
+		await expect(approvalFiles.filter({ has: page.getByText('index.php', { exact: true }) })).toContainText('Ersetzt alten Stand');
+		await capture('nach-merge-neu-vorgeschlagen');
+		await approvalBox.getByTestId('deploy-approval-confirm').click();
+		await expect(approvalBox).toHaveCount(0);
+		await expect(card.getByTestId('deploy-plan-state')).toHaveText('überholt');
+		const freshCard = history.locator('[data-plan-id]').first();
+		await expect(freshCard.getByTestId('deploy-plan-state')).toHaveText('ausgeführt', { timeout: 60_000 });
+		expect(onServer('cat /home/deploy/site/dialog/index.php /home/deploy/site/index.php')).toBe("fremd vom Server\n<?php echo 'Designer und neu';\n");
+		await capture('nach-merge-hochgeladen');
+
+		// Without edit rights (role "Lesen"): no compare, no proposals, nothing to fetch; the tab names the missing right.
+		const { token } = await (await api.post('/v1/invitations', { data: {} })).json();
+		const reader = await signedInPage(browser, 'Lea Lesen', token);
+		const readerID = (await (await reader.request.get('/v1/me')).json()).id;
+		const granted = await api.put(`/v1/projects/${project.id}/grants`, { data: { principalType: 'person', principalID: readerID, role: 'read' } });
+		expect(granted.ok(), await granted.text()).toBe(true);
+		await reader.goto(`/project/${project.id}`);
+		await reader.getByTestId('display-menu').click();
+		await reader.getByTestId('mode-management').click();
+		await reader.keyboard.press('Escape');
+		await reader.getByRole('tab', { name: 'Deploy' }).click();
+		const readerView = reader.getByTestId('deploy-tab');
+		await expect(readerView).toContainText('Zum Vergleichen brauchst du das Recht „Bearbeiten“.');
+		await expect(readerView.getByTestId('deploy-plan-fetch')).toHaveCount(0);
+		await expect(readerView.getByRole('button', { name: 'Verlauf', exact: true })).toHaveCount(0);
+		await capture('ohne-bearbeitungsrecht', [390, 1280], false, reader);
+		await reader.context().close();
 	}
 	await page.context().close();
 });
