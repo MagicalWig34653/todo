@@ -129,6 +129,7 @@ public func configureMigrations(_ app: Application) {
     configureSystemStatus(app)
     configureChannels(app)
     configureVoice(app)
+    configureVoiceConversations(app)
     configureLiveSessions(app)
     configureSessionStatuses(app)
     configureSeats(app)

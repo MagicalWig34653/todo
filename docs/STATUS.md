@@ -5,8 +5,25 @@
 - **B1:** Ein Blocker `server_changed` eines offenen Plans nennt `pullRequest` {number, url}, wenn genau dieser Serverstand schon geholt wurde (gleicher SHA-256 wie beim Holen, gleiches Repo; `DeployUploadService.pulledBlockers`). Die Sperr-Box zeigt dann „Im Pull Request #N“ als Link statt „Als Pull Request holen“ und nennt den nächsten Schritt mit „wer“: zusammenführen auf GitHub (Schreibrecht im Repo), danach „Neu vorschlagen“ (Bearbeitungsrecht im Projekt). „Neu vorschlagen“ plant dieselben Dateien vom selben Branch (bei einem Commit: Standard-Branch), beantragt und ersetzt den alten Vorschlag. Die wartende Zeile lautet „Gesperrt: Server-Änderung liegt im Pull Request #N. Zusammenführen, dann neu vorschlagen“. Grenze: Hat das Holen die Zeilenenden umgestellt, fehlt `pullRequest`; dann nennt das Holen den offenen PR und die PWA merkt ihn sich für die Sitzung.
 - **B2:** Die Dateiliste im Freigabedialog zeigt dieselben Chips wie der Verlauf. **B3:** „Nächster Unterschied“ erst ab zwei Unterschieden. **B4:** „Zurück“ heißt „Später entscheiden“, beim eigenen Vorschlag heißt „Abbrechen“ „Vorschlag zurückziehen“ (Entwurf bleibt „Abbrechen“). **B5:** „Repo“ und „Pull Request“ bleiben (GitHub-Begriffe der Zielgruppe, überall gleich verwendet; der Link öffnet den Pull Request).
 - Rolle „Lesen“: Der Deploy-Reiter zeigt nur „Zum Vergleichen brauchst du das Recht „Bearbeiten““, keine Vorschläge und keine Sperre.
-- Verträge `deploy.yaml` 1.20.0, `oauth-mcp.yaml` 1.38.0, Handbuch 1.89.0.
+- Verträge `deploy.yaml` 1.20.0, `oauth-mcp.yaml` 1.39.0, Handbuch 1.89.0.
 - Tests: `testALockedProposalNamesThePullRequestHoldingTheServerChange` (rot ohne Umsetzung: 3 Fehlschläge), vitest `deploy.test.ts` (rot: 2), E2E `deploy-variant-a.spec.ts` grün mit neuen Bildern: freigabe-pr-offen, verlauf-pr-offen, nach-merge-neu-vorgeschlagen, nach-merge-hochgeladen, ohne-bearbeitungsrecht.
+
+## 06.12.2026: Flackern, Nachprüfung 1: geöffnete Karte (Karte `82DC34E0`, f-2f32e840, Branch `t3/flackern-3`; nur PWA, kein Deploy)
+
+- Befund 1 (hoch): In der geöffneten Karte klappte der Frage-/Review-Block nach dem Tippen zu; 1–2 s später kam an derselben Stelle der beantwortete Block (dazwischen zwei leere Chatfelder, kein „Rückgängig“). Jetzt `SettleSlot keep`: Die Bestätigung bleibt über dem Block, bis das Ergebnis ihn ersetzt. „Rückgängig“ steht in der Bestätigung (`extra`).
+- Test: `e2e/card-detail-latency.spec.ts` verfolgt in der Karte zusätzlich die ganze Stelle (offener Block oder Ergebnisblock). Sie muss in jedem Bild gefüllt sein, die Bestätigung (bei Review mit „Rückgängig“) muss nach ≤ 1 s da sein.
+- Befund 6: `settle` stempelt den Eintrag beim Tippen (`at`), nicht beim Zuklappen; vitest `settle.test.ts` (rot auf dem alten Stand).
+- Befund 5: `design/flackern/bilder.spec.ts` hat eine eigene „Hier prüfen“-Zeile für vorher (`checkBefore`).
+- Befund 2: neue Filmstreifen der geöffneten Karte `design/flackern/karte.spec.ts` → `design/flackern/<vorher|nachher>-karte-<frage|review>-<hell|dunkel>.png`. Die Video-Bildbögen an der Karte sind überholt.
+- Befund 4: Der Schritt „Deploy tab against disposable SFTP and PHP servers“ war auf ea47ddbe und cc5078c6 rot, auf 99e1e25a ohne Änderung am Deploy grün (lastabhängig). Auf 99e1e25a ist stattdessen `assistant-chat.spec.ts:349` rot (Karte 8727B0D2, eigener Auftrag, nicht diese Karte).
+
+## Nachtrag 05.12.2026 (27): Telefon T2-U, PWA-Gesprächsbildschirm (Karte `C40D42B2`, f-c154d42a; Branch `t3/telefon-t2u-anzeige-pwa`, PR #42 auf PR #35, kein Deploy)
+
+- Neu: Knopf „Gespräch“ im Kopf von #brain. Einwilligung einmal je Konto und Gerät. Gesprächsbildschirm Variante A: Kapsel mit Weg aus `route` und Verbrauch (`label` vom Server), ab 80 % orange mit Hinweis, an der Grenze Ende mit Text (Z8) und Zusammenfassung. Fragen-Karte mit Optionen, Empfehlung, Vorschlag und „Ja, speichern“ (REST `propose`/`confirm`), Weiter/Später/Erklär genauer über den WebSocket. Z0–Z11 aus `state`, Barge-in über `stop`, Z10 mit 10 s Wiederverbinden. Mikrofon PCM16 24 kHz. Texte wie Apple 48BD0E19.
+- Code: `web/src/lib/phoneCall.ts` (reine Logik), `phoneAudio.ts`, `phoneSession.svelte.ts`, `components/PhoneCallView.svelte`, `i18n/de-phone.ts`; Token `--call` (Lila des Gesprächs).
+- Tests: E2E `web/e2e/phone-call.spec.ts` (10 Tests, echtes Backend und PWA; OpenAI Realtime über den Stub `scripts/realtime-mock.py`, eingebunden in `web-check.sh` und `e2e-ci.sh`). Rot `e99f87c7` (neu `ba73748a`) gegen den PWA-Build ohne Umsetzung; grün 10/10 auf `88fb7505` (Lauf 05.12. ~03:50), Unit-Tests `tests/phoneCall.test.ts`, vitest 1154/1154, CI auf PR #42 grün.
+- Zurückgestellt laut Entscheidung „Telefon T2, erster Ausbau“ (ENTSCHEIDUNGEN, PR #35): Weg lokal, Rückfrage bei Mac-Ausfall (Szene 03), Wechsel. Kein Serverereignis dafür; die Kapsel zeigt dann den Weg aus `route` an derselben Stelle.
+- Offen: Abnahme, Merge nach PR #35, Deploy (Lino).
 
 ## 05.12.2026: Bildansicht mit Zoom, PDF-Varianten, Review-Dateien eindeutig (Karten `992DDF0D`, `BE8064D1`, f-c7fc2b1a; Branch `k5/bildansicht-zoom`, kein Deploy)
 
@@ -96,6 +113,16 @@
 - **Fix:** `web/src/routes/layout.css`, außerhalb der Layer: bei Breite unter 48rem oder Touch `input`/`textarea`/`select` mit `font-size: max(16px, 1rem)`. Mit 200 % Systemschrift wachsen die Felder mit. Folgefehler gleich mit behoben (rot belegt): Die Auswahl je Datei im Deploy-Abgleich (`max-w-[8.8rem]`) schnitt „→ Hochladen“ bei 16 px ab. Auf dem Telefon jetzt `max-w-[11rem]`; der Test misst abgeschnittenen Auswahltext in allen Ansichten.
 - **Tests:** Neuer Test „every text field has at least 16 px“ (vorher rot, jetzt grün), Deploy-Test neu. Lokal grün: `mobile-wide-card` 10/10 (WebKit, Chromium), `deploy-tab` 24 grün + 2 übersprungen (beide), `question-overflow` 7/7 (Chromium; WebKit überspringt ihn wegen Passkey). Bildtest nur mit `ZOOM_SHOTS=<dir>`: Antwortfeld angetippt, roter Rahmen = was iOS nach dem Zoom noch zeigt.
 - **Offen:** Frage `1C9CF90B` (wo Lino es sah) bleibt zur Bestätigung auf dem echten iPhone.
+
+## 05.12.2026: ChatGPT als MCP-Client verbindet (Karte `D59716DA`, f-be638e80, Branch `k6/chatgpt-oauth`; kein Deploy)
+
+- Ursache (nicht live belegt): Server-Logs und Datenbank des Live-Servers sind ohne Eingriff nicht lesbar (kein Zugang aus dieser Sitzung), OpenAI dokumentiert keine `Origin`-Header. Belegt ist nur der Kartenbefund: Grant 575C1152 „ChatGPT“ hat ein leeres `lastUsedAt`, also kam nach der Freigabe kein `/mcp`-Aufruf mit Token durch (`touch` läuft erst nach `validateOrigin` und Bearer-Prüfung). Zwei Kandidaten passen dazu, beide sind lokal nachgestellt und behoben:
+  1. `Origin: https://chatgpt.com` an `/mcp` → `403` vor der Token-Prüfung. Quelle: moritzbrantner/formal-logos PR #2045 („hosted MCP clients (claude.ai, ChatGPT) send an `Origin` header … answered `403 origin not allowed`“, Fix: `https://chatgpt.com,https://chat.openai.com` zulassen). Gegenbeleg: Moonbot-Tech/MoonTerminal Issue #1433, dort trugen ChatGPTs Server-Aufrufe (`Python aiohttp`) kein `Origin`.
+  2. Token-Anfrage mit `client_id` nur per HTTP-Basic → vorher `400`, weil `client_id` im Formular Pflicht war.
+- Widerspruch „403 beim Erkennungsaufruf“ ↔ „Freigabeseite kam“: aufgelöst. ChatGPT findet die OAuth-Metadaten auch ohne `/mcp`: Laut OpenAI Apps SDK („Authentication“) und den Logs in #1433 fragt es `/.well-known/oauth-protected-resource` bzw. `/.well-known/oauth-authorization-server` direkt ab; diese Endpunkte prüfen kein `Origin`. Registrierung und Freigabe gehen also in jedem Fall, scheitern kann erst Token oder `/mcp` nach dem Token. Die frühere Aussage „ChatGPT ruft `/mcp` mit Origin, 403 schon beim Erkennungsaufruf“ war als Tatsache formuliert und ist zurückgenommen.
+- Fix: Origins gehosteter Clients an `/mcp` (`MCPController.clientOrigins`: chatgpt.com, chat.openai.com; andere Browser-Origins weiter `403`), `client_id` am Token-Endpunkt auch per HTTP-Basic. Keine ChatGPT-eigene Projektpflicht (Lino 4.12. 14:50: „Kubus kann drinnen bleiben“); Freigabeseite unverändert. Vertrag `oauth-mcp.yaml` 1.38.0, Anleitung [CHATGPT-VERBINDEN.md](CHATGPT-VERBINDEN.md), Entscheidung in `ENTSCHEIDUNGEN.md`.
+- Prüfung: Swift-Tests zuerst rot (Beleg `docs/belege/2026-12-05-chatgpt-rot.log`: 403 statt 401/200, Basic 400), dann grün. E2E `chatgpt-connect` (Registrierung → Freigabe → Token → initialize → tools/list → list_projects) und `oauth-consent` über `scripts/web-check.sh`. Grüner CI-Lauf: siehe PR.
+- Offen: Live-Bestätigung mit echtem ChatGPT nach Linos Deploy; erst dann ist klar, welcher der beiden Kandidaten es war.
 
 ## Nachtrag 05.12.2026: Abnahme Runde 4 zu Review-Anhängen (Karte `4667F414`, f-c08545c4; Branch `t3/review-anhaenge-4`, nur PWA, kein Deploy)
 
@@ -529,6 +556,15 @@
   - B14 Merkmal „Kundenprojekt“ hängt an Linos Entscheidung C10D41E1.
   - Stufe 2 (Sofortbestätigung Sprache).
   - Schlüssel und Deploy bei Lino.
+## Nachtrag 04.12.2026 (25): Telefon T2, Fragen klären per Gespräch, Server-Teil (Karte `47829A7A`, f-7b3c1ef3; Branch `t3/t2u-server`, PR #35, kein Deploy)
+
+- **Deploy-Plan T1-5 + T2-U (ein Deploy):** `docs/telefon-t2/FRAGEN-PER-GESPRAECH.md`, Abschnitt „Deploy-Plan“ (Image, Secret, stack.env, Proxy-WebSocket ≥ 35 Min., update.sh, Smokes, Rückweg). Realtime-Smoke gegen echtes OpenAI noch offen (Frage 463CB8A9), sonst Schritt nach dem Deploy.
+- Neuzuschnitt Lino 15:20 (Kommentar 74CB3535): erster Stand „Fragen klären per Gespräch“, nur Weg OpenAI Realtime vom Server. Wegwahl, Weg lokal, Rückfrage bei Mac-Ausfall zurückgestellt (Code entfernt).
+- Neu: Start mit Tagesordnung (blockierend zuerst, dann Projekt, älteste; Kubus gefiltert), Optionen mit Empfehlung, `propose`/`confirm` (Speichern erst nach Ja, Vermerk „per Telefon“), `later`, Einzelheiten für „erklär genauer“, Zusammenfassung in #brain; Realtime-Proxy mit Werkzeugen und Knöpfen, Barge-in, Klasse C, Kosten und Grenze mit T1-5; Recht „Sprache nutzen“ (`voice_grants`); Messprotokoll CSV. Vertrag `voice.yaml` 1.6.0, Blatt `docs/telefon-t2/FRAGEN-PER-GESPRAECH.md`, ADR 0030 Nachtrag, ENTSCHEIDUNGEN.
+- Tests zuerst rot: `806a1996` (alter Zuschnitt), `e7ece0d8` (neuer Zuschnitt, CI rot). Umsetzung `62f029cb`. Lokal kein sparsam-Platz; Nachweis über CI auf PR #35.
+- Migration `CreateVoiceConversations` (additiv: `voice_grants`, `voice_conversations`, `voice_agenda_steps`, `voice_turns`).
+- Offen: Deploy (Lino; Reverse-Proxy muss WebSocket-Upgrade für `/v1/voice/conversations/*/stream` durchlassen); App-Teil (Apple-Repo); echter OpenAI-Aufruf nicht geprüft (kein Schlüssel in der Session); Weg lokal als nächster Stand.
+
 ## Nachtrag 04.12.2026 (23): Telefon T1-5, OpenAI-Stimme vom Server (Karte `E0D21E27`, Erwartung f-af159cb8; Backend, kein Deploy)
 
 - Neu: `POST /v1/runner/voice/jobs/{id}/speech` (WAV), Kosten je Person und Monat (`voice_speech_usage`, Grenze 5 EUR), Schlüssel nur aus der Umgebung, Export `speechUsage`, Overlay `stack.openai.yaml` (`OPENAI_TTS_ENABLED`). Vertrag `voice.yaml` 1.5.0, ADR 0030 Nachtrag T1-5, ENTSCHEIDUNGEN Nr. 17. Migration `AddVoiceSpeech` (additiv).

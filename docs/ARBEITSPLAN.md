@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 05.12.2026 (27): Telefon T2-U, PWA-Gesprächsbildschirm (`C40D42B2`, f-c154d42a)
+
+- Erledigt: PR #42 (auf PR #35). Gesprächsbildschirm Variante A mit Kapsel, Fragen-Karte, Z0–Z11, Barge-in, Z10, Warnung und Grenze. E2E phone-call grün; Bilder hell/dunkel 390/1280 an der Karte.
+- Nächster Schritt: Abnahme; nach dem Merge von PR #35 auf main umstellen. Weg lokal und Rückfrage folgen, sobald der Server die Ereignisse liefert (7F1575D3).
+
 ## Checkpoint 05.12.2026 – Anhang-Namen und „überholt“ (`6E62CE6E` Punkte 2–4, f-3e38b50f)
 
 - Umgesetzt auf `k6/anhang-namen-ueberholt`: Kürzung in der Mitte, voller Name per Tippen/Tooltip, Upload-Zeit; `superseded_at` mit REST, MCP `mark_attachment_superseded`, PWA-Gruppe „Überholt (n)“; Handbuch 1.85.0, Plugin 1.9.0.
@@ -8,6 +13,11 @@
 
 - **Stand:** Code und Bilder auf `t3/k2-sofort-platz` (Code `b0309537`, mit `main` zusammengeführt `343a62c2`), Details in STATUS „(R3)“. PR, grüne CI, Merge; kein Deploy.
 - **Nächster Schritt:** E2E auf `main` prüfen, dann erneute Abnahme (f-1a854839). Beim Brain: `08F8989E` und Bestätigung „Offen vor dem Bau“.
+
+## Checkpoint 05.12.2026 – ChatGPT-Connector (`D59716DA`, f-be638e80)
+
+- Stand: Beide Kandidaten (Origin an `/mcp`, `client_id` per Basic) behoben, Tests rot→grün, E2E grün; Projektpflicht für ChatGPT nach Lino 4.12. 14:50 nicht gebaut; siehe STATUS 05.12. „ChatGPT als MCP-Client“.
+- Nächster Schritt: nach Deploy durch Lino ChatGPT einmal echt verbinden (Anleitung `docs/CHATGPT-VERBINDEN.md`) und dabei die Server-Logs lesen, um den tatsächlichen Kandidaten festzuhalten.
 
 ## Checkpoint 05.12.2026 – Sofort-Platz, Nachforderung R2 (`0812C8D9`, f-1a854839)
 
@@ -136,6 +146,11 @@
 
 - Stand: Server-Endpunkt und Zähler pro Nutzer (STATUS Nachtrag 19), Runner im Apple-Repo ruft ihn.
 - Nächster Schritt: Deploy mit OpenAI-Secret (Lino), dann Hörprobe; Grenze je Person mit 4504D313.
+
+## Checkpoint 04.12.2026 (25): Telefon T2, Fragen klären per Gespräch, Server (`47829A7A`, f-7b3c1ef3)
+
+- Stand: Server-Teil auf Branch `t3/t2u-server` (PR #35), STATUS Nachtrag 25. Nur Weg OpenAI Realtime.
+- Nächster Schritt: CI grün, Deploy-Plan an der Karte, Deploy durch Lino; danach App-Teil und Weg lokal als eigener Stand.
 
 ## Checkpoint 04.12.2026 (23): update.sh und Deploy-Sperre (`2A623F30`, f-1ecc2a45)
 

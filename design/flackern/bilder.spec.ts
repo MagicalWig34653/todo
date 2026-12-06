@@ -39,6 +39,8 @@ type Scene = {
 	id: 'review' | 'frage' | 'weitergeben';
 	what: (title: string) => string;
 	check: string;
+	/** What the "before" strip shows (the fault), so before and after do not carry the same line. */
+	checkBefore: string;
 	/** Words for the two states of the frame caption: [state wanted after the action, old state]. */
 	words: [string, string];
 	open: (page: Page) => Promise<void>;
@@ -90,6 +92,7 @@ test('Flackern Filmstreifen', async ({ browser }) => {
 			id: 'review',
 			what: (title) => `Review „${title}“ im Projekt-Überblick freigeben`,
 			check: 'Der Eintrag geht einmal weg und kommt nicht wieder; der Zähler am Reiter „Reviews“ sinkt sofort mit.',
+			checkBefore: 'Der Eintrag geht weg und taucht nach dem Tippen noch einmal auf (rot „wieder sichtbar“).',
 			words: ['weg', 'sichtbar'],
 			open: overview('reviews'),
 			target: (p, title) => p.getByTestId('cc-reviews').getByTestId('review').filter({ hasText: title }),
@@ -102,6 +105,7 @@ test('Flackern Filmstreifen', async ({ browser }) => {
 			id: 'frage',
 			what: (title) => `Frage „${title}“ unter „Für dich → Für mich“ beantworten`,
 			check: 'Die Frage geht einmal weg und kommt nicht wieder.',
+			checkBefore: 'Die Frage geht weg und taucht nach dem Tippen noch einmal auf (rot „wieder sichtbar“).',
 			words: ['weg', 'sichtbar'],
 			open: async (p) => {
 				await p.goto('/for-you');
@@ -117,6 +121,7 @@ test('Flackern Filmstreifen', async ({ browser }) => {
 			id: 'weitergeben',
 			what: (title) => `Frage „${title}“ im Projekt-Überblick an Ben weitergeben`,
 			check: 'Unter der Frage steht gleich nach dem Tippen „Für Ben Bild“ und springt nicht zu „Anna Bild“ zurück.',
+			checkBefore: 'Unter der Frage springt der Name nach dem Tippen zu „Anna Bild“ zurück (rot), erst später steht „Ben Bild“ da.',
 			words: ['für Ben', 'für Anna'],
 			open: overview('questions'),
 			target: (p, title) => p.getByTestId('cc-questions').getByTestId('settle-slot').filter({ hasText: title }),
@@ -179,7 +184,7 @@ test('Flackern Filmstreifen', async ({ browser }) => {
 			};
 			await sheet.setContent(`<body style="margin:0;padding:16px;font:15px system-ui;background:#f4f4f5">
 				<div style="font-weight:600;margin-bottom:4px">${label}: ${scene.what(title)} (Handy, ${light ? 'hell' : 'dunkel'}). Server langsam, ein Nachladen läuft schon.</div>
-				<div style="margin-bottom:10px">Hier prüfen: ${scene.check} Rot gestrichelt: die Stelle vor dem Tippen.</div>
+				<div style="margin-bottom:10px">Hier prüfen: ${PHASE === 'vorher' ? scene.checkBefore : scene.check} Rot gestrichelt: die Stelle vor dem Tippen.</div>
 				<div style="display:flex;gap:10px">${frames
 					.map(
 						(f, i) =>
