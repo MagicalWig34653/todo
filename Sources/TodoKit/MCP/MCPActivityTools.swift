@@ -33,8 +33,13 @@ extension MCPController {
              properties: ["projectID": Schema.uuid("Project id (must be in this connection's grant)."),
                           "limit": Schema.integer("Maximum number of comments (default 100).", min: 1, max: 200)],
              required: ["projectID"]),
+        Tool(name: "list_chat_threads", scope: "projects:read",
+             description: "List the conversations of the project's chat tab: the project chat first, then the card conversations (cards with comments or open questions), newest first. Each has key (project or task:<id>), title, lastMessage, unread (messages of others since the account last read it), openQuestions, openQuestionForMe and canWrite. Mention people in messages as @[Name](user:<id>) and cards as #[Title](task:<id>).",
+             properties: ["projectID": Schema.uuid("Project id (must be in this connection's grant)."),
+                          "unreadOnly": Schema.boolean("Only conversations with unread messages (the project chat is always listed).")],
+             required: ["projectID"]),
         Tool(name: "add_project_comment", scope: "comments:write",
-             description: "Post a comment on a project (needs comment rights). Markdown, up to 10000 characters.",
+             description: "Post a message in the project chat (needs edit rights; cards take comments from comment rights on). Markdown, up to 10000 characters.",
              properties: ["projectID": Schema.uuid("Project id."), "body": Schema.string("Comment text."),
                           "idempotencyKey": Schema.string("Optional retry key (visible ASCII, up to 200 characters). The same key and text returns the original comment.", maxLength: 200)],
              required: ["projectID", "body"]),
@@ -151,10 +156,14 @@ extension MCPController {
             let count = try limit(100, max: 200)
             _ = try await project(id, user: user, grant: grant, db: db)
             return try .encoded(Array(try await ProjectCommentService(user: user, db: db).list(id).suffix(count)))
+        case "list_chat_threads":
+            let id = try uuid(a["projectID"])
+            _ = try await project(id, user: user, grant: grant, db: db)
+            return try .encoded(await ChatService(user: user, db: db).threads(id, unreadOnly: optionalBool(a, "unreadOnly") ?? false))
         case "add_project_comment":
             let id = try uuid(a["projectID"])
             if !a["idempotencyKey"].isNull && a["idempotencyKey"].string == nil { throw Abort(.badRequest, reason: "invalid_idempotency_key") }
-            _ = try await project(id, user: user, grant: grant, db: db, role: .comment)
+            _ = try await project(id, user: user, grant: grant, db: db, role: .edit)
             return try .encoded(await ProjectCommentService(user: user, db: db).create(id, body: requiredString(a, "body"), idempotencyKey: a["idempotencyKey"].string, actor: actor))
         case "update_project_comment":
             let id = try uuid(a["projectID"])

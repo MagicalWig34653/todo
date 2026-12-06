@@ -351,3 +351,14 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - `BrainMandateService.grant` liest das Mandat per `FOR UPDATE` (`lockedMandate`) statt plain lesen + sperren: ein plain Read öffnet den Snapshot, und die Grant-Zeile (bei jedem Aufruf der Verbindung `lastUsedAt` geändert) schlug danach mit Fehler 1020 fehl.
   - `ConnectionService.record` sperrt erst die User-Zeile, dann die Grant-Zeile (wie Mandat/Zugriffsänderung); vorher Deadlock (Grant -> User-FK) gegen `PUT /v1/settings/brain-mandate`.
 - Grund: Test blieb rot unter Last; Ursache im Produktcode, Test unverändert. Belege: 20/20 grün auf MariaDB 13.1 (Snapshot-Isolation an), vorher 1020 reproduziert.
+
+## Reiter „Chat“ im Projekt (06.12.2026, Karte 1E22D7E9, Baukarte 10a PWA, ADR 0050)
+
+- Entscheidung:
+  - Der Reiter „Chat“ ist der eine Ort für Projekt-Chat und Kartengespräche. Kopfknopf „Kommentare“ und Kommentar-Dialog entfallen; `/project/<id>/comments` leitet auf `/chat` um.
+  - Projekt-Chat schreiben ab „Bearbeiten“ (Linos Antwort 4.12.), Kartengespräche ab „Kommentieren“, Rückfragen sieht jede Rolle. Der Server erzwingt es (`ProjectCommentService.create`).
+  - Gelesen-Stand je Konto und Gespräch (`chat_reads`), Basis `chat_baseline`: beim Ausrollen ist nichts „neu“.
+  - Verweise im Text als `#[Titel](task:<id>)` und `@[Name](user:<id>)`; `@` löst die Mitteilung aus (Kategorie `mentions`, Standard an). Antworten in eigenen Kartengesprächen: Kategorie `comments` jetzt Standard an. Projekt-Chat je Projekt zuschaltbar (`chat_prefs`).
+  - Vertrag `contracts/chat.yaml`; MCP `list_chat_threads`.
+- Grund: Linos sieben Antworten vom 4.12. (Konzept §10.0). Eine Rechteprüfung auf dem Server, keine zweite in der PWA.
+- Offen: „Rolle ‚Bearbeiten‘/‚Kommentieren‘ anfragen“ fehlt; es gibt noch keinen Anfrageweg für Rollen im Server (nur der Hinweistext steht da).

@@ -4,9 +4,17 @@
 
 - **Zurückziehen:** MCP `withdraw_action_request {id}`: nur eigene Verbindung (fremde `not_found`), nur `pending` (sonst `not_pending`), danach `state=withdrawn`, nicht mehr in „Für dich“, Bündeln und Zähler; Bestätigen = 409. Die 49 `delete_attachment`-Anfragen der Brain-Verbindung sind damit zurückziehbar (nicht selbst zurückgezogen).
 - **Sammelanfrage:** nicht neu gebaut, es gilt das Bündel aus Karte E0BAE513 (ein erster Entwurf wäre die zweite Lösung gewesen). Kartenübergreifendes Bündeln: Rückfrage an das Brain offen.
-- Tests: `ActionRequestTests` (rot, dann grün), PWA kennt `withdrawn` (`forYou.ts`). Handbuch 1.90.0, Vertrag `action-requests.yaml` 1.4.0.
+- Tests: `ActionRequestTests` (rot, dann grün), PWA kennt `withdrawn` (`forYou.ts`). Handbuch 1.92.0, Vertrag `action-requests.yaml` 1.4.0.
 - Bilder: `docs/screenshots/anfragen-zurueckziehen/` (hell/dunkel, Desktop/Handy; E2E `action-request-withdraw.spec.ts`).
 - TestFlight entfällt (nur Backend; Apple-Quelltext nicht in diesem Repo).
+- Merge von origin/main (PR #114, Chat 10a): einziger Konflikt STATUS.md (beide Blöcke behalten); Handbuchversion kollidierte (beide 1.91.0), mein Eintrag jetzt 1.92.0. Lokal grün nach dem Merge: Swift ActionRequest/CommandCenter/ChatThread/Pipeline* 69, vitest 1316, E2E `action-request-withdraw` und `for-you` (Chromium, natives Backend).
+
+## 06.12.2026: Reiter „Chat“ im Projekt (Karte `1E22D7E9`, Baukarte 10a PWA, Branch `k5/chat-10a-pwa`; kein Deploy)
+
+- Gebaut: Reiter „Chat“ (Liste, Gelesen-Stand, #/@-Verweise, Rollen, „n neu“ in Seitenleiste, Projektliste, Tableiste und „Für dich“), Server `contracts/chat.yaml`, Mitteilungen bei @ und Antworten, Schalter je Projekt, MCP `list_chat_threads`, ADR 0050.
+- Tests: Swift komplett 1584 (1 roter Test erwartete den alten Standardwert „Kommentar-Mitteilungen aus“, angepasst, dann grün); vitest 1316 grün; E2E mit echtem Backend `project-chat` 10/10, `passkey-flow` 21/21 und die Specs navigation, ui-nav, project-tabs, for-you, sidebar-attention, permissions, connection-requests, cold-start-requests grün.
+- Bilder hell/dunkel, Handy 390 und Desktop 1280: `docs/screenshots/1e22d7e9/` (34 Dateien, vom E2E erzeugt).
+- Offen: Knopf „Rolle anfragen“ (kein Anfrageweg im Server), Apple-App (Karte 9D7426AB), Assistent (10b/10c).
 
 ## 06.12.2026: „Neu vorschlagen“ nach dem PR-Merge (Karte `5CBCED96`, Abnahme f-84961703 N1–N3, Branch `k5/deploy-neu-vorschlagen`; kein Deploy)
 

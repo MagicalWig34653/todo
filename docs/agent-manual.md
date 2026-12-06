@@ -1,4 +1,4 @@
-<!-- manual-version: 1.91.0 -->
+<!-- manual-version: 1.92.0 -->
 # Todolino agent manual
 
 This manual is written for coding agents (Claude Code and others) that work for a person through the Todolino MCP server. It is served by the MCP tool `get_manual`, the MCP resource `todo://manual` and `GET /v1/manual`. Fetch it once at the start of a session and re-read the section you need when unsure. The manual is versioned (see the first line); `get_manual` returns the version and a structured `conventions` object.
@@ -429,7 +429,8 @@ All tool arguments are JSON objects; unknown fields are rejected. Ids are UUID s
 | `update_comment` | comments:write | Edit one of your own agent messages on a task. |
 | `delete_comment` | comments:write | Class C: asks the person to confirm deleting a task comment. |
 | `list_project_comments` | projects:read | Comments on a project. |
-| `add_project_comment` | comments:write | Comment on a project. |
+| `list_chat_threads` | projects:read | Conversations of the project chat tab: project chat first, then cards with comments or open questions; unread, open questions, `canWrite`. |
+| `add_project_comment` | comments:write | Message in the project chat (needs edit rights; card comments need comment rights). `@[Name](user:<id>)` mentions a person and notifies them. |
 | `update_project_comment` | comments:write | Edit one of your own project comments. |
 | `delete_project_comment` | comments:write | Class C: asks the person to confirm deleting a project comment. |
 | `list_activity` | tasks:read | Activity feed, only from the projects of this connection; each entry says its channel (`via`). |
@@ -476,7 +477,7 @@ Prompts: `setup_project`, `sync_project`, `session_start` (see "Project onboardi
 
 Resources: `todo://manual` (this manual, Markdown), `todo://conventions` (JSON), and the template `todo://projects/{projectID}/structure`.
 
-**Changed in 1.91.0:** new tool `withdraw_action_request {id}` (card 5E80AD8D, `contracts/action-requests.yaml` 1.4.0), no new scope: take back your own `pending` confirmation request; it leaves the person's "For you" list, state `withdrawn`.
+**Changed in 1.92.0:** new tool `withdraw_action_request {id}` (card 5E80AD8D, `contracts/action-requests.yaml` 1.4.0), no new scope: take back your own `pending` confirmation request; it leaves the person's "For you" list, state `withdrawn`.
 
 **Changed in 1.89.0:** a lock names the open pull request that already holds the server change (card 6D52838B, acceptance round 2, `contracts/deploy.yaml` 1.20.0, `oauth-mcp.yaml` 1.39.0), additive, without new tools or scopes: a `server_changed` blocker of an open plan carries `pullRequest` `{number, url}` when exactly that server state was pulled into a pull request. Do not pull it again (`deploy_pull_already_open`); ask a person to merge it, then `plan_deploy` and `request_deploy` again. See Deploy.
 
@@ -489,6 +490,8 @@ Resources: `todo://manual` (this manual, Markdown), `todo://conventions` (JSON),
 **Changed in 1.88.0:** image viewer and review files (cards 992DDF0D and BE8064D1, `command-center.yaml` 1.16.0), additive, no new tool or scope. A `request_review` that names files makes them valid and marks older finished `result` attachments of the card that it does not name as superseded (field `supersededAt` from 1.85.0). No migration. The PWA zooms pictures in one viewer and shows a PDF variant as a tile with file name and page count that opens the PDF.
 
 **Changed in 1.84.0:** one proposal per target and locks by git history (card 6D52838B, `contracts/deploy.yaml` 1.19.0, `oauth-mcp.yaml` 1.35.0), without new tools or scopes. `request_deploy` supersedes the older open plans of the same target (new state `superseded`, field `supersededBy`, answer field `replaced`, approve answers 409 `deploy_plan_superseded`). A server file whose content is in the git history of the planned commit no longer locks (`server_changed`, `unknown_server_state` and `server_newer` only for content found nowhere in that history); the compare marks such files `older` instead of `conflict`. See Deploy.
+
+**Changed in 1.91.0:** chat tab (card 1E22D7E9, `chat.yaml`, ADR 0050): new tool `list_chat_threads`; writing in the project chat (`add_project_comment`) now needs edit rights instead of comment rights; `@[Name](user:<id>)` in a message notifies that person (category `mentions`).
 
 **Changed in 1.90.0:** the brain mandate covers deletion requests (card 0843D13A, ADR 0032 addendum 5.12.2026, `connections.yaml` 1.13.0), no new scope. New tools `list_deletion_requests` (`tasks:read`) and `decide_deletion_requests` (`tasks:write`): a mandated connection sees the bundled deletion requests of the person's other connections and confirms or rejects them with the person's quote; audit kinds `deletion.confirmed`, `deletion.rejected`, one chat note per card. Never its own requests, never other class C actions.
 

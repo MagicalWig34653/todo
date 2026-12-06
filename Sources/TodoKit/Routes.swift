@@ -41,6 +41,7 @@ public func routes(_ app: Application) throws {
     try app.register(collection: ColumnController())
     try app.register(collection: SyncController())
     try app.register(collection: ProjectStateController())
+    try app.register(collection: ChatController())
     try app.register(collection: CommandCenterController())
     try app.register(collection: AssignmentController())
     try app.register(collection: ProjectSyncController())
