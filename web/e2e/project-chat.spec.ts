@@ -34,7 +34,9 @@ async function send(p: Page, text: string) {
 	await p.getByTestId('chat-input').fill(text);
 	await p.getByTestId('chat-input').press('Enter');
 }
-const thread = (p: Page, name: string | RegExp) => p.getByTestId('chat-thread').filter({ hasText: name });
+// The project chat row may quote a card title in its last message, so card rows are the ones without the words "Projekt-Chat".
+const thread = (p: Page, name: string | RegExp) =>
+	name === 'Projekt-Chat' ? p.getByTestId('chat-thread').filter({ hasText: name }) : p.getByTestId('chat-thread').filter({ hasText: name }).filter({ hasNotText: 'Projekt-Chat' });
 
 test.beforeAll(async ({ browser }) => {
 	test.skip(browser.browserType().name() !== 'chromium', 'passkey needs the Chromium CDP virtual authenticator');
