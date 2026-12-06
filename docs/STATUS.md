@@ -5,8 +5,16 @@
 - **B1:** Ein Blocker `server_changed` eines offenen Plans nennt `pullRequest` {number, url}, wenn genau dieser Serverstand schon geholt wurde (gleicher SHA-256 wie beim Holen, gleiches Repo; `DeployUploadService.pulledBlockers`). Die Sperr-Box zeigt dann „Im Pull Request #N“ als Link statt „Als Pull Request holen“ und nennt den nächsten Schritt mit „wer“: zusammenführen auf GitHub (Schreibrecht im Repo), danach „Neu vorschlagen“ (Bearbeitungsrecht im Projekt). „Neu vorschlagen“ plant dieselben Dateien vom selben Branch (bei einem Commit: Standard-Branch), beantragt und ersetzt den alten Vorschlag. Die wartende Zeile lautet „Gesperrt: Server-Änderung liegt im Pull Request #N. Zusammenführen, dann neu vorschlagen“. Grenze: Hat das Holen die Zeilenenden umgestellt, fehlt `pullRequest`; dann nennt das Holen den offenen PR und die PWA merkt ihn sich für die Sitzung.
 - **B2:** Die Dateiliste im Freigabedialog zeigt dieselben Chips wie der Verlauf. **B3:** „Nächster Unterschied“ erst ab zwei Unterschieden. **B4:** „Zurück“ heißt „Später entscheiden“, beim eigenen Vorschlag heißt „Abbrechen“ „Vorschlag zurückziehen“ (Entwurf bleibt „Abbrechen“). **B5:** „Repo“ und „Pull Request“ bleiben (GitHub-Begriffe der Zielgruppe, überall gleich verwendet; der Link öffnet den Pull Request).
 - Rolle „Lesen“: Der Deploy-Reiter zeigt nur „Zum Vergleichen brauchst du das Recht „Bearbeiten““, keine Vorschläge und keine Sperre.
-- Verträge `deploy.yaml` 1.20.0, `oauth-mcp.yaml` 1.38.0, Handbuch 1.88.0.
+- Verträge `deploy.yaml` 1.20.0, `oauth-mcp.yaml` 1.38.0, Handbuch 1.89.0.
 - Tests: `testALockedProposalNamesThePullRequestHoldingTheServerChange` (rot ohne Umsetzung: 3 Fehlschläge), vitest `deploy.test.ts` (rot: 2), E2E `deploy-variant-a.spec.ts` grün mit neuen Bildern: freigabe-pr-offen, verlauf-pr-offen, nach-merge-neu-vorgeschlagen, nach-merge-hochgeladen, ohne-bearbeitungsrecht.
+
+## 05.12.2026: Bildansicht mit Zoom, PDF-Varianten, Review-Dateien eindeutig (Karten `992DDF0D`, `BE8064D1`, f-c7fc2b1a; Branch `k5/bildansicht-zoom`, kein Deploy)
+
+- **Bildansicht (992DDF0D):** Bilder öffnen überall (Karte, Review, Frage, Kommentare, Galerie) im FileViewer mit einem gemeinsamen Zoom-Bauteil `components/files/ZoomPane.svelte` + `lib/zoom.ts`. Start „Breite“ (nie über 100 % hinaus), feste Stufen Breite/100 %/200 %/Plus/Minus, Pinch und Doppeltipp (Touch-Events, `passive:false`), Tastatur `+ - 0`; nur das Bild zoomt (`touch-action: pan-x pan-y`, `overscroll-behavior: contain`), lange Bilder scrollen senkrecht. Schließen per Wisch nach unten, Esc, Knopf. Die Galerie nutzt den FileViewer statt Vollbild-API.
+- **Wiederverwendung (Karte 98722EC1):** Die PDF-Ansicht kann `ZoomPane` übernehmen: `naturalWidth` = Seitenbreite bei 100 %, Inhalt zeichnet sich in der übergebenen `width`. Die PDF-Vorschau selbst ist nicht gebaut.
+- **PDF-Varianten (BE8064D1):** `overview/VariantFile.svelte`: Bild oder PDF-Kachel mit Dateiname und Seitenzahl, Tippen öffnet im FileViewer; immer ein „Datei öffnen“-Link. Review/Variante-Anhänge gelten, `request_review` setzt Varianten-Anhänge gültig und markiert ältere Ergebnis-Anhänge der Karte als überholt (`superseded_at` aus Karte 6E62CE6E, `WorkflowService.supersedeOlderResults`); Rest unter „Ältere Anhänge (n)“; gleiche Prüfsumme wird einmal gezeigt. Handbuch 1.88.0, Vertrag command-center 1.16.0, ADR in `docs/ENTSCHEIDUNGEN.md`.
+- **Tests:** E2E `image-viewer-zoom`, `review-variant-pdf` (rot zuerst, Nachweise siehe Lauf-Logs), Swift `ReviewSupersedeTests`, vitest `zoom.test.ts`. Stand dieses Eintrags: `npm run check` 0 Fehler, vitest grün; volle E2E- und `swift test`-Läufe laufen über validiere/sparsam (Maschine ausgelastet).
+- **Nächste Schritte:** grüne Läufe nachtragen, Screenshots `docs/screenshots/992ddf0d/`, PR, CI prüfen.
 
 ## 05.12.2026: Reaktionen an Chat-Nachrichten statt Eingangsbestätigung (Karte `8727B0D2`, f-d91fc349, Branch `k5/chat-reaktionen`; kein Deploy)
 
@@ -57,6 +65,15 @@
 - **Bilder:** `design/flackern/<vorher|nachher>-<review|frage|weitergeben>-<hell|dunkel>.png`, Handy 390.
   - Je ein Bild vor dem Tippen, dann 0,5–9 s danach. Die Stelle vor dem Tippen ist rot gestrichelt, der Zähler steht unter jedem Bild.
   - Die alten Bilder `vorher-/nachher-hell|dunkel.png` sind entfernt.
+
+## 06.12.2026 (Runde 4): PWA mobil – Labels mit langen Namen brachen nicht um, behoben (Karte `0127E0DD`, f-bca90721; Branch `fix/pwa-mobil-breite-r4`, kein Deploy)
+
+- **Lücke der Messung:** Bisher zählte nur, was die Seite verbreitert. Text, der in einer Board- oder Übersichtsbahn über seine Karte hinauslief, war ausgenommen, und abgeschnittener Text in einer Box ebenso. Neue Messung „nicht umbrochen“ in `web/e2e/mobile-wide-card.spec.ts`: Jede Textzeile mit einer Kette ab 25 Zeichen ohne Leerzeichen darf über keine Box um sie hinauslaufen, bis zum nächsten gewollten Seitwärts-Scroller. Absichtlich mit „…“ oder line-clamp gekürzter Text zählt nicht.
+- **Rot belegt (WebKit und Chromium):** Label-Chips brechen nicht um (`flex`/`inline-flex` ohne Umbruch). In der Suche („Labels verwalten“) wird die Seite 497 statt 375 px breit, auf dem Board läuft der Chip 214 px über die Karte.
+- **Fix:** `max-w-full` und `[overflow-wrap:anywhere]` für die Chips in `SearchView`, `ProjectBoard`, `TaskLabels` und `QuickAdd`. `break-words` reicht nicht, weil es die Mindestbreite eines Flex-Elements nicht senkt.
+- **Mehr Stellen mit Kette:** Frage- und Review-Chat, Fragetext, Label, Projektkommentar, Inline-Code.
+- **CI:** `scripts/e2e-ci.sh` fährt `mobile-wide-card` jetzt in Chromium und WebKit (Firefox kann die iPhone-Emulation nicht).
+- **Tests:** lokal 12/12 in WebKit und Chromium, 68 Messungen mit „nicht umbrochen: 0“. Neue Bildtests (nur mit `ZOOM_SHOTS`): Label vorher/nachher in Suche und Board, Deploy-Aktion je Datei vorher (12 px, Zoom) und nachher (16 px), jeweils markiert und mit „Hier prüfen“.
 
 ## 05.12.2026 (Runde 3): PWA mobil – lange Ketten ohne Leerzeichen (Karte `0127E0DD`, f-bca90721; Branch `fix/pwa-mobil-breite-r3`, nur Test, kein Deploy)
 

@@ -6,6 +6,7 @@
 	import { t } from '#lib/i18n/index.js';
 	import { renderPdf } from '#lib/pdfPages.js';
 	import Dialog from '../app/Dialog.svelte';
+	import ZoomPane from './ZoomPane.svelte';
 
 	/**
 	 * The one in-app viewer for attachments (card 4667F414): a picture large, a PDF page by page. Used at the review, under
@@ -18,6 +19,26 @@
 	let count = $state(0);
 	/** Bumped by "Erneut versuchen" to draw the PDF again. */
 	let tries = $state(0);
+	/** Width of the picture at 100 % (0 until it has loaded); the zoom pane fits and zooms from it (card 992DDF0D). */
+	let natural = $state(0);
+	let imageFailed = $state(false);
+
+	$effect(() => {
+		const f = file;
+		void tries;
+		natural = 0;
+		imageFailed = false;
+		if (!f || !isImage(f.mediaType)) return;
+		const probe = new Image();
+		let dead = false;
+		probe.onload = () => !dead && (natural = probe.naturalWidth || 1);
+		probe.onerror = () => !dead && (imageFailed = true);
+		probe.src = api.attachmentPreviewURL(f.id);
+		return () => {
+			dead = true;
+			probe.onload = probe.onerror = null;
+		};
+	});
 
 	$effect(() => {
 		const f = file;
@@ -57,16 +78,25 @@
 				<X class="size-5" aria-hidden="true" />
 			</button>
 		</header>
-		<div class="bg-muted/50 min-h-0 flex-1 overflow-y-auto p-3 md:p-5">
-			{#if isImage(file.mediaType)}
-				<img src={api.attachmentPreviewURL(file.id)} alt={t('attachments.preview', { name: file.filename })} class="mx-auto max-h-full max-w-full object-contain" data-testid="file-viewer-image" />
+		{#if isImage(file.mediaType)}
+			{#if imageFailed}
+				<div class="bg-muted/50 min-h-0 flex-1 p-4"><p class="text-sm" role="alert" data-testid="file-viewer-failed">{t('files.viewer.failed')} <button type="button" class="text-ui-accent-ink font-medium underline" onclick={() => tries++}>{t('common.retry')}</button></p></div>
 			{:else}
-				{#if phase === 'loading'}<div class="bg-muted h-64 animate-pulse rounded-md" role="status" aria-label={t('common.loading')}></div>{/if}
-				{#if phase === 'failed'}
-					<p class="text-sm" role="alert" data-testid="file-viewer-failed">{t('files.viewer.failed')} <button type="button" class="text-ui-accent-ink font-medium underline" onclick={() => tries++}>{t('common.retry')}</button></p>
-				{/if}
-				<div bind:this={pages} class="mx-auto flex max-w-[900px] flex-col gap-3" data-testid="pdf-pages" data-pages={count}></div>
+				<ZoomPane naturalWidth={natural} label={file.filename} onclose={() => (file = null)}>
+					{#snippet children()}
+						<img src={api.attachmentPreviewURL(file!.id)} alt={t('attachments.preview', { name: file!.filename })} draggable="false" class="block h-auto w-full max-w-none select-none" data-testid="file-viewer-image" />
+					{/snippet}
+				</ZoomPane>
+				{#if natural === 0}<div class="bg-muted absolute inset-x-0 top-14 h-64 animate-pulse" role="status" aria-label={t('common.loading')}></div>{/if}
 			{/if}
+		{:else}
+		<div class="bg-muted/50 min-h-0 flex-1 overflow-y-auto p-3 md:p-5">
+			{#if phase === 'loading'}<div class="bg-muted h-64 animate-pulse rounded-md" role="status" aria-label={t('common.loading')}></div>{/if}
+			{#if phase === 'failed'}
+				<p class="text-sm" role="alert" data-testid="file-viewer-failed">{t('files.viewer.failed')} <button type="button" class="text-ui-accent-ink font-medium underline" onclick={() => tries++}>{t('common.retry')}</button></p>
+			{/if}
+			<div bind:this={pages} class="mx-auto flex max-w-[900px] flex-col gap-3" data-testid="pdf-pages" data-pages={count}></div>
 		</div>
+		{/if}
 	{/if}
 </Dialog>

@@ -3,7 +3,7 @@
 	import Download from '@lucide/svelte/icons/download';
 	import { untrack } from 'svelte';
 	import { api, type Attachment } from '#lib/api.js';
-	import { formatSize, formatUploadTime, isImage, shortNames } from '#lib/attachments.js';
+	import { dedupeFiles, formatSize, formatUploadTime, isImage, shortNames } from '#lib/attachments.js';
 	import { t } from '#lib/i18n/index.js';
 	import { attempt, attemptLoad } from '#lib/notice.svelte.js';
 	import FileViewer from '../files/FileViewer.svelte';
@@ -13,6 +13,7 @@
 
 	let files = $state<Attachment[] | null>(null);
 	let failed = $state(false);
+	let missing = $state(0);
 	let viewing = $state<Attachment | null>(null);
 	/** Up to two files are shown large; more become a grid of tiles so a list of reviews stays short. */
 	const tiles = $derived(ids.length > 2);
@@ -35,7 +36,9 @@
 		try {
 			const all = await api.listAttachments(taskID);
 			const byID = new Map(all.map((a) => [a.id.toLowerCase(), a]));
-			files = ids.flatMap((id) => byID.get(id.toLowerCase()) ?? []);
+			missing = ids.filter((id) => !byID.has(id.toLowerCase())).length;
+			// Equal files (same checksum) show once (card BE8064D1); the count in the title follows what shows.
+			files = dedupeFiles(ids.flatMap((id) => byID.get(id.toLowerCase()) ?? []));
 		} catch (e) {
 			failed = true;
 			throw e;
@@ -50,7 +53,7 @@
 </script>
 
 <section class="@container flex min-w-0 flex-col gap-1.5" data-testid="review-files">
-	<h3 class="text-sm font-semibold">{t('cc.review.files.title', { count: ids.length })}</h3>
+	<h3 class="text-sm font-semibold">{t('cc.review.files.title', { count: files?.length ?? ids.length })}</h3>
 	{#if failed}
 		<p class="text-destructive text-xs" role="alert">{t('common.loadFailed')} <button type="button" class="underline" onclick={() => attempt(load)}>{t('common.retry')}</button></p>
 	{:else if !files}
@@ -95,7 +98,7 @@
 		{#if tiles && (all || files.length > visible.length)}
 			<button type="button" class="text-ui-accent-ink self-start text-sm font-medium underline" aria-expanded={all} data-testid="review-files-more" onclick={() => (all = !all)}>{all ? t('cc.review.files.fewer') : t('cc.review.files.all', { count: files.length })}</button>
 		{/if}
-		{#if files.length < ids.length}<p class="text-muted-foreground text-xs">{t('cc.review.files.missing', { count: ids.length - files.length })}</p>{/if}
+		{#if missing > 0}<p class="text-muted-foreground text-xs">{t('cc.review.files.missing', { count: missing })}</p>{/if}
 	{/if}
 </section>
 <FileViewer bind:file={viewing} />
