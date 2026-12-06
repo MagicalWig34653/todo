@@ -114,8 +114,13 @@ type Result = { name: string; goneAt: number; states: boolean[]; counter: string
  */
 /** An entry in the opened card that can still be decided: no confirmation over it and not collapsed. */
 const OPEN = '[data-testid=card-decide] [data-testid=settle-slot]:not(:has([data-testid=settle-status]))';
-type SpotCheck = { area: string; areaText: string; done: string; doneText: string };
-type Spot = { area: [number, boolean][]; doneAt: number };
+type SpotCheck = { area: string; areaText: string; done: string; doneText: string; undo?: string };
+type Spot = { area: [number, boolean][]; doneAt: number; undoAt?: number };
+/**
+ * "Rückgängig" needs the saved decision (its undo window comes from the server): network plus the server's write, so it gets
+ * its own limit. Before the fix it came only with the reload, after about 1 to 3 s.
+ */
+const UNDO_WITHIN_MS = 2000;
 const results: Result[] = [];
 
 /**
@@ -148,6 +153,7 @@ async function measure(name: string, text: string, inWindow: boolean, selector: 
 	if (spotCheck) {
 		await startTrace(anna, spotCheck.area, spotCheck.areaText, 'area');
 		await startTrace(anna, spotCheck.done, spotCheck.doneText, 'done');
+		if (spotCheck.undo) await startTrace(anna, spotCheck.undo, 'Rückgängig', 'undo');
 	}
 	tap = Date.now();
 	await act(scope);
@@ -160,7 +166,11 @@ async function measure(name: string, text: string, inWindow: boolean, selector: 
 	await sleep(7000);
 	const trace = await stopTrace(anna);
 	const spot: Spot | undefined = spotCheck
-		? { area: await stopTrace(anna, 'area'), doneAt: (await stopTrace(anna, 'done')).find(([, shown]) => shown)?.[0] ?? Infinity }
+		? {
+				area: await stopTrace(anna, 'area'),
+				doneAt: (await stopTrace(anna, 'done')).find(([, shown]) => shown)?.[0] ?? Infinity,
+				undoAt: spotCheck.undo ? ((await stopTrace(anna, 'undo')).find(([, shown]) => shown)?.[0] ?? Infinity) : undefined
+			}
 		: undefined;
 	let behind = '';
 	if (inWindow) {
@@ -229,9 +239,10 @@ test('card window: accepting a review closes it at once', async () => {
 		{
 			area: '[data-testid=card-decide] [data-testid=review], [data-testid=card-review-result]',
 			areaText: 'Startseite prüfen fertig.',
-			// "Rückgängig" belongs to the confirmation: the way back must be there as soon as the decision is saved.
 			done: '[data-testid=card-decide] [data-testid=settle-status], [data-testid=card-review-result]',
-			doneText: 'Rückgängig'
+			doneText: 'Freigegeben|Review angenommen',
+			// "Rückgängig" belongs to the confirmation: the way back must be there as soon as the decision is saved.
+			undo: '[data-testid=card-decide] [data-testid=settle-status], [data-testid=card-review-result]'
 		}
 	);
 });
@@ -256,7 +267,7 @@ test('every action: gone within a second, never back, counter follows, list behi
 		results
 			.map(
 				(r) =>
-					`${r.name.padEnd(48)} weg nach ${String(r.goneAt).padStart(5)} ms · Spur ${JSON.stringify(r.states)} · Zähler ${r.counter}${r.behind ? ` · ${r.behind}` : ''}${r.spot ? ` · Stelle ${JSON.stringify(r.spot.area)}, Bestätigung nach ${r.spot.doneAt} ms` : ''}`
+					`${r.name.padEnd(48)} weg nach ${String(r.goneAt).padStart(5)} ms · Spur ${JSON.stringify(r.states)} · Zähler ${r.counter}${r.behind ? ` · ${r.behind}` : ''}${r.spot ? ` · Stelle ${JSON.stringify(r.spot.area)}, Bestätigung nach ${r.spot.doneAt} ms${r.spot.undoAt !== undefined ? `, „Rückgängig“ nach ${r.spot.undoAt} ms` : ''}` : ''}`
 			)
 			.join('\n')
 	);
@@ -270,6 +281,7 @@ test('every action: gone within a second, never back, counter follows, list behi
 			// The spot of the question/review in the opened card never empties: no gap between the open and the result block.
 			expect.soft(r.spot.area.map(([, shown]) => shown), `${r.name}: spot filled the whole time ${JSON.stringify(r.spot.area)}`).toEqual([true]);
 			expect.soft(r.spot.doneAt, `${r.name}: tap → confirmation in the spot in ms`).toBeLessThanOrEqual(GONE_WITHIN_MS);
+			if (r.spot.undoAt !== undefined) expect.soft(r.spot.undoAt, `${r.name}: tap → "Rückgängig" in ms`).toBeLessThanOrEqual(UNDO_WITHIN_MS);
 		}
 	}
 });
