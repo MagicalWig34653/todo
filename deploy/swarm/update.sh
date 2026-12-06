@@ -15,6 +15,13 @@
 #   --dry-run         only show what would happen and what is new (no file change, no docker calls)
 #   --force           also redeploy when the tag did not change
 #   --yes             do not ask for confirmation
+#   --channel NAME    newest tag to follow: edge (default, every main build) or latest (release builds)
+#   --plain           no dialogs (whiptail/dialog) even in a terminal; the confirmation is one line
+#
+# Output (lib-ui.sh): "Was ist neu" lists Breaking changes first (red, bold), then migrations/manual steps (yellow), then
+# new things (green); errors are red. NO_COLOR or an output that is not a terminal gives plain text without escape codes.
+# There is exactly one confirmation, with or without Breaking changes. In a terminal with whiptail or dialog it is a
+# scrollable dialog with the list (and a menu for the version); otherwise one line.
 #
 # How the newest tag is found: the Docker workflow pushes `edge` (newest main build) together with `sha-<commit>`
 # on every push to main (and `latest`/semver tags for v* tags). The sha- tag whose digest equals `edge` is the newest
@@ -24,6 +31,9 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+# shellcheck source=lib-ui.sh
+. "$SCRIPT_DIR/lib-ui.sh"
+ui_init
 STACK=todo
 STACK_SET=0
 ENV_FILE=""
@@ -43,18 +53,21 @@ while [ $# -gt 0 ]; do
     --dry-run) DRY=1; shift ;;
     --force) FORCE=1; shift ;;
     --yes|-y) YES=1; shift ;;
-    -h|--help) sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --channel) FOLLOW_TAG="${2:?missing value for --channel}"; shift 2 ;;
+    --plain) UI_PLAIN=1; shift ;;
+    -h|--help) sed -n '2,29p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown option: $1 (see --help)" >&2; exit 64 ;;
   esac
 done
 [[ "$STACK" =~ ^[a-z][a-z0-9-]*$ ]] || { echo "invalid stack name: $STACK" >&2; exit 64; }
+case "$FOLLOW_TAG" in edge|latest) ;; *) echo "invalid channel: $FOLLOW_TAG (edge or latest)" >&2; exit 64 ;; esac
 
 START_TIME=$(date +%s)
 elapsed() { local t=$(( $(date +%s) - START_TIME )); printf '%02d:%02d' $((t / 60)) $((t % 60)); }
 say() { printf '[%s] %s\n' "$(elapsed)" "$*"; }
 STEP=0; STEPS=6
-step() { STEP=$((STEP + 1)); printf '\n[%s] == Step %d/%d: %s\n' "$(elapsed)" "$STEP" "$STEPS" "$*"; }
-die() { echo "[$(elapsed)] error: $*" >&2; exit 1; }
+step() { STEP=$((STEP + 1)); printf '\n[%s] %s%s\n' "$(elapsed)" "$(ui_bold "$(printf '== Step %d/%d: %s' "$STEP" "$STEPS" "$*")")" "$(ui_step_bar "$STEP" "$STEPS")"; }
+die() { printf '%s\n' "$(ui_err "[$(elapsed)] error: $*")" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || die "$1 is required"; }
 need curl
 [ "$DRY" = 1 ] || need docker
@@ -93,6 +106,17 @@ if [ -z "$TAG" ]; then
   find_newest_sha_tag; TAG_FROM_LOOKUP=1
 else
   say "Using the tag from --tag: ${TAG}"
+fi
+
+# Terminal with whiptail/dialog: choose the newest tag or type another one (no menu with --tag, --yes, --dry-run, --plain).
+if [ "$TAG_FROM_LOOKUP" = 1 ] && [ "$YES" = 0 ] && [ "$DRY" = 0 ] && ui_dialog_tool >/dev/null; then
+  ui_menu "Version wählen" "Läuft: ${CURRENT_TAG} (Stack ${STACK})" Neuester "${TAG} (empfohlen)" Anderer "Tag selbst eingeben" \
+    || { echo "Aborted."; exit 1; }
+  if [ "$UI_OUT" = Anderer ]; then
+    ui_input "Tag" "Image-Tag eingeben (z. B. sha-6c074f7 oder 0.1.0)" "$TAG" || { echo "Aborted."; exit 1; }
+    [[ "$UI_OUT" =~ ^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$ ]] || die "invalid tag: ${UI_OUT}"
+    TAG="$UI_OUT"; TAG_FROM_LOOKUP=0
+  fi
 fi
 
 NEW_IMAGE="${IMAGE_BASE}:${TAG}"
@@ -144,7 +168,7 @@ LOCK_HELD=0; LOCK_HANDED=0; TAG_WRITTEN=0; DEPLOYED=0
 on_exit() {
   if [ "$TAG_WRITTEN" = 1 ] && [ "$DEPLOYED" = 0 ] && [ -f "${ENV_FILE}.bak" ]; then
     cat "${ENV_FILE}.bak" > "$ENV_FILE"
-    echo "[$(elapsed)] Env-Datei aus ${ENV_FILE}.bak zurückgespielt (TODO_IMAGE_TAG=$(env_tag)); es wurde nichts ausgerollt oder das Deploy ist gescheitert." >&2
+    ui_err "[$(elapsed)] Env-Datei aus ${ENV_FILE}.bak zurückgespielt (TODO_IMAGE_TAG=$(env_tag)); es wurde nichts ausgerollt oder das Deploy ist gescheitert." >&2; echo >&2
   fi
   if [ "$LOCK_HELD" = 1 ] && [ "$LOCK_HANDED" = 0 ]; then lock_release_own || true; fi
 }
@@ -156,6 +180,7 @@ if [ "$DRY" = 0 ]; then
 fi
 # What is new: the change list the CI put into the new image (public registry, no GitHub token), from the running
 # revision on (its label, else its sha- tag). Without a list the update goes on.
+WHATS_NEW_TEXT=""
 show_whats_new() {
   local config list running=""
   [ -n "${TOKEN:-}" ] || TOKEN="$(registry_token 2>/dev/null || true)"
@@ -168,8 +193,11 @@ show_whats_new() {
   config="$(image_config_of "$from" 2>/dev/null || true)"
   running="$(revision_in_config "$config")"
   if [ -z "$running" ] && [[ "$from" =~ ^sha-[0-9a-f]{7,40}$ ]]; then running="${from#sha-}"; fi
-  echo "Was ist neu (${from} -> ${TAG}):"
-  print_changes "$list" "$running"
+  local shown; shown="$(print_changes "$list" "$running")"
+  # In the dialog (no colours) Breaking lines get "!!" in front.
+  WHATS_NEW_TEXT="Was ist neu (${from} -> ${TAG}):"$'\n'"$(printf '%s\n' "$shown" | sed -E 's/^  - ([Bb]reaking:)/  !! \1/')"
+  ui_bold "Was ist neu (${from} -> ${TAG}):"; echo
+  printf '%s\n' "$shown" | ui_changes
 }
 echo
 show_whats_new || echo "Was ist neu: keine Änderungsliste im Image ${NEW_IMAGE} (das Update geht trotzdem weiter)."
@@ -183,9 +211,9 @@ fi
 step "Confirm"
 ASKED_AT=$(date +%s)
 if [ "$YES" = 0 ]; then
-  printf 'Database backed up? Continue with the update? [y/N] '
-  read -r answer
-  case "$answer" in y|Y|yes|j|J|ja) ;; *) echo "Aborted."; exit 1 ;; esac
+  # The one confirmation (Breaking changes are only highlighted above, never asked separately).
+  ui_review_confirm "Update ${STACK}: ${LIVE_TAG:-$CURRENT_TAG} -> ${TAG}" "${WHATS_NEW_TEXT:-Keine Änderungsliste.}" \
+    "Datenbank gesichert? Update auf ${TAG} starten?" 'Database backed up? Continue with the update? [y/N] ' || { echo "Aborted."; exit 1; }
 else
   say "Confirmation skipped (--yes)."
 fi
@@ -245,4 +273,4 @@ if [ -n "$BASE_URL" ]; then
 else
   say "Neither PUBLIC_BASE_URL nor RP_ORIGIN is set in the env file; skipping the readiness check."
 fi
-say "Done in $(elapsed)."
+say "$(ui_ok "Done in $(elapsed).")"

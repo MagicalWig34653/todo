@@ -46,3 +46,7 @@ DEPLOY_ALLOW_OWN_SERVER	Sicherheit	bool	false					envOnly	0	Deploy-Ziele auf dem
 OPENAI_TTS_ENABLED	Konfigurationsschlüssel	bool	false					envOnly	0	true bindet das Overlay stack.openai.yaml ein: der Server spricht Antworten über OpenAI (Secret OPENAI_KEY_SECRET).
 OPENAI_KEY_SECRET	Secret-Namen	text:secretname	todo_openai_key			64		envOnly	0	Name des Swarm-Secrets mit dem OpenAI-API-Schlüssel (nur mit OPENAI_TTS_ENABLED=true).
 TODO_TTS_MONTHLY_LIMIT_CENTS	Konfigurationsschlüssel	int			0	1000000		envOnly	0	Monatsgrenze der OpenAI-Stimme je Person in Cent (Standard 500).
+AUTO_UPDATE	Automatische Updates	choice	off				off|on	envOnly	0	Automatische Updates per Cron (auto-update.sh). Standard aus; erst „on“ plus Cron-Eintrag (settings.sh --auto-update cron-install) schaltet sie ein. Breaking Changes werden nur gemeldet, nie automatisch eingespielt.
+AUTO_UPDATE_CHANNEL	Automatische Updates	choice	edge				edge|latest	envOnly	0	Welchem Stand das automatische Update folgt: edge (jeder Build von main) oder latest (Release-Builds).
+AUTO_UPDATE_FREQUENCY	Automatische Updates	choice	daily				hourly|daily|weekly	envOnly	0	Wie oft nach Updates gesucht wird: stündlich, täglich oder wöchentlich (montags).
+AUTO_UPDATE_HOUR	Automatische Updates	int	4	Uhr	0	23		envOnly	0	Stunde (Serverzeit) für das tägliche und wöchentliche automatische Update; die Minute ist :17.

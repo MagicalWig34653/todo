@@ -11,6 +11,8 @@
 # Format (Markdown):
 #   ## <full commit> · <YYYY-MM-DD>
 #   - one bullet per "Neu: <Stichpunkt>" line of the commit message, else the subject (without a leading card ID)
+#   - "Breaking: <Stichpunkt>" and "Migration: <Stichpunkt>" (also "Handgriff:") lines become bullets that keep their marker
+#     ("- Breaking: ..."); update.sh shows them red/bold (Breaking) and yellow (Migration) on top of the list
 # Commits without a user-visible change get only a marker, so update.sh still finds the running revision:
 #   <!-- skip <full commit> -->
 # Skipped: merges, [skip ci], subjects starting with ci:/test:/tests:, and commits that only touch tests, CI or docs
@@ -21,7 +23,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --max) MAX="${2:?missing value for --max}"; shift 2 ;;
     --label) LABEL=1; shift ;;
-    -h|--help) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*) echo "unknown option: $1 (see --help)" >&2; exit 64 ;;
     *) REV="$1"; shift ;;
   esac
@@ -43,7 +45,7 @@ markdown() {
     fi
     body="$(git show -s --format=%b "$sha")"
     date="$(git show -s --format=%cs "$sha")"
-    bullets="$(sed -n 's/^Neu:[[:space:]]*\(..*\)$/- \1/p' <<<"$body")"
+    bullets="$(sed -n -E -e 's/^Neu:[[:space:]]*(..*)$/- \1/p' -e 's/^(Breaking|Migration|Handgriff):[[:space:]]*(..*)$/- \1: \2/p' <<<"$body")"
     if [ -z "$bullets" ]; then
       subject="$(sed -E 's/^[0-9A-F]{8}[[:space:]]+//' <<<"$subject")"
       bullets="- $subject"

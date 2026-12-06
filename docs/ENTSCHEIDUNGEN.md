@@ -342,3 +342,12 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - `BrainMandateService.grant` liest das Mandat per `FOR UPDATE` (`lockedMandate`) statt plain lesen + sperren: ein plain Read öffnet den Snapshot, und die Grant-Zeile (bei jedem Aufruf der Verbindung `lastUsedAt` geändert) schlug danach mit Fehler 1020 fehl.
   - `ConnectionService.record` sperrt erst die User-Zeile, dann die Grant-Zeile (wie Mandat/Zugriffsänderung); vorher Deadlock (Grant -> User-FK) gegen `PUT /v1/settings/brain-mandate`.
 - Grund: Test blieb rot unter Last; Ursache im Produktcode, Test unverändert. Belege: 20/20 grün auf MariaDB 13.1 (Snapshot-Isolation an), vorher 1020 reproduziert.
+
+## update.sh bunter: Breaking nur hervorheben, eine Bestätigung, Auto-Update aus (06.12.2026, Karte A7695A4A)
+
+- Entscheidung:
+  - Breaking Changes werden in „Was ist neu“ nur rot/fett nach oben sortiert, nie zusätzlich bestätigt (Lino 6.12.). Marker im Commit-Text: `Breaking:`, `Migration:`/`Handgriff:`; `image-changes.sh` behält den Marker im Stichpunkt, `changes.sh` sortiert, `lib-ui.sh` färbt (Farbe nur zur Anzeige: dieselbe Liste bleibt als reiner Text lesbar).
+  - `lib-ui.sh` ist projektneutral (keine Namen, Dialoge mit Rückfall auf Text); `settings.sh` behält sein eigenes Menü (eigene `ui_init`), bindet `lib-ui.sh` nicht ein. Dialoge nach dem Muster von form-backend (`dialog_tool`, Terminalprüfung einmal beim Laden).
+  - Auto-Update ist `AUTO_UPDATE=off` per Tabellenstandard; Cron-Eintrag nur per ausdrücklichem `--auto-update cron-install`, der den Schalter nie setzt. Breaking nur melden, Sicherung vor dem Update, Health-Check, Rollback auf den vorherigen Tag; Cron statt eigenem Dienst (Swarm kennt keinen CronJob).
+- Grund: Lino 6.12. (Karte A7695A4A): bunter, aber ohne zusätzliche Hürde; Auto-Update nur auf ausdrückliche Anweisung am Server.
+

@@ -87,8 +87,10 @@ jobs:
         run: scripts/test-settings.sh
       - name: deploy branch file list (settings.sh runtime files)
         run: scripts/test-deploy-branch.sh
-      - name: update.sh (readiness URL, change list, deployment lock)
+      - name: update.sh (readiness URL, change list, deployment lock, colours, terminal UI)
         run: scripts/test-update.sh
+      - name: auto-update.sh (off by default, backup, health check, rollback)
+        run: scripts/test-auto-update.sh
 
   web:
     name: PWA (check, build, vitest)
