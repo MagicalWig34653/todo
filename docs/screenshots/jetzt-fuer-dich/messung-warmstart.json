@@ -1,0 +1,84 @@
+{
+  "desktop": {
+    "coldMedian": {
+      "heading": 113,
+      "tiles": 136,
+      "needs": 162
+    },
+    "warmMedian": {
+      "heading": 125,
+      "tiles": 126,
+      "needs": 128,
+      "requests": 19,
+      "kb": 56.2
+    },
+    "warmRuns": {
+      "heading": [
+        132,
+        125,
+        103
+      ],
+      "tiles": [
+        134,
+        126,
+        123
+      ],
+      "needs": [
+        137,
+        128,
+        127
+      ],
+      "requests": [
+        19,
+        19,
+        19
+      ],
+      "kb": [
+        56.2,
+        56.2,
+        56.2
+      ]
+    }
+  },
+  "mobile": {
+    "coldMedian": {
+      "heading": 1455,
+      "tiles": 1635,
+      "needs": 1916
+    },
+    "warmMedian": {
+      "heading": 542,
+      "tiles": 825,
+      "needs": 1093,
+      "requests": 19,
+      "kb": 56.2
+    },
+    "warmRuns": {
+      "heading": [
+        405,
+        545,
+        542
+      ],
+      "tiles": [
+        688,
+        830,
+        825
+      ],
+      "needs": [
+        954,
+        1108,
+        1093
+      ],
+      "requests": [
+        12,
+        19,
+        19
+      ],
+      "kb": [
+        47.3,
+        56.2,
+        56.2
+      ]
+    }
+  }
+}

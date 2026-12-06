@@ -1,0 +1,62 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@font-face{font-family:Inter;src:url(inter.woff2);font-weight:100 900;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:Inter;src:url(inter-ext.woff2);font-weight:100 900;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+:root{--bg:#fff;--fg:#17171c;--card:#fff;--mut:#5b5b66;--bd:#e4e4ea;--sec:#f3f3f6;--ac:#2f62e0;--acs:#eaf0fe;--ok:#1f8a4c;--oks:#e8f6ee;--wa:#a8660a;--was:#fdf1dc;--er:#c0392b;--ers:#fdeceb}
+.dark{--bg:#0b0b0e;--fg:#f2f2f5;--card:#15151a;--mut:#a0a0ad;--bd:#2a2a33;--sec:#1d1d24;--ac:#6b93ff;--acs:#16254d;--ok:#52c585;--oks:#12301f;--wa:#e6a443;--was:#33260c;--er:#ef7b6e;--ers:#3a1815}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,"Helvetica Neue",sans-serif;font-size:14px;line-height:1.4}
+.app{display:flex;height:100vh;overflow:hidden}
+.side{width:220px;border-right:1px solid var(--bd);padding:16px 12px;background:var(--sec);flex:none}
+.side b{display:block;font-size:16px;margin:0 8px 16px}.side div{padding:8px;border-radius:8px;color:var(--mut)}.side .on{background:var(--acs);color:var(--ac);font-weight:600}
+.main{flex:1;overflow:hidden;padding:24px 28px}.phone .main{padding:16px 16px 80px}
+.head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}h1{font-size:24px;margin:0;flex:1}.phone h1{font-size:22px}
+.btn{border:1px solid var(--bd);background:var(--card);color:var(--fg);padding:7px 12px;border-radius:9px;font:inherit;font-weight:600;font-size:13px}.btn.pri{background:var(--ac);border-color:var(--ac);color:#fff}
+.sub{color:var(--mut);margin:4px 0 14px}
+.rest{display:flex;align-items:center;gap:8px;color:var(--mut);font-size:13px;margin:0 0 14px}.rest u{color:var(--ac);text-decoration:none;font-weight:600}
+.tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}.phone .tiles{grid-template-columns:repeat(2,1fr)}
+.tile{border:1px solid var(--bd);background:var(--card);border-radius:12px;padding:12px;min-height:112px;position:relative;display:flex;flex-direction:column;gap:2px}
+.tile small{color:var(--mut);font-size:12px;font-weight:600;line-height:1.25}.tile .n{font-size:26px;overflow-wrap:anywhere;font-weight:700;line-height:1.1;margin-top:auto}.tile .d{font-size:12px;color:var(--mut)}
+.tile.w{border-color:var(--wa);background:var(--was)}.tile.g{background:var(--oks);border-color:var(--ok)}.tile.r{background:var(--ers);border-color:var(--er)}
+.bar{height:6px;border-radius:3px;background:var(--sec);overflow:hidden;margin:4px 0}.bar i{display:block;height:100%;background:var(--ac)}
+.edit .tile{border-style:dashed;border-color:var(--ac)}.edit .tile .x{position:absolute;top:6px;right:6px;width:22px;height:22px;border-radius:11px;background:var(--er);color:#fff;text-align:center;line-height:22px;font-size:13px}
+.edit .tile .grip{position:absolute;top:6px;left:8px;color:var(--mut);letter-spacing:-2px;font-size:14px}.edit .tile small{margin-top:14px}.edit .tile{padding-bottom:30px}
+.edit .tile .sz{position:absolute;bottom:8px;right:8px;display:flex;gap:2px}.edit .tile .sz span{font-size:10px;font-weight:700;padding:1px 5px;border-radius:5px;background:var(--sec);color:var(--mut)}.edit .tile .sz .a{background:var(--ac);color:#fff}
+.ghost{border:2px dashed var(--ac);background:var(--acs);color:var(--ac);font-weight:600;align-items:center;justify-content:center;text-align:center;font-size:13px}
+.bartool{display:flex;gap:8px;align-items:center;padding:10px 12px;border:1px solid var(--ac);background:var(--acs);border-radius:12px;margin-bottom:12px;flex-wrap:wrap}.bartool span{flex:1;font-weight:600;color:var(--ac)}
+.gal{border:1px solid var(--bd);border-radius:12px;padding:12px;margin-top:12px;background:var(--card)}.gal h4{margin:0 0 8px;font-size:13px}.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{border:1px solid var(--bd);border-radius:999px;padding:5px 10px;font-size:12px;font-weight:600;background:var(--sec)}
+h3{font-size:15px;margin:18px 0 8px}h3 em{font-style:normal;color:var(--mut);font-weight:500}
+.row{border:1px solid var(--bd);background:var(--card);border-radius:12px;padding:10px 12px;margin-bottom:8px;display:flex;gap:10px;align-items:center}.row b{display:block}.row small{color:var(--mut)}.row .t{flex:1}
+.tag{font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;background:var(--was);color:var(--wa)}.tag.b{background:var(--acs);color:var(--ac)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.phone .two{grid-template-columns:1fr}
+.coll{border:1px solid var(--wa);background:var(--was);border-radius:12px;padding:10px 12px;margin-bottom:8px}.coll b{color:var(--wa)}
+.menu{position:absolute;z-index:3;right:0;top:34px;width:220px;border:1px solid var(--bd);background:var(--card);border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.25);padding:6px}.menu div{padding:8px 10px;border-radius:8px}.menu div.on{background:var(--acs);color:var(--ac);font-weight:600}.menu h5{margin:6px 10px;font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+.calm{text-align:center;padding:36px 12px 28px;border:1px solid var(--bd);background:var(--card);border-radius:16px;margin-top:14px}.calm svg{width:120px;height:90px}.calm h2{margin:8px 0 4px;font-size:20px}.calm p{margin:0;color:var(--mut)}
+.tabs{position:fixed;left:0;right:0;bottom:0;height:64px;border-top:1px solid var(--bd);background:var(--bg);display:flex;justify-content:space-around;align-items:center;color:var(--mut);font-size:11px}.tabs .on{color:var(--ac);font-weight:700}
+.hint{position:absolute;right:0;top:0}
+</style></head><body>
+<div id="r"></div>
+<script>
+const q=new URLSearchParams(location.search);const st=q.get('s')||'std',dev=q.get('d')||'desk',th=q.get('t')||'hell';
+document.body.className=(th==='dunkel'?'dark':'')+' '+(dev==='phone'?'phone':'');
+const empty=st==='leer',edit=st==='edit',rest=st==='ruhe';
+const T=(c,l,n,d,x='')=>`<div class="tile ${c}"><small>${l}</small><div class="n">${n}</div><div class="d">${d}</div>${x}${edit?'<span class="x">✕</span><span class="grip">⋮⋮</span><span class="sz"><span>S</span><span class="a">M</span><span>L</span></span>':''}</div>`;
+const tiles=empty?[
+ T('g','Plätze','5 frei','von 5 · alle Konten bereit'),T('g','Stockende Aufträge','0','nichts hängt'),T('','Kontingentkonsum','8 %','<div class="bar"><i style="width:8%"></i></div>der Woche'),T('g','Was limitiert gerade?','Nichts','alle Konten frei'),T('g','Was muss ich machen?','0','nichts offen'),T('','Releases &amp; Aktualisieren','5 von 5','alle aktuell')
+]:[
+ T('','Plätze','3 frei','von 5 · 2 belegt, 1 pausiert'),T('w','Stockende Aufträge','2','über 30 Min. still'),T('','Kontingentkonsum','62 %','<div class="bar"><i style="width:62%"></i></div>der Woche · Reset Do 09:00'),T('w','Was limitiert gerade?','Konto 3','frei ab 14:20'),T('r','Was muss ich machen?','4','2 Rückfragen · 2 Reviews'),T('','Releases &amp; Aktualisieren','2 von 5','3 ohne Versionsangabe')
+];
+const rowsNeeds=`<div class="row"><span class="tag">Rückfrage</span><div class="t"><b>Soll das Formular auch .heic annehmen?</b><small>Formular-Backend · Claude Sonnet · vor 12 Min.</small></div><button class="btn pri">Antworten</button></div>
+<div class="row"><span class="tag b">Review</span><div class="t"><b>Kachel „Plätze“ auf der Startseite</b><small>Todolino · vor 40 Min.</small></div><button class="btn">Ansehen</button></div>`;
+const running=`<div class="two"><div class="row"><div class="t"><small># Orchestrator</small><b>Wiederaufnahme nach Neustart</b><div class="bar"><i style="width:40%"></i></div><small>Claude Sonnet · 40 %</small></div></div><div class="row"><div class="t"><small># Todolino</small><b>Releases-Kachel: Versionserkennung</b><div class="bar"><i style="width:70%"></i></div><small>Claude Opus · 70 %</small></div></div></div>`;
+const calm=`<div class="calm"><svg viewBox="0 0 120 90"><circle cx="86" cy="26" r="14" fill="#f2b84b"/><path d="M0 78 Q30 50 60 70 T120 62 V90 H0Z" fill="#8fc7a1"/><path d="M0 84 Q36 64 70 80 T120 76 V90 H0Z" fill="#5da97a"/><path d="M30 70 V54 M30 60 Q22 56 20 48 M30 58 Q38 54 40 46" stroke="#3e8a5c" stroke-width="3" fill="none" stroke-linecap="round"/></svg><h2>Alles ruhig. Gut so.</h2><p>Nichts wartet auf dich und nichts hängt. Die Karten laufen von allein weiter.</p></div>`;
+const gallery=`<div class="gal"><h4>Kachel hinzufügen</h4><div class="chips"><span class="chip">+ Wartet auf dich</span><span class="chip">+ Läuft gerade</span><span class="chip">+ Zuletzt fertig</span><span class="chip">+ Fristen heute</span><span class="chip">+ Builds</span><span class="chip">+ Kosten Woche</span></div></div>`;
+const bar=edit?`<div class="bartool"><span>Anpassen · Ziehen zum Verschieben, S/M/L für die Größe</span><button class="btn">↶</button><button class="btn">↷</button><button class="btn">Abbrechen</button><button class="btn pri">Speichern</button></div>`:'';
+const restLine=rest?`<div class="rest">☾ <b>3 Projekte ruhen</b> · <u>Anzeigen</u></div>`:`<div class="rest">${empty?'':''}<u>Projekt ruhen lassen</u></div>`;
+const menu=rest?`<div class="menu"><h5>Projekt „Kubus-Planung“ ruhen</h5><div>1 Tag</div><div class="on">1 Woche ✓</div><div>Bis ich es wecke</div><h5>Läuft weiter</h5><div>Nur Rückfragen melden</div></div>`:'';
+const needs=empty?'':`<h3>Braucht dich <em>(4)</em></h3>${rowsNeeds}`+(rest?'':`<div class="coll"><b>12 Löschanfragen</b> aus 3 Projekten, gesammelt <button class="btn" style="float:right;margin-top:-4px">Alle prüfen</button><br><small style="color:var(--mut)">Ein Eintrag statt zwölf einzelner Karten.</small></div>`);
+const body=`${bar}<div class="tiles ${edit?'':''}">${tiles.join('')}</div>${edit?gallery:''}${empty?calm:needs+(edit?'':`<h3>Läuft gerade <em>(2)</em></h3>${running}`)}`;
+const main=`<div class="main ${edit?'edit':''}" style="position:relative"><div class="head"><h1>Für dich</h1>${edit?'':'<button class="btn" '+(rest?'style="position:relative"':'')+'>Anpassen</button>'}</div><div class="sub">Was gerade läuft, was hängt und was von dir abhängt.</div>${restLine}${menu}${body}</div>`;
+document.getElementById('r').innerHTML=dev==='phone'?`<div class="app phone" style="display:block">${main}<div class="tabs"><span class="on">Für dich</span><span>Aufgaben</span><span>Projekte</span><span>Suche</span></div></div>`:`<div class="app"><div class="side"><b>Todolino</b><div class="on">Für dich</div><div>Aufgaben</div><div>Projekte</div><div>Suche</div><div>Teams</div></div>${main}</div>`;
+if(rest&&dev!=='phone'){document.querySelector('.menu').style.top='96px';document.querySelector('.menu').style.right='36px'}
+if(rest&&dev==='phone'){document.querySelector('.menu').style.top='96px';document.querySelector('.menu').style.right='16px'}
+</script></body></html>

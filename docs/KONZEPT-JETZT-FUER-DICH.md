@@ -1,5 +1,7 @@
 # Konzept: „Jetzt“ und „Für dich“ zusammenführen (Karte 3C50337B)
 
+> **Stand 06.12.2026 (Stufe 1, nur Konzept):** Der Bau auf diesem Branch (Commits d40f54e0, 5ef81bd6, PR #106 als Entwurf) wurde ohne Linos Freigabe gemacht und wird **nicht gemergt**. Maßgeblich ist das Konzept `docs/KONZEPT-JETZT-FUER-DICH.pdf` (10 Seiten: sechs Kacheln, Selbstbau wie thermoctl, Ruhe-Regler, Sammeleintrag, Datenweg, Ladezeit mit Warmstart, Budget als CI-Test nur beschrieben, eine Frage zur Variante). Quelle der Mockups: `docs/konzept-mockups/`. Messungen: `docs/screenshots/jetzt-fuer-dich/messung-warmstart.json`, `messung-offline.json`. Der Abschnitt „Ergebnis nach dem Bau“ unten beschreibt den zurückgestellten Entwurf. Nächster Schritt erst nach Freigabe.
+
 Stand 06.12.2026. Bilder der echten PWA: `docs/screenshots/jetzt-fuer-dich/` (`ist-*` heute, `soll-*` nach dem Bau).
 
 ## Messung Bestand (Chromium, kalt, Median aus 3 Läufen, Seed wie `nowSeed.ts`: 10 Projekte, 9 wartend, 7 laufend)

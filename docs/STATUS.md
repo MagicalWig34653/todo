@@ -1,6 +1,8 @@
 # Status
 
-## 06.12.2026: „Jetzt“ und „Für dich“ zusammengeführt (Karte `3C50337B`, Branch `k6/jetzt-fuer-dich`; kein Deploy)
+## 06.12.2026: Konzept „Für dich als Leitstand“ (Karte `3C50337B`): Bau zurückgestellt bis Linos Freigabe, Konzept-PDF `docs/KONZEPT-JETZT-FUER-DICH.pdf`, PR #106 ist Entwurf und wird nicht gemergt
+
+### 06.12.2026: „Jetzt“ und „Für dich“ zusammengeführt (Karte `3C50337B`, Branch `k6/jetzt-fuer-dich`; kein Deploy)
 
 - Eine Seite `/for-you`; `/now` leitet um. Konzept, Messung, Ist/Soll-Bilder: `docs/KONZEPT-JETZT-FUER-DICH.md`; Seitenbeschreibung `docs/PWA-JETZT.md`; ADR in `docs/entscheidungen.md`.
 - Messung vorher/nachher (Requests beide Seiten 41 → 19, Daten 106 → 48 KB, Reise Für dich → Jetzt Desktop 416 → 129 ms, Mobil 4323 → 3469 ms): siehe Konzept. Eine einzelne Seite mobil kalt unverändert (~3,46 s, Skript-Paket bestimmt); nächster Hebel: App-Hülle verkleinern.
