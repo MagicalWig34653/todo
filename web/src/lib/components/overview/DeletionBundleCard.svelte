@@ -14,7 +14,7 @@
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 
 	/**
-	 * Card E0BAE513: all deletion requests of one agent for one card. One tap decides them (the button says how many);
+	 * Card E0BAE513: all deletion requests of one agent, one kind, made close in time; may span several cards (5E80AD8D). One tap decides them (the button says how many);
 	 * unticking single entries is optional and leaves them open.
 	 */
 	interface Props {
@@ -88,7 +88,7 @@
 					<div class="flex min-w-0 items-center border-b last:border-b-0">
 						<label class="flex min-h-11 min-w-0 flex-1 items-center gap-2 px-2 py-1 text-sm">
 							<Checkbox checked={!off.includes(entry.id)} onchange={(e) => toggle(entry.id, e.currentTarget.checked)} />
-							<span class={['min-w-0', off.includes(entry.id) && 'text-muted-foreground']}>{entry.name}</span>
+							<span class={['min-w-0', off.includes(entry.id) && 'text-muted-foreground']}>{entry.name}{#if (item.taskCount ?? 1) > 1 && entry.taskTitle}<span class="text-muted-foreground block text-xs" data-testid="bundle-entry-card">{entry.taskTitle}</span>{/if}</span>
 						</label>
 						{#if entry.attachmentID}
 							<a class="mr-2 my-1 shrink-0" href={api.attachmentPreviewURL(entry.attachmentID)} target="_blank" rel="noopener" aria-label={t('bundle.preview', { name: entry.name })} data-testid="bundle-preview">
