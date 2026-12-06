@@ -416,6 +416,23 @@ export interface DeployPlanBlocker {
 	overridable: boolean;
 	/** `server_newer`: when the server file changed (ISO 8601). */
 	serverModified?: string;
+	/** `server_changed`: the open pull request that already holds exactly this server state (abnahme f-84961703 R2, B1). */
+	pullRequest?: { number: number; url: string };
+}
+
+export type PulledRefs = Record<string, { number: number; url: string }>;
+
+/** The pull request that holds a blocker's server state: from the plan, or from a pull made in this view (`pulled` by server path). */
+export function blockerPullRequest(b: DeployPlanBlocker, pulled: PulledRefs = {}): { number: number; url: string } | undefined {
+	return b.reason === 'server_changed' ? (b.pullRequest ?? pulled[b.serverPath]) : undefined;
+}
+
+/** Distinct pull requests that hold the server changes of a lock, and whether every server change is in one. */
+function pulledState(blockers: DeployPlanBlocker[], pulled: PulledRefs) {
+	const changed = blockers.filter((b) => b.reason === 'server_changed');
+	const refs = changed.map((b) => blockerPullRequest(b, pulled));
+	const numbers = [...new Set(refs.flatMap((r) => (r ? [r.number] : [])))].sort((a, b) => a - b);
+	return { changed, numbers, all: changed.length > 0 && refs.every(Boolean) };
 }
 
 /** Why one file locks; a file changed on the server after the commit says when (card 2A06456E). */
@@ -432,22 +449,33 @@ export function blockerText(b: DeployPlanBlocker): string {
  * approval with its checkbox below, `review` on a plan card whose "Vorschlag prüfen" opens it (abnahme f-84961703, B4). `null`
  * for every other kind of lock, which keeps its own text.
  */
-export function lockExplanation(blockers: DeployPlanBlocker[], overrideWay: 'here' | 'review' | null = null): { what: string; loss: string; advice: string; override: string | null } | null {
-	const changed = blockers.filter((b) => b.reason === 'server_changed');
+/**
+ * The lock in plain words. Once every server change sits in a pull request the advice becomes the next step and who takes it
+ * (abnahme f-84961703 R2, B1).
+ */
+export function lockExplanation(blockers: DeployPlanBlocker[], overrideWay: 'here' | 'review' | null = null, pulled: PulledRefs = {})
+	: { what: string; loss: string; advice: string; override: string | null; inPr: boolean } | null {
+	const { changed, numbers, all } = pulledState(blockers, pulled);
 	if (changed.length === 0) return null;
+	const advice = all
+		? numbers.length === 1 ? t('deploy.plans.explain.nextInPr', { n: numbers[0] }) : t('deploy.plans.explain.nextInPrs', { list: numbers.map((n) => `#${n}`).join(', ') })
+		: t('deploy.plans.explain.advice');
 	return {
 		what: changed.length === 1 ? t('deploy.plans.explain.whatOne', { path: changed[0].serverPath }) : t('deploy.plans.explain.what', { n: changed.length }),
 		loss: t('deploy.plans.explain.loss'),
-		advice: t('deploy.plans.explain.advice'),
+		advice,
+		inPr: all,
 		override: overrideWay === 'here' ? t('deploy.plans.explain.overrideHere') : overrideWay === 'review' ? t('deploy.plans.explain.overrideReview') : null
 	};
 }
 
 /** The one line a waiting proposal shows when it is locked, so the compare view says it before anyone opens it (abnahme f-84961703, B1). */
-export function pendingLockText(plan: DeployPlan): string | null {
+export function pendingLockText(plan: DeployPlan, pulled: PulledRefs = {}): string | null {
 	if (!plan.blocked) return null;
+	const { numbers, all } = pulledState(plan.blockers, pulled);
 	const changed = plan.blockers.filter((b) => b.reason === 'server_changed').length;
 	if (changed === 0) return t('deploy.variant.pendingLocked');
+	if (all) return numbers.length === 1 ? t('deploy.variant.pendingInPr', { n: numbers[0] }) : t('deploy.variant.pendingInPrs', { list: numbers.map((n) => `#${n}`).join(', ') });
 	return changed === 1 ? t('deploy.variant.pendingLockedOne') : t('deploy.variant.pendingLockedMany', { n: changed });
 }
 

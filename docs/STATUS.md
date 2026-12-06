@@ -1,5 +1,13 @@
 # Status
 
+## 05.12.2026: Sperre mit offenem Pull Request (Nachforderung f-84961703 Runde 3, Karte `6D52838B`, Branch `feat/deploy-sperre-pr-offen`; kein Deploy)
+
+- **B1:** Ein Blocker `server_changed` eines offenen Plans nennt `pullRequest` {number, url}, wenn genau dieser Serverstand schon geholt wurde (gleicher SHA-256 wie beim Holen, gleiches Repo; `DeployUploadService.pulledBlockers`). Die Sperr-Box zeigt dann „Im Pull Request #N“ als Link statt „Als Pull Request holen“ und nennt den nächsten Schritt mit „wer“: zusammenführen auf GitHub (Schreibrecht im Repo), danach „Neu vorschlagen“ (Bearbeitungsrecht im Projekt). „Neu vorschlagen“ plant dieselben Dateien vom selben Branch (bei einem Commit: Standard-Branch), beantragt und ersetzt den alten Vorschlag. Die wartende Zeile lautet „Gesperrt: Server-Änderung liegt im Pull Request #N. Zusammenführen, dann neu vorschlagen“. Grenze: Hat das Holen die Zeilenenden umgestellt, fehlt `pullRequest`; dann nennt das Holen den offenen PR und die PWA merkt ihn sich für die Sitzung.
+- **B2:** Die Dateiliste im Freigabedialog zeigt dieselben Chips wie der Verlauf. **B3:** „Nächster Unterschied“ erst ab zwei Unterschieden. **B4:** „Zurück“ heißt „Später entscheiden“, beim eigenen Vorschlag heißt „Abbrechen“ „Vorschlag zurückziehen“ (Entwurf bleibt „Abbrechen“). **B5:** „Repo“ und „Pull Request“ bleiben (GitHub-Begriffe der Zielgruppe, überall gleich verwendet; der Link öffnet den Pull Request).
+- Rolle „Lesen“: Der Deploy-Reiter zeigt nur „Zum Vergleichen brauchst du das Recht „Bearbeiten““, keine Vorschläge und keine Sperre.
+- Verträge `deploy.yaml` 1.20.0, `oauth-mcp.yaml` 1.39.0, Handbuch 1.89.0.
+- Tests: `testALockedProposalNamesThePullRequestHoldingTheServerChange` (rot ohne Umsetzung: 3 Fehlschläge), vitest `deploy.test.ts` (rot: 2), E2E `deploy-variant-a.spec.ts` grün mit neuen Bildern: freigabe-pr-offen, verlauf-pr-offen, nach-merge-neu-vorgeschlagen, nach-merge-hochgeladen, ohne-bearbeitungsrecht.
+
 ## 06.12.2026: Schalter „Automatische Starts erlauben“ wieder in der PWA (Karte `4418B02D`, f-75211a7b, Branch `k8/autostart-schalter`; kein Deploy)
 
 - Block oben unter Einstellungen › Agenten & Runner (`AutoStartAccount.svelte`); Hinweis an der Karte nennt den Ort und verlinkt ihn („Zum Schalter“).

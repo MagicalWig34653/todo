@@ -597,7 +597,7 @@ test('a pending agent proposal opens the same approval from the comparison and h
 	await pending.getByRole('button', { name: 'Vorschlag prüfen' }).click();
 	const approval = view().getByTestId('deploy-approval');
 	await expect(approval.getByRole('button', { name: 'Ablehnen' })).toBeVisible();
-	await approval.getByRole('button', { name: 'Zurück', exact: true }).click();
+	await approval.getByRole('button', { name: 'Später entscheiden' }).click();
 	await view().getByRole('button', { name: 'Verlauf', exact: true }).click();
 	const history = view().getByTestId('deploy-plans');
 	await expect(history).toContainText('wartet auf Freigabe');
