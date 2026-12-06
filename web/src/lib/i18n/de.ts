@@ -1339,6 +1339,7 @@ export const de = {
 	'confirm.done.connectionCreated': 'Bestätigt. Die Verbindung „{name}“ wird angelegt, sobald sich der Dienst anmeldet.',
 	'confirm.done.rejected': 'Abgelehnt. Es hat sich nichts geändert.',
 	'confirm.done.rejected.connect': 'Abgelehnt. An „{name}“ hat sich nichts geändert.',
+	'confirm.done.withdrawn': 'Der Agent hat die Anfrage zurückgezogen. Es hat sich nichts geändert.',
 	'confirm.done.expired': 'Die Anfrage ist abgelaufen.',
 	'confirm.done.failed': 'Nicht ausgeführt: {reason}',
 	'confirm.fail.forbidden': 'Dir fehlen dafür inzwischen die Rechte. Lass dir die Rechte geben und bitte den Agenten, es noch einmal zu beantragen.',

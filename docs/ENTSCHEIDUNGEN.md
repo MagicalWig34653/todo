@@ -336,6 +336,15 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Der Knopf in der Sperr-Box heißt „Zusammengeführt? Neu vorschlagen“ und steht bei jeder Sperre mit Server-Änderung, auch ohne offenen PR (nach dem Merge ist der Plan noch derselbe, der Knopf ist der Weg weiter). Keine zweite Lösung: derselbe `repropose`-Weg.
 - Grund: „Als Pull Request holen“ öffnet den PR gegen den Standard-Branch. Vom alten Branch geplant, fehlte der Merge im neuen Vorschlag, die Sperre kam wieder (N1).
 
+## Agent zieht eigene Anfragen zurück (06.12.2026, Karte 5E80AD8D)
+
+- Entscheidung:
+  - MCP `withdraw_action_request {id}`: nur Anfragen der eigenen Verbindung (fremde: `not_found`), nur `pending` (sonst `not_pending`), danach Zustand `withdrawn` (Textspalte, **keine Migration**, Rückwärtsweg: Wert bleibt harmlos). Erneutes Zurückziehen ist unschädlich; Bestätigen/Ablehnen danach ist `409 already_decided`. Verbindungs-Anmeldung wertet `withdrawn` wie abgelehnt. Kein REST-Pfad: die Person entscheidet über confirm/reject.
+  - **Keine zweite Sammelanfrage:** Die Bündelung gibt es seit Karte E0BAE513 (Löschanfragen je Verbindung, Karte und Art, `DeletionBundles`); ein erster Entwurf mit eigener Sammelzeile wurde deshalb verworfen. Bündel und Zähler zeigen nur `pending`, zurückgezogene verschwinden also von selbst.
+  - Keine Obergrenze offener Anfragen (im Auftrag optional): Das Bündel entschärft die Flut, ein hartes Limit würde Agenten Aufgaben verwehren.
+- Offen: Kartenübergreifendes Bündeln wäre eine Erweiterung von `DeletionBundles`, nur auf Wunsch des Brains.
+- Grund: Die Brain-Verbindung hatte 49 offene `delete_attachment`-Anfragen, die der Agent nicht zurücknehmen konnte.
+
 ## Flaky ProjectGroupTests: MariaDB-Sperrreihenfolge (06.12.2026, Karte 37502186)
 
 - Entscheidung:
