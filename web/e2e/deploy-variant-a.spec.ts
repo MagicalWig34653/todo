@@ -317,8 +317,8 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 		await expect(card.getByRole('button', { name: 'Vorschlag prüfen' })).toBeVisible();
 		// "Unterschied ansehen" is a button with a frame and a 44 px target on the phone (B5).
 		await page.setViewportSize({ width: 390, height: 844 });
-		const diffBox = await card.getByTestId('deploy-plan-diff').boundingBox();
-		expect(diffBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+		// The phone layout needs a moment after the resize; measuring at once gave the desktop height (36 px) on a slow runner.
+		await expect.poll(async () => (await card.getByTestId('deploy-plan-diff').boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
 		expect(await card.getByTestId('deploy-plan-diff').evaluate((node) => getComputedStyle(node).borderTopWidth)).not.toBe('0px');
 		await capture('vorschlag-ueberholt-sperre');
 		await card.getByTestId('deploy-plan-diff').click();
