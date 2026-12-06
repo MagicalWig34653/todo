@@ -8,6 +8,11 @@
 - Verträge `deploy.yaml` 1.20.0, `oauth-mcp.yaml` 1.39.0, Handbuch 1.89.0.
 - Tests: `testALockedProposalNamesThePullRequestHoldingTheServerChange` (rot ohne Umsetzung: 3 Fehlschläge), vitest `deploy.test.ts` (rot: 2), E2E `deploy-variant-a.spec.ts` grün mit neuen Bildern: freigabe-pr-offen, verlauf-pr-offen, nach-merge-neu-vorgeschlagen, nach-merge-hochgeladen, ohne-bearbeitungsrecht.
 
+## 06.12.2026: Schalter „Automatische Starts erlauben“ wieder in der PWA (Karte `4418B02D`, f-75211a7b, Branch `k8/autostart-schalter`; kein Deploy)
+
+- Block oben unter Einstellungen › Agenten & Runner (`AutoStartAccount.svelte`); Hinweis an der Karte nennt den Ort und verlinkt ihn („Zum Schalter“).
+- Tests: `scripts/web-check.sh autostart-setting` (rot zuerst: Schalter nicht gefunden). Bilder `docs/screenshots/autostart-schalter/`.
+
 ## 06.12.2026: Flackern, Nachprüfung 1: geöffnete Karte (Karte `82DC34E0`, f-2f32e840, Branch `t3/flackern-3`; nur PWA, kein Deploy)
 
 - Befund 1 (hoch): In der geöffneten Karte klappte der Frage-/Review-Block nach dem Tippen zu; 1–2 s später kam an derselben Stelle der beantwortete Block (dazwischen zwei leere Chatfelder, kein „Rückgängig“). Jetzt `SettleSlot keep`: Die Bestätigung bleibt über dem Block, bis das Ergebnis ihn ersetzt. „Rückgängig“ steht in der Bestätigung (`extra`).
