@@ -313,11 +313,6 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Grund: Lino (5.12.): lange Screenshots waren am Handy nicht lesbar, Zoomen zoomte die ganze Seite; PDF-Varianten zeigten „Vorschau nicht verfügbar“ ohne Weg zur Datei, und alte Entwürfe standen gleichberechtigt neben der gültigen Fassung. Ein Zoom-Bauteil für Bild und PDF verhindert zwei Fassungen derselben Bedienung.
 - Rückweg: `supersedeOlderResults` aus `requestReview` nehmen; die PWA-Teile sind einzelne Svelte-Dateien (`ZoomPane`, `VariantFile`).
 
-## 06.12.2026: Konto-Schalter „Automatische Starts erlauben“ steht unter Einstellungen › Agenten & Runner (Karte 4418B02D)
-
-- Entscheidung: Der Schalter ist ein Block oben auf der bestehenden Seite (`AutoStartAccount.svelte`, vorhandene API und Texte), keine neue Seite. Hinweise auf Karten nennen diesen Ort und verlinken ihn.
-- Grund: Beim Zusammenlegen zu „Agenten & Runner“ (BF97A6C6 B3, `RunnerPage` entfernt) ging der Block verloren; seither ließ sich der automatische Start in der PWA nicht mehr einschalten.
-
 ### Nachtrag 06.12.2026 (Abnahme f-c7fc2b1a, Nachforderung)
 
 - Entscheidung (dieselbe Lösung, keine zweite):
@@ -326,3 +321,8 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Teilen (`navigator.share`, mit Datei wo möglich) im Kopf, nur wo die Schnittstelle existiert. Das Zoom-Feld nimmt nach dem Laden den Fokus, damit Tasten sofort wirken.
   - Einstiege: Vorschaubilder im Überblick und das große Galeriebild öffnen den Viewer (kein neuer Tab).
 - Grund: Abnahme „Needs changes“: Blättern, Teilen, 100 %-Doppeltipp, Desktop-Leiste und Fokus fehlten oder waren falsch.
+
+## 06.12.2026: Konto-Schalter „Automatische Starts erlauben“ steht unter Einstellungen › Agenten & Runner (Karte 4418B02D)
+
+- Entscheidung: Der Schalter ist ein Block oben auf der bestehenden Seite (`AutoStartAccount.svelte`, vorhandene API und Texte), keine neue Seite. Hinweise auf Karten nennen diesen Ort und verlinken ihn.
+- Grund: Beim Zusammenlegen zu „Agenten & Runner“ (BF97A6C6 B3, `RunnerPage` entfernt) ging der Block verloren; seither ließ sich der automatische Start in der PWA nicht mehr einschalten.
