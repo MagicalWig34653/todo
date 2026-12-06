@@ -9,7 +9,7 @@
 	import { auth } from '#lib/auth.svelte.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { cardOfConfirmation, cardOfNeed, cardOfPost, cardTabOfNeed, cardTabOfPost, uniqueCards, type CardRef } from '#lib/cardRef.js';
-	import { actionRequest, appendPosts, mergeFirstPage, needDetailText, needInputKind, previewParts, needKindKey, postTitleKey, type ActionRequest, type ForYouAccessRequest, type ForYouAction, type ForYouConfirmation, type ForYouImage, type ForYouNeed, type ForYouPage, type ForYouPost } from '#lib/forYou.js';
+	import { actionRequest, appendPosts, mergeFirstPage, needDetailText, needInputKind, previewParts, needKindKey, postTitleKey, type ActionRequest, type ForYouAccessRequest, type ForYouAction, type ForYouConfirmation, type ForYouConfirmationGroup, type ForYouImage, type ForYouNeed, type ForYouPage, type ForYouPost } from '#lib/forYou.js';
 	import { type MessageKey, t } from '#lib/i18n/index.js';
 	import { attempt, attemptLoad } from '#lib/notice.svelte.js';
 	import { startLiveRefresh, sameList } from '#lib/liveRefresh.js';
@@ -27,6 +27,7 @@
 	import QuestionAnswer from './overview/QuestionAnswer.svelte';
 	import OptionButtons from './overview/OptionButtons.svelte';
 	import ConfirmationCard from './overview/ConfirmationCard.svelte';
+	import ConfirmationGroupCard from './overview/ConfirmationGroupCard.svelte';
 	import AccessRequestCard from './overview/AccessRequestCard.svelte';
 	import Dialog from './app/Dialog.svelte';
 	import BuildStatusBadge from './BuildStatusBadge.svelte';
@@ -46,6 +47,13 @@
 	const confirmationCards = $derived([
 		...confirmations.filter((c) => !decided[c.id]).map((item) => ({ item, result: null as ActionRequest | null })),
 		...Object.values(decided).map((d) => ({ item: d.item, result: d.result as ActionRequest | null }))
+	]);
+	/** Card 5E80AD8D: similar requests of one connection as one row; decided ones show their outcome until the page is left. */
+	let confirmationGroups = $state<ForYouConfirmationGroup[]>([]);
+	let decidedGroups = $state<Record<string, { group: ForYouConfirmationGroup; kind: 'confirm' | 'reject'; results: ActionRequest[] }>>({});
+	const groupCards = $derived([
+		...confirmationGroups.filter((g) => !decidedGroups[g.id]).map((group) => ({ group, outcome: null as { kind: 'confirm' | 'reject'; results: ActionRequest[] } | null })),
+		...Object.values(decidedGroups).map((d) => ({ group: d.group, outcome: { kind: d.kind, results: d.results } }))
 	]);
 	let accessRequests = $state<ForYouAccessRequest[]>([]);
 	let posts = $state<ForYouPost[]>([]);
@@ -89,6 +97,7 @@
 		if (!sameList(needs, page.needsYou)) needs = page.needsYou;
 		needsTotal = page.needsYouTotal;
 		if (!sameList(confirmations, page.confirmations ?? [])) confirmations = page.confirmations ?? [];
+		if (!sameList(confirmationGroups, page.confirmationGroups ?? [])) confirmationGroups = page.confirmationGroups ?? [];
 		if (!sameList(accessRequests, page.accessRequests ?? [])) accessRequests = page.accessRequests ?? [];
 		const merged = mergeFirstPage(posts, page.posts);
 		if (!sameList(posts, merged.posts)) posts = merged.posts;
@@ -245,6 +254,12 @@
 		void attempt(load);
 		void attempt(() => workspace.refreshLive());
 	}
+	function onGroupDecided(group: ForYouConfirmationGroup, kind: 'confirm' | 'reject', results: ActionRequest[]) {
+		decidedGroups[group.id] = { group, kind, results };
+		confirmationGroups = confirmationGroups.filter((g) => g.id !== group.id);
+		void attempt(load);
+		void attempt(() => workspace.refreshLive());
+	}
 	function onAccessDone(item: ForYouAccessRequest) {
 		accessRequests = accessRequests.filter((a) => a.id !== item.id);
 		void attempt(load);
@@ -322,11 +337,11 @@
 	{#if unsupported}
 		<EmptyState title={t('forYou.unsupported')} icon={Sparkles} />
 		{#if onview}<ForYouMore {onview} />{/if}
-	{:else if loaded && needs.length === 0 && mineCount === 0 && posts.length === 0 && confirmationCards.length === 0 && accessRequests.length === 0}
+	{:else if loaded && needs.length === 0 && mineCount === 0 && posts.length === 0 && confirmationCards.length === 0 && groupCards.length === 0 && accessRequests.length === 0}
 		<EmptyState title={t('forYou.empty')} icon={Sparkles}><p>{t('forYou.emptyHint')}</p></EmptyState>
 		{#if onview}<ForYouMore {onview} />{/if}
 	{:else if loaded}
-		{#if needs.length > 0 || mineCount > 0 || confirmationCards.length > 0 || accessRequests.length > 0}
+		{#if needs.length > 0 || mineCount > 0 || confirmationCards.length > 0 || groupCards.length > 0 || accessRequests.length > 0}
 			<div class="flex flex-col gap-2" data-testid="needs-you">
 				<div class="flex min-h-9 flex-wrap items-center justify-between gap-2">
 					<h3 class="text-muted-foreground flex items-baseline gap-2 text-xs font-semibold tracking-wide uppercase">
@@ -350,12 +365,15 @@
 				{#each confirmationCards as c (c.item.id)}
 					<ConfirmationCard item={c.item} outcome={c.result} ondecided={onDecided} onopen={() => cardDetail.open(cardOfConfirmation(c.item), orderedCards)} />
 				{/each}
+				{#each groupCards as g (g.group.id)}
+					<ConfirmationGroupCard group={g.group} outcome={g.outcome} ondecided={onGroupDecided} />
+				{/each}
 				{#each accessRequests as a (a.id)}
 					<AccessRequestCard item={a} ondone={onAccessDone} />
 				{/each}
 				{#if segment === 'mine' && mine}
 					<div class="flex flex-col gap-2" data-testid="for-me">
-						{#if mineCount === 0 && confirmationCards.length === 0 && accessRequests.length === 0}
+						{#if mineCount === 0 && confirmationCards.length === 0 && groupCards.length === 0 && accessRequests.length === 0}
 							<p class="text-muted-foreground bg-card rounded-xl border p-4 text-center text-sm">{t('forYou.mineEmpty')}</p>
 						{/if}
 						{#each mine.questions as q (q.id)}

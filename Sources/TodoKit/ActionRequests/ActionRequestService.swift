@@ -173,7 +173,7 @@ struct ActionRequestService: Sendable {
         case nil, "all": break
         case "pending": q = q.filter(\.$state == "pending").filter(\.$expiresAt > now)
         case let s?:
-            guard ["confirmed", "rejected", "expired", "executed", "failed"].contains(s) else { throw Abort(.badRequest, reason: "invalid_state") }
+            guard ["confirmed", "rejected", "expired", "executed", "failed", "withdrawn"].contains(s) else { throw Abort(.badRequest, reason: "invalid_state") }
             q = q.filter(\.$state == s)
         }
         return try await q.sort(\.$createdAt, .descending).sort(\.$id).limit(100).all()
@@ -198,6 +198,38 @@ struct ActionRequestService: Sendable {
         }
     }
 
+    /// Card 5E80AD8D: the asking connection takes back its own open request (MCP `withdraw_action_request`). Only `pending`
+    /// ones of this grant; asking again is harmless; every decided state stays as it is. Nothing ran, so nothing to undo.
+    static func withdraw(_ id: UUID, grantID: UUID, user: User, on db: any Database) async throws -> ActionRequest {
+        try await db.transaction { tx in
+            try await lockRow(table: ActionRequest.schema, id: id, on: tx)
+            let r = try await ActionRequestService(user: user, db: tx).owned(id)
+            guard r.grantID == grantID else { throw Abort(.notFound) }
+            switch r.state {
+            case "withdrawn": return r
+            case "pending" where r.expiresAt > Date():
+                r.state = "withdrawn"; r.decidedAt = Date(); try await r.save(on: tx)
+                return r
+            default: throw Abort(.conflict, reason: "not_pending")
+            }
+        }
+    }
+
+    /// Card 5E80AD8D: decide several open requests in one call (the collective row). Every id must be the account's own,
+    /// otherwise nothing happens. Requests that are no longer open are returned unchanged; the rest go through the normal
+    /// `confirm`/`reject`, one transaction each, so a failing one does not block the others.
+    func decideAll(_ ids: [UUID], confirm: Bool) async throws -> [ActionRequest] {
+        guard !ids.isEmpty, ids.count <= 200 else { throw Abort(.badRequest, reason: "invalid_ids") }
+        var result: [ActionRequest] = []
+        for id in Array(NSOrderedSet(array: ids)) as! [UUID] { _ = try await owned(id) }
+        for id in Array(NSOrderedSet(array: ids)) as! [UUID] {
+            let r = try await owned(id)
+            guard r.state == "pending" else { result.append(r); continue }
+            result.append(confirm ? try await self.confirm(id) : try await reject(id))
+        }
+        return result
+    }
+
     /// Confirm and run. A second confirmation returns the stored outcome without running anything again.
     func confirm(_ id: UUID, drop: [UUID] = []) async throws -> ActionRequest {
         struct Failed: Error { let code: String }
@@ -208,7 +240,7 @@ struct ActionRequestService: Sendable {
                 let r = try await ActionRequestService(user: user, db: tx).owned(id)
                 switch r.state {
                 case "executed", "failed": return r
-                case "rejected": throw Abort(.conflict, reason: "already_decided")
+                case "rejected", "withdrawn": throw Abort(.conflict, reason: "already_decided")
                 case "expired": throw Abort(.gone, reason: "request_expired")
                 default: break
                 }
@@ -259,6 +291,29 @@ struct ActionRequestService: Sendable {
         return abort.status == .notFound ? "not_found" : abort.reason
     }
 
+    /// Card 5E80AD8D: requests of one connection and one tool that follow each other within this gap are one collective row.
+    static let groupGap: TimeInterval = 600
+
+    /// Splits open requests (newest first) into singles and groups of two or more (same connection, same tool, gaps <= `groupGap`).
+    static func grouped(_ items: [ActionRequest]) -> (singles: [ActionRequest], groups: [[ActionRequest]]) {
+        var open: [String: [ActionRequest]] = [:]      // key -> the group still growing
+        var order: [String] = []                       // keys in first-seen order
+        var closed: [[ActionRequest]] = []
+        for r in items {
+            guard let grant = r.grantID else { closed.append([r]); continue }
+            let key = "\(grant.uuidString)|\(r.tool)"
+            if let last = open[key]?.last, let a = last.createdAt, let b = r.createdAt, a.timeIntervalSince(b) <= groupGap {
+                open[key]!.append(r)
+            } else {
+                if let done = open[key] { closed.append(done) }
+                open[key] = [r]; order.append(key)
+            }
+        }
+        closed += order.compactMap { open[$0] }
+        let sorted = closed.sorted { ($0[0].createdAt ?? .distantPast) > ($1[0].createdAt ?? .distantPast) }
+        return (sorted.filter { $0.count == 1 }.map { $0[0] }, sorted.filter { $0.count > 1 })
+    }
+
     /// Pending requests of the account, newest first (the feed's confirmation cards).
     static func pending(of userID: UUID, limit: Int = 20, on db: any Database) async throws -> (items: [ActionRequest], total: Int) {
         let now = Date()
@@ -277,6 +332,8 @@ struct ActionRequestController: RouteCollection {
         g.get(":id", use: get)
         g.post(":id", "confirm", use: confirm)
         g.post(":id", "reject", use: reject)
+        g.post("bulk", "confirm") { try await bulk($0, confirm: true) }
+        g.post("bulk", "reject") { try await bulk($0, confirm: false) }
     }
 
     private func id(_ req: Request) throws -> UUID {
@@ -296,4 +353,9 @@ struct ActionRequestController: RouteCollection {
         return try ActionRequestDTO(try await service(req).confirm(id(req), drop: drop))
     }
     @Sendable func reject(_ req: Request) async throws -> ActionRequestDTO { try ActionRequestDTO(try await service(req).reject(id(req))) }
+    /// Card 5E80AD8D: body `{"ids": [...]}`, the collective row's "confirm all" / "reject all".
+    struct BulkBody: Content { var ids: [UUID] }
+    @Sendable func bulk(_ req: Request, confirm: Bool) async throws -> [ActionRequestDTO] {
+        try await service(req).decideAll(req.content.decode(BulkBody.self).ids, confirm: confirm).map { try ActionRequestDTO($0) }
+    }
 }

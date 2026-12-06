@@ -26,7 +26,7 @@ paths:
       operationId: listActionRequests
       summary: Eigene Bestätigungsanfragen (neueste zuerst, höchstens 100)
       parameters:
-      - {name: state, in: query, schema: {type: string, enum: [all, pending, confirmed, rejected, expired, executed, failed]}}
+      - {name: state, in: query, schema: {type: string, enum: [all, pending, confirmed, rejected, expired, executed, failed, withdrawn]}}
       responses:
         '200': {description: 'ActionRequest[]'}
         '400': {description: invalid_state}
@@ -75,6 +75,24 @@ paths:
         '404': {description: unbekannt oder fremd}
         '409': {description: already_decided (bereits ausgeführt)}
         '410': {description: request_expired}
+  /v1/action-requests/bulk/confirm:
+    post:
+      operationId: confirmActionRequests
+      summary: Sammelzeile „Alle bestätigen“ (Karte 5E80AD8D)
+      description: 'Body {ids: [uuid]} (höchstens 200). Alle ids müssen eigene Anfragen sein, sonst 404 und nichts passiert. Offene Anfragen laufen einzeln wie /confirm, eine fehlschlagende blockiert die anderen nicht; nicht mehr offene (abgelehnt, zurückgezogen, ausgeführt) kommen unverändert zurück.'
+      responses:
+        '200': {description: 'ActionRequest[] in Eingabereihenfolge'}
+        '400': {description: invalid_ids}
+        '404': {description: eine id ist unbekannt oder fremd}
+  /v1/action-requests/bulk/reject:
+    post:
+      operationId: rejectActionRequests
+      summary: Sammelzeile „Alle ablehnen“ (Karte 5E80AD8D)
+      description: 'Wie bulk/confirm, nichts wird ausgeführt.'
+      responses:
+        '200': {description: 'ActionRequest[]'}
+        '400': {description: invalid_ids}
+        '404': {description: eine id ist unbekannt oder fremd}
 components:
   securitySchemes:
     bearerAuth: {type: http, scheme: bearer}
@@ -86,7 +104,7 @@ components:
       properties:
         id: {type: string, format: uuid}
         tool: {type: string, enum: [delete_project, delete_task, transfer_project_owner, delete_column, delete_criterion, connect_service]}
-        state: {type: string, enum: [pending, confirmed, rejected, expired, executed, failed]}
+        state: {type: string, enum: [pending, confirmed, rejected, expired, executed, failed, withdrawn]}
         summary: {type: string, description: 'Deutscher Satz, was passieren würde.'}
         impact: {$ref: '#/components/schemas/ActionImpact'}
         agentLabel: {type: string, nullable: true}

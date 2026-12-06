@@ -84,7 +84,7 @@ export interface ActionImpact {
 export interface ActionRequest {
 	id: string;
 	tool: 'delete_project' | 'delete_task' | 'transfer_project_owner' | string;
-	state: 'pending' | 'confirmed' | 'rejected' | 'expired' | 'executed' | 'failed';
+	state: 'pending' | 'confirmed' | 'rejected' | 'expired' | 'executed' | 'failed' | 'withdrawn';
 	summary: string;
 	impact: ActionImpact;
 	agentLabel?: string | null;
@@ -93,6 +93,26 @@ export interface ActionRequest {
 	decidedAt?: string | null;
 	executedAt?: string | null;
 	expiresAt: string;
+}
+/** Card 5E80AD8D: similar open requests of one connection as one row; the paths decide all of them at once (`{ids}`). */
+export interface ForYouConfirmationGroup {
+	id: string;
+	tool: string;
+	agentLabel?: string | null;
+	count: number;
+	summary: string;
+	destructive: boolean;
+	createdAt?: string | null;
+	expiresAt: string;
+	items: ForYouConfirmation[];
+	confirmPath: string;
+	rejectPath: string;
+}
+/** Outcome of "alle bestätigen/ablehnen": how many ran, were rejected or failed. */
+export function groupOutcome(results: Pick<ActionRequest, 'state'>[]): { done: number; failed: number; rejected: number; other: number } {
+	const n = (s: string) => results.filter((r) => r.state === s).length;
+	const done = n('executed') + n('confirmed'), failed = n('failed'), rejected = n('rejected');
+	return { done, failed, rejected, other: results.length - done - failed - rejected };
 }
 /** Feed card of a pending request; same fields as the request plus the paths the card posts to. */
 export interface ForYouConfirmation {
@@ -125,6 +145,7 @@ export function nameMatches(typed: string, name: string): boolean {
 export function outcomeKey(r: Pick<ActionRequest, 'tool' | 'state' | 'result'>): string {
 	if (r.state === 'rejected') return r.tool === 'connect_service' ? 'confirm.done.rejected.connect' : 'confirm.done.rejected';
 	if (r.state === 'expired') return 'confirm.done.expired';
+	if (r.state === 'withdrawn') return 'confirm.done.withdrawn';
 	if (r.state === 'failed') return 'confirm.done.failed';
 	if (r.state === 'executed') {
 		return ({ delete_project: 'confirm.done.projectDeleted', delete_task: 'confirm.done.taskDeleted', transfer_project_owner: 'confirm.done.ownerChanged' } as Record<string, string>)[r.tool]
@@ -176,6 +197,8 @@ export interface ForYouPage {
 	needsYouTotal: number;
 	/** Open confirmation requests of agents; absent on older servers. */
 	confirmations?: ForYouConfirmation[];
+	/** Card 5E80AD8D: similar requests of one connection, one row each; absent on older servers. */
+	confirmationGroups?: ForYouConfirmationGroup[];
 	/** Connections that asked for a project outside their grant (ADR 0028); absent on older servers. */
 	accessRequests?: ForYouAccessRequest[];
 	posts: ForYouPost[];

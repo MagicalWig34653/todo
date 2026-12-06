@@ -284,8 +284,9 @@ With the Claude Code plugin, hooks support this: the SessionStart text repeats t
 Irreversible or far-reaching actions (class C) never run directly: `delete_project {projectID, version?}`, `delete_task {taskID, version?}` and `transfer_project_owner {projectID, ownerType, ownerID, version}`. The call stores a confirmation request and answers with an error `confirmation_required` and an `actionRequestID` (JSON: `{error, actionRequestID, state: "pending", message}`). The user sees the request in Todolino ("Für dich" > "Braucht dich", with a summary such as "Projekt X mit 14 Aufgaben und 3 Unterprojekten löschen") and confirms or rejects it. Only after the confirmation the server runs the action, with the user's current rights and the limits of your connection (rights are checked again then).
 
 - Do NOT call the tool again; the same call while the request is open returns the same `actionRequestID`. Requests expire after 7 days.
-- Wait for the result with `wait_for_events` (hint `kind: "action_request"` with `actionRequestID`, no content) and read it with `get_action_request {id}`: `state` is `pending`, `rejected`, `expired`, `executed` or `failed`; `result` is `{ok, code}` (`deleted`, `owner_changed`, or the reason such as `forbidden`, `not_found`, `version_conflict`, `connection_revoked`).
+- Wait for the result with `wait_for_events` (hint `kind: "action_request"` with `actionRequestID`, no content) and read it with `get_action_request {id}`: `state` is `pending`, `rejected`, `expired`, `executed`, `failed` or `withdrawn`; `result` is `{ok, code}` (`deleted`, `owner_changed`, or the reason such as `forbidden`, `not_found`, `version_conflict`, `connection_revoked`).
 - `list_action_requests {state?}` lists the requests of your connection.
+- `withdraw_action_request {id}` takes back your own request while it is still `pending` (sent by mistake, no longer needed): it vanishes from the person's "For you" list and can no longer be confirmed; `state` becomes `withdrawn`. A request of another connection is `not_found`, a decided one (`rejected`, `expired`, `executed`, `failed`) is `not_pending`. Do not flood the person: similar requests of one connection are shown as one collective row, but withdraw what you no longer need instead of leaving dozens open.
 - Delete a project only when the user clearly asked for it. Post a progress note or ask a question explaining why before you request it. All sub-projects must be in your grant, otherwise the call fails with `not_found`.
 - After `rejected` do not ask again unless the user tells you to.
 
@@ -376,6 +377,7 @@ All tool arguments are JSON objects; unknown fields are rejected. Ids are UUID s
 | `transfer_project_owner` | projects:write | Request an ownership transfer (needs confirmation). |
 | `list_action_requests` | (none) | Confirmation requests of this connection. |
 | `get_action_request` | (none) | State and result of one confirmation request. |
+| `withdraw_action_request` | (none) | Take back an own confirmation request that is still pending. |
 | `bind_repository` | tasks:write | Add a repository binding (up to 10) / set the staleness threshold. |
 | `list_repository_bindings` | projects:read | All repository bindings of a project with their sync state. |
 | `unbind_repository` | tasks:write | Remove one repository binding and its sync history (not recoverable). |

@@ -1441,6 +1441,8 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		confirmActionRequest: (id: string, dropProjectIDs: string[] = []) =>
 			request<ActionRequest>('POST', `/action-requests/${id}/confirm`, dropProjectIDs.length ? { dropProjectIDs } : undefined),
 		rejectActionRequest: (id: string) => request<ActionRequest>('POST', `/action-requests/${id}/reject`),
+		/** Card 5E80AD8D: the collective row decides all its requests in one call. */
+		decideActionRequests: (kind: 'confirm' | 'reject', ids: string[]) => request<ActionRequest[]>('POST', `/action-requests/bulk/${kind}`, { ids }),
 		performAction: (method: string, path: string, body: unknown) => request<unknown>(method, path, body),
 		/** contracts/usage.yaml; `until` is the browser's local calendar date. */
 		usageSummary: (days: UsageDays, until: string) => request<UsageSummary>('GET', `/usage/summary?days=${days}&until=${until}`),

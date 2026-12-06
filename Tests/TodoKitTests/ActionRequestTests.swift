@@ -297,4 +297,135 @@ final class ActionRequestTests: XCTestCase {
         } catch { await f.test.shutdown(); throw error }
         await f.test.shutdown()
     }
+
+    // MARK: Card 5E80AD8D: withdraw and collective request
+
+    private func makeTasks(_ f: OAuthFixture, _ n: Int) async throws -> [TodoTask] {
+        var out: [TodoTask] = []
+        for i in 0..<n {
+            let t = TodoTask(ownerID: try f.user.requireID(), projectID: try f.project.requireID(), title: "T\(i)", details: "")
+            try await t.save(on: f.test.app.db); out.append(t)
+        }
+        return out
+    }
+
+    func testWithdrawOwnPendingRequest() async throws {
+        let f = try await OAuthFixture.make()
+        do {
+            let t = try await f.tokens(scope: scopes())
+            let task = try await makeTasks(f, 1)[0]
+            let id = try requestID(try await call(f, "delete_task", ["taskID": try task.requireID().uuidString], access: t.access))
+            let w = try await call(f, "withdraw_action_request", ["id": id], access: t.access)
+            XCTAssertFalse(w.isError, w.text)
+            XCTAssertEqual(w.json?["state"] as? String, "withdrawn")
+            // Not in "Für dich", not counted, not confirmable; the task is still there.
+            let feed = try await f.test.json(.GET, "/v1/feed", token: f.session)
+            XCTAssertEqual((feed.body?["confirmations"] as? [Any])?.count, 0)
+            XCTAssertEqual((feed.body?["confirmationGroups"] as? [Any] ?? []).count, 0)
+            let cc = try await f.test.json(.GET, "/v1/command-center", token: f.session)
+            XCTAssertEqual((cc.body?["summary"] as? [String: Any])?["pendingConfirmations"] as? Int, 0)
+            let c = try await f.test.json(.POST, "/v1/action-requests/\(id)/confirm", token: f.session)
+            XCTAssertEqual(c.status, .conflict)
+            let still = try await TodoTask.find(task.requireID(), on: f.test.app.db)
+            XCTAssertNotNil(still)
+            let got = try await call(f, "get_action_request", ["id": id], access: t.access)
+            XCTAssertEqual(got.json?["state"] as? String, "withdrawn")
+            // Withdrawing twice is harmless; a new identical call opens a new request.
+            let again = try await call(f, "withdraw_action_request", ["id": id], access: t.access)
+            XCTAssertFalse(again.isError, again.text)
+            let fresh = try requestID(try await call(f, "delete_task", ["taskID": try task.requireID().uuidString], access: t.access))
+            XCTAssertNotEqual(fresh, id)
+        } catch { await f.test.shutdown(); throw error }
+        await f.test.shutdown()
+    }
+
+    func testWithdrawRefusesForeignAndDecidedRequests() async throws {
+        let f = try await OAuthFixture.make()
+        do {
+            let mine = try await f.tokens(scope: scopes())
+            let other = try await f.tokens(scope: scopes())
+            let tasks = try await makeTasks(f, 3)
+            let foreign = try requestID(try await call(f, "delete_task", ["taskID": try tasks[0].requireID().uuidString], access: other.access))
+            let rejected = try requestID(try await call(f, "delete_task", ["taskID": try tasks[1].requireID().uuidString], access: mine.access))
+            let executed = try requestID(try await call(f, "delete_task", ["taskID": try tasks[2].requireID().uuidString], access: mine.access))
+            _ = try await f.test.json(.POST, "/v1/action-requests/\(rejected)/reject", token: f.session)
+            _ = try await f.test.json(.POST, "/v1/action-requests/\(executed)/confirm", token: f.session)
+            let a = try await call(f, "withdraw_action_request", ["id": foreign], access: mine.access)
+            XCTAssertTrue(a.isError); XCTAssertEqual(a.text, "not_found")
+            for id in [rejected, executed] {
+                let r = try await call(f, "withdraw_action_request", ["id": id], access: mine.access)
+                XCTAssertTrue(r.isError); XCTAssertEqual(r.text, "not_pending")
+            }
+            let unknown = try await call(f, "withdraw_action_request", ["id": UUID().uuidString], access: mine.access)
+            XCTAssertTrue(unknown.isError); XCTAssertEqual(unknown.text, "not_found")
+            // Nothing changed: the foreign one is still pending, the decided ones keep their state.
+            let rows = try await ActionRequest.query(on: f.test.app.db).all()
+            XCTAssertEqual(Dictionary(uniqueKeysWithValues: rows.map { ($0.id!.uuidString, $0.state) }),
+                           [foreign: "pending", rejected: "rejected", executed: "executed"])
+            // The person cannot withdraw through REST: that is confirm/reject.
+            let rest = try await f.test.json(.POST, "/v1/action-requests/\(foreign)/withdraw", token: f.session)
+            XCTAssertNotEqual(rest.status, .ok)
+        } catch { await f.test.shutdown(); throw error }
+        await f.test.shutdown()
+    }
+
+    func testSimilarRequestsOfOneConnectionAreOneCollectiveRow() async throws {
+        let f = try await OAuthFixture.make()
+        do {
+            let a = try await f.tokens(scope: scopes())
+            let b = try await f.tokens(scope: scopes())
+            let tasks = try await makeTasks(f, 5)
+            var ids: [String] = []
+            for t in tasks.prefix(3) { ids.append(try requestID(try await call(f, "delete_task", ["taskID": try t.requireID().uuidString], access: a.access))) }
+            // Same tool but another connection, and another tool of the same connection: not part of the group.
+            let lone = try requestID(try await call(f, "delete_task", ["taskID": try tasks[3].requireID().uuidString], access: b.access))
+            let project = try requestID(try await call(f, "delete_project", ["projectID": try f.project.requireID().uuidString], access: a.access))
+            let feed = try await f.test.json(.GET, "/v1/feed", token: f.session)
+            let singles = try XCTUnwrap(feed.body?["confirmations"] as? [[String: Any]])
+            XCTAssertEqual(Set(singles.compactMap { $0["id"] as? String }), [lone, project])
+            let groups = try XCTUnwrap(feed.body?["confirmationGroups"] as? [[String: Any]], "\(feed.body ?? [:])")
+            XCTAssertEqual(groups.count, 1)
+            let g = groups[0]
+            XCTAssertEqual(g["tool"] as? String, "delete_task")
+            XCTAssertEqual(g["count"] as? Int, 3)
+            XCTAssertEqual(Set((g["items"] as? [[String: Any]] ?? []).compactMap { $0["id"] as? String }), Set(ids))
+            XCTAssertEqual(g["destructive"] as? Bool, true)
+            // Summary line counts instead of listing.
+            XCTAssertTrue((g["summary"] as? String ?? "").contains("3"), "\(g)")
+            // The badge still counts every open request.
+            let cc = try await f.test.json(.GET, "/v1/command-center", token: f.session)
+            XCTAssertEqual((cc.body?["summary"] as? [String: Any])?["pendingConfirmations"] as? Int, 5)
+
+            // Reject all: one call, the three are rejected, the others stay open.
+            let r = try await f.test.json(.POST, "/v1/action-requests/bulk/reject", ["ids": ids], token: f.session)
+            XCTAssertEqual(r.status, .ok, "\(r.body ?? [:])")
+            let states = try await ActionRequest.query(on: f.test.app.db).all().map { ($0.id!.uuidString, $0.state) }
+            XCTAssertEqual(Set(states.filter { ids.contains($0.0) }.map(\.1)), ["rejected"])
+            XCTAssertEqual(Set(states.filter { !ids.contains($0.0) }.map(\.1)), ["pending"])
+        } catch { await f.test.shutdown(); throw error }
+        await f.test.shutdown()
+    }
+
+    func testConfirmAllRunsEachAndSkipsWithdrawn() async throws {
+        let f = try await OAuthFixture.make()
+        do {
+            let t = try await f.tokens(scope: scopes())
+            let tasks = try await makeTasks(f, 3)
+            var ids: [String] = []
+            for x in tasks { ids.append(try requestID(try await call(f, "delete_task", ["taskID": try x.requireID().uuidString], access: t.access))) }
+            _ = try await call(f, "withdraw_action_request", ["id": ids[2]], access: t.access)
+            let r = try await f.test.json(.POST, "/v1/action-requests/bulk/confirm", ["ids": ids], token: f.session)
+            XCTAssertEqual(r.status, .ok, "\(r.body ?? [:])")
+            let gone0 = try await TodoTask.find(tasks[0].requireID(), on: f.test.app.db)
+            let gone1 = try await TodoTask.find(tasks[1].requireID(), on: f.test.app.db)
+            let kept = try await TodoTask.find(tasks[2].requireID(), on: f.test.app.db)
+            XCTAssertNil(gone0); XCTAssertNil(gone1)
+            XCTAssertNotNil(kept, "a withdrawn request must never run")
+            // Foreign ids are not found, nothing partial.
+            let stranger = UUID().uuidString
+            let bad = try await f.test.json(.POST, "/v1/action-requests/bulk/confirm", ["ids": [stranger]], token: f.session)
+            XCTAssertEqual(bad.status, .notFound)
+        } catch { await f.test.shutdown(); throw error }
+        await f.test.shutdown()
+    }
 }

@@ -29,6 +29,9 @@ extension MCPController {
         Tool(name: "get_action_request", scope: "",
              description: "Read one confirmation request of this connection: state, summary and, once decided, the result ({ok, code}). pending means the user has not decided yet.",
              properties: ["id": Schema.uuid("actionRequestID from confirmation_required.")], required: ["id"]),
+        Tool(name: "withdraw_action_request", scope: "",
+             description: "Take back an own confirmation request that is still pending (e.g. sent by mistake or no longer needed). It disappears from the person's For you list and can no longer be confirmed. Only requests of this connection; decided ones (rejected, expired, executed, failed) answer not_pending. Do not flood: many similar requests are shown as one collective row, but withdraw the ones you no longer need.",
+             properties: ["id": Schema.uuid("actionRequestID of a pending request of this connection.")], required: ["id"]),
     ]
 
     func callActions(_ name: String, _ a: JSONValue, user: User, grant: OAuthGrant, db: any Database) async throws -> JSONValue {
@@ -59,6 +62,8 @@ extension MCPController {
             let r = try await ActionRequestService(user: user, db: db).get(uuid(a["id"]))
             guard r.grantID == (try grant.requireID()) else { throw Abort(.notFound) }
             return try .encoded(try ActionRequestDTO(r))
+        case "withdraw_action_request":
+            return try .encoded(ActionRequestDTO(try await ActionRequestService.withdraw(uuid(a["id"]), grantID: grant.requireID(), user: user, on: db)))
         default: return try await callProjectTools(name, a, user: user, grant: grant, db: db)
         }
     }

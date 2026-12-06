@@ -326,6 +326,14 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Der Knopf in der Sperr-Box heißt „Zusammengeführt? Neu vorschlagen“ und steht bei jeder Sperre mit Server-Änderung, auch ohne offenen PR (nach dem Merge ist der Plan noch derselbe, der Knopf ist der Weg weiter). Keine zweite Lösung: derselbe `repropose`-Weg.
 - Grund: „Als Pull Request holen“ öffnet den PR gegen den Standard-Branch. Vom alten Branch geplant, fehlte der Merge im neuen Vorschlag, die Sperre kam wieder (N1).
 
+## Agent zieht eigene Anfragen zurück, Sammelzeile statt Flut (06.12.2026, Karte 5E80AD8D)
+
+- Entscheidung:
+  - MCP `withdraw_action_request {id}`: nur Anfragen der eigenen Verbindung (fremde: `not_found`), nur `pending` (sonst `not_pending`), danach Zustand `withdrawn` (neuer Wert der Textspalte `state`, **keine Migration**, Rückwärtsweg = Wert bleibt harmlos). Erneutes Zurückziehen ist unschädlich; Bestätigen/Ablehnen einer zurückgezogenen Anfrage ist `409 already_decided`. Verbindungs-Anmeldung (`connect_service`) wertet `withdrawn` wie abgelehnt. Kein REST-Pfad: die Person entscheidet über confirm/reject.
+  - Sammelzeile: Offene Anfragen derselben Verbindung und desselben Werkzeugs, deren Abstände höchstens 10 min betragen (`ActionRequestService.groupGap`), ab zwei Stück ein Eintrag in `confirmationGroups` des Feeds (`confirmations` enthält nur noch Einzelne). „Alle bestätigen/ablehnen“ ist `POST /v1/action-requests/bulk/{confirm|reject}` mit `{ids}`: jede Anfrage läuft einzeln wie `confirm`/`reject` (eigene Transaktion), fremde ids = 404 ohne Wirkung. Unwiderrufliche Gruppen verlangen einen Haken für die ganze Gruppe.
+  - Keine Obergrenze offener Anfragen (im Auftrag optional): Die Sammelzeile entschärft die Flut, ein hartes Limit würde Agenten neue Aufgaben verwehren. Bei Bedarf eigene Karte.
+- Grund: Die Brain-Verbindung hatte 49 offene `delete_attachment`-Anfragen als 49 Karten; der Agent konnte sie nicht zurücknehmen. Der Zustand ist eine Zeichenkette, also genügt ein neuer Wert; kein zweiter Weg für „Ablehnen“ (das bleibt der Person vorbehalten und wird protokolliert).
+
 ## Flaky ProjectGroupTests: MariaDB-Sperrreihenfolge (06.12.2026, Karte 37502186)
 
 - Entscheidung:
