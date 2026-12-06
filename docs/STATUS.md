@@ -1,5 +1,13 @@
 # Status
 
+### 06.12.2026 – Abnahme-Nachforderung A7695A4A (6 Punkte)
+- Breaking-Erkennung: Conventional Commits (`feat!:`, `BREAKING CHANGE:`) in `scripts/image-changes.sh`; CHANGELOG-Abschnitt bewusst nicht (es gibt keinen CHANGELOG), Rückfrage an Lino gemeldet.
+- Auto-Update ohne Änderungsliste im Image: zurückgehalten (Exit 3, Hinweisdatei `<Env>.pending`, `settings.sh --auto-update status` zeigt „Zurückgehalten“), kein Erfolg gemeldet.
+- `auto-update.sh` und Cron-Name projektneutral (Block „Projektwerte“, `AUTO_UPDATE_NAME`, 5-Zeilen-Anleitung im Kopf).
+- Dialog: eigene Blöcke „ACHTUNG: BREAKING CHANGES“ und „VON HAND NÖTIG“ vor dem Neuen.
+- Bilder: 12 PNG (hell/dunkel) in `docs/screenshots/update-sh-bunter/`, neu 5 und 6 (settings.sh Auto-Update).
+- Tests: test-update 60, test-auto-update 18, test-settings 282 lokal grün.
+
 ## 06.12.2026: update.sh bunter und Auto-Update (Karte `A7695A4A`, f-2b144f49, Branch `k6/update-sh-bunter`; kein Deploy, Auto-Update nirgends eingeschaltet)
 
 - **Anzeige:** `update.sh` sortiert „Was ist neu“ (Breaking rot/fett oben, Migration/Handgriff gelb, Neues grün), Fehler rot, Schrittzeile mit Balken im Farbmodus. Genau eine Bestätigung, auch mit Breaking. `NO_COLOR` und Ausgaben ohne Terminal: reiner Text. Commit-Marker `Breaking:`/`Migration:`/`Handgriff:` (`scripts/image-changes.sh`, `changes.sh`).
