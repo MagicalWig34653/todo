@@ -174,7 +174,9 @@
 	// The keyboard reaches the zoom at once: focus the pane when the content appears (not the first button of the dialog).
 	let focused = false;
 	$effect(() => {
-		if (pane && naturalWidth > 0 && !focused) {
+		if (!pane || !(naturalWidth > 0)) return;
+		// First time, or when the focus fell to the page (the old pane left): take it; never pull it off a button the person is using.
+		if (!focused || document.activeElement === document.body || document.activeElement === null) {
 			focused = true;
 			pane.focus({ preventScroll: true });
 		}
