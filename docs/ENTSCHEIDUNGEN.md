@@ -322,6 +322,15 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Einstiege: Vorschaubilder im Überblick und das große Galeriebild öffnen den Viewer (kein neuer Tab).
 - Grund: Abnahme „Needs changes“: Blättern, Teilen, 100 %-Doppeltipp, Desktop-Leiste und Fokus fehlten oder waren falsch.
 
+### Nachtrag 06.12.2026 (Abnahme f-c7fc2b1a, Nachprüfung 1: Block)
+
+- Entscheidung (dieselbe Lösung, keine zweite):
+  - Kopf des Viewers am Handy: Dateiname, Teilen, Herunterladen und ✕ stehen in einer Zeile (Teilen/Herunterladen am Handy nur als Symbol mit Namen für Screenreader, ab `sm` mit Text); ✕ ist `shrink-0` und bleibt immer im Bild. Zurück/Zähler/Weiter stehen in einer eigenen Zeile darunter. Test: `image-viewer-zoom` „phone: … inside the 390 px screen“.
+  - Chat (`TaskComments`) gibt dem `FileViewer` die Bilder der gerade sichtbaren Chat-Einträge als `siblings`; kein eigener Viewer-Pfad.
+  - Wischen zum Schließen wird am Handy durch einen Griff (kleiner Balken) über dem Kopf angedeutet; ein Zug nach unten auf dem Griff schließt ebenfalls (sonst wäre der Hinweis gelogen). Am Desktop nicht sichtbar (`md:hidden`).
+- Grund: Abnahme „Block“: bei mehreren Bildern rutschte ✕ am Handy aus dem Bild, im Chat fehlte das Blättern.
+- Grenze: Ein Video von einem echten iPhone mit echtem langem Screenshot kann diese Session nicht liefern (kein Gerät); belegt ist die Handy-Emulation (Chromium, Touch über CDP). Das echte Gerät bleibt bei Lino.
+
 ## 06.12.2026: Konto-Schalter „Automatische Starts erlauben“ steht unter Einstellungen › Agenten & Runner (Karte 4418B02D)
 
 - Entscheidung: Der Schalter ist ein Block oben auf der bestehenden Seite (`AutoStartAccount.svelte`, vorhandene API und Texte), keine neue Seite. Hinweise auf Karten nennen diesen Ort und verlinken ihn.

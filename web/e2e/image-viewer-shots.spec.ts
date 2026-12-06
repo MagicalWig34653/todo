@@ -20,6 +20,9 @@ test.skip(({ browserName }) => browserName !== 'chromium', 'Chromium only');
 let state: Awaited<ReturnType<Page['context']>['storageState']> extends Promise<infer S> ? S : never;
 let taskID = '';
 let galleryTaskID = '';
+let singleTaskID = '';
+let chatTaskID = '';
+let pics: Buffer[] = [];
 const TITLE = 'Startseite prüfen';
 const REVIEW = 'Die Startseite als lange Screenshots';
 const json = { headers: { 'Content-Type': 'application/json' } };
@@ -80,6 +83,7 @@ test.beforeAll(async ({ browser }) => {
 		shots.push(await page.screenshot({ fullPage: true }));
 	}
 	await phone.close();
+	pics = shots;
 	state = await first.context().storageState();
 	// The card window shows its gallery only when the review names no files: a second card carries the same pictures as builds.
 	galleryTaskID = (await post<{ id: string }>(first, '/v1/tasks', { projectID, title: 'Release prüfen' })).id;
@@ -100,6 +104,11 @@ test.beforeAll(async ({ browser }) => {
 		const gid = await attach(galleryTaskID, bytes, `release-${i + 1}.png`);
 		await post(first, '/v1/builds', { attachmentID: gid, buildID: `release-${i}`, platform: 'web', label: `Release ${i + 1}` });
 	}
+	// One picture only (the viewer without arrows) and a card whose chat carries several pictures.
+	singleTaskID = (await post<{ id: string }>(first, '/v1/tasks', { projectID, title: 'Eine Skizze prüfen' })).id;
+	const one = await attach(singleTaskID, shots[0], 'skizze-startseite.png');
+	await post(first, `/v1/tasks/${singleTaskID}/review`, { summary: 'Die Skizze der Startseite.\n- Ansehen: Bild öffnen, zoomen', agentName: 'Claude Code', reviewerID: me, attachmentIDs: [one] });
+	chatTaskID = (await post<{ id: string }>(first, '/v1/tasks', { projectID, title: 'Bilder im Chat besprechen' })).id;
 	await post(first, `/v1/tasks/${taskID}/review`, { summary: `${REVIEW}.\n- Ansehen: Screenshots lesen, zoomen, blättern`, agentName: 'Claude Code', reviewerID: me, attachmentIDs: ids });
 	await first.context().close();
 });
@@ -144,6 +153,7 @@ for (const [scheme, name] of [['light', 'hell'], ['dark', 'dunkel']] as const) {
 		const thumb = page.getByTestId('oc-build').first();
 		await thumb.scrollIntoViewIfNeeded();
 		await page.waitForTimeout(500);
+		await mark(thumb, 'Tippen: Bild öffnen');
 		await page.screenshot({ path: names(390, 'einstieg-ueberblick', name) });
 		const popups: unknown[] = [];
 		ctx.on('page', (p) => popups.push(p));
@@ -160,6 +170,68 @@ for (const [scheme, name] of [['light', 'hell'], ['dark', 'dunkel']] as const) {
 		await page.screenshot({ path: names(390, 'einstieg-galerie', name) });
 		await gallery.getByTestId('gallery-image-open').click();
 		await expect(page.getByTestId('file-viewer').getByTestId('file-viewer-image')).toBeVisible();
+		await ctx.close();
+	});
+}
+
+/** Marks the spot to look at: a ring around the element and a short label next to it (for the acceptance pictures only). */
+async function mark(el: import('@playwright/test').Locator, text: string) {
+	await el.evaluate((node, label) => {
+		const r = node.getBoundingClientRect();
+		const ring = document.createElement('div');
+		ring.style.cssText = `position:fixed;left:${r.left - 4}px;top:${r.top - 4}px;width:${r.width + 8}px;height:${r.height + 8}px;border:3px solid #e11d48;border-radius:12px;pointer-events:none;z-index:99999`;
+		const tag = document.createElement('div');
+		tag.textContent = label;
+		const below = r.top < 40;
+		tag.style.cssText = `position:fixed;left:0;top:${below ? r.bottom + 8 : r.top - 30}px;background:#e11d48;color:#fff;font:600 13px system-ui;padding:3px 8px;border-radius:6px;pointer-events:none;z-index:99999`;
+		document.body.append(ring, tag);
+		// Keep the label on the screen: right edge of the ring if it would run off.
+		const w = tag.getBoundingClientRect().width;
+		tag.style.left = `${Math.max(8, Math.min(r.left - 4, window.innerWidth - w - 8))}px`;
+	}, text);
+}
+
+for (const [scheme, name] of [['light', 'hell'], ['dark', 'dunkel']] as const) {
+	test(`phone viewer, 390 px, ${name}: several pictures with the full header, one picture, chat with several pictures`, async ({ browser }) => {
+		test.skip(!NEW, 'only the new viewer is photographed');
+		test.setTimeout(150_000);
+		const { ctx, page } = await context(browser, 390, scheme);
+		const viewer = await openReviewFile(page);
+		await expect(viewer.getByTestId('file-viewer-close')).toBeInViewport();
+		await mark(viewer.getByTestId('file-viewer-close'), 'Schließen');
+		await page.screenshot({ path: names(390, 'viewer-mehrere-kopf', name) });
+		// One picture: no arrows, no counter, the close button stays.
+		await page.goto(`/for-you?card=task:${singleTaskID}`);
+		await page.getByRole('dialog').getByTestId('file-open').first().click();
+		await expect(page.getByTestId('file-viewer').getByTestId('file-viewer-image')).toBeVisible();
+		await expect(page.getByTestId('file-viewer-count')).toHaveCount(0);
+		await page.waitForTimeout(600);
+		await page.screenshot({ path: names(390, 'viewer-ein-bild', name) });
+		// Chat with several pictures, walking through them.
+		await page.goto(`/for-you?card=task:${chatTaskID}`);
+		const dialog = page.getByRole('dialog');
+		// The second colour scheme meets the chat the first one filled.
+		await dialog.getByTestId('comment-attachment').first().waitFor({ timeout: 4000 }).catch(() => undefined);
+		const already = await dialog.getByTestId('comment-attachment').count();
+		for (const [i, bytes] of (already ? [] : pics).entries()) {
+			await dialog.getByTestId('comment-file').setInputFiles({ name: `chat-seite-${i + 1}.png`, mimeType: 'image/png', buffer: bytes });
+			await expect(dialog.getByTestId('comment-attachment')).toHaveCount(i + 1);
+		}
+		await expect(dialog.getByTestId('comment-attachment')).toHaveCount(3);
+		await dialog.getByTestId('chat-history').scrollIntoViewIfNeeded();
+		await dialog.getByTestId('comment-attachment').first().evaluate((el) => el.scrollIntoView({ block: 'center' }));
+		await page.waitForTimeout(400);
+		await mark(dialog.getByTestId('comment-attachment').first(), 'Tippen: Bild öffnen');
+		await page.waitForTimeout(500);
+		await page.screenshot({ path: names(390, 'chat-bilder', name) });
+		await dialog.getByTestId('comment-attachment').first().getByRole('button').click();
+		const v = page.getByTestId('file-viewer');
+		await expect(v.getByTestId('file-viewer-count')).toHaveText('Bild 1 von 3');
+		await v.getByTestId('file-viewer-next').click();
+		await expect(v.getByTestId('file-viewer-count')).toHaveText('Bild 2 von 3');
+		await expect.poll(() => v.getByTestId('file-viewer-image').evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);
+		await page.waitForTimeout(600);
+		await page.screenshot({ path: names(390, 'chat-blaettern', name) });
 		await ctx.close();
 	});
 }

@@ -248,6 +248,46 @@ test('desktop: a narrow picture at 100 % is not offered twice and the level show
 	await ctx.close();
 });
 
+test('phone: with several pictures the close button, the file name and every control are inside the 390 px screen', async () => {
+	await open();
+	const inside = async (id: string) => {
+		const b = (await viewer().getByTestId(id).boundingBox())!;
+		expect(b.x, `${id} left`).toBeGreaterThanOrEqual(0);
+		expect(b.x + b.width, `${id} right`).toBeLessThanOrEqual(390);
+		return b;
+	};
+	for (const id of ['file-viewer-close', 'file-viewer-prev', 'file-viewer-next', 'file-viewer-count', 'file-viewer-share', 'file-viewer-download']) await inside(id);
+	const name = (await viewer().locator('h2').boundingBox())!;
+	expect(name.width, 'the file name keeps room to be read').toBeGreaterThanOrEqual(120);
+	await viewer().getByTestId('file-viewer-close').click();
+	await expect(viewer()).toHaveCount(0);
+});
+
+test('phone: swiping down is hinted at the top of the picture', async () => {
+	await open();
+	await expect(viewer().getByTestId('swipe-hint')).toBeVisible();
+	await viewer().getByTestId('file-viewer-close').click();
+});
+
+test('chat: the pictures of a card chat can be walked through in the viewer, like everywhere else', async () => {
+	const projectID = ((await (await page.request.get('/v1/projects')).json()) as { id: string }[])[0].id;
+	const chatTask = (await post<{ id: string }>('/v1/tasks', { projectID, title: 'Chat mit Bildern' })).id;
+	await page.goto(`/for-you?card=task:${chatTask}`);
+	const dialog = page.getByRole('dialog');
+	for (const [i, h] of [1200, 900, 700].entries()) {
+		await dialog.getByTestId('comment-file').setInputFiles({ name: `chat-bild-${i + 1}.png`, mimeType: 'image/png', buffer: longPng(600, h) });
+		await expect(dialog.getByTestId('comment-attachment')).toHaveCount(i + 1);
+	}
+	await dialog.getByTestId('comment-attachment').first().getByRole('button').click();
+	await expect(img()).toBeVisible();
+	const count = viewer().getByTestId('file-viewer-count');
+	await expect(count).toHaveText('Bild 1 von 3');
+	await viewer().getByTestId('file-viewer-next').click();
+	await expect(count).toHaveText('Bild 2 von 3');
+	await expect(viewer()).toContainText('chat-bild-2.png');
+	await viewer().getByTestId('file-viewer-close').click();
+});
+
 test('screenshots of the viewer, long picture at the top and zoomed', async () => {
 	await open();
 	await page.screenshot({ path: resolve(SHOTS, 'nachher-390-breite.png') });
