@@ -352,6 +352,16 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - `ConnectionService.record` sperrt erst die User-Zeile, dann die Grant-Zeile (wie Mandat/Zugriffsänderung); vorher Deadlock (Grant -> User-FK) gegen `PUT /v1/settings/brain-mandate`.
 - Grund: Test blieb rot unter Last; Ursache im Produktcode, Test unverändert. Belege: 20/20 grün auf MariaDB 13.1 (Snapshot-Isolation an), vorher 1020 reproduziert.
 
+## Telefon: Einstieg „Mit dem Brain sprechen“ (06.12.2026, Karte 18ADA170, Auftrag f-2fd85630)
+
+- Entscheidung:
+  - Eintritt in der PWA: fester Knopf in der Seitenleiste (Desktop), in der Kopfzeile (Handy, jede Ansicht) und an jeder offenen Rückfrage („nur diese Frage“). In der App: fester Knopf über dem Tab-Balken jeder Tab-Wurzel und an offenen Rückfragen.
+  - Sichtbare Zustände statt Verstecken, Reihenfolge: nicht freigeschaltet, Server nicht eingerichtet, Monatsgrenze erreicht, bereit. „Mac offline“ blockiert nicht: Hinweis neben dem Knopf (Brain liest die Antworten später). Konzept 046BF783 Variante A.
+  - Kopfzeile statt Tab: die Handy-Tab-Leiste hat vier feste Ziele; ein fünfter Tab würde Navigation und Gespräch vermischen.
+  - `POST /v1/voice/conversations` nimmt optional `focus {kind,id}`; die Tagesordnung enthält dann genau diese Frage (404 wenn nicht sichtbar, übersprungen bei lokalen Kubus-Fragen). `GET /v1/me/voice-conversation` meldet zusätzlich `routeConfigured` und `brainReachable`.
+  - Offene Karten (großer Dialog) setzen den Rest der Seite auf `inert`; Zustimmung, Erklärung und Gespräch werden deshalb spät eingehängt und per `portal.ts` an `body` gehängt (z-70).
+- Grund: Lino 6.12.: „Erstmal ist die Funktion komplett versteckt, auch in der PWA.“ Eine technische Frage, kein Konzeptentscheid, deshalb nicht als Rückfrage gestellt.
+
 ## Telefon: Fehlerarten statt einer Sammelmeldung (06.12.2026, Karte AB95EE20)
 
 - Entscheidung: Beim Gesprächsstart unterscheiden App und PWA „nicht erreichbar“ (kein Netz), „Server lehnt ab“ (mit Code), „Kanal kommt nicht durch“ und „Server erreicht OpenAI nicht“. Der Code wird als „Technik: Code 502“ gezeigt, nie Serverantworttext.
@@ -428,6 +438,11 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Nachtrag: Ohne gebauten Push-Weg versprechen die Texte keine Mitteilung (abweichend von §10.12). Mitteilungen und die Bestätigungsanfrage in „Für dich“ sind ein eigener Schritt.
 
 
+## Telefon-Einstieg: am Mac reicht vorerst der Hinweis (07.12.2026, Karte 18ADA170, Auftrag f-9d040173)
+
+- Entscheidung (Brain, Befund N2): In der Mac-App genügt der sichtbare Eintrag mit dem Hinweis „Am Mac noch nicht möglich“. Das Gespräch am Mac (und der Knopf an Mac-Rückfragen) ist die Folgekarte 1F4B74F6.
+- Grund: Der Einstieg soll jetzt auf main auffindbar sein; das Mac-Gespräch ist eigene Arbeit.
+
 ## 07.12.2026: Dot bekommt ein eigenes Sprachprofil unter `/mcp/dot` (Karte 29C9D538)
 
 - Entscheidung:
@@ -445,3 +460,8 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Entscheidung: PWA und App zeigen nach einem Fehler „Erneut versuchen“ (wo es helfen kann) und „Nachricht schreiben“. „Fertig“ steht nach einem normal beendeten Gespräch und bei „Nicht mehr angemeldet“ (abgemeldet lässt sich nichts schreiben). Der Code heißt „Für den Betreiber: Code …“. Ersetzt die Beschriftungen aus dem Eintrag vom 6.12.
 - Grund: Gleiche Störung, gleiches Verhalten; der Fehlertext bietet das Schreiben an, also gibt es dafür einen Knopf.
 
+## 07.12.2026: Handy-Kopfzeile mit „Assistent“ und „Mit dem Brain sprechen“ (Karten 18182C9A, 18ADA170)
+
+- Entscheidung: Beide Einstiege bleiben in der Kopfzeile. Am Handy steht „Mit dem Brain sprechen“ zweizeilig; „Assistent“ wird in Projektansichten (Projektleiste) und unter 375 px zum Symbol mit Namen für Screenreader, wie der Telefonknopf in Projektansichten schon vorher.
+- Grund: Einzeilig sind beide Wörter bei 390 px breiter als die Zeile (Browsertests rot nach dem Merge von PR #113). Der Telefonknopf soll sichtbar bleiben (Lino 6.12.), der Assistent-Knopf ist Konzept §10.4.
+- Nachweis: `web/e2e/assistant.spec.ts` prüft 390, 360 und 320 px auf Start und Projekt.

@@ -328,6 +328,23 @@ test('phone: the button in the header opens the full-screen column, "Zurück" cl
 	await expect(panel(a).getByTestId('assistant-back')).toBeVisible();
 	await panel(a).getByTestId('assistant-back').click();
 	await expect(panel(a)).toHaveCount(0);
+	// Card 18ADA170 shares this header: both entries, "+" and the avatar fit with and without the project toolbar.
+	for (const path of ['/', `/project/${projectID}`]) {
+		await a.goto(path);
+		await expect(a.getByTestId('app-header').getByTestId('phone-entry')).toBeVisible();
+		for (const width of [390, 360, 320]) {
+			await a.setViewportSize({ width, height: 844 });
+			for (const entry of [a.getByTestId('assistant-open-phone'), a.getByTestId('app-header').getByTestId('phone-entry'), a.getByTestId('fab'), a.getByTestId('account-menu')]) {
+				const box = (await entry.boundingBox())!;
+				expect(box.x, `${path} ${width}`).toBeGreaterThanOrEqual(0);
+				expect(box.x + box.width, `${path} ${width}`).toBeLessThanOrEqual(width);
+				expect(box.height, `${path} ${width}`).toBeGreaterThanOrEqual(32);
+				expect(box.y + box.height, `${path} ${width}`).toBeLessThanOrEqual(48);
+			}
+			expect(await a.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${path} ${width}`).toBe(true);
+			if (process.env.HEADER_SHOTS) await a.screenshot({ path: `${process.env.HEADER_SHOTS}/head-${path === '/' ? 'start' : 'project'}-${width}.png`, clip: { x: 0, y: 0, width, height: 110 } });
+		}
+	}
 	await a.setViewportSize({ width: 1280, height: 853 });
 });
 

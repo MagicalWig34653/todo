@@ -116,10 +116,17 @@ enum AgendaService {
 
     /// Open questions and pending reviews the person sees (same services as the app), blocking first, then by project name,
     /// then oldest first. Local-only (Kubus) entries are left out on the OpenAI route and only counted.
-    static func fix(_ c: VoiceConversation, user: User, db: any Database) async throws {
+    static func fix(_ c: VoiceConversation, user: User, db: any Database, focus: StartConversationRequest.Focus? = nil) async throws {
         let all = try await candidates(user: user, db: db)
         var kept = all.kept
-        let skipped = all.localOnly.count
+        var skipped = all.localOnly.count
+        if let focus {
+            // One question or review only; an item the person does not see is not replaced by the full agenda.
+            let isLocalOnly = all.localOnly.contains { $0.kind == focus.kind && $0.id == focus.id }
+            kept = kept.filter { $0.kind == focus.kind && $0.id == focus.id }
+            if kept.isEmpty && !isLocalOnly { throw Abort(.notFound) }
+            skipped = isLocalOnly ? 1 : 0
+        }
         kept.sort { a, b in
             if a.blocking != b.blocking { return a.blocking }
             let byName = a.project.localizedCaseInsensitiveCompare(b.project)

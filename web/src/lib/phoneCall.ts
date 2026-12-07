@@ -49,6 +49,34 @@ export interface PhoneConversation {
 	kubusNoticeText?: string;
 }
 
+/** Which question or review a conversation is about (card 18ADA170: "Mit dem Brain sprechen" on a card). */
+export interface PhoneFocus {
+	kind: 'question' | 'review';
+	id: string;
+}
+
+/** `GET /v1/me/voice-conversation`: what the entry needs to say before anything is started. */
+export interface PhoneSettings {
+	allowed: boolean;
+	/** The server has the OpenAI key. */
+	routeConfigured: boolean;
+	/** A Mac runner with the capability "sprache" beat in the last 90 s: the Brain reads the answers soon. */
+	brainReachable: boolean;
+	usage?: PhoneUsage;
+	limitManagedBy?: string;
+}
+
+export type EntryState = 'ready' | 'notAllowed' | 'noRoute' | 'limitReached';
+
+/** Order as the server checks it on start (right, key, limit). Unknown settings count as ready: the start answers with the reason. */
+export function entryState(s: PhoneSettings | null): EntryState {
+	if (!s) return 'ready';
+	if (!s.allowed) return 'notAllowed';
+	if (!s.routeConfigured) return 'noRoute';
+	if (s.usage?.reached) return 'limitReached';
+	return 'ready';
+}
+
 export type PhoneFailure =
 	| 'notAllowed'
 	| 'noRoute'

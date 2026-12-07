@@ -35,6 +35,7 @@
 	import AssistantAskCard from './assistant/AssistantAskCard.svelte';
 	import Dialog from './app/Dialog.svelte';
 	import BuildStatusBadge from './BuildStatusBadge.svelte';
+	import PhoneEntryButton from './PhoneEntryButton.svelte';
 	import Responsibility from './Responsibility.svelte';
 	import ReviewDecision from './overview/ReviewDecision.svelte';
 	import { buildEventHead, buildStatusOf } from '#lib/now.js';
@@ -326,6 +327,7 @@
 					<Input class="min-w-0 flex-1" placeholder={t('forYou.answerPlaceholder')} aria-label={t('forYou.answerPlaceholder')} bind:value={texts[item.id]} />
 					<Button type="submit" disabled={busy.has(item.id) || !(texts[item.id] ?? '').trim()}>{t('forYou.send')}</Button>
 				</form>
+				{#if item.kind === 'question' && item.questionID}<PhoneEntryButton variant="card" focus={{ kind: 'question', id: item.questionID }} />{/if}
 			{:else}
 				{@const locked = item.actions.some((a) => acceptLocked(item, a))}
 				<OptionButtons

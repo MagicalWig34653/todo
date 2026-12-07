@@ -35,6 +35,8 @@
 	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import AssistantPanel from './assistant/AssistantPanel.svelte';
 	import { sideAssistant } from '#lib/sideAssistant.svelte.js';
+	import PhoneEntryButton from './PhoneEntryButton.svelte';
+	import PhoneEntryHost from './PhoneEntryHost.svelte';
 
 	// Start on the view named by the URL: mounting "Für dich" first (and fetching its feed) just to replace it was wasted work.
 	const initialRoute = parseRoute(location.pathname, location.search, location.hash);
@@ -261,16 +263,20 @@
 				<span class="flex-1"></span>
 			{/if}
 			<div class="ml-auto flex shrink-0 items-center gap-1">
-				<!-- Phone: "Assistent" opens the column full screen (concept 10.4); desktop has the switch in the sidebar. -->
+				<!-- Phone: "Assistent" opens the column full screen (concept 10.4); desktop has the switch in the sidebar. Like the call button
+				     beside it: symbol only where the project toolbar (or a screen below 375 px) needs the room. -->
 				<button
 					type="button"
-					class={['text-ui-accent-ink focus-visible:ring-ring/60 hover:bg-ui-accent-soft inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-sm font-semibold outline-none focus-visible:ring-2', !ui.sidebarCollapsed && 'menu:hidden']}
+					class={['text-ui-accent-ink focus-visible:ring-ring/60 hover:bg-ui-accent-soft inline-flex min-h-10 min-w-10 items-center justify-center gap-1.5 rounded-full border text-sm font-semibold outline-none focus-visible:ring-2', projectToolbar ? 'px-0' : 'px-3 max-[374px]:px-0', !ui.sidebarCollapsed && 'menu:hidden']}
 					data-testid="assistant-open-phone"
+					title={t('assistantChat.open')}
 					aria-pressed={sideAssistant.open}
 					onclick={() => sideAssistant.toggle()}
 				>
-					<Sparkles class="size-4" aria-hidden="true" />{t('assistantChat.open')}
+					<Sparkles class="size-4" aria-hidden="true" /><span class={projectToolbar ? 'sr-only' : 'max-[374px]:sr-only'}>{t('assistantChat.open')}</span>
 				</button>
+				<!-- Phone: "Mit dem Brain sprechen" on every screen (card 18ADA170); icon only where the project toolbar needs the room. -->
+				<PhoneEntryButton variant="header" compact={projectToolbar} />
 				<!-- Phone: "+" lives in the header (UX step 1), a floating button would cover cards, buttons and text. -->
 				<button
 					type="button"
@@ -401,6 +407,8 @@
 
 <ReviewUndoToast />
 <CardDetailDialog onopenproject={openProject} currentProjectID={view === 'project' ? selectedID : null} />
+<!-- After the card window: the consent, the explanation and the call (z above the dialogs) come up on top of an open card (card 18ADA170). -->
+<PhoneEntryHost onview={go} />
 
 <Dialog bind:open={shortcutsOpen} title={t('help.keys.overlay')} testid="shortcuts-overlay">
 	<ShortcutList />
