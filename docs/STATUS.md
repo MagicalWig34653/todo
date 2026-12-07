@@ -1,5 +1,12 @@
 # Status
 
+## 07.12.2026: Telefon, freies Gespräch (Karte `691C652C`, f-728de967; kein Deploy)
+
+- Im Gespräch kann man jetzt frei fragen („Wie steht es?“) und etwas ans Brain geben; Antwort erscheint als Text und in #brain. Ist/Soll und Vorschläge mit Kosten: `docs/telefon-t2/FREIES-GESPRAECH.md`. Vertrag `voice.yaml` 1.7.0.
+- Beim echten Test gefunden und behoben: Überholt „response.done“ ein laufendes Werkzeug, forderte der Server die gesprochene Antwort nie an (Stille).
+- Lokal: volle Suite 1618 Tests (36 übersprungen, 0 Fehler), danach Sprach-Tests 55/55 mit dem neuen Reihenfolge-Test; vitest 1358, svelte-check 0, E2E phone-call 16, phone-entry 8; App gegen echten lokalen Server (`scripts/smoke-telefon.sh`) grün.
+- Offen: Server-Deploy (Lino), sonst ändert sich in der App nichts. Vollständiger Gesprächstext zum Aufklappen fehlt noch (eigene Karte). Nicht mit echtem OpenAI geprüft (Stand-in).
+
 ## 07.12.2026: Handbuch-Version nur noch an einer Stelle geprüft (Karte `507937F2`, f-edadc6dd; kein Deploy)
 
 - `AgentManual.version` ist eine Konstante; Tests lesen sie, nur `testEmbeddedManualIsCurrent` gleicht sie mit `docs/agent-manual.md` ab. Neue Version: Kopfzeile, `scripts/embed-agent-manual.sh`, Konstante. Verhalten unverändert.

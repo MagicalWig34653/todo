@@ -483,3 +483,12 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Vollbild-Assistent am Handy: Die Seite dahinter ist nicht scrollbar und reserviert keinen Scrollbalken. Grund: `scrollbar-gutter: stable` ließ in Browsern mit klassischem Scrollbalken 15 px Seite neben der Spalte stehen.
 - Verwaltung: eine gemeinsame Kontoliste (`web/src/lib/adminUsers.svelte.ts`) für „Konten“ und „Assistent“. Grund: Die Assistent-Auswahl zeigte gesperrte und anonymisierte Konten noch mit altem Namen.
 
+## 07.12.2026: Telefon, freies Gespräch (Karte 691C652C)
+
+- Entscheidung:
+  - Im Gespräch kommen zum Abarbeiten zwei Werkzeuge dazu: `look_up` (Lage, Karte, Projekt) und `hand_to_brain` (Auftrag als „Per Telefon: …“ in #brain). Die Stimme legt selbst nichts an. Sie legt nicht mehr von selbst auf, wenn nichts offen ist.
+  - Keine zweite Lösung: Lage aus `BrainResponder.statusText` (T1), Kartenstand aus `CardLookup` (gemeinsam mit Dot), Quittung wie bei Sprachaufträgen.
+  - Lokal-only-Projekte (Kubus) gibt es für freie Fragen nicht, wie bei der Tagesordnung (fail closed). Die ältere Antwort E34C6945 („läuft normal weiter“) bleibt für diesen Ausbau durch den Eintrag vom 04.12. ersetzt.
+  - Neue Einwilligung einmal je Gerät, weil jetzt auch erfragte Kartenstände an OpenAI gehen.
+- Grund: Lino (7.12.): „arbeitet aber nur die Fragen ab“; Konzept 046BF783 sieht Lagefragen und Aufträge vor. Ist/Soll: `docs/telefon-t2/FREIES-GESPRAECH.md`.
+

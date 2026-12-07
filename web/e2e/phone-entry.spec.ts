@@ -109,7 +109,7 @@ test('the entry asks for consent once, then opens the conversation', async () =>
 	await admin.goto('/');
 	await admin.getByRole('navigation', { name: 'Seitenleiste' }).getByTestId('phone-entry').click();
 	const consent = admin.getByTestId('phone-consent');
-	await expect(consent).toContainText('Dein Server schickt den Ton und die Fragetexte an OpenAI');
+	await expect(consent).toContainText('Dein Server schickt dafür den Ton, die Fragetexte und die erfragten Kartenstände an OpenAI');
 	await consent.getByRole('button', { name: 'Einverstanden' }).click();
 	await expect(admin.getByTestId('phone-call')).toBeVisible();
 	await admin.getByRole('button', { name: 'Gespräch beenden' }).click();

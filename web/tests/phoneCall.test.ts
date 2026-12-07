@@ -38,6 +38,13 @@ describe('phone call state (card C40D42B2)', () => {
 		expect(at('Z11')).toBe('ended');
 	});
 
+	it('shows the text of a free answer until the next entry', () => {
+		const v = reduce(initialView(), { type: 'answer', text: 'Zwei Karten laufen.' });
+		expect(v.answer).toBe('Zwei Karten laufen.');
+		expect(reduce(v, { type: 'answer', text: 7 })).toBe(v);
+		expect(reduce(v, { type: 'item', kind: 'question', id: '1', text: 'Welche?' }).answer).toBeNull();
+	});
+
 	it('ignores unknown states and messages', () => {
 		const v = initialView();
 		expect(reduce(v, { type: 'state', state: 'Z12' })).toBe(v);
