@@ -38,7 +38,12 @@ info:
     1.16.0 (Karte BE8064D1, additiv): Nennt POST /v1/tasks/{id}/review oder request_review Dateien (attachmentIDs oder attachmentID einer
     Variante), gelten diese als gültig (supersededAt wird geleert), und ältere fertige Anhänge der Aufgabe mit Rolle result, die die
     Anfrage nicht nennt, werden als überholt markiert (supersededAt, Feld aus attachments.yaml 1.3.0). Andere Rollen, neuere Dateien und
-    andere Aufgaben bleiben unberührt; ohne genannte Dateien ändert sich nichts. Keine neuen Felder, keine neue Fehlermeldung.'
+    andere Aufgaben bleiben unberührt; ohne genannte Dateien ändert sich nichts. Keine neuen Felder, keine neue Fehlermeldung.
+
+    1.17.0 (Karte 1E22D7E9, additiv): summary von getCommandCenter (GET /v1/command-center) trägt pendingRoleRequests (integer, 0 ohne
+    offene Anfragen): offene Rollenanfragen aus dem Projekt-Chat, die das Konto als Verwaltung (Rolle manage) vergeben oder ablehnen kann; nur
+    ohne projectID-Filter und ohne Grant-Einschränkung, sonst 0. Die Zahl geht in die Marke an „Für dich“ und in „n warten auf dich“ ein.
+    Der Tagesbericht (getDailyBrief) liefert das Feld nicht.'
 security:
 - bearerAuth: []
 - sessionCookie: []
@@ -56,7 +61,7 @@ paths:
       summary: Kanban-/Listenübersicht (Steuerzentrale)
       description: 'Query: scope=account|project, projectID, includeSubprojects(true), view=kanban|list, lane=a,b, kind=task|feature, hasQuestion, orphaned,
         includeSubtasks(list), sort=attention|updated|due|progress|title, doneWithinDays(7), laneLimit(50), updatesLimit(20), limit(50), offset.
-        Antwort: {generatedAt, scope, projectID, view, summary{running,question,review,ready,blocked,done,backlog,overdue,openQuestions,pendingReviews,features,activeAgents,staleProjects,orphanedClaims},
+        Antwort: {generatedAt, scope, projectID, view, summary{running,question,review,ready,blocked,done,backlog,overdue,openQuestions,pendingReviews,pendingRoleRequests,features,activeAgents,staleProjects,orphanedClaims},
         lanes[{key,title,count,truncated,cards[]}] (kanban) | items[], total (list), updates[], builds[], projects[{projectID,name,sync}] (project-sync.yaml)}. Karte: {task,project,kind,isFeature,parentTaskID,lane,
         progress{percent,source,subtasks*,criteria*},agent,openQuestionCount,questions[3],pendingReview,blockedReason,blockedBy,latestUpdate,builds[3],buildCount,dueDate,nextDue,priority,subtasks[],orphaned,lastSignOfLifeAt}. Verwaiste Ansprüche (additiv, 1.2.0): orphaned=true, wenn die Aufgabe (oder eine Unteraufgabe der Karte) in_progress ist, einen Anspruch (claim_task) hat und das jüngste Lebenszeichen älter als 24 h ist (strikt >); Lebenszeichen = jüngster Zeitpunkt aus Fortschrittsnotiz, Kommentar, Aktivitätseintrag der Aufgabe (u. a. Statuswechsel), Runner-Event der Jobs der Aufgabe (u. a. Checkpoint), mindestens claimedAt; lastSignOfLifeAt nur bei Anspruch (bei verwaisten Karten der älteste verwaiste Eintrag). Nur Kennzeichnung, keine automatische Freigabe. summary.orphanedClaims zählt alle lesbaren verwaisten Ansprüche (inkl. Unteraufgaben) vor Kartenfiltern; Query orphaned=true|false filtert Karten (kanban und list), sonst invalid_orphaned (400). WorkflowDTO (GET /v1/tasks/{id}/context, claim) trägt orphaned und lastSignOfLifeAt. summary.overdue zählt alle sichtbaren nicht erledigten Aufgaben mit planning.dueAt < generatedAt, einschließlich Backlog/Unteraufgaben, vor Kartenfiltern und Seitenteilung; Scope und OAuth-Grant gelten. dueDate ist die eigene planning.dueAt, nextDue die früheste Fälligkeit der nicht erledigten Aufgabe/Unteraufgaben (auch im kompakten MCP-Modus).'
       responses:
@@ -68,7 +73,7 @@ paths:
       operationId: getDailyBrief
       summary: Tagesbericht (additiv, 1.3.0; MCP get_daily_brief, tasks:read)
       description: 'Query: projectID (optional; sonst alle lesbaren Projekte des Kontos, mit Unterprojekten), since (ISO 8601 oder YYYY-MM-DD, UTC; Standard Beginn von gestern in UTC),
-        format=full|line (Standard full). Antwort full: {generatedAt, since, scope, projectID, format, line, summary{waiting,openQuestions,pendingReviews,pendingConfirmations,pendingRoleRequests,orphanedClaims,staleProjects,running,done,decisionsToReview},
+        format=full|line (Standard full). Antwort full: {generatedAt, since, scope, projectID, format, line, summary{waiting,openQuestions,pendingReviews,pendingConfirmations,orphanedClaims,staleProjects,running,done,decisionsToReview},
         sections[{key,title,count,truncated,items[{id,title,projectID,kind}]}]} mit Abschnitten in fester Reihenfolge waiting, decisions (offene Journal-Entscheidungen seit since, neueste zuerst, kind decision), orphaned, stale, running, done; count ist immer exakt, items höchstens 5 (waiting älteste zuerst, done neueste zuerst),
         Titel höchstens 120 Zeichen. Antwort line: {generatedAt, since, scope, projectID, format, line} ohne summary und sections. line ist eine deutsche Zeile mit höchstens 200 Zeichen
         (Ruhetag: "Alles ruhig: nichts wartet auf dich."). Erledigt = Status done und updatedAt >= since. Bestätigungsanfragen (kind confirmation, projectID null) zählen nur ohne projectID.
