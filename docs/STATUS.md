@@ -13,6 +13,12 @@
 - **Offen (Entscheidung Brain/Lino, Abnahme f-958c4608 B1):** Die Mitteilungen des Assistenten kommen als APNs in die Apple-App. Die App kennt weder Assistent noch Anfrage, ein Tipp öffnet sie nur allgemein; Antwort und Anfrage findet man bis dahin in der PWA (Seitenleiste „Assistent“, „Für dich“).
 - **Nächster Schritt:** Abnahme, Merge PR #122 und todo-apple #49, Server-Deploy (Lino), danach neuen Runner auf Linos Mac installieren und freigeben.
 
+## 07.12.2026: Dot-Sprachprofil `/mcp/dot` (Karte `29C9D538`, Branch `k7/dot-sprachwerkzeuge`; kein Deploy)
+
+- **Stand:** sechs deutsche Werkzeuge, Speichern erst nach Ja mit „per Dot“, kritische Aktionen gesperrt, Rechte je Person und Verbindung, Protokoll `dot_calls` (`MCPDotTools.swift`, Migration `CreateDotCalls`). PR #112 (Annotationen, `docs/dot/ANBINDUNG.md`) ist Grundlage.
+- **Tests:** `DotProfileTests` zuerst rot, dann grün; `scripts/dot-e2e.sh` mit dem offiziellen MCP-Client (Python `mcp` 1.28.1), läuft im CI-Job Backend.
+- **Offen (Karte `51779C08`):** öffentliche HTTPS-Adresse, Deploy, echter Durchlauf mit ChatGPT (DCR-Methode L11, Karte AAA3A830).
+
 ## 07.12.2026: Rollenanfrage-Mitteilung folgt „Inhalte anzeigen“ (Karte `F62DE324`, Branch `k7/rollen-push-inhalt`; kein Deploy)
 
 - **Stand:** `roleRequestText` beachtet `showContent` (Frage B547FA58): aus = nur Titel „Eine Rollenanfrage wartet auf dich“. Empfänger, Kategorie und Tippziel unverändert; Apple-App unverändert (Karte `7BB1167B` liegt).
@@ -22,7 +28,8 @@
 
 - PWA: Knöpfe wie die App („Erneut versuchen“, „Nachricht schreiben“), „Für den Betreiber: Code …“, Warnsymbol in Warnfarbe. E2E `phone-call` rot („Technik: Code 502“), dann 15/15.
 - Selbstabnahme 7.12.: Bei „Nicht mehr angemeldet“ bot der Hauptknopf „Nachricht schreiben“ an, obwohl abgemeldet nichts geht; jetzt „Fertig“ (PWA und App). E2E rot, dann 15/15; vitest 1328.
-- App: siehe todo-apple PR #45. Offen bei Lino: Diagnose-Skript mit Sitzungstoken und Server-Deploy; die neuen PWA-Meldungen erscheinen live erst nach dem Deploy.
+- App: todo-apple PR #45 und #54 gemergt; Build 47 archiviert, **noch nicht hochgeladen** (Upload-Tor wartet auf die Bildsichtung des Brains). PR todo #126 (abgemeldet) gemergt.
+- Offen bei Lino: Diagnose-Skript mit Sitzungstoken und Server-Deploy; die neuen PWA-Meldungen erscheinen live erst nach dem Deploy.
 
 ## 07.12.2026: Push an die Verwaltung bei Rollenanfrage (Karte `F62DE324`, Branch `k4/push-rollenanfragen`; kein Deploy)
 

@@ -74,6 +74,8 @@ struct ExpiredCleanup: Sendable {
         r.accessNotices = try await purge(ConnectionAccessRequest.self, on: db) { $0.filter(\.$state != "open").filter(\.$lastAt < now.addingTimeInterval(-7 * 86_400)) }
         r.accessNotices += try await purge(ConnectionAccessRequest.self, on: db) { $0.filter(\.$lastAt < now.addingTimeInterval(-30 * 86_400)) }
         r.liveSessions = try await purgeLiveSessions(on: db, now: now)
+        // The call log of Dot voice connections (card 29C9D538) is kept for 90 days.
+        _ = try await purge(DotCall.self, on: db) { $0.filter(\.$createdAt < now.addingTimeInterval(-90 * 86_400)) }
         let hiddenSince = now.addingTimeInterval(-sessionStatusRetention)
         r.sessionStatuses = try await purge(SessionStatus.self, on: db) { $0.filter(\.$updatedAt <= hiddenSince) }
         if let age = unusedClientRetention { r.oauthClients = try await purgeUnusedClients(on: db, olderThan: now.addingTimeInterval(-age)) }
