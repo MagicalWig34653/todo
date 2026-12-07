@@ -8,6 +8,23 @@
 - **Bilder:** `docs/screenshots/chat-10b/` (40, hell/dunkel, Handy 390, Desktop 1280).
 - **Offen:** TestFlight entfällt (Apple-Quelltext der App nicht in diesem Repo; der Runner ist ein Binary, kein TestFlight-Build). Das echte Limit-Format der claude-CLI ist nur an Textformen getestet. Kommentieren und Aufträge ans Brain sind 10c.
 
+
+## 07.12.2026: Chat 10a Nachbesserung 3 (Karte `1E22D7E9`, Abnahme f-da2e60b0 Runde 2, Branch `k7/chat-10a-nachbesserung-3`; kein Deploy)
+
+- **R1 Rollenanfrage bemerkbar:** `summary.pendingRoleRequests` im Command-Center (`CommandCenterService`, nur Kontoebene wie `pendingAccessRequests`, zählt `ChatService.roleAsksForMe`), `attentionCount` zählt sie mit: Zahl am Eintrag „Für dich“ (Seitenleiste, Handy-Tableiste) und Label „n warten auf dich“ am selben Zeichen; nach „Rolle vergeben“/„Ablehnen“ lädt `ForYouView` die Zahl neu. Vertrag `command-center.yaml` 1.17.0.
+- **Entscheidung „Mitteilung wie bei Zugriffsanfragen“:** Zugriffsanfragen haben keine Push-Mitteilung und keinen Glockeneintrag, nur Zahl, Label und Karte in „Für dich“; Rollenanfragen jetzt ebenso. Eine Push-Mitteilung an Verwalter bleibt ein eigener Schritt (Lino fragen).
+- **R2 Scrollhinweis:** die Gesprächsliste (Desktop) zeigt am Rand mit weiteren Einträgen einen weichen Schatten (`.chat-scroll`, CSS-Scrollschatten, verschwindet, wenn alles passt).
+- **R3 Bilder:** „Karte ohne Zugriff“ ist jetzt eine eigene Aufnahme der Nachricht mit dem Chip (`shotMessage`); keine zwei Bilder mehr bitgleich (md5 geprüft). Ersetzt: 4× karte-ohne-zugriff, 4× rollenanfrage-verwaltung, 32 Desktop-Bilder der Chat-Liste; Anhang „Brain“ in `INVENTAR.md`, die übrigen Anhang-IDs (vom Brain) unverändert.
+- **S17:** Soll/Ist-Tabelle als Datei `runtime/abnahmen/f-da2e60b0-anhaenge/soll-ist.md` (Todolino war nicht angemeldet, kein `post_progress`).
+- **Tests:** `testManagerSeesOpenRoleRequestsAndCanDecline` erst rot belegt (2 Fehlschläge ohne Backend-Änderung), dann grün; Vitest `oauth.test.ts`; E2E `project-chat` 14/14 (Zahl vor/mit/nach der Rollenanfrage).
+
+## 07.12.2026 (2. Runde): Chat 10a Nachbesserung, Abnahme f-da2e60b0 (N1–N7; Branch `k7/chat-10a-nachbesserung-2`; kein Deploy)
+
+- **Befund → Stelle:** N1 `GET /v1/me/role-requests` + `DELETE /v1/projects/:id/role-requests/:userID` (`ChatService.roleAsksForMe`), Karte „Rollenanfrage“ in „Für dich › Braucht dich“ (`chat/RoleAskCard.svelte`: „Rolle ‚x‘ vergeben“ über `putGrant`, „Ablehnen“), Protokolltext `activity.project.role.requested`, Satz an die Person korrigiert; N2 „n neu“ am Projekt ausgeschrieben, bei Zeilen mit Marke eine Summe statt zwei Teilen (`AttentionMark sum`), Eigentümer-Marke gibt Platz statt Projektname (`ProjectItem`); N3 `chat-offline-conversation` im Gespräch am Handy; N4 Bilder mit echten Projektnamen, ein Bild „Zähler am Reiter und an den Gesprächen“, Wortlaut der „Hier prüfen“-Zeilen am Bild geprüft; N5 `readerCount` in `ChatThreads` (alle Rollen); N6 „Gesendet“ direkt unter der eigenen Nachricht; N7 Schalter fest am Fuß der Spalte, die Liste scrollt darüber.
+- **Neue Bilder (Nachforderung 5):** Rückfrage an dich, Karte ohne Zugriff, Karte erledigt, Rolle angefragt, Verwaltungssicht.
+- **Tests:** `testManagerSeesOpenRoleRequestsAndCanDecline` (grün beim ersten Lauf, kein getrennter Rot-Lauf), E2E `project-chat` 14/14 und `sidebar-attention` grün, Vitest 1325, svelte-check 0 Fehler.
+- **Offen:** keine Push-Mitteilung für Rollenanfragen. (Der Zähler in „Für dich“ kam in Nachbesserung 3.)
+
 ## 07.12.2026: Chat 10a Nachbesserung (Karte `1E22D7E9`, Abnahme f-5270e5cd, Branch `k7/chat-10a-pwa-nachbesserung`; kein Deploy)
 
 - **Befund → Stelle:** B1 `questionForMe`/`questionHeadText` (`chat.ts`, nur `assigneeID == ich`); B2 `askedByType == Person` ohne „(Agent)“; B3 `POST/GET chat/role-request` (`ChatService.requestRole`, Tabelle `chat_role_requests`, Protokoll `role.requested`) und Knöpfe „Rolle ‚…‘ anfragen“ in `ChatConversation.svelte`; B4 `timeline`/`eventLine` (Ereigniszeilen aus `GET /v1/activity`) und `chatCardAccess.ts` („Karte ohne Zugriff“); B5 `chat_prefs.notify_mentions/notify_replies`, `PushWorker.muted`, drei Schalter in `ProjectChat.svelte`; B6 Bilder-Spezifikation legt jede Nachricht einmal in einem frischen Projekt an; B7 `AttentionMark` zeigt „Für dich“ als eine Summe, Projektzeile mit kompaktem „n neu“ neben einer Markierung; B8 `senderLine` (` · ` im Text); B9 Kopf „Alle n Personen mit Zugriff lesen mit“; B10 `ChatForYou` steht in „Braucht dich“ mit Erklärsatz.

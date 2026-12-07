@@ -22,8 +22,8 @@ async function virtualAuthenticator(page: Page) {
 		options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true }
 	});
 }
-async function api(page: Page, method: 'post' | 'put' | 'get', url: string, data?: unknown) {
-	const res = await page.request[method](url, method === 'get' ? undefined : { data: data ?? {}, headers: { 'Content-Type': 'application/json' } });
+async function api(page: Page, method: 'post' | 'put' | 'get' | 'patch' | 'delete', url: string, data?: unknown) {
+	const res = await page.request[method](url, method === 'get' ? undefined : { ...(method === 'delete' ? {} : { data: data ?? {} }), headers: { 'Content-Type': 'application/json' } });
 	expect(res.ok(), `${method} ${url}: ${await res.text()}`).toBeTruthy();
 	return res.status() === 204 ? null : res.json();
 }
@@ -247,8 +247,18 @@ test('event lines in the project chat and "Karte ohne Zugriff" for a card of a f
 	await expect(a.getByTestId('chat-chip-denied')).toHaveCount(0);
 });
 
+/** The number at "Für dich" (sidebar, phone tab bar) as the owner sees it after a reload; 0 when there is no mark. */
+async function forYouNumber(p: Page): Promise<number> {
+	await p.reload();
+	await expect(p.getByRole('main')).toBeVisible();
+	const mark = p.getByTestId(/^(nav-mark-forYou|tab-attention)$/).first();
+	await p.waitForTimeout(800);
+	return (await mark.count()) === 0 ? 0 : Number(((await mark.innerText()).match(/\d+/) ?? ['0'])[0]);
+}
+
 test('a blocked role has a way forward: "Rolle anfragen" (B3)', async () => {
 	await grant('read');
+	const before = await forYouNumber(a);
 	await openChatTab(b);
 	await expect(b.getByTestId('chat-role-request')).toHaveText('Rolle ‚Bearbeiten‘ anfragen');
 	await thread(b, 'Deploy prüfen').click();
@@ -259,13 +269,29 @@ test('a blocked role has a way forward: "Rolle anfragen" (B3)', async () => {
 	await thread(b, 'Deploy prüfen').click();
 	await expect(b.getByTestId('chat-role-asked')).toBeVisible();
 	await thread(b, 'Projekt-Chat').click();
+	// N5: a reader sees the same head as the owner.
+	await expect(b.getByTestId('chat-conversation').getByText(/^Alle \d+ Personen mit Zugriff lesen mit$/)).toBeVisible();
 	await b.getByTestId('chat-role-request').click();
 	await expect(b.getByTestId('chat-role-asked')).toContainText('Rolle ‚Bearbeiten‘');
 	// The owner sees who asked in the project activity.
 	const feed = (await api(a, 'get', `/v1/activity?projectID=${projectID}`)) as { items: { kind: string; actorID: string }[] };
 	expect(feed.items.some((i) => i.kind === 'role.requested' && i.actorID.toLowerCase() === bID.toLowerCase())).toBeTruthy();
+	// R1: the open request counts at "Für dich" (sidebar / tab bar) and in "n warten auf dich", not only inside the list.
+	await expect.poll(() => forYouNumber(a), { message: 'number at "Für dich" with an open role request' }).toBeGreaterThan(before);
+	const counted = await forYouNumber(a);
+	expect(counted).toBe(before + 1);
+	// N1: the owner finds the request under "Für dich" in words and grants the role with one click.
+	await a.goto('/for-you');
+	const ask = a.getByTestId('role-ask').filter({ hasText: 'Ben Gast bittet um die Rolle ‚Bearbeiten‘' });
+	await expect(ask).toBeVisible();
+	await expect(ask).toContainText('in Chatraum');
+	await ask.getByTestId('role-ask-grant').click();
+	await expect(a.getByTestId('role-ask')).toHaveCount(0);
+	// Granted: one less than with the open request (other numbers, e.g. read chats, may have moved in between).
+	await expect.poll(() => forYouNumber(a), { message: 'granted: the request no longer counts' }).toBeLessThan(counted);
+	const after = (await api(b, 'get', `/v1/projects/${projectID}/chat/role-request`)) as { role?: string | null };
+	expect(after.role ?? null).toBeNull();
 	// Granted: the button is gone and writing works.
-	await grant('edit');
 	await openChatTab(b);
 	await expect(b.getByTestId('chat-role-request')).toHaveCount(0);
 	await expect(b.getByTestId('chat-input')).toBeVisible();
@@ -306,17 +332,33 @@ test('pictures: tab Chat in all states', async () => {
 	const card = ((await api(a, 'post', '/v1/tasks', { projectID: garden, title: 'Einladungen verschicken' })) as { id: string }).id;
 	const second = ((await api(a, 'post', '/v1/tasks', { projectID: garden, title: 'Getränke bestellen' })) as { id: string }).id;
 	const empty = await fresh('Leerraum');
-	await api(a, 'post', `/v1/tasks/${card}/questions`, { prompt: 'Soll ich die Einladungen per Post oder per Mail schicken?', options: ['Per Post', 'Per Mail'] });
+	const question = (await api(a, 'post', `/v1/tasks/${card}/questions`, { prompt: 'Soll ich die Einladungen per Post oder per Mail schicken?', options: ['Per Post', 'Per Mail'] })) as { id: string };
+	// A card of a project Ben may not read, mentioned in the project chat: "Karte ohne Zugriff".
+	const secret = ((await api(a, 'post', '/v1/projects', { name: 'Vorstandssitzung' })) as { id: string }).id;
+	const hidden = ((await api(a, 'post', '/v1/tasks', { projectID: secret, title: 'Kassenprüfung' })) as { id: string }).id;
 	await api(a, 'post', `/v1/tasks/${second}/review`, { summary: 'Liste der Getränke ist fertig' });
 	await api(a, 'post', `/v1/projects/${garden}/comments`, { body: 'Guten Morgen! Das Fest steht, wir treffen uns am Samstag um 15 Uhr.' });
+	await api(a, 'post', `/v1/projects/${garden}/comments`, { body: `Zum Kassenstand siehe #[Kassenprüfung](task:${hidden}) und zur Einladung #[Einladungen verschicken](task:${card}).` });
 	await api(a, 'post', `/v1/tasks/${card}/comments`, { body: `Bitte bis Mittwoch prüfen, @[Ben Gast](user:${bID}) danke.` });
 	await api(a, 'post', `/v1/tasks/${second}/comments`, { body: 'Die Liste liegt im Anhang.' });
 
+	const names = ['Vereinsfeier', 'Umzug', 'Schulfest', 'Urlaubsplanung', 'Renovierung', 'Flohmarkt', 'Wandertag', 'Nachbarschaftsfest'];
+	let round = 0;
 	const sizes = [{ n: 'desktop', w: 1280, h: 900 }, { n: 'handy', w: 390, h: 844 }];
 	const shot = async (p: Page, name: string, scheme: 'light' | 'dark', size: { n: string; w: number; h: number }) => {
 		await p.emulateMedia({ colorScheme: scheme });
 		await p.waitForTimeout(400);
 		await p.screenshot({ path: `${SHOTS}/${name}-${size.n}-${scheme === 'light' ? 'hell' : 'dunkel'}.png` });
+	};
+	/** The message that holds `inner` with some room around it: its own picture, not a second copy of the whole page (R3). */
+	const shotMessage = async (p: Page, inner: string, name: string, scheme: 'light' | 'dark', size: { n: string; w: number; h: number }) => {
+		await p.emulateMedia({ colorScheme: scheme });
+		const msg = p.getByTestId('chat-message').filter({ has: p.getByTestId(inner) }).first();
+		await msg.scrollIntoViewIfNeeded();
+		await p.waitForTimeout(400);
+		const box = (await msg.boundingBox())!;
+		const x = Math.max(0, box.x - 16), y = Math.max(0, box.y - 16);
+		await p.screenshot({ path: `${SHOTS}/${name}-${size.n}-${scheme === 'light' ? 'hell' : 'dunkel'}.png`, clip: { x, y, width: Math.min(size.w - x, box.width + 32), height: Math.min(size.h - y, box.height + 32) } });
 	};
 	const open = async (p: Page, pid: string) => {
 		await p.goto(`/project/${pid}/chat`);
@@ -336,14 +378,12 @@ test('pictures: tab Chat in all states', async () => {
 			await shot(b, 'fuer-dich-summe-und-neue-nachrichten', scheme, size);
 			await b.goto('/projects');
 			await expect(b.getByTestId('project-chat-new').first()).toBeVisible();
+			await expect.poll(() => b.getByTestId('project-name').evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent)), { message: 'no project name is cut in the shared rows' }).toEqual([]);
 			await shot(b, 'projektliste-geteilt-lesbar', scheme, size);
-			await b.goto(`/project/${garden}`);
-			await expect(b.getByTestId('project-chat-tab-new')).toBeVisible();
-			await shot(b, 'zaehler-am-reiter', scheme, size);
 			await open(b, garden);
+			await expect(b.getByTestId('project-chat-tab-new')).toBeVisible();
 			await expect(b.getByTestId('chat-thread-new').first()).toBeVisible();
-			if (!phone) await shot(b, 'zaehler-am-gespraech', scheme, size);
-			else await shot(b, 'zaehler-am-gespraech', scheme, size);
+			await shot(b, 'zaehler-am-reiter-und-gespraechen', scheme, size);
 			await b.getByTestId('chat-filter-unread').click();
 			await shot(b, 'nur-neue', scheme, size);
 			await b.getByTestId('chat-filter-all').click();
@@ -372,15 +412,34 @@ test('pictures: tab Chat in all states', async () => {
 				await thread(b, 'Projekt-Chat').click();
 				await expect(b.getByTestId('chat-role-request')).toBeVisible();
 				await shot(b, `rolle-${role === 'read' ? 'lesen' : 'kommentieren'}-projekt-chat`, scheme, size);
+				if (role === 'read') {
+					await expect(b.getByTestId('chat-chip-denied').first()).toBeVisible();
+					await shotMessage(b, 'chat-chip-denied', 'karte-ohne-zugriff', scheme, size);
+				}
 				if (phone) await b.getByTestId('chat-back').click();
 				await thread(b, 'Einladungen verschicken').click();
 				if (role === 'read') {
 					await expect(b.getByTestId('chat-role-request')).toHaveText('Rolle ‚Kommentieren‘ anfragen');
 					await expect(b.getByTestId('chat-question')).toBeVisible();
 					await shot(b, 'rolle-lesen-kartengespraech-rueckfrage', scheme, size);
+					// Asked: the sentence after the click, and what the owner sees under "Für dich".
+					await b.getByTestId('chat-role-request').click();
+					await expect(b.getByTestId('chat-role-asked')).toContainText('Angefragt: Rolle ‚Kommentieren‘');
+					await shot(b, 'rolle-angefragt', scheme, size);
+					await a.goto('/for-you');
+					await expect(a.getByTestId('role-ask')).toBeVisible();
+					await shot(a, 'rollenanfrage-verwaltung', scheme, size);
+					await api(a, 'delete', `/v1/projects/${garden}/role-requests/${bID}`);
 				}
 			}
 			await grantIn(garden, 'edit');
+			// The question is handed to Ben: "wartet auf deine Entscheidung".
+			await api(a, 'put', `/v1/questions/${question.id}/assignee`, { assigneeID: bID });
+			await open(b, garden);
+			await thread(b, 'Einladungen verschicken').click();
+			await expect(b.getByTestId('chat-question').locator('p').first()).toContainText('wartet auf deine Entscheidung');
+			await shot(b, 'rueckfrage-an-dich', scheme, size);
+			await api(a, 'put', `/v1/questions/${question.id}/assignee`, { assigneeID: null });
 
 			// Empty project (own one per picture: nothing was written there).
 			await a.goto(`/project/${empty}/chat`);
@@ -396,14 +455,18 @@ test('pictures: tab Chat in all states', async () => {
 			await expect(a.getByTestId('chat-loading')).toBeVisible();
 			await shot(a, 'laden', scheme, size);
 			release();
-			await a.unroute('**/v1/projects/*/chat/threads*', undefined).catch(() => undefined);
 			await expect(a.getByTestId('chat-thread').first()).toBeVisible();
+			await a.unroute('**/v1/projects/*/chat/threads*');
 
 			// Send error and no connection in a project of their own, so no half-sent message lands in the Gartenfest.
-			const probe = await fresh(`Probe ${size.n} ${scheme}`);
+			const probe = await fresh(names[round++ % names.length]);
+			const packed = ((await api(a, 'post', '/v1/tasks', { projectID: probe, title: 'Kartons packen' })) as { id: string }).id;
 			await api(a, 'post', `/v1/projects/${probe}/comments`, { body: 'Wir starten mit der Planung.' });
+			await api(a, 'patch', `/v1/tasks/${packed}`, { version: 1, status: 'done' });
 			await open(a, probe);
-			if (phone) await thread(a, 'Projekt-Chat').click();
+			await thread(a, 'Projekt-Chat').click();
+			await expect(a.getByTestId('chat-event').filter({ hasText: 'hat die Karte erledigt: #Kartons packen' })).toBeVisible();
+			await shot(a, 'ereigniszeile-karte-erledigt', scheme, size);
 			await a.route('**/v1/projects/*/comments', (route) => (route.request().method() === 'POST' ? route.abort('failed') : route.continue()));
 			await send(a, 'Ich bringe die Lampions mit.');
 			await expect(a.locator('[data-testid=chat-outgoing][data-state=failed]')).toBeVisible();
@@ -412,6 +475,8 @@ test('pictures: tab Chat in all states', async () => {
 			await a.getByTestId('chat-discard').click();
 			await a.context().setOffline(true);
 			await expect(a.getByTestId('chat-offline')).toBeVisible();
+			// N3: on the phone the open conversation covers the list, so it carries the notice itself.
+			if (phone) await expect(a.getByTestId('chat-offline-conversation')).toBeVisible();
 			await send(a, 'Ich melde mich gleich wieder.');
 			await expect(a.locator('[data-testid=chat-outgoing][data-state=waiting]')).toBeVisible();
 			await shot(a, 'keine-verbindung', scheme, size);

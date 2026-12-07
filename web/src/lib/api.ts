@@ -189,6 +189,8 @@ export interface ChatThreads {
 	notifyReplies?: boolean;
 	/** The role the person asked for and nobody granted yet. */
 	roleRequest?: 'comment' | 'edit' | null;
+	/** Number of people who can read the project (all of them read the project chat). */
+	readerCount?: number;
 	threads: ChatThread[];
 }
 export type ChatRoleAsk = 'comment' | 'edit';
@@ -247,6 +249,16 @@ export interface AssistantSendBody {
 export interface AssistantAdminOverview {
 	accounts: { userID: string; name: string; viaAdmin: boolean }[];
 	requests: { id: string; userID: string; name: string; createdAt: string }[];
+}
+
+/** An open role request the caller may answer ("Für dich"). */
+export interface RoleAsk {
+	projectID: string;
+	projectName: string;
+	userID: string;
+	userName: string;
+	role: ChatRoleAsk;
+	createdAt?: string | null;
 }
 export interface ChatPrefs {
 	notifyProjectChat: boolean;
@@ -884,6 +896,8 @@ export interface CommandSummary {
 	pendingConfirmations?: number;
 	/** Connections that asked for a project outside their grant (open notices); absent on older servers. */
 	pendingAccessRequests?: number;
+	/** Open role requests of people in projects this account manages; absent on older servers. */
+	pendingRoleRequests?: number;
 	/** Plans waiting for approval (pipeline stage 2); absent on older servers. */
 	plansWaiting?: number;
 	/** Like the counters above, but only what concerns this account (own and not assigned); absent on older servers. */
@@ -1552,6 +1566,8 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		setChatPrefs: (projectID: string, patch: Partial<ChatPrefs>) => request<ChatPrefs>('PUT', `/projects/${projectID}/chat/prefs`, patch),
 		chatRoleRequest: (projectID: string) => request<{ role?: ChatRoleAsk | null }>('GET', `/projects/${projectID}/chat/role-request`),
 		requestChatRole: (projectID: string, role: ChatRoleAsk) => request<{ role?: ChatRoleAsk | null }>('POST', `/projects/${projectID}/chat/role-request`, { role }),
+		roleAsks: () => request<RoleAsk[]>('GET', '/me/role-requests'),
+		declineRoleAsk: (projectID: string, userID: string) => request<void>('DELETE', `/projects/${projectID}/role-requests/${userID}`),
 		chatUnread: () => request<ChatUnread>('GET', '/me/chat/unread'),
 		// Assistant in the sidebar (spec 10b): own conversations, questions to the runner, access requests.
 		assistantChatStatus: () => request<AssistantChatStatus>('GET', '/assistant/status'),

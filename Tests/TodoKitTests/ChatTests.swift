@@ -297,6 +297,38 @@ extension ChatTests {
         eq(try await t.json(.POST, url, ["role": "comment"], token: reader.token).status, .conflict)
     }
 
+    /// N1: whoever manages the project finds the request under "Für dich" and can decline it; others never see it.
+    func testManagerSeesOpenRoleRequestsAndCanDecline() async throws {
+        let t = try await TestApp.make(); defer { Task { await t.shutdown() } }
+        let owner = try await account(t, "Olga"), reader = try await account(t, "Rita"), other = try await account(t, "Paul")
+        let pid = try await project(t, owner)
+        try await grant(t, owner, pid, reader, "read")
+        try await grant(t, owner, pid, other, "edit")
+        eq(try await t.json(.GET, "/v1/me/role-requests", token: owner.token).list?.count, 0)
+        eq(try await t.json(.POST, "/v1/projects/\(pid)/chat/role-request", ["role": "edit"], token: reader.token).status, .ok)
+        let list = try await t.json(.GET, "/v1/me/role-requests", token: owner.token).list ?? []
+        eq(list.count, 1)
+        // R1: the open request counts in the command-center summary of the manager only, and goes away with the answer.
+        func pending(_ a: Account) async throws -> Int? {
+            let cc = try await t.json(.GET, "/v1/command-center", token: a.token)
+            return (cc.body?["summary"] as? [String: Any])?["pendingRoleRequests"] as? Int
+        }
+        let counted = try await pending(owner), notCounted = try await pending(reader)
+        eq(counted, 1, "the manager is told"); eq(notCounted, 0, "the asking person is not")
+        eq(list.first?["role"] as? String, "edit"); eq(list.first?["userName"] as? String, "Rita")
+        XCTAssertNotNil(list.first?["projectName"] as? String)
+        eq(try await t.json(.GET, "/v1/me/role-requests", token: other.token).list?.count, 0, "an editor does not manage the project")
+        eq(try await t.json(.DELETE, "/v1/projects/\(pid)/role-requests/\(reader.id.uuidString)", token: other.token).status, .forbidden)
+        eq(try await t.json(.DELETE, "/v1/projects/\(pid)/role-requests/\(reader.id.uuidString)", token: owner.token).status, .noContent)
+        eq(try await t.json(.GET, "/v1/me/role-requests", token: owner.token).list?.count, 0)
+        // Granted in the meantime: the request is answered by itself.
+        eq(try await t.json(.POST, "/v1/projects/\(pid)/chat/role-request", ["role": "edit"], token: reader.token).status, .ok)
+        try await grant(t, owner, pid, reader, "edit")
+        eq(try await t.json(.GET, "/v1/me/role-requests", token: owner.token).list?.count, 0)
+        let after = try await pending(owner)
+        eq(after, 0, "answered by the grant")
+    }
+
     func testPrefsCarryMentionsAndRepliesPerProject() async throws {
         let t = try await TestApp.make(); defer { Task { await t.shutdown() } }
         let owner = try await account(t, "Olga"), guest = try await account(t, "Gina")

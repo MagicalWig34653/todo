@@ -11,6 +11,8 @@ struct ChatController: RouteCollection {
         v1.put("projects", ":id", "chat", "prefs", use: setPrefs)
         v1.get("projects", ":id", "chat", "role-request", use: roleRequest)
         v1.post("projects", ":id", "chat", "role-request", use: requestRole)
+        v1.get("me", "role-requests", use: roleAsks)
+        v1.delete("projects", ":id", "role-requests", ":userID", use: declineRoleAsk)
         v1.get("me", "chat", "unread", use: unread)
     }
 
@@ -45,6 +47,14 @@ struct ChatController: RouteCollection {
         let body: RoleRequestBody
         do { body = try req.content.decode(RoleRequestBody.self) } catch { throw Abort(.badRequest, reason: "invalid_role_request") }
         return try await service(req).requestRole(param(req), role: body.role)
+    }
+
+    @Sendable func roleAsks(_ req: Request) async throws -> [RoleAskDTO] { try await service(req).roleAsksForMe() }
+
+    @Sendable func declineRoleAsk(_ req: Request) async throws -> HTTPStatus {
+        guard let uid = req.parameters.get("userID", as: UUID.self) else { throw Abort(.badRequest) }
+        try await service(req).declineRoleAsk(param(req), userID: uid)
+        return .noContent
     }
 
     @Sendable func unread(_ req: Request) async throws -> ChatUnread { try await service(req).unread() }

@@ -20,12 +20,14 @@
 		online: boolean;
 		/** The role the person asked for already (from the server), if any. */
 		roleRequest?: ChatRoleAsk | null;
+		/** Everybody who can read the project; the directory only lists people for those who may assign. */
+		readerCount?: number;
 		/** A message was stored: the list refetches (last message, order). */
 		onsent: () => void;
 		/** Phone: back to the list. */
 		onback?: () => void;
 	}
-	let { project, thread, role, online, roleRequest = null, onsent, onback }: Props = $props();
+	let { project, thread, role, online, roleRequest = null, readerCount = 0, onsent, onback }: Props = $props();
 
 	const taskID = $derived(thread.kind === 'card' ? taskIDOfKey(thread.key) : null);
 	const selfID = $derived(auth.user?.id);
@@ -143,7 +145,7 @@
 	const title = $derived(thread.kind === 'project' ? t('chat.projectChat') : thread.title);
 	const selfName = $derived(auth.user?.displayName);
 	const entries = $derived(timeline(messages ?? [], events, doneTasks));
-	const people = $derived(directory.people(project.id).length);
+	const people = $derived(Math.max(readerCount, directory.people(project.id).length));
 	const sub = $derived(thread.kind === 'card' ? t('chat.cardSub') : people > 1 ? t('chat.projectSubMany', { count: people }) : people === 1 ? t('chat.projectSubOne') : t('chat.projectSub'));
 
 	// Blocked by the role: the way forward is asking for it (concept 10.3).
@@ -179,6 +181,11 @@
 		{#if taskID}<Button variant="outline" size="sm" data-testid="chat-open-card" onclick={openCard}>{t('chat.openCard')}</Button>{/if}
 	</header>
 
+	<!-- On the phone the conversation covers the list, which carries the notice on the desktop: say it here as well. -->
+	{#if !online && onback}
+		<p class="bg-muted/60 border-b px-3 py-2 text-xs" role="status" data-testid="chat-offline-conversation">{t('chat.offline')}</p>
+	{/if}
+
 	<div class="sr-only" aria-live="polite" role="log" aria-label={t('chat.liveRegion')} data-testid="chat-live">{announcement}</div>
 
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
@@ -203,11 +210,11 @@
 					<span class="text-muted-foreground text-xs font-semibold" data-testid="chat-author">{senderLine(m, selfName, chatTime(m.createdAt))}</span>
 					<ChatBody body={m.body} />
 				</div>
+				{#if lastOwn && lastOwn.id === m.id}
+					<p class="text-muted-foreground self-end text-xs" data-testid="chat-sent">{t(thread.kind === 'card' ? 'chat.sentHint' : 'chat.sentHintProject', { time: clockTime(lastOwn.createdAt) })}</p>
+				{/if}
 			{/if}
 		{/each}
-		{#if lastOwn}
-			<p class="text-muted-foreground self-end text-xs" data-testid="chat-sent">{t(thread.kind === 'card' ? 'chat.sentHint' : 'chat.sentHintProject', { time: clockTime(lastOwn.createdAt) })}</p>
-		{/if}
 		{#each outbox as o (o.id)}
 			<div class="flex max-w-[85%] flex-col gap-1 self-end" data-testid="chat-outgoing" data-state={o.state}>
 				<div class="bg-ui-accent-soft rounded-2xl px-3 py-2"><ChatBody body={o.text} /></div>
