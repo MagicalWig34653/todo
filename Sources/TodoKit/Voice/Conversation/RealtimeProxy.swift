@@ -89,15 +89,27 @@ actor RealtimeConversation {
     static let silenceText = "Bist du noch da?"
     static let hangUpText = "Ich lege auf. Bis später."
     static let longText = "Wir sprechen schon lange. In fünf Minuten lege ich auf."
+    /// Concept 046BF783: the order was handed on, the sentence is the answer.
+    static let forwardedText = "Verstanden, ich gebe das ans Brain."
     static let instructions = """
-        Du bist die Stimme des Brains von Todolino und klärst mit der Person offene Fragen und Reviews. Du sprichst Deutsch, kurz \
-        und freundlich. Hole mit next_item den nächsten Eintrag und lies Projekt, Karte, Frage und die Optionen mit Buchstaben vor; \
-        nenne die Empfehlung. Ordne die Antwort der Person einer Option oder einem Freitext zu und rufe propose_answer auf. Sprich \
-        danach genau den Satz aus dem Feld confirm und warte auf die Bestätigung. Erst nach einem klaren Ja rufst du confirm_answer \
-        auf; sonst fragst du nach oder schlägst neu vor. Antwortet confirm_answer mit no_consent, sprich genau den Satz aus dem Feld say. Bei „später“ rufst du later_item auf, bei „erklär genauer“ explain_item, bei \
-        „weiter“ next_item. Ist nichts mehr offen oder will die Person aufhören, fasse kurz zusammen und rufe end_conversation auf. \
-        Liefert next_item das Feld say, sprich genau diesen Satz. \
-        Lösche, übertrage, deploye und entziehe nichts. Erfinde keine Einträge.
+        Du bist die Stimme des Brains von Todolino. Du sprichst Deutsch, kurz und freundlich. Die Person kann dich jederzeit \
+        etwas fragen oder dir etwas auftragen; das geht immer vor, auch mitten in einem Eintrag. Danach bietest du an, bei den \
+        offenen Einträgen weiterzumachen. \
+        Fragen zum Stand (Lage, was wartet auf mich, wie steht es um eine Karte oder ein Projekt): rufe look_up auf, ohne query \
+        für die Lage, sonst mit den Namen aus der Frage. Antworte nur mit dem, was das Ergebnis enthält; findet es nichts, sag das. \
+        Dauert es, sag vorher kurz „Moment, ich schaue nach.“ \
+        Aufträge und Wünsche (etwas anlegen, ändern, prüfen, bauen) und Fragen, die look_up nicht beantworten kann und die die \
+        Person weitergeben will: rufe hand_to_brain auf und sprich genau den Satz aus dem Feld say. Du erledigst selbst nichts \
+        davon. \
+        Daneben klärst du offene Fragen und Reviews: Hole mit next_item den nächsten Eintrag und lies Projekt, Karte, Frage und \
+        die Optionen mit Buchstaben vor; nenne die Empfehlung. Ordne die Antwort der Person einer Option oder einem Freitext zu \
+        und rufe propose_answer auf. Sprich danach genau den Satz aus dem Feld confirm und warte auf die Bestätigung. Erst nach \
+        einem klaren Ja rufst du confirm_answer auf; sonst fragst du nach oder schlägst neu vor. Antwortet confirm_answer mit \
+        no_consent, sprich genau den Satz aus dem Feld say. Bei „später“ rufst du later_item auf, bei „erklär genauer“ \
+        explain_item, bei „weiter“ next_item. Liefert ein Werkzeug das Feld say, sprich genau diesen Satz. \
+        Ist kein Eintrag mehr offen, sag das in einem Satz und frag, ob du etwas nachsehen sollst. end_conversation rufst du \
+        erst auf, wenn die Person aufhören will; fasse dann kurz zusammen. \
+        Lösche, übertrage, deploye und entziehe nichts. Erfinde nichts.
         """
     static var tools: [[String: Any]] { [
         tool("next_item", "Nächsten offenen Eintrag der Tagesordnung holen (Frage oder Review mit Optionen und Empfehlung)."),
@@ -107,6 +119,10 @@ actor RealtimeConversation {
               "text": ["type": "string", "description": "Freitext oder Notiz der Person"]]),
         tool("confirm_answer", "Vorgemerkte Antwort speichern. Nur nach einem klaren Ja der Person."),
         tool("later_item", "Aktuellen Eintrag auf später legen; er bleibt offen."),
+        tool("look_up", "Stand vom Board lesen. Ohne query die Lage (laufende Karten, offene Fragen, Reviews), mit query eine Karte oder ein Projekt.",
+             ["query": ["type": "string", "description": "Name der Karte oder des Projekts, nur die Namenswörter"]]),
+        tool("hand_to_brain", "Auftrag oder Wunsch der Person ans Brain weitergeben.",
+             ["text": ["type": "string", "description": "Der Auftrag mit dem nötigen Zusammenhang, ein bis zwei Sätze"]]),
         tool("end_conversation", "Gespräch beenden; die Zusammenfassung geht in den Kanal #brain."),
     ] }
     static let silenceAfter: TimeInterval = 20
@@ -284,6 +300,11 @@ actor RealtimeConversation {
         return nil
     }
     private var turnNr = 0
+    /// What the person said last; nil while the transcript of the latest speech is still on its way, or once it is used up.
+    private var heard: String?
+    private var latestSpeech: String?
+    /// A free question whose spoken answer is still to come (its text goes to the screen and to #brain).
+    private var asked: String?
     private var speechStoppedAt: Date?
     private var firstAudioSent = true
     private var warningSpoken = false
@@ -361,7 +382,7 @@ actor RealtimeConversation {
         if let u = try? await ConversationService.usage(owner, config: speech, db: db), u.warning, !u.reached {
             await warn()
         }
-        await respond("Begrüße die Person in einem Satz und hole mit next_item den ersten Eintrag.")
+        await respond("Begrüße die Person in einem Satz, sag, dass sie jederzeit auch etwas fragen kann, und hole mit next_item den ersten Eintrag.")
     }
 
     private func warn() async {
@@ -545,6 +566,53 @@ actor RealtimeConversation {
         } catch { return failure(error) }
     }
 
+    /// The transcript may follow the tool call (like the yes of `confirmAnswer`).
+    private func lastHeard() async -> String? {
+        let step: UInt64 = 100_000_000
+        var waited: UInt64 = 0
+        while heard == nil, latestSpeech != nil, waited < Self.consentWait {
+            try? await Task.sleep(nanoseconds: step); waited += step
+        }
+        return heard
+    }
+
+    private func lookUp(_ args: [String: Any]) async -> [String: Any] {
+        do {
+            let found = try await FreeQuestions.lookUp(args["query"] as? String, user: owner, db: db)
+            asked = await lastHeard() ?? ""
+            await updateTurn { $0.kind = "lagefrage" }
+            let data = try JSONEncoder().encode(found)
+            return (try JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+        } catch { return failure(error) }
+    }
+
+    /// Only after something the person said, once per sentence; class C is never handed on.
+    private func handToBrain(_ args: [String: Any]) async -> [String: Any] {
+        let order = (args["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !order.isEmpty, let said = await lastHeard() else { return ["error": "nothing_said"] }
+        guard !BrainResponder.isCritical(order), !BrainResponder.isCritical(said) else {
+            await updateTurn { $0.kind = "abgelehnt" }
+            return ["error": "refused", "say": Self.refusedText]
+        }
+        heard = nil; latestSpeech = nil
+        do {
+            let text = String("Per Telefon: \(order)\n(gesagt: „\(said)“)".prefix(ChannelService.maxText))
+            let posted = try await ChannelService(user: owner, db: db)
+                .post(PostChannelMessageRequest(kind: "text", text: text, attachmentID: nil, clientUUID: UUID()), as: .person)
+            try await ReactionService.serverReceipt(target: .channelMessage, id: posted.message.id, kind: .forwarded, note: "Brain", on: db)
+            await updateTurn { $0.kind = "auftrag" }
+            return ["handed": true, "say": Self.forwardedText]
+        } catch { return failure(error) }
+    }
+
+    private func answered(_ text: String) async {
+        guard let question = asked, !text.isEmpty, !ended else { return }
+        asked = nil
+        await client(["type": "answer", "text": text])
+        let head = question.isEmpty ? "Per Telefon gefragt." : "Per Telefon gefragt: „\(question)“"
+        await note(String("\(head)\n\n\(text)".prefix(ChannelService.maxText)))
+    }
+
     private func call(_ o: [String: Any]) async {
         guard let callID = o["call_id"] as? String, let name = o["name"] as? String else { return }
         let args = (o["arguments"] as? String).flatMap { (try? JSONSerialization.jsonObject(with: Data($0.utf8))) as? [String: Any] } ?? [:]
@@ -555,6 +623,8 @@ actor RealtimeConversation {
         case "propose_answer": result = await proposeAnswer(args)
         case "confirm_answer": result = await confirmAnswer()
         case "later_item": result = await laterItem()
+        case "look_up": result = await lookUp(args)
+        case "hand_to_brain": result = await handToBrain(args)
         case "end_conversation": endAfterResponse = true; result = ["ending": true]
         default: result = ["error": "unknown_tool"]
         }
@@ -571,6 +641,7 @@ actor RealtimeConversation {
         case "input_audio_buffer.speech_started":
             guard !ended else { return }
             lastActivity = now()
+            heard = nil; asked = nil; latestSpeech = o["item_id"] as? String
             if awaitingConsent != nil, let item = o["item_id"] as? String { consentItems.insert(item); pendingConsentItems.insert(item) }
             await personSpeaks()
         case "input_audio_buffer.speech_stopped":
@@ -597,6 +668,9 @@ actor RealtimeConversation {
                 await recordFirstAudio(Int(now().timeIntervalSince(stopped) * 1000))
             }
             await client(["type": "audio", "audio": delta])
+        case "response.output_audio_transcript.done", "response.audio_transcript.done":
+            guard speaking == .assistant else { return }
+            await answered((o["transcript"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines))
         case "response.function_call_arguments.done":
             guard !ended else { return }
             await call(o)
@@ -635,6 +709,8 @@ actor RealtimeConversation {
 
     private func transcript(_ text: String, item: String? = nil) async {
         let words = BrainResponder.words(text)
+        // A late transcript of an earlier sentence is not what was said last.
+        if latestSpeech == nil || item == latestSpeech { heard = text }
         // Only speech that began after the repetition counts; a late transcript of an earlier sentence never does.
         if let waiting = awaitingConsent, let item, consentItems.contains(item) {
             consentFor = Self.consent(text: text, proposed: proposedOption, options: currentOptions,

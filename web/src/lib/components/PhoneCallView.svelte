@@ -211,7 +211,15 @@
 						aria-hidden="true"
 					/>
 					<p class="text-center text-base font-semibold" role="status" aria-live="polite" data-testid="phone-status">{status.text}</p>
+					<p class="text-muted-foreground text-center text-[13px]" data-testid="phone-hint-ask">{t('phone.hint.ask')}</p>
 				</div>
+
+				{#if view.answer}
+					<article class="bg-card shadow-card flex w-full flex-col gap-1.5 rounded-2xl border p-4 [overflow-wrap:anywhere]" data-testid="phone-answer">
+						<p class="text-muted-foreground text-[13px] font-semibold">{t('phone.answer')}</p>
+						<p class="whitespace-pre-wrap">{view.answer}</p>
+					</article>
+				{/if}
 
 				{#if view.item}
 					{@const item = view.item}

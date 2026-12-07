@@ -55,7 +55,7 @@
 
 ## Werkzeuge des Assistenten (Realtime, vom Server ausgeführt)
 
-`next_item`, `explain_item`, `propose_answer`, `confirm_answer`, `later_item`, `end_conversation`. Sie rufen dieselben Dienste wie die REST-Pfade. `confirm_answer` speichert nur einen vorher mit `propose_answer` gemerkten Vorschlag.
+`next_item`, `explain_item`, `propose_answer`, `confirm_answer`, `later_item`, `look_up`, `hand_to_brain` (beide: `FREIES-GESPRAECH.md`), `end_conversation`. Sie rufen dieselben Dienste wie die REST-Pfade. `confirm_answer` speichert nur einen vorher mit `propose_answer` gemerkten Vorschlag.
 
 ## Sperren
 

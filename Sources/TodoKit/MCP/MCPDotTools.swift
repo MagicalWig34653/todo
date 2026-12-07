@@ -219,20 +219,8 @@ extension MCPController {
             }
             found = exact.first ?? first
         }
-        let taskID = try found.requireID()
         let owner = try await project(found.projectID, user: user, grant: grant, db: db)
-        let status = ["open": "offen", "in_progress": "in Arbeit", "in_review": "wartet auf Review", "done": "erledigt"]
-        let questions = try await TaskQuestion.query(on: db).filter(\.$taskID == taskID).filter(\.$state == "open").limit(3).all()
-        var out: [String: JSONValue] = [
-            "id": .string(taskID.uuidString), "titel": .string(Self.short(found.title, 80)), "projekt": .string(Self.short(owner.name, 60)),
-            "status": .string(status[found.status] ?? found.status), "offeneFragen": .strings(questions.map { Self.short($0.prompt, 200) })]
-        if let review = try await TaskReview.query(on: db).filter(\.$taskID == taskID).filter(\.$state == "pending").first() {
-            out["review"] = .string(Self.short(review.summary, 200))
-        }
-        if let note = try await TaskProgressNote.query(on: db).filter(\.$taskID == taskID).sort(\.$createdAt, .descending).first() {
-            out["zuletzt"] = .string(Self.short(note.note, 300))
-        }
-        return .object(out)
+        return .object(try await CardLookup.describe(found, project: owner.name, db: db))
     }
 
     static func short(_ text: String, _ max: Int) -> String { text.count <= max ? text : String(text.prefix(max - 1)) + "…" }

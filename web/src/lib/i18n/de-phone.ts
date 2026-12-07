@@ -25,7 +25,7 @@ export const dePhone = {
 	'phone.title': 'Gespräch',
 	'phone.consent.title': 'Gespräch über OpenAI',
 	'phone.consent.message':
-		'Im Gespräch hörst du deine offenen Fragen und antwortest per Stimme. Dein Server schickt den Ton und die Fragetexte an OpenAI, das kostet Geld bis zu deiner Monatsgrenze. Fragen aus Kubus-Projekten werden nicht vorgelesen. Nenne keine Passwörter und keine Patientendaten.',
+		'Im Gespräch hörst du deine offenen Fragen und kannst nach dem Stand deiner Karten fragen. Dein Server schickt dafür den Ton, die Fragetexte und die erfragten Kartenstände an OpenAI, das kostet Geld bis zu deiner Monatsgrenze. Inhalte aus Kubus-Projekten werden nicht vorgelesen. Nenne keine Passwörter und keine Patientendaten.',
 	'phone.consent.accept': 'Einverstanden',
 	'phone.consent.decline': 'Abbrechen',
 	'phone.badge.connecting': 'Weg wird gewählt …',
@@ -51,6 +51,8 @@ export const dePhone = {
 	'phone.next': 'Weiter',
 	'phone.later': 'Später',
 	'phone.explain': 'Erklär genauer',
+	'phone.hint.ask': 'Du kannst auch fragen, z. B. „Wie steht es?“',
+	'phone.answer': 'Antwort',
 	'phone.mute': 'Stumm',
 	'phone.mute.on': 'Stumm schalten',
 	'phone.mute.off': 'Stumm aus',

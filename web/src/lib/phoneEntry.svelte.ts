@@ -25,7 +25,7 @@ class PhoneEntry {
 		this.state !== 'ready' ? `phone.entry.note.${this.state}` : this.macOffline ? 'phone.entry.note.macOffline' : null
 	);
 
-	private consentKey = $derived(`todo.phoneConsent.${auth.user?.id ?? ''}`);
+	private consentKey = $derived(`todo.phoneConsent.2.${auth.user?.id ?? ''}`);
 	private loading: Promise<void> | null = null;
 
 	/** Fetches the state once; a failure leaves it unknown, which counts as ready (the start itself names the reason). */
