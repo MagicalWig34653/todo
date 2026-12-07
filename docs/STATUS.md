@@ -9,6 +9,13 @@
 - **Offen:** TestFlight entfällt (Apple-Quelltext der App nicht in diesem Repo; der Runner ist ein Binary, kein TestFlight-Build). Das echte Limit-Format der claude-CLI ist nur an Textformen getestet. Kommentieren und Aufträge ans Brain sind 10c.
 
 
+## 07.12.2026: Chat 10a Nachbesserung 4 (Karte `1E22D7E9`, Abnahme f-da2e60b0 Runde 3, Branch `k7/chat-10a-nachbesserung-3`; kein Deploy)
+
+- **R4 eine Zahl auf „Für dich“:** die Zeile „Jetzt · n warten auf dich“ (`nowEntry`, `now.ts`) zählt die offene Rollenanfrage jetzt mit (`summary.pendingRoleRequests`), wie die Marke in Seitenleiste und Tableiste. Gleiche Zahl vor, mit und nach der Anfrage; Bilder `rollenanfrage-verwaltung-*` zeigen beide Zahlen (4 und 4). Nicht Teil dieses Schritts: Bestätigungen, Zugriffsanfragen und Pläne zählt nur die Marke (die Zeile weiter nicht). Die Aussage von Nachbesserung 3 „n warten auf dich zählen sie mit“ stimmt damit für Marke und Zeile.
+- **R5 Vertrag:** `command-center.yaml` 1.17.0 nennt `pendingRoleRequests` bei `getCommandCenter` (summary), nicht mehr bei `getDailyBrief`; Änderungseintrag 1.17.0 ergänzt.
+- **R6/R7:** Ausschnitt `karte-ohne-zugriff-*` ohne halbe Folgezeile (`shotMessage`: unten nur 2 px Rand); Kopf von `INVENTAR.md` auf Runde 3, Stand 3b9fe43a plus diese Änderung.
+- **Tests (rot zuerst):** Vitest `now-block.test.ts` rot (4 erwartet, 3 erhalten), Swift `SidebarAttentionTests/testContractDescribesTheBreakdown` rot (3 Fehlschläge mit altem Vertrag), E2E `project-chat` rot (Jetzt-Zeile 2 statt 3 mit alter `now.ts`); danach Vitest 1326/1326, E2E `project-chat` 14/14, Swift grün.
+
 ## 07.12.2026: Chat 10a Nachbesserung 3 (Karte `1E22D7E9`, Abnahme f-da2e60b0 Runde 2, Branch `k7/chat-10a-nachbesserung-3`; kein Deploy)
 
 - **R1 Rollenanfrage bemerkbar:** `summary.pendingRoleRequests` im Command-Center (`CommandCenterService`, nur Kontoebene wie `pendingAccessRequests`, zählt `ChatService.roleAsksForMe`), `attentionCount` zählt sie mit: Zahl am Eintrag „Für dich“ (Seitenleiste, Handy-Tableiste) und Label „n warten auf dich“ am selben Zeichen; nach „Rolle vergeben“/„Ablehnen“ lädt `ForYouView` die Zahl neu. Vertrag `command-center.yaml` 1.17.0.
