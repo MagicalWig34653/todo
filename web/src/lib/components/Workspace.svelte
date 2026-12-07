@@ -32,6 +32,8 @@
 	import FolderOpen from '@lucide/svelte/icons/folder-open';
 	import PanelLeft from '@lucide/svelte/icons/panel-left';
 	import Plus from '@lucide/svelte/icons/plus';
+	import PhoneEntryButton from './PhoneEntryButton.svelte';
+	import PhoneEntryHost from './PhoneEntryHost.svelte';
 
 	// Start on the view named by the URL: mounting "Für dich" first (and fetching its feed) just to replace it was wasted work.
 	const initialRoute = parseRoute(location.pathname, location.search, location.hash);
@@ -258,6 +260,8 @@
 				<span class="flex-1"></span>
 			{/if}
 			<div class="ml-auto flex shrink-0 items-center gap-1">
+				<!-- Phone: "Mit dem Brain sprechen" on every screen (card 18ADA170); icon only where the project toolbar needs the room. -->
+				<PhoneEntryButton variant="header" compact={projectToolbar} />
 				<!-- Phone: "+" lives in the header (UX step 1), a floating button would cover cards, buttons and text. -->
 				<button
 					type="button"
@@ -384,6 +388,8 @@
 
 <ReviewUndoToast />
 <CardDetailDialog onopenproject={openProject} currentProjectID={view === 'project' ? selectedID : null} />
+<!-- After the card window: the consent, the explanation and the call (z above the dialogs) come up on top of an open card (card 18ADA170). -->
+<PhoneEntryHost onview={go} />
 
 <Dialog bind:open={shortcutsOpen} title={t('help.keys.overlay')} testid="shortcuts-overlay">
 	<ShortcutList />

@@ -11,6 +11,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import Popover from './app/Popover.svelte';
 	import AttentionMark from './AttentionMark.svelte';
+	import PhoneEntryButton from './PhoneEntryButton.svelte';
 	import ProjectSections from './ProjectSections.svelte';
 	import UserMenu from './UserMenu.svelte';
 	import { AREA_ICONS } from './areaIcons.js';
@@ -111,6 +112,9 @@
 		>
 			<CirclePlus class="size-6 shrink-0" aria-hidden="true" />{t('draft.open')}
 		</button>
+
+		<!-- Card 18ADA170: always there; what is missing (right, limit, Mac) stands right below it. -->
+		<PhoneEntryButton variant="sidebar" />
 
 		<ul class="flex flex-col gap-0.5" aria-label={t('nav.areas')}>
 			{#each AREAS as a (a)}

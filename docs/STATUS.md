@@ -1,5 +1,33 @@
 # Status
 
+## 07.12.2026: Telefon-Einstieg auf aktuellen main, PR #113 (Karte `18ADA170`, f-9d040173; kein Deploy, kein TestFlight)
+
+- main dreimal eingemergt (`63e8fa26`, `5a5f71d7`, `1822e32f`; zuletzt PR #124, `phone-entry` 8/8 und `phone-call` 15/15 danach grün). Konflikt `phoneCall.ts`: `PhoneFocus`/`entryState` von hier, Fehlerarten (`PhoneFailure`) von main.
+- Merge-Bruch behoben: die neuen Fehler-Tests aus main klickten den entfallenen Knopf „Gespräch beginnen“; sie gehen jetzt über den Einstieg.
+- Bilder (R1): `phone-entry` nimmt ein Bild nur mit sichtbarem Motiv auf und lehnt byte-gleiche ab (rot belegt an `entry-sidebar-macoffline-light-390.png`). Inventar: `docs/screenshots/18ada170/INVENTAR.md`.
+- `scripts/web-check.sh`: `E2E_REALTIME_PORT` verschiebt die Ports des OpenAI-Stands-ins (18092 war von einem fremden Container belegt).
+- N2: am Mac reicht der Hinweis (`docs/ENTSCHEIDUNGEN.md`), Mac-Gespräch ist Karte `1F4B74F6`.
+- Voller `swift test` lief lokal nicht durch (Last bis 90, nach 20 min abgebrochen); die volle Suite belegt die PR-CI.
+
+## 06.12.2026: Telefon, sichtbarer Einstieg „Mit dem Brain sprechen“ (Karte `18ADA170`, f-2fd85630, Branch `k2/telefon-0612-einstieg`; kein Deploy, kein TestFlight)
+
+- Fertig: PWA-Einstieg (Seitenleiste, Kopfzeile, offene Rückfrage mit `focus`), Zustände nicht freigeschaltet / Server nicht eingerichtet / Grenze erreicht / Mac offline; Backend `focus`, `routeConfigured`, `brainReachable` (`contracts/voice.yaml`). App (Repo ~/Development/Xcode/todo, Worktree `k2-telefon-einstieg-app`): `PhoneEntry.swift`, Knopf über dem Tab-Balken, Knopf an Rückfragen.
+- Nachweise: `swift test` 1575 Tests, 0 Fehler; vitest und svelte-check ohne Fehler; Playwright `phone-entry` 7/7 (erst rot gegen alten Build), `phone-call` 10/10 dreimal (Szene 06 an das neue Verhalten angepasst); TodoCore-Tests 0 Fehler; `PhoneEntryUITests` 6/6 auf iPhone 18 Pro iOS 27.0 (erst 3 rot: Tab-Balken verdeckte den Knopf, Hinweis-Label), hell und dunkel.
+- Offen: Einstieg in der Mac-Seitenleiste (Gesprächsansicht gibt es nur auf iOS); echtes Gespräch ist Karte 484EFAA9; iOS-Verbindungsfehler AB95EE20 nicht Teil dieser Karte.
+
+- Nachforderung (Abnahme Runde 1/2, 6.12. 20:40–21:10): PWA `f85a8f7b`: Knopf auch bei Freitext-Rückfragen in „Für dich“, „Mac offline“ in der Handy-Kopfzeile (bei 320 px nur Symbol), ein Knopf auf #brain, Zustandstexte wie in der App, 0-€-Grenze als Satz statt „0 € von 0 €“. App `ce1f9c5` (k2/telefon-0612-einstieg-app): Mac-Seitenleiste mit Eintrag und Erklärung (Gespräch dort noch nicht möglich), Frage-Knopf ohne Antwort-Optik, undurchsichtige Leiste, 0-€-Satz. Tests: phone-entry 8/8, vitest 1283, `PhoneEntryUITests` 7/7, Mac-Build grün.
+- Offen: Bilder an der Karte (Todolino-Werkzeuge in dieser Sitzung nicht autorisiert; Brain hängt an); Playwright-Specs laufen nicht in der PR-CI (nur in e2e.yml gegen das Image); „zuerst rot“: Lauf gegen alten Build in dieser Sitzung (phone-entry rot), kein Protokoll abgelegt; flaky `phone-call` (Mikro-Chunks > 3) einmal in vier Läufen.
+- Runde 3 (Restauftrag nach Rundengrenze, 6.12. 21:15–22:05), Befund → Commit/Beleg:
+  - B1/S2 Mac-App → App `02879b4`: Eintrag „Mit dem Brain sprechen“ mit sichtbarem Hinweis „Am Mac noch nicht möglich …“ (Zwischenstand, Mac-Gespräch offen bei Lino); Bild `mac-window-e2e.sh` hell/dunkel.
+  - B2/S3 Rückfragen ohne Vorschläge → PWA `f85a8f7b` (Für dich, Freitext), App `02879b4` (Braucht dich: jede Rückfrage); Live-UI-Test erst rot (Log `rot-app-live-frageknopf.log`), dann 8/8 hell und dunkel.
+  - B3 Bilder an der Karte → nicht erledigt: Todolino in der Session nicht autorisiert; Inventar mit „Hier prüfen“ je Bild, Anhang „Brain“.
+  - B4 Mac offline Handy-PWA → `f85a8f7b`/`2e8b52cc` (Zeile in der Kopfzeile; unter 360 px Warnpunkt plus Screenreader-Text, sichtbarer Text dort offen).
+  - B5/B6 Wortlaut, „0 € von 0 €“ → `f85a8f7b`, App `ce1f9c5`.
+  - B7 Leiste durchscheinend → App `ce1f9c5`. B8 Frage-Knopf wie Antwortoption → App `ce1f9c5`/`02879b4` (Umriss, Markenfarbe, Trennlinie).
+  - B9 doppelter Knopf auf #brain → `f85a8f7b`. B11 „Tippen für Details“ → `2e8b52cc`. B12 PWA „nicht eingerichtet“ → kein neues Bild (App-Bild 10 vorhanden).
+  - B10/S6 zuerst rot → PWA: neue Spec gegen Stand `fb1239a2` rot (Log `rot-phone-entry-alter-stand.log`, erster Test scheitert, Rest seriell nicht gelaufen); App: Live-Test rot vor dem Knopf in „Braucht dich“. Playwright läuft weiter nicht in der PR-CI (nur `e2e.yml`).
+- Selbstabnahme am Stand `2e8b52cc`/`02879b4`: Bilder angesehen (PWA Für dich 390/1280 hell/dunkel, iPhone Live 01/05 hell/dunkel, Mac hell/dunkel). Offen: Bilder nicht an der Karte, Mac ohne Gespräch (Lino), iPad ungeprüft, unter 360 px „Mac offline“ nur als Punkt, Mac-Seitenleiste im Dunkelbild hell (bestehendes Verhalten, nicht diese Karte).
+
 ## 07.12.2026: Dot-Sprachprofil `/mcp/dot` (Karte `29C9D538`, Branch `k7/dot-sprachwerkzeuge`; kein Deploy)
 
 - **Stand:** sechs deutsche Werkzeuge, Speichern erst nach Ja mit „per Dot“, kritische Aktionen gesperrt, Rechte je Person und Verbindung, Protokoll `dot_calls` (`MCPDotTools.swift`, Migration `CreateDotCalls`). PR #112 (Annotationen, `docs/dot/ANBINDUNG.md`) ist Grundlage.

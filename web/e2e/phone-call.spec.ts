@@ -95,12 +95,12 @@ test.afterAll(async () => {
 	await page?.context().close();
 });
 
-test('Z0: the button "Gespräch" sits in the head of #brain; the first time asks for consent', async () => {
+test('Z0: the button "Mit dem Brain sprechen" sits in the head of #brain; the first time asks for consent', async () => {
 	await page.goto('/brain');
-	const button = page.getByRole('button', { name: 'Gespräch beginnen' });
+	const button = page.getByTestId('app-header').getByTestId('phone-entry');
 	await expect(button).toBeVisible();
-	await expect(button).toHaveText(/Gespräch/);
-	await expect(page.getByTestId('brain-empty')).toContainText('Für ein Gespräch tippe oben auf „Gespräch“.');
+	await expect(button).toHaveText(/Mit dem Brain sprechen/);
+	await expect(page.getByTestId('brain-empty')).toContainText('Zum Sprechen tippe oben auf „Mit dem Brain sprechen“.');
 	await button.click();
 	const consent = page.getByTestId('phone-consent');
 	await expect(consent).toBeVisible();
@@ -216,20 +216,24 @@ test('limit reached: the limit sentence is the last one, the call ends with text
 	await expect(page.getByTestId('brain-message').filter({ hasText: 'Fragen per Telefon' })).toHaveCount(1);
 });
 
-test('no route: at the limit a new call explains why instead of starting (scene 06)', async () => {
-	await page.getByRole('button', { name: 'Gespräch beginnen' }).click();
-	const failure = page.getByTestId('phone-failure');
-	await expect(failure).toHaveText('Gerade ist kein Gespräch möglich: Die Monatsgrenze ist erreicht oder OpenAI ist auf dem Server nicht eingerichtet. Schreib dem Brain.');
+test('no route: at the limit the entry explains why instead of starting a call (scene 06, card 18ADA170)', async () => {
+	await page.getByTestId('app-header').getByTestId('phone-entry').click();
+	const explain = page.getByTestId('phone-entry-explain');
+	await expect(explain).toContainText('Monatsgrenze');
+	await expect(explain).toContainText('Bis dahin kannst du schreiben');
+	await expect(page.getByTestId('phone-call')).toHaveCount(0);
 	await shot('phone-no-route');
-	await page.getByRole('button', { name: 'Nachricht schreiben' }).click();
-	await expect(screen()).toHaveCount(0);
+	await explain.getByTestId('phone-entry-close').click();
+	await expect(explain).toHaveCount(0);
 });
 
 // Karte AB95EE20 (Lino-Test 6.12.): every failure used to read „Server nicht erreichbar“. Each step now says what failed. The server
 // answers are cut by the spec (route), so these cases run whatever state the shared backend is in; the earlier tests are not needed.
 async function beginCall() {
+	// The entry (card 18ADA170) is the only way in; the tests above used up the month, so the spec says "ready" here.
+	await page.route('**/v1/me/voice-conversation', (r) => r.fulfill({ status: 200, ...json, body: JSON.stringify({ allowed: true, routeConfigured: true, brainReachable: false }) }));
 	await page.goto('/brain');
-	await page.getByRole('button', { name: 'Gespräch beginnen' }).click();
+	await page.getByTestId('app-header').getByTestId('phone-entry').click();
 	const consent = page.getByTestId('phone-consent');
 	if (await consent.isVisible().catch(() => false)) await consent.getByRole('button', { name: 'Einverstanden' }).click();
 }
