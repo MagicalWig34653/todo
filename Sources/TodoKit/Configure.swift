@@ -141,6 +141,7 @@ public func configureMigrations(_ app: Application) {
     configurePipeline(app)
     configureUsage(app)
     configureAssistant(app)
+    configureAssistantChat(app)
     configureDeploy(app)
     app.migrations.add(AddRunnerBindingRevokedAt())
     // Last: appends label upserts to the change log (needs the sync tables and the discovery tables).

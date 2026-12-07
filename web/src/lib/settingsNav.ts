@@ -80,7 +80,8 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
 		entries: [
 			page('verwaltung-konten', 'settings.page.adminAccounts', true, [
 				{ id: 'verwaltung-konten', label: 'settings.verwaltung-konten', keywords: 'konten benutzer recovery sperren admin' },
-				{ id: 'verwaltung-einladungen', label: 'settings.verwaltung-einladungen', keywords: 'einladung einladen registrierung token' }
+				{ id: 'verwaltung-einladungen', label: 'settings.verwaltung-einladungen', keywords: 'einladung einladen registrierung token' },
+					{ id: 'verwaltung-assistent', label: 'settings.verwaltung-assistent', keywords: 'assistent seitenleiste zugang freigeben anfrage anfragen vaty runner chat konten' }
 			]),
 			page('verwaltung-server', 'settings.page.adminServer', true, [
 				{ id: 'verwaltung-server', label: 'settings.verwaltung-server', keywords: 'server überblick schlüssel verschlüsselung protokoll änderungen audit umgebung' },
@@ -144,6 +145,7 @@ export const SETTINGS_SLUGS: Record<string, string> = {
 	ueber: 'about',
 	'verwaltung-konten': 'admin-accounts',
 	'verwaltung-einladungen': 'admin-invitations',
+	'verwaltung-assistent': 'admin-assistant',
 	'verwaltung-server': 'admin-server',
 	'verwaltung-mail': 'admin-mail',
 	'verwaltung-push': 'admin-push',

@@ -192,6 +192,62 @@ export interface ChatThreads {
 	threads: ChatThread[];
 }
 export type ChatRoleAsk = 'comment' | 'edit';
+
+/** Assistant in the sidebar (spec 10b, concept 10.4–10.12): answers come from the user's own runner. Not the Claude API of `assistantUsage.ts`. */
+export interface AssistantChatStatus {
+	available: boolean;
+	runner: 'online' | 'offline';
+	requested: boolean;
+	canAskLino: boolean;
+}
+export interface AssistantSource {
+	kind: 'task' | 'project';
+	id: string;
+	title: string;
+	projectID?: string | null;
+	date?: string | null;
+}
+/** `state` is the state of a question; answers are always `answered`. */
+export interface AssistantChatMessage {
+	id: string;
+	conversationID: string;
+	role: 'user' | 'assistant';
+	text: string;
+	createdAt: string;
+	state: 'sent' | 'waiting' | 'answering' | 'answered' | 'failed';
+	waitReason?: 'runner_offline' | 'limit' | null;
+	retryAt?: string | null;
+	progress?: string | null;
+	error?: 'connection' | 'runner_failed' | null;
+	sources?: AssistantSource[] | null;
+}
+export interface AssistantConversationContext {
+	kind: 'project' | 'task' | 'none';
+	id?: string | null;
+	label?: string | null;
+}
+export interface AssistantConversationSummary {
+	id: string;
+	title: string;
+	createdAt: string;
+	updatedAt: string;
+	messageCount: number;
+	context: AssistantConversationContext;
+}
+export interface AssistantConversationDetail {
+	conversation: AssistantConversationSummary;
+	messages: AssistantChatMessage[];
+}
+export interface AssistantSendBody {
+	conversationID?: string;
+	text: string;
+	clientUUID: string;
+	context?: { projectID?: string; taskID?: string; linkedTaskIDs?: string[] };
+}
+export interface AssistantAdminOverview {
+	accounts: { userID: string; name: string; viaAdmin: boolean }[];
+	requests: { id: string; userID: string; name: string; createdAt: string }[];
+}
 export interface ChatPrefs {
 	notifyProjectChat: boolean;
 	notifyMentions: boolean;
@@ -1497,6 +1553,19 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		chatRoleRequest: (projectID: string) => request<{ role?: ChatRoleAsk | null }>('GET', `/projects/${projectID}/chat/role-request`),
 		requestChatRole: (projectID: string, role: ChatRoleAsk) => request<{ role?: ChatRoleAsk | null }>('POST', `/projects/${projectID}/chat/role-request`, { role }),
 		chatUnread: () => request<ChatUnread>('GET', '/me/chat/unread'),
+		// Assistant in the sidebar (spec 10b): own conversations, questions to the runner, access requests.
+		assistantChatStatus: () => request<AssistantChatStatus>('GET', '/assistant/status'),
+		requestAssistantAccess: () => request<{ requested: boolean }>('POST', '/assistant/access-requests', {}),
+		assistantConversations: () => request<AssistantConversationSummary[]>('GET', '/assistant/conversations'),
+		assistantConversation: (id: string) => request<AssistantConversationDetail>('GET', `/assistant/conversations/${id}`),
+		deleteAssistantConversation: (id: string) => request<void>('DELETE', `/assistant/conversations/${id}`),
+		sendAssistantMessage: (body: AssistantSendBody) => request<{ conversationID: string; message: AssistantChatMessage }>('POST', '/assistant/messages', body),
+		withdrawAssistantMessage: (id: string) => request<AssistantChatMessage>('POST', `/assistant/messages/${id}/withdraw`, {}),
+		retryAssistantMessage: (id: string) => request<AssistantChatMessage>('POST', `/assistant/messages/${id}/retry`, {}),
+		assistantAdmin: () => request<AssistantAdminOverview>('GET', '/admin/assistant-access'),
+		grantAssistantAccount: (userID: string) => request<unknown>('PUT', `/admin/assistant-access/accounts/${userID}`, {}),
+		revokeAssistantAccount: (userID: string) => request<void>('DELETE', `/admin/assistant-access/accounts/${userID}`),
+		decideAssistantRequest: (id: string, approve: boolean) => request<unknown>('POST', `/admin/assistant-access/requests/${id}/decide`, { approve }),
 		forYou: (params: { cursor?: string | null; limit?: number; projectID?: string; mode?: string } = {}) =>
 			request<ForYouPage>('GET', `/feed${query({ ...params, bundled: 'true' })}`),
 		actionRequest: (id: string) => request<ActionRequest>('GET', `/action-requests/${id}`),
