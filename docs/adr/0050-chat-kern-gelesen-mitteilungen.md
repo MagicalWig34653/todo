@@ -22,3 +22,8 @@ Status: angenommen (Karte 1E22D7E9, Baukarte 10a; Konzept `design/ux-konzept/kon
 - Neue Tabelle `chat_role_requests` (eine offene Anfrage je Person und Projekt) und `POST/GET chat/role-request`: Rolle `comment` oder `edit`, Fehler `invalid_role_request` (400) und `role_already_granted` (409); im Projektprotokoll als `role.requested`. Beantwortet ist sie, sobald die Rolle erteilt ist.
 - „Deine Entscheidung“: nur bei `assigneeID == ich`. `openQuestionForMe` der Gesprächsliste bleibt wie im Vertrag (an mich oder an niemanden); die PWA richtet sich nicht mehr danach.
 
+
+## Nachtrag 07.12.2026, 2. Runde (Abnahme f-da2e60b0)
+
+- Rollenanfragen sind für die Verwaltung eine eigene Liste (`GET /v1/me/role-requests`, nur Projekte mit Rolle „manage“, nur solange die Person noch eine niedrigere Rolle hat) und eine Karte in „Für dich › Braucht dich“. Erteilen läuft über den vorhandenen Grant-Weg, Ablehnen löscht die Anfrage (`DELETE /v1/projects/{id}/role-requests/{userID}`).
+- `ChatThreads.readerCount` (Personen mit Lesezugriff, `SyncRecorder.readers`) ersetzt die Personenzahl aus dem Zuständigen-Verzeichnis im Kopf.

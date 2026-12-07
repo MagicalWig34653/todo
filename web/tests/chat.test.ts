@@ -198,7 +198,7 @@ describe('B3 role request', () => {
 	it('the button words follow the concept', () => {
 		expect(t('chat.roleRequest.edit')).toBe('Rolle ‚Bearbeiten‘ anfragen');
 		expect(t('chat.roleRequest.comment')).toBe('Rolle ‚Kommentieren‘ anfragen');
-		expect(t('chat.roleRequest.sent', { role: 'Bearbeiten' })).toBe('Angefragt: Rolle ‚Bearbeiten‘. Die Verwaltung des Projekts sieht deine Anfrage.');
+		expect(t('chat.roleRequest.sent', { role: 'Bearbeiten' })).toBe('Angefragt: Rolle ‚Bearbeiten‘. Wer das Projekt verwaltet, sieht sie unter „Für dich“ und kann dir die Rolle geben.');
 	});
 });
 

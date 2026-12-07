@@ -363,6 +363,12 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Grund: Linos sieben Antworten vom 4.12. (Konzept §10.0). Eine Rechteprüfung auf dem Server, keine zweite in der PWA.
 - Offen: „Rolle ‚Bearbeiten‘/‚Kommentieren‘ anfragen“ fehlt; es gibt noch keinen Anfrageweg für Rollen im Server (nur der Hinweistext steht da).
 
+## Chat 10a Nachbesserung 2. Runde (07.12.2026, Abnahme f-da2e60b0, N1–N7)
+
+- Rollenanfragen erscheinen der Verwaltung (Rolle „manage“) als Karte in „Für dich › Braucht dich“ mit „Rolle vergeben“ (bestehender Grant-Weg) und „Ablehnen“; weiter keine Push-Mitteilung (offen), und die Zahl am Eintrag „Für dich“ zählt sie nicht mit.
+- Projektzeile: „n neu“ bleibt ausgeschrieben; wird es eng, werden die zwei Marken zu einer Summe, danach weicht der Eigentümername, dann die Aufgabenzahl. Der Projektname wird nie gekürzt (E2E-Zusicherung in der Bildserie).
+- Die Personenzahl im Kopf des Projekt-Chats kommt vom Server (`readerCount`), weil das Verzeichnis nur Personen mit Bearbeiten-Recht liefert.
+
 ## Chat 10a Nachbesserung (07.12.2026, Karte 1E22D7E9, Abnahme f-5270e5cd, ADR 0050 Nachtrag)
 
 - Entscheidung:

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Todolino Chat (Reiter „Chat“ im Projekt, Baukarte 10a)
-  version: 1.1.0
+  version: 1.2.0
   description: |
     Konzept `design/ux-konzept/konzept.md` §10 (Karte 8085EBED). Der Reiter zeigt zwei Arten von Gesprächen:
     den Projekt-Chat (die Projekt-Kommentare) und die Kartengespräche (die Kommentare der Karten). Nachrichten lesen und
@@ -21,6 +21,9 @@ info:
     Kartengesprächen, Standard an); PUT ändert nur die gesendeten. Die Gesprächsliste meldet sie und `roleRequest`. Neu:
     `chat/role-request` (Rolle „Kommentieren“ oder „Bearbeiten“ anfragen; eine offene Anfrage je Person und Projekt, im
     Projektprotokoll als `role.requested` sichtbar, gilt als beantwortet, sobald die Rolle erteilt ist).
+
+    1.2.0 (Nachforderung f-da2e60b0, additiv): `GET /v1/me/role-requests` und `DELETE /v1/projects/{id}/role-requests/{userID}` für die
+    Verwaltung; `ChatThreads.readerCount`.
 
     Rollen: Projekt-Chat schreiben ab `edit` (vorher `comment`; geändert mit 10a), Kartengespräche schreiben ab `comment`,
     mitlesen ab `read`. Offene Rückfragen sieht jede Rolle; beantworten ab `comment`.
@@ -63,6 +66,17 @@ paths:
         '400': { description: invalid_role_request }
         '404': { description: Projekt unbekannt oder nicht sichtbar }
         '409': { description: role_already_granted }
+  /v1/me/role-requests:
+    get:
+      summary: Offene Rollenanfragen, die das Konto beantworten darf (Rolle „manage“ im Projekt); Quelle für „Für dich › Braucht dich“
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/RoleAsk' } } } } }
+  /v1/projects/{id}/role-requests/{userID}:
+    delete:
+      summary: Anfrage ablehnen (Rolle „manage“); die Person kann erneut anfragen. Erteilt wird die Rolle über PUT /v1/projects/{id}/grants.
+      responses:
+        '204': { description: entfernt }
+        '403': { description: keine Verwaltungsrolle }
   /v1/me/chat/unread:
     get:
       summary: Zähler „n neu“ über alle sichtbaren Projekte und Gespräche mit Bezug zur Person
@@ -91,6 +105,16 @@ components:
         openQuestions: { type: integer, minimum: 0 }
         openQuestionForMe: { type: boolean, description: 'eine offene Rückfrage ist an die Person selbst gerichtet (oder an niemanden)' }
         canWrite: { type: boolean, description: 'false = „nur mitlesen“' }
+    RoleAsk:
+      type: object
+      required: [projectID, projectName, userID, userName, role]
+      properties:
+        projectID: { type: string, format: uuid }
+        projectName: { type: string }
+        userID: { type: string, format: uuid }
+        userName: { type: string }
+        role: { type: string, enum: [comment, edit] }
+        createdAt: { type: string, format: date-time }
     ChatThreads:
       type: object
       required: [projectID, role, canWriteProjectChat, canWriteCards, unreadTotal, threads]
@@ -104,6 +128,7 @@ components:
         notifyMentions: { type: boolean }
         notifyReplies: { type: boolean }
         roleRequest: { type: string, enum: [comment, edit], description: offene Anfrage des Kontos }
+        readerCount: { type: integer, description: Personen mit Lesezugriff auf das Projekt (Kopf „Alle n Personen mit Zugriff lesen mit“) }
         threads: { type: array, items: { $ref: '#/components/schemas/ChatThread' } }
     ChatPrefs:
       type: object

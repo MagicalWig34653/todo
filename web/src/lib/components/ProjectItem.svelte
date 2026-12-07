@@ -200,14 +200,14 @@
 			<span class="truncate" title={project.name} data-testid="project-name">{project.name}</span>
 			{#if !mine && depth === 0}
 				<!-- Crowded row (big numbers): the owner name gives way first, down to its icon (name in the tooltip); then the task count (acceptance round 5). -->
-				<span class="text-muted-foreground ml-auto flex min-w-3.5 shrink-[50] items-center gap-1 overflow-hidden text-xs" title={t('sidebar.sharedIcon', { name: project.ownerName ?? '' })} data-testid="shared-marker">
+				<span class="text-muted-foreground flex min-w-3.5 flex-1 basis-0 items-center justify-end gap-1 overflow-hidden text-xs" title={t('sidebar.sharedIcon', { name: project.ownerName ?? '' })} data-testid="shared-marker">
 					<Users class="size-3.5 shrink-0" aria-hidden="true" />
 					{#if project.ownerName && !crowded}<span class="max-w-20 truncate">{project.ownerName}</span>{/if}
 				</span>
 			{/if}
 			<!-- Shared rows: the owner name already pushes it right (ml-auto); no extra margin, so name, mark and count fit in one line. -->
-			<AttentionMark class={!mine && depth === 0 ? '' : 'ml-auto'} {mark} testid="project-attention" />
-			<NewMark class={mark.count === 0 && (mine || depth > 0) ? 'ml-auto' : ''} count={chatNew} compact={mark.count > 0} testid="project-chat-new" />
+			<AttentionMark class={!mine && depth === 0 ? '' : 'ml-auto'} {mark} sum={chatNew > 0} testid="project-attention" />
+			<NewMark class={mark.count === 0 && (mine || depth > 0) ? 'ml-auto' : ''} count={chatNew} testid="project-chat-new" />
 		</button>
 		{#if count > 0}<span class={['text-muted-foreground group-hover:hidden group-focus-within:hidden inline-flex shrink-0 items-center gap-px text-xs', crowded ? 'max-w-0 overflow-hidden' : 'ml-1.5 pr-1']} data-tabular data-testid="project-count" data-gave-way={crowded ? 'true' : undefined} title={openTasks}><!-- Task icon: the count is visibly not another mark, also on the phone without a tooltip (acceptance round 3). --><ListTodo class="size-3 shrink-0" aria-hidden="true" data-icon="tasks" /><span aria-hidden="true">{capCount(count, 99)}</span><span class="sr-only">{openTasks}</span></span>{/if}
 		<Popover

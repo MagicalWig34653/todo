@@ -822,6 +822,7 @@ export const de = {
 	'activity.kind.agent.fail': 'Auftrag fehlgeschlagen',
 	'activity.kind.agent.accept': 'Ergebnis abgenommen',
 	'activity.kind.agent.request_changes': 'Änderungen am Ergebnis angefordert',
+	'activity.project.role.requested': 'hat eine höhere Rolle im Projekt angefragt',
 	'activity.project.comment.created': 'Projektkommentar hinzugefügt',
 	'activity.project.comment.updated': 'Projektkommentar geändert',
 	'activity.project.comment.deleted': 'Projektkommentar gelöscht',
