@@ -476,3 +476,10 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 
 - Entscheidung: Die Version steht im Produktcode als `AgentManual.version`. Tests lesen sie von dort; nur `AgentManualTests.testEmbeddedManualIsCurrent` vergleicht sie mit der Kopfzeile von `docs/agent-manual.md` und der eingebetteten Fassung. Bei einer neuen Version: Kopfzeile ändern, `scripts/embed-agent-manual.sh`, Konstante ändern. Keine Versionsnummer in andere Tests schreiben.
 - Grund: Die Abschrift stand 7-mal in 5 Testdateien und machte CI rot (`7c7e8298`). Das Auslesen der Kopfzeile zur Laufzeit entfällt (Bericht `docs/pflege/2026-12-04.md`, Vorschlag 3).
+
+## 07.12.2026: E2E nach PR #122 (Karte 18182C9A, f-4b881c5b)
+
+- Kopfzeile am Handy: Passen die vier Bedienelemente nicht in eine Zeile (320 px bei 200 % Schrift), brechen sie um; bei normaler Schrift bleibt es eine Zeile (48 px). Neben der Projektleiste behält die Gruppe ihre Breite. Grund: sonst scrollt die Seite waagerecht.
+- Vollbild-Assistent am Handy: Die Seite dahinter ist nicht scrollbar und reserviert keinen Scrollbalken. Grund: `scrollbar-gutter: stable` ließ in Browsern mit klassischem Scrollbalken 15 px Seite neben der Spalte stehen.
+- Verwaltung: eine gemeinsame Kontoliste (`web/src/lib/adminUsers.svelte.ts`) für „Konten“ und „Assistent“. Grund: Die Assistent-Auswahl zeigte gesperrte und anonymisierte Konten noch mit altem Namen.
+

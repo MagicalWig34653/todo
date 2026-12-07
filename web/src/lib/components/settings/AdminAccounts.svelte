@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { adminUsers } from '#lib/adminUsers.svelte.js';
 	import { auth } from '#lib/auth.svelte.js';
 	import { adminSettings, canTransferProjects, lockActions, refreshAfterRoleChange, sortUsers, statusOf, type AdminUser, type LockAction } from '#lib/adminSettings.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
@@ -11,7 +12,7 @@
 	import RecoveryIssue from '../RecoveryIssue.svelte';
 	import ProjectTransferDialog from './ProjectTransferDialog.svelte';
 
-	let users = $state<AdminUser[]>([]);
+	const users = $derived(adminUsers.list);
 	let loaded = $state(false);
 	let busyID = $state<string | null>(null);
 	// Lock action waiting for confirmation.
@@ -24,7 +25,7 @@
 
 	async function load() {
 		await attempt(async () => {
-			users = sortUsers(await adminSettings.users());
+			adminUsers.list = sortUsers(await adminSettings.users());
 		});
 		loaded = true;
 	}
@@ -34,7 +35,7 @@
 		busyID = u.id;
 		await attempt(async () => {
 			const updated = await adminSettings.setAdmin(u.id, !u.isAdmin);
-			users = sortUsers(users.map((x) => (x.id === updated.id ? updated : x)));
+			adminUsers.list = sortUsers(users.map((x) => (x.id === updated.id ? updated : x)));
 			// Own role changed: navigation and admin pages read auth.user, so refresh it from the server.
 			await refreshAfterRoleChange(updated.id, auth.user?.id, () => auth.restore());
 		});
@@ -54,7 +55,7 @@
 		const ok = await attempt(async () => {
 			await adminSettings.lock(user.id, action);
 			// Reload: locked accounts carry the number of projects they still own (for "Projekte übertragen").
-			users = sortUsers(await adminSettings.users());
+			adminUsers.list = sortUsers(await adminSettings.users());
 		});
 		busyID = null;
 		if (ok) dialogOpen = false;
