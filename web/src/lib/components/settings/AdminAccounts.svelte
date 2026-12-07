@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { adminUsers } from '#lib/adminUsers.svelte.js';
+	import { adminUsers, loadAdminUsers } from '#lib/adminUsers.svelte.js';
 	import { auth } from '#lib/auth.svelte.js';
 	import { adminSettings, canTransferProjects, lockActions, refreshAfterRoleChange, sortUsers, statusOf, type AdminUser, type LockAction } from '#lib/adminSettings.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
@@ -25,7 +25,7 @@
 
 	async function load() {
 		await attempt(async () => {
-			adminUsers.list = sortUsers(await adminSettings.users());
+			await loadAdminUsers();
 		});
 		loaded = true;
 	}
@@ -55,7 +55,7 @@
 		const ok = await attempt(async () => {
 			await adminSettings.lock(user.id, action);
 			// Reload: locked accounts carry the number of projects they still own (for "Projekte übertragen").
-			adminUsers.list = sortUsers(await adminSettings.users());
+			await loadAdminUsers();
 		});
 		busyID = null;
 		if (ok) dialogOpen = false;

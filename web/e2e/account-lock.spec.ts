@@ -126,6 +126,24 @@ test('admin anonymizes B: irreversible, name replaced, no actions left', async (
 	expect((await b.request.get('/v1/me')).status()).toBe(401);
 });
 
+test('accounts stay sorted whichever panel receives the account list last', async () => {
+	// Any server order, and the second request (the assistant panel's) answers last.
+	let calls = 0;
+	await a.route('**/v1/admin/users', async (route) => {
+		const nth = ++calls;
+		const res = await route.fetch();
+		const body = (await res.json()) as unknown[];
+		if (nth > 1) await new Promise((done) => setTimeout(done, 700));
+		await route.fulfill({ response: res, json: body.reverse() });
+	});
+	await a.reload();
+	await expect.poll(() => calls).toBeGreaterThan(1);
+	await a.waitForTimeout(1200);
+	const rows = a.getByTestId('admin-accounts').locator('[data-testid^="admin-account-"]');
+	await expect(rows).toContainText(['Anna Admin', 'Cleo Selbst']);
+	await a.unroute('**/v1/admin/users');
+});
+
 test('the last administrator cannot anonymize their own account', async () => {
 	await a.goto('/settings/data');
 	await a.getByTestId('data-lock-start').click();

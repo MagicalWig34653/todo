@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
 	import { api, type AssistantAdminOverview } from '#lib/api.js';
-	import { adminSettings } from '#lib/adminSettings.js';
-	import { adminUsers } from '#lib/adminUsers.svelte.js';
+	import { statusOf } from '#lib/adminSettings.js';
+	import { adminUsers, loadAdminUsers } from '#lib/adminUsers.svelte.js';
 	import { t } from '#lib/i18n/index.js';
 	import { formatWhen } from '#lib/planning.js';
 	import { attempt } from '#lib/notice.svelte.js';
@@ -25,12 +25,11 @@
 		attempt(async () => {
 			overview = await api.assistantAdmin();
 		});
-	onMount(() => void attempt(async () => {
-		adminUsers.list = await adminSettings.users();
-	}));
-	// Also after a change in "Konten" (lock, anonymize): names and access shown here come from the server.
+	onMount(() => void attempt(loadAdminUsers));
+	// Loaded once, and again after a lock or anonymization in "Konten": names and access shown here come from the server.
+	const lockedKey = $derived(users.filter((u) => statusOf(u) !== 'active').map((u) => `${u.id}:${statusOf(u)}`).join());
 	$effect(() => {
-		void adminUsers.list;
+		void lockedKey;
 		untrack(() => void load());
 	});
 
