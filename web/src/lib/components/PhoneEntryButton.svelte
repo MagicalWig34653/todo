@@ -30,7 +30,7 @@
 		{
 			sidebar: 'text-ui-accent-ink border-ui-accent/40 hover:bg-ui-accent-soft flex min-h-10 w-full items-center gap-2.5 rounded-lg border px-2.5 text-left text-sm font-semibold',
 			header:
-				'text-ui-accent-ink border-ui-accent/40 hover:bg-ui-accent-soft focus-visible:ring-ring/60 inline-flex min-h-10 min-w-10 items-center justify-center gap-2 rounded-full border px-3 text-sm font-semibold leading-tight outline-none focus-visible:ring-2 menu:hidden',
+				'text-ui-accent-ink border-ui-accent/40 hover:bg-ui-accent-soft focus-visible:ring-ring/60 inline-flex min-h-[min(2.5rem,40px)] min-w-[min(2.5rem,40px)] items-center justify-center gap-2 rounded-full border px-[min(0.75rem,12px)] max-[359px]:px-0 text-sm font-semibold leading-tight outline-none focus-visible:ring-2 menu:hidden',
 			card: 'text-ui-accent-ink border-ui-accent/40 hover:bg-ui-accent-soft inline-flex min-h-9 max-w-full items-center gap-2 rounded-lg border px-2.5 text-sm font-medium',
 			head: 'text-ui-accent-ink border-ui-accent/40 hover:bg-ui-accent-soft inline-flex min-h-9 items-center gap-2 rounded-lg border px-3 text-sm font-medium'
 		}[variant]

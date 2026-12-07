@@ -1,5 +1,11 @@
 # Status
 
+## 07.12.2026: Nacharbeit E2E-Fix (Abnahme f-4b881c5b, Karte `18182C9A`)
+
+- Kontoliste in der Verwaltung immer sortiert (`loadAdminUsers`), Handy-Kopfzeile bei 320 px/200 % einzeilig statt dreizeilig.
+- Lokal (Linux-Chromium, Image `sha-ddc2426` + PWA-Build): 12 betroffene Specs grün, svelte-check 0 Fehler, vitest 1358.
+- Offen: Projektseite bei 320 px/200 % scrollt weiter waagerecht (116 px, wie vor PR #122). `phone-call` wackelt auch auf unverändertem main (2 von 3 lokalen Läufen rot, wechselnde Tests).
+
 ## 07.12.2026: Telefon, freies Gespräch (Karte `691C652C`, f-728de967; kein Deploy)
 
 - Im Gespräch kann man jetzt frei fragen („Wie steht es?“) und etwas ans Brain geben; Antwort erscheint als Text und in #brain. Ist/Soll und Vorschläge mit Kosten: `docs/telefon-t2/FREIES-GESPRAECH.md`. Vertrag `voice.yaml` 1.7.0.

@@ -479,9 +479,9 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 
 ## 07.12.2026: E2E nach PR #122 (Karte 18182C9A, f-4b881c5b)
 
-- Kopfzeile am Handy: Passen die vier Bedienelemente nicht in eine Zeile (320 px bei 200 % Schrift), brechen sie um; bei normaler Schrift bleibt es eine Zeile (48 px). Neben der Projektleiste behält die Gruppe ihre Breite. Grund: sonst scrollt die Seite waagerecht.
+- Kopfzeile am Handy bleibt auch bei 320 px und 200 % Schrift einzeilig (kein Umbruch): Rahmen, Abstände und Avatar enden bei ihrer normalen Pixelgröße, nur das Wort „Assistent“ wächst mit. Grund: Eine mitlaufende dreizeilige Kopfzeile nahm gut 40 % der Höhe (Abnahme f-4b881c5b).
 - Vollbild-Assistent am Handy: Die Seite dahinter ist nicht scrollbar und reserviert keinen Scrollbalken. Grund: `scrollbar-gutter: stable` ließ in Browsern mit klassischem Scrollbalken 15 px Seite neben der Spalte stehen.
-- Verwaltung: eine gemeinsame Kontoliste (`web/src/lib/adminUsers.svelte.ts`) für „Konten“ und „Assistent“. Grund: Die Assistent-Auswahl zeigte gesperrte und anonymisierte Konten noch mit altem Namen.
+- Verwaltung: eine gemeinsame Kontoliste (`web/src/lib/adminUsers.svelte.ts`) für „Konten“ und „Assistent“, immer über `loadAdminUsers` sortiert geladen. Grund: Die Assistent-Auswahl zeigte gesperrte und anonymisierte Konten noch mit altem Namen.
 
 ## 07.12.2026: Telefon, freies Gespräch (Karte 691C652C)
 
