@@ -287,7 +287,7 @@
 			bind:value={body}
 			placeholder={t('assistantChat.placeholder')}
 			label={t('assistantChat.fieldLabel')}
-			hint={composerHint(status.runner)}
+			hint={composerHint()}
 			onsend={() => send()}
 			loadCards={taskCandidates}
 			loadPeople={async () => []}

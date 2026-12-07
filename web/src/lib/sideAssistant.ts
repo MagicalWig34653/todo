@@ -60,7 +60,7 @@ export function requestStep(s: AssistantChatStatus, justAsked: boolean): 'ask' |
 	if (justAsked || s.requested) return 'asked';
 	return s.canAskLino ? 'ask' : 'none';
 }
-export const composerHint = (runner: AssistantChatStatus['runner']): string => t(runner === 'online' ? 'assistantChat.hint.online' : 'assistantChat.hint.offline');
+export const composerHint = (): string => t('assistantChat.hint.online');
 
 // ---- an open question -------------------------------------------------------------------------------------------------
 export type MessageNotice = { kind: 'working'; text: string } | { kind: 'runnerOffline' } | { kind: 'limit'; time: string } | { kind: 'failed'; runner?: boolean };

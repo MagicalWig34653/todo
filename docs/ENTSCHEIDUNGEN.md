@@ -374,3 +374,13 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Grund: Befunde B1 bis B10 der Abnahme f-5270e5cd; keine zweite Lösung neben den vorhandenen Wegen (Protokoll, Freigabedialog, Push-Kategorien).
 - Offen: eine Push-Mitteilung an Verwalter bei einer Rollenanfrage gibt es nicht (nur das Projektprotokoll); wenn Lino das will, ist es ein eigener Schritt.
 
+
+## Chat 10b: Assistent in der Seitenleiste über den Runner (07.12.2026, Karte 18182C9A, ADR 0051)
+
+- Entscheidung:
+  - Eigener Warteschlangenweg `assistant_jobs` nach dem Vorbild der Sprachaufträge (Lease, Generation); kein Rückfall auf die Claude-API. ADR 0049 bleibt ein anderer Weg (Kommentar-Antworten des Servers).
+  - Der Server baut den ganzen Prompt aus dem, was die Person sehen darf; der Runner startet `claude` ohne Werkzeuge und ohne Projektordner. Damit gibt es keine zweite Rechteprüfung.
+  - Zugang: Administratoren und Konten der Liste (Verwaltung). Verwaltungspfad `/v1/admin/assistant-access`, weil `/v1/admin/assistant` schon der API-Assistent ist.
+  - Runner-Fähigkeit `assistent` im selben Heartbeat wie `sprache`; der Sprach-Worker hängt sie an seine Meldung an (der Server behält nur die letzte).
+  - Unter dem Eingabefeld steht immer „Läuft über den Runner · ohne Begrenzung“ (Konzept §10.7); „Runner nicht erreichbar“ steht im Zustandskasten.
+- Grund: Linos Entscheidungen vom 3./4.12. (nur Runner, kein API-Rückfall, nur Lino und Vaty, keine Kundenprojekt-Unterscheidung).

@@ -38,7 +38,6 @@ export const deAssistantChat = {
 	'assistantChat.fieldLabel': 'Frage an den Assistenten',
 	'assistantChat.send': 'Senden',
 	'assistantChat.hint.online': 'Läuft über den Runner · ohne Begrenzung',
-	'assistantChat.hint.offline': 'Runner nicht erreichbar · Fragen warten, bis er wieder da ist',
 	'assistantChat.tooLong': 'Die Frage ist zu lang (höchstens 4000 Zeichen).',
 	'assistantChat.sendFailed': 'Nicht gesendet: Der Server hat nicht geantwortet. Deine Frage bleibt hier stehen.',
 	'assistantChat.sendRejected': 'Nicht gesendet: {reason}',

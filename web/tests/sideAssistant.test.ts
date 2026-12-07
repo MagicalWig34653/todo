@@ -58,10 +58,10 @@ describe('assistant api (spec 10b, /v1/assistant/...)', () => {
 		await api.revokeAssistantAccount(U);
 		await api.decideAssistantRequest('r1', true);
 		expect(calls.map((c) => `${c.init?.method ?? 'GET'} ${c.url}`)).toEqual([
-			'GET /v1/admin/assistant',
-			`PUT /v1/admin/assistant/accounts/${U}`,
-			`DELETE /v1/admin/assistant/accounts/${U}`,
-			'POST /v1/admin/assistant/requests/r1/decide'
+			'GET /v1/admin/assistant-access',
+			`PUT /v1/admin/assistant-access/accounts/${U}`,
+			`DELETE /v1/admin/assistant-access/accounts/${U}`,
+			'POST /v1/admin/assistant-access/requests/r1/decide'
 		]);
 		expect(JSON.parse(String(calls[3].init?.body))).toEqual({ approve: true });
 	});
@@ -143,8 +143,7 @@ describe('states and wording (concept 10.12)', () => {
 		expect(limitText('')).toBe('Die Claude-Abos sind gerade ausgelastet. Das liegt am Abo, nicht an Todolino. Deine Frage ist gespeichert und wird dann beantwortet.');
 	});
 	it('the line under the field names the runner', () => {
-		expect(composerHint('online')).toBe('Läuft über den Runner · ohne Begrenzung');
-		expect(composerHint('offline')).toBe('Runner nicht erreichbar · Fragen warten, bis er wieder da ist');
+		expect(composerHint()).toBe('Läuft über den Runner · ohne Begrenzung');
 	});
 	it('only the open question can be withdrawn', () => {
 		expect(canWithdraw(msg({ state: 'waiting' }))).toBe(true);

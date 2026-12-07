@@ -73,7 +73,7 @@ try:
         check("question is answered", next(m for m in ms if m["role"] == "user")["state"] == "answered")
     hist = http("GET", "/v1/assistant/conversations")[1]
     check("earlier conversation listed", any(c["id"] == conv for c in hist), hist)
-    check("other account cannot read it (404)", http("GET", f"/v1/assistant/conversations/{conv}", token=other)[0] == 404)
+    check("other account cannot read it (403, no access)", http("GET", f"/v1/assistant/conversations/{conv}", token=other)[0] == 403)
     check("delete conversation", http("DELETE", f"/v1/assistant/conversations/{conv}")[0] == 204)
 finally:
     runner.terminate()

@@ -146,7 +146,7 @@ test('without a runner the question waits: "Runner nicht erreichbar", withdrawn 
 	const box = panel(a).getByTestId('assistant-runner-offline');
 	await expect(box).toContainText('Runner nicht erreichbar.');
 	await expect(box).toContainText('Deine Frage ist gespeichert. Sie wird beantwortet, sobald der Runner wieder da ist');
-	await expect(panel(a)).toContainText('Runner nicht erreichbar · Fragen warten, bis er wieder da ist');
+	await expect(panel(a)).toContainText('Läuft über den Runner · ohne Begrenzung');
 	await shots(a, 'assistent-runner-aus');
 	await box.getByTestId('assistant-to-chat').click();
 	await expect(a).toHaveURL(new RegExp(`/project/${projectID}/chat`));
