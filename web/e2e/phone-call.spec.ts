@@ -291,7 +291,8 @@ test('error: a 401 at the start asks to sign in again instead of blaming the ser
 	await expect(page.getByTestId('phone-failure-detail')).toHaveCount(0);
 	await expect(page.getByTestId('phone-retry')).toHaveCount(0); // a retry cannot help without a sign-in, as in the app
 	await shot('phone-error-signedout');
-	await page.getByRole('button', { name: 'Nachricht schreiben' }).click();
+	await expect(page.getByRole('button', { name: 'Nachricht schreiben' })).toHaveCount(0); // signed out, nothing can be written
+	await page.getByRole('button', { name: 'Fertig' }).click();
 	await page.unroute('**/v1/voice/conversations');
 });
 
