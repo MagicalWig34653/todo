@@ -285,15 +285,24 @@ struct ChatService: Sendable {
         var result: [RoleAskDTO] = []
         for row in rows {
             guard let project = byID[row.projectID], let asked = ProjectRole(rawValue: row.role) else { continue }
-            if manages[row.projectID] == nil { manages[row.projectID] = try await SharingAccess(user: user, db: db).visibility(project).role == .manage }
-            guard manages[row.projectID] == true, let asker = try await User.find(row.userID, on: db) else { continue }
-            let current = try await SharingAccess(user: asker, db: db).visibility(project).role
-            guard (current?.rank ?? -1) < asked.rank else { continue }
+            if manages[row.projectID] == nil { manages[row.projectID] = try await Self.manages(user, project, on: db) }
+            guard manages[row.projectID] == true, try await Self.isUnanswered(userID: row.userID, asked: asked, project, on: db) else { continue }
             let name = try await displayNames([row.userID], on: db)[row.userID] ?? "?"
             result.append(RoleAskDTO(projectID: row.projectID, projectName: project.name, userID: row.userID, userName: name,
                                      role: row.role, createdAt: row.createdAt))
         }
         return result
+    }
+
+    /// Who decides role requests of a project: "Für dich" and the push notification ask the same question.
+    static func manages(_ user: User, _ project: Project, on db: any Database) async throws -> Bool {
+        try await SharingAccess(user: user, db: db).visibility(project).role == .manage
+    }
+
+    /// A request is open only while the asking account exists and holds a lower role than asked for.
+    static func isUnanswered(userID: UUID, asked: ProjectRole, _ project: Project, on db: any Database) async throws -> Bool {
+        guard let asker = try await User.find(userID, on: db) else { return false }
+        return (try await SharingAccess(user: asker, db: db).visibility(project).role?.rank ?? -1) < asked.rank
     }
 
     /// "Ablehnen": drops the open request (the person can ask again).

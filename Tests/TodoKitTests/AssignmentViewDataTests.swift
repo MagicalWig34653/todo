@@ -259,7 +259,7 @@ final class AssignmentViewDataTests: XCTestCase {
         XCTAssertFalse(assignments.contains("assignmentNotification"))
         XCTAssertTrue(assignments.contains("commentResponsibility") && assignments.contains("reviewConsequence"))
         let push = read("push.yaml")
-        XCTAssertTrue(push.contains("version: 1.4.0") && push.contains("TODO_ASSIGNMENT"))
+        XCTAssertTrue(push.contains("version: 1.5.0") && push.contains("TODO_ASSIGNMENT"))
         let feed = read("feed.yaml")
         XCTAssertTrue(feed.contains("version: 1.4.0") && feed.contains("concernsMe") && feed.contains("assigneeName"))
         let center = read("command-center.yaml")
