@@ -396,3 +396,4 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Entscheidung: Die Zeile „Jetzt · n warten auf dich“ auf „Für dich“ zählt offene Rollenanfragen (`summary.pendingRoleRequests`) mit, damit Marke und Zeile dieselbe Zahl zeigen. Kein zweiter Zähler; Bestätigungen, Zugriffsanfragen und Pläne bleiben wie bisher nur an der Marke.
 - Entscheidung: `pendingRoleRequests` gehört im Vertrag `command-center.yaml` 1.17.0 zur Antwort von `getCommandCenter`, der Tagesbericht liefert es nicht.
 - Grund: Befunde R4 und R5 der Abnahme f-da2e60b0 (Runde 3).
+  - Nachtrag: Ohne gebauten Push-Weg versprechen die Texte keine Mitteilung (abweichend von §10.12). Mitteilungen und die Bestätigungsanfrage in „Für dich“ sind ein eigener Schritt.

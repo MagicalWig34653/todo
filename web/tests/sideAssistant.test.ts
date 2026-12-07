@@ -113,7 +113,7 @@ describe('states and wording (concept 10.12)', () => {
 		expect(t('assistantChat.blocked.title')).toBe('Der Assistent ist vorerst nur für Lino und Vaty da.');
 		expect(t('assistantChat.blocked.hint')).toBe('Den Projekt-Chat kannst du wie gewohnt nutzen.');
 		expect(t('assistantChat.blocked.ask')).toBe('Bei Lino anfragen');
-		expect(t('assistantChat.blocked.asked')).toBe('Angefragt · Lino wurde benachrichtigt');
+		expect(t('assistantChat.blocked.asked')).toBe('Angefragt · Die Anfrage liegt bei Lino');
 	});
 	it('an open question shows the matching notice', () => {
 		expect(messageNotice(msg({ state: 'answering', progress: 'Liest 14 Karten und den Projekt-Chat …' }))).toEqual({ kind: 'working', text: 'Liest 14 Karten und den Projekt-Chat …' });
@@ -126,7 +126,7 @@ describe('states and wording (concept 10.12)', () => {
 	});
 	it('the texts are the ones of the concept', () => {
 		expect(t('assistantChat.runnerOffline.title')).toBe('Runner nicht erreichbar.');
-		expect(t('assistantChat.runnerOffline.body')).toBe('Deine Frage ist gespeichert. Sie wird beantwortet, sobald der Runner wieder da ist; du bekommst dann eine Mitteilung.');
+		expect(t('assistantChat.runnerOffline.body')).toBe('Deine Frage ist gespeichert. Sie wird beantwortet, sobald der Runner wieder da ist.');
 		expect(t('assistantChat.withdraw')).toBe('Frage zurückziehen');
 		expect(t('assistantChat.toProjectChat')).toBe('Zum Projekt-Chat');
 		expect(t('assistantChat.cancel')).toBe('Abbrechen');
@@ -202,5 +202,12 @@ describe('administration', () => {
 		];
 		const out = grantableUsers(users, [{ userID: 'u2', name: 'Mara', viaAdmin: false }]);
 		expect(out.map((u) => u.id)).toEqual(['u4', U]);
+	});
+});
+
+describe('no promise the server does not keep', () => {
+	it('neither text announces a notification while none is sent', async () => {
+		const { assistantChat } = await import('../src/lib/i18n/de-assistant-chat.js').then((m) => ({ assistantChat: Object.values(m)[0] as Record<string, string> }));
+		expect(Object.values(assistantChat).filter((t) => /Mitteilung|benachrichtigt/.test(t))).toEqual([]);
 	});
 });

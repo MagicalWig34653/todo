@@ -276,7 +276,7 @@ test('a third account: "nur für Lino und Vaty", asks Lino once, and Lino releas
 	await expect(panel(b).getByTestId('assistant-new')).toHaveCount(0);
 	await shots(b, 'assistent-nicht-frei');
 	await panel(b).getByTestId('assistant-ask-lino').click();
-	await expect(panel(b).getByTestId('assistant-asked')).toHaveText('Angefragt · Lino wurde benachrichtigt');
+	await expect(panel(b).getByTestId('assistant-asked')).toHaveText('Angefragt · Die Anfrage liegt bei Lino');
 	await expect(panel(b).getByTestId('assistant-ask-lino')).toHaveCount(0);
 	// The question belongs to the server: a reload still says so, and asking again changes nothing.
 	await openPanel(b);

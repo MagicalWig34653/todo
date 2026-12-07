@@ -58,7 +58,7 @@ export const deAssistantChat = {
 	'assistantChat.working': 'Wartet auf die Antwort …',
 	'assistantChat.cancel': 'Abbrechen',
 	'assistantChat.runnerOffline.title': 'Runner nicht erreichbar.',
-	'assistantChat.runnerOffline.body': 'Deine Frage ist gespeichert. Sie wird beantwortet, sobald der Runner wieder da ist; du bekommst dann eine Mitteilung.',
+	'assistantChat.runnerOffline.body': 'Deine Frage ist gespeichert. Sie wird beantwortet, sobald der Runner wieder da ist.',
 	'assistantChat.runnerOffline.note': 'Der Projekt-Chat geht weiter wie gewohnt.',
 	'assistantChat.withdraw': 'Frage zurückziehen',
 	'assistantChat.toProjectChat': 'Zum Projekt-Chat',
@@ -89,7 +89,7 @@ export const deAssistantChat = {
 	'assistantChat.blocked.title': 'Der Assistent ist vorerst nur für Lino und Vaty da.',
 	'assistantChat.blocked.hint': 'Den Projekt-Chat kannst du wie gewohnt nutzen.',
 	'assistantChat.blocked.ask': 'Bei Lino anfragen',
-	'assistantChat.blocked.asked': 'Angefragt · Lino wurde benachrichtigt',
+	'assistantChat.blocked.asked': 'Angefragt · Die Anfrage liegt bei Lino',
 	'assistantChat.blocked.askFailed': 'Die Anfrage ist nicht angekommen. Bitte versuche es noch einmal.',
 
 	// administration (Einstellungen › Verwaltung › Assistent)
