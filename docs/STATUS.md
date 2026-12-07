@@ -4,7 +4,7 @@
 
 - Merge ohne Verlust: Seitenleiste und Handy-Kopfzeile tragen „Assistent“ und „Mit dem Brain sprechen“; Kopfzeile siehe ENTSCHEIDUNGEN.md.
 - Lokal: svelte-check 0 Fehler, vitest 1357, `assistant` 15/15, `phone-entry` 8/8, `phone-call` 15/15, `sidebar-attention` grün. 10b-Bilder neu erzeugt.
-- Offen bleibt B1 (Mitteilungen führen in die Apple-App ohne Assistent): Entscheidung Brain/Lino.
+- B1 entschieden (Brain, 7B4DCABF, ENTSCHEIDUNGEN.md): Der Apple-Teil ist Karte F23E453D. Bis dahin ist §10.10 („Tipp öffnet das Gespräch“) nicht erfüllt.
 
 ## 07.12.2026: Chat 10b, Assistent in der Seitenleiste über den Runner (Karte `18182C9A`, Konzept `8085EBED` §10, f-958c4608, Branch `k6/chat-10b-pwa`, PR #122; kein Deploy)
 
@@ -16,7 +16,7 @@
 - **Tests (07.12.):** Swift alle 1625 durchgelaufen, 0 Fehler (in Teilläufen, weil ein Gesamtlauf das Zeitlimit sprengte; Vertragstest nach Versionssprung angepasst und erneut grün); vitest 1353; svelte-check 0 Fehler; E2E `assistant` 15, `project-chat` 14, `card-window` 8, `card-tabs` 11, `for-you` 3, `sidebar-attention` 6 (1 übersprungen); Runner 174.
 - **Abweichungen vom Konzept:** kein Wechsel auf ein zweites Abo bei Auslastung; Mitteilung zur Antwort nur nach mehr als 20 s (nicht „App im Hintergrund“, kein Sprung ins Gespräch); `#` nur mit Projektbezug.
 - **Offen:** Kein TestFlight: Die Änderung enthält keinen App-Code, und der Server ist nicht deployt. Das Limit-Format der claude-CLI ist nur an Textformen geprüft. Kommentieren und Aufträge ans Brain sind 10c.
-- **Offen (Entscheidung Brain/Lino, Abnahme f-958c4608 B1):** Die Mitteilungen des Assistenten kommen als APNs in die Apple-App. Die App kennt weder Assistent noch Anfrage, ein Tipp öffnet sie nur allgemein; Antwort und Anfrage findet man bis dahin in der PWA (Seitenleiste „Assistent“, „Für dich“).
+- **Offen bis Karte F23E453D (Abnahme f-958c4608 B1, Brain-Entscheidung 7B4DCABF, Konzept §10.10):** Die Mitteilungen des Assistenten kommen als APNs in die Apple-App. Die App kennt weder Assistent noch Anfrage, ein Tipp öffnet sie nur allgemein; Antwort und Anfrage findet man bis dahin in der PWA (Seitenleiste „Assistent“, „Für dich“).
 - **Nächster Schritt:** Abnahme, Merge PR #122 und todo-apple #49, Server-Deploy (Lino), danach neuen Runner auf Linos Mac installieren und freigeben.
 
 ## 07.12.2026: Telefon-Einstieg auf aktuellen main, PR #113 (Karte `18ADA170`, f-9d040173; kein Deploy, kein TestFlight)

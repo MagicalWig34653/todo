@@ -465,3 +465,9 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Entscheidung: Beide Einstiege bleiben in der Kopfzeile. Am Handy steht „Mit dem Brain sprechen“ zweizeilig; „Assistent“ behält immer das Wort; in Projektansichten (Projektleiste) und unter 375 px entfällt sein Symbol (das Funkensymbol allein ist unten der Tab „Für dich“). Der Telefonknopf bleibt wie bisher in Projektansichten ein Symbol.
 - Grund: Einzeilig sind beide Wörter bei 390 px breiter als die Zeile (Browsertests rot nach dem Merge von PR #113). Der Telefonknopf soll sichtbar bleiben (Lino 6.12.), der Assistent-Knopf ist Konzept §10.4.
 - Nachweis: `web/e2e/assistant.spec.ts` prüft 390, 360 und 320 px auf Start und Projekt.
+
+## 07.12.2026: Assistenten-Mitteilungen, Apple-Teil ist eine eigene Karte (Brain, Entscheidung 7B4DCABF; Konzept §10.10)
+
+- Entscheidung (Brain, Befund B1/K18 der Abnahme f-958c4608): Der Apple-Teil ist Karte F23E453D (10b App) und nicht Teil der PWA-Karte 18182C9A. Wortlaut: Entscheidung 7B4DCABF an Karte 18182C9A.
+- Auswirkung auf `design/ux-konzept/konzept.md` §10.10 („der Tipp öffnet genau dieses Gespräch“): Mit PR #122 noch nicht erfüllt. Die Mitteilungen gehen als APNs an die Apple-App, die weder Assistent noch Anfrage kennt; ein Tipp öffnet sie nur allgemein. Antwort und Anfrage stehen in der PWA (Seitenleiste „Assistent“, „Für dich“). Der Fall „App im Hintergrund“ und Web-Push für diese Mitteilungen sind ebenfalls nicht gebaut.
+
