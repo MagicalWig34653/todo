@@ -256,6 +256,17 @@ async function forYouNumber(p: Page): Promise<number> {
 	return (await mark.count()) === 0 ? 0 : Number(((await mark.innerText()).match(/\d+/) ?? ['0'])[0]);
 }
 
+/** The number in "Jetzt · n warten auf dich" on the open page "Für dich"; 0 when the line is absent. */
+async function nowLineNumber(p: Page): Promise<number> {
+	const line = p.getByTestId('now-entry-waiting');
+	return (await line.count()) === 0 ? 0 : Number(((await line.innerText()).match(/\d+/) ?? ['0'])[0]);
+}
+/** R4: mark (sidebar / tab bar) and the "Jetzt" line of the open page show one number. */
+async function markNumber(p: Page): Promise<number> {
+	const mark = p.getByTestId(/^(nav-mark-forYou|tab-attention)$/).first();
+	return (await mark.count()) === 0 ? 0 : Number(((await mark.innerText()).match(/\d+/) ?? ['0'])[0]);
+}
+
 test('a blocked role has a way forward: "Rolle anfragen" (B3)', async () => {
 	await grant('read');
 	const before = await forYouNumber(a);
@@ -285,10 +296,15 @@ test('a blocked role has a way forward: "Rolle anfragen" (B3)', async () => {
 	const ask = a.getByTestId('role-ask').filter({ hasText: 'Ben Gast bittet um die Rolle ‚Bearbeiten‘' });
 	await expect(ask).toBeVisible();
 	await expect(ask).toContainText('in Chatraum');
+	// R4: with the open request the mark and "Jetzt · n warten auf dich" on the same page show the same number.
+	await expect.poll(() => nowLineNumber(a), { message: 'Jetzt line counts the open request' }).toBe(counted);
+	expect(await markNumber(a)).toBe(counted);
 	await ask.getByTestId('role-ask-grant').click();
 	await expect(a.getByTestId('role-ask')).toHaveCount(0);
 	// Granted: one less than with the open request (other numbers, e.g. read chats, may have moved in between).
 	await expect.poll(() => forYouNumber(a), { message: 'granted: the request no longer counts' }).toBeLessThan(counted);
+	await a.goto('/for-you');
+	await expect.poll(async () => (await nowLineNumber(a)) === (await markNumber(a)), { message: 'after the grant mark and Jetzt line agree' }).toBe(true);
 	const after = (await api(b, 'get', `/v1/projects/${projectID}/chat/role-request`)) as { role?: string | null };
 	expect(after.role ?? null).toBeNull();
 	// Granted: the button is gone and writing works.
@@ -357,8 +373,9 @@ test('pictures: tab Chat in all states', async () => {
 		await msg.scrollIntoViewIfNeeded();
 		await p.waitForTimeout(400);
 		const box = (await msg.boundingBox())!;
-		const x = Math.max(0, box.x - 16), y = Math.max(0, box.y - 16);
-		await p.screenshot({ path: `${SHOTS}/${name}-${size.n}-${scheme === 'light' ? 'hell' : 'dunkel'}.png`, clip: { x, y, width: Math.min(size.w - x, box.width + 32), height: Math.min(size.h - y, box.height + 32) } });
+		// R6: room at the sides and above only; below the message the next row starts closer than 16 px, so it must not be cut in half.
+		const x = Math.max(0, box.x - 16), y = Math.max(0, box.y - 8);
+		await p.screenshot({ path: `${SHOTS}/${name}-${size.n}-${scheme === 'light' ? 'hell' : 'dunkel'}.png`, clip: { x, y, width: Math.min(size.w - x, box.width + 32), height: Math.min(size.h - y, box.height + 8 + 2) } });
 	};
 	const open = async (p: Page, pid: string) => {
 		await p.goto(`/project/${pid}/chat`);
