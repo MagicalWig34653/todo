@@ -3,7 +3,7 @@
 ## 07.12.2026: Push an die Verwaltung bei Rollenanfrage (Karte `F62DE324`, Branch `k4/push-rollenanfragen`; kein Deploy)
 
 - **Stand:** `PushTriggers.roleRequests` (Auslöser `role.requested`), `PushDelivery.deliverRoleRequest`; Empfänger mit Recht `manage` außer der anfragenden Person, Kategorie `confirmations`, Vertrag `push.yaml` 1.5.0, ADR 0021 Nachtrag. Die vier Kopien der Geräte-Sendeschleife sind jetzt eine (`fanOut`).
-- **Tests:** `RoleRequestPushTests` zuerst rot (4 Tests, 11 Fehlschläge), dann grün.
+- **Tests:** `RoleRequestPushTests` zuerst rot (4 Tests, 11 Fehlschläge), dann grün. Swift-Suite lokal in Stücken (Zeitlimit, Maschinenlast): 1595 Tests grün oder übersprungen; `svelte-check` 0 Fehler, Vitest 1326.
 - **Offen (Apple-Repo):** Die App zeigt in „Für dich“ keine Rollenkarte. Ein Tipp öffnet das Projekt; nächster Schritt dort: Karte in „Für dich“ und `TODO_ROLE_REQUEST` dorthin leiten. Die Schalterbeschriftung der App nennt Rollenanfragen noch nicht.
 
 
