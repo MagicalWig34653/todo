@@ -149,8 +149,9 @@ describe('states and wording (concept 10.12)', () => {
 		expect(composerHint(status({ runner: 'offline' }), false)).toBe('Runner nicht erreichbar · Fragen warten, bis er wieder da ist');
 		expect(composerHint(status(), true)).toBe('Runner nicht erreichbar · Fragen warten, bis er wieder da ist');
 		expect(composerHint(status({ runner: 'offline', paired: false }), false)).toBe('Noch kein Runner für dein Konto · Fragen warten');
-		expect(composerPlaceholder(status(), false)).toBe('Frag etwas … # verknüpft eine Karte');
-		expect(composerPlaceholder(status({ runner: 'offline' }), false)).toBe('Weitere Frage … sie wartet mit');
+		// "Weitere Frage" only when one is already waiting, never in an empty conversation
+		expect(composerPlaceholder(false)).toBe('Frag etwas … # verknüpft eine Karte');
+		expect(composerPlaceholder(true)).toBe('Weitere Frage … sie wartet mit');
 	});
 	it('only the open question can be withdrawn', () => {
 		expect(canWithdraw(msg({ state: 'waiting' }))).toBe(true);

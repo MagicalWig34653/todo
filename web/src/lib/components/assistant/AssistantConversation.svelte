@@ -292,7 +292,7 @@
 	<div class="border-t p-3 pb-[max(0.75rem,var(--safe-bottom))]">
 		<ChatComposer
 			bind:value={body}
-			placeholder={composerPlaceholder(status, waitsForRunner)}
+			placeholder={composerPlaceholder(waitsForRunner)}
 			label={t('assistantChat.fieldLabel')}
 			hint={composerHint(status, waitsForRunner)}
 			onsend={() => send()}

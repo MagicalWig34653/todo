@@ -65,8 +65,7 @@ export function requestStep(s: AssistantChatStatus, justAsked: boolean): 'ask' |
 const runnerAway = (s: AssistantChatStatus, waiting: boolean) => waiting || s.runner === 'offline';
 export const composerHint = (s: AssistantChatStatus, waiting: boolean): string =>
 	t(!runnerAway(s, waiting) ? 'assistantChat.hint.online' : s.paired ? 'assistantChat.hint.offline' : 'assistantChat.hint.unpaired');
-export const composerPlaceholder = (s: AssistantChatStatus, waiting: boolean): string =>
-	t(runnerAway(s, waiting) ? 'assistantChat.placeholderWaiting' : 'assistantChat.placeholder');
+export const composerPlaceholder = (waiting: boolean): string => t(waiting ? 'assistantChat.placeholderWaiting' : 'assistantChat.placeholder');
 /** Box under a waiting question: runner away, or no runner for this account at all. A notification is only named when it can arrive. */
 export function runnerBox(s: AssistantChatStatus, isAdmin: boolean): { title: string; body: string } {
 	const unpaired = !s.paired;
