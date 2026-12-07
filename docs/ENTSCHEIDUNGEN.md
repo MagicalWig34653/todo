@@ -386,10 +386,20 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Entscheidung:
   - Eigener Warteschlangenweg `assistant_jobs` nach dem Vorbild der Sprachaufträge (Lease, Generation); kein Rückfall auf die Claude-API. ADR 0049 bleibt ein anderer Weg (Kommentar-Antworten des Servers).
   - Der Server baut den ganzen Prompt aus dem, was die Person sehen darf; der Runner startet `claude` ohne Werkzeuge und ohne Projektordner. Damit gibt es keine zweite Rechteprüfung.
-  - Zugang: Administratoren und Konten der Liste (Verwaltung). Verwaltungspfad `/v1/admin/assistant-access`, weil `/v1/admin/assistant` schon der API-Assistent ist.
+  - Zugang: nur die Konten der Liste (Verwaltung), auch ein Administrator nur mit Eintrag; die Migration trägt den ältesten Administrator ein. Verwaltungspfad `/v1/admin/assistant-access`, weil `/v1/admin/assistant` schon der API-Assistent ist.
   - Runner-Fähigkeit `assistent` im selben Heartbeat wie `sprache`; der Sprach-Worker hängt sie an seine Meldung an (der Server behält nur die letzte).
   - Unter dem Eingabefeld steht immer „Läuft über den Runner · ohne Begrenzung“ (Konzept §10.7); „Runner nicht erreichbar“ steht im Zustandskasten.
 - Grund: Linos Entscheidungen vom 3./4.12. (nur Runner, kein API-Rückfall, nur Lino und Vaty, keine Kundenprojekt-Unterscheidung).
+
+## 07.12.2026: Ein freigegebener Runner beantwortet auch Vatys Fragen (Karte 18182C9A, B1)
+
+- Entscheidung: Ein Administrator der Assistentenliste gibt seinen Runner frei (Verwaltung › Assistent); dann beantwortet er alle Konten der Liste, jeweils nur mit deren Rechten, ohne Sitzungsdateien, Hooks oder Inhalts-Logs auf dem Rechner (`claude --safe-mode --no-session-persistence`). Kein eigener Runner für Vaty.
+- Grund: Konzept §10.6 und Entscheidung des Brain; ohne Freigabe bleibt es beim bisherigen „Runner beantwortet nur sein Konto“.
+
+## 07.12.2026: Mitteilungen des Assistenten laufen über APNs, Anfragen stehen in „Für dich“ (Karte 18182C9A, B5)
+
+- Entscheidung: Kategorie `assistant` im vorhandenen Push-Versand (Anfrage an Administratoren, Ergebnis an die Person, Antwort nach mehr als 20 s); die App verspricht eine Mitteilung nur, wenn `notify` wahr ist. Kein eigener Web-Push.
+- Grund: §10.7/§10.10; es gibt nur diesen Mitteilungsweg.
 
 ## Chat 10a Nachbesserung 4 (07.12.2026, Karte 1E22D7E9, Abnahme f-da2e60b0 Runde 3)
 

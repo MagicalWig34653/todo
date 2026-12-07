@@ -317,12 +317,72 @@ struct PushDelivery: Sendable {
         return result
     }
 
+    /// Fixed texts: no question, no answer, no name unless the account opted into content.
+    private func deliverAssistant(_ row: PushOutbox, event: PushAssistantEvent, user: User, prefs: PushPrefsDTO) async throws -> Result {
+        let gone = Result(state: "skipped", error: "no_longer_relevant")
+        var name: String?, approved = false, thread: String?
+        switch event.event {
+        case "answer":
+            guard let job = try await AssistantJob.find(event.subjectID, on: db), job.userID == row.userID,
+                  try await AssistantChatService.isAvailable(user, db: db) else { return gone }
+            thread = job.conversationID.uuidString
+        case "request":
+            guard user.isAdmin, let request = try await AssistantAccessRequest.find(event.subjectID, on: db), request.decidedAt == nil
+            else { return gone }
+            name = try await User.find(request.userID, on: db)?.displayName
+        case "decision":
+            guard let request = try await AssistantAccessRequest.find(event.subjectID, on: db), request.userID == row.userID,
+                  let result = request.approved else { return gone }
+            approved = result
+        default:
+            return Result(state: "failed", error: "invalid_payload")
+        }
+        let devices = try await PushDevice.query(on: db).filter(\.$userID == row.userID).filter(\.$revokedAt == nil).sort(\.$id).all()
+        guard !devices.isEmpty else { return Result(state: "skipped", error: "no_device") }
+        let badge = prefs.badge ? await badge(for: user) : nil
+        var result = Result(state: "sent")
+        var retry: String?, permanent: String?
+        for device in devices {
+            let de = PushContent.isGerman(device.locale)
+            let who = prefs.showContent ? name.map { PushContent.clip($0, 60) } : nil
+            let text: (title: String, body: String)
+            switch event.event {
+            case "answer": text = de ? ("Assistent", "Deine Antwort ist da.") : ("Assistant", "Your answer is ready.")
+            case "request": text = de ? ("Assistent angefragt", "\(who ?? "Jemand") möchte den Assistenten nutzen.")
+                : ("Assistant requested", "\(who ?? "Somebody") wants to use the assistant.")
+            default:
+                text = approved ? (de ? ("Assistent", "Du hast jetzt den Assistenten.") : ("Assistant", "You now have the assistant."))
+                    : (de ? ("Assistent", "Lino hat die Anfrage abgelehnt.") : ("Assistant", "Lino declined the request."))
+            }
+            let message = PushMessage(title: text.title, body: text.body, kind: "assistant", taskID: nil, projectID: nil,
+                subjectID: event.subjectID, badge: badge, threadID: thread, category: "TODO_ASSISTANT", priority: 10, ttl: 24 * 3600)
+            let outcome = await sender.send(to: device, payload: try message.payload(), priority: message.priority, ttl: message.ttl, collapseKey: row.dedupeKey)
+            switch outcome {
+            case .delivered: result.delivered += 1
+            case .revoke: device.revokedAt = Date(); try await device.save(on: db); result.revoked += 1
+            case .retry(let why): retry = why
+            case .permanent(let why): permanent = why
+            }
+        }
+        if let retry, row.attempts + 1 < Self.maxAttempts {
+            return Result(state: "pending", error: retry, retryAfter: Self.backoff(attempt: row.attempts + 1), revoked: result.revoked, delivered: result.delivered)
+        }
+        if let why = retry ?? permanent, result.delivered == 0 { result.state = "failed"; result.error = why }
+        else if result.delivered == 0 { result.state = "skipped"; result.error = "all_devices_revoked" }
+        return result
+    }
+
     func deliver(_ row: PushOutbox) async throws -> Result {
         guard let user = try await User.find(row.userID, on: db) else { return Result(state: "skipped", error: "account_gone") }
         let prefs = try await PushService.prefs(of: row.userID, on: db)
         guard prefs.categories[row.category] == true else { return Result(state: "skipped", error: "category_disabled") }
         if row.category == PushCategory.dailyBrief.rawValue { return try await deliverDailyBrief(row, user: user, prefs: prefs) }
         if row.category == PushCategory.confirmations.rawValue { return try await deliverConfirmation(row, user: user, prefs: prefs) }
+        if row.category == PushCategory.assistant.rawValue {
+            guard let data = row.payload.data(using: .utf8), let event = try? JSONDecoder().decode(PushAssistantEvent.self, from: data)
+            else { return Result(state: "failed", error: "invalid_payload") }
+            return try await deliverAssistant(row, event: event, user: user, prefs: prefs)
+        }
         if let data = row.payload.data(using: .utf8), let chat = try? JSONDecoder().decode(PushChatEvent.self, from: data), chat.kind == "chat" {
             return try await deliverChat(row, event: chat, user: user, prefs: prefs)
         }

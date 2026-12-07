@@ -7,12 +7,14 @@ import XCTVapor
 final class AssistantChatTests: XCTestCase {
     struct Account { let id: UUID; let session: String; var runner: String? }
 
-    private func account(_ t: TestApp, _ name: String, admin: Bool = false, runner: Bool = false) async throws -> Account {
+    private func account(_ t: TestApp, _ name: String, admin: Bool = false, listed: Bool = true, runner: Bool = false) async throws -> Account {
         let user = User(displayName: name, isAdmin: admin)
         try await user.save(on: t.app.db)
         let session = AuthSupport.randomToken()
         try await UserSession(userID: user.requireID(), tokenHash: AuthSupport.hash(session), expiresAt: Date().addingTimeInterval(3600)).save(on: t.app.db)
         var a = Account(id: try user.requireID(), session: session, runner: nil)
+        // The assistant is a list (Verwaltung); the administrators of these tests are on it unless a test says otherwise.
+        if admin && listed { try await AssistantAccess(userID: user.requireID()).save(on: t.app.db) }
         if runner { a.runner = try await pair(t, a) }
         return a
     }
@@ -127,8 +129,7 @@ final class AssistantChatTests: XCTestCase {
             XCTAssertEqual(s3.body?["available"] as? Bool, true)
             let overview = try await t.json(.GET, "/v1/admin/assistant-access", token: admin.session)
             let accounts = overview.body?["accounts"] as? [[String: Any]] ?? []
-            XCTAssertEqual(accounts.first { $0["userID"] as? String == vaty.id.uuidString }?["viaAdmin"] as? Bool, false)
-            XCTAssertEqual(accounts.first { $0["userID"] as? String == admin.id.uuidString }?["viaAdmin"] as? Bool, true)
+            XCTAssertEqual(Set(accounts.compactMap { $0["userID"] as? String }), [admin.id.uuidString, vaty.id.uuidString])
             let missing = try await t.json(.PUT, "/v1/admin/assistant-access/accounts/\(UUID())", [:], token: admin.session)
             XCTAssertEqual(missing.status, .notFound)
 
@@ -139,14 +140,32 @@ final class AssistantChatTests: XCTestCase {
         }
     }
 
-    func testAdministratorCountsThroughTheFlag() async throws {
+    /// B2: only Lino and Vaty, others only through the list. A further administrator does not get it by itself.
+    func testAdministratorWithoutEntryHasNoAssistant() async throws {
         try await run { t in
-            let admin = try await account(t, "Lino", admin: true)
-            // The migration ran on an empty database; a later administrator counts through the flag.
-            let status = try await t.json(.GET, "/v1/assistant/status", token: admin.session)
-            XCTAssertEqual(status.body?["available"] as? Bool, true)
-            let rows = try await AssistantAccess.query(on: t.app.db).count()
-            XCTAssertEqual(rows, 0, "no entry is created implicitly")
+            let second = try await account(t, "Zweiter Admin", admin: true, listed: false)
+            let status = try await t.json(.GET, "/v1/assistant/status", token: second.session)
+            XCTAssertEqual(status.body?["available"] as? Bool, false)
+            let denied = try await ask(t, second, "Hallo?")
+            XCTAssertEqual(denied.status, .forbidden)
+            let overview = try await t.json(.GET, "/v1/admin/assistant-access", token: second.session)
+            XCTAssertEqual((overview.body?["accounts"] as? [[String: Any]])?.count, 0)
+        }
+    }
+
+    /// B2: the migration puts only the oldest administrator (Lino) on the list.
+    func testMigrationListsOnlyTheOldestAdministrator() async throws {
+        try await run { t in
+            let older = User(displayName: "Lino", isAdmin: true), newer = User(displayName: "Neu", isAdmin: true)
+            try await older.save(on: t.app.db)
+            try await newer.save(on: t.app.db)
+            newer.createdAt = Date().addingTimeInterval(60)
+            try await newer.save(on: t.app.db)
+            let migration = CreateAssistantChat()
+            try await migration.revert(on: t.app.db)
+            try await migration.prepare(on: t.app.db)
+            let listed = try await AssistantAccess.query(on: t.app.db).all(\.$userID)
+            XCTAssertEqual(listed, [try older.requireID()])
         }
     }
 
@@ -185,12 +204,230 @@ final class AssistantChatTests: XCTestCase {
             let s2 = try await t.json(.GET, "/v1/assistant/status", token: other.session)
             XCTAssertEqual(s2.body?["available"] as? Bool, false)
             XCTAssertEqual(s2.body?["requested"] as? Bool, false)
+            // §10.7: after a rejection the person is told, and does not ask again by tapping.
+            XCTAssertEqual(s2.body?["declined"] as? Bool, true)
+            XCTAssertEqual(s2.body?["canAskLino"] as? Bool, false)
+            _ = try await t.json(.POST, "/v1/assistant/access-requests", [:], token: other.session)
             let after = try await t.json(.GET, "/v1/admin/assistant-access", token: admin.session)
             XCTAssertEqual((after.body?["requests"] as? [[String: Any]])?.count, 0)
             let gone = try await t.json(.POST, "/v1/admin/assistant-access/requests/\(UUID())/decide", ["approve": true], token: admin.session)
             XCTAssertEqual(gone.status, .notFound)
             let forbidden = try await t.json(.POST, "/v1/admin/assistant-access/requests/\(UUID())/decide", ["approve": true], token: vaty.session)
             XCTAssertEqual(forbidden.status, .forbidden)
+        }
+    }
+
+    // MARK: What the person is told (B1, B5)
+
+    /// B1: a runner only answers its own account; the app must be able to say "none is paired for you".
+    func testStatusSaysWhetherARunnerIsPairedForThisAccount() async throws {
+        try await run { t in
+            let lino = try await ready(t, "Lino")
+            let vaty = try await account(t, "Vaty", admin: true)
+            let mine = try await t.json(.GET, "/v1/assistant/status", token: lino.session)
+            XCTAssertEqual(mine.body?["paired"] as? Bool, true)
+            let theirs = try await t.json(.GET, "/v1/assistant/status", token: vaty.session)
+            XCTAssertEqual(theirs.body?["paired"] as? Bool, false)
+        }
+    }
+
+    /// B5: counts for "Für dich › Braucht dich", only for those who can decide.
+    func testPendingRequestsCountInForYouForAdministrators() async throws {
+        try await run { t in
+            let admin = try await account(t, "Lino", admin: true)
+            let mara = try await account(t, "Mara")
+            _ = try await t.json(.POST, "/v1/assistant/access-requests", [:], token: mara.session)
+            let mine = try await t.json(.GET, "/v1/command-center", token: admin.session)
+            XCTAssertEqual((mine.body?["summary"] as? [String: Any])?["pendingAssistantRequests"] as? Int, 1)
+            let theirs = try await t.json(.GET, "/v1/command-center", token: mara.session)
+            XCTAssertEqual((theirs.body?["summary"] as? [String: Any])?["pendingAssistantRequests"] as? Int, 0)
+        }
+    }
+
+    /// §10.7/§10.10 (APNs, the only push channel of the server): the request reaches Lino, the decision the person, an
+    /// answer its asker when it took longer than 20 seconds. No question or answer text leaves the server.
+    func testNotificationsForRequestDecisionAndSlowAnswer() async throws {
+        try await run { t in
+            let cfg = PushTests.config()
+            t.app.settings.apns = cfg
+            let mock = MockAPNs()
+            let sender = try APNsSender(config: cfg, transport: mock)
+            t.app.apnsSender = sender
+            let worker = PushWorker(app: t.app, sender: sender, interval: 0)
+            let lino = try await ready(t, "Lino")
+            let mara = try await account(t, "Mara")
+            func register(_ a: Account, _ hex: String) async throws {
+                let r = try await t.json(.POST, "/v1/push/devices", ["token": String(repeating: hex, count: 32), "platform": "ios",
+                    "bundleId": "de.linolaske.todo", "environment": "sandbox", "locale": "de-DE"], token: a.session)
+                XCTAssertTrue([.ok, .created].contains(r.status), "\(r.body ?? [:])")
+            }
+            let silent = try await t.json(.GET, "/v1/assistant/status", token: lino.session)
+            XCTAssertEqual(silent.body?["notify"] as? Bool, false, "no device, no promise")
+            try await register(lino, "ab")
+            try await register(mara, "cd")
+            let loud = try await t.json(.GET, "/v1/assistant/status", token: lino.session)
+            XCTAssertEqual(loud.body?["notify"] as? Bool, true)
+            func texts() async throws -> [String] {
+                _ = try await worker.tick()
+                return try mock.requests.map { r in
+                    let root = try XCTUnwrap(JSONSerialization.jsonObject(with: r.body) as? [String: Any])
+                    let alert = (root["aps"] as? [String: Any])?["alert"] as? [String: Any]
+                    return "\(alert?["title"] as? String ?? "") | \(alert?["body"] as? String ?? "")"
+                }
+            }
+
+            _ = try await t.json(.POST, "/v1/assistant/access-requests", [:], token: mara.session)
+            let asked = try await texts()
+            XCTAssertEqual(asked, ["Assistent angefragt | Jemand möchte den Assistenten nutzen."])
+            let overview = try await t.json(.GET, "/v1/admin/assistant-access", token: lino.session)
+            let id = try XCTUnwrap((overview.body?["requests"] as? [[String: Any]])?.first?["id"] as? String)
+            _ = try await t.json(.POST, "/v1/admin/assistant-access/requests/\(id)/decide", ["approve": false], token: lino.session)
+            let declined = try await texts()
+            XCTAssertEqual(declined.dropFirst(1).map { $0 }, ["Assistent | Lino hat die Anfrage abgelehnt."])
+
+            // A quick answer stays silent, a slow one is announced once.
+            let quick = try question(try await ask(t, lino, "Geheime Frage eins"))
+            var job = try await claimField(t, try XCTUnwrap(lino.runner), "id")
+            _ = try await jobCall(t, try XCTUnwrap(lino.runner), job, "result", ["generation": 1, "ok": true, "text": "Kurz."])
+            let afterQuick = try await texts()
+            XCTAssertEqual(afterQuick.count, 2, "\(afterQuick)")
+            let slow = try question(try await ask(t, lino, "Geheime Frage zwei", conversation: quick.conversation))
+            let row = try await self.job(t, message: slow.message)
+            row.createdAt = Date().addingTimeInterval(-45)
+            try await row.save(on: t.app.db)
+            job = try await claimField(t, try XCTUnwrap(lino.runner), "id")
+            _ = try await jobCall(t, try XCTUnwrap(lino.runner), job, "result", ["generation": 1, "ok": true, "text": "Geheime Antwort."])
+            let afterSlow = try await texts()
+            XCTAssertEqual(afterSlow.count, 3, "\(afterSlow)")
+            XCTAssertEqual(afterSlow.last, "Assistent | Deine Antwort ist da.")
+            let again = try await texts()
+            XCTAssertEqual(again.count, 3)
+        }
+    }
+
+    // MARK: One released runner answers the list (B1, konzept §10.6)
+
+    private func share(_ t: TestApp, _ a: Account, _ on: Bool, device: String? = nil) async throws -> HTTPStatus {
+        var id = device
+        if id == nil {
+            let own = try await RunnerDevice.query(on: t.app.db).filter(\.$ownerID == a.id).first()
+            id = try XCTUnwrap(own?.id?.uuidString)
+        }
+        let r = try await t.json(on ? .PUT : .DELETE, "/v1/admin/assistant-access/runners/\(try XCTUnwrap(id))", on ? [:] : nil, token: a.session)
+        return r.status
+    }
+
+    private func listed(_ t: TestApp, _ name: String) async throws -> Account {
+        let a = try await account(t, name)
+        try await AssistantAccess(userID: a.id).save(on: t.app.db)
+        return a
+    }
+
+    func testReleasedRunnerAnswersAListedAccountWithThatAccountsRights() async throws {
+        try await run { t in
+            let lino = try await ready(t, "Lino")
+            let vaty = try await listed(t, "Vaty")
+            let secret = try await project(t, lino, "Linos Privatprojekt")
+            _ = try await card(t, lino, secret, "Nur Lino sieht das")
+            let own = try await project(t, vaty, "Vatys Garten")
+            _ = try await card(t, vaty, own, "Hecke schneiden")
+            let token = try XCTUnwrap(lino.runner)
+
+            // Without the release Linos runner answers only Lino.
+            let before = try await t.json(.GET, "/v1/assistant/status", token: vaty.session)
+            XCTAssertEqual(before.body?["paired"] as? Bool, false)
+            let q = try question(try await ask(t, vaty, "Was ist bei mir offen?"))
+            let none = try await claim(t, token)
+            XCTAssertEqual(none.status, .noContent)
+
+            let released = try await share(t, lino, true)
+            XCTAssertEqual(released, .ok)
+            let after = try await t.json(.GET, "/v1/assistant/status", token: vaty.session)
+            XCTAssertEqual(after.body?["paired"] as? Bool, true)
+            XCTAssertEqual(after.body?["runner"] as? String, "online")
+
+            let job = try await claim(t, token)
+            XCTAssertEqual(job.status, .ok)
+            let prompt = try XCTUnwrap(job.body?["prompt"] as? String)
+            XCTAssertTrue(prompt.contains("Hecke schneiden"))
+            XCTAssertFalse(prompt.contains("Nur Lino sieht das"))
+            XCTAssertFalse(prompt.contains("Linos Privatprojekt"))
+            let id = try XCTUnwrap(job.body?["id"] as? String)
+            let beat = try await jobCall(t, token, id, "heartbeat", ["generation": 1])
+            XCTAssertEqual(beat.status, .ok)
+            let done = try await jobCall(t, token, id, "result", ["generation": 1, "ok": true, "text": "Die Hecke."])
+            XCTAssertEqual(done.status, .ok)
+            let mine = try await conversation(t, vaty, q.conversation)
+            XCTAssertEqual(mine.messages.last?["text"] as? String, "Die Hecke.")
+            // Answering gives no way to read the conversation or the list of the other account.
+            let foreign = try await conversation(t, lino, q.conversation)
+            XCTAssertEqual(foreign.status, .notFound)
+        }
+    }
+
+    func testReleaseEndsWithTheSwitchAndWithTheList() async throws {
+        try await run { t in
+            let lino = try await ready(t, "Lino")
+            let vaty = try await listed(t, "Vaty")
+            let mara = try await account(t, "Mara")
+            let token = try XCTUnwrap(lino.runner)
+            _ = try await share(t, lino, true)
+            // Not on the list: no question, so nothing to answer, and no runner is reported.
+            let status = try await t.json(.GET, "/v1/assistant/status", token: mara.session)
+            XCTAssertEqual(status.body?["paired"] as? Bool, false)
+
+            _ = try question(try await ask(t, vaty, "Erste Frage"))
+            let id = try await claimField(t, token, "id")
+            let off = try await share(t, lino, false)
+            XCTAssertEqual(off, .noContent)
+            let beat = try await jobCall(t, token, id, "heartbeat", ["generation": 1])
+            XCTAssertEqual(beat.status, .notFound)
+            let late = try await jobCall(t, token, id, "result", ["generation": 1, "ok": true, "text": "zu spät"])
+            XCTAssertEqual(late.status, .notFound)
+
+            // Taken off the list while released: nothing of that account is handed out any more.
+            _ = try await share(t, lino, true)
+            try await AssistantJob.query(on: t.app.db).delete()
+            _ = try question(try await ask(t, vaty, "Zweite Frage"))
+            _ = try await t.json(.DELETE, "/v1/admin/assistant-access/accounts/\(vaty.id)", token: lino.session)
+            let gone = try await claim(t, token)
+            XCTAssertEqual(gone.status, .noContent)
+        }
+    }
+
+    func testOnlyAnAdministratorReleasesTheirOwnRunner() async throws {
+        try await run { t in
+            let lino = try await ready(t, "Lino")
+            var vaty = try await listed(t, "Vaty")
+            vaty.runner = try await pair(t, vaty)
+            let theirs = try await RunnerDevice.query(on: t.app.db).filter(\.$ownerID == vaty.id).first()
+            let own = try await RunnerDevice.query(on: t.app.db).filter(\.$ownerID == lino.id).first()
+            let notAdmin = try await share(t, vaty, true, device: theirs?.id?.uuidString)
+            XCTAssertEqual(notAdmin, .forbidden)
+            let foreign = try await share(t, lino, true, device: theirs?.id?.uuidString)
+            XCTAssertEqual(foreign, .notFound)
+            let overview = try await t.json(.GET, "/v1/admin/assistant-access", token: lino.session)
+            let runners = overview.body?["runners"] as? [[String: Any]] ?? []
+            XCTAssertEqual(runners.compactMap { $0["deviceID"] as? String }, [try XCTUnwrap(own?.id?.uuidString)])
+            XCTAssertEqual(runners.first?["shared"] as? Bool, false)
+        }
+    }
+
+    // MARK: Conversation list (B9)
+
+    func testWaitingQuestionCountsAndAnEmptiedConversationLeavesTheList() async throws {
+        try await run { t in
+            let lino = try await account(t, "Lino", admin: true)
+            let q = try question(try await ask(t, lino, "Welche Karten sind mir zugewiesen?"))
+            func counts() async throws -> [Int] {
+                let r = try await t.json(.GET, "/v1/assistant/conversations", token: lino.session)
+                return (r.list ?? []).compactMap { ($0 as? [String: Any])?["messageCount"] as? Int }
+            }
+            let waiting = try await counts()
+            XCTAssertEqual(waiting, [1])
+            _ = try await t.json(.POST, "/v1/assistant/messages/\(q.message)/withdraw", [:], token: lino.session)
+            let withdrawn = try await counts()
+            XCTAssertEqual(withdrawn, [], "a conversation without any message is not listed as 0 Nachrichten")
         }
     }
 

@@ -6,6 +6,12 @@ struct AssistantStatusDTO: Content {
     let runner: String
     let requested: Bool
     let canAskLino: Bool
+    /// Lino rejected the request of this account.
+    let declined: Bool
+    /// A runner for the assistant is paired with this account at all (a runner only answers its own account, ADR 0051).
+    let paired: Bool
+    /// A notification about the answer can actually reach this account (APNs on, a registered device, category on).
+    let notify: Bool
 }
 
 struct AssistantContextDTO: Content {
@@ -77,21 +83,27 @@ struct AssistantChatService: Sendable {
     // MARK: Access
 
     static func isAvailable(_ user: User, db: any Database) async throws -> Bool {
-        if user.isAdmin { return true }
-        return try await AssistantAccess.query(on: db).filter(\.$userID == user.requireID()).count() > 0
+        try await AssistantAccess.query(on: db).filter(\.$userID == user.requireID()).count() > 0
     }
 
     func requireAvailable() async throws {
         guard try await Self.isAvailable(user, db: db) else { throw Abort(.forbidden, reason: "assistant_not_available") }
     }
 
-    func status() async throws -> AssistantStatusDTO {
+    func status(pushEnabled: Bool) async throws -> AssistantStatusDTO {
         let me = try userID
         let available = try await Self.isAvailable(user, db: db)
-        let requested = try await AssistantAccessRequest.query(on: db).filter(\.$userID == me).count() > 0
+        let request = try await AssistantAccessRequest.query(on: db).filter(\.$userID == me).first()
         let online = try await AssistantQueue.reachable(owner: me, db: db)
-        return AssistantStatusDTO(available: available, runner: online ? "online" : "offline", requested: !available && requested,
-                                  canAskLino: !available && !requested)
+        let paired = try await AssistantQueue.paired(owner: me, db: db)
+        var notify = false
+        if pushEnabled, try await PushDevice.query(on: db).filter(\.$userID == me).filter(\.$revokedAt == nil).count() > 0 {
+            notify = try await PushService.prefs(of: me, on: db).categories[PushCategory.assistant.rawValue] == true
+        }
+        return AssistantStatusDTO(available: available, runner: online ? "online" : "offline",
+                                  requested: !available && request != nil && request?.decidedAt == nil,
+                                  canAskLino: !available && (request == nil || request?.approved == true),
+                                  declined: !available && request?.approved == false, paired: paired, notify: notify)
     }
 
     /// Idempotent: one open request per account. Someone who already has the assistant has nothing to ask for.
@@ -121,7 +133,11 @@ struct AssistantChatService: Sendable {
         for m in try await AssistantMessage.query(on: db).filter(\.$conversationID ~~ ids).all() where !hidden.contains(m.id ?? UUID()) {
             counts[m.conversationID, default: 0] += 1
         }
-        return try rows.map { try Self.summary($0, count: counts[try $0.requireID()] ?? 0) }
+        // A conversation whose only question was withdrawn has nothing to read and is not listed.
+        return try rows.compactMap { row in
+            guard let count = counts[try row.requireID()] else { return nil }
+            return try Self.summary(row, count: count)
+        }
     }
 
     func conversation(_ id: UUID) async throws -> AssistantConversationDetail {

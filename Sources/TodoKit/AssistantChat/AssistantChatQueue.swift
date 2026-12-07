@@ -30,19 +30,53 @@ struct AssistantJobAck: Content {
     let state: String
 }
 
-/// Queue of questions for the runners of one account (ADR 0051, same rules as voice jobs, ADR 0030): one live job per
-/// account, claims serialized on the account row, lease 60 s, generation fencing, expiry after 24 hours.
+/// Queue of questions for the runners (ADR 0051, same rules as voice jobs, ADR 0030): a runner answers its own account, a
+/// released one (§10.6) everybody on the list; one live job per account, claims serialized on the account row, lease 60 s, generation fencing, expiry after 24 hours.
 enum AssistantQueue {
     static let lease: TimeInterval = 60
     /// Without a `retryAt` from the runner a used-up subscription is tried again after this long.
     static let defaultLimitWait: TimeInterval = 900
     static let maxLimitWait: TimeInterval = 86_400
 
+    // MARK: Which runner answers whom
+
+    /// Devices that may answer: released by their owner, who must still be an administrator on the list.
+    private static func released(db: any Database) async throws -> [RunnerDevice] {
+        let ids = try await AssistantSharedRunner.query(on: db).all(\.$deviceID)
+        guard !ids.isEmpty else { return [] }
+        var result: [RunnerDevice] = []
+        for device in try await RunnerDevice.query(on: db).filter(\.$id ~~ ids).filter(\.$revokedAt == nil).all() {
+            guard let owner = try await User.find(device.ownerID, on: db), owner.isAdmin, !owner.isLocked,
+                  try await AssistantChatService.isAvailable(owner, db: db) else { continue }
+            result.append(device)
+        }
+        return result
+    }
+
+    /// The accounts whose questions this device answers: its owner, and for a released device everybody on the list.
+    static func served(by device: RunnerDevice, db: any Database) async throws -> [UUID] {
+        let id = try device.requireID()
+        guard try await released(db: db).contains(where: { $0.id == id }) else { return [device.ownerID] }
+        return Array(Set(try await AssistantAccess.query(on: db).all(\.$userID) + [device.ownerID]))
+    }
+
+    /// Runners for the assistant that answer this account: its own ones, and released ones when it is on the list.
+    private static func runners(answering userID: UUID, db: any Database) async throws -> [RunnerDevice] {
+        var devices = try await RunnerDevice.query(on: db).filter(\.$ownerID == userID).filter(\.$revokedAt == nil).all()
+        if try await AssistantAccess.query(on: db).filter(\.$userID == userID).count() > 0 {
+            devices += try await released(db: db)
+        }
+        return devices.filter { $0.tokenHash != nil && $0.effectiveCapabilities.contains(VoiceCapabilities.assistant) }
+    }
+
     /// Same freshness as voice: the runner beats every 30 s.
     static func reachable(owner: UUID, db: any Database, now: Date = Date()) async throws -> Bool {
-        let devices = try await RunnerDevice.query(on: db).filter(\.$ownerID == owner).filter(\.$revokedAt == nil)
-            .filter(\.$lastSeenAt >= now.addingTimeInterval(-VoiceService.freshness)).all()
-        return devices.contains { $0.tokenHash != nil && $0.effectiveCapabilities.contains(VoiceCapabilities.assistant) }
+        try await runners(answering: owner, db: db).contains { ($0.lastSeenAt ?? .distantPast) >= now.addingTimeInterval(-VoiceService.freshness) }
+    }
+
+    /// Paired for this account at all, online or not.
+    static func paired(owner: UUID, db: any Database) async throws -> Bool {
+        try await !runners(answering: owner, db: db).isEmpty
     }
 
     // MARK: Expiry
@@ -69,43 +103,49 @@ enum AssistantQueue {
 
     // MARK: Claim
 
-    /// The oldest claimable job of the device's account, nil when there is none. Claimable: queued and not waiting for a
-    /// limit, or claimed with a lapsed lease (take-over: generation + 1). One live job per account.
+    /// The oldest claimable job of the accounts the device serves, nil when there is none. Claimable: queued and not
+    /// waiting for a limit, or claimed with a lapsed lease (take-over: generation + 1). One live job per account.
+    /// The prompt is always built with the rights of the asking account.
     static func claim(device: RunnerDevice, db: any Database) async throws -> AssistantClaimDTO? {
         let owner = device.ownerID
-        try await expireDue(owner: owner, db: db)
+        try await expireDue(owner: nil, db: db)
         return try await db.transaction { tx -> AssistantClaimDTO? in
-            // The account row serializes every claim of the account (two Macs, same queue).
-            try await lockRow(table: User.schema, id: owner, on: tx)
+            let accounts = try await served(by: device, db: tx)
+            // The account rows serialize every claim of an account (two Macs, same queue); one order, no deadlock.
+            for id in accounts.sorted(by: { $0.uuidString < $1.uuidString }) { try await lockRow(table: User.schema, id: id, on: tx) }
             let now = Date()
             guard let current = try await RunnerDevice.find(device.requireID(), on: tx), current.revokedAt == nil,
-                  let user = try await User.find(owner, on: tx), !user.isLocked else { throw Abort(.unauthorized) }
+                  let holder = try await User.find(owner, on: tx), !holder.isLocked else { throw Abort(.unauthorized) }
             guard current.effectiveCapabilities.contains(VoiceCapabilities.assistant) else { return nil }
             current.lastSeenAt = now
             try await current.save(on: tx)
-            guard try await AssistantChatService.isAvailable(user, db: tx) else { return nil }
 
-            let live = try await AssistantJob.query(on: tx).filter(\.$userID == owner).filter(\.$state == "claimed").filter(\.$leaseUntil > now).count()
-            guard live == 0 else { return nil }
             func claimable(_ j: AssistantJob) -> Bool {
                 guard j.expiresAt > now, (j.notBefore ?? .distantPast) <= now else { return false }
                 return j.state == "queued" || (j.state == "claimed" && (j.leaseUntil ?? .distantPast) <= now)
             }
-            let open = try await AssistantJob.query(on: tx).filter(\.$userID == owner).filter(\.$state ~~ ["queued", "claimed"])
+            let open = try await AssistantJob.query(on: tx).filter(\.$userID ~~ accounts).filter(\.$state ~~ ["queued", "claimed"])
                 .sort(\.$createdAt).sort(\.$id).all()
-            guard let next = open.first(where: claimable) else { return nil }
-            let id = try next.requireID()
-            try await lockRow(table: AssistantJob.schema, id: id, on: tx)
-            guard let job = try await AssistantJob.find(id, on: tx), claimable(job),
-                  let question = try await AssistantMessage.find(job.messageID, on: tx) else { return nil }
-            let built = try await AssistantPrompt.build(user: user, job: job, question: question, db: tx)
-            job.state = "claimed"; job.deviceID = try current.requireID(); job.generation += 1
-            job.leaseUntil = now.addingTimeInterval(lease); job.notBefore = nil
-            job.progress = built.progress
-            job.candidatesJSON = (try? JSONEncoder().encode(built.candidates)).flatMap { String(data: $0, encoding: .utf8) }
-            try await job.save(on: tx)
-            return AssistantClaimDTO(id: id, generation: job.generation, leaseUntil: job.leaseUntil ?? now, prompt: built.prompt,
-                                     model: nil, maxChars: AssistantChatService.maxText)
+            for next in open where claimable(next) {
+                guard let user = try await User.find(next.userID, on: tx), !user.isLocked,
+                      try await AssistantChatService.isAvailable(user, db: tx) else { continue }
+                let live = try await AssistantJob.query(on: tx).filter(\.$userID == next.userID).filter(\.$state == "claimed")
+                    .filter(\.$leaseUntil > now).count()
+                guard live == 0 else { continue }
+                let id = try next.requireID()
+                try await lockRow(table: AssistantJob.schema, id: id, on: tx)
+                guard let job = try await AssistantJob.find(id, on: tx), claimable(job),
+                      let question = try await AssistantMessage.find(job.messageID, on: tx) else { continue }
+                let built = try await AssistantPrompt.build(user: user, job: job, question: question, db: tx)
+                job.state = "claimed"; job.deviceID = try current.requireID(); job.generation += 1
+                job.leaseUntil = now.addingTimeInterval(lease); job.notBefore = nil
+                job.progress = built.progress
+                job.candidatesJSON = (try? JSONEncoder().encode(built.candidates)).flatMap { String(data: $0, encoding: .utf8) }
+                try await job.save(on: tx)
+                return AssistantClaimDTO(id: id, generation: job.generation, leaseUntil: job.leaseUntil ?? now, prompt: built.prompt,
+                                         model: nil, maxChars: AssistantChatService.maxText)
+            }
+            return nil
         }
     }
 
@@ -114,7 +154,8 @@ enum AssistantQueue {
     /// Loads a job for its holder. Another account sees 404; an ended job is 410 `job_ended`; a stale generation is 409
     /// (also for a former holder); any other device is 404; a lapsed lease is 410 `lease_lost`. Caller holds the row lock.
     static func holderJob(id: UUID, device: RunnerDevice, generation: Int, db: any Database, now: Date = Date()) async throws -> AssistantJob {
-        guard let job = try await AssistantJob.find(id, on: db), job.userID == device.ownerID else { throw Abort(.notFound) }
+        let accounts = try await served(by: device, db: db)
+        guard let job = try await AssistantJob.find(id, on: db), accounts.contains(job.userID) else { throw Abort(.notFound) }
         if job.isEnded { throw Abort(.gone, reason: "job_ended") }
         guard job.generation == generation else { throw Abort(.conflict, reason: "stale_generation") }
         guard job.deviceID == device.id else { throw Abort(.notFound) }
@@ -123,11 +164,11 @@ enum AssistantQueue {
     }
 
     static func heartbeat(device: RunnerDevice, id: UUID, generation: Int, db: any Database) async throws -> AssistantJobHeartbeatDTO {
-        try await expireDue(owner: device.ownerID, db: db)
+        try await expireDue(owner: nil, db: db)
         return try await db.transaction { tx in
             try await lockRow(table: AssistantJob.schema, id: id, on: tx)
             // The person withdrew the question: only the holder is told, so that the runner stops `claude`.
-            if let job = try await AssistantJob.find(id, on: tx), job.userID == device.ownerID, job.state == "cancelled",
+            if let job = try await AssistantJob.find(id, on: tx), job.state == "cancelled",
                job.generation == generation, job.deviceID == device.id {
                 return AssistantJobHeartbeatDTO(leaseUntil: Date(), cancelled: true)
             }
@@ -155,17 +196,20 @@ enum AssistantQueue {
             guard body.code == "limit" || body.code == "failed" else { throw Abort(.badRequest, reason: "invalid_code") }
             text = nil
         }
-        try await expireDue(owner: device.ownerID, db: db)
+        try await expireDue(owner: nil, db: db)
         let hash = digest(body, text: text)
         return try await db.transaction { tx in
             try await lockRow(table: AssistantJob.schema, id: id, on: tx)
             // The runner repeats a result it did not see arrive.
-            if let job = try await AssistantJob.find(id, on: tx), job.userID == device.ownerID, job.deviceID == device.id,
+            if let job = try await AssistantJob.find(id, on: tx), job.deviceID == device.id,
                job.generation == body.generation, job.resultHash == hash {
                 return AssistantJobAck(id: id, state: job.state)
             }
             let job = try await holderJob(id: id, device: device, generation: body.generation, db: tx)
-            guard let user = try await User.find(job.userID, on: tx), !user.isLocked else { throw Abort(.unauthorized) }
+            guard let user = try await User.find(job.userID, on: tx), !user.isLocked else {
+                // A locked own account means the device token is no good; somebody else's is just not ours any more.
+                throw Abort(job.userID == device.ownerID ? .unauthorized : .notFound)
+            }
             let now = Date()
             if body.ok, let text {
                 let candidates = job.candidatesJSON.flatMap { $0.data(using: .utf8) }

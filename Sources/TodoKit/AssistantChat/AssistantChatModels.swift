@@ -7,7 +7,7 @@ import Vapor
 // the person may read; the runner only runs `claude` without tools and returns text. Questions, answers and context are user
 // data and never appear in logs.
 
-/// Accounts that may use the assistant besides administrators. Absent row + no admin flag = not available.
+/// The accounts that have the assistant (konzept §10.8: Lino and Vaty). No row = not available, administrator or not.
 final class AssistantAccess: Model, @unchecked Sendable {
     static let schema = "assistant_access"
     @ID(key: .id) var id: UUID?
@@ -17,12 +17,25 @@ final class AssistantAccess: Model, @unchecked Sendable {
     init(userID: UUID) { self.userID = userID }
 }
 
-/// "Bei Lino anfragen": at most one open request per account.
+/// A runner an administrator released for the whole list (konzept §10.6: one runner serves both accounts).
+/// No row = the runner answers only its owner.
+final class AssistantSharedRunner: Model, @unchecked Sendable {
+    static let schema = "assistant_shared_runners"
+    @ID(key: .id) var id: UUID?
+    @Field(key: "device_id") var deviceID: UUID
+    @Timestamp(key: "created_at", on: .create) var createdAt: Date?
+    init() {}
+    init(deviceID: UUID) { self.deviceID = deviceID }
+}
+
+/// "Bei Lino anfragen": at most one row per account. `decidedAt == nil` is open; a decided row keeps the result.
 final class AssistantAccessRequest: Model, @unchecked Sendable {
     static let schema = "assistant_access_requests"
     @ID(key: .id) var id: UUID?
     @Field(key: "user_id") var userID: UUID
     @Timestamp(key: "created_at", on: .create) var createdAt: Date?
+    @OptionalField(key: "decided_at") var decidedAt: Date?
+    @OptionalField(key: "approved") var approved: Bool?
     init() {}
     init(userID: UUID) { self.userID = userID }
 }
@@ -126,7 +139,14 @@ struct CreateAssistantChat: AsyncMigration {
         try await db.schema(AssistantAccessRequest.schema).id()
             .field("user_id", .uuid, .required, .references("users", "id", onDelete: .cascade))
             .field("created_at", .datetime)
+            .field("decided_at", .datetime)
+            .field("approved", .bool)
             .unique(on: "user_id")
+            .create()
+        try await db.schema(AssistantSharedRunner.schema).id()
+            .field("device_id", .uuid, .required, .references(RunnerDevice.schema, "id", onDelete: .cascade))
+            .field("created_at", .datetime)
+            .unique(on: "device_id")
             .create()
         try await db.schema(AssistantConversation.schema).id()
             .field("user_id", .uuid, .required, .references("users", "id", onDelete: .cascade))
@@ -173,14 +193,14 @@ struct CreateAssistantChat: AsyncMigration {
             try await sql.raw("CREATE INDEX assistant_message_conversation ON assistant_messages (conversation_id, created_at)").run()
             try await sql.raw("CREATE INDEX assistant_conversation_user ON assistant_conversations (user_id, updated_at)").run()
         }
-        // Every administrator of today keeps the assistant; others are added by an administrator (Verwaltung › Assistent).
-        for admin in try await User.query(on: db).filter(\.$isAdmin == true).all() {
-            try await AssistantAccess(userID: try admin.requireID()).save(on: db)
+        // The list starts with the oldest administrator (Lino); everybody else, Vaty too, is added in Verwaltung › Assistent.
+        if let first = try await User.query(on: db).filter(\.$isAdmin == true).sort(\.$createdAt).sort(\.$id).first() {
+            try await AssistantAccess(userID: try first.requireID()).save(on: db)
         }
     }
     func revert(on db: any Database) async throws {
         for table in [AssistantJob.schema, AssistantMessage.schema, AssistantConversation.schema,
-                      AssistantAccessRequest.schema, AssistantAccess.schema] { try await db.schema(table).delete() }
+                      AssistantSharedRunner.schema, AssistantAccessRequest.schema, AssistantAccess.schema] { try await db.schema(table).delete() }
     }
 }
 

@@ -81,7 +81,7 @@ paths:
     get:
       summary: Verwaltung (Administrator) – Zugangsliste und offene Anfragen
       responses:
-        '200': { description: ok, content: { application/json: { schema: { type: object, properties: { accounts: { type: array, items: { type: object, properties: { userID: { type: string, format: uuid }, name: { type: string }, viaAdmin: { type: boolean } } } }, requests: { type: array, items: { type: object, properties: { id: { type: string, format: uuid }, userID: { type: string, format: uuid }, name: { type: string }, createdAt: { type: string, format: date-time } } } } } } } } }
+        '200': { description: ok, content: { application/json: { schema: { type: object, properties: { accounts: { type: array, items: { type: object, properties: { userID: { type: string, format: uuid }, name: { type: string } } } }, requests: { type: array, items: { type: object, properties: { id: { type: string, format: uuid }, userID: { type: string, format: uuid }, name: { type: string }, createdAt: { type: string, format: date-time } } } }, runners: { type: array, description: 'eigene Runner mit Fähigkeit assistent', items: { type: object, properties: { deviceID: { type: string, format: uuid }, name: { type: string }, online: { type: boolean }, shared: { type: boolean } } } } } } } } }
         '403': { description: kein Administrator }
   /v1/admin/assistant-access/accounts/{userID}:
     put:
@@ -93,6 +93,20 @@ paths:
       summary: Eintrag entfernen (Administratoren behalten den Zugang über ihre Rolle)
       responses:
         '204': { description: entfernt }
+  /v1/admin/assistant-access/runners/{deviceID}:
+    parameters:
+      - { name: deviceID, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      summary: 'Eigenen Runner für alle Konten der Liste freigeben (§10.6); Administrator auf der Liste'
+      responses:
+        '200': { description: 'freigegeben: {deviceID, name, online, shared: true}' }
+        '403': { description: 'kein Administrator oder selbst nicht auf der Liste' }
+        '404': { description: 'nicht der eigene Runner oder ohne Fähigkeit assistent' }
+    delete:
+      summary: 'Freigabe zurücknehmen; laufende fremde Aufträge bekommen danach 404'
+      responses:
+        '204': { description: zurückgenommen }
+        '404': { description: 'nicht der eigene Runner' }
   /v1/admin/assistant-access/requests/{id}/decide:
     post:
       summary: Anfrage freigeben oder ablehnen
@@ -135,9 +149,12 @@ components:
       type: object
       properties:
         available: { type: boolean }
-        runner: { type: string, enum: [online, offline] }
+        runner: { type: string, enum: [online, offline], description: 'eigener oder freigegebener Runner' }
         requested: { type: boolean }
         canAskLino: { type: boolean }
+        declined: { type: boolean, description: 'die Anfrage wurde abgelehnt' }
+        paired: { type: boolean, description: 'ein Runner beantwortet dieses Konto (eigener oder freigegebener), erreichbar oder nicht' }
+        notify: { type: boolean, description: 'eine Mitteilung zur Antwort kann dieses Konto erreichen (APNs, Gerät, Kategorie)' }
     Context:
       type: object
       properties:

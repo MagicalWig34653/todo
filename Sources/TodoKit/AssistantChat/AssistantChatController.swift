@@ -6,7 +6,6 @@ struct AssistantRequestedDTO: Content { let requested: Bool }
 struct AssistantAdminAccount: Content {
     let userID: UUID
     let name: String
-    let viaAdmin: Bool
 }
 
 struct AssistantAdminRequest: Content {
@@ -16,9 +15,18 @@ struct AssistantAdminRequest: Content {
     let createdAt: Date?
 }
 
+/// A runner of the signed-in administrator that can answer the assistant; `shared` = released for the whole list.
+struct AssistantAdminRunner: Content {
+    let deviceID: UUID
+    let name: String
+    let online: Bool
+    let shared: Bool
+}
+
 struct AssistantAdminOverview: Content {
     let accounts: [AssistantAdminAccount]
     let requests: [AssistantAdminRequest]
+    let runners: [AssistantAdminRunner]
 }
 
 struct AssistantDecideBody: Content { let approve: Bool }
@@ -44,6 +52,8 @@ struct AssistantChatController: RouteCollection {
         admin.put("accounts", ":id", use: grant)
         admin.delete("accounts", ":id", use: revoke)
         admin.post("requests", ":id", "decide", use: decide)
+        admin.put("runners", ":id", use: release)
+        admin.delete("runners", ":id", use: unrelease)
 
         let runner = v1.grouped("runner", "assistant")
         runner.post("claim", use: claim)
@@ -64,7 +74,9 @@ struct AssistantChatController: RouteCollection {
 
     // MARK: Person
 
-    @Sendable func status(_ req: Request) async throws -> AssistantStatusDTO { try await service(req).status() }
+    @Sendable func status(_ req: Request) async throws -> AssistantStatusDTO {
+        try await service(req).status(pushEnabled: req.application.apnsSender != nil)
+    }
 
     @Sendable func requestAccess(_ req: Request) async throws -> AssistantRequestedDTO {
         try await service(req).requestAccess()
@@ -95,19 +107,50 @@ struct AssistantChatController: RouteCollection {
     // MARK: Administration
 
     @Sendable func overview(_ req: Request) async throws -> AssistantAdminOverview {
-        _ = try await req.requireAdmin()
+        let me = try await req.requireAdmin().requireID()
         let db = req.db
-        let entries = try await AssistantAccess.query(on: db).all(\.$userID)
-        let admins = try await User.query(on: db).filter(\.$isAdmin == true).all()
-        let adminIDs = Set(try admins.map { try $0.requireID() })
-        let requests = try await AssistantAccessRequest.query(on: db).sort(\.$createdAt).sort(\.$id).all()
-        let ids = Array(Set(entries).union(adminIDs))
+        let shared = Set(try await AssistantSharedRunner.query(on: db).all(\.$deviceID))
+        let fresh = Date().addingTimeInterval(-VoiceService.freshness)
+        let runners = try await Self.ownRunners(me, on: db).map { device in
+            let id = try device.requireID()
+            return AssistantAdminRunner(deviceID: id, name: device.label, online: (device.lastSeenAt ?? .distantPast) >= fresh,
+                                        shared: shared.contains(id))
+        }
+        let ids = try await AssistantAccess.query(on: db).all(\.$userID)
+        let requests = try await AssistantAccessRequest.query(on: db).filter(\.$decidedAt == nil).sort(\.$createdAt).sort(\.$id).all()
         let names = try await displayNames(ids + requests.map(\.userID), on: db)
-        let accounts = ids.map { AssistantAdminAccount(userID: $0, name: names[$0] ?? "", viaAdmin: adminIDs.contains($0)) }
+        let accounts = ids.map { AssistantAdminAccount(userID: $0, name: names[$0] ?? "") }
             .sorted { ($0.name.lowercased(), $0.userID.uuidString) < ($1.name.lowercased(), $1.userID.uuidString) }
         return AssistantAdminOverview(
             accounts: accounts,
-            requests: try requests.map { AssistantAdminRequest(id: try $0.requireID(), userID: $0.userID, name: names[$0.userID] ?? "", createdAt: $0.createdAt) })
+            requests: try requests.map { AssistantAdminRequest(id: try $0.requireID(), userID: $0.userID, name: names[$0.userID] ?? "", createdAt: $0.createdAt) },
+            runners: runners)
+    }
+
+    private static func ownRunners(_ userID: UUID, on db: any Database) async throws -> [RunnerDevice] {
+        try await RunnerDevice.query(on: db).filter(\.$ownerID == userID).filter(\.$revokedAt == nil).sort(\.$label).sort(\.$id).all()
+            .filter { $0.tokenHash != nil && $0.effectiveCapabilities.contains(VoiceCapabilities.assistant) }
+    }
+
+    /// §10.6: an administrator on the list releases one of their own runners for everybody on the list.
+    @Sendable func release(_ req: Request) async throws -> AssistantAdminRunner {
+        let admin = try await req.requireAdmin()
+        guard try await AssistantChatService.isAvailable(admin, db: req.db) else { throw Abort(.forbidden, reason: "assistant_not_available") }
+        let deviceID = try id(req)
+        guard let device = try await Self.ownRunners(admin.requireID(), on: req.db).first(where: { $0.id == deviceID }) else { throw Abort(.notFound) }
+        if try await AssistantSharedRunner.query(on: req.db).filter(\.$deviceID == deviceID).count() == 0 {
+            try await AssistantSharedRunner(deviceID: deviceID).save(on: req.db)
+        }
+        return AssistantAdminRunner(deviceID: deviceID, name: device.label,
+                                    online: (device.lastSeenAt ?? .distantPast) >= Date().addingTimeInterval(-VoiceService.freshness), shared: true)
+    }
+
+    @Sendable func unrelease(_ req: Request) async throws -> HTTPStatus {
+        let me = try await req.requireAdmin().requireID()
+        let deviceID = try id(req)
+        guard try await RunnerDevice.query(on: req.db).filter(\.$id == deviceID).filter(\.$ownerID == me).count() > 0 else { throw Abort(.notFound) }
+        try await AssistantSharedRunner.query(on: req.db).filter(\.$deviceID == deviceID).delete()
+        return .noContent
     }
 
     /// Adds the account to the list (idempotent) and settles its open request.
@@ -116,32 +159,41 @@ struct AssistantChatController: RouteCollection {
         let userID = try id(req)
         guard let target = try await User.find(userID, on: req.db) else { throw Abort(.notFound) }
         try await Self.allow(userID, on: req.db)
-        return AssistantAdminAccount(userID: userID, name: target.displayName, viaAdmin: target.isAdmin)
+        return AssistantAdminAccount(userID: userID, name: target.displayName)
     }
 
     private static func allow(_ userID: UUID, on db: any Database) async throws {
         try await db.transaction { tx in
             try await lockRow(table: User.schema, id: userID, on: tx)
             if try await AssistantAccess.query(on: tx).filter(\.$userID == userID).count() == 0 { try await AssistantAccess(userID: userID).save(on: tx) }
-            try await AssistantAccessRequest.query(on: tx).filter(\.$userID == userID).delete()
+            if let request = try await AssistantAccessRequest.query(on: tx).filter(\.$userID == userID).first(), request.approved != true {
+                request.approved = true
+                request.decidedAt = Date()
+                try await request.save(on: tx)
+            }
         }
     }
 
     @Sendable func revoke(_ req: Request) async throws -> HTTPStatus {
         _ = try await req.requireAdmin()
-        try await AssistantAccess.query(on: req.db).filter(\.$userID == id(req)).delete()
+        let userID = try id(req)
+        try await AssistantAccess.query(on: req.db).filter(\.$userID == userID).delete()
+        // Taken off the list: the person may ask again.
+        try await AssistantAccessRequest.query(on: req.db).filter(\.$userID == userID).delete()
         return .noContent
     }
 
     @Sendable func decide(_ req: Request) async throws -> AssistantDecision {
         _ = try await req.requireAdmin()
         let body = try decode(AssistantDecideBody.self, req)
-        guard let request = try await AssistantAccessRequest.find(id(req), on: req.db) else { throw Abort(.notFound) }
+        guard let request = try await AssistantAccessRequest.find(id(req), on: req.db), request.decidedAt == nil else { throw Abort(.notFound) }
         let userID = request.userID
         if body.approve {
             try await Self.allow(userID, on: req.db)
         } else {
-            try await request.delete(on: req.db)
+            request.approved = false
+            request.decidedAt = Date()
+            try await request.save(on: req.db)
         }
         return AssistantDecision(approved: body.approve, userID: userID)
     }

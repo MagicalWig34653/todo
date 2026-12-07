@@ -247,7 +247,35 @@ struct PushTriggers: Sendable {
     }
 
     func run() async throws -> Int {
-        try await reminders() + assignments() + questions() + reviews() + plans() + comments() + projectChat() + confirmations() + dailyBriefs()
+        try await reminders() + assignments() + questions() + reviews() + plans() + comments() + projectChat() + confirmations() + assistant() + dailyBriefs()
+    }
+
+    /// Assistant (§10.7, §10.10): an open access request reaches the administrators, its result the person, and an answer
+    /// that took longer than 20 seconds its asker.
+    private func assistant() async throws -> Int {
+        let who = enabled(.assistant)
+        guard !who.isEmpty else { return 0 }
+        var count = 0
+        func send(_ userID: UUID, _ event: String, _ subject: UUID, key: String) async throws {
+            let payload = String(decoding: try JSONEncoder().encode(PushAssistantEvent(event: event, subjectID: subject)), as: UTF8.self)
+            if try await enqueueRaw(userID, .assistant, payload, key: key) { count += 1 }
+        }
+        for r in try await AssistantAccessRequest.query(on: db).group(.or, { $0.filter(\.$createdAt >= since).filter(\.$decidedAt >= since) })
+            .limit(200).all() {
+            guard let rid = r.id else { continue }
+            if let decided = r.decidedAt {
+                guard decided >= since, who.contains(where: { $0.id == r.userID }) else { continue }
+                try await send(r.userID, "decision", rid, key: "assistant:decision:\(rid):\(Int(decided.timeIntervalSince1970))")
+            } else {
+                for admin in who where admin.user.isAdmin { try await send(admin.id, "request", rid, key: "assistant:request:\(rid)") }
+            }
+        }
+        for job in try await AssistantJob.query(on: db).filter(\.$state == "done").filter(\.$endedAt >= since).limit(200).all() {
+            guard let jid = job.id, let ended = job.endedAt, ended.timeIntervalSince(job.createdAt) > 20,
+                  who.contains(where: { $0.id == job.userID }) else { continue }
+            try await send(job.userID, "answer", jid, key: "assistant:answer:\(jid)")
+        }
+        return count
     }
 
     private func reminders() async throws -> Int {
