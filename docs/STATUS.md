@@ -1,5 +1,11 @@
 # Status
 
+## 07.12.2026: Dot-Sprachprofil `/mcp/dot` (Karte `29C9D538`, Branch `k7/dot-sprachwerkzeuge`; kein Deploy)
+
+- **Stand:** sechs deutsche Werkzeuge, Speichern erst nach Ja mit „per Dot“, kritische Aktionen gesperrt, Rechte je Person und Verbindung, Protokoll `dot_calls` (`MCPDotTools.swift`, Migration `CreateDotCalls`). PR #112 (Annotationen, `docs/dot/ANBINDUNG.md`) ist Grundlage.
+- **Tests:** `DotProfileTests` zuerst rot, dann grün; `scripts/dot-e2e.sh` mit dem offiziellen MCP-Client (Python `mcp` 1.28.1), läuft im CI-Job Backend.
+- **Offen (Karte `51779C08`):** öffentliche HTTPS-Adresse, Deploy, echter Durchlauf mit ChatGPT (DCR-Methode L11, Karte AAA3A830).
+
 ## 07.12.2026: Push an die Verwaltung bei Rollenanfrage (Karte `F62DE324`, Branch `k4/push-rollenanfragen`; kein Deploy)
 
 - **Stand:** `PushTriggers.roleRequests` (Auslöser `role.requested`), `PushDelivery.deliverRoleRequest`; Empfänger mit Recht `manage` außer der anfragenden Person, Kategorie `confirmations`, Vertrag `push.yaml` 1.5.0, ADR 0021 Nachtrag. Die vier Kopien der Geräte-Sendeschleife sind jetzt eine (`fanOut`).

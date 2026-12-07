@@ -87,6 +87,19 @@ Weicht ein Kartenkommentar davon ab, gilt der Kommentar nachzutragen; dann diese
 
 Nichts gefunden, was der OpenAI-Dokumentation widerspricht. Die frühere Annahme „ChatGPT braucht Basic-Auth/Origin“ (Entscheidung 05.12.) bleibt als Vorsicht stehen; sie ist nicht belegt (A20).
 
+### Sprachprofil `/mcp/dot` (gebaut 07.12., Karte 29C9D538; schließt L8 und L9)
+
+Als Server-URL in ChatGPT **`https://<deine Adresse>/mcp/dot`** eintragen (OAuth). Die Freigabeseite fragt nach den Projekten.
+
+| Werkzeug | Wirkung |
+|---|---|
+| `was_ist_offen` | nur lesen: höchstens fünf offene Fragen und Reviews |
+| `karte_stand` | nur lesen: Stand einer Karte |
+| `frage_beantworten`, `review_entscheiden`, `karte_anlegen` | Vorschlag und Rückfrage, speichert nichts |
+| `ja_speichern` | speichert nach ausdrücklichem Ja, Vermerk „per Dot“ |
+
+Dot im Hintergrund nutzt nur die zwei lesenden Werkzeuge. Belege: `DotProfileTests`, `scripts/dot-e2e.sh` (offizieller MCP-Client). Entscheidungen: `docs/ENTSCHEIDUNGEN.md` 07.12.
+
 ## 4. Was Lino bereitstellen muss (nicht von mir machbar)
 
 1. **Öffentliche HTTPS-Adresse** des Todolino-Servers (Erreichbarkeit aus dem Internet, gültiges Zertifikat). Ohne sie kann ChatGPT `/mcp` nicht erreichen. (Kein DNS-/Tunnel-Eingriff durch mich.)
