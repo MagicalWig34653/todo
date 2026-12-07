@@ -31,6 +31,8 @@ struct ChatThreads: Content {
     var notifyReplies: Bool
     /// The role the person asked for and nobody granted yet (`comment` or `edit`); nil without an open request.
     var roleRequest: String?
+    /// Everybody who can read this project (they all read the project chat): "Alle n Personen mit Zugriff lesen mit".
+    var readerCount: Int
     var threads: [ChatThread]
 }
 
@@ -39,6 +41,15 @@ struct ChatPrefsDTO: Content { var notifyProjectChat: Bool; var notifyMentions: 
 struct ChatPrefsPatch: Content { var notifyProjectChat: Bool?; var notifyMentions: Bool?; var notifyReplies: Bool? }
 struct RoleRequestDTO: Content { var role: String? }
 struct RoleRequestBody: Content { var role: String }
+
+struct RoleAskDTO: Content {
+    var projectID: UUID
+    var projectName: String
+    var userID: UUID
+    var userName: String
+    var role: String
+    var createdAt: Date?
+}
 
 struct ChatUnread: Content {
     struct PerProject: Content { var projectID: UUID; var unread: Int }
@@ -158,7 +169,8 @@ struct ChatService: Sendable {
         let pref = try await prefsDTO(projectID)
         return ChatThreads(projectID: projectID, role: role, canWriteProjectChat: canWriteChat, canWriteCards: canWriteCards,
                            unreadTotal: unreadTotal, notifyProjectChat: pref.notifyProjectChat, notifyMentions: pref.notifyMentions,
-                           notifyReplies: pref.notifyReplies, roleRequest: try await openRoleRequest(projectID, current: role), threads: result)
+                           notifyReplies: pref.notifyReplies, roleRequest: try await openRoleRequest(projectID, current: role),
+                           readerCount: try await SyncRecorder.readers(of: project, on: db).count, threads: result)
     }
 
     // MARK: Read marker
@@ -260,6 +272,35 @@ struct ChatService: Sendable {
             try await appendProjectActivity(projectID: projectID, actorType: .person, actorID: me, kind: "role.requested", subjectID: nil, on: db)
         }
         return RoleRequestDTO(role: asked.rawValue)
+    }
+
+    /// Open role requests the caller may answer (manage role): what "Für dich › Braucht dich" lists. A request is open only
+    /// while the asking person still holds a lower role than asked for.
+    func roleAsksForMe() async throws -> [RoleAskDTO] {
+        let projects = try await access.visibleProjects()
+        let byID = Dictionary(uniqueKeysWithValues: try projects.map { (try $0.requireID(), $0) })
+        guard !byID.isEmpty else { return [] }
+        let rows = try await RoleRequest.query(on: db).filter(\.$projectID ~~ Array(byID.keys)).sort(\.$createdAt, .ascending).all()
+        var manages: [UUID: Bool] = [:]
+        var result: [RoleAskDTO] = []
+        for row in rows {
+            guard let project = byID[row.projectID], let asked = ProjectRole(rawValue: row.role) else { continue }
+            if manages[row.projectID] == nil { manages[row.projectID] = try await SharingAccess(user: user, db: db).visibility(project).role == .manage }
+            guard manages[row.projectID] == true, let asker = try await User.find(row.userID, on: db) else { continue }
+            let current = try await SharingAccess(user: asker, db: db).visibility(project).role
+            guard (current?.rank ?? -1) < asked.rank else { continue }
+            let name = try await displayNames([row.userID], on: db)[row.userID] ?? "?"
+            result.append(RoleAskDTO(projectID: row.projectID, projectName: project.name, userID: row.userID, userName: name,
+                                     role: row.role, createdAt: row.createdAt))
+        }
+        return result
+    }
+
+    /// "Ablehnen": drops the open request (the person can ask again).
+    func declineRoleAsk(_ projectID: UUID, userID: UUID) async throws {
+        guard let project = try await Project.find(projectID, on: db) else { throw Abort(.notFound) }
+        _ = try await SharingAccess(user: user, db: db).require(project, role: .manage)
+        try await RoleRequest.query(on: db).filter(\.$projectID == projectID).filter(\.$userID == userID).delete()
     }
 
     // MARK: Unread overview
