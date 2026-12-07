@@ -100,6 +100,11 @@
 - **Geprüft:** CI 47429690911 grün (1467 Tests, `CallTests` 8/8). Lokal kein sparsam-Platz, MariaDB offen.
 - **Nächster Schritt:** Merge PR #41. Danach App-Seite (PushKit-Token an `/v1/push/voip-devices`, CallKit meldet Ausgang an `/v1/calls/{id}/outcome`): nach „Annehmen“ startet die App das T2-U-Gespräch mit `callID` (Frage `686E9F8C`).
 
+## Checkpoint 06.12.2026: Nachforderung Bildansicht-Zoom (`992DDF0D`, f-c7fc2b1a)
+
+- Stand: alle sieben Punkte der Nachforderung umgesetzt und getestet (STATUS 06.12.2026), gepusht nach lokal grün.
+- **Nächster Schritt:** Abnahme mit Bildern und Handy-Video (echtes Gerät fehlt); danach 98722EC1 kann `ZoomPane` für die PDF-Ansicht nutzen.
+
 ## Checkpoint 05.12.2026: Bildansicht-Zoom und PDF-Varianten (`992DDF0D`, `BE8064D1`, f-c7fc2b1a)
 
 - Stand: Code, Tests und Doku committet (Branch `k5/bildansicht-zoom`, nicht gepusht bis lokal grün). Details in STATUS (05.12.2026).

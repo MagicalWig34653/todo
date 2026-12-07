@@ -27,9 +27,9 @@ export function stepScale(current: number, fit: number, dir: 1 | -1): number {
 
 export const clampScale = (scale: number, fit: number): number => Math.min(MAX_SCALE, Math.max(fit, scale));
 
-/** Double tap: from fit to 200 % (but at least one step above fit), from anywhere else back to fit. */
+/** Double tap: from fit to 100 % (when the picture is narrower than 100 % at fit, else 200 %), from anywhere else back to fit. */
 export function toggleScale(current: number, fit: number): number {
-	return current > fit * 1.02 ? fit : Math.min(MAX_SCALE, Math.max(2, fit * 1.5));
+	return current > fit * 1.02 ? fit : fit < 0.98 ? 1 : 2;
 }
 
 /** Text of a scale: "Breite" at fit, else the percentage. */

@@ -21,7 +21,7 @@
 	import Paperclip from '@lucide/svelte/icons/paperclip';
 	import FileViewer from './files/FileViewer.svelte';
 	import FoldToggle from './files/FoldToggle.svelte';
-	import type { ViewedFile } from '#lib/attachments.js';
+	import { isImage, type ViewedFile } from '#lib/attachments.js';
 
 	/**
 	 * `chat` (card detail): message bubbles by author (you right, others and agents left), relative time, the rounded
@@ -70,6 +70,9 @@
 	const initials = $derived(auth.user?.displayName ?? '?');
 
 	let items = $state<Comment[]>([]);
+	/** What the chat shows now; the viewer walks through its pictures in this order (card 992DDF0D). */
+	const visible = $derived(items.filter((c) => showFiles || !folds(c)));
+	const chatImages = $derived(visible.flatMap((c) => c.attachments ?? []).filter((a) => isImage(a.mediaType)));
 	let body = $state('');
 	let editingID = $state<string | null>(null);
 	let draft = $state('');
@@ -192,7 +195,7 @@
 		<FoldToggle bind:open={showFiles} label={t('cc.review.files.chatOthers', { count: fileCount })} testid="chat-files-toggle" />
 	{/if}
 	<ul class="flex max-h-80 min-h-0 flex-col gap-3 overflow-y-auto py-1" bind:this={scroller} {onscroll} data-testid="chat-history" aria-live="polite">
-		{#each showFiles ? items : items.filter((c) => !folds(c)) as c (c.id)}
+		{#each visible as c (c.id)}
 			{@const mine = isMine(c)}
 			{@const agent = c.authorKind === 'agent'}
 			<li class="flex max-w-[85%] flex-col gap-0.5 {mine ? 'items-end self-end' : 'items-start self-start'}" data-testid="comment" data-author-kind={agent ? 'agent' : 'person'} data-mine={mine}>
@@ -291,4 +294,4 @@
 	</form>
 </div>
 {/if}
-<FileViewer bind:file={viewing} />
+<FileViewer bind:file={viewing} siblings={chatImages} />

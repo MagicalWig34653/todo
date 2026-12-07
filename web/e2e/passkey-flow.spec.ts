@@ -943,6 +943,11 @@ test('command center: kanban, list, questions, reviews, updates, project scope, 
 	const shot = running.getByTestId('oc-builds').getByRole('img');
 	await expect(shot).toBeVisible();
 	await expect.poll(() => shot.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(1);
+	// A tap on the thumbnail opens the in-app viewer, not a new browser tab (card 992DDF0D).
+	await running.getByTestId('oc-build').first().click();
+	await expect(page.getByTestId('file-viewer')).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(page.getByTestId('file-viewer')).toHaveCount(0);
 	await expect(cardIn('blocked', 'Altlasten entfernen').getByTestId('oc-blocked')).toContainText('Wartet auf Freigabe des Teams');
 	// sidebar mark at "Für dich" (card 24F7DABC; "Überblick" no longer repeats it): 2 questions + 2 reviews
 	await expect(page.getByRole('button', { name: /^Für dich 4 warten auf dich/ })).toBeVisible();

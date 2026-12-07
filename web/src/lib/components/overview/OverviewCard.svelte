@@ -10,6 +10,8 @@
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import QuestionAnswer from './QuestionAnswer.svelte';
 	import ReviewDecision from './ReviewDecision.svelte';
+	import FileViewer from '../files/FileViewer.svelte';
+	import type { ViewedFile } from '#lib/attachments.js';
 	import Bot from '@lucide/svelte/icons/bot';
 	import Layers from '@lucide/svelte/icons/layers';
 	import OctagonAlert from '@lucide/svelte/icons/octagon-alert';
@@ -32,6 +34,8 @@
 			: t(`cc.card.progressSource.${card.progress.source}` as MessageKey, { done: 0, total: 0 })
 	);
 	const hiddenQuestions = $derived(Math.max(0, card.openQuestionCount - card.questions.length));
+	let viewingBuild = $state<ViewedFile | null>(null);
+	const buildFiles = $derived(card.builds.map((b): ViewedFile => ({ id: b.id, filename: b.label || b.filename, mediaType: 'image/png' })));
 	const hiddenBuilds = $derived(Math.max(0, card.buildCount - card.builds.length));
 	const jobLabel = $derived(card.agent?.jobState ? t(`cc.job.${card.agent.jobState}` as MessageKey) : null);
 	const who = (label: string | null | undefined) => label || t('cc.card.agentUnknown');
@@ -129,9 +133,9 @@
 	{#if card.builds.length > 0}
 		<div class="flex items-center gap-1.5" aria-label={t('cc.card.builds')} data-testid="oc-builds">
 			{#each card.builds as b (b.id)}
-				<a href={b.previewURL} target="_blank" rel="noopener" class="bg-muted block size-14 shrink-0 overflow-hidden rounded-md border" title={t('cc.detail.buildOpen')}>
+				<button type="button" class="bg-muted block size-14 shrink-0 overflow-hidden rounded-md border" title={t('cc.detail.buildOpen')} data-testid="oc-build" onclick={() => (viewingBuild = { id: b.id, filename: b.label || b.filename, mediaType: 'image/png' })}>
 					<img src={b.previewURL} alt={t('cc.card.buildAlt', { label: b.label || b.filename })} loading="lazy" class="size-full object-cover object-top" />
-				</a>
+				</button>
 			{/each}
 			{#if hiddenBuilds > 0}<span class="text-muted-foreground text-xs">{t('cc.card.buildsMore', { count: hiddenBuilds })}</span>{/if}
 		</div>
@@ -140,4 +144,5 @@
 	{#if card.nextDue}
 		<p class={['text-xs', isOverdue(card.nextDue, card.lane === 'done') ? 'text-destructive' : 'text-muted-foreground']}>{t('cc.card.due', { when: formatWhen(card.nextDue) })}</p>
 	{/if}
+	<FileViewer bind:file={viewingBuild} siblings={buildFiles} />
 </article>
