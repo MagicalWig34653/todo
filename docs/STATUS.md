@@ -6,6 +6,16 @@
 - **Tests:** `DotProfileTests` zuerst rot, dann grün; `scripts/dot-e2e.sh` mit dem offiziellen MCP-Client (Python `mcp` 1.28.1), läuft im CI-Job Backend.
 - **Offen (Karte `51779C08`):** öffentliche HTTPS-Adresse, Deploy, echter Durchlauf mit ChatGPT (DCR-Methode L11, Karte AAA3A830).
 
+## 07.12.2026: Rollenanfrage-Mitteilung folgt „Inhalte anzeigen“ (Karte `F62DE324`, Branch `k7/rollen-push-inhalt`; kein Deploy)
+
+- **Stand:** `roleRequestText` beachtet `showContent` (Frage B547FA58): aus = nur Titel „Eine Rollenanfrage wartet auf dich“. Empfänger, Kategorie und Tippziel unverändert; Apple-App unverändert (Karte `7BB1167B` liegt).
+- **Tests:** `RoleRequestPushTests.testWithoutShowContentTheTextOnlySaysThatARequestWaits` zuerst rot (2 Fehlschläge), dann grün.
+
+## 07.12.2026: Telefon, Abnahme f-1d429d18 (Karte `EC801178`, Branch `k8/telefon-0612-diagnose`; kein Deploy)
+
+- PWA: Knöpfe wie die App („Erneut versuchen“, „Nachricht schreiben“), „Für den Betreiber: Code …“, Warnsymbol in Warnfarbe. E2E `phone-call` rot („Technik: Code 502“), dann 15/15.
+- App: siehe todo-apple PR #45. Offen bei Lino: Diagnose-Skript mit Sitzungstoken und Server-Deploy; die neuen PWA-Meldungen erscheinen live erst nach dem Deploy.
+
 ## 07.12.2026: Push an die Verwaltung bei Rollenanfrage (Karte `F62DE324`, Branch `k4/push-rollenanfragen`; kein Deploy)
 
 - **Stand:** `PushTriggers.roleRequests` (Auslöser `role.requested`), `PushDelivery.deliverRoleRequest`; Empfänger mit Recht `manage` außer der anfragenden Person, Kategorie `confirmations`, Vertrag `push.yaml` 1.5.0, ADR 0021 Nachtrag. Die vier Kopien der Geräte-Sendeschleife sind jetzt eine (`fanOut`).
