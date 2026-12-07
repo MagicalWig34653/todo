@@ -1,5 +1,9 @@
 # Status
 
+## 07.12.2026: Handbuch-Version nur noch an einer Stelle geprüft (Karte `507937F2`, f-edadc6dd; kein Deploy)
+
+- `AgentManual.version` ist eine Konstante; Tests lesen sie, nur `testEmbeddedManualIsCurrent` gleicht sie mit `docs/agent-manual.md` ab. Neue Version: Kopfzeile, `scripts/embed-agent-manual.sh`, Konstante. Verhalten unverändert.
+
 ## 07.12.2026: Chat 10b auf aktuellen main (nach PR #113), Kopfzeile geteilt (Karte `18182C9A`, f-958c4608)
 
 - Merge ohne Verlust: Seitenleiste und Handy-Kopfzeile tragen „Assistent“ und „Mit dem Brain sprechen“; Kopfzeile siehe ENTSCHEIDUNGEN.md.

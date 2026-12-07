@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 07.12.2026 – Handbuch-Version an einer Stelle (`507937F2`, f-edadc6dd)
+
+- Erledigt: Umsetzung und Probeläufe (siehe `docs/STATUS.md`). Offene PRs mit Handbuch-Änderung setzen beim Rebase zusätzlich `AgentManual.version` und streichen neue Versions-Abschriften in Tests.
+- Nächster Schritt: keiner für diese Karte.
+
 ## Checkpoint 07.12.2026 – Chat 10b, Assistent über den Runner (`18182C9A`, f-958c4608)
 
 - Erledigt: Nachforderungen B1–B12 auf `k6/chat-10b-pwa` (PR #122) und `k6/runner-assistent` (todo-apple #49); echter Ablauf mit freigegebenem Runner belegt (`docs/belege/chat-10b-runner-e2e.md`).
