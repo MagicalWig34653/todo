@@ -121,5 +121,6 @@ describe('named connections and project participants', () => {
 	it('counts access notices in the attention badge', async () => {
 		const { attentionCount } = await import('../src/lib/commandCenter');
 		expect(attentionCount({ openQuestions: 1, pendingReviews: 1, pendingAccessRequests: 2 })).toBe(4);
+		expect(attentionCount({ openQuestions: 1, pendingReviews: 1, pendingAccessRequests: 2, pendingRoleRequests: 3 })).toBe(7);
 	});
 });

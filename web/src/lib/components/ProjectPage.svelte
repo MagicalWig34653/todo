@@ -26,7 +26,8 @@
 	import CardSkeleton from './app/CardSkeleton.svelte';
 	import CommandCenter from './CommandCenter.svelte';
 	import MilestonesPanel from './MilestonesPanel.svelte';
-	import ProjectComments from './ProjectComments.svelte';
+	import ProjectChat from './ProjectChat.svelte';
+	import NewMark from './chat/NewMark.svelte';
 	import ProjectPipelineSettings from './ProjectPipelineSettings.svelte';
 	import ProjectGroupsDialog from './ProjectGroupsDialog.svelte';
 	import ProjectBoard from './ProjectBoard.svelte';
@@ -35,7 +36,6 @@
 	import TaskPanel from './TaskPanel.svelte';
 	import Columns3 from '@lucide/svelte/icons/columns-3';
 	import List from '@lucide/svelte/icons/list';
-	import MessageSquare from '@lucide/svelte/icons/message-square';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import Eye from '@lucide/svelte/icons/eye';
 	import Star from '@lucide/svelte/icons/star';
@@ -44,6 +44,8 @@
 	interface Props {
 		/** URL state (see routing.ts): sub path and open task, reported back through `onroute`. */
 		sub?: ProjectSub;
+		/** `?thread=` of the chat address: the conversation to open. */
+		thread?: string;
 		onroute?: (sub: ProjectSub | undefined) => void;
 		project: Project;
 		/** Names and ids of the ancestors, outermost first. */
@@ -51,9 +53,9 @@
 		onselect: (id: string) => void;
 		onshare: (p: Project) => void;
 	}
-	let { project, trail, onselect, onshare, sub, onroute }: Props = $props();
+	let { project, trail, onselect, onshare, sub, thread, onroute }: Props = $props();
 
-	/** `tasks` = list/board of the project, `overview` = command center of the project (ADR 0014), `deploy` = compare with the server (card E3A96243). */
+	/** `chat` = project chat and card conversations (card 1E22D7E9), `tasks` = list/board of the project, `overview` = command center of the project (ADR 0014), `deploy` = compare with the server (card E3A96243). */
 	let tab = $state<ProjectTab>('tasks');
 	const tabScope = () => ({ accountID: auth.user?.id, projectID: project.id });
 	function selectTab(next: ProjectTab) {
@@ -116,7 +118,7 @@
 			void loadDeployTargets();
 		}
 	});
-	const tabs = $derived((['tasks', ...(management ? ['overview'] : []), 'deploy'] as ProjectTab[]));
+	const tabs = $derived((['tasks', ...(management ? ['overview'] : []), 'chat', 'deploy'] as ProjectTab[]));
 
 	// ---- data -------------------------------------------------------------------------------------------------
 	let tasks = $state<Task[]>([]);
@@ -258,28 +260,26 @@
 
 	// ---- dialogs ----------------------------------------------------------------------------------------------
 	let milestonesOpen = $state(false);
-	let commentsOpen = $state(false);
 	/** Pipeline settings of the project (card B926E7D8); route `/project/<id>/pipeline`. */
 	let pipelineOpen = $state(false);
 	/** Deploy targets and read-only sync view (card 354ADE12); route `/project/<id>/deploy`. */
 	let deployOpen = $state(false);
 	let colorOpen = $state(false);
 	let groupsOpen = $state(false);
-	// ---- URL state: /project/<id>/<list|board|overview|comments> (cards open in the card window, ?card=) -------------------------------------
+	// ---- URL state: /project/<id>/<list|board|overview|chat> (cards open in the card window, ?card=) -------------------------------------
 	let routeApplied = $state(false);
 	$effect(() => {
 		if (routeApplied || !workspace.prefsLoaded) return;
 		routeApplied = true;
 		tab = initialProjectTab(tabScope(), management, sub);
-		if (sub === 'comments') commentsOpen = true;
-		else if (sub === 'pipeline') pipelineOpen = true;
+		if (sub === 'pipeline') pipelineOpen = true;
 		else if (sub === 'deploy') tab = 'deploy';
 		else if (sub === 'graph') graphOpen = true;
 		else if ((sub === 'board' || sub === 'list') && (sub === 'board') !== (display.view === 'board')) setDisplay({ view: sub === 'board' ? 'board' : 'list' });
 	});
 	$effect(() => {
 		if (!routeApplied) return;
-		const current: ProjectSub = commentsOpen ? 'comments' : pipelineOpen ? 'pipeline' : deployOpen || tab === 'deploy' ? 'deploy' : graphOpen && !(management && tab === 'overview') ? 'graph' : tab === 'overview' ? 'overview' : display.view === 'board' ? 'board' : 'list';
+		const current: ProjectSub = tab === 'chat' ? 'chat' : pipelineOpen ? 'pipeline' : deployOpen || tab === 'deploy' ? 'deploy' : graphOpen && !(management && tab === 'overview') ? 'graph' : tab === 'overview' ? 'overview' : display.view === 'board' ? 'board' : 'list';
 		onroute?.(current);
 	});
 	const fav = $derived(!!project.isFavorite);
@@ -379,9 +379,6 @@
 				</div>
 			{/snippet}
 		</Popover>
-		<Button variant="ghost" size="icon-sm" aria-label={t('project.comments')} data-testid="project-comments-open" onclick={() => (commentsOpen = true)}>
-			<MessageSquare aria-hidden="true" />
-		</Button>
 		<Popover label={t('project.more')} align="end" class="hover:bg-muted inline-flex size-8 items-center justify-center rounded-lg" testid="project-more">
 			{#snippet trigger()}<Ellipsis class="size-4" aria-hidden="true" />{/snippet}
 			{#snippet children(close)}
@@ -465,15 +462,18 @@
 				]}
 				onclick={() => selectTab(id)}
 			>
-				{t(id === 'tasks' ? 'cc.tab.tasks' : id === 'overview' ? 'cc.tab.overview' : 'cc.tab.deploy')}
+				{t(id === 'tasks' ? 'cc.tab.tasks' : id === 'overview' ? 'cc.tab.overview' : id === 'chat' ? 'chat.tab' : 'cc.tab.deploy')}
+					{#if id === 'chat'}<NewMark class="ml-1.5" count={workspace.chatUnreadOf(project.id)} testid="project-chat-tab-new" />{/if}
 			</button>
 		{/each}
 	</div>
 	{/if}
 
-	{#key `${tab === 'deploy' ? 'deploy' : management && tab === 'overview' ? 'overview' : graphOpen ? 'graph' : display.view}`}
+	{#key `${tab === 'deploy' ? 'deploy' : tab === 'chat' ? 'chat' : management && tab === 'overview' ? 'overview' : graphOpen ? 'graph' : display.view}`}
 	<div class="motion-view" data-testid="project-content">
-	{#if tab === 'deploy'}
+	{#if tab === 'chat'}
+			<ProjectChat {project} {thread} />
+		{:else if tab === 'deploy'}
 		{#await import('./deploy/DeployTab.svelte') then m}<m.default targets={deployTargets} projectName={project.name} targetsFailed={deployTargetsFailed} onretry={loadDeployTargets} bind:historyTarget={deployHistoryTarget} onmanage={() => { createDeployTarget = deployTargets?.length === 0; deployOpen = true; }} canEdit={can(role, 'editTask')} canDeploy={can(role, 'deploy')} canManage={canEditProject} />{/await}
 	{:else if management && tab === 'overview'}
 		<CommandCenter projectID={project.id} />
@@ -492,9 +492,6 @@
 	{/key}
 </div>
 
-<Dialog bind:open={commentsOpen} title={t('project.commentsTitle', { name: project.name })} class="max-w-xl" testid="project-comments-dialog">
-	<ProjectComments {project} />
-</Dialog>
 <Dialog bind:open={pipelineOpen} title={t('pipeline.settings.title')} class="max-w-2xl" testid="pipeline-settings-dialog">
 	<ProjectPipelineSettings {project} />
 </Dialog>

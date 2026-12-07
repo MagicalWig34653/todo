@@ -77,7 +77,22 @@ export function entryState(s: PhoneSettings | null): EntryState {
 	return 'ready';
 }
 
-export type PhoneFailure = 'notAllowed' | 'noRoute' | 'serverTooOld' | 'microphone' | 'unreachable' | 'disconnected';
+export type PhoneFailure =
+	| 'notAllowed'
+	| 'noRoute'
+	| 'serverTooOld'
+	| 'microphone'
+	/** The network does not reach the server at all. */
+	| 'unreachable'
+	/** The server answered 401: the sign-in is gone, which the person fixes themselves. */
+	| 'signedOut'
+	/** The server answered the start with an error (401, 5xx, a proxy page …); the status goes with it (`failureDetail`). */
+	| 'refused'
+	/** The call began, but the call channel (WebSocket) never came up: a proxy refuses the upgrade or the server closes it at once. */
+	| 'streamBlocked'
+	/** The server ended the call with `fehler`: it could not reach OpenAI. */
+	| 'provider'
+	| 'disconnected';
 
 export interface PhoneView {
 	state: PhoneState;
@@ -96,6 +111,8 @@ export interface PhoneView {
 	/** The server asked to drop playback (barge-in); a counter so every `stop` is a new event. */
 	stops: number;
 	failure: PhoneFailure | null;
+	/** Short technical addition („Code 502“), never text of a server answer. */
+	failureDetail: string | null;
 }
 
 export const initialView = (): PhoneView => ({
@@ -111,7 +128,8 @@ export const initialView = (): PhoneView => ({
 	summary: null,
 	endReason: null,
 	stops: 0,
-	failure: null
+	failure: null,
+	failureDetail: null
 });
 
 const STATES = new Set(['Z0', 'Z1', 'Z2', 'Z3', 'Z4', 'Z5', 'Z6', 'Z7', 'Z8', 'Z9', 'Z10', 'Z11']);
@@ -152,8 +170,12 @@ export function reduce(view: PhoneView, msg: Record<string, unknown>): PhoneView
 			return { ...view, laterCount: view.laterCount + 1 };
 		case 'summary':
 			return typeof msg.text === 'string' ? { ...view, summary: msg.text } : view;
-		case 'ended':
-			return { ...view, state: isEnded(view.state) ? view.state : 'Z11', endReason: typeof msg.reason === 'string' ? msg.reason : null, reconnecting: false };
+		case 'ended': {
+			const reason = typeof msg.reason === 'string' ? msg.reason : null;
+			// Only the server knows why it ended with `fehler`: it could not reach OpenAI. Without a failure the call just looked „beendet“.
+			const failure = reason === 'fehler' && !view.failure ? 'provider' : view.failure;
+			return { ...view, state: isEnded(view.state) ? view.state : 'Z11', endReason: reason, reconnecting: false, failure };
+		}
 		default:
 			return view;
 	}
@@ -211,11 +233,19 @@ export function streamURL(streamPath: string, location: { protocol: string; host
 
 /** HTTP error of the start → what the screen explains (same cases as the Apple app). */
 export function failureOf(status: number, reason?: string): PhoneFailure {
+	if (status === 401) return 'signedOut';
 	if (status === 403) return 'notAllowed';
 	if (status === 409 && reason === 'no_route') return 'noRoute';
 	if (status === 404 || status === 405) return 'serverTooOld';
-	return 'unreachable';
+	// Karte AB95EE20: an answer with an error is not „Server nicht erreichbar“. Status 0 is the browser's „no answer at all“.
+	return status === 0 ? 'unreachable' : 'refused';
 }
+
+/** Status as the short addition on the failure screen; nothing when there was no answer. */
+export const failureDetail = (status: number): string | null => (status > 0 && status !== 401 ? `Code ${status}` : null);
+
+/** The channel is gone for good: before the first message of the server it never came up, afterwards it dropped. */
+export const lostFailure = (heard: boolean): PhoneFailure => (heard ? 'disconnected' : 'streamBlocked');
 
 /** Microphone samples (any rate, mono float) → base64 PCM16 24 kHz, the input format of the route OpenAI. */
 export function toPCM16Base64(samples: Float32Array, rate: number): string {

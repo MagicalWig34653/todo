@@ -155,6 +155,74 @@ export interface ProjectComment {
 	version: number;
 	createdAt?: string;
 }
+/** Chat of a project (contracts/chat.yaml, card 1E22D7E9). Thread key: `project` or `task:<taskID>`. */
+export interface ChatMessagePreview {
+	authorName?: string | null;
+	/** `person` or `agent`. */
+	authorKind?: string | null;
+	body: string;
+	createdAt: string;
+}
+export interface ChatThread {
+	key: string;
+	kind: 'project' | 'card';
+	taskID?: string | null;
+	/** Project name for the project chat, else the card title. */
+	title: string;
+	lastMessage?: ChatMessagePreview | null;
+	/** Foreign messages after the read state; own ones do not count. */
+	unread: number;
+	openQuestions: number;
+	/** An open question is addressed to the person (or to nobody). */
+	openQuestionForMe: boolean;
+	/** False = "nur mitlesen". */
+	canWrite: boolean;
+}
+export interface ChatThreads {
+	projectID: string;
+	role: Role;
+	canWriteProjectChat: boolean;
+	canWriteCards: boolean;
+	unreadTotal: number;
+	notifyProjectChat?: boolean;
+	notifyMentions?: boolean;
+	notifyReplies?: boolean;
+	/** The role the person asked for and nobody granted yet. */
+	roleRequest?: 'comment' | 'edit' | null;
+	/** Number of people who can read the project (all of them read the project chat). */
+	readerCount?: number;
+	threads: ChatThread[];
+}
+export type ChatRoleAsk = 'comment' | 'edit';
+/** An open role request the caller may answer ("Für dich"). */
+export interface RoleAsk {
+	projectID: string;
+	projectName: string;
+	userID: string;
+	userName: string;
+	role: ChatRoleAsk;
+	createdAt?: string | null;
+}
+export interface ChatPrefs {
+	notifyProjectChat: boolean;
+	notifyMentions: boolean;
+	notifyReplies: boolean;
+}
+export interface ChatForYouEntry {
+	projectID: string;
+	projectName: string;
+	key: string;
+	taskID?: string | null;
+	title: string;
+	unread: number;
+	reason: 'mention' | 'reply';
+	lastMessage?: ChatMessagePreview | null;
+}
+export interface ChatUnread {
+	total: number;
+	projects: { projectID: string; unread: number }[];
+	forYou: ChatForYouEntry[];
+}
 export interface FeedItem {
 	id: string;
 	source: 'task' | 'project';
@@ -771,6 +839,8 @@ export interface CommandSummary {
 	pendingConfirmations?: number;
 	/** Connections that asked for a project outside their grant (open notices); absent on older servers. */
 	pendingAccessRequests?: number;
+	/** Open role requests of people in projects this account manages; absent on older servers. */
+	pendingRoleRequests?: number;
 	/** Plans waiting for approval (pipeline stage 2); absent on older servers. */
 	plansWaiting?: number;
 	/** Like the counters above, but only what concerns this account (own and not assigned); absent on older servers. */
@@ -1431,10 +1501,19 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 				undefined,
 				idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined
 			),
-		updateProjectComment: (c: ProjectComment, body: string) =>
-			request<ProjectComment>('PATCH', `/projects/${c.projectID}/comments/${c.id}`, { body, version: c.version }),
-		deleteProjectComment: (c: ProjectComment) =>
-			request<void>('DELETE', `/projects/${c.projectID}/comments/${c.id}`, { version: c.version }),
+		chatThreads: (projectID: string, unreadOnly = false) =>
+			request<ChatThreads>('GET', `/projects/${projectID}/chat/threads${unreadOnly ? '?unreadOnly=true' : ''}`),
+		/** Sets the read state of the own account to now; the key (`project`, `task:<id>`) keeps its colon. */
+		markChatRead: (projectID: string, key: string) =>
+			request<void>('POST', `/projects/${projectID}/chat/threads/${encodeURIComponent(key).replaceAll('%3A', ':')}/read`),
+		chatPrefs: (projectID: string) => request<ChatPrefs>('GET', `/projects/${projectID}/chat/prefs`),
+		/** Only the sent switches change. */
+		setChatPrefs: (projectID: string, patch: Partial<ChatPrefs>) => request<ChatPrefs>('PUT', `/projects/${projectID}/chat/prefs`, patch),
+		chatRoleRequest: (projectID: string) => request<{ role?: ChatRoleAsk | null }>('GET', `/projects/${projectID}/chat/role-request`),
+		requestChatRole: (projectID: string, role: ChatRoleAsk) => request<{ role?: ChatRoleAsk | null }>('POST', `/projects/${projectID}/chat/role-request`, { role }),
+		roleAsks: () => request<RoleAsk[]>('GET', '/me/role-requests'),
+		declineRoleAsk: (projectID: string, userID: string) => request<void>('DELETE', `/projects/${projectID}/role-requests/${userID}`),
+		chatUnread: () => request<ChatUnread>('GET', '/me/chat/unread'),
 		forYou: (params: { cursor?: string | null; limit?: number; projectID?: string; mode?: string } = {}) =>
 			request<ForYouPage>('GET', `/feed${query({ ...params, bundled: 'true' })}`),
 		actionRequest: (id: string) => request<ActionRequest>('GET', `/action-requests/${id}`),

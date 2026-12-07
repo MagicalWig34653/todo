@@ -4,9 +4,11 @@ import {
 	entryState,
 	euro,
 	euroSpoken,
+	failureDetail,
 	failureOf,
 	fromPCM16Base64,
 	initialView,
+	lostFailure,
 	phase,
 	reduce,
 	resample,
@@ -101,7 +103,27 @@ describe('phone call state (card C40D42B2)', () => {
 		expect(failureOf(403, 'voice_not_allowed')).toBe('notAllowed');
 		expect(failureOf(409, 'no_route')).toBe('noRoute');
 		expect(failureOf(404)).toBe('serverTooOld');
-		expect(failureOf(500)).toBe('unreachable');
+		// 0612 (AB95EE20): an answer with an error is not „Server nicht erreichbar“; the status goes with it.
+		expect(failureOf(500)).toBe('refused');
+		expect(failureOf(502)).toBe('refused');
+		expect(failureOf(401)).toBe('signedOut');
+		expect(failureOf(0)).toBe('unreachable');
+		expect(failureDetail(503)).toBe('Code 503');
+		expect(failureDetail(0)).toBeNull();
+		expect(failureDetail(401)).toBeNull();
+	});
+
+	it('a server that could not reach OpenAI ends the call with a failure the person sees', () => {
+		const ended = reduce(initialView(), { type: 'ended', reason: 'fehler' });
+		expect(ended.failure).toBe('provider');
+		expect(ended.state).toBe('Z11');
+		expect(reduce(initialView(), { type: 'ended', reason: 'person' }).failure).toBeNull();
+		expect(reduce(initialView(), { type: 'ended', reason: 'grenze' }).failure).toBeNull();
+	});
+
+	it('a channel that never said anything is a blocked channel, one that talked and dropped is a disconnect', () => {
+		expect(lostFailure(false)).toBe('streamBlocked');
+		expect(lostFailure(true)).toBe('disconnected');
 	});
 
 	it('stream URL follows the page scheme', () => {
