@@ -97,6 +97,15 @@ struct PushChatEvent: Codable, Equatable, Sendable {
     var mention: Bool
 }
 
+/// Outbox payload for a role request from the project chat (category `confirmations`). `subjectID` is the request row;
+/// `role` is the role asked for, so a request that changed in between is not announced with the old one.
+struct PushRoleEvent: Codable, Equatable, Sendable {
+    var kind: String = "role_request"
+    var projectID: UUID
+    var subjectID: UUID
+    var role: String
+}
+
 enum PushCategory: String, CaseIterable, Sendable {
     case reminders, agentQuestions = "agent_questions", agentReviews = "agent_reviews", assignments, comments, confirmations, mentions
     case dailyBrief = "daily_brief"

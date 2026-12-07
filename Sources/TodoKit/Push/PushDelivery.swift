@@ -215,28 +215,13 @@ struct PushDelivery: Sendable {
         let devices = try await PushDevice.query(on: db).filter(\.$userID == row.userID).filter(\.$revokedAt == nil).sort(\.$id).all()
         guard !devices.isEmpty else { return Result(state: "skipped", error: "no_device") }
         let badge = prefs.badge ? await badge(for: user) : nil
-        var result = Result(state: "sent")
-        var retry: String?, permanent: String?
-        for device in devices {
+        return try await fanOut(row, to: devices) { device in
             let de = PushContent.isGerman(device.locale)
             let text = Self.confirmationText(request, german: de)
-            let message = PushMessage(title: text.title, body: text.body,
+            return PushMessage(title: text.title, body: text.body,
                 kind: "action_request", taskID: nil, projectID: nil, subjectID: event.subjectID, badge: badge, threadID: nil,
                 category: "TODO_CONFIRMATION", priority: 10, ttl: 24 * 3600)
-            let outcome = await sender.send(to: device, payload: try message.payload(), priority: message.priority, ttl: message.ttl, collapseKey: row.dedupeKey)
-            switch outcome {
-            case .delivered: result.delivered += 1
-            case .revoke: device.revokedAt = Date(); try await device.save(on: db); result.revoked += 1
-            case .retry(let why): retry = why
-            case .permanent(let why): permanent = why
-            }
         }
-        if let retry, row.attempts + 1 < Self.maxAttempts {
-            return Result(state: "pending", error: retry, retryAfter: Self.backoff(attempt: row.attempts + 1), revoked: result.revoked, delivered: result.delivered)
-        }
-        if let why = retry ?? permanent, result.delivered == 0 { result.state = "failed"; result.error = why }
-        else if result.delivered == 0 { result.state = "skipped"; result.error = "all_devices_revoked" }
-        return result
     }
 
     /// The daily brief line holds counts only (no titles, no project names), so it is sent whatever `showContent` says.
@@ -251,26 +236,11 @@ struct PushDelivery: Sendable {
         guard !devices.isEmpty else { return Result(state: "skipped", error: "no_device") }
         let line = try await DailyBriefService(user: user, db: db, clock: clock).build(format: "line").line
         let badge = prefs.badge ? await badge(for: user) : nil
-        var result = Result(state: "sent")
-        var retry: String?, permanent: String?
-        for device in devices {
+        return try await fanOut(row, to: devices) { device in
             let de = PushContent.isGerman(device.locale)
-            let message = PushMessage(title: de ? "Tagesbericht" : "Daily brief", body: line, kind: "daily_brief", taskID: nil, projectID: nil,
+            return PushMessage(title: de ? "Tagesbericht" : "Daily brief", body: line, kind: "daily_brief", taskID: nil, projectID: nil,
                 subjectID: nil, badge: badge, threadID: nil, category: "TODO_DAILY_BRIEF", priority: 5, ttl: 12 * 3600)
-            let outcome = await sender.send(to: device, payload: try message.payload(), priority: message.priority, ttl: message.ttl, collapseKey: row.dedupeKey)
-            switch outcome {
-            case .delivered: result.delivered += 1
-            case .revoke: device.revokedAt = Date(); try await device.save(on: db); result.revoked += 1
-            case .retry(let why): retry = why
-            case .permanent(let why): permanent = why
-            }
         }
-        if let retry, row.attempts + 1 < Self.maxAttempts {
-            return Result(state: "pending", error: retry, retryAfter: Self.backoff(attempt: row.attempts + 1), revoked: result.revoked, delivered: result.delivered)
-        }
-        if let why = retry ?? permanent, result.delivered == 0 { result.state = "failed"; result.error = why }
-        else if result.delivered == 0 { result.state = "skipped"; result.error = "all_devices_revoked" }
-        return result
     }
 
     /// Project chat message (`PushChatEvent`): rights, the comment and (without a mention) the opt-in are checked again.
@@ -290,18 +260,26 @@ struct PushDelivery: Sendable {
         let devices = try await PushDevice.query(on: db).filter(\.$userID == row.userID).filter(\.$revokedAt == nil).sort(\.$id).all()
         guard !devices.isEmpty else { return Result(state: "skipped", error: "no_device") }
         let badge = prefs.badge ? await badge(for: user) : nil
-        var result = Result(state: "sent")
-        var retry: String?, permanent: String?
-        for device in devices {
+        return try await fanOut(row, to: devices) { device in
             let de = PushContent.isGerman(device.locale)
             let name = PushContent.clip(project.name, 80)
             let title = event.mention ? (prefs.showContent ? (de ? "Erwähnt: " : "Mentioned: ") + name : (de ? "Du wurdest erwähnt" : "You were mentioned"))
                 : (prefs.showContent ? (de ? "Projekt-Chat: " : "Project chat: ") + name : (de ? "Neue Nachricht im Projekt-Chat" : "New project chat message"))
             let text = event.mention ? (de ? "Im Projekt-Chat hat dich jemand erwähnt." : "Somebody mentioned you in the project chat.")
                 : (de ? "Im Projekt-Chat gibt es eine neue Nachricht." : "The project chat has a new message.")
-            let message = PushMessage(title: title, body: text, kind: "chat", taskID: nil, projectID: event.projectID, subjectID: event.subjectID,
+            return PushMessage(title: title, body: text, kind: "chat", taskID: nil, projectID: event.projectID, subjectID: event.subjectID,
                 badge: badge, threadID: event.projectID.uuidString, category: "TODO_CHAT", priority: event.mention ? 10 : 5, ttl: 12 * 3600)
-            let outcome = await sender.send(to: device, payload: try message.payload(), priority: message.priority, ttl: message.ttl, collapseKey: row.dedupeKey)
+        }
+    }
+
+    /// Sends one row to every device of the account: dead tokens are revoked, transient failures retried with backoff.
+    private func fanOut(_ row: PushOutbox, to devices: [PushDevice], message: (PushDevice) -> PushMessage) async throws -> Result {
+        var result = Result(state: "sent")
+        var retry: String?, permanent: String?
+        for device in devices {
+            let message = message(device)
+            let outcome = await sender.send(to: device, payload: try message.payload(), priority: message.priority,
+                                            ttl: message.ttl, collapseKey: row.dedupeKey)
             switch outcome {
             case .delivered: result.delivered += 1
             case .revoke: device.revokedAt = Date(); try await device.save(on: db); result.revoked += 1
@@ -317,11 +295,44 @@ struct PushDelivery: Sendable {
         return result
     }
 
+    /// Who asks for which role in which project. These three are always named, whatever `showContent` says: without them
+    /// the manager cannot tell what waits (like the connection name of a sign-in confirmation).
+    static func roleRequestText(name: String, project: String, role: ProjectRole, german de: Bool) -> (title: String, body: String) {
+        let who = PushContent.clip(name, 60), where_ = PushContent.clip(project, 80)
+        let asked = role == .edit ? (de ? "Bearbeiten" : "Edit") : (de ? "Kommentieren" : "Comment")
+        return de ? ("Rollenanfrage: \(where_)", "\(who) fragt im Projekt „\(where_)“ die Rolle „\(asked)“ an.")
+                  : ("Role request: \(where_)", "\(who) asks for the “\(asked)” role in the project “\(where_)”.")
+    }
+
+    /// Role request (`PushRoleEvent`): still open as announced, and the recipient still manages the project. The tap uses
+    /// `kind: comment` without a task, which the app opens as the project (where the shares are changed).
+    private func deliverRoleRequest(_ row: PushOutbox, event: PushRoleEvent, user: User, prefs: PushPrefsDTO) async throws -> Result {
+        guard let ask = try await RoleRequest.find(event.subjectID, on: db), ask.role == event.role, let asked = ProjectRole(rawValue: ask.role),
+              let project = try await Project.find(event.projectID, on: db),
+              try await ChatService.manages(user, project, on: db),
+              try await ChatService.isUnanswered(userID: ask.userID, asked: asked, project, on: db) else {
+            return Result(state: "skipped", error: "no_longer_relevant")
+        }
+        let devices = try await PushDevice.query(on: db).filter(\.$userID == row.userID).filter(\.$revokedAt == nil).sort(\.$id).all()
+        guard !devices.isEmpty else { return Result(state: "skipped", error: "no_device") }
+        let name = try await displayNames([ask.userID], on: db)[ask.userID] ?? "?"
+        let badge = prefs.badge ? await badge(for: user) : nil
+        return try await fanOut(row, to: devices) { device in
+            let text = Self.roleRequestText(name: name, project: project.name, role: asked, german: PushContent.isGerman(device.locale))
+            return PushMessage(title: text.title, body: text.body, kind: "comment", taskID: nil, projectID: event.projectID,
+                subjectID: event.subjectID, badge: badge, threadID: event.projectID.uuidString, category: "TODO_ROLE_REQUEST",
+                priority: 10, ttl: 24 * 3600)
+        }
+    }
+
     func deliver(_ row: PushOutbox) async throws -> Result {
         guard let user = try await User.find(row.userID, on: db) else { return Result(state: "skipped", error: "account_gone") }
         let prefs = try await PushService.prefs(of: row.userID, on: db)
         guard prefs.categories[row.category] == true else { return Result(state: "skipped", error: "category_disabled") }
         if row.category == PushCategory.dailyBrief.rawValue { return try await deliverDailyBrief(row, user: user, prefs: prefs) }
+        if let data = row.payload.data(using: .utf8), let ask = try? JSONDecoder().decode(PushRoleEvent.self, from: data), ask.kind == "role_request" {
+            return try await deliverRoleRequest(row, event: ask, user: user, prefs: prefs)
+        }
         if row.category == PushCategory.confirmations.rawValue { return try await deliverConfirmation(row, user: user, prefs: prefs) }
         if let data = row.payload.data(using: .utf8), let chat = try? JSONDecoder().decode(PushChatEvent.self, from: data), chat.kind == "chat" {
             return try await deliverChat(row, event: chat, user: user, prefs: prefs)
@@ -333,26 +344,9 @@ struct PushDelivery: Sendable {
         let devices = try await PushDevice.query(on: db).filter(\.$userID == row.userID).filter(\.$revokedAt == nil).sort(\.$id).all()
         guard !devices.isEmpty else { return Result(state: "skipped", error: "no_device") }
         let badge = prefs.badge ? await badge(for: user) : nil
-        var result = Result(state: "sent")
-        var retry: String?, permanent: String?
-        for device in devices {
-            let message = PushContent.message(for: event, category: row.category, task: task, detail: detail,
+        return try await fanOut(row, to: devices) { device in
+            return PushContent.message(for: event, category: row.category, task: task, detail: detail,
                                               showContent: prefs.showContent, locale: device.locale, badge: badge)
-            let outcome = await sender.send(to: device, payload: try message.payload(), priority: message.priority,
-                                            ttl: message.ttl, collapseKey: row.dedupeKey)
-            switch outcome {
-            case .delivered: result.delivered += 1
-            case .revoke:
-                device.revokedAt = Date(); try await device.save(on: db); result.revoked += 1
-            case .retry(let why): retry = why
-            case .permanent(let why): permanent = why
-            }
         }
-        if let retry, row.attempts + 1 < Self.maxAttempts {
-            return Result(state: "pending", error: retry, retryAfter: Self.backoff(attempt: row.attempts + 1), revoked: result.revoked, delivered: result.delivered)
-        }
-        if let why = retry ?? permanent, result.delivered == 0 { result.state = "failed"; result.error = why }
-        else if result.delivered == 0 { result.state = "skipped"; result.error = "all_devices_revoked" }
-        return result
     }
 }
