@@ -12,8 +12,9 @@
 </script>
 
 {#if items.length > 0}
-	<section class="flex flex-col gap-2" aria-labelledby="chat-for-you-title" data-testid="chat-for-you">
-		<h3 id="chat-for-you-title" class="text-muted-foreground text-xs font-semibold tracking-wide uppercase">{t('chat.forYou.title', { count: items.length })}</h3>
+	<section class="mt-2 flex flex-col gap-2" aria-labelledby="chat-for-you-title" data-testid="chat-for-you">
+		<h4 id="chat-for-you-title" class="text-sm font-semibold">{t('chat.forYou.title', { count: items.length })}</h4>
+		<p class="text-muted-foreground -mt-1 text-xs">{t('chat.forYou.explain')}</p>
 		{#each items as e (`${e.projectID}:${e.key}`)}
 			<div class="bg-card flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border p-3" data-testid="chat-for-you-item">
 				<div class="min-w-0 flex-1">

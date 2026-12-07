@@ -278,7 +278,11 @@ struct PushDelivery: Sendable {
     private func deliverChat(_ row: PushOutbox, event: PushChatEvent, user: User, prefs: PushPrefsDTO) async throws -> Result {
         guard let project = try? await ProjectAccess(user: user, db: db).project(event.projectID, role: .read),
               try await ProjectComment.find(event.subjectID, on: db) != nil else { return Result(state: "skipped", error: "no_longer_relevant") }
-        if !event.mention {
+        if event.mention {
+            let off = try await ChatPref.query(on: db).filter(\.$userID == row.userID).filter(\.$projectID == event.projectID)
+                .filter(\.$notifyMentions == false).count() > 0
+            guard !off else { return Result(state: "skipped", error: "no_longer_relevant") }
+        } else {
             let on = try await ChatPref.query(on: db).filter(\.$userID == row.userID).filter(\.$projectID == event.projectID)
                 .filter(\.$notifyProjectChat == true).count() > 0
             guard on else { return Result(state: "skipped", error: "no_longer_relevant") }

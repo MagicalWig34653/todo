@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { ApiError, type ChatThread, type ChatThreads, type ChatUnread } from '../src/lib/api';
+import { ApiError, type ChatThread, type ChatThreads, type ChatUnread, type FeedItem, type Question } from '../src/lib/api';
 import {
 	announceNew, applyRead, applyReadToUnread, cardKey, chatTime, classifySendError, filterThreads, forYouTotal, lastLine, orderThreads, pickThread,
-	questionHeadText, questionsOpenText, rolesRule, taskIDOfKey, threadHint, unreadOf, unreadText, type ChatMessage
+	questionForMe, questionHeadText, questionsOpenText, roleRequestFor, eventLine, timeline, senderLine, rolesRule, taskIDOfKey, threadHint, unreadOf, unreadText, type ChatMessage
 } from '../src/lib/chat';
 import { t } from '../src/lib/i18n/index';
 
@@ -159,5 +159,69 @@ describe('wording is the concept wording', () => {
 		expect(t('chat.failed')).toBe('Nicht gesendet: Der Server hat nicht geantwortet. Dein Text bleibt hier stehen.');
 		expect(t('chat.sentHint', { time: '19:42' })).toBe('Gesendet 19:42 · Der Agent liest das bei seinem nächsten Schritt.');
 		expect(t('chat.empty')).toBe('Noch keine Nachrichten in diesem Projekt. Schreib die erste Nachricht ans Team. Gespräche an Karten erscheinen hier von selbst.');
+	});
+});
+
+// ---- Nachforderung f-5270e5cd -------------------------------------------------------------------------------------
+const ME = '3AAAB03D-997B-4C08-80CB-9FBD69226677';
+const question = (o: Partial<Question> = {}): Question => ({ id: 'q1', taskID: T1, askedByType: 'Integration', prompt: 'Weiter?', options: [], blocking: false, state: 'open', version: 1, ...o });
+
+describe('B1/B2 question head', () => {
+	it('"deine" only when the question is addressed to the person themselves (B1)', () => {
+		expect(questionForMe(question({ assigneeID: ME }), ME)).toBe(true);
+		expect(questionForMe(question({ assigneeID: ME.toLowerCase() }), ME)).toBe(true);
+		expect(questionForMe(question({ assigneeID: null }), ME)).toBe(false);
+		expect(questionForMe(question({ assigneeID: T2 }), ME)).toBe(false);
+		expect(questionForMe(question(), undefined)).toBe(false);
+	});
+	it('a person asking is named without "(Agent)", an agent keeps it (B2)', () => {
+		expect(questionHeadText('Anna Eigentum', false, true)).toBe('Rückfrage von Anna Eigentum · wartet auf eine Entscheidung');
+		expect(questionHeadText('Anna Eigentum', true, true)).toBe('Rückfrage von Anna Eigentum · wartet auf deine Entscheidung');
+		expect(questionHeadText('Claude', false, false)).toBe('Rückfrage von Claude (Agent) · wartet auf eine Entscheidung');
+		expect(questionHeadText(null, false, true)).toBe('Rückfrage von Jemand · wartet auf eine Entscheidung');
+	});
+	it('sender line: person without suffix, agent with, "Du" for yourself, and a blank before the time (B8)', () => {
+		expect(senderLine({ authorName: 'Anna', authorKind: 'person' }, 'Lino', 'Heute, 18:43')).toBe('Anna · Heute, 18:43');
+		expect(senderLine({ authorName: 'Lino', authorKind: 'person' }, 'Lino', 'Heute, 18:43')).toBe('Du · Heute, 18:43');
+		expect(senderLine({ authorName: 'Claude', authorKind: 'agent' }, 'Lino', '')).toBe('Claude (Agent)');
+	});
+});
+
+describe('B3 role request', () => {
+	it('asks for the role the blocked conversation needs, nothing where writing is allowed', () => {
+		expect(roleRequestFor(thread({ kind: 'project', canWrite: false }), 'read')).toBe('edit');
+		expect(roleRequestFor(thread({ kind: 'project', canWrite: false }), 'comment')).toBe('edit');
+		expect(roleRequestFor(card(T1, { canWrite: false }), 'read')).toBe('comment');
+		expect(roleRequestFor(card(T1, { canWrite: true }), 'comment')).toBeNull();
+		expect(roleRequestFor(thread({ kind: 'project', canWrite: true }), 'edit')).toBeNull();
+	});
+	it('the button words follow the concept', () => {
+		expect(t('chat.roleRequest.edit')).toBe('Rolle ‚Bearbeiten‘ anfragen');
+		expect(t('chat.roleRequest.comment')).toBe('Rolle ‚Kommentieren‘ anfragen');
+		expect(t('chat.roleRequest.sent', { role: 'Bearbeiten' })).toBe('Angefragt: Rolle ‚Bearbeiten‘. Die Verwaltung des Projekts sieht deine Anfrage.');
+	});
+});
+
+describe('B4 event lines in the project chat', () => {
+	const item = (kind: string, o: Partial<FeedItem> = {}): FeedItem => ({ id: `e-${kind}`, source: 'task', projectID: P, projectName: 'Chatraum', taskID: T1, taskTitle: 'Deploy prüfen', sequence: 1, actorType: 'Integration', actorID: T2, actorName: 'Claude', kind, createdAt: '2026-12-05T18:52:00Z', ...o });
+	it('review, question and done become one calm line each; everything else stays out', () => {
+		expect(eventLine(item('review.requested'))).toBe('Claude (Agent) hat ein Review angefragt: #Deploy prüfen');
+		expect(eventLine(item('question.asked', { actorType: 'Person', actorName: 'Anna' }))).toBe('Anna hat eine Rückfrage gestellt: #Deploy prüfen');
+		expect(eventLine(item('task.status_changed', { actorType: 'Person', actorName: 'Anna' }), { done: true })).toBe('Anna hat die Karte erledigt: #Deploy prüfen');
+		expect(eventLine(item('task.status_changed'), { done: false })).toBeNull();
+		expect(eventLine(item('task.status_changed'))).toBeNull();
+		expect(eventLine(item('comment.created'))).toBeNull();
+		expect(eventLine(item('progress.posted'))).toBeNull();
+	});
+	it('an event on a card the person may not read shows "Karte ohne Zugriff"', () => {
+		expect(eventLine(item('review.requested', { taskTitle: null }))).toBe('Claude (Agent) hat ein Review angefragt: Karte ohne Zugriff');
+	});
+	it('the timeline merges messages and events by time', () => {
+		const msgs: ChatMessage[] = [
+			{ id: 'm1', authorID: ME, authorName: 'Lino', authorKind: 'person', body: 'Hallo', createdAt: '2026-12-05T18:00:00Z' },
+			{ id: 'm2', authorID: ME, authorName: 'Lino', authorKind: 'person', body: 'Danke', createdAt: '2026-12-05T19:00:00Z' }
+		];
+		const out = timeline(msgs, [item('review.requested')]);
+		expect(out.map((x) => (x.type === 'message' ? x.message.id : x.id))).toEqual(['m1', 'e-review.requested', 'm2']);
 	});
 });

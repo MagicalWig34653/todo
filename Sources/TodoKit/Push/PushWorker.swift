@@ -411,6 +411,13 @@ struct PushTriggers: Sendable {
         return count
     }
 
+    /// People who switched mentions (or, with `mentions: false`, replies) off for this project in the chat settings.
+    private func muted(_ projectID: UUID, mentions: Bool) async throws -> Set<UUID> {
+        let query = ChatPref.query(on: db).filter(\.$projectID == projectID)
+        if mentions { query.filter(\.$notifyMentions == false) } else { query.filter(\.$notifyReplies == false) }
+        return Set(try await query.all(\.$userID))
+    }
+
     /// New card comments: people named with `@[Name](user:<id>)` (category `mentions`), then the task owner and everybody who
     /// commented on the task before (category `comments`). Never the author; a named person is told once, by the mention.
     private func comments() async throws -> Int {
@@ -424,7 +431,8 @@ struct PushTriggers: Sendable {
             func isAuthor(_ c: Candidate) -> Bool { e.actorType == .person && e.actorID == c.id }
             var told = Set<UUID>()
             let mentioned = try await TaskComment.find(commentID, on: db).map { ChatMentions.userIDs(in: $0.body) } ?? []
-            for c in named where mentioned.contains(c.id) && !isAuthor(c) {
+            let noMentions = try await muted(task.projectID, mentions: true), noReplies = try await muted(task.projectID, mentions: false)
+            for c in named where mentioned.contains(c.id) && !isAuthor(c) && !noMentions.contains(c.id) {
                 guard await canRead(c.user, taskID, role: .read) != nil else { continue }
                 told.insert(c.id)
                 let event = PushEvent(kind: "mention", taskID: taskID, projectID: task.projectID, subjectID: commentID, at: nil)
@@ -434,7 +442,7 @@ struct PushTriggers: Sendable {
             var participants: Set<UUID> = [task.ownerID]
             for prior in try await ActivityEvent.query(on: db).filter(\.$taskID == taskID).filter(\.$kind == "comment.created")
                 .filter(\.$actorType == .person).all() { participants.insert(prior.actorID) }
-            for c in who where participants.contains(c.id) && !isAuthor(c) && !told.contains(c.id) {
+            for c in who where participants.contains(c.id) && !isAuthor(c) && !told.contains(c.id) && !noReplies.contains(c.id) {
                 guard await canRead(c.user, taskID, role: .read) != nil else { continue }
                 let event = PushEvent(kind: "comment", taskID: taskID, projectID: task.projectID, subjectID: commentID, at: nil)
                 if try await enqueue(c.id, .comments, event, key: "comment:\(commentID)") { count += 1 }
@@ -458,7 +466,8 @@ struct PushTriggers: Sendable {
             func mayRead(_ c: Candidate) async -> Bool { (try? await ProjectAccess(user: c.user, db: db).project(projectID, role: .read)) != nil }
             let mentioned = ChatMentions.userIDs(in: comment.body)
             var told = Set<UUID>()
-            for c in named where mentioned.contains(c.id) && !isAuthor(c) {
+            let noMentions = try await muted(projectID, mentions: true)
+            for c in named where mentioned.contains(c.id) && !isAuthor(c) && !noMentions.contains(c.id) {
                 guard await mayRead(c) else { continue }
                 told.insert(c.id)
                 let payload = String(decoding: try JSONEncoder().encode(PushChatEvent(projectID: projectID, subjectID: commentID, mention: true)), as: UTF8.self)

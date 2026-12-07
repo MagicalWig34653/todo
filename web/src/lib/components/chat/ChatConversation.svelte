@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
-	import { api, ApiError, type ChatThread, type Project, type Question, type Role } from '#lib/api.js';
-	import { announceNew, chatTime, clockTime, classifySendError, fromProjectComment, fromTaskComment, senderName, taskIDOfKey, threadHint, type ChatMessage, type Outgoing } from '#lib/chat.js';
+	import { api, ApiError, type ChatRoleAsk, type ChatThread, type FeedItem, type Project, type Question, type Role } from '#lib/api.js';
+	import { announceNew, chatTime, clockTime, classifySendError, fromProjectComment, fromTaskComment, questionForMe, roleRequestFor, senderLine, taskIDOfKey, threadHint, timeline, type ChatMessage, type Outgoing } from '#lib/chat.js';
 	import { auth } from '#lib/auth.svelte.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { can } from '#lib/access.js';
@@ -18,12 +18,14 @@
 		thread: ChatThread;
 		role: Role;
 		online: boolean;
+		/** The role the person asked for already (from the server), if any. */
+		roleRequest?: ChatRoleAsk | null;
 		/** A message was stored: the list refetches (last message, order). */
 		onsent: () => void;
 		/** Phone: back to the list. */
 		onback?: () => void;
 	}
-	let { project, thread, role, online, onsent, onback }: Props = $props();
+	let { project, thread, role, online, roleRequest = null, onsent, onback }: Props = $props();
 
 	const taskID = $derived(thread.kind === 'card' ? taskIDOfKey(thread.key) : null);
 	const selfID = $derived(auth.user?.id);
@@ -34,9 +36,21 @@
 	let body = $state('');
 	let announcement = $state('');
 	let scroller = $state<HTMLElement | null>(null);
+	/** Project chat only: review, question and done lines of the project between the messages (concept 10.3). */
+	let events = $state<FeedItem[]>([]);
+	let doneTasks = $state<ReadonlySet<string>>(new Set());
 
 	async function fetchMessages(): Promise<ChatMessage[]> {
 		return taskID ? (await api.listComments(taskID)).map(fromTaskComment) : (await api.listProjectComments(project.id)).map(fromProjectComment);
+	}
+	async function fetchEvents() {
+		if (taskID) return;
+		const items = (await api.feed({ projectID: project.id, limit: 50 })).items.filter((e) => ['review.requested', 'question.asked', 'task.status_changed'].includes(e.kind));
+		if (items.some((e) => e.kind === 'task.status_changed')) {
+			const done = new Set((await api.listTasks(project.id)).filter((x) => x.status === 'done').map((x) => x.id));
+			if (!sameList([...done], [...doneTasks])) doneTasks = done;
+		}
+		if (!sameList(items, events)) events = items;
 	}
 	async function fetchQuestions() {
 		if (!taskID || thread.openQuestions === 0) return [];
@@ -47,6 +61,7 @@
 			messages = await fetchMessages();
 			loadFailed = false;
 			questions = await fetchQuestions().catch(() => questions);
+			void fetchEvents().catch(() => undefined);
 		} catch {
 			loadFailed = true;
 		}
@@ -62,6 +77,7 @@
 		}
 		const q = await fetchQuestions().catch(() => questions);
 		if (!sameList(q, questions)) questions = q;
+		await fetchEvents().catch(() => undefined);
 	}
 	onMount(() => {
 		void load();
@@ -126,6 +142,29 @@
 	const openCard = () => taskID && cardDetail.open({ type: 'task', id: taskID });
 	const title = $derived(thread.kind === 'project' ? t('chat.projectChat') : thread.title);
 	const selfName = $derived(auth.user?.displayName);
+	const entries = $derived(timeline(messages ?? [], events, doneTasks));
+	const people = $derived(directory.people(project.id).length);
+	const sub = $derived(thread.kind === 'card' ? t('chat.cardSub') : people > 1 ? t('chat.projectSubMany', { count: people }) : people === 1 ? t('chat.projectSubOne') : t('chat.projectSub'));
+
+	// Blocked by the role: the way forward is asking for it (concept 10.3).
+	const ask = $derived(roleRequestFor(thread, role));
+	let asked = $state<ChatRoleAsk | null>(null);
+	let askFailed = $state(false);
+	let asking = $state(false);
+	const alreadyAsked = $derived(asked ?? roleRequest);
+	async function requestRole() {
+		if (!ask || asking) return;
+		asking = true;
+		askFailed = false;
+		try {
+			asked = (await api.requestChatRole(project.id, ask)).role ?? ask;
+		} catch {
+			askFailed = true;
+		} finally {
+			asking = false;
+		}
+	}
+	onMount(() => void directory.load(project.id).catch(() => undefined));
 </script>
 
 <div class="flex h-full min-h-0 flex-col" data-testid="chat-conversation" data-thread={thread.key}>
@@ -135,7 +174,7 @@
 		{/if}
 		<div class="min-w-0 flex-1">
 			<h3 class="truncate text-base font-bold" data-testid="chat-title">{title}</h3>
-			<p class="text-muted-foreground truncate text-xs">{thread.kind === 'card' ? t('chat.cardSub') : t('chat.projectSub')}</p>
+			<p class="text-muted-foreground truncate text-xs">{sub}</p>
 		</div>
 		{#if taskID}<Button variant="outline" size="sm" data-testid="chat-open-card" onclick={openCard}>{t('chat.openCard')}</Button>{/if}
 	</header>
@@ -154,12 +193,17 @@
 		{:else if messages.length === 0 && outbox.length === 0}
 			<p class="text-muted-foreground max-w-md text-sm" data-testid="chat-empty">{thread.kind === 'project' ? t('chat.empty') : t('chat.emptyThread')}</p>
 		{/if}
-		{#each messages ?? [] as m (m.id)}
-			{@const mine = m.authorID === selfID && m.authorKind === 'person'}
-			<div class={['flex max-w-[85%] flex-col gap-0.5 rounded-2xl px-3 py-2', mine ? 'bg-ui-accent-soft self-end' : 'bg-muted self-start']} data-testid="chat-message" data-mine={mine}>
-				<span class="text-muted-foreground text-xs font-semibold" data-testid="chat-author">{senderName(m, selfName)}<span class="font-normal"> · {chatTime(m.createdAt)}</span></span>
-				<ChatBody body={m.body} />
-			</div>
+		{#each entries as entry (entry.type === 'message' ? entry.message.id : `event:${entry.id}`)}
+			{#if entry.type === 'event'}
+				<p class="text-muted-foreground self-center px-2 text-center text-xs [overflow-wrap:anywhere]" data-testid="chat-event">{entry.text}</p>
+			{:else}
+				{@const m = entry.message}
+				{@const mine = m.authorID === selfID && m.authorKind === 'person'}
+				<div class={['flex max-w-[85%] flex-col gap-0.5 rounded-2xl px-3 py-2', mine ? 'bg-ui-accent-soft self-end' : 'bg-muted self-start']} data-testid="chat-message" data-mine={mine}>
+					<span class="text-muted-foreground text-xs font-semibold" data-testid="chat-author">{senderLine(m, selfName, chatTime(m.createdAt))}</span>
+					<ChatBody body={m.body} />
+				</div>
+			{/if}
 		{/each}
 		{#if lastOwn}
 			<p class="text-muted-foreground self-end text-xs" data-testid="chat-sent">{t(thread.kind === 'card' ? 'chat.sentHint' : 'chat.sentHintProject', { time: clockTime(lastOwn.createdAt) })}</p>
@@ -181,13 +225,23 @@
 			</div>
 		{/each}
 		{#each questions as q (q.id)}
-			<ChatQuestion question={q} forMe={thread.openQuestionForMe} canAnswer={can(role, 'comment')} onopen={openCard} />
+			<ChatQuestion question={q} forMe={questionForMe(q, selfID)} canAnswer={can(role, 'comment')} onopen={openCard} />
 		{/each}
 	</div>
 
 	<div class="border-t p-3 pb-[max(0.75rem,var(--safe-bottom))]">
 		{#if hint}
-			<p class="bg-muted/60 rounded-xl p-3 text-sm" data-testid="chat-hint">{hint}</p>
+			<div class="bg-muted/60 flex flex-col items-start gap-2 rounded-xl p-3 text-sm">
+				<p data-testid="chat-hint">{hint}</p>
+				{#if ask}
+					{#if alreadyAsked && (alreadyAsked === 'edit' || alreadyAsked === ask)}
+						<p class="text-muted-foreground text-xs" role="status" data-testid="chat-role-asked">{t('chat.roleRequest.sent', { role: t(`chat.roleName.${alreadyAsked}`) })}</p>
+					{:else}
+						<Button size="sm" variant="outline" disabled={asking} data-testid="chat-role-request" onclick={requestRole}>{t(`chat.roleRequest.${ask}`)}</Button>
+					{/if}
+					{#if askFailed}<p class="text-destructive text-xs" role="alert">{t('chat.roleRequest.failed')}</p>{/if}
+				{/if}
+			</div>
 		{:else}
 			<ChatComposer
 				bind:value={body}

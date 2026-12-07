@@ -13,7 +13,7 @@
 		onopen: () => void;
 	}
 	let { question, forMe, canAnswer, onopen }: Props = $props();
-	const head = $derived(questionHeadText(question.askedByName ?? question.askedByLabel, forMe));
+	const head = $derived(questionHeadText(question.askedByName ?? question.askedByLabel, forMe, question.askedByType === 'Person'));
 </script>
 
 <section class="border-ui-accent bg-background rounded-xl border p-3" aria-label={head} data-testid="chat-question">

@@ -1,5 +1,7 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { parseRefs } from '#lib/chatRefs.js';
+	import { mayReadCard } from '#lib/chatCardAccess.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { t } from '#lib/i18n/index.js';
 
@@ -9,12 +11,20 @@
 	 */
 	let { body }: { body: string } = $props();
 	const segments = $derived(parseRefs(body));
+	/** Cards the person may not read: the chip says so instead of showing a title that was typed by somebody else. */
+	let denied = $state<ReadonlySet<string>>(new Set());
+	onMount(() => {
+		let gone = false;
+		for (const id of new Set(segments.flatMap((s) => (s.kind === 'card' ? [s.id] : []))))
+			void mayReadCard(id).then((ok) => !ok && !gone && (denied = new Set([...denied, id])));
+		return () => (gone = true);
+	});
 	const chip = 'inline-flex max-w-full items-center rounded-md px-1.5 py-px align-baseline text-[0.8125rem] font-medium break-words';
 </script>
 
 <p class="text-sm break-words whitespace-pre-wrap [overflow-wrap:anywhere]" data-testid="chat-body">
 	{#each segments as s, i (i)}
-		{#if s.kind === 'text'}{s.text}{:else if s.kind === 'card'}<button
+		{#if s.kind === 'text'}{s.text}{:else if s.kind === 'card' && denied.has(s.id)}<span class="{chip} bg-muted text-muted-foreground" data-testid="chat-chip-denied">{t('chat.cardNoAccess')}</span>{:else if s.kind === 'card'}<button
 				type="button"
 				class="{chip} bg-ui-accent-soft text-ui-accent-ink hover:bg-ui-accent-soft/70 focus-visible:ring-ring/60 min-h-6 text-left underline-offset-2 outline-none hover:underline focus-visible:ring-2"
 				aria-label={t('chat.chip.card', { title: s.title })}

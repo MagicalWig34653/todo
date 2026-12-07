@@ -336,8 +336,6 @@
 <section class="flex flex-col gap-4" data-testid="for-you">
 	<PageHeader title={t('forYou.title')} description={t('forYou.hint')} testid="view-heading" />
 	{#if onnow}<NowEntry onopen={onnow} />{/if}
-	{#if onchat}<ChatForYou onopen={onchat} />{/if}
-
 	{#if unsupported}
 		<EmptyState title={t('forYou.unsupported')} icon={Sparkles} />
 		{#if onview}<ForYouMore {onview} />{/if}
@@ -345,7 +343,7 @@
 		<EmptyState title={t('forYou.empty')} icon={Sparkles}><p>{t('forYou.emptyHint')}</p></EmptyState>
 		{#if onview}<ForYouMore {onview} />{/if}
 	{:else if loaded}
-		{#if needs.length > 0 || mineCount > 0 || confirmationCards.length > 0 || bundleCards.length > 0 || accessRequests.length > 0}
+		{#if needs.length > 0 || mineCount > 0 || confirmationCards.length > 0 || bundleCards.length > 0 || accessRequests.length > 0 || (onchat && chatCount > 0)}
 			<div class="flex flex-col gap-2" data-testid="needs-you">
 				<div class="flex min-h-9 flex-wrap items-center justify-between gap-2">
 					<h3 class="text-muted-foreground flex items-baseline gap-2 text-xs font-semibold tracking-wide uppercase">
@@ -408,6 +406,8 @@
 				{#each segment === 'all' ? needs : [] as item (item.id)}
 					<SettleSlot keys={needKeys(item)}>{@render needCard(item)}</SettleSlot>
 				{/each}
+				<!-- Inside "Braucht dich" (concept 10.10), not above it. -->
+				{#if onchat}<ChatForYou onopen={onchat} />{/if}
 			</div>
 		{/if}
 		<!-- Further views below "Braucht dich", above the feed (B5). -->

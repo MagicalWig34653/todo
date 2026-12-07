@@ -103,14 +103,20 @@
 		return () => window.removeEventListener('popstate', pop);
 	});
 
-	// ---- notifications for all messages of the project chat ----------------------------------------------------------
-	let notifyOverride = $state<boolean | null>(null);
-	const notify = $derived(notifyOverride ?? data?.notifyProjectChat ?? false);
-	async function setNotify(on: boolean) {
-		const before = notify;
-		notifyOverride = on;
-		const ok = await attempt(() => api.setChatPrefs(projectID, on));
-		if (!ok) notifyOverride = before;
+	// ---- notifications of this project: all messages of the project chat, @ mentions, replies -----------------------------
+	type Switch = 'notifyProjectChat' | 'notifyMentions' | 'notifyReplies';
+	let override = $state<Partial<Record<Switch, boolean>>>({});
+	const switches = [
+		{ key: 'notifyMentions', label: 'chat.prefs.mentions', id: 'chat-notify-mentions' },
+		{ key: 'notifyReplies', label: 'chat.prefs.replies', id: 'chat-notify-replies' },
+		{ key: 'notifyProjectChat', label: 'chat.prefs.label', id: 'chat-notify' }
+	] as const;
+	const isOn = (key: Switch): boolean => override[key] ?? data?.[key] ?? key !== 'notifyProjectChat';
+	async function setSwitch(key: Switch, on: boolean) {
+		const before = isOn(key);
+		override = { ...override, [key]: on };
+		const ok = await attempt(() => api.setChatPrefs(projectID, { [key]: on }));
+		if (!ok) override = { ...override, [key]: before };
 	}
 </script>
 
@@ -133,16 +139,22 @@
 			{#if twoPane || !opened}
 				<aside class={['flex min-h-0 flex-col gap-3 overflow-y-auto p-2', twoPane && 'border-r']}>
 					<ChatThreadList threads={data.threads} selectedKey={selected.key} {filter} selfName={auth.user?.displayName} onfilter={(f) => (filter = f)} onpick={pick} />
-					<label class="mt-auto flex items-start gap-2 px-2.5 py-2 text-sm">
-						<Checkbox checked={notify} onchange={(e) => setNotify(e.currentTarget.checked)} data-testid="chat-notify" />
-						<span>{t('chat.prefs.label')}<span class="text-muted-foreground block text-xs">{t('chat.prefs.hint')}</span></span>
-					</label>
+					<fieldset class="mt-auto flex flex-col gap-1 px-2.5 py-2 text-sm">
+						<legend class="sr-only">{t('chat.prefs.group')}</legend>
+						{#each switches as sw (sw.key)}
+							<label class="flex items-start gap-2 py-1">
+								<Checkbox checked={isOn(sw.key)} onchange={(e) => setSwitch(sw.key, e.currentTarget.checked)} data-testid={sw.id} />
+								<span>{t(sw.label)}</span>
+							</label>
+						{/each}
+						<p class="text-muted-foreground text-xs">{t('chat.prefs.hint')}</p>
+					</fieldset>
 				</aside>
 			{/if}
 			{#if twoPane || opened}
 				<section class={[twoPane ? 'min-h-0' : 'bg-background fixed inset-0 z-40']} aria-label={t('chat.conversation', { title: selected.key === PROJECT_KEY ? t('chat.projectChat') : selected.title })}>
 					{#key selected.key}
-						<ChatConversation {project} thread={selected} role={data.role} {online} onsent={refresh} onback={twoPane ? undefined : back} />
+						<ChatConversation {project} thread={selected} role={data.role} {online} roleRequest={data.roleRequest ?? null} onsent={refresh} onback={twoPane ? undefined : back} />
 					{/key}
 				</section>
 			{/if}
