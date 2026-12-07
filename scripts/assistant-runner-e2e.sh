@@ -30,8 +30,11 @@ mk() { # name admin
   u=$(uuidgen | tr 'A-Z' 'a-z'); i=$(uuidgen | tr 'A-Z' 'a-z')
   sqlite3 "$scratch/e2e.sqlite" "INSERT INTO users (id, display_name, is_admin, created_at) VALUES ($(uuid_sql "$u"),'$1',$2,$now);
 INSERT INTO sessions (id, user_id, token_hash, expires_at, created_at) VALUES ($(uuid_sql "$i"),$(uuid_sql "$u"),'$h',$exp,$now);"
-  echo "$s"
+  echo "$s $u"
 }
-sess_admin=$(mk "Lino E2E" 1); sess_other=$(mk "Dritte Person" 0)
+set -- $(mk "Lino E2E" 1); sess_admin=$1; id_admin=$2
+set -- $(mk "Vaty E2E" 0); sess_vaty=$1; id_vaty=$2
+set -- $(mk "Dritte Person" 0); sess_other=$1
+export E2E_ID_ADMIN="$id_admin" E2E_ID_VATY="$id_vaty" E2E_SESSION_VATY="$sess_vaty"
 export E2E_RUNNER_BIN="$runner_bin" E2E_CLAUDE="$claude_bin"
 python3 scripts/assistant-runner-e2e.py "http://127.0.0.1:$port" "$sess_admin" "$sess_other" "$scratch"
