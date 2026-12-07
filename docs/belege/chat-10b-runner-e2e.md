@@ -1,6 +1,6 @@
 # Chat 10b: echter Ablauf mit echtem Runner und echtem claude (07.12.2026)
 
-Stand: Hauptrepository 114ea2d9, Runner todo-apple 9644f92, 2.1.336 (Claude Code).
+Stand: Hauptrepository 518c5dca, Runner todo-apple 9644f92, 2.1.336 (Claude Code).
 Befehl: `TODO_RUNNER_BIN=<todo-runner> scripts/assistant-runner-e2e.sh` (leere SQLite, Testkonten).
 
 ```
@@ -17,7 +17,7 @@ ok   state waiting / runner_offline
 ok   runner paired
 ok   runner online with capability
 ok   the real claude answered the stored question
-answer: In diesem Projekt ist eine Karte offen: mit dem Titel „Mockups fürs Handy ergänzen <Merkzeichen>“.
+answer: In diesem Projekt ist die Karte mit dem Titel „Mockups fürs Handy ergänzen <Merkzeichen>“ offen.
 ok   answer is not empty and names the card
 ok   source chip points at the card
 ok   question is answered
@@ -38,7 +38,7 @@ ok   earlier conversation listed
 ok   other account cannot read it (403, no access)
 ok   delete conversation
 ok   no content of the questions left in claude folders, runner folder or runner log
-searched: ~/.claude, /private/tmp/claude-501/assistant-e2e-f958/runner-home, /private/tmp/claude-501/assistant-e2e-f958/runner.log, ~/.claude-swap-backup/sessions/4-<konto>
+searched: ~/.claude, /private/tmp/claude-501/assistant-e2e-f958b/runner-home, /private/tmp/claude-501/assistant-e2e-f958b/runner.log, ~/.claude-swap-backup/sessions/4-<konto>
 runner.log:
 
 
