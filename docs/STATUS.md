@@ -4,7 +4,8 @@
 
 - Vier rote Chromium-Specs: `account-lock`, `assistant`, `question-overflow`, `voice-privacy`. Drei Produktfehler behoben, siehe entscheidungen.md.
 - `assistant` ist nur unter Linux rot (klassischer Scrollbalken); lokal im Container `mcr.microsoft.com/playwright:v1.65.0-noble` nachgestellt.
-- Lokal (Linux-Chromium-Container, Image `sha-f460274` + neuer PWA-Build): die vier Specs und 16 angrenzende grün (`assistant` 15/15), svelte-check 0 Fehler, vitest 1357.
+- Lokal (Linux-Chromium-Container, Image `sha-f460274` + neuer PWA-Build): die vier Specs und 13 angrenzende grün (`assistant` 15/15), svelte-check 0 Fehler, vitest 1357.
+- Gemergt mit PR #131 (`43acb3d`); E2E auf main grün: https://github.com/MagicalWig34653/todo/actions/runs/47887551280
 - Offen: Projektseite bei 320 px und 200 % Schrift scrollt waagerecht (Kopfzeile und Reiter; auch ohne „Assistent“ 112 px, mit 288 px). Kein Test, eigene Karte.
 
 ## 07.12.2026: Chat 10b auf aktuellen main (nach PR #113), Kopfzeile geteilt (Karte `18182C9A`, f-958c4608)
