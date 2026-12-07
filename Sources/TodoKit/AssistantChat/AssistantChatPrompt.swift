@@ -175,4 +175,22 @@ enum AssistantPrompt {
         }
         return result
     }
+
+    /// The answer as the person reads it: short ids are internal. A known `#id` becomes the title in quotes, or disappears
+    /// (with its brackets) when the title already stands in the text or it names a project. Unknown `#…` stays.
+    static func readable(_ text: String, candidates: [AssistantCandidate]) -> String {
+        var out = text
+        for c in candidates {
+            let ref = "#" + c.short
+            let replacement = c.kind == "task" && !text.contains(c.title) ? "„\(c.title)“" : ""
+            if replacement.isEmpty {
+                for pattern in [" (\(ref))", "\(ref) ", " \(ref)", ref] {
+                    out = out.replacingOccurrences(of: pattern, with: "", options: .caseInsensitive)
+                }
+            } else {
+                out = out.replacingOccurrences(of: ref, with: replacement, options: .caseInsensitive)
+            }
+        }
+        return out
+    }
 }

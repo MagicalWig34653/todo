@@ -275,6 +275,17 @@ final class AssistantChatTests: XCTestCase {
         }
     }
 
+    /// The person never sees the internal short ids: the card title stands in, or the reference goes when the title is there.
+    func testAnswerTextCarriesNoShortIDs() {
+        let card = UUID(uuidString: "014D97B9-0000-0000-0000-000000000000")!, project = UUID(uuidString: "83CB4915-0000-0000-0000-000000000000")!
+        let candidates = [AssistantCandidate(kind: "task", id: card, title: "Girlanden besorgen", projectID: project),
+                          AssistantCandidate(kind: "project", id: project, title: "Gartenfest", projectID: project)]
+        XCTAssertEqual(AssistantPrompt.readable("Offen ist (#83cb4915) die Karte #014d97b9 „Girlanden besorgen“.", candidates: candidates),
+                       "Offen ist die Karte „Girlanden besorgen“.")
+        XCTAssertEqual(AssistantPrompt.readable("Es fehlt #014d97b9.", candidates: candidates), "Es fehlt „Girlanden besorgen“.")
+        XCTAssertEqual(AssistantPrompt.readable("Farbe #ff0000aa bleibt.", candidates: candidates), "Farbe #ff0000aa bleibt.")
+    }
+
     func testRunnerClaimsAnswersWithSources() async throws {
         try await run { t in
             let a = try await ready(t)

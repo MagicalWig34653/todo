@@ -83,7 +83,7 @@
 		}
 		try {
 			const open = await api.listQuestions({ projectID, state: 'open', limit: 100 });
-			const mine = open.filter((q) => (context.kind === 'task' ? q.taskID === context.id : questionForMe(q, selfID)));
+			const mine = open.filter((q) => (context.kind === 'task' ? q.taskID === context.id : !q.assigneeID || questionForMe(q, selfID)));
 			if (!sameList(mine, questions)) questions = mine;
 		} catch {
 			/* the box is a help, the conversation works without it */

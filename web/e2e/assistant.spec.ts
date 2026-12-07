@@ -303,3 +303,14 @@ test('administration: take an account out again; administrators cannot be remove
 	await openPanel(b);
 	await expect(panel(b).getByTestId('assistant-blocked')).toBeVisible();
 });
+
+test('an open question of an agent stands in its own box and leads to the card', async () => {
+	const card = ((await api(a, 'post', '/v1/tasks', { projectID, title: 'Einladungen verschicken' })) as { id: string }).id;
+	await api(a, 'post', `/v1/tasks/${card}/questions`, { prompt: 'Soll ich die Einladungen per Post oder per Mail schicken?', options: ['Per Post', 'Per Mail'] });
+	await a.goto(`/project/${projectID}`);
+	await openPanel(a);
+	const box = panel(a).getByText('Soll ich die Einladungen per Post oder per Mail schicken?');
+	await expect(box).toBeVisible();
+	await expect(panel(a)).toContainText('An der Karte beantworten');
+	await shots(a, 'assistent-rueckfrage');
+});
