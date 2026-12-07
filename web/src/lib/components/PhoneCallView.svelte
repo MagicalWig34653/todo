@@ -28,7 +28,7 @@
 	 */
 	let { onclose }: { onclose: () => void } = $props();
 
-	const call = new PhoneSession();
+	let call = $state(new PhoneSession());
 	const view = $derived(call.view);
 	const now = $derived(phase(view));
 	const ended = $derived(now === 'ended');
@@ -88,6 +88,14 @@
 		clearInterval(tick);
 		call.close();
 	});
+
+	/** After a failure: a fresh call, same screen. */
+	function retry() {
+		call.close();
+		call = new PhoneSession();
+		seconds = 0;
+		void call.start();
+	}
 
 	async function sendTyped() {
 		const text = typed;
@@ -179,8 +187,11 @@
 				<div class="flex w-full flex-col items-center gap-3 pt-6 text-center" data-testid="phone-ended">
 					{#if view.failure}
 						<TriangleAlert class="text-call size-11" aria-hidden="true" />
-						<h3 class="text-lg font-semibold">{t('phone.ended.title')}</h3>
+						<h3 class="text-lg font-semibold" data-testid="phone-failure-title">{t(`phone.failure.title.${view.failure}`)}</h3>
 						<p class="max-w-md" role="alert" data-testid="phone-failure">{failureText(view.failure)}</p>
+						{#if view.failureDetail}
+							<p class="text-muted-foreground text-sm select-text" data-testid="phone-failure-detail">{t('phone.failure.detail', { detail: view.failureDetail })}</p>
+						{/if}
 					{:else}
 						<PhoneOff class="text-call size-11" aria-hidden="true" />
 						<h3 class="text-lg font-semibold">{t('phone.ended.title')}</h3>
@@ -263,7 +274,15 @@
 		</div>
 
 		{#if ended}
-			<Button size="lg" class="w-full" onclick={onclose}>{t('phone.done')}</Button>
+			{#if view.failure}
+				<!-- Same rule as the app: without the right, against an old server or without a sign-in a retry cannot help. -->
+				{#if view.failure !== 'notAllowed' && view.failure !== 'serverTooOld' && view.failure !== 'signedOut'}
+					<Button size="lg" class="w-full" data-testid="phone-retry" onclick={retry}>{t('phone.retry')}</Button>
+				{/if}
+				<Button size="lg" variant={view.failure === 'notAllowed' || view.failure === 'serverTooOld' || view.failure === 'signedOut' ? 'default' : 'outline'} class="w-full" onclick={onclose}>{t('phone.done')}</Button>
+			{:else}
+				<Button size="lg" class="w-full" onclick={onclose}>{t('phone.done')}</Button>
+			{/if}
 		{:else}
 			{#if typing}
 				<form class="flex items-end gap-2" onsubmit={(e) => { e.preventDefault(); void sendTyped(); }}>
