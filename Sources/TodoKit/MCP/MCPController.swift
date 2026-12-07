@@ -119,7 +119,19 @@ struct MCPController: RouteCollection {
         init(name: String, scope: String, description: String, properties: [String: JSONValue] = [:], required: [String] = []) {
             self.name = name; self.scope = scope; self.description = description; self.properties = properties; self.required = required
         }
-        var definition: JSONValue { .object(["name": .string(name), "description": .string(description),
+        /// Read-only = cannot change state (OpenAI: dots use only read-only tools in the background). Name-based on purpose:
+        /// every `get_`/`list_`/`read_`/`search_`/`wait_` tool only reads; a test pins that no mutating prefix is marked read-only.
+        static let readOnlyPrefixes = ["get_", "list_", "read_", "search_", "wait_"]
+        static let readOnlyExtras: Set<String> = ["find_project_by_repository", "compare_deploy_target", "run_filter"]
+        static let destructivePrefixes = ["delete_", "revoke_", "remove_", "withdraw_", "unbind_", "unassign_", "stop_", "release_"]
+        var isReadOnly: Bool { Self.readOnlyPrefixes.contains(where: name.hasPrefix) || Self.readOnlyExtras.contains(name) }
+        var isDestructive: Bool { !isReadOnly && Self.destructivePrefixes.contains(where: name.hasPrefix) }
+        /// Human title from the name: `list_open_questions` → "List open questions".
+        var title: String { let words = name.split(separator: "_").joined(separator: " "); return words.prefix(1).uppercased() + words.dropFirst() }
+        var annotations: JSONValue {
+            .object(["title": .string(title), "readOnlyHint": .bool(isReadOnly), "destructiveHint": .bool(isDestructive), "openWorldHint": .bool(false)])
+        }
+        var definition: JSONValue { .object(["name": .string(name), "title": .string(title), "description": .string(description), "annotations": annotations,
             "inputSchema": .object(["type": .string("object"), "properties": .object(properties), "required": .strings(required), "additionalProperties": .bool(false)])]) }
     }
     /// All tools: the planning core (below) plus the command-center/workflow tools (`MCPWorkflowTools.swift`).
