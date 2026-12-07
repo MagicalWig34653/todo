@@ -413,3 +413,9 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Entscheidung: Die Zeile „Jetzt · n warten auf dich“ auf „Für dich“ zählt offene Rollenanfragen (`summary.pendingRoleRequests`) mit, damit Marke und Zeile dieselbe Zahl zeigen. Kein zweiter Zähler; Bestätigungen, Zugriffsanfragen und Pläne bleiben wie bisher nur an der Marke.
 - Entscheidung: `pendingRoleRequests` gehört im Vertrag `command-center.yaml` 1.17.0 zur Antwort von `getCommandCenter`, der Tagesbericht liefert es nicht.
 - Grund: Befunde R4 und R5 der Abnahme f-da2e60b0 (Runde 3).
+
+## Telefon-Einstieg: am Mac reicht vorerst der Hinweis (07.12.2026, Karte 18ADA170, Auftrag f-9d040173)
+
+- Entscheidung (Brain, Befund N2): In der Mac-App genügt der sichtbare Eintrag mit dem Hinweis „Am Mac noch nicht möglich“. Das Gespräch am Mac (und der Knopf an Mac-Rückfragen) ist die Folgekarte 1F4B74F6.
+- Grund: Der Einstieg soll jetzt auf main auffindbar sein; das Mac-Gespräch ist eigene Arbeit.
+
