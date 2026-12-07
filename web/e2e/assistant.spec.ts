@@ -2,11 +2,13 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { connect, mcp } from './support/oauth';
 
 // Assistant in the sidebar (chat step 10b, concept 10.4 and 10.12). Needs a fresh backend database (bootstrap happens here) WITH the assistant
 // routes of spec 10b (/v1/assistant/..., /v1/runner/assistant/...); run on its own:
 //   E2E_BASE_URL=... npx playwright test e2e/assistant.spec.ts --project=chromium
-// Account A is the administrator (access by role), account B has none until A releases the request. The runner is simulated with a paired
+// Account A (Lino) is the first administrator and on the list, B (Mara) has no assistant until A releases the request, C (Vaty) is entered
+// by hand and answered by A's released runner. The runner is simulated with a paired
 // device token (like scripts/voice-jobs-e2e.py): it claims, answers or reports the limit through /v1/runner/assistant/...; the real runner run is separate.
 const BOOTSTRAP_TOKEN = process.env.BOOTSTRAP_TOKEN ?? 'dev-bootstrap-only';
 const SHOTS = resolve(dirname(fileURLToPath(import.meta.url)), '../../docs/screenshots/chat-10b');
@@ -15,6 +17,7 @@ mkdirSync(SHOTS, { recursive: true });
 test.describe.configure({ mode: 'serial' });
 let a: Page;
 let b: Page;
+let c: Page;
 let projectID = '';
 let runner: APIRequestContext;
 let runnerToken = '';
@@ -95,13 +98,28 @@ async function shots(p: Page, name: string) {
 	await p.emulateMedia({ colorScheme: 'light' });
 }
 
+/** Pictures of a page outside the panel; `focus` is scrolled into the middle so nothing hides it behind the tab bar. */
+async function pageShots(p: Page, name: string, focus: import('@playwright/test').Locator) {
+	for (const size of SIZES) {
+		await p.setViewportSize({ width: size.w, height: size.h });
+		for (const scheme of ['light', 'dark'] as const) {
+			await p.emulateMedia({ colorScheme: scheme });
+			await focus.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+			await p.waitForTimeout(250);
+			await p.screenshot({ path: `${SHOTS}/${name}-${size.n}-${scheme === 'light' ? 'hell' : 'dunkel'}.png` });
+		}
+	}
+	await p.setViewportSize({ width: 1280, height: 853 });
+	await p.emulateMedia({ colorScheme: 'light' });
+}
+
 test.beforeAll(async ({ browser }) => {
 	test.skip(browser.browserType().name() !== 'chromium', 'passkey needs the Chromium CDP virtual authenticator');
 	a = await (await browser.newContext({ viewport: { width: 1280, height: 853 } })).newPage();
 	await virtualAuthenticator(a);
 	await a.goto('/setup');
 	await a.getByLabel('Einrichtungs- oder Einladungscode').fill(BOOTSTRAP_TOKEN);
-	await a.getByLabel('Anzeigename').fill('Lino Admin');
+	await a.getByLabel('Anzeigename').fill('Lino');
 	await a.getByRole('button', { name: 'Passkey erstellen' }).click();
 	await expect(a.getByTestId('account-menu')).toBeVisible();
 
@@ -113,6 +131,14 @@ test.beforeAll(async ({ browser }) => {
 	await b.getByRole('button', { name: 'Passkey erstellen' }).click();
 	await expect(b.getByTestId('account-menu')).toBeVisible();
 
+	c = await (await browser.newContext({ viewport: { width: 1280, height: 853 } })).newPage();
+	await virtualAuthenticator(c);
+	const second = (await api(a, 'post', '/v1/invitations')) as { token: string };
+	await c.goto(`/setup?token=${second.token}`);
+	await c.getByLabel('Anzeigename').fill('Vaty');
+	await c.getByRole('button', { name: 'Passkey erstellen' }).click();
+	await expect(c.getByTestId('account-menu')).toBeVisible();
+
 	projectID = ((await api(a, 'post', '/v1/projects', { name: 'Todolino' })) as { id: string }).id;
 	await api(a, 'post', '/v1/tasks', { projectID, title: 'Chat sichtbar machen' });
 	await api(a, 'post', '/v1/tasks', { projectID, title: 'Akzentfarbe je Nutzer' });
@@ -121,6 +147,7 @@ test.beforeAll(async ({ browser }) => {
 test.afterAll(async () => {
 	await a?.context().close();
 	await b?.context().close();
+	await c?.context().close();
 });
 
 test('the switch sits under "Aufgabe erstellen" and the first call is empty with three questions and the context', async () => {
@@ -136,18 +163,18 @@ test('the switch sits under "Aufgabe erstellen" and the first call is empty with
 	await expect(panel(a).getByTestId('assistant-context-chip')).toContainText('Projekt Todolino');
 	await expect(panel(a).getByTestId('assistant-new')).toHaveCount(0);
 	await expect(panel(a)).toContainText('Nur du siehst dieses Gespräch.');
-	await expect(panel(a)).toContainText('Läuft über den Runner · ohne Begrenzung');
-	await shots(a, 'assistent-leer');
+	// No runner is paired yet: the line under the field says so.
+	await expect(panel(a)).toContainText('Noch kein Runner für dein Konto · Fragen warten');
+	await shots(a, 'assistent-leer-ohne-runner');
 });
 
 test('without a runner the question waits: "Runner nicht erreichbar", withdrawn on request', async () => {
 	await openPanel(a);
 	await ask(a, 'Welche Karten sind mir zugewiesen?');
 	const box = panel(a).getByTestId('assistant-runner-offline');
-	await expect(box).toContainText('Runner nicht erreichbar.');
-	await expect(box).toContainText('Deine Frage ist gespeichert. Sie wird beantwortet, sobald der Runner wieder da ist');
-	await expect(panel(a)).toContainText('Läuft über den Runner · ohne Begrenzung');
-	await shots(a, 'assistent-runner-aus');
+	await expect(box).toContainText('Noch kein Runner für dein Konto.');
+	await expect(box).toContainText('Einstellungen › Agenten & Runner');
+	await expect(panel(a)).not.toContainText('ohne Begrenzung');
 	await box.getByTestId('assistant-to-chat').click();
 	await expect(a).toHaveURL(new RegExp(`/project/${projectID}/chat`));
 	await openPanel(a);
@@ -160,10 +187,11 @@ test('a paired runner answers: working with cancel, then the answer with sources
 	const paired = await runner.post('/v1/runner/pair', { data: { code: pair.code }, headers: { 'Content-Type': 'application/json' } });
 	expect(paired.ok(), await paired.text()).toBeTruthy();
 	runnerToken = ((await paired.json()) as { token: string }).token;
+	// Paired but away (no heartbeat with the capability yet is the same for the person): the concept's wording.
 	await heartbeat();
-
 	await openPanel(a);
 	await expect(panel(a)).toContainText('Läuft über den Runner · ohne Begrenzung');
+	await shots(a, 'assistent-leer');
 	// The panel continues the newest conversation; a fresh one shows the questions to tap.
 	await expect(panel(a).getByTestId('assistant-conversation')).toBeVisible();
 	await a.waitForTimeout(500);
@@ -176,9 +204,16 @@ test('a paired runner answers: working with cancel, then the answer with sources
 	await shots(a, 'assistent-laden');
 
 	// Enter sends, Shift+Enter breaks the line: the answer is the result of the job.
-	expect((await result(job, { ok: true, text: 'Zwei Punkte sind offen:\n• Die Mockups fürs Handy fehlen.' })).ok()).toBeTruthy();
+	const ref = (title: string) => {
+		const line = job.prompt.split('\n').find((l) => l.includes(title)) ?? '';
+		const id = /#[0-9a-f]{8}/.exec(line)?.[0];
+		expect(id, `prompt names ${title}`).toBeTruthy();
+		return id!;
+	};
+	expect((await result(job, { ok: true, text: `Zwei Karten sind offen:\n• Chat sichtbar machen (${ref('Chat sichtbar machen')})\n• Akzentfarbe je Nutzer (${ref('Akzentfarbe je Nutzer')})` })).ok()).toBeTruthy();
 	const answer = panel(a).locator('[data-testid="assistant-message"][data-role="assistant"]');
-	await expect(answer).toContainText('Zwei Punkte sind offen', { timeout: 10_000 });
+	await expect(answer).toContainText('Zwei Karten sind offen', { timeout: 10_000 });
+	await expect(answer.getByTestId('assistant-source')).toHaveText(['# Chat sichtbar machen', '# Akzentfarbe je Nutzer']);
 	await expect(panel(a).getByTestId('assistant-live')).toHaveText('Der Assistent hat geantwortet.');
 	await expect(panel(a).getByTestId('assistant-working')).toHaveCount(0);
 	await shots(a, 'assistent-antwort');
@@ -282,35 +317,116 @@ test('a third account: "nur für Lino und Vaty", asks Lino once, and Lino releas
 	await openPanel(b);
 	await expect(panel(b).getByTestId('assistant-asked')).toBeVisible();
 
-	await a.goto('/settings/admin-accounts#admin-assistant');
-	const request = a.getByTestId('assistant-admin-request').filter({ hasText: 'Mara Gast' });
-	await expect(request).toHaveCount(1);
-	await shots(a, 'assistent-verwaltung');
-	await request.getByTestId('assistant-admin-approve').click();
-	await expect(a.getByTestId('assistant-admin-account').filter({ hasText: 'Mara Gast' })).toBeVisible();
-	await expect(a.getByTestId('assistant-admin-request')).toHaveCount(0);
+	await shots(b, 'assistent-angefragt');
+
+	// B5: the request stands in "Für dich › Braucht dich" with both answers.
+	await a.goto('/for-you');
+	const card = a.getByTestId('assistant-ask');
+	await expect(card).toContainText('Mara Gast möchte den Assistenten nutzen');
+	await pageShots(a, 'assistent-fuer-dich', card);
+	await card.getByTestId('assistant-ask-approve').click();
+	await expect(a.getByTestId('assistant-ask')).toHaveCount(0);
 
 	await openPanel(b);
 	await expect(panel(b).getByTestId('assistant-empty')).toBeVisible();
 });
 
-test('administration: take an account out again; administrators cannot be removed', async () => {
+test('administration: every account can be taken out; a declined request is named', async () => {
 	await a.goto('/settings/admin-accounts#admin-assistant');
-	await expect(a.getByTestId('assistant-admin-account').filter({ hasText: 'Lino Admin' })).toContainText('Administrator');
-	await expect(a.getByTestId('assistant-admin-account').filter({ hasText: 'Lino Admin' }).getByTestId('assistant-admin-remove')).toHaveCount(0);
+	await expect(a.getByTestId('assistant-admin-account').filter({ hasText: 'Lino' }).getByTestId('assistant-admin-remove')).toBeVisible();
 	await a.getByTestId('assistant-admin-account').filter({ hasText: 'Mara Gast' }).getByTestId('assistant-admin-remove').click();
 	await expect(a.getByTestId('assistant-admin-account').filter({ hasText: 'Mara Gast' })).toHaveCount(0);
 	await openPanel(b);
-	await expect(panel(b).getByTestId('assistant-blocked')).toBeVisible();
+	await panel(b).getByTestId('assistant-ask-lino').click();
+	await expect(panel(b).getByTestId('assistant-asked')).toBeVisible();
+	await a.reload();
+	await a.getByTestId('assistant-admin-decline').click();
+	await openPanel(b);
+	await expect(panel(b).getByTestId('assistant-declined')).toHaveText('Lino hat die Anfrage abgelehnt.');
+});
+
+test('one released runner answers Vaty, only with what Vaty may read (concept 10.6)', async () => {
+	await a.goto('/settings/admin-accounts#admin-assistant');
+	await a.getByTestId('assistant-admin-pick').selectOption({ label: 'Vaty' });
+	await a.getByTestId('assistant-admin-add').click();
+	await expect(a.getByTestId('assistant-admin-account').filter({ hasText: 'Vaty' })).toBeVisible();
+
+	// Not released yet: Vaty is told what is missing.
+	await c.goto('/projects');
+	await c.getByTestId('assistant-toggle').click();
+	await panel(c).getByTestId('assistant-suggestion').first().click();
+	const waiting = panel(c).getByTestId('assistant-runner-offline');
+	await expect(waiting).toContainText('sobald Lino seinen Runner für dich freigibt');
+	await shots(c, 'assistent-vaty-ohne-freigabe');
+
+	await heartbeat();
+	await a.reload();
+	await a.getByTestId('assistant-admin-share').check();
+	await expect(a.getByTestId('assistant-admin-info')).toContainText('antwortet jetzt auch für die anderen Konten');
+	await pageShots(a, 'assistent-verwaltung', a.getByTestId('assistant-admin-runners'));
+
+	const garden = ((await api(c, 'post', '/v1/projects', { name: 'Garten' })) as { id: string }).id;
+	await api(c, 'post', '/v1/tasks', { projectID: garden, title: 'Hecke schneiden' });
+	const job = await claim();
+	expect(job.prompt).not.toContain('Akzentfarbe je Nutzer');
+	expect((await result(job, { ok: true, text: 'Heute wartet nichts auf dich.' })).ok()).toBeTruthy();
+	await expect(panel(c)).toContainText('Heute wartet nichts auf dich.', { timeout: 10_000 });
+	await expect(panel(c)).toContainText('Läuft über den Runner · ohne Begrenzung');
+	await shots(c, 'assistent-vaty-antwort');
+});
+
+test('beside an open card the assistant stays usable and refers to the card (concept 10.4)', async () => {
+	await heartbeat();
+	await a.goto(`/project/${projectID}`);
+	await a.getByText('Chat sichtbar machen').first().click();
+	await expect(a.getByTestId('card-dialog')).toBeVisible();
+	await a.getByTestId('card-assistant').click();
+	await expect(panel(a)).toBeVisible();
+	if (await panel(a).getByTestId('assistant-new').count()) await panel(a).getByTestId('assistant-new').click();
+	await expect(panel(a).getByTestId('assistant-context-chip')).toContainText('Karte Chat sichtbar machen');
+	// Card window and column side by side, both usable.
+	const card = (await a.getByTestId('card-dialog').boundingBox())!;
+	expect(card.x + card.width).toBeLessThanOrEqual((await panel(a).boundingBox())!.x + 1);
+	await input(a).click();
+	await ask(a, 'Fasse diese Karte zusammen');
+	const job = await claim();
+	expect((await result(job, { ok: true, text: 'Die Karte „Chat sichtbar machen“ ist offen und hat noch keine Beschreibung.' })).ok()).toBeTruthy();
+	await expect(panel(a)).toContainText('noch keine Beschreibung', { timeout: 10_000 });
+	await shots(a, 'assistent-karte');
+	await input(a).press('Escape');
+	await expect(panel(a)).toHaveCount(0);
+	await expect(a.getByTestId('card-dialog')).toBeVisible();
 });
 
 test('an open question of an agent stands in its own box and leads to the card', async () => {
 	const card = ((await api(a, 'post', '/v1/tasks', { projectID, title: 'Einladungen verschicken' })) as { id: string }).id;
-	await api(a, 'post', `/v1/tasks/${card}/questions`, { prompt: 'Soll ich die Einladungen per Post oder per Mail schicken?', options: ['Per Post', 'Per Mail'] });
+	const { token } = await connect(a, 'Claude (Agent)', [projectID]);
+	await mcp(runner, token, 'ask_question', { taskID: card, prompt: 'Soll ich die Einladungen per Post oder per Mail schicken?', options: ['Per Post', 'Per Mail'] });
 	await a.goto(`/project/${projectID}`);
 	await openPanel(a);
 	const box = panel(a).getByText('Soll ich die Einladungen per Post oder per Mail schicken?');
 	await expect(box).toBeVisible();
 	await expect(panel(a)).toContainText('An der Karte beantworten');
 	await shots(a, 'assistent-rueckfrage');
+});
+
+test('the paired runner is away: "Runner nicht erreichbar", the line under the field agrees, the question can be withdrawn', async () => {
+	// The server calls a runner away 90 s after its last sign of life.
+	test.setTimeout(180_000);
+	await a.waitForTimeout(92_000);
+	await openPanel(a);
+	await panel(a).getByTestId('assistant-new').click();
+	await ask(a, 'Was ist diese Woche passiert?');
+	const box = panel(a).getByTestId('assistant-runner-offline');
+	await expect(box).toContainText('Runner nicht erreichbar.');
+	await expect(box).toContainText('Deine Frage ist gespeichert. Sie wird beantwortet, sobald der Runner wieder da ist.');
+	await expect(panel(a)).toContainText('Runner nicht erreichbar · Fragen warten, bis er wieder da ist');
+	await expect(panel(a)).not.toContainText('ohne Begrenzung');
+	await expect(input(a)).toHaveAttribute('placeholder', 'Weitere Frage … sie wartet mit');
+	await shots(a, 'assistent-runner-aus');
+	await box.getByTestId('assistant-to-chat').click();
+	await expect(a).toHaveURL(new RegExp(`/project/${projectID}/chat`));
+	await openPanel(a);
+	await panel(a).getByTestId('assistant-withdraw').click();
+	await expect(panel(a).getByTestId('assistant-runner-offline')).toHaveCount(0);
 });

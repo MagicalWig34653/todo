@@ -142,13 +142,23 @@
 		if (!window.matchMedia('(min-width: 768px)').matches) sideAssistant.close();
 	}
 	function onkeydown(e: KeyboardEvent) {
-		if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('[aria-modal="true"]')) sideAssistant.close();
+		if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('[aria-modal="true"]')) {
+			e.preventDefault(); // beside an open card, Escape closes only the assistant
+			sideAssistant.close();
+		}
+	}
+	/** At the end of <body> and marked, so the card window beside it does not make it inert (concept 10.4). */
+	function besideCard(node: HTMLElement) {
+		document.body.appendChild(node);
+		return { destroy: () => node.remove() };
 	}
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <aside
-	class="bg-background fixed inset-0 z-40 flex flex-col pt-[var(--safe-top,0px)] menu:left-auto menu:w-[380px] menu:border-l"
+	use:besideCard
+	data-beside-dialog
+	class={['bg-background fixed inset-0 flex flex-col pt-[var(--safe-top,0px)] menu:left-auto menu:w-[380px] menu:border-l', cardDetail.visible ? 'z-[61]' : 'z-40']}
 	aria-label={t('assistantChat.panelLabel')}
 	data-testid="assistant-panel"
 	{onkeydown}

@@ -37,6 +37,8 @@
 	<p class="text-muted-foreground text-sm">{t('assistantChat.blocked.hint')}</p>
 	{#if step === 'ask'}
 		<Button class="min-h-11 menu:min-h-9" disabled={asking} data-testid="assistant-ask-lino" onclick={ask}>{t('assistantChat.blocked.ask')}</Button>
+	{:else if step === 'declined'}
+		<p class="bg-muted rounded-lg px-3 py-2 text-sm font-semibold" role="status" data-testid="assistant-declined">{t('assistantChat.blocked.declined')}</p>
 	{:else if step === 'asked'}
 		<p class="bg-muted rounded-lg px-3 py-2 text-sm font-semibold" role="status" data-testid="assistant-asked">{t('assistantChat.blocked.asked')}</p>
 	{/if}

@@ -56,11 +56,26 @@ export function sendBody(input: { text: string; conversationID: string | null; c
 export type PanelView = 'loading' | 'blocked' | 'ready';
 export const panelView = (s: AssistantChatStatus | null): PanelView => (s === null ? 'loading' : s.available ? 'ready' : 'blocked');
 /** "Bei Lino anfragen" -> "Angefragt · Lino wurde benachrichtigt"; none when the server says nobody can be asked. */
-export function requestStep(s: AssistantChatStatus, justAsked: boolean): 'ask' | 'asked' | 'none' {
+export function requestStep(s: AssistantChatStatus, justAsked: boolean): 'ask' | 'asked' | 'declined' | 'none' {
+	if (s.declined) return 'declined';
 	if (justAsked || s.requested) return 'asked';
 	return s.canAskLino ? 'ask' : 'none';
 }
-export const composerHint = (): string => t('assistantChat.hint.online');
+/** The line and the placeholder follow the same truth as the box above them (`waiting` = the open question waits for the runner). */
+const runnerAway = (s: AssistantChatStatus, waiting: boolean) => waiting || s.runner === 'offline';
+export const composerHint = (s: AssistantChatStatus, waiting: boolean): string =>
+	t(!runnerAway(s, waiting) ? 'assistantChat.hint.online' : s.paired ? 'assistantChat.hint.offline' : 'assistantChat.hint.unpaired');
+export const composerPlaceholder = (s: AssistantChatStatus, waiting: boolean): string =>
+	t(runnerAway(s, waiting) ? 'assistantChat.placeholderWaiting' : 'assistantChat.placeholder');
+/** Box under a waiting question: runner away, or no runner for this account at all. A notification is only named when it can arrive. */
+export function runnerBox(s: AssistantChatStatus, isAdmin: boolean): { title: string; body: string } {
+	const unpaired = !s.paired;
+	const body = t(unpaired ? (isAdmin ? 'assistantChat.unpaired.bodyAdmin' : 'assistantChat.unpaired.body') : 'assistantChat.runnerOffline.body');
+	return {
+		title: t(unpaired ? 'assistantChat.unpaired.title' : 'assistantChat.runnerOffline.title'),
+		body: s.notify ? `${body} ${t('assistantChat.notifyThen')}` : body
+	};
+}
 
 // ---- an open question -------------------------------------------------------------------------------------------------
 export type MessageNotice = { kind: 'working'; text: string } | { kind: 'runnerOffline' } | { kind: 'limit'; time: string } | { kind: 'failed'; runner?: boolean };
@@ -117,7 +132,7 @@ export function conversationLine(c: AssistantConversationSummary, now = new Date
 }
 
 // ---- administration ---------------------------------------------------------------------------------------------------
-/** Accounts that can still be entered: active and not in the list yet (administrators have access anyway, the server lists them as `viaAdmin`). */
+/** Accounts that can still be entered: active and not in the list yet. */
 export function grantableUsers(users: readonly AdminUser[], accounts: AssistantAdminOverview['accounts']): AdminUser[] {
 	const has = new Set(accounts.map((a) => a.userID.toLowerCase()));
 	return users

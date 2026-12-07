@@ -54,13 +54,9 @@
 			{#each overview.accounts as a (a.userID)}
 				<li class="flex flex-wrap items-center gap-2 py-2 text-sm" data-testid="assistant-admin-account" data-id={a.userID}>
 					<span class="min-w-0 flex-1 [overflow-wrap:anywhere]">{a.name}</span>
-					{#if a.viaAdmin}
-						<span class="text-muted-foreground text-xs">{t('assistantChat.admin.viaAdmin')}</span>
-					{:else}
-						<Button size="xs" variant="outline" disabled={busy} aria-label={t('assistantChat.admin.removeLabel', { name: a.name })} data-testid="assistant-admin-remove" onclick={() => run(() => api.revokeAssistantAccount(a.userID), t('assistantChat.admin.removed', { name: a.name }))}>
+					<Button size="xs" variant="outline" disabled={busy} aria-label={t('assistantChat.admin.removeLabel', { name: a.name })} data-testid="assistant-admin-remove" onclick={() => run(() => api.revokeAssistantAccount(a.userID), t('assistantChat.admin.removed', { name: a.name }))}>
 							{t('assistantChat.admin.remove')}
-						</Button>
-					{/if}
+					</Button>
 				</li>
 			{/each}
 		</ul>
@@ -83,6 +79,34 @@
 			</label>
 			<Button type="submit" size="sm" disabled={busy || !pick} data-testid="assistant-admin-add">{t('assistantChat.admin.addButton')}</Button>
 		</form>
+	{/if}
+</Panel>
+
+<Panel title={t('assistantChat.admin.runner')} description={t('assistantChat.admin.runnerHint')}>
+	{#if overview && overview.runners.length === 0}
+		<p class="text-muted-foreground text-sm" data-testid="assistant-admin-runner-none">{t('assistantChat.admin.runnerNone')}</p>
+	{:else if overview}
+		<ul class="flex flex-col divide-y" data-testid="assistant-admin-runners">
+			{#each overview.runners as r (r.deviceID)}
+				<li class="flex flex-col gap-1 py-2 text-sm" data-testid="assistant-admin-runner">
+					<span class="[overflow-wrap:anywhere]">{r.name} <span class="text-muted-foreground text-xs">· {t(r.online ? 'assistantChat.admin.runnerOnline' : 'assistantChat.admin.runnerOffline')}</span></span>
+					<label class="flex min-h-11 items-center gap-2 menu:min-h-8">
+						<input
+							type="checkbox"
+							class="accent-ui-accent size-4 shrink-0"
+							checked={r.shared}
+							disabled={busy}
+							data-testid="assistant-admin-share"
+							onchange={(e) => {
+								const on = e.currentTarget.checked;
+								void run(() => api.shareAssistantRunner(r.deviceID, on), t(on ? 'assistantChat.admin.runnerShared' : 'assistantChat.admin.runnerUnshared', { name: r.name }));
+							}}
+						/>
+						<span>{t('assistantChat.admin.runnerShare')}</span>
+					</label>
+				</li>
+			{/each}
+		</ul>
 	{/if}
 </Panel>
 

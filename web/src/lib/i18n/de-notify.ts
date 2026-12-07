@@ -27,6 +27,7 @@ export const deNotify = {
 	'notify.prefs.reminders': 'Erinnerungen zu Aufgaben',
 	'notify.prefs.agent_questions': 'Rückfragen von Agenten',
 	'notify.prefs.agent_reviews': 'Ergebnisse zur Prüfung (Reviews)',
+	'notify.prefs.assistant': 'Assistent (Antwort, Anfragen)',
 	'notify.prefs.assignments': 'Zuweisungen',
 	'notify.prefs.comments': 'Neue Kommentare',
 	'notify.prefs.confirmations': 'Bestätigungen für große Aktionen von Agenten',

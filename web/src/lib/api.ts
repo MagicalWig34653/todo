@@ -195,12 +195,17 @@ export interface ChatThreads {
 }
 export type ChatRoleAsk = 'comment' | 'edit';
 
-/** Assistant in the sidebar (spec 10b, concept 10.4–10.12): answers come from the user's own runner. Not the Claude API of `assistantUsage.ts`. */
+/** Assistant in the sidebar (spec 10b, concept 10.4–10.12): answers come from the own or a released runner. Not the Claude API of `assistantUsage.ts`. */
 export interface AssistantChatStatus {
 	available: boolean;
 	runner: 'online' | 'offline';
 	requested: boolean;
 	canAskLino: boolean;
+	declined: boolean;
+	/** A runner answers this account at all (own or released), reachable or not. */
+	paired: boolean;
+	/** A notification about the answer can reach this account. */
+	notify: boolean;
 }
 export interface AssistantSource {
 	kind: 'task' | 'project';
@@ -247,8 +252,10 @@ export interface AssistantSendBody {
 	context?: { projectID?: string; taskID?: string; linkedTaskIDs?: string[] };
 }
 export interface AssistantAdminOverview {
-	accounts: { userID: string; name: string; viaAdmin: boolean }[];
+	accounts: { userID: string; name: string }[];
 	requests: { id: string; userID: string; name: string; createdAt: string }[];
+	/** Own runners that can answer the assistant; `shared` = released for every account of the list. */
+	runners: { deviceID: string; name: string; online: boolean; shared: boolean }[];
 }
 
 /** An open role request the caller may answer ("Für dich"). */
@@ -898,6 +905,8 @@ export interface CommandSummary {
 	pendingAccessRequests?: number;
 	/** Open role requests of people in projects this account manages; absent on older servers. */
 	pendingRoleRequests?: number;
+	/** Open requests for the assistant; only administrators get a number. */
+	pendingAssistantRequests?: number;
 	/** Plans waiting for approval (pipeline stage 2); absent on older servers. */
 	plansWaiting?: number;
 	/** Like the counters above, but only what concerns this account (own and not assigned); absent on older servers. */
@@ -1581,6 +1590,8 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		assistantAdmin: () => request<AssistantAdminOverview>('GET', '/admin/assistant-access'),
 		grantAssistantAccount: (userID: string) => request<unknown>('PUT', `/admin/assistant-access/accounts/${userID}`, {}),
 		revokeAssistantAccount: (userID: string) => request<void>('DELETE', `/admin/assistant-access/accounts/${userID}`),
+		shareAssistantRunner: (deviceID: string, shared: boolean) =>
+			request<unknown>(shared ? 'PUT' : 'DELETE', `/admin/assistant-access/runners/${deviceID}`, shared ? {} : undefined),
 		decideAssistantRequest: (id: string, approve: boolean) => request<unknown>('POST', `/admin/assistant-access/requests/${id}/decide`, { approve }),
 		forYou: (params: { cursor?: string | null; limit?: number; projectID?: string; mode?: string } = {}) =>
 			request<ForYouPage>('GET', `/feed${query({ ...params, bundled: 'true' })}`),

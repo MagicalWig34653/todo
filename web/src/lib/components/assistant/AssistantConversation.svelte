@@ -8,9 +8,10 @@
 	import { errorMessage, t } from '#lib/i18n/index.js';
 	import { sameList, startLiveRefresh } from '#lib/liveRefresh.js';
 	import {
-		announceAnswers, canWithdraw, composerHint, limitText, messageNotice, needsPolling, pendingQuestion, sendBody, sourceLabel, suggestions, textTooLong,
+		announceAnswers, canWithdraw, composerHint, composerPlaceholder, runnerBox, limitText, messageNotice, needsPolling, pendingQuestion, sendBody, sourceLabel, suggestions, textTooLong,
 		type AssistantContext
 	} from '#lib/sideAssistant.js';
+	import { sideAssistant } from '#lib/sideAssistant.svelte.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import ChatBody from '../chat/ChatBody.svelte';
@@ -49,6 +50,8 @@
 	const selfID = $derived(auth.user?.id);
 	const list = $derived(messages ?? []);
 	const open = $derived(pendingQuestion(list));
+	const waitsForRunner = $derived(!!open && messageNotice(open)?.kind === 'runnerOffline');
+	const away = $derived(runnerBox(status, auth.user?.isAdmin === true));
 	const empty = $derived(messages !== null && messages.length === 0 && !outgoing);
 	const project = $derived(context.kind === 'none' ? null : workspace.projects.find((p) => p.id === context.projectID) ?? null);
 	const canAnswer = $derived(hasRole(project?.role, 'comment'));
@@ -159,7 +162,11 @@
 		}
 	}
 
-	const openCard = (id: string) => cardDetail.open({ type: 'task', id });
+	/** Phone: the panel covers the screen, so it steps aside for the card the person asked to see. */
+	function openCard(id: string) {
+		if (!window.matchMedia('(min-width: 768px)').matches) sideAssistant.close();
+		cardDetail.open({ type: 'task', id });
+	}
 	const openQuestionCard = (q: Question) => q.taskID && openCard(q.taskID);
 	const taskCandidates = async () => {
 		const projectID = context.kind === 'none' ? undefined : (context.projectID ?? undefined);
@@ -237,8 +244,8 @@
 					</div>
 				{:else if notice?.kind === 'runnerOffline'}
 					<div class="bg-warning-soft text-foreground flex flex-col gap-2 rounded-xl p-3 text-sm" role="status" data-testid="assistant-runner-offline">
-						<p class="font-bold">{t('assistantChat.runnerOffline.title')}</p>
-						<p>{t('assistantChat.runnerOffline.body')}</p>
+						<p class="font-bold">{away.title}</p>
+						<p>{away.body}</p>
 						<p class="text-muted-foreground text-xs">{t('assistantChat.runnerOffline.note')}</p>
 						<div class="flex flex-wrap gap-2">
 							<Button size="sm" variant="outline" class="min-h-11 menu:min-h-8" disabled={busyID === m.id} data-testid="assistant-withdraw" onclick={() => act(m, 'withdraw')}>{t('assistantChat.withdraw')}</Button>
@@ -285,9 +292,9 @@
 	<div class="border-t p-3 pb-[max(0.75rem,var(--safe-bottom))]">
 		<ChatComposer
 			bind:value={body}
-			placeholder={t('assistantChat.placeholder')}
+			placeholder={composerPlaceholder(status, waitsForRunner)}
 			label={t('assistantChat.fieldLabel')}
-			hint={composerHint()}
+			hint={composerHint(status, waitsForRunner)}
 			onsend={() => send()}
 			loadCards={taskCandidates}
 			loadPeople={async () => []}

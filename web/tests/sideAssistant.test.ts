@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createApi, type FetchLike, type AssistantChatMessage, type AssistantChatStatus, type AssistantConversationSummary } from '../src/lib/api';
 import {
-	announceAnswers, canWithdraw, composerHint, contextLine, contextPayload, conversationLine, deriveContext, grantableUsers, limitText, messageNotice, needsPolling, panelView,
+	announceAnswers, canWithdraw, composerHint, composerPlaceholder, runnerBox, contextLine, contextPayload, conversationLine, deriveContext, grantableUsers, limitText, messageNotice, needsPolling, panelView,
 	pendingQuestion, requestStep, sendBody, sourceLabel, suggestions, textTooLong, MAX_TEXT
 } from '../src/lib/sideAssistant';
 import { t } from '../src/lib/i18n/index';
@@ -11,7 +11,7 @@ const T1 = '0DCBB03D-997B-4C08-80CB-9FBD69226644';
 const T2 = '1ECBB03D-997B-4C08-80CB-9FBD69226655';
 const U = '3ACBB03D-997B-4C08-80CB-9FBD69226677';
 
-const status = (o: Partial<AssistantChatStatus> = {}): AssistantChatStatus => ({ available: true, runner: 'online', requested: false, canAskLino: true, ...o });
+const status = (o: Partial<AssistantChatStatus> = {}): AssistantChatStatus => ({ available: true, runner: 'online', requested: false, canAskLino: true, declined: false, paired: true, notify: false, ...o });
 const msg = (o: Partial<AssistantChatMessage>): AssistantChatMessage => ({ id: 'm1', conversationID: 'c1', role: 'user', text: 'Frage', createdAt: '2026-12-07T10:00:00Z', state: 'answered', ...o });
 
 function recorder(...responses: Response[]) {
@@ -110,6 +110,7 @@ describe('states and wording (concept 10.12)', () => {
 		expect(requestStep(status({ available: false }), true)).toBe('asked');
 		expect(requestStep(status({ available: false, requested: true }), false)).toBe('asked');
 		expect(requestStep(status({ available: false, canAskLino: false }), false)).toBe('none');
+		expect(requestStep(status({ available: false, canAskLino: false, declined: true }), false)).toBe('declined');
 		expect(t('assistantChat.blocked.title')).toBe('Der Assistent ist vorerst nur für Lino und Vaty da.');
 		expect(t('assistantChat.blocked.hint')).toBe('Den Projekt-Chat kannst du wie gewohnt nutzen.');
 		expect(t('assistantChat.blocked.ask')).toBe('Bei Lino anfragen');
@@ -143,7 +144,13 @@ describe('states and wording (concept 10.12)', () => {
 		expect(limitText('')).toBe('Die Claude-Abos sind gerade ausgelastet. Das liegt am Abo, nicht an Todolino. Deine Frage ist gespeichert und wird dann beantwortet.');
 	});
 	it('the line under the field names the runner', () => {
-		expect(composerHint()).toBe('Läuft über den Runner · ohne Begrenzung');
+		expect(composerHint(status(), false)).toBe('Läuft über den Runner · ohne Begrenzung');
+		// B8: the line under the field never contradicts the box above it
+		expect(composerHint(status({ runner: 'offline' }), false)).toBe('Runner nicht erreichbar · Fragen warten, bis er wieder da ist');
+		expect(composerHint(status(), true)).toBe('Runner nicht erreichbar · Fragen warten, bis er wieder da ist');
+		expect(composerHint(status({ runner: 'offline', paired: false }), false)).toBe('Noch kein Runner für dein Konto · Fragen warten');
+		expect(composerPlaceholder(status(), false)).toBe('Frag etwas … # verknüpft eine Karte');
+		expect(composerPlaceholder(status({ runner: 'offline' }), false)).toBe('Weitere Frage … sie wartet mit');
 	});
 	it('only the open question can be withdrawn', () => {
 		expect(canWithdraw(msg({ state: 'waiting' }))).toBe(true);
@@ -200,14 +207,25 @@ describe('administration', () => {
 			{ id: 'u3', displayName: 'Gesperrt', isAdmin: false, status: 'disabled' as const },
 			{ id: 'u4', displayName: 'Lino', isAdmin: true }
 		];
-		const out = grantableUsers(users, [{ userID: 'u2', name: 'Mara', viaAdmin: false }]);
+		const out = grantableUsers(users, [{ userID: 'u2', name: 'Mara' }]);
 		expect(out.map((u) => u.id)).toEqual(['u4', U]);
 	});
 });
 
 describe('no promise the server does not keep', () => {
-	it('neither text announces a notification while none is sent', async () => {
+	it('only the line added when a notification can arrive names one', async () => {
 		const { assistantChat } = await import('../src/lib/i18n/de-assistant-chat.js').then((m) => ({ assistantChat: Object.values(m)[0] as Record<string, string> }));
-		expect(Object.values(assistantChat).filter((t) => /Mitteilung|benachrichtigt/.test(t))).toEqual([]);
+		expect(Object.keys(assistantChat).filter((k) => /Mitteilung|benachrichtigt/.test(assistantChat[k]))).toEqual(['assistantChat.notifyThen']);
+	});
+});
+
+describe('runner box (B1, B5)', () => {
+	it('promises a notification only when one can arrive', () => {
+		expect(runnerBox(status({ runner: 'offline' }), false)).toEqual({ title: 'Runner nicht erreichbar.', body: 'Deine Frage ist gespeichert. Sie wird beantwortet, sobald der Runner wieder da ist.' });
+		expect(runnerBox(status({ runner: 'offline', notify: true }), false).body).toContain('Du bekommst dann eine Mitteilung.');
+	});
+	it('says what is missing when no runner answers this account at all', () => {
+		expect(runnerBox(status({ runner: 'offline', paired: false }), false)).toEqual({ title: 'Noch kein Runner für dein Konto.', body: 'Deine Frage ist gespeichert. Sie wird beantwortet, sobald Lino seinen Runner für dich freigibt.' });
+		expect(runnerBox(status({ runner: 'offline', paired: false }), true).body).toContain('Einstellungen › Agenten & Runner');
 	});
 });
