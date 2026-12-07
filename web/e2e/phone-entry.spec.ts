@@ -1,6 +1,7 @@
+import { createHash } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { signedInPage } from './support/session';
 
 // Card 18ADA170 (Lino 6.12., "Erstmal ist die Funktion komplett versteckt, auch in der PWA"): a visible entry "Mit dem Brain
@@ -33,16 +34,22 @@ async function api<T>(p: Page, method: 'post' | 'get' | 'put', url: string, data
 	return (await r.json()) as T;
 }
 
-async function shot(p: Page, name: string) {
+// A picture is only taken where its subject is on screen, and no two pictures may be the same file (acceptance R1).
+const taken = new Map<string, string>();
+async function shot(p: Page, name: string, subject: Locator, widths: (1280 | 390)[] = [1280, 390]) {
 	if (!SHOTS) return;
 	const size = p.viewportSize()!;
 	for (const scheme of ['light', 'dark'] as const) {
-		for (const [w, h] of [[1280, 860], [390, 844]] as const) {
-			await p.setViewportSize({ width: w, height: h });
+		for (const w of widths) {
+			await p.setViewportSize({ width: w, height: w === 390 ? 844 : 860 });
 			await p.emulateMedia({ colorScheme: scheme });
 			await p.waitForTimeout(400);
 			await noOverflow(p);
-			await p.screenshot({ path: join(SHOTS, `${name}-${scheme}-${w}.png`), animations: 'disabled' });
+			const file = `${name}-${scheme}-${w}.png`;
+			await expect(subject, file).toBeInViewport();
+			const hash = createHash('md5').update(await p.screenshot({ path: join(SHOTS, file), animations: 'disabled' })).digest('hex');
+			expect(taken.get(hash), `${file} is byte-equal to an earlier picture`).toBeUndefined();
+			taken.set(hash, file);
 		}
 	}
 	await p.emulateMedia({ colorScheme: 'light' });
@@ -80,7 +87,7 @@ test('desktop: the sidebar has a fixed button "Mit dem Brain sprechen" and says 
 	// No Mac runner reports the capability "sprache" in this stack: said next to the button, not hidden.
 	await expect(nav.getByTestId('phone-entry-note')).toContainText('Mac offline');
 	await expect(nav.getByTestId('phone-entry-note')).toContainText('Das Brain liest deine Antworten, sobald der Mac wieder online ist');
-	await shot(admin, 'entry-sidebar-macoffline');
+	await shot(admin, 'entry-sidebar-macoffline', button, [1280]);
 });
 
 test('phone: the header has the entry on every screen, labelled and finger-sized', async () => {
@@ -94,7 +101,7 @@ test('phone: the header has the entry on every screen, labelled and finger-sized
 		expect(box.height).toBeGreaterThanOrEqual(40);
 		await noOverflow(admin);
 	}
-	await shot(admin, 'entry-header-phone');
+	await shot(admin, 'entry-header-phone', admin.getByTestId('app-header').getByTestId('phone-entry'), [390]);
 });
 
 test('the entry asks for consent once, then opens the conversation', async () => {
@@ -117,7 +124,7 @@ test('a card with an open question has "Mit dem Brain sprechen" for exactly this
 	const talk = dialog.getByTestId('question').getByTestId('question-talk');
 	await expect(talk).toBeVisible();
 	await expect(talk).toHaveText(/Mit dem Brain sprechen/);
-	await shot(admin, 'entry-question-card');
+	await shot(admin, 'entry-question-card', talk);
 	const started = admin.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/v1/voice/conversations'));
 	await talk.click();
 	const response = await started;
@@ -145,7 +152,7 @@ test('without the right: the entry stays, and says in plain words why and who ca
 	await expect(explain(guest)).toContainText('Lino Einstieg kann Gespräche für dich freischalten');
 	await expect(explain(guest)).toContainText('Schreiben kannst du dem Brain jederzeit');
 	await expect(guest.getByTestId('phone-call')).toHaveCount(0);
-	await shot(guest, 'entry-not-allowed');
+	await shot(guest, 'entry-not-allowed', explain(guest));
 	await explain(guest).getByTestId('phone-entry-close').click();
 	await expect(explain(guest)).toHaveCount(0);
 	// The same on an open question inside the card window, which makes the page behind it inert: the explanation still works.
@@ -173,7 +180,7 @@ test('monthly limit reached: text only, said at the entry and on the question', 
 	await expect(explain(guest)).toContainText('Bis dahin kannst du schreiben');
 	await expect(explain(guest)).toContainText('steht auf 0 €');
 	await expect(explain(guest)).not.toContainText('0 € von 0 €');
-	await shot(guest, 'entry-limit-reached');
+	await shot(guest, 'entry-limit-reached', explain(guest));
 	await explain(guest).getByRole('button', { name: 'Nachricht schreiben' }).click();
 	await expect(guest).toHaveURL(/\/brain$/);
 	await expect(guest.getByTestId('brain-view')).toBeVisible();
@@ -188,7 +195,8 @@ test('phone: the header says "Mac offline" in the pill; "Für dich" has the butt
 	await expect(admin.getByTestId('question-talk').first()).toBeVisible();
 	const started = admin.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/v1/voice/conversations'));
 	await admin.getByTestId('question-talk').last().scrollIntoViewIfNeeded();
-	await shot(admin, 'entry-foryou-freetext');
+	// At 1280 this page is the picture entry-sidebar-macoffline already.
+	await shot(admin, 'entry-foryou-freetext', admin.getByTestId('question-talk').last(), [390]);
 	await admin.getByTestId('question-talk').last().click();
 	const response = await started;
 	expect(response.request().postDataJSON().focus).toEqual({ kind: 'question', id: secondQuestionID });

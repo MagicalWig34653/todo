@@ -230,8 +230,10 @@ test('no route: at the limit the entry explains why instead of starting a call (
 // Karte AB95EE20 (Lino-Test 6.12.): every failure used to read „Server nicht erreichbar“. Each step now says what failed. The server
 // answers are cut by the spec (route), so these cases run whatever state the shared backend is in; the earlier tests are not needed.
 async function beginCall() {
+	// The entry (card 18ADA170) is the only way in; the tests above used up the month, so the spec says "ready" here.
+	await page.route('**/v1/me/voice-conversation', (r) => r.fulfill({ status: 200, ...json, body: JSON.stringify({ allowed: true, routeConfigured: true, brainReachable: false }) }));
 	await page.goto('/brain');
-	await page.getByRole('button', { name: 'Gespräch beginnen' }).click();
+	await page.getByTestId('app-header').getByTestId('phone-entry').click();
 	const consent = page.getByTestId('phone-consent');
 	if (await consent.isVisible().catch(() => false)) await consent.getByRole('button', { name: 'Einverstanden' }).click();
 }

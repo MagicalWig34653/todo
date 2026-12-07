@@ -32,14 +32,17 @@ export DATABASE_DRIVER=sqlite RP_ID=localhost RP_NAME=Todolino RP_ORIGIN="http:/
 export BOOTSTRAP_TOKEN=dev-bootstrap-only WEB_ROOT="$PWD/web/build"
 SETTINGS_ENCRYPTION_KEY="$(head -c 32 /dev/urandom | base64)"; export SETTINGS_ENCRYPTION_KEY
 
+# Another container may hold the default ports of the Realtime stand-in: E2E_REALTIME_PORT moves both (WebSocket, control = +1).
+rt="${E2E_REALTIME_PORT:-18091}"
+export E2E_REALTIME_CONTROL="http://127.0.0.1:$((rt + 1))"
 failed=
 for spec in "$@"; do
   export DB_NAME="$scratch/$spec.sqlite"; rm -f "$DB_NAME"
   unset OPENAI_API_KEY TODO_OPENAI_BASE_URL
-  # phone-call and phone-entry need the OpenAI Realtime stand-in (never a real call): WebSocket 18091 for the backend, control 18092 for the spec.
+  # phone-call and phone-entry need the OpenAI Realtime stand-in (never a real call): WebSocket $rt for the backend, control $rt+1 for the spec.
   if [ "$spec" = phone-call ] || [ "$spec" = phone-entry ]; then
-    python3 -I scripts/realtime-mock.py 18091 18092 e2e-test-key 2>"$scratch/realtime-mock.log" & mock_pid=$!
-    export OPENAI_API_KEY=e2e-test-key TODO_OPENAI_BASE_URL=http://127.0.0.1:18091
+    python3 -I scripts/realtime-mock.py "$rt" "$((rt + 1))" e2e-test-key 2>"$scratch/realtime-mock.log" & mock_pid=$!
+    export OPENAI_API_KEY=e2e-test-key TODO_OPENAI_BASE_URL="http://127.0.0.1:$rt"
   fi
   "$native" migrate --yes >/dev/null
   "$native" serve --hostname 127.0.0.1 --port "$port" >"$scratch/backend.log" 2>&1 & backend_pid=$!
