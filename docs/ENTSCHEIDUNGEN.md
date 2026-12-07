@@ -420,6 +420,18 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Entscheidung (Brain, Befund N2): In der Mac-App genügt der sichtbare Eintrag mit dem Hinweis „Am Mac noch nicht möglich“. Das Gespräch am Mac (und der Knopf an Mac-Rückfragen) ist die Folgekarte 1F4B74F6.
 - Grund: Der Einstieg soll jetzt auf main auffindbar sein; das Mac-Gespräch ist eigene Arbeit.
 
+## 07.12.2026: Dot bekommt ein eigenes Sprachprofil unter `/mcp/dot` (Karte 29C9D538)
+
+- Entscheidung:
+  - Eigene Adresse `/mcp/dot` als eigene OAuth-Ressource (RFC 8707). Ein Dot-Token erreicht die vollen Werkzeuge nicht, ein normales Token das Profil nicht. Kein Schema-Umbau: die Ressource steht schon an der Verbindung.
+  - Sechs deutsche Werkzeuge (`was_ist_offen`, `karte_stand`, `frage_beantworten`, `review_entscheiden`, `karte_anlegen`, `ja_speichern`); Rechte immer nur `tasks:read`/`tasks:write`, Projekte aus der Freigabeseite, Rolle der Person (ADR 0037). Keine eigene Rechtelogik.
+  - Speichern in zwei Schritten: Vorschlag (`OAuthSecret` Art `dot_proposal`, 10 Minuten, einmal, an die Verbindung gebunden), dann `ja_speichern` mit den Worten der Person; nur ein klares Ja zählt. Der Server kann nicht beweisen, dass die Person gesprochen hat: Die zweite Sicherung ist die Rückfrage von ChatGPT vor schreibenden Werkzeugen.
+  - Antworten und Review-Entscheidungen gelten als Entscheidung der Person (wie Telefon), `answeredVia` = `dot`, Kommentar „Per Dot …“; Karten mit „Per Dot angelegt.“. Darum zählt das Profil beim Webhook nicht als Agentenarbeit. Speichern und Vorschlag-Sätze sind mit dem Telefon gemeinsam (`AgendaService.choice`/`save`).
+  - Per Sprache gesperrt: Löschen, Deployen, Freigaben, Agentenläufe (kein Werkzeug); Fragen und Optionen, die so etwas verlangen (`BrainResponder.isCritical`); Fragen und Reviews laufender Agentenaufträge.
+  - Kundenprojekte: wie am 05.12. für ChatGPT keine eigene Sperre, es gilt die Freigabe der Verbindung. Die Telefon-Regel „Kubus nicht über OpenAI“ ist hier nicht übernommen.
+  - Jeder Werkzeugaufruf steht in `dot_calls`; die Person liest ihn unter `GET /oauth/grants/{id}/calls`. Aufbewahrung 90 Tage (vorhandene Aufräumroutine).
+- Grund: Lino (6.12.): „eine MCP Schnittstelle mit der ich Dot von OpenAI richtig anbinden kann“. 174 Werkzeuge sind für Sprache zu viele (ANBINDUNG L8/L9).
+
 ## Telefon: gleiche zwei Knöpfe auf jeder Fehlerseite (07.12.2026, Karte EC801178, Abnahme f-1d429d18)
 
 - Entscheidung: PWA und App zeigen nach einem Fehler „Erneut versuchen“ (wo es helfen kann) und „Nachricht schreiben“. „Fertig“ steht nach einem normal beendeten Gespräch und bei „Nicht mehr angemeldet“ (abgemeldet lässt sich nichts schreiben). Der Code heißt „Für den Betreiber: Code …“. Ersetzt die Beschriftungen aus dem Eintrag vom 6.12.
