@@ -8,6 +8,12 @@
 - 07.12. Tests auf dem Merge `2d276231`: volle Suite SQLite 1616 Tests, 38 übersprungen, 0 Fehler; MariaDB 12.3 (eigener Wegwerf-Container) 1616 Tests, 21 übersprungen, 0 Fehler. Läufe nach Testklassen in parallele Prozesse geteilt (ein Lauf am Stück passt nicht in 10 Minuten). Kein TestFlight: reine Serveränderung, nichts an der App.
 - **Offen / nächster Schritt:** Deploy macht Lino. Danach Runner-Teil im Apple-Repo (eigene Karte „Runner: MCP-Token je Lauf nutzen“): Token aus der Claim-Antwort in die MCP-Konfiguration des gestarteten Claude-Laufs schreiben (nur im Speicher/Temp, nicht dauerhaft), nach Laufende verwerfen.
 
+## 07.12.2026: Nachtrag Telefon-Einstieg, Umbruch bei 200 % Schrift (Karte `18ADA170`, f-9d040173)
+
+- PR #113 ist gemergt (`c7e85274`). Der E2E auf main war rot: `question-overflow` „For you: 200% font size“, der Knopftext an der Rückfrage wurde abgeschnitten.
+- Fix: Knopftext bricht an Karten und in der Seitenleiste um (`PhoneEntryButton.svelte`). Lokal erst rot nachgestellt, dann `question-overflow` 7/7 und `phone-entry` 8/8.
+- Lehre: Wer ein Bauteil auf „Für dich“ setzt, lässt vor dem Merge auch `question-overflow` laufen.
+
 ## 07.12.2026: Telefon-Einstieg auf aktuellen main, PR #113 (Karte `18ADA170`, f-9d040173; kein Deploy, kein TestFlight)
 
 - main dreimal eingemergt (`63e8fa26`, `5a5f71d7`, `1822e32f`; zuletzt PR #124, `phone-entry` 8/8 und `phone-call` 15/15 danach grün). Konflikt `phoneCall.ts`: `PhoneFocus`/`entryState` von hier, Fehlerarten (`PhoneFailure`) von main.
