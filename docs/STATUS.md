@@ -3,6 +3,7 @@
 ## 07.12.2026: Telefon, Abnahme f-1d429d18 (Karte `EC801178`, Branch `k8/telefon-0612-diagnose`; kein Deploy)
 
 - PWA: Knöpfe wie die App („Erneut versuchen“, „Nachricht schreiben“), „Für den Betreiber: Code …“, Warnsymbol in Warnfarbe. E2E `phone-call` rot („Technik: Code 502“), dann 15/15.
+- Selbstabnahme 7.12.: Bei „Nicht mehr angemeldet“ bot der Hauptknopf „Nachricht schreiben“ an, obwohl abgemeldet nichts geht; jetzt „Fertig“ (PWA und App). E2E rot, dann 15/15; vitest 1328.
 - App: siehe todo-apple PR #45. Offen bei Lino: Diagnose-Skript mit Sitzungstoken und Server-Deploy; die neuen PWA-Meldungen erscheinen live erst nach dem Deploy.
 
 ## 07.12.2026: Push an die Verwaltung bei Rollenanfrage (Karte `F62DE324`, Branch `k4/push-rollenanfragen`; kein Deploy)
