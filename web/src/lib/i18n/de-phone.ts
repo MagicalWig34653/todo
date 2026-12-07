@@ -88,7 +88,8 @@ export const dePhone = {
 	'phone.failure.title.provider': 'Sprachdienst nicht erreichbar',
 	'phone.failure.title.signedOut': 'Nicht mehr angemeldet',
 	'phone.failure.title.disconnected': 'Gespräch unterbrochen',
-	'phone.retry': 'Noch einmal versuchen',
-	'phone.failure.detail': 'Technik: {detail}',
+	'phone.retry': 'Erneut versuchen',
+	'phone.write': 'Nachricht schreiben',
+	'phone.failure.detail': 'Für den Betreiber: {detail}',
 	'phone.failure.disconnected': 'Das Gespräch wurde getrennt. Gespeicherte Antworten bleiben erhalten.'
 } as const;
