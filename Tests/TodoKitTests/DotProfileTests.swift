@@ -57,7 +57,7 @@ final class DotProfileTests: XCTestCase {
     // MARK: HTTP
 
     func send(_ t: TestApp, _ method: HTTPMethod, _ path: String, headers: HTTPHeaders = [:], body: String? = nil) async throws -> ChatGPTConnectorTests.Reply {
-        try await ChatGPTConnectorTests().send(t, method, path, headers: headers, body: body)
+        try await ChatGPTConnectorTests.send(t, method, path, headers: headers, body: body)
     }
 
     /// The flow ChatGPT runs for the server URL `…/mcp/dot`.
@@ -74,8 +74,11 @@ final class DotProfileTests: XCTestCase {
             ("code_challenge", challenge), ("code_challenge_method", "S256")].map { URLQueryItem(name: $0.0, value: $0.1) }
         let auth = try await t.json(.GET, url.string!, token: who.session)
         XCTAssertEqual(auth.status, .ok)
-        let consent = try await t.json(.POST, "/oauth/consent", ["consent_token": try XCTUnwrap(auth.body?["consent_token"]), "approve": true,
-            "project_ids": projects.map { $0.id!.uuidString }], token: who.session)
+        // No `try` inside the dictionary literal: the Linux compiler crashes on it.
+        let consentToken = try XCTUnwrap(auth.body?["consent_token"])
+        let ids = projects.map { $0.id!.uuidString }
+        let approval: [String: Any] = ["consent_token": consentToken, "approve": true, "project_ids": ids]
+        let consent = try await t.json(.POST, "/oauth/consent", approval, token: who.session)
         XCTAssertEqual(consent.status, .ok)
         let items = URLComponents(string: try XCTUnwrap(consent.body?["redirect_uri"] as? String))!.queryItems!
         let code = try XCTUnwrap(items.first { $0.name == "code" }?.value)
