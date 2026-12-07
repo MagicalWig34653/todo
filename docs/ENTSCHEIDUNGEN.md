@@ -462,6 +462,6 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 
 ## 07.12.2026: Handy-Kopfzeile mit „Assistent“ und „Mit dem Brain sprechen“ (Karten 18182C9A, 18ADA170)
 
-- Entscheidung: Beide Einstiege bleiben in der Kopfzeile. Am Handy steht „Mit dem Brain sprechen“ zweizeilig; „Assistent“ wird in Projektansichten (Projektleiste) und unter 375 px zum Symbol mit Namen für Screenreader, wie der Telefonknopf in Projektansichten schon vorher.
+- Entscheidung: Beide Einstiege bleiben in der Kopfzeile. Am Handy steht „Mit dem Brain sprechen“ zweizeilig; „Assistent“ behält immer das Wort; in Projektansichten (Projektleiste) und unter 375 px entfällt sein Symbol (das Funkensymbol allein ist unten der Tab „Für dich“). Der Telefonknopf bleibt wie bisher in Projektansichten ein Symbol.
 - Grund: Einzeilig sind beide Wörter bei 390 px breiter als die Zeile (Browsertests rot nach dem Merge von PR #113). Der Telefonknopf soll sichtbar bleiben (Lino 6.12.), der Assistent-Knopf ist Konzept §10.4.
 - Nachweis: `web/e2e/assistant.spec.ts` prüft 390, 360 und 320 px auf Start und Projekt.

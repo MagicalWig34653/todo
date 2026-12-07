@@ -334,6 +334,7 @@ test('phone: the button in the header opens the full-screen column, "Zurück" cl
 		await expect(a.getByTestId('app-header').getByTestId('phone-entry')).toBeVisible();
 		for (const width of [390, 360, 320]) {
 			await a.setViewportSize({ width, height: 844 });
+			await expect(a.getByTestId('assistant-open-phone')).toHaveText('Assistent', { useInnerText: true });
 			for (const entry of [a.getByTestId('assistant-open-phone'), a.getByTestId('app-header').getByTestId('phone-entry'), a.getByTestId('fab'), a.getByTestId('account-menu')]) {
 				const box = (await entry.boundingBox())!;
 				expect(box.x, `${path} ${width}`).toBeGreaterThanOrEqual(0);
