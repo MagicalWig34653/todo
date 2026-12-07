@@ -1,4 +1,4 @@
-<!-- manual-version: 1.90.0 -->
+<!-- manual-version: 1.92.0 -->
 # Todolino agent manual
 
 This manual is written for coding agents (Claude Code and others) that work for a person through the Todolino MCP server. It is served by the MCP tool `get_manual`, the MCP resource `todo://manual` and `GET /v1/manual`. Fetch it once at the start of a session and re-read the section you need when unsure. The manual is versioned (see the first line); `get_manual` returns the version and a structured `conventions` object.
@@ -284,8 +284,9 @@ With the Claude Code plugin, hooks support this: the SessionStart text repeats t
 Irreversible or far-reaching actions (class C) never run directly: `delete_project {projectID, version?}`, `delete_task {taskID, version?}` and `transfer_project_owner {projectID, ownerType, ownerID, version}`. The call stores a confirmation request and answers with an error `confirmation_required` and an `actionRequestID` (JSON: `{error, actionRequestID, state: "pending", message}`). The user sees the request in Todolino ("Für dich" > "Braucht dich", with a summary such as "Projekt X mit 14 Aufgaben und 3 Unterprojekten löschen") and confirms or rejects it. Only after the confirmation the server runs the action, with the user's current rights and the limits of your connection (rights are checked again then).
 
 - Do NOT call the tool again; the same call while the request is open returns the same `actionRequestID`. Requests expire after 7 days.
-- Wait for the result with `wait_for_events` (hint `kind: "action_request"` with `actionRequestID`, no content) and read it with `get_action_request {id}`: `state` is `pending`, `rejected`, `expired`, `executed` or `failed`; `result` is `{ok, code}` (`deleted`, `owner_changed`, or the reason such as `forbidden`, `not_found`, `version_conflict`, `connection_revoked`).
+- Wait for the result with `wait_for_events` (hint `kind: "action_request"` with `actionRequestID`, no content) and read it with `get_action_request {id}`: `state` is `pending`, `rejected`, `expired`, `executed`, `failed` or `withdrawn`; `result` is `{ok, code}` (`deleted`, `owner_changed`, or the reason such as `forbidden`, `not_found`, `version_conflict`, `connection_revoked`).
 - `list_action_requests {state?}` lists the requests of your connection.
+- `withdraw_action_request {id}` takes back your own request while it is still `pending` (sent by mistake, no longer needed): it vanishes from the person's "For you" list and can no longer be confirmed; `state` becomes `withdrawn`. A request of another connection is `not_found`, a decided one (`rejected`, `expired`, `executed`, `failed`) is `not_pending`. Withdraw what you no longer need instead of leaving dozens open.
 - Delete a project only when the user clearly asked for it. Post a progress note or ask a question explaining why before you request it. All sub-projects must be in your grant, otherwise the call fails with `not_found`.
 - After `rejected` do not ask again unless the user tells you to.
 
@@ -376,6 +377,7 @@ All tool arguments are JSON objects; unknown fields are rejected. Ids are UUID s
 | `transfer_project_owner` | projects:write | Request an ownership transfer (needs confirmation). |
 | `list_action_requests` | (none) | Confirmation requests of this connection. |
 | `get_action_request` | (none) | State and result of one confirmation request. |
+| `withdraw_action_request` | (none) | Take back an own confirmation request that is still pending. |
 | `bind_repository` | tasks:write | Add a repository binding (up to 10) / set the staleness threshold. |
 | `list_repository_bindings` | projects:read | All repository bindings of a project with their sync state. |
 | `unbind_repository` | tasks:write | Remove one repository binding and its sync history (not recoverable). |
@@ -427,7 +429,8 @@ All tool arguments are JSON objects; unknown fields are rejected. Ids are UUID s
 | `update_comment` | comments:write | Edit one of your own agent messages on a task. |
 | `delete_comment` | comments:write | Class C: asks the person to confirm deleting a task comment. |
 | `list_project_comments` | projects:read | Comments on a project. |
-| `add_project_comment` | comments:write | Comment on a project. |
+| `list_chat_threads` | projects:read | Conversations of the project chat tab: project chat first, then cards with comments or open questions; unread, open questions, `canWrite`. |
+| `add_project_comment` | comments:write | Message in the project chat (needs edit rights; card comments need comment rights). `@[Name](user:<id>)` mentions a person and notifies them. |
 | `update_project_comment` | comments:write | Edit one of your own project comments. |
 | `delete_project_comment` | comments:write | Class C: asks the person to confirm deleting a project comment. |
 | `list_activity` | tasks:read | Activity feed, only from the projects of this connection; each entry says its channel (`via`). |
@@ -474,6 +477,8 @@ Prompts: `setup_project`, `sync_project`, `session_start` (see "Project onboardi
 
 Resources: `todo://manual` (this manual, Markdown), `todo://conventions` (JSON), and the template `todo://projects/{projectID}/structure`.
 
+**Changed in 1.92.0:** new tool `withdraw_action_request {id}` (card 5E80AD8D, `contracts/action-requests.yaml` 1.4.0), no new scope: take back your own `pending` confirmation request; it leaves the person's "For you" list, state `withdrawn`.
+
 **Changed in 1.89.0:** a lock names the open pull request that already holds the server change (card 6D52838B, acceptance round 2, `contracts/deploy.yaml` 1.20.0, `oauth-mcp.yaml` 1.39.0), additive, without new tools or scopes: a `server_changed` blocker of an open plan carries `pullRequest` `{number, url}` when exactly that server state was pulled into a pull request. Do not pull it again (`deploy_pull_already_open`); ask a person to merge it, then `plan_deploy` and `request_deploy` again. See Deploy.
 
 **Changed in 1.87.0:** reactions on chat messages (card 8727B0D2, `contracts/collaboration.yaml` 1.2.0, `voice.yaml` 1.6.0, `oauth-mcp.yaml` 1.37.0). New tool `react_to_comment` (scope `comments:write`); `list_comments` and the comment list carry `reactions`. Rule: a pure receipt is a reaction, not a reply. The server's own receipts are reactions too: the hand-over of the Claude API assistant (`assistantState` `brain`) and "handed to the brain" for a spoken request (server reaction `forwarded`, note `Brain`), no longer a message in the channel.
@@ -485,6 +490,8 @@ Resources: `todo://manual` (this manual, Markdown), `todo://conventions` (JSON),
 **Changed in 1.88.0:** image viewer and review files (cards 992DDF0D and BE8064D1, `command-center.yaml` 1.16.0), additive, no new tool or scope. A `request_review` that names files makes them valid and marks older finished `result` attachments of the card that it does not name as superseded (field `supersededAt` from 1.85.0). No migration. The PWA zooms pictures in one viewer and shows a PDF variant as a tile with file name and page count that opens the PDF.
 
 **Changed in 1.84.0:** one proposal per target and locks by git history (card 6D52838B, `contracts/deploy.yaml` 1.19.0, `oauth-mcp.yaml` 1.35.0), without new tools or scopes. `request_deploy` supersedes the older open plans of the same target (new state `superseded`, field `supersededBy`, answer field `replaced`, approve answers 409 `deploy_plan_superseded`). A server file whose content is in the git history of the planned commit no longer locks (`server_changed`, `unknown_server_state` and `server_newer` only for content found nowhere in that history); the compare marks such files `older` instead of `conflict`. See Deploy.
+
+**Changed in 1.91.0:** chat tab (card 1E22D7E9, `chat.yaml`, ADR 0050): new tool `list_chat_threads`; writing in the project chat (`add_project_comment`) now needs edit rights instead of comment rights; `@[Name](user:<id>)` in a message notifies that person (category `mentions`).
 
 **Changed in 1.90.0:** the brain mandate covers deletion requests (card 0843D13A, ADR 0032 addendum 5.12.2026, `connections.yaml` 1.13.0), no new scope. New tools `list_deletion_requests` (`tasks:read`) and `decide_deletion_requests` (`tasks:write`): a mandated connection sees the bundled deletion requests of the person's other connections and confirms or rejects them with the person's quote; audit kinds `deletion.confirmed`, `deletion.rejected`, one chat note per card. Never its own requests, never other class C actions.
 

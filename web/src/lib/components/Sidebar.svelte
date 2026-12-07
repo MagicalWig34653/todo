@@ -54,8 +54,8 @@
 		<button class={row} aria-current={current === a ? 'page' : undefined} data-testid="area-{a}" onclick={() => onview(AREA_START[a])}>
 			<Ic class="size-[18px] shrink-0 opacity-80" aria-hidden="true" />
 			<span class="truncate">{t(`area.${a}`)}</span>
-			{#if a === 'forYou' && workspace.attentionCount > 0}
-				<AttentionMark class="ml-auto" mark={{ count: workspace.attentionCount, blocking: workspace.blockingCount, reviews: 0 }} testid="nav-mark-forYou" all />
+			{#if a === 'forYou' && workspace.forYouCount > 0}
+				<AttentionMark class="ml-auto" mark={{ count: workspace.forYouCount, blocking: workspace.blockingCount, reviews: 0 }} testid="nav-mark-forYou" all />
 			{/if}
 		</button>
 	</li>

@@ -187,7 +187,7 @@ struct ActionRequestService: Sendable {
         case nil, "all": break
         case "pending": q = q.filter(\.$state == "pending").filter(\.$expiresAt > now)
         case let s?:
-            guard ["confirmed", "rejected", "expired", "executed", "failed"].contains(s) else { throw Abort(.badRequest, reason: "invalid_state") }
+            guard ["confirmed", "rejected", "expired", "executed", "failed", "withdrawn"].contains(s) else { throw Abort(.badRequest, reason: "invalid_state") }
             q = q.filter(\.$state == s)
         }
         return try await q.sort(\.$createdAt, .descending).sort(\.$id).limit(100).all()
@@ -214,6 +214,23 @@ struct ActionRequestService: Sendable {
         }
     }
 
+    /// Card 5E80AD8D: the asking connection takes back its own open request (MCP `withdraw_action_request`). Only `pending`
+    /// ones of this grant; asking again is harmless; every decided state stays as it is. Nothing ran, so nothing to undo.
+    static func withdraw(_ id: UUID, grantID: UUID, user: User, on db: any Database) async throws -> ActionRequest {
+        try await db.transaction { tx in
+            try await lockRow(table: ActionRequest.schema, id: id, on: tx)
+            let r = try await ActionRequestService(user: user, db: tx).owned(id)
+            guard r.grantID == grantID else { throw Abort(.notFound) }
+            switch r.state {
+            case "withdrawn": return r
+            case "pending" where r.expiresAt > Date():
+                r.state = "withdrawn"; r.decidedAt = Date(); try await r.save(on: tx)
+                return r
+            default: throw Abort(.conflict, reason: "not_pending")
+            }
+        }
+    }
+
     /// Confirm and run. A second confirmation returns the stored outcome without running anything again.
     func confirm(_ id: UUID, drop: [UUID] = [], agent: AgentCheck? = nil) async throws -> ActionRequest {
         struct Failed: Error { let code: String }
@@ -224,7 +241,7 @@ struct ActionRequestService: Sendable {
                 let r = try await ActionRequestService(user: user, db: tx).owned(id)
                 switch r.state {
                 case "executed", "failed": return r
-                case "rejected": throw Abort(.conflict, reason: "already_decided")
+                case "rejected", "withdrawn": throw Abort(.conflict, reason: "already_decided")
                 case "expired": throw Abort(.gone, reason: "request_expired")
                 default: break
                 }

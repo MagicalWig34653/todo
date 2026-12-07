@@ -46,6 +46,22 @@ final class MCPActivityToolsTests: XCTestCase {
         await f.test.shutdown()
     }
 
+    func testListChatThreadsUsesTheSharedChatLogic() async throws {
+        try await fixture { f, access in
+            XCTAssertTrue(MCPController.tools.contains { $0.name == "list_chat_threads" })
+            let t = try await makeTask(f)
+            _ = try await call(f, "add_comment", ["taskID": try t.requireID().uuidString, "body": "hello"], access)
+            let r = try await call(f, "list_chat_threads", ["projectID": try f.project.requireID().uuidString], access)
+            XCTAssertFalse(r.isError, r.text)
+            let threads = r.object?["threads"] as? [[String: Any]] ?? []
+            XCTAssertEqual(threads.first?["key"] as? String, "project")
+            XCTAssertEqual(threads.dropFirst().first?["key"] as? String, "task:\(try t.requireID())")
+            XCTAssertEqual(r.object?["canWriteProjectChat"] as? Bool, true)
+            let bad = try await call(f, "list_chat_threads", ["projectID": UUID().uuidString], access)
+            XCTAssertTrue(bad.isError)
+        }
+    }
+
     func testUpdateCommentOnlyOwnAgentMessagesWithVersion() async throws {
         try await fixture { f, access in
             let t = try await makeTask(f); let tid = try t.requireID().uuidString

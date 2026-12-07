@@ -4,6 +4,7 @@ import {
 	NOW_DONE_LIMIT, blockOf, cleanBlock, dueInfo, durationText, isEmptyNow, isEndedText, isQuiet, lifeSignText, nowEntry, nowEntryLabel, projectStats, recentDone, serverClock,
 	showEmptyPage, sinceText, visibleSessions, waitingCard
 } from '../src/lib/now';
+import { attentionCount } from '../src/lib/commandCenter';
 
 const REF = new Date('2026-11-24T12:00:00Z');
 const ago = (ms: number) => new Date(REF.getTime() - ms).toISOString();
@@ -165,6 +166,17 @@ describe('nowEntry (shortcut from the start page)', () => {
 		expect(nowEntry(b, {})).toEqual({ running: 2, waiting: 4 });
 		expect(nowEntry(b, null)).toEqual({ running: 2, waiting: 4 });
 		expect(nowEntry(undefined, summary)).toEqual({ running: null, waiting: null });
+	});
+	it('R4: an open role request counts in the "Jetzt" line like at the mark of "Für dich"', () => {
+		const b = block({ counts: { running: 0, waiting: 3, recentlyDone: 0, silent: 0 } });
+		const base = { concerningQuestions: 1, concerningReviews: 2 };
+		expect(nowEntry(b, { ...base, pendingRoleRequests: 0 }).waiting).toBe(3);
+		expect(nowEntry(b, { ...base, pendingRoleRequests: 1 }).waiting).toBe(4);
+		expect(nowEntry(b, { ...base }).waiting).toBe(3);
+		expect(nowEntry(b, { ...base, pendingRoleRequests: 0 }).waiting).toBe(3);
+		// The same number the sidebar mark carries (attentionCount) when only questions, reviews and role requests exist.
+		const s = { openQuestions: 1, pendingReviews: 2, ...base, pendingRoleRequests: 1 };
+		expect(nowEntry(b, s).waiting).toBe(attentionCount(s));
 	});
 	it('labels running entries, singular and zero', () => {
 		expect(nowEntryLabel({ running: null, waiting: null })).toBe('');

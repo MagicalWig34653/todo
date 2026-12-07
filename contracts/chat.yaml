@@ -1,0 +1,168 @@
+openapi: 3.1.0
+info:
+  title: Todolino Chat (Reiter „Chat“ im Projekt, Baukarte 10a)
+  version: 1.2.0
+  description: |
+    Konzept `design/ux-konzept/konzept.md` §10 (Karte 8085EBED). Der Reiter zeigt zwei Arten von Gesprächen:
+    den Projekt-Chat (die Projekt-Kommentare) und die Kartengespräche (die Kommentare der Karten). Nachrichten lesen und
+    schreiben bleibt an den vorhandenen Endpunkten (`/v1/projects/{id}/comments`, `/v1/tasks/{id}/comments`); neu sind
+    Gesprächsliste, Gelesen-Stand, Zähler und die Einstellung für Mitteilungen.
+
+    Schlüssel eines Gesprächs (`key`): `project` oder `task:<taskID>`.
+
+    Verweise im Nachrichtentext (Klartext, für Agenten lesbar):
+    `#[Kartentitel](task:<taskID>)` und `@[Name](user:<userID>)`. `@` löst die Mitteilung aus (Push-Kategorie `mentions`, Standard an; nur für Personen mit Leserecht, nie für den Autor).
+    Antworten in eigenen Kartengesprächen laufen über die Kategorie `comments` (Standard an). Projekt-Chat-Nachrichten melden
+    sich bei Nicht-Erwähnten nur, wenn `notifyProjectChat` des Projekts an ist, und nur für Nachrichten nach dem Zuschalten.
+    Gelesen-Stand: ohne eigene Markierung zählen nur Nachrichten seit dem Ausrollen (Basiszeitpunkt der Migration).
+
+    1.1.0 (Nachforderung f-5270e5cd, additiv): `chat/prefs` trägt je Projekt drei Schalter: `notifyProjectChat` (Standard aus),
+    `notifyMentions` (@-Erwähnungen in Projekt-Chat und Karten dieses Projekts, Standard an) und `notifyReplies` (Antworten in eigenen
+    Kartengesprächen, Standard an); PUT ändert nur die gesendeten. Die Gesprächsliste meldet sie und `roleRequest`. Neu:
+    `chat/role-request` (Rolle „Kommentieren“ oder „Bearbeiten“ anfragen; eine offene Anfrage je Person und Projekt, im
+    Projektprotokoll als `role.requested` sichtbar, gilt als beantwortet, sobald die Rolle erteilt ist).
+
+    1.2.0 (Nachforderung f-da2e60b0, additiv): `GET /v1/me/role-requests` und `DELETE /v1/projects/{id}/role-requests/{userID}` für die
+    Verwaltung; `ChatThreads.readerCount`.
+
+    Rollen: Projekt-Chat schreiben ab `edit` (vorher `comment`; geändert mit 10a), Kartengespräche schreiben ab `comment`,
+    mitlesen ab `read`. Offene Rückfragen sieht jede Rolle; beantworten ab `comment`.
+paths:
+  /v1/projects/{id}/chat/threads:
+    get:
+      summary: Gesprächsliste des Projekts (Projekt-Chat zuerst, dann Kartengespräche, neueste zuerst)
+      parameters:
+        - { name: unreadOnly, in: query, schema: { type: boolean }, description: nur Gespräche mit „n neu“ (der Projekt-Chat bleibt immer in der Liste) }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/ChatThreads' } } } }
+        '404': { description: Projekt unbekannt oder nicht sichtbar }
+  /v1/projects/{id}/chat/threads/{key}/read:
+    post:
+      summary: Gespräch als gelesen markieren (setzt den Gelesen-Stand auf jetzt, nur für das eigene Konto)
+      responses:
+        '204': { description: gesetzt }
+        '404': { description: Gespräch unbekannt oder nicht sichtbar }
+  /v1/projects/{id}/chat/prefs:
+    get:
+      summary: Mitteilungen des Projekt-Chats für das eigene Konto
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/ChatPrefs' } } } }
+    put:
+      summary: Mitteilungen des Projekts ändern (nur die gesendeten Schalter; leerer Körper: 400)
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/ChatPrefs' } } } }
+      responses:
+        '200': { description: gesetzt, content: { application/json: { schema: { $ref: '#/components/schemas/ChatPrefs' } } } }
+  /v1/projects/{id}/chat/role-request:
+    get:
+      summary: Offene Rollenanfrage des eigenen Kontos (`role` fehlt ohne Anfrage oder wenn die Rolle schon erteilt ist)
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/RoleRequest' } } } }
+        '404': { description: Projekt unbekannt oder nicht sichtbar }
+    post:
+      summary: Rolle „comment“ oder „edit“ anfragen
+      requestBody: { content: { application/json: { schema: { type: object, required: [role], properties: { role: { type: string, enum: [comment, edit] } } } } } }
+      responses:
+        '200': { description: angefragt, content: { application/json: { schema: { $ref: '#/components/schemas/RoleRequest' } } } }
+        '400': { description: invalid_role_request }
+        '404': { description: Projekt unbekannt oder nicht sichtbar }
+        '409': { description: role_already_granted }
+  /v1/me/role-requests:
+    get:
+      summary: Offene Rollenanfragen, die das Konto beantworten darf (Rolle „manage“ im Projekt); Quelle für „Für dich › Braucht dich“
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/RoleAsk' } } } } }
+  /v1/projects/{id}/role-requests/{userID}:
+    delete:
+      summary: Anfrage ablehnen (Rolle „manage“); die Person kann erneut anfragen. Erteilt wird die Rolle über PUT /v1/projects/{id}/grants.
+      responses:
+        '204': { description: entfernt }
+        '403': { description: keine Verwaltungsrolle }
+  /v1/me/chat/unread:
+    get:
+      summary: Zähler „n neu“ über alle sichtbaren Projekte und Gespräche mit Bezug zur Person
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/ChatUnread' } } } }
+components:
+  schemas:
+    ChatMessagePreview:
+      type: object
+      required: [body, createdAt]
+      properties:
+        authorName: { type: [string, 'null'] }
+        authorKind: { type: [string, 'null'], description: '`person` oder `agent`' }
+        body: { type: string }
+        createdAt: { type: string, format: date-time }
+    ChatThread:
+      type: object
+      required: [key, kind, title, unread, openQuestions, openQuestionForMe, canWrite]
+      properties:
+        key: { type: string, description: '`project` oder `task:<uuid>`' }
+        kind: { type: string, enum: [project, card] }
+        taskID: { type: [string, 'null'], format: uuid }
+        title: { type: string, description: Projektname beim Projekt-Chat, sonst Kartentitel }
+        lastMessage: { oneOf: [{ $ref: '#/components/schemas/ChatMessagePreview' }, { type: 'null' }] }
+        unread: { type: integer, minimum: 0, description: 'fremde Nachrichten nach dem Gelesen-Stand; eigene zählen nicht' }
+        openQuestions: { type: integer, minimum: 0 }
+        openQuestionForMe: { type: boolean, description: 'eine offene Rückfrage ist an die Person selbst gerichtet (oder an niemanden)' }
+        canWrite: { type: boolean, description: 'false = „nur mitlesen“' }
+    RoleAsk:
+      type: object
+      required: [projectID, projectName, userID, userName, role]
+      properties:
+        projectID: { type: string, format: uuid }
+        projectName: { type: string }
+        userID: { type: string, format: uuid }
+        userName: { type: string }
+        role: { type: string, enum: [comment, edit] }
+        createdAt: { type: string, format: date-time }
+    ChatThreads:
+      type: object
+      required: [projectID, role, canWriteProjectChat, canWriteCards, unreadTotal, threads]
+      properties:
+        projectID: { type: string, format: uuid }
+        role: { type: string, enum: [read, comment, edit, manage] }
+        canWriteProjectChat: { type: boolean }
+        canWriteCards: { type: boolean }
+        unreadTotal: { type: integer }
+        notifyProjectChat: { type: boolean }
+        notifyMentions: { type: boolean }
+        notifyReplies: { type: boolean }
+        roleRequest: { type: string, enum: [comment, edit], description: offene Anfrage des Kontos }
+        readerCount: { type: integer, description: Personen mit Lesezugriff auf das Projekt (Kopf „Alle n Personen mit Zugriff lesen mit“) }
+        threads: { type: array, items: { $ref: '#/components/schemas/ChatThread' } }
+    ChatPrefs:
+      type: object
+      properties:
+        notifyProjectChat: { type: boolean }
+        notifyMentions: { type: boolean }
+        notifyReplies: { type: boolean }
+    RoleRequest:
+      type: object
+      properties:
+        role: { type: string, enum: [comment, edit] }
+    ChatUnread:
+      type: object
+      required: [total, projects, forYou]
+      properties:
+        total: { type: integer }
+        projects:
+          type: array
+          items:
+            type: object
+            required: [projectID, unread]
+            properties: { projectID: { type: string, format: uuid }, unread: { type: integer } }
+        forYou:
+          type: array
+          description: 'Gespräche mit ungelesenen Nachrichten, in denen die Person mit @ genannt wurde oder beteiligt ist (selbst geschrieben oder zuständig)'
+          items:
+            type: object
+            required: [projectID, projectName, key, title, unread, reason]
+            properties:
+              projectID: { type: string, format: uuid }
+              projectName: { type: string }
+              key: { type: string }
+              taskID: { type: [string, 'null'], format: uuid }
+              title: { type: string }
+              unread: { type: integer }
+              reason: { type: string, enum: [mention, reply] }
+              lastMessage: { oneOf: [{ $ref: '#/components/schemas/ChatMessagePreview' }, { type: 'null' }] }

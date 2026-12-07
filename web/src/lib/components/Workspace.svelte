@@ -25,6 +25,7 @@
 	import ReviewUndoToast from './overview/ReviewUndoToast.svelte';
 	import UserMenu from './UserMenu.svelte';
 	import AttentionMark from './AttentionMark.svelte';
+	import NewMark from './chat/NewMark.svelte';
 	import type { Mark } from '#lib/sidebarAttention.js';
 	import ShortcutList from './help/ShortcutList.svelte';
 	import CloudOff from '@lucide/svelte/icons/cloud-off';
@@ -36,6 +37,8 @@
 	const initialRoute = parseRoute(location.pathname, location.search, location.hash);
 	let view = $state<RouteView | 'notfound'>(initialRoute.view);
 	let routeSub = $state<ProjectSub | undefined>(initialRoute.sub);
+	/** `?thread=` of `/project/<id>/chat`: the conversation the chat tab opens with. */
+	let routeThread = $state<string | undefined>(initialRoute.thread);
 	let routeArea = $state<string | undefined>(initialRoute.area);
 	let projectVisit = $state(0);
 	let selectedID = $state<string | null>(initialRoute.view === 'project' ? (initialRoute.projectID ?? null) : null);
@@ -62,6 +65,7 @@
 		view = r.view;
 		selectedID = r.view === 'project' ? (r.projectID ?? null) : selectedID;
 		routeSub = r.sub;
+		routeThread = r.thread;
 		routeArea = r.area;
 		cardDetail.apply(r.card, r.cardInvalid, r.cardTab);
 		if (r.view === 'search') {
@@ -73,6 +77,7 @@
 		view: view === 'notfound' ? 'forYou' : view,
 		projectID: view === 'project' ? (selectedID ?? undefined) : undefined,
 		sub: view === 'project' ? routeSub : undefined,
+		thread: view === 'project' && routeSub === 'chat' ? routeThread : undefined,
 		card: cardDetail.ref ?? undefined,
 		cardTab: cardDetail.ref ? cardDetail.tab : undefined,
 		area: view === 'account' ? routeArea : undefined,
@@ -160,6 +165,15 @@
 		routeSub = undefined;
 		syncUrl(true);
 	}
+	/** "Gespräch öffnen" in "Für dich": the tab Chat of that project with the conversation open. */
+	function openChat(projectID: string, key: string) {
+		selectedID = projectID;
+		view = 'project';
+		routeSub = 'chat';
+		routeThread = key;
+		projectVisit++;
+		syncUrl(true);
+	}
 	function openAccountArea(area?: string) {
 		view = 'account';
 		routeSub = undefined;
@@ -194,7 +208,7 @@
 
 <svelte:window {onkeydown} />
 
-{#snippet tabButton(a: Area, mark?: Mark)}
+{#snippet tabButton(a: Area, mark?: Mark, chatNew = 0)}
 	{@const active = areaOf(view) === a}
 	{@const Ic = AREA_ICONS[a]}
 	<button
@@ -215,6 +229,9 @@
 				{#if workspace.attentionStale}<CloudOff class="text-muted-foreground absolute top-0 right-[calc(100%+3px)] size-3.5" aria-hidden="true" data-icon="stale" />{/if}
 				<AttentionMark class="absolute -top-2 left-[calc(100%+2px)]" {mark} testid="tab-attention" all small />
 			{/if}
+			<!-- "Projekte": the sum of the new chat messages over all projects (concept 10.10). -->
+			<NewMark class="absolute -top-2 left-[calc(100%+2px)]" count={chatNew} testid="tab-chat-new" compact />
+
 		</span>
 		<span>{t(`area.${a}`)}</span>
 	</button>
@@ -274,7 +291,7 @@
 			{#if view === 'project'}
 				{#if selected}
 					{#key `${selected.id}:${projectVisit}`}
-						<ProjectPage project={selected} {trail} onselect={openProject} onshare={share} sub={routeSub} onroute={projectRoute} />
+						<ProjectPage project={selected} {trail} onselect={openProject} onshare={share} sub={routeSub} thread={routeThread} onroute={projectRoute} />
 					{/key}
 				{:else if selectedID && !workspace.projectsLoaded && !workspace.projectsFailed}
 					<div class="skeleton-wait mx-auto flex max-w-3xl flex-col gap-3" data-testid="project-loading" role="status" aria-busy="true" aria-label={t('common.loading')}>
@@ -306,7 +323,7 @@
 			{:else}
 				<div class={['mx-auto', view === 'overview' || view === 'calendar' ? 'max-w-none' : view === 'costs' ? 'max-w-5xl' : 'max-w-4xl']}>
 					{#if view === 'forYou'}
-						<ForYouView onnow={() => go('now')} onview={go} />
+						<ForYouView onnow={() => go('now')} onview={go} onchat={openChat} />
 					{:else if view === 'today' || view === 'upcoming' || view === 'upNext' || view === 'inbox' || view === 'calendar'}
 						<TasksView mode={view} onmode={go} />
 					{:else if view === 'projects'}
@@ -349,7 +366,7 @@
 		{/if}
 		<!-- Phone tab bar (UX concept §3): one tab per area; grid-cols-4 follows AREAS (the timeline joins with step 8). -->
 		{#each AREAS as a (a)}
-			{@render tabButton(a, a === 'forYou' ? { count: workspace.attentionCount, blocking: workspace.blockingCount, reviews: 0 } : undefined)}
+			{@render tabButton(a, a === 'forYou' ? { count: workspace.forYouCount, blocking: workspace.blockingCount, reviews: 0 } : undefined, a === 'projects' ? workspace.chatUnread?.total ?? 0 : 0)}
 		{/each}
 	</nav>
 	</div>

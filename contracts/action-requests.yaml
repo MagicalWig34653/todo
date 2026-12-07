@@ -28,7 +28,7 @@ paths:
       operationId: listActionRequests
       summary: Eigene Bestätigungsanfragen (neueste zuerst, höchstens 100)
       parameters:
-      - {name: state, in: query, schema: {type: string, enum: [all, pending, confirmed, rejected, expired, executed, failed]}}
+      - {name: state, in: query, schema: {type: string, enum: [all, pending, confirmed, rejected, expired, executed, failed, withdrawn]}}
       responses:
         '200': {description: 'ActionRequest[]'}
         '400': {description: invalid_state}
@@ -107,7 +107,7 @@ components:
       properties:
         id: {type: string, format: uuid}
         tool: {type: string, enum: [delete_project, delete_task, transfer_project_owner, delete_column, delete_criterion, connect_service]}
-        state: {type: string, enum: [pending, confirmed, rejected, expired, executed, failed]}
+        state: {type: string, enum: [pending, confirmed, rejected, expired, executed, failed, withdrawn]}
         summary: {type: string, description: 'Deutscher Satz, was passieren würde.'}
         impact: {$ref: '#/components/schemas/ActionImpact'}
         agentLabel: {type: string, nullable: true}
