@@ -148,7 +148,7 @@ enum AgendaService {
 
     // MARK: Reading
 
-    private struct Loaded {
+    struct Loaded {
         let task: TodoTask
         let project: String
         let text: String
@@ -161,9 +161,13 @@ enum AgendaService {
 
     /// The item as the person may see it now. 404 when it is gone or no longer visible.
     private static func load(_ step: VoiceAgendaStep, user: User, db: any Database) async throws -> Loaded {
+        try await load(kind: step.kind, itemID: step.itemID, user: user, db: db)
+    }
+
+    static func load(kind: String, itemID: UUID, user: User, db: any Database) async throws -> Loaded {
         let access = ProjectAccess(user: user, db: db)
-        if step.kind == "question" {
-            guard let q = try await TaskQuestion.find(step.itemID, on: db) else { throw Abort(.notFound) }
+        if kind == "question" {
+            guard let q = try await TaskQuestion.find(itemID, on: db) else { throw Abort(.notFound) }
             let task = try await access.task(q.taskID, role: .read)
             let project = try await Project.find(task.projectID, on: db)?.name ?? ""
             let options = q.options.enumerated().map { AgendaOption(key: letter($0.offset), label: $0.element) }
@@ -171,13 +175,13 @@ enum AgendaService {
             return Loaded(task: task, project: project, text: q.prompt, blocking: q.blocking, options: options,
                           recommended: recommended, values: q.options)
         }
-        guard let r = try await TaskReview.find(step.itemID, on: db) else { throw Abort(.notFound) }
+        guard let r = try await TaskReview.find(itemID, on: db) else { throw Abort(.notFound) }
         let task = try await access.task(r.taskID, role: .read)
         let project = try await Project.find(task.projectID, on: db)?.name ?? ""
         let variants = r.variants ?? []
         let labels = (variants.isEmpty ? [acceptLabel] : variants.map(\.label)) + [changesLabel]
         let values: [String?] = (variants.isEmpty ? [nil] : variants.map { Optional($0.id) }) + [nil]
-        let brain = try await ReviewBrain.reviewIDs(taskIDs: [r.taskID], userID: user.requireID(), on: db).contains(step.itemID)
+        let brain = try await ReviewBrain.reviewIDs(taskIDs: [r.taskID], userID: user.requireID(), on: db).contains(itemID)
         return Loaded(task: task, project: project, text: r.summary, blocking: false,
                       options: labels.enumerated().map { AgendaOption(key: letter($0.offset), label: $0.element) },
                       recommended: brain ? "A" : nil, values: values)
@@ -237,14 +241,11 @@ enum AgendaService {
             .trimmingCharacters(in: .whitespaces)
     }
 
-    /// Remembers the proposal; nothing is saved. The answer is the sentence to repeat.
-    static func propose(_ c: VoiceConversation, kind: String, id: UUID, body: ProposeRequest, user: User, db: any Database) async throws -> ProposalDTO {
-        guard !c.conversationState.isEnded else { throw Abort(.conflict, reason: "conversation_ended") }
-        let s = try await step(c, kind: kind, id: id, db: db)
-        guard s.status == "open" || s.status == "proposed" else { throw Abort(.conflict, reason: "item_done") }
-        let l = try await load(s, user: user, db: db)
-        let option = body.option.map { $0.trimmingCharacters(in: .whitespaces).uppercased() }.flatMap { $0.isEmpty ? nil : $0 }
-        let text = body.text.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap { $0.isEmpty ? nil : $0 }
+    /// A checked proposal: the chosen option, the free text to store and the sentence to repeat before saving.
+    static func choice(kind: String, loaded l: Loaded, option rawOption: String?, text rawText: String?) throws
+        -> (option: AgendaOption?, text: String?, confirm: String) {
+        let option = rawOption.map { $0.trimmingCharacters(in: .whitespaces).uppercased() }.flatMap { $0.isEmpty ? nil : $0 }
+        let text = rawText.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap { $0.isEmpty ? nil : $0 }
         if let text, text.count > WorkflowLimits.maxText { throw Abort(.badRequest, reason: "invalid_proposal") }
         var chosen: AgendaOption?
         if let option {
@@ -258,9 +259,47 @@ enum AgendaService {
         case (nil, let t?) where kind == "question": confirm = "Also: „\(t)“, richtig?"
         default: throw Abort(.badRequest, reason: "invalid_proposal")
         }
-        s.status = "proposed"; s.proposalOption = chosen?.key; s.proposalText = kind == "question" && chosen != nil ? nil : text
+        return (chosen, kind == "question" && chosen != nil ? nil : text, confirm)
+    }
+
+    /// Where the person spoke: stored as `answeredVia` and named in the note ("Per Telefon", "Per Dot").
+    enum SpokenChannel: String { case telefon, dot
+        var name: String { self == .telefon ? "Telefon" : "Dot" }
+    }
+
+    /// Saves the person's confirmed answer or decision like answer_question / decide_review.
+    static func save(kind: String, itemID: UUID, loaded l: Loaded, option: String?, text: String?, channel: SpokenChannel,
+                     user: User, db: any Database) async throws -> String {
+        let index = option.flatMap { key in l.options.firstIndex { $0.key == key } }
+        let actor = WorkflowActor(type: .person, id: try user.requireID(), label: nil, via: channel.rawValue)
+        let workflow = WorkflowService(user: user, db: db)
+        if kind == "question" {
+            let value: String
+            if let index, let stored = l.values[index] { value = stored } else if let t = text { value = t }
+            else { throw Abort(.conflict, reason: "no_proposal") }
+            _ = try await workflow.answer(itemID, value: value, actor: actor, freeText: index == nil)
+            _ = try await CommentService.create(taskID: l.task.requireID(), user: user, body: "Per \(channel.name) beantwortet: \(value)",
+                                                idempotencyKey: nil, target: .init(questionID: itemID), on: db)
+            return value
+        }
+        guard let index else { throw Abort(.conflict, reason: "no_proposal") }
+        let changes = index == l.options.count - 1
+        let note = text.map { "Per \(channel.name): \($0)" } ?? "Per \(channel.name)"
+        _ = try await workflow.decideReview(l.task.requireID(), decision: changes ? "request_changes" : "accept", note: note,
+                                            variantID: changes ? nil : l.values[index], actor: actor, expectedReviewID: itemID)
+        return spoken(l.options[index].label)
+    }
+
+    /// Remembers the proposal; nothing is saved. The answer is the sentence to repeat.
+    static func propose(_ c: VoiceConversation, kind: String, id: UUID, body: ProposeRequest, user: User, db: any Database) async throws -> ProposalDTO {
+        guard !c.conversationState.isEnded else { throw Abort(.conflict, reason: "conversation_ended") }
+        let s = try await step(c, kind: kind, id: id, db: db)
+        guard s.status == "open" || s.status == "proposed" else { throw Abort(.conflict, reason: "item_done") }
+        let l = try await load(s, user: user, db: db)
+        let choice = try choice(kind: kind, loaded: l, option: body.option, text: body.text)
+        s.status = "proposed"; s.proposalOption = choice.option?.key; s.proposalText = choice.text
         try await s.save(on: db)
-        return ProposalDTO(kind: kind, id: id, status: s.status, confirm: confirm)
+        return ProposalDTO(kind: kind, id: id, status: s.status, confirm: choice.confirm)
     }
 
     /// Number of open Kubus entries right now (the spoken sentence and the summary use the same moment).
@@ -280,26 +319,8 @@ enum AgendaService {
         let s = try await step(c, kind: kind, id: id, db: db)
         guard s.status == "proposed" else { throw Abort(.conflict, reason: s.status == "answered" ? "item_done" : "no_proposal") }
         let l = try await load(s, user: user, db: db)
-        let index = s.proposalOption.flatMap { key in l.options.firstIndex { $0.key == key } }
-        let actor = WorkflowActor(type: .person, id: try user.requireID(), label: nil, via: "telefon")
-        let workflow = WorkflowService(user: user, db: db)
-        let answer: String
-        if kind == "question" {
-            let value: String
-            if let index, let stored = l.values[index] { value = stored } else if let t = s.proposalText { value = t }
-            else { throw Abort(.conflict, reason: "no_proposal") }
-            _ = try await workflow.answer(id, value: value, actor: actor, freeText: index == nil)
-            _ = try await CommentService.create(taskID: l.task.requireID(), user: user, body: "Per Telefon beantwortet: \(value)",
-                                                idempotencyKey: nil, target: .init(questionID: id), on: db)
-            answer = value
-        } else {
-            guard let index else { throw Abort(.conflict, reason: "no_proposal") }
-            let changes = index == l.options.count - 1
-            let note = s.proposalText.map { "Per Telefon: \($0)" } ?? "Per Telefon"
-            _ = try await workflow.decideReview(l.task.requireID(), decision: changes ? "request_changes" : "accept", note: note,
-                                                variantID: changes ? nil : l.values[index], actor: actor, expectedReviewID: id)
-            answer = spoken(l.options[index].label)
-        }
+        let answer = try await save(kind: kind, itemID: id, loaded: l, option: s.proposalOption, text: s.proposalText,
+                                    channel: .telefon, user: user, db: db)
         s.status = "answered"; s.proposalOption = nil; s.proposalText = nil
         try await s.save(on: db)
         return SavedDTO(kind: kind, id: id, status: s.status, answer: answer)

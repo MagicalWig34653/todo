@@ -145,6 +145,7 @@ public func configureMigrations(_ app: Application) {
     app.migrations.add(AddRunnerBindingRevokedAt())
     // Last: appends label upserts to the change log (needs the sync tables and the discovery tables).
     app.migrations.add(BackfillLabelSync())
+    app.migrations.add(CreateDotCalls())
 }
 
 public func configureContent() {

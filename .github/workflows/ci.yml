@@ -35,6 +35,11 @@ jobs:
         run: |
           apt-get install -y -qq uuid-runtime openssl
           scripts/operator-commands-e2e.sh "$RUNNER_TEMP/operator-commands-e2e"
+      # Dot voice profile (card 29C9D538): real backend, the official MCP client with its own OAuth flow against /mcp/dot.
+      - name: Dot voice profile E2E (official MCP client)
+        run: |
+          apt-get update -qq && apt-get install -y -qq sqlite3 python3 python3-venv curl openssl uuid-runtime
+          scripts/dot-e2e.sh "$RUNNER_TEMP/dot-e2e"
       # Project lists of other connections changed by a mandated connection (card E71B0FF1): real backend, REST + MCP with OAuth tokens.
       - name: Connection projects E2E (brain mandate, MCP)
         run: |
