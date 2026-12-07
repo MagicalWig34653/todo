@@ -1,6 +1,6 @@
 #!/bin/sh
 # Embeds docs/agent-manual.md into Sources/TodoKit/MCP/AgentManualContent.swift (ADR 0014).
-# Run after every change to the manual; the test AgentManualTests.testEmbeddedManualIsCurrent fails on a stale copy.
+# Run after every change to the manual (new version: also set AgentManual.version); the test AgentManualTests.testEmbeddedManualIsCurrent fails on a stale copy.
 set -eu
 root="$(cd "$(dirname "$0")/.." && pwd)"
 src="$root/docs/agent-manual.md"
