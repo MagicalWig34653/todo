@@ -74,7 +74,7 @@ describe('ten settings pages', () => {
 	it('every section has a title and lives on exactly one page', () => {
 		const sections = pages.flatMap((p) => p.sections);
 		expect(new Set(sections.map((s) => s.id)).size).toBe(sections.length);
-		expect(sections).toHaveLength(35);
+		expect(sections).toHaveLength(36);
 		for (const s of sections) {
 			expect(de[s.label], s.id).toBeTruthy();
 		}

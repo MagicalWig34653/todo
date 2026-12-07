@@ -32,6 +32,9 @@
 	import FolderOpen from '@lucide/svelte/icons/folder-open';
 	import PanelLeft from '@lucide/svelte/icons/panel-left';
 	import Plus from '@lucide/svelte/icons/plus';
+	import Sparkles from '@lucide/svelte/icons/sparkles';
+	import AssistantPanel from './assistant/AssistantPanel.svelte';
+	import { sideAssistant } from '#lib/sideAssistant.svelte.js';
 	import PhoneEntryButton from './PhoneEntryButton.svelte';
 	import PhoneEntryHost from './PhoneEntryHost.svelte';
 
@@ -243,7 +246,7 @@
 	{#if ui.wide}<Sidebar {view} {selectedID} onview={go} onproject={openProject} onshare={share} onsettings={openAccountArea} onteam={openTeam} />{/if}
 
 	<div>
-	<div class={['flex min-h-dvh min-w-0 flex-col', !ui.sidebarCollapsed && 'menu:pl-72']}>
+	<div class={['flex min-h-dvh min-w-0 flex-col', !ui.sidebarCollapsed && 'menu:pl-72', sideAssistant.open && 'menu:pr-[380px]']}>
 		<!-- Phone: "+" and the avatar. Desktop: only the project toolbar or "Seitenleiste einblenden"; otherwise no second head area (UX concept §3). -->
 		<header
 			class={['bg-background/85 sticky top-0 z-20 flex h-12 items-center gap-1 border-b px-3 backdrop-blur menu:px-5', !(projectToolbar || ui.sidebarCollapsed) && 'menu:hidden']}
@@ -260,6 +263,17 @@
 				<span class="flex-1"></span>
 			{/if}
 			<div class="ml-auto flex shrink-0 items-center gap-1">
+				<!-- Phone: "Assistent" opens the column full screen (concept 10.4); desktop has the switch in the sidebar. Always with the word (the
+				     sparkles alone are "Für dich" in the tab bar): where the project toolbar or a screen below 375 px needs the room, the symbol goes. -->
+				<button
+					type="button"
+					class={['text-ui-accent-ink focus-visible:ring-ring/60 hover:bg-ui-accent-soft inline-flex min-h-10 min-w-10 items-center justify-center gap-1.5 rounded-full border text-sm font-semibold outline-none focus-visible:ring-2', projectToolbar ? 'px-2.5' : 'px-3 max-[374px]:px-2.5', !ui.sidebarCollapsed && 'menu:hidden']}
+					data-testid="assistant-open-phone"
+					aria-pressed={sideAssistant.open}
+					onclick={() => sideAssistant.toggle()}
+				>
+					<Sparkles class={['size-4', projectToolbar ? 'hidden' : 'max-[374px]:hidden']} aria-hidden="true" />{t('assistantChat.open')}
+				</button>
 				<!-- Phone: "Mit dem Brain sprechen" on every screen (card 18ADA170); icon only where the project toolbar needs the room. -->
 				<PhoneEntryButton variant="header" compact={projectToolbar} />
 				<!-- Phone: "+" lives in the header (UX step 1), a floating button would cover cards, buttons and text. -->
@@ -383,6 +397,10 @@
 		<div class="bg-muted h-24 motion-safe:animate-pulse rounded-xl"></div>
 	</div>
 {/snippet}
+
+{#if sideAssistant.open}
+	<AssistantPanel currentProjectID={view === 'project' ? selectedID : null} onprojectchat={(id) => (id ? openChat(id, 'project') : go('projects'))} />
+{/if}
 
 <QuickAdd currentProjectID={view === 'project' ? selectedID : null} {view} />
 

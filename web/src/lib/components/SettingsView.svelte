@@ -23,6 +23,7 @@
 	import DataPage from './settings/DataPage.svelte';
 	import AdminAccounts from './settings/AdminAccounts.svelte';
 	import AdminInvitations from './settings/AdminInvitations.svelte';
+	import AdminAssistant from './settings/AdminAssistant.svelte';
 	import AdminInfo from './settings/AdminInfo.svelte';
 	import ServerOverview from './settings/ServerOverview.svelte';
 	import ServerSettingsPage from './settings/ServerSettingsPage.svelte';
@@ -158,6 +159,8 @@
 		<AdminAccounts />
 	{:else if id === 'verwaltung-einladungen'}
 		<AdminInvitations />
+	{:else if id === 'verwaltung-assistent'}
+		<AdminAssistant />
 	{:else if id === 'verwaltung-server'}
 		<ServerOverview />
 	{:else if id && SERVER_CATEGORY_BY_ENTRY[id]}

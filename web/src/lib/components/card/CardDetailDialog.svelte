@@ -4,6 +4,7 @@
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { attemptLoad } from '#lib/notice.svelte.js';
 	import Dialog from '../app/Dialog.svelte';
+	import { sideAssistant } from '#lib/sideAssistant.svelte.js';
 	import CardDetailBody from './CardDetailBody.svelte';
 	import CardDraft from './CardDraft.svelte';
 	import CardHeader from './CardHeader.svelte';
@@ -34,6 +35,7 @@
 <Dialog
 	bind:open={() => cardDetail.visible, (v) => { if (!v) cardDetail.close(); }}
 	large
+	beside={sideAssistant.open}
 	title={cardDetail.drafting ? t('draft.windowTitle') : cardDetail.invalid ? t('card.invalid.title') : title || t('card.loadingTitle')}
 	testid="card-dialog"
 >

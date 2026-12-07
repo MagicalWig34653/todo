@@ -174,6 +174,8 @@ struct SummaryDTO: Content {
     var pendingAccessRequests: Int = 0
     /// Open role requests of people in projects this account manages (card Chat 10a, R1); same scope rule as above.
     var pendingRoleRequests: Int = 0
+    /// Open requests for the assistant (Chat 10b); only administrators decide them, 0 for everybody else.
+    var pendingAssistantRequests: Int = 0
     /// Readable in-progress tasks (incl. subtasks) whose claim has had no sign of life for more than 24 hours.
     var orphanedClaims: Int = 0
     /// Plans waiting for approval in the scope (pipeline stage 2; same rule as `CommandCard.planWaiting`).
@@ -566,6 +568,8 @@ struct CommandCenterService: Sendable {
             pendingConfirmations: q.projectID == nil && allowedProjects == nil ? try await DeletionBundles.entryCount(user: user, on: db) : 0,
             pendingAccessRequests: q.projectID == nil && allowedProjects == nil ? try await ConnectionService.openRequests(user: user, scopeProjects: scope.projects, db: db).count : 0,
             pendingRoleRequests: q.projectID == nil && allowedProjects == nil ? try await ChatService(user: user, db: db).roleAsksForMe().count : 0,
+            pendingAssistantRequests: q.projectID == nil && allowedProjects == nil && user.isAdmin
+                ? try await AssistantAccessRequest.query(on: db).filter(\.$decidedAt == nil).count() : 0,
             orphanedClaims: orphanedIDs.count, plansWaiting: planWaitingIDs.count, concerningQuestions: concerningQuestions,
             concerningReviews: concerningReviews, concerningPlans: concerningPlanTasks.count,
             concerningByProject: allowedProjects == nil ? attention.values.sorted { $0.projectID.uuidString < $1.projectID.uuidString } : nil)
