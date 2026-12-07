@@ -10,6 +10,7 @@
 ## 07.12.2026: Handbuch-Version nur noch an einer Stelle geprüft (Karte `507937F2`, f-edadc6dd; kein Deploy)
 
 - `AgentManual.version` ist eine Konstante; Tests lesen sie, nur `testEmbeddedManualIsCurrent` gleicht sie mit `docs/agent-manual.md` ab. Neue Version: Kopfzeile, `scripts/embed-agent-manual.sh`, Konstante. Verhalten unverändert.
+- Nachweis: PR #132, Merge `4c589d00`; lokal 1644 Tests (38 übersprungen, 0 Fehler), PR-CI grün. Der Lauf auf main zum Merge fehlte (Störung bei GitHub Actions), dieser Commit stößt ihn neu an.
 
 ## 07.12.2026: E2E auf main wieder grün (nach PR #122, Karte `18182C9A`, f-4b881c5b)
 
