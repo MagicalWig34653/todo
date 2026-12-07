@@ -12,6 +12,17 @@
 - **Offen:** Kein TestFlight: Die Änderung enthält keinen App-Code, und der Server ist nicht deployt. Das Limit-Format der claude-CLI ist nur an Textformen geprüft. Kommentieren und Aufträge ans Brain sind 10c.
 - **Nächster Schritt:** Abnahme, Merge PR #122 und todo-apple #49, Server-Deploy (Lino), danach neuen Runner auf Linos Mac installieren und freigeben.
 
+## 07.12.2026: Telefon, Abnahme f-1d429d18 (Karte `EC801178`, Branch `k8/telefon-0612-diagnose`; kein Deploy)
+
+- PWA: Knöpfe wie die App („Erneut versuchen“, „Nachricht schreiben“), „Für den Betreiber: Code …“, Warnsymbol in Warnfarbe. E2E `phone-call` rot („Technik: Code 502“), dann 15/15.
+- App: siehe todo-apple PR #45. Offen bei Lino: Diagnose-Skript mit Sitzungstoken und Server-Deploy; die neuen PWA-Meldungen erscheinen live erst nach dem Deploy.
+
+## 07.12.2026: Push an die Verwaltung bei Rollenanfrage (Karte `F62DE324`, Branch `k4/push-rollenanfragen`; kein Deploy)
+
+- **Stand:** `PushTriggers.roleRequests` (Auslöser `role.requested`), `PushDelivery.deliverRoleRequest`; Empfänger mit Recht `manage` außer der anfragenden Person, Kategorie `confirmations`, Vertrag `push.yaml` 1.5.0, ADR 0021 Nachtrag. Die vier Kopien der Geräte-Sendeschleife sind jetzt eine (`fanOut`).
+- **Tests:** `RoleRequestPushTests` zuerst rot (4 Tests, 11 Fehlschläge), dann grün. Swift-Suite lokal in Stücken (Zeitlimit, Maschinenlast): 1595 Tests grün oder übersprungen; `svelte-check` 0 Fehler, Vitest 1326.
+- **Offen (Apple-Repo):** Die App zeigt in „Für dich“ keine Rollenkarte. Ein Tipp öffnet das Projekt; nächster Schritt dort: Karte in „Für dich“ und `TODO_ROLE_REQUEST` dorthin leiten. Die Schalterbeschriftung der App nennt Rollenanfragen noch nicht.
+
 ## 07.12.2026: Chat 10a Nachbesserung 4 (Karte `1E22D7E9`, Abnahme f-da2e60b0 Runde 3, Branch `k7/chat-10a-nachbesserung-3`; kein Deploy)
 
 - **R4 eine Zahl auf „Für dich“:** die Zeile „Jetzt · n warten auf dich“ (`nowEntry`, `now.ts`) zählt die offene Rollenanfrage jetzt mit (`summary.pendingRoleRequests`), wie die Marke in Seitenleiste und Tableiste. Gleiche Zahl vor, mit und nach der Anfrage; Bilder `rollenanfrage-verwaltung-*` zeigen beide Zahlen (4 und 4). Nicht Teil dieses Schritts: Bestätigungen, Zugriffsanfragen und Pläne zählt nur die Marke (die Zeile weiter nicht). Die Aussage von Nachbesserung 3 „n warten auf dich zählen sie mit“ stimmt damit für Marke und Zeile.

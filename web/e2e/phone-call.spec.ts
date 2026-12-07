@@ -221,7 +221,7 @@ test('no route: at the limit a new call explains why instead of starting (scene 
 	const failure = page.getByTestId('phone-failure');
 	await expect(failure).toHaveText('Gerade ist kein Gespräch möglich: Die Monatsgrenze ist erreicht oder OpenAI ist auf dem Server nicht eingerichtet. Schreib dem Brain.');
 	await shot('phone-no-route');
-	await page.getByRole('button', { name: 'Fertig' }).click();
+	await page.getByRole('button', { name: 'Nachricht schreiben' }).click();
 	await expect(screen()).toHaveCount(0);
 });
 
@@ -248,15 +248,15 @@ test('error: the start answered 502 by a proxy is not „Server nicht erreichbar
 	await expect(page.getByTestId('phone-failure')).not.toContainText('nicht erreichbar');
 	await expect(page.getByTestId('phone-failure-title')).toHaveText('Gespräch nicht gestartet');
 	await expect(page.getByTestId('phone-failure')).not.toContainText(/WebSocket|Proxy|Protokoll/);
-	await expect(page.getByTestId('phone-failure-detail')).toHaveText('Technik: Code 502');
+	await expect(page.getByTestId('phone-failure-detail')).toHaveText('Für den Betreiber: Code 502');
 	await shot('phone-error-refused');
-	await expect(page.getByTestId('phone-retry')).toHaveText('Noch einmal versuchen');
+	await expect(page.getByTestId('phone-retry')).toHaveText('Erneut versuchen');
 	// Retry starts a fresh call on the same screen: now the server answers (cut channel), so the screen changes to that failure.
 	await page.unroute('**/v1/voice/conversations');
 	await cutServer((ws) => void ws.close({ code: 1006 }));
 	await page.getByTestId('phone-retry').click();
 	await expect(page.getByTestId('phone-failure-title')).toHaveText('Stimme kommt nicht durch', { timeout: 30_000 });
-	await page.getByRole('button', { name: 'Fertig' }).click();
+	await page.getByRole('button', { name: 'Nachricht schreiben' }).click();
 });
 
 test('error: a call channel that is cut at once says so after the retry window, not „getrennt“', async () => {
@@ -265,7 +265,7 @@ test('error: a call channel that is cut at once says so after the retry window, 
 	await expect(page.getByTestId('phone-failure')).toContainText('die Verbindung für die Stimme kommt nicht durch', { timeout: 30_000 });
 	await expect(page.getByTestId('phone-failure')).not.toContainText('getrennt');
 	await shot('phone-error-channel');
-	await page.getByRole('button', { name: 'Fertig' }).click();
+	await page.getByRole('button', { name: 'Nachricht schreiben' }).click();
 });
 
 test('error: a server that cannot reach OpenAI ends the call with that reason', async () => {
@@ -276,7 +276,7 @@ test('error: a server that cannot reach OpenAI ends the call with that reason', 
 	await beginCall();
 	await expect(page.getByTestId('phone-failure')).toContainText('Dein Server erreicht den Sprachdienst (OpenAI) gerade nicht', { timeout: 15_000 });
 	await shot('phone-error-provider');
-	await page.getByRole('button', { name: 'Fertig' }).click();
+	await page.getByRole('button', { name: 'Nachricht schreiben' }).click();
 });
 
 test('error: a 401 at the start asks to sign in again instead of blaming the server', async () => {
@@ -287,7 +287,7 @@ test('error: a 401 at the start asks to sign in again instead of blaming the ser
 	await expect(page.getByTestId('phone-failure-detail')).toHaveCount(0);
 	await expect(page.getByTestId('phone-retry')).toHaveCount(0); // a retry cannot help without a sign-in, as in the app
 	await shot('phone-error-signedout');
-	await page.getByRole('button', { name: 'Fertig' }).click();
+	await page.getByRole('button', { name: 'Nachricht schreiben' }).click();
 	await page.unroute('**/v1/voice/conversations');
 });
 
@@ -298,6 +298,6 @@ test('error: no network at the start says „Keine Verbindung“ and offers a re
 	await expect(page.getByTestId('phone-failure')).toContainText('Der Server ist nicht erreichbar');
 	await expect(page.getByTestId('phone-retry')).toBeVisible();
 	await shot('phone-error-unreachable');
-	await page.getByRole('button', { name: 'Fertig' }).click();
+	await page.getByRole('button', { name: 'Nachricht schreiben' }).click();
 	await page.unroute('**/v1/voice/conversations');
 });

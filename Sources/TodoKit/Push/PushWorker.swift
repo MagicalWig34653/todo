@@ -247,7 +247,7 @@ struct PushTriggers: Sendable {
     }
 
     func run() async throws -> Int {
-        try await reminders() + assignments() + questions() + reviews() + plans() + comments() + projectChat() + confirmations() + assistant() + dailyBriefs()
+        try await reminders() + assignments() + questions() + reviews() + plans() + comments() + projectChat() + roleRequests() + confirmations() + assistant() + dailyBriefs()
     }
 
     /// Assistant (§10.7, §10.10): an open access request reaches the administrators, its result the person, and an answer
@@ -509,6 +509,27 @@ struct PushTriggers: Sendable {
                 guard await mayRead(c) else { continue }
                 let payload = String(decoding: try JSONEncoder().encode(PushChatEvent(projectID: projectID, subjectID: commentID, mention: false)), as: UTF8.self)
                 if try await enqueueRaw(c.id, .comments, payload, key: "chat:\(commentID)") { count += 1 }
+            }
+        }
+        return count
+    }
+
+    /// A role asked for in the project chat reaches whoever manages the project (category `confirmations`), never the
+    /// asking person. Triggered by the `role.requested` event, so changing the asked role is announced again.
+    private func roleRequests() async throws -> Int {
+        let who = enabled(.confirmations)
+        guard !who.isEmpty else { return 0 }
+        var count = 0
+        let recent = try await ProjectActivityEvent.query(on: db).filter(\.$kind == "role.requested")
+            .filter(\.$createdAt >= since).sort(\.$createdAt, .descending).limit(100).all()
+        for e in recent {
+            guard let project = try await Project.find(e.projectID, on: db),
+                  let ask = try await RoleRequest.query(on: db).filter(\.$userID == e.actorID).filter(\.$projectID == e.projectID).first() else { continue }
+            let askID = try ask.requireID()
+            let payload = String(decoding: try JSONEncoder().encode(PushRoleEvent(projectID: e.projectID, subjectID: askID, role: ask.role)), as: UTF8.self)
+            for c in who where c.id != ask.userID {
+                guard try await ChatService.manages(c.user, project, on: db) else { continue }
+                if try await enqueueRaw(c.id, .confirmations, payload, key: "role_request:\(askID):\(ask.role)") { count += 1 }
             }
         }
         return count

@@ -186,7 +186,7 @@
 			{#if ended}
 				<div class="flex w-full flex-col items-center gap-3 pt-6 text-center" data-testid="phone-ended">
 					{#if view.failure}
-						<TriangleAlert class="text-call size-11" aria-hidden="true" />
+						<TriangleAlert class="text-warning-ink size-11" aria-hidden="true" />
 						<h3 class="text-lg font-semibold" data-testid="phone-failure-title">{t(`phone.failure.title.${view.failure}`)}</h3>
 						<p class="max-w-md" role="alert" data-testid="phone-failure">{failureText(view.failure)}</p>
 						{#if view.failureDetail}
@@ -275,11 +275,12 @@
 
 		{#if ended}
 			{#if view.failure}
-				<!-- Same rule as the app: without the right, against an old server or without a sign-in a retry cannot help. -->
-				{#if view.failure !== 'notAllowed' && view.failure !== 'serverTooOld' && view.failure !== 'signedOut'}
+				<!-- Same two ways as the app: retry (not without the right, against an old server or without a sign-in) and write. -->
+				{@const canRetry = view.failure !== 'notAllowed' && view.failure !== 'serverTooOld' && view.failure !== 'signedOut'}
+				{#if canRetry}
 					<Button size="lg" class="w-full" data-testid="phone-retry" onclick={retry}>{t('phone.retry')}</Button>
 				{/if}
-				<Button size="lg" variant={view.failure === 'notAllowed' || view.failure === 'serverTooOld' || view.failure === 'signedOut' ? 'default' : 'outline'} class="w-full" onclick={onclose}>{t('phone.done')}</Button>
+				<Button size="lg" variant={canRetry ? 'outline' : 'default'} class="w-full" onclick={onclose}>{t('phone.write')}</Button>
 			{:else}
 				<Button size="lg" class="w-full" onclick={onclose}>{t('phone.done')}</Button>
 			{/if}
