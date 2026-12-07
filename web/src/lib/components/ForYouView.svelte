@@ -67,6 +67,7 @@
 	function onRoleAskDone(item: RoleAsk) {
 		roleAsks = roleAsks.filter((a) => !(a.projectID === item.projectID && a.userID === item.userID));
 		void loadRoleAsks();
+		void attempt(() => workspace.refreshLive());
 	}
 	let posts = $state<ForYouPost[]>([]);
 	/** "Für mich" (`GET /v1/for-me`); null on servers without it, then only "Alle" exists. */

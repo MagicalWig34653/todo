@@ -45,14 +45,15 @@ export function orderedLanes(lanes: CommandLane[] | null | undefined, titles: (k
  * Number that deserves attention in the sidebar: questions, reviews and plans that concern this account (own or not
  * assigned, ADR 0043; older servers only know the totals), plus confirmations and access requests.
  */
-export function attentionCount(s: Pick<CommandSummary, 'openQuestions' | 'pendingReviews'> & Partial<Pick<CommandSummary, 'pendingConfirmations' | 'pendingAccessRequests' | 'plansWaiting' | 'concerningQuestions' | 'concerningReviews' | 'concerningPlans'>> | null | undefined): number {
+export function attentionCount(s: Pick<CommandSummary, 'openQuestions' | 'pendingReviews'> & Partial<Pick<CommandSummary, 'pendingConfirmations' | 'pendingAccessRequests' | 'pendingRoleRequests' | 'plansWaiting' | 'concerningQuestions' | 'concerningReviews' | 'concerningPlans'>> | null | undefined): number {
 	if (!s) return 0;
 	return (
 		(s.concerningQuestions ?? s.openQuestions) +
 		(s.concerningReviews ?? s.pendingReviews) +
 		(s.concerningPlans ?? s.plansWaiting ?? 0) +
 		(s.pendingConfirmations ?? 0) +
-		(s.pendingAccessRequests ?? 0)
+		(s.pendingAccessRequests ?? 0) +
+		(s.pendingRoleRequests ?? 0)
 	);
 }
 

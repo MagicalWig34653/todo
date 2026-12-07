@@ -839,6 +839,8 @@ export interface CommandSummary {
 	pendingConfirmations?: number;
 	/** Connections that asked for a project outside their grant (open notices); absent on older servers. */
 	pendingAccessRequests?: number;
+	/** Open role requests of people in projects this account manages; absent on older servers. */
+	pendingRoleRequests?: number;
 	/** Plans waiting for approval (pipeline stage 2); absent on older servers. */
 	plansWaiting?: number;
 	/** Like the counters above, but only what concerns this account (own and not assigned); absent on older servers. */
