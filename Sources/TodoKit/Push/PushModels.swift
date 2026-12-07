@@ -73,6 +73,14 @@ struct PushEvent: Codable, Equatable, Sendable {
     var version: Int? = nil
 }
 
+/// Outbox payload of category `assistant` (Chat 10b, §10.7/§10.10): ids only, never a question or an answer.
+struct PushAssistantEvent: Codable, Equatable, Sendable {
+    var kind = "assistant"
+    /// `answer` (subject: job) | `request` | `decision` (subject: access request)
+    var event: String
+    var subjectID: UUID
+}
+
 /// Outbox payload of category `daily_brief`: only the day (UTC, yyyy-MM-dd); the line is computed when sending.
 struct PushDailyBriefEvent: Codable, Equatable, Sendable {
     var day: String
@@ -107,11 +115,11 @@ struct PushRoleEvent: Codable, Equatable, Sendable {
 }
 
 enum PushCategory: String, CaseIterable, Sendable {
-    case reminders, agentQuestions = "agent_questions", agentReviews = "agent_reviews", assignments, comments, confirmations, mentions
+    case reminders, agentQuestions = "agent_questions", agentReviews = "agent_reviews", assignments, comments, confirmations, mentions, assistant
     case dailyBrief = "daily_brief"
     static let defaults: [String: Bool] = [
         "reminders": true, "agent_questions": true, "agent_reviews": true, "assignments": false, "comments": true, "confirmations": true,
-        "daily_brief": false, "mentions": true,
+        "daily_brief": false, "mentions": true, "assistant": true,
     ]
     static let defaultDailyBriefHour = 8
 }

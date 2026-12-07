@@ -194,6 +194,70 @@ export interface ChatThreads {
 	threads: ChatThread[];
 }
 export type ChatRoleAsk = 'comment' | 'edit';
+
+/** Assistant in the sidebar (spec 10b, concept 10.4–10.12): answers come from the own or a released runner. Not the Claude API of `assistantUsage.ts`. */
+export interface AssistantChatStatus {
+	available: boolean;
+	runner: 'online' | 'offline';
+	requested: boolean;
+	canAskLino: boolean;
+	declined: boolean;
+	/** A runner answers this account at all (own or released), reachable or not. */
+	paired: boolean;
+	/** A notification about the answer can reach this account. */
+	notify: boolean;
+}
+export interface AssistantSource {
+	kind: 'task' | 'project';
+	id: string;
+	title: string;
+	projectID?: string | null;
+	date?: string | null;
+}
+/** `state` is the state of a question; answers are always `answered`. */
+export interface AssistantChatMessage {
+	id: string;
+	conversationID: string;
+	role: 'user' | 'assistant';
+	text: string;
+	createdAt: string;
+	state: 'sent' | 'waiting' | 'answering' | 'answered' | 'failed';
+	waitReason?: 'runner_offline' | 'limit' | null;
+	retryAt?: string | null;
+	progress?: string | null;
+	error?: 'connection' | 'runner_failed' | null;
+	sources?: AssistantSource[] | null;
+}
+export interface AssistantConversationContext {
+	kind: 'project' | 'task' | 'none';
+	id?: string | null;
+	label?: string | null;
+}
+export interface AssistantConversationSummary {
+	id: string;
+	title: string;
+	createdAt: string;
+	updatedAt: string;
+	messageCount: number;
+	context: AssistantConversationContext;
+}
+export interface AssistantConversationDetail {
+	conversation: AssistantConversationSummary;
+	messages: AssistantChatMessage[];
+}
+export interface AssistantSendBody {
+	conversationID?: string;
+	text: string;
+	clientUUID: string;
+	context?: { projectID?: string; taskID?: string; linkedTaskIDs?: string[] };
+}
+export interface AssistantAdminOverview {
+	accounts: { userID: string; name: string }[];
+	requests: { id: string; userID: string; name: string; createdAt: string }[];
+	/** Own runners that can answer the assistant; `shared` = released for every account of the list. */
+	runners: { deviceID: string; name: string; online: boolean; shared: boolean }[];
+}
+
 /** An open role request the caller may answer ("Für dich"). */
 export interface RoleAsk {
 	projectID: string;
@@ -841,6 +905,8 @@ export interface CommandSummary {
 	pendingAccessRequests?: number;
 	/** Open role requests of people in projects this account manages; absent on older servers. */
 	pendingRoleRequests?: number;
+	/** Open requests for the assistant; only administrators get a number. */
+	pendingAssistantRequests?: number;
 	/** Plans waiting for approval (pipeline stage 2); absent on older servers. */
 	plansWaiting?: number;
 	/** Like the counters above, but only what concerns this account (own and not assigned); absent on older servers. */
@@ -1514,6 +1580,21 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		roleAsks: () => request<RoleAsk[]>('GET', '/me/role-requests'),
 		declineRoleAsk: (projectID: string, userID: string) => request<void>('DELETE', `/projects/${projectID}/role-requests/${userID}`),
 		chatUnread: () => request<ChatUnread>('GET', '/me/chat/unread'),
+		// Assistant in the sidebar (spec 10b): own conversations, questions to the runner, access requests.
+		assistantChatStatus: () => request<AssistantChatStatus>('GET', '/assistant/status'),
+		requestAssistantAccess: () => request<{ requested: boolean }>('POST', '/assistant/access-requests', {}),
+		assistantConversations: () => request<AssistantConversationSummary[]>('GET', '/assistant/conversations'),
+		assistantConversation: (id: string) => request<AssistantConversationDetail>('GET', `/assistant/conversations/${id}`),
+		deleteAssistantConversation: (id: string) => request<void>('DELETE', `/assistant/conversations/${id}`),
+		sendAssistantMessage: (body: AssistantSendBody) => request<{ conversationID: string; message: AssistantChatMessage }>('POST', '/assistant/messages', body),
+		withdrawAssistantMessage: (id: string) => request<AssistantChatMessage>('POST', `/assistant/messages/${id}/withdraw`, {}),
+		retryAssistantMessage: (id: string) => request<AssistantChatMessage>('POST', `/assistant/messages/${id}/retry`, {}),
+		assistantAdmin: () => request<AssistantAdminOverview>('GET', '/admin/assistant-access'),
+		grantAssistantAccount: (userID: string) => request<unknown>('PUT', `/admin/assistant-access/accounts/${userID}`, {}),
+		revokeAssistantAccount: (userID: string) => request<void>('DELETE', `/admin/assistant-access/accounts/${userID}`),
+		shareAssistantRunner: (deviceID: string, shared: boolean) =>
+			request<unknown>(shared ? 'PUT' : 'DELETE', `/admin/assistant-access/runners/${deviceID}`, shared ? {} : undefined),
+		decideAssistantRequest: (id: string, approve: boolean) => request<unknown>('POST', `/admin/assistant-access/requests/${id}/decide`, { approve }),
 		forYou: (params: { cursor?: string | null; limit?: number; projectID?: string; mode?: string } = {}) =>
 			request<ForYouPage>('GET', `/feed${query({ ...params, bundled: 'true' })}`),
 		actionRequest: (id: string) => request<ActionRequest>('GET', `/action-requests/${id}`),

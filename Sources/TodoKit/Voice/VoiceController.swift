@@ -157,6 +157,8 @@ final class VoiceExpiryWorker: LifecycleHandler, @unchecked Sendable {
                 guard !Task.isCancelled, let db = app.databases.database(logger: app.logger, on: app.eventLoopGroup.any()) else { continue }
                 do { try await VoiceService.expireDue(owner: nil, db: db) }
                 catch { app.logger.warning("voice expiry sweep failed (\(type(of: error)))") }
+                do { try await AssistantQueue.expireDue(owner: nil, db: db) }
+                catch { app.logger.warning("assistant expiry sweep failed (\(type(of: error)))") }
                 // Retention of audio (24 h / 7 days) is due only every few minutes; the sweep is idempotent on every replica.
                 if Date().timeIntervalSince(lastRetention) >= retentionEvery {
                     lastRetention = Date()

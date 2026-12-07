@@ -3,7 +3,7 @@
 	import ForYouMore from './ForYouMore.svelte';
 	import Timestamp from './Timestamp.svelte';
 	import { onDestroy, onMount, tick } from 'svelte';
-	import { api, ApiError, type ForMe, type Question, type Review, type RoleAsk } from '#lib/api.js';
+	import { api, ApiError, type ForMe, type Question, type Review, type RoleAsk, type AssistantAdminOverview } from '#lib/api.js';
 	import { roleOf } from '#lib/access.js';
 	import { defaultSegment, forMeCount, MAX_LIST_LIMIT, mayDecideReview, minePlans, needResponsibility, settleForMe, type Segment } from '#lib/assignment.js';
 	import { auth } from '#lib/auth.svelte.js';
@@ -32,6 +32,7 @@
 	import type { Decision, DecisionResult, DeletionBundle } from '#lib/deletionBundles.js';
 	import AccessRequestCard from './overview/AccessRequestCard.svelte';
 	import RoleAskCard from './chat/RoleAskCard.svelte';
+	import AssistantAskCard from './assistant/AssistantAskCard.svelte';
 	import Dialog from './app/Dialog.svelte';
 	import BuildStatusBadge from './BuildStatusBadge.svelte';
 	import PhoneEntryButton from './PhoneEntryButton.svelte';
@@ -65,6 +66,17 @@
 	let roleAsks = $state<RoleAsk[]>([]);
 	const loadRoleAsks = () => api.roleAsks().then((l) => { if (!sameList(roleAsks, l)) roleAsks = l; }).catch(() => undefined);
 	onMount(() => void loadRoleAsks());
+	/** Open requests for the assistant (concept 10.7); only administrators may read them. */
+	let assistantAsks = $state<AssistantAdminOverview['requests']>([]);
+	const loadAssistantAsks = () => {
+		if (!auth.user?.isAdmin) return;
+		void api.assistantAdmin().then((o) => { if (!sameList(assistantAsks, o.requests)) assistantAsks = o.requests; }).catch(() => undefined);
+	};
+	onMount(loadAssistantAsks);
+	function onAssistantAskDone(id: string) {
+		assistantAsks = assistantAsks.filter((a) => a.id !== id);
+		loadAssistantAsks();
+	}
 	function onRoleAskDone(item: RoleAsk) {
 		roleAsks = roleAsks.filter((a) => !(a.projectID === item.projectID && a.userID === item.userID));
 		void loadRoleAsks();
@@ -117,6 +129,7 @@
 		if (!sameList(posts, merged.posts)) posts = merged.posts;
 		if (!merged.keepCursor) next = page.nextCursor ?? null;
 		void loadRoleAsks();
+		loadAssistantAsks();
 		loaded = true;
 	}
 	/**
@@ -352,11 +365,11 @@
 	{#if unsupported}
 		<EmptyState title={t('forYou.unsupported')} icon={Sparkles} />
 		{#if onview}<ForYouMore {onview} />{/if}
-	{:else if loaded && needs.length === 0 && mineCount === 0 && posts.length === 0 && confirmationCards.length === 0 && bundleCards.length === 0 && accessRequests.length === 0 && roleAsks.length === 0 && chatCount === 0}
+	{:else if loaded && needs.length === 0 && mineCount === 0 && posts.length === 0 && confirmationCards.length === 0 && bundleCards.length === 0 && accessRequests.length === 0 && assistantAsks.length === 0 && roleAsks.length === 0 && chatCount === 0}
 		<EmptyState title={t('forYou.empty')} icon={Sparkles}><p>{t('forYou.emptyHint')}</p></EmptyState>
 		{#if onview}<ForYouMore {onview} />{/if}
 	{:else if loaded}
-		{#if needs.length > 0 || mineCount > 0 || confirmationCards.length > 0 || bundleCards.length > 0 || accessRequests.length > 0 || roleAsks.length > 0 || (onchat && chatCount > 0)}
+		{#if needs.length > 0 || mineCount > 0 || confirmationCards.length > 0 || bundleCards.length > 0 || accessRequests.length > 0 || assistantAsks.length > 0 || roleAsks.length > 0 || (onchat && chatCount > 0)}
 			<div class="flex flex-col gap-2" data-testid="needs-you">
 				<div class="flex min-h-9 flex-wrap items-center justify-between gap-2">
 					<h3 class="text-muted-foreground flex items-baseline gap-2 text-xs font-semibold tracking-wide uppercase">
@@ -386,7 +399,10 @@
 				{#each accessRequests as a (a.id)}
 					<AccessRequestCard item={a} ondone={onAccessDone} />
 				{/each}
-				{#each roleAsks as r (`${r.projectID}:${r.userID}`)}
+				{#each assistantAsks as a (a.id)}
+				<AssistantAskCard item={a} ondone={onAssistantAskDone} />
+			{/each}
+			{#each roleAsks as r (`${r.projectID}:${r.userID}`)}
 					<RoleAskCard item={r} ondone={onRoleAskDone} />
 				{/each}
 				{#if segment === 'mine' && mine}
