@@ -1,6 +1,8 @@
-import { api, type ProjectMode, type ProjectPrefsChange, type CommandSummary, type Label, type Project, type ProjectPrefs, type SavedFilter, type Task, type Team, type TeamMembership } from './api.js';
+import { api, type ChatUnread, type ProjectMode, type ProjectPrefsChange, type CommandSummary, type Label, type Project, type ProjectPrefs, type SavedFilter, type Task, type Team, type TeamMembership } from './api.js';
 import { directory } from './assignees.svelte.js';
+import { applyReadToUnread, forYouTotal, unreadOf } from './chat.js';
 import { attentionCount } from './commandCenter.js';
+import { settle } from './settle.svelte.js';
 import { attentionByProject, markOf } from './sidebarAttention.js';
 import { inboxTasks, openCounts, todayTasks } from './counts.js';
 import type { Display } from './listLogic.js';
@@ -22,10 +24,32 @@ class Workspace {
 	filters = $state<SavedFilter[]>([]);
 	/** Stored display options per project (server, per account). Missing = defaults. */
 	prefs = $state<Record<string, ProjectPrefs>>({});
-	/** Account-wide command center counters (open questions, pending reviews) for the sidebar badge. */
-	attention = $state<CommandSummary | null>(null);
+	/** Account-wide command center counters as the server sent them, and when they were asked for. */
+	#attention = $state<CommandSummary | null>(null);
+	#attentionAskedAt = 0;
+	/**
+	 * Account-wide command center counters (open questions, pending reviews) for the sidebar badge and "N warten auf dich".
+	 * Questions and reviews answered after the counters were asked for are taken off at once, so the number follows the list
+	 * instead of the next reload (card 82DC34E0).
+	 */
+	get attention(): CommandSummary | null {
+		const s = this.#attention;
+		if (!s) return s;
+		const q = settle.goneAfter('question:', this.#attentionAskedAt);
+		const r = settle.goneAfter('review:', this.#attentionAskedAt);
+		if (!q && !r) return s;
+		const less = (n: number | undefined, by: number) => (n === undefined ? n : Math.max(0, n - by));
+		return { ...s, openQuestions: less(s.openQuestions, q)!, pendingReviews: less(s.pendingReviews, r)!, concerningQuestions: less(s.concerningQuestions, q), concerningReviews: less(s.concerningReviews, r) };
+	}
+	/** Counters that just arrived; `askedAt` is when their request started (default: now). */
+	setAttention(summary: CommandSummary | null, askedAt = Date.now()) {
+		this.#attention = summary;
+		this.#attentionAskedAt = askedAt;
+	}
 	/** The last reload of `attention` failed: the marks may be out of date (card 24F7DABC, acceptance round 1). */
 	attentionStale = $state(false);
+	/** "n neu" of the project chats over all visible projects (`GET /v1/me/chat/unread`); null until asked or on an older server. */
+	chatUnread = $state<ChatUnread | null>(null);
 	/** Device-local: collapsed tree nodes. */
 	collapsed = $state<Record<string, boolean>>(readJSON<Record<string, boolean>>(KEYS.collapsed, {}));
 
@@ -37,6 +61,24 @@ class Workspace {
 	/** Questions and reviews waiting for this account per project, blocking ones apart (card 24F7DABC). */
 	projectAttention = $derived(attentionByProject(this.attention));
 	blockingCount = $derived(markOf(this.projectAttention, this.projectAttention.keys()).blocking);
+	/** Number of "Für dich": waiting questions and reviews plus the conversations that concern this account. */
+	forYouCount = $derived(forYouTotal(this.attentionCount, this.chatUnread));
+	/** "n neu" of one project (project chat and card conversations). */
+	chatUnreadOf = (projectID: string | Iterable<string>): number =>
+		typeof projectID === 'string' ? unreadOf(this.chatUnread, projectID) : [...projectID].reduce((n, id) => n + unreadOf(this.chatUnread, id), 0);
+	/** A conversation was opened: its count leaves the account counter at once (no reload). */
+	noteChatRead(projectID: string, key: string, count: number) {
+		if (this.chatUnread) this.chatUnread = applyReadToUnread(this.chatUnread, projectID, key, count);
+	}
+	async reloadChatUnread() {
+		const gen = this.#gen;
+		try {
+			const next = await api.chatUnread();
+			if (gen === this.#gen && JSON.stringify(next) !== JSON.stringify(this.chatUnread)) this.chatUnread = next;
+		} catch {
+			/* keep the old numbers; an older server has no chat counters */
+		}
+	}
 
 	#saving = new Map<string, Promise<unknown>>();
 	#imported = false;
@@ -59,7 +101,8 @@ class Workspace {
 		this.labels = [];
 		this.filters = [];
 		this.prefs = {};
-		this.attention = null;
+		this.setAttention(null, 0);
+		this.chatUnread = null;
 		this.attentionStale = false;
 		this.projectsLoaded = false;
 		this.projectsFailed = false;
@@ -143,10 +186,11 @@ class Workspace {
 	/** Cheap list-view call: only the summary is used. A failure keeps the old marks but says so (`attentionStale`). */
 	async reloadAttention() {
 		const gen = this.#gen;
+		const askedAt = Date.now();
 		try {
 			const summary = (await api.commandCenter({ scope: 'account', view: 'list', limit: 1, updatesLimit: 1 })).summary;
 			if (gen === this.#gen) {
-				this.attention = summary;
+				this.setAttention(summary, askedAt);
 				this.attentionStale = false;
 			}
 		} catch {
@@ -159,13 +203,15 @@ class Workspace {
 	 */
 	async refreshLive() {
 		const gen = this.#gen;
+		const askedAt = Date.now();
 		const was = { p: this.projects, t: this.tasks, m: this.teams, i: this.invitations };
 		const [projects, tasks, teams, summary] = await Promise.allSettled([
 			api.listProjects(),
 			api.listTasks(),
 			Promise.all([api.listTeams(), api.teamInvitations()]),
 			api.commandCenter({ scope: 'account', view: 'list', limit: 1, updatesLimit: 1 }),
-			this.refreshPrefsIfChanged()
+			this.refreshPrefsIfChanged(),
+			this.reloadChatUnread()
 		]);
 		if (gen !== this.#gen) return;
 		if (projects.status === 'fulfilled' && this.projects === was.p && !sameList(this.projects, projects.value)) this.projects = projects.value;
@@ -177,7 +223,10 @@ class Workspace {
 			if (!sameList(this.teams, teams.value[0])) this.teams = teams.value[0];
 			if (!sameList(this.invitations, teams.value[1])) this.invitations = teams.value[1];
 		}
-		if (summary.status === 'fulfilled' && JSON.stringify(this.attention) !== JSON.stringify(summary.value.summary)) this.attention = summary.value.summary;
+		if (summary.status === 'fulfilled') {
+			if (JSON.stringify(this.#attention) !== JSON.stringify(summary.value.summary)) this.#attention = summary.value.summary;
+			this.#attentionAskedAt = askedAt;
+		}
 		if (this.attentionStale !== (summary.status === 'rejected')) this.attentionStale = summary.status === 'rejected';
 	}
 	private async refreshPrefsIfChanged() {
@@ -235,7 +284,7 @@ class Workspace {
 		this.#deferredAt = gen;
 		await api.whenQuiet();
 		if (gen !== this.#gen) return;
-		await Promise.allSettled([this.reloadTeams(), this.ensureMeta(), this.reloadAttention()]);
+		await Promise.allSettled([this.reloadTeams(), this.ensureMeta(), this.reloadAttention(), this.reloadChatUnread()]);
 	}
 
 	/** Moves values that older PWA versions kept in localStorage to the server, once per start while any remain. */

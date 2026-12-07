@@ -53,13 +53,13 @@ struct ProjectCommentService: Sendable {
     }
 
     func create(_ projectID: UUID, body raw: String, idempotencyKey: String?, actor: (type: ActivityActorType, id: UUID)? = nil) async throws -> ProjectCommentDTO {
-        _ = try await access.project(projectID, role: .comment)
+        _ = try await access.project(projectID, role: .edit)
         let body = try CommentService.text(raw)
         let hash = try CommentService.keyHash(idempotencyKey)
         let userID = try user.requireID()
         let dto = try await db.transaction { db -> ProjectCommentDTO in
             try await lockRow(table: Project.schema, id: projectID, on: db)
-            _ = try await ProjectAccess(user: user, db: db).project(projectID, role: .comment)
+            _ = try await ProjectAccess(user: user, db: db).project(projectID, role: .edit)
             if let hash, let saved = try await ProjectCommentIdempotency.query(on: db)
                 .filter(\.$projectID == projectID).filter(\.$userID == userID).filter(\.$keyHash == hash).first() {
                 guard saved.requestBody == body else { throw Abort(.conflict, reason: "idempotency_conflict") }

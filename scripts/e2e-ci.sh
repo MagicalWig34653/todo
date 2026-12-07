@@ -15,6 +15,9 @@ ORIGIN="http://localhost:$PORT"
 # Not run: mail and server-settings (need an SMTP sink and a specially configured backend), review-variants-demo (only produces
 # example pictures for the owner's review).
 MULTI="timestamps repo-line-refresh comment-limits comment-compare menus-and-modes review-note-multiline review-withdraw recurrence-rules plan-approval pipeline-settings pipeline-retry pipeline-overview pipeline-execution overview-pages now-redesign app-icons mandate-relogin project-groups task-move deploy-tab seats connection-requests"
+# Phone specs (iPhone emulation, isMobile: Firefox cannot) run in Chromium and WebKit, the engine of Safari on the iPhone
+# (card 0127E0DD: the 375 px width measurements must hold in WebKit, not only in Chromium).
+PHONE="mobile-wide-card"
 SKIP=" mail server-settings review-variants-demo repo-line-stability deploy-variant-a "
 # Advisory: run and reported, but a red result does not fail the run. Only passkey-flow is left: its "invited person" test hangs
 # for 90 s in the guest browser in roughly 1 of 20 Linux runs (cause not proven, cards CB70D313 and 188D611F). calendar and
@@ -24,10 +27,11 @@ ADVISORY=" passkey-flow "
 if [ $# -eq 0 ]; then
   list=""
   for s in $MULTI; do list="$list $s:chromium,firefox,webkit"; done
+  for s in $PHONE; do list="$list $s:chromium,webkit"; done
   list="$list repo-line-stability:chromium"
   for f in "$(dirname "$0")"/../web/e2e/*.spec.ts; do
     s="$(basename "$f" .spec.ts)"
-    case " $MULTI $SKIP " in *" $s "*) continue ;; esac
+    case " $MULTI $PHONE $SKIP " in *" $s "*) continue ;; esac
     list="$list $s:chromium"
   done
   # shellcheck disable=SC2086  # the list is meant to split into one entry per word
@@ -37,8 +41,9 @@ NAME="e2e-ci-$$"
 failed=""; advisory=""; ran=0
 SFTP="e2e-ci-sftp-$$"
 MOCK="e2e-ci-anthropic-$$"
+REALTIME="e2e-ci-realtime-$$"
 BACKEND_ENV=""
-cleanup() { docker rm -f "$MOCK" "$NAME" >/dev/null 2>&1 || true; }
+cleanup() { docker rm -f "$MOCK" "$REALTIME" "$NAME" >/dev/null 2>&1 || true; }
 cleanup_all() { cleanup; docker rm -f "$SFTP" >/dev/null 2>&1 || true; }
 trap cleanup_all EXIT INT TERM
 
@@ -84,6 +89,18 @@ start_anthropic_mock() {
   done
 }
 
+# phone-call and phone-entry need the OpenAI Realtime stand-in (scripts/realtime-mock.py, never a real call) in the backend's network namespace:
+# the backend reaches its WebSocket as 127.0.0.1:18091, the spec its control port 18092 (published with the backend container).
+start_realtime_mock() {
+  docker run -d --name "$REALTIME" --network "container:$NAME" -v "$(cd "$(dirname "$0")" && pwd)/realtime-mock.py:/mock.py:ro" \
+    python:3.13-alpine python -I /mock.py 18091 18092 e2e-test-key >/dev/null || return 1
+  i=0
+  until curl -fsS -o /dev/null "http://127.0.0.1:18092/health" 2>/dev/null; do
+    i=$((i + 1)); [ $i -gt 30 ] && return 1
+    sleep 1
+  done
+}
+
 for entry in "$@"; do
   spec="${entry%%:*}"; browsers="${entry#*:}"
   for browser in $(echo "$browsers" | tr ',' ' '); do
@@ -92,12 +109,14 @@ for entry in "$@"; do
     unset E2E_ASSISTANT
     BACKEND_ENV=""
     [ "$spec" = assistant-chat ] && BACKEND_ENV="-e ANTHROPIC_API_KEY=e2e-test-key -e ANTHROPIC_BASE_URL=http://127.0.0.1:18089"
+    { [ "$spec" = phone-call ] || [ "$spec" = phone-entry ]; } && BACKEND_ENV="-e OPENAI_API_KEY=e2e-test-key -e TODO_OPENAI_BASE_URL=http://127.0.0.1:18091 -p 127.0.0.1:18092:18092"
     if ! start_backend; then failed="$failed $spec:$browser(start)"; continue; fi
     unset E2E_PRIVATE_SFTP_HOST E2E_OWN_SERVER_HOST
     if [ "$spec" = assistant-chat ]; then
       start_anthropic_mock || { failed="$failed $spec:$browser(mock)"; continue; }
       export E2E_ASSISTANT=1
     fi
+    if { [ "$spec" = phone-call ] || [ "$spec" = phone-entry ]; } && ! start_realtime_mock; then failed="$failed $spec:$browser(mock)"; continue; fi
     if [ "$spec" = deploy-private ] && ! start_private_sftp; then failed="$failed $spec:$browser(sftp)"; continue; fi
     # The backend container's own address: a target there is the Todolino server itself (deploy_target_own_server).
     if [ "$spec" = deploy-private ]; then

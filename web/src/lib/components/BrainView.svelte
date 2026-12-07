@@ -8,7 +8,9 @@
 	import PageHeader from './app/PageHeader.svelte';
 	import EmptyState from './app/EmptyState.svelte';
 	import BrainAudio from './BrainAudio.svelte';
+	import ReactionMarks from './card/ReactionMarks.svelte';
 	import MessagesSquare from '@lucide/svelte/icons/messages-square';
+	import { phoneEntry } from '#lib/phoneEntry.svelte.js';
 
 	let items = $state<ChannelMessage[]>([]);
 	let nextCursor = $state<string | null>(null);
@@ -19,6 +21,12 @@
 	let firstLoad = true;
 
 	const messages = $derived(oldestFirst(items));
+
+	// Conversation (cards C40D42B2, 18ADA170): the button, consent and screen live in the workspace (`PhoneEntryHost`); a finished
+	// conversation leaves its summary here, so the list reloads.
+	$effect(() => {
+		if (phoneEntry.ended > 0) void load();
+	});
 	const stamp = (iso: string) =>
 		new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
 
@@ -79,7 +87,7 @@
 		</EmptyState>
 	{:else if items.length === 0}
 		<div data-testid="brain-empty">
-			<EmptyState title={t('brain.empty')} icon={MessagesSquare}><p>{t('brain.emptyHint')}</p></EmptyState>
+			<EmptyState title={t('brain.empty')} icon={MessagesSquare}><p>{t('brain.emptyHint')} {t('brain.emptyHintCall')}</p></EmptyState>
 		</div>
 	{:else}
 		{#if nextCursor}
@@ -114,6 +122,7 @@
 					{:else if src}
 						<p class="text-muted-foreground text-[13px]" data-testid="brain-transcript">{t('brain.noTranscript')}</p>
 					{/if}
+					<ReactionMarks reactions={m.reactions} />
 				</li>
 			{/each}
 		</ol>

@@ -28,7 +28,14 @@ const PATH = 'web/src/lib/components/deploy/DeployPartialUploadDialogWithVeryLon
 const COMMIT = 'a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0';
 const TITLE = `Deploy-Notizen: ${PATH} hochgeladen (${COMMIT})`;
 const CODE_LINE = `rsync -avz --delete --exclude=node_modules ./build/ deploy@kunde.example.org:/var/www/kunden-website/releases/2026-12-05T11-35-42Z/public_html/`;
+// Lino (Frage 1C9CF90B): „Lange Zeilen ohne Leerzeichen wurden nicht umbrochen“. Hash and file name without any break
+// opportunity (no space, hyphen, slash or question mark), as agents paste them.
+const NOBREAK = `pruefsumme_sha256_${'9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08'.repeat(2)}_kontaktformular_terminbuchung.min.js`;
 const DESCRIPTION = [
+	NOBREAK,
+	'',
+	`- ${NOBREAK}`,
+	'',
 	`Deploy nach ${URL}`,
 	'',
 	`- Commit ${COMMIT}: fix(deploy): Teil-Upload überspringt unveränderte Dateien in ${PATH}`,
@@ -58,13 +65,24 @@ test.beforeAll(async ({ browser }) => {
 	await call('post', `/v1/tasks/${ids.task}/progress-notes`, { note: `Hochgeladen: ${PATH}, ${PATH}. Lauf ${URL}`, percent: 60 });
 	await call('post', `/v1/tasks/${ids.task}/progress-notes`, { note: `\`\`\`\n${CODE_LINE}\n\`\`\``, percent: 70 });
 	await call('post', `/v1/tasks/${ids.task}/comments`, { body: `Siehe ${URL} und ${PATH}` });
+	await call('post', `/v1/tasks/${ids.task}/comments`, { body: NOBREAK });
+	await call('post', `/v1/tasks/${ids.task}/progress-notes`, { note: `Hochgeladen ${NOBREAK}`, percent: 80 });
+	await call('post', `/v1/tasks/${ids.task}/acceptance-criteria`, { text: NOBREAK });
 	await call('post', `/v1/tasks/${ids.task}/acceptance-criteria`, { text: `Datei ${PATH} liegt auf dem Server` });
-	const sub = await call('post', '/v1/tasks', { projectID: ids.project, title: `Teilaufgabe ${PATH}` });
+	const sub = await call('post', '/v1/tasks', { projectID: ids.project, title: `Teilaufgabe ${NOBREAK}` });
 	await call('put', `/v1/tasks/${sub.id}/structure`, { parentTaskID: ids.task });
-	await call('post', `/v1/tasks/${ids.task}/questions`, { prompt: `Welche Variante für ${PATH}?`, options: [PATH, URL], blocking: false });
+	const question = await call('post', `/v1/tasks/${ids.task}/questions`, { prompt: `Welche Variante für ${PATH}?`, options: [PATH, URL, NOBREAK], blocking: false });
+	await call('post', `/v1/tasks/${ids.task}/comments`, { body: `Frage-Chat ${NOBREAK}`, questionID: question.id });
+	await call('post', `/v1/tasks/${ids.task}/questions`, { prompt: `Passt ${NOBREAK}?`, options: ['Ja', 'Nein'], blocking: false });
+	const label = await call('post', '/v1/labels', { name: NOBREAK.slice(0, 60) });
+	await page.request.put(`/v1/tasks/${ids.task}/labels/${label.id}`, json);
+	await call('post', `/v1/projects/${ids.project}/comments`, { body: `Projekt ${NOBREAK}` });
+	await call('post', '/v1/tasks', { projectID: ids.project, title: NOBREAK, description: NOBREAK });
 	// A wide screenshot with a long file name, as agents attach them.
 	await upload(ids.task, `screenshot-${PATH.replaceAll('/', '-')}-vorher-nachher.png`, 1600);
-	await call('post', `/v1/tasks/${ids.task}/review`, { summary: `Deploy fertig: ${URL}\n- Neu: ${PATH}\n- Commit ${COMMIT}`, agentName: 'Claude Code' });
+	const review = await call('post', `/v1/tasks/${ids.task}/review`, { summary: `Deploy fertig: ${URL}\n- Neu: ${PATH}\n- Commit ${COMMIT}\n- ${NOBREAK}`, agentName: 'Claude Code' });
+	await call('post', `/v1/tasks/${ids.task}/comments`, { body: `Review-Chat ${NOBREAK}`, reviewID: review.id });
+	await call('post', `/v1/tasks/${ids.task}/comments`, { body: `Inline \`${NOBREAK}\` im Code` });
 
 	// The real card from Lino's report, raw text as stored (fixture): description, comments, 11 progress notes, a review
 	// with six screenshots (955, 390 and 1280 px wide) attached.
@@ -129,7 +147,7 @@ async function expectNoSidewaysScroll(where: string) {
 		const doc = document.documentElement;
 		const width = doc.clientWidth;
 		const name = (el: Element) => `${el.tagName} [${el.getAttribute('data-testid') ?? ''}] ${String(el.getAttribute('class')).slice(0, 60)}`;
-		const meant = (el: Element) => el.matches('pre, [role=tablist], [data-testid=board], [data-testid=card-gallery] *');
+		const meant = (el: Element) => el.matches('pre, [role=tablist], [data-testid=board], [data-testid=cc-board], [data-testid=card-gallery] *');
 		const held = (el: Element) => {
 			for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
 				if (p.classList.contains('truncate')) return true;
@@ -145,7 +163,12 @@ async function expectNoSidewaysScroll(where: string) {
 			})
 			.map((el) => `${name(el)} → ${Math.round(el.getBoundingClientRect().right)}`);
 		const boxes = all
-			.filter((el) => /auto|scroll|hidden|clip/.test(getComputedStyle(el).overflowX) && el.scrollWidth > el.clientWidth + 1 && el.clientWidth > width * 0.6 && !meant(el))
+			.filter((el) => {
+				const st = getComputedStyle(el);
+				if (!/auto|scroll|hidden|clip/.test(st.overflowX) || el.scrollWidth <= el.clientWidth + 1 || meant(el)) return false;
+				if (st.textOverflow === 'ellipsis' || st.webkitLineClamp !== 'none' && st.webkitLineClamp !== '') return false;
+				return el.clientWidth > width * 0.6 || (el.textContent ?? '').includes('kontaktformular_terminbuchung');
+			})
 			.map((el) => `${name(el)} +${el.scrollWidth - el.clientWidth}`);
 		// A select shows its chosen option in its own box; if that text is wider than the box, it is cut off.
 		const ctx = document.createElement('canvas').getContext('2d')!;
@@ -159,15 +182,43 @@ async function expectNoSidewaysScroll(where: string) {
 				return ctx.measureText(text).width > el.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight) + 1;
 			})
 			.map((el) => `SELECT ${el.getAttribute('aria-label') ?? ''}: „${el.selectedOptions[0]?.text}“ ${getComputedStyle(el).fontSize} in ${el.clientWidth} px`);
+		// Lino 5.12.: "Lange Zeilen ohne Leerzeichen wurden nicht umbrochen." A line of text that runs past the right edge of
+		// any box around it (up to the nearest sideways scroller) was not wrapped, even when a clipping box or a sideways
+		// board lane hides it from the page width. Cut with "…" or line-clamp on purpose is not counted.
+		const unwrapped: string[] = [];
+		const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+		for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+			const text = n.textContent ?? '';
+			if (!/\S{25,}/.test(text) || !n.parentElement || n.parentElement.closest('pre, script, style, [aria-hidden=true]')) continue;
+			const range = document.createRange();
+			range.selectNodeContents(n);
+			const right = Math.max(0, ...[...range.getClientRects()].map((r) => r.right));
+			if (!right) continue;
+			for (let a: Element | null = n.parentElement; a && a !== document.documentElement; a = a.parentElement) {
+				const st = getComputedStyle(a);
+				const box = a.getBoundingClientRect();
+				const cut = st.textOverflow === 'ellipsis' || st.webkitLineClamp !== 'none' && st.webkitLineClamp !== '' || a.classList.contains('truncate');
+				if (cut) break;
+				// Inside a sideways scroller (board lanes) text further right is reached by scrolling; only boxes up to it count.
+				if (/auto|scroll/.test(st.overflowX) && meant(a)) break;
+				// 2 px: with whitespace-pre-wrap a space at the line end hangs past the edge by about 1 px, invisible.
+				if (box.width > 0 && right > box.right + 2) {
+					unwrapped.push(`${name(a)} „${text.trim().slice(0, 40)}…“ +${Math.round(right - box.right)}`);
+					break;
+				}
+				if (/auto|scroll/.test(st.overflowX)) break;
+			}
+		}
 		const widest = all.reduce<Element | null>((a, el) => (!a || el.scrollWidth > a.scrollWidth ? el : a), null);
-		return { width, scrollWidth: doc.scrollWidth, page: doc.scrollWidth - width, body: document.body.scrollWidth - width, wide: wide.slice(0, 6), boxes, clipped, widest: widest ? `${name(widest)} scrollWidth ${widest.scrollWidth}` : '' };
+		return { width, scrollWidth: doc.scrollWidth, page: doc.scrollWidth - width, body: document.body.scrollWidth - width, wide: wide.slice(0, 6), boxes, clipped, unwrapped, widest: widest ? `${name(widest)} scrollWidth ${widest.scrollWidth}` : '' };
 	});
-	console.log(`MESSUNG ${where}: scrollWidth ${m.scrollWidth} / clientWidth ${m.width}; breitester Inhalt: ${m.widest}; Boxen: ${m.boxes.join(' | ') || 'keine'}; abgeschnittene Auswahl: ${m.clipped.slice(0, 3).join(' | ') || 'keine'}`);
+	console.log(`MESSUNG ${where}: scrollWidth ${m.scrollWidth} / clientWidth ${m.width}; breitester Inhalt: ${m.widest}; Boxen: ${m.boxes.join(' | ') || 'keine'}; abgeschnittene Auswahl: ${m.clipped.slice(0, 3).join(' | ') || 'keine'}; nicht umbrochen: ${m.unwrapped.length} ${m.unwrapped.slice(0, 4).join(' | ')}`);
 	expect.soft(m.page, `${where}: page scrolls sideways; wide: ${m.wide.join(' | ')}`).toBeLessThanOrEqual(0);
 	expect.soft(m.body, `${where}: body scrolls sideways`).toBeLessThanOrEqual(0);
 	expect.soft(m.wide, `${where}: elements beyond the right edge`).toEqual([]);
 	expect.soft(m.clipped, `${where}: select text cut off`).toEqual([]);
 	expect.soft(m.boxes, `${where}: wide content boxes scroll or cut sideways`).toEqual([]);
+	expect.soft(m.unwrapped, `${where}: long strings run past their box instead of wrapping`).toEqual([]);
 }
 
 /**
@@ -223,6 +274,13 @@ for (const scheme of ['light', 'dark'] as const) {
 		await expect(page.getByText(/Deploy fertig/).first()).toBeVisible();
 		await shot('fuer-dich', scheme);
 		await expectNoSidewaysScroll('for you');
+		for (const [path, name] of [['/overview', 'overview'], ['/now', 'now'], ['/activity', 'activity'], [`/search?q=${NOBREAK.slice(0, 30)}`, 'search']]) {
+			await page.goto(path);
+			await expect(page.locator('main')).toBeVisible();
+			await page.waitForTimeout(1000);
+			await shot(name, scheme);
+			await expectNoSidewaysScroll(name);
+		}
 		await page.goto(`/project/${ids.project}`);
 		await expect(page.getByText(/Deploy-Notizen/).first()).toBeVisible();
 		await shot('projekt-liste', scheme);
@@ -321,6 +379,99 @@ test('375 px pictures: what iOS shows after tapping the answer field', async () 
 		}, { z: zoom, size });
 		await page.waitForTimeout(300);
 		await page.screenshot({ path: join(directory!, `antwortfeld-zoom-375-${scheme === 'light' ? 'hell' : 'dunkel'}.png`) });
+	}
+});
+
+// Evidence pictures only (ZOOM_SHOTS=<dir>): each place that shows the string without break points, scrolled into view and
+// framed, with the measured page width written on the picture.
+test('375 px pictures: long strings without break points wrap', async () => {
+	const directory = process.env.ZOOM_SHOTS;
+	test.skip(!directory, 'evidence run only');
+	mkdirSync(directory!, { recursive: true });
+	const places: [string, string, (p: Page) => ReturnType<Page['locator']>][] = [
+		['beschreibung', `/for-you?card=task:${ids.task}`, (p) => p.getByTestId('card-description').locator('p', { hasText: 'kontaktformular_terminbuchung' }).first()],
+		['notiz', `/for-you?card=task:${ids.task}&tab=history`, (p) => p.getByTestId('card-dialog').getByText(`Hochgeladen ${NOBREAK}`).first()],
+		['review', `/for-you?card=task:${ids.task}&tab=history`, (p) => p.getByTestId('card-dialog').getByText(NOBREAK, { exact: true }).first()],
+		['update', '/for-you', (p) => p.getByText(`Hochgeladen ${NOBREAK}`).first()],
+		['label-suche', '/search', (p) => p.getByTestId('label-item').filter({ hasText: 'pruefsumme' }).first()],
+		['label-board', `/project/${ids.project}/board`, (p) => p.getByTestId('card-label').filter({ hasText: 'pruefsumme' }).first()]
+	];
+	const phase = process.env.ZOOM_PHASE ?? 'nachher';
+	for (const scheme of ['light', 'dark'] as const) {
+		for (const [name, path, find] of places) {
+			await page.setViewportSize({ width: 375, height: 812 });
+			await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+			await page.goto(path);
+			const target = find(page);
+			await expect(target).toBeVisible();
+			// Vertically to the spot, but the page itself stays at its left edge (a too wide page must show its overhang).
+			await target.evaluate((el) => { el.scrollIntoView({ block: 'center' }); window.scrollTo(0, window.scrollY); });
+			await page.waitForTimeout(300);
+			await target.evaluate((el, phase) => {
+				const r = el.getBoundingClientRect();
+				const doc = document.documentElement;
+				const frame = document.createElement('div');
+				frame.style.cssText = `position:fixed;z-index:2147483647;pointer-events:none;left:${r.left - 4}px;top:${r.top - 4}px;width:${r.width + 8}px;height:${r.height + 8}px;outline:3px solid #dc2626;border-radius:6px`;
+				const label = document.createElement('div');
+				label.style.cssText = 'position:fixed;z-index:2147483647;left:8px;right:8px;bottom:8px;padding:6px 8px;border-radius:8px;background:#111;color:#fff;outline:1px solid #888;font:600 13px/1.35 system-ui';
+				// A preview cuts the string after a few lines (line-clamp, "…"); the label then says so instead of claiming the full string.
+				let clamped = false;
+				for (let n: Element | null = el, i = 0; n && i < 3; n = n.parentElement, i++) {
+					const cs = getComputedStyle(n);
+					if (cs.webkitLineClamp !== 'none' && cs.webkitLineClamp !== '' || n.scrollHeight > n.clientHeight + 1 && cs.overflow !== 'visible') clamped = true;
+				}
+				const over = Math.round(r.right - doc.clientWidth);
+				const page = `Seite ${doc.scrollWidth} von ${doc.clientWidth} px breit`;
+				label.textContent = over > 0
+					? `${phase === 'vorher' ? 'Vorher: ' : ''}Kette ohne Leerzeichen bricht nicht um und läuft ${over} px über den Bildschirmrand; ${page}. Hier prüfen: Text im roten Rahmen endet außerhalb des Bildes.`
+					: clamped
+						? `Vorschau: Kette ohne Leerzeichen bricht um und wird nach wenigen Zeilen mit „…“ gekürzt; ${page}.`
+						: `${phase === 'vorher' ? 'Vorher' : 'Nachher'}: Kette ohne Leerzeichen (${Math.round(r.width)} px breit) bricht um; ${page}. Hier prüfen: Text im roten Rahmen endet vor dem Rand.`;
+				document.body.append(frame, label);
+			}, phase);
+			await page.screenshot({ path: join(directory!, `kette-${name}${phase === 'vorher' ? '-vorher' : ''}-375-${scheme === 'light' ? 'hell' : 'dunkel'}.png`) });
+		}
+	}
+});
+
+// Evidence pictures only (ZOOM_SHOTS=<dir>): the action per file in the Deploy comparison, framed, with its measured font
+// size and whether its text fits written on the picture. Run once on the old CSS (vorher) and once on the new (nachher).
+test('375 px pictures: action per file in the Deploy comparison', async () => {
+	const directory = process.env.ZOOM_SHOTS;
+	test.skip(!directory, 'evidence run only');
+	test.setTimeout(120_000);
+	mkdirSync(directory!, { recursive: true });
+	const phase = process.env.ZOOM_PHASE ?? 'nachher';
+	for (const scheme of ['light', 'dark'] as const) {
+		await page.setViewportSize({ width: 375, height: 812 });
+		await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+		await page.goto(`/project/${ids.project}/deploy`);
+		await setMocks(page, deployMocks());
+		await page.reload();
+		const select = page.getByTestId('deploy-tab').getByTestId('deploy-sync-file').first().locator('select').first();
+		await expect(select).toBeVisible({ timeout: 20_000 });
+		await select.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+		await page.waitForTimeout(300);
+		await select.evaluate((el, phase) => {
+			const s = el as HTMLSelectElement;
+			const st = getComputedStyle(s);
+			const size = parseFloat(st.fontSize);
+			const ctx = document.createElement('canvas').getContext('2d')!;
+			ctx.font = `${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
+			const text = s.selectedOptions[0]?.text ?? '';
+			const fits = ctx.measureText(text).width <= s.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight) + 1;
+			const r = s.getBoundingClientRect();
+			const frame = document.createElement('div');
+			frame.setAttribute('aria-hidden', 'true');
+			frame.style.cssText = `position:fixed;z-index:2147483647;pointer-events:none;left:${r.left - 5}px;top:${r.top - 5}px;width:${r.width + 10}px;height:${r.height + 10}px;outline:3px solid #dc2626;border-radius:8px`;
+			const label = document.createElement('div');
+			label.setAttribute('aria-hidden', 'true');
+			label.style.cssText = 'position:fixed;z-index:2147483647;left:8px;right:8px;bottom:8px;padding:6px 8px;border-radius:8px;background:#111;color:#fff;outline:1px solid #888;font:600 13px/1.35 system-ui';
+			const zoom = size < 16 ? ` – iOS zoomt beim Antippen ${(16 / size).toFixed(2).replace('.', ',')}×, die Seite wischt dann seitlich` : ' – kein Zoom beim Antippen';
+			label.textContent = `${phase === 'vorher' ? 'Vorher' : 'Nachher'}: Aktion je Datei „${text}“ in ${size} px${zoom}; Text ${fits ? 'passt ganz in die Auswahl' : 'abgeschnitten'}. Hier prüfen: Schriftgröße und Text im roten Rahmen.`;
+			document.body.append(frame, label);
+		}, phase);
+		await page.screenshot({ path: join(directory!, `deploy-aktion-${phase}-375-${scheme === 'light' ? 'hell' : 'dunkel'}.png`) });
 	}
 });
 

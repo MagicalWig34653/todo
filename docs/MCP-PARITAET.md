@@ -147,10 +147,12 @@ Zwölf Tools in `MCPActivityTools.swift`, keine neuen Scopes, keine Migration. F
 
 | Tool | Scope | Klasse | Parameter / Ergebnis |
 | --- | --- | --- | --- |
+| `react_to_comment` | comments:write | A | `commentID, reaction, note?, agentName?`; Reaktion statt Antwort (Karte 8727B0D2); `forwarded` braucht `note` |
 | `update_comment` | comments:write | A | `taskID, commentID, version, body`; nur eigene Agentennachrichten (Texte von Personen: `not_agent_comment`); CommentDTO |
 | `delete_comment` | comments:write | C | `taskID, commentID, version?`; Bestätigungsanfrage (Autor oder manage) |
+| `list_chat_threads` | projects:read | A | `projectID, unreadOnly?`; Gesprächsliste wie `GET /v1/projects/{id}/chat/threads` |
 | `list_project_comments` | projects:read | A | `projectID, limit?` (1..200, Standard 100, die neuesten); ProjectCommentDTO-Liste |
-| `add_project_comment` | comments:write | A | `projectID, body, idempotencyKey?`; Rolle comment nötig |
+| `add_project_comment` | comments:write | A | `projectID, body, idempotencyKey?`; Rolle edit nötig (seit Chat-Reiter, ADR 0050) |
 | `update_project_comment` | comments:write | A | `projectID, commentID, version, body`; nur eigene Kommentare |
 | `delete_project_comment` | comments:write | C | `projectID, commentID, version?`; Bestätigungsanfrage |
 | `list_activity` | tasks:read | A | `projectID?, limit?` (1..100, Standard 50), `before?` (nextCursor); Aufgaben- und Projektereignisse, nur Grant-Projekte, die das Konto lesen darf |
@@ -159,6 +161,7 @@ Zwölf Tools in `MCPActivityTools.swift`, keine neuen Scopes, keine Migration. F
 | `begin_task_upload` | attachments:write | A | `taskID, filename, role (reference\|progress\|result), mediaType, size, checksum`; wie `begin_attachment`, aber mit wählbarer Rolle, ohne Build-Eintrag |
 | `complete_task_upload` | attachments:write | A | `attachmentID`; nur eigene Uploads auf erlaubter Aufgabe |
 | `delete_attachment` | attachments:write | C | `attachmentID`; Bestätigungsanfrage; Bestätigen blendet die Datei und ihren Build-Eintrag aus (Status `deleted`, Aktivität `attachment.deleted`), `cleanup-uploads` entfernt die Bytes |
+| `delete_attachments` | attachments:write | C | `attachmentIDs` (1–200), `reason` (Pflicht, ≤ 500); je Anhang eine Bestätigungsanfrage, alle oder keine; „Für dich“ zeigt sie je Karte gebündelt. |
 | `mark_attachment_superseded` | attachments:write | A | `attachmentID`, `superseded?` (Standard true); umkehrbar, gleiche Regel wie `POST /v1/attachments/{id}/superseded` (Bearbeitungsrecht an der Aufgabe, fremd = 404); Karte 6E62CE6E |
 
 Beispiele: `update_comment {"taskID":"…","commentID":"…","version":1,"body":"neu"}`; `list_activity {"limit":20}`; `read_attachment {"id":"…","preview":true}`; `delete_attachment {"attachmentID":"…"}` gibt `confirmation_required` mit `actionRequestID` zurück.
@@ -259,6 +262,7 @@ Sechs Tools in `MCPRunTools.swift`, Tests `MCPRunToolsTests` (12). Fachpfad wie 
 | `list_runner_devices` | runs:read | A | keine; eigene Geräte (label, paired, revokedAt, activeRunCount, capabilities, disabledCapabilities, lastSeenAt), Bindungen nur zu Projekten im Grant, keine Tokens/Codes |
 | `start_agent_job` | runs:write | B | `taskID, deviceID?, mode? (clarify, implement), scope?, version?, releaseID? (UUID, Idempotenz, `release_id_conflict`), origin? (manual, scheduler)`; legt über eine bestehende Bindung einen queued-Job an. `origin: scheduler` nur mit Kontoschalter und Karten-Erlaubnis (Handbuch 1.32.0) |
 | `stop_agent_job` | runs:write | A | `jobID`; Zustand wird cancelled (Slot bleibt bis zur Bestätigung des Runners belegt) |
+| `revoke_runner_binding` | runs:write | A | `bindingID`; eine Bindung des eigenen Geräts widerrufen (offene Aufträge cancelled, keine neuen Aufträge, Gerät und andere Bindungen bleiben; REST `DELETE /v1/agents/bindings/{id}`, Karte 54374037) |
 
 Beispiele: `list_reviews {"status":"accepted","limit":10}`, `start_agent_job {"taskID":"…","deviceID":"…","version":3}`, `stop_agent_job {"jobID":"…"}`.
 
@@ -362,6 +366,7 @@ Es gibt kein MCP-Werkzeug zum Lesen, Setzen oder Aendern des Webhooks und keinen
 - Mandat verwalten gibt es bewusst nur als REST mit Personen-Sitzung (`GET/PUT/DELETE /v1/settings/brain-mandate`, `DELETE .../{grantID}`, `GET .../audit`, Vertrag `contracts/connections.yaml` 1.2.0; eine Vollmacht je Verbindung, Nachtrag 23.11.2026), kein MCP-Schreibwerkzeug und kein neuer Scope: Ein Agent darf sich keine Vollmacht geben. MCP kennt nur das lesende `get_connection.brainMandate`.
 - `decide_review` und `answer_question` bekommen den Parameter `quote` (Pflicht) und verlangen das Mandat der aufrufenden Verbindung. Fachregeln liegen zentral in `WorkflowService` (`BrainAuthority.swift`), REST-Personen sind nicht betroffen. Neue Fehler: `brain_mandate_required`, `outside_brain_mandate`, `quote_required`, `invalid_quote`.
 - Verhaltensänderung: Verbindungen ohne Mandat entscheiden fremde Reviews/Fragen nicht mehr.
+- Löschanträge unter der Vollmacht (Handbuch 1.81.0, ADR 0032 Nachtrag 5.12.2026, Karte 0843D13A): `list_deletion_requests` (`tasks:read`, Klasse A) und `decide_deletion_requests` (`tasks:write`, Klasse B); REST-Gegenstück der Person ist `POST /v1/action-requests/decide`.
 - Projektfreigaben eigener Verbindungen (Handbuch 1.39.0, ADR 0032 Nachtrag 24.11.2026, Karte E71B0FF1): `list_connections` (Scope `projects:read`, Klasse A) und `set_connection_projects` (Scope `projects:write`; nach Risiko Klasse C, läuft aber ohne Bestätigungsanfrage, weil Vollmacht plus Zitat die Bestätigung der Person ersetzen, wie bei `decide_review`) für eine Verbindung mit aktiver Vollmacht. Beide wirken nur auf Projekte der eigenen Vollmacht und auf andere Verbindungen derselben Person; Pflicht `quote`, Audit in `brain_connection_audits` (sichtbar in `GET /v1/settings/brain-mandate/audit`, kinds `connection.project_added|removed`), eigene Verbindung gesperrt, kein Weg zu Vollmachten. Fachregeln in `MandatedConnectionService` (REST-Pendants: `PUT/DELETE /v1/projects/{id}/connections`, Person-Sitzung, ohne Vollmacht und ohne Zitat), Prüfung über `lockedBrainAuthority`. Fehler: `cannot_change_own_connection`, `grant_revoked`, `invalid_projects`, dazu die bekannten Vollmachtfehler. Vertrag `contracts/connections.yaml` 1.3.0 (`x-mcp-tools`).
 
 - Projektgruppen (ADR 0037, Handbuch 1.49.0, Karte BEF08998): Gruppen, Mitgliedschaften und Auswahlregeln („gewählt“ mit Gruppen, „alle meine außer“) verwaltet nur die Person (`GET/POST /v1/project-groups`, `PATCH/DELETE /v1/project-groups/{id}`, `GET/PUT /v1/projects/{id}/groups`, `POST /v1/project-selection/preview`, Vertrag `contracts/connections.yaml` 1.8.0). Bewusst kein MCP-Schreibweg (sonst Rechteausweitung durch Agenten). MCP liest nur: `list_project_groups` (Scope `projects:read`, Klasse A, nur Gruppen und Projekte, die die Verbindung erreicht) und `get_connection` (`selection`, `brainMandate.mode/groups`).

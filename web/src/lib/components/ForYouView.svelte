@@ -3,7 +3,7 @@
 	import ForYouMore from './ForYouMore.svelte';
 	import Timestamp from './Timestamp.svelte';
 	import { onDestroy, onMount, tick } from 'svelte';
-	import { api, ApiError, type ForMe, type Question, type Review } from '#lib/api.js';
+	import { api, ApiError, type ForMe, type Question, type Review, type RoleAsk } from '#lib/api.js';
 	import { roleOf } from '#lib/access.js';
 	import { defaultSegment, forMeCount, MAX_LIST_LIMIT, mayDecideReview, minePlans, needResponsibility, settleForMe, type Segment } from '#lib/assignment.js';
 	import { auth } from '#lib/auth.svelte.js';
@@ -23,20 +23,26 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import PageHeader from './app/PageHeader.svelte';
+	import ChatForYou from './chat/ChatForYou.svelte';
 	import EmptyState from './app/EmptyState.svelte';
 	import QuestionAnswer from './overview/QuestionAnswer.svelte';
 	import OptionButtons from './overview/OptionButtons.svelte';
 	import ConfirmationCard from './overview/ConfirmationCard.svelte';
+	import DeletionBundleCard from './overview/DeletionBundleCard.svelte';
+	import type { Decision, DecisionResult, DeletionBundle } from '#lib/deletionBundles.js';
 	import AccessRequestCard from './overview/AccessRequestCard.svelte';
+	import RoleAskCard from './chat/RoleAskCard.svelte';
 	import Dialog from './app/Dialog.svelte';
 	import BuildStatusBadge from './BuildStatusBadge.svelte';
+	import PhoneEntryButton from './PhoneEntryButton.svelte';
 	import Responsibility from './Responsibility.svelte';
 	import ReviewDecision from './overview/ReviewDecision.svelte';
 	import { buildEventHead, buildStatusOf } from '#lib/now.js';
 	import NowEntry from './NowEntry.svelte';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
 
-	let { onnow, onview }: { onnow?: () => void; onview?: (v: RouteView) => void } = $props();
+	let { onnow, onview, onchat }: { onnow?: () => void; onview?: (v: RouteView) => void; onchat?: (projectID: string, key: string) => void } = $props();
+	const chatCount = $derived(workspace.chatUnread?.forYou.length ?? 0);
 
 	let needs = $state<ForYouNeed[]>([]);
 	let needsTotal = $state(0);
@@ -47,7 +53,23 @@
 		...confirmations.filter((c) => !decided[c.id]).map((item) => ({ item, result: null as ActionRequest | null })),
 		...Object.values(decided).map((d) => ({ item: d.item, result: d.result as ActionRequest | null }))
 	]);
+	let bundles = $state<DeletionBundle[]>([]);
+	/** Decided bundles stay with their outcome until the page is left; what was left open comes back as its own entry. */
+	let decidedBundles = $state<{ item: DeletionBundle; outcome: { decision: Decision; results: DecisionResult[] } }[]>([]);
+	const bundleCards = $derived([
+		...bundles.map((item) => ({ id: item.key, item, outcome: null })),
+		...decidedBundles.map((d) => ({ id: `${d.item.key}:${d.outcome.results[0]?.id}`, item: d.item, outcome: d.outcome }))
+	]);
 	let accessRequests = $state<ForYouAccessRequest[]>([]);
+	/** Role requests of people in projects this account manages (card Chat 10a, N1). */
+	let roleAsks = $state<RoleAsk[]>([]);
+	const loadRoleAsks = () => api.roleAsks().then((l) => { if (!sameList(roleAsks, l)) roleAsks = l; }).catch(() => undefined);
+	onMount(() => void loadRoleAsks());
+	function onRoleAskDone(item: RoleAsk) {
+		roleAsks = roleAsks.filter((a) => !(a.projectID === item.projectID && a.userID === item.userID));
+		void loadRoleAsks();
+		void attempt(() => workspace.refreshLive());
+	}
 	let posts = $state<ForYouPost[]>([]);
 	/** "Für mich" (`GET /v1/for-me`); null on servers without it, then only "Alle" exists. */
 	let mine = $state<ForMe | null>(null);
@@ -64,7 +86,7 @@
 		mine ? [...mine.questions.map((q) => ({ type: 'question' as const, id: q.id })), ...mine.reviews.map((r) => ({ type: 'review' as const, id: r.taskID })), ...myPlans.map(cardOfNeed), ...mine.tasks.map((x) => ({ type: 'task' as const, id: x.id }))] : []
 	);
 	/** The cards in display order: what the window's up/down arrows step through. */
-	const orderedCards = $derived(uniqueCards([...confirmationCards.map((c) => cardOfConfirmation(c.item)), ...(segment === 'mine' ? mineCards : needs.map(cardOfNeed)), ...posts.map(cardOfPost)]));
+	const orderedCards = $derived(uniqueCards([...confirmationCards.map((c) => cardOfConfirmation(c.item)), ...bundleCards.map((b) => ({ type: 'task' as const, id: b.item.taskID })), ...(segment === 'mine' ? mineCards : needs.map(cardOfNeed)), ...posts.map(cardOfPost)]));
 	const roleIn = (projectID: string) => {
 		const project = workspace.projects.find((p) => p.id === projectID);
 		return project ? roleOf(project) : 'read';
@@ -89,16 +111,39 @@
 		if (!sameList(needs, page.needsYou)) needs = page.needsYou;
 		needsTotal = page.needsYouTotal;
 		if (!sameList(confirmations, page.confirmations ?? [])) confirmations = page.confirmations ?? [];
+		if (!sameList(bundles, page.confirmationBundles ?? [])) bundles = page.confirmationBundles ?? [];
 		if (!sameList(accessRequests, page.accessRequests ?? [])) accessRequests = page.accessRequests ?? [];
 		const merged = mergeFirstPage(posts, page.posts);
 		if (!sameList(posts, merged.posts)) posts = merged.posts;
 		if (!merged.keepCursor) next = page.nextCursor ?? null;
+		void loadRoleAsks();
 		loaded = true;
 	}
-	let seq = 0;
-	/** The newest call wins, so a reload after an action is never swallowed by a running live refresh. */
-	async function load() {
-		const my = ++seq;
+	/**
+	 * One load at a time (card 82DC34E0): a call while one runs is not dropped and does not discard the running one, it asks
+	 * for one more run afterwards and waits for it. Before, every live refresh discarded the load still on its way, so with a
+	 * slow server and frequent changes no load ever landed and a handed-over question stayed in sight.
+	 */
+	let running: Promise<void> | null = null;
+	let again = false;
+	function load(): Promise<void> {
+		if (running) {
+			again = true;
+			return running;
+		}
+		running = (async () => {
+			try {
+				do {
+					again = false;
+					await loadOnce();
+				} while (again);
+			} finally {
+				running = null;
+			}
+		})();
+		return running;
+	}
+	async function loadOnce() {
 		try {
 			const [page, { own, failure }] = await Promise.all([api.forYou({ limit: 30 }), settleForMe(api.forMe())]);
 			const needsKind = (kind: string) => page.needsYou.some((n) => n.kind === kind);
@@ -107,7 +152,6 @@
 				needsKind('question') ? api.listQuestions({ state: 'open', limit: MAX_LIST_LIMIT }).catch(() => questions) : [],
 				needsKind('review') ? api.listReviews({ state: 'pending', limit: MAX_LIST_LIMIT }).catch(() => reviews) : []
 			]);
-			if (my !== seq) return;
 			if (!sameList(questions, qs)) questions = qs;
 			if (!sameList(reviews, rs)) reviews = rs;
 			if (own !== undefined && JSON.stringify(own && { ...own, generatedAt: '' }) !== JSON.stringify(mine && { ...mine, generatedAt: '' })) mine = own;
@@ -225,6 +269,12 @@
 		void attempt(load);
 		void attempt(() => workspace.refreshLive());
 	}
+	function onBundleDecided(item: DeletionBundle, decision: Decision, results: DecisionResult[]) {
+		decidedBundles.push({ item, outcome: { decision, results } });
+		bundles = bundles.filter((b) => b.key !== item.key);
+		void attempt(load);
+		void attempt(() => workspace.refreshLive());
+	}
 	function onAccessDone(item: ForYouAccessRequest) {
 		accessRequests = accessRequests.filter((a) => a.id !== item.id);
 		void attempt(load);
@@ -264,6 +314,7 @@
 					<Input class="min-w-0 flex-1" placeholder={t('forYou.answerPlaceholder')} aria-label={t('forYou.answerPlaceholder')} bind:value={texts[item.id]} />
 					<Button type="submit" disabled={busy.has(item.id) || !(texts[item.id] ?? '').trim()}>{t('forYou.send')}</Button>
 				</form>
+				{#if item.kind === 'question' && item.questionID}<PhoneEntryButton variant="card" focus={{ kind: 'question', id: item.questionID }} />{/if}
 			{:else}
 				{@const locked = item.actions.some((a) => acceptLocked(item, a))}
 				<OptionButtons
@@ -298,15 +349,14 @@
 <section class="flex flex-col gap-4" data-testid="for-you">
 	<PageHeader title={t('forYou.title')} description={t('forYou.hint')} testid="view-heading" />
 	{#if onnow}<NowEntry onopen={onnow} />{/if}
-
 	{#if unsupported}
 		<EmptyState title={t('forYou.unsupported')} icon={Sparkles} />
 		{#if onview}<ForYouMore {onview} />{/if}
-	{:else if loaded && needs.length === 0 && mineCount === 0 && posts.length === 0 && confirmationCards.length === 0 && accessRequests.length === 0}
+	{:else if loaded && needs.length === 0 && mineCount === 0 && posts.length === 0 && confirmationCards.length === 0 && bundleCards.length === 0 && accessRequests.length === 0 && roleAsks.length === 0 && chatCount === 0}
 		<EmptyState title={t('forYou.empty')} icon={Sparkles}><p>{t('forYou.emptyHint')}</p></EmptyState>
 		{#if onview}<ForYouMore {onview} />{/if}
 	{:else if loaded}
-		{#if needs.length > 0 || mineCount > 0 || confirmationCards.length > 0 || accessRequests.length > 0}
+		{#if needs.length > 0 || mineCount > 0 || confirmationCards.length > 0 || bundleCards.length > 0 || accessRequests.length > 0 || roleAsks.length > 0 || (onchat && chatCount > 0)}
 			<div class="flex flex-col gap-2" data-testid="needs-you">
 				<div class="flex min-h-9 flex-wrap items-center justify-between gap-2">
 					<h3 class="text-muted-foreground flex items-baseline gap-2 text-xs font-semibold tracking-wide uppercase">
@@ -330,22 +380,28 @@
 				{#each confirmationCards as c (c.item.id)}
 					<ConfirmationCard item={c.item} outcome={c.result} ondecided={onDecided} onopen={() => cardDetail.open(cardOfConfirmation(c.item), orderedCards)} />
 				{/each}
+				{#each bundleCards as b (b.id)}
+					<DeletionBundleCard item={b.item} outcome={b.outcome} ondecided={onBundleDecided} onopen={() => cardDetail.open({ type: 'task', id: b.item.taskID }, orderedCards)} />
+				{/each}
 				{#each accessRequests as a (a.id)}
 					<AccessRequestCard item={a} ondone={onAccessDone} />
 				{/each}
+				{#each roleAsks as r (`${r.projectID}:${r.userID}`)}
+					<RoleAskCard item={r} ondone={onRoleAskDone} />
+				{/each}
 				{#if segment === 'mine' && mine}
 					<div class="flex flex-col gap-2" data-testid="for-me">
-						{#if mineCount === 0 && confirmationCards.length === 0 && accessRequests.length === 0}
+						{#if mineCount === 0 && confirmationCards.length === 0 && bundleCards.length === 0 && accessRequests.length === 0}
 							<p class="text-muted-foreground bg-card rounded-xl border p-4 text-center text-sm">{t('forYou.mineEmpty')}</p>
 						{/if}
 						{#each mine.questions as q (q.id)}
 							<SettleSlot keys={[settleKey.question(q.id)]}><div class="min-w-0" data-testid="for-me-card" data-kind="question">
-								<QuestionAnswer createdAt={q.createdAt} id={q.id} prompt={q.prompt} options={q.options} blocking={q.blocking} askedBy={q.askedByLabel ?? q.askedByName} context={contextOf(q)} projectID={q.projectID} assigneeID={q.assigneeID} assigneeName={q.assigneeName} runner={!!q.agentQuestionID} onopen={() => cardDetail.open({ type: 'question', id: q.id }, orderedCards)} onanswered={changed} />
+								<QuestionAnswer createdAt={q.createdAt} id={q.id} prompt={q.prompt} options={q.options} blocking={q.blocking} askedBy={q.askedByLabel ?? q.askedByName} context={contextOf(q)} projectID={q.projectID} assigneeID={q.assigneeID} assigneeName={q.assigneeName} runner={!!q.agentQuestionID} handoverLeaves onopen={() => cardDetail.open({ type: 'question', id: q.id }, orderedCards)} onanswered={changed} />
 							</div></SettleSlot>
 						{/each}
 						{#each mine.reviews as r (r.id)}
 							<SettleSlot keys={[settleKey.review(r.taskID)]}><div class="min-w-0" data-testid="for-me-card" data-kind="review">
-								<ReviewDecision createdAt={r.createdAt} taskID={r.taskID} summary={r.summary} requestedBy={r.requestedByLabel} brainRecommended={r.brainRecommended} variants={r.variants} attachmentIDs={r.attachmentIDs} reviewID={r.id} projectID={r.projectID} reviewerID={r.reviewerID} assigneeName={r.assigneeName} runner={!!r.agentJobID} context={contextOf(r)} onopen={() => cardDetail.open({ type: 'review', id: r.taskID }, orderedCards)} ondecided={changed} />
+								<ReviewDecision createdAt={r.createdAt} taskID={r.taskID} summary={r.summary} requestedBy={r.requestedByLabel} brainRecommended={r.brainRecommended} variants={r.variants} attachmentIDs={r.attachmentIDs} reviewID={r.id} projectID={r.projectID} reviewerID={r.reviewerID} assigneeName={r.assigneeName} runner={!!r.agentJobID} handoverLeaves context={contextOf(r)} onopen={() => cardDetail.open({ type: 'review', id: r.taskID }, orderedCards)} ondecided={changed} />
 							</div></SettleSlot>
 						{/each}
 						{#each myPlans as item (item.id)}
@@ -366,6 +422,8 @@
 				{#each segment === 'all' ? needs : [] as item (item.id)}
 					<SettleSlot keys={needKeys(item)}>{@render needCard(item)}</SettleSlot>
 				{/each}
+				<!-- Inside "Braucht dich" (concept 10.10), not above it. -->
+				{#if onchat}<ChatForYou onopen={onchat} />{/if}
 			</div>
 		{/if}
 		<!-- Further views below "Braucht dich", above the feed (B5). -->

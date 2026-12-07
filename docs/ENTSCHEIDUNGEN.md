@@ -96,6 +96,11 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Entscheidung: `Timestamp.svelte` ist die einzige Zeitanzeige. Auf Touch öffnet ein Langdruck (500 ms) eine Blase mit der genauen Berliner Zeit; mit Maus bleibt der Tooltip (`title`). Kurzes Tippen auf die Zeit öffnet wie bisher die Karte.
 - Nachtrag Abnahme R2 (04.12.2026): Die genaue Zeit endet auf MEZ/MESZ statt GMT+n. Board-Karten zeigen „erstellt … · geändert …“. Am Handy stehen die Aufgabenzeiten unter dem Titel statt hinter „Weitere Felder“.
 - Grund: Lino wollte „genaues Datum im Tooltip/Langdruck“. Touch-Geräte zeigen `title` nie. Ein Tippen zum Umschalten würde in klickbaren Karten das Öffnen stören.
+## Löschanträge gebündelt (4.12.2026, Karte E0BAE513, ADR 0026 Nachtrag)
+
+- 4.12.2026 – In „Für dich“ werden Löschanfragen je Verbindung, Karte und Art gebündelt; **ein Tipp** bestätigt oder lehnt ab (Einzelauswahl optional). Grund: Lino, „~150 Einzel-Löschanträge sind zu viele“.
+- 4.12.2026 – Gebündelt wird auf dem Server beim Lesen, je Ziel bleibt eine Anfrage. Grund: PWA und Apple-App gleich, bestehende Anfragen eingeschlossen, keine zweite Ausführung.
+- Offen (Lino): Dürfen Agenten eigene, überholte Anhänge ohne Bestätigung entfernen oder nur als „überholt“ markieren? Bis zur Antwort: nein, nur gebündelt bestätigen.
 
 ## Blöcke holen nutzt die Abschnitte des Teil-Uploads (04.12.2026, Karte 491F9845)
 
@@ -155,6 +160,30 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Ein Anruf gehört zum Konto, nicht zu einem Projekt: Er verrät keine Projektdaten über den `reason` hinaus, den der Aufrufer selbst schreibt, und erreicht nur den eigenen Menschen. Ein zusätzliches Projektrecht schützt hier nichts. Die Freigabe ist der OAuth-Scope beim Verbinden; wer der Verbindung `tasks:write` nicht geben will, gibt nur `tasks:read`.
 - Rückweg: `QuietHours` anpassen oder `start_call` eine eigene Scope-Prüfung geben; beides betrifft nur `Calls.swift` und `MCPCallTools.swift`.
 
+## Telefon T2, erster Ausbau: Fragen klären per Gespräch (04.12.2026, Karte 47829A7A)
+
+- Entscheidung:
+  - Neuzuschnitt durch Lino (04.12. 15:20, Kommentar 74CB3535): Der erste Stand klärt offene Fragen und Reviews per Gespräch. Nur ein Weg: **OpenAI Realtime vom Server**, weil er schneller steht (die App braucht nur einen WebSocket, der Mac nichts; Schlüssel bleibt auf dem Server, Frage 7C8589C6). Wegwahl per Heartbeat, Weg lokal, Rückfrage bei Mac-Ausfall und Plakette mit Weg sind zurückgestellt und als Code entfernt, nicht halb gebaut.
+  - Tagesordnung beim Start fest: offene Fragen und wartende Reviews, die die Person sieht; blockierend zuerst, dann Projektname, dann älteste. Optionen mit Buchstaben, Empfehlung = Option mit „Empfehlung“, sonst die erste.
+  - Gespeichert wird nur ein vorher gemerkter Vorschlag nach dem Ja (`propose` → `confirm`), über dieselben Dienste wie answer_question/decide_review, mit `answeredVia` = `telefon` und Kommentar „Per Telefon beantwortet: …“ bzw. Notiz „Per Telefon: …“. Am Ende Zusammenfassung in #brain.
+  - Der Assistent (OpenAI) antwortet selbst und ruft Werkzeuge, die der Server ausführt; die Knöpfe „Weiter“, „Später“, „Erklär genauer“ führt der Server direkt aus und teilt dem Assistenten das Ergebnis mit.
+  - Kubus: Einträge aus Kubus-Projekten (lokal-only wie `VoicePrivacy`) liest der Weg OpenAI nicht vor; sie bleiben für den Weg lokal (`localOnlySkipped`). Das ersetzt für diesen Ausbau die frühere Regel „Kubus ohne Sonderregel“ (E34C6945), die für frei gesprochene Lagefragen galt; `kubusNotice` bleibt. Klasse C bleibt per Sprache gesperrt.
+  - Ein Zähler und eine Grenze je Person mit T1-5 (`voice_speech_usage`, `SpeechService.book` nur sichtbar gemacht). Recht „Sprache nutzen“ über `voice_grants` (Person oder Team, nur Administratoren vergeben; Administratoren immer; Team ohne Zeile = aus).
+- Grund: Linos Neuzuschnitt; Konzept 046BF783 (Stand 4b6854e), Berechtigungskonzept 6.3. Ein deploybarer Stand statt aller Wege halb.
+
+## Telefon T2-U, PWA-Anzeige (05.12.2026, Karte C40D42B2)
+
+- Entscheidung:
+  - Die PWA zeigt nur, was der Server meldet: Weg aus `route`, Betrag aus `usage.label`, Zustände aus `state`. Kein eigenes Ereignis, keine Oberfläche für Weg lokal oder Rückfrage ohne Serverereignis (Brain, 04.12.).
+  - Eigene Einwilligung fürs Gespräch, einmal je Konto und Gerät (localStorage), wie die App 48BD0E19. Sie unterscheidet sich von der Einwilligung für Sprachnachrichten.
+  - E2E mit dem Stub `scripts/realtime-mock.py` (OpenAI Realtime, nie ein echter Aufruf). Der Stub ist wie der Anthropic-Stub in `web-check.sh` und `e2e-ci.sh` eingebunden.
+- Grund: Kein zweiter Weg neben dem Server. Der Weg lokal (7F1575D3) soll ohne Umbau an derselben Stelle erscheinen.
+
+## Vollmacht entscheidet gebündelte Löschanträge (05.12.2026, Karte 0843D13A)
+
+- Entscheidung: Eine Verbindung mit Brain-Vollmacht darf Löschanträge anderer Verbindungen (Anhänge, Kommentare, Kriterien) bestätigen oder ablehnen, mit Zitat, Protokoll und Notiz an der Karte; auf `action_requests` und `DeletionBundles`, kein zweites Datenmodell.
+- Grund: Linos Vorgabe vom 4.12. 18:30. Ändert ADR 0032 („keine Sammelentscheidung per MCP“) nur für diese drei Löscharten.
+
 ## Anzusehende Anhänge am Review (05.12.2026, Karte 4667F414)
 
 - Entscheidung: Die Review führt eine eigene Liste `attachmentIDs` (Spalte an `task_reviews`), neben `variants`; kein Kennzeichen am Anhang selbst. Die PWA zeigt an der Review nur diese und klappt die übrigen Kartenanhänge ein.
@@ -196,6 +225,17 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Ein Nachladen-Aufruf während eines laufenden Nachladens wird nicht verworfen, sondern danach einmal nachgeholt.
   - `settle` hält einen erledigten Eintrag nach Erfolg noch 5 s versteckt; Rückgängig und Fehler geben ihn sofort frei (`forget`).
 - Grund: Lino 5.12.: „Ursache zentral beheben, nicht je Ansicht“. Alle Ansichten lesen über `api.ts` und blenden über `settle` aus; damit gilt der Fix überall. Keine Versionsnummern pro Liste nötig.
+
+## Nach einer Aktion stimmen Zähler und Name sofort (05.12.2026, Karte 82DC34E0, Nachforderung)
+
+- Entscheidung:
+  - Die Zähler im Projekt-Überblick (Reiter-Zahl, Kopfzeile „Offene Fragen/Fällige Reviews“, „Alle (n)“) ziehen Einträge ab, die `settle` gerade ausblendet. Sie folgen damit der Liste und nicht erst dem langsamen Nachladen.
+  - Weitergeben zeigt die gewählte Person sofort (`Responsibility`, lokaler Stand `chosen`). Das gilt, bis die Liste sie liefert, bei Ablehnung bis zur Rücknahme, höchstens 20 s.
+  - Unter „Für mich“ verlässt eine weitergegebene Karte die Liste sofort wie eine beantwortete (`leaveKey` → `settle`). Das Laden dort läuft in einer Warteschlange (wie `CommandCenter.refresh`).
+  - In der geöffneten Karte sind Frage und Review sofort bestätigt (`SettleSlot`, gleiche Schlüssel wie in den Listen), klappen aber nicht zu (`keep`). Die Bestätigung bleibt über dem Block, bis das Nachladen ihn an derselben Stelle durch den beantworteten bzw. entschiedenen Block ersetzt. „Rückgängig“ steht schon in der Bestätigung, sobald der Server die Entscheidung gespeichert hat. (Nachprüfung 1: Das Zuklappen ließ die Stelle 1–2 s leer, dann kam ein neuer Block; das war wieder „weg, wieder da“.)
+  - Abzug der Zähler ab dem Tippen, nicht ab dem Zuklappen: Ein Zählerstand, der nach dem Tippen erfragt wurde, wird nicht mehr abgezogen (bei schnellem Server sonst doppelt).
+  - `settle` hält erledigte Einträge 5 s ab dem Schließen des letzten Dialogs. Das Nachladen der Listen dahinter bleibt aufgeschoben (Fokus, Tippen), statt es während des Dialogs zu erzwingen.
+- Grund: Die Abnahme sah nach dem ersten Fix etwa 5 s alte Zähler. Beim Weitergeben stand bis zu 5 s noch die alte Person. Ein Nachladen, das vor der Aktion begann, liefert den alten Stand; die Anzeige darf darauf nicht warten.
 
 ## Exporte ohne Oberflächennutzung gelöscht, auch wenn Tests sie prüfen (05.12.2026, Karte F3B8C445)
 
@@ -251,3 +291,159 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Laufzeit: höchstens 12 h, ohne Refresh-Token; zusätzlich prüft jede `/mcp`-Anfrage den Lauf (`RunMCPToken.isLive`): Lauf beendet, Auftrag nicht mehr offen (Stopp, Abbruch, Eigentümerwechsel), Gerät gesperrt, Grant widerrufen (`OAuthRevocation.run`) oder Token abgelaufen ergibt 401.
   - Run-Grants erscheinen nicht in der Verbindungsliste, im Teilen-Dialog und in der Brain-Verwaltung (`run_id` nicht leer wird gefiltert).
 - Grund: Lauf und Projekt als Bindung begrenzen den Schaden eines abgegriffenen Tokens; der vorhandene Grant-Pfad liefert Rechteprüfung, Projektbegrenzung und Widerruf ohne neue Logik. Der Runner-Teil (Token an Claude Code übergeben) folgt als eigene Karte im Apple-Repo.
+
+## Eingangsbestätigung ist eine Reaktion, keine Antwort (05.12.2026, Karte 8727B0D2)
+
+- Entscheidung:
+  - Eine Tabelle `comment_reactions` (Ziel: Kommentar oder Nachricht des Brain-Kanals; Art `received`, `forwarded`, `working`, `done`; Handelnder Person, Agent oder Server; `note`, bei `forwarded` Pflicht: an wen). Eine Reaktion je Handelnden und Art, erneutes Setzen ändert nur den Hinweis. Kein zweites System neben Antworten: `add_comment` bleibt für Inhalt.
+  - REST `PUT/DELETE /v1/tasks/{id}/comments/{cid}/reactions/{art}` und MCP `react_to_comment {commentID, reaction, note?}` (Scope `comments:write`, Kommentarrecht) teilen `ReactionService`. Reaktionen stehen als `reactions` an der Kommentarliste (REST und `list_comments`) und an Kanalnachrichten.
+  - Die servereigenen Quittungen sind Reaktionen: Der Assistent (ADR 0049) setzt bei der Übergabe `forwarded` (Server, „Brain“) statt eines Hinweistextes; die Quittung „Verstanden, ich habe es an das Brain weitergegeben“ für einen Sprachauftrag ist `forwarded` an der gesprochenen Nachricht statt einer Kanalnachricht (der Text bleibt als gesprochene Antwort im Lauf). `assistantState` bleibt im Vertrag (Mac-Wächter, ältere Clients), die PWA zeigt es nicht mehr als Text.
+  - Personen setzen selbst `received`, `working`, `done` (`forwarded` braucht einen Empfänger und ist für Agenten und den Server).
+  - Handbuch-Regel (1.87.0): eine reine Eingangsbestätigung ist eine Reaktion, keine Antwort.
+  - Reaktionen lösen weder Aktivitätsereignis noch Webhook noch Wächter-Weckruf aus (sie sind keine Nachricht); die Live-Aktualisierung läuft über die Aufgabe.
+- Grund: Lino (5.12. 11:05, HITL): eine reine „weitergegeben“-Nachricht soll ein kleines Icon an seiner Nachricht sein, wie Reaktionen bei WhatsApp. Eine eigene Tabelle statt Spalte am Kommentar, weil mehrere Handelnde mehrere Marken setzen und der Brain-Kanal (andere Tabelle) dieselbe Darstellung braucht.
+- Offen: Die Quittung des Mac-Wächters (`tools/chat_waechter.py` im Orchestrator, schreibt „Ein Agent hat die Nachricht übernommen“ per `add_comment`) liegt außerhalb dieses Repos und sollte auf `react_to_comment` (`working`) umgestellt werden.
+
+## Einzelne Runner-Bindung widerrufen (05.12.2026, Karte 54374037)
+
+- Entscheidung:
+  - `DELETE /v1/agents/bindings/{id}` und MCP `revoke_runner_binding` widerrufen genau eine Bindung eines eigenen Geräts. Offene Aufträge werden abgebrochen, laufende Runs abgezäunt (der Slot bleibt bis „stopped“ vom Runner belegt), Pipelines gestoppt; dieselbe Routine wie beim Besitzerwechsel (`AgentService.withdraw`), kein zweiter Pfad.
+  - Bindungen mit Verlauf bleiben als Zeile mit `revoked_at` (Fremdschlüssel von Aufträgen/Runs); ohne Verlauf wird die Zeile gelöscht. `authorized`, Freigabe, Pipeline-Start und Auto-Start lehnen widerrufene Bindungen ab; Gerätelisten zeigen sie nicht mehr.
+  - `taskID` lieferte die Runner-Auftragsliste schon (`AgentJobDTO`); die PWA verlinkt den Auftrag jetzt mit der Karte (Kartenfenster, Deep-Link `?card=task:<id>`).
+- Grund: Bisher ließ sich nur das ganze Gerät widerrufen; ein Mac mit mehreren Repositories verlor damit alle Projekte.
+
+## ChatGPT als MCP-Client: Origin und Basic-Auth (05.12.2026, Karte D59716DA)
+
+- Entscheidung:
+  - `/mcp` lässt neben RP-Origin und Issuer die Origins gehosteter MCP-Clients zu (`MCPController.clientOrigins`: `https://chatgpt.com`, `https://chat.openai.com`). Andere Browser-Origins bleiben `403`.
+  - Der Token-Endpunkt nimmt `client_id` auch als HTTP-Basic-Benutzername mit leerem Secret; widersprechen sich Formular und Basic, `invalid_client`.
+  - Keine ChatGPT-eigene Projektpflicht und keine Kundenprojekt-Sperre: Lino 4.12. 14:50 „Kubus kann drinnen bleiben“. ChatGPT-Verbindungen folgen der normalen Freigabe (ADR 0037).
+- Grund: Nach der Freigabe kam kein `/mcp`-Aufruf mit Token an (Grant 575C1152, `lastUsedAt` leer). Beide Änderungen beseitigen je einen Kandidaten dafür; Quellen und Gegenbelege stehen in STATUS 05.12. Live-Logs waren ohne Eingriff nicht lesbar. Der Origin-Schutz richtet sich gegen DNS-Rebinding aus dem Browser; die zugelassenen Origins gehören OpenAI, und `/mcp` verlangt weiter ein Bearer-Token.
+- Rückweg: `clientOrigins` in einer Zeile; Basic-Zweig im Token-Endpunkt.
+
+## Bildansicht mit einem gemeinsamen Zoom-Bauteil; Review-Dateien eindeutig (05.12.2026, Karten 992DDF0D und BE8064D1)
+
+- Entscheidung:
+  - Bilder öffnen in `FileViewer` in `ZoomPane.svelte`: Start „Breite“ (nie über 100 % vergrößert), feste Stufen Breite/100 %/200 % plus Plus/Minus (300 %, 400 %), Zwei-Finger-Zoom, Doppeltipp und Doppelklick (Breite ↔ 200 %), Strg+Rad, Tasten `+` `-` `0`. Nur das Bild zoomt: der Bereich scrollt selbst (`touch-action: pan-x pan-y`, `overscroll-behavior: contain`), die Seite bleibt bei Skalierung 1. Schließen mit Esc, Knopf oder Wischen nach unten vom oberen Rand.
+  - Die Zoom-Rechnung steht in `lib/zoom.ts` (rein, mit vitest). `ZoomPane` bekommt die Breite bei 100 % (`naturalWidth`) und zeichnet seinen Inhalt in der angegebenen Breite: die PDF-Ansicht (Karte 98722EC1) nutzt dasselbe Bauteil, statt eine zweite Zoom-Logik zu bauen. Die PDF-Miniatur (98722EC1 Punkt 1) ist nicht Teil davon.
+  - Review-Varianten, die ein PDF sind, zeigen eine Kachel mit Dateiname und Seitenzahl (`VariantFile.svelte`); ein Tipp öffnet das PDF im `FileViewer`. Kann eine Datei nicht inline gezeigt werden, gibt es immer einen Link „Datei öffnen“, nie nur „Vorschau nicht verfügbar“.
+  - Gültig sind die Dateien am Review (`attachmentIDs`) und an seinen Varianten; die übrigen Kartenanhänge stehen eingeklappt unter „Ältere Anhänge (n)“ (vorher „Übrige Anhänge der Karte“; die Gruppe „Überholt (n)“ von Karte 6E62CE6E bleibt). Dateien mit gleicher Prüfsumme zeigt die PWA nur einmal.
+  - Das Feld „überholt“ ist `superseded_at` aus Karte 6E62CE6E (keine zweite Spalte, kein zweites Werkzeug). Neu ist nur das automatische Setzen: `request_review`, das Dateien nennt (`attachmentIDs` oder Anhänge der Varianten), setzt diese gültig und markiert ältere fertige Anhänge mit Rolle `result` derselben Karte, die es nicht nennt, als überholt (`WorkflowService.supersedeOlderResults`). Andere Rollen, neuere Dateien und andere Karten bleiben unberührt; Rückgängig bleibt `mark_attachment_superseded`.
+  - Der Eintrag „Anhänge in der App ansehen“ (4667F414) sagte „Übrige …“ für alle Einklapp-Zeilen: gilt jetzt für die Kartenanhänge als „Ältere Anhänge (n)“, der Chat bleibt bei „Übrige Dateien im Chat (n)“.
+- Grund: Lino (5.12.): lange Screenshots waren am Handy nicht lesbar, Zoomen zoomte die ganze Seite; PDF-Varianten zeigten „Vorschau nicht verfügbar“ ohne Weg zur Datei, und alte Entwürfe standen gleichberechtigt neben der gültigen Fassung. Ein Zoom-Bauteil für Bild und PDF verhindert zwei Fassungen derselben Bedienung.
+- Rückweg: `supersedeOlderResults` aus `requestReview` nehmen; die PWA-Teile sind einzelne Svelte-Dateien (`ZoomPane`, `VariantFile`).
+
+## 06.12.2026: Konto-Schalter „Automatische Starts erlauben“ steht unter Einstellungen › Agenten & Runner (Karte 4418B02D)
+
+- Entscheidung: Der Schalter ist ein Block oben auf der bestehenden Seite (`AutoStartAccount.svelte`, vorhandene API und Texte), keine neue Seite. Hinweise auf Karten nennen diesen Ort und verlinken ihn.
+- Grund: Beim Zusammenlegen zu „Agenten & Runner“ (BF97A6C6 B3, `RunnerPage` entfernt) ging der Block verloren; seither ließ sich der automatische Start in der PWA nicht mehr einschalten.
+
+## „Neu vorschlagen“ plant vom Standard-Branch, gemergte PRs warten nicht mehr (06.12.2026, Karte 5CBCED96, Abnahme f-84961703 N1–N3)
+
+- Entscheidung:
+  - „Neu vorschlagen“ plant immer vom Standard-Branch (`reproposeRef`), nicht mehr vom Branch des alten Vorschlags. Das ersetzt die Zeile „vom selben Branch“ aus dem Status vom 05.12.
+  - `DeployUploadService.pulledBlockers` nennt einen Pull Request nur, solange er bei GitHub offen ist. Gemergt oder geschlossen: kein `pullRequest` am Blocker, die Zeilen in `deploy_pulled_files` dieser Nummer werden gelöscht (wie schon in `openPullHolding`). Ist GitHub nicht erreichbar, bleibt die Angabe stehen.
+  - Der Knopf in der Sperr-Box heißt „Zusammengeführt? Neu vorschlagen“ und steht bei jeder Sperre mit Server-Änderung, auch ohne offenen PR (nach dem Merge ist der Plan noch derselbe, der Knopf ist der Weg weiter). Keine zweite Lösung: derselbe `repropose`-Weg.
+- Grund: „Als Pull Request holen“ öffnet den PR gegen den Standard-Branch. Vom alten Branch geplant, fehlte der Merge im neuen Vorschlag, die Sperre kam wieder (N1).
+
+## Agent zieht eigene Anfragen zurück (06.12.2026, Karte 5E80AD8D)
+
+- Entscheidung:
+  - MCP `withdraw_action_request {id}`: nur Anfragen der eigenen Verbindung (fremde: `not_found`), nur `pending` (sonst `not_pending`), danach Zustand `withdrawn` (Textspalte, **keine Migration**, Rückwärtsweg: Wert bleibt harmlos). Erneutes Zurückziehen ist unschädlich; Bestätigen/Ablehnen danach ist `409 already_decided`. Verbindungs-Anmeldung wertet `withdrawn` wie abgelehnt. Kein REST-Pfad: die Person entscheidet über confirm/reject.
+  - **Keine zweite Sammelanfrage:** Die Bündelung gibt es seit Karte E0BAE513 (Löschanfragen je Verbindung, Karte und Art, `DeletionBundles`); ein erster Entwurf mit eigener Sammelzeile wurde deshalb verworfen. Bündel und Zähler zeigen nur `pending`, zurückgezogene verschwinden also von selbst.
+  - Keine Obergrenze offener Anfragen (im Auftrag optional): Das Bündel entschärft die Flut, ein hartes Limit würde Agenten Aufgaben verwehren.
+- Offen: Kartenübergreifendes Bündeln wäre eine Erweiterung von `DeletionBundles`, nur auf Wunsch des Brains.
+- Grund: Die Brain-Verbindung hatte 49 offene `delete_attachment`-Anfragen, die der Agent nicht zurücknehmen konnte.
+
+## Flaky ProjectGroupTests: MariaDB-Sperrreihenfolge (06.12.2026, Karte 37502186)
+
+- Entscheidung:
+  - `BrainMandateService.grant` liest das Mandat per `FOR UPDATE` (`lockedMandate`) statt plain lesen + sperren: ein plain Read öffnet den Snapshot, und die Grant-Zeile (bei jedem Aufruf der Verbindung `lastUsedAt` geändert) schlug danach mit Fehler 1020 fehl.
+  - `ConnectionService.record` sperrt erst die User-Zeile, dann die Grant-Zeile (wie Mandat/Zugriffsänderung); vorher Deadlock (Grant -> User-FK) gegen `PUT /v1/settings/brain-mandate`.
+- Grund: Test blieb rot unter Last; Ursache im Produktcode, Test unverändert. Belege: 20/20 grün auf MariaDB 13.1 (Snapshot-Isolation an), vorher 1020 reproduziert.
+
+## Telefon: Einstieg „Mit dem Brain sprechen“ (06.12.2026, Karte 18ADA170, Auftrag f-2fd85630)
+
+- Entscheidung:
+  - Eintritt in der PWA: fester Knopf in der Seitenleiste (Desktop), in der Kopfzeile (Handy, jede Ansicht) und an jeder offenen Rückfrage („nur diese Frage“). In der App: fester Knopf über dem Tab-Balken jeder Tab-Wurzel und an offenen Rückfragen.
+  - Sichtbare Zustände statt Verstecken, Reihenfolge: nicht freigeschaltet, Server nicht eingerichtet, Monatsgrenze erreicht, bereit. „Mac offline“ blockiert nicht: Hinweis neben dem Knopf (Brain liest die Antworten später). Konzept 046BF783 Variante A.
+  - Kopfzeile statt Tab: die Handy-Tab-Leiste hat vier feste Ziele; ein fünfter Tab würde Navigation und Gespräch vermischen.
+  - `POST /v1/voice/conversations` nimmt optional `focus {kind,id}`; die Tagesordnung enthält dann genau diese Frage (404 wenn nicht sichtbar, übersprungen bei lokalen Kubus-Fragen). `GET /v1/me/voice-conversation` meldet zusätzlich `routeConfigured` und `brainReachable`.
+  - Offene Karten (großer Dialog) setzen den Rest der Seite auf `inert`; Zustimmung, Erklärung und Gespräch werden deshalb spät eingehängt und per `portal.ts` an `body` gehängt (z-70).
+- Grund: Lino 6.12.: „Erstmal ist die Funktion komplett versteckt, auch in der PWA.“ Eine technische Frage, kein Konzeptentscheid, deshalb nicht als Rückfrage gestellt.
+
+## Telefon: Fehlerarten statt einer Sammelmeldung (06.12.2026, Karte AB95EE20)
+
+- Entscheidung: Beim Gesprächsstart unterscheiden App und PWA „nicht erreichbar“ (kein Netz), „Server lehnt ab“ (mit Code), „Kanal kommt nicht durch“ und „Server erreicht OpenAI nicht“. Der Code wird als „Technik: Code 502“ gezeigt, nie Serverantworttext.
+- Grund: Eine einzige Meldung machte die Ursache bei Linos Test unsichtbar. Der Live-Befund bleibt offen, bis eine Sitzung ihn zeigt.
+
+## Telefon: kein Neuversuch ohne Anmeldung, Titel je Fehlerart, keine Fachwörter (06.12.2026, Karte EC801178, Abnahme f-080b9ae2)
+
+- Entscheidung: Ein 401 beim Gesprächsstart heißt „Nicht mehr angemeldet“ und schickt zur Anmeldung. Ein Neuversuch wird nach jedem Fehler angeboten, außer ohne Recht, bei altem Server und ohne Anmeldung (PWA und App gleich). Die Fehlerseite hat je Fehlerart einen eigenen Titel; Fachwörter (WebSocket, Proxy, Vorschaltung) stehen nicht im Text, der Code bleibt als „Technik: Code …“.
+- Grund: Die Funktion ist für alle Nutzer, nicht für Betreiber. Ein 401 ist keine Serverstörung, ein Neuversuch hilft dort nicht.
+
+## Reiter „Chat“ im Projekt (06.12.2026, Karte 1E22D7E9, Baukarte 10a PWA, ADR 0050)
+
+- Entscheidung:
+  - Der Reiter „Chat“ ist der eine Ort für Projekt-Chat und Kartengespräche. Kopfknopf „Kommentare“ und Kommentar-Dialog entfallen; `/project/<id>/comments` leitet auf `/chat` um.
+  - Projekt-Chat schreiben ab „Bearbeiten“ (Linos Antwort 4.12.), Kartengespräche ab „Kommentieren“, Rückfragen sieht jede Rolle. Der Server erzwingt es (`ProjectCommentService.create`).
+  - Gelesen-Stand je Konto und Gespräch (`chat_reads`), Basis `chat_baseline`: beim Ausrollen ist nichts „neu“.
+  - Verweise im Text als `#[Titel](task:<id>)` und `@[Name](user:<id>)`; `@` löst die Mitteilung aus (Kategorie `mentions`, Standard an). Antworten in eigenen Kartengesprächen: Kategorie `comments` jetzt Standard an. Projekt-Chat je Projekt zuschaltbar (`chat_prefs`).
+  - Vertrag `contracts/chat.yaml`; MCP `list_chat_threads`.
+- Grund: Linos sieben Antworten vom 4.12. (Konzept §10.0). Eine Rechteprüfung auf dem Server, keine zweite in der PWA.
+- Offen: „Rolle ‚Bearbeiten‘/‚Kommentieren‘ anfragen“ fehlt; es gibt noch keinen Anfrageweg für Rollen im Server (nur der Hinweistext steht da).
+
+## Rollenanfragen: Push an die Verwaltung (07.12.2026, Karte F62DE324, Frage F7C6CC0F)
+
+- Entscheidung:
+  - Wer das Projekt verwaltet, bekommt eine Push-Mitteilung (nie die anfragende Person). Das ersetzt „keine Push-Mitteilung“ in den Chat-10a-Einträgen unten. Die Zeile „Jetzt“ bleibt (Frage 013114EF).
+  - Schalter ist die vorhandene Kategorie „Bestätigungen“.
+  - „Inhalte anzeigen“ gilt (07.12.2026, Frage B547FA58): aus = nur „Eine Rollenanfrage wartet auf dich“, an = Person, Projekt und Rolle. Grund: Linos Antwort; Sperrbildschirm und Apples Server sehen ohne Zustimmung keine Namen (ADR 0021).
+  - Tipp öffnet in der heutigen App das Projekt (dort „Freigaben“); „Für dich“ der App kennt die Rollenkarte noch nicht (ADR 0021 Nachtrag).
+- Grund: Linos Antwort 7.12.; kein neuer Schalter und kein neuer Rechteweg.
+
+## Chat 10a Nachbesserung 2. Runde (07.12.2026, Abnahme f-da2e60b0, N1–N7)
+
+- Rollenanfragen erscheinen der Verwaltung (Rolle „manage“) als Karte in „Für dich › Braucht dich“ mit „Rolle vergeben“ (bestehender Grant-Weg) und „Ablehnen“; weiter keine Push-Mitteilung (offen, wie bei Zugriffsanfragen); die Zahl am Eintrag „Für dich“ und „n warten auf dich“ zählen sie mit (`summary.pendingRoleRequests`, Nachbesserung 3).
+- Projektzeile: „n neu“ bleibt ausgeschrieben; wird es eng, werden die zwei Marken zu einer Summe, danach weicht der Eigentümername, dann die Aufgabenzahl. Der Projektname wird nie gekürzt (E2E-Zusicherung in der Bildserie).
+- Die Personenzahl im Kopf des Projekt-Chats kommt vom Server (`readerCount`), weil das Verzeichnis nur Personen mit Bearbeiten-Recht liefert.
+
+## Chat 10a Nachbesserung (07.12.2026, Karte 1E22D7E9, Abnahme f-5270e5cd, ADR 0050 Nachtrag)
+
+- Entscheidung:
+  - **Rollenanfrage** ohne neuen Freigabeweg: `POST /v1/projects/{id}/chat/role-request` legt eine offene Anfrage je Person und Projekt an (`chat_role_requests`) und schreibt `role.requested` ins Projektprotokoll. Wer das Projekt verwaltet, erteilt die Rolle im bestehenden Freigabedialog; die Anfrage zählt dann als beantwortet (kein eigener Zustand „angenommen/abgelehnt“). Es gibt keine zweite Rechteprüfung.
+  - **Mitteilungsschalter** `notifyMentions` und `notifyReplies` je Konto und Projekt (Standard an) in `chat_prefs`, neben `notifyProjectChat`. Die Push-Kategorien `mentions`/`comments` bleiben die globale Obergrenze; der Projektschalter schaltet nur ab.
+  - **„Deine Entscheidung“** nur, wenn die Rückfrage an die Person selbst gerichtet ist (`assigneeID == ich`); ohne Zuweisung „eine Entscheidung“. Der Fragesteller trägt „(Agent)“ nur, wenn er kein `Person` ist.
+  - **Ereigniszeilen** im Projekt-Chat kommen aus dem vorhandenen Projektprotokoll (`GET /v1/activity`), nur Review angefragt, Rückfrage gestellt und Karte erledigt (nur wenn die Karte jetzt erledigt ist); kein neuer Server-Speicher. **„Karte ohne Zugriff“** zeigt ein #-Verweis, dessen Karte `GET /v1/tasks/{id}` mit 403/404 beantwortet.
+  - „Für dich“ zeigt eine Summe (die Achtecke-Markierung sagt nur, dass etwas blockiert).
+- Grund: Befunde B1 bis B10 der Abnahme f-5270e5cd; keine zweite Lösung neben den vorhandenen Wegen (Protokoll, Freigabedialog, Push-Kategorien).
+- Offen: eine Push-Mitteilung an Verwalter bei einer Rollenanfrage gibt es nicht (nur das Projektprotokoll); wenn Lino das will, ist es ein eigener Schritt.
+
+## Chat 10a Nachbesserung 4 (07.12.2026, Karte 1E22D7E9, Abnahme f-da2e60b0 Runde 3)
+
+- Entscheidung: Die Zeile „Jetzt · n warten auf dich“ auf „Für dich“ zählt offene Rollenanfragen (`summary.pendingRoleRequests`) mit, damit Marke und Zeile dieselbe Zahl zeigen. Kein zweiter Zähler; Bestätigungen, Zugriffsanfragen und Pläne bleiben wie bisher nur an der Marke.
+- Entscheidung: `pendingRoleRequests` gehört im Vertrag `command-center.yaml` 1.17.0 zur Antwort von `getCommandCenter`, der Tagesbericht liefert es nicht.
+- Grund: Befunde R4 und R5 der Abnahme f-da2e60b0 (Runde 3).
+
+## Telefon-Einstieg: am Mac reicht vorerst der Hinweis (07.12.2026, Karte 18ADA170, Auftrag f-9d040173)
+
+- Entscheidung (Brain, Befund N2): In der Mac-App genügt der sichtbare Eintrag mit dem Hinweis „Am Mac noch nicht möglich“. Das Gespräch am Mac (und der Knopf an Mac-Rückfragen) ist die Folgekarte 1F4B74F6.
+- Grund: Der Einstieg soll jetzt auf main auffindbar sein; das Mac-Gespräch ist eigene Arbeit.
+
+## 07.12.2026: Dot bekommt ein eigenes Sprachprofil unter `/mcp/dot` (Karte 29C9D538)
+
+- Entscheidung:
+  - Eigene Adresse `/mcp/dot` als eigene OAuth-Ressource (RFC 8707). Ein Dot-Token erreicht die vollen Werkzeuge nicht, ein normales Token das Profil nicht. Kein Schema-Umbau: die Ressource steht schon an der Verbindung.
+  - Sechs deutsche Werkzeuge (`was_ist_offen`, `karte_stand`, `frage_beantworten`, `review_entscheiden`, `karte_anlegen`, `ja_speichern`); Rechte immer nur `tasks:read`/`tasks:write`, Projekte aus der Freigabeseite, Rolle der Person (ADR 0037). Keine eigene Rechtelogik.
+  - Speichern in zwei Schritten: Vorschlag (`OAuthSecret` Art `dot_proposal`, 10 Minuten, einmal, an die Verbindung gebunden), dann `ja_speichern` mit den Worten der Person; nur ein klares Ja zählt. Der Server kann nicht beweisen, dass die Person gesprochen hat: Die zweite Sicherung ist die Rückfrage von ChatGPT vor schreibenden Werkzeugen.
+  - Antworten und Review-Entscheidungen gelten als Entscheidung der Person (wie Telefon), `answeredVia` = `dot`, Kommentar „Per Dot …“; Karten mit „Per Dot angelegt.“. Darum zählt das Profil beim Webhook nicht als Agentenarbeit. Speichern und Vorschlag-Sätze sind mit dem Telefon gemeinsam (`AgendaService.choice`/`save`).
+  - Per Sprache gesperrt: Löschen, Deployen, Freigaben, Agentenläufe (kein Werkzeug); Fragen und Optionen, die so etwas verlangen (`BrainResponder.isCritical`); Fragen und Reviews laufender Agentenaufträge.
+  - Kundenprojekte: wie am 05.12. für ChatGPT keine eigene Sperre, es gilt die Freigabe der Verbindung. Die Telefon-Regel „Kubus nicht über OpenAI“ ist hier nicht übernommen.
+  - Jeder Werkzeugaufruf steht in `dot_calls`; die Person liest ihn unter `GET /oauth/grants/{id}/calls`. Aufbewahrung 90 Tage (vorhandene Aufräumroutine).
+- Grund: Lino (6.12.): „eine MCP Schnittstelle mit der ich Dot von OpenAI richtig anbinden kann“. 174 Werkzeuge sind für Sprache zu viele (ANBINDUNG L8/L9).
+
+## Telefon: gleiche zwei Knöpfe auf jeder Fehlerseite (07.12.2026, Karte EC801178, Abnahme f-1d429d18)
+
+- Entscheidung: PWA und App zeigen nach einem Fehler „Erneut versuchen“ (wo es helfen kann) und „Nachricht schreiben“. „Fertig“ steht nach einem normal beendeten Gespräch und bei „Nicht mehr angemeldet“ (abgemeldet lässt sich nichts schreiben). Der Code heißt „Für den Betreiber: Code …“. Ersetzt die Beschriftungen aus dem Eintrag vom 6.12.
+- Grund: Gleiche Störung, gleiches Verhalten; der Fehlertext bietet das Schreiben an, also gibt es dafür einen Knopf.
+

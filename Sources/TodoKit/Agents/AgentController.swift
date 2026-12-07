@@ -98,6 +98,7 @@ struct AgentController: RouteCollection {
         human.post("devices", use: createPairing)
         human.delete("devices", ":id", use: revoke)
         human.post("bindings", use: bind)
+        human.delete("bindings", ":id", use: revokeBinding)
         human.post("jobs", use: release)
         human.get("jobs", ":id", use: detail)
         human.post("jobs", ":id", "stop", use: stop)
@@ -137,7 +138,7 @@ struct AgentController: RouteCollection {
         var result: [RunnerDeviceDTO] = []
         for device in devices {
             let id = try device.requireID()
-            var bindings = try await ProjectRunnerBinding.query(on: db).filter(\.$deviceID == id).sort(\.$id).all()
+            var bindings = try await ProjectRunnerBinding.query(on: db).filter(\.$deviceID == id).filter(\.$revokedAt == nil).sort(\.$id).all()
             if let allowed { bindings = bindings.filter { allowed.contains($0.projectID) } }
             let active = try await AgentRun.query(on: db).filter(\.$deviceID == id).filter(\.$endedAt == nil).count()
             result.append(RunnerDeviceDTO(id: id, label: device.label, paired: device.tokenHash != nil,
@@ -301,6 +302,12 @@ struct AgentController: RouteCollection {
             try await binding.save(on: db)
             return try BindingDTO(binding)
         }
+    }
+
+    /// Revokes one project binding of an own device; the device and its other bindings stay (card 54374037).
+    @Sendable func revokeBinding(_ req: Request) async throws -> HTTPStatus {
+        try await AgentService.revokeBinding(id(req), user: req.requireUser(), allowed: nil, on: req.db)
+        return .noContent
     }
 
     @Sendable func release(_ req: Request) async throws -> AgentJobDTO {

@@ -364,8 +364,13 @@ enum VoiceService {
             let answer = reply ?? (job.replyAttachmentID == nil ? prepared : nil)
             guard answer != nil || job.replyAttachmentID != nil else { throw Abort(.badRequest, reason: "result_required") }
             let hasAudio = job.replyAttachmentID != nil
-            try await channel.appendBrainMessage(kind: hasAudio ? "voice_out" : "text", text: answer, attachmentID: job.replyAttachmentID,
-                                                 notBefore: original?.createdAt)
+            if !hasAudio, reply == nil, answer == BrainResponder.forwardedText, let original {
+                // Card 8727B0D2: the receipt "handed to the brain" is a mark on the spoken message, not a message of its own.
+                try await ReactionService.serverReceipt(target: .channelMessage, id: original.requireID(), kind: .forwarded, note: "Brain", on: tx)
+            } else {
+                try await channel.appendBrainMessage(kind: hasAudio ? "voice_out" : "text", text: answer, attachmentID: job.replyAttachmentID,
+                                                     notBefore: original?.createdAt)
+            }
             job.state = "done"; job.leaseUntil = nil; job.endedAt = Date(); job.resultHash = hash; job.speechText = nil
             try await job.save(on: tx)
             // Retention (ADR 0030 step 7): the recording goes as soon as it is processed; transcript and reply stay.

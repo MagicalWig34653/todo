@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError, api } from '../src/lib/api.js';
-import { applyPhpStorm, phpStormAdded, blockerText, lockExplanation, pendingLockText, supersededText, isFirstUploadLock, buildTree, compareChoice, deployErrorText, doneText, changedAnywayText, failureText, testFailureText, transferFailureText, testRights, emptyForm, endpointLabel, formOf, planSource, writeBody, canApprove, hasOpenRollback, isOpenPlan, sortPlans, isWritable, type DeployPlan, type DeployTarget } from '../src/lib/deploy.js';
+import { reproposeRef, applyPhpStorm, phpStormAdded, blockerText, lockExplanation, pendingLockText, supersededText, isFirstUploadLock, buildTree, compareChoice, deployErrorText, doneText, changedAnywayText, failureText, testFailureText, transferFailureText, testRights, emptyForm, endpointLabel, formOf, planSource, writeBody, canApprove, hasOpenRollback, isOpenPlan, sortPlans, isWritable, type DeployPlan, type DeployTarget } from '../src/lib/deploy.js';
 
 const target: DeployTarget = {
 	id: 't1',
@@ -435,7 +435,8 @@ describe('one proposal per target, locks in plain words (card 6D52838B)', () => 
 			what: 'Jemand hat index.php direkt auf dem Server geändert. Diese Fassung steht nirgends im Repo, auch nicht in älteren Ständen.',
 			loss: 'Geht verloren? Beim Überschreiben ja: Die Änderung ist dann nicht mehr live und fehlt im Repo. Todolino sichert sie vorher, du kannst sie zurückholen.',
 			advice: 'Empfehlung: Hol die Änderung als Pull Request ins Repo, führe ihn zusammen und schlag dann neu vor.',
-			override: null
+			override: null,
+			inPr: false
 		});
 		expect(lockExplanation([changed('index.php'), changed('css/app.css')])?.what).toBe(
 			'Jemand hat 2 Dateien direkt auf dem Server geändert. Diese Fassungen stehen nirgends im Repo, auch nicht in älteren Ständen.'
@@ -463,5 +464,26 @@ describe('one proposal per target, locks in plain words (card 6D52838B)', () => 
 		expect(pendingLockText(plan({ state: 'requested', blocked: true, blockers: [lock('a.php'), lock('b.php')] }))).toBe('Gesperrt: 2 Server-Änderungen, stehen nicht im Repo');
 		expect(pendingLockText(plan({ state: 'requested', blocked: true, blockers: [lock('a.php', 'server_newer')] }))).toBe('Gesperrt: Vor der Freigabe prüfen, was auf dem Server anders ist');
 		expect(pendingLockText(plan({ state: 'requested' }))).toBeNull();
+	});
+
+	it('plans a new proposal from the default branch: the pull request merges there, whatever branch the old one came from (abnahme f-84961703 R3, N1)', () => {
+		const source = { repository: 'acme/site', ref: 'historie', commit: 'abcdef1', defaultBranch: 'main', onDefaultBranch: false };
+		expect(reproposeRef(source)).toBe('main');
+		expect(reproposeRef({ ...source, ref: 'abcdef1' })).toBe('main');
+		expect(reproposeRef({ ...source, ref: 'main', onDefaultBranch: true })).toBe('main');
+	});
+
+	it('names the open pull request and the next step instead of fetching again (abnahme f-84961703 R2, B1)', () => {
+		const pr1 = { number: 1, url: 'https://github.example/acme/site/pull/1' };
+		const inPr = { ...changed('index.php'), pullRequest: pr1 };
+		const next = lockExplanation([inPr], 'here');
+		expect(next?.inPr).toBe(true);
+		expect(next?.advice).toBe('Nächster Schritt: Pull Request #1 auf GitHub zusammenführen. Das macht, wer im Repo schreiben darf. Danach hier „Neu vorschlagen“ (wer das Projekt bearbeiten darf): Der neue Vorschlag ist dann ohne Sperre.');
+		// A pull made in this view counts too, by server path; several requests are listed.
+		expect(lockExplanation([changed('a.php'), inPr], null, { 'a.php': { number: 3, url: 'u' } })?.advice).toMatch(/^Nächster Schritt: die Pull Requests #1, #3 auf GitHub zusammenführen\./);
+		// One change still outside a pull request: the old advice, fetching stays.
+		expect(lockExplanation([changed('a.php'), inPr])).toMatchObject({ inPr: false, advice: 'Empfehlung: Hol die Änderung als Pull Request ins Repo, führe ihn zusammen und schlag dann neu vor.' });
+		expect(pendingLockText(plan({ state: 'requested', blocked: true, blockers: [inPr] }))).toBe('Gesperrt: Server-Änderung liegt im Pull Request #1. Zusammenführen, dann neu vorschlagen');
+		expect(pendingLockText(plan({ state: 'requested', blocked: true, blockers: [changed('a.php')] }), { 'a.php': pr1 })).toBe('Gesperrt: Server-Änderung liegt im Pull Request #1. Zusammenführen, dann neu vorschlagen');
 	});
 });

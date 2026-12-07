@@ -163,6 +163,9 @@ enum ConnectionService {
         if let row = try await ConnectionAccessRequest.query(on: db).filter(\.$grantID == grantID).filter(\.$projectID == projectID).first(),
            now.timeIntervalSince(row.lastAt) < requestInterval { return }
         try await db.transaction { tx in
+            // User row before grant row, like every other writer (mandate, access changes): the notice row references the user,
+            // and taking the grant first deadlocked with a concurrent mandate change (user -> grant).
+            try await lockRow(table: User.schema, id: user.requireID(), on: tx)
             try await lockRow(table: OAuthGrant.schema, id: grantID, on: tx)
             guard let live = try await OAuthGrant.find(grantID, on: tx), !live.revoked,
                   !(try await live.resolveProjects(on: tx, locking: true)).contains(projectID) else { return }

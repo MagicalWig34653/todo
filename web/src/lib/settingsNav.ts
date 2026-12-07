@@ -62,7 +62,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
 				{ id: 'projektgruppen', label: 'settings.projektgruppen', keywords: 'projektgruppen gruppen tags auswahl alle außer vollmacht verbindungen bündeln' },
 				{ id: 'webhook', label: 'settings.webhook', keywords: 'webhook weckruf wecken aufruf url adresse brain orchestrator t3 relay signatur ausschluss ausgeschlossene projekte zustellung protokoll test' },
 				{ id: 'github', label: 'settings.github', keywords: 'github app repository repo pull request installation organisation deploy verbinden' },
-				{ id: 'agenten', label: 'settings.agenten', keywords: 'agenten runner runner-geräte rechner aufträge auftrag freigeben koppeln gerät projekt verbinden claude code mac' }
+				{ id: 'agenten', label: 'settings.agenten', keywords: 'agenten runner automatische starts autostart runner-geräte rechner aufträge auftrag freigeben koppeln gerät projekt verbinden claude code mac' }
 			]),
 			// The manual is long, so it comes last.
 			page('hilfe', 'settings.group.help', [

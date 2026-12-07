@@ -11,6 +11,8 @@ struct OAuthController: RouteCollection {
         routes.get(".well-known", "oauth-authorization-server", use: metadata)
         routes.get(".well-known", "oauth-protected-resource", "mcp", use: resourceMetadata)
         routes.get(".well-known", "oauth-protected-resource", use: resourceMetadata)
+        routes.get(".well-known", "oauth-protected-resource", "mcp", "dot", use: dotResourceMetadata)
+        routes.get("oauth", "grants", ":id", "calls", use: dotCalls)
         routes.post("oauth", "register", use: register)
         routes.get("oauth", "authorize", use: authorize)
         routes.post("oauth", "consent", use: consent)
@@ -33,6 +35,22 @@ struct OAuthController: RouteCollection {
     @Sendable func resourceMetadata(_ req: Request) -> [String: JSONValue] {
         ["resource": .string(req.application.settings.oauthResource), "authorization_servers": .strings([req.application.settings.oauthIssuer]),
          "scopes_supported": .strings(Self.scopes), "bearer_methods_supported": .strings(["header"])]
+    }
+    @Sendable func dotResourceMetadata(_ req: Request) -> [String: JSONValue] {
+        ["resource": .string(req.application.settings.dotResource), "authorization_servers": .strings([req.application.settings.oauthIssuer]),
+         "scopes_supported": .strings(DotProfile.scopes), "bearer_methods_supported": .strings(["header"])]
+    }
+    /// The resources this server issues tokens for: the full MCP interface and the Dot voice profile.
+    static func isResource(_ value: String?, _ settings: AppSettings) -> Bool {
+        value == settings.oauthResource || value == settings.dotResource
+    }
+    /// Card 29C9D538: every tool call of a Dot connection, for the person who owns it (newest first).
+    @Sendable func dotCalls(_ req: Request) async throws -> [DotCallDTO] {
+        let user = try await req.requireUser()
+        guard let id = req.parameters.get("id", as: UUID.self), let g = try await OAuthGrant.find(id, on: req.db),
+              g.userID == user.id else { throw Abort(.notFound) }
+        return try await DotCall.query(on: req.db).filter(\.$grantID == id).sort(\.$createdAt, .descending).limit(200).all()
+            .map { DotCallDTO(tool: $0.tool, outcome: $0.outcome, at: $0.createdAt) }
     }
     struct Registration: Content {
         var client_name: String?
@@ -115,13 +133,18 @@ struct OAuthController: RouteCollection {
         // No scope requested: offer everything this server supports; the user still decides in the consent step.
         let scope = (b.scope?.isEmpty == false ? b.scope! : Self.scopes.joined(separator: " "))
         b.scope = scope
-        guard b.response_type == "code", b.resource == req.application.settings.oauthResource, b.code_challenge_method == "S256",
+        guard b.response_type == "code", Self.isResource(b.resource, req.application.settings), b.code_challenge_method == "S256",
               b.code_challenge.count == 43, b.code_challenge.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") }),
               Set(scope.split(separator: " ").map(String.init)).isSubset(of: Set(Self.scopes)),
               let c = try await OAuthClient.find(b.client_id, on: req.db), c.redirects.contains(b.redirect_uri)
         else { throw Abort(.badRequest, reason: "invalid_request") }
+        // A Dot connection gets only what its voice tools need, whatever the client asks for.
+        let isDot = b.resource == req.application.settings.dotResource
+        let granted = isDot ? scope.split(separator: " ").map(String.init).filter(DotProfile.scopes.contains).joined(separator: " ") : scope
+        guard !granted.isEmpty else { throw Abort(.badRequest, reason: "invalid_request") }
+        b.scope = granted
         // ADR 0036: what this sign-in may take over. Only shown here; it moves with the person's click.
-        let found = try await OAuthTakeover.find(user: user, client: c, redirect: b.redirect_uri, resource: req.application.settings.oauthResource, on: req.db)
+        let found = try await OAuthTakeover.find(user: user, client: c, redirect: b.redirect_uri, resource: b.resource!, on: req.db)
         var offer: OAuthTakeover.Offer?
         if case .one(let candidate) = found {
             offer = .init(grantID: try candidate.grant.requireID(), mandateProjects: candidate.mandateProjects.compactMap(\.id), mandateRule: candidate.mandateRule)
@@ -130,7 +153,8 @@ struct OAuthController: RouteCollection {
         try await OAuthSecret(raw: raw, kind: "consent", payload: Self.pack(Pending(userID: try user.requireID(), request: b, takeover: offer)), lifetime: 300).save(on: req.db)
         let projects = try await ProjectAccess(user: user, db: req.db).listDTOs(states: [:])
         var body: [String: JSONValue] = ["consent_token": .string(raw), "client_name": .string(c.name), "client_id": .string(b.client_id.uuidString), "default_name": .string(ConnectionNames.defaultName(c.name)),
-            "redirect_uri": .string(b.redirect_uri), "scopes": .strings(scope.split(separator: " ").map(String.init))]
+            "redirect_uri": .string(b.redirect_uri), "scopes": .strings(granted.split(separator: " ").map(String.init))]
+        if isDot { body["profile"] = .string("dot") }
         switch found {
         case .none: break
         case .ambiguous: body["takeover_ambiguous"] = .bool(true)
@@ -204,13 +228,13 @@ struct OAuthController: RouteCollection {
                           // A fresh read of the account: the session user was loaded before the lock.
                           let person = try await User.find(userID, on: db),
                           case .one(let candidate) = try await OAuthTakeover.find(user: person, client: client, redirect: a.redirect_uri,
-                                                                                    resource: req.application.settings.oauthResource, on: db),
+                                                                                    resource: a.resource ?? req.application.settings.oauthResource, on: db),
                           candidate.grant.id == old,
                           // ADR 0037: a mandate rule that changed since the page was shown is not what the person saw.
                           candidate.mandateRule == offer.mandateRule else { throw Abort(.conflict, reason: "takeover_changed") }
                     takeover = (candidate, offer)
                 }
-                let g = OAuthGrant(userID: userID, clientID: a.client_id, resource: req.application.settings.oauthResource,
+                let g = OAuthGrant(userID: userID, clientID: a.client_id, resource: a.resource ?? req.application.settings.oauthResource,
                                    scopes: (a.scope ?? "").split(separator: " ").map(String.init), projects: Array(Set(b.project_ids)),
                                    name: chosenName ?? ConnectionNames.defaultName(client.name))
                 if let (candidate, _) = takeover {
@@ -230,7 +254,8 @@ struct OAuthController: RouteCollection {
         }
     }
     struct TokenRequest: Content {
-        var grant_type: String; var client_id: UUID; var resource: String?
+        /// `client_id` may instead come as HTTP Basic user name (public client, empty secret).
+        var grant_type: String; var client_id: UUID?; var resource: String?
         var code: String?; var redirect_uri: String?; var code_verifier: String?; var refresh_token: String?; var scope: String?
         /// Card 5DE65616: the device code a brain request handed to the service (grant type `ConnectionRequestService.deviceGrantType`).
         var device_code: String?
@@ -238,10 +263,19 @@ struct OAuthController: RouteCollection {
     @Sendable func token(_ req: Request) async throws -> Response {
         var decoded = try req.content.decode(TokenRequest.self)
         if decoded.resource == nil { decoded.resource = req.application.settings.oauthResource }
+        // Card D59716DA: public clients may send their id as HTTP Basic (`client_secret_basic`, empty secret). Both given must agree.
+        let basic = req.headers.basicAuthorization.map { UUID(uuidString: $0.username) }
+        switch (decoded.client_id, basic) {
+        case (nil, .some(.some(let id))): decoded.client_id = id
+        case (.some(let id), .some(let other)) where other != id: return try await tokenError(req, "invalid_client")
+        case (nil, _), (_, .some(nil)): return try await tokenError(req, "invalid_client")
+        default: break
+        }
+        guard let clientID = decoded.client_id else { return try await tokenError(req, "invalid_client") }
         let b = decoded
         if b.grant_type == ConnectionRequestService.deviceGrantType {
             guard b.resource == req.application.settings.oauthResource, let raw = b.device_code else { return try await tokenError(req) }
-            switch try await ConnectionRequestService.poll(deviceCode: raw, clientID: b.client_id, on: req.db) {
+            switch try await ConnectionRequestService.poll(deviceCode: raw, clientID: clientID, on: req.db) {
             case .pending: return try await tokenError(req, "authorization_pending")
             case .denied: return try await tokenError(req, "access_denied")
             case .expired: return try await tokenError(req, "expired_token")
@@ -253,7 +287,7 @@ struct OAuthController: RouteCollection {
                 return response
             }
         }
-        guard ["authorization_code", "refresh_token"].contains(b.grant_type), b.resource == req.application.settings.oauthResource,
+        guard ["authorization_code", "refresh_token"].contains(b.grant_type), Self.isResource(b.resource, req.application.settings),
               let raw = b.grant_type == "authorization_code" ? b.code : b.refresh_token else { return try await tokenError(req) }
         // Return errors after committing: throwing inside this transaction would undo reuse revocation.
         // Plain lookup first, then lock before the transaction's first read (see consent()).
@@ -267,7 +301,7 @@ struct OAuthController: RouteCollection {
                 try await lockRow(table: OAuthGrant.schema, id: gid, on: db)
                 guard let s = try await OAuthSecret.find(found.id, on: db),
                       let g = try await OAuthGrant.find(gid, on: db), !g.revoked,
-                      g.clientID == b.client_id, g.resource == b.resource,
+                      g.clientID == clientID, g.resource == b.resource,
                       s.kind == (b.grant_type == "authorization_code" ? "code" : "refresh") else { return nil }
                 // ADR 0036: a used secret revokes the connection unless it is the just rotated refresh token coming again.
                 let now = Date(), repeated = s.consumed
@@ -305,7 +339,7 @@ struct OAuthController: RouteCollection {
             return (json, event.repeated, event.replay)
         }
         let result = outcome.json, event = (repeated: outcome.repeated, replay: outcome.replay)
-        let meta: Logger.Metadata = ["grant": .string(gid.uuidString), "client": .string(b.client_id.uuidString), "secret": .string(found.id?.uuidString ?? "")]
+        let meta: Logger.Metadata = ["grant": .string(gid.uuidString), "client": .string(clientID.uuidString), "secret": .string(found.id?.uuidString ?? "")]
         if let why = event.replay {
             logger.warning("oauth.replay_revoked", metadata: meta.merging(["reason": .string(why)]) { $1 })
         } else if let n = event.repeated, result != nil {

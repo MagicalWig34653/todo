@@ -4,6 +4,8 @@
 	import { isOwner } from '#lib/access.js';
 	import { bindingsForProject, type ProjectBinding } from '#lib/agentsLogic.js';
 	import { autoStartBlock, autoStartNeedsDevice, saveAutoStart } from '#lib/autoStart.js';
+	import { buildPath } from '#lib/routing.js';
+	import { navigate } from '#lib/navigate.js';
 	import { t } from '#lib/i18n/index.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { Select } from '#lib/components/ui/select/index.js';
@@ -75,6 +77,13 @@
 		void api.autoStartSetting().then((s) => (accountAllowed = s.allowed), () => (accountAllowed = null));
 	});
 
+	/** In-app navigation closes the card window; modified clicks keep the browser's own behaviour. */
+	function openSwitch(e: MouseEvent) {
+		if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+		e.preventDefault();
+		navigate({ view: 'account', area: 'agenten' });
+	}
+
 	async function toggle(next: boolean) {
 		if (busy) return;
 		if (next && needsDevice && !deviceID) {
@@ -121,7 +130,7 @@
 		{:else}
 			<p>{t('autostart.toggle.hint')}</p>
 		{/if}
-		{#if accountAllowed === false}<p data-testid="autostart-account-off">{t('autostart.account.offNote')}</p>{/if}
+		{#if accountAllowed === false}<p data-testid="autostart-account-off">{t('autostart.account.offNote')} <a class="text-ui-accent-ink underline underline-offset-2" href={buildPath({ view: 'account', area: 'agenten' })} onclick={openSwitch}>{t('autostart.account.offLink')}</a></p>{/if}
 	</div>
 	{#if needsDevice && !enabled && owner}
 		<label class="flex flex-col gap-1 text-xs font-medium">{t('autostart.device')}

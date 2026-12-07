@@ -10,7 +10,7 @@
 	import { api } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
 	import {
-		blockerText, canApprove, changedAnywayText, compareChoice, deployErrorText, endpointLabel, isDecidable, isFirstUploadLock, isOpenPlan, isWritable, pendingLockText, planSource, transferFailureText,
+		blockerText, reproposeRef, canApprove, changedAnywayText, compareChoice, deployErrorText, endpointLabel, isDecidable, isFirstUploadLock, isOpenPlan, isWritable, pendingLockText, planSource, transferFailureText,
 		type CompareFile, type DeployPartialUpload, type DeployCompareResult, type DeployGitHubInfo, type DeployPlan, type DeployTarget
 	} from '#lib/deploy.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
@@ -303,6 +303,40 @@
 			approval = null;
 			if (historyOpen) toggleHistory();
 			await fetchFiles({ files: known, blocks: [], commit: undefined }, from);
+			// The plans name the pull request now (abnahme R2, B1): no second fetch offered for the same server state.
+			await readPlans();
+		} catch (error) {
+			transferError = deployErrorText(error);
+		} finally {
+			transferring = false;
+		}
+	}
+
+	/**
+	 * Abnahme R2, B1: the server change of a lock sits in a pull request; once it is merged, the same files are proposed anew from
+	 * the default branch, where the merge lands, whatever branch the old proposal came from (abnahme R3, N1). The request replaces the old one.
+	 */
+	async function repropose(old: DeployPlan) {
+		const from = old.source;
+		if (transferring || !from) return;
+		transferring = true;
+		transferError = '';
+		plansMessage = '';
+		try {
+			const uploads = [...new Set([...old.files.filter((f) => f.action === 'upload').map((f) => f.serverPath), ...old.blockers.map((b) => b.serverPath)])];
+			const result = await api.createDeployPlan(target.id, {
+				repository: from.repository, ref: reproposeRef(from),
+				only: uploads, deletes: old.files.filter((f) => f.action === 'delete').map((f) => f.serverPath)
+			});
+			if (!result.ok || !result.plan) {
+				transferError = deployErrorText(result.code);
+				return;
+			}
+			const fresh = await api.requestDeployPlan(result.plan.id);
+			approval = null;
+			await readPlans();
+			if (canDeploy) await showApproval(fresh);
+			else plansMessage = t('deploy.plans.reproposed');
 		} catch (error) {
 			transferError = deployErrorText(error);
 		} finally {
@@ -508,8 +542,9 @@
 		{#if plan.summary.delete}<p class="text-destructive text-sm font-medium">{t('deploy.variant.deleteConfirm')}</p>{/if}
 		<ul class="divide-y rounded-lg border" aria-label={t('deploy.variant.action')}>
 			{#each plan.files as file (file.serverPath)}
-				<li class="flex flex-wrap justify-between gap-2 px-3 py-2 text-sm [overflow-wrap:anywhere]">
-					<span class="font-medium">{file.serverPath}</span>
+				<!-- The same chips as the history (abnahme R2, B2): "Server-Änderung", "Ersetzt alten Stand". -->
+				<li class="flex flex-wrap justify-between gap-2 px-3 py-2 text-sm [overflow-wrap:anywhere]" data-testid="deploy-approval-file">
+					<span class="min-w-0"><DeployFileStatus status={file.reason} /><span class="font-medium">{file.serverPath}</span></span>
 					<span class={file.action === 'delete' ? 'text-destructive' : 'text-muted-foreground'}>
 						{t(file.action === 'delete' ? 'deploy.variant.delete' : 'deploy.variant.upload')}
 					</span>
@@ -527,7 +562,8 @@
 		{#if plan.blocked}
 			<!-- The same explanation, diff and pull request as on the history card, with the checkbox the text names (abnahme f-84961703, B1, B4). -->
 			<DeployLockBox {plan} targetID={target.id} serverLabel={target.name} busy={transferring} overrideWay={mayConfirm ? 'here' : null}
-				onfetch={canEdit ? (chosen, from) => void fetchFromPlan(chosen, from) : undefined}>
+				pulled={inPr} onfetch={canEdit ? (chosen, from) => void fetchFromPlan(chosen, from) : undefined}
+				onrepropose={canEdit && !approval.draft ? () => void repropose(plan) : undefined}>
 				{#if plan.overridable}
 					<label class="flex min-h-11 items-center gap-2 font-medium">
 						<Checkbox bind:checked={approval.overwrite} data-testid="deploy-plan-override" />
@@ -542,9 +578,11 @@
 		{#if transferError}<p class="text-destructive text-sm" role="alert">{transferError}</p>{/if}
 		<div class="flex flex-wrap justify-end gap-2">
 			{#if !approval.draft}
-				<Button variant="ghost" disabled={transferring} onclick={() => void settleApproval('back')}>{t('deploy.variant.back')}</Button>
+				<!-- Abnahme R2, B4: say what each way does; the proposal keeps waiting, or it is withdrawn (own) or rejected. -->
+				<Button variant="ghost" disabled={transferring} data-testid="deploy-approval-later" onclick={() => void settleApproval('back')}>{t('deploy.variant.later')}</Button>
 			{/if}
-			<Button variant="outline" disabled={transferring} data-testid="deploy-approval-cancel" onclick={() => void settleApproval('cancel')}>{t(approval.own ? 'common.cancel' : 'deploy.plans.reject')}</Button>
+			<Button variant="outline" disabled={transferring} data-testid="deploy-approval-cancel" onclick={() => void settleApproval('cancel')}>
+				{t(approval.draft ? 'common.cancel' : approval.own ? 'deploy.plans.withdraw' : 'deploy.plans.reject')}</Button>
 			{#if mixed}
 				<Button variant="outline" disabled={transferring} class="h-auto min-h-9 max-w-full whitespace-normal [overflow-wrap:anywhere]" data-testid="deploy-approval-fetch-only" onclick={() => void settleApproval('fetchOnly')}>{t('deploy.variant.fetchOnlyNoUpload')}</Button>
 			{/if}
@@ -562,7 +600,8 @@
 	{#if transferError}<p class="text-destructive mb-3 text-sm" role="alert">{transferError}</p>{/if}
 	<DeployPlans {target} {canDeploy} {plans} status={plansStatus} busy={transferring} message={plansMessage}
 		onback={toggleHistory} onreload={() => void readPlans()} onreview={(plan) => void showApproval(plan)} onrollback={(plan) => void undo(plan, true)}
-		onfetch={canEdit ? (chosen, from) => void fetchFromPlan(chosen, from) : undefined} />
+		pulled={inPr} onfetch={canEdit ? (chosen, from) => void fetchFromPlan(chosen, from) : undefined}
+		onrepropose={canEdit ? (plan) => void repropose(plan) : undefined} />
 {:else}
 	<div class="flex min-w-0 flex-col gap-3">
 		<div class="bg-card flex min-w-0 flex-wrap items-center gap-3 rounded-xl border px-3 py-3 sm:px-4">
@@ -605,8 +644,8 @@
 						<li class="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
 							<div class="flex min-w-0 flex-col gap-1">
 								<span class="[overflow-wrap:anywhere]">{plan.requestedBy ?? plan.createdBy ?? t('deploy.variant.proposal')} · {changes(plan.files.length)}</span>
-								{#if pendingLockText(plan)}
-									<span class="text-warning flex items-center gap-1.5 text-xs font-medium [overflow-wrap:anywhere]" data-testid="deploy-pending-locked"><Lock class="size-3.5 shrink-0" aria-hidden="true" />{pendingLockText(plan)}</span>
+								{#if pendingLockText(plan, inPr)}
+									<span class="text-warning flex items-center gap-1.5 text-xs font-medium [overflow-wrap:anywhere]" data-testid="deploy-pending-locked"><Lock class="size-3.5 shrink-0" aria-hidden="true" />{pendingLockText(plan, inPr)}</span>
 								{/if}
 							</div>
 							{#if canDeploy}<Button variant="outline" size="sm" disabled={transferring} onclick={() => void showApproval(plan)}>{t('deploy.variant.reviewPlan')}</Button>{/if}

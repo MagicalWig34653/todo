@@ -1,6 +1,9 @@
 import type { AuthenticationPayload, CreationOptionsJSON, RegistrationPayload, RequestOptionsJSON } from './webauthn.js';
+import type { Reaction, ReactionKind } from './reactions.js';
 import type { ChannelMessagePage } from './brainChannel.js';
+import type { PhoneConversation, PhoneFocus, PhoneSettings } from './phoneCall.js';
 import type { ActionRequest, ForYouPage } from './forYou.js';
+import type { Decision, DecisionResult } from './deletionBundles.js';
 import type { BatchResponse } from './reviewBulk.js';
 import type { ReviewVariant } from './reviewVariants.js';
 import type { BrainAuditItem, BrainMandate } from './brainMandate.js';
@@ -151,6 +154,74 @@ export interface ProjectComment {
 	body: string;
 	version: number;
 	createdAt?: string;
+}
+/** Chat of a project (contracts/chat.yaml, card 1E22D7E9). Thread key: `project` or `task:<taskID>`. */
+export interface ChatMessagePreview {
+	authorName?: string | null;
+	/** `person` or `agent`. */
+	authorKind?: string | null;
+	body: string;
+	createdAt: string;
+}
+export interface ChatThread {
+	key: string;
+	kind: 'project' | 'card';
+	taskID?: string | null;
+	/** Project name for the project chat, else the card title. */
+	title: string;
+	lastMessage?: ChatMessagePreview | null;
+	/** Foreign messages after the read state; own ones do not count. */
+	unread: number;
+	openQuestions: number;
+	/** An open question is addressed to the person (or to nobody). */
+	openQuestionForMe: boolean;
+	/** False = "nur mitlesen". */
+	canWrite: boolean;
+}
+export interface ChatThreads {
+	projectID: string;
+	role: Role;
+	canWriteProjectChat: boolean;
+	canWriteCards: boolean;
+	unreadTotal: number;
+	notifyProjectChat?: boolean;
+	notifyMentions?: boolean;
+	notifyReplies?: boolean;
+	/** The role the person asked for and nobody granted yet. */
+	roleRequest?: 'comment' | 'edit' | null;
+	/** Number of people who can read the project (all of them read the project chat). */
+	readerCount?: number;
+	threads: ChatThread[];
+}
+export type ChatRoleAsk = 'comment' | 'edit';
+/** An open role request the caller may answer ("Für dich"). */
+export interface RoleAsk {
+	projectID: string;
+	projectName: string;
+	userID: string;
+	userName: string;
+	role: ChatRoleAsk;
+	createdAt?: string | null;
+}
+export interface ChatPrefs {
+	notifyProjectChat: boolean;
+	notifyMentions: boolean;
+	notifyReplies: boolean;
+}
+export interface ChatForYouEntry {
+	projectID: string;
+	projectName: string;
+	key: string;
+	taskID?: string | null;
+	title: string;
+	unread: number;
+	reason: 'mention' | 'reply';
+	lastMessage?: ChatMessagePreview | null;
+}
+export interface ChatUnread {
+	total: number;
+	projects: { projectID: string; unread: number }[];
+	forYou: ChatForYouEntry[];
 }
 export interface FeedItem {
 	id: string;
@@ -410,6 +481,8 @@ export interface Comment {
 	/** `attachment` = announces an upload (see `attachments`). */
 	kind?: string | null;
 	attachments?: { id: string; filename: string; mediaType: string; size: number }[] | null;
+	/** Small marks on the message (card 8727B0D2); absent when there are none. */
+	reactions?: Reaction[] | null;
 }
 /** Which chat of a task: its own (`task`), or the chat of one question or review. */
 export type CommentThread = { questionID: string } | { reviewID: string } | 'task';
@@ -766,6 +839,8 @@ export interface CommandSummary {
 	pendingConfirmations?: number;
 	/** Connections that asked for a project outside their grant (open notices); absent on older servers. */
 	pendingAccessRequests?: number;
+	/** Open role requests of people in projects this account manages; absent on older servers. */
+	pendingRoleRequests?: number;
 	/** Plans waiting for approval (pipeline stage 2); absent on older servers. */
 	plansWaiting?: number;
 	/** Like the counters above, but only what concerns this account (own and not assigned); absent on older servers. */
@@ -1184,7 +1259,8 @@ export interface SharedSeats {
 	teamName: string;
 	updatedAt: string;
 	stale: boolean;
-	counts: { total: number; free: number; running: number; blocked: number };
+	/** total/free/running/blocked count the tiles; 1.7.0: the seats without tile as numbers, left out when zero. */
+	counts: { total: number; free: number; running: number; blocked: number; hiddenRunning?: number; hiddenFree?: number; hiddenBlocked?: number };
 	seats: SharedSeat[];
 	/** 1.2.0: the owner's queue, filtered (no reason, model, wish); finished entries only as the number `checking`. */
 	queue?: SharedQueueEntry[];
@@ -1351,6 +1427,15 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		me: () => request<User>('GET', '/me'),
 		/** contracts/voice.yaml: the own channel #brain, newest first; `cursor` is `nextCursor` of the previous page. */
 		brainMessages: (cursor?: string | null) => request<ChannelMessagePage>('GET', `/channels/brain/messages${query({ limit: 50, cursor })}`),
+		/** contracts/voice.yaml 1.6.0, Fragen klären per Gespräch (card C40D42B2). */
+		startConversation: (focus?: PhoneFocus) => request<PhoneConversation>('POST', '/voice/conversations', { client: 'pwa', network: 'web', ...(focus ? { focus } : {}) }),
+		/** Right, key, monthly amount and Mac state for the entry "Mit dem Brain sprechen" (card 18ADA170). */
+		voiceConversationSettings: () => request<PhoneSettings>('GET', '/me/voice-conversation'),
+		conversationPropose: (id: string, kind: string, itemID: string, body: { option?: string; text?: string }) =>
+			request<{ confirm: string }>('POST', `/voice/conversations/${id}/agenda/${kind}/${itemID}/propose`, body),
+		conversationConfirm: (id: string, kind: string, itemID: string) =>
+			request<{ answer: string }>('POST', `/voice/conversations/${id}/agenda/${kind}/${itemID}/confirm`, {}),
+		endConversation: (id: string, reason: string) => request<PhoneConversation>('POST', `/voice/conversations/${id}/end`, { reason }),
 		registerBegin: (token: string, displayName: string) =>
 			request<{ challengeID: string; options: CreationOptionsJSON }>('POST', '/auth/register/begin', {
 				token,
@@ -1416,12 +1501,21 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 				undefined,
 				idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined
 			),
-		updateProjectComment: (c: ProjectComment, body: string) =>
-			request<ProjectComment>('PATCH', `/projects/${c.projectID}/comments/${c.id}`, { body, version: c.version }),
-		deleteProjectComment: (c: ProjectComment) =>
-			request<void>('DELETE', `/projects/${c.projectID}/comments/${c.id}`, { version: c.version }),
+		chatThreads: (projectID: string, unreadOnly = false) =>
+			request<ChatThreads>('GET', `/projects/${projectID}/chat/threads${unreadOnly ? '?unreadOnly=true' : ''}`),
+		/** Sets the read state of the own account to now; the key (`project`, `task:<id>`) keeps its colon. */
+		markChatRead: (projectID: string, key: string) =>
+			request<void>('POST', `/projects/${projectID}/chat/threads/${encodeURIComponent(key).replaceAll('%3A', ':')}/read`),
+		chatPrefs: (projectID: string) => request<ChatPrefs>('GET', `/projects/${projectID}/chat/prefs`),
+		/** Only the sent switches change. */
+		setChatPrefs: (projectID: string, patch: Partial<ChatPrefs>) => request<ChatPrefs>('PUT', `/projects/${projectID}/chat/prefs`, patch),
+		chatRoleRequest: (projectID: string) => request<{ role?: ChatRoleAsk | null }>('GET', `/projects/${projectID}/chat/role-request`),
+		requestChatRole: (projectID: string, role: ChatRoleAsk) => request<{ role?: ChatRoleAsk | null }>('POST', `/projects/${projectID}/chat/role-request`, { role }),
+		roleAsks: () => request<RoleAsk[]>('GET', '/me/role-requests'),
+		declineRoleAsk: (projectID: string, userID: string) => request<void>('DELETE', `/projects/${projectID}/role-requests/${userID}`),
+		chatUnread: () => request<ChatUnread>('GET', '/me/chat/unread'),
 		forYou: (params: { cursor?: string | null; limit?: number; projectID?: string; mode?: string } = {}) =>
-			request<ForYouPage>('GET', `/feed${query(params)}`),
+			request<ForYouPage>('GET', `/feed${query({ ...params, bundled: 'true' })}`),
 		actionRequest: (id: string) => request<ActionRequest>('GET', `/action-requests/${id}`),
 		/** Card 5DE65616: pending connection requests of the brain in "Verbundene Apps". */
 		listActionRequests: (state?: ActionRequest['state']) => request<ActionRequest[]>('GET', `/action-requests${state ? `?state=${state}` : ''}`),
@@ -1429,6 +1523,8 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		confirmActionRequest: (id: string, dropProjectIDs: string[] = []) =>
 			request<ActionRequest>('POST', `/action-requests/${id}/confirm`, dropProjectIDs.length ? { dropProjectIDs } : undefined),
 		rejectActionRequest: (id: string) => request<ActionRequest>('POST', `/action-requests/${id}/reject`),
+		/** Card E0BAE513: one tap decides a bundle of deletion requests. */
+		decideActionRequests: (decision: Decision, ids: string[]) => request<{ results: DecisionResult[] }>('POST', '/action-requests/decide', { decision, ids }),
 		performAction: (method: string, path: string, body: unknown) => request<unknown>(method, path, body),
 		/** contracts/usage.yaml; `until` is the browser's local calendar date. */
 		usageSummary: (days: UsageDays, until: string) => request<UsageSummary>('GET', `/usage/summary?days=${days}&until=${until}`),
@@ -1481,6 +1577,8 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		revokeDevice: (id: string) => request<void>('DELETE', `/agents/devices/${id}`),
 		createBinding: (b: { projectID: string; deviceID: string; repositoryKey: string; label: string }) =>
 			request<RunnerBinding>('POST', '/agents/bindings', b),
+		/** Revokes one project binding; the device and its other bindings stay (card 54374037). */
+		revokeBinding: (id: string) => request<void>('DELETE', `/agents/bindings/${id}`),
 		releaseJob: (j: { id: string; taskID: string; bindingID: string; taskRevision: number; mode: 'clarify' | 'implement'; scope: string }) =>
 			request<AgentJob>('POST', '/agents/jobs', j),
 		jobDetail: (id: string) => request<JobDetail>('GET', `/agents/jobs/${id}`),
@@ -1573,6 +1671,9 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 			request<Comment>('POST', `/tasks/${taskID}/comments`, { body, ...(thread && thread !== 'task' ? thread : {}) }),
 		updateComment: (c: Comment, body: string) =>
 			request<Comment>('PATCH', `/tasks/${c.taskID}/comments/${c.id}`, { body, version: c.version }),
+		reactToComment: (c: Comment, kind: ReactionKind, note?: string) =>
+			request<Reaction[]>('PUT', `/tasks/${c.taskID}/comments/${c.id}/reactions/${kind}`, note ? { note } : undefined),
+		removeReaction: (c: Comment, kind: ReactionKind) => request<Reaction[]>('DELETE', `/tasks/${c.taskID}/comments/${c.id}/reactions/${kind}`),
 		deleteComment: (c: Comment) =>
 			request<void>('DELETE', `/tasks/${c.taskID}/comments/${c.id}`, { version: c.version }),
 		listCriteria: (taskID: string) => request<Criterion[]>('GET', `/tasks/${taskID}/acceptance-criteria`),

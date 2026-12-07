@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Todolino Bestätigungsanfragen
-  version: 1.3.0
+  version: 1.4.0
   description: 'ADR 0026. Große oder unumkehrbare MCP-Aktionen (delete_project, delete_task, transfer_project_owner) werden nicht ausgeführt,
     sondern als Anfrage gespeichert. Nur der Kontoinhaber, dessen Verbindung sie ausgelöst hat, sieht und entscheidet sie (fremde Konten: 404).
     Bestätigen führt die Aktion mit den aktuellen Rechten des Kontos und den Grenzen der Verbindung aus (OAuth-Grant: nicht widerrufen, alle
@@ -16,7 +16,9 @@ info:
     und P hinzufügen. Es entsteht keine neue Verbindung.“). Bei outside_brain_mandate trägt result zusätzlich projectNames (Projekte, die die
     Vollmacht nicht mehr deckt). Ablehnen schreibt einen Protokolleintrag connection.request_rejected.
     1.3.0 (Karte 5DE65616 V2, Lino 4.12. „Keine Sperrliste, du streichst im Antrag“, additiv): impact.projects nennt die Projekte eines
-    connect_service-Antrags; confirm nimmt optional dropProjectIDs (gestrichene Projekte). Danach nennen summary und impact nur das Erteilte.'
+    connect_service-Antrags; confirm nimmt optional dropProjectIDs (gestrichene Projekte). Danach nennen summary und impact nur das Erteilte.
+    1.4.0 (Karte E0BAE513, additiv): POST /v1/action-requests/decide entscheidet mehrere Anfragen in einem Aufruf. MCP delete_attachments legt
+    je Anhang eine Anfrage mit gemeinsamer Begründung an. GET /v1/feed?bundled=true bündelt Löschanfragen je Karte (confirmationBundles, feed.yaml).'
 security:
 - bearerAuth: []
 - sessionCookie: []
@@ -26,10 +28,29 @@ paths:
       operationId: listActionRequests
       summary: Eigene Bestätigungsanfragen (neueste zuerst, höchstens 100)
       parameters:
-      - {name: state, in: query, schema: {type: string, enum: [all, pending, confirmed, rejected, expired, executed, failed]}}
+      - {name: state, in: query, schema: {type: string, enum: [all, pending, confirmed, rejected, expired, executed, failed, withdrawn]}}
       responses:
         '200': {description: 'ActionRequest[]'}
         '400': {description: invalid_state}
+        '401': {description: nicht angemeldet}
+  /v1/action-requests/decide:
+    post:
+      operationId: decideActionRequests
+      summary: Mehrere Anfragen mit einem Tipp bestätigen oder ablehnen
+      description: 'Jede Anfrage läuft einzeln mit denselben Prüfungen wie confirm/reject; eine gescheiterte hält die anderen nicht auf.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision, ids]
+              properties:
+                decision: {type: string, enum: [confirm, reject]}
+                ids: {type: array, minItems: 1, maxItems: 500, items: {type: string, format: uuid}}
+      responses:
+        '200': {description: '{results: [{id, state?, code}]}; state fehlt, wenn die Anfrage nicht entschieden werden konnte (code not_found, already_decided, request_expired)'}
+        '400': {description: 'invalid_decision, invalid_ids'}
         '401': {description: nicht angemeldet}
   /v1/action-requests/{id}:
     get:
@@ -86,7 +107,7 @@ components:
       properties:
         id: {type: string, format: uuid}
         tool: {type: string, enum: [delete_project, delete_task, transfer_project_owner, delete_column, delete_criterion, connect_service]}
-        state: {type: string, enum: [pending, confirmed, rejected, expired, executed, failed]}
+        state: {type: string, enum: [pending, confirmed, rejected, expired, executed, failed, withdrawn]}
         summary: {type: string, description: 'Deutscher Satz, was passieren würde.'}
         impact: {$ref: '#/components/schemas/ActionImpact'}
         agentLabel: {type: string, nullable: true}

@@ -1,11 +1,20 @@
 openapi: 3.1.0
 info:
   title: Todolino OAuth und MCP
-  version: 1.36.0
+  version: 1.41.0
   description: >-
     OAuth-Zustimmung als Browserseite und JSON-API.
     MCP Streamable HTTP mit Initialize-Profil bis 2025-11-25; keine vollständige
     Konformität mit 2026-07-28. Reale Clientkompatibilität separat prüfen.
+    1.41.0 (Karte 29C9D538, additiv): Sprachprofil für Dots unter `/mcp/dot` als eigene Ressource mit eigenen Metadaten,
+    sechs Werkzeugen und höchstens `tasks:read tasks:write`; Protokoll `GET /oauth/grants/{id}/calls`.
+    1.40.0 (Karten E0BAE513 und 0843D13A, additiv, Handbuch 1.90.0, contracts/action-requests.yaml 1.4.0, contracts/connections.yaml 1.13.0):
+    neue Werkzeuge delete_attachments (attachments:write, eine gebündelte Löschanfrage, alle oder keine), list_deletion_requests (tasks:read)
+    und decide_deletion_requests (tasks:write, nur mit Brain-Vollmacht, Zitat Pflicht).
+    1.39.0 (Karte 6D52838B Abnahme R2, additiv, Handbuch 1.89.0, contracts/deploy.yaml 1.20.0): get_deploy nennt an einem Blocker
+    server_changed `pullRequest` {number, url}, wenn genau dieser Serverstand schon in einem offenen Pull Request liegt (zusammenführen,
+    dann neu planen). Keine neuen Werkzeuge und Scopes.
+    1.38.0 (Karte D59716DA, additiv): ChatGPT als MCP-Client: Origins gehosteter Clients an /mcp, client_id per HTTP-Basic.
     1.36.0 (Karte 6E62CE6E, additiv, Handbuch 1.85.0, contracts/attachments.yaml 1.3.0): neues Werkzeug
     mark_attachment_superseded (attachments:write); Anhänge tragen createdAt und supersededAt.
     1.35.0 (Karte 6D52838B, additiv, Handbuch 1.83.0, contracts/deploy.yaml 1.19.0): request_deploy ersetzt ältere offene Pläne desselben
@@ -306,10 +315,45 @@ paths:
         '202': {description: Notification akzeptiert, leerer Body.}
         '400': {description: Nicht unterstützter Versionsheader.}
         '401': {description: Fehlendes oder ungültiges OAuth-Token; WWW-Authenticate enthält resource_metadata.}
-        '403': {description: Ungültiger Origin.}
+        '403': {description: 'Ungültiger Origin. Erlaubt sind RP-Origin, Issuer und gehostete MCP-Clients (https://chatgpt.com, https://chat.openai.com; seit 1.38.0).'}
     get:
       responses:
         '405': {description: Kein SSE-Stream angeboten.}
+  /.well-known/oauth-protected-resource/mcp/dot:
+    get:
+      summary: Resource metadata of the Dot voice profile (resource `<issuer>/mcp/dot`, scopes tasks:read and tasks:write).
+      responses:
+        "200": { description: Metadata }
+  /mcp/dot:
+    post:
+      summary: >-
+        Voice profile for Dots (card 29C9D538). Same Streamable HTTP and OAuth as /mcp, but its own resource: tokens do not
+        cross. Tools: was_ist_offen, karte_stand (read only), frage_beantworten, review_entscheiden, karte_anlegen (proposal
+        only), ja_speichern (saves after the person's explicit yes, marked "per Dot"). Granted scopes are always limited to
+        tasks:read and tasks:write.
+      responses:
+        "200": { description: JSON-RPC result }
+        "401": { description: Missing, expired or foreign-resource token }
+  /oauth/grants/{id}/calls:
+    get:
+      summary: The person's log of tool calls of one Dot connection, newest first, at most 200.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Calls
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [tool, outcome]
+                  properties:
+                    tool: { type: string }
+                    outcome: { type: string, description: "ok or an error code" }
+                    at: { type: string, format: date-time }
+        "404": { description: Not the person's connection }
 components:
   securitySchemes:
     userSession: {type: http, scheme: bearer, description: Bestehende Login-Session; alternativ SameSite-Sessioncookie mit JSON-/Origin-Prüfung.}
@@ -317,8 +361,10 @@ components:
   schemas:
     TokenRequest:
       type: object
-      required: [grant_type, client_id]
-      description: resource ist Pflicht außer beim Gerätecode (seit 1.28.0).
+      required: [grant_type]
+      description: >-
+        resource ist Pflicht außer beim Gerätecode (seit 1.28.0). client_id im Formular oder (seit 1.38.0) als HTTP-Basic-Benutzername
+        mit leerem Secret; fehlt beides oder widersprechen sie sich, 400 invalid_client.
       properties:
         grant_type: {enum: [authorization_code, refresh_token, 'urn:ietf:params:oauth:grant-type:device_code']}
         device_code: {type: string, description: 'Seit 1.28.0, nur beim Gerätecode.'}
@@ -363,10 +409,12 @@ x-mcp-tools:
   update_milestone: {scope: 'tasks:write', required: [milestoneID], optional: [title, dueDate], result: Milestone}
   get_timeline: {scope: 'tasks:read', required: [], optional: [from, to, timeZone, projectID, groupID, limit, cursor, unscheduled], result: 'TimelineResponse | TimelineUnscheduledResponse'}
 
+  react_to_comment: {scope: 'comments:write', notes: 'Karte 8727B0D2: kleine Reaktion statt Antwort (received, forwarded mit note = an wen, working, done); Argumente: commentID, reaction, note, agentName. Die Reaktionen stehen in list_comments als reactions.'}
   update_comment: {scope: 'comments:write', notes: 'Siehe docs/MCP-PARITAET.md, Stapel 4; Argumente: taskID, commentID, version, body; Löschungen nur als Bestätigungsanfrage.'}
   delete_comment: {scope: 'comments:write', notes: 'Siehe docs/MCP-PARITAET.md, Stapel 4; Argumente: taskID, commentID, version?; Löschungen nur als Bestätigungsanfrage.'}
+  list_chat_threads: {scope: 'projects:read', notes: 'Argumente: projectID, unreadOnly?; Gesprächsliste des Chat-Reiters, siehe contracts/chat.yaml.'}
   list_project_comments: {scope: 'projects:read', notes: 'Siehe docs/MCP-PARITAET.md, Stapel 4; Argumente: projectID, limit?; Löschungen nur als Bestätigungsanfrage.'}
-  add_project_comment: {scope: 'comments:write', notes: 'Siehe docs/MCP-PARITAET.md, Stapel 4; Argumente: projectID, body, idempotencyKey?; Löschungen nur als Bestätigungsanfrage.'}
+  add_project_comment: {scope: 'comments:write', notes: 'Siehe docs/MCP-PARITAET.md, Stapel 4; Argumente: projectID, body, idempotencyKey?; Rolle edit nötig; Löschungen nur als Bestätigungsanfrage.'}
   update_project_comment: {scope: 'comments:write', notes: 'Siehe docs/MCP-PARITAET.md, Stapel 4; Argumente: projectID, commentID, version, body; Löschungen nur als Bestätigungsanfrage.'}
   delete_project_comment: {scope: 'comments:write', notes: 'Siehe docs/MCP-PARITAET.md, Stapel 4; Argumente: projectID, commentID, version?; Löschungen nur als Bestätigungsanfrage.'}
   list_activity: {scope: 'tasks:read', notes: 'Eintraege tragen seit 1.25.0 via (app|web|mcp) und bei mcp viaName, viaConnectionID (ADR 0046); fehlt bei Altdaten. Siehe docs/MCP-PARITAET.md, Stapel 4; Argumente: projectID?, limit?, before?; Löschungen nur als Bestätigungsanfrage.'}
@@ -375,6 +423,9 @@ x-mcp-tools:
   begin_task_upload: {scope: 'attachments:write', notes: 'Siehe docs/MCP-PARITAET.md, Stapel 4; Argumente: taskID, filename, role, mediaType, size, checksum; Löschungen nur als Bestätigungsanfrage.'}
   complete_task_upload: {scope: 'attachments:write', notes: 'Siehe docs/MCP-PARITAET.md, Stapel 4; Argumente: attachmentID; Löschungen nur als Bestätigungsanfrage.'}
   delete_attachment: {scope: 'attachments:write', notes: 'Siehe docs/MCP-PARITAET.md, Stapel 4; Argumente: attachmentID; Löschungen nur als Bestätigungsanfrage.'}
+  delete_attachments: {scope: 'attachments:write', required: [attachmentIDs, reason], notes: 'Karte E0BAE513: 1 bis 200 Anhänge, ein Grund; eine Bestätigungsanfrage je Anhang, alle oder keine; Antwort confirmation_required mit allen IDs.'}
+  list_deletion_requests: {scope: 'tasks:read', required: [], notes: 'Karte 0843D13A: offene Löschanträge anderer Verbindungen, gebündelt; nur mit Brain-Vollmacht (sonst brain_mandate_required).'}
+  decide_deletion_requests: {scope: 'tasks:write', required: [actionRequestIDs, decision], notes: 'Karte 0843D13A: confirm oder reject, quote = Worte der Person; nur Löscharten Anhang, Kommentar, Kriterium.'}
   mark_attachment_superseded: {scope: 'attachments:write', notes: 'Argumente: attachmentID, superseded? (Standard true); umkehrbar, ohne Bestätigung; gleiche Regel wie REST POST /v1/attachments/{id}/superseded.'}
   search_tasks: {scope: 'tasks:read', required: [query], notes: 'Siehe docs/MCP-PARITAET.md, Stapel 3; Löschungen nur confirmation_required.'}
   list_labels: {scope: 'labels:read', required: [], notes: 'Siehe docs/MCP-PARITAET.md, Stapel 3; Löschungen nur confirmation_required.'}
@@ -402,6 +453,7 @@ x-mcp-tools:
   start_pipeline_execution: {scope: 'runs:write', required: [taskID, bindingID], notes: 'Siehe contracts/pipeline.yaml. Argumente: taskID, bindingID, executionID?. Nur Projekteigentümer und eigene Bindung; execution_active, execution_id_conflict, nothing_to_run. REST POST /v1/tasks/{id}/pipeline/execution.'}
   stop_agent_job: {scope: 'runs:write', required: [jobID], notes: 'Siehe docs/MCP-PARITAET.md, Stapel 7.'}
   list_runner_devices: {scope: 'runs:read', required: [], notes: 'Siehe docs/MCP-PARITAET.md, Stapel 7. Ohne Tokens.'}
+  revoke_runner_binding: {scope: 'runs:write', required: [bindingID], notes: 'Karte 54374037: eine einzelne Runner-Bindung widerrufen; Gerät und andere Bindungen bleiben.'}
   list_channel_messages: {scope: 'channels:read', required: [], notes: 'Siehe docs/MCP-PARITAET.md, Kanal #brain und contracts/voice.yaml. Kontobezogen, kein Projekt-Grant.'}
   post_channel_message: {scope: 'channels:write', required: [], notes: 'Siehe docs/MCP-PARITAET.md, Kanal #brain. Arten text, voice_out, status; voice_in nur durch die Person; Idempotenz über clientUUID.'}
   report_session_step: {scope: 'tasks:write', required: [taskID], notes: 'Siehe docs/MCP-PARITAET.md, Live-Ansicht und contracts/live-session.yaml. Rolle edit; Secrets werden vor dem Speichern maskiert.'}
@@ -417,7 +469,7 @@ x-mcp-tools:
   open_server_changes_pr: {scope: 'projects:write', required: [targetID, files, baseCommit], notes: 'Siehe contracts/deploy.yaml. Argumente und Antwort wie POST /v1/deploy-targets/{targetID}/pull-request (DeployPublishResult). Nur neue Branches server/*, nie main; Schlüssel und Token der GitHub-App nie in der Antwort.'}
   plan_deploy: {scope: 'projects:write', required: [targetID, files], notes: 'Siehe contracts/deploy.yaml. Argumente und Antwort wie POST /v1/deploy-targets/{targetID}/plans (DeployPlanResult). Test- und Produktionsziele (Produktion nur verschlüsselt); schreibt nichts auf den Server.'}
   request_deploy: {scope: 'projects:write', required: [planID], notes: 'Siehe contracts/deploy.yaml. Optional note. Ergebnis DeployPlan mit state requested und replaced (IDs der älteren offenen Pläne desselben Ziels, die dadurch superseded wurden, 1.35.0); freigeben kann nur eine Person.'}
-  get_deploy: {scope: 'projects:read', required: [], notes: 'Siehe contracts/deploy.yaml. planID (ein DeployPlan) oder targetID ({items}).'}
+  get_deploy: {scope: 'projects:read', required: [], notes: 'Siehe contracts/deploy.yaml. planID (ein DeployPlan) oder targetID ({items}). Blocker server_changed mit pullRequest, wenn der Serverstand schon in einem offenen Pull Request liegt (1.39.0).'}
   plan_deploy_rollback: {scope: 'projects:write', required: [planID], notes: 'Siehe contracts/deploy.yaml. Plant den Rückweg des letzten Laufs; schreibt nichts.'}
   report_usage: {scope: 'tasks:write', required: [rows], notes: 'Siehe contracts/usage.yaml. Argument rows (1 bis 500 UsageRow); idempotent je Tag, Sitzung und Modell; Ergebnis UsageReportResult. REST POST /v1/usage.'}
   get_task_live: {scope: 'tasks:read', required: [taskID], notes: 'Siehe docs/MCP-PARITAET.md, Live-Ansicht. REST GET /v1/tasks/{id}/live.'}

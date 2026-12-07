@@ -16,6 +16,13 @@ extension MCPController {
                           "version": Schema.integer("Current comment version.", min: 1),
                           "body": Schema.string("New message text (Markdown, up to 10000 characters).")],
              required: ["taskID", "commentID", "version", "body"]),
+        Tool(name: "react_to_comment", scope: "comments:write",
+             description: "Put a small reaction on a chat message instead of replying: received (arrived), forwarded (passed on; note says to whom, required), working (on it) or done. A pure receipt is a reaction, never a message. Setting the same reaction again only updates its note.",
+             properties: ["commentID": Schema.uuid("Message (comment) id, see list_comments."),
+                          "reaction": Schema.string("What the reaction says.", values: ReactionKind.allCases.map(\.rawValue)),
+                          "note": Schema.string("Short text shown on hover; for forwarded: to whom (up to 200 characters).", maxLength: 200),
+                          "agentName": Schema.string("Optional name shown next to your reaction (up to 100 characters).", maxLength: 100)],
+             required: ["commentID", "reaction"]),
         Tool(name: "delete_comment", scope: "comments:write",
              description: "Delete a task comment (the author, or a project manager for foreign comments)." + confirmationNote,
              properties: ["taskID": Schema.uuid("Task id."), "commentID": Schema.uuid("Comment id."),
@@ -26,8 +33,13 @@ extension MCPController {
              properties: ["projectID": Schema.uuid("Project id (must be in this connection's grant)."),
                           "limit": Schema.integer("Maximum number of comments (default 100).", min: 1, max: 200)],
              required: ["projectID"]),
+        Tool(name: "list_chat_threads", scope: "projects:read",
+             description: "List the conversations of the project's chat tab: the project chat first, then the card conversations (cards with comments or open questions), newest first. Each has key (project or task:<id>), title, lastMessage, unread (messages of others since the account last read it), openQuestions, openQuestionForMe and canWrite. Mention people in messages as @[Name](user:<id>) and cards as #[Title](task:<id>).",
+             properties: ["projectID": Schema.uuid("Project id (must be in this connection's grant)."),
+                          "unreadOnly": Schema.boolean("Only conversations with unread messages (the project chat is always listed).")],
+             required: ["projectID"]),
         Tool(name: "add_project_comment", scope: "comments:write",
-             description: "Post a comment on a project (needs comment rights). Markdown, up to 10000 characters.",
+             description: "Post a message in the project chat (needs edit rights; cards take comments from comment rights on). Markdown, up to 10000 characters.",
              properties: ["projectID": Schema.uuid("Project id."), "body": Schema.string("Comment text."),
                           "idempotencyKey": Schema.string("Optional retry key (visible ASCII, up to 200 characters). The same key and text returns the original comment.", maxLength: 200)],
              required: ["projectID", "body"]),
@@ -78,6 +90,11 @@ extension MCPController {
         Tool(name: "delete_attachment", scope: "attachments:write",
              description: "Delete a completed attachment (and its build entry)." + confirmationNote,
              properties: ["attachmentID": Schema.uuid("Attachment id.")], required: ["attachmentID"]),
+        Tool(name: "delete_attachments", scope: "attachments:write",
+             description: "Ask to delete several attachments at once with one reason. Use this instead of repeated delete_attachment calls: the person sees one entry per task and decides it with one tap (or picks single files). Nothing runs immediately: the call returns confirmation_required with actionRequestIDs (one per attachment, same order). Either every id is accepted or nothing is requested. Wait with wait_for_events / get_action_request, do not call it again.",
+             properties: ["attachmentIDs": Schema.stringArray("Attachment ids (1 to 200).", maxItems: 200),
+                          "reason": Schema.string("Why they can go, one or two sentences in German; the person reads it.", maxLength: 500)],
+             required: ["attachmentIDs", "reason"]),
         Tool(name: "mark_attachment_superseded", scope: "attachments:write",
              description: "Mark an attachment as superseded by a newer file (or valid again with superseded=false). The app shows superseded files greyed out and folded away. Use this instead of uploading copies named UEBERHOLT-…; attach the valid file directly to the review. Reversible, no confirmation needed. Needs edit rights on the task.",
              properties: ["attachmentID": Schema.uuid("Attachment id."),
@@ -120,6 +137,12 @@ extension MCPController {
             let dto = try await CommentService.edit(taskID: taskID, commentID: uuid(a["commentID"]), user: user, body: requiredString(a, "body"),
                 version: version()!, actor: actor, agentOnly: true, scope: taskScope, on: db)
             return try .encoded(await named(dto, db: db))
+        case "react_to_comment":
+            guard let comment = try await TaskComment.find(uuid(a["commentID"]), on: db) else { throw Abort(.notFound, reason: "comment_not_found") }
+            let reactions = try await ReactionService.react(taskID: comment.taskID, commentID: comment.requireID(), user: user,
+                kind: ReactionService.kind(a["reaction"].string), note: optionalString(a, "note"), actor: actor,
+                agentLabel: optionalString(a, "agentName"), scope: taskScope, on: db)
+            return try .encoded(reactions)
         case "delete_comment":
             let taskID = try uuid(a["taskID"])
             _ = try await task(taskID, user: user, grant: grant, db: db, role: .comment)
@@ -133,10 +156,14 @@ extension MCPController {
             let count = try limit(100, max: 200)
             _ = try await project(id, user: user, grant: grant, db: db)
             return try .encoded(Array(try await ProjectCommentService(user: user, db: db).list(id).suffix(count)))
+        case "list_chat_threads":
+            let id = try uuid(a["projectID"])
+            _ = try await project(id, user: user, grant: grant, db: db)
+            return try .encoded(await ChatService(user: user, db: db).threads(id, unreadOnly: optionalBool(a, "unreadOnly") ?? false))
         case "add_project_comment":
             let id = try uuid(a["projectID"])
             if !a["idempotencyKey"].isNull && a["idempotencyKey"].string == nil { throw Abort(.badRequest, reason: "invalid_idempotency_key") }
-            _ = try await project(id, user: user, grant: grant, db: db, role: .comment)
+            _ = try await project(id, user: user, grant: grant, db: db, role: .edit)
             return try .encoded(await ProjectCommentService(user: user, db: db).create(id, body: requiredString(a, "body"), idempotencyKey: a["idempotencyKey"].string, actor: actor))
         case "update_project_comment":
             let id = try uuid(a["projectID"])
@@ -208,6 +235,30 @@ extension MCPController {
             guard let att = try await Attachment.find(id, on: db), att.status == "complete" else { throw Abort(.notFound) }
             _ = try await task(att.taskID, user: user, grant: grant, db: db, role: .edit)
             return try await confirm(["attachmentID": id.uuidString])
+        case "delete_attachments":
+            guard case .array(let raw) = a["attachmentIDs"], (1...200).contains(raw.count) else { throw Abort(.badRequest, reason: "invalid_attachmentIDs") }
+            var ids: [UUID] = []
+            for value in raw {
+                let id = try uuid(value)
+                if !ids.contains(id) { ids.append(id) }
+            }
+            let reason = (a["reason"].string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            guard (1...500).contains(reason.count) else { throw Abort(.badRequest, reason: "invalid_reason") }
+            let label = try await OAuthClient.find(grant.clientID, on: db)?.name
+            let wanted = ids
+            // One transaction: an id the connection may not delete leaves no request behind.
+            let requests = try await db.transaction { tx in
+                var made: [UUID] = []
+                for id in wanted {
+                    guard let att = try await Attachment.find(id, on: tx), att.status == "complete" else { throw Abort(.notFound) }
+                    _ = try await task(att.taskID, user: user, grant: grant, db: tx, role: .edit)
+                    let args = ["attachmentID": id.uuidString, "reason": reason]
+                    let request = try await ActionRequestService.create(tool: "delete_attachment", args: args, user: user, grant: grant, label: label, on: tx)
+                    made.append(try request.requireID())
+                }
+                return made
+            }
+            throw ConfirmationRequired(requestID: requests[0], allIDs: requests)
         case "mark_attachment_superseded":
             let id = try uuid(a["attachmentID"])
             let superseded: Bool

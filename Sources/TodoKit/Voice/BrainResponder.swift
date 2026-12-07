@@ -95,6 +95,8 @@ enum BrainResponder {
         [["live"], ["schalt", "stell", "bring"]],
     ]
 
+    /// Whether a text asks for a class C action (also used by the Dot voice profile).
+    static func isCritical(_ text: String) -> Bool { isClassC(words(text)) }
     private static func isClassC(_ words: [String]) -> Bool {
         func has(_ stems: [String]) -> Bool { words.contains { word in stems.contains { word.hasPrefix($0) } } }
         return has(classCStems) || classCPairs.contains { $0.allSatisfy(has) }

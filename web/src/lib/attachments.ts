@@ -63,5 +63,16 @@ export function formatUploadTime(iso: string | null | undefined): string {
 export function splitSuperseded<T extends { supersededAt?: string | null }>(items: T[]): { current: T[]; superseded: T[] } {
 	return { current: items.filter((a) => !a.supersededAt), superseded: items.filter((a) => !!a.supersededAt) };
 }
+/** Equal files (same checksum) once each, the first of a group in the given order (card BE8064D1). */
+export function dedupeFiles<T extends { checksum?: string; id: string }>(files: readonly T[]): T[] {
+	const seen = new Set<string>();
+	return files.filter((f) => {
+		const key = f.checksum || f.id;
+		if (seen.has(key)) return false;
+		seen.add(key);
+		return true;
+	});
+}
+
 /** What the in-app viewer needs of an attachment (a card attachment or one carried by a chat message). */
 export type ViewedFile = { id: string; filename: string; mediaType: string };

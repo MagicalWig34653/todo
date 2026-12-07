@@ -1,4 +1,5 @@
 import { t, type MessageKey } from './i18n/index.js';
+import type { DeletionBundle } from './deletionBundles.js';
 import { splitLead } from './explainer.js';
 import { previewText } from './previewText.js';
 
@@ -84,7 +85,7 @@ export interface ActionImpact {
 export interface ActionRequest {
 	id: string;
 	tool: 'delete_project' | 'delete_task' | 'transfer_project_owner' | string;
-	state: 'pending' | 'confirmed' | 'rejected' | 'expired' | 'executed' | 'failed';
+	state: 'pending' | 'confirmed' | 'rejected' | 'expired' | 'executed' | 'failed' | 'withdrawn';
 	summary: string;
 	impact: ActionImpact;
 	agentLabel?: string | null;
@@ -125,6 +126,7 @@ export function nameMatches(typed: string, name: string): boolean {
 export function outcomeKey(r: Pick<ActionRequest, 'tool' | 'state' | 'result'>): string {
 	if (r.state === 'rejected') return r.tool === 'connect_service' ? 'confirm.done.rejected.connect' : 'confirm.done.rejected';
 	if (r.state === 'expired') return 'confirm.done.expired';
+	if (r.state === 'withdrawn') return 'confirm.done.withdrawn';
 	if (r.state === 'failed') return 'confirm.done.failed';
 	if (r.state === 'executed') {
 		return ({ delete_project: 'confirm.done.projectDeleted', delete_task: 'confirm.done.taskDeleted', transfer_project_owner: 'confirm.done.ownerChanged' } as Record<string, string>)[r.tool]
@@ -176,6 +178,8 @@ export interface ForYouPage {
 	needsYouTotal: number;
 	/** Open confirmation requests of agents; absent on older servers. */
 	confirmations?: ForYouConfirmation[];
+	/** Card E0BAE513: deletion requests bundled per card; absent on older servers. */
+	confirmationBundles?: DeletionBundle[];
 	/** Connections that asked for a project outside their grant (ADR 0028); absent on older servers. */
 	accessRequests?: ForYouAccessRequest[];
 	posts: ForYouPost[];

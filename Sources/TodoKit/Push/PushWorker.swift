@@ -247,7 +247,7 @@ struct PushTriggers: Sendable {
     }
 
     func run() async throws -> Int {
-        try await reminders() + assignments() + questions() + reviews() + plans() + comments() + confirmations() + dailyBriefs()
+        try await reminders() + assignments() + questions() + reviews() + plans() + comments() + projectChat() + roleRequests() + confirmations() + dailyBriefs()
     }
 
     private func reminders() async throws -> Int {
@@ -403,27 +403,105 @@ struct PushTriggers: Sendable {
         for r in try await ActionRequest.query(on: db).filter(\.$state == "pending").filter(\.$createdAt >= since).filter(\.$expiresAt > now).limit(200).all() {
             guard let rid = r.id, let c = who.first(where: { $0.id == r.userID }) else { continue }
             let payload = String(decoding: try JSONEncoder().encode(PushConfirmationEvent(subjectID: rid)), as: UTF8.self)
-            if try await enqueueRaw(c.id, .confirmations, payload, key: "confirmation:\(rid)") { count += 1 }
+            // Deletions of one connection announce once per hour, not once per file (card E0BAE513).
+            let key = DeletionBundles.tools[r.tool] == nil ? "confirmation:\(rid)"
+                : "confirmation:delete:\(r.grantID?.uuidString ?? "-"):\(r.tool):\(Int((r.createdAt ?? now).timeIntervalSince1970) / 3600)"
+            if try await enqueueRaw(c.id, .confirmations, payload, key: key) { count += 1 }
         }
         return count
     }
 
-    /// New comments reach the task owner and everybody who commented on the task before; never the author.
+    /// People who switched mentions (or, with `mentions: false`, replies) off for this project in the chat settings.
+    private func muted(_ projectID: UUID, mentions: Bool) async throws -> Set<UUID> {
+        let query = ChatPref.query(on: db).filter(\.$projectID == projectID)
+        if mentions { query.filter(\.$notifyMentions == false) } else { query.filter(\.$notifyReplies == false) }
+        return Set(try await query.all(\.$userID))
+    }
+
+    /// New card comments: people named with `@[Name](user:<id>)` (category `mentions`), then the task owner and everybody who
+    /// commented on the task before (category `comments`). Never the author; a named person is told once, by the mention.
     private func comments() async throws -> Int {
-        let who = enabled(.comments)
-        guard !who.isEmpty else { return 0 }
+        let named = enabled(.mentions), who = enabled(.comments)
+        guard !named.isEmpty || !who.isEmpty else { return 0 }
         var count = 0
         let recent = try await ActivityEvent.query(on: db).filter(\.$kind == "comment.created").filter(\.$createdAt >= max(since, now.addingTimeInterval(-3600)))
             .limit(100).all()
         for e in recent {
             guard let commentID = e.subjectID, let task = try await TodoTask.find(e.taskID, on: db), let taskID = task.id else { continue }
+            func isAuthor(_ c: Candidate) -> Bool { e.actorType == .person && e.actorID == c.id }
+            var told = Set<UUID>()
+            let mentioned = try await TaskComment.find(commentID, on: db).map { ChatMentions.userIDs(in: $0.body) } ?? []
+            let noMentions = try await muted(task.projectID, mentions: true), noReplies = try await muted(task.projectID, mentions: false)
+            for c in named where mentioned.contains(c.id) && !isAuthor(c) && !noMentions.contains(c.id) {
+                guard await canRead(c.user, taskID, role: .read) != nil else { continue }
+                told.insert(c.id)
+                let event = PushEvent(kind: "mention", taskID: taskID, projectID: task.projectID, subjectID: commentID, at: nil)
+                if try await enqueue(c.id, .mentions, event, key: "mention:\(commentID)") { count += 1 }
+            }
+            guard !who.isEmpty else { continue }
             var participants: Set<UUID> = [task.ownerID]
             for prior in try await ActivityEvent.query(on: db).filter(\.$taskID == taskID).filter(\.$kind == "comment.created")
                 .filter(\.$actorType == .person).all() { participants.insert(prior.actorID) }
-            for c in who where participants.contains(c.id) && !(e.actorType == .person && e.actorID == c.id) {
+            for c in who where participants.contains(c.id) && !isAuthor(c) && !told.contains(c.id) && !noReplies.contains(c.id) {
                 guard await canRead(c.user, taskID, role: .read) != nil else { continue }
                 let event = PushEvent(kind: "comment", taskID: taskID, projectID: task.projectID, subjectID: commentID, at: nil)
                 if try await enqueue(c.id, .comments, event, key: "comment:\(commentID)") { count += 1 }
+            }
+        }
+        return count
+    }
+
+    /// New project chat messages: named people always (category `mentions`), everybody else only when they switched the
+    /// project chat on in `chat_prefs` (category `comments`). Never the author, never without read rights.
+    private func projectChat() async throws -> Int {
+        let named = enabled(.mentions), who = enabled(.comments)
+        guard !named.isEmpty || !who.isEmpty else { return 0 }
+        var count = 0
+        let recent = try await ProjectActivityEvent.query(on: db).filter(\.$kind == "comment.created")
+            .filter(\.$createdAt >= max(since, now.addingTimeInterval(-3600))).limit(100).all()
+        for e in recent {
+            guard let commentID = e.subjectID, let comment = try await ProjectComment.find(commentID, on: db) else { continue }
+            let projectID = e.projectID
+            func isAuthor(_ c: Candidate) -> Bool { e.actorType == .person && e.actorID == c.id }
+            func mayRead(_ c: Candidate) async -> Bool { (try? await ProjectAccess(user: c.user, db: db).project(projectID, role: .read)) != nil }
+            let mentioned = ChatMentions.userIDs(in: comment.body)
+            var told = Set<UUID>()
+            let noMentions = try await muted(projectID, mentions: true)
+            for c in named where mentioned.contains(c.id) && !isAuthor(c) && !noMentions.contains(c.id) {
+                guard await mayRead(c) else { continue }
+                told.insert(c.id)
+                let payload = String(decoding: try JSONEncoder().encode(PushChatEvent(projectID: projectID, subjectID: commentID, mention: true)), as: UTF8.self)
+                if try await enqueueRaw(c.id, .mentions, payload, key: "mention:\(commentID)") { count += 1 }
+            }
+            // Switching the project chat on does not announce the messages written before.
+            let optedIn = Dictionary(try await ChatPref.query(on: db).filter(\.$projectID == projectID).filter(\.$notifyProjectChat == true).all()
+                .map { ($0.userID, $0.changedAt) }, uniquingKeysWith: { a, _ in a })
+            for c in who where !isAuthor(c) && !told.contains(c.id) {
+                guard let since = optedIn[c.id], (e.createdAt ?? now) >= since else { continue }
+                guard await mayRead(c) else { continue }
+                let payload = String(decoding: try JSONEncoder().encode(PushChatEvent(projectID: projectID, subjectID: commentID, mention: false)), as: UTF8.self)
+                if try await enqueueRaw(c.id, .comments, payload, key: "chat:\(commentID)") { count += 1 }
+            }
+        }
+        return count
+    }
+
+    /// A role asked for in the project chat reaches whoever manages the project (category `confirmations`), never the
+    /// asking person. Triggered by the `role.requested` event, so changing the asked role is announced again.
+    private func roleRequests() async throws -> Int {
+        let who = enabled(.confirmations)
+        guard !who.isEmpty else { return 0 }
+        var count = 0
+        let recent = try await ProjectActivityEvent.query(on: db).filter(\.$kind == "role.requested")
+            .filter(\.$createdAt >= since).sort(\.$createdAt, .descending).limit(100).all()
+        for e in recent {
+            guard let project = try await Project.find(e.projectID, on: db),
+                  let ask = try await RoleRequest.query(on: db).filter(\.$userID == e.actorID).filter(\.$projectID == e.projectID).first() else { continue }
+            let askID = try ask.requireID()
+            let payload = String(decoding: try JSONEncoder().encode(PushRoleEvent(projectID: e.projectID, subjectID: askID, role: ask.role)), as: UTF8.self)
+            for c in who where c.id != ask.userID {
+                guard try await ChatService.manages(c.user, project, on: db) else { continue }
+                if try await enqueueRaw(c.id, .confirmations, payload, key: "role_request:\(askID):\(ask.role)") { count += 1 }
             }
         }
         return count

@@ -158,9 +158,10 @@ enum BrainMandateService {
         let saved: BrainMandate = try await db.transaction { tx in
             try await lockSharingGraph(on: tx)
             try await lockRow(table: User.schema, id: userID, on: tx)
-            // Same order as the decision check: mandate row first, then the grant row.
-            let existing = try await BrainMandate.query(on: tx).filter(\.$userID == userID).filter(\.$grantID == request.grantID).first()
-            if let id = existing?.id { try await lockRow(table: BrainMandate.schema, id: id, on: tx) }
+            // Same order as the decision check: mandate row first, then the grant row. The mandate is read with FOR UPDATE, not
+            // with a plain read plus lock: a plain read opens the MariaDB snapshot, and the connection's grant row (touched by
+            // every call of that connection, `lastUsedAt`) would then fail the locking read below with error 1020.
+            let existing = try await lockedMandate(userID: userID, grantID: request.grantID, on: tx)
             try await lockRow(table: OAuthGrant.schema, id: request.grantID, on: tx)
             guard let g = try await OAuthGrant.find(request.grantID, on: tx), g.userID == userID else { throw Abort(.notFound) }
             guard !g.revoked else { throw Abort(.conflict, reason: "grant_revoked") }
