@@ -189,9 +189,20 @@ export interface ChatThreads {
 	notifyReplies?: boolean;
 	/** The role the person asked for and nobody granted yet. */
 	roleRequest?: 'comment' | 'edit' | null;
+	/** Number of people who can read the project (all of them read the project chat). */
+	readerCount?: number;
 	threads: ChatThread[];
 }
 export type ChatRoleAsk = 'comment' | 'edit';
+/** An open role request the caller may answer ("Für dich"). */
+export interface RoleAsk {
+	projectID: string;
+	projectName: string;
+	userID: string;
+	userName: string;
+	role: ChatRoleAsk;
+	createdAt?: string | null;
+}
 export interface ChatPrefs {
 	notifyProjectChat: boolean;
 	notifyMentions: boolean;
@@ -1496,6 +1507,8 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		setChatPrefs: (projectID: string, patch: Partial<ChatPrefs>) => request<ChatPrefs>('PUT', `/projects/${projectID}/chat/prefs`, patch),
 		chatRoleRequest: (projectID: string) => request<{ role?: ChatRoleAsk | null }>('GET', `/projects/${projectID}/chat/role-request`),
 		requestChatRole: (projectID: string, role: ChatRoleAsk) => request<{ role?: ChatRoleAsk | null }>('POST', `/projects/${projectID}/chat/role-request`, { role }),
+		roleAsks: () => request<RoleAsk[]>('GET', '/me/role-requests'),
+		declineRoleAsk: (projectID: string, userID: string) => request<void>('DELETE', `/projects/${projectID}/role-requests/${userID}`),
 		chatUnread: () => request<ChatUnread>('GET', '/me/chat/unread'),
 		forYou: (params: { cursor?: string | null; limit?: number; projectID?: string; mode?: string } = {}) =>
 			request<ForYouPage>('GET', `/feed${query({ ...params, bundled: 'true' })}`),

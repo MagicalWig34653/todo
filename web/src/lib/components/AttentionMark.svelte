@@ -13,10 +13,13 @@
 		class?: string;
 		/** "Für dich": everything that waits for the person (also plans, confirmations, access requests), not only questions and reviews. */
 		all?: boolean;
+		/** Draw one total instead of two parts (crowded rows with a "n neu" pill); words for screen readers stay as they are. */
+		sum?: boolean;
 		/** Small version on the phone tab bar. */
 		small?: boolean;
 	}
-	let { mark, testid, class: cls = '', all = false, small = false }: Props = $props();
+	let { mark, testid, class: cls = '', all = false, sum = false, small = false }: Props = $props();
+	const one = $derived(all || sum);
 
 	// Card 24F7DABC: blocking questions get their own red part with an icon and their own words; the rest stays quiet.
 	const parts = $derived(markParts(mark));
@@ -63,11 +66,11 @@
 			<!-- Its own colour and its own shape: an octagon, not only red. -->
 			<span class={[blockingPart, 'bg-destructive text-background font-semibold']} data-part="blocking">
 				<OctagonAlert class={icon} aria-hidden="true" data-icon="blocking" />
-				<span aria-hidden="true">{capCount(all ? mark.count : parts.blocking, max)}</span>
+				<span aria-hidden="true">{capCount(one ? mark.count : parts.blocking, max)}</span>
 			</span>
 		{/if}
 		<!-- "Für dich": one sum (nach Konzept 10.10); the octagon says that something blocks, the screen reader names both numbers. -->
-		{#if parts.open > 0 && !(all && blocking)}
+		{#if parts.open > 0 && !(one && blocking)}
 			{#if all}
 				<!-- "Für dich" counts more than questions and reviews: filled, without their icons, so it does not read like a project mark. -->
 				<span class={[part, 'bg-ui-accent text-ui-accent-foreground font-semibold']} data-part="open" data-kind="total">
