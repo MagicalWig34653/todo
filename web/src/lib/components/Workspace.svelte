@@ -249,7 +249,7 @@
 	<div class={['flex min-h-dvh min-w-0 flex-col', !ui.sidebarCollapsed && 'menu:pl-72', sideAssistant.open && 'menu:pr-[380px]']}>
 		<!-- Phone: "+" and the avatar. Desktop: only the project toolbar or "Seitenleiste einblenden"; otherwise no second head area (UX concept §3). -->
 		<header
-			class={['bg-background/85 sticky top-0 z-20 flex h-12 items-center gap-1 border-b px-3 backdrop-blur menu:px-5', !(projectToolbar || ui.sidebarCollapsed) && 'menu:hidden']}
+			class={['bg-background/85 sticky top-0 z-20 flex min-h-12 items-center gap-1 border-b px-3 backdrop-blur menu:px-5', !projectToolbar && '@container', !(projectToolbar || ui.sidebarCollapsed) && 'menu:hidden']}
 			data-testid="app-header"
 		>
 			{#if ui.sidebarCollapsed}
@@ -262,7 +262,9 @@
 			{:else}
 				<span class="flex-1"></span>
 			{/if}
-			<div class="ml-auto flex shrink-0 items-center gap-1">
+			<!-- Wraps only where the header is narrow relative to the text size (320 px with 200 % text); rem in a container query follows
+				     the root font size. Beside the project toolbar it keeps its width. -->
+			<div class={['ml-auto flex shrink-0 items-center justify-end gap-1', !projectToolbar && '@max-[16rem]:min-w-0 @max-[16rem]:shrink @max-[16rem]:flex-wrap @max-[16rem]:py-1']}>
 				<!-- Phone: "Assistent" opens the column full screen (concept 10.4); desktop has the switch in the sidebar. Always with the word (the
 				     sparkles alone are "Für dich" in the tab bar): where the project toolbar or a screen below 375 px needs the room, the symbol goes. -->
 				<button
