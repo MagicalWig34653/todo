@@ -363,6 +363,14 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Grund: Linos sieben Antworten vom 4.12. (Konzept §10.0). Eine Rechteprüfung auf dem Server, keine zweite in der PWA.
 - Offen: „Rolle ‚Bearbeiten‘/‚Kommentieren‘ anfragen“ fehlt; es gibt noch keinen Anfrageweg für Rollen im Server (nur der Hinweistext steht da).
 
+## Rollenanfragen: Push an die Verwaltung (07.12.2026, Karte F62DE324, Frage F7C6CC0F)
+
+- Entscheidung:
+  - Wer das Projekt verwaltet, bekommt eine Push-Mitteilung (nie die anfragende Person). Das ersetzt „keine Push-Mitteilung“ in den Chat-10a-Einträgen unten. Die Zeile „Jetzt“ bleibt (Frage 013114EF).
+  - Schalter ist die vorhandene Kategorie „Bestätigungen“; Person, Projekt und Rolle stehen auch ohne „Inhalte anzeigen“ im Text.
+  - Tipp öffnet in der heutigen App das Projekt (dort „Freigaben“); „Für dich“ der App kennt die Rollenkarte noch nicht (ADR 0021 Nachtrag).
+- Grund: Linos Antwort 7.12.; kein neuer Schalter und kein neuer Rechteweg.
+
 ## Chat 10a Nachbesserung 2. Runde (07.12.2026, Abnahme f-da2e60b0, N1–N7)
 
 - Rollenanfragen erscheinen der Verwaltung (Rolle „manage“) als Karte in „Für dich › Braucht dich“ mit „Rolle vergeben“ (bestehender Grant-Weg) und „Ablehnen“; weiter keine Push-Mitteilung (offen, wie bei Zugriffsanfragen); die Zahl am Eintrag „Für dich“ und „n warten auf dich“ zählen sie mit (`summary.pendingRoleRequests`, Nachbesserung 3).
