@@ -1,6 +1,7 @@
 // German UI strings. Components must only reference keys, never literal text.
 import { deNotify } from './de-notify.js';
 import { deAssign } from './de-assign.js';
+import { deChat } from './de-chat.js';
 import { deSettings } from './de-settings.js';
 import { deAdminSettings } from './de-admin-settings.js';
 import { deAutoStart } from './de-autostart.js';
@@ -19,6 +20,7 @@ import { dePhone } from './de-phone.js';
 import { deReactions } from './de-reactions.js';
 
 export const de = {
+	...deChat,
 	...deAssistant,
 	...dePhone,
 	...deReactions,
@@ -820,17 +822,13 @@ export const de = {
 	'activity.kind.agent.fail': 'Auftrag fehlgeschlagen',
 	'activity.kind.agent.accept': 'Ergebnis abgenommen',
 	'activity.kind.agent.request_changes': 'Änderungen am Ergebnis angefordert',
+	'activity.project.role.requested': 'hat eine höhere Rolle im Projekt angefragt',
 	'activity.project.comment.created': 'Projektkommentar hinzugefügt',
 	'activity.project.comment.updated': 'Projektkommentar geändert',
 	'activity.project.comment.deleted': 'Projektkommentar gelöscht',
 	'project.share': 'Teilen',
 	'project.shareTitle': 'Teilen: {name}',
 	'project.breadcrumb': 'Brotkrumen',
-	'project.comments': 'Kommentare',
-	'project.commentsTitle': 'Kommentare: {name}',
-	'project.commentsEmpty': 'Noch keine Projektkommentare.',
-	'project.commentsNew': 'Kommentar zum Projekt schreiben',
-	'project.commentsReadOnly': 'Mit deiner Rolle kannst du Kommentare lesen, aber nicht schreiben.',
 	'project.color': 'Farbe',
 	'project.colorTitle': 'Projektfarbe',
 	'project.colorAuto': 'Automatisch',
@@ -1342,6 +1340,7 @@ export const de = {
 	'confirm.done.connectionCreated': 'Bestätigt. Die Verbindung „{name}“ wird angelegt, sobald sich der Dienst anmeldet.',
 	'confirm.done.rejected': 'Abgelehnt. Es hat sich nichts geändert.',
 	'confirm.done.rejected.connect': 'Abgelehnt. An „{name}“ hat sich nichts geändert.',
+	'confirm.done.withdrawn': 'Der Agent hat die Anfrage zurückgezogen. Es hat sich nichts geändert.',
 	'confirm.done.expired': 'Die Anfrage ist abgelaufen.',
 	'confirm.done.failed': 'Nicht ausgeführt: {reason}',
 	'confirm.fail.forbidden': 'Dir fehlen dafür inzwischen die Rechte. Lass dir die Rechte geben und bitte den Agenten, es noch einmal zu beantragen.',

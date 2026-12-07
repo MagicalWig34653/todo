@@ -112,7 +112,7 @@ test('a new file is included in the transfer selection on the Deploy tab', async
 	await expect(view()).toContainText('Ob die Seite funktioniert, wird dann nicht geprüft.');
 });
 
-test('with a target Deploy is the third tab and compares without a separate dialog', async () => {
+test('with a target Deploy is the last tab and compares without a separate dialog', async () => {
 	const made = await page.request.post(`/v1/projects/${project.id}/deploy-targets`, {
 		...json,
 		data: { name: 'Beispiel Test', stage: 'test', protocol: 'sftp', host: '203.0.113.10', basePath: 'site',
@@ -123,7 +123,7 @@ test('with a target Deploy is the third tab and compares without a separate dial
 	await mockServer();
 
 	await page.goto(`/project/${project.id}`);
-	await expect(tabs().getByRole('tab')).toHaveText(['Aufgaben', 'Überblick', 'Deploy']);
+	await expect(tabs().getByRole('tab')).toHaveText(['Aufgaben', 'Überblick', 'Chat', 'Deploy']);
 	await deployTab().click();
 	await expect(deployTab()).toHaveAttribute('aria-selected', 'true');
 	await expect(page).toHaveURL(new RegExp(`/project/${project.id}/deploy$`));
@@ -144,7 +144,7 @@ test('with a target Deploy is the third tab and compares without a separate dial
 	await expect(row('index.php')).toHaveAttribute('data-status', 'same');
 
 	await setMode('classic');
-	await expect(tabs().getByRole('tab')).toHaveText(['Aufgaben', 'Deploy']);
+	await expect(tabs().getByRole('tab')).toHaveText(['Aufgaben', 'Chat', 'Deploy']);
 	await page.reload();
 	await expect(view().getByTestId('deploy-sync-file')).toHaveCount(3);
 	await page.getByTestId('project-tab-tasks').click();

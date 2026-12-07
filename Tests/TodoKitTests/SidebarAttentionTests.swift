@@ -76,7 +76,13 @@ final class SidebarAttentionTests: XCTestCase {
     func testContractDescribesTheBreakdown() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let center = (try? String(contentsOf: root.appendingPathComponent("contracts/command-center.yaml"), encoding: .utf8)) ?? ""
-        XCTAssertTrue(center.contains("version: 1.16.0"))
+        XCTAssertTrue(center.contains("version: 1.17.0"))
         XCTAssertTrue(center.contains("concerningByProject"))
+        // R5: pendingRoleRequests belongs to the summary of getCommandCenter (not of getDailyBrief) and 1.17.0 has its own entry.
+        let parts = center.components(separatedBy: "operationId: getDailyBrief")
+        XCTAssertEqual(parts.count, 2)
+        XCTAssertTrue(parts[0].contains("openQuestions,pendingReviews,pendingRoleRequests,features"), "getCommandCenter must name the field")
+        XCTAssertFalse(parts[1].contains("pendingRoleRequests"), "the daily brief does not deliver the field")
+        XCTAssertTrue(center.contains("1.17.0 (Karte 1E22D7E9, additiv): summary von getCommandCenter"))
     }
 }

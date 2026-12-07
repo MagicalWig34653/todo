@@ -336,6 +336,15 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Der Knopf in der Sperr-Box heißt „Zusammengeführt? Neu vorschlagen“ und steht bei jeder Sperre mit Server-Änderung, auch ohne offenen PR (nach dem Merge ist der Plan noch derselbe, der Knopf ist der Weg weiter). Keine zweite Lösung: derselbe `repropose`-Weg.
 - Grund: „Als Pull Request holen“ öffnet den PR gegen den Standard-Branch. Vom alten Branch geplant, fehlte der Merge im neuen Vorschlag, die Sperre kam wieder (N1).
 
+## Agent zieht eigene Anfragen zurück (06.12.2026, Karte 5E80AD8D)
+
+- Entscheidung:
+  - MCP `withdraw_action_request {id}`: nur Anfragen der eigenen Verbindung (fremde: `not_found`), nur `pending` (sonst `not_pending`), danach Zustand `withdrawn` (Textspalte, **keine Migration**, Rückwärtsweg: Wert bleibt harmlos). Erneutes Zurückziehen ist unschädlich; Bestätigen/Ablehnen danach ist `409 already_decided`. Verbindungs-Anmeldung wertet `withdrawn` wie abgelehnt. Kein REST-Pfad: die Person entscheidet über confirm/reject.
+  - **Keine zweite Sammelanfrage:** Die Bündelung gibt es seit Karte E0BAE513 (Löschanfragen je Verbindung, Karte und Art, `DeletionBundles`); ein erster Entwurf mit eigener Sammelzeile wurde deshalb verworfen. Bündel und Zähler zeigen nur `pending`, zurückgezogene verschwinden also von selbst.
+  - Keine Obergrenze offener Anfragen (im Auftrag optional): Das Bündel entschärft die Flut, ein hartes Limit würde Agenten Aufgaben verwehren.
+- Offen: Kartenübergreifendes Bündeln wäre eine Erweiterung von `DeletionBundles`, nur auf Wunsch des Brains.
+- Grund: Die Brain-Verbindung hatte 49 offene `delete_attachment`-Anfragen, die der Agent nicht zurücknehmen konnte.
+
 ## Flaky ProjectGroupTests: MariaDB-Sperrreihenfolge (06.12.2026, Karte 37502186)
 
 - Entscheidung:
@@ -353,3 +362,36 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Entscheidung: Ein 401 beim Gesprächsstart heißt „Nicht mehr angemeldet“ und schickt zur Anmeldung. Ein Neuversuch wird nach jedem Fehler angeboten, außer ohne Recht, bei altem Server und ohne Anmeldung (PWA und App gleich). Die Fehlerseite hat je Fehlerart einen eigenen Titel; Fachwörter (WebSocket, Proxy, Vorschaltung) stehen nicht im Text, der Code bleibt als „Technik: Code …“.
 - Grund: Die Funktion ist für alle Nutzer, nicht für Betreiber. Ein 401 ist keine Serverstörung, ein Neuversuch hilft dort nicht.
 
+## Reiter „Chat“ im Projekt (06.12.2026, Karte 1E22D7E9, Baukarte 10a PWA, ADR 0050)
+
+- Entscheidung:
+  - Der Reiter „Chat“ ist der eine Ort für Projekt-Chat und Kartengespräche. Kopfknopf „Kommentare“ und Kommentar-Dialog entfallen; `/project/<id>/comments` leitet auf `/chat` um.
+  - Projekt-Chat schreiben ab „Bearbeiten“ (Linos Antwort 4.12.), Kartengespräche ab „Kommentieren“, Rückfragen sieht jede Rolle. Der Server erzwingt es (`ProjectCommentService.create`).
+  - Gelesen-Stand je Konto und Gespräch (`chat_reads`), Basis `chat_baseline`: beim Ausrollen ist nichts „neu“.
+  - Verweise im Text als `#[Titel](task:<id>)` und `@[Name](user:<id>)`; `@` löst die Mitteilung aus (Kategorie `mentions`, Standard an). Antworten in eigenen Kartengesprächen: Kategorie `comments` jetzt Standard an. Projekt-Chat je Projekt zuschaltbar (`chat_prefs`).
+  - Vertrag `contracts/chat.yaml`; MCP `list_chat_threads`.
+- Grund: Linos sieben Antworten vom 4.12. (Konzept §10.0). Eine Rechteprüfung auf dem Server, keine zweite in der PWA.
+- Offen: „Rolle ‚Bearbeiten‘/‚Kommentieren‘ anfragen“ fehlt; es gibt noch keinen Anfrageweg für Rollen im Server (nur der Hinweistext steht da).
+
+## Chat 10a Nachbesserung 2. Runde (07.12.2026, Abnahme f-da2e60b0, N1–N7)
+
+- Rollenanfragen erscheinen der Verwaltung (Rolle „manage“) als Karte in „Für dich › Braucht dich“ mit „Rolle vergeben“ (bestehender Grant-Weg) und „Ablehnen“; weiter keine Push-Mitteilung (offen, wie bei Zugriffsanfragen); die Zahl am Eintrag „Für dich“ und „n warten auf dich“ zählen sie mit (`summary.pendingRoleRequests`, Nachbesserung 3).
+- Projektzeile: „n neu“ bleibt ausgeschrieben; wird es eng, werden die zwei Marken zu einer Summe, danach weicht der Eigentümername, dann die Aufgabenzahl. Der Projektname wird nie gekürzt (E2E-Zusicherung in der Bildserie).
+- Die Personenzahl im Kopf des Projekt-Chats kommt vom Server (`readerCount`), weil das Verzeichnis nur Personen mit Bearbeiten-Recht liefert.
+
+## Chat 10a Nachbesserung (07.12.2026, Karte 1E22D7E9, Abnahme f-5270e5cd, ADR 0050 Nachtrag)
+
+- Entscheidung:
+  - **Rollenanfrage** ohne neuen Freigabeweg: `POST /v1/projects/{id}/chat/role-request` legt eine offene Anfrage je Person und Projekt an (`chat_role_requests`) und schreibt `role.requested` ins Projektprotokoll. Wer das Projekt verwaltet, erteilt die Rolle im bestehenden Freigabedialog; die Anfrage zählt dann als beantwortet (kein eigener Zustand „angenommen/abgelehnt“). Es gibt keine zweite Rechteprüfung.
+  - **Mitteilungsschalter** `notifyMentions` und `notifyReplies` je Konto und Projekt (Standard an) in `chat_prefs`, neben `notifyProjectChat`. Die Push-Kategorien `mentions`/`comments` bleiben die globale Obergrenze; der Projektschalter schaltet nur ab.
+  - **„Deine Entscheidung“** nur, wenn die Rückfrage an die Person selbst gerichtet ist (`assigneeID == ich`); ohne Zuweisung „eine Entscheidung“. Der Fragesteller trägt „(Agent)“ nur, wenn er kein `Person` ist.
+  - **Ereigniszeilen** im Projekt-Chat kommen aus dem vorhandenen Projektprotokoll (`GET /v1/activity`), nur Review angefragt, Rückfrage gestellt und Karte erledigt (nur wenn die Karte jetzt erledigt ist); kein neuer Server-Speicher. **„Karte ohne Zugriff“** zeigt ein #-Verweis, dessen Karte `GET /v1/tasks/{id}` mit 403/404 beantwortet.
+  - „Für dich“ zeigt eine Summe (die Achtecke-Markierung sagt nur, dass etwas blockiert).
+- Grund: Befunde B1 bis B10 der Abnahme f-5270e5cd; keine zweite Lösung neben den vorhandenen Wegen (Protokoll, Freigabedialog, Push-Kategorien).
+- Offen: eine Push-Mitteilung an Verwalter bei einer Rollenanfrage gibt es nicht (nur das Projektprotokoll); wenn Lino das will, ist es ein eigener Schritt.
+
+## Chat 10a Nachbesserung 4 (07.12.2026, Karte 1E22D7E9, Abnahme f-da2e60b0 Runde 3)
+
+- Entscheidung: Die Zeile „Jetzt · n warten auf dich“ auf „Für dich“ zählt offene Rollenanfragen (`summary.pendingRoleRequests`) mit, damit Marke und Zeile dieselbe Zahl zeigen. Kein zweiter Zähler; Bestätigungen, Zugriffsanfragen und Pläne bleiben wie bisher nur an der Marke.
+- Entscheidung: `pendingRoleRequests` gehört im Vertrag `command-center.yaml` 1.17.0 zur Antwort von `getCommandCenter`, der Tagesbericht liefert es nicht.
+- Grund: Befunde R4 und R5 der Abnahme f-da2e60b0 (Runde 3).

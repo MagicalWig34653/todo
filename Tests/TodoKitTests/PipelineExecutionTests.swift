@@ -880,7 +880,7 @@ final class PipelineExecutionTests: XCTestCase {
         }
         XCTAssertTrue(read("contracts/oauth-mcp.yaml").contains("version: 1.40.0"))
         XCTAssertTrue(read("contracts/oauth-mcp.yaml").contains("start_pipeline_execution"))
-        XCTAssertEqual(AgentManual.version, "1.90.0")
+        XCTAssertEqual(AgentManual.version, "1.92.0")
         XCTAssertTrue(AgentManual.markdown.contains("`start_pipeline_execution`"))
         XCTAssertTrue(read("docs/MCP-PARITAET.md").contains("start_pipeline_execution"))
     }
