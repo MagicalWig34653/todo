@@ -365,7 +365,7 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 
 ## Chat 10a Nachbesserung 2. Runde (07.12.2026, Abnahme f-da2e60b0, N1–N7)
 
-- Rollenanfragen erscheinen der Verwaltung (Rolle „manage“) als Karte in „Für dich › Braucht dich“ mit „Rolle vergeben“ (bestehender Grant-Weg) und „Ablehnen“; weiter keine Push-Mitteilung (offen), und die Zahl am Eintrag „Für dich“ zählt sie nicht mit.
+- Rollenanfragen erscheinen der Verwaltung (Rolle „manage“) als Karte in „Für dich › Braucht dich“ mit „Rolle vergeben“ (bestehender Grant-Weg) und „Ablehnen“; weiter keine Push-Mitteilung (offen, wie bei Zugriffsanfragen); die Zahl am Eintrag „Für dich“ und „n warten auf dich“ zählen sie mit (`summary.pendingRoleRequests`, Nachbesserung 3).
 - Projektzeile: „n neu“ bleibt ausgeschrieben; wird es eng, werden die zwei Marken zu einer Summe, danach weicht der Eigentümername, dann die Aufgabenzahl. Der Projektname wird nie gekürzt (E2E-Zusicherung in der Bildserie).
 - Die Personenzahl im Kopf des Projekt-Chats kommt vom Server (`readerCount`), weil das Verzeichnis nur Personen mit Bearbeiten-Recht liefert.
 

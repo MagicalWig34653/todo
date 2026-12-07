@@ -138,7 +138,7 @@
 		<div class={['bg-background overflow-hidden rounded-xl border', twoPane ? 'grid h-[min(46rem,calc(100dvh-23rem))] min-h-[22rem] grid-cols-[minmax(15rem,20rem)_1fr]' : '']}>
 			{#if twoPane || !opened}
 				<aside class={['flex min-h-0 flex-col gap-3 p-2', twoPane ? 'border-r' : 'overflow-y-auto']}>
-					<div class={['flex flex-col gap-3', twoPane && 'min-h-0 flex-1 overflow-y-auto']}>
+					<div class={['flex flex-col gap-3', twoPane && 'chat-scroll min-h-0 flex-1 overflow-y-auto']} data-testid="chat-thread-scroll">
 					<ChatThreadList threads={data.threads} selectedKey={selected.key} {filter} selfName={auth.user?.displayName} onfilter={(f) => (filter = f)} onpick={pick} />
 					</div>
 					<fieldset class="mt-auto shrink-0 flex flex-col gap-1 px-2.5 py-2 text-sm">
@@ -163,3 +163,14 @@
 		</div>
 	{/if}
 </div>
+
+<style>
+	/* Scroll hint: a soft shadow at the edge that still has more entries behind it (R2); gone when everything fits. */
+	.chat-scroll {
+		background:
+			linear-gradient(var(--color-background) 30%, transparent) center top / 100% 2rem no-repeat local,
+			linear-gradient(transparent, var(--color-background) 70%) center bottom / 100% 2rem no-repeat local,
+			radial-gradient(farthest-side at 50% 0, color-mix(in oklab, var(--color-foreground) 22%, transparent), transparent) center top / 100% 0.6rem no-repeat scroll,
+			radial-gradient(farthest-side at 50% 100%, color-mix(in oklab, var(--color-foreground) 22%, transparent), transparent) center bottom / 100% 0.6rem no-repeat scroll;
+	}
+</style>

@@ -247,8 +247,18 @@ test('event lines in the project chat and "Karte ohne Zugriff" for a card of a f
 	await expect(a.getByTestId('chat-chip-denied')).toHaveCount(0);
 });
 
+/** The number at "Für dich" (sidebar, phone tab bar) as the owner sees it after a reload; 0 when there is no mark. */
+async function forYouNumber(p: Page): Promise<number> {
+	await p.reload();
+	await expect(p.getByRole('main')).toBeVisible();
+	const mark = p.getByTestId(/^(nav-mark-forYou|tab-attention)$/).first();
+	await p.waitForTimeout(800);
+	return (await mark.count()) === 0 ? 0 : Number(((await mark.innerText()).match(/\d+/) ?? ['0'])[0]);
+}
+
 test('a blocked role has a way forward: "Rolle anfragen" (B3)', async () => {
 	await grant('read');
+	const before = await forYouNumber(a);
 	await openChatTab(b);
 	await expect(b.getByTestId('chat-role-request')).toHaveText('Rolle ‚Bearbeiten‘ anfragen');
 	await thread(b, 'Deploy prüfen').click();
@@ -266,6 +276,10 @@ test('a blocked role has a way forward: "Rolle anfragen" (B3)', async () => {
 	// The owner sees who asked in the project activity.
 	const feed = (await api(a, 'get', `/v1/activity?projectID=${projectID}`)) as { items: { kind: string; actorID: string }[] };
 	expect(feed.items.some((i) => i.kind === 'role.requested' && i.actorID.toLowerCase() === bID.toLowerCase())).toBeTruthy();
+	// R1: the open request counts at "Für dich" (sidebar / tab bar) and in "n warten auf dich", not only inside the list.
+	await expect.poll(() => forYouNumber(a), { message: 'number at "Für dich" with an open role request' }).toBeGreaterThan(before);
+	const counted = await forYouNumber(a);
+	expect(counted).toBe(before + 1);
 	// N1: the owner finds the request under "Für dich" in words and grants the role with one click.
 	await a.goto('/for-you');
 	const ask = a.getByTestId('role-ask').filter({ hasText: 'Ben Gast bittet um die Rolle ‚Bearbeiten‘' });
@@ -273,6 +287,8 @@ test('a blocked role has a way forward: "Rolle anfragen" (B3)', async () => {
 	await expect(ask).toContainText('in Chatraum');
 	await ask.getByTestId('role-ask-grant').click();
 	await expect(a.getByTestId('role-ask')).toHaveCount(0);
+	// Granted: one less than with the open request (other numbers, e.g. read chats, may have moved in between).
+	await expect.poll(() => forYouNumber(a), { message: 'granted: the request no longer counts' }).toBeLessThan(counted);
 	const after = (await api(b, 'get', `/v1/projects/${projectID}/chat/role-request`)) as { role?: string | null };
 	expect(after.role ?? null).toBeNull();
 	// Granted: the button is gone and writing works.
@@ -334,6 +350,16 @@ test('pictures: tab Chat in all states', async () => {
 		await p.waitForTimeout(400);
 		await p.screenshot({ path: `${SHOTS}/${name}-${size.n}-${scheme === 'light' ? 'hell' : 'dunkel'}.png` });
 	};
+	/** The message that holds `inner` with some room around it: its own picture, not a second copy of the whole page (R3). */
+	const shotMessage = async (p: Page, inner: string, name: string, scheme: 'light' | 'dark', size: { n: string; w: number; h: number }) => {
+		await p.emulateMedia({ colorScheme: scheme });
+		const msg = p.getByTestId('chat-message').filter({ has: p.getByTestId(inner) }).first();
+		await msg.scrollIntoViewIfNeeded();
+		await p.waitForTimeout(400);
+		const box = (await msg.boundingBox())!;
+		const x = Math.max(0, box.x - 16), y = Math.max(0, box.y - 16);
+		await p.screenshot({ path: `${SHOTS}/${name}-${size.n}-${scheme === 'light' ? 'hell' : 'dunkel'}.png`, clip: { x, y, width: Math.min(size.w - x, box.width + 32), height: Math.min(size.h - y, box.height + 32) } });
+	};
 	const open = async (p: Page, pid: string) => {
 		await p.goto(`/project/${pid}/chat`);
 		await expect(chat(p)).toBeVisible();
@@ -388,7 +414,7 @@ test('pictures: tab Chat in all states', async () => {
 				await shot(b, `rolle-${role === 'read' ? 'lesen' : 'kommentieren'}-projekt-chat`, scheme, size);
 				if (role === 'read') {
 					await expect(b.getByTestId('chat-chip-denied').first()).toBeVisible();
-					await shot(b, 'karte-ohne-zugriff', scheme, size);
+					await shotMessage(b, 'chat-chip-denied', 'karte-ohne-zugriff', scheme, size);
 				}
 				if (phone) await b.getByTestId('chat-back').click();
 				await thread(b, 'Einladungen verschicken').click();
