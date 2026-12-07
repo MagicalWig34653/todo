@@ -15,6 +15,8 @@
 	let pick = $state('');
 	let busy = $state(false);
 	let info = $state<string | null>(null);
+	/** Which panel the confirmation belongs to: it stands next to what was just done. */
+	let infoAt = $state<'accounts' | 'runner'>('accounts');
 
 	const candidates = $derived(overview ? grantableUsers(users, overview.accounts) : []);
 
@@ -26,9 +28,10 @@
 	}
 	onMount(load);
 
-	async function run(action: () => Promise<unknown>, message: string) {
+	async function run(action: () => Promise<unknown>, message: string, at: 'accounts' | 'runner' = 'accounts') {
 		busy = true;
 		info = null;
+		infoAt = at;
 		if (await attempt(action, load)) {
 			info = message;
 			await load();
@@ -43,7 +46,7 @@
 </script>
 
 <Panel title={t('settings.verwaltung-assistent')} description={t('assistantChat.admin.hint')}>
-	{#if info}<p class="text-sm" role="status" data-testid="assistant-admin-info">{info}</p>{/if}
+	{#if info && infoAt === 'accounts'}<p class="text-sm" role="status" data-testid="assistant-admin-info">{info}</p>{/if}
 	<h3 class="text-sm font-semibold">{t('assistantChat.admin.accounts')}</h3>
 	{#if overview === null}
 		<p class="text-muted-foreground text-sm" role="status">{t('assistantChat.admin.loading')}</p>
@@ -99,7 +102,7 @@
 							data-testid="assistant-admin-share"
 							onchange={(e) => {
 								const on = e.currentTarget.checked;
-								void run(() => api.shareAssistantRunner(r.deviceID, on), t(on ? 'assistantChat.admin.runnerShared' : 'assistantChat.admin.runnerUnshared', { name: r.name }));
+								void run(() => api.shareAssistantRunner(r.deviceID, on), t(on ? 'assistantChat.admin.runnerShared' : 'assistantChat.admin.runnerUnshared', { name: r.name }), 'runner');
 							}}
 						/>
 						<span>{t('assistantChat.admin.runnerShare')}</span>
@@ -107,6 +110,7 @@
 				</li>
 			{/each}
 		</ul>
+		{#if info && infoAt === 'runner'}<p class="text-sm" role="status" data-testid="assistant-admin-runner-info">{info}</p>{/if}
 	{/if}
 </Panel>
 

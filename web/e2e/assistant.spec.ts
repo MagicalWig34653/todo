@@ -98,13 +98,41 @@ async function shots(p: Page, name: string) {
 	await p.emulateMedia({ colorScheme: 'light' });
 }
 
-/** Pictures of a page outside the panel; `focus` is scrolled into the middle so nothing hides it behind the tab bar. */
-async function pageShots(p: Page, name: string, focus: import('@playwright/test').Locator) {
+/** On the phone the full-screen column does not say whose account it is: the picture shows the account's start page ("V" in
+ * the header, only the own project) next to the answer. The labels sit outside the app's screenshots. */
+async function vatyPhoneShots(p: Page) {
+	const sheet = await p.context().newPage();
+	for (const scheme of ['light', 'dark'] as const) {
+		await p.setViewportSize({ width: 390, height: 844 });
+		await p.emulateMedia({ colorScheme: scheme });
+		await p.waitForTimeout(200);
+		const answer = await p.screenshot();
+		await panel(p).getByTestId('assistant-back').click();
+		await expect(panel(p)).toHaveCount(0);
+		await p.waitForTimeout(300);
+		const start = await p.screenshot();
+		await p.getByTestId('assistant-open-phone').click();
+		await expect(panel(p).getByTestId('assistant-source')).toBeVisible();
+		const fig = (title: string, png: Buffer) => `<figure style="margin:0"><figcaption style="height:44px">${title}</figcaption><img width="390" height="844" style="border:1px solid #888" src="data:image/png;base64,${png.toString('base64')}"></figure>`;
+		await sheet.setViewportSize({ width: 820, height: 912 });
+		await sheet.setContent(`<body style="margin:0;padding:12px;display:flex;gap:12px;font:600 15px system-ui;background:${scheme === 'light' ? '#e5e7eb;color:#111' : '#374151;color:#fff'}">${fig('1 · Vatys Konto (kein Verwalter): „V“ oben rechts', start)}${fig('2 · Vatys Antwort nach der Freigabe', answer)}</body>`);
+		await sheet.screenshot({ path: `${SHOTS}/assistent-vaty-antwort-handy-${scheme === 'light' ? 'hell' : 'dunkel'}.png` });
+	}
+	await sheet.close();
+	await p.setViewportSize({ width: 1280, height: 853 });
+	await p.emulateMedia({ colorScheme: 'light' });
+}
+
+/** Pictures of a page outside the panel; `focus` is scrolled into the middle (or below the header with `start`) so nothing hides it. */
+async function pageShots(p: Page, name: string, focus: import('@playwright/test').Locator, block: 'center' | 'start' = 'center') {
 	for (const size of SIZES) {
 		await p.setViewportSize({ width: size.w, height: size.h });
 		for (const scheme of ['light', 'dark'] as const) {
 			await p.emulateMedia({ colorScheme: scheme });
-			await focus.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+			await focus.evaluate((el, b) => {
+				(el as HTMLElement).style.scrollMarginTop = '72px';
+				el.scrollIntoView({ block: b });
+			}, block);
 			await p.waitForTimeout(250);
 			await p.screenshot({ path: `${SHOTS}/${name}-${size.n}-${scheme === 'light' ? 'hell' : 'dunkel'}.png` });
 		}
@@ -352,6 +380,8 @@ test('one released runner answers Vaty, only with what Vaty may read (concept 10
 	await expect(a.getByTestId('assistant-admin-account').filter({ hasText: 'Vaty' })).toBeVisible();
 
 	// Not released yet: Vaty is told what is missing.
+	const garden = ((await api(c, 'post', '/v1/projects', { name: 'Garten' })) as { id: string }).id;
+	const hedge = ((await api(c, 'post', '/v1/tasks', { projectID: garden, title: 'Hecke schneiden' })) as { id: string }).id;
 	await c.goto('/projects');
 	await c.getByTestId('assistant-toggle').click();
 	await panel(c).getByTestId('assistant-suggestion').first().click();
@@ -362,17 +392,20 @@ test('one released runner answers Vaty, only with what Vaty may read (concept 10
 	await heartbeat();
 	await a.reload();
 	await a.getByTestId('assistant-admin-share').check();
-	await expect(a.getByTestId('assistant-admin-info')).toContainText('antwortet jetzt auch für die anderen Konten');
-	await pageShots(a, 'assistent-verwaltung', a.getByTestId('assistant-admin-runners'));
+	// The confirmation stands next to the checkbox that caused it.
+	await expect(a.getByTestId('assistant-admin-runner-info')).toContainText('antwortet jetzt auch für die anderen Konten');
+	await pageShots(a, 'assistent-verwaltung', a.getByRole('heading', { name: 'Assistent', exact: true }), 'start');
 
-	const garden = ((await api(c, 'post', '/v1/projects', { name: 'Garten' })) as { id: string }).id;
-	await api(c, 'post', '/v1/tasks', { projectID: garden, title: 'Hecke schneiden' });
 	const job = await claim();
 	expect(job.prompt).not.toContain('Akzentfarbe je Nutzer');
-	expect((await result(job, { ok: true, text: 'Heute wartet nichts auf dich.' })).ok()).toBeTruthy();
-	await expect(panel(c)).toContainText('Heute wartet nichts auf dich.', { timeout: 10_000 });
+	const ref = `#${hedge.slice(0, 8).toLowerCase()}`;
+	expect(job.prompt).toContain(ref);
+	expect((await result(job, { ok: true, text: `Bei dir ist eine Karte offen: Hecke schneiden (${ref}).` })).ok()).toBeTruthy();
+	await expect(panel(c)).toContainText('Bei dir ist eine Karte offen', { timeout: 10_000 });
+	await expect(panel(c).getByTestId('assistant-source')).toHaveText(['# Hecke schneiden']);
 	await expect(panel(c)).toContainText('Läuft über den Runner · ohne Begrenzung');
 	await shots(c, 'assistent-vaty-antwort');
+	await vatyPhoneShots(c);
 });
 
 test('beside an open card the assistant stays usable and refers to the card (concept 10.4)', async () => {

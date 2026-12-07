@@ -51,5 +51,5 @@
    - Schritt 2 `5xx`: Server-Protokoll ansehen (Migration `voice_conversations` gelaufen? Secret `todo_openai_key` gesetzt?). Deploy-Bedarf.
    - Schritt 3 `FEHLER 502/503/521`: in Zoraxy für `todo.linolaske.de` WebSocket-Unterstützung einschalten und das Zeitlimit auf mindestens 35 min setzen (`docs/BETRIEB.md`).
    - Schritt 4 `ended (fehler)`: der Server erreicht OpenAI nicht (Schlüssel, Internetausgang).
-4. **Erfolg erkennt er daran:** das Skript endet mit „alles ok, die App kommt bis zum ersten Ton“ (Exit 0). Erst dann TestFlight-Build öffnen und „Gespräch“ tippen; ohne die neuen Meldungen (Build ab 40) sieht er bei einem Fehler weiter nur eine Sammelmeldung.
+4. **Erfolg erkennt er daran:** das Skript endet mit „alles ok, die App kommt bis zum ersten Ton“ (Exit 0). Erst dann TestFlight-Build öffnen und „Gespräch“ tippen; ohne die neuen Meldungen (ab Build 47) sieht er bei einem Fehler weiter nur eine Sammelmeldung.
 5. **Die neuen Fehlerblätter in der PWA** (Neuversuch, Titel je Fehlerart) gibt es live erst nach einem Deploy des Stands dieses Branches. Der Weg über „Gespräch“ in der Live-PWA zeigt vorher noch die alte Meldung („Der Server ist nicht erreichbar“).

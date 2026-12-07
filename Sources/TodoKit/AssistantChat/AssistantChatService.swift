@@ -8,7 +8,7 @@ struct AssistantStatusDTO: Content {
     let canAskLino: Bool
     /// Lino rejected the request of this account.
     let declined: Bool
-    /// A runner for the assistant is paired with this account at all (a runner only answers its own account, ADR 0051).
+    /// A runner answers this account at all: an own paired one or one an administrator released (ADR 0051).
     let paired: Bool
     /// A notification about the answer can actually reach this account (APNs on, a registered device, category on).
     let notify: Bool

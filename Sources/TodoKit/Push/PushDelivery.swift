@@ -335,9 +335,9 @@ struct PushDelivery: Sendable {
         }
     }
 
-    /// Who asks for which role in which project. These three are always named, whatever `showContent` says: without them
-    /// the manager cannot tell what waits (like the connection name of a sign-in confirmation).
-    static func roleRequestText(name: String, project: String, role: ProjectRole, german de: Bool) -> (title: String, body: String) {
+    /// Who asks for which role in which project, only with `showContent`; without it just that a request waits.
+    static func roleRequestText(name: String, project: String, role: ProjectRole, showContent: Bool, german de: Bool) -> (title: String, body: String) {
+        guard showContent else { return (de ? "Eine Rollenanfrage wartet auf dich" : "A role request is waiting for you", "") }
         let who = PushContent.clip(name, 60), where_ = PushContent.clip(project, 80)
         let asked = role == .edit ? (de ? "Bearbeiten" : "Edit") : (de ? "Kommentieren" : "Comment")
         return de ? ("Rollenanfrage: \(where_)", "\(who) fragt im Projekt „\(where_)“ die Rolle „\(asked)“ an.")
@@ -358,7 +358,8 @@ struct PushDelivery: Sendable {
         let name = try await displayNames([ask.userID], on: db)[ask.userID] ?? "?"
         let badge = prefs.badge ? await badge(for: user) : nil
         return try await fanOut(row, to: devices) { device in
-            let text = Self.roleRequestText(name: name, project: project.name, role: asked, german: PushContent.isGerman(device.locale))
+            let text = Self.roleRequestText(name: name, project: project.name, role: asked,
+                                            showContent: prefs.showContent, german: PushContent.isGerman(device.locale))
             return PushMessage(title: text.title, body: text.body, kind: "comment", taskID: nil, projectID: event.projectID,
                 subjectID: event.subjectID, badge: badge, threadID: event.projectID.uuidString, category: "TODO_ROLE_REQUEST",
                 priority: 10, ttl: 24 * 3600)

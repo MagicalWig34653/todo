@@ -377,7 +377,8 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 
 - Entscheidung:
   - Wer das Projekt verwaltet, bekommt eine Push-Mitteilung (nie die anfragende Person). Das ersetzt „keine Push-Mitteilung“ in den Chat-10a-Einträgen unten. Die Zeile „Jetzt“ bleibt (Frage 013114EF).
-  - Schalter ist die vorhandene Kategorie „Bestätigungen“; Person, Projekt und Rolle stehen auch ohne „Inhalte anzeigen“ im Text.
+  - Schalter ist die vorhandene Kategorie „Bestätigungen“.
+  - „Inhalte anzeigen“ gilt (07.12.2026, Frage B547FA58): aus = nur „Eine Rollenanfrage wartet auf dich“, an = Person, Projekt und Rolle. Grund: Linos Antwort; Sperrbildschirm und Apples Server sehen ohne Zustimmung keine Namen (ADR 0021).
   - Tipp öffnet in der heutigen App das Projekt (dort „Freigaben“); „Für dich“ der App kennt die Rollenkarte noch nicht (ADR 0021 Nachtrag).
 - Grund: Linos Antwort 7.12.; kein neuer Schalter und kein neuer Rechteweg.
 
@@ -429,6 +430,6 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 
 ## Telefon: gleiche zwei Knöpfe auf jeder Fehlerseite (07.12.2026, Karte EC801178, Abnahme f-1d429d18)
 
-- Entscheidung: PWA und App zeigen nach einem Fehler „Erneut versuchen“ (wo es helfen kann) und „Nachricht schreiben“. „Fertig“ steht nur nach einem normal beendeten Gespräch. Der Code heißt „Für den Betreiber: Code …“. Ersetzt die Beschriftungen aus dem Eintrag vom 6.12.
+- Entscheidung: PWA und App zeigen nach einem Fehler „Erneut versuchen“ (wo es helfen kann) und „Nachricht schreiben“. „Fertig“ steht nach einem normal beendeten Gespräch und bei „Nicht mehr angemeldet“ (abgemeldet lässt sich nichts schreiben). Der Code heißt „Für den Betreiber: Code …“. Ersetzt die Beschriftungen aus dem Eintrag vom 6.12.
 - Grund: Gleiche Störung, gleiches Verhalten; der Fehlertext bietet das Schreiben an, also gibt es dafür einen Knopf.
 
