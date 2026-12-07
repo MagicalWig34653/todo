@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 07.12.2026 – Chat 10b, Assistent über den Runner (`18182C9A`, f-958c4608)
+
+- Erledigt: Nachforderungen B1–B12 auf `k6/chat-10b-pwa` (PR #122) und `k6/runner-assistent` (todo-apple #49); echter Ablauf mit freigegebenem Runner belegt (`docs/belege/chat-10b-runner-e2e.md`).
+- Nächster Schritt: Abnahme und Merge; Server-Deploy und Runner-Installation bleiben bei Lino. Details in `docs/STATUS.md`.
+
 ## Checkpoint 05.12.2026 (27): Telefon T2-U, PWA-Gesprächsbildschirm (`C40D42B2`, f-c154d42a)
 
 - Erledigt: PR #42 (auf PR #35). Gesprächsbildschirm Variante A mit Kapsel, Fragen-Karte, Z0–Z11, Barge-in, Z10, Warnung und Grenze. E2E phone-call grün; Bilder hell/dunkel 390/1280 an der Karte.

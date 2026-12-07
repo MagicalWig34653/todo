@@ -1,13 +1,14 @@
 # Status
 
-## 07.12.2026: Chat 10b, Assistent in der Seitenleiste über den Runner (Karte `18182C9A`, Konzept `8085EBED` §10, Branch `k6/chat-10b-pwa`; kein Deploy)
+## 07.12.2026: Chat 10b, Assistent in der Seitenleiste über den Runner (Karte `18182C9A`, Konzept `8085EBED` §10, f-958c4608, Branch `k6/chat-10b-pwa`, PR #122; kein Deploy)
 
-- **Gebaut:** Server `Sources/TodoKit/AssistantChat` (Gespräche, Nachrichten, Warteschlange mit Lease/Generation, Zugangsliste, Anfrage „Bei Lino anfragen“, Prompt-Bau mit den vorhandenen Rechten, Ablauf nach 24 h), REST `/v1/assistant/*`, Verwaltung `/v1/admin/assistant-access` (der Pfad `/v1/admin/assistant` gehört dem API-Assistenten, ADR 0049), Runner-API `/v1/runner/assistant/*`, Vertrag `contracts/assistant-chat.yaml`, ADR 0051. PWA: Umschalter unter „Aufgabe erstellen“, rechte Spalte 380 px (Handy bildschirmfüllend), alle Zustände aus §10.12, Verwaltung unter Einstellungen › Verwaltung › Konten. Runner (Apple-Repo, Branch `k6/runner-assistent`, `26adffa`): `AssistantWorker`, Fähigkeit `assistent`, `todo-runner assistant-once`.
-- **Zugang:** Administratoren und eingetragene Konten; Lino trägt Vaty in der Verwaltung ein (die Migration kennt Vatys Konto nicht).
-- **Tests:** Swift gesamt 1615 grün (38 übersprungen), danach `AssistantChatTests` 26 grün (neu: keine Kurz-IDs im Antworttext, zuerst rot); vitest 1347 grün (`sideAssistant.test.ts` 22, zuerst rot: Modul fehlte); E2E `assistant.spec.ts` 12/12 mit echtem Backend (`scripts/web-check.sh assistant`); **echter Ablauf** `scripts/assistant-runner-e2e.sh` mit echtem `todo-runner` und echter `claude`-CLI: Frage ohne Runner wartet, nach dem Start des Runners antwortet claude mit Karte und Quellen-Chip, Gespräch in der Liste, Löschen.
-- **Bilder:** `docs/screenshots/chat-10b/` (40, hell/dunkel, Handy 390, Desktop 1280).
-- **Offen:** TestFlight entfällt (Apple-Quelltext der App nicht in diesem Repo; der Runner ist ein Binary, kein TestFlight-Build). Das echte Limit-Format der claude-CLI ist nur an Textformen getestet. Kommentieren und Aufträge ans Brain sind 10c. **Abweichung vom Konzept:** Es gibt noch keine Mitteilungen (weder an Lino bei einer Anfrage noch an die Person, wenn die wartende Antwort kommt) und keine Bestätigungsanfrage in „Für dich“; die Anfrage steht nur unter Verwaltung › Konten. Die Texte versprechen deshalb keine Mitteilung („Angefragt · Die Anfrage liegt bei Lino“). Letzter Stand: Swift gesamt 1617 grün, vitest 1349, E2E `assistant` 12, `project-chat` 14, `sidebar-attention` 6.
-
+- **Gebaut:** Server `Sources/TodoKit/AssistantChat` (Gespräche, Warteschlange mit Lease/Generation, Zugangsliste, Anfrage „Bei Lino anfragen“, Prompt-Bau mit den Rechten der fragenden Person, Ablauf nach 24 h), REST `/v1/assistant/*`, Verwaltung `/v1/admin/assistant-access`, Runner-API `/v1/runner/assistant/*`, Vertrag `contracts/assistant-chat.yaml`, ADR 0051. PWA: Umschalter in der Seitenleiste, rechte Spalte 380 px (Handy bildschirmfüllend), auch neben der offenen Karte, Zustände aus §10.12, Verwaltung unter Konten. Runner (todo-apple, PR #49, `9644f92`): `AssistantWorker`, Fähigkeit `assistent`, `claude --safe-mode --no-session-persistence`.
+- **Zugang:** nur Einträge der Assistentenliste (Verwalter-Merkmal allein reicht nicht). Die Migration und eine neue Installation tragen den ersten Verwalter ein; Vaty trägt Lino ein.
+- **Freigegebener Runner (§10.6):** Häkchen „Auch für die anderen Konten antworten“ (Verwaltung › Dein Runner). Er beantwortet dann alle Konten der Liste, jede Frage nur mit den Rechten der fragenden Person; auf dem Rechner bleibt nichts gespeichert.
+- **Mitteilungen:** Push-Kategorie `assistant` (Anfrage an Verwalter, Entscheidung, Antwort nach mehr als 20 s); offene Anfragen stehen in „Für dich“.
+- **Belege:** echter Ablauf mit echtem Runner und claude: `docs/belege/chat-10b-runner-e2e.md`; Bilder `docs/screenshots/chat-10b/` (hell/dunkel, Handy 390, Desktop 1280).
+- **Offen:** Kein TestFlight: Die Änderung enthält keinen App-Code, und der Server ist nicht deployt. Das Limit-Format der claude-CLI ist nur an Textformen geprüft. Kommentieren und Aufträge ans Brain sind 10c.
+- **Nächster Schritt:** Abnahme, Merge PR #122 und todo-apple #49, Server-Deploy (Lino), danach neuen Runner auf Linos Mac installieren und freigeben.
 
 ## 07.12.2026: Chat 10a Nachbesserung 4 (Karte `1E22D7E9`, Abnahme f-da2e60b0 Runde 3, Branch `k7/chat-10a-nachbesserung-3`; kein Deploy)
 
@@ -55,6 +56,21 @@
 - Tests: Swift komplett 1584 (1 roter Test erwartete den alten Standardwert „Kommentar-Mitteilungen aus“, angepasst, dann grün); vitest 1316 grün; E2E mit echtem Backend `project-chat` 10/10, `passkey-flow` 21/21 und die Specs navigation, ui-nav, project-tabs, for-you, sidebar-attention, permissions, connection-requests, cold-start-requests grün.
 - Bilder hell/dunkel, Handy 390 und Desktop 1280: `docs/screenshots/1e22d7e9/` (34 Dateien, vom E2E erzeugt).
 - Offen: Knopf „Rolle anfragen“ (kein Anfrageweg im Server), Apple-App (Karte 9D7426AB), Assistent (10b/10c).
+
+## 06.12.2026: Telefon, Soll/Ist und „Verbindung nicht möglich“ (Karten `EC801178`, `AB95EE20`, f-080b9ae2, Branch `k8/telefon-0612-diagnose`; kein Deploy, kein TestFlight)
+
+- Stand: `docs/telefon-t2/SOLL-IST-0612.md` (13 Punkte), `docs/telefon-t2/DIAGNOSE-0612.md` (Ursache eingegrenzt, nicht live bewiesen), PWA zeigt je Fehlerart eigenen Text + Code, `scripts/telefon-diagnose.py`. App-Seite in `todo-apple`, Branch `k8/telefon-0612-diagnose-app`.
+- Tests: vitest 1281 grün, E2E `phone-call` 13/13 grün (neue Fälle vorher rot), TodoCore siehe App-Repo.
+- Offen: Live-Ursache braucht Linos Sitzung (PWA „Gespräch“ drücken oder Skript); Build 40 und Deploy nur mit Freigabe; `vite.config.ts` ohne `ws: true` im Dev-Proxy.
+
+## 06.12.2026 Nachforderung f-080b9ae2 (Karten `EC801178`, `AB95EE20`, Branch `k8/telefon-0612-diagnose`; kein Deploy)
+
+- **PWA:** 401 beim Start heißt „Nicht mehr angemeldet“ (ohne Neuversuch, wie die App); Titel je Fehlerart statt „Gespräch beendet“; Texte ohne Fachwörter (WebSocket, Proxy, Vorschaltung, Protokoll); „Noch einmal versuchen“ auf der Fehlerseite. Commits `c7aa6eae`, danach Fix und Bild „kein Netz“.
+- **Diagnose:** Außenprobe ohne Token im Skript; Befund und Handlungsfolge für Lino in `docs/telefon-t2/DIAGNOSE-0612.md` (Live-Ursache weiter nicht bewiesen, braucht Linos Token).
+- **Tests:** vitest 1281 grün; E2E `phone-call` 15/15 grün (neu: 401, kein Netz; Neuversuch).
+- **App:** siehe Apple-Repo Branch `k8/telefon-0612-fehlertexte-app` (Fehlerblätter, Neuversuch auch nach abgebrochenem Gespräch).
+- Nächster Schritt: Deploy-Entscheidung und Zoraxy-Prüfung bei Lino.
+
 
 ## 06.12.2026: „Neu vorschlagen“ nach dem PR-Merge (Karte `5CBCED96`, Abnahme f-84961703 N1–N3, Branch `k5/deploy-neu-vorschlagen`; kein Deploy)
 
