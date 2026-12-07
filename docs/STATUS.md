@@ -1,6 +1,5 @@
 # Status
 
-
 ## 07.12.2026: Chat 10a Nachbesserung 4 (Karte `1E22D7E9`, Abnahme f-da2e60b0 Runde 3, Branch `k7/chat-10a-nachbesserung-3`; kein Deploy)
 
 - **R4 eine Zahl auf „Für dich“:** die Zeile „Jetzt · n warten auf dich“ (`nowEntry`, `now.ts`) zählt die offene Rollenanfrage jetzt mit (`summary.pendingRoleRequests`), wie die Marke in Seitenleiste und Tableiste. Gleiche Zahl vor, mit und nach der Anfrage; Bilder `rollenanfrage-verwaltung-*` zeigen beide Zahlen (4 und 4). Nicht Teil dieses Schritts: Bestätigungen, Zugriffsanfragen und Pläne zählt nur die Marke (die Zeile weiter nicht). Die Aussage von Nachbesserung 3 „n warten auf dich zählen sie mit“ stimmt damit für Marke und Zeile.
@@ -47,6 +46,21 @@
 - Tests: Swift komplett 1584 (1 roter Test erwartete den alten Standardwert „Kommentar-Mitteilungen aus“, angepasst, dann grün); vitest 1316 grün; E2E mit echtem Backend `project-chat` 10/10, `passkey-flow` 21/21 und die Specs navigation, ui-nav, project-tabs, for-you, sidebar-attention, permissions, connection-requests, cold-start-requests grün.
 - Bilder hell/dunkel, Handy 390 und Desktop 1280: `docs/screenshots/1e22d7e9/` (34 Dateien, vom E2E erzeugt).
 - Offen: Knopf „Rolle anfragen“ (kein Anfrageweg im Server), Apple-App (Karte 9D7426AB), Assistent (10b/10c).
+
+## 06.12.2026: Telefon, Soll/Ist und „Verbindung nicht möglich“ (Karten `EC801178`, `AB95EE20`, f-080b9ae2, Branch `k8/telefon-0612-diagnose`; kein Deploy, kein TestFlight)
+
+- Stand: `docs/telefon-t2/SOLL-IST-0612.md` (13 Punkte), `docs/telefon-t2/DIAGNOSE-0612.md` (Ursache eingegrenzt, nicht live bewiesen), PWA zeigt je Fehlerart eigenen Text + Code, `scripts/telefon-diagnose.py`. App-Seite in `todo-apple`, Branch `k8/telefon-0612-diagnose-app`.
+- Tests: vitest 1281 grün, E2E `phone-call` 13/13 grün (neue Fälle vorher rot), TodoCore siehe App-Repo.
+- Offen: Live-Ursache braucht Linos Sitzung (PWA „Gespräch“ drücken oder Skript); Build 40 und Deploy nur mit Freigabe; `vite.config.ts` ohne `ws: true` im Dev-Proxy.
+
+## 06.12.2026 Nachforderung f-080b9ae2 (Karten `EC801178`, `AB95EE20`, Branch `k8/telefon-0612-diagnose`; kein Deploy)
+
+- **PWA:** 401 beim Start heißt „Nicht mehr angemeldet“ (ohne Neuversuch, wie die App); Titel je Fehlerart statt „Gespräch beendet“; Texte ohne Fachwörter (WebSocket, Proxy, Vorschaltung, Protokoll); „Noch einmal versuchen“ auf der Fehlerseite. Commits `c7aa6eae`, danach Fix und Bild „kein Netz“.
+- **Diagnose:** Außenprobe ohne Token im Skript; Befund und Handlungsfolge für Lino in `docs/telefon-t2/DIAGNOSE-0612.md` (Live-Ursache weiter nicht bewiesen, braucht Linos Token).
+- **Tests:** vitest 1281 grün; E2E `phone-call` 15/15 grün (neu: 401, kein Netz; Neuversuch).
+- **App:** siehe Apple-Repo Branch `k8/telefon-0612-fehlertexte-app` (Fehlerblätter, Neuversuch auch nach abgebrochenem Gespräch).
+- Nächster Schritt: Deploy-Entscheidung und Zoraxy-Prüfung bei Lino.
+
 
 ## 06.12.2026: „Neu vorschlagen“ nach dem PR-Merge (Karte `5CBCED96`, Abnahme f-84961703 N1–N3, Branch `k5/deploy-neu-vorschlagen`; kein Deploy)
 

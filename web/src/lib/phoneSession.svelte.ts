@@ -1,9 +1,11 @@
 import { api, ApiError } from './api.js';
 import { PhoneAudio } from './phoneAudio.js';
 import {
+	failureDetail,
 	failureOf,
 	initialView,
 	isEnded,
+	lostFailure,
 	reduce,
 	savedLocally,
 	streamURL,
@@ -31,6 +33,8 @@ export class PhoneSession {
 	private audio = new PhoneAudio((p) => (this.playing = p));
 	private lostAt = 0;
 	private closed = false;
+	/** The server has said something on the channel; before that, a lost channel means it never came up. */
+	private heard = false;
 	private endTimer: ReturnType<typeof setTimeout> | null = null;
 
 	async start() {
@@ -38,7 +42,7 @@ export class PhoneSession {
 			this.conversation = await api.startConversation();
 		} catch (e) {
 			const err = e instanceof ApiError ? e : new ApiError(0);
-			return this.fail(err.status === 0 ? 'unreachable' : failureOf(err.status, err.reason));
+			return this.fail(failureOf(err.status, err.reason), failureDetail(err.status));
 		}
 		if (this.conversation.usage) this.view = { ...this.view, usage: this.conversation.usage };
 		try {
@@ -73,7 +77,7 @@ export class PhoneSession {
 			this.audio.stop();
 			this.view = { ...this.view, reconnecting: true };
 		}
-		if (now - this.lostAt >= RECONNECT_WINDOW_MS) return this.fail('disconnected');
+		if (now - this.lostAt >= RECONNECT_WINDOW_MS) return this.fail(lostFailure(this.heard));
 		setTimeout(() => this.connect(), RECONNECT_PAUSE_MS);
 	}
 
@@ -84,6 +88,7 @@ export class PhoneSession {
 		} catch {
 			return;
 		}
+		this.heard = true;
 		if (msg.type === 'audio' && typeof msg.audio === 'string') return this.audio.play(msg.audio);
 		if (msg.type === 'stop') this.audio.stop();
 		this.view = reduce(this.view, msg);
@@ -94,8 +99,8 @@ export class PhoneSession {
 		if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg));
 	}
 
-	private fail(failure: PhoneFailure) {
-		this.view = { ...this.view, failure, state: 'Z11', reconnecting: false };
+	private fail(failure: PhoneFailure, detail: string | null = null) {
+		this.view = { ...this.view, failure, failureDetail: detail, state: 'Z11', reconnecting: false };
 		this.finishLocally();
 	}
 
