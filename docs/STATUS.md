@@ -19,6 +19,12 @@
 - **Offen bis Karte F23E453D (Abnahme f-958c4608 B1, Brain-Entscheidung 7B4DCABF, Konzept §10.10):** Die Mitteilungen des Assistenten kommen als APNs in die Apple-App. Die App kennt weder Assistent noch Anfrage, ein Tipp öffnet sie nur allgemein; Antwort und Anfrage findet man bis dahin in der PWA (Seitenleiste „Assistent“, „Für dich“).
 - **Nächster Schritt:** Abnahme, Merge PR #122 und todo-apple #49, Server-Deploy (Lino), danach neuen Runner auf Linos Mac installieren und freigeben.
 
+## 07.12.2026: Nachtrag Telefon-Einstieg, Umbruch bei 200 % Schrift (Karte `18ADA170`, f-9d040173)
+
+- PR #113 ist gemergt (`c7e85274`). Der E2E auf main war rot: `question-overflow` „For you: 200% font size“, der Knopftext an der Rückfrage wurde abgeschnitten.
+- Fix: Knopftext bricht an Karten und in der Seitenleiste um (`PhoneEntryButton.svelte`). Lokal erst rot nachgestellt, dann `question-overflow` 7/7 und `phone-entry` 8/8.
+- Lehre: Wer ein Bauteil auf „Für dich“ setzt, lässt vor dem Merge auch `question-overflow` laufen.
+
 ## 07.12.2026: Telefon-Einstieg auf aktuellen main, PR #113 (Karte `18ADA170`, f-9d040173; kein Deploy, kein TestFlight)
 
 - main dreimal eingemergt (`63e8fa26`, `5a5f71d7`, `1822e32f`; zuletzt PR #124, `phone-entry` 8/8 und `phone-call` 15/15 danach grün). Konflikt `phoneCall.ts`: `PhoneFocus`/`entryState` von hier, Fehlerarten (`PhoneFailure`) von main.

@@ -55,7 +55,7 @@
 		{#if !(variant === 'header' && compact)}
 			<span class="flex min-w-0 flex-col items-start">
 				<!-- Phone head: two lines, so "Assistent" fits beside it; below 360 px only the symbol and "Mac offline". -->
-				<span class={['min-w-0', variant === 'header' ? 'text-left min-[360px]:max-sm:w-[5.5rem] max-sm:text-xs max-sm:leading-[1.15] max-[359px]:sr-only sm:truncate' : 'truncate']}>{t(variant === 'card' ? 'phone.button.question' : 'phone.button')}</span>
+				<span class={['min-w-0', variant === 'header' ? 'text-left min-[360px]:max-sm:w-[5.5rem] max-sm:text-xs max-sm:leading-[1.15] max-[359px]:sr-only sm:truncate' : 'text-left [overflow-wrap:anywhere]']}>{t(variant === 'card' ? 'phone.button.question' : 'phone.button')}</span>
 				{#if variant === 'header' && phoneEntry.state === 'ready' && phoneEntry.macOffline}<span class="text-muted-foreground text-xs font-normal max-[359px]:sr-only" data-testid="phone-entry-mac">{t('phone.entry.note.macOfflineShort')}</span>{/if}
 			</span>
 		{/if}
