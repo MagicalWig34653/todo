@@ -280,7 +280,8 @@
 				{#if canRetry}
 					<Button size="lg" class="w-full" data-testid="phone-retry" onclick={retry}>{t('phone.retry')}</Button>
 				{/if}
-				<Button size="lg" variant={canRetry ? 'outline' : 'default'} class="w-full" onclick={onclose}>{t('phone.write')}</Button>
+				<!-- Signed out nothing can be written, so that screen only closes. -->
+				<Button size="lg" variant={canRetry ? 'outline' : 'default'} class="w-full" onclick={onclose}>{t(view.failure === 'signedOut' ? 'phone.done' : 'phone.write')}</Button>
 			{:else}
 				<Button size="lg" class="w-full" onclick={onclose}>{t('phone.done')}</Button>
 			{/if}
