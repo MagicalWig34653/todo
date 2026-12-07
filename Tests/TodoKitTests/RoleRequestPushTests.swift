@@ -81,6 +81,10 @@ final class RoleRequestPushTests: XCTestCase {
 
     func testTextNamesWhoProjectAndRoleAndTheTapOpensTheProject() async throws {
         let f = try await fixture(ownerLocale: "en-US"); defer { Task { await f.t.shutdown() } }
+        for a in [f.owner, f.manager] {
+            let on = try await f.t.json(.POST, "/v1/me/push-prefs", ["showContent": true], token: a.token)
+            XCTAssertEqual(on.status, .ok)
+        }
         try await ask(f, "edit")
         _ = try await f.worker.tick()
         let german = try XCTUnwrap(f.mock.requests.first { $0.deviceToken == managerToken })
@@ -97,6 +101,19 @@ final class RoleRequestPushTests: XCTestCase {
         let row = try await RoleRequest.query(on: f.t.app.db).first()
         XCTAssertEqual(root["subjectID"] as? String, row?.id?.uuidString)
         XCTAssertEqual((root["aps"] as? [String: Any])?["category"] as? String, "TODO_ROLE_REQUEST")
+    }
+
+    /// Without „Inhalte anzeigen“ (the default) nothing about who, where or which role leaves the server as text.
+    func testWithoutShowContentTheTextOnlySaysThatARequestWaits() async throws {
+        let f = try await fixture(ownerLocale: "en-US"); defer { Task { await f.t.shutdown() } }
+        try await ask(f, "edit")
+        _ = try await f.worker.tick()
+        XCTAssertEqual(recipients(f), [ownerToken, managerToken])
+        let german = try XCTUnwrap(f.mock.requests.first { $0.deviceToken == managerToken })
+        XCTAssertEqual(try alert(german), ["title": "Eine Rollenanfrage wartet auf dich", "body": ""])
+        let english = try XCTUnwrap(f.mock.requests.first { $0.deviceToken == ownerToken })
+        XCTAssertEqual(try alert(english), ["title": "A role request is waiting for you", "body": ""])
+        XCTAssertEqual(try payload(german)["projectID"] as? String, f.project.uppercased(), "the tap still opens the project")
     }
 
     func testSettingsOfThePersonApply() async throws {
