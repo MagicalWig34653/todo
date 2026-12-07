@@ -1,18 +1,21 @@
 import Fluent
 import Vapor
 
-/// Card E0BAE513: pending deletion requests of one connection for the same card and kind are one entry for the person.
+/// Card E0BAE513 / 5E80AD8D: pending deletion requests of one connection and kind, made close in time (gap at most
+/// `window`), are one entry for the person, whatever the card.
 /// Computed on read, so requests made one by one (before or without `delete_attachments`) are bundled as well. Each
 /// request keeps its own row, rights check and result.
 struct DeletionBundleDTO: Content {
     /// `attachmentID`/`mediaType` only for attachments, so the clients can show what would be deleted.
-    struct Item: Content { let id: UUID; let name: String; let createdAt: Date?; let attachmentID: UUID?; let mediaType: String? }
+    struct Item: Content { let id: UUID; let name: String; let createdAt: Date?; let attachmentID: UUID?; let mediaType: String?; let taskID: UUID; let taskTitle: String }
     let key: String
     let tool: String
     let projectID: UUID
     let projectName: String
     let taskID: UUID
     let taskTitle: String
+    /// How many cards the entries belong to (card 5E80AD8D: one bundle across cards); `taskID`/`taskTitle` name the newest.
+    let taskCount: Int
     let agentLabel: String?
     /// The reason(s) the agent gave; nil for single requests without one.
     let reason: String?
@@ -23,6 +26,9 @@ struct DeletionBundleDTO: Content {
 }
 
 enum DeletionBundles {
+    /// Two requests of one connection and kind belong together while the gap between neighbours is at most this long.
+    static let window: TimeInterval = 10 * 60
+
     /// Tool → the argument naming the deleted item.
     static let tools = ["delete_attachment": "attachmentID", "delete_comment": "commentID", "delete_criterion": "criterionID"]
 
@@ -47,11 +53,16 @@ enum DeletionBundles {
             if let id = c.id { found[id] = (c.taskID, excerpt(c.text)) }
         }
 
+        // `all` is newest first; a gap above `window` to the previous request of the same connection and kind opens a new bundle.
         var groups: [String: [(request: ActionRequest, taskID: UUID, name: String)]] = [:]
         var order: [String] = []
+        var open: [String: (key: String, last: Date)] = [:]
         for r in all {
             guard let id = target(r), let hit = found[id] else { continue }
-            let key = "\(r.grantID?.uuidString ?? "-")|\(hit.taskID.uuidString)|\(r.tool)"
+            let base = "\(r.grantID?.uuidString ?? "-")|\(r.tool)", at = r.createdAt ?? now
+            let key: String
+            if let o = open[base], o.last.timeIntervalSince(at) <= window { key = o.key } else { key = "\(base)|\(r.id?.uuidString ?? "")" }
+            open[base] = (key, at)
             if groups[key] == nil { order.append(key) }
             groups[key, default: []].append((r, hit.taskID, hit.name))
         }
@@ -59,17 +70,34 @@ enum DeletionBundles {
         let access = ProjectAccess(user: user, db: db)
         var bundles: [DeletionBundleDTO] = []
         var bundled = Set<UUID>()
+        var tasks: [UUID: (task: TodoTask, project: Project)?] = [:]
+        func reach(_ id: UUID) async -> (task: TodoTask, project: Project)? {
+            if let known = tasks[id] { return known }
+            var found: (task: TodoTask, project: Project)?
+            if let task = try? await access.task(id), let project = try? await access.project(task.projectID) { found = (task, project) }
+            tasks[id] = .some(found)
+            return found
+        }
         for key in order {
-            guard let rows = groups[key], rows.count > 1, let first = rows.first,
-                  let task = try? await access.task(first.taskID), let project = try? await access.project(task.projectID) else { continue }
+            // Entries on cards that are no longer readable stay single (confirming them reports why).
+            var rows: [(request: ActionRequest, taskID: UUID, name: String)] = []
+            for row in groups[key] ?? [] where await reach(row.taskID) != nil { rows.append(row) }
+            guard rows.count > 1, let first = rows.first, let lead = await reach(first.taskID) else { continue }
             let reasons = rows.compactMap { $0.request.args["reason"] }.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
-            let items = try rows.map { DeletionBundleDTO.Item(id: try $0.request.requireID(), name: $0.name, createdAt: $0.request.createdAt,
-                                                                       attachmentID: target($0.request).flatMap { media[$0] == nil ? nil : $0 },
-                                                                       mediaType: target($0.request).flatMap { media[$0] }) }
+            var items: [DeletionBundleDTO.Item] = []
+            for r in rows {
+                let t = target(r.request)
+                items.append(DeletionBundleDTO.Item(id: try r.request.requireID(), name: r.name, createdAt: r.request.createdAt,
+                                                    attachmentID: t.flatMap { media[$0] == nil ? nil : $0 }, mediaType: t.flatMap { media[$0] },
+                                                    taskID: r.taskID, taskTitle: await reach(r.taskID)?.task.title ?? ""))
+            }
+            let cards = Set(rows.map(\.taskID)).count
+            var projectNames: [String] = []
+            for r in rows { if let n = await reach(r.taskID)?.project.name, !projectNames.contains(n) { projectNames.append(n) } }
             bundled.formUnion(items.map(\.id))
             bundles.append(DeletionBundleDTO(
-                key: key, tool: first.request.tool, projectID: task.projectID, projectName: project.name,
-                taskID: first.taskID, taskTitle: task.title, agentLabel: first.request.agentLabel,
+                key: key, tool: first.request.tool, projectID: lead.task.projectID, projectName: projectNames.joined(separator: ", "),
+                taskID: first.taskID, taskTitle: lead.task.title, taskCount: cards, agentLabel: first.request.agentLabel,
                 reason: reasons.isEmpty ? nil : reasons.joined(separator: "\n"), count: items.count,
                 createdAt: first.request.createdAt, expiresAt: rows.map(\.request.expiresAt).min() ?? first.request.expiresAt, items: items))
         }

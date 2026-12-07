@@ -47,8 +47,9 @@ async function upload(filename: string, task = taskID, image = png): Promise<str
 }
 const files = async () => ((await (await page.request.get(`/v1/tasks/${taskID}/attachments`)).json()) as { filename: string }[]).map((a) => a.filename).sort();
 const CAPTIONS: Record<string, string> = {
-	'00-fuer-dich-handy': 'Hier prüfen: 47 Löschanträge stehen als nur 2 Einträge in „Für dich“ (42 Dateien, 5 Dateien).',
-	'00b-liste-42': 'Hier prüfen: Liste mit 42 Dateien; je Zeile Name und Vorschau, Haken weg = bleibt offen.',
+	'00-fuer-dich-handy': 'Hier prüfen: 49 Löschanträge von 3 Karten stehen als EIN Eintrag in „Für dich“.',
+	'00b-liste-49': 'Hier prüfen: Liste mit 49 Dateien; je Zeile Name, Karte und Vorschau, Haken weg = bleibt offen.',
+	'00c-fuer-dich-desktop': 'Hier prüfen: am Computer ebenfalls ein Eintrag für alle 49 Anträge auf 3 Karten.',
 	'01-buendel': 'Hier prüfen: ein Eintrag statt fünf, ein Tipp löscht oder lehnt ab.',
 	'02-liste-auswahl': 'Hier prüfen: zwei Haken weg; Knöpfe zählen 3, „2 bleiben offen“.',
 	'03-bestaetigt': 'Hier prüfen: erledigte Karte nennt 3 und verweist auf die 2 offenen darüber.',
@@ -192,13 +193,26 @@ test('many requests are few entries on a phone', async () => {
 	const more: string[] = [];
 	for (const [i, name] of names.entries()) more.push(await upload(name, taskID, await picture(name.replace(/^startseite-|\.png$/g, ''), i * 67)));
 	await mcp('delete_attachments', { attachmentIDs: more, reason: 'Durch neue Bilder ersetzt.' });
+	// Card 5E80AD8D: a third card with 2 more; all 49 requests of one connection are ONE entry across the 3 cards.
+	const third = await (await page.request.post('/v1/tasks', { ...json, data: { projectID: project.id ?? project.project?.id, title: 'Kontaktseite' } })).json();
+	const last: string[] = [];
+	for (const n of [1, 2]) last.push(await upload(`kontakt-alt-${n}.png`, third.id, await picture(`Kontakt ${n}`, n * 120)));
+	await mcp('delete_attachments', { attachmentIDs: last, reason: 'Veraltet.' });
 	await page.goto('/for-you');
-	await expect(page.getByTestId('bundle-card')).toHaveCount(2);
+	await expect(page.getByTestId('bundle-card')).toHaveCount(1);
+	await expect(page.getByTestId('confirm-card')).toHaveCount(0);
+	const card = page.getByTestId('bundle-card');
+	await expect(card.getByTestId('bundle-title')).toHaveText('49 Anhänge auf 3 Karten löschen');
+	await expect(card.getByTestId('bundle-confirm')).toHaveText('49 löschen');
 	await shot('00-fuer-dich-handy', true);
-	const card = page.getByTestId('bundle-card').filter({ hasText: '42 Anhänge' });
 	await card.getByTestId('bundle-toggle').click();
 	await card.getByTestId('bundle-list').scrollIntoViewIfNeeded();
-	await expect(card.getByTestId('bundle-preview')).toHaveCount(42);
+	await expect(card.getByTestId('bundle-preview')).toHaveCount(49);
+	await expect(card.getByTestId('bundle-entry-card').filter({ hasText: 'Kontaktseite' })).toHaveCount(2);
 	await page.waitForTimeout(1500);
-	await shot('00b-liste-42', true);
+	await shot('00b-liste-49', true);
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await page.goto('/for-you');
+	await expect(page.getByTestId('bundle-card')).toHaveCount(1);
+	await shot('00c-fuer-dich-desktop', true);
 });

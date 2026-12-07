@@ -9,12 +9,14 @@ export interface DeletionBundle {
 	projectName: string;
 	taskID: string;
 	taskTitle: string;
+	/** Cards the entries belong to (card 5E80AD8D); more than one = a bundle across cards. */
+	taskCount?: number;
 	agentLabel?: string | null;
 	reason?: string | null;
 	count: number;
 	createdAt?: string | null;
 	expiresAt: string;
-	items: { id: string; name: string; createdAt?: string | null; attachmentID?: string | null; mediaType?: string | null }[];
+	items: { id: string; name: string; createdAt?: string | null; attachmentID?: string | null; mediaType?: string | null; taskID?: string; taskTitle?: string }[];
 }
 export type Decision = 'confirm' | 'reject';
 export interface DecisionResult {
@@ -23,8 +25,9 @@ export interface DecisionResult {
 	code: string;
 }
 
-export function bundleTitle(b: Pick<DeletionBundle, 'tool' | 'count' | 'taskTitle'>): string {
+export function bundleTitle(b: Pick<DeletionBundle, 'tool' | 'count' | 'taskTitle' | 'taskCount'>): string {
 	const kind = ['delete_attachment', 'delete_comment', 'delete_criterion'].includes(b.tool) ? b.tool : 'other';
+	if ((b.taskCount ?? 1) > 1) return t(`bundle.titleCards.${kind}` as MessageKey, { count: b.count, cards: b.taskCount! });
 	const key = `bundle.title.${kind}${b.count === 1 ? '.one' : ''}` as MessageKey;
 	return t(key, { count: b.count, task: b.taskTitle });
 }
@@ -40,7 +43,9 @@ export function openRestText(selected: number, total: number): string | null {
 }
 /** A decided card speaks only about what was decided. */
 export function decidedBundle(b: DeletionBundle, results: DecisionResult[]): DeletionBundle {
-	return { ...b, count: results.length };
+	const done = new Set(results.map((r) => r.id));
+	const cards = new Set(b.items.filter((i) => done.has(i.id)).map((i) => i.taskID));
+	return { ...b, count: results.length, taskCount: Math.min(b.taskCount ?? 1, Math.max(cards.size, 1)) };
 }
 export function leftOpenText(b: Pick<DeletionBundle, 'count'>, results: DecisionResult[]): string | null {
 	const open = b.count - results.length;
