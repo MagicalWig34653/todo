@@ -471,3 +471,9 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Entscheidung (Brain, Befund B1/K18 der Abnahme f-958c4608): Der Apple-Teil ist Karte F23E453D (10b App) und nicht Teil der PWA-Karte 18182C9A. Wortlaut: Entscheidung 7B4DCABF an Karte 18182C9A.
 - Auswirkung auf `design/ux-konzept/konzept.md` §10.10 („der Tipp öffnet genau dieses Gespräch“): Mit PR #122 noch nicht erfüllt. Die Mitteilungen gehen als APNs an die Apple-App, die weder Assistent noch Anfrage kennt; ein Tipp öffnet sie nur allgemein. Antwort und Anfrage stehen in der PWA (Seitenleiste „Assistent“, „Für dich“). Der Fall „App im Hintergrund“ und Web-Push für diese Mitteilungen sind ebenfalls nicht gebaut.
 
+## 07.12.2026: E2E nach PR #122 (Karte 18182C9A, f-4b881c5b)
+
+- Kopfzeile am Handy: Passen die vier Bedienelemente nicht in eine Zeile (320 px bei 200 % Schrift), brechen sie um; bei normaler Schrift bleibt es eine Zeile (48 px). Neben der Projektleiste behält die Gruppe ihre Breite. Grund: sonst scrollt die Seite waagerecht.
+- Vollbild-Assistent am Handy: Die Seite dahinter ist nicht scrollbar und reserviert keinen Scrollbalken. Grund: `scrollbar-gutter: stable` ließ in Browsern mit klassischem Scrollbalken 15 px Seite neben der Spalte stehen.
+- Verwaltung: eine gemeinsame Kontoliste (`web/src/lib/adminUsers.svelte.ts`) für „Konten“ und „Assistent“. Grund: Die Assistent-Auswahl zeigte gesperrte und anonymisierte Konten noch mit altem Namen.
+

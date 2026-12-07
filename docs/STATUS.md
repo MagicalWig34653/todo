@@ -1,5 +1,12 @@
 # Status
 
+## 07.12.2026: E2E auf main wieder grün (nach PR #122, Karte `18182C9A`, f-4b881c5b)
+
+- Vier rote Chromium-Specs: `account-lock`, `assistant`, `question-overflow`, `voice-privacy`. Drei Produktfehler behoben, siehe entscheidungen.md.
+- `assistant` ist nur unter Linux rot (klassischer Scrollbalken); lokal im Container `mcr.microsoft.com/playwright:v1.65.0-noble` nachgestellt.
+- Lokal (Linux-Chromium-Container, Image `sha-f460274` + neuer PWA-Build): die vier Specs und 16 angrenzende grün (`assistant` 15/15), svelte-check 0 Fehler, vitest 1357.
+- Offen: Projektseite bei 320 px und 200 % Schrift scrollt waagerecht (Kopfzeile und Reiter; auch ohne „Assistent“ 112 px, mit 288 px). Kein Test, eigene Karte.
+
 ## 07.12.2026: Chat 10b auf aktuellen main (nach PR #113), Kopfzeile geteilt (Karte `18182C9A`, f-958c4608)
 
 - Merge ohne Verlust: Seitenleiste und Handy-Kopfzeile tragen „Assistent“ und „Mit dem Brain sprechen“; Kopfzeile siehe ENTSCHEIDUNGEN.md.

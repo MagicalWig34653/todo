@@ -73,6 +73,8 @@ test('admin disables B: status chip, B is signed out and sees a clear message on
 	await b.getByRole('button', { name: 'Mit Passkey anmelden' }).click();
 	await expect(b.getByText('Dieses Konto ist gesperrt. Wende dich an einen Administrator.')).toBeVisible();
 	await expect(b.getByTestId('account-menu')).toHaveCount(0);
+	// The assistant panel on the same page drops the locked account at once (one shared account list).
+	await expect(a.getByTestId('assistant-admin-pick')).not.toContainText('Ben Gesperrt');
 });
 
 test('admin enables B again; B can sign in', async () => {
