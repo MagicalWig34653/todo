@@ -7,6 +7,8 @@
 - **Freigegebener Runner (§10.6):** Häkchen „Auch für die anderen Konten antworten“ (Verwaltung › Dein Runner). Er beantwortet dann alle Konten der Liste, jede Frage nur mit den Rechten der fragenden Person; auf dem Rechner bleibt nichts gespeichert.
 - **Mitteilungen:** Push-Kategorie `assistant` (Anfrage an Verwalter, Entscheidung, Antwort nach mehr als 20 s); offene Anfragen stehen in „Für dich“.
 - **Belege:** echter Ablauf mit echtem Runner und claude: `docs/belege/chat-10b-runner-e2e.md`; Bilder `docs/screenshots/chat-10b/` (hell/dunkel, Handy 390, Desktop 1280).
+- **Tests (07.12.):** Swift alle 1625 durchgelaufen, 0 Fehler (in Teilläufen, weil ein Gesamtlauf das Zeitlimit sprengte; Vertragstest nach Versionssprung angepasst und erneut grün); vitest 1353; svelte-check 0 Fehler; E2E `assistant` 15, `project-chat` 14, `card-window` 8, `card-tabs` 11, `for-you` 3, `sidebar-attention` 6 (1 übersprungen); Runner 174.
+- **Abweichungen vom Konzept:** kein Wechsel auf ein zweites Abo bei Auslastung; Mitteilung zur Antwort nur nach mehr als 20 s (nicht „App im Hintergrund“, kein Sprung ins Gespräch); `#` nur mit Projektbezug.
 - **Offen:** Kein TestFlight: Die Änderung enthält keinen App-Code, und der Server ist nicht deployt. Das Limit-Format der claude-CLI ist nur an Textformen geprüft. Kommentieren und Aufträge ans Brain sind 10c.
 - **Nächster Schritt:** Abnahme, Merge PR #122 und todo-apple #49, Server-Deploy (Lino), danach neuen Runner auf Linos Mac installieren und freigeben.
 
