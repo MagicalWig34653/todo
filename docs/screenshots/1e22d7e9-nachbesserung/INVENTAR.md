@@ -1,70 +1,86 @@
-# Inventar Chat 10a Nachbesserung (Karte 1e22d7e9)
+# Inventar Chat 10a Nachbesserung, 2. Runde (Karte 1e22d7e9, Abnahme f-da2e60b0)
 
-Aufgenommen mit der echten App (Backend + PWA, `web/e2e/project-chat.spec.ts`, Test „pictures“), Handy 390 px, Desktop 1280 px, hell und dunkel.
+Aufgenommen mit der echten App (Backend + PWA, `web/e2e/project-chat.spec.ts`, Test „pictures“): Handy 390 px, Desktop 1280 px, hell und dunkel. Der Anhang „Brain“ heißt: das Brain hängt die Datei an die Karte.
 
 | Zustand | Bild | Anhang | Hier prüfen |
 |---|---|---|---|
-| @-Wahl offen, Desktop, dunkel | at-wahl-offen-desktop-dunkel.png | Brain | Personenliste unter dem Eingabefeld, Name lesbar. |
-| @-Wahl offen, Desktop, hell | at-wahl-offen-desktop-hell.png | Brain | Personenliste unter dem Eingabefeld, Name lesbar. |
-| @-Wahl offen, Handy, dunkel | at-wahl-offen-handy-dunkel.png | Brain | Personenliste unter dem Eingabefeld, Name lesbar. |
-| @-Wahl offen, Handy, hell | at-wahl-offen-handy-hell.png | Brain | Personenliste unter dem Eingabefeld, Name lesbar. |
-| Fehler beim Senden, Desktop, dunkel | fehler-beim-senden-desktop-dunkel.png | Brain | Fehlertext an der Nachricht mit „Erneut senden“. |
-| Fehler beim Senden, Desktop, hell | fehler-beim-senden-desktop-hell.png | Brain | Fehlertext an der Nachricht mit „Erneut senden“. |
-| Fehler beim Senden, Handy, dunkel | fehler-beim-senden-handy-dunkel.png | Brain | Fehlertext an der Nachricht mit „Erneut senden“. |
-| Fehler beim Senden, Handy, hell | fehler-beim-senden-handy-hell.png | Brain | Fehlertext an der Nachricht mit „Erneut senden“. |
-| Für dich: eine Summe, „Neue Nachrichten an dich“ in „Braucht dich“ (B7, B10), Desktop, dunkel | fuer-dich-summe-und-neue-nachrichten-desktop-dunkel.png | Brain | Am Eintrag „Für dich“ eine einzige Zahl; der Abschnitt „Neue Nachrichten an dich“ steht unter „Braucht dich“ mit Erklärsatz. |
-| Für dich: eine Summe, „Neue Nachrichten an dich“ in „Braucht dich“ (B7, B10), Desktop, hell | fuer-dich-summe-und-neue-nachrichten-desktop-hell.png | Brain | Am Eintrag „Für dich“ eine einzige Zahl; der Abschnitt „Neue Nachrichten an dich“ steht unter „Braucht dich“ mit Erklärsatz. |
-| Für dich: eine Summe, „Neue Nachrichten an dich“ in „Braucht dich“ (B7, B10), Handy, dunkel | fuer-dich-summe-und-neue-nachrichten-handy-dunkel.png | Brain | Am Eintrag „Für dich“ eine einzige Zahl; der Abschnitt „Neue Nachrichten an dich“ steht unter „Braucht dich“ mit Erklärsatz. |
-| Für dich: eine Summe, „Neue Nachrichten an dich“ in „Braucht dich“ (B7, B10), Handy, hell | fuer-dich-summe-und-neue-nachrichten-handy-hell.png | Brain | Am Eintrag „Für dich“ eine einzige Zahl; der Abschnitt „Neue Nachrichten an dich“ steht unter „Braucht dich“ mit Erklärsatz. |
-| Kartengespräch mit Rückfrage (B1, B2), Desktop, dunkel | kartengespraech-rueckfrage-desktop-dunkel.png | Brain | Kopf „Rückfrage von <Person> · wartet auf …“ ohne „(Agent)“ bei Personen. |
-| Kartengespräch mit Rückfrage (B1, B2), Desktop, hell | kartengespraech-rueckfrage-desktop-hell.png | Brain | Kopf „Rückfrage von <Person> · wartet auf …“ ohne „(Agent)“ bei Personen. |
-| Kartengespräch mit Rückfrage (B1, B2), Handy, dunkel | kartengespraech-rueckfrage-handy-dunkel.png | Brain | Kopf „Rückfrage von <Person> · wartet auf …“ ohne „(Agent)“ bei Personen. |
-| Kartengespräch mit Rückfrage (B1, B2), Handy, hell | kartengespraech-rueckfrage-handy-hell.png | Brain | Kopf „Rückfrage von <Person> · wartet auf …“ ohne „(Agent)“ bei Personen. |
-| #-Kartensuche offen, Desktop, dunkel | kartensuche-offen-desktop-dunkel.png | Brain | Trefferliste unter dem Eingabefeld, Karte mit Titel, nichts abgeschnitten. |
-| #-Kartensuche offen, Desktop, hell | kartensuche-offen-desktop-hell.png | Brain | Trefferliste unter dem Eingabefeld, Karte mit Titel, nichts abgeschnitten. |
-| #-Kartensuche offen, Handy, dunkel | kartensuche-offen-handy-dunkel.png | Brain | Trefferliste unter dem Eingabefeld, Karte mit Titel, nichts abgeschnitten. |
-| #-Kartensuche offen, Handy, hell | kartensuche-offen-handy-hell.png | Brain | Trefferliste unter dem Eingabefeld, Karte mit Titel, nichts abgeschnitten. |
-| Keine Verbindung, Desktop, dunkel | keine-verbindung-desktop-dunkel.png | Brain | Nachricht „wartet“, Hinweis „wird gesendet, sobald du wieder verbunden bist“. |
-| Keine Verbindung, Desktop, hell | keine-verbindung-desktop-hell.png | Brain | Nachricht „wartet“, Hinweis „wird gesendet, sobald du wieder verbunden bist“. |
-| Keine Verbindung, Handy, dunkel | keine-verbindung-handy-dunkel.png | Brain | Nachricht „wartet“, Hinweis „wird gesendet, sobald du wieder verbunden bist“. |
-| Keine Verbindung, Handy, hell | keine-verbindung-handy-hell.png | Brain | Nachricht „wartet“, Hinweis „wird gesendet, sobald du wieder verbunden bist“. |
-| Laden, Desktop, dunkel | laden-desktop-dunkel.png | Brain | Ladezustand sichtbar, kein leerer Bildschirm. |
-| Laden, Desktop, hell | laden-desktop-hell.png | Brain | Ladezustand sichtbar, kein leerer Bildschirm. |
-| Laden, Handy, dunkel | laden-handy-dunkel.png | Brain | Ladezustand sichtbar, kein leerer Bildschirm. |
-| Laden, Handy, hell | laden-handy-hell.png | Brain | Ladezustand sichtbar, kein leerer Bildschirm. |
+| @-Wahl offen, Desktop, dunkel | at-wahl-offen-desktop-dunkel.png | Brain | Personenliste mit „Ben Gast“ unter dem Eingabefeld. |
+| @-Wahl offen, Desktop, hell | at-wahl-offen-desktop-hell.png | Brain | Personenliste mit „Ben Gast“ unter dem Eingabefeld. |
+| @-Wahl offen, Handy, dunkel | at-wahl-offen-handy-dunkel.png | Brain | Personenliste mit „Ben Gast“ unter dem Eingabefeld. |
+| @-Wahl offen, Handy, hell | at-wahl-offen-handy-hell.png | Brain | Personenliste mit „Ben Gast“ unter dem Eingabefeld. |
+| Ereigniszeile „Karte erledigt“, Desktop, dunkel | ereigniszeile-karte-erledigt-desktop-dunkel.png | Brain | Graue Zeile „Anna Eigentum hat die Karte erledigt: #Kartons packen“ im Projekt-Chat. |
+| Ereigniszeile „Karte erledigt“, Desktop, hell | ereigniszeile-karte-erledigt-desktop-hell.png | Brain | Graue Zeile „Anna Eigentum hat die Karte erledigt: #Kartons packen“ im Projekt-Chat. |
+| Ereigniszeile „Karte erledigt“, Handy, dunkel | ereigniszeile-karte-erledigt-handy-dunkel.png | Brain | Graue Zeile „Anna Eigentum hat die Karte erledigt: #Kartons packen“ im Projekt-Chat. |
+| Ereigniszeile „Karte erledigt“, Handy, hell | ereigniszeile-karte-erledigt-handy-hell.png | Brain | Graue Zeile „Anna Eigentum hat die Karte erledigt: #Kartons packen“ im Projekt-Chat. |
+| Fehler beim Senden, Desktop, dunkel | fehler-beim-senden-desktop-dunkel.png | Brain | Fehlerhinweis an der Nachricht mit „Erneut senden“ und „Verwerfen“. |
+| Fehler beim Senden, Desktop, hell | fehler-beim-senden-desktop-hell.png | Brain | Fehlerhinweis an der Nachricht mit „Erneut senden“ und „Verwerfen“. |
+| Fehler beim Senden, Handy, dunkel | fehler-beim-senden-handy-dunkel.png | Brain | Fehlerhinweis an der Nachricht mit „Erneut senden“ und „Verwerfen“. |
+| Fehler beim Senden, Handy, hell | fehler-beim-senden-handy-hell.png | Brain | Fehlerhinweis an der Nachricht mit „Erneut senden“ und „Verwerfen“. |
+| Für dich: eine Summe, „Neue Nachrichten an dich“ in „Braucht dich“, Desktop, dunkel | fuer-dich-summe-und-neue-nachrichten-desktop-dunkel.png | Brain | Am Eintrag „Für dich“ eine Zahl; „Neue Nachrichten an dich (n)“ steht unter „Braucht dich“ mit Erklärsatz. |
+| Für dich: eine Summe, „Neue Nachrichten an dich“ in „Braucht dich“, Desktop, hell | fuer-dich-summe-und-neue-nachrichten-desktop-hell.png | Brain | Am Eintrag „Für dich“ eine Zahl; „Neue Nachrichten an dich (n)“ steht unter „Braucht dich“ mit Erklärsatz. |
+| Für dich: eine Summe, „Neue Nachrichten an dich“ in „Braucht dich“, Handy, dunkel | fuer-dich-summe-und-neue-nachrichten-handy-dunkel.png | Brain | Am Eintrag „Für dich“ eine Zahl; „Neue Nachrichten an dich (n)“ steht unter „Braucht dich“ mit Erklärsatz. |
+| Für dich: eine Summe, „Neue Nachrichten an dich“ in „Braucht dich“, Handy, hell | fuer-dich-summe-und-neue-nachrichten-handy-hell.png | Brain | Am Eintrag „Für dich“ eine Zahl; „Neue Nachrichten an dich (n)“ steht unter „Braucht dich“ mit Erklärsatz. |
+| Karte ohne Zugriff im Projekt-Chat, Desktop, dunkel | karte-ohne-zugriff-desktop-dunkel.png | Brain | Im Satz „Zum Kassenstand siehe Karte ohne Zugriff und zur Einladung #Einladungen verschicken“ steht statt eines Namens „Karte ohne Zugriff“; der Titel der fremden Karte ist nicht zu lesen. |
+| Karte ohne Zugriff im Projekt-Chat, Desktop, hell | karte-ohne-zugriff-desktop-hell.png | Brain | Im Satz „Zum Kassenstand siehe Karte ohne Zugriff und zur Einladung #Einladungen verschicken“ steht statt eines Namens „Karte ohne Zugriff“; der Titel der fremden Karte ist nicht zu lesen. |
+| Karte ohne Zugriff im Projekt-Chat, Handy, dunkel | karte-ohne-zugriff-handy-dunkel.png | Brain | Im Satz „Zum Kassenstand siehe Karte ohne Zugriff und zur Einladung #Einladungen verschicken“ steht statt eines Namens „Karte ohne Zugriff“; der Titel der fremden Karte ist nicht zu lesen. |
+| Karte ohne Zugriff im Projekt-Chat, Handy, hell | karte-ohne-zugriff-handy-hell.png | Brain | Im Satz „Zum Kassenstand siehe Karte ohne Zugriff und zur Einladung #Einladungen verschicken“ steht statt eines Namens „Karte ohne Zugriff“; der Titel der fremden Karte ist nicht zu lesen. |
+| Kartengespräch mit Rückfrage, nicht an dich, Desktop, dunkel | kartengespraech-rueckfrage-desktop-dunkel.png | Brain | Kopf „Rückfrage von Anna Eigentum · wartet auf eine Entscheidung“, ohne „(Agent)“. |
+| Kartengespräch mit Rückfrage, nicht an dich, Desktop, hell | kartengespraech-rueckfrage-desktop-hell.png | Brain | Kopf „Rückfrage von Anna Eigentum · wartet auf eine Entscheidung“, ohne „(Agent)“. |
+| Kartengespräch mit Rückfrage, nicht an dich, Handy, dunkel | kartengespraech-rueckfrage-handy-dunkel.png | Brain | Kopf „Rückfrage von Anna Eigentum · wartet auf eine Entscheidung“, ohne „(Agent)“. |
+| Kartengespräch mit Rückfrage, nicht an dich, Handy, hell | kartengespraech-rueckfrage-handy-hell.png | Brain | Kopf „Rückfrage von Anna Eigentum · wartet auf eine Entscheidung“, ohne „(Agent)“. |
+| #-Kartensuche offen, Desktop, dunkel | kartensuche-offen-desktop-dunkel.png | Brain | Trefferliste „# Einladungen verschicken“ unter dem Eingabefeld, nichts abgeschnitten. |
+| #-Kartensuche offen, Desktop, hell | kartensuche-offen-desktop-hell.png | Brain | Trefferliste „# Einladungen verschicken“ unter dem Eingabefeld, nichts abgeschnitten. |
+| #-Kartensuche offen, Handy, dunkel | kartensuche-offen-handy-dunkel.png | Brain | Trefferliste „# Einladungen verschicken“ unter dem Eingabefeld, nichts abgeschnitten. |
+| #-Kartensuche offen, Handy, hell | kartensuche-offen-handy-hell.png | Brain | Trefferliste „# Einladungen verschicken“ unter dem Eingabefeld, nichts abgeschnitten. |
+| Keine Verbindung, Desktop, dunkel | keine-verbindung-desktop-dunkel.png | Brain | Oben der Hinweis „Keine Verbindung. Du kannst weiterschreiben. Nachrichten werden gesendet, sobald du wieder online bist.“ (am Handy im Gespräch selbst), darunter „Wartet auf Verbindung · wird von selbst gesendet“. |
+| Keine Verbindung, Desktop, hell | keine-verbindung-desktop-hell.png | Brain | Oben der Hinweis „Keine Verbindung. Du kannst weiterschreiben. Nachrichten werden gesendet, sobald du wieder online bist.“ (am Handy im Gespräch selbst), darunter „Wartet auf Verbindung · wird von selbst gesendet“. |
+| Keine Verbindung, Handy, dunkel | keine-verbindung-handy-dunkel.png | Brain | Oben der Hinweis „Keine Verbindung. Du kannst weiterschreiben. Nachrichten werden gesendet, sobald du wieder online bist.“ (am Handy im Gespräch selbst), darunter „Wartet auf Verbindung · wird von selbst gesendet“. |
+| Keine Verbindung, Handy, hell | keine-verbindung-handy-hell.png | Brain | Oben der Hinweis „Keine Verbindung. Du kannst weiterschreiben. Nachrichten werden gesendet, sobald du wieder online bist.“ (am Handy im Gespräch selbst), darunter „Wartet auf Verbindung · wird von selbst gesendet“. |
+| Laden, Desktop, dunkel | laden-desktop-dunkel.png | Brain | Graue Platzhalter statt der Liste, kein leerer Bildschirm. |
+| Laden, Desktop, hell | laden-desktop-hell.png | Brain | Graue Platzhalter statt der Liste, kein leerer Bildschirm. |
+| Laden, Handy, dunkel | laden-handy-dunkel.png | Brain | Graue Platzhalter statt der Liste, kein leerer Bildschirm. |
+| Laden, Handy, hell | laden-handy-hell.png | Brain | Graue Platzhalter statt der Liste, kein leerer Bildschirm. |
 | Leerer Projekt-Chat, Desktop, dunkel | leer-desktop-dunkel.png | Brain | Satz „Noch keine Nachrichten in diesem Projekt“ und Eingabefeld. |
 | Leerer Projekt-Chat, Desktop, hell | leer-desktop-hell.png | Brain | Satz „Noch keine Nachrichten in diesem Projekt“ und Eingabefeld. |
 | Leerer Projekt-Chat, Handy, dunkel | leer-handy-dunkel.png | Brain | Satz „Noch keine Nachrichten in diesem Projekt“ und Eingabefeld. |
 | Leerer Projekt-Chat, Handy, hell | leer-handy-hell.png | Brain | Satz „Noch keine Nachrichten in diesem Projekt“ und Eingabefeld. |
-| Filter „Nur neue“ aktiv, Desktop, dunkel | nur-neue-desktop-dunkel.png | Brain | Nur Projekt-Chat und Gespräche mit „neu“ sind in der Liste. |
-| Filter „Nur neue“ aktiv, Desktop, hell | nur-neue-desktop-hell.png | Brain | Nur Projekt-Chat und Gespräche mit „neu“ sind in der Liste. |
-| Filter „Nur neue“ aktiv, Handy, dunkel | nur-neue-handy-dunkel.png | Brain | Nur Projekt-Chat und Gespräche mit „neu“ sind in der Liste. |
-| Filter „Nur neue“ aktiv, Handy, hell | nur-neue-handy-hell.png | Brain | Nur Projekt-Chat und Gespräche mit „neu“ sind in der Liste. |
-| Projekt-Chat mit Ereigniszeilen (B4, B8, B9), Desktop, dunkel | projekt-chat-ereigniszeilen-desktop-dunkel.png | Brain | Ereigniszeilen „hat ein Review angefragt: #Karte“; Absenderzeile „Du · Heute, 00:37“ mit Leerzeichen; Kopf „Alle 2 Personen mit Zugriff lesen mit“. |
-| Projekt-Chat mit Ereigniszeilen (B4, B8, B9), Desktop, hell | projekt-chat-ereigniszeilen-desktop-hell.png | Brain | Ereigniszeilen „hat ein Review angefragt: #Karte“; Absenderzeile „Du · Heute, 00:37“ mit Leerzeichen; Kopf „Alle 2 Personen mit Zugriff lesen mit“. |
-| Projekt-Chat mit Ereigniszeilen (B4, B8, B9), Handy, dunkel | projekt-chat-ereigniszeilen-handy-dunkel.png | Brain | Ereigniszeilen „hat ein Review angefragt: #Karte“; Absenderzeile „Du · Heute, 00:37“ mit Leerzeichen; Kopf „Alle 2 Personen mit Zugriff lesen mit“. |
-| Projekt-Chat mit Ereigniszeilen (B4, B8, B9), Handy, hell | projekt-chat-ereigniszeilen-handy-hell.png | Brain | Ereigniszeilen „hat ein Review angefragt: #Karte“; Absenderzeile „Du · Heute, 00:37“ mit Leerzeichen; Kopf „Alle 2 Personen mit Zugriff lesen mit“. |
-| Seitenleiste, geteiltes Projekt (B7), Desktop, dunkel | projektliste-geteilt-lesbar-desktop-dunkel.png | Brain | Projektname „Chatraum“/„Gartenfest“ ungekürzt neben Zählern. |
-| Seitenleiste, geteiltes Projekt (B7), Desktop, hell | projektliste-geteilt-lesbar-desktop-hell.png | Brain | Projektname „Chatraum“/„Gartenfest“ ungekürzt neben Zählern. |
-| Seitenleiste, geteiltes Projekt (B7), Handy, dunkel | projektliste-geteilt-lesbar-handy-dunkel.png | Brain | Projektname „Chatraum“/„Gartenfest“ ungekürzt neben Zählern. |
-| Seitenleiste, geteiltes Projekt (B7), Handy, hell | projektliste-geteilt-lesbar-handy-hell.png | Brain | Projektname „Chatraum“/„Gartenfest“ ungekürzt neben Zählern. |
-| Rolle Kommentieren, Projekt-Chat (B3), Desktop, dunkel | rolle-kommentieren-projekt-chat-desktop-dunkel.png | Brain | Button „Rolle ‚Bearbeiten‘ anfragen“ im Projekt-Chat. |
-| Rolle Kommentieren, Projekt-Chat (B3), Desktop, hell | rolle-kommentieren-projekt-chat-desktop-hell.png | Brain | Button „Rolle ‚Bearbeiten‘ anfragen“ im Projekt-Chat. |
-| Rolle Kommentieren, Projekt-Chat (B3), Handy, dunkel | rolle-kommentieren-projekt-chat-handy-dunkel.png | Brain | Button „Rolle ‚Bearbeiten‘ anfragen“ im Projekt-Chat. |
-| Rolle Kommentieren, Projekt-Chat (B3), Handy, hell | rolle-kommentieren-projekt-chat-handy-hell.png | Brain | Button „Rolle ‚Bearbeiten‘ anfragen“ im Projekt-Chat. |
-| Rolle Lesen, Kartengespräch mit Rückfrage (B1, B3), Desktop, dunkel | rolle-lesen-kartengespraech-rueckfrage-desktop-dunkel.png | Brain | Button „Rolle ‚Kommentieren‘ anfragen“; Rückfragekopf „wartet auf eine Entscheidung“ (nicht „deine“). |
-| Rolle Lesen, Kartengespräch mit Rückfrage (B1, B3), Desktop, hell | rolle-lesen-kartengespraech-rueckfrage-desktop-hell.png | Brain | Button „Rolle ‚Kommentieren‘ anfragen“; Rückfragekopf „wartet auf eine Entscheidung“ (nicht „deine“). |
-| Rolle Lesen, Kartengespräch mit Rückfrage (B1, B3), Handy, dunkel | rolle-lesen-kartengespraech-rueckfrage-handy-dunkel.png | Brain | Button „Rolle ‚Kommentieren‘ anfragen“; Rückfragekopf „wartet auf eine Entscheidung“ (nicht „deine“). |
-| Rolle Lesen, Kartengespräch mit Rückfrage (B1, B3), Handy, hell | rolle-lesen-kartengespraech-rueckfrage-handy-hell.png | Brain | Button „Rolle ‚Kommentieren‘ anfragen“; Rückfragekopf „wartet auf eine Entscheidung“ (nicht „deine“). |
-| Rolle Lesen, Projekt-Chat (B3), Desktop, dunkel | rolle-lesen-projekt-chat-desktop-dunkel.png | Brain | Satz mit Rolle ‚Bearbeiten‘ und Button „Rolle ‚Bearbeiten‘ anfragen“; Ereigniszeilen (B4); Schalter ohne „kommen immer“ (B5). |
-| Rolle Lesen, Projekt-Chat (B3), Desktop, hell | rolle-lesen-projekt-chat-desktop-hell.png | Brain | Satz mit Rolle ‚Bearbeiten‘ und Button „Rolle ‚Bearbeiten‘ anfragen“; Ereigniszeilen (B4); Schalter ohne „kommen immer“ (B5). |
-| Rolle Lesen, Projekt-Chat (B3), Handy, dunkel | rolle-lesen-projekt-chat-handy-dunkel.png | Brain | Satz mit Rolle ‚Bearbeiten‘ und Button „Rolle ‚Bearbeiten‘ anfragen“; Ereigniszeilen (B4); Schalter ohne „kommen immer“ (B5). |
-| Rolle Lesen, Projekt-Chat (B3), Handy, hell | rolle-lesen-projekt-chat-handy-hell.png | Brain | Satz mit Rolle ‚Bearbeiten‘ und Button „Rolle ‚Bearbeiten‘ anfragen“; Ereigniszeilen (B4); Schalter ohne „kommen immer“ (B5). |
-| Zähler am Gespräch, Desktop, dunkel | zaehler-am-gespraech-desktop-dunkel.png | Brain | Jedes Gespräch mit Ungelesenem trägt „1 neu“; das geöffnete Gespräch zählt nicht mehr. |
-| Zähler am Gespräch, Desktop, hell | zaehler-am-gespraech-desktop-hell.png | Brain | Jedes Gespräch mit Ungelesenem trägt „1 neu“; das geöffnete Gespräch zählt nicht mehr. |
-| Zähler am Gespräch, Handy, dunkel | zaehler-am-gespraech-handy-dunkel.png | Brain | Jedes Gespräch mit Ungelesenem trägt „1 neu“; das geöffnete Gespräch zählt nicht mehr. |
-| Zähler am Gespräch, Handy, hell | zaehler-am-gespraech-handy-hell.png | Brain | Jedes Gespräch mit Ungelesenem trägt „1 neu“; das geöffnete Gespräch zählt nicht mehr. |
-| Zähler am Reiter „Chat“, Desktop, dunkel | zaehler-am-reiter-desktop-dunkel.png | Brain | Der Reiter „Chat“ zeigt „n neu“; Zahl gleich der Summe der Gespräche. |
-| Zähler am Reiter „Chat“, Desktop, hell | zaehler-am-reiter-desktop-hell.png | Brain | Der Reiter „Chat“ zeigt „n neu“; Zahl gleich der Summe der Gespräche. |
-| Zähler am Reiter „Chat“, Handy, dunkel | zaehler-am-reiter-handy-dunkel.png | Brain | Der Reiter „Chat“ zeigt „n neu“; Zahl gleich der Summe der Gespräche. |
-| Zähler am Reiter „Chat“, Handy, hell | zaehler-am-reiter-handy-hell.png | Brain | Der Reiter „Chat“ zeigt „n neu“; Zahl gleich der Summe der Gespräche. |
+| Filter „Nur neue“ aktiv, Desktop, dunkel | nur-neue-desktop-dunkel.png | Brain | Nur Projekt-Chat und Gespräche mit „n neu“ stehen in der Liste; „Nur neue“ ist gewählt. |
+| Filter „Nur neue“ aktiv, Desktop, hell | nur-neue-desktop-hell.png | Brain | Nur Projekt-Chat und Gespräche mit „n neu“ stehen in der Liste; „Nur neue“ ist gewählt. |
+| Filter „Nur neue“ aktiv, Handy, dunkel | nur-neue-handy-dunkel.png | Brain | Nur Projekt-Chat und Gespräche mit „n neu“ stehen in der Liste; „Nur neue“ ist gewählt. |
+| Filter „Nur neue“ aktiv, Handy, hell | nur-neue-handy-hell.png | Brain | Nur Projekt-Chat und Gespräche mit „n neu“ stehen in der Liste; „Nur neue“ ist gewählt. |
+| Projekt-Chat mit Ereigniszeilen, Desktop, dunkel | projekt-chat-ereigniszeilen-desktop-dunkel.png | Brain | Zeilen „hat ein Review angefragt“ und „hat eine Rückfrage gestellt“ zwischen den Nachrichten; „Gesendet“ direkt unter der eigenen Nachricht; Absender „Du · Heute, …“ mit Leerzeichen. |
+| Projekt-Chat mit Ereigniszeilen, Desktop, hell | projekt-chat-ereigniszeilen-desktop-hell.png | Brain | Zeilen „hat ein Review angefragt“ und „hat eine Rückfrage gestellt“ zwischen den Nachrichten; „Gesendet“ direkt unter der eigenen Nachricht; Absender „Du · Heute, …“ mit Leerzeichen. |
+| Projekt-Chat mit Ereigniszeilen, Handy, dunkel | projekt-chat-ereigniszeilen-handy-dunkel.png | Brain | Zeilen „hat ein Review angefragt“ und „hat eine Rückfrage gestellt“ zwischen den Nachrichten; „Gesendet“ direkt unter der eigenen Nachricht; Absender „Du · Heute, …“ mit Leerzeichen. |
+| Projekt-Chat mit Ereigniszeilen, Handy, hell | projekt-chat-ereigniszeilen-handy-hell.png | Brain | Zeilen „hat ein Review angefragt“ und „hat eine Rückfrage gestellt“ zwischen den Nachrichten; „Gesendet“ direkt unter der eigenen Nachricht; Absender „Du · Heute, …“ mit Leerzeichen. |
+| Projektliste, geteilte Projekte (N2), Desktop, dunkel | projektliste-geteilt-lesbar-desktop-dunkel.png | Brain | Projektnamen ungekürzt; bei Markierung „n neu“ ausgeschrieben neben einer Summe. |
+| Projektliste, geteilte Projekte (N2), Desktop, hell | projektliste-geteilt-lesbar-desktop-hell.png | Brain | Projektnamen ungekürzt; bei Markierung „n neu“ ausgeschrieben neben einer Summe. |
+| Projektliste, geteilte Projekte (N2), Handy, dunkel | projektliste-geteilt-lesbar-handy-dunkel.png | Brain | Projektnamen ungekürzt; bei Markierung „n neu“ ausgeschrieben neben einer Summe. |
+| Projektliste, geteilte Projekte (N2), Handy, hell | projektliste-geteilt-lesbar-handy-hell.png | Brain | Projektnamen ungekürzt; bei Markierung „n neu“ ausgeschrieben neben einer Summe. |
+| Rolle angefragt, nach dem Klick (N1), Desktop, dunkel | rolle-angefragt-desktop-dunkel.png | Brain | Nach dem Klick steht „Angefragt: Rolle ‚Kommentieren‘. Wer das Projekt verwaltet, sieht sie unter „Für dich“ …“ statt des Buttons. |
+| Rolle angefragt, nach dem Klick (N1), Desktop, hell | rolle-angefragt-desktop-hell.png | Brain | Nach dem Klick steht „Angefragt: Rolle ‚Kommentieren‘. Wer das Projekt verwaltet, sieht sie unter „Für dich“ …“ statt des Buttons. |
+| Rolle angefragt, nach dem Klick (N1), Handy, dunkel | rolle-angefragt-handy-dunkel.png | Brain | Nach dem Klick steht „Angefragt: Rolle ‚Kommentieren‘. Wer das Projekt verwaltet, sieht sie unter „Für dich“ …“ statt des Buttons. |
+| Rolle angefragt, nach dem Klick (N1), Handy, hell | rolle-angefragt-handy-hell.png | Brain | Nach dem Klick steht „Angefragt: Rolle ‚Kommentieren‘. Wer das Projekt verwaltet, sieht sie unter „Für dich“ …“ statt des Buttons. |
+| Rolle Kommentieren, Projekt-Chat (N5), Desktop, dunkel | rolle-kommentieren-projekt-chat-desktop-dunkel.png | Brain | Kopf „Alle 2 Personen mit Zugriff lesen mit“ und Button „Rolle ‚Bearbeiten‘ anfragen“. |
+| Rolle Kommentieren, Projekt-Chat (N5), Desktop, hell | rolle-kommentieren-projekt-chat-desktop-hell.png | Brain | Kopf „Alle 2 Personen mit Zugriff lesen mit“ und Button „Rolle ‚Bearbeiten‘ anfragen“. |
+| Rolle Kommentieren, Projekt-Chat (N5), Handy, dunkel | rolle-kommentieren-projekt-chat-handy-dunkel.png | Brain | Kopf „Alle 2 Personen mit Zugriff lesen mit“ und Button „Rolle ‚Bearbeiten‘ anfragen“. |
+| Rolle Kommentieren, Projekt-Chat (N5), Handy, hell | rolle-kommentieren-projekt-chat-handy-hell.png | Brain | Kopf „Alle 2 Personen mit Zugriff lesen mit“ und Button „Rolle ‚Bearbeiten‘ anfragen“. |
+| Rolle Lesen, Kartengespräch mit Rückfrage, Desktop, dunkel | rolle-lesen-kartengespraech-rueckfrage-desktop-dunkel.png | Brain | Button „Rolle ‚Kommentieren‘ anfragen“; Kopf der Rückfrage „wartet auf eine Entscheidung“ (nicht an Ben gerichtet). |
+| Rolle Lesen, Kartengespräch mit Rückfrage, Desktop, hell | rolle-lesen-kartengespraech-rueckfrage-desktop-hell.png | Brain | Button „Rolle ‚Kommentieren‘ anfragen“; Kopf der Rückfrage „wartet auf eine Entscheidung“ (nicht an Ben gerichtet). |
+| Rolle Lesen, Kartengespräch mit Rückfrage, Handy, dunkel | rolle-lesen-kartengespraech-rueckfrage-handy-dunkel.png | Brain | Button „Rolle ‚Kommentieren‘ anfragen“; Kopf der Rückfrage „wartet auf eine Entscheidung“ (nicht an Ben gerichtet). |
+| Rolle Lesen, Kartengespräch mit Rückfrage, Handy, hell | rolle-lesen-kartengespraech-rueckfrage-handy-hell.png | Brain | Button „Rolle ‚Kommentieren‘ anfragen“; Kopf der Rückfrage „wartet auf eine Entscheidung“ (nicht an Ben gerichtet). |
+| Rolle Lesen, Projekt-Chat (N1, N5), Desktop, dunkel | rolle-lesen-projekt-chat-desktop-dunkel.png | Brain | Kopf „Alle 2 Personen mit Zugriff lesen mit“; Satz mit Rolle ‚Bearbeiten‘ und Button „Rolle ‚Bearbeiten‘ anfragen“; Schalter ohne „kommen immer“. |
+| Rolle Lesen, Projekt-Chat (N1, N5), Desktop, hell | rolle-lesen-projekt-chat-desktop-hell.png | Brain | Kopf „Alle 2 Personen mit Zugriff lesen mit“; Satz mit Rolle ‚Bearbeiten‘ und Button „Rolle ‚Bearbeiten‘ anfragen“; Schalter ohne „kommen immer“. |
+| Rolle Lesen, Projekt-Chat (N1, N5), Handy, dunkel | rolle-lesen-projekt-chat-handy-dunkel.png | Brain | Kopf „Alle 2 Personen mit Zugriff lesen mit“; Satz mit Rolle ‚Bearbeiten‘ und Button „Rolle ‚Bearbeiten‘ anfragen“; Schalter ohne „kommen immer“. |
+| Rolle Lesen, Projekt-Chat (N1, N5), Handy, hell | rolle-lesen-projekt-chat-handy-hell.png | Brain | Kopf „Alle 2 Personen mit Zugriff lesen mit“; Satz mit Rolle ‚Bearbeiten‘ und Button „Rolle ‚Bearbeiten‘ anfragen“; Schalter ohne „kommen immer“. |
+| Verwaltung: Rollenanfrage unter „Für dich“ (N1), Desktop, dunkel | rollenanfrage-verwaltung-desktop-dunkel.png | Brain | Oben in „Braucht dich“ die Karte „Ben Gast bittet um die Rolle ‚Kommentieren‘ in Gartenfest“ mit „Rolle vergeben“ und „Ablehnen“. |
+| Verwaltung: Rollenanfrage unter „Für dich“ (N1), Desktop, hell | rollenanfrage-verwaltung-desktop-hell.png | Brain | Oben in „Braucht dich“ die Karte „Ben Gast bittet um die Rolle ‚Kommentieren‘ in Gartenfest“ mit „Rolle vergeben“ und „Ablehnen“. |
+| Verwaltung: Rollenanfrage unter „Für dich“ (N1), Handy, dunkel | rollenanfrage-verwaltung-handy-dunkel.png | Brain | Oben in „Braucht dich“ die Karte „Ben Gast bittet um die Rolle ‚Kommentieren‘ in Gartenfest“ mit „Rolle vergeben“ und „Ablehnen“. |
+| Verwaltung: Rollenanfrage unter „Für dich“ (N1), Handy, hell | rollenanfrage-verwaltung-handy-hell.png | Brain | Oben in „Braucht dich“ die Karte „Ben Gast bittet um die Rolle ‚Kommentieren‘ in Gartenfest“ mit „Rolle vergeben“ und „Ablehnen“. |
+| Rückfrage an dich gerichtet, Desktop, dunkel | rueckfrage-an-dich-desktop-dunkel.png | Brain | Kopf „Rückfrage von Anna Eigentum · wartet auf deine Entscheidung“ und Button „An der Karte beantworten“. |
+| Rückfrage an dich gerichtet, Desktop, hell | rueckfrage-an-dich-desktop-hell.png | Brain | Kopf „Rückfrage von Anna Eigentum · wartet auf deine Entscheidung“ und Button „An der Karte beantworten“. |
+| Rückfrage an dich gerichtet, Handy, dunkel | rueckfrage-an-dich-handy-dunkel.png | Brain | Kopf „Rückfrage von Anna Eigentum · wartet auf deine Entscheidung“ und Button „An der Karte beantworten“. |
+| Rückfrage an dich gerichtet, Handy, hell | rueckfrage-an-dich-handy-hell.png | Brain | Kopf „Rückfrage von Anna Eigentum · wartet auf deine Entscheidung“ und Button „An der Karte beantworten“. |
+| Zähler am Reiter und an den Gesprächen, Desktop, dunkel | zaehler-am-reiter-und-gespraechen-desktop-dunkel.png | Brain | Reiter „Chat“ zeigt „n neu“; die „n neu“ an Projekt-Chat und Kartengesprächen ergeben diese Summe (Reiter, Liste und Seitenleiste in einem Bild). |
+| Zähler am Reiter und an den Gesprächen, Desktop, hell | zaehler-am-reiter-und-gespraechen-desktop-hell.png | Brain | Reiter „Chat“ zeigt „n neu“; die „n neu“ an Projekt-Chat und Kartengesprächen ergeben diese Summe (Reiter, Liste und Seitenleiste in einem Bild). |
+| Zähler am Reiter und an den Gesprächen, Handy, dunkel | zaehler-am-reiter-und-gespraechen-handy-dunkel.png | Brain | Reiter „Chat“ zeigt „n neu“; die „n neu“ an Projekt-Chat und Kartengesprächen ergeben diese Summe (Reiter, Liste und Seitenleiste in einem Bild). |
+| Zähler am Reiter und an den Gesprächen, Handy, hell | zaehler-am-reiter-und-gespraechen-handy-hell.png | Brain | Reiter „Chat“ zeigt „n neu“; die „n neu“ an Projekt-Chat und Kartengesprächen ergeben diese Summe (Reiter, Liste und Seitenleiste in einem Bild). |
