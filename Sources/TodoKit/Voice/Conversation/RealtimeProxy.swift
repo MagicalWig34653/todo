@@ -630,7 +630,10 @@ actor RealtimeConversation {
         }
         await upstream(["type": "conversation.item.create",
                         "item": ["type": "function_call_output", "call_id": callID, "output": json(result)]])
-        if name != "end_conversation" { continueAfterResponse = true }
+        guard name != "end_conversation" else { return }
+        continueAfterResponse = true
+        // Events are handled concurrently: if "response.done" overtook this tool, nobody else asks for the spoken answer.
+        await speakNext()
     }
 
     // MARK: OpenAI -> server

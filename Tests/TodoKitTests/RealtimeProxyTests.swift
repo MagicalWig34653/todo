@@ -477,6 +477,20 @@ final class RealtimeProxyTests: XCTestCase {
         }
     }
 
+    /// OpenAI events are handled concurrently: "response.done" can overtake a tool that is still looking something up.
+    func testTheAnswerIsRequestedEvenWhenTheResponseEndsBeforeTheTool() async throws {
+        try await run { _, s, wire in
+            await s.open()
+            await answerAudio(s)
+            await say(s, "Wie steht es?")
+            await s.fromUpstream(event(["type": "response.created", "response": ["id": "t"]]))
+            await s.fromUpstream(event(["type": "response.done", "response": ["id": "t", "status": "completed"]]))
+            let before = wire.upstream("response.create").count
+            await call(s, "look_up", id: "late")
+            XCTAssertEqual(wire.upstream("response.create").count, before + 1, "without it the call stays silent")
+        }
+    }
+
     func testOrdersAreHandedToTheBrain() async throws {
         try await run { f, s, wire in
             await s.open()
