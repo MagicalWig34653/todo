@@ -86,6 +86,7 @@ public func configureMigrations(_ app: Application) {
     app.migrations.add(AddOAuthReuseAndRevocation())
     app.migrations.add(AddOAuthGrantLineage())
     app.migrations.add(AddOAuthRotatedFromIndex())
+    app.migrations.add(AddOAuthGrantRunID())
     configureConnections(app)
     configureIdentity(app)
     configurePreferences(app)

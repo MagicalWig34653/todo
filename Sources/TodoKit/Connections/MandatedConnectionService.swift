@@ -61,7 +61,7 @@ enum MandatedConnectionService {
         // ADR 0037: both sides resolved (explicit list, groups, "all except", read right).
         var resolver = ProjectSelectionResolver(userID: userID, db: db)
         let covered = Set(try await resolver.projects(of: mandate))
-        let grants = try await OAuthGrant.query(on: db).filter(\.$userID == userID).filter(\.$revoked == false).all().filter { $0.id != callerID }
+        let grants = try await OAuthGrant.query(on: db).filter(\.$userID == userID).filter(\.$revoked == false).filter(\.$runID == nil).all().filter { $0.id != callerID }
         let clients = try await ConnectionService.clientNames(grants, on: db)
         var out: [MandatedConnectionDTO] = []
         for g in grants {
