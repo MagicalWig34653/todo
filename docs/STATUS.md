@@ -3,11 +3,11 @@
 ## 08.12.2026: Assistent antwortet nicht trotz Runner (Karte `ECBA4F15`, f-3127f9a2)
 
 - Ursache belegt: `~/.local/bin/todo-runner` war vom 05.12. 20:26, der Assistent-Worker kam erst mit todo-apple PR #49 (07.12.). Das Binary kannte „assistant“ nicht (0 Treffer), das Gerät meldete nur `sprache`. Ein Häkchen dafür gibt es nicht.
-- Runner aus todo-apple `ae56f28` neu gebaut, fest signiert, installiert (`scripts/install-runner.sh`). Er wartet auf die Schlüsselbund-Freigabe am Mac (Passwort, „Immer erlauben“); bis dahin laufen auch Sprachaufträge nicht.
+- Runner aus todo-apple `ae56f28` neu gebaut, fest signiert, installiert (`scripts/install-runner.sh`). Schlüsselbund-Freigabe am Mac erteilt; **der Assistent antwortet**: `runner.log` 08.12. 17:42:19Z „Assistent-Worker aktiv“, 17:42:22Z Auftrag `cc67d628` übernommen, 17:42:28Z `done`.
 - PWA: Bei gekoppeltem, aber ungeeignetem Runner nennt der Assistent (auch Verwaltung › Assistent) Gerät, Fehlendes und Abhilfe. Aus der Geräteliste, ohne Server-Änderung. Bilder: `docs/screenshots/assistent-runner-ecba4f15/`.
 - Prüfungen: vitest 1379/0, svelte-check 0 Fehler, E2E `assistant` 20/20 gegen Image `sha-d0859bc` (vorher rot mit „Noch kein Runner für dein Konto“). Backend unverändert.
-- App (todo-apple PR #69, #71): dieselbe Meldung; TodoCore 797/0, iPhone-Zustände hell/dunkel, Mac 108/0. Build 57 (0.1.1, `f7df9c1`) für iOS und macOS archiviert, **nicht hochgeladen**: Upload-Tor wartet auf die Bildsichtung des Brain (`runtime/nachweise/todolino-apple{,-mac}-57.json` im Orchestrator).
-- Offen: PWA-Meldung wirkt erst nach Server-Deploy (Lino). Nebenfund: `runner.log` zeigt vereinzelt HTTP 500 beim „Sprachauftrag holen“.
+- App (todo-apple PR #69, #71, #72): dieselbe Meldung; TodoCore 797/0, iPhone-Zustände hell/dunkel, Mac 108/0. Build 57 (0.1.1, `f7df9c1`) iOS und macOS in TestFlight: `VALID`, Gruppe „intern“, extern zuweisbar (keine externe Gruppe), „Was testen“ de-DE gesetzt.
+- Offen: PWA-Meldung wirkt erst nach Server-Deploy (Lino). Nebenfund, Ursache unbelegt: der Live-Server antwortet dem Runner beim Auftrag-Holen (Sprache und Assistent) vereinzelt mit HTTP 500; der nächste Versuch klappt. Dafür braucht es die Server-Logs.
 
 ## 08.12.2026: Deploy-Reiter ohne Fehlalarm „Benötigt auf dem Server“ (Karte `3B419B1C`, f-b1e77d89)
 
