@@ -1,16 +1,8 @@
-<script lang="ts" module>
-	import type { CommandCenter as CC, Question as Q, Review as R, UpdateItem } from '#lib/api.js';
-	/**
-	 * Last answers per scope and view, kept across visits of the page: leaving /overview and coming back (or switching
-	 * the tab) paints the previous data at once while the fresh data loads (stale-while-revalidate).
-	 */
-	const cache = new Map<string, { cc?: CC; questions?: Q[]; reviews?: R[]; moreUpdates?: UpdateItem[] }>();
-</script>
-
 <script lang="ts">
 	import Timestamp from './Timestamp.svelte';
 	import { onMount } from 'svelte';
-	import { api, ApiError, type CommandCard, type CommandCenter, type CommandCenterParams, type LaneKey, type Question, type Review } from '#lib/api.js';
+	import { rememberView, seenView, viewStamp } from '#lib/viewCache.js';
+	import { api, ApiError, type CommandCard, type CommandCenter, type UpdateItem, type CommandCenterParams, type LaneKey, type Question, type Review } from '#lib/api.js';
 	import { auth } from '#lib/auth.svelte.js';
 	import {
 		attentionCount,
@@ -64,16 +56,24 @@
 	let view = $state<OverviewView>(loadView());
 	let section = $state<OverviewSection>('board');
 	const cacheKey = (v: string, lane: string, kind: string, qf: boolean, srt: string, lim: number) => [projectID ?? 'account', v, lane, kind, qf, srt, lim].join('|');
-	const seed = cache.get(cacheKey(loadView(), '', '', false, 'attention', PAGE));
-	let cc = $state<CommandCenter | null>(seed?.cc ?? null);
-	let questions = $state<Question[]>(seed?.questions ?? []);
-	let reviews = $state<Review[]>(seed?.reviews ?? []);
-	let loaded = $state(!!seed?.cc);
+	// Last answers, kept across visits (`viewCache`): leaving /overview and coming back paints them at once.
+	const boardKey = () => `overview:${cacheKey(loadView(), '', '', false, 'attention', PAGE)}`;
+	const listKey = (part: 'questions' | 'reviews' | 'updates') => `overview:${projectID ?? 'account'}:${part}`;
+	const seed = {
+		cc: seenView<CommandCenter>(boardKey()),
+		questions: seenView<Question[]>(listKey('questions')),
+		reviews: seenView<Review[]>(listKey('reviews')),
+		moreUpdates: seenView<UpdateItem[]>(listKey('updates'))
+	};
+	let cc = $state<CommandCenter | null>(seed.cc ?? null);
+	let questions = $state<Question[]>(seed.questions ?? []);
+	let reviews = $state<Review[]>(seed.reviews ?? []);
+	let loaded = $state(!!seed.cc);
 	/** The lists of the question and review tabs are only trusted once they were fetched (no "nothing here" flash while loading). */
-	let questionsLoaded = $state(!!seed?.questions);
-	let reviewsLoaded = $state(!!seed?.reviews);
+	let questionsLoaded = $state(!!seed.questions);
+	let reviewsLoaded = $state(!!seed.reviews);
 	/** The updates tab shows a longer feed than the board's 10 entries; it is fetched on its own (no lanes, small answer). */
-	let moreUpdates = $state<UpdateItem[] | null>(seed?.moreUpdates ?? null);
+	let moreUpdates = $state<UpdateItem[] | null>(seed.moreUpdates ?? null);
 	let refreshing = $state(false);
 	let showBrief = $state(false);
 	let showSync = $state(false);
@@ -138,10 +138,6 @@
 		return base;
 	}
 
-	const remember = (patch: { cc?: CC; questions?: Q[]; reviews?: R[]; moreUpdates?: UpdateItem[] }) => {
-		const key = cacheKey(view, laneFilter, kindFilter, questionFilter, sort, limit);
-		cache.set(key, { ...cache.get(key), ...patch });
-	};
 	let seqQuestions = 0;
 	let seqReviews = 0;
 
@@ -149,38 +145,43 @@
 	async function fetchCC() {
 		const my = ++seq;
 		const askedAt = Date.now();
+		const stamp = viewStamp();
+		const key = `overview:${cacheKey(view, laneFilter, kindFilter, questionFilter, sort, limit)}`;
 		const [center] = await Promise.all([api.commandCenter(params()), scope === 'account' ? workspace.refreshPrefs(5000) : undefined]);
 		if (my !== seq) return;
 		if (!sameList([cc], [center])) cc = center;
 		loaded = true;
-		remember({ cc: center });
+		rememberView(key, center, stamp);
 		if (scope === 'account') workspace.setAttention(center.summary, askedAt);
 	}
 	let seqUpdates = 0;
 	async function fetchUpdates() {
 		const my = ++seqUpdates;
 		const askedAt = Date.now();
+		const stamp = viewStamp();
 		const center = await api.commandCenter({ scope: scope as 'account' | 'project', projectID, view: 'list', limit: 1, updatesLimit: 50 });
 		if (my !== seqUpdates) return;
 		if (!sameList(moreUpdates ?? [], center.updates)) moreUpdates = center.updates;
-		remember({ moreUpdates: center.updates });
+		rememberView(listKey('updates'), center.updates, stamp);
 		if (scope === 'account') workspace.setAttention(center.summary, askedAt);
 	}
 	async function fetchQuestions() {
 		const my = ++seqQuestions;
+		const stamp = viewStamp();
 		const qs = await api.listQuestions({ projectID, includeSubprojects: true, state: 'open' });
 		if (my !== seqQuestions) return;
 		if (!sameList(questions, qs)) questions = qs;
 		questionsLoaded = true;
-		remember({ questions: qs });
+		rememberView(listKey('questions'), qs, stamp);
 	}
 	async function fetchReviews() {
 		const my = ++seqReviews;
+		const stamp = viewStamp();
 		const rs = await api.listReviews({ projectID, state: 'pending' });
 		if (my !== seqReviews) return;
 		if (!sameList(reviews, rs)) reviews = rs;
 		reviewsLoaded = true;
-		remember({ reviews: rs });
+		rememberView(listKey('reviews'), rs, stamp);
 	}
 	/** Everything the open tab shows, in parallel. */
 	function fetchAll() {
@@ -255,7 +256,7 @@
 
 	function setView(v: OverviewView) {
 		// The other layout has its own answer; show the one fetched last time right away.
-		const known = cache.get(cacheKey(v, laneFilter, kindFilter, questionFilter, sort, PAGE))?.cc ?? null;
+		const known = seenView<CommandCenter>(`overview:${cacheKey(v, laneFilter, kindFilter, questionFilter, sort, PAGE)}`) ?? null;
 		cc = known;
 		loaded = !!known;
 		view = v;

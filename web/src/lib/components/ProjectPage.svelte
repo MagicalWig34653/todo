@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { onDestroy, onMount, untrack } from 'svelte';
 	import { sameList, startLiveRefresh } from '#lib/liveRefresh.js';
-	import { api, type BoardResponse, type Project, type ProjectMode, type Task } from '#lib/api.js';
+	import { forgetView, rememberView, seenView, viewStamp } from '#lib/viewCache.js';
+	import { api, ApiError, type BoardResponse, type Project, type ProjectMode, type Task } from '#lib/api.js';
 	import type { DeployTarget } from '#lib/deploy.js';
 	import { type Display, type Grouping, type Sort } from '#lib/listLogic.js';
 	import { PROJECT_COLORS } from '#lib/boardLogic.js';
@@ -136,13 +137,31 @@
 		const my = ++seq;
 		const id = project.id;
 		const withLabels = wantLabels();
-		const [ts, b] = await Promise.all([api.listTasks(id, withLabels), api.projectBoard(id)]);
+		const stamp = viewStamp();
+		let ts: Task[], b: BoardResponse;
+		try {
+			[ts, b] = await Promise.all([api.listTasks(id, withLabels), api.projectBoard(id)]);
+		} catch (e) {
+			// Access is gone: what was kept from the last visit must not stay on screen.
+			if (my === seq && e instanceof ApiError && (e.status === 403 || e.status === 404)) {
+				forgetView(`project:${id}`);
+				tasks = [];
+				board = null;
+				loaded = false;
+			}
+			throw e;
+		}
 		if (my !== seq) return;
 		tasks = ts;
 		board = b;
 		labelsByTask = withLabels ? labelsOf(ts) : {};
 		loaded = true;
+		keep(id, stamp);
 	}
+	type Shown = { tasks: Task[]; board: BoardResponse; labelsByTask: Record<string, string[]> };
+	const keep = (id: string, stamp: number) => {
+		if (board) rememberView(`project:${id}`, { tasks, board, labelsByTask } satisfies Shown, stamp);
+	};
 
 	/** Live refresh: refetch silently and replace only what changed (no label reload, no flicker, scroll position stays). */
 	async function refreshQuiet() {
@@ -151,6 +170,7 @@
 		const id = project.id;
 		const was = tasks;
 		const withLabels = wantLabels();
+		const stamp = viewStamp();
 		const [ts, b] = await Promise.all([api.listTasks(id, withLabels), api.projectBoard(id)]);
 		if (my !== seq || id !== project.id || tasks !== was) return;
 		if (!sameList(tasks, ts)) {
@@ -158,6 +178,7 @@
 			labelsByTask = withLabels ? labelsOf(ts) : {};
 		}
 		if (JSON.stringify(board) !== JSON.stringify(b)) board = b;
+		keep(id, stamp);
 	}
 	onMount(() => startLiveRefresh(refreshQuiet, { guardEditing: true }));
 	$effect(() => {
@@ -169,14 +190,15 @@
 		untrack(() => attemptLoad(reload)).then((ok) => (loadFailed = !ok && !loaded));
 	});
 	$effect(() => {
-		// A different project: start from a clean state (no flash of the previous project's tasks).
-		void projectKey;
+		// A different project: its own last answer if it was seen before (`viewCache`, card 0923C344), otherwise a clean state
+		// (never the previous project's tasks). The load above replaces it.
+		const seen = seenView<Shown>(`project:${projectKey}`);
 		notice.clear();
-		loaded = false;
+		loaded = !!seen;
 		loadFailed = false;
-		tasks = [];
-		board = null;
-		labelsByTask = {};
+		tasks = seen?.tasks ?? [];
+		board = seen?.board ?? null;
+		labelsByTask = seen?.labelsByTask ?? {};
 		editingTitle = false;
 		setOnlyMine(false);
 	});

@@ -5,7 +5,7 @@
 	import { startLiveRefresh, sameList } from '#lib/liveRefresh.js';
 	import { attempt } from '#lib/notice.svelte.js';
 	import { browserTimeZone } from '#lib/planning.js';
-	import { rememberPlanning, seenPlanning } from '#lib/planningCache.js';
+	import { rememberView, seenView, viewStamp } from '#lib/viewCache.js';
 	import { ui } from '#lib/ui.svelte.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import TaskLine from './TaskLine.svelte';
@@ -28,9 +28,10 @@
 	async function fetchItems() {
 		const mine = ++seq;
 		const tz = browserTimeZone();
+		const asked = viewStamp();
 		const next = await (mode === 'today' ? api.today(tz) : mode === 'upcoming' ? api.upcoming(tz) : api.upNext(tz));
 		if (mine !== seq) return;
-		rememberPlanning(mode, next);
+		rememberView(`planning:${mode}`, next, asked);
 		if (!sameList(items, next)) items = next;
 		loaded = true;
 	}
@@ -45,7 +46,7 @@
 		void mode;
 		untrack(() => {
 			// A list seen before stays on screen while the fresh answer is on its way.
-			const seen = seenPlanning(mode);
+			const seen = seenView<PlanningTask[]>(`planning:${mode}`);
 			loaded = !!seen;
 			items = seen ?? [];
 			void load();

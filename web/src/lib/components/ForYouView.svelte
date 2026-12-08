@@ -13,6 +13,7 @@
 	import { type MessageKey, t } from '#lib/i18n/index.js';
 	import { attempt, attemptLoad } from '#lib/notice.svelte.js';
 	import { startLiveRefresh, sameList } from '#lib/liveRefresh.js';
+	import { rememberView, seenView, viewStamp } from '#lib/viewCache.js';
 	import { formatWhen } from '#lib/planning.js';
 	import { previewText } from '#lib/previewText.js';
 	import { decisionLocked, hasReviewText, isReviewAccept } from '#lib/reviewNoteLock.js';
@@ -45,32 +46,42 @@
 	let { onnow, onview, onchat }: { onnow?: () => void; onview?: (v: RouteView) => void; onchat?: (projectID: string, key: string) => void } = $props();
 	const chatCount = $derived(workspace.chatUnread?.forYou.length ?? 0);
 
-	let needs = $state<ForYouNeed[]>([]);
-	let needsTotal = $state(0);
-	let confirmations = $state<ForYouConfirmation[]>([]);
+	/** What this page showed last (`viewCache`): on screen at once on the next visit, replaced by the fresh answer (card 0923C344). */
+	type Shown = {
+		needs: ForYouNeed[]; needsTotal: number; confirmations: ForYouConfirmation[]; bundles: DeletionBundle[]; accessRequests: ForYouAccessRequest[];
+		posts: ForYouPost[]; next: string | null; mine: ForMe | null; questions: Question[]; reviews: Review[];
+	};
+	const seen = seenView<Shown>('forYou');
+	let needs = $state<ForYouNeed[]>(seen?.needs ?? []);
+	let needsTotal = $state(seen?.needsTotal ?? 0);
+	let confirmations = $state<ForYouConfirmation[]>(seen?.confirmations ?? []);
 	/** Requests decided on this page stay visible with their outcome until the page is left. */
 	let decided = $state<Record<string, { item: ForYouConfirmation; result: ActionRequest }>>({});
 	const confirmationCards = $derived([
 		...confirmations.filter((c) => !decided[c.id]).map((item) => ({ item, result: null as ActionRequest | null })),
 		...Object.values(decided).map((d) => ({ item: d.item, result: d.result as ActionRequest | null }))
 	]);
-	let bundles = $state<DeletionBundle[]>([]);
+	let bundles = $state<DeletionBundle[]>(seen?.bundles ?? []);
 	/** Decided bundles stay with their outcome until the page is left; what was left open comes back as its own entry. */
 	let decidedBundles = $state<{ item: DeletionBundle; outcome: { decision: Decision; results: DecisionResult[] } }[]>([]);
 	const bundleCards = $derived([
 		...bundles.map((item) => ({ id: item.key, item, outcome: null })),
 		...decidedBundles.map((d) => ({ id: `${d.item.key}:${d.outcome.results[0]?.id}`, item: d.item, outcome: d.outcome }))
 	]);
-	let accessRequests = $state<ForYouAccessRequest[]>([]);
+	let accessRequests = $state<ForYouAccessRequest[]>(seen?.accessRequests ?? []);
 	/** Role requests of people in projects this account manages (card Chat 10a, N1). */
-	let roleAsks = $state<RoleAsk[]>([]);
-	const loadRoleAsks = () => api.roleAsks().then((l) => { if (!sameList(roleAsks, l)) roleAsks = l; }).catch(() => undefined);
+	let roleAsks = $state<RoleAsk[]>(seenView('forYou:roleAsks') ?? []);
+	const loadRoleAsks = () => {
+		const stamp = viewStamp();
+		return api.roleAsks().then((l) => { rememberView('forYou:roleAsks', l, stamp); if (!sameList(roleAsks, l)) roleAsks = l; }).catch(() => undefined);
+	};
 	onMount(() => void loadRoleAsks());
 	/** Open requests for the assistant (concept 10.7); only administrators may read them. */
-	let assistantAsks = $state<AssistantAdminOverview['requests']>([]);
+	let assistantAsks = $state<AssistantAdminOverview['requests']>(seenView('forYou:assistantAsks') ?? []);
 	const loadAssistantAsks = () => {
 		if (!auth.user?.isAdmin) return;
-		void api.assistantAdmin().then((o) => { if (!sameList(assistantAsks, o.requests)) assistantAsks = o.requests; }).catch(() => undefined);
+		const stamp = viewStamp();
+		void api.assistantAdmin().then((o) => { rememberView('forYou:assistantAsks', o.requests, stamp); if (!sameList(assistantAsks, o.requests)) assistantAsks = o.requests; }).catch(() => undefined);
 	};
 	onMount(loadAssistantAsks);
 	function onAssistantAskDone(id: string) {
@@ -82,18 +93,18 @@
 		void loadRoleAsks();
 		void attempt(() => workspace.refreshLive());
 	}
-	let posts = $state<ForYouPost[]>([]);
+	let posts = $state<ForYouPost[]>(seen?.posts ?? []);
 	/** "Für mich" (`GET /v1/for-me`); null on servers without it, then only "Alle" exists. */
-	let mine = $state<ForMe | null>(null);
+	let mine = $state<ForMe | null>(seen?.mine ?? null);
 	/** Waiting plans of own cards: the feed entry itself, `GET /v1/for-me` has no plans. */
 	const myPlans = $derived(minePlans(needs, mine));
 	const mineCount = $derived(forMeCount(mine, myPlans));
 	/** Chosen once the first answer is there and only changed by the person afterwards. */
-	let chosen = $state<Segment | null>(null);
+	let chosen = $state<Segment | null>(seen?.mine ? defaultSegment(forMeCount(seen.mine, minePlans(seen.needs, seen.mine))) : null);
 	const segment = $derived<Segment>(mine ? (chosen ?? 'all') : 'all');
 	/** The open questions and pending reviews behind the cards of "Alle": who they are for and who may decide. */
-	let questions = $state<Question[]>([]);
-	let reviews = $state<Review[]>([]);
+	let questions = $state<Question[]>(seen?.questions ?? []);
+	let reviews = $state<Review[]>(seen?.reviews ?? []);
 	const mineCards = $derived<CardRef[]>(
 		mine ? [...mine.questions.map((q) => ({ type: 'question' as const, id: q.id })), ...mine.reviews.map((r) => ({ type: 'review' as const, id: r.taskID })), ...myPlans.map(cardOfNeed), ...mine.tasks.map((x) => ({ type: 'task' as const, id: x.id }))] : []
 	);
@@ -106,8 +117,8 @@
 	const responsibilityOf = (n: ForYouNeed) => needResponsibility(n, questions.find((q) => q.id === n.questionID), reviews.find((r) => r.id === n.reviewID));
 	const contextOf = (x: { taskTitle?: string | null; projectName?: string | null }) => t('cc.question.in', { task: x.taskTitle ?? '', project: x.projectName ?? '' });
 	const projectName = (id: string) => workspace.projects.find((p) => p.id === id)?.name ?? '';
-	let next = $state<string | null>(null);
-	let loaded = $state(false);
+	let next = $state<string | null>(seen?.next ?? null);
+	let loaded = $state(!!seen);
 	let unsupported = $state(false);
 	let loading = $state(false);
 	let busy = $state<Set<string>>(new Set());
@@ -158,6 +169,7 @@
 	}
 	async function loadOnce() {
 		try {
+			const stamp = viewStamp();
 			const [page, { own, failure }] = await Promise.all([api.forYou({ limit: 30 }), settleForMe(api.forMe())]);
 			const needsKind = (kind: string) => page.needsYou.some((n) => n.kind === kind);
 			// Loaded before the cards are shown, so a decision somebody else has to take never flashes up.
@@ -171,6 +183,7 @@
 			if (own) chosen ??= defaultSegment(forMeCount(own, minePlans(page.needsYou, own)));
 			adopt(page);
 			unsupported = false;
+			rememberView('forYou', { needs, needsTotal, confirmations, bundles, accessRequests, posts, next, mine, questions, reviews } satisfies Shown, stamp);
 			// Reported by the caller, after the feed is shown.
 			if (failure) throw failure;
 		} catch (e) {
