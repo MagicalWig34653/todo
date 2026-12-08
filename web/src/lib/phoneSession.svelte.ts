@@ -138,6 +138,11 @@ export class PhoneSession {
 	}
 
 	/** Typed answer (keyboard): free text of a question or note of a review, then the same confirmation. */
+	/** Back from a free answer to the entry underneath. */
+	closeAnswer() {
+		this.view = { ...this.view, answer: null };
+	}
+
 	async answer(text: string) {
 		const item = this.view.item;
 		const trimmed = text.trim();

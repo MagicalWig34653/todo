@@ -101,7 +101,9 @@ actor RealtimeConversation {
         Aufträge und Wünsche (etwas anlegen, ändern, prüfen, bauen) und Fragen, die look_up nicht beantworten kann und die die \
         Person weitergeben will: rufe hand_to_brain auf und sprich genau den Satz aus dem Feld say. Du erledigst selbst nichts \
         davon. \
-        Daneben klärst du offene Fragen und Reviews: Hole mit next_item den nächsten Eintrag und lies Projekt, Karte, Frage und \
+        Nach dem Verbinden hörst du zu; lies von dir aus nichts vor. \
+        Offene Fragen und Reviews klärst du erst, wenn die Person danach fragt oder zustimmt (z. B. „offene Fragen“ oder \
+        „gehen wir sie durch“): Hole dann mit next_item den nächsten Eintrag und lies Projekt, Karte, Frage und \
         die Optionen mit Buchstaben vor; nenne die Empfehlung. Ordne die Antwort der Person einer Option oder einem Freitext zu \
         und rufe propose_answer auf. Sprich danach genau den Satz aus dem Feld confirm und warte auf die Bestätigung. Erst nach \
         einem klaren Ja rufst du confirm_answer auf; sonst fragst du nach oder schlägst neu vor. Antwortet confirm_answer mit \
@@ -125,6 +127,17 @@ actor RealtimeConversation {
              ["text": ["type": "string", "description": "Der Auftrag mit dem nötigen Zusammenhang, ein bis zwei Sätze"]]),
         tool("end_conversation", "Gespräch beenden; die Zusammenfassung geht in den Kanal #brain."),
     ] }
+    /// 120 ms at 660 Hz, PCM 24 kHz mono 16 bit, faded at both ends: "connected, speak now".
+    static let readyTone: String = {
+        let count = 2880
+        var pcm = Data(capacity: count * 2)
+        for i in 0..<count {
+            let fade = min(1.0, Double(min(i, count - 1 - i)) / 480)
+            let sample = Int16(sin(2 * Double.pi * 660 * Double(i) / 24000) * 5000 * fade).littleEndian
+            withUnsafeBytes(of: sample) { pcm.append(contentsOf: $0) }
+        }
+        return pcm.base64EncodedString()
+    }()
     static let silenceAfter: TimeInterval = 20
     static let warnAfter: TimeInterval = 25 * 60
     static let maxDuration: TimeInterval = 30 * 60
@@ -377,12 +390,13 @@ actor RealtimeConversation {
             let waiting = pending; pending = []
             for text in waiting { await send(text) }
         }
+        // Concept Z1 → Z2: a short tone, then the person speaks first.
+        await client(["type": "audio", "audio": Self.readyTone])
         await client(["type": "state", "state": state.rawValue])
         await sendUsage()
         if let u = try? await ConversationService.usage(owner, config: speech, db: db), u.warning, !u.reached {
             await warn()
         }
-        await respond("Begrüße die Person in einem Satz, sag, dass sie jederzeit auch etwas fragen kann, und hole mit next_item den ersten Eintrag.")
     }
 
     private func warn() async {
@@ -592,6 +606,7 @@ actor RealtimeConversation {
         guard !order.isEmpty, let said = await lastHeard() else { return ["error": "nothing_said"] }
         guard !BrainResponder.isCritical(order), !BrainResponder.isCritical(said) else {
             await updateTurn { $0.kind = "abgelehnt" }
+            await client(["type": "answer", "text": Self.refusedText, "question": said])
             return ["error": "refused", "say": Self.refusedText]
         }
         heard = nil; latestSpeech = nil
@@ -601,6 +616,7 @@ actor RealtimeConversation {
                 .post(PostChannelMessageRequest(kind: "text", text: text, attachmentID: nil, clientUUID: UUID()), as: .person)
             try await ReactionService.serverReceipt(target: .channelMessage, id: posted.message.id, kind: .forwarded, note: "Brain", on: db)
             await updateTurn { $0.kind = "auftrag" }
+            await client(["type": "answer", "text": Self.forwardedText, "question": said])
             return ["handed": true, "say": Self.forwardedText]
         } catch { return failure(error) }
     }
@@ -608,7 +624,7 @@ actor RealtimeConversation {
     private func answered(_ text: String) async {
         guard let question = asked, !text.isEmpty, !ended else { return }
         asked = nil
-        await client(["type": "answer", "text": text])
+        await client(["type": "answer", "text": text, "question": question])
         let head = question.isEmpty ? "Per Telefon gefragt." : "Per Telefon gefragt: „\(question)“"
         await note(String("\(head)\n\n\(text)".prefix(ChannelService.maxText)))
     }
