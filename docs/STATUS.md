@@ -8,21 +8,21 @@
 ## 08.12.2026: PWA ohne „Denksekunde“ beim Unterseitenwechsel (Karte `0923C344`, f-7d9f1d65, Branch `k5/pwa-denksekunde`; nur PWA, kein Deploy)
 
 - Stand: ein gemeinsamer Zwischenstand (`web/src/lib/viewCache.ts`) für alle Unterseiten; Regeln in `ENTSCHEIDUNGEN.md`.
-- Messweg: `scripts/web-check.sh nav-denksekunde` (lokales Backend, SQLite, Chromium ohne CPU-Drossel, jede API-Antwort 400 ms verzögert, Klick bis Inhalt je Frame; Werte in `PERF_OUT/nav-pages-<Breite>-<Label>.json`). „Wieder“ = zweiter Besuch, ms bei 390 / 1280 px, vorher = `origin/main`:
+- Messweg: `scripts/web-check.sh nav-denksekunde` (lokales Backend, SQLite, Chromium ohne CPU-Drossel, jede API-Antwort 400 ms verzögert, Klick bis Inhalt je Frame; Werte in `PERF_OUT/nav-pages-<Breite>-<Label>.json`). „Wieder“ = zweiter Besuch, ms bei 390 / 1280 px, vorher = `origin/main`, beide mit `-g "px\)"` unter gleichen Bedingungen (im vollen Spec-Lauf wirkt die 4-fache CPU-Drossel des Handy-Tests weiter, dann nachher 9–42 ms):
 
 | Unterseite | vorher | nachher | Ursache |
 |---|---|---|---|
-| Board (Überblick) | 10 / 11 | 42 / 40 | hatte schon einen Speicher; jetzt der gemeinsame |
-| Fragen | 3 / 3 | 17 / 17 | wie Board |
-| Reviews | 3 / 3 | 9 / 13 | wie Board |
-| Jetzt | 439 / 497 | 24 / 29 | startete leer, wartete auf `overview/now` |
-| Projekt | 431 / 480 | 26 / 24 | leerte Karten und Spalten bei jedem Öffnen |
-| Karte | 426 / 471 | 33 / 40 | `data = null` bei jedem Öffnen |
-| Für dich | 837 / 866 | 24 / 21 | startete leer, zwei Round-Trips nacheinander |
-| Aktivität | 422 / 437 | 28 / 26 | Liste bei jedem Öffnen geleert |
-| Plätze | 414 / 428 | 13 / 15 | startete leer |
-| Kosten | 411 / 431 | 17 / 18 | startete leer |
-| Brain | 415 / 1528 | 17 / 17 | startete leer |
+| Board (Überblick) | 10 / 11 | 7 / 10 | hatte schon einen Speicher; jetzt der gemeinsame |
+| Fragen | 3 / 3 | 3 / 3 | wie Board |
+| Reviews | 3 / 3 | 3 / 2 | wie Board |
+| Jetzt | 439 / 497 | 21 / 22 | startete leer, wartete auf `overview/now` |
+| Projekt | 431 / 480 | 6 / 5 | leerte Karten und Spalten bei jedem Öffnen |
+| Karte | 426 / 471 | 9 / 10 | `data = null` bei jedem Öffnen |
+| Für dich | 837 / 866 | 5 / 4 | startete leer, zwei Round-Trips nacheinander |
+| Aktivität | 422 / 437 | 10 / 7 | Liste bei jedem Öffnen geleert |
+| Plätze | 414 / 428 | 13 / 19 | startete leer |
+| Kosten | 411 / 431 | 20 / 19 | startete leer |
+| Brain | 415 / 1528 | 5 / 16 | startete leer |
 
 - Erster Besuch unverändert rund 420–500 ms (ein Round-Trip). Projekte, Suche, Einstellungen waren schon unter 30 ms.
 - Belege (390 px, hell/dunkel, API 600 ms verzögert, Bild rund 100 ms nach dem Tippen): `docs/belege/0923C344/` (Bildfolgen und Handy-Video).
