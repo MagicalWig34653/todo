@@ -70,7 +70,7 @@
 		}
 	});
 	const failureText = (f: PhoneFailure) => t(`phone.failure.${f}`);
-	const timer = $derived(`${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`);
+	const timer = $derived(`${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`);
 
 	let tick: ReturnType<typeof setInterval> | undefined;
 	onMount(() => {
@@ -214,14 +214,26 @@
 					<p class="text-muted-foreground text-center text-[13px]" data-testid="phone-hint-ask">{t('phone.hint.ask')}</p>
 				</div>
 
-				{#if view.answer}
-					<article class="bg-card shadow-card flex w-full flex-col gap-1.5 rounded-2xl border p-4 [overflow-wrap:anywhere]" data-testid="phone-answer">
-						<p class="text-muted-foreground text-[13px] font-semibold">{t('phone.answer')}</p>
-						<p class="whitespace-pre-wrap">{view.answer}</p>
-					</article>
+				<!-- The region exists before the text, so a screen reader announces a new answer also when the voice is muted. -->
+				<div class="w-full empty:hidden" aria-live="polite">
+					{#if view.answer}
+						<article class="bg-card shadow-card flex w-full flex-col gap-1.5 rounded-2xl border p-4 [overflow-wrap:anywhere]" data-testid="phone-answer">
+							{#if view.question}<p class="text-muted-foreground text-[13px]" data-testid="phone-asked">{t('phone.asked', { question: view.question })}</p>{/if}
+							<p class="text-muted-foreground text-[13px] font-semibold">{t('phone.answer')}</p>
+							<p class="whitespace-pre-wrap">{view.answer}</p>
+						</article>
+					{/if}
+				</div>
+				{#if view.answer && view.item}
+					<!-- One thing at a time: the answer and the open entry never stand next to each other. -->
+					<Button variant="outline" size="lg" data-testid="phone-answer-back" onclick={() => call.closeAnswer()}>{t('phone.answer.back')}</Button>
+				{:else if !view.item && now !== 'connecting' && now !== 'reconnecting' && (call.conversation?.agenda?.open ?? 0) > 0}
+					<Button variant="outline" size="lg" data-testid="phone-agenda-start" onclick={() => call.control('next')}>
+						<Forward class="size-4" aria-hidden="true" />{t('phone.agenda.start')}
+					</Button>
 				{/if}
 
-				{#if view.item}
+				{#if view.item && !view.answer}
 					{@const item = view.item}
 					<article class="bg-card shadow-card flex w-full flex-col gap-2.5 rounded-2xl border p-4 [overflow-wrap:anywhere]" data-testid="phone-item">
 						<p class="text-muted-foreground text-[13px]">{[item.project, item.task].filter(Boolean).join(' · ')}</p>

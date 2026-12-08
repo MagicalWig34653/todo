@@ -109,6 +109,8 @@ export interface PhoneView {
 	summary: string | null;
 	/** Text of the last answer to a free question (concept Z5), until the next entry. */
 	answer: string | null;
+	/** What was asked for that answer, as the server heard it. */
+	question: string;
 	endReason: string | null;
 	/** The server asked to drop playback (barge-in); a counter so every `stop` is a new event. */
 	stops: number;
@@ -129,6 +131,7 @@ export const initialView = (): PhoneView => ({
 	laterCount: 0,
 	summary: null,
 	answer: null,
+	question: '',
 	endReason: null,
 	stops: 0,
 	failure: null,
@@ -166,13 +169,13 @@ export function reduce(view: PhoneView, msg: Record<string, unknown>): PhoneView
 			return { ...view, item, proposal: null, saved: false, answer: null };
 		}
 		case 'proposed':
-			return view.item && msg.id === view.item.id && typeof msg.confirm === 'string' ? { ...view, proposal: msg.confirm } : view;
+			return view.item && msg.id === view.item.id && typeof msg.confirm === 'string' ? { ...view, proposal: msg.confirm, answer: null } : view;
 		case 'saved':
 			return savedLocally(view, String(msg.id));
 		case 'later':
 			return { ...view, laterCount: view.laterCount + 1 };
 		case 'answer':
-			return typeof msg.text === 'string' ? { ...view, answer: msg.text } : view;
+			return typeof msg.text === 'string' ? { ...view, answer: msg.text, question: typeof msg.question === 'string' ? msg.question : '' } : view;
 		case 'summary':
 			return typeof msg.text === 'string' ? { ...view, summary: msg.text } : view;
 		case 'ended': {
