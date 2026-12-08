@@ -23,11 +23,8 @@ struct ManualResponse: Content {
 enum AgentManual {
     static let markdown = AgentManualContent.text
 
-    static var version: String {
-        guard let first = markdown.split(separator: "\n", maxSplits: 1).first,
-              let range = first.range(of: "manual-version:") else { return "0.0.0" }
-        return first[range.upperBound...].replacingOccurrences(of: "-->", with: "").trimmingCharacters(in: .whitespaces)
-    }
+    /// Must match the first line of `docs/agent-manual.md`; only `AgentManualTests.testEmbeddedManualIsCurrent` checks that.
+    static let version = "1.92.0"
 
     static func slug(_ title: String) -> String {
         title.lowercased().map { $0.isLetter || $0.isNumber ? String($0) : "-" }.joined()

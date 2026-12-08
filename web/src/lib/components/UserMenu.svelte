@@ -19,7 +19,7 @@
 
 <button
 	type="button"
-	class={['hover:bg-muted flex min-w-0 items-center gap-2 rounded-lg p-1 text-left aria-[current=page]:bg-ui-accent-soft', wide && 'min-h-10 w-full px-1.5']}
+	class={['hover:bg-muted flex min-w-0 items-center gap-2 rounded-lg text-left aria-[current=page]:bg-ui-accent-soft', wide ? 'min-h-10 w-full p-1 px-1.5' : 'p-[min(0.25rem,4px)]']}
 	aria-label={wide ? undefined : label}
 	title={label}
 	aria-current={active ? 'page' : undefined}
@@ -27,7 +27,7 @@
 	onclick={() => onsettings()}
 >
 	<span class="relative inline-flex">
-		<Avatar name={auth.user?.displayName ?? '?'} />
+		<Avatar name={auth.user?.displayName ?? '?'} class={wide ? undefined : 'size-[min(2rem,32px)] text-[length:min(0.75rem,12px)]'} />
 		<!-- Phone: no bell, open team invitations show on the avatar (and at "Teams" in the settings). -->
 		{#if !wide && invitations > 0}<span class="bg-ui-accent ring-background absolute -top-0.5 -right-0.5 size-2.5 rounded-full ring-2" data-testid="account-invitations-dot"></span>{/if}
 	</span>

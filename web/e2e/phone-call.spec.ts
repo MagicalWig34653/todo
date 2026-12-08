@@ -104,7 +104,7 @@ test('Z0: the button "Mit dem Brain sprechen" sits in the head of #brain; the fi
 	await button.click();
 	const consent = page.getByTestId('phone-consent');
 	await expect(consent).toBeVisible();
-	await expect(consent).toContainText('Dein Server schickt den Ton und die Fragetexte an OpenAI');
+	await expect(consent).toContainText('Dein Server schickt dafür den Ton, die Fragetexte und die erfragten Kartenstände an OpenAI');
 	await consent.getByRole('button', { name: 'Einverstanden' }).click();
 	await expect(screen()).toBeVisible();
 });
@@ -166,6 +166,41 @@ test('button "Weiter": the server moves on and the card shows the second questio
 	await page.getByTestId('phone-control-next').click();
 	await expect(page.getByTestId('phone-item-text')).toHaveText('Wer steht im Impressum?');
 	await expect(page.getByTestId('phone-item')).toContainText('Frage · 2 von 2');
+});
+
+test('free question: the assistant reads the board, the answer is on the screen and in #brain (concept 046BF783)', async () => {
+	await expect(page.getByTestId('phone-hint-ask')).toBeVisible();
+	await provider(
+		{ type: 'input_audio_buffer.speech_started', item_id: 'free1' },
+		{ type: 'input_audio_buffer.speech_stopped', item_id: 'free1' },
+		{ type: 'conversation.item.input_audio_transcription.completed', item_id: 'free1', transcript: 'Wie steht es um die Startseite?' },
+		{ type: 'response.created', response: {} },
+		{ type: 'response.function_call_arguments.done', call_id: 'f1', name: 'look_up', arguments: '{"query":"Startseite"}' },
+		{ type: 'response.done', response: {} }
+	);
+	// The server ran the tool and asks the assistant to speak the result.
+	await expect.poll(async () => JSON.stringify(await receivedByMock('conversation.item.create'))).toContain('f1');
+	await provider(
+		{ type: 'response.created', response: {} },
+		{ type: 'response.output_audio_transcript.done', transcript: 'Die Startseite ist offen. Es wartet keine Frage mehr.' },
+		{ type: 'response.done', response: {} }
+	);
+	await expect(page.getByTestId('phone-answer')).toContainText('Die Startseite ist offen.');
+	await shot('phone-answer');
+	await provider(
+		{ type: 'input_audio_buffer.speech_started', item_id: 'free2' },
+		{ type: 'input_audio_buffer.speech_stopped', item_id: 'free2' },
+		{ type: 'conversation.item.input_audio_transcription.completed', item_id: 'free2', transcript: 'Leg eine Karte an: Fußzeile prüfen.' },
+		{ type: 'response.created', response: {} },
+		{ type: 'response.function_call_arguments.done', call_id: 'f2', name: 'hand_to_brain', arguments: '{"text":"Karte anlegen: Fußzeile prüfen"}' },
+		{ type: 'response.done', response: {} }
+	);
+	await expect
+		.poll(async () => (await call<{ items: { text?: string }[] }>('get', '/v1/channels/brain/messages')).items.map((m) => m.text ?? '').join('\n'))
+		.toContain('Per Telefon: Karte anlegen: Fußzeile prüfen');
+	const channel = (await call<{ items: { text?: string }[] }>('get', '/v1/channels/brain/messages')).items.map((m) => m.text ?? '').join('\n');
+	expect(channel).toContain('Per Telefon gefragt: „Wie steht es um die Startseite?“');
+	await provider({ type: 'response.created', response: {} }, { type: 'response.done', response: {} });
 });
 
 test('Z10: the connection drops, the screen says so and the call comes back within 10 s', async () => {

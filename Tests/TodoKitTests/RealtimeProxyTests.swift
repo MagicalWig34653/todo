@@ -102,7 +102,7 @@ final class RealtimeProxyTests: XCTestCase {
             XCTAssertEqual((audio["output"] as? [String: Any])?["voice"] as? String, "marin")
             XCTAssertNil(update["modalities"], "no beta field")
             let tools = (update["tools"] as? [[String: Any]])?.compactMap { $0["name"] as? String }
-            XCTAssertEqual(tools, ["next_item", "explain_item", "propose_answer", "confirm_answer", "later_item", "end_conversation"])
+            XCTAssertEqual(tools, ["next_item", "explain_item", "propose_answer", "confirm_answer", "later_item", "look_up", "hand_to_brain", "end_conversation"])
             XCTAssertTrue((update["instructions"] as? String)?.contains("Erst nach einem klaren Ja") == true)
             XCTAssertEqual(wire.upstream("response.create").count, 1, "the assistant opens and fetches the first entry")
             XCTAssertEqual(wire.client("state").last?["state"] as? String, "Z2")
@@ -428,6 +428,90 @@ final class RealtimeProxyTests: XCTestCase {
             XCTAssertEqual(turn?.kind, "abgelehnt")
             await answerAudio(s)
             do { let v = await s.state; XCTAssertEqual(v, .z2) }
+        }
+    }
+
+    // MARK: Free conversation (concept 046BF783: Lagefrage and Auftrag ans Brain, not only the agenda)
+
+    func testFreeQuestionsAreAnsweredFromTheBoard() async throws {
+        try await run(prepare: { f in
+            _ = try await self.question(f, project: "Todolino", prompt: "Welche Farbe?", options: ["Blau", "Rot"])
+            _ = try await self.question(f, project: "Kubus Praxis", prompt: "Termin verschieben?", options: ["Ja", "Nein"])
+        }) { f, s, wire in
+            await s.open()
+            let instructions = (wire.upstream("session.update").first?["session"] as? [String: Any])?["instructions"] as? String ?? ""
+            XCTAssertTrue(instructions.contains("look_up"), "the assistant may be asked anything at any time")
+            XCTAssertTrue(instructions.contains("hand_to_brain"))
+            XCTAssertFalse(instructions.contains("Ist nichts mehr offen oder"), "an empty agenda does not end the call")
+            await answerAudio(s)
+
+            // "Welche Karten warten auf mich?"
+            await say(s, "Welche Karten warten auf mich?")
+            await call(s, "look_up", id: "l1")
+            let status = try XCTUnwrap(output(wire, "l1")["status"] as? String)
+            XCTAssertTrue(status.contains("Welche Farbe?"), status)
+            XCTAssertFalse(status.contains("Termin verschieben"), "Kubus lines never go to OpenAI")
+            await answerAudio(s)
+            await s.fromUpstream(event(["type": "response.created", "response": ["id": "a"]]))
+            await s.fromUpstream(event(["type": "response.output_audio_transcript.done", "transcript": "Auf dich wartet eine Frage zur Farbe."]))
+            XCTAssertEqual(wire.client("answer").last?["text"] as? String, "Auf dich wartet eine Frage zur Farbe.", "Z5: the answer is also text")
+            await s.fromUpstream(event(["type": "response.done", "response": ["id": "a", "status": "completed"]]))
+
+            // "Wie steht es um die Karte Todolino?"
+            await say(s, "Wie steht die Karte in Todolino?")
+            await call(s, "look_up", ["query": "Karte Todolino"], id: "l2")
+            let card = try XCTUnwrap(output(wire, "l2")["card"] as? [String: Any], "\(output(wire, "l2"))")
+            XCTAssertEqual(card["titel"] as? String, "Karte Todolino")
+            XCTAssertEqual(card["status"] as? String, "offen")
+            XCTAssertEqual(card["offeneFragen"] as? [String], ["Welche Farbe?"])
+
+            await call(s, "look_up", ["query": "Kubus Praxis"], id: "l3")
+            XCTAssertEqual(output(wire, "l3")["error"] as? String, "not_found", "local only projects do not exist for OpenAI")
+            XCTAssertFalse(wire.upstream.map { String(describing: $0) }.joined().contains("Termin verschieben"))
+
+            let channel = try await ChannelMessage.query(on: f.app.app.db).all().compactMap(\.text)
+            XCTAssertTrue(channel.contains { $0.contains("Welche Karten warten auf mich?") && $0.contains("Auf dich wartet eine Frage zur Farbe.") },
+                          "the full answer stays as text in #brain: \(channel)")
+            let kinds = try await VoiceTurn.query(on: f.app.app.db).all().map(\.kind)
+            XCTAssertTrue(kinds.contains("lagefrage"), "\(kinds)")
+        }
+    }
+
+    /// OpenAI events are handled concurrently: "response.done" can overtake a tool that is still looking something up.
+    func testTheAnswerIsRequestedEvenWhenTheResponseEndsBeforeTheTool() async throws {
+        try await run { _, s, wire in
+            await s.open()
+            await answerAudio(s)
+            await say(s, "Wie steht es?")
+            await s.fromUpstream(event(["type": "response.created", "response": ["id": "t"]]))
+            await s.fromUpstream(event(["type": "response.done", "response": ["id": "t", "status": "completed"]]))
+            let before = wire.upstream("response.create").count
+            await call(s, "look_up", id: "late")
+            XCTAssertEqual(wire.upstream("response.create").count, before + 1, "without it the call stays silent")
+        }
+    }
+
+    func testOrdersAreHandedToTheBrain() async throws {
+        try await run { f, s, wire in
+            await s.open()
+            await answerAudio(s)
+            await call(s, "hand_to_brain", ["text": "Ohne Satz der Person"], id: "o0")
+            XCTAssertEqual(output(wire, "o0")["error"] as? String, "nothing_said")
+            await say(s, "Leg eine Karte an: Impressum prüfen.")
+            await call(s, "hand_to_brain", ["text": "Karte anlegen: Impressum prüfen"], id: "o1")
+            XCTAssertEqual(output(wire, "o1")["say"] as? String, "Verstanden, ich gebe das ans Brain.")
+            await call(s, "hand_to_brain", ["text": "Karte anlegen: Impressum prüfen"], id: "o2")
+            XCTAssertEqual(output(wire, "o2")["error"] as? String, "nothing_said", "one sentence, one order")
+            let messages = try await ChannelMessage.query(on: f.app.app.db).filter(\.$author == "person").all()
+            XCTAssertEqual(messages.map(\.text), ["Per Telefon: Karte anlegen: Impressum prüfen\n(gesagt: „Leg eine Karte an: Impressum prüfen.“)"])
+            await say(s, "Und dann noch das Alte.")
+            await call(s, "hand_to_brain", ["text": "Altes Projekt löschen"], id: "o3")
+            XCTAssertEqual(output(wire, "o3")["error"] as? String, "refused")
+            XCTAssertEqual(output(wire, "o3")["say"] as? String, RealtimeConversation.refusedText)
+            let count = try await ChannelMessage.query(on: f.app.app.db).filter(\.$author == "person").count()
+            XCTAssertEqual(count, 1, "class C is never handed on")
+            let kinds = try await VoiceTurn.query(on: f.app.app.db).all().map(\.kind)
+            XCTAssertTrue(kinds.contains("auftrag"), "\(kinds)")
         }
     }
 

@@ -1,7 +1,8 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { api, type AssistantAdminOverview } from '#lib/api.js';
-	import { adminSettings, type AdminUser } from '#lib/adminSettings.js';
+	import { statusOf } from '#lib/adminSettings.js';
+	import { adminUsers, loadAdminUsers } from '#lib/adminUsers.svelte.js';
 	import { t } from '#lib/i18n/index.js';
 	import { formatWhen } from '#lib/planning.js';
 	import { attempt } from '#lib/notice.svelte.js';
@@ -11,7 +12,7 @@
 
 	/** Einstellungen › Verwaltung › Assistent: who may use the assistant in the sidebar, and the open requests (spec 10b). The server checks every call. */
 	let overview = $state<AssistantAdminOverview | null>(null);
-	let users = $state<AdminUser[]>([]);
+	const users = $derived(adminUsers.list);
 	let pick = $state('');
 	let busy = $state(false);
 	let info = $state<string | null>(null);
@@ -20,13 +21,17 @@
 
 	const candidates = $derived(overview ? grantableUsers(users, overview.accounts) : []);
 
-	async function load() {
-		await attempt(async () => {
+	const load = () =>
+		attempt(async () => {
 			overview = await api.assistantAdmin();
-			users = await adminSettings.users();
 		});
-	}
-	onMount(load);
+	onMount(() => void attempt(loadAdminUsers));
+	// Loaded once, and again after a lock or anonymization in "Konten": names and access shown here come from the server.
+	const lockedKey = $derived(users.filter((u) => statusOf(u) !== 'active').map((u) => `${u.id}:${statusOf(u)}`).join());
+	$effect(() => {
+		void lockedKey;
+		untrack(() => void load());
+	});
 
 	async function run(action: () => Promise<unknown>, message: string, at: 'accounts' | 'runner' = 'accounts') {
 		busy = true;

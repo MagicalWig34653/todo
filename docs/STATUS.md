@@ -7,7 +7,39 @@
 - 07.12. (f-7e46417d): `origin/main` (`c7e85274`) eingemergt. Konflikt `MCPController`: Ressourcenprüfung (voll oder Dot) aus main plus `RunMCPToken.isLive`; ein Lauf-Token gilt damit nicht an `/mcp/dot`. Migration `AddOAuthGrantRunID` bleibt an ihrer Stelle (nur neue Spalte an `oauth_grants`, unabhängig von den neuen Migrationen aus main); `contracts/agents.yaml` ohne Konflikt. Neu aus main: `revoke_runner_binding` (`runs:write`) erreicht damit auch ein Lauf-Token, nur für sein Projekt.
 - 07.12. Tests auf dem Merge `2d276231`: volle Suite SQLite 1616 Tests, 38 übersprungen, 0 Fehler; MariaDB 12.3 (eigener Wegwerf-Container) 1616 Tests, 21 übersprungen, 0 Fehler. Läufe nach Testklassen in parallele Prozesse geteilt (ein Lauf am Stück passt nicht in 10 Minuten). Kein TestFlight: reine Serveränderung, nichts an der App.
 - 07.12. main erneut eingemergt (Assistent-Chat u. a., Merge `4d9c27fd`, Konflikt nur STATUS): volle Suite auf MariaDB 1650 Tests, 21 übersprungen, 0 Fehler; SQLite läuft in der CI.
+- 08.12. main erneut eingemergt (21 Commits, Konflikt nur STATUS, keine neuen Migrationen/OAuth-Änderungen): betroffene Testklassen (MCP, OAuth, Agent, Voice, Pipeline u. a.) 476 Tests auf SQLite (9 übersprungen) und MariaDB (1 übersprungen), 0 Fehler; Rest in der CI.
 - **Offen / nächster Schritt:** Deploy macht Lino. Danach Runner-Teil im Apple-Repo (eigene Karte „Runner: MCP-Token je Lauf nutzen“): Token aus der Claim-Antwort in die MCP-Konfiguration des gestarteten Claude-Laufs schreiben (nur im Speicher/Temp, nicht dauerhaft), nach Laufende verwerfen.
+
+## 08.12.2026: E2E auf main, Stand nach der Nacharbeit (f-4b881c5b)
+
+- Lauf 47928745490 auf `9b4aeb10`: Specs des Auftrags grün; rot in beiden Versuchen `phone-call` („freie Frage“), im zweiten zusätzlich `navigation` (Zeitfehler im Test zwischen 23 und 24 Uhr UTC, behoben).
+- Offen: `phone-call` wackelt seit PR #134 (Karte 691C652C). Vermutung, nicht bewiesen: `RealtimeProxy.swift` verarbeitet OpenAI-Ereignisse je in eigenem Task, die Reihenfolge ist nicht garantiert.
+
+## 07.12.2026: Nacharbeit E2E-Fix (Abnahme f-4b881c5b, Karte `18182C9A`)
+
+- Kontoliste in der Verwaltung immer sortiert (`loadAdminUsers`), Handy-Kopfzeile bei 320 px/200 % einzeilig statt dreizeilig.
+- Lokal (Linux-Chromium, Image `sha-ddc2426` + PWA-Build): 12 betroffene Specs grün, svelte-check 0 Fehler, vitest 1358.
+- Offen: Projektseite bei 320 px/200 % scrollt weiter waagerecht (116 px, wie vor PR #122). `phone-call` wackelt auch auf unverändertem main (2 von 3 lokalen Läufen rot, wechselnde Tests).
+
+## 07.12.2026: Telefon, freies Gespräch (Karte `691C652C`, f-728de967; kein Deploy)
+
+- Im Gespräch kann man jetzt frei fragen („Wie steht es?“) und etwas ans Brain geben; Antwort erscheint als Text und in #brain. Ist/Soll und Vorschläge mit Kosten: `docs/telefon-t2/FREIES-GESPRAECH.md`. Vertrag `voice.yaml` 1.7.0.
+- Beim echten Test gefunden und behoben: Überholt „response.done“ ein laufendes Werkzeug, forderte der Server die gesprochene Antwort nie an (Stille).
+- Lokal: volle Suite 1618 Tests (36 übersprungen, 0 Fehler), danach Sprach-Tests 55/55 mit dem neuen Reihenfolge-Test; vitest 1358, svelte-check 0, E2E phone-call 16, phone-entry 8; App gegen echten lokalen Server (`scripts/smoke-telefon.sh`) grün.
+- Offen: Server-Deploy (Lino), sonst ändert sich in der App nichts. Vollständiger Gesprächstext zum Aufklappen fehlt noch (eigene Karte). Nicht mit echtem OpenAI geprüft (Stand-in).
+
+## 07.12.2026: Handbuch-Version nur noch an einer Stelle geprüft (Karte `507937F2`, f-edadc6dd; kein Deploy)
+
+- `AgentManual.version` ist eine Konstante; Tests lesen sie, nur `testEmbeddedManualIsCurrent` gleicht sie mit `docs/agent-manual.md` ab. Neue Version: Kopfzeile, `scripts/embed-agent-manual.sh`, Konstante. Verhalten unverändert.
+- Nachweis: PR #132, Merge `4c589d00`; lokal 1644 Tests (38 übersprungen, 0 Fehler), PR-CI grün. Der Lauf auf main zum Merge fehlte (Störung bei GitHub Actions), dieser Commit stößt ihn neu an.
+
+## 07.12.2026: E2E auf main wieder grün (nach PR #122, Karte `18182C9A`, f-4b881c5b)
+
+- Vier rote Chromium-Specs: `account-lock`, `assistant`, `question-overflow`, `voice-privacy`. Drei Produktfehler behoben, siehe entscheidungen.md.
+- `assistant` ist nur unter Linux rot (klassischer Scrollbalken); lokal im Container `mcr.microsoft.com/playwright:v1.65.0-noble` nachgestellt.
+- Lokal (Linux-Chromium-Container, Image `sha-f460274` + neuer PWA-Build): die vier Specs und 13 angrenzende grün (`assistant` 15/15), svelte-check 0 Fehler, vitest 1357.
+- Gemergt mit PR #131 (`43acb3d`); E2E auf main grün: https://github.com/MagicalWig34653/todo/actions/runs/47887551280
+- Offen: Projektseite bei 320 px und 200 % Schrift scrollt waagerecht (Kopfzeile und Reiter; auch ohne „Assistent“ 112 px, mit 288 px). Kein Test, eigene Karte.
 
 ## 07.12.2026: Chat 10b auf aktuellen main (nach PR #113), Kopfzeile geteilt (Karte `18182C9A`, f-958c4608)
 

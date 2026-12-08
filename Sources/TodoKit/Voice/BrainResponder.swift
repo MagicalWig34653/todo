@@ -144,7 +144,8 @@ enum BrainResponder {
     /// Plain text without Markdown (it is also spoken). Account scope, the rights of the person: the same services as
     /// the app, nothing is read around the sharing rules. Always at most `maxText` characters. `cloudVoice` is false as soon
     /// as a line in the text comes from a local-only project (`VoicePrivacy`); the headline (counts only) never blocks.
-    static func statusText(user: User, db: any Database) async throws -> (text: String, cloudVoice: Bool) {
+    /// `cloudOnly` leaves such lines out instead (the conversation hands the text to OpenAI).
+    static func statusText(user: User, db: any Database, cloudOnly: Bool = false) async throws -> (text: String, cloudVoice: Bool) {
         var query = CommandCenterQuery()
         query.updatesLimit = 1
         let center = try await CommandCenterService(user: user, db: db).build(query)
@@ -161,8 +162,14 @@ enum BrainResponder {
         if s.overdue > 0 { head += ", \(s.overdue) überfällig" }
         head += "."
 
+        var local: Set<UUID?> = []
+        if cloudOnly {
+            for id in Set(questions.map(\.projectID) as [UUID?] + reviews.map(\.projectID) + running.map(\.project.id))
+            where try await VoicePrivacy.anyLocalOnly([id], db: db) { local.insert(id) }
+        }
         var sections: [(lines: [String], projects: [UUID?])] = [([head], [])]
-        func section(_ title: String, total: Int, lines: [(String, UUID?)]) {
+        func section(_ title: String, total: Int, lines all: [(String, UUID?)]) {
+            let lines = all.filter { !local.contains($0.1) }
             guard !lines.isEmpty else { return }
             var block = [title] + lines.map(\.0)
             if total > lines.count { block.append("… und \(total - lines.count) weitere") }

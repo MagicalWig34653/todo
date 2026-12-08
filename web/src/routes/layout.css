@@ -152,6 +152,13 @@ html {
 		-webkit-text-size-adjust: 100%;
 		scrollbar-gutter: stable;
 	}
+	/* Phone: the assistant is full screen (concept 10.4). The page behind neither scrolls nor keeps its scrollbar strip beside it. */
+	@media (width < 768px) {
+		html:has(.assistant-panel) {
+			overflow: hidden;
+			scrollbar-gutter: auto;
+		}
+	}
 	body {
 		background: var(--background);
 		color: var(--foreground);

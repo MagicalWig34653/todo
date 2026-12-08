@@ -346,6 +346,20 @@ test('phone: the button in the header opens the full-screen column, "Zurück" cl
 			if (process.env.HEADER_SHOTS) await a.screenshot({ path: `${process.env.HEADER_SHOTS}/head-${path === '/' ? 'start' : 'project'}-${width}.png`, clip: { x: 0, y: 0, width, height: 110 } });
 		}
 	}
+	// 200 % text at 320 px: the sticky header stays one line, so the page below keeps its room.
+	await a.setViewportSize({ width: 320, height: 640 });
+	await a.goto('/');
+	await expect(a.getByTestId('app-header').getByTestId('phone-entry')).toBeVisible();
+	await a.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+	await expect(a.getByTestId('assistant-open-phone')).toHaveText('Assistent', { useInnerText: true });
+	expect((await a.getByTestId('app-header').boundingBox())!.height).toBeLessThanOrEqual(97);
+	for (const id of ['assistant-open-phone', 'fab', 'account-menu']) {
+		const box = (await a.getByTestId(id).boundingBox())!;
+		expect(box.x, id).toBeGreaterThanOrEqual(0);
+		expect(box.x + box.width, id).toBeLessThanOrEqual(320);
+	}
+	expect(await a.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+	await a.reload();
 	await a.setViewportSize({ width: 1280, height: 853 });
 });
 
