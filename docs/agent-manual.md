@@ -1,4 +1,4 @@
-<!-- manual-version: 1.92.0 -->
+<!-- manual-version: 1.93.0 -->
 # Todolino agent manual
 
 This manual is written for coding agents (Claude Code and others) that work for a person through the Todolino MCP server. It is served by the MCP tool `get_manual`, the MCP resource `todo://manual` and `GET /v1/manual`. Fetch it once at the start of a session and re-read the section you need when unsure. The manual is versioned (see the first line); `get_manual` returns the version and a structured `conventions` object.
@@ -163,6 +163,15 @@ When you decide something yourself that the person would normally have decided (
 - `list_decisions {projectID?, taskID?, since?, state?, query?, limit?}` (REST `GET /v1/decisions`, `GET /v1/tasks/{id}/decisions`, scope `tasks:read`): newest first, `state` is `open`, `ok`, `rolled_back` or `all`. Before deciding something similar, search precedents: `state=rolled_back` plus `query`; the `reviewNote` is the person's reason.
 - `review_decision {decisionID, verdict, note?}` (REST `POST /v1/decisions/{id}/review`, scope `tasks:write`): `verdict` `ok` or `rollback`; `rollback` needs a `note` (`note_required`). It only marks the decision; undoing the change in git is separate work. A connection cannot review its own decisions (`cannot_review_own_decision`).
 - The morning view is the `decisions` section of `get_daily_brief`.
+
+## Orders from the assistant
+
+A person can hand the brain an order from the assistant in the app (since 1.93.0). It arrives as an ordinary card comment of that person (`authorKind: "person"`) that starts with `Auftrag ans Brain: `, plus a note in #brain of the account that gave the brain mandate (starts with `Per Assistent`, names sender, project and card).
+
+- Start it right away. There is no approval step before the start; the person already confirmed the wording. Ask back (`ask_question` or a reply on the card) only when it is unclear.
+- Answer in the card's conversation.
+- A later comment `Auftrag ans Brain zurückgezogen: …` takes it back: stop and say what already happened.
+- The usual limits stay: an order never allows deleting, transferring, revoking access or deploying.
 
 ## Channel #brain (voice and text with the person)
 
@@ -476,6 +485,8 @@ All tool arguments are JSON objects; unknown fields are rejected. Ids are UUID s
 Prompts: `setup_project`, `sync_project`, `session_start` (see "Project onboarding and keeping Todolino current").
 
 Resources: `todo://manual` (this manual, Markdown), `todo://conventions` (JSON), and the template `todo://projects/{projectID}/structure`.
+
+**Changed in 1.93.0:** orders to the brain from the assistant (card 94781A2B, ADR 0052, `contracts/assistant-chat.yaml`), no new tool. See "Orders from the assistant".
 
 **Changed in 1.92.0:** new tool `withdraw_action_request {id}` (card 5E80AD8D, `contracts/action-requests.yaml` 1.4.0), no new scope: take back your own `pending` confirmation request; it leaves the person's "For you" list, state `withdrawn`.
 

@@ -24,7 +24,7 @@ enum AgentManual {
     static let markdown = AgentManualContent.text
 
     /// Must match the first line of `docs/agent-manual.md`; only `AgentManualTests.testEmbeddedManualIsCurrent` checks that.
-    static let version = "1.92.0"
+    static let version = "1.93.0"
 
     static func slug(_ title: String) -> String {
         title.lowercased().map { $0.isLetter || $0.isNumber ? String($0) : "-" }.joined()

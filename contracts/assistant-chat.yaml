@@ -1,10 +1,10 @@
 openapi: 3.1.0
 info:
   title: Todolino Assistent in der Seitenleiste über den Runner (Chat 10b)
-  version: 1.0.0
+  version: 1.1.0
   description: |
-    Konzept `design/ux-konzept/konzept.md` §10.4–10.8, §10.12; ADR 0051. Nur lesen und antworten; Kommentieren und Aufträge
-    ans Brain gehören zu 10c. Eine Frage wird ein Auftrag, den ein Mac-Runner mit der Fähigkeit `assistent` abholt (Lease 60 s,
+    Konzept `design/ux-konzept/konzept.md` §10.4–10.8, §10.12; ADR 0051 (lesen und antworten), ADR 0052 (Kommentar und Auftrag
+    ans Brain). Eine Antwort kann genau einen Vorschlag tragen (`action`); gesendet wird er erst durch den Aufruf `action/send`. Eine Frage wird ein Auftrag, den ein Mac-Runner mit der Fähigkeit `assistent` abholt (Lease 60 s,
     Generation wie bei Sprachaufträgen, ADR 0030). Der Server baut den ganzen Prompt aus dem, was die Person lesen darf
     (zentrale Projektprüfung, keine zweite); der Runner führt `claude` ohne Werkzeuge aus und liefert Text. Keine Kontingentzählung.
     Die Fähigkeit meldet der Runner im bestehenden Heartbeat `POST /v1/runner/voice/heartbeat` (`capabilities: ["assistent"]`);
@@ -77,6 +77,36 @@ paths:
         '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/Message' } } } }
         '404': { description: nicht die eigene Frage }
         '409': { description: question_not_failed }
+  /v1/assistant/messages/{id}/action/send:
+    post:
+      summary: Vorschlag senden (der eine Tipp)
+      description: |
+        `id` ist die Antwort des Assistenten mit `action`. `text` ersetzt den Wortlaut („Ändern“). `comment`: Kommentar der Person an
+        der Karte, mit ihren Rechten (ab „Kommentieren“). `brain_order`: Kommentar `Auftrag ans Brain: <Text>` an der Karte und ein
+        Eintrag in #brain (Konto mit Brain-Vollmacht, sonst ältester Administrator) mit Absender, Projekt und Karte; keine Freigabe
+        vor dem Start. Ein zweiter Aufruf schreibt nichts Neues.
+      requestBody: { required: false, content: { application/json: { schema: { type: object, properties: { text: { type: string, maxLength: 4000 } } } } } }
+      responses:
+        '200': { description: 'Message mit action.state sent', content: { application/json: { schema: { $ref: '#/components/schemas/Message' } } } }
+        '400': { description: invalid_text }
+        '403': { description: assistant_not_available oder kein Schreibrecht an der Karte }
+        '404': { description: nicht die eigene Antwort, ohne Vorschlag, oder Karte nicht lesbar }
+        '409': { description: action_not_open }
+  /v1/assistant/messages/{id}/action/discard:
+    post:
+      summary: Vorschlag verwerfen
+      responses:
+        '200': { description: 'action.state discarded', content: { application/json: { schema: { $ref: '#/components/schemas/Message' } } } }
+        '404': { description: nicht die eigene Antwort oder ohne Vorschlag }
+        '409': { description: action_not_open (schon gesendet) }
+  /v1/assistant/messages/{id}/action/withdraw:
+    post:
+      summary: Gesendetes zurückziehen
+      description: Ein Kommentar wird gelöscht. Ein Auftrag bleibt stehen und bekommt `Auftrag ans Brain zurückgezogen: <Text>` (Karte und #brain).
+      responses:
+        '200': { description: 'action.state withdrawn', content: { application/json: { schema: { $ref: '#/components/schemas/Message' } } } }
+        '404': { description: nicht die eigene Antwort oder ohne Vorschlag }
+        '409': { description: action_not_open (nicht gesendet) }
   /v1/admin/assistant-access:
     get:
       summary: Verwaltung (Administrator) – Zugangsliste und offene Anfragen
@@ -205,6 +235,19 @@ components:
         progress: { type: string, description: 'z. B. „Liest 14 Karten und den Projekt-Chat …“' }
         error: { type: string, enum: [connection, runner_failed] }
         sources: { type: array, items: { $ref: '#/components/schemas/Source' } }
+        action: { $ref: '#/components/schemas/Action' }
+    Action:
+      type: object
+      description: nur an Antworten mit Vorschlag
+      properties:
+        kind: { type: string, enum: [comment, brain_order] }
+        state: { type: string, enum: [proposed, sent, discarded, withdrawn] }
+        text: { type: string }
+        taskID: { type: string, format: uuid }
+        taskTitle: { type: string }
+        projectID: { type: string, format: uuid }
+        projectName: { type: string }
+        canSend: { type: boolean, description: 'die Person darf gerade an dieser Karte schreiben' }
     Claim:
       type: object
       properties:

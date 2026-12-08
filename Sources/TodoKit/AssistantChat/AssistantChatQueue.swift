@@ -215,8 +215,15 @@ enum AssistantQueue {
                 let candidates = job.candidatesJSON.flatMap { $0.data(using: .utf8) }
                     .flatMap { try? JSONDecoder().decode([AssistantCandidate].self, from: $0) } ?? []
                 let sources = AssistantPrompt.sources(in: text, candidates: candidates)
+                let split = AssistantActionBlock.split(text, candidates: candidates)
                 let answer = AssistantMessage()
-                answer.conversationID = job.conversationID; answer.userID = job.userID; answer.role = "assistant"; answer.text = AssistantPrompt.readable(text, candidates: candidates)
+                answer.conversationID = job.conversationID; answer.userID = job.userID; answer.role = "assistant"; answer.text = AssistantPrompt.readable(split.text, candidates: candidates)
+                if let p = split.proposal {
+                    var project: Project?
+                    if let id = p.card.projectID { project = try await Project.find(id, on: tx) }
+                    answer.action = AssistantAction(kind: p.kind, state: "proposed", text: AssistantPrompt.readable(p.text, candidates: candidates),
+                                                    taskID: p.card.id, taskTitle: p.card.title, projectID: p.card.projectID, projectName: project?.name)
+                }
                 answer.createdAt = now
                 if !sources.isEmpty { answer.sourcesJSON = (try? JSONEncoder().encode(sources)).flatMap { String(data: $0, encoding: .utf8) } }
                 try await answer.save(on: tx)

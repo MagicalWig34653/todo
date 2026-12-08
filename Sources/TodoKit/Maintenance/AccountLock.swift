@@ -243,7 +243,7 @@ struct AccountLockController: RouteCollection {
         /// Conversations with the assistant (ADR 0051): own questions and answers; withdrawn questions are not part of it.
         let assistantConversations: [ExportAssistantConversation]
     }
-    struct ExportAssistantMessage: Content { let id: UUID, role: String, text: String, createdAt: Date }
+    struct ExportAssistantMessage: Content { let id: UUID, role: String, text: String, createdAt: Date; let action: AssistantAction? }
     struct ExportAssistantConversation: Content {
         let id: UUID, title: String, createdAt: Date, messages: [ExportAssistantMessage]
     }
@@ -322,7 +322,7 @@ struct AccountLockController: RouteCollection {
             .filter { !withdrawn.contains($0.id ?? UUID()) }, by: \.conversationID)
         let assistantConversations = try await AssistantConversation.query(on: db).filter(\.$userID == uid).sort(\.$createdAt).sort(\.$id).all().map { c in
             ExportAssistantConversation(id: try c.requireID(), title: c.title, createdAt: c.createdAt,
-                messages: try (assistantMessages[try c.requireID()] ?? []).map { ExportAssistantMessage(id: try $0.requireID(), role: $0.role, text: $0.text, createdAt: $0.createdAt) })
+                messages: try (assistantMessages[try c.requireID()] ?? []).map { ExportAssistantMessage(id: try $0.requireID(), role: $0.role, text: $0.text, createdAt: $0.createdAt, action: $0.action) })
         }
         let document = ExportDocument(
             exportedAt: Date(),
