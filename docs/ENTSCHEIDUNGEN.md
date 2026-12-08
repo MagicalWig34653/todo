@@ -502,3 +502,8 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Neue Einwilligung einmal je Gerät, weil jetzt auch erfragte Kartenstände an OpenAI gehen.
 - Grund: Lino (7.12.): „arbeitet aber nur die Fragen ab“; Konzept 046BF783 sieht Lagefragen und Aufträge vor. Ist/Soll: `docs/telefon-t2/FREIES-GESPRAECH.md`.
 
+
+## 08.12.2026: PWA fragt vor „Gespräch löschen“ in der Gesprächszeile (Karte 9D693C74, f-eed136c9)
+
+- Entscheidung: „Löschen“ öffnet die Rückfrage in der Zeile, kein Dialog; Wortlaut wie App Build 52 („Gespräch löschen?“, „„Titel“ wird endgültig gelöscht.“, „Abbrechen“ / „Gespräch löschen“). Fokus auf „Abbrechen“, Escape bricht nur die Rückfrage ab.
+- Grund: Löschen ist endgültig; App und PWA verhalten sich gleich.

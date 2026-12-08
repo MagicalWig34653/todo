@@ -21,7 +21,12 @@ const MIN = 60_000;
 let base = Date.now();
 const at = (offsetMs: number) => new Date(base + offsetMs).toISOString();
 /** "HH:MM" in the browser's zone, like the orchestrator's history lines. */
-const hm = (offsetMs: number) => new Date(base + offsetMs).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+// Like the page: the clock time alone for today, with the date for an earlier day (red in CI shortly after midnight).
+const hm = (offsetMs: number) => {
+	const d = new Date(base + offsetMs);
+	const earlier = d.toDateString() !== new Date(base).toDateString();
+	return d.toLocaleString('de-DE', { ...(earlier ? { day: '2-digit', month: '2-digit' } : {}), hour: '2-digit', minute: '2-digit' });
+};
 
 let lino: Page;
 let vaty: Page;
@@ -310,7 +315,10 @@ test('a tile says what runs now, since when, last active as clock time, the verd
 	await expect(history.getByTestId('seat-history-step').first()).toBeHidden();
 	await history.locator('summary').focus();
 	await lino.keyboard.press('Enter');
-	await expect(history.getByTestId('seat-history-step')).toHaveText([`${hm(-59 * MIN)}CI grün`, `${hm(-57 * MIN)}Commit`, `${hm(-57 * MIN)}Push`]);
+	// With a date the time column is wider and the text gets a space before the step.
+	await expect(history.getByTestId('seat-history-step')).toHaveText(
+		([[-59, 'CI grün'], [-57, 'Commit'], [-57, 'Push']] as const).map(([min, step]) => new RegExp(`^${hm(min * MIN).replaceAll('.', '\\.')} ?${step}$`))
+	);
 
 	await expect(tile(lino, 'Konto #1 (extra 2)').getByTestId('seat-verdict')).toHaveText(/hängt seit 3\d Min\.$/);
 	await expect(tile(lino, 'Konto #1 (extra 2)').getByTestId('seat-verdict')).toHaveClass(/text-red-700/);
