@@ -5,6 +5,7 @@
 - TestFlight 0.1.1 (55), todo-apple `9acd6dc`: iOS und macOS `VALID`, Gruppe „intern“, „Was testen“ de-DE per `asc` gelesen. todo-apple PR #67 gemergt (`92e1f2d`); lokal TodoCore 782/0 (50 übersprungen), Mac 102/0.
 - todo PR #142 mit main zusammengeführt (`63d8ef1a`): swift `--filter Assistant` 66/0, vitest 1369/0, `scripts/web-check.sh assistant` 19/19, `phone-call` 17/17.
 - **Server-Deploy nötig (Lino):** Todolino-Server (Backend mit PWA) auf main mit PR #142 (Migration `AddAssistantMessageAction`, neuer Weg `…/action/target`). Erst dann gehen Kommentar und Auftrag aus der App. Runner unverändert.
+- Nach dem Merge: CI und Docker publish auf main grün (`5143e22c`). E2E (Lauf 48030762520) 160 grün, 1 rot (`recurrence-rules` Zeile 354, nach zwei schnellen Wochentags-Klicks nur Montag gespeichert); derselbe Spec dreimal grün auf `sha-5143e22` (Lauf 48038919422). Nicht von Chat 10c berührt; Ursache offen.
 - Offen: Start eines Auftrags durch das Brain (Orchestrator, Karte `D4A31014`), Gerätetest durch Lino.
 
 ## 08.12.2026: Chat 10c, Nachforderungen der Abnahme (Karte `94781A2B`, f-14e4c3aa)
