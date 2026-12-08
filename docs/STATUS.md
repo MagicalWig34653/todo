@@ -1,5 +1,9 @@
 # Status
 
+## 08.12.2026: E2E „Server ohne OpenAI“ wackelfrei (Karte `18ADA170`, f-f987e4b3)
+
+- Auf `432765c9` lokal 7 grün, 1 rot („Route is already handled“): der Abfang holte noch, während der Test ihn abbaute. Jetzt Antwort vorab, `phone-entry` 9/9. PR #141 ist gemergt.
+
 ## 08.12.2026: Nachforderung Telefon-Einstieg (Abnahme f-f987e4b3, Karte `18ADA170`; kein Deploy)
 
 - B1: Bild `app-frage-zu-gespraech-*` zeigt Rückfrage und Gespräch derselben Frage nebeneinander; UI-Test prüft den Fragetext.
