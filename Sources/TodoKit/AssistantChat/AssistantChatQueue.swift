@@ -214,8 +214,9 @@ enum AssistantQueue {
             if body.ok, let text {
                 let candidates = job.candidatesJSON.flatMap { $0.data(using: .utf8) }
                     .flatMap { try? JSONDecoder().decode([AssistantCandidate].self, from: $0) } ?? []
-                let sources = AssistantPrompt.sources(in: text, candidates: candidates)
                 let split = AssistantActionBlock.split(text, candidates: candidates)
+                // From the visible text only: the card named in the action block is shown by the proposal itself.
+                let sources = AssistantPrompt.sources(in: split.text, candidates: candidates)
                 let answer = AssistantMessage()
                 answer.conversationID = job.conversationID; answer.userID = job.userID; answer.role = "assistant"; answer.text = AssistantPrompt.readable(split.text, candidates: candidates)
                 if let p = split.proposal {
