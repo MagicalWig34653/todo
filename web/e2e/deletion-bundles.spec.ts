@@ -84,7 +84,8 @@ async function shot(name: string, whole = false, desktop = false) {
 
 test.beforeAll(async ({ browser }) => {
 	test.skip(browser.browserType().name() !== 'chromium', 'passkey needs the Chromium CDP virtual authenticator');
-	page = await (await browser.newContext()).newPage();
+	// No service worker: with it the injected failures (page.route) can be bypassed and the call really runs (CI red on daea83b3).
+	page = await (await browser.newContext({ serviceWorkers: 'block' })).newPage();
 	const cdp = await page.context().newCDPSession(page);
 	await cdp.send('WebAuthn.enable');
 	await cdp.send('WebAuthn.addVirtualAuthenticator', {
