@@ -1,4 +1,4 @@
-import type { AssistantAdminOverview, AssistantChatAction, AssistantChatMessage, AssistantChatStatus, AssistantConversationSummary, AssistantSendBody, AssistantSource } from './api.js';
+import type { RunnerDevice, AssistantAdminOverview, AssistantChatAction, AssistantChatMessage, AssistantChatStatus, AssistantConversationSummary, AssistantSendBody, AssistantSource } from './api.js';
 import type { AdminUser } from './adminSettings.js';
 import { chatTime, clockTime } from './chat.js';
 import { parseRefs } from './chatRefs.js';
@@ -61,19 +61,33 @@ export function requestStep(s: AssistantChatStatus, justAsked: boolean): 'ask' |
 	if (justAsked || s.requested) return 'asked';
 	return s.canAskLino ? 'ask' : 'none';
 }
+/** Why none of the own paired devices answers, from the device list; null without an own paired device. Only meaningful while
+ * the server says `paired: false`. A switched-off device wins, otherwise the one seen last (a watcher device never beats). */
+export function runnerGap(devices: RunnerDevice[]): { name: string; disabled: boolean } | null {
+	const own = devices.filter((d) => d.paired && !d.revokedAt);
+	const off = own.find((d) => d.disabledCapabilities?.includes('assistent'));
+	const seen = (d: RunnerDevice) => (d.lastSeenAt ? Date.parse(d.lastSeenAt) : 0);
+	const pick = off ?? [...own].sort((x, y) => seen(y) - seen(x))[0];
+	return pick ? { name: pick.label, disabled: !!off } : null;
+}
 /** The line and the placeholder follow the same truth as the box above them (`waiting` = the open question waits for the runner). */
 const runnerAway = (s: AssistantChatStatus, waiting: boolean) => waiting || s.runner === 'offline';
 export const composerHint = (s: AssistantChatStatus, waiting: boolean): string =>
-	t(!runnerAway(s, waiting) ? 'assistantChat.hint.online' : s.paired ? 'assistantChat.hint.offline' : 'assistantChat.hint.unpaired');
+	t(!runnerAway(s, waiting) ? 'assistantChat.hint.online'
+		: s.paired ? 'assistantChat.hint.offline'
+		: s.gap ? (s.gap.disabled ? 'assistantChat.hint.disabled' : 'assistantChat.hint.unfit')
+		: 'assistantChat.hint.unpaired');
 export const composerPlaceholder = (waiting: boolean): string => t(waiting ? 'assistantChat.placeholderWaiting' : 'assistantChat.placeholder');
 /** Box under a waiting question: runner away, or no runner for this account at all. A notification is only named when it can arrive. */
 export function runnerBox(s: AssistantChatStatus, isAdmin: boolean): { title: string; body: string } {
 	const unpaired = !s.paired;
-	const body = t(unpaired ? (isAdmin ? 'assistantChat.unpaired.bodyAdmin' : 'assistantChat.unpaired.body') : 'assistantChat.runnerOffline.body');
-	return {
-		title: t(unpaired ? 'assistantChat.unpaired.title' : 'assistantChat.runnerOffline.title'),
-		body: s.notify ? `${body} ${t('assistantChat.notifyThen')}` : body
-	};
+	const gap = unpaired ? s.gap : null;
+	const kind = gap ? (gap.disabled ? 'disabled' : 'unfit') : null;
+	const title = kind ? t(`assistantChat.${kind}.title`, { name: gap!.name }) : t(unpaired ? 'assistantChat.unpaired.title' : 'assistantChat.runnerOffline.title');
+	const body = kind
+		? `${t('assistantChat.saved')} ${t(`assistantChat.${kind}.body`, { name: gap!.name })}`
+		: t(unpaired ? (isAdmin ? 'assistantChat.unpaired.bodyAdmin' : 'assistantChat.unpaired.body') : 'assistantChat.runnerOffline.body');
+	return { title, body: s.notify ? `${body} ${t('assistantChat.notifyThen')}` : body };
 }
 
 // ---- an open question -------------------------------------------------------------------------------------------------

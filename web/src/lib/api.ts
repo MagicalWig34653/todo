@@ -206,6 +206,8 @@ export interface AssistantChatStatus {
 	paired: boolean;
 	/** A notification about the answer can reach this account. */
 	notify: boolean;
+	/** Client side only (not sent by the server): an own device is paired but cannot answer. */
+	gap?: { name: string; disabled: boolean } | null;
 }
 export interface AssistantSource {
 	kind: 'task' | 'project';
@@ -335,6 +337,10 @@ export interface RunnerDevice {
 	revokedAt?: string | null;
 	activeRunCount: number;
 	bindings: RunnerBinding[];
+	/** What the runner on that Mac reports (`sprache`, `assistent`) and what is switched off for the device. */
+	capabilities?: string[];
+	disabledCapabilities?: string[];
+	lastSeenAt?: string | null;
 }
 export type JobState =
 	| 'queued'

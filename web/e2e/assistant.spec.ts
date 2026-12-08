@@ -214,6 +214,41 @@ test('without a runner the question waits: "Runner nicht erreichbar", withdrawn 
 	await expect(panel(a).getByTestId('assistant-runner-offline')).toHaveCount(0);
 });
 
+test('a paired runner without the assistant: the app says what is missing and where to change it (ECBA4F15)', async () => {
+	// Lino's state on 8.12.: the Mac is paired and reports only "sprache".
+	const dir = resolve(SHOTS, '../assistent-runner-ecba4f15');
+	const pair = (await api(a, 'post', '/v1/agents/devices', { label: 'Linos MacBook Pro' })) as { id: string; code: string };
+	const paired = await runner.post('/v1/runner/pair', { data: { code: pair.code }, headers: { 'Content-Type': 'application/json' } });
+	expect(paired.ok(), await paired.text()).toBeTruthy();
+	const token = ((await paired.json()) as { token: string }).token;
+	const beat = await runner.post('/v1/runner/voice/heartbeat', { data: { capabilities: ['sprache'] }, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' } });
+	expect(beat.ok(), await beat.text()).toBeTruthy();
+	const [device] = ((await api(a, 'get', '/v1/agents/devices')) as { id: string; label: string; revokedAt?: string }[]).filter((d) => d.label === 'Linos MacBook Pro' && !d.revokedAt);
+
+	await openPanel(a);
+	await expect(panel(a)).toContainText('Dein Runner kann den Assistenten noch nicht · Fragen warten');
+	await ask(a, 'Was steht heute an?');
+	const box = panel(a).getByTestId('assistant-runner-offline');
+	await expect(box).toContainText('„Linos MacBook Pro“ ist gekoppelt, meldet den Assistenten aber nicht.');
+	await expect(box).toContainText('Aktualisiere den Runner auf diesem Mac und starte ihn neu');
+	await expect(panel(a)).not.toContainText('Noch kein Runner');
+	await shots(a, 'runner-ohne-assistent', dir);
+	await box.getByTestId('assistant-withdraw').click();
+	await expect(box).toHaveCount(0);
+
+	await a.goto('/settings/admin-accounts#admin-assistant');
+	const none = a.getByTestId('assistant-admin-runner-none');
+	await expect(none).toContainText('„Linos MacBook Pro“ ist gekoppelt, meldet den Assistenten aber nicht.');
+	await none.scrollIntoViewIfNeeded();
+	for (const scheme of ['light', 'dark'] as const) {
+		await a.emulateMedia({ colorScheme: scheme });
+		await a.waitForTimeout(500); // colours fade over, a picture taken at once is half dark
+		await a.screenshot({ path: `${dir}/verwaltung-ohne-assistent-desktop-${scheme === 'light' ? 'hell' : 'dunkel'}.png` });
+	}
+	await a.emulateMedia({ colorScheme: 'light' });
+	expect((await a.request.delete(`/v1/agents/devices/${device.id}`, { headers: { 'Content-Type': 'application/json' } })).ok()).toBeTruthy();
+});
+
 test('a paired runner answers: working with cancel, then the answer with sources, announced for screen readers', async () => {
 	const pair = (await api(a, 'post', '/v1/agents/devices', { label: 'E2E-Mac' })) as { code: string };
 	const paired = await runner.post('/v1/runner/pair', { data: { code: pair.code }, headers: { 'Content-Type': 'application/json' } });

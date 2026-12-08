@@ -1,5 +1,13 @@
 # Status
 
+## 08.12.2026: Assistent antwortet nicht trotz Runner (Karte `ECBA4F15`, f-3127f9a2)
+
+- Ursache belegt: `~/.local/bin/todo-runner` war vom 05.12. 20:26, der Assistent-Worker kam erst mit todo-apple PR #49 (07.12.). Das Binary kannte „assistant“ nicht (0 Treffer), das Gerät meldete nur `sprache`. Ein Häkchen dafür gibt es nicht.
+- Runner aus todo-apple `ae56f28` neu gebaut, fest signiert, installiert (`scripts/install-runner.sh`). Er wartet auf die Schlüsselbund-Freigabe am Mac (Passwort, „Immer erlauben“); bis dahin laufen auch Sprachaufträge nicht.
+- PWA: Bei gekoppeltem, aber ungeeignetem Runner nennt der Assistent (auch Verwaltung › Assistent) Gerät, Fehlendes und Abhilfe. Aus der Geräteliste, ohne Server-Änderung. Bilder: `docs/screenshots/assistent-runner-ecba4f15/`.
+- Prüfungen: vitest 1379/0, svelte-check 0 Fehler, E2E `assistant` 20/20 gegen Image `sha-d0859bc` (vorher rot mit „Noch kein Runner für dein Konto“). Backend unverändert.
+- Offen: PWA-Meldung wirkt erst nach Server-Deploy (Lino). Nebenfund: `runner.log` zeigt vereinzelt HTTP 500 beim „Sprachauftrag holen“.
+
 ## 08.12.2026: Deploy-Reiter ohne Fehlalarm „Benötigt auf dem Server“ (Karte `3B419B1C`, f-b1e77d89)
 
 - Bedingte Includes (`is_file`/`file_exists`/`is_readable`), `@include`, Ausschlüsse des Ziels und `*.local.php` sperren weder Abgleich noch Upload-Lauf (`DeployPHPDependencies`, `DeployRules.keepsOut`, `deploy.yaml` 1.21.0).

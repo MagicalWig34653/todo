@@ -560,3 +560,10 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - `DeployRealProjectTests` prüft den Abgleich gegen den echten Kubus-Checkout (nur lesend, sonst übersprungen).
 - Grund: Linos „Was ist das?“: Ein Test-Stub, den der Deploy ausschließt, sperrte den Upload von `dialog.php`.
 
+## Assistent: gekoppelter, aber ungeeigneter Runner (08.12.2026, Karte ECBA4F15)
+
+- Entscheidung:
+  - PWA und Apple-App leiten den Grund aus der vorhandenen Geräteliste `GET /v1/agents/devices` ab (`runnerGap`), nur wenn `/v1/assistant/status` `paired: false` meldet. Kein neues Serverfeld.
+  - Es gibt zwei Gründe: Das Gerät meldet `assistent` nicht (Runner auf dem Mac aktualisieren, `todo-runner doctor`), oder die Fähigkeit ist für das Gerät abgeschaltet (Runner neu koppeln; einen Schalter gibt es in den Oberflächen nicht).
+  - Den installierten Mac-Runner ersetzt `scripts/install-runner.sh` (Apple-Repository): fest signiert, damit die Schlüsselbund-Freigabe Neubauten übersteht.
+- Grund: Die Daten sind schon da, die Meldung wirkt ohne Server-Deploy. Linos Runner war veraltet, und „Noch kein Runner für dein Konto“ sagte das nicht. Ein ad-hoc signierter Neubau fragt jedes Mal neu am Mac nach dem Schlüsselbund.
