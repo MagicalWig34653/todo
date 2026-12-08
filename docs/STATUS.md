@@ -1,5 +1,12 @@
 # Status
 
+## 08.12.2026: Telefon-Einstieg auch in der iPhone-App auf main, Bilder neu (Karte `18ADA170`, f-f987e4b3; kein Deploy, kein TestFlight)
+
+- Befund: Der App-Einstieg fehlte auf dem App-main. Jetzt Todo-Apple PR #64 (`3549b95`); Details im STATUS des Apple-Repos.
+- PWA auf `b8e4e7ce`: `scripts/web-check.sh phone-entry question-overflow phone-call` grün (8/8, 7/7, 16/16; vitest 1358).
+- Bilder und Inventar: `docs/screenshots/18ada170/INVENTAR.md`. Offen (Brain): an die Karte hängen, alte Anhänge als überholt markieren.
+- Lehre: „Ist auf main“ je Repository prüfen (PWA-PR gemergt heißt nicht App gemergt).
+
 ## 08.12.2026: E2E auf main, Stand nach der Nacharbeit (f-4b881c5b)
 
 - Lauf 47928745490 auf `9b4aeb10`: Specs des Auftrags grün; rot in beiden Versuchen `phone-call` („freie Frage“), im zweiten zusätzlich `navigation` (Zeitfehler im Test zwischen 23 und 24 Uhr UTC, behoben).
