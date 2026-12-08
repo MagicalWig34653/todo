@@ -371,7 +371,7 @@ struct AgentController: RouteCollection {
     @Sendable func claim(_ req: Request) async throws -> AgentRunDTO {
         let device = try await device(req)
         let pipeline = try await pipelineRunner(req, device)
-        return try await AgentService.claim(jobID: id(req), deviceID: device.requireID(), pipeline: pipeline, on: req.db)
+        return try await AgentService.claim(jobID: id(req), deviceID: device.requireID(), pipeline: pipeline, settings: req.application.settings, on: req.db)
     }
 
     @Sendable func hold(_ req: Request) async throws -> AgentJobDTO {
