@@ -518,3 +518,14 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 
 - Entscheidung: Das Modell schlägt nur vor (Block in der Antwort), gesendet wird mit dem Tipp der Person über `CommentService`. Ein Auftrag ans Brain ist ihr Kommentar `Auftrag ans Brain: …` an der Karte plus Eintrag in #brain; er braucht eine Karte. Keine Freigabe vor dem Start. Zurückziehen löscht einen Kommentar, bei einem Auftrag folgt eine zweite Zeile.
 - Grund: Webhook und Chat-Wächter melden Personen-Kommentare schon ans Brain; #brain allein liest niemand verlässlich. Keine zweite Warteschlange, keine zweite Rechteprüfung.
+
+## „Denksekunde“: ein gemeinsamer Zwischenstand für alle Unterseiten (06./08.12.2026, Karte 0923C344)
+
+- Entscheidung:
+  - Ein Speicher für die letzte Antwort je Unterseite (`web/src/lib/viewCache.ts`): Für dich, Aufgaben-Segmente, Überblick (Board, Fragen, Reviews, Updates), Jetzt, Projekt, Karte, Aktivität, Plätze, Kosten, Brain. Eine gesehene Seite steht sofort da, die frische Antwort ersetzt sie. Er ersetzt `planningCache.ts` und den eigenen Speicher des Überblicks (der beim Abmelden nie geleert wurde).
+  - Ein Stand wird nur gezeigt, solange seit seiner Anfrage keine eigene Änderung gesendet wurde (`api.writeStamp`) und er höchstens 10 Minuten alt ist. Sonst lädt die Seite wie beim ersten Besuch.
+  - Nur im Arbeitsspeicher; beim Abmelden und Kontowechsel geleert (`workspace.reset`).
+  - Abbruch oder Fehler: der Stand bleibt mit Hinweis stehen. Karte oder Projekt 403/404: der Stand wird verworfen, nicht weiter gezeigt.
+- Grund: Jede Seite startete bei jedem Besuch leer und wartete einen vollen Round-Trip (der Platzhalter ist 150 ms unsichtbar = leere Seite). Das Verfallen nach eigener Änderung verhindert, dass Erledigtes kurz wieder auftaucht (Karte 82DC34E0), ohne Sonderfälle je Ansicht.
+- Bewusst offen: erster Besuch (ein Round-Trip; „Für dich“ zwei, weil Zuständigkeiten vor den Karten da sein müssen), erster Besuch nach eigener Änderung oder nach 10 Minuten, Neuladen der App. Änderungen anderer erscheinen erst mit der frischen Antwort.
+- Messung/Test: `web/e2e/nav-denksekunde.spec.ts`, `web/tests/viewCache.test.ts`.

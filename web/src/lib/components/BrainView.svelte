@@ -11,10 +11,12 @@
 	import ReactionMarks from './card/ReactionMarks.svelte';
 	import MessagesSquare from '@lucide/svelte/icons/messages-square';
 	import { phoneEntry } from '#lib/phoneEntry.svelte.js';
+	import { rememberView, seenView, viewStamp } from '#lib/viewCache.js';
 
-	let items = $state<ChannelMessage[]>([]);
-	let nextCursor = $state<string | null>(null);
-	let loading = $state(true);
+	const seen = seenView<{ items: ChannelMessage[]; nextCursor?: string | null }>('brain');
+	let items = $state<ChannelMessage[]>(seen?.items ?? []);
+	let nextCursor = $state<string | null>(seen?.nextCursor ?? null);
+	let loading = $state(!seen);
 	let loadingOlder = $state(false);
 	let failed = $state(false);
 	let root = $state<HTMLElement>();
@@ -31,10 +33,13 @@
 		new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
 
 	async function load() {
+		const stamp = viewStamp();
 		try {
 			const page = await api.brainMessages();
-			const wasEmpty = items.length === 0;
-			items = mergePage(items, page.items);
+			rememberView('brain', page, stamp);
+			// The first answer replaces what was kept from the last visit, later ones are merged into the list.
+			const wasEmpty = firstLoad || items.length === 0;
+			items = wasEmpty ? mergePage([], page.items) : mergePage(items, page.items);
 			if (wasEmpty) nextCursor = page.nextCursor ?? null;
 			failed = false;
 		} catch {
@@ -45,8 +50,7 @@
 		if (firstLoad && !failed) {
 			firstLoad = false;
 			await tick();
-			// Newest message at the bottom: start there.
-			root?.querySelector('[data-testid="brain-message"]:last-child')?.scrollIntoView({ block: 'end' });
+			toNewest();
 		}
 	}
 	async function loadOlder() {
@@ -64,7 +68,10 @@
 		}
 	}
 
+	/** Newest message at the bottom: start there. */
+	const toNewest = () => root?.querySelector('[data-testid="brain-message"]:last-child')?.scrollIntoView({ block: 'end' });
 	onMount(() => {
+		if (seen) toNewest();
 		void load();
 		const unsubscribe = startLiveRefresh(load);
 		// `play` does not bubble: one recording at a time.

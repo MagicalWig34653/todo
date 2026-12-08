@@ -5,6 +5,11 @@
 - Erledigt: Server und PWA auf `k8/chat-10c` (Details in `docs/STATUS.md`).
 - Nächster Schritt: Apple-App im todo-apple-Branch `k8/chat-10c` (dieselben Wörter wie `web/src/lib/i18n/de-assistant-chat.ts`), TestFlight; Server-Deploy bleibt bei Lino.
 
+## Checkpoint 08.12.2026 – PWA ohne „Denksekunde“ (`0923C344`, f-7d9f1d65)
+
+- Erledigt: gemeinsamer Zwischenstand je Unterseite, Messung und Tests (siehe `docs/STATUS.md`, `ENTSCHEIDUNGEN.md`).
+- Nächster Schritt: PR auf `main`, CI und E2E prüfen; Auslieferung bleibt bei Lino.
+
 ## Checkpoint 07.12.2026 – Handbuch-Version an einer Stelle (`507937F2`, f-edadc6dd)
 
 - Erledigt: Umsetzung und Probeläufe (siehe `docs/STATUS.md`). Offene PRs mit Handbuch-Änderung setzen beim Rebase zusätzlich `AgentManual.version` und streichen neue Versions-Abschriften in Tests.

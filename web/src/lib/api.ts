@@ -1491,6 +1491,8 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		 * Resolves once no API request is outstanding and the browser is idle (or after `maxMs`): the point from which
 		 * reads the first screen does not need (teams, labels, live refresh) may start without competing with it.
 		 */
+		/** Grows with the start and the end of every write; `viewCache` drops answers from before it. */
+		writeStamp: () => writes,
 		whenQuiet: async (maxMs = 3_000) => {
 			const end = Date.now() + maxMs;
 			for (;;) {

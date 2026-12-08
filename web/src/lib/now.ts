@@ -12,6 +12,8 @@ export const EXPANDED_KEY = 'todo.nowExpanded';
 
 export interface NowStats { running: number; sessions: number; waiting: number; builds: number }
 export type ExpandedMap = Record<string, boolean>;
+/** The answer of "Jetzt" and the moment it arrived (the server clock keeps running from there). */
+export type NowAnswer = { data: OverviewNow; at: number };
 export interface StorageLike { getItem(key: string): string | null; setItem(key: string, value: string): void }
 
 /** Sentences that start with "Beendet" (case-insensitive, after trim) mean the session is over: never shown as running. */
