@@ -3,7 +3,7 @@
 ## Checkpoint 08.12.2026 – Chat 10c, Kommentar und Auftrag ans Brain (`94781A2B`, f-14e4c3aa)
 
 - Erledigt: Server und PWA (todo PR #142), App (todo-apple PR #67), Build 54 archiviert (Details in `docs/STATUS.md`).
-- Nächster Schritt: Brain sichtet die Bilder (`brain_gesehen`), dann `upload_befehl` aus den beiden Nachweisen, „Was testen“ und Gruppe per asc; PRs mergen; Server-Deploy bleibt bei Lino.
+- Nächster Schritt: PR #142 und todo-apple PR #67 mergen; Server-Deploy (Lino); danach Auftrag ans Brain am Live-Server prüfen.
 
 ## Checkpoint 08.12.2026 – PWA ohne „Denksekunde“ (`0923C344`, f-7d9f1d65)
 

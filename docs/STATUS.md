@@ -5,7 +5,7 @@
 - Neu (Server und PWA, `k8/chat-10c`, ADR 0052, Handbuch 1.93.0): Der Assistent zeigt Kommentar oder Auftrag im Wortlaut; erst der Tipp sendet, mit den Rechten der Person. Auftrag = Kommentar `Auftrag ans Brain: …` an der Karte plus Notiz im Brain-Kanal, ohne Freigabeschritt. Ändern, Verwerfen, Zurückziehen, ohne Schreibrecht kein Sendeknopf. Migration `AddAssistantMessageAction`.
 - Geprüft: `swift test` 1660 Tests, 0 Fehler (38 übersprungen); vitest 1369/1369 (nach Merge mit main); `e2e/assistant.spec.ts` 19/19; echter Runner + Claude + Chat-Wächter: `docs/belege/chat-10c-runner-e2e.md`. Bilder `docs/screenshots/chat-10c/`.
 - Erst nach Linos Deploy prüfbar: Chat-Wächter am Live-Server (nur Projekte seiner Verbindung) und dass das Brain den Auftrag startet.
-- App (todo-apple PR #67): dieselben Karten auf iPhone, iPad, Mac; TodoCore 781/0, Mac 102/0, `AssistantUITests` grün, Mac-Fensterlauf mit echtem Runner. Build 54 (0.1.1) iOS und macOS archiviert, Nachweise `orchestrator/runtime/nachweise/todolino-apple{,-mac}-54.json`; **Upload offen**: es fehlt die Bildprüfung des Brains.
+- App (todo-apple PR #67): dieselben Karten auf iPhone, iPad, Mac; TodoCore 781/0, Mac 102/0, `AssistantUITests` grün, Mac-Fensterlauf mit echtem Runner. Build 54 (0.1.1) iOS und macOS am 08.12. auf TestFlight (`VALID`, Gruppe „intern“), Nachweise `orchestrator/runtime/nachweise/todolino-apple{,-mac}-54.json`.
 
 ## 08.12.2026: Telefon, Abnahme f-728de967 behoben (Karte `691C652C`; kein Deploy)
 
