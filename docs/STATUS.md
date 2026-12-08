@@ -14,6 +14,13 @@
 - Erst nach Linos Deploy prüfbar: Chat-Wächter am Live-Server (nur Projekte seiner Verbindung) und dass das Brain den Auftrag startet.
 - App (todo-apple PR #67): dieselben Karten auf iPhone, iPad, Mac; TodoCore 781/0, Mac 102/0, `AssistantUITests` grün, Mac-Fensterlauf mit echtem Runner. Build 54 (0.1.1) iOS und macOS am 08.12. auf TestFlight (`VALID`, Gruppe „intern“), Nachweise `orchestrator/runtime/nachweise/todolino-apple{,-mac}-54.json`.
 
+## 08.12.2026: Telefon freies Gespräch, Abnahme-Befunde B3 und B4 (Karte `691C652C`, f-f361a01b; nur Belege, kein Produktcode)
+
+- B3: Der widersprüchliche Satz kam aus dem Nachbau im E2E. Neuer Satz passt zu „Zurück zur Frage“; Prüfung zuerst rot, `phone-call` 17/17, vitest 1364, svelte-check 0 Fehler. Bilder hell/dunkel, 390/1280 angesehen.
+- B4: `scripts/belege-pdf.py` (neu): altes PDF rot (28 von 44 abgeschnitten), neues 44/44 vollständig.
+- Belege unter `orchestrator/runtime/nachweise/`: `telefon-frei-691C652C/f-f361a01b-bilder.pdf`, `f-f361a01b-inventar.md`.
+- Offen (Brain): PDF an die Karte, 6667BD3B als überholt markieren. B2 (TestFlight) war nicht Teil des Auftrags.
+
 ## 08.12.2026: E2E „Server ohne OpenAI“ wackelfrei (Karte `18ADA170`, f-f987e4b3)
 
 - Auf `432765c9` lokal 7 grün, 1 rot („Route is already handled“): der Abfang holte noch, während der Test ihn abbaute. Jetzt Antwort vorab, `phone-entry` 9/9. PR #141 ist gemergt.

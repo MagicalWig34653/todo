@@ -215,8 +215,10 @@ test('button "Weiter": the server moves on and the card shows the second questio
 
 test('a free question while an entry is open: the answer takes its place, one tap leads back', async () => {
 	await ask('free1', 'Wie steht es um die Startseite?', 'look_up', { query: 'Startseite' });
-	await speaks('Die Karte „Startseite“ ist offen. Ihre Frage zur Farbe hast du eben beantwortet.');
-	await expect(page.getByTestId('phone-answer')).toContainText('eben beantwortet');
+	await speaks('Die Karte „Startseite“ ist offen, der Kopf wird blau. Offen ist noch deine Frage zum Impressum.');
+	// The picture of this state must read without contradiction: the answer names the question "Zurück zur Frage" leads to, in "du".
+	await expect(page.getByTestId('phone-answer')).toContainText('deine Frage zum Impressum');
+	await expect(page.getByTestId('phone-answer')).not.toContainText(/\bIhre?\b|eben beantwortet/);
 	await expect(page.getByTestId('phone-item')).toHaveCount(0);
 	await shot('phone-answer-back');
 	await page.getByTestId('phone-answer-back').click();

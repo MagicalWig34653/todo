@@ -534,3 +534,8 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Grund: Jede Seite startete bei jedem Besuch leer und wartete einen vollen Round-Trip (der Platzhalter ist 150 ms unsichtbar = leere Seite). Das Verfallen nach eigener Änderung verhindert, dass Erledigtes kurz wieder auftaucht (Karte 82DC34E0), ohne Sonderfälle je Ansicht.
 - Bewusst offen: erster Besuch (ein Round-Trip; „Für dich“ zwei, weil Zuständigkeiten vor den Karten da sein müssen), erster Besuch nach eigener Änderung oder nach 10 Minuten, Neuladen der App. Änderungen anderer erscheinen erst mit der frischen Antwort.
 - Messung/Test: `web/e2e/nav-denksekunde.spec.ts`, `web/tests/viewCache.test.ts`.
+
+## 08.12.2026: Beleg-PDF aus der Bildtabelle über `scripts/belege-pdf.py` (Karte 691C652C, f-f361a01b)
+
+- Entscheidung: PDFs mit Bildbelegen baut `scripts/belege-pdf.py` aus der Inventar-Tabelle. Es bricht Unterschriften um und prüft danach, dass jede vollständig auf ihrer Seite steht. Sätze des Realtime-Nachbaus in E2E-Bildern müssen zu dem passen, was die Ansicht anbietet, und „du“ verwenden (`web/e2e/phone-call.spec.ts` prüft das).
+- Grund: Das vorherige Wegwerfskript schrieb jede Unterschrift in eine Zeile (28 von 44 abgeschnitten); ein Nachbau-Satz widersprach dem Knopf „Zurück zur Frage“ (Abnahme f-728de967, B3/B4).
