@@ -6,6 +6,9 @@
 - Neu: `DeployRealProjectTests` prüft den Abgleich gegen den echten Kubus-Checkout (nur lesend, ohne Checkout übersprungen); `deploy-variant-a` hat den Formular-Fall mit echtem SFTP/PHP (alter Server rot, neuer grün).
 - Kubus: keine Meldung mehr für eine Datei, die kein Upload bringt; die übrigen (leerer Server) sind echte Voraussetzungen.
 - Nebenfund (eigene Karte): Bilderlauf von `deploy-variant-a` meldet dunkel 390 px 2,89:1 am Knopf „Wiederherstellen“, auch ohne diese Änderung.
+- PR #148 gemergt (`d0859bc9`). Volle Suite 1673/0 (39 übersprungen), vitest 1371/0, CI grün. E2E auf main erst im 3. Versuch grün (Lauf 48051565475, 161 Läufe + Deploy-Reiter); Versuch 1 und 2 rot an fremden Wacklern (`recurrence-rules` FA62133B, `deletion-bundles` BDA44C1F).
+- Image `ghcr.io/magicalwig34653/todo-backend:sha-d0859bc` (amd64 + arm64), Smoke beider Architekturen grün.
+- `scripts/deploy-variant-a-e2e.sh` mit `E2E_IMAGE` läuft nur unter Linux (`--network host`); lokal auf dem Mac ohne `E2E_IMAGE` nutzen.
 - **Server-Deploy nötig (Lino).**
 
 ## 08.12.2026: Chat 10c, Build 55 auf TestFlight, gemergt (Karte `94781A2B`, f-1367305d)

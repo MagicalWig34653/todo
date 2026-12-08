@@ -3,7 +3,7 @@
 ## Checkpoint 08.12.2026 – Deploy-Fehlalarm „Benötigt auf dem Server“ (`3B419B1C`, f-b1e77d89)
 
 - Erledigt: Fix, Tests, E2E (Details in `docs/STATUS.md`).
-- Nächste Schritte: PR auf `main`, CI und E2E prüfen, Image `sha-<commit>` aus „Docker publish“ auf beiden Architekturen anstarten, Tag auf die Karte; Server-Deploy bei Lino.
+- Gemergt (`d0859bc9`), CI und E2E grün, Image `sha-d0859bc` geprüft. Offen nur: Server-Deploy (Lino).
 
 ## Checkpoint 08.12.2026 – Chat 10c, Nachforderungen (`94781A2B`, f-14e4c3aa)
 
