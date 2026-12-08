@@ -544,3 +544,8 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 
 - Entscheidung: `POST /v1/action-requests/decide` antwortet auch bei einem Datenbankfehler mit 200 und meldet den Eintrag als `server_error` (bleibt offen). Bestätigen und Ablehnen wiederholen die ganze Transaktion bis zu viermal, wenn MariaDB sie wegen eines Konflikts abbricht („Record has changed since last read“, „Deadlock found“).
 - Grund: Linos HTTP 500 beim Löschen mehrerer Anträge. MariaDB 12.3 (Snapshot-Isolation) bricht eine Bestätigung ab, wenn gleichzeitig auf der Karte geschrieben wird. Wiederholen statt weiterer Sperr-Reihenfolgen, weil es jede Tabelle und jede Löschart abdeckt.
+
+## 08.12.2026: todo-apple ohne App-CI, lokale Läufe genügen als Beleg (Karte 94781A2B, Brain, f-1367305d)
+
+- Entscheidung: Für todo-apple reichen lokale Testläufe, mit Befehl und Ergebnis als PR-Kommentar. Keine macOS-Runner anlegen.
+- Grund: Entscheidung des Brains; die Läufe sind am PR nachvollziehbar.
