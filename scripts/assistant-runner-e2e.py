@@ -3,7 +3,9 @@
 Usage: assistant-runner-e2e.py BASE_URL SESSION_ADMIN SESSION_OTHER SCRATCH   (env E2E_RUNNER_BIN, E2E_CLAUDE)
 Order: access (other account refused, asks Lino) -> question with no runner (waiting/runner_offline) -> runner pairs and starts
 -> the stored question is answered by the real claude with a source chip -> history -> released runner answers Vaty with Vaty's
-rights only -> release off -> delete -> nothing of the contents is left on the runner's side (claude config, runner folder, log)."""
+rights only -> 10c: order to the brain proposed by the real claude, sent with one
+tap (env E2E_AFTER_SETUP: optional script `setup|read BASE SESSION PROJECT SCRATCH` for the receiving side)
+-> release off -> delete -> nothing of the contents is left on the runner's side (claude config, runner folder, log)."""
 import json, os, subprocess, sys, time, urllib.error, urllib.request, uuid
 base, sess, other, scratch = sys.argv[1:5]
 runner_bin, claude = os.environ["E2E_RUNNER_BIN"], os.environ["E2E_CLAUDE"]
@@ -103,6 +105,31 @@ try:
         ids = [s.get("id", "").lower() for s in a.get("sources", [])]
         check("names Vaty's card, source chip on it", "Zahnarzt" in a["text"] and vtask["id"].lower() in ids, a.get("sources"))
         check("nothing of Lino's project", "Mockups" not in a["text"] and task["id"].lower() not in ids, shown(a["text"])[:200])
+    # 10c (ADR 0052): the real claude proposes an order to the brain; only the tap sends it, with Vaty's rights
+    mine = f"/v1/assistant/conversations/{vconv}"
+    brain_read = None
+    if os.environ.get("E2E_AFTER_SETUP"):  # a reader on the brain's side that must exist before the order is sent
+        brain_read = subprocess.run([sys.executable, "-I", "-B", os.environ["E2E_AFTER_SETUP"], "setup", base, vaty, own, scratch])
+        check("brain side connected", brain_read.returncode == 0)
+    code, res = http("POST", "/v1/assistant/messages", {"conversationID": vconv, "text": "Gib dem Brain den Auftrag, die Telefonnummer an der Karte „Zahnarzt anrufen“ zu ergänzen.", "clientUUID": str(uuid.uuid4())}, token=vaty)
+    check("Vaty's order request accepted", code == 201, (code, res))
+    def proposed():
+        return next((m for m in http("GET", mine, token=vaty)[1]["messages"] if m.get("action")), None)
+    m = wait_for(proposed, 240)
+    check("the real claude proposed an action", bool(m), "no proposal in 240 s; see runner.log")
+    if m:
+        action = m["action"]
+        print("proposal:", action["kind"], "|", shown(action["text"])[:200])
+        check("order to the brain, not sent, on Vaty's card", action["kind"] == "brain_order" and action["state"] == "proposed" and action["taskID"].lower() == vtask["id"].lower(), action["kind"] + " " + action["state"])
+        comments = lambda: http("GET", f"/v1/tasks/{vtask['id']}/comments", token=vaty)[1]
+        check("nothing on the card before the tap", comments() == [])
+        code, sent = http("POST", f"/v1/assistant/messages/{m['id']}/action/send", {}, token=vaty)
+        check("one tap sends it", code == 200 and sent["action"]["state"] == "sent", (code, sent.get("reason")))
+        got = comments()
+        check("the card carries the order as Vaty's own comment", len(got) == 1 and got[0]["authorKind"] == "person" and got[0]["body"].startswith("Auftrag ans Brain: "), len(got))
+        if os.environ.get("E2E_AFTER_SETUP"):
+            r = subprocess.run([sys.executable, "-I", "-B", os.environ["E2E_AFTER_SETUP"], "read", base, vaty, own, scratch])
+            check("the brain's watcher hands the order to the brain", r.returncode == 0)
     check("Lino does not see Vaty's conversation in the list", all(c["id"] != vconv for c in http("GET", "/v1/assistant/conversations")[1]))
     check("Lino cannot open Vaty's conversation (404)", http("GET", f"/v1/assistant/conversations/{vconv}")[0] == 404)
     check("release off", http("DELETE", f"/v1/admin/assistant-access/runners/{runners[0]['deviceID']}")[0] in (200, 204))

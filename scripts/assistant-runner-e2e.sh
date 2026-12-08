@@ -1,6 +1,6 @@
 #!/bin/sh
-# End-to-end run of the side-bar assistant (Chat 10b) through the REAL todo-runner and the REAL claude CLI (Claude subscription,
-# one short question, no API key): native backend with an empty scratch SQLite, paired runner with its own state folder.
+# End-to-end run of the side-bar assistant (Chat 10b, 10c) through the REAL todo-runner and the REAL claude CLI (Claude subscription,
+# a few short questions, no API key): native backend with an empty scratch SQLite, paired runner with its own state folder.
 # Usage: scripts/assistant-runner-e2e.sh [scratch-dir]
 #   E2E_NATIVE      backend binary (default .build/debug/App)
 #   TODO_RUNNER_BIN runner binary (the one built from the runner branch)

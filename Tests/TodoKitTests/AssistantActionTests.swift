@@ -252,7 +252,7 @@ final class AssistantActionTests: XCTestCase {
     }
 
     func testPromptExplainsTheTwoActions() {
-        for part in ["<aktion art=\"kommentar\"", "art=\"auftrag\"", "nichts wird gesendet"] {
+        for part in ["<aktion art=\"kommentar\"", "art=\"auftrag\"", "nichts wird gesendet", "Füge nichts hinzu"] {
             XCTAssertTrue(AssistantPrompt.rules.contains(part), part)
         }
     }
