@@ -1,10 +1,12 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import type { AssistantConversationSummary } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
 	import { conversationLine } from '#lib/sideAssistant.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 
-	/** Earlier conversations (concept 10.4): first question, date, context, number of messages; each row opens, "Löschen" removes one. */
+	/** Earlier conversations (concept 10.4): first question, date, context, number of messages; each row opens, "Löschen" asks in the row and
+	 * only "Gespräch löschen" removes it (card 9D693C74, like the app). */
 	interface Props {
 		conversations: AssistantConversationSummary[] | null;
 		failed: boolean;
@@ -16,6 +18,21 @@
 		onreload: () => void;
 	}
 	let { conversations, failed, activeID, deleteFailed, onopen, ondelete, onnew, onreload }: Props = $props();
+
+	let confirming = $state<string | null>(null);
+	let list = $state<HTMLUListElement>();
+	/** Focus goes with the question: to "Abbrechen" when it opens, back to "Löschen" when it is cancelled. */
+	async function ask(id: string | null, row: string, target: string) {
+		confirming = id;
+		await tick();
+		list?.querySelector<HTMLElement>(`[data-id="${row}"] [data-testid="${target}"]`)?.focus();
+	}
+	const cancel = (id: string) => ask(null, id, 'assistant-conversation-delete');
+	function onkeydown(e: KeyboardEvent, id: string) {
+		if (e.key !== 'Escape') return;
+		e.preventDefault(); // only the question closes, the assistant column stays
+		void cancel(id);
+	}
 </script>
 
 <div class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3" data-testid="assistant-history">
@@ -31,28 +48,58 @@
 	{:else if conversations.length === 0}
 		<p class="text-muted-foreground text-sm" data-testid="assistant-history-empty">{t('assistantChat.history.empty')}</p>
 	{:else}
-		<ul class="flex flex-col gap-1.5" aria-label={t('assistantChat.history.list')}>
+		<ul class="flex flex-col gap-1.5" aria-label={t('assistantChat.history.list')} bind:this={list}>
 			{#each conversations as c (c.id)}
 				{@const line = conversationLine(c)}
-				<li class={['flex items-start gap-2 rounded-xl', c.id === activeID && 'bg-ui-accent-soft']} data-testid="assistant-conversation-row" data-id={c.id}>
-					<button
-						type="button"
-						class="hover:bg-muted/60 focus-visible:ring-ring/60 flex min-h-11 min-w-0 flex-1 flex-col items-start rounded-xl px-2.5 py-2 text-left outline-none focus-visible:ring-2"
-						aria-label={t('assistantChat.history.open', { title: c.title, line })}
-						data-testid="assistant-conversation-open"
-						onclick={() => onopen(c.id)}
-					>
-						<span class="text-sm font-semibold [overflow-wrap:anywhere]">{c.title}</span>
-						<span class="text-muted-foreground text-xs [overflow-wrap:anywhere]">{line}</span>
-					</button>
-					<Button
-						variant="outline"
-						size="sm"
-						class="mt-1.5 mr-1.5 min-h-11 shrink-0 menu:min-h-8"
-						aria-label={t('assistantChat.history.deleteLabel', { title: c.title })}
-						data-testid="assistant-conversation-delete"
-						onclick={() => ondelete(c.id)}>{t('assistantChat.history.delete')}</Button
-					>
+				<li class={['flex flex-col rounded-xl', c.id === activeID && 'bg-ui-accent-soft']} data-testid="assistant-conversation-row" data-id={c.id}>
+					<div class="flex items-start gap-2">
+						<button
+							type="button"
+							class="hover:bg-muted/60 focus-visible:ring-ring/60 flex min-h-11 min-w-0 flex-1 flex-col items-start rounded-xl px-2.5 py-2 text-left outline-none focus-visible:ring-2"
+							aria-label={t('assistantChat.history.open', { title: c.title, line })}
+							data-testid="assistant-conversation-open"
+							onclick={() => onopen(c.id)}
+						>
+							<span class="text-sm font-semibold [overflow-wrap:anywhere]">{c.title}</span>
+							<span class="text-muted-foreground text-xs [overflow-wrap:anywhere]">{line}</span>
+						</button>
+						{#if confirming !== c.id}
+							<Button
+								variant="outline"
+								size="sm"
+								class="mt-1.5 mr-1.5 min-h-11 shrink-0 menu:min-h-8"
+								aria-label={t('assistantChat.history.deleteLabel', { title: c.title })}
+								data-testid="assistant-conversation-delete"
+								onclick={() => ask(c.id, c.id, 'assistant-conversation-cancel')}>{t('assistantChat.history.delete')}</Button
+							>
+						{/if}
+					</div>
+					{#if confirming === c.id}
+						<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+						<div
+							role="group"
+							aria-labelledby="confirm-title-{c.id}"
+							aria-describedby="confirm-text-{c.id}"
+							class="border-border mx-2.5 flex flex-col gap-2 border-t py-2"
+							onkeydown={(e) => onkeydown(e, c.id)}
+						>
+							<p id="confirm-title-{c.id}" class="text-sm font-semibold">{t('assistantChat.history.confirmTitle')}</p>
+							<p id="confirm-text-{c.id}" class="text-xs [overflow-wrap:anywhere]">{t('assistantChat.history.confirmMessage', { title: c.title })}</p>
+							<div class="flex flex-wrap gap-2">
+								<Button variant="outline" size="sm" class="min-h-11 menu:min-h-8" data-testid="assistant-conversation-cancel" onclick={() => cancel(c.id)}>{t('common.cancel')}</Button>
+								<Button
+									variant="destructive"
+									size="sm"
+									class="min-h-11 menu:min-h-8"
+									data-testid="assistant-conversation-confirm"
+									onclick={() => {
+										confirming = null;
+										ondelete(c.id);
+									}}>{t('assistantChat.history.confirm')}</Button
+								>
+							</div>
+						</div>
+					{/if}
 				</li>
 			{/each}
 		</ul>

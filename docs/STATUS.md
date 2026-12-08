@@ -1,5 +1,11 @@
 # Status
 
+## 08.12.2026: Assistent PWA fragt vor „Gespräch löschen“ (Karte 9D693C74, f-eed136c9)
+
+- Neu: Rückfrage in der Gesprächszeile (`AssistantHistory.svelte`); gelöscht wird erst nach „Gespräch löschen“. Kein Backend-, Vertrags- oder App-Change.
+- Geprüft: `e2e/assistant.spec.ts` zuerst rot (Rückfrage fehlte), dann 15/15 gegen Backend-Image `sha-ddc2426` mit Datenbank (`E2E_WEB_ROOT=<Build> scripts/e2e-ci.sh <Image> assistant:chromium`); `npm test` 1358/1358, `npm run check` 0 Fehler.
+- Bilder: `docs/screenshots/chat-10b/assistent-gespraech-loeschen-*`. Nächster Schritt: keiner; kein Deploy.
+
 ## 05.12.2026: Runner-Lauf bekommt ein kurzlebiges MCP-Token (Karte `C68A66E3`, Teil Server, f-3689c4c9, Branch `k5/runner-mcp-token`; kein Deploy)
 
 - Der Claim eines Auftrags liefert einmalig `mcpToken` (Bearer für `/mcp`), gebunden an Lauf und Projekt; Details und Grenzen in `docs/ENTSCHEIDUNGEN.md` und `contracts/agents.yaml` (`Run.mcpToken`). Technik: verborgener `OAuthGrant` mit `run_id` (Migration `AddOAuthGrantRunID`), `RunMCPToken.isLive` prüft in `/mcp` jede Anfrage.
