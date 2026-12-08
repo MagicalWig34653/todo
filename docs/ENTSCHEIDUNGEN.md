@@ -493,6 +493,12 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Vollbild-Assistent am Handy: Die Seite dahinter ist nicht scrollbar und reserviert keinen Scrollbalken. Grund: `scrollbar-gutter: stable` ließ in Browsern mit klassischem Scrollbalken 15 px Seite neben der Spalte stehen.
 - Verwaltung: eine gemeinsame Kontoliste (`web/src/lib/adminUsers.svelte.ts`) für „Konten“ und „Assistent“, immer über `loadAdminUsers` sortiert geladen. Grund: Die Assistent-Auswahl zeigte gesperrte und anonymisierte Konten noch mit altem Namen.
 
+## 08.12.2026: Telefon, nach dem Verbinden zuhören (Karte 691C652C, Abnahme f-728de967)
+
+- Der Server fordert beim Öffnen keine gesprochene Antwort mehr an; stattdessen ein kurzer Ton aus dem Server (beide Clients spielen ihn wie jede Audio-Meldung). Grund: Konzept Z1 → Z2 und Linos „arbeitet nur die Fragen ab“.
+- Damit die offenen Fragen ohne Sprechen erreichbar bleiben: Knopf „Offene Fragen durchgehen“ (nutzt das vorhandene `control next`).
+- Antwort und Fragekarte stehen nie gleichzeitig da (Platz am Handy, widersprüchliche Stände).
+
 ## 07.12.2026: Telefon, freies Gespräch (Karte 691C652C)
 
 - Entscheidung:

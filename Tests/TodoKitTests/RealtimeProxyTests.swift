@@ -104,12 +104,12 @@ final class RealtimeProxyTests: XCTestCase {
             let tools = (update["tools"] as? [[String: Any]])?.compactMap { $0["name"] as? String }
             XCTAssertEqual(tools, ["next_item", "explain_item", "propose_answer", "confirm_answer", "later_item", "look_up", "hand_to_brain", "end_conversation"])
             XCTAssertTrue((update["instructions"] as? String)?.contains("Erst nach einem klaren Ja") == true)
-            XCTAssertEqual(wire.upstream("response.create").count, 1, "the assistant opens and fetches the first entry")
+            XCTAssertTrue(wire.upstream("response.create").isEmpty, "the person speaks first")
             XCTAssertEqual(wire.client("state").last?["state"] as? String, "Z2")
             await s.fromClient(event(["type": "audio", "audio": "AQID"]))
             XCTAssertEqual(wire.upstream("input_audio_buffer.append").first?["audio"] as? String, "AQID")
             await s.fromUpstream(event(["type": "response.audio.delta", "response_id": "x", "delta": "BBBB"]))
-            XCTAssertEqual(wire.client("audio").first?["audio"] as? String, "BBBB")
+            XCTAssertEqual(wire.client("audio").last?["audio"] as? String, "BBBB")
         }
     }
 
@@ -491,6 +491,35 @@ final class RealtimeProxyTests: XCTestCase {
         }
     }
 
+    /// Concept Z1 → Z2: a short tone, then the person speaks first. No question is read out unasked (abnahme B1).
+    func testAfterConnectingTheCallListens() async throws {
+        try await run { _, s, wire in
+            await s.open()
+            XCTAssertTrue(wire.upstream("response.create").isEmpty, "the voice must not start talking")
+            XCTAssertEqual(wire.client("audio").count, 1, "short tone")
+            XCTAssertEqual(wire.client("state").last?["state"] as? String, "Z2")
+            XCTAssertTrue(wire.client("item").isEmpty)
+        }
+    }
+
+    /// The screen shows what was asked next to the answer, also for the two fixed sentences (concept Z5).
+    func testTheScreenShowsTheQuestionWithTheAnswer() async throws {
+        try await run { _, s, wire in
+            await s.open()
+            await say(s, "Wie steht es?")
+            await call(s, "look_up", id: "a1")
+            await s.fromUpstream(event(["type": "response.output_audio_transcript.done", "transcript": "Nichts wartet auf dich."]))
+            XCTAssertEqual(wire.client("answer").last?["question"] as? String, "Wie steht es?")
+            await say(s, "Leg eine Karte an: Impressum prüfen.")
+            await call(s, "hand_to_brain", ["text": "Karte anlegen: Impressum prüfen"], id: "a2")
+            XCTAssertEqual(wire.client("answer").last?["text"] as? String, RealtimeConversation.forwardedText)
+            XCTAssertEqual(wire.client("answer").last?["question"] as? String, "Leg eine Karte an: Impressum prüfen.")
+            await say(s, "Deploye den Server.")
+            await call(s, "hand_to_brain", ["text": "Server deployen"], id: "a3")
+            XCTAssertEqual(wire.client("answer").last?["text"] as? String, RealtimeConversation.refusedText)
+        }
+    }
+
     func testOrdersAreHandedToTheBrain() async throws {
         try await run { f, s, wire in
             await s.open()
@@ -640,14 +669,16 @@ final class RealtimeProxyTests: XCTestCase {
                 ws.onText { ws, text in
                     phone.toClient(text)
                     // The second usage message follows the booking of the answer.
-                    if !phone.client("audio").isEmpty, phone.client("usage").count >= 2 { done.fulfill(); ws.close(promise: nil) }
+                    if phone.client("audio").count >= 2, phone.client("usage").count >= 2 { done.fulfill(); ws.close(promise: nil) }
                 }
                 ws.send(event(["type": "audio", "audio": "AQID"]))
+                // The call only listens after connecting; the button makes the provider answer.
+                ws.send(event(["type": "control", "action": "next"]))
             }.get()
             await fulfillment(of: [done], timeout: 10)
             XCTAssertEqual(headers.authorization, "Bearer sk-env-only", "the one server key, from the environment")
             XCTAssertTrue(headers.query?.contains("model=gpt-realtime-mini") == true, "\(headers.query ?? "nil")")
-            XCTAssertEqual(phone.client("audio").first?["audio"] as? String, "UklGRg==")
+            XCTAssertEqual(phone.client("audio").last?["audio"] as? String, "UklGRg==")
             XCTAssertFalse(phone.client.map { String(describing: $0) }.joined().contains("sk-env-only"), "the key never reaches the phone")
             // Audio and usage can reach the phone via the greeting before the phone's append arrives upstream.
             for _ in 0..<50 where seen.upstream("input_audio_buffer.append").isEmpty { try await Task.sleep(nanoseconds: 100_000_000) }

@@ -1,5 +1,10 @@
 # Status
 
+## 08.12.2026: Telefon, Abnahme f-728de967 behoben (Karte `691C652C`; kein Deploy)
+
+- Nach dem Verbinden kurzer Ton und Zuhören; offene Fragen erst auf Wunsch. Antwort mit gehörtem Satz, auch bei Auftrag und Ablehnung; Fragekarte weicht der Antwort („Zurück zur Frage“). `voice.yaml` 1.8.0.
+- Lokal: Sprach-Tests 57/57, vitest 1359, svelte-check 0 Fehler, E2E `phone-call` 17/17 und `phone-entry` 8/8.
+
 ## 08.12.2026: PWA ohne „Denksekunde“ beim Unterseitenwechsel (Karte `0923C344`, f-7d9f1d65, Branch `k5/pwa-denksekunde`; nur PWA, kein Deploy)
 
 - Stand: ein gemeinsamer Zwischenstand (`web/src/lib/viewCache.ts`) für alle Unterseiten; Regeln in `ENTSCHEIDUNGEN.md`.
@@ -24,6 +29,7 @@
 - Prüfungen lokal 08.12.: `npm run check` 0 Fehler, vitest 1363 grün, alle 120 Playwright-Specs (Chromium, frisches Backend je Spec) grün; K3 vorher rot belegt (ohne Verfallen: „answered question came back“; ohne Verwerfen: gelöschte Karte blieb stehen).
 - Offen: kein Deploy; kein TestFlight-Build (reine PWA-Änderung, die Apple-App ist unverändert).
 - Rückschritt-Wächter: dieselbe Spec verlangt beim zweiten Besuch unter 250 ms ohne sichtbaren Platzhalter (Spielraum für CI; alles Netzabhängige braucht mindestens 400 ms).
+
 
 ## 08.12.2026: Telefon, Ereignisse von OpenAI der Reihe nach (Karte `691C652C`, f-728de967)
 

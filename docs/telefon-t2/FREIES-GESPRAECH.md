@@ -1,12 +1,14 @@
 # Telefon: freies Gespräch, Ist/Soll gegen Konzept 046BF783 (Variante A)
 
-Stand 07.12.2026, Karte 691C652C. Anlass (Lino 7.12. 18:35): „arbeitet aber nur die Fragen ab“.
+Stand 08.12.2026 (nach der Abnahme), Karte 691C652C. Anlass (Lino 7.12. 18:35): „arbeitet aber nur die Fragen ab“.
 Konzept: Apple-Repo `docs/telefon-t2/KONZEPT.md`. „Variante A“ ist dort nur die Anzeige von Weg und Verbrauch (3.11); das freie Gespräch steht in Vorgaben, 1.2, 1.6 und 2.
 
 ## Was man sagen und fragen kann
 
 | Du sagst | Konzept | Bis 7.12. | Jetzt |
 |---|---|---|---|
+| Gesprächsbeginn | kurzer Ton, „Ich höre zu“, du sprichst zuerst (Z1 → Z2) | Stimme las sofort die erste offene Frage vor | **neu**: hört zu. Fragen kommen erst, wenn du sie willst („offene Fragen“ oder Knopf „Offene Fragen durchgehen“) |
+| „Wie steht es um den Build von Todolino?“ | Beispiel 1, über den Mac | ging nicht | **nur zum Teil**: liest, was in Karten und Projekten steht. Den Build- oder TestFlight-Stand kennt der Server nicht; die Stimme bietet an, das ans Brain zu geben |
 | Antwort auf eine offene Frage oder ein Review, „später“, „weiter“, „erklär genauer“ | erster Ausbau | ging | geht |
 | „Wie steht es?“, „Welche Karten warten auf mich?“ | Lagefrage (1.2, 1.6) | ging nicht | **neu** (`look_up`) |
 | „Wie steht es um die Karte X / das Projekt Y?“ | Lagefrage (1.6) | ging nicht (nur der aktuelle Eintrag) | **neu** (`look_up`) |
@@ -19,7 +21,7 @@ Konzept: Apple-Repo `docs/telefon-t2/KONZEPT.md`. „Variante A“ ist dort nur 
 
 | Konzept | Stand |
 |---|---|
-| Antwort auch als Text auf dem Bildschirm (Z5) und in #brain | **neu** für freie Fragen (PWA und App) |
+| Antwort auch als Text auf dem Bildschirm (Z5) und in #brain | **neu** (PWA und App), mit dem gehörten Satz; ist gerade eine offene Frage da, steht die Antwort an ihrer Stelle, „Zurück zur Frage“ holt sie wieder |
 | Sofort-Antwort „Moment, ich schaue nach.“ | Anweisung an die Stimme, nicht vom Server erzwungen |
 | Voller Wortlaut je Gespräch, eingeklappt unter einer Kopfzeile (2.1) | **fehlt**: eigene Karte (Datenmodell und Ansicht) |
 | Weg über den Mac, Rückfrage bei Mac-Ausfall (Z7, Szene 03) | zurückgestellt (Neuzuschnitt Lino 4.12. 15:20) |
@@ -30,6 +32,7 @@ Konzept: Apple-Repo `docs/telefon-t2/KONZEPT.md`. „Variante A“ ist dort nur 
 
 | Vorschlag | Aufwand | Laufende Kosten |
 |---|---|---|
+| Build- und TestFlight-Stand abfragen (Konzept-Beispiel 1 ohne Mac): der Server holt den Stand von GitHub bzw. App Store Connect | ca. 1–2 Tage, braucht einen Zugangsschlüssel auf dem Server | keine zusätzlichen Gebühren, etwas OpenAI je Frage |
 | Karte gleich im Gespräch anlegen („Ja, speichern“), statt über das Brain | ca. halber Tag | keine zusätzlichen |
 | Fragen nach Inhalt durchsuchen (Beschreibungen, Kommentare: „Wo hatten wir über X gesprochen?“) | ca. 1 Tag | etwas mehr OpenAI je Frage (geschätzt unter 1 Cent) |
 | Allgemeine Fragen außerhalb von Todolino (Wetter, Web) | ca. 1–2 Tage | Suchdienst und mehr OpenAI, geschätzt wenige Cent je Frage |
