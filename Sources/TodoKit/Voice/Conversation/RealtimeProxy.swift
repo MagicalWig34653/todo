@@ -865,7 +865,20 @@ struct WebSocketRealtimeUpstream: RealtimeUpstream {
             path: path, query: nil, headers: headers, configuration: .init(maxFrameSize: Self.maxFrame),
             on: MultiThreadedEventLoopGroup.singleton) { ws in
             box.set(ws)
-            ws.onText { _, text in await onText(text) }
+            // Events are handled one after the other: as one task per message they overtook each other (answer lost, "speaking"
+            // stuck). Only tools run beside the stream, they may wait for a later transcript.
+            let (events, inbox) = AsyncStream.makeStream(of: String.self)
+            ws.onText { _, text in _ = inbox.yield(text) }
+            ws.onClose.whenComplete { _ in inbox.finish() }
+            Task {
+                for await text in events {
+                    if text.contains("\"response.function_call_arguments.done\""), !text.contains("\"end_conversation\"") {
+                        Task { await onText(text) }
+                    } else {
+                        await onText(text)
+                    }
+                }
+            }
             ws.onClose.whenComplete { _ in Task { await onClose() } }
         }
         try await future.get()
