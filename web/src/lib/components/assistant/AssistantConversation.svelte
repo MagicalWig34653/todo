@@ -14,6 +14,7 @@
 	import { sideAssistant } from '#lib/sideAssistant.svelte.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import AssistantAction from './AssistantAction.svelte';
 	import ChatBody from '../chat/ChatBody.svelte';
 	import ChatComposer from '../chat/ChatComposer.svelte';
 	import ChatQuestion from '../chat/ChatQuestion.svelte';
@@ -210,6 +211,7 @@
 		{/if}
 
 		{#each list as m (m.id)}
+			{#if m.text || !m.action}
 			<div class={['flex max-w-[88%] flex-col gap-1 rounded-2xl px-3 py-2', mine(m) ? 'bg-ui-accent-soft self-end' : 'bg-muted self-start']} data-testid="assistant-message" data-role={m.role} data-state={m.state}>
 				<span class="text-muted-foreground text-xs font-semibold">{mine(m) ? t('assistantChat.me') : t('assistantChat.assistant')} · {chatTime(m.createdAt)}</span>
 				<ChatBody body={m.text} />
@@ -231,6 +233,10 @@
 					</p>
 				{/if}
 			</div>
+			{/if}
+			{#if m.action}
+				<AssistantAction message={m} action={m.action} onchange={(next) => (messages = (messages ?? []).map((x) => (x.id === next.id ? next : x)))} onopen={openCard} />
+			{/if}
 			{#if open && open.id === m.id}
 				{@const notice = messageNotice(m)}
 				{#if notice?.kind === 'working'}

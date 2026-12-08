@@ -1,4 +1,4 @@
-import type { AssistantAdminOverview, AssistantChatMessage, AssistantChatStatus, AssistantConversationSummary, AssistantSendBody, AssistantSource } from './api.js';
+import type { AssistantAdminOverview, AssistantChatAction, AssistantChatMessage, AssistantChatStatus, AssistantConversationSummary, AssistantSendBody, AssistantSource } from './api.js';
 import type { AdminUser } from './adminSettings.js';
 import { chatTime, clockTime } from './chat.js';
 import { parseRefs } from './chatRefs.js';
@@ -103,6 +103,20 @@ export function announceAnswers(known: readonly AssistantChatMessage[] | null, n
 	if (!known) return null;
 	const seen = new Set(known.map((m) => m.id));
 	return next.some((m) => m.role === 'assistant' && !seen.has(m.id)) ? t('assistantChat.announce.answer') : null;
+}
+
+// ---- comment and order to the brain (chat 10c) ------------------------------------------------------------------------
+/** The words of the proposal card in each of its states. */
+export function actionView(a: AssistantChatAction): { title: string; wording: string; where: string; sendLabel: string } {
+	const kind = a.kind === 'brain_order' ? ('order' as const) : ('comment' as const);
+	const names = { card: a.taskTitle, project: a.projectName ?? '' };
+	const sendLabel = t(`assistantChat.action.${kind}.send`);
+	const wording = kind === 'order' ? a.text : `„${a.text}“`;
+	const view = (title: string, where: string) => ({ title, wording, where, sendLabel });
+	if (a.state === 'sent') return view(t(`assistantChat.action.${kind}.sent`), t(`assistantChat.action.${kind}.sentWhere`, names));
+	if (a.state === 'discarded') return view(t('assistantChat.action.discarded'), t('assistantChat.action.discardedWhere'));
+	if (a.state === 'withdrawn') return view(t('assistantChat.action.withdrawn'), t(`assistantChat.action.${kind}.withdrawn`, names));
+	return view(t(`assistantChat.action.${kind}.proposed`), t(a.canSend ? `assistantChat.action.${kind}.where` : 'assistantChat.action.noRight', names));
 }
 
 // ---- empty conversation ---------------------------------------------------------------------------------------------

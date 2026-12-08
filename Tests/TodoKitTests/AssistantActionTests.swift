@@ -26,7 +26,8 @@ final class AssistantActionTests: XCTestCase {
 
     private func runner(_ t: TestApp, _ p: Person) async throws -> String {
         let code = try await t.json(.POST, "/v1/agents/devices", ["label": "Mac"], token: p.session)
-        let paired = try await t.json(.POST, "/v1/runner/pair", ["code": try XCTUnwrap(code.body?["code"] as? String)])
+        let pairing = try XCTUnwrap(code.body?["code"] as? String)
+        let paired = try await t.json(.POST, "/v1/runner/pair", ["code": pairing])
         let token = try XCTUnwrap(paired.body?["token"] as? String)
         let beat = try await t.json(.POST, "/v1/runner/voice/heartbeat", ["capabilities": ["assistent"]], token: token)
         XCTAssertEqual(beat.status, .ok)
