@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount, tick, untrack } from 'svelte';
+	import { forgetView, rememberView, seenView, viewStamp } from '#lib/viewCache.js';
 	import { can, isOwner, roleOf } from '#lib/access.js';
 	import { api, ApiError, type Attachment, type Question, type TaskContext, type TaskStatus } from '#lib/api.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
@@ -83,6 +84,10 @@
 		attachments: Attachment[];
 	}
 	let data = $state<Loaded | null>(null);
+	/** Last answer of each card (`viewCache`, card 0923C344): a card seen before is on screen at once. */
+	const keyOf = (c: CardRef) => `card:${c.type}:${c.id}`;
+	/** What is on screen is from the last visit and no fresh answer has replaced it yet. */
+	let kept = false;
 	let error = $state<{ text: string; missing: boolean } | null>(null);
 	let decided = $state<ActionRequest | null>(null);
 	let seq = 0;
@@ -118,21 +123,35 @@
 	async function load() {
 		const my = ++seq;
 		const c = card;
+		const stamp = viewStamp();
 		try {
 			const next = await fetchAll(c);
 			if (my !== seq) return;
+			rememberView(keyOf(c), next, stamp);
+			kept = false;
 			// Assign only on a real change: an identical live refresh must not re-render fields people are typing into.
 			if (JSON.stringify(next) !== JSON.stringify(untrack(() => data))) data = next;
 			error = null;
 		} catch (e) {
 			if (my !== seq) return;
-			if (untrack(() => data) === null) error = { text: describeError(e), missing: e instanceof ApiError && (e.status === 404 || e.status === 403) };
+			// Deleted or access gone: what was kept from the last visit must not stay on screen.
+			const missing = e instanceof ApiError && (e.status === 404 || e.status === 403);
+			if (missing) forgetView(keyOf(c));
+			if (untrack(() => data) === null || (kept && missing)) {
+				data = null;
+				error = { text: describeError(e), missing };
+			} else if (kept) {
+				// The kept card stays, but not silently: the person is told that it could not be read again.
+				void attempt(() => Promise.reject(e));
+			}
+			kept = false;
 		}
 	}
 	$effect(() => {
 		void card.type;
 		void card.id;
-		data = null;
+		data = untrack(() => seenView<Loaded>(keyOf(card))) ?? null;
+		kept = untrack(() => data) !== null;
 		error = null;
 		decided = null;
 		confirmDelete = false;

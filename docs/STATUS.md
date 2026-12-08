@@ -5,6 +5,32 @@
 - Nach dem Verbinden kurzer Ton und Zuhören; offene Fragen erst auf Wunsch. Antwort mit gehörtem Satz, auch bei Auftrag und Ablehnung; Fragekarte weicht der Antwort („Zurück zur Frage“). `voice.yaml` 1.8.0.
 - Lokal: Sprach-Tests 57/57, vitest 1359, svelte-check 0 Fehler, E2E `phone-call` 17/17 und `phone-entry` 8/8.
 
+## 08.12.2026: PWA ohne „Denksekunde“ beim Unterseitenwechsel (Karte `0923C344`, f-7d9f1d65, Branch `k5/pwa-denksekunde`; nur PWA, kein Deploy)
+
+- Stand: ein gemeinsamer Zwischenstand (`web/src/lib/viewCache.ts`) für alle Unterseiten; Regeln in `ENTSCHEIDUNGEN.md`.
+- Messweg: `scripts/web-check.sh nav-denksekunde` (lokales Backend, SQLite, Chromium ohne CPU-Drossel, jede API-Antwort 400 ms verzögert, Klick bis Inhalt je Frame; Werte in `PERF_OUT/nav-pages-<Breite>-<Label>.json`). „Wieder“ = zweiter Besuch, ms bei 390 / 1280 px, vorher = `origin/main`:
+
+| Unterseite | vorher | nachher | Ursache |
+|---|---|---|---|
+| Board (Überblick) | 10 / 11 | 42 / 40 | hatte schon einen Speicher; jetzt der gemeinsame |
+| Fragen | 3 / 3 | 17 / 17 | wie Board |
+| Reviews | 3 / 3 | 9 / 13 | wie Board |
+| Jetzt | 439 / 497 | 24 / 29 | startete leer, wartete auf `overview/now` |
+| Projekt | 431 / 480 | 26 / 24 | leerte Karten und Spalten bei jedem Öffnen |
+| Karte | 426 / 471 | 33 / 40 | `data = null` bei jedem Öffnen |
+| Für dich | 837 / 866 | 24 / 21 | startete leer, zwei Round-Trips nacheinander |
+| Aktivität | 422 / 437 | 28 / 26 | Liste bei jedem Öffnen geleert |
+| Plätze | 414 / 428 | 13 / 15 | startete leer |
+| Kosten | 411 / 431 | 17 / 18 | startete leer |
+| Brain | 415 / 1528 | 17 / 17 | startete leer |
+
+- Erster Besuch unverändert rund 420–500 ms (ein Round-Trip). Projekte, Suche, Einstellungen waren schon unter 30 ms.
+- Belege (390 px, hell/dunkel, API 600 ms verzögert, Bild rund 100 ms nach dem Tippen): `docs/belege/0923C344/` (Bildfolgen und Handy-Video).
+- Prüfungen lokal 08.12.: `npm run check` 0 Fehler, vitest 1363 grün, alle 120 Playwright-Specs (Chromium, frisches Backend je Spec) grün; K3 vorher rot belegt (ohne Verfallen: „answered question came back“; ohne Verwerfen: gelöschte Karte blieb stehen).
+- Offen: kein Deploy; kein TestFlight-Build (reine PWA-Änderung, die Apple-App ist unverändert).
+- Rückschritt-Wächter: dieselbe Spec verlangt beim zweiten Besuch unter 250 ms ohne sichtbaren Platzhalter (Spielraum für CI; alles Netzabhängige braucht mindestens 400 ms).
+
+
 ## 08.12.2026: Telefon, Ereignisse von OpenAI der Reihe nach (Karte `691C652C`, f-728de967)
 
 - E2E auf main war zweimal rot (`phone-call`: freie Antwort fehlte; Z10 blieb auf „Brain spricht“): `ws.onText` startete je Meldung eine eigene Task, sie überholten sich. Jetzt eine Warteschlange; nur Werkzeuge laufen daneben (sie warten ggf. auf ein späteres Transkript).
@@ -196,6 +222,12 @@
 - **App:** siehe Apple-Repo Branch `k8/telefon-0612-fehlertexte-app` (Fehlerblätter, Neuversuch auch nach abgebrochenem Gespräch).
 - Nächster Schritt: Deploy-Entscheidung und Zoraxy-Prüfung bei Lino.
 
+## 06.12.2026: „Denksekunde“ in den Aufgaben-Segmenten (Karte `0923C344`, f-a5984d69, Branch `k5/pwa-denksekunde`; nur PWA, kein Deploy)
+
+- Ursache: `PlanningView` leerte beim Segmentwechsel die Liste und wartete einen Round-Trip (Platzhalter erst nach 150 ms sichtbar).
+- Fix: `planningCache.ts` (letzte Antwort je Segment, beim Konto-Wechsel geleert), Anzeige sofort, frische Antwort im Hintergrund.
+- Beleg: Messung Handy, API 400 ms spät: vorher 432 ms mit Platzhalter, nachher 7–9 ms ohne. vitest 1281/1281, svelte-check 0 Fehler, E2E nav-denksekunde, navigation, today-count, ui-lists, cold-start-requests, card-window, passkey-flow grün.
+- Offen: Bei kalter Adresse (Neuladen) bleiben me → Daten hintereinander (je ein Round-Trip); nicht Teil dieser Karte.
 
 ## 06.12.2026: „Neu vorschlagen“ nach dem PR-Merge (Karte `5CBCED96`, Abnahme f-84961703 N1–N3, Branch `k5/deploy-neu-vorschlagen`; kein Deploy)
 

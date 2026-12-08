@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
+	import { rememberView, seenView, viewStamp } from '#lib/viewCache.js';
 	import { api, type SeatInstant, type SeatsResponse, type SeatsTeamVisibility } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
 	import { liveRefresh, startLiveRefresh } from '#lib/liveRefresh.js';
@@ -23,12 +24,13 @@
 	import Radio from '@lucide/svelte/icons/radio';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 
-	let data = $state<SeatsResponse | null>(null);
+	const seen = seenView<{ data: SeatsResponse; at: number }>('seats');
+	let data = $state<SeatsResponse | null>(seen?.data ?? null);
 	let failed = $state(false);
 	let loading = $state(true);
 	/** Re-evaluates relative ages without refetching (every 30 s). */
 	let now = $state(new Date());
-	let lastFetchAt: number | null = null;
+	let lastFetchAt: number | null = seen?.at ?? null;
 
 	/** Relative texts follow the server clock (kept running between fetches), not the device clock. */
 	const ref = $derived(data && lastFetchAt !== null ? serverClock(data.serverTime, lastFetchAt, now.getTime()) : now);
@@ -69,9 +71,11 @@
 	}
 
 	async function load() {
+		const stamp = viewStamp();
 		try {
 			const next = await api.seats();
 			lastFetchAt = Date.now();
+			rememberView('seats', { data: next, at: lastFetchAt }, stamp);
 			data = next;
 			failed = false;
 			now = new Date();

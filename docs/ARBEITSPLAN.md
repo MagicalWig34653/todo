@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 08.12.2026 – PWA ohne „Denksekunde“ (`0923C344`, f-7d9f1d65)
+
+- Erledigt: gemeinsamer Zwischenstand je Unterseite, Messung und Tests (siehe `docs/STATUS.md`, `ENTSCHEIDUNGEN.md`).
+- Nächster Schritt: PR auf `main`, CI und E2E prüfen; Auslieferung bleibt bei Lino.
+
 ## Checkpoint 07.12.2026 – Handbuch-Version an einer Stelle (`507937F2`, f-edadc6dd)
 
 - Erledigt: Umsetzung und Probeläufe (siehe `docs/STATUS.md`). Offene PRs mit Handbuch-Änderung setzen beim Rebase zusätzlich `AgentManual.version` und streichen neue Versions-Abschriften in Tests.
