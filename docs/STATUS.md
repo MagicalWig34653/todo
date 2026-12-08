@@ -7,9 +7,31 @@
 - Bilder und Inventar: `docs/screenshots/18ada170/INVENTAR.md`. Offen (Brain): an die Karte hängen, alte Anhänge als überholt markieren.
 - Lehre: „Ist auf main“ je Repository prüfen (PWA-PR gemergt heißt nicht App gemergt).
 
+## 08.12.2026: Telefon, Ereignisse von OpenAI der Reihe nach (Karte `691C652C`, f-728de967)
+
+- E2E auf main war zweimal rot (`phone-call`: freie Antwort fehlte; Z10 blieb auf „Brain spricht“): `ws.onText` startete je Meldung eine eigene Task, sie überholten sich. Jetzt eine Warteschlange; nur Werkzeuge laufen daneben (sie warten ggf. auf ein späteres Transkript).
+- Lokal: Sprach-Tests 55/55, `scripts/web-check.sh phone-call` 3× 16/16, `phone-entry` grün.
+
+## 08.12.2026: Assistent PWA fragt vor „Gespräch löschen“ (Karte 9D693C74, f-eed136c9)
+
+- Neu: Rückfrage in der Gesprächszeile (`AssistantHistory.svelte`); gelöscht wird erst nach „Gespräch löschen“. Kein Backend-, Vertrags- oder App-Change.
+- Geprüft: `e2e/assistant.spec.ts` zuerst rot (Rückfrage fehlte), dann 15/15 gegen Backend-Image `sha-ddc2426` mit Datenbank (`E2E_WEB_ROOT=<Build> scripts/e2e-ci.sh <Image> assistant:chromium`); `npm test` 1358/1358, `npm run check` 0 Fehler.
+- Bilder: `docs/screenshots/chat-10b/assistent-gespraech-loeschen-*`. Nächster Schritt: keiner; kein Deploy.
+
+## 05.12.2026: Runner-Lauf bekommt ein kurzlebiges MCP-Token (Karte `C68A66E3`, Teil Server, f-3689c4c9, Branch `k5/runner-mcp-token`; kein Deploy)
+
+- Der Claim eines Auftrags liefert einmalig `mcpToken` (Bearer für `/mcp`), gebunden an Lauf und Projekt; Details und Grenzen in `docs/ENTSCHEIDUNGEN.md` und `contracts/agents.yaml` (`Run.mcpToken`). Technik: verborgener `OAuthGrant` mit `run_id` (Migration `AddOAuthGrantRunID`), `RunMCPToken.isLive` prüft in `/mcp` jede Anfrage.
+- Tests: `RunMCPTokenTests` (rot 19:02: 6 von 6 ohne Token; danach grün).
+- 07.12. (f-7e46417d): `origin/main` (`c7e85274`) eingemergt. Konflikt `MCPController`: Ressourcenprüfung (voll oder Dot) aus main plus `RunMCPToken.isLive`; ein Lauf-Token gilt damit nicht an `/mcp/dot`. Migration `AddOAuthGrantRunID` bleibt an ihrer Stelle (nur neue Spalte an `oauth_grants`, unabhängig von den neuen Migrationen aus main); `contracts/agents.yaml` ohne Konflikt. Neu aus main: `revoke_runner_binding` (`runs:write`) erreicht damit auch ein Lauf-Token, nur für sein Projekt.
+- 07.12. Tests auf dem Merge `2d276231`: volle Suite SQLite 1616 Tests, 38 übersprungen, 0 Fehler; MariaDB 12.3 (eigener Wegwerf-Container) 1616 Tests, 21 übersprungen, 0 Fehler. Läufe nach Testklassen in parallele Prozesse geteilt (ein Lauf am Stück passt nicht in 10 Minuten). Kein TestFlight: reine Serveränderung, nichts an der App.
+- 07.12. main erneut eingemergt (Assistent-Chat u. a., Merge `4d9c27fd`, Konflikt nur STATUS): volle Suite auf MariaDB 1650 Tests, 21 übersprungen, 0 Fehler; SQLite läuft in der CI.
+- 08.12. main erneut eingemergt (21 Commits, Konflikt nur STATUS, keine neuen Migrationen/OAuth-Änderungen): betroffene Testklassen (MCP, OAuth, Agent, Voice, Pipeline u. a.) 476 Tests auf SQLite (9 übersprungen) und MariaDB (1 übersprungen), 0 Fehler; Rest in der CI.
+- **Offen / nächster Schritt:** Deploy macht Lino. Danach Runner-Teil im Apple-Repo (eigene Karte „Runner: MCP-Token je Lauf nutzen“): Token aus der Claim-Antwort in die MCP-Konfiguration des gestarteten Claude-Laufs schreiben (nur im Speicher/Temp, nicht dauerhaft), nach Laufende verwerfen.
+
 ## 08.12.2026: E2E auf main, Stand nach der Nacharbeit (f-4b881c5b)
 
 - Lauf 47928745490 auf `9b4aeb10`: Specs des Auftrags grün; rot in beiden Versuchen `phone-call` („freie Frage“), im zweiten zusätzlich `navigation` (Zeitfehler im Test zwischen 23 und 24 Uhr UTC, behoben).
+- Lauf 47950328483 auf `b8e4e7ce`: nur `seats-orchestrator` rot (kurz nach Mitternacht UTC erwartete der Test die Uhrzeit ohne Datum), behoben; `phone-call` lief durch.
 - Offen: `phone-call` wackelt seit PR #134 (Karte 691C652C). Vermutung, nicht bewiesen: `RealtimeProxy.swift` verarbeitet OpenAI-Ereignisse je in eigenem Task, die Reihenfolge ist nicht garantiert.
 
 ## 07.12.2026: Nacharbeit E2E-Fix (Abnahme f-4b881c5b, Karte `18182C9A`)
