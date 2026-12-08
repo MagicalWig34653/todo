@@ -92,6 +92,15 @@ paths:
         '403': { description: assistant_not_available oder kein Schreibrecht an der Karte }
         '404': { description: nicht die eigene Antwort, ohne Vorschlag, oder Karte nicht lesbar }
         '409': { description: action_not_open }
+  /v1/assistant/messages/{id}/action/target:
+    post:
+      summary: Andere Karte für den offenen Vorschlag wählen (sendet nichts)
+      description: Nur eine Karte, die die Person lesen darf. `canSend` der Antwort gilt für die neue Karte.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [taskID], properties: { taskID: { type: string, format: uuid } } } } } }
+      responses:
+        '200': { description: 'Message mit neuer Karte in action', content: { application/json: { schema: { $ref: '#/components/schemas/Message' } } } }
+        '404': { description: nicht die eigene Antwort, ohne Vorschlag, oder Karte nicht lesbar }
+        '409': { description: action_not_open }
   /v1/assistant/messages/{id}/action/discard:
     post:
       summary: Vorschlag verwerfen

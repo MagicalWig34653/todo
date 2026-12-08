@@ -232,6 +232,51 @@ final class AssistantActionTests: XCTestCase {
         }
     }
 
+    // MARK: Target card
+
+    func testTargetCardCanBeChangedBeforeSending() async throws {
+        try await run { t in
+            let lino = try await person(t, "Lino", admin: true)
+            let vaty = try await person(t, "Vaty")
+            let token = try await runner(t, vaty)
+            let pid = try await project(t, lino, "Todolino")
+            let wrong = try await card(t, lino, pid, "Akzentfarbe")
+            try await grant(t, lino, pid, vaty, "read")
+            let own = try await project(t, vaty, "Vatys Projekt")
+            let right = try await card(t, vaty, own, "Mockups fürs Handy")
+            let hidden = try await card(t, lino, try await project(t, lino, "Privat"), "Geheim")
+
+            let p = try await answer(t, vaty, runner: token, project: pid, reply: Self.block("auftrag", wrong, "Mockups ergänzen"))
+            XCTAssertEqual(p.action?["canSend"] as? Bool, false)
+            let unreadable = try await act(t, vaty, p.message, "target", ["taskID": hidden])
+            XCTAssertEqual(unreadable.status, .notFound, "a card the person cannot read is no target")
+            let foreign = try await act(t, lino, p.message, "target", ["taskID": wrong])
+            XCTAssertEqual(foreign.status, .notFound)
+
+            let moved = try await act(t, vaty, p.message, "target", ["taskID": right])
+            XCTAssertEqual(moved.status, .ok, "\(moved.body ?? [:])")
+            let action = try XCTUnwrap(moved.body?["action"] as? [String: Any])
+            XCTAssertEqual(action["taskID"] as? String, right)
+            XCTAssertEqual(action["taskTitle"] as? String, "Mockups fürs Handy")
+            XCTAssertEqual(action["projectID"] as? String, own)
+            XCTAssertEqual(action["projectName"] as? String, "Vatys Projekt")
+            XCTAssertEqual(action["canSend"] as? Bool, true)
+            XCTAssertEqual(action["state"] as? String, "proposed", "choosing the card sends nothing")
+            let stored = try await messages(t, vaty, p.conversation)
+            XCTAssertEqual((stored.last?["action"] as? [String: Any])?["taskID"] as? String, right)
+            let untouched = try await comments(t, right)
+            XCTAssertTrue(untouched.isEmpty)
+
+            _ = try await act(t, vaty, p.message, "send")
+            let on = try await comments(t, right)
+            XCTAssertEqual(on.map(\.body), ["Auftrag ans Brain: Mockups ergänzen"])
+            let off = try await comments(t, wrong)
+            XCTAssertTrue(off.isEmpty)
+            let late = try await act(t, vaty, p.message, "target", ["taskID": wrong])
+            XCTAssertEqual(late.status, .conflict)
+        }
+    }
+
     // MARK: Parsing
 
     func testAnAnswerWithoutUsableBlockProposesNothing() async throws {
@@ -253,7 +298,7 @@ final class AssistantActionTests: XCTestCase {
     }
 
     func testPromptExplainsTheTwoActions() {
-        for part in ["<aktion art=\"kommentar\"", "art=\"auftrag\"", "nichts wird gesendet", "Füge nichts hinzu"] {
+        for part in ["<aktion art=\"kommentar\"", "art=\"auftrag\"", "nichts wird gesendet", "Füge nichts hinzu", "Schreibe außer dem Block nichts"] {
             XCTAssertTrue(AssistantPrompt.rules.contains(part), part)
         }
     }

@@ -37,6 +37,7 @@ struct AssistantActionDTO: Content {
 }
 
 struct AssistantActionSendBody: Content { var text: String? }
+struct AssistantActionTargetBody: Content { let taskID: UUID }
 
 extension AssistantMessage {
     var action: AssistantAction? {
@@ -127,6 +128,24 @@ extension AssistantChatService {
             try await message.save(on: tx)
             if order { try await tellBrain("Auftrag von \(user.displayName)", action, on: tx) }
             return (try await answerDTO(message, db: tx), action.kind, comment.id)
+        }
+    }
+
+    /// "Andere Karte": the assistant chose the card, the person may correct it. Only a card they can read; nothing is sent.
+    func retargetAction(_ id: UUID, taskID: UUID) async throws -> AssistantMessageDTO {
+        try await requireAvailable()
+        return try await db.transaction { tx in
+            var (message, action) = try await proposal(id, on: tx)
+            guard action.state == "proposed" else { throw Abort(.conflict, reason: "action_not_open") }
+            let task: TodoTask
+            do { task = try await ProjectAccess(user: user, db: tx).task(taskID) } catch is any AbortError { throw Abort(.notFound) }
+            action.taskID = taskID
+            action.taskTitle = task.title
+            action.projectID = task.projectID
+            action.projectName = try await Project.find(task.projectID, on: tx)?.name
+            message.action = action
+            try await message.save(on: tx)
+            return try await answerDTO(message, db: tx)
         }
     }
 

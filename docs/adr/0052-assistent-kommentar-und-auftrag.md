@@ -14,5 +14,6 @@ Datum: 08.12.2026 · Karte 94781A2B · Konzept `design/ux-konzept/konzept.md` §
 ## Folgen
 
 - Weitere Befugnisse (10d) sind je ein neues `art` mit eigenem Fall beim Senden.
+- Die Karte wählt der Assistent; die Person sieht sie groß im Vorschlag und kann sie vor dem Senden tauschen (`action/target`, nur lesbare Karten). Ohne Schreibrecht führt der Vorschlag zur vorhandenen Rollen-Anfrage des Projekt-Chats.
 - Zurückziehen: Kommentar wird gelöscht; ein Auftrag bekommt eine zweite Zeile, weil das Brain ihn schon gelesen haben kann.
 - Ein Auftrag erreicht das Brain nur in Projekten, die seine Verbindung und der Chat-Wächter sehen dürfen.
