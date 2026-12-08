@@ -2,6 +2,8 @@
 
 HTTP 500 beim Sammel-Entscheiden. MariaDB 12.3 (eigener Container), SQLite.
 
+**Linos 500 ist nicht belegt.** Der rote 500 unten entsteht nur durch einen eingebauten Datenbank-Trigger.
+
 ## Rot vor dem Fix, MariaDB
 
 ```
@@ -99,3 +101,14 @@ Test Case '-[TodoKitTests.DeletionBundleMandateTests testRefusalsLeaveEveryReque
 
 - Swift: 1659 Tests in der Liste, 1631 + 28 ausgeführt, 0 Fehler.
 - Web: vitest 1366 grün (103 Dateien), svelte-check 0 Fehler.
+
+## Nachforderung (8.12. nachmittags)
+
+- Nachstellversuch mit altem Code (`209d353e`), MariaDB, Bündel 150+5×20 gleichzeitig, 240 Agenten-Kommentare, 120 Feed-Abrufe, 1 und 2 Threads: `decide` 6×200 ohne „failed“, Feed 120×200, MCP 240×200. Kein 500.
+- Log-Marke: Test `testServerErrorsOfDecideAreMarkedInTheLog` rot (0 statt 1 Zeile), dann grün.
+- PWA: vitest `deletion-bundles-server-error` rot (`stillOpen is not a function` u. a., 4 Fehler), dann grün.
+- Knopfname in der Meldung: vitest rot (Meldung nannte „1 ablehnen“, der Knopf heißt „Ablehnen“; `againText` fehlte), dann grün; vitest 1375 grün, svelte-check 0 Fehler.
+- E2E (eigenes Backend, MariaDB): 5 von 5 grün (38,1 s). Die 500 in Test 5 sind eingespielt.
+- Bilder 06–08 neu, je 390 px und 1280 px, hell und dunkel.
+- Der E2E „mehrere Bündel nacheinander“ wäre auch vor dem Fix grün gewesen: Er sichert den Ablauf ab, belegt aber nicht den Fehler.
+- Volle Suite nach der Nachbesserung (SQLite, in Portionen): 1674 Testläufe, 39 übersprungen, 0 Fehler. Lösch-Tests zusätzlich auf MariaDB: 14 Läufe, 0 Fehler.

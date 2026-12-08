@@ -78,6 +78,30 @@ final class DeletionBundleConcurrencyTests: XCTestCase {
         }
     }
 
+    /// Another 500 on this route has to be findable in the server log by one fixed word.
+    func testServerErrorsOfDecideAreMarkedInTheLog() async throws {
+        let f = try await OAuthFixture.make()
+        do {
+            let access = try await f.tokens(scope: Self.scopes).access
+            let ids = try await requested(f, access, "Karte", 2)
+            try await breakUpdates(of: ids[1], f)
+            let log = DecideLogLines()
+            f.test.app.logger = Logger(label: "test") { _ in DecideLogHandler(lines: log) }
+            let body: [String: Any] = ["decision": "confirm", "ids": ids]
+            _ = try await f.test.json(.POST, "/v1/action-requests/decide", body, token: f.session)
+            let item = log.all.filter { $0.contains("action_requests.decide_item_failed") }
+            XCTAssertEqual(item.count, 1, "\(log.all)")
+            XCTAssertTrue(item.first?.contains(ids[1]) == true && item.first?.contains("broken row") == true, "\(item)")
+            // A failure before the first entry (here: the sessions cannot be read) still answers 500, and says where.
+            let sql = try XCTUnwrap(f.test.app.db as? any SQLDatabase)
+            try await sql.raw("ALTER TABLE \(unsafeRaw: UserSession.schema) RENAME TO sessions_gone").run()
+            let broken = try await f.test.json(.POST, "/v1/action-requests/decide", body, token: f.session)
+            XCTAssertEqual(broken.status, .internalServerError)
+            XCTAssertEqual(log.all.filter { $0.contains("action_requests.decide_failed") }.count, 1, "\(log.all)")
+        } catch { await f.test.shutdown(); throw error }
+        await f.test.shutdown()
+    }
+
     private func breakUpdates(of id: String, _ f: OAuthFixture) async throws {
         let found = try await ActionRequest.find(UUID(uuidString: id), on: f.test.app.db)
         let row = try XCTUnwrap(found)
@@ -121,4 +145,24 @@ final class DeletionBundleConcurrencyTests: XCTestCase {
     }
 
     func testDecidingSeveralBundlesAtOnce() async throws { try await decideAtOnce(["confirm", "reject"]) }
+}
+
+private final class DecideLogLines: @unchecked Sendable {
+    private let lock = NSLock()
+    private var lines: [String] = []
+    func add(_ line: String) { lock.withLock { lines.append(line) } }
+    var all: [String] { lock.withLock { lines } }
+}
+
+private struct DecideLogHandler: LogHandler {
+    let lines: DecideLogLines
+    var metadata: Logger.Metadata = [:]
+    var logLevel: Logger.Level = .info
+    subscript(metadataKey key: String) -> Logger.Metadata.Value? {
+        get { metadata[key] }
+        set { metadata[key] = newValue }
+    }
+    func log(level: Logger.Level, message: Logger.Message, metadata: Logger.Metadata?, source: String, file: String, function: String, line: UInt) {
+        lines.add("\(level) \(message)")
+    }
 }

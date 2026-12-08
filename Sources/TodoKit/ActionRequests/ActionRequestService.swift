@@ -330,7 +330,8 @@ struct ActionRequestService: Sendable {
             } catch {
                 // Card DCF70AB8: a database error on one entry must not answer 500 for the whole batch (what ran before
                 // would stay unreported). Its transaction rolled back, so it is still open.
-                db.logger.report(error: error)
+                // Fixed words, so a recurrence is found in the server log (docs/STATUS.md, card DCF70AB8).
+                db.logger.error("action_requests.decide_item_failed decision=\(decision) id=\(id): \(String(reflecting: error))")
                 results.append(DecisionResult(id: id, state: nil, code: "server_error"))
             }
         }
@@ -383,7 +384,13 @@ struct ActionRequestController: RouteCollection {
     struct DecideResponse: Content { var results: [DecisionResult] }
     @Sendable func decide(_ req: Request) async throws -> DecideResponse {
         let body = try req.content.decode(DecideBody.self)
-        return DecideResponse(results: try await service(req).decide(body.decision, ids: body.ids))
+        do {
+            return DecideResponse(results: try await service(req).decide(body.decision, ids: body.ids))
+        } catch let error where !(error is any AbortError) {
+            // What still answers 500 here (e.g. the session cannot be read) is marked too.
+            req.logger.error("action_requests.decide_failed ids=\(body.ids.count): \(String(reflecting: error))")
+            throw error
+        }
     }
     @Sendable func reject(_ req: Request) async throws -> ActionRequestDTO { try ActionRequestDTO(try await service(req).reject(id(req))) }
 }

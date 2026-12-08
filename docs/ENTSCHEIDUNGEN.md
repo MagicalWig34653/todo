@@ -543,7 +543,8 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 ## Sammel-Entscheiden: je Eintrag melden, Datenbank-Konflikte wiederholen (08.12.2026, Karte DCF70AB8)
 
 - Entscheidung: `POST /v1/action-requests/decide` antwortet auch bei einem Datenbankfehler mit 200 und meldet den Eintrag als `server_error` (bleibt offen). Bestätigen und Ablehnen wiederholen die ganze Transaktion bis zu viermal, wenn MariaDB sie wegen eines Konflikts abbricht („Record has changed since last read“, „Deadlock found“).
-- Grund: Linos HTTP 500 beim Löschen mehrerer Anträge. MariaDB 12.3 (Snapshot-Isolation) bricht eine Bestätigung ab, wenn gleichzeitig auf der Karte geschrieben wird. Wiederholen statt weiterer Sperr-Reihenfolgen, weil es jede Tabelle und jede Löschart abdeckt.
+- Grund: Ein Datenbankfehler bei einem Antrag darf nicht den ganzen Stapel zu 500 machen. Anlass ist Linos HTTP 500 vom 8.12.; **dessen Ursache ist nicht belegt**. Das Wiederholen behebt einen davon getrennten, lokal belegten Fehler (Antrag dauerhaft „failed“, HTTP 200). Wiederholen statt weiterer Sperr-Reihenfolgen, weil es jede Tabelle und jede Löschart abdeckt.
+- Nach Server- oder Netzfehler fragt die PWA den Stand der Anträge ab, bevor sie etwas behauptet; der offene Rest bleibt dasselbe Bündel mit Begründung. Serverfehler tragen im Log die feste Marke `action_requests.decide`.
 
 ## 08.12.2026: todo-apple ohne App-CI, lokale Läufe genügen als Beleg (Karte 94781A2B, Brain, f-1367305d)
 

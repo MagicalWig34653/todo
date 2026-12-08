@@ -30,7 +30,7 @@
 	import OptionButtons from './overview/OptionButtons.svelte';
 	import ConfirmationCard from './overview/ConfirmationCard.svelte';
 	import DeletionBundleCard from './overview/DeletionBundleCard.svelte';
-	import type { Decision, DecisionResult, DeletionBundle } from '#lib/deletionBundles.js';
+	import { bundleOutcome, stillOpen, type Decision, type DecisionResult, type DeletionBundle } from '#lib/deletionBundles.js';
 	import AccessRequestCard from './overview/AccessRequestCard.svelte';
 	import RoleAskCard from './chat/RoleAskCard.svelte';
 	import AssistantAskCard from './assistant/AssistantAskCard.svelte';
@@ -57,16 +57,19 @@
 	let confirmations = $state<ForYouConfirmation[]>(seen?.confirmations ?? []);
 	/** Requests decided on this page stay visible with their outcome until the page is left. */
 	let decided = $state<Record<string, { item: ForYouConfirmation; result: ActionRequest }>>({});
+	/** Card DCF70AB8: after a server error the open rest stays this bundle, instead of coming back as single cards. */
+	let failedBundles = $state<{ item: DeletionBundle; note: { decision: Decision; text: string } }[]>([]);
 	const confirmationCards = $derived([
-		...confirmations.filter((c) => !decided[c.id]).map((item) => ({ item, result: null as ActionRequest | null })),
+		...confirmations.filter((c) => !decided[c.id] && !failedBundles.some((f) => f.item.items.some((i) => i.id === c.id))).map((item) => ({ item, result: null as ActionRequest | null })),
 		...Object.values(decided).map((d) => ({ item: d.item, result: d.result as ActionRequest | null }))
 	]);
 	let bundles = $state<DeletionBundle[]>(seen?.bundles ?? []);
 	/** Decided bundles stay with their outcome until the page is left; what was left open comes back as its own entry. */
 	let decidedBundles = $state<{ item: DeletionBundle; outcome: { decision: Decision; results: DecisionResult[] } }[]>([]);
 	const bundleCards = $derived([
-		...bundles.map((item) => ({ id: item.key, item, outcome: null })),
-		...decidedBundles.map((d) => ({ id: `${d.item.key}:${d.outcome.results[0]?.id}`, item: d.item, outcome: d.outcome }))
+		...failedBundles.map((f) => ({ id: f.item.key, item: f.item, outcome: null, note: f.note })),
+		...bundles.filter((b) => !failedBundles.some((f) => f.item.key === b.key)).map((item) => ({ id: item.key, item, outcome: null, note: null })),
+		...decidedBundles.map((d) => ({ id: `${d.item.key}:${d.outcome.results[0]?.id}`, item: d.item, outcome: d.outcome, note: null }))
 	]);
 	let accessRequests = $state<ForYouAccessRequest[]>(seen?.accessRequests ?? []);
 	/** Role requests of people in projects this account manages (card Chat 10a, N1). */
@@ -298,6 +301,12 @@
 	function onBundleDecided(item: DeletionBundle, decision: Decision, results: DecisionResult[]) {
 		decidedBundles.push({ item, outcome: { decision, results } });
 		bundles = bundles.filter((b) => b.key !== item.key);
+		failedBundles = failedBundles.filter((f) => f.item.key !== item.key);
+		const rest = stillOpen(item, results);
+		if (rest) {
+			decidedBundles.pop();
+			failedBundles.push({ item: rest, note: { decision, text: bundleOutcome(decision, results).text } });
+		}
 		void attempt(load);
 		void attempt(() => workspace.refreshLive());
 	}
@@ -407,7 +416,7 @@
 					<ConfirmationCard item={c.item} outcome={c.result} ondecided={onDecided} onopen={() => cardDetail.open(cardOfConfirmation(c.item), orderedCards)} />
 				{/each}
 				{#each bundleCards as b (b.id)}
-					<DeletionBundleCard item={b.item} outcome={b.outcome} ondecided={onBundleDecided} onfailed={changed} onopen={() => cardDetail.open({ type: 'task', id: b.item.taskID }, orderedCards)} />
+					<DeletionBundleCard item={b.item} outcome={b.outcome} note={b.note} ondecided={onBundleDecided} onopen={() => cardDetail.open({ type: 'task', id: b.item.taskID }, orderedCards)} />
 				{/each}
 				{#each accessRequests as a (a.id)}
 					<AccessRequestCard item={a} ondone={onAccessDone} />

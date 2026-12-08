@@ -55,8 +55,8 @@ const CAPTIONS: Record<string, string> = {
 	'04-abgelehnt': 'Hier prüfen: Ergebnis nach dem Ablehnen der übrigen 2.',
 	'05-fehler-desktop': 'Hier prüfen: Senden fehlgeschlagen, Meldung an der Karte, Knöpfe bleiben nutzbar.',
 	'06-mehrere-entschieden': 'Hier prüfen: Drei Bündel direkt nacheinander entschieden, jedes meldet sein Ergebnis.',
-	'07-serverfehler': 'Hier prüfen: Serverfehler beim Senden, verständliche Meldung an der Karte (Fehler im Test eingespielt).',
-	'08-teilerfolg': 'Hier prüfen: Teilerfolg, 2 gelöscht, 1 offen (der eine Fehler im Test eingespielt).'
+	'07-serverfehler': 'Hier prüfen: Serverfehler, nichts lief: Meldung nennt Zahlen und den Knopf (Fehler im Test eingespielt).',
+	'08-teilerfolg': 'Hier prüfen: Server meldet 500, nachdem 2 wirklich gelöscht sind (500 im Test eingespielt): Zahlen, Rest bleibt dieselbe Karte.'
 };
 /** Puts device, view, colour scheme and the question to check above the picture. */
 async function captioned(png: Buffer, name: string, scheme: string) {
@@ -64,12 +64,14 @@ async function captioned(png: Buffer, name: string, scheme: string) {
 	const sheet = await page.context().newPage();
 	await sheet.setViewportSize({ width, height: 200 });
 	const device = name.includes('desktop') ? 'Web, Desktop 1280 px' : 'Web-App auf dem Handy, 390 px';
-	await sheet.setContent(`<body style="margin:0;font:14px -apple-system,sans-serif;background:#fff3c4;color:#111"><div style="padding:8px 10px"><b>${device} · Für dich · ${scheme === 'dark' ? 'dunkel' : 'hell'}</b><br>${CAPTIONS[name]}</div><img style="display:block;width:${width}px" src="data:image/png;base64,${png.toString('base64')}">`);
+	await sheet.setContent(`<body style="margin:0;font:14px -apple-system,sans-serif;background:#fff3c4;color:#111"><div style="padding:8px 10px"><b>${device} · Für dich · ${scheme === 'dark' ? 'dunkel' : 'hell'}</b><br>${CAPTIONS[name.replace(/^(0[678].*)-desktop$/, '$1')]}</div><img style="display:block;width:${width}px" src="data:image/png;base64,${png.toString('base64')}">`);
 	await sheet.screenshot({ path: `${SHOTS}/${name}-${scheme}.png`, fullPage: true });
 	await sheet.close();
 }
-async function shot(name: string, whole = false) {
+async function shot(name: string, whole = false, desktop = false) {
 	if (!SHOTS) return;
+	const before = page.viewportSize()!;
+	if (desktop) await page.setViewportSize({ width: 1280, height: 800 });
 	for (const scheme of ['light', 'dark'] as const) {
 		await page.emulateMedia({ colorScheme: scheme });
 		await page.waitForTimeout(400);
@@ -77,6 +79,7 @@ async function shot(name: string, whole = false) {
 		await captioned(png, name, scheme);
 	}
 	await page.emulateMedia({ colorScheme: 'light' });
+	if (desktop) await page.setViewportSize(before);
 }
 
 test.beforeAll(async ({ browser }) => {
@@ -246,6 +249,7 @@ test('several bundles are decided right after one another, nothing fails', async
 		expect(list).toHaveLength(left);
 	}
 	await shot('06-mehrere-entschieden');
+	await shot('06-mehrere-entschieden-desktop', false, true);
 });
 
 test('a server error is told in plain words and names what did run', async () => {
@@ -258,25 +262,39 @@ test('a server error is told in plain words and names what did run', async () =>
 	await page.goto('/for-you');
 	const card = page.locator('[data-testid="bundle-card"][data-state="pending"]').filter({ hasText: 'Anfahrt' });
 
-	// The whole call fails (the failure itself is injected; the list behind it is the real one).
+	// The whole call fails before anything ran (the failure is injected; the state behind it is the real one).
 	await page.route('**/v1/action-requests/decide', (route) => route.fulfill({ status: 500, json: { error: true, reason: 'Something went wrong.' } }));
 	await card.getByTestId('bundle-confirm').click();
-	await expect(card.getByTestId('bundle-error')).toContainText('Der Server hatte einen Fehler (Code 500)');
+	await expect(card.getByTestId('bundle-error')).toHaveText(
+		'Deine Entscheidung ist nicht durchgegangen: Auf dem Server ist etwas schiefgegangen. Nichts gelöscht, alle 3 sind noch offen. Tippe noch einmal auf „3 löschen“.'
+	);
 	await shot('07-serverfehler');
+	await shot('07-serverfehler-desktop', false, true);
 
-	// One entry fails: the other two really run on the server, the third is reported the way the server reports it.
+	// The whole call answers 500 after two of three really ran on the server: the card asks and names the numbers.
 	await page.unroute('**/v1/action-requests/decide');
 	await page.route('**/v1/action-requests/decide', async (route) => {
 		const body = route.request().postDataJSON() as { decision: string; ids: string[] };
-		const real = await route.fetch({ postData: { decision: body.decision, ids: body.ids.slice(0, 2) } });
-		const { results } = (await real.json()) as { results: unknown[] };
-		await route.fulfill({ response: real, json: { results: [...results, { id: body.ids[2], state: null, code: 'server_error' }] } });
+		await route.fetch({ postData: { decision: body.decision, ids: body.ids.slice(0, 2) } });
+		await route.fulfill({ status: 500, json: { error: true, reason: 'Something went wrong.' } });
 	});
 	await card.getByTestId('bundle-confirm').click();
-	const outcome = page.getByTestId('bundle-outcome').filter({ hasText: 'nicht ausgeführt' });
-	await expect(outcome).toHaveText('2 gelöscht, 1 nicht ausgeführt: Der Server hatte dabei einen Fehler.');
-	await expect(page.getByTestId('bundle-left')).toHaveText('1 weiterer ist noch offen und steht oben.');
-	await expect(page.getByTestId('confirm-card')).toHaveCount(1);
+	const rest = page.locator('[data-testid="bundle-card"][data-state="pending"]').filter({ hasText: 'Anfahrt' });
+	await expect(rest.getByTestId('bundle-note')).toHaveText(
+		'2 gelöscht, 1 nicht ausgeführt: Der Server hatte dabei einen Fehler. Was noch offen ist, steht hier. Tippe noch einmal auf „1 löschen“.'
+	);
+	// The rest is the same bundle with its reason, not a single card of another kind.
+	await expect(rest.getByTestId('bundle-title')).toHaveText('1 Anhang an „Anfahrt“ löschen');
+	await expect(rest.getByTestId('bundle-reason')).toContainText('Veraltet.');
+	await expect(rest.getByTestId('bundle-confirm')).toHaveText('1 löschen');
+	await expect(page.getByTestId('confirm-card')).toHaveCount(0);
+	expect((await (await page.request.get(`/v1/tasks/${task.id}/attachments`)).json()) as unknown[]).toHaveLength(1);
 	await shot('08-teilerfolg');
+	await shot('08-teilerfolg-desktop', false, true);
+
 	await page.unroute('**/v1/action-requests/decide');
+	await rest.getByTestId('bundle-confirm').click();
+	await expect(page.getByTestId('bundle-outcome').filter({ hasText: '1 gelöscht' })).toBeVisible();
+	await expect(page.getByTestId('bundle-note')).toHaveCount(0);
+	expect((await (await page.request.get(`/v1/tasks/${task.id}/attachments`)).json()) as unknown[]).toHaveLength(0);
 });
