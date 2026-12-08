@@ -189,10 +189,9 @@ test('monthly limit reached: text only, said at the entry and on the question', 
 // The test stack always has an OpenAI key, so only this one status field is replaced; everything else is the real answer.
 test('server without OpenAI: the entry stays, and names this one cause', async () => {
 	const status = '**/v1/me/voice-conversation';
-	await guest.route(status, async (route) => {
-		const real = await route.fetch();
-		await route.fulfill({ response: real, json: { ...(await real.json()), allowed: true, routeConfigured: false } });
-	});
+	// Read once up front: a handler that still fetches while the test removes it fails with "Route is already handled".
+	const real = await api<Record<string, unknown>>(guest, 'get', '/v1/me/voice-conversation');
+	await guest.route(status, (route) => route.fulfill({ json: { ...real, allowed: true, routeConfigured: false } }));
 	await guest.setViewportSize({ width: 1280, height: 860 });
 	await guest.goto('/');
 	const nav = guest.getByRole('navigation', { name: 'Seitenleiste' });
