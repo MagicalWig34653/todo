@@ -300,9 +300,30 @@ test('earlier conversations: list with context and count, back, delete, new conv
 	await expect(rows.first()).toContainText('Projekt Todolino');
 	await expect(rows.first()).toContainText('Nachricht');
 	await shots(a, 'assistent-gespraeche');
+	// "Löschen" only asks, in the row itself (card 9D693C74, wording of app build 52). The server list shows what is really gone.
+	const stored = async () => ((await api(a, 'get', '/v1/assistant/conversations')) as { id: string }[]).map((x) => x.id);
 	const before = await rows.count();
-	await panel(a).getByTestId('assistant-conversation-delete').last().click();
+	const row = rows.last();
+	const id = (await row.getAttribute('data-id'))!;
+	const title = (await row.getByTestId('assistant-conversation-open').locator('span').first().innerText()).trim();
+	const ask = row.getByRole('group', { name: 'Gespräch löschen?' });
+	await row.getByTestId('assistant-conversation-delete').click();
+	await expect(ask).toContainText(`„${title}“ wird endgültig gelöscht.`);
+	await expect(ask.getByRole('button', { name: 'Abbrechen' })).toBeFocused();
+	await shots(a, 'assistent-gespraech-loeschen');
+	await ask.getByRole('button', { name: 'Abbrechen' }).click();
+	await expect(ask).toHaveCount(0);
+	await expect(row.getByTestId('assistant-conversation-delete')).toBeFocused();
+	expect(await stored(), 'cancel deletes nothing').toContain(id);
+	// Escape cancels too and leaves the column open.
+	await row.getByTestId('assistant-conversation-delete').click();
+	await a.keyboard.press('Escape');
+	await expect(ask).toHaveCount(0);
+	await expect(rows).toHaveCount(before);
+	await row.getByTestId('assistant-conversation-delete').click();
+	await ask.getByRole('button', { name: 'Gespräch löschen' }).click();
 	await expect(rows).toHaveCount(before - 1);
+	expect(await stored(), 'confirm deletes on the server').not.toContain(id);
 	await panel(a).getByTestId('assistant-history-back').click();
 	await expect(panel(a).getByTestId('assistant-title')).toBeVisible();
 	await panel(a).getByTestId('assistant-history-open').click();
