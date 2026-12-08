@@ -1,5 +1,13 @@
 # Status
 
+## 08.12.2026: Deploy-Reiter ohne Fehlalarm „Benötigt auf dem Server“ (Karte `3B419B1C`, f-b1e77d89)
+
+- Bedingte Includes (`is_file`/`file_exists`/`is_readable`), `@include`, Ausschlüsse des Ziels und `*.local.php` sperren weder Abgleich noch Upload-Lauf (`DeployPHPDependencies`, `DeployRules.keepsOut`, `deploy.yaml` 1.21.0).
+- Neu: `DeployRealProjectTests` prüft den Abgleich gegen den echten Kubus-Checkout (nur lesend, ohne Checkout übersprungen); `deploy-variant-a` hat den Formular-Fall mit echtem SFTP/PHP (alter Server rot, neuer grün).
+- Kubus: keine Meldung mehr für eine Datei, die kein Upload bringt; die übrigen (leerer Server) sind echte Voraussetzungen.
+- Nebenfund (eigene Karte): Bilderlauf von `deploy-variant-a` meldet dunkel 390 px 2,89:1 am Knopf „Wiederherstellen“, auch ohne diese Änderung.
+- **Server-Deploy nötig (Lino).**
+
 ## 08.12.2026: Chat 10c, Build 55 auf TestFlight, gemergt (Karte `94781A2B`, f-1367305d)
 
 - TestFlight 0.1.1 (55), todo-apple `9acd6dc`: iOS und macOS `VALID`, Gruppe „intern“, „Was testen“ de-DE per `asc` gelesen. todo-apple PR #67 gemergt (`92e1f2d`); lokal TodoCore 782/0 (50 übersprungen), Mac 102/0.

@@ -17,7 +17,7 @@ extension DeployTargetTests {
     }
 
     /// A configured server with an FTPS target (no host key step) and a repository whose `main` holds `repo`.
-    private func sourceFixture(_ repo: [String: FakeGitHub.File], rules: Obj = [:], _ run: (Fixture, FakeGitHub, String) async throws -> Void) async throws {
+    func sourceFixture(_ repo: [String: FakeGitHub.File], rules: Obj = [:], _ run: (Fixture, FakeGitHub, String) async throws -> Void) async throws {
         try await fixture { f in
             let github = FakeGitHub(publicKey: Self.sourceKey.publicKey, files: repo)
             f.app.githubApp = sourceSetup(f.projectID)
@@ -78,6 +78,31 @@ extension DeployTargetTests {
             XCTAssertFalse(github.requests.contains { $0.url.contains("/git/blobs") })
             XCTAssertEqual(f.transport.writes, [])
             for secret in [FakeGitHub.token, "PRIVATE KEY", Self.password] { XCTAssertFalse((r.text + f.capture.lines.joined()).contains(secret), secret) }
+        }
+    }
+
+    /// Card 3B419B1C: the Deploy tab locks the upload for every `requiredUploads` entry. Guarded and silenced includes and
+    /// everything the target's rules (or `*.local.php`) keep out of an upload must never appear there.
+    func testCompareNamesOnlyPrerequisitesAnUploadCanBring() async throws {
+        let page = """
+        <?php
+        $url = 'https://api.example.org/list';
+        if (is_file(__DIR__ . '/source.local.php')) {
+            $url = (string)(include __DIR__ . '/source.local.php');
+        }
+        @include __DIR__ . '/banner.php';
+        require __DIR__ . '/sdk/config.php';
+        require __DIR__ . '/override.local.php';
+        require __DIR__ . '/helper.php';
+        """
+        let repo: [String: FakeGitHub.File] = ["form/page.php": .init(page), "form/helper.php": .init("<?php return 1;\n")]
+        try await sourceFixture(repo, rules: ["excludes": ["/form/sdk/config.php"]]) { f, _, id in
+            f.transport.files = [:]
+            let r = try await compare(f, id, ["inspectDependencies": true])
+            XCTAssertEqual(r.status, .ok, r.text)
+            let files = try XCTUnwrap(r.body["files"] as? [Obj], r.text)
+            let row = try XCTUnwrap(files.first { $0["serverPath"] as? String == "form/page.php" }, r.text)
+            XCTAssertEqual(row["requiredUploads"] as? [String], ["form/helper.php"], r.text)
         }
     }
 

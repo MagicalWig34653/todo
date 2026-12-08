@@ -102,6 +102,66 @@ extension DeployTargetTests {
         XCTAssertEqual(DeployPHPDependencies.requiredPaths(in: file), [["common/real.php"]])
     }
 
+    private func required(_ php: String, at path: String = "form/page.php") -> [[String]] {
+        DeployPHPDependencies.requiredPaths(in: DeployUploadFile(path: path, data: Data(("<?php\n" + php).utf8)))
+    }
+
+    /// Card 3B419B1C: an include that only happens when the file is there (or that stays silent) is no prerequisite.
+    func testGuardedAndSilencedIncludesAreNoPrerequisite() {
+        let cases = [
+            "$url = 'https://api.example.org/list';\nif (is_file(__DIR__ . '/source.local.php')) {\n    $url = (string)(include __DIR__ . '/source.local.php');\n}",
+            "if (is_file(__DIR__ . '/settings.php')) { require_once __DIR__ . '/settings.php'; }",
+            "if (file_exists(__DIR__ . '/settings.php')) include dirname(__FILE__) . '/settings.php';",
+            "IF (\\Is_Readable('settings.php')) { include 'settings.php'; }",
+            "if ($debug && is_file(__DIR__ . '/settings.php') && $ok) { if ($x) { include __DIR__ . '/settings.php'; } }",
+            "if ($a) {} elseif (file_exists(__DIR__ . '/settings.php')) { include __DIR__ . '/settings.php'; }",
+            "if (is_file(__DIR__ . '/settings.php')): include __DIR__ . '/settings.php'; endif;",
+            "@include __DIR__ . '/settings.php';",
+            "$s = @include_once('settings.php');"
+        ]
+        for php in cases { XCTAssertEqual(required(php), [], php) }
+    }
+
+    func testOnlyAGuardOnTheSamePathExcusesAnInclude() {
+        let cases = [
+            "if (is_file(__DIR__ . '/other.php')) { include __DIR__ . '/settings.php'; }",
+            "if (is_dir(__DIR__ . '/settings.php')) { include __DIR__ . '/settings.php'; }",
+            "if (!is_file(__DIR__ . '/settings.php')) { include __DIR__ . '/settings.php'; }",
+            "if (is_file(__DIR__ . '/settings.php') || $force) { include __DIR__ . '/settings.php'; }",
+            "if (is_file(__DIR__ . '/settings.php') === false) { include __DIR__ . '/settings.php'; }",
+            "if (is_file(__DIR__ . '/settings.php')) { $found = true; }\ninclude __DIR__ . '/settings.php';",
+            "if (is_file(__DIR__ . '/settings.php')) { $found = true; } else { include __DIR__ . '/settings.php'; }",
+            "if (is_file(__DIR__ . '/settings.php')) $found = true; include __DIR__ . '/settings.php';",
+            "@require __DIR__ . '/settings.php';"
+        ]
+        for php in cases { XCTAssertEqual(required(php), [["form/settings.php"]], php) }
+    }
+
+    /// An optional file that is part of the upload still goes first; one that is nowhere does not stop the run.
+    func testOptionalIncludesDoNotStopAnUploadButKeepTheOrder() async throws {
+        try await fixture { f in
+            let t = try await target(f)
+            let page = "<?php if (is_file(__DIR__ . '/source.local.php')) { include __DIR__ . '/source.local.php'; }\n"
+                + "if (is_file(__DIR__ . '/extra.php')) { include __DIR__ . '/extra.php'; }\n@include __DIR__ . '/nowhere.php';"
+            let made = try await plan(f, t, [Self.upload("form/page.php", page), Self.upload("form/extra.php", "<?php return 1;")])
+            let done = try await requestAndApprove(f, made)
+            XCTAssertEqual(done["state"] as? String, "succeeded", "\(done)")
+            XCTAssertEqual(f.transport.writes, [["form/extra.php"], ["form/page.php"]])
+        }
+    }
+
+    /// What the target's rules exclude is kept on the server by hand: never "needed", also not for the run.
+    func testExcludedPrerequisitesDoNotStopAnUpload() async throws {
+        try await fixture { f in
+            let t = try await target(f, ["rules": ["excludes": ["/form/secret-config.php"]]])
+            let made = try await plan(f, t, [
+                Self.upload("form/page.php", "<?php require __DIR__ . '/secret-config.php'; require 'source.local.php';")
+            ])
+            let done = try await requestAndApprove(f, made)
+            XCTAssertEqual(done["state"] as? String, "succeeded", "\(done)")
+        }
+    }
+
     func testMissingPHPDependencyStopsBeforeWriting() async throws {
         try await fixture { f in
             let t = try await target(f)
