@@ -7,6 +7,10 @@
 - Erst nach Linos Deploy prüfbar: Chat-Wächter am Live-Server (nur Projekte seiner Verbindung) und dass das Brain den Auftrag startet.
 - App (todo-apple PR #67): dieselben Karten auf iPhone, iPad, Mac; TodoCore 781/0, Mac 102/0, `AssistantUITests` grün, Mac-Fensterlauf mit echtem Runner. Build 54 (0.1.1) iOS und macOS am 08.12. auf TestFlight (`VALID`, Gruppe „intern“), Nachweise `orchestrator/runtime/nachweise/todolino-apple{,-mac}-54.json`.
 
+## 08.12.2026: E2E „Server ohne OpenAI“ wackelfrei (Karte `18ADA170`, f-f987e4b3)
+
+- Auf `432765c9` lokal 7 grün, 1 rot („Route is already handled“): der Abfang holte noch, während der Test ihn abbaute. Jetzt Antwort vorab, `phone-entry` 9/9. PR #141 ist gemergt.
+
 ## 08.12.2026: Nachforderung Telefon-Einstieg (Abnahme f-f987e4b3, Karte `18ADA170`; kein Deploy)
 
 - B1: Bild `app-frage-zu-gespraech-*` zeigt Rückfrage und Gespräch derselben Frage nebeneinander; UI-Test prüft den Fragetext.
@@ -29,21 +33,21 @@
 ## 08.12.2026: PWA ohne „Denksekunde“ beim Unterseitenwechsel (Karte `0923C344`, f-7d9f1d65, Branch `k5/pwa-denksekunde`; nur PWA, kein Deploy)
 
 - Stand: ein gemeinsamer Zwischenstand (`web/src/lib/viewCache.ts`) für alle Unterseiten; Regeln in `ENTSCHEIDUNGEN.md`.
-- Messweg: `scripts/web-check.sh nav-denksekunde` (lokales Backend, SQLite, Chromium ohne CPU-Drossel, jede API-Antwort 400 ms verzögert, Klick bis Inhalt je Frame; Werte in `PERF_OUT/nav-pages-<Breite>-<Label>.json`). „Wieder“ = zweiter Besuch, ms bei 390 / 1280 px, vorher = `origin/main`:
+- Messweg: `scripts/web-check.sh nav-denksekunde` (lokales Backend, SQLite, Chromium ohne CPU-Drossel, jede API-Antwort 400 ms verzögert, Klick bis Inhalt je Frame; Werte in `PERF_OUT/nav-pages-<Breite>-<Label>.json`). „Wieder“ = zweiter Besuch, ms bei 390 / 1280 px, vorher = `origin/main`, beide mit `-g "px\)"` unter gleichen Bedingungen (im vollen Spec-Lauf wirkt die 4-fache CPU-Drossel des Handy-Tests weiter, dann nachher 9–42 ms):
 
 | Unterseite | vorher | nachher | Ursache |
 |---|---|---|---|
-| Board (Überblick) | 10 / 11 | 42 / 40 | hatte schon einen Speicher; jetzt der gemeinsame |
-| Fragen | 3 / 3 | 17 / 17 | wie Board |
-| Reviews | 3 / 3 | 9 / 13 | wie Board |
-| Jetzt | 439 / 497 | 24 / 29 | startete leer, wartete auf `overview/now` |
-| Projekt | 431 / 480 | 26 / 24 | leerte Karten und Spalten bei jedem Öffnen |
-| Karte | 426 / 471 | 33 / 40 | `data = null` bei jedem Öffnen |
-| Für dich | 837 / 866 | 24 / 21 | startete leer, zwei Round-Trips nacheinander |
-| Aktivität | 422 / 437 | 28 / 26 | Liste bei jedem Öffnen geleert |
-| Plätze | 414 / 428 | 13 / 15 | startete leer |
-| Kosten | 411 / 431 | 17 / 18 | startete leer |
-| Brain | 415 / 1528 | 17 / 17 | startete leer |
+| Board (Überblick) | 10 / 11 | 7 / 10 | hatte schon einen Speicher; jetzt der gemeinsame |
+| Fragen | 3 / 3 | 3 / 3 | wie Board |
+| Reviews | 3 / 3 | 3 / 2 | wie Board |
+| Jetzt | 439 / 497 | 21 / 22 | startete leer, wartete auf `overview/now` |
+| Projekt | 431 / 480 | 6 / 5 | leerte Karten und Spalten bei jedem Öffnen |
+| Karte | 426 / 471 | 9 / 10 | `data = null` bei jedem Öffnen |
+| Für dich | 837 / 866 | 5 / 4 | startete leer, zwei Round-Trips nacheinander |
+| Aktivität | 422 / 437 | 10 / 7 | Liste bei jedem Öffnen geleert |
+| Plätze | 414 / 428 | 13 / 19 | startete leer |
+| Kosten | 411 / 431 | 20 / 19 | startete leer |
+| Brain | 415 / 1528 | 5 / 16 | startete leer |
 
 - Erster Besuch unverändert rund 420–500 ms (ein Round-Trip). Projekte, Suche, Einstellungen waren schon unter 30 ms.
 - Belege (390 px, hell/dunkel, API 600 ms verzögert, Bild rund 100 ms nach dem Tippen): `docs/belege/0923C344/` (Bildfolgen und Handy-Video).
