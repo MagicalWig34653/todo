@@ -508,8 +508,13 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Entscheidung: „Löschen“ öffnet die Rückfrage in der Zeile, kein Dialog; Wortlaut wie App Build 52 („Gespräch löschen?“, „„Titel“ wird endgültig gelöscht.“, „Abbrechen“ / „Gespräch löschen“). Fokus auf „Abbrechen“, Escape bricht nur die Rückfrage ab.
 - Grund: Löschen ist endgültig; App und PWA verhalten sich gleich.
 
-## „Denksekunde“ beim Öffnen von Aufgaben-Segmenten (06.12.2026, Karte 0923C344)
+## „Denksekunde“: ein gemeinsamer Zwischenstand für alle Unterseiten (06./08.12.2026, Karte 0923C344)
 
-- Entscheidung: Die Planungslisten „Heute“, „Anstehend“, „Als Nächstes“ merken ihre letzte Antwort (`web/src/lib/planningCache.ts`, nur im Speicher, beim Konto-Wechsel/Abmelden geleert). Ein schon gesehenes Segment steht beim erneuten Öffnen sofort da, die frische Antwort ersetzt es im Hintergrund; ein Fehler dabei lässt die Liste stehen. Erstes Öffnen bleibt mit Platzhalter (ein Round-Trip).
-- Grund: `PlanningView` setzte bei jedem Segmentwechsel `items = []; loaded = false` und wartete einen vollen Round-Trip; der Platzhalter ist die ersten 150 ms unsichtbar (ADR „kein Flackern“), also leere Seite = Denksekunde. Gemessen (API 400 ms spät, Handy): 432 ms und Platzhalter sichtbar → 7–9 ms ohne Platzhalter. Andere Bereiche (Projekte, Suche, Einstellungen, Projektseite, Für dich) waren schon unter 30 ms (Chunk-Prefetch, Daten aus dem Arbeitsbereich).
-- Messung/Test: `web/e2e/nav-denksekunde.spec.ts` (Spec „a task segment seen before is on screen at once“; Messwerte vorher/nachher in `PERF_OUT/nav-*.json`).
+- Entscheidung:
+  - Ein Speicher für die letzte Antwort je Unterseite (`web/src/lib/viewCache.ts`): Für dich, Aufgaben-Segmente, Überblick (Board, Fragen, Reviews, Updates), Jetzt, Projekt, Karte, Aktivität, Plätze, Kosten, Brain. Eine gesehene Seite steht sofort da, die frische Antwort ersetzt sie. Er ersetzt `planningCache.ts` und den eigenen Speicher des Überblicks (der beim Abmelden nie geleert wurde).
+  - Ein Stand wird nur gezeigt, solange seit seiner Anfrage keine eigene Änderung gesendet wurde (`api.writeStamp`) und er höchstens 10 Minuten alt ist. Sonst lädt die Seite wie beim ersten Besuch.
+  - Nur im Arbeitsspeicher; beim Abmelden und Kontowechsel geleert (`workspace.reset`).
+  - Abbruch oder Fehler: der Stand bleibt mit Hinweis stehen. Karte oder Projekt 403/404: der Stand wird verworfen, nicht weiter gezeigt.
+- Grund: Jede Seite startete bei jedem Besuch leer und wartete einen vollen Round-Trip (der Platzhalter ist 150 ms unsichtbar = leere Seite). Das Verfallen nach eigener Änderung verhindert, dass Erledigtes kurz wieder auftaucht (Karte 82DC34E0), ohne Sonderfälle je Ansicht.
+- Bewusst offen: erster Besuch (ein Round-Trip; „Für dich“ zwei, weil Zuständigkeiten vor den Karten da sein müssen), erster Besuch nach eigener Änderung oder nach 10 Minuten, Neuladen der App. Änderungen anderer erscheinen erst mit der frischen Antwort.
+- Messung/Test: `web/e2e/nav-denksekunde.spec.ts`, `web/tests/viewCache.test.ts`.
