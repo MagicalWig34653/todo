@@ -7,6 +7,7 @@
 - PWA: Bei gekoppeltem, aber ungeeignetem Runner nennt der Assistent (auch Verwaltung › Assistent) Gerät, Fehlendes und Abhilfe. Aus der Geräteliste, ohne Server-Änderung. Bilder: `docs/screenshots/assistent-runner-ecba4f15/`.
 - Prüfungen: vitest 1379/0, svelte-check 0 Fehler, E2E `assistant` 20/20 gegen Image `sha-d0859bc` (vorher rot mit „Noch kein Runner für dein Konto“). Backend unverändert.
 - App (todo-apple PR #69, #71, #72): dieselbe Meldung; TodoCore 797/0, iPhone-Zustände hell/dunkel, Mac 108/0. Build 57 (0.1.1, `f7df9c1`) iOS und macOS in TestFlight: `VALID`, Gruppe „intern“, extern zuweisbar (keine externe Gruppe), „Was testen“ de-DE gesetzt.
+- E2E auf `daea83b3` (Image `sha-daea83b`): 160 von 161 grün, rot nur `deletion-bundles` (Test aus `DCF70AB8`): der vorgetäuschte 500 wurde umgangen, der Aufruf lief echt durch. Testfix `serviceWorkers: 'block'`; CI-Gegenprobe gegen dasselbe Image: ohne Fix rot (Lauf 48134520888), mit Fix 5/5 grün (48134527681). Kein neuer Gesamtlauf (nur Testdatei, Merge mit `[skip ci]`). Daneben hing zweimal die Browser-Installation am langsamen Ubuntu-Spiegel.
 - Offen: PWA-Meldung wirkt erst nach Server-Deploy (Lino). Nebenfund, Ursache unbelegt: der Live-Server antwortet dem Runner beim Auftrag-Holen (Sprache und Assistent) vereinzelt mit HTTP 500; der nächste Versuch klappt. Dafür braucht es die Server-Logs.
 
 ## 08.12.2026: Deploy-Reiter ohne Fehlalarm „Benötigt auf dem Server“ (Karte `3B419B1C`, f-b1e77d89)
