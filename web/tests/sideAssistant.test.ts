@@ -269,3 +269,10 @@ describe('comment and order to the brain (chat 10c, concept 10.4/10.12)', () => 
 		]);
 	});
 });
+
+describe('10c: a proposal that was already handled elsewhere', () => {
+	it('says so instead of the generic error', async () => {
+		const { errorMessage } = await import('#lib/i18n/index.js');
+		expect(errorMessage('action_not_open')).toBe('Das wurde schon an anderer Stelle erledigt.');
+	});
+});
