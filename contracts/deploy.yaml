@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Todolino Deploy-Ziele (SFTP, FTP, FTPS) – Phase 1a bis 3 (Schreiben nur auf Test-Ziele, nur nach Freigabe)
-  version: 1.20.0
+  version: 1.21.0
   description: |
     Karte 354ADE12, ADR 0039, Konzept im Orchestrator docs/konzept-deploy-sftp.md (Abschnitt 8 vor 1–7).
 
@@ -212,7 +212,10 @@ info:
     Server erneut (jede Abweichung: deploy_plan_stale), sichert vor dem Schreiben und liest danach nach. Grenzen: 500 Dateien, 8 MB je
     Datei, 16 MB Inhalt, 64 MB Sicherung, 10 wartende Pläne je Ziel, 2 Planungen gleichzeitig (409 deploy_planning_busy), 24 Stunden
     Gültigkeit, Sicherungen der letzten 5 Läufe. Statisch erkennbare PHP-Voraussetzungen müssen vor dem ersten Schreiben vorhanden
-    oder im Plan enthalten sein. Todolino schreibt und prüft sie vor ihren Verbrauchern. Danach werden bis zu acht optionale
+    oder im Plan enthalten sein. Todolino schreibt und prüft sie vor ihren Verbrauchern. Keine Voraussetzung sind (1.21.0, Karte
+    3B419B1C, Abgleich requiredUploads und Lauf): ein include/require innerhalb von if (is_file|file_exists|is_readable(<gleicher Pfad>)
+    [&& …]), ein @include sowie Pfade, die kein Upload bringt (Ausschlüsse und Vorgabe-Ausschlüsse des Ziels, außerhalb der
+    Einschlüsse, *.local.php). Liegt eine bedingt geladene Datei im Plan, geht sie weiter vor ihrem Verbraucher. Danach werden bis zu acht optionale
     HTTPS-Adressen per GET geprüft, auch beim Rückweg. Ziele ohne Prüfadresse bleiben für Personen und Agenten nach denselben
     Freigaberegeln nutzbar. Es findet dann nur die Dateiüberprüfung statt. Pfade, in denen Unicode ein "/" mit dem Nachbarzeichen verbindet, sind ungültig
     (deploy_manifest_invalid, auch bei Abgleich, Holen und Pull Request). FTP-Links werden mit LIST -a geprüft.
@@ -858,7 +861,7 @@ components:
               repoSize: {type: integer}
               repoModified: {type: string, format: date-time, description: 'Letzter Git-Commit der Datei im verglichenen Stand, soweit im Vorschau-Budget ermittelbar'}
               serverSize: {type: integer}
-              requiredUploads: {type: array, items: {type: string}, description: 'Noch nicht auf dem Server vorhandene PHP-Voraussetzungen'}
+              requiredUploads: {type: array, items: {type: string}, description: 'Noch nicht auf dem Server vorhandene PHP-Voraussetzungen, die ein Upload bringen kann (1.21.0: ohne bedingte Includes, @include, Ausgeschlossenes und *.local.php)'}
               wasRolledBack: {type: boolean, description: 'Datei des gleichen Commits, die der letzte Rückweg nach einer fehlgeschlagenen HTTP-Prüfung zurückgenommen hat'}
               pullRequest:
                 type: object

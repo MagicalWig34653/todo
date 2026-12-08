@@ -549,3 +549,13 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 
 - Entscheidung: Für todo-apple reichen lokale Testläufe, mit Befehl und Ergebnis als PR-Kommentar. Keine macOS-Runner anlegen.
 - Grund: Entscheidung des Brains; die Läufe sind am PR nachvollziehbar.
+
+## 08.12.2026: „Benötigt auf dem Server“ nur für unverzichtbare Dateien, die ein Upload bringen kann (Karte 3B419B1C, f-b1e77d89)
+
+- Entscheidung:
+  - Keine Voraussetzung: include/require in `if (is_file|file_exists|is_readable(<gleicher Pfad>) [&& …])`, `@include`, Ausschlüsse des Ziels (auch Vorgaben, außerhalb der Einschlüsse) und `*.local.php`. Gilt für den Abgleich und für den Lauf (`DeployPHPDependencies`, `DeployRules.keepsOut`).
+  - Kein grauer Hinweis „optional“: nichts anzeigen, weil es nichts zu tun gibt.
+  - Folge: Ein unbedingtes `require` einer ausgeschlossenen, von Hand gepflegten Datei meldet Todolino nicht mehr; dafür bleibt die Prüfadresse. In Kubus gibt es heute keinen solchen Fall.
+  - `DeployRealProjectTests` prüft den Abgleich gegen den echten Kubus-Checkout (nur lesend, sonst übersprungen).
+- Grund: Linos „Was ist das?“: Ein Test-Stub, den der Deploy ausschließt, sperrte den Upload von `dialog.php`.
+

@@ -548,7 +548,7 @@ struct DeployService: Sendable {
                         }
                         let file = DeployUploadFile(path: files[i].serverPath, data: content)
                         let missing = DeployPHPDependencies.requiredPaths(in: file).compactMap { candidates in
-                            candidates.contains(where: available.contains) ? nil : candidates.first
+                            candidates.contains(where: available.contains) || rules.keepsOut(candidates) ? nil : candidates.first
                         }
                         if !missing.isEmpty { files[i].requiredUploads = Array(Set(missing)).sorted() }
                     }

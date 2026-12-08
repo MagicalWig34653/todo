@@ -770,7 +770,8 @@ struct DeployUploadService: Sendable {
             let deletes = data.items.filter { $0.action == "delete" }.map(\.serverPath)
             stage = "dependencies"
             let available = Set(listed.map(\.path)).subtracting(deletes)
-            let waves = try DeployPHPDependencies.waves(uploads, existing: available)
+            let rules = try DeployRulesDTO.decode(t.rules).rules()
+            let waves = try DeployPHPDependencies.waves(uploads, existing: available, keptOut: rules.keepsOut)
             let items = Dictionary(uniqueKeysWithValues: data.items.map { ($0.serverPath, $0) })
             // 3. From here on the run counts as writing (also if the server goes down).
             // Only while the run still holds its target: one closed as interrupted writes nothing. The plan row stays locked until

@@ -83,6 +83,56 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 			}
 		}
 	}
+	// Card 3B419B1C: a guarded and a silenced include are no prerequisite. Own project and folder, so nothing else is on screen.
+	{
+		const form = await (await api.post('/v1/projects', { data: { name: 'Website' } })).json();
+		const mappedForm = await api.post(`/v1/projects/${form.id}/github-repositories`, {
+			data: { connectionID: connections[0].id, repository: 'alice/site' }
+		});
+		expect(mappedForm.ok(), await mappedForm.text()).toBe(true);
+		const formPage = new URL('/formular/bewerbung-form/dialog.php', site).href;
+		const formTarget = await (await api.post(`/v1/projects/${form.id}/deploy-targets`, {
+			data: {
+				name: 'Test', stage: 'test', protocol: 'sftp', host: '127.0.0.1', port: Number(sftpPort),
+				basePath: 'site/formular', username: 'deploy', password: 'local-e2e-password', healthURLs: [formPage]
+			}
+		})).json();
+		const offered = await (await api.post(`/v1/deploy-targets/${formTarget.id}/test`, { data: {} })).json();
+		const trusted = await api.post(`/v1/deploy-targets/${formTarget.id}/host-key`, {
+			data: { fingerprint: offered.offeredHostKey.fingerprint }
+		});
+		expect(trusted.ok(), await trusted.text()).toBe(true);
+		// Without a limit a missing control hangs the whole run instead of naming itself.
+		page.setDefaultTimeout(60_000);
+		await page.goto(`/project/${form.id}`);
+		await page.getByTestId('display-menu').click();
+		await page.getByTestId('mode-management').click();
+		await page.keyboard.press('Escape');
+		await page.getByRole('tab', { name: 'Deploy' }).click();
+		// The first comparison (default branch) has to finish, or its arrival closes "Stand ändern" again.
+		await expect(view.getByTestId('deploy-sync-source')).toHaveText('Lokal: GitHub alice/site, main');
+		await expect(refresh).toBeEnabled();
+		await view.getByText('Stand ändern', { exact: true }).click();
+		await view.getByTestId('deploy-source-branch').selectOption('formular');
+		await refresh.click();
+		await expect(view.getByTestId('deploy-sync-source')).toHaveText('Lokal: GitHub alice/site, formular');
+		const row = view.locator('[data-testid="deploy-sync-file"][data-path="bewerbung-form/dialog.php"]');
+		await expect(row).toBeVisible();
+		await capture('formular-frei');
+		await expect(view).not.toContainText('Benötigt auf dem Server');
+		await expect(view).not.toContainText('jobs-quelle.local.php');
+		await expect(view.getByRole('alert')).toHaveCount(0);
+		await expect(transfer).toHaveText('1 Änderung mit Test synchronisieren');
+		await expect(transfer).toBeEnabled();
+		await transfer.click();
+		await expect(result.getByRole('status')).toContainText('Die geprüften Seiten sind erreichbar', { timeout: 75_000 });
+		expect(await (await request.get(formPage)).text()).toBe('Formular mit API');
+		await expect(refresh).toBeEnabled({ timeout: 30_000 });
+		await capture('formular-hochgeladen');
+	}
+	await page.goto(`/project/${project.id}`);
+	await expect(page.getByTestId('project-tabs').getByRole('tab')).toHaveText(['Aufgaben', 'Überblick', 'Chat', 'Deploy']);
+
 	// Hold the real compare request so the browser can inspect step 2 before the server answers.
 	const compareURL = `**/v1/deploy-targets/${id}/compare`;
 	const pendingCompare = Promise.withResolvers<void>();

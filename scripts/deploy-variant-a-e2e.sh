@@ -52,6 +52,9 @@ docker exec "$sftp" sh -ec '
   printf "<?php echo \"before\";" > "$site/api/status.php"
   printf "<?php echo \"before\";" > "$site/dialog/index.php"
   printf "body { color: red; }\n\nmain { padding: 1px; }\n\nfooter { color: red; }\n" > "$site/style.css"
+  mkdir -p "$site/formular/bewerbung-form"
+  printf "<?php echo \"before\";" > "$site/formular/bewerbung-form/dialog.php"
+  touch -t 202001020304 "$site/formular/bewerbung-form/dialog.php"
   touch -t 202001020304 "$site/index.php" "$site/api/status.php" "$site/dialog/index.php" "$site/style.css"
   chown -R 1001 "$site"
 '
@@ -107,6 +110,16 @@ git("switch", "-qc", "partial", "main")
 git("add", "style.css")
 git("commit", "-qm", "Two independent CSS changes")
 git("push", "-q", str(bare), "partial")
+# Card 3B419B1C: a form that reads a local override only where there is one. Its own root commit, so the branch holds nothing else.
+git("switch", "-q", "--orphan", "formular")
+(tree / "bewerbung-form").mkdir()
+(tree / "bewerbung-form/dialog.php").write_text(
+    "<?php\n$quelle = 'API';\nif (is_file(__DIR__ . '/jobs-quelle.local.php')) {\n"
+    "    $quelle = (string)(include __DIR__ . '/jobs-quelle.local.php');\n}\n"
+    "@include __DIR__ . '/hinweis.php';\necho \"Formular mit $quelle\";\n")
+git("add", "bewerbung-form")
+git("commit", "-qm", "Bewerbungsformular liest die Stellen aus der API")
+git("push", "-q", str(bare), "formular")
 config = {
     "appID": "424242", "slug": "todolino-e2e", "clientID": "Iv23liE2ECLIENT",
     "clientSecret": os.environ["GITHUB_APP_CLIENT_SECRET"], "githubURL": os.environ["GITHUB_API_URL"],
