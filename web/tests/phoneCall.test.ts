@@ -45,6 +45,13 @@ describe('phone call state (card C40D42B2)', () => {
 		expect(reduce(v, { type: 'item', kind: 'question', id: '1', text: 'Welche?' }).answer).toBeNull();
 	});
 
+	it('keeps the question next to its answer and makes room for a proposal', () => {
+		const item = reduce(initialView(), { type: 'item', kind: 'question', id: '1', text: 'Welche?' });
+		const v = reduce(item, { type: 'answer', text: 'Zwei Karten laufen.', question: 'Wie steht es?' });
+		expect(v.question).toBe('Wie steht es?');
+		expect(reduce(v, { type: 'proposed', id: '1', confirm: 'A, richtig?' }).answer).toBeNull();
+	});
+
 	it('ignores unknown states and messages', () => {
 		const v = initialView();
 		expect(reduce(v, { type: 'state', state: 'Z12' })).toBe(v);
