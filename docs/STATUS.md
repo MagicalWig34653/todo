@@ -7,6 +7,11 @@
 - Bilder und Inventar: `docs/screenshots/18ada170/INVENTAR.md`. Offen (Brain): an die Karte hängen, alte Anhänge als überholt markieren.
 - Lehre: „Ist auf main“ je Repository prüfen (PWA-PR gemergt heißt nicht App gemergt).
 
+## 08.12.2026: Telefon, Abnahme f-728de967 behoben (Karte `691C652C`; kein Deploy)
+
+- Nach dem Verbinden kurzer Ton und Zuhören; offene Fragen erst auf Wunsch. Antwort mit gehörtem Satz, auch bei Auftrag und Ablehnung; Fragekarte weicht der Antwort („Zurück zur Frage“). `voice.yaml` 1.8.0.
+- Lokal: Sprach-Tests 57/57, vitest 1359, svelte-check 0 Fehler, E2E `phone-call` 17/17 und `phone-entry` 8/8.
+
 ## 08.12.2026: Telefon, Ereignisse von OpenAI der Reihe nach (Karte `691C652C`, f-728de967)
 
 - E2E auf main war zweimal rot (`phone-call`: freie Antwort fehlte; Z10 blieb auf „Brain spricht“): `ws.onText` startete je Meldung eine eigene Task, sie überholten sich. Jetzt eine Warteschlange; nur Werkzeuge laufen daneben (sie warten ggf. auf ein späteres Transkript).

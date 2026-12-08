@@ -186,6 +186,24 @@ test('monthly limit reached: text only, said at the entry and on the question', 
 	await expect(guest.getByTestId('brain-view')).toBeVisible();
 });
 
+// The test stack always has an OpenAI key, so only this one status field is replaced; everything else is the real answer.
+test('server without OpenAI: the entry stays, and names this one cause', async () => {
+	const status = '**/v1/me/voice-conversation';
+	await guest.route(status, async (route) => {
+		const real = await route.fetch();
+		await route.fulfill({ response: real, json: { ...(await real.json()), allowed: true, routeConfigured: false } });
+	});
+	await guest.setViewportSize({ width: 1280, height: 860 });
+	await guest.goto('/');
+	const nav = guest.getByRole('navigation', { name: 'Seitenleiste' });
+	await expect(nav.getByTestId('phone-entry-note')).toContainText('Noch nicht eingerichtet');
+	await nav.getByTestId('phone-entry').click();
+	await expect(explain(guest)).toContainText('Auf dem Server fehlt der Zugang zu OpenAI.');
+	await expect(explain(guest)).not.toContainText('Monatsgrenze');
+	await shot(guest, 'entry-no-route', explain(guest));
+	await guest.unroute(status);
+});
+
 test('phone: the header says "Mac offline" in the pill; "Für dich" has the button on a free-text question', async () => {
 	await admin.setViewportSize({ width: 390, height: 844 });
 	await admin.goto('/');

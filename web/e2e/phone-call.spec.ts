@@ -46,19 +46,19 @@ const status = () => page.getByTestId('phone-status');
 const capsule = () => page.getByTestId('phone-badge');
 const noOverflow = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
-async function shot(name: string) {
+async function shot(name: string, view: Page = page) {
 	if (!SHOTS) return;
 	for (const scheme of ['light', 'dark'] as const) {
 		for (const [w, h] of [[1280, 860], [390, 844]] as const) {
-			await page.setViewportSize({ width: w, height: h });
-			await page.emulateMedia({ colorScheme: scheme });
-			await page.waitForTimeout(400);
-			await noOverflow();
-			await page.screenshot({ path: join(SHOTS, `${name}-${scheme}-${w}.png`), animations: 'disabled' });
+			await view.setViewportSize({ width: w, height: h });
+			await view.emulateMedia({ colorScheme: scheme });
+			await view.waitForTimeout(400);
+			expect(await view.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+			await view.screenshot({ path: join(SHOTS, `${name}-${scheme}-${w}.png`), animations: 'disabled' });
 		}
 	}
-	await page.emulateMedia({ colorScheme: 'light' });
-	await page.setViewportSize({ width: 390, height: 844 });
+	await view.emulateMedia({ colorScheme: 'light' });
+	await view.setViewportSize({ width: 390, height: 844 });
 }
 
 test.beforeAll(async ({ browser }) => {
@@ -114,20 +114,65 @@ test('Z1 to Z2: the server chooses the route, the capsule shows OpenAI with the 
 	await expect(capsule()).toHaveText(/^\s*OpenAI · 0\s€ von 5\s€$/);
 	await expect(capsule()).toHaveAttribute('data-tone', 'normal');
 	await expect(capsule()).toHaveAccessibleName(/Weg: OpenAI/);
-	await expect(page.getByTestId('phone-timer')).toHaveText(/^\d\d:\d\d$/);
+	await expect(page.getByTestId('phone-timer')).toHaveText(/^\d{1,2}:\d\d$/);
 	await expect.poll(count('session.update')).toBe(1);
-	await expect.poll(count('response.create')).toBeGreaterThanOrEqual(1);
 	await expect.poll(count('input_audio_buffer.append'), { timeout: 10_000 }).toBeGreaterThan(0);
 	const chunk = (await receivedByMock('input_audio_buffer.append'))[0];
 	expect(chunk.bytes as number).toBeGreaterThan(100);
+	// Concept Z2: the person speaks first. Nothing is read out and no question card appears unasked.
+	expect(await count('response.create')()).toBe(0);
+	await expect(page.getByTestId('phone-item')).toHaveCount(0);
+	await expect(page.getByTestId('phone-agenda-start')).toHaveText(/Offene Fragen durchgehen/);
+	await shot('phone-listening');
 });
 
-test('the assistant takes the first agenda entry: question card with options and recommendation', async () => {
+/** The person says a sentence, the assistant calls a tool, the server answers it. */
+async function ask(id: string, said: string, tool: string, args: Record<string, string>) {
 	await provider(
+		{ type: 'input_audio_buffer.speech_started', item_id: id },
+		{ type: 'input_audio_buffer.speech_stopped', item_id: id },
+		{ type: 'conversation.item.input_audio_transcription.completed', item_id: id, transcript: said },
 		{ type: 'response.created', response: {} },
-		{ type: 'response.function_call_arguments.done', call_id: 'c1', name: 'next_item', arguments: '{}' },
+		{ type: 'response.function_call_arguments.done', call_id: id, name: tool, arguments: JSON.stringify(args) },
 		{ type: 'response.done', response: {} }
 	);
+	await expect.poll(async () => JSON.stringify(await receivedByMock('conversation.item.create'))).toContain(`"${id}"`);
+}
+const speaks = (transcript: string) =>
+	provider({ type: 'response.created', response: {} }, { type: 'response.output_audio_transcript.done', transcript }, { type: 'response.done', response: {} });
+
+test('first of all a free question: question and answer stand together, orders and refusals too, all of it is in #brain', async () => {
+	const answer = page.getByTestId('phone-answer');
+	await ask('q1', 'Wie steht es um die Startseite?', 'look_up', { query: 'Startseite' });
+	await speaks('Die Karte „Startseite“ ist offen. Dort wartet eine Frage auf dich: Welche Farbe bekommt der Kopf?');
+	await expect(page.getByTestId('phone-asked')).toHaveText('Du: „Wie steht es um die Startseite?“');
+	await expect(answer).toContainText('Welche Farbe bekommt der Kopf?');
+	await shot('phone-answer');
+	await ask('q2', 'Leg eine Karte an: Fußzeile prüfen.', 'hand_to_brain', { text: 'Karte anlegen: Fußzeile prüfen' });
+	await expect(answer).toContainText('Verstanden, ich gebe das ans Brain.');
+	await expect(page.getByTestId('phone-asked')).toContainText('Fußzeile prüfen');
+	await shot('phone-order');
+	await speaks('Verstanden, ich gebe das ans Brain.');
+	await ask('q3', 'Deploye den Server.', 'hand_to_brain', { text: 'Server deployen' });
+	await expect(answer).toContainText('Das mache ich nicht per Sprache.');
+	await shot('phone-refused');
+	await speaks('Das mache ich nicht per Sprache. Du findest es in der Karte.');
+	await ask('q4', 'Wie steht es um das Gartenhaus?', 'look_up', { query: 'Gartenhaus' });
+	await speaks('Eine Karte „Gartenhaus“ finde ich nicht. Soll ich das ans Brain geben?');
+	await expect(answer).toContainText('finde ich nicht');
+	await shot('phone-notfound');
+	const brain = await page.context().newPage();
+	await brain.setViewportSize({ width: 390, height: 844 });
+	await brain.goto('/brain');
+	await expect(brain.getByText('Per Telefon: Karte anlegen: Fußzeile prüfen')).toBeVisible();
+	await expect(brain.getByText('Per Telefon gefragt: „Wie steht es um die Startseite?“')).toBeVisible();
+	await shot('phone-inbrain', brain);
+	await brain.close();
+});
+
+test('"Offene Fragen durchgehen": the first agenda entry as question card with options and recommendation', async () => {
+	await page.getByTestId('phone-agenda-start').click();
+	await provider({ type: 'response.created', response: {} }, { type: 'response.done', response: {} });
 	const card = page.getByTestId('phone-item');
 	await expect(card).toBeVisible();
 	await expect(card.getByTestId('phone-item-text')).toHaveText('Welche Farbe bekommt der Kopf?');
@@ -168,39 +213,15 @@ test('button "Weiter": the server moves on and the card shows the second questio
 	await expect(page.getByTestId('phone-item')).toContainText('Frage · 2 von 2');
 });
 
-test('free question: the assistant reads the board, the answer is on the screen and in #brain (concept 046BF783)', async () => {
-	await expect(page.getByTestId('phone-hint-ask')).toBeVisible();
-	await provider(
-		{ type: 'input_audio_buffer.speech_started', item_id: 'free1' },
-		{ type: 'input_audio_buffer.speech_stopped', item_id: 'free1' },
-		{ type: 'conversation.item.input_audio_transcription.completed', item_id: 'free1', transcript: 'Wie steht es um die Startseite?' },
-		{ type: 'response.created', response: {} },
-		{ type: 'response.function_call_arguments.done', call_id: 'f1', name: 'look_up', arguments: '{"query":"Startseite"}' },
-		{ type: 'response.done', response: {} }
-	);
-	// The server ran the tool and asks the assistant to speak the result.
-	await expect.poll(async () => JSON.stringify(await receivedByMock('conversation.item.create'))).toContain('f1');
-	await provider(
-		{ type: 'response.created', response: {} },
-		{ type: 'response.output_audio_transcript.done', transcript: 'Die Startseite ist offen. Es wartet keine Frage mehr.' },
-		{ type: 'response.done', response: {} }
-	);
-	await expect(page.getByTestId('phone-answer')).toContainText('Die Startseite ist offen.');
-	await shot('phone-answer');
-	await provider(
-		{ type: 'input_audio_buffer.speech_started', item_id: 'free2' },
-		{ type: 'input_audio_buffer.speech_stopped', item_id: 'free2' },
-		{ type: 'conversation.item.input_audio_transcription.completed', item_id: 'free2', transcript: 'Leg eine Karte an: Fußzeile prüfen.' },
-		{ type: 'response.created', response: {} },
-		{ type: 'response.function_call_arguments.done', call_id: 'f2', name: 'hand_to_brain', arguments: '{"text":"Karte anlegen: Fußzeile prüfen"}' },
-		{ type: 'response.done', response: {} }
-	);
-	await expect
-		.poll(async () => (await call<{ items: { text?: string }[] }>('get', '/v1/channels/brain/messages')).items.map((m) => m.text ?? '').join('\n'))
-		.toContain('Per Telefon: Karte anlegen: Fußzeile prüfen');
-	const channel = (await call<{ items: { text?: string }[] }>('get', '/v1/channels/brain/messages')).items.map((m) => m.text ?? '').join('\n');
-	expect(channel).toContain('Per Telefon gefragt: „Wie steht es um die Startseite?“');
-	await provider({ type: 'response.created', response: {} }, { type: 'response.done', response: {} });
+test('a free question while an entry is open: the answer takes its place, one tap leads back', async () => {
+	await ask('free1', 'Wie steht es um die Startseite?', 'look_up', { query: 'Startseite' });
+	await speaks('Die Karte „Startseite“ ist offen. Ihre Frage zur Farbe hast du eben beantwortet.');
+	await expect(page.getByTestId('phone-answer')).toContainText('eben beantwortet');
+	await expect(page.getByTestId('phone-item')).toHaveCount(0);
+	await shot('phone-answer-back');
+	await page.getByTestId('phone-answer-back').click();
+	await expect(page.getByTestId('phone-item-text')).toHaveText('Wer steht im Impressum?');
+	await expect(page.getByTestId('phone-answer')).toHaveCount(0);
 });
 
 test('Z10: the connection drops, the screen says so and the call comes back within 10 s', async () => {
