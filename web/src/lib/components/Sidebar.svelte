@@ -11,12 +11,15 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import Popover from './app/Popover.svelte';
 	import AttentionMark from './AttentionMark.svelte';
+	import PhoneEntryButton from './PhoneEntryButton.svelte';
 	import ProjectSections from './ProjectSections.svelte';
 	import UserMenu from './UserMenu.svelte';
 	import { AREA_ICONS } from './areaIcons.js';
 	import Bell from '@lucide/svelte/icons/bell';
 	import CirclePlus from '@lucide/svelte/icons/circle-plus';
 	import PanelLeft from '@lucide/svelte/icons/panel-left';
+	import Sparkles from '@lucide/svelte/icons/sparkles';
+	import { sideAssistant } from '#lib/sideAssistant.svelte.js';
 
 	type Icon = Component<{ class?: string; 'aria-hidden'?: 'true' | boolean }>;
 
@@ -54,8 +57,8 @@
 		<button class={row} aria-current={current === a ? 'page' : undefined} data-testid="area-{a}" onclick={() => onview(AREA_START[a])}>
 			<Ic class="size-[18px] shrink-0 opacity-80" aria-hidden="true" />
 			<span class="truncate">{t(`area.${a}`)}</span>
-			{#if a === 'forYou' && workspace.attentionCount > 0}
-				<AttentionMark class="ml-auto" mark={{ count: workspace.attentionCount, blocking: workspace.blockingCount, reviews: 0 }} testid="nav-mark-forYou" all />
+			{#if a === 'forYou' && workspace.forYouCount > 0}
+				<AttentionMark class="ml-auto" mark={{ count: workspace.forYouCount, blocking: workspace.blockingCount, reviews: 0 }} testid="nav-mark-forYou" all />
 			{/if}
 		</button>
 	</li>
@@ -111,6 +114,23 @@
 		>
 			<CirclePlus class="size-6 shrink-0" aria-hidden="true" />{t('draft.open')}
 		</button>
+
+		<!-- A switch, not a place (concept 10.4): the project or area stays the marked place. -->
+		<button
+			type="button"
+			class={[
+				'focus-visible:ring-ring/60 hover:bg-ui-accent-soft flex min-h-10 w-full items-center gap-2.5 rounded-lg border px-2.5 text-left text-sm font-semibold outline-none focus-visible:ring-2',
+				sideAssistant.open ? 'border-ui-accent bg-ui-accent-soft text-ui-accent-ink' : 'text-foreground'
+			]}
+			aria-pressed={sideAssistant.open}
+			title={sideAssistant.open ? t('assistantChat.closeHint') : t('assistantChat.openHint')}
+			data-testid="assistant-toggle"
+			onclick={() => sideAssistant.toggle()}
+		>
+			<Sparkles class="size-5 shrink-0" aria-hidden="true" />{sideAssistant.open ? t('assistantChat.openNow') : t('assistantChat.open')}
+		</button>
+		<!-- Card 18ADA170: always there; what is missing (right, limit, Mac) stands right below it. -->
+		<PhoneEntryButton variant="sidebar" />
 
 		<ul class="flex flex-col gap-0.5" aria-label={t('nav.areas')}>
 			{#each AREAS as a (a)}

@@ -240,6 +240,12 @@ struct AccountLockController: RouteCollection {
         let usageSettings: UsageOwnSettings
         /// OpenAI voice cost counted by the server, per month (card E0D21E27).
         let speechUsage: [ExportSpeechUsage]
+        /// Conversations with the assistant (ADR 0051): own questions and answers; withdrawn questions are not part of it.
+        let assistantConversations: [ExportAssistantConversation]
+    }
+    struct ExportAssistantMessage: Content { let id: UUID, role: String, text: String, createdAt: Date }
+    struct ExportAssistantConversation: Content {
+        let id: UUID, title: String, createdAt: Date, messages: [ExportAssistantMessage]
     }
     struct ExportSpeechUsage: Content { let month: String, characters: Int, costMicroEUR: Int }
     struct ExportUsage: Content {
@@ -311,12 +317,20 @@ struct AccountLockController: RouteCollection {
         let speechUsage = try await VoiceSpeechUsage.query(on: db).filter(\.$ownerID == uid).sort(\.$month).all().map {
             ExportSpeechUsage(month: $0.month, characters: $0.characters, costMicroEUR: $0.costMicroEUR)
         }
+        let withdrawn = Set(try await AssistantJob.query(on: db).filter(\.$userID == uid).filter(\.$state == "cancelled").all(\.$messageID))
+        let assistantMessages = Dictionary(grouping: try await AssistantMessage.query(on: db).filter(\.$userID == uid).sort(\.$createdAt).sort(\.$id).all()
+            .filter { !withdrawn.contains($0.id ?? UUID()) }, by: \.conversationID)
+        let assistantConversations = try await AssistantConversation.query(on: db).filter(\.$userID == uid).sort(\.$createdAt).sort(\.$id).all().map { c in
+            ExportAssistantConversation(id: try c.requireID(), title: c.title, createdAt: c.createdAt,
+                messages: try (assistantMessages[try c.requireID()] ?? []).map { ExportAssistantMessage(id: try $0.requireID(), role: $0.role, text: $0.text, createdAt: $0.createdAt) })
+        }
         let document = ExportDocument(
             exportedAt: Date(),
             account: ExportAccount(id: uid, displayName: user.displayName, username: user.username, isAdmin: user.isAdmin,
                                    createdAt: user.createdAt, email: email),
             projects: projects, tasks: tasks, comments: comments, labels: labels,
-            channelMessages: channelMessages, voicePrivacy: voicePrivacy, usage: usage, usageSettings: usageSettings, speechUsage: speechUsage)
+            channelMessages: channelMessages, voicePrivacy: voicePrivacy, usage: usage, usageSettings: usageSettings, speechUsage: speechUsage,
+            assistantConversations: assistantConversations)
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]

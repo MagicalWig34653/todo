@@ -1,5 +1,196 @@
 # Status
 
+## 08.12.2026: Telefon, Ereignisse von OpenAI der Reihe nach (Karte `691C652C`, f-728de967)
+
+- E2E auf main war zweimal rot (`phone-call`: freie Antwort fehlte; Z10 blieb auf „Brain spricht“): `ws.onText` startete je Meldung eine eigene Task, sie überholten sich. Jetzt eine Warteschlange; nur Werkzeuge laufen daneben (sie warten ggf. auf ein späteres Transkript).
+- Lokal: Sprach-Tests 55/55, `scripts/web-check.sh phone-call` 3× 16/16, `phone-entry` grün.
+
+## 08.12.2026: Assistent PWA fragt vor „Gespräch löschen“ (Karte 9D693C74, f-eed136c9)
+
+- Neu: Rückfrage in der Gesprächszeile (`AssistantHistory.svelte`); gelöscht wird erst nach „Gespräch löschen“. Kein Backend-, Vertrags- oder App-Change.
+- Geprüft: `e2e/assistant.spec.ts` zuerst rot (Rückfrage fehlte), dann 15/15 gegen Backend-Image `sha-ddc2426` mit Datenbank (`E2E_WEB_ROOT=<Build> scripts/e2e-ci.sh <Image> assistant:chromium`); `npm test` 1358/1358, `npm run check` 0 Fehler.
+- Bilder: `docs/screenshots/chat-10b/assistent-gespraech-loeschen-*`. Nächster Schritt: keiner; kein Deploy.
+
+## 05.12.2026: Runner-Lauf bekommt ein kurzlebiges MCP-Token (Karte `C68A66E3`, Teil Server, f-3689c4c9, Branch `k5/runner-mcp-token`; kein Deploy)
+
+- Der Claim eines Auftrags liefert einmalig `mcpToken` (Bearer für `/mcp`), gebunden an Lauf und Projekt; Details und Grenzen in `docs/ENTSCHEIDUNGEN.md` und `contracts/agents.yaml` (`Run.mcpToken`). Technik: verborgener `OAuthGrant` mit `run_id` (Migration `AddOAuthGrantRunID`), `RunMCPToken.isLive` prüft in `/mcp` jede Anfrage.
+- Tests: `RunMCPTokenTests` (rot 19:02: 6 von 6 ohne Token; danach grün).
+- 07.12. (f-7e46417d): `origin/main` (`c7e85274`) eingemergt. Konflikt `MCPController`: Ressourcenprüfung (voll oder Dot) aus main plus `RunMCPToken.isLive`; ein Lauf-Token gilt damit nicht an `/mcp/dot`. Migration `AddOAuthGrantRunID` bleibt an ihrer Stelle (nur neue Spalte an `oauth_grants`, unabhängig von den neuen Migrationen aus main); `contracts/agents.yaml` ohne Konflikt. Neu aus main: `revoke_runner_binding` (`runs:write`) erreicht damit auch ein Lauf-Token, nur für sein Projekt.
+- 07.12. Tests auf dem Merge `2d276231`: volle Suite SQLite 1616 Tests, 38 übersprungen, 0 Fehler; MariaDB 12.3 (eigener Wegwerf-Container) 1616 Tests, 21 übersprungen, 0 Fehler. Läufe nach Testklassen in parallele Prozesse geteilt (ein Lauf am Stück passt nicht in 10 Minuten). Kein TestFlight: reine Serveränderung, nichts an der App.
+- 07.12. main erneut eingemergt (Assistent-Chat u. a., Merge `4d9c27fd`, Konflikt nur STATUS): volle Suite auf MariaDB 1650 Tests, 21 übersprungen, 0 Fehler; SQLite läuft in der CI.
+- 08.12. main erneut eingemergt (21 Commits, Konflikt nur STATUS, keine neuen Migrationen/OAuth-Änderungen): betroffene Testklassen (MCP, OAuth, Agent, Voice, Pipeline u. a.) 476 Tests auf SQLite (9 übersprungen) und MariaDB (1 übersprungen), 0 Fehler; Rest in der CI.
+- **Offen / nächster Schritt:** Deploy macht Lino. Danach Runner-Teil im Apple-Repo (eigene Karte „Runner: MCP-Token je Lauf nutzen“): Token aus der Claim-Antwort in die MCP-Konfiguration des gestarteten Claude-Laufs schreiben (nur im Speicher/Temp, nicht dauerhaft), nach Laufende verwerfen.
+
+## 08.12.2026: E2E auf main, Stand nach der Nacharbeit (f-4b881c5b)
+
+- Lauf 47928745490 auf `9b4aeb10`: Specs des Auftrags grün; rot in beiden Versuchen `phone-call` („freie Frage“), im zweiten zusätzlich `navigation` (Zeitfehler im Test zwischen 23 und 24 Uhr UTC, behoben).
+- Lauf 47950328483 auf `b8e4e7ce`: nur `seats-orchestrator` rot (kurz nach Mitternacht UTC erwartete der Test die Uhrzeit ohne Datum), behoben; `phone-call` lief durch.
+- Offen: `phone-call` wackelt seit PR #134 (Karte 691C652C). Vermutung, nicht bewiesen: `RealtimeProxy.swift` verarbeitet OpenAI-Ereignisse je in eigenem Task, die Reihenfolge ist nicht garantiert.
+
+## 07.12.2026: Nacharbeit E2E-Fix (Abnahme f-4b881c5b, Karte `18182C9A`)
+
+- Kontoliste in der Verwaltung immer sortiert (`loadAdminUsers`), Handy-Kopfzeile bei 320 px/200 % einzeilig statt dreizeilig.
+- Lokal (Linux-Chromium, Image `sha-ddc2426` + PWA-Build): 12 betroffene Specs grün, svelte-check 0 Fehler, vitest 1358.
+- Offen: Projektseite bei 320 px/200 % scrollt weiter waagerecht (116 px, wie vor PR #122). `phone-call` wackelt auch auf unverändertem main (2 von 3 lokalen Läufen rot, wechselnde Tests).
+
+## 07.12.2026: Telefon, freies Gespräch (Karte `691C652C`, f-728de967; kein Deploy)
+
+- Im Gespräch kann man jetzt frei fragen („Wie steht es?“) und etwas ans Brain geben; Antwort erscheint als Text und in #brain. Ist/Soll und Vorschläge mit Kosten: `docs/telefon-t2/FREIES-GESPRAECH.md`. Vertrag `voice.yaml` 1.7.0.
+- Beim echten Test gefunden und behoben: Überholt „response.done“ ein laufendes Werkzeug, forderte der Server die gesprochene Antwort nie an (Stille).
+- Lokal: volle Suite 1618 Tests (36 übersprungen, 0 Fehler), danach Sprach-Tests 55/55 mit dem neuen Reihenfolge-Test; vitest 1358, svelte-check 0, E2E phone-call 16, phone-entry 8; App gegen echten lokalen Server (`scripts/smoke-telefon.sh`) grün.
+- Offen: Server-Deploy (Lino), sonst ändert sich in der App nichts. Vollständiger Gesprächstext zum Aufklappen fehlt noch (eigene Karte). Nicht mit echtem OpenAI geprüft (Stand-in).
+
+## 07.12.2026: Handbuch-Version nur noch an einer Stelle geprüft (Karte `507937F2`, f-edadc6dd; kein Deploy)
+
+- `AgentManual.version` ist eine Konstante; Tests lesen sie, nur `testEmbeddedManualIsCurrent` gleicht sie mit `docs/agent-manual.md` ab. Neue Version: Kopfzeile, `scripts/embed-agent-manual.sh`, Konstante. Verhalten unverändert.
+- Nachweis: PR #132, Merge `4c589d00`; lokal 1644 Tests (38 übersprungen, 0 Fehler), PR-CI grün. Der Lauf auf main zum Merge fehlte (Störung bei GitHub Actions), dieser Commit stößt ihn neu an.
+
+## 07.12.2026: E2E auf main wieder grün (nach PR #122, Karte `18182C9A`, f-4b881c5b)
+
+- Vier rote Chromium-Specs: `account-lock`, `assistant`, `question-overflow`, `voice-privacy`. Drei Produktfehler behoben, siehe entscheidungen.md.
+- `assistant` ist nur unter Linux rot (klassischer Scrollbalken); lokal im Container `mcr.microsoft.com/playwright:v1.65.0-noble` nachgestellt.
+- Lokal (Linux-Chromium-Container, Image `sha-f460274` + neuer PWA-Build): die vier Specs und 13 angrenzende grün (`assistant` 15/15), svelte-check 0 Fehler, vitest 1357.
+- Gemergt mit PR #131 (`43acb3d`); E2E auf main grün: https://github.com/MagicalWig34653/todo/actions/runs/47887551280
+- Offen: Projektseite bei 320 px und 200 % Schrift scrollt waagerecht (Kopfzeile und Reiter; auch ohne „Assistent“ 112 px, mit 288 px). Kein Test, eigene Karte.
+
+## 07.12.2026: Chat 10b auf aktuellen main (nach PR #113), Kopfzeile geteilt (Karte `18182C9A`, f-958c4608)
+
+- Merge ohne Verlust: Seitenleiste und Handy-Kopfzeile tragen „Assistent“ und „Mit dem Brain sprechen“; Kopfzeile siehe ENTSCHEIDUNGEN.md.
+- Lokal: svelte-check 0 Fehler, vitest 1357, `assistant` 15/15, `phone-entry` 8/8, `phone-call` 15/15, `sidebar-attention` grün. 10b-Bilder neu erzeugt.
+- B1 entschieden (Brain, 7B4DCABF, ENTSCHEIDUNGEN.md): Der Apple-Teil ist Karte F23E453D. Bis dahin ist §10.10 („Tipp öffnet das Gespräch“) nicht erfüllt.
+
+## 07.12.2026: Chat 10b, Assistent in der Seitenleiste über den Runner (Karte `18182C9A`, Konzept `8085EBED` §10, f-958c4608, Branch `k6/chat-10b-pwa`, PR #122; kein Deploy)
+
+- **Gebaut:** Server `Sources/TodoKit/AssistantChat` (Gespräche, Warteschlange mit Lease/Generation, Zugangsliste, Anfrage „Bei Lino anfragen“, Prompt-Bau mit den Rechten der fragenden Person, Ablauf nach 24 h), REST `/v1/assistant/*`, Verwaltung `/v1/admin/assistant-access`, Runner-API `/v1/runner/assistant/*`, Vertrag `contracts/assistant-chat.yaml`, ADR 0051. PWA: Umschalter in der Seitenleiste, rechte Spalte 380 px (Handy bildschirmfüllend), auch neben der offenen Karte, Zustände aus §10.12, Verwaltung unter Konten. Runner (todo-apple, PR #49, `9644f92`): `AssistantWorker`, Fähigkeit `assistent`, `claude --safe-mode --no-session-persistence`.
+- **Zugang:** nur Einträge der Assistentenliste (Verwalter-Merkmal allein reicht nicht). Die Migration und eine neue Installation tragen den ersten Verwalter ein; Lino trägt Vaty ein.
+- **Freigegebener Runner (§10.6):** Häkchen „Auch für die anderen Konten antworten“ (Verwaltung › Dein Runner). Er beantwortet dann alle Konten der Liste, jede Frage nur mit den Rechten der fragenden Person; auf dem Rechner bleibt nichts gespeichert.
+- **Mitteilungen:** Push-Kategorie `assistant` (Anfrage an Verwalter, Entscheidung, Antwort nach mehr als 20 s); offene Anfragen stehen in „Für dich“.
+- **Belege:** echter Ablauf mit echtem Runner und claude: `docs/belege/chat-10b-runner-e2e.md`; Bilder `docs/screenshots/chat-10b/` (hell/dunkel, Handy 390, Desktop 1280).
+- **Tests (07.12.):** Swift alle 1625 durchgelaufen, 0 Fehler (in Teilläufen, weil ein Gesamtlauf das Zeitlimit sprengte; Vertragstest nach Versionssprung angepasst und erneut grün); vitest 1353; svelte-check 0 Fehler; E2E `assistant` 15, `project-chat` 14, `card-window` 8, `card-tabs` 11, `for-you` 3, `sidebar-attention` 6 (1 übersprungen); Runner 174.
+- **Abweichungen vom Konzept:** kein Wechsel auf ein zweites Abo bei Auslastung; Mitteilung zur Antwort nur nach mehr als 20 s (nicht „App im Hintergrund“, kein Sprung ins Gespräch); `#` nur mit Projektbezug.
+- **Offen:** Kein TestFlight: Die Änderung enthält keinen App-Code, und der Server ist nicht deployt. Das Limit-Format der claude-CLI ist nur an Textformen geprüft. Kommentieren und Aufträge ans Brain sind 10c.
+- **Offen bis Karte F23E453D (Abnahme f-958c4608 B1, Brain-Entscheidung 7B4DCABF, Konzept §10.10):** Die Mitteilungen des Assistenten kommen als APNs in die Apple-App. Die App kennt weder Assistent noch Anfrage, ein Tipp öffnet sie nur allgemein; Antwort und Anfrage findet man bis dahin in der PWA (Seitenleiste „Assistent“, „Für dich“).
+- **Nächster Schritt:** Abnahme, Merge PR #122 und todo-apple #49, Server-Deploy (Lino), danach neuen Runner auf Linos Mac installieren und freigeben.
+
+## 07.12.2026: Nachtrag Telefon-Einstieg, Umbruch bei 200 % Schrift (Karte `18ADA170`, f-9d040173)
+
+- PR #113 ist gemergt (`c7e85274`). Der E2E auf main war rot: `question-overflow` „For you: 200% font size“, der Knopftext an der Rückfrage wurde abgeschnitten.
+- Fix: Knopftext bricht an Karten und in der Seitenleiste um (`PhoneEntryButton.svelte`). Lokal erst rot nachgestellt, dann `question-overflow` 7/7 und `phone-entry` 8/8.
+- Lehre: Wer ein Bauteil auf „Für dich“ setzt, lässt vor dem Merge auch `question-overflow` laufen.
+
+## 07.12.2026: Telefon-Einstieg auf aktuellen main, PR #113 (Karte `18ADA170`, f-9d040173; kein Deploy, kein TestFlight)
+
+- main dreimal eingemergt (`63e8fa26`, `5a5f71d7`, `1822e32f`; zuletzt PR #124, `phone-entry` 8/8 und `phone-call` 15/15 danach grün). Konflikt `phoneCall.ts`: `PhoneFocus`/`entryState` von hier, Fehlerarten (`PhoneFailure`) von main.
+- Merge-Bruch behoben: die neuen Fehler-Tests aus main klickten den entfallenen Knopf „Gespräch beginnen“; sie gehen jetzt über den Einstieg.
+- Bilder (R1): `phone-entry` nimmt ein Bild nur mit sichtbarem Motiv auf und lehnt byte-gleiche ab (rot belegt an `entry-sidebar-macoffline-light-390.png`). Inventar: `docs/screenshots/18ada170/INVENTAR.md`.
+- `scripts/web-check.sh`: `E2E_REALTIME_PORT` verschiebt die Ports des OpenAI-Stands-ins (18092 war von einem fremden Container belegt).
+- N2: am Mac reicht der Hinweis (`docs/ENTSCHEIDUNGEN.md`), Mac-Gespräch ist Karte `1F4B74F6`.
+- Voller `swift test` lief lokal nicht durch (Last bis 90, nach 20 min abgebrochen); die volle Suite belegt die PR-CI.
+
+## 06.12.2026: Telefon, sichtbarer Einstieg „Mit dem Brain sprechen“ (Karte `18ADA170`, f-2fd85630, Branch `k2/telefon-0612-einstieg`; kein Deploy, kein TestFlight)
+
+- Fertig: PWA-Einstieg (Seitenleiste, Kopfzeile, offene Rückfrage mit `focus`), Zustände nicht freigeschaltet / Server nicht eingerichtet / Grenze erreicht / Mac offline; Backend `focus`, `routeConfigured`, `brainReachable` (`contracts/voice.yaml`). App (Repo ~/Development/Xcode/todo, Worktree `k2-telefon-einstieg-app`): `PhoneEntry.swift`, Knopf über dem Tab-Balken, Knopf an Rückfragen.
+- Nachweise: `swift test` 1575 Tests, 0 Fehler; vitest und svelte-check ohne Fehler; Playwright `phone-entry` 7/7 (erst rot gegen alten Build), `phone-call` 10/10 dreimal (Szene 06 an das neue Verhalten angepasst); TodoCore-Tests 0 Fehler; `PhoneEntryUITests` 6/6 auf iPhone 18 Pro iOS 27.0 (erst 3 rot: Tab-Balken verdeckte den Knopf, Hinweis-Label), hell und dunkel.
+- Offen: Einstieg in der Mac-Seitenleiste (Gesprächsansicht gibt es nur auf iOS); echtes Gespräch ist Karte 484EFAA9; iOS-Verbindungsfehler AB95EE20 nicht Teil dieser Karte.
+
+- Nachforderung (Abnahme Runde 1/2, 6.12. 20:40–21:10): PWA `f85a8f7b`: Knopf auch bei Freitext-Rückfragen in „Für dich“, „Mac offline“ in der Handy-Kopfzeile (bei 320 px nur Symbol), ein Knopf auf #brain, Zustandstexte wie in der App, 0-€-Grenze als Satz statt „0 € von 0 €“. App `ce1f9c5` (k2/telefon-0612-einstieg-app): Mac-Seitenleiste mit Eintrag und Erklärung (Gespräch dort noch nicht möglich), Frage-Knopf ohne Antwort-Optik, undurchsichtige Leiste, 0-€-Satz. Tests: phone-entry 8/8, vitest 1283, `PhoneEntryUITests` 7/7, Mac-Build grün.
+- Offen: Bilder an der Karte (Todolino-Werkzeuge in dieser Sitzung nicht autorisiert; Brain hängt an); Playwright-Specs laufen nicht in der PR-CI (nur in e2e.yml gegen das Image); „zuerst rot“: Lauf gegen alten Build in dieser Sitzung (phone-entry rot), kein Protokoll abgelegt; flaky `phone-call` (Mikro-Chunks > 3) einmal in vier Läufen.
+- Runde 3 (Restauftrag nach Rundengrenze, 6.12. 21:15–22:05), Befund → Commit/Beleg:
+  - B1/S2 Mac-App → App `02879b4`: Eintrag „Mit dem Brain sprechen“ mit sichtbarem Hinweis „Am Mac noch nicht möglich …“ (Zwischenstand, Mac-Gespräch offen bei Lino); Bild `mac-window-e2e.sh` hell/dunkel.
+  - B2/S3 Rückfragen ohne Vorschläge → PWA `f85a8f7b` (Für dich, Freitext), App `02879b4` (Braucht dich: jede Rückfrage); Live-UI-Test erst rot (Log `rot-app-live-frageknopf.log`), dann 8/8 hell und dunkel.
+  - B3 Bilder an der Karte → nicht erledigt: Todolino in der Session nicht autorisiert; Inventar mit „Hier prüfen“ je Bild, Anhang „Brain“.
+  - B4 Mac offline Handy-PWA → `f85a8f7b`/`2e8b52cc` (Zeile in der Kopfzeile; unter 360 px Warnpunkt plus Screenreader-Text, sichtbarer Text dort offen).
+  - B5/B6 Wortlaut, „0 € von 0 €“ → `f85a8f7b`, App `ce1f9c5`.
+  - B7 Leiste durchscheinend → App `ce1f9c5`. B8 Frage-Knopf wie Antwortoption → App `ce1f9c5`/`02879b4` (Umriss, Markenfarbe, Trennlinie).
+  - B9 doppelter Knopf auf #brain → `f85a8f7b`. B11 „Tippen für Details“ → `2e8b52cc`. B12 PWA „nicht eingerichtet“ → kein neues Bild (App-Bild 10 vorhanden).
+  - B10/S6 zuerst rot → PWA: neue Spec gegen Stand `fb1239a2` rot (Log `rot-phone-entry-alter-stand.log`, erster Test scheitert, Rest seriell nicht gelaufen); App: Live-Test rot vor dem Knopf in „Braucht dich“. Playwright läuft weiter nicht in der PR-CI (nur `e2e.yml`).
+- Selbstabnahme am Stand `2e8b52cc`/`02879b4`: Bilder angesehen (PWA Für dich 390/1280 hell/dunkel, iPhone Live 01/05 hell/dunkel, Mac hell/dunkel). Offen: Bilder nicht an der Karte, Mac ohne Gespräch (Lino), iPad ungeprüft, unter 360 px „Mac offline“ nur als Punkt, Mac-Seitenleiste im Dunkelbild hell (bestehendes Verhalten, nicht diese Karte).
+
+## 07.12.2026: Dot-Sprachprofil `/mcp/dot` (Karte `29C9D538`, Branch `k7/dot-sprachwerkzeuge`; kein Deploy)
+
+- **Stand:** sechs deutsche Werkzeuge, Speichern erst nach Ja mit „per Dot“, kritische Aktionen gesperrt, Rechte je Person und Verbindung, Protokoll `dot_calls` (`MCPDotTools.swift`, Migration `CreateDotCalls`). PR #112 (Annotationen, `docs/dot/ANBINDUNG.md`) ist Grundlage.
+- **Tests:** `DotProfileTests` zuerst rot, dann grün; `scripts/dot-e2e.sh` mit dem offiziellen MCP-Client (Python `mcp` 1.28.1), läuft im CI-Job Backend.
+- **Offen (Karte `51779C08`):** öffentliche HTTPS-Adresse, Deploy, echter Durchlauf mit ChatGPT (DCR-Methode L11, Karte AAA3A830).
+
+## 07.12.2026: Rollenanfrage-Mitteilung folgt „Inhalte anzeigen“ (Karte `F62DE324`, Branch `k7/rollen-push-inhalt`; kein Deploy)
+
+- **Stand:** `roleRequestText` beachtet `showContent` (Frage B547FA58): aus = nur Titel „Eine Rollenanfrage wartet auf dich“. Empfänger, Kategorie und Tippziel unverändert; Apple-App unverändert (Karte `7BB1167B` liegt).
+- **Tests:** `RoleRequestPushTests.testWithoutShowContentTheTextOnlySaysThatARequestWaits` zuerst rot (2 Fehlschläge), dann grün.
+
+## 07.12.2026: Telefon, Abnahme f-1d429d18 (Karte `EC801178`, Branch `k8/telefon-0612-diagnose`; kein Deploy)
+
+- PWA: Knöpfe wie die App („Erneut versuchen“, „Nachricht schreiben“), „Für den Betreiber: Code …“, Warnsymbol in Warnfarbe. E2E `phone-call` rot („Technik: Code 502“), dann 15/15.
+- Selbstabnahme 7.12.: Bei „Nicht mehr angemeldet“ bot der Hauptknopf „Nachricht schreiben“ an, obwohl abgemeldet nichts geht; jetzt „Fertig“ (PWA und App). E2E rot, dann 15/15; vitest 1328.
+- App: todo-apple PR #45 und #54 gemergt; Build 47 archiviert, **noch nicht hochgeladen** (Upload-Tor wartet auf die Bildsichtung des Brains). PR todo #126 (abgemeldet) gemergt.
+- Offen bei Lino: Diagnose-Skript mit Sitzungstoken und Server-Deploy; die neuen PWA-Meldungen erscheinen live erst nach dem Deploy.
+
+## 07.12.2026: Push an die Verwaltung bei Rollenanfrage (Karte `F62DE324`, Branch `k4/push-rollenanfragen`; kein Deploy)
+
+- **Stand:** `PushTriggers.roleRequests` (Auslöser `role.requested`), `PushDelivery.deliverRoleRequest`; Empfänger mit Recht `manage` außer der anfragenden Person, Kategorie `confirmations`, Vertrag `push.yaml` 1.5.0, ADR 0021 Nachtrag. Die vier Kopien der Geräte-Sendeschleife sind jetzt eine (`fanOut`).
+- **Tests:** `RoleRequestPushTests` zuerst rot (4 Tests, 11 Fehlschläge), dann grün. Swift-Suite lokal in Stücken (Zeitlimit, Maschinenlast): 1595 Tests grün oder übersprungen; `svelte-check` 0 Fehler, Vitest 1326.
+- **Offen (Apple-Repo):** Die App zeigt in „Für dich“ keine Rollenkarte. Ein Tipp öffnet das Projekt; nächster Schritt dort: Karte in „Für dich“ und `TODO_ROLE_REQUEST` dorthin leiten. Die Schalterbeschriftung der App nennt Rollenanfragen noch nicht.
+
+## 07.12.2026: Chat 10a Nachbesserung 4 (Karte `1E22D7E9`, Abnahme f-da2e60b0 Runde 3, Branch `k7/chat-10a-nachbesserung-3`; kein Deploy)
+
+- **R4 eine Zahl auf „Für dich“:** die Zeile „Jetzt · n warten auf dich“ (`nowEntry`, `now.ts`) zählt die offene Rollenanfrage jetzt mit (`summary.pendingRoleRequests`), wie die Marke in Seitenleiste und Tableiste. Gleiche Zahl vor, mit und nach der Anfrage; Bilder `rollenanfrage-verwaltung-*` zeigen beide Zahlen (4 und 4). Nicht Teil dieses Schritts: Bestätigungen, Zugriffsanfragen und Pläne zählt nur die Marke (die Zeile weiter nicht). Die Aussage von Nachbesserung 3 „n warten auf dich zählen sie mit“ stimmt damit für Marke und Zeile.
+- **R5 Vertrag:** `command-center.yaml` 1.17.0 nennt `pendingRoleRequests` bei `getCommandCenter` (summary), nicht mehr bei `getDailyBrief`; Änderungseintrag 1.17.0 ergänzt.
+- **R6/R7:** Ausschnitt `karte-ohne-zugriff-*` ohne halbe Folgezeile (`shotMessage`: unten nur 2 px Rand); Kopf von `INVENTAR.md` auf Runde 3, Stand 3b9fe43a plus diese Änderung.
+- **Tests (rot zuerst):** Vitest `now-block.test.ts` rot (4 erwartet, 3 erhalten), Swift `SidebarAttentionTests/testContractDescribesTheBreakdown` rot (3 Fehlschläge mit altem Vertrag), E2E `project-chat` rot (Jetzt-Zeile 2 statt 3 mit alter `now.ts`); danach Vitest 1326/1326, E2E `project-chat` 14/14, Swift grün.
+
+## 07.12.2026: Chat 10a Nachbesserung 3 (Karte `1E22D7E9`, Abnahme f-da2e60b0 Runde 2, Branch `k7/chat-10a-nachbesserung-3`; kein Deploy)
+
+- **R1 Rollenanfrage bemerkbar:** `summary.pendingRoleRequests` im Command-Center (`CommandCenterService`, nur Kontoebene wie `pendingAccessRequests`, zählt `ChatService.roleAsksForMe`), `attentionCount` zählt sie mit: Zahl am Eintrag „Für dich“ (Seitenleiste, Handy-Tableiste) und Label „n warten auf dich“ am selben Zeichen; nach „Rolle vergeben“/„Ablehnen“ lädt `ForYouView` die Zahl neu. Vertrag `command-center.yaml` 1.17.0.
+- **Entscheidung „Mitteilung wie bei Zugriffsanfragen“:** Zugriffsanfragen haben keine Push-Mitteilung und keinen Glockeneintrag, nur Zahl, Label und Karte in „Für dich“; Rollenanfragen jetzt ebenso. Eine Push-Mitteilung an Verwalter bleibt ein eigener Schritt (Lino fragen).
+- **R2 Scrollhinweis:** die Gesprächsliste (Desktop) zeigt am Rand mit weiteren Einträgen einen weichen Schatten (`.chat-scroll`, CSS-Scrollschatten, verschwindet, wenn alles passt).
+- **R3 Bilder:** „Karte ohne Zugriff“ ist jetzt eine eigene Aufnahme der Nachricht mit dem Chip (`shotMessage`); keine zwei Bilder mehr bitgleich (md5 geprüft). Ersetzt: 4× karte-ohne-zugriff, 4× rollenanfrage-verwaltung, 32 Desktop-Bilder der Chat-Liste; Anhang „Brain“ in `INVENTAR.md`, die übrigen Anhang-IDs (vom Brain) unverändert.
+- **S17:** Soll/Ist-Tabelle als Datei `runtime/abnahmen/f-da2e60b0-anhaenge/soll-ist.md` (Todolino war nicht angemeldet, kein `post_progress`).
+- **Tests:** `testManagerSeesOpenRoleRequestsAndCanDecline` erst rot belegt (2 Fehlschläge ohne Backend-Änderung), dann grün; Vitest `oauth.test.ts`; E2E `project-chat` 14/14 (Zahl vor/mit/nach der Rollenanfrage).
+
+## 07.12.2026 (2. Runde): Chat 10a Nachbesserung, Abnahme f-da2e60b0 (N1–N7; Branch `k7/chat-10a-nachbesserung-2`; kein Deploy)
+
+- **Befund → Stelle:** N1 `GET /v1/me/role-requests` + `DELETE /v1/projects/:id/role-requests/:userID` (`ChatService.roleAsksForMe`), Karte „Rollenanfrage“ in „Für dich › Braucht dich“ (`chat/RoleAskCard.svelte`: „Rolle ‚x‘ vergeben“ über `putGrant`, „Ablehnen“), Protokolltext `activity.project.role.requested`, Satz an die Person korrigiert; N2 „n neu“ am Projekt ausgeschrieben, bei Zeilen mit Marke eine Summe statt zwei Teilen (`AttentionMark sum`), Eigentümer-Marke gibt Platz statt Projektname (`ProjectItem`); N3 `chat-offline-conversation` im Gespräch am Handy; N4 Bilder mit echten Projektnamen, ein Bild „Zähler am Reiter und an den Gesprächen“, Wortlaut der „Hier prüfen“-Zeilen am Bild geprüft; N5 `readerCount` in `ChatThreads` (alle Rollen); N6 „Gesendet“ direkt unter der eigenen Nachricht; N7 Schalter fest am Fuß der Spalte, die Liste scrollt darüber.
+- **Neue Bilder (Nachforderung 5):** Rückfrage an dich, Karte ohne Zugriff, Karte erledigt, Rolle angefragt, Verwaltungssicht.
+- **Tests:** `testManagerSeesOpenRoleRequestsAndCanDecline` (grün beim ersten Lauf, kein getrennter Rot-Lauf), E2E `project-chat` 14/14 und `sidebar-attention` grün, Vitest 1325, svelte-check 0 Fehler.
+- **Offen:** keine Push-Mitteilung für Rollenanfragen. (Der Zähler in „Für dich“ kam in Nachbesserung 3.)
+
+## 07.12.2026: Chat 10a Nachbesserung (Karte `1E22D7E9`, Abnahme f-5270e5cd, Branch `k7/chat-10a-pwa-nachbesserung`; kein Deploy)
+
+- **Befund → Stelle:** B1 `questionForMe`/`questionHeadText` (`chat.ts`, nur `assigneeID == ich`); B2 `askedByType == Person` ohne „(Agent)“; B3 `POST/GET chat/role-request` (`ChatService.requestRole`, Tabelle `chat_role_requests`, Protokoll `role.requested`) und Knöpfe „Rolle ‚…‘ anfragen“ in `ChatConversation.svelte`; B4 `timeline`/`eventLine` (Ereigniszeilen aus `GET /v1/activity`) und `chatCardAccess.ts` („Karte ohne Zugriff“); B5 `chat_prefs.notify_mentions/notify_replies`, `PushWorker.muted`, drei Schalter in `ProjectChat.svelte`; B6 Bilder-Spezifikation legt jede Nachricht einmal in einem frischen Projekt an; B7 `AttentionMark` zeigt „Für dich“ als eine Summe, Projektzeile mit kompaktem „n neu“ neben einer Markierung; B8 `senderLine` (` · ` im Text); B9 Kopf „Alle n Personen mit Zugriff lesen mit“; B10 `ChatForYou` steht in „Braucht dich“ mit Erklärsatz.
+- **Tests:** `ChatTests` (Rollenanfrage, Schalter) und `ChatPushTests` (@/Antworten je Projekt aus), Vitest `chat.test.ts`/`chatApi.test.ts` (zuerst rot: 8 und 2 Fehlschläge, dann grün), E2E `project-chat.spec.ts` und `sidebar-attention.spec.ts` mit echtem Backend.
+- Vertrag `contracts/chat.yaml` 1.1.0, ADR 0050 Nachtrag, `docs/entscheidungen.md`.
+- TestFlight entfällt (nur Backend und PWA; Apple-Quelltext nicht in diesem Repo, die Apple-Seite des Chats ist Baukarte 10b).
+- Offen: keine Push-Mitteilung an Verwalter bei einer Rollenanfrage (sichtbar im Projektprotokoll).
+
+## 06.12.2026: Agent zieht Anfragen zurück (Karte `5E80AD8D`, f-1e1b1ba0, Branch `k5/anfragen-zurueckziehen`; kein Deploy, keine Migration)
+
+- **Zurückziehen:** MCP `withdraw_action_request {id}`: nur eigene Verbindung (fremde `not_found`), nur `pending` (sonst `not_pending`), danach `state=withdrawn`, nicht mehr in „Für dich“, Bündeln und Zähler; Bestätigen = 409. Die 49 `delete_attachment`-Anfragen der Brain-Verbindung sind damit zurückziehbar (nicht selbst zurückgezogen).
+- **Sammelanfrage:** nicht neu gebaut, es gilt das Bündel aus Karte E0BAE513 (ein erster Entwurf wäre die zweite Lösung gewesen). Kartenübergreifendes Bündeln: Rückfrage an das Brain offen.
+- Tests: `ActionRequestTests` (rot, dann grün), PWA kennt `withdrawn` (`forYou.ts`). Handbuch 1.92.0, Vertrag `action-requests.yaml` 1.4.0.
+- Bilder: `docs/screenshots/anfragen-zurueckziehen/` (hell/dunkel, Desktop/Handy; E2E `action-request-withdraw.spec.ts`).
+- TestFlight entfällt (nur Backend; Apple-Quelltext nicht in diesem Repo).
+- Merge von origin/main (PR #114, Chat 10a): einziger Konflikt STATUS.md (beide Blöcke behalten); Handbuchversion kollidierte (beide 1.91.0), mein Eintrag jetzt 1.92.0. Lokal grün nach dem Merge: Swift ActionRequest/CommandCenter/ChatThread/Pipeline* 69, vitest 1316, E2E `action-request-withdraw` und `for-you` (Chromium, natives Backend).
+
+## 06.12.2026: Reiter „Chat“ im Projekt (Karte `1E22D7E9`, Baukarte 10a PWA, Branch `k5/chat-10a-pwa`; kein Deploy)
+
+- Gebaut: Reiter „Chat“ (Liste, Gelesen-Stand, #/@-Verweise, Rollen, „n neu“ in Seitenleiste, Projektliste, Tableiste und „Für dich“), Server `contracts/chat.yaml`, Mitteilungen bei @ und Antworten, Schalter je Projekt, MCP `list_chat_threads`, ADR 0050.
+- Tests: Swift komplett 1584 (1 roter Test erwartete den alten Standardwert „Kommentar-Mitteilungen aus“, angepasst, dann grün); vitest 1316 grün; E2E mit echtem Backend `project-chat` 10/10, `passkey-flow` 21/21 und die Specs navigation, ui-nav, project-tabs, for-you, sidebar-attention, permissions, connection-requests, cold-start-requests grün.
+- Bilder hell/dunkel, Handy 390 und Desktop 1280: `docs/screenshots/1e22d7e9/` (34 Dateien, vom E2E erzeugt).
+- Offen: Knopf „Rolle anfragen“ (kein Anfrageweg im Server), Apple-App (Karte 9D7426AB), Assistent (10b/10c).
+
+## 06.12.2026: Telefon, Soll/Ist und „Verbindung nicht möglich“ (Karten `EC801178`, `AB95EE20`, f-080b9ae2, Branch `k8/telefon-0612-diagnose`; kein Deploy, kein TestFlight)
+
+- Stand: `docs/telefon-t2/SOLL-IST-0612.md` (13 Punkte), `docs/telefon-t2/DIAGNOSE-0612.md` (Ursache eingegrenzt, nicht live bewiesen), PWA zeigt je Fehlerart eigenen Text + Code, `scripts/telefon-diagnose.py`. App-Seite in `todo-apple`, Branch `k8/telefon-0612-diagnose-app`.
+- Tests: vitest 1281 grün, E2E `phone-call` 13/13 grün (neue Fälle vorher rot), TodoCore siehe App-Repo.
+- Offen: Live-Ursache braucht Linos Sitzung (PWA „Gespräch“ drücken oder Skript); Build 40 und Deploy nur mit Freigabe; `vite.config.ts` ohne `ws: true` im Dev-Proxy.
+
+## 06.12.2026 Nachforderung f-080b9ae2 (Karten `EC801178`, `AB95EE20`, Branch `k8/telefon-0612-diagnose`; kein Deploy)
+
+- **PWA:** 401 beim Start heißt „Nicht mehr angemeldet“ (ohne Neuversuch, wie die App); Titel je Fehlerart statt „Gespräch beendet“; Texte ohne Fachwörter (WebSocket, Proxy, Vorschaltung, Protokoll); „Noch einmal versuchen“ auf der Fehlerseite. Commits `c7aa6eae`, danach Fix und Bild „kein Netz“.
+- **Diagnose:** Außenprobe ohne Token im Skript; Befund und Handlungsfolge für Lino in `docs/telefon-t2/DIAGNOSE-0612.md` (Live-Ursache weiter nicht bewiesen, braucht Linos Token).
+- **Tests:** vitest 1281 grün; E2E `phone-call` 15/15 grün (neu: 401, kein Netz; Neuversuch).
+- **App:** siehe Apple-Repo Branch `k8/telefon-0612-fehlertexte-app` (Fehlerblätter, Neuversuch auch nach abgebrochenem Gespräch).
+- Nächster Schritt: Deploy-Entscheidung und Zoraxy-Prüfung bei Lino.
+
 ## 06.12.2026: „Denksekunde“ in den Aufgaben-Segmenten (Karte `0923C344`, f-a5984d69, Branch `k5/pwa-denksekunde`; nur PWA, kein Deploy)
 
 - Ursache: `PlanningView` leerte beim Segmentwechsel die Liste und wartete einen Round-Trip (Platzhalter erst nach 150 ms sichtbar).

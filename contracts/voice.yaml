@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Todolino Kanal #brain (Sprach- und Textnachrichten) und Sprachaufträge
-  version: 1.6.0
+  version: 1.7.0
   description: 'Telefon T1 (ADR 0030), Schritte 2 und 3 (1.1.0: Sprachaufträge, Runner-Fähigkeit sprache). Jedes Konto hat genau einen Kanal brain (beim ersten Gebrauch angelegt). Nur der Besitzer liest und
     schreibt; kein Teilen, kein Team, kein Projekt- oder Aufgabenbezug. Eine Nachricht hat eine Art (kind: text, voice_in, voice_out, status), einen
     Autor (author: person, agent), Text bzw. Transkript und optional einen Audio-Anhang (Rolle voice, contracts/attachments.yaml 1.1.0; der Anhang
@@ -58,8 +58,8 @@ info:
     answeredVia telefon und Kommentar „Per Telefon beantwortet: …“ (über den Assistenten nur, wenn die Person nach dem Vorschlag zugestimmt hat; sonst no_consent) bzw. Notiz „Per Telefon: …“. later legt den Eintrag für dieses Gespräch zur Seite. end schreibt die
     Zusammenfassung („Fragen per Telefon: n beantwortet, n auf später, n offen.“, Kubus-Einträge zählen als offen und werden genannt) und die Kopfzeile in #brain. WebSocket …/stream (nur Sitzung des Besitzers):
     Telefon schickt {type: audio, audio: base64 PCM16 24 kHz}, {type: control, action: next|later|explain}, {type: mute, on}, {type: end}; Server schickt state, audio,
-    stop (Wiedergabe sofort verwerfen), item, proposed, saved, later, usage, summary, error (code), ended (reason). Der Assistent nutzt die Werkzeuge next_item,
-    explain_item, propose_answer, confirm_answer, later_item, end_conversation, die der Server ausführt. Klasse C wird per Sprache abgelehnt („Das mache ich nicht
+    stop (Wiedergabe sofort verwerfen), item, proposed, saved, later, answer (text: gesprochene Antwort auf eine freie Frage), usage, summary, error (code), ended (reason). Der Assistent nutzt die Werkzeuge next_item,
+    explain_item, propose_answer, confirm_answer, later_item, look_up (freie Frage: ohne query die Lage, sonst Karte oder Projekt; nur was die Person sieht, lokal-only-Projekte nie; Frage und Antwort stehen danach in #brain), hand_to_brain (Auftrag als Nachricht der Person „Per Telefon: …“ in #brain mit Quittung forwarded; nur nach einem gesprochenen Satz, einmal je Satz, Klasse C nie), end_conversation, die der Server ausführt. Klasse C wird per Sprache abgelehnt („Das mache ich nicht
     per Sprache. Du findest es in der Karte.“). kubusNotice und kubusNoticeText („Über OpenAI bitte keine Patientendaten nennen.“) für Personen mit Kubus-Projekten.
     Messprotokoll ohne Inhalte: POST …/turns, GET /v1/voice/metrics/turns.csv und conversations.csv (eigene Zeilen, Administratoren alle), Aufbewahrung 90 Tage.'
 security:
@@ -363,7 +363,7 @@ paths:
     post:
       operationId: startConversation
       summary: Gespräch beginnen (Weg openai), Tagesordnung festlegen (Sitzung)
-      requestBody: {content: {application/json: {schema: {type: object, properties: {client: {type: string, description: 'iphone | mac_app'}, appVersion: {type: string}, network: {type: string, description: 'wlan | mobil'}}}}}}
+      requestBody: {content: {application/json: {schema: {type: object, properties: {client: {type: string, description: 'iphone | mac_app'}, appVersion: {type: string}, network: {type: string, description: 'wlan | mobil'}, focus: {type: object, description: 'Gespräch zu genau einer Frage oder einem Review (Karte 18ADA170): die Tagesordnung hat nur diesen Eintrag; ein nicht sichtbarer Eintrag gibt 404', required: [kind, id], properties: {kind: {type: string, description: 'question | review'}, id: {type: string, format: uuid}}}}}}}}
       responses:
         '201': {description: begonnen, content: {application/json: {schema: {$ref: '#/components/schemas/Conversation'}}}}
         '403': {description: 'voice_not_allowed: title „Gespräche sind für dich nicht freigeschaltet“, text „<Name> kann Gespräche für dich freischalten. Schreiben kannst du dem Brain jederzeit.“'}
@@ -472,9 +472,11 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [allowed]
+                required: [allowed, routeConfigured, brainReachable]
                 properties:
                   allowed: {type: boolean}
+                  routeConfigured: {type: boolean, description: 'Der Server hat den OpenAI-Schlüssel; ohne ihn antwortet der Start mit no_route (Karte 18ADA170, Einstieg „Mit dem Brain sprechen“)'}
+                  brainReachable: {type: boolean, description: 'Ein Mac-Runner mit der Fähigkeit sprache hat in den letzten 90 s einen Heartbeat gesendet; sonst zeigt der Einstieg „Mac offline“'}
                   usage: {$ref: '#/components/schemas/ConversationUsage'}
                   limitManagedBy: {type: string, description: 'Name der Person, die die Grenze anhebt; fehlt, wenn die Person sie selbst verwaltet'}
 components:

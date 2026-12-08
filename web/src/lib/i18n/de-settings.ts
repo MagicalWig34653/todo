@@ -21,7 +21,7 @@ export const deSettings = {
 	'settings.page.agentAccess': 'Agenten-Zugriff',
 	'settings.page.agentAccess.description': 'Was für dich handeln darf: Verbindungen, Vollmacht, Runner.',
 	'settings.page.adminAccounts': 'Konten',
-	'settings.page.adminAccounts.description': 'Konten und Einladungen.',
+	'settings.page.adminAccounts.description': 'Konten, Einladungen und Zugang zum Assistenten.',
 	'settings.page.adminServer': 'Server',
 	'settings.page.adminServer.description': 'Überblick, System, Instanz, Apple-Apps und Claude-API.',
 	'settings.page.adminDelivery': 'Zustellung',

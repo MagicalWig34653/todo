@@ -71,6 +71,8 @@ struct AgentRunDTO: Content {
     let leaseUntil: Date
     let endedAt: Date?
     let checkpoint: AgentCheckpointInput?
+    /// Only in the answer to the claim: the run's MCP token (`RunMCPToken`), shown once.
+    var mcpToken: String?
     init(_ run: AgentRun, job: AgentJob, on db: any Database) async throws {
         id = try run.requireID(); self.job = try AgentJobDTO(job)
         generation = run.generation; leaseUntil = run.leaseUntil; endedAt = run.endedAt
@@ -157,7 +159,7 @@ struct AgentService {
     /// The device row serializes claims across bindings referring to the same local repository.
     /// An expired run keeps its slot until a runner explicitly confirms that the process stopped.
     /// `pipeline` is true when the runner asked with `?pipeline=1`; only such a runner may take a pipeline job.
-    static func claim(jobID: UUID, deviceID: UUID, pipeline: Bool = false, on database: any Database) async throws -> AgentRunDTO {
+    static func claim(jobID: UUID, deviceID: UUID, pipeline: Bool = false, settings: AppSettings, on database: any Database) async throws -> AgentRunDTO {
         // Read outside the transaction: the task lock has to come before the first consistent read.
         let pipelineTask = try await AgentJob.find(jobID, on: database).flatMap { $0.pipelineExecutionID == nil ? nil : $0.taskID }
         let outcome: ClaimOutcome = try await database.transaction { db in
@@ -199,7 +201,9 @@ struct AgentService {
                 try await PipelineExecution.changeStep(job.taskID, step, state: PipelineStepState.running, note: nil,
                     actor: PipelineExecution.runActor(run.requireID()), on: db)
             }
-            return .claimed(try await AgentRunDTO(run, job: job, on: db))
+            var dto = try await AgentRunDTO(run, job: job, on: db)
+            dto.mcpToken = try await RunMCPToken.issue(run: run, job: job, device: device, settings: settings, on: db)
+            return .claimed(dto)
         }
         switch outcome {
         case .claimed(let run): return run

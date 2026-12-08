@@ -294,12 +294,12 @@ export function waitingCard(w: Pick<NowWaiting, 'kind' | 'id' | 'taskID'>): Card
 export interface NowEntry { running: number | null; waiting: number | null }
 /**
  * Counters for the shortcut on the start page; null while unknown (old server, not loaded). "Waiting for you" counts what
- * concerns this account, like the navigation counter, when the command center summary says so (the page itself shows all).
+ * concerns this account, like the navigation counter (open role requests for the management included), when the command center summary says so (the page itself shows all).
  */
-export function nowEntry(block: NowBlock | undefined | null, summary?: Pick<CommandSummary, 'concerningQuestions' | 'concerningReviews'> | null): NowEntry {
+export function nowEntry(block: NowBlock | undefined | null, summary?: Pick<CommandSummary, 'concerningQuestions' | 'concerningReviews'> & Partial<Pick<CommandSummary, 'pendingRoleRequests' | 'pendingAssistantRequests'>> | null): NowEntry {
 	if (!block) return { running: null, waiting: null };
 	const { concerningQuestions: questions, concerningReviews: reviews } = summary ?? {};
-	return { running: block.counts.running, waiting: questions !== undefined && reviews !== undefined ? questions + reviews : block.counts.waiting };
+	return { running: block.counts.running, waiting: questions !== undefined && reviews !== undefined ? questions + reviews + (summary?.pendingRoleRequests ?? 0) + (summary?.pendingAssistantRequests ?? 0) : block.counts.waiting };
 }
 export function nowEntryLabel(e: NowEntry): string {
 	if (e.running === null) return '';

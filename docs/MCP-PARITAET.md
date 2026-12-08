@@ -150,8 +150,9 @@ Zwölf Tools in `MCPActivityTools.swift`, keine neuen Scopes, keine Migration. F
 | `react_to_comment` | comments:write | A | `commentID, reaction, note?, agentName?`; Reaktion statt Antwort (Karte 8727B0D2); `forwarded` braucht `note` |
 | `update_comment` | comments:write | A | `taskID, commentID, version, body`; nur eigene Agentennachrichten (Texte von Personen: `not_agent_comment`); CommentDTO |
 | `delete_comment` | comments:write | C | `taskID, commentID, version?`; Bestätigungsanfrage (Autor oder manage) |
+| `list_chat_threads` | projects:read | A | `projectID, unreadOnly?`; Gesprächsliste wie `GET /v1/projects/{id}/chat/threads` |
 | `list_project_comments` | projects:read | A | `projectID, limit?` (1..200, Standard 100, die neuesten); ProjectCommentDTO-Liste |
-| `add_project_comment` | comments:write | A | `projectID, body, idempotencyKey?`; Rolle comment nötig |
+| `add_project_comment` | comments:write | A | `projectID, body, idempotencyKey?`; Rolle edit nötig (seit Chat-Reiter, ADR 0050) |
 | `update_project_comment` | comments:write | A | `projectID, commentID, version, body`; nur eigene Kommentare |
 | `delete_project_comment` | comments:write | C | `projectID, commentID, version?`; Bestätigungsanfrage |
 | `list_activity` | tasks:read | A | `projectID?, limit?` (1..100, Standard 50), `before?` (nextCursor); Aufgaben- und Projektereignisse, nur Grant-Projekte, die das Konto lesen darf |

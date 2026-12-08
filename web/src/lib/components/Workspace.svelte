@@ -25,17 +25,25 @@
 	import ReviewUndoToast from './overview/ReviewUndoToast.svelte';
 	import UserMenu from './UserMenu.svelte';
 	import AttentionMark from './AttentionMark.svelte';
+	import NewMark from './chat/NewMark.svelte';
 	import type { Mark } from '#lib/sidebarAttention.js';
 	import ShortcutList from './help/ShortcutList.svelte';
 	import CloudOff from '@lucide/svelte/icons/cloud-off';
 	import FolderOpen from '@lucide/svelte/icons/folder-open';
 	import PanelLeft from '@lucide/svelte/icons/panel-left';
 	import Plus from '@lucide/svelte/icons/plus';
+	import Sparkles from '@lucide/svelte/icons/sparkles';
+	import AssistantPanel from './assistant/AssistantPanel.svelte';
+	import { sideAssistant } from '#lib/sideAssistant.svelte.js';
+	import PhoneEntryButton from './PhoneEntryButton.svelte';
+	import PhoneEntryHost from './PhoneEntryHost.svelte';
 
 	// Start on the view named by the URL: mounting "Für dich" first (and fetching its feed) just to replace it was wasted work.
 	const initialRoute = parseRoute(location.pathname, location.search, location.hash);
 	let view = $state<RouteView | 'notfound'>(initialRoute.view);
 	let routeSub = $state<ProjectSub | undefined>(initialRoute.sub);
+	/** `?thread=` of `/project/<id>/chat`: the conversation the chat tab opens with. */
+	let routeThread = $state<string | undefined>(initialRoute.thread);
 	let routeArea = $state<string | undefined>(initialRoute.area);
 	let projectVisit = $state(0);
 	let selectedID = $state<string | null>(initialRoute.view === 'project' ? (initialRoute.projectID ?? null) : null);
@@ -62,6 +70,7 @@
 		view = r.view;
 		selectedID = r.view === 'project' ? (r.projectID ?? null) : selectedID;
 		routeSub = r.sub;
+		routeThread = r.thread;
 		routeArea = r.area;
 		cardDetail.apply(r.card, r.cardInvalid, r.cardTab);
 		if (r.view === 'search') {
@@ -73,6 +82,7 @@
 		view: view === 'notfound' ? 'forYou' : view,
 		projectID: view === 'project' ? (selectedID ?? undefined) : undefined,
 		sub: view === 'project' ? routeSub : undefined,
+		thread: view === 'project' && routeSub === 'chat' ? routeThread : undefined,
 		card: cardDetail.ref ?? undefined,
 		cardTab: cardDetail.ref ? cardDetail.tab : undefined,
 		area: view === 'account' ? routeArea : undefined,
@@ -160,6 +170,15 @@
 		routeSub = undefined;
 		syncUrl(true);
 	}
+	/** "Gespräch öffnen" in "Für dich": the tab Chat of that project with the conversation open. */
+	function openChat(projectID: string, key: string) {
+		selectedID = projectID;
+		view = 'project';
+		routeSub = 'chat';
+		routeThread = key;
+		projectVisit++;
+		syncUrl(true);
+	}
 	function openAccountArea(area?: string) {
 		view = 'account';
 		routeSub = undefined;
@@ -194,7 +213,7 @@
 
 <svelte:window {onkeydown} />
 
-{#snippet tabButton(a: Area, mark?: Mark)}
+{#snippet tabButton(a: Area, mark?: Mark, chatNew = 0)}
 	{@const active = areaOf(view) === a}
 	{@const Ic = AREA_ICONS[a]}
 	<button
@@ -215,6 +234,9 @@
 				{#if workspace.attentionStale}<CloudOff class="text-muted-foreground absolute top-0 right-[calc(100%+3px)] size-3.5" aria-hidden="true" data-icon="stale" />{/if}
 				<AttentionMark class="absolute -top-2 left-[calc(100%+2px)]" {mark} testid="tab-attention" all small />
 			{/if}
+			<!-- "Projekte": the sum of the new chat messages over all projects (concept 10.10). -->
+			<NewMark class="absolute -top-2 left-[calc(100%+2px)]" count={chatNew} testid="tab-chat-new" compact />
+
 		</span>
 		<span>{t(`area.${a}`)}</span>
 	</button>
@@ -224,10 +246,10 @@
 	{#if ui.wide}<Sidebar {view} {selectedID} onview={go} onproject={openProject} onshare={share} onsettings={openAccountArea} onteam={openTeam} />{/if}
 
 	<div>
-	<div class={['flex min-h-dvh min-w-0 flex-col', !ui.sidebarCollapsed && 'menu:pl-72']}>
+	<div class={['flex min-h-dvh min-w-0 flex-col', !ui.sidebarCollapsed && 'menu:pl-72', sideAssistant.open && 'menu:pr-[380px]']}>
 		<!-- Phone: "+" and the avatar. Desktop: only the project toolbar or "Seitenleiste einblenden"; otherwise no second head area (UX concept §3). -->
 		<header
-			class={['bg-background/85 sticky top-0 z-20 flex h-12 items-center gap-1 border-b px-3 backdrop-blur menu:px-5', !(projectToolbar || ui.sidebarCollapsed) && 'menu:hidden']}
+			class={['bg-background/85 sticky top-0 z-20 flex h-12 items-center gap-[min(0.25rem,4px)] border-b px-[min(0.75rem,12px)] backdrop-blur menu:px-5', !(projectToolbar || ui.sidebarCollapsed) && 'menu:hidden']}
 			data-testid="app-header"
 		>
 			{#if ui.sidebarCollapsed}
@@ -240,11 +262,26 @@
 			{:else}
 				<span class="flex-1"></span>
 			{/if}
-			<div class="ml-auto flex shrink-0 items-center gap-1">
+			<!-- Phone header, one line also at 320 px with 200 % text (a taller sticky header leaves no room for the page): frames and gaps
+			     stop at their normal pixel size, only the word "Assistent" grows with the text. -->
+			<div class="ml-auto flex shrink-0 items-center gap-[min(0.25rem,4px)]">
+				<!-- Phone: "Assistent" opens the column full screen (concept 10.4); desktop has the switch in the sidebar. Always with the word (the
+				     sparkles alone are "Für dich" in the tab bar): where the project toolbar or a screen below 375 px needs the room, the symbol goes. -->
+				<button
+					type="button"
+					class={['text-ui-accent-ink focus-visible:ring-ring/60 hover:bg-ui-accent-soft inline-flex min-h-[min(2.5rem,40px)] min-w-[min(2.5rem,40px)] items-center justify-center gap-1.5 rounded-full border text-sm font-semibold outline-none focus-visible:ring-2', projectToolbar ? 'px-[min(0.625rem,10px)]' : 'px-[min(0.75rem,12px)] max-[374px]:px-[min(0.625rem,8px)]', !ui.sidebarCollapsed && 'menu:hidden']}
+					data-testid="assistant-open-phone"
+					aria-pressed={sideAssistant.open}
+					onclick={() => sideAssistant.toggle()}
+				>
+					<Sparkles class={['size-4', projectToolbar ? 'hidden' : 'max-[374px]:hidden']} aria-hidden="true" />{t('assistantChat.open')}
+				</button>
+				<!-- Phone: "Mit dem Brain sprechen" on every screen (card 18ADA170); icon only where the project toolbar needs the room. -->
+				<PhoneEntryButton variant="header" compact={projectToolbar} />
 				<!-- Phone: "+" lives in the header (UX step 1), a floating button would cover cards, buttons and text. -->
 				<button
 					type="button"
-					class="bg-ui-accent text-ui-accent-foreground focus-visible:ring-ring/60 inline-flex size-10 items-center justify-center rounded-full outline-none focus-visible:ring-2 menu:hidden"
+					class="bg-ui-accent text-ui-accent-foreground focus-visible:ring-ring/60 inline-flex size-[min(2.5rem,40px)] items-center justify-center rounded-full outline-none focus-visible:ring-2 menu:hidden"
 					aria-label={t('draft.open')}
 					data-testid="fab"
 					onclick={() => cardDetail.openDraft()}
@@ -274,7 +311,7 @@
 			{#if view === 'project'}
 				{#if selected}
 					{#key `${selected.id}:${projectVisit}`}
-						<ProjectPage project={selected} {trail} onselect={openProject} onshare={share} sub={routeSub} onroute={projectRoute} />
+						<ProjectPage project={selected} {trail} onselect={openProject} onshare={share} sub={routeSub} thread={routeThread} onroute={projectRoute} />
 					{/key}
 				{:else if selectedID && !workspace.projectsLoaded && !workspace.projectsFailed}
 					<div class="skeleton-wait mx-auto flex max-w-3xl flex-col gap-3" data-testid="project-loading" role="status" aria-busy="true" aria-label={t('common.loading')}>
@@ -306,7 +343,7 @@
 			{:else}
 				<div class={['mx-auto', view === 'overview' || view === 'calendar' ? 'max-w-none' : view === 'costs' ? 'max-w-5xl' : 'max-w-4xl']}>
 					{#if view === 'forYou'}
-						<ForYouView onnow={() => go('now')} onview={go} />
+						<ForYouView onnow={() => go('now')} onview={go} onchat={openChat} />
 					{:else if view === 'today' || view === 'upcoming' || view === 'upNext' || view === 'inbox' || view === 'calendar'}
 						<TasksView mode={view} onmode={go} />
 					{:else if view === 'projects'}
@@ -349,7 +386,7 @@
 		{/if}
 		<!-- Phone tab bar (UX concept §3): one tab per area; grid-cols-4 follows AREAS (the timeline joins with step 8). -->
 		{#each AREAS as a (a)}
-			{@render tabButton(a, a === 'forYou' ? { count: workspace.attentionCount, blocking: workspace.blockingCount, reviews: 0 } : undefined)}
+			{@render tabButton(a, a === 'forYou' ? { count: workspace.forYouCount, blocking: workspace.blockingCount, reviews: 0 } : undefined, a === 'projects' ? workspace.chatUnread?.total ?? 0 : 0)}
 		{/each}
 	</nav>
 	</div>
@@ -363,10 +400,16 @@
 	</div>
 {/snippet}
 
+{#if sideAssistant.open}
+	<AssistantPanel currentProjectID={view === 'project' ? selectedID : null} onprojectchat={(id) => (id ? openChat(id, 'project') : go('projects'))} />
+{/if}
+
 <QuickAdd currentProjectID={view === 'project' ? selectedID : null} {view} />
 
 <ReviewUndoToast />
 <CardDetailDialog onopenproject={openProject} currentProjectID={view === 'project' ? selectedID : null} />
+<!-- After the card window: the consent, the explanation and the call (z above the dialogs) come up on top of an open card (card 18ADA170). -->
+<PhoneEntryHost onview={go} />
 
 <Dialog bind:open={shortcutsOpen} title={t('help.keys.overlay')} testid="shortcuts-overlay">
 	<ShortcutList />

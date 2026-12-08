@@ -1,0 +1,216 @@
+openapi: 3.1.0
+info:
+  title: Todolino Assistent in der Seitenleiste über den Runner (Chat 10b)
+  version: 1.0.0
+  description: |
+    Konzept `design/ux-konzept/konzept.md` §10.4–10.8, §10.12; ADR 0051. Nur lesen und antworten; Kommentieren und Aufträge
+    ans Brain gehören zu 10c. Eine Frage wird ein Auftrag, den ein Mac-Runner mit der Fähigkeit `assistent` abholt (Lease 60 s,
+    Generation wie bei Sprachaufträgen, ADR 0030). Der Server baut den ganzen Prompt aus dem, was die Person lesen darf
+    (zentrale Projektprüfung, keine zweite); der Runner führt `claude` ohne Werkzeuge aus und liefert Text. Keine Kontingentzählung.
+    Die Fähigkeit meldet der Runner im bestehenden Heartbeat `POST /v1/runner/voice/heartbeat` (`capabilities: ["assistent"]`);
+    der Besitzer kann sie je Gerät abschalten (`PUT /v1/agents/devices/{id}/capabilities`). „Runner erreichbar“ = Gerät des Kontos
+    mit `assistent`, nicht abgeschaltet, Heartbeat jünger als 90 s.
+
+    Zugang: Administrator oder Eintrag in der Zugangsliste (die Migration nimmt alle damaligen Administratoren auf). Alle anderen:
+    `available=false`, `403 assistant_not_available`. Gespräche gehören dem Konto (Export, Löschung mit dem Konto, einzeln
+    löschbar); eine fremde ID ist 404. Fragen älter als 24 Stunden laufen ab (`failed`, `error: connection`). Ein Auftrag je Konto
+    zugleich, Reihenfolge nach Eingang. Texte (Frage, Antwort, Kontext) stehen nie in Logs.
+
+    Kurz-ID einer Karte oder eines Projekts: die ersten 8 Zeichen der UUID, klein geschrieben; Antworten nennen sie als `#<kurze-ID>`.
+    `sources` bestimmt der Server aus den Karten, die er in den Kontext gelegt hat und die der Text nennt.
+
+    Abweichung von der Aufgabenskizze: Verwaltung unter `/v1/admin/assistant-access` (`/v1/admin/assistant` gehört dem API-Assistenten).
+    Eine zurückgezogene Frage verschwindet aus dem Gespräch; die Antwort auf den Rückzug trägt `state: cancelled`.
+paths:
+  /v1/assistant/status:
+    get:
+      summary: Zugang, Runner, offene Anfrage
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/Status' } } } }
+  /v1/assistant/access-requests:
+    post:
+      summary: Bei Lino anfragen (idempotent, eine offene Anfrage je Konto)
+      responses:
+        '200': { description: 'angefragt', content: { application/json: { schema: { type: object, properties: { requested: { type: boolean } } } } } }
+        '409': { description: Zugang besteht bereits (assistant_already_available) }
+  /v1/assistant/conversations:
+    get:
+      summary: Frühere Gespräche, neueste zuerst
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Conversation' } } } } }
+        '403': { description: kein Zugang }
+  /v1/assistant/conversations/{id}:
+    get:
+      summary: Gespräch mit Nachrichten (ohne zurückgezogene Fragen)
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { type: object, properties: { conversation: { $ref: '#/components/schemas/Conversation' }, messages: { type: array, items: { $ref: '#/components/schemas/Message' } } } } } } }
+        '404': { description: unbekannt oder fremd }
+    delete:
+      summary: Gespräch löschen (Fragen und Aufträge mit)
+      responses:
+        '204': { description: gelöscht }
+        '404': { description: unbekannt oder fremd }
+  /v1/assistant/messages:
+    post:
+      summary: Frage stellen (Idempotenz über clientUUID)
+      description: Antwort kommt später als Nachricht des Gesprächs. Kontext, den die Person nicht lesen darf, ist 404; höchstens 10 verknüpfte Karten; höchstens 10 offene Fragen (429).
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/Ask' } } }
+      responses:
+        '201': { description: gespeichert, content: { application/json: { schema: { type: object, properties: { conversationID: { type: string, format: uuid }, message: { $ref: '#/components/schemas/Message' } } } } } }
+        '400': { description: invalid_text (leer oder über 4000 Zeichen), invalid_client_uuid, invalid_context }
+        '403': { description: assistant_not_available }
+        '404': { description: Gespräch oder Kontext unbekannt }
+        '429': { description: too_many_open_assistant_jobs }
+  /v1/assistant/messages/{id}/withdraw:
+    post:
+      summary: Frage zurückziehen (Zustand waiting, sent oder answering); der Runner sieht cancelled im Job-Heartbeat
+      responses:
+        '200': { description: 'Message mit state cancelled', content: { application/json: { schema: { $ref: '#/components/schemas/Message' } } } }
+        '404': { description: nicht die eigene Frage }
+        '409': { description: question_not_open }
+  /v1/assistant/messages/{id}/retry:
+    post:
+      summary: Noch einmal senden (Zustand failed; frische 24 Stunden)
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/Message' } } } }
+        '404': { description: nicht die eigene Frage }
+        '409': { description: question_not_failed }
+  /v1/admin/assistant-access:
+    get:
+      summary: Verwaltung (Administrator) – Zugangsliste und offene Anfragen
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { type: object, properties: { accounts: { type: array, items: { type: object, properties: { userID: { type: string, format: uuid }, name: { type: string } } } }, requests: { type: array, items: { type: object, properties: { id: { type: string, format: uuid }, userID: { type: string, format: uuid }, name: { type: string }, createdAt: { type: string, format: date-time } } } }, runners: { type: array, description: 'eigene Runner mit Fähigkeit assistent', items: { type: object, properties: { deviceID: { type: string, format: uuid }, name: { type: string }, online: { type: boolean }, shared: { type: boolean } } } } } } } } }
+        '403': { description: kein Administrator }
+  /v1/admin/assistant-access/accounts/{userID}:
+    put:
+      summary: Konto freigeben (idempotent, erledigt die offene Anfrage)
+      responses:
+        '200': { description: ok }
+        '404': { description: Konto unbekannt }
+    delete:
+      summary: Eintrag entfernen (Administratoren behalten den Zugang über ihre Rolle)
+      responses:
+        '204': { description: entfernt }
+  /v1/admin/assistant-access/runners/{deviceID}:
+    parameters:
+      - { name: deviceID, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      summary: 'Eigenen Runner für alle Konten der Liste freigeben (§10.6); Administrator auf der Liste'
+      responses:
+        '200': { description: 'freigegeben: {deviceID, name, online, shared: true}' }
+        '403': { description: 'kein Administrator oder selbst nicht auf der Liste' }
+        '404': { description: 'nicht der eigene Runner oder ohne Fähigkeit assistent' }
+    delete:
+      summary: 'Freigabe zurücknehmen; laufende fremde Aufträge bekommen danach 404'
+      responses:
+        '204': { description: zurückgenommen }
+        '404': { description: 'nicht der eigene Runner' }
+  /v1/admin/assistant-access/requests/{id}/decide:
+    post:
+      summary: Anfrage freigeben oder ablehnen
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [approve], properties: { approve: { type: boolean } } } } } }
+      responses:
+        '200': { description: 'entschieden: {approved, userID}' }
+        '404': { description: Anfrage unbekannt }
+  /v1/runner/assistant/claim:
+    post:
+      summary: Nächste Frage abholen (Gerätetoken; Fähigkeit assistent)
+      responses:
+        '200': { description: abgeholt, content: { application/json: { schema: { $ref: '#/components/schemas/Claim' } } } }
+        '204': { description: nichts abzuholen (kein Auftrag, Limit-Wartezeit, Lease eines anderen läuft, Fähigkeit aus) }
+        '401': { description: Gerät unbekannt oder widerrufen }
+  /v1/runner/assistant/jobs/{id}/heartbeat:
+    post:
+      summary: Lease verlängern (60 s); `cancelled: true`, wenn die Frage zurückgezogen wurde
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [generation], properties: { generation: { type: integer } } } } } }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { type: object, properties: { leaseUntil: { type: string, format: date-time }, cancelled: { type: boolean } } } } } }
+        '404': { description: fremdes Konto oder anderes Gerät }
+        '409': { description: stale_generation }
+        '410': { description: job_ended oder lease_lost }
+  /v1/runner/assistant/jobs/{id}/result:
+    post:
+      summary: Ergebnis melden (wiederholbar)
+      description: |
+        `{generation, ok: true, text}` speichert die Antwort (höchstens 4000 Zeichen). `{ok: false, code: "limit", retryAt?}`: der Auftrag
+        wartet bis `retryAt` (ohne Angabe 15 Minuten, höchstens 24 Stunden) und wird dann neu vergeben (Generation + 1).
+        `{ok: false, code: "failed"}`: Frage failed (`error: runner_failed`).
+      responses:
+        '200': { description: 'angenommen: {id, state}' }
+        '400': { description: invalid_text oder invalid_code }
+        '404': { description: fremdes Konto oder anderes Gerät }
+        '409': { description: stale_generation }
+        '410': { description: job_ended (auch zurückgezogen) oder lease_lost }
+components:
+  schemas:
+    Status:
+      type: object
+      properties:
+        available: { type: boolean }
+        runner: { type: string, enum: [online, offline], description: 'eigener oder freigegebener Runner' }
+        requested: { type: boolean }
+        canAskLino: { type: boolean }
+        declined: { type: boolean, description: 'die Anfrage wurde abgelehnt' }
+        paired: { type: boolean, description: 'ein Runner beantwortet dieses Konto (eigener oder freigegebener), erreichbar oder nicht' }
+        notify: { type: boolean, description: 'eine Mitteilung zur Antwort kann dieses Konto erreichen (APNs, Gerät, Kategorie)' }
+    Context:
+      type: object
+      properties:
+        kind: { type: string, enum: [project, task, none] }
+        id: { type: string, format: uuid }
+        label: { type: string }
+    Conversation:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        messageCount: { type: integer }
+        context: { $ref: '#/components/schemas/Context' }
+    Ask:
+      type: object
+      required: [text, clientUUID]
+      properties:
+        conversationID: { type: string, format: uuid }
+        text: { type: string, maxLength: 4000 }
+        clientUUID: { type: string, format: uuid }
+        context:
+          type: object
+          properties:
+            projectID: { type: string, format: uuid }
+            taskID: { type: string, format: uuid }
+            linkedTaskIDs: { type: array, maxItems: 10, items: { type: string, format: uuid } }
+    Source:
+      type: object
+      properties:
+        kind: { type: string, enum: [task, project] }
+        id: { type: string, format: uuid }
+        title: { type: string }
+        projectID: { type: string, format: uuid }
+        date: { type: string }
+    Message:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        conversationID: { type: string, format: uuid }
+        role: { type: string, enum: [user, assistant] }
+        text: { type: string }
+        createdAt: { type: string, format: date-time }
+        state: { type: string, enum: [sent, waiting, answering, answered, failed, cancelled], description: 'Antworten sind immer answered; cancelled nur in der Antwort auf withdraw' }
+        waitReason: { type: string, enum: [runner_offline, limit] }
+        retryAt: { type: string, format: date-time }
+        progress: { type: string, description: 'z. B. „Liest 14 Karten und den Projekt-Chat …“' }
+        error: { type: string, enum: [connection, runner_failed] }
+        sources: { type: array, items: { $ref: '#/components/schemas/Source' } }
+    Claim:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        generation: { type: integer }
+        leaseUntil: { type: string, format: date-time }
+        prompt: { type: string }
+        model: { type: string, nullable: true }
+        maxChars: { type: integer }

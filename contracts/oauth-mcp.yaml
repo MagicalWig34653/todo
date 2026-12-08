@@ -1,11 +1,13 @@
 openapi: 3.1.0
 info:
   title: Todolino OAuth und MCP
-  version: 1.40.0
+  version: 1.41.0
   description: >-
     OAuth-Zustimmung als Browserseite und JSON-API.
     MCP Streamable HTTP mit Initialize-Profil bis 2025-11-25; keine vollständige
     Konformität mit 2026-07-28. Reale Clientkompatibilität separat prüfen.
+    1.41.0 (Karte 29C9D538, additiv): Sprachprofil für Dots unter `/mcp/dot` als eigene Ressource mit eigenen Metadaten,
+    sechs Werkzeugen und höchstens `tasks:read tasks:write`; Protokoll `GET /oauth/grants/{id}/calls`.
     1.40.0 (Karten E0BAE513 und 0843D13A, additiv, Handbuch 1.90.0, contracts/action-requests.yaml 1.4.0, contracts/connections.yaml 1.13.0):
     neue Werkzeuge delete_attachments (attachments:write, eine gebündelte Löschanfrage, alle oder keine), list_deletion_requests (tasks:read)
     und decide_deletion_requests (tasks:write, nur mit Brain-Vollmacht, Zitat Pflicht).
@@ -317,6 +319,41 @@ paths:
     get:
       responses:
         '405': {description: Kein SSE-Stream angeboten.}
+  /.well-known/oauth-protected-resource/mcp/dot:
+    get:
+      summary: Resource metadata of the Dot voice profile (resource `<issuer>/mcp/dot`, scopes tasks:read and tasks:write).
+      responses:
+        "200": { description: Metadata }
+  /mcp/dot:
+    post:
+      summary: >-
+        Voice profile for Dots (card 29C9D538). Same Streamable HTTP and OAuth as /mcp, but its own resource: tokens do not
+        cross. Tools: was_ist_offen, karte_stand (read only), frage_beantworten, review_entscheiden, karte_anlegen (proposal
+        only), ja_speichern (saves after the person's explicit yes, marked "per Dot"). Granted scopes are always limited to
+        tasks:read and tasks:write.
+      responses:
+        "200": { description: JSON-RPC result }
+        "401": { description: Missing, expired or foreign-resource token }
+  /oauth/grants/{id}/calls:
+    get:
+      summary: The person's log of tool calls of one Dot connection, newest first, at most 200.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Calls
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [tool, outcome]
+                  properties:
+                    tool: { type: string }
+                    outcome: { type: string, description: "ok or an error code" }
+                    at: { type: string, format: date-time }
+        "404": { description: Not the person's connection }
 components:
   securitySchemes:
     userSession: {type: http, scheme: bearer, description: Bestehende Login-Session; alternativ SameSite-Sessioncookie mit JSON-/Origin-Prüfung.}
@@ -375,8 +412,9 @@ x-mcp-tools:
   react_to_comment: {scope: 'comments:write', notes: 'Karte 8727B0D2: kleine Reaktion statt Antwort (received, forwarded mit note = an wen, working, done); Argumente: commentID, reaction, note, agentName. Die Reaktionen stehen in list_comments als reactions.'}
   update_comment: {scope: 'comments:write', notes: 'Siehe docs/MCP-PARITAET.md, Stapel 4; Argumente: taskID, commentID, version, body; Löschungen nur als Bestätigungsanfrage.'}
   delete_comment: {scope: 'comments:write', notes: 'Siehe docs/MCP-PARITAET.md, Stapel 4; Argumente: taskID, commentID, version?; Löschungen nur als Bestätigungsanfrage.'}
+  list_chat_threads: {scope: 'projects:read', notes: 'Argumente: projectID, unreadOnly?; Gesprächsliste des Chat-Reiters, siehe contracts/chat.yaml.'}
   list_project_comments: {scope: 'projects:read', notes: 'Siehe docs/MCP-PARITAET.md, Stapel 4; Argumente: projectID, limit?; Löschungen nur als Bestätigungsanfrage.'}
-  add_project_comment: {scope: 'comments:write', notes: 'Siehe docs/MCP-PARITAET.md, Stapel 4; Argumente: projectID, body, idempotencyKey?; Löschungen nur als Bestätigungsanfrage.'}
+  add_project_comment: {scope: 'comments:write', notes: 'Siehe docs/MCP-PARITAET.md, Stapel 4; Argumente: projectID, body, idempotencyKey?; Rolle edit nötig; Löschungen nur als Bestätigungsanfrage.'}
   update_project_comment: {scope: 'comments:write', notes: 'Siehe docs/MCP-PARITAET.md, Stapel 4; Argumente: projectID, commentID, version, body; Löschungen nur als Bestätigungsanfrage.'}
   delete_project_comment: {scope: 'comments:write', notes: 'Siehe docs/MCP-PARITAET.md, Stapel 4; Argumente: projectID, commentID, version?; Löschungen nur als Bestätigungsanfrage.'}
   list_activity: {scope: 'tasks:read', notes: 'Eintraege tragen seit 1.25.0 via (app|web|mcp) und bei mcp viaName, viaConnectionID (ADR 0046); fehlt bei Altdaten. Siehe docs/MCP-PARITAET.md, Stapel 4; Argumente: projectID?, limit?, before?; Löschungen nur als Bestätigungsanfrage.'}

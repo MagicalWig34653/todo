@@ -9,6 +9,13 @@ struct StartConversationRequest: Content {
     var client: String?
     var appVersion: String?
     var network: String?
+    /// Card 18ADA170: a conversation about exactly this question or review (button on the card) instead of the whole agenda.
+    var focus: Focus?
+
+    struct Focus: Content, Equatable {
+        let kind: String
+        let id: UUID
+    }
 }
 
 struct ConversationUsage: Content, Equatable {
@@ -83,6 +90,10 @@ struct VoiceConversationSettingsDTO: Content {
     let usage: ConversationUsage?
     /// Who raises the limit; nil when the person manages it.
     let limitManagedBy: String?
+    /// The server has the OpenAI key (without it a start answers `no_route`).
+    let routeConfigured: Bool
+    /// A Mac runner with the capability `sprache` beat within the last 90 s: the Brain reads the answers soon (card 18ADA170).
+    let brainReachable: Bool
 }
 
 enum ConversationService {
@@ -181,7 +192,7 @@ enum ConversationService {
         // Z0 -> Z1 (route is being chosen) -> Z2 (route chosen): the start answer already carries the route.
         c.state = ConversationState.z0.next(.start)!.next(.routeChosen)!.rawValue
         try await c.save(on: db)
-        try await AgendaService.fix(c, user: user, db: db)
+        do { try await AgendaService.fix(c, user: user, db: db, focus: body.focus) } catch { try? await c.delete(on: db); throw error }
         c.connectMs = Int(Date().timeIntervalSince(now) * 1000)
         try await c.save(on: db)
         return try await dto(c, user: user, config: config, db: db)
@@ -366,6 +377,8 @@ enum ConversationService {
     static func settings(_ user: User, config: SpeechConfig, db: any Database) async throws -> VoiceConversationSettingsDTO {
         let allowed = try await right(user, db: db).allowed
         return VoiceConversationSettingsDTO(allowed: allowed, usage: allowed ? try await usage(user, config: config, db: db) : nil,
-                                            limitManagedBy: try await limitManager(user, db: db))
+                                            limitManagedBy: try await limitManager(user, db: db),
+                                            routeConfigured: config.apiKey != nil,
+                                            brainReachable: try await VoiceService.reachableDevice(owner: user.requireID(), db: db))
     }
 }

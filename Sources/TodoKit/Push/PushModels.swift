@@ -73,6 +73,14 @@ struct PushEvent: Codable, Equatable, Sendable {
     var version: Int? = nil
 }
 
+/// Outbox payload of category `assistant` (Chat 10b, §10.7/§10.10): ids only, never a question or an answer.
+struct PushAssistantEvent: Codable, Equatable, Sendable {
+    var kind = "assistant"
+    /// `answer` (subject: job) | `request` | `decision` (subject: access request)
+    var event: String
+    var subjectID: UUID
+}
+
 /// Outbox payload of category `daily_brief`: only the day (UTC, yyyy-MM-dd); the line is computed when sending.
 struct PushDailyBriefEvent: Codable, Equatable, Sendable {
     var day: String
@@ -88,12 +96,30 @@ struct PushDailyBriefEvent: Codable, Equatable, Sendable {
 /// Outbox payload of category `confirmations` (ADR 0026): only the request id.
 struct PushConfirmationEvent: Codable, Equatable, Sendable { var subjectID: UUID }
 
+/// Outbox payload for a message in the project chat (no card, so not a `PushEvent`). `subjectID` is the project comment;
+/// `mention` says whether the recipient was named (category `mentions`) or opted in for the project (category `comments`).
+struct PushChatEvent: Codable, Equatable, Sendable {
+    var kind: String = "chat"
+    var projectID: UUID
+    var subjectID: UUID
+    var mention: Bool
+}
+
+/// Outbox payload for a role request from the project chat (category `confirmations`). `subjectID` is the request row;
+/// `role` is the role asked for, so a request that changed in between is not announced with the old one.
+struct PushRoleEvent: Codable, Equatable, Sendable {
+    var kind: String = "role_request"
+    var projectID: UUID
+    var subjectID: UUID
+    var role: String
+}
+
 enum PushCategory: String, CaseIterable, Sendable {
-    case reminders, agentQuestions = "agent_questions", agentReviews = "agent_reviews", assignments, comments, confirmations
+    case reminders, agentQuestions = "agent_questions", agentReviews = "agent_reviews", assignments, comments, confirmations, mentions, assistant
     case dailyBrief = "daily_brief"
     static let defaults: [String: Bool] = [
-        "reminders": true, "agent_questions": true, "agent_reviews": true, "assignments": false, "comments": false, "confirmations": true,
-        "daily_brief": false,
+        "reminders": true, "agent_questions": true, "agent_reviews": true, "assignments": false, "comments": true, "confirmations": true,
+        "daily_brief": false, "mentions": true, "assistant": true,
     ]
     static let defaultDailyBriefHour = 8
 }

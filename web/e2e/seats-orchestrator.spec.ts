@@ -16,9 +16,17 @@ test.use({ serviceWorkers: 'block' });
 const SHOTS = process.env.E2E_SEATS_SITUATION_SHOTS ?? '';
 const json = { headers: { 'Content-Type': 'application/json' } };
 const MIN = 60_000;
-const at = (offsetMs: number) => new Date(Date.now() + offsetMs).toISOString();
+// Every time in a report and every expected clock time derives from ONE instant, taken when the report is built. Reading
+// Date.now() again at assertion time made "Zug beendet 11:21" vs. expected 11:22 whenever a minute turned in between (CI 47645142687).
+let base = Date.now();
+const at = (offsetMs: number) => new Date(base + offsetMs).toISOString();
 /** "HH:MM" in the browser's zone, like the orchestrator's history lines. */
-const hm = (offsetMs: number) => new Date(Date.now() + offsetMs).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+// Like the page: the clock time alone for today, with the date for an earlier day (red in CI shortly after midnight).
+const hm = (offsetMs: number) => {
+	const d = new Date(base + offsetMs);
+	const earlier = d.toDateString() !== new Date(base).toDateString();
+	return d.toLocaleString('de-DE', { ...(earlier ? { day: '2-digit', month: '2-digit' } : {}), hour: '2-digit', minute: '2-digit' });
+};
 
 let lino: Page;
 let vaty: Page;
@@ -49,6 +57,7 @@ const short = (id: string) => id.slice(0, 8).toUpperCase();
  * Seats: 5 busy tiles + 19 hidden busy + 1 free + 1 blocked = 26; header.verdicts counts jobs (25 + 14 + 1), as tools/seats.py does.
  */
 function orchestratorReport({ idle = true, lino: withOrders = true, reason = true } = {}): Obj {
+	base = Date.now();
 	const todolino = { project: open.name, projectID: open.id };
 	const seat = (key: string, extra: Obj): Obj => ({ kind: 'claude', state: 'running', ...todolino, card: short(cards[key]!), taskID: cards[key], ...extra });
 	return {
@@ -306,7 +315,10 @@ test('a tile says what runs now, since when, last active as clock time, the verd
 	await expect(history.getByTestId('seat-history-step').first()).toBeHidden();
 	await history.locator('summary').focus();
 	await lino.keyboard.press('Enter');
-	await expect(history.getByTestId('seat-history-step')).toHaveText([`${hm(-59 * MIN)}CI grün`, `${hm(-57 * MIN)}Commit`, `${hm(-57 * MIN)}Push`]);
+	// With a date the time column is wider and the text gets a space before the step.
+	await expect(history.getByTestId('seat-history-step')).toHaveText(
+		([[-59, 'CI grün'], [-57, 'Commit'], [-57, 'Push']] as const).map(([min, step]) => new RegExp(`^${hm(min * MIN).replaceAll('.', '\\.')} ?${step}$`))
+	);
 
 	await expect(tile(lino, 'Konto #1 (extra 2)').getByTestId('seat-verdict')).toHaveText(/hängt seit 3\d Min\.$/);
 	await expect(tile(lino, 'Konto #1 (extra 2)').getByTestId('seat-verdict')).toHaveClass(/text-red-700/);

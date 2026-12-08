@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
 	import { t } from '#lib/i18n/index.js';
-	import { capsuleTone, euro, euroSpoken, phase, routeName, type PhoneFailure } from '#lib/phoneCall.js';
+	import { capsuleTone, euro, euroSpoken, phase, routeName, type PhoneFailure, type PhoneFocus } from '#lib/phoneCall.js';
 	import { PhoneSession } from '#lib/phoneSession.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import Cloud from '@lucide/svelte/icons/cloud';
@@ -26,9 +26,9 @@
 	 * OpenAI). Covers the brain view; title and duration on top, the route capsule below, hints, the status in the middle with
 	 * the current agenda entry, three round buttons at the bottom. `onclose` returns to #brain.
 	 */
-	let { onclose }: { onclose: () => void } = $props();
+	let { onclose, focus }: { onclose: () => void; focus?: PhoneFocus } = $props();
 
-	const call = new PhoneSession();
+	let call = $state(new PhoneSession());
 	const view = $derived(call.view);
 	const now = $derived(phase(view));
 	const ended = $derived(now === 'ended');
@@ -75,7 +75,7 @@
 	let tick: ReturnType<typeof setInterval> | undefined;
 	onMount(() => {
 		root?.focus();
-		void call.start();
+		void call.start(focus);
 		// The duration starts with Z2 (concept 3.2, Ladezustand).
 		tick = setInterval(() => {
 			if (!ended && now !== 'connecting') seconds += 1;
@@ -88,6 +88,14 @@
 		clearInterval(tick);
 		call.close();
 	});
+
+	/** After a failure: a fresh call, same screen. */
+	function retry() {
+		call.close();
+		call = new PhoneSession();
+		seconds = 0;
+		void call.start();
+	}
 
 	async function sendTyped() {
 		const text = typed;
@@ -103,7 +111,7 @@
 
 <div
 	bind:this={root}
-	class="bg-background fixed inset-0 z-50 flex flex-col overflow-y-auto outline-none"
+	class="bg-background fixed inset-0 z-[70] flex flex-col overflow-y-auto outline-none"
 	role="dialog"
 	aria-modal="true"
 	aria-labelledby="phone-title"
@@ -178,9 +186,12 @@
 			{#if ended}
 				<div class="flex w-full flex-col items-center gap-3 pt-6 text-center" data-testid="phone-ended">
 					{#if view.failure}
-						<TriangleAlert class="text-call size-11" aria-hidden="true" />
-						<h3 class="text-lg font-semibold">{t('phone.ended.title')}</h3>
+						<TriangleAlert class="text-warning-ink size-11" aria-hidden="true" />
+						<h3 class="text-lg font-semibold" data-testid="phone-failure-title">{t(`phone.failure.title.${view.failure}`)}</h3>
 						<p class="max-w-md" role="alert" data-testid="phone-failure">{failureText(view.failure)}</p>
+						{#if view.failureDetail}
+							<p class="text-muted-foreground text-sm select-text" data-testid="phone-failure-detail">{t('phone.failure.detail', { detail: view.failureDetail })}</p>
+						{/if}
 					{:else}
 						<PhoneOff class="text-call size-11" aria-hidden="true" />
 						<h3 class="text-lg font-semibold">{t('phone.ended.title')}</h3>
@@ -200,7 +211,15 @@
 						aria-hidden="true"
 					/>
 					<p class="text-center text-base font-semibold" role="status" aria-live="polite" data-testid="phone-status">{status.text}</p>
+					<p class="text-muted-foreground text-center text-[13px]" data-testid="phone-hint-ask">{t('phone.hint.ask')}</p>
 				</div>
+
+				{#if view.answer}
+					<article class="bg-card shadow-card flex w-full flex-col gap-1.5 rounded-2xl border p-4 [overflow-wrap:anywhere]" data-testid="phone-answer">
+						<p class="text-muted-foreground text-[13px] font-semibold">{t('phone.answer')}</p>
+						<p class="whitespace-pre-wrap">{view.answer}</p>
+					</article>
+				{/if}
 
 				{#if view.item}
 					{@const item = view.item}
@@ -263,7 +282,17 @@
 		</div>
 
 		{#if ended}
-			<Button size="lg" class="w-full" onclick={onclose}>{t('phone.done')}</Button>
+			{#if view.failure}
+				<!-- Same two ways as the app: retry (not without the right, against an old server or without a sign-in) and write. -->
+				{@const canRetry = view.failure !== 'notAllowed' && view.failure !== 'serverTooOld' && view.failure !== 'signedOut'}
+				{#if canRetry}
+					<Button size="lg" class="w-full" data-testid="phone-retry" onclick={retry}>{t('phone.retry')}</Button>
+				{/if}
+				<!-- Signed out nothing can be written, so that screen only closes. -->
+				<Button size="lg" variant={canRetry ? 'outline' : 'default'} class="w-full" onclick={onclose}>{t(view.failure === 'signedOut' ? 'phone.done' : 'phone.write')}</Button>
+			{:else}
+				<Button size="lg" class="w-full" onclick={onclose}>{t('phone.done')}</Button>
+			{/if}
 		{:else}
 			{#if typing}
 				<form class="flex items-end gap-2" onsubmit={(e) => { e.preventDefault(); void sendTyped(); }}>

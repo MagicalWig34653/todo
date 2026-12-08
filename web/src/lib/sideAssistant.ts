@@ -1,0 +1,140 @@
+import type { AssistantAdminOverview, AssistantChatMessage, AssistantChatStatus, AssistantConversationSummary, AssistantSendBody, AssistantSource } from './api.js';
+import type { AdminUser } from './adminSettings.js';
+import { chatTime, clockTime } from './chat.js';
+import { parseRefs } from './chatRefs.js';
+import { t } from './i18n/index.js';
+
+/**
+ * Assistant in the sidebar (concept 10.4, 10.12; spec 10b): pure rules and wording, the components only render them.
+ * The server decides access and builds the prompt; nothing here replaces a check.
+ */
+export const MAX_TEXT = 4000;
+export const textTooLong = (text: string): boolean => text.length > MAX_TEXT;
+
+// ---- context ("Bezieht sich auf") ---------------------------------------------------------------------------------------
+export type AssistantContext =
+	| { kind: 'none' }
+	| { kind: 'project'; projectID: string; label: string }
+	| { kind: 'task'; id: string; projectID: string | null; label: string };
+
+/** What the current view gives the assistant: the open card wins over the open project. */
+export function deriveContext(input: { project: { id: string; name: string } | null; card: { id: string; title: string; projectID?: string | null } | null }): AssistantContext {
+	if (input.card) return { kind: 'task', id: input.card.id, projectID: input.card.projectID ?? input.project?.id ?? null, label: input.card.title };
+	if (input.project) return { kind: 'project', projectID: input.project.id, label: input.project.name };
+	return { kind: 'none' };
+}
+/** Same view, same key: a context the person detached stays detached until the view changes. */
+export const contextKey = (c: AssistantContext): string => (c.kind === 'none' ? 'none' : c.kind === 'project' ? `project:${c.projectID}` : `task:${c.id}`);
+export function contextLine(c: AssistantContext): string | null {
+	if (c.kind === 'none') return null;
+	return t(c.kind === 'project' ? 'assistantChat.context.project' : 'assistantChat.context.task', { name: c.label });
+}
+/** Context of the request: the view plus the cards linked with `#` in the text (other than the open card itself). */
+export function contextPayload(c: AssistantContext, text: string): { projectID?: string; taskID?: string; linkedTaskIDs?: string[] } | undefined {
+	const own = c.kind === 'task' ? c.id.toLowerCase() : null;
+	const linked: string[] = [];
+	for (const s of parseRefs(text)) {
+		if (s.kind === 'card' && s.id.toLowerCase() !== own && !linked.some((x) => x.toLowerCase() === s.id.toLowerCase())) linked.push(s.id);
+	}
+	const out: { projectID?: string; taskID?: string; linkedTaskIDs?: string[] } = {};
+	if (c.kind === 'project') out.projectID = c.projectID;
+	if (c.kind === 'task') {
+		if (c.projectID) out.projectID = c.projectID;
+		out.taskID = c.id;
+	}
+	if (linked.length > 0) out.linkedTaskIDs = linked;
+	return Object.keys(out).length > 0 ? out : undefined;
+}
+
+export function sendBody(input: { text: string; conversationID: string | null; clientUUID: string; context: AssistantContext }): AssistantSendBody {
+	const text = input.text.trim();
+	const context = contextPayload(input.context, text);
+	return { text, ...(input.conversationID ? { conversationID: input.conversationID } : {}), clientUUID: input.clientUUID, ...(context ? { context } : {}) };
+}
+
+// ---- panel state ------------------------------------------------------------------------------------------------------
+export type PanelView = 'loading' | 'blocked' | 'ready';
+export const panelView = (s: AssistantChatStatus | null): PanelView => (s === null ? 'loading' : s.available ? 'ready' : 'blocked');
+/** "Bei Lino anfragen" -> "Angefragt · Lino wurde benachrichtigt"; none when the server says nobody can be asked. */
+export function requestStep(s: AssistantChatStatus, justAsked: boolean): 'ask' | 'asked' | 'declined' | 'none' {
+	if (s.declined) return 'declined';
+	if (justAsked || s.requested) return 'asked';
+	return s.canAskLino ? 'ask' : 'none';
+}
+/** The line and the placeholder follow the same truth as the box above them (`waiting` = the open question waits for the runner). */
+const runnerAway = (s: AssistantChatStatus, waiting: boolean) => waiting || s.runner === 'offline';
+export const composerHint = (s: AssistantChatStatus, waiting: boolean): string =>
+	t(!runnerAway(s, waiting) ? 'assistantChat.hint.online' : s.paired ? 'assistantChat.hint.offline' : 'assistantChat.hint.unpaired');
+export const composerPlaceholder = (waiting: boolean): string => t(waiting ? 'assistantChat.placeholderWaiting' : 'assistantChat.placeholder');
+/** Box under a waiting question: runner away, or no runner for this account at all. A notification is only named when it can arrive. */
+export function runnerBox(s: AssistantChatStatus, isAdmin: boolean): { title: string; body: string } {
+	const unpaired = !s.paired;
+	const body = t(unpaired ? (isAdmin ? 'assistantChat.unpaired.bodyAdmin' : 'assistantChat.unpaired.body') : 'assistantChat.runnerOffline.body');
+	return {
+		title: t(unpaired ? 'assistantChat.unpaired.title' : 'assistantChat.runnerOffline.title'),
+		body: s.notify ? `${body} ${t('assistantChat.notifyThen')}` : body
+	};
+}
+
+// ---- an open question -------------------------------------------------------------------------------------------------
+export type MessageNotice = { kind: 'working'; text: string } | { kind: 'runnerOffline' } | { kind: 'limit'; time: string } | { kind: 'failed'; runner?: boolean };
+const isQuestion = (m: AssistantChatMessage) => m.role === 'user';
+/** The box under a question that has no answer yet; null for answers and answered questions. */
+export function messageNotice(m: AssistantChatMessage): MessageNotice | null {
+	if (!isQuestion(m)) return null;
+	if (m.state === 'sent' || m.state === 'answering') return { kind: 'working', text: m.progress?.trim() || t('assistantChat.working') };
+	if (m.state === 'waiting') return m.waitReason === 'limit' ? { kind: 'limit', time: clockTime(m.retryAt) } : { kind: 'runnerOffline' };
+	if (m.state === 'failed') return m.error === 'runner_failed' ? { kind: 'failed', runner: true } : { kind: 'failed' };
+	return null;
+}
+export const limitText = (time: string): string =>
+	[t('assistantChat.limit.title'), t('assistantChat.limit.body'), time ? t('assistantChat.limit.from', { time }) : '', t('assistantChat.limit.saved')].filter(Boolean).join(' ');
+/** Withdrawing (and "Abbrechen") is for the own question while it waits or is being answered. */
+export const canWithdraw = (m: AssistantChatMessage): boolean => isQuestion(m) && (m.state === 'waiting' || m.state === 'answering');
+/** The server answers later: the conversation reloads every few seconds while a question is open. */
+export const needsPolling = (messages: readonly AssistantChatMessage[]): boolean => messages.some((m) => isQuestion(m) && ['sent', 'waiting', 'answering'].includes(m.state));
+/** The last message if it is a question without an answer (the one that carries the notice), else null. */
+export function pendingQuestion(messages: readonly AssistantChatMessage[]): AssistantChatMessage | null {
+	const last = messages.at(-1);
+	return last && isQuestion(last) && last.state !== 'answered' ? last : null;
+}
+/** Screen-reader line for answers that appeared since `known`; null for the first load or nothing new. */
+export function announceAnswers(known: readonly AssistantChatMessage[] | null, next: readonly AssistantChatMessage[]): string | null {
+	if (!known) return null;
+	const seen = new Set(known.map((m) => m.id));
+	return next.some((m) => m.role === 'assistant' && !seen.has(m.id)) ? t('assistantChat.announce.answer') : null;
+}
+
+// ---- empty conversation ---------------------------------------------------------------------------------------------
+/** Three questions to tap; they follow the view the assistant is looking at. */
+export function suggestions(c: AssistantContext): string[] {
+	if (c.kind === 'task') return [t('assistantChat.suggest.summaryCard'), t('assistantChat.suggest.open'), t('assistantChat.suggest.today')];
+	if (c.kind === 'project') return [t('assistantChat.suggest.today'), t('assistantChat.suggest.summaryProject', { name: c.label }), t('assistantChat.suggest.overdue')];
+	return [t('assistantChat.suggest.today'), t('assistantChat.suggest.overdue'), t('assistantChat.suggest.week')];
+}
+
+// ---- sources, earlier conversations -----------------------------------------------------------------------------------
+const shortDate = (value: string | null | undefined): string => {
+	const m = value ? /^(\d{4})-(\d{2})-(\d{2})/.exec(value) : null;
+	return m ? `${Number(m[3])}.${Number(m[2])}.` : '';
+};
+export function sourceLabel(s: Pick<AssistantSource, 'kind' | 'title' | 'date'> & Partial<AssistantSource>): string {
+	if (s.kind === 'task') return `# ${s.title}`;
+	const date = shortDate(s.date);
+	return date ? t('assistantChat.sourceProjectChatDate', { date }) : t('assistantChat.sourceProjectChat');
+}
+export function conversationLine(c: AssistantConversationSummary, now = new Date()): string {
+	const label = c.context.label?.trim();
+	const where = c.context.kind === 'none' || !label ? t('assistantChat.history.allProjects') : t(c.context.kind === 'task' ? 'assistantChat.context.task' : 'assistantChat.context.project', { name: label });
+	const count = c.messageCount === 1 ? t('assistantChat.history.messageOne') : t('assistantChat.history.messageMany', { count: c.messageCount });
+	return [chatTime(c.updatedAt, now), where, count].filter(Boolean).join(' · ');
+}
+
+// ---- administration ---------------------------------------------------------------------------------------------------
+/** Accounts that can still be entered: active and not in the list yet. */
+export function grantableUsers(users: readonly AdminUser[], accounts: AssistantAdminOverview['accounts']): AdminUser[] {
+	const has = new Set(accounts.map((a) => a.userID.toLowerCase()));
+	return users
+		.filter((u) => !has.has(u.id.toLowerCase()) && (u.status ?? 'active') === 'active')
+		.sort((a, b) => a.displayName.localeCompare(b.displayName, 'de'));
+}

@@ -47,7 +47,7 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 	await page.getByTestId('display-menu').click();
 	await page.getByTestId('mode-management').click();
 	await page.keyboard.press('Escape');
-	await expect(page.getByTestId('project-tabs').getByRole('tab')).toHaveText(['Aufgaben', 'Überblick', 'Deploy']);
+	await expect(page.getByTestId('project-tabs').getByRole('tab')).toHaveText(['Aufgaben', 'Überblick', 'Chat', 'Deploy']);
 	const view = page.getByTestId('deploy-tab');
 	const mainPage = page;
 	const transfer = view.getByTestId('deploy-transfer');

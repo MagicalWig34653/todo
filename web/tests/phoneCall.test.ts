@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
 	capsuleTone,
+	entryState,
 	euro,
 	euroSpoken,
+	failureDetail,
 	failureOf,
 	fromPCM16Base64,
 	initialView,
+	lostFailure,
 	phase,
 	reduce,
 	resample,
@@ -33,6 +36,13 @@ describe('phone call state (card C40D42B2)', () => {
 		expect(at('Z10')).toBe('reconnecting');
 		expect(at('Z8')).toBe('ended');
 		expect(at('Z11')).toBe('ended');
+	});
+
+	it('shows the text of a free answer until the next entry', () => {
+		const v = reduce(initialView(), { type: 'answer', text: 'Zwei Karten laufen.' });
+		expect(v.answer).toBe('Zwei Karten laufen.');
+		expect(reduce(v, { type: 'answer', text: 7 })).toBe(v);
+		expect(reduce(v, { type: 'item', kind: 'question', id: '1', text: 'Welche?' }).answer).toBeNull();
 	});
 
 	it('ignores unknown states and messages', () => {
@@ -100,7 +110,27 @@ describe('phone call state (card C40D42B2)', () => {
 		expect(failureOf(403, 'voice_not_allowed')).toBe('notAllowed');
 		expect(failureOf(409, 'no_route')).toBe('noRoute');
 		expect(failureOf(404)).toBe('serverTooOld');
-		expect(failureOf(500)).toBe('unreachable');
+		// 0612 (AB95EE20): an answer with an error is not „Server nicht erreichbar“; the status goes with it.
+		expect(failureOf(500)).toBe('refused');
+		expect(failureOf(502)).toBe('refused');
+		expect(failureOf(401)).toBe('signedOut');
+		expect(failureOf(0)).toBe('unreachable');
+		expect(failureDetail(503)).toBe('Code 503');
+		expect(failureDetail(0)).toBeNull();
+		expect(failureDetail(401)).toBeNull();
+	});
+
+	it('a server that could not reach OpenAI ends the call with a failure the person sees', () => {
+		const ended = reduce(initialView(), { type: 'ended', reason: 'fehler' });
+		expect(ended.failure).toBe('provider');
+		expect(ended.state).toBe('Z11');
+		expect(reduce(initialView(), { type: 'ended', reason: 'person' }).failure).toBeNull();
+		expect(reduce(initialView(), { type: 'ended', reason: 'grenze' }).failure).toBeNull();
+	});
+
+	it('a channel that never said anything is a blocked channel, one that talked and dropped is a disconnect', () => {
+		expect(lostFailure(false)).toBe('streamBlocked');
+		expect(lostFailure(true)).toBe('disconnected');
 	});
 
 	it('stream URL follows the page scheme', () => {
@@ -116,4 +146,16 @@ describe('phone call state (card C40D42B2)', () => {
 		expect(resample(new Float32Array(4800), 48000, 24000).length).toBe(2400);
 		expect(fromPCM16Base64(toPCM16Base64(new Float32Array(960), 48000)).length).toBe(480);
 	});
+});
+
+describe('entryState (entry "Mit dem Brain sprechen", card 18ADA170)', () => {
+	const ok = { allowed: true, routeConfigured: true, brainReachable: true, usage: { usedCents: 0, limitCents: 500, warning: false, reached: false, label: '0 € von 5 €' } };
+	it('is ready while loading or unknown: the start names the reason', () => expect(entryState(null)).toBe('ready'));
+	it('is ready with the right, the key and room left', () => expect(entryState(ok)).toBe('ready'));
+	it('says notAllowed first, then noRoute, then limitReached', () => {
+		expect(entryState({ ...ok, allowed: false, routeConfigured: false })).toBe('notAllowed');
+		expect(entryState({ ...ok, routeConfigured: false })).toBe('noRoute');
+		expect(entryState({ ...ok, usage: { ...ok.usage, reached: true } })).toBe('limitReached');
+	});
+	it('does not block when only the Mac is away', () => expect(entryState({ ...ok, brainReachable: false })).toBe('ready'));
 });

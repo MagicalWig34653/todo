@@ -282,6 +282,16 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Einklappen von Dateien geht überall über `FoldToggle` mit dem Wort „Übrige …“; gezählt werden nur Dateien, die die offene Review nicht nennt.
 - Grund: Am Handy laden Browser ein PDF herunter oder zeigen eingebettet nur die erste Seite; die Standalone-PWA verlässt man mit einem neuen Tab. Ein eingebettetes PDF bräuchte dazu eine gelockerte Sandbox-CSP an der Download-Route. Eine Einklapp-Bedienung statt zwei vermeidet widersprüchliche Zahlen (Abnahme B3).
 
+## Runner-Lauf bekommt ein kurzlebiges MCP-Token, Weg A (05.12.2026, Karte C68A66E3)
+
+- Entscheidung:
+  - Lino (18:22, Frage F4D0FDD9): Der Server stellt je Lauf ein MCP-Token aus; der Runner reicht es an Claude Code weiter. Kein dauerhaftes Token auf dem Mac, keine eigene Anmeldung von Claude.
+  - Das Token kommt einmalig in der Antwort auf den Claim (`Run.mcpToken`, `contracts/agents.yaml`). Technisch ein gewöhnliches Access-Token eines verborgenen `OAuthGrant` (`oauth_grants.run_id`, Client „Todolino Runner“): `/mcp` und alle Werkzeuge bleiben unverändert, kein zweiter Authentifizierungsweg.
+  - Reichweite: nur das Projekt des Auftrags (`explicitProjects`), Rechte der Person des Geräts, Scopes ohne `account:*`, `sharing:*`, `teams:*`, `admin:*`, `projects:write`, `filters:write`.
+  - Laufzeit: höchstens 12 h, ohne Refresh-Token; zusätzlich prüft jede `/mcp`-Anfrage den Lauf (`RunMCPToken.isLive`): Lauf beendet, Auftrag nicht mehr offen (Stopp, Abbruch, Eigentümerwechsel), Gerät gesperrt, Grant widerrufen (`OAuthRevocation.run`) oder Token abgelaufen ergibt 401.
+  - Run-Grants erscheinen nicht in der Verbindungsliste, im Teilen-Dialog und in der Brain-Verwaltung (`run_id` nicht leer wird gefiltert).
+- Grund: Lauf und Projekt als Bindung begrenzen den Schaden eines abgegriffenen Tokens; der vorhandene Grant-Pfad liefert Rechteprüfung, Projektbegrenzung und Widerruf ohne neue Logik. Der Runner-Teil (Token an Claude Code übergeben) folgt als eigene Karte im Apple-Repo.
+
 ## Eingangsbestätigung ist eine Reaktion, keine Antwort (05.12.2026, Karte 8727B0D2)
 
 - Entscheidung:
@@ -336,12 +346,167 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Der Knopf in der Sperr-Box heißt „Zusammengeführt? Neu vorschlagen“ und steht bei jeder Sperre mit Server-Änderung, auch ohne offenen PR (nach dem Merge ist der Plan noch derselbe, der Knopf ist der Weg weiter). Keine zweite Lösung: derselbe `repropose`-Weg.
 - Grund: „Als Pull Request holen“ öffnet den PR gegen den Standard-Branch. Vom alten Branch geplant, fehlte der Merge im neuen Vorschlag, die Sperre kam wieder (N1).
 
+## Agent zieht eigene Anfragen zurück (06.12.2026, Karte 5E80AD8D)
+
+- Entscheidung:
+  - MCP `withdraw_action_request {id}`: nur Anfragen der eigenen Verbindung (fremde: `not_found`), nur `pending` (sonst `not_pending`), danach Zustand `withdrawn` (Textspalte, **keine Migration**, Rückwärtsweg: Wert bleibt harmlos). Erneutes Zurückziehen ist unschädlich; Bestätigen/Ablehnen danach ist `409 already_decided`. Verbindungs-Anmeldung wertet `withdrawn` wie abgelehnt. Kein REST-Pfad: die Person entscheidet über confirm/reject.
+  - **Keine zweite Sammelanfrage:** Die Bündelung gibt es seit Karte E0BAE513 (Löschanfragen je Verbindung, Karte und Art, `DeletionBundles`); ein erster Entwurf mit eigener Sammelzeile wurde deshalb verworfen. Bündel und Zähler zeigen nur `pending`, zurückgezogene verschwinden also von selbst.
+  - Keine Obergrenze offener Anfragen (im Auftrag optional): Das Bündel entschärft die Flut, ein hartes Limit würde Agenten Aufgaben verwehren.
+- Offen: Kartenübergreifendes Bündeln wäre eine Erweiterung von `DeletionBundles`, nur auf Wunsch des Brains.
+- Grund: Die Brain-Verbindung hatte 49 offene `delete_attachment`-Anfragen, die der Agent nicht zurücknehmen konnte.
+
 ## Flaky ProjectGroupTests: MariaDB-Sperrreihenfolge (06.12.2026, Karte 37502186)
 
 - Entscheidung:
   - `BrainMandateService.grant` liest das Mandat per `FOR UPDATE` (`lockedMandate`) statt plain lesen + sperren: ein plain Read öffnet den Snapshot, und die Grant-Zeile (bei jedem Aufruf der Verbindung `lastUsedAt` geändert) schlug danach mit Fehler 1020 fehl.
   - `ConnectionService.record` sperrt erst die User-Zeile, dann die Grant-Zeile (wie Mandat/Zugriffsänderung); vorher Deadlock (Grant -> User-FK) gegen `PUT /v1/settings/brain-mandate`.
 - Grund: Test blieb rot unter Last; Ursache im Produktcode, Test unverändert. Belege: 20/20 grün auf MariaDB 13.1 (Snapshot-Isolation an), vorher 1020 reproduziert.
+
+## Telefon: Einstieg „Mit dem Brain sprechen“ (06.12.2026, Karte 18ADA170, Auftrag f-2fd85630)
+
+- Entscheidung:
+  - Eintritt in der PWA: fester Knopf in der Seitenleiste (Desktop), in der Kopfzeile (Handy, jede Ansicht) und an jeder offenen Rückfrage („nur diese Frage“). In der App: fester Knopf über dem Tab-Balken jeder Tab-Wurzel und an offenen Rückfragen.
+  - Sichtbare Zustände statt Verstecken, Reihenfolge: nicht freigeschaltet, Server nicht eingerichtet, Monatsgrenze erreicht, bereit. „Mac offline“ blockiert nicht: Hinweis neben dem Knopf (Brain liest die Antworten später). Konzept 046BF783 Variante A.
+  - Kopfzeile statt Tab: die Handy-Tab-Leiste hat vier feste Ziele; ein fünfter Tab würde Navigation und Gespräch vermischen.
+  - `POST /v1/voice/conversations` nimmt optional `focus {kind,id}`; die Tagesordnung enthält dann genau diese Frage (404 wenn nicht sichtbar, übersprungen bei lokalen Kubus-Fragen). `GET /v1/me/voice-conversation` meldet zusätzlich `routeConfigured` und `brainReachable`.
+  - Offene Karten (großer Dialog) setzen den Rest der Seite auf `inert`; Zustimmung, Erklärung und Gespräch werden deshalb spät eingehängt und per `portal.ts` an `body` gehängt (z-70).
+- Grund: Lino 6.12.: „Erstmal ist die Funktion komplett versteckt, auch in der PWA.“ Eine technische Frage, kein Konzeptentscheid, deshalb nicht als Rückfrage gestellt.
+
+## Telefon: Fehlerarten statt einer Sammelmeldung (06.12.2026, Karte AB95EE20)
+
+- Entscheidung: Beim Gesprächsstart unterscheiden App und PWA „nicht erreichbar“ (kein Netz), „Server lehnt ab“ (mit Code), „Kanal kommt nicht durch“ und „Server erreicht OpenAI nicht“. Der Code wird als „Technik: Code 502“ gezeigt, nie Serverantworttext.
+- Grund: Eine einzige Meldung machte die Ursache bei Linos Test unsichtbar. Der Live-Befund bleibt offen, bis eine Sitzung ihn zeigt.
+
+## Telefon: kein Neuversuch ohne Anmeldung, Titel je Fehlerart, keine Fachwörter (06.12.2026, Karte EC801178, Abnahme f-080b9ae2)
+
+- Entscheidung: Ein 401 beim Gesprächsstart heißt „Nicht mehr angemeldet“ und schickt zur Anmeldung. Ein Neuversuch wird nach jedem Fehler angeboten, außer ohne Recht, bei altem Server und ohne Anmeldung (PWA und App gleich). Die Fehlerseite hat je Fehlerart einen eigenen Titel; Fachwörter (WebSocket, Proxy, Vorschaltung) stehen nicht im Text, der Code bleibt als „Technik: Code …“.
+- Grund: Die Funktion ist für alle Nutzer, nicht für Betreiber. Ein 401 ist keine Serverstörung, ein Neuversuch hilft dort nicht.
+
+## Reiter „Chat“ im Projekt (06.12.2026, Karte 1E22D7E9, Baukarte 10a PWA, ADR 0050)
+
+- Entscheidung:
+  - Der Reiter „Chat“ ist der eine Ort für Projekt-Chat und Kartengespräche. Kopfknopf „Kommentare“ und Kommentar-Dialog entfallen; `/project/<id>/comments` leitet auf `/chat` um.
+  - Projekt-Chat schreiben ab „Bearbeiten“ (Linos Antwort 4.12.), Kartengespräche ab „Kommentieren“, Rückfragen sieht jede Rolle. Der Server erzwingt es (`ProjectCommentService.create`).
+  - Gelesen-Stand je Konto und Gespräch (`chat_reads`), Basis `chat_baseline`: beim Ausrollen ist nichts „neu“.
+  - Verweise im Text als `#[Titel](task:<id>)` und `@[Name](user:<id>)`; `@` löst die Mitteilung aus (Kategorie `mentions`, Standard an). Antworten in eigenen Kartengesprächen: Kategorie `comments` jetzt Standard an. Projekt-Chat je Projekt zuschaltbar (`chat_prefs`).
+  - Vertrag `contracts/chat.yaml`; MCP `list_chat_threads`.
+- Grund: Linos sieben Antworten vom 4.12. (Konzept §10.0). Eine Rechteprüfung auf dem Server, keine zweite in der PWA.
+- Offen: „Rolle ‚Bearbeiten‘/‚Kommentieren‘ anfragen“ fehlt; es gibt noch keinen Anfrageweg für Rollen im Server (nur der Hinweistext steht da).
+
+## Rollenanfragen: Push an die Verwaltung (07.12.2026, Karte F62DE324, Frage F7C6CC0F)
+
+- Entscheidung:
+  - Wer das Projekt verwaltet, bekommt eine Push-Mitteilung (nie die anfragende Person). Das ersetzt „keine Push-Mitteilung“ in den Chat-10a-Einträgen unten. Die Zeile „Jetzt“ bleibt (Frage 013114EF).
+  - Schalter ist die vorhandene Kategorie „Bestätigungen“.
+  - „Inhalte anzeigen“ gilt (07.12.2026, Frage B547FA58): aus = nur „Eine Rollenanfrage wartet auf dich“, an = Person, Projekt und Rolle. Grund: Linos Antwort; Sperrbildschirm und Apples Server sehen ohne Zustimmung keine Namen (ADR 0021).
+  - Tipp öffnet in der heutigen App das Projekt (dort „Freigaben“); „Für dich“ der App kennt die Rollenkarte noch nicht (ADR 0021 Nachtrag).
+- Grund: Linos Antwort 7.12.; kein neuer Schalter und kein neuer Rechteweg.
+
+## Chat 10a Nachbesserung 2. Runde (07.12.2026, Abnahme f-da2e60b0, N1–N7)
+
+- Rollenanfragen erscheinen der Verwaltung (Rolle „manage“) als Karte in „Für dich › Braucht dich“ mit „Rolle vergeben“ (bestehender Grant-Weg) und „Ablehnen“; weiter keine Push-Mitteilung (offen, wie bei Zugriffsanfragen); die Zahl am Eintrag „Für dich“ und „n warten auf dich“ zählen sie mit (`summary.pendingRoleRequests`, Nachbesserung 3).
+- Projektzeile: „n neu“ bleibt ausgeschrieben; wird es eng, werden die zwei Marken zu einer Summe, danach weicht der Eigentümername, dann die Aufgabenzahl. Der Projektname wird nie gekürzt (E2E-Zusicherung in der Bildserie).
+- Die Personenzahl im Kopf des Projekt-Chats kommt vom Server (`readerCount`), weil das Verzeichnis nur Personen mit Bearbeiten-Recht liefert.
+
+## Chat 10a Nachbesserung (07.12.2026, Karte 1E22D7E9, Abnahme f-5270e5cd, ADR 0050 Nachtrag)
+
+- Entscheidung:
+  - **Rollenanfrage** ohne neuen Freigabeweg: `POST /v1/projects/{id}/chat/role-request` legt eine offene Anfrage je Person und Projekt an (`chat_role_requests`) und schreibt `role.requested` ins Projektprotokoll. Wer das Projekt verwaltet, erteilt die Rolle im bestehenden Freigabedialog; die Anfrage zählt dann als beantwortet (kein eigener Zustand „angenommen/abgelehnt“). Es gibt keine zweite Rechteprüfung.
+  - **Mitteilungsschalter** `notifyMentions` und `notifyReplies` je Konto und Projekt (Standard an) in `chat_prefs`, neben `notifyProjectChat`. Die Push-Kategorien `mentions`/`comments` bleiben die globale Obergrenze; der Projektschalter schaltet nur ab.
+  - **„Deine Entscheidung“** nur, wenn die Rückfrage an die Person selbst gerichtet ist (`assigneeID == ich`); ohne Zuweisung „eine Entscheidung“. Der Fragesteller trägt „(Agent)“ nur, wenn er kein `Person` ist.
+  - **Ereigniszeilen** im Projekt-Chat kommen aus dem vorhandenen Projektprotokoll (`GET /v1/activity`), nur Review angefragt, Rückfrage gestellt und Karte erledigt (nur wenn die Karte jetzt erledigt ist); kein neuer Server-Speicher. **„Karte ohne Zugriff“** zeigt ein #-Verweis, dessen Karte `GET /v1/tasks/{id}` mit 403/404 beantwortet.
+  - „Für dich“ zeigt eine Summe (die Achtecke-Markierung sagt nur, dass etwas blockiert).
+- Grund: Befunde B1 bis B10 der Abnahme f-5270e5cd; keine zweite Lösung neben den vorhandenen Wegen (Protokoll, Freigabedialog, Push-Kategorien).
+- Offen: eine Push-Mitteilung an Verwalter bei einer Rollenanfrage gibt es nicht (nur das Projektprotokoll); wenn Lino das will, ist es ein eigener Schritt.
+
+
+## Chat 10b: Assistent in der Seitenleiste über den Runner (07.12.2026, Karte 18182C9A, ADR 0051)
+
+- Entscheidung:
+  - Eigener Warteschlangenweg `assistant_jobs` nach dem Vorbild der Sprachaufträge (Lease, Generation); kein Rückfall auf die Claude-API. ADR 0049 bleibt ein anderer Weg (Kommentar-Antworten des Servers).
+  - Der Server baut den ganzen Prompt aus dem, was die Person sehen darf; der Runner startet `claude` ohne Werkzeuge und ohne Projektordner. Damit gibt es keine zweite Rechteprüfung.
+  - Zugang: nur die Konten der Liste (Verwaltung), auch ein Administrator nur mit Eintrag; die Migration trägt den ältesten Administrator ein. Verwaltungspfad `/v1/admin/assistant-access`, weil `/v1/admin/assistant` schon der API-Assistent ist.
+  - Runner-Fähigkeit `assistent` im selben Heartbeat wie `sprache`; der Sprach-Worker hängt sie an seine Meldung an (der Server behält nur die letzte).
+  - Unter dem Eingabefeld steht immer „Läuft über den Runner · ohne Begrenzung“ (Konzept §10.7); „Runner nicht erreichbar“ steht im Zustandskasten.
+- Grund: Linos Entscheidungen vom 3./4.12. (nur Runner, kein API-Rückfall, nur Lino und Vaty, keine Kundenprojekt-Unterscheidung).
+
+## 07.12.2026: Ein freigegebener Runner beantwortet auch Vatys Fragen (Karte 18182C9A, B1)
+
+- Entscheidung: Ein Administrator der Assistentenliste gibt seinen Runner frei (Verwaltung › Assistent); dann beantwortet er alle Konten der Liste, jeweils nur mit deren Rechten, ohne Sitzungsdateien, Hooks oder Inhalts-Logs auf dem Rechner (`claude --safe-mode --no-session-persistence`). Kein eigener Runner für Vaty.
+- Grund: Konzept §10.6 und Entscheidung des Brain; ohne Freigabe bleibt es beim bisherigen „Runner beantwortet nur sein Konto“.
+
+## 07.12.2026: Mitteilungen des Assistenten laufen über APNs, Anfragen stehen in „Für dich“ (Karte 18182C9A, B5)
+
+- Entscheidung: Kategorie `assistant` im vorhandenen Push-Versand (Anfrage an Administratoren, Ergebnis an die Person, Antwort nach mehr als 20 s); die App verspricht eine Mitteilung nur, wenn `notify` wahr ist. Kein eigener Web-Push.
+- Grund: §10.7/§10.10; es gibt nur diesen Mitteilungsweg.
+
+## Chat 10a Nachbesserung 4 (07.12.2026, Karte 1E22D7E9, Abnahme f-da2e60b0 Runde 3)
+
+- Entscheidung: Die Zeile „Jetzt · n warten auf dich“ auf „Für dich“ zählt offene Rollenanfragen (`summary.pendingRoleRequests`) mit, damit Marke und Zeile dieselbe Zahl zeigen. Kein zweiter Zähler; Bestätigungen, Zugriffsanfragen und Pläne bleiben wie bisher nur an der Marke.
+- Entscheidung: `pendingRoleRequests` gehört im Vertrag `command-center.yaml` 1.17.0 zur Antwort von `getCommandCenter`, der Tagesbericht liefert es nicht.
+- Grund: Befunde R4 und R5 der Abnahme f-da2e60b0 (Runde 3).
+  - Nachtrag: Ohne gebauten Push-Weg versprechen die Texte keine Mitteilung (abweichend von §10.12). Mitteilungen und die Bestätigungsanfrage in „Für dich“ sind ein eigener Schritt.
+
+
+## Telefon-Einstieg: am Mac reicht vorerst der Hinweis (07.12.2026, Karte 18ADA170, Auftrag f-9d040173)
+
+- Entscheidung (Brain, Befund N2): In der Mac-App genügt der sichtbare Eintrag mit dem Hinweis „Am Mac noch nicht möglich“. Das Gespräch am Mac (und der Knopf an Mac-Rückfragen) ist die Folgekarte 1F4B74F6.
+- Grund: Der Einstieg soll jetzt auf main auffindbar sein; das Mac-Gespräch ist eigene Arbeit.
+
+## 07.12.2026: Dot bekommt ein eigenes Sprachprofil unter `/mcp/dot` (Karte 29C9D538)
+
+- Entscheidung:
+  - Eigene Adresse `/mcp/dot` als eigene OAuth-Ressource (RFC 8707). Ein Dot-Token erreicht die vollen Werkzeuge nicht, ein normales Token das Profil nicht. Kein Schema-Umbau: die Ressource steht schon an der Verbindung.
+  - Sechs deutsche Werkzeuge (`was_ist_offen`, `karte_stand`, `frage_beantworten`, `review_entscheiden`, `karte_anlegen`, `ja_speichern`); Rechte immer nur `tasks:read`/`tasks:write`, Projekte aus der Freigabeseite, Rolle der Person (ADR 0037). Keine eigene Rechtelogik.
+  - Speichern in zwei Schritten: Vorschlag (`OAuthSecret` Art `dot_proposal`, 10 Minuten, einmal, an die Verbindung gebunden), dann `ja_speichern` mit den Worten der Person; nur ein klares Ja zählt. Der Server kann nicht beweisen, dass die Person gesprochen hat: Die zweite Sicherung ist die Rückfrage von ChatGPT vor schreibenden Werkzeugen.
+  - Antworten und Review-Entscheidungen gelten als Entscheidung der Person (wie Telefon), `answeredVia` = `dot`, Kommentar „Per Dot …“; Karten mit „Per Dot angelegt.“. Darum zählt das Profil beim Webhook nicht als Agentenarbeit. Speichern und Vorschlag-Sätze sind mit dem Telefon gemeinsam (`AgendaService.choice`/`save`).
+  - Per Sprache gesperrt: Löschen, Deployen, Freigaben, Agentenläufe (kein Werkzeug); Fragen und Optionen, die so etwas verlangen (`BrainResponder.isCritical`); Fragen und Reviews laufender Agentenaufträge.
+  - Kundenprojekte: wie am 05.12. für ChatGPT keine eigene Sperre, es gilt die Freigabe der Verbindung. Die Telefon-Regel „Kubus nicht über OpenAI“ ist hier nicht übernommen.
+  - Jeder Werkzeugaufruf steht in `dot_calls`; die Person liest ihn unter `GET /oauth/grants/{id}/calls`. Aufbewahrung 90 Tage (vorhandene Aufräumroutine).
+- Grund: Lino (6.12.): „eine MCP Schnittstelle mit der ich Dot von OpenAI richtig anbinden kann“. 174 Werkzeuge sind für Sprache zu viele (ANBINDUNG L8/L9).
+
+## Telefon: gleiche zwei Knöpfe auf jeder Fehlerseite (07.12.2026, Karte EC801178, Abnahme f-1d429d18)
+
+- Entscheidung: PWA und App zeigen nach einem Fehler „Erneut versuchen“ (wo es helfen kann) und „Nachricht schreiben“. „Fertig“ steht nach einem normal beendeten Gespräch und bei „Nicht mehr angemeldet“ (abgemeldet lässt sich nichts schreiben). Der Code heißt „Für den Betreiber: Code …“. Ersetzt die Beschriftungen aus dem Eintrag vom 6.12.
+- Grund: Gleiche Störung, gleiches Verhalten; der Fehlertext bietet das Schreiben an, also gibt es dafür einen Knopf.
+
+## 07.12.2026: Handy-Kopfzeile mit „Assistent“ und „Mit dem Brain sprechen“ (Karten 18182C9A, 18ADA170)
+
+- Entscheidung: Beide Einstiege bleiben in der Kopfzeile. Am Handy steht „Mit dem Brain sprechen“ zweizeilig; „Assistent“ behält immer das Wort; in Projektansichten (Projektleiste) und unter 375 px entfällt sein Symbol (das Funkensymbol allein ist unten der Tab „Für dich“). Der Telefonknopf bleibt wie bisher in Projektansichten ein Symbol.
+- Grund: Einzeilig sind beide Wörter bei 390 px breiter als die Zeile (Browsertests rot nach dem Merge von PR #113). Der Telefonknopf soll sichtbar bleiben (Lino 6.12.), der Assistent-Knopf ist Konzept §10.4.
+- Nachweis: `web/e2e/assistant.spec.ts` prüft 390, 360 und 320 px auf Start und Projekt.
+
+## 07.12.2026: Assistenten-Mitteilungen, Apple-Teil ist eine eigene Karte (Brain, Entscheidung 7B4DCABF; Konzept §10.10)
+
+- Entscheidung (Brain, Befund B1/K18 der Abnahme f-958c4608): Der Apple-Teil ist Karte F23E453D (10b App) und nicht Teil der PWA-Karte 18182C9A. Wortlaut: Entscheidung 7B4DCABF an Karte 18182C9A.
+- Auswirkung auf `design/ux-konzept/konzept.md` §10.10 („der Tipp öffnet genau dieses Gespräch“): Mit PR #122 noch nicht erfüllt. Die Mitteilungen gehen als APNs an die Apple-App, die weder Assistent noch Anfrage kennt; ein Tipp öffnet sie nur allgemein. Antwort und Anfrage stehen in der PWA (Seitenleiste „Assistent“, „Für dich“). Der Fall „App im Hintergrund“ und Web-Push für diese Mitteilungen sind ebenfalls nicht gebaut.
+
+
+## 07.12.2026: Version des Agentenhandbuchs ist eine Konstante mit genau einem Abgleichtest (Karte 507937F2)
+
+- Entscheidung: Die Version steht im Produktcode als `AgentManual.version`. Tests lesen sie von dort; nur `AgentManualTests.testEmbeddedManualIsCurrent` vergleicht sie mit der Kopfzeile von `docs/agent-manual.md` und der eingebetteten Fassung. Bei einer neuen Version: Kopfzeile ändern, `scripts/embed-agent-manual.sh`, Konstante ändern. Keine Versionsnummer in andere Tests schreiben.
+- Grund: Die Abschrift stand 7-mal in 5 Testdateien und machte CI rot (`7c7e8298`). Das Auslesen der Kopfzeile zur Laufzeit entfällt (Bericht `docs/pflege/2026-12-04.md`, Vorschlag 3).
+
+## 07.12.2026: E2E nach PR #122 (Karte 18182C9A, f-4b881c5b)
+
+- Kopfzeile am Handy bleibt auch bei 320 px und 200 % Schrift einzeilig (kein Umbruch): Rahmen, Abstände und Avatar enden bei ihrer normalen Pixelgröße, nur das Wort „Assistent“ wächst mit. Grund: Eine mitlaufende dreizeilige Kopfzeile nahm gut 40 % der Höhe (Abnahme f-4b881c5b).
+- Vollbild-Assistent am Handy: Die Seite dahinter ist nicht scrollbar und reserviert keinen Scrollbalken. Grund: `scrollbar-gutter: stable` ließ in Browsern mit klassischem Scrollbalken 15 px Seite neben der Spalte stehen.
+- Verwaltung: eine gemeinsame Kontoliste (`web/src/lib/adminUsers.svelte.ts`) für „Konten“ und „Assistent“, immer über `loadAdminUsers` sortiert geladen. Grund: Die Assistent-Auswahl zeigte gesperrte und anonymisierte Konten noch mit altem Namen.
+
+## 07.12.2026: Telefon, freies Gespräch (Karte 691C652C)
+
+- Entscheidung:
+  - Im Gespräch kommen zum Abarbeiten zwei Werkzeuge dazu: `look_up` (Lage, Karte, Projekt) und `hand_to_brain` (Auftrag als „Per Telefon: …“ in #brain). Die Stimme legt selbst nichts an. Sie legt nicht mehr von selbst auf, wenn nichts offen ist.
+  - Keine zweite Lösung: Lage aus `BrainResponder.statusText` (T1), Kartenstand aus `CardLookup` (gemeinsam mit Dot), Quittung wie bei Sprachaufträgen.
+  - Lokal-only-Projekte (Kubus) gibt es für freie Fragen nicht, wie bei der Tagesordnung (fail closed). Die ältere Antwort E34C6945 („läuft normal weiter“) bleibt für diesen Ausbau durch den Eintrag vom 04.12. ersetzt.
+  - Neue Einwilligung einmal je Gerät, weil jetzt auch erfragte Kartenstände an OpenAI gehen.
+- Grund: Lino (7.12.): „arbeitet aber nur die Fragen ab“; Konzept 046BF783 sieht Lagefragen und Aufträge vor. Ist/Soll: `docs/telefon-t2/FREIES-GESPRAECH.md`.
+
+
+## 08.12.2026: PWA fragt vor „Gespräch löschen“ in der Gesprächszeile (Karte 9D693C74, f-eed136c9)
+
+- Entscheidung: „Löschen“ öffnet die Rückfrage in der Zeile, kein Dialog; Wortlaut wie App Build 52 („Gespräch löschen?“, „„Titel“ wird endgültig gelöscht.“, „Abbrechen“ / „Gespräch löschen“). Fokus auf „Abbrechen“, Escape bricht nur die Rückfrage ab.
+- Grund: Löschen ist endgültig; App und PWA verhalten sich gleich.
 
 ## „Denksekunde“ beim Öffnen von Aufgaben-Segmenten (06.12.2026, Karte 0923C344)
 

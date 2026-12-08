@@ -95,16 +95,16 @@ test.afterAll(async () => {
 	await page?.context().close();
 });
 
-test('Z0: the button "Gespräch" sits in the head of #brain; the first time asks for consent', async () => {
+test('Z0: the button "Mit dem Brain sprechen" sits in the head of #brain; the first time asks for consent', async () => {
 	await page.goto('/brain');
-	const button = page.getByRole('button', { name: 'Gespräch beginnen' });
+	const button = page.getByTestId('app-header').getByTestId('phone-entry');
 	await expect(button).toBeVisible();
-	await expect(button).toHaveText(/Gespräch/);
-	await expect(page.getByTestId('brain-empty')).toContainText('Für ein Gespräch tippe oben auf „Gespräch“.');
+	await expect(button).toHaveText(/Mit dem Brain sprechen/);
+	await expect(page.getByTestId('brain-empty')).toContainText('Zum Sprechen tippe oben auf „Mit dem Brain sprechen“.');
 	await button.click();
 	const consent = page.getByTestId('phone-consent');
 	await expect(consent).toBeVisible();
-	await expect(consent).toContainText('Dein Server schickt den Ton und die Fragetexte an OpenAI');
+	await expect(consent).toContainText('Dein Server schickt dafür den Ton, die Fragetexte und die erfragten Kartenstände an OpenAI');
 	await consent.getByRole('button', { name: 'Einverstanden' }).click();
 	await expect(screen()).toBeVisible();
 });
@@ -168,6 +168,41 @@ test('button "Weiter": the server moves on and the card shows the second questio
 	await expect(page.getByTestId('phone-item')).toContainText('Frage · 2 von 2');
 });
 
+test('free question: the assistant reads the board, the answer is on the screen and in #brain (concept 046BF783)', async () => {
+	await expect(page.getByTestId('phone-hint-ask')).toBeVisible();
+	await provider(
+		{ type: 'input_audio_buffer.speech_started', item_id: 'free1' },
+		{ type: 'input_audio_buffer.speech_stopped', item_id: 'free1' },
+		{ type: 'conversation.item.input_audio_transcription.completed', item_id: 'free1', transcript: 'Wie steht es um die Startseite?' },
+		{ type: 'response.created', response: {} },
+		{ type: 'response.function_call_arguments.done', call_id: 'f1', name: 'look_up', arguments: '{"query":"Startseite"}' },
+		{ type: 'response.done', response: {} }
+	);
+	// The server ran the tool and asks the assistant to speak the result.
+	await expect.poll(async () => JSON.stringify(await receivedByMock('conversation.item.create'))).toContain('f1');
+	await provider(
+		{ type: 'response.created', response: {} },
+		{ type: 'response.output_audio_transcript.done', transcript: 'Die Startseite ist offen. Es wartet keine Frage mehr.' },
+		{ type: 'response.done', response: {} }
+	);
+	await expect(page.getByTestId('phone-answer')).toContainText('Die Startseite ist offen.');
+	await shot('phone-answer');
+	await provider(
+		{ type: 'input_audio_buffer.speech_started', item_id: 'free2' },
+		{ type: 'input_audio_buffer.speech_stopped', item_id: 'free2' },
+		{ type: 'conversation.item.input_audio_transcription.completed', item_id: 'free2', transcript: 'Leg eine Karte an: Fußzeile prüfen.' },
+		{ type: 'response.created', response: {} },
+		{ type: 'response.function_call_arguments.done', call_id: 'f2', name: 'hand_to_brain', arguments: '{"text":"Karte anlegen: Fußzeile prüfen"}' },
+		{ type: 'response.done', response: {} }
+	);
+	await expect
+		.poll(async () => (await call<{ items: { text?: string }[] }>('get', '/v1/channels/brain/messages')).items.map((m) => m.text ?? '').join('\n'))
+		.toContain('Per Telefon: Karte anlegen: Fußzeile prüfen');
+	const channel = (await call<{ items: { text?: string }[] }>('get', '/v1/channels/brain/messages')).items.map((m) => m.text ?? '').join('\n');
+	expect(channel).toContain('Per Telefon gefragt: „Wie steht es um die Startseite?“');
+	await provider({ type: 'response.created', response: {} }, { type: 'response.done', response: {} });
+});
+
 test('Z10: the connection drops, the screen says so and the call comes back within 10 s', async () => {
 	holdReconnect = 2500;
 	const before = streams.length;
@@ -216,11 +251,93 @@ test('limit reached: the limit sentence is the last one, the call ends with text
 	await expect(page.getByTestId('brain-message').filter({ hasText: 'Fragen per Telefon' })).toHaveCount(1);
 });
 
-test('no route: at the limit a new call explains why instead of starting (scene 06)', async () => {
-	await page.getByRole('button', { name: 'Gespräch beginnen' }).click();
-	const failure = page.getByTestId('phone-failure');
-	await expect(failure).toHaveText('Gerade ist kein Gespräch möglich: Die Monatsgrenze ist erreicht oder OpenAI ist auf dem Server nicht eingerichtet. Schreib dem Brain.');
+test('no route: at the limit the entry explains why instead of starting a call (scene 06, card 18ADA170)', async () => {
+	await page.getByTestId('app-header').getByTestId('phone-entry').click();
+	const explain = page.getByTestId('phone-entry-explain');
+	await expect(explain).toContainText('Monatsgrenze');
+	await expect(explain).toContainText('Bis dahin kannst du schreiben');
+	await expect(page.getByTestId('phone-call')).toHaveCount(0);
 	await shot('phone-no-route');
+	await explain.getByTestId('phone-entry-close').click();
+	await expect(explain).toHaveCount(0);
+});
+
+// Karte AB95EE20 (Lino-Test 6.12.): every failure used to read „Server nicht erreichbar“. Each step now says what failed. The server
+// answers are cut by the spec (route), so these cases run whatever state the shared backend is in; the earlier tests are not needed.
+async function beginCall() {
+	// The entry (card 18ADA170) is the only way in; the tests above used up the month, so the spec says "ready" here.
+	await page.route('**/v1/me/voice-conversation', (r) => r.fulfill({ status: 200, ...json, body: JSON.stringify({ allowed: true, routeConfigured: true, brainReachable: false }) }));
+	await page.goto('/brain');
+	await page.getByTestId('app-header').getByTestId('phone-entry').click();
+	const consent = page.getByTestId('phone-consent');
+	if (await consent.isVisible().catch(() => false)) await consent.getByRole('button', { name: 'Einverstanden' }).click();
+}
+const started = { id: '0f6c1f3e-0000-4000-8000-000000000001', route: 'openai', state: 'Z2', kubusNotice: false, streamPath: '/v1/voice/conversations/0f6c1f3e-0000-4000-8000-000000000001/stream' };
+async function cutServer(handler: Parameters<Page['routeWebSocket']>[1]) {
+	await page.unroute('**/v1/voice/conversations');
+	await page.route('**/v1/voice/conversations', (r) => r.fulfill({ status: 201, ...json, body: JSON.stringify(started) }));
+	await page.route('**/v1/voice/conversations/*/end', (r) => r.fulfill({ status: 200, ...json, body: '{}' }));
+	await page.routeWebSocket(/\/v1\/voice\/conversations\/[^/]+\/stream$/, handler);
+}
+
+test('error: the start answered 502 by a proxy is not „Server nicht erreichbar“, and the status is shown', async () => {
+	await page.route('**/v1/voice/conversations', (r) => r.fulfill({ status: 502, headers: { 'Content-Type': 'text/html' }, body: '<html>Bad Gateway</html>' }));
+	await beginCall();
+	await expect(page.getByTestId('phone-failure')).toContainText('Das Gespräch konnte nicht starten');
+	await expect(page.getByTestId('phone-failure')).not.toContainText('nicht erreichbar');
+	await expect(page.getByTestId('phone-failure-title')).toHaveText('Gespräch nicht gestartet');
+	await expect(page.getByTestId('phone-failure')).not.toContainText(/WebSocket|Proxy|Protokoll/);
+	await expect(page.getByTestId('phone-failure-detail')).toHaveText('Für den Betreiber: Code 502');
+	await shot('phone-error-refused');
+	await expect(page.getByTestId('phone-retry')).toHaveText('Erneut versuchen');
+	// Retry starts a fresh call on the same screen: now the server answers (cut channel), so the screen changes to that failure.
+	await page.unroute('**/v1/voice/conversations');
+	await cutServer((ws) => void ws.close({ code: 1006 }));
+	await page.getByTestId('phone-retry').click();
+	await expect(page.getByTestId('phone-failure-title')).toHaveText('Stimme kommt nicht durch', { timeout: 30_000 });
+	await page.getByRole('button', { name: 'Nachricht schreiben' }).click();
+});
+
+test('error: a call channel that is cut at once says so after the retry window, not „getrennt“', async () => {
+	await cutServer((ws) => void ws.close({ code: 1006 }));
+	await beginCall();
+	await expect(page.getByTestId('phone-failure')).toContainText('die Verbindung für die Stimme kommt nicht durch', { timeout: 30_000 });
+	await expect(page.getByTestId('phone-failure')).not.toContainText('getrennt');
+	await shot('phone-error-channel');
+	await page.getByRole('button', { name: 'Nachricht schreiben' }).click();
+});
+
+test('error: a server that cannot reach OpenAI ends the call with that reason', async () => {
+	await cutServer((ws) => {
+		ws.send(JSON.stringify({ type: 'state', state: 'Z11' }));
+		ws.send(JSON.stringify({ type: 'ended', reason: 'fehler' }));
+	});
+	await beginCall();
+	await expect(page.getByTestId('phone-failure')).toContainText('Dein Server erreicht den Sprachdienst (OpenAI) gerade nicht', { timeout: 15_000 });
+	await shot('phone-error-provider');
+	await page.getByRole('button', { name: 'Nachricht schreiben' }).click();
+});
+
+test('error: a 401 at the start asks to sign in again instead of blaming the server', async () => {
+	await page.route('**/v1/voice/conversations', (r) => r.fulfill({ status: 401, ...json, body: '{"error":true,"reason":"Unauthorized"}' }));
+	await beginCall();
+	await expect(page.getByTestId('phone-failure-title')).toHaveText('Nicht mehr angemeldet');
+	await expect(page.getByTestId('phone-failure')).toContainText('Melde dich neu an');
+	await expect(page.getByTestId('phone-failure-detail')).toHaveCount(0);
+	await expect(page.getByTestId('phone-retry')).toHaveCount(0); // a retry cannot help without a sign-in, as in the app
+	await shot('phone-error-signedout');
+	await expect(page.getByRole('button', { name: 'Nachricht schreiben' })).toHaveCount(0); // signed out, nothing can be written
 	await page.getByRole('button', { name: 'Fertig' }).click();
-	await expect(screen()).toHaveCount(0);
+	await page.unroute('**/v1/voice/conversations');
+});
+
+test('error: no network at the start says „Keine Verbindung“ and offers a retry', async () => {
+	await page.route('**/v1/voice/conversations', (r) => r.abort('connectionrefused'));
+	await beginCall();
+	await expect(page.getByTestId('phone-failure-title')).toHaveText('Keine Verbindung');
+	await expect(page.getByTestId('phone-failure')).toContainText('Der Server ist nicht erreichbar');
+	await expect(page.getByTestId('phone-retry')).toBeVisible();
+	await shot('phone-error-unreachable');
+	await page.getByRole('button', { name: 'Nachricht schreiben' }).click();
+	await page.unroute('**/v1/voice/conversations');
 });

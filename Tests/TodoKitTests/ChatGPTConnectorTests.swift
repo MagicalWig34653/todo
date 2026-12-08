@@ -21,6 +21,10 @@ final class ChatGPTConnectorTests: XCTestCase {
         var json: [String: Any]? { try? JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any] } }
 
     func send(_ t: TestApp, _ method: HTTPMethod, _ path: String, headers: HTTPHeaders = [:], body: String? = nil) async throws -> Reply {
+        try await Self.send(t, method, path, headers: headers, body: body)
+    }
+    /// Static, because a test case class cannot be instantiated on Linux (shared with `DotProfileTests`).
+    static func send(_ t: TestApp, _ method: HTTPMethod, _ path: String, headers: HTTPHeaders = [:], body: String? = nil) async throws -> Reply {
         var out = Reply(status: .ok, headers: [:], text: "")
         try await t.app.test(method, path, beforeRequest: { req in
             for (k, v) in headers { req.headers.replaceOrAdd(name: k, value: v) }

@@ -23,7 +23,8 @@ test.beforeAll(async ({ browser }) => {
 		const id = (await (await page.request.post('/v1/tasks', { ...json, data: { projectID, title } })).json()).id;
 		await page.request.put(`/v1/planning/tasks/${id}`, { ...json, data: { priority: 0, reminders: [], plannedAt: null, dueAt: new Date(at).toISOString() } });
 	};
-	await due('Heute fällig', Date.now() + 3600_000);
+	// In an hour, but never past today: from 23:00 on "+1 h" would already be tomorrow.
+	await due('Heute fällig', Math.min(Date.now() + 3600_000, new Date().setHours(23, 59, 59, 0)));
 	await due('Seit gestern überfällig', Date.now() - 86400_000);
 });
 test.afterAll(async () => {

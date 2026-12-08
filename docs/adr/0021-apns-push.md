@@ -26,6 +26,8 @@ Erinnerungen (`task_planning.reminders`) wurden nie zugestellt, offene Rückfrag
 
 **Betrieb.** `App push-test <konto-id> --yes` sendet eine generische Nachricht an alle aktiven Geräte des Kontos und zeigt das Ergebnis je Gerät (ohne Token).
 
+**Nachtrag 07.12.2026: Rollenanfragen (Karte F62DE324).** Lino (7.12.): „Ja, Push an die Verwaltung“. Kategorie `confirmations` (die Person entscheidet etwas), keine neue Einstellung. `showContent` gilt ohne Ausnahme (Lino 7.12., Frage B547FA58; die zuerst gebaute Ausnahme ist zurückgenommen): aus = nur „Eine Rollenanfrage wartet auf dich“, an = Name, Projekt und angefragte Rolle. Die Nutzlast trägt `kind: comment` ohne `taskID`, weil die ausgelieferte App unbekannte Arten beim Tippen ignoriert und so das Projekt öffnet; `aps.category: TODO_ROLE_REQUEST` unterscheidet sie. Auslöser ist das Protokollereignis `role.requested`.
+
 ## Folgen
 
 - Additive Migration `CreatePushSchema` (3 Tabellen, Fremdschlüssel mit Kaskade auf `users`); Kontolöschung räumt mit auf. Alte Replikate ignorieren sie.

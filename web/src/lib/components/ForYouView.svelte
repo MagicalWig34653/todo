@@ -3,7 +3,7 @@
 	import ForYouMore from './ForYouMore.svelte';
 	import Timestamp from './Timestamp.svelte';
 	import { onDestroy, onMount, tick } from 'svelte';
-	import { api, ApiError, type ForMe, type Question, type Review } from '#lib/api.js';
+	import { api, ApiError, type ForMe, type Question, type Review, type RoleAsk, type AssistantAdminOverview } from '#lib/api.js';
 	import { roleOf } from '#lib/access.js';
 	import { defaultSegment, forMeCount, MAX_LIST_LIMIT, mayDecideReview, minePlans, needResponsibility, settleForMe, type Segment } from '#lib/assignment.js';
 	import { auth } from '#lib/auth.svelte.js';
@@ -23,6 +23,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import PageHeader from './app/PageHeader.svelte';
+	import ChatForYou from './chat/ChatForYou.svelte';
 	import EmptyState from './app/EmptyState.svelte';
 	import QuestionAnswer from './overview/QuestionAnswer.svelte';
 	import OptionButtons from './overview/OptionButtons.svelte';
@@ -30,15 +31,19 @@
 	import DeletionBundleCard from './overview/DeletionBundleCard.svelte';
 	import type { Decision, DecisionResult, DeletionBundle } from '#lib/deletionBundles.js';
 	import AccessRequestCard from './overview/AccessRequestCard.svelte';
+	import RoleAskCard from './chat/RoleAskCard.svelte';
+	import AssistantAskCard from './assistant/AssistantAskCard.svelte';
 	import Dialog from './app/Dialog.svelte';
 	import BuildStatusBadge from './BuildStatusBadge.svelte';
+	import PhoneEntryButton from './PhoneEntryButton.svelte';
 	import Responsibility from './Responsibility.svelte';
 	import ReviewDecision from './overview/ReviewDecision.svelte';
 	import { buildEventHead, buildStatusOf } from '#lib/now.js';
 	import NowEntry from './NowEntry.svelte';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
 
-	let { onnow, onview }: { onnow?: () => void; onview?: (v: RouteView) => void } = $props();
+	let { onnow, onview, onchat }: { onnow?: () => void; onview?: (v: RouteView) => void; onchat?: (projectID: string, key: string) => void } = $props();
+	const chatCount = $derived(workspace.chatUnread?.forYou.length ?? 0);
 
 	let needs = $state<ForYouNeed[]>([]);
 	let needsTotal = $state(0);
@@ -57,6 +62,26 @@
 		...decidedBundles.map((d) => ({ id: `${d.item.key}:${d.outcome.results[0]?.id}`, item: d.item, outcome: d.outcome }))
 	]);
 	let accessRequests = $state<ForYouAccessRequest[]>([]);
+	/** Role requests of people in projects this account manages (card Chat 10a, N1). */
+	let roleAsks = $state<RoleAsk[]>([]);
+	const loadRoleAsks = () => api.roleAsks().then((l) => { if (!sameList(roleAsks, l)) roleAsks = l; }).catch(() => undefined);
+	onMount(() => void loadRoleAsks());
+	/** Open requests for the assistant (concept 10.7); only administrators may read them. */
+	let assistantAsks = $state<AssistantAdminOverview['requests']>([]);
+	const loadAssistantAsks = () => {
+		if (!auth.user?.isAdmin) return;
+		void api.assistantAdmin().then((o) => { if (!sameList(assistantAsks, o.requests)) assistantAsks = o.requests; }).catch(() => undefined);
+	};
+	onMount(loadAssistantAsks);
+	function onAssistantAskDone(id: string) {
+		assistantAsks = assistantAsks.filter((a) => a.id !== id);
+		loadAssistantAsks();
+	}
+	function onRoleAskDone(item: RoleAsk) {
+		roleAsks = roleAsks.filter((a) => !(a.projectID === item.projectID && a.userID === item.userID));
+		void loadRoleAsks();
+		void attempt(() => workspace.refreshLive());
+	}
 	let posts = $state<ForYouPost[]>([]);
 	/** "Für mich" (`GET /v1/for-me`); null on servers without it, then only "Alle" exists. */
 	let mine = $state<ForMe | null>(null);
@@ -103,6 +128,8 @@
 		const merged = mergeFirstPage(posts, page.posts);
 		if (!sameList(posts, merged.posts)) posts = merged.posts;
 		if (!merged.keepCursor) next = page.nextCursor ?? null;
+		void loadRoleAsks();
+		loadAssistantAsks();
 		loaded = true;
 	}
 	/**
@@ -300,6 +327,7 @@
 					<Input class="min-w-0 flex-1" placeholder={t('forYou.answerPlaceholder')} aria-label={t('forYou.answerPlaceholder')} bind:value={texts[item.id]} />
 					<Button type="submit" disabled={busy.has(item.id) || !(texts[item.id] ?? '').trim()}>{t('forYou.send')}</Button>
 				</form>
+				{#if item.kind === 'question' && item.questionID}<PhoneEntryButton variant="card" focus={{ kind: 'question', id: item.questionID }} />{/if}
 			{:else}
 				{@const locked = item.actions.some((a) => acceptLocked(item, a))}
 				<OptionButtons
@@ -334,15 +362,14 @@
 <section class="flex flex-col gap-4" data-testid="for-you">
 	<PageHeader title={t('forYou.title')} description={t('forYou.hint')} testid="view-heading" />
 	{#if onnow}<NowEntry onopen={onnow} />{/if}
-
 	{#if unsupported}
 		<EmptyState title={t('forYou.unsupported')} icon={Sparkles} />
 		{#if onview}<ForYouMore {onview} />{/if}
-	{:else if loaded && needs.length === 0 && mineCount === 0 && posts.length === 0 && confirmationCards.length === 0 && bundleCards.length === 0 && accessRequests.length === 0}
+	{:else if loaded && needs.length === 0 && mineCount === 0 && posts.length === 0 && confirmationCards.length === 0 && bundleCards.length === 0 && accessRequests.length === 0 && assistantAsks.length === 0 && roleAsks.length === 0 && chatCount === 0}
 		<EmptyState title={t('forYou.empty')} icon={Sparkles}><p>{t('forYou.emptyHint')}</p></EmptyState>
 		{#if onview}<ForYouMore {onview} />{/if}
 	{:else if loaded}
-		{#if needs.length > 0 || mineCount > 0 || confirmationCards.length > 0 || bundleCards.length > 0 || accessRequests.length > 0}
+		{#if needs.length > 0 || mineCount > 0 || confirmationCards.length > 0 || bundleCards.length > 0 || accessRequests.length > 0 || assistantAsks.length > 0 || roleAsks.length > 0 || (onchat && chatCount > 0)}
 			<div class="flex flex-col gap-2" data-testid="needs-you">
 				<div class="flex min-h-9 flex-wrap items-center justify-between gap-2">
 					<h3 class="text-muted-foreground flex items-baseline gap-2 text-xs font-semibold tracking-wide uppercase">
@@ -371,6 +398,12 @@
 				{/each}
 				{#each accessRequests as a (a.id)}
 					<AccessRequestCard item={a} ondone={onAccessDone} />
+				{/each}
+				{#each assistantAsks as a (a.id)}
+				<AssistantAskCard item={a} ondone={onAssistantAskDone} />
+			{/each}
+			{#each roleAsks as r (`${r.projectID}:${r.userID}`)}
+					<RoleAskCard item={r} ondone={onRoleAskDone} />
 				{/each}
 				{#if segment === 'mine' && mine}
 					<div class="flex flex-col gap-2" data-testid="for-me">
@@ -405,6 +438,8 @@
 				{#each segment === 'all' ? needs : [] as item (item.id)}
 					<SettleSlot keys={needKeys(item)}>{@render needCard(item)}</SettleSlot>
 				{/each}
+				<!-- Inside "Braucht dich" (concept 10.10), not above it. -->
+				{#if onchat}<ChatForYou onopen={onchat} />{/if}
 			</div>
 		{/if}
 		<!-- Further views below "Braucht dich", above the feed (B5). -->

@@ -1,7 +1,7 @@
 import type { AuthenticationPayload, CreationOptionsJSON, RegistrationPayload, RequestOptionsJSON } from './webauthn.js';
 import type { Reaction, ReactionKind } from './reactions.js';
 import type { ChannelMessagePage } from './brainChannel.js';
-import type { PhoneConversation } from './phoneCall.js';
+import type { PhoneConversation, PhoneFocus, PhoneSettings } from './phoneCall.js';
 import type { ActionRequest, ForYouPage } from './forYou.js';
 import type { Decision, DecisionResult } from './deletionBundles.js';
 import type { BatchResponse } from './reviewBulk.js';
@@ -154,6 +154,138 @@ export interface ProjectComment {
 	body: string;
 	version: number;
 	createdAt?: string;
+}
+/** Chat of a project (contracts/chat.yaml, card 1E22D7E9). Thread key: `project` or `task:<taskID>`. */
+export interface ChatMessagePreview {
+	authorName?: string | null;
+	/** `person` or `agent`. */
+	authorKind?: string | null;
+	body: string;
+	createdAt: string;
+}
+export interface ChatThread {
+	key: string;
+	kind: 'project' | 'card';
+	taskID?: string | null;
+	/** Project name for the project chat, else the card title. */
+	title: string;
+	lastMessage?: ChatMessagePreview | null;
+	/** Foreign messages after the read state; own ones do not count. */
+	unread: number;
+	openQuestions: number;
+	/** An open question is addressed to the person (or to nobody). */
+	openQuestionForMe: boolean;
+	/** False = "nur mitlesen". */
+	canWrite: boolean;
+}
+export interface ChatThreads {
+	projectID: string;
+	role: Role;
+	canWriteProjectChat: boolean;
+	canWriteCards: boolean;
+	unreadTotal: number;
+	notifyProjectChat?: boolean;
+	notifyMentions?: boolean;
+	notifyReplies?: boolean;
+	/** The role the person asked for and nobody granted yet. */
+	roleRequest?: 'comment' | 'edit' | null;
+	/** Number of people who can read the project (all of them read the project chat). */
+	readerCount?: number;
+	threads: ChatThread[];
+}
+export type ChatRoleAsk = 'comment' | 'edit';
+
+/** Assistant in the sidebar (spec 10b, concept 10.4–10.12): answers come from the own or a released runner. Not the Claude API of `assistantUsage.ts`. */
+export interface AssistantChatStatus {
+	available: boolean;
+	runner: 'online' | 'offline';
+	requested: boolean;
+	canAskLino: boolean;
+	declined: boolean;
+	/** A runner answers this account at all (own or released), reachable or not. */
+	paired: boolean;
+	/** A notification about the answer can reach this account. */
+	notify: boolean;
+}
+export interface AssistantSource {
+	kind: 'task' | 'project';
+	id: string;
+	title: string;
+	projectID?: string | null;
+	date?: string | null;
+}
+/** `state` is the state of a question; answers are always `answered`. */
+export interface AssistantChatMessage {
+	id: string;
+	conversationID: string;
+	role: 'user' | 'assistant';
+	text: string;
+	createdAt: string;
+	state: 'sent' | 'waiting' | 'answering' | 'answered' | 'failed';
+	waitReason?: 'runner_offline' | 'limit' | null;
+	retryAt?: string | null;
+	progress?: string | null;
+	error?: 'connection' | 'runner_failed' | null;
+	sources?: AssistantSource[] | null;
+}
+export interface AssistantConversationContext {
+	kind: 'project' | 'task' | 'none';
+	id?: string | null;
+	label?: string | null;
+}
+export interface AssistantConversationSummary {
+	id: string;
+	title: string;
+	createdAt: string;
+	updatedAt: string;
+	messageCount: number;
+	context: AssistantConversationContext;
+}
+export interface AssistantConversationDetail {
+	conversation: AssistantConversationSummary;
+	messages: AssistantChatMessage[];
+}
+export interface AssistantSendBody {
+	conversationID?: string;
+	text: string;
+	clientUUID: string;
+	context?: { projectID?: string; taskID?: string; linkedTaskIDs?: string[] };
+}
+export interface AssistantAdminOverview {
+	accounts: { userID: string; name: string }[];
+	requests: { id: string; userID: string; name: string; createdAt: string }[];
+	/** Own runners that can answer the assistant; `shared` = released for every account of the list. */
+	runners: { deviceID: string; name: string; online: boolean; shared: boolean }[];
+}
+
+/** An open role request the caller may answer ("Für dich"). */
+export interface RoleAsk {
+	projectID: string;
+	projectName: string;
+	userID: string;
+	userName: string;
+	role: ChatRoleAsk;
+	createdAt?: string | null;
+}
+export interface ChatPrefs {
+	notifyProjectChat: boolean;
+	notifyMentions: boolean;
+	notifyReplies: boolean;
+}
+export interface ChatForYouEntry {
+	projectID: string;
+	projectName: string;
+	key: string;
+	taskID?: string | null;
+	title: string;
+	unread: number;
+	reason: 'mention' | 'reply';
+	lastMessage?: ChatMessagePreview | null;
+}
+export interface ChatUnread {
+	total: number;
+	projects: { projectID: string; unread: number }[];
+	forYou: ChatForYouEntry[];
 }
 export interface FeedItem {
 	id: string;
@@ -771,6 +903,10 @@ export interface CommandSummary {
 	pendingConfirmations?: number;
 	/** Connections that asked for a project outside their grant (open notices); absent on older servers. */
 	pendingAccessRequests?: number;
+	/** Open role requests of people in projects this account manages; absent on older servers. */
+	pendingRoleRequests?: number;
+	/** Open requests for the assistant; only administrators get a number. */
+	pendingAssistantRequests?: number;
 	/** Plans waiting for approval (pipeline stage 2); absent on older servers. */
 	plansWaiting?: number;
 	/** Like the counters above, but only what concerns this account (own and not assigned); absent on older servers. */
@@ -1358,7 +1494,9 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		/** contracts/voice.yaml: the own channel #brain, newest first; `cursor` is `nextCursor` of the previous page. */
 		brainMessages: (cursor?: string | null) => request<ChannelMessagePage>('GET', `/channels/brain/messages${query({ limit: 50, cursor })}`),
 		/** contracts/voice.yaml 1.6.0, Fragen klären per Gespräch (card C40D42B2). */
-		startConversation: () => request<PhoneConversation>('POST', '/voice/conversations', { client: 'pwa', network: 'web' }),
+		startConversation: (focus?: PhoneFocus) => request<PhoneConversation>('POST', '/voice/conversations', { client: 'pwa', network: 'web', ...(focus ? { focus } : {}) }),
+		/** Right, key, monthly amount and Mac state for the entry "Mit dem Brain sprechen" (card 18ADA170). */
+		voiceConversationSettings: () => request<PhoneSettings>('GET', '/me/voice-conversation'),
 		conversationPropose: (id: string, kind: string, itemID: string, body: { option?: string; text?: string }) =>
 			request<{ confirm: string }>('POST', `/voice/conversations/${id}/agenda/${kind}/${itemID}/propose`, body),
 		conversationConfirm: (id: string, kind: string, itemID: string) =>
@@ -1429,10 +1567,34 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 				undefined,
 				idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined
 			),
-		updateProjectComment: (c: ProjectComment, body: string) =>
-			request<ProjectComment>('PATCH', `/projects/${c.projectID}/comments/${c.id}`, { body, version: c.version }),
-		deleteProjectComment: (c: ProjectComment) =>
-			request<void>('DELETE', `/projects/${c.projectID}/comments/${c.id}`, { version: c.version }),
+		chatThreads: (projectID: string, unreadOnly = false) =>
+			request<ChatThreads>('GET', `/projects/${projectID}/chat/threads${unreadOnly ? '?unreadOnly=true' : ''}`),
+		/** Sets the read state of the own account to now; the key (`project`, `task:<id>`) keeps its colon. */
+		markChatRead: (projectID: string, key: string) =>
+			request<void>('POST', `/projects/${projectID}/chat/threads/${encodeURIComponent(key).replaceAll('%3A', ':')}/read`),
+		chatPrefs: (projectID: string) => request<ChatPrefs>('GET', `/projects/${projectID}/chat/prefs`),
+		/** Only the sent switches change. */
+		setChatPrefs: (projectID: string, patch: Partial<ChatPrefs>) => request<ChatPrefs>('PUT', `/projects/${projectID}/chat/prefs`, patch),
+		chatRoleRequest: (projectID: string) => request<{ role?: ChatRoleAsk | null }>('GET', `/projects/${projectID}/chat/role-request`),
+		requestChatRole: (projectID: string, role: ChatRoleAsk) => request<{ role?: ChatRoleAsk | null }>('POST', `/projects/${projectID}/chat/role-request`, { role }),
+		roleAsks: () => request<RoleAsk[]>('GET', '/me/role-requests'),
+		declineRoleAsk: (projectID: string, userID: string) => request<void>('DELETE', `/projects/${projectID}/role-requests/${userID}`),
+		chatUnread: () => request<ChatUnread>('GET', '/me/chat/unread'),
+		// Assistant in the sidebar (spec 10b): own conversations, questions to the runner, access requests.
+		assistantChatStatus: () => request<AssistantChatStatus>('GET', '/assistant/status'),
+		requestAssistantAccess: () => request<{ requested: boolean }>('POST', '/assistant/access-requests', {}),
+		assistantConversations: () => request<AssistantConversationSummary[]>('GET', '/assistant/conversations'),
+		assistantConversation: (id: string) => request<AssistantConversationDetail>('GET', `/assistant/conversations/${id}`),
+		deleteAssistantConversation: (id: string) => request<void>('DELETE', `/assistant/conversations/${id}`),
+		sendAssistantMessage: (body: AssistantSendBody) => request<{ conversationID: string; message: AssistantChatMessage }>('POST', '/assistant/messages', body),
+		withdrawAssistantMessage: (id: string) => request<AssistantChatMessage>('POST', `/assistant/messages/${id}/withdraw`, {}),
+		retryAssistantMessage: (id: string) => request<AssistantChatMessage>('POST', `/assistant/messages/${id}/retry`, {}),
+		assistantAdmin: () => request<AssistantAdminOverview>('GET', '/admin/assistant-access'),
+		grantAssistantAccount: (userID: string) => request<unknown>('PUT', `/admin/assistant-access/accounts/${userID}`, {}),
+		revokeAssistantAccount: (userID: string) => request<void>('DELETE', `/admin/assistant-access/accounts/${userID}`),
+		shareAssistantRunner: (deviceID: string, shared: boolean) =>
+			request<unknown>(shared ? 'PUT' : 'DELETE', `/admin/assistant-access/runners/${deviceID}`, shared ? {} : undefined),
+		decideAssistantRequest: (id: string, approve: boolean) => request<unknown>('POST', `/admin/assistant-access/requests/${id}/decide`, { approve }),
 		forYou: (params: { cursor?: string | null; limit?: number; projectID?: string; mode?: string } = {}) =>
 			request<ForYouPage>('GET', `/feed${query({ ...params, bundled: 'true' })}`),
 		actionRequest: (id: string) => request<ActionRequest>('GET', `/action-requests/${id}`),
