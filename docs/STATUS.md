@@ -6,6 +6,7 @@
 - Runner aus todo-apple `ae56f28` neu gebaut, fest signiert, installiert (`scripts/install-runner.sh`). Er wartet auf die Schlüsselbund-Freigabe am Mac (Passwort, „Immer erlauben“); bis dahin laufen auch Sprachaufträge nicht.
 - PWA: Bei gekoppeltem, aber ungeeignetem Runner nennt der Assistent (auch Verwaltung › Assistent) Gerät, Fehlendes und Abhilfe. Aus der Geräteliste, ohne Server-Änderung. Bilder: `docs/screenshots/assistent-runner-ecba4f15/`.
 - Prüfungen: vitest 1379/0, svelte-check 0 Fehler, E2E `assistant` 20/20 gegen Image `sha-d0859bc` (vorher rot mit „Noch kein Runner für dein Konto“). Backend unverändert.
+- App (todo-apple PR #69, #71): dieselbe Meldung; TodoCore 797/0, iPhone-Zustände hell/dunkel, Mac 108/0. Build 57 (0.1.1, `f7df9c1`) für iOS und macOS archiviert, **nicht hochgeladen**: Upload-Tor wartet auf die Bildsichtung des Brain (`runtime/nachweise/todolino-apple{,-mac}-57.json` im Orchestrator).
 - Offen: PWA-Meldung wirkt erst nach Server-Deploy (Lino). Nebenfund: `runner.log` zeigt vereinzelt HTTP 500 beim „Sprachauftrag holen“.
 
 ## 08.12.2026: Deploy-Reiter ohne Fehlalarm „Benötigt auf dem Server“ (Karte `3B419B1C`, f-b1e77d89)

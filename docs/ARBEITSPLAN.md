@@ -3,7 +3,8 @@
 ## Checkpoint 08.12.2026 – Assistent-Runner (`ECBA4F15`, f-3127f9a2)
 
 - Erledigt: Ursache, Runner neu installiert, PWA-Meldung mit Tests (Details `docs/STATUS.md`).
-- Nächster Schritt: Apple-Meldung und TestFlight (todo-apple, Branch `k4/assistent-runner-ecba4f15`); Lino bestätigt die Schlüsselbund-Abfrage am Mac.
+- App-Meldung gemergt, Build 57 archiviert.
+- Nächster Schritt: (1) Lino bestätigt am Mac die Schlüsselbund-Abfrage, danach in `runner.log` „Assistent-Worker aktiv“ prüfen und eine Frage stellen. (2) Brain sichtet die Bilder, `upload-tor.py pruefen`, dann `upload_befehl` aus den beiden Nachweisen; Gruppe „ich“, „Was testen“, per `asc` prüfen.
 
 ## Checkpoint 08.12.2026 – Deploy-Fehlalarm „Benötigt auf dem Server“ (`3B419B1C`, f-b1e77d89)
 
