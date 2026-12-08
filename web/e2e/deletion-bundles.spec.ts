@@ -53,7 +53,10 @@ const CAPTIONS: Record<string, string> = {
 	'02-liste-auswahl': 'Hier prüfen: zwei Haken weg; Knöpfe zählen 3, „2 bleiben offen“.',
 	'03-bestaetigt': 'Hier prüfen: erledigte Karte nennt 3 und verweist auf die 2 offenen darüber.',
 	'04-abgelehnt': 'Hier prüfen: Ergebnis nach dem Ablehnen der übrigen 2.',
-	'05-fehler-desktop': 'Hier prüfen: Senden fehlgeschlagen, Meldung an der Karte, Knöpfe bleiben nutzbar.'
+	'05-fehler-desktop': 'Hier prüfen: Senden fehlgeschlagen, Meldung an der Karte, Knöpfe bleiben nutzbar.',
+	'06-mehrere-entschieden': 'Hier prüfen: Drei Bündel direkt nacheinander entschieden, jedes meldet sein Ergebnis.',
+	'07-serverfehler': 'Hier prüfen: Serverfehler beim Senden, verständliche Meldung an der Karte (Fehler im Test eingespielt).',
+	'08-teilerfolg': 'Hier prüfen: Teilerfolg, 2 gelöscht, 1 offen (der eine Fehler im Test eingespielt).'
 };
 /** Puts device, view, colour scheme and the question to check above the picture. */
 async function captioned(png: Buffer, name: string, scheme: string) {
@@ -201,4 +204,79 @@ test('many requests are few entries on a phone', async () => {
 	await expect(card.getByTestId('bundle-preview')).toHaveCount(42);
 	await page.waitForTimeout(1500);
 	await shot('00b-liste-42', true);
+});
+
+async function websiteProject(): Promise<string> {
+	const first = (await (await page.request.get('/v1/projects')).json())[0];
+	return first.id ?? first.project?.id;
+}
+
+// Card DCF70AB8: several bundles decided one tap after the other, without waiting, and what a server error looks like.
+test('several bundles are decided right after one another, nothing fails', async () => {
+	test.setTimeout(180_000);
+	await page.setViewportSize({ width: 390, height: 844 });
+	const projectID = await websiteProject();
+	// The earlier test left its bundles open.
+	const open = (await (await page.request.get('/v1/action-requests?state=pending')).json()) as { id: string }[];
+	if (open.length) await page.request.post('/v1/action-requests/decide', { ...json, data: { decision: 'reject', ids: open.map((r) => r.id) } });
+	const cards: string[] = [];
+	for (const title of ['Kontaktseite', 'Impressum', 'Blog']) {
+		const task = await (await page.request.post('/v1/tasks', { ...json, data: { projectID, title } })).json();
+		const ids: string[] = [];
+		for (let i = 1; i <= 6; i++) ids.push(await upload(`${title.toLowerCase()}-${i}.png`, task.id, await picture(`${title} ${i}`, i * 41)));
+		await mcp('delete_attachments', { attachmentIDs: ids, reason: 'Veraltet.' });
+		cards.push(task.id);
+	}
+	await page.goto('/for-you');
+	await expect(page.getByTestId('bundle-card')).toHaveCount(3);
+	const statuses: number[] = [];
+	page.on('response', (r) => {
+		if (r.url().endsWith('/v1/action-requests/decide')) statuses.push(r.status());
+	});
+	const pending = page.locator('[data-testid="bundle-card"][data-state="pending"]');
+	for (const title of ['Kontaktseite', 'Impressum']) await pending.filter({ hasText: title }).getByTestId('bundle-confirm').click();
+	await pending.filter({ hasText: 'Blog' }).getByTestId('bundle-reject').click();
+	await expect(page.getByTestId('bundle-outcome')).toHaveCount(3, { timeout: 60_000 });
+	await expect(page.getByTestId('bundle-outcome').filter({ hasText: '6 gelöscht' })).toHaveCount(2);
+	await expect(page.getByTestId('bundle-outcome').filter({ hasText: '6 abgelehnt' })).toHaveCount(1);
+	await expect(page.getByTestId('bundle-error')).toHaveCount(0);
+	expect(statuses).toEqual([200, 200, 200]);
+	for (const [i, left] of [0, 0, 6].entries()) {
+		const list = (await (await page.request.get(`/v1/tasks/${cards[i]}/attachments`)).json()) as unknown[];
+		expect(list).toHaveLength(left);
+	}
+	await shot('06-mehrere-entschieden');
+});
+
+test('a server error is told in plain words and names what did run', async () => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	const projectID = await websiteProject();
+	const task = await (await page.request.post('/v1/tasks', { ...json, data: { projectID, title: 'Anfahrt' } })).json();
+	const ids: string[] = [];
+	for (let i = 1; i <= 3; i++) ids.push(await upload(`anfahrt-${i}.png`, task.id, await picture(`Anfahrt ${i}`, i * 53)));
+	await mcp('delete_attachments', { attachmentIDs: ids, reason: 'Veraltet.' });
+	await page.goto('/for-you');
+	const card = page.locator('[data-testid="bundle-card"][data-state="pending"]').filter({ hasText: 'Anfahrt' });
+
+	// The whole call fails (the failure itself is injected; the list behind it is the real one).
+	await page.route('**/v1/action-requests/decide', (route) => route.fulfill({ status: 500, json: { error: true, reason: 'Something went wrong.' } }));
+	await card.getByTestId('bundle-confirm').click();
+	await expect(card.getByTestId('bundle-error')).toContainText('Der Server hatte einen Fehler (Code 500)');
+	await shot('07-serverfehler');
+
+	// One entry fails: the other two really run on the server, the third is reported the way the server reports it.
+	await page.unroute('**/v1/action-requests/decide');
+	await page.route('**/v1/action-requests/decide', async (route) => {
+		const body = route.request().postDataJSON() as { decision: string; ids: string[] };
+		const real = await route.fetch({ postData: { decision: body.decision, ids: body.ids.slice(0, 2) } });
+		const { results } = (await real.json()) as { results: unknown[] };
+		await route.fulfill({ response: real, json: { results: [...results, { id: body.ids[2], state: null, code: 'server_error' }] } });
+	});
+	await card.getByTestId('bundle-confirm').click();
+	const outcome = page.getByTestId('bundle-outcome').filter({ hasText: 'nicht ausgeführt' });
+	await expect(outcome).toHaveText('2 gelöscht, 1 nicht ausgeführt: Der Server hatte dabei einen Fehler.');
+	await expect(page.getByTestId('bundle-left')).toHaveText('1 weiterer ist noch offen und steht oben.');
+	await expect(page.getByTestId('confirm-card')).toHaveCount(1);
+	await shot('08-teilerfolg');
+	await page.unroute('**/v1/action-requests/decide');
 });

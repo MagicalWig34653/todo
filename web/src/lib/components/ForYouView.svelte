@@ -407,7 +407,7 @@
 					<ConfirmationCard item={c.item} outcome={c.result} ondecided={onDecided} onopen={() => cardDetail.open(cardOfConfirmation(c.item), orderedCards)} />
 				{/each}
 				{#each bundleCards as b (b.id)}
-					<DeletionBundleCard item={b.item} outcome={b.outcome} ondecided={onBundleDecided} onopen={() => cardDetail.open({ type: 'task', id: b.item.taskID }, orderedCards)} />
+					<DeletionBundleCard item={b.item} outcome={b.outcome} ondecided={onBundleDecided} onfailed={changed} onopen={() => cardDetail.open({ type: 'task', id: b.item.taskID }, orderedCards)} />
 				{/each}
 				{#each accessRequests as a (a.id)}
 					<AccessRequestCard item={a} ondone={onAccessDone} />

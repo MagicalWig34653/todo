@@ -43,7 +43,8 @@ export function decidedBundle(b: DeletionBundle, results: DecisionResult[]): Del
 	return { ...b, count: results.length };
 }
 export function leftOpenText(b: Pick<DeletionBundle, 'count'>, results: DecisionResult[]): string | null {
-	const open = b.count - results.length;
+	// Card DCF70AB8: entries the server could not run are still open.
+	const open = b.count - results.filter((r) => r.code !== 'server_error').length;
 	return open <= 0 ? null : open === 1 ? t('bundle.leftOne') : t('bundle.leftMany', { count: open });
 }
 /** What happened, as one line: done, refused and why. */

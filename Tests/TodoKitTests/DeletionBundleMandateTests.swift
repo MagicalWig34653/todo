@@ -1,4 +1,6 @@
 import Fluent
+import MySQLNIO
+import SQLKit
 import XCTVapor
 @testable import TodoKit
 
@@ -59,6 +61,24 @@ final class DeletionBundleMandateTests: XCTestCase {
 
     private func states(_ e: Env) async throws -> [String] {
         try await ActionRequest.query(on: e.f.test.app.db).all().map(\.state).sorted()
+    }
+
+    /// Card DCF70AB8: the note comes after the decisions; if it cannot be written, they still have to be reported.
+    func testAFailingChatNoteStillReportsWhatWasDeleted() async throws {
+        try await run { e in
+            try await mandate(e)
+            let made = try await requested(e, 2)
+            let sql = try XCTUnwrap(e.f.test.app.db as? any SQLDatabase)
+            if let mysql = e.f.test.app.db as? any MySQLDatabase {
+                _ = try await mysql.simpleQuery("CREATE TRIGGER broken BEFORE INSERT ON comments FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'broken note'").get()
+            } else {
+                try await sql.raw("CREATE TRIGGER broken BEFORE INSERT ON comments BEGIN SELECT RAISE(ABORT, 'broken note'); END").run()
+            }
+            let args: [String: Any] = ["actionRequestIDs": made.requests, "decision": "confirm", "quote": "ja"]
+            let r = try await call(e, e.brain, "decide_deletion_requests", args)
+            XCTAssertFalse(r.isError, r.text)
+            XCTAssertEqual((r.json?["results"] as? [[String: Any]])?.compactMap { $0["state"] as? String }, ["executed", "executed"], r.text)
+        }
     }
 
     func testMandatedBrainSeesTheBundleAndConfirmsItWithAuditAndChatComment() async throws {

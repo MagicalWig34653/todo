@@ -195,7 +195,27 @@ struct ActionRequestService: Sendable {
 
     func get(_ id: UUID) async throws -> ActionRequest { try await owned(id) }
 
+    /// MariaDB (snapshot isolation) gives up a whole transaction when another one wrote in between and asks for it again
+    /// (error 1020 "Record has changed since last read", 1213 "Deadlock found"). Card DCF70AB8.
+    private static func isConflict(_ error: any Error) -> Bool {
+        let text = String(reflecting: error)
+        return text.contains("Record has changed since last read") || text.contains("Deadlock found")
+    }
+
+    /// Runs `work` (one whole transaction) again after such a conflict; nothing of the failed attempt is committed.
+    private static func restarting<T>(_ work: () async throws -> T) async throws -> T {
+        for attempt in 1...4 {
+            do { return try await work() }
+            catch where isConflict(error) { try await Task.sleep(for: .milliseconds(50 * attempt)) }
+        }
+        return try await work()
+    }
+
     func reject(_ id: UUID, agent: AgentCheck? = nil) async throws -> ActionRequest {
+        try await Self.restarting { try await rejectOnce(id, agent: agent) }
+    }
+
+    private func rejectOnce(_ id: UUID, agent: AgentCheck?) async throws -> ActionRequest {
         try await db.transaction { tx in
             try await lockRow(table: ActionRequest.schema, id: id, on: tx)
             let r = try await ActionRequestService(user: user, db: tx).owned(id)
@@ -233,6 +253,10 @@ struct ActionRequestService: Sendable {
 
     /// Confirm and run. A second confirmation returns the stored outcome without running anything again.
     func confirm(_ id: UUID, drop: [UUID] = [], agent: AgentCheck? = nil) async throws -> ActionRequest {
+        try await Self.restarting { try await confirmOnce(id, drop: drop, agent: agent) }
+    }
+
+    private func confirmOnce(_ id: UUID, drop: [UUID], agent: AgentCheck?) async throws -> ActionRequest {
         struct Failed: Error { let code: String }
         do {
             return try await db.transaction { tx in
@@ -268,7 +292,8 @@ struct ActionRequestService: Sendable {
                     if !drop.isEmpty { r.summary = description.summary; r.impact = description.impact }
                     r.state = "executed"; r.result = ActionResult(ok: true, code: code)
                 } catch let e as Failed { throw e }
-                catch { throw Failed(code: Self.code(error)) }
+                // A conflict is no outcome of the action: roll back and run again instead of recording "failed" for good.
+                catch where !Self.isConflict(error) { throw Failed(code: Self.code(error)) }
                 r.decidedAt = Date(); r.executedAt = Date()
                 try await r.save(on: tx)
                 try await record?(tx)
@@ -302,6 +327,11 @@ struct ActionRequestService: Sendable {
                 results.append(DecisionResult(id: id, state: r.state, code: r.result?.code ?? r.state))
             } catch let error as any AbortError {
                 results.append(DecisionResult(id: id, state: nil, code: Self.code(error)))
+            } catch {
+                // Card DCF70AB8: a database error on one entry must not answer 500 for the whole batch (what ran before
+                // would stay unreported). Its transaction rolled back, so it is still open.
+                db.logger.report(error: error)
+                results.append(DecisionResult(id: id, state: nil, code: "server_error"))
             }
         }
         return results

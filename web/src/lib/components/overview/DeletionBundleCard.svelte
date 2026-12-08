@@ -22,9 +22,11 @@
 		/** Set once decided; the card then shows only the outcome. */
 		outcome?: { decision: Decision; results: DecisionResult[] } | null;
 		ondecided: (item: DeletionBundle, decision: Decision, results: DecisionResult[]) => void;
+		/** The server failed: part of it may have run, so the list has to be read again. */
+		onfailed?: () => void;
 		onopen?: () => void;
 	}
-	let { item, outcome = null, ondecided, onopen }: Props = $props();
+	let { item, outcome = null, ondecided, onfailed, onopen }: Props = $props();
 
 	let open = $state(false);
 	let off = $state<string[]>([]);
@@ -44,15 +46,20 @@
 		if (busy || selected.length === 0) return;
 		busy = true;
 		sendError = null;
+		const ids = selected;
+		const results: DecisionResult[] = [];
 		try {
-			const ids = selected;
-			const results: DecisionResult[] = [];
 			// The server takes 500 per call.
 			for (let at = 0; at < ids.length; at += 500) results.push(...(await api.decideActionRequests(decision, ids.slice(at, at + 500))).results);
 			ondecided(item, decision, results);
 		} catch (e) {
 			if (e instanceof ApiError && e.isUnauthorized) auth.user = null;
-			else sendError = t('confirm.error.send', { reason: describeError(e) });
+			// An earlier call of this tap went through: say what it did, the rest stays open.
+			else if (results.length) ondecided(item, decision, [...results, ...ids.slice(results.length).map((id) => ({ id, code: 'server_error' }))]);
+			else if (e instanceof ApiError && e.status >= 500) {
+				sendError = t('bundle.error.server', { status: e.status });
+				onfailed?.();
+			} else sendError = t('confirm.error.send', { reason: describeError(e) });
 		} finally {
 			busy = false;
 		}

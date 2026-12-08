@@ -7,6 +7,14 @@
 - Belege unter `orchestrator/runtime/nachweise/`: `telefon-frei-691C652C/f-f361a01b-bilder.pdf`, `f-f361a01b-inventar.md`.
 - Offen (Brain): PDF an die Karte, 6667BD3B als überholt markieren. B2 (TestFlight) war nicht Teil des Auftrags.
 
+## 08.12.2026: HTTP 500 beim Sammel-Entscheiden von Löschanträgen (Karte `DCF70AB8`, f-fd837638; kein Deploy)
+
+- Ursache (lokal belegt): `decide` fing nur HTTP-Fehler je Eintrag ab; jeder Datenbankfehler machte den ganzen Stapel zu 500, ohne zu sagen, was schon gelöscht war. Echter Auslöser auf MariaDB: „Record has changed since last read in table 'activity_events'“, wenn ein Agent währenddessen auf der Karte schreibt (endete als dauerhaft „failed“).
+- Fix: Konflikte wiederholen, übrige Fehler je Eintrag als `server_error` (bleibt offen); Chat-Notiz des Brain-Wegs kippt die Antwort nicht mehr; PWA nennt Serverfehler und Teilerfolge.
+- Belege: `docs/belege/dcf70ab8-loeschantraege-500.md`, Bilder `docs/screenshots/dcf70ab8/`. Kein App-Code geändert, daher kein TestFlight.
+- Offen: Welcher Datenbankfehler am 8.12. 06:15–06:22 auf dem Server stand, ist **nicht belegt** (kein Zugang). Vor dem nächsten Deploy auf dem Swarm-Manager lesen (Stack-Name ggf. anpassen):
+  `docker service logs --timestamps --since 2026-12-08T06:10:00+01:00 todo_backend 2>&1 | grep -E "action-requests/decide|MySQL error|PoolTimeout|connectionPool" > ~/dcf70ab8.log`
+
 ## 08.12.2026: E2E „Server ohne OpenAI“ wackelfrei (Karte `18ADA170`, f-f987e4b3)
 
 - Auf `432765c9` lokal 7 grün, 1 rot („Route is already handled“): der Abfang holte noch, während der Test ihn abbaute. Jetzt Antwort vorab, `phone-entry` 9/9. PR #141 ist gemergt.

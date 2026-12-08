@@ -82,10 +82,13 @@ enum MandatedDeletionService {
         for (taskID, hits) in perTask {
             let what = hits.count == 1 ? "1 Löschantrag" : "\(hits.count) Löschanträge"
             let verb = decision == "confirm" ? "bestätigt" : "abgelehnt"
-            _ = try await db.transaction { tx in try await CommentService.create(taskID: taskID, user: user,
-                body: "\(what) \(verb). Entscheidung von \(user.displayName) (Zitat): „\(words)“", idempotencyKey: nil,
-                actor: (.integration, caller), target: .init(), agentLabel: WorkflowService.brainLabel(user),
-                scope: { t in if !reach.contains(t.projectID) { throw Abort(.notFound) } }, allowReservedLabel: true, on: tx) }
+            // The decisions stand already: a note that cannot be written must not turn their report into an error.
+            do {
+                _ = try await db.transaction { tx in try await CommentService.create(taskID: taskID, user: user,
+                    body: "\(what) \(verb). Entscheidung von \(user.displayName) (Zitat): „\(words)“", idempotencyKey: nil,
+                    actor: (.integration, caller), target: .init(), agentLabel: WorkflowService.brainLabel(user),
+                    scope: { t in if !reach.contains(t.projectID) { throw Abort(.notFound) } }, allowReservedLabel: true, on: tx) }
+            } catch { db.logger.report(error: error) }
         }
     }
 }
