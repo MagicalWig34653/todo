@@ -1,5 +1,12 @@
 # Status
 
+## 08.12.2026: Chat 10c, Kommentar und Auftrag ans Brain aus dem Assistenten (`94781A2B`, f-14e4c3aa)
+
+- Neu (Server und PWA, `k8/chat-10c`, ADR 0052, Handbuch 1.93.0): Der Assistent zeigt Kommentar oder Auftrag im Wortlaut; erst der Tipp sendet, mit den Rechten der Person. Auftrag = Kommentar `Auftrag ans Brain: …` an der Karte plus Notiz im Brain-Kanal, ohne Freigabeschritt. Ändern, Verwerfen, Zurückziehen, ohne Schreibrecht kein Sendeknopf. Migration `AddAssistantMessageAction`.
+- Geprüft: `swift test` 1660 Tests, 0 Fehler (38 übersprungen); vitest 1362/1362; `e2e/assistant.spec.ts` 19/19; echter Runner + Claude + Chat-Wächter: `docs/belege/chat-10c-runner-e2e.md`. Bilder `docs/screenshots/chat-10c/`.
+- Erst nach Linos Deploy prüfbar: Chat-Wächter am Live-Server (nur Projekte seiner Verbindung) und dass das Brain den Auftrag startet.
+- Offen: Apple-App (todo-apple `k8/chat-10c`).
+
 ## 08.12.2026: Telefon, Ereignisse von OpenAI der Reihe nach (Karte `691C652C`, f-728de967)
 
 - E2E auf main war zweimal rot (`phone-call`: freie Antwort fehlte; Z10 blieb auf „Brain spricht“): `ws.onText` startete je Meldung eine eigene Task, sie überholten sich. Jetzt eine Warteschlange; nur Werkzeuge laufen daneben (sie warten ggf. auf ein späteres Transkript).
