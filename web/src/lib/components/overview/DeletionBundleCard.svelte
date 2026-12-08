@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { api, ApiError } from '#lib/api.js';
 	import { auth } from '#lib/auth.svelte.js';
-	import { bundleOutcome, bundleTitle, decidedBundle, leftOpenText, openRestText, selectionLabels, type Decision, type DecisionResult, type DeletionBundle } from '#lib/deletionBundles.js';
+	import { againText, bundleOutcome, bundleTitle, checkedResults, decidedBundle, leftOpenText, nothingDecidedText, uncheckedText, openRestText, selectionLabels, type Decision, type DecisionResult, type DeletionBundle } from '#lib/deletionBundles.js';
 	import { describeError } from '#lib/errors.js';
 	import { t } from '#lib/i18n/index.js';
 	import { formatWhen } from '#lib/planning.js';
@@ -22,11 +22,11 @@
 		/** Set once decided; the card then shows only the outcome. */
 		outcome?: { decision: Decision; results: DecisionResult[] } | null;
 		ondecided: (item: DeletionBundle, decision: Decision, results: DecisionResult[]) => void;
-		/** The server failed: part of it may have run, so the list has to be read again. */
-		onfailed?: () => void;
+		/** What a server error left behind: shown on the still open card. */
+		note?: { decision: Decision; text: string } | null;
 		onopen?: () => void;
 	}
-	let { item, outcome = null, ondecided, onfailed, onopen }: Props = $props();
+	let { item, outcome = null, note = null, ondecided, onopen }: Props = $props();
 
 	let open = $state(false);
 	let off = $state<string[]>([]);
@@ -42,6 +42,18 @@
 	function toggle(id: string, keep: boolean) {
 		off = keep ? off.filter((s) => s !== id) : [...off, id];
 	}
+	async function check(ids: string[], decision: Decision, error: ApiError) {
+		const reason = error.status === 0 ? describeError(error) : t('bundle.error.server');
+		try {
+			const requests = [];
+			for (let at = 0; at < ids.length; at += 10) requests.push(...(await Promise.all(ids.slice(at, at + 10).map((id) => api.actionRequest(id)))));
+			const results = checkedResults(ids, requests);
+			if (results.every((r) => r.code === 'server_error')) sendError = nothingDecidedText(decision, reason, ids.length, item.count);
+			else ondecided(item, decision, results);
+		} catch {
+			sendError = uncheckedText(reason, ids.length);
+		}
+	}
 	async function decide(decision: Decision) {
 		if (busy || selected.length === 0) return;
 		busy = true;
@@ -54,12 +66,9 @@
 			ondecided(item, decision, results);
 		} catch (e) {
 			if (e instanceof ApiError && e.isUnauthorized) auth.user = null;
-			// An earlier call of this tap went through: say what it did, the rest stays open.
-			else if (results.length) ondecided(item, decision, [...results, ...ids.slice(results.length).map((id) => ({ id, code: 'server_error' }))]);
-			else if (e instanceof ApiError && e.status >= 500) {
-				sendError = t('bundle.error.server', { status: e.status });
-				onfailed?.();
-			} else sendError = t('confirm.error.send', { reason: describeError(e) });
+			// Server or network failure: part of it may have run, so ask before saying anything.
+			else if (e instanceof ApiError && (e.status === 0 || e.status >= 500)) await check(ids, decision, e);
+			else sendError = t('confirm.error.send', { reason: describeError(e) });
 		} finally {
 			busy = false;
 		}
@@ -80,6 +89,12 @@
 	{/if}
 
 	{#if !outcome}
+		{#if note}
+			<p class="bg-destructive/10 text-destructive flex items-start gap-2 rounded-lg px-3 py-2 text-sm" role="status" data-testid="bundle-note">
+				<CircleAlert class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+				<span class="min-w-0">{note.text} {againText(note.decision, selected.length, item.count)}</span>
+			</p>
+		{/if}
 		{#if item.reason}
 			<p class="border-l-2 pl-2 text-sm whitespace-pre-wrap" data-testid="bundle-reason"><span class="text-muted-foreground block text-xs">{t('confirm.reason')}</span>„{item.reason}“</p>
 		{/if}

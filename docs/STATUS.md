@@ -39,11 +39,15 @@
 
 ## 08.12.2026: HTTP 500 beim Sammel-Entscheiden von Löschanträgen (Karte `DCF70AB8`, f-fd837638; kein Deploy)
 
-- Ursache (lokal belegt): `decide` fing nur HTTP-Fehler je Eintrag ab; jeder Datenbankfehler machte den ganzen Stapel zu 500, ohne zu sagen, was schon gelöscht war. Echter Auslöser auf MariaDB: „Record has changed since last read in table 'activity_events'“, wenn ein Agent währenddessen auf der Karte schreibt (endete als dauerhaft „failed“).
-- Fix: Konflikte wiederholen, übrige Fehler je Eintrag als `server_error` (bleibt offen); Chat-Notiz des Brain-Wegs kippt die Antwort nicht mehr; PWA nennt Serverfehler und Teilerfolge.
-- Belege: `docs/belege/dcf70ab8-loeschantraege-500.md`, Bilder `docs/screenshots/dcf70ab8/`. Kein App-Code geändert, daher kein TestFlight.
-- Offen: Welcher Datenbankfehler am 8.12. 06:15–06:22 auf dem Server stand, ist **nicht belegt** (kein Zugang). Vor dem nächsten Deploy auf dem Swarm-Manager lesen (Stack-Name ggf. anpassen):
-  `docker service logs --timestamps --since 2026-12-08T06:10:00+01:00 todo_backend 2>&1 | grep -E "action-requests/decide|MySQL error|PoolTimeout|connectionPool" > ~/dcf70ab8.log`
+- **Ursache von Linos 500: nicht belegt.** Das Server-Log ist ungelesen (kein Zugang), und lokal erzeugt der alte Code in keinem realistischen Ablauf einen 500 (auch nicht: 150er-Bündel plus 5 weitere gleichzeitig, schreibende Agenten, Feed-Abrufe, 1 bzw. 2 Threads, MariaDB 12.3). Ob der Fix seinen Fall trifft, ist offen.
+- Belegt am Code (nur mit eingebautem Datenbank-Fehler nachstellbar): `decide` fing je Eintrag nur HTTP-Fehler ab, ein Datenbankfehler machte den ganzen Stapel zu 500.
+- Daneben belegt, aber **kein** 500: Schreibt ein Agent während des Bestätigens auf die Karte, brach MariaDB ab („Record has changed since last read“), der Antrag blieb mit HTTP 200 dauerhaft „failed“.
+- Geändert: Konflikte wiederholen; übrige Fehler je Eintrag als `server_error` (bleibt offen); PWA nennt nach jedem Serverfehler Zahlen, der Rest bleibt dieselbe Bündelkarte. Kein App-Code, daher kein TestFlight.
+- Belege: `docs/belege/dcf70ab8-loeschantraege-500.md`, Bilder `docs/screenshots/dcf70ab8/`.
+- **Offen (Lino), vor dem nächsten Deploy**, auf dem Swarm-Manager, ungefiltert (die Datei kann persönliche Daten enthalten, nicht ins Repo):
+  `docker service logs --timestamps --since 2026-12-08T06:10:00+01:00 todo_backend > ~/dcf70ab8-voll.log 2>&1; docker service ps --no-trunc todo_backend > ~/dcf70ab8-tasks.log 2>&1`
+  (Stackname prüfen: `docker service ls`.) Fehlerstellen darin: `grep -n -i -E "warning|error|critical|fatal|action-requests" ~/dcf70ab8-voll.log`; ein Absturz steht in `dcf70ab8-tasks.log`.
+- Erneuter Fehler ab dem nächsten Deploy: `docker service logs todo_backend 2>&1 | grep "action_requests.decide"` (`decide_item_failed` = ein Antrag, mit ID und Datenbankfehler; `decide_failed` = ganzer Aufruf 500). Fehlt beides trotz 500, kam der 500 nicht aus dem Endpunkt (Proxy oder anderer Aufruf).
 
 ## 08.12.2026: E2E „Server ohne OpenAI“ wackelfrei (Karte `18ADA170`, f-f987e4b3)
 
