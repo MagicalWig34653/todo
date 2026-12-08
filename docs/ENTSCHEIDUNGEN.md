@@ -534,3 +534,8 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 
 - Entscheidung: PDFs mit Bildbelegen baut `scripts/belege-pdf.py` aus der Inventar-Tabelle. Es bricht Unterschriften um und prüft danach, dass jede vollständig auf ihrer Seite steht. Sätze des Realtime-Nachbaus in E2E-Bildern müssen zu dem passen, was die Ansicht anbietet, und „du“ verwenden (`web/e2e/phone-call.spec.ts` prüft das).
 - Grund: Das vorherige Wegwerfskript schrieb jede Unterschrift in eine Zeile (28 von 44 abgeschnitten); ein Nachbau-Satz widersprach dem Knopf „Zurück zur Frage“ (Abnahme f-728de967, B3/B4).
+
+## Sammel-Entscheiden: je Eintrag melden, Datenbank-Konflikte wiederholen (08.12.2026, Karte DCF70AB8)
+
+- Entscheidung: `POST /v1/action-requests/decide` antwortet auch bei einem Datenbankfehler mit 200 und meldet den Eintrag als `server_error` (bleibt offen). Bestätigen und Ablehnen wiederholen die ganze Transaktion bis zu viermal, wenn MariaDB sie wegen eines Konflikts abbricht („Record has changed since last read“, „Deadlock found“).
+- Grund: Linos HTTP 500 beim Löschen mehrerer Anträge. MariaDB 12.3 (Snapshot-Isolation) bricht eine Bestätigung ab, wenn gleichzeitig auf der Karte geschrieben wird. Wiederholen statt weiterer Sperr-Reihenfolgen, weil es jede Tabelle und jede Löschart abdeckt.
