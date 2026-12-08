@@ -101,6 +101,7 @@ final class AssistantActionTests: XCTestCase {
                 reply: "Das schreibe ich so:\n" + Self.block("kommentar", task, "\nIch prüfe die neuen Farben am Montag.\n"))
 
             XCTAssertEqual(p.body["text"] as? String, "Das schreibe ich so:")
+            XCTAssertNil(p.body["sources"] as? [Any], "the card of the block is no source: the proposal names it itself")
             let action = try XCTUnwrap(p.action)
             XCTAssertEqual(action["kind"] as? String, "comment")
             XCTAssertEqual(action["state"] as? String, "proposed")
