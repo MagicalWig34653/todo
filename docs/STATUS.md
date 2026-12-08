@@ -4,7 +4,7 @@
 
 - Neu in PWA und App: Zielkarte steht groß im Vorschlag, „Andere Karte“ ändert sie vor dem Senden (`POST /v1/assistant/messages/{id}/action/target`, ADR 0052); ohne Schreibrecht „… du darfst dort nicht schreiben“ mit „Rolle ‚Kommentieren‘ anfragen“; beim Ändern nur „Abbrechen“.
 - Geprüft: `swift test --filter Assistant` 66/0, vitest 1369/0, `e2e/assistant.spec.ts` 19/19, CI auf `cf065f00` grün (Backend, Deploy-Skripte, PWA). App (`6e726c3`): TodoCore 782/0 (50 übersprungen), Mac 102/0, `testActions` iPhone hell/dunkel und iPad hell grün. Die volle Playwright-Suite lief nicht lokal.
-- Offen: Dass das Brain einen Auftrag als Auftrag erkennt und sofort startet, ist nicht belegt; die Regel dafür liegt im Orchestrator (Brain). todo-apple hat keine App-CI. TestFlight-Build 54 enthält diese Korrekturen noch nicht.
+- Offen: Dass das Brain einen Auftrag als Auftrag erkennt und sofort startet, ist nicht belegt; die Regel dafür liegt im Orchestrator (Brain). todo-apple hat keine App-CI. TestFlight-Build 54 enthält diese Korrekturen noch nicht; Build 55 (todo-apple `9acd6dc`, iOS und macOS) ist archiviert und **noch nicht hochgeladen**, am Upload-Tor fehlt nur `brain_gesehen` (`runtime/nachweise/todolino-apple{,-mac}-55.json`).
 - Bilder: `~/Development/orchestrator/runtime/nachweise/todolino-apple-chat10c-r2/`.
 
 ## 08.12.2026: Chat 10c, Kommentar und Auftrag ans Brain aus dem Assistenten (`94781A2B`, f-14e4c3aa)
