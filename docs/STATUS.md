@@ -7,6 +7,20 @@
 - Erst nach Linos Deploy prüfbar: Chat-Wächter am Live-Server (nur Projekte seiner Verbindung) und dass das Brain den Auftrag startet.
 - App (todo-apple PR #67): dieselben Karten auf iPhone, iPad, Mac; TodoCore 781/0, Mac 102/0, `AssistantUITests` grün, Mac-Fensterlauf mit echtem Runner. Build 54 (0.1.1) iOS und macOS am 08.12. auf TestFlight (`VALID`, Gruppe „intern“), Nachweise `orchestrator/runtime/nachweise/todolino-apple{,-mac}-54.json`.
 
+## 08.12.2026: Nachforderung Telefon-Einstieg (Abnahme f-f987e4b3, Karte `18ADA170`; kein Deploy)
+
+- B1: Bild `app-frage-zu-gespraech-*` zeigt Rückfrage und Gespräch derselben Frage nebeneinander; UI-Test prüft den Fragetext.
+- B2: Bildzeilen gekürzt, PDF `docs/screenshots/18ada170/18ada170-bilder.pdf` (42 Seiten, Umbruch) selbst erzeugt und angesehen.
+- B3: App nennt bei „Server ohne OpenAI“ nur diese Ursache (Todo-Apple PR #65, Test zuerst rot, PhoneEntry 8/8 hell und dunkel). B4: Web-Bild dazu, `phone-entry` 9/9.
+- Offen (Brain): neues PDF an die Karte, AE52412F als überholt markieren.
+
+## 08.12.2026: Telefon-Einstieg auch in der iPhone-App auf main, Bilder neu (Karte `18ADA170`, f-f987e4b3; kein Deploy, kein TestFlight)
+
+- Befund: Der App-Einstieg fehlte auf dem App-main. Jetzt Todo-Apple PR #64 (`3549b95`); Details im STATUS des Apple-Repos.
+- PWA auf `b8e4e7ce`: `scripts/web-check.sh phone-entry question-overflow phone-call` grün (8/8, 7/7, 16/16; vitest 1358).
+- Bilder und Inventar: `docs/screenshots/18ada170/INVENTAR.md`. Offen (Brain): an die Karte hängen, alte Anhänge als überholt markieren.
+- Lehre: „Ist auf main“ je Repository prüfen (PWA-PR gemergt heißt nicht App gemergt).
+
 ## 08.12.2026: Telefon, Abnahme f-728de967 behoben (Karte `691C652C`; kein Deploy)
 
 - Nach dem Verbinden kurzer Ton und Zuhören; offene Fragen erst auf Wunsch. Antwort mit gehörtem Satz, auch bei Auftrag und Ablehnung; Fragekarte weicht der Antwort („Zurück zur Frage“). `voice.yaml` 1.8.0.
