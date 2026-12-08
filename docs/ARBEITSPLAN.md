@@ -2,8 +2,8 @@
 
 ## Checkpoint 08.12.2026 – Chat 10c, Kommentar und Auftrag ans Brain (`94781A2B`, f-14e4c3aa)
 
-- Erledigt: Server und PWA auf `k8/chat-10c` (Details in `docs/STATUS.md`).
-- Nächster Schritt: Apple-App im todo-apple-Branch `k8/chat-10c` (dieselben Wörter wie `web/src/lib/i18n/de-assistant-chat.ts`), TestFlight; Server-Deploy bleibt bei Lino.
+- Erledigt: Server und PWA (todo PR #142), App (todo-apple PR #67), Build 54 archiviert (Details in `docs/STATUS.md`).
+- Nächster Schritt: Brain sichtet die Bilder (`brain_gesehen`), dann `upload_befehl` aus den beiden Nachweisen, „Was testen“ und Gruppe per asc; PRs mergen; Server-Deploy bleibt bei Lino.
 
 ## Checkpoint 08.12.2026 – PWA ohne „Denksekunde“ (`0923C344`, f-7d9f1d65)
 
