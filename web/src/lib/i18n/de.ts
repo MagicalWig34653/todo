@@ -131,6 +131,7 @@ export const de = {
 	'error.board_changed': 'Die Spalte wurde zwischenzeitlich geändert. Die aktuelle Fassung wurde geladen.',
 	'error.idempotency_conflict': 'Diese Anfrage wurde bereits mit anderem Inhalt gesendet.',
 	'error.forbidden': 'Dafür fehlt dir die Berechtigung.',
+	'error.action_not_open': 'Das wurde schon an anderer Stelle erledigt.',
 	'error.too_many_requests': 'Zu viele Versuche. Bitte warte einen Moment.',
 	'error.upload_failed': 'Die Datei konnte nicht hochgeladen werden.',
 	'error.upload_413': 'Die Datei ist zu groß (höchstens 10 MB).',

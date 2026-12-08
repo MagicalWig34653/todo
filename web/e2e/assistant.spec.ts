@@ -13,6 +13,10 @@ import { connect, mcp } from './support/oauth';
 const BOOTSTRAP_TOKEN = process.env.BOOTSTRAP_TOKEN ?? 'dev-bootstrap-only';
 const SHOTS = resolve(dirname(fileURLToPath(import.meta.url)), '../../docs/screenshots/chat-10b');
 mkdirSync(SHOTS, { recursive: true });
+const SHOTS_10C = resolve(dirname(fileURLToPath(import.meta.url)), '../../docs/screenshots/chat-10c');
+mkdirSync(SHOTS_10C, { recursive: true });
+let mockupsID = '';
+let colorID = '';
 
 test.describe.configure({ mode: 'serial' });
 let a: Page;
@@ -84,14 +88,14 @@ async function noSideways(p: Page, what: string) {
 }
 const SIZES = [{ n: 'desktop', w: 1280, h: 853 }, { n: 'handy', w: 390, h: 844 }] as const;
 /** Pictures of the open state in both widths and both colour schemes (`<name>-<desktop|handy>-<hell|dunkel>.png`). */
-async function shots(p: Page, name: string) {
+async function shots(p: Page, name: string, dir = SHOTS) {
 	for (const size of SIZES) {
 		await p.setViewportSize({ width: size.w, height: size.h });
 		for (const scheme of ['light', 'dark'] as const) {
 			await p.emulateMedia({ colorScheme: scheme });
 			await p.waitForTimeout(200);
 			await noSideways(p, `${name} ${size.n} ${scheme}`);
-			await p.screenshot({ path: `${SHOTS}/${name}-${size.n}-${scheme === 'light' ? 'hell' : 'dunkel'}.png` });
+			await p.screenshot({ path: `${dir}/${name}-${size.n}-${scheme === 'light' ? 'hell' : 'dunkel'}.png` });
 		}
 	}
 	await p.setViewportSize({ width: 1280, height: 853 });
@@ -168,8 +172,8 @@ test.beforeAll(async ({ browser }) => {
 	await expect(c.getByTestId('account-menu')).toBeVisible();
 
 	projectID = ((await api(a, 'post', '/v1/projects', { name: 'Todolino' })) as { id: string }).id;
-	await api(a, 'post', '/v1/tasks', { projectID, title: 'Chat sichtbar machen' });
-	await api(a, 'post', '/v1/tasks', { projectID, title: 'Akzentfarbe je Nutzer' });
+	mockupsID = ((await api(a, 'post', '/v1/tasks', { projectID, title: 'Chat sichtbar machen' })) as { id: string }).id;
+	colorID = ((await api(a, 'post', '/v1/tasks', { projectID, title: 'Akzentfarbe je Nutzer' })) as { id: string }).id;
 	runner = (await browser.newContext()).request;
 });
 test.afterAll(async () => {
@@ -515,4 +519,139 @@ test('the paired runner is away: "Runner nicht erreichbar", the line under the f
 	await openPanel(a);
 	await panel(a).getByTestId('assistant-withdraw').click();
 	await expect(panel(a).getByTestId('assistant-runner-offline')).toHaveCount(0);
+});
+
+// ---- chat 10c: comment on a card and order to the brain (concept 10.4, 10.5; ADR 0052) -----------------------------------------
+const block = (kind: 'kommentar' | 'auftrag', taskID: string, text: string) => `<aktion art="${kind}" karte="#${taskID.slice(0, 8).toLowerCase()}">${text}</aktion>`;
+const cardComments = async (taskID: string) => (await api(a, 'get', `/v1/tasks/${taskID}/comments`)) as { body: string; authorKind: string; authorName?: string }[];
+/** The person asks, the (simulated) runner answers `reply`; returns the proposal card of that answer. */
+async function propose(p: Page, question: string, reply: string) {
+	await heartbeat();
+	const cards = panel(p).getByTestId('assistant-action');
+	const before = await cards.count();
+	await ask(p, question);
+	const job = await claim();
+	expect((await result(job, { ok: true, text: reply })).ok()).toBeTruthy();
+	await expect(cards).toHaveCount(before + 1);
+	return cards.nth(before);
+}
+async function freshPanel(p: Page) {
+	await openPanel(p);
+	const fresh = panel(p).getByTestId('assistant-new');
+	await expect(fresh.or(panel(p).getByTestId('assistant-empty'))).toBeVisible(); // the last conversation loads first
+	if (await fresh.count()) await fresh.click();
+	await expect(panel(p).getByTestId('assistant-empty')).toBeVisible();
+}
+
+test('10c: a comment is shown in the exact words and goes to the card with one tap', async () => {
+	await freshPanel(a);
+	const card = await propose(a, 'Schreib an die Karte „Akzentfarbe je Nutzer“, dass ich die Farben am Montag prüfe.', block('kommentar', colorID, 'Ich prüfe die Farben am Montag.'));
+	await expect(card.getByTestId('assistant-action-title')).toHaveText('Kommentar · noch nicht gesendet');
+	await expect(card.getByTestId('assistant-action-text')).toHaveText('„Ich prüfe die Farben am Montag.“');
+	await expect(card.getByTestId('assistant-action-target')).toContainText('Akzentfarbe je Nutzer');
+	await expect(card.getByTestId('assistant-action-target')).toContainText('Projekt Todolino');
+	await expect(card.getByTestId('assistant-action-where')).toHaveText('Sichtbar für alle Beteiligten · in deinem Namen');
+	await expect(panel(a)).not.toContainText('<aktion');
+	expect(await cardComments(colorID)).toEqual([]);
+	await shots(a, 'kommentar-vorschlag', SHOTS_10C);
+
+	await card.getByRole('button', { name: 'Kommentar senden' }).click();
+	await expect(card.getByTestId('assistant-action-title')).toHaveText('✓ Kommentar gesendet');
+	const written = await cardComments(colorID);
+	expect(written.map((c) => [c.body, c.authorKind, c.authorName])).toEqual([['Ich prüfe die Farben am Montag.', 'person', 'Lino']]);
+	await shots(a, 'kommentar-gesendet', SHOTS_10C);
+
+	await card.getByRole('button', { name: 'Karte öffnen' }).click();
+	await expect(a.getByTestId('card-dialog')).toContainText('Ich prüfe die Farben am Montag.');
+});
+
+test('10c: an order to the brain goes out with one tap, the brain connection reads it, and it can be taken back', async () => {
+	const brain = await connect(a, 'Brain', [projectID], 'projects:read tasks:read comments:write channels:read');
+	await freshPanel(a);
+	// The assistant picked the wrong card: the person sees it on top of the proposal and corrects it before sending.
+	const ORDER = 'Mockups für den Chat am Handy ergänzen';
+	const card = await propose(a, `Gib dem Brain den Auftrag: ${ORDER}.`, block('auftrag', colorID, ORDER));
+	await expect(card.getByTestId('assistant-action-title')).toHaveText('Auftrag ans Brain · noch nicht gesendet');
+	await expect(card.getByTestId('assistant-action-target')).toContainText('Akzentfarbe je Nutzer');
+	await card.getByRole('button', { name: 'Andere Karte' }).click();
+	await card.getByRole('searchbox', { name: 'Karte suchen' }).fill('chat');
+	await expect(card.getByTestId('assistant-action-card')).toHaveText(['Chat sichtbar machen']);
+	await expect(card.getByTestId('assistant-action-send')).toHaveCount(0);
+	await shots(a, 'auftrag-andere-karte', SHOTS_10C);
+	await card.getByTestId('assistant-action-card').click();
+	await expect(card.getByTestId('assistant-action-picker')).toHaveCount(0);
+	await expect(card.getByTestId('assistant-action-target')).toContainText('Chat sichtbar machen');
+	await expect(card.getByTestId('assistant-action-where')).toHaveText('In deinem Namen');
+	await shots(a, 'auftrag-vorschlag', SHOTS_10C);
+
+	await card.getByRole('button', { name: 'An das Brain senden' }).click();
+	await expect(card.getByTestId('assistant-action-title')).toHaveText('✓ Auftrag ans Brain gesendet');
+	await expect(card.getByTestId('assistant-action-where')).toContainText('Das Brain meldet sich im Gespräch an der Karte.');
+	await shots(a, 'auftrag-gesendet', SHOTS_10C);
+
+	// The brain's side, with the tools its watcher uses: a person's new comment in the activity feed, then its text.
+	const feed = (await mcp(a.request, brain.token, 'list_activity', { projectID })) as { items: { kind: string; actorType: string; taskID?: string }[] };
+	expect(feed.items.some((i) => i.kind === 'comment.created' && i.actorType === 'Person' && i.taskID?.toUpperCase() === mockupsID.toUpperCase())).toBeTruthy();
+	const read = JSON.stringify(await mcp(a.request, brain.token, 'list_comments', { taskID: mockupsID, authorKind: 'person' }));
+	expect(read).toContain(`Auftrag ans Brain: ${ORDER}`);
+	const channel = JSON.stringify(await mcp(a.request, brain.token, 'list_channel_messages', {}));
+	expect(channel).toContain('Auftrag von Lino');
+
+	await card.getByRole('button', { name: 'Zurückziehen' }).click();
+	await expect(card.getByTestId('assistant-action-title')).toHaveText('Zurückgezogen');
+	expect((await cardComments(mockupsID)).at(-1)?.body).toBe(`Auftrag ans Brain zurückgezogen: ${ORDER}`);
+	await shots(a, 'auftrag-zurueckgezogen', SHOTS_10C);
+});
+
+test('10c: the wording can be changed, a lost send keeps it, and a discarded proposal sends nothing', async () => {
+	await freshPanel(a);
+	const before = (await cardComments(colorID)).length;
+	const card = await propose(a, 'Schreib an die Karte, dass ich Dienstag Zeit habe.', block('kommentar', colorID, 'Ich habe Dienstag Zeit.'));
+	await card.getByRole('button', { name: 'Ändern' }).click();
+	await card.getByTestId('assistant-action-field').fill('Ich habe Dienstag ab 14 Uhr Zeit.');
+	await expect(card.getByRole('button', { name: 'Abbrechen' })).toBeVisible();
+	await expect(card.getByRole('button', { name: 'Verwerfen' })).toHaveCount(0);
+	await shots(a, 'kommentar-aendern', SHOTS_10C);
+	await a.route('**/action/send', (route) => route.abort());
+	await card.getByRole('button', { name: 'Kommentar senden' }).click();
+	await expect(card.getByTestId('assistant-action-failed')).toContainText('Nicht gesendet: Der Server hat nicht geantwortet.');
+	await expect(card.getByTestId('assistant-action-field')).toHaveValue('Ich habe Dienstag ab 14 Uhr Zeit.');
+	await shots(a, 'kommentar-fehler', SHOTS_10C);
+	await a.unroute('**/action/send');
+	await card.getByRole('button', { name: 'Kommentar senden' }).click();
+	await expect(card.getByTestId('assistant-action-title')).toHaveText('✓ Kommentar gesendet');
+	expect((await cardComments(colorID)).at(-1)?.body).toBe('Ich habe Dienstag ab 14 Uhr Zeit.');
+
+	const second = await propose(a, 'Und noch: schreib „bis bald“.', block('kommentar', colorID, 'Bis bald.'));
+	await second.getByRole('button', { name: 'Verwerfen' }).click();
+	await expect(second.getByTestId('assistant-action-title')).toHaveText('Verworfen');
+	await expect(second.getByRole('button')).toHaveCount(0);
+	expect((await cardComments(colorID)).length).toBe(before + 1);
+	await shots(a, 'kommentar-verworfen', SHOTS_10C);
+});
+
+test('10c: Vaty without write right gets no send button; with it the order starts right away and reaches Lino\'s brain', async () => {
+	const listed = (await api(a, 'get', '/v1/admin/assistant-access')) as { accounts: { userID: string; name: string }[] };
+	const vatyID = listed.accounts.find((x) => x.name === 'Vaty')!.userID;
+	await api(a, 'put', `/v1/projects/${projectID}/grants`, { principalType: 'person', principalID: vatyID, role: 'read' });
+	await freshPanel(c);
+	const denied = await propose(c, 'Gib dem Brain den Auftrag, die Farben zu prüfen.', block('auftrag', colorID, 'Farben prüfen'));
+	await expect(denied.getByTestId('assistant-action-title')).toHaveText('Auftrag ans Brain · du darfst dort nicht schreiben');
+	await expect(denied).not.toContainText('noch nicht gesendet');
+	await expect(denied.getByTestId('assistant-action-send')).toHaveCount(0);
+	await shots(c, 'auftrag-ohne-recht', SHOTS_10C);
+	await denied.getByRole('button', { name: 'Rolle ‚Kommentieren‘ anfragen' }).click();
+	await expect(denied.getByTestId('assistant-action-role-asked')).toContainText('Angefragt: Rolle ‚Kommentieren‘');
+	await expect(denied.getByTestId('assistant-action-role')).toHaveCount(0);
+	await shots(c, 'auftrag-rolle-angefragt', SHOTS_10C);
+
+	await api(a, 'put', `/v1/projects/${projectID}/grants`, { principalType: 'person', principalID: vatyID, role: 'comment' });
+	await freshPanel(c);
+	const card = await propose(c, 'Gib dem Brain den Auftrag, die Farben fürs Handy zu prüfen.', block('auftrag', colorID, 'Farben fürs Handy prüfen'));
+	await card.getByRole('button', { name: 'An das Brain senden' }).click();
+	await expect(card.getByTestId('assistant-action-title')).toHaveText('✓ Auftrag ans Brain gesendet');
+	const last = (await cardComments(colorID)).at(-1);
+	expect([last?.body, last?.authorKind, last?.authorName]).toEqual(['Auftrag ans Brain: Farben fürs Handy prüfen', 'person', 'Vaty']);
+	const channel = (await api(a, 'get', '/v1/channels/brain/messages')) as { items: { text?: string }[] };
+	expect(channel.items[0].text).toContain('Per Assistent · Auftrag von Vaty');
 });

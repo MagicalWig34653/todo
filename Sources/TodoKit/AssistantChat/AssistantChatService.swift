@@ -42,6 +42,7 @@ struct AssistantMessageDTO: Content {
     let progress: String?
     let error: String?
     let sources: [AssistantSource]?
+    var action: AssistantActionDTO? = nil
 }
 
 struct AssistantConversationDetail: Content {
@@ -149,7 +150,10 @@ struct AssistantChatService: Sendable {
         let reachable = try await AssistantQueue.reachable(owner: me, db: db)
         let jobs = try await jobsByMessage(messages.compactMap(\.id))
         let now = Date()
-        let dtos = try messages.map { try Self.dto($0, job: $0.id.flatMap { jobs[$0] }, reachable: reachable, now: now) }
+        var dtos: [AssistantMessageDTO] = []
+        for m in messages {
+            dtos.append(try await withRights(Self.dto(m, job: m.id.flatMap { jobs[$0] }, reachable: reachable, now: now), db: db))
+        }
         return AssistantConversationDetail(conversation: try Self.summary(row, count: dtos.count), messages: dtos)
     }
 
@@ -196,7 +200,9 @@ struct AssistantChatService: Sendable {
         }
         if m.role == "assistant" {
             let sources = m.sourcesJSON.flatMap { $0.data(using: .utf8) }.flatMap { try? JSONDecoder().decode([AssistantSource].self, from: $0) }
-            return try make("answered", sources: sources)
+            var answer = try make("answered", sources: sources)
+            answer.action = m.action.map { AssistantActionDTO($0) }
+            return answer
         }
         guard let job else { return try make("failed", error: "connection") }
         switch job.state {

@@ -1,5 +1,26 @@
 # Status
 
+## 08.12.2026: Chat 10c, Build 55 auf TestFlight, gemergt (Karte `94781A2B`, f-1367305d)
+
+- TestFlight 0.1.1 (55), todo-apple `9acd6dc`: iOS und macOS `VALID`, Gruppe „intern“, „Was testen“ de-DE per `asc` gelesen. todo-apple PR #67 gemergt (`92e1f2d`); lokal TodoCore 782/0 (50 übersprungen), Mac 102/0.
+- todo PR #142 mit main zusammengeführt (`63d8ef1a`): swift `--filter Assistant` 66/0, vitest 1369/0, `scripts/web-check.sh assistant` 19/19, `phone-call` 17/17.
+- **Server-Deploy nötig (Lino):** Todolino-Server (Backend mit PWA) auf main mit PR #142 (Migration `AddAssistantMessageAction`, neuer Weg `…/action/target`). Erst dann gehen Kommentar und Auftrag aus der App. Runner unverändert.
+- Offen: Start eines Auftrags durch das Brain (Orchestrator, Karte `D4A31014`), Gerätetest durch Lino.
+
+## 08.12.2026: Chat 10c, Nachforderungen der Abnahme (Karte `94781A2B`, f-14e4c3aa)
+
+- Neu in PWA und App: Zielkarte steht groß im Vorschlag, „Andere Karte“ ändert sie vor dem Senden (`POST /v1/assistant/messages/{id}/action/target`, ADR 0052); ohne Schreibrecht „… du darfst dort nicht schreiben“ mit „Rolle ‚Kommentieren‘ anfragen“; beim Ändern nur „Abbrechen“.
+- Geprüft: `swift test --filter Assistant` 66/0, vitest 1369/0, `e2e/assistant.spec.ts` 19/19, CI auf `cf065f00` grün (Backend, Deploy-Skripte, PWA). App (`6e726c3`): TodoCore 782/0 (50 übersprungen), Mac 102/0, `testActions` iPhone hell/dunkel und iPad hell grün. Die volle Playwright-Suite lief nicht lokal.
+- Offen: Dass das Brain einen Auftrag als Auftrag erkennt und sofort startet, ist nicht belegt; die Regel dafür liegt im Orchestrator (Brain). todo-apple hat keine App-CI. TestFlight-Build 54 enthält diese Korrekturen noch nicht; Build 55 (todo-apple `9acd6dc`, iOS und macOS) ist archiviert und **noch nicht hochgeladen**, am Upload-Tor fehlt nur `brain_gesehen` (`runtime/nachweise/todolino-apple{,-mac}-55.json`).
+- Bilder: `~/Development/orchestrator/runtime/nachweise/todolino-apple-chat10c-r2/`.
+
+## 08.12.2026: Chat 10c, Kommentar und Auftrag ans Brain aus dem Assistenten (`94781A2B`, f-14e4c3aa)
+
+- Neu (Server und PWA, `k8/chat-10c`, ADR 0052, Handbuch 1.93.0): Der Assistent zeigt Kommentar oder Auftrag im Wortlaut; erst der Tipp sendet, mit den Rechten der Person. Auftrag = Kommentar `Auftrag ans Brain: …` an der Karte plus Notiz im Brain-Kanal, ohne Freigabeschritt. Ändern, Verwerfen, Zurückziehen, ohne Schreibrecht kein Sendeknopf. Migration `AddAssistantMessageAction`.
+- Geprüft: `swift test` 1660 Tests, 0 Fehler (38 übersprungen); vitest 1369/1369 (nach Merge mit main); `e2e/assistant.spec.ts` 19/19; echter Runner + Claude + Chat-Wächter: `docs/belege/chat-10c-runner-e2e.md`. Bilder `docs/screenshots/chat-10c/`.
+- Erst nach Linos Deploy prüfbar: Chat-Wächter am Live-Server (nur Projekte seiner Verbindung) und dass das Brain den Auftrag startet.
+- App (todo-apple PR #67): dieselben Karten auf iPhone, iPad, Mac; TodoCore 781/0, Mac 102/0, `AssistantUITests` grün, Mac-Fensterlauf mit echtem Runner. Build 54 (0.1.1) iOS und macOS am 08.12. auf TestFlight (`VALID`, Gruppe „intern“), Nachweise `orchestrator/runtime/nachweise/todolino-apple{,-mac}-54.json`.
+
 ## 08.12.2026: Telefon freies Gespräch, Abnahme-Befunde B3 und B4 (Karte `691C652C`, f-f361a01b; nur Belege, kein Produktcode)
 
 - B3: Der widersprüchliche Satz kam aus dem Nachbau im E2E. Neuer Satz passt zu „Zurück zur Frage“; Prüfung zuerst rot, `phone-call` 17/17, vitest 1364, svelte-check 0 Fehler. Bilder hell/dunkel, 390/1280 angesehen.

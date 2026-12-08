@@ -1,5 +1,15 @@
 # Arbeitsplan
 
+## Checkpoint 08.12.2026 – Chat 10c, Nachforderungen (`94781A2B`, f-14e4c3aa)
+
+- Erledigt: Nachforderungen 2–5 auf `k8/chat-10c` (PR #142, todo-apple #67), 6 als „keine App-CI“ gemeldet.
+- Nächste Schritte: Brain setzt Nachforderung 1 um (Kommentar „Auftrag ans Brain: …“ startet sofort) und belegt sie; neuer TestFlight-Build nach Sichtung; Abnahme, Merge, Server-Deploy bei Lino.
+
+## Checkpoint 08.12.2026 – Chat 10c, Kommentar und Auftrag ans Brain (`94781A2B`, f-14e4c3aa)
+
+- Erledigt: Server und PWA (todo PR #142), App (todo-apple PR #67), Build 54 archiviert (Details in `docs/STATUS.md`).
+- Nächster Schritt: PR #142 und todo-apple PR #67 mergen; Server-Deploy (Lino); danach Auftrag ans Brain am Live-Server prüfen.
+
 ## Checkpoint 08.12.2026 – PWA ohne „Denksekunde“ (`0923C344`, f-7d9f1d65)
 
 - Erledigt: gemeinsamer Zwischenstand je Unterseite, Messung und Tests (siehe `docs/STATUS.md`, `ENTSCHEIDUNGEN.md`).

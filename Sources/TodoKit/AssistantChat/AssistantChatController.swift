@@ -46,6 +46,10 @@ struct AssistantChatController: RouteCollection {
         me.post("messages", use: ask)
         me.post("messages", ":id", "withdraw", use: withdraw)
         me.post("messages", ":id", "retry", use: retry)
+        me.post("messages", ":id", "action", "send", use: sendAction)
+        me.post("messages", ":id", "action", "target", use: retargetAction)
+        me.post("messages", ":id", "action", "discard", use: discardAction)
+        me.post("messages", ":id", "action", "withdraw", use: withdrawAction)
 
         let admin = v1.grouped("admin", "assistant-access")
         admin.get(use: overview)
@@ -103,6 +107,22 @@ struct AssistantChatController: RouteCollection {
     @Sendable func withdraw(_ req: Request) async throws -> AssistantMessageDTO { try await service(req).withdraw(id(req)) }
 
     @Sendable func retry(_ req: Request) async throws -> AssistantMessageDTO { try await service(req).retry(id(req)) }
+
+    @Sendable func sendAction(_ req: Request) async throws -> AssistantMessageDTO {
+        let body = req.body.data == nil ? nil : try decode(AssistantActionSendBody.self, req)
+        let sent = try await service(req).sendAction(id(req), text: body?.text)
+        // ADR 0049: a comment is answered like any other; an order belongs to the brain and is never answered by the server.
+        if sent.kind == "comment", let comment = sent.newComment { await ChatAssistant.schedule(commentID: comment, app: req.application) }
+        return sent.message
+    }
+
+    @Sendable func retargetAction(_ req: Request) async throws -> AssistantMessageDTO {
+        try await service(req).retargetAction(id(req), taskID: decode(AssistantActionTargetBody.self, req).taskID)
+    }
+
+    @Sendable func discardAction(_ req: Request) async throws -> AssistantMessageDTO { try await service(req).discardAction(id(req)) }
+
+    @Sendable func withdrawAction(_ req: Request) async throws -> AssistantMessageDTO { try await service(req).withdrawAction(id(req)) }
 
     // MARK: Administration
 

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { createApi, type FetchLike, type AssistantChatMessage, type AssistantChatStatus, type AssistantConversationSummary } from '../src/lib/api';
+import { createApi, type FetchLike, type AssistantChatAction, type AssistantChatMessage, type AssistantChatStatus, type AssistantConversationSummary } from '../src/lib/api';
 import {
 	announceAnswers, canWithdraw, composerHint, composerPlaceholder, runnerBox, contextLine, contextPayload, conversationLine, deriveContext, grantableUsers, limitText, messageNotice, needsPolling, panelView,
-	pendingQuestion, requestStep, sendBody, sourceLabel, suggestions, textTooLong, MAX_TEXT
+	pendingQuestion, requestStep, sendBody, sourceLabel, suggestions, textTooLong, MAX_TEXT, actionView
 } from '../src/lib/sideAssistant';
 import { t } from '../src/lib/i18n/index';
 
@@ -228,5 +228,55 @@ describe('runner box (B1, B5)', () => {
 	it('says what is missing when no runner answers this account at all', () => {
 		expect(runnerBox(status({ runner: 'offline', paired: false }), false)).toEqual({ title: 'Noch kein Runner für dein Konto.', body: 'Deine Frage ist gespeichert. Sie wird beantwortet, sobald Lino seinen Runner für dich freigibt.' });
 		expect(runnerBox(status({ runner: 'offline', paired: false }), true).body).toContain('Einstellungen › Agenten & Runner');
+	});
+});
+
+describe('comment and order to the brain (chat 10c, concept 10.4/10.12)', () => {
+	const action = (o: Partial<AssistantChatAction> = {}): AssistantChatAction => ({ kind: 'comment', state: 'proposed', text: 'Ich prüfe die Farben am Montag.', taskID: T1, taskTitle: 'Akzentfarbe', projectName: 'Todolino', canSend: true, ...o });
+	const order = (o: Partial<AssistantChatAction> = {}) => action({ kind: 'brain_order', text: 'Mockups ergänzen', ...o });
+
+	it('says what is not sent yet, where it goes and in whose name', () => {
+		const c = actionView(action());
+		expect(c.title).toBe('Kommentar · noch nicht gesendet');
+		expect(c.wording).toBe('„Ich prüfe die Farben am Montag.“');
+		expect(c.where).toBe('Sichtbar für alle Beteiligten · in deinem Namen');
+		expect(c.target).toEqual({ card: 'Akzentfarbe', project: 'Projekt Todolino' });
+		expect(c.sendLabel).toBe('Kommentar senden');
+		const o = actionView(order());
+		expect(o.title).toBe('Auftrag ans Brain · noch nicht gesendet');
+		expect(o.wording).toBe('Mockups ergänzen');
+		expect(o.where).toBe('In deinem Namen');
+		expect(o.sendLabel).toBe('An das Brain senden');
+	});
+	it('after the tap it names the success and where the brain answers', () => {
+		expect(actionView(order({ state: 'sent' }))).toMatchObject({ title: '✓ Auftrag ans Brain gesendet', where: 'Karte „Akzentfarbe“ · Das Brain meldet sich im Gespräch an der Karte.' });
+		expect(actionView(action({ state: 'sent' }))).toMatchObject({ title: '✓ Kommentar gesendet', where: 'Karte „Akzentfarbe“ · sichtbar für alle Beteiligten.' });
+	});
+	it('names discarded, withdrawn and missing rights', () => {
+		expect(actionView(action({ state: 'discarded' }))).toMatchObject({ title: 'Verworfen', where: 'Nichts wurde gesendet.' });
+		expect(actionView(action({ state: 'withdrawn' })).where).toBe('Der Kommentar steht nicht mehr an der Karte „Akzentfarbe“.');
+		expect(actionView(order({ state: 'withdrawn' })).where).toBe('An der Karte „Akzentfarbe“ steht jetzt, dass du den Auftrag zurückziehst.');
+		// without the right the title must not promise a send
+		expect(actionView(action({ canSend: false }))).toMatchObject({ title: 'Kommentar · du darfst dort nicht schreiben', where: '' });
+		expect(actionView(order({ canSend: false })).title).toBe('Auftrag ans Brain · du darfst dort nicht schreiben');
+		expect(actionView(action({ state: 'sent' })).target).toBeNull();
+	});
+	it('sends, discards and withdraws with POST on the answer', async () => {
+		const { calls, api } = recorder(Response.json(msg({ role: 'assistant' })));
+		await api.assistantAction('m1', 'send', 'Neu');
+		await api.assistantAction('m1', 'discard');
+		await api.assistantAction('m1', 'withdraw');
+		expect(calls.map((c) => [c.url, c.init?.method, c.init?.body])).toEqual([
+			['/v1/assistant/messages/m1/action/send', 'POST', '{"text":"Neu"}'],
+			['/v1/assistant/messages/m1/action/discard', 'POST', '{}'],
+			['/v1/assistant/messages/m1/action/withdraw', 'POST', '{}']
+		]);
+	});
+});
+
+describe('10c: a proposal that was already handled elsewhere', () => {
+	it('says so instead of the generic error', async () => {
+		const { errorMessage } = await import('#lib/i18n/index.js');
+		expect(errorMessage('action_not_open')).toBe('Das wurde schon an anderer Stelle erledigt.');
 	});
 });

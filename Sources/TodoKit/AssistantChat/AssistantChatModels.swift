@@ -67,6 +67,8 @@ final class AssistantMessage: Model, @unchecked Sendable {
     @OptionalField(key: "client_uuid") var clientUUID: String?
     /// JSON `[AssistantSource]` of an answer.
     @OptionalField(key: "sources") var sourcesJSON: String?
+    /// JSON `AssistantAction` of an answer that proposes a comment or an order to the brain.
+    @OptionalField(key: "action") var actionJSON: String?
     @Field(key: "created_at") var createdAt: Date
     init() {}
 }
@@ -206,4 +208,5 @@ struct CreateAssistantChat: AsyncMigration {
 
 func configureAssistantChat(_ app: Application) {
     app.migrations.add(CreateAssistantChat())
+    app.migrations.add(AddAssistantMessageAction())
 }

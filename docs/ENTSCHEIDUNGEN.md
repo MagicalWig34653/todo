@@ -519,6 +519,11 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Entscheidung: „Löschen“ öffnet die Rückfrage in der Zeile, kein Dialog; Wortlaut wie App Build 52 („Gespräch löschen?“, „„Titel“ wird endgültig gelöscht.“, „Abbrechen“ / „Gespräch löschen“). Fokus auf „Abbrechen“, Escape bricht nur die Rückfrage ab.
 - Grund: Löschen ist endgültig; App und PWA verhalten sich gleich.
 
+## 08.12.2026: Chat 10c, Auftrag ans Brain läuft über den Kartenkommentar (Karte 94781A2B, ADR 0052)
+
+- Entscheidung: Das Modell schlägt nur vor (Block in der Antwort), gesendet wird mit dem Tipp der Person über `CommentService`. Ein Auftrag ans Brain ist ihr Kommentar `Auftrag ans Brain: …` an der Karte plus Eintrag in #brain; er braucht eine Karte. Keine Freigabe vor dem Start. Zurückziehen löscht einen Kommentar, bei einem Auftrag folgt eine zweite Zeile.
+- Grund: Webhook und Chat-Wächter melden Personen-Kommentare schon ans Brain; #brain allein liest niemand verlässlich. Keine zweite Warteschlange, keine zweite Rechteprüfung.
+
 ## „Denksekunde“: ein gemeinsamer Zwischenstand für alle Unterseiten (06./08.12.2026, Karte 0923C344)
 
 - Entscheidung:

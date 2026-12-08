@@ -1,4 +1,4 @@
-import type { AssistantAdminOverview, AssistantChatMessage, AssistantChatStatus, AssistantConversationSummary, AssistantSendBody, AssistantSource } from './api.js';
+import type { AssistantAdminOverview, AssistantChatAction, AssistantChatMessage, AssistantChatStatus, AssistantConversationSummary, AssistantSendBody, AssistantSource } from './api.js';
 import type { AdminUser } from './adminSettings.js';
 import { chatTime, clockTime } from './chat.js';
 import { parseRefs } from './chatRefs.js';
@@ -103,6 +103,23 @@ export function announceAnswers(known: readonly AssistantChatMessage[] | null, n
 	if (!known) return null;
 	const seen = new Set(known.map((m) => m.id));
 	return next.some((m) => m.role === 'assistant' && !seen.has(m.id)) ? t('assistantChat.announce.answer') : null;
+}
+
+// ---- comment and order to the brain (chat 10c) ------------------------------------------------------------------------
+/** The words of the proposal card in each of its states. */
+export function actionView(a: AssistantChatAction): { title: string; wording: string; where: string; sendLabel: string; target: { card: string; project: string } | null } {
+	const kind = a.kind === 'brain_order' ? ('order' as const) : ('comment' as const);
+	const names = { card: a.taskTitle };
+	const sendLabel = t(`assistantChat.action.${kind}.send`);
+	const wording = kind === 'order' ? a.text : `„${a.text}“`;
+	// While it is open the card stands on its own line, big enough to notice a wrong one.
+	const target = a.state === 'proposed' ? { card: a.taskTitle, project: a.projectName ? t('assistantChat.context.project', { name: a.projectName }) : '' } : null;
+	const view = (title: string, where: string) => ({ title, wording, where, sendLabel, target });
+	if (a.state === 'sent') return view(t(`assistantChat.action.${kind}.sent`), t(`assistantChat.action.${kind}.sentWhere`, names));
+	if (a.state === 'discarded') return view(t('assistantChat.action.discarded'), t('assistantChat.action.discardedWhere'));
+	if (a.state === 'withdrawn') return view(t('assistantChat.action.withdrawn'), t(`assistantChat.action.${kind}.withdrawn`, names));
+	if (!a.canSend) return view(t(`assistantChat.action.${kind}.noRight`), '');
+	return view(t(`assistantChat.action.${kind}.proposed`), t(`assistantChat.action.${kind}.where`));
 }
 
 // ---- empty conversation ---------------------------------------------------------------------------------------------
