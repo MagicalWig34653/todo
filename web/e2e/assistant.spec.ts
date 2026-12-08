@@ -545,10 +545,12 @@ async function freshPanel(p: Page) {
 
 test('10c: a comment is shown in the exact words and goes to the card with one tap', async () => {
 	await freshPanel(a);
-	const card = await propose(a, 'Schreib an die Karte „Akzentfarbe je Nutzer“, dass ich die Farben am Montag prüfe.', 'Das schreibe ich so:\n' + block('kommentar', colorID, 'Ich prüfe die neuen Farben am Montag.'));
+	const card = await propose(a, 'Schreib an die Karte „Akzentfarbe je Nutzer“, dass ich die Farben am Montag prüfe.', block('kommentar', colorID, 'Ich prüfe die Farben am Montag.'));
 	await expect(card.getByTestId('assistant-action-title')).toHaveText('Kommentar · noch nicht gesendet');
-	await expect(card.getByTestId('assistant-action-text')).toHaveText('„Ich prüfe die neuen Farben am Montag.“');
-	await expect(card.getByTestId('assistant-action-where')).toHaveText('An Karte „Akzentfarbe je Nutzer“ · sichtbar für alle Beteiligten · in deinem Namen');
+	await expect(card.getByTestId('assistant-action-text')).toHaveText('„Ich prüfe die Farben am Montag.“');
+	await expect(card.getByTestId('assistant-action-target')).toContainText('Akzentfarbe je Nutzer');
+	await expect(card.getByTestId('assistant-action-target')).toContainText('Projekt Todolino');
+	await expect(card.getByTestId('assistant-action-where')).toHaveText('Sichtbar für alle Beteiligten · in deinem Namen');
 	await expect(panel(a)).not.toContainText('<aktion');
 	expect(await cardComments(colorID)).toEqual([]);
 	await shots(a, 'kommentar-vorschlag', SHOTS_10C);
@@ -556,19 +558,30 @@ test('10c: a comment is shown in the exact words and goes to the card with one t
 	await card.getByRole('button', { name: 'Kommentar senden' }).click();
 	await expect(card.getByTestId('assistant-action-title')).toHaveText('✓ Kommentar gesendet');
 	const written = await cardComments(colorID);
-	expect(written.map((c) => [c.body, c.authorKind, c.authorName])).toEqual([['Ich prüfe die neuen Farben am Montag.', 'person', 'Lino']]);
+	expect(written.map((c) => [c.body, c.authorKind, c.authorName])).toEqual([['Ich prüfe die Farben am Montag.', 'person', 'Lino']]);
 	await shots(a, 'kommentar-gesendet', SHOTS_10C);
 
 	await card.getByRole('button', { name: 'Karte öffnen' }).click();
-	await expect(a.getByTestId('card-dialog')).toContainText('Ich prüfe die neuen Farben am Montag.');
+	await expect(a.getByTestId('card-dialog')).toContainText('Ich prüfe die Farben am Montag.');
 });
 
 test('10c: an order to the brain goes out with one tap, the brain connection reads it, and it can be taken back', async () => {
 	const brain = await connect(a, 'Brain', [projectID], 'projects:read tasks:read comments:write channels:read');
 	await freshPanel(a);
-	const card = await propose(a, 'Gib dem Brain den Auftrag, die Mockups fürs Handy zu ergänzen.', block('auftrag', mockupsID, 'Mockups fürs Handy ergänzen'));
+	// The assistant picked the wrong card: the person sees it on top of the proposal and corrects it before sending.
+	const ORDER = 'Mockups für den Chat am Handy ergänzen';
+	const card = await propose(a, `Gib dem Brain den Auftrag: ${ORDER}.`, block('auftrag', colorID, ORDER));
 	await expect(card.getByTestId('assistant-action-title')).toHaveText('Auftrag ans Brain · noch nicht gesendet');
-	await expect(card.getByTestId('assistant-action-where')).toHaveText('Karte „Chat sichtbar machen“ · Projekt Todolino · in deinem Namen');
+	await expect(card.getByTestId('assistant-action-target')).toContainText('Akzentfarbe je Nutzer');
+	await card.getByRole('button', { name: 'Andere Karte' }).click();
+	await card.getByRole('searchbox', { name: 'Karte suchen' }).fill('chat');
+	await expect(card.getByTestId('assistant-action-card')).toHaveText(['Chat sichtbar machen']);
+	await expect(card.getByTestId('assistant-action-send')).toHaveCount(0);
+	await shots(a, 'auftrag-andere-karte', SHOTS_10C);
+	await card.getByTestId('assistant-action-card').click();
+	await expect(card.getByTestId('assistant-action-picker')).toHaveCount(0);
+	await expect(card.getByTestId('assistant-action-target')).toContainText('Chat sichtbar machen');
+	await expect(card.getByTestId('assistant-action-where')).toHaveText('In deinem Namen');
 	await shots(a, 'auftrag-vorschlag', SHOTS_10C);
 
 	await card.getByRole('button', { name: 'An das Brain senden' }).click();
@@ -580,13 +593,13 @@ test('10c: an order to the brain goes out with one tap, the brain connection rea
 	const feed = (await mcp(a.request, brain.token, 'list_activity', { projectID })) as { items: { kind: string; actorType: string; taskID?: string }[] };
 	expect(feed.items.some((i) => i.kind === 'comment.created' && i.actorType === 'Person' && i.taskID?.toUpperCase() === mockupsID.toUpperCase())).toBeTruthy();
 	const read = JSON.stringify(await mcp(a.request, brain.token, 'list_comments', { taskID: mockupsID, authorKind: 'person' }));
-	expect(read).toContain('Auftrag ans Brain: Mockups fürs Handy ergänzen');
+	expect(read).toContain(`Auftrag ans Brain: ${ORDER}`);
 	const channel = JSON.stringify(await mcp(a.request, brain.token, 'list_channel_messages', {}));
 	expect(channel).toContain('Auftrag von Lino');
 
 	await card.getByRole('button', { name: 'Zurückziehen' }).click();
 	await expect(card.getByTestId('assistant-action-title')).toHaveText('Zurückgezogen');
-	expect((await cardComments(mockupsID)).at(-1)?.body).toBe('Auftrag ans Brain zurückgezogen: Mockups fürs Handy ergänzen');
+	expect((await cardComments(mockupsID)).at(-1)?.body).toBe(`Auftrag ans Brain zurückgezogen: ${ORDER}`);
 	await shots(a, 'auftrag-zurueckgezogen', SHOTS_10C);
 });
 
@@ -596,6 +609,8 @@ test('10c: the wording can be changed, a lost send keeps it, and a discarded pro
 	const card = await propose(a, 'Schreib an die Karte, dass ich Dienstag Zeit habe.', block('kommentar', colorID, 'Ich habe Dienstag Zeit.'));
 	await card.getByRole('button', { name: 'Ändern' }).click();
 	await card.getByTestId('assistant-action-field').fill('Ich habe Dienstag ab 14 Uhr Zeit.');
+	await expect(card.getByRole('button', { name: 'Abbrechen' })).toBeVisible();
+	await expect(card.getByRole('button', { name: 'Verwerfen' })).toHaveCount(0);
 	await shots(a, 'kommentar-aendern', SHOTS_10C);
 	await a.route('**/action/send', (route) => route.abort());
 	await card.getByRole('button', { name: 'Kommentar senden' }).click();
@@ -621,9 +636,14 @@ test('10c: Vaty without write right gets no send button; with it the order start
 	await api(a, 'put', `/v1/projects/${projectID}/grants`, { principalType: 'person', principalID: vatyID, role: 'read' });
 	await freshPanel(c);
 	const denied = await propose(c, 'Gib dem Brain den Auftrag, die Farben zu prüfen.', block('auftrag', colorID, 'Farben prüfen'));
-	await expect(denied.getByTestId('assistant-action-where')).toContainText('Du darfst dort nicht schreiben.');
+	await expect(denied.getByTestId('assistant-action-title')).toHaveText('Auftrag ans Brain · du darfst dort nicht schreiben');
+	await expect(denied).not.toContainText('noch nicht gesendet');
 	await expect(denied.getByTestId('assistant-action-send')).toHaveCount(0);
 	await shots(c, 'auftrag-ohne-recht', SHOTS_10C);
+	await denied.getByRole('button', { name: 'Rolle ‚Kommentieren‘ anfragen' }).click();
+	await expect(denied.getByTestId('assistant-action-role-asked')).toContainText('Angefragt: Rolle ‚Kommentieren‘');
+	await expect(denied.getByTestId('assistant-action-role')).toHaveCount(0);
+	await shots(c, 'auftrag-rolle-angefragt', SHOTS_10C);
 
 	await api(a, 'put', `/v1/projects/${projectID}/grants`, { principalType: 'person', principalID: vatyID, role: 'comment' });
 	await freshPanel(c);

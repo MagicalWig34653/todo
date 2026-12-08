@@ -239,12 +239,13 @@ describe('comment and order to the brain (chat 10c, concept 10.4/10.12)', () => 
 		const c = actionView(action());
 		expect(c.title).toBe('Kommentar · noch nicht gesendet');
 		expect(c.wording).toBe('„Ich prüfe die Farben am Montag.“');
-		expect(c.where).toBe('An Karte „Akzentfarbe“ · sichtbar für alle Beteiligten · in deinem Namen');
+		expect(c.where).toBe('Sichtbar für alle Beteiligten · in deinem Namen');
+		expect(c.target).toEqual({ card: 'Akzentfarbe', project: 'Projekt Todolino' });
 		expect(c.sendLabel).toBe('Kommentar senden');
 		const o = actionView(order());
 		expect(o.title).toBe('Auftrag ans Brain · noch nicht gesendet');
 		expect(o.wording).toBe('Mockups ergänzen');
-		expect(o.where).toBe('Karte „Akzentfarbe“ · Projekt Todolino · in deinem Namen');
+		expect(o.where).toBe('In deinem Namen');
 		expect(o.sendLabel).toBe('An das Brain senden');
 	});
 	it('after the tap it names the success and where the brain answers', () => {
@@ -255,7 +256,10 @@ describe('comment and order to the brain (chat 10c, concept 10.4/10.12)', () => 
 		expect(actionView(action({ state: 'discarded' }))).toMatchObject({ title: 'Verworfen', where: 'Nichts wurde gesendet.' });
 		expect(actionView(action({ state: 'withdrawn' })).where).toBe('Der Kommentar steht nicht mehr an der Karte „Akzentfarbe“.');
 		expect(actionView(order({ state: 'withdrawn' })).where).toBe('An der Karte „Akzentfarbe“ steht jetzt, dass du den Auftrag zurückziehst.');
-		expect(actionView(action({ canSend: false })).where).toBe('An Karte „Akzentfarbe“ · Du darfst dort nicht schreiben.');
+		// without the right the title must not promise a send
+		expect(actionView(action({ canSend: false }))).toMatchObject({ title: 'Kommentar · du darfst dort nicht schreiben', where: '' });
+		expect(actionView(order({ canSend: false })).title).toBe('Auftrag ans Brain · du darfst dort nicht schreiben');
+		expect(actionView(action({ state: 'sent' })).target).toBeNull();
 	});
 	it('sends, discards and withdraws with POST on the answer', async () => {
 		const { calls, api } = recorder(Response.json(msg({ role: 'assistant' })));

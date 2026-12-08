@@ -1605,6 +1605,7 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		retryAssistantMessage: (id: string) => request<AssistantChatMessage>('POST', `/assistant/messages/${id}/retry`, {}),
 		assistantAction: (id: string, verb: 'send' | 'discard' | 'withdraw', text?: string) =>
 			request<AssistantChatMessage>('POST', `/assistant/messages/${id}/action/${verb}`, text === undefined ? {} : { text }),
+		assistantActionTarget: (id: string, taskID: string) => request<AssistantChatMessage>('POST', `/assistant/messages/${id}/action/target`, { taskID }),
 		assistantAdmin: () => request<AssistantAdminOverview>('GET', '/admin/assistant-access'),
 		grantAssistantAccount: (userID: string) => request<unknown>('PUT', `/admin/assistant-access/accounts/${userID}`, {}),
 		revokeAssistantAccount: (userID: string) => request<void>('DELETE', `/admin/assistant-access/accounts/${userID}`),
