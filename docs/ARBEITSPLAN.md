@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 08.12.2026 – Assistent-Runner (`ECBA4F15`, f-3127f9a2)
+
+- Erledigt: Ursache, Runner neu installiert, PWA-Meldung mit Tests (Details `docs/STATUS.md`).
+- Nächster Schritt: Apple-Meldung und TestFlight (todo-apple, Branch `k4/assistent-runner-ecba4f15`); Lino bestätigt die Schlüsselbund-Abfrage am Mac.
+
 ## Checkpoint 08.12.2026 – Deploy-Fehlalarm „Benötigt auf dem Server“ (`3B419B1C`, f-b1e77d89)
 
 - Erledigt: Fix, Tests, E2E (Details in `docs/STATUS.md`).

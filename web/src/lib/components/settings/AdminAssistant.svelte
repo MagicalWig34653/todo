@@ -6,13 +6,15 @@
 	import { t } from '#lib/i18n/index.js';
 	import { formatWhen } from '#lib/planning.js';
 	import { attempt } from '#lib/notice.svelte.js';
-	import { grantableUsers } from '#lib/sideAssistant.js';
+	import { runnerGap, grantableUsers } from '#lib/sideAssistant.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import Panel from '../app/Panel.svelte';
 
 	/** Einstellungen › Verwaltung › Assistent: who may use the assistant in the sidebar, and the open requests (spec 10b). The server checks every call. */
 	let overview = $state<AssistantAdminOverview | null>(null);
 	const users = $derived(adminUsers.list);
+	/** An own device is paired but cannot answer: the empty runner panel says what is missing (ECBA4F15). */
+	let gap = $state<{ name: string; disabled: boolean } | null>(null);
 	let pick = $state('');
 	let busy = $state(false);
 	let info = $state<string | null>(null);
@@ -24,6 +26,7 @@
 	const load = () =>
 		attempt(async () => {
 			overview = await api.assistantAdmin();
+			gap = overview.runners.length === 0 ? runnerGap(await api.listDevices().catch(() => [])) : null;
 		});
 	onMount(() => void attempt(loadAdminUsers));
 	// Loaded once, and again after a lock or anonymization in "Konten": names and access shown here come from the server.
@@ -92,7 +95,7 @@
 
 <Panel title={t('assistantChat.admin.runner')} description={t('assistantChat.admin.runnerHint')}>
 	{#if overview && overview.runners.length === 0}
-		<p class="text-muted-foreground text-sm" data-testid="assistant-admin-runner-none">{t('assistantChat.admin.runnerNone')}</p>
+		<p class="text-muted-foreground text-sm" data-testid="assistant-admin-runner-none">{gap ? t(gap.disabled ? 'assistantChat.disabled.body' : 'assistantChat.unfit.body', { name: gap.name }) : t('assistantChat.admin.runnerNone')}</p>
 	{:else if overview}
 		<ul class="flex flex-col divide-y" data-testid="assistant-admin-runners">
 			{#each overview.runners as r (r.deviceID)}

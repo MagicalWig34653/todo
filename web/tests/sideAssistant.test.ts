@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createApi, type FetchLike, type AssistantChatAction, type AssistantChatMessage, type AssistantChatStatus, type AssistantConversationSummary } from '../src/lib/api';
 import {
-	announceAnswers, canWithdraw, composerHint, composerPlaceholder, runnerBox, contextLine, contextPayload, conversationLine, deriveContext, grantableUsers, limitText, messageNotice, needsPolling, panelView,
+	announceAnswers, canWithdraw, composerHint, composerPlaceholder, runnerBox, runnerGap, contextLine, contextPayload, conversationLine, deriveContext, grantableUsers, limitText, messageNotice, needsPolling, panelView,
 	pendingQuestion, requestStep, sendBody, sourceLabel, suggestions, textTooLong, MAX_TEXT, actionView
 } from '../src/lib/sideAssistant';
 import { t } from '../src/lib/i18n/index';
@@ -278,5 +278,33 @@ describe('10c: a proposal that was already handled elsewhere', () => {
 	it('says so instead of the generic error', async () => {
 		const { errorMessage } = await import('#lib/i18n/index.js');
 		expect(errorMessage('action_not_open')).toBe('Das wurde schon an anderer Stelle erledigt.');
+	});
+});
+
+describe('a paired runner that cannot answer (ECBA4F15)', () => {
+	const device = (o: Record<string, unknown> = {}) => ({ id: '1', label: 'Linos MacBook Pro', paired: true, revokedAt: null, activeRunCount: 0, bindings: [], capabilities: ['sprache'], disabledCapabilities: [], lastSeenAt: '2026-12-08T14:00:00Z', ...o });
+
+	it('names the device and what it does not report; the newest one wins', () => {
+		expect(runnerGap([device({ label: 'Wächter', capabilities: [], lastSeenAt: null }), device()])).toEqual({ name: 'Linos MacBook Pro', disabled: false });
+	});
+	it('says "switched off" when the capability is disabled for a device', () => {
+		expect(runnerGap([device(), device({ label: 'Mini', capabilities: ['assistent'], disabledCapabilities: ['assistent'], lastSeenAt: null })])).toEqual({ name: 'Mini', disabled: true });
+	});
+	it('is null without an own paired device', () => {
+		expect(runnerGap([device({ paired: false }), device({ revokedAt: '2026-12-01T00:00:00Z' })])).toBeNull();
+	});
+	it('says what is missing and where to change it, instead of "no runner"', () => {
+		const s = status({ runner: 'offline', paired: false, gap: { name: 'Linos MacBook Pro', disabled: false } });
+		expect(composerHint(s, false)).toBe('Dein Runner kann den Assistenten noch nicht · Fragen warten');
+		expect(runnerBox(s, true)).toEqual({
+			title: 'Dein Runner kann den Assistenten noch nicht.',
+			body: 'Deine Frage ist gespeichert. „Linos MacBook Pro“ ist gekoppelt, meldet den Assistenten aber nicht. Aktualisiere den Runner auf diesem Mac und starte ihn neu; „todo-runner doctor“ im Terminal sagt, was fehlt.'
+		});
+		const off = status({ runner: 'offline', paired: false, gap: { name: 'Mini', disabled: true } });
+		expect(composerHint(off, false)).toBe('Assistent für deinen Runner abgeschaltet · Fragen warten');
+		expect(runnerBox(off, false)).toEqual({
+			title: 'Der Assistent ist für „Mini“ abgeschaltet.',
+			body: 'Deine Frage ist gespeichert. Koppel den Runner unter Einstellungen › Agenten & Runner neu, dann ist er wieder an.'
+		});
 	});
 });

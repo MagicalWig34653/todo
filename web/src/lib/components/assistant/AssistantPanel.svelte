@@ -4,7 +4,7 @@
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { t } from '#lib/i18n/index.js';
 	import { startLiveRefresh } from '#lib/liveRefresh.js';
-	import { contextKey, contextLine, deriveContext, panelView, type AssistantContext } from '#lib/sideAssistant.js';
+	import { runnerGap, contextKey, contextLine, deriveContext, panelView, type AssistantContext } from '#lib/sideAssistant.js';
 	import { sideAssistant } from '#lib/sideAssistant.svelte.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -65,7 +65,10 @@
 	// ---- status and conversations ----------------------------------------------------------------------------------------
 	async function loadStatus() {
 		try {
-			status = await api.assistantChatStatus();
+			const next = await api.assistantChatStatus();
+			// No runner answers: say whether one is paired but unfit (ECBA4F15). Without the list the plain text stays.
+			const gap = next.available && !next.paired ? runnerGap(await api.listDevices().catch(() => [])) : null;
+			status = { ...next, gap };
 			statusFailed = false;
 		} catch {
 			if (!status) statusFailed = true;
