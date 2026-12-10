@@ -41,14 +41,17 @@ NO_DEPLOY=0
 DRY=0
 YES=0
 
+# shellcheck source=secrets.sh
+. "$SCRIPT_DIR/secrets.sh"
+
 while [ $# -gt 0 ]; do
   case "$1" in
-    --env-file) ENV_FILE="${2:?missing value for --env-file}"; shift 2 ;;
-    --answers-file) ANSWERS_FILE="${2:?missing value for --answers-file}"; shift 2 ;;
+    --env-file) need_value "$@"; ENV_FILE="$2"; shift 2 ;;
+    --answers-file) need_value "$@"; ANSWERS_FILE="$2"; shift 2 ;;
     --non-interactive) NONINTERACTIVE=1; shift ;;
     --reconfigure) RECONFIGURE=1; shift ;;
-    --stack) STACK_ARG="${2:?missing value for --stack}"; shift 2 ;;
-    --tag) TAG_ARG="${2:?missing value for --tag}"; shift 2 ;;
+    --stack) need_value "$@"; STACK_ARG="$2"; shift 2 ;;
+    --tag) need_value "$@"; TAG_ARG="$2"; shift 2 ;;
     --swarm-init) SWARM_INIT=1; shift ;;
     --skip-checks) SKIP_CHECKS=1; shift ;;
     --no-deploy) NO_DEPLOY=1; shift ;;
@@ -95,6 +98,11 @@ if [ -f "$ENV_FILE" ]; then HAVE_ENV=1; parse_kv "$ENV_FILE" E_; fi
 if [ -n "$ANSWERS_FILE" ]; then
   [ -f "$ANSWERS_FILE" ] || die "Antwortdatei nicht gefunden: $ANSWERS_FILE"
   parse_kv "$ANSWERS_FILE" A_
+fi
+if [ "$HAVE_ENV" = 1 ]; then
+  if ! incomplete_msg="$(env_incomplete_report "$ENV_FILE" 2>&1)"; then
+    echo "$incomplete_msg"; echo "Das Skript übernimmt die vorhandenen Werte und fragt nur nach den fehlenden."
+  fi
 fi
 REUSE=0
 if [ "$HAVE_ENV" = 1 ] && [ "$RECONFIGURE" = 0 ]; then REUSE=1; fi
@@ -341,7 +349,7 @@ ask DB_HOST "DB_HOST" "$(get DB_HOST '')" valid_host
 ask DB_PORT "DB_PORT" "3306" valid_port
 ask DB_NAME "DB_NAME" "todo" valid_ident
 ask DB_USER "DB_USER" "todo" valid_ident
-ask DB_PASSWORD_SECRET "Name des Swarm-Secrets für das DB-Passwort" "${TODO_STACK}_db_password" valid_ident
+DB_PASSWORD_SECRET="$(get DB_PASSWORD_SECRET "${TODO_STACK}_db_password")" # Secret-Namen werden nicht abgefragt; Rotation (settings.sh) hängt _v2, _v3 an
 
 # ---------------------------------------------------------------- Step 6: attachment storage (S3 optional)
 step "Speicher für Anhänge"
@@ -359,11 +367,11 @@ if [ "$ATTACHMENT_STORAGE" = s3 ]; then
   ask S3_ENDPOINT "S3_ENDPOINT" "$(get S3_ENDPOINT '')" valid_url
   ask S3_BUCKET "S3_BUCKET" "todo-attachments" valid_bucket
   ask S3_REGION "S3_REGION" "us-east-1" valid_region
-  ask S3_ACCESS_KEY_SECRET "Name des Secrets für den S3-Access-Key" "${TODO_STACK}_s3_access_key" valid_ident
-  ask S3_SECRET_KEY_SECRET "Name des Secrets für den S3-Secret-Key" "${TODO_STACK}_s3_secret_key" valid_ident
+  S3_ACCESS_KEY_SECRET="$(get S3_ACCESS_KEY_SECRET "${TODO_STACK}_s3_access_key")"
+  S3_SECRET_KEY_SECRET="$(get S3_SECRET_KEY_SECRET "${TODO_STACK}_s3_secret_key")"
 fi
-ask BOOTSTRAP_TOKEN_SECRET "Name des Secrets für das Bootstrap-Token" "${TODO_STACK}_bootstrap_token" valid_ident \
-  "Das Bootstrap-Token erlaubt einmalig das Anlegen des ersten Administrator-Kontos."
+BOOTSTRAP_TOKEN_SECRET="$(get BOOTSTRAP_TOKEN_SECRET "${TODO_STACK}_bootstrap_token")"
+echo "Das Bootstrap-Token (erstes Administrator-Konto) erzeugt dieses Skript zufällig; es wird nicht abgefragt."
 
 # ---------------------------------------------------------------- Step 6b: push notifications (APNs, optional)
 step "Push-Benachrichtigungen (APNs, optional)"
@@ -384,7 +392,7 @@ if [ "$APNS_ENABLED" = true ]; then
   ask APNS_TOPIC "Bundle-ID(s) für Push (kommagetrennt, die erste ist Standard)" "$topic_default" valid_bundles
   ask APNS_ENVIRONMENT "Standard-Umgebung für Geräte ohne Angabe (production/sandbox)" "production" valid_apnsenv \
     "TestFlight- und App-Store-Builds nutzen production, Xcode-Debug-Builds sandbox. Jedes Gerät meldet seine Umgebung selbst."
-  ask APNS_KEY_SECRET "Name des Swarm-Secrets für die .p8-Datei" "${TODO_STACK}_apns_key" valid_ident
+  APNS_KEY_SECRET="$(get APNS_KEY_SECRET "${TODO_STACK}_apns_key")"
   if secret_exists "$APNS_KEY_SECRET"; then
     SS_APNS=exists
     say "Secret '$APNS_KEY_SECRET' existiert bereits und bleibt unverändert."
@@ -420,23 +428,19 @@ if [ "$MAIL_ENABLED" = true ]; then
   ask MAIL_FROM "Absenderadresse" "$(get MAIL_FROM "$SMTP_USER")" valid_mailaddr \
     "Viele Anbieter verlangen, dass sie zum Konto gehört (SPF/DKIM)."
   ask MAIL_FROM_NAME "Absendername" "$(get MAIL_FROM_NAME 'Todolino')" valid_nonempty
-  ask SMTP_PASSWORD_SECRET "Name des Swarm-Secrets für das SMTP-Passwort" "${TODO_STACK}_smtp_password" valid_ident
+  SMTP_PASSWORD_SECRET="$(get SMTP_PASSWORD_SECRET "${TODO_STACK}_smtp_password")"
 fi
 
 # ---------------------------------------------------------------- Step 6d: settings encryption key (optional)
 step "Konfigurationsschlüssel (optional)"
 echo "Administratoren können Einstellungen in der PWA ändern (Einstellungen > Verwaltung). Geheimnisse wie SMTP-Passwort, APNs-Schlüssel oder S3-Schlüssel"
 echo "speichert der Server dann verschlüsselt in der Datenbank. Der Schlüssel liegt als Docker-Secret (zufällig erzeugt, 32 Byte). Anleitung: docs/KONFIGURATION.md."
-SETTINGS_KEY_DEFAULT=y
-[ -z "$(get SETTINGS_KEY_ENABLED '')" ] || [ "$(get SETTINGS_KEY_ENABLED '')" = true ] || SETTINGS_KEY_DEFAULT=n
-lookup SETTINGS_KEY_ENABLED ''; settings_src="$SRC"
-if [ "$NONINTERACTIVE" = 1 ] || [ "$settings_src" = answer ] || [ "$settings_src" = env ] || { [ "$REUSE" = 1 ] && [ "$settings_src" = existing ]; }; then
-  [ "$(get SETTINGS_KEY_ENABLED 'false')" = true ] && SETTINGS_KEY_ENABLED=true || SETTINGS_KEY_ENABLED=false
-elif confirm "Konfigurationsschlüssel anlegen (Geheimnisse in der PWA speichern)?" "$SETTINGS_KEY_DEFAULT"; then SETTINGS_KEY_ENABLED=true; else SETTINGS_KEY_ENABLED=false; fi
+# Der Schlüssel entsteht zufällig und wird nicht abgefragt; nur ein ausdrückliches SETTINGS_KEY_ENABLED=false (Antwort/Env-Datei) schaltet ihn ab.
+if [ "$(get SETTINGS_KEY_ENABLED true)" = false ]; then SETTINGS_KEY_ENABLED=false; else SETTINGS_KEY_ENABLED=true; fi
 SETTINGS_KEY_SECRET=""
 if [ "$SETTINGS_KEY_ENABLED" = true ]; then
-  ask SETTINGS_KEY_SECRET "Name des Swarm-Secrets für den Konfigurationsschlüssel" "$(get SETTINGS_KEY_SECRET "${TODO_STACK}_settings_key")" valid_ident \
-    "Der Schlüssel gehört nicht in dasselbe Backup wie die Datenbank. Ein vorhandenes Secret bleibt unverändert."
+  SETTINGS_KEY_SECRET="$(get SETTINGS_KEY_SECRET "${TODO_STACK}_settings_key")"
+  say "Konfigurationsschlüssel: wird zufällig erzeugt (Secret '$SETTINGS_KEY_SECRET'), nicht abgefragt; ein vorhandenes Secret bleibt unverändert."
 fi
 
 # ---------------------------------------------------------------- Step 7: secrets
@@ -474,14 +478,14 @@ for key in $SECRET_KEYS; do
   printf -v "SS_$key" '%s' create
   if [ "$key" = BOOTSTRAP_TOKEN ]; then
     SECRET_VALUE="$(provided_secret "$key")"
-    if [ -z "$SECRET_VALUE" ]; then SECRET_VALUE="$(openssl rand -hex 32)"; GENERATED_TOKEN=1; fi
+    if [ -z "$SECRET_VALUE" ]; then SECRET_VALUE="$(sec_random_hex)"; GENERATED_TOKEN=1; fi
   elif [ "$key" = SETTINGS_KEY ]; then
     SECRET_VALUE="$(provided_secret "$key")"
-    [ -n "$SECRET_VALUE" ] || SECRET_VALUE="$(openssl rand -base64 32 | tr -d '\n')"
+    [ -n "$SECRET_VALUE" ] || SECRET_VALUE="$(sec_random_b64)"
   elif [ "$DRY" = 1 ] && [ -z "$(provided_secret "$key")" ]; then
     SECRET_VALUE="dry-run-placeholder"
   else
-    prompt_secret "$key" "$(secret_label "$key") für Secret '$name'"
+    prompt_secret "$key" "$(secret_label "$key") für Secret '$name'" 
     [ -n "$SECRET_VALUE" ] || die "kein Wert für $key angegeben (${key} oder ${key}_FILE in der Antwortdatei)"
   fi
   printf -v "SV_$key" '%s' "$SECRET_VALUE"
@@ -747,6 +751,9 @@ for base in "$RP_ORIGIN" "$LOCAL_URL"; do
   warn "GET $base/health/ready nicht erfolgreich"
 done
 if [ "$HEALTH_OK" = 1 ]; then
+  code="$(http_get "$VERIFY_BASE/")"
+  if [ "$code" = 200 ] && grep -qi '<html' "$BODY_FILE"; then say "Startadresse /: 200 mit Seite (Oberfläche erreichbar)."
+  else warn "Startadresse / liefert HTTP $code statt der Oberfläche (Image ohne PWA oder WEB_ROOT falsch?)."; fi
   code="$(http_get "$VERIFY_BASE/.well-known/apple-app-site-association")"
   if [ -n "$AASA_APP_IDS" ]; then
     if [ "$code" = 200 ] && grep -q webcredentials "$BODY_FILE"; then

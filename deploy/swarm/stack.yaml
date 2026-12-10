@@ -10,7 +10,7 @@ x-backend: &backend
   networks: [internal]
   environment: &environment
     DATABASE_DRIVER: mariadb
-    DB_HOST: ${DB_HOST:?DB_HOST required}
+    DB_HOST: ${DB_HOST:?Einrichtung unvollständig, DB_HOST fehlt. Zuerst deploy/swarm/setup.sh ausführen}
     DB_PORT: ${DB_PORT:-3306}
     DB_NAME: ${DB_NAME:-todo}
     DB_USER: ${DB_USER:-todo}

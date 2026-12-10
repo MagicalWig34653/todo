@@ -68,12 +68,23 @@ for f in ${STACK_EXTRA_FILES:-}; do compose_args+=(-c "$f"); done
 # The DB is external: the one-shot migration below fails (without retry) if the DB is unreachable.
 # Required: DB_HOST and the external secrets (see deploy/swarm/stack.env.example). S3 is optional.
 replicas=${BACKEND_REPLICAS:-3}
+# True when an env variable names a secret (*_SECRET) that the migrate service does not carry yet: after a rotation the migration
+# would otherwise still log in with the old password, because the stack deploy only follows after it.
+migrate_secrets_stale() {
+  local carried v name
+  carried=" $(docker service inspect --format '{{range .Spec.TaskTemplate.ContainerSpec.Secrets}}{{.SecretName}} {{end}}' "${STACK}_migrate" 2>/dev/null || true)"
+  for v in $(compgen -A variable | grep '_SECRET$' || true); do
+    name=${!v:-}
+    [[ -n "$name" && "$carried" != *" $name "* ]] && return 0
+  done
+  return 1
+}
 if ! docker service inspect "${STACK}_backend" >/dev/null 2>&1; then
   # backend-pinned also starts only after the migration (final deploy below).
   BACKEND_REPLICAS=0 BACKEND_PINNED_EFFECTIVE_REPLICAS=0 docker stack deploy --resolve-image never "${compose_args[@]}" "$STACK"
-elif ! docker service inspect "${STACK}_migrate" >/dev/null 2>&1; then
-  # Backend runs but the one-shot migrate service is missing (removed by hand): recreate it
-  # without touching the running backend replica count.
+elif ! docker service inspect "${STACK}_migrate" >/dev/null 2>&1 || migrate_secrets_stale; then
+  # Backend runs but the one-shot migrate service is missing (removed by hand) or still holds an old secret (settings.sh
+  # --secret rotated it): recreate/update it without touching the running backend replica count or image.
   current=$(docker service inspect --format '{{.Spec.Mode.Replicated.Replicas}}' "${STACK}_backend")
   running_image=$(docker service inspect --format '{{.Spec.TaskTemplate.ContainerSpec.Image}}' "${STACK}_backend")
   running_tag=${running_image%%@*}; running_tag=${running_tag##*:}
