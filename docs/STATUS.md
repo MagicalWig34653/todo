@@ -1,5 +1,13 @@
 # Status
 
+## 11.12.2026: Assistenz-Chat mit Markdown, Karten einmal benannt, 7-Tage-Verlauf (Karte `E3B9995F`, f-fcc24891)
+
+- PWA: Antworten des Assistenten laufen durch die vorhandene Darstellung `card/Markdown.svelte`; neu darin Kursiv, Links (nur http, https, mailto; `rel="noopener noreferrer"`), Tabellen und Überschriften bis Ebene 6. Das gilt damit auch für Kartenbeschreibung, Reviews, Rückfragen und das Handbuch. Eigene Nachrichten bleiben Text mit Chips.
+- Server (`AssistantChatPrompt`): Befund „-: …“ kam aus dem Ersetzen der Kurz-IDs (gestrichen, sobald der Titel irgendwo in der Antwort stand, Projekte immer). Jetzt je Zeile genau ein Titel; die Regeln sagen dem Modell, dass die Kurz-ID als Titel erscheint. Neu im Kontext „Aktivität der letzten 7 Tage“ mit Datum (angelegt, Status, Fortschritt, Rückfragen, Reviews; je Karte/Projekt/Übersicht), nur aus den schon geprüften Projekten bzw. der Karte. Spaltenwechsel erscheinen nur, soweit sie den Status ändern (mehr wird nicht protokolliert).
+- Keine API- oder Schemaänderung. Die Apple-App rendert Markdown getrennt (f-70026aa4). Wirksam nach Server-Deploy (Lino).
+- Prüfungen: `swift test --filter 'AssistantChatTests|AssistantActionTests'` (rot 9 Fehler, grün 46/0), `web/tests/assistantMarkdown.test.ts` (rot 5/8, grün), `e2e/assistant.spec.ts` 21/0 mit Markdown-Fall (rot gegen alte PWA). Bilder: `docs/screenshots/assistent-markdown-e3b9995f/`.
+- Offen (todo-apple, nicht hier): der Runner startet `claude` laut Kommentar an F5347950 ohne `--safe-mode` (ADR 0051).
+
 ## 10.12.2026: Deploy-Vorlage mit eingegebenen Geheimnissen (Karte `7F49288E`, f-abb8aa1e)
 
 - Neu `deploy/swarm/secrets.sh`; `settings.sh --secret KEY` (stdin oder versteckte Eingabe) legt das Swarm-Secret selbst an, ein geänderter Wert rotiert unter neuem Namen (`_v2`, `_v3`). Das alte Secret fällt erst nach erfolgreichem Update weg, auch wenn ein Task es noch trägt (Wartezeit `SEC_RETIRE_WAIT`).

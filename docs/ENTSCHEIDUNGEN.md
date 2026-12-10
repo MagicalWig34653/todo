@@ -578,3 +578,11 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Secret-Namen werden nicht mehr abgefragt (ableitbar aus dem Stack-Namen).
 - Grund: Lino 9.12.: „Es geht mir um alle Secrets, auch Datenbank“; Vorlage für alle Projekte mit Deploy-Branch. Siehe `docs/DEPLOY-SECRETS.md`. Kein Widerspruch zu ADR 0013/0025 (Oberflächen-Einstellungen bleiben unverändert).
 - Nicht Teil der Vorlage: die Datenbank-Passwortänderung in der MariaDB selbst (Meldung weist darauf hin).
+
+## Assistenz-Chat: Markdown, Kartennamen, Verlauf (11.12.2026, Karte E3B9995F)
+
+- Entscheidung:
+  - Eine Markdown-Darstellung für die ganze PWA (`miniMarkdown.ts`, `card/Markdown.svelte`), erweitert statt Bibliothek; nie HTML, Links nur http, https und mailto.
+  - Der Server ersetzt Kurz-IDs je Zeile durch genau einen Titel; das Modell soll den Titel nicht selbst schreiben.
+  - Der Verlauf der letzten 7 Tage kommt aus `activity_events`, beschränkt auf dieselben Projekte bzw. die Karte wie der übrige Kontext (höchstens 60 Einträge). Keine eigene Rechteprüfung.
+- Grund: Linos „Die Nachrichten müssten noch Markdown Support bekommen“ (9.12.) und die Befunde 2 bis 4 der Karte F5347950; ADR 0051 (der Server baut den Prompt nur aus dem, was die Person sehen darf).

@@ -15,6 +15,8 @@ const SHOTS = resolve(dirname(fileURLToPath(import.meta.url)), '../../docs/scree
 mkdirSync(SHOTS, { recursive: true });
 const SHOTS_10C = resolve(dirname(fileURLToPath(import.meta.url)), '../../docs/screenshots/chat-10c');
 mkdirSync(SHOTS_10C, { recursive: true });
+const SHOTS_MD = resolve(dirname(fileURLToPath(import.meta.url)), '../../docs/screenshots/assistent-markdown-e3b9995f');
+mkdirSync(SHOTS_MD, { recursive: true });
 let mockupsID = '';
 let colorID = '';
 
@@ -689,4 +691,96 @@ test('10c: Vaty without write right gets no send button; with it the order start
 	expect([last?.body, last?.authorKind, last?.authorName]).toEqual(['Auftrag ans Brain: Farben fürs Handy prüfen', 'person', 'Vaty']);
 	const channel = (await api(a, 'get', '/v1/channels/brain/messages')) as { items: { text?: string }[] };
 	expect(channel.items[0].text).toContain('Per Assistent · Auftrag von Vaty');
+});
+
+test('the answer is shown as Markdown with each card named once, and nothing in it can run (E3B9995F)', async () => {
+	const pair = (await api(a, 'post', '/v1/agents/devices', { label: 'Mac im Büro' })) as { code: string };
+	const paired = await runner.post('/v1/runner/pair', { data: { code: pair.code }, headers: { 'Content-Type': 'application/json' } });
+	expect(paired.ok(), await paired.text()).toBeTruthy();
+	runnerToken = ((await paired.json()) as { token: string }).token;
+	await heartbeat();
+	await api(a, 'post', `/v1/tasks/${mockupsID}/progress-notes`, { note: 'Entwurf für Handy und Rechner liegt an der Karte.' });
+
+	const question = 'Was ist diese Woche passiert?';
+	await openPanel(a);
+	await a.waitForTimeout(500);
+	if (await panel(a).getByTestId('assistant-new').count()) await panel(a).getByTestId('assistant-new').click();
+	await ask(a, question);
+	let job = await claim();
+	// Questions left over from earlier steps are answered first.
+	while (!job.prompt.includes(`<frage>\n${question}`)) {
+		await result(job, { ok: true, text: 'Erledigt.' });
+		job = await claim();
+	}
+	// The history of the week reaches the runner with its date.
+	expect(job.prompt).toContain('Aktivität der letzten 7 Tage');
+	expect(job.prompt).toContain('Fortschritt: Entwurf für Handy und Rechner liegt an der Karte.');
+
+	const short = (id: string) => `#${id.slice(0, 8).toLowerCase()}`;
+	const text = [
+		'## Diese Woche',
+		'',
+		'Zwei Karten haben sich *wirklich* bewegt, eine wartet auf **deine Prüfung**.',
+		'',
+		`- ${short(mockupsID)}: Entwurf liegt an, nächster Schritt: ansehen`,
+		`- ${short(colorID)}: Akzentfarbe je Nutzer ist **in Arbeit**, \`sichtbar()\` fehlt noch`,
+		'',
+		'### Nächste Schritte',
+		'',
+		'1. Entwurf ansehen',
+		'2. Farbe freigeben',
+		'',
+		'| Tag | Karte | Stand |',
+		'|---|---|---|',
+		'| Mi 09.12. | Chat sichtbar machen | Entwurf fertig |',
+		'| Do 10.12. | Akzentfarbe je Nutzer | in Arbeit |',
+		'',
+		'```swift',
+		'let akzent = einstellungen.farbe ?? .blau',
+		'```',
+		'',
+		'Mehr dazu in der [Anleitung](https://example.org/anleitung).'
+	].join('\n');
+	expect((await result(job, { ok: true, text })).ok()).toBeTruthy();
+
+	const answer = panel(a).locator('[data-testid="assistant-message"][data-role="assistant"]').last();
+	await expect(answer.locator('[data-md="heading"]')).toHaveText(['Diese Woche', 'Nächste Schritte']);
+	await expect(answer.locator('em')).toHaveText('wirklich');
+	await expect(answer.locator('strong')).toHaveText(['deine Prüfung', 'in Arbeit']);
+	await expect(answer.locator('ul > li')).toHaveText([
+		'„Chat sichtbar machen“: Entwurf liegt an, nächster Schritt: ansehen',
+		'Akzentfarbe je Nutzer ist in Arbeit, sichtbar() fehlt noch'
+	]);
+	await expect(answer.locator('ol > li')).toHaveText(['Entwurf ansehen', 'Farbe freigeben']);
+	await expect(answer.locator('table th')).toHaveText(['Tag', 'Karte', 'Stand']);
+	await expect(answer.locator('table tbody tr')).toHaveCount(2);
+	await expect(answer.locator('li code')).toHaveText('sichtbar()');
+	await expect(answer.locator('pre')).toHaveText('let akzent = einstellungen.farbe ?? .blau');
+	const link = answer.getByRole('link', { name: 'Anleitung' });
+	await expect(link).toHaveAttribute('href', 'https://example.org/anleitung');
+	await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+	await expect(link).toHaveAttribute('target', '_blank');
+	await expect(answer).not.toContainText('**');
+
+	// Pictures: computer and phone, light and dark, scrolled to the end of the answer.
+	for (const size of SIZES) {
+		await a.setViewportSize({ width: size.w, height: size.h });
+		for (const scheme of ['light', 'dark'] as const) {
+			await a.emulateMedia({ colorScheme: scheme });
+			await answer.evaluate((el) => el.scrollIntoView({ block: 'end' }));
+			await a.waitForTimeout(500); // colours fade over
+			await noSideways(a, `markdown ${size.n} ${scheme}`);
+			await a.screenshot({ path: `${SHOTS_MD}/antwort-${size.n}-${scheme === 'light' ? 'hell' : 'dunkel'}.png` });
+		}
+	}
+	await a.setViewportSize({ width: 1280, height: 853 });
+	await a.emulateMedia({ colorScheme: 'light' });
+
+	// HTML and script addresses in an answer stay text.
+	await ask(a, 'Und als Rohtext?');
+	const hostile = '<img src=x onerror="window.pwned=1"> [nicht klicken](javascript:window.pwned=2) | <script>window.pwned=3</script>';
+	expect((await result(await claim(), { ok: true, text: hostile })).ok()).toBeTruthy();
+	await expect(answer).toContainText(hostile);
+	await expect(answer.locator('a, img, script')).toHaveCount(0);
+	expect(await a.evaluate(() => (window as unknown as { pwned?: number }).pwned)).toBeUndefined();
 });

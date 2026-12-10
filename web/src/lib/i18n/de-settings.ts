@@ -181,6 +181,7 @@ export const deSettings = {
 	'claude.state.fail': 'Fehler',
 	'claude.docs': 'Ausführliche Anleitung in der Dokumentation',
 	'manual.loading': 'Handbuch wird geladen …',
+	'markdown.table': 'Tabelle',
 	'manual.version': 'Version {version}',
 	'manual.intro': 'Dieses Handbuch lesen Agenten über die Schnittstelle /v1/manual. Hier siehst du dieselbe Fassung.',
 	'manual.section': 'Abschnitt',

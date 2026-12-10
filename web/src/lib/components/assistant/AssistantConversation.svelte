@@ -5,6 +5,7 @@
 	import { auth } from '#lib/auth.svelte.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { chatTime, questionForMe } from '#lib/chat.js';
+	import { plainText } from '#lib/chatRefs.js';
 	import { errorMessage, t } from '#lib/i18n/index.js';
 	import { sameList, startLiveRefresh } from '#lib/liveRefresh.js';
 	import {
@@ -15,6 +16,7 @@
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import AssistantAction from './AssistantAction.svelte';
+	import Markdown from '../card/Markdown.svelte';
 	import ChatBody from '../chat/ChatBody.svelte';
 	import ChatComposer from '../chat/ChatComposer.svelte';
 	import ChatQuestion from '../chat/ChatQuestion.svelte';
@@ -214,7 +216,12 @@
 			{#if m.text || !m.action}
 			<div class={['flex max-w-[88%] flex-col gap-1 rounded-2xl px-3 py-2', mine(m) ? 'bg-ui-accent-soft self-end' : 'bg-muted self-start']} data-testid="assistant-message" data-role={m.role} data-state={m.state}>
 				<span class="text-muted-foreground text-xs font-semibold">{mine(m) ? t('assistantChat.me') : t('assistantChat.assistant')} · {chatTime(m.createdAt)}</span>
-				<ChatBody body={m.text} />
+				{#if mine(m)}
+					<ChatBody body={m.text} />
+				{:else}
+					<!-- The bubble is muted itself: code stands on the page colour. -->
+					<Markdown text={plainText(m.text)} ordered class="[&_code]:bg-background [&_pre]:bg-background" />
+				{/if}
 				{#if m.role === 'assistant' && m.sources?.length}
 					<p class="text-muted-foreground flex flex-wrap items-center gap-1 text-xs" data-testid="assistant-sources">
 						<span>{t('assistantChat.sources')}</span>

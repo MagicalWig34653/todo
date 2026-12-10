@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 11.12.2026 – Assistenz-Chat PWA und Server (`E3B9995F`, f-fcc24891)
+
+- Erledigt: Markdown in der PWA, Karten einmal benannt, 7-Tage-Verlauf, Vertraulichkeitstest (Details `docs/STATUS.md`).
+- Offen: Server-Deploy (Lino); `--safe-mode` im Mac-Runner (todo-apple).
+
 ## Checkpoint 10.12.2026 – E2E an der Datumsgrenze (`F4DB7458`, f-e08991ac)
 
 - Beide CI-Fehler lokal reproduziert und mit korrigierten Testdaten grün, siehe `docs/STATUS.md`.
