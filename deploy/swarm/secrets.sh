@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+# Gemeinsame Helfer für Geheimnisse und die Vollständigkeitsprüfung (setup.sh, settings.sh, update.sh). Mit `.` einbinden.
+# Vorlage für alle Projekte mit Deploy-Branch (Karte 7F49288E): Geheimnisse werden direkt eingegeben (verdeckt oder per stdin),
+# das Skript legt das Swarm-Secret selbst an; eine Änderung legt ein neues Secret mit versioniertem Namen an (name_v2, name_v3 ...),
+# das alte wird erst nach erfolgreichem Rollout entfernt (sec_retire_run). Werte stehen nie in Argumenten, Dateien oder Ausgaben.
+
+_sec_say() { if declare -F say >/dev/null 2>&1; then say "$*"; else printf '%s\n' "$*"; fi; }
+
+# Nächster freier versionierter Name: todo_db_password -> todo_db_password_v2 -> todo_db_password_v3.
+sec_next_name() {
+  local n="$1" base ver
+  if [[ $n =~ ^(.*)_v([0-9]+)$ ]]; then base="${BASH_REMATCH[1]}"; ver=$((BASH_REMATCH[2] + 1)); else base="$n"; ver=2; fi
+  while docker secret inspect "${base}_v${ver}" >/dev/null 2>&1; do ver=$((ver + 1)); done
+  printf '%s_v%s' "$base" "$ver"
+}
+
+# Zufallswerte für Schlüssel, nach denen niemand gefragt wird.
+sec_random_hex() { openssl rand -hex 32; }
+sec_random_b64() { openssl rand -base64 32 | tr -d '\n'; }
+
+# Liste der Secrets, die nach einem erfolgreichen Rollout entfernt werden (nur Namen, nie Werte), neben der Env-Datei.
+sec_retire_add() { # ENV_FILE NAME
+  local list="$1.retire"
+  if [ -f "$list" ] && grep -qxF -- "$2" "$list"; then return 0; fi
+  ( umask 077; printf '%s\n' "$2" >> "$list" )
+}
+# Entfernt die vorgemerkten Secrets, die keine Variable der Env-Datei mehr nennt. Ein Secret, das noch benutzt wird
+# (Rollback, anderer Dienst), bleibt vorgemerkt; ein Fehler ist kein Abbruch.
+sec_retire_run() { # ENV_FILE
+  local env="$1" list="$1.retire" name keep="" kept=0
+  [ -s "$list" ] || return 0
+  while IFS= read -r name || [ -n "$name" ]; do
+    [ -n "$name" ] || continue
+    if grep -qE "^[A-Z0-9_]*_SECRET=[\"']?${name}[\"']?\$" "$env" 2>/dev/null; then
+      continue # wird noch genutzt (z. B. nach einem zurückgespielten Update): nicht entfernen, nicht mehr vormerken
+    fi
+    if ! docker secret inspect "$name" >/dev/null 2>&1; then continue; fi
+    if docker secret rm "$name" >/dev/null 2>&1; then
+      _sec_say "Altes Secret '$name' entfernt."
+    else
+      _sec_say "Altes Secret '$name' ist noch in Benutzung und bleibt vorerst bestehen (wird beim nächsten Update erneut versucht)."
+      keep+="$name"$'\n'; kept=1
+    fi
+  done < "$list"
+  if [ "$kept" = 1 ]; then printf '%s' "$keep" > "$list"; else : > "$list"; fi
+  return 0
+}
+
+# Wert einer Variable aus der Env-Datei (ohne Anführungszeichen; leer, wenn fehlt oder auskommentiert).
+env_file_value() { # DATEI KEY
+  sed -n "s/^$2=//p" "$1" | tail -n 1 | tr -d "\"'\r"
+}
+
+# Vollständigkeit der Env-Datei: meldet auf Deutsch, was fehlt und was zu tun ist. Rückgabe 1 bei Lücken, sonst 0 ohne Ausgabe.
+env_incomplete_report() { # DATEI
+  local f="$1" missing="" k verb
+  [ -f "$f" ] || { printf 'Einrichtung unvollständig (Env-Datei %s fehlt): zuerst deploy/swarm/setup.sh ausführen.\n' "$f" >&2; return 1; }
+  _need() { for k in "$@"; do [ -n "$(env_file_value "$f" "$k")" ] || missing+="${missing:+, }$k"; done; }
+  _need DB_HOST DB_NAME DB_USER RP_ID
+  if [ "$(env_file_value "$f" MAIL_ENABLED)" = true ]; then _need SMTP_HOST SMTP_USER MAIL_FROM; fi
+  if [ "$(env_file_value "$f" ATTACHMENT_STORAGE)" = s3 ] || [ -n "$(env_file_value "$f" S3_ENDPOINT)" ]; then _need S3_ENDPOINT S3_BUCKET S3_REGION; fi
+  if [ "$(env_file_value "$f" APNS_ENABLED)" = true ]; then _need APNS_KEY_ID APNS_TEAM_ID; fi
+  if [ "$(env_file_value "$f" GITHUB_APP_ENABLED)" = true ]; then _need GITHUB_APP_ID GITHUB_APP_SLUG GITHUB_APP_CLIENT_ID; fi
+  unset -f _need
+  [ -z "$missing" ] && return 0
+  verb=fehlt; case "$missing" in *,*) verb=fehlen ;; esac
+  printf 'Einrichtung unvollständig (%s %s in %s): zuerst deploy/swarm/setup.sh ausführen, es übernimmt die vorhandenen Werte und ergänzt die fehlenden.\n' "$missing" "$verb" "$f" >&2
+  return 1
+}
+
+# Fehlende Swarm-Secrets, die die Env-Datei benennt (oder die Standardnamen). Braucht docker auf einem Manager.
+env_missing_secrets_report() { # DATEI
+  local f="$1" pair var def name missing="" enabled
+  for pair in DB_PASSWORD_SECRET:todo_db_password BOOTSTRAP_TOKEN_SECRET:todo_bootstrap_token; do
+    var="${pair%%:*}"; def="${pair#*:}"; name="$(env_file_value "$f" "$var")"; name="${name:-$def}"
+    docker secret inspect "$name" >/dev/null 2>&1 || missing+="${missing:+, }$name"
+  done
+  for pair in MAIL_ENABLED:SMTP_PASSWORD_SECRET:todo_smtp_password APNS_ENABLED:APNS_KEY_SECRET:todo_apns_key \
+              GITHUB_APP_ENABLED:GITHUB_APP_KEY_SECRET:todo_github_app_key GITHUB_APP_ENABLED:GITHUB_APP_CLIENT_SECRET_SECRET:todo_github_app_client_secret \
+              SETTINGS_KEY_ENABLED:SETTINGS_KEY_SECRET:todo_settings_key ANTHROPIC_KEY_ENABLED:ANTHROPIC_KEY_SECRET:todo_anthropic_key \
+              OPENAI_TTS_ENABLED:OPENAI_KEY_SECRET:todo_openai_key; do
+    enabled="${pair%%:*}"; pair="${pair#*:}"; var="${pair%%:*}"; def="${pair#*:}"
+    [ "$(env_file_value "$f" "$enabled")" = true ] || continue
+    name="$(env_file_value "$f" "$var")"; name="${name:-$def}"
+    docker secret inspect "$name" >/dev/null 2>&1 || missing+="${missing:+, }$name"
+  done
+  if [ "$(env_file_value "$f" ATTACHMENT_STORAGE)" = s3 ]; then
+    for pair in S3_ACCESS_KEY_SECRET:todo_s3_access_key S3_SECRET_KEY_SECRET:todo_s3_secret_key; do
+      var="${pair%%:*}"; def="${pair#*:}"; name="$(env_file_value "$f" "$var")"; name="${name:-$def}"
+      docker secret inspect "$name" >/dev/null 2>&1 || missing+="${missing:+, }$name"
+    done
+  fi
+  [ -z "$missing" ] && return 0
+  printf 'Einrichtung unvollständig (Swarm-Secret %s fehlt): zuerst deploy/swarm/setup.sh ausführen, es legt fehlende Secrets an (Werte werden verdeckt abgefragt, Zufallsschlüssel entstehen selbst).\n' "$missing" >&2
+  return 1
+}
+
+# Wert nach "--option" prüfen: ohne Wert eine deutsche Meldung statt "parameter null or not set".
+need_value() { # OPTION [WERT...]  (Aufruf: need_value "$@" im case-Zweig)
+  if [ $# -lt 2 ] || [ -z "${2:-}" ]; then
+    printf 'Fehler: %s braucht einen Wert (siehe --help).\n' "$1" >&2
+    exit 64
+  fi
+}

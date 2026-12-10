@@ -8,8 +8,8 @@ x-push: &push
   environment:
     APNS_ENABLED: 'true'
     APNS_KEY_FILE: /run/secrets/apns_key
-    APNS_KEY_ID: ${APNS_KEY_ID:?APNS_KEY_ID required}
-    APNS_TEAM_ID: ${APNS_TEAM_ID:?APNS_TEAM_ID required}
+    APNS_KEY_ID: ${APNS_KEY_ID:?Einrichtung unvollständig (APNS_KEY_ID fehlt): zuerst deploy/swarm/setup.sh ausführen}
+    APNS_TEAM_ID: ${APNS_TEAM_ID:?Einrichtung unvollständig (APNS_TEAM_ID fehlt): zuerst deploy/swarm/setup.sh ausführen}
     APNS_TOPIC: ${APNS_TOPIC:-}
     APNS_ENVIRONMENT: ${APNS_ENVIRONMENT:-}
   secrets: [apns_key]

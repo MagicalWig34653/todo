@@ -15,7 +15,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$ROOT/deploy/swarm"
 WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
 DIR="$WORK/repo/deploy/swarm"; mkdir -p "$DIR" "$WORK/repo/scripts" "$WORK/bin" "$WORK/secrets" "$WORK/envdir"
-cp "$SRC"/settings.sh "$SRC"/config-registry.tsv "$SRC"/config-extra.tsv "$SRC"/stack.env.example "$SRC"/placement.sh "$SRC"/stack*.yaml "$DIR/" 2>/dev/null
+cp "$SRC"/settings.sh "$SRC"/secrets.sh "$SRC"/config-registry.tsv "$SRC"/config-extra.tsv "$SRC"/stack.env.example "$SRC"/placement.sh "$SRC"/stack*.yaml "$DIR/" 2>/dev/null
 [ -f "$SRC/config-help.tsv" ] && cp "$SRC/config-help.tsv" "$DIR/"
 chmod +x "$DIR/settings.sh" 2>/dev/null
 # Roll-out scripts are stubs that only log: --set/--unset/--generate must never call them.
@@ -101,6 +101,8 @@ TODO_IMAGE_TAG=sha-abc1234
 RP_ID=todo.example.org
 RP_ORIGIN=https://todo.example.org
 DB_HOST=db.prod.internal
+DB_NAME=todo
+DB_USER=todo
 DB_PORT=3306
 BACKEND_PORT=38080
 BACKEND_REPLICAS=3
@@ -133,7 +135,7 @@ check "help prints usage" has "$(S --help 2>&1)" "--generate"
 check "usage: an unknown option exits with 64" bash -c "cd '$DIR' && ./settings.sh --env '$ENVF' --bogus >/dev/null 2>&1; [ \$? -eq 64 ]"
 printf 'SENTINEL-OLD-BACKUP\n' > "$ENVF.bak"
 S --set SYNC_RETENTION_DAYS=30 > "$WORK/out" 2>&1
-check "set: a commented #KEY= line is activated in place" eq "$(sed -n 13p "$ENVF")" "SYNC_RETENTION_DAYS=30"
+check "set: a commented #KEY= line is activated in place" eq "$(sed -n 15p "$ENVF")" "SYNC_RETENTION_DAYS=30"
 check "set: get returns the value" eq "$(S --get SYNC_RETENTION_DAYS)" 30
 check "set: comments and unknown lines stay" bash -c "grep -qx '# Kommentar oben, bleibt erhalten' '$ENVF' && grep -qx \"UNKNOWN_THING='keep me'\" '$ENVF' && grep -qx '#SMTP_PORT=587' '$ENVF' && grep -qx '# Ende' '$ENVF'"
 check "set: mode stays 0600" eq "$(mode_of "$ENVF")" 600
@@ -316,7 +318,7 @@ for pair in SMTP_PASSWORD=geheim123 APNS_KEY=geheim123 S3_SECRET_KEY=geheim123 S
   S --set "$pair" >"$WORK/out" 2>&1; rc=$?
   check "secret: $pair refused, file unchanged, value never echoed" bash -c "[ $rc -ne 0 ] && [ '$(sha)' = '$before' ] && ! grep -q geheim123 '$WORK/out'"
 done
-check "secret: the refusal points to docker secret" bash -c "cd '$DIR' && ./settings.sh --env '$ENVF' --set SMTP_PASSWORD=x 2>&1 | grep -q 'docker secret create todo_smtp_password'"
+check "secret: the refusal points to --secret (typed in, no docker secret by hand)" bash -c "cd '$DIR' && ./settings.sh --env '$ENVF' --set SMTP_PASSWORD=x 2>&1 | grep -q -e '--secret SMTP_PASSWORD' -e 'Swarm-Secret \"todo_smtp_password\"'"
 for k in SMTP_PASSWORD APNS_KEY S3_SECRET_KEY S3_ACCESS_KEY DB_PASSWORD SETTINGS_ENCRYPTION_KEY BOOTSTRAP_TOKEN; do
   check "secret: --get $k refuses" fails S --get "$k"
 done
@@ -415,7 +417,7 @@ menu '0|Live-Aktualisierung' '0|LIVE_POLL_MS' '0|2500' '1|' '1|' '0|V'
 check "menu: discard on exit changes nothing" bash -c "[ '$(sha)' = '$before' ] && [ $MENU_RC -eq 0 ]"
 fresh; before="$(sha)"
 menu '0|E-Mail' '0|SMTP_PASSWORD' '0|' '1|' '1|'
-check "menu: a secret setting shows a hint with docker secret, file unchanged" bash -c "grep -q 'docker secret create todo_smtp_password' '$WORK/log' && [ '$(sha)' = '$before' ]"
+check "menu: a secret setting shows a hint with --secret, file unchanged" bash -c "grep -q -e '--secret SMTP_PASSWORD' '$WORK/log' && [ '$(sha)' = '$before' ]"
 fresh
 menu '0|Suchen' '0|stagger' '1|' '1|'
 check "menu: search without hits says so" grep -q 'Keine Treffer' "$WORK/log"
@@ -475,7 +477,7 @@ check "secret-file key: the env file is unchanged and nothing holds the key" bas
 check "secret-file key: says to delete the file, nothing rolled out" bash -c "grep -q 'löschen' <<< \"\$1\" && [ ! -s '$WORK/log.rollout' ] && [ -f '$PEM' ]" _ "$out"
 : > "$WORK/log.docker"; printf -- '-----BEGIN PRIVATE KEY-----\nother\n-----END PRIVATE KEY-----\n' > "$WORK/other.pem"
 out="$(S --secret-file "GITHUB_APP_PRIVATE_KEY=$WORK/other.pem" 2>&1)"; rc=$?
-check "secret-file again: an existing secret is never replaced" bash -c "[ $rc -ne 0 ] && grep -q 'existiert schon' <<< \"\$1\" && grep -q 'GITHUB_APP_KEY_SECRET' <<< \"\$1\" && cmp -s '$WORK/secrets/todo_github_app_key' '$PEM' && ! grep -q 'secret create' '$WORK/log.docker'" _ "$out"
+check "secret-file again: an existing secret is rotated under a new versioned name, the old one stays" bash -c "[ $rc -eq 0 ] && cmp -s '$WORK/secrets/todo_github_app_key' '$PEM' && cmp -s '$WORK/secrets/todo_github_app_key_v2' '$WORK/other.pem' && grep -qx 'GITHUB_APP_KEY_SECRET=todo_github_app_key_v2' '$ENVF' && grep -qx todo_github_app_key '$ENVF.retire'"
 out="$(S --set GITHUB_APP_KEY_SECRET=gh_key_v2 --secret-file "GITHUB_APP_PRIVATE_KEY=$WORK/other.pem" 2>&1)"; rc=$?
 check "secret-file with a new name in the same call: secret created and name saved" bash -c "[ $rc -eq 0 ] && cmp -s '$WORK/secrets/gh_key_v2' '$WORK/other.pem' && grep -qx 'GITHUB_APP_KEY_SECRET=gh_key_v2' '$ENVF'"
 fresh
@@ -508,6 +510,13 @@ check "secret-file: help and the secret hint name it" bash -c "grep -q -- '--sec
 fresh
 menu "0|GitHubSchluessel" "0|GITHUB_APP_PRIVATE_KEY" "0|$PEM" "0|" "0|" "1|"
 check "menu: the GitHub key is created from the file" cmp -s "$WORK/secrets/todo_github_app_key" "$PEM"
+fresh
+menu "0|Geheimnis" "0|SMTP_PASSWORD" "0|Menue-Geheimnis-77" "0|Menue-Geheimnis-77" "0|" "1|"
+check "menu: Geheimnis (hidden input twice) creates the Swarm secret" bash -c "[ \"\$(cat '$WORK/secrets/todo_smtp_password')\" = 'Menue-Geheimnis-77' ]"
+check "menu: Geheimnis never shows the value or writes it to the env file" bash -c "! grep -rqF 'Menue-Geheimnis-77' '$WORK/envdir' && ! grep -qF 'Menue-Geheimnis-77' '$WORK/menu.out' && ! grep -qF 'Menue-Geheimnis-77' '$WORK/log.docker'"
+fresh
+menu "0|Geheimnis" "0|SMTP_PASSWORD" "0|erster-Wert" "0|anderer-Wert" "0|" "1|"
+check "menu: Geheimnis with two different entries creates nothing" bash -c "[ -z \"\$(ls '$WORK/secrets')\" ]"
 check "menu: the key is never shown" bash -c "! grep -qF '$PEMBODY' '$WORK/log' && ! grep -qF '$PEMBODY' '$WORK/menu.out'"
 
 # ------------------------------------------------------------- setup.sh keeps what settings.sh set

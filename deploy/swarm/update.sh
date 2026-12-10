@@ -35,11 +35,14 @@ FOLLOW_TAG=edge
 WAIT_SECONDS=600
 RECHECK_AFTER="${UPDATE_RECHECK_AFTER:-60}"
 
+# shellcheck source=secrets.sh
+. "$SCRIPT_DIR/secrets.sh"
+
 while [ $# -gt 0 ]; do
   case "$1" in
-    --env-file) ENV_FILE="${2:?missing value for --env-file}"; shift 2 ;;
-    --tag) TAG="${2:?missing value for --tag}"; shift 2 ;;
-    --stack) STACK="${2:?missing value for --stack}"; STACK_SET=1; shift 2 ;;
+    --env-file) need_value "$@"; ENV_FILE="$2"; shift 2 ;;
+    --tag) need_value "$@"; TAG="$2"; shift 2 ;;
+    --stack) need_value "$@"; STACK="$2"; STACK_SET=1; shift 2 ;;
     --dry-run) DRY=1; shift ;;
     --force) FORCE=1; shift ;;
     --yes|-y) YES=1; shift ;;
@@ -65,6 +68,9 @@ if [ -z "$ENV_FILE" ]; then
   else die "no .env or stack.env found; pass --env-file"; fi
 fi
 [ -f "$ENV_FILE" ] || die "env file not found: $ENV_FILE"
+# Halb fertige Einrichtung vor dem ersten Fehler melden (deutscher Klartext, ohne Bash-Meldung "parameter null or not set").
+env_incomplete_report "$ENV_FILE" || exit 1
+[ "$DRY" = 1 ] || env_missing_secrets_report "$ENV_FILE" || exit 1
 
 # setup.sh records the stack name as TODO_STACK; --stack wins.
 if [ "$STACK_SET" = 0 ]; then
@@ -237,6 +243,8 @@ step "Watch the rollout and check the result"
 BACKEND="${STACK}_backend"
 wait_for_rollout "$BACKEND" "$WAIT_SECONDS"
 wait_for_pinned_rollout "${BACKEND}-pinned" "$WAIT_SECONDS"
+# Rotierte Secrets: die alten erst jetzt entfernen, nachdem das Rollout geklappt hat (settings.sh hat sie vorgemerkt).
+sec_retire_run "$ENV_FILE"
 docker service ps "$BACKEND" --filter desired-state=running --format 'table {{.Name}}\t{{.Node}}\t{{.Image}}\t{{.CurrentState}}'
 
 BASE_URL="${PUBLIC_BASE_URL:-${RP_ORIGIN:-}}"

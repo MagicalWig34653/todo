@@ -80,7 +80,7 @@ chmod +x "$tmp/bin/curl" "$tmp/bin/docker"
 # run NAME EXPECTED_URL ("" = no readiness check) SHELL_VAR ENV_FILE_LINE...
 run() {
   local name="$1" want="$2" shellvar="$3"; shift 3
-  printf '%s\n' "TODO_IMAGE_TAG=sha-old" "$@" > "$tmp/stack.env"; : > "$tmp/curl.log"; rm -rf "$S"; mkdir -p "$S"
+  printf '%s\n' "DB_HOST=db" "DB_NAME=todo" "DB_USER=todo" "RP_ID=todo.example" "TODO_IMAGE_TAG=sha-old" "$@" > "$tmp/stack.env"; : > "$tmp/curl.log"; rm -rf "$S"; mkdir -p "$S"
   local rc=0
   if [ -n "$shellvar" ]; then
     env -i PATH="$tmp/bin:$PATH" "PUBLIC_BASE_URL=$shellvar" bash "$tmp/tree/deploy/swarm/update.sh" --env-file "$tmp/stack.env" --tag sha-new --yes >"$tmp/out" 2>&1 || rc=$?
@@ -149,7 +149,7 @@ publish "sha-${new_rev:0:7}" "$hexb" "$new_rev" "$tmp/changes.label"
 
 # update NAME ARGS... -> rc in $urc, output in $tmp/out (stdin: "n", so a prompt is answered with no)
 update() {
-  printf '%s\n' "TODO_IMAGE_TAG=sha-${old_rev:0:7}" "RP_ORIGIN=https://todo.example" > "$tmp/stack.env"; : > "$tmp/curl.log"; rm -rf "$S"; mkdir -p "$S"
+  printf '%s\n' "DB_HOST=db" "DB_NAME=todo" "DB_USER=todo" "RP_ID=todo.example" "TODO_IMAGE_TAG=sha-${old_rev:0:7}" "RP_ORIGIN=https://todo.example" > "$tmp/stack.env"; : > "$tmp/curl.log"; rm -rf "$S"; mkdir -p "$S"
   urc=0; echo n | env -i PATH="$tmp/bin:$PATH" bash "$tmp/tree/deploy/swarm/update.sh" --env-file "$tmp/stack.env" "$@" >"$tmp/out" 2>&1 || urc=$?
 }
 line_of() { grep -nF -- "$1" "$tmp/out" | head -n 1 | cut -d: -f1; }
@@ -197,7 +197,7 @@ update --tag "sha-${new_rev:0:7}" --dry-run
 if [ "$urc" = 0 ] && has "$(cat "$tmp/out")" "keine Änderungsliste im Image" && has "$(cat "$tmp/out")" "Dry run:"; then ok "new image not readable: hint, dry run goes on"
 else bad "new image not readable (rc $urc): $(cat "$tmp/out")"; fi
 # ---------- 3. deployment lock ----------
-lreset() { rm -rf "$S"; mkdir -p "$S"; printf '%s\n' "TODO_IMAGE_TAG=${1:-sha-old}" "RP_ORIGIN=https://todo.example" > "$tmp/stack.env"; rm -f "$tmp/stack.env.bak"; }
+lreset() { rm -rf "$S"; mkdir -p "$S"; printf '%s\n' "DB_HOST=db" "DB_NAME=todo" "DB_USER=todo" "RP_ID=todo.example" "TODO_IMAGE_TAG=${1:-sha-old}" "RP_ORIGIN=https://todo.example" > "$tmp/stack.env"; rm -f "$tmp/stack.env.bak"; }
 # lockfix AGE_SECONDS [TOOL HOST USER PID TAG]: a lock somebody else holds (without TOOL: an old lock without labels)
 lockfix() { echo "idother|$(( $(date +%s) - $1 ))|${2:-}|${3:-}|${4:-}|${5:-}|${6:-}|${2:+tok-other}" > "$S/config-todo_deployment-lock"; }
 mig() { echo m1 > "$S/migrate_ids"; echo "$(date +%s) $1 m1" > "$S/migrate_states"; }

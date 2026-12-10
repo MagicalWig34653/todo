@@ -94,6 +94,8 @@ jobs:
         run: scripts/test-deploy-branch.sh
       - name: update.sh (readiness URL, change list, deployment lock)
         run: scripts/test-update.sh
+      - name: Deploy secrets (typed in, rotation, random keys, incomplete setup)
+        run: scripts/test-secrets.sh
 
   web:
     name: PWA (check, build, vitest)
