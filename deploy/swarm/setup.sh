@@ -751,6 +751,9 @@ for base in "$RP_ORIGIN" "$LOCAL_URL"; do
   warn "GET $base/health/ready nicht erfolgreich"
 done
 if [ "$HEALTH_OK" = 1 ]; then
+  code="$(http_get "$VERIFY_BASE/")"
+  if [ "$code" = 200 ] && grep -qi '<html' "$BODY_FILE"; then say "Startadresse /: 200 mit Seite (Oberfläche erreichbar)."
+  else warn "Startadresse / liefert HTTP $code statt der Oberfläche (Image ohne PWA oder WEB_ROOT falsch?)."; fi
   code="$(http_get "$VERIFY_BASE/.well-known/apple-app-site-association")"
   if [ -n "$AASA_APP_IDS" ]; then
     if [ "$code" = 200 ] && grep -q webcredentials "$BODY_FILE"; then

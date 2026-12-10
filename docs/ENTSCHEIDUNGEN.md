@@ -567,3 +567,14 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Es gibt zwei Gründe: Das Gerät meldet `assistent` nicht (Runner auf dem Mac aktualisieren, `todo-runner doctor`), oder die Fähigkeit ist für das Gerät abgeschaltet (Runner neu koppeln; einen Schalter gibt es in den Oberflächen nicht).
   - Den installierten Mac-Runner ersetzt `scripts/install-runner.sh` (Apple-Repository): fest signiert, damit die Schlüsselbund-Freigabe Neubauten übersteht.
 - Grund: Die Daten sind schon da, die Meldung wirkt ohne Server-Deploy. Linos Runner war veraltet, und „Noch kein Runner für dein Konto“ sagte das nicht. Ein ad-hoc signierter Neubau fragt jedes Mal neu am Mac nach dem Schlüsselbund.
+
+## Deploy-Vorlage: Geheimnisse eingeben statt Datei (10.12.2026, Karte 7F49288E)
+
+- Entscheidung:
+  - Geheimnisse werden im Skript eingegeben (verdeckt oder per stdin); das Skript legt das Swarm-Secret selbst an. Zufallswerte (Bootstrap-Token, Konfigurationsschlüssel) erzeugt `setup.sh` ohne Frage.
+  - Ändern rotiert: neues Secret mit versioniertem Namen (`_v2`, `_v3`), alter Name in `<env>.retire`, `update.sh` entfernt ihn erst nach erfolgreichem Rollout. Alte Namen aus dem Bestand bleiben lesbar.
+  - `--secret-file` rotiert jetzt statt abzulehnen; mehrzeilige Dateien (`.pem`, `.p8`) bleiben Ausnahme (stdin, Einfügen im Menü oder Datei).
+  - Halb fertige Einrichtung meldet `Einrichtung unvollständig (X fehlt): zuerst deploy/swarm/setup.sh ausführen …` statt Bash-Fehlern.
+  - Secret-Namen werden nicht mehr abgefragt (ableitbar aus dem Stack-Namen).
+- Grund: Lino 9.12.: „Es geht mir um alle Secrets, auch Datenbank“; Vorlage für alle Projekte mit Deploy-Branch. Siehe `docs/DEPLOY-SECRETS.md`. Kein Widerspruch zu ADR 0013/0025 (Oberflächen-Einstellungen bleiben unverändert).
+- Nicht Teil der Vorlage: die Datenbank-Passwortänderung in der MariaDB selbst (Meldung weist darauf hin).
