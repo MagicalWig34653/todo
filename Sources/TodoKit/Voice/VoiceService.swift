@@ -105,8 +105,11 @@ enum VoiceService {
         var query = VoiceJob.query(on: db).filter(\.$state ~~ ["queued", "claimed"]).filter(\.$expiresAt <= now)
         if let owner { query = query.filter(\.$ownerID == owner) }
         var count = 0
-        for id in try await query.field(\.$id).all().map({ try $0.requireID() }) {
+        for candidate in try await query.field(\.$id).field(\.$ownerID).all() {
+            let id = try candidate.requireID()
             let didExpire = try await db.transaction { tx -> Bool in
+                // The expiry notification references the owner, so take that lock before the job.
+                try await lockReferencedUser(candidate.ownerID, on: tx)
                 try await lockRow(table: VoiceJob.schema, id: id, on: tx)
                 guard let job = try await VoiceJob.find(id, on: tx), !job.isEnded, job.expiresAt <= now else { return false }
                 try await end(job, state: "expired", errorCode: nil, statusText: expiredMessage, db: tx)
@@ -198,13 +201,14 @@ enum VoiceService {
         return try await db.transaction { tx -> ClaimOutcome in
             // The account row serializes every claim of the account (two Macs, same queue).
             try await lockRow(table: User.schema, id: owner, on: tx)
-            let now = Date()
-            guard let current = try await RunnerDevice.find(device.requireID(), on: tx), current.revokedAt == nil,
+            // Lock the device before the first snapshot read, as in AssistantQueue.claim.
+            guard let current = try await lockedFirst(RunnerDevice.self, column: "id", equals: device.requireID(), on: tx), current.revokedAt == nil,
                   let user = try await User.find(owner, on: tx), !user.isLocked else { throw Abort(.unauthorized) }
             guard current.effectiveCapabilities.contains(VoiceCapabilities.voice) else {
                 if jobID == nil { return .none }
                 throw Abort(.forbidden, reason: "capability_missing")
             }
+            let now = Date()
             current.lastSeenAt = now
             try await current.save(on: tx)
 
@@ -339,6 +343,7 @@ enum VoiceService {
         }
         let prepared = serverAnswer
         return try await db.transaction { tx in
+            try await lockReferencedUser(device.ownerID, on: tx)
             try await lockRow(table: VoiceJob.schema, id: id, on: tx)
             if let job = try await VoiceJob.find(id, on: tx), job.ownerID == device.ownerID, job.state == "done" || job.state == "failed",
                job.deviceID == device.id, job.generation == body.generation,

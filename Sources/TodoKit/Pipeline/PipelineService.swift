@@ -15,7 +15,7 @@ extension WorkflowService {
         }
         let label = try Self.pipelineLabel(request.agentName, actor: actor)
         let user = self.user
-        return try await mutate(taskID, role: .edit) { task, tx in
+        return try await mutateCurrentExecution(taskID, role: .edit) { task, current, tx in
             let id = try task.requireID()
             let existing = try await TaskPlan.query(on: tx).filter(\.$taskID == id).first()
             // A retry of the write that is still waiting for its decision changes nothing, whatever version it expected.
@@ -34,7 +34,7 @@ extension WorkflowService {
             let plan = try await Self.writePlan(task, body: body, existing: existing, settings: settings, label: label, actor: actor, on: tx)
             // Only a person with the start right accepts a plan by writing it (and only when no approval is needed).
             let mayStart = actor.type == .person ? try await PipelineExecution.canStart(user, projectID: task.projectID, on: tx) : false
-            if let execution = try await PipelineExecution.find(id, on: tx), execution.isActive {
+            if let execution = current, execution.isActive {
                 if mayStart, plan.state == PlanState.approved {
                     execution.acceptedPlanVersion = plan.version; execution.updatedAt = Date()
                     try await execution.save(on: tx)
@@ -101,7 +101,7 @@ extension WorkflowService {
         guard let version = request.version else { throw Abort(.badRequest, reason: "invalid_version") }
         let label = try Self.pipelineLabel(nil, actor: actor)
         let user = self.user
-        return try await mutate(taskID, role: .edit) { task, tx in
+        return try await mutateCurrentExecution(taskID, role: .edit) { task, current, tx in
             let id = try task.requireID()
             guard let plan = try await TaskPlan.query(on: tx).filter(\.$taskID == id).first() else {
                 throw Abort(.conflict, reason: "no_plan")
@@ -130,7 +130,7 @@ extension WorkflowService {
             if let authority {
                 try await recordBrainDecision(authority, kind: kind, task: task, subjectID: try plan.requireID(), note: comment, actor: actor, on: tx)
             }
-            if let execution = try await PipelineExecution.find(id, on: tx), execution.isActive {
+            if let execution = current, execution.isActive {
                 // The start right accepts a plan: the person, or (approval only) a connection under their brain mandate.
                 var mayStart = actor.type == .person || (approve && authority != nil)
                 if mayStart { mayStart = try await PipelineExecution.canStart(user, projectID: task.projectID, on: tx) }
@@ -189,7 +189,7 @@ extension WorkflowService {
         let label = try Self.pipelineLabel(request.agentName, actor: actor)
         let expected = try Self.expectedPlanVersion(request.planVersion)
         let user = self.user
-        return try await mutate(taskID, role: .edit) { task, tx in
+        return try await mutateCurrentExecution(taskID, role: .edit) { task, _, tx in
             let id = try task.requireID()
             let plan = try await TaskPlan.query(on: tx).filter(\.$taskID == id).first()
             if let expected, expected != plan?.version { throw Abort(.conflict, reason: "plan_changed") }

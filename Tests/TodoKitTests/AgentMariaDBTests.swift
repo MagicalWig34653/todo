@@ -1,10 +1,61 @@
 import Fluent
+import SQLKit
 import XCTVapor
 @testable import TodoKit
 
 final class AgentMariaDBTests: XCTestCase {
     override func setUpWithError() throws {
         try XCTSkipUnless(TestApp.useMariaDB, "needs MariaDB (TODO_TEST_MARIADB=1)")
+    }
+
+    func testAssistantPollDuringAgentClaim() async throws {
+        try await assertPollDuringAgentClaim("assistant")
+    }
+
+    func testVoicePollDuringAgentClaim() async throws {
+        try await assertPollDuringAgentClaim("voice")
+    }
+
+    private func assertPollDuringAgentClaim(_ queue: String) async throws {
+        let f = try await AgentFixture.make()
+        let replica = try await f.app.replica()
+        defer { Task { await f.app.shutdown(); await replica.shutdown() } }
+        let job = try await f.release()
+        let taskID = try XCTUnwrap(UUID(uuidString: f.taskID))
+        let (claim, poll) = try await f.app.app.db.transaction { gate in
+            // A regular claim waits for the task while holding the device lock. The poll then waits for
+            // either the account or the device. Only once both are waiting may the claim issue its OAuth grant.
+            try await lockRow(table: TodoTask.schema, id: taskID, on: gate)
+            let claim = Task {
+                try await f.app.rawReply(.POST, "/v1/runner/jobs/\(job)/claim", body: Data(), token: f.runner)
+            }
+            try await Self.expectLockWaits(1, on: gate)
+            let poll = Task {
+                try await replica.rawReply(.POST, "/v1/runner/\(queue)/claim", body: Data(), token: f.runner)
+            }
+            try await Self.expectLockWaits(2, on: gate)
+            return (claim, poll)
+        }
+        let claimed = try await claim.value
+        let polled = try await poll.value
+        XCTAssertEqual(claimed.status, .ok, claimed.text)
+        XCTAssertEqual(polled.status, .noContent, polled.text)
+    }
+
+    private static func expectLockWaits(_ count: Int, on db: any Database) async throws {
+        let sql = try XCTUnwrap(db as? any SQLDatabase)
+        for _ in 0..<40 {
+            let waits = try await sql.raw("""
+                SELECT waits.requesting_trx_id
+                FROM information_schema.innodb_lock_waits AS waits
+                JOIN information_schema.innodb_locks AS locks ON locks.lock_id = waits.requested_lock_id
+                WHERE locks.lock_table LIKE CONCAT('`', DATABASE(), '`.`%')
+                """).all()
+            if waits.count >= count { return }
+            // Reading the InnoDB lock tables more often keeps their cached snapshot from refreshing.
+            try await Task.sleep(for: .milliseconds(125))
+        }
+        XCTFail("Expected \(count) simultaneous MariaDB lock waits")
     }
 
     func testConcurrentClaimsAcrossTwoReplicasHaveExactlyOneWinner() async throws {

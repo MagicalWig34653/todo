@@ -90,12 +90,15 @@ struct WorkflowService: Sendable {
         return task
     }
 
-    /// Lock order: sharing graph, then the task row, then reads. Rights are checked on the locked state.
-    func mutate<T: Sendable>(_ taskID: UUID, role: ProjectRole,
+    /// Lock order: sharing graph, referenced account and runner device when needed, then the task row.
+    /// Rights are checked on the locked state.
+    func mutate<T: Sendable>(_ taskID: UUID, role: ProjectRole, accountID: UUID? = nil, deviceID: UUID? = nil,
                              _ body: @escaping @Sendable (TodoTask, any Database) async throws -> T) async throws -> T {
         let user = self.user, allowed = allowedProjects
         return try await db.transaction { tx in
             try await lockSharingGraph(on: tx)
+            if let accountID { try await lockReferencedUser(accountID, on: tx) }
+            if let deviceID { try await lockRow(table: RunnerDevice.schema, id: deviceID, on: tx) }
             try await lockRow(table: TodoTask.schema, id: taskID, on: tx)
             let task = try await ProjectAccess(user: user, db: tx).task(taskID, role: role)
             if let allowed, !allowed.contains(task.projectID) { throw Abort(.notFound) }
