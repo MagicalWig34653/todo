@@ -33,13 +33,16 @@ case "$1 $2" in
   "secret create") [ ! -f "$STUB_SECRETS_DIR/$3" ] || { echo "exists" >&2; exit 1; }; cat > "$STUB_SECRETS_DIR/$3"; echo "id-$3"; exit 0 ;;
   "secret rm") [ -f "$STUB_SECRETS_DIR/$3" ] || exit 1; [ "${STUB_RM_FAIL:-0}" = 0 ] || { echo "in use" >&2; exit 1; }; rm -f "$STUB_SECRETS_DIR/$3"; echo "$3"; exit 0 ;;
   "service inspect") exit 1 ;;
+  "service ls") echo todo_backend; exit 0 ;;
+  "service ps") echo task1; exit 0 ;;
+  "inspect --format") if [ -f "$STUB_INUSE" ]; then cat "$STUB_INUSE"; fi; exit 0 ;;
   "info "*) exit 0 ;;
 esac
 exit 1
 EOF
 chmod +x "$WORK/bin/docker"
 export PATH="$WORK/bin:$PATH"
-export STUB_LOG="$WORK/log" STUB_SECRETS_DIR="$WORK/secrets"
+export STUB_LOG="$WORK/log" STUB_SECRETS_DIR="$WORK/secrets" STUB_INUSE="$WORK/inuse"
 TMO=""; command -v timeout >/dev/null 2>&1 && TMO="timeout 60"
 
 fail=0; total=0
@@ -115,6 +118,18 @@ printf 'todo_db_password_v2\n' > "$ENVF.retire"
 ( cd "$DIR" && STUB_RM_FAIL=1 bash -c '. ./secrets.sh; sec_retire_run "$1"' _ "$ENVF" ) >/dev/null 2>&1
 check "retire: a failed removal is not an error and the secret stays listed" bash -c "[ -f '$WORK/secrets/todo_db_password_v2' ]"
 
+# a running task (old replica during a rolling update, or a rollback target) still carries the old secret: it must not be removed
+fresh
+printf 'a' | docker secret create todo_db_password - >/dev/null
+printf 'b' | docker secret create todo_db_password_v2 - >/dev/null
+sed -i.x 's/^DB_PASSWORD_SECRET=.*/DB_PASSWORD_SECRET=todo_db_password_v2/' "$ENVF"; rm -f "$ENVF.x"
+printf 'todo_db_password\n' > "$ENVF.retire"; echo "todo_db_password " > "$STUB_INUSE"
+out="$(cd "$DIR" && SEC_RETIRE_WAIT=1 bash -c '. ./secrets.sh; sec_retire_run "$1" todo' _ "$ENVF" 2>&1)"
+check "retire: a secret a running task still carries is kept and stays listed" bash -c "[ -f '$WORK/secrets/todo_db_password' ] && grep -qx todo_db_password '$ENVF.retire' && grep -q 'noch in Benutzung' <<< \"\$1\"" _ "$out"
+rm -f "$STUB_INUSE"
+( cd "$DIR" && SEC_RETIRE_WAIT=1 bash -c '. ./secrets.sh; sec_retire_run "$1" todo' _ "$ENVF" ) >/dev/null 2>&1
+check "retire: once no task carries it any more it is removed" bash -c "[ ! -f '$WORK/secrets/todo_db_password' ] && [ ! -s '$ENVF.retire' ]"
+
 # ------------------------------------------------------------- 5. incomplete setup: German text with an instruction
 HALF="$WORK/envdir/half.env"
 printf 'TODO_STACK=todo\nDB_USER=todo\n' > "$HALF"
@@ -168,7 +183,7 @@ if [ -n "$REAL_DOCKER" ] && "$REAL_DOCKER" stack config --help >/dev/null 2>&1; 
   out="$(cd "$DIR" && DB_HOST=db.example "$REAL_DOCKER" stack config -c stack.yaml 2>&1)"; rc=$?
   check "stack config: with DB_HOST the host is the value, not the message" bash -c "[ $rc -eq 0 ] && grep -q 'DB_HOST: db.example' <<< \"\$1\"" _ "$out"
   out="$(cd "$DIR" && DB_HOST=db.example MAIL_ENABLED=true env -u SMTP_HOST "$REAL_DOCKER" stack config -c stack.yaml -c stack.mail.yaml 2>&1)"; rc=$?
-  check "stack config: missing SMTP_HOST shows the German text from stack.mail.yaml" bash -c "[ $rc -ne 0 ] && grep -q 'SMTP_HOST fehlt. Zuerst' <<< \"\$1\"" _ "$out"
+  check "stack config: a missing SMTP value shows the German text from stack.mail.yaml" bash -c "[ $rc -ne 0 ] && grep -q 'Einrichtung unvollständig, SMTP_[A-Z]* fehlt. Zuerst deploy/swarm/setup.sh' <<< \"\$1\"" _ "$out"
 fi
 
 # ------------------------------------------------------------- 6. setup.sh: random keys without asking, secrets typed in

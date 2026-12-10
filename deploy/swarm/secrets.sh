@@ -24,10 +24,22 @@ sec_retire_add() { # ENV_FILE NAME
   if [ -f "$list" ] && grep -qxF -- "$2" "$list"; then return 0; fi
   ( umask 077; printf '%s\n' "$2" >> "$list" )
 }
-# Entfernt die vorgemerkten Secrets, die keine Variable der Env-Datei mehr nennt. Ein Secret, das noch benutzt wird
-# (Rollback, anderer Dienst), bleibt vorgemerkt; ein Fehler ist kein Abbruch.
-sec_retire_run() { # ENV_FILE
-  local env="$1" list="$1.retire" name keep="" kept=0
+# True, solange ein laufender Task eines Dienstes des Stacks das Secret noch eingebunden hat (alte Replikate während des
+# Rolling Updates, Rollback-Ziel): dann darf es nicht entfernt werden.
+sec_in_use_by_tasks() { # STACK NAME
+  local svc t
+  for svc in $(docker service ls --filter "name=${1}_" --format '{{.Name}}' 2>/dev/null); do
+    for t in $(docker service ps "$svc" --filter desired-state=running -q 2>/dev/null); do
+      if docker inspect --format '{{range .Spec.ContainerSpec.Secrets}}{{.SecretName}} {{end}}' "$t" 2>/dev/null | grep -qw -- "$2"; then return 0; fi
+    done
+  done
+  return 1
+}
+# Entfernt die vorgemerkten Secrets, die keine Variable der Env-Datei mehr nennt und die kein laufender Task mehr trägt (mit STACK:
+# wartet bis SEC_RETIRE_WAIT Sekunden, Standard 180, auf das Ende des Rolling Updates). Ein Secret, das noch benutzt wird, bleibt
+# vorgemerkt; ein Fehler ist kein Abbruch.
+sec_retire_run() { # ENV_FILE [STACK]
+  local env="$1" stack="${2:-}" list="$1.retire" name keep="" kept=0 waited limit="${SEC_RETIRE_WAIT:-180}"
   [ -s "$list" ] || return 0
   while IFS= read -r name || [ -n "$name" ]; do
     [ -n "$name" ] || continue
@@ -35,7 +47,9 @@ sec_retire_run() { # ENV_FILE
       continue # wird noch genutzt (z. B. nach einem zurückgespielten Update): nicht entfernen, nicht mehr vormerken
     fi
     if ! docker secret inspect "$name" >/dev/null 2>&1; then continue; fi
-    if docker secret rm "$name" >/dev/null 2>&1; then
+    waited=0
+    while [ -n "$stack" ] && sec_in_use_by_tasks "$stack" "$name" && [ "$waited" -lt "$limit" ]; do sleep 3; waited=$((waited + 3)); done
+    if { [ -z "$stack" ] || ! sec_in_use_by_tasks "$stack" "$name"; } && docker secret rm "$name" >/dev/null 2>&1; then
       _sec_say "Altes Secret '$name' entfernt."
     else
       _sec_say "Altes Secret '$name' ist noch in Benutzung und bleibt vorerst bestehen (wird beim nächsten Update erneut versucht)."

@@ -244,7 +244,7 @@ BACKEND="${STACK}_backend"
 wait_for_rollout "$BACKEND" "$WAIT_SECONDS"
 wait_for_pinned_rollout "${BACKEND}-pinned" "$WAIT_SECONDS"
 # Rotierte Secrets: die alten erst jetzt entfernen, nachdem das Rollout geklappt hat (settings.sh hat sie vorgemerkt).
-sec_retire_run "$ENV_FILE"
+sec_retire_run "$ENV_FILE" "$STACK"
 docker service ps "$BACKEND" --filter desired-state=running --format 'table {{.Name}}\t{{.Node}}\t{{.Image}}\t{{.CurrentState}}'
 
 BASE_URL="${PUBLIC_BASE_URL:-${RP_ORIGIN:-}}"
