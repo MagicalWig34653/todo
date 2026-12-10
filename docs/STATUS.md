@@ -1,5 +1,13 @@
 # Status
 
+## 10.12.2026: Deploy-Vorlage mit eingegebenen Geheimnissen (Karte `7F49288E`, f-abb8aa1e)
+
+- Neu `deploy/swarm/secrets.sh`; `settings.sh --secret KEY` (stdin oder versteckte Eingabe) legt das Swarm-Secret selbst an, ein geänderter Wert rotiert unter neuem Namen (`_v2`, `_v3`). Das alte Secret fällt erst nach erfolgreichem Update weg, auch wenn ein Task es noch trägt (Wartezeit `SEC_RETIRE_WAIT`).
+- `setup.sh` fragt keine Secret-Namen mehr, erzeugt Zufallsschlüssel selbst und prüft zuletzt `GET /` (200, HTML). Unvollständige Einrichtung: deutscher Klartext in `update.sh`, `settings.sh`, `setup.sh` und in den `${VAR:?}`-Texten der Stacks statt „parameter null“.
+- `scripts/swarm-deploy.sh`: rotiertes Secret kommt vor der Migration in den Migrationsdienst (im Wegwerf-Swarm gefunden).
+- Nachweise: `scripts/test-secrets.sh` 57/57 (rot vor, grün nach), test-settings 267/0, test-update, test-placement, test-deploy-branch grün; Wegwerf-Swarm (frisch, Passwort ändern, Update, Rollback, halbe Einrichtung): `docs/belege/deploy-secrets-wegwerf-swarm.md`. Inventar und Startadresse `/`: `docs/DEPLOY-SECRETS.md`; Entscheidung in `docs/ENTSCHEIDUNGEN.md`.
+- Auf main (`3f6e3caf`). Offen: Server-Deploy und das Übernehmen in andere Projekte mit Deploy-Branch (Dateiliste in `docs/DEPLOY-SECRETS.md`) bleiben bei Lino.
+
 ## 10.12.2026: E2E an der Datumsgrenze (`F4DB7458`, f-e08991ac)
 
 - Im [fehlgeschlagenen Lauf 48184897157](https://github.com/MagicalWig34653/todo/actions/runs/48184897157/job/147897219732) lief der Teststand `0ae60021` gegen das Produktimage `sha-daea83b`. Zwischen beiden Revisionen änderten sich nur Dokumentation und E2E-Tests.
