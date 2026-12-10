@@ -328,12 +328,12 @@ check "swarm-deploy.sh when the lock is held: German message, lock kept, nothing
 # Rotated secret (settings.sh --secret): the migration service must get the new secret before the migration runs, otherwise the
 # migration still logs in with the old password (found in the throwaway swarm: "Migration failed" after a password change).
 lreset; mig complete
-echo "ghcr.io/magicalwig34653/todo-backend:sha-old" > "$S/live_image"; echo "todo_db_password todo_bootstrap_token " > "$S/migrate_secrets"
+echo "ghcr.io/magicalwig34653/todo-backend:sha-old" > "$S/live_image"; echo "todo_db_password todo_bootstrap_token " > "$S/migrate_secrets"; touch "$S/scale_fail"
 sd DB_PASSWORD_SECRET=todo_db_password_v2
 check "rotated secret: stack deploy (new secret for migrate) comes before the migration" \
   'a="$(grep -n "^docker stack deploy" "$S/docker.log" | head -n 1 | cut -d: -f1)"; b="$(grep -n "^docker service scale" "$S/docker.log" | head -n 1 | cut -d: -f1)"; [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ]'
 lreset; mig complete
-echo "ghcr.io/magicalwig34653/todo-backend:sha-old" > "$S/live_image"; echo "todo_db_password_v2 todo_bootstrap_token " > "$S/migrate_secrets"
+echo "ghcr.io/magicalwig34653/todo-backend:sha-old" > "$S/live_image"; echo "todo_db_password_v2 todo_bootstrap_token " > "$S/migrate_secrets"; touch "$S/scale_fail"
 sd DB_PASSWORD_SECRET=todo_db_password_v2
 check "unchanged secrets: no extra stack deploy before the migration" \
   '! grep -q "^docker stack deploy" "$S/docker.log" || { a="$(grep -n "^docker stack deploy" "$S/docker.log" | head -n 1 | cut -d: -f1)"; b="$(grep -n "^docker service scale" "$S/docker.log" | head -n 1 | cut -d: -f1)"; [ "$a" -gt "$b" ]; }'
