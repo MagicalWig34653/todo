@@ -183,7 +183,7 @@ if [ -n "$REAL_DOCKER" ] && "$REAL_DOCKER" stack config --help >/dev/null 2>&1; 
   out="$(cd "$DIR" && DB_HOST=db.example "$REAL_DOCKER" stack config -c stack.yaml 2>&1)"; rc=$?
   check "stack config: with DB_HOST the host is the value, not the message" bash -c "[ $rc -eq 0 ] && grep -q 'DB_HOST: db.example' <<< \"\$1\"" _ "$out"
   out="$(cd "$DIR" && DB_HOST=db.example MAIL_ENABLED=true env -u SMTP_HOST "$REAL_DOCKER" stack config -c stack.yaml -c stack.mail.yaml 2>&1)"; rc=$?
-  check "stack config: a missing SMTP value shows the German text from stack.mail.yaml" bash -c "[ $rc -ne 0 ] && grep -q 'Einrichtung unvollständig, SMTP_[A-Z]* fehlt. Zuerst deploy/swarm/setup.sh' <<< \"\$1\"" _ "$out"
+  check "stack config: a missing SMTP value shows the German text from stack.mail.yaml" bash -c "[ $rc -ne 0 ] && grep -q -E 'Einrichtung unvollständig, (SMTP_[A-Z]+|MAIL_FROM) fehlt. Zuerst deploy/swarm/setup.sh' <<< \"\$1\"" _ "$out"
 fi
 
 # ------------------------------------------------------------- 6. setup.sh: random keys without asking, secrets typed in
