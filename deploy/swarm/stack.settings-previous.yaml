@@ -15,4 +15,4 @@ services:
 secrets:
   settings_key_previous:
     external: true
-    name: ${SETTINGS_KEY_PREVIOUS_SECRET:?Einrichtung unvollständig (SETTINGS_KEY_PREVIOUS_SECRET fehlt): zuerst deploy/swarm/setup.sh ausführen}
+    name: ${SETTINGS_KEY_PREVIOUS_SECRET:?Einrichtung unvollständig, SETTINGS_KEY_PREVIOUS_SECRET fehlt. Zuerst deploy/swarm/setup.sh ausführen}

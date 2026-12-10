@@ -7,12 +7,12 @@ version: '3.8'
 x-mail: &mail
   environment:
     MAIL_ENABLED: 'true'
-    SMTP_HOST: ${SMTP_HOST:?Einrichtung unvollständig (SMTP_HOST fehlt): zuerst deploy/swarm/setup.sh ausführen}
+    SMTP_HOST: ${SMTP_HOST:?Einrichtung unvollständig, SMTP_HOST fehlt. Zuerst deploy/swarm/setup.sh ausführen}
     SMTP_PORT: ${SMTP_PORT:-}
     SMTP_SECURITY: ${SMTP_SECURITY:-}
-    SMTP_USER: ${SMTP_USER:?Einrichtung unvollständig (SMTP_USER fehlt): zuerst deploy/swarm/setup.sh ausführen}
+    SMTP_USER: ${SMTP_USER:?Einrichtung unvollständig, SMTP_USER fehlt. Zuerst deploy/swarm/setup.sh ausführen}
     SMTP_PASSWORD_FILE: /run/secrets/smtp_password
-    MAIL_FROM: ${MAIL_FROM:?Einrichtung unvollständig (MAIL_FROM fehlt): zuerst deploy/swarm/setup.sh ausführen}
+    MAIL_FROM: ${MAIL_FROM:?Einrichtung unvollständig, MAIL_FROM fehlt. Zuerst deploy/swarm/setup.sh ausführen}
     MAIL_FROM_NAME: ${MAIL_FROM_NAME:-}
   secrets: [smtp_password]
 services:

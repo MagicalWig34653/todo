@@ -10,9 +10,9 @@ version: '3.8'
 # operator (transition). Empty values count as unset.
 x-github: &github
   environment:
-    GITHUB_APP_ID: ${GITHUB_APP_ID:?Einrichtung unvollständig (GITHUB_APP_ID fehlt): zuerst deploy/swarm/setup.sh ausführen}
-    GITHUB_APP_SLUG: ${GITHUB_APP_SLUG:?Einrichtung unvollständig (GITHUB_APP_SLUG fehlt): zuerst deploy/swarm/setup.sh ausführen}
-    GITHUB_APP_CLIENT_ID: ${GITHUB_APP_CLIENT_ID:?Einrichtung unvollständig (GITHUB_APP_CLIENT_ID fehlt): zuerst deploy/swarm/setup.sh ausführen}
+    GITHUB_APP_ID: ${GITHUB_APP_ID:?Einrichtung unvollständig, GITHUB_APP_ID fehlt. Zuerst deploy/swarm/setup.sh ausführen}
+    GITHUB_APP_SLUG: ${GITHUB_APP_SLUG:?Einrichtung unvollständig, GITHUB_APP_SLUG fehlt. Zuerst deploy/swarm/setup.sh ausführen}
+    GITHUB_APP_CLIENT_ID: ${GITHUB_APP_CLIENT_ID:?Einrichtung unvollständig, GITHUB_APP_CLIENT_ID fehlt. Zuerst deploy/swarm/setup.sh ausführen}
     GITHUB_APP_INSTALLATION_ID: ${GITHUB_APP_INSTALLATION_ID:-}
     GITHUB_APP_REPOSITORIES: ${GITHUB_APP_REPOSITORIES:-}
     GITHUB_APP_PRIVATE_KEY_FILE: /run/secrets/github_app_key

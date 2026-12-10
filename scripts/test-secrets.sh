@@ -10,6 +10,7 @@ if [ "${BASH_VERSINFO[0]}" -lt 4 ] || { [ "${BASH_VERSINFO[0]}" -eq 4 ] && [ "${
 fi
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$ROOT/deploy/swarm"
+REAL_DOCKER="$(command -v docker || true)"
 WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
 DIR="$WORK/repo/deploy/swarm"; mkdir -p "$DIR" "$WORK/repo/scripts" "$WORK/bin" "$WORK/secrets" "$WORK/envdir"
 cp "$SRC"/*.sh "$SRC"/*.tsv "$SRC"/stack.env.example "$SRC"/stack*.yaml "$DIR/"
@@ -143,6 +144,32 @@ for cmd in "update.sh --tag" "update.sh --env-file" "setup.sh --answers-file" "s
   out="$(cd "$DIR" && $TMO ./$1 $2 2>&1 < /dev/null)"; rc=$?
   check "$cmd without value: German text" bash -c "[ $rc -ne 0 ] && grep -q 'braucht einen Wert' <<< \"\$1\" && ! grep -q 'parameter' <<< \"\$1\"" _ "$out"
 done
+
+# the German texts of the stack files must stay valid YAML (a ": " inside a plain scalar broke the first real swarm run)
+for f in "$SRC"/stack*.yaml; do
+  check "yaml: ${f##*/} parses and its :? texts are German" python3 -I -c "
+import sys,re
+try:
+    import yaml
+    yaml.safe_load(open(sys.argv[1]))
+except ImportError:
+    pass
+t=open(sys.argv[1]).read()
+for m in re.finditer(r'\\$\\{[A-Z0-9_]+:\\?([^}]*)\\}', t):
+    assert ': ' not in m.group(1) and ' - ' not in m.group(1), m.group(1)
+    assert 'fehlt' in m.group(1) or 'nicht gesetzt' in m.group(1), m.group(1)
+" "$f"
+done
+
+# docker itself must show the German text (client-side compose interpolation, no daemon needed); a " - " or ": " in the text broke the real run
+if [ -n "$REAL_DOCKER" ] && "$REAL_DOCKER" stack config --help >/dev/null 2>&1; then
+  out="$(cd "$DIR" && env -u DB_HOST "$REAL_DOCKER" stack config -c stack.yaml 2>&1)"; rc=$?
+  check "stack config: missing DB_HOST shows the German text from stack.yaml" bash -c "[ $rc -ne 0 ] && grep -q 'Einrichtung unvollständig, DB_HOST fehlt. Zuerst deploy/swarm/setup.sh ausführen' <<< \"\$1\"" _ "$out"
+  out="$(cd "$DIR" && DB_HOST=db.example "$REAL_DOCKER" stack config -c stack.yaml 2>&1)"; rc=$?
+  check "stack config: with DB_HOST the host is the value, not the message" bash -c "[ $rc -eq 0 ] && grep -q 'DB_HOST: db.example' <<< \"\$1\"" _ "$out"
+  out="$(cd "$DIR" && DB_HOST=db.example MAIL_ENABLED=true env -u SMTP_HOST "$REAL_DOCKER" stack config -c stack.yaml -c stack.mail.yaml 2>&1)"; rc=$?
+  check "stack config: missing SMTP_HOST shows the German text from stack.mail.yaml" bash -c "[ $rc -ne 0 ] && grep -q 'SMTP_HOST fehlt. Zuerst' <<< \"\$1\"" _ "$out"
+fi
 
 # ------------------------------------------------------------- 6. setup.sh: random keys without asking, secrets typed in
 fresh
