@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -695,6 +695,22 @@ test('10c: Vaty without write right gets no send button; with it the order start
 	expect(channel.items[0].text).toContain('Per Assistent · Auftrag von Vaty');
 });
 
+/** WCAG contrast of a text against the chat bubble it stands in. */
+function contrastInBubble(text: Locator): Promise<number> {
+	return text.evaluate((el) => {
+		const canvas = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+		const luminance = (color: string) => {
+			canvas.fillStyle = color;
+			canvas.fillRect(0, 0, 1, 1);
+			const [r, g, b] = [...canvas.getImageData(0, 0, 1, 1).data].map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+			return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+		};
+		const bubble = el.closest('[data-testid="assistant-message"]')!;
+		const [light, dark] = [luminance(getComputedStyle(el).color), luminance(getComputedStyle(bubble).backgroundColor)].sort((x, y) => y - x);
+		return (light! + 0.05) / (dark! + 0.05);
+	});
+}
+
 test('the answer is shown as Markdown with each card named once, and nothing in it can run (E3B9995F)', async () => {
 	const pair = (await api(a, 'post', '/v1/agents/devices', { label: 'Mac im Büro' })) as { code: string };
 	const paired = await runner.post('/v1/runner/pair', { data: { code: pair.code }, headers: { 'Content-Type': 'application/json' } });
@@ -772,6 +788,7 @@ test('the answer is shown as Markdown with each card named once, and nothing in 
 			await answer.evaluate((el) => el.scrollIntoView({ block: 'end' }));
 			await a.waitForTimeout(500); // colours fade over
 			await noSideways(a, `markdown ${size.n} ${scheme}`);
+			expect(await contrastInBubble(link), `link contrast ${scheme}`).toBeGreaterThanOrEqual(4.5);
 			await a.screenshot({ path: `${SHOTS_MD}/antwort-${size.n}-${scheme === 'light' ? 'hell' : 'dunkel'}.png` });
 		}
 	}
