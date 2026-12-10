@@ -60,14 +60,17 @@ const cells = (line: string) =>
 		.split(/(?<!\\)\|/)
 		.map((c) => parseInline(c.trim().replaceAll('\\|', '|')));
 
-/** `ordered`: also read numbered lists (plans); without it numbered lines stay paragraph text. */
-export function parseMarkdown(src: string, { ordered = false }: { ordered?: boolean } = {}): MdBlock[] {
+/**
+ * `ordered`: also read numbered lists (plans); without it numbered lines stay paragraph text.
+ * `breaks`: a line break inside a paragraph stays one (chat answers); without it wrapped lines are joined.
+ */
+export function parseMarkdown(src: string, { ordered = false, breaks = false }: { ordered?: boolean; breaks?: boolean } = {}): MdBlock[] {
 	const blocks: MdBlock[] = [];
 	const lines = src.replace(/\r\n/g, '\n').split('\n');
 	let para: string[] = [];
 	let list: Extract<MdBlock, { kind: 'list' }> | null = null;
 	const flush = () => {
-		if (para.length) blocks.push({ kind: 'paragraph', inline: parseInline(para.join(' ')) });
+		if (para.length) blocks.push({ kind: 'paragraph', inline: parseInline(para.join(breaks ? '\n' : ' ')) });
 		if (list) blocks.push(list);
 		para = [];
 		list = null;

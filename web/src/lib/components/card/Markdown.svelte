@@ -4,8 +4,8 @@
 	import MarkdownTable from './MarkdownTable.svelte';
 
 	/** Renders the safe Markdown subset (paragraphs, lists, headings, tables, code) as elements and text nodes only. */
-	let { text, class: className = '', ordered = false }: { text: string; class?: string; ordered?: boolean } = $props();
-	const blocks = $derived(parseMarkdown(text, { ordered }));
+	let { text, class: className = '', ordered = false, breaks = false }: { text: string; class?: string; ordered?: boolean; breaks?: boolean } = $props();
+	const blocks = $derived(parseMarkdown(text, { ordered, breaks }));
 </script>
 
 <div class={['flex min-w-0 flex-col gap-2 text-sm [overflow-wrap:anywhere]', className]} data-testid="markdown">
@@ -13,7 +13,7 @@
 		{#if b.kind === 'heading'}
 			<p class={['font-semibold', b.level < 3 && 'text-base']} data-md="heading"><MarkdownInline parts={b.inline} /></p>
 		{:else if b.kind === 'paragraph'}
-			<p><MarkdownInline parts={b.inline} /></p>
+			<p class={[breaks && 'whitespace-pre-line']}><MarkdownInline parts={b.inline} /></p>
 		{:else if b.kind === 'list' && b.ordered}
 			<ol class="flex list-decimal flex-col gap-1 pl-5" start={b.start}>
 				{#each b.items as item}<li><MarkdownInline parts={item} /></li>{/each}

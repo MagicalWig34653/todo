@@ -282,6 +282,8 @@ test('a paired runner answers: working with cancel, then the answer with sources
 	expect((await result(job, { ok: true, text: `Zwei Karten sind offen:\n• Chat sichtbar machen (${ref('Chat sichtbar machen')})\n• Akzentfarbe je Nutzer (${ref('Akzentfarbe je Nutzer')})` })).ok()).toBeTruthy();
 	const answer = panel(a).locator('[data-testid="assistant-message"][data-role="assistant"]');
 	await expect(answer).toContainText('Zwei Karten sind offen', { timeout: 10_000 });
+	// Single line breaks stay line breaks, also without Markdown list markers.
+	expect(await answer.getByTestId('markdown').innerText()).toContain('offen:\n• Chat sichtbar machen');
 	await expect(answer.getByTestId('assistant-source')).toHaveText(['# Chat sichtbar machen', '# Akzentfarbe je Nutzer']);
 	await expect(panel(a).getByTestId('assistant-live')).toHaveText('Der Assistent hat geantwortet.');
 	await expect(panel(a).getByTestId('assistant-working')).toHaveCount(0);

@@ -82,4 +82,10 @@ describe('markdown: what the assistant writes', () => {
 	it('reads headings of every level', () => {
 		expect(parseMarkdown('#### Klein')).toEqual([{ kind: 'heading', level: 4, inline: [{ kind: 'text', text: 'Klein' }] }]);
 	});
+
+	it('keeps the line breaks of a chat answer, but not those of a wrapped description', () => {
+		const src = 'Zwei Karten sind offen:\n• Zelt\n• Girlanden';
+		expect(parseMarkdown(src, { breaks: true })).toEqual([{ kind: 'paragraph', inline: [{ kind: 'text', text: src }] }]);
+		expect(parseMarkdown(src)).toEqual([{ kind: 'paragraph', inline: [{ kind: 'text', text: 'Zwei Karten sind offen: • Zelt • Girlanden' }] }]);
+	});
 });

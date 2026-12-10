@@ -220,7 +220,7 @@
 					<ChatBody body={m.text} />
 				{:else}
 					<!-- The bubble is muted itself: code stands on the page colour. -->
-					<Markdown text={plainText(m.text)} ordered class="[&_code]:bg-background [&_pre]:bg-background" />
+					<Markdown text={plainText(m.text)} ordered breaks class="[&_code]:bg-background [&_pre]:bg-background" />
 				{/if}
 				{#if m.role === 'assistant' && m.sources?.length}
 					<p class="text-muted-foreground flex flex-wrap items-center gap-1 text-xs" data-testid="assistant-sources">
