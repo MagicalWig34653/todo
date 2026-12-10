@@ -108,15 +108,20 @@ enum AssistantQueue {
     /// The prompt is always built with the rights of the asking account.
     static func claim(device: RunnerDevice, db: any Database) async throws -> AssistantClaimDTO? {
         let owner = device.ownerID
+        let deviceID = try device.requireID()
         try await expireDue(owner: nil, db: db)
+        // Discover the lock set outside the transaction so it does not open a snapshot before the locks.
+        let accountsToLock = Set(try await served(by: device, db: db))
         return try await db.transaction { tx -> AssistantClaimDTO? in
-            let accounts = try await served(by: device, db: tx)
-            // The account rows serialize every claim of an account (two Macs, same queue); one order, no deadlock.
-            for id in accounts.sorted(by: { $0.uuidString < $1.uuidString }) { try await lockRow(table: User.schema, id: id, on: tx) }
-            let now = Date()
-            guard let current = try await RunnerDevice.find(device.requireID(), on: tx), current.revokedAt == nil,
+            // Claims lock accounts in the same order, then lock the device before any snapshot read. Otherwise a
+            // concurrent heartbeat can change runner_devices before we write lastSeenAt (MariaDB error 1020).
+            for id in accountsToLock.sorted(by: { $0.uuidString < $1.uuidString }) { try await lockRow(table: User.schema, id: id, on: tx) }
+            guard let current = try await lockedFirst(RunnerDevice.self, column: "id", equals: deviceID, on: tx), current.revokedAt == nil,
                   let holder = try await User.find(owner, on: tx), !holder.isLocked else { throw Abort(.unauthorized) }
             guard current.effectiveCapabilities.contains(VoiceCapabilities.assistant) else { return nil }
+            // Recheck the sharing scope after locking. Newly added accounts can be picked up on the next poll.
+            let accounts = try await served(by: current, db: tx).filter(accountsToLock.contains)
+            let now = Date()
             current.lastSeenAt = now
             try await current.save(on: tx)
 
@@ -198,7 +203,10 @@ enum AssistantQueue {
         }
         try await expireDue(owner: nil, db: db)
         let hash = digest(body, text: text)
+        guard let initial = try await AssistantJob.find(id, on: db) else { throw Abort(.notFound) }
         return try await db.transaction { tx in
+            // An answer references the asking account, which may belong to a different person than the device.
+            try await lockReferencedUser(initial.userID, on: tx)
             try await lockRow(table: AssistantJob.schema, id: id, on: tx)
             // The runner repeats a result it did not see arrive.
             if let job = try await AssistantJob.find(id, on: tx), job.deviceID == device.id,

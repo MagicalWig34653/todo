@@ -587,6 +587,54 @@ final class AssistantChatTests: XCTestCase {
         }
     }
 
+    func testRunnerClaimsStayAvailableDuringConcurrentHeartbeats() async throws {
+        try XCTSkipUnless(TestApp.useMariaDB, "needs MariaDB snapshot isolation")
+        try await run { primary in
+            let a = try await ready(primary)
+            let runner = try XCTUnwrap(a.runner)
+            let q = try question(try await ask(primary, a, "Was ist offen?"))
+            let replica = try await primary.replica()
+            let responses: [(route: String, status: HTTPStatus, text: String)]
+            do {
+                responses = try await withThrowingTaskGroup(of: (String, HTTPStatus, String).self) { group in
+                    for index in 0..<72 {
+                        let api = index.isMultiple(of: 2) ? primary : replica
+                        let route = ["assistant/claim", "voice/claim", "voice/heartbeat"][index % 3]
+                        let body = route == "voice/heartbeat" ? Data(#"{"capabilities":["sprache","assistent"]}"#.utf8) : Data()
+                        group.addTask {
+                            let response = try await api.rawReply(.POST, "/v1/runner/\(route)", body: body, token: runner)
+                            return (route, response.status, response.text)
+                        }
+                    }
+                    var replies: [(String, HTTPStatus, String)] = []
+                    for try await reply in group { replies.append(reply) }
+                    return replies
+                }
+            } catch {
+                await replica.shutdown()
+                throw error
+            }
+            await replica.shutdown()
+
+            let failed = responses.filter { reply in
+                switch reply.route {
+                case "assistant/claim": return reply.status != .ok && reply.status != .noContent
+                case "voice/claim": return reply.status != .noContent
+                default: return reply.status != .ok
+                }
+            }
+            XCTAssertTrue(failed.isEmpty, "\(failed.count) failed polls, first: \(String(describing: failed.first))")
+            let claims = responses.filter { $0.route == "assistant/claim" && $0.status == .ok }
+            XCTAssertEqual(claims.count, 1)
+            let body = try JSONSerialization.jsonObject(with: Data(try XCTUnwrap(claims.first).text.utf8)) as? [String: Any]
+            let jobID = try XCTUnwrap(body?["id"] as? String)
+            let result = try await jobCall(primary, runner, jobID, "result", ["generation": 1, "ok": true, "text": "Eine Testantwort."])
+            XCTAssertEqual(result.status, .ok)
+            let stored = try await message(primary, a, q.conversation, q.message)
+            XCTAssertEqual(stored["state"] as? String, "answered")
+        }
+    }
+
     func testFollowUpCarriesHistoryAndQueuesInOrder() async throws {
         try await run { t in
             let a = try await ready(t)

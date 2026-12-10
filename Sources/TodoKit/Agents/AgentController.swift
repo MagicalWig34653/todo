@@ -229,11 +229,13 @@ struct AgentController: RouteCollection {
 
     @Sendable func createPairing(_ req: Request) async throws -> PairDeviceResponse {
         let user = try await req.requireUser()
+        let ownerID = try user.requireID()
         let body = try req.content.decode(PairDeviceRequest.self)
         let code = AuthSupport.randomToken(bytes: 24)
         let expires = Date().addingTimeInterval(600)
         return try await req.db.transaction { db in
-            let device = try RunnerDevice(ownerID: user.requireID(), label: AgentService.text(body.label, max: 100), tokenHash: nil, revokedAt: nil)
+            try await lockReferencedUser(ownerID, on: db)
+            let device = try RunnerDevice(ownerID: ownerID, label: AgentService.text(body.label, max: 100), tokenHash: nil, revokedAt: nil)
             try await device.save(on: db)
             try await RunnerPairing(deviceID: device.requireID(), codeHash: AuthSupport.hash(code), expiresAt: expires, usedAt: nil).save(on: db)
             return PairDeviceResponse(deviceID: try device.requireID(), code: code, expiresAt: expires)
@@ -371,7 +373,7 @@ struct AgentController: RouteCollection {
     @Sendable func claim(_ req: Request) async throws -> AgentRunDTO {
         let device = try await device(req)
         let pipeline = try await pipelineRunner(req, device)
-        return try await AgentService.claim(jobID: id(req), deviceID: device.requireID(), pipeline: pipeline, settings: req.application.settings, on: req.db)
+        return try await AgentService.claim(jobID: id(req), device: device, pipeline: pipeline, settings: req.application.settings, on: req.db)
     }
 
     @Sendable func hold(_ req: Request) async throws -> AgentJobDTO {
@@ -382,7 +384,7 @@ struct AgentController: RouteCollection {
 
     @Sendable func command(_ req: Request) async throws -> AgentRunDTO {
         let device = try await device(req)
-        return try await AgentService.command(runID: id(req), deviceID: device.requireID(),
+        return try await AgentService.command(runID: id(req), device: device,
             action: req.parameters.get("action") ?? "", body: req.content.decode(AgentRunCommand.self), on: req.db)
     }
 
