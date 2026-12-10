@@ -70,6 +70,7 @@ case "\$*" in
   *"Spec.Mode.Replicated.Replicas"*) echo 0 ;;
   "service ps --no-trunc --format {{.ID}} todo_migrate") cat "\$S/migrate_ids" 2>/dev/null ;;
   "inspect --format {{.CreatedAt.Unix}} {{.Status.State}} {{.ID}}"*) cat "\$S/migrate_states" 2>/dev/null ;;
+  *"ContainerSpec.Secrets"*) cat "\$S/migrate_secrets" 2>/dev/null ;;
   "service scale"*) [ ! -f "\$S/scale_fail" ] || exit 1 ;;
 esac
 exit 0
@@ -324,4 +325,16 @@ lreset; lockfix 300 update.sh build-2 lino 4242 sha-x; mig complete
 sd
 check "swarm-deploy.sh when the lock is held: German message, lock kept, nothing deployed" \
   '[ $lrc != 0 ] && has "$lout" "Deploy-Sperre todo_deployment-lock besteht bereits" && has "$lout" "update.sh auf build-2" && haslock && ! grep -q "service scale" "$S/docker.log"'
+# Rotated secret (settings.sh --secret): the migration service must get the new secret before the migration runs, otherwise the
+# migration still logs in with the old password (found in the throwaway swarm: "Migration failed" after a password change).
+lreset; mig complete
+echo "ghcr.io/magicalwig34653/todo-backend:sha-old" > "$S/live_image"; echo "todo_db_password todo_bootstrap_token " > "$S/migrate_secrets"
+sd DB_PASSWORD_SECRET=todo_db_password_v2
+check "rotated secret: stack deploy (new secret for migrate) comes before the migration" \
+  'a="$(grep -n "^docker stack deploy" "$S/docker.log" | head -n 1 | cut -d: -f1)"; b="$(grep -n "^docker service scale" "$S/docker.log" | head -n 1 | cut -d: -f1)"; [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ]'
+lreset; mig complete
+echo "ghcr.io/magicalwig34653/todo-backend:sha-old" > "$S/live_image"; echo "todo_db_password_v2 todo_bootstrap_token " > "$S/migrate_secrets"
+sd DB_PASSWORD_SECRET=todo_db_password_v2
+check "unchanged secrets: no extra stack deploy before the migration" \
+  '! grep -q "^docker stack deploy" "$S/docker.log" || { a="$(grep -n "^docker stack deploy" "$S/docker.log" | head -n 1 | cut -d: -f1)"; b="$(grep -n "^docker service scale" "$S/docker.log" | head -n 1 | cut -d: -f1)"; [ "$a" -gt "$b" ]; }'
 exit $fail
