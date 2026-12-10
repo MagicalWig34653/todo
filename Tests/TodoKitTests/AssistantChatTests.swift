@@ -93,6 +93,11 @@ final class AssistantChatTests: XCTestCase {
         return try XCTUnwrap(row)
     }
 
+    private func job(_ t: TestApp, id: String) async throws -> AssistantJob {
+        let row = try await AssistantJob.find(UUID(uuidString: id)!, on: t.app.db)
+        return try XCTUnwrap(row)
+    }
+
     private func run(_ body: (TestApp) async throws -> Void) async throws {
         let t = try await TestApp.make()
         do { try await body(t) } catch { await t.shutdown(); throw error }
@@ -904,7 +909,186 @@ final class AssistantChatTests: XCTestCase {
         }
     }
 
+    /// F5347950, findings 2 and 3: every reference names its card once, and no reference ever turns into nothing.
+    func testAnswerNamesEveryCardOnceAndNeverLeavesAnEmptyTitle() {
+        let card = UUID(uuidString: "014D97B9-0000-0000-0000-000000000000")!, project = UUID(uuidString: "83CB4915-0000-0000-0000-000000000000")!
+        let blank = UUID(uuidString: "5A5A5A5A-0000-0000-0000-000000000000")!
+        let candidates = [AssistantCandidate(kind: "task", id: card, title: "Girlanden besorgen", projectID: project),
+                          AssistantCandidate(kind: "project", id: project, title: "Gartenfest", projectID: project),
+                          AssistantCandidate(kind: "task", id: blank, title: "  ", projectID: project)]
+        let cases: [(String, String)] = [
+            // The title already follows: the reference goes with its separator, never "-: …".
+            ("- #014d97b9: Girlanden besorgen bis Freitag.", "- Girlanden besorgen bis Freitag."),
+            ("- **#014d97b9** – **Girlanden besorgen**: offen", "- **Girlanden besorgen**: offen"),
+            ("- #014d97b9 (Girlanden besorgen) ist offen.", "- Girlanden besorgen ist offen."),
+            ("Girlanden besorgen (#014d97b9) ist offen.", "Girlanden besorgen ist offen."),
+            ("Offen: „Girlanden besorgen“ #014d97b9.", "Offen: „Girlanden besorgen“."),
+            // A project reference is a name, too.
+            ("- #83cb4915: Planung läuft.", "- „Gartenfest“: Planung läuft."),
+            // Another line that names the card does not take the title away from this one.
+            ("- Girlanden besorgen ist offen.\n- #014d97b9: Stand unverändert.", "- Girlanden besorgen ist offen.\n- „Girlanden besorgen“: Stand unverändert."),
+            // The model quotes the reference: one pair of quotes, not two.
+            ("- „#014d97b9“: offen", "- „Girlanden besorgen“: offen"),
+            ("| #014d97b9 | offen |", "| „Girlanden besorgen“ | offen |"),
+            // A card without a title is still named.
+            ("- #5a5a5a5a: offen", "- „Karte ohne Titel“: offen"),
+        ]
+        for (answer, expected) in cases {
+            XCTAssertEqual(AssistantPrompt.readable(answer, candidates: candidates), expected, answer)
+        }
+    }
+
+    // MARK: The last seven days (F5347950, finding 4)
+
+    private func post(_ t: TestApp, _ a: Account, _ path: String, _ body: [String: Any]) async throws {
+        let r = try await t.json(.POST, path, body, token: a.session)
+        XCTAssertTrue([.ok, .created].contains(r.status), "\(path): \(r.status) \(r.body ?? [:])")
+    }
+
+    private func finish(_ t: TestApp, _ a: Account, _ tid: String) async throws {
+        let r = try await t.json(.PATCH, "/v1/tasks/\(tid)", ["status": "done", "version": 1], token: a.session)
+        XCTAssertEqual(r.status, .ok, "\(r.body ?? [:])")
+    }
+
+    private func age(_ t: TestApp, _ tid: String, days: Double) async throws {
+        let events = try await ActivityEvent.query(on: t.app.db).filter(\.$taskID == UUID(uuidString: tid)!).all()
+        XCTAssertFalse(events.isEmpty)
+        for e in events {
+            e.createdAt = Date().addingTimeInterval(-days * 86_400)
+            try await e.save(on: t.app.db)
+        }
+    }
+
+    private static let activityHeading = "Aktivität der letzten 7 Tage"
+
+    private func activity(_ prompt: String) throws -> String {
+        let context = try XCTUnwrap(prompt.components(separatedBy: "\n<kontext>\n").last?.components(separatedBy: "\n</kontext>").first)
+        let start = try XCTUnwrap(context.range(of: Self.activityHeading), "no activity section in\n\(context)")
+        return String(context[start.lowerBound...]).components(separatedBy: "\n\n")[0]
+    }
+
+    func testPromptCarriesTheActivityOfTheLastSevenDaysWithDates() async throws {
+        try await run { t in
+            let a = try await ready(t)
+            let runner = try XCTUnwrap(a.runner)
+            let pid = try await project(t, a, "Gartenfest")
+            let done = try await card(t, a, pid, "Zelt aufbauen")
+            try await finish(t, a, done)
+            let noted = try await card(t, a, pid, "Girlanden besorgen")
+            try await post(t, a, "/v1/tasks/\(noted)/progress-notes", ["note": "Zwei Läden angefragt"])
+            let reviewed = try await card(t, a, pid, "Einladung schreiben")
+            try await post(t, a, "/v1/tasks/\(reviewed)/review", ["summary": "Entwurf liegt an"])
+            let old = try await card(t, a, pid, "Garage räumen")
+            try await post(t, a, "/v1/tasks/\(old)/progress-notes", ["note": "Längst vorbei"])
+            try await age(t, old, days: 8)
+            let elsewhere = try await project(t, a, "Steuer")
+            let other = try await card(t, a, elsewhere, "Belege sortieren")
+            try await post(t, a, "/v1/tasks/\(other)/progress-notes", ["note": "Ordner angelegt"])
+
+            _ = try question(try await ask(t, a, "Was ist diese Woche passiert?"))
+            let claimed = try await claim(t, runner)
+            let prompt = try XCTUnwrap(claimed.body?["prompt"] as? String)
+            let week = try activity(prompt)
+            let day = DateFormatter()
+            day.locale = Locale(identifier: "de_DE"); day.timeZone = TimeZone(identifier: "Europe/Berlin"); day.dateFormat = "dd.MM.yyyy"
+            XCTAssertTrue(prompt.contains("Heute ist "), "the model needs today to read the dates")
+            XCTAssertTrue(prompt.contains(day.string(from: Date())))
+            day.dateFormat = "dd.MM."
+            for expected in ["Zelt aufbauen", "erledigt", "Fortschritt: Zwei Läden angefragt", "Review angefragt: Entwurf liegt an",
+                             "Ordner angelegt", day.string(from: Date())] {
+                XCTAssertTrue(week.contains(expected), "activity lacks \(expected):\n\(week)")
+            }
+            XCTAssertFalse(week.contains("Längst vorbei"), "older than seven days")
+            XCTAssertTrue(prompt.contains("Titel nicht selbst"), "the title stands once: the rules say so")
+
+            // A finished card of that week can be named and opened.
+            let jobID = try XCTUnwrap(claimed.body?["id"] as? String)
+            let short = "#" + String(done.prefix(8)).lowercased()
+            _ = try await jobCall(t, runner, jobID, "result", ["generation": 1, "ok": true, "text": "- \(short): erledigt."])
+            let q = try await AssistantMessage.query(on: t.app.db).filter(\.$role == "assistant").first()
+            XCTAssertEqual(q?.text, "- „Zelt aufbauen“: erledigt.")
+
+            // With a project or a card as context, only its own history.
+            _ = try question(try await ask(t, a, "Und hier?", context: ["projectID": elsewhere]))
+            let inProject = try await claim(t, runner)
+            let projectWeek = try activity(try XCTUnwrap(inProject.body?["prompt"] as? String))
+            XCTAssertTrue(projectWeek.contains("Ordner angelegt"))
+            XCTAssertFalse(projectWeek.contains("Zwei Läden angefragt"))
+            _ = try await jobCall(t, runner, try XCTUnwrap(inProject.body?["id"] as? String), "result", ["generation": 1, "ok": true, "text": "ok"])
+            _ = try question(try await ask(t, a, "Und diese Karte?", context: ["taskID": noted]))
+            let onCard = try await claim(t, runner)
+            let cardWeek = try activity(try XCTUnwrap(onCard.body?["prompt"] as? String))
+            XCTAssertTrue(cardWeek.contains("Zwei Läden angefragt"))
+            XCTAssertFalse(cardWeek.contains("Ordner angelegt"))
+            XCTAssertFalse(cardWeek.contains("Zelt aufbauen"))
+        }
+    }
+
     // MARK: Rights in the prompt
+
+    /// Another account without a share never learns anything about foreign cards through the assistant: not in the overview,
+    /// not in the history of the week, not by naming an id, and not any more once the share is gone.
+    func testAnotherAccountNeverSeesForeignCardsThroughTheAssistant() async throws {
+        try await run { t in
+            let lino = try await ready(t, "Lino")
+            let vaty = try await listed(t, "Vaty")
+            let released = try await share(t, lino, true)
+            XCTAssertEqual(released, .ok)
+            let runner = try XCTUnwrap(lino.runner)
+
+            let ideas = try await project(t, lino, "Linos Ideen")
+            let ekg = try await card(t, lino, ideas, "EKG vom Polar H10 aufzeichnen")
+            try await post(t, lino, "/v1/tasks/\(ekg)/progress-notes", ["note": "Brustgurt gekoppelt"])
+            try await post(t, lino, "/v1/tasks/\(ekg)/review", ["summary": "Herzkurve ansehen"])
+            let finished = try await card(t, lino, ideas, "Karoo Anbindung")
+            try await finish(t, lino, finished)
+            let common = try await project(t, lino, "Ferienhaus")
+            let dach = try await card(t, lino, common, "Dach prüfen")
+            try await post(t, lino, "/v1/tasks/\(dach)/progress-notes", ["note": "Zwei Ziegel locker"])
+            let garden = try await project(t, vaty, "Vatys Garten")
+            let hedge = try await card(t, vaty, garden, "Hecke schneiden")
+            try await post(t, vaty, "/v1/tasks/\(hedge)/progress-notes", ["note": "Halbe Hecke fertig"])
+            let grant = try await t.json(.PUT, "/v1/projects/\(common)/grants", ["principalType": "person", "principalID": vaty.id.uuidString, "role": "read"], token: lino.session)
+            XCTAssertEqual(grant.status, .ok, "\(grant.body ?? [:])")
+
+            let secrets = ["Linos Ideen", "EKG", "Brustgurt", "Herzkurve", "Karoo",
+                           String(ekg.prefix(8)).lowercased(), String(finished.prefix(8)).lowercased(), String(ideas.prefix(8)).lowercased()]
+            _ = try question(try await ask(t, vaty, "Was ist diese Woche passiert?"))
+            let first = try await claim(t, runner)
+            let prompt = try XCTUnwrap(first.body?["prompt"] as? String)
+            let week = try activity(prompt)
+            XCTAssertTrue(week.contains("Halbe Hecke fertig"))
+            XCTAssertTrue(week.contains("Zwei Ziegel locker"), "the shared project belongs to the week")
+            for secret in secrets { XCTAssertFalse(prompt.contains(secret), "prompt leaks \(secret)") }
+
+            // The model names a foreign id anyway: it stays an unknown id, without title and without a source.
+            let guessed = "#" + String(ekg.prefix(8)).lowercased()
+            let jobID = try XCTUnwrap(first.body?["id"] as? String)
+            let conversationID = try await job(t, id: jobID).conversationID.uuidString
+            _ = try await jobCall(t, runner, jobID, "result", ["generation": 1, "ok": true, "text": "Siehe \(guessed)."])
+            let c = try await conversation(t, vaty, conversationID)
+            XCTAssertEqual(c.messages.last?["text"] as? String, "Siehe \(guessed).")
+            XCTAssertEqual((c.messages.last?["sources"] as? [Any] ?? []).count, 0)
+
+            // Asking about the foreign card or project is refused as if it did not exist.
+            let byTask = try await ask(t, vaty, "Was steht dort?", context: ["taskID": ekg])
+            XCTAssertEqual(byTask.status, .notFound)
+            let byProject = try await ask(t, vaty, "Was steht dort?", context: ["projectID": ideas])
+            XCTAssertEqual(byProject.status, .notFound)
+
+            // The share ends: the history of that project is gone with it.
+            let revoke = try await t.json(.DELETE, "/v1/projects/\(common)/grants/\(try XCTUnwrap(grant.body?["id"] as? String))", token: lino.session)
+            XCTAssertTrue([.ok, .noContent].contains(revoke.status), "\(revoke.status)")
+            _ = try question(try await ask(t, vaty, "Und jetzt?"))
+            let second = try await claim(t, runner)
+            let after = try XCTUnwrap(second.body?["prompt"] as? String)
+            let context = try XCTUnwrap(after.components(separatedBy: "\n<verlauf>").first)
+            XCTAssertTrue(context.contains("Halbe Hecke fertig"))
+            for secret in secrets + ["Ferienhaus", "Dach prüfen", "Zwei Ziegel locker"] {
+                XCTAssertFalse(context.contains(secret), "context leaks \(secret)")
+            }
+        }
+    }
 
     func testPromptHasNoCardWithoutReadRight() async throws {
         try await run { t in

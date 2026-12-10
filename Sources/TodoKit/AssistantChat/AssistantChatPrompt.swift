@@ -14,11 +14,21 @@ enum AssistantPrompt {
     static let maxCards = 40
     static let maxChat = 15
     static let maxHistory = 12
+    static let activityDays = 7
+    static let maxActivity = 60
+
+    /// What counts as "something happened" for the history of the week, and how the context words it.
+    private static let activityKinds = [
+        "task.created", "task.status_changed", "progress.posted", "question.asked", "question.answered",
+        "review.requested", "review.accepted", "review.changes_requested", "agent.accept", "agent.request_changes",
+    ]
 
     static let rules = """
     Du bist der Assistent von Todolino. Antworte auf Deutsch, kurz und sachlich, in höchstens wenigen Absätzen und unter 4000 Zeichen.
     Antworte nur aus dem Kontext unten. Steht die Antwort dort nicht, sag das offen, statt zu raten.
-    Nenne Karten und Projekte mit ihrer Kurz-ID im Format #<Kurz-ID>, genau wie im Kontext (zum Beispiel #1a2b3c4d).
+    Du darfst Markdown benutzen: kurze Absätze, Listen, **fett**, Tabellen.
+    Nenne Karten und Projekte mit ihrer Kurz-ID im Format #<Kurz-ID>, genau wie im Kontext (zum Beispiel #1a2b3c4d). Die Person sieht an dieser Stelle den Titel. Schreib den Titel nicht selbst dazu und wiederhole ihn nicht in eigenen Worten; schreib nach der Kurz-ID nur Neues, etwa Stand und nächsten Schritt.
+    Fragt die Person, was passiert ist, antworte aus „Aktivität der letzten 7 Tage“ und nenne den Tag.
     Du änderst nichts, legst nichts an und führst nichts aus. Du hast keine Werkzeuge.
     Bittet die Person in der Frage darum, einen Kommentar an eine Karte zu schreiben oder dem Brain einen Auftrag zu geben, dann setze ans Ende deiner Antwort genau einen dieser Blöcke:
     <aktion art="kommentar" karte="#<Kurz-ID>">Wortlaut des Kommentars, in der Ich-Form der Person</aktion>
@@ -51,7 +61,55 @@ enum AssistantPrompt {
         func cardLine(_ t: TodoTask, project name: String? = nil) throws -> String {
             note(AssistantCandidate(kind: "task", id: try t.requireID(), title: t.title, projectID: t.projectID))
             let suffix = name.map { " | Projekt: \(oneLine($0, 80))" } ?? ""
-            return "- #\(AssistantCandidate.shortID(try t.requireID())) | \(oneLine(t.title, 120)) | Status: \(t.status)\(suffix)"
+            return "- #\(AssistantCandidate.shortID(try t.requireID())) | \(oneLine(title(t.title, kind: "task"), 120)) | Status: \(t.status)\(suffix)"
+        }
+        /// History of the week for exactly what the context above covers: these projects, or this one card. The caller passes
+        /// only ids that passed the access check.
+        func week(projectIDs: [UUID] = [], taskID: UUID? = nil) async throws -> String? {
+            let since = Date().addingTimeInterval(-Double(activityDays) * 86_400)
+            var query = ActivityEvent.query(on: db).join(TodoTask.self, on: \ActivityEvent.$taskID == \TodoTask.$id)
+                .filter(ActivityEvent.self, \.$kind ~~ activityKinds).filter(ActivityEvent.self, \.$createdAt >= since)
+            if let taskID {
+                query = query.filter(ActivityEvent.self, \.$taskID == taskID)
+            } else if !projectIDs.isEmpty {
+                query = query.filter(TodoTask.self, \.$projectID ~~ projectIDs)
+            } else {
+                return nil
+            }
+            let events = try await query.sort(ActivityEvent.self, \.$createdAt, .descending).limit(maxActivity).all()
+            func subjects(_ prefix: String) -> [UUID] { events.filter { $0.kind.hasPrefix(prefix) }.compactMap(\.subjectID) }
+            let notes = Dictionary(uniqueKeysWithValues: try await TaskProgressNote.query(on: db).filter(\.$id ~~ subjects("progress.")).all().map { ($0.id!, $0.note) })
+            let reviews = Dictionary(uniqueKeysWithValues: try await TaskReview.query(on: db).filter(\.$id ~~ subjects("review.")).all().map { ($0.id!, $0) })
+            let questions = Dictionary(uniqueKeysWithValues: try await TaskQuestion.query(on: db).filter(\.$id ~~ subjects("question.")).all().map { ($0.id!, $0) })
+            var lines: [String] = []
+            var statusSeen = Set<UUID>()
+            for e in events {
+                let t = try e.joined(TodoTask.self)
+                let what: String
+                switch e.kind {
+                case "task.created": what = "neu angelegt"
+                case "task.status_changed":
+                    // Only the newest change of a card: the events do not keep the earlier states.
+                    guard statusSeen.insert(e.taskID).inserted else { continue }
+                    what = t.status == "done" ? "erledigt" : "Status geändert, jetzt: \(statusLabel(t.status))"
+                case "progress.posted":
+                    guard let text = e.subjectID.flatMap({ notes[$0] }) else { continue }
+                    what = "Fortschritt: \(oneLine(text, 200))"
+                case "question.asked", "question.answered":
+                    guard let q = e.subjectID.flatMap({ questions[$0] }) else { continue }
+                    what = e.kind == "question.asked" ? "Rückfrage: \(oneLine(q.prompt, 160))" : "Rückfrage beantwortet: \(oneLine(q.answer ?? q.prompt, 160))"
+                case "review.requested":
+                    guard let r = e.subjectID.flatMap({ reviews[$0] }) else { continue }
+                    what = "Review angefragt: \(oneLine(r.summary, 160))"
+                case "review.accepted", "agent.accept": what = "Review angenommen"
+                default: what = "Review: Änderungen verlangt"
+                }
+                let id = try t.requireID()
+                note(AssistantCandidate(kind: "task", id: id, title: t.title, projectID: t.projectID))
+                lines.append("- \(date(e.createdAt ?? since, "dd.MM. HH:mm")) | #\(AssistantCandidate.shortID(id)) | \(oneLine(title(t.title, kind: "task"), 120)) | \(what)")
+            }
+            let heading = "Aktivität der letzten \(activityDays) Tage (neueste zuerst)"
+            return lines.isEmpty ? "\(heading): keine" : "\(heading):\n" + lines.joined(separator: "\n")
         }
 
         var sections: [String] = []
@@ -75,6 +133,7 @@ enum AssistantPrompt {
             let questions = try await TaskQuestion.query(on: db).filter(\.$taskID == taskID).filter(\.$state == "open").all()
             for q in questions { lines.append("Offene Rückfrage an die Person: \(oneLine(q.prompt, 400))") }
             sections.append(lines.joined(separator: "\n"))
+            if let history = try await week(taskID: taskID) { sections.append(history) }
             cardCount += 1
             if let parent {
                 note(AssistantCandidate(kind: "project", id: try parent.requireID(), title: parent.name, projectID: nil))
@@ -98,6 +157,7 @@ enum AssistantPrompt {
                 chatIncluded = true
             }
             sections.append(lines.joined(separator: "\n"))
+            if let history = try await week(projectIDs: [id]) { sections.append(history) }
             done = true
         }
         if !done {
@@ -119,6 +179,7 @@ enum AssistantPrompt {
                 cardCount += open.count
             }
             sections.append(lines.joined(separator: "\n"))
+            if let history = try await week(projectIDs: ids) { sections.append(history) }
         }
 
         // Cards the person linked to the question.
@@ -163,6 +224,8 @@ enum AssistantPrompt {
         let prompt = """
         \(rules)
 
+        Heute ist \(date(Date(), "EEEE, dd.MM.yyyy")).
+
         <kontext>
         \(sections.joined(separator: "\n\n"))
         </kontext>\(historyBlock)
@@ -183,26 +246,58 @@ enum AssistantPrompt {
             guard let r = Range(match.range(at: 1), in: text) else { continue }
             let short = String(text[r]).lowercased()
             guard seen.insert(short).inserted, let c = candidates.first(where: { $0.short == short }) else { continue }
-            result.append(AssistantSource(kind: c.kind, id: c.id, title: c.title, projectID: c.projectID, date: nil))
+            result.append(AssistantSource(kind: c.kind, id: c.id, title: title(c.title, kind: c.kind), projectID: c.projectID, date: nil))
         }
         return result
     }
 
-    /// The answer as the person reads it: short ids are internal. A known `#id` becomes the title in quotes, or disappears
-    /// (with its brackets) when the title already stands in the text or it names a project. Unknown `#…` stays.
+    /// The answer as the person reads it: short ids are internal. Every reference names its card or project exactly once, as
+    /// the title in quotes; where the title already stands next to the reference (or around it in brackets), the reference
+    /// goes together with its separator. Decided line by line, so no list item is left without its title. Unknown `#…` stays.
     static func readable(_ text: String, candidates: [AssistantCandidate]) -> String {
-        var out = text
-        for c in candidates {
-            let ref = "#" + c.short
-            let replacement = c.kind == "task" && !text.contains(c.title) ? "„\(c.title)“" : ""
-            if replacement.isEmpty {
-                for pattern in [" (\(ref))", "\(ref) ", " \(ref)", ref] {
-                    out = out.replacingOccurrences(of: pattern, with: "", options: .caseInsensitive)
-                }
-            } else {
-                out = out.replacingOccurrences(of: ref, with: replacement, options: .caseInsensitive)
-            }
+        text.components(separatedBy: "\n")
+            .map { candidates.reduce($0) { naming($1, in: $0) } }
+            .joined(separator: "\n")
+    }
+
+    private static func naming(_ c: AssistantCandidate, in line: String) -> String {
+        guard line.range(of: "#" + c.short, options: .caseInsensitive) != nil else { return line }
+        let name = title(c.title, kind: c.kind)
+        let escaped = NSRegularExpression.escapedPattern(for: name)
+        // The reference, bare or quoted by the model.
+        let ref = "(?:[„\"`]#\(c.short)[“”\"`]|#\(c.short)(?![0-9A-Za-z]))"
+        let marked = "(?:\\*\\*\(ref)\\*\\*|\(ref))"
+        let named = "(?:\\*\\*|[„\"])?\(escaped)(?:\\*\\*|[“”\"])?"
+        var out = line
+        func replace(_ pattern: String, _ template: String) {
+            guard let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive) else { return }
+            out = regex.stringByReplacingMatches(in: out, range: NSRange(out.startIndex..., in: out), withTemplate: template)
         }
+        // "#id (Title)" is the title.
+        replace("\(marked)\\s*\\(\\s*(\(named))\\s*\\)", "$1")
+        // A reference in brackets is an aside: it goes when the line names the card anyway, or names a project.
+        if c.kind != "task" || out.range(of: name, options: .caseInsensitive) != nil {
+            replace("\\s*[(\\[]\\s*\(marked)\\s*[)\\]]", "")
+        }
+        // "#id: Title" and "Title – #id".
+        replace("\(marked)\\s*[:–—,-]?\\s*(?=\(named))", "")
+        replace("(\(named))\\s*[–—,-]?\\s*\(marked)", "$1")
+        replace(ref, NSRegularExpression.escapedTemplate(for: "„\(name)“"))
         return out
+    }
+
+    static func title(_ title: String, kind: String) -> String {
+        let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return t.isEmpty ? (kind == "task" ? "Karte ohne Titel" : "Projekt ohne Titel") : t
+    }
+
+    private static func statusLabel(_ status: String) -> String {
+        ["open": "offen", "in_progress": "in Arbeit", "in_review": "in Prüfung", "done": "erledigt"][status] ?? status
+    }
+
+    private static func date(_ date: Date, _ format: String) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "de_DE"); f.timeZone = TimeZone(identifier: "Europe/Berlin"); f.dateFormat = format
+        return f.string(from: date)
     }
 }
