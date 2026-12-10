@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 10.12.2026 – E2E an der Datumsgrenze (`F4DB7458`, f-e08991ac)
+
+- Beide CI-Fehler lokal reproduziert und mit korrigierten Testdaten grün, siehe `docs/STATUS.md`.
+- Nächster Schritt: PR-CI und vollständigen E2E-Lauf auf `main` gegen `sha-daea83b` belegen.
+
 ## Checkpoint 08.12.2026 – Assistent-Runner (`ECBA4F15`, f-3127f9a2)
 
 - Erledigt: Ursache, Runner neu installiert, PWA-Meldung mit Tests (Details `docs/STATUS.md`).
