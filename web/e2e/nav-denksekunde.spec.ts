@@ -13,6 +13,8 @@ const json = { headers: { 'Content-Type': 'application/json' } };
 const OUT = process.env.PERF_OUT ?? join(tmpdir(), 'todolino-perf');
 const LABEL = process.env.PERF_LABEL ?? 'run';
 const API_LATENCY_MS = Number(process.env.API_LATENCY_MS ?? 120);
+const DUE_TASK = 'Überfällige Karte';
+const UPCOMING_TASK = 'Nächste Woche';
 /** Tap → page content on first visit. API 120 ms + one render is the floor; the margin keeps slow CI machines green. */
 const BUDGET_MS = 800;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -45,9 +47,12 @@ test.beforeAll(async ({ browser }) => {
 	test.skip(browser.browserType().name() !== 'chromium', 'passkey needs the Chromium CDP virtual authenticator');
 	page = await signedInPage(browser, 'Denk Person');
 	const first = await (await page.request.post('/v1/projects', { ...json, data: { name: 'Planung' } })).json();
-	for (const [title, at] of [['Heute fällig', Date.now() + 3600_000], ['Nächste Woche', Date.now() + 5 * 86400_000]] as const) {
+	const now = Date.now();
+	// "Heute" includes overdue tasks, so this fixture stays in that segment across the browser's midnight.
+	for (const [title, at] of [[DUE_TASK, now - 60_000], [UPCOMING_TASK, now + 5 * 86400_000]] as const) {
 		const id = (await (await page.request.post('/v1/tasks', { ...json, data: { projectID: first.id, title } })).json()).id;
-		await page.request.put(`/v1/planning/tasks/${id}`, { ...json, data: { priority: 0, reminders: [], plannedAt: null, dueAt: new Date(at).toISOString() } });
+		const planned = await page.request.put(`/v1/planning/tasks/${id}`, { ...json, data: { priority: 0, reminders: [], plannedAt: null, dueAt: new Date(at).toISOString() } });
+		await expect(planned).toBeOK();
 	}
 	for (const name of ['Gartenhaus', 'Steuer']) {
 		const p = await (await page.request.post('/v1/projects', { ...json, data: { name } })).json();
@@ -126,52 +131,27 @@ test('every area opens within the budget on a phone with a realistic network', a
 	for (const [name, ms] of Object.entries(result)) expect(ms, `${name}: tap → content`).toBeLessThan(BUDGET_MS);
 });
 
-/** Tap, then the time until `item` is on screen (no placeholder before it counts as "shown"). Also reports whether a placeholder was visible. */
-async function tapUntilListed(p: Page, tap: string, item: string): Promise<{ ms: number; placeholder: boolean }> {
-	return p.evaluate(
-		([tap, item]) =>
-			new Promise<{ ms: number; placeholder: boolean }>((resolve) => {
-				const t0 = performance.now();
-				document.querySelector<HTMLElement>(tap)!.click();
-				let placeholder = false;
-				const step = () => {
-					if (document.querySelector('[data-testid="planning-loading"]')) placeholder = true;
-					if (document.querySelector(item)) return resolve({ ms: Math.round(performance.now() - t0), placeholder });
-					if (performance.now() - t0 > 8000) return resolve({ ms: 8000, placeholder });
-					requestAnimationFrame(step);
-				};
-				requestAnimationFrame(step);
-			}),
-		[tap, item]
-	);
-}
-
 // The "Denksekunde": switching between "Heute", "Anstehend" and "Als Nächstes" threw the shown list away and waited for the
 // server again, so every revisit was an empty page for a full round trip (API 400 ms late here). A list seen before must be
 // on screen in the very next frames; the fresh answer then replaces it in the background.
 test('a task segment seen before is on screen at once when it is opened again', async () => {
 	test.setTimeout(120_000);
 	await page.setViewportSize({ width: 390, height: 844 });
-	await page.route('**/v1/**', async (route) => {
-		if (/\/v1\/(sync\/(wait|head)|events)/.test(route.request().url())) return route.continue();
-		const res = await route.fetch().catch(() => null);
-		if (!res) return route.abort().catch(() => undefined);
-		await sleep(400);
-		await route.fulfill({ response: res }).catch(() => undefined);
-	});
+	await slowApi(page, SEEN_LATENCY_MS);
 	await page.goto('/tasks');
-	await expect(page.getByTestId('planning-item').first()).toBeVisible();
+	const items = page.getByTestId('planning-item');
+	await expect(items.getByText(DUE_TASK, { exact: true })).toBeVisible();
 	await page.getByTestId('tasks-segment-upcoming').click();
-	await expect(page.getByTestId('planning-item').first()).toBeVisible();
-	const result: Record<string, { ms: number; placeholder: boolean }> = {};
-	result['Heute, wieder'] = await tapUntilListed(page, '[data-testid="tasks-segment-today"]', '[data-testid="planning-item"]');
-	await sleep(1200);
-	result['Anstehend, wieder'] = await tapUntilListed(page, '[data-testid="tasks-segment-upcoming"]', '[data-testid="planning-item"]');
+	await expect(items.getByText(UPCOMING_TASK, { exact: true })).toBeVisible();
+	const result = {
+		'Heute, wieder': await tapUntilText(page, page.getByTestId('tasks-segment-today'), '[data-testid="planning-item"]', DUE_TASK),
+		'Anstehend, wieder': await tapUntilText(page, page.getByTestId('tasks-segment-upcoming'), '[data-testid="planning-item"]', UPCOMING_TASK)
+	};
 	mkdirSync(OUT, { recursive: true });
 	writeFileSync(join(OUT, `nav-segments-${LABEL}.json`), JSON.stringify(result, null, 2));
 	console.log(`NAVSEG ${LABEL} ${JSON.stringify(result)}`);
 	for (const [name, r] of Object.entries(result)) {
-		expect(r.ms, `${name}: tap → list`).toBeLessThan(250); // the API answers after 400 ms; locally 7–11 ms
+		expect(r.ms, `${name}: tap → list`).toBeLessThan(SEEN_BUDGET_MS);
 		expect(r.placeholder, `${name}: placeholder shown`).toBe(false);
 	}
 });

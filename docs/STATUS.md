@@ -1,5 +1,13 @@
 # Status
 
+## 10.12.2026: E2E an der Datumsgrenze (`F4DB7458`, f-e08991ac)
+
+- Im [fehlgeschlagenen Lauf 48184897157](https://github.com/MagicalWig34653/todo/actions/runs/48184897157/job/147897219732) lief der Teststand `0ae60021` gegen das Produktimage `sha-daea83b`. Zwischen beiden Revisionen änderten sich nur Dokumentation und E2E-Tests.
+- `nav-denksekunde`: Um 23:55 UTC lag die auf eine Stunde nach Teststart gesetzte Fälligkeit am Folgetag. Der Snapshot zeigte „Heute ist nichts fällig“. Lokal um 23:00 in `Asia/Tokyo` gegen dasselbe Image rot reproduziert. Die Testkarte ist jetzt überfällig und bleibt im Segment „Heute“ auch über Mitternacht sichtbar. Der Test prüft bei jedem Wechsel die Karte des Zielsegments bei weiterhin 400 ms API-Verzögerung und 250 ms Anzeige-Budget.
+- `seats-team`: Um 00:06 UTC lag das 49 Minuten alte Lebenszeichen am Vortag. Der Browser zeigte „zuletzt aktiv 08.12., 23:17“, der Test erwartete nur eine Uhrzeit. Lokal mit einer Seats-Antwort für 00:06 Ortszeit rot reproduziert. Der E2E-Test setzt diese Zeit jetzt fest und prüft das Datum und die Uhrzeit des letzten Lebenszeichens.
+- Gegenprobe gegen `sha-daea83b`: `nav-denksekunde` 8/8, `seats-team` 18/18. Unter Linux erschienen die beiden Segmente beim Wiederöffnen nach 10 bzw. 12 ms. Der veraltete Platzbericht wurde hell auf dem Desktop und dunkel auf dem Handy geprüft.
+- Weitere lokale Prüfungen: Swift/SQLite 1.674 Tests, 39 übersprungen, 0 Fehler. Vitest 1.379 grün, PWA-Build und Svelte-Check grün (eine bestehende Warnung), drei Deploy-Skripttests und Browserlauf mit Wegwerf-SFTP/PHP grün. Alle 161 Kombinationen aus Spec und Browser unter Linux grün, sechs davon im Einzelwiederlauf einschließlich der separat gemeldeten Passkey-Suite.
+
 ## 08.12.2026: Assistent antwortet nicht trotz Runner (Karte `ECBA4F15`, f-3127f9a2)
 
 - Ursache belegt: `~/.local/bin/todo-runner` war vom 05.12. 20:26, der Assistent-Worker kam erst mit todo-apple PR #49 (07.12.). Das Binary kannte „assistant“ nicht (0 Treffer), das Gerät meldete nur `sprache`. Ein Häkchen dafür gibt es nicht.

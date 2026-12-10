@@ -1,5 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
+import type { SeatsResponse } from '../src/lib/api';
 import { textContrast } from './support/contrast';
 import { recordPageErrors } from './support/pageErrors';
 import { signedInPage } from './support/session';
@@ -196,7 +197,7 @@ test('Vaty sees whose seats these are, the count line and the tiles, but not the
 	await expect(readable.getByTestId('seat-project')).toContainText(kubus.name);
 	await expect(readable.getByRole('button', { name: `Karte „${kubus.card}“ öffnen` })).toBeVisible();
 	await expect(readable.getByTestId('seat-since')).toHaveText(/^seit (39|40|41) Min\.$/);
-	await expect(readable.getByTestId('seat-last-sign')).toHaveText(/^zuletzt aktiv \d\d:\d\d$/);
+	await expect(readable.getByTestId('seat-last-sign')).toHaveText(/^zuletzt aktiv (?:\d\d\.\d\d\., )?\d\d:\d\d$/);
 	await expect(readable.getByTestId('seat-deadline')).toContainText('Frist');
 	await expect(readable.getByTestId('seat-job')).toHaveCount(0);
 	await expect(readable.getByTestId('seat-activity')).toHaveText('gerade: job-4711 Startseite');
@@ -323,16 +324,20 @@ test('Vaty: loading, load error with retry, stale note in plain words', async ()
 	await vaty.getByTestId('seats-error').getByRole('button', { name: 'Erneut versuchen' }).click();
 	await expect(vaty.getByTestId('seat-tile')).toHaveCount(5);
 
-	// Stale: the server marks a report older than 15 minutes; here the answer is aged in the browser.
+	// Age a real server response relative to 00:06 in Vaty's local time to exercise the previous-day timestamp.
+	const serverNow = await vaty.evaluate(() => new Date(2026, 11, 9, 0, 6).getTime());
+	const agedAt = (minutes: number) => new Date(serverNow - minutes * MIN).toISOString();
 	await vaty.route('**/v1/seats', async (route) => {
 		const res = await route.fetch();
-		const body = (await res.json()) as { shared: { updatedAt: string; stale: boolean }[] };
+		const body = (await res.json()) as SeatsResponse;
+		body.serverTime = agedAt(0);
 		// Times inside a 47 minutes old report are older still (Abnahme R2, M2).
-		for (const b of body.shared as { updatedAt: string; stale: boolean; seats: { since?: string; lastSign?: string }[] }[]) {
-			Object.assign(b, { updatedAt: at(-47 * MIN), stale: true });
+		for (const b of body.shared ?? []) {
+			b.updatedAt = agedAt(47);
+			b.stale = true;
 			for (const seat of b.seats) {
-				if (seat.since) seat.since = at(-90 * MIN);
-				if (seat.lastSign) seat.lastSign = at(-49 * MIN);
+				if (seat.since) seat.since = agedAt(90);
+				if (seat.lastSign) seat.lastSign = agedAt(49);
 			}
 		}
 		await route.fulfill({ response: res, json: body });
@@ -348,7 +353,7 @@ test('Vaty: loading, load error with retry, stale note in plain words', async ()
 		await expect(vaty.getByTestId('seats-live')).toHaveCount(0);
 		// The age stands once, in the note, not again right above it (Abnahme R3, N2).
 		await expect(vaty.getByTestId('seats-last-report')).toHaveCount(0);
-		await expect(tile(vaty, 'claude-1').getByTestId('seat-last-sign')).toHaveText(/^zuletzt aktiv \d\d:\d\d$/);
+		await expect(tile(vaty, 'claude-1').getByTestId('seat-last-sign')).toHaveText('zuletzt aktiv 08.12., 23:17');
 		await expect(tile(vaty, 'claude-1').getByTestId('seat-since')).toHaveText(/1 Std\./);
 		expect(await textContrast(note.locator('p')), `stale note ${mode}`).toBeGreaterThanOrEqual(4.5);
 		await noOverflow(vaty, `Vaty stale ${width} px ${mode}`);
