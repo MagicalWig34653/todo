@@ -191,3 +191,14 @@ describe('api', () => {
 		expect(audit.calls[0].url).toBe('/v1/settings/brain-mandate/audit');
 	});
 });
+
+describe('card 23CF1A21: new projects join the mandate', () => {
+	it('names the protocol entries of the intake and recognises them', async () => {
+		const { auditKindKey, isAutoInclude } = await import('../src/lib/brainMandate.js');
+		expect(isAutoInclude('mandate.project_auto_added')).toBe(true);
+		expect(isAutoInclude('mandate.project_auto_skipped')).toBe(true);
+		expect(isAutoInclude('mandate.group_added')).toBe(false);
+		expect(auditKindKey('mandate.project_auto_added')).toBe('brainMandate.audit.kind.autoAdded');
+		expect(auditKindKey('mandate.project_auto_skipped')).toBe('brainMandate.audit.kind.autoSkipped');
+	});
+});

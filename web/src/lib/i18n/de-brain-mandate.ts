@@ -1,6 +1,14 @@
 // German strings of the Brain-Vollmacht in "Verbindungen & Vollmacht" (ADR 0032, lib/brainMandate.ts, settings/ConnectionsPage.svelte).
 export const deBrainMandate = {
 
+	'brainMandate.audit.kind.autoAdded': 'Neues Projekt automatisch aufgenommen',
+	'brainMandate.audit.kind.autoSkipped': 'Neues Projekt nicht aufgenommen',
+	'brainMandate.auto.label': 'Neue Projekte automatisch aufnehmen',
+	'brainMandate.auto.hint': 'Jedes neue Projekt von dir (auch eins, das ein Agent anlegt) kommt von selbst in diese Vollmacht. Ausgeschlossene Projekte und alles darunter, was nicht in der Vollmacht ist, bleiben draußen. Jedes Projekt kannst du unten wieder abwählen. Nur du kannst das hier ändern.',
+	'brainMandate.auto.on': 'Neue Projekte kommen von selbst dazu.',
+	'brainMandate.auto.off': 'Neue Projekte kommen nicht von selbst dazu.',
+	'brainMandate.auto.saved': 'Gespeichert: {name} nimmt neue Projekte jetzt automatisch auf.',
+	'brainMandate.auto.savedOff': 'Gespeichert: {name} nimmt neue Projekte nicht mehr automatisch auf.',
 	'brainMandate.audit.kind.groupAdded': 'Projekt durch Gruppe hinzugekommen',
 	'brainMandate.audit.kind.groupRemoved': 'Projekt durch Gruppe weggefallen',
 	'brainMandate.audit.kind.connectionRenewed': 'Verbindung neu angemeldet',

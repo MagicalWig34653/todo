@@ -2016,7 +2016,9 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		/** Gives or overwrites the mandate of that connection only (400 invalid_projects, 404 unknown grant/project, 409 grant_revoked). */
 		putBrainMandate: (grantID: string, projectIDs: string[]) => request<BrainMandate>('PUT', '/settings/brain-mandate', { grantID, projectIDs }),
 		/** ADR 0037: mandate with a rule (groups, "all except"). */
-		putBrainMandateSelection: (grantID: string, sel: Selection) => request<BrainMandate>('PUT', '/settings/brain-mandate', { grantID, ...selectionBody(sel) }),
+		/** `autoIncludeNewProjects` (card 23CF1A21): omitted = the stored switch stays. */
+		putBrainMandateSelection: (grantID: string, sel: Selection, autoIncludeNewProjects?: boolean) =>
+			request<BrainMandate>('PUT', '/settings/brain-mandate', { grantID, ...selectionBody(sel), ...(autoIncludeNewProjects === undefined ? {} : { autoIncludeNewProjects }) }),
 		/** Revokes the mandate of one connection at once; the others stay. Idempotent. */
 		revokeBrainMandate: (grantID: string) => request<void>('DELETE', `/settings/brain-mandate/${encodeURIComponent(grantID)}`),
 		/** Decisions made under the mandate, newest first (at most 200). */

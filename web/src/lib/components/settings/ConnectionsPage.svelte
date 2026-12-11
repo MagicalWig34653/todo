@@ -7,6 +7,7 @@
 	import {
 		MAX_PROJECTS,
 		auditCardParam,
+		isAutoInclude,
 		isGroupChange,
 		auditKindKey,
 		diffMandate,
@@ -78,6 +79,8 @@
 	/** Connection whose revocation waits for confirmation. */
 	let revokeFor = $state<string | null>(null);
 	let showAllAudit = $state(false);
+	/** Card 23CF1A21: switch "new projects join" of the form while granting a first mandate (on by default). */
+	let autoNew = $state(true);
 	let busy = $state(false);
 	let message = $state('');
 	let error = $state<string | null>(null);
@@ -231,6 +234,28 @@
 		}
 		await save();
 	}
+	/** Card 23CF1A21: the switch "new projects join" of an active mandate; saves at once, the project list stays as stored. */
+	async function toggleAuto(m: BrainMandate) {
+		if (inFlight) return;
+		inFlight = true;
+		busy = true;
+		error = null;
+		message = '';
+		const on = !m.autoIncludeNewProjects;
+		const id = m.grantID;
+		try {
+			const saved = await api.putBrainMandateSelection(id, storedSelection(m), on);
+			message = t(on ? 'brainMandate.auto.saved' : 'brainMandate.auto.savedOff', { name: nameOfGrant(saved.grantID, saved.grantName) });
+			messageAt = errorAt = id.toLowerCase();
+			await Promise.all([api.listBrainMandates().then((r) => (mandates = r)), api.listBrainAudit().then((a) => (audit = a))]).catch(() => undefined);
+		} catch (e) {
+			errorAt = id.toLowerCase();
+			error = t(mandateErrorKey(e) ?? 'brainMandate.error.session');
+		} finally {
+			busy = false;
+			inFlight = false;
+		}
+	}
 	async function cancelConfirm() {
 		confirming = false;
 		await tick();
@@ -244,7 +269,7 @@
 		error = null;
 		message = '';
 		try {
-			const saved = await api.putBrainMandateSelection(grantID, $state.snapshot(selection));
+			const saved = await api.putBrainMandateSelection(grantID, $state.snapshot(selection), k === 'first' ? autoNew : undefined);
 			const name = nameOfGrant(saved.grantID, saved.grantName);
 			message = t(k === 'replace' ? 'brainMandate.form.savedChange' : 'brainMandate.form.saved', { name });
 			revokeFor = null;
@@ -428,6 +453,15 @@
 							{#if st === 'revoked' && m.revokedAt}
 								<p class={muted} data-testid="bm-was-revoked">{t('brainMandate.current.wasRevoked', { name, when: formatWhen(m.revokedAt) })}</p>
 							{/if}
+					{#if st === 'active'}
+						<label class="flex min-h-11 items-start gap-3 sm:min-h-0" data-testid="bm-auto">
+							<input type="checkbox" class="mt-1 size-5 shrink-0 sm:size-4" checked={m?.autoIncludeNewProjects === true} disabled={busy} onchange={() => m && toggleAuto(m)} aria-describedby="bm-auto-hint-{id}" data-testid="bm-auto-switch" />
+							<span class="min-w-0">
+								<span class="block font-medium">{t('brainMandate.auto.label')}</span>
+								<span class="text-muted-foreground block text-xs break-words" id="bm-auto-hint-{id}">{m?.autoIncludeNewProjects ? t('brainMandate.auto.on') : t('brainMandate.auto.off')} {t('brainMandate.auto.hint')}</span>
+							</span>
+						</label>
+					{/if}
 					{#if st === 'active' || st === 'recoverable'}
 						<div>
 							{#if rule}<p class="mb-1 font-medium break-words" data-testid="bm-rule">{t(rule.key, { groups: rule.groups, excluded: rule.excluded })}</p>{/if}
@@ -487,6 +521,15 @@
 					</div>
 					<p class="text-muted-foreground text-xs">{t('brainMandate.form.connectionHint')}</p>
 					<form class="flex flex-col gap-4" onsubmit={submit} data-testid="bm-form" novalidate>
+				{#if !changing}
+					<label class="flex min-h-11 items-start gap-3 sm:min-h-0" data-testid="bm-form-auto">
+						<input type="checkbox" class="mt-1 size-5 shrink-0 sm:size-4" bind:checked={autoNew} disabled={busy} aria-describedby="bm-form-auto-hint" data-testid="bm-form-auto-switch" />
+						<span class="min-w-0">
+							<span class="block font-medium">{t('brainMandate.auto.label')}</span>
+							<span class="text-muted-foreground block text-xs break-words" id="bm-form-auto-hint">{t('brainMandate.auto.hint')}</span>
+						</span>
+					</label>
+				{/if}
 				<div class="flex min-w-0 flex-col gap-2">
 					<p class="text-sm font-medium">{t('brainMandate.form.projects')}</p>
 					<p class="text-muted-foreground text-xs">{t('brainMandate.form.projectsHint')}</p>
@@ -606,7 +649,7 @@
 							{@const via = nameOfGrant(a.grantID, mandateFor(mandates, a.grantID)?.grantName)}
 							{@const label = takeoverWithoutProject(a) ? null : auditProjectLabel(a, (id) => labels.get(id.toLowerCase()))}
 							{@const project = label === undefined ? projectName(a.projectID) : label}
-							{@const showTarget = !a.taskID && !isGroupChange(a.kind)}
+							{@const showTarget = !a.taskID && !isGroupChange(a.kind) && !isAutoInclude(a.kind)}
 							{@const targetKey = isTakeover(a.kind) ? 'brainMandate.audit.from' : a.kind === 'connection.request_rejected' ? 'brainMandate.audit.request' : CONNECTION_KINDS.includes(a.kind) ? 'brainMandate.audit.connection' : 'brainMandate.audit.target'}
 							{@const confirmedKey = auditConfirmedKey(a)}
 							{@const twin = auditTwinLabel(a, audit)}
@@ -622,7 +665,7 @@
 								{#if a.addedScopes && a.addedScopes.length > 0}
 									<p class="text-xs break-words" data-testid="bm-audit-scopes">{t('brainMandate.audit.addedScopes', { scopes: scopeList(a.addedScopes) })}</p>
 								{/if}
-								{#if isTakeover(a.kind) || isGroupChange(a.kind)}
+								{#if isTakeover(a.kind) || isGroupChange(a.kind) || isAutoInclude(a.kind)}
 									<p class="break-words">{a.quote}</p>
 								{:else}
 									<blockquote class="border-l-2 pl-2 break-words whitespace-pre-wrap" aria-label={t('brainMandate.audit.quote')}>„{a.quote}“</blockquote>
