@@ -1,5 +1,19 @@
 # Status
 
+## 11.12.2026: Deploy-Vorlage nachgebessert (Karte `7F49288E`, f-30044b8f, Abnahme f-abb8aa1e „Needs changes“)
+
+- Befund → Beleg:
+  - Übernahmeliste ohne `scripts/swarm-deploy.sh` → `docs/DEPLOY-SECRETS.md` „Dateien für die Übernahme“ nach `git diff --name-only 1454d55d~1 HEAD` neu, `swarm-deploy.sh` genannt (3a02cd9d).
+  - `setup.sh` fragte Pfad der `.p8` → fügt jetzt den Text ein (Strg-D); Antwortdatei `APNS_KEY`/`APNS_KEY_FILE`; Tests in `scripts/test-secrets.sh` (rot gegen den alten Stand, dann grün).
+  - Menü „GitHubSchluessel“/`--secret-file` als zweiter Weg → gelöscht; ein Weg: Menü „Geheimnis“ oder `--secret KEY` (stdin). Tests in `scripts/test-settings.sh` (rot gegen den alten Stand, dann grün).
+  - Gescheitertes Update ohne Ursache/Schritt → `scripts/swarm-deploy.sh` `migration_failed_report`; Test „failed migration“ in `scripts/test-update.sh` (erst rot).
+  - „Geheimnis“ erst unter dem ersten Bild → erster Menüeintrag; Test „Geheimnis is the first entry“.
+  - Mitschrift der Menüführung → `docs/belege/deploy-secrets-menue-mitschrift.md` (echtes whiptail im tmux, Docker-Attrappe).
+  - Nits: „not ready yet“ vor „Done“ → eigener Hinweis; Regel 5 in der Doku ohne Zahlenrätsel.
+  - Inventur und Startadresse in die Karte → Text steht in der Schlussmeldung (Todolino hier nicht angemeldet); Inhalt: `docs/DEPLOY-SECRETS.md` „Inventur“ und „Startadresse“.
+- Tests lokal grün: `test-settings` 267/267, `test-secrets` 62/62, `test-update`, `test-deploy-branch`.
+- Offen: Rollout/Rollback im echten Wegwerf-Swarm. Die Colima-VM ist noch voll (`/var/lib/docker` 40G, 0 frei, 261 namenlose Volumes = 25,9 GB); `docker volume prune` hat der Auto-Modus verweigert, Rückfrage ans Brain gestellt. Erst danach: dind-Swarm, `setup.sh`, Rotation, `update.sh`, Rollback, Mitschrift in `docs/belege/deploy-secrets-wegwerf-swarm.md` ergänzen.
+
 ## 11.12.2026: E2E-Wackler `recurrence-rules:348`, `deletion-bundles:264`, `deploy-variant-a:17` (Karten `FA62133B`, `BDA44C1F`, `53A2C353`, f-16a0547d)
 
 - `recurrence-rules` (Ursache gefunden, behoben): Läuft der Live-Refresh der Karte während eines Speicherns (`TaskPlanning.svelte`), übersprang die Antwort des Speicherns das Nachziehen der Merge-Basis (`my !== loadSeq`). Das nächste Speichern sah dann `Basis alt / lokal neu / Server neu`, meldete „zwischenzeitlich geändert“ und sendete nichts: der zweite Wochentag (Lauf 48030762520) bzw. der Monatstag ging verloren. Jetzt wird die gespeicherte Antwort in diesem Fall per `sync(saved)` eingemischt.
