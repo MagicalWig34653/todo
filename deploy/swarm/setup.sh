@@ -8,7 +8,7 @@
 #   --answers-file FILE  KEY=VALUE answers (same names as in the env file, plus the secret values DB_PASSWORD,
 #                        BOOTSTRAP_TOKEN, only with ATTACHMENT_STORAGE=s3 also S3_ACCESS_KEY and S3_SECRET_KEY,
 #                        optionally APPLE_TEAM_ID/APPLE_BUNDLE_IDS, push: APNS_ENABLED=true, APNS_KEY_ID, APNS_TEAM_ID,
-#                        APNS_TOPIC, APNS_ENVIRONMENT and APNS_KEY_SOURCE (path of the .p8 file; only used to create the secret),
+#                        APNS_TOPIC, APNS_ENVIRONMENT and the secret value APNS_KEY (the .p8 text) or APNS_KEY_FILE (automation only),
 #                        settings key: SETTINGS_KEY_ENABLED=true, SETTINGS_KEY_SECRET and optionally the secret value SETTINGS_KEY (else random),
 #                        mail: MAIL_ENABLED=true, SMTP_HOST, SMTP_SECURITY, SMTP_PORT, SMTP_USER, MAIL_FROM, MAIL_FROM_NAME and the
 #                        secret value SMTP_PASSWORD (or SMTP_PASSWORD_FILE),
@@ -187,9 +187,9 @@ valid_aasa() {
 }
 valid_keyid() { [[ "$1" =~ ^[A-Z0-9]{10}$ ]] || bad "Key-ID: 10 Zeichen A-Z0-9 (steht im Developer Portal neben dem Schlüssel)"; }
 valid_apnsenv() { [[ "$1" == production || "$1" == sandbox ]] || bad "production (TestFlight/App Store) oder sandbox (Debug-Builds)"; }
-valid_p8() {
-  if [ -n "$1" ] && [ -r "$1" ] && grep -q 'BEGIN PRIVATE KEY' "$1"; then return 0; fi
-  bad "lesbare .p8-Datei (beginnt mit -----BEGIN PRIVATE KEY-----) angeben"
+valid_p8() { # the pasted .p8 text
+  case "$1" in *"-----BEGIN PRIVATE KEY-----"*"-----END PRIVATE KEY-----"*) return 0 ;; esac
+  bad "der Text der .p8-Datei (von -----BEGIN PRIVATE KEY----- bis -----END PRIVATE KEY-----)"
 }
 valid_smtpsec() { [[ "$1" == starttls || "$1" == tls ]] || bad "starttls (Port 587) oder tls (Port 465); unverschlüsselt ist im Swarm nicht vorgesehen"; }
 valid_mailaddr() { [[ "$1" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$ ]] || bad "Absenderadresse wie todolino@example.org"; }
@@ -220,6 +220,24 @@ prompt_secret() {
     [ "$a" = "$b" ] && { SECRET_VALUE="$a"; return 0; }
     echo "  Eingaben stimmen nicht überein" >&2
   done
+}
+
+# paste_pem LABEL -> multi-line value in SECRET_VALUE: hidden paste, ends with Ctrl-D (or a line END).
+paste_pem() {
+  local line text=""
+  printf '%s einfügen (Zeilen von -----BEGIN bis -----END), danach Strg-D. Die Eingabe wird nicht angezeigt:\n' "$1" >&2
+  while IFS= read -rs line; do
+    line="${line%$'\r'}"; [ "$line" != END ] || break
+    text+="$line"$'\n'
+  done
+  SECRET_VALUE="${text%$'\n'}"
+}
+# Value of a multi-line secret (.p8) from the answers/environment: <KEY> or <KEY>_FILE; empty when none.
+provided_pem() {
+  local key="$1" v f
+  f="$(get "${key}_FILE" '')"; if [ -n "$f" ]; then [ -r "$f" ] || die "${key}_FILE nicht lesbar: $f"; cat "$f"; return; fi
+  v="A_$key"; if [ -n "${!v-}" ]; then printf '%s' "${!v}"; return; fi
+  v="SETUP_$key"; if [ -n "${!v-}" ]; then printf '%s' "${!v}"; return; fi
 }
 
 # ---------------------------------------------------------------- Step 1: preflight
@@ -382,7 +400,7 @@ lookup APNS_ENABLED ''; push_src="$SRC"
 if [ "$NONINTERACTIVE" = 1 ] || [ "$push_src" = answer ] || [ "$push_src" = env ] || { [ "$REUSE" = 1 ] && [ "$push_src" = existing ]; }; then
   [ "$(get APNS_ENABLED 'false')" = true ] && APNS_ENABLED=true || APNS_ENABLED=false
 elif confirm "Push aktivieren?" "$APNS_ENABLED_DEFAULT"; then APNS_ENABLED=true; else APNS_ENABLED=false; fi
-APNS_KEY_ID=""; APNS_TEAM_ID=""; APNS_TOPIC=""; APNS_ENVIRONMENT=""; APNS_KEY_SECRET=""; APNS_KEY_SOURCE=""
+APNS_KEY_ID=""; APNS_TEAM_ID=""; APNS_TOPIC=""; APNS_ENVIRONMENT=""; APNS_KEY_SECRET=""; SV_APNS_KEY=""
 if [ "$APNS_ENABLED" = true ]; then
   ask APNS_KEY_ID "APNs Key-ID" "$(get APNS_KEY_ID '')" valid_keyid \
     "Developer Portal > Certificates, Identifiers & Profiles > Keys: die Key-ID des Schlüssels mit APNs-Berechtigung."
@@ -398,11 +416,17 @@ if [ "$APNS_ENABLED" = true ]; then
     say "Secret '$APNS_KEY_SECRET' existiert bereits und bleibt unverändert."
   else
     SS_APNS=create
-    if [ "$DRY" = 1 ] && [ -z "$(get APNS_KEY_SOURCE '')" ]; then
-      APNS_KEY_SOURCE="(Trockenlauf: Pfad der .p8-Datei wird erst im echten Lauf abgefragt)"
+    SV_APNS_KEY="$(provided_pem APNS_KEY)"
+    if [ -n "$SV_APNS_KEY" ]; then valid_p8 "$SV_APNS_KEY" || die "APNS_KEY: ungültig"
+    elif [ "$DRY" = 1 ]; then SV_APNS_KEY="dry-run-placeholder"
+    elif [ "$NONINTERACTIVE" = 1 ]; then die "kein Wert für APNS_KEY (der Text der .p8-Datei; APNS_KEY oder APNS_KEY_FILE in der Antwortdatei)"
     else
-      ask APNS_KEY_SOURCE "Pfad der .p8-Datei (AuthKey_XXXXXXXXXX.p8)" "$(get APNS_KEY_SOURCE '')" valid_p8 \
-        "Die Datei wird nur in das Swarm-Secret übernommen, nicht kopiert. Danach aus Downloads/Backup-Ordnern entfernen und sicher (Passwortmanager) archivieren."
+      printf '\nÖffne die .p8-Datei von Apple in einem Editor, kopiere den ganzen Text und füge ihn gleich hier ein. Es wird kein Dateipfad gebraucht.\n'
+      while :; do
+        paste_pem "Der .p8-Schlüssel"
+        valid_p8 "$SECRET_VALUE" && break
+      done
+      SV_APNS_KEY="$SECRET_VALUE"; SECRET_VALUE=""
     fi
   fi
 fi
@@ -570,7 +594,7 @@ for key in $SECRET_KEYS; do
   printf 'Secret %-28s %s\n' "$(secret_name "$key")" "$st"
 done
 if [ "$APNS_ENABLED" = true ]; then
-  printf 'Secret %-28s %s\n' "$APNS_KEY_SECRET" "$([ "${SS_APNS:-}" = exists ] && echo 'vorhanden, bleibt unverändert' || echo 'wird aus der .p8-Datei angelegt')"
+  printf 'Secret %-28s %s\n' "$APNS_KEY_SECRET" "$([ "${SS_APNS:-}" = exists ] && echo 'vorhanden, bleibt unverändert' || echo 'wird aus dem eingefügten Schlüssel angelegt')"
 fi
 echo "Danach: Migration (scripts/swarm-deploy.sh), Rolling Update, Health- und AASA-Prüfung."
 echo "Sichern Sie vor einem Update einer bestehenden Installation die Datenbank (scripts/backup-db.sh)."
@@ -666,7 +690,7 @@ if [ "$DRY" = 1 ]; then
     [ "${!status}" = exists ] || echo "  docker secret create $(secret_name "$key") -   (Wert nicht angezeigt)"
   done
   if [ "$APNS_ENABLED" = true ] && [ "${SS_APNS:-}" != exists ]; then
-    echo "  docker secret create $APNS_KEY_SECRET <APNS_KEY_SOURCE>   (.p8-Inhalt nicht angezeigt)"
+    echo "  docker secret create $APNS_KEY_SECRET -   (.p8-Inhalt nicht angezeigt)"
   fi
   echo "  scripts/swarm-deploy.sh   (STACK=$TODO_STACK, Migration, danach Rollout mit $BACKEND_REPLICAS Replikaten)"
   echo "  Rollout abwarten, GET $RP_ORIGIN/health/ready und /.well-known/apple-app-site-association prüfen"
@@ -687,8 +711,8 @@ done
 if [ "$APNS_ENABLED" = true ] && [ "${SS_APNS:-}" = create ]; then
   if secret_exists "$APNS_KEY_SECRET"; then say "Secret '$APNS_KEY_SECRET' wurde inzwischen angelegt, unverändert gelassen."
   else
-    docker secret create "$APNS_KEY_SECRET" "$APNS_KEY_SOURCE" >/dev/null
-    say "Secret '$APNS_KEY_SECRET' angelegt. Die Datei $APNS_KEY_SOURCE kann jetzt aus Downloads/Backup-Ordnern entfernt werden."
+    printf '%s\n' "$SV_APNS_KEY" | docker secret create "$APNS_KEY_SECRET" - >/dev/null
+    say "Secret '$APNS_KEY_SECRET' angelegt. Die .p8-Datei von Apple kann jetzt aus Downloads/Backup-Ordnern entfernt und sicher (Passwortmanager) archiviert werden."
   fi
 fi
 if [ "$GENERATED_TOKEN" = 1 ]; then
@@ -704,6 +728,7 @@ if [ "$GENERATED_TOKEN" = 1 ]; then
 EOF
 fi
 for key in $SECRET_KEYS; do printf -v "SV_$key" '%s' ''; done
+SV_APNS_KEY=""
 
 if [ "$NO_DEPLOY" = 1 ]; then
   say "--no-deploy: Env-Datei und Secrets sind bereit. Deploy später mit: set -a; . $ENV_FILE; set +a; STACK=$TODO_STACK $REPO_ROOT/scripts/swarm-deploy.sh"
