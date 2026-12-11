@@ -1,5 +1,13 @@
 # Status
 
+## 11.12.2026: Vollmacht nimmt neue Projekte automatisch auf (Karte `23CF1A21`, f-dfa0a4ec)
+
+- Ziel: Linos „Ich will mich nicht immer neu anmelden“ (8.12.): neue Projekte, auch per `create_project` von Agenten angelegte, stehen ohne Zutun in der Vollmacht, wenn die Person es eingeschaltet hat. Nur Server und PWA; Apple-App unverändert.
+- Stand (Branch `k1/vollmacht-auto-23cf1a21`, PR offen, **nicht gemergt**, Review bei Lino, kein Deploy): Schalter `brain_mandates.auto_include` (Standard aus), Aufnahme in `PlanningOperations.createProject` mit Ahnenprüfung, Protokoll `mandate.project_auto_added|skipped`, PWA-Schalter (Zeile und Erteilen-Formular), Neuanmeldung nimmt den Schalter mit. ADR 0032 Nachtrag 11.12.2026 mit Sicherheitsprüfung, `docs/entscheidungen.md`, Vertrag `connections` 1.14.0.
+- Tests: `BrainMandateAutoIncludeTests` (11) und `OAuthTakeoverTests.testTakeoverKeepsTheSwitchForNewProjects` erst rot (SQLite: 9 von 9 Tests der ersten Fassung rot bzw. nicht kompilierbar, Takeover-Test mit entfernter Zeile rot), dann grün; MariaDB (`TODO_TEST_DB`, `--no-parallel`, Filter BrainMandate|ProjectGroup|ConnectionProjectsByMandate|OAuthTakeover): 105 Tests grün; vitest 1389; E2E `brain-mandate-auto` (5), `brain-mandate` (10), `mandate-relogin` (7), `project-groups` (9) grün. Bilder: `docs/screenshots/vollmacht-auto/` (390 px und Desktop, hell und dunkel).
+- Offen/Grenzen: Der Grant der Verbindung bekommt neue Projekte weiterhin nicht von selbst (ADR 0037 Punkt 4). Die bestehende Vollmacht schaltet Lino einmal in der PWA ein.
+- Nächster Schritt: Review durch Lino, nach Freigabe mergen (nicht durch den Agenten).
+
 ## 11.12.2026: Deploy-Vorlage nachgebessert (Karte `7F49288E`, f-30044b8f, Abnahme f-abb8aa1e „Needs changes“)
 
 - Befund → Beleg:

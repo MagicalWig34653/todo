@@ -331,6 +331,9 @@ extension BrainMandateService {
                 m.updatedAt = Date()
                 try await m.save(on: tx)
             }
+            // A full mandate logs the refusal once a day, so an agent creating projects in a loop cannot flood the protocol.
+            if full, try await BrainConnectionAudit.query(on: tx).filter(\.$mandateID == m.requireID()).filter(\.$kind == "mandate.project_auto_skipped")
+                .filter(\.$createdAt > Date().addingTimeInterval(-86_400)).first() != nil { continue }
             let row = BrainConnectionAudit()
             row.mandateID = try m.requireID(); row.userID = userID; row.grantID = m.grantID; row.targetGrantID = m.grantID
             row.kind = full ? "mandate.project_auto_skipped" : "mandate.project_auto_added"; row.projectID = projectID; row.createdAt = Date()

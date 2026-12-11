@@ -163,6 +163,23 @@ final class BrainMandateAutoIncludeTests: XCTestCase {
         }
     }
 
+    func testFullMandateRefusesWithOneProtocolRowPerDay() async throws {
+        try await run { e in
+            try await mandate(e, projects: [e.p1], auto: true)
+            let found = try await BrainMandate.query(on: e.f.test.app.db).first()
+            let row = try XCTUnwrap(found)
+            // Fill the list up to the limit with the person's own (deleted-free) ids: the limit counts entries, not readability.
+            row.explicitProjects = [e.p1] + (1..<BrainMandateLimits.maxProjects).map { _ in UUID() }
+            try await row.save(on: e.f.test.app.db)
+            let a = try await newProject(e, "Zu viel 1"); let b = try await newProject(e, "Zu viel 2")
+            let projects = try await explicit(e)
+            XCTAssertFalse(projects.contains(a) || projects.contains(b))
+            let rows = (try await rest(e, .GET, "/v1/settings/brain-mandate/audit")).body?["items"] as? [[String: Any]] ?? []
+            XCTAssertEqual(rows.filter { $0["kind"] as? String == "mandate.project_auto_skipped" }.count, 1)
+            XCTAssertTrue(rows.filter { $0["kind"] as? String == "mandate.project_auto_added" }.isEmpty)
+        }
+    }
+
     func testProjectOfAnotherOwnerNeverJoins() async throws {
         try await run { e in
             try await mandate(e, projects: [e.p1], auto: true)
