@@ -20,15 +20,20 @@ Das ist die **Vorlage** für Fleet, Formular-Backend, lab-hub, newsletter und Ti
      (`ALTER USER … IDENTIFIED BY …`); die Meldung nach der Eingabe sagt das.
    - Konfigurationsschlüssel: wird nicht getippt und nicht stillschweigend rotiert (gespeicherte Geheimnisse wären sonst unlesbar), Ablauf in
      `docs/KONFIGURATION.md`.
-4. **Ausnahme Dateien**: GitHub-App-`.pem` und APNs-`.p8` sind mehrzeilige Dateien. Sie gehen per stdin (`settings.sh --secret APNS_KEY < AuthKey.p8`),
-   per Einfügen im Menü „Geheimnis“ (Strg-D beendet) oder aus einer Datei (`--secret-file KEY=PFAD`, Datei danach löschen). `setup.sh` fragt für die
-   `.p8` weiter den Pfad (die Datei kommt von Apple als Download); leer lassen und später einfügen geht über `settings.sh`.
+4. **Mehrzeilige Schlüssel (.pem, .p8)** werden eingefügt, nie als Pfad angegeben: `setup.sh` bittet beim Push darum, den Text der `.p8`-Datei einzufügen
+   (verdeckt, Strg-D beendet); im Menü „Geheimnis“ geht dasselbe für `GITHUB_APP_PRIVATE_KEY` und `APNS_KEY`; auf der Kommandozeile per stdin
+   (`settings.sh --secret APNS_KEY < AuthKey.p8`). Das Client-Secret der GitHub-App ist eine Zeile und wird wie ein Passwort eingetippt. Es gibt keine
+   Option „aus Datei mit Pfad“ mehr (`--secret-file` und der Menüpunkt „GitHubSchluessel“ sind entfernt, ein Weg statt zwei). Nur für Automatisierung
+   liest `setup.sh --non-interactive` den `.p8`-Text aus `APNS_KEY` oder `APNS_KEY_FILE` der Antwortdatei.
 5. **Halb fertige Einrichtung** meldet sich in Klartext statt `parameter null or not set`:
    `Einrichtung unvollständig (DB_HOST, RP_ID fehlen in <Datei>): zuerst deploy/swarm/setup.sh ausführen, es übernimmt die vorhandenen Werte und ergänzt die fehlenden.`
    `update.sh` prüft das vor jedem Registry-Aufruf (Werte und Swarm-Secrets), `settings.sh` vor Secret-Änderungen und „Anwenden“, `setup.sh` zeigt es
    beim Start und fragt nur nach dem Fehlenden. Optionen ohne Wert (`--tag` ohne Tag) melden `Fehler: --tag braucht einen Wert (siehe --help).`
-   Die `${…:?…}`-Prüfungen der Stack-Dateien haben deutsche Texte mit derselben Handlungsanweisung (Option: 7 in settings.sh, 4 in setup.sh, 3 in update.sh
-   über `need_value`; Stack-Dateien: 13).
+   Die `${…:?…}`-Prüfungen der Stack-Dateien haben deutsche Texte mit derselben Handlungsanweisung. Dasselbe gilt für Optionen ohne Wert
+   (`need_value` in `settings.sh`, `setup.sh` und `update.sh`).
+6. **Gescheiterte Migration** sagt, was passiert ist, zeigt die letzten Zeilen der Migration und nennt den nächsten Schritt: Passwort im Datenbankserver und im
+   Secret auf denselben Wert bringen (`ALTER USER …`, `settings.sh --secret DB_PASSWORD`), dann `update.sh` erneut starten. Es wurde dann nichts ausgerollt.
+7. **Menü `settings.sh`**: „Geheimnis“ steht als erster Eintrag im ersten Bild.
 
 ## Inventur der Variablen (Env-Datei, Menü, Secret-Liste)
 
@@ -50,10 +55,10 @@ Werte werden beim ersten Start unverändert übernommen, `settings.sh --check` w
 | MAIL_ENABLED, SMTP_HOST, SMTP_SECURITY, SMTP_PORT, SMTP_USER, MAIL_FROM, MAIL_FROM_NAME | Oberfläche (setup schreibt bei Mail an) | |
 | SMTP_PASSWORD | Geheimnis, eingeben | `--secret SMTP_PASSWORD` |
 | APNS_ENABLED, APNS_KEY_ID, APNS_TEAM_ID, APNS_TOPIC, APNS_ENVIRONMENT | Oberfläche (setup schreibt bei Push an) | |
-| APNS_KEY (.p8) | Geheimnis, Datei | stdin, Einfügen oder Pfad (siehe Ausnahme) |
+| APNS_KEY (.p8) | Geheimnis, mehrzeilig | Einfügen im Setup oder Menü, oder stdin (Regel 4) |
 | GITHUB_APP_ENABLED, _ID, _SLUG, _CLIENT_ID | .env (settings.sh) | Overlay `stack.github.yaml` hängt davon ab |
 | GITHUB_APP_INSTALLATION_ID, GITHUB_APP_REPOSITORIES | Altlast | nur Übergang für die eigenen Repositories ohne PWA (steht so im Beispiel) |
-| GITHUB_APP_PRIVATE_KEY (.pem), GITHUB_APP_CLIENT_SECRET | Geheimnis | `--secret`, Menü oder `--secret-file` |
+| GITHUB_APP_PRIVATE_KEY (.pem), GITHUB_APP_CLIENT_SECRET | Geheimnis | `--secret` (stdin) oder Menü „Geheimnis“ |
 | ANTHROPIC_KEY_ENABLED, OPENAI_TTS_ENABLED, TODO_TTS_MONTHLY_LIMIT_CENTS | .env | binden Overlays ein |
 | ANTHROPIC_KEY (Server: ANTHROPIC_API_KEY), OPENAI_KEY (OPENAI_API_KEY) | Geheimnis, eingeben | `--secret ANTHROPIC_KEY` / `OPENAI_KEY`; mit `*_ENABLED=true` |
 | BOOTSTRAP_TOKEN | Zufall, automatisch | `setup.sh`, hex 32 Byte, einmal angezeigt |
@@ -73,10 +78,24 @@ unverändert (reservierte Präfixe `v1`, `mcp`, `oauth`, `.well-known`, `health`
 
 ## Dateien für die Übernahme in die anderen Projekte
 
-Neu: `deploy/swarm/secrets.sh` (Helfer: `sec_next_name`, `sec_retire_add/run`, `env_incomplete_report`, `env_missing_secrets_report`, `need_value`, Zufallswerte),
-`scripts/test-secrets.sh`, diese Datei.
-Geändert: `deploy/swarm/setup.sh`, `settings.sh`, `update.sh`, `stack.yaml`, `stack.*.yaml` (deutsche `:?`-Texte), `stack.env.example` (Kommentare),
-`.github/workflows/ci.yml` (Test-Schritt), `.github/workflows/deploy-branch.yml` (Dateiliste enthält `secrets.sh`),
-`scripts/test-settings.sh`, `scripts/test-update.sh` (Fixtures: vollständige Env-Datei; `--secret-file` rotiert statt abzulehnen).
+Stand: Diff `1454d55d~1..HEAD` (alle Änderungen der Vorlage, auch der Nachbesserung). Jede Datei einzeln übernehmen; ohne `scripts/swarm-deploy.sh` scheitert
+jede Rotation an der Migration (der Migrationsdienst bekäme das neue Secret nicht).
+
+Neu:
+- `deploy/swarm/secrets.sh` (Helfer: `sec_next_name`, `sec_retire_add/run`, `env_incomplete_report`, `env_missing_secrets_report`, `need_value`, Zufallswerte)
+- `scripts/test-secrets.sh`
+- `docs/DEPLOY-SECRETS.md` (diese Datei), `docs/belege/deploy-secrets-wegwerf-swarm.md` (Mitschrift)
+
+Geändert:
+- `deploy/swarm/setup.sh`, `deploy/swarm/settings.sh`, `deploy/swarm/update.sh`
+- `scripts/swarm-deploy.sh` (rotierte Secrets vor der Migration an den Migrationsdienst; deutsche Fehlermeldung bei gescheiterter Migration)
+- `deploy/swarm/stack.yaml`, `stack.github.yaml`, `stack.mail.yaml`, `stack.pinned.yaml`, `stack.push.yaml`, `stack.s3.yaml`, `stack.settings-previous.yaml` (deutsche `:?`-Texte)
+- `deploy/swarm/stack.env.example` (Kommentare)
+- `.github/workflows/ci.yml` (Test-Schritt), `.github/workflows/deploy-branch.yml` (Dateiliste enthält `secrets.sh`)
+- `scripts/test-settings.sh`, `scripts/test-update.sh` (Fixtures: vollständige Env-Datei; Rotation; gescheiterte Migration)
+- `docs/ENTSCHEIDUNGEN.md`, `docs/STATUS.md` (nur Todolino-eigene Doku, nicht übernehmen)
+
+Gegenprobe vor der Übernahme: `git diff --name-only 1454d55d~1 HEAD` im Todolino-Repository und jede Zeile gegen diese Liste abhaken.
+
 Projektspezifisch anzupassen: Liste der Pflichtwerte in `env_incomplete_report`, Secret-Namen in `env_missing_secrets_report` und `secret_ref`/`SECRET_INPUT_KEYS`
 in `settings.sh`, Zufallsschlüssel in `setup.sh` (Fleet: `FLEET_TOTP_SECRET` gehört in die Zufallsliste).

@@ -461,55 +461,57 @@ check "no whiptail/dialog: clear message, exit 1" bash -c "[ $rc -eq 1 ] && grep
 out="$( cd "$DIR" && PATH="$nowt" "$nowt/bash" ./settings.sh --env "$ENVF" --list 2>&1 )"; rc=$?
 check "no whiptail/dialog: the CLI still works" eq "$rc" 0
 
-# ------------------------------------------------------------- --secret-file (GitHub App: private key and client secret)
+# ------------------------------------------------------------- --secret via stdin (GitHub App: private key and client secret)
 PEMBODY="TESTPEMBODY$(printf 'B%.0s' $(seq 1 40))"
 PEM="$WORK/app.private-key.pem"
 printf -- '-----BEGIN RSA PRIVATE KEY-----\n%s\n-----END RSA PRIVATE KEY-----\n' "$PEMBODY" > "$PEM"
 CLIENTVALUE="clientsecret0123456789abcdef0123456789ab"
 printf '%s\n' "$CLIENTVALUE" > "$WORK/client-secret.txt"
 fresh; before="$(sha)"
-out="$(S --secret-file "GITHUB_APP_PRIVATE_KEY=$PEM" 2>&1)"; rc=$?
-check "secret-file key: exit 0" eq "$rc" 0
-check "secret-file key: the Swarm secret todo_github_app_key holds the file byte for byte" cmp -s "$WORK/secrets/todo_github_app_key" "$PEM"
-check "secret-file key: docker secret create reads stdin ('-')" grep -qx 'docker secret create todo_github_app_key -' "$WORK/log.docker"
-check "secret-file key: the key is neither in the output nor in a docker argument" bash -c "! grep -qF '$PEMBODY' <<< \"\$1\" && ! grep -qF '$PEMBODY' '$WORK/log.docker'" _ "$out"
-check "secret-file key: the env file is unchanged and nothing holds the key" bash -c "[ '$(sha)' = '$before' ] && ! grep -rqF '$PEMBODY' '$WORK/envdir'"
-check "secret-file key: says to delete the file, nothing rolled out" bash -c "grep -q 'löschen' <<< \"\$1\" && [ ! -s '$WORK/log.rollout' ] && [ -f '$PEM' ]" _ "$out"
+out="$(S --secret GITHUB_APP_PRIVATE_KEY < "$PEM" 2>&1)"; rc=$?
+check "secret via stdin key: exit 0" eq "$rc" 0
+check "secret via stdin key: the Swarm secret todo_github_app_key holds the file byte for byte" cmp -s "$WORK/secrets/todo_github_app_key" "$PEM"
+check "secret via stdin key: docker secret create reads stdin ('-')" grep -qx 'docker secret create todo_github_app_key -' "$WORK/log.docker"
+check "secret via stdin key: the key is neither in the output nor in a docker argument" bash -c "! grep -qF '$PEMBODY' <<< \"\$1\" && ! grep -qF '$PEMBODY' '$WORK/log.docker'" _ "$out"
+check "secret via stdin key: the env file is unchanged and nothing holds the key" bash -c "[ '$(sha)' = '$before' ] && ! grep -rqF '$PEMBODY' '$WORK/envdir'"
+check "secret via stdin key: nothing rolled out, the file is not touched" bash -c "[ ! -s '$WORK/log.rollout' ] && [ -f '$PEM' ]" _ "$out"
 : > "$WORK/log.docker"; printf -- '-----BEGIN PRIVATE KEY-----\nother\n-----END PRIVATE KEY-----\n' > "$WORK/other.pem"
-out="$(S --secret-file "GITHUB_APP_PRIVATE_KEY=$WORK/other.pem" 2>&1)"; rc=$?
-check "secret-file again: an existing secret is rotated under a new versioned name, the old one stays" bash -c "[ $rc -eq 0 ] && cmp -s '$WORK/secrets/todo_github_app_key' '$PEM' && cmp -s '$WORK/secrets/todo_github_app_key_v2' '$WORK/other.pem' && grep -qx 'GITHUB_APP_KEY_SECRET=todo_github_app_key_v2' '$ENVF' && grep -qx todo_github_app_key '$ENVF.retire'"
-out="$(S --set GITHUB_APP_KEY_SECRET=gh_key_v2 --secret-file "GITHUB_APP_PRIVATE_KEY=$WORK/other.pem" 2>&1)"; rc=$?
-check "secret-file with a new name in the same call: secret created and name saved" bash -c "[ $rc -eq 0 ] && cmp -s '$WORK/secrets/gh_key_v2' '$WORK/other.pem' && grep -qx 'GITHUB_APP_KEY_SECRET=gh_key_v2' '$ENVF'"
+out="$(S --secret GITHUB_APP_PRIVATE_KEY < "$WORK/other.pem" 2>&1)"; rc=$?
+check "secret via stdin again: an existing secret is rotated under a new versioned name, the old one stays" bash -c "[ $rc -eq 0 ] && cmp -s '$WORK/secrets/todo_github_app_key' '$PEM' && cmp -s '$WORK/secrets/todo_github_app_key_v2' '$WORK/other.pem' && grep -qx 'GITHUB_APP_KEY_SECRET=todo_github_app_key_v2' '$ENVF' && grep -qx todo_github_app_key '$ENVF.retire'"
+out="$(S --set GITHUB_APP_KEY_SECRET=gh_key_v2 --secret GITHUB_APP_PRIVATE_KEY < "$WORK/other.pem" 2>&1)"; rc=$?
+check "secret via stdin with a new name in the same call: secret created and name saved" bash -c "[ $rc -eq 0 ] && cmp -s '$WORK/secrets/gh_key_v2' '$WORK/other.pem' && grep -qx 'GITHUB_APP_KEY_SECRET=gh_key_v2' '$ENVF'"
 fresh
-out="$(S --secret-file "GITHUB_APP_CLIENT_SECRET=$WORK/client-secret.txt" 2>&1)"; rc=$?
-check "secret-file client secret: stored without the line break" bash -c "[ $rc -eq 0 ] && [ \"\$(cat '$WORK/secrets/todo_github_app_client_secret')\" = '$CLIENTVALUE' ] && [ \$(wc -c < '$WORK/secrets/todo_github_app_client_secret') -eq ${#CLIENTVALUE} ]"
-check "secret-file client secret: never printed or passed as argument" bash -c "! grep -qF '$CLIENTVALUE' <<< \"\$1\" && ! grep -qF '$CLIENTVALUE' '$WORK/log.docker'" _ "$out"
+out="$(S --secret GITHUB_APP_CLIENT_SECRET < "$WORK/client-secret.txt" 2>&1)"; rc=$?
+check "secret via stdin client secret: stored without the line break" bash -c "[ $rc -eq 0 ] && [ \"\$(cat '$WORK/secrets/todo_github_app_client_secret')\" = '$CLIENTVALUE' ] && [ \$(wc -c < '$WORK/secrets/todo_github_app_client_secret') -eq ${#CLIENTVALUE} ]"
+check "secret via stdin client secret: never printed or passed as argument" bash -c "! grep -qF '$CLIENTVALUE' <<< \"\$1\" && ! grep -qF '$CLIENTVALUE' '$WORK/log.docker'" _ "$out"
 fresh
 cp "$PEM" "$WORK/repo/rel.pem"
-( cd "$WORK/repo" && $TMO deploy/swarm/settings.sh --env "$ENVF" --secret-file "GITHUB_APP_PRIVATE_KEY=rel.pem" ) >"$WORK/out" 2>&1; rc=$?
-check "secret-file: a relative path is read from the caller's directory" bash -c "[ $rc -eq 0 ] && cmp -s '$WORK/secrets/todo_github_app_key' '$PEM'"
+( cd "$WORK/repo" && $TMO deploy/swarm/settings.sh --env "$ENVF" --secret GITHUB_APP_PRIVATE_KEY < "rel.pem" ) >"$WORK/out" 2>&1; rc=$?
+check "secret via stdin: a relative path is read from the caller's directory" bash -c "[ $rc -eq 0 ] && cmp -s '$WORK/secrets/todo_github_app_key' '$PEM'"
 fresh; before="$(sha)"
 printf -- '-----BEGIN PUBLIC KEY-----\nabc\n-----END PUBLIC KEY-----\n' > "$WORK/public.pem"
 : > "$WORK/empty"; printf 'line one\nline two\n' > "$WORK/two-lines"; printf 'with a space in the value here\n' > "$WORK/spaced"
 { cat "$PEM"; head -c 20000 /dev/zero | tr '\0' x; } > "$WORK/huge.pem"; mkdir -p "$WORK/adir"
 for bad in public.pem empty two-lines huge.pem nothing-here adir client-secret.txt; do
-  S --secret-file "GITHUB_APP_PRIVATE_KEY=$WORK/$bad" >"$WORK/out" 2>&1; rc=$?
-  check "secret-file key: $bad is refused, nothing created, file unchanged, content not echoed" bash -c "[ $rc -ne 0 ] && [ -z \"\$(ls '$WORK/secrets')\" ] && [ '$(sha)' = '$before' ] && ! grep -qF -e 'line two' -e '$CLIENTVALUE' -e '$PEMBODY' '$WORK/out'"
+  S --secret GITHUB_APP_PRIVATE_KEY < "$WORK/$bad" >"$WORK/out" 2>&1; rc=$?
+  check "secret via stdin key: $bad is refused, nothing created, file unchanged, content not echoed" bash -c "[ $rc -ne 0 ] && [ -z \"\$(ls '$WORK/secrets')\" ] && [ '$(sha)' = '$before' ] && ! grep -qF -e 'line two' -e '$CLIENTVALUE' -e '$PEMBODY' '$WORK/out'"
 done
 for bad in "$PEM" "$WORK/two-lines" "$WORK/spaced" "$WORK/empty"; do
-  S --secret-file "GITHUB_APP_CLIENT_SECRET=$bad" >"$WORK/out" 2>&1; rc=$?
-  check "secret-file client secret: ${bad##*/} is refused" bash -c "[ $rc -ne 0 ] && [ -z \"\$(ls '$WORK/secrets')\" ]"
+  S --secret GITHUB_APP_CLIENT_SECRET < "$bad" >"$WORK/out" 2>&1; rc=$?
+  check "secret via stdin client secret: ${bad##*/} is refused" bash -c "[ $rc -ne 0 ] && [ -z \"\$(ls '$WORK/secrets')\" ]"
 done
-S --secret-file "DB_PASSWORD=$WORK/client-secret.txt" >"$WORK/out" 2>&1; rc=$?
-check "secret-file: other keys are refused" bash -c "[ $rc -ne 0 ] && [ -z \"\$(ls '$WORK/secrets')\" ] && grep -q 'GITHUB_APP_PRIVATE_KEY' '$WORK/out'"
-STUB_SWARM=worker S --secret-file "GITHUB_APP_PRIVATE_KEY=$PEM" >"$WORK/out" 2>&1; rc=$?
-check "secret-file: not a swarm manager: error, nothing created" bash -c "[ $rc -ne 0 ] && [ -z \"\$(ls '$WORK/secrets')\" ] && grep -qi 'manager' '$WORK/out'"
-STUB_CREATE_FAIL=1 S --secret-file "GITHUB_APP_PRIVATE_KEY=$PEM" >"$WORK/out" 2>&1; rc=$?
-check "secret-file: docker secret create fails: error without the key" bash -c "[ $rc -ne 0 ] && ! grep -qF '$PEMBODY' '$WORK/out'"
-check "secret-file: help and the secret hint name it" bash -c "grep -q -- '--secret-file' <<< \"\$1\" && grep -q -- '--secret-file GITHUB_APP_PRIVATE_KEY' <<< \"\$2\"" _ "$(S --help 2>&1)" "$(S --set GITHUB_APP_PRIVATE_KEY=x 2>&1)"
+S --secret DB_PASSWORD < "$WORK/client-secret.txt" >"$WORK/out" 2>&1; rc=$?
 fresh
-menu "0|GitHubSchluessel" "0|GITHUB_APP_PRIVATE_KEY" "0|$PEM" "0|" "0|" "1|"
-check "menu: the GitHub key is created from the file" cmp -s "$WORK/secrets/todo_github_app_key" "$PEM"
+STUB_SWARM=worker S --secret GITHUB_APP_PRIVATE_KEY < "$PEM" >"$WORK/out" 2>&1; rc=$?
+check "secret via stdin: not a swarm manager: error, nothing created" bash -c "[ $rc -ne 0 ] && [ -z \"\$(ls '$WORK/secrets')\" ] && grep -qi 'manager' '$WORK/out'"
+STUB_CREATE_FAIL=1 S --secret GITHUB_APP_PRIVATE_KEY < "$PEM" >"$WORK/out" 2>&1; rc=$?
+check "secret via stdin: docker secret create fails: error without the key" bash -c "[ $rc -ne 0 ] && ! grep -qF '$PEMBODY' '$WORK/out'"
+fresh
+fresh
+menu "1|"
+check "menu: Geheimnis is the first entry of the first screen" bash -c "grep -m1 -n -o -E 'Geheimnis|Datenbank|Suchen' '$WORK/log' | head -1 | grep -q Geheimnis"
+check "menu: no entry asks for a file path (no GitHubSchluessel, no 'aus Datei')" bash -c "! grep -qiE 'GitHubSchluessel|aus Datei|Pfad der Datei' '$WORK/log' && ! grep -qE 'Pfad der Datei' '$DIR/settings.sh'"
+check "no second way: --secret-file is gone from the script" bash -c "! grep -q -- '--secret-file' '$DIR/settings.sh'"
 fresh
 menu "0|Geheimnis" "0|SMTP_PASSWORD" "0|Menue-Geheimnis-77" "0|Menue-Geheimnis-77" "0|" "1|"
 check "menu: Geheimnis (hidden input twice) creates the Swarm secret" bash -c "[ \"\$(cat '$WORK/secrets/todo_smtp_password')\" = 'Menue-Geheimnis-77' ]"

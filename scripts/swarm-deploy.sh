@@ -18,6 +18,18 @@ elif ! lock_acquire swarm-deploy.sh "${TODO_IMAGE_TAG:-edge}"; then
   exit 1
 fi
 migration_running=0
+# German explanation of a failed migration: what happened, the last log lines, and the next step.
+migration_failed_report() { # TASK-ID
+  local task="$1" lines
+  lines=$(docker service logs --tail 5 --no-task-ids "${STACK}_migrate" 2>&1 | tail -n 5 || true)
+  {
+    echo "Die Datenbank-Migration ist fehlgeschlagen (Task $task). Es wurde nichts ausgerollt, die laufende Version bleibt unverändert."
+    [[ -z "$lines" ]] || { echo "Letzte Zeilen der Migration:"; printf '%s\n' "$lines" | sed 's/^/  /'; }
+    echo "Meist stimmt der Datenbank-Zugang nicht (Passwort, Host, Benutzerrechte) oder die Datenbank ist nicht erreichbar."
+    echo "Nächster Schritt: Passwort im Datenbankserver und im Secret auf denselben Wert bringen (ALTER USER ... IDENTIFIED BY ...;"
+    echo "deploy/swarm/settings.sh --secret DB_PASSWORD legt das Secret neu an), dann deploy/swarm/update.sh erneut starten."
+  } >&2
+}
 work_dir=$(mktemp -d "${TMPDIR:-/tmp}/${STACK}-deploy.XXXXXX")
 placement_overlay="$work_dir/placement.yaml"
 cleanup() {
@@ -106,11 +118,11 @@ for ((i=0; i<120; i++)); do
   state=$(docker inspect --format '{{.Status.State}}' "$task")
   case "$state" in
     complete) migration_running=0; break ;;
-    failed|rejected) migration_running=0; echo "Migration failed: $task" >&2; exit 1 ;;
+    failed|rejected) migration_running=0; migration_failed_report "$task"; exit 1 ;;
   esac
   sleep 2
 done
-[[ $i -lt 120 ]] || { echo 'Migration timeout' >&2; exit 1; }
+[[ $i -lt 120 ]] || { echo 'Die Migration wurde nach 4 Minuten nicht fertig. Prüfen: docker service ps --no-trunc '"${STACK}_migrate"'; danach deploy/swarm/update.sh erneut starten.' >&2; exit 1; }
 BACKEND_REPLICAS=$replicas BACKEND_PINNED_EFFECTIVE_REPLICAS=$pinned_replicas docker stack deploy --resolve-image never "${compose_args[@]}" "$STACK"
 # PINNED_NODE removed: drop the now empty backend-pinned service (stack deploy does not prune).
 placement_pinned_cleanup "$STACK" || exit 2

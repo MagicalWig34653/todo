@@ -72,6 +72,9 @@ case "\$*" in
   "inspect --format {{.CreatedAt.Unix}} {{.Status.State}} {{.ID}}"*) cat "\$S/migrate_states" 2>/dev/null ;;
   *"ContainerSpec.Secrets"*) cat "\$S/migrate_secrets" 2>/dev/null ;;
   "service scale"*) [ ! -f "\$S/scale_fail" ] || exit 1 ;;
+  "service update"*) [ ! -f "\$S/mig_new" ] || echo m2 >> "\$S/migrate_ids" ;;
+  "inspect --format {{.Status.State}} m2") cat "\$S/mig_new" ;;
+  "service logs"*) echo "ERROR 1045 (28000): Access denied for user 'todo'@'10.0.1.5' (using password: YES)" ;;
 esac
 exit 0
 DEOF
@@ -337,4 +340,10 @@ echo "ghcr.io/magicalwig34653/todo-backend:sha-old" > "$S/live_image"; echo "tod
 sd DB_PASSWORD_SECRET=todo_db_password_v2
 check "unchanged secrets: no extra stack deploy before the migration" \
   '! grep -q "^docker stack deploy" "$S/docker.log" || { a="$(grep -n "^docker stack deploy" "$S/docker.log" | head -n 1 | cut -d: -f1)"; b="$(grep -n "^docker service scale" "$S/docker.log" | head -n 1 | cut -d: -f1)"; [ "$a" -gt "$b" ]; }'
+# A failed migration says what happened, why it is probably so and what to do next (German), instead of "Migration failed: <id>".
+lreset; mig complete; echo failed > "$S/mig_new"
+echo "ghcr.io/magicalwig34653/todo-backend:sha-old" > "$S/live_image"
+sd
+check "failed migration: German cause and next step (password, settings.sh, update.sh again), nothing rolled out" \
+  '[ $lrc != 0 ] && has "$lout" "Datenbank-Migration ist fehlgeschlagen" && has "$lout" "nichts ausgerollt" && has "$lout" "Passwort" && has "$lout" "settings.sh --secret DB_PASSWORD" && has "$lout" "update.sh" && ! has "$lout" "Migration failed"'
 exit $fail

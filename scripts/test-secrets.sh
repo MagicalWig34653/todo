@@ -219,6 +219,32 @@ rm -rf "$WORK/secrets"; mkdir -p "$WORK/secrets"
 out="$(cd "$DIR" && $TMO ./setup.sh --env-file "$HALF" --answers-file "$ANS" --non-interactive --tag sha-abc1234 --skip-checks --no-deploy --yes 2>&1)"; rc=$?
 check "setup: half env file plus answers is completed, existing values are kept" bash -c "[ $rc -eq 0 ] && grep -qx 'DB_USER=todo' '$HALF' && grep -qx 'DB_HOST=db.prod.internal' '$HALF'"
 
+# push key (.p8): pasted or given as text, never as a path question
+P8="$WORK/AuthKey.p8"; printf -- '-----BEGIN PRIVATE KEY-----\nMIGTAgEAMBMGByqGSM49\nAgEGCCqGSM49AwEHBHkw\n-----END PRIVATE KEY-----\n' > "$P8"
+check "setup: no question for a .p8 path and no APNS_KEY_SOURCE any more" bash -c "! grep -q -e 'Pfad der .p8' -e 'APNS_KEY_SOURCE' '$DIR/setup.sh'"
+fresh; rm -f "$ENVF"
+cat > "$ANS" <<EOF
+PUBLIC_DOMAIN=todo.example.org
+DB_HOST=db.prod.internal
+DB_PASSWORD=$PW1
+APNS_ENABLED=true
+APNS_KEY_ID=ABCDE12345
+APNS_TEAM_ID=TEAM123456
+APNS_TOPIC=de.example.todo
+APNS_ENVIRONMENT=production
+APNS_KEY_FILE=$P8
+EOF
+out="$(cd "$DIR" && $TMO ./setup.sh --env-file "$ENVF" --answers-file "$ANS" --non-interactive --tag sha-abc1234 --skip-checks --no-deploy --yes 2>&1)"; rc=$?
+check "setup: the .p8 text becomes the Swarm secret todo_apns_key (exit 0)" bash -c "[ $rc -eq 0 ] && grep -q 'BEGIN PRIVATE KEY' '$WORK/secrets/todo_apns_key' && grep -q 'MIGTAgEAMBMGByqGSM49' '$WORK/secrets/todo_apns_key'"
+check "setup: the .p8 text is neither in the output nor in the env file nor in a docker argument" bash -c "! grep -qF 'MIGTAgEAMBMGByqGSM49' <<< \"\$1\" && ! grep -rqF 'MIGTAgEAMBMGByqGSM49' '$WORK/envdir' && ! grep -qF 'MIGTAgEAMBMGByqGSM49' '$WORK/log.docker'" _ "$out"
+printf 'not a key\n' > "$WORK/bad.p8"; fresh; rm -f "$ENVF"; rm -rf "$WORK/secrets"; mkdir -p "$WORK/secrets"
+sed -i.x "s#^APNS_KEY_FILE=.*#APNS_KEY_FILE=$WORK/bad.p8#" "$ANS"; rm -f "$ANS.x"
+out="$(cd "$DIR" && $TMO ./setup.sh --env-file "$ENVF" --answers-file "$ANS" --non-interactive --tag sha-abc1234 --skip-checks --no-deploy --yes 2>&1)"; rc=$?
+check "setup: a text that is no .p8 key is refused, no push secret created" bash -c "[ $rc -ne 0 ] && [ ! -f '$WORK/secrets/todo_apns_key' ]"
+# interactive paste: extract paste_pem and feed it a pasted key (ends at EOF)
+out="$(bash -c "$(sed -n '/^paste_pem() {/,/^}/p' "$DIR/setup.sh"); paste_pem 'Der .p8-Schlüssel' </dev/stdin; printf '%s' \"\$SECRET_VALUE\"" < "$P8" 2>/dev/null)"
+check "setup: pasting the .p8 text (Strg-D) yields the whole key" bash -c "grep -q 'BEGIN PRIVATE KEY' <<< \"\$1\" && grep -q 'END PRIVATE KEY' <<< \"\$1\" && grep -q 'MIGTAgEAMBMGByqGSM49' <<< \"\$1\"" _ "$out"
+
 echo
 echo "$((total - fail))/$total passed"
 [ "$fail" = 0 ]

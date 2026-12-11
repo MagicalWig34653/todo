@@ -150,7 +150,7 @@ LOCK_HELD=0; LOCK_HANDED=0; TAG_WRITTEN=0; DEPLOYED=0
 on_exit() {
   if [ "$TAG_WRITTEN" = 1 ] && [ "$DEPLOYED" = 0 ] && [ -f "${ENV_FILE}.bak" ]; then
     cat "${ENV_FILE}.bak" > "$ENV_FILE"
-    echo "[$(elapsed)] Env-Datei aus ${ENV_FILE}.bak zurückgespielt (TODO_IMAGE_TAG=$(env_tag)); es wurde nichts ausgerollt oder das Deploy ist gescheitert." >&2
+    echo "[$(elapsed)] Env-Datei aus ${ENV_FILE}.bak zurückgespielt (TODO_IMAGE_TAG=$(env_tag)); das Update ist nicht durchgelaufen. Ursache steht oben; nach der Korrektur update.sh erneut starten." >&2
   fi
   if [ "$LOCK_HELD" = 1 ] && [ "$LOCK_HANDED" = 0 ]; then lock_release_own || true; fi
 }
@@ -249,7 +249,8 @@ docker service ps "$BACKEND" --filter desired-state=running --format 'table {{.N
 
 BASE_URL="${PUBLIC_BASE_URL:-${RP_ORIGIN:-}}"
 if [ -n "$BASE_URL" ]; then
-  say "GET ${BASE_URL%/}/health/ready -> $(curl -fsS "${BASE_URL%/}/health/ready" 2>&1 || echo 'not ready yet')"
+  if ready_out="$(curl -fsS "${BASE_URL%/}/health/ready" 2>&1)"; then say "GET ${BASE_URL%/}/health/ready -> $ready_out"
+  else say "Achtung: ${BASE_URL%/}/health/ready antwortet noch nicht (von diesem Rechner aus; Domain/DNS oder Proxy prüfen, die Replikate selbst sind oben als bereit gemeldet)."; fi
 else
   say "Neither PUBLIC_BASE_URL nor RP_ORIGIN is set in the env file; skipping the readiness check."
 fi

@@ -573,11 +573,21 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Entscheidung:
   - Geheimnisse werden im Skript eingegeben (verdeckt oder per stdin); das Skript legt das Swarm-Secret selbst an. Zufallswerte (Bootstrap-Token, Konfigurationsschlüssel) erzeugt `setup.sh` ohne Frage.
   - Ändern rotiert: neues Secret mit versioniertem Namen (`_v2`, `_v3`), alter Name in `<env>.retire`, `update.sh` entfernt ihn erst nach erfolgreichem Rollout. Alte Namen aus dem Bestand bleiben lesbar.
-  - `--secret-file` rotiert jetzt statt abzulehnen; mehrzeilige Dateien (`.pem`, `.p8`) bleiben Ausnahme (stdin, Einfügen im Menü oder Datei).
+  - Mehrzeilige Schlüssel (`.pem`, `.p8`) werden eingefügt oder per stdin gegeben, nie als Pfad (Nachbesserung 11.12., siehe unten).
   - Halb fertige Einrichtung meldet `Einrichtung unvollständig (X fehlt): zuerst deploy/swarm/setup.sh ausführen …` statt Bash-Fehlern.
   - Secret-Namen werden nicht mehr abgefragt (ableitbar aus dem Stack-Namen).
 - Grund: Lino 9.12.: „Es geht mir um alle Secrets, auch Datenbank“; Vorlage für alle Projekte mit Deploy-Branch. Siehe `docs/DEPLOY-SECRETS.md`. Kein Widerspruch zu ADR 0013/0025 (Oberflächen-Einstellungen bleiben unverändert).
 - Nicht Teil der Vorlage: die Datenbank-Passwortänderung in der MariaDB selbst (Meldung weist darauf hin).
+
+## Deploy-Vorlage nachgebessert: kein Pfad mehr, ein Weg (11.12.2026, Karte 7F49288E, Abnahme f-abb8aa1e)
+
+- Entscheidung:
+  - `setup.sh` fragt die `.p8` nicht mehr als Pfad, sondern nimmt den eingefügten Text (verdeckt, Strg-D). Antwortdatei: `APNS_KEY` oder `APNS_KEY_FILE`. `APNS_KEY_SOURCE` entfällt.
+  - `settings.sh --secret-file`, `secret_from_file` und der Menüpunkt „GitHubSchluessel“ sind gelöscht. Es gibt einen Weg: Menü „Geheimnis“ oder `--secret KEY` (stdin, auch `< datei`).
+  - „Geheimnis“ ist der erste Eintrag des Menüs.
+  - `scripts/swarm-deploy.sh` erklärt eine gescheiterte Migration auf Deutsch (Ursache, letzte Zeilen, nächster Schritt).
+  - Die Übernahmeliste in `docs/DEPLOY-SECRETS.md` stammt aus dem Diff und nennt `scripts/swarm-deploy.sh`.
+- Grund: Abnahme f-abb8aa1e (Needs changes): Pfad-Abfragen widersprachen Linos „kein Pfad“ und waren ein zweiter Weg neben „Geheimnis“ (K2); ohne `swarm-deploy.sh` in der Liste scheitert jede Rotation an der Migration.
 
 ## Assistenz-Chat: Markdown, Kartennamen, Verlauf (11.12.2026, Karte E3B9995F)
 
