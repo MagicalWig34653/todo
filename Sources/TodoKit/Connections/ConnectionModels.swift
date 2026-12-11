@@ -73,4 +73,5 @@ func configureConnections(_ app: Application) {
     app.migrations.add(CreateProjectGroups())
     app.migrations.add(AddBrainConnectionAuditUndo())
     app.migrations.add(AddOAuthGrantCreatedAt())
+    app.migrations.add(AddBrainMandateAutoInclude())
 }

@@ -1,4 +1,5 @@
 import Fluent
+import SQLKit
 import Vapor
 
 struct BrainMandateDTO: Content {
@@ -20,6 +21,8 @@ struct BrainMandateDTO: Content {
     let grantRevokedReason: String?
     /// ADR 0036: set when this connection took the mandate over from an earlier one after a new sign-in.
     let takenOver: BrainTakeoverDTO?
+    /// Card 23CF1A21: new projects of the person join this mandate by themselves (unless excluded). Set by the person only.
+    let autoIncludeNewProjects: Bool
 }
 
 struct BrainTakeoverDTO: Content {
@@ -38,6 +41,8 @@ struct BrainMandateRequest: Content {
     let projectIDs: [UUID]
     /// ADR 0037: optional rule; absent replaces an existing rule by the plain list (older clients).
     var selection: SelectionInput?
+    /// Card 23CF1A21: absent keeps the stored switch (new mandates start switched off).
+    var autoIncludeNewProjects: Bool?
 }
 
 struct BrainAuditDTO: Content {
@@ -138,7 +143,8 @@ enum BrainMandateService {
             projectIDs: try await resolver.resolve(explicit: m.explicitProjects, rule: rule), explicitProjectIDs: m.explicitProjects,
             selection: SelectionDTO(explicit: m.explicitProjects, rule: rule), active: m.revokedAt == nil && grant?.revoked == false,
             createdAt: m.createdAt, updatedAt: m.updatedAt, revokedAt: m.revokedAt, lastUsedAt: grant?.lastUsedAt,
-            grantRevokedReason: grant?.revoked == true ? grant?.revokedReason : nil, takenOver: takenOver)
+            grantRevokedReason: grant?.revoked == true ? grant?.revokedReason : nil, takenOver: takenOver,
+            autoIncludeNewProjects: m.autoIncludeNewProjects)
     }
 
     static func list(userID: UUID, db: any Database) async throws -> [BrainMandateDTO] {
@@ -175,6 +181,7 @@ enum BrainMandateService {
             let sorted = projects.sorted { $0.uuidString < $1.uuidString }
             let m = existing ?? BrainMandate(userID: userID, grantID: request.grantID, projects: sorted, now: now)
             m.explicitProjects = sorted; m.revokedAt = nil; m.updatedAt = now
+            if let auto = request.autoIncludeNewProjects { m.autoIncludeNewProjects = auto }
             try await m.save(on: tx)
             try await resolver.store(rule, of: m.requireID())
             return m
@@ -282,5 +289,55 @@ struct BrainMandateController: RouteCollection {
     }
     @Sendable func audit(_ req: Request) async throws -> BrainAuditResponse {
         try await BrainMandateService.audit(userID: req.requireUser().requireID(), db: req.db)
+    }
+}
+
+// MARK: Card 23CF1A21: new projects join the mandate
+
+extension BrainMandateService {
+    /// The person's active mandates that take new projects, read `FOR UPDATE` (MariaDB). Lock order: after the sharing graph and
+    /// the person, before any grant row (decisions lock mandate, then grant), so callers lock this before they lock a grant.
+    static func lockedAutoMandates(userID: UUID, on db: any Database) async throws -> [BrainMandate] {
+        guard let sql = db as? any SQLDatabase else { throw Abort(.internalServerError) }
+        let lock = sql.dialect.name == "sqlite" ? "" : " FOR UPDATE"
+        return try await sql.raw("SELECT * FROM \(ident: BrainMandate.schema) WHERE user_id = \(bind: userID) AND revoked_at IS NULL AND auto_include = \(bind: true)\(unsafeRaw: lock)")
+            .all().map { try $0.decode(fluentModel: BrainMandate.self) }
+    }
+
+    /// Called in the transaction that creates `project` (REST and MCP alike, `PlanningOperations.createProject`; the caller holds
+    /// the sharing graph). Every active mandate of the owner with the switch on takes the project as an explicit entry and writes a
+    /// `mandate.project_auto_added` row with the reason. Never taken: a project below one the mandate does not cover or excludes
+    /// (so nothing under "Privat", "FISI" or a customer's org gets in), and nothing beyond the mandate limit.
+    /// `via` names the way it was created for the protocol ("per MCP", "in der App").
+    static func autoInclude(_ project: Project, via: String, on tx: any Database) async throws {
+        let userID = project.ownerID
+        let projectID = try project.requireID()
+        let mandates = try await lockedAutoMandates(userID: userID, on: tx)
+        guard !mandates.isEmpty else { return }
+        for m in mandates {
+            guard let grant = try await OAuthGrant.find(m.grantID, on: tx), !grant.revoked else { continue }
+            var resolver = ProjectSelectionResolver(userID: userID, db: tx, locking: true)
+            let covered = Set(try await resolver.projects(of: m))
+            // Every ancestor must be covered (explicit, group or "all", minus exclusions); a root project has none.
+            var parent = project.parentID, depth = 0, allowed = true
+            while let id = parent {
+                guard depth < 64, covered.contains(id), let up = try await Project.find(id, on: tx) else { allowed = false; break }
+                parent = up.parentID; depth += 1
+            }
+            guard allowed else { continue }
+            let full = m.explicitProjects.count >= BrainMandateLimits.maxProjects
+            if !full, !m.explicitProjects.contains(projectID) {
+                m.explicitProjects.append(projectID)
+                m.updatedAt = Date()
+                try await m.save(on: tx)
+            }
+            let row = BrainConnectionAudit()
+            row.mandateID = try m.requireID(); row.userID = userID; row.grantID = m.grantID; row.targetGrantID = m.grantID
+            row.kind = full ? "mandate.project_auto_skipped" : "mandate.project_auto_added"; row.projectID = projectID; row.createdAt = Date()
+            row.quote = full
+                ? "Nicht aufgenommen: Die Vollmacht nennt schon \(BrainMandateLimits.maxProjects) Projekte (neues Projekt, \(via))."
+                : "Automatisch aufgenommen: neues Projekt (\(via)), die Aufnahme neuer Projekte ist für diese Vollmacht eingeschaltet."
+            try await row.save(on: tx)
+        }
     }
 }

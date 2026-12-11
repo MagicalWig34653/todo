@@ -269,7 +269,7 @@ enum PlanningOperations {
         return value.isEmpty ? nil : value
     }
 
-    static func createProject(user: User, db: any Database, id: UUID? = nil, body: CreateProjectRequest) async throws -> Project {
+    static func createProject(user: User, db: any Database, id: UUID? = nil, body: CreateProjectRequest, via: String = "in der App") async throws -> Project {
         let access = ProjectAccess(user: user, db: db)
         if let parent = body.parentID { _ = try await access.project(parent, role: .manage) }
         let project = Project(
@@ -278,6 +278,8 @@ enum PlanningOperations {
         project.color = try body.color.flatMap(ColumnService.cleanColor)
         project.id = id
         try await project.save(on: db)
+        // Card 23CF1A21: mandates that switched on "new projects join" take it (callers hold the sharing graph).
+        try await BrainMandateService.autoInclude(project, via: via, on: db)
         return project
     }
 
