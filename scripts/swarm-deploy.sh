@@ -21,7 +21,7 @@ migration_running=0
 # German explanation of a failed migration: what happened, the last log lines, and the next step.
 migration_failed_report() { # TASK-ID
   local task="$1" lines
-  lines=$(docker service logs --tail 5 --no-task-ids "${STACK}_migrate" 2>&1 | tail -n 5 || true)
+  lines=$(docker service logs --tail 60 --no-task-ids "${STACK}_migrate" 2>&1 | grep -iE 'denied|access|error|fatal|refused|unknown|timed out|connect' | tail -n 3 || true)
   {
     echo "Die Datenbank-Migration ist fehlgeschlagen (Task $task). Es wurde nichts ausgerollt, die laufende Version bleibt unverändert."
     [[ -z "$lines" ]] || { echo "Letzte Zeilen der Migration:"; printf '%s\n' "$lines" | sed 's/^/  /'; }

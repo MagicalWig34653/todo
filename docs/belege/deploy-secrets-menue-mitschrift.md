@@ -209,7 +209,6 @@ deploy/swarm/settings.sh --secret DB_PASSWORD legt das Secret neu an), dann depl
 […] Env-Datei aus stack.env.bak zurückgespielt (TODO_IMAGE_TAG=sha-old); das Update ist nicht durchgelaufen. Ursache steht oben; nach der Korrektur update.sh erneut starten.
 ```
 
-## Offen
+## Hinweis
 
-- Rollout, Entfernen des alten Secrets, Update und Rollback im echten Wegwerf-Swarm nach diesen Änderungen: Die Colima-VM ist voll (`colima ssh -- df -h /var/lib/docker`: 40G, 38G belegt, 0 frei; 261 namenlose Volumes ohne Container, 25,9 GB). Rückfrage ans Brain ist gestellt.
-- SMTP-, S3- und APNs-Eingabe im Menü: gleicher Weg wie `DB_PASSWORD` (Liste in Schritt 2); der echte Lauf folgt im Swarm.
+Rollout, Rollback und gescheitertes Update im echten Wegwerf-Swarm: `deploy-secrets-wegwerf-swarm.md`, Abschnitt „Nachlauf 11.12.2026“. SMTP-, S3-, APNs-Eingabe im Menü gehen denselben Weg wie `DB_PASSWORD` (Liste in Schritt 2).

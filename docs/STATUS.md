@@ -12,7 +12,7 @@
   - Nits: „not ready yet“ vor „Done“ → eigener Hinweis; Regel 5 in der Doku ohne Zahlenrätsel.
   - Inventur und Startadresse in die Karte → Text steht in der Schlussmeldung (Todolino hier nicht angemeldet); Inhalt: `docs/DEPLOY-SECRETS.md` „Inventur“ und „Startadresse“.
 - Tests lokal grün: `test-settings` 267/267, `test-secrets` 62/62, `test-update`, `test-deploy-branch`.
-- Offen: Rollout/Rollback im echten Wegwerf-Swarm. Die Colima-VM ist noch voll (`/var/lib/docker` 40G, 0 frei, 261 namenlose Volumes = 25,9 GB); `docker volume prune` hat der Auto-Modus verweigert, Rückfrage ans Brain gestellt. Erst danach: dind-Swarm, `setup.sh`, Rotation, `update.sh`, Rollback, Mitschrift in `docs/belege/deploy-secrets-wegwerf-swarm.md` ergänzen.
+- Rollout/Rollback im echten Wegwerf-Swarm nachgeholt (Colima hatte wieder Platz): `docs/belege/deploy-secrets-wegwerf-swarm.md` „Nachlauf 11.12.2026“. CI auf 751048d2: CI, E2E, Pages, Deploy branch, Docker publish grün.
 
 ## 11.12.2026: E2E-Wackler `recurrence-rules:348`, `deletion-bundles:264`, `deploy-variant-a:17` (Karten `FA62133B`, `BDA44C1F`, `53A2C353`, f-16a0547d)
 
