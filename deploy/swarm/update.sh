@@ -56,7 +56,7 @@ START_TIME=$(date +%s)
 elapsed() { local t=$(( $(date +%s) - START_TIME )); printf '%02d:%02d' $((t / 60)) $((t % 60)); }
 say() { printf '[%s] %s\n' "$(elapsed)" "$*"; }
 STEP=0; STEPS=6
-step() { STEP=$((STEP + 1)); printf '\n[%s] == Step %d/%d: %s\n' "$(elapsed)" "$STEP" "$STEPS" "$*"; }
+step() { STEP=$((STEP + 1)); printf '\n[%s] == Schritt %d/%d: %s\n' "$(elapsed)" "$STEP" "$STEPS" "$*"; }
 die() { echo "[$(elapsed)] error: $*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || die "$1 is required"; }
 need curl
@@ -93,7 +93,7 @@ env_tag() { local t; t="$(sed -n 's/^TODO_IMAGE_TAG=//p' "$ENV_FILE" | tail -n 1
 CURRENT_TAG="$(env_tag)"
 CURRENT_IMAGE="${IMAGE_BASE}:${CURRENT_TAG}"
 
-step "Find the newest image tag"
+step "Neuestes Image-Tag suchen"
 TAG_FROM_LOOKUP=0
 if [ -z "$TAG" ]; then
   find_newest_sha_tag; TAG_FROM_LOOKUP=1
@@ -186,7 +186,7 @@ if [ "$DRY" = 1 ]; then
   exit 0
 fi
 
-step "Confirm"
+step "Bestätigen"
 ASKED_AT=$(date +%s)
 if [ "$YES" = 0 ]; then
   printf 'Database backed up? Continue with the update? [y/N] '
@@ -196,7 +196,7 @@ else
   say "Confirmation skipped (--yes)."
 fi
 
-step "Take the deployment lock and check again"
+step "Deploy-Sperre nehmen und noch einmal prüfen"
 if ! lock_acquire update.sh "$TAG"; then
   lock_read || die "could not create the deployment lock $(lock_name): ${LOCK_ERR}"
   handle_existing_lock
@@ -218,7 +218,7 @@ if [ "$TAG_FROM_LOOKUP" = 1 ] && [ $(( $(date +%s) - ASKED_AT )) -ge "$RECHECK_A
   else say "Nach der Wartezeit geprüft: ${TAG} ist weiter der neueste Tag."; fi
 fi
 
-step "Write the new tag into ${ENV_FILE}"
+step "Neues Tag in ${ENV_FILE} schreiben"
 cp "$ENV_FILE" "${ENV_FILE}.bak"
 TAG_WRITTEN=1
 TMP="$(mktemp "${ENV_FILE}.XXXXXX")"
@@ -226,7 +226,7 @@ awk -v tag="$TAG" 'BEGIN{done=0} /^TODO_IMAGE_TAG=/ {print "TODO_IMAGE_TAG=" tag
 cat "$TMP" > "$ENV_FILE"; rm -f "$TMP"
 say "Wrote TODO_IMAGE_TAG=${TAG} (backup: ${ENV_FILE}.bak)."
 
-step "Migrate and start the rolling update (scripts/swarm-deploy.sh)"
+step "Migrieren und Rolling Update starten (scripts/swarm-deploy.sh)"
 # Only the env file counts for the public URL; a PUBLIC_BASE_URL exported in the caller's shell (e.g. for another app) must not leak in.
 unset PUBLIC_BASE_URL
 set -a
@@ -239,7 +239,7 @@ LOCK_HANDED=1
 "$SCRIPT_DIR/../../scripts/swarm-deploy.sh" || die "scripts/swarm-deploy.sh failed (exit $?)."
 DEPLOYED=1
 
-step "Watch the rollout and check the result"
+step "Rollout abwarten und Ergebnis prüfen"
 BACKEND="${STACK}_backend"
 wait_for_rollout "$BACKEND" "$WAIT_SECONDS"
 wait_for_pinned_rollout "${BACKEND}-pinned" "$WAIT_SECONDS"
@@ -254,4 +254,4 @@ if [ -n "$BASE_URL" ]; then
 else
   say "Neither PUBLIC_BASE_URL nor RP_ORIGIN is set in the env file; skipping the readiness check."
 fi
-say "Done in $(elapsed)."
+say "Fertig nach $(elapsed)."
