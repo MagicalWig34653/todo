@@ -1,5 +1,13 @@
 # Status
 
+## 11.12.2026: E2E-Wackler `recurrence-rules:348`, `deletion-bundles:264`, `deploy-variant-a:17` (Karten `FA62133B`, `BDA44C1F`, `53A2C353`, f-16a0547d)
+
+- `recurrence-rules` (Ursache gefunden, behoben): Läuft der Live-Refresh der Karte während eines Speicherns (`TaskPlanning.svelte`), übersprang die Antwort des Speicherns das Nachziehen der Merge-Basis (`my !== loadSeq`). Das nächste Speichern sah dann `Basis alt / lokal neu / Server neu`, meldete „zwischenzeitlich geändert“ und sendete nichts: der zweite Wochentag (Lauf 48030762520) bzw. der Monatstag ging verloren. Jetzt wird die gespeicherte Antwort in diesem Fall per `sync(saved)` eingemischt.
+  - Nachgestellt: lokal gegen `sha-a9c607b` nach 7 bis 13 Läufen rot (Trace: nur zwei PUTs, Seite zeigt den Konflikttext). Neuer Test `a live refresh during a save does not turn the next weekday into a conflict` (hält das PUT vor dem Senden, löst per Fremdänderung den Refresh aus) ist ohne Fix rot und mit Fix grün; Spec danach 10× hintereinander 11/11 grün (vorher bis zu 1 Fehlschlag in 10), Vitest 1388, svelte-check 0 Fehler.
+- `deletion-bundles:264` (schon behoben): Ursache war der Service Worker, der `page.route` umging (`4032add7`, 08.12. 19:47). Letzter roter Lauf 48096423040 davor; danach keiner. Lokal gegen `sha-a9c607b` 10× 5/5 grün.
+- `deploy-variant-a:17` (schon behoben): Fixes `12a8886b` (Höhe des Knopfs nach Umschalten auf Handybreite) und `4104a676` (Reiterliste mit „Chat“), beide 06.12. Seitdem lief der Schritt „Deploy tab“ in 22 E2E-Läufen ohne Fehlschlag. Lokal auf dem Mac nicht zu schleifen: `atmoz/sftp` gibt es nur als amd64, dessen sshd bricht unter der Emulation ab (`prctl(PR_SET_SECCOMP)`), das Ziel meldet `deploy_unreachable`.
+- Offen, nicht in diesen Karten: `autostart-setting:59` war am 11.12. 00:24 UTC einmal rot (Lauf 48677191432, im Wiederholungslauf grün).
+
 ## 11.12.2026: Assistenz-Chat mit Markdown, Karten einmal benannt, 7-Tage-Verlauf (Karte `E3B9995F`, f-fcc24891)
 
 - PWA: Antworten des Assistenten laufen durch die vorhandene Darstellung `card/Markdown.svelte`; neu darin Kursiv, Links (nur http, https, mailto; `rel="noopener noreferrer"`), Tabellen und Überschriften bis Ebene 6. Das gilt damit auch für Kartenbeschreibung, Reviews, Rückfragen und das Handbuch. Eigene Nachrichten bleiben Text mit Chips.
