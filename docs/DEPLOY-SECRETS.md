@@ -78,7 +78,7 @@ unverändert (reservierte Präfixe `v1`, `mcp`, `oauth`, `.well-known`, `health`
 
 ## Dateien für die Übernahme in die anderen Projekte
 
-Stand: Diff `1454d55d~1..HEAD` (alle Änderungen der Vorlage, auch der Nachbesserung). Jede Datei einzeln übernehmen; ohne `scripts/swarm-deploy.sh` scheitert
+Stand: Diff `1454d55d~1..b9a89ca4` (alle Änderungen der Vorlage, auch der Nachbesserung), danach Nachbesserung 2 (Menü: verdecktes Einfügen, Hinweis nach DB-Passwort, deutsche Schritte in `update.sh`). Jede Datei einzeln übernehmen; ohne `scripts/swarm-deploy.sh` scheitert
 jede Rotation an der Migration (der Migrationsdienst bekäme das neue Secret nicht).
 
 Neu:
@@ -95,7 +95,7 @@ Geändert:
 - `scripts/test-settings.sh`, `scripts/test-update.sh` (Fixtures: vollständige Env-Datei; Rotation; gescheiterte Migration)
 - `docs/ENTSCHEIDUNGEN.md`, `docs/STATUS.md` (nur Todolino-eigene Doku, nicht übernehmen)
 
-Gegenprobe vor der Übernahme: `git diff --name-only 1454d55d~1 HEAD` im Todolino-Repository und jede Zeile gegen diese Liste abhaken.
+Gegenprobe vor der Übernahme: `git diff --name-only 1454d55d~1 b9a89ca4 -- deploy/swarm scripts/swarm-deploy.sh scripts/test-secrets.sh scripts/test-settings.sh scripts/test-update.sh .github/workflows` im Todolino-Repository (nur diese Pfade, sonst erscheinen fremde Änderungen) und jede Zeile gegen diese Liste abhaken. Spätere Änderungen an diesen Dateien kommen nach `b9a89ca4` dazu.
 
 Projektspezifisch anzupassen: Liste der Pflichtwerte in `env_incomplete_report`, Secret-Namen in `env_missing_secrets_report` und `secret_ref`/`SECRET_INPUT_KEYS`
 in `settings.sh`, Zufallsschlüssel in `setup.sh` (Fleet: `FLEET_TOTP_SECRET` gehört in die Zufallsliste).

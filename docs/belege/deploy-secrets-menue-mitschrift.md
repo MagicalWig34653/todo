@@ -1,8 +1,7 @@
 # Mitschrift der Menüführung: Geheimnis eingeben, ändern, anwenden (Karte 7F49288E, Nachbesserung 11.12.2026)
 
-Aufgenommen mit `tmux` (100x40 Zeichen) am echten `deploy/swarm/settings.sh` und echtem `whiptail`, Commit 3a02cd9d. **Docker ist eine Attrappe**
-(Secrets liegen als Dateien), es ist kein echter Swarm. Rollout und Rollback im Wegwerf-Swarm sind in `deploy-secrets-wegwerf-swarm.md` belegt; der
-Nachlauf dort ist offen, solange die Colima-VM voll ist (siehe Abschnitt „Offen“). Kein Wert eines Geheimnisses erscheint auf dem Bildschirm.
+Aufgenommen mit `tmux` (100x40 Zeichen) am echten `deploy/swarm/settings.sh` und echtem `whiptail`, Stand nach Nachbesserung 2. **Docker ist eine Attrappe**
+(Secrets liegen als Dateien), es ist kein echter Swarm. Rollout, Rollback und gescheitertes Update im echten Wegwerf-Swarm sind in `deploy-secrets-wegwerf-swarm.md` (Nachlauf 11.12.2026) belegt. Kein Wert eines Geheimnisses erscheint auf dem Bildschirm.
 Das Passwort `Neues-Passwort-4711` und der Schlüsseltext sind Testwerte.
 
 ## 1. settings.sh starten: Geheimnis steht ganz oben
@@ -112,31 +111,32 @@ Todolino (Swarm): Einstellungen | stack.env
   └──────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-## 5. Ergebnis: neues Secret, nächster Schritt genannt
+## 5. Ergebnis beim DB-Passwort: neues Secret, ALTER USER, Folge für die laufende App (Stand nach Nachbesserung 2)
 
 ```
 Todolino (Swarm): Einstellungen | stack.env
 
   ┌────────────────────────────────┤ Einstellungen › Geheimnis ├─────────────────────────────────┐
-  │                                                                                              │
   │ Neuer Wert gespeichert als Secret 'todo_db_password_v2' (Env-Datei nennt jetzt dieses).      │
   │ Wirksam wird er beim nächsten Rollout (Menü "Anwenden" oder update.sh); das alte Secret      │
   │ 'todo_db_password' wird danach automatisch entfernt. Es wurde nichts angezeigt. Wichtig: das │
-  │ Passwort des Datenbankbenutzers in der MariaDB selbst gehört auf denselben Wert, bevor       │
-  │ ausgerollt wird (ALTER USER ... IDENTIFIED BY ...).                                          │
-  │ Sicherung: /opt/todo/deploy/swarm/stack.env.bak.20261211-082024                                │
-  │                                                                                              │
+  │ Passwort des Datenbankbenutzers in der MariaDB selbst gehört auf denselben Wert (ALTER USER  │
+  │ ... IDENTIFIED BY ...). Beides direkt nacheinander: ab dem ALTER USER erreicht die laufende  │
+  │ App die Datenbank nicht mehr, bis das Rollout (Anwenden oder update.sh) fertig ist. Danach   │
+  │ sofort anwenden.                                                                             │
+  │ Sicherung: /opt/todo/deploy/swarm/stack.env.bak.20261211-183002                                │
   │                                            <OK>                                              │
-  │                                                                                              │
   └──────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-## 6. Mehrzeiliger Schlüssel (.pem): Einfügen statt Pfad
+## 6. Mehrzeiliger Schlüssel (.pem): Aufforderung, Einfügen verdeckt
 
 ```
-Den Schlüssel jetzt einfügen (Zeilen von -----BEGIN ... bis -----END ...), danach Strg-D. Die Eingab
-e wird nicht angezeigt.
+Den Schlüssel jetzt einfügen (Zeilen von -----BEGIN ... bis -----END ...), danach Strg-D. Beim Einfü
+gen erscheint nichts auf dem Bildschirm, das ist gewollt.
 ```
+
+Beim Einfügen der drei Zeilen (BEGIN, Text, END) und Strg-D bleibt der Bildschirm so, wie er ist: Der Schlüsseltext erscheint nirgends (im aufgenommenen Bildschirm samt Scrollback 0 Treffer auf den Text). Das ist gewollt und steht in der Aufforderung. Früher (`cat`) stand der Text im Klartext im Terminal; das ist behoben (Abnahme f-30044b8f, Befund 1).
 
 ## 7. Nach Strg-D
 
@@ -150,7 +150,7 @@ Todolino (Swarm): Einstellungen | stack.env
   └──────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-## 8. Anwenden (unten im Hauptmenü)
+## 8. Anwenden (im Hauptmenü weiter unten, danach folgen noch Suchen, Hinweise, Schluessel)
 
 ```
 Todolino (Swarm): Einstellungen | stack.env

@@ -608,7 +608,7 @@ secret_apply() { # KEY
     sec_retire_add "$ENV_FILE" "$name"
     GEN_MSG="Neuer Wert gespeichert als Secret '$new' (Env-Datei nennt jetzt dieses). Wirksam wird er beim nächsten Rollout (Menü \"Anwenden\" oder update.sh); das alte Secret '$name' wird danach automatisch entfernt. Es wurde nichts angezeigt."
   fi
-  if [ "$k" = DB_PASSWORD ]; then GEN_MSG+=" Wichtig: das Passwort des Datenbankbenutzers in der MariaDB selbst gehört auf denselben Wert, bevor ausgerollt wird (ALTER USER ... IDENTIFIED BY ...)."; fi
+  if [ "$k" = DB_PASSWORD ]; then GEN_MSG+=" Wichtig: das Passwort des Datenbankbenutzers in der MariaDB selbst gehört auf denselben Wert (ALTER USER ... IDENTIFIED BY ...). Beides direkt nacheinander: ab dem ALTER USER erreicht die laufende App die Datenbank nicht mehr, bis das Rollout (Anwenden oder update.sh) fertig ist. Danach sofort anwenden."; fi
   return 0
 }
 # Legt das Secret nur an, wenn es fehlt, und setzt SETTINGS_KEY_ENABLED=true (vorgemerkt, geschrieben wird vom Aufrufer).
@@ -986,8 +986,16 @@ secret_flow() {
   k="$WT_OUT"; SEC_VALUE=""; SEC_FILE=""
   if secret_is_pem "$k"; then
     clear 2>/dev/null || true
-    echo "Den Schlüssel jetzt einfügen (Zeilen von -----BEGIN ... bis -----END ...), danach Strg-D. Die Eingabe wird nicht angezeigt." >&2
-    SEC_VALUE="$(cat < /dev/tty 2>/dev/null || cat)"
+    echo "Den Schlüssel jetzt einfügen (Zeilen von -----BEGIN ... bis -----END ...), danach Strg-D. Beim Einfügen erscheint nichts auf dem Bildschirm, das ist gewollt." >&2
+    # verdeckt Zeile für Zeile lesen (read -rs): der Text erscheint nicht im Terminal und nicht im Scrollback; Strg-D oder eine Zeile END beendet
+    local tty="${SETTINGS_TTY:-/dev/tty}" line text=""
+    [ -r "$tty" ] || tty=/dev/stdin
+    while IFS= read -rs line; do
+      line="${line%$'\r'}"; [ "$line" != END ] || break
+      text+="$line"$'\n'
+    done < "$tty"
+    SEC_VALUE="${text%$'\n'}"; text=""
+    echo "Eingabe erhalten (${#SEC_VALUE} Zeichen, nicht angezeigt)." >&2
   else
     wt --title "$ctitle" --passwordbox "$k eingeben (wird nicht angezeigt):" 10 @W || return 0
     a="$WT_OUT"
@@ -1030,7 +1038,7 @@ $(printf '%s\n' "${CHK_ERR[@]}")"
   choice="$WT_OUT"
   case "$choice" in
     A)
-      ui_yesno "Ausrollen bestätigen" "update.sh führt aus: Migration der externen Datenbank, danach Rolling Update der API mit den Werten aus $ENV_FILE (Image-Tag bleibt $tag). Ist die Datenbank gesichert (scripts/backup-db.sh)? Jetzt ausrollen?" --defaultno || return 0
+      ui_yesno "Ausrollen bestätigen" "update.sh führt aus: Migration der externen Datenbank, danach Rolling Update der API mit den Werten aus $ENV_FILE (Image-Tag bleibt $tag). Ist die Datenbank gesichert (scripts/backup-db.sh)? Jetzt ausrollen?" --defaultno || { ui_msg "Anwenden" "Es wurde nichts ausgerollt. Mit Ja bestätigen oder später erneut Anwenden wählen."; return 0; }
       clear 2>/dev/null || true
       "$UPDATE_SCRIPT" --env-file "$ENV_FILE" --tag "$tag" --force --yes || echo "update.sh endete mit einem Fehler."
       read -r -p "Enter zum Zurückkehren ... " _ || true
