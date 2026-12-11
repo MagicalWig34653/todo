@@ -145,24 +145,30 @@ async function probeBackend(taskID: string) {
  * overlap is a matter of a few milliseconds). Done inside the page by wrapping `fetch`, because `page.route` does not see these
  * requests in every browser (WebKit). `held()` is how many answers wait.
  */
-async function holdPlanningAnswers() {
-	await page.evaluate(() => {
+async function holdPlanningAnswers(beforeSend = false) {
+	await page.evaluate((beforeSend) => {
 		const w = window as unknown as { __held: number; __gate?: () => void; __realFetch?: typeof fetch };
 		w.__held = 0;
 		w.__realFetch ??= window.fetch;
 		const real = w.__realFetch;
 		const gate = new Promise<void>((resolve) => (w.__gate = resolve));
 		window.fetch = async (input, init) => {
-			const response = await real(input, init);
 			const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase();
 			const url = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input);
-			if (method === 'PUT' && /\/v1\/planning\/tasks\//.test(url)) {
+			const planningPut = method === 'PUT' && /\/v1\/planning\/tasks\//.test(url);
+			// beforeSend: the server has not seen the save yet while the page waits, so a refresh in between reads the old state.
+			if (planningPut && beforeSend) {
+				w.__held++;
+				await gate;
+			}
+			const response = await real(input, init);
+			if (planningPut && !beforeSend) {
 				w.__held++;
 				await gate;
 			}
 			return response;
 		};
-	});
+	}, beforeSend);
 	return {
 		held: () => page.evaluate(() => (window as unknown as { __held: number }).__held),
 		release: () => page.evaluate(() => {
@@ -297,6 +303,28 @@ test.describe('part 1', () => {
 		await saving(() => monthDay.press('Tab'));
 		await expect.poll(async () => (await planning(id)).recurrence?.frequency).toBe('monthly');
 		if (backendKnowsFields) await expect.poll(async () => (await planning(id)).recurrence?.monthDay).toBe(15);
+	});
+
+	test('a live refresh during a save does not turn the next weekday into a conflict', async () => {
+		// Card FA62133B (CI run 48030762520): a refresh that starts while a save is in flight used to keep the save's answer from
+		// moving the merge base. The next weekday tapped right after it was then reported as "changed meanwhile" and never sent.
+		const id = await card('Wochentag waehrend Auffrischen', at9(day(3)), { frequency: 'weekly', interval: 1, timeZone: 'Europe/Berlin', until: null });
+		await openCard(id);
+		await openEditor();
+		const held = await holdPlanningAnswers(true);
+		await weekdays().getByRole('button', { name: 'Montag' }).click();
+		await expect.poll(() => held.held()).toBeGreaterThan(0); // the save is on its way
+		const refreshed = page.waitForResponse((r) => r.request().method() === 'GET' && r.url().endsWith(`/v1/planning/tasks/${id}`));
+		await post('/v1/tasks', { projectID, title: 'Auffrischen ausloesen' }); // another change: the page's live refresh reads the planning again
+		await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+		await refreshed;
+		await page.waitForTimeout(300); // the refresh has read the old state and been merged
+		await held.release();
+		await expect.poll(async () => (await planning(id)).recurrence?.weekdays ?? []).toEqual([1]);
+		await page.waitForTimeout(300); // the answer is adopted now
+		await weekdays().getByRole('button', { name: 'Donnerstag' }).click();
+		if (backendKnowsFields) await expect.poll(async () => (await planning(id)).recurrence?.weekdays).toEqual([1, 4]);
+		await expect(dialog().getByText('zwischenzeitlich geändert')).toHaveCount(0);
 	});
 
 	test('a rule without the new fields is shown as before and saved without them', async () => {

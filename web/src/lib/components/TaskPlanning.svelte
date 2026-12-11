@@ -212,6 +212,10 @@
 					current = saved;
 					base = planningForm(saved);
 				} else adopt(saved);
+			} else {
+				// A refresh started while the save was in flight and may have read the state from before it. The saved state is
+				// still the newest we know: merge it, or the base stays old and the next change is reported as a conflict.
+				sync(saved);
 			}
 		}, load);
 		if (held) {
