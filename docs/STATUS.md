@@ -6,6 +6,8 @@
 - Server (`AssistantChatPrompt`): Befund „-: …“ kam aus dem Ersetzen der Kurz-IDs (gestrichen, sobald der Titel irgendwo in der Antwort stand, Projekte immer). Jetzt je Zeile genau ein Titel; die Regeln sagen dem Modell, dass die Kurz-ID als Titel erscheint. Neu im Kontext „Aktivität der letzten 7 Tage“ mit Datum (angelegt, Status, Fortschritt, Rückfragen, Reviews; je Karte/Projekt/Übersicht), nur aus den schon geprüften Projekten bzw. der Karte. Spaltenwechsel erscheinen nur, soweit sie den Status ändern (mehr wird nicht protokolliert).
 - Keine API- oder Schemaänderung. Die Apple-App rendert Markdown getrennt (f-70026aa4). Wirksam nach Server-Deploy (Lino).
 - Prüfungen: `swift test --filter 'AssistantChatTests|AssistantActionTests'` (rot 9 Fehler, grün 46/0), `web/tests/assistantMarkdown.test.ts` (rot 5/8, grün), `e2e/assistant.spec.ts` 21/0 mit Markdown-Fall (rot gegen alte PWA). Bilder: `docs/screenshots/assistent-markdown-e3b9995f/`.
+- Aus der eigenen Abnahme nachgezogen: Zeilenumbrüche in Antworten bleiben erhalten (`375d6d35`), Links auf der Sprechblase im Dunkelmodus mindestens 4,5:1 (`a9c607b7`, vorher 4,37).
+- Stand `a9c607b7`: CI, Docker publish und E2E (161 Läufe, Image `sha-a9c607b`) grün. Der E2E-Lauf auf `sha-bf96264` war nur an `autostart-setting:chromium` rot (Schalter nicht im Bild nach Sprung; lokal 3× grün, im nächsten Lauf grün).
 - Offen (todo-apple, nicht hier): der Runner startet `claude` laut Kommentar an F5347950 ohne `--safe-mode` (ADR 0051).
 
 ## 10.12.2026: Deploy-Vorlage mit eingegebenen Geheimnissen (Karte `7F49288E`, f-abb8aa1e)
