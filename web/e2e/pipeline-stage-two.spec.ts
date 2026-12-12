@@ -31,6 +31,8 @@ async function views(page: Page, name: string) {
 			await expect(page.locator('html')).toHaveClass(mode === 'dark' ? /\bdark\b/ : /^(?!.*\bdark\b)/);
 			await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth), { message: `${name}, ${width} px` }).toBeLessThanOrEqual(width);
 			if (!shots) continue;
+			// A card still travelling would frame its target on arrival, right into the picture.
+			await expect(page.getByTestId('pipeline-traveler')).toHaveCount(0);
 			await expect(page.locator('.stage-arrived, [data-landed]')).toHaveCount(0);
 			await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 			await page.mouse.move(0, 0); // no hover frame around whatever was clicked last
