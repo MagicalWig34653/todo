@@ -2,7 +2,7 @@
 	let { diagram, layoutKey }: { diagram: HTMLElement | undefined; layoutKey: string } = $props();
 
 	type Point = [x: number, y: number];
-	type Wire = { from: string; to: string; path: string };
+	type Wire = { from: string; to: string; path: string; back?: boolean };
 	let wires = $state<Wire[]>([]);
 	const diagramNodes = (track: HTMLElement) => [...track.querySelectorAll<HTMLElement>('[data-pipeline-node]')];
 
@@ -68,6 +68,20 @@
 		connect('review', 'merge', horizontal);
 		connect('merge', 'release', false);
 		connect('release', 'use', false);
+		// The return path: rejected work goes from the gate back to "Bereit", dashed, past the list of what is in rework.
+		const review = nodes.get('review');
+		const rework = nodes.get('rework');
+		if (review && rework) {
+			let path: string;
+			if (horizontal) {
+				const railY = topY(rework) - 14;
+				path = `M ${centerX(review)} ${bottomY(review) + 1} V ${railY} H ${centerX(ready)} V ${bottomY(ready) + 3}`;
+			} else {
+				const railX = 3;
+				path = `M ${review.left - origin.left - 1} ${centerY(review)} H ${railX} V ${centerY(ready)} H ${ready.left - origin.left - 3}`;
+			}
+			newWires.push({ from: 'review', to: 'ready', path, back: true });
+		}
 		return newWires;
 	}
 
@@ -114,7 +128,7 @@
 		</marker>
 	</defs>
 	{#each wires as wire (`${wire.from}:${wire.to}`)}
-		<path data-from={wire.from} data-to={wire.to} d={wire.path} fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#pipeline-arrow)" />
+		<path data-from={wire.from} data-to={wire.to} d={wire.path} fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray={wire.back ? '5 4' : undefined} marker-end="url(#pipeline-arrow)" />
 	{/each}
 </svg>
 
