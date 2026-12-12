@@ -278,6 +278,9 @@ test('the account pipeline, its live transitions, capacity handoff, states and a
 	const changes = pipeline.getByTestId('pipeline-new');
 	await expect(changes).toContainText(titles.move);
 	await expect(changes.locator('li time').first()).toBeVisible();
+	const newWork = changes.getByRole('button').filter({ hasText: titles.move });
+	await expect(newWork).toContainText('Arbeitet am aktuellen Entwurf.');
+	await expect(ready.getByRole('button').filter({ hasText: titles.queue })).toContainText('Neu');
 	const visitTime = changes.locator('h3 time');
 	await expect(visitTime).toBeVisible();
 	const seenAt = await visitTime.getAttribute('datetime');
@@ -289,6 +292,12 @@ test('the account pipeline, its live transitions, capacity handoff, states and a
 		return range.getClientRects().length;
 	});
 	expect(textLines).toBe(1);
+	expect(await markSeen.evaluate((button) => {
+		const overview = button.closest('aside')!;
+		const insets = getComputedStyle(overview);
+		const rightEdge = overview.getBoundingClientRect().right - parseFloat(insets.paddingRight) - parseFloat(insets.borderRightWidth);
+		return button.getBoundingClientRect().right <= rightEdge + 0.5;
+	})).toBe(true);
 	await shot(owner, 'pipeline-neu-nach-wechsel');
 	if (shots) {
 		await expect(traveler).toHaveCount(0);
