@@ -1,5 +1,5 @@
 /** Right half of the pipeline (card 76496935, contracts/seats.yaml 1.8.0): pure reading of what the orchestrator reported. */
-import type { PipelineStep, SeatsSnapshot } from './api.js';
+import type { PipelineRelease, PipelineStep, SeatsSnapshot } from './api.js';
 import type { PipelineItem, PipelineStage } from './pipelineOverview.js';
 
 /** Without any of the new values the right half says "Noch keine Meldung" instead of "Leer". */
@@ -33,3 +33,16 @@ export const trailSteps = (trail: readonly PipelineStep[] | null | undefined) =>
 
 /** Edges of the pile under a jammed station: one more from 2, 3 and 5 hanging entries. */
 export const stackLevel = (count: number) => (count >= 5 ? 3 : count >= 3 ? 2 : count >= 2 ? 1 : 0);
+
+export interface VersionCard { id: string; title: string; project: string; projectKey: string; taskID: string | null; state: 'collecting' | 'draft' | 'published'; version: string }
+
+/** Cards that moved on into a version: no entries of their own any more, but still findable. `taken` are task IDs further left. */
+export function versionCards(releases: readonly PipelineRelease[] | undefined, taken: readonly string[]): VersionCard[] {
+	const skip = new Set(taken.map((id) => id.toLowerCase()));
+	return (releases ?? []).flatMap((release) => ([['collecting', release.pending], ['published', release.published]] as const).flatMap(([fallback, version]) =>
+		(version?.cards ?? []).filter((card) => !card.taskID || !skip.has(card.taskID.toLowerCase())).map((card, index) => ({
+			id: `${release.projectID ?? release.project}:${fallback}:${card.taskID ?? index}`,
+			title: card.card, project: release.project, projectKey: release.projectID ?? release.project, taskID: card.taskID ?? null,
+			state: version!.state ?? fallback, version: version!.version?.trim() ?? ''
+		}))));
+}

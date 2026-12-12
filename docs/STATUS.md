@@ -4,7 +4,7 @@
 
 - Branch `k1/pipeline-stufe2`, PR #159, kein Deploy. Vertrag `contracts/seats.yaml` 1.8.0 (`03ad73ae`, additiv: `station`, `trail`, `rework`, `stuck`, `releases`, `deployments`, `jams`), Server `5a568541`, PWA `bcea11d0` und Folgecommit.
 - PWA: Tor an „Abnahme“, gestrichelter Rückweg mit „Nacharbeit · Runde N“, Stau je Station mit Grund, Versionen als Paket, „Läuft bei dir“ mit nächstem Schritt. Ohne Meldung weiter „Noch keine Meldung“, gemeldet und leer „Leer“.
-- Lokal grün: svelte-check, 1399 Vitest-Fälle, `pipeline-stage-two` (ein echter Auftrag über den ganzen Weg, 390 px und 1280 px, hell und dunkel) und `pipeline-stage-one`, dazu gezielte Swift-Tests. Volle Swift-Suite läuft in CI.
+- Lokal grün: svelte-check, 1399 Vitest-Fälle, `pipeline-stage-two` (Testlauf über den ganzen Weg: ein in der Test-Instanz angelegter Auftrag, die Meldungen schreibt der Test selbst; 390 px und 1280 px, hell und dunkel). Ein echter Auftrag aus dem Betrieb ist rechts noch nie erschienen, weil der Orchestrator die Felder nicht meldet und `pipeline-stage-one`, dazu gezielte Swift-Tests. Volle Swift-Suite läuft in CI.
 - Offen: Der Orchestrator muss die neuen Felder melden (nicht Teil dieses Repos); bis dahin bleibt die rechte Hälfte grau. Mitgliedersicht ist Stufe 3.
 
 

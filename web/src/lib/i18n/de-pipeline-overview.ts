@@ -89,7 +89,7 @@ export const dePipelineOverview = {
 	'pipelineOverview.state.merge.waiting': 'Wartet auf den Einbau',
 	'pipelineOverview.round': 'Runde {round}',
 	'pipelineOverview.rework': 'Nacharbeit · Runde {round}',
-	'pipelineOverview.returnPath': 'Rückweg',
+	'pipelineOverview.returnPath': 'Rückweg nach Bereit',
 	'pipelineOverview.reworkMark': 'Nacharbeit',
 	'pipelineOverview.returnOne': '1 Karte in Nacharbeit',
 	'pipelineOverview.returnMany': '{count} Karten in Nacharbeit',

@@ -10,7 +10,7 @@
 		itemIdentity, itemVersion, pipelineCounts, pipelineItems, pipelineStages, readPipelineVisit, savePipelineVisit,
 		type PipelineItem, type PipelineStage, type PipelineVisit
 	} from '#lib/pipelineOverview.js';
-	import { isReported, stackLevel, stationJam } from '#lib/pipelineRight.js';
+	import { isReported, stackLevel, stationJam, versionCards } from '#lib/pipelineRight.js';
 	import { clockTime as timeAt } from '#lib/pipelineTime.js';
 	import { isStale, seatCounts, seatName, sinceText } from '#lib/seats.js';
 	import { ordersView, reviewWait, waitingForInfo, waitsForMe } from '#lib/seatsSituation.js';
@@ -113,6 +113,11 @@
 	const searchTerm = $derived(search.trim().toLocaleLowerCase('de-DE'));
 	const searchHits = $derived(searchTerm ? scopedItems.filter((item) => (!onlyMine || isMine(item)) &&
 		`${item.project} ${item.title}`.toLocaleLowerCase('de-DE').includes(searchTerm)) : []);
+	// Cards in a version are still "somewhere": the page is not empty while one is reported, and the search finds them.
+	const hasContent = $derived(items.length > 0 || versionCards(snapshot?.releases, []).length > 0);
+	const versionHits = $derived(searchTerm && !onlyMine ? versionCards(releases, items.flatMap((item) => cardID(item) ?? []))
+		.filter((card) => `${card.project} ${card.title}`.toLocaleLowerCase('de-DE').includes(searchTerm)) : []);
+	const hitCount = $derived(searchHits.length + versionHits.length);
 	const layoutKey = $derived(JSON.stringify([onlyMine, scopedItems.map((item) => [item.id, item.stage, isMine(item)])]));
 	let showAllNew = $state(false);
 	let visit = $state<PipelineVisit | null>(null);
@@ -567,7 +572,7 @@
 				{/each}
 			</div>
 		{/if}
-		{#if items.length > 0}
+		{#if hasContent}
 			<div class="pipeline-actions">
 				<label class="sr-only" for="pipeline-search">{t('pipelineOverview.search')}</label>
 				<input type="search" id="pipeline-search" bind:value={search} placeholder={t('pipelineOverview.search')} aria-controls="pipeline-search-results" />
@@ -609,7 +614,7 @@
 			<div class="skeleton-track" aria-hidden="true">{#each Array(5) as _}<div></div>{/each}</div>
 		</div>
 	{:else if seats.data}
-		{#if items.length === 0}
+		{#if !hasContent}
 			<div class="bg-card mb-4 flex items-start gap-3 rounded-xl border p-4">
 				<CircleHelp class="text-muted-foreground mt-0.5 size-5 shrink-0" aria-hidden="true" />
 				<div><p class="font-semibold">{t('pipelineOverview.empty')}</p>
@@ -618,8 +623,8 @@
 		{:else}
 			<div id="pipeline-search-results">
 				{#if searchTerm}
-					<p class="search-count" role="status">{t(searchHits.length === 1 ? 'pipelineOverview.oneResult' : 'pipelineOverview.searchResults', { count: searchHits.length })}</p>
-					{#if searchHits.length}
+					<p class="search-count" role="status">{t(hitCount === 1 ? 'pipelineOverview.oneResult' : 'pipelineOverview.searchResults', { count: hitCount })}</p>
+					{#if hitCount}
 						<ul class="search-results">
 							{#each searchHits.slice(0, 5) as item (item.id)}
 								<li><button type="button" class="preview-entry" onclick={(event) => openItem(item, event.currentTarget)}>
@@ -627,8 +632,14 @@
 									<span class="text-muted-foreground text-xs">{stageName(item.stage)}</span>
 								</button></li>
 							{/each}
+							{#each versionHits.slice(0, Math.max(0, 5 - searchHits.length)) as card (card.id)}
+								<li><button type="button" class="preview-entry" onclick={(event) => card.taskID ? cardDetail.open({ type: 'task', id: card.taskID }) : openStage('release', event.currentTarget)}>
+									<span class="block font-semibold">{card.project} · {card.title}</span>
+									<span class="text-muted-foreground text-xs">{stageName('release')} · {t(`pipelineOverview.${card.state}`)} {card.version || t('pipelineOverview.noVersion')}</span>
+								</button></li>
+							{/each}
 						</ul>
-						{#if searchHits.length > 5}<p class="search-count">{t('pipelineOverview.narrowSearch')}</p>{/if}
+						{#if hitCount > 5}<p class="search-count">{t('pipelineOverview.narrowSearch')}</p>{/if}
 					{/if}
 				{/if}
 			</div>
@@ -664,7 +675,7 @@
 
 		<div class="pipeline-layout">
 			<div class="pipeline-diagram">
-				{#if items.length > 0}
+				{#if hasContent}
 					<div class="pipeline-key">
 						<span><span class="new-dot" aria-hidden="true"></span>{t('pipelineOverview.legendNew')}</span>
 						<span><TriangleAlert class="text-warning-ink size-3.5" aria-hidden="true" />{t('pipelineOverview.legendStuck')}</span>
@@ -710,7 +721,7 @@
 				</section>
 				{#if ui.wide}{@render brainOrders()}{/if}
 			</div>
-			{#if items.length > 0}
+			{#if hasContent}
 				<aside class="pipeline-aside" aria-labelledby="pipeline-overview-title">
 					<h2 id="pipeline-overview-title">{t('pipelineOverview.overview')}</h2>
 					<section class="pipeline-list">
@@ -1051,6 +1062,10 @@
 	.station-ready > .stage-head,
 	.station-test > .stage-head,
 	.station-review > .stage-head { border-color: transparent; background: transparent; }
+	/* A jam is yellow at every station, also where the head is otherwise plain. */
+	.station-ready > .stage-head.stage-jam,
+	.station-test > .stage-head.stage-jam,
+	.station-review > .stage-head.stage-jam { border-color: var(--warning); background: var(--warning-soft); }
 	.station-review:has(> .stage-mine) { border-color: var(--ui-accent); }
 	.station-preview { padding: 0 0.35rem 0.45rem; }
 	.station-preview .preview-entry { padding-inline: 0.4rem; }
@@ -1366,6 +1381,12 @@
 		}
 		.mobile-jam { margin-block: 0.5rem; }
 		.mobile-jam :global(button) {
+			/* Several jammed stations wrap instead of widening the page. */
+			min-width: 0;
+			max-width: 100%;
+			height: auto;
+			white-space: normal;
+			text-align: left;
 			border-color: var(--warning);
 			background: var(--warning-soft);
 			color: var(--warning-ink);
@@ -1401,7 +1422,10 @@
 		.work-item .work-status { font-size: 0.68rem; }
 		.work-item .work-ring { margin-top: 0; }
 		.track-test { width: 78%; justify-self: center; }
-		.track-rework { margin-inline-start: 0.9rem; }
+		/* On the phone the list of rework follows the last station, so it never sits on the way forward; the dashed line
+		   gets a margin of its own. */
+		.track-rework { order: 1; }
+		.pipeline-track:has(.track-rework) { padding-inline-start: 1.25rem; }
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.work-rotor[data-pipeline-motion='working'] { animation: none; }
@@ -1457,7 +1481,8 @@
 		}
 		.pipeline-track { column-gap: 26px; padding-top: 6px; }
 		.track-later { grid-column: 5; grid-row: 1; align-self: start; row-gap: 30px; }
-		.track-rework { grid-column: 1 / 5; grid-row: 2; margin-top: 1.6rem; }
+		.track-rework { order: 0; grid-column: 1 / 5; grid-row: 2; margin-top: 1.6rem; }
+		.pipeline-track:has(.track-rework) { padding-inline-start: 0; }
 		.track-rework ul { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 		.station-work { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
 		.station-work > .stage-head,

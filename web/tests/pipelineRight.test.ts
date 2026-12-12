@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SeatsSnapshot } from '../src/lib/api.js';
 import { itemVersion, pipelineCounts, pipelineItems } from '../src/lib/pipelineOverview.js';
-import { isReported, stationJam, trailSteps, stackLevel } from '../src/lib/pipelineRight.js';
+import { isReported, stationJam, trailSteps, stackLevel, versionCards } from '../src/lib/pipelineRight.js';
 
 const me = 'AAAAAAAA-0000-0000-0000-000000000001';
 const base: SeatsSnapshot = { updatedAt: '2026-12-12T12:00:00Z', stale: false, header: {}, seats: [], queue: [] };
@@ -71,5 +71,20 @@ describe('pipeline right half (card 76496935, contracts/seats.yaml 1.8.0)', () =
 describe('jam stack', () => {
 	it('grows an edge from 2, 3 and 5 hanging entries', () => {
 		expect([0, 1, 2, 3, 4, 5, 9].map(stackLevel)).toEqual([0, 0, 1, 2, 2, 3, 3]);
+	});
+});
+
+describe('cards in versions', () => {
+	const releases = [{ project: 'Todolino', projectID: 'p1', published: { version: '0.8.2', state: 'published' as const, cards: [{ card: 'Alt', taskID: 'T-1' }] },
+		pending: { version: '0.9.0', state: 'draft' as const, cards: [{ card: 'Neu', taskID: 'T-2' }, { card: 'Ohne Nummer' }] } }];
+
+	it('lists every reported card with its version, so the search can find it', () => {
+		expect(versionCards(releases, []).map((card) => [card.title, card.state, card.version, card.projectKey])).toEqual([
+			['Neu', 'draft', '0.9.0', 'p1'], ['Ohne Nummer', 'draft', '0.9.0', 'p1'], ['Alt', 'published', '0.8.2', 'p1']
+		]);
+	});
+
+	it('leaves out cards that are still an entry further left', () => {
+		expect(versionCards(releases, ['t-2']).map((card) => card.title)).toEqual(['Ohne Nummer', 'Alt']);
 	});
 });

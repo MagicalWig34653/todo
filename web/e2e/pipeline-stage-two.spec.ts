@@ -31,6 +31,9 @@ async function views(page: Page, name: string) {
 			await expect(page.locator('html')).toHaveClass(mode === 'dark' ? /\bdark\b/ : /^(?!.*\bdark\b)/);
 			await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth), { message: `${name}, ${width} px` }).toBeLessThanOrEqual(width);
 			if (!shots) continue;
+			await expect(page.locator('.stage-arrived, [data-landed]')).toHaveCount(0);
+			await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+			await page.mouse.move(0, 0); // no hover frame around whatever was clicked last
 			mkdirSync(shots, { recursive: true });
 			const height = await page.getByTestId('pipeline-view').evaluate((element) => Math.ceil(element.getBoundingClientRect().height + 180));
 			await page.setViewportSize({ width, height: Math.max(900, height) });
@@ -42,7 +45,7 @@ async function views(page: Page, name: string) {
 }
 
 test('a real task travels the whole pipeline: gate, way back, package and what runs at you', async ({ browser }) => {
-	test.setTimeout(150_000);
+	test.setTimeout(210_000);
 	const owner = await signedInPage(browser, 'Lino');
 	owner.setDefaultTimeout(10_000);
 	const problems: string[] = [];
@@ -140,6 +143,24 @@ test('a real task travels the whole pipeline: gate, way back, package and what r
 	await expect.poll(seen).toContainEqual(expect.stringMatching(new RegExp(`^traveler:.*${card}.*Nacharbeit$`)));
 	const wires = pipeline.getByTestId('pipeline-wires');
 	await expect(wires.locator('[data-from="review"][data-to="ready"]')).toHaveAttribute('stroke-dasharray', '5 4');
+	// On the phone the way back must not read like the way forward: the list sits after the last station, the dashed
+	// line has its own margin and ends with a visible arrow at "Bereit".
+	await owner.setViewportSize({ width: 390, height: 844 });
+	await expect.poll(async () => {
+		const box = (await back.boundingBox())!;
+		const last = (await stage('use').boundingBox())!;
+		return box.y - (last.y + last.height);
+	}).toBeGreaterThanOrEqual(0);
+	await expect.poll(async () => {
+		const end = await wires.locator('[data-from="review"][data-to="ready"]').evaluate((path: SVGPathElement) => {
+			const point = path.getPointAtLength(path.getTotalLength());
+			return point.x + path.ownerSVGElement!.getBoundingClientRect().x;
+		});
+		const rail = await wires.locator('[data-from="review"][data-to="ready"]').evaluate((path: SVGPathElement) => path.getBoundingClientRect().x);
+		const ready = (await stage('ready').boundingBox())!;
+		return { arrow: ready.x - end <= 6 && ready.x - end >= 0, gutter: ready.x - rail >= 14 };
+	}).toEqual({ arrow: true, gutter: true });
+	await owner.setViewportSize({ width: 1280, height: 1100 });
 	await views(owner, '2-rueckweg');
 
 	// Round 2 passes: the gate opens, the card is in the merge.
@@ -156,7 +177,15 @@ test('a real task travels the whole pipeline: gate, way back, package and what r
 	const cards = [{ card, taskID, mergedAt: ago(1) }, { card: second, taskID: secondID, mergedAt: ago(1) }];
 	await report([], { deployments: [running], releases: [{ project: 'Todolino', projectID: project, published, pending: { version: '0.9.0', state: 'draft', since: ago(1), cards } }] });
 	await expect(stage('release')).toContainText(/Entwurf 0\.9\.0 · seit .* · 2 Karten/, { timeout: 15_000 });
+	await expect(pipeline.getByText('Gerade ist nichts unterwegs.')).toHaveCount(0);
 	await views(owner, '4-version-sammelt');
+	const search = pipeline.getByRole('searchbox', { name: 'Karte suchen' });
+	await search.fill('Wochenansicht');
+	const results = pipeline.locator('#pipeline-search-results');
+	await expect(results).toContainText('1 Karte gefunden.');
+	await expect(results.getByRole('button', { name: new RegExp(second) })).toContainText('Version · Entwurf 0.9.0');
+	await views(owner, '4-suche-in-version');
+	await search.clear();
 
 	// Published: one package travels on; the owner has to install it.
 	const next = { project: 'Todolino', projectID: project, published: { version: '0.9.0', state: 'published', since: ago(0), cards } };
@@ -198,7 +227,56 @@ test('a real task travels the whole pipeline: gate, way back, package and what r
 	await expect(stage('release')).toContainText(/Stau · 1 · seit/, { timeout: 15_000 });
 	await expect(stage('use')).toContainText('Der Server antwortet nicht.');
 	await expect(pipeline.getByTestId('pipeline-summary')).toContainText('an 2 Stationen: Version, Im Einsatz');
+	// No green "arrived" mark next to "the server does not answer".
+	await expect(pipeline.locator('[data-landed]')).toHaveCount(0);
 	await views(owner, '7-stau-version-einsatz');
+
+	// A jam turns every station yellow, not only "Version" and "Im Einsatz".
+	const hang = { since: ago(50), reason: 'Seit einer Stunde ohne Fortschritt.' };
+	await report([
+		{ ...task, id: 'j1', type: 'folge', since: ago(60), stuck: hang },
+		{ id: 'j2', type: 'wartet', project: 'Todolino', projectID: project, card: 'Farbe wählen', since: ago(60), stuck: hang },
+		{ id: 'j3', type: 'rechenlauf', project: 'Todolino', projectID: project, card: 'Testlauf', since: ago(60), stuck: hang },
+		{ id: 'j4', type: 'pruefung', project: 'Todolino', projectID: project, card: 'Abnahme offen', since: ago(60), stuck: hang,
+			station: { id: 'review', state: 'waiting', since: ago(60) } },
+		{ id: 'j5', type: 'pruefung', project: 'Todolino', projectID: project, card: 'Einbau offen', since: ago(60), stuck: hang,
+			station: { id: 'merge', state: 'waiting', since: ago(60) } }
+	], { releases: [{ ...next, stuck: hang }], deployments: [{ ...running, version: '0.9.0', stuck: hang }] },
+	[{ ...other, id: 'claude-1', kind: 'claude', state: 'running', since: ago(60), verdict: { kind: 'stuck', since: ago(60) }, activity: hang.reason }]);
+	const stations = ['ready', 'work', 'waiting', 'test', 'review', 'merge', 'release', 'use'];
+	await expect(stage('ready')).toContainText('Stau', { timeout: 15_000 });
+	for (const width of [1280, 390]) {
+		await owner.setViewportSize({ width, height: 1100 });
+		for (const mode of ['light', 'dark'] as const) {
+			await owner.emulateMedia({ colorScheme: mode, reducedMotion: 'reduce' });
+			await expect(owner.locator('html')).toHaveClass(mode === 'dark' ? /\bdark\b/ : /^(?!.*\bdark\b)/);
+			// The stations that are not the same colour as the warning background (polled: the theme switch fades).
+			await expect.poll(() => pipeline.evaluate((root, ids) => {
+				const probe = document.body.appendChild(document.createElement('div'));
+				probe.style.background = 'var(--warning-soft)';
+				const yellow = getComputedStyle(probe).backgroundColor;
+				probe.remove();
+				// "In Arbeit" keeps its plain heading beside the places on wide screens (approved stage one): its stuck place is yellow.
+				const head = window.innerWidth >= 1000 ? ids.filter((id) => id !== 'work') : ids;
+				return head.filter((id) => getComputedStyle(root.querySelector(`[data-testid="pipeline-stage-${id}"] .stage-head`)!).backgroundColor !== yellow);
+			}, stations), { message: `${width} px, ${mode}` }).toEqual([]);
+		}
+	}
+	await owner.setViewportSize({ width: 1280, height: 1100 });
+	await views(owner, '8-stau-ueberall');
+
+	// Two projects side by side in "Version" and "Im Einsatz".
+	const weather = (await api<{ id: string }>(owner, 'post', '/v1/projects', { name: 'Wetterstation Gartenhaus' })).id;
+	const garden = { project: 'Wetterstation Gartenhaus', projectID: weather };
+	await report([{ ...other, id: 'o', type: 'folge', since: ago(1) }], {
+		releases: [next, { ...garden, published: { version: '2.3.0', state: 'published', since: ago(300), cards: [{ card: 'Sturmwarnung als Mitteilung' }] },
+			pending: { version: '2.4.0', state: 'collecting', since: ago(20), cards: [{ card: 'Regenradar-Kachel' }] } }],
+		deployments: [{ ...running, version: '0.9.0' }, { ...garden, target: 'Raspberry Pi', version: '2.3.0', since: ago(240),
+			next: { person: 'Vaty', text: 'Gerät neu starten' } }]
+	});
+	await expect(stage('use')).toContainText('Raspberry Pi', { timeout: 15_000 });
+	await expect(stage('release')).toContainText('Sammelt 2.4.0');
+	await views(owner, '9-zwei-projekte');
 	expect(problems).toEqual([]);
 	await owner.context().close();
 });

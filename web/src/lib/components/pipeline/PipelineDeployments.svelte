@@ -10,17 +10,19 @@
 	let { deployments, ref, me, landed = [] }: { deployments: PipelineDeployment[]; ref: Date; me: string | null; landed?: string[] } = $props();
 
 	const key = (d: PipelineDeployment) => `${d.projectID ?? d.project}:${d.target}`;
+	// No "arrived" ring and check next to a target that hangs.
+	const arrived = (d: PipelineDeployment) => !d.stuck && landed.includes(key(d));
 	const yours = (d: PipelineDeployment) => Boolean(me && d.next?.personID?.toLowerCase() === me.toLowerCase());
 </script>
 
 <ul class="grid gap-1.5">
 	{#each deployments as deployment (key(deployment))}
 		{@const time = clockTime(deployment.since, ref)}
-		<li class={['bg-background min-w-0 rounded-lg border p-2 text-xs [overflow-wrap:anywhere]', deployment.stuck && 'border-warning bg-warning-soft', landed.includes(key(deployment)) && 'landed']}
-			data-testid="pipeline-deployment" data-landed={landed.includes(key(deployment)) || undefined}>
+		<li class={['bg-background min-w-0 rounded-lg border p-2 text-xs [overflow-wrap:anywhere]', deployment.stuck && 'border-warning bg-warning-soft', arrived(deployment) && 'landed']}
+			data-testid="pipeline-deployment" data-landed={arrived(deployment) || undefined}>
 			<p class="text-sm font-semibold">{deployment.project} · {deployment.target}</p>
 			<p class="flex items-start gap-1.5">
-				{#if landed.includes(key(deployment))}<Check class="text-success mt-0.5 size-3.5 shrink-0" aria-hidden="true" />{/if}
+				{#if arrived(deployment)}<Check class="text-success mt-0.5 size-3.5 shrink-0" aria-hidden="true" />{/if}
 				<span>{deployment.version?.trim() ? t('pipelineOverview.running.version', { version: deployment.version }) : t('pipelineOverview.running.unknown')}{#if time}{' · '}{t('pipelineOverview.sinceTime', { time })}{/if}</span>
 			</p>
 			{#if deployment.pendingVersion}<p class="text-muted-foreground">{t('pipelineOverview.pendingHere', { version: deployment.pendingVersion })}</p>{/if}
