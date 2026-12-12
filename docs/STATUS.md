@@ -1,12 +1,14 @@
 # Status
 
-## 12.12.2026: Konzept „Pipeline als Ablaufdiagramm“ (Karte `A7E53D50`, f-36cdba03)
+## 12.12.2026: Konzept „Pipeline als Ablaufdiagramm“, Endfassung mit Prototyp (Karte `A7E53D50`, f-1232c185, vorher f-36cdba03)
 
-- Ziel: Linos Idee vom 12.12.: ein Ablaufdiagramm, das zeigt, was in der Pipeline ist und wo es steht; löst die Plätze-Ansicht teilweise ab. **Nur Konzept, kein App-Code.**
-- Stand (Branch `konzept/pipeline-ablaufdiagramm`): `docs/konzepte/pipeline-ablaufdiagramm.md`, PDF `design/pipeline-ablaufdiagramm/konzept-pipeline-ablaufdiagramm.pdf` (9 Seiten, Quelle `konzept.typ`), Skizzen `design/pipeline-ablaufdiagramm/bilder/` (Empfehlung A am Computer und Handy hell und dunkel, Varianten B und C, Plätze danach, Zustände; `aufnahme.mjs` prüft die Breite).
-- Kern: sieben Stationen Bereit → In Arbeit → Test → Abnahme → Einbau → Version → Im Einsatz; links Aufträge je Karte, rechts Versionen je Projekt; Stau als Urteil des Orchestrators. Plätze behält nur die Kapazität.
-- Offen: fünf Fragen an Lino (Konzept Kapitel 9). Die Entscheidung „Plätze-Seite als Lagebild“ (4.12.) gilt, bis Frage 1 beantwortet ist. Die rechte Hälfte braucht eine erweiterte Meldung des Orchestrators (`contracts/seats.yaml`, additiv).
-- Nächster Schritt: nach Linos Antworten Baukarten je Baustufe (Konzept Kapitel 8).
+- Ziel (Lino 12.12.): „mehr und detaillierteren Überblick“ für Lino und Vaty; Richtung A (parallele Plätze) ist gewählt, dazu Bewegung und besondere Funktionen. **Nur Konzept und Prototyp, kein App-Code.**
+- Stand (Branch `konzept/pipeline-ablaufdiagramm`, kein PR): `docs/konzepte/pipeline-ablaufdiagramm.md` auf Richtung A umgeschrieben; Prototyp `design/pipeline-ablaufdiagramm/prototyp/index.html` (eine Datei, offline, Sichten Lino/Vaty, drei Detailstufen, neun Bewegungen mit Vorführung, Zeitraffer, Karte verfolgen, hell/dunkel, 390 px, reduzierte Bewegung); PDF 6 Seiten; zwei GIFs; Bilder in `bilder/`.
+- Prüfung: `sparsam node design/pipeline-ablaufdiagramm/pruefung.mjs`, erster Lauf 237 grün / 2 rot, Endstand 265 grün / 0 rot (Chromium). Die Skizzen der ersten Fassung (Varianten B, C) stehen nur noch in Commit 121cb74f.
+- Abnahme f-36cdba03 („Needs changes“): alle zwölf Befunde behoben oder begründet, Tabelle Befund → Beleg in Kapitel 12 des Konzepts.
+- Entschieden bzw. angenommen: Aufbau A (Lino). Als Annahme eingebaut und änderbar: Plätze behält nur die Kapazität, Strecke endet bei „Im Einsatz“, eigene Seite unter „Für dich“, zuerst nur ansehen. Die Entscheidung „Plätze-Seite als Lagebild“ (4.12.) gilt bis zum Bau weiter.
+- Offen: Der Orchestrator muss für die rechte Hälfte Station, Version, Einsatz und Stau melden (Konzept Kapitel 10, additiv in `contracts/seats.yaml`). Im Prototyp nicht gebaut: Laden, Fehler, veraltet, Plätze-Seite. Nicht bedient: Safari, Firefox, Screenreader.
+- Nächster Schritt: nach Linos Blick auf Prototyp und PDF Baukarten je Baustufe (Konzept Kapitel 13).
 
 ## 11.12.2026: Vollmacht nimmt neue Projekte automatisch auf (Karte `23CF1A21`, f-dfa0a4ec)
 

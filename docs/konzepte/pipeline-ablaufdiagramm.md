@@ -1,198 +1,289 @@
-# Konzept: Pipeline als Ablaufdiagramm
+# Konzept: Pipeline als Ablaufdiagramm (Endfassung, Richtung A)
 
-Karte `A7E53D50`, Auftrag f-36cdba03, Stand 12.12.2026. **Nur Konzept, nichts ist gebaut.** PDF-Fassung für Lino: `design/pipeline-ablaufdiagramm/konzept-pipeline-ablaufdiagramm.pdf` (Quelle `konzept.typ`, Skizzen aus `aufnahme.mjs`).
+Karte `A7E53D50`, Auftrag f-1232c185 (Folge von f-36cdba03), Stand 12.12.2026. **Nur Konzept und Prototyp, kein App-Code.**
 
-Linos Worte (12.12.): „Und ich hatte ja mal eine Idee mit dem Ablaufdiagramm in Todolino. Das soll ja die Pipeline abbilden damit man sieht was gerade in der Pipeline ist und vor allen Wo. Dazu aber erstmal wie immer ein Konzept mit Fable. Das könnte auch die seats ansicht bisschen ablösen.“
+- Prototyp zum Anklicken: `design/pipeline-ablaufdiagramm/prototyp/index.html` (eine Datei, Doppelklick, läuft offline)
+- Kurzfassung für Lino als PDF: `design/pipeline-ablaufdiagramm/konzept-pipeline-ablaufdiagramm.pdf` (Quelle `konzept.typ`)
+- Bilder und Prüfung: `design/pipeline-ablaufdiagramm/bilder/`, `design/pipeline-ablaufdiagramm/pruefung.mjs`
+
+Linos Worte, bindend:
+
+- 12.12. früh: „Das soll ja die Pipeline abbilden damit man sieht was gerade in der Pipeline ist und vor allen Wo. […] Das könnte auch die seats ansicht bisschen ablösen.“
+- 12.12. zur Richtung A: „Das gefällt mir schon mal ganz gut. Die Handyvariante sieht auch gut aus. Da müssten nur noch so special Features für die Ansicht an sich rein (Animationen, Bewegung etc.)“
+- 12.12. Hauptziel: „Das große Hauptproblem was diese Ansicht lösen soll, ist ja dass ich (und Vaty) mehr und detaillierteren Überblick haben möchten“
 
 ## 1. Kurzfassung
 
-- Eine neue Seite **„Pipeline“** zeigt den ganzen Weg einer Arbeit als Strecke mit sieben Stationen: **Bereit → In Arbeit → Test → Abnahme → Einbau → Version → Im Einsatz**.
-- An jeder Station steht eine Zahl. Wo etwas zu lange liegt, ist die Station **rot** und nennt die Dauer („Stau · 7 Tage“). Ein Klick auf die Station zeigt, was dort liegt, was der nächste Schritt ist und wer dran ist.
-- Die Strecke hat zwei Hälften. Links wandern einzelne **Aufträge** (je Karte). Rechts wandern **Versionen** (je Projekt), denn nach dem Einbau werden Karten zu einer Version gebündelt.
-- Die heutigen Staus liegen fast alle rechts, und genau diese Hälfte zeigt Todolino heute nirgends: drei Versions-Entwürfe liegen seit 5.12., und das thermoctl-Add-on läuft bei dir auf 0.30.0, obwohl 0.32.0 veröffentlicht ist.
-- Die **Plätze-Ansicht** gibt alles ab, was Aufträge betrifft (läuft, wartet, hängt, Warteschlange, Prüfung). Sie bleibt als kleine Seite für die **Kapazität**: Plätze, Konten, Kontingent, Sofort-Platz.
-- Die linke Hälfte lässt sich aus Daten bauen, die Todolino schon hat. Für die rechte Hälfte muss der Orchestrator je Projekt zusätzlich melden, welche Version fällig ist und welche bei dir läuft.
-- Fünf Entscheidungen sind offen (Kapitel 9).
+- Die Seite **Pipeline** zeigt den Weg jeder Arbeit als Ablaufdiagramm: **Bereit → In Arbeit (ein Kasten je Platz) → Test → Abnahme mit Tor → Einbau → Version → Im Einsatz**, dazu der gestrichelte Rückweg **Nacharbeit**.
+- **Mehr Überblick ohne Klick:** fünf Zahlen oben (unterwegs, läuft, hängt, wartet auf dich, neu seit deinem Besuch), im Diagramm je Platz Projekt, Titel und der Satz „was passiert gerade“, gelbe Stationen mit Dauer, blaue Punkte für alles Neue, rechts die Liste „Wartet auf dich“.
+- **Mehr Detail in drei Stufen:** Übersicht → Station oder Platz → einzelne Arbeit. Auf der untersten Stufe steht in einfachen Worten, worum es geht, was passiert, was fertig ist, was kommt, wer dran ist, seit wann, der Weg mit Uhrzeiten, Bilder und die Version.
+- **Zwei Sichten:** Lino sieht alles. Vaty sieht nur freigegebene Projekte, in Alltagssprache, ohne Plätze, Konten und Technik.
+- **Bewegung mit Bedeutung:** Eine Karte wandert die Linie entlang, wenn sie die Station wechselt. Das Tor öffnet sich bei einer Freigabe. Abgelehntes läuft auf dem Rückweg zurück. Eine Version geht als Paket in den Einsatz. Nach dem Öffnen bewegt sich nichts von allein außer dem langsamen Kreispfeil an arbeitenden Plätzen.
+- **Drei besondere Funktionen** sind gebaut: Zeitraffer mit Schieberegler, „Karte auf ihrem Weg verfolgen“, „Neu seit deinem Besuch“.
+- Die vier offenen Fragen der ersten Fassung sind als Annahmen eingebaut (Kapitel 11) und jederzeit änderbar.
 
-## 2. Die Stationen, aus dem echten Ablauf abgeleitet
+## 2. Woher die Idee kommt
 
-Quelle: Regeln und Runde des Orchestrators (`REGELN.md` §1, §2, §12, `BRAIN-RUNDE.md`, `tools/fortschritt.py`, `tools/brain-status.py`).
+Linos zwei Fotos vom 9.12. („Harnessed Loops + Review Gate“, `memory/inspiration.md` im Orchestrator) zeigen: eine Warteschlange mit einzelnen, benannten Aufträgen, die Verzweigung auf parallele Schleifen, ein Tor „a person decides“ und einen gestrichelten Rückweg. Übernommen ist die Idee, nicht der Look:
 
-| Station | Was dort passiert | Wer ist dran | Stau, wenn … |
-|---|---|---|---|
-| **Bereit** | Die Karte ist fertig beschrieben und wartet auf einen freien Platz. Das Brain vergibt nach Vorrang auf einen Platz und ein Konto. | Brain | eine Vorrang-Karte länger als 1 Tag wartet oder Plätze frei sind, obwohl Arbeit bereit liegt |
-| **In Arbeit** | Eine Session arbeitet auf einem Platz. Nebengleis „Wartet auf eine Antwort“: der Auftrag ruht, bis du, ein Test oder ein anderer Auftrag antwortet. | Session, auf dem Nebengleis oft du | der Auftrag hängt (kein Lebenszeichen), die Frist vorbei ist oder er grundlos wartet |
-| **Test** | Das Brain lässt die Tests unabhängig noch einmal laufen, dazu die automatischen Tests auf GitHub. | Brain | der Lauf rot oder abgebrochen ist oder länger als 2 Stunden dauert |
-| **Abnahme** | Ein unabhängiger Prüfer vergleicht das Ergebnis mit der Karte. Sichtbares geht danach als Review an dich. | Brain, dann du | die Prüfung länger als 1 Tag liegt; was bei dir liegt, heißt „Liegt bei dir“ |
-| **Einbau** | Die geprüfte Änderung kommt in den Hauptstand des Projekts. Das entscheiden Brain und Session selbst. | Brain | etwas Geprüftes länger als 1 Tag nicht eingebaut ist |
-| **Version** | Eingebaute Karten werden je Projekt zu einer Version gebündelt (ab 10 Karten oder einer fertigen Funktion). Das Brain veröffentlicht selbst. | Brain | eine fällige Version oder ein Entwurf länger als 1 Tag liegt |
-| **Im Einsatz** | Die Version läuft dort, wo du sie benutzt: Server, TestFlight, Add-on in Home Assistant. Dieser Schritt bleibt bei dir. | du (Vorarbeit: Brain) | bei dir länger als 1 Tag eine ältere Version läuft als die veröffentlichte |
+| Aus dem Foto | In Todolino |
+|---|---|
+| Warteschlange mit benannten Aufträgen | Station **Bereit** zeigt die nächsten drei Karten mit Projekt und Titel |
+| Parallele Schleifen | ein Kasten je **Platz**, Kreispfeil mit Platznummer |
+| Review-Tor, ein Mensch entscheidet | **Abnahme** mit Raute und Schranke; die Person-Raute erscheint nur, wenn wirklich etwas bei dir liegt |
+| Gestrichelter Rückweg | **Nacharbeit**: abgelehnte Arbeit läuft sichtbar zurück zu Bereit |
+| Zähler „145 lessons“ | bewusst nicht übernommen: dafür gibt es keine echten Daten |
 
-- **Ideen** stehen bewusst nicht in der Strecke. Eine Idee ist noch kein Auftrag; sie bleibt im Projekt „Linos Ideen“ und betritt die Strecke, sobald ihre Baukarte bereit ist.
-- **Vergabe** ist keine eigene Station, sondern der Pfeil von „Bereit“ nach „In Arbeit“. Platz und Konto stehen klein an der Kachel.
-- Ob etwas ein Stau ist, **entscheidet der Orchestrator** und meldet es mit Grund. Todolino rechnet nicht selbst nach (gleiche Regel wie heute bei den Plätzen). Die Schwellen oben sind Startwerte.
+Zusätzlich zu den Fotos: vor dem Tor ein unabhängiger **Test**, hinter dem Tor **Einbau, Version, Im Einsatz**. So fällt auf, wenn etwas veröffentlicht ist und bei dir trotzdem noch die alte Version läuft.
 
-## 3. So sieht es aus (Empfehlung A)
+## 3. Aufbau und Korrekturen gegenüber den gewählten Bildern
 
-Computer, Station „Version“ ausgewählt: `design/pipeline-ablaufdiagramm/bilder/a-version-1280-hell.png`
+Gestaltungsvorlage sind Astras Bilder `final-desktop-dunkel.png` und `final-handy.png`. Geändert wurde nur, was der Auftrag nennt:
 
-![Pipeline am Computer, Station Version](../../design/pipeline-ablaufdiagramm/bilder/a-version-1280-hell.png)
+| Korrektur | Lösung im Prototyp |
+|---|---|
+| Ringe sahen aus wie ein zweiter Prozentwert | **Kreispfeil mit Platznummer.** Er zeigt nur „hier wird gearbeitet“ (dreht sich) oder „ruht“ (steht, gestrichelt). Fortschritt steht getrennt als Punkte der Karte („3 von 5“). |
+| Mehr als drei Plätze | Computer: bis 6 Plätze als Zeilen mit eigener Linie. Handy: bis 3 als Kacheln mit eigener Linie, 4 bis 6 als Kacheln in einem Rahmen. Darüber: ein Rahmen mit einer Linie hinein und hinaus; Plätze mit Problem (hängt, wartet auf dich) bleiben groß, alle anderen werden kleine Kreispfeile mit Nummer und Projekt. Jeder Platz bleibt sichtbar und anklickbar. Im Prototyp umschaltbar: 3, 5, 14 Plätze. |
+| Astras Blau | Todolinos Tokens aus `web/src/routes/layout.css` (Akzent `--ui-accent`, Warnfarbe `--warning`, Radius, Schatten), hell und dunkel unverändert übernommen. |
+| Projekttitel nicht eindeutig | Überall „Projekt · Titel“, an Plätzen, in Bereit, in Listen und auf der wandernden Karte. |
+| Handy: Lücke zwischen Bereit und In Arbeit | Durchgehende Linie von Bereit bis in die Plätze, Überschrift und „Wartet“ stehen links und rechts davon. |
+| „Wartet auf mich“ zählte nur das Review | Zählt alles: Fragen, Reviews und Updates, die du einspielen musst. Dieselbe Zahl steht im Knopf, in der Kachel, in der Liste und als Marke an den Stationen (das Prüfskript vergleicht sie). |
+| Jede Station und jeder Platz anklickbar | Ja, mit Grund, „seit wann“ und „wer ist dran“. |
 
-- Oben die Strecke mit Zahl je Station; rot = Stau mit Dauer.
-- Unter „In Arbeit“ hängt das Nebengleis „9 warten auf eine Antwort · davon 1 auf dich“.
-- Darunter die Liste der ausgewählten Station. Beim Öffnen ist die Station mit dem ältesten Stau ausgewählt.
-- Rechts in jeder Projektzeile eine Mini-Strecke: eingebaut → Version → bei dir.
+Stationen (unverändert aus dem echten Ablauf, Quelle Regeln und Runde des Orchestrators):
 
-Computer, Stationen „In Arbeit“ und „Abnahme“: `bilder/a-arbeit-1280-hell.png`
+| Station | Was dort passiert | Wer ist dran |
+|---|---|---|
+| Bereit | Karte ist fertig beschrieben und wartet auf einen freien Platz | Brain |
+| In Arbeit | Je Platz arbeitet eine Session an einer Karte | Session |
+| Wartet (neben In Arbeit) | Arbeit ruht ohne Platz, bis eine Antwort oder ein anderer Auftrag da ist | steht am Eintrag |
+| Test | Das Brain lässt die Tests unabhängig noch einmal laufen | Brain |
+| Abnahme (Tor) | Prüfer vergleicht mit der Karte; Sichtbares geht als Review an dich | Prüfer, dann du |
+| Einbau | Geprüfte Änderung kommt in den Hauptstand | Brain |
+| Version | Eingebaute Karten werden je Projekt gebündelt und veröffentlicht | Brain |
+| Im Einsatz | Die Version läuft dort, wo du sie benutzt | du |
 
-![Pipeline am Computer, Station In Arbeit](../../design/pipeline-ablaufdiagramm/bilder/a-arbeit-1280-hell.png)
+**Ein Wort je Sache** (behebt Befunde 2, 4, 7, 9, 12 der Abnahme):
 
-- Die Kacheln sind die bekannten Kacheln der Plätze-Ansicht (Karte, was der Auftrag gerade tut, Frist).
-- Was bei dir liegt, hat einen Knopf („Review öffnen“, „Frage öffnen“). Was hängt, ist rot und nennt den Grund.
+- **hängt** = ein einzelner Eintrag kommt nicht weiter. Das Urteil und der Grund kommen vom Orchestrator.
+- **Stau** = an einer Station hängt mindestens ein Eintrag, oder der Orchestrator meldet für die Station einen Stau. Die Station wird gelb und nennt Zahl und älteste Dauer: „Stau · 3 hängen · seit 7 Tagen“.
+- **wartet** = ruht mit Grund. Liegt der Grund bei dir, heißt es „wartet auf dich“ und ist blau.
+- Oben wird jeder Eintrag genau einmal gezählt: **unterwegs = laufen + warten + hängen**. Die Rechnung steht sichtbar in der ersten Kachel. Links zählen Karten, rechts Versionen.
+- Eine Warnfarbe (gelb, Token `--warning`) für alles, was hängt. Blau nur für „wartet auf dich“ und „neu“.
 
-Handy (390 px): `bilder/a-390-hell.png`, aufgeklappt `bilder/a-offen-390-hell.png`
+## 4. Zwei Sichten
 
-![Pipeline am Handy](../../design/pipeline-ablaufdiagramm/bilder/a-390-hell.png)
-![Pipeline am Handy, Station aufgeklappt](../../design/pipeline-ablaufdiagramm/bilder/a-offen-390-hell.png)
+| | Lino | Vaty |
+|---|---|---|
+| Projekte | alle | nur freigegebene |
+| Stationen | Bereit, In Arbeit, Wartet, Test, Abnahme, Einbau, Version, Im Einsatz | Als Nächstes, Wird gemacht, Wartet auf Antwort, Wird geprüft, Dein Blick, Fertig gesammelt, Bei dir angekommen |
+| Plätze | Kreispfeil mit Platznummer, „5 von 5 Plätzen belegt“ | keine Nummern, keine Plätze; jede laufende Sache ist ein Kasten |
+| Wer ist dran | Brain, Session auf Platz 2, Prüfer, du | Todolino, du, Lino |
+| Nicht sichtbar | – | Plätze-Seite, Konten, Kontingent, Brain, Prüfer, Auftragsnummern |
+| Wenig Betrieb | – | Auch mit zwei Projekten steht überall etwas: die nächsten Aufgaben mit Titel, was gerade gemacht wird mit Satz und Punkten, was auf deinen Blick wartet, was gesammelt ist, welche Version bei dir läuft und was sich seit dem letzten Besuch getan hat. |
 
-- Dieselbe Strecke, von oben nach unten. Antippen klappt eine Station auf.
-- Kein seitliches Wischen; jede Zeile ist mindestens 44 px hoch.
+Im Prototyp oben umschaltbar („Sicht: Lino | Vaty“). Vatys Name ist nur der Name der Sicht, die Inhalte dort sind neutrale Beispiele (Vereinsseite, Rezeptsammlung).
 
-Dunkle Fassungen derselben vier Bilder liegen daneben (`…-dunkel.png`).
+## 5. Drei Detailstufen
 
-## 4. Echte Staus von heute (12.12., 9 Uhr)
+1. **Übersicht:** Diagramm, fünf Zahlen, Liste „Wartet auf dich“, Liste „Seit deinem letzten Besuch“.
+2. **Station oder Platz:** was dort liegt, je Eintrag Zustand, seit wann, Grund, wer dran ist.
+3. **Einzelne Arbeit:** siehe Tabelle. Am Handy öffnen Stufe 2 und 3 bildschirmfüllend, „Schließen“ und Escape führen zurück.
 
-| Wo | Was | Seit | Dran |
-|---|---|---|---|
-| Version | **Todolino, Turaco, Formular-Backend:** je ein Entwurf der Version 0.1.0, nicht veröffentlicht | 5.12. (7 Tage) | Brain |
-| Version | **thermoctl:** 23 Karten und 6 neue Funktionen seit 0.32.0 eingebaut, Version 0.33.0 fällig | heute gemeldet | Brain |
-| Im Einsatz | **thermoctl-Add-on in Home Assistant:** bei dir läuft 0.30.0, veröffentlicht ist 0.32.0 (Karte `DCF8D59D`) | 6.12. (6 Tage) | Brain, dann du |
-| Abnahme | 11 fertige Aufträge warten auf die Prüfung, 1 Review liegt bei dir | – | Brain, du |
-| In Arbeit | 9 Aufträge warten auf eine Antwort, einer davon auf dich (Kubus, Frist war 9.12.) | 3 Tage | du |
-| Bereit | 341 Karten bereit, 0 Plätze frei (Wochenziel erreicht) | – | kein Stau, Absicht |
+Je Angabe der Stufe 3: Hat Todolino sie schon, oder wer muss sie melden? (Im Prototyp: Haken „Zeigen, woher jede Angabe kommt“.)
 
-Keinen dieser Staus der rechten Hälfte zeigt Todolino heute. Die Entwürfe standen nur im Status des Orchestrators, das Add-on fiel dir in Home Assistant selbst auf.
+| Angabe | Hat Todolino? | Wer meldet, was fehlt |
+|---|---|---|
+| Worum es geht | ja | Beschreibung der Karte |
+| Was gerade passiert | ja, für Plätze | Satz `activity` der Plätze-Meldung (seit 1.3.0). Für Test, Abnahme, Einbau: Orchestrator muss die genaue Station melden |
+| Schon fertig / Als Nächstes | teilweise | Die Punkte stehen an der Karte (Kriterien). Die Session muss sie beim Arbeiten abhaken; das tut sie heute nicht verlässlich |
+| Wer ist dran | ja, links | Platz, Prüfer (`queue[].reviewer`), offene Frage oder Review. Rechts (Version, Einsatz) muss der Orchestrator es melden |
+| Seit wann | ja, links | `since`, `lastSign`. Rechts: Orchestrator |
+| Grund, wenn es hängt oder wartet | ja, für Plätze | `verdict`, `waitingFor`, `reason`. Für Stationen rechts: Orchestrator (Stau mit Grund und Beginn) |
+| Bisheriger Weg mit Zeiten | teilweise | Die letzten fünf Schritte je Platz (`history`) und die Aktivität der Karte gibt es. Stationswechsel mit Uhrzeit muss der Orchestrator melden |
+| Bilder oder Ergebnis | ja | Anhänge der Karte |
+| In welcher Version es bei dir ankommt | nein | Orchestrator: Version je Projekt (sammelt, Entwurf, veröffentlicht) und welche Version je Ziel bei dir läuft |
+| Frist | ja | `deadline` des Auftrags. Wird als „Frist“ gezeigt, nicht als Schätzung |
+| Voraussichtliche Fertigstellung | nein | **Wird nicht gezeigt.** Es gibt keine echten Daten dafür. Kommt erst, wenn der Orchestrator Durchlaufzeiten je Station misst |
 
-## 5. Verhältnis zur Plätze-Ansicht
+Regel: Fehlt eine Angabe, steht dort „Noch keine Meldung“ oder die Zeile fehlt. Es wird nichts geraten.
+
+## 6. Bewegung
+
+Grundsatz: Jede Bewegung hat einen Auslöser in den Daten und eine Bedeutung. Was nicht verständlicher macht, ist nicht drin (kein Funkeln, kein Hüpfen, keine wandernden Punkte auf den Linien im Ruhezustand).
+
+| Bewegung | Auslöser | Bedeutung | Dauer | Bei reduzierter Bewegung | Nötige Daten | Hat Todolino? |
+|---|---|---|---|---|---|---|
+| **Karte wandert** die Linie entlang | Eine Karte steht in der neuen Meldung an einer anderen Station | Diese Arbeit ist einen Schritt weiter. Die Zahl der alten Station sinkt beim Start, die der neuen steigt bei der Ankunft | 0,6 bis 1,5 s, je nach Länge der Linie; danach 0,65 s Rahmen an der Zielstation | Karte steht sofort an der neuen Station, die Station hat 0,9 s einen Rahmen | Station je Karte | links teilweise (Platz, wartet, Test, Prüfung als ein Topf); Test, Abnahme, Einbau getrennt und rechts: Orchestrator |
+| **Platz lebt** (Kreispfeil dreht sich) | Urteil des Platzes ist „arbeitet“ | Hier wird gerade gearbeitet. Ruht oder hängt der Platz, steht der Pfeil und ist gestrichelt | eine Umdrehung in 7 s, gleichmäßig | Pfeil steht immer; der Zustand steht als Text in der Zeile | `verdict` je Platz | ja |
+| **Neuer Schritt** (Pfeil blendet einmal auf, Satz wechselt) | `activity` oder die erledigten Punkte ändern sich | Die Session hat etwas Neues gemeldet | 0,7 s, einmal | nur der Satz wechselt | `activity`, Kriterien | ja / teilweise |
+| **Plätze laufen unabhängig** | je Platz eigene Meldung | Kein Platz wartet auf einen anderen | jeder Pfeil hat seinen eigenen Versatz | entfällt | wie oben | ja |
+| **Tor öffnet sich** | Review „freigegeben“ oder Abnahme bestanden | Die Arbeit darf weiter | 0,3 s auf, Karte geht durch, 0,3 s zu | Tor wechselt ohne Übergang auf offen (grün) und nach 0,5 s zurück | Entscheidung des Reviews; Urteil des Prüfers | Review ja; Urteil des Prüfers: Orchestrator |
+| **Rückweg** (Karte läuft gestrichelt zurück, die Striche laufen mit) | Review „Änderung nötig“ oder Abnahme „Needs changes“ | Abgelehnt, die Arbeit kommt als Nacharbeit wieder | 1,25-fache Laufzeit der Linie | Karte steht sofort in Bereit mit Marke „Nacharbeit“ und Grund | Entscheidung, Grund, Runde | Review ja; Abnahme-Urteil und Grund: Orchestrator |
+| **Stau baut sich auf und löst sich** | Karten kommen an, ohne dass welche weitergehen; Farbe erst mit dem Stau-Urteil | Hier liegt mehr, als abfließt. Der Stapel unter der Station wächst (ab 2, 3, 5 Einträgen eine Kante mehr) | je Ankunft wie „Karte wandert“; Farbe wechselt sofort | Zahl, Stapel und Farbe wechseln direkt | Station je Karte; Stau ja/nein, Grund, Beginn | Orchestrator (heute nur je Platz) |
+| **Version als Paket** | Eine Version wird veröffentlicht; danach meldet das Ziel die neue Version | Mehrere Karten kommen zusammen bei dir an | Bündeln 0,5 s (Karten 0,11 s versetzt), Paket fährt mit 1,3-facher Laufzeit | Version steht sofort als veröffentlicht bzw. im Einsatz | Version je Projekt mit ihren Karten | Orchestrator |
+| **Läuft bei dir** (ein Ring, ein Haken) | Die laufende Version an einem Ziel hat sich geändert | Jetzt benutzt du die neue Version wirklich | Ring 1,5 s einmal, Satz und Haken 1,7 s | Rahmen und Satz, kein Ring | laufende Version je Ziel | Orchestrator; Deploy-Ziele in Todolino nur teilweise |
+
+Regeln und Grenzen:
+
+- **Nach dem Öffnen:** Es wird der aktuelle Stand gezeigt, nichts fliegt herein. Die einzige dauernde Bewegung ist der Kreispfeil an arbeitenden Plätzen (klein, langsam, die Nummer darin steht still).
+- **Text bleibt lesbar:** Wandernde Karten sind kurze Schilder mit Projekt und Titel. Sie blenden an Start und Ziel aus, damit sie keinen Text verdecken. Am Handy rollt die Ansicht während der Vorführung mit, damit die Bewegung im Bild bleibt.
+- **Mehrere Ereignisse zugleich:** höchstens drei Karten gleichzeitig unterwegs, jede 0,18 s nach der vorigen. Kommt mehr, wechselt der Rest direkt und bekommt nur den Rahmen.
+- **Nachholen nach einer Pause:** War der Tab im Hintergrund oder die Verbindung weg und es liegen mehr als fünf Änderungen an, wird nichts nachgespielt. Die Ansicht zeigt gleich den neuen Stand, blaue Punkte markieren die Stellen, eine Zeile sagt „8 Änderungen, während du weg warst“ und führt zur Liste. Wer es sehen will, nimmt den Zeitraffer.
+- **Hintergrund-Tab:** Die Uhr aller Bewegungen steht, solange der Tab nicht sichtbar ist.
+- **Veraltete Meldung** (älter als 15 Minuten): Kreispfeile stehen, statt „Stand 09:00“ steht „Letzter Stand 09:00“.
+- **Technik:** nur `transform` und `opacity` (Karten, Ring, Tor) und SVG (Linien, Kreispfeil). Bei 14 Plätzen gibt es eine Linie hinein und eine hinaus; die Zahl bewegter Elemente hängt nicht von der Zahl der Plätze ab.
+- **Reduzierte Bewegung** (`prefers-reduced-motion`, im Prototyp auch als Schalter): jede Bewegung wird ein direkter Wechsel.
+
+Im Prototyp zeigt die Leiste „Vorführung“ alle neun Bewegungen nacheinander, mit Pause, und jede einzeln („Einzelne Bewegungen“).
+
+## 7. Besondere Funktionen dieser Ansicht
+
+Gebaut im Prototyp:
+
+1. **Zeitraffer mit Schieberegler.** Unter dem Diagramm: vom letzten Besuch bis jetzt. Schieben zeigt den Stand zu jedem Ereignis, „Abspielen“ lässt die Karten nacheinander wandern. Solange man zurückschaut, steht oben „Zeitraffer · nicht der aktuelle Stand“. Daten: dieselben Stationswechsel mit Uhrzeit wie oben.
+2. **Karte auf ihrem Weg verfolgen.** In der einzelnen Arbeit: Der gegangene Weg wird zur dicken Linie mit Uhrzeit an jeder Station, der Rest des Wegs ist gepunktet, alles andere tritt zurück. „Weg nachspielen“ lässt die Karte ihren Weg noch einmal gehen.
+3. **Neu seit deinem Besuch.** Blaue Punkte an allem, was sich geändert hat, Zahl oben, Liste rechts, „Alles als gesehen markieren“. Dazu der Knopf „Wartet auf mich“, der alles andere zurücktreten lässt, und die Suche „Karte suchen“.
+
+Nur genannt, nicht gebaut:
+
+- Engpass-Bild: Stationen nach durchschnittlicher Liegezeit einfärben (braucht gemessene Zeiten).
+- Voraussichtliche Fertigstellung je Karte (erst mit gemessenen Durchlaufzeiten).
+- Wochenrückblick: Zeitraffer über sieben Tage mit Zahlen „fertig geworden“, „zurückgekommen“.
+- Mitteilung aufs Handy, wenn eine Version wirklich bei dir läuft.
+- Vergleich „gestern um diese Zeit“.
+- Kleine Fassung für „Für dich“ (nur die Linie mit Zahlen).
+
+## 8. Die fünf Fragen, je Person, mit Zahl der Klicks
+
+Gezählt im Prototyp (Beispieldaten), Computer. Am Handy gilt dasselbe; statt der rechten Spalte scrollt man unter das Diagramm.
+
+| Frage | Lino | Klicks | Vaty | Klicks |
+|---|---|---|---|---|
+| Was läuft gerade? | Kachel „Läuft 7“; drehende Kreispfeile an Platz 1, 2, 4 mit Projekt, Titel und Satz; Test, Abnahme, Einbau mit Zahl | **0** (Liste aller: 1) | Kachel „Läuft 2“; Kasten „Vereinsseite · Fotos vom Herbstfest einbauen“ mit Satz und Punkten | **0** |
+| Wo steht meine Sache X? | Steht sie auf einem Platz oder vorn in Bereit: direkt lesbar. Sonst Namen in „Karte suchen“ tippen, der Treffer nennt die Station | **0** (sichtbar) oder **Tippen, 0** ; mit Weg auf der Linie: 2 | Bei zwei Projekten ist alles im Diagramm oder eine Station tiefer | **0** bis **1** |
+| Was hängt und warum? | Kachel „Hängt 5 · an 3 Stationen“; Platz 5 und zwei Stationen gelb mit Dauer. Grund je Eintrag: Kachel „Hängt“ | **0** für was und wo, **1** für warum | Kachel „Hängt 1“, Station „Wird geprüft“ gelb. Grund und „du musst nichts tun“: Kachel „Hängt“ | **0** / **1** |
+| Muss ich etwas tun? | Kachel „Wartet auf dich 4“; rechts die vier Einträge mit Frage oder Grund | **0** (zum Beantworten: 2) | Kachel „Wartet auf dich 2“; rechts beide Einträge mit der Frage | **0** |
+| Was ist seit gestern passiert? | Kachel „Neu 14“, blaue Punkte im Diagramm, Liste rechts mit Uhrzeit (unter „Wartet auf dich“, bei vier Einträgen dort erst nach Rollen in der Spalte) | **0** (ganze Liste groß: 1; als Film: 1) | Kachel „Neu 5“, Liste rechts | **0** |
+
+Stufen: Station oder Platz = 1 Klick, einzelne Arbeit = 2 Klicks (aus den Listen rechts: 1).
+
+## 9. Verhältnis zur Plätze-Ansicht (Annahme A)
 
 | Wandert in die Pipeline | Bleibt bei „Plätze“ |
 |---|---|
-| Auftrags-Kacheln der belegten Plätze (Karte, was er tut, Frist, Verlauf) | Kontingent-Ampel, „frei für das Brain“, nächster Reset |
+| Aufträge der belegten Plätze (Karte, was er tut, Frist, Verlauf) | Kontingent-Ampel, „frei für das Brain“, nächster Reset |
 | Warteschlange: wartet auf Platz, wartet auf dich, Test läuft | Plätze als kurze Zeilen: Platz, Konto, Projekt, Zustand |
 | „Fertig, Prüfung durch das Brain“ | gesperrte Plätze mit Grund, Codex |
 | Kopfzahlen arbeitet / wartet / hängt und Filter „Wartet auf mich“ | Sofort-Platz |
-| Knöpfe „Sofort starten“ und „nach vorn“ (an der Station Bereit) | Sichtbarkeit der Plätze für Teams |
-| Deine Aufträge ans Brain (über der Strecke, nur wenn es welche gibt) | Hinweis „Platz frei trotz bereiter Arbeit“ |
+| Knöpfe „Sofort starten“ und „Nach vorn“ (an der Station Bereit) | Sichtbarkeit der Plätze für Teams |
+| Deine Aufträge ans Brain (über dem Diagramm, nur wenn es welche gibt) | Hinweis „Platz frei trotz bereiter Arbeit“ |
 
-Plätze danach: `bilder/plaetze-danach-1280-hell.png`
+- Jede Sache steht an genau einem Ort; beide Seiten verlinken einander („Plätze ↗“ oben rechts, nur für Lino).
+- Das löst beim Bau die Entscheidung vom 4.12. („Plätze-Seite als Lagebild“) ab, in einem Schritt, ohne Doppel. Bis dahin gilt sie unverändert.
+- In der Apple-App gibt es die Plätze-Ansicht noch nicht; die Pipeline kommt dort nach der PWA.
 
-![Plätze-Ansicht danach](../../design/pipeline-ablaufdiagramm/bilder/plaetze-danach-1280-hell.png)
+## 10. Daten, Zustände, Barrierefreiheit
 
-- Die Frage „was läuft, was hängt, was wartet auf mich“ beantwortet dann die Pipeline, die Frage „wie viel kann gleichzeitig laufen“ die Plätze-Seite.
-- Jede Sache steht an genau einem Ort. Beide Seiten verlinken einander mit einer Zeile.
-- Das ändert die Entscheidung vom 4.12. („Plätze-Seite als Lagebild“ in `docs/entscheidungen.md`). Sie gilt weiter, bis du Frage 1 beantwortet hast; gebaut wird erst danach, und dann in einem Schritt (kein Doppel).
-- Mitglieder (z. B. Vaty) sehen wie heute nur lesbare Projekte, ohne Konto, Kontingent und Knöpfe.
-- In der Apple-App gibt es die Plätze-Ansicht noch nicht (nur das Datenmodell im gemeinsamen Paket). Die Pipeline kommt dort nach der PWA.
+**Todolino hat schon:** Board mit Karten, Fragen, Reviews, Anhängen und Kriterien; die Plätze-Meldung `report_seats` (je Platz Projekt, Karte, Urteil, Satz, Frist, letzte Schritte; Warteschlange mit „wartet auf Platz“, „wartet auf Person“, „Test läuft“, „fertig, in Prüfung“ samt Prüfer).
 
-## 6. Die anderen Varianten
+**Der Orchestrator muss zusätzlich melden** (additiv in derselben Meldung, `contracts/seats.yaml`; keine zweite Meldung, der Server rechnet nichts nach):
 
-| | **A · Strecke oben, Liste darunter** (Empfehlung) | **B · Spalten je Station** | **C · Zeile je Projekt** |
+1. Je fertig gemeldetem Auftrag die genaue Station: Test (läuft, rot, grün), Abnahme (Runde, Urteil, Grund), wartet auf Einbau, eingebaut; je Wechsel die Uhrzeit.
+2. Je Projekt: letzte veröffentlichte Version, offener Entwurf seit wann, eingebaute Karten seit der letzten Version.
+3. Je Projekt und Ziel: welche Version bei dir läuft, seit wann, wer den nächsten Schritt hat.
+4. Je Eintrag und Station: hängt oder Stau ja/nein, seit wann, Grund in einem Satz.
+5. Sessions haken die Punkte der Karte beim Arbeiten ab.
+
+**Zustände:**
+
+- **Leer:** „Gerade ist nichts unterwegs.“ Leere Stationen zeigen „leer“; Vaty sieht zusätzlich, was zuletzt angekommen ist.
+- **Laden:** Platzhalter in Größe der Stationen, nichts springt.
+- **Veraltet** (über 15 Minuten): „Letzter Stand 09:00“, Zahlen bleiben, Bewegung steht.
+- **Fehler:** was passiert ist, letzter Stand bleibt, Knopf „Erneut versuchen“.
+- **Ohne Meldung für die rechte Hälfte:** Stationen stehen grau mit „Noch keine Meldung“, nicht mit 0.
+- **Mitglied (Vaty):** nur freigegebene Projekte, keine Plätze, Konten, Knöpfe.
+
+Im Prototyp sind Normalzustand, viele Plätze (14), wenig Betrieb (Vaty), Filter auf ein Projekt und leere Stationen bedienbar. Laden, veraltet und Fehler sind hier beschrieben, nicht gebaut.
+
+**Barrierefreiheit:** Jede Station, jeder Platz und jede Zeile ist ein Knopf mit Namen (Station, Zahl, Stau, „wartet auf dich“), per Tab erreichbar, Escape führt eine Stufe zurück. Zustand nie nur über Farbe: Stau hat Warnsymbol und Wort, „wartet auf dich“ hat Person-Symbol und Wort, der Rückweg ist gestrichelt und beschriftet. Tippziele am Handy mindestens 44 px, kein seitliches Scrollen bei 390 px.
+
+## 11. Annahmen statt Fragen
+
+Frage 2 der ersten Fassung (Aufbau) hat Lino entschieden: Richtung A. Die übrigen vier sind mit der Empfehlung eingebaut und änderbar:
+
+| Annahme | Stattdessen möglich |
+|---|---|
+| **Plätze:** Alle Aufträge wandern in die Pipeline. „Plätze“ bleibt als kleine Seite für Plätze, Konten, Kontingent und Sofort-Platz | Plätze-Seite ganz auflösen (Kontingent als Kopfzeile der Pipeline) oder beide Seiten voll behalten |
+| **Ende der Strecke:** „Im Einsatz“, also erst wenn die Version bei dir läuft | bei „Version“ oder beim „Einbau“ enden |
+| **Ort in der App:** eigene Seite unter „Für dich“, dazu dort eine Zeile „2 Staus in der Pipeline“, sobald es einen gibt | ohne Hinweiszeile oder als eigener Hauptbereich |
+| **Auslösen:** zuerst nur ansehen und zur Karte, Frage oder zum Review springen; „Sofort starten“ und „Nach vorn“ ziehen von Plätze mit um | zusätzliche Knöpfe an Staus („Version jetzt veröffentlichen“) oder reine Anzeige |
+
+## 12. Abnahme f-36cdba03: Befund → Beleg
+
+| # | Befund (kurz) | Behoben oder begründet | Beleg |
 |---|---|---|---|
-| Zeigt „wo staut es“ | sofort, an der roten Station | ja, rote Spalte | ja, rote Zelle |
-| Zeigt einzelne Aufträge | ja, in der Liste der Station | ja, aber Titel brechen in schmalen Spalten um | erst nach einem Klick |
-| Handy 390 px | Strecke von oben nach unten | nur mit seitlichem Wischen | Tabelle zu breit, braucht eigene Fassung |
-| Bei 341 bereiten Karten | Zahl, Liste erst nach Klick | Spalte wird sehr lang | Zahl je Projekt |
-| Nähe zu „Ablaufdiagramm“ | hoch | mittel (sieht aus wie ein Board) | gering (Tabelle) |
+| 1 | Inspirationsbild nicht aufgegriffen | Richtung A baut auf dem Bild auf: benannte Karten im Fluss, Verzweigung auf Plätze, Tor mit Person, Rückweg. Kapitel 2 nennt, was übernommen ist und was nicht | Kapitel 2; Prototyp; `bilder/lino-uebersicht-desktop-dunkel.png` |
+| 2 | Skizzen widersprechen den Stau-Regeln | Eine Regel (Kapitel 3). Der Prototyp leitet Farbe, Stationszahl und Kopfzahl aus denselben Einträgen ab; ein hängender Eintrag macht seine Station immer gelb. Beispiel „Frist vorbei“ bei 14 Plätzen | Kapitel 3; `pruefung.mjs` Abschnitt 1; `bilder/lino-14-plaetze-desktop-hell.png` |
+| 3 | „bei dir: noch nie“ falsch | Entfällt. Alle Inhalte sind Beispiele und oben so gekennzeichnet; für Todolino steht eine laufende TestFlight-Version. Regel: ohne Meldung „Noch keine Meldung“, nie eine geratene Angabe | Kapitel 5 und 10; Prototyp, Station „Im Einsatz“ |
+| 4 | Kopfzeile zählt einmal Stationen, einmal Projekte | Eine Zählweise: Einträge, jeder einmal. „Hängt 5 · an 3 Stationen“ | Kapitel 3; Kacheln im Prototyp |
+| 5 | Wartende fehlen in der Summe | „unterwegs = laufen + warten + hängen“ steht als Rechnung in der ersten Kachel | Prototyp; `pruefung.mjs` |
+| 6 | „Wartet auf dich“ geht unter | Eigene Kachel, Knopf, Liste rechts ohne Klick, blaue Marke an jeder betroffenen Station; zählt Fragen, Reviews und Updates | Kapitel 3 und 8; `pruefung.mjs` vergleicht die vier Stellen |
+| 7 | „Hängt“ und „Stau“ nicht abgegrenzt | Definiert: hängt = Eintrag, Stau = Station | Kapitel 3 |
+| 8 | Bildnummern ohne Gegenstück, „Hier prüfen“ fehlt | Neue Bilder ohne Nummern-Legende; im PDF hat jedes Bild die Zeile „Hier prüfen: …“ | PDF |
+| 9 | „Abstellgleis“ und „Nebengleis“ | Ein Wort: „Wartet“ | Prototyp, Kapitel 3 |
+| 10 | „Alle Skizzen auch dunkel“ stimmte nicht | Alle vier Übersichten (Lino, Vaty, Computer, Handy) gibt es hell und dunkel; der Prototyp schaltet jede Ansicht um | `bilder/*-hell.png`, `*-dunkel.png` |
+| 11 | Fußnote ordnet die Test-Zahl nicht zu | Alle Zahlen sind Beispiele, einheitlich gekennzeichnet („Prototyp · alle Inhalte sind Beispiele“) | Prototyp, PDF Seite 1 |
+| 12 | Punkt orange statt rot, Marke gelb neben rot | Eine Warnfarbe für alles, was hängt | Kapitel 3; Prototyp |
 
-Bilder: `bilder/b-1280-hell.png`, `bilder/c-1280-hell.png`.
+Die alten Skizzen (Varianten B und C, Plätze danach, Zustände) und ihr Skript sind entfernt; sie stehen im Commit 121cb74f.
 
-![Variante B](../../design/pipeline-ablaufdiagramm/bilder/b-1280-hell.png)
-![Variante C](../../design/pipeline-ablaufdiagramm/bilder/c-1280-hell.png)
+## 13. Baustufen (unverändert, jede für sich nutzbar)
 
-Empfehlung: **A**. C ist als zweite Sicht wertvoll („wo steht jedes Projekt“) und kann später ein Umschalter „nach Projekt“ in A werden.
+1. Pipeline-Seite mit der linken Hälfte aus vorhandenen Daten (PWA), mit „Karte wandert“, „Platz lebt“ und „Neu seit deinem Besuch“. Im selben Schritt gibt die Plätze-Seite die gewanderten Teile ab.
+2. Rechte Hälfte: Der Orchestrator meldet Station, Version, Einsatz und Stau. Tor, Rückweg, Paket und „Läuft bei dir“ werden echt.
+3. Zeitraffer und „Karte verfolgen“ (brauchen die Stationswechsel mit Uhrzeit), Vatys Sicht für Mitglieder, danach die Apple-App.
 
-## 7. Daten: was Todolino hat, was der Orchestrator melden muss
+## 14. Selbstabnahme (Soll/Ist) und Prüfung
 
-**Todolino hat schon:**
+Prüfung: `~/Development/orchestrator/tools/sparsam node design/pipeline-ablaufdiagramm/pruefung.mjs` bedient den Prototyp in Chromium. Erster Lauf 237 grün, 2 rot (am Handy ragte eine wandernde Karte über den rechten Rand), nach der Korrektur 265 grün, 0 rot. Geprüft werden beide Sichten, hell und dunkel, 1280 und 390 px, 3/5/14 Plätze, alle Stationen und Plätze per Klick, die drei Stufen, Filter, Suche, Zeitraffer, Pause, Hintergrund-Tab, reduzierte Bewegung und die ganze Vorführung. Alle Bilder in `bilder/` und alle sechs PDF-Seiten wurden angesehen, dazu Einzelbilder aus beiden GIFs.
 
-| Daten | Reicht für |
+| Soll (Auftrag, Linos Wortlaut) | Ist |
 |---|---|
-| Board: Karten mit Zustand, offene Fragen und Reviews an dich | Bereit; „Liegt bei dir“ |
-| Plätze-Meldung des Orchestrators (`report_seats`): je Platz Projekt, Karte, Zustand, Frist; Warteschlange mit den Arten „wartet auf Platz“, „wartet auf Person“, „Test läuft“, „fertig, in Prüfung“ | In Arbeit, Nebengleis, Test, Abnahme (grob) |
-| Schritte je Karte (`get_task_pipeline`: Plan, Freigabe, Entwicklung, Prüfung, Test, Review) | Detail in der Karte; die Aufträge des Orchestrators füllen sie heute nicht, deshalb keine Quelle für die Strecke |
-| Builds (`register_build`: Zustand, Stand des Codes) | Hinweis an der Karte; keine Aussage, was bei dir läuft |
-| Deploys (Ziele, Pläne, Ergebnis) | Im Einsatz, aber nur für Ziele, die in Todolino angelegt sind |
+| „mehr und detaillierteren Überblick“ für Lino und Vaty | Fünf Zahlen, Diagramm mit Titel und Satz je Platz, Listen „Wartet auf dich“ und „Neu“ ohne Klick; drei Stufen (Kapitel 5) |
+| Zwei Sichten, umschaltbar; Vaty ohne Technik, auch mit wenig Betrieb nützlich | Schalter „Sicht“; das Prüfskript sucht in Vatys Sicht nach Platz, Konto, Kontingent, Brain, Session, Prüfer (kein Treffer) |
+| Ohne Klick: was läuft, wo, was hängt, was wartet auf mich, was ist neu; nach Projekt filterbar | Kapitel 8; Projekt-Knöpfe neben dem Titel |
+| Unterste Stufe mit allen genannten Angaben, keine geratene Fertigstellung | Kapitel 5; „Frist“ nur als gesetzte Frist |
+| Je Angabe: hat Todolino sie, oder wer meldet sie | Tabelle Kapitel 5, im Prototyp per Haken einblendbar |
+| Bewegung dient dem Überblick | Kapitel 6; nichts bewegt sich ohne Auslöser |
+| Fünf Fragen je Person mit Klickzahl | Kapitel 8 |
+| Eine HTML-Datei, offline, hell und dunkel, Computer und 390 px | `prototyp/index.html`, keine externen Dateien |
+| Aufbau wie Richtung A mit den sechs Korrekturen | Kapitel 3 |
+| Jede Station und jeder Platz anklickbar mit Grund, seit wann, wer dran ist | geprüft für alle Stationen und Plätze |
+| Beispiele gekennzeichnet, keine Kundennamen, keine Personen außer Lino | Marke „Prototyp · alle Inhalte sind Beispiele“; Projekte Todolino, thermoctl, Turaco, Wetter, Vereinsseite, Rezeptsammlung |
+| Acht genannte Bewegungen, Vorführung mit Pause und einzeln auslösbar | neun Schritte in der Leiste „Vorführung“ |
+| Zwei bis drei eigene Funktionen gebaut, Rest genannt | Kapitel 7 |
+| Grenzen: kein Dauergeflacker, reduzierte Bewegung, viele Plätze, Hintergrund-Tab, mehrere Ereignisse, Nachholen | Kapitel 6; Pause, Hintergrund-Tab und reduzierte Bewegung sind im Prüfskript |
+| Tabelle je Bewegung | Kapitel 6 |
+| PDF höchstens 6 Seiten, einfache Sprache; zwei GIFs | 6 Seiten; `vorfuehrung-desktop.gif`, `vorfuehrung-handy.gif` |
+| Vier Fragen als Annahmen, keine neuen Fragen | Kapitel 11 |
+| Befunde der Abnahme | Kapitel 12 |
 
-**Der Orchestrator müsste zusätzlich melden:**
+Bekannte Grenzen des Prototyps:
 
-1. Je fertig gemeldetem Auftrag genauer, wo er steht: Test läuft / rot / grün, Abnahme (Runde, Urteil), wartet auf Einbau, eingebaut. Heute ist das ein Topf „Prüfung“.
-2. Je Projekt: letzte veröffentlichte Version mit Datum, offener Entwurf seit wann, Zahl der eingebauten Karten und Funktionen seit der letzten Version. Das kennt er schon (`release_faellig`), meldet es aber nicht an Todolino.
-3. Je Projekt und Ziel: welche Version bei dir läuft (Add-on, TestFlight, Server), seit wann, und wer den nächsten Schritt hat.
-4. Je Eintrag: Stau ja/nein, seit wann, Grund in einem Satz.
+- Die Zustände Laden, Fehler und „Meldung veraltet“ sowie die Plätze-Seite sind beschrieben, nicht gebaut.
+- Die Regeln „höchstens drei zugleich“ und „nachholen ab fünf Änderungen“ sind als Vorführschritt gezeigt, nicht als allgemeine Warteschlange programmiert.
+- Am Handy kann eine wandernde Karte kurz über dem Rand einer Station liegen; sie blendet an Start und Ziel aus.
+- Schrift: Systemschrift statt Inter (keine eingebettete Schriftdatei, damit die Datei klein und offline bleibt).
+- Geprüft in Chromium. Safari und Firefox wurden nicht bedient.
+- Mit Tastatur bedienbar (Tab, Enter, Escape); ein Screenreader wurde nicht getestet.
 
-**Technischer Weg (selbst entschieden, keine Frage an dich):** Die bestehende Plätze-Meldung wird erweitert statt eine zweite Meldung zu erfinden: `queue[]` bekommt ein Feld für die genaue Station, dazu kommt ein neuer Block je Projekt für Version und Einsatz (`contracts/seats.yaml`, additiv). Grund: ein Schnappschuss, eine Wahrheit, dieselbe Aktualisierung ohne Nachladen wie heute; der Server rechnet nichts nach. GitHub fragt Todolino dafür nicht selbst ab.
+## 15. Dateien
 
-## 8. Zustände, Rechte, Baustufen
-
-Zustände: `bilder/zustaende-1280-hell.png`
-
-![Zustände](../../design/pipeline-ablaufdiagramm/bilder/zustaende-1280-hell.png)
-
-- **Leer:** „Gerade ist nichts unterwegs. Neue Aufträge erscheinen hier, sobald das Brain sie vergibt.“
-- **Laden:** Text „Pipeline wird geladen …“ und Platzhalter in Stationshöhe, nichts springt.
-- **Meldung veraltet** (älter als 15 Minuten): gelber Hinweis mit Uhrzeit, Zahlen bleiben stehen.
-- **Fehler:** was passiert ist, der letzte Stand bleibt, „Erneut versuchen“.
-- **Rechte Hälfte ohne Daten** (bis der Orchestrator sie meldet): die zwei Stationen stehen grau mit „Noch keine Meldung“, nicht mit 0.
-- **Mitglied:** nur lesbare Projekte, sonst „Anderes Projekt“; kein Konto, kein Kontingent, keine Knöpfe.
-
-Baustufen (jede für sich nutzbar):
-
-1. **Pipeline-Seite mit der linken Hälfte** aus vorhandenen Daten (PWA), im selben Schritt gibt die Plätze-Seite die gewanderten Teile ab.
-2. **Rechte Hälfte:** der Orchestrator meldet Version und Einsatz je Projekt, die Stationen „Version“ und „Im Einsatz“ werden echt, Stau kommt als Urteil mit.
-3. **Feinere Stationen** Test / Abnahme / Einbau, Umschalter „nach Projekt“ (Variante C), danach die Apple-App.
-
-## 9. Offene Entscheidungen
-
-**Frage 1: Wie viel soll die Pipeline von der Plätze-Ansicht übernehmen?**
-- A (Empfehlung): Alle Aufträge wandern in die Pipeline. „Plätze“ bleibt als kleine Seite nur für Plätze, Konten, Kontingent und Sofort-Platz.
-- B: Die Plätze-Seite fällt ganz weg. Kontingent und Sofort-Platz stehen als Kopfzeile in der Pipeline.
-- C: Beide Seiten bleiben voll, die Pipeline kommt dazu. (Nachteil: dieselben Aufträge an zwei Orten.)
-
-**Frage 2: Wie soll das Diagramm aufgebaut sein?**
-- A (Empfehlung): Strecke oben mit Zahlen, darunter die Liste der angetippten Station. Am Handy von oben nach unten.
-- B: Spalten je Station wie ein Board.
-- C: Eine Zeile je Projekt, Stationen als Spalten.
-- A, später mit Umschalter „nach Projekt“ (C als zweite Sicht).
-
-**Frage 3: Wo soll die Strecke enden?**
-- A (Empfehlung): Bei „Im Einsatz“, also erst wenn die Version bei dir läuft (Server, TestFlight, Add-on). Dort lagen die Staus von heute.
-- B: Bei „Version“ (veröffentlicht). Was bei dir läuft, bleibt außen vor.
-- C: Beim „Einbau“. Versionen und Einsatz bleiben wie heute unsichtbar.
-
-**Frage 4: Wo soll die Pipeline in der App stehen?**
-- A (Empfehlung): Als eigene Seite unter „Für dich“ bei den weiteren Ansichten, dazu oben auf „Für dich“ eine Zeile „2 Staus in der Pipeline“, sobald es einen gibt.
-- B: Nur als eigene Seite unter „Für dich“, ohne Hinweiszeile.
-- C: Als fünfter Hauptbereich in der Navigation neben Aufgaben und Projekte.
-
-**Frage 5: Soll man in der Pipeline auch etwas auslösen können?**
-- A (Empfehlung): Zuerst nur ansehen und zur Karte, Frage oder zum Review springen. Die vorhandenen Knöpfe „Sofort starten“ und „nach vorn“ ziehen mit um.
-- B: Zusätzlich neue Knöpfe an den Staus, z. B. „Version jetzt veröffentlichen“ als Auftrag ans Brain.
-- C: Reine Anzeige ganz ohne Knöpfe.
-
-## 10. Selbstabnahme (Soll/Ist)
-
-| Punkt der Karte / Linos Wortlaut | Ist |
+| Datei | Inhalt |
 |---|---|
-| „Ablaufdiagramm … soll die Pipeline abbilden“ | Strecke mit sieben Stationen, Kapitel 2 und 3 |
-| „was gerade in der Pipeline ist“ | Zahl je Station, Liste je Station |
-| „und vor allen Wo“ | rote Station mit Dauer, Mini-Strecke je Projekt, „dran: …“ |
-| „könnte auch die seats ansicht bisschen ablösen“ | Kapitel 5: was wandert, was bleibt, Skizze der Plätze-Seite danach, Frage 1 |
-| Stationen aus dem echten Ablauf | Kapitel 2, Quellen genannt |
-| Echte Staus von heute | Kapitel 4 und in den Skizzen (Entwürfe seit 5.12., Add-on 0.30.0 statt 0.32.0) |
-| Computer und Handy 390 px | Skizzen 1280 und 390, hell; dunkel liegt bei; kein seitliches Scrollen (Skript prüft die Breite) |
-| Vorhandene Daten und was der Orchestrator melden muss | Kapitel 7 |
-| Zustände leer, Laden, Fehler, ohne Rechte | Kapitel 8 mit Skizze |
-| Offene Entscheidungen als Fragen, Empfehlung zuerst | Kapitel 9, fünf Fragen |
-| Höchstens 10 Seiten, einfache Sprache, serifenlos | PDF mit 9 Seiten, Helvetica Neue, jede Seite angesehen |
-
-Nicht echt in den Skizzen: die Kartentitel einiger Kacheln, die Zahl bei „Einbau“ und die Zahlen je Projekt in Variante C sind Beispiele. Echt sind die Zahlen der Stationen Bereit, In Arbeit, Abnahme, Version, Im Einsatz und das Nebengleis (Brain-Status 12.12., 9 Uhr).
+| `design/pipeline-ablaufdiagramm/prototyp/index.html` | Prototyp. Parameter für Aufnahmen: `?view=lino|vaty&theme=light|dark&motion=reduced&seats=3|5|14&demo=1` |
+| `design/pipeline-ablaufdiagramm/pruefung.mjs` | Prüfung im Browser; mit `bilder` schreibt es die Bilder, mit `gif` die Einzelbilder der Vorführung |
+| `design/pipeline-ablaufdiagramm/bilder/` | Übersichten (Lino, Vaty, Computer, Handy, hell, dunkel), Stufen, 14 Plätze, Bewegungen |
+| `design/pipeline-ablaufdiagramm/vorfuehrung-desktop.gif`, `vorfuehrung-handy.gif` | Vorführung, 15 Bilder je Sekunde, etwa 39 Sekunden |
+| `design/pipeline-ablaufdiagramm/konzept.typ`, `konzept-pipeline-ablaufdiagramm.pdf` | Kurzfassung für Lino, 6 Seiten |

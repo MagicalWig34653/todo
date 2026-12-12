@@ -629,3 +629,14 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Wird gebaut, dann Umzug und Verschlankung im selben Schritt: kein Auftrag steht an zwei Orten.
   - Technischer Weg (selbst entschieden): die bestehende Plätze-Meldung wird additiv erweitert (Station je Eintrag, Block je Projekt für Version und Einsatz), keine zweite Meldung; der Orchestrator liefert auch das Stau-Urteil, der Server rechnet nichts nach.
 - Grund: Lino 12.12. („soll die Pipeline abbilden … was gerade in der Pipeline ist und vor allen Wo … könnte auch die seats ansicht bisschen ablösen“); eine zweite Seite mit denselben Aufträgen wäre eine zweite Lösung (K4), eine zweite Meldung eine zweite Wahrheit.
+
+## Pipeline als Ablaufdiagramm: Richtung A, vier Annahmen, Regeln für Bewegung (12.12.2026, Karte A7E53D50, f-1232c185)
+
+- Entscheidung:
+  - Lino hat den Aufbau gewählt: Richtung A (Bereit, ein Kasten je Platz, Test, Abnahme mit Tor, Einbau, Version, Im Einsatz, gestrichelter Rückweg). Die übrigen vier Fragen der ersten Fassung sind als Annahme eingebaut und änderbar: Plätze behält nur die Kapazität; die Strecke endet bei „Im Einsatz“; eigene Seite unter „Für dich“ mit Hinweiszeile; zuerst nur ansehen.
+  - Zwei Sichten aus denselben Daten: Besitzer (alles) und Mitglied (nur freigegebene Projekte, Alltagswörter, keine Plätze, Konten, Kontingente).
+  - Ein Wort je Sache: „hängt“ gilt für einen Eintrag, „Stau“ für eine Station; beides kommt als Urteil vom Orchestrator. Oben zählt jeder Eintrag einmal (unterwegs = laufen + warten + hängen). Eine Warnfarbe (`--warning`).
+  - Bewegung nur mit Auslöser in den Daten; nach dem Öffnen kein Einflug; höchstens drei Karten zugleich; ab fünf aufgestauten Änderungen wird nichts nachgespielt (neuer Stand, Marken, Liste); im Hintergrund-Tab steht alles; `prefers-reduced-motion` ersetzt jede Bewegung durch einen direkten Wechsel. Nur `transform`, `opacity` und SVG.
+  - Keine geschätzte Fertigstellung, solange es keine gemessenen Durchlaufzeiten gibt; fehlende Angaben heißen „Noch keine Meldung“.
+  - Weiter gilt: „Plätze-Seite als Lagebild“ (04.12.) bis zum Bau; technischer Weg wie im Eintrag f-36cdba03 (Plätze-Meldung additiv erweitern, keine zweite Meldung).
+- Grund: Lino 12.12. („mehr und detaillierteren Überblick“ für ihn und Vaty; „special Features … Animationen, Bewegung“); Abnahme f-36cdba03 (widersprüchliche Stau-Zahlen, zwei Wörter für dasselbe). Prototyp und Tabellen: `docs/konzepte/pipeline-ablaufdiagramm.md`.
