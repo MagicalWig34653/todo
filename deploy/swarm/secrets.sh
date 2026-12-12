@@ -119,13 +119,14 @@ need_value() { # OPTION [WERT...]  (Aufruf: need_value "$@" im case-Zweig)
 
 # Mehrzeiligen Text (.pem/.p8) EINGEFÜGT lesen, ohne dass etwas auf dem Bildschirm erscheint. Ergebnis in PEM_INPUT.
 # Das Terminal-Echo ist für die GANZE Eingabe aus (stty -echo bis zum Ende), nicht nur während eines einzelnen "read -s": sonst erscheinen
-# Zeilen, die zwischen zwei Lesevorgängen ankommen, im Klartext. Ein Trap stellt das Terminal bei Abbruch wieder her.
+# Zeilen, die zwischen zwei Lesevorgängen ankommen, im Klartext. Bei Abbruch stellt der EXIT-Trap das Terminal wieder her.
+# Nicht der INT/TERM-Trap: "read -n" schreibt beim Abbruch danach noch seinen eigenen Zwischenstand (Echo aus) zurück, erst EXIT läuft später.
 # Ende der Eingabe: die Zeile -----END ...----- (im Terminal sofort beim letzten Strich, auch ohne Zeilenumbruch), eine Zeile END oder
 # EIN Strg-D. Dafür liest das Terminal Zeichen für Zeichen (-icanon): zeilenweise bliebe eine Zeile ohne Umbruch beim ersten Strg-D hängen.
 # Der Hinweistext (PEM_PROMPT) wird erst NACH dem Abschalten des Echos ausgegeben: wer sofort nach dem Erscheinen einfügt, sieht nichts.
 # Quelle: Datei/Gerät als Argument ("-" = Standardeingabe); leer = /dev/tty, ohne Terminal die Standardeingabe.
 read_pem_input() {
-  local src="${1:-/dev/tty}" c line="" text="" tty=0 saved="" old_int old_term old_hup
+  local src="${1:-/dev/tty}" c line="" text="" tty=0 saved="" old_int old_term old_hup old_exit
   PEM_INPUT=""
   if [ "$src" = - ]; then exec 7<&0
   elif [ -r "$src" ]; then exec 7<"$src"
@@ -133,9 +134,11 @@ read_pem_input() {
   if [ -t 7 ]; then
     tty=1
     saved="$(stty -g <&7 2>/dev/null)" || saved=""
-    old_int="$(trap -p INT)"; old_term="$(trap -p TERM)"; old_hup="$(trap -p HUP)"
-    trap 'stty "$saved" <&7 2>/dev/null; exit 130' INT
-    trap 'stty "$saved" <&7 2>/dev/null; exit 143' TERM HUP
+    old_int="$(trap -p INT)"; old_term="$(trap -p TERM)"; old_hup="$(trap -p HUP)"; old_exit="$(trap -p EXIT)"
+    eval "set -- $old_exit" # $3 = bisheriger EXIT-Befehl, er läuft nach dem Zurückschreiben weiter
+    trap "stty '$saved' <&7 2>/dev/null; ${3-}" EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM HUP
     [ -z "$saved" ] || stty -echo -icanon min 1 time 0 <&7 2>/dev/null
   fi
   [ -z "${PEM_PROMPT:-}" ] || printf '%s\n' "$PEM_PROMPT" >&2
@@ -157,7 +160,8 @@ read_pem_input() {
     # Was noch im Eingabepuffer steht (Umbrüche nach dem Schlüssel), nicht an das nächste Fenster weitergeben.
     while IFS= read -r -n 1 -d '' -t 1 c <&7; do :; done
     [ -z "$saved" ] || stty "$saved" <&7 2>/dev/null
-    trap - INT TERM HUP
+    trap - INT TERM HUP EXIT
+    [ -z "$old_exit" ] || eval "$old_exit"
     [ -z "$old_int" ] || eval "$old_int"; [ -z "$old_term" ] || eval "$old_term"; [ -z "$old_hup" ] || eval "$old_hup"
   fi
   exec 7<&-

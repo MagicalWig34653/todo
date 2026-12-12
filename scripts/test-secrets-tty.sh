@@ -144,5 +144,38 @@ wait_for "ALTER USER"; sleep 0.5; snap db-hinweis-erstes-anlegen; scr="$(tmux ca
 check "DB-Passwort (erstes Anlegen, 100x40): Hinweis endet mit 'sofort anwenden.' im Fenster"  grep -q 'sofort anwenden\.' <<< "$scr"
 check "DB-Passwort: der Wert erscheint nicht auf dem Bildschirm"                              bash -c "! tmux capture-pane -p -S -50000 -t '$SESS' | grep -q 'Neues-Passwort-4711'"
 
+# Abbruch und Terminal: stty -g VOR der Eingabe und danach gleich, egal wie die Eingabe endet; nach Strg-C ist Getipptes wieder sichtbar.
+# "menue" = echtes settings.sh, "setup" = paste_pem aus setup.sh (liest die Standardeingabe). Die Huelle faengt INT, damit sie weiterlebt.
+TB="${TTY_BASH:-$BASH_BIN}"
+{ printf '#!/usr/bin/env bash\n. "%s/secrets.sh"\n' "$DIR"; sed -n '/^paste_pem() {/,/^}/p' "$SRC/setup.sh"; printf 'trap "echo ALTER-EXIT-LIEF" EXIT\npaste_pem APNS_KEY\n'; } > "$WORK/setup-paste.sh"
+restore_case() { # Ziel(menue|setup) Ende(strg-c|strg-d|erfolg|term)
+  local ziel="$1" ende="$2" cmd prompt name
+  name="Terminal danach wie vorher: $ziel, $ende"
+  fresh; rm -f "$WORK/vor" "$WORK/nach" "$WORK/pid"; tmux kill-session -t "$SESS" 2>/dev/null
+  if [ "$ziel" = menue ]; then cmd="'$BASH_BIN' ./settings.sh --env '$WORK/envdir/stack.env'"; prompt="Den Schlüssel jetzt einfügen"
+  else cmd="'$TB' '$WORK/setup-paste.sh'"; prompt="APNS_KEY einfügen"; fi
+  printf 'trap : INT\nstty -g > "%s/vor"\n%s\necho ENDE-RC=$?\nstty -g > "%s/nach"\necho FERTIG\ncat >/dev/null\n' "$WORK" "$cmd" "$WORK" > "$WORK/huelle.sh"
+  tmux new-session -d -s "$SESS" -x 100 -y 40 -c "$DIR" "env PATH='$WORK/bin:$PATH' STUB_SECRETS_DIR='$WORK/secrets' LC_ALL=$LOC TERM=xterm-256color '$BASH_BIN' '$WORK/huelle.sh'"
+  if [ "$ziel" = menue ]; then wait_for "Geheimnis"; tmux send-keys -t "$SESS" Enter; wait_for "GITHUB_APP_PRIVATE_KEY"
+    tmux send-keys -t "$SESS" Down Down Down Down Down; sleep 0.3; tmux send-keys -t "$SESS" Enter; fi
+  wait_for "$prompt"; sleep 0.3; tmux send-keys -t "$SESS" -l 'halbe Zeile'; sleep 0.3
+  case "$ende" in
+    strg-c) tmux send-keys -t "$SESS" C-c ;;
+    strg-d) tmux send-keys -t "$SESS" C-d ;;
+    erfolg) tmux send-keys -t "$SESS" Enter; tmux send-keys -t "$SESS" -l 'END'; tmux send-keys -t "$SESS" Enter ;;
+    term) pkill -TERM -P "$(tmux display-message -p -t "$SESS" '#{pane_pid}')" ;;
+  esac
+  if [ "$ziel" = menue ] && [ "$ende" != strg-c ] && [ "$ende" != term ]; then
+    wait_for "kein privater Schlüssel"; tmux send-keys -t "$SESS" Enter; wait_for "Welches Geheimnis"
+    local k; for k in 1 2 3 4; do screen | grep -q '^FERTIG' && break; tmux send-keys -t "$SESS" Tab Tab; sleep 0.2; tmux send-keys -t "$SESS" Enter; sleep 0.8; done
+  fi
+  wait_for FERTIG; sleep 0.3
+  tmux send-keys -t "$SESS" -l 'sichtbar-4711'; sleep 0.5; snap "terminal-$ziel-$ende"
+  check "$name (stty -g gleich)"            bash -c "[ -s '$WORK/vor' ] && cmp -s '$WORK/vor' '$WORK/nach'"
+  check "$name (getippte Zeile sichtbar)"   grep -q 'sichtbar-4711' <<< "$(screen)"
+  [ "$ziel" != setup ] || check "$name (vorhandener EXIT-Trap laeuft weiter)" grep -q 'ALTER-EXIT-LIEF' <<< "$(screen)"
+}
+for z in menue setup; do for e in strg-c term strg-d erfolg; do restore_case "$z" "$e"; done; done
+
 echo "---- $((total - fail)) von $total Pruefungen ok"
 [ "$fail" -eq 0 ]

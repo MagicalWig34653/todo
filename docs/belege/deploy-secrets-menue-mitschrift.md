@@ -164,13 +164,42 @@ Mit der END-Zeile geht es von selbst weiter, ein Tastendruck ist nicht nötig.
 Fehlt die END-Zeile: einmal Strg-D beendet die Eingabe.
 ```
 
-Direkt nach dem Einfügen **ohne Schlussumbruch**, ohne einen einzigen Tastendruck: die Eingabe ist fertig, das Secret angelegt, kein Schlüsseltext auf dem Bildschirm:
+Direkt nach dem Einfügen **ohne Schlussumbruch**, ohne einen einzigen Tastendruck: kein Schlüsseltext auf dem Bildschirm:
 
 ```
 Den Schlüssel jetzt einfügen (Zeilen von -----BEGIN bis -----END).
 Beim Einfügen erscheint nichts auf dem Bildschirm, das ist gewollt.
 Mit der END-Zeile geht es von selbst weiter, ein Tastendruck ist nicht nötig.
 Fehlt die END-Zeile: einmal Strg-D beendet die Eingabe.
+```
+
+Ohne weiteren Tastendruck folgt das Ergebnisfenster, das Secret ist angelegt (Aufnahme vom 12.12., Fall ohne Schlussumbruch):
+
+```
+Todolino (Swarm): Einstellungen | stack.env
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ┌────────────────────────────────┤ Einstellungen › Geheimnis ├─────────────────────────────────┐
+  │                                                                                              │
+  │ Secret 'todo_github_app_key' angelegt. Der Wert wird nicht angezeigt. Wirksam wird es beim   │
+  │ nächsten Rollout (Menü "Anwenden" oder update.sh).                                           │
+  │                                                                                              │
+  │                                                                                              │
+  │                                            <OK>                                              │
+  │                                                                                              │
+  └──────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 Unvollständig eingefügt (END-Zeile fehlt): genau **ein** Strg-D beendet die Eingabe:
