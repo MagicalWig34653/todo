@@ -10,8 +10,8 @@
 		itemIdentity, itemVersion, pipelineCounts, pipelineItems, readPipelineVisit, reportedStages, savePipelineVisit, unavailableStages,
 		type PipelineItem, type PipelineStage, type PipelineVisit, type ReportedStage
 	} from '#lib/pipelineOverview.js';
-	import { isStale, seatName, sinceText } from '#lib/seats.js';
-	import { ordersView, reviewWait, waitingForInfo } from '#lib/seatsSituation.js';
+	import { isStale, seatCounts, seatName, sinceText } from '#lib/seats.js';
+	import { ordersView, reviewWait, waitingForInfo, waitsForMe } from '#lib/seatsSituation.js';
 	import { useSeatsData } from '#lib/seatsData.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import Dialog from '../app/Dialog.svelte';
@@ -54,6 +54,13 @@
 	const projects = $derived([...new Map(items.filter((item) => item.project).map((item) => [projectKey(item), item.project]))]);
 	const activeProject = $derived(projects.some(([key]) => key === projectFilter) ? projectFilter : '');
 	const scopedItems = $derived(activeProject ? items.filter((item) => projectKey(item) === activeProject) : items);
+	const reportedSeats = $derived(snapshot?.seats ?? []);
+	const occupancy = $derived(seatCounts(reportedSeats, snapshot?.header));
+	const totalSeats = $derived(occupancy.running + occupancy.free + occupancy.blocked);
+	const occupiedSeats = $derived(activeProject || onlyMine ? reportedSeats.filter((seat) =>
+		seat.state === 'running' && (!activeProject || (seat.projectID ?? seat.project) === activeProject) &&
+		(!onlyMine || waitsForMe(seat, me))
+	).length : occupancy.running);
 	type CardFacts = { fulfilled: number; total: number; reviewAt: string | null; myReview: boolean };
 	const cardID = (item: PipelineItem) => (item.seat?.taskID ?? item.queue?.taskID)?.toLowerCase();
 	let cardFacts = $state<{ account: string; cards: Record<string, CardFacts> }>();
@@ -311,7 +318,7 @@
 		data-testid="pipeline-work-item"
 	>
 		<span class="work-ring">
-			<span class="work-rotor" data-pipeline-motion={item.status} aria-hidden="true"><RefreshCw class="size-full" /></span>
+			<span class="work-rotor" data-pipeline-motion={item.status} aria-hidden="true"><RefreshCw class="size-full" strokeWidth={1.6} /></span>
 			{#if item.seat && number}
 				<span class="sr-only">{seatName(item.seat)}</span>
 				<span class="work-number" aria-hidden="true">{number}</span>
@@ -347,6 +354,7 @@
 	{@const hasNew = entries.some((item) => recentIDs.has(item.id))}
 	{@const hasMine = entries.some(isMine)}
 	{@const beingReviewed = id === 'review' ? entries.filter((item) => !isMine(item) && item.queue?.reviewer?.trim()).length : 0}
+	{@const workingHere = id === 'work' ? entries.filter((item) => item.status === 'working').length : 0}
 	{@const jam = id === 'work' && stuckItems.length > 0}
 	{@const movingHere = flights.filter((flight) => flight.item.stage === id).length}
 	<div data-testid={`pipeline-stage-${id}`} class={['station', `station-${id}`]}>
@@ -363,11 +371,16 @@
 				{#if id === 'review'}<span class="review-diamond" aria-hidden="true">{#if hasMine}<UserRound class="size-3" />{:else}<Icon class="size-3" />{/if}</span>
 				{:else if id !== 'work' && id !== 'waiting'}<Icon class="size-4 shrink-0" aria-hidden="true" />{/if}
 				{stageName(id)}
-				{#if entries.length > 0}<span class="stage-count">{Math.max(0, entries.length - movingHere)}</span>{/if}
+				{#if id !== 'work' && entries.length > 0}<span class="stage-count">{Math.max(0, entries.length - movingHere)}</span>{/if}
 				{#if hasNew}<span class="new-dot" role="img" aria-label={t('pipelineOverview.legendNew')}></span>{/if}
 			</span>
 			<span id={`pipeline-stage-status-${id}`} class="grid gap-1 text-xs">
-				{#if entries.length === 0}<span class="text-muted-foreground">{t('pipelineOverview.emptyStage')}</span>
+				{#if id === 'work' && totalSeats > 0}
+					<span class="text-muted-foreground">
+						{t(totalSeats === 1 ? 'pipelineOverview.workOccupancyOne' : 'pipelineOverview.workOccupancy', { occupied: occupiedSeats, total: totalSeats })}
+						{' · '}{t(workingHere === 1 ? 'pipelineOverview.workActiveOne' : 'pipelineOverview.workActive', { count: workingHere })}
+					</span>
+				{:else if entries.length === 0}<span class="text-muted-foreground">{t('pipelineOverview.emptyStage')}</span>
 				{:else}<span class="sr-only">{entries.length}</span>{/if}
 				{#if id === 'test' && entries.length > 0}<span class="text-muted-foreground">{t(entries.length === 1 ? 'pipelineOverview.oneTest' : 'pipelineOverview.testCount', { count: entries.length })}</span>{/if}
 				{#if beingReviewed > 0}<span class="text-muted-foreground">{t('pipelineOverview.withReviewer', { count: beingReviewed })}</span>{/if}
@@ -960,10 +973,16 @@
 		grid-column: 1 / -1;
 	}
 	.work-item {
+		position: relative;
 		display: flex;
 		align-items: center;
 		gap: 0.55rem;
 		padding: 0.55rem;
+	}
+	.work-item > .new-dot {
+		position: absolute;
+		inset-block-start: 0.3rem;
+		inset-inline-end: 0.3rem;
 	}
 	.work-title { font-size: 0.82rem; line-height: 1.28; }
 	.work-project { font-weight: 700; }
@@ -979,8 +998,8 @@
 	.work-steps > .completed { background: var(--ui-accent-ink); }
 	.work-ring {
 		position: relative;
-		width: 1.9rem;
-		height: 1.9rem;
+		width: 2rem;
+		height: 2rem;
 		flex-shrink: 0;
 		margin-top: 0.15rem;
 		color: var(--muted-foreground);

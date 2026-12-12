@@ -143,6 +143,9 @@ test('the account pipeline, its live transitions, capacity handoff, states and a
 	await expect(stage('ready')).toContainText(titles.move);
 	await expect(stage('work')).toContainText(titles.running);
 	await expect(stage('work')).toContainText(/Stau/);
+	const workHeader = stage('work').getByRole('button', { name: 'In Arbeit', exact: true });
+	await expect(workHeader).toContainText('2 von 4 Plätzen belegt · 1 arbeitet');
+	await expect(stage('test')).toContainText('1 Lauf · Brain');
 	const seatNumbers = stage('work').locator('.work-number');
 	await expect(seatNumbers).toHaveText(['1', '2']);
 	await expect(seatNumbers.first()).toHaveCSS('font-size', '12px');
@@ -233,7 +236,7 @@ test('the account pipeline, its live transitions, capacity handoff, states and a
 		.snapshot.queue.find((entry) => entry.id === 'queue-nav')?.wish).toBe('startNow');
 	await owner.keyboard.press('Escape');
 
-	const move = { ...snapshot, seats: [...snapshot.seats, working('claude-4', titles.move)],
+	const move = { ...snapshot, seats: snapshot.seats.map((seat) => seat.id === 'claude-3' ? working(seat.id, titles.move) : seat),
 		queue: snapshot.queue.filter((entry) => entry.id !== 'queue-week') };
 	await report(move);
 	const traveler = owner.getByTestId('pipeline-traveler').filter({ hasText: titles.move });
@@ -253,6 +256,10 @@ test('the account pipeline, its live transitions, capacity handoff, states and a
 	}
 	await expect(stage('work')).toContainText(titles.move);
 	await expect(stage('ready')).not.toContainText(titles.move);
+	const arrived = stage('work').getByTestId('pipeline-work-item').filter({ hasText: titles.move });
+	await expect(workHeader).toContainText('3 von 4 Plätzen belegt · 2 arbeiten');
+	await expect(arrived.locator('.work-number')).toHaveText('3');
+	await expect(arrived.locator('.new-dot')).toHaveCSS('position', 'absolute');
 	const changes = pipeline.getByTestId('pipeline-new');
 	await expect(changes).toContainText(titles.move);
 	await expect(changes.locator('li time').first()).toBeVisible();
