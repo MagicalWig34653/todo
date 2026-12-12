@@ -103,6 +103,7 @@ test('a real task travels the whole pipeline: gate, way back, package and what r
 	await expect(stage('review').getByTestId('pipeline-gate')).toHaveAttribute('data-gate', 'closed', { timeout: 15_000 });
 	await expect(stage('review')).toContainText(/Stau · 1 · seit/);
 	await expect(stage('review')).toContainText(jam.reason);
+	await expect(stage('review')).not.toContainText('beim Prüfer');
 	await expect(pipeline.getByTestId('pipeline-count-stuck')).toHaveAttribute('data-count', '1');
 	await views(owner, '1-tor-stau');
 	await stage('review').getByRole('button', { name: 'Abnahme', exact: true }).click();

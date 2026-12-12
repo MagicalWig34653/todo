@@ -424,7 +424,7 @@
 	{@const entries = stageItems(id)}
 	{@const hasNew = entries.some((item) => recentIDs.has(item.id))}
 	{@const hasMine = entries.some(isMine)}
-	{@const beingReviewed = id === 'review' ? entries.filter((item) => !isMine(item) && item.queue?.reviewer?.trim()).length : 0}
+	{@const beingReviewed = id === 'review' ? entries.filter((item) => !isMine(item) && item.queue?.reviewer?.trim() && (!item.queue.station || item.queue.station.state === 'running')).length : 0}
 	{@const workingHere = id === 'work' ? entries.filter((item) => item.status === 'working').length : 0}
 	{@const jam = jams.find((found) => found.stage === id)}
 	{@const versions = id === 'release' ? releases.length : id === 'use' ? deployments.length : 0}
