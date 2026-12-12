@@ -220,14 +220,6 @@ describe('retry API call', () => {
 		await api.retryPipelineStep('t1', 'planner', {});
 		expect(JSON.parse(calls[0]!.init?.body as string)).toEqual({});
 	});
-
-	it('sets a step with the plan version it was based on', async () => {
-		const { calls, api } = recorder();
-		await api.setPipelineStep('t1', 'tester', { state: 'running', planVersion: 4 });
-		expect(calls[0]!.url).toBe('/v1/tasks/t1/pipeline/steps/tester');
-		expect(calls[0]!.init?.method).toBe('PUT');
-		expect(JSON.parse(calls[0]!.init?.body as string)).toEqual({ state: 'running', planVersion: 4 });
-	});
 });
 
 function setup(initial: TaskPipeline = failedTester()) {

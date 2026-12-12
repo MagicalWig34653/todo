@@ -621,3 +621,11 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Die Eingabe endet an der Zeile `-----END …-----` (oder `END`, Strg-D); fehlt der Schlussumbruch, genügt Enter oder ein Strg-D. Die Auswahlliste „Geheimnis“ bleibt nach Eingabe und Ablehnung offen.
   - Belegt wird nur im echten Terminal (`scripts/test-secrets-tty.sh`, tmux, echtes whiptail), nicht aus einer Datei; der Dateitest (`SETTINGS_TTY`) bleibt für den Inhalt des Secrets.
 - Grund: Der Dateitest sah das Terminal-Echo nicht; die Abnahme fand 1 bis 9 Klartextzeilen in 6 von 6 Versuchen.
+
+## Wächter sucht tote Exporte und API-Aufrufe selbst (12.12.2026, Karte A9CE47CF)
+
+- Entscheidung:
+  - `web/tests/deadExports.test.ts` hat keine feste Namensliste mehr: Jeder Wert-Export in `web/src/lib` braucht eine Nutzung im eigenen Modul oder in einer importierenden Quelldatei, jede Methode von `createApi()` einen Aufruf `api.name`. Server-Endpunkte bleiben.
+  - Ausnahme `deploy.compareBy` (05.12.). Fünf weitere nur von Tests genutzte Exporte stehen benannt im Test (`open`) und gehören zur Pflege-Karte „tote Texte und Test-only-Exporte“; die Liste darf nur schrumpfen.
+  - Gelöscht: `rolesRule` und zehn API-Methoden. `chatRoleRequest` aus dem Befund vom 07.12. hat inzwischen einen Aufrufer und bleibt; `board` und `taskGraph` (abgelöst durch `projectBoard`, `taskGraphDetails`) kamen dazu.
+- Grund: Die feste Liste übersah neue tote Namen.
