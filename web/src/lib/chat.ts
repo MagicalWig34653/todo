@@ -26,10 +26,6 @@ export function pickThread(threads: readonly ChatThread[], wanted: string | unde
 }
 
 // ---- rights (concept 10.3, table) -----------------------------------------------------------------------------------
-/** What a role may write; only a hint, the server enforces it (`canWrite` of each thread is what the screen follows). */
-export function rolesRule(role: Role | null | undefined): { project: boolean; cards: boolean } {
-	return { project: role === 'edit' || role === 'manage', cards: role === 'comment' || role === 'edit' || role === 'manage' };
-}
 /** Reason shown instead of the input field; null where writing is allowed. The "Bearbeiten" hint exists in the project chat only. */
 export function threadHint(thread: Pick<ChatThread, 'kind' | 'canWrite'>, role: Role | null | undefined): string | null {
 	if (thread.canWrite) return null;

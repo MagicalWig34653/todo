@@ -1,5 +1,11 @@
 # Status
 
+## 12.12.2026: Tote API-Aufrufe der PWA gelöscht, Wächter sucht selbst (Karte `A9CE47CF`, f-3cdd0847)
+
+- Gelöscht: zehn Methoden in `web/src/lib/api.ts` und `chat.ts rolesRule`; `web/tests/deadExports.test.ts` sucht tote Exporte und API-Methoden selbst (Entscheidung in `ENTSCHEIDUNGEN.md`).
+- Geprüft: Wächter zuerst rot, dann vitest 1377, `npm run check` 0 Fehler, `scripts/web-check.sh` mit 8 betroffenen Specs (Chromium) 54 grün. Volle Matrix läuft in CI nach „Docker publish“.
+- Offen: fünf nur von Tests genutzte Exporte (Liste `open` im Wächter, Pflege-Karte 2); die PWA kann Labels nicht umbenennen (hatte nie eine Oberfläche).
+
 ## 11.12.2026: Vollmacht nimmt neue Projekte automatisch auf (Karte `23CF1A21`, f-dfa0a4ec)
 
 - Ziel: Linos „Ich will mich nicht immer neu anmelden“ (8.12.): neue Projekte, auch per `create_project` von Agenten angelegte, stehen ohne Zutun in der Vollmacht, wenn die Person es eingeschaltet hat. Nur Server und PWA; Apple-App unverändert.
