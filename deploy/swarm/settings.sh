@@ -997,8 +997,8 @@ secret_enter_one() { # Schlüssel Titel: ein Geheimnis eingeben und als Swarm-Se
     clear 2>/dev/null || true
     PEM_PROMPT="Den Schlüssel jetzt einfügen (Zeilen von -----BEGIN bis -----END).
 Beim Einfügen erscheint nichts auf dem Bildschirm, das ist gewollt.
-Mit der END-Zeile geht es von selbst weiter. Fehlt der Zeilenumbruch am Ende:
-Enter oder einmal Strg-D drücken."
+Mit der END-Zeile geht es von selbst weiter, ein Tastendruck ist nicht nötig.
+Fehlt die END-Zeile: einmal Strg-D beendet die Eingabe."
     read_pem_input "${SETTINGS_TTY:-/dev/tty}"
     SEC_VALUE="$PEM_INPUT"; PEM_INPUT=""
     echo "Eingabe erhalten (${#SEC_VALUE} Zeichen, nicht angezeigt)." >&2

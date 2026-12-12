@@ -153,26 +153,35 @@ Todolino (Swarm): Einstellungen | stack.env
 
 ## 6. Mehrzeiliger Schlüssel (.pem) im ECHTEN Terminal: Aufforderung, Einfügen, Ergebnis
 
-Aufgenommen mit `scripts/test-secrets-tty.sh` (tmux 100x40, echtes `whiptail`, echtes `settings.sh`, Docker als Attrappe). Der Schlüssel ist ein frisch erzeugter RSA-2048-Schlüssel in GitHub-Größe: 27 Zeilen, 1679 Byte (nicht aus einer Datei gelesen, sondern wie von Hand eingefügt: `tmux paste-buffer` bzw. `send-keys` Zeile für Zeile).
+Aufgenommen mit `scripts/test-secrets-tty.sh` (tmux 100x40, echtes `whiptail`, echtes `settings.sh`, Docker als Attrappe). Der Schlüssel ist ein frisch erzeugter RSA-2048-Schlüssel in GitHub-Größe (27 Zeilen), eingefügt per `tmux paste-buffer` bzw. `send-keys`.
 
-Aufforderung (das Echo des Terminals ist ab hier für die ganze Eingabe aus, `stty -echo` bis zum Ende, ein Trap stellt es wieder her):
+Aufforderung (Echo und zeilenweise Eingabe sind ab hier für die ganze Eingabe aus):
 
 ```
 Den Schlüssel jetzt einfügen (Zeilen von -----BEGIN bis -----END).
 Beim Einfügen erscheint nichts auf dem Bildschirm, das ist gewollt.
-Mit der END-Zeile geht es von selbst weiter. Fehlt der Zeilenumbruch am Ende:
-Enter oder einmal Strg-D drücken.
+Mit der END-Zeile geht es von selbst weiter, ein Tastendruck ist nicht nötig.
+Fehlt die END-Zeile: einmal Strg-D beendet die Eingabe.
 ```
 
-Direkt nach dem Einfügen (ein Block, 27 Zeilen) und nach dem Ende der Eingabe: kein Schlüsseltext auf dem Bildschirm, nur die Meldung des Menüs (die END-Zeile beendet die Eingabe von selbst, Strg-D ist nicht nötig):
+Direkt nach dem Einfügen **ohne Schlussumbruch**, ohne einen einzigen Tastendruck: die Eingabe ist fertig, das Secret angelegt, kein Schlüsseltext auf dem Bildschirm:
+
+```
+Den Schlüssel jetzt einfügen (Zeilen von -----BEGIN bis -----END).
+Beim Einfügen erscheint nichts auf dem Bildschirm, das ist gewollt.
+Mit der END-Zeile geht es von selbst weiter, ein Tastendruck ist nicht nötig.
+Fehlt die END-Zeile: einmal Strg-D beendet die Eingabe.
+```
+
+Unvollständig eingefügt (END-Zeile fehlt): genau **ein** Strg-D beendet die Eingabe:
 
 ```
 Todolino (Swarm): Einstellungen | stack.env
 
   ┌────────────────────────────────┤ Einstellungen › Geheimnis ├─────────────────────────────────┐
   │                                                                                              │
-  │ Secret 'todo_github_app_key' angelegt. Der Wert wird nicht angezeigt. Wirksam wird es beim   │
-  │ nächsten Rollout (Menü "Anwenden" oder update.sh).                                           │
+  │ Das ist kein privater Schlüssel (.pem von GitHub: BEGIN/END RSA PRIVATE KEY). Es wurde       │
+  │ nichts angelegt.                                                                             │
   │                                                                                              │
   │                                                                                              │
   │                                            <OK>                                              │
@@ -182,7 +191,7 @@ Todolino (Swarm): Einstellungen | stack.env
 
 ### Prüfung mit Zahlen
 
-Nach jedem Versuch wurde der gesamte Bildschirm samt Scrollback (`capture-pane -S -50000`) daraufhin durchsucht, ob irgendeine der Schlüsselzeilen (mind. 20 Zeichen, also alle 25 Base64-Zeilen sowie BEGIN/END) vorkommt: während des Einfügens, nach dem Ergebnis und nach dem Schließen der Meldung. Zusätzlich muss das angelegte Secret Byte für Byte der Datei entsprechen (`cmp`).
+Je Versuch wurde Bildschirm samt Scrollback nach jeder Schlüsselzeile (mind. 20 Zeichen) durchsucht und das Secret mit `cmp` verglichen, und zwar **bevor** das Enter zum Schließen der Meldung geschickt wurde. Ohne Schlussumbruch schickt der Test weder Enter noch Strg-D.
 
 ```
 Schluessel: 27 Zeilen, 1679 Byte
@@ -190,23 +199,20 @@ ok   schnell eingefuegt (ein Block): 6 von 6 Versuchen ohne sichtbare Zeile, Sec
 ok   langsam eingefuegt (Zeile fuer Zeile): 6 von 6 Versuchen ohne sichtbare Zeile, Secret Byte fuer Byte gleich
 ok   stockend eingefuegt (Bloecke mit Pausen): 6 von 6 Versuchen ohne sichtbare Zeile, Secret Byte fuer Byte gleich
 ok   schnell, danach zusaetzlich Strg-D: 6 von 6 Versuchen ohne sichtbare Zeile, Secret Byte fuer Byte gleich
-ok   ohne Schlussumbruch, ein Strg-D genuegt: 6 von 6 Versuchen ohne sichtbare Zeile, Secret Byte fuer Byte gleich
-ok   ohne Schlussumbruch, Enter genuegt: 6 von 6 Versuchen ohne sichtbare Zeile, Secret Byte fuer Byte gleich
+ok   ohne Schlussumbruch (ein Block), keine Taste noetig: 6 von 6 Versuchen ohne sichtbare Zeile, Secret Byte fuer Byte gleich
+ok   ohne Schlussumbruch (Zeile fuer Zeile), keine Taste: 6 von 6 Versuchen ohne sichtbare Zeile, Secret Byte fuer Byte gleich
+ok   ohne END-Zeile: genau ein Strg-D beendet die Eingabe (6 von 6), nichts angelegt, nichts sichtbar
 ok   falscher Text: nichts angelegt
 ok   falscher Text: danach wieder die Geheimnis-Liste
 ok   Auswahl bleibt auf GITHUB_APP_PRIVATE_KEY
 ok   DB-Passwort (erstes Anlegen, 100x40): Hinweis endet mit 'sofort anwenden.' im Fenster
 ok   DB-Passwort: der Wert erscheint nicht auf dem Bildschirm
----- 11 von 11 Pruefungen ok
+---- 12 von 12 Pruefungen ok
 ```
 
-Heißt: je Fall 6 von 6 Versuchen ohne eine einzige sichtbare Schlüsselzeile, und die Secrets sind identisch (insgesamt 36 Versuche; ein Lauf mit je 12 Versuchen war ebenfalls 12 von 12). Vor der Änderung (altes `read -rs` je Zeile) zeigte derselbe Test bis zu 30 sichtbare Zeilen und 6 von 6 verletzte Versuche (roter Lauf, Abnahme f-30044b8f Befund 1 nachgestellt).
+## 7. Ablehnung
 
-Zwei Wege ohne Schlussumbruch (Text markiert und eingefügt, die letzte Zeile hat keinen Zeilenumbruch): Ein Strg-D genügt, ebenso Enter. Die END-Zeile geht dabei nicht verloren. Die Aufforderung sagt das (vorletzte und letzte Zeile).
-
-## 7. Ergebnis, danach Ablehnung
-
-Nach der Meldung "angelegt" (Enter) steht kein Schlüsseltext im Scrollback. Bei einem falschen Text kommt die Meldung, danach wieder die Geheimnis-Liste (nicht das Hauptmenü), die Auswahl bleibt auf dem Eintrag GITHUB_APP_PRIVATE_KEY (ein Enter öffnet wieder die Aufforderung für den Schlüssel):
+Bei einem falschen Text kommt die Meldung, danach wieder die Geheimnis-Liste (nicht das Hauptmenü), die Auswahl bleibt auf GITHUB_APP_PRIVATE_KEY:
 
 ```
 Todolino (Swarm): Einstellungen | stack.env

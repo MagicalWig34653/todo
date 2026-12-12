@@ -3,7 +3,7 @@
 # deploy/swarm/settings.sh (Geheimnis > GITHUB_APP_PRIVATE_KEY) eingefuegt. Keine Zeile des Schluessels darf auf dem Bildschirm oder im
 # Scrollback stehen (waehrend und nach der Eingabe), und das Secret muss Byte fuer Byte stimmen. Docker ist eine Attrappe (Secrets = Dateien).
 # Faelle: schnell (ein Block), langsam (Zeile fuer Zeile), stockend (Bloecke mit Pausen), mit zusaetzlichem Strg-D, ohne Schlussumbruch
-# (Strg-D bzw. Enter), und die Ablehnung eines falschen Textes (zurueck in die Geheimnis-Liste, Auswahl bleibt).
+# (geht ohne Tastendruck weiter), eine unvollstaendige Eingabe (genau ein Strg-D), und die Ablehnung eines falschen Textes (zurueck in die Geheimnis-Liste, Auswahl bleibt).
 # Aufruf: scripts/test-secrets-tty.sh [Versuche je Fall, Standard 6]   (braucht tmux, whiptail, openssl, bash 4.4+)
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; SRC="$ROOT/deploy/swarm"; N="${1:-6}"
@@ -65,14 +65,14 @@ start() {
   tmux send-keys -t "$SESS" Down Down Down Down Down; sleep 0.3; tmux send-keys -t "$SESS" Enter
   wait_for "Den Schlüssel jetzt einfügen"
 }
-paste_text() { # Modus Datei
+paste_text() { # Modus Datei. Es wird genau der Dateiinhalt geschickt: endet die Datei ohne Zeilenumbruch, folgt auch kein Enter.
   local mode="$1" f="$2" line n=0
-  case "$mode" in
-    schnell) tmux load-buffer -b k "$f"; tmux paste-buffer -b k -t "$SESS" ;;
-    langsam) while IFS= read -r line || [ -n "$line" ]; do tmux send-keys -t "$SESS" -l -- "$line"; tmux send-keys -t "$SESS" Enter; sleep 0.05; done < "$f" ;;
-    stockend) while IFS= read -r line || [ -n "$line" ]; do tmux send-keys -t "$SESS" -l -- "$line"; tmux send-keys -t "$SESS" Enter
-              n=$((n + 1)); [ $((n % 7)) -ne 0 ] || sleep 0.6; done < "$f" ;;
-  esac
+  if [ "$mode" = schnell ]; then tmux load-buffer -b k "$f"; tmux paste-buffer -b k -t "$SESS"; return; fi
+  while IFS= read -r line; do
+    tmux send-keys -t "$SESS" -l -- "$line"; tmux send-keys -t "$SESS" Enter; n=$((n + 1))
+    if [ "$mode" = langsam ]; then sleep 0.05; elif [ $((n % 7)) -eq 0 ]; then sleep 0.6; fi
+  done < "$f"
+  [ -z "$line" ] || tmux send-keys -t "$SESS" -l -- "$line"
 }
 # Zeilen des Schluessels (mind. 20 Zeichen) auf dem Bildschirm samt Scrollback? Ausgabe: Anzahl
 leaks() {
@@ -80,7 +80,7 @@ leaks() {
   while IFS= read -r l; do [ "${#l}" -ge 20 ] || continue; if grep -qF -- "$l" <<< "$scr"; then c=$((c + 1)); [ -z "${LEAKDEBUG:-}" ] || echo "     sichtbar: ${l:0:12}... in: $(grep -F -- "$l" <<< "$scr" | head -1 | cut -c1-60)" >&2; fi; done < "$PEM"
   echo "$c"
 }
-run_case() { # Name Modus Datei [Abschluss: ctrl-d|enter|none]
+run_case() { # Name Modus Datei [Abschluss: ctrl-d|none]. none = nach dem Einfuegen wird KEINE Taste geschickt.
   local name="$1" mode="$2" f="$3" end="${4:-none}" i ok=0 bad=0 seen=0 vis same
   for i in $(seq 1 "$N"); do
     fresh
@@ -89,13 +89,13 @@ run_case() { # Name Modus Datei [Abschluss: ctrl-d|enter|none]
     paste_text "$mode" "$f"; sleep 0.8
     [ "$i" != 1 ] || snap "$mode-$end-2-nach-einfuegen"
     vis="$(leaks)"
-    case "$end" in ctrl-d) tmux send-keys -t "$SESS" C-d ;; enter) tmux send-keys -t "$SESS" Enter ;; esac
+    [ "$end" != ctrl-d ] || tmux send-keys -t "$SESS" C-d
     wait_for "angelegt" || true
     [ "$i" != 1 ] || snap "$mode-$end-3-ergebnis"
     sleep 0.5; vis=$((vis + $(leaks)))
+    same=nein; cmp -s "$WORK/secrets/todo_github_app_key" "$PEM" && same=ja
     tmux send-keys -t "$SESS" Enter; sleep 0.5; vis=$((vis + $(leaks)))
     [ "$i" != 1 ] || snap "$mode-$end-4-danach"
-    same=nein; cmp -s "$WORK/secrets/todo_github_app_key" "$PEM" && same=ja
     if [ "$vis" -eq 0 ] && [ "$same" = ja ]; then ok=$((ok + 1)); else bad=$((bad + 1)); seen=$((seen + vis))
       echo "     Versuch $i: sichtbare Schluesselzeilen=$vis, Secret gleich=$same"; fi
   done
@@ -109,8 +109,18 @@ run_case "langsam eingefuegt (Zeile fuer Zeile)"                langsam  "$PEM" 
 run_case "stockend eingefuegt (Bloecke mit Pausen)"             stockend "$PEM" none
 run_case "schnell, danach zusaetzlich Strg-D"                   schnell  "$PEM" ctrl-d
 printf '%s' "$(cat "$PEM")" > "$WORK/ohne-umbruch.pem"
-run_case "ohne Schlussumbruch, ein Strg-D genuegt"              schnell  "$WORK/ohne-umbruch.pem" ctrl-d
-run_case "ohne Schlussumbruch, Enter genuegt"                   langsam  "$WORK/ohne-umbruch.pem" enter
+run_case "ohne Schlussumbruch (ein Block), keine Taste noetig"    schnell  "$WORK/ohne-umbruch.pem" none
+run_case "ohne Schlussumbruch (Zeile fuer Zeile), keine Taste"   langsam  "$WORK/ohne-umbruch.pem" none
+
+# Unvollstaendige Eingabe (END-Zeile fehlt, letzte Zeile ohne Umbruch): GENAU EIN Strg-D beendet sie, sonst wird keine Taste geschickt
+printf '%s' "$(sed '$d' "$PEM")" > "$WORK/ohne-end.pem"; ok=0
+for i in $(seq 1 "$N"); do
+  fresh; start; paste_text schnell "$WORK/ohne-end.pem"; sleep 0.8; vis="$(leaks)"
+  tmux send-keys -t "$SESS" C-d
+  if wait_for "kein privater Schlüssel" && [ $((vis + $(leaks))) -eq 0 ] && [ -z "$(ls "$WORK/secrets")" ]; then ok=$((ok + 1)); fi
+  [ "$i" != 1 ] || snap ein-strg-d
+done
+check "ohne END-Zeile: genau ein Strg-D beendet die Eingabe ($ok von $N), nichts angelegt, nichts sichtbar"  [ "$ok" -eq "$N" ]
 
 # Ablehnung: falscher Text -> Meldung, danach wieder die Geheimnis-Liste (nicht das Hauptmenue), Auswahl auf dem bearbeiteten Eintrag
 fresh; printf 'das ist kein Schluessel\nnur Text\n' > "$WORK/falsch.txt"

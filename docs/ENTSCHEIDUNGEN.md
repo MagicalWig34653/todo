@@ -618,6 +618,6 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 
 - Entscheidung:
   - Eine Funktion `read_pem_input` (`deploy/swarm/secrets.sh`) liest eingefügte Schlüssel für Menü und `setup.sh`; das Echo ist für die ganze Eingabe aus (`stty -echo` mit Trap), nicht je `read -s`. Der Hinweistext erscheint erst nach dem Abschalten des Echos.
-  - Die Eingabe endet an der Zeile `-----END …-----` (oder `END`, Strg-D); fehlt der Schlussumbruch, genügt Enter oder ein Strg-D. Die Auswahlliste „Geheimnis“ bleibt nach Eingabe und Ablehnung offen.
+  - Die Eingabe endet an der Zeile `-----END …-----` (oder `END`, ein Strg-D). Geändert nach Abnahme f-b508cfdb: im Terminal wird Zeichen für Zeichen gelesen (`-icanon`), weil zeilenweise ein Strg-D nach einer Zeile ohne Umbruch wirkungslos bleibt; ein Schlussumbruch ist nicht nötig. Die Auswahlliste „Geheimnis“ bleibt nach Eingabe und Ablehnung offen.
   - Belegt wird nur im echten Terminal (`scripts/test-secrets-tty.sh`, tmux, echtes whiptail), nicht aus einer Datei; der Dateitest (`SETTINGS_TTY`) bleibt für den Inhalt des Secrets.
 - Grund: Der Dateitest sah das Terminal-Echo nicht; die Abnahme fand 1 bis 9 Klartextzeilen in 6 von 6 Versuchen.

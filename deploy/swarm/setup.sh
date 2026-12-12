@@ -222,10 +222,10 @@ prompt_secret() {
   done
 }
 
-# paste_pem LABEL -> multi-line value in SECRET_VALUE: hidden paste, ends with Ctrl-D (or a line END).
+# paste_pem LABEL -> multi-line value in SECRET_VALUE: hidden paste, ends with the -----END line (or a line END, or Ctrl-D).
 paste_pem() {
   PEM_PROMPT="$1 einfügen (Zeilen von -----BEGIN bis -----END).
-Die Eingabe wird nicht angezeigt; mit der END-Zeile geht es weiter (sonst Enter oder Strg-D):"
+Die Eingabe wird nicht angezeigt; mit der END-Zeile geht es von selbst weiter (sonst einmal Strg-D):"
   read_pem_input -
   SECRET_VALUE="$PEM_INPUT"; PEM_INPUT=""
 }
