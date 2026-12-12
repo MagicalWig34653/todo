@@ -1435,7 +1435,7 @@
 	@container pipeline (min-width: 40rem) {
 		.pipeline-head { gap: 10px 14px; margin-bottom: 12px; }
 		.pipeline-title { gap: clamp(7px, calc(100cqw - 990px), 14px); }
-		.pipeline-actions { gap: 14px; margin-inline-start: auto; }
+		.pipeline-actions { gap: clamp(8px, calc(100cqw - 940px), 14px); margin-inline-start: auto; }
 		.pipeline-head:has(.pipeline-actions) :global(.pipeline-places) { margin-inline-start: 0; }
 		.project-filters { gap: 6px; }
 		.pipeline-head :global(.pipeline-chip),
@@ -1443,7 +1443,7 @@
 		.pipeline-head :global(.pipeline-places),
 		.pipeline-actions input { min-height: 2.25rem; }
 		.pipeline-head :global(.pipeline-chip) { min-height: 32px; padding-inline: clamp(6px, calc(100cqw - 960px), 11px); }
-		.pipeline-actions input { flex: none; width: clamp(140px, calc(100cqw - 850px), 170px); }
+		.pipeline-actions input { flex: none; width: clamp(134px, calc(100cqw - 850px), 170px); }
 		.pipeline-summary,
 		.skeleton-summary {
 			grid-template-columns: repeat(5, minmax(0, 1fr));
