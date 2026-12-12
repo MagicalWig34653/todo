@@ -22,6 +22,8 @@ export interface BrainMandate {
 	/** ADR 0037: the rule (groups, "all except"); null/absent = only the explicit projects. `projectIDs` is what it covers now. */
 	selection?: SelectionDTO | null;
 	explicitProjectIDs?: string[];
+	/** Card 23CF1A21: new projects join this mandate by themselves (excluded ones never). Absent on older servers = off. */
+	autoIncludeNewProjects?: boolean;
 }
 
 /** One row of `GET /v1/settings/brain-mandate/audit`. */
@@ -75,6 +77,9 @@ export const isTakeover = (kind: string) => kind === 'mandate.taken_over' || kin
 
 /** ADR 0037: a group change that moved the reach of a mandate; the `quote` is a note of the server. */
 export const isGroupChange = (kind: string) => kind === 'mandate.group_added' || kind === 'mandate.group_removed';
+
+/** Card 23CF1A21: a new project that joined (or could not join) a mandate by itself; the `quote` is the server's reason. */
+export const isAutoInclude = (kind: string) => kind === 'mandate.project_auto_added' || kind === 'mandate.project_auto_skipped';
 
 /** A takeover with no project in common and no mandate: the row names the earlier connection where a project would stand. */
 export const takeoverWithoutProject = (a: Pick<BrainAuditItem, 'kind' | 'projectID' | 'subjectID'>) =>
@@ -203,6 +208,10 @@ export function auditKindKey(kind: string): MessageKey {
 			return 'brainMandate.audit.kind.groupAdded';
 		case 'mandate.group_removed':
 			return 'brainMandate.audit.kind.groupRemoved';
+		case 'mandate.project_auto_added':
+			return 'brainMandate.audit.kind.autoAdded';
+		case 'mandate.project_auto_skipped':
+			return 'brainMandate.audit.kind.autoSkipped';
 		case 'mandate.taken_over':
 			return 'brainMandate.audit.kind.takenOver';
 		case 'connection.taken_over':

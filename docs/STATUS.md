@@ -1,5 +1,22 @@
 # Status
 
+## 11.12.2026: Vollmacht nimmt neue Projekte automatisch auf (Karte `23CF1A21`, f-dfa0a4ec)
+
+- Ziel: Linos „Ich will mich nicht immer neu anmelden“ (8.12.): neue Projekte, auch per `create_project` von Agenten angelegte, stehen ohne Zutun in der Vollmacht, wenn die Person es eingeschaltet hat. Nur Server und PWA; Apple-App unverändert.
+- Stand (Branch `k1/vollmacht-auto-23cf1a21`, PR offen, **nicht gemergt**, Review bei Lino, kein Deploy): Schalter `brain_mandates.auto_include` (Standard aus), Aufnahme in `PlanningOperations.createProject` mit Ahnenprüfung, Protokoll `mandate.project_auto_added|skipped`, PWA-Schalter (Zeile und Erteilen-Formular), Neuanmeldung nimmt den Schalter mit. ADR 0032 Nachtrag 11.12.2026 mit Sicherheitsprüfung, `docs/entscheidungen.md`, Vertrag `connections` 1.14.0.
+- Tests: `BrainMandateAutoIncludeTests` (11) und `OAuthTakeoverTests.testTakeoverKeepsTheSwitchForNewProjects` erst rot (SQLite: 9 von 9 Tests der ersten Fassung rot bzw. nicht kompilierbar, Takeover-Test mit entfernter Zeile rot), dann grün; MariaDB (`TODO_TEST_DB`, `--no-parallel`, Filter BrainMandate|ProjectGroup|ConnectionProjectsByMandate|OAuthTakeover): 105 Tests grün; vitest 1389; E2E `brain-mandate-auto` (5), `brain-mandate` (10), `mandate-relogin` (7), `project-groups` (9) grün. Bilder: `docs/screenshots/vollmacht-auto/` (390 px und Desktop, hell und dunkel).
+- Offen/Grenzen: Der Grant der Verbindung bekommt neue Projekte weiterhin nicht von selbst (ADR 0037 Punkt 4). Die bestehende Vollmacht schaltet Lino einmal in der PWA ein.
+- Nächster Schritt: Review durch Lino, nach Freigabe mergen (nicht durch den Agenten).
+
+### Nachforderung Abnahme f-dfa0a4ec (12.12.2026, Auftrag f-b7a78d49)
+
+- Befund 1, 6, 7 (Hilfetext): ein Satz je Zustand, `brainMandate.auto.on/.off`, `.hint` entfällt; Test `connectionsRound3.test.ts`, E2E (a)/(e).
+- Befund 5 (Protokollakteur): Text nennt „von dir in der App“ / „von einem Agenten per MCP“, PWA zeigt „Vollmacht der Verbindung …“. Test erst rot (`BrainMandateAutoIncludeTests` 2 Fehler), dann grün; E2E (b).
+- Befund 2 (MariaDB): Endstand auf MariaDB 12.3 (`TODO_TEST_DB=todo_test_fb7a78d49`, `--no-parallel`): `BrainMandateAutoIncludeTests|OAuthTakeoverTests|BrainMandateMigrationTests` 31/0; `BrainMandate|ProjectGroup|ConnectionProjectsByMandate` 94/0.
+- Befund 3, 4, 8 (Bilder): neue Bilder in `docs/screenshots/vollmacht-auto/`, beschriftet mit Vorgeschichte und „Hier prüfen“ in `beschriftet/` (aus: 390 px und Desktop, hell und dunkel; Vorher/Nachher Hilfetext aus und an; Protokoll mit Person).
+- Befund 9: ADR 0037 verweist auf den Nachtrag in ADR 0032 (dort Nachtrag 12.12.2026).
+- Kein TestFlight-Build: nur Server und PWA geändert, die App ist unverändert (wie bisher bei reinen Serveränderungen).
+
 ## 12.12.2026: Deploy-Vorlage, Nachbesserung 3 (Karte `7F49288E`, f-b508cfdb, Abnahme f-30044b8f Runde 2 „Needs changes“)
 
 - Befund 1 (Hoch): Der Schlüssel erschien beim Einfügen teilweise im Klartext, weil zwischen zwei `read -rs` das Terminal-Echo wieder an war. Neu: `read_pem_input` in `deploy/swarm/secrets.sh` schaltet das Echo für die ganze Eingabe aus (`stty -echo`, Trap stellt es bei Abbruch wieder her), gibt den Hinweis erst danach aus (sonst Rennen bei sofortigem Einfügen) und leert den Eingabepuffer. `settings.sh` (Menü) und `setup.sh` (`paste_pem`) nutzen dieselbe Funktion.

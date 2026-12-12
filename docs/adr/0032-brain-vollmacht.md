@@ -138,3 +138,35 @@ Lino 4.12. 18:30: Die Vollmacht soll gebündelte Löschanträge bestätigen kön
 - Je Anfrage: Vollmacht und Projektliste der Verbindung für das Projekt der Karte, Pflicht-Zitat, nie Anfragen der eigenen Verbindung (auch nicht der Vorgänger, ADR 0036). Alle IDs werden geprüft, bevor die erste entschieden wird; die Vollmacht wird in jeder Entscheidungstransaktion erneut unter Sperre gelesen.
 - Sichtbar: je Anfrage eine Protokollzeile (`deletion.confirmed|rejected`), je Karte ein Chatkommentar „Brain im Auftrag von …“ mit Zitat.
 - Angriffsfläche: Löschen ist nicht rückgängig zu machen und das Zitat nicht beweisbar. Eine Verbindung mit Vollmacht kann Löschungen anderer Verbindungen in ihren Projekten durchwinken; Gegenmittel bleiben Projektliste, Widerruf und Protokoll.
+
+
+## Nachtrag 11.12.2026: neue Projekte kommen von selbst in die Vollmacht (Karte `23CF1A21`)
+
+Anlass (Lino 8.12.): „Das soll die Vollmacht automatisch können. Ich will mich nicht immer neu anmelden“. Bisher musste die Person jedes neue Projekt, besonders eines, das ein Agent per `create_project` anlegt, von Hand in die Vollmacht aufnehmen (ADR 0037, Punkt 4: „alle außer“ nimmt von Agenten angelegte und übertragene Projekte absichtlich nicht mit).
+
+**Neu (ergänzt Entscheidung 2 und 3, ADR 0037 Punkt 4):**
+
+- Schalter je Vollmacht, `brain_mandates.auto_include` (Standard aus, auch für alle bestehenden Vollmachten; Migration `AddBrainMandateAutoInclude`). Gesetzt nur durch die Person: `PUT /v1/settings/brain-mandate` mit `autoIncludeNewProjects` (nur Personen-Sitzung, wie jede Mandatsänderung); fehlt das Feld, bleibt der Wert (ältere Clients). Kein MCP-Weg: weder ein Werkzeug noch `get_connection` schreibt ihn; ein OAuth-Token bekommt 401/403. Neue Vollmachten legt die PWA mit gesetztem Häkchen an (vorausgewählt, abwählbar). Die Neuanmeldung (ADR 0036) nimmt den Schalter mit.
+- Wirkung: `PlanningOperations.createProject` (der eine Weg für REST, MCP `create_project` und Sync) ruft nach dem Speichern `BrainMandateService.autoInclude` in derselben Transaktion. Jede aktive Vollmacht der Person mit Schalter an trägt das Projekt als ausdrücklichen Eintrag ein, auch im Modus „alle außer“ und auch bei von Agenten angelegten Projekten.
+- Ausschlüsse gelten immer: Ein Projekt kommt nur hinein, wenn jedes übergeordnete Projekt von der Vollmacht abgedeckt ist (ausdrücklich, Gruppe oder „alle außer“, abzüglich der Ausschlüsse); ein Wurzelprojekt hat keins. Alles unter einem ausgeschlossenen oder nicht aufgenommenen Projekt (Kubus-Org, besserlaechler, FISI, Privat) bleibt damit draußen. Fremde Projekte (andere Person als Ersteller) berühren die Vollmacht nie: es zählen nur die Vollmachten des Erstellers; Übertragungen lösen nichts aus.
+- Protokoll: je Projekt und Vollmacht eine Zeile `mandate.project_auto_added` (`brain_connection_audits`, `quote` = Grund: „Automatisch aufgenommen: neues Projekt (per MCP | in der App | per Sync), die Aufnahme neuer Projekte ist für diese Vollmacht eingeschaltet.“). Ist die Vollmacht voll (200 Projekte), kommt das Projekt nicht hinein, und `mandate.project_auto_skipped` erklärt es höchstens einmal je Tag und Vollmacht.
+- Abwählen: jedes Projekt in „Vollmacht-Umfang ändern“ (ein späteres Speichern ersetzt die Liste; die Aufnahme geschieht nur beim Anlegen, ein abgewähltes Projekt kommt nicht zurück); der Schalter selbst in der Zeile der Vollmacht (speichert sofort, lässt die Liste unverändert).
+- Sperren: Freigabegraph, Vollmachten (`FOR UPDATE`), erst danach Grants; `create_project` per MCP sperrt die Vollmachten vor dem Grant der Verbindung (gleiche Reihenfolge wie die Entscheidungen).
+
+**Sicherheitsprüfung (Rechteausweitung durch Agenten), kein offener Befund:**
+
+1. Ein Agent kann den Schalter nicht setzen (nur REST mit Sitzung; Test mit OAuth-Token: 401/403; `tools/list` enthält kein Werkzeug dafür) und keine Ausschlüsse ändern (unverändert Personen-Sitzung).
+2. Ein Agent kann mit der Aufnahme nur erreichen, dass ein Projekt, das er selbst angelegt hat (er ist dafür schon berechtigt), in der Vollmacht der Person steht, die den Schalter eingeschaltet hat. Das Entscheidungsrecht bleibt die Schnittmenge aus Vollmacht, Projektrolle der Person und Projektliste des Grants (ADR 0032 Punkt 4 und ADR 0037): Grants nehmen von Agenten angelegte Projekte weiterhin nicht automatisch auf, die Brain-Verbindung braucht das Projekt zusätzlich in ihrem Grant. Bewusst in Kauf genommen: Hält ein Grant das Projekt (die anlegende Verbindung selbst), entscheidet eine Vollmacht-Verbindung dort mit Zitatpflicht und Audit; eigene Reviews der Verbindung bleiben gesperrt (Prüfung 1 vor dem Mandat).
+3. Kein Hineinschmuggeln über Unterprojekte: Ahnenprüfung (siehe oben), `move_project` ändert die Vollmacht nicht (keine Vererbung, unverändert), Übertragungen lösen keine Aufnahme aus. Zyklus- und Tiefenschutz (64 Ebenen, sonst nicht aufgenommen).
+4. Fremde Personen: nur Vollmachten des Erstellers werden angefasst (`user_id = project.ownerID`, Test mit fremdem Besitzer).
+5. Missbrauch zum Fluten: das Limit von 200 Einträgen gilt weiter, die Ablehnung wird höchstens einmal je Tag protokolliert; die Anzahl der Projekte, die ein Agent anlegen darf, ist unverändert (Recht `projects:write`).
+6. Widerruf und Abschalten wirken sofort (Prüfung unter Zeilensperre, widerrufene Vollmacht oder widerrufener Grant nimmt nichts auf).
+7. Migration: Spalte nur ergänzt, Standard aus, nichts Bestehendes ändert sich still. **Das Einschalten für die bestehende Vollmacht macht Lino einmal in der PWA (Einstellungen, Agenten-Zugriff, Verbindungen & Vollmacht).**
+
+Folgen: Vertrag `connections` 1.14.0 (additiv: `autoIncludeNewProjects`, zwei neue Protokollarten). Offen, bewusst: Die Verbindung (Grant) selbst bekommt neue Projekte weiterhin nicht automatisch (ADR 0037, vorläufige Entscheidung 4 bleibt); wer das will, braucht eine eigene Karte.
+
+### Nachtrag 12.12.2026: Nachforderung nach Abnahme f-dfa0a4ec (Karte `23CF1A21`)
+
+- **Hilfetext je Zustand.** Ein Satz je Zustand (`brainMandate.auto.on` / `.off`), kein fester Zusatzsatz mehr; „an“ nennt auch den Fall einer Vollmacht mit nur gewählten Projekten. Das Erteilen-Formular nutzt dieselben Sätze nach dem Stand des Häkchens.
+- **Protokollakteur.** Die Zeile `mandate.project_auto_added|skipped` nennt, wer das Projekt angelegt hat („von dir in der App“, „von dir per Sync“, „von einem Agenten per MCP“). Die PWA zeigt darunter „Vollmacht der Verbindung „X““ statt „ausgeführt von der Verbindung“: Die Verbindung hat nichts getan. Gespeichert bleibt `grant_id` der Vollmacht (kein Schemawechsel).
+- **MariaDB.** Endstand (`BrainMandateAutoIncludeTests`, `OAuthTakeoverTests`, `BrainMandateMigrationTests` 31 Tests; Filter BrainMandate|ProjectGroup|ConnectionProjectsByMandate 94 Tests) auf MariaDB 12.3 grün.

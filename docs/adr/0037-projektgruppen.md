@@ -55,3 +55,6 @@ Tags an Projekten (zweite Vokabelwelt neben Labels, kein Mehrwert gegenüber Gru
 5. **Restrisiken.** (a) Wird das Konto der anlegenden Person gelöscht, setzt die Kontolöschung `projects.owner_id` auf die Nachfolge; ein früher übertragenes Projekt zählt dann als eigenes (selten, durch Kontolöschung der anderen Person ausgelöst). (b) Gleichzeitiges Löschen eines Projekts während einer Gruppen- oder Regeländerung kann unter MariaDB als Fremdschlüssel-/Sperrfehler (1020, Datensatz geändert) abbrechen; die Änderung schlägt dann geschlossen fehl (nichts geschrieben), ein erneuter Versuch hilft.
 6. **Verträge.** `connections.yaml` 1.9.0 (Auflösung, Vorschau, Grenze). Agenten-Handbuch unverändert: MCP-Werkzeuge verhalten sich gleich, nur die aufgelöste Menge kann enger sein.
 
+## Nachtrag 12.12.2026: neue Projekte kommen von selbst in die Vollmacht (Karte `23CF1A21`)
+
+Punkt 4 („Eigene“ Projekte) und die Vorläufigkeit der Übernahme bleiben, wie sie sind. Neu ist nur, dass die Vollmacht auf Wunsch der Person ohne Zutun mit neuen eigenen Projekten wächst (Schalter je Vollmacht, Standard aus, nur in der PWA). Der Grant der Verbindung wächst weiterhin nicht mit. Begründung, Sicherheitsprüfung und Grenzen: ADR 0032, Nachtrag 11.12.2026.

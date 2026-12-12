@@ -598,6 +598,22 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Der Verlauf der letzten 7 Tage kommt aus `activity_events`, beschränkt auf dieselben Projekte bzw. die Karte wie der übrige Kontext (höchstens 60 Einträge). Keine eigene Rechteprüfung.
 - Grund: Linos „Die Nachrichten müssten noch Markdown Support bekommen“ (9.12.) und die Befunde 2 bis 4 der Karte F5347950; ADR 0051 (der Server baut den Prompt nur aus dem, was die Person sehen darf).
 
+## Vollmacht nimmt neue Projekte automatisch auf (11.12.2026, Karte 23CF1A21, f-dfa0a4ec)
+
+- Entscheidung:
+  - Schalter „Neue Projekte automatisch aufnehmen“ je Vollmacht (Spalte `auto_include`), nur durch die Person in der PWA (REST mit Sitzung), nie per MCP; Standard aus, bestehende Vollmachten bleiben aus, die PWA setzt das Häkchen bei neuen Vollmachten vor.
+  - Aufnahme beim Anlegen in `PlanningOperations.createProject` (ein Weg für REST, MCP, Sync), nur wenn alle übergeordneten Projekte von der Vollmacht abgedeckt sind (Ausschlüsse und nicht aufgenommene Projekte halten alles darunter draußen); Protokollzeile mit Grund `mandate.project_auto_added`.
+  - Der Grant der Verbindung bekommt neue Projekte weiterhin nicht von selbst (ADR 0037 Punkt 4 bleibt).
+- Grund: Lino 8.12. „Ich will mich nicht immer neu anmelden“; ADR 0032 Nachtrag 11.12. mit Sicherheitsprüfung. Kein zweiter Weg: dieselbe Vollmacht-Liste und dasselbe Protokoll wie bisher, keine neue Tabelle.
+
+## Vollmacht-Aufnahme nachgebessert: ein Satz je Zustand, Person statt Verbindung (12.12.2026, Karte 23CF1A21, Abnahme f-dfa0a4ec)
+
+- Entscheidung:
+  - Hilfetext der Aufnahme: ein Satz je Zustand (an/aus), kein fester Zusatzsatz; „an“ nennt auch „nur gewählte Projekte“.
+  - Protokoll nennt den Handelnden im Text („von dir in der App“, „von einem Agenten per MCP“); die PWA zeigt für diese Zeilen „Vollmacht der Verbindung …“ statt „ausgeführt von der Verbindung …“. Kein neues Feld, kein Schemawechsel.
+  - ADR 0037 verweist auf den Nachtrag in ADR 0032.
+- Grund: Abnahme f-dfa0a4ec, Befunde 1, 5, 6, 7, 9 (Linos Kritik K1: widersprüchlicher Satz). Kein zweiter Weg: dieselbe Protokollzeile, nur anderer Text.
+
 ## Deploy-Vorlage: Schlüssel im echten Terminal einfügen (12.12.2026, Karte 7F49288E, Abnahme f-30044b8f Runde 2)
 
 - Entscheidung:

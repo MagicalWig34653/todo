@@ -1,6 +1,13 @@
 // German strings of the Brain-Vollmacht in "Verbindungen & Vollmacht" (ADR 0032, lib/brainMandate.ts, settings/ConnectionsPage.svelte).
 export const deBrainMandate = {
 
+	'brainMandate.audit.kind.autoAdded': 'Neues Projekt automatisch aufgenommen',
+	'brainMandate.audit.kind.autoSkipped': 'Neues Projekt nicht aufgenommen',
+	'brainMandate.auto.label': 'Neue Projekte automatisch aufnehmen',
+	'brainMandate.auto.on': 'Neue Projekte kommen von selbst dazu: Jedes neue Projekt von dir steht danach in dieser Vollmacht, auch wenn ein Agent es anlegt und auch wenn die Vollmacht nur gewählte Projekte enthält. Nur unter ausgeschlossenen oder nicht aufgenommenen Projekten bleibt alles draußen. Abwählen kannst du jedes Projekt unten. Nur du kannst das hier ändern.',
+	'brainMandate.auto.off': 'Neue Projekte kommen nicht von selbst dazu. Du nimmst sie bei Bedarf unten selbst auf. Mit dem Häkchen steht jedes neue Projekt von dir (auch eins, das ein Agent anlegt) von selbst in dieser Vollmacht. Nur du kannst das hier ändern.',
+	'brainMandate.auto.saved': 'Gespeichert: {name} nimmt neue Projekte jetzt automatisch auf.',
+	'brainMandate.auto.savedOff': 'Gespeichert: {name} nimmt neue Projekte nicht mehr automatisch auf.',
 	'brainMandate.audit.kind.groupAdded': 'Projekt durch Gruppe hinzugekommen',
 	'brainMandate.audit.kind.groupRemoved': 'Projekt durch Gruppe weggefallen',
 	'brainMandate.audit.kind.connectionRenewed': 'Verbindung neu angemeldet',
@@ -130,6 +137,7 @@ export const deBrainMandate = {
 	'brainMandate.audit.card': 'Karte öffnen',
 	'brainMandate.audit.cardLabel': 'Karte öffnen: {kind} in {project}',
 	'brainMandate.audit.via': 'ausgeführt von der Verbindung „{name}“',
+	'brainMandate.audit.mandateOf': 'Vollmacht der Verbindung „{name}“',
 	'brainMandate.audit.requestedBy': 'beantragt von der Verbindung „{name}“',
 	'brainMandate.audit.more': 'Weitere anzeigen ({count})',
 	'brainMandate.audit.less': 'Weniger anzeigen',

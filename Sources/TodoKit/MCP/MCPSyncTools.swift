@@ -108,12 +108,14 @@ extension MCPController {
             let grantID = try grant.requireID()
             let (project, binding) = try await db.transaction { tx -> (Project, ProjectSyncDTO?) in
                 try await lockSharingGraph(on: tx)
+                // Card 23CF1A21: mandates before grants (the order decisions use); `createProject` takes them again for free.
+                _ = try await BrainMandateService.lockedAutoMandates(userID: user.requireID(), on: tx)
                 try await lockRow(table: OAuthGrant.schema, id: grantID, on: tx)
                 // Re-read under the lock: a concurrent create_project must not lose its entry.
                 guard let current = try await OAuthGrant.find(grantID, on: tx), !current.revoked else { throw Abort(.unauthorized) }
                 try await current.resolveProjects(on: tx, locking: true)
                 if let parent = body.parentID, !current.effectiveProjects.contains(parent) { throw Abort(.notFound) }
-                let project = try await PlanningOperations.createProject(user: user, db: tx, body: body)
+                let project = try await PlanningOperations.createProject(user: user, db: tx, body: body, via: "per MCP")
                 let projectID = try project.requireID()
                 // ADR 0037: only the creating connection gets it explicitly. Marked as agent-created, so "all owned except"
                 // of other connections and of mandates does not pick it up until the person chooses it.
