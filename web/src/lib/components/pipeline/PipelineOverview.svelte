@@ -1219,8 +1219,8 @@
 		.pipeline-head :global(.pipeline-mine),
 		.pipeline-head :global(.pipeline-places),
 		.pipeline-actions input { min-height: 2.25rem; }
-		.pipeline-head :global(.pipeline-chip) { min-height: 32px; padding-inline: clamp(8px, calc(100cqw - 960px), 11px); }
-		.pipeline-actions input { flex: none; width: clamp(124px, calc(100cqw - 850px), 170px); }
+		.pipeline-head :global(.pipeline-chip) { min-height: 32px; padding-inline: clamp(6px, calc(100cqw - 960px), 11px); }
+		.pipeline-actions input { flex: none; width: clamp(140px, calc(100cqw - 850px), 170px); }
 		.pipeline-summary,
 		.skeleton-summary {
 			grid-template-columns: repeat(5, minmax(0, 1fr));
