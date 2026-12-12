@@ -1,5 +1,11 @@
 # Arbeitsplan
 
+## Checkpoint 12.12.2026 – Pipeline Stufe 2 (`76496935`, f-f083e891)
+
+- Vertrag, Server und PWA auf `k1/pipeline-stufe2`, PR #159 (Nachweise in `STATUS.md`).
+- Nächste Schritte: Abnahme und Merge von #159; danach meldet der Orchestrator die neuen Felder an `report_seats`/`PUT /v1/seats`. Ein Server ohne 1.8.0 lehnt die neuen Schlüssel per MCP mit `invalid_arguments` ab, dann ohne sie melden.
+
+
 ## Checkpoint 12.12.2026 – Pipeline Stufe 1 (`B8B5E8F6`, f-a05c103b)
 
 - Desktop-Nachforderung gemäß `A52CA658`, Produkt `c3639e1c`. Der Maßabgleich und die unabhängige Abnahme bestätigen das Ergebnis. Lino hat Review `70F8309E` mit vier vollständigen Desktopbildern angenommen. Der lokale Gesamtlauf mit 171 Browserkombinationen und der unabhängige Lauf mit drei Pipeline-Specs sind grün. Nach der Integration die Ergebnisse von GitHub-CI an `B8B5E8F6` dokumentieren. Kein Produkt-Deploy.

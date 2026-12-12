@@ -804,11 +804,11 @@
 				<li class={['p-3 text-sm [overflow-wrap:anywhere]', (review.long || entry.stuck) && 'bg-warning-soft']} data-testid="queue-check" data-long={review.long || undefined}>
 					{#if entry.taskID}
 						<button type="button" class="text-ui-accent-ink min-h-11 text-left font-semibold underline underline-offset-2" onclick={() => cardDetail.open({ type: 'task', id: entry.taskID! })}>
-							{#if entry.project}{entry.project} · {/if}{entry.card || t('pipelineOverview.unnamed')}
+							{entry.project ? `${entry.project} · ` : ''}{entry.card || t('pipelineOverview.unnamed')}
 						</button>
-					{:else}<p class="font-semibold">{#if entry.project}{entry.project} · {/if}{entry.card || t('pipelineOverview.unnamed')}</p>{/if}
+					{:else}<p class="font-semibold">{entry.project ? `${entry.project} · ` : ''}{entry.card || t('pipelineOverview.unnamed')}</p>{/if}
 					{#if !entry.station}<p class={review.long ? 'text-warning-ink' : 'text-muted-foreground'} data-testid="queue-check-wait">{review.text}</p>
-					{:else if entry.reviewer}<p class="text-muted-foreground" data-testid="queue-check-wait">{review.text}</p>{/if}
+					{:else if entry.reviewer && entry.station.state === 'running'}<p class="text-muted-foreground" data-testid="queue-check-wait">{review.text}</p>{/if}
 					<PipelineEntryFacts {ref} station={entry.station} stuck={entry.stuck} rework={entry.rework} trail={entry.trail} />
 				</li>
 			{/each}

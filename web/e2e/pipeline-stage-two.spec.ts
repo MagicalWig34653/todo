@@ -108,6 +108,9 @@ test('a real task travels the whole pipeline: gate, way back, package and what r
 	await stage('review').getByRole('button', { name: 'Abnahme', exact: true }).click();
 	const dialog = owner.getByRole('dialog');
 	await expect(dialog.getByTestId('pipeline-entry-state')).toContainText('Wartet auf die Abnahme · Runde 1');
+	await expect(dialog.getByRole('button', { name: `Todolino · ${card}` })).toBeVisible();
+	// Waiting for the review is not "somebody is reviewing it".
+	await expect(dialog).not.toContainText('prüft: Prüfdienst');
 	await expect(dialog.getByTestId('pipeline-entry-path')).toContainText('Test');
 	if (shots) await owner.screenshot({ path: resolve(shots, '1-tor-fenster-1280-light.png'), animations: 'disabled' });
 	await owner.keyboard.press('Escape');
