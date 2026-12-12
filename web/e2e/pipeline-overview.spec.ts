@@ -188,7 +188,12 @@ test('the overview marks the card of a plan waiting for approval and counts it; 
 	// The overview lists projects in the management view.
 	await page.goto(`/project/${project.id}`);
 	await page.getByTestId('display-menu').click();
+	const savedMode = page.waitForResponse((response) =>
+		response.ok() && response.request().method() === 'PATCH' &&
+		new URL(response.url()).pathname === `/v1/me/project-prefs/${project.id}`
+	);
 	await page.getByTestId('mode-management').click();
+	expect(await (await savedMode).json()).toMatchObject({ mode: 'management' });
 	await page.keyboard.press('Escape');
 	await expect(page.getByTestId('project-tabs')).toBeVisible();
 	await page.goto('/overview');

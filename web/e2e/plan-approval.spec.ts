@@ -76,7 +76,7 @@ const confirmChanges = (version: number) => panel().getByRole('button', { name: 
 const open = async (id: string, slug: string | null = 'pipeline') => {
 	await page.goto(`/for-you?card=task:${id}${slug ? `&tab=${slug}` : ''}`);
 	await expect(dialog()).toBeVisible();
-	await expect(tab()).toBeVisible();
+	await expect(tab()).toBeVisible(LIVE);
 };
 /** Counts the decision requests the browser sends while `action` runs. */
 async function decisionsSent(action: () => Promise<unknown>): Promise<number> {

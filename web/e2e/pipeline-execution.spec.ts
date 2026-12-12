@@ -272,9 +272,16 @@ test('a changed card pauses; "Fortsetzen" sends the plan version', async () => {
 	await pauseByChange(c);
 	await expect(state()).toHaveText('Angehalten', LIVE);
 	await expect(hint()).toContainText('Titel oder Beschreibung');
+	const continued = page.waitForResponse((response) =>
+		response.request().method() === 'POST' &&
+		new URL(response.url()).pathname === `/v1/tasks/${c.task}/pipeline/execution/continue`
+	);
 	const bodies = await sent('/pipeline/execution/continue', () => continueButton().click());
 	expect(bodies).toEqual([{ planVersion: 1 }]);
-	await expect(state()).toHaveText('Läuft');
+	const reply = await continued;
+	expect(reply.ok(), await reply.text()).toBe(true);
+	expect(await reply.json()).toMatchObject({ execution: { state: 'running' } });
+	await expect(state()).toHaveText('Läuft', LIVE);
 	await expect(execFeedback()).toHaveText('Ausführung fortgesetzt.');
 	await expect(liveLine('Entwickler')).toHaveText('Wartet auf den Runner');
 });
