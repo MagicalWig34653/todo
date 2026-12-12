@@ -4,8 +4,8 @@
 
 - Konzept `bc352b6c` auf main (`993c47a5`). Neuer End-to-End-Test zuerst rot am fehlenden Einstieg.
 - Umgesetzt: eigene Meldung aus `seats` als Pipeline, „Plätze“ bleibt Kapazität und Verwaltung, Teamfreigaben bleiben beim bestehenden Mitgliederüberblick. Keine Vertrags- oder Datenbankänderung. Das Produkt verwendet die vorhandenen Stapel, Zustände und Rechte, der neu ergänzte PDF-Vergleich dokumentiert alle Bewegungen.
-- Geprüft: neuer Chromium-E2E auf echtem Linux/SQLite-Backend, sechsseitiges PDF mit visuell geprüfter Seite 4. 15 Bildbelege mit Prüfzeilen liegen an `B8B5E8F6`. Unabhängige Prüfung für `d4b33cf8` angefragt.
-- Nächster Schritt: laufenden Gesamtlauf auswerten, Review anfragen, anschließend auf `origin/main` pushen und CI prüfen.
+- Lokal abgeschlossen: Build und 1393 PWA-Unit-Tests, Swift/SQLite mit 1692 Fällen (42 übersprungen), 165 Browserkombinationen einschließlich isolierter Nachläufe und neuer Pipeline in allen drei Browsern. Sechsseitiges PDF mit visuell geprüfter Seite 4. 15 Bildbelege mit Prüfzeilen liegen an `B8B5E8F6`.
+- Nächster Schritt: Review für den sichtbaren Stand `0ed140ef` an Karte `B8B5E8F6`, Integration auf `origin/main`, GitHub-CI und laufende unabhängige Prüfung von `d4b33cf8` abgleichen. Kein Deploy.
 
 ## Checkpoint 12.12.2026 – Konzept Pipeline als Ablaufdiagramm (`A7E53D50`, f-36cdba03)
 
