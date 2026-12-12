@@ -458,7 +458,7 @@
 							<input type="checkbox" class="mt-1 size-5 shrink-0 sm:size-4" checked={m?.autoIncludeNewProjects === true} disabled={busy} onchange={() => m && toggleAuto(m)} aria-describedby="bm-auto-hint-{id}" data-testid="bm-auto-switch" />
 							<span class="min-w-0">
 								<span class="block font-medium">{t('brainMandate.auto.label')}</span>
-								<span class="text-muted-foreground block text-xs break-words" id="bm-auto-hint-{id}">{m?.autoIncludeNewProjects ? t('brainMandate.auto.on') : t('brainMandate.auto.off')} {t('brainMandate.auto.hint')}</span>
+								<span class="text-muted-foreground block text-xs break-words" id="bm-auto-hint-{id}">{m?.autoIncludeNewProjects ? t('brainMandate.auto.on') : t('brainMandate.auto.off')}</span>
 							</span>
 						</label>
 					{/if}
@@ -526,7 +526,7 @@
 						<input type="checkbox" class="mt-1 size-5 shrink-0 sm:size-4" bind:checked={autoNew} disabled={busy} aria-describedby="bm-form-auto-hint" data-testid="bm-form-auto-switch" />
 						<span class="min-w-0">
 							<span class="block font-medium">{t('brainMandate.auto.label')}</span>
-							<span class="text-muted-foreground block text-xs break-words" id="bm-form-auto-hint">{t('brainMandate.auto.hint')}</span>
+							<span class="text-muted-foreground block text-xs break-words" id="bm-form-auto-hint">{autoNew ? t('brainMandate.auto.on') : t('brainMandate.auto.off')}</span>
 						</span>
 					</label>
 				{/if}
@@ -659,7 +659,7 @@
 									<strong>{t(auditKindKey(a.kind))}</strong>
 									<span class="text-muted-foreground text-xs">{formatWhen(a.createdAt)}</span>
 									{#if confirmedKey}<span class="text-muted-foreground basis-full text-xs" data-testid="bm-audit-confirmed">{t(confirmedKey, { when: formatWhen(a.createdAt) })}</span>{/if}
-									<span class="text-muted-foreground text-xs" data-testid="bm-audit-via">{t(a.kind === 'connection.request_rejected' ? 'brainMandate.audit.requestedBy' : 'brainMandate.audit.via', { name: via })}</span>
+									<span class="text-muted-foreground text-xs" data-testid="bm-audit-via">{t(a.kind === 'connection.request_rejected' ? 'brainMandate.audit.requestedBy' : isAutoInclude(a.kind) ? 'brainMandate.audit.mandateOf' : 'brainMandate.audit.via', { name: via })}</span>
 								</div>
 								<p class="text-muted-foreground text-xs break-words" data-testid="bm-audit-where">{#if project}<span data-testid="bm-audit-project">{project}</span>{#if showTarget}{' · '}{/if}{/if}{#if showTarget}<span data-testid="bm-audit-target">{t(targetKey, { name: auditTargetName(a, () => nameOfGrant(a.subjectID)) })}</span>{#if twin}<span data-testid="bm-audit-twin">, {twin}</span>{/if}{/if}</p>
 								{#if a.addedScopes && a.addedScopes.length > 0}

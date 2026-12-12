@@ -308,7 +308,8 @@ extension BrainMandateService {
     /// the sharing graph). Every active mandate of the owner with the switch on takes the project as an explicit entry and writes a
     /// `mandate.project_auto_added` row with the reason. Never taken: a project below one the mandate does not cover or excludes
     /// (so nothing under "Privat", "FISI" or a customer's org gets in), and nothing beyond the mandate limit.
-    /// `via` names the way it was created for the protocol ("per MCP", "in der App").
+    /// `via` names the way it was created ("per MCP", "in der App", "per Sync"); the protocol names who did it (the person or an
+    /// agent), never the connection holding the mandate: that connection did nothing here (Abnahme f-dfa0a4ec, Befund 5).
     static func autoInclude(_ project: Project, via: String, on tx: any Database) async throws {
         let userID = project.ownerID
         let projectID = try project.requireID()
@@ -325,6 +326,7 @@ extension BrainMandateService {
                 parent = up.parentID; depth += 1
             }
             guard allowed else { continue }
+            let by = via == "per MCP" ? "von einem Agenten per MCP angelegt" : via == "per Sync" ? "von dir per Sync angelegt" : "von dir in der App angelegt"
             let full = m.explicitProjects.count >= BrainMandateLimits.maxProjects
             if !full, !m.explicitProjects.contains(projectID) {
                 m.explicitProjects.append(projectID)
@@ -338,8 +340,8 @@ extension BrainMandateService {
             row.mandateID = try m.requireID(); row.userID = userID; row.grantID = m.grantID; row.targetGrantID = m.grantID
             row.kind = full ? "mandate.project_auto_skipped" : "mandate.project_auto_added"; row.projectID = projectID; row.createdAt = Date()
             row.quote = full
-                ? "Nicht aufgenommen: Die Vollmacht nennt schon \(BrainMandateLimits.maxProjects) Projekte (neues Projekt, \(via))."
-                : "Automatisch aufgenommen: neues Projekt (\(via)), die Aufnahme neuer Projekte ist für diese Vollmacht eingeschaltet."
+                ? "Nicht aufgenommen: Die Vollmacht nennt schon \(BrainMandateLimits.maxProjects) Projekte (neues Projekt, \(by))."
+                : "Automatisch aufgenommen: neues Projekt, \(by); die Aufnahme neuer Projekte ist für diese Vollmacht eingeschaltet."
             try await row.save(on: tx)
         }
     }

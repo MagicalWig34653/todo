@@ -164,3 +164,9 @@ Anlass (Lino 8.12.): „Das soll die Vollmacht automatisch können. Ich will mic
 7. Migration: Spalte nur ergänzt, Standard aus, nichts Bestehendes ändert sich still. **Das Einschalten für die bestehende Vollmacht macht Lino einmal in der PWA (Einstellungen, Agenten-Zugriff, Verbindungen & Vollmacht).**
 
 Folgen: Vertrag `connections` 1.14.0 (additiv: `autoIncludeNewProjects`, zwei neue Protokollarten). Offen, bewusst: Die Verbindung (Grant) selbst bekommt neue Projekte weiterhin nicht automatisch (ADR 0037, vorläufige Entscheidung 4 bleibt); wer das will, braucht eine eigene Karte.
+
+### Nachtrag 12.12.2026: Nachforderung nach Abnahme f-dfa0a4ec (Karte `23CF1A21`)
+
+- **Hilfetext je Zustand.** Ein Satz je Zustand (`brainMandate.auto.on` / `.off`), kein fester Zusatzsatz mehr; „an“ nennt auch den Fall einer Vollmacht mit nur gewählten Projekten. Das Erteilen-Formular nutzt dieselben Sätze nach dem Stand des Häkchens.
+- **Protokollakteur.** Die Zeile `mandate.project_auto_added|skipped` nennt, wer das Projekt angelegt hat („von dir in der App“, „von dir per Sync“, „von einem Agenten per MCP“). Die PWA zeigt darunter „Vollmacht der Verbindung „X““ statt „ausgeführt von der Verbindung“: Die Verbindung hat nichts getan. Gespeichert bleibt `grant_id` der Vollmacht (kein Schemawechsel).
+- **MariaDB.** Endstand (`BrainMandateAutoIncludeTests`, `OAuthTakeoverTests`, `BrainMandateMigrationTests` 31 Tests; Filter BrainMandate|ProjectGroup|ConnectionProjectsByMandate 94 Tests) auf MariaDB 12.3 grün.

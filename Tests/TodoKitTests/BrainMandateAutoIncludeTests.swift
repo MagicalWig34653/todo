@@ -93,6 +93,10 @@ final class BrainMandateAutoIncludeTests: XCTestCase {
             XCTAssertEqual((rows.first?["projectID"] as? String)?.lowercased(), made.uuidString.lowercased())
             XCTAssertEqual((rows.first?["grantID"] as? String)?.lowercased(), e.brainGrant.uuidString.lowercased())
             XCTAssertTrue((rows.first?["quote"] as? String ?? "").lowercased().contains("automatisch"), "\(rows)")
+            // Befund 5 (Abnahme f-dfa0a4ec): the person created it in the app, so the protocol names the person, not the connection.
+            let quote = rows.first?["quote"] as? String ?? ""
+            XCTAssertTrue(quote.contains("von dir in der App angelegt"), quote)
+            XCTAssertFalse(quote.contains("Verbindung"), quote)
         }
     }
 
@@ -104,6 +108,7 @@ final class BrainMandateAutoIncludeTests: XCTestCase {
             XCTAssertTrue(projects.contains(made))
             let rows = try await autoAudit(e)
             XCTAssertEqual(rows.count, 1)
+            XCTAssertTrue((rows.first?["quote"] as? String ?? "").contains("von einem Agenten per MCP angelegt"), "\(rows)")
             // Reachable by the mandate now (resolved list).
             let list = ((try await current(e))["projectIDs"] as? [String] ?? []).compactMap(UUID.init(uuidString:))
             XCTAssertTrue(list.contains(made))

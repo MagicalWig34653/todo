@@ -97,6 +97,11 @@ test('(a) granting the mandate offers the switch, on by default, and saves it', 
 	const m = await mandate();
 	expect(m.autoIncludeNewProjects).toBe(true);
 	await expect(page.getByTestId('bm-auto-switch')).toBeChecked();
+	// Befund 1/6/7: one clear sentence for this state, and it names the case of a mandate with only chosen projects.
+	const hint = page.locator('[id^="bm-auto-hint-"]');
+	await expect(hint).toContainText('Neue Projekte kommen von selbst dazu');
+	await expect(hint).toContainText('auch wenn die Vollmacht nur gewählte Projekte enthält');
+	await expect(hint).not.toContainText('nicht von selbst');
 	await looks('aufnahme-an');
 });
 
@@ -113,6 +118,12 @@ test('(b) a project made in the app and one made over MCP join by themselves, th
 	await openPage();
 	await expect(page.getByTestId('bm-audit')).toContainText('Neues Projekt automatisch aufgenommen');
 	await expect(page.getByTestId('bm-audit')).toContainText('Neu vom Agenten');
+	// Abnahme f-dfa0a4ec Befund 5: the person made the project in the app, so the protocol says so and does not credit the connection.
+	const appRow = page.getByTestId('bm-audit-item').filter({ hasText: 'von dir in der App angelegt' });
+	await expect(appRow).toHaveCount(1);
+	await expect(appRow.getByTestId('bm-audit-via')).toHaveText(`Vollmacht der Verbindung „${NAME}“`);
+	await expect(appRow).not.toContainText('ausgeführt von');
+	await expect(page.getByTestId('bm-audit-item').filter({ hasText: 'von einem Agenten per MCP angelegt' })).toHaveCount(1);
 	await looks('protokoll-aufnahme');
 });
 
@@ -158,7 +169,9 @@ test('(e) switching it off in the UI stops the intake; no MCP tool can change th
 	expect((await mandate()).autoIncludeNewProjects).toBe(false);
 	const later = await make('Nach dem Ausschalten');
 	expect(has(await mandate(), later)).toBe(false);
-	await shot('desktop-hell-aufnahme-aus');
+	const offHint = page.locator('[id^="bm-auto-hint-"]');
+	await expect(offHint).toContainText('Neue Projekte kommen nicht von selbst dazu');
+	await expect(offHint).not.toContainText('kommen von selbst dazu');
 	await looks('aufnahme-aus');
 	// The connection cannot turn it on: no tool, and the settings endpoint refuses its token.
 	const tools = await mcpApi.post('/mcp', { headers: { Authorization: `Bearer ${brain.token}`, 'Content-Type': 'application/json' }, data: { jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} } });
