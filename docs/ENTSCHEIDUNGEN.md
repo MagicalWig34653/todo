@@ -621,3 +621,28 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Die Eingabe endet an der Zeile `-----END …-----` (oder `END`, ein Strg-D). Geändert nach Abnahme f-b508cfdb: im Terminal wird Zeichen für Zeichen gelesen (`-icanon`), weil zeilenweise ein Strg-D nach einer Zeile ohne Umbruch wirkungslos bleibt; ein Schlussumbruch ist nicht nötig. Die Auswahlliste „Geheimnis“ bleibt nach Eingabe und Ablehnung offen.
   - Belegt wird nur im echten Terminal (`scripts/test-secrets-tty.sh`, tmux, echtes whiptail), nicht aus einer Datei; der Dateitest (`SETTINGS_TTY`) bleibt für den Inhalt des Secrets.
 - Grund: Der Dateitest sah das Terminal-Echo nicht; die Abnahme fand 1 bis 9 Klartextzeilen in 6 von 6 Versuchen.
+
+## Konzept Pipeline als Ablaufdiagramm: noch nichts entschieden, Plätze-Lagebild gilt weiter (12.12.2026, Karte A7E53D50, f-36cdba03)
+
+- Entscheidung:
+  - Das Konzept (`docs/konzepte/pipeline-ablaufdiagramm.md`) schlägt vor, dass die Pipeline-Seite „was läuft, was hängt, was wartet auf mich“ übernimmt und die Plätze-Seite nur die Kapazität behält. Das würde „Plätze-Seite als Lagebild“ (04.12.) ablösen. Bis Lino Frage 1 beantwortet, gilt der Eintrag vom 04.12. unverändert; gebaut wird nichts.
+  - Wird gebaut, dann Umzug und Verschlankung im selben Schritt: kein Auftrag steht an zwei Orten.
+  - Technischer Weg (selbst entschieden): die bestehende Plätze-Meldung wird additiv erweitert (Station je Eintrag, Block je Projekt für Version und Einsatz), keine zweite Meldung; der Orchestrator liefert auch das Stau-Urteil, der Server rechnet nichts nach.
+- Grund: Lino 12.12. („soll die Pipeline abbilden … was gerade in der Pipeline ist und vor allen Wo … könnte auch die seats ansicht bisschen ablösen“); eine zweite Seite mit denselben Aufträgen wäre eine zweite Lösung (K4), eine zweite Meldung eine zweite Wahrheit.
+
+## Pipeline als Ablaufdiagramm: Richtung A, vier Annahmen, Regeln für Bewegung (12.12.2026, Karte A7E53D50, f-1232c185)
+
+- Entscheidung:
+  - Lino hat den Aufbau gewählt: Richtung A (Bereit, ein Kasten je Platz, Test, Abnahme mit Tor, Einbau, Version, Im Einsatz, gestrichelter Rückweg). Die übrigen vier Fragen der ersten Fassung sind als Annahme eingebaut und änderbar: Plätze behält nur die Kapazität; die Strecke endet bei „Im Einsatz“; eigene Seite unter „Für dich“ mit Hinweiszeile; zuerst nur ansehen.
+  - Zwei Sichten aus denselben Daten: Besitzer (alles) und Mitglied (nur freigegebene Projekte, Alltagswörter, keine Plätze, Konten, Kontingente).
+  - Ein Wort je Sache: „hängt“ gilt für einen Eintrag, „Stau“ für eine Station; beides kommt als Urteil vom Orchestrator. Oben zählt jeder Eintrag einmal (unterwegs = laufen + warten + hängen). Eine Warnfarbe (`--warning`).
+  - Bewegung nur mit Auslöser in den Daten; nach dem Öffnen kein Einflug; höchstens drei Karten zugleich; ab fünf aufgestauten Änderungen wird nichts nachgespielt (neuer Stand, Marken, Liste); im Hintergrund-Tab steht alles; `prefers-reduced-motion` ersetzt jede Bewegung durch einen direkten Wechsel. Nur `transform`, `opacity` und SVG.
+  - Keine geschätzte Fertigstellung, solange es keine gemessenen Durchlaufzeiten gibt; fehlende Angaben heißen „Noch keine Meldung“.
+  - Weiter gilt: „Plätze-Seite als Lagebild“ (04.12.) bis zum Bau; technischer Weg wie im Eintrag f-36cdba03 (Plätze-Meldung additiv erweitern, keine zweite Meldung).
+- Grund: Lino 12.12. („mehr und detaillierteren Überblick“ für ihn und Vaty; „special Features … Animationen, Bewegung“); Abnahme f-36cdba03 (widersprüchliche Stau-Zahlen, zwei Wörter für dasselbe). Prototyp und Tabellen: `docs/konzepte/pipeline-ablaufdiagramm.md`.
+
+## Pipeline Stufe 1: Richtung A freigegeben (12.12.2026, Karte B8B5E8F6)
+
+- Lino hat die Endfassung `bc352b6c` freigegeben. Pipeline erscheint unter „Für dich“ und übernimmt das Auftragslagebild für das eigene Konto. „Plätze“ behält die Kapazitäts- und Verwaltungsangaben. Diese Ablösung gilt mit der Auslieferung von Stufe 1.
+- Stufe 1 nutzt vorhandene Meldungen, einschließlich der vorhandenen Warteschlangen-Aktionen. Test und laufende Prüfung sind nur so weit getrennt, wie die Warteschlange sie benennt. Für Einbau, Version und Einsatz zeigt die App „Noch keine Meldung“. Weitere Meldungen und die eigene Pipeline-Sicht für Mitglieder folgen in späteren Stufen.
+- „Stau“ setzt in Stufe 1 einen gemeldeten hängenden Eintrag voraus. Wartende ohne dieses Urteil heißen nur „warten“. Ein eigenständiges Stationsurteil kommt frühestens mit Stufe 2.

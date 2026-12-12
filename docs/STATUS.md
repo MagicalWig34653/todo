@@ -6,6 +6,17 @@
 - Befund 2: `scripts/test-secrets-tty.sh` schickt ohne Schlussumbruch keine Taste mehr, prüft das Secret vor dem nächsten Enter und hat einen eigenen Ein-Strg-D-Fall. Rot auf `c16a16da` (9/12), grün 12/12 mit 6 Versuchen je Fall; Log und Mitschrift (Abschnitte 6, 7) neu.
 - Die Angaben „ein Strg-D genügt ist belegt“ im Eintrag darunter waren falsch.
 
+## 12.12.2026: Konzept „Pipeline als Ablaufdiagramm“, Endfassung mit Prototyp (Karte `A7E53D50`, f-1232c185, vorher f-36cdba03)
+
+- Ziel (Lino 12.12.): „mehr und detaillierteren Überblick“ für Lino und Vaty; Richtung A (parallele Plätze) ist gewählt, dazu Bewegung und besondere Funktionen. **Nur Konzept und Prototyp, kein App-Code.**
+- Stand (Konzept-Branch `konzept/pipeline-ablaufdiagramm` bis `bc352b6c` für `main` übernommen, kein PR): `docs/konzepte/pipeline-ablaufdiagramm.md` auf Richtung A umgeschrieben; Prototyp `design/pipeline-ablaufdiagramm/prototyp/index.html` (eine Datei, offline, Sichten Lino/Vaty, drei Detailstufen, neun Bewegungen mit Vorführung, Zeitraffer, Karte verfolgen, hell/dunkel, 390 px, reduzierte Bewegung); PDF 6 Seiten; zwei GIFs; Bilder in `bilder/`.
+- Prüfung: `sparsam node design/pipeline-ablaufdiagramm/pruefung.mjs`, erster Lauf 237 grün / 2 rot, Endstand 265 grün / 0 rot (Chromium). Die Skizzen der ersten Fassung (Varianten B, C) stehen nur noch in Commit 121cb74f.
+- Abnahme f-36cdba03 („Needs changes“): alle zwölf Befunde behoben oder begründet, Tabelle Befund → Beleg in Kapitel 12 des Konzepts.
+- Entschieden bzw. angenommen: Aufbau A (Lino). Als Annahme eingebaut und änderbar: Plätze behält nur die Kapazität, Strecke endet bei „Im Einsatz“, eigene Seite unter „Für dich“, zuerst nur ansehen. Die Entscheidung „Plätze-Seite als Lagebild“ (4.12.) gilt bis zum Bau weiter.
+- Offen: Der Orchestrator muss für die rechte Hälfte Station, Version, Einsatz und Stau melden (Konzept Kapitel 10, additiv in `contracts/seats.yaml`). Im Prototyp nicht gebaut: Laden, Fehler, veraltet, Plätze-Seite. Nicht bedient: Safari, Firefox, Screenreader.
+- Nachforderung Abnahme f-1232c185 (12.12., „Needs changes“, kein Blocker) umgesetzt: „In Arbeit“ wird bei hängendem Platz gelb und die Kachel „Hängt“ nennt die Stationen beim Namen; „warten“ aufgeschlüsselt (auf dich / auf anderes); Titel und Satz an den Plätzen ungekürzt; am Handy Zeile „Hängt an“ unter den Zahlen; PDF Seite 6 mit Tabelle der Zustände; Prüfzeile je Bild (Konzept Kapitel 12, Abschnitt „Bilder“), Thema in den Bildern Stau und reduzierte Bewegung markiert. Prüfung 299 grün / 0 rot. Begründet offen: die Strecke passt am Handy nicht auf einen Bildschirm.
+- Freigabe Lino am 12.12. („Bombe, kann so gebaut werden“), Konzeptabnahme f-1232c185 Runde 2: ja. Nächster Schritt: Baustufe 1, Karte `B8B5E8F6` (PWA).
+
 ## 11.12.2026: Vollmacht nimmt neue Projekte automatisch auf (Karte `23CF1A21`, f-dfa0a4ec)
 
 - Ziel: Linos „Ich will mich nicht immer neu anmelden“ (8.12.): neue Projekte, auch per `create_project` von Agenten angelegte, stehen ohne Zutun in der Vollmacht, wenn die Person es eingeschaltet hat. Nur Server und PWA; Apple-App unverändert.
