@@ -350,14 +350,16 @@
 
 	{#if seats.failed}
 		<div class="border-warning/40 bg-warning-soft text-warning-ink mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 text-sm" role="alert">
-			<span>{t(snapshot ? 'pipelineOverview.refreshError' : 'pipelineOverview.error')}</span>
+			<div>
+				<p>{t(snapshot ? 'pipelineOverview.refreshError' : 'pipelineOverview.error')}</p>
+				{#if snapshot}<p class="font-semibold">{t('pipelineOverview.stale', { time: reportTime })}.</p>{/if}
+			</div>
 			<Button variant="outline" class="min-h-11" onclick={() => seats.load()}>{t('seats.retry')}</Button>
 		</div>
-	{/if}
-	{#if snapshot && (stale || seats.failed)}
+	{:else if stale}
 		<p class="text-warning-ink bg-warning-soft mb-4 flex items-center gap-2 rounded-xl p-3 text-sm" role="status" data-testid="pipeline-stale">
 			<TriangleAlert class="size-4 shrink-0" aria-hidden="true" />
-			<span><strong>{t('pipelineOverview.stale', { time: reportTime })}.</strong> {stale ? t('pipelineOverview.staleHint') : ''}</span>
+			<span><strong>{t('pipelineOverview.stale', { time: reportTime })}.</strong> {t('pipelineOverview.staleHint')}</span>
 		</p>
 	{/if}
 
@@ -536,7 +538,8 @@
 		border-radius: 0.8rem;
 		background: var(--card);
 	}
-	.pipeline-summary > div:first-child {
+	.pipeline-summary > div:first-child,
+	.skeleton-summary > div:first-child {
 		grid-column: 1 / -1;
 	}
 	dt {
@@ -733,6 +736,7 @@
 		background: var(--card);
 		text-align: left;
 		font-size: 0.8rem;
+		hyphens: auto;
 		overflow-wrap: anywhere;
 	}
 	.new-dot {
@@ -862,7 +866,8 @@
 		.skeleton-summary {
 			grid-template-columns: 1.5fr repeat(4, minmax(0, 1fr));
 		}
-		.pipeline-summary > div:first-child {
+		.pipeline-summary > div:first-child,
+		.skeleton-summary > div:first-child {
 			grid-column: auto;
 		}
 		.stage-head { padding-inline: 0.55rem; }

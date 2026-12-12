@@ -18,7 +18,7 @@ export const dePipelineOverview = {
 	'pipelineOverview.sharedHint': 'Freigegebene Plätze aus deinem Team findest du unter „Plätze“.',
 	'pipelineOverview.loading': 'Pipeline wird geladen …',
 	'pipelineOverview.error': 'Die Pipeline konnte nicht geladen werden.',
-	'pipelineOverview.refreshError': 'Die Pipeline konnte nicht aktualisiert werden. Du siehst den letzten Stand.',
+	'pipelineOverview.refreshError': 'Die Pipeline konnte nicht aktualisiert werden.',
 	'pipelineOverview.stand': 'Stand {time}',
 	'pipelineOverview.stale': 'Letzter Stand {time}',
 	'pipelineOverview.staleHint': 'Die Meldung ist älter als 15 Minuten.',

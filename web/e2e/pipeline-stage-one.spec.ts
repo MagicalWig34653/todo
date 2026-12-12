@@ -163,7 +163,18 @@ test('the account pipeline, its live transitions, capacity handoff, states and a
 	await report(move);
 	const traveler = owner.getByTestId('pipeline-traveler').filter({ hasText: titles.move });
 	await expect(traveler).toBeVisible({ timeout: 15_000 });
-	await shot(owner, 'pipeline-karte-wandert', true);
+	if (shots) {
+		await traveler.evaluate(async (element) => {
+			const motion = element.getAnimations()[0];
+			const duration = Number(motion?.effect?.getComputedTiming().duration);
+			if (!motion || !Number.isFinite(duration)) return;
+			motion.pause();
+			await motion.ready;
+			motion.currentTime = duration * 0.42;
+		});
+		await shot(owner, 'pipeline-karte-wandert', true);
+		await traveler.evaluate((element) => element.getAnimations().forEach((motion) => motion.play()));
+	}
 	await expect(stage('work')).toContainText(titles.move);
 	await expect(stage('ready')).not.toContainText(titles.move);
 	await expect(pipeline.getByTestId('pipeline-new')).toContainText(titles.move);
