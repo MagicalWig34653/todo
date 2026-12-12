@@ -1,6 +1,15 @@
 import { expect, test, type Page } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 
+/** Let resize/theme/scroll rendering and finite CSS transitions finish before measuring or recording the layout. */
+async function settleLayout(page: Page) {
+	await page.evaluate(async () => {
+		await document.fonts.ready;
+		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+		await Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined)));
+	});
+}
+
 // Server settings in the PWA (ADR 0025). Needs a fresh backend database, a local SMTP sink and a backend that has
 //   SETTINGS_ENCRYPTION_KEY set, CLEANUP_INTERVAL_MINUTES=0 (the "locked by environment" case) and NO MAIL_*/S3_* variables:
 //   python3 web/scripts/smtp-sink.py 2525 $MAIL_SINK_FILE &
@@ -31,7 +40,7 @@ const shot = async (page: Page, name: string) => {
 		if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
 		window.scrollTo(0, 0);
 	});
-	await page.waitForTimeout(300);
+	await settleLayout(page);
 	await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
 };
 async function noOverflow(page: Page, label: string) {

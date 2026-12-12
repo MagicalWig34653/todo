@@ -5,6 +5,15 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { signedInPage } from './support/session';
 
+/** Let resize/theme/scroll rendering and finite CSS transitions finish before measuring or recording the layout. */
+async function settleLayout(page: Page) {
+	await page.evaluate(async () => {
+		await document.fonts.ready;
+		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+		await Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined)));
+	});
+}
+
 // Card 1D9C8B0C, stage 2 (PWA): review with variants, against the real backend. Needs a fresh backend database
 // (bootstrap happens here). Run on its own, one project at a time:
 //   npx playwright test e2e/review-variants.spec.ts --project=chromium   (also webkit, mobile-safari)
@@ -83,12 +92,12 @@ async function shot(name: string) {
 	const project = test.info().project.name;
 	if (!(WANTED[project] ?? []).includes(name)) return;
 	const prefix = project === 'chromium' ? '' : `${project}-`;
-	await page.waitForTimeout(400);
+	await settleLayout(page);
 	await page.screenshot({ path: `${SHOTS}/${prefix}${name}-hell.png` });
 	// The real app in the dark colour scheme (system setting emulated; the PWA follows it in the default "System" mode).
 	if (DARK.has(project)) {
 		await page.emulateMedia({ colorScheme: 'dark' });
-		await page.waitForTimeout(400);
+		await settleLayout(page);
 		await page.screenshot({ path: `${SHOTS}/dunkel/${prefix}${name}-dunkel.png` });
 		await page.emulateMedia({ colorScheme: 'light' });
 	}
@@ -591,7 +600,7 @@ test('dark scheme: texts, badge, variant cards, focus ring and the green choice 
 		await page.keyboard.press('Tab');
 		await page.keyboard.press('Shift+Tab');
 		await expect(btn).toBeFocused();
-		await page.waitForTimeout(600); // the buttons transition their shadow/outline
+		await settleLayout(page);
 		const ring = await measure(btn, 'ring', baseline);
 		report.push(`focus ring of the button: ${ring.ratio} (${ring.fg} on ${ring.bg})`);
 		const focusedCard = await measure(card, 'border');

@@ -5,6 +5,15 @@ import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+/** Let resize/theme/scroll rendering and finite CSS transitions finish before measuring or recording the layout. */
+async function settleLayout(page: Page) {
+	await page.evaluate(async () => {
+		await document.fonts.ready;
+		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+		await Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined)));
+	});
+}
+
 // Needs a fresh backend database. Run on its own:
 //   npx playwright test e2e/pipeline-settings.spec.ts --project=chromium   (also --project=firefox / webkit)
 // Card B926E7D8 (pipeline stage 2, docs/PLAN-PIPELINE-STUFE-2.md section 1 and 7): the project settings "Pipeline". A person with the
@@ -53,6 +62,7 @@ async function patchesSent(page: Page, action: () => Promise<unknown>): Promise<
 	};
 	page.on('request', listener);
 	await action();
+	// Deliberate negative observation window: also catch delayed or duplicate writes after the action.
 	await page.waitForTimeout(500);
 	page.off('request', listener);
 	return count;
@@ -282,7 +292,7 @@ for (const [label, size] of [['desktop', { width: 1280, height: 900 }], ['mobile
 			await open(owner, projectID);
 			await expect(history(owner)).toBeVisible();
 			await noOverflow(owner, `${label} ${scheme}`);
-			await owner.waitForTimeout(300);
+			await settleLayout(owner);
 			await owner.screenshot({ path: `${SHOTS}/einstellungen-${label}-${scheme === 'light' ? 'hell' : 'dunkel'}.png` });
 			await save(owner).scrollIntoViewIfNeeded();
 			await expect(save(owner)).toBeInViewport();
@@ -291,7 +301,7 @@ for (const [label, size] of [['desktop', { width: 1280, height: 900 }], ['mobile
 			await noOverflow(guest, `${label} ${scheme} read-only`);
 			await guest.emulateMedia({ colorScheme: scheme });
 			await guest.setViewportSize(size);
-			await guest.waitForTimeout(300);
+			await settleLayout(guest);
 			await guest.screenshot({ path: `${SHOTS}/einstellungen-nur-lesen-${label}-${scheme === 'light' ? 'hell' : 'dunkel'}.png` });
 		}
 		await owner.emulateMedia({ colorScheme: 'light' });

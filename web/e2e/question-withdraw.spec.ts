@@ -3,6 +3,15 @@ import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { signedInPage } from './support/session';
 
+/** Let resize/theme/scroll rendering and finite CSS transitions finish before measuring or recording the layout. */
+async function settleLayout(page: Page) {
+	await page.evaluate(async () => {
+		await document.fonts.ready;
+		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+		await Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined)));
+	});
+}
+
 // Card 58CE233C: the asker and the asked person take a question back; the card leaves "Frage offen", the history stays.
 // Real backend, two accounts. Needs a fresh database. Pictures (light and dark) go to E2E_SHOTS.
 const SHOTS = process.env.E2E_SHOTS;
@@ -27,7 +36,7 @@ async function shot(p: Page, name: string) {
 		for (const [w, h] of [[1280, 860], [390, 844]] as const) {
 			await p.setViewportSize({ width: w, height: h });
 			await p.emulateMedia({ colorScheme: scheme });
-			await p.waitForTimeout(600);
+			await settleLayout(p);
 			await p.screenshot({ path: join(SHOTS, `${name}-${scheme}-${w}.png`), animations: 'disabled' });
 		}
 	}

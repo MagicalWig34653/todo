@@ -4,6 +4,15 @@ import { join } from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { signedInPage } from './support/session';
 
+/** Let resize/theme/scroll rendering and finite CSS transitions finish before measuring or recording the layout. */
+async function settleLayout(page: Page) {
+	await page.evaluate(async () => {
+		await document.fonts.ready;
+		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+		await Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined)));
+	});
+}
+
 // Card 18ADA170 (Lino 6.12., "Erstmal ist die Funktion komplett versteckt, auch in der PWA"): a visible entry "Mit dem Brain
 // sprechen" in the sidebar (desktop), the header (phone) and on every open question; people without the right, with the monthly
 // limit reached or with the Mac offline see why instead of nothing (concept 046BF783, variant A). The conversation screen itself
@@ -43,7 +52,7 @@ async function shot(p: Page, name: string, subject: Locator, widths: (1280 | 390
 		for (const w of widths) {
 			await p.setViewportSize({ width: w, height: w === 390 ? 844 : 860 });
 			await p.emulateMedia({ colorScheme: scheme });
-			await p.waitForTimeout(400);
+			await settleLayout(p);
 			await noOverflow(p);
 			const file = `${name}-${scheme}-${w}.png`;
 			await expect(subject, file).toBeInViewport();

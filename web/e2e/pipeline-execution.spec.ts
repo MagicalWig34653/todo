@@ -4,6 +4,15 @@ import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+/** Let resize/theme/scroll rendering and finite CSS transitions finish before measuring or recording the layout. */
+async function settleLayout(page: Page) {
+	await page.evaluate(async () => {
+		await document.fonts.ready;
+		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+		await Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined)));
+	});
+}
+
 // Needs a fresh backend database. Run on its own:
 //   npx playwright test e2e/pipeline-execution.spec.ts --project=chromium   (also --project=firefox / webkit)
 // Card F5DD1C00 (pipeline stage 3, docs/PLAN-PIPELINE-STUFE-3.md sections 2 to 4 and 6): the owner starts the pipeline of a card on a
@@ -131,6 +140,7 @@ async function sent(suffix: string, action: () => Promise<unknown>): Promise<unk
 	};
 	page.on('request', listener);
 	await action();
+	// Deliberate negative observation window: also catch delayed or duplicate writes after the action.
 	await page.waitForTimeout(500);
 	page.off('request', listener);
 	return bodies;
@@ -369,7 +379,7 @@ test('screenshots: every state, light and dark, wide and narrow, without horizon
 				await expect(section()).toHaveAttribute('data-state', expected);
 				await noOverflow(`${label} ${scheme} ${file}`);
 				await section().evaluate((el) => el.scrollIntoView({ block: 'start' }));
-				await page.waitForTimeout(300);
+				await settleLayout(page);
 				await page.screenshot({ path: `${SHOTS}/${file}-${label}-${scheme === 'light' ? 'hell' : 'dunkel'}.png` });
 			}
 		}

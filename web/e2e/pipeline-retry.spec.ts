@@ -5,6 +5,15 @@ import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+/** Let resize/theme/scroll rendering and finite CSS transitions finish before measuring or recording the layout. */
+async function settleLayout(page: Page) {
+	await page.evaluate(async () => {
+		await document.fonts.ready;
+		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+		await Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined)));
+	});
+}
+
 // Needs a fresh backend database. Run on its own:
 //   npx playwright test e2e/pipeline-retry.spec.ts --project=chromium   (also --project=firefox / webkit)
 // Card B926E7D8 (pipeline stage 2, docs/PLAN-PIPELINE-STUFE-2.md sections 2, 3 and 7): the Pipeline tab of a card shows steps that the
@@ -75,6 +84,7 @@ async function retriesSent(action: () => Promise<unknown>): Promise<{ count: num
 	};
 	page.on('request', listener);
 	await action();
+	// Deliberate negative observation window: also catch delayed or duplicate writes after the action.
 	await page.waitForTimeout(500);
 	page.off('request', listener);
 	return { count: bodies.length, bodies };
@@ -331,11 +341,11 @@ for (const [label, size] of [['desktop', { width: 1280, height: 900 }], ['mobile
 			for (const [file, id] of [['wiederholen', tasks.shot], ['aus', tasks.off], ['rollen', tasks.roles]] as const) {
 				await open(id);
 				await noOverflow(`${label} ${scheme} ${file}`);
-				await page.waitForTimeout(300);
+				await settleLayout(page);
 				await page.screenshot({ path: `${SHOTS}/karte-${file}-${label}-${name}.png` });
 			}
 			await open(tasks.zero);
-			await page.waitForTimeout(300);
+			await settleLayout(page);
 			await page.screenshot({ path: `${SHOTS}/karte-erschoepft-${label}-${name}.png` });
 		}
 		await page.emulateMedia({ colorScheme: 'light' });

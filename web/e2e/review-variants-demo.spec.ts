@@ -5,6 +5,15 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { signedInPage } from './support/session';
 
+/** Let resize/theme/scroll rendering and finite CSS transitions finish before measuring or recording the layout. */
+async function settleLayout(page: Page) {
+	await page.evaluate(async () => {
+		await document.fonts.ready;
+		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+		await Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined)));
+	});
+}
+
 // Card 1D9C8B0C: example pictures of the real app for the owner's review (NOT part of the mandatory suite, it only produces images).
 // A realistic choice situation: project "ShowerNow", a map choice with three pictures and a text-only choice between two weather
 // data providers, in light and dark, on desktop and on a phone. Needs a fresh backend database; run on its own:
@@ -43,7 +52,7 @@ const image = (name: string) => readFileSync(resolve(IMAGES, `${name}.png`));
 async function snap(page: Page, name: string, target?: Locator) {
 	for (const [scheme, suffix] of [['light', 'hell'], ['dark', 'dunkel']] as const) {
 		await page.emulateMedia({ colorScheme: scheme });
-		await page.waitForTimeout(500);
+		await settleLayout(page);
 		await (target ?? page).screenshot({ path: `${OUT}/${name}-${suffix}.png` });
 	}
 	await page.emulateMedia({ colorScheme: 'light' });

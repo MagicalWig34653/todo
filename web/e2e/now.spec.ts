@@ -1,6 +1,15 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 
+/** Let resize/theme/scroll rendering and finite CSS transitions finish before measuring or recording the layout. */
+async function settleLayout(page: Page) {
+	await page.evaluate(async () => {
+		await document.fonts.ready;
+		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+		await Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined)));
+	});
+}
+
 // Page "Jetzt" (GET /v1/overview/now). Needs a fresh backend database (bootstrap happens here). Run on its own:
 //   npx playwright test e2e/now.spec.ts --project=chromium
 // Screenshots go to $NOW_SHOTS (default docs/screenshots/jetzt).
@@ -271,7 +280,7 @@ test('screenshots of the block: light and dark, desktop and 375 px, without hori
 		await block().getByTestId('now-silent').locator('summary').click();
 		for (const [scheme, suffix] of [['light', 'hell'], ['dark', 'dunkel']] as const) {
 			await page.emulateMedia({ colorScheme: scheme });
-			await page.waitForTimeout(400);
+			await settleLayout(page);
 			const w = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, inner: window.innerWidth }));
 			expect(w.doc, `horizontal overflow at ${size.width}px (${scheme})`).toBeLessThanOrEqual(w.inner);
 			await page.evaluate(() => window.scrollTo(0, 0));

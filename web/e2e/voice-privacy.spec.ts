@@ -5,6 +5,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { signedInPage } from './support/session';
 
+/** Let resize/theme/scroll rendering and finite CSS transitions finish before measuring or recording the layout. */
+async function settleLayout(page: Page) {
+	await page.evaluate(async () => {
+		await document.fonts.ready;
+		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+		await Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined)));
+	});
+}
+
 // Card T1-7 (privacy of voice messages): Settings -> Daten & Datenschutz -> "Sprachnachrichten (Kanal #brain)": consent, periods,
 // keep audio, counters, export, delete the voice history. Needs a fresh backend database (bootstrap happens here). Run on its own:
 //   E2E_BASE_URL=... npx playwright test e2e/voice-privacy.spec.ts --project=chromium
@@ -212,7 +221,7 @@ test('screenshots light and dark (1280, 390, 320, 320 at 200 % text) without ove
 	await noOverflow();
 	for (const scheme of ['light', 'dark'] as const) {
 		await page.emulateMedia({ colorScheme: scheme });
-		await page.waitForTimeout(400);
+		await settleLayout(page);
 		await page.screenshot({ path: join(SHOTS, `voice-privacy-dialog-${scheme}-390.png`) });
 	}
 	await page.getByTestId('voice-delete-cancel').click();

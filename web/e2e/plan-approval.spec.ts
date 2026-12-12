@@ -5,6 +5,15 @@ import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+/** Let resize/theme/scroll rendering and finite CSS transitions finish before measuring or recording the layout. */
+async function settleLayout(page: Page) {
+	await page.evaluate(async () => {
+		await document.fonts.ready;
+		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+		await Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined)));
+	});
+}
+
 // Needs a fresh backend database. Run on its own:
 //   npx playwright test e2e/plan-approval.spec.ts --project=chromium   (also --project=firefox / webkit)
 // Card 74EC341D (plan approval, stage 1): the Pipeline tab shows the plan of a card and the state of the six steps. A person
@@ -85,6 +94,7 @@ async function decisionsSent(action: () => Promise<unknown>): Promise<number> {
 	};
 	page.on('request', listener);
 	await action();
+	// Deliberate negative observation window: also catch delayed or duplicate writes after the action.
 	await page.waitForTimeout(500);
 	page.off('request', listener);
 	return count;
@@ -304,7 +314,7 @@ for (const [label, size] of [['desktop', { width: 1280, height: 900 }], ['mobile
 				await open(id);
 				await expect(plan()).toBeVisible();
 				await noOverflow(`${label} ${scheme} ${name}`);
-				await page.waitForTimeout(300);
+				await settleLayout(page);
 				await page.screenshot({ path: `${SHOTS}/${label}-${scheme}-${name}.png` });
 				const end = name === 'wartet' ? approve() : panel().getByTestId('pipeline-history');
 				await end.scrollIntoViewIfNeeded();

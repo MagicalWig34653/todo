@@ -3,6 +3,15 @@ import { join } from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { signedInPage } from './support/session';
 
+/** Let resize/theme/scroll rendering and finite CSS transitions finish before measuring or recording the layout. */
+async function settleLayout(page: Page) {
+	await page.evaluate(async () => {
+		await document.fonts.ready;
+		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+		await Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined)));
+	});
+}
+
 // Card 05B87E9E: as soon as the free-text field of a review holds text, nothing can accept that review any more (button,
 // variant choice, bulk action, "Für dich" action, keys, and the function that sends the decision). Empty or blanks only
 // unlocks. Needs a fresh backend database:
@@ -37,6 +46,7 @@ async function server(card: Card) {
 }
 /** Nothing was sent and the server still waits. The pause lets a wrongly sent request arrive first. */
 async function stillPending(...cards: Card[]) {
+	// Deliberate negative observation window for a forbidden decision request, not a readiness wait.
 	await page.waitForTimeout(700);
 	expect(decisions, 'decision requests').toEqual([]);
 	for (const card of cards) expect((await server(card)).state, card.title).toBe('pending');
@@ -313,7 +323,7 @@ test('pictures: locked and active at all places, light and dark, 1280 and narrow
 	async function shoot(name: string, target: Locator) {
 		await target.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
 		await page.mouse.move(0, 0);
-		await page.waitForTimeout(350);
+		await settleLayout(page);
 		await overflow(name);
 		await page.screenshot({ path: `${dir}/pwa-${name}.png` });
 	}

@@ -1,5 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
 
+/** Let resize/theme/scroll rendering and finite CSS transitions finish before measuring or recording the layout. */
+async function settleLayout(page: Page) {
+	await page.evaluate(async () => {
+		await document.fonts.ready;
+		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+		await Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined)));
+	});
+}
+
 // Needs a fresh backend database (bootstrap happens here). Run on its own:
 //   E2E_BASE_URL=... npx playwright test e2e/settings-hub.spec.ts --project=chromium
 // The backend's OAUTH_ISSUER must equal the origin so the Claude Code check reports "ok".
@@ -25,7 +34,7 @@ const shot = async (page: Page, name: string) => {
 		if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
 		window.scrollTo(0, 0);
 	});
-	await page.waitForTimeout(300);
+	await settleLayout(page);
 	await page.screenshot({ path: `${SHOTS}/${name}.png` });
 };
 async function noOverflow(page: Page, label: string) {

@@ -1,5 +1,14 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
+/** Let resize/theme/scroll rendering and finite CSS transitions finish before measuring or recording the layout. */
+async function settleLayout(page: Page) {
+	await page.evaluate(async () => {
+		await document.fonts.ready;
+		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+		await Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined)));
+	});
+}
+
 const BOOTSTRAP_TOKEN = process.env.BOOTSTRAP_TOKEN ?? 'dev-bootstrap-only';
 
 // Serial tests share one page, so the passkey created in the first test is available to the later ones.
@@ -955,7 +964,7 @@ test('command center: kanban, list, questions, reviews, updates, project scope, 
 		await nav('Überblick');
 		await expect(page.getByTestId('cc-board')).toBeVisible();
 		await expect(page.locator('html')).toHaveClass(/dark/);
-		await page.waitForTimeout(400);
+		await settleLayout(page);
 		await page.screenshot({ path: `${SHOTS}/ueberblick-kanban-dunkel.png` });
 		await page.evaluate(() => localStorage.removeItem('todo.theme'));
 		await page.reload();
@@ -1280,7 +1289,7 @@ test('mobile 390px: tab bar, area "Projekte", board and no horizontal page scrol
 		// "Projekte" may carry "n neu" (unread chat messages), the name then starts with the number.
 		await bottom.getByRole('button', { name: new RegExp(`^(\\d+ neu )?${view}$`) }).click();
 		await expect(page.getByTestId('view-heading')).toHaveText(view);
-		await page.waitForTimeout(300);
+		await settleLayout(page);
 		await noOverflow(view);
 	}
 	await bottom.getByRole('button', { name: 'Aufgaben', exact: true }).click();
@@ -1298,7 +1307,7 @@ test('mobile 390px: tab bar, area "Projekte", board and no horizontal page scrol
 	] as const) {
 		await open();
 		await expect(page.getByTestId('view-heading')).toHaveText(view);
-		await page.waitForTimeout(300);
+		await settleLayout(page);
 		await noOverflow(view);
 	}
 	await page.setViewportSize({ width: 1280, height: 720 });
