@@ -1,6 +1,15 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Request } from '@playwright/test';
 import { connect } from './support/oauth';
 import { signedInPage } from './support/session';
+/** Let resize/theme/scroll rendering and finite CSS transitions finish before measuring or recording the layout. */
+async function settleLayout(page: Page) {
+	await page.evaluate(async () => {
+		await document.fonts.ready;
+		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+		await Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined)));
+	});
+}
+
 
 // UX step 6 (card CA6A7FE4): ten settings pages, "Agenten-Zugriff", old addresses jump to their section.
 // Needs a fresh backend database: scripts/web-check.sh settings-pages
@@ -105,7 +114,8 @@ test('a section never repeats its own heading', async () => {
 	for (const slug of ['account', 'sign-in', 'appearance', 'teams', 'agent-access', 'help', 'admin-accounts', 'admin-server', 'admin-delivery', 'admin-rules']) {
 		await page.goto(`/settings/${slug}`);
 		await expect(page.getByTestId('settings-content').locator('[data-testid^="settings-section-"]').first()).toBeVisible();
-		await page.waitForTimeout(800);
+		await expect(page.getByText(/^Wird geladen/)).toHaveCount(0, { timeout: 15_000 });
+		await settleLayout(page);
 		const twice = await page.evaluate(() =>
 			[...document.querySelectorAll('[data-section]')].flatMap((s) => {
 				const [own, ...rest] = [...s.querySelectorAll<HTMLElement>('h2, h3, h4')].filter((h) => h.checkVisibility());
@@ -194,26 +204,33 @@ test('a late project preview does not reach another connection\'s form', async (
 	await connect(page, 'Codex (Zweit)', [projectID]);
 	await page.goto('/settings/agent-access');
 	const first = rowOf('Claude Code (MacBook)').first();
+	const firstPreview = page.waitForResponse((r) => r.url().endsWith('/project-selection/preview'));
 	await first.getByRole('switch').click();
 	await expect(first.getByTestId('bm-project-list')).toBeVisible();
-	await page.waitForTimeout(800);
+	await (await firstPreview).finished();
 	let release = () => {};
 	const held = new Promise<void>((r) => (release = r));
 	let hold = true;
+	let heldRequest: Request | undefined;
 	await page.route('**/project-selection/preview', async (route) => {
 		if (hold) {
 			hold = false;
+			heldRequest = route.request();
 			await held;
 		}
 		await route.continue();
 	});
+	const heldPreview = page.waitForResponse((r) => r.request() === heldRequest);
 	await first.getByTestId('bm-project-list').getByRole('checkbox', { name: 'Gartenhaus' }).check();
+	await expect.poll(() => hold).toBe(false);
 	const second = rowOf('Codex (Zweit)').first();
+	const secondPreview = page.waitForResponse((r) => r.url().endsWith('/project-selection/preview'));
 	await second.getByRole('switch').click();
 	await expect(second.getByTestId('bm-form')).toBeVisible();
-	await page.waitForTimeout(800);
+	await (await secondPreview).finished();
 	release();
-	await page.waitForTimeout(800);
+	await (await heldPreview).finished();
+	await settleLayout(page);
 	expect(hold, 'the first preview was held back').toBe(false);
 	await expect(second.getByTestId('bm-save')).toBeDisabled();
 	await second.getByTestId('bm-project-list').getByRole('checkbox', { name: 'Gartenhaus' }).check();
@@ -412,9 +429,10 @@ test('pictures', async ({ browser }) => {
 			};
 			/** Pictures show content, so wait until no section is loading any more. */
 			const settled = async (p: Page = page) => {
-				await p.waitForTimeout(1500);
+				await expect(p.getByTestId('settings-content')).toBeVisible();
+				await settleLayout(p);
 				await expect(p.getByText(/^Wird geladen/)).toHaveCount(0, { timeout: 15_000 });
-				await p.waitForTimeout(300);
+				await settleLayout(p);
 			};
 			const open = async (url: string, p: Page = page) => {
 				await p.goto('/tasks');
@@ -425,7 +443,7 @@ test('pictures', async ({ browser }) => {
 			const toTop = async (target: ReturnType<typeof row>) => {
 				await target.evaluate((e) => e.scrollIntoView({ block: 'start' }));
 				await page.evaluate(() => window.scrollBy(0, -70));
-				await page.waitForTimeout(300);
+				await settleLayout(page);
 			};
 
 			await open('/settings');
@@ -510,7 +528,7 @@ test('pictures', async ({ browser }) => {
 			await expect(section('verbindungen').getByTestId('oauth-loading')).toBeVisible();
 			await picture('laden', 'Agenten-Zugriff, Verbindungen laden', '„Wird geladen …“ statt „Keine Anwendung verbunden“.');
 			await expect(section('verbindungen').getByTestId('oauth-load-error')).toBeVisible({ timeout: 15_000 });
-			await page.waitForTimeout(500);
+			await settleLayout(page);
 			await picture('fehler', 'Agenten-Zugriff, Laden fehlgeschlagen', 'Meldung mit „Erneut versuchen“.');
 			await page.unroute('**/oauth/grants');
 		}
@@ -525,9 +543,8 @@ test('resizing the window ends the hold on a jumped-to section: scrolling on is 
 	await landedOn('webhook');
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-	await page.waitForTimeout(500);
-	const below = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight - window.scrollY);
-	expect(below).toBeLessThanOrEqual(2);
+	await settleLayout(page);
+	await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight - window.scrollY)).toBeLessThanOrEqual(2);
 	await page.setViewportSize({ width: 1280, height: 800 });
 });
 
@@ -537,7 +554,7 @@ test('between phone and desktop (768px) a settings page keeps the whole width an
 	for (const slug of ['account', 'sign-in', 'appearance', 'teams', 'agent-access', 'help', 'admin-accounts', 'admin-server', 'admin-delivery', 'admin-rules']) {
 		await page.goto(`/settings/${slug}`);
 		await expect(page.getByTestId('settings-content').locator('[data-testid^="settings-section-"]').first()).toBeVisible();
-		await page.waitForTimeout(300);
+		await settleLayout(page);
 		const w = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, inner: window.innerWidth }));
 		expect(w.doc, `${slug} overflows horizontally`).toBeLessThanOrEqual(w.inner);
 	}
@@ -558,7 +575,7 @@ test('phone 390px: list, page, jump; no horizontal scroll on any page', async ()
 	for (const slug of ['account', 'sign-in', 'appearance', 'teams', 'agent-access', 'help', 'admin-accounts', 'admin-server', 'admin-delivery', 'admin-rules']) {
 		await page.goto(`/settings/${slug}`);
 		await expect(page.getByTestId('settings-content').locator('[data-testid^="settings-section-"]').first()).toBeVisible();
-		await page.waitForTimeout(300);
+		await settleLayout(page);
 		const w = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, inner: window.innerWidth }));
 		// Names the outermost element that sticks out, so a red run says where.
 		const out = await page.evaluate(() => [...document.querySelectorAll('body *')].filter((e) => !e.closest('pre') || e.tagName === 'PRE').filter((e) => e.getBoundingClientRect().right > window.innerWidth + 1).slice(0, 8).map((e) => `${e.tagName} ${Math.round(e.getBoundingClientRect().width)}px ${e.getAttribute('data-testid') ?? ''} ${(e.getAttribute('class') ?? '').slice(0, 80)} «${(e.textContent ?? '').slice(0, 40)}»`));

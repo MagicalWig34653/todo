@@ -63,6 +63,7 @@ function report(over: { claude3Busy?: boolean; hidden?: number } = {}): Report {
 /** The server accepts one report per 5 s and account: wait from the previous answer. */
 let lastPut = 0;
 async function publish(r: Report) {
+	// Real server rate-limit window; the browser clock cannot advance it.
 	await lino.waitForTimeout(Math.max(0, lastPut + 5_200 - Date.now()));
 	const res = await lino.request.put('/v1/seats', { ...json, data: r });
 	expect(res.status(), await res.text()).toBe(200);

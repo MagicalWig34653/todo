@@ -36,15 +36,15 @@ test('quick add keeps the typed text when projects change in the background', as
 	projectID = project.id;
 	await page.goto('/today');
 	await expect(page.getByTestId('project-item').getByRole('button', { name: 'Listenprojekt', exact: true }).first()).toBeVisible();
+	await page.clock.install();
 	await page.keyboard.press('q');
 	const input = page.getByTestId('quick-add').getByLabel('Titel', { exact: true });
 	await input.fill('Entwurf bleibt erhalten');
 	await page.request.post('/v1/projects', { ...json, data: { name: 'Hintergrundprojekt' } });
-	// Live refresh is deferred while a dialog is open, so force the same state change the refresh makes:
-	// workspace.projects gets a new array (here via the sidebar reload hook on window focus after closing is not
-	// possible), then check the draft survives a poll interval.
-	await page.waitForTimeout(6_000);
+	// Live refresh is deferred while a dialog is open. Exercise the poll/defer timers and check the draft survives.
+	await page.clock.runFor(6_000);
 	await expect(input).toHaveValue('Entwurf bleibt erhalten');
+	await page.clock.resume();
 	await page.keyboard.press('Escape');
 	// After closing, the deferred refresh runs; reopening starts with a clean field and the new project is selectable.
 	await expect(page.getByTestId('project-item').getByRole('button', { name: 'Hintergrundprojekt', exact: true }).first()).toBeVisible({ timeout: 20_000 });

@@ -22,13 +22,14 @@ test('setup: project with two tasks, list view, detail of the first task open', 
 	await page.getByRole('dialog', { name: 'Anzeige' }).getByRole('button', { name: 'Liste' }).click();
 	await page.keyboard.press('Escape');
 	// UX step 2: the card opens in the card window (no inline details any more).
+	const labels = page.waitForResponse((r) => r.request().method() === 'GET' && new URL(r.url()).pathname === '/v1/labels');
 	await page.getByTestId('task-item').filter({ hasText: 'Aufgabe Eins' }).getByTestId('task-title').click();
+	await (await labels).finished();
 	await expect(page.getByTestId('card-dialog').getByTestId('side-labels')).toBeVisible();
 });
 
 test('a reload of the task list does not rerun the loaders of the open detail', async () => {
 	await expect(page.getByTestId('card-dialog').getByTestId('side-labels')).toBeVisible();
-	await page.waitForTimeout(1500);
 	// Only the effect loaders (`attempt(load)`) ask for the label catalogue; the quiet live refresh asks for the task's own labels.
 	let catalogue = 0;
 	page.on('request', (r) => {
@@ -39,9 +40,13 @@ test('a reload of the task list does not rerun the loaders of the open detail', 
 	const b = fresh.find((t) => t.id === ids.b)!;
 	expect((await page.request.patch(`/v1/tasks/${ids.b}`, { ...json, data: { version: b.version, title: 'Aufgabe Zwei neu' } })).ok()).toBeTruthy();
 	// The list behind the open card window catches up after the window closes (lists defer while a dialog is open).
-	await page.waitForTimeout(6000);
+	// Exercise the real deferred-refresh timer while the detail stays open.
+	await page.clock.install();
+	await page.clock.runFor(6000);
 	await page.keyboard.press('Escape');
 	await expect(page.getByTestId('task-item').filter({ hasText: 'Aufgabe Zwei neu' })).toBeVisible({ timeout: 20_000 });
-	await page.waitForTimeout(1500);
+	// Preserve the negative observation window for delayed effect work after the list changes.
+	await page.clock.runFor(1500);
 	expect(catalogue, 'label catalogue requested again by a loader of the open detail').toBe(0);
+	await page.clock.resume();
 });
