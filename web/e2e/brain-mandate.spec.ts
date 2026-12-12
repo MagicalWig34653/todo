@@ -4,17 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, request, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { connect as connectGrant, mcp as mcpTool, mcpCall, type Connection } from './support/oauth';
 import { signedInPage } from './support/session';
-
-/** Let resized/themed content paint and finish finite UI transitions before measuring or recording it. */
-async function settleVisuals(page: import('@playwright/test').Page) {
-	await page.evaluate(async () => {
-		await document.fonts.ready;
-		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-	});
-	await expect.poll(() => page.evaluate(() => document.getAnimations().filter((animation) =>
-		animation.playState === 'running' && Number.isFinite(Number(animation.effect?.getComputedTiming().endTime))
-	).length), { message: 'finite UI animations have finished' }).toBe(0);
-}
+import { waitForStableVisuals } from './support/visuals';
 
 // Needs a fresh backend database (first account via the bootstrap token):
 //   npx playwright test e2e/brain-mandate.spec.ts --project=chromium   (also --project=webkit)
@@ -96,13 +86,13 @@ const shot = async (name: string) => {
 	// the middle of the page. Instead the viewport is made as tall as the content, so one real frame shows everything in place.
 	const { width, height } = page.viewportSize()!;
 	await page.setViewportSize({ width, height: 4000 });
-	await settleVisuals(page);
+	await waitForStableVisuals(page);
 	const bottom = await page.evaluate(() =>
 		Math.max(...['bm-intro', 'bm-list', 'bm-form-card', 'bm-audit'].map((id) => document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect().bottom ?? 0))
 	);
 	// Room below the last card; on a phone the fixed bottom bar needs its own space.
 	await page.setViewportSize({ width, height: Math.ceil(bottom) + (width < 600 ? 110 : 40) });
-	await settleVisuals(page);
+	await waitForStableVisuals(page);
 	await page.evaluate(() => window.scrollTo(0, 0));
 	await page.screenshot({ path: `${SHOTS}/${name}.png` });
 	await page.setViewportSize({ width, height });

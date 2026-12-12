@@ -4,15 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, request, test, type APIRequestContext, type Page } from '@playwright/test';
 import { connect as connectGrant, mcp as mcpTool } from './support/oauth';
 import { signedInPage } from './support/session';
-
-/** Let resize/theme/scroll rendering and finite CSS transitions finish before measuring or recording the layout. */
-async function settleLayout(page: Page) {
-	await page.evaluate(async () => {
-		await document.fonts.ready;
-		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-		await Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined)));
-	});
-}
+import { waitForStableVisuals } from './support/visuals';
 
 // Needs a fresh backend database (first account via the bootstrap token):
 //   npx playwright test e2e/reviews-bulk.spec.ts --project=chromium   (also --project=webkit)
@@ -70,7 +62,7 @@ async function noOverflow(label: string) {
 	const w = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, inner: window.innerWidth }));
 	expect(w.doc, `${label}: page overflows horizontally`).toBeLessThanOrEqual(w.inner);
 }
-const shot = async (name: string) => { await settleLayout(page); await page.screenshot({ path: `${SHOTS}/${name}.png` }); };
+const shot = async (name: string) => { await waitForStableVisuals(page); await page.screenshot({ path: `${SHOTS}/${name}.png` }); };
 async function theme(mode: 'dark' | 'light') {
 	await page.evaluate((m) => (m === 'dark' ? localStorage.setItem('todo.theme', 'dark') : localStorage.removeItem('todo.theme')), mode);
 	await page.reload();

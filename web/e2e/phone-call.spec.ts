@@ -2,15 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page, type WebSocketRoute } from '@playwright/test';
 import { signedInPage } from './support/session';
-
-/** Let resize/theme/scroll rendering and finite CSS transitions finish before measuring or recording the layout. */
-async function settleLayout(page: Page) {
-	await page.evaluate(async () => {
-		await document.fonts.ready;
-		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-		await Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined)));
-	});
-}
+import { waitForStableVisuals } from './support/visuals';
 
 // Card C40D42B2 (Telefon T2-U, part PWA): conversation screen "Fragen klären per Gespräch" with the route capsule of variant A
 // (concept 046BF783 3.2 to 3.7, first stage as cut on PR #35: only the route OpenAI from the server).
@@ -61,7 +53,7 @@ async function shot(name: string, view: Page = page) {
 		for (const [w, h] of [[1280, 860], [390, 844]] as const) {
 			await view.setViewportSize({ width: w, height: h });
 			await view.emulateMedia({ colorScheme: scheme });
-			await settleLayout(view);
+			await waitForStableVisuals(view);
 			expect(await view.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 			await view.screenshot({ path: join(SHOTS, `${name}-${scheme}-${w}.png`), animations: 'disabled' });
 		}

@@ -4,15 +4,7 @@ import { clearMocks, installMocks, setMocks } from './support/fetchMock';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-
-/** Let resize/theme/scroll rendering and finite CSS transitions finish before measuring or recording the layout. */
-async function settleLayout(page: Page) {
-	await page.evaluate(async () => {
-		await document.fonts.ready;
-		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-		await Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined)));
-	});
-}
+import { waitForStableVisuals } from './support/visuals';
 
 // Needs a fresh backend database. Run on its own:
 //   npx playwright test e2e/pipeline-settings.spec.ts --project=chromium   (also --project=firefox / webkit)
@@ -292,7 +284,7 @@ for (const [label, size] of [['desktop', { width: 1280, height: 900 }], ['mobile
 			await open(owner, projectID);
 			await expect(history(owner)).toBeVisible();
 			await noOverflow(owner, `${label} ${scheme}`);
-			await settleLayout(owner);
+			await waitForStableVisuals(owner);
 			await owner.screenshot({ path: `${SHOTS}/einstellungen-${label}-${scheme === 'light' ? 'hell' : 'dunkel'}.png` });
 			await save(owner).scrollIntoViewIfNeeded();
 			await expect(save(owner)).toBeInViewport();
@@ -301,7 +293,7 @@ for (const [label, size] of [['desktop', { width: 1280, height: 900 }], ['mobile
 			await noOverflow(guest, `${label} ${scheme} read-only`);
 			await guest.emulateMedia({ colorScheme: scheme });
 			await guest.setViewportSize(size);
-			await settleLayout(guest);
+			await waitForStableVisuals(guest);
 			await guest.screenshot({ path: `${SHOTS}/einstellungen-nur-lesen-${label}-${scheme === 'light' ? 'hell' : 'dunkel'}.png` });
 		}
 		await owner.emulateMedia({ colorScheme: 'light' });

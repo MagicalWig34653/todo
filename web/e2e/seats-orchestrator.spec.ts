@@ -3,15 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { installMocks } from './support/fetchMock';
 import { recordPageErrors } from './support/pageErrors';
 import { signedInPage } from './support/session';
-
-/** Let resize/theme/scroll rendering and finite CSS transitions finish before measuring or recording the layout. */
-async function settleLayout(page: Page) {
-	await page.evaluate(async () => {
-		await document.fonts.ready;
-		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-		await Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined)));
-	});
-}
+import { waitForStableVisuals } from './support/visuals';
 
 // Card 42EBA1D0, acceptance f-4db85d4a (Block): the seats page fed with what the orchestrator really sends. The report below has the exact
 // form of `tools/seats.py --trocken` (4.12. 23:40): verdict.code in German, history, header.verdicts/flow/note, the sentence in `job`, the card
@@ -199,7 +191,7 @@ async function shoot(p: Page, name: string, whole = false) {
 		const now = await needed();
 		if (now === last) break;
 		last = now;
-		await settleLayout(p);
+		await waitForStableVisuals(p);
 	}
 	let height = size.height;
 	for (let i = 0; i < 3; i++) {
@@ -207,10 +199,10 @@ async function shoot(p: Page, name: string, whole = false) {
 		if (want === p.viewportSize()!.height) break;
 		height = want;
 		await p.setViewportSize({ width: size.width, height });
-		await settleLayout(p);
+		await waitForStableVisuals(p);
 	}
 	await p.evaluate(() => window.scrollTo(0, 0));
-	await settleLayout(p);
+	await waitForStableVisuals(p);
 	await p.screenshot({ path: `${SHOTS}/${name}.png` });
 	await p.setViewportSize(size);
 }

@@ -3,17 +3,7 @@ import { join } from 'node:path';
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { connect, mcp } from './support/oauth';
 import { signedInPage } from './support/session';
-
-/** Let resized/themed content paint and finish finite UI transitions before measuring or recording it. */
-async function settleVisuals(page: import('@playwright/test').Page) {
-	await page.evaluate(async () => {
-		await document.fonts.ready;
-		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-	});
-	await expect.poll(() => page.evaluate(() => document.getAnimations().filter((animation) =>
-		animation.playState === 'running' && Number.isFinite(Number(animation.effect?.getComputedTiming().endTime))
-	).length), { message: 'finite UI animations have finished' }).toBe(0);
-}
+import { waitForStableVisuals } from './support/visuals';
 
 // Card 8727B0D2: a pure receipt is a small mark on the message (arrived, passed on, working, done), not a reply. Real backend,
 // real OAuth connection, real MCP calls (react_to_comment); the person reacts in the browser. Marks sit under the message in the
@@ -39,7 +29,7 @@ async function shot(name: string, focus?: Locator) {
 		for (const scheme of ['light', 'dark'] as const) {
 			await page.emulateMedia({ colorScheme: scheme });
 			await focus?.scrollIntoViewIfNeeded();
-			await settleVisuals(page);
+			await waitForStableVisuals(page);
 			await page.screenshot({ path: join(SHOTS, `${name}-${width}-${scheme}.png`), animations: 'disabled' });
 		}
 	}

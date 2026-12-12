@@ -1,14 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signedInPage } from './support/session';
-
-/** Let the browser render the changed layout, then wait for finite entrance/move animations (never skeleton pulses). */
-async function settleMotion(p: Page) {
-	await p.evaluate(async () => {
-		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-		await Promise.all(document.getAnimations().filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime))
-			.map((a) => a.finished.catch(() => {})));
-	});
-}
+import { waitForStableVisuals } from './support/visuals';
 
 // Card E6895483 (step 2): loading placeholders in card size that only show after ~150 ms (no flicker on fast answers),
 // and short calm animations (150–250 ms) for dialogs, tab and view changes, expanding and a card changing its column.
@@ -147,7 +139,7 @@ async function exercise(p: Page, mover: string) {
 	await p.locator('main').click({ position: { x: 5, y: 5 } });
 	await p.keyboard.press('?');
 	await expect(p.getByTestId('shortcuts-overlay')).toBeVisible();
-	await settleMotion(p);
+	await waitForStableVisuals(p);
 	seen.dialog = await longest(p, 'shortcuts-overlay');
 	seen.backdrop = await longest(p, 'dialog-backdrop');
 	await p.keyboard.press('Escape');
@@ -155,7 +147,7 @@ async function exercise(p: Page, mover: string) {
 	await clearMotions(p);
 	await viewAs(p, 'Board');
 	await expect(p.getByTestId('board')).toBeVisible();
-	await settleMotion(p);
+	await waitForStableVisuals(p);
 	seen.view = await longest(p, 'project-content');
 
 	await clearMotions(p);
@@ -164,7 +156,7 @@ async function exercise(p: Page, mover: string) {
 	await card.getByRole('button', { name: `Aktionen für „${mover}“` }).click();
 	await p.getByRole('menuitem', { name: 'In Arbeit' }).or(p.getByRole('button', { name: 'In Arbeit', exact: true })).last().click();
 	await expect(p.getByTestId('board-lane').filter({ hasText: 'In Arbeit' }).getByText(mover)).toBeVisible();
-	await settleMotion(p);
+	await waitForStableVisuals(p);
 	seen.column = await longest(p, 'board-card-motion');
 
 	await viewAs(p, 'Liste');

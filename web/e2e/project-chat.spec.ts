@@ -2,15 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-
-/** Let resize/theme/scroll rendering and finite CSS transitions finish before measuring or recording the layout. */
-async function settleLayout(page: Page) {
-	await page.evaluate(async () => {
-		await document.fonts.ready;
-		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-		await Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined)));
-	});
-}
+import { waitForStableVisuals } from './support/visuals';
 
 // Tab "Chat" of a project (card 1E22D7E9, concept 10.3). Needs a fresh backend database (bootstrap happens here); run on its own:
 //   E2E_BASE_URL=... npx playwright test e2e/project-chat.spec.ts --project=chromium
@@ -266,7 +258,7 @@ async function forYouNumber(p: Page): Promise<number> {
 	await Promise.all((await badgeInputs).map((r) => r.finished()));
 	await expect(p.getByRole('main')).toBeVisible();
 	const mark = p.getByTestId(/^(nav-mark-forYou|tab-attention)$/).first();
-	await settleLayout(p);
+	await waitForStableVisuals(p);
 	return (await mark.count()) === 0 ? 0 : Number(((await mark.innerText()).match(/\d+/) ?? ['0'])[0]);
 }
 
@@ -377,7 +369,7 @@ test('pictures: tab Chat in all states', async () => {
 	const sizes = [{ n: 'desktop', w: 1280, h: 900 }, { n: 'handy', w: 390, h: 844 }];
 	const shot = async (p: Page, name: string, scheme: 'light' | 'dark', size: { n: string; w: number; h: number }) => {
 		await p.emulateMedia({ colorScheme: scheme });
-		await settleLayout(p);
+		await waitForStableVisuals(p);
 		await p.screenshot({ path: `${SHOTS}/${name}-${size.n}-${scheme === 'light' ? 'hell' : 'dunkel'}.png` });
 	};
 	/** The message that holds `inner` with some room around it: its own picture, not a second copy of the whole page (R3). */
@@ -385,7 +377,7 @@ test('pictures: tab Chat in all states', async () => {
 		await p.emulateMedia({ colorScheme: scheme });
 		const msg = p.getByTestId('chat-message').filter({ has: p.getByTestId(inner) }).first();
 		await msg.scrollIntoViewIfNeeded();
-		await settleLayout(p);
+		await waitForStableVisuals(p);
 		const box = (await msg.boundingBox())!;
 		// R6: room at the sides and above only; below the message the next row starts closer than 16 px, so it must not be cut in half.
 		const x = Math.max(0, box.x - 16), y = Math.max(0, box.y - 8);

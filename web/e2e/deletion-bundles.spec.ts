@@ -1,14 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
-
-/** Let the browser render the changed layout, then wait for finite entrance/move animations (never skeleton pulses). */
-async function settleMotion(p: Page) {
-	await p.evaluate(async () => {
-		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-		await Promise.all(document.getAnimations().filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime))
-			.map((a) => a.finished.catch(() => {})));
-	});
-}
+import { waitForStableVisuals } from './support/visuals';
 
 // Card E0BAE513. Needs a fresh backend database (bootstrap happens here). Run on its own:
 //   npx playwright test e2e/deletion-bundles.spec.ts --project=chromium
@@ -83,7 +75,7 @@ async function shot(name: string, whole = false, desktop = false) {
 	if (desktop) await page.setViewportSize({ width: 1280, height: 800 });
 	for (const scheme of ['light', 'dark'] as const) {
 		await page.emulateMedia({ colorScheme: scheme });
-		await settleMotion(page);
+		await waitForStableVisuals(page);
 		const png = whole ? await page.screenshot({ animations: 'disabled' }) : await page.getByTestId('needs-you').screenshot({ animations: 'disabled' });
 		await captioned(png, name, scheme);
 	}

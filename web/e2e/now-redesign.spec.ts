@@ -5,15 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { recordPageErrors } from './support/pageErrors';
 import { signedInPage } from './support/session';
 import { NOW_SEED, defaultRewrite, rewriteOverview, seedNow, type NowIds, type Rewrite } from './support/nowSeed';
-
-/** Let resize/theme/scroll rendering and finite CSS transitions finish before measuring or recording the layout. */
-async function settleLayout(page: Page) {
-	await page.evaluate(async () => {
-		await document.fonts.ready;
-		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-		await Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined)));
-	});
-}
+import { waitForStableVisuals } from './support/visuals';
 
 // Redesign of the page "Jetzt" (card B0CF5F73, "Leitstand"). Needs a fresh backend database. Run on its own:
 //   npx playwright test e2e/now-redesign.spec.ts --project=chromium   (also --project=firefox / webkit)
@@ -78,7 +70,7 @@ test('pictures of the seeded page: light and dark, desktop, phone and 320 px', a
 			await open();
 			await expect(block().getByTestId('now-running-item')).toHaveCount(RUNNING, LIVE);
 			await expect(page.getByTestId('now-project').first()).toBeVisible();
-			await settleLayout(page);
+			await waitForStableVisuals(page);
 			await page.screenshot({ path: `${SHOTS}/${PREFIX}-${name}-${suffix}.png`, fullPage: true });
 			if (PREFIX === 'vorher' || width === 320) continue;
 			// Everything the redesign folds away, unfolded: all waiting entries, no life sign, one project.
@@ -89,7 +81,7 @@ test('pictures of the seeded page: light and dark, desktop, phone and 320 px', a
 				(document.activeElement as HTMLElement | null)?.blur();
 				window.scrollTo(0, 0);
 			});
-			await settleLayout(page);
+			await waitForStableVisuals(page);
 			await page.screenshot({ path: `${SHOTS}/${PREFIX}-offen-${name}-${suffix}.png`, fullPage: true });
 		}
 	}

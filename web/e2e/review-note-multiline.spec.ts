@@ -1,14 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { signedInPage } from './support/session';
-
-/** Let resize/theme/scroll rendering and finite CSS transitions finish before measuring or recording the layout. */
-async function settleLayout(page: Page) {
-	await page.evaluate(async () => {
-		await document.fonts.ready;
-		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-		await Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined)));
-	});
-}
+import { waitForStableVisuals } from './support/visuals';
 
 // Bug DA09D11A: a person types a multi-line list ("- " lines) on a card and it is not saved. The card has three places that
 // look like a chat field: the card chat, the review chat and the note field of the pending review ("Änderungen anfordern").
@@ -56,7 +48,7 @@ async function pictures(target: Locator, name: string) {
 	for (const scheme of ['light', 'dark'] as const) {
 		await page.emulateMedia({ colorScheme: scheme });
 		await target.scrollIntoViewIfNeeded({ timeout: 2000 }).catch(() => undefined); // a notice may be re-rendered
-		await settleLayout(page);
+		await waitForStableVisuals(page);
 		await page.screenshot({ path: `${dir}/${name}-${test.info().project.name}-${scheme === 'light' ? 'hell' : 'dunkel'}.png` });
 	}
 	await page.emulateMedia({ colorScheme: null });

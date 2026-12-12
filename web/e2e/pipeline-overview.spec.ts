@@ -1,18 +1,11 @@
+import { waitForLiveChange } from './support/liveRefresh';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { signedInPage } from './support/session';
 import { clearMocks, installMocks, setMocks } from './support/fetchMock';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-
-/** Let resize/theme/scroll rendering and finite CSS transitions finish before measuring or recording the layout. */
-async function settleLayout(page: Page) {
-	await page.evaluate(async () => {
-		await document.fonts.ready;
-		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-		await Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined)));
-	});
-}
+import { waitForStableVisuals } from './support/visuals';
 
 // Needs a fresh backend database. Run on its own:
 //   npx playwright test e2e/pipeline-overview.spec.ts --project=chromium   (also --project=firefox / webkit)
@@ -151,17 +144,16 @@ test('asking for changes needs a comment: the first click opens the field, an em
 
 test('the comment survives a refresh of the list while it is typed', async () => {
 	await writePlan(tasks.race, '1. Erste Fassung');
+	await page.clock.install();
 	await page.goto('/for-you');
 	const card = needCard('Plan wird überholt');
 	await changesBtn(card).click();
 	await commentField(card).fill('Halber Gedanke');
-	await page.clock.install();
-	const liveHint = page.waitForResponse((r) => new URL(r.url()).pathname === '/v1/sync/wait' && r.status() === 200);
+	const liveHint = waitForLiveChange(page);
 	await call('post', `/v1/tasks/${tasks.quiet}/progress-notes`, { note: 'Nur ein Fortschritt', percent: 10 });
-	await (await liveHint).finished();
+	await liveHint;
 	// Exercise the live hint's bundle timer: the nonempty draft deliberately defers the feed reload.
 	await page.clock.runFor(1500);
-	await page.clock.resume();
 	await expect(commentField(card)).toHaveValue('Halber Gedanke');
 });
 
@@ -272,14 +264,14 @@ for (const [label, size] of [['desktop', { width: 1280, height: 900 }], ['mobile
 			await changesBtn(needCard('Wiederkehrende Aufgaben an Wochentagen')).click();
 			await expect(commentField(needCard('Wiederkehrende Aufgaben an Wochentagen'))).toBeVisible();
 			await noOverflow(`${label} ${scheme} for-you`);
-			await settleLayout(page);
+			await waitForStableVisuals(page);
 			await page.screenshot({ path: `${SHOTS}/fuer-dich-${label}-${name}.png` });
 			await page.goto('/overview');
 			await expect(page.getByTestId('oc-plan-waiting').first()).toBeVisible();
 			// The marker sits in a lane that may be off screen: bring it into the picture.
 			await page.getByTestId('oc-plan-waiting').first().scrollIntoViewIfNeeded();
 			await noOverflow(`${label} ${scheme} overview`);
-			await settleLayout(page);
+			await waitForStableVisuals(page);
 			await page.screenshot({ path: `${SHOTS}/ueberblick-${label}-${name}.png` });
 		}
 		await page.emulateMedia({ colorScheme: 'light' });

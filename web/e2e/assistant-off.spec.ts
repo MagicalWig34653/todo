@@ -1,16 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signedInPage } from './support/session';
-
-/** Let resized/themed content paint and finish finite UI transitions before measuring or recording it. */
-async function settleVisuals(page: import('@playwright/test').Page) {
-	await page.evaluate(async () => {
-		await document.fonts.ready;
-		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-	});
-	await expect.poll(() => page.evaluate(() => document.getAnimations().filter((animation) =>
-		animation.playState === 'running' && Number.isFinite(Number(animation.effect?.getComputedTiming().endTime))
-	).length), { message: 'finite UI animations have finished' }).toBe(0);
-}
+import { waitForStableVisuals } from './support/visuals';
 
 // Without an Anthropic API key everything stays as before (ADR 0049, card A3402FAD): no server answer in the card chat and the
 // usage panel names the missing key. Runs against any fresh backend WITHOUT ANTHROPIC_API_KEY (the default CI and web-check setup).
@@ -50,7 +40,7 @@ test('no key: the card chat gets no server answer and the panel says why', async
 			await page.evaluate(() => window.scrollTo(0, 0));
 			// As tall as the page, so the fixed tab bar sits below the content instead of over it (f-b9ea9a80 B13).
 			await page.setViewportSize({ width: w, height: Math.max(900, await page.evaluate(() => document.documentElement.scrollHeight)) });
-			await settleVisuals(page);
+			await waitForStableVisuals(page);
 			await page.screenshot({ path: `${SHOTS}/assistant-off-no-key-${w}-${s}.png` });
 		}
 		await page.setViewportSize({ width: 1280, height: 900 });
@@ -78,7 +68,7 @@ test('loading and error of the usage panel say what is going on and offer a retr
 		for (const w of [390, 1280]) for (const s of ['light', 'dark'] as const) {
 			await page.setViewportSize({ width: w, height: 844 });
 			await page.emulateMedia({ colorScheme: s });
-			await settleVisuals(page);
+			await waitForStableVisuals(page);
 			await page.screenshot({ path: `${SHOTS}/assistant-${name}-${w}-${s}.png` });
 		}
 		await page.setViewportSize({ width: 1280, height: 900 });

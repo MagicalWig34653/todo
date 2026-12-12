@@ -2,17 +2,7 @@ import { createHash } from 'node:crypto';
 import { expect, request, test, type APIRequestContext, type Page } from '@playwright/test';
 import { connect, mcp as mcpTool, type Connection } from './support/oauth';
 import { signedInPage } from './support/session';
-
-/** Let resized/themed content paint and finish finite UI transitions before measuring or recording it. */
-async function settleVisuals(page: import('@playwright/test').Page) {
-	await page.evaluate(async () => {
-		await document.fonts.ready;
-		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-	});
-	await expect.poll(() => page.evaluate(() => document.getAnimations().filter((animation) =>
-		animation.playState === 'running' && Number.isFinite(Number(animation.effect?.getComputedTiming().endTime))
-	).length), { message: 'finite UI animations have finished' }).toBe(0);
-}
+import { waitForStableVisuals } from './support/visuals';
 
 // Card 6E62CE6E: eleven similarly named PDFs on one card. Names are shortened in the middle (start, -r2/-r3 and .pdf stay),
 // the full name opens on tap, the upload time shows, and a superseded file is greyed out and folded away. A real agent
@@ -56,7 +46,7 @@ async function pictures(name: string, target = () => tiles().first()) {
 		for (const scheme of ['light', 'dark'] as const) {
 			await page.emulateMedia({ colorScheme: scheme });
 			await target().evaluate((el) => el.scrollIntoView({ block: 'end' }));
-			await settleVisuals(page);
+			await waitForStableVisuals(page);
 			await page.screenshot({ path: `${dir}/${name}-${width}-${scheme === 'light' ? 'hell' : 'dunkel'}.png` });
 		}
 	}

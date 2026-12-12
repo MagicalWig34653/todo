@@ -3,15 +3,7 @@ import { signedInPage } from './support/session';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-
-/** Let resize/theme/scroll rendering and finite CSS transitions finish before measuring or recording the layout. */
-async function settleLayout(page: Page) {
-	await page.evaluate(async () => {
-		await document.fonts.ready;
-		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-		await Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined)));
-	});
-}
+import { waitForStableVisuals } from './support/visuals';
 
 // Needs a fresh backend database. Run on its own:
 //   npx playwright test e2e/pipeline-execution.spec.ts --project=chromium   (also --project=firefox / webkit)
@@ -379,7 +371,7 @@ test('screenshots: every state, light and dark, wide and narrow, without horizon
 				await expect(section()).toHaveAttribute('data-state', expected);
 				await noOverflow(`${label} ${scheme} ${file}`);
 				await section().evaluate((el) => el.scrollIntoView({ block: 'start' }));
-				await settleLayout(page);
+				await waitForStableVisuals(page);
 				await page.screenshot({ path: `${SHOTS}/${file}-${label}-${scheme === 'light' ? 'hell' : 'dunkel'}.png` });
 			}
 		}

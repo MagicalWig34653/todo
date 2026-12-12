@@ -3,17 +3,7 @@ import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { connect, mcp } from './support/oauth';
 import { signedInPage } from './support/session';
-
-/** Let resized/themed content paint and finish finite UI transitions before measuring or recording it. */
-async function settleVisuals(page: import('@playwright/test').Page) {
-	await page.evaluate(async () => {
-		await document.fonts.ready;
-		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-	});
-	await expect.poll(() => page.evaluate(() => document.getAnimations().filter((animation) =>
-		animation.playState === 'running' && Number.isFinite(Number(animation.effect?.getComputedTiming().endTime))
-	).length), { message: 'finite UI animations have finished' }).toBe(0);
-}
+import { waitForStableVisuals } from './support/visuals';
 
 // ADR 0046 (card D2C92F5A): what an agent did through MCP carries a small agent symbol on the card and on the activity
 // entry; what the person did in the browser does not. Real backend, real OAuth connection, real MCP calls.
@@ -36,7 +26,7 @@ async function shot(name: string) {
 	for (const scheme of ['light', 'dark'] as const) {
 		await page.emulateMedia({ colorScheme: scheme });
 		// The scheme switch starts colour transitions; the picture is only true after they have ended.
-		await settleVisuals(page);
+		await waitForStableVisuals(page);
 		await page.screenshot({ path: join(SHOTS, `${name}-${scheme}.png`), animations: 'disabled' });
 	}
 	await page.emulateMedia({ colorScheme: 'light' });

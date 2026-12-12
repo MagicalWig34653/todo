@@ -3,15 +3,7 @@ import { signedInPage } from './support/session';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-/** Let resize/theme/scroll rendering and finite CSS transitions finish before measuring or recording the layout. */
-async function settleLayout(page: Page) {
-	await page.evaluate(async () => {
-		await document.fonts.ready;
-		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-		await Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined)));
-	});
-}
-
+import { waitForStableVisuals } from './support/visuals';
 
 // Needs a fresh backend database. Run on its own:
 //   npx playwright test e2e/repo-line-stability.spec.ts --project=chromium   (also --project=firefox / webkit)
@@ -121,7 +113,7 @@ for (const vp of [
 		// only shifts caused by later background refreshes count.
 		await page.request.post('/v1/tasks', { ...json, data: { projectID: project.id, title: 'Erste Karte' } });
 		await expect(page.getByTestId('cc-board').getByText('Erste Karte')).toBeVisible({ timeout: 15_000 });
-		await settleLayout(page);
+		await waitForStableVisuals(page);
 		await page.evaluate(() => {
 			const armedProbe = (window as unknown as { __probe: { armed: boolean; armedAt: number } }).__probe;
 			armedProbe.armedAt = performance.now();
@@ -139,7 +131,7 @@ for (const vp of [
 		}
 		// Let the last refresh settle.
 		await expect(page.getByTestId('cc-board').getByText(`Hintergrund ${i}`, { exact: true })).toBeVisible({ timeout: 15_000 });
-		await settleLayout(page);
+		await waitForStableVisuals(page);
 		const p = await probe();
 		console.log(`PROBE ${PHASE} ${test.info().project.name} ${vp.name}: ${JSON.stringify({ lsSupported: p.lsSupported, cls: Number(p.cls.toFixed(4)), shifts: p.shifts.length, loadingSeen: p.loadingSeen, mounts: p.mounts, jumps: p.jumps.length })}`);
 		console.log(`JUMPS ${vp.name}: ${JSON.stringify(p.jumps.slice(0, 10))}`);

@@ -4,15 +4,7 @@ import { clearMocks, installMocks, setMocks } from './support/fetchMock';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-
-/** Let resize/theme/scroll rendering and finite CSS transitions finish before measuring or recording the layout. */
-async function settleLayout(page: Page) {
-	await page.evaluate(async () => {
-		await document.fonts.ready;
-		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-		await Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined)));
-	});
-}
+import { waitForStableVisuals } from './support/visuals';
 
 // Needs a fresh backend database. Run on its own:
 //   npx playwright test e2e/pipeline-retry.spec.ts --project=chromium   (also --project=firefox / webkit)
@@ -341,11 +333,11 @@ for (const [label, size] of [['desktop', { width: 1280, height: 900 }], ['mobile
 			for (const [file, id] of [['wiederholen', tasks.shot], ['aus', tasks.off], ['rollen', tasks.roles]] as const) {
 				await open(id);
 				await noOverflow(`${label} ${scheme} ${file}`);
-				await settleLayout(page);
+				await waitForStableVisuals(page);
 				await page.screenshot({ path: `${SHOTS}/karte-${file}-${label}-${name}.png` });
 			}
 			await open(tasks.zero);
-			await settleLayout(page);
+			await waitForStableVisuals(page);
 			await page.screenshot({ path: `${SHOTS}/karte-erschoepft-${label}-${name}.png` });
 		}
 		await page.emulateMedia({ colorScheme: 'light' });

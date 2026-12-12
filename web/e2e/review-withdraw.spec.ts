@@ -1,15 +1,7 @@
 import { expect, request, test, type APIRequestContext, type Page } from '@playwright/test';
 import { connect, mcp as mcpTool, type Connection } from './support/oauth';
 import { signedInPage } from './support/session';
-
-/** Let resize/theme/scroll rendering and finite CSS transitions finish before measuring or recording the layout. */
-async function settleLayout(page: Page) {
-	await page.evaluate(async () => {
-		await document.fonts.ready;
-		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-		await Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined)));
-	});
-}
+import { waitForStableVisuals } from './support/visuals';
 
 // Card 6515CAFA: an open review does not stay pending when its card is settled. A real agent connection (OAuth) requests the
 // review through MCP; then (i) the person sets the card done in the PWA, (ii) the agent sets it done with update_task, (iii)
@@ -70,7 +62,7 @@ async function pictures(name: string) {
 	for (const scheme of ['light', 'dark'] as const) {
 		await page.emulateMedia({ colorScheme: scheme });
 		await result().scrollIntoViewIfNeeded();
-		await settleLayout(page);
+		await waitForStableVisuals(page);
 		await page.screenshot({ path: `${dir}/${name}-${test.info().project.name}-${scheme === 'light' ? 'hell' : 'dunkel'}.png` });
 	}
 	await page.emulateMedia({ colorScheme: null });

@@ -1,4 +1,5 @@
 import type { Page, Request } from '@playwright/test';
+import { waitForStableVisuals } from '../../web/e2e/support/visuals';
 
 const pending = new WeakMap<Page, Set<Request>>();
 
@@ -36,11 +37,7 @@ export async function waitForView(page: Page) {
 
 /** Wait for fonts, finite UI transitions and scrolling; never wait for infinite pulse indicators. */
 export async function waitForLayout(page: Page) {
-	await page.evaluate(() => document.fonts.ready.then(() => undefined));
-	await page.waitForFunction(() => document.getAnimations().every((animation) =>
-		animation.effect?.getComputedTiming().iterations === Infinity ||
-		(animation.playState !== 'running' && !animation.pending)
-	));
+	await waitForStableVisuals(page);
 	await page.evaluate(() => new Promise<void>((resolve) => {
 		let previous = '';
 		let stableFrames = 0;

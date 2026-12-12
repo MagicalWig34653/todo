@@ -5,15 +5,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { signedInPage } from './support/session';
 import { makePdf } from './support/pdf';
-
-/** Let resize/theme/scroll rendering and finite CSS transitions finish before measuring or recording the layout. */
-async function settleLayout(page: Page) {
-	await page.evaluate(async () => {
-		await document.fonts.ready;
-		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-		await Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined)));
-	});
-}
+import { waitForStableVisuals } from './support/visuals';
 
 // Card 4667F414: a review names the attachments to look at; the others stay reachable but folded away.
 // Against the real backend with a fresh database: scripts/web-check.sh review-attachments
@@ -254,7 +246,7 @@ for (const width of [390, 1280]) {
 			const phone = width === 390;
 			const size = phone ? 'handy' : 'computer';
 			const shot = async (scene: string) => {
-				await settleLayout(page);
+				await waitForStableVisuals(page);
 				await noOverflow();
 				await page.screenshot({ path: `${SHOTS}/${scene}-${size}-${name}.png` });
 			};

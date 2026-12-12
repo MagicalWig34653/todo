@@ -1,16 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
-
-/** Let resized/themed content paint and finish finite UI transitions before measuring or recording it. */
-async function settleVisuals(page: import('@playwright/test').Page) {
-	await page.evaluate(async () => {
-		await document.fonts.ready;
-		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-	});
-	await expect.poll(() => page.evaluate(() => document.getAnimations().filter((animation) =>
-		animation.playState === 'running' && Number.isFinite(Number(animation.effect?.getComputedTiming().endTime))
-	).length), { message: 'finite UI animations have finished' }).toBe(0);
-}
+import { waitForStableVisuals } from './support/visuals';
 
 // Card 5E80AD8D (builds on the bundles of card E0BAE513): the agent withdraws its own open deletion requests. Needs a fresh backend database (bootstrap happens here). Run on its own:
 //   npx playwright test e2e/action-request-withdraw.spec.ts --project=chromium
@@ -63,7 +53,7 @@ async function shot(name: string) {
 		await page.setViewportSize({ width: w, height: h });
 		for (const scheme of ['light', 'dark'] as const) {
 			await page.emulateMedia({ colorScheme: scheme });
-			await settleVisuals(page);
+			await waitForStableVisuals(page);
 			await page.screenshot({ path: `${SHOTS}/${name}-${size}-${scheme}.png`, animations: 'disabled' });
 		}
 	}

@@ -1,17 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signedInPage } from './support/session';
 import { createHash } from 'node:crypto';
-
-/** Let resized/themed content paint and finish finite UI transitions before measuring or recording it. */
-async function settleVisuals(page: import('@playwright/test').Page) {
-	await page.evaluate(async () => {
-		await document.fonts.ready;
-		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-	});
-	await expect.poll(() => page.evaluate(() => document.getAnimations().filter((animation) =>
-		animation.playState === 'running' && Number.isFinite(Number(animation.effect?.getComputedTiming().endTime))
-	).length), { message: 'finite UI animations have finished' }).toBe(0);
-}
+import { waitForStableVisuals } from './support/visuals';
 
 // Server answers in the card chat through its own Claude API connection (ADR 0049, card A3402FAD). Needs a fresh backend with
 // ANTHROPIC_API_KEY=e2e-test-key and ANTHROPIC_BASE_URL=http://127.0.0.1:18089 and the API stand-in on that port (no real call):
@@ -85,7 +75,7 @@ async function shot(name: string, width: number, scheme: 'light' | 'dark', focus
 	});
 	// The card dialog scrolls on its own: bring the server answer into view.
 	if (focus) await page.getByTestId('card-dialog').getByText(focus).last().scrollIntoViewIfNeeded();
-	await settleVisuals(page);
+	await waitForStableVisuals(page);
 	// Whole page: a viewport as tall as the page, so the fixed tab bar sits below the content instead of over it (B13).
 	// The settings list scrolls on its own: make room for all of it, too (f-b9ea9a80 B6).
 	if (!top)
@@ -100,7 +90,7 @@ async function shot(name: string, width: number, scheme: 'light' | 'dark', focus
 				})
 			)
 		});
-	await settleVisuals(page);
+	await waitForStableVisuals(page);
 	await page.screenshot({ path: `${SHOTS}/${name}-${width}-${scheme}.png` });
 }
 
@@ -132,7 +122,7 @@ async function contrastOf(testid: string) {
 async function expectReadable(testid: string) {
 	for (const s of ['light', 'dark'] as const) {
 		await page.emulateMedia({ colorScheme: s });
-		await settleVisuals(page);
+		await waitForStableVisuals(page);
 		expect.soft(await contrastOf(testid), `${testid} ${s}`).toBeGreaterThanOrEqual(4.5);
 	}
 	await page.emulateMedia({ colorScheme: 'light' });
@@ -279,7 +269,7 @@ test('an unclear message is handed over: no server answer, the writer sees it', 
 	await composer.scrollIntoViewIfNeeded();
 	// The chat history scrolls on its own: to its end, so the actions of the last message show too.
 	await dialog.getByTestId('chat-history').evaluate((el) => el.scrollTo(0, el.scrollHeight));
-	await settleVisuals(page);
+	await waitForStableVisuals(page);
 	await expect(composer).toBeInViewport();
 	await expect(dialog.getByTestId('comment').last().getByRole('button', { name: 'Löschen' })).toBeInViewport();
 	const onTop = await composer.evaluate((el) => {
@@ -290,7 +280,7 @@ test('an unclear message is handed over: no server answer, the writer sees it', 
 	expect(onTop, 'composer covered by another element at 390').toBe(true);
 	if (SHOTS) for (const s of ['light', 'dark'] as const) {
 		await page.emulateMedia({ colorScheme: s });
-		await settleVisuals(page);
+		await waitForStableVisuals(page);
 		await page.screenshot({ path: `${SHOTS}/assistant-chat-end-390-${s}.png` });
 	}
 	await page.emulateMedia({ colorScheme: 'light' });
@@ -335,13 +325,13 @@ test('usage page warns from 80 % of the monthly limit', async () => {
 	// 390: the last field and the save button stay reachable above the bottom tab bar when scrolled to the end.
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-	await settleVisuals(page);
+	await waitForStableVisuals(page);
 	const save = await page.getByTestId('assistant-save').boundingBox();
 	const bar = await page.locator('nav.fixed.bottom-0').boundingBox();
 	expect(save && bar && save.y + save.height <= bar.y, `save button ${JSON.stringify(save)} hidden by tab bar ${JSON.stringify(bar)}`).toBe(true);
 	if (SHOTS) for (const s of ['light', 'dark'] as const) {
 		await page.emulateMedia({ colorScheme: s });
-		await settleVisuals(page);
+		await waitForStableVisuals(page);
 		await page.screenshot({ path: `${SHOTS}/assistant-usage-end-390-${s}.png` });
 	}
 });

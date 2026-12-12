@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { waitForLiveChange } from './support/liveRefresh';
 
 // Needs a fresh backend database (bootstrap happens here). Run on its own:
 //   npx playwright test e2e/ui-lists.spec.ts --project=chromium
@@ -34,17 +35,18 @@ test('quick add keeps the typed text when projects change in the background', as
 	await page.setViewportSize({ width: 1280, height: 800 });
 	const project = await (await page.request.post('/v1/projects', { ...json, data: { name: 'Listenprojekt' } })).json();
 	projectID = project.id;
+	await page.clock.install();
 	await page.goto('/today');
 	await expect(page.getByTestId('project-item').getByRole('button', { name: 'Listenprojekt', exact: true }).first()).toBeVisible();
-	await page.clock.install();
 	await page.keyboard.press('q');
 	const input = page.getByTestId('quick-add').getByLabel('Titel', { exact: true });
 	await input.fill('Entwurf bleibt erhalten');
-	await page.request.post('/v1/projects', { ...json, data: { name: 'Hintergrundprojekt' } });
+	const liveChange = waitForLiveChange(page);
+	expect((await page.request.post('/v1/projects', { ...json, data: { name: 'Hintergrundprojekt' } })).ok()).toBeTruthy();
+	await liveChange;
 	// Live refresh is deferred while a dialog is open. Exercise the poll/defer timers and check the draft survives.
 	await page.clock.runFor(6_000);
 	await expect(input).toHaveValue('Entwurf bleibt erhalten');
-	await page.clock.resume();
 	await page.keyboard.press('Escape');
 	// After closing, the deferred refresh runs; reopening starts with a clean field and the new project is selectable.
 	await expect(page.getByTestId('project-item').getByRole('button', { name: 'Hintergrundprojekt', exact: true }).first()).toBeVisible({ timeout: 20_000 });
