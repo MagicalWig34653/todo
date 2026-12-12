@@ -54,11 +54,15 @@ test('a project list refresh fetches the board exactly once', async () => {
 	test.setTimeout(90_000);
 	const project = await createProject('Board einmal');
 	let version = (project as unknown as { version: number }).version;
+	const initialBoard = page.waitForResponse((response) => {
+		const url = new URL(response.url());
+		return url.pathname === '/v1/command-center' && url.searchParams.get('projectID') === project.id && url.searchParams.get('limit') !== '1' && response.ok();
+	});
 	await page.goto(`/project/${project.id}`);
 	await page.getByTestId('project-tab-overview').click();
 	await expect(page.getByTestId('cc-board')).toBeVisible();
-	// Let the first load, the prefs and any startup refresh settle before counting.
-	await page.waitForTimeout(3_000);
+	// Finish the initial board response before counting background refreshes.
+	await (await initialBoard).finished();
 	// The project list answers later than the board (slow list, large account): the refreshed project object then arrives
 	// after the live refresh of the board has finished, so a second board request cannot be merged with the first one.
 	await page.route('**/v1/projects', async (route) => {
@@ -74,6 +78,7 @@ test('a project list refresh fetches the board exactly once', async () => {
 		expect(patch.ok(), `rename ${patch.status()}`).toBeTruthy();
 		version = ((await patch.json()) as { version: number }).version;
 		await expect(page.getByTestId('project-item').getByRole('button', { name: renamed, exact: true }).first()).toBeVisible({ timeout: 15_000 });
+		// Negative observation window: catch a duplicate board read after the delayed project list arrives.
 		await page.waitForTimeout(2_500);
 		counter.stop();
 		expect(counter.seen, `board requests in round ${round}: ${counter.seen.join(' | ')}`).toHaveLength(1);

@@ -57,7 +57,10 @@ async function coldOpen(browser: Browser, slow: Record<string, number> = {}) {
 	await expect
 		.poll(async () => page.evaluate(() => (window as unknown as { __log: string[] }).__log.filter((p) => p === '/v1/capabilities').length), { timeout: 15_000, message: 'live refresh starts after the first content' })
 		.toBeGreaterThan(0);
-	await page.waitForTimeout(1500);
+	await expect.poll(() => page.evaluate((paths) => {
+		const log = (window as unknown as { __log: string[] }).__log;
+		return paths.every((path) => log.includes(path)) && log.some((path) => path.endsWith('/deploy-targets'));
+	}, DEFERRED), { timeout: 15_000, message: 'all deferred reads have started' }).toBe(true);
 	const { log, atContent } = await page.evaluate(() => {
 		const w = window as unknown as { __log: string[]; __atContent: number };
 		return { log: w.__log, atContent: w.__atContent };

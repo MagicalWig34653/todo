@@ -47,7 +47,8 @@ async function upperAndLower(a: Locator, b: Locator): Promise<[Locator, Locator]
 /** Records the watched card's top edge on every frame and every layout shift, from now on for `ms`. */
 async function record(watched: Locator, ms = 2500) {
 	await watched.evaluate((el, ms) => {
-		const w = window as unknown as { __tops: number[]; __shifts: { value: number; recent: boolean }[] };
+		const w = window as unknown as { __recordingDone: boolean; __tops: number[]; __shifts: { value: number; recent: boolean }[] };
+		w.__recordingDone = false;
 		w.__tops = [];
 		w.__shifts = [];
 		new PerformanceObserver((list) => {
@@ -57,14 +58,15 @@ async function record(watched: Locator, ms = 2500) {
 		const step = () => {
 			w.__tops.push(el.getBoundingClientRect().top);
 			if (performance.now() - t0 < ms) requestAnimationFrame(step);
+			else w.__recordingDone = true;
 		};
 		requestAnimationFrame(step);
 	}, ms);
 }
 async function movement() {
-	await page.waitForTimeout(2700);
+	await page.waitForFunction(() => (window as unknown as { __recordingDone: boolean }).__recordingDone);
 	const { tops, shifts } = await page.evaluate(() => {
-		const w = window as unknown as { __tops: number[]; __shifts: { value: number; recent: boolean }[] };
+		const w = window as unknown as { __recordingDone: boolean; __tops: number[]; __shifts: { value: number; recent: boolean }[] };
 		return { tops: w.__tops, shifts: w.__shifts };
 	});
 	const steps = tops.slice(1).map((y, i) => Math.abs(y - tops[i]));
