@@ -66,9 +66,10 @@ Stationen (unverändert aus dem echten Ablauf, Quelle Regeln und Runde des Orche
 **Ein Wort je Sache** (behebt Befunde 2, 4, 7, 9, 12 der Abnahme):
 
 - **hängt** = ein einzelner Eintrag kommt nicht weiter. Das Urteil und der Grund kommen vom Orchestrator.
-- **Stau** = an einer Station hängt mindestens ein Eintrag, oder der Orchestrator meldet für die Station einen Stau. Die Station wird gelb und nennt Zahl und älteste Dauer: „Stau · 3 hängen · seit 7 Tagen“.
+- **Stau** = an einer Station hängt mindestens ein Eintrag, oder der Orchestrator meldet für die Station einen Stau. Die Station wird gelb und nennt Zahl und älteste Dauer: „Stau · 3 hängen · seit 7 Tagen“. Das gilt für jede Station, auch für „In Arbeit“: Hängt ein Platz, wird der Kopf „In Arbeit“ gelb („Stau · 1 hängt · seit 52 min“). Die Kachel „Hängt“ nennt die Stationen beim Namen („an 3 Stationen: In Arbeit, Version, Im Einsatz“); gelb sind genau diese. Am Handy steht dieselbe Angabe als Zeile „Hängt an“ direkt unter den Zahlen, ein Tippen rollt zur Station.
 - **wartet** = ruht mit Grund. Liegt der Grund bei dir, heißt es „wartet auf dich“ und ist blau.
 - Oben wird jeder Eintrag genau einmal gezählt: **unterwegs = laufen + warten + hängen**. Die Rechnung steht sichtbar in der ersten Kachel. Links zählen Karten, rechts Versionen.
+- „warten“ und „Wartet auf dich“ sind verschiedene Mengen und werden deshalb aufgeschlüsselt: erste Kachel „4 warten (3 auf dich, 1 auf anderes) + 5 hängen (1 auf dich)“, Kachel „Wartet auf dich 4 · 3 warten + 1 hängt“. So ist ablesbar, dass das hängende Update bei dir liegt und eine wartende Karte nicht.
 - Eine Warnfarbe (gelb, Token `--warning`) für alles, was hängt. Blau nur für „wartet auf dich“ und „neu“.
 
 ## 4. Zwei Sichten
@@ -162,7 +163,7 @@ Gezählt im Prototyp (Beispieldaten), Computer. Am Handy gilt dasselbe; statt de
 |---|---|---|---|---|
 | Was läuft gerade? | Kachel „Läuft 7“; drehende Kreispfeile an Platz 1, 2, 4 mit Projekt, Titel und Satz; Test, Abnahme, Einbau mit Zahl | **0** (Liste aller: 1) | Kachel „Läuft 2“; Kasten „Vereinsseite · Fotos vom Herbstfest einbauen“ mit Satz und Punkten | **0** |
 | Wo steht meine Sache X? | Steht sie auf einem Platz oder vorn in Bereit: direkt lesbar. Sonst Namen in „Karte suchen“ tippen, der Treffer nennt die Station | **0** (sichtbar) oder **Tippen, 0** ; mit Weg auf der Linie: 2 | Bei zwei Projekten ist alles im Diagramm oder eine Station tiefer | **0** bis **1** |
-| Was hängt und warum? | Kachel „Hängt 5 · an 3 Stationen“; Platz 5 und zwei Stationen gelb mit Dauer. Grund je Eintrag: Kachel „Hängt“ | **0** für was und wo, **1** für warum | Kachel „Hängt 1“, Station „Wird geprüft“ gelb. Grund und „du musst nichts tun“: Kachel „Hängt“ | **0** / **1** |
+| Was hängt und warum? | Kachel „Hängt 5 · an 3 Stationen: In Arbeit, Version, Im Einsatz“; diese drei Stationen und Platz 5 gelb mit Dauer; am Handy Zeile „Hängt an“ unter den Zahlen. Grund je Eintrag: Kachel „Hängt“ | **0** für was und wo, **1** für warum | Kachel „Hängt 1“, Station „Wird geprüft“ gelb. Grund und „du musst nichts tun“: Kachel „Hängt“ | **0** / **1** |
 | Muss ich etwas tun? | Kachel „Wartet auf dich 4“; rechts die vier Einträge mit Frage oder Grund | **0** (zum Beantworten: 2) | Kachel „Wartet auf dich 2“; rechts beide Einträge mit der Frage | **0** |
 | Was ist seit gestern passiert? | Kachel „Neu 14“, blaue Punkte im Diagramm, Liste rechts mit Uhrzeit (unter „Wartet auf dich“, bei vier Einträgen dort erst nach Rollen in der Spalte) | **0** (ganze Liste groß: 1; als Film: 1) | Kachel „Neu 5“, Liste rechts | **0** |
 
@@ -224,19 +225,64 @@ Frage 2 der ersten Fassung (Aufbau) hat Lino entschieden: Richtung A. Die übrig
 | # | Befund (kurz) | Behoben oder begründet | Beleg |
 |---|---|---|---|
 | 1 | Inspirationsbild nicht aufgegriffen | Richtung A baut auf dem Bild auf: benannte Karten im Fluss, Verzweigung auf Plätze, Tor mit Person, Rückweg. Kapitel 2 nennt, was übernommen ist und was nicht | Kapitel 2; Prototyp; `bilder/lino-uebersicht-desktop-dunkel.png` |
-| 2 | Skizzen widersprechen den Stau-Regeln | Eine Regel (Kapitel 3). Der Prototyp leitet Farbe, Stationszahl und Kopfzahl aus denselben Einträgen ab; ein hängender Eintrag macht seine Station immer gelb. Beispiel „Frist vorbei“ bei 14 Plätzen | Kapitel 3; `pruefung.mjs` Abschnitt 1; `bilder/lino-14-plaetze-desktop-hell.png` |
+| 2 | Skizzen widersprechen den Stau-Regeln | Eine Regel (Kapitel 3). Der Prototyp leitet Farbe, Stationszahl und Kopfzahl aus denselben Einträgen ab; ein hängender Eintrag macht seine Station immer gelb. In der Fassung 3df0a30b stimmte das für „In Arbeit“ nicht (Abnahme f-1232c185 Befund 1); jetzt wird auch „In Arbeit“ gelb | Kapitel 3; `pruefung.mjs` Abschnitt 1 (gelbe Stationen = Zahl in der Kachel); `bilder/lino-uebersicht-desktop-hell.png`, `bilder/lino-14-plaetze-desktop-hell.png` |
 | 3 | „bei dir: noch nie“ falsch | Entfällt. Alle Inhalte sind Beispiele und oben so gekennzeichnet; für Todolino steht eine laufende TestFlight-Version. Regel: ohne Meldung „Noch keine Meldung“, nie eine geratene Angabe | Kapitel 5 und 10; Prototyp, Station „Im Einsatz“ |
-| 4 | Kopfzeile zählt einmal Stationen, einmal Projekte | Eine Zählweise: Einträge, jeder einmal. „Hängt 5 · an 3 Stationen“ | Kapitel 3; Kacheln im Prototyp |
-| 5 | Wartende fehlen in der Summe | „unterwegs = laufen + warten + hängen“ steht als Rechnung in der ersten Kachel | Prototyp; `pruefung.mjs` |
+| 4 | Kopfzeile zählt einmal Stationen, einmal Projekte | Eine Zählweise: Einträge, jeder einmal. „Hängt 5 · an 3 Stationen: In Arbeit, Version, Im Einsatz“ | Kapitel 3; Kacheln im Prototyp |
+| 5 | Wartende fehlen in der Summe | „unterwegs = laufen + warten + hängen“ steht als Rechnung in der ersten Kachel, „warten“ aufgeschlüsselt nach „auf dich“ und „auf anderes“ | Prototyp; `pruefung.mjs` |
 | 6 | „Wartet auf dich“ geht unter | Eigene Kachel, Knopf, Liste rechts ohne Klick, blaue Marke an jeder betroffenen Station; zählt Fragen, Reviews und Updates | Kapitel 3 und 8; `pruefung.mjs` vergleicht die vier Stellen |
 | 7 | „Hängt“ und „Stau“ nicht abgegrenzt | Definiert: hängt = Eintrag, Stau = Station | Kapitel 3 |
-| 8 | Bildnummern ohne Gegenstück, „Hier prüfen“ fehlt | Neue Bilder ohne Nummern-Legende; im PDF hat jedes Bild die Zeile „Hier prüfen: …“ | PDF |
+| 8 | Bildnummern ohne Gegenstück, „Hier prüfen“ fehlt | Neue Bilder ohne Nummern-Legende; im PDF hat jedes Bild die Zeile „Hier prüfen: …“. Für die Bilder an der Karte steht die Prüfzeile im Bildtitel (Inventar) und in der Tabelle unten | PDF; Abschnitt „Bilder“ unten |
 | 9 | „Abstellgleis“ und „Nebengleis“ | Ein Wort: „Wartet“ | Prototyp, Kapitel 3 |
 | 10 | „Alle Skizzen auch dunkel“ stimmte nicht | Alle vier Übersichten (Lino, Vaty, Computer, Handy) gibt es hell und dunkel; der Prototyp schaltet jede Ansicht um | `bilder/*-hell.png`, `*-dunkel.png` |
 | 11 | Fußnote ordnet die Test-Zahl nicht zu | Alle Zahlen sind Beispiele, einheitlich gekennzeichnet („Prototyp · alle Inhalte sind Beispiele“) | Prototyp, PDF Seite 1 |
 | 12 | Punkt orange statt rot, Marke gelb neben rot | Eine Warnfarbe für alles, was hängt | Kapitel 3; Prototyp |
 
 Die alten Skizzen (Varianten B und C, Plätze danach, Zustände) und ihr Skript sind entfernt; sie stehen im Commit 121cb74f.
+
+### Abnahme f-1232c185 (12.12., „Needs changes“): Befund → Beleg
+
+| # | Befund (kurz) | Behoben oder begründet | Beleg |
+|---|---|---|---|
+| 1 | „Hängt 5 · an 3 Stationen“, gelb nur 2; „In Arbeit“ nie mit Stau-Hinweis | Der Kopf „In Arbeit“ wird gelb und nennt Zahl und Dauer, sobald ein Platz hängt (auch bei 14 Plätzen: „2 hängen“). Die Kachel nennt die Stationen beim Namen | `prototyp/index.html` (`renderStage`, `renderHead`); `pruefung.mjs`: „Kachel Hängt nennt n Stationen, gelb sind ebenso viele“ in allen 8 Kombinationen; `bilder/lino-uebersicht-desktop-hell.png` |
+| 2 | 13 von 22 Bildern ohne Prüfzeile; Thema bei Stau und reduzierter Bewegung nicht markiert | Jedes Bild hat eine Prüfzeile (Tabelle unten, gleichlautend als Bildtitel im Inventar für die Karte). In den zwei Bildern ist das Thema mit einem gestrichelten Rahmen und „Hier prüfen“ markiert (nur im Bild, nicht im Prototyp) | Abschnitt „Bilder“; `bilder/bewegung-stau-desktop-hell.png`, `bilder/bewegung-reduziert-desktop-hell.png`; `berichte/pipeline-endfassung/inventar.md` |
+| 3 | „4 warten“ und „4 Wartet auf dich“ meinen Verschiedenes | Beide Kacheln schlüsseln auf: „4 warten (3 auf dich, 1 auf anderes) + 5 hängen (1 auf dich)“ und „Wartet auf dich 4 · 3 warten + 1 hängt“ | Kapitel 3; `pruefung.mjs`: „warten ist aufgeschlüsselt …“ |
+| 4 | Titel und Satz an den Plätzen bei 1280 px abgeschnitten | Titel und Satz brechen um, nichts wird gekürzt (auch am Handy keine Kürzung auf zwei Zeilen mehr) | `pruefung.mjs`: „Titel und Satz an den Plätzen nicht abgeschnitten“; `bilder/lino-uebersicht-desktop-hell.png` |
+| 5 | Handy: „Wo hängt es“ 1,7 Bildschirme unter den Kacheln | Zeile „Hängt an: In Arbeit · 1, Version · 3, Im Einsatz · 1“ direkt unter den Zahlen, auf dem ersten Bildschirm; Tippen rollt zur Station. Bereit zeigt am Handy zwei statt drei Karten. **Begründet bleibt:** Die ganze Strecke passt weiter nicht auf einen Bildschirm wie in Astras Bild, weil Titel und Satz je Platz dazugekommen sind (Hauptziel „mehr Überblick“) | `pruefung.mjs`: „Zeile Hängt an … auf dem ersten Bildschirm“ (unter 844 px, Tippziel 44 px); `bilder/lino-uebersicht-handy-hell.png` |
+| 6 | PDF nennt die Zustände Laden, Fehler, veraltet, beschreibt sie aber nicht | PDF Seite 6 hat die Tabelle „Zustände“ (leer, Laden, veraltet, Fehler, ohne Meldung) | PDF Seite 6 |
+| 7 | Stufe 2 Platz: zwei Zeitangaben in einer Zeile | „hängt seit 52 min · Platz belegt seit 20 Std.“ | Prototyp, Klick auf Platz 5 |
+| 8 | Schranke fehlt in der Legende | Legende: „❘❘ Tor: öffnet sich mit der Freigabe“ | `bilder/lino-uebersicht-desktop-hell.png` |
+| 9 | Vorführung „Stau · 5 warten“ ohne hängenden Eintrag | Bleibt, begründet: Das ist der zweite Fall der Regel (der Orchestrator meldet den Stau für die Station) | Kapitel 3 |
+| 10, 11 | Vorführleiste verdeckt unten, Umschalter unter 44 px | Bleibt, begründet: Die Leiste ist Werkzeug der Vorschau, gehört nicht zur App und ist einklappbar | – |
+| 12 | PDF-Bewegungstabelle ohne Auslöser und „reduziert“ | Bleibt, begründet: Die volle Tabelle steht in Kapitel 6; im PDF kostet sie die Seite, die jetzt die Zustände braucht | Kapitel 6 |
+
+### Bilder: was je Bild zu prüfen ist
+
+| Bild (`design/pipeline-ablaufdiagramm/bilder/`) | Zeigt | Hier prüfen |
+|---|---|---|
+| `lino-uebersicht-desktop-dunkel.png` | Übersicht Lino, Computer, dunkel | Siehst du ohne Klick, was läuft, was hängt (drei gelbe Stationen, auch „In Arbeit“) und was auf dich wartet? |
+| `lino-uebersicht-desktop-hell.png` | Übersicht Lino, Computer, hell | Nennt die Kachel „Hängt“ dieselben drei Stationen, die gelb sind? Sind Titel und Satz an jedem Platz ganz lesbar? |
+| `lino-diagramm-handy-hell.png` | Diagramm Lino, Handy 390 px, hell | Läuft die Linie ohne Lücke von Bereit in die Plätze, und sind die Texte an den Plätzen lesbar? |
+| `lino-diagramm-handy-dunkel.png` | Diagramm Lino, Handy 390 px, dunkel | Sind Gelb (Stau) und Blau (wartet auf dich) auch dunkel klar zu unterscheiden? |
+| `lino-uebersicht-handy-hell.png` | Ganze Seite Lino, Handy, hell | Steht direkt unter den Zahlen die Zeile „Hängt an“ mit allen drei Stationen? |
+| `vaty-uebersicht-desktop-hell.png` | Übersicht Vaty (wenig Betrieb), Computer, hell | Versteht Vaty jedes Wort, und ist die Seite mit zwei Projekten trotzdem nützlich? |
+| `vaty-uebersicht-desktop-dunkel.png` | Übersicht Vaty, Computer, dunkel | Ist „Wird geprüft“ als einzige Station gelb, passend zu „Hängt 1 · an 1 Station“? |
+| `vaty-diagramm-handy-hell.png` | Diagramm Vaty, Handy, hell | Kommt die Strecke ohne Platznummern und Technikwörter aus? |
+| `vaty-diagramm-handy-dunkel.png` | Diagramm Vaty, Handy, dunkel | Ist der eine hängende Eintrag dunkel genauso gut zu finden wie hell? |
+| `lino-stufe2-desktop-hell.png` | Stufe 2: Station Version geöffnet | Steht rechts je Version, seit wann sie hängt, warum und wer dran ist? |
+| `lino-stufe3-desktop-hell.png` | Stufe 3: einzelne Arbeit mit Herkunft jeder Angabe | Reichen dir diese Angaben zu einer Arbeit? Die Marken zeigen, woher jede kommt. |
+| `vaty-stufe3-handy-hell.png` | Stufe 3 in Vatys Sicht, Handy | Ist klar, was Vaty tun soll (ein Knopf „Ansehen und freigeben“)? |
+| `lino-verfolgen-desktop-hell.png` | Karte verfolgen | Hilft die dicke Linie mit Uhrzeiten bei „Wo steht meine Sache?“ |
+| `lino-14-plaetze-desktop-hell.png` | Viele Plätze (14), Computer | Bleiben die Plätze mit Problem groß, ist „In Arbeit“ gelb mit „Stau · 2 hängen“, und ist jeder kleine Platz erkennbar? |
+| `lino-14-plaetze-handy-hell.png` | Viele Plätze (14), Handy | Passen 14 Plätze in einen Rahmen mit einer Linie hinein und hinaus, ohne seitliches Scrollen? |
+| `bewegung-wechsel-desktop-hell.png` | Bewegung: Karte wandert | Ist am wandernden Schild lesbar, welche Arbeit gerade weitergeht? |
+| `bewegung-tor-desktop-dunkel.png` | Bewegung: Tor öffnet sich, dunkel | Erkennt man das grüne, offene Tor als „freigegeben“? |
+| `bewegung-zurueck-desktop-hell.png` | Bewegung: abgelehnt, Rückweg | Ist klar, dass die Karte auf der gestrichelten Linie zurück nach Bereit läuft? |
+| `bewegung-zurueck-handy-dunkel.png` | Bewegung: Rückweg am Handy, dunkel | Ist der Rückweg am rechten Rand am Handy zu sehen und beschriftet? |
+| `bewegung-stau-desktop-hell.png` | Bewegung: Stau an der Abnahme (im Bild markiert) | Am markierten Kasten: Wächst der Stapel, wird die Station gelb und nennt sie Zahl und Dauer? |
+| `bewegung-paket-desktop-dunkel.png` | Bewegung: Version als Paket, dunkel | Erkennt man, dass mehrere Karten zusammen als eine Version in den Einsatz gehen? |
+| `bewegung-live-desktop-hell.png` | Erfolgsfall: Version läuft bei dir | Ist bei „Im Einsatz“ eindeutig zu lesen, welche Version jetzt bei dir läuft? |
+| `bewegung-reduziert-desktop-hell.png` | Reduzierte Bewegung: Rahmen statt Flug (im Bild markiert) | Am markierten Kasten: Reicht der kurze Rahmen am Ziel als Ersatz für die Bewegung? |
+
 
 ## 13. Baustufen (unverändert, jede für sich nutzbar)
 
@@ -246,7 +292,7 @@ Die alten Skizzen (Varianten B und C, Plätze danach, Zustände) und ihr Skript 
 
 ## 14. Selbstabnahme (Soll/Ist) und Prüfung
 
-Prüfung: `~/Development/orchestrator/tools/sparsam node design/pipeline-ablaufdiagramm/pruefung.mjs` bedient den Prototyp in Chromium. Erster Lauf 237 grün, 2 rot (am Handy ragte eine wandernde Karte über den rechten Rand), nach der Korrektur 265 grün, 0 rot. Geprüft werden beide Sichten, hell und dunkel, 1280 und 390 px, 3/5/14 Plätze, alle Stationen und Plätze per Klick, die drei Stufen, Filter, Suche, Zeitraffer, Pause, Hintergrund-Tab, reduzierte Bewegung und die ganze Vorführung. Alle Bilder in `bilder/` und alle sechs PDF-Seiten wurden angesehen, dazu Einzelbilder aus beiden GIFs.
+Prüfung: `~/Development/orchestrator/tools/sparsam node design/pipeline-ablaufdiagramm/pruefung.mjs` bedient den Prototyp in Chromium. Erster Lauf 237 grün, 2 rot (am Handy ragte eine wandernde Karte über den rechten Rand), nach der Korrektur 265 grün, 0 rot. Nach der Abnahme f-1232c185: 299 grün, 0 rot, mit neuen Prüfungen für die Stau-Regel, die Aufschlüsselung von „warten“, ungekürzte Texte an den Plätzen und die Handy-Zeile „Hängt an“. Diese Prüfungen entstanden zusammen mit der Korrektur; den roten Zustand belegt der Abnahmebericht, nicht ein eigener roter Lauf. Geprüft werden beide Sichten, hell und dunkel, 1280 und 390 px, 3/5/14 Plätze, alle Stationen und Plätze per Klick, die drei Stufen, Filter, Suche, Zeitraffer, Pause, Hintergrund-Tab, reduzierte Bewegung und die ganze Vorführung. Alle Bilder in `bilder/` und alle sechs PDF-Seiten wurden angesehen, dazu Einzelbilder aus beiden GIFs.
 
 | Soll (Auftrag, Linos Wortlaut) | Ist |
 |---|---|

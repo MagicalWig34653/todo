@@ -8,6 +8,7 @@
 - Abnahme f-36cdba03 („Needs changes“): alle zwölf Befunde behoben oder begründet, Tabelle Befund → Beleg in Kapitel 12 des Konzepts.
 - Entschieden bzw. angenommen: Aufbau A (Lino). Als Annahme eingebaut und änderbar: Plätze behält nur die Kapazität, Strecke endet bei „Im Einsatz“, eigene Seite unter „Für dich“, zuerst nur ansehen. Die Entscheidung „Plätze-Seite als Lagebild“ (4.12.) gilt bis zum Bau weiter.
 - Offen: Der Orchestrator muss für die rechte Hälfte Station, Version, Einsatz und Stau melden (Konzept Kapitel 10, additiv in `contracts/seats.yaml`). Im Prototyp nicht gebaut: Laden, Fehler, veraltet, Plätze-Seite. Nicht bedient: Safari, Firefox, Screenreader.
+- Nachforderung Abnahme f-1232c185 (12.12., „Needs changes“, kein Blocker) umgesetzt: „In Arbeit“ wird bei hängendem Platz gelb und die Kachel „Hängt“ nennt die Stationen beim Namen; „warten“ aufgeschlüsselt (auf dich / auf anderes); Titel und Satz an den Plätzen ungekürzt; am Handy Zeile „Hängt an“ unter den Zahlen; PDF Seite 6 mit Tabelle der Zustände; Prüfzeile je Bild (Konzept Kapitel 12, Abschnitt „Bilder“), Thema in den Bildern Stau und reduzierte Bewegung markiert. Prüfung 299 grün / 0 rot. Begründet offen: die Strecke passt am Handy nicht auf einen Bildschirm.
 - Nächster Schritt: nach Linos Blick auf Prototyp und PDF Baukarten je Baustufe (Konzept Kapitel 13).
 
 ## 11.12.2026: Vollmacht nimmt neue Projekte automatisch auf (Karte `23CF1A21`, f-dfa0a4ec)

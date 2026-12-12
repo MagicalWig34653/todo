@@ -85,7 +85,8 @@
 
 - Station oder Platz: 1 Klick. Einzelne Arbeit: 2 Klicks, aus den Listen rechts 1 Klick.
 - Am Handy öffnen die Details bildschirmfüllend. „Schließen“ führt zurück.
-- *Ein Wort je Sache:* „hängt“ = eine einzelne Arbeit kommt nicht weiter. „Stau“ = an einer Station hängt etwas; sie wird gelb und nennt Zahl und Dauer. Oben gilt: unterwegs = laufen + warten + hängen.
+- *Ein Wort je Sache:* „hängt“ = eine einzelne Arbeit kommt nicht weiter. „Stau“ = an einer Station hängt etwas; sie wird gelb und nennt Zahl und Dauer, auch „In Arbeit“, wenn ein Platz hängt. Die Kachel „Hängt“ nennt die Stationen beim Namen.
+- Oben gilt: unterwegs = laufen + warten + hängen. „warten“ ist aufgeschlüsselt („3 auf dich, 1 auf anderes“), damit es nicht mit „Wartet auf dich“ verwechselt wird.
 
 #pagebreak()
 == Bewegung: was sich bewegt und was es bedeutet
@@ -131,7 +132,7 @@
   [Frage], [Du], [Klicks], [Vaty], [Klicks],
   [Was läuft gerade?], [Kachel „Läuft“, drehende Kreispfeile mit Projekt, Titel und Satz], [0], [Kachel „Läuft“, Kasten mit Titel, Satz und Punkten], [0],
   [Wo steht meine Sache?], [Auf einem Platz oder vorn in Bereit direkt lesbar; sonst Namen in „Karte suchen“ tippen], [0, sonst tippen], [Im Diagramm oder eine Station tiefer], [0 bis 1],
-  [Was hängt und warum?], [Kachel „Hängt“ und gelbe Stationen mit Dauer; der Grund steht in der Liste hinter der Kachel], [0 / 1], [genauso, mit dem Satz „du musst nichts tun“], [0 / 1],
+  [Was hängt und warum?], [Kachel „Hängt“ nennt die Stationen, sie sind gelb mit Dauer; am Handy Zeile „Hängt an“ unter den Zahlen. Der Grund steht in der Liste hinter der Kachel], [0 / 1], [genauso, mit dem Satz „du musst nichts tun“], [0 / 1],
   [Muss ich etwas tun?], [Kachel „Wartet auf dich“, rechts die Einträge mit der Frage], [0], [genauso], [0],
   [Was ist seit gestern passiert?], [Kachel „Neu“, blaue Punkte, Liste rechts (am Handy unter dem Diagramm)], [0; große Liste 1], [genauso], [0],
 )
@@ -160,10 +161,21 @@ Den Aufbau hast du gewählt. Die anderen vier Fragen der ersten Fassung sind so 
   [Auslösen], [Zuerst nur ansehen und zur Karte, Frage oder zum Review springen. „Sofort starten“ und „Nach vorn“ ziehen mit um], [mehr Knöpfe an Staus oder reine Anzeige],
 )
 
+== Zustände (beschrieben, im Prototyp nicht gebaut)
+
+#table(columns: (auto, 1fr),
+  [Zustand], [Was du siehst],
+  [Leer], [„Gerade ist nichts unterwegs.“ Leere Stationen zeigen „leer“. Vaty sieht zusätzlich, was zuletzt angekommen ist. (Im Prototyp über den Projektfilter zu sehen.)],
+  [Laden], [Platzhalter in der Größe der Stationen. Nichts springt, wenn die Daten kommen],
+  [Meldung veraltet], [Ab 15 Minuten ohne neue Meldung: „Letzter Stand 09:00“ statt „Stand“. Die Zahlen bleiben stehen, nichts bewegt sich],
+  [Fehler], [Ein Satz, was passiert ist. Der letzte Stand bleibt sichtbar, dazu der Knopf „Erneut versuchen“],
+  [Ohne Meldung für die rechte Hälfte], [Die Stationen stehen grau mit „Noch keine Meldung“, nicht mit 0],
+)
+
 == Stand und Grenzen
 
 - Geprüft: Das Prüfskript bedient den Prototyp im Browser, hell und dunkel, am Computer und mit 390 px, in beiden Sichten, mit ganzer Vorführung und mit reduzierter Bewegung.
-- Im Prototyp nur beschrieben, nicht gebaut: die Zustände Laden, Fehler und „Meldung veraltet“ sowie die Plätze-Seite.
+- Nicht gebaut: die Zustände aus der Tabelle oben und die Plätze-Seite. Am Handy braucht die Strecke gut zwei Bildschirme; wo es hängt, steht deshalb gleich unter den Zahlen.
 - Die Schrift im Prototyp ist die Systemschrift; in der App ist es Inter.
-- Alle Befunde der ersten Abnahme sind behoben oder begründet. Die Tabelle „Befund → Beleg“ steht im ausführlichen Konzept `docs/konzepte/pipeline-ablaufdiagramm.md`.
+- Alle Befunde beider Abnahmen sind behoben oder begründet. Die Tabelle „Befund → Beleg“ steht im ausführlichen Konzept `docs/konzepte/pipeline-ablaufdiagramm.md`.
 - Bauen in drei Schritten: erst die linke Hälfte aus vorhandenen Daten, dann die rechte Hälfte mit den neuen Meldungen, dann Zeitraffer, „Karte verfolgen“ und Vatys Sicht.

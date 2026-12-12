@@ -109,9 +109,15 @@ h1{font-size:28px;line-height:1.1;margin:0;letter-spacing:-.02em}
 .raute{width:20px;height:20px;margin:0 4px 0 3px;transform:rotate(45deg);border-radius:5px;background:var(--muted-foreground);display:grid;place-items:center;color:var(--background)}
 .raute svg{transform:rotate(-45deg);width:12px;height:12px}
 .node.me .raute{background:var(--ui-accent);color:var(--ui-accent-foreground)}
-.colh{display:flex;gap:8px;align-items:flex-start;justify-content:space-between}
+.colh{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;justify-content:space-between}
+.colh>*{flex:1 1 128px}
 .colh .hbtn{padding:4px 2px;min-height:36px;font-weight:700;font-size:15px}
 .colh .hbtn small{display:block;font-weight:500;font-size:12px;color:var(--muted-foreground)}
+.colh .hbtn{text-align:left;border:1px solid transparent;border-radius:var(--radius)}
+.colh .hbtn.warn{padding:4px 9px;background:var(--warning-soft);border-color:color-mix(in oklch,var(--warning) 55%,transparent)}
+.wo{display:none;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;font-size:12.5px;font-weight:650;color:var(--warning-ink)}
+.wo .chip{min-height:44px;background:var(--warning-soft);border-color:color-mix(in oklch,var(--warning) 55%,transparent);color:var(--warning-ink);font-weight:650}
+.wo .lbl{display:inline-flex;gap:4px;align-items:center}
 .side{border-style:dashed;box-shadow:none;background:transparent}
 .side .nhead{min-height:36px;padding:5px 9px}
 .side .nm{font-size:12.5px}
@@ -121,9 +127,9 @@ h1{font-size:28px;line-height:1.1;margin:0;letter-spacing:-.02em}
 .seat.free{border-style:dashed;box-shadow:none;background:transparent;color:var(--muted-foreground);min-height:44px}
 .seat.haengt{background:var(--warning-soft);border-color:color-mix(in oklch,var(--warning) 55%,transparent)}
 .seat.mewait{border-color:var(--ui-accent)}
-.seat .t1{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seat .t1{display:block;font-size:13px;line-height:1.3;overflow-wrap:anywhere}
 .seat .t1 b{font-weight:700}
-.seat .t2{display:block;font-size:12px;color:var(--muted-foreground);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seat .t2{display:block;font-size:12px;line-height:1.3;color:var(--muted-foreground);overflow-wrap:anywhere}
 .seat.haengt .t2{color:var(--warning-ink);font-weight:650}
 .seat.mewait .t2{color:var(--ui-accent-ink);font-weight:650}
 .seat .ndot{position:absolute;right:7px;top:7px}
@@ -231,6 +237,7 @@ h1{font-size:28px;line-height:1.1;margin:0;letter-spacing:-.02em}
   .sum .tile:first-child{grid-column:span 4;flex-direction:row;align-items:baseline;gap:8px;flex-wrap:wrap}
   .sum .tile:not(:first-child) small,.tile .lg{display:none}
   .tile span{font-size:11.5px;line-height:1.2}
+  .wo{display:flex}
   .top .seg button{min-height:32px;padding:4px 9px}
   .head{gap:8px}
   .work{grid-template-columns:minmax(0,1fr);gap:14px}
@@ -246,12 +253,12 @@ h1{font-size:28px;line-height:1.1;margin:0;letter-spacing:-.02em}
   .seat:not(.mini):not(.free){display:flex;flex-direction:column;align-items:center;text-align:center;gap:3px;padding:8px 5px;min-height:118px}
   .seat.free{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:118px;text-align:center}
   .seat .tx{width:100%}
-  .seat .t1{white-space:normal;font-size:11.5px;line-height:1.25;overflow-wrap:anywhere}
+  .seat .t1{font-size:11.5px;line-height:1.25}
   .seat .t1 b{display:block;font-size:12.5px}
   .seat .t1 .sepd{display:none}
   .colh .hbtn{max-width:42%}
   .colh .side{max-width:40%}
-  .seat .t2{white-space:normal;font-size:10.5px;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+  .seat .t2{font-size:10.5px;line-height:1.2}
   .bar{justify-content:center}.bar span{display:none}.bar i{max-width:14px}
   .rueck{transform:translate(-50%,-50%) rotate(90deg);font-size:11px;padding:1px 8px}
   .panel.hasdetail #ovw{display:block}
@@ -293,6 +300,7 @@ h1{font-size:28px;line-height:1.1;margin:0;letter-spacing:-.02em}
     <button class="btn link" id="plBtn">Plätze ↗</button>
   </div>
   <div class="sum" id="sum"></div>
+  <div class="wo" id="wo"></div>
   <div class="work">
     <div>
       <div class="note" id="note"></div>
@@ -586,7 +594,7 @@ function stNode(key){const S=state.S,C=S.cfg,c=C.st[key],it=items(key);const h=i
   const stk=key==='wartet'||key==='bereit'?'':n>=5?'stk3':n>=3?'stk2':n>=2?'stk1':'';
   const lab=`${c.n}: ${n} ${warn?', Stau':''}${me.length?', '+me.length+' warten auf dich':''}`;
   let cards='';
-  if(key==='bereit'&&it.length){const top=[...it].sort((a,b)=>(b.ref.nach||0)-(a.ref.nach||0)).slice(0,3);cards=`<div class="cards">${top.map(x=>`<button class="card ${state.trace&&state.trace!==x.id?'dim':''}" data-item="${x.id}"><b>${esc(pn(x.p))}${S.neu.has(x.id)?' <span class="dot"></span>':''}</b>${esc(x.title)}${x.ref.nach?' <span class="tag">· Nacharbeit</span>':''}</button>`).join('')}${n>top.length?`<span class="more">und ${n-top.length} weitere</span>`:''}</div>`}
+  if(key==='bereit'&&it.length){const top=[...it].sort((a,b)=>(b.ref.nach||0)-(a.ref.nach||0)).slice(0,mobile?2:3);cards=`<div class="cards">${top.map(x=>`<button class="card ${state.trace&&state.trace!==x.id?'dim':''}" data-item="${x.id}"><b>${esc(pn(x.p))}${S.neu.has(x.id)?' <span class="dot"></span>':''}</b>${esc(x.title)}${x.ref.nach?' <span class="tag">· Nacharbeit</span>':''}</button>`).join('')}${n>top.length?`<span class="more">und ${n-top.length} weitere</span>`:''}</div>`}
   return`<div class="node ${key==='wartet'?'side':''} ${warn?'warn':''} ${me.length&&!warn?'me':''} ${dim} ${fx} ${stk} ${selIs('st',key)?'sel':''}" data-key="${key}">${tb}<button class="nhead" data-st="${key}" aria-label="${esc(lab)}"><span><span class="nm">${icon?`<span class="ic">${icon}</span>`:''}${esc(c.n)} ${key==='einsatz'&&!n?'':`<span class="cnt">${n}</span>`}${neu?'<span class="neu"><span class="dot"></span>neu</span>':''}</span>${sub?`<span class="sb">${sub.startsWith('<')?sub:esc(sub)}</span>`:''}${flags}</span></button>${cards}</div>`}
 function renderStage(){const S=state.S,C=S.cfg,sv=seatsVis();mobile=MQ.matches;const lino=state.view==='lino';
   const n=sv.length;let mode='branch';if(n===0)mode='empty';else if(mobile?n>3:n>6)mode='frame';
@@ -598,11 +606,14 @@ function renderStage(){const S=state.S,C=S.cfg,sv=seatsVis();mobile=MQ.matches;c
   state.seatMode=mode;
   const run=sv.filter(s=>s.w&&wItem(s.w).status==='laeuft').length,busy=sv.filter(s=>s.w).length;
   const hsm=lino?`${busy} von ${S.slots} Plätzen belegt · ${run} ${run===1?'arbeitet':'arbeiten'}`:(busy?busy+(busy===1?' Sache':' Sachen'):'');
+  /* Stau-Regel wie an jeder Station: hängt ein Eintrag, wird die Station gelb und nennt Zahl und Dauer. */
+  const hg=sv.filter(s=>s.w&&wItem(s.w).status==='haengt').map(s=>s.w),hgOld=hg.length?Math.min(...hg.map(w=>w.hs??w.since)):0;
+  const hfl=hg.length?`<span class="flag w">${I('alert','s')}<span>Stau · ${hg.length} ${hg.length===1?'hängt':'hängen'} · ${fmtDur(hgOld)}</span></span>`:'';
   const cols=['minmax(140px,1.05fr)','minmax(214px,1.7fr)',...C.mid.map(k=>k==='test'?'minmax(104px,.8fr)':'minmax(132px,1fr)'),'minmax(150px,1.12fr)'];
   const st=$('#stage');st.style.gridTemplateColumns=mobile?'':cols.join(' ');
   st.innerHTML=`<svg id="lines" aria-hidden="true"><defs><marker id="mk" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8z"/></marker><marker id="mkOn" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 8 4 0 8z"/></marker></defs></svg>
   <div class="col c-bereit">${stNode('bereit')}</div>
-  <div class="col c-arbeit"><div class="colh"><button class="hbtn ${selIs('st','arbeit')?'sel':''}" data-st="arbeit" data-key="arbeit">${esc(C.st.arbeit.n)}<small>${esc(hsm)}</small></button>${stNode('wartet')}</div>${seatsH}</div>
+  <div class="col c-arbeit"><div class="colh"><button class="hbtn ${hg.length?'warn':''} ${selIs('st','arbeit')?'sel':''}" data-st="arbeit" data-key="arbeit" aria-label="${esc(C.st.arbeit.n+': '+hsm+(hg.length?', Stau':''))}">${esc(C.st.arbeit.n)}<small>${esc(hsm)}</small>${hfl}</button>${stNode('wartet')}</div>${seatsH}</div>
   ${C.mid.map(k=>`<div class="col c-mid ${k==='test'?'narrow':''}">${stNode(k)}</div>`).join('')}
   <div class="col c-right">${C.right.map(stNode).join('')}</div>
   <span class="rueck" id="rueck">${esc(C.st.rueck)}</span><span class="gate ${mobile?'v':''} ${state.gateOpen?'open':''}" id="gate" aria-hidden="true"><i></i><i></i></span><div id="toks"></div>`.replace('<div id="toks"></div>','')+'';
@@ -650,17 +661,18 @@ function renderHead(){const S=state.S,C=S.cfg,c=counts(),lino=state.view==='lino
   $('#meBtn').innerHTML=I('user','s')+`Wartet auf mich · ${c.me.length}`;$('#meBtn').setAttribute('aria-pressed',state.onlyMe);
   $('#plBtn').hidden=!lino;$('#seatOpt').hidden=!lino;
   $('#filter').innerHTML=`<button class="chip" data-p="" aria-pressed="${!state.proj}">Alle Projekte</button>`+Object.entries(C.proj).map(([k,v])=>`<button class="chip" data-p="${k}" aria-pressed="${state.proj===k}">${esc(v)}</button>`).join('');
-  const hs=new Set(c.h.map(x=>x.st)).size,top=state.nav[state.nav.length-1],on=w=>top&&top.t==='list'&&top.which===w;
+  const hst=[...new Set(c.h.map(x=>x.st))],wm=c.w.filter(x=>x.me).length,hm=c.h.filter(x=>x.me).length,top=state.nav[state.nav.length-1],on=w=>top&&top.t==='list'&&top.which===w;
   const un=c.l.length+c.w.length+c.h.length;
-  $('#sum').innerHTML=`<div class="tile"><b>${un}</b><span>unterwegs</span><small>${c.l.length} laufen + ${c.w.length} warten + ${c.h.length} hängen${lino?' · links Karten, rechts Versionen':''}</small></div>
+  $('#sum').innerHTML=`<div class="tile"><b>${un}</b><span>unterwegs</span><small>${c.l.length} laufen + ${c.w.length} warten${c.w.length?` (${wm} auf dich, ${c.w.length-wm} auf anderes)`:''} + ${c.h.length} ${c.h.length===1?'hängt':'hängen'}${hm?` (${hm} auf dich)`:''}</small></div>
    <button class="tile" data-list="l" aria-pressed="${on('l')}"><b>${c.l.length}</b><span>Läuft</span><small>${lino?'wird gerade bearbeitet':'daran wird gearbeitet'}</small></button>
-   <button class="tile w" data-list="h" aria-pressed="${on('h')}"><b>${c.h.length}</b><span>Hängt</span><small>${c.h.length?'an '+hs+(hs===1?' Station':' Stationen'):'nichts hängt'}</small></button>
-   <button class="tile m" data-list="me" aria-pressed="${on('me')}"><b>${c.me.length}</b><span>Wartet auf dich</span><small>${c.me.length?'Fragen, Reviews, Updates':'du musst nichts tun'}</small></button>
+   <button class="tile w" data-list="h" aria-pressed="${on('h')}"><b>${c.h.length}</b><span>Hängt</span><small>${c.h.length?'an '+hst.length+(hst.length===1?' Station: ':' Stationen: ')+hst.map(k=>esc(C.st[k].n)).join(', '):'nichts hängt'}</small></button>
+   <button class="tile m" data-list="me" aria-pressed="${on('me')}"><b>${c.me.length}</b><span>Wartet auf dich</span><small>${c.me.length?`${wm} ${wm===1?'wartet':'warten'}${hm?' + '+hm+(hm===1?' hängt':' hängen'):''} · Fragen, Reviews, Updates`:'du musst nichts tun'}</small></button>
    <button class="tile" data-list="neu" aria-pressed="${on('neu')}"><b>${S.log.length}</b><span>Neu<i class="lg"> seit deinem Besuch</i></span><small>${fmtT(C.lastVisit)}</small></button>`;
+  $('#wo').innerHTML=hst.length?`<span class="lbl">${I('alert','s')}Hängt an:</span>`+hst.map(k=>`<button class="chip" data-jump="${k}">${esc(C.st[k].n)} · ${c.h.filter(x=>x.st===k).length}</button>`).join(''):'';
   const nt=$('#note');
   if(state.trace){const w=W(state.trace);nt.className='note act';nt.innerHTML=`${I('route','s')}<span>Du verfolgst: <b>${esc(pn(w.p)+' · '+w.title)}</b>. Dicke Linie = schon gegangen, Punkte = kommt noch.</span><button class="btn" id="trReplay">Weg nachspielen</button><button class="btn" id="trEnd">Verfolgen beenden</button>`}
   else if(S.catchup){nt.className='note act';nt.innerHTML=`<span>${S.catchup} Änderungen, während du weg warst. Sie werden nicht nachgespielt, die blauen Punkte zeigen, wo sich etwas getan hat.</span><button class="btn" data-list="neu">Liste ansehen</button>`}
-  else{nt.className='note';nt.innerHTML=`<span class="k"><span class="dot"></span>neu seit deinem letzten Besuch</span><span class="k">${I('alert','s')}Stau: hier hängt etwas</span><span class="k">${I('user','s')}wartet auf dich</span><span class="k">- - - ${esc(C.st.rueck)}: abgelehnt, zurück</span>`}
+  else{nt.className='note';nt.innerHTML=`<span class="k"><span class="dot"></span>neu seit deinem letzten Besuch</span><span class="k">${I('alert','s')}Stau: hier hängt etwas</span><span class="k">${I('user','s')}wartet auf dich</span><span class="k"><b aria-hidden="true">❘❘</b> Tor: öffnet sich mit der Freigabe</span><span class="k">- - - ${esc(C.st.rueck)}: abgelehnt, zurück</span>`}
 }
 function rowHTML(x,o={}){const w=x.status==='haengt';return`<li><button class="row ${w?'w':''}" data-item="${x.id}"><span class="r1">${esc(pn(x.p))} · ${esc(x.title)} ${state.S.neu.has(x.id)?'<span class="dot" title="neu"></span>':''}</span><span class="r2 ${w?'w':x.me?'m':''}">${o.where?esc(stName(x.st==='arbeit'?keyOf(x.ref):x.st))+' · ':''}${esc(x.line)}</span>${x.reason?`<span class="r2">${esc(x.reason)}</span>`:''}${o.compact?'':`<span class="r2">dran: ${esc(x.who)}</span>`}</button></li>`}
 const src=(n,t)=>`<span class="src ${n?'n':''}">${n?'muss gemeldet werden: ':'hat Todolino: '}${t}</span>`;
@@ -680,7 +692,7 @@ function renderDetail(){const top=state.nav[state.nav.length-1],S=state.S,C=S.cf
       ${it.length?`<ul class="rows">${it.map(x=>rowHTML({...x,st:key})).join('')}</ul>`:`<p class="hint">Gerade ist hier nichts.</p>`}${key==='bereit'&&S.more&&!state.proj?`<p class="hint">und ${S.more} weitere bereite Karten (im Prototyp nicht einzeln aufgeführt). In der App: ganze Liste mit „Sofort starten“ und „Nach vorn“.</p>`:''}`}}
   else if(top.t==='seat'){const s=seatsVis().find(s=>s.n===top.n),w=s&&s.w;h=`<span class="lvl">Stufe 2 · Platz</span><h2>Platz ${top.n}</h2>`;
     if(!w)h+=`<p class="hint">Dieser Platz ist frei. Das Brain vergibt die nächste bereite Karte.</p>`;
-    else{const it=wItem(w);h+=`<dl class="kv"><div><dt>Zustand</dt><dd>${it.status==='haengt'?'hängt':it.status==='wartet'?'wartet':'arbeitet'} · ${fmtDur(w.since)} belegt</dd></div>${w.reason?`<div><dt>Grund</dt><dd>${esc(w.reason)}</dd></div>`:''}<div><dt>Wer ist dran</dt><dd>${esc(it.who)}</dd></div>${w.dl?`<div><dt>Frist</dt><dd>${esc(w.dl)}</dd></div>`:''}</dl><h3>Arbeit auf diesem Platz</h3><ul class="rows">${rowHTML({...it,st:'arbeit'})}</ul><p class="hint">Konto und Kontingent stehen auf der Plätze-Seite.</p>`}}
+    else{const it=wItem(w);h+=`<dl class="kv"><div><dt>Zustand</dt><dd>${it.status==='haengt'?'hängt '+fmtDur(w.hs??w.since)+' · Platz belegt '+fmtDur(w.since):(it.status==='wartet'?'wartet':'arbeitet')+' · Platz belegt '+fmtDur(w.since)}</dd></div>${w.reason?`<div><dt>Grund</dt><dd>${esc(w.reason)}</dd></div>`:''}<div><dt>Wer ist dran</dt><dd>${esc(it.who)}</dd></div>${w.dl?`<div><dt>Frist</dt><dd>${esc(w.dl)}</dd></div>`:''}</dl><h3>Arbeit auf diesem Platz</h3><ul class="rows">${rowHTML({...it,st:'arbeit'})}</ul><p class="hint">Konto und Kontingent stehen auf der Plätze-Seite.</p>`}}
   else if(top.t==='list'){const c=counts(),m={l:['Läuft',c.l],h:['Hängt',c.h],me:['Wartet auf dich',c.me],neu:['Neu seit deinem Besuch',null]}[top.which];
     h=`<span class="lvl">Liste</span><h2>${m[0]}</h2>`+(top.which==='neu'?logHTML():m[1].length?`<ul class="rows">${m[1].map(x=>rowHTML(x,{where:1})).join('')}</ul>`:`<p class="hint">${top.which==='me'?'Gerade nichts. Du musst nichts tun.':'Gerade nichts.'}</p>`)}
   else if(top.t==='search'){const q=state.q.toLowerCase();const res=S.works.filter(w=>(pn(w.p)+' '+w.title).toLowerCase().includes(q)).slice(0,12);
@@ -771,6 +783,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
   if(d.p!==undefined&&t.closest('#filter')){state.proj=d.p||null;return render()}
   if(t.id==='meBtn'){state.onlyMe=!state.onlyMe;if(state.onlyMe)return open({t:'list',which:'me'},true);return render()}
   if(t.id==='plBtn')return open({t:'plaetze'},true);
+  if(d.jump){const el=$('#stage [data-key="'+d.jump+'"]');if(el)el.scrollIntoView({block:'center',behavior:document.documentElement.dataset.motion==='reduced'?'auto':'smooth'});return}
   if(d.list)return open({t:'list',which:d.list},true);
   if(d.seat){const s=seatsVis().find(s=>s.n===+d.seat);if(state.view==='lino')return open({t:'seat',n:+d.seat},true);return s&&s.w?open({t:'item',id:s.w.id},true):null}
   if(d.st)return open({t:'st',key:d.st},true);

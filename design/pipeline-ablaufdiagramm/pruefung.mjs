@@ -41,7 +41,11 @@ if (!skip) for (const view of ['lino', 'vaty']) for (const theme of ['light', 'd
 		const c = window.proto.counts();
 		const tiles = [...document.querySelectorAll('#sum .tile b')].map((b) => +b.textContent);
 		const flags = [...document.querySelectorAll('#stage .flag.m')].reduce((s, f) => s + parseInt(f.textContent), 0) + document.querySelectorAll('#stage .seat.mewait').length;
-		return { me: c.me.length, tiles, flags, btn: document.querySelector('#meBtn').textContent, rows: document.querySelectorAll('#ovw h3 + ul')[0]?.children.length ?? 0, sum: c.l.length + c.w.length + c.h.length, clipped: [...document.querySelectorAll('#stage .nhead, #stage .card')].filter((e) => e.scrollWidth > e.clientWidth + 1).length, moving: document.querySelectorAll('.tok').length };
+		return { me: c.me.length, tiles, flags, btn: document.querySelector('#meBtn').textContent, rows: document.querySelectorAll('#ovw h3 + ul')[0]?.children.length ?? 0, sum: c.l.length + c.w.length + c.h.length, clipped: [...document.querySelectorAll('#stage .nhead, #stage .card')].filter((e) => e.scrollWidth > e.clientWidth + 1).length, moving: document.querySelectorAll('.tok').length,
+			hst: new Set(c.h.map((x) => x.st)).size, warn: document.querySelectorAll('#stage .node.warn, #stage .hbtn.warn').length, hTile: document.querySelector('#sum .tile.w').textContent, t0: document.querySelector('#sum .tile').textContent, mTile: document.querySelector('#sum .tile.m').textContent,
+			wm: c.w.filter((x) => x.me).length, hm: c.h.filter((x) => x.me).length, w: c.w.length,
+			seatClip: [...document.querySelectorAll('#stage .seat .t1, #stage .seat .t2')].filter((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1).length,
+			wo: [...document.querySelectorAll('#wo .chip')].map((b) => ({ h: b.getBoundingClientRect().height, b: b.getBoundingClientRect().bottom })), woShown: getComputedStyle(document.querySelector('#wo')).display !== 'none' };
 	});
 	ok(c.btn.includes('· ' + c.me), `${tag}: Knopf „Wartet auf mich“ zählt ${c.me}`, c.btn);
 	ok(c.flags === c.me, `${tag}: Marken im Diagramm ergeben dieselbe Zahl`, `${c.flags} statt ${c.me}`);
@@ -49,6 +53,11 @@ if (!skip) for (const view of ['lino', 'vaty']) for (const theme of ['light', 'd
 	ok(c.tiles[0] === c.sum && c.tiles[0] === c.tiles[1] + c.tiles[2] + (c.sum - c.tiles[1] - c.tiles[2]), `${tag}: unterwegs = laufen + warten + hängen`, JSON.stringify(c.tiles));
 	ok(c.clipped === 0, `${tag}: kein abgeschnittener Text an Stationen`, String(c.clipped));
 	ok(c.moving === 0, `${tag}: nach dem Öffnen bewegt sich keine Karte von allein`);
+	ok(c.warn === c.hst && c.hTile.includes('an ' + c.hst + ' Station'), `${tag}: Kachel „Hängt“ nennt ${c.hst} Stationen, gelb sind ebenso viele`, `${c.warn} gelb · ${c.hTile}`);
+	ok(c.seatClip === 0, `${tag}: Titel und Satz an den Plätzen nicht abgeschnitten`, String(c.seatClip));
+	ok(c.t0.includes(`${c.w} warten (${c.wm} auf dich, ${c.w - c.wm} auf anderes)`) && c.wm + c.hm === c.me && (c.me === 0 || c.mTile.includes(`${c.wm} wartet`) || c.mTile.includes(`${c.wm} warten`)), `${tag}: „warten“ ist aufgeschlüsselt und ergibt mit den hängenden „Wartet auf dich“`, `${c.t0} | ${c.mTile}`);
+	if (size === 'handy') ok(c.woShown && c.wo.length === c.hst && c.wo.every((b) => b.h >= 44 && b.b < 844), `${tag}: Zeile „Hängt an“ nennt alle Stau-Stationen auf dem ersten Bildschirm`, JSON.stringify(c.wo));
+	else ok(!c.woShown, `${tag}: Zeile „Hängt an“ nur am Handy (am Computer steht es in der Kachel)`);
 	ok(view === 'lino' ? c.me === 4 : c.me === 2, `${tag}: erwartete Zahl wartender Dinge`, String(c.me));
 	if (view === 'vaty') {
 		const txt = await p.evaluate(() => document.querySelector('main').innerText);
@@ -170,11 +179,13 @@ if (!skip) for (const view of ['lino', 'vaty']) for (const size of ['desktop', '
 // ---------- Bilder für Konzept und PDF ----------
 if (want.has('bilder') || skip) {
 	mkdirSync(out, { recursive: true });
-	const shot = async (name, size, query, act, clip) => {
+	const shot = async (name, size, query, act, clip, mark) => {
 		const p = await page(size, query, { scale: 2 });
 		await p.evaluate(() => { document.querySelector('#demo').style.display = 'none'; }); // die Vorführleiste gehört nicht zur App
 		if (act) await act(p);
 		await p.waitForTimeout(300);
+		// Thema des Bildes markieren (nur im Bild, nicht im Prototyp)
+		if (mark) ok(await p.evaluate(([sel, label]) => { const st = document.querySelector('#stage'), e = sel.split('|').map((q) => document.querySelector(q)).find(Boolean); if (!e) return false; const a = e.getBoundingClientRect(), b = st.getBoundingClientRect(); const d = document.createElement('div'); d.style.cssText = `position:absolute;left:${a.left - b.left - 8}px;top:${a.top - b.top - 8}px;width:${a.width + 16}px;height:${a.height + 16}px;border:3px dashed #d6336c;border-radius:14px;pointer-events:none;z-index:99`; d.innerHTML = `<span style="position:absolute;left:8px;top:-25px;white-space:nowrap;background:#d6336c;color:#fff;font:600 12px/1.6 system-ui;padding:0 8px;border-radius:6px">${label}</span>`; st.appendChild(d); return true; }, mark), `Bild ${name}: Thema markiert`);
 		if (clip === 'stage') await p.evaluate(() => { document.querySelector('#demo').style.display = 'none'; });
 		if (clip === 'stage') await p.locator('#stage').screenshot({ path: resolve(out, name + '.png') });
 		else {
@@ -203,11 +214,11 @@ if (want.has('bilder') || skip) {
 	await shot('bewegung-wechsel-desktop-hell', 'desktop', 'view=lino&theme=light', stepAt('wechsel', 1550), 'stage');
 	await shot('bewegung-tor-desktop-dunkel', 'desktop', 'view=lino&theme=dark', stepAt('tor', 1950), 'stage');
 	await shot('bewegung-zurueck-desktop-hell', 'desktop', 'view=lino&theme=light', stepAt('zurueck', 2100), 'stage');
-	await shot('bewegung-stau-desktop-hell', 'desktop', 'view=lino&theme=light', stepAt('stau', 6200), 'stage');
+	await shot('bewegung-stau-desktop-hell', 'desktop', 'view=lino&theme=light', stepAt('stau', 6200), 'stage', ['#stage [data-key="abnahme"]', 'Hier prüfen: Stapel wächst, Station gelb']);
 	await shot('bewegung-paket-desktop-dunkel', 'desktop', 'view=lino&theme=dark', stepAt('paket', 3900), 'stage');
 	await shot('bewegung-live-desktop-hell', 'desktop', 'view=lino&theme=light', stepAt('live', 1500), 'stage');
 	await shot('bewegung-zurueck-handy-dunkel', 'handy', 'view=lino&theme=dark', stepAt('zurueck', 2300), 'view');
-	await shot('bewegung-reduziert-desktop-hell', 'desktop', 'view=lino&theme=light&motion=reduced', stepAt('tor', 1500));
+	await shot('bewegung-reduziert-desktop-hell', 'desktop', 'view=lino&theme=light&motion=reduced', stepAt('tor', 1500), null, ['#stage .fx-arr|#gate', 'Hier prüfen: Rahmen statt Flug']);
 }
 
 // ---------- Einzelbilder der Vorführung für die GIFs (ffmpeg setzt sie zusammen) ----------
