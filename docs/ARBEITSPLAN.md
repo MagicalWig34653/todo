@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 12.12.2026 – Playwright-Wartezeiten (Karte `3A49755F`, f-cf6e78cf)
+
+- Ausgangsstand `6e9b83db` erfasst. Teil-Commits und gemeinsame Helfer sind in `ee2264ce` integriert. PWA 166 → 31 begründete Aufrufe, UX-Konzept 40 → 0. Die Pipeline-Stufe-1-Specs bleiben bei f-a05c103b.
+- Die drei Befunde der unabhängigen Diff-Sichtung sind in `a37e3b62` und `a9d32f27` adressiert. Zehn Browserkombinationen der Nachprüfung, zwölf Pipeline-Kombinationen und sechs Konzept-Specs sind grün. Zwei vollständige Matrizen mit je 165 Kombinationen belegen, dabei korrigierte Specs auf dem Endstand nachprüfen. Auf `origin/main` rebasen und den endgültigen Commit unabhängig validieren, siehe `docs/STATUS.md`.
+
 ## Checkpoint 12.12.2026 – Pipeline Stufe 1 (`B8B5E8F6`, f-a05c103b)
 
 - Die Nacharbeit liegt im Produktstand `96fc19fb` aus `t3/pipeline-stage-one-view` bereit. Gemeldete Belegung und „Brain“ bei Test sind lesbar, der Neu-Punkt sitzt in der Kachelecke. Review `D8FCC27E` Version 5 zeigt beide Vorlagenvergleiche und Platz 3 vor und nach dem Wechsel. Gesamtlauf mit 171 Browserkombinationen, 1393 Unit-Tests, drei unabhängige Pipeline-Specs und die Bildsichtung sind grün.
