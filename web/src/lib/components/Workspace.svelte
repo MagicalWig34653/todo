@@ -8,6 +8,7 @@
 	import { attempt, notice } from '#lib/notice.svelte.js';
 	import { buildPath, parseRoute, ROUTE_TITLES, type ProjectSub, type Route, type RouteView } from '#lib/routing.js';
 	import { AREAS, AREA_START, areaOf, type Area } from '#lib/areas.js';
+	import { primeArea } from '#lib/areaPrime.js';
 	import { rememberRecent } from '#lib/recentProjects.js';
 	import { ui } from '#lib/ui.svelte.js';
 	import { workspace } from '#lib/workspace.svelte.js';
@@ -224,6 +225,7 @@
 		]}
 		aria-current={active ? 'page' : undefined}
 		data-testid="tab-{a}"
+		onpointerdown={() => primeArea(a, api)}
 		onclick={() => go(AREA_START[a])}
 	>
 		<span class="relative">

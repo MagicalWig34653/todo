@@ -4,6 +4,7 @@
 	import { t } from '#lib/i18n/index.js';
 	import { attempt } from '#lib/notice.svelte.js';
 	import { AREAS, AREA_START, areaOf, type Area } from '#lib/areas.js';
+	import { primeArea } from '#lib/areaPrime.js';
 	import type { RouteView } from '#lib/routing.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { ui } from '#lib/ui.svelte.js';
@@ -54,7 +55,7 @@
 
 {#snippet areaRow(a: Area, Ic: Icon)}
 	<li>
-		<button class={row} aria-current={current === a ? 'page' : undefined} data-testid="area-{a}" onclick={() => onview(AREA_START[a])}>
+		<button class={row} aria-current={current === a ? 'page' : undefined} data-testid="area-{a}" onpointerenter={() => primeArea(a, api)} onfocus={() => primeArea(a, api)} onpointerdown={() => primeArea(a, api)} onclick={() => onview(AREA_START[a])}>
 			<Ic class="size-[18px] shrink-0 opacity-80" aria-hidden="true" />
 			<span class="truncate">{t(`area.${a}`)}</span>
 			{#if a === 'forYou' && workspace.forYouCount > 0}

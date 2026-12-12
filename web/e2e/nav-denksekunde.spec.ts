@@ -373,3 +373,29 @@ test('a card that is gone does not stay on screen from the last visit', async ()
 	await open();
 	await expect(page.getByTestId('card-error')).toBeVisible();
 });
+
+// First visit (card 0923C344): pointing at the entry starts its reads, so the click finds the answer already there. The
+// control without pointing must wait for the server (API 400 ms late), or the budget proves nothing.
+test('"Für dich" opened for the first time is on screen at once after pointing at its entry', async () => {
+	test.setTimeout(120_000);
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await slowApi(page, SEEN_LATENCY_MS);
+	const visit = async (point: boolean) => {
+		await page.goto('/tasks'); // a fresh load: the memory of seen pages is empty
+		await expect(page.getByTestId('area-forYou')).toBeVisible();
+		await sleep(SEEN_LATENCY_MS * 3);
+		if (point) {
+			await page.getByTestId('area-forYou').hover();
+			await sleep(SEEN_LATENCY_MS * 2);
+		}
+		return tapUntilText(page, page.getByTestId('area-forYou'), '[data-testid="for-you-more"]', '');
+	};
+	const without = await visit(false);
+	const pointed = await visit(true);
+	mkdirSync(OUT, { recursive: true });
+	writeFileSync(join(OUT, `nav-first-visit-${LABEL}.json`), JSON.stringify({ without, pointed }, null, 2));
+	console.log(`NAVFIRST ${LABEL} ${JSON.stringify({ without, pointed })}`);
+	expect(without.ms, 'control: first visit without pointing waits for the server').toBeGreaterThanOrEqual(SEEN_LATENCY_MS);
+	expect(pointed.ms, 'first visit after pointing').toBeLessThan(SEEN_BUDGET_MS);
+	expect(pointed.placeholder, 'placeholder shown').toBe(false);
+});
