@@ -14,7 +14,6 @@
 	import { ordersView, reviewWait, waitingForInfo } from '#lib/seatsSituation.js';
 	import { useSeatsData } from '#lib/seatsData.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
-	import PageHeader from '../app/PageHeader.svelte';
 	import Dialog from '../app/Dialog.svelte';
 	import BrainOrders from '../seats/BrainOrders.svelte';
 	import SeatsQueue from '../seats/SeatsQueue.svelte';
@@ -92,6 +91,7 @@
 		return Number.isFinite(since) ? Math.min(oldest, since) : oldest;
 	}, Infinity));
 	const stageJam = $derived(Number.isFinite(oldestStuck) ? t('pipelineOverview.jamSince', { duration: durationText((ref.getTime() - oldestStuck) / 1000) }) : '');
+	const stuckStation = $derived(t('pipelineOverview.atStation', { stage: stageName('work'), count: counts.stuck }));
 	const shownDetail = $derived(stageItems(detail).filter((item) => !selectedSeat || item.seat?.id === selectedSeat));
 	const readySnapshot = $derived(snapshot ? {
 		...snapshot,
@@ -277,8 +277,8 @@
 			{#if compact}
 				<span class="block text-xs font-medium">{item.project || title(item)}</span>
 			{:else}
-				<span class="block text-sm font-semibold">{#if item.project}<span class="text-muted-foreground">{item.project}</span>{' · '}{/if}{title(item)}</span>
-				<span class="text-muted-foreground block text-xs font-medium">{t(workStatus[item.status])}</span>
+				<span class="block work-title">{#if item.project}<strong class="work-project">{item.project}</strong><span class="work-separator"> · </span>{/if}{title(item)}</span>
+				{#if item.status !== 'working' || !item.activity}<span class="text-muted-foreground block text-xs font-medium work-status">{t(workStatus[item.status])}</span>{/if}
 				{#if item.activity}<span class="text-muted-foreground block text-xs">{item.activity}</span>{/if}
 				{#if item.mine}<span class="text-ui-accent-ink mt-1 flex items-center gap-1 text-xs font-semibold"><UserRound class="size-3" aria-hidden="true" />{t('pipelineOverview.mine')}</span>{/if}
 			{/if}
@@ -292,6 +292,7 @@
 	{@const entries = stageItems(id)}
 	{@const hasNew = entries.some((item) => recentIDs.has(item.id))}
 	{@const hasMine = entries.some((item) => item.mine)}
+	{@const beingReviewed = id === 'review' ? entries.filter((item) => item.queue?.reviewer?.trim()).length : 0}
 	{@const jam = id === 'work' && stuckItems.length > 0}
 	{@const movingHere = flights.filter((flight) => flight.item.stage === id).length}
 	<div data-testid={`pipeline-stage-${id}`} class={['station', `station-${id}`]}>
@@ -305,13 +306,17 @@
 			onclick={(event) => openStage(id, event.currentTarget)}
 		>
 			<span class="stage-title flex flex-wrap items-center gap-1.5 text-sm font-semibold">
-				<Icon class="size-4 shrink-0" aria-hidden="true" />{stageName(id)}
+				{#if id === 'review'}<span class="review-diamond" aria-hidden="true"><Icon class="size-3" /></span>
+				{:else if id !== 'work' && id !== 'waiting'}<Icon class="size-4 shrink-0" aria-hidden="true" />{/if}
+				{stageName(id)}
 				{#if entries.length > 0}<span class="stage-count">{Math.max(0, entries.length - movingHere)}</span>{/if}
 				{#if hasNew}<span class="new-dot" role="img" aria-label={t('pipelineOverview.legendNew')}></span>{/if}
 			</span>
 			<span id={`pipeline-stage-status-${id}`} class="grid gap-1 text-xs">
 				{#if entries.length === 0}<span class="text-muted-foreground">{t('pipelineOverview.emptyStage')}</span>
 				{:else}<span class="sr-only">{entries.length}</span>{/if}
+				{#if id === 'test' && entries.length > 0}<span class="text-muted-foreground">{t(entries.length === 1 ? 'pipelineOverview.oneTest' : 'pipelineOverview.testCount', { count: entries.length })}</span>{/if}
+				{#if beingReviewed > 0}<span class="text-muted-foreground">{t('pipelineOverview.withReviewer', { count: beingReviewed })}</span>{/if}
 				{#if jam}
 					<span class="text-warning-ink flex items-center gap-1 font-semibold">
 						<TriangleAlert class="size-3.5 shrink-0" aria-hidden="true" />{t('pipelineOverview.jam')} · {stuckItems.length}{stageJam ? ` · ${stageJam}` : ''}
@@ -324,7 +329,7 @@
 			{@render station('waiting')}
 		{/if}
 		{#if id === 'work' && entries.length > 0}
-			<div class={['work-list', entries.length > 3 && 'work-grid', entries.length > 6 && 'work-large']} data-pipeline-node="work-group">
+			<div class={['work-list', entries.length > 3 && 'work-grid', entries.length > 6 && 'work-large']} data-pipeline-node="work-group" style:--places={Math.min(3, entries.length)}>
 				{#each entries.filter((item) => entries.length <= 6 || item.mine || item.status === 'stuck') as item (item.id)}
 					{@render workItem(item, false, entries.length <= 6)}
 				{/each}
@@ -336,9 +341,9 @@
 					</div>
 				{/if}
 			</div>
-		{:else if id !== 'work' && id !== 'waiting' && entries.length > 0}
+		{:else if id === 'ready' && entries.length > 0}
 			<ul class="station-preview">
-				{#each entries.slice(0, id === 'ready' ? 3 : 2) as item (item.id)}
+				{#each entries.slice(0, 3) as item (item.id)}
 					<li>
 						<button type="button" class="preview-entry" onclick={(event) => openItem(item, event.currentTarget)}>
 							{#if item.project}<span class="text-muted-foreground block text-xs">{item.project}</span>{/if}
@@ -347,8 +352,8 @@
 						</button>
 					</li>
 				{/each}
-				{#if entries.length > (id === 'ready' ? 3 : 2)}
-					<li><button type="button" class="preview-entry text-ui-accent-ink" onclick={(event) => openStage(id, event.currentTarget)}>{t('pipelineOverview.showMore', { count: entries.length - (id === 'ready' ? 3 : 2) })}</button></li>
+				{#if entries.length > 3}
+					<li><button type="button" class="preview-entry text-ui-accent-ink" onclick={(event) => openStage(id, event.currentTarget)}>{t('pipelineOverview.showMore', { count: entries.length - 3 })}</button></li>
 				{/if}
 			</ul>
 		{/if}
@@ -356,26 +361,42 @@
 {/snippet}
 
 <div class="@container/pipeline" data-testid="pipeline-view" data-pause={!animationActive || undefined}>
-	<div class="pipeline-page-head">
-	<PageHeader title={t('pipelineOverview.title')} testid="view-heading">
-		{#snippet actions()}
-			{#if snapshot || seats.data?.shared?.length}
-				<Button href="/seats" variant="outline" class="min-h-11 dark:bg-muted dark:text-foreground" onclick={(event) => {
-					if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-					event.preventDefault();
-					navigate({ view: 'seats' });
-				}}>{t('nav.seats')}<ArrowUpRight aria-hidden="true" /></Button>
-			{/if}
-		{/snippet}
-		{#snippet below()}
+	<header class="pipeline-head">
+		<div class="pipeline-title">
+			<h2 class="text-2xl leading-tight font-semibold tracking-tight sm:text-[28px]" data-testid="view-heading">{t('pipelineOverview.title')}</h2>
 			{#if snapshot && !stale && !seats.failed}
-				<p class="bg-success-soft mt-1 inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-xs font-medium" role="status">
-				<span class="bg-success size-1.5 rounded-full" aria-hidden="true"></span>{t('pipelineOverview.stand', { time: reportTime })}
+				<p class="bg-success-soft inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-xs font-medium" role="status">
+					<span class="bg-success size-1.5 rounded-full" aria-hidden="true"></span>{t('pipelineOverview.stand', { time: reportTime })}
 				</p>
 			{/if}
-		{/snippet}
-	</PageHeader>
-	</div>
+		</div>
+		{#if projects.length}
+			<div class="project-filters" role="group" aria-label={t('pipelineOverview.projectFilter')}>
+				<Button variant="outline" class="pipeline-chip rounded-full" aria-pressed={!activeProject} onclick={() => (projectFilter = '')}>{t('pipelineOverview.allProjects')}</Button>
+				{#each projects as [key, name] (key)}
+					<Button variant="outline" class="pipeline-chip rounded-full" aria-pressed={activeProject === key} onclick={() => (projectFilter = key)}>{name}</Button>
+				{/each}
+			</div>
+		{/if}
+		{#if items.length > 0}
+			<div class="pipeline-actions">
+				<label class="sr-only" for="pipeline-search">{t('pipelineOverview.search')}</label>
+				<input type="search" id="pipeline-search" bind:value={search} placeholder={t('pipelineOverview.search')} aria-controls="pipeline-search-results" />
+				{#if mine.length > 0 || onlyMine}
+					<Button variant="outline" class="pipeline-mine" aria-label={t('pipelineOverview.mineFilter')} aria-describedby={mine.length > 0 ? 'pipeline-mine-count' : undefined} aria-pressed={onlyMine} onclick={() => (onlyMine = !onlyMine)}>
+						<UserRound aria-hidden="true" />{t('pipelineOverview.mineFilter')}{#if mine.length > 0}<span id="pipeline-mine-count">· {mine.length}</span>{/if}
+					</Button>
+				{/if}
+			</div>
+		{/if}
+		{#if snapshot || seats.data?.shared?.length}
+			<Button href="/seats" variant="ghost" class="pipeline-places text-ui-accent-ink" onclick={(event) => {
+				if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+				event.preventDefault();
+				navigate({ view: 'seats' });
+			}}>{t('nav.seats')}<ArrowUpRight aria-hidden="true" /></Button>
+		{/if}
+	</header>
 
 	{#if seats.failed}
 		<div class="border-warning/40 bg-warning-soft text-warning-ink mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 text-sm" role="alert">
@@ -406,25 +427,6 @@
 					<p class="text-muted-foreground text-sm">{t(seats.data.shared?.length ? 'pipelineOverview.sharedHint' : 'pipelineOverview.emptyHint')}</p></div>
 			</div>
 		{:else}
-			<div class="pipeline-tools">
-				{#if projects.length}
-					<div class="project-filters" role="group" aria-label={t('pipelineOverview.projectFilter')}>
-						<Button variant={activeProject ? 'outline' : 'default'} class="min-h-11 rounded-full" aria-pressed={!activeProject} onclick={() => (projectFilter = '')}>{t('pipelineOverview.allProjects')}</Button>
-						{#each projects as [key, name] (key)}
-							<Button variant={activeProject === key ? 'default' : 'outline'} class="min-h-11 rounded-full" aria-pressed={activeProject === key} onclick={() => (projectFilter = key)}>{name}</Button>
-						{/each}
-					</div>
-				{/if}
-				<div class="pipeline-actions">
-					<label class="sr-only" for="pipeline-search">{t('pipelineOverview.search')}</label>
-					<input type="search" id="pipeline-search" bind:value={search} placeholder={t('pipelineOverview.search')} aria-controls="pipeline-search-results" />
-					{#if mine.length > 0 || onlyMine}
-						<Button variant={onlyMine ? 'default' : 'outline'} class="min-h-11 dark:border-border" aria-pressed={onlyMine} onclick={() => (onlyMine = !onlyMine)}>
-							<UserRound aria-hidden="true" />{t('pipelineOverview.mineFilter')} {mine.length > 0 ? `· ${mine.length}` : ''}
-						</Button>
-					{/if}
-				</div>
-			</div>
 			<div id="pipeline-search-results">
 				{#if searchTerm}
 					<p class="search-count" role="status">{t(searchHits.length === 1 ? 'pipelineOverview.oneResult' : 'pipelineOverview.searchResults', { count: searchHits.length })}</p>
@@ -441,20 +443,27 @@
 					{/if}
 				{/if}
 			</div>
-			<dl class="pipeline-summary">
-				<div data-testid="pipeline-count-total" data-count={scopedItems.length}><dt>{t('pipelineOverview.total')}</dt><dd>{scopedItems.length}<span class="summary-hint">{breakdown}</span></dd></div>
-				<div data-testid="pipeline-count-working" data-count={counts.working}><dt>{t('pipelineOverview.running')}</dt><dd>{counts.working}</dd></div>
-				<div class:warn-summary={counts.stuck > 0} data-testid="pipeline-count-stuck" data-count={counts.stuck}>
-					<dt>{t('pipelineOverview.stuck')}</dt><dd>{counts.stuck}
-					{#if counts.stuck > 0}<button type="button" class="summary-link" onclick={jumpToWork}>
-						<TriangleAlert class="size-3.5 shrink-0" aria-hidden="true" />{t('pipelineOverview.atStation', { stage: stageName('work'), count: counts.stuck })}
-					</button>{/if}</dd>
+			<ul class="pipeline-summary">
+				<li data-testid="pipeline-count-total" data-count={scopedItems.length}>
+					<strong>{scopedItems.length}</strong><span class="summary-label">{t('pipelineOverview.total')}</span><span class="summary-hint">{breakdown}</span>
+				</li>
+				<li data-testid="pipeline-count-working" data-count={counts.working}><strong>{counts.working}</strong><span class="summary-label">{t('pipelineOverview.running')}</span></li>
+				<li class:warn-summary={counts.stuck > 0} data-testid="pipeline-count-stuck" data-count={counts.stuck}>
+					<strong>{counts.stuck}</strong><span class="summary-label">{t('pipelineOverview.stuck')}</span>
+					{#if counts.stuck > 0}<button type="button" class="summary-link" onclick={jumpToWork}>{stuckStation}</button>{/if}
+				</li>
+				<li class:mine-summary={mine.length > 0} data-testid="pipeline-count-mine" data-count={counts.mine}>
+					<strong>{counts.mine}</strong><span class="summary-label">{t('pipelineOverview.mine')}</span>
+					{#if counts.mineStuck > 0}<span class="summary-hint">{t('pipelineOverview.mineWaiting', { count: counts.mineWaiting })} + {t('pipelineOverview.mineStuck', { count: counts.mineStuck })}</span>{/if}
+				</li>
+				<li><strong>{recent.length}</strong><span class="summary-label summary-new">{t('pipelineOverview.new')}</span><span class="summary-label summary-new-short" aria-hidden="true">{t('pipelineOverview.newShort')}</span></li>
+			</ul>
+			{#if counts.stuck > 0}
+				<div class="mobile-jam">
+					<span><TriangleAlert class="size-3.5 shrink-0" aria-hidden="true" />{t('pipelineOverview.jamAt')}</span>
+					<Button variant="outline" class="min-h-11 rounded-full" onclick={jumpToWork}>{stuckStation}</Button>
 				</div>
-				<div class:mine-summary={mine.length > 0} data-testid="pipeline-count-mine" data-count={counts.mine}><dt>{t('pipelineOverview.mine')}</dt><dd>{counts.mine}
-					{#if counts.mineStuck > 0}<span class="summary-hint">{t('pipelineOverview.mineWaiting', { count: counts.mineWaiting })} + {t('pipelineOverview.mineStuck', { count: counts.mineStuck })}</span>{/if}</dd>
-				</div>
-				<div><dt>{t('pipelineOverview.new')}</dt><dd>{recent.length}</dd></div>
-			</dl>
+			{/if}
 			<div class="pipeline-key">
 				<span><span class="new-dot" aria-hidden="true"></span>{t('pipelineOverview.legendNew')}</span>
 				<span><TriangleAlert class="text-warning-ink size-3.5" aria-hidden="true" />{t('pipelineOverview.legendStuck')}</span>
@@ -462,6 +471,18 @@
 			</div>
 		{/if}
 
+		{#if snapshot?.orders?.length}
+			<details class="orders-panel" data-testid="pipeline-order" id="pipeline-orders">
+				<summary>{t('seats.orders.title')} <span>({orders.active.length})</span>
+					{#if orders.overdue > 0}
+						<span class="orders-overdue" data-testid="pipeline-orders-overdue">
+							{orders.overdue === 1 ? t('seats.orders.overdueOne') : t('seats.orders.overdue', { count: orders.overdue })}
+						</span>
+					{/if}
+				</summary>
+				<BrainOrders orders={snapshot.orders} {ref} />
+			</details>
+		{/if}
 		<div class="pipeline-layout">
 			<section class="pipeline-track" aria-label={t('pipelineOverview.diagram')} bind:this={track}>
 				<PipelineConnectors bind:this={connectors} diagram={track} {layoutKey} />
@@ -482,7 +503,8 @@
 				</div>
 			</section>
 			{#if items.length > 0}
-				<aside class="pipeline-aside">
+				<aside class="pipeline-aside" aria-labelledby="pipeline-overview-title">
+					<h2 id="pipeline-overview-title">{t('pipelineOverview.overview')}</h2>
 					<section class="pipeline-list">
 						<h3><UserRound aria-hidden="true" />{t('pipelineOverview.mine')}</h3>
 						{#if mine.length === 0}<p>{t('pipelineOverview.noMine')}</p>
@@ -518,18 +540,7 @@
 				</aside>
 			{/if}
 		</div>
-		{#if snapshot?.orders?.length}
-			<details class="orders-panel" data-testid="pipeline-order" id="pipeline-orders">
-				<summary>{t('seats.orders.title')} <span>({orders.active.length})</span>
-					{#if orders.overdue > 0}
-						<span class="orders-overdue" data-testid="pipeline-orders-overdue">
-							{orders.overdue === 1 ? t('seats.orders.overdueOne') : t('seats.orders.overdue', { count: orders.overdue })}
-						</span>
-					{/if}
-				</summary>
-				<BrainOrders orders={snapshot.orders} {ref} />
-			</details>
-		{/if}
+
 	{/if}
 </div>
 
@@ -576,13 +587,8 @@
 {/each}
 
 <style>
-	.pipeline-page-head :global(header) {
-		flex-direction: row;
-		align-items: flex-start;
-		justify-content: space-between;
-		margin-bottom: 0.85rem;
-	}
-	.pipeline-tools,
+	.pipeline-head,
+	.pipeline-title,
 	.pipeline-actions,
 	.project-filters {
 		display: flex;
@@ -590,9 +596,27 @@
 		align-items: center;
 		gap: 0.45rem;
 	}
-	.pipeline-tools {
-		justify-content: space-between;
-		margin-bottom: 0.75rem;
+	.pipeline-head {
+		gap: 0.55rem 0.75rem;
+		margin-bottom: 0.85rem;
+	}
+	.pipeline-head :global(.pipeline-places) { margin-inline-start: auto; }
+	.pipeline-head :global(.pipeline-chip[aria-pressed='true']) {
+		border-color: var(--foreground);
+		background: var(--foreground);
+		color: var(--background);
+	}
+	.pipeline-head :global(.pipeline-mine[aria-pressed='true']) {
+		border-color: var(--ui-accent);
+		background: var(--ui-accent-soft);
+		color: var(--ui-accent-ink);
+	}
+	.pipeline-head :global(.pipeline-chip),
+	.pipeline-head :global(.pipeline-mine),
+	.pipeline-head :global(.pipeline-places) {
+		min-height: 2.75rem;
+		padding-inline: 0.65rem;
+		font-size: 0.8rem;
 	}
 	.pipeline-actions input {
 		width: min(11rem, 100%);
@@ -624,59 +648,56 @@
 		gap: 0.4rem;
 		margin-bottom: 0.75rem;
 	}
-	.pipeline-summary > div,
+	.pipeline-summary > li,
 	.skeleton-summary > div {
+		display: flex;
+		flex-direction: column;
+		gap: 0.08rem;
 		min-width: 0;
-		min-height: 3.75rem;
+		min-height: 3.15rem;
 		padding: 0.5rem 0.55rem;
 		border: 1px solid var(--border);
-		border-radius: 0.8rem;
+		border-radius: 0.6rem;
 		background: var(--card);
 	}
-	.pipeline-summary > div:first-child,
+	.pipeline-summary > li:first-child,
 	.skeleton-summary > div:first-child {
 		grid-column: 1 / -1;
 	}
-	dt {
-		color: var(--muted-foreground);
+	.summary-label {
 		font-size: 0.75rem;
 		font-weight: 650;
+		line-height: 1.2;
 		overflow-wrap: anywhere;
 	}
-	dd {
-		font-size: 1.5rem;
+	.pipeline-summary strong {
+		font-size: 1.4rem;
 		font-weight: 700;
 		font-variant-numeric: tabular-nums;
-		line-height: 1.12;
+		line-height: 1.1;
 	}
 	.summary-hint {
 		display: block;
-		margin-top: 0.3rem;
+		margin-top: 0.15rem;
 		color: var(--muted-foreground);
 		font-size: 0.75rem;
 		font-weight: 400;
 		line-height: 1.3;
 	}
-	.pipeline-summary .warn-summary {
-		border-color: var(--warning);
-		background: var(--warning-soft);
-	}
-	.warn-summary dt,
-	.warn-summary dd,
+	.warn-summary .summary-label,
+	.warn-summary strong,
 	.summary-link {
 		color: var(--warning-ink);
 	}
-	.pipeline-summary .mine-summary {
-		border-color: var(--ui-accent);
-		background: var(--ui-accent-soft);
-	}
-	.mine-summary dt,
-	.mine-summary dd {
+	.mine-summary .summary-label,
+	.mine-summary strong {
 		color: var(--ui-accent-ink);
 	}
+	.summary-new-short,
+	.mobile-jam { display: none; }
 	.summary-link {
 		display: flex;
-		min-height: 2.75rem;
+		min-height: 1.75rem;
 		align-items: center;
 		gap: 0.3rem;
 		text-align: left;
@@ -699,12 +720,13 @@
 		font-size: 0.75rem;
 	}
 	.orders-panel {
-		margin-top: 1.15rem;
+		margin-bottom: 0.9rem;
 		padding-inline: 0.65rem;
 		border: 1px solid var(--border);
 		border-radius: 0.65rem;
 		background: var(--card);
 	}
+	.orders-panel:not([open]) { width: fit-content; max-width: 100%; }
 	.orders-panel summary {
 		display: list-item;
 		min-height: 2.75rem;
@@ -723,6 +745,14 @@
 		gap: 0.9rem;
 		min-width: 0;
 	}
+	.pipeline-aside {
+		gap: 0.8rem;
+		padding: 0.7rem;
+		border: 1px solid var(--border);
+		border-radius: 0.75rem;
+		background: var(--card);
+	}
+	.pipeline-aside h2 { font-size: 1rem; font-weight: 700; }
 	.pipeline-track,
 	.track-later,
 	.skeleton-track {
@@ -736,7 +766,6 @@
 	}
 	.track-work {
 		min-width: 0;
-		padding-inline: 1.2rem;
 	}
 	.station {
 		display: grid;
@@ -744,8 +773,7 @@
 		min-width: 0;
 	}
 	.stage-head,
-	.work-item,
-	.pipeline-list {
+	.work-item {
 		display: grid;
 		gap: 0.35rem;
 		width: 100%;
@@ -757,6 +785,35 @@
 		text-align: left;
 		overflow-wrap: anywhere;
 	}
+	.station-ready,
+	.station-test,
+	.station-review {
+		gap: 0.1rem;
+		border: 1px solid var(--border);
+		border-radius: 0.75rem;
+		background: var(--card);
+	}
+	.station-ready > .stage-head,
+	.station-test > .stage-head,
+	.station-review > .stage-head { border-color: transparent; background: transparent; }
+	.station-review:has(> .stage-mine) { border-color: var(--ui-accent); }
+	.station-preview { padding: 0 0.45rem 0.45rem; }
+	.station-preview .preview-entry,
+	.pipeline-list .preview-entry { background: var(--background); }
+	.station-waiting .stage-title { font-size: 0.82rem; }
+	.review-diamond {
+		display: grid;
+		width: 1rem;
+		height: 1rem;
+		flex: none;
+		place-items: center;
+		border-radius: 0.2rem;
+		background: var(--muted-foreground);
+		color: var(--background);
+		transform: rotate(45deg);
+	}
+	.stage-mine .review-diamond { background: var(--ui-accent-ink); }
+	.review-diamond :global(svg) { transform: rotate(-45deg); }
 	button.stage-head,
 	.work-item,
 	.preview-entry {
@@ -842,14 +899,17 @@
 	}
 	.work-item {
 		display: flex;
-		align-items: flex-start;
-		gap: 0.45rem;
+		align-items: center;
+		gap: 0.55rem;
 		padding: 0.55rem;
 	}
+	.work-title { font-size: 0.82rem; line-height: 1.28; }
+	.work-project { font-weight: 700; }
+	.work-separator { margin-inline: 0.14rem; }
 	.work-ring {
 		position: relative;
-		width: 1.5rem;
-		height: 1.5rem;
+		width: 1.9rem;
+		height: 1.9rem;
 		flex-shrink: 0;
 		margin-top: 0.15rem;
 		color: var(--muted-foreground);
@@ -873,6 +933,7 @@
 	.work-stuck .work-ring {
 		color: var(--warning-ink);
 	}
+	.work-rotor:not([data-pipeline-motion='working']) :global(svg) { stroke-dasharray: 3 2; }
 	[data-pause] .work-rotor {
 		animation-play-state: paused;
 	}
@@ -890,8 +951,12 @@
 		display: flex;
 		align-items: center;
 		gap: 0.4rem;
-		font-size: 0.88rem;
-		font-weight: 700;
+		margin-bottom: 0.4rem;
+		color: var(--muted-foreground);
+		font-size: 0.75rem;
+		font-weight: 650;
+		letter-spacing: 0.025em;
+		text-transform: uppercase;
 	}
 	.pipeline-list h3 :global(svg) {
 		width: 1rem;
@@ -937,25 +1002,93 @@
 		}
 	}
 	@container pipeline (max-width: 39.99rem) {
+		.pipeline-title,
+		.project-filters { width: 100%; }
+		.pipeline-head :global(.pipeline-places) { margin-inline-start: 0; }
 		.pipeline-actions {
 			display: grid;
 			grid-template-columns: minmax(0, 1fr) auto;
 			width: 100%;
 		}
 		.pipeline-actions input { width: 100%; min-width: 0; }
-		.summary-link :global(svg),
-		.pipeline-key > span { display: none; }
+		.pipeline-summary > li:first-child {
+			flex-flow: row wrap;
+			align-items: baseline;
+			column-gap: 0.4rem;
+		}
+		.pipeline-summary > li:first-child .summary-hint { flex-basis: 100%; }
+		.pipeline-summary > li:not(:first-child) .summary-hint,
+		.summary-link { display: none; }
+		.summary-new {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+		}
+		.summary-new-short { display: inline; }
+		.mobile-jam,
+		.mobile-jam span {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 0.4rem;
+			color: var(--warning-ink);
+			font-size: 0.78rem;
+			font-weight: 650;
+		}
+		.mobile-jam { margin-block: 0.5rem; }
+		.mobile-jam :global(button) {
+			border-color: var(--warning);
+			background: var(--warning-soft);
+			color: var(--warning-ink);
+		}
+		.pipeline-track { row-gap: 1.6rem; }
+		.station-work {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			column-gap: 1.15rem;
+			align-items: start;
+		}
+		.station-work > .stage-head,
+		.station-waiting { height: 100%; }
+		.station-work > .work-list {
+			grid-column: 1 / -1;
+			grid-template-columns: repeat(var(--places), minmax(0, 1fr));
+			margin-top: 0.9rem;
+		}
+		.station-work > .work-list:not(.work-grid) {
+			grid-template-columns: repeat(var(--places), minmax(0, 7rem));
+			justify-content: center;
+		}
+		.work-item {
+			flex-direction: column;
+			gap: 0.2rem;
+			min-height: 7rem;
+			padding: 0.4rem 0.25rem;
+			text-align: center;
+		}
+		.work-title { font-size: 0.75rem; }
+		.work-project { display: block; }
+		.work-separator { display: none; }
+		.work-item .work-status { font-size: 0.68rem; }
+		.work-item .work-ring { margin-top: 0; }
+		.track-test { width: 78%; justify-self: center; }
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.work-rotor[data-pipeline-motion='working'] { animation: none; }
 		.traveler { display: none; }
 	}
 	@container pipeline (min-width: 40rem) {
+		.pipeline-head :global(.pipeline-chip),
+		.pipeline-head :global(.pipeline-mine),
+		.pipeline-head :global(.pipeline-places),
+		.pipeline-actions input { min-height: 2.25rem; }
+		.pipeline-actions input { width: clamp(7.5rem, 15cqw, 10rem); }
 		.pipeline-summary,
 		.skeleton-summary {
 			grid-template-columns: repeat(5, minmax(0, 1fr));
 		}
-		.pipeline-summary > div:first-child,
+		.pipeline-summary > li:first-child,
 		.skeleton-summary > div:first-child {
 			grid-column: auto;
 		}
@@ -976,16 +1109,17 @@
 			border: 0;
 			background: transparent;
 		}
-		.pipeline-aside {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-		}
 	}
 	@container pipeline (min-width: 56rem) {
 		.pipeline-layout {
-			grid-template-columns: minmax(0, 1fr) minmax(11.5rem, 0.27fr);
+			grid-template-columns: minmax(0, 1fr) minmax(12rem, 0.32fr);
 		}
-		.pipeline-aside {
-			grid-template-columns: minmax(0, 1fr);
+	}
+	@container pipeline (min-width: 70rem) {
+		.pipeline-layout { grid-template-columns: minmax(0, 1fr) minmax(15rem, 0.37fr); }
+		.pipeline-track {
+			column-gap: 1.6rem;
+			grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.7fr) minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 1.12fr);
 		}
 	}
 </style>

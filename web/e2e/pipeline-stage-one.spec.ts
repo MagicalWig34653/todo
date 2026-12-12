@@ -10,6 +10,8 @@ const minute = 60_000;
 const shots = process.env.E2E_PIPELINE_SHOTS;
 const titles = {
 	queue: 'Barrierefreie Navigation ausbauen',
+	upNext: 'Kalender: Wochenansicht',
+	lastUpNext: 'Startseite schneller öffnen',
 	running: 'Bilder für den Projektüberblick aufbereiten',
 	stuck: 'Import für den Monatsbericht reparieren',
 	waiting: 'Antwort zur Startseite einarbeiten',
@@ -73,6 +75,13 @@ test('the account pipeline, its live transitions, capacity handoff, states and a
 	recordPageErrors(owner, problems);
 	const pipeline = owner.getByTestId('pipeline-view');
 	const stage = (id: string) => pipeline.getByTestId(`pipeline-stage-${id}`);
+	async function expectStageCard(id: string, label: string, title: string) {
+		await stage(id).getByRole('button', { name: label, exact: true }).click();
+		const dialog = owner.getByRole('dialog', { name: label, exact: true });
+		await expect(dialog).toContainText(title);
+		await owner.keyboard.press('Escape');
+		await expect(dialog).toHaveCount(0);
+	}
 
 	await owner.goto('/for-you');
 	await owner.getByRole('link', { name: 'Pipeline', exact: true }).click({ timeout: 7_000 });
@@ -100,8 +109,10 @@ test('the account pipeline, its live transitions, capacity handoff, states and a
 			{ id: 'codex-1', kind: 'codex', state: 'blocked', blockReason: 'Wochenziel erreicht.' }
 		],
 		queue: [
-			{ ...task(titles.queue), id: 'queue-nav', type: 'folge', priority: 1, since },
-			{ ...task(titles.move), id: 'queue-week', type: 'folge', priority: 2, since },
+			{ ...task(titles.queue), id: 'queue-nav', type: 'folge', rank: 1, priority: 1, since },
+			{ ...task(titles.move), id: 'queue-week', type: 'folge', rank: 2, priority: 2, since },
+			{ ...task(titles.upNext), id: 'queue-calendar', type: 'folge', rank: 3, priority: 3, since },
+			{ ...task(titles.lastUpNext), id: 'queue-start', type: 'folge', rank: 4, since },
 			{ ...task(titles.waiting), id: 'queue-answer', type: 'wartet', since, reason: 'Wartet auf deine Antwort zum Text der Startseite.' },
 			{ ...task(titles.testing), id: 'queue-test', type: 'rechenlauf', since, reason: 'Der Handy-Test läuft.' },
 			{ ...task(titles.review), id: 'queue-review', type: 'pruefung', since, reviewer: 'Prüfdienst' }
@@ -120,11 +131,9 @@ test('the account pipeline, its live transitions, capacity handoff, states and a
 	await expect(stage('ready')).toContainText(titles.move);
 	await expect(stage('work')).toContainText(titles.running);
 	await expect(stage('work')).toContainText(/Stau/);
-	await stage('waiting').getByRole('button', { name: 'Wartet', exact: true }).click();
-	await expect(owner.getByRole('dialog')).toContainText(titles.waiting);
-	await owner.keyboard.press('Escape');
-	await expect(stage('test')).toContainText(titles.testing);
-	await expect(stage('review')).toContainText(titles.review);
+	await expectStageCard('waiting', 'Wartet', titles.waiting);
+	await expectStageCard('test', 'Test', titles.testing);
+	await expectStageCard('review', 'Abnahme', titles.review);
 	for (const station of ['merge', 'release', 'use']) {
 		await expect(stage(station)).toContainText('Noch keine Meldung');
 		await expect(stage(station)).not.toContainText(/\b0\b/);
@@ -149,9 +158,10 @@ test('the account pipeline, its live transitions, capacity handoff, states and a
 			await expect(diagram.locator('[data-from^="work:"][data-to="test"]')).toHaveCount(2);
 			await expect(diagram.locator('[data-from="review"][data-to="merge"]')).toHaveCount(1);
 			if (width === 1280) {
-				const work = await stage('work').getByRole('button', { name: 'In Arbeit', exact: true }).boundingBox();
-				const ready = await stage('ready').getByRole('button', { name: 'Bereit', exact: true }).boundingBox();
-				expect(ready!.y - work!.y, 'Bereit sits alongside the working places').toBeGreaterThan(32);
+				const work = await stage('work').boundingBox();
+				const ready = await stage('ready').boundingBox();
+				const readyMiddle = ready!.y + ready!.height / 2;
+				expect(Math.abs(readyMiddle - (work!.y + work!.height / 2)), 'Bereit is vertically centered alongside the work column').toBeLessThan(3);
 			}
 			await shot(owner, `pipeline-${width}-${mode}`);
 			await fullPipelineShot(owner, width, mode);
@@ -167,7 +177,7 @@ test('the account pipeline, its live transitions, capacity handoff, states and a
 	await owner.setViewportSize({ width: 1280, height: 900 });
 	const projects = pipeline.getByRole('group', { name: 'Nach Projekt filtern' });
 	await projects.getByRole('button', { name: 'Wetter' }).click();
-	await expect(stage('test')).toContainText(titles.testing);
+	await expectStageCard('test', 'Test', titles.testing);
 	await expect(stage('work')).not.toContainText(titles.running);
 	await expect(pipeline.getByTestId('pipeline-count-total')).toHaveAttribute('data-count', '1');
 	const search = pipeline.getByRole('searchbox', { name: 'Karte suchen' });
@@ -271,7 +281,7 @@ test('the account pipeline, its live transitions, capacity handoff, states and a
 	});
 	await report({ ...move, seats: snapshot.seats, queue: [...move.queue,
 		{ ...task(titles.move), id: 'queue-week', type: 'rechenlauf', since, reason: 'Der Wochenplan wird geprüft.' }] });
-	await expect(stage('test')).toContainText(titles.move, { timeout: 15_000 });
+	await expect(stage('test')).toContainText('2 Läufe', { timeout: 15_000 });
 	await expect(owner.locator('body')).toHaveAttribute('data-travelers', '0');
 	await expect(pipeline.getByTestId('pipeline-new')).toContainText(titles.move);
 
@@ -291,7 +301,7 @@ test('the account pipeline, its live transitions, capacity handoff, states and a
 	await report({ ...move, seats: snapshot.seats, queue: [...move.queue,
 		{ ...task(titles.move), id: 'queue-week', type: 'rechenlauf', since, reason: 'Der Wochenplan wird geprüft.' }] });
 	await expect(pipeline.getByRole('alert')).toContainText('Die Pipeline konnte nicht aktualisiert werden.', { timeout: 15_000 });
-	await expect(stage('test')).toContainText(titles.move);
+	await expect(stage('test')).toContainText('2 Läufe');
 	await shot(owner, 'pipeline-fehler-mit-letztem-stand');
 	retrying = true;
 	try {
@@ -315,16 +325,16 @@ test('the account pipeline, its live transitions, capacity handoff, states and a
 	await expect(pipeline.getByRole('alert')).toContainText('Die Pipeline konnte nicht geladen werden.');
 	await stateShots(owner, 'fehler');
 	await pipeline.getByRole('button', { name: 'Erneut versuchen' }).click();
-	await expect(stage('test')).toContainText(titles.move);
+	await expectStageCard('test', 'Test', titles.move);
 
 	await owner.emulateMedia({ reducedMotion: 'no-preference', colorScheme: 'dark' });
 	await owner.clock.install();
 	await owner.reload();
-	await expect(stage('test')).toContainText(titles.move);
+	await expect(stage('test')).toContainText('2 Läufe');
 	await owner.clock.fastForward(16 * minute);
 	await expect(pipeline.getByTestId('pipeline-stale')).toContainText(/Letzter Stand/);
 	await expect(stage('work').locator('[data-pipeline-motion="working"]').first()).toHaveCSS('animation-play-state', 'paused');
-	await expect(stage('test')).toContainText(titles.move);
+	await expect(stage('test')).toContainText('2 Läufe');
 	await stateShots(owner, 'veraltet');
 
 	const invite = (await api<{ token: string }>(owner, 'post', '/v1/invitations')).token;

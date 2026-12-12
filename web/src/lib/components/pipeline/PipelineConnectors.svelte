@@ -16,6 +16,14 @@
 			: `M ${x} ${y} C ${x} ${midY}, ${endX} ${midY}, ${endX} ${endY}`;
 	}
 
+	function throughRail([x, y]: Point, [endX, endY]: Point, railY: number) {
+		const offset = endX - x;
+		const turn = Math.min(7, Math.abs(offset) / 2);
+		if (turn < 1) return `M ${x} ${y} L ${endX} ${endY}`;
+		const radius = turn * Math.sign(offset);
+		return `M ${x} ${y} V ${railY - turn} Q ${x} ${railY}, ${x + radius} ${railY} H ${endX - radius} Q ${endX} ${railY}, ${endX} ${railY + turn} V ${endY}`;
+	}
+
 	function draw(track: HTMLElement, elements: HTMLElement[]) {
 		const origin = track.getBoundingClientRect();
 		const nodes = new Map(elements.map((element) => [element.dataset.pipelineNode!, element.getBoundingClientRect()]));
@@ -27,6 +35,8 @@
 		const destinations = branches.length && (horizontal || branches.length <= 3) ? branches : [nodes.has('work-group') ? 'work-group' : 'work'];
 		const centerX = (rect: DOMRect) => rect.left + rect.width / 2 - origin.left;
 		const centerY = (rect: DOMRect) => rect.top + rect.height / 2 - origin.top;
+		const topY = (rect: DOMRect) => rect.top - origin.top;
+		const bottomY = (rect: DOMRect) => rect.bottom - origin.top;
 		const newWires: Wire[] = [];
 
 		function connect(from: string, to: string, sideways: boolean) {
@@ -38,17 +48,17 @@
 			newWires.push({ from, to, path: curve(a, z, sideways) });
 		}
 
+		const test = nodes.get('test');
+		const slots = destinations.map((name) => nodes.get(name)!);
+		const topRail = Math.min(...slots.map(topY)) - 10;
+		const bottomRail = Math.max(...slots.map(bottomY)) + 11;
 		for (const name of destinations) {
 			const slot = nodes.get(name);
-			const test = nodes.get('test');
-			if (!horizontal && slot && test) {
-				const startY = ready.bottom - origin.top + 1;
-				const endY = test.top - origin.top - 2;
-				const left = 7;
-				const right = origin.width - 7;
-				const y = centerY(slot);
-				newWires.push({ from: 'ready', to: name, path: `M ${centerX(ready)} ${startY} Q ${left} ${startY}, ${left} ${startY + 12} V ${y - 7} Q ${left} ${y}, ${left + 6} ${y} H ${slot.left - origin.left - 2}` });
-				newWires.push({ from: name, to: 'test', path: `M ${slot.right - origin.left + 1} ${y} H ${right - 6} Q ${right} ${y}, ${right} ${y + 7} V ${endY - 11} Q ${right} ${endY - 5}, ${right - 6} ${endY - 5} H ${centerX(test) + 8} Q ${centerX(test)} ${endY - 5}, ${centerX(test)} ${endY}` });
+			if (!horizontal && slot && test && name.startsWith('work:')) {
+				const start: Point = [centerX(ready), bottomY(ready) + 1];
+				const target: Point = [centerX(test), topY(test) - 2];
+				newWires.push({ from: 'ready', to: name, path: throughRail(start, [centerX(slot), topY(slot) - 2], topRail) });
+				newWires.push({ from: name, to: 'test', path: throughRail([centerX(slot), bottomY(slot) + 1], target, bottomRail) });
 			} else {
 				connect('ready', name, horizontal);
 				connect(name, 'test', horizontal);
@@ -63,7 +73,8 @@
 
 	export function sampleRoute(from: string, to: string) {
 		if (!diagram) return null;
-		const route = draw(diagram, diagramNodes(diagram)).find((wire) => wire.from === from && wire.to === to);
+		const matches = (node: string, requested: string) => node === requested || (node === 'work-group' && requested.startsWith('work:'));
+		const route = draw(diagram, diagramNodes(diagram)).find((wire) => matches(wire.from, from) && matches(wire.to, to));
 		if (!route) return null;
 		const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
 		path.setAttribute('d', route.path);
