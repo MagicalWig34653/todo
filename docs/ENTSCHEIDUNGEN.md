@@ -534,6 +534,7 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Grund: Jede Seite startete bei jedem Besuch leer und wartete einen vollen Round-Trip (der Platzhalter ist 150 ms unsichtbar = leere Seite). Das Verfallen nach eigener Änderung verhindert, dass Erledigtes kurz wieder auftaucht (Karte 82DC34E0), ohne Sonderfälle je Ansicht.
 - Bewusst offen: erster Besuch (ein Round-Trip; „Für dich“ zwei, weil Zuständigkeiten vor den Karten da sein müssen), erster Besuch nach eigener Änderung oder nach 10 Minuten, Neuladen der App. Änderungen anderer erscheinen erst mit der frischen Antwort.
 - Messung/Test: `web/e2e/nav-denksekunde.spec.ts`, `web/tests/viewCache.test.ts`.
+- Nachtrag 12.12.2026 (f-09664d87): Der erste Besuch von „Für dich“ wird beim Zeigen/Berühren des Navigationspunkts vorgeladen (`web/src/lib/areaPrime.ts`, über das vorhandene `api.prime`, 4 s Lebensdauer; keine zweite Vorlade-Lösung). Es lädt auch Fragen und Reviews mit denselben Parametern, weil die Ansicht sie erst nach der ersten Antwort holt (zweiter Round-Trip). Aufgaben und Projekte brauchen nichts (Daten schon im Arbeitsbereich). Grund: erster Besuch war die größte verbliebene Wartezeit.
 
 ## 08.12.2026: Beleg-PDF aus der Bildtabelle über `scripts/belege-pdf.py` (Karte 691C652C, f-f361a01b)
 
@@ -612,3 +613,11 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Protokoll nennt den Handelnden im Text („von dir in der App“, „von einem Agenten per MCP“); die PWA zeigt für diese Zeilen „Vollmacht der Verbindung …“ statt „ausgeführt von der Verbindung …“. Kein neues Feld, kein Schemawechsel.
   - ADR 0037 verweist auf den Nachtrag in ADR 0032.
 - Grund: Abnahme f-dfa0a4ec, Befunde 1, 5, 6, 7, 9 (Linos Kritik K1: widersprüchlicher Satz). Kein zweiter Weg: dieselbe Protokollzeile, nur anderer Text.
+
+## Deploy-Vorlage: Schlüssel im echten Terminal einfügen (12.12.2026, Karte 7F49288E, Abnahme f-30044b8f Runde 2)
+
+- Entscheidung:
+  - Eine Funktion `read_pem_input` (`deploy/swarm/secrets.sh`) liest eingefügte Schlüssel für Menü und `setup.sh`; das Echo ist für die ganze Eingabe aus (`stty -echo` mit Trap), nicht je `read -s`. Der Hinweistext erscheint erst nach dem Abschalten des Echos.
+  - Die Eingabe endet an der Zeile `-----END …-----` (oder `END`, Strg-D); fehlt der Schlussumbruch, genügt Enter oder ein Strg-D. Die Auswahlliste „Geheimnis“ bleibt nach Eingabe und Ablehnung offen.
+  - Belegt wird nur im echten Terminal (`scripts/test-secrets-tty.sh`, tmux, echtes whiptail), nicht aus einer Datei; der Dateitest (`SETTINGS_TTY`) bleibt für den Inhalt des Secrets.
+- Grund: Der Dateitest sah das Terminal-Echo nicht; die Abnahme fand 1 bis 9 Klartextzeilen in 6 von 6 Versuchen.

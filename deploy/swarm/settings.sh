@@ -608,7 +608,7 @@ secret_apply() { # KEY
     sec_retire_add "$ENV_FILE" "$name"
     GEN_MSG="Neuer Wert gespeichert als Secret '$new' (Env-Datei nennt jetzt dieses). Wirksam wird er beim nächsten Rollout (Menü \"Anwenden\" oder update.sh); das alte Secret '$name' wird danach automatisch entfernt. Es wurde nichts angezeigt."
   fi
-  if [ "$k" = DB_PASSWORD ]; then GEN_MSG+=" Wichtig: das Passwort des Datenbankbenutzers in der MariaDB selbst gehört auf denselben Wert, bevor ausgerollt wird (ALTER USER ... IDENTIFIED BY ...)."; fi
+  if [ "$k" = DB_PASSWORD ]; then GEN_MSG+=" Wichtig: das Passwort des Datenbankbenutzers in der MariaDB selbst gehört auf denselben Wert (ALTER USER ... IDENTIFIED BY ...). Beides direkt nacheinander: ab dem ALTER USER erreicht die laufende App die Datenbank nicht mehr, bis das Rollout (Anwenden oder update.sh) fertig ist. Danach sofort anwenden."; fi
   return 0
 }
 # Legt das Secret nur an, wenn es fehlt, und setzt SETTINGS_KEY_ENABLED=true (vorgemerkt, geschrieben wird vom Aufrufer).
@@ -687,11 +687,11 @@ fit_menu() { # Einträge Textzeilen
   FIT_H=$((FIT_LH + $2 + 6)); [ "$FIT_H" -le "$H" ] || FIT_H="$H"
   return 0
 }
-text_height() { # Zeilen eines Textes (mit Umbruch) + Rahmen
+text_height() { # Zeilen eines Textes (mit Umbruch) + Rahmen; whiptail bricht an Wortgrenzen um, deshalb großzügig (sonst fehlt die letzte Zeile)
   local text="$1" lines=0 line
   ui_size
-  while IFS= read -r line; do lines=$((lines + 1 + ${#line} / (W - 6))); done <<< "$text"
-  echo $((lines + 6))
+  while IFS= read -r line; do lines=$((lines + 1 + ${#line} / (W - 12))); done <<< "$text"
+  echo $((lines + 7))
 }
 fit_menu_text() { local th; th="$(text_height "$2")"; fit_menu "$1" $((th - 5)); }
 ui_msg() { # Titel Text
@@ -976,18 +976,32 @@ SETTINGS_KEY_ENABLED=true steht in der Datei. Wirksam nach 'Anwenden'."
 }
 # Menü "Geheimnis": Wert verdeckt eingeben (zweimal) oder PEM einfügen; das Skript legt das Swarm-Secret selbst an.
 secret_flow() {
-  local k ref a b ctitle rc=0
+  local k="" k2 ctitle
   local -a items=()
   ctitle="$(crumb Geheimnis)"
   if [ "$ENV_EXISTS" = 0 ]; then ui_msg "$ctitle" "Die Datei $ENV_FILE existiert nicht. Zuerst setup.sh ausführen."; return 0; fi
   if [ "$(pending_count)" -gt 0 ]; then ui_msg "$ctitle" "Es gibt ungespeicherte Änderungen. Erst speichern oder verwerfen (der Name des neuen Secrets wird sofort in die Datei geschrieben)."; return 0; fi
-  for k in $SECRET_INPUT_KEYS; do ref="$(secret_ref "$k")"; items+=("$k" "Secret: $(eff_value "$ref")"); done
-  wt --title "$ctitle" --menu "Welches Geheimnis eingeben oder ändern? Die Eingabe wird nie angezeigt." @H @W 10 "${items[@]}" || return 0
-  k="$WT_OUT"; SEC_VALUE=""; SEC_FILE=""
+  # Die Liste bleibt offen (auch nach einer Ablehnung), die Auswahl steht auf dem zuletzt bearbeiteten Eintrag; Zurück verlässt sie.
+  while true; do
+    items=()
+    for k2 in $SECRET_INPUT_KEYS; do items+=("$k2" "Secret: $(eff_value "$(secret_ref "$k2")")"); done
+    wt --title "$ctitle" ${k:+--default-item "$k"} --menu "Welches Geheimnis eingeben oder ändern? Die Eingabe wird nie angezeigt." @H @W 10 "${items[@]}" || return 0
+    k="$WT_OUT"
+    secret_enter_one "$k" "$ctitle"
+  done
+}
+secret_enter_one() { # Schlüssel Titel: ein Geheimnis eingeben und als Swarm-Secret anlegen
+  local k="$1" ctitle="$2" a b rc=0
+  SEC_VALUE=""; SEC_FILE=""
   if secret_is_pem "$k"; then
     clear 2>/dev/null || true
-    echo "Den Schlüssel jetzt einfügen (Zeilen von -----BEGIN ... bis -----END ...), danach Strg-D. Die Eingabe wird nicht angezeigt." >&2
-    SEC_VALUE="$(cat < /dev/tty 2>/dev/null || cat)"
+    PEM_PROMPT="Den Schlüssel jetzt einfügen (Zeilen von -----BEGIN bis -----END).
+Beim Einfügen erscheint nichts auf dem Bildschirm, das ist gewollt.
+Mit der END-Zeile geht es von selbst weiter. Fehlt der Zeilenumbruch am Ende:
+Enter oder einmal Strg-D drücken."
+    read_pem_input "${SETTINGS_TTY:-/dev/tty}"
+    SEC_VALUE="$PEM_INPUT"; PEM_INPUT=""
+    echo "Eingabe erhalten (${#SEC_VALUE} Zeichen, nicht angezeigt)." >&2
   else
     wt --title "$ctitle" --passwordbox "$k eingeben (wird nicht angezeigt):" 10 @W || return 0
     a="$WT_OUT"
@@ -1030,7 +1044,7 @@ $(printf '%s\n' "${CHK_ERR[@]}")"
   choice="$WT_OUT"
   case "$choice" in
     A)
-      ui_yesno "Ausrollen bestätigen" "update.sh führt aus: Migration der externen Datenbank, danach Rolling Update der API mit den Werten aus $ENV_FILE (Image-Tag bleibt $tag). Ist die Datenbank gesichert (scripts/backup-db.sh)? Jetzt ausrollen?" --defaultno || return 0
+      ui_yesno "Ausrollen bestätigen" "update.sh führt aus: Migration der externen Datenbank, danach Rolling Update der API mit den Werten aus $ENV_FILE (Image-Tag bleibt $tag). Ist die Datenbank gesichert (scripts/backup-db.sh)? Jetzt ausrollen?" --defaultno || { ui_msg "Anwenden" "Es wurde nichts ausgerollt. Mit Ja bestätigen oder später erneut Anwenden wählen."; return 0; }
       clear 2>/dev/null || true
       "$UPDATE_SCRIPT" --env-file "$ENV_FILE" --tag "$tag" --force --yes || echo "update.sh endete mit einem Fehler."
       read -r -p "Enter zum Zurückkehren ... " _ || true

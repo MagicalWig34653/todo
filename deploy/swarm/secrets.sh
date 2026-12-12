@@ -116,3 +116,40 @@ need_value() { # OPTION [WERT...]  (Aufruf: need_value "$@" im case-Zweig)
     exit 64
   fi
 }
+
+# Mehrzeiligen Text (.pem/.p8) EINGEFÜGT lesen, ohne dass etwas auf dem Bildschirm erscheint. Ergebnis in PEM_INPUT.
+# Das Terminal-Echo ist für die GANZE Eingabe aus (stty -echo bis zum Ende), nicht nur während eines einzelnen "read -s": sonst erscheinen
+# Zeilen, die zwischen zwei Lesevorgängen ankommen, im Klartext. Ein Trap stellt das Terminal bei Abbruch wieder her.
+# Ende der Eingabe: die Zeile -----END ...----- (auch ohne Zeilenumbruch danach: Enter oder ein Strg-D), eine Zeile END oder Strg-D.
+# Der Hinweistext (PEM_PROMPT) wird erst NACH dem Abschalten des Echos ausgegeben: wer sofort nach dem Erscheinen einfügt, sieht nichts.
+# Quelle: Datei/Gerät als Argument ("-" = Standardeingabe); leer = /dev/tty, ohne Terminal die Standardeingabe.
+read_pem_input() {
+  local src="${1:-/dev/tty}" line text="" saved="" old_int old_term old_hup
+  PEM_INPUT=""
+  if [ "$src" = - ]; then exec 7<&0
+  elif [ -r "$src" ]; then exec 7<"$src"
+  else exec 7<&0; fi
+  if [ -t 7 ]; then
+    saved="$(stty -g <&7 2>/dev/null)" || saved=""
+    old_int="$(trap -p INT)"; old_term="$(trap -p TERM)"; old_hup="$(trap -p HUP)"
+    trap 'stty "$saved" <&7 2>/dev/null; exit 130' INT
+    trap 'stty "$saved" <&7 2>/dev/null; exit 143' TERM HUP
+    [ -z "$saved" ] || stty -echo <&7 2>/dev/null
+  fi
+  [ -z "${PEM_PROMPT:-}" ] || printf '%s\n' "$PEM_PROMPT" >&2
+  while IFS= read -r line <&7 || [ -n "$line" ]; do
+    line="${line%$'\r'}"
+    [ "$line" != END ] || break
+    text+="$line"$'\n'
+    case "$line" in -----END*-----) break ;; esac
+  done
+  if [ -t 7 ]; then
+    # Was noch im Eingabepuffer steht (Umbrüche nach dem Schlüssel), nicht an das nächste Fenster weitergeben.
+    while IFS= read -r -t 0.2 _ <&7; do :; done
+    [ -z "$saved" ] || stty "$saved" <&7 2>/dev/null
+    trap - INT TERM HUP
+    [ -z "$old_int" ] || eval "$old_int"; [ -z "$old_term" ] || eval "$old_term"; [ -z "$old_hup" ] || eval "$old_hup"
+  fi
+  exec 7<&-
+  PEM_INPUT="${text%$'\n'}"; PEM_PROMPT=""
+}

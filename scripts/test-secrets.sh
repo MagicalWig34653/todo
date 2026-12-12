@@ -242,7 +242,7 @@ sed -i.x "s#^APNS_KEY_FILE=.*#APNS_KEY_FILE=$WORK/bad.p8#" "$ANS"; rm -f "$ANS.x
 out="$(cd "$DIR" && $TMO ./setup.sh --env-file "$ENVF" --answers-file "$ANS" --non-interactive --tag sha-abc1234 --skip-checks --no-deploy --yes 2>&1)"; rc=$?
 check "setup: a text that is no .p8 key is refused, no push secret created" bash -c "[ $rc -ne 0 ] && [ ! -f '$WORK/secrets/todo_apns_key' ]"
 # interactive paste: extract paste_pem and feed it a pasted key (ends at EOF)
-out="$(bash -c "$(sed -n '/^paste_pem() {/,/^}/p' "$DIR/setup.sh"); paste_pem 'Der .p8-Schlüssel' </dev/stdin; printf '%s' \"\$SECRET_VALUE\"" < "$P8" 2>/dev/null)"
+out="$(bash -c "$(sed -n '/^read_pem_input() {/,/^}/p' "$DIR/secrets.sh"); $(sed -n '/^paste_pem() {/,/^}/p' "$DIR/setup.sh"); paste_pem 'Der .p8-Schlüssel' </dev/stdin; printf '%s' \"\$SECRET_VALUE\"" < "$P8" 2>/dev/null)"
 check "setup: pasting the .p8 text (Strg-D) yields the whole key" bash -c "grep -q 'BEGIN PRIVATE KEY' <<< \"\$1\" && grep -q 'END PRIVATE KEY' <<< \"\$1\" && grep -q 'MIGTAgEAMBMGByqGSM49' <<< \"\$1\"" _ "$out"
 
 echo

@@ -17,6 +17,25 @@
 - Befund 9: ADR 0037 verweist auf den Nachtrag in ADR 0032 (dort Nachtrag 12.12.2026).
 - Kein TestFlight-Build: nur Server und PWA geändert, die App ist unverändert (wie bisher bei reinen Serveränderungen).
 
+## 12.12.2026: Deploy-Vorlage, Nachbesserung 3 (Karte `7F49288E`, f-b508cfdb, Abnahme f-30044b8f Runde 2 „Needs changes“)
+
+- Befund 1 (Hoch): Der Schlüssel erschien beim Einfügen teilweise im Klartext, weil zwischen zwei `read -rs` das Terminal-Echo wieder an war. Neu: `read_pem_input` in `deploy/swarm/secrets.sh` schaltet das Echo für die ganze Eingabe aus (`stty -echo`, Trap stellt es bei Abbruch wieder her), gibt den Hinweis erst danach aus (sonst Rennen bei sofortigem Einfügen) und leert den Eingabepuffer. `settings.sh` (Menü) und `setup.sh` (`paste_pem`) nutzen dieselbe Funktion.
+- Beleg: neuer Test `scripts/test-secrets-tty.sh` im echten Terminal (tmux 100x40, echtes `whiptail`, frisch erzeugter RSA-2048-Schlüssel, 27 Zeilen). Rot vorher (bis 30 sichtbare Zeilen, 1 von 9 ok), grün nachher: je Fall 6 von 6 Versuchen (schnell, langsam, stockend, mit Strg-D, ohne Schlussumbruch mit Strg-D bzw. Enter) ohne sichtbare Zeile im Bildschirm und Scrollback, Secret Byte für Byte gleich. Läufe: `docs/belege/deploy-secrets-tty-test.log`.
+- Befund 2: Ohne Schlussumbruch geht die END-Zeile nicht mehr verloren; die END-Zeile beendet die Eingabe von selbst, ein Strg-D oder Enter genügt sonst (Hinweis steht in der Aufforderung).
+- Befund 3: Mitschrift `docs/belege/deploy-secrets-menue-mitschrift.md` mit dem echten Schlüssel neu aufgenommen (Kopf, Abschnitte 5b, 6, 7); „nichts sichtbar“ steht nur dort, wo es gemessen ist.
+- Befund 4: Hinweis nach dem DB-Passwort beim ersten Anlegen bei 100x40 vollständig („… Danach sofort anwenden.“): `text_height` in `settings.sh` rechnet den Umbruch an Wortgrenzen großzügiger; Test im tmux-Skript.
+- Befund 5/6 (Nits): englische Restzeilen in `update.sh` deutsch (Tests angepasst); die Geheimnis-Liste bleibt nach einer Eingabe oder Ablehnung offen und steht auf dem bearbeiteten Eintrag (Zurück verlässt sie).
+- Tests lokal grün: `test-secrets.sh` 62/62, `test-settings.sh` 272/0, `test-update.sh`, `test-secrets-tty.sh` 11/11. Rotation, Update, Rollback im Swarm unverändert (`swarm-deploy.sh` und `secret_apply` nicht angefasst).
+- CI: neuer Schritt „Key paste in a real terminal“ (tmux, whiptail, 2 Versuche je Fall).
+
+## 11.12.2026: Deploy-Vorlage, Nachbesserung 2 (Karte `7F49288E`, Abnahme f-30044b8f „Needs changes“)
+
+- Befund 1 (Hoch): Menü „Geheimnis“ zeigte den eingefügten `.pem`/`.p8`-Schlüssel im Klartext → Einlesen mit `read -rs` (verdeckt), Rückmeldung nur „Eingabe erhalten (N Zeichen, nicht angezeigt)“; Tests in `scripts/test-settings.sh` (rot, dann grün).
+- Befund 2: Mitschrift neu aufgenommen (Abschnitte 5–7, Kopf, Abschnitt 8) in `docs/belege/deploy-secrets-menue-mitschrift.md`; der Schlüsseltext erscheint nirgends.
+- Befund 3: Hinweis nach der DB-Passworteingabe nennt, dass die laufende App ab `ALTER USER` bis zum Rollout ohne Datenbank ist; beides direkt nacheinander.
+- Nits: „Nein“ beim Anwenden meldet „nichts ausgerollt“; Gegenprobe der Übernahmeliste auf die Deploy-Pfade und `b9a89ca4` begrenzt; `update.sh` Schritte und Schluss auf Deutsch.
+- Rotation, Update, Fehlschlag, Rollback im Swarm unverändert (`swarm-deploy.sh`, `secret_apply` nicht angefasst), im Bericht der Abnahme belegt.
+
 ## 11.12.2026: Deploy-Vorlage nachgebessert (Karte `7F49288E`, f-30044b8f, Abnahme f-abb8aa1e „Needs changes“)
 
 - Befund → Beleg:
@@ -149,6 +168,15 @@
 
 - Nach dem Verbinden kurzer Ton und Zuhören; offene Fragen erst auf Wunsch. Antwort mit gehörtem Satz, auch bei Auftrag und Ablehnung; Fragekarte weicht der Antwort („Zurück zur Frage“). `voice.yaml` 1.8.0.
 - Lokal: Sprach-Tests 57/57, vitest 1359, svelte-check 0 Fehler, E2E `phone-call` 17/17 und `phone-entry` 8/8.
+
+## 12.12.2026: Erster Besuch „Für dich“ vorgeladen (Karte `0923C344`, f-09664d87, Branch `k1/pwa-denksekunde`; nur PWA, kein Deploy)
+
+- Ursache (gemessen, Desktop 1280 px, API 400 ms verzögert): erster Besuch von „Für dich“ = zwei Round-Trips nacheinander (Feed + Zuständigkeiten, dann offene Fragen und Reviews). Netzwerk, nicht Bundle oder Render.
+- Fix: `primeArea` (Sidebar: Zeigen/Fokus/Drücken, Handy-Tableiste: Drücken) startet alle vier Lesezugriffe über das vorhandene `api.prime`.
+- Messung `scripts/web-check.sh nav-denksekunde` (Test „'Für dich' opened for the first time…“, Datei `PERF_OUT/nav-first-visit-*.json`): vorher (ohne Zeigen) 854 ms, nachher (nach Zeigen) 20 ms, kein Platzhalter. Zwischenstand mit nur zwei vorgeladenen Zugriffen: 430 ms (zweiter Round-Trip blieb) – daher die Erweiterung.
+- Rot zuerst: `tests/areaPrime.test.ts` ohne Modul rot; E2E mit nur zwei Zugriffen rot (430 ≥ 250).
+- Prüfungen lokal: vitest 1391/1391, `npm run check` 0 Fehler, Playwright nav-denksekunde 9/9, navigation, for-you, cold-start-requests grün.
+- Grenze: Handy hat kein Zeigen; das Drücken liegt nur etwa 50–100 ms vor dem Klick, der Gewinn dort ist klein. Offen: kein TestFlight-Build (reine PWA, Apple-App unverändert).
 
 ## 08.12.2026: PWA ohne „Denksekunde“ beim Unterseitenwechsel (Karte `0923C344`, f-7d9f1d65, Branch `k5/pwa-denksekunde`; nur PWA, kein Deploy)
 

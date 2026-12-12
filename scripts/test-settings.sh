@@ -428,6 +428,7 @@ fresh
 menu '0|Anwenden' '0|A' '1|' '1|'
 check "apply: without confirmation nothing is rolled out" nolines "$WORK/log.rollout"
 check "apply: the confirmation text names the database backup" grep -q 'Datenbank' "$WORK/log"
+check "apply: a No at the confirmation says that nothing was rolled out" grep -q 'nichts ausgerollt' "$WORK/log"
 menu '0|Anwenden' '0|A' '0|' '1|'
 check "apply: with confirmation update.sh runs with the env file, the current tag and --yes" bash -c "grep -q 'update.sh --env-file $ENVF --tag sha-abc1234 --force --yes' '$WORK/log.rollout'"
 check "apply: exactly one roll-out call" eq "$(grep -c . "$WORK/log.rollout")" 1
@@ -512,6 +513,16 @@ menu "1|"
 check "menu: Geheimnis is the first entry of the first screen" bash -c "grep -m1 -n -o -E 'Geheimnis|Datenbank|Suchen' '$WORK/log' | head -1 | grep -q Geheimnis"
 check "menu: no entry asks for a file path (no GitHubSchluessel, no 'aus Datei')" bash -c "! grep -qiE 'GitHubSchluessel|aus Datei|Pfad der Datei' '$WORK/log' && ! grep -qE 'Pfad der Datei' '$DIR/settings.sh'"
 check "no second way: --secret-file is gone from the script" bash -c "! grep -q -- '--secret-file' '$DIR/settings.sh'"
+check "menu: a pasted key is read with echo off for the whole input (read_pem_input: stty -echo), never with cat or per-line read -s" bash -c "grep -q 'read_pem_input' '$DIR/settings.sh' && grep -q 'stty -echo' '$DIR/secrets.sh' && ! grep -q 'cat < /dev/tty' '$DIR/settings.sh'"
+fresh
+SETTINGS_TTY="$WORK/pasted.txt"; export SETTINGS_TTY; cp "$PEM" "$SETTINGS_TTY"
+menu "0|Geheimnis" "0|GITHUB_APP_PRIVATE_KEY" "0|" "1|"
+unset SETTINGS_TTY
+check "menu: a pasted key (terminal input) creates the secret byte for byte" bash -c "cmp -s '$WORK/secrets/todo_github_app_key' '$PEM'"
+check "menu: the pasted key is never shown, and the text before it says the input is hidden" bash -c "! grep -qF '$PEMBODY' '$WORK/menu.out' && ! grep -qF '$PEMBODY' '$WORK/log' && ! grep -qF '$PEMBODY' '$WORK/log.docker'"
+fresh
+menu "0|Geheimnis" "0|DB_PASSWORD" "0|Menue-Geheimnis-77" "0|Menue-Geheimnis-77" "0|" "1|"
+check "menu: after a DB password the text says the running app loses the database until the rollout" bash -c "grep -q 'Datenbank' '$WORK/log' && grep -qE 'sofort|direkt' '$WORK/log' && grep -q 'nicht mehr' '$WORK/log'"
 fresh
 menu "0|Geheimnis" "0|SMTP_PASSWORD" "0|Menue-Geheimnis-77" "0|Menue-Geheimnis-77" "0|" "1|"
 check "menu: Geheimnis (hidden input twice) creates the Swarm secret" bash -c "[ \"\$(cat '$WORK/secrets/todo_smtp_password')\" = 'Menue-Geheimnis-77' ]"
