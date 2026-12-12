@@ -1,5 +1,6 @@
 <script lang="ts">
-	let { diagram, layoutKey }: { diagram: HTMLElement | undefined; layoutKey: string } = $props();
+	/** `returning`: rework is travelling back right now, so the dashes of the return path run with it. */
+	let { diagram, layoutKey, returning = false }: { diagram: HTMLElement | undefined; layoutKey: string; returning?: boolean } = $props();
 
 	type Point = [x: number, y: number];
 	type Wire = { from: string; to: string; path: string; back?: boolean };
@@ -128,11 +129,16 @@
 		</marker>
 	</defs>
 	{#each wires as wire (`${wire.from}:${wire.to}`)}
-		<path data-from={wire.from} data-to={wire.to} d={wire.path} fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray={wire.back ? '5 4' : undefined} marker-end="url(#pipeline-arrow)" />
+		<path data-from={wire.from} data-to={wire.to} d={wire.path} fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray={wire.back ? '5 4' : undefined} class={wire.back && returning ? 'march' : undefined} marker-end="url(#pipeline-arrow)" />
 	{/each}
 </svg>
 
 <style>
+	.march { animation: march 0.6s linear infinite; }
+	@keyframes march { to { stroke-dashoffset: -18; } }
+	@media (prefers-reduced-motion: reduce) {
+		.march { animation: none; }
+	}
 	.wires {
 		position: absolute;
 		inset: 0;

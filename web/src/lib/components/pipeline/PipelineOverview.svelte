@@ -10,7 +10,7 @@
 		itemIdentity, itemVersion, pipelineCounts, pipelineItems, pipelineStages, readPipelineVisit, savePipelineVisit,
 		type PipelineItem, type PipelineStage, type PipelineVisit
 	} from '#lib/pipelineOverview.js';
-	import { isReported, stationJam } from '#lib/pipelineRight.js';
+	import { isReported, stackLevel, stationJam } from '#lib/pipelineRight.js';
 	import { clockTime as timeAt } from '#lib/pipelineTime.js';
 	import { isStale, seatCounts, seatName, sinceText } from '#lib/seats.js';
 	import { ordersView, reviewWait, waitingForInfo, waitsForMe } from '#lib/seatsSituation.js';
@@ -219,7 +219,7 @@
 	}
 	const queueEntries = (list: PipelineItem[]): QueueEntry[] => list.flatMap((item) => item.queue ? [item.queue] : []);
 
-	type Flight = { key: string; stage: PipelineStage; label: string; x: number; y: number; offsets: string; alongWire: boolean; duration: number; delay: number };
+	type Flight = { key: string; stage: PipelineStage; label: string; x: number; y: number; offsets: string; alongWire: boolean; duration: number; delay: number; back?: boolean; bundle?: number };
 	let connectors = $state<ReturnType<typeof PipelineConnectors>>();
 	const motionNode = (item: PipelineItem) => item.stage === 'work' ? `work:${item.seat?.id ?? item.id}` : item.stage;
 	let anchors = $state<Partial<Record<PipelineStage, HTMLButtonElement>>>({});
@@ -340,8 +340,9 @@
 						const [pointX, pointY] = route?.points[index + 1] ?? [x + progress * dx, y + progress * dy];
 						return `--x${index + 1}:${pointX - x}px;--y${index + 1}:${pointY - y}px;`;
 					}).join('');
-					const duration = Math.min(1500, Math.max(600, (route?.length ?? Math.hypot(dx, dy)) * 2));
-					next.push({ key: `${report}:${item.id}`, stage: item.stage, label: projectTitle(item), x, y, offsets, alongWire: Boolean(route), duration, delay: next.length * 180 });
+					// Rework takes a quarter longer and says so while it travels.
+					const duration = Math.min(1500, Math.max(600, (route?.length ?? Math.hypot(dx, dy)) * 2)) * (back ? 1.25 : 1);
+					next.push({ key: `${report}:${item.id}`, stage: item.stage, label: back ? `${projectTitle(item)} · ${t('pipelineOverview.reworkMark')}` : projectTitle(item), x, y, offsets, alongWire: Boolean(route), duration, delay: next.length * 180, back });
 				});
 				for (const entry of packages) {
 					const from = anchors.release?.getBoundingClientRect();
@@ -357,7 +358,10 @@
 						return `--x${index + 1}:${pointX - x}px;--y${index + 1}:${pointY - y}px;`;
 					}).join('');
 					const cards = (entry.published?.cards?.length ?? 0) + (entry.published?.moreCards ?? 0);
-					next.push({ key: `${report}:package:${versionKey(entry)}`, stage: 'use', offsets, x, y, alongWire: Boolean(route), duration: 1300, delay: next.length * 180,
+					next.push({ key: `${report}:package:${versionKey(entry)}`, stage: 'use', offsets, x, y, alongWire: Boolean(route),
+						// First the cards bundle (0.5 s), then the package travels 1.3 times as long as a card.
+						duration: Math.round(Math.min(1500, Math.max(600, (route?.length ?? Math.hypot(to.left - from.left, to.top - from.top)) * 2)) * 1.3),
+						delay: next.length * 180 + 500, bundle: Math.min(3, cards),
 						label: `${t('pipelineOverview.package', { project: entry.project, version: entry.published?.version ?? '' })}${cards ? ` · ${t(cards === 1 ? 'pipelineOverview.cardsOne' : 'pipelineOverview.cardsMany', { count: cards })}` : ''}` });
 				}
 				flights = [...flights, ...next];
@@ -430,6 +434,7 @@
 	<div data-testid={`pipeline-stage-${id}`} class={['station', `station-${id}`]}>
 		<button
 			type="button"
+			data-stack={jam ? stackLevel(jam.count) || undefined : undefined}
 			data-pipeline-node={id === 'work' ? 'work' : undefined}
 			class={['stage-head', jam && 'stage-jam', hasMine && !jam && 'stage-mine', highlighted.includes(id) && 'stage-arrived']}
 			aria-label={stageName(id)}
@@ -668,7 +673,7 @@
 				{/if}
 				{#if !ui.wide}{@render brainOrders()}{/if}
 				<section class="pipeline-track" aria-label={t('pipelineOverview.diagram')} bind:this={track}>
-					<PipelineConnectors bind:this={connectors} diagram={track} {layoutKey} />
+					<PipelineConnectors bind:this={connectors} diagram={track} {layoutKey} returning={flights.some((flight) => flight.back)} />
 					<div class="track-ready" data-pipeline-node="ready">{@render station('ready')}</div>
 					<div class="track-work">
 						{@render station('work')}
@@ -824,6 +829,10 @@
 </Dialog>
 
 {#each flights as flight (flight.key)}
+	{#each { length: flight.bundle ?? 0 }, index}
+		<span class="bundle-card" data-testid="pipeline-bundle" aria-hidden="true" style:left={flight.x + 'px'} style:top={flight.y + 'px'}
+			style:--from={(index - ((flight.bundle ?? 1) - 1) / 2) * 3.5 + 'rem'} style:--delay={flight.delay - 500 + index * 110 + 'ms'}></span>
+	{/each}
 	<span class="traveler" data-testid="pipeline-traveler" data-along-wire={flight.alongWire || undefined} aria-hidden="true"
 		style={flight.offsets} style:left={flight.x + 'px'} style:top={flight.y + 'px'}
 		style:--duration={flight.duration + 'ms'} style:--delay={flight.delay + 'ms'} onanimationend={() => arrived(flight)}>
@@ -1271,6 +1280,25 @@
 		border-radius: 0.75rem;
 		background: var(--muted);
 	}
+	.bundle-card {
+		position: fixed;
+		z-index: 30;
+		width: 1.75rem;
+		height: 1.1rem;
+		border: 1px solid var(--ui-accent);
+		border-radius: 0.3rem;
+		background: var(--card);
+		pointer-events: none;
+		animation: card-bundle 0.28s ease-in var(--delay) both;
+	}
+	@keyframes card-bundle {
+		0% { opacity: 0; transform: translate(calc(-50% + var(--from)), -250%); }
+		25% { opacity: 1; }
+		100% { opacity: 0; transform: translate(-50%, -50%); }
+	}
+	[data-stack='1'] { box-shadow: 0 4px 0 -1px var(--warning); }
+	[data-stack='2'] { box-shadow: 0 4px 0 -1px var(--warning), 0 8px 0 -3px var(--warning); }
+	[data-stack='3'] { box-shadow: 0 4px 0 -1px var(--warning), 0 8px 0 -3px var(--warning), 0 12px 0 -5px var(--warning); }
 	.traveler {
 		position: fixed;
 		z-index: 20;
@@ -1378,7 +1406,7 @@
 	@media (prefers-reduced-motion: reduce) {
 		.work-rotor[data-pipeline-motion='working'] { animation: none; }
 		.gate i { transition: none; }
-		.traveler { display: none; }
+		.traveler, .bundle-card { display: none; }
 	}
 	@container pipeline (min-width: 40rem) {
 		.pipeline-head { gap: 10px 14px; margin-bottom: 12px; }

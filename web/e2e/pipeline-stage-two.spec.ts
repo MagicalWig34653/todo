@@ -122,6 +122,8 @@ test('a real task travels the whole pipeline: gate, way back, package and what r
 			for (const element of document.querySelectorAll('[data-testid="pipeline-traveler"]')) seen.push(`traveler:${element.textContent?.trim()}`);
 			if (document.querySelector('[data-testid="pipeline-gate"][data-gate="open"]')) seen.push('gate:open');
 			if (document.querySelector('[data-testid="pipeline-deployment"][data-landed]')) seen.push('landed');
+			const bundled = document.querySelectorAll('[data-testid="pipeline-bundle"]').length;
+			if (bundled) seen.push(`bundle:${bundled}`);
 		}).observe(document.body, { childList: true, subtree: true, attributes: true });
 	});
 	const seen = () => owner.evaluate(() => [...new Set((window as unknown as { seen: string[] }).seen)]);
@@ -134,7 +136,7 @@ test('a real task travels the whole pipeline: gate, way back, package and what r
 	await expect(back).toContainText('1 Karte in Nacharbeit', { timeout: 15_000 });
 	await expect(back).toContainText(rework.reason);
 	await expect(stage('ready')).toContainText('Nacharbeit · Runde 1');
-	await expect.poll(seen).toContainEqual(expect.stringContaining(card));
+	await expect.poll(seen).toContainEqual(expect.stringMatching(new RegExp(`^traveler:.*${card}.*Nacharbeit$`)));
 	const wires = pipeline.getByTestId('pipeline-wires');
 	await expect(wires.locator('[data-from="review"][data-to="ready"]')).toHaveAttribute('stroke-dasharray', '5 4');
 	await views(owner, '2-rueckweg');
@@ -162,6 +164,8 @@ test('a real task travels the whole pipeline: gate, way back, package and what r
 	await expect(stage('use')).toContainText('0.9.0 ist veröffentlicht, hier noch nicht im Einsatz');
 	await expect(stage('use')).toContainText('Wartet auf dich');
 	await expect.poll(seen).toContainEqual('traveler:Paket Todolino 0.9.0 · 2 Karten');
+	// The two cards bundle into the package before it travels.
+	expect(await seen()).toContain('bundle:2');
 	await expect(pipeline.locator('.pipeline-aside')).not.toContainText('seit 1 Tg.');
 	await stage('release').getByRole('button', { name: 'Version', exact: true }).click();
 	await expect(owner.getByRole('dialog').getByRole('button', { name: card })).toBeVisible();

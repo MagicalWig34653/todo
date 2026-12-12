@@ -90,6 +90,7 @@ export const dePipelineOverview = {
 	'pipelineOverview.round': 'Runde {round}',
 	'pipelineOverview.rework': 'Nacharbeit · Runde {round}',
 	'pipelineOverview.returnPath': 'Rückweg',
+	'pipelineOverview.reworkMark': 'Nacharbeit',
 	'pipelineOverview.returnOne': '1 Karte in Nacharbeit',
 	'pipelineOverview.returnMany': '{count} Karten in Nacharbeit',
 	'pipelineOverview.path': 'Bisheriger Weg',

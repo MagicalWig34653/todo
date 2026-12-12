@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SeatsSnapshot } from '../src/lib/api.js';
 import { itemVersion, pipelineCounts, pipelineItems } from '../src/lib/pipelineOverview.js';
-import { isReported, stationJam, trailSteps } from '../src/lib/pipelineRight.js';
+import { isReported, stationJam, trailSteps, stackLevel } from '../src/lib/pipelineRight.js';
 
 const me = 'AAAAAAAA-0000-0000-0000-000000000001';
 const base: SeatsSnapshot = { updatedAt: '2026-12-12T12:00:00Z', stale: false, header: {}, seats: [], queue: [] };
@@ -65,5 +65,11 @@ describe('pipeline right half (card 76496935, contracts/seats.yaml 1.8.0)', () =
 		expect(trailSteps([{ station: 'test', at: '2026-12-12T11:00:00Z' }, { station: 'review', at: '2026-12-12T11:20:00Z', result: 'passed' }])
 			.map((step) => [step.station, step.result])).toEqual([['test', null], ['review', 'passed']]);
 		expect(trailSteps(null)).toEqual([]);
+	});
+});
+
+describe('jam stack', () => {
+	it('grows an edge from 2, 3 and 5 hanging entries', () => {
+		expect([0, 1, 2, 3, 4, 5, 9].map(stackLevel)).toEqual([0, 0, 1, 2, 2, 3, 3]);
 	});
 });

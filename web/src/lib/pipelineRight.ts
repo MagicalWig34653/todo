@@ -30,3 +30,6 @@ export function stationJam(snapshot: SeatsSnapshot | null, items: readonly Pipel
 
 export const trailSteps = (trail: readonly PipelineStep[] | null | undefined) =>
 	(trail ?? []).map((step) => ({ station: step.station, at: step.at, result: step.result ?? null }));
+
+/** Edges of the pile under a jammed station: one more from 2, 3 and 5 hanging entries. */
+export const stackLevel = (count: number) => (count >= 5 ? 3 : count >= 3 ? 2 : count >= 2 ? 1 : 0);
