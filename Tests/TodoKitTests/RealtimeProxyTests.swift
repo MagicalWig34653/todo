@@ -405,9 +405,10 @@ final class RealtimeProxyTests: XCTestCase {
             await s.fromUpstream(event(["type": "response.created", "response": ["id": "r1"]]))
             await s.fromUpstream(event(["type": "response.audio.delta", "response_id": "r1", "delta": "AAAA"]))
             do { let v = await s.state; XCTAssertEqual(v, .z5) }
+            let stopsBefore = wire.client("stop").count   // speech in Z2 already told the phone to stop (below)
             await s.fromUpstream(event(["type": "input_audio_buffer.speech_started", "item_id": "i2"]))
             XCTAssertEqual(wire.upstream("response.cancel").count, 1)
-            XCTAssertEqual(wire.client("stop").count, 1, "the phone drops its playback buffer")
+            XCTAssertEqual(wire.client("stop").count - stopsBefore, 1, "the phone drops its playback buffer")
             do { let v = await s.state; XCTAssertEqual(v, .z2) }
             XCTAssertTrue(wire.client("state").map { $0["state"] as? String }.contains("Z6"))
             let turn = try await VoiceTurn.query(on: f.app.app.db).first()
@@ -415,6 +416,24 @@ final class RealtimeProxyTests: XCTestCase {
             XCTAssertEqual(turn?.interruptedIn, "antwort")
             let c = try await VoiceConversation.find(s.conversationID, on: f.app.app.db)
             XCTAssertEqual(c?.interruptions, 1)
+        }
+    }
+
+    /// Abnahme f-d3f79340 B1: Z2 means „generated“, not „heard“. The phone may still hold seconds of voice, so speech in Z2
+    /// tells it to drop its playback as well (nothing to cancel upstream, no interruption to count).
+    func testSpeakingAfterTheAnswerIsGeneratedStillTellsThePhoneToStop() async throws {
+        try await run { f, s, wire in
+            await s.open()
+            await say(s, "Nimm A")
+            await answerAudio(s)
+            do { let v = await s.state; XCTAssertEqual(v, .z2) }
+            let stopsBefore = wire.client("stop").count   // the first sentence was spoken in Z2 as well
+            await s.fromUpstream(event(["type": "input_audio_buffer.speech_started", "item_id": "i3"]))
+            XCTAssertEqual(wire.client("stop").count - stopsBefore, 1, "the phone drops what it still plays")
+            XCTAssertEqual(wire.upstream("response.cancel").count, 0, "nothing runs upstream")
+            do { let v = await s.state; XCTAssertEqual(v, .z2) }
+            let c = try await VoiceConversation.find(s.conversationID, on: f.app.app.db)
+            XCTAssertEqual(c?.interruptions, 0, "not an interruption of a running answer")
         }
     }
 

@@ -720,6 +720,10 @@ actor RealtimeConversation {
             await move(.voiceStopped)
         case .z4, .z9:
             await move(.personSpeaks)
+        case .z2:
+            // Z2 means the answer is generated, not heard: the phone may still hold seconds of voice. Nothing runs upstream,
+            // so only the phone is told to drop its playback (card 484EFAA9, Abnahme f-d3f79340 B1).
+            await client(["type": "stop"])
         default: break
         }
     }
