@@ -1,6 +1,7 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Route } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { recordPageErrors } from './support/pageErrors';
 import { signedInPage } from './support/session';
 
 test.use({ serviceWorkers: 'block' });
@@ -38,7 +39,7 @@ async function stateShots(page: Page, state: string) {
 		for (const mode of ['light', 'dark'] as const) {
 			await page.emulateMedia({ colorScheme: mode });
 			await expect(page.locator('html')).toHaveClass(mode === 'dark' ? /\bdark\b/ : /^(?!.*\bdark\b)/);
-			expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+			await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth), { message: `${state}, ${width} px, ${mode}` }).toBeLessThanOrEqual(width);
 			await shot(page, `pipeline-${state}-${width}-${mode}`);
 		}
 	}
@@ -51,7 +52,7 @@ test('the account pipeline, its live transitions, capacity handoff, states and a
 	const owner = await signedInPage(browser, 'Lino');
 	owner.setDefaultTimeout(10_000);
 	const problems: string[] = [];
-	owner.on('pageerror', (error) => problems.push(error.message));
+	recordPageErrors(owner, problems);
 	const pipeline = owner.getByTestId('pipeline-view');
 	const stage = (id: string) => pipeline.getByTestId(`pipeline-stage-${id}`);
 
@@ -123,11 +124,10 @@ test('the account pipeline, its live transitions, capacity handoff, states and a
 			await shot(owner, `pipeline-${width}-${mode}`);
 			if (width === 390 && shots) {
 				await stage('work').getByRole('button', { name: 'In Arbeit', exact: true }).evaluate((element) => {
-					const scroller = element.closest('main');
-					scroller?.scrollBy(0, element.getBoundingClientRect().top - 70);
+					element.scrollIntoView({ block: 'start', behavior: 'instant' });
 				});
 				await shot(owner, `pipeline-${width}-${mode}-diagramm`);
-				await owner.locator('main').evaluate((element) => element.scrollTo(0, 0));
+				await owner.getByTestId('view-heading').evaluate((element) => element.scrollIntoView({ block: 'start', behavior: 'instant' }));
 			}
 		}
 	}
@@ -153,6 +153,7 @@ test('the account pipeline, its live transitions, capacity handoff, states and a
 	await expect(ready.getByRole('button', { name: 'Bereit' })).toBeFocused();
 	await ready.getByRole('button', { name: 'Bereit' }).click();
 	await owner.getByRole('dialog').getByTestId('queue-tile').filter({ hasText: titles.queue }).getByRole('button', { name: /Sofort starten/ }).click();
+	await expect(owner.getByRole('dialog').getByTestId('queue-done')).toBeVisible();
 	expect((await api<{ snapshot: { queue: { id: string; wish?: string }[] } }>(owner, 'get', '/v1/seats'))
 		.snapshot.queue.find((entry) => entry.id === 'queue-nav')?.wish).toBe('startNow');
 	await owner.keyboard.press('Escape');
@@ -187,14 +188,31 @@ test('the account pipeline, its live transitions, capacity handoff, states and a
 	await expect(pipeline.getByTestId('pipeline-new')).toContainText(titles.move);
 
 	const endpoint = '**/v1/seats';
-	await owner.route(endpoint, async (route) => route.fulfill({ status: 503, body: '' }), { times: 1 });
+	let retrying = false;
+	let finishRetry!: () => void;
+	const retryGate = new Promise<void>((done) => { finishRetry = done; });
+	const refreshFault = async (route: Route) => {
+		if (!retrying) {
+			await route.fulfill({ status: 503, body: '' });
+			return;
+		}
+		await retryGate;
+		await route.continue();
+	};
+	await owner.route(endpoint, refreshFault);
 	await report({ ...move, seats: snapshot.seats, queue: [...move.queue,
 		{ ...task(titles.move), id: 'queue-week', type: 'rechenlauf', since, reason: 'Der Wochenplan wird geprüft.' }] });
 	await expect(pipeline.getByRole('alert')).toContainText('Die Pipeline konnte nicht aktualisiert werden.', { timeout: 15_000 });
 	await expect(stage('test')).toContainText(titles.move);
 	await shot(owner, 'pipeline-fehler-mit-letztem-stand');
-	await pipeline.getByRole('button', { name: 'Erneut versuchen' }).click();
+	retrying = true;
+	try {
+		await pipeline.getByRole('button', { name: 'Erneut versuchen' }).click();
+	} finally {
+		finishRetry();
+	}
 	await expect(pipeline.getByRole('alert')).toHaveCount(0);
+	await owner.unroute(endpoint, refreshFault);
 
 	let unblock!: () => void;
 	const paused = new Promise<void>((done) => { unblock = done; });
@@ -242,6 +260,7 @@ test('the account pipeline, its live transitions, capacity handoff, states and a
 	const guestSeats = await guest.request.get(new URL('/v1/seats', guestURL).href);
 	expect(guestSeats.status()).toBe(401);
 	await guest.goto(guestURL.href);
+	await expect(guest.getByRole('button', { name: 'Mit Passkey anmelden' })).toBeVisible();
 	await expect(guest.getByTestId('pipeline-view')).toHaveCount(0);
 	expect(problems).toEqual([]);
 	await owner.context().close();
