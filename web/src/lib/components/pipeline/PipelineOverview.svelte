@@ -97,7 +97,7 @@
 	let showAllNew = $state(false);
 	let visit = $state<PipelineVisit | null>(null);
 	let loadedVisitFor: string | null = null;
-	const recent = $derived(visit === null ? [] : scopedItems.filter((item) => visit?.[itemIdentity(item)] !== itemVersion(item)));
+	const recent = $derived(visit === null ? [] : scopedItems.filter((item) => visit?.items[itemIdentity(item)] !== itemVersion(item)));
 	const recentIDs = $derived(new Set(recent.map((item) => item.id)));
 
 	$effect(() => {
@@ -158,6 +158,7 @@
 		});
 	}
 	const reportTime = $derived(clockTime(snapshot?.updatedAt));
+	const visitTime = $derived(clockTime(visit?.seenAt));
 	const waitingSince = (item: PipelineItem) => item.seat?.waitingFor?.since ?? item.at ?? factsFor(cardID(item))?.reviewAt;
 
 	async function jumpToWork() {
@@ -309,9 +310,12 @@
 		onclick={(event) => openStage('work', event.currentTarget, item.seat?.id)}
 		data-testid="pipeline-work-item"
 	>
-		<span class="work-ring" aria-hidden="true">
-			<span class="work-rotor" data-pipeline-motion={item.status}><RefreshCw class="size-full" /></span>
-			{#if number}<span class="work-number">{number}</span>{/if}
+		<span class="work-ring">
+			<span class="work-rotor" data-pipeline-motion={item.status} aria-hidden="true"><RefreshCw class="size-full" /></span>
+			{#if item.seat && number}
+				<span class="sr-only">{seatName(item.seat)}</span>
+				<span class="work-number" aria-hidden="true">{number}</span>
+			{/if}
 		</span>
 		<span class="min-w-0">
 			{#if item.seat && !number}<span class="text-muted-foreground block text-xs font-medium">{seatName(item.seat)}</span>{/if}
@@ -506,7 +510,10 @@
 					<strong>{counts.mine}</strong><span class="summary-label">{t('pipelineOverview.mine')}</span>
 					{#if counts.mineStuck > 0}<span class="summary-hint">{t('pipelineOverview.mineWaiting', { count: counts.mineWaiting })} + {t('pipelineOverview.mineStuck', { count: counts.mineStuck })}</span>{/if}
 				</li>
-				<li><strong>{recent.length}</strong><span class="summary-label summary-new">{t('pipelineOverview.new')}</span><span class="summary-label summary-new-short" aria-hidden="true">{t('pipelineOverview.newShort')}</span></li>
+				<li>
+					<strong>{recent.length}</strong><span class="summary-label summary-new">{t('pipelineOverview.new')}</span><span class="summary-label summary-new-short" aria-hidden="true">{t('pipelineOverview.newShort')}</span>
+					{#if visitTime}<time class="summary-hint" datetime={visit?.seenAt}>{visitTime}</time>{/if}
+				</li>
 			</ul>
 			{#if counts.stuck > 0}
 				<div class="mobile-jam">
@@ -572,7 +579,10 @@
 						</ul>{/if}
 					</section>
 					<section class="pipeline-list" data-testid="pipeline-new">
-						<h3><CircleDot aria-hidden="true" />{t('pipelineOverview.new')}</h3>
+						<h3>
+							<CircleDot class="shrink-0" aria-hidden="true" />
+							<span>{t('pipelineOverview.new')}{#if visitTime}{' ('}<time datetime={visit?.seenAt}>{visitTime}</time>{')'}{/if}</span>
+						</h3>
 						{#if recent.length === 0}<p>{t('pipelineOverview.noNew')}</p>
 						{:else}
 							<ul>
@@ -586,7 +596,7 @@
 							{#if recent.length > 4 && !showAllNew}
 								<Button variant="ghost" class="min-h-11" onclick={() => (showAllNew = true)}>{t('pipelineOverview.showMore', { count: recent.length - 4 })}</Button>
 							{/if}
-							<Button variant="outline" class="min-h-11 whitespace-normal" onclick={markSeen}>{t('pipelineOverview.markSeen')}</Button>
+							<Button variant="outline" class="min-h-11 px-2 text-xs" onclick={markSeen}>{t('pipelineOverview.markSeen')}</Button>
 						{/if}
 					</section>
 				</aside>
@@ -984,8 +994,10 @@
 		inset: 0;
 		display: grid;
 		place-items: center;
-		font-size: 0.62rem;
-		font-weight: 700;
+		color: var(--foreground);
+		font-size: 0.75rem;
+		font-weight: 750;
+		font-variant-numeric: tabular-nums;
 	}
 	.work-rotor[data-pipeline-motion='working'] {
 		color: var(--ui-accent-ink);

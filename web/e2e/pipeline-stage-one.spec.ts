@@ -143,6 +143,9 @@ test('the account pipeline, its live transitions, capacity handoff, states and a
 	await expect(stage('ready')).toContainText(titles.move);
 	await expect(stage('work')).toContainText(titles.running);
 	await expect(stage('work')).toContainText(/Stau/);
+	const seatNumbers = stage('work').locator('.work-number');
+	await expect(seatNumbers).toHaveText(['1', '2']);
+	await expect(seatNumbers.first()).toHaveCSS('font-size', '12px');
 	await expectStageCard('waiting', 'Wartet', titles.waiting);
 	await expectStageCard('test', 'Test', titles.testing);
 	await expectStageCard('review', 'Abnahme', titles.review);
@@ -250,8 +253,20 @@ test('the account pipeline, its live transitions, capacity handoff, states and a
 	}
 	await expect(stage('work')).toContainText(titles.move);
 	await expect(stage('ready')).not.toContainText(titles.move);
-	await expect(pipeline.getByTestId('pipeline-new')).toContainText(titles.move);
-	await expect(pipeline.getByTestId('pipeline-new').locator('time').first()).toBeVisible();
+	const changes = pipeline.getByTestId('pipeline-new');
+	await expect(changes).toContainText(titles.move);
+	await expect(changes.locator('li time').first()).toBeVisible();
+	const visitTime = changes.locator('h3 time');
+	await expect(visitTime).toBeVisible();
+	const seenAt = await visitTime.getAttribute('datetime');
+	expect(seenAt ?? '').toMatch(/^\d{4}-\d{2}-\d{2}T/);
+	const markSeen = changes.getByRole('button', { name: 'Alles als gesehen markieren' });
+	const textLines = await markSeen.evaluate((button) => {
+		const range = document.createRange();
+		range.selectNodeContents(button);
+		return range.getClientRects().length;
+	});
+	expect(textLines).toBe(1);
 	await shot(owner, 'pipeline-neu-nach-wechsel');
 	if (shots) {
 		await expect(traveler).toHaveCount(0);
@@ -268,9 +283,19 @@ test('the account pipeline, its live transitions, capacity handoff, states and a
 		await owner.setViewportSize({ width: 1280, height: 900 });
 	}
 	await owner.reload();
-	await expect(pipeline.getByTestId('pipeline-new')).toContainText(titles.move);
-	await pipeline.getByRole('button', { name: 'Alles als gesehen markieren' }).click();
-	await expect(pipeline.getByTestId('pipeline-new')).not.toContainText(titles.move);
+	await expect(changes).toContainText(titles.move);
+	expect(await visitTime.getAttribute('datetime')).toBe(seenAt);
+	await markSeen.click();
+	await expect(changes).not.toContainText(titles.move);
+	expect(await visitTime.getAttribute('datetime')).not.toBe(seenAt);
+	await owner.evaluate((id) => {
+		const key = `todo.pipeline.visit.${id}`;
+		const { items } = JSON.parse(localStorage.getItem(key) ?? '{}');
+		localStorage.setItem(key, JSON.stringify(items));
+	}, me);
+	await owner.reload();
+	await expect(changes).toContainText('Keine neuen Änderungen.');
+	await expect(visitTime).toHaveCount(0);
 	const extraSeats = Array.from({ length: 11 }, (_, i) => ({
 		...working(`claude-${i + 10}`, `Auftrag ${i + 10} prüfen`), taskID: undefined
 	}));

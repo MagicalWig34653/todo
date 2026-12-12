@@ -94,20 +94,28 @@ export const itemVersion = (item: PipelineItem) => digest(JSON.stringify([
 	item.queue?.wish, item.queue?.deadline, item.queue?.reviewer
 ]));
 
-export type PipelineVisit = Record<string, string>;
+export type PipelineVisit = { items: Record<string, string>; seenAt: string | null };
 const visitKey = (userID: string) => `todo.pipeline.visit.${userID}`;
 
 export function readPipelineVisit(userID: string): PipelineVisit | null {
 	try {
 		const value = JSON.parse(localStorage.getItem(visitKey(userID)) ?? 'null');
-		return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
+		if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+		if (value.items && typeof value.items === 'object' && !Array.isArray(value.items)) {
+			return { items: value.items, seenAt: typeof value.seenAt === 'string' ? value.seenAt : null };
+		}
+		// Earlier versions stored only the item digests, without a visit time.
+		return { items: value, seenAt: null };
 	} catch {
 		return null;
 	}
 }
 
 export function savePipelineVisit(userID: string, items: PipelineItem[]): PipelineVisit {
-	const next = Object.fromEntries(items.map((item) => [itemIdentity(item), itemVersion(item)]));
+	const next = {
+		items: Object.fromEntries(items.map((item) => [itemIdentity(item), itemVersion(item)])),
+		seenAt: new Date().toISOString()
+	};
 	try {
 		localStorage.setItem(visitKey(userID), JSON.stringify(next));
 	} catch {
