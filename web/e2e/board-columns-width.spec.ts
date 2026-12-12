@@ -4,6 +4,17 @@ import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { signedInPage } from './support/session.js';
 
+/** Let resized/themed content paint and finish finite UI transitions before measuring or recording it. */
+async function settleVisuals(page: import('@playwright/test').Page) {
+	await page.evaluate(async () => {
+		await document.fonts.ready;
+		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+	});
+	await expect.poll(() => page.evaluate(() => document.getAnimations().filter((animation) =>
+		animation.playState === 'running' && Number.isFinite(Number(animation.effect?.getComputedTiming().endTime))
+	).length), { message: 'finite UI animations have finished' }).toBe(0);
+}
+
 // Card FB89211B: at about 960 px the third board column ("In Prüfung") was cut off at the right edge. Against the real backend.
 // Needs a fresh backend database (bootstrap happens here). Run on its own:
 //   scripts/web-check.sh board-columns-width      (Chromium; Firefox/WebKit: npx playwright test e2e/board-columns-width.spec.ts --project=webkit)
@@ -41,7 +52,7 @@ for (const width of [960, 1024, 1280, 1536]) {
 			await page.goto(`/project/${projectID}/board`);
 			await expect(page.getByTestId('board')).toBeVisible({ timeout: 20_000 });
 			await expect(page.getByTestId('board-lane')).toHaveCount(COLUMNS.length);
-			await page.waitForTimeout(400); // entrance animation settled
+			await settleVisuals(page);
 			const m = await page.evaluate(() => {
 				const board = document.querySelector('[data-testid="board"]') as HTMLElement;
 				return {
@@ -83,7 +94,7 @@ test('768 px: too narrow for three columns, so the board scrolls sideways and th
 		await expect(page.getByTestId('board-lane')).toHaveCount(COLUMNS.length, { timeout: 20_000 });
 		const last = page.getByTestId('board-lane').last();
 		await last.scrollIntoViewIfNeeded();
-		await page.waitForTimeout(400);
+		await settleVisuals(page);
 		const box = (await last.boundingBox())!;
 		expect(box.x + box.width, `last column cut off at 768 ${colorScheme}`).toBeLessThanOrEqual(768);
 		expect(box.width).toBeGreaterThanOrEqual(158);

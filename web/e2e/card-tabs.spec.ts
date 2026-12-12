@@ -4,6 +4,17 @@ import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+/** Let resized/themed content paint and finish finite UI transitions before measuring or recording it. */
+async function settleVisuals(page: import('@playwright/test').Page) {
+	await page.evaluate(async () => {
+		await document.fonts.ready;
+		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+	});
+	await expect.poll(() => page.evaluate(() => document.getAnimations().filter((animation) =>
+		animation.playState === 'running' && Number.isFinite(Number(animation.effect?.getComputedTiming().endTime))
+	).length), { message: 'finite UI animations have finished' }).toBe(0);
+}
+
 // Needs a fresh backend database. Run on its own:
 //   npx playwright test e2e/card-tabs.spec.ts --project=chromium   (also --project=webkit)
 // Card 378554C5, since UX step 2 (card 5D791330) three tabs: Übersicht, Verlauf (report + activity), Technik (pipeline + live,
@@ -228,7 +239,7 @@ for (const [label, size] of [['desktop', { width: 1280, height: 800 }], ['mobile
 			expect(list0.y).toBeGreaterThanOrEqual(titleBox.y + titleBox.height - 1);
 			const panel0 = (await panel().boundingBox())!;
 			expect(panel0.y).toBeGreaterThanOrEqual(list0.y + list0.height - 1);
-			await page.waitForTimeout(300);
+			await settleVisuals(page);
 			await page.screenshot({ path: `${SHOTS}/${label}-${scheme}-overview.png` });
 			for (const [i, name] of VISIBLE.entries()) {
 				await tab(name).click();
@@ -251,7 +262,7 @@ for (const [label, size] of [['desktop', { width: 1280, height: 800 }], ['mobile
 				expect(tb.x).toBeGreaterThanOrEqual(list.x - 1);
 				expect(tb.x + tb.width).toBeLessThanOrEqual(list.x + list.width + 1);
 				if (name === 'Verlauf') await expect(panel().getByTestId('activity').first()).toBeVisible();
-				if (name === 'Verlauf') await page.waitForTimeout(300); // colour transition of the tab
+				if (name === 'Verlauf') await settleVisuals(page);
 				if (name === 'Verlauf') await page.screenshot({ path: `${SHOTS}/${label}-${scheme}-${SLUGS[i]}.png` });
 			}
 		}

@@ -5,6 +5,17 @@ import { expect, request, test, type APIRequestContext, type Page } from '@playw
 import { connect, mcp as mcpTool, type Connection } from './support/oauth';
 import { signedInPage } from './support/session';
 
+/** Let resized/themed content paint and finish finite UI transitions before measuring or recording it. */
+async function settleVisuals(page: import('@playwright/test').Page) {
+	await page.evaluate(async () => {
+		await document.fonts.ready;
+		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+	});
+	await expect.poll(() => page.evaluate(() => document.getAnimations().filter((animation) =>
+		animation.playState === 'running' && Number.isFinite(Number(animation.effect?.getComputedTiming().endTime))
+	).length), { message: 'finite UI animations have finished' }).toBe(0);
+}
+
 // Needs a fresh backend database (first account via the bootstrap token):
 //   npx playwright test e2e/brain-mandate-auto.spec.ts --project=chromium
 // Card 23CF1A21: "Neue Projekte automatisch aufnehmen". The person switches it on while granting the mandate, a project made
@@ -40,10 +51,10 @@ async function shot(name: string) {
 	const { width, height } = page.viewportSize()!;
 	await page.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined));
 	await page.setViewportSize({ width, height: 2600 });
-	await page.waitForTimeout(300);
+	await settleVisuals(page);
 	const bottom = await page.evaluate(() => Math.max(...['bm-list', 'bm-form-card', 'bm-audit'].map((id) => document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect().bottom ?? 0)));
 	await page.setViewportSize({ width, height: Math.ceil(bottom) + (width < 600 ? 110 : 40) });
-	await page.waitForTimeout(300);
+	await settleVisuals(page);
 	await page.evaluate(() => window.scrollTo(0, 0));
 	await page.screenshot({ path: `${SHOTS}/${name}.png` });
 	await page.setViewportSize({ width, height });
