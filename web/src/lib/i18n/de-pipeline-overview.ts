@@ -1,7 +1,12 @@
 export const dePipelineOverview = {
 	'nav.pipeline': 'Pipeline',
 	'pipelineOverview.title': 'Pipeline',
-	'pipelineOverview.hint': 'Sieh, wo deine Aufträge gerade stehen und was auf dich wartet.',
+	'pipelineOverview.projectFilter': 'Nach Projekt filtern',
+	'pipelineOverview.allProjects': 'Alle Projekte',
+	'pipelineOverview.search': 'Karte suchen',
+	'pipelineOverview.oneResult': '1 Karte gefunden.',
+	'pipelineOverview.searchResults': '{count} Karten gefunden.',
+	'pipelineOverview.narrowSearch': 'Verfeinere die Suche, um weitere Karten zu finden.',
 	'pipelineOverview.diagram': 'Stationen der Pipeline',
 	'pipelineOverview.ready': 'Bereit',
 	'pipelineOverview.work': 'In Arbeit',
