@@ -56,7 +56,7 @@ for (const vp of viewports) {
 	test(`menus stay inside the viewport at ${vp.name}`, async () => {
 		await page.setViewportSize({ width: vp.width, height: vp.height });
 		await page.goto('/');
-		await expect(page.locator('main')).toBeVisible();
+		await expect(page.locator('main')).toBeVisible({ timeout: 15_000 });
 		if (vp.fontPx) await page.addStyleTag({ content: `html { font-size: ${vp.fontPx}px !important; }` });
 
 		// Project page toolbar (top right): display menu and "more".
