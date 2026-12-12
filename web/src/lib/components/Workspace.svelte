@@ -343,7 +343,7 @@
 					</EmptyState>
 				</div>
 			{:else}
-				<div class={['mx-auto', view === 'overview' || view === 'calendar' ? 'max-w-none' : view === 'costs' ? 'max-w-5xl' : 'max-w-4xl']}>
+				<div class={['mx-auto', view === 'overview' || view === 'calendar' ? 'max-w-none' : view === 'pipeline' ? 'max-w-screen-2xl' : view === 'costs' ? 'max-w-5xl' : 'max-w-4xl']}>
 					{#if view === 'forYou'}
 						<ForYouView onnow={() => go('now')} onview={go} onchat={openChat} />
 					{:else if view === 'today' || view === 'upcoming' || view === 'upNext' || view === 'inbox' || view === 'calendar'}
@@ -354,6 +354,8 @@
 						<CommandCenter />
 					{:else if view === 'now'}
 						{#await import('./NowView.svelte')}{@render viewSkeleton()}{:then m}<m.default />{/await}
+					{:else if view === 'pipeline'}
+						{#await import('./pipeline/PipelineOverview.svelte')}{@render viewSkeleton()}{:then m}<m.default />{/await}
 					{:else if view === 'seats'}
 						{#await import('./seats/SeatsView.svelte')}{@render viewSkeleton()}{:then m}<m.default />{/await}
 					{:else if view === 'costs'}

@@ -141,7 +141,9 @@ async function publish(r: unknown) {
 	lastPut = Date.now();
 }
 
-const view = (p: Page) => p.getByTestId('seats-view');
+const view = (p: Page) => p.getByTestId('seats-view').or(p.getByTestId('pipeline-view'));
+const stage = (id: string) => lino.getByTestId(`pipeline-stage-${id}`);
+const openStage = (id: string, name: string) => stage(id).getByRole('button', { name, exact: true }).click();
 const tile = (p: Page, id: string) => p.locator(`[data-testid="seat-tile"][data-seat="${id}"]`);
 
 async function noOverflow(p: Page, label: string) {
@@ -163,6 +165,7 @@ async function scheme(p: Page, mode: 'light' | 'dark') {
 
 async function account(browser: Browser, name: string, token?: string): Promise<{ page: Page; id: string }> {
 	const page = await signedInPage(browser, name, token);
+	page.setDefaultTimeout(12_000);
 	await installMocks(page);
 	await page.setViewportSize({ width: 1280, height: 1000 });
 	await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -243,32 +246,27 @@ test('the server takes the report as tools/seats.py sends it (no invalid_seats) 
 	expect(snap.queue.map((q) => q.id)).toEqual(['f-7413a2e9', 'f-1521e936']);
 });
 
-test('head: one count per seat that adds up to the seat line and the tiles; the note without the Brain\'s other counts (Abnahme R2 N1)', async () => {
+test('capacity includes hidden seats and Pipeline counts only reported work', async () => {
 	await lino.goto('/seats');
-	const head = lino.getByTestId('seats-situation');
-	// 5 busy tiles (2 arbeitet, 1 wartet, 1 hängt, 1 wartet grundlos) + 19 busy without tile; header.verdicts (25/14/1 jobs) is not used.
-	await expect(head.getByTestId('seats-summary')).toHaveText('1 von 26 Plätzen frei · 24 belegt · 1 gesperrt');
-	// Abnahme R3 N1: the 19 without tile are named as such, not as the Brain's omission, and the line adds up with the blocked seat (1 + 24 + 1).
-	await expect(head).toContainText('1 von 26 Plätzen frei · 24 belegt · 1 gesperrt · 19 davon ohne Kachel. 19 Plätze kommen nur als Zahl an, ohne Namen und Karte. Jeder Platz zählt einmal.');
-	await expect(head).not.toContainText('ohne Urteil');
-	await expect(head.getByTestId('situation-working')).toHaveAttribute('data-count', '2');
-	await expect(head.getByTestId('situation-waiting')).toHaveAttribute('data-count', '1');
-	await expect(head.getByTestId('situation-stuck')).toHaveAttribute('data-count', '2');
-	await expect(head.getByTestId('situation-free')).toHaveAttribute('data-count', '1');
-	await expect(head.getByTestId('situation-hidden')).toHaveAttribute('data-count', '19');
-	await expect(head.getByTestId('situation-unknown')).toHaveCount(0);
-	await expect(head.getByTestId('situation-stuck-hint')).toHaveText('mit „wartet grundlos“');
+	const capacity = lino.getByTestId('seats-view');
+	await expect(capacity.getByTestId('seats-summary')).toHaveText('1 von 26 Plätzen frei · 24 belegt · 1 gesperrt');
+	await expect(capacity.getByTestId('situation-hidden')).toHaveAttribute('data-count', '19');
 	const visible = await lino.locator('[data-testid="seat-tile"][data-state="running"]').count();
 	expect(visible + 19, 'busy tiles + hidden = belegt').toBe(24);
-	await expect(lino.getByTestId('seats-summary')).toHaveCount(1);
-	// The note keeps the rest, not the job counts, "Belegt 24, 11 arbeiten" or the red line again.
-	await expect(lino.getByTestId('seats-note')).toHaveText(`Stand Wächter-Melder ${hm(0)} · 2 warten auf Prüfung · 10 fertig in 3 h`);
+	await expect(lino.getByTestId('seats-note')).toHaveText(`Stand Wächter-Melder ${hm(0)} · 10 fertig in 3 h`);
+	await expect(capacity.getByTestId('queue-check')).toHaveCount(0);
+
+	await capacity.getByRole('link', { name: 'Pipeline', exact: true }).click();
+	await expect(lino.getByTestId('pipeline-count-total')).toHaveAttribute('data-count', '7');
+	await expect(lino.getByTestId('pipeline-count-working')).toHaveAttribute('data-count', '3');
+	await expect(lino.getByTestId('pipeline-count-stuck')).toHaveAttribute('data-count', '2');
+	await openStage('review', 'Abnahme');
 	await expect(lino.getByTestId('queue-check')).toHaveCount(2);
 });
 
-test('red line with the Brain\'s reason; without one it says so (Abnahme R2 N2); overdue orders linked', async () => {
+test('red line with the Brain\'s reason; without one it says so (Abnahme R2 N2)', async () => {
 	await lino.goto('/seats');
-	const head = lino.getByTestId('seats-situation');
+	const head = lino.getByTestId('seats-view');
 	await expect(head.getByTestId('seats-idle-with-work')).toHaveText(`1 Platz frei, obwohl 2 Karten bereit sind. Grund des Brain: ${REASON}`);
 	await expect(head.getByTestId('seats-idle-with-work')).toHaveClass(/text-red-700/);
 	if (SHOTS) for (const mode of ['light', 'dark'] as const) {
@@ -276,11 +274,6 @@ test('red line with the Brain\'s reason; without one it says so (Abnahme R2 N2);
 		await head.screenshot({ path: `${SHOTS}/grund-desktop-${mode}.png` });
 	}
 	await scheme(lino, 'light');
-	const jump = head.getByTestId('seats-orders-jump');
-	await expect(jump).toHaveText('Deine Aufträge ans Brain: 2 überfällig');
-	await jump.click();
-	await expect(lino).toHaveURL(/#auftraege$/);
-
 	await publish(orchestratorReport({ reason: false }));
 	await lino.goto('/seats');
 	await expect(head.getByTestId('seats-idle-with-work')).toHaveText('1 Platz frei, obwohl Arbeit bereitliegt. Das Brain nennt keinen Grund.');
@@ -300,7 +293,8 @@ test('red line with the Brain\'s reason; without one it says so (Abnahme R2 N2);
 });
 
 test('a tile says what runs now, since when, last active as clock time, the verdict once, and folds out the last steps', async () => {
-	await lino.goto('/seats');
+	await lino.goto('/pipeline');
+	await openStage('work', 'In Arbeit');
 	const one = tile(lino, 'claude-1');
 	await expect(one.getByTestId('seat-verdict')).toHaveText(/wartet auf Rechenlauf$/);
 	await expect(one.getByTestId('seat-job')).toHaveText(`gerade: Zug beendet ${hm(-56 * MIN)}, wartet auf die nächste Nachricht`);
@@ -327,7 +321,9 @@ test('a tile says what runs now, since when, last active as clock time, the verd
 });
 
 test('Lino\'s orders from the queue stand once, in "Deine Aufträge ans Brain": overdue on top and red, status in words', async () => {
-	await lino.goto('/seats');
+	await lino.goto('/pipeline');
+	await expect(lino.getByTestId('pipeline-orders-overdue')).toHaveText('2 überfällig');
+	await lino.getByTestId('pipeline-order').locator('summary').click();
 	const rows = lino.getByTestId('brain-orders-active').getByTestId('brain-order');
 	await expect.poll(() => rows.evaluateAll((els) => els.map((e) => e.getAttribute('data-order')))).toEqual(['L-3b04', 'L-77ee', 'L-6aec', 'L-edbc']);
 	await expect(rows.nth(0)).toHaveAttribute('data-overdue', 'true');
@@ -344,23 +340,25 @@ test('Lino\'s orders from the queue stand once, in "Deine Aufträge ans Brain": 
 		for (const size of [{ width: 1280, height: 1000 }, { width: 390, height: 844 }]) {
 			await lino.setViewportSize(size);
 			await scheme(lino, mode);
+			await lino.getByTestId('pipeline-order').locator('summary').click();
 			await lino.getByTestId('brain-orders').screenshot({ path: `${SHOTS}/auftraege-${size.width === 390 ? 'handy' : 'desktop'}-${mode}.png` });
 		}
 	}
 	await lino.setViewportSize({ width: 1280, height: 1000 });
 	await scheme(lino, 'light');
+	await lino.getByTestId('pipeline-order').locator('summary').click();
 	await rows.nth(2).getByTestId('brain-order-answer').click();
 	await expect(lino.getByRole('dialog')).toContainText(question.prompt);
 	await lino.keyboard.press('Escape');
 	await expect(rows.nth(3).getByTestId('brain-order-deadline')).toHaveText(/^Frist /);
-	await expect(lino.getByTestId('seats-queue')).not.toContainText('Lino-Auftrag');
+	await expect(stage('waiting')).not.toContainText('Lino-Auftrag');
 });
 
 test('what runs is in the first view: the first tile starts inside the window on desktop and phone', async () => {
 	for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
 		await lino.setViewportSize(size);
-		await lino.goto('/seats');
-		const top = await tile(lino, 'claude-1').evaluate((el) => el.getBoundingClientRect().top);
+		await lino.goto('/pipeline');
+		const top = await stage('work').getByRole('button', { name: 'In Arbeit', exact: true }).evaluate((el) => el.getBoundingClientRect().top);
 		expect(top, `${size.width} px: first tile top`).toBeLessThan(size.height - 120);
 	}
 	await lino.setViewportSize({ width: 1280, height: 1000 });
@@ -389,27 +387,23 @@ test('pictures: light and dark, phone (first screen and below) and desktop, hist
 	test.setTimeout(300_000);
 	for (const mode of ['light', 'dark'] as const) {
 		await lino.setViewportSize({ width: 1280, height: 1000 });
-		await lino.goto('/seats');
+		await lino.goto('/pipeline');
 		await scheme(lino, mode);
 		await noOverflow(lino, `desktop ${mode}`);
 		await shoot(lino, `orchestrator-desktop-${mode}`, true);
+		await openStage('review', 'Abnahme');
 		const long = lino.locator('[data-testid="queue-check"][data-long]');
 		await expect(long).toHaveCount(1);
 		await expect(long).toContainText('prüft: Abnahme-Agent · seit 1 Std.');
-		if (SHOTS) {
-			// The queue column stretches to the row height: cut the picture at the end of the review list (Abnahme R2 N4).
-			const top = (await lino.getByTestId('seats-queue').boundingBox())!;
-			const end = (await lino.getByTestId('queue-checking').boundingBox())!;
-			const clip = { x: top.x - 8, y: top.y - 8, width: top.width + 16, height: end.y + end.height - top.y + 16 };
-			await lino.screenshot({ path: `${SHOTS}/pruefung-gelb-desktop-${mode}.png`, clip });
-		}
+		if (SHOTS) await lino.getByTestId('queue-checking').screenshot({ path: `${SHOTS}/pruefung-gelb-desktop-${mode}.png` });
+		await lino.keyboard.press('Escape');
 		await lino.setViewportSize({ width: 390, height: 844 });
 		await lino.reload();
-		await expect(tile(lino, 'claude-1')).toBeVisible();
 		await noOverflow(lino, `phone ${mode}`);
 		await lino.evaluate(() => window.scrollTo(0, 0));
 		await shoot(lino, `orchestrator-handy-${mode}-oben`);
 		await shoot(lino, `orchestrator-handy-${mode}-ganz`, true);
+		await openStage('work', 'In Arbeit');
 		await tile(lino, 'claude-1').getByTestId('seat-history').locator('summary').click();
 		await tile(lino, 'claude-1').getByTestId('seat-history').evaluate((el) => el.scrollIntoView({ block: 'center' }));
 		await shoot(lino, `orchestrator-handy-${mode}-verlauf`);
@@ -431,21 +425,12 @@ test('pictures: light and dark, phone (first screen and below) and desktop, hist
 	await lino.setViewportSize({ width: 1280, height: 1000 });
 });
 
-test('no orders and no idle seats: the section says so, no red line', async () => {
+test('no overdue orders or idle capacity leave no warning', async () => {
 	await publish(orchestratorReport({ idle: false, lino: false }));
 	await lino.goto('/seats');
+	await expect(lino.getByTestId('seats-summary')).toContainText('0 von 25 Plätzen frei');
 	await expect(lino.getByTestId('seats-idle-with-work')).toHaveCount(0);
-	await expect(lino.getByTestId('seats-orders-jump')).toHaveCount(0);
-	await expect(lino.getByTestId('brain-orders-none')).toHaveText('Keine offenen Aufträge. Neue Aufträge von dir ans Brain erscheinen hier.');
-	await expect(lino.getByTestId('situation-free')).toHaveAttribute('data-count', '0');
-	for (const mode of ['light', 'dark'] as const) {
-		await lino.setViewportSize({ width: 1280, height: 1000 });
-		await scheme(lino, mode);
-		await shoot(lino, `leer-desktop-${mode}`, true);
-		await lino.setViewportSize({ width: 390, height: 844 });
-		await lino.reload();
-		await lino.getByTestId('brain-orders').scrollIntoViewIfNeeded();
-		await shoot(lino, `leer-handy-${mode}`);
-	}
-	await scheme(lino, 'light');
+	await lino.goto('/pipeline');
+	await expect(stage('review')).toContainText('Abnahme');
+	await expect(lino.getByTestId('pipeline-order')).toHaveCount(0);
 });

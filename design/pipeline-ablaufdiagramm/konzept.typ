@@ -92,29 +92,27 @@
 == Bewegung: was sich bewegt und was es bedeutet
 
 #grid(columns: (1fr, 1fr), gutter: 8pt,
-  bild("bewegung-wechsel-desktop-hell.png", text_: [*Karte wandert:* Das Schild mit Projekt und Titel läuft die Linie entlang.]),
-  bild("bewegung-tor-desktop-dunkel.png", text_: [*Tor öffnet sich* (grün) bei einer Freigabe, die Karte geht durch.]),
-  bild("bewegung-zurueck-desktop-hell.png", text_: [*Abgelehnt:* Die Karte läuft auf dem gestrichelten Rückweg zurück.]),
-  bild("bewegung-paket-desktop-dunkel.png", text_: [*Version als Paket:* mehrere Karten gehen zusammen in den Einsatz.]),
+  bild("bewegung-wechsel-desktop-hell.png", breite: 84%, text_: [*Karte wandert:* Das Schild mit Projekt und Titel läuft die Linie entlang.]),
+  bild("bewegung-tor-desktop-dunkel.png", breite: 84%, text_: [*Tor öffnet sich* (grün) bei einer Freigabe, die Karte geht durch.]),
+  bild("bewegung-zurueck-desktop-hell.png", breite: 84%, text_: [*Abgelehnt:* Die Karte läuft auf dem gestrichelten Rückweg zurück.]),
+  bild("bewegung-paket-desktop-dunkel.png", breite: 84%, text_: [*Version als Paket:* mehrere Karten gehen zusammen in den Einsatz.]),
 )
 #pruef[Macht jede Bewegung die Ansicht verständlicher? Am besten in der Vorführung des Prototyps oder im GIF ansehen.]
 
-#table(columns: (auto, 1.25fr, auto, 1.1fr),
-  [Bewegung], [Bedeutet], [Dauer], [Braucht Daten, die Todolino …],
-  [Karte wandert], [Diese Arbeit ist einen Schritt weiter], [0,6–1,5 s], [links teilweise hat; genaue Station muss der Orchestrator melden],
-  [Kreispfeil dreht sich], [An diesem Platz wird gearbeitet. Steht er, ruht oder hängt die Arbeit], [7 s je Runde], [hat],
-  [Tor öffnet sich], [Freigegeben, die Arbeit darf weiter], [0,3 s], [hat (Review); Urteil des Prüfers fehlt],
-  [Rückweg], [Abgelehnt, kommt als Nacharbeit wieder], [bis 1,9 s], [hat (Review); Grund des Prüfers fehlt],
-  [Stau baut sich auf], [Hier kommt mehr an, als weitergeht. Der Stapel wächst, gelb wird es erst mit dem Stau-Urteil], [sofort], [noch nicht hat],
-  [Version als Paket], [Mehrere Karten kommen zusammen bei dir an], [0,5 s + Fahrt], [noch nicht hat],
-  [Ring und Haken], [Die neue Version läuft jetzt wirklich bei dir], [1,5 s, einmal], [noch nicht hat],
+#table(columns: (1fr, 1.4fr, 1.2fr, 0.63fr, 1.35fr, 1.3fr), inset: (x: 4pt, y: 3pt),
+  [Bewegung], [Auslöser], [Bedeutung], [Dauer], [Weniger Bewegung], [Daten und Stand],
+  [Karte wandert], [Karte wechselt die Station], [Arbeit geht weiter], [0,6–1,5 s], [Direkter Wechsel, Rahmen], [Station je Karte: links teilweise],
+  [Platz lebt], [Platz meldet „arbeitet“], [Hier wird gearbeitet], [7 s/Runde], [Pfeil steht, Wort bleibt], [Urteil: vorhanden],
+  [Neuer Schritt], [Satz oder erledigte Punkte ändern sich], [Neuer Stand], [0,7 s], [Satz wechselt direkt], [Satz vorhanden, Punkte teils],
+  [Unabhängige Plätze], [Jeder Platz meldet selbst], [Plätze warten nicht aufeinander], [Je Platz], [Keine Drehung], [Platzmeldungen: vorhanden],
+  [Tor öffnet sich], [Review oder Abnahme bestanden], [Arbeit darf weiter], [0,3 s], [Tor wechselt kurz auf offen], [Review vorhanden, Abnahmeurteil fehlt],
+  [Rückweg], [Änderung nötig], [Arbeit kommt zurück], [1,25× Fahrt], [Direkt in Bereit mit Grund], [Review vorhanden, Prüfurteil fehlt],
+  [Stau], [Ankünfte, dann Stau-Urteil], [Hier bleibt Arbeit liegen], [Je Ankunft], [Stapel und Farbe sofort], [Urteil heute nur je Platz],
+  [Paket], [Version erscheint, Ziel meldet sie], [Karten kommen zusammen an], [0,5 s + Fahrt], [Versionsstand wechselt direkt], [Version samt Karten fehlt],
+  [Läuft bei dir], [Ziel meldet neue Version], [Version ist im Einsatz], [1,5 s], [Rahmen und Satz], [Laufende Version fehlt],
 )
 
-*Grenzen:*
-- Nach dem Öffnen fliegt nichts herein. Kein Dauergeflacker.
-- Höchstens drei Karten gleichzeitig unterwegs, leicht versetzt.
-- Warst du weg und es hat sich viel getan, wird nichts nachgespielt. Du siehst gleich den neuen Stand, blaue Punkte zeigen, wo sich etwas geändert hat.
-- Im Hintergrund-Tab steht alles. Wer am Gerät „Bewegung reduzieren“ eingestellt hat, bekommt statt jeder Bewegung einen direkten Wechsel mit kurzem Rahmen.
+*Grenzen:* Beim Öffnen fliegt nichts herein. Höchstens drei Karten wandern gleichzeitig. Nach einer Pause zeigen blaue Punkte den neuen Stand. Im Hintergrund steht die Bewegung. Mit „Bewegung reduzieren“ wechseln Aufträge direkt zur Zielstation.
 
 #pagebreak()
 == Drei besondere Funktionen

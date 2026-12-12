@@ -4,7 +4,9 @@
 
 - Konzeptmerge `993c47a5` auf `origin/main`, Stand `bc352b6c`. Umsetzung im Worktree-Branch `t3/pipeline-stage-one-view`.
 - Rotnachweis: `scripts/e2e-ci.sh … pipeline-stage-one:chromium` gegen den PWA-Build von `993c47a5` und Linux/SQLite-Backend `sha-cf2ea33`: 1 fehlgeschlagen, der Einstieg „Pipeline“ fehlt. Baseline-Build und 1393 Vitest-Fälle grün.
-- Nächster Schritt: PWA-Ansicht und Umzug der Auftragsdetails bei unverändertem `GET /v1/seats`; Browserprüfungen, Bilder und Review ausstehend.
+- Implementiert im selben Worktree: „Für dich → Pipeline“ mit Bereit, In Arbeit, Wartet, Test und Abnahme, rechts Einbau/Version/Im Einsatz mit „Noch keine Meldung“. Plätze des eigenen Kontos zeigen Kapazität, Kontingent, Teamfreigaben und Sofort-Platz. Schritte, Aufträge und Warteschlangen-Aktionen liegen in der Pipeline. Team-Mitglieder nutzen für fremde freigegebene Plätze weiter den bereits serverseitig gefilterten Plätze-Überblick.
+- Browserbeleg: Pipeline-E2E gegen das unveränderte Linux/SQLite-Backend grün (Chromium). Durchlaufen wurden die Hin- und Rückwege, ein echter Live-Wechsel, „Neu“ und die Gesehen-Markierung, reduzierte Bewegung, Laden, Fehler, veraltete Meldung und getrennte Konten. Im Bestandstest wurden die Auftragsdetails von Plätze zur Pipeline umgehängt. PDF Seite 4 enthält neun Bewegungen samt Auslöser und reduzierter Darstellung, PDF bleibt bei sechs Seiten.
+- Verträge und Migrationen: keine Änderung. Ungepusht: PWA, E2E und PDF. Nächster Schritt: angepasste Bestandstests und gesamter lokaler Prüflauf, Screenshots sichten und an B8B5E8F6 anhängen, danach GitHub-CI und Brain-Abnahme. Kein Deploy.
 
 ## 12.12.2026: Deploy-Vorlage, ein Strg-D und ehrlicher Test (Karte `7F49288E`, Abnahme f-b508cfdb „Needs changes“)
 

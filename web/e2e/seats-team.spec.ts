@@ -392,10 +392,10 @@ test('Vaty: a failed refresh keeps the data and drops "Live"', async () => {
 	await expect(vaty.getByTestId('seats-live')).toHaveText('Live');
 });
 
-test('Lino sees everything as before plus who sees the seats', async () => {
+test('Lino sees his capacity and which teams see the seats', async () => {
 	await lino.setViewportSize({ width: 1280, height: 1000 });
 	await lino.goto('/seats');
-	await expect(view(lino).getByTestId('explainer')).toContainText('Was gerade läuft');
+	await expect(view(lino).getByTestId('explainer')).toContainText('Welche Plätze belegt, frei oder gesperrt sind');
 	await expect(lino.getByTestId('seats-visible-to-text')).toHaveText('Sichtbar für: Team LAB (1 Mitglied) · Details nur bei Projekten, die sie lesen dürfen.');
 	await expect(lino.getByTestId('seats-ampel')).toContainText('Gelb');
 	// As before EF38C247: the owner's line counts all his tiles, the instant seat included (Abnahme R2, H1).
@@ -404,7 +404,7 @@ test('Lino sees everything as before plus who sees the seats', async () => {
 	await expect(lino.getByTestId('seats-owner-only')).toHaveCount(0);
 	await expect(lino.getByTestId('seats-shared')).toHaveCount(0);
 	await expect(tile(lino, 'claude-2').getByTestId('seat-project')).toContainText(formular.name);
-	await expect(tile(lino, 'claude-2').getByTestId('seat-job')).toContainText('job-4712');
+	await expect(tile(lino, 'claude-2').getByTestId('seat-job')).toHaveCount(0);
 	await expect(tile(lino, 'claude-2')).not.toHaveAttribute('data-other-project', 'true');
 	await expect(tile(lino, 'sofort')).toBeVisible();
 	await noOverflow(lino, 'Lino 1280 px');

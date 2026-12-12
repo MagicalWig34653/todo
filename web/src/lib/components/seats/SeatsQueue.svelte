@@ -1,9 +1,8 @@
 <script lang="ts">
 	import { api, ApiError, type QueueEntry, type SeatInstant, type SeatsSnapshot } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
-	import { reviewWait } from '#lib/seatsSituation.js';
 	import {
-		cardShortID, instantSlot, queueAction, type QueueActionInfo, queueCountText, queueView, wishErrorText
+		cardShortID, instantSlot, queueAction, type QueueActionInfo, queueView, wishErrorText
 	} from '#lib/seatsQueue.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -13,8 +12,7 @@
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 
 	/**
-	 * The owner's queue (card 15E7AF83, Lino's choice A "Rangliste"): the box "Sofort-Platz" above the numbered tiles, then what is stuck and
-	 * what the Brain checks. Button and drop on the box send the same wish (POST /v1/seats/queue/{id}/wish); the answer is the new snapshot.
+	 * The owner's ranked queue in Pipeline → Bereit (card 15E7AF83). The drop target sits above the entries. Button and drop on the box send the same wish (POST /v1/seats/queue/{id}/wish); the answer is the new snapshot.
 	 */
 	let {
 		snapshot,
@@ -35,9 +33,6 @@
 		}
 		return n + 1;
 	});
-	const CHECK_SHOWN = 3;
-	let showAllChecking = $state(false);
-	const checkingShown = $derived(showAllChecking ? view.checking : view.checking.slice(0, CHECK_SHOWN));
 
 	let pending = $state<string | null>(null);
 	let done = $state('');
@@ -92,15 +87,10 @@
 		over = false;
 		if (r && a) void wish(r.entry, a);
 	}
-	const busyTitle = $derived(slot.seat?.card?.trim() || cardShortID(slot.seat?.taskID) || '');
 	const startingID = $derived(slot.starting ? label(slot.starting) : '');
 </script>
 
-<section class="flex min-w-0 flex-col gap-4" aria-labelledby="seats-queue-title" data-testid="seats-queue" id="warteschlange">
-	<h2 id="seats-queue-title" class="text-lg font-semibold">
-		{t('seats.queue.title')} <span class="text-muted-foreground text-sm font-normal whitespace-nowrap">({queueCountText(view)})</span>
-	</h2>
-
+<section class="flex min-w-0 flex-col gap-4" aria-label={t('seats.queue.title')} data-testid="seats-queue">
 	{#if done}<p class="text-success flex items-start gap-1.5 text-sm font-medium" role="status" data-testid="queue-done"><CircleCheck class="mt-0.5 size-4 shrink-0" aria-hidden="true" />{done}</p>{/if}
 	{#if failure}
 		<div class="border-destructive/40 bg-destructive/10 flex flex-col items-start gap-2 rounded-xl border px-3.5 py-2.5 text-sm" role="alert" data-testid="queue-error">
@@ -146,8 +136,7 @@
 				<p class="text-sm [@media(pointer:fine)]:hidden">{t('seats.queue.slotFreeTextTouch')}</p>
 			{:else}
 				{#if slot.state === 'starting'}<p class="text-sm [overflow-wrap:anywhere]">{t('seats.queue.slotStartingText', { id: startingID, title: slot.starting?.card?.trim() ?? '' })}</p>
-				{:else if assignment}<p class="text-sm [overflow-wrap:anywhere]">{t('seats.instant.queueSlot', { title: assignment.title })}</p>
-				{:else if busyTitle}<p class="text-sm [overflow-wrap:anywhere]">{t('seats.queue.slotBusyWith', { title: busyTitle })}</p>{/if}
+				{/if}
 				{#if view.ranked.length > target}<p class="text-muted-foreground text-sm">{t('seats.queue.slotBusyText', { number: target })}</p>{/if}
 			{/if}
 		</div>
@@ -179,35 +168,4 @@
 		<p class="text-muted-foreground text-sm" data-testid="queue-empty">{t('seats.queue.empty')}</p>
 	{/if}
 
-	{#if view.stuck.length > 0}
-		<div class="flex flex-col gap-2">
-			<h3 class="text-base font-semibold">{t('seats.queue.stuck')} <span class="text-muted-foreground font-normal">({view.stuck.length})</span></h3>
-			<ul class="flex flex-col gap-2.5" data-testid="queue-stuck">
-				{#each view.stuck as e (e.id)}<QueueTile entry={e} {ref} />{/each}
-			</ul>
-		</div>
-	{/if}
-
-	{#if view.checking.length > 0}
-		<div class="flex flex-col gap-2" data-testid="queue-checking">
-			<h3 class="text-base font-semibold">{t('seats.queue.checking')} <span class="text-muted-foreground font-normal">({view.checking.length})</span></h3>
-			<ul class="bg-card divide-y rounded-xl border text-sm">
-				{#each checkingShown as e (e.id)}
-					{@const wait = reviewWait(e, ref)}
-					<!-- Who checks and since when; over 60 minutes yellow (card 42EBA1D0). -->
-					<li class={['flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 px-3.5 py-2', wait.long && 'bg-warning-soft']} data-testid="queue-check" data-long={wait.long || undefined}>
-						<span class="min-w-0 [overflow-wrap:anywhere]">{e.card?.trim() || t('seats.queue.withoutCard')}{#if e.project}<span class="text-muted-foreground">{' · '}{e.project}</span>{/if}</span>
-						<span class={['inline-flex items-center gap-1 text-xs', wait.long ? 'text-warning-ink font-semibold' : 'text-muted-foreground']} data-testid="queue-check-wait"
-							>{#if wait.long}<TriangleAlert class="size-3 shrink-0" aria-hidden="true" /><span class="sr-only">{t('seats.review.long')}: </span>{/if}{wait.text}</span
-						>
-					</li>
-				{/each}
-			</ul>
-			{#if view.checking.length > CHECK_SHOWN}
-				<Button variant="ghost" size="sm" class="max-menu:h-10 self-start" aria-expanded={showAllChecking} onclick={() => (showAllChecking = !showAllChecking)}>
-					{showAllChecking ? t('seats.queue.less') : t('seats.queue.more', { count: view.checking.length - CHECK_SHOWN })}
-				</Button>
-			{/if}
-		</div>
-	{/if}
 </section>

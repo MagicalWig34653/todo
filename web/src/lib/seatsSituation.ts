@@ -1,6 +1,5 @@
 /**
- * Seats page as a situation picture (card 42EBA1D0, card 382D5679; contracts/seats.yaml 1.3.0): verdict per seat, the four head numbers,
- * whom a seat waits for, the free seats despite ready cards, Lino's orders to the Brain and how long a check takes. Pure and testable.
+ * Seat details, reported capacity notices, and the Brain's orders and checks (contracts/seats.yaml 1.3.0).
  */
 import type { BrainOrder, QueueEntry, Seat, SeatsHeader, SeatVerdict, SeatVerdictKind, SeatWaitingFor } from './api.js';
 import type { CardRef } from './cardRef.js';
@@ -12,10 +11,6 @@ import { deadlineInfo } from './seats.js';
 /** ok green (arbeitet), wait blue (wartet berechtigt), warn orange (wartet grundlos), bad red (hängt). */
 export type VerdictTone = 'ok' | 'wait' | 'warn' | 'bad';
 export interface VerdictInfo { kind: SeatVerdictKind; text: string; tone: VerdictTone }
-/** One number per seat; `unknown`: busy seats the Brain gives no verdict for (no tile, or a tile without verdict). Blocked seats are not counted. */
-/** `unknown`: busy tiles without a verdict; `hidden`: busy seats the Brain reports only as a number (`hiddenRunning`, no tile). */
-export interface SituationCounts { working: number; waiting: number; stuck: number; free: number; unknown: number; hidden: number }
-
 /** A check that runs longer than this is marked yellow (card 42EBA1D0). */
 export const REVIEW_LONG_MS = 60 * 60 * 1000;
 
@@ -50,32 +45,8 @@ export function seatVerdictInfo(s: VerdictSeat, ref: Date): VerdictInfo | null {
 
 const whole = (n: number | null | undefined) => (typeof n === 'number' && Number.isInteger(n) && n > 0 ? n : 0);
 
-/**
- * Counts seats, each once, so the head adds up to the seat line (busy + free) and to the tiles (Abnahme R2 N1). "wartet grundlos" counts as
- * stuck (it is not a justified wait). `header.verdicts` is not used: tools/seats.py counts jobs there (25 + 14 for 23 busy seats).
- * A busy tile without verdict is "ohne Einschätzung" once the report carries verdicts at all (a report without any verdict, from an older
- * reporter, counts it as working). The Brain's hidden busy seats (`hiddenRunning`) are in no cell but named "ohne Kachel" (Abnahme R3 N1):
- * they have no tile to look at, and the Brain did judge them, only Todolino gets no seat for them.
- */
-export function situationCounts(seats: readonly Seat[], header: Partial<SeatsHeader> = {}): SituationCounts {
-	const judged = seats.some((s) => busy(s) && (s.verdict || s.waitingFor));
-	const c: SituationCounts = { working: 0, waiting: 0, stuck: 0, free: whole(header.hiddenFree), unknown: 0, hidden: whole(header.hiddenRunning) };
-	for (const s of seats) {
-		// A card handed over by hand that has not started is none of the four (the summary line counts it as "gewählt").
-		if ((s as { assigned?: boolean }).assigned) continue;
-		if (s.state === 'free') c.free += 1;
-		if (!busy(s)) continue;
-		const kind = s.verdict?.kind ?? (s.waitingFor ? 'waiting' : judged ? null : 'working');
-		if (kind === 'working') c.working += 1;
-		else if (kind === 'waiting') c.waiting += 1;
-		else if (kind === null) c.unknown += 1;
-		else c.stuck += 1;
-	}
-	return c;
-}
-
 /** The parts after the seat line ("19 davon ohne Kachel", "2 ohne Einschätzung") and the muted sentence that explains them (Abnahme R3 N1). */
-export function situationLine(c: Pick<SituationCounts, 'unknown' | 'hidden'>): { parts: string[]; note: string } {
+export function situationLine(c: { unknown: number; hidden: number }): { parts: string[]; note: string } {
 	const parts: string[] = [];
 	if (c.hidden > 0) parts.push(t('seats.situation.hiddenPart', { count: c.hidden }));
 	if (c.unknown > 0) parts.push(t('seats.situation.unknownPart', { count: c.unknown }));
@@ -94,7 +65,12 @@ export function orderQuestion(o: Pick<BrainOrder, 'question' | 'questionID'>): {
 }
 
 /** Parts of the Brain's note that count again with another rule (jobs, signs of work) or repeat the red line; the head says it per seat. */
-const NOTE_DUPLICATES = [/^arbeitet \d+, wartet \d+, hängt \d+, frei \d+$/, /^\d+ (Platz|Plätze) frei trotz bereiter Arbeit$/, /^Belegt \d+, \d+ arbeite[nt]\b/];
+const NOTE_DUPLICATES = [
+	/^arbeitet \d+, wartet \d+, hängt \d+, frei \d+$/,
+	/^\d+ (Platz|Plätze) frei trotz bereiter Arbeit$/,
+	/^Belegt \d+, \d+ arbeite[nt]\b/,
+	/^(\d+ warte[nt]+ auf Prüfung|Warteschlange: \d+)$/i
+];
 /** The Brain's note without those parts (Abnahme R2 N1); the rest in its order. Agreed with the orchestrator side to drop them there too. */
 export function brainNote(note: string | null | undefined): string {
 	return (note ?? '')
@@ -132,7 +108,6 @@ export function visibleTags(tags: readonly string[] | null | undefined, hasVerdi
 }
 
 export const waitsForMe = (s: Seat, userID: string | null | undefined): boolean => !!userID && busy(s) && s.waitingFor?.personID === userID;
-export const waitingForMe = (seats: readonly Seat[], userID: string | null | undefined): number => seats.filter((s) => waitsForMe(s, userID)).length;
 
 /** "Wartet auf Lino" (or "auf dich"), what for ("Rückfrage: …") and since when. */
 export function waitingForInfo(w: SeatWaitingFor, ref: Date, userID: string | null | undefined): { title: string; what: string; since: string; mine: boolean } {

@@ -82,7 +82,9 @@ async function publish(r: unknown) {
 	lastPut = Date.now();
 }
 
-const view = (p: Page) => p.getByTestId('seats-view');
+const view = (p: Page) => p.getByTestId('seats-view').or(p.getByTestId('pipeline-view'));
+const stage = (id: string) => lino.getByTestId(`pipeline-stage-${id}`);
+const openWork = () => stage('work').getByRole('button', { name: 'In Arbeit', exact: true }).click();
 const tile = (p: Page, id: string) => p.locator(`[data-testid="seat-tile"][data-seat="${id}"]`);
 
 async function noOverflow(p: Page, label: string) {
@@ -137,21 +139,23 @@ test.afterEach(() => {
 	expect(problems, 'uncaught page errors').toEqual([]);
 });
 
-test('the head counts working, waiting with reason, stuck and free seats and says in red why seats lie idle', async () => {
-	await lino.goto('/seats');
-	const head = lino.getByTestId('seats-situation');
-	await expect(head.getByTestId('situation-working')).toHaveAttribute('data-count', '1');
-	await expect(head.getByTestId('situation-waiting')).toHaveAttribute('data-count', '1');
-	await expect(head.getByTestId('situation-stuck')).toHaveAttribute('data-count', '2');
-	await expect(head.getByTestId('situation-free')).toHaveAttribute('data-count', '1');
-	await expect(head.getByTestId('situation-stuck')).toContainText('hängt');
-	await expect(head.getByTestId('seats-idle-with-work')).toHaveText(
+test('Pipeline counts reported work once; Places explains why capacity is standing idle', async () => {
+	await lino.goto('/pipeline');
+	await expect(lino.getByTestId('pipeline-count-total')).toHaveAttribute('data-count', '6');
+	await expect(lino.getByTestId('pipeline-count-working')).toHaveAttribute('data-count', '3');
+	await expect(lino.getByTestId('pipeline-count-stuck')).toHaveAttribute('data-count', '2');
+	await expect(lino.getByTestId('pipeline-count-mine')).toHaveAttribute('data-count', '1');
+	await expect(stage('work')).toContainText('Stau · 2');
+	await lino.getByRole('link', { name: 'Plätze', exact: true }).click();
+	await expect(lino.getByTestId('seats-summary')).toContainText('1 von 6 Plätzen frei');
+	await expect(lino.getByTestId('seats-idle-with-work')).toHaveText(
 		'1 Platz frei, obwohl 3 Karten bereit sind. Grund des Brain: Wochenziel-Bremse: nur 1,2 Konten frei, das Brain hält einen Platz zurück.'
 	);
 });
 
 test('each busy seat says what it does, since when and its verdict as word and colour; the card title opens the card', async () => {
-	await lino.goto('/seats');
+	await lino.goto('/pipeline');
+	await openWork();
 	await expect(tile(lino, 'claude-1').getByTestId('seat-verdict')).toHaveText(/arbeitet$/);
 	await expect(tile(lino, 'claude-1').getByTestId('seat-verdict')).toHaveAttribute('data-tone', 'ok');
 	await expect(tile(lino, 'claude-1').getByTestId('seat-activity')).toHaveText(/Schreibt den E2E-Test für die Aufträge ans Brain\.$/);
@@ -169,29 +173,27 @@ test('each busy seat says what it does, since when and its verdict as word and c
 	await expect(lino.getByTestId('card-dialog')).toHaveCount(0);
 });
 
-test('a seat that waits for Lino says so, what for and since when, and jumps to the question; "Wartet auf mich" filters', async () => {
-	await lino.goto('/seats');
+test('Wartet auf mich filters Pipeline and the details lead to the question', async () => {
+	await lino.goto('/pipeline');
+	const mine = lino.getByRole('button', { name: 'Wartet auf mich', exact: true });
+	await mine.click();
+	await expect(mine).toHaveAttribute('aria-pressed', 'true');
+	await expect(stage('work').getByTestId('pipeline-work-item')).toHaveCount(1);
+	await expect(stage('work')).toContainText('Tageslinks im Bericht');
+	await openWork();
 	const box = tile(lino, 'claude-2').getByTestId('seat-waiting-for');
 	await expect(box).toContainText('Wartet auf dich');
 	await expect(box.getByTestId('seat-waiting-what')).toHaveText('Rückfrage: Links nach Datum oder nach Projekt? · seit 25 Min.');
-	const mine = lino.getByTestId('seats-waiting-for-me');
-	await expect(mine).toHaveText('Wartet auf mich (1)');
-	await mine.click();
-	await expect(mine).toHaveAttribute('aria-pressed', 'true');
-	await expect(lino.getByTestId('seat-tile')).toHaveCount(1);
-	await expect(tile(lino, 'claude-2')).toBeVisible();
-	await mine.click();
-	// Six reported seats plus the offered instant seat (card 0812C8D9); it is not part of the numbers in the head.
-	await expect(lino.getByTestId('seat-tile')).toHaveCount(7);
-
 	await box.getByTestId('seat-waiting-jump').click();
-	await expect(lino.getByTestId('card-dialog')).toBeVisible();
 	await expect(lino.getByTestId('card-dialog')).toContainText('Links nach Datum oder nach Projekt?');
 	await lino.keyboard.press('Escape');
+	await mine.click();
+	await expect(stage('work').getByTestId('pipeline-work-item')).toHaveCount(4);
 });
 
 test('"Deine Aufträge ans Brain": overdue on top and red, then questions, open, assigned; done ones folded away', async () => {
-	await lino.goto('/seats');
+	await lino.goto('/pipeline');
+	await lino.getByTestId('pipeline-order').locator('summary').click();
 	const section = lino.getByTestId('brain-orders');
 	await expect(section.getByRole('heading', { level: 3 })).toContainText('Deine Aufträge ans Brain');
 	await expect(section.getByTestId('brain-orders-overdue')).toHaveText('2 überfällig');
@@ -218,7 +220,8 @@ test('"Deine Aufträge ans Brain": overdue on top and red, then questions, open,
 });
 
 test('the review queue names who checks since when; over 60 minutes it is yellow', async () => {
-	await lino.goto('/seats');
+	await lino.goto('/pipeline');
+	await stage('review').getByRole('button', { name: 'Abnahme', exact: true }).click();
 	const checks = lino.getByTestId('queue-checking').getByTestId('queue-check');
 	await expect(checks).toHaveCount(2);
 	await expect(checks.nth(0).getByTestId('queue-check-wait')).toHaveText(/prüft: Abnahme-Agent · seit 1 Std\.$/);
@@ -242,14 +245,14 @@ test('pictures: light and dark, phone and desktop, without horizontal overflow',
 	test.setTimeout(120_000);
 	for (const mode of ['light', 'dark'] as const) {
 		await lino.setViewportSize({ width: 1280, height: 1000 });
-		await lino.goto('/seats');
+		await lino.goto('/pipeline');
 		await scheme(lino, mode);
-		await expect(lino.getByTestId('brain-orders')).toBeVisible();
+		await expect(lino.getByTestId('pipeline-order')).toBeVisible();
 		await noOverflow(lino, `desktop ${mode}`);
 		if (SHOTS) await lino.screenshot({ path: `${SHOTS}/lagebild-desktop-${mode}.png`, fullPage: true });
 		await lino.setViewportSize({ width: 390, height: 844 });
 		await lino.reload();
-		await expect(lino.getByTestId('brain-orders')).toBeVisible();
+		await expect(lino.getByTestId('pipeline-order')).toBeVisible();
 		await noOverflow(lino, `phone ${mode}`);
 		if (SHOTS) {
 			await lino.evaluate(() => window.scrollTo(0, 0));

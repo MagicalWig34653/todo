@@ -23,26 +23,43 @@ async function api<T>(page: Page, method: 'get' | 'post' | 'put', path: string, 
 	return (result.status() === 204 ? undefined : await result.json()) as T;
 }
 
-async function shot(page: Page, name: string) {
+async function shot(page: Page, name: string, motion = false) {
 	if (!shots) return;
 	mkdirSync(shots, { recursive: true });
-	await page.screenshot({ path: resolve(shots, name + '.png') });
+	await page.screenshot({ path: resolve(shots, name + '.png'), animations: motion ? 'allow' : 'disabled' });
+}
+
+async function stateShots(page: Page, state: string) {
+	if (!shots) return;
+	const viewport = page.viewportSize() ?? { width: 1280, height: 900 };
+	const wasDark = await page.locator('html').evaluate((html) => html.classList.contains('dark'));
+	for (const width of [1280, 390]) {
+		await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+		for (const mode of ['light', 'dark'] as const) {
+			await page.emulateMedia({ colorScheme: mode });
+			await expect(page.locator('html')).toHaveClass(mode === 'dark' ? /\bdark\b/ : /^(?!.*\bdark\b)/);
+			expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+			await shot(page, `pipeline-${state}-${width}-${mode}`);
+		}
+	}
+	await page.setViewportSize(viewport);
+	await page.emulateMedia({ colorScheme: wasDark ? 'dark' : 'light' });
 }
 
 test('the account pipeline, its live transitions, capacity handoff, states and account boundaries', async ({ browser, page: guest }) => {
 	test.setTimeout(120_000);
 	const owner = await signedInPage(browser, 'Lino');
+	owner.setDefaultTimeout(10_000);
 	const problems: string[] = [];
 	owner.on('pageerror', (error) => problems.push(error.message));
 	const pipeline = owner.getByTestId('pipeline-view');
 	const stage = (id: string) => pipeline.getByTestId(`pipeline-stage-${id}`);
-	const firstRead = owner.waitForResponse((response) => response.url().endsWith('/v1/seats') && response.ok());
 
 	await owner.goto('/for-you');
 	await owner.getByRole('link', { name: 'Pipeline', exact: true }).click({ timeout: 7_000 });
 	await expect(owner).toHaveURL(/\/pipeline$/);
-	await firstRead;
 	await expect(pipeline.getByText('Gerade ist nichts unterwegs.')).toBeVisible();
+	await stateShots(owner, 'leer');
 
 	const me = (await api<{ id: string }>(owner, 'get', '/v1/me')).id;
 	const project = (await api<{ id: string }>(owner, 'post', '/v1/projects', { name: 'Todolino' })).id;
@@ -90,10 +107,12 @@ test('the account pipeline, its live transitions, capacity handoff, states and a
 		await expect(stage(station)).toContainText('Noch keine Meldung');
 		await expect(stage(station)).not.toContainText(/\b0\b/);
 	}
-	await expect(pipeline.getByTestId('pipeline-order')).toContainText('Vorbereitung für den Wochenrückblick');
+	await pipeline.getByTestId('pipeline-order').locator('summary').click();
+	await expect(pipeline.getByText('Vorbereitung für den Wochenrückblick')).toBeVisible();
+	await pipeline.getByTestId('pipeline-order').locator('summary').click();
 	await expect(stage('work').locator('[data-pipeline-motion="working"]').first()).toHaveCSS('animation-duration', '7s');
 	await expect(stage('work').locator('[data-pipeline-motion="stuck"]')).toHaveCSS('animation-name', 'none');
-	await expect(pipeline.getByTestId('pipeline-traveler')).toHaveCount(0);
+	await expect(owner.getByTestId('pipeline-traveler')).toHaveCount(0);
 
 	for (const width of [1280, 390]) {
 		await owner.setViewportSize({ width, height: width === 390 ? 844 : 900 });
@@ -102,6 +121,14 @@ test('the account pipeline, its live transitions, capacity handoff, states and a
 			await expect(owner.locator('html')).toHaveClass(mode === 'dark' ? /\bdark\b/ : /^(?!.*\bdark\b)/);
 			expect(await owner.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
 			await shot(owner, `pipeline-${width}-${mode}`);
+			if (width === 390 && shots) {
+				await stage('work').getByRole('button', { name: 'In Arbeit', exact: true }).evaluate((element) => {
+					const scroller = element.closest('main');
+					scroller?.scrollBy(0, element.getBoundingClientRect().top - 70);
+				});
+				await shot(owner, `pipeline-${width}-${mode}-diagramm`);
+				await owner.locator('main').evaluate((element) => element.scrollTo(0, 0));
+			}
 		}
 	}
 	await owner.setViewportSize({ width: 1280, height: 900 });
@@ -115,10 +142,12 @@ test('the account pipeline, its live transitions, capacity handoff, states and a
 	await expect(capacity.getByText('Vorbereitung für den Wochenrückblick')).toHaveCount(0);
 	await shot(owner, 'plaetze-1280-dark');
 	await capacity.getByRole('link', { name: 'Pipeline', exact: true }).click();
+	await expect(owner).toHaveURL(/\/pipeline$/);
 
 	const ready = stage('ready');
 	await ready.getByRole('button', { name: 'Bereit' }).click();
 	await expect(owner.getByRole('dialog')).toBeVisible();
+	await shot(owner, 'pipeline-bereit-aktion');
 	await owner.keyboard.press('Escape');
 	await expect(owner.getByRole('dialog')).toHaveCount(0);
 	await expect(ready.getByRole('button', { name: 'Bereit' })).toBeFocused();
@@ -131,7 +160,9 @@ test('the account pipeline, its live transitions, capacity handoff, states and a
 	const move = { ...snapshot, seats: [...snapshot.seats, working('claude-4', titles.move)],
 		queue: snapshot.queue.filter((entry) => entry.id !== 'queue-week') };
 	await report(move);
-	await expect(pipeline.getByTestId('pipeline-traveler').filter({ hasText: titles.move })).toBeVisible({ timeout: 15_000 });
+	const traveler = owner.getByTestId('pipeline-traveler').filter({ hasText: titles.move });
+	await expect(traveler).toBeVisible({ timeout: 15_000 });
+	await shot(owner, 'pipeline-karte-wandert', true);
 	await expect(stage('work')).toContainText(titles.move);
 	await expect(stage('ready')).not.toContainText(titles.move);
 	await expect(pipeline.getByTestId('pipeline-new')).toContainText(titles.move);
@@ -156,6 +187,15 @@ test('the account pipeline, its live transitions, capacity handoff, states and a
 	await expect(pipeline.getByTestId('pipeline-new')).toContainText(titles.move);
 
 	const endpoint = '**/v1/seats';
+	await owner.route(endpoint, async (route) => route.fulfill({ status: 503, body: '' }), { times: 1 });
+	await report({ ...move, seats: snapshot.seats, queue: [...move.queue,
+		{ ...task(titles.move), id: 'queue-week', type: 'rechenlauf', since, reason: 'Der Wochenplan wird geprüft.' }] });
+	await expect(pipeline.getByRole('alert')).toContainText('Die Pipeline konnte nicht aktualisiert werden.', { timeout: 15_000 });
+	await expect(stage('test')).toContainText(titles.move);
+	await shot(owner, 'pipeline-fehler-mit-letztem-stand');
+	await pipeline.getByRole('button', { name: 'Erneut versuchen' }).click();
+	await expect(pipeline.getByRole('alert')).toHaveCount(0);
+
 	let unblock!: () => void;
 	const paused = new Promise<void>((done) => { unblock = done; });
 	await owner.route(endpoint, async (route) => {
@@ -164,18 +204,22 @@ test('the account pipeline, its live transitions, capacity handoff, states and a
 	}, { times: 1 });
 	await owner.reload({ waitUntil: 'domcontentloaded' });
 	await expect(pipeline.getByTestId('pipeline-loading')).toBeVisible();
-	await shot(owner, 'pipeline-laden');
+	await stateShots(owner, 'laden');
 	unblock();
 	await expect(pipeline.getByRole('alert')).toContainText('Die Pipeline konnte nicht geladen werden.');
-	await shot(owner, 'pipeline-fehler');
+	await stateShots(owner, 'fehler');
 	await pipeline.getByRole('button', { name: 'Erneut versuchen' }).click();
 	await expect(stage('test')).toContainText(titles.move);
 
+	await owner.emulateMedia({ reducedMotion: 'no-preference', colorScheme: 'dark' });
 	await owner.clock.install();
+	await owner.reload();
+	await expect(stage('test')).toContainText(titles.move);
 	await owner.clock.fastForward(16 * minute);
 	await expect(pipeline.getByTestId('pipeline-stale')).toContainText(/Letzter Stand/);
+	await expect(stage('work').locator('[data-pipeline-motion="working"]').first()).toHaveCSS('animation-play-state', 'paused');
 	await expect(stage('test')).toContainText(titles.move);
-	await shot(owner, 'pipeline-veraltet');
+	await stateShots(owner, 'veraltet');
 
 	const invite = (await api<{ token: string }>(owner, 'post', '/v1/invitations')).token;
 	const member = await signedInPage(browser, 'Vaty', invite);
@@ -191,11 +235,13 @@ test('the account pipeline, its live transitions, capacity handoff, states and a
 	await expect(member.getByTestId('pipeline-view').getByText('Gerade ist nichts unterwegs.')).toBeVisible();
 	await expect(member.getByText(titles.stuck)).toHaveCount(0);
 	await expect(member.getByRole('button', { name: /Sofort starten/ })).toHaveCount(0);
+	await stateShots(member, 'teammitglied');
 	await member.context().close();
 
-	const guestSeats = await owner.request.get('/v1/seats');
-	expect(guestSeats.ok()).toBe(true);
-	await guest.goto(new URL('/pipeline', owner.url()).href);
+	const guestURL = new URL('/pipeline', owner.url());
+	const guestSeats = await guest.request.get(new URL('/v1/seats', guestURL).href);
+	expect(guestSeats.status()).toBe(401);
+	await guest.goto(guestURL.href);
 	await expect(guest.getByTestId('pipeline-view')).toHaveCount(0);
 	expect(problems).toEqual([]);
 	await owner.context().close();

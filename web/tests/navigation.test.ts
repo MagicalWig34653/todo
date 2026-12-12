@@ -12,7 +12,7 @@ describe('areas', () => {
 		expect(AREAS).toEqual(['forYou', 'tasks', 'projects', 'search']);
 	});
 	it('every view belongs to one area', () => {
-		for (const v of ['forYou', 'overview', 'now', 'activity', 'brain', 'seats', 'costs'] as const) expect(areaOf(v)).toBe('forYou');
+		for (const v of ['forYou', 'overview', 'now', 'activity', 'brain', 'pipeline', 'seats', 'costs'] as const) expect(areaOf(v)).toBe('forYou');
 		for (const v of ['today', 'upcoming', 'upNext', 'inbox', 'calendar'] as const) expect(areaOf(v)).toBe('tasks');
 		for (const v of ['projects', 'project'] as const) expect(areaOf(v)).toBe('projects');
 		expect(areaOf('search')).toBe('search');
@@ -20,7 +20,7 @@ describe('areas', () => {
 	});
 	it('task segments and the views reached from "Für dich" until step 4', () => {
 		expect(TASK_SEGMENTS).toEqual(['today', 'upcoming', 'upNext', 'inbox']);
-		expect(FOR_YOU_MORE).toEqual(['overview', 'activity', 'brain', 'seats', 'costs']);
+		expect(FOR_YOU_MORE).toEqual(['overview', 'activity', 'brain', 'pipeline', 'seats', 'costs']);
 	});
 });
 

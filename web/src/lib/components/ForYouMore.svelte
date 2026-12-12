@@ -6,7 +6,7 @@
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 
 	/**
-	 * Until step 4 merges them into "Für dich", the pages Überblick, Aktivität, Brain, Plätze and Kosteneffizienz are
+	 * Until step 4 merges them into "Für dich", the pages Überblick, Aktivität, Brain, Pipeline, Plätze and Kosteneffizienz are
 	 * reached from here (UX concept §4 "nichts verschwindet ohne Ziel"). A list of links below the content, not a row of
 	 * filter-like chips above "Braucht dich" (B5). "Brain" only with a brain connection (§2): a mandate or channel messages.
 	 */

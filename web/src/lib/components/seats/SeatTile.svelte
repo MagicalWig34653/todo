@@ -25,7 +25,7 @@
 	 * In a project the member may read it carries the situation picture like an own seat (Lino 4.12. 14:25, seats.yaml 1.4.0).
 	 * `level`: heading level of the seat name (one below its group).
 	 */
-	let { seat, ref, owner = '', level = 4, me = null }: { seat: AnySeat; ref: Date; owner?: string; level?: 4 | 5; me?: string | null } = $props();
+	let { seat, ref, owner = '', level = 4, me = null, capacity = false }: { seat: AnySeat; ref: Date; owner?: string; level?: 4 | 5; me?: string | null; capacity?: boolean } = $props();
 
 	const own = $derived<Seat | null>('otherProject' in seat ? null : seat);
 	const other = $derived(seatShowsOtherProject(seat));
@@ -35,8 +35,8 @@
 	const since = $derived(sinceText(seat, ref));
 	const lastSign = $derived(lastSignText(seat, ref));
 	/** Situation picture (card 42EBA1D0): own seats, and a member's seats in readable projects (1.4.0); never "Anderes Projekt". */
-	const verdict = $derived(other ? null : seatVerdictInfo(seat, ref));
-	const tags = $derived(visibleTags(own?.tags, !!verdict));
+	const verdict = $derived(other || capacity ? null : seatVerdictInfo(seat, ref));
+	const tags = $derived(capacity ? [] : visibleTags(own?.tags, !!verdict));
 	/** "gerade:" what runs now; the activity, else the Brain's job sentence (tools/seats.py writes it into job). */
 	const current = $derived(other ? { now: '', job: '' } : seatNow({ state: seat.state, activity: seat.activity, job: own?.job }));
 	const steps = $derived(other || seat.state !== 'running' ? [] : historySteps(seat.history));
@@ -92,78 +92,80 @@
 		{#if seat.project}
 			<p class="text-muted-foreground flex min-w-0 items-center gap-1.5 text-xs" data-testid="seat-project">
 				{#if seat.projectID}<ProjectMark id={seat.projectID} />{/if}
-				<span class="sr-only">{t('seats.project')}: </span><span class="min-w-0 truncate">{seat.project}</span>
+				<span class="sr-only">{t('seats.project')}: </span><span class="min-w-0 [overflow-wrap:anywhere]">{seat.project}</span>
 			</p>
 		{/if}
-		{#if seat.card}
-			<p class="text-sm font-medium [overflow-wrap:anywhere]" data-testid="seat-card">
-				{#if card}
-					<button
-						type="button"
-						class="text-ui-accent-ink focus-visible:ring-ui-accent-ink max-menu:min-h-11 min-h-6 max-w-full rounded text-left underline underline-offset-2 outline-none focus-visible:ring-2"
-						onclick={() => cardDetail.open(card)}>{t('seats.openCard', { title: seat.card })}</button
-					>
-				{:else}
-					{t('seats.reportedCard', { title: seat.card })}
-					<span class="text-muted-foreground block text-xs font-normal">{t('seats.cardWithoutLink')}</span>
-				{/if}
-			</p>
-		{/if}
-		{#if current.now}
-			<p class="text-sm [overflow-wrap:anywhere]" data-testid={seat.activity?.trim() ? 'seat-activity' : 'seat-job'}>
-				<span class="text-muted-foreground font-medium">{t('seats.activity')}:</span>
-				{current.now}
-			</p>
-		{/if}
-		{#if waiting}
-			<div
-				class={['flex min-w-0 flex-col gap-1 rounded-lg border px-3 py-2', waiting.mine ? 'border-ui-accent bg-ui-accent-soft' : 'border-ui-accent/40 bg-ui-accent-soft/50']}
-				data-testid="seat-waiting-for"
-				data-mine={waiting.mine || undefined}
-			>
-				<p class="text-ui-accent-ink flex items-center gap-1.5 text-sm font-semibold"><UserRound class="size-4 shrink-0" aria-hidden="true" />{waiting.title}</p>
-				<p class="text-sm [overflow-wrap:anywhere]" data-testid="seat-waiting-what">{waiting.what}{#if waiting.since}<span class="text-muted-foreground">{' · '}{waiting.since}</span>{/if}</p>
-				{#if jump}
-					<button
-						type="button"
-						class="text-ui-accent-ink focus-visible:ring-ui-accent-ink max-menu:min-h-11 inline-flex min-h-6 items-center gap-1 self-start rounded text-sm font-medium underline underline-offset-2 outline-none focus-visible:ring-2"
-						onclick={() => cardDetail.open(jump)}
-						data-testid="seat-waiting-jump"
-						data-ref-type={jump.type}>{waitingOpenText(jump)}<ArrowRight class="size-3.5" aria-hidden="true" /></button
-					>
-				{/if}
-			</div>
-		{/if}
-		{#if current.job}<p class="text-muted-foreground text-[13px] [overflow-wrap:anywhere]" data-testid="seat-job"><span class="font-medium">{t('seats.job')}:</span> {current.job}</p>{/if}
-		<p class="text-muted-foreground flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs" data-testid="seat-meta">
-			{#if since}<span data-testid="seat-since">{since}</span>{/if}
-			{#if lastSign}<span data-testid="seat-last-sign">{lastSign}</span>{/if}
-			{#if due}
-				<span
-					class={['inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-medium', due.overdue ? 'border-red-700/40 bg-red-700/10 font-semibold text-red-700 dark:border-red-300/40 dark:bg-red-400/15 dark:text-red-300' : 'text-foreground']}
-					data-testid="seat-deadline"
-					data-overdue={due.overdue}
-				>
-					{#if due.overdue}<TriangleAlert class="size-3 shrink-0" aria-hidden="true" />{:else}<CalendarClock class="size-3 shrink-0" aria-hidden="true" />{/if}
-					{due.text}
-				</span>
+		{#if !capacity}
+			{#if seat.card}
+				<p class="text-sm font-medium [overflow-wrap:anywhere]" data-testid="seat-card">
+					{#if card}
+						<button
+							type="button"
+							class="text-ui-accent-ink focus-visible:ring-ui-accent-ink max-menu:min-h-11 min-h-6 max-w-full rounded text-left underline underline-offset-2 outline-none focus-visible:ring-2"
+							onclick={() => cardDetail.open(card)}>{t('seats.openCard', { title: seat.card })}</button
+						>
+					{:else}
+						{t('seats.reportedCard', { title: seat.card })}
+						<span class="text-muted-foreground block text-xs font-normal">{t('seats.cardWithoutLink')}</span>
+					{/if}
+				</p>
 			{/if}
-		</p>
-		{#if steps.length > 0}
-			<!-- The last steps with clock time, folded (Lino 4.12. 14:25: "was hat der in den 30 min gemacht?"). -->
-			<details class="group text-sm" data-testid="seat-history">
-				<summary
-					class="text-ui-accent-ink focus-visible:ring-ui-accent-ink max-menu:min-h-11 inline-flex min-h-6 cursor-pointer list-none items-center gap-1.5 rounded text-[13px] font-medium outline-none focus-visible:ring-2 [&::-webkit-details-marker]:hidden"
-					><History class="size-3.5 shrink-0" aria-hidden="true" />{steps.length === 1 ? t('seats.historyOne') : t('seats.history', { count: steps.length })}</summary
+			{#if current.now}
+				<p class="text-sm [overflow-wrap:anywhere]" data-testid={seat.activity?.trim() ? 'seat-activity' : 'seat-job'}>
+					<span class="text-muted-foreground font-medium">{t('seats.activity')}:</span>
+					{current.now}
+				</p>
+			{/if}
+			{#if waiting}
+				<div
+					class={['flex min-w-0 flex-col gap-1 rounded-lg border px-3 py-2', waiting.mine ? 'border-ui-accent bg-ui-accent-soft' : 'border-ui-accent/40 bg-ui-accent-soft/50']}
+					data-testid="seat-waiting-for"
+					data-mine={waiting.mine || undefined}
 				>
-				<ol class="mt-1.5 flex flex-col gap-1 border-l-2 pl-3" aria-label={t('seats.historyLabel')}>
-					{#each steps as step, i (i)}
-						<li class="flex min-w-0 gap-2 [overflow-wrap:anywhere]" data-testid="seat-history-step">
-							{#if step.time}<time class="text-muted-foreground shrink-0 font-mono text-xs leading-5 tabular-nums">{step.time}</time>{/if}<span>{step.text}</span>
-						</li>
-					{/each}
-				</ol>
-			</details>
+					<p class="text-ui-accent-ink flex items-center gap-1.5 text-sm font-semibold"><UserRound class="size-4 shrink-0" aria-hidden="true" />{waiting.title}</p>
+					<p class="text-sm [overflow-wrap:anywhere]" data-testid="seat-waiting-what">{waiting.what}{#if waiting.since}<span class="text-muted-foreground">{' · '}{waiting.since}</span>{/if}</p>
+					{#if jump}
+						<button
+							type="button"
+							class="text-ui-accent-ink focus-visible:ring-ui-accent-ink max-menu:min-h-11 inline-flex min-h-6 items-center gap-1 self-start rounded text-sm font-medium underline underline-offset-2 outline-none focus-visible:ring-2"
+							onclick={() => cardDetail.open(jump)}
+							data-testid="seat-waiting-jump"
+							data-ref-type={jump.type}>{waitingOpenText(jump)}<ArrowRight class="size-3.5" aria-hidden="true" /></button
+						>
+					{/if}
+				</div>
+			{/if}
+			{#if current.job}<p class="text-muted-foreground text-[13px] [overflow-wrap:anywhere]" data-testid="seat-job"><span class="font-medium">{t('seats.job')}:</span> {current.job}</p>{/if}
+			<p class="text-muted-foreground flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs" data-testid="seat-meta">
+				{#if since}<span data-testid="seat-since">{since}</span>{/if}
+				{#if lastSign}<span data-testid="seat-last-sign">{lastSign}</span>{/if}
+				{#if due}
+					<span
+						class={['inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-medium', due.overdue ? 'border-red-700/40 bg-red-700/10 font-semibold text-red-700 dark:border-red-300/40 dark:bg-red-400/15 dark:text-red-300' : 'text-foreground']}
+						data-testid="seat-deadline"
+						data-overdue={due.overdue}
+					>
+						{#if due.overdue}<TriangleAlert class="size-3 shrink-0" aria-hidden="true" />{:else}<CalendarClock class="size-3 shrink-0" aria-hidden="true" />{/if}
+						{due.text}
+					</span>
+				{/if}
+			</p>
+			{#if steps.length > 0}
+				<!-- The last steps with clock time, folded (Lino 4.12. 14:25: "was hat der in den 30 min gemacht?"). -->
+				<details class="group text-sm" data-testid="seat-history">
+					<summary
+						class="text-ui-accent-ink focus-visible:ring-ui-accent-ink max-menu:min-h-11 inline-flex min-h-6 cursor-pointer list-none items-center gap-1.5 rounded text-[13px] font-medium outline-none focus-visible:ring-2 [&::-webkit-details-marker]:hidden"
+						><History class="size-3.5 shrink-0" aria-hidden="true" />{steps.length === 1 ? t('seats.historyOne') : t('seats.history', { count: steps.length })}</summary
+					>
+					<ol class="mt-1.5 flex flex-col gap-1 border-l-2 pl-3" aria-label={t('seats.historyLabel')}>
+						{#each steps as step, i (i)}
+							<li class="flex min-w-0 gap-2 [overflow-wrap:anywhere]" data-testid="seat-history-step">
+								{#if step.time}<time class="text-muted-foreground shrink-0 font-mono text-xs leading-5 tabular-nums">{step.time}</time>{/if}<span>{step.text}</span>
+							</li>
+						{/each}
+					</ol>
+				</details>
+			{/if}
 		{/if}
 	{:else if seat.state === 'blocked'}
 		<p class="text-sm [overflow-wrap:anywhere]" data-testid="seat-reason">{seatBlockedText(seat)}</p>

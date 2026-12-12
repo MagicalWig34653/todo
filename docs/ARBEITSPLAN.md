@@ -3,7 +3,8 @@
 ## Checkpoint 12.12.2026 – Pipeline Stufe 1 (`B8B5E8F6`, f-a05c103b)
 
 - Konzept `bc352b6c` auf main (`993c47a5`). Neuer End-to-End-Test zuerst rot am fehlenden Einstieg.
-- Umsetzung: eigene Meldung aus `seats` als Pipeline, „Plätze“ bleibt Kapazität und Verwaltung, Teamfreigaben bleiben beim bestehenden Mitgliederüberblick. Keine Vertrags- oder Datenbankänderung. Nächster Schritt: Pipeline bauen und Navigation, Live-Wechsel, Zustände und Rechte im Browser prüfen.
+- Umgesetzt: eigene Meldung aus `seats` als Pipeline, „Plätze“ bleibt Kapazität und Verwaltung, Teamfreigaben bleiben beim bestehenden Mitgliederüberblick. Keine Vertrags- oder Datenbankänderung. Das Produkt verwendet die vorhandenen Stapel, Zustände und Rechte, der neu ergänzte PDF-Vergleich dokumentiert alle Bewegungen.
+- Geprüft: neuer Chromium-E2E auf echtem Linux/SQLite-Backend grün, sechsseitiges PDF gerendert, Seite 4 visuell geprüft. Noch im Worktree: abschließender Gesamtlauf, lokale Bildabnahme, Review und CI auf dem veröffentlichten Commit.
 
 ## Checkpoint 12.12.2026 – Konzept Pipeline als Ablaufdiagramm (`A7E53D50`, f-36cdba03)
 

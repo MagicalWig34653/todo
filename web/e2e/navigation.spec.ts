@@ -105,11 +105,11 @@ test('tasks: the list shows a placeholder while it loads and a retry when it fai
 	await expect(failed).toHaveCount(0);
 });
 
-test('"Für dich" reaches overview, now, activity, brain, seats and costs until step 4', async () => {
+test('"Für dich" links to Pipeline and the other views', async () => {
 	await page.goto('/for-you');
 	const more = page.getByRole('navigation', { name: 'Weitere Ansichten' });
 	// "Brain" only with a brain connection (UX concept §2); this person has none.
-	await expect(more.getByRole('link')).toHaveText(['Überblick', 'Aktivität', 'Plätze', 'Kosteneffizienz']);
+	await expect(more.getByRole('link')).toHaveText(['Überblick', 'Aktivität', 'Pipeline', 'Plätze', 'Kosteneffizienz']);
 	// "Jetzt" keeps its own entry with live numbers; the list of further views sits below the content, not above "Braucht dich" (B5).
 	await expect(page.getByTestId('now-entry')).toBeVisible();
 	const below = await page.evaluate(() => {

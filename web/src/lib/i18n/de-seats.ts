@@ -2,7 +2,8 @@
 export const deSeats = {
 	'nav.seats': 'Plätze',
 	'seats.title': 'Plätze',
-	'seats.hint': 'Was gerade läuft: welche Plätze belegt, frei oder gesperrt sind. Nur zur Ansicht.',
+	'seats.hint': 'Welche Plätze belegt, frei oder gesperrt sind.',
+	'seats.hiddenRunning': '{count} weitere belegt, ohne Platzzeile',
 	'seats.loading': 'Plätze werden geladen …',
 	'seats.error': 'Die Plätze konnten nicht geladen werden.',
 	'seats.errorStale': 'Aktualisierung fehlgeschlagen, es wird der letzte bekannte Stand gezeigt.',

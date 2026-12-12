@@ -14,6 +14,7 @@ import { deGitHub } from './de-github.js';
 import { deVoicePrivacy } from './de-voice-privacy.js';
 import { dePipeline } from './de-pipeline.js';
 import { deUsage } from './de-usage.js';
+import { dePipelineOverview } from './de-pipeline-overview.js';
 import { deSeats } from './de-seats.js';
 import { deAssistant } from './de-assistant.js';
 import { deAssistantChat } from './de-assistant-chat.js';
@@ -41,6 +42,7 @@ export const de = {
 	...dePipeline,
 	...deUsage,
 	...deSeats,
+	...dePipelineOverview,
 	'app.name': 'Todolino',
 	'common.loading': 'Wird geladen …',
 	'common.save': 'Speichern',

@@ -85,7 +85,10 @@ async function publish(r: unknown) {
 	lastPut = Date.now();
 }
 
-const view = (p: Page) => p.getByTestId('seats-view');
+const view = (p: Page) => p.getByTestId('seats-view').or(p.getByTestId('pipeline-view'));
+const stage = (id: string) => lino.getByTestId(`pipeline-stage-${id}`);
+const openReady = () => stage('ready').getByRole('button', { name: 'Bereit', exact: true }).click();
+const closeStage = () => lino.keyboard.press('Escape');
 const ranked = (p: Page) => p.getByTestId('queue-order').getByTestId('queue-tile');
 const numbered = (p: Page, id: string) => p.locator(`[data-testid="queue-order"] [data-testid="queue-tile"][data-entry="${id}"]`);
 async function order(p: Page): Promise<string[]> {
@@ -118,6 +121,7 @@ async function shot(p: Page, name: string, opts: { fullPage?: boolean; top?: boo
 
 async function account(browser: Browser, name: string, token?: string): Promise<{ page: Page; id: string }> {
 	const page = await signedInPage(browser, name, token);
+	page.setDefaultTimeout(12_000);
 	await installMocks(page);
 	await page.setViewportSize({ width: 1280, height: 1000 });
 	await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -156,9 +160,8 @@ test.afterEach(() => {
 });
 
 test('the queue lists the tiles in the order the Brain hands out seats, priority 1 in front', async () => {
-	await lino.goto('/seats');
-	const q = lino.getByTestId('seats-queue');
-	await expect(q.getByRole('heading', { level: 2 })).toHaveText('Warteschlange (4 warten · 2 hängen fest)');
+	await lino.goto('/pipeline');
+	await openReady();
 	await expect.poll(() => order(lino)).toEqual(['1 f-kubus', '2 f-mail', '3 f-schluessel', '4 f-team']);
 
 	// Every detail of a tile is visible: card ID as link, title, project, deadline, priority, model, reason in plain text.
@@ -174,26 +177,30 @@ test('the queue lists the tiles in the order the Brain hands out seats, priority
 	await expect(numbered(lino, 'f-mail').getByTestId('queue-reason')).toHaveText('Bekommt den 2. Platz, der frei wird.');
 	await expect(numbered(lino, 'f-team').getByTestId('queue-deadline')).toHaveText('ohne Frist');
 
-	// Stuck entries are tiles with plain text, not seats and not numbered.
-	const stuck = lino.getByTestId('queue-stuck').getByTestId('queue-tile');
-	await expect(stuck).toHaveCount(2);
-	await expect(stuck.nth(0).getByTestId('queue-type')).toHaveText('Wartet auf dich');
-	await expect(stuck.nth(0).getByTestId('queue-reason')).toHaveText('Wartet auf deine Antwort: Welches Postfach soll die Bestätigung senden?');
-	await expect(stuck.nth(1).getByTestId('queue-type')).toHaveText('Test läuft');
-	await expect(stuck.nth(1).getByTestId('queue-reason')).toHaveText('Lasttest läuft noch etwa 20 Minuten.');
-	await expect(lino.getByTestId('seat-tile')).toHaveCount(4);
-	await expect(lino.getByTestId('queue-checking').getByRole('heading')).toHaveText('Fertig, Prüfung durch das Brain (4)');
-	await expect(lino.getByTestId('queue-checking').getByRole('listitem')).toHaveCount(3);
-	await lino.getByRole('button', { name: '1 weitere anzeigen' }).click();
+	// Waiting is separate from tests and neither is presented as a jam without a verdict.
+	await closeStage();
+	await stage('waiting').getByRole('button', { name: 'Wartet', exact: true }).click();
+	const waiting = lino.getByTestId('queue-stuck').getByTestId('queue-tile');
+	await expect(waiting).toHaveCount(1);
+	await expect(waiting.getByTestId('queue-type')).toHaveText('Wartet auf dich');
+	await expect(waiting.getByTestId('queue-reason')).toHaveText('Wartet auf deine Antwort: Welches Postfach soll die Bestätigung senden?');
+	await expect(stage('waiting')).not.toContainText('Stau');
+	await closeStage();
+	await stage('test').getByRole('button', { name: 'Test', exact: true }).click();
+	const testing = lino.getByTestId('queue-test').getByTestId('queue-tile');
+	await expect(testing.getByTestId('queue-type')).toHaveText('Test läuft');
+	await expect(testing.getByTestId('queue-reason')).toHaveText('Lasttest läuft noch etwa 20 Minuten.');
+	await closeStage();
+	await stage('review').getByRole('button', { name: 'Abnahme', exact: true }).click();
 	await expect(lino.getByTestId('queue-checking').getByRole('listitem')).toHaveCount(4);
+	await closeStage();
+	await openReady();
+
 
 	// The instant slot is free: every numbered tile offers "Sofort starten".
 	await expect(lino.getByTestId('queue-slot')).toHaveAttribute('data-state', 'free');
 	await expect(lino.getByTestId('queue-slot')).toContainText('Frei');
 	await expect(ranked(lino).getByTestId('queue-action')).toHaveText(['Sofort starten', 'Sofort starten', 'Sofort starten', 'Sofort starten']);
-	// No count of blocked seats any more, and an empty reset is not shown as a dash.
-	await expect(lino.getByTestId('seats-summary')).toHaveText('1 von 4 Plätzen frei · 3 belegt');
-	await expect(lino.getByTestId('seats-reset')).toContainText(/\(in [23] Std\.\)/);
 	await noOverflow(lino, 'desktop');
 	await shot(lino, 'a-1280-hell-frei', { top: true });
 });
@@ -209,6 +216,7 @@ test('"Sofort starten" promises the instant slot to that tile and the others mov
 	const own = (await call<{ snapshot: { queue: { id: string; wish?: string }[] } }>(lino, 'get', '/v1/seats')).snapshot.queue;
 	expect(own.find((e) => e.id === 'f-schluessel')?.wish).toBe('startNow');
 	await lino.reload();
+	await openReady();
 	await expect.poll(() => order(lino)).toEqual(['1 f-kubus', '2 f-mail', '3 f-team']);
 });
 
@@ -228,10 +236,11 @@ test('with the slot taken the button reads "Auf Nr. 2 setzen": priority 1 stays 
 test('the Brain starts the instant job; dragging a tile onto the busy slot moves it behind priority 1', async () => {
 	await publish(report(queue().filter((e) => e.id !== 'f-schluessel'), 'running'));
 	await lino.reload();
+	await openReady();
 	const slot = lino.getByTestId('queue-slot');
 	await expect(slot).toHaveAttribute('data-state', 'busy');
 	await expect(slot).toContainText('Belegt');
-	await expect(slot).toContainText('Arbeitet an Schlüssel rotieren.');
+	await expect(stage('work')).toContainText('Schlüssel rotieren');
 	// The earlier wish survives the new report.
 	await expect.poll(() => order(lino)).toEqual(['1 f-kubus', '2 f-team', '3 f-mail']);
 	await shot(lino, 'a-1280-hell-belegt');
@@ -249,6 +258,7 @@ test('the Brain starts the instant job; dragging a tile onto the busy slot moves
 test('without a priority-1 job the button reads "Auf Nr. 1 setzen"', async () => {
 	await publish(report(queue().filter((e) => e.id !== 'f-schluessel' && e.id !== 'f-kubus'), 'running'));
 	await lino.reload();
+	await openReady();
 	await expect.poll(() => order(lino)).toEqual(['1 f-mail', '2 f-team']);
 	await expect(numbered(lino, 'f-team').getByTestId('queue-action')).toHaveText('Auf Nr. 1 setzen');
 	await numbered(lino, 'f-team').getByRole('button', { name: /^Auf Nr\. 1 setzen/ }).click();
@@ -300,21 +310,19 @@ test('Vaty sees the filtered queue: numbers, priority and deadline, nothing of t
 	expect(res.status()).toBe(404);
 });
 
-test('on the phone the queue sits below the seats, with a jump link', async () => {
+test('on the phone Bereit opens the ranked queue with touch-sized controls', async () => {
 	await lino.setViewportSize({ width: 390, height: 844 });
-	await lino.goto('/seats');
-	const seatsBottom = await lino.getByTestId('seat-tile').last().evaluate((e) => e.getBoundingClientRect().bottom);
-	const queueTop = await lino.getByTestId('seats-queue').evaluate((e) => e.getBoundingClientRect().top);
-	expect(queueTop).toBeGreaterThan(seatsBottom);
-	const jump = lino.getByRole('link', { name: 'Zur Warteschlange (4)' });
-	await expect(jump).toBeVisible();
+	await lino.goto('/pipeline');
 	await noOverflow(lino, 'phone');
 	await shot(lino, 'a-390-hell-oben');
-	await jump.click();
+	const ready = stage('ready').getByRole('button', { name: 'Bereit', exact: true });
+	expect((await ready.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+	await openReady();
 	await expect(lino.getByTestId('queue-slot')).toBeInViewport();
 	await shot(lino, 'a-390-hell-warteschlange');
+	await closeStage();
+	await expect(ready).toBeFocused();
 	await lino.setViewportSize({ width: 1280, height: 1000 });
-	await expect(lino.getByRole('link', { name: 'Zur Warteschlange (4)' })).toBeHidden();
 });
 
 test('pictures in light and dark, phone and desktop (owner and member)', async () => {
@@ -324,12 +332,14 @@ test('pictures in light and dark, phone and desktop (owner and member)', async (
 		const name = mode === 'light' ? 'hell' : 'dunkel';
 		for (const [p, who] of [[lino, 'a'], [vaty, 'mitglied']] as const) {
 			await p.setViewportSize({ width: 1280, height: 1000 });
-			await p.goto('/seats');
+			await p.goto(p === lino ? '/pipeline' : '/seats');
 			await scheme(p, mode);
+			if (p === lino) await openReady();
 			await expect(p.getByTestId('seats-queue')).toBeVisible();
 			await shot(p, `${who}-1280-${name}`);
 			await p.setViewportSize({ width: 390, height: 844 });
 			await p.reload();
+			if (p === lino) await openReady();
 			await p.getByTestId('seats-queue').scrollIntoViewIfNeeded();
 			await p.getByTestId('seats-queue').evaluate((e) => e.scrollIntoView({ block: 'start' }));
 			await shot(p, `${who}-390-${name}-warteschlange`);
@@ -342,8 +352,9 @@ test('pictures in light and dark, phone and desktop (owner and member)', async (
 test('an empty queue says so in plain words', async () => {
 	await lino.setViewportSize({ width: 1280, height: 1000 });
 	await publish(report([], 'free'));
-	await lino.goto('/seats');
-	await expect(lino.getByTestId('seats-queue').getByRole('heading', { level: 2 })).toHaveText('Warteschlange (leer)');
+	await lino.goto('/pipeline');
+	await expect(stage('ready')).toContainText('Leer');
+	await openReady();
 	await expect(lino.getByTestId('queue-empty')).toHaveText('Die Warteschlange ist leer. Aufträge, die auf einen Platz warten, erscheinen hier.');
 	await expect(lino.getByTestId('queue-slot')).toHaveCount(0);
 	await shot(lino, 'a-1280-hell-leer');
