@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 12.12.2026 – Konzept Pipeline als Ablaufdiagramm (`A7E53D50`, f-36cdba03)
+
+- Erledigt: Konzept, PDF und Skizzen (Details `docs/STATUS.md`, `docs/konzepte/pipeline-ablaufdiagramm.md`). Nichts gebaut.
+- Offen: Linos Antworten auf die fünf Fragen; danach Baukarten (Stufe 1: Pipeline-Seite mit linker Hälfte, Plätze gibt die gewanderten Teile im selben Schritt ab).
+
 ## Checkpoint 11.12.2026 – Assistenz-Chat PWA und Server (`E3B9995F`, f-fcc24891)
 
 - Erledigt: Markdown in der PWA, Karten einmal benannt, 7-Tage-Verlauf, Vertraulichkeitstest (Details `docs/STATUS.md`).

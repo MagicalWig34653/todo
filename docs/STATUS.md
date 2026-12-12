@@ -1,5 +1,13 @@
 # Status
 
+## 12.12.2026: Konzept „Pipeline als Ablaufdiagramm“ (Karte `A7E53D50`, f-36cdba03)
+
+- Ziel: Linos Idee vom 12.12.: ein Ablaufdiagramm, das zeigt, was in der Pipeline ist und wo es steht; löst die Plätze-Ansicht teilweise ab. **Nur Konzept, kein App-Code.**
+- Stand (Branch `konzept/pipeline-ablaufdiagramm`): `docs/konzepte/pipeline-ablaufdiagramm.md`, PDF `design/pipeline-ablaufdiagramm/konzept-pipeline-ablaufdiagramm.pdf` (9 Seiten, Quelle `konzept.typ`), Skizzen `design/pipeline-ablaufdiagramm/bilder/` (Empfehlung A am Computer und Handy hell und dunkel, Varianten B und C, Plätze danach, Zustände; `aufnahme.mjs` prüft die Breite).
+- Kern: sieben Stationen Bereit → In Arbeit → Test → Abnahme → Einbau → Version → Im Einsatz; links Aufträge je Karte, rechts Versionen je Projekt; Stau als Urteil des Orchestrators. Plätze behält nur die Kapazität.
+- Offen: fünf Fragen an Lino (Konzept Kapitel 9). Die Entscheidung „Plätze-Seite als Lagebild“ (4.12.) gilt, bis Frage 1 beantwortet ist. Die rechte Hälfte braucht eine erweiterte Meldung des Orchestrators (`contracts/seats.yaml`, additiv).
+- Nächster Schritt: nach Linos Antworten Baukarten je Baustufe (Konzept Kapitel 8).
+
 ## 11.12.2026: Vollmacht nimmt neue Projekte automatisch auf (Karte `23CF1A21`, f-dfa0a4ec)
 
 - Ziel: Linos „Ich will mich nicht immer neu anmelden“ (8.12.): neue Projekte, auch per `create_project` von Agenten angelegte, stehen ohne Zutun in der Vollmacht, wenn die Person es eingeschaltet hat. Nur Server und PWA; Apple-App unverändert.

@@ -621,3 +621,11 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Die Eingabe endet an der Zeile `-----END …-----` (oder `END`, Strg-D); fehlt der Schlussumbruch, genügt Enter oder ein Strg-D. Die Auswahlliste „Geheimnis“ bleibt nach Eingabe und Ablehnung offen.
   - Belegt wird nur im echten Terminal (`scripts/test-secrets-tty.sh`, tmux, echtes whiptail), nicht aus einer Datei; der Dateitest (`SETTINGS_TTY`) bleibt für den Inhalt des Secrets.
 - Grund: Der Dateitest sah das Terminal-Echo nicht; die Abnahme fand 1 bis 9 Klartextzeilen in 6 von 6 Versuchen.
+
+## Konzept Pipeline als Ablaufdiagramm: noch nichts entschieden, Plätze-Lagebild gilt weiter (12.12.2026, Karte A7E53D50, f-36cdba03)
+
+- Entscheidung:
+  - Das Konzept (`docs/konzepte/pipeline-ablaufdiagramm.md`) schlägt vor, dass die Pipeline-Seite „was läuft, was hängt, was wartet auf mich“ übernimmt und die Plätze-Seite nur die Kapazität behält. Das würde „Plätze-Seite als Lagebild“ (04.12.) ablösen. Bis Lino Frage 1 beantwortet, gilt der Eintrag vom 04.12. unverändert; gebaut wird nichts.
+  - Wird gebaut, dann Umzug und Verschlankung im selben Schritt: kein Auftrag steht an zwei Orten.
+  - Technischer Weg (selbst entschieden): die bestehende Plätze-Meldung wird additiv erweitert (Station je Eintrag, Block je Projekt für Version und Einsatz), keine zweite Meldung; der Orchestrator liefert auch das Stau-Urteil, der Server rechnet nichts nach.
+- Grund: Lino 12.12. („soll die Pipeline abbilden … was gerade in der Pipeline ist und vor allen Wo … könnte auch die seats ansicht bisschen ablösen“); eine zweite Seite mit denselben Aufträgen wäre eine zweite Lösung (K4), eine zweite Meldung eine zweite Wahrheit.
