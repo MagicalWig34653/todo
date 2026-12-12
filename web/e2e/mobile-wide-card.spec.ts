@@ -330,9 +330,22 @@ for (const scheme of ['light', 'dark'] as const) {
 
 test('375 px: every text field has at least 16 px, so iOS does not zoom in and push the page sideways', async () => {
 	await page.setViewportSize({ width: 375, height: 812 });
+	const dialog = page.getByTestId('card-dialog');
 	for (const tab of ['overview', 'history', 'tech']) {
 		await page.goto(`/for-you?card=task:${ids.task}&tab=${tab}`);
-		await expect(page.getByTestId('card-dialog')).toBeVisible();
+		await expect(dialog.getByTestId('card-title-static')).toHaveText(TITLE);
+		switch (tab) {
+			case 'overview':
+				await expect(dialog.getByRole('textbox', { name: 'Deine Antwort' }).first()).toBeVisible();
+				await expect(dialog.getByTestId('attachments-list')).toBeVisible();
+				break;
+			case 'history':
+				await expect(dialog.getByTestId('activity').first()).toBeVisible();
+				break;
+			case 'tech':
+				await expect(dialog.getByTestId('card-live-section')).toBeVisible();
+				break;
+		}
 		await waitForStableVisuals(page);
 		await expectNoZoomingFields(`card window ${tab}`);
 	}

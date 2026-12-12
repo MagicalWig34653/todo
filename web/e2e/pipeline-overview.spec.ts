@@ -1,10 +1,10 @@
-import { waitForLiveChange } from './support/liveRefresh';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { signedInPage } from './support/session';
 import { clearMocks, installMocks, setMocks } from './support/fetchMock';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { waitForLiveChange, waitForLivePolling } from './support/liveRefresh';
 import { waitForStableVisuals } from './support/visuals';
 
 // Needs a fresh backend database. Run on its own:
@@ -145,10 +145,12 @@ test('asking for changes needs a comment: the first click opens the field, an em
 test('the comment survives a refresh of the list while it is typed', async () => {
 	await writePlan(tasks.race, '1. Erste Fassung');
 	await page.clock.install();
+	const livePolling = waitForLivePolling(page);
 	await page.goto('/for-you');
 	const card = needCard('Plan wird überholt');
 	await changesBtn(card).click();
 	await commentField(card).fill('Halber Gedanke');
+	await livePolling;
 	const liveHint = waitForLiveChange(page);
 	await call('post', `/v1/tasks/${tasks.quiet}/progress-notes`, { note: 'Nur ein Fortschritt', percent: 10 });
 	await liveHint;

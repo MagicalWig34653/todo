@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { waitForLiveChange } from './support/liveRefresh';
+import { waitForLiveChange, waitForLivePolling } from './support/liveRefresh';
 
 // Needs a fresh backend database (bootstrap happens here). Run on its own:
 //   npx playwright test e2e/ui-lists.spec.ts --project=chromium
@@ -36,11 +36,13 @@ test('quick add keeps the typed text when projects change in the background', as
 	const project = await (await page.request.post('/v1/projects', { ...json, data: { name: 'Listenprojekt' } })).json();
 	projectID = project.id;
 	await page.clock.install();
+	const livePolling = waitForLivePolling(page);
 	await page.goto('/today');
 	await expect(page.getByTestId('project-item').getByRole('button', { name: 'Listenprojekt', exact: true }).first()).toBeVisible();
 	await page.keyboard.press('q');
 	const input = page.getByTestId('quick-add').getByLabel('Titel', { exact: true });
 	await input.fill('Entwurf bleibt erhalten');
+	await livePolling;
 	const liveChange = waitForLiveChange(page);
 	expect((await page.request.post('/v1/projects', { ...json, data: { name: 'Hintergrundprojekt' } })).ok()).toBeTruthy();
 	await liveChange;

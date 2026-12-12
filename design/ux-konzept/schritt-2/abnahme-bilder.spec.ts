@@ -99,7 +99,7 @@ test('Schritt 2 Abnahme-Bilder', async ({ browser, playwright }) => {
 			await shot('karte-uebersicht');
 			// Way to Verlauf: the tab right on the first screen (phone tapped).
 			await press(dialog.getByRole('tab', { name: 'Verlauf', exact: true }));
-			await dialog.getByTestId('card-activity-all').waitFor();
+			await dialog.getByTestId('card-activity-all').getByTestId('activity').first().waitFor();
 			await waitForLayout(page);
 			await shot('karte-verlauf');
 			await card(passkey);

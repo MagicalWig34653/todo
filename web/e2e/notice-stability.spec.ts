@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { waitForLiveChange } from './support/liveRefresh';
+import { waitForLiveChange, waitForLivePolling } from './support/liveRefresh';
 import { signedInPage } from './support/session';
 
 // Card 188D611F: a notice about a failed action (for example the dependency cycle) must survive a background reload of the task list.
@@ -19,6 +19,7 @@ test('setup: project with two tasks, list view, detail of the first task open', 
 	const mk = async (title: string) => ((await (await page.request.post('/v1/tasks', { ...json, data: { projectID: project.id, title } })).json()) as { id: string }).id;
 	ids = { project: project.id, a: await mk('Aufgabe Eins'), b: await mk('Aufgabe Zwei') };
 	await page.setViewportSize({ width: 1280, height: 900 });
+	const livePolling = waitForLivePolling(page);
 	await page.goto(`/project/${project.id}`);
 	await page.getByTestId('display-menu').click();
 	await page.getByRole('dialog', { name: 'Anzeige' }).getByRole('button', { name: 'Liste' }).click();
@@ -28,6 +29,7 @@ test('setup: project with two tasks, list view, detail of the first task open', 
 	await page.getByTestId('task-item').filter({ hasText: 'Aufgabe Eins' }).getByTestId('task-title').click();
 	await (await labels).finished();
 	await expect(page.getByTestId('card-dialog').getByTestId('side-labels')).toBeVisible();
+	await livePolling;
 });
 
 test('a reload of the task list does not rerun the loaders of the open detail', async () => {
