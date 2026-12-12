@@ -333,7 +333,7 @@ test('375 px: every text field has at least 16 px, so iOS does not zoom in and p
 	const dialog = page.getByTestId('card-dialog');
 	for (const tab of ['overview', 'history', 'tech']) {
 		await page.goto(`/for-you?card=task:${ids.task}&tab=${tab}`);
-		await expect(dialog.getByTestId('card-title-static')).toHaveText(TITLE);
+		await expect(dialog.getByTestId('card-title')).toHaveValue(TITLE);
 		switch (tab) {
 			case 'overview':
 				await expect(dialog.getByRole('textbox', { name: 'Deine Antwort' }).first()).toBeVisible();
