@@ -648,3 +648,8 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - „Stau“ setzt in Stufe 1 einen gemeldeten hängenden Eintrag voraus. Wartende ohne dieses Urteil heißen nur „warten“. Ein eigenständiges Stationsurteil kommt frühestens mit Stufe 2.
 - Stufe 1 zählt gemeldete Karten einmal je `taskID`, ältere Meldungen über Projekt und Titel, sofern beides vorliegt. Eine Karte auf einem belegten Platz hat Vorrang vor ihrer Warteschlangenzeile. Plätze ohne Urteil werden als „ohne Einschätzung“ ausgewiesen. Prüfungen ohne benannten Prüfer warten in „Abnahme“. Die Kapazitätszahl für ausgelassene Plätze bleibt auf „Plätze“.
 - Die Markierung „Neu seit deinem Besuch“ verwendet je Konto im Browser gespeicherte Prüfsummen für die zuletzt als gesehen markierten Karten. Sie speichert keine Titel, Gründe oder Verläufe. Die erste Meldung bildet den Ausgangspunkt. Neuladen erhält offene Markierungen, „Alles als gesehen markieren“ setzt den Vergleichsstand neu.
+
+## Playwright: auf Bedingungen warten (12.12.2026, Karte 3A49755F)
+
+- Entscheidung: Specs warten auf Bedingungen (`expect`, `locator`, `waitForResponse`, gemeinsame Helfer in `web/e2e/support/`). Ein festes `waitForTimeout` bleibt nur, wo echte Zeit geprüft wird (Server-Ratenlimit, Zeitstempel in Sekunden, „nichts darf passieren“, Gesten, Messfenster) und trägt den Grund als Kommentar.
+- Grund: Feste Pausen waren mal zu kurz (flackernd), mal unnötig lang.
