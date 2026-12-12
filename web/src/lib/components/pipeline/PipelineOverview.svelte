@@ -534,44 +534,48 @@
 					<Button variant="outline" class="min-h-11 rounded-full" onclick={jumpToWork}>{stuckStation}</Button>
 				</div>
 			{/if}
-			<div class="pipeline-key">
-				<span><span class="new-dot" aria-hidden="true"></span>{t('pipelineOverview.legendNew')}</span>
-				<span><TriangleAlert class="text-warning-ink size-3.5" aria-hidden="true" />{t('pipelineOverview.legendStuck')}</span>
-				<span><UserRound class="text-ui-accent-ink size-3.5" aria-hidden="true" />{t('pipelineOverview.legendMine')}</span>
-			</div>
 		{/if}
 
-		{#if snapshot?.orders?.length}
-			<details class="orders-panel" data-testid="pipeline-order" id="pipeline-orders">
-				<summary>{t('seats.orders.title')} <span>({orders.active.length})</span>
-					{#if orders.overdue > 0}
-						<span class="orders-overdue" data-testid="pipeline-orders-overdue">
-							{orders.overdue === 1 ? t('seats.orders.overdueOne') : t('seats.orders.overdue', { count: orders.overdue })}
-						</span>
-					{/if}
-				</summary>
-				<BrainOrders orders={snapshot.orders} {ref} />
-			</details>
-		{/if}
 		<div class="pipeline-layout">
-			<section class="pipeline-track" aria-label={t('pipelineOverview.diagram')} bind:this={track}>
-				<PipelineConnectors bind:this={connectors} diagram={track} {layoutKey} />
-				<div class="track-ready" data-pipeline-node="ready">{@render station('ready')}</div>
-				<div class="track-work">
-					{@render station('work')}
-				</div>
-				<div class="track-test" data-pipeline-node="test">{@render station('test')}</div>
-				<div class="track-review" data-pipeline-node="review">{@render station('review')}</div>
-				<div class="track-later">
-					{#each unavailableStages as id (id)}
-						{@const Icon = stageIcon[id]}
-						<div data-testid={`pipeline-stage-${id}`} data-pipeline-node={id} class="stage-head stage-unavailable">
-							<span class="flex items-center gap-1.5 text-sm font-semibold"><Icon class="size-4 shrink-0" aria-hidden="true" />{stageName(id)}</span>
-							<span class="text-xs">{t('pipelineOverview.noReport')}</span>
-						</div>
-					{/each}
-				</div>
-			</section>
+			<div class="pipeline-diagram">
+				{#if items.length > 0}
+					<div class="pipeline-key">
+						<span><span class="new-dot" aria-hidden="true"></span>{t('pipelineOverview.legendNew')}</span>
+						<span><TriangleAlert class="text-warning-ink size-3.5" aria-hidden="true" />{t('pipelineOverview.legendStuck')}</span>
+						<span><UserRound class="text-ui-accent-ink size-3.5" aria-hidden="true" />{t('pipelineOverview.legendMine')}</span>
+					</div>
+				{/if}
+				{#if snapshot?.orders?.length}
+					<details class="orders-panel" data-testid="pipeline-order" id="pipeline-orders">
+						<summary>{t('seats.orders.title')} <span>({orders.active.length})</span>
+							{#if orders.overdue > 0}
+								<span class="orders-overdue" data-testid="pipeline-orders-overdue">
+									{orders.overdue === 1 ? t('seats.orders.overdueOne') : t('seats.orders.overdue', { count: orders.overdue })}
+								</span>
+							{/if}
+						</summary>
+						<BrainOrders orders={snapshot.orders} {ref} />
+					</details>
+				{/if}
+				<section class="pipeline-track" aria-label={t('pipelineOverview.diagram')} bind:this={track}>
+					<PipelineConnectors bind:this={connectors} diagram={track} {layoutKey} />
+					<div class="track-ready" data-pipeline-node="ready">{@render station('ready')}</div>
+					<div class="track-work">
+						{@render station('work')}
+					</div>
+					<div class="track-test" data-pipeline-node="test">{@render station('test')}</div>
+					<div class="track-review" data-pipeline-node="review">{@render station('review')}</div>
+					<div class="track-later">
+						{#each unavailableStages as id (id)}
+							{@const Icon = stageIcon[id]}
+							<div data-testid={`pipeline-stage-${id}`} data-pipeline-node={id} class="stage-head stage-unavailable">
+								<span class="flex items-center gap-1.5 text-sm font-semibold"><Icon class="size-4 shrink-0" aria-hidden="true" />{stageName(id)}</span>
+								<span class="text-xs">{t('pipelineOverview.noReport')}</span>
+							</div>
+						{/each}
+					</div>
+				</section>
+			</div>
 			{#if items.length > 0}
 				<aside class="pipeline-aside" aria-labelledby="pipeline-overview-title">
 					<h2 id="pipeline-overview-title">{t('pipelineOverview.overview')}</h2>
@@ -820,6 +824,7 @@
 		gap: 0.9rem;
 		min-width: 0;
 	}
+	.pipeline-diagram { min-width: 0; }
 	.pipeline-aside {
 		gap: 0.8rem;
 		padding: 0.7rem;
@@ -1172,29 +1177,64 @@
 		.traveler { display: none; }
 	}
 	@container pipeline (min-width: 40rem) {
+		.pipeline-head { gap: 10px 14px; margin-bottom: 12px; }
+		.pipeline-title { gap: clamp(7px, calc(100cqw - 990px), 14px); }
+		.pipeline-actions { gap: 14px; margin-inline-start: auto; }
+		.pipeline-head:has(.pipeline-actions) :global(.pipeline-places) { margin-inline-start: 0; }
+		.project-filters { gap: 6px; }
 		.pipeline-head :global(.pipeline-chip),
 		.pipeline-head :global(.pipeline-mine),
 		.pipeline-head :global(.pipeline-places),
 		.pipeline-actions input { min-height: 2.25rem; }
-		.pipeline-actions input { width: clamp(7.5rem, 15cqw, 10rem); }
+		.pipeline-head :global(.pipeline-chip) { min-height: 32px; padding-inline: 11px; }
+		.pipeline-actions input { width: clamp(104px, calc(100cqw - 850px), 170px); }
 		.pipeline-summary,
 		.skeleton-summary {
 			grid-template-columns: repeat(5, minmax(0, 1fr));
+			gap: 10px;
+			margin-bottom: 14px;
+		}
+		.pipeline-summary > li,
+		.skeleton-summary > div {
+			gap: 1px;
+			min-height: 54px;
+			padding: 9px 12px;
 		}
 		.pipeline-summary > li:first-child,
 		.skeleton-summary > div:first-child {
 			grid-column: auto;
 		}
-		.stage-head { padding-inline: 0.55rem; }
+		.pipeline-key { min-height: 34px; margin-bottom: 0; padding-block: 4px; }
+		.pipeline-diagram:has(.pipeline-key) { display: grid; grid-template-columns: minmax(0, 1fr) max-content; }
+		.orders-panel { margin-bottom: 8px; }
+		.orders-panel:not([open]) { grid-column: 2; align-self: start; margin-bottom: 0; }
+		.orders-panel summary { min-height: 32px; }
+		.orders-panel[open],
+		.pipeline-track { grid-column: 1 / -1; }
+		.stage-head { min-height: 56px; padding: 9px 11px; }
 		.stage-title { font-size: 0.8rem; }
 		.stage-unavailable > span:first-child { gap: 0.25rem; white-space: nowrap; font-size: 0.8rem; }
+		.station-waiting .stage-head { min-height: 36px; padding: 5px 9px; }
+		.station-preview { gap: 6px; padding: 0 9px 10px; }
+		.station-preview .preview-entry,
+		.pipeline-list .preview-entry { padding: 6px 9px; }
+		.pipeline-aside { gap: 0; padding: 14px; }
+		.pipeline-list h3 { margin: 16px 0 6px; }
+		.pipeline-list ul { gap: 7px; }
 		.pipeline-track,
 		.skeleton-track {
-			grid-template-columns: minmax(0, 1.22fr) minmax(0, 1.87fr) minmax(0, 0.82fr) minmax(0, 1fr) minmax(0, 1.12fr);
+			grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.7fr) minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 1.12fr);
 			align-items: center;
 		}
-		.pipeline-track { column-gap: 1.45rem; }
-		.track-work { padding-inline: 0; }
+		.pipeline-track { column-gap: 26px; padding-top: 6px; }
+		.track-later { row-gap: 30px; }
+		.station-work { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
+		.station-work > .stage-head,
+		.station-waiting { flex: 1 1 128px; width: auto; }
+		.station-work > .stage-head { min-height: 36px; padding: 4px 9px; }
+		.work-list { flex: 0 0 100%; gap: 9px; margin-top: 4px; min-width: 0; }
+		.work-item { gap: 9px; min-height: 58px; padding: 6px 10px; }
+		.work-ring { width: 36px; height: 36px; }
 		.work-grid {
 			grid-template-columns: minmax(0, 1fr);
 		}
@@ -1206,14 +1246,8 @@
 	}
 	@container pipeline (min-width: 56rem) {
 		.pipeline-layout {
-			grid-template-columns: minmax(0, 1fr) minmax(12rem, 0.28fr);
-		}
-	}
-	@container pipeline (min-width: 70rem) {
-		.pipeline-layout { grid-template-columns: minmax(0, 1fr) minmax(15rem, 0.37fr); }
-		.pipeline-track {
-			column-gap: 1.6rem;
-			grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.7fr) minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 1.12fr);
+			gap: 20px;
+			grid-template-columns: minmax(0, 1fr) clamp(192px, calc(100cqw - 864px), 340px);
 		}
 	}
 </style>

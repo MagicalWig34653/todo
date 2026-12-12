@@ -309,7 +309,7 @@
 			</div>
 		{/if}
 
-		<main class="w-full min-w-0 flex-1 px-4 pt-6 pb-[calc(6rem+var(--tabbar-extra)+var(--safe-bottom))] menu:px-8 menu:pt-8 menu:pb-12">
+		<main class={['w-full min-w-0 flex-1 px-4 pt-6 pb-[calc(6rem+var(--tabbar-extra)+var(--safe-bottom))] menu:pb-12', view === 'pipeline' ? 'menu:px-5 menu:pt-4' : 'menu:px-8 menu:pt-8']}>
 			{#if view === 'project'}
 				{#if selected}
 					{#key `${selected.id}:${projectVisit}`}
@@ -343,7 +343,7 @@
 					</EmptyState>
 				</div>
 			{:else}
-				<div class={['mx-auto', view === 'overview' || view === 'calendar' ? 'max-w-none' : view === 'pipeline' ? 'max-w-screen-2xl' : view === 'costs' ? 'max-w-5xl' : 'max-w-4xl']}>
+				<div class={['mx-auto', view === 'overview' || view === 'calendar' ? 'max-w-none' : view === 'pipeline' ? 'max-w-[1460px]' : view === 'costs' ? 'max-w-5xl' : 'max-w-4xl']}>
 					{#if view === 'forYou'}
 						<ForYouView onnow={() => go('now')} onview={go} onchat={openChat} />
 					{:else if view === 'today' || view === 'upcoming' || view === 'upNext' || view === 'inbox' || view === 'calendar'}

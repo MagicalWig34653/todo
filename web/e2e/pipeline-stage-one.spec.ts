@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { recordPageErrors } from './support/pageErrors';
 import { signedInPage } from './support/session';
@@ -65,6 +65,21 @@ async function fullPipelineShot(page: Page, width: number, mode: string) {
 	const height = await page.getByTestId('pipeline-view').evaluate((element) => Math.ceil(element.getBoundingClientRect().bottom + 84));
 	await page.setViewportSize({ width, height: Math.max(viewport.height, height) });
 	await shot(page, `pipeline-vollstaendig-${width}-${mode}`);
+	if (width >= 1280) {
+		const metrics = await page.getByTestId('pipeline-view').evaluate((root) => {
+			const selectors = ['.pipeline-head', '.pipeline-summary', '.pipeline-summary > li', '.pipeline-layout',
+				'.pipeline-key', '.pipeline-track', '.track-ready', '.track-work', '.track-test', '.track-review',
+				'.track-later', '.work-list', '.work-item', '.station-preview', '.pipeline-aside'];
+			return Object.fromEntries(selectors.map((selector) => {
+				const element = root.querySelector(selector);
+				if (!element) return [selector, null];
+				const { x, y, width, height } = element.getBoundingClientRect();
+				const { rowGap, columnGap, padding, gridTemplateColumns, minHeight } = getComputedStyle(element);
+				return [selector, { x, y, width, height, rowGap, columnGap, padding, gridTemplateColumns, minHeight }];
+			}));
+		});
+		writeFileSync(resolve(shots, `pipeline-masse-${width}-${mode}.json`), JSON.stringify(metrics, null, 2) + '\n');
+	}
 	await page.setViewportSize(viewport);
 }
 
@@ -279,7 +294,7 @@ test('the account pipeline, its live transitions, capacity handoff, states and a
 		await expect(traveler).toHaveCount(0);
 		await expect(stage('work').locator('.stage-arrived')).toHaveCount(0);
 		await owner.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-		for (const width of [1280, 390]) {
+		for (const width of [1280, 1600, 390]) {
 			await owner.setViewportSize({ width, height: width === 390 ? 844 : 900 });
 			for (const mode of ['light', 'dark'] as const) {
 				await owner.emulateMedia({ colorScheme: mode });

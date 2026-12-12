@@ -32,6 +32,41 @@ test('the pipeline follows the desktop and phone layouts of the approved diagram
 	await expect(cards).toHaveCount(3);
 	const desktop = await cards.evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().x));
 	expect(new Set(desktop).size).toBe(1);
+	for (const width of [1280, 1600]) {
+		await page.setViewportSize({ width, height: 900 });
+		const spacing = await pipeline.evaluate((root) => {
+			const find = (selector: string) => root.querySelector(selector)!;
+			const styles = (selector: string) => getComputedStyle(find(selector));
+			const box = (selector: string) => find(selector).getBoundingClientRect();
+			const frame = getComputedStyle(root.closest('main')!);
+			return {
+				framePadding: [frame.paddingTop, frame.paddingLeft, frame.paddingRight],
+				summaryGap: styles('.pipeline-summary').columnGap,
+				summaryPadding: styles('.pipeline-summary > li').padding,
+				summaryTop: Math.round(box('.pipeline-summary').top - box('.pipeline-head').bottom),
+				layoutTop: Math.round(box('.pipeline-layout').top - box('.pipeline-summary').bottom),
+				overviewGap: styles('.pipeline-layout').columnGap,
+				overviewPadding: styles('.pipeline-aside').paddingTop,
+				stationGap: styles('.pipeline-track').columnGap,
+				stationPadding: styles('.track-test .stage-head').padding,
+				seatGap: styles('.work-list').rowGap,
+				seatPadding: styles('.work-item').padding,
+				seatMinHeight: styles('.work-item').minHeight,
+				queueGap: styles('.station-preview').rowGap,
+				laterGap: styles('.track-later').rowGap,
+				overviewTop: Math.round(box('.pipeline-aside').top - box('.pipeline-key').top),
+				diagramTop: Math.round(box('.pipeline-track').top - box('.pipeline-key').top),
+				actionsAtRight: Math.round(box('.pipeline-places').left - box('.pipeline-actions').right)
+			};
+		});
+		expect.soft(spacing, `${width} px: desktop spacing follows the prototype`).toEqual({
+			framePadding: ['16px', '20px', '20px'], summaryGap: '10px', summaryPadding: '9px 12px',
+			summaryTop: 12, layoutTop: 14, overviewGap: '20px', overviewPadding: '14px', stationGap: '26px',
+			stationPadding: '9px 11px', seatGap: '9px', seatPadding: '6px 10px', seatMinHeight: '58px',
+			queueGap: '6px', laterGap: '30px', overviewTop: 0, diagramTop: 34, actionsAtRight: 14
+		});
+		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+	}
 
 	for (const width of [390, 320]) {
 		await page.setViewportSize({ width, height: 844 });

@@ -2,6 +2,7 @@
 
 ## Checkpoint 12.12.2026 – Pipeline Stufe 1 (`B8B5E8F6`, f-a05c103b)
 
+- Nachforderung zu Review `D8FCC27E` Version 6. Linos in `A52CA658` benannter Prüfpunkt ist die Computeransicht. Vorlage und PWA in gleicher nutzbarer Breite messen, Abstände und Anordnung angleichen und den Maßabgleich mit vollständigen hellen und dunklen Vergleichsbildern belegen. Erst nach unabhängiger Abnahme mit „ja“ ein neues Review stellen. Kein Produkt-Deploy.
 - Die Nacharbeit liegt im Produktstand `96fc19fb` aus `t3/pipeline-stage-one-view` bereit. Gemeldete Belegung und „Brain“ bei Test sind lesbar, der Neu-Punkt sitzt in der Kachelecke. Review `D8FCC27E` Version 5 zeigt beide Vorlagenvergleiche und Platz 3 vor und nach dem Wechsel. Gesamtlauf mit 171 Browserkombinationen, 1393 Unit-Tests, drei unabhängige Pipeline-Specs und die Bildsichtung sind grün.
 - Bei Integration die GitHub-Läufe zum Commit prüfen und an `B8B5E8F6` belegen. Die offene Detailfrage bleibt als Hinweis an der Karte. Einbau, Version und Im Einsatz stehen in Stufe 1 auf „Noch keine Meldung“. Der getrennte Bau von Stufe 2 folgt seiner eigenen Karte. Kein Produkt-Deploy.
 - Bildprüfung zu `234cd781`: Kriterienzahlen, Wartezeiten, Uhrzeiten, zugewiesene Abnahme sowie Textabstände anhand vorhandener Daten ergänzt. Die Rückleitung ist Stufe 2. Browser-Test für den fehlenden Kriterienbalken zuerst rot. Gesamtlauf des vorangehenden Stands 168 Kombinationen grün, unabhängige Prüfung grün. Nächster Schritt: Tests, vollständige Bildbelege und Review für den ergänzten Stand, dann Integration und CI.
