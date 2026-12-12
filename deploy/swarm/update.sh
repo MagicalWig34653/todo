@@ -47,27 +47,27 @@ while [ $# -gt 0 ]; do
     --force) FORCE=1; shift ;;
     --yes|-y) YES=1; shift ;;
     -h|--help) sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
-    *) echo "unknown option: $1 (see --help)" >&2; exit 64 ;;
+    *) echo "Unbekannte Option: $1 (siehe --help)" >&2; exit 64 ;;
   esac
 done
-[[ "$STACK" =~ ^[a-z][a-z0-9-]*$ ]] || { echo "invalid stack name: $STACK" >&2; exit 64; }
+[[ "$STACK" =~ ^[a-z][a-z0-9-]*$ ]] || { echo "Ungültiger Stack-Name: $STACK" >&2; exit 64; }
 
 START_TIME=$(date +%s)
 elapsed() { local t=$(( $(date +%s) - START_TIME )); printf '%02d:%02d' $((t / 60)) $((t % 60)); }
 say() { printf '[%s] %s\n' "$(elapsed)" "$*"; }
 STEP=0; STEPS=6
 step() { STEP=$((STEP + 1)); printf '\n[%s] == Schritt %d/%d: %s\n' "$(elapsed)" "$STEP" "$STEPS" "$*"; }
-die() { echo "[$(elapsed)] error: $*" >&2; exit 1; }
-need() { command -v "$1" >/dev/null 2>&1 || die "$1 is required"; }
+die() { echo "[$(elapsed)] Fehler: $*" >&2; exit 1; }
+need() { command -v "$1" >/dev/null 2>&1 || die "$1 wird benötigt"; }
 need curl
 [ "$DRY" = 1 ] || need docker
 
 if [ -z "$ENV_FILE" ]; then
   if [ -f ./.env ]; then ENV_FILE=./.env
   elif [ -f "$SCRIPT_DIR/stack.env" ]; then ENV_FILE="$SCRIPT_DIR/stack.env"
-  else die "no .env or stack.env found; pass --env-file"; fi
+  else die "Keine .env oder stack.env gefunden; --env-file angeben"; fi
 fi
-[ -f "$ENV_FILE" ] || die "env file not found: $ENV_FILE"
+[ -f "$ENV_FILE" ] || die "Env-Datei nicht gefunden: $ENV_FILE"
 # Halb fertige Einrichtung vor dem ersten Fehler melden (deutscher Klartext, ohne Bash-Meldung "parameter null or not set").
 env_incomplete_report "$ENV_FILE" || exit 1
 [ "$DRY" = 1 ] || env_missing_secrets_report "$ENV_FILE" || exit 1
@@ -76,7 +76,7 @@ env_incomplete_report "$ENV_FILE" || exit 1
 if [ "$STACK_SET" = 0 ]; then
   env_stack="$(sed -n 's/^TODO_STACK=//p' "$ENV_FILE" | tail -n 1 | tr -d "\"'")"
   if [ -n "$env_stack" ]; then STACK="$env_stack"; fi
-  [[ "$STACK" =~ ^[a-z][a-z0-9-]*$ ]] || die "invalid stack name: $STACK"
+  [[ "$STACK" =~ ^[a-z][a-z0-9-]*$ ]] || die "Ungültiger Stack-Name: $STACK"
 fi
 
 # Image repository: ghcr.io/magicalwig34653/todo-backend (the same name as in stack.yaml).
@@ -87,7 +87,7 @@ fi
 # shellcheck source=lock.sh
 . "$SCRIPT_DIR/lock.sh"
 IMAGE_BASE="$(stack_image_base)"
-[ -n "$IMAGE_BASE" ] || die "cannot read the ghcr.io image name from stack.yaml"
+[ -n "$IMAGE_BASE" ] || die "Der ghcr.io-Image-Name lässt sich aus stack.yaml nicht lesen"
 REPO="${IMAGE_BASE#ghcr.io/}"
 env_tag() { local t; t="$(sed -n 's/^TODO_IMAGE_TAG=//p' "$ENV_FILE" | tail -n 1 | tr -d "\"'")"; printf '%s' "${t:-latest}"; }
 CURRENT_TAG="$(env_tag)"
@@ -98,24 +98,24 @@ TAG_FROM_LOOKUP=0
 if [ -z "$TAG" ]; then
   find_newest_sha_tag; TAG_FROM_LOOKUP=1
 else
-  say "Using the tag from --tag: ${TAG}"
+  say "Der Tag stammt aus --tag: ${TAG}"
 fi
 
 NEW_IMAGE="${IMAGE_BASE}:${TAG}"
 echo "Stack:     ${STACK}"
-echo "Env file:  ${ENV_FILE}"
-echo "Current:   ${CURRENT_IMAGE}"
-echo "New:       ${NEW_IMAGE}"
+echo "Env-Datei: ${ENV_FILE}"
+echo "Aktuell:   ${CURRENT_IMAGE}"
+echo "Neu:       ${NEW_IMAGE}"
 
 # Tag the backend runs now (empty in a dry run or without the service).
 LIVE_TAG=""
 if [ "$DRY" = 0 ]; then LIVE_TAG="$(running_backend_tag "${STACK}_backend")"; fi
-[ -z "$LIVE_TAG" ] || echo "Live:      ${STACK}_backend runs ${LIVE_TAG}"
+[ -z "$LIVE_TAG" ] || echo "Live:      ${STACK}_backend läuft mit ${LIVE_TAG}"
 if [ "$TAG" = "$CURRENT_TAG" ] && [ "$FORCE" = 0 ]; then
   if [ -n "$LIVE_TAG" ] && [ "$LIVE_TAG" != "$TAG" ]; then
     echo "Die Env-Datei nennt schon ${TAG}, ${STACK}_backend läuft aber mit ${LIVE_TAG} (z. B. nach einem abgebrochenen Update). Das Update wird ausgeführt."
   else
-    echo "Already on the newest tag. Nothing to do (use --force to redeploy anyway)."
+    echo "Schon auf dem neuesten Tag. Nichts zu tun (mit --force trotzdem ausrollen)."
     exit 0
   fi
 elif [ "$LIVE_TAG" = "$TAG" ] && [ "$FORCE" = 0 ]; then
@@ -143,7 +143,7 @@ handle_existing_lock() {
       fi
     fi
   fi
-  echo "Aborted."
+  echo "Abgebrochen."
   exit 1
 }
 LOCK_HELD=0; LOCK_HANDED=0; TAG_WRITTEN=0; DEPLOYED=0
@@ -182,25 +182,25 @@ show_whats_new || echo "Was ist neu: keine Änderungsliste im Image ${NEW_IMAGE}
 echo
 
 if [ "$DRY" = 1 ]; then
-  echo "Dry run: would set TODO_IMAGE_TAG=${TAG}, run the migration job, then roll ${STACK}_backend."
+  echo "Trockenlauf: würde TODO_IMAGE_TAG=${TAG} setzen, die Migration ausführen und danach ${STACK}_backend ausrollen."
   exit 0
 fi
 
 step "Bestätigen"
 ASKED_AT=$(date +%s)
 if [ "$YES" = 0 ]; then
-  printf 'Database backed up? Continue with the update? [y/N] '
+  printf 'Ist die Datenbank gesichert? Mit dem Update fortfahren? [j/N] '
   read -r answer
-  case "$answer" in y|Y|yes|j|J|ja) ;; *) echo "Aborted."; exit 1 ;; esac
+  case "$answer" in y|Y|yes|j|J|ja) ;; *) echo "Abgebrochen."; exit 1 ;; esac
 else
-  say "Confirmation skipped (--yes)."
+  say "Bestätigung übersprungen (--yes)."
 fi
 
 step "Deploy-Sperre nehmen und noch einmal prüfen"
 if ! lock_acquire update.sh "$TAG"; then
-  lock_read || die "could not create the deployment lock $(lock_name): ${LOCK_ERR}"
+  lock_read || die "Die Deploy-Sperre $(lock_name) ließ sich nicht anlegen: ${LOCK_ERR}"
   handle_existing_lock
-  lock_acquire update.sh "$TAG" || die "could not create the deployment lock $(lock_name) after the release: ${LOCK_ERR}"
+  lock_acquire update.sh "$TAG" || die "Die Deploy-Sperre $(lock_name) ließ sich nach der Freigabe nicht anlegen: ${LOCK_ERR}"
 fi
 LOCK_HELD=1
 say "Deploy-Sperre $(lock_name) gehalten."
@@ -224,7 +224,7 @@ TAG_WRITTEN=1
 TMP="$(mktemp "${ENV_FILE}.XXXXXX")"
 awk -v tag="$TAG" 'BEGIN{done=0} /^TODO_IMAGE_TAG=/ {print "TODO_IMAGE_TAG=" tag; done=1; next} {print} END{if(!done) print "TODO_IMAGE_TAG=" tag}' "$ENV_FILE" > "$TMP"
 cat "$TMP" > "$ENV_FILE"; rm -f "$TMP"
-say "Wrote TODO_IMAGE_TAG=${TAG} (backup: ${ENV_FILE}.bak)."
+say "TODO_IMAGE_TAG=${TAG} geschrieben (Sicherung: ${ENV_FILE}.bak)."
 
 step "Migrieren und Rolling Update starten (scripts/swarm-deploy.sh)"
 # Only the env file counts for the public URL; a PUBLIC_BASE_URL exported in the caller's shell (e.g. for another app) must not leak in.
@@ -236,7 +236,7 @@ set +a
 export TODO_IMAGE_TAG="$TAG" STACK TODO_DEPLOY_LOCK_TOKEN="$LOCK_TOKEN"
 # swarm-deploy.sh takes the lock over (same token) and releases it, or keeps it while a migration state is uncertain.
 LOCK_HANDED=1
-"$SCRIPT_DIR/../../scripts/swarm-deploy.sh" || die "scripts/swarm-deploy.sh failed (exit $?)."
+"$SCRIPT_DIR/../../scripts/swarm-deploy.sh" || die "scripts/swarm-deploy.sh ist gescheitert (Exit $?)."
 DEPLOYED=1
 
 step "Rollout abwarten und Ergebnis prüfen"
@@ -252,6 +252,6 @@ if [ -n "$BASE_URL" ]; then
   if ready_out="$(curl -fsS "${BASE_URL%/}/health/ready" 2>&1)"; then say "GET ${BASE_URL%/}/health/ready -> $ready_out"
   else say "Achtung: ${BASE_URL%/}/health/ready antwortet noch nicht (von diesem Rechner aus; Domain/DNS oder Proxy prüfen, die Replikate selbst sind oben als bereit gemeldet)."; fi
 else
-  say "Neither PUBLIC_BASE_URL nor RP_ORIGIN is set in the env file; skipping the readiness check."
+  say "Weder PUBLIC_BASE_URL noch RP_ORIGIN steht in der Env-Datei; die Bereitschaftsprüfung entfällt."
 fi
 say "Fertig nach $(elapsed)."
