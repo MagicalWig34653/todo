@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 12.12.2026 – Pipeline Stufe 1 (`B8B5E8F6`, f-a05c103b)
+
+- Konzept `bc352b6c` auf main (`993c47a5`). Neuer End-to-End-Test zuerst rot am fehlenden Einstieg.
+- Umsetzung: eigene Meldung aus `seats` als Pipeline, „Plätze“ bleibt Kapazität und Verwaltung, Teamfreigaben bleiben beim bestehenden Mitgliederüberblick. Keine Vertrags- oder Datenbankänderung. Nächster Schritt: Pipeline bauen und Navigation, Live-Wechsel, Zustände und Rechte im Browser prüfen.
+
 ## Checkpoint 12.12.2026 – Konzept Pipeline als Ablaufdiagramm (`A7E53D50`, f-36cdba03)
 
 - Erledigt: Konzept, PDF und Skizzen (Details `docs/STATUS.md`, `docs/konzepte/pipeline-ablaufdiagramm.md`). Nichts gebaut.

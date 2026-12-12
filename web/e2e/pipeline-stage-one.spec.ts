@@ -1,0 +1,202 @@
+import { expect, test, type Page } from '@playwright/test';
+import { mkdirSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { signedInPage } from './support/session';
+
+test.use({ serviceWorkers: 'block' });
+
+const minute = 60_000;
+const shots = process.env.E2E_PIPELINE_SHOTS;
+const titles = {
+	queue: 'Barrierefreie Navigation ausbauen',
+	running: 'Bilder für den Projektüberblick aufbereiten',
+	stuck: 'Import für den Monatsbericht reparieren',
+	waiting: 'Antwort zur Startseite einarbeiten',
+	testing: 'Suche auf dem Handy prüfen',
+	review: 'Neue Kalenderansicht ansehen',
+	move: 'Wochenplan für das Team ergänzen'
+};
+
+async function api<T>(page: Page, method: 'get' | 'post' | 'put', path: string, data?: unknown): Promise<T> {
+	const result = await page.request[method](path, method === 'get' ? undefined : { data: data ?? {} });
+	expect(result.ok(), `${method} ${path}: ${result.status()} ${await result.text()}`).toBeTruthy();
+	return (result.status() === 204 ? undefined : await result.json()) as T;
+}
+
+async function shot(page: Page, name: string) {
+	if (!shots) return;
+	mkdirSync(shots, { recursive: true });
+	await page.screenshot({ path: resolve(shots, name + '.png') });
+}
+
+test('the account pipeline, its live transitions, capacity handoff, states and account boundaries', async ({ browser, page: guest }) => {
+	test.setTimeout(120_000);
+	const owner = await signedInPage(browser, 'Lino');
+	const problems: string[] = [];
+	owner.on('pageerror', (error) => problems.push(error.message));
+	const pipeline = owner.getByTestId('pipeline-view');
+	const stage = (id: string) => pipeline.getByTestId(`pipeline-stage-${id}`);
+	const firstRead = owner.waitForResponse((response) => response.url().endsWith('/v1/seats') && response.ok());
+
+	await owner.goto('/for-you');
+	await owner.getByRole('link', { name: 'Pipeline', exact: true }).click({ timeout: 7_000 });
+	await expect(owner).toHaveURL(/\/pipeline$/);
+	await firstRead;
+	await expect(pipeline.getByText('Gerade ist nichts unterwegs.')).toBeVisible();
+
+	const me = (await api<{ id: string }>(owner, 'get', '/v1/me')).id;
+	const project = (await api<{ id: string }>(owner, 'post', '/v1/projects', { name: 'Todolino' })).id;
+	const ids = new Map<string, string>();
+	for (const title of Object.values(titles)) {
+		ids.set(title, (await api<{ id: string }>(owner, 'post', '/v1/tasks', { projectID: project, title })).id);
+	}
+	const task = (title: string) => ({ project: 'Todolino', projectID: project, taskID: ids.get(title), card: title });
+	const since = new Date(Date.now() - 48 * minute).toISOString();
+	const working = (id: string, title: string) => ({ ...task(title), id, kind: 'claude', state: 'running', since,
+		verdict: { kind: 'working', since }, activity: 'Arbeitet am aktuellen Entwurf.' });
+	const snapshot = {
+		header: { ampel: 'gruen', freeForBrain: 2, nextReset: new Date(Date.now() + 2 * 60 * minute).toISOString() },
+		seats: [
+			working('claude-1', titles.running),
+			{ ...working('claude-2', titles.stuck), verdict: { kind: 'stuck', since, text: 'Der letzte Test ist abgebrochen.' }, activity: 'Prüft den Import der Zeiten.' },
+			{ id: 'claude-3', kind: 'claude', state: 'free' },
+			{ id: 'codex-1', kind: 'codex', state: 'blocked', blockReason: 'Wochenziel erreicht.' }
+		],
+		queue: [
+			{ ...task(titles.queue), id: 'queue-nav', type: 'folge', priority: 1, since },
+			{ ...task(titles.move), id: 'queue-week', type: 'folge', priority: 2, since },
+			{ ...task(titles.waiting), id: 'queue-answer', type: 'wartet', since, reason: 'Wartet auf deine Antwort zum Text der Startseite.' },
+			{ ...task(titles.testing), id: 'queue-test', type: 'rechenlauf', since, reason: 'Der Handy-Test läuft.' },
+			{ ...task(titles.review), id: 'queue-review', type: 'pruefung', since, reviewer: 'Prüfdienst' }
+		],
+		orders: [{ id: 'order-1', text: 'Vorbereitung für den Wochenrückblick', status: 'open' }]
+	};
+	let lastReport = 0;
+	async function report(data: unknown) {
+		const wait = lastReport + 5_100 - Date.now();
+		if (wait > 0) await new Promise((done) => setTimeout(done, wait));
+		await api(owner, 'put', '/v1/seats', data);
+		lastReport = Date.now();
+	}
+	await report(snapshot);
+	await owner.reload();
+	await expect(stage('ready')).toContainText(titles.move);
+	await expect(stage('work')).toContainText(titles.running);
+	await expect(stage('work')).toContainText(/Stau/);
+	await expect(stage('waiting')).toContainText(titles.waiting);
+	await expect(stage('test')).toContainText(titles.testing);
+	await expect(stage('review')).toContainText(titles.review);
+	for (const station of ['merge', 'release', 'use']) {
+		await expect(stage(station)).toContainText('Noch keine Meldung');
+		await expect(stage(station)).not.toContainText(/\b0\b/);
+	}
+	await expect(pipeline.getByTestId('pipeline-order')).toContainText('Vorbereitung für den Wochenrückblick');
+	await expect(stage('work').locator('[data-pipeline-motion="working"]').first()).toHaveCSS('animation-duration', '7s');
+	await expect(stage('work').locator('[data-pipeline-motion="stuck"]')).toHaveCSS('animation-name', 'none');
+	await expect(pipeline.getByTestId('pipeline-traveler')).toHaveCount(0);
+
+	for (const width of [1280, 390]) {
+		await owner.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+		for (const mode of ['light', 'dark'] as const) {
+			await owner.emulateMedia({ colorScheme: mode, reducedMotion: 'no-preference' });
+			await expect(owner.locator('html')).toHaveClass(mode === 'dark' ? /\bdark\b/ : /^(?!.*\bdark\b)/);
+			expect(await owner.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+			await shot(owner, `pipeline-${width}-${mode}`);
+		}
+	}
+	await owner.setViewportSize({ width: 1280, height: 900 });
+
+	await pipeline.getByRole('link', { name: 'Plätze', exact: true }).click();
+	const capacity = owner.getByTestId('seats-view');
+	await expect(capacity.getByTestId('seats-ampel')).toBeVisible();
+	await expect(capacity.getByText('Wochenziel erreicht.')).toBeVisible();
+	await expect(capacity.getByText(titles.running)).toHaveCount(0);
+	await expect(capacity.getByText(titles.queue)).toHaveCount(0);
+	await expect(capacity.getByText('Vorbereitung für den Wochenrückblick')).toHaveCount(0);
+	await shot(owner, 'plaetze-1280-dark');
+	await capacity.getByRole('link', { name: 'Pipeline', exact: true }).click();
+
+	const ready = stage('ready');
+	await ready.getByRole('button', { name: 'Bereit' }).click();
+	await expect(owner.getByRole('dialog')).toBeVisible();
+	await owner.keyboard.press('Escape');
+	await expect(owner.getByRole('dialog')).toHaveCount(0);
+	await expect(ready.getByRole('button', { name: 'Bereit' })).toBeFocused();
+	await ready.getByRole('button', { name: 'Bereit' }).click();
+	await owner.getByRole('dialog').getByTestId('queue-tile').filter({ hasText: titles.queue }).getByRole('button', { name: /Sofort starten/ }).click();
+	expect((await api<{ snapshot: { queue: { id: string; wish?: string }[] } }>(owner, 'get', '/v1/seats'))
+		.snapshot.queue.find((entry) => entry.id === 'queue-nav')?.wish).toBe('startNow');
+	await owner.keyboard.press('Escape');
+
+	const move = { ...snapshot, seats: [...snapshot.seats, working('claude-4', titles.move)],
+		queue: snapshot.queue.filter((entry) => entry.id !== 'queue-week') };
+	await report(move);
+	await expect(pipeline.getByTestId('pipeline-traveler').filter({ hasText: titles.move })).toBeVisible({ timeout: 15_000 });
+	await expect(stage('work')).toContainText(titles.move);
+	await expect(stage('ready')).not.toContainText(titles.move);
+	await expect(pipeline.getByTestId('pipeline-new')).toContainText(titles.move);
+	await shot(owner, 'pipeline-neu-nach-wechsel');
+	await owner.reload();
+	await expect(pipeline.getByTestId('pipeline-new')).toContainText(titles.move);
+	await pipeline.getByRole('button', { name: 'Alles als gesehen markieren' }).click();
+	await expect(pipeline.getByTestId('pipeline-new')).not.toContainText(titles.move);
+
+	await owner.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' });
+	await expect(stage('work').locator('[data-pipeline-motion="working"]').first()).toHaveCSS('animation-name', 'none');
+	await owner.evaluate(() => {
+		document.body.dataset.travelers = '0';
+		new MutationObserver(() => {
+			if (document.querySelector('[data-testid="pipeline-traveler"]')) document.body.dataset.travelers = '1';
+		}).observe(document.body, { childList: true, subtree: true });
+	});
+	await report({ ...move, seats: snapshot.seats, queue: [...move.queue,
+		{ ...task(titles.move), id: 'queue-week', type: 'rechenlauf', since, reason: 'Der Wochenplan wird geprüft.' }] });
+	await expect(stage('test')).toContainText(titles.move, { timeout: 15_000 });
+	await expect(owner.locator('body')).toHaveAttribute('data-travelers', '0');
+	await expect(pipeline.getByTestId('pipeline-new')).toContainText(titles.move);
+
+	const endpoint = '**/v1/seats';
+	let unblock!: () => void;
+	const paused = new Promise<void>((done) => { unblock = done; });
+	await owner.route(endpoint, async (route) => {
+		await paused;
+		await route.fulfill({ status: 503, body: '' });
+	}, { times: 1 });
+	await owner.reload({ waitUntil: 'domcontentloaded' });
+	await expect(pipeline.getByTestId('pipeline-loading')).toBeVisible();
+	await shot(owner, 'pipeline-laden');
+	unblock();
+	await expect(pipeline.getByRole('alert')).toContainText('Die Pipeline konnte nicht geladen werden.');
+	await shot(owner, 'pipeline-fehler');
+	await pipeline.getByRole('button', { name: 'Erneut versuchen' }).click();
+	await expect(stage('test')).toContainText(titles.move);
+
+	await owner.clock.install();
+	await owner.clock.fastForward(16 * minute);
+	await expect(pipeline.getByTestId('pipeline-stale')).toContainText(/Letzter Stand/);
+	await expect(stage('test')).toContainText(titles.move);
+	await shot(owner, 'pipeline-veraltet');
+
+	const invite = (await api<{ token: string }>(owner, 'post', '/v1/invitations')).token;
+	const member = await signedInPage(browser, 'Vaty', invite);
+	const memberID = (await api<{ id: string }>(member, 'get', '/v1/me')).id;
+	expect(memberID).not.toBe(me);
+	const team = (await api<{ id: string }>(owner, 'post', '/v1/teams', { name: 'Testteam' })).id;
+	await api(owner, 'put', `/v1/teams/${team}/members`, { userID: memberID, isAdmin: false });
+	await api(member, 'post', `/v1/teams/${team}/accept`);
+	const shared = await api<{ snapshot: unknown; shared: unknown[] }>(member, 'get', '/v1/seats');
+	expect(shared.snapshot).toBeNull();
+	expect(shared.shared.length).toBeGreaterThan(0);
+	await member.goto('/pipeline');
+	await expect(member.getByTestId('pipeline-view').getByText('Gerade ist nichts unterwegs.')).toBeVisible();
+	await expect(member.getByText(titles.stuck)).toHaveCount(0);
+	await expect(member.getByRole('button', { name: /Sofort starten/ })).toHaveCount(0);
+	await member.context().close();
+
+	const guestSeats = await owner.request.get('/v1/seats');
+	expect(guestSeats.ok()).toBe(true);
+	await guest.goto(new URL('/pipeline', owner.url()).href);
+	await expect(guest.getByTestId('pipeline-view')).toHaveCount(0);
+	expect(problems).toEqual([]);
+	await owner.context().close();
+});

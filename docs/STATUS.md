@@ -1,5 +1,11 @@
 # Status
 
+## 12.12.2026: Pipeline Stufe 1, PWA (`B8B5E8F6`, f-a05c103b)
+
+- Konzeptmerge `993c47a5` auf `origin/main`, Stand `bc352b6c`. Umsetzung im Worktree-Branch `t3/pipeline-stage-one-view`.
+- Rotnachweis: `scripts/e2e-ci.sh … pipeline-stage-one:chromium` gegen den PWA-Build von `993c47a5` und Linux/SQLite-Backend `sha-cf2ea33`: 1 fehlgeschlagen, der Einstieg „Pipeline“ fehlt. Baseline-Build und 1393 Vitest-Fälle grün.
+- Nächster Schritt: PWA-Ansicht und Umzug der Auftragsdetails bei unverändertem `GET /v1/seats`; Browserprüfungen, Bilder und Review ausstehend.
+
 ## 12.12.2026: Deploy-Vorlage, ein Strg-D und ehrlicher Test (Karte `7F49288E`, Abnahme f-b508cfdb „Needs changes“)
 
 - Befund 1: Ohne Schlussumbruch bewirkte ein Strg-D nichts (zeilenweise Terminaleingabe). `read_pem_input` liest im Terminal jetzt Zeichen für Zeichen (`-icanon`): die END-Zeile beendet sofort, sonst genau ein Strg-D. Hinweistexte in `settings.sh` und `setup.sh` angepasst.
