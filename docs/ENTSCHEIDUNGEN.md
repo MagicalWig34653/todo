@@ -534,6 +534,7 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Grund: Jede Seite startete bei jedem Besuch leer und wartete einen vollen Round-Trip (der Platzhalter ist 150 ms unsichtbar = leere Seite). Das Verfallen nach eigener Änderung verhindert, dass Erledigtes kurz wieder auftaucht (Karte 82DC34E0), ohne Sonderfälle je Ansicht.
 - Bewusst offen: erster Besuch (ein Round-Trip; „Für dich“ zwei, weil Zuständigkeiten vor den Karten da sein müssen), erster Besuch nach eigener Änderung oder nach 10 Minuten, Neuladen der App. Änderungen anderer erscheinen erst mit der frischen Antwort.
 - Messung/Test: `web/e2e/nav-denksekunde.spec.ts`, `web/tests/viewCache.test.ts`.
+- Nachtrag 12.12.2026 (f-09664d87): Der erste Besuch von „Für dich“ wird beim Zeigen/Berühren des Navigationspunkts vorgeladen (`web/src/lib/areaPrime.ts`, über das vorhandene `api.prime`, 4 s Lebensdauer; keine zweite Vorlade-Lösung). Es lädt auch Fragen und Reviews mit denselben Parametern, weil die Ansicht sie erst nach der ersten Antwort holt (zweiter Round-Trip). Aufgaben und Projekte brauchen nichts (Daten schon im Arbeitsbereich). Grund: erster Besuch war die größte verbliebene Wartezeit.
 
 ## 08.12.2026: Beleg-PDF aus der Bildtabelle über `scripts/belege-pdf.py` (Karte 691C652C, f-f361a01b)
 
