@@ -6,6 +6,15 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+/** Let the browser render the changed layout, then wait for finite entrance/move animations (never skeleton pulses). */
+async function settleMotion(p: Page) {
+	await p.evaluate(async () => {
+		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+		await Promise.all(document.getAnimations().filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime))
+			.map((a) => a.finished.catch(() => {})));
+	});
+}
+
 // Deploy targets in the PWA, phase 1b (card 354ADE12, contracts/deploy.yaml): persons create, edit and delete targets, confirm the
 // SFTP host key and look at the read-only sync view (file tree with status). The compared state comes from GitHub (card A291CAB7),
 // no local folder. Nothing is uploaded, nothing on a server changes.
@@ -69,10 +78,10 @@ async function noOverflow(label: string) {
 /** For a picture of a state that a reload would lose: the theme as `theme`, applied to the open page at once. */
 async function liveTheme(mode: 'dark' | 'light') {
 	await theme(mode);
-	// The emulated media change reaches the app's theme a moment later and re-applies its stored mode; set the class after that.
-	await page.waitForTimeout(400);
+	// Render the media change before overriding the stored mode for this picture.
+	await settleMotion(page);
 	await page.evaluate((m) => document.documentElement.classList.toggle('dark', m === 'dark'), mode);
-	await page.waitForTimeout(400);
+	await settleMotion(page);
 	if (mode === 'dark') await expect(page.locator('html')).toHaveClass(/\bdark\b/);
 	else await expect(page.locator('html')).not.toHaveClass(/\bdark\b/);
 }
@@ -766,7 +775,7 @@ async function shotPlans(name: string, project: string, planID: string) {
 		// The project is opened on the desktop layout (the phone layout has no project list), then resized.
 		await page.setViewportSize({ width: 1280, height: 900 });
 		await openPlans(project);
-		await page.waitForTimeout(800); // the tab fades in
+		await settleMotion(page);
 		for (const [size, width, height] of [['', 1280, 900], ['-mobil', 390, 844]] as const) {
 			await page.setViewportSize({ width, height });
 			await planCard(planID).evaluate((e) => e.scrollIntoView({ block: 'start' }));
@@ -804,7 +813,7 @@ async function shotPage(p: Page, name: string, focus?: Locator) {
 		await p.evaluate((dark) => document.documentElement.classList.toggle('dark', dark), scheme === 'dark');
 		for (const [size, width, height] of [['', 1280, 900], ['-mobil', 390, 844]] as const) {
 			await p.setViewportSize({ width, height });
-			await p.waitForTimeout(400);
+			await settleMotion(p);
 			await focus?.evaluate((e) => e.scrollIntoView({ block: 'center' }));
 			await p.screenshot({ path: `${SHOTS}/${name}${size}-${mode}.png` });
 			const w = await p.evaluate(() => ({ doc: document.documentElement.scrollWidth, inner: window.innerWidth }));

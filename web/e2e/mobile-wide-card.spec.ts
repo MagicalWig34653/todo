@@ -6,6 +6,15 @@ import { devices, expect, test, type Page } from '@playwright/test';
 import { installMocks, setMocks } from './support/fetchMock.js';
 import { signedInPage } from './support/session.js';
 
+/** Let the browser render the changed layout, then wait for finite entrance/move animations (never skeleton pulses). */
+async function settleMotion(p: Page) {
+	await p.evaluate(async () => {
+		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+		await Promise.all(document.getAnimations().filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime))
+			.map((a) => a.finished.catch(() => {})));
+	});
+}
+
 // Card 0127E0DD (Lino 5.12.): some cards made the PWA on the phone far too wide, the page scrolled sideways. The card here
 // carries what real deploy and agent cards carry: long URLs, commit titles, file paths without spaces, code blocks with
 // long lines, a Markdown table and long option texts; the second card is the real card from the
@@ -241,7 +250,7 @@ async function expectNoZoomingFields(where: string) {
 }
 
 const shot = async (name: string, scheme: string) => {
-	await page.waitForTimeout(500); // entrance animation settled
+	await settleMotion(page);
 	await page.screenshot({ path: join(SHOTS, `${name}-375-${scheme === 'light' ? 'hell' : 'dunkel'}.png`) });
 };
 
@@ -277,7 +286,10 @@ for (const scheme of ['light', 'dark'] as const) {
 		for (const [path, name] of [['/overview', 'overview'], ['/now', 'now'], ['/activity', 'activity'], [`/search?q=${NOBREAK.slice(0, 30)}`, 'search']]) {
 			await page.goto(path);
 			await expect(page.locator('main')).toBeVisible();
-			await page.waitForTimeout(1000);
+			if (name === 'overview') await expect(page.getByTestId('cc-section-reviews')).toBeVisible();
+			else if (name === 'now') await expect(page.getByTestId('now-asof')).toBeVisible();
+			else if (name === 'activity') await expect(page.getByTestId('feed-item').first()).toBeVisible();
+			else await expect(page.getByTestId('label-item').filter({ hasText: NOBREAK.slice(0, 60) })).toBeVisible();
 			await shot(name, scheme);
 			await expectNoSidewaysScroll(name);
 		}
@@ -329,7 +341,7 @@ test('375 px: every text field has at least 16 px, so iOS does not zoom in and p
 	for (const tab of ['overview', 'history', 'tech']) {
 		await page.goto(`/for-you?card=task:${ids.task}&tab=${tab}`);
 		await expect(page.getByTestId('card-dialog')).toBeVisible();
-		await page.waitForTimeout(300);
+		await settleMotion(page);
 		await expectNoZoomingFields(`card window ${tab}`);
 	}
 	await page.goto('/for-you');
@@ -377,7 +389,7 @@ test('375 px pictures: what iOS shows after tapping the answer field', async () 
 				: `Antwortfeld ${size} px: kein Zoom beim Antippen, die ganze Breite bleibt sichtbar.`;
 			document.body.append(frame, label);
 		}, { z: zoom, size });
-		await page.waitForTimeout(300);
+		await settleMotion(page);
 		await page.screenshot({ path: join(directory!, `antwortfeld-zoom-375-${scheme === 'light' ? 'hell' : 'dunkel'}.png`) });
 	}
 });
@@ -406,7 +418,7 @@ test('375 px pictures: long strings without break points wrap', async () => {
 			await expect(target).toBeVisible();
 			// Vertically to the spot, but the page itself stays at its left edge (a too wide page must show its overhang).
 			await target.evaluate((el) => { el.scrollIntoView({ block: 'center' }); window.scrollTo(0, window.scrollY); });
-			await page.waitForTimeout(300);
+			await settleMotion(page);
 			await target.evaluate((el, phase) => {
 				const r = el.getBoundingClientRect();
 				const doc = document.documentElement;
@@ -451,7 +463,7 @@ test('375 px pictures: action per file in the Deploy comparison', async () => {
 		const select = page.getByTestId('deploy-tab').getByTestId('deploy-sync-file').first().locator('select').first();
 		await expect(select).toBeVisible({ timeout: 20_000 });
 		await select.evaluate((el) => el.scrollIntoView({ block: 'center' }));
-		await page.waitForTimeout(300);
+		await settleMotion(page);
 		await select.evaluate((el, phase) => {
 			const s = el as HTMLSelectElement;
 			const st = getComputedStyle(s);

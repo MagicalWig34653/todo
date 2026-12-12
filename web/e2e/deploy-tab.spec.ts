@@ -6,6 +6,15 @@ import { textContrast } from './support/contrast';
 import { signedInPage } from './support/session';
 import { connect, mcp, type Connection } from './support/oauth';
 
+/** Let the browser render the changed layout, then wait for finite entrance/move animations (never skeleton pulses). */
+async function settleMotion(p: Page) {
+	await p.evaluate(async () => {
+		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+		await Promise.all(document.getAnimations().filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime))
+			.map((a) => a.finished.catch(() => {})));
+	});
+}
+
 // Browser coverage for the project Deploy tab. The authenticated project and its settings are real. GitHub and SFTP
 // responses are doubled here for three-browser coverage; deploy-variant-a.spec.ts uses a disposable SFTP and PHP server.
 test.describe.configure({ mode: 'serial' });
@@ -925,7 +934,7 @@ test('evidence: the review card goes to the agent connection (card D784060E), ph
 			await result.getByRole('link', { name: 'Prüfkarte ansehen' }).click();
 			const side = page.getByTestId('side-assignee');
 			await expect(side).toContainText('Agent „Claude Code (Agent)“', { timeout: 15000 });
-			await page.waitForTimeout(400);
+			await settleMotion(page);
 			await side.scrollIntoViewIfNeeded();
 			await mark('side-assignee');
 			await snap('karte-zustaendig');

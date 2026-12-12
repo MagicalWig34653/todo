@@ -1,6 +1,15 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 
+/** Let the browser render the changed layout, then wait for finite entrance/move animations (never skeleton pulses). */
+async function settleMotion(p: Page) {
+	await p.evaluate(async () => {
+		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+		await Promise.all(document.getAnimations().filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime))
+			.map((a) => a.finished.catch(() => {})));
+	});
+}
+
 // Card E0BAE513. Needs a fresh backend database (bootstrap happens here). Run on its own:
 //   npx playwright test e2e/deletion-bundles.spec.ts --project=chromium
 // The agent side is a real MCP connection (OAuth with PKCE) that uploads files and asks to delete them in one call.
@@ -74,7 +83,7 @@ async function shot(name: string, whole = false, desktop = false) {
 	if (desktop) await page.setViewportSize({ width: 1280, height: 800 });
 	for (const scheme of ['light', 'dark'] as const) {
 		await page.emulateMedia({ colorScheme: scheme });
-		await page.waitForTimeout(400);
+		await settleMotion(page);
 		const png = whole ? await page.screenshot({ animations: 'disabled' }) : await page.getByTestId('needs-you').screenshot({ animations: 'disabled' });
 		await captioned(png, name, scheme);
 	}
@@ -206,7 +215,10 @@ test('many requests are few entries on a phone', async () => {
 	await card.getByTestId('bundle-toggle').click();
 	await card.getByTestId('bundle-list').scrollIntoViewIfNeeded();
 	await expect(card.getByTestId('bundle-preview')).toHaveCount(42);
-	await page.waitForTimeout(1500);
+	// Only visible lazy previews must be decoded; offscreen images need not load for this viewport capture.
+	await expect.poll(() => card.getByTestId('bundle-preview').locator('img').evaluateAll((images) => images
+		.filter((img) => { const r = img.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; })
+		.every((img) => (img as HTMLImageElement).complete && (img as HTMLImageElement).naturalWidth > 0))).toBe(true);
 	await shot('00b-liste-42', true);
 });
 

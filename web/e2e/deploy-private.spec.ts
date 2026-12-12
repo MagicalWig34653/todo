@@ -1,6 +1,15 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signedInPage } from './support/session.js';
 
+/** Let the browser render the changed layout, then wait for finite entrance/move animations (never skeleton pulses). */
+async function settleMotion(p: Page) {
+	await p.evaluate(async () => {
+		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+		await Promise.all(document.getAnimations().filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime))
+			.map((a) => a.finished.catch(() => {})));
+	});
+}
+
 // Internal deploy targets (ADR 0039, addendum "Sperren nur bei echtem Schaden"): every account saves and uses targets on internal
 // addresses (10/8, 172.16/12, 192.168/16 ...) without any release; loopback, link-local, cloud metadata and the Todolino server
 // itself stay locked for everybody and say in plain words what, why and who changes it. Needs a fresh backend database with
@@ -83,7 +92,7 @@ async function shots(p: Page, name: string) {
 		await p.evaluate((m) => document.documentElement.classList.toggle('dark', m === 'dark'), mode);
 		for (const [size, width, height] of [['', 1280, 900], ['-mobil', 390, 844]] as const) {
 			await p.setViewportSize({ width, height });
-			await p.waitForTimeout(300);
+			await settleMotion(p);
 			// Only when an error is shown; a locator would wait for it until the test times out.
 			await p.evaluate(() => document.querySelector('[data-testid="deploy-form-error"]')?.scrollIntoView({ block: 'center' }));
 			await p.screenshot({ path: `${SHOTS}/${name}${size}-${mode === 'light' ? 'hell' : 'dunkel'}.png`, animations: 'disabled' });
