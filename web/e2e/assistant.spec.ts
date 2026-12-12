@@ -4,6 +4,17 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { connect, mcp } from './support/oauth';
 
+/** Let resized/themed content paint and finish finite UI transitions before measuring or recording it. */
+async function settleVisuals(page: import('@playwright/test').Page) {
+	await page.evaluate(async () => {
+		await document.fonts.ready;
+		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+	});
+	await expect.poll(() => page.evaluate(() => document.getAnimations().filter((animation) =>
+		animation.playState === 'running' && Number.isFinite(Number(animation.effect?.getComputedTiming().endTime))
+	).length), { message: 'finite UI animations have finished' }).toBe(0);
+}
+
 // Assistant in the sidebar (chat step 10b, concept 10.4 and 10.12). Needs a fresh backend database (bootstrap happens here) WITH the assistant
 // routes of spec 10b (/v1/assistant/..., /v1/runner/assistant/...); run on its own:
 //   E2E_BASE_URL=... npx playwright test e2e/assistant.spec.ts --project=chromium
@@ -95,7 +106,7 @@ async function shots(p: Page, name: string, dir = SHOTS) {
 		await p.setViewportSize({ width: size.w, height: size.h });
 		for (const scheme of ['light', 'dark'] as const) {
 			await p.emulateMedia({ colorScheme: scheme });
-			await p.waitForTimeout(200);
+			await settleVisuals(p);
 			await noSideways(p, `${name} ${size.n} ${scheme}`);
 			await p.screenshot({ path: `${dir}/${name}-${size.n}-${scheme === 'light' ? 'hell' : 'dunkel'}.png` });
 		}
@@ -111,11 +122,11 @@ async function vatyPhoneShots(p: Page) {
 	for (const scheme of ['light', 'dark'] as const) {
 		await p.setViewportSize({ width: 390, height: 844 });
 		await p.emulateMedia({ colorScheme: scheme });
-		await p.waitForTimeout(200);
+		await settleVisuals(p);
 		const answer = await p.screenshot();
 		await panel(p).getByTestId('assistant-back').click();
 		await expect(panel(p)).toHaveCount(0);
-		await p.waitForTimeout(300);
+		await settleVisuals(p);
 		const start = await p.screenshot();
 		await p.getByTestId('assistant-open-phone').click();
 		await expect(panel(p).getByTestId('assistant-source')).toBeVisible();
@@ -139,7 +150,7 @@ async function pageShots(p: Page, name: string, focus: import('@playwright/test'
 				(el as HTMLElement).style.scrollMarginTop = '72px';
 				el.scrollIntoView({ block: b });
 			}, block);
-			await p.waitForTimeout(250);
+			await settleVisuals(p);
 			await p.screenshot({ path: `${SHOTS}/${name}-${size.n}-${scheme === 'light' ? 'hell' : 'dunkel'}.png` });
 		}
 	}
@@ -244,7 +255,7 @@ test('a paired runner without the assistant: the app says what is missing and wh
 	await none.scrollIntoViewIfNeeded();
 	for (const scheme of ['light', 'dark'] as const) {
 		await a.emulateMedia({ colorScheme: scheme });
-		await a.waitForTimeout(500); // colours fade over, a picture taken at once is half dark
+		await settleVisuals(a);
 		await a.screenshot({ path: `${dir}/verwaltung-ohne-assistent-desktop-${scheme === 'light' ? 'hell' : 'dunkel'}.png` });
 	}
 	await a.emulateMedia({ colorScheme: 'light' });
@@ -263,7 +274,7 @@ test('a paired runner answers: working with cancel, then the answer with sources
 	await shots(a, 'assistent-leer');
 	// The panel continues the newest conversation; a fresh one shows the questions to tap.
 	await expect(panel(a).getByTestId('assistant-conversation')).toBeVisible();
-	await a.waitForTimeout(500);
+	await expect(panel(a).getByTestId('assistant-new').or(panel(a).getByTestId('assistant-empty'))).toBeVisible();
 	if (await panel(a).getByTestId('assistant-new').count()) await panel(a).getByTestId('assistant-new').click();
 	await panel(a).getByTestId('assistant-suggestion').first().click();
 	const job = await claim();
@@ -542,6 +553,7 @@ test('an open question of an agent stands in its own box and leads to the card',
 test('the paired runner is away: "Runner nicht erreichbar", the line under the field agrees, the question can be withdrawn', async () => {
 	// The server calls a runner away 90 s after its last sign of life.
 	test.setTimeout(180_000);
+	// Server-time contract: the real runner lease expires after 90 s; the browser clock cannot advance it.
 	await a.waitForTimeout(92_000);
 	await openPanel(a);
 	await panel(a).getByTestId('assistant-new').click();
@@ -721,7 +733,7 @@ test('the answer is shown as Markdown with each card named once, and nothing in 
 
 	const question = 'Was ist diese Woche passiert?';
 	await openPanel(a);
-	await a.waitForTimeout(500);
+	await expect(panel(a).getByTestId('assistant-new').or(panel(a).getByTestId('assistant-empty'))).toBeVisible();
 	if (await panel(a).getByTestId('assistant-new').count()) await panel(a).getByTestId('assistant-new').click();
 	await ask(a, question);
 	let job = await claim();
@@ -786,7 +798,7 @@ test('the answer is shown as Markdown with each card named once, and nothing in 
 		for (const scheme of ['light', 'dark'] as const) {
 			await a.emulateMedia({ colorScheme: scheme });
 			await answer.evaluate((el) => el.scrollIntoView({ block: 'end' }));
-			await a.waitForTimeout(500); // colours fade over
+			await settleVisuals(a);
 			await noSideways(a, `markdown ${size.n} ${scheme}`);
 			expect(await contrastInBubble(link), `link contrast ${scheme}`).toBeGreaterThanOrEqual(4.5);
 			await a.screenshot({ path: `${SHOTS_MD}/antwort-${size.n}-${scheme === 'light' ? 'hell' : 'dunkel'}.png` });

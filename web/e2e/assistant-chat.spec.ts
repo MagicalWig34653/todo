@@ -2,6 +2,17 @@ import { expect, test, type Page } from '@playwright/test';
 import { signedInPage } from './support/session';
 import { createHash } from 'node:crypto';
 
+/** Let resized/themed content paint and finish finite UI transitions before measuring or recording it. */
+async function settleVisuals(page: import('@playwright/test').Page) {
+	await page.evaluate(async () => {
+		await document.fonts.ready;
+		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+	});
+	await expect.poll(() => page.evaluate(() => document.getAnimations().filter((animation) =>
+		animation.playState === 'running' && Number.isFinite(Number(animation.effect?.getComputedTiming().endTime))
+	).length), { message: 'finite UI animations have finished' }).toBe(0);
+}
+
 // Server answers in the card chat through its own Claude API connection (ADR 0049, card A3402FAD). Needs a fresh backend with
 // ANTHROPIC_API_KEY=e2e-test-key and ANTHROPIC_BASE_URL=http://127.0.0.1:18089 and the API stand-in on that port (no real call):
 //   python3 -I scripts/anthropic-mock.py 18089 e2e-test-key &
@@ -74,7 +85,7 @@ async function shot(name: string, width: number, scheme: 'light' | 'dark', focus
 	});
 	// The card dialog scrolls on its own: bring the server answer into view.
 	if (focus) await page.getByTestId('card-dialog').getByText(focus).last().scrollIntoViewIfNeeded();
-	await page.waitForTimeout(400);
+	await settleVisuals(page);
 	// Whole page: a viewport as tall as the page, so the fixed tab bar sits below the content instead of over it (B13).
 	// The settings list scrolls on its own: make room for all of it, too (f-b9ea9a80 B6).
 	if (!top)
@@ -89,7 +100,7 @@ async function shot(name: string, width: number, scheme: 'light' | 'dark', focus
 				})
 			)
 		});
-	await page.waitForTimeout(400);
+	await settleVisuals(page);
 	await page.screenshot({ path: `${SHOTS}/${name}-${width}-${scheme}.png` });
 }
 
@@ -121,7 +132,7 @@ async function contrastOf(testid: string) {
 async function expectReadable(testid: string) {
 	for (const s of ['light', 'dark'] as const) {
 		await page.emulateMedia({ colorScheme: s });
-		await page.waitForTimeout(200);
+		await settleVisuals(page);
 		expect.soft(await contrastOf(testid), `${testid} ${s}`).toBeGreaterThanOrEqual(4.5);
 	}
 	await page.emulateMedia({ colorScheme: 'light' });
@@ -169,6 +180,7 @@ test('without released project nothing goes to the API and nothing is promised',
 	await expect(page.getByTestId('assistant-released')).toHaveText('Noch kein Projekt freigegeben.');
 	await shots('assistant-no-projects');
 	await send('Ist die Karte schon offen?');
+	// Negative observation window: allow the server worker 2.5 s to produce an unwanted answer.
 	await page.waitForTimeout(2500);
 	expect(await answers()).toEqual([]);
 	// No promise of an answer where the server has no say (f-b9ea9a80 B9).
@@ -215,6 +227,7 @@ test('people talk in a project without release: no server answer, no note (f-b9e
 	};
 	expect((await post(page, 'Ben, ist das unklar oder passt der Entwurf so?')).assistantState ?? null).toBeNull();
 	expect((await post(ben, 'Passt so, ich übernehme den Rest.')).assistantState ?? null).toBeNull();
+	// Negative observation window: allow the server worker 2.5 s to produce an unwanted answer.
 	await page.waitForTimeout(2500);
 	const list: Comment[] = await (await page.request.get(`/v1/tasks/${teamTaskID}/comments`)).json();
 	expect(list.filter((c) => c.authorKind === 'agent')).toEqual([]);
@@ -229,6 +242,7 @@ test('people talk in a project without release: no server answer, no note (f-b9e
 	await shots('assistant-chat-people', 'Passt so, ich übernehme den Rest.');
 	// The customer project stays unreleased while another project is released: no answer, no note (B9, B17: own name).
 	await send('Ist das Angebot schon raus?', customerTaskID);
+	// Negative observation window: allow the server worker 2.5 s to produce an unwanted answer.
 	await page.waitForTimeout(2500);
 	const customer: Comment[] = await (await page.request.get(`/v1/tasks/${customerTaskID}/comments`)).json();
 	expect(customer.filter((c) => c.authorKind === 'agent')).toEqual([]);
@@ -248,7 +262,7 @@ test('a person message gets the server answer in the card chat', async () => {
 
 test('an unclear message is handed over: no server answer, the writer sees it', async () => {
 	await send('Das ist mir unklar, wer entscheidet das?');
-	await page.waitForTimeout(3000);
+	await expect.poll(async () => (await (await page.request.get('/v1/admin/assistant')).json()).forwarded, { timeout: 20_000, message: 'unclear message handed over' }).toBe(1);
 	expect((await answers()).length).toBe(1);
 	const status = await (await page.request.get('/v1/admin/assistant')).json();
 	expect(status.forwarded).toBe(1);
@@ -265,7 +279,7 @@ test('an unclear message is handed over: no server answer, the writer sees it', 
 	await composer.scrollIntoViewIfNeeded();
 	// The chat history scrolls on its own: to its end, so the actions of the last message show too.
 	await dialog.getByTestId('chat-history').evaluate((el) => el.scrollTo(0, el.scrollHeight));
-	await page.waitForTimeout(300);
+	await settleVisuals(page);
 	await expect(composer).toBeInViewport();
 	await expect(dialog.getByTestId('comment').last().getByRole('button', { name: 'Löschen' })).toBeInViewport();
 	const onTop = await composer.evaluate((el) => {
@@ -276,7 +290,7 @@ test('an unclear message is handed over: no server answer, the writer sees it', 
 	expect(onTop, 'composer covered by another element at 390').toBe(true);
 	if (SHOTS) for (const s of ['light', 'dark'] as const) {
 		await page.emulateMedia({ colorScheme: s });
-		await page.waitForTimeout(300);
+		await settleVisuals(page);
 		await page.screenshot({ path: `${SHOTS}/assistant-chat-end-390-${s}.png` });
 	}
 	await page.emulateMedia({ colorScheme: 'light' });
@@ -321,13 +335,13 @@ test('usage page warns from 80 % of the monthly limit', async () => {
 	// 390: the last field and the save button stay reachable above the bottom tab bar when scrolled to the end.
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-	await page.waitForTimeout(300);
+	await settleVisuals(page);
 	const save = await page.getByTestId('assistant-save').boundingBox();
 	const bar = await page.locator('nav.fixed.bottom-0').boundingBox();
 	expect(save && bar && save.y + save.height <= bar.y, `save button ${JSON.stringify(save)} hidden by tab bar ${JSON.stringify(bar)}`).toBe(true);
 	if (SHOTS) for (const s of ['light', 'dark'] as const) {
 		await page.emulateMedia({ colorScheme: s });
-		await page.waitForTimeout(300);
+		await settleVisuals(page);
 		await page.screenshot({ path: `${SHOTS}/assistant-usage-end-390-${s}.png` });
 	}
 });
@@ -344,6 +358,7 @@ test('at the limit every message is handed over and the writer sees it', async (
 	for (const w of [390, 1280]) for (const s of ['light', 'dark'] as const) await shot('assistant-limit', w, s);
 	for (const s of ['light', 'dark'] as const) await shot('assistant-limit-top', 390, s, undefined, true);
 	await send('Wie ist der Stand jetzt?');
+	// Negative observation window: allow the server worker 2.5 s to produce an unwanted answer.
 	await page.waitForTimeout(2500);
 	expect((await answers()).length).toBe(4);
 	await expect(await noteOf('Wie ist der Stand jetzt?')).toHaveAttribute('title', FORWARDED);
