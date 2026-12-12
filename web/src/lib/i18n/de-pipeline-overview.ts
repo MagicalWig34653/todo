@@ -61,6 +61,8 @@ export const dePipelineOverview = {
 	'pipelineOverview.workWaiting': 'Wartet',
 	'pipelineOverview.workStuck': 'Kommt gerade nicht weiter',
 	'pipelineOverview.workUnknown': 'Belegt',
+	'pipelineOverview.criteria': 'Erledigte Kriterien',
+	'pipelineOverview.criteriaDone': '{done} von {total}',
 	'pipelineOverview.unnamed': 'Auftrag ohne Titel',
 	'pipelineOverview.legendNew': 'Neu oder geändert',
 	'pipelineOverview.legendStuck': 'Stau',

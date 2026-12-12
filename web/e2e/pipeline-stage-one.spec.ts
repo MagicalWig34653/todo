@@ -17,10 +17,11 @@ const titles = {
 	waiting: 'Antwort zur Startseite einarbeiten',
 	testing: 'Suche auf dem Handy prüfen',
 	review: 'Neue Kalenderansicht ansehen',
+	checking: 'Fehler beim Öffnen gespeicherter Filter prüfen',
 	move: 'Wochenplan für das Team ergänzen'
 };
 
-async function api<T>(page: Page, method: 'get' | 'post' | 'put', path: string, data?: unknown): Promise<T> {
+async function api<T>(page: Page, method: 'get' | 'post' | 'put' | 'patch', path: string, data?: unknown): Promise<T> {
 	const result = await page.request[method](path, method === 'get' ? undefined : { data: data ?? {} });
 	expect(result.ok(), `${method} ${path}: ${result.status()} ${await result.text()}`).toBeTruthy();
 	return (result.status() === 204 ? undefined : await result.json()) as T;
@@ -96,6 +97,16 @@ test('the account pipeline, its live transitions, capacity handoff, states and a
 	for (const title of Object.values(titles)) {
 		ids.set(title, (await api<{ id: string }>(owner, 'post', '/v1/tasks', { projectID: title === titles.testing ? weather : project, title })).id);
 	}
+	for (const title of [titles.running, titles.stuck, titles.move]) {
+		const path = `/v1/tasks/${ids.get(title)}/acceptance-criteria`;
+		for (const [index, text] of ['Vorgaben geprüft', 'Entwurf erstellt', 'Beispiel erfasst', 'Tests grün', 'Ergebnis dokumentiert'].entries()) {
+			const criterion = await api<{ id: string; version: number }>(owner, 'post', path, { text });
+			if (index < (title === titles.running ? 2 : 1)) {
+				await api(owner, 'patch', `${path}/${criterion.id}`, { version: criterion.version, completed: true });
+			}
+		}
+	}
+	await api(owner, 'post', `/v1/tasks/${ids.get(titles.review)}/review`, { summary: 'Die Kalenderansicht ist bereit zum Ansehen.', assigneeID: me });
 	const task = (title: string) => ({ project: title === titles.testing ? 'Wetter' : 'Todolino', projectID: title === titles.testing ? weather : project, taskID: ids.get(title), card: title });
 	const since = new Date(Date.now() - 48 * minute).toISOString();
 	const working = (id: string, title: string) => ({ ...task(title), id, kind: 'claude', state: 'running', since,
@@ -115,7 +126,8 @@ test('the account pipeline, its live transitions, capacity handoff, states and a
 			{ ...task(titles.lastUpNext), id: 'queue-start', type: 'folge', rank: 4, since },
 			{ ...task(titles.waiting), id: 'queue-answer', type: 'wartet', since, reason: 'Wartet auf deine Antwort zum Text der Startseite.' },
 			{ ...task(titles.testing), id: 'queue-test', type: 'rechenlauf', since, reason: 'Der Handy-Test läuft.' },
-			{ ...task(titles.review), id: 'queue-review', type: 'pruefung', since, reviewer: 'Prüfdienst' }
+			{ ...task(titles.review), id: 'queue-review', type: 'pruefung', since },
+			{ ...task(titles.checking), id: 'queue-check', type: 'pruefung', since, reviewer: 'Prüfdienst' }
 		],
 		orders: [{ id: 'order-1', text: 'Vorbereitung für den Wochenrückblick', status: 'open' }]
 	};
@@ -134,6 +146,8 @@ test('the account pipeline, its live transitions, capacity handoff, states and a
 	await expectStageCard('waiting', 'Wartet', titles.waiting);
 	await expectStageCard('test', 'Test', titles.testing);
 	await expectStageCard('review', 'Abnahme', titles.review);
+	await expect(stage('review')).toContainText('Wartet auf dich');
+	await expect(stage('work').getByRole('progressbar', { name: 'Erledigte Kriterien' }).first()).toHaveAttribute('aria-valuenow', '2');
 	for (const station of ['merge', 'release', 'use']) {
 		await expect(stage(station)).toContainText('Noch keine Meldung');
 		await expect(stage(station)).not.toContainText(/\b0\b/);
@@ -237,6 +251,7 @@ test('the account pipeline, its live transitions, capacity handoff, states and a
 	await expect(stage('work')).toContainText(titles.move);
 	await expect(stage('ready')).not.toContainText(titles.move);
 	await expect(pipeline.getByTestId('pipeline-new')).toContainText(titles.move);
+	await expect(pipeline.getByTestId('pipeline-new').locator('time').first()).toBeVisible();
 	await shot(owner, 'pipeline-neu-nach-wechsel');
 	if (shots) {
 		await expect(traveler).toHaveCount(0);

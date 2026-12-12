@@ -2,6 +2,7 @@
 
 ## Checkpoint 12.12.2026 – Pipeline Stufe 1 (`B8B5E8F6`, f-a05c103b)
 
+- Bildprüfung zu `234cd781`: Kriterienzahlen, Wartezeiten, Uhrzeiten, zugewiesene Abnahme sowie Textabstände anhand vorhandener Daten ergänzt. Die Rückleitung ist Stufe 2. Browser-Test für den fehlenden Kriterienbalken zuerst rot. Gesamtlauf des vorangehenden Stands 168 Kombinationen grün, unabhängige Prüfung grün. Nächster Schritt: Tests, vollständige Bildbelege und Review für den ergänzten Stand, dann Integration und CI.
 - Zweites Review `C9A40770`: Vorlage erneut direkt abgeglichen. In der PWA liegen drei Platzkacheln am Handy nebeneinander, mit Leitungen über und unter der Reihe. Bildschirmkopf, Zahlen, Stauhinweis, Stationskästen, Abnahme-Raute, Übersichtsbereich und Position der Brain-Aufträge folgen der Vorlage. Layout-E2E rot auf `a767c75a`, nach der Angleichung in Chromium grün (390 und 320 px). Nächster Schritt: neue Gesamtaufnahmen und Review, alle Browser für die veröffentlichte Fassung prüfen.
 - Nachforderung: vollständige Zielansicht aus dem Prototyp (Review `A90E384E`). `235c313c` liegt auf `origin/main`. Nacharbeit im selben Worktree: verzweigtes Diagramm, Bewegung entlang der Linie, Projektfilter und Suche, vollständiger Vergleich beider Ansichten. Neuer Test auf dem ersten Stand rot (keine Verbindungen zwischen den belegten Plätzen und Test) und mit der Nacharbeit in Chromium grün. Voller Nachlauf und Bildsichtung vor dem neuen Review.
 - Konzept `bc352b6c` auf main (`993c47a5`). Neuer End-to-End-Test zuerst rot am fehlenden Einstieg.

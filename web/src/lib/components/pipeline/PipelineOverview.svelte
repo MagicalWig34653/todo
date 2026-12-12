@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount, tick, untrack } from 'svelte';
-	import type { QueueEntry, SeatsSnapshot } from '#lib/api.js';
+	import { api, type QueueEntry, type SeatsSnapshot } from '#lib/api.js';
 	import { auth } from '#lib/auth.svelte.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { t } from '#lib/i18n/index.js';
@@ -10,7 +10,7 @@
 		itemIdentity, itemVersion, pipelineCounts, pipelineItems, readPipelineVisit, reportedStages, savePipelineVisit, unavailableStages,
 		type PipelineItem, type PipelineStage, type PipelineVisit, type ReportedStage
 	} from '#lib/pipelineOverview.js';
-	import { isStale, seatName } from '#lib/seats.js';
+	import { isStale, seatName, sinceText } from '#lib/seats.js';
 	import { ordersView, reviewWait, waitingForInfo } from '#lib/seatsSituation.js';
 	import { useSeatsData } from '#lib/seatsData.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -54,12 +54,46 @@
 	const projects = $derived([...new Map(items.filter((item) => item.project).map((item) => [projectKey(item), item.project]))]);
 	const activeProject = $derived(projects.some(([key]) => key === projectFilter) ? projectFilter : '');
 	const scopedItems = $derived(activeProject ? items.filter((item) => projectKey(item) === activeProject) : items);
-	const counts = $derived(pipelineCounts(scopedItems));
-	const mine = $derived(scopedItems.filter((item) => item.mine));
+	type CardFacts = { fulfilled: number; total: number; reviewAt: string | null; myReview: boolean };
+	const cardID = (item: PipelineItem) => (item.seat?.taskID ?? item.queue?.taskID)?.toLowerCase();
+	let cardFacts = $state<{ account: string; cards: Record<string, CardFacts> }>();
+	const factKey = $derived(scopedItems.flatMap((item) => {
+		const id = cardID(item);
+		return id && (item.stage === 'work' || item.stage === 'review') ? [`${item.stage}:${id}`] : [];
+	}).sort().join(','));
+	const factMinute = $derived(Math.floor(ref.getTime() / 60_000));
+	$effect(() => {
+		const account = me;
+		const key = factKey;
+		const minute = factMinute;
+		if (!account || !key || !Number.isFinite(minute)) return;
+		let current = true;
+		// Only enrich tasks already named in this account's report. Card context enforces the board's access rules.
+		void Promise.allSettled(key.split(',').map(async (entry) => {
+			const id = entry.slice(entry.indexOf(':') + 1);
+			const { progress, review } = await api.taskContext(id);
+			return [id, {
+				fulfilled: progress.criteriaDone,
+				total: progress.criteriaTotal,
+				reviewAt: review?.createdAt ?? null,
+				myReview: review?.state === 'pending' && review.reviewerID?.toLowerCase() === account.toLowerCase()
+			}] as const;
+		})).then((reports) => {
+			if (current && me === account) cardFacts = { account, cards: Object.fromEntries(reports.flatMap((report) => report.status === 'fulfilled' ? [report.value] : [])) };
+		});
+		return () => { current = false; };
+	});
+	function factsFor(id: string | null | undefined) {
+		if (!id || !cardFacts || cardFacts.account !== me) return undefined;
+		return cardFacts.cards[id.toLowerCase()];
+	}
+	const isMine = (item: PipelineItem) => item.mine || (item.stage === 'review' && Boolean(factsFor(cardID(item))?.myReview));
+	const counts = $derived(pipelineCounts(scopedItems.map((item) => isMine(item) && !item.mine ? { ...item, mine: true } : item)));
+	const mine = $derived(scopedItems.filter(isMine));
 	const searchTerm = $derived(search.trim().toLocaleLowerCase('de-DE'));
-	const searchHits = $derived(searchTerm ? scopedItems.filter((item) => (!onlyMine || item.mine) &&
+	const searchHits = $derived(searchTerm ? scopedItems.filter((item) => (!onlyMine || isMine(item)) &&
 		`${item.project} ${item.title}`.toLocaleLowerCase('de-DE').includes(searchTerm)) : []);
-	const layoutKey = $derived(JSON.stringify([onlyMine, scopedItems.map((item) => [item.id, item.stage])]));
+	const layoutKey = $derived(JSON.stringify([onlyMine, scopedItems.map((item) => [item.id, item.stage, isMine(item)])]));
 	let showAllNew = $state(false);
 	let visit = $state<PipelineVisit | null>(null);
 	let loadedVisitFor: string | null = null;
@@ -84,7 +118,8 @@
 	const stageIcon = { ready: Inbox, work: RefreshCw, waiting: Clock3, test: FlaskConical, review: ShieldCheck, merge: GitMerge, release: Archive, use: Rocket };
 	const stageName = (id: PipelineStage) => t(`pipelineOverview.${id}`);
 	const title = (item: PipelineItem) => item.title.trim() || t('pipelineOverview.unnamed');
-	const stageItems = (stage: ReportedStage) => scopedItems.filter((item) => item.stage === stage && (!onlyMine || item.mine));
+	const projectTitle = (item: PipelineItem) => item.project ? `${item.project} · ${title(item)}` : title(item);
+	const stageItems = (stage: ReportedStage) => scopedItems.filter((item) => item.stage === stage && (!onlyMine || isMine(item)));
 	const stuckItems = $derived(stageItems('work').filter((item) => item.status === 'stuck'));
 	const oldestStuck = $derived(stuckItems.reduce((oldest, item) => {
 		const since = item.at ? Date.parse(item.at) : NaN;
@@ -112,15 +147,18 @@
 		partition('partsStuck', counts.stuck, counts.mineStuck),
 		counts.unknown > 0 ? t('pipelineOverview.partsUnknown', { count: counts.unknown }) : ''
 	].filter(Boolean).join(' + '));
-	const reportTime = $derived.by(() => {
-		if (!snapshot) return '';
-		const reported = new Date(snapshot.updatedAt);
+	function clockTime(at: string | null | undefined) {
+		if (!at) return '';
+		const reported = new Date(at);
+		if (!Number.isFinite(reported.getTime())) return '';
 		const older = reported.toDateString() !== ref.toDateString();
 		return reported.toLocaleString('de-DE', {
 			...(older ? { day: '2-digit', month: '2-digit' } : {}),
 			hour: '2-digit', minute: '2-digit'
 		});
-	});
+	}
+	const reportTime = $derived(clockTime(snapshot?.updatedAt));
+	const waitingSince = (item: PipelineItem) => item.seat?.waitingFor?.since ?? item.at ?? factsFor(cardID(item))?.reviewAt;
 
 	async function jumpToWork() {
 		onlyMine = false;
@@ -145,7 +183,9 @@
 		await seats.load();
 	}
 	function openItem(item: PipelineItem, trigger: HTMLButtonElement) {
-		if (item.ref) cardDetail.open(item.ref);
+		const id = cardID(item);
+		if (id && item.stage === 'review' && factsFor(id)?.myReview) cardDetail.open({ type: 'review', id });
+		else if (item.ref) cardDetail.open(item.ref);
 		else openStage(item.stage, trigger, item.seat?.id);
 	}
 	const queueEntries = (list: PipelineItem[]): QueueEntry[] => list.flatMap((item) => item.queue ? [item.queue] : []);
@@ -214,7 +254,7 @@
 				return !before || itemVersion(before) !== itemVersion(item);
 			});
 			const moves = changes.filter((item) => old.has(item.id) && old.get(item.id)?.stage !== item.stage &&
-				(!activeProject || projectKey(item) === activeProject) && (!onlyMine || item.mine));
+				(!activeProject || projectKey(item) === activeProject) && (!onlyMine || isMine(item)));
 			if (!moves.length) return;
 			if (reduced || changes.length > 5 || detailOpen) {
 				highlight(moves.map((item) => item.stage));
@@ -260,6 +300,7 @@
 
 {#snippet workItem(item: PipelineItem, compact = false, branched = true)}
 	{@const number = item.seat?.id.match(/(?:^|[- #])(\d+)$/)?.[1]}
+	{@const progress = factsFor(cardID(item))}
 	<button
 		data-pipeline-node={branched && !compact ? `work:${item.seat?.id ?? item.id}` : undefined}
 		type="button"
@@ -280,6 +321,15 @@
 				<span class="block work-title">{#if item.project}<strong class="work-project">{item.project}</strong><span class="work-separator"> · </span>{/if}{title(item)}</span>
 				{#if item.status !== 'working' || !item.activity}<span class="text-muted-foreground block text-xs font-medium work-status">{t(workStatus[item.status])}</span>{/if}
 				{#if item.activity}<span class="text-muted-foreground block text-xs">{item.activity}</span>{/if}
+				{#if progress && progress.total > 0}
+					{@const segments = Math.min(progress.total, 7)}
+					<span class="work-progress" role="progressbar" aria-label={t('pipelineOverview.criteria')} aria-valuenow={progress.fulfilled} aria-valuemax={progress.total}>
+						<span class="work-steps" aria-hidden="true">
+							{#each Array(segments) as _, index}<span class:completed={(index + 1) * progress.total <= progress.fulfilled * segments}></span>{/each}
+						</span>
+						<span aria-hidden="true">{t('pipelineOverview.criteriaDone', { done: progress.fulfilled, total: progress.total })}</span>
+					</span>
+				{/if}
 				{#if item.mine}<span class="text-ui-accent-ink mt-1 flex items-center gap-1 text-xs font-semibold"><UserRound class="size-3" aria-hidden="true" />{t('pipelineOverview.mine')}</span>{/if}
 			{/if}
 		</span>
@@ -291,8 +341,8 @@
 	{@const Icon = stageIcon[id]}
 	{@const entries = stageItems(id)}
 	{@const hasNew = entries.some((item) => recentIDs.has(item.id))}
-	{@const hasMine = entries.some((item) => item.mine)}
-	{@const beingReviewed = id === 'review' ? entries.filter((item) => item.queue?.reviewer?.trim()).length : 0}
+	{@const hasMine = entries.some(isMine)}
+	{@const beingReviewed = id === 'review' ? entries.filter((item) => !isMine(item) && item.queue?.reviewer?.trim()).length : 0}
 	{@const jam = id === 'work' && stuckItems.length > 0}
 	{@const movingHere = flights.filter((flight) => flight.item.stage === id).length}
 	<div data-testid={`pipeline-stage-${id}`} class={['station', `station-${id}`]}>
@@ -306,7 +356,7 @@
 			onclick={(event) => openStage(id, event.currentTarget)}
 		>
 			<span class="stage-title flex flex-wrap items-center gap-1.5 text-sm font-semibold">
-				{#if id === 'review'}<span class="review-diamond" aria-hidden="true"><Icon class="size-3" /></span>
+				{#if id === 'review'}<span class="review-diamond" aria-hidden="true">{#if hasMine}<UserRound class="size-3" />{:else}<Icon class="size-3" />{/if}</span>
 				{:else if id !== 'work' && id !== 'waiting'}<Icon class="size-4 shrink-0" aria-hidden="true" />{/if}
 				{stageName(id)}
 				{#if entries.length > 0}<span class="stage-count">{Math.max(0, entries.length - movingHere)}</span>{/if}
@@ -434,7 +484,7 @@
 						<ul class="search-results">
 							{#each searchHits.slice(0, 5) as item (item.id)}
 								<li><button type="button" class="preview-entry" onclick={(event) => openItem(item, event.currentTarget)}>
-									<span class="block font-semibold">{#if item.project}{item.project} · {/if}{title(item)}</span>
+									<span class="block font-semibold">{projectTitle(item)}</span>
 									<span class="text-muted-foreground text-xs">{stageName(item.stage)}</span>
 								</button></li>
 							{/each}
@@ -510,9 +560,11 @@
 						{#if mine.length === 0}<p>{t('pipelineOverview.noMine')}</p>
 						{:else}<ul>
 							{#each mine as item (item.id)}
+								{@const waitingAt = waitingSince(item)}
+								{@const age = sinceText({ since: waitingAt }, ref)}
 								<li><button type="button" class="preview-entry" onclick={(event) => openItem(item, event.currentTarget)}>
-									<span class="block font-semibold">{#if item.project}{item.project} · {/if}{title(item)}</span>
-									<span class="text-ui-accent-ink block text-xs font-medium">{stageName(item.stage)}</span>
+									<span class="block font-semibold">{projectTitle(item)}</span>
+									<span class="text-ui-accent-ink block text-xs font-medium">{stageName(item.stage)}{#if age} <time datetime={waitingAt}>{`· ${age}`}</time>{/if}</span>
 									{#if item.seat?.waitingFor}<span class="text-muted-foreground block text-xs">{waitingForInfo(item.seat.waitingFor, ref, me).what}</span>
 									{:else if item.activity}<span class="text-muted-foreground block text-xs">{item.activity}</span>{/if}
 								</button></li>
@@ -526,7 +578,7 @@
 							<ul>
 								{#each showAllNew ? recent : recent.slice(0, 4) as item (item.id)}
 									<li><button type="button" class="preview-entry" onclick={(event) => openItem(item, event.currentTarget)}>
-										<span class="block font-semibold">{#if item.project}{item.project} · {/if}{title(item)}</span>
+										<span class="block font-semibold">{#if reportTime}<time datetime={snapshot?.updatedAt} aria-label={t('pipelineOverview.stand', { time: reportTime })}>{`${reportTime} · `}</time>{/if}{projectTitle(item)}</span>
 										<span class="text-ui-accent-ink block text-xs font-medium">{stageName(item.stage)}</span>
 									</button></li>
 								{/each}
@@ -582,7 +634,7 @@
 	<span class="traveler" data-testid="pipeline-traveler" data-along-wire={flight.alongWire || undefined} aria-hidden="true"
 		style={flight.offsets} style:left={flight.x + 'px'} style:top={flight.y + 'px'}
 		style:--duration={flight.duration + 'ms'} style:--delay={flight.delay + 'ms'} onanimationend={() => arrived(flight)}>
-		{#if flight.item.project}{flight.item.project} · {/if}{title(flight.item)}
+		{projectTitle(flight.item)}
 	</span>
 {/each}
 
@@ -867,7 +919,6 @@
 		background: var(--card);
 		text-align: left;
 		font-size: 0.8rem;
-		hyphens: auto;
 		overflow-wrap: anywhere;
 	}
 	.new-dot {
@@ -906,6 +957,16 @@
 	.work-title { font-size: 0.82rem; line-height: 1.28; }
 	.work-project { font-weight: 700; }
 	.work-separator { margin-inline: 0.14rem; }
+	.work-progress,
+	.work-steps {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.2rem;
+	}
+	.work-progress { margin-top: 0.3rem; color: var(--muted-foreground); font-size: 0.7rem; }
+	.work-steps > span { width: 0.6rem; height: 0.25rem; border-radius: 0.2rem; background: var(--border); }
+	.work-steps > .completed { background: var(--ui-accent-ink); }
 	.work-ring {
 		position: relative;
 		width: 1.9rem;
@@ -1068,6 +1129,7 @@
 			text-align: center;
 		}
 		.work-title { font-size: 0.75rem; }
+		.work-progress { justify-content: center; }
 		.work-project { display: block; }
 		.work-separator { display: none; }
 		.work-item .work-status { font-size: 0.68rem; }
