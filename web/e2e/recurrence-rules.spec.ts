@@ -381,9 +381,9 @@ test('a changed frequency drops the fields that no longer fit and keeps the basi
 test('Monday and Thursday are stored, shown after a reload and carried by the summary', async () => {
 	await openCard(ids.weekly);
 	await openEditor();
-	await frequency().selectOption('weekly');
-	await weekdays().getByRole('button', { name: 'Montag' }).click();
-	await weekdays().getByRole('button', { name: 'Donnerstag' }).click();
+	await saving(() => frequency().selectOption('weekly'));
+	await saving(() => weekdays().getByRole('button', { name: 'Montag' }).click());
+	await saving(() => weekdays().getByRole('button', { name: 'Donnerstag' }).click());
 	await expect.poll(async () => (await planning(ids.weekly)).recurrence?.weekdays).toEqual([1, 4]);
 	await expect(summary()).toHaveText('Wöchentlich · Mo, Do');
 	await pictures('wochentage-bearbeiten');
