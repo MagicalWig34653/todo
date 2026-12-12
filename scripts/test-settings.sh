@@ -513,7 +513,7 @@ menu "1|"
 check "menu: Geheimnis is the first entry of the first screen" bash -c "grep -m1 -n -o -E 'Geheimnis|Datenbank|Suchen' '$WORK/log' | head -1 | grep -q Geheimnis"
 check "menu: no entry asks for a file path (no GitHubSchluessel, no 'aus Datei')" bash -c "! grep -qiE 'GitHubSchluessel|aus Datei|Pfad der Datei' '$WORK/log' && ! grep -qE 'Pfad der Datei' '$DIR/settings.sh'"
 check "no second way: --secret-file is gone from the script" bash -c "! grep -q -- '--secret-file' '$DIR/settings.sh'"
-check "menu: a pasted key is read hidden (read -rs from the terminal), never with cat" bash -c "grep -q 'read -rs' '$DIR/settings.sh' && ! grep -q 'cat < /dev/tty' '$DIR/settings.sh'"
+check "menu: a pasted key is read with echo off for the whole input (read_pem_input: stty -echo), never with cat or per-line read -s" bash -c "grep -q 'read_pem_input' '$DIR/settings.sh' && grep -q 'stty -echo' '$DIR/secrets.sh' && ! grep -q 'cat < /dev/tty' '$DIR/settings.sh'"
 fresh
 SETTINGS_TTY="$WORK/pasted.txt"; export SETTINGS_TTY; cp "$PEM" "$SETTINGS_TTY"
 menu "0|Geheimnis" "0|GITHUB_APP_PRIVATE_KEY" "0|" "1|"

@@ -596,3 +596,11 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Der Server ersetzt Kurz-IDs je Zeile durch genau einen Titel; das Modell soll den Titel nicht selbst schreiben.
   - Der Verlauf der letzten 7 Tage kommt aus `activity_events`, beschränkt auf dieselben Projekte bzw. die Karte wie der übrige Kontext (höchstens 60 Einträge). Keine eigene Rechteprüfung.
 - Grund: Linos „Die Nachrichten müssten noch Markdown Support bekommen“ (9.12.) und die Befunde 2 bis 4 der Karte F5347950; ADR 0051 (der Server baut den Prompt nur aus dem, was die Person sehen darf).
+
+## Deploy-Vorlage: Schlüssel im echten Terminal einfügen (12.12.2026, Karte 7F49288E, Abnahme f-30044b8f Runde 2)
+
+- Entscheidung:
+  - Eine Funktion `read_pem_input` (`deploy/swarm/secrets.sh`) liest eingefügte Schlüssel für Menü und `setup.sh`; das Echo ist für die ganze Eingabe aus (`stty -echo` mit Trap), nicht je `read -s`. Der Hinweistext erscheint erst nach dem Abschalten des Echos.
+  - Die Eingabe endet an der Zeile `-----END …-----` (oder `END`, Strg-D); fehlt der Schlussumbruch, genügt Enter oder ein Strg-D. Die Auswahlliste „Geheimnis“ bleibt nach Eingabe und Ablehnung offen.
+  - Belegt wird nur im echten Terminal (`scripts/test-secrets-tty.sh`, tmux, echtes whiptail), nicht aus einer Datei; der Dateitest (`SETTINGS_TTY`) bleibt für den Inhalt des Secrets.
+- Grund: Der Dateitest sah das Terminal-Echo nicht; die Abnahme fand 1 bis 9 Klartextzeilen in 6 von 6 Versuchen.

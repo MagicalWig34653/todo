@@ -21,7 +21,7 @@ Das ist die **Vorlage** für Fleet, Formular-Backend, lab-hub, newsletter und Ti
    - Konfigurationsschlüssel: wird nicht getippt und nicht stillschweigend rotiert (gespeicherte Geheimnisse wären sonst unlesbar), Ablauf in
      `docs/KONFIGURATION.md`.
 4. **Mehrzeilige Schlüssel (.pem, .p8)** werden eingefügt, nie als Pfad angegeben: `setup.sh` bittet beim Push darum, den Text der `.p8`-Datei einzufügen
-   (verdeckt, Strg-D beendet); im Menü „Geheimnis“ geht dasselbe für `GITHUB_APP_PRIVATE_KEY` und `APNS_KEY`; auf der Kommandozeile per stdin
+   (verdeckt, die END-Zeile beendet die Eingabe, sonst Enter oder Strg-D); im Menü „Geheimnis“ geht dasselbe für `GITHUB_APP_PRIVATE_KEY` und `APNS_KEY`; auf der Kommandozeile per stdin
    (`settings.sh --secret APNS_KEY < AuthKey.p8`). Das Client-Secret der GitHub-App ist eine Zeile und wird wie ein Passwort eingetippt. Es gibt keine
    Option „aus Datei mit Pfad“ mehr (`--secret-file` und der Menüpunkt „GitHubSchluessel“ sind entfernt, ein Weg statt zwei). Nur für Automatisierung
    liest `setup.sh --non-interactive` den `.p8`-Text aus `APNS_KEY` oder `APNS_KEY_FILE` der Antwortdatei.
@@ -78,12 +78,12 @@ unverändert (reservierte Präfixe `v1`, `mcp`, `oauth`, `.well-known`, `health`
 
 ## Dateien für die Übernahme in die anderen Projekte
 
-Stand: Diff `1454d55d~1..b9a89ca4` (alle Änderungen der Vorlage, auch der Nachbesserung), danach Nachbesserung 2 (Menü: verdecktes Einfügen, Hinweis nach DB-Passwort, deutsche Schritte in `update.sh`). Jede Datei einzeln übernehmen; ohne `scripts/swarm-deploy.sh` scheitert
+Stand: Diff `1454d55d~1..b9a89ca4` (alle Änderungen der Vorlage, auch der Nachbesserung), danach Nachbesserung 2 und 3 (Menü: Echo für die ganze Eingabe aus, `read_pem_input` in `secrets.sh`, Hinweis nach DB-Passwort, deutsche `update.sh`). Jede Datei einzeln übernehmen; ohne `scripts/swarm-deploy.sh` scheitert
 jede Rotation an der Migration (der Migrationsdienst bekäme das neue Secret nicht).
 
 Neu:
 - `deploy/swarm/secrets.sh` (Helfer: `sec_next_name`, `sec_retire_add/run`, `env_incomplete_report`, `env_missing_secrets_report`, `need_value`, Zufallswerte)
-- `scripts/test-secrets.sh`
+- `scripts/test-secrets.sh`, `scripts/test-secrets-tty.sh` (echtes Terminal mit tmux)
 - `docs/DEPLOY-SECRETS.md` (diese Datei), `docs/belege/deploy-secrets-wegwerf-swarm.md` (Mitschrift)
 
 Geändert:

@@ -224,13 +224,10 @@ prompt_secret() {
 
 # paste_pem LABEL -> multi-line value in SECRET_VALUE: hidden paste, ends with Ctrl-D (or a line END).
 paste_pem() {
-  local line text=""
-  printf '%s einfügen (Zeilen von -----BEGIN bis -----END), danach Strg-D. Die Eingabe wird nicht angezeigt:\n' "$1" >&2
-  while IFS= read -rs line; do
-    line="${line%$'\r'}"; [ "$line" != END ] || break
-    text+="$line"$'\n'
-  done
-  SECRET_VALUE="${text%$'\n'}"
+  PEM_PROMPT="$1 einfügen (Zeilen von -----BEGIN bis -----END).
+Die Eingabe wird nicht angezeigt; mit der END-Zeile geht es weiter (sonst Enter oder Strg-D):"
+  read_pem_input -
+  SECRET_VALUE="$PEM_INPUT"; PEM_INPUT=""
 }
 # Value of a multi-line secret (.p8) from the answers/environment: <KEY> or <KEY>_FILE; empty when none.
 provided_pem() {
