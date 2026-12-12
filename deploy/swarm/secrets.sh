@@ -136,6 +136,7 @@ read_pem_input() {
     saved="$(stty -g <&7 2>/dev/null)" || saved=""
     old_int="$(trap -p INT)"; old_term="$(trap -p TERM)"; old_hup="$(trap -p HUP)"; old_exit="$(trap -p EXIT)"
     eval "set -- $old_exit" # $3 = bisheriger EXIT-Befehl, er läuft nach dem Zurückschreiben weiter
+    # shellcheck disable=SC2064 # absichtlich jetzt ausgewertet: Zustand und alter Befehl stehen im Trap fest
     trap "stty '$saved' <&7 2>/dev/null; ${3-}" EXIT
     trap 'exit 130' INT
     trap 'exit 143' TERM HUP
