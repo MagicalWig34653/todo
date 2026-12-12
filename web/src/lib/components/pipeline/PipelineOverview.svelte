@@ -318,7 +318,7 @@
 			{#if compact}
 				<span class="block text-xs font-medium">{item.project || title(item)}</span>
 			{:else}
-				<span class="block work-title">{#if item.project}<strong class="work-project">{item.project}</strong><span class="work-separator"> · </span>{/if}{title(item)}</span>
+				<span class="block work-title">{#if item.project}<strong class="work-project">{item.project}</strong><span class="work-separator">{' · '}</span><wbr />{/if}{title(item)}</span>
 				{#if item.status !== 'working' || !item.activity}<span class="text-muted-foreground block text-xs font-medium work-status">{t(workStatus[item.status])}</span>{/if}
 				{#if item.activity}<span class="text-muted-foreground block text-xs">{item.activity}</span>{/if}
 				{#if progress && progress.total > 0}
@@ -564,7 +564,7 @@
 								{@const age = sinceText({ since: waitingAt }, ref)}
 								<li><button type="button" class="preview-entry" onclick={(event) => openItem(item, event.currentTarget)}>
 									<span class="block font-semibold">{projectTitle(item)}</span>
-									<span class="text-ui-accent-ink block text-xs font-medium">{stageName(item.stage)}{#if age} <time datetime={waitingAt}>{`· ${age}`}</time>{/if}</span>
+									<span class="text-ui-accent-ink block text-xs font-medium">{stageName(item.stage)}{#if age}{' · '}<time datetime={waitingAt}>{age}</time>{/if}</span>
 									{#if item.seat?.waitingFor}<span class="text-muted-foreground block text-xs">{waitingForInfo(item.seat.waitingFor, ref, me).what}</span>
 									{:else if item.activity}<span class="text-muted-foreground block text-xs">{item.activity}</span>{/if}
 								</button></li>
@@ -849,7 +849,8 @@
 	.station-test > .stage-head,
 	.station-review > .stage-head { border-color: transparent; background: transparent; }
 	.station-review:has(> .stage-mine) { border-color: var(--ui-accent); }
-	.station-preview { padding: 0 0.45rem 0.45rem; }
+	.station-preview { padding: 0 0.35rem 0.45rem; }
+	.station-preview .preview-entry { padding-inline: 0.4rem; }
 	.station-preview .preview-entry,
 	.pipeline-list .preview-entry { background: var(--background); }
 	.station-waiting .stage-title { font-size: 0.82rem; }
@@ -956,7 +957,6 @@
 	}
 	.work-title { font-size: 0.82rem; line-height: 1.28; }
 	.work-project { font-weight: 700; }
-	.work-separator { margin-inline: 0.14rem; }
 	.work-progress,
 	.work-steps {
 		display: flex;
@@ -1156,9 +1156,10 @@
 		}
 		.stage-head { padding-inline: 0.55rem; }
 		.stage-title { font-size: 0.8rem; }
+		.stage-unavailable > span:first-child { gap: 0.25rem; white-space: nowrap; font-size: 0.8rem; }
 		.pipeline-track,
 		.skeleton-track {
-			grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.85fr) minmax(0, 0.85fr) minmax(0, 1fr) minmax(0, 1fr);
+			grid-template-columns: minmax(0, 1.22fr) minmax(0, 1.87fr) minmax(0, 0.82fr) minmax(0, 1fr) minmax(0, 1.12fr);
 			align-items: center;
 		}
 		.pipeline-track { column-gap: 1.45rem; }
@@ -1174,7 +1175,7 @@
 	}
 	@container pipeline (min-width: 56rem) {
 		.pipeline-layout {
-			grid-template-columns: minmax(0, 1fr) minmax(12rem, 0.32fr);
+			grid-template-columns: minmax(0, 1fr) minmax(12rem, 0.28fr);
 		}
 	}
 	@container pipeline (min-width: 70rem) {
