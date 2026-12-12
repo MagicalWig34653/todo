@@ -3,6 +3,7 @@
 // RP_ORIGIN=http://localhost:$E2E_PORT) and the dev server, then
 //   E2E_PORT=25977 npx playwright test zz-ux-aufnahme   (from web/)
 import { test } from '@playwright/test';
+import { observeViewRequests, waitForView } from '../../design/ux-konzept/readiness';
 import { signedInPage } from './support/session';
 import { seedNow } from './support/nowSeed';
 
@@ -13,6 +14,7 @@ const SIZES = { desktop: { width: 1280, height: 800 }, handy: { width: 390, heig
 test('Ist-Aufnahme', async ({ browser, playwright }) => {
 	test.setTimeout(600_000);
 	const page = await signedInPage(browser, 'Demo Person');
+	observeViewRequests(page);
 	const helper = await playwright.request.newContext();
 	const ids = await seedNow(page, helper);
 	const api = async (method: 'post' | 'put', path: string, data: unknown) => {
@@ -47,8 +49,8 @@ test('Ist-Aufnahme', async ({ browser, playwright }) => {
 		['brain', '/brain'], ['aktivitaet', '/activity'], ['hilfe', '/help']
 	];
 	const shot = async (name: string, size: string, scheme: string) => {
-		await page.waitForTimeout(900);
-		await page.screenshot({ path: `${OUT}/${name}-${size}-${scheme}.jpg`, type: 'jpeg', quality: 72 });
+		await waitForView(page);
+		await page.screenshot({ path: `${OUT}/${name}-${size}-${scheme}.jpg`, animations: 'disabled', type: 'jpeg', quality: 72 });
 	};
 	for (const [size, viewport] of Object.entries(SIZES)) {
 		await page.setViewportSize(viewport);
