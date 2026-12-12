@@ -127,7 +127,10 @@ test('the account pipeline, its live transitions, capacity handoff, states and a
 					element.scrollIntoView({ block: 'start', behavior: 'instant' });
 				});
 				await shot(owner, `pipeline-${width}-${mode}-diagramm`);
-				await owner.getByTestId('view-heading').evaluate((element) => element.scrollIntoView({ block: 'start', behavior: 'instant' }));
+				await owner.getByTestId('view-heading').evaluate((element) => {
+					for (let parent = element.parentElement; parent; parent = parent.parentElement) parent.scrollTop = 0;
+					window.scrollTo(0, 0);
+				});
 			}
 		}
 	}
