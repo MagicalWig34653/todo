@@ -39,6 +39,22 @@ const CARDS = {
 	bens: 'Offen bei Ben'
 } as const;
 
+// Pictures of a state (only with E2E_SHOTS): desktop light and phone dark, the bar scrolled to the top
+async function snap(name: string) {
+	const shots = process.env.E2E_SHOTS;
+	if (!shots) return;
+	await mkdir(shots, { recursive: true });
+	for (const [device, size, scheme] of [['desktop', { width: 1280, height: 860 }, 'light'], ['handy', { width: 390, height: 844 }, 'dark']] as const) {
+		await anna.setViewportSize(size);
+		await anna.emulateMedia({ colorScheme: scheme });
+		await bar().evaluate((el) => { el.scrollIntoView({ block: 'start' }); window.scrollBy(0, -76); });
+		await waitForStableVisuals(anna);
+		await anna.screenshot({ animations: 'disabled', path: join(shots, `ueberblick-filter-${name}-${device}-${scheme}.png`) });
+	}
+	await anna.setViewportSize({ width: 1280, height: 900 });
+	await anna.emulateMedia({ colorScheme: 'light' });
+}
+
 async function call<T>(method: 'get' | 'post' | 'put' | 'patch' | 'delete', url: string, data?: unknown): Promise<T> {
 	const r = await anna.request[method](url, method === 'get' || method === 'delete' ? undefined : { ...json, data: data ?? {} });
 	expect(r.ok(), `${method} ${url}: ${r.status()} ${await r.text()}`).toBeTruthy();
@@ -262,6 +278,7 @@ test('saved filters: save, apply, delete', async () => {
 	await anna.getByLabel('Name des Filters').fill('Backend offen');
 	await anna.getByRole('button', { name: 'Aktuellen Filter speichern' }).click();
 	await expect(anna.getByTestId('of-saved-item').filter({ hasText: 'Backend offen' })).toBeVisible();
+	await snap('gespeichert');
 	const saved = await call<{ items: { name: string; criteria: { labelID?: string; status?: string; projectID?: string; q?: string } }[] }>('get', '/v1/filters');
 	const entry = saved.items.find((f) => f.name === 'Backend offen');
 	expect(entry?.criteria.status).toBe('open');
@@ -338,10 +355,12 @@ test('card details and saved filters: loading and failing are said, retry works'
 	await expect(anna.getByTestId('oc-title')).toHaveCount(0);
 	await expect(anna.getByTestId('of-empty')).toHaveCount(0);
 	await expect(anna.getByTestId('of-count')).toHaveCount(0);
+	await snap('laden');
 	hold = null;
 	releaseTasks();
 	await expect(anna.getByTestId('of-details-state')).toContainText('konnten nicht geladen werden');
 	await expect(anna.getByTestId('oc-title')).toHaveCount(0);
+	await snap('fehler');
 	// a filter that does not need the details still works on the cards
 	await select('Zuständig').selectOption({ label: 'Alle' });
 	await select('Status').selectOption({ label: 'In Prüfung' });
@@ -358,6 +377,7 @@ test('card details and saved filters: loading and failing are said, retry works'
 	await expect(bar()).toBeVisible();
 	await bar().getByTestId('of-saved').click();
 	await expect(anna.getByTestId('of-saved-state')).toContainText('Gespeicherte Filter konnten nicht geladen werden');
+	await snap('gespeichert-fehler');
 	failFilters = false;
 	await anna.getByTestId('of-saved-state').getByRole('button', { name: 'Erneut versuchen' }).click();
 	await expect(anna.getByTestId('of-saved-empty')).toContainText('Noch keine gespeicherten Filter');
