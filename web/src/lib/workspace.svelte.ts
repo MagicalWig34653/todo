@@ -1,5 +1,6 @@
 import { api, type ChatUnread, type ProjectMode, type ProjectPrefsChange, type CommandSummary, type Label, type Project, type ProjectPrefs, type SavedFilter, type Task, type Team, type TeamMembership } from './api.js';
 import { directory } from './assignees.svelte.js';
+import { overviewFilters } from './overviewFilters.svelte.js';
 import { applyReadToUnread, forYouTotal, unreadOf } from './chat.js';
 import { attentionCount } from './commandCenter.js';
 import { settle } from './settle.svelte.js';
@@ -95,6 +96,7 @@ class Workspace {
 	reset() {
 		this.#gen++;
 		directory.reset();
+		overviewFilters.reset();
 		forgetViews();
 		this.projects = [];
 		this.tasks = [];

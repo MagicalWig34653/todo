@@ -4,6 +4,7 @@
 	import { t } from '#lib/i18n/index.js';
 	import { auth } from '#lib/auth.svelte.js';
 	import { liveRefresh } from '#lib/liveRefresh.js';
+	import { overviewFilters } from '#lib/overviewFilters.svelte.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { attempt, notice } from '#lib/notice.svelte.js';
 	import { buildPath, parseRoute, ROUTE_TITLES, type ProjectSub, type Route, type RouteView } from '#lib/routing.js';
@@ -74,6 +75,7 @@
 		routeThread = r.thread;
 		routeArea = r.area;
 		cardDetail.apply(r.card, r.cardInvalid, r.cardTab);
+		overviewFilters.fromRoute(r);
 		if (r.view === 'search') {
 			searchInitial = { labelID: r.labelID, filterID: r.filterID };
 			searchKey++;
@@ -84,6 +86,7 @@
 		projectID: view === 'project' ? (selectedID ?? undefined) : undefined,
 		sub: view === 'project' ? routeSub : undefined,
 		thread: view === 'project' && routeSub === 'chat' ? routeThread : undefined,
+		overviewFilter: view === 'project' && routeSub === 'overview' ? overviewFilters.query(selectedID) : undefined,
 		card: cardDetail.ref ?? undefined,
 		cardTab: cardDetail.ref ? cardDetail.tab : undefined,
 		area: view === 'account' ? routeArea : undefined,

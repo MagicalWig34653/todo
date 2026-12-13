@@ -683,3 +683,13 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Neun Skripte (channel-brain, live-session, reviews-batch, schedule, session-lifetime, voice-attachments, voice-jobs, voice-brain, onboarding) laufen im Backend-Job. Ausnahmen: assistant-runner und pipeline-runner (echter Mac-Runner), deploy, deploy-upload und deploy-pwa (Docker-Testserver).
   - Kein Skript und kein Test wurde gelöscht. `deploy-targets.spec.ts` ist auf Anweisung des Brains neu geschrieben statt gelöscht, weil die echten SFTP/GitHub-Tests nur dort stehen; Löschen von Dubletten nur nach Rückfrage an Lino.
 - Grund: 14 Skripte liefen in keinem Workflow; fünf davon waren unbemerkt rot, weil ihre Erwartungen hinter späteren Entscheidungen (Mandat für Brain-Empfehlung, Reaktion statt Quittungstext, Produktion mit `confirmProd`, mehrere Repository-Bindungen) zurückgeblieben waren. Ein Skript, das nie läuft, belegt nichts.
+
+## Überblick-Filter der PWA filtert im Browser über geladene Karten (13.12.2026, Karte CAD98EE8)
+
+- Entscheidung:
+  - Filtern läuft nur im Browser über die Karten des Command Centers (mit Projektfilter `laneLimit`/`limit` 200). Zuständigkeit, Labels und Beschreibung kommen aus `listTasks(projectID, true)`, Meilensteine bei Bedarf aus `milestones`.
+  - Der Filter steht im Link (`who`, `status`, `label`, `milestone`, `due`, `q`) und wird je Projekt im Speicher gemerkt.
+  - Gespeicherte Filter speichern nur, was `/v1/filters` kennt (q, Label, Status); der Rest wird beim Speichern ausdrücklich genannt.
+  - Statusname „In Prüfung“ wie bisher in der PWA.
+- Grund: Der Server hat keine Filtersprache für Zuständig, Meilenstein oder Frist (Karten `32FBEDCE`, `88FBA735` offen); die App filtert genauso lokal. Kein neuer Abruf beim Filtern, damit es ohne Wartezeit geht.
+
