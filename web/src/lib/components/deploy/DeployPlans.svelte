@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { t, type MessageKey } from '#lib/i18n/index.js';
-	import { changedAnywayText, doneText, supersededText, transferFailureText, hasOpenRollback, isDecidable, isOpenPlan, isWritable, planSource, sortPlans, stageLabel, type DeployPlan, type DeployTarget, type PulledRefs } from '#lib/deploy.js';
+	import { changedAnywayText, doneText, supersededText, transferFailureText, hasOpenRollback, takesBack, isDecidable, isOpenPlan, isWritable, planSource, sortPlans, stageLabel, type DeployPlan, type DeployTarget, type PulledRefs } from '#lib/deploy.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import DeployFileStatus from './DeployFileStatus.svelte';
@@ -131,7 +131,7 @@
 								<Button size="sm" variant="outline" data-testid="deploy-plan-review" disabled={busy} onclick={() => onreview(plan)}>{t('deploy.variant.reviewPlan')}</Button>
 							{:else}
 								<Button size="sm" variant="outline" class="h-auto min-h-8 max-w-full whitespace-normal py-1.5 text-left [overflow-wrap:anywhere]" data-testid="deploy-plan-rollback" disabled={busy} onclick={() => onrollback(plan)}>
-									{t(plan.kind === 'rollback' ? 'deploy.plans.rollbackAgain' : 'deploy.plans.rollback')}
+									{t(takesBack(plans, plan) ? 'deploy.plans.rollbackAgain' : 'deploy.plans.rollback')}
 								</Button>
 							{/if}
 						</div>

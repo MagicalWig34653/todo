@@ -129,6 +129,7 @@ export const deDeploy = {
 	'deploy.variant.openSite': 'Seite öffnen',
 	'deploy.variant.undo': 'Rückgängig',
 	'deploy.variant.restored': 'Änderungen auf {target} zurückgenommen.',
+	'deploy.variant.reapplied': 'Änderungen auf {target} wiederhergestellt.',
 	'deploy.variant.diffLegend': 'Grün kommt auf den Server. Rot fällt weg.',
 	'deploy.variant.diffAdded': 'Kommt auf den Server',
 	'deploy.variant.diffRemoved': 'Fällt auf dem Server weg',

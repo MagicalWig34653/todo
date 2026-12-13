@@ -595,6 +595,11 @@ export const canApprove = (p: DeployPlan): boolean => isDecidable(p) && (!p.bloc
 export const isWritable = (target: Pick<DeployTarget, 'stage' | 'protocol'>): boolean => target.stage === 'test' || (target.stage === 'prod' && target.protocol !== 'ftp');
 
 /** The way back of this run is already waiting for a decision. */
+/** True when this rollback takes changes away; a rollback of such a rollback puts them back (`kind` is „rollback“ for both). */
+export const takesBack = (plans: DeployPlan[], plan: DeployPlan): boolean => {
+	const source = plans.find((p) => p.id === plan.sourcePlanID);
+	return plan.kind === 'rollback' && !(source && takesBack(plans, source));
+};
 export const hasOpenRollback = (plans: DeployPlan[], run: DeployPlan): boolean => plans.some((p) => p.kind === 'rollback' && p.sourcePlanID === run.id && isOpenPlan(p));
 
 /** Requests first (they wait for a person), then everything else newest first as the server sends it. */
