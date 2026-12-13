@@ -117,6 +117,93 @@ final class ChatAssistantTests: XCTestCase, @unchecked Sendable {
         XCTAssertTrue(fake.requests.isEmpty)
     }
 
+    // MARK: Project status (card ED91263D)
+
+    /// Behaves like the system prompt demands: without the project status in the input, "Wie läuft das Projekt?" on an
+    /// empty card is not substantiated, so the model hands it over.
+    private final class StatusFake: AnthropicTransport, @unchecked Sendable {
+        private let lock = NSLock()
+        private var seen: [String] = []
+        var inputs: [String] { lock.lock(); defer { lock.unlock() }; return seen }
+        private func record(_ input: String) { lock.lock(); seen.append(input); lock.unlock() }
+        func messages(_ body: Data, config: AnthropicConfig) async throws -> AnthropicHTTPResponse {
+            let object = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] ?? [:]
+            let input = (object["messages"] as? [[String: Any]])?.first?["content"] as? String ?? ""
+            record(input)
+            return input.contains("\"projektstand\"")
+                ? FakeAnthropic.reply(model: "claude-haiku-5-5", art: "antwort", text: "Eine Karte läuft, eine Frage ist offen.")
+                : FakeAnthropic.reply(model: "claude-haiku-5-5", art: "brain")
+        }
+    }
+
+    private func emptyCard(_ f: AssistantFixture) async throws -> UUID {
+        let card = TodoTask(ownerID: f.userID, projectID: f.projectID, title: "Leere Karte")
+        try await card.save(on: f.app.db)
+        return try card.requireID()
+    }
+
+    private func ask(_ f: AssistantFixture, card: UUID, author: UUID? = nil) async throws -> (AssistantOutcome, StatusFake) {
+        let fake = StatusFake()
+        f.app.anthropicTransport = fake
+        let user = try await XCTUnwrapAsync(await User.find(f.userID, on: f.app.db))
+        let id = try await CommentService.create(taskID: card, user: user, body: "Wie läuft das Projekt?", idempotencyKey: nil, on: f.app.db).id
+        if let author {
+            let comment = try await XCTUnwrapAsync(await TaskComment.find(id, on: f.app.db))
+            comment.authorID = author
+            try await comment.update(on: f.app.db)
+        }
+        return (await ChatAssistant.handle(commentID: id, app: f.app), fake)
+    }
+
+    private func seedStatus(_ f: AssistantFixture) async throws {
+        let running = TodoTask(ownerID: f.userID, projectID: f.projectID, title: "Export als PDF", status: "in_progress")
+        try await running.save(on: f.app.db)
+        let done = TodoTask(ownerID: f.userID, projectID: f.projectID, title: "Alte Sache", status: "done")
+        try await done.save(on: f.app.db)
+        let note = TaskProgressNote()
+        note.taskID = try running.requireID(); note.note = "Erste Seite wird erzeugt (abc1234f)."
+        note.actorType = .run; note.actorID = UUID()
+        try await note.save(on: f.app.db)
+        let question = TaskQuestion()
+        question.taskID = try running.requireID(); question.askedByType = .run; question.askedByID = UUID()
+        question.prompt = "Hoch- oder Querformat?"; question.options = []; question.blocking = false
+        question.state = "open"; question.version = 1
+        try await question.save(on: f.app.db)
+
+        let other = Project(ownerID: f.userID, parentID: f.projectID, name: "Geheimprojekt")
+        try await other.save(on: f.app.db)
+        let secret = TodoTask(ownerID: f.userID, projectID: try other.requireID(), title: "Kundenangebot Muster GmbH", status: "in_progress")
+        try await secret.save(on: f.app.db)
+    }
+
+    func testHowIsTheProjectGoingOnAnEmptyCardIsAnsweredFromTheReleasedProjectOnly() async throws {
+        let (f, _) = try await fixture()
+        defer { Task { await f.test.shutdown() } }
+        try await seedStatus(f)
+        let (outcome, fake) = try await ask(f, card: try await emptyCard(f))
+        XCTAssertEqual(outcome, .answered(model: "claude-haiku-5-5"))
+        let input = try XCTUnwrap(fake.inputs.first)
+        for expected in ["Export als PDF", "Login-Seite", "Hoch- oder Querformat?", "Erste Seite wird erzeugt", "letzte_aktivitaet"] {
+            XCTAssertTrue(input.contains(expected), "missing: \(expected)")
+        }
+        // Not released (even as a subproject): neither its name nor its cards leave the server.
+        XCTAssertFalse(input.contains("Geheimprojekt"))
+        XCTAssertFalse(input.contains("Kundenangebot"))
+        // Commit ids in notes are not handed to the model, which could copy them into an answer the filter drops.
+        XCTAssertFalse(input.contains("abc1234f"))
+    }
+
+    func testAskerWithoutAccessToTheProjectGetsNoProjectStatus() async throws {
+        let (f, _) = try await fixture()
+        defer { Task { await f.test.shutdown() } }
+        try await seedStatus(f)
+        let stranger = User(displayName: "Fremd", isAdmin: false)
+        try await stranger.save(on: f.app.db)
+        let (outcome, fake) = try await ask(f, card: try await emptyCard(f), author: try stranger.requireID())
+        XCTAssertEqual(outcome, .brain("model"))
+        XCTAssertFalse(try XCTUnwrap(fake.inputs.first).contains("Export als PDF"))
+    }
+
     // MARK: Answers
 
     func testSimpleQuestionIsAnsweredWithHaikuAndCachedSystemPrompt() async throws {
