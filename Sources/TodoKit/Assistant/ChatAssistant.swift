@@ -423,15 +423,37 @@ enum ChatAssistant {
         return formatter.string(from: date)
     }
 
-    /// Everything the output filter would reject, plus paths and links without scheme; always the whole word, so no rest of a
-    /// link or path is left that the filter would no longer recognise.
-    private static let removed = try! NSRegularExpression(
-        pattern: #"\S*(?:"# + unclean.pattern + #")\S*|(?<!\S)\S*(?:/\S*/|[\w-]\.[a-z]{2,}/)\S*|(?<![\p{L}\d])\.{0,2}/[\p{L}._]\S*"#,
-        options: [.caseInsensitive])
-
-    /// Scrubbed first, then clipped.
+    /// Every word the output filter would reject, or that is a path or a link without scheme, becomes "…"; always the whole
+    /// word, so no rest of it is left that the filter would no longer recognise. Only the first `2 * limit` characters are
+    /// searched: the filter's pattern grows quadratically within one long word (abnahme f-bf2c2548 round 2).
     static func scrub(_ text: String, _ limit: Int) -> String {
-        clip(removed.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: "…"), limit)
+        let head = text.prefix(limit * 2)
+        var words = head.split(omittingEmptySubsequences: false, whereSeparator: \.isWhitespace).map(String.init)
+        let separators = head.filter(\.isWhitespace).map(String.init) + [""]
+        // The word at the cut may be half an address; dropped. A single word stays, it is clipped well before the cut.
+        if head.endIndex != text.endIndex, words.count > 1 { words[words.count - 1] = "…" }
+        var result = "", bearer = false
+        for (word, separator) in zip(words, separators) {
+            let secret = bearer && word.count >= 6
+            bearer = word.lowercased().hasSuffix("bearer")
+            result += (secret || bearer || !isClean(word) || isPathOrLink(word) ? "…" : word) + separator
+        }
+        return clip(result, limit)
+    }
+
+    /// One pass over the word: two slashes, a slash that starts a path ("/etc", "../x") or one behind a domain ("a.de/x").
+    private static func isPathOrLink(_ word: String) -> Bool {
+        let c = Array(word)
+        var slashes = 0
+        for i in c.indices where c[i] == "/" {
+            slashes += 1
+            if slashes == 2 { return true }
+            if i == 0 || !(c[i - 1].isLetter || c[i - 1].isNumber), i + 1 < c.count, c[i + 1].isLetter || c[i + 1] == "." || c[i + 1] == "_" { return true }
+            var j = i - 1
+            while j >= 0, c[j].isASCII, c[j].isLetter { j -= 1 }
+            if i - 1 - j >= 2, j > 0, c[j] == ".", c[j - 1].isLetter || c[j - 1].isNumber || c[j - 1] == "-" { return true }
+        }
+        return false
     }
 
     // MARK: Output filter
