@@ -81,7 +81,8 @@
 	let plansMessage = $state('');
 	let plansLoad = 0;
 	const pending = $derived(plans.filter((plan) => plan.state === 'requested'));
-	const warningButton = 'bg-red-800 text-white hover:bg-red-900 dark:bg-red-800 dark:hover:bg-red-900';
+	// dark:text-white too: the destructive variant's dark:text-destructive survives a plain text-white (2.9:1 on red-800).
+	const warningButton = 'bg-red-800 text-white hover:bg-red-900 dark:bg-red-800 dark:text-white dark:hover:bg-red-900';
 	let approvalHeading = $state<HTMLHeadingElement>();
 	let mainButton = $state<HTMLButtonElement | null>(null);
 	let sourceSettings = $state<HTMLDetailsElement | null>(null);
