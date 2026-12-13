@@ -36,6 +36,15 @@ describe('pipeline right half (card 76496935, contracts/seats.yaml 1.8.0)', () =
 		expect(pipelineCounts(items)).toMatchObject({ stuck: 1, waiting: 1, mine: 1 });
 	});
 
+	it('never names the published number for a version collecting without one', () => {
+		const published = { version: '0.8.2', state: 'published' as const };
+		const title = (release: object) => pipelineItems({ ...base, releases: [{ project: 'Todolino', published, ...release }] }, me)[0].title;
+		expect(title({ pending: { state: 'collecting' } })).toBe('');
+		expect(title({ pending: { version: null, state: 'draft' }, stuck: { reason: 'Entwurf seit 7 Tagen' } })).toBe('');
+		// Nothing collects: a hanging release is still the published one.
+		expect(title({ stuck: { reason: 'Store lehnt ab' } })).toBe('0.8.2');
+	});
+
 	it('marks rework and changes the version of the item when the verdict changes', () => {
 		const queued = (round: number) => pipelineItems({ ...base, queue: [{ ...entry('a'), type: 'folge' as const, rework: { round, reason: 'Bild fehlt' } }] }, me)[0];
 		expect(queued(2).rework?.reason).toBe('Bild fehlt');

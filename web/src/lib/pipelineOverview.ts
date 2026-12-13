@@ -76,7 +76,8 @@ export function pipelineItems(snapshot: SeatsSnapshot | null, userID: string | n
 		const id = `release:${release.projectID ?? release.project}`;
 		items.set(id, {
 			id, stage: 'release', status: release.stuck ? 'stuck' : 'working', mine: false, project: release.project,
-			title: release.pending?.version ?? release.published?.version ?? '',
+			// A collecting version without a number has none: never borrow the published one.
+			title: (release.pending ?? release.published)?.version ?? '',
 			activity: release.stuck?.reason ?? '', at: release.stuck?.since ?? release.pending?.since, ref: null, release
 		});
 	}

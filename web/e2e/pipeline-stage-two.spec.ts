@@ -192,8 +192,18 @@ test('a real task travels the whole pipeline: gate, way back, package and what r
 	await views(owner, '4-suche-in-version');
 	await search.clear();
 
+	// A version collecting without a number never borrows the published one in the list of changes.
+	await report([], { deployments: [running], releases: [{ project: 'Todolino', projectID: project, published, pending: { state: 'collecting', since: ago(1), cards } }] });
+	await expect(stage('release')).toContainText('Sammelt ohne Nummer', { timeout: 15_000 });
+	const changes = pipeline.getByTestId('pipeline-new');
+	await expect(changes).toContainText('ohne Nummer');
+	await expect(changes).not.toContainText('0.8.2');
+	await views(owner, '4-ohne-nummer');
+
 	// Published: one package travels on; the owner has to install it.
 	const next = { project: 'Todolino', projectID: project, published: { version: '0.9.0', state: 'published', since: ago(0), cards } };
+	// Runs only since after the publication: the sample data must not show 0.9.0 running before it existed.
+	const live = { ...running, version: '0.9.0', since: next.published.since };
 	await report([], { releases: [next], deployments: [{ ...running, pendingVersion: '0.9.0', next: { person: 'Lino', personID: me, text: 'Server aktualisieren' } }] });
 	await expect(stage('use')).toContainText('Du bist dran: Server aktualisieren', { timeout: 15_000 });
 	await expect(stage('use')).toContainText('0.9.0 ist veröffentlicht, hier noch nicht im Einsatz');
@@ -209,7 +219,7 @@ test('a real task travels the whole pipeline: gate, way back, package and what r
 	await views(owner, '5-paket-du-bist-dran');
 
 	// It runs at you: the version changes, ring and check.
-	await report([], { releases: [next], deployments: [{ ...running, version: '0.9.0', since: ago(0) }] });
+	await report([], { releases: [next], deployments: [live] });
 	await expect(stage('use')).toContainText('Version 0.9.0', { timeout: 15_000 });
 	await expect(stage('use')).not.toContainText('Du bist dran');
 	await expect.poll(seen).toContain('landed');
@@ -227,7 +237,7 @@ test('a real task travels the whole pipeline: gate, way back, package and what r
 	// A project filter and a hanging version and deployment.
 	await report([], {
 		releases: [{ ...next, stuck: { since: ago(30), reason: 'Der Bau des Images ist rot.' } }],
-		deployments: [{ ...running, version: '0.9.0', stuck: { since: ago(45), reason: 'Der Server antwortet nicht.' } }]
+		deployments: [{ ...live, stuck: { since: ago(45), reason: 'Der Server antwortet nicht.' } }]
 	});
 	await expect(stage('release')).toContainText(/Stau · 1 · seit/, { timeout: 15_000 });
 	await expect(stage('use')).toContainText('Der Server antwortet nicht.');
@@ -246,7 +256,7 @@ test('a real task travels the whole pipeline: gate, way back, package and what r
 			station: { id: 'review', state: 'waiting', since: ago(60) } },
 		{ id: 'j5', type: 'pruefung', project: 'Todolino', projectID: project, card: 'Einbau offen', since: ago(60), stuck: hang,
 			station: { id: 'merge', state: 'waiting', since: ago(60) } }
-	], { releases: [{ ...next, stuck: hang }], deployments: [{ ...running, version: '0.9.0', stuck: hang }] },
+	], { releases: [{ ...next, stuck: hang }], deployments: [{ ...live, stuck: hang }] },
 	[{ ...other, id: 'claude-1', kind: 'claude', state: 'running', since: ago(60), verdict: { kind: 'stuck', since: ago(60) }, activity: hang.reason }]);
 	const stations = ['ready', 'work', 'waiting', 'test', 'review', 'merge', 'release', 'use'];
 	await expect(stage('ready')).toContainText('Stau', { timeout: 15_000 });
@@ -276,7 +286,7 @@ test('a real task travels the whole pipeline: gate, way back, package and what r
 	await report([{ ...other, id: 'o', type: 'folge', since: ago(1) }], {
 		releases: [next, { ...garden, published: { version: '2.3.0', state: 'published', since: ago(300), cards: [{ card: 'Sturmwarnung als Mitteilung' }] },
 			pending: { version: '2.4.0', state: 'collecting', since: ago(20), cards: [{ card: 'Regenradar-Kachel' }] } }],
-		deployments: [{ ...running, version: '0.9.0' }, { ...garden, target: 'Raspberry Pi', version: '2.3.0', since: ago(240),
+		deployments: [live, { ...garden, target: 'Raspberry Pi', version: '2.3.0', since: ago(240),
 			next: { person: 'Vaty', text: 'Gerät neu starten' } }]
 	});
 	await expect(stage('use')).toContainText('Raspberry Pi', { timeout: 15_000 });

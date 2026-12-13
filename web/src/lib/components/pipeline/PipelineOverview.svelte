@@ -150,7 +150,7 @@
 	}
 	const workingBreakdown = $derived(stationCounts(scopedItems.filter((item) => item.status === 'working')));
 	const mineBreakdown = $derived(stationCounts(mine));
-	const title = (item: PipelineItem) => item.title.trim() || t('pipelineOverview.unnamed');
+	const title = (item: PipelineItem) => item.title.trim() || t(item.release ? 'pipelineOverview.noVersion' : 'pipelineOverview.unnamed');
 	const projectTitle = (item: PipelineItem) => item.project ? `${item.project} · ${title(item)}` : title(item);
 	const stageItems = (stage: PipelineStage) => scopedItems.filter((item) => item.stage === stage && (!onlyMine || isMine(item)));
 	// "Stau" per station: entries that hang there, or the orchestrator's verdict for the station.
