@@ -41,6 +41,12 @@
 - Deploy-E2E auf dem Mac (Colima): `E2E_SFTP_IMAGE=atmoz/sftp:latest`.
 - Offen: `assignment.spec.ts` „the shortcut "Jetzt" counts …“ (Zeile 280) lokal 1 von 20 rot, anderer Test, Ursache nicht untersucht.
 
+## 12.12.2026: Telefon, Barge-in nach Z2 (Karte `484EFAA9`, Abnahme f-d3f79340 B1)
+
+- Z2 heißt „Antwort erzeugt“, nicht „gehört“: Das Telefon kann noch Sekunden Ton im Puffer halten. Spricht die Person in Z2, schickt der Server jetzt `stop` an das Telefon (`RealtimeProxy.personSpeaks`, Fall `.z2`). Nichts wird bei OpenAI storniert und keine Unterbrechung gezählt. Die Apple-App stoppt zusätzlich selbst (todo-apple `95100db` und Nachforderung).
+- Test `RealtimeProxyTests.testSpeakingAfterTheAnswerIsGeneratedStillTellsThePhoneToStop` zuerst rot (kein `stop`), dann grün; `testBargeInStopsTheVoiceImmediately` zählt `stop` relativ (Sprache in Z2 sendet nun auch eines). Vertrag `voice.yaml` unverändert (`stop` heißt weiter „Wiedergabe sofort verwerfen“).
+- Die PWA verwirft bei `stop` bereits ihre Wiedergabe; ein eigenes Erkennen im Browser fehlt weiter. Kein Deploy.
+
 ## 12.12.2026: Pipeline Stufe 1, PWA (`B8B5E8F6`, f-a05c103b)
 
 - Lino hat Frage `A52CA658` am 12.12. um 17:06 beantwortet: „Am Computer die Anordnung und Abstände an die Vorlage angleichen“. Review `D8FCC27E` Version 6 wurde mit „ist noch nicht perfekt“ zurückgegeben. Maßabgleich für den Computer mit Spalten, Rändern, Abständen und Kacheln gegen `bc352b6c`, je mit ganzer PWA in Hell und Dunkel. Eine unabhängige Abnahme mit Urteil „ja“ ist vor dem nächsten Review vereinbart. Der Worktree bleibt `t3/pipeline-stage-one-view`.
