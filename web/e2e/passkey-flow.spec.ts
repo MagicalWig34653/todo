@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { waitForStableVisuals } from './support/visuals';
 
 const BOOTSTRAP_TOKEN = process.env.BOOTSTRAP_TOKEN ?? 'dev-bootstrap-only';
 
@@ -955,7 +956,7 @@ test('command center: kanban, list, questions, reviews, updates, project scope, 
 		await nav('Überblick');
 		await expect(page.getByTestId('cc-board')).toBeVisible();
 		await expect(page.locator('html')).toHaveClass(/dark/);
-		await page.waitForTimeout(400);
+		await waitForStableVisuals(page);
 		await page.screenshot({ path: `${SHOTS}/ueberblick-kanban-dunkel.png` });
 		await page.evaluate(() => localStorage.removeItem('todo.theme'));
 		await page.reload();
@@ -1280,7 +1281,7 @@ test('mobile 390px: tab bar, area "Projekte", board and no horizontal page scrol
 		// "Projekte" may carry "n neu" (unread chat messages), the name then starts with the number.
 		await bottom.getByRole('button', { name: new RegExp(`^(\\d+ neu )?${view}$`) }).click();
 		await expect(page.getByTestId('view-heading')).toHaveText(view);
-		await page.waitForTimeout(300);
+		await waitForStableVisuals(page);
 		await noOverflow(view);
 	}
 	await bottom.getByRole('button', { name: 'Aufgaben', exact: true }).click();
@@ -1298,7 +1299,7 @@ test('mobile 390px: tab bar, area "Projekte", board and no horizontal page scrol
 	] as const) {
 		await open();
 		await expect(page.getByTestId('view-heading')).toHaveText(view);
-		await page.waitForTimeout(300);
+		await waitForStableVisuals(page);
 		await noOverflow(view);
 	}
 	await page.setViewportSize({ width: 1280, height: 720 });

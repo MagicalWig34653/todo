@@ -5,6 +5,7 @@
 // The phone runs in a touch context (390×844, hasTouch, isMobile). Output: <PHASE>/<ansicht>-<desktop|handy>-<hell|dunkel>.jpg.
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
+import { observeViewRequests, waitForView, waitForLayout } from '../../design/ux-konzept/readiness';
 import { signedInPage } from './support/session';
 import { seedNow } from './support/nowSeed';
 
@@ -66,38 +67,36 @@ test('Schritt 3 Bilder', async ({ browser, playwright }) => {
 		);
 		const page = await c.newPage();
 		page.setDefaultTimeout(20_000);
+		observeViewRequests(page);
 		return { c, page };
 	};
-	// No networkidle: the live connection keeps the network busy. Wait for the main view, then let the content settle.
-	const settle = async (page: Page, ms = 1800) => {
-		await page.locator('main').first().waitFor({ timeout: 15_000 }).catch(() => undefined);
-		await page.waitForTimeout(ms);
-	};
+	// The live connection stays open; loading placeholders and UI transitions define readiness.
+	const settle = waitForView;
 
 	for (const phone of [false, true]) {
 		for (const scheme of ['light', 'dark'] as const) {
 			const tag = `${phone ? 'handy' : 'desktop'}-${scheme === 'light' ? 'hell' : 'dunkel'}`;
 			const { c, page } = await open(browser, ownerState, phone, scheme);
-			const shot = (name: string) => page.screenshot({ path: `${OUT}/${name}-${tag}.jpg`, type: 'jpeg', quality: 70 });
+			const shot = (name: string) => page.screenshot({ path: `${OUT}/${name}-${tag}.jpg`, animations: 'disabled', type: 'jpeg', quality: 70 });
 			const go = async (k: keyof typeof URL) => {
 				await page.goto(url(k));
 				await settle(page);
 			};
 			// Open one project first, so "Zuletzt" in the area "Projekte" has an entry.
 			await page.goto(`/project/${ids.projects.todolino}/list`);
-			await settle(page, 600);
+			await settle(page);
 			await page.goto(`/project/${ids.projects.apple}/list`);
-			await settle(page, 600);
+			await settle(page);
 
 			await go('fuerDich');
 			// The cards of "Braucht dich" arrive after the first paint.
-			await page.getByText(/Braucht dich/i).first().waitFor({ timeout: 15_000 }).catch(() => undefined);
-			await page.waitForTimeout(800);
+			await page.getByTestId('needs-card').first().waitFor({ timeout: 15_000 });
+			await waitForLayout(page);
 			await shot('fuer-dich');
 			if (NEW) {
 				// "Weitere Ansichten" below "Braucht dich" (acceptance B5).
 				await page.getByTestId('for-you-more').scrollIntoViewIfNeeded();
-				await page.waitForTimeout(500);
+				await waitForLayout(page);
 				await shot('fuer-dich-weitere');
 				await page.evaluate(() => window.scrollTo(0, 0));
 			}
@@ -117,7 +116,7 @@ test('Schritt 3 Bilder', async ({ browser, playwright }) => {
 				await page.goto(url('heute'));
 				await settle(page);
 				await page.getByRole('button', { name: 'Menü', exact: true }).last().tap();
-				await page.waitForTimeout(800);
+				await waitForLayout(page);
 			} else {
 				await go('heute');
 			}
@@ -132,16 +131,16 @@ test('Schritt 3 Bilder', async ({ browser, playwright }) => {
 				// One click on the name (computer) or the avatar (phone) opens the settings, no menu in between (B7).
 				await go('heute');
 				await page.getByTestId('account-menu').first().click();
-				await settle(page, 1000);
+				await settle(page);
 				await shot('konto-einstellungen');
 				// A team row in the project tree opens that team (B6): sidebar on the computer, area "Projekte" on the phone.
 				if (phone) {
 					await page.goto('/projects');
-					await settle(page, 800);
+					await settle(page);
 					await page.getByTestId('projects-view').getByTestId('sidebar-teams').getByRole('button', { name: 'Familie' }).click();
 				} else await page.getByTestId('sidebar-teams').getByRole('button', { name: 'Familie' }).click();
 				await page.getByText('Mitglieder von Familie').waitFor().catch(() => undefined);
-				await settle(page, 800);
+				await settle(page);
 				await shot('team-zeile');
 			}
 			if (phone && !NEW) {
@@ -149,7 +148,7 @@ test('Schritt 3 Bilder', async ({ browser, playwright }) => {
 				await go('heute');
 				if (NEW) await page.getByTestId('account-menu').tap();
 				else await page.getByRole('button', { name: 'Menü', exact: true }).last().tap();
-				await page.waitForTimeout(800);
+				await waitForLayout(page);
 				await shot('konto-menue');
 				await page.keyboard.press('Escape');
 			}
@@ -162,16 +161,17 @@ test('Schritt 3 Bilder', async ({ browser, playwright }) => {
 					await r.continue().catch(() => undefined);
 				});
 				await page.getByTestId('tasks-segment-today').click();
-				await page.waitForTimeout(1200);
+				await page.getByTestId('planning-loading').waitFor();
+				await waitForLayout(page);
 				await shot('laden');
 				await page.unrouteAll({ behavior: 'ignoreErrors' });
 				// Error: the list cannot be loaded (message with "Erneut versuchen" instead of "nichts fällig"). Fresh page load so no
-				// cached answer of "Anstehend" is shown, and a hard wait: in round 2 the phone/dark shot caught the placeholder (N1).
+				// cached answer of "Anstehend" is shown, and an explicit error condition: in round 2 the phone/dark shot caught the placeholder (N1).
 				await page.route('**/v1/planning/upcoming**', (r) => r.abort());
 				await page.goto('/tasks/upcoming');
 				await expect(page.getByTestId('planning-failed')).toBeVisible({ timeout: 20_000 });
 				await expect(page.getByRole('button', { name: 'Erneut versuchen' })).toBeVisible();
-				await page.waitForTimeout(600);
+				await waitForLayout(page);
 				await shot('fehler');
 				await page.unrouteAll({ behavior: 'ignoreErrors' });
 			}
@@ -180,7 +180,7 @@ test('Schritt 3 Bilder', async ({ browser, playwright }) => {
 			// Empty: a new person without projects and tasks (also: settings without admin entries).
 			if (NEW) {
 				const g = await open(browser, guestState, phone, scheme);
-				const gshot = (name: string) => g.page.screenshot({ path: `${OUT}/${name}-${tag}.jpg`, type: 'jpeg', quality: 70 });
+				const gshot = (name: string) => g.page.screenshot({ path: `${OUT}/${name}-${tag}.jpg`, animations: 'disabled', type: 'jpeg', quality: 70 });
 				await g.page.goto('/tasks');
 				await settle(g.page);
 				await gshot('leer-aufgaben');
@@ -193,12 +193,12 @@ test('Schritt 3 Bilder', async ({ browser, playwright }) => {
 				// The window grows to the page height instead of a full-page shot: the fixed tab bar then sits at the bottom and
 				// does not lie over the title in the middle of the picture (round 2, N7).
 				if (!phone) await g.page.setViewportSize({ width: 1280, height: 1500 });
-				await g.page.waitForTimeout(300);
+				await waitForLayout(g.page);
 				const height = await g.page.evaluate(() => document.documentElement.scrollHeight);
 				const vp = g.page.viewportSize()!;
 				if (height > vp.height) await g.page.setViewportSize({ width: vp.width, height });
-				await g.page.waitForTimeout(500);
-				await g.page.screenshot({ path: `${OUT}/einstellungen-ohne-admin-${tag}.jpg`, type: 'jpeg', quality: 70 });
+				await waitForLayout(g.page);
+				await g.page.screenshot({ path: `${OUT}/einstellungen-ohne-admin-${tag}.jpg`, animations: 'disabled', type: 'jpeg', quality: 70 });
 				await g.c.close();
 			}
 		}

@@ -59,6 +59,7 @@ async function publish(r: Report | null, over: { stale?: boolean; ageMs?: number
 		await setMocks(page, []);
 		if (r) {
 			// Wait from the previous response so the server always has a full 5 s between reports.
+			// Real server rate-limit window; the browser clock cannot advance it.
 			await page.waitForTimeout(Math.max(0, lastPut + 5_200 - Date.now()));
 			const res = await page.request.put('/v1/seats', { ...json, data: r });
 			expect(res.status(), await res.text()).toBe(200);

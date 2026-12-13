@@ -155,6 +155,9 @@ struct Seat: Content, Equatable {
     var waitingFor: SeatWaitingFor?
     /// 1.5.0 (Lino 4.12. 14:25): the last steps, oldest first, at most 5, each "HH:MM Schritt" (up to 80).
     var history: [String]?
+    /// 1.8.0 (card 76496935): the time of each station change, and whether this is rework after a rejection.
+    var trail: [PipelineStep]?
+    var rework: PipelineRework?
 }
 
 /// A queue entry (contracts/seats.yaml 1.2.0): an order without a seat. `type` folge (waits for a seat), wartet (on Lino), rechenlauf
@@ -180,6 +183,11 @@ struct QueueEntry: Content, Equatable {
     var reviewer: String?
     var wish: String?
     var wishedAt: String?
+    /// 1.8.0 (card 76496935): where a finished order stands (test, review, merge), its station changes, rework and "hängt".
+    var station: PipelineStation?
+    var trail: [PipelineStep]?
+    var rework: PipelineRework?
+    var stuck: PipelineStuck?
 }
 
 /// The stored payload. `queue` is nil in snapshots written before 1.2.0.
@@ -189,6 +197,10 @@ struct SeatsPayload: Codable, Equatable {
     var queue: [QueueEntry]?
     /// nil in snapshots written before 1.3.0.
     var orders: [BrainOrder]?
+    /// 1.8.0: nil = not reported.
+    var releases: [PipelineRelease]?
+    var deployments: [PipelineDeployment]?
+    var jams: [PipelineJam]?
 }
 
 struct SeatsSnapshotDTO: Content, Equatable {
@@ -200,6 +212,10 @@ struct SeatsSnapshotDTO: Content, Equatable {
     let queue: [QueueEntry]
     /// 1.3.0: Lino's orders to the Brain in reported order (the PWA puts overdue ones first); empty without a report.
     let orders: [BrainOrder]
+    /// 1.8.0: as reported; the keys are absent without a report.
+    let releases: [PipelineRelease]?
+    let deployments: [PipelineDeployment]?
+    let jams: [PipelineJam]?
 }
 
 /// `snapshot` is always present: null while nothing was reported (contract). 1.1.0 adds `visibleTo` (owner) and `shared` (member).

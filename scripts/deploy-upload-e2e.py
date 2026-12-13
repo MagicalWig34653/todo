@@ -276,10 +276,14 @@ for kind in ("sftp", "ftps"):
     st, r = http("POST", f"/v1/deploy-targets/{target}/plans", {"files": files_of({escape: "raus\n"}, None)}, session)
     check(f"{kind}: a hidden '..' in a path is refused", st == 400 and r.get("reason") == "deploy_manifest_invalid" and snapshot(kind) == before, (st, r))
 
-    # 6. Production is refused.
+    # 6. Production needs the explicit confirmation (ADR 0045): a plan is made, an approval without confirmProd decides nothing.
+    before = snapshot(kind)
     st, r = http("PATCH", f"/v1/deploy-targets/{target}", {"stage": "prod"}, session)
     st, r = http("POST", f"/v1/deploy-targets/{target}/plans", {"files": files_of({"x.txt": "x\n"}, None)}, session)
-    check(f"{kind}: production is refused", st == 400 and r["reason"] == "deploy_stage_not_supported", (st, r))
+    check(f"{kind}: a production plan is made", st == 200, (st, r))
+    prod_plan = r.get("plan", r)
+    st, r = decide(session, prod_plan["id"])
+    check(f"{kind}: production without confirmProd is refused", st == 409 and r.get("reason") == "deploy_prod_confirm_required" and snapshot(kind) == before, (st, r))
     check(f"{kind}: no temporary files left on the server", not any(k.endswith(".todolino.tmp") or k.endswith(".partial") for k in snapshot(kind)), snapshot(kind))
 
     stranger_id, stranger = account("Stranger " + kind)

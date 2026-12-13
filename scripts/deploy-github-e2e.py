@@ -112,6 +112,7 @@ err, text, r = tool(agent, "open_server_changes_pr", {"targetID": tid, "files": 
 check("agent: the same server state is refused and names the open pull request", not err and r.get("code") == "deploy_pull_already_open"
       and r.get("pullRequest", {}).get("number") == 1 and len(writes()) == count, text)
 on_server('S=/home/deploy/site; printf "a{color:blue}\\r\\nb{}\\r\\n" > $S/css/app.css')
+before = server_sums()  # the test itself changed the server file above; "only read" is measured from here
 err, text, r = tool(agent, "open_server_changes_pr", {"targetID": tid, "files": manifest, "baseCommit": main_sha})
 check("agent opens a second pull request on a new branch", not err and r["ok"] is True and r["branch"] == branch + "-2", text)
 check("the first branch was not moved, main unchanged", refs()["refs/heads/" + branch] == head and refs()["refs/heads/main"] == main_sha)
@@ -125,6 +126,8 @@ check("only creating requests, only server/* refs and pull request heads",
 check("every ref outside server/ is as before", {k: v for k, v in refs().items() if not k.startswith("refs/heads/server/")}
       == {"refs/heads/main": main_sha, "refs/heads/feature/designer": feature_sha}, refs())
 check("the server was only read", server_sums() == before)
+# Back to the state the following pull checks expect (the file the test changed for the second pull request).
+on_server('S=/home/deploy/site; printf "a{color:red}\\r\\nb{}\\r\\n" > $S/css/app.css')
 
 # --- The server reads the repository itself (card A291CAB7) --------------------------------------------------------------
 snapshot, count = refs(), len(journal())

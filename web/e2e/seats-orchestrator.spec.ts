@@ -3,6 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { installMocks } from './support/fetchMock';
 import { recordPageErrors } from './support/pageErrors';
 import { signedInPage } from './support/session';
+import { waitForStableVisuals } from './support/visuals';
 
 // Card 42EBA1D0, acceptance f-4db85d4a (Block): the seats page fed with what the orchestrator really sends. The report below has the exact
 // form of `tools/seats.py --trocken` (4.12. 23:40): verdict.code in German, history, header.verdicts/flow/note, the sentence in `job`, the card
@@ -135,6 +136,7 @@ function orchestratorReport({ idle = true, lino: withOrders = true, reason = tru
 
 let lastPut = 0;
 async function publish(r: unknown) {
+	// Real server rate-limit window; the browser clock cannot advance it.
 	await lino.waitForTimeout(Math.max(0, lastPut + 5_200 - Date.now()));
 	const res = await lino.request.put('/v1/seats', { ...json, data: r });
 	expect(res.status(), await res.text()).toBe(200);
@@ -183,13 +185,13 @@ async function shoot(p: Page, name: string, whole = false) {
 	const size = p.viewportSize()!;
 	// The document scrolls (Workspace: min-h-dvh); the tiles render after the snapshot loads (Abnahme R3 N2).
 	const needed = () => p.evaluate(() => document.documentElement.scrollHeight);
-	// Wait until the height stays the same for 300 ms (the seat line stands in the owner's and the member's view).
+	// Wait for rendered frames and finite transitions, then verify the document height has stopped changing.
 	await p.getByTestId('seats-summary').first().waitFor();
 	for (let last = -1, i = 0; i < 20; i++) {
 		const now = await needed();
 		if (now === last) break;
 		last = now;
-		await p.waitForTimeout(300);
+		await waitForStableVisuals(p);
 	}
 	let height = size.height;
 	for (let i = 0; i < 3; i++) {
@@ -197,10 +199,10 @@ async function shoot(p: Page, name: string, whole = false) {
 		if (want === p.viewportSize()!.height) break;
 		height = want;
 		await p.setViewportSize({ width: size.width, height });
-		await p.waitForTimeout(200);
+		await waitForStableVisuals(p);
 	}
 	await p.evaluate(() => window.scrollTo(0, 0));
-	await p.waitForTimeout(150);
+	await waitForStableVisuals(p);
 	await p.screenshot({ path: `${SHOTS}/${name}.png` });
 	await p.setViewportSize(size);
 }

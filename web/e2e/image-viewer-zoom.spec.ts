@@ -131,11 +131,13 @@ test('double tap zooms in on the spot and back; the page does not zoom', async (
 	const x = b.x + b.width / 2;
 	const y = b.y + b.height / 2;
 	await tap(x, y);
+	// Gesture timing: distinct taps 80 ms apart, inside the double-tap threshold (not an app-readiness wait).
 	await page.waitForTimeout(80);
 	await tap(x, y);
 	await expect(level()).toHaveText('200 %');
 	await pageIsNotZoomed();
 	await tap(x, y);
+	// Gesture timing: distinct taps 80 ms apart, inside the double-tap threshold (not an app-readiness wait).
 	await page.waitForTimeout(80);
 	await tap(x, y);
 	await expect(level()).toHaveText('Breite');

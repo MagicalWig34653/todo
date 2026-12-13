@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
+import { waitForStableVisuals } from './support/visuals';
 
 // Server settings in the PWA (ADR 0025). Needs a fresh backend database, a local SMTP sink and a backend that has
 //   SETTINGS_ENCRYPTION_KEY set, CLEANUP_INTERVAL_MINUTES=0 (the "locked by environment" case) and NO MAIL_*/S3_* variables:
@@ -31,7 +32,7 @@ const shot = async (page: Page, name: string) => {
 		if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
 		window.scrollTo(0, 0);
 	});
-	await page.waitForTimeout(300);
+	await waitForStableVisuals(page);
 	await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
 };
 async function noOverflow(page: Page, label: string) {

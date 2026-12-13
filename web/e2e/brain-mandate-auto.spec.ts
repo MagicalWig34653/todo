@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, request, test, type APIRequestContext, type Page } from '@playwright/test';
 import { connect, mcp as mcpTool, type Connection } from './support/oauth';
 import { signedInPage } from './support/session';
+import { waitForStableVisuals } from './support/visuals';
 
 // Needs a fresh backend database (first account via the bootstrap token):
 //   npx playwright test e2e/brain-mandate-auto.spec.ts --project=chromium
@@ -40,10 +41,10 @@ async function shot(name: string) {
 	const { width, height } = page.viewportSize()!;
 	await page.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined));
 	await page.setViewportSize({ width, height: 2600 });
-	await page.waitForTimeout(300);
+	await waitForStableVisuals(page);
 	const bottom = await page.evaluate(() => Math.max(...['bm-list', 'bm-form-card', 'bm-audit'].map((id) => document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect().bottom ?? 0)));
 	await page.setViewportSize({ width, height: Math.ceil(bottom) + (width < 600 ? 110 : 40) });
-	await page.waitForTimeout(300);
+	await waitForStableVisuals(page);
 	await page.evaluate(() => window.scrollTo(0, 0));
 	await page.screenshot({ path: `${SHOTS}/${name}.png` });
 	await page.setViewportSize({ width, height });

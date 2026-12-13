@@ -5,6 +5,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { signedInPage } from './support/session';
 import { showManagementView } from './support/management';
+import { waitForStableVisuals } from './support/visuals';
 
 // Card 992DDF0D: pictures for the acceptance. A REAL long screenshot (a full-page capture of the app on a phone) is attached to a
 // review and opened in the viewer; 390 and 1280 px wide, light and dark. With SHOTS_PREFIX=vorher the same flow runs against a
@@ -58,7 +59,8 @@ test.beforeAll(async ({ browser }) => {
 	await page.goto('/overview');
 	await page.getByTestId('cc-section-reviews').click();
 	await expect(page.getByTestId('review-toolbar')).toBeVisible();
-	await page.waitForTimeout(800);
+	await expect(page.getByTestId('review-row')).toHaveCount(titles.length);
+	await waitForStableVisuals(page);
 	longShot = await page.screenshot({ fullPage: true });
 	await phone.close();
 	state = await first.context().storageState();
@@ -84,12 +86,12 @@ for (const width of [390, 1280]) {
 			const viewer = page.getByTestId('file-viewer');
 			await expect(viewer.getByTestId('file-viewer-image')).toBeVisible();
 			await expect.poll(() => viewer.getByTestId('file-viewer-image').evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);
-			await page.waitForTimeout(500);
+			await waitForStableVisuals(page);
 			await page.screenshot({ path: resolve(SHOTS, `${PREFIX}-${width}-${name}-breite.png`) });
 			if (PREFIX === 'nachher') {
 				await viewer.getByTestId('zoom-200').click();
 				await expect(viewer.getByTestId('zoom-level')).toHaveText('200 %');
-				await page.waitForTimeout(300);
+				await waitForStableVisuals(page);
 				await page.screenshot({ path: resolve(SHOTS, `${PREFIX}-${width}-${name}-200.png`) });
 			}
 			await ctx.close();

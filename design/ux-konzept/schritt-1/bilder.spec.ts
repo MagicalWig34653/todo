@@ -4,6 +4,7 @@
 //   PHASE=vorher|nachher E2E_PORT=25391 BACKEND_URL=http://127.0.0.1:28391 npx playwright test zz-schritt1-bilder --project=chromium
 import { test } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
+import { observeViewRequests, waitForView } from '../../design/ux-konzept/readiness';
 import { signedInPage } from './support/session';
 import { seedNow } from './support/nowSeed';
 
@@ -14,6 +15,7 @@ test('Schritt 1 Bilder', async ({ browser, playwright }) => {
 	test.setTimeout(600_000);
 	mkdirSync(OUT, { recursive: true });
 	const page = await signedInPage(browser, 'Demo Person');
+	observeViewRequests(page);
 	const ids = await seedNow(page, await playwright.request.newContext());
 	const p = ids.projects.todolino;
 	await page.request.post('/v1/tasks/' + ids.tasks.question + '/progress-notes', { headers: { 'Content-Type': 'application/json' }, data: { note: '## Zwischenstand\n\n- **Tests** grün\n- `npm run build` ok', percent: 40 } });
@@ -31,9 +33,9 @@ test('Schritt 1 Bilder', async ({ browser, playwright }) => {
 			await page.emulateMedia({ colorScheme: scheme });
 			for (const [name, path] of views) {
 				await page.goto(path);
-				await page.waitForTimeout(1800);
+				await waitForView(page);
 				if (name === 'projekt-liste' && device === 'handy') await page.evaluate(() => window.scrollTo(0, 250));
-				await page.screenshot({ path: `${OUT}/${name}-${device}-${scheme === 'light' ? 'hell' : 'dunkel'}.jpg`, type: 'jpeg', quality: 60 });
+				await page.screenshot({ path: `${OUT}/${name}-${device}-${scheme === 'light' ? 'hell' : 'dunkel'}.jpg`, animations: 'disabled', type: 'jpeg', quality: 60 });
 			}
 		}
 	}

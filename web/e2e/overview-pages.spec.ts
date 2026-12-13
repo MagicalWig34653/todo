@@ -5,6 +5,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { recordPageErrors } from './support/pageErrors';
 import { signedInPage } from './support/session';
+import { waitForStableVisuals } from './support/visuals';
 
 // Needs a fresh backend database. Run on its own:
 //   npx playwright test e2e/overview-pages.spec.ts --project=chromium   (also --project=firefox / webkit)
@@ -147,7 +148,7 @@ async function healthy(path: string, content: () => Promise<void>) {
 	let failure = '';
 	try {
 		await content();
-		await page.waitForTimeout(500);
+		await waitForStableVisuals(page);
 	} catch (e) {
 		failure = (e as Error).message.replace(/\u001b\[[0-9;]*m/g, '').split('\n').slice(0, 4).join(' ');
 	}
