@@ -1,0 +1,156 @@
+import { describe, expect, it } from 'vitest';
+import {
+	EMPTY_FILTER,
+	filterFromCriteria,
+	filterFromQuery,
+	filterToQuery,
+	isActive,
+	matches,
+	needsDetails,
+	savableCriteria,
+	unsavedDimensions,
+	type Facts,
+	type OverviewFilter
+} from '../src/lib/overviewFilter';
+
+// Behaviour of docs/UEBERBLICK-FILTER.md (todo-apple, card 5483B935), PWA part card CAD98EE8.
+const ME = '11111111-1111-1111-1111-111111111111';
+const OTHER = '22222222-2222-2222-2222-222222222222';
+const NOW = new Date(2026, 11, 13, 15, 30); // 13 Dec 2026, local time
+const at = (day: number, hour = 12) => new Date(2026, 11, day, hour).toISOString();
+
+function facts(over: Partial<Facts> = {}): Facts {
+	return { taskID: 't1', assigneeID: null, agent: null, status: 'open', labelIDs: new Set(), due: null, text: ['Login bauen', 'Mit Passkey', 'Todolino'], ...over };
+}
+const f = (over: Partial<OverviewFilter> = {}): OverviewFilter => ({ ...EMPTY_FILTER, ...over });
+const hit = (filter: OverviewFilter, card: Facts, milestoneTasks: string[] = []) =>
+	matches(filter, card, { me: ME, milestoneTasks: new Set(milestoneTasks), now: NOW });
+
+describe('overview filter: dimensions', () => {
+	it('an empty filter is inactive and lets everything pass', () => {
+		expect(isActive(EMPTY_FILTER)).toBe(false);
+		expect(hit(EMPTY_FILTER, facts())).toBe(true);
+		expect(isActive(f({ text: '   ' }))).toBe(false);
+	});
+
+	it('responsibility: me, nobody, person and agent', () => {
+		expect(hit(f({ who: { kind: 'me' } }), facts({ assigneeID: ME }))).toBe(true);
+		expect(hit(f({ who: { kind: 'me' } }), facts({ assigneeID: OTHER }))).toBe(false);
+		expect(hit(f({ who: { kind: 'me' } }), facts())).toBe(false);
+		expect(hit(f({ who: { kind: 'nobody' } }), facts())).toBe(true);
+		// "Niemandem" means neither a person nor an agent
+		expect(hit(f({ who: { kind: 'nobody' } }), facts({ assigneeID: OTHER }))).toBe(false);
+		expect(hit(f({ who: { kind: 'nobody' } }), facts({ agent: 'claude-code@mac' }))).toBe(false);
+		expect(hit(f({ who: { kind: 'person', id: OTHER } }), facts({ assigneeID: OTHER }))).toBe(true);
+		expect(hit(f({ who: { kind: 'person', id: OTHER } }), facts({ assigneeID: ME }))).toBe(false);
+		expect(hit(f({ who: { kind: 'agent', name: 'claude-code@mac' } }), facts({ agent: 'claude-code@mac' }))).toBe(true);
+		expect(hit(f({ who: { kind: 'agent', name: 'claude-code@mac' } }), facts({ agent: 'andere' }))).toBe(false);
+	});
+
+	it('"me" never matches when the account is unknown', () => {
+		expect(matches(f({ who: { kind: 'me' } }), facts({ assigneeID: ME }), { me: null, milestoneTasks: new Set(), now: NOW })).toBe(false);
+	});
+
+	it('status, label and milestone', () => {
+		expect(hit(f({ status: 'in_review' }), facts({ status: 'in_review' }))).toBe(true);
+		expect(hit(f({ status: 'in_review' }), facts({ status: 'open' }))).toBe(false);
+		expect(hit(f({ labelID: 'L1' }), facts({ labelIDs: new Set(['L1', 'L2']) }))).toBe(true);
+		expect(hit(f({ labelID: 'L1' }), facts({ labelIDs: new Set(['L2']) }))).toBe(false);
+		expect(hit(f({ milestoneID: 'M1' }), facts({ taskID: 'a' }), ['a', 'b'])).toBe(true);
+		expect(hit(f({ milestoneID: 'M1' }), facts({ taskID: 'c' }), ['a', 'b'])).toBe(false);
+	});
+
+	it('due: overdue, today, next 7 days from midnight today, none', () => {
+		const due = (iso: string | null) => facts({ due: iso });
+		expect(hit(f({ due: 'overdue' }), due(at(12)))).toBe(true);
+		expect(hit(f({ due: 'overdue' }), due(at(13, 9)))).toBe(true); // earlier today, before now
+		expect(hit(f({ due: 'overdue' }), due(at(13, 18)))).toBe(false); // later today
+		expect(hit(f({ due: 'overdue' }), due(null))).toBe(false);
+		expect(hit(f({ due: 'today' }), due(at(13, 9)))).toBe(true);
+		expect(hit(f({ due: 'today' }), due(at(14, 9)))).toBe(false);
+		expect(hit(f({ due: 'week' }), due(at(13, 1)))).toBe(true); // counts from 0:00 today
+		expect(hit(f({ due: 'week' }), due(at(19, 23)))).toBe(true);
+		expect(hit(f({ due: 'week' }), due(at(20, 0)))).toBe(false);
+		expect(hit(f({ due: 'week' }), due(at(12)))).toBe(false);
+		expect(hit(f({ due: 'none' }), due(null))).toBe(true);
+		expect(hit(f({ due: 'none' }), due(at(14)))).toBe(false);
+	});
+
+	it('text: literal substring in title, description or project, without case and accents', () => {
+		const card = facts({ text: ['Überblick filtern', 'Café-Karte mit 100%', 'Todolino'] });
+		expect(hit(f({ text: 'UBERBLICK' }), card)).toBe(true);
+		expect(hit(f({ text: 'cafe' }), card)).toBe(true);
+		expect(hit(f({ text: ' todolino ' }), card)).toBe(true);
+		expect(hit(f({ text: '100%' }), card)).toBe(true);
+		expect(hit(f({ text: '.*' }), card)).toBe(false); // no pattern
+		expect(hit(f({ text: 'karte überblick' }), card)).toBe(false); // one field at a time, not across fields
+	});
+
+	it('all dimensions combine with AND', () => {
+		const filter = f({ who: { kind: 'me' }, status: 'open', due: 'overdue', text: 'login' });
+		expect(hit(filter, facts({ assigneeID: ME, due: at(10) }))).toBe(true);
+		expect(hit(filter, facts({ assigneeID: ME, due: at(10), status: 'done' }))).toBe(false);
+		expect(hit(filter, facts({ assigneeID: ME, due: at(20) }))).toBe(false);
+		expect(hit(filter, facts({ assigneeID: OTHER, due: at(10) }))).toBe(false);
+	});
+});
+
+describe('overview filter: link', () => {
+	const full = f({ who: { kind: 'agent', name: 'claude-code@build mac' }, status: 'in_progress', labelID: 'L-00000001', milestoneID: 'M-00000001', due: 'week', text: 'Pass key & mehr' });
+
+	it('writes and reads every dimension (round trip)', () => {
+		const q = filterToQuery(full);
+		expect(filterFromQuery(new URLSearchParams(q))).toEqual(full);
+		for (const who of [{ kind: 'me' }, { kind: 'nobody' }, { kind: 'person', id: OTHER }] as const) {
+			expect(filterFromQuery(new URLSearchParams(filterToQuery(f({ who }))))).toEqual(f({ who }));
+		}
+	});
+
+	it('an empty filter leaves no parameters', () => {
+		expect(filterToQuery(EMPTY_FILTER).toString()).toBe('');
+	});
+
+	it('ignores unknown or broken values instead of failing', () => {
+		const broken = new URLSearchParams('who=alle&status=kaputt&label=%3Cscript%3E&milestone=x&due=morgen&q=%20%20');
+		expect(filterFromQuery(broken)).toEqual(EMPTY_FILTER);
+		expect(filterFromQuery(new URLSearchParams('who=p:nicht-eine-id!'))).toEqual(EMPTY_FILTER);
+		expect(filterFromQuery(new URLSearchParams('who=a:'))).toEqual(EMPTY_FILTER);
+	});
+
+	it('limits the text length', () => {
+		const long = 'x'.repeat(2000);
+		expect(filterFromQuery(new URLSearchParams({ q: long })).text.length).toBe(500);
+	});
+});
+
+describe('overview filter: saved filters of the account', () => {
+	it('saves q, label, status and the project; nothing to save without them', () => {
+		const filter = f({ text: ' login ', labelID: 'L-00000001', status: 'open', who: { kind: 'me' }, due: 'overdue' });
+		expect(savableCriteria(filter, 'P-00000001')).toEqual({ q: 'login', projectID: 'P-00000001', labelID: 'L-00000001', status: 'open' });
+		expect(savableCriteria(f({ who: { kind: 'me' } }), 'P-00000001')).toBeNull();
+		expect(savableCriteria(f({ due: 'week', milestoneID: 'M-00000001' }), 'P-00000001')).toBeNull();
+	});
+
+	it('names what the server cannot store yet', () => {
+		expect(unsavedDimensions(f({ who: { kind: 'nobody' }, due: 'none', status: 'open' }))).toEqual(['who', 'due']);
+		expect(unsavedDimensions(f({ milestoneID: 'M-00000001' }))).toEqual(['milestone']);
+		expect(unsavedDimensions(EMPTY_FILTER)).toEqual([]);
+	});
+
+	it('applying a saved filter replaces the whole filter', () => {
+		expect(filterFromCriteria({ q: 'login', labelID: 'L-00000001', status: 'done', projectID: 'P-00000001' })).toEqual(f({ text: 'login', labelID: 'L-00000001', status: 'done' }));
+		expect(filterFromCriteria({})).toEqual(EMPTY_FILTER);
+	});
+});
+
+describe('overview filter: what needs extra data', () => {
+	it('responsibility of people, labels and text need the card details; the rest does not', () => {
+		expect(needsDetails(f({ who: { kind: 'me' } }))).toBe(true);
+		expect(needsDetails(f({ who: { kind: 'nobody' } }))).toBe(true);
+		expect(needsDetails(f({ who: { kind: 'person', id: OTHER } }))).toBe(true);
+		expect(needsDetails(f({ labelID: 'L-00000001' }))).toBe(true);
+		expect(needsDetails(f({ text: 'x' }))).toBe(true);
+		expect(needsDetails(f({ who: { kind: 'agent', name: 'a' } }))).toBe(false);
+		expect(needsDetails(f({ status: 'open', due: 'week', milestoneID: 'M-00000001' }))).toBe(false);
+	});
+});

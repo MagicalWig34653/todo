@@ -3,6 +3,7 @@ import { helpSettingsArea } from './helpNav.js';
 import { areaOfAddress, settingsPath } from './settingsNav.js';
 import { buildCardParam, parseCardParam, type CardRef } from './cardRef.js';
 import { DEFAULT_TAB, parseCardTab, type CardTab } from './cardTabs.js';
+import { filterFromQuery, filterToQuery, isActive } from './overviewFilter.js';
 
 export type RouteView =
 	| 'project' | 'projects' | 'forYou' | 'inbox' | 'overview' | 'now' | 'today' | 'upcoming' | 'upNext' | 'calendar' | 'search' | 'brain' | 'costs' | 'seats' | 'pipeline' | 'activity' | 'account';
@@ -23,6 +24,8 @@ export interface Route {
 	cardTab?: CardTab;
 	labelID?: string;
 	filterID?: string;
+	/** Filter of the project tab "Überblick" (`/project/<id>/overview?who=…&status=…`) as its query string; absent = no filter. */
+	overviewFilter?: string;
 	/** Settings page or section (`/settings/<page>#<section>`), old addresses included; holds the internal id. */
 	area?: string;
 }
@@ -63,7 +66,11 @@ export function parseRoute(pathname: string, search = '', hash = ''): Route {
 	const oldTask = taskParam && ID.test(taskParam) ? taskParam : undefined;
 	const { route: base, taskID } = parseSegments(seg, hash);
 	const wanted = q.get('thread');
-	const route: Route = base.sub === 'chat' && wanted && THREAD.test(wanted) ? { ...base, thread: wanted } : base;
+	let route: Route = base.sub === 'chat' && wanted && THREAD.test(wanted) ? { ...base, thread: wanted } : base;
+	if (route.view === 'project' && route.sub === 'overview') {
+		const filter = filterToQuery(filterFromQuery(q));
+		if (isActive(filterFromQuery(q))) route = { ...route, overviewFilter: filter.toString() };
+	}
 	const legacyTask = taskID ?? oldTask;
 	const cardParam = q.get('card') ?? (legacyTask ? `task:${legacyTask}` : null);
 	const card = parseCardParam(cardParam);
@@ -106,7 +113,8 @@ export function buildPath(r: Route): string {
 		if (hash) hash = `#${hash}`;
 	}
 	else path = PATH_OF[r.view as RouteView] ?? '/tasks';
-	const params = [r.view === 'project' && r.sub === 'chat' && r.thread ? `thread=${r.thread}` : '', r.card ? `card=${buildCardParam(r.card)}` : '', r.card && r.cardTab && r.cardTab !== DEFAULT_TAB ? `tab=${r.cardTab}` : ''].filter(Boolean);
+	const filter = r.view === 'project' && r.sub === 'overview' ? r.overviewFilter : undefined;
+	const params = [filter ? filter.replace(/%3A/gi, ':') : '', r.view === 'project' && r.sub === 'chat' && r.thread ? `thread=${r.thread}` : '', r.card ? `card=${buildCardParam(r.card)}` : '', r.card && r.cardTab && r.cardTab !== DEFAULT_TAB ? `tab=${r.cardTab}` : ''].filter(Boolean);
 	return `${path}${params.length ? `?${params.join('&')}` : ''}${hash}`;
 }
 
