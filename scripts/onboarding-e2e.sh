@@ -3,14 +3,14 @@
 # Usage: scripts/onboarding-e2e.sh [scratch-dir]
 # Modes (E2E_MODE):
 #   compose (default)  own compose project todo-onboard-e2e (MariaDB + backend image), ports 24921/28921, `down -v` afterwards.
-#   sqlite             native backend binary (E2E_NATIVE=<path to App>) on a SQLite file; no Docker (use when Docker's disk is full).
+#   sqlite             native backend binary (E2E_NATIVE=<path to App>, default .build/debug/App) on a SQLite file; no Docker (use when Docker's disk is full).
 #   devdb              native backend against the running dev MariaDB container todo-dev-db-1 in database todo_onboard_e2e (dropped afterwards).
 # Never touches other stacks. The placeholder domain is localhost.
 set -eu
 cd "$(dirname "$0")/.."
 scratch="${1:-/private/tmp/claude-501/onboarding-e2e}"
 mode="${E2E_MODE:-compose}"
-native="${E2E_NATIVE:-}"
+native="${E2E_NATIVE:-.build/debug/App}"
 export COMPOSE_PROJECT_NAME=todo-onboard-e2e DB_HOST_PORT=24921 BACKEND_HOST_PORT=28921 S3_HOST_PORT=29921
 export DB_NAME=todo DB_PASSWORD=e2e-only DB_ROOT_PASSWORD=e2e-root-only
 export RP_ID=localhost RP_ORIGIN="http://localhost:28921" BOOTSTRAP_TOKEN=e2e-bootstrap-only

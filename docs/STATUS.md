@@ -2,6 +2,8 @@
 
 ## 13.12.2026: E2E-Skripte in CI oder auf der Ausnahmeliste (Karte `55363CAD`, f-a770d79b)
 
+- CI-Nachtrag: `onboarding-e2e.sh` hatte keinen Standardwert für `E2E_NATIVE` (leerer Befehl, Exit 127 nur in CI, lokal immer gesetzt); jetzt `.build/debug/App` wie bei den anderen Skripten.
+
 - Alle 14 bisher ungelaufenen `scripts/*-e2e.sh` einmal lokal gelaufen (Mac arm64, App-Binary dieses Branches). Grün ohne Änderung: channel-brain, live-session, schedule, session-lifetime, voice-attachments, voice-jobs, pipeline-runner (46 ok, installierter `todo-runner`, Fake-claude), assistant-runner (38 ok, echter Runner und echte claude-CLI).
 - Rot wegen veralteter Skripte, repariert und grün: onboarding (Bindungstabelle `project_repository_bindings`, kompakter Sync im Command Center), reviews-batch (Brain-Empfehlung braucht ein Mandat, jetzt echte OAuth-Verbindung), voice-brain (Weitergabe ans Brain ist eine Reaktion), deploy-upload (Produktion mit `confirmProd`), deploy (`deploy-github-e2e.py` änderte selbst den Serverstand). deploy und deploy-upload auf Apple Silicon nur mit `E2E_SFTP_IMAGE=atmoz/sftp:latest` (jetzt auch in `test-deploy-servers.sh`).
 - deploy-pwa war rot: `web/e2e/deploy-targets.spec.ts` öffnete den Dialog, während die Projektseite noch ihren gespeicherten Reiter anwendete (der Deploy-Reiter stand dann statt des Dialogs), und kannte einen Knopfnamen („Abbrechen“ → `deploy-approval-cancel`) und eine Uhrzeit mit Leerraum am Ende nicht mehr. Auf Anweisung des Brains neu geschrieben statt gelöscht (`openTargets` öffnet wiederholt, bis der Dialog bleibt); jetzt 13 von 13 grün, Skript rc 0. Nichts gelöscht, kein Dubletten-Vergleich mit `deploy-tab.spec.ts`.
