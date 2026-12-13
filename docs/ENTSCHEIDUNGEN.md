@@ -649,6 +649,11 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Stufe 1 zählt gemeldete Karten einmal je `taskID`, ältere Meldungen über Projekt und Titel, sofern beides vorliegt. Eine Karte auf einem belegten Platz hat Vorrang vor ihrer Warteschlangenzeile. Plätze ohne Urteil werden als „ohne Einschätzung“ ausgewiesen. Prüfungen ohne benannten Prüfer warten in „Abnahme“. Die Kapazitätszahl für ausgelassene Plätze bleibt auf „Plätze“.
 - Die Markierung „Neu seit deinem Besuch“ verwendet je Konto im Browser gespeicherte Prüfsummen für die zuletzt als gesehen markierten Karten. Sie speichert keine Titel, Gründe oder Verläufe. Die erste Meldung bildet den Ausgangspunkt. Neuladen erhält offene Markierungen, „Alles als gesehen markieren“ setzt den Vergleichsstand neu.
 
+## Playwright: auf Bedingungen warten (12.12.2026, Karte 3A49755F)
+
+- Entscheidung: Specs warten auf Bedingungen (`expect`, `locator`, `waitForResponse`, gemeinsame Helfer in `web/e2e/support/`). Ein festes `waitForTimeout` bleibt nur, wo echte Zeit geprüft wird (Server-Ratenlimit, Zeitstempel in Sekunden, „nichts darf passieren“, Gesten, Messfenster) und trägt den Grund als Kommentar.
+- Grund: Feste Pausen waren mal zu kurz (flackernd), mal unnötig lang.
+
 ## 12.12.2026 – Pipeline Stufe 2: rechte Hälfte (`76496935`)
 
 - Dieselbe Plätze-Meldung wird additiv erweitert (`seats.yaml` 1.8.0). Neue Werte werden nachsichtig gelesen: ein ungültiger Teil fällt weg, die Meldung bleibt gültig. Grund: Eine neue Angabe darf den laufenden Stand nie verlieren.

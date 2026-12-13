@@ -4,6 +4,8 @@ import { clearMocks, installMocks, setMocks } from './support/fetchMock';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { waitForLiveChange, waitForLivePolling } from './support/liveRefresh';
+import { waitForStableVisuals } from './support/visuals';
 
 // Needs a fresh backend database. Run on its own:
 //   npx playwright test e2e/pipeline-overview.spec.ts --project=chromium   (also --project=firefox / webkit)
@@ -50,6 +52,7 @@ async function decisionsSent(action: () => Promise<unknown>): Promise<{ count: n
 	};
 	page.on('request', listener);
 	await action();
+	// Deliberate negative observation window: also catch delayed or duplicate writes after the action.
 	await page.waitForTimeout(500);
 	page.off('request', listener);
 	return { count: bodies.length, bodies };
@@ -141,12 +144,18 @@ test('asking for changes needs a comment: the first click opens the field, an em
 
 test('the comment survives a refresh of the list while it is typed', async () => {
 	await writePlan(tasks.race, '1. Erste Fassung');
+	await page.clock.install();
+	const livePolling = waitForLivePolling(page);
 	await page.goto('/for-you');
 	const card = needCard('Plan wird überholt');
 	await changesBtn(card).click();
 	await commentField(card).fill('Halber Gedanke');
+	await livePolling;
+	const liveHint = waitForLiveChange(page);
 	await call('post', `/v1/tasks/${tasks.quiet}/progress-notes`, { note: 'Nur ein Fortschritt', percent: 10 });
-	await page.waitForTimeout(1500);
+	await liveHint;
+	// Exercise the live hint's bundle timer: the nonempty draft deliberately defers the feed reload.
+	await page.clock.runFor(1500);
 	await expect(commentField(card)).toHaveValue('Halber Gedanke');
 });
 
@@ -179,7 +188,12 @@ test('the overview marks the card of a plan waiting for approval and counts it; 
 	// The overview lists projects in the management view.
 	await page.goto(`/project/${project.id}`);
 	await page.getByTestId('display-menu').click();
+	const savedMode = page.waitForResponse((response) =>
+		response.ok() && response.request().method() === 'PATCH' &&
+		new URL(response.url()).pathname === `/v1/me/project-prefs/${project.id}`
+	);
 	await page.getByTestId('mode-management').click();
+	expect(await (await savedMode).json()).toMatchObject({ mode: 'management' });
 	await page.keyboard.press('Escape');
 	await expect(page.getByTestId('project-tabs')).toBeVisible();
 	await page.goto('/overview');
@@ -257,14 +271,14 @@ for (const [label, size] of [['desktop', { width: 1280, height: 900 }], ['mobile
 			await changesBtn(needCard('Wiederkehrende Aufgaben an Wochentagen')).click();
 			await expect(commentField(needCard('Wiederkehrende Aufgaben an Wochentagen'))).toBeVisible();
 			await noOverflow(`${label} ${scheme} for-you`);
-			await page.waitForTimeout(300);
+			await waitForStableVisuals(page);
 			await page.screenshot({ path: `${SHOTS}/fuer-dich-${label}-${name}.png` });
 			await page.goto('/overview');
 			await expect(page.getByTestId('oc-plan-waiting').first()).toBeVisible();
 			// The marker sits in a lane that may be off screen: bring it into the picture.
 			await page.getByTestId('oc-plan-waiting').first().scrollIntoViewIfNeeded();
 			await noOverflow(`${label} ${scheme} overview`);
-			await page.waitForTimeout(300);
+			await waitForStableVisuals(page);
 			await page.screenshot({ path: `${SHOTS}/ueberblick-${label}-${name}.png` });
 		}
 		await page.emulateMedia({ colorScheme: 'light' });

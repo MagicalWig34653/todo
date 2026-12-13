@@ -2,6 +2,7 @@
 // scrolling is reported as "screens"). Same setup as aufnahme.spec.ts, fresh database. Output: klickwege.json.
 import { test, expect, type Locator } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
+import { observeViewRequests, waitForView } from '../../design/ux-konzept/readiness';
 import { signedInPage } from './support/session';
 import { seedNow } from './support/nowSeed';
 
@@ -11,6 +12,7 @@ const OUT = process.env.UX_OUT ?? '../design/ux-konzept/ist';
 test('Klickwege', async ({ browser, playwright }) => {
 	test.setTimeout(300_000);
 	const page = await signedInPage(browser, 'Demo Person');
+	observeViewRequests(page);
 	const ids = await seedNow(page, await playwright.request.newContext());
 	const out: Record<string, unknown>[] = [];
 	for (const [device, viewport] of [['desktop', { width: 1280, height: 800 }], ['handy', { width: 390, height: 844 }]] as const) {
@@ -19,7 +21,7 @@ test('Klickwege', async ({ browser, playwright }) => {
 		// A step clicks its locator; `act` replaces the click (choosing in a select, filling a field; still counted as one click).
 		const walk = async (task: string, start: string, steps: [string, () => Locator, ((l: Locator) => Promise<unknown>)?][]) => {
 			await page.goto(start);
-			await page.waitForTimeout(1500);
+			await waitForView(page);
 			const log: string[] = [];
 			try {
 				for (const [name, loc, act] of steps) {
@@ -29,7 +31,7 @@ test('Klickwege', async ({ browser, playwright }) => {
 					const screens = box ? Math.max(0, Math.floor(box.y / viewport.height)) : 0;
 					await (act ? act(l) : l.click({ timeout: 6000 }));
 					log.push(screens ? `${name} (nach ${screens} Bildschirm(en) Scrollen)` : name);
-					await page.waitForTimeout(600);
+					await waitForView(page);
 				}
 				out.push({ device, task, clicks: log.length, steps: log });
 			} catch (e) {
@@ -40,7 +42,8 @@ test('Klickwege', async ({ browser, playwright }) => {
 		// UX step 3 (card BF97A6C6): areas instead of the long sidebar list, no drawer on the phone. The same script measures the
 		// build before (sidebar with "Mehr", drawer behind the tab "Menü") and after; `oldNav` tells them apart.
 		await page.goto('/for-you');
-		await page.waitForTimeout(1500);
+		await page.getByTestId('needs-card').first().waitFor();
+		await waitForView(page);
 		const menuTab = () => page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: 'Menü', exact: true });
 		const oldNav = (await page.locator('#main-nav').getByRole('button', { name: 'Mehr', exact: true }).count()) + (await menuTab().count()) > 0;
 		const menu: [string, () => Locator][] = phone && oldNav ? [['Tableiste „Menü“', menuTab]] : [];
@@ -99,7 +102,8 @@ test('Klickwege', async ({ browser, playwright }) => {
 		// "Bearbeiten" and a status select; the new rows have the check box, the title (opens the card) and a "⋯" menu.
 		const list = `/project/${ids.projects.todolino}/list`;
 		await page.goto(list);
-		await page.waitForTimeout(1500);
+		await page.getByTestId('task-item').first().waitFor();
+		await waitForView(page);
 		const legacy = (await page.getByTestId('task-open-large').count()) > 0;
 		const row = () => page.getByTestId('task-item').filter({ hasText: 'Passkey-Anmeldung absichern' }).first();
 		const titleOpen: [string, () => Locator] = ['Titel der Zeile (öffnet die Karte)', () => row().getByTestId('task-title')];
@@ -125,10 +129,11 @@ test('Klickwege', async ({ browser, playwright }) => {
 			: [['„⋯“ der Zeile', () => doomed().getByTestId('task-menu')], ['„Löschen“', () => page.getByTestId('task-menu-delete')], ['„Löschen“ bestätigen', () => page.getByTestId('task-delete-yes')]]);
 		// Evidence: how far down the first review and the projects are.
 		await page.goto('/for-you');
-		await page.waitForTimeout(2000);
+		await page.getByTestId('needs-card').first().waitFor();
+		await waitForView(page);
 		const cards = await page.locator('[data-testid=needs-card]').evaluateAll((els) => els.map((e) => ({ kind: e.getAttribute('data-kind'), y: Math.round(e.getBoundingClientRect().y), buttons: [...e.querySelectorAll('button')].slice(1).map((b) => b.textContent?.trim()).filter(Boolean) })));
 		out.push({ device, task: 'Für dich: Karten', cards });
-		await page.screenshot({ path: `${OUT}/fuer-dich-ganz-${device}-hell.jpg`, type: 'jpeg', quality: 60, fullPage: true });
+		await page.screenshot({ path: `${OUT}/fuer-dich-ganz-${device}-hell.jpg`, animations: 'disabled', type: 'jpeg', quality: 60, fullPage: true });
 	}
 	writeFileSync(`${OUT}/klickwege.json`, JSON.stringify(out, null, 1));
 	expect(out.length).toBeGreaterThan(10);

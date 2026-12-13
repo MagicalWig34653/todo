@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signedInPage } from './support/session';
+import { waitForStableVisuals } from './support/visuals';
 
 // Bug DA09D11A, limits: a long comment (many bullet lines) must either be saved or the person must be told why not, and the
 // typed text must stay in the field. The server accepts at most 10 000 characters (CommentService.text) and, without a route
@@ -50,7 +51,7 @@ test('card chat: boundaries of the comment length (characters and request body)'
 		const status = res?.status() ?? 0;
 		const reason = res && status >= 300 ? (await res.text().catch(() => '')).slice(0, 120) : '';
 		// What the person sees: the notice (banner or inside the dialog) and whether the typed text is still in the field.
-		await page.waitForTimeout(300);
+		await waitForStableVisuals(page);
 		const notice = (await page.getByRole('alert').allInnerTexts()).join(' | ').slice(0, 160);
 		const kept = (await field.inputValue()) === c.text;
 		table.push(`${c.name}: ${c.text.length} chars, ${bytes} body bytes -> POST ${status}${reason ? ` ${reason}` : ''}; notice "${notice}"; text kept in field: ${kept}`);

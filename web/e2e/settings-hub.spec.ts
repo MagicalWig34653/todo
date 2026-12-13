@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { waitForStableVisuals } from './support/visuals';
 
 // Needs a fresh backend database (bootstrap happens here). Run on its own:
 //   E2E_BASE_URL=... npx playwright test e2e/settings-hub.spec.ts --project=chromium
@@ -25,7 +26,7 @@ const shot = async (page: Page, name: string) => {
 		if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
 		window.scrollTo(0, 0);
 	});
-	await page.waitForTimeout(300);
+	await waitForStableVisuals(page);
 	await page.screenshot({ path: `${SHOTS}/${name}.png` });
 };
 async function noOverflow(page: Page, label: string) {

@@ -4,6 +4,7 @@ import { clearMocks, installMocks, setMocks } from './support/fetchMock';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { waitForStableVisuals } from './support/visuals';
 
 // Needs a fresh backend database. Run on its own:
 //   npx playwright test e2e/pipeline-retry.spec.ts --project=chromium   (also --project=firefox / webkit)
@@ -75,6 +76,7 @@ async function retriesSent(action: () => Promise<unknown>): Promise<{ count: num
 	};
 	page.on('request', listener);
 	await action();
+	// Deliberate negative observation window: also catch delayed or duplicate writes after the action.
 	await page.waitForTimeout(500);
 	page.off('request', listener);
 	return { count: bodies.length, bodies };
@@ -331,11 +333,11 @@ for (const [label, size] of [['desktop', { width: 1280, height: 900 }], ['mobile
 			for (const [file, id] of [['wiederholen', tasks.shot], ['aus', tasks.off], ['rollen', tasks.roles]] as const) {
 				await open(id);
 				await noOverflow(`${label} ${scheme} ${file}`);
-				await page.waitForTimeout(300);
+				await waitForStableVisuals(page);
 				await page.screenshot({ path: `${SHOTS}/karte-${file}-${label}-${name}.png` });
 			}
 			await open(tasks.zero);
-			await page.waitForTimeout(300);
+			await waitForStableVisuals(page);
 			await page.screenshot({ path: `${SHOTS}/karte-erschoepft-${label}-${name}.png` });
 		}
 		await page.emulateMedia({ colorScheme: 'light' });

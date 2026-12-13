@@ -5,6 +5,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { signedInPage } from './support/session';
+import { waitForStableVisuals } from './support/visuals';
 
 // Needs a fresh backend database (first account via the bootstrap token) and a backend with SETTINGS_ENCRYPTION_KEY:
 //   SETTINGS_ENCRYPTION_KEY=$(openssl rand -base64 32) ... ; npx playwright test e2e/webhook-settings.spec.ts --project=chromium
@@ -135,10 +136,10 @@ async function shot(name: string) {
 	});
 	const { width, height } = page.viewportSize()!;
 	await page.setViewportSize({ width, height: 4000 });
-	await page.waitForTimeout(300);
+	await waitForStableVisuals(page);
 	const bottom = await page.evaluate(() => document.querySelector('[data-testid="webhook-page"]')?.getBoundingClientRect().bottom ?? 0);
 	await page.setViewportSize({ width, height: Math.ceil(bottom) + (width < 600 ? 110 : 40) });
-	await page.waitForTimeout(400);
+	await waitForStableVisuals(page);
 	await page.evaluate(() => window.scrollTo(0, 0));
 	await page.screenshot({ path: `${SHOTS}/${name}.png` });
 	await page.setViewportSize({ width, height });

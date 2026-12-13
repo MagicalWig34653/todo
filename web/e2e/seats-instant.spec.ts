@@ -3,6 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { textContrast } from './support/contrast';
 import { recordPageErrors } from './support/pageErrors';
 import { signedInPage } from './support/session';
+import { waitForStableVisuals } from './support/visuals';
 
 // Card 0812C8D9: the owner hands a card to the instant seat ("Sofort-Platz") by button and search, without drag and drop
 // (contracts/seats.yaml 1.4.0). Real backend, fresh database:
@@ -92,7 +93,7 @@ async function shots(name: string, page_: Page = page, focus: Locator | 'top' = 
 			await expect(async () => {
 				if (focus === 'top') await page_.evaluate(() => window.scrollTo(0, 0));
 				else await focus.evaluate((el) => el.scrollIntoView({ block: 'center' }));
-				await page_.waitForTimeout(400);
+				await waitForStableVisuals(page_);
 				if (focus !== 'top') await expect(focus).toBeInViewport({ ratio: 0.95, timeout: 1 });
 			}).toPass({ timeout: 10_000 });
 			await page_.screenshot({ path: `${SHOTS}/${name}-${width}-${mode === 'dark' ? 'dunkel' : 'hell'}.png`, animations: 'disabled' });

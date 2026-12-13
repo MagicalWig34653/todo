@@ -5,6 +5,7 @@ import { installMocks, sentBodies, setMocks, type MockRule } from './support/fet
 import { textContrast } from './support/contrast';
 import { signedInPage } from './support/session';
 import { connect, mcp, type Connection } from './support/oauth';
+import { waitForStableVisuals } from './support/visuals';
 
 // Browser coverage for the project Deploy tab. The authenticated project and its settings are real. GitHub and SFTP
 // responses are doubled here for three-browser coverage; deploy-variant-a.spec.ts uses a disposable SFTP and PHP server.
@@ -925,7 +926,7 @@ test('evidence: the review card goes to the agent connection (card D784060E), ph
 			await result.getByRole('link', { name: 'Prüfkarte ansehen' }).click();
 			const side = page.getByTestId('side-assignee');
 			await expect(side).toContainText('Agent „Claude Code (Agent)“', { timeout: 15000 });
-			await page.waitForTimeout(400);
+			await waitForStableVisuals(page);
 			await side.scrollIntoViewIfNeeded();
 			await mark('side-assignee');
 			await snap('karte-zustaendig');

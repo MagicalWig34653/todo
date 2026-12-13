@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { signedInPage } from './support/session';
+import { waitForStableVisuals } from './support/visuals';
 
 // Evidence only (not part of the web-check run): films the same sequence light and dark for before/after pictures.
 //   EVIDENCE_OUT=<dir> EVIDENCE_LABEL=vorher|nachher scripts/web-check.sh motion-evidence
@@ -30,27 +31,31 @@ test('film the loading and motion sequence', async ({ browser }) => {
 			await route.continue();
 		});
 		await page.goto(`/project/${project.id}/list`);
-		await page.waitForTimeout(700); // placeholders are in sight
+		await expect.poll(() => page.getByTestId('card-skeleton').first().evaluate((el) => Number(getComputedStyle(el).opacity))).toBeGreaterThan(0.5);
 		await page.screenshot({ path: join(OUT, `${LABEL}-ladezustand-${scheme}.png`) });
 		await expect(page.getByText('Skelette bauen')).toBeVisible();
 		// Wait for a delayed request still inside the handler, else its `route.continue()` finds the route gone ("Route is already handled").
 		await page.unrouteAll({ behavior: 'wait' });
-		await page.waitForTimeout(500);
+		await waitForStableVisuals(page);
 		await page.getByTestId('task-menu').first().click(); // row menu opens (rows no longer expand, UX step 2)
-		await page.waitForTimeout(500);
+		await expect(page.getByTestId('task-menu').first()).toHaveAttribute('aria-expanded', 'true');
+		await waitForStableVisuals(page);
 		await page.keyboard.press('Escape');
-		await page.waitForTimeout(300);
+		await expect(page.getByTestId('task-menu').first()).toHaveAttribute('aria-expanded', 'false');
+		await waitForStableVisuals(page);
 		await page.getByTestId('display-menu').click(); // dialog opens
-		await page.waitForTimeout(500);
+		await expect(page.getByRole('dialog', { name: 'Anzeige' })).toBeVisible();
+		await waitForStableVisuals(page);
 		await page.getByRole('dialog', { name: 'Anzeige' }).getByRole('button', { name: 'Board', exact: true }).click();
 		await page.keyboard.press('Escape');
 		await expect(page.getByTestId('board')).toBeVisible();
-		await page.waitForTimeout(700);
+		await waitForStableVisuals(page);
 		const card = page.getByTestId('board-card').filter({ hasText: 'Skelette bauen' });
 		await card.hover();
 		await card.getByRole('button', { name: 'Aktionen für „Skelette bauen“' }).click();
 		await page.getByRole('button', { name: 'In Arbeit', exact: true }).last().click(); // card changes column
-		await page.waitForTimeout(1200);
+		await expect(page.getByTestId('board-lane').filter({ hasText: 'In Arbeit' }).getByText('Skelette bauen')).toBeVisible();
+		await waitForStableVisuals(page);
 		await page.screenshot({ path: join(OUT, `${LABEL}-board-${scheme}.png`) });
 		await ctx.close();
 	}
