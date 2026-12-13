@@ -699,3 +699,8 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Statusname „In Prüfung“ wie bisher in der PWA.
 - Grund: Der Server hat keine Filtersprache für Zuständig, Meilenstein oder Frist (Karten `32FBEDCE`, `88FBA735` offen); die App filtert genauso lokal. Kein neuer Abruf beim Filtern, damit es ohne Wartezeit geht.
 
+## Überblick-Filter auf dem Handy: Menüs hinter „Filter“, Trefferzahl oben (14.12.2026, Karte CAD98EE8)
+
+- Entscheidung: Unter `sm` zeigt die Leiste Suchfeld und Knopf „Filter“ (mit Zahl der gesetzten Menüs), darunter Trefferzahl und „Alle zurücksetzen“; die fünf Menüs klappen darunter auf. Ab `sm` stehen sie wie bisher immer da. Die Personenliste bekommt Lade- und Fehlerzustand nur für Konten, die zuweisen dürfen.
+- Grund: Die Leiste war auf 390 × 844 272 px hoch und schob Trefferzahl und Karten unter den ersten Bildschirm (Abnahme f-14b393b3, Befund 5). Ein Drittel der Höhe zu streichen reichte nicht, weil die Leiste erst bei y = 620 beginnt.
+

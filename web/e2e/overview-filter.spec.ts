@@ -14,6 +14,7 @@ test.describe.configure({ mode: 'serial' });
 const json = { headers: { 'Content-Type': 'application/json' } };
 const ANNA = 'Anna Eigentum';
 const BEN = 'Ben Bearbeiter';
+const CLEO = 'Cleo Kern';
 const day = (offset: number, hour = 12) => {
 	const d = new Date();
 	d.setDate(d.getDate() + offset);
@@ -30,6 +31,7 @@ let anna: Page;
 let projectID = '';
 let milestoneID = '';
 let benID = '';
+let cleoID = '';
 const problems: string[] = [];
 const CARDS = {
 	login: 'Login mit Passkey',
@@ -56,7 +58,7 @@ async function snap(name: string) {
 }
 
 async function call<T>(method: 'get' | 'post' | 'put' | 'patch' | 'delete', url: string, data?: unknown): Promise<T> {
-	const r = await anna.request[method](url, method === 'get' || method === 'delete' ? undefined : { ...json, data: data ?? {} });
+	const r = await anna.request[method](url, method === 'get' ? undefined : { ...json, ...(method === 'delete' ? {} : { data: data ?? {} }) });
 	expect(r.ok(), `${method} ${url}: ${r.status()} ${await r.text()}`).toBeTruthy();
 	return (r.status() === 204 ? null : await r.json()) as T;
 }
@@ -70,8 +72,12 @@ test.beforeAll(async ({ browser }: { browser: Browser }) => {
 	const invite = (await call<{ token: string }>('post', '/v1/invitations')).token;
 	const ben = await signedInPage(browser, BEN, invite);
 	benID = (await ben.request.get('/v1/me').then((r) => r.json())).id;
+	const inviteCleo = (await call<{ token: string }>('post', '/v1/invitations')).token;
+	const cleo = await signedInPage(browser, CLEO, inviteCleo);
+	cleoID = (await cleo.request.get('/v1/me').then((r) => r.json())).id;
 	projectID = (await call<{ id: string }>('post', '/v1/projects', { name: 'Filter-Projekt' })).id;
 	await call('put', `/v1/projects/${projectID}/grants`, { principalType: 'person', principalID: benID, role: 'edit' });
+	await call('put', `/v1/projects/${projectID}/grants`, { principalType: 'person', principalID: cleoID, role: 'edit' });
 	const annaID = (await call<{ id: string }>('get', '/v1/me')).id;
 
 	const login = await create(CARDS.login);
@@ -351,7 +357,7 @@ test('card details and saved filters: loading and failing are said, retry works'
 	});
 	await anna.goto(`/project/${projectID}/overview?who=me`);
 	// still loading: neither cards nor "no hit" nor a count
-	await expect(anna.getByTestId('of-details-state')).toContainText('Zuständigkeit und Labels werden geladen');
+	await expect(anna.getByTestId('of-details-state')).toContainText('Daten für die Zuständigkeit werden geladen');
 	await expect(anna.getByTestId('oc-title')).toHaveCount(0);
 	await expect(anna.getByTestId('of-empty')).toHaveCount(0);
 	await expect(anna.getByTestId('of-count')).toHaveCount(0);
@@ -388,6 +394,130 @@ test('card details and saved filters: loading and failing are said, retry works'
 	await expect(bar()).toBeVisible();
 });
 
+test('people menu: loading and failing are said in the menu, retry brings the people (Nachforderung 1)', async () => {
+	let fail = true;
+	let release: () => void = () => undefined;
+	let hold: Promise<void> | null = new Promise<void>((resolve) => (release = resolve));
+	await anna.route('**/v1/projects/*/assignees', async (route) => {
+		await hold;
+		if (fail) return route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"boom"}' });
+		return route.continue();
+	});
+	const cleoOption = () => select('Zuständig').locator('option', { hasText: CLEO });
+	await anna.goto(`/project/${projectID}/overview`);
+	await expect(bar()).toBeVisible();
+	await expect(select('Zuständig').locator('option', { hasText: 'Personen werden geladen' })).toBeAttached();
+	await expect(cleoOption()).toHaveCount(0);
+	await snap('personen-laden');
+	hold = null;
+	release();
+	await expect(anna.getByTestId('of-people-state')).toContainText('Personen konnten nicht geladen werden');
+	await expect(select('Zuständig').locator('option', { hasText: 'Personen konnten nicht geladen werden' })).toBeAttached();
+	await expect(cleoOption()).toHaveCount(0);
+	await snap('personen-fehler');
+	fail = false;
+	await anna.getByTestId('of-people-state').getByRole('button', { name: 'Erneut versuchen' }).click();
+	await expect(anna.getByTestId('of-people-state')).toHaveCount(0);
+	await expect(cleoOption()).toBeAttached();
+	await anna.unroute('**/v1/projects/*/assignees');
+});
+
+test('list view with a filter shows one number (Nachforderung 2)', async () => {
+	await anna.goto(`/project/${projectID}/overview`);
+	await anna.getByTestId('cc-view-list').click();
+	await expect(anna.getByTestId('cc-total')).toHaveText('5 Einträge');
+	await select('Status').selectOption({ label: 'In Prüfung' });
+	await expectCards(CARDS.invoice);
+	await expect(anna.getByTestId('of-count')).toHaveText('1 Treffer');
+	await expect(anna.getByTestId('cc-total')).toHaveCount(0);
+	await snap('liste');
+	await reset();
+	await expect(anna.getByTestId('cc-total')).toHaveText('5 Einträge');
+	await anna.getByTestId('cc-view-kanban').click();
+});
+
+test('a link to a deleted label or milestone says so and offers to drop it (Nachforderung 3)', async () => {
+	const label = await call<{ id: string }>('post', '/v1/labels', { name: 'Alt' });
+	const old = await call<{ id: string }>('post', '/v1/planning/milestones', { projectID, title: 'Alt', dueAt: day(20) });
+	await call('delete', `/v1/labels/${label.id}`);
+	await call('delete', `/v1/planning/milestones/${old.id}`);
+
+	await anna.goto(`/project/${projectID}/overview?label=${label.id}`);
+	await expect(anna.getByTestId('of-missing')).toContainText('Das gewählte Label gibt es nicht mehr');
+	await expect(select('Label').locator('option:checked')).toHaveText('Nicht mehr vorhanden');
+	await expect(anna.getByTestId('of-count')).toHaveText('0 Treffer');
+	await snap('label-fehlt');
+	await anna.getByTestId('of-missing').getByRole('button', { name: 'Filter entfernen' }).click();
+	await expect(anna).not.toHaveURL(/label=/);
+	await expect(anna.getByTestId('of-missing')).toHaveCount(0);
+	await expectCards(...Object.values(CARDS));
+
+	await anna.goto(`/project/${projectID}/overview?milestone=${old.id}`);
+	await expect(anna.getByTestId('of-missing')).toContainText('Den gewählten Meilenstein gibt es nicht mehr');
+	await expect(select('Meilenstein').locator('option:checked')).toHaveText('Nicht mehr vorhanden');
+	await anna.getByTestId('of-missing').getByRole('button', { name: 'Filter entfernen' }).click();
+	await expect(anna).not.toHaveURL(/milestone=/);
+	await expectCards(...Object.values(CARDS));
+});
+
+test('text search: loading and failing name the search, not responsibility (Nachforderung 4)', async () => {
+	let fail = true;
+	let release: () => void = () => undefined;
+	let hold: Promise<void> | null = new Promise<void>((resolve) => (release = resolve));
+	await anna.route('**/v1/tasks?*includeLabels=true*', async (route) => {
+		await hold;
+		if (fail) return route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"boom"}' });
+		return route.continue();
+	});
+	await anna.goto(`/project/${projectID}/overview?q=login`);
+	await expect(anna.getByTestId('of-details-state')).toContainText('Daten für die Suche werden geladen');
+	await expect(anna.getByTestId('of-details-state')).not.toContainText('Zuständigkeit');
+	hold = null;
+	release();
+	await expect(anna.getByTestId('of-details-state')).toContainText('Daten für die Suche konnten nicht geladen werden');
+	await expect(anna.getByTestId('of-details-state')).not.toContainText('Zuständigkeit');
+	await snap('suche-fehler');
+	// responsibility and search together name both
+	await select('Zuständig').selectOption({ label: 'Mir' });
+	await expect(anna.getByTestId('of-details-state')).toContainText('Daten für die Zuständigkeit und die Suche konnten nicht geladen werden');
+	fail = false;
+	await anna.getByTestId('of-details-state').getByRole('button', { name: 'Erneut versuchen' }).click();
+	await expectCards(CARDS.login);
+	await anna.unroute('**/v1/tasks?*includeLabels=true*');
+	await anna.goto(`/project/${projectID}/overview`);
+	await expect(bar()).toBeVisible();
+});
+
+test('phone 390 x 844: after a choice the count is on the first screen (Nachforderung 5)', async () => {
+	await anna.setViewportSize({ width: 390, height: 844 });
+	await anna.goto(`/project/${projectID}/overview`);
+	await expect(bar()).toBeVisible();
+	const toggle = anna.getByTestId('of-filters-toggle');
+	await expect(select('Status')).toBeHidden();
+	await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+	await toggle.click();
+	await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+	await select('Status').selectOption({ label: 'In Prüfung' });
+	await expectCards(CARDS.invoice);
+	await expect(toggle).toContainText('1');
+	const count = await anna.getByTestId('of-count').boundingBox();
+	const nav = await anna.locator('nav').last().boundingBox();
+	expect(count).not.toBeNull();
+	expect(count!.y).toBeGreaterThanOrEqual(0);
+	// above the bottom navigation, so it is on the first screen without scrolling
+	expect(count!.y + count!.height).toBeLessThanOrEqual(nav?.y ?? 844);
+	if (process.env.E2E_SHOTS) {
+		await anna.emulateMedia({ colorScheme: 'dark' });
+		await waitForStableVisuals(anna);
+		await anna.screenshot({ animations: 'disabled', path: join(process.env.E2E_SHOTS, 'ueberblick-filter-handy-erster-bildschirm-dark.png') });
+		await anna.emulateMedia({ colorScheme: 'light' });
+		await waitForStableVisuals(anna);
+		await anna.screenshot({ animations: 'disabled', path: join(process.env.E2E_SHOTS, 'ueberblick-filter-handy-erster-bildschirm-light.png') });
+	}
+	await reset();
+	await anna.setViewportSize({ width: 1280, height: 900 });
+});
+
 test('pictures: filters set, light and dark, phone and desktop', async () => {
 	const shots = process.env.E2E_SHOTS;
 	test.skip(!shots, 'E2E_SHOTS names the folder for the pictures');
@@ -396,6 +526,8 @@ test('pictures: filters set, light and dark, phone and desktop', async () => {
 		await anna.setViewportSize(size);
 		await anna.goto(`/project/${projectID}/overview`);
 		await expect(bar()).toBeVisible();
+		const toggle = anna.getByTestId('of-filters-toggle');
+		if (await toggle.isVisible()) await toggle.click();
 		await select('Label').selectOption({ label: 'Backend' });
 		await select('Frist').selectOption({ label: 'Nächste 7 Tage' });
 		await expectCards(CARDS.invoice);
