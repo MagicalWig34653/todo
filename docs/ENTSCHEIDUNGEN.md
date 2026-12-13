@@ -648,3 +648,13 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - „Stau“ setzt in Stufe 1 einen gemeldeten hängenden Eintrag voraus. Wartende ohne dieses Urteil heißen nur „warten“. Ein eigenständiges Stationsurteil kommt frühestens mit Stufe 2.
 - Stufe 1 zählt gemeldete Karten einmal je `taskID`, ältere Meldungen über Projekt und Titel, sofern beides vorliegt. Eine Karte auf einem belegten Platz hat Vorrang vor ihrer Warteschlangenzeile. Plätze ohne Urteil werden als „ohne Einschätzung“ ausgewiesen. Prüfungen ohne benannten Prüfer warten in „Abnahme“. Die Kapazitätszahl für ausgelassene Plätze bleibt auf „Plätze“.
 - Die Markierung „Neu seit deinem Besuch“ verwendet je Konto im Browser gespeicherte Prüfsummen für die zuletzt als gesehen markierten Karten. Sie speichert keine Titel, Gründe oder Verläufe. Die erste Meldung bildet den Ausgangspunkt. Neuladen erhält offene Markierungen, „Alles als gesehen markieren“ setzt den Vergleichsstand neu.
+
+## Ein Fehler im Nachladen erreicht jeden Aufrufer (13.12.2026, Karte C1A4A15C)
+
+- Entscheidung: Keine zweite Lösung aus PR #65 (verdrängter Aufruf wirft). „Für dich“ lädt seit `c08b02ae` nur einmal zur Zeit; wer währenddessen ruft, bekommt dasselbe Ergebnis samt Fehler.
+- Grund: Löst den Flake `assignment.spec.ts` „a failing "Für mich" …“ schon. Der Test hält das Nachladen fest und wäre mit dem alten Stand rot.
+
+## Rote Knöpfe: `dark:text-white` mitsetzen (13.12.2026, Karte 2A6C8D83)
+
+- Entscheidung: Wer die Variante `destructive` mit eigenem vollem Rot überschreibt, setzt auch `dark:text-white`.
+- Grund: `dark:text-destructive` der Variante überlebt ein bloßes `text-white` (2,89:1).

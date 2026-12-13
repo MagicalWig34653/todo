@@ -1,5 +1,12 @@
 # Status
 
+## 13.12.2026: Deploy-Reiter dunkel und Flake „Für mich“ (Karten `2A6C8D83`, `C1A4A15C`)
+
+- `2A6C8D83`: Farbfehler, Messung richtig. Im dunklen Modus stand `dark:text-destructive` auf `red-800` (2,89:1), jetzt weiß (8,36:1). Gilt auch für „synchronisieren“ auf Produktivzielen.
+- `C1A4A15C`: Ursache war das verdrängte Nachladen; behoben auf main durch `c08b02ae` (ein Ladevorgang zur Zeit). Der Test hält das Nachladen jetzt fest: mit dem alten Ladestand 2/2 rot. PR #65 ist damit überholt.
+- Deploy-E2E auf dem Mac (Colima): `E2E_SFTP_IMAGE=atmoz/sftp:latest`.
+- Offen: `assignment.spec.ts` „the shortcut "Jetzt" counts …“ (Zeile 280) lokal 1 von 20 rot, anderer Test, Ursache nicht untersucht.
+
 ## 12.12.2026: Pipeline Stufe 1, PWA (`B8B5E8F6`, f-a05c103b)
 
 - Lino hat Frage `A52CA658` am 12.12. um 17:06 beantwortet: „Am Computer die Anordnung und Abstände an die Vorlage angleichen“. Review `D8FCC27E` Version 6 wurde mit „ist noch nicht perfekt“ zurückgegeben. Maßabgleich für den Computer mit Spalten, Rändern, Abständen und Kacheln gegen `bc352b6c`, je mit ganzer PWA in Hell und Dunkel. Eine unabhängige Abnahme mit Urteil „ja“ ist vor dem nächsten Review vereinbart. Der Worktree bleibt `t3/pipeline-stage-one-view`.
