@@ -68,11 +68,11 @@ class Handler(BaseHTTPRequestHandler):
             if not status:
                 return self.send(200, reply(model, "brain", ""))
             count = status["anzahl_karten"]
-            last = (status["letzte_aktivitaet"] or [{"datum": ""}])[0]["datum"]
-            day = f"{last[8:10]}.{last[5:7]}." if last else "keine"
+            last = (status["letzte_aktivitaet"] or [None])[0]
+            latest = f"am {last['datum'][8:10]}.{last['datum'][5:7]}. ({last['karte']})" if last else "keine"
             return self.send(200, reply(model, "antwort",
-                f"Offen sind {count['offen']} Karten, in Arbeit {count['in_arbeit']}, in Abnahme {count['in_abnahme']}. "
-                f"Letzte Aktivität am {day} Offene Fragen: {status['anzahl_offene_fragen']}."))
+                f"Offene Karten: {count['offen']}, in Arbeit: {count['in_arbeit']}, zur Abnahme: {count['in_abnahme']}. "
+                f"Letzte Aktivität {latest}. Offene Fragen: {status['anzahl_offene_fragen']}."))
         if "unklar" in text:
             return self.send(200, reply(model, "brain", ""))
         if "schwierig" in text:

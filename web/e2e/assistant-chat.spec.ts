@@ -373,9 +373,9 @@ test('"Wie läuft das Projekt?" on an empty card is answered; the admin page nam
 	const task = await (await page.request.post('/v1/tasks', { ...json, data: { projectID, title: 'Leere Karte' } })).json();
 	await send('Wie läuft das Projekt?', task.id);
 	await page.goto(`/for-you?card=task:${task.id}`);
-	const answer = page.getByTestId('card-dialog').getByText(/^Offen sind 2 Karten, in Arbeit 0, in Abnahme 0\. Letzte Aktivität am \d\d\.\d\d\. Offene Fragen: 0\.$/);
+	const answer = page.getByTestId('card-dialog').getByText(/^Offene Karten: 1, in Arbeit: 0, zur Abnahme: 0\. Letzte Aktivität am \d\d\.\d\d\. \(Login-Seite\)\. Offene Fragen: 0\.$/);
 	await expect(answer).toBeVisible({ timeout: 20_000 });
-	for (const w of [390, 1280]) for (const s of ['light', 'dark'] as const) await shot('assistant-project-status', w, s, 'Offen sind');
+	for (const w of [390, 1280]) for (const s of ['light', 'dark'] as const) await shot('assistant-project-status', w, s, 'Offene Karten');
 	await page.goto('/settings/admin-claude-api');
 	await expect(recent).toBeVisible();
 	const doc = await page.evaluate(() => ({ w: document.documentElement.scrollWidth, inner: window.innerWidth }));

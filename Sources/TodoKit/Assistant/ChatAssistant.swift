@@ -378,38 +378,60 @@ enum ChatAssistant {
         var input: [String: Any] = ["projekt": project?.name ?? "", "karte": card, "verlauf": Array(history), "fortschritt": Array(notes),
                                     "neue_nachricht": ["zeit": iso(comment.createdAt), "text": comment.body]]
         if !subject.isEmpty { input["chat_gegenstand"] = subject }
-        if let status = try await projectStatus(projectID: task.projectID, askedBy: comment.authorID, db: db) { input["projektstand"] = status }
+        if let status = try await projectStatus(of: task, askedBy: comment.authorID, db: db) { input["projektstand"] = status }
         let data = try JSONSerialization.data(withJSONObject: input, options: [.sortedKeys])
         return String(decoding: data, as: UTF8.self)
     }
 
     /// Card ED91263D: the state of the card's own project (never of subprojects or other projects, only this one is released),
-    /// and only if the person who asked may read it. No person names; addresses, links and ids are cut out of the texts.
-    private static func projectStatus(projectID: UUID, askedBy userID: UUID, db: any Database) async throws -> [String: Any]? {
+    /// and only if the person who asked may read it. No person names; addresses, links, paths and ids are cut out of the texts.
+    /// A card made just to ask (open, nothing in it, younger than a day) is left out: it is neither activity nor work.
+    private static func projectStatus(of asked: TodoTask, askedBy userID: UUID, db: any Database) async throws -> [String: Any]? {
+        let projectID = asked.projectID
         guard let user = try await User.find(userID, on: db),
               (try? await ProjectAccess(user: user, db: db).project(projectID)) != nil else { return nil }
-        let tasks = try await TodoTask.query(on: db).filter(\.$projectID == projectID).sort(\.$updatedAt, .descending).all()
+        var tasks = try await TodoTask.query(on: db).filter(\.$projectID == projectID).sort(\.$updatedAt, .descending).all()
+        if let id = asked.id, asked.status == "open", asked.details.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+           (asked.createdAt ?? .distantPast) > Date(timeIntervalSinceNow: -86_400),
+           try await TaskProgressNote.query(on: db).filter(\.$taskID == id).count() == 0,
+           try await TaskQuestion.query(on: db).filter(\.$taskID == id).count() == 0 {
+            tasks.removeAll { $0.id == id }
+        }
         let titles = Dictionary(tasks.compactMap { t in t.id.map { ($0, scrub(t.title, 200)) } }, uniquingKeysWith: { a, _ in a })
         let ids = Array(titles.keys)
         func cards(_ status: String) -> [String] { tasks.filter { $0.status == status }.prefix(10).map { scrub($0.title, 200) } }
         let counts = ["offen": "open", "in_arbeit": "in_progress", "in_abnahme": "in_review", "erledigt": "done"]
             .mapValues { status in tasks.filter { $0.status == status }.count }
-        var activity = try await TaskProgressNote.query(on: db).filter(\.$taskID ~~ ids).sort(\.$createdAt, .descending).limit(3).all()
-            .map { ["datum": iso($0.createdAt), "karte": titles[$0.taskID] ?? "", "notiz": scrub($0.note, 500)] }
-        if let changed = tasks.first, iso(changed.updatedAt) > (activity.first?["datum"] ?? "") {
-            activity.insert(["datum": iso(changed.updatedAt), "karte": scrub(changed.title, 200), "notiz": "Karte geändert"], at: 0)
+        let notes = try await TaskProgressNote.query(on: db).filter(\.$taskID ~~ ids).sort(\.$createdAt, .descending).limit(3).all()
+        var activity = notes.map { ["datum": localDate($0.createdAt), "karte": titles[$0.taskID] ?? "", "notiz": scrub($0.note, 500)] }
+        if let changed = tasks.first, (changed.updatedAt ?? .distantPast) > (notes.first?.createdAt ?? .distantPast) {
+            activity.insert(["datum": localDate(changed.updatedAt), "karte": scrub(changed.title, 200), "notiz": "Karte geändert"], at: 0)
         }
         let open = TaskQuestion.query(on: db).filter(\.$taskID ~~ ids).filter(\.$state == "open")
         let questionCount = try await open.copy().count()
         let questions = try await open.sort(\.$createdAt, .descending).limit(10).all()
-            .map { ["datum": iso($0.createdAt), "karte": titles[$0.taskID] ?? "", "frage": scrub($0.prompt, 300)] }
+            .map { ["datum": localDate($0.createdAt), "karte": titles[$0.taskID] ?? "", "frage": scrub($0.prompt, 300)] }
         return ["anzahl_karten": counts, "in_arbeit": cards("in_progress"), "in_abnahme": cards("in_review"), "offen": cards("open"),
                 "letzte_aktivitaet": activity, "anzahl_offene_fragen": questionCount, "offene_fragen": questions]
     }
 
-    /// Clipped, and without what the output filter would reject if the model copied it.
+    /// German local time, so the day the model names is the day the person saw it happen.
+    private static func localDate(_ date: Date?) -> String {
+        guard let date else { return "" }
+        let formatter = ISO8601DateFormatter()
+        formatter.timeZone = TimeZone(identifier: "Europe/Berlin")
+        return formatter.string(from: date)
+    }
+
+    /// Everything the output filter would reject, plus paths and links without scheme; always the whole word, so no rest of a
+    /// link or path is left that the filter would no longer recognise.
+    private static let removed = try! NSRegularExpression(
+        pattern: #"\S*(?:"# + unclean.pattern + #")\S*|(?<!\S)\S*(?:/\S*/|[\w-]\.[a-z]{2,}/)\S*|(?<![\p{L}\d])\.{0,2}/[\p{L}._]\S*"#,
+        options: [.caseInsensitive])
+
+    /// Scrubbed first, then clipped.
     private static func scrub(_ text: String, _ limit: Int) -> String {
-        clip(unclean.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: "…"), limit)
+        clip(removed.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: "…"), limit)
     }
 
     // MARK: Output filter
