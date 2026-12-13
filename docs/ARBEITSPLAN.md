@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 12.12.2026 – Playwright-Wartezeiten (Karte `3A49755F`, f-cf6e78cf)
+
+- Ausgangsstand `6e9b83db` erfasst. Teil-Commits und gemeinsame Helfer sind in `ee2264ce` integriert. PWA 166 → 31 begründete Aufrufe, UX-Konzept 40 → 0. Die Pipeline-Stufe-1-Specs bleiben bei f-a05c103b.
+- PR #158 offen, CI grün. Zwei volle E2E-Läufe mit je 164/165; offen ist nur der schon auf `main` rote `pipeline-layout:chromium` (`B8B5E8F6`), siehe `docs/STATUS.md`.
+
 ## Checkpoint 12.12.2026 – Pipeline Stufe 2 (`76496935`, f-f083e891)
 
 - Vertrag, Server und PWA auf `k1/pipeline-stufe2`, PR #159 (Nachweise in `STATUS.md`).

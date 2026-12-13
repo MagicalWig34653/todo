@@ -3,6 +3,7 @@ import { signedInPage } from './support/session';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { waitForStableVisuals } from './support/visuals';
 
 // Needs a fresh backend database. Run on its own:
 //   npx playwright test e2e/repo-line-stability.spec.ts --project=chromium   (also --project=firefox / webkit)
@@ -112,7 +113,7 @@ for (const vp of [
 		// only shifts caused by later background refreshes count.
 		await page.request.post('/v1/tasks', { ...json, data: { projectID: project.id, title: 'Erste Karte' } });
 		await expect(page.getByTestId('cc-board').getByText('Erste Karte')).toBeVisible({ timeout: 15_000 });
-		await page.waitForTimeout(1_500);
+		await waitForStableVisuals(page);
 		await page.evaluate(() => {
 			const armedProbe = (window as unknown as { __probe: { armed: boolean; armedAt: number } }).__probe;
 			armedProbe.armedAt = performance.now();
@@ -125,10 +126,12 @@ for (const vp of [
 			i++;
 			await page.request.post('/v1/tasks', { ...json, data: { projectID: project.id, title: `Hintergrund ${i}` } });
 			if (i % 3 === 0) await page.request.put(`/v1/projects/${project.id}/sync`, { ...json, data: { repository: REPOS[i % REPOS.length] } });
+			// Deliberate real measurement cadence: background changes every two seconds over a 24-second probe.
 			await page.waitForTimeout(2_000);
 		}
 		// Let the last refresh settle.
-		await page.waitForTimeout(2_500);
+		await expect(page.getByTestId('cc-board').getByText(`Hintergrund ${i}`, { exact: true })).toBeVisible({ timeout: 15_000 });
+		await waitForStableVisuals(page);
 		const p = await probe();
 		console.log(`PROBE ${PHASE} ${test.info().project.name} ${vp.name}: ${JSON.stringify({ lsSupported: p.lsSupported, cls: Number(p.cls.toFixed(4)), shifts: p.shifts.length, loadingSeen: p.loadingSeen, mounts: p.mounts, jumps: p.jumps.length })}`);
 		console.log(`JUMPS ${vp.name}: ${JSON.stringify(p.jumps.slice(0, 10))}`);

@@ -4,6 +4,7 @@
 //   PHASE=vorher|nachher E2E_BASE_URL=http://localhost:$PORT npx playwright test zz-schritt2-bilder --project=chromium
 import { test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
+import { observeViewRequests, waitForView } from '../../design/ux-konzept/readiness';
 import { signedInPage } from './support/session';
 import { seedNow } from './support/nowSeed';
 
@@ -15,13 +16,14 @@ test('Schritt 2 Bilder', async ({ browser, playwright }) => {
 	test.setTimeout(600_000);
 	mkdirSync(OUT, { recursive: true });
 	const page = await signedInPage(browser, 'Demo Person');
+	observeViewRequests(page);
 	const ids = await seedNow(page, await playwright.request.newContext());
 	const p = ids.projects.todolino;
 	const passkey = ids.tasks.passkey;
 	// A description and labels so the rows and the card show real content.
 	const task = (await (await page.request.get(`/v1/tasks/${passkey}/context`)).json()).task;
 	await page.request.patch(`/v1/tasks/${passkey}`, { headers: { 'Content-Type': 'application/json' }, data: { version: task.version, description: 'Herkunft prüfen, Wiederholungsschutz und klare Meldungen bei abgelaufenen Anfragen.' } });
-	const shot = (name: string, device: string, scheme: string) => page.screenshot({ path: `${OUT}/${name}-${device}-${scheme}.jpg`, type: 'jpeg', quality: 70 });
+	const shot = (name: string, device: string, scheme: string) => page.screenshot({ path: `${OUT}/${name}-${device}-${scheme}.jpg`, animations: 'disabled', type: 'jpeg', quality: 70 });
 	const row = (pg: Page) => pg.getByTestId('task-item').filter({ hasText: 'Passkey-Anmeldung absichern' }).first();
 	for (const [device, viewport] of Object.entries(SIZES)) {
 		await page.setViewportSize(viewport);
@@ -31,7 +33,7 @@ test('Schritt 2 Bilder', async ({ browser, playwright }) => {
 			// 1 project list: the rows.
 			await page.goto(`/project/${p}/list`);
 			await row(page).waitFor();
-			await page.waitForTimeout(800);
+			await waitForView(page);
 			await row(page).scrollIntoViewIfNeeded();
 			await shot('projekt-liste', device, s);
 			// 2 row menu (new) / old row with "Details" opened (old task window).
@@ -41,22 +43,22 @@ test('Schritt 2 Bilder', async ({ browser, playwright }) => {
 			} else {
 				await row(page).getByRole('button', { name: /^Details/ }).click();
 			}
-			await page.waitForTimeout(600);
+			await waitForView(page);
 			await shot(PHASE === 'nachher' ? 'zeilenmenue' : 'aufgabe-details', device, s);
 			await page.keyboard.press('Escape');
 			// 3 card window, Übersicht.
 			await page.goto(`/project/${p}/list?card=task:${passkey}`);
 			await page.getByTestId('card-dialog').waitFor();
-			await page.waitForTimeout(1500);
+			await waitForView(page);
 			await shot('karte-uebersicht', device, s);
 			// 4 card window, Verlauf (old: Bericht).
 			await page.goto(`/project/${p}/list?card=task:${passkey}&tab=${PHASE === 'nachher' ? 'history' : 'report'}`);
 			await page.getByTestId('card-dialog').waitFor();
-			await page.waitForTimeout(1500);
+			await waitForView(page);
 			await shot('karte-verlauf', device, s);
 			// 5 planning list "Heute".
 			await page.goto('/upcoming');
-			await page.waitForTimeout(1500);
+			await waitForView(page);
 			await shot('anstehend', device, s);
 		}
 	}

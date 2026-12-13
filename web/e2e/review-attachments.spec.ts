@@ -5,6 +5,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { signedInPage } from './support/session';
 import { makePdf } from './support/pdf';
+import { waitForStableVisuals } from './support/visuals';
 
 // Card 4667F414: a review names the attachments to look at; the others stay reachable but folded away.
 // Against the real backend with a fresh database: scripts/web-check.sh review-attachments
@@ -245,7 +246,7 @@ for (const width of [390, 1280]) {
 			const phone = width === 390;
 			const size = phone ? 'handy' : 'computer';
 			const shot = async (scene: string) => {
-				await page.waitForTimeout(400);
+				await waitForStableVisuals(page);
 				await noOverflow();
 				await page.screenshot({ path: `${SHOTS}/${scene}-${size}-${name}.png` });
 			};

@@ -3,6 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { signedInPage } from './support/session';
+import { waitForStableVisuals } from './support/visuals';
 
 // Card 21CF716D: recurrence rules with several weekdays, "from completion" and a day of the month, set in the card detail
 // sidebar. Needs a fresh backend database (bootstrap happens here) and, for the persistence and successor tests, a backend
@@ -111,16 +112,16 @@ async function pictures(name: string) {
 	await reveal();
 	for (const scheme of ['light', 'dark'] as const) {
 		await page.emulateMedia({ colorScheme: scheme });
-		await page.waitForTimeout(300);
+		await waitForStableVisuals(page);
 		await page.screenshot({ path: join(SHOTS, `${name}-${scheme === 'light' ? 'hell' : 'dunkel'}.png`) });
 	}
 	await page.setViewportSize({ width: 390, height: 844 });
-	await page.waitForTimeout(300);
+	await waitForStableVisuals(page);
 	await reveal();
 	expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${name}: page scrolls sideways at 390 px`).toBe(true);
 	for (const scheme of ['light', 'dark'] as const) {
 		await page.emulateMedia({ colorScheme: scheme });
-		await page.waitForTimeout(300);
+		await waitForStableVisuals(page);
 		await page.screenshot({ path: join(SHOTS, `${name}-390-${scheme === 'light' ? 'hell' : 'dunkel'}.png`) });
 	}
 	await page.setViewportSize({ width: 1280, height: 900 });
@@ -278,8 +279,9 @@ test.describe('part 1', () => {
 		await expect.poll(() => held.held()).toBeGreaterThan(0); // the save is on its way: type now
 		await typeWithoutCommitting(interval, '3');
 		expect((await first).status()).toBe(200);
+		const adopted = page.waitForResponse((r) => r.request().method() === 'GET' && r.url().endsWith(`/v1/tasks/${id}/context`));
 		await held.release();
-		await page.waitForTimeout(300); // the answer is adopted now
+		await (await adopted).finished();
 		await expect(interval).toHaveValue('3');
 		await saving(() => interval.press('Tab'));
 		await expect.poll(async () => (await planning(id)).recurrence).toMatchObject({ frequency: 'daily', interval: 3 });
@@ -297,8 +299,9 @@ test.describe('part 1', () => {
 		await expect.poll(() => held.held()).toBeGreaterThan(0);
 		await typeWithoutCommitting(monthDay, '15');
 		expect((await first).status()).toBe(200);
+		const adopted = page.waitForResponse((r) => r.request().method() === 'GET' && r.url().endsWith(`/v1/tasks/${id}/context`));
 		await held.release();
-		await page.waitForTimeout(300); // the answer is adopted now
+		await (await adopted).finished();
 		await expect(monthDay).toHaveValue('15');
 		await saving(() => monthDay.press('Tab'));
 		await expect.poll(async () => (await planning(id)).recurrence?.frequency).toBe('monthly');
@@ -317,11 +320,13 @@ test.describe('part 1', () => {
 		const refreshed = page.waitForResponse((r) => r.request().method() === 'GET' && r.url().endsWith(`/v1/planning/tasks/${id}`));
 		await post('/v1/tasks', { projectID, title: 'Auffrischen ausloesen' }); // another change: the page's live refresh reads the planning again
 		await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-		await refreshed;
-		await page.waitForTimeout(300); // the refresh has read the old state and been merged
+		await (await refreshed).finished();
+		// The completed fetch is merged in microtasks before the next browser render.
+		await waitForStableVisuals(page);
+		const adopted = page.waitForResponse((r) => r.request().method() === 'GET' && r.url().endsWith(`/v1/tasks/${id}/context`));
 		await held.release();
 		await expect.poll(async () => (await planning(id)).recurrence?.weekdays ?? []).toEqual([1]);
-		await page.waitForTimeout(300); // the answer is adopted now
+		await (await adopted).finished();
 		await weekdays().getByRole('button', { name: 'Donnerstag' }).click();
 		if (backendKnowsFields) await expect.poll(async () => (await planning(id)).recurrence?.weekdays).toEqual([1, 4]);
 		await expect(dialog().getByText('zwischenzeitlich geändert')).toHaveCount(0);
@@ -376,9 +381,9 @@ test('a changed frequency drops the fields that no longer fit and keeps the basi
 test('Monday and Thursday are stored, shown after a reload and carried by the summary', async () => {
 	await openCard(ids.weekly);
 	await openEditor();
-	await frequency().selectOption('weekly');
-	await weekdays().getByRole('button', { name: 'Montag' }).click();
-	await weekdays().getByRole('button', { name: 'Donnerstag' }).click();
+	await saving(() => frequency().selectOption('weekly'));
+	await saving(() => weekdays().getByRole('button', { name: 'Montag' }).click());
+	await saving(() => weekdays().getByRole('button', { name: 'Donnerstag' }).click());
 	await expect.poll(async () => (await planning(ids.weekly)).recurrence?.weekdays).toEqual([1, 4]);
 	await expect(summary()).toHaveText('Wöchentlich · Mo, Do');
 	await pictures('wochentage-bearbeiten');

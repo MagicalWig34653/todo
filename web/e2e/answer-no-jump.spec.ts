@@ -44,27 +44,33 @@ async function upperAndLower(a: Locator, b: Locator): Promise<[Locator, Locator]
 	return ya < yb ? [a, b] : [b, a];
 }
 
-/** Records the watched card's top edge on every frame and every layout shift, from now on for `ms`. */
+/** Samples the card's position for `ms` and keeps the layout-shift observer open for a final 200 ms. */
 async function record(watched: Locator, ms = 2500) {
 	await watched.evaluate((el, ms) => {
-		const w = window as unknown as { __tops: number[]; __shifts: { value: number; recent: boolean }[] };
+		const w = window as unknown as { __recordingDone: boolean; __tops: number[]; __shifts: { value: number; recent: boolean }[] };
+		w.__recordingDone = false;
 		w.__tops = [];
 		w.__shifts = [];
-		new PerformanceObserver((list) => {
+		const shifts = new PerformanceObserver((list) => {
 			for (const e of list.getEntries() as unknown as { value: number; hadRecentInput: boolean }[]) w.__shifts.push({ value: e.value, recent: e.hadRecentInput });
-		}).observe({ type: 'layout-shift' });
+		});
+		shifts.observe({ type: 'layout-shift' });
 		const t0 = performance.now();
 		const step = () => {
 			w.__tops.push(el.getBoundingClientRect().top);
 			if (performance.now() - t0 < ms) requestAnimationFrame(step);
 		};
 		requestAnimationFrame(step);
+		setTimeout(() => {
+			shifts.disconnect();
+			w.__recordingDone = true;
+		}, ms + 200);
 	}, ms);
 }
 async function movement() {
-	await page.waitForTimeout(2700);
+	await page.waitForFunction(() => (window as unknown as { __recordingDone: boolean }).__recordingDone);
 	const { tops, shifts } = await page.evaluate(() => {
-		const w = window as unknown as { __tops: number[]; __shifts: { value: number; recent: boolean }[] };
+		const w = window as unknown as { __recordingDone: boolean; __tops: number[]; __shifts: { value: number; recent: boolean }[] };
 		return { tops: w.__tops, shifts: w.__shifts };
 	});
 	const steps = tops.slice(1).map((y, i) => Math.abs(y - tops[i]));

@@ -129,16 +129,18 @@ test('admin anonymizes B: irreversible, name replaced, no actions left', async (
 test('accounts stay sorted whichever panel receives the account list last', async () => {
 	// Any server order, and the second request (the assistant panel's) answers last.
 	let calls = 0;
+	let completed = 0;
 	await a.route('**/v1/admin/users', async (route) => {
 		const nth = ++calls;
 		const res = await route.fetch();
 		const body = (await res.json()) as unknown[];
 		if (nth > 1) await new Promise((done) => setTimeout(done, 700));
 		await route.fulfill({ response: res, json: body.reverse() });
+		completed++;
 	});
 	await a.reload();
 	await expect.poll(() => calls).toBeGreaterThan(1);
-	await a.waitForTimeout(1200);
+	await expect.poll(() => completed, { message: "both account list responses completed" }).toBeGreaterThan(1);
 	const rows = a.getByTestId('admin-accounts').locator('[data-testid^="admin-account-"]');
 	await expect(rows).toContainText(['Anna Admin', 'Cleo Selbst']);
 	await a.unroute('**/v1/admin/users');

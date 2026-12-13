@@ -69,7 +69,8 @@ test('notifications card: push status, test button and result per device', async
 	await page.goto('/settings/notifications');
 	await expect(page.getByTestId('notify-device')).toHaveCount(1);
 	await expect(page.getByTestId('notify-device')).not.toContainText('abab');
-	await page.waitForTimeout(10_500); // rate limit: one test per 10 s
+	// Real server-clock rate limit: one test per 10 s, with no readiness endpoint; the browser clock cannot advance it.
+	await page.waitForTimeout(10_500);
 	await page.getByTestId('push-test').click();
 	// Apple is not reachable with a fake key: the device is reported as failed, never with its token.
 	await expect(page.getByTestId('push-test-device')).toHaveAttribute('data-result', /failed|revoked/, { timeout: 40_000 });

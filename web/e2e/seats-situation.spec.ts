@@ -76,6 +76,7 @@ function report(): Obj {
 
 let lastPut = 0;
 async function publish(r: unknown) {
+	// Real server rate-limit window; the browser clock cannot advance it.
 	await lino.waitForTimeout(Math.max(0, lastPut + 5_200 - Date.now()));
 	const res = await lino.request.put('/v1/seats', { ...json, data: r });
 	expect(res.status(), await res.text()).toBe(200);
