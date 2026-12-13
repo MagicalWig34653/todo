@@ -80,8 +80,10 @@ export function matches(f: OverviewFilter, c: Facts, ctx: Context): boolean {
 	return true;
 }
 
+export type DetailKind = 'who' | 'label' | 'text';
 /** Responsibility of people, labels and the text search need data that does not come with the card (`GET /tasks`). */
-export const needsDetails = (f: OverviewFilter): boolean => (!!f.who && f.who.kind !== 'agent') || !!f.labelID || !!needle(f);
+export const detailKinds = (f: OverviewFilter): DetailKind[] => [...(f.who && f.who.kind !== 'agent' ? (['who'] as const) : []), ...(f.labelID ? (['label'] as const) : []), ...(needle(f) ? (['text'] as const) : [])];
+export const needsDetails = (f: OverviewFilter): boolean => detailKinds(f).length > 0;
 export const needsMilestones = (f: OverviewFilter): boolean => !!f.milestoneID;
 
 // MARK: link (query parameters of /project/<id>/overview)

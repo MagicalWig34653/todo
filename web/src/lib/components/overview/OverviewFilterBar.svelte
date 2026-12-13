@@ -6,6 +6,7 @@
 	import {
 		DUE_KINDS,
 		STATUS_KINDS,
+		detailKinds,
 		filterFromCriteria,
 		isActive,
 		savableCriteria,
@@ -21,6 +22,7 @@
 	import Popover from '../app/Popover.svelte';
 	import Bookmark from '@lucide/svelte/icons/bookmark';
 	import SearchIcon from '@lucide/svelte/icons/search';
+	import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
 	import X from '@lucide/svelte/icons/x';
 
 	/**
@@ -41,7 +43,7 @@
 		/** Text under the bar when not all cards of the project were loaded. */
 		incomplete: string | null;
 		onchange: (f: OverviewFilter) => void;
-		onretry: (what: 'details' | 'milestones' | 'meta') => void;
+		onretry: (what: 'details' | 'milestones' | 'meta' | 'people') => void;
 	}
 	let { projectID, filter, data, cards, count, waiting, incomplete, onchange, onretry }: Props = $props();
 
@@ -53,6 +55,19 @@
 		const chosen = filter.labelID && !list.some((l) => l.id === filter.labelID) ? workspace.labels.find((l) => l.id === filter.labelID) : undefined;
 		return chosen ? [...list, chosen] : list;
 	});
+
+	/** What the details line is about: only what the active filter needs ("die Zuständigkeit und die Suche"). */
+	const detailsWhat = $derived.by(() => {
+		const parts = detailKinds(filter).map((k) => t(`of.details.${k}` as MessageKey));
+		return parts.length > 1 ? `${parts.slice(0, -1).join(', ')}${t('of.details.and')}${parts[parts.length - 1]}` : (parts[0] ?? '');
+	});
+	const peopleState = $derived(data.peopleState(projectID));
+	// A link can name a label or milestone that was deleted since: the menus say so instead of staying empty.
+	const labelMissing = $derived(!!filter.labelID && data.meta === 'ready' && !workspace.labels.some((l) => l.id === filter.labelID));
+	const milestoneMissing = $derived(!!filter.milestoneID && data.milestonesState === 'ready' && !data.milestones.some((m) => m.milestone.id === filter.milestoneID));
+	/** Phone: the five menus fold away so the first screen shows the count and the cards. */
+	let filtersOpen = $state(false);
+	const menusActive = $derived([filter.who, filter.status, filter.labelID, filter.milestoneID, filter.due].filter(Boolean).length);
 
 	const whoValue = $derived(!filter.who ? '' : filter.who.kind === 'me' ? 'me' : filter.who.kind === 'nobody' ? 'none' : filter.who.kind === 'person' ? `p:${filter.who.id}` : `a:${filter.who.name}`);
 	function whoOf(v: string): Who | undefined {
@@ -97,7 +112,8 @@
 </script>
 
 <div class="flex flex-col gap-2" data-testid="of-bar" role="search" aria-label={t('of.bar')}>
-	<div class="relative max-w-md">
+	<div class="order-1 flex items-center gap-2">
+	<div class="relative max-w-md min-w-0 flex-1">
 		<SearchIcon class="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" aria-hidden="true" />
 		<Input
 			type="search"
@@ -114,8 +130,19 @@
 			data-testid="of-search"
 		/>
 	</div>
+	<Button
+		variant="outline"
+		class="sm:hidden"
+		aria-expanded={filtersOpen}
+		aria-controls="of-menus"
+		onclick={() => (filtersOpen = !filtersOpen)}
+		data-testid="of-filters-toggle"
+	>
+		<SlidersHorizontal aria-hidden="true" />{t('of.filters')}{#if menusActive}<span class="bg-primary text-primary-foreground rounded-full px-1.5 text-xs">{menusActive}</span>{/if}
+	</Button>
+	</div>
 
-	<div class="flex flex-wrap items-end gap-x-3 gap-y-2">
+	<div id="of-menus" class="order-3 flex-wrap items-end gap-x-3 gap-y-2 sm:order-2 sm:flex {filtersOpen ? 'flex' : 'hidden'}">
 		<label class="flex min-w-[8.5rem] flex-1 basis-[8.5rem] flex-col gap-1 text-xs font-medium sm:max-w-44 sm:flex-none sm:basis-auto">
 			{t('of.who')}
 			<Select value={whoValue} onchange={(e) => change({ who: whoOf(e.currentTarget.value) })} aria-label={t('of.who')} data-testid="of-who">
@@ -126,6 +153,11 @@
 					<optgroup label={t('of.who.people')}>
 						{#each people as p (p.id)}<option value="p:{p.id}">{p.name}</option>{/each}
 					</optgroup>
+				{/if}
+				{#if peopleState === 'loading'}
+					<option value="" disabled>{t('of.people.loading')}</option>
+				{:else if peopleState === 'error'}
+					<option value="" disabled>{t('of.people.failed')}</option>
 				{/if}
 				{#if agents.length}
 					<optgroup label={t('of.who.agents')}>
@@ -149,6 +181,7 @@
 			<Select value={filter.labelID ?? ''} onchange={(e) => change({ labelID: e.currentTarget.value || undefined })} aria-label={t('of.label')} data-testid="of-label">
 				<option value="">{t('of.all')}</option>
 				{#each labels as l (l.id)}<option value={l.id}>{l.name}</option>{/each}
+				{#if labelMissing}<option value={filter.labelID}>{t('of.missing.option')}</option>{/if}
 			</Select>
 		</label>
 		<label class="flex min-w-[8.5rem] flex-1 basis-[8.5rem] flex-col gap-1 text-xs font-medium sm:max-w-44 sm:flex-none sm:basis-auto">
@@ -157,6 +190,7 @@
 				<option value="">{t('of.all')}</option>
 				{#if data.milestonesState === 'ready'}
 					{#each data.milestones as m (m.milestone.id)}<option value={m.milestone.id}>{m.milestone.title}</option>{/each}
+					{#if milestoneMissing}<option value={filter.milestoneID}>{t('of.missing.option')}</option>{/if}
 				{:else if filter.milestoneID}
 					<option value={filter.milestoneID}>{chosenMilestone?.title ?? t('of.milestone')}</option>
 				{/if}
@@ -172,7 +206,7 @@
 		</label>
 	</div>
 
-	<div class="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+	<div class="order-2 flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1 text-sm sm:order-3">
 		<span aria-live="polite" class="contents">
 			{#if active && count !== null}<span class="font-medium" data-testid="of-count">{t('of.count', { count })}</span>{/if}
 		</span>
@@ -246,20 +280,42 @@
 	</div>
 
 	{#if waiting === 'milestones'}
-		<div class="flex flex-wrap items-center gap-2 text-sm" role={data.milestonesState === 'error' ? 'alert' : 'status'} data-testid="of-milestone-state">
+		<div class="order-4 flex flex-wrap items-center gap-2 text-sm" role={data.milestonesState === 'error' ? 'alert' : 'status'} data-testid="of-milestone-state">
 			<span>{milestoneHint}</span>
 			{#if data.milestonesState === 'error'}<Button size="sm" variant="outline" onclick={() => onretry('milestones')}>{t('common.retry')}</Button>{/if}
 		</div>
 	{:else if waiting === 'details'}
-		<div class="flex flex-wrap items-center gap-2 text-sm" role={data.detailsFor(filter) === 'error' ? 'alert' : 'status'} data-testid="of-details-state">
-			<span>{data.detailsFor(filter) === 'error' ? t('of.details.failed') : t('of.details.loading')}</span>
+		<div class="order-4 flex flex-wrap items-center gap-2 text-sm" role={data.detailsFor(filter) === 'error' ? 'alert' : 'status'} data-testid="of-details-state">
+			<span>{data.detailsFor(filter) === 'error' ? t('of.details.failed', { what: detailsWhat }) : t('of.details.loading', { what: detailsWhat })}</span>
 			{#if data.detailsFor(filter) === 'error'}<Button size="sm" variant="outline" onclick={() => onretry('details')}>{t('common.retry')}</Button>{/if}
 		</div>
 	{:else if data.milestonesState === 'error'}
-		<div class="flex flex-wrap items-center gap-2 text-sm" role="alert" data-testid="of-milestone-state">
+		<div class="order-4 flex flex-wrap items-center gap-2 text-sm" role="alert" data-testid="of-milestone-state">
 			<span>{t('of.milestones.failed')}</span>
 			<Button size="sm" variant="outline" onclick={() => onretry('milestones')}>{t('common.retry')}</Button>
 		</div>
 	{/if}
-	{#if incomplete && active}<p class="text-muted-foreground text-xs" data-testid="of-incomplete">{incomplete}</p>{/if}
+	{#if peopleState === 'error'}
+		<div class="order-4 flex flex-wrap items-center gap-2 text-sm" role="alert" data-testid="of-people-state">
+			<span>{t('of.people.failed')}</span>
+			<Button size="sm" variant="outline" onclick={() => onretry('people')}>{t('common.retry')}</Button>
+		</div>
+	{/if}
+	{#if labelMissing || milestoneMissing}
+		<div class="order-4 flex flex-col items-start gap-1 text-sm" role="status" data-testid="of-missing">
+			{#if labelMissing}
+				<div class="flex flex-wrap items-center gap-2">
+					<span>{t('of.missing.label')}</span>
+					<Button size="sm" variant="outline" onclick={() => change({ labelID: undefined })}>{t('of.missing.remove')}</Button>
+				</div>
+			{/if}
+			{#if milestoneMissing}
+				<div class="flex flex-wrap items-center gap-2">
+					<span>{t('of.missing.milestone')}</span>
+					<Button size="sm" variant="outline" onclick={() => change({ milestoneID: undefined })}>{t('of.missing.remove')}</Button>
+				</div>
+			{/if}
+		</div>
+	{/if}
+	{#if incomplete && active}<p class="order-4 text-muted-foreground text-xs" data-testid="of-incomplete">{incomplete}</p>{/if}
 </div>
