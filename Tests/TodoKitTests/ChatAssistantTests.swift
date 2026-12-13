@@ -256,6 +256,28 @@ final class ChatAssistantTests: XCTestCase, @unchecked Sendable {
         XCTAssertEqual(ChatAssistant.scrub("(/etc) ../geheim\nfertig", 500), "… …\nfertig")
     }
 
+    /// Abnahme f-bf2c2548, finding 1: a letter can carry any number of accents, so a limit in characters bounds nothing.
+    func testStackedAccentsDoNotStallScrubOrFilter() {
+        let text = String(repeating: "a" + String(repeating: "\u{301}", count: 120), count: 1000)
+        XCTAssertEqual(text.count, 1000)
+        var start = Date()
+        _ = ChatAssistant.scrub(text, 500)
+        XCTAssertLessThan(Date().timeIntervalSince(start), 1, "scrub")
+        start = Date()
+        XCTAssertFalse(ChatAssistant.isClean(text), "too long to search, so not passed on")
+        XCTAssertLessThan(Date().timeIntervalSince(start), 1, "isClean")
+    }
+
+    /// The cut inside such a word leaves no half address behind.
+    func testNoHalfAddressAtTheCutOfAnAccentedWord() {
+        let accented = String(repeating: "a" + String(repeating: "\u{301}", count: 98), count: 10)
+        let text = accented + "-anna@example.com"
+        XCTAssertEqual(text.unicodeScalars.prefix(1000).count, 1000)
+        let sent = ChatAssistant.scrub(text, 500)
+        XCTAssertFalse(sent.contains("anna"), sent)
+        XCTAssertEqual(ChatAssistant.scrub("https://intern.example.com/x " + text, 500), "… …")
+    }
+
     /// Nit 4: dates are German local time, so a note shortly after midnight carries today's date.
     func testActivityDatesAreGermanLocalTime() async throws {
         let (f, _) = try await fixture()
