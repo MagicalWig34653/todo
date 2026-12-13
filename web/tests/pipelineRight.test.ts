@@ -88,3 +88,19 @@ describe('cards in versions', () => {
 		expect(versionCards(releases, ['t-2']).map((card) => card.title)).toEqual(['Ohne Nummer', 'Alt']);
 	});
 });
+
+describe('head numbers of versions', () => {
+	const base = { seats: [], updatedAt: '2026-12-13T00:00:00Z' } as unknown as SeatsSnapshot;
+	const published = { version: '0.8.2', state: 'published' as const, cards: [{ card: 'Alt' }] };
+
+	it('counts a version that is still collecting or a draft as running, once per project', () => {
+		for (const state of ['collecting', 'draft'] as const) {
+			const items = pipelineItems({ ...base, releases: [{ project: 'Todolino', published, pending: { version: '0.9.0', state, cards: [{ card: 'Neu' }] } }] }, null);
+			expect(items.map((item) => [item.stage, item.status, item.title])).toEqual([['release', 'working', '0.9.0']]);
+		}
+	});
+
+	it('does not count a published version: it stays reported for good', () => {
+		expect(pipelineItems({ ...base, releases: [{ project: 'Todolino', published }] }, null)).toEqual([]);
+	});
+});

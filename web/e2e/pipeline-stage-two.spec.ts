@@ -96,8 +96,8 @@ test('a real task travels the whole pipeline: gate, way back, package and what r
 	await expect(stage('use')).toContainText('Läuft bei dir');
 	await expect(stage('use')).toContainText('Version 0.8.2');
 
-	const testTrail = [{ station: 'work', at: ago(200) }, { station: 'test', at: ago(90) }];
-	await report([{ ...task, id: 'q', type: 'rechenlauf', since: ago(90), reason: 'Die Tests laufen in GitHub Actions.' }], { releases, deployments: [running] });
+	const testTrail = [{ station: 'work', at: ago(200) }, { station: 'test', at: ago(150) }];
+	await report([{ ...task, id: 'q', type: 'rechenlauf', since: ago(150), reason: 'Die Tests laufen in GitHub Actions.' }], { releases, deployments: [running] });
 	await expect(stage('test')).toContainText('1 Lauf', { timeout: 15_000 });
 
 	// At the gate, round 1: closed, and since hours nothing happens there.
@@ -180,6 +180,9 @@ test('a real task travels the whole pipeline: gate, way back, package and what r
 	await report([], { deployments: [running], releases: [{ project: 'Todolino', projectID: project, published, pending: { version: '0.9.0', state: 'draft', since: ago(1), cards } }] });
 	await expect(stage('release')).toContainText(/Entwurf 0\.9\.0 · seit .* · 2 Karten/, { timeout: 15_000 });
 	await expect(pipeline.getByText('Gerade ist nichts unterwegs.')).toHaveCount(0);
+	// The collecting version is under way: the head counts it (approved prototype).
+	await expect(pipeline.getByTestId('pipeline-count-total')).toHaveAttribute('data-count', '1');
+	await expect(pipeline.getByTestId('pipeline-count-working')).toHaveAttribute('data-count', '1');
 	await views(owner, '4-version-sammelt');
 	const search = pipeline.getByRole('searchbox', { name: 'Karte suchen' });
 	await search.fill('Wochenansicht');
@@ -206,7 +209,7 @@ test('a real task travels the whole pipeline: gate, way back, package and what r
 	await views(owner, '5-paket-du-bist-dran');
 
 	// It runs at you: the version changes, ring and check.
-	await report([{ ...other, id: 'o', type: 'folge', since: ago(1) }], { releases: [next], deployments: [{ ...running, version: '0.9.0', since: ago(0) }] });
+	await report([], { releases: [next], deployments: [{ ...running, version: '0.9.0', since: ago(0) }] });
 	await expect(stage('use')).toContainText('Version 0.9.0', { timeout: 15_000 });
 	await expect(stage('use')).not.toContainText('Du bist dran');
 	await expect.poll(seen).toContain('landed');

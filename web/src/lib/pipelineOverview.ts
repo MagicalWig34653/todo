@@ -69,14 +69,15 @@ export function pipelineItems(snapshot: SeatsSnapshot | null, userID: string | n
 			ref: queue.taskID ? { type: 'task', id: queue.taskID } : null, queue, rework: queue.rework
 		});
 	}
-	// A version or a deployment is an entry of its own only when it hangs or somebody has to act; otherwise the station just shows it.
+	// A version counts while it collects, is a draft or hangs (a published one stays reported for good); a deployment only
+	// when it hangs or somebody has to act.
 	for (const release of snapshot.releases ?? []) {
-		if (!release.stuck) continue;
+		if (!release.stuck && !release.pending) continue;
 		const id = `release:${release.projectID ?? release.project}`;
 		items.set(id, {
-			id, stage: 'release', status: 'stuck', mine: false, project: release.project,
+			id, stage: 'release', status: release.stuck ? 'stuck' : 'working', mine: false, project: release.project,
 			title: release.pending?.version ?? release.published?.version ?? '',
-			activity: release.stuck.reason, at: release.stuck.since, ref: null, release
+			activity: release.stuck?.reason ?? '', at: release.stuck?.since ?? release.pending?.since, ref: null, release
 		});
 	}
 	for (const deployment of snapshot.deployments ?? []) {
