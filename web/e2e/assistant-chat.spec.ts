@@ -356,3 +356,29 @@ test('at the limit every message is handed over and the writer sees it', async (
 	const status = await (await page.request.get('/v1/admin/assistant')).json();
 	expect(status).toMatchObject({ limitReached: true, reason: 'limit_reached', forwarded: 2, answered: 4 });
 });
+
+// Card ED91263D: a general question on an empty card is answered from the project's state, and the admin page says why
+// other messages were not answered.
+test('"Wie läuft das Projekt?" on an empty card is answered; the admin page names the reasons', async () => {
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await page.goto('/settings/admin-claude-api');
+	const recent = page.getByTestId('assistant-recent');
+	await expect(recent).toContainText('Das Monatslimit war erreicht.');
+	await expect(recent).toContainText('In Karte und Projektstand stand keine sichere Antwort');
+	await expect(recent).toContainText('Assistent E2E');
+	// Back under the limit.
+	await page.getByTestId('assistant-limit').fill('50');
+	await page.getByTestId('assistant-save').click();
+	await expect(page.getByTestId('assistant-saved')).toHaveText('Gespeichert.', { timeout: 15_000 });
+	const task = await (await page.request.post('/v1/tasks', { ...json, data: { projectID, title: 'Leere Karte' } })).json();
+	await send('Wie läuft das Projekt?', task.id);
+	await page.goto(`/for-you?card=task:${task.id}`);
+	const answer = page.getByTestId('card-dialog').getByText(/^Offen sind 2 Karten, in Arbeit 0, in Abnahme 0\. Letzte Aktivität am \d\d\.\d\d\. Offene Fragen: 0\.$/);
+	await expect(answer).toBeVisible({ timeout: 20_000 });
+	for (const w of [390, 1280]) for (const s of ['light', 'dark'] as const) await shot('assistant-project-status', w, s, 'Offen sind');
+	await page.goto('/settings/admin-claude-api');
+	await expect(recent).toBeVisible();
+	const doc = await page.evaluate(() => ({ w: document.documentElement.scrollWidth, inner: window.innerWidth }));
+	expect(doc.w).toBeLessThanOrEqual(doc.inner);
+	for (const w of [390, 1280]) for (const s of ['light', 'dark'] as const) await shot('assistant-reasons', w, s);
+});

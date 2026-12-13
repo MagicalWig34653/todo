@@ -204,6 +204,16 @@ final class ChatAssistantTests: XCTestCase, @unchecked Sendable {
         XCTAssertFalse(try XCTUnwrap(fake.inputs.first).contains("Export als PDF"))
     }
 
+    func testStatusNamesTheReasonOfMessagesTheServerDidNotAnswer() async throws {
+        let (f, _) = try await fixture(responses: [FakeAnthropic.reply(model: "claude-haiku-5-5", art: "brain")])
+        defer { Task { await f.test.shutdown() } }
+        let id = try await personMessage(f, "Bitte baue das um.")
+        _ = await ChatAssistant.handle(commentID: id, app: f.app)
+        let status = try await ChatAssistant.status(app: f.app, db: f.app.db)
+        XCTAssertEqual(status.recentForwarded.map(\.reason), ["model"])
+        XCTAssertEqual(status.recentForwarded.first?.project, "Todolino")
+    }
+
     // MARK: Answers
 
     func testSimpleQuestionIsAnsweredWithHaikuAndCachedSystemPrompt() async throws {

@@ -4,6 +4,7 @@
 Usage: python3 -I scripts/anthropic-mock.py <port> <expected key>     (listens on 127.0.0.1 only)
 
 Answers POST /v1/messages deterministically from the new chat message (field neue_nachricht.text of the user turn):
+  "Wie läuft das Projekt?" -> a summary built from projektstand, art brain without it
   contains "unklar"    -> art brain (the server stays silent, the message stays for the brain)
   contains "schwierig" -> Haiku says art schwierig, Sonnet answers
   contains "teuer"     -> answer that reports 8.2 million input tokens (0.82 $ at the Haiku price, pushes a 1 $ limit past 80 %)
@@ -62,6 +63,16 @@ class Handler(BaseHTTPRequestHandler):
             text = context["neue_nachricht"]["text"].lower()
         except (KeyError, IndexError, ValueError, TypeError):
             return self.send(400, {"type": "error", "error": {"type": "invalid_request_error", "message": "context"}})
+        if "wie läuft das projekt" in text:
+            status = context.get("projektstand")
+            if not status:
+                return self.send(200, reply(model, "brain", ""))
+            count = status["anzahl_karten"]
+            last = (status["letzte_aktivitaet"] or [{"datum": ""}])[0]["datum"]
+            day = f"{last[8:10]}.{last[5:7]}." if last else "keine"
+            return self.send(200, reply(model, "antwort",
+                f"Offen sind {count['offen']} Karten, in Arbeit {count['in_arbeit']}, in Abnahme {count['in_abnahme']}. "
+                f"Letzte Aktivität am {day} Offene Fragen: {status['anzahl_offene_fragen']}."))
         if "unklar" in text:
             return self.send(200, reply(model, "brain", ""))
         if "schwierig" in text:
