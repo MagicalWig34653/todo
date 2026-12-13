@@ -64,6 +64,13 @@ final class DeletionBundleTests: XCTestCase {
         try await Attachment.find(UUID(uuidString: id), on: f.test.app.db)?.status
     }
 
+    /// Pretends the request was made `minutes` ago (the bundle window is about requests close in time).
+    private func backdate(_ f: OAuthFixture, attachmentID: String, minutes: Double) async throws {
+        let rows = try await ActionRequest.query(on: f.test.app.db).filter(\.$tool == "delete_attachment").all()
+        let row = try XCTUnwrap(rows.first { $0.args["attachmentID"] == attachmentID })
+        try await ActionRequest.query(on: f.test.app.db).filter(\.$id == row.requireID()).set(\.$createdAt, to: Date().addingTimeInterval(-minutes * 60)).update()
+    }
+
     func testBundledToolAsksOnceForSeveralAttachmentsAndDeletesNothing() async throws {
         try await fixture { f, access in
             let task = try await makeTask(f, "Startseite")
@@ -113,6 +120,7 @@ final class DeletionBundleTests: XCTestCase {
             let other = try await makeTask(f, "Impressum")
             let lone = try await attachments(f, other, 1)
             _ = try await call(f, "delete_attachment", ["attachmentID": lone[0]], access)
+            try await backdate(f, attachmentID: lone[0], minutes: 60)
             let feed = try await bundles(f)
             XCTAssertEqual(feed.bundles.count, 1)
             let bundle = try XCTUnwrap(feed.bundles.first)
@@ -195,6 +203,46 @@ final class DeletionBundleTests: XCTestCase {
                 let r = try await f.test.json(.POST, "/v1/action-requests/decide", body, token: f.session)
                 XCTAssertEqual(r.status, .badRequest)
             }
+        }
+    }
+
+    /// Goal 2 (Lino 6.12.): similar requests of one connection in a short time are ONE entry, whatever the card.
+    func testRequestsOnSeveralCardsInShortTimeAreOneBundle() async throws {
+        try await fixture { f, access in
+            var all: [String] = []
+            var titles = Set<String>()
+            for (title, n) in [("Startseite", 25), ("Impressum", 14), ("Kontakt", 10)] {
+                titles.insert(title)
+                let ids = try await attachments(f, try await makeTask(f, title), n)
+                all += ids
+                for id in ids { _ = try await call(f, "delete_attachment", ["attachmentID": id], access) }
+            }
+            XCTAssertEqual(all.count, 49)
+            let feed = try await bundles(f)
+            XCTAssertEqual(feed.bundles.count, 1)
+            XCTAssertTrue(feed.singles.isEmpty)
+            let bundle = try XCTUnwrap(feed.bundles.first)
+            XCTAssertEqual(bundle["count"] as? Int, 49)
+            XCTAssertEqual(bundle["taskCount"] as? Int, 3)
+            let items = try XCTUnwrap(bundle["items"] as? [[String: Any]])
+            XCTAssertEqual(Set(items.compactMap { $0["taskTitle"] as? String }), titles)
+            let cc = try await f.test.json(.GET, "/v1/command-center", token: f.session)
+            XCTAssertEqual((cc.body?["summary"] as? [String: Any])?["pendingConfirmations"] as? Int, 1)
+            // One decision for all 49, across the cards.
+            let results = try await decide(f, "confirm", items.compactMap { $0["id"] as? String })
+            XCTAssertEqual(results.compactMap { $0["state"] as? String }, Array(repeating: "executed", count: 49))
+        }
+    }
+
+    func testRequestsFarApartStayInSeparateBundles() async throws {
+        try await fixture { f, access in
+            let a = try await attachments(f, try await makeTask(f, "Alt"), 2)
+            let b = try await attachments(f, try await makeTask(f, "Neu"), 2)
+            for id in a + b { _ = try await call(f, "delete_attachment", ["attachmentID": id], access) }
+            for id in a { try await backdate(f, attachmentID: id, minutes: 120) }
+            let feed = try await bundles(f)
+            XCTAssertEqual(feed.bundles.count, 2)
+            XCTAssertEqual(Set(feed.bundles.compactMap { $0["taskCount"] as? Int }), [1])
         }
     }
 }
