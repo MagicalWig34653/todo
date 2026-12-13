@@ -655,3 +655,13 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Server und PWA rechnen kein Stationsurteil aus Zeiten. Stau kommt aus einem hängenden Eintrag (`stuck`) oder aus `jams` des Orchestrators.
 - Kopfzahlen rechts (Abnahme f-f083e891, wie im freigegebenen Prototyp): eine sammelnde Version oder ein Entwurf zählt als „läuft“, mit Stau als „hängt“; ein Einsatz nur, wenn er hängt oder jemand den nächsten Schritt hat. Eine veröffentlichte Version zählt nicht, weil der Orchestrator sie dauerhaft meldet. Links zählen Karten, rechts Versionen.
 - `station` gilt nur an Einträgen vom Typ `pruefung`. Die Version in `contracts/oauth-mcp.yaml` bleibt unverändert, weil sich dort kein Vertrag ändert.
+
+## Ein Fehler im Nachladen erreicht jeden Aufrufer (13.12.2026, Karte C1A4A15C)
+
+- Entscheidung: Keine zweite Lösung aus PR #65 (verdrängter Aufruf wirft). „Für dich“ lädt seit `c08b02ae` nur einmal zur Zeit; wer währenddessen ruft, bekommt dasselbe Ergebnis samt Fehler.
+- Grund: Löst den Flake `assignment.spec.ts` „a failing "Für mich" …“ schon. Der Test hält das Nachladen fest und wäre mit dem alten Stand rot.
+
+## Rote Knöpfe: `dark:text-white` mitsetzen (13.12.2026, Karte 2A6C8D83)
+
+- Entscheidung: Wer die Variante `destructive` mit eigenem vollem Rot überschreibt, setzt auch `dark:text-white`.
+- Grund: `dark:text-destructive` der Variante überlebt ein bloßes `text-white` (2,89:1).

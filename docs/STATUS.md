@@ -9,6 +9,12 @@
 - Nacharbeit nach der Abnahme (12./13.12.): Stau auch an Bereit, Test und Abnahme gelb; Karten in einer Version zählen nicht als „nichts unterwegs“ und sind über die Suche auffindbar; Rückweg am Handy hinter „Im Einsatz“ mit eigener Randspur; die CI prüft die Pipeline jetzt im Browser.
 - Offen: Der Orchestrator muss die neuen Felder melden (nicht Teil dieses Repos); bis dahin bleibt die rechte Hälfte grau. Mitgliedersicht ist Stufe 3.
 
+## 13.12.2026: Deploy-Reiter dunkel und Flake „Für mich“ (Karten `2A6C8D83`, `C1A4A15C`)
+
+- `2A6C8D83`: Farbfehler, Messung richtig. Im dunklen Modus stand `dark:text-destructive` auf `red-800` (2,89:1), jetzt weiß (8,36:1). Gilt auch für „synchronisieren“ auf Produktivzielen.
+- `C1A4A15C`: Ursache war das verdrängte Nachladen; behoben auf main durch `c08b02ae` (ein Ladevorgang zur Zeit). Der Test hält das Nachladen jetzt fest: mit dem alten Ladestand 2/2 rot. PR #65 ist damit überholt.
+- Deploy-E2E auf dem Mac (Colima): `E2E_SFTP_IMAGE=atmoz/sftp:latest`.
+- Offen: `assignment.spec.ts` „the shortcut "Jetzt" counts …“ (Zeile 280) lokal 1 von 20 rot, anderer Test, Ursache nicht untersucht.
 
 ## 12.12.2026: Pipeline Stufe 1, PWA (`B8B5E8F6`, f-a05c103b)
 

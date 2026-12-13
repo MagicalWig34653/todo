@@ -12,6 +12,8 @@ backend_port="${BACKEND_PORT:-29438}"
 github_port="${E2E_GITHUB_PORT:-29439}"
 native="${E2E_NATIVE:-.build/debug/App}"
 image="${E2E_IMAGE:-}"
+# Apple Silicon with Colima: the sshd of atmoz/sftp:alpine dies under Rosetta (seccomp); use E2E_SFTP_IMAGE=atmoz/sftp:latest.
+sftp_image="${E2E_SFTP_IMAGE:-atmoz/sftp:alpine}"
 if [ -n "$image" ]; then port="$backend_port"; fi
 backend_pid=
 github_pid=
@@ -39,7 +41,7 @@ for own_port in "$port" "$backend_port" "$github_port"; do
 done
 owned_volume="$(docker volume create "$volume")"
 owned_sftp="$(docker run --platform linux/amd64 -d --name "$sftp" -p '127.0.0.1::22' -v "$volume:/home/deploy/site" \
-  atmoz/sftp:alpine 'deploy:local-e2e-password:1001::site')"
+  "$sftp_image" 'deploy:local-e2e-password:1001::site')"
 sftp_port="$(docker port "$sftp" 22/tcp | cut -d: -f2)"
 for _ in $(seq 1 30); do
   ssh-keyscan -T 2 -p "$sftp_port" 127.0.0.1 >/dev/null 2>&1 && break
