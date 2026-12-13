@@ -1,6 +1,7 @@
 // German UI strings. Components must only reference keys, never literal text.
 import { deNotify } from './de-notify.js';
 import { deAssign } from './de-assign.js';
+import { deOverviewFilter } from './de-overview-filter.js';
 import { deChat } from './de-chat.js';
 import { deSettings } from './de-settings.js';
 import { deAdminSettings } from './de-admin-settings.js';
@@ -30,6 +31,7 @@ export const de = {
 	...deVoicePrivacy,
 	...deNotify,
 	...deAssign,
+	...deOverviewFilter,
 	...deSettings,
 	...deAdminSettings,
 	...deAutoStart,

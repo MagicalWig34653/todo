@@ -688,3 +688,13 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 
 - Entscheidung: Zum Kartenkontext kommt der Stand genau dieses freigegebenen Projekts (ohne Unterprojekte), nur wenn die fragende Person es lesen darf. Die Verwaltung zeigt Zeit, Projekt und Grund nicht selbst beantworteter Nachrichten.
 - Grund: „Wie läuft das Projekt?“ auf einer leeren Karte wurde weitergegeben, weil die Eingabe nur die Karte enthielt. Kein zweiter Antwortweg, nur mehr Kontext im bestehenden.
+
+## Überblick-Filter der PWA filtert im Browser über geladene Karten (13.12.2026, Karte CAD98EE8)
+
+- Entscheidung:
+  - Filtern läuft nur im Browser über die Karten des Command Centers (mit Projektfilter `laneLimit`/`limit` 200). Zuständigkeit, Labels und Beschreibung kommen aus `listTasks(projectID, true)`, Meilensteine bei Bedarf aus `milestones`.
+  - Der Filter steht im Link (`who`, `status`, `label`, `milestone`, `due`, `q`) und wird je Projekt im Speicher gemerkt.
+  - Gespeicherte Filter speichern nur, was `/v1/filters` kennt (q, Label, Status); der Rest wird beim Speichern ausdrücklich genannt.
+  - Statusname „In Prüfung“ wie bisher in der PWA.
+- Grund: Der Server hat keine Filtersprache für Zuständig, Meilenstein oder Frist (Karten `32FBEDCE`, `88FBA735` offen); die App filtert genauso lokal. Kein neuer Abruf beim Filtern, damit es ohne Wartezeit geht.
+

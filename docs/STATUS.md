@@ -9,6 +9,16 @@
 - Abnahme Runde 2 behoben: Entfernen von Links und Pfaden ist jetzt bei 4000 Zeichen ohne Leerzeichen schnell (vorher bis 247 s, jetzt Millisekunden; `ChatAssistantTests` 33/33).
 - Offen: Merge und Deploy. Die echte Modellantwort ist nur mit dem Testersatz geprüft, nie mit der echten Claude-API.
 
+## 13.12.2026: PWA Überblick filtern wie in der App (Karte `CAD98EE8`, f-14b393b3)
+
+- Neu in `web/`: Filterleiste über dem Überblick eines Projekts (Suche, Zuständig, Status, Label, Meilenstein, Frist, „Gespeichert“). Verhalten nach `docs/UEBERBLICK-FILTER.md` der Apple-App: UND über alle Dimensionen, Filtern nur über die geladenen Karten ohne neuen Abruf, Kanban zeigt nur Spalten mit Treffern.
+- Die Command-Center-Karte kennt weder Zuständigen, Labels noch Beschreibung. Dafür lädt die PWA einmal je Projekt `listTasks(projectID, true)` (`overviewData.svelte.ts`), Meilensteine bei Bedarf; Karten, die fehlen, zeigen Ladetext, Fehlertext und „Erneut versuchen“ statt „Keine Karte passt“.
+- Link: `?who=me|none|p:<id>|a:<name>&status&label&milestone&due&q` an `/project/<id>/overview` (`Route.overviewFilter`, `overviewFilters.svelte.ts`); übersteht Neuladen, neuen Tab, Kartenöffnen und Zurück. Je Projekt im Speicher gemerkt.
+- Gespeicherte Filter: der Server kennt nur q, projectID, labelID, status (`/v1/filters`). Zuständig, Meilenstein und Frist werden beim Speichern ausdrücklich als „nicht mit gespeichert“ gesagt; Nachfolge Karte `88FBA735`. `list_filters`/`run_filter` und Karte `32FBEDCE` (Filtersprache) liefern für den Überblick nichts Nutzbares.
+- Das Command Center holt mit Projektfilter jetzt `laneLimit` und `limit` 200 (Serverhöchstwert), damit die Treffer vollständig sind; „Mehr laden“ entfällt dann.
+- Tests: vitest `tests/overviewFilter.test.ts` (15, zuerst rot), E2E `e2e/overview-filter.spec.ts` (11, gegen das echte Backend, kein `waitForTimeout`), volle vitest-Suite 1420 grün, svelte-check 0 Fehler. Verwandte Specs board-single-fetch, project-tabs, overview-pages, no-flicker, board-columns-width grün.
+- Offen: Lino deployt die PWA. Kein Apple-Code geändert, also kein TestFlight-Build.
+
 ## 13.12.2026: E2E-Skripte in CI oder auf der Ausnahmeliste (Karte `55363CAD`, f-a770d79b)
 
 - CI-Nachtrag: `onboarding-e2e.sh` hatte keinen Standardwert für `E2E_NATIVE` (leerer Befehl, Exit 127 nur in CI, lokal immer gesetzt); jetzt `.build/debug/App` wie bei den anderen Skripten.
