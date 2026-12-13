@@ -5,6 +5,7 @@
 - Ursache des „weitergegeben“ (aus Code und Testdaten): Die Eingabe enthielt nur die eine Karte, auf einer leeren Karte war nichts belegt (`reason` = `model`). Produktionsdaten nicht angesehen; ob dort derselbe Grund stand, zeigt `assistant_runs.reason`.
 - Neu: Projektstand des freigegebenen Projekts im Kontext (ADR 0049), Verwaltung › Claude-API zeigt Grund der zuletzt nicht selbst beantworteten Nachrichten.
 - Lokal: `swift test` 1705/1705, vitest 1406, svelte-check 0 Fehler, E2E `assistant-chat` 9/9 und `assistant-off` 2/2. Bilder: `docs/screenshots/assistent-projektstand-ed91263d/`.
+- Abnahme „Needs changes“ behoben: neue leere Karte zählt nicht mit, Links und Pfade werden ganz entfernt, Daten in deutscher Zeit (`ChatAssistantTests` 31/31, erst rot); Bilder neu mit Prüfhinweis im Bild.
 - Offen: Merge und Deploy. Die echte Modellantwort ist nur mit dem Testersatz geprüft, nie mit der echten Claude-API.
 
 ## 13.12.2026: E2E-Skripte in CI oder auf der Ausnahmeliste (Karte `55363CAD`, f-a770d79b)
