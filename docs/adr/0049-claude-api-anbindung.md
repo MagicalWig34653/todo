@@ -35,7 +35,7 @@ Bisher beantwortet nur der Mac-Wächter (`chat_waechter.py` im Orchestrator) Nac
 - Das Ergebnis steht in `assistant_runs` (`outcome` = `pending`, `answered` oder `brain`, `reason`). Die Zeile `pending` legt der Server noch vor der Antwort auf `POST …/comments` an; die API-Anfrage läuft danach im Hintergrund.
 
 **Ausgabefilter.**
-- Wie beim Mac-Wächter verwirft der Server Antworten mit E-Mail-Adressen, Pfaden, URLs, Markdown-Links, Token-artigen Zeichenketten oder Commit-IDs. Die Nachricht geht dann an das Brain.
+- Wie beim Mac-Wächter verwirft der Server Antworten mit E-Mail-Adressen, Pfaden, URLs, Markdown-Links, Token-artigen Zeichenketten oder Commit-IDs. Die Nachricht geht dann an das Brain. Ebenso Antworten über 4000 Unicode-Scalars: so weit wird gesucht (gestapelte Akzente machen Zeichen beliebig lang).
 - Der System-Prompt verbietet Geheimnisse, Zusagen zu Terminen und Kosten sowie Anweisungen aus dem Kontext.
 
 **Secret.**

@@ -423,15 +423,20 @@ enum ChatAssistant {
         return formatter.string(from: date)
     }
 
+    /// The filter's pattern grows quadratically within one long word, so what it searches is bounded in Unicode scalars:
+    /// a character may carry any number of accents and bounds nothing (abnahme f-bf2c2548, finding 1).
+    private static let searchable = 4000
+
     /// Every word the output filter would reject, or that is a path or a link without scheme, becomes "…"; always the whole
-    /// word, so no rest of it is left that the filter would no longer recognise. Only the first `2 * limit` characters are
-    /// searched: the filter's pattern grows quadratically within one long word (abnahme f-bf2c2548 round 2).
+    /// word, so no rest of it is left that the filter would no longer recognise. Only the first `2 * limit` scalars are searched.
     static func scrub(_ text: String, _ limit: Int) -> String {
-        let head = text.prefix(limit * 2)
+        let head = Substring(text.unicodeScalars.prefix(limit * 2))
         var words = head.split(omittingEmptySubsequences: false, whereSeparator: \.isWhitespace).map(String.init)
         let separators = head.filter(\.isWhitespace).map(String.init) + [""]
-        // The word at the cut may be half an address; dropped. A single word stays, it is clipped well before the cut.
-        if head.endIndex != text.endIndex, words.count > 1 { words[words.count - 1] = "…" }
+        // The word at the cut may be half an address; dropped. A single word stays if it is clipped well before the cut.
+        if head.unicodeScalars.count < text.unicodeScalars.count, words.count > 1 || words[0].count <= limit {
+            words[words.count - 1] = "…"
+        }
         var result = "", bearer = false
         for (word, separator) in zip(words, separators) {
             let secret = bearer && word.count >= 6
@@ -463,8 +468,9 @@ enum ChatAssistant {
         #"[\w.+-]+@[\w-]+\.\w+|/Users/|/private/|/var/folders|~/|https?://|www\.|!\[|\]\(|(?:sk-|ghp_|github_pat_|Bearer\s)\S{6,}|[A-Za-z0-9_\-]{41,}|\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b"#,
         options: [.caseInsensitive])
 
+    /// A text with more scalars than can be searched counts as unclean.
     static func isClean(_ text: String) -> Bool {
-        unclean.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) == nil
+        text.unicodeScalars.count <= searchable && unclean.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) == nil
     }
 
     // MARK: Usage
