@@ -680,6 +680,6 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 
 - Entscheidung:
   - `scripts/test-e2e-registered.sh` (Job „Deploy scripts“) prüft, dass jedes `scripts/*-e2e.sh` in einem Workflow steht oder in `scripts/e2e-ausnahmen.txt` mit Begründung. Tote und doppelte Einträge sind ein Fehler.
-  - Neun Skripte (channel-brain, live-session, reviews-batch, schedule, session-lifetime, voice-attachments, voice-jobs, voice-brain, onboarding) laufen im Backend-Job. Ausnahmen: assistant-runner und pipeline-runner (echter Mac-Runner), deploy, deploy-upload und deploy-pwa (Docker-Testserver, dazu bei deploy-pwa eine veraltete Playwright-Spec).
-  - Kein Skript wurde gelöscht; ob `deploy-targets.spec.ts` neu geschrieben oder durch `deploy-tab.spec.ts` ersetzt wird, entscheidet Lino.
+  - Neun Skripte (channel-brain, live-session, reviews-batch, schedule, session-lifetime, voice-attachments, voice-jobs, voice-brain, onboarding) laufen im Backend-Job. Ausnahmen: assistant-runner und pipeline-runner (echter Mac-Runner), deploy, deploy-upload und deploy-pwa (Docker-Testserver).
+  - Kein Skript und kein Test wurde gelöscht. `deploy-targets.spec.ts` ist auf Anweisung des Brains neu geschrieben statt gelöscht, weil die echten SFTP/GitHub-Tests nur dort stehen; Löschen von Dubletten nur nach Rückfrage an Lino.
 - Grund: 14 Skripte liefen in keinem Workflow; fünf davon waren unbemerkt rot, weil ihre Erwartungen hinter späteren Entscheidungen (Mandat für Brain-Empfehlung, Reaktion statt Quittungstext, Produktion mit `confirmProd`, mehrere Repository-Bindungen) zurückgeblieben waren. Ein Skript, das nie läuft, belegt nichts.
