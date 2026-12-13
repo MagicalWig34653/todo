@@ -649,6 +649,13 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Stufe 1 zählt gemeldete Karten einmal je `taskID`, ältere Meldungen über Projekt und Titel, sofern beides vorliegt. Eine Karte auf einem belegten Platz hat Vorrang vor ihrer Warteschlangenzeile. Plätze ohne Urteil werden als „ohne Einschätzung“ ausgewiesen. Prüfungen ohne benannten Prüfer warten in „Abnahme“. Die Kapazitätszahl für ausgelassene Plätze bleibt auf „Plätze“.
 - Die Markierung „Neu seit deinem Besuch“ verwendet je Konto im Browser gespeicherte Prüfsummen für die zuletzt als gesehen markierten Karten. Sie speichert keine Titel, Gründe oder Verläufe. Die erste Meldung bildet den Ausgangspunkt. Neuladen erhält offene Markierungen, „Alles als gesehen markieren“ setzt den Vergleichsstand neu.
 
+## 12.12.2026 – Pipeline Stufe 2: rechte Hälfte (`76496935`)
+
+- Dieselbe Plätze-Meldung wird additiv erweitert (`seats.yaml` 1.8.0). Neue Werte werden nachsichtig gelesen: ein ungültiger Teil fällt weg, die Meldung bleibt gültig. Grund: Eine neue Angabe darf den laufenden Stand nie verlieren.
+- Server und PWA rechnen kein Stationsurteil aus Zeiten. Stau kommt aus einem hängenden Eintrag (`stuck`) oder aus `jams` des Orchestrators.
+- Kopfzahlen rechts (Abnahme f-f083e891, wie im freigegebenen Prototyp): eine sammelnde Version oder ein Entwurf zählt als „läuft“, mit Stau als „hängt“; ein Einsatz nur, wenn er hängt oder jemand den nächsten Schritt hat. Eine veröffentlichte Version zählt nicht, weil der Orchestrator sie dauerhaft meldet. Links zählen Karten, rechts Versionen.
+- `station` gilt nur an Einträgen vom Typ `pruefung`. Die Version in `contracts/oauth-mcp.yaml` bleibt unverändert, weil sich dort kein Vertrag ändert.
+
 ## Ein Fehler im Nachladen erreicht jeden Aufrufer (13.12.2026, Karte C1A4A15C)
 
 - Entscheidung: Keine zweite Lösung aus PR #65 (verdrängter Aufruf wirft). „Für dich“ lädt seit `c08b02ae` nur einmal zur Zeit; wer währenddessen ruft, bekommt dasselbe Ergebnis samt Fehler.

@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Todolino Plätze-Übersicht (Brain meldet Plätze, PWA zeigt sie)
-  version: 1.7.0
+  version: 1.8.0
   description: 'Karte 2E48429F, ADR 0036. Erster Schritt, nur lesend. Der Orchestrator ("Brain") meldet den Zustand seiner Arbeitsplätze als einen
     Schnappschuss je Konto (Upsert, jeder Aufruf überschreibt); die PWA liest ihn. Schreiben: REST PUT /v1/seats (Sitzung/Bearer) oder MCP
     report_seats (Scope tasks:write). Lesen: REST GET /v1/seats und MCP get_seats (Scope tasks:read). Der Schnappschuss gehört dem Konto, das ihn
@@ -49,7 +49,17 @@ info:
     (tools/seats.py zählt dort Aufträge); idleWithWork mit reason ist der Weg für den Grund freier Plätze.
     1.7.0 (Abnahme f-4db85d4a Runde 4, additiv): shared[].counts trägt hiddenRunning, hiddenFree, hiddenBlocked aus dem Kopf des Eigentümers,
     nur als Zahlen und nur wenn größer 0, damit die Platzzeile eines Mitglieds zu der des Eigentümers passt. total/free/running/blocked zählen
-    weiter die geteilten Kacheln. Kein Projekt, keine Notiz.'
+    weiter die geteilten Kacheln. Kein Projekt, keine Notiz.
+    1.8.0 (Karte 76496935, Pipeline Stufe 2, additiv, Freigabe Lino 12.12.): rechte Hälfte der Pipeline, in DERSELBEN Meldung
+    (report_seats bzw. PUT /v1/seats), keine zweite. Der Orchestrator urteilt, der Server rechnet nichts nach. Neu:
+    queue[].station (wo ein fertiger Auftrag steht: test|review|merge mit Zustand, seit wann, Runde, Grund), trail an Plätzen und
+    Einträgen (Uhrzeit je Stationswechsel), rework (Rückweg: abgelehnt, Nacharbeit), queue[].stuck (Eintrag hängt, mit Grund);
+    im Kopf der Meldung releases (Version je Projekt: veröffentlicht und was sammelt/Entwurf ist), deployments (Einsatz: welche
+    Version an welchem Ziel läuft, seit wann, wer den nächsten Schritt hat) und jams (Stau einer Station mit Grund).
+    Alles optional und nachsichtig: ein unlesbarer Wert oder Eintrag fällt weg, die übrige Meldung bleibt gültig (400 invalid_seats
+    nur wie bisher). Ein Server vor 1.8.0 lehnt releases, deployments und jams über MCP mit invalid_arguments ab (dann ohne diese
+    drei melden) und übergeht die neuen Felder in seats und queue. Fehlt eine Angabe, zeigt die PWA "Noch keine Meldung".
+    Nur für den Eigentümer; Team-Mitglieder sehen keines der neuen Felder (shared unverändert).'
 security:
 - bearerAuth: []
 - sessionCookie: []
@@ -195,6 +205,21 @@ components:
           maxItems: 50
           description: '1.3.0, optional. Ids eindeutig.'
           items: {$ref: '#/components/schemas/BrainOrder'}
+        releases:
+          type: array
+          maxItems: 24
+          description: '1.8.0, optional. Version je Projekt.'
+          items: {$ref: '#/components/schemas/PipelineRelease'}
+        deployments:
+          type: array
+          maxItems: 24
+          description: '1.8.0, optional. Einsatz je Projekt und Ziel.'
+          items: {$ref: '#/components/schemas/PipelineDeployment'}
+        jams:
+          type: array
+          maxItems: 16
+          description: '1.8.0, optional. Stau-Urteil des Orchestrators je Station (zusätzlich zu hängenden Einträgen).'
+          items: {$ref: '#/components/schemas/PipelineJam'}
     BrainOrder:
       type: object
       required: [id, text, status]
@@ -234,6 +259,14 @@ components:
         priorityLabel: {type: string, maxLength: 40, nullable: true, description: 'Name des Vorrangs, z. B. Kubus.'}
         model: {type: string, maxLength: 60, nullable: true, description: 'Geplantes Modell, z. B. Sonnet 5.5.'}
         reviewer: {type: string, maxLength: 60, nullable: true, description: '1.3.0, bei pruefung: wer prüft (since = seit wann).'}
+        station: {$ref: '#/components/schemas/PipelineStation'}
+        trail:
+          type: array
+          maxItems: 20
+          description: '1.8.0: Stationswechsel mit Uhrzeit, älteste zuerst; mehr als 20 → die letzten 20.'
+          items: {$ref: '#/components/schemas/PipelineStep'}
+        rework: {$ref: '#/components/schemas/PipelineRework'}
+        stuck: {$ref: '#/components/schemas/PipelineStuck'}
         wish: {type: string, enum: [startNow, moveFirst], nullable: true, description: 'Nur in Antworten: Wunsch des Eigentümers.'}
         wishedAt: {type: string, format: date-time, nullable: true, description: 'Nur in Antworten.'}
     SeatsHeader:
@@ -324,6 +357,108 @@ components:
             refID: {type: string, format: uuid, nullable: true, description: 'Frage, Review oder Anfrage.'}
             since: {type: string, format: date-time, nullable: true}
             text: {type: string, maxLength: 120, nullable: true, description: 'Worauf genau, ein Satz.'}
+        trail:
+          type: array
+          maxItems: 20
+          description: '1.8.0: wie QueueEntry.trail.'
+          items: {$ref: '#/components/schemas/PipelineStep'}
+        rework: {$ref: '#/components/schemas/PipelineRework'}
+    PipelineStation:
+      type: object
+      nullable: true
+      required: [id, state]
+      description: '1.8.0, bei type pruefung: wo der fertige Auftrag steht. Die Plätze bleiben die Station "In Arbeit".'
+      properties:
+        id: {type: string, enum: [test, review, merge], description: 'Test (Brain lässt Tests laufen), Abnahme (Tor), Einbau.'}
+        state: {type: string, enum: [running, passed, failed, waiting], description: 'running läuft, passed grün/angenommen, failed rot/abgelehnt, waiting wartet (z. B. auf Einbau).'}
+        since: {type: string, format: date-time, nullable: true}
+        round: {type: integer, minimum: 1, maximum: 99, nullable: true, description: 'Runde der Abnahme.'}
+        reason: {type: string, maxLength: 200, nullable: true, description: 'Grund des Urteils in einem Satz.'}
+    PipelineStep:
+      type: object
+      required: [station, at]
+      properties:
+        station: {type: string, enum: [ready, work, waiting, test, review, merge, release, use]}
+        at: {type: string, format: date-time}
+        result: {type: string, enum: [passed, failed], nullable: true, description: 'Ausgang an der vorigen Station, falls geprüft.'}
+    PipelineRework:
+      type: object
+      nullable: true
+      required: [round]
+      description: '1.8.0: Rückweg. Abgelehnt an Test oder Abnahme, die Arbeit läuft oder wartet als Nacharbeit (Eintrag type folge oder Platz).'
+      properties:
+        round: {type: integer, minimum: 1, maximum: 99}
+        from: {type: string, enum: [test, review], nullable: true}
+        reason: {type: string, maxLength: 200, nullable: true}
+        at: {type: string, format: date-time, nullable: true}
+    PipelineStuck:
+      type: object
+      nullable: true
+      required: [reason]
+      description: '1.8.0: das Urteil "hängt" mit Grund. Plätze melden das wie bisher als verdict kind stuck.'
+      properties:
+        since: {type: string, format: date-time, nullable: true}
+        reason: {type: string, maxLength: 200}
+    PipelineJam:
+      type: object
+      required: [station, reason]
+      description: '1.8.0: Stau an einer Station.'
+      properties:
+        station: {type: string, enum: [ready, work, waiting, test, review, merge, release, use]}
+        since: {type: string, format: date-time, nullable: true}
+        reason: {type: string, maxLength: 200}
+        project: {type: string, maxLength: 120, nullable: true}
+        projectID: {type: string, format: uuid, nullable: true}
+    PipelineRelease:
+      type: object
+      required: [project]
+      properties:
+        project: {type: string, maxLength: 120}
+        projectID: {type: string, format: uuid, nullable: true}
+        published: {$ref: '#/components/schemas/PipelineVersion'}
+        pending: {$ref: '#/components/schemas/PipelineVersion'}
+        stuck: {$ref: '#/components/schemas/PipelineStuck'}
+    PipelineVersion:
+      type: object
+      nullable: true
+      description: 'published: letzte veröffentlichte Version (since = veröffentlicht am, cards = ihr Paket). pending: was seitdem eingebaut ist (state collecting sammelt, draft Entwurf; since = seit wann).'
+      properties:
+        version: {type: string, maxLength: 60, nullable: true}
+        state: {type: string, enum: [collecting, draft, published], nullable: true}
+        since: {type: string, format: date-time, nullable: true}
+        cards:
+          type: array
+          maxItems: 20
+          items: {$ref: '#/components/schemas/PipelineCard'}
+        moreCards: {type: integer, minimum: 0, maximum: 1000, nullable: true, description: 'Karten über die 20 hinaus.'}
+    PipelineCard:
+      type: object
+      required: [card]
+      properties:
+        card: {type: string, maxLength: 200, description: 'Kartentitel; bei lesbarer taskID zeigt der Server den Titel aus Todolino.'}
+        taskID: {type: string, format: uuid, nullable: true}
+        mergedAt: {type: string, format: date-time, nullable: true}
+    PipelineDeployment:
+      type: object
+      required: [project, target]
+      description: '1.8.0: Einsatz. Je Projekt und Ziel, welche Version bei der Person läuft.'
+      properties:
+        project: {type: string, maxLength: 120}
+        projectID: {type: string, format: uuid, nullable: true}
+        target: {type: string, maxLength: 60, description: 'z. B. NAS, iPhone.'}
+        version: {type: string, maxLength: 60, nullable: true, description: 'Laufende Version.'}
+        since: {type: string, format: date-time, nullable: true}
+        pendingVersion: {type: string, maxLength: 60, nullable: true, description: 'Veröffentlicht, aber dort noch nicht im Einsatz.'}
+        next:
+          type: object
+          nullable: true
+          required: [person]
+          description: 'Wer den nächsten Schritt hat (z. B. Update einspielen).'
+          properties:
+            person: {type: string, maxLength: 60}
+            personID: {type: string, format: uuid, nullable: true, description: 'Todolino-Konto; die PWA zählt damit "Wartet auf dich".'}
+            text: {type: string, maxLength: 120, nullable: true}
+        stuck: {$ref: '#/components/schemas/PipelineStuck'}
     SeatsSnapshot:
       type: object
       required: [updatedAt, stale, header, seats, queue, orders]
@@ -342,6 +477,18 @@ components:
           type: array
           description: '1.3.0: in Meldereihenfolge, leer ohne gemeldete orders.'
           items: {$ref: '#/components/schemas/BrainOrder'}
+        releases:
+          type: array
+          description: '1.8.0: wie gemeldet. Fehlt ohne Meldung (dann "Noch keine Meldung"); [] heißt gemeldet und leer.'
+          items: {$ref: '#/components/schemas/PipelineRelease'}
+        deployments:
+          type: array
+          description: '1.8.0: wie releases.'
+          items: {$ref: '#/components/schemas/PipelineDeployment'}
+        jams:
+          type: array
+          description: '1.8.0: wie releases.'
+          items: {$ref: '#/components/schemas/PipelineJam'}
     SeatsResponse:
       type: object
       required: [serverTime, snapshot]

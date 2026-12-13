@@ -1,16 +1,14 @@
-import type { QueueEntry, Seat, SeatsSnapshot } from './api.js';
+import type { PipelineDeployment, PipelineRelease, PipelineRework, QueueEntry, Seat, SeatsSnapshot } from './api.js';
 import type { CardRef } from './cardRef.js';
 import { seatNow, waitingRef, waitsForMe } from './seatsSituation.js';
 
-export const reportedStages = ['ready', 'work', 'waiting', 'test', 'review'] as const;
-export const unavailableStages = ['merge', 'release', 'use'] as const;
-export type ReportedStage = (typeof reportedStages)[number];
-export type PipelineStage = ReportedStage | (typeof unavailableStages)[number];
+export const pipelineStages = ['ready', 'work', 'waiting', 'test', 'review', 'merge', 'release', 'use'] as const;
+export type PipelineStage = (typeof pipelineStages)[number];
 type WorkStatus = 'working' | 'waiting' | 'stuck' | 'unknown';
 
 export interface PipelineItem {
 	id: string;
-	stage: ReportedStage;
+	stage: PipelineStage;
 	status: WorkStatus;
 	mine: boolean;
 	title: string;
@@ -20,9 +18,12 @@ export interface PipelineItem {
 	ref: CardRef | null;
 	seat?: Seat;
 	queue?: QueueEntry;
+	release?: PipelineRelease;
+	deployment?: PipelineDeployment;
+	rework?: PipelineRework | null;
 }
 
-const queueStage: Record<QueueEntry['type'], ReportedStage> = {
+const queueStage: Record<QueueEntry['type'], PipelineStage> = {
 	folge: 'ready',
 	wartet: 'waiting',
 	rechenlauf: 'test',
@@ -51,17 +52,44 @@ export function pipelineItems(snapshot: SeatsSnapshot | null, userID: string | n
 		items.set(id, {
 			id, stage: 'work', status, mine, title: seat.card ?? '', project: seat.project ?? '',
 			activity: seatNow(seat).now, at: seat.verdict?.since ?? seat.lastSign ?? seat.since,
-			ref: waitingRef(seat), seat
+			ref: waitingRef(seat), seat, rework: seat.rework
 		});
 	}
 	for (const queue of snapshot.queue ?? []) {
 		const id = identity(queue, 'queue');
 		if (items.has(id)) continue;
+		const station = queue.type === 'pruefung' ? queue.station : null;
+		const stuck = queue.stuck;
+		const working = station ? station.state === 'running'
+			: queue.type === 'rechenlauf' || (queue.type === 'pruefung' && Boolean(queue.reviewer?.trim()));
 		items.set(id, {
-			id, stage: queueStage[queue.type], status: queue.type === 'rechenlauf' || (queue.type === 'pruefung' && queue.reviewer?.trim()) ? 'working' : 'waiting',
+			id, stage: station?.id ?? queueStage[queue.type], status: stuck ? 'stuck' : working ? 'working' : 'waiting',
 			mine: queue.type === 'wartet', title: queue.card ?? '', project: queue.project ?? '',
-			activity: queue.reason ?? '', at: queue.since,
-			ref: queue.taskID ? { type: 'task', id: queue.taskID } : null, queue
+			activity: stuck?.reason ?? station?.reason ?? queue.reason ?? '', at: stuck?.since ?? station?.since ?? queue.since,
+			ref: queue.taskID ? { type: 'task', id: queue.taskID } : null, queue, rework: queue.rework
+		});
+	}
+	// A version counts while it collects, is a draft or hangs (a published one stays reported for good); a deployment only
+	// when it hangs or somebody has to act.
+	for (const release of snapshot.releases ?? []) {
+		if (!release.stuck && !release.pending) continue;
+		const id = `release:${release.projectID ?? release.project}`;
+		items.set(id, {
+			id, stage: 'release', status: release.stuck ? 'stuck' : 'working', mine: false, project: release.project,
+			// A collecting version without a number has none: never borrow the published one.
+			title: (release.pending ?? release.published)?.version ?? '',
+			activity: release.stuck?.reason ?? '', at: release.stuck?.since ?? release.pending?.since, ref: null, release
+		});
+	}
+	for (const deployment of snapshot.deployments ?? []) {
+		if (!deployment.stuck && !deployment.next) continue;
+		const id = `use:${deployment.projectID ?? deployment.project}:${deployment.target}`;
+		items.set(id, {
+			id, stage: 'use', status: deployment.stuck ? 'stuck' : 'waiting',
+			mine: Boolean(userID && deployment.next?.personID?.toLowerCase() === userID.toLowerCase()),
+			project: deployment.project, title: deployment.target, activity: deployment.stuck?.reason ?? deployment.next?.text ?? '',
+			// `since` is the age of the running version, not of the next step.
+			at: deployment.stuck?.since, ref: null, deployment
 		});
 	}
 	return [...items.values()];
@@ -91,7 +119,9 @@ export const itemIdentity = (item: PipelineItem) => digest(item.id);
 export const itemVersion = (item: PipelineItem) => digest(JSON.stringify([
 	item.stage, item.status, item.mine, item.title, item.project, item.activity,
 	item.seat?.waitingFor?.text, item.seat?.deadline, item.seat?.history,
-	item.queue?.wish, item.queue?.deadline, item.queue?.reviewer
+	item.queue?.wish, item.queue?.deadline, item.queue?.reviewer,
+	// Only appended when reported, so an unchanged older report keeps its digest.
+	...[item.rework, item.queue?.station, item.deployment?.pendingVersion, item.deployment?.version].filter((value) => value != null)
 ]));
 
 export type PipelineVisit = { items: Record<string, string>; seenAt: string | null };
