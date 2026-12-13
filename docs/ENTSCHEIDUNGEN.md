@@ -658,3 +658,8 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 
 - Entscheidung: Wer die Variante `destructive` mit eigenem vollem Rot überschreibt, setzt auch `dark:text-white`.
 - Grund: `dark:text-destructive` der Variante überlebt ein bloßes `text-white` (2,89:1).
+
+## Wiederherstellen ist eine Rücknahme der Rücknahme (13.12.2026, Karte 2A6C8D83)
+
+- Entscheidung: Ob ein `rollback`-Plan Änderungen zurücknimmt oder wieder einspielt, entscheidet die Oberfläche nur über `takesBack` (Kette der `sourcePlanID`), nicht über `kind`.
+- Grund: `kind` ist in beiden Fällen `rollback`; die Seite meldete nach dem Wiederherstellen „zurückgenommen“. Kein neues Feld im Server.
