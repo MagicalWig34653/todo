@@ -231,6 +231,31 @@ final class ChatAssistantTests: XCTestCase, @unchecked Sendable {
         XCTAssertTrue(sent.hasSuffix("und/oder später"))
     }
 
+    /// Abnahme f-bf2c2548 round 2: notes and questions hold up to 4000 characters; without a space they must not stall.
+    func testLongTextsWithoutSpacesAreScrubbedQuickly() {
+        let texts = [
+            "Punkte": String(repeating: ".", count: 4000),
+            "JSON": String(String(repeating: "{\"a\":\"b.c\",\"d\":[1,2]},", count: 200).prefix(4000)),
+            "Chinesisch": String(repeating: "项目进展顺利。", count: 572),
+        ]
+        for (name, text) in texts {
+            let start = Date()
+            _ = ChatAssistant.scrub(text, 500)
+            XCTAssertLessThan(Date().timeIntervalSince(start), 1, name)
+        }
+    }
+
+    /// The protection stays when the text is longer than what is searched.
+    func testNoRestOfALinkSurvivesInLongTexts() {
+        let shrinking = String(repeating: "https://intern.example.com/" + String(repeating: "a", count: 60) + " ", count: 8)
+            + String(repeating: "x", count: 250) + " anna@example.com"
+        let sent = ChatAssistant.scrub(shrinking, 500)
+        XCTAssertFalse(sent.contains("anna"), sent)
+        XCTAssertFalse(sent.contains("intern"), sent)
+        XCTAssertEqual(ChatAssistant.scrub("Token Bearer abc123def456 gilt", 500), "Token … … gilt")
+        XCTAssertEqual(ChatAssistant.scrub("(/etc) ../geheim\nfertig", 500), "… …\nfertig")
+    }
+
     /// Nit 4: dates are German local time, so a note shortly after midnight carries today's date.
     func testActivityDatesAreGermanLocalTime() async throws {
         let (f, _) = try await fixture()

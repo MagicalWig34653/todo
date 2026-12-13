@@ -430,7 +430,7 @@ enum ChatAssistant {
         options: [.caseInsensitive])
 
     /// Scrubbed first, then clipped.
-    private static func scrub(_ text: String, _ limit: Int) -> String {
+    static func scrub(_ text: String, _ limit: Int) -> String {
         clip(removed.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: "…"), limit)
     }
 
