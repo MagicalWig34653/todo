@@ -1,5 +1,13 @@
 # Status
 
+## 13.12.2026: E2E-Skripte in CI oder auf der Ausnahmeliste (Karte `55363CAD`, f-a770d79b)
+
+- Alle 14 bisher ungelaufenen `scripts/*-e2e.sh` einmal lokal gelaufen (Mac arm64, App-Binary dieses Branches). Grün ohne Änderung: channel-brain, live-session, schedule, session-lifetime, voice-attachments, voice-jobs, pipeline-runner (46 ok, installierter `todo-runner`, Fake-claude), assistant-runner (38 ok, echter Runner und echte claude-CLI).
+- Rot wegen veralteter Skripte, repariert und grün: onboarding (Bindungstabelle `project_repository_bindings`, kompakter Sync im Command Center), reviews-batch (Brain-Empfehlung braucht ein Mandat, jetzt echte OAuth-Verbindung), voice-brain (Weitergabe ans Brain ist eine Reaktion), deploy-upload (Produktion mit `confirmProd`), deploy (`deploy-github-e2e.py` änderte selbst den Serverstand). deploy und deploy-upload auf Apple Silicon nur mit `E2E_SFTP_IMAGE=atmoz/sftp:latest` (jetzt auch in `test-deploy-servers.sh`).
+- Rot, nicht repariert: deploy-pwa. `web/e2e/deploy-targets.spec.ts` erwartet den alten Dialog (`deploy-empty`), der Deploy-Tab zeigt „Ziel einrichten“. Frage an Lino: neu schreiben oder durch `deploy-tab.spec.ts` ersetzen.
+- Neun Skripte laufen jetzt im Backend-Job (`ci.yml`), auch unter Linux belegt (Ubuntu-Container mit dem Backend-Image, alle 9 grün). `shasum -a 256` durch `openssl dgst -sha256 -r` ersetzt (Linux). Wächter `scripts/test-e2e-registered.sh` zuerst rot (14 Skripte), dann grün; Ausnahmen in `scripts/e2e-ausnahmen.txt`.
+- Offen: deploy und deploy-upload bräuchten einen Docker-Job in CI (Karte folgt, wenn Lino es will); deploy-pwa wartet auf die Antwort.
+
 ## 12.12.2026: Pipeline Stufe 2, Server und PWA (`76496935`, f-f083e891)
 
 - Branch `k1/pipeline-stufe2`, PR #159, kein Deploy. Vertrag `contracts/seats.yaml` 1.8.0 (`03ad73ae`, additiv: `station`, `trail`, `rework`, `stuck`, `releases`, `deployments`, `jams`), Server `5a568541`, PWA `bcea11d0` und Folgecommit.

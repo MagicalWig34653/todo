@@ -115,9 +115,9 @@ def center():
 sync, summary = center()
 check("before record_sync the project is 'never' and counted stale", sync["state"] == "never" and summary["staleProjects"] == 1, (sync, summary))
 err, rec = tool("record_sync", {"projectID": pid, "summary": "Initial setup from ARBEITSPLAN.md", "repoRef": f"main@{head}", "agentName": "e2e-agent"})
-check("record_sync -> fresh", not err and rec["state"] == "fresh" and rec["repoRef"] == f"main@{head}", rec)
+check("record_sync -> fresh", not err and rec["state"] == "fresh" and rec["repoRef"] == f"main@{head}" and rec.get("lastSyncedBy") == "e2e-agent", rec)
 sync, summary = center()
-check("command center shows fresh and 0 stale", sync["state"] == "fresh" and summary["staleProjects"] == 0 and sync["lastSyncedBy"] == "e2e-agent", (sync, summary))
+check("command center shows fresh and 0 stale", sync["state"] == "fresh" and summary["staleProjects"] == 0, (sync, summary))
 
 subprocess.run(age_cmd, shell=True, check=True, env={**os.environ, "PROJECT_ID": pid})
 sync, summary = center()

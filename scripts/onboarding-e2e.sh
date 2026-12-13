@@ -65,7 +65,7 @@ esac
 
 # Test account + session straight in the database (the passkey ceremony needs a browser; OAuth below is the real flow).
 session=$(openssl rand -hex 24)
-hash=$(printf '%s' "$session" | shasum -a 256 | cut -d' ' -f1)
+hash=$(printf '%s' "$session" | openssl dgst -sha256 -r | cut -d' ' -f1)
 uid=$(uuidgen | tr 'A-Z' 'a-z'); sid=$(uuidgen | tr 'A-Z' 'a-z')
 if [ "$mode" = sqlite ]; then now=$(date +%s); exp=$((now + 86400)); else now="NOW()"; exp="DATE_ADD(NOW(), INTERVAL 1 DAY)"; fi
 sqlcmd "INSERT INTO users (id, display_name, is_admin, created_at) VALUES ($(uuid_sql "$uid"),'E2E User',1,$now);

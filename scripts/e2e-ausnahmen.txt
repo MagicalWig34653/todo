@@ -1,0 +1,8 @@
+# Skripte scripts/*-e2e.sh, die in keinem Workflow laufen (Waechter: scripts/test-e2e-registered.sh, Karte 55363CAD).
+# Format: "<skript>: <Begruendung>". Ohne Begruendung gilt der Eintrag nicht. Steht ein Skript im Workflow, den Eintrag streichen.
+# Stand der Laeufe: 13.12.2026, lokal auf dem Mac (arm64), alle gruen.
+assistant-runner-e2e.sh: braucht den echten todo-runner (Swift, Apple-Repo, macOS) und die echte claude-CLI mit Claude-Abo; CI-Runner haben beides nicht
+pipeline-runner-e2e.sh: braucht den echten todo-runner (Swift, Apple-Repo, macOS-Binary); der Linux-Runner kann ihn nicht bauen; claude ist darin nur ein Fake
+deploy-e2e.sh: braucht einen Docker-Daemon (SFTP-/FTPS-Testserver als Container); der Backend-Job laeuft selbst im swift-Container ohne Docker. Auf Apple Silicon mit E2E_SFTP_IMAGE=atmoz/sftp:latest
+deploy-upload-e2e.sh: wie deploy-e2e.sh (Docker-Testserver fuer SFTP und FTPS), Laufzeit etwa 6 min
+deploy-pwa-e2e.sh: Docker-Testserver wie deploy-e2e.sh, dazu Playwright; web/e2e/deploy-targets.spec.ts erwartet den alten Dialog und scheitert am neuen Deploy-Tab (Frage an Lino offen, ob die Spec neu geschrieben oder durch deploy-tab.spec.ts ersetzt wird)

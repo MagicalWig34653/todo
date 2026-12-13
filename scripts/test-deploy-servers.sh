@@ -33,8 +33,9 @@ command -v ssh-keyscan >/dev/null || { echo "ssh-keyscan fehlt (openssh-client)"
 python3 -I scripts/deploy-test-servers/ftp_pasv_check.py
 
 docker build -q -t todo-deploy-pureftpd:test scripts/deploy-test-servers/pure-ftpd >/dev/null
+# Apple Silicon: the sshd of atmoz/sftp:alpine dies under emulation (seccomp); run with E2E_SFTP_IMAGE=atmoz/sftp:latest there.
 # Second login "lesen" (card A6B8A6E0): reads the same site but may not write anywhere in it (like the WH26 test target).
-sftp_id="$(docker run -d --name "$SFTP" -p "127.0.0.1:$SFTP_PORT:22" atmoz/sftp:alpine "deploy:sftp-Geheim-41d9:1001::site" \
+sftp_id="$(docker run -d --name "$SFTP" -p "127.0.0.1:$SFTP_PORT:22" "${E2E_SFTP_IMAGE:-atmoz/sftp:alpine}" "deploy:sftp-Geheim-41d9:1001::site" \
   "lesen:lesen-Geheim-5c27:1002::site" "keinezeit:keinezeit-Geheim-8d31:1003::site" \
   "keinloeschen:keinloeschen-Geheim-6e14:1004::site")"
 PASV_END=$((PASV + 9))
