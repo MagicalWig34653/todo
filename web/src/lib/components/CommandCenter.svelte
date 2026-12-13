@@ -154,8 +154,9 @@
 	function setFilter(f: OverviewFilter) {
 		if (projectID) overviewFilters.set(projectID, f);
 	}
-	function retryData(what: 'details' | 'milestones' | 'meta') {
+	function retryData(what: 'details' | 'milestones' | 'meta' | 'people') {
 		if (!projectID) return;
+		if (what === 'people') return void directory.load(projectID, true);
 		if (what === 'milestones') void data.loadMilestones(projectID);
 		else if (what === 'meta') void data.loadMeta();
 		else void Promise.all([data.loadMeta(), data.loadTasks(cardProjects(), true)]);
@@ -561,7 +562,7 @@
 				<EmptyState title={t('cc.empty')} icon={Gauge}><p>{t('cc.emptyHint')}</p></EmptyState>
 			{/if}
 			{#if shownItems.length > 0}
-				<p class="text-muted-foreground text-xs" data-testid="cc-total">{t('cc.list.total', { count: cc?.total ?? items.length })}</p>
+				{#if !filterOn}<p class="text-muted-foreground text-xs" data-testid="cc-total">{t('cc.list.total', { count: cc?.total ?? items.length })}</p>{/if}
 				<div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="cc-list">
 					{#each shownItems as c (c.task.id)}
 						{@render card(c, true)}

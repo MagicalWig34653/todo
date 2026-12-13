@@ -34,6 +34,11 @@ export class OverviewData {
 		return needed.includes('error') ? 'error' : needed.every((n) => n === 'ready') ? 'ready' : 'loading';
 	}
 
+	/** The assignable people of the project: `null` when this account is not asked for them. */
+	peopleState(projectID: string): Load | null {
+		return directory.stateOf(projectID);
+	}
+
 	reset(): void {
 		this.gen++;
 		this.tasks = {};

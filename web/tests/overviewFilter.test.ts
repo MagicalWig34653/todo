@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	EMPTY_FILTER,
+	detailKinds,
 	filterFromCriteria,
 	filterFromQuery,
 	filterToQuery,
@@ -152,5 +153,12 @@ describe('overview filter: what needs extra data', () => {
 		expect(needsDetails(f({ text: 'x' }))).toBe(true);
 		expect(needsDetails(f({ who: { kind: 'agent', name: 'a' } }))).toBe(false);
 		expect(needsDetails(f({ status: 'open', due: 'week', milestoneID: 'M-00000001' }))).toBe(false);
+	});
+
+	it('names only what the active filter needs, so a text search is not blamed on responsibility', () => {
+		expect(detailKinds(f({ text: 'login' }))).toEqual(['text']);
+		expect(detailKinds(f({ who: { kind: 'me' } }))).toEqual(['who']);
+		expect(detailKinds(f({ who: { kind: 'me' }, labelID: 'L-00000001', text: 'x' }))).toEqual(['who', 'label', 'text']);
+		expect(detailKinds(f({ who: { kind: 'agent', name: 'a' }, status: 'open' }))).toEqual([]);
 	});
 });

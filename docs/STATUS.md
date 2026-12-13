@@ -1,5 +1,15 @@
 # Status
 
+## 14.12.2026: Überblick-Filter, Nachforderung der Abnahme f-14b393b3 (Karte `CAD98EE8`)
+
+- Menü „Zuständig“: die Personenliste meldet Laden („Personen werden geladen …“ im Menü) und Scheitern (Zeile mit „Erneut versuchen“); `directory.stateOf` (`assignees.svelte.ts`) ist `null` für Konten ohne Zuweisungsrecht, die bekommen weiter keine Zeile.
+- Listenansicht mit Filter zeigt nur noch „n Treffer“; „n Einträge“ steht nur ohne Filter.
+- Link oder Filter mit gelöschtem Label oder Meilenstein: Menü zeigt „Nicht mehr vorhanden“, darunter „Das gewählte Label gibt es nicht mehr.“ mit „Filter entfernen“.
+- Lade-/Fehlertext der Karten-Details nennt nur, was der Filter braucht („Daten für die Suche …“, „… die Zuständigkeit und die Suche …“).
+- Handy: die fünf Menüs liegen hinter dem Knopf „Filter“ (Zahl der gesetzten Menüs am Knopf), Trefferzahl und „Alle zurücksetzen“ stehen direkt unter dem Suchfeld und damit auf dem ersten Bildschirm (390 × 844). Ab `sm` unverändert. Suchfeld-Platzhalter gekürzt („Titel, Beschreibung …“), damit er auf dem Handy nicht abgeschnitten ist.
+- Tests: E2E `overview-filter.spec.ts` 16 (fünf neu, „Nachforderung 1“ bis „5“, zuerst rot), vitest 1424 (neu `assigneeState.test.ts`, `detailKinds`), svelte-check 0 Fehler.
+- Nicht geändert (Nits der Abnahme, freiwillig): Löschen gespeicherter Filter ohne Rückfrage, Kontrast der Feldrahmen (gemeinsames Bauteil), 36 px Höhe der Felder auf dem Handy.
+
 ## 13.12.2026: PWA Überblick filtern wie in der App (Karte `CAD98EE8`, f-14b393b3)
 
 - Neu in `web/`: Filterleiste über dem Überblick eines Projekts (Suche, Zuständig, Status, Label, Meilenstein, Frist, „Gespeichert“). Verhalten nach `docs/UEBERBLICK-FILTER.md` der Apple-App: UND über alle Dimensionen, Filtern nur über die geladenen Karten ohne neuen Abruf, Kanban zeigt nur Spalten mit Treffern.
