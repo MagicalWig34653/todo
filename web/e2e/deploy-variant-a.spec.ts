@@ -260,6 +260,27 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 	await expect(view.getByTestId('deploy-approval')).toHaveCount(0);
 	expect(await (await request.get(site)).text()).toBe('ready');
 
+	// Card 2A6C8D83: really restore it. The result has to say „wiederhergestellt“ and offer „Rückgängig“, and one step further
+	// back it says „zurückgenommen“ again. `.ok` lets the restored page answer 200, only for this round trip.
+	const flag = (command: 'touch' | 'rm') => execFileSync('docker', ['exec', sftpContainer!, command, '/home/deploy/site/.ok']);
+	const approve = page.getByTestId('deploy-approval-confirm');
+	await view.getByRole('button', { name: 'Zurückgenommenen Stand wiederherstellen' }).click();
+	await expect(approve).toHaveText('Freigeben: auf Test wiederherstellen');
+	flag('touch');
+	await approve.click();
+	await expect(result.getByRole('status')).toContainText('Änderungen auf Test wiederhergestellt.', { timeout: 75_000 });
+	await expect(refresh).toBeEnabled({ timeout: 30_000 });
+	await expect(result.getByRole('button', { name: 'Zurückgenommenen Stand wiederherstellen' })).toHaveCount(0);
+	await capture('wiederhergestellt');
+	await result.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+	await expect(view.getByTestId('deploy-approval')).not.toContainText('wiederherstellen?');
+	await approve.click();
+	await expect(result.getByRole('status')).toContainText('Änderungen auf Test zurückgenommen.', { timeout: 75_000 });
+	await expect(result.getByRole('button', { name: 'Zurückgenommenen Stand wiederherstellen' })).toBeVisible();
+	await expect(refresh).toBeEnabled({ timeout: 30_000 });
+	flag('rm');
+	expect(await (await request.get(site)).text()).toBe('ready');
+
 	await view.getByText('Stand ändern', { exact: true }).click();
 	await branch.selectOption('partial');
 	await refresh.click();

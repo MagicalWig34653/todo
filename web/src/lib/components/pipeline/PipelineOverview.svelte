@@ -1,15 +1,17 @@
 <script lang="ts">
 	import { onMount, tick, untrack } from 'svelte';
-	import { api, type QueueEntry, type SeatsSnapshot } from '#lib/api.js';
+	import { api, type PipelineDeployment, type PipelineRelease, type QueueEntry, type SeatsSnapshot } from '#lib/api.js';
 	import { auth } from '#lib/auth.svelte.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { t } from '#lib/i18n/index.js';
 	import { navigate } from '#lib/navigate.js';
 	import { durationText } from '#lib/now.js';
 	import {
-		itemIdentity, itemVersion, pipelineCounts, pipelineItems, readPipelineVisit, reportedStages, savePipelineVisit, unavailableStages,
-		type PipelineItem, type PipelineStage, type PipelineVisit, type ReportedStage
+		itemIdentity, itemVersion, pipelineCounts, pipelineItems, pipelineStages, readPipelineVisit, savePipelineVisit,
+		type PipelineItem, type PipelineStage, type PipelineVisit
 	} from '#lib/pipelineOverview.js';
+	import { isReported, stackLevel, stationJam, versionCards } from '#lib/pipelineRight.js';
+	import { clockTime as timeAt } from '#lib/pipelineTime.js';
 	import { isStale, seatCounts, seatName, sinceText } from '#lib/seats.js';
 	import { ordersView, reviewWait, waitingForInfo, waitsForMe } from '#lib/seatsSituation.js';
 	import { useSeatsData } from '#lib/seatsData.svelte.js';
@@ -21,6 +23,9 @@
 	import SeatTile from '../seats/SeatTile.svelte';
 	import QueueTile from '../seats/QueueTile.svelte';
 	import PipelineConnectors from './PipelineConnectors.svelte';
+	import PipelineDeployments from './PipelineDeployments.svelte';
+	import PipelineEntryFacts from './PipelineEntryFacts.svelte';
+	import PipelineVersions from './PipelineVersions.svelte';
 	import Archive from '@lucide/svelte/icons/archive';
 	import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
 	import CircleDot from '@lucide/svelte/icons/circle-dot';
@@ -32,6 +37,7 @@
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import Rocket from '@lucide/svelte/icons/rocket';
 	import ShieldCheck from '@lucide/svelte/icons/shield-check';
+	import Undo2 from '@lucide/svelte/icons/undo-2';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import UserRound from '@lucide/svelte/icons/user-round';
 
@@ -44,17 +50,23 @@
 	const items = $derived(pipelineItems(snapshot, me));
 	const orders = $derived(ordersView(snapshot?.orders, ref));
 
-	let detail = $state<ReportedStage>('ready');
+	let detail = $state<PipelineStage>('ready');
 	let selectedSeat = $state<string | null>(null);
 	let detailOpen = $state(false);
 	let onlyMine = $state(false);
 	let projectFilter = $state('');
 	let search = $state('');
 	let track = $state<HTMLElement>();
-	const projectKey = (item: PipelineItem) => item.seat?.projectID ?? item.queue?.projectID ?? item.project;
-	const projects = $derived([...new Map(items.filter((item) => item.project).map((item) => [projectKey(item), item.project]))]);
+	const projectKey = (item: PipelineItem) => item.seat?.projectID ?? item.queue?.projectID ?? item.release?.projectID ?? item.deployment?.projectID ?? item.project;
+	const versionKey = (entry: PipelineRelease | PipelineDeployment) => entry.projectID ?? entry.project;
+	const projects = $derived([...new Map([
+		...items.filter((item) => item.project).map((item) => [projectKey(item), item.project] as const),
+		...[...(snapshot?.releases ?? []), ...(snapshot?.deployments ?? [])].map((entry) => [versionKey(entry), entry.project] as const)
+	])]);
 	const activeProject = $derived(projects.some(([key]) => key === projectFilter) ? projectFilter : '');
 	const scopedItems = $derived(activeProject ? items.filter((item) => projectKey(item) === activeProject) : items);
+	const releases = $derived((snapshot?.releases ?? []).filter((entry) => !activeProject || versionKey(entry) === activeProject));
+	const deployments = $derived((snapshot?.deployments ?? []).filter((entry) => !activeProject || versionKey(entry) === activeProject));
 	const reportedSeats = $derived(snapshot?.seats ?? []);
 	const occupancy = $derived(seatCounts(reportedSeats, snapshot?.header));
 	const totalSeats = $derived(occupancy.running + occupancy.free + occupancy.blocked);
@@ -101,6 +113,11 @@
 	const searchTerm = $derived(search.trim().toLocaleLowerCase('de-DE'));
 	const searchHits = $derived(searchTerm ? scopedItems.filter((item) => (!onlyMine || isMine(item)) &&
 		`${item.project} ${item.title}`.toLocaleLowerCase('de-DE').includes(searchTerm)) : []);
+	// Cards in a version are still "somewhere": the page is not empty while one is reported, and the search finds them.
+	const hasContent = $derived(items.length > 0 || versionCards(snapshot?.releases, []).length > 0);
+	const versionHits = $derived(searchTerm && !onlyMine ? versionCards(releases, items.flatMap((item) => cardID(item) ?? []))
+		.filter((card) => `${card.project} ${card.title}`.toLocaleLowerCase('de-DE').includes(searchTerm)) : []);
+	const hitCount = $derived(searchHits.length + versionHits.length);
 	const layoutKey = $derived(JSON.stringify([onlyMine, scopedItems.map((item) => [item.id, item.stage, isMine(item)])]));
 	let showAllNew = $state(false);
 	let visit = $state<PipelineVisit | null>(null);
@@ -126,23 +143,30 @@
 	const stageIcon = { ready: Inbox, work: RefreshCw, waiting: Clock3, test: FlaskConical, review: ShieldCheck, merge: GitMerge, release: Archive, use: Rocket };
 	const stageName = (id: PipelineStage) => t(`pipelineOverview.${id}`);
 	function stationCounts(entries: PipelineItem[]) {
-		return reportedStages.flatMap((stage) => {
+		return pipelineStages.flatMap((stage) => {
 			const count = entries.filter((item) => item.stage === stage).length;
 			return count > 0 ? [t('pipelineOverview.atStation', { stage: stageName(stage), count })] : [];
 		}).join(' / ');
 	}
 	const workingBreakdown = $derived(stationCounts(scopedItems.filter((item) => item.status === 'working')));
 	const mineBreakdown = $derived(stationCounts(mine));
-	const title = (item: PipelineItem) => item.title.trim() || t('pipelineOverview.unnamed');
+	const title = (item: PipelineItem) => item.title.trim() || t(item.release ? 'pipelineOverview.noVersion' : 'pipelineOverview.unnamed');
 	const projectTitle = (item: PipelineItem) => item.project ? `${item.project} · ${title(item)}` : title(item);
-	const stageItems = (stage: ReportedStage) => scopedItems.filter((item) => item.stage === stage && (!onlyMine || isMine(item)));
-	const stuckItems = $derived(stageItems('work').filter((item) => item.status === 'stuck'));
-	const oldestStuck = $derived(stuckItems.reduce((oldest, item) => {
-		const since = item.at ? Date.parse(item.at) : NaN;
-		return Number.isFinite(since) ? Math.min(oldest, since) : oldest;
-	}, Infinity));
-	const stageJam = $derived(Number.isFinite(oldestStuck) ? t('pipelineOverview.jamSince', { duration: durationText((ref.getTime() - oldestStuck) / 1000) }) : '');
-	const stuckStation = $derived(t('pipelineOverview.atStation', { stage: stageName('work'), count: counts.stuck }));
+	const stageItems = (stage: PipelineStage) => scopedItems.filter((item) => item.stage === stage && (!onlyMine || isMine(item)));
+	// "Stau" per station: entries that hang there, or the orchestrator's verdict for the station.
+	const jams = $derived(pipelineStages.flatMap((stage) => {
+		const jam = stationJam(snapshot, scopedItems, stage, activeProject);
+		return jam ? [{ stage, ...jam }] : [];
+	}));
+	const jamAge = (since: number | null) => since === null ? '' : t('pipelineOverview.jamSince', { duration: durationText((ref.getTime() - since) / 1000) });
+	const jamLabel = $derived(jams.length > 1
+		? t('pipelineOverview.jamStations', { count: jams.length, names: jams.map((jam) => stageName(jam.stage)).join(', ') })
+		: jams[0] ? (jams[0].count > 0 ? t('pipelineOverview.atStation', { stage: stageName(jams[0].stage), count: jams[0].count }) : stageName(jams[0].stage)) : '');
+	// The gate and the return path only exist once the orchestrator reports the right half.
+	const rightReported = $derived(isReported(snapshot, 'merge'));
+	const reworkItems = $derived(scopedItems.filter((item) => item.rework && (item.stage === 'ready' || item.stage === 'work' || item.stage === 'waiting') && (!onlyMine || isMine(item))));
+	let gateOpening = $state(false);
+	let landed = $state<string[]>([]);
 	const shownDetail = $derived(stageItems(detail).filter((item) => !selectedSeat || item.seat?.id === selectedSeat));
 	const readySnapshot = $derived(snapshot ? {
 		...snapshot,
@@ -163,28 +187,21 @@
 		partition('partsStuck', counts.stuck, counts.mineStuck),
 		counts.unknown > 0 ? t('pipelineOverview.partsUnknown', { count: counts.unknown }) : ''
 	].filter(Boolean).join(' + '));
-	function clockTime(at: string | null | undefined) {
-		if (!at) return '';
-		const reported = new Date(at);
-		if (!Number.isFinite(reported.getTime())) return '';
-		const older = reported.toDateString() !== ref.toDateString();
-		return reported.toLocaleString('de-DE', {
-			...(older ? { day: '2-digit', month: '2-digit' } : {}),
-			hour: '2-digit', minute: '2-digit'
-		});
-	}
+	const clockTime = (at: string | null | undefined) => timeAt(at, ref);
 	const reportTime = $derived(clockTime(snapshot?.updatedAt));
 	const visitTime = $derived(clockTime(visit?.seenAt));
 	const waitingSince = (item: PipelineItem) => item.seat?.waitingFor?.since ?? item.at ?? factsFor(cardID(item))?.reviewAt;
 
-	async function jumpToWork() {
+	async function jumpToJam() {
+		const stage = jams[0]?.stage;
+		if (!stage) return;
 		onlyMine = false;
 		await tick();
-		anchors.work?.focus({ preventScroll: true });
-		anchors.work?.scrollIntoView({ block: 'center', behavior: reduced ? 'auto' : 'smooth' });
+		anchors[stage]?.focus({ preventScroll: true });
+		anchors[stage]?.scrollIntoView({ block: 'center', behavior: reduced ? 'auto' : 'smooth' });
 	}
 
-	function openStage(stage: ReportedStage, trigger: HTMLButtonElement, seatID: string | null = null) {
+	function openStage(stage: PipelineStage, trigger: HTMLButtonElement, seatID: string | null = null) {
 		// WebKit does not focus a button on pointer activation. The dialog restores the focused trigger on close.
 		trigger.focus({ preventScroll: true });
 		detail = stage;
@@ -207,25 +224,28 @@
 	}
 	const queueEntries = (list: PipelineItem[]): QueueEntry[] => list.flatMap((item) => item.queue ? [item.queue] : []);
 
-	type Flight = { key: string; item: PipelineItem; x: number; y: number; offsets: string; alongWire: boolean; duration: number; delay: number };
+	type Flight = { key: string; stage: PipelineStage; label: string; x: number; y: number; offsets: string; alongWire: boolean; duration: number; delay: number; back?: boolean; bundle?: number };
 	let connectors = $state<ReturnType<typeof PipelineConnectors>>();
 	const motionNode = (item: PipelineItem) => item.stage === 'work' ? `work:${item.seat?.id ?? item.id}` : item.stage;
-	let anchors = $state<Partial<Record<ReportedStage, HTMLButtonElement>>>({});
+	let anchors = $state<Partial<Record<PipelineStage, HTMLButtonElement>>>({});
 	let flights = $state<Flight[]>([]);
-	let highlighted = $state<ReportedStage[]>([]);
+	let highlighted = $state<PipelineStage[]>([]);
 	let hidden = $state(false);
 	let reduced = $state(false);
 	let previous: PipelineItem[] | null = null;
 	let previousReport: string | null = null;
 	let animationMounted = false;
 	let highlightTimer: ReturnType<typeof setTimeout>;
+	let gateTimer: ReturnType<typeof setTimeout>;
+	let landedTimer: ReturnType<typeof setTimeout>;
+	let previousRight: Pick<SeatsSnapshot, 'releases' | 'deployments'> | null = null;
 	const animationActive = $derived(!hidden && !stale && !seats.failed);
 	$effect(() => {
 		if (!animationActive) flights = [];
 	});
 	const visiblePoint = (rect: DOMRect | undefined) => rect && rect.top >= 0 && rect.bottom <= innerHeight && rect.left >= 0 && rect.right <= innerWidth;
 
-	function highlight(stages: ReportedStage[]) {
+	function highlight(stages: PipelineStage[]) {
 		if (!stages.length) return;
 		highlighted = [...new Set([...highlighted, ...stages])];
 		clearTimeout(highlightTimer);
@@ -252,6 +272,8 @@
 			motion.removeEventListener('change', updateMotion);
 			document.removeEventListener('visibilitychange', updateVisibility);
 			clearTimeout(highlightTimer);
+			clearTimeout(gateTimer);
+			clearTimeout(landedTimer);
 		};
 	});
 
@@ -264,35 +286,58 @@
 			const oldReport = previousReport;
 			previous = active && report ? current : null;
 			previousReport = report;
+			const oldRight = previousRight;
+			previousRight = active && snapshot ? { releases: snapshot.releases, deployments: snapshot.deployments } : null;
 			if (!active || !report || report === oldReport || !prior) return;
+			const runs = new Map(oldRight?.deployments?.map((entry) => [`${versionKey(entry)}:${entry.target}`, entry.version]));
+			const arrivedAtYou = (snapshot?.deployments ?? []).flatMap((entry) => {
+				const key = `${versionKey(entry)}:${entry.target}`;
+				return entry.version && runs.has(key) && runs.get(key) !== entry.version ? [key] : [];
+			});
+			if (arrivedAtYou.length) {
+				landed = arrivedAtYou;
+				clearTimeout(landedTimer);
+				landedTimer = setTimeout(() => (landed = []), 1700);
+			}
+			const known = new Map(oldRight?.releases?.map((entry) => [versionKey(entry), entry.published?.version]));
+			// A newly published version travels as one package to "Im Einsatz".
+			const packages = (snapshot?.releases ?? []).filter((entry) => (!activeProject || versionKey(entry) === activeProject) &&
+				entry.published?.version && known.has(versionKey(entry)) && known.get(versionKey(entry)) !== entry.published.version);
 			const old = new Map(prior.map((item) => [item.id, item]));
 			const changes = current.filter((item) => {
 				const before = old.get(item.id);
 				return !before || itemVersion(before) !== itemVersion(item);
 			});
-			const moves = changes.filter((item) => old.has(item.id) && old.get(item.id)?.stage !== item.stage &&
+			const moves = changes.filter((item) => item.stage !== 'release' && item.stage !== 'use' && old.has(item.id) && old.get(item.id)?.stage !== item.stage &&
 				(!activeProject || projectKey(item) === activeProject) && (!onlyMine || isMine(item)));
-			if (!moves.length) return;
+			if (moves.some((item) => old.get(item.id)?.stage === 'review' && (item.stage === 'merge'))) {
+				gateOpening = true;
+				clearTimeout(gateTimer);
+				gateTimer = setTimeout(() => (gateOpening = false), 900);
+			}
+			if (!moves.length && !packages.length) return;
 			if (reduced || changes.length > 5 || detailOpen) {
-				highlight(moves.map((item) => item.stage));
+				highlight([...moves.map((item) => item.stage), ...(packages.length ? ['release' as const] : [])]);
 				return;
 			}
 			const starts = moves.map((item) => {
 				const before = old.get(item.id)!;
-				return { rect: anchors[before.stage]?.getBoundingClientRect(), route: connectors?.sampleRoute(motionNode(before), motionNode(item)), before };
+				// Rejected work goes back along the dashed return path, which is only drawn once the new report is rendered.
+				const back = Boolean(item.rework) && (before.stage === 'test' || before.stage === 'review');
+				return { rect: anchors[before.stage]?.getBoundingClientRect(), route: back ? undefined : connectors?.sampleRoute(motionNode(before), motionNode(item)), before, back };
 			});
 			void tick().then(() => {
 				if (!animationMounted || previousReport !== report || !animationActive || reduced) return;
-				const direct: ReportedStage[] = [];
+				const direct: PipelineStage[] = [];
 				const next: Flight[] = [];
 				moves.forEach((item, index) => {
-					const { rect: from, route: oldRoute, before } = starts[index];
+					const { rect: from, route: oldRoute, before, back } = starts[index];
 					const to = anchors[item.stage]?.getBoundingClientRect();
 					if (flights.length + next.length >= 3 || !from || !to || !visiblePoint(from) || !visiblePoint(to)) {
 						direct.push(item.stage);
 						return;
 					}
-					const route = oldRoute ?? connectors?.sampleRoute(motionNode(before), motionNode(item));
+					const route = back ? connectors?.sampleRoute('review', 'ready') : oldRoute ?? connectors?.sampleRoute(motionNode(before), motionNode(item));
 					const [x, y] = route?.points[0] ?? [from.left + from.width / 2, from.top + from.height / 2];
 					const dx = to.left + to.width / 2 - x;
 					const dy = to.top + to.height / 2 - y;
@@ -300,9 +345,30 @@
 						const [pointX, pointY] = route?.points[index + 1] ?? [x + progress * dx, y + progress * dy];
 						return `--x${index + 1}:${pointX - x}px;--y${index + 1}:${pointY - y}px;`;
 					}).join('');
-					const duration = Math.min(1500, Math.max(600, (route?.length ?? Math.hypot(dx, dy)) * 2));
-					next.push({ key: `${report}:${item.id}`, item, x, y, offsets, alongWire: Boolean(route), duration, delay: next.length * 180 });
+					// Rework takes a quarter longer and says so while it travels.
+					const duration = Math.min(1500, Math.max(600, (route?.length ?? Math.hypot(dx, dy)) * 2)) * (back ? 1.25 : 1);
+					next.push({ key: `${report}:${item.id}`, stage: item.stage, label: back ? `${projectTitle(item)} · ${t('pipelineOverview.reworkMark')}` : projectTitle(item), x, y, offsets, alongWire: Boolean(route), duration, delay: next.length * 180, back });
 				});
+				for (const entry of packages) {
+					const from = anchors.release?.getBoundingClientRect();
+					const to = anchors.use?.getBoundingClientRect();
+					if (flights.length + next.length >= 3 || !from || !to || !visiblePoint(from) || !visiblePoint(to)) {
+						direct.push('release');
+						continue;
+					}
+					const route = connectors?.sampleRoute('release', 'use');
+					const [x, y] = route?.points[0] ?? [from.left + from.width / 2, from.top + from.height / 2];
+					const offsets = [0.25, 0.5, 0.75, 1].map((progress, index) => {
+						const [pointX, pointY] = route?.points[index + 1] ?? [x + progress * (to.left + to.width / 2 - x), y + progress * (to.top + to.height / 2 - y)];
+						return `--x${index + 1}:${pointX - x}px;--y${index + 1}:${pointY - y}px;`;
+					}).join('');
+					const cards = (entry.published?.cards?.length ?? 0) + (entry.published?.moreCards ?? 0);
+					next.push({ key: `${report}:package:${versionKey(entry)}`, stage: 'use', offsets, x, y, alongWire: Boolean(route),
+						// First the cards bundle (0.5 s), then the package travels 1.3 times as long as a card.
+						duration: Math.round(Math.min(1500, Math.max(600, (route?.length ?? Math.hypot(to.left - from.left, to.top - from.top)) * 2)) * 1.3),
+						delay: next.length * 180 + 500, bundle: Math.min(3, cards),
+						label: `${t('pipelineOverview.package', { project: entry.project, version: entry.published?.version ?? '' })}${cards ? ` · ${t(cards === 1 ? 'pipelineOverview.cardsOne' : 'pipelineOverview.cardsMany', { count: cards })}` : ''}` });
+				}
 				flights = [...flights, ...next];
 				highlight(direct);
 			});
@@ -311,7 +377,7 @@
 
 	function arrived(flight: Flight) {
 		flights = flights.filter((current) => current.key !== flight.key);
-		highlight([flight.item.stage]);
+		highlight([flight.stage]);
 	}
 </script>
 
@@ -350,6 +416,7 @@
 						<span aria-hidden="true">{t('pipelineOverview.criteriaDone', { done: progress.fulfilled, total: progress.total })}</span>
 					</span>
 				{/if}
+				{#if item.rework}<span class="rework-mark">{t('pipelineOverview.rework', { round: item.rework.round })}</span>{/if}
 				{#if item.mine}<span class="text-ui-accent-ink mt-1 flex items-center gap-1 text-xs font-semibold"><UserRound class="size-3" aria-hidden="true" />{t('pipelineOverview.mine')}</span>{/if}
 			{/if}
 		</span>
@@ -357,18 +424,22 @@
 	</button>
 {/snippet}
 
-{#snippet station(id: ReportedStage)}
+{#snippet station(id: PipelineStage)}
 	{@const Icon = stageIcon[id]}
 	{@const entries = stageItems(id)}
 	{@const hasNew = entries.some((item) => recentIDs.has(item.id))}
 	{@const hasMine = entries.some(isMine)}
-	{@const beingReviewed = id === 'review' ? entries.filter((item) => !isMine(item) && item.queue?.reviewer?.trim()).length : 0}
+	{@const beingReviewed = id === 'review' ? entries.filter((item) => !isMine(item) && item.queue?.reviewer?.trim() && (!item.queue.station || item.queue.station.state === 'running')).length : 0}
 	{@const workingHere = id === 'work' ? entries.filter((item) => item.status === 'working').length : 0}
-	{@const jam = id === 'work' && stuckItems.length > 0}
-	{@const movingHere = flights.filter((flight) => flight.item.stage === id).length}
+	{@const jam = jams.find((found) => found.stage === id)}
+	{@const versions = id === 'release' ? releases.length : id === 'use' ? deployments.length : 0}
+	{@const gate = id === 'review' && rightReported && (entries.length > 0 || gateOpening)
+		? (gateOpening || entries.some((item) => item.queue?.station?.state === 'passed') ? 'open' : 'closed') : null}
+	{@const movingHere = flights.filter((flight) => flight.stage === id && !flight.key.includes(':package:')).length}
 	<div data-testid={`pipeline-stage-${id}`} class={['station', `station-${id}`]}>
 		<button
 			type="button"
+			data-stack={jam ? stackLevel(jam.count) || undefined : undefined}
 			data-pipeline-node={id === 'work' ? 'work' : undefined}
 			class={['stage-head', jam && 'stage-jam', hasMine && !jam && 'stage-mine', highlighted.includes(id) && 'stage-arrived']}
 			aria-label={stageName(id)}
@@ -380,7 +451,7 @@
 				{#if id === 'review'}<span class="review-diamond" aria-hidden="true">{#if hasMine}<UserRound class="size-3" />{:else}<Icon class="size-3" />{/if}</span>
 				{:else if id !== 'work' && id !== 'waiting'}<Icon class="size-4 shrink-0" aria-hidden="true" />{/if}
 				{stageName(id)}
-				{#if id !== 'work' && entries.length > 0}<span class="stage-count">{Math.max(0, entries.length - movingHere)}</span>{/if}
+				{#if id !== 'work' && id !== 'release' && id !== 'use' && entries.length > 0}<span class="stage-count">{Math.max(0, entries.length - movingHere)}</span>{/if}
 				{#if hasNew}<span class="new-dot" role="img" aria-label={t('pipelineOverview.legendNew')}></span>{/if}
 			</span>
 			<span id={`pipeline-stage-status-${id}`} class="grid gap-1 text-xs">
@@ -389,14 +460,21 @@
 						{t(totalSeats === 1 ? 'pipelineOverview.workOccupancyOne' : 'pipelineOverview.workOccupancy', { occupied: occupiedSeats, total: totalSeats })}
 						{' · '}{t(workingHere === 1 ? 'pipelineOverview.workActiveOne' : 'pipelineOverview.workActive', { count: workingHere })}
 					</span>
-				{:else if entries.length === 0}<span class="text-muted-foreground">{t('pipelineOverview.emptyStage')}</span>
+				{:else if entries.length === 0 && versions === 0}<span class="text-muted-foreground">{t('pipelineOverview.emptyStage')}</span>
 				{:else}<span class="sr-only">{entries.length}</span>{/if}
+				{#if gate}
+					<span class="text-muted-foreground flex items-center gap-1.5" data-testid="pipeline-gate" data-gate={gate}>
+						<span class="gate" aria-hidden="true"><i></i><i></i></span>{t(gate === 'open' ? 'pipelineOverview.gateOpen' : 'pipelineOverview.gateClosed')}
+					</span>
+				{/if}
 				{#if id === 'test' && entries.length > 0}<span class="text-muted-foreground">{t(entries.length === 1 ? 'pipelineOverview.oneTest' : 'pipelineOverview.testCount', { count: entries.length })}</span>{/if}
 				{#if beingReviewed > 0}<span class="text-muted-foreground">{t('pipelineOverview.withReviewer', { count: beingReviewed })}</span>{/if}
 				{#if jam}
 					<span class="text-warning-ink flex items-center gap-1 font-semibold">
-						<TriangleAlert class="size-3.5 shrink-0" aria-hidden="true" />{t('pipelineOverview.jam')} · {stuckItems.length}{stageJam ? ` · ${stageJam}` : ''}
+						<TriangleAlert class="size-3.5 shrink-0" aria-hidden="true" />{[t('pipelineOverview.jam'), jam.count || '', jamAge(jam.since)].filter(Boolean).join(' · ')}
 					</span>
+					{#if jam.reason && id !== 'work' && id !== 'release' && id !== 'use'}<span class="text-warning-ink">{jam.reason}</span>
+					{:else if jam.reason && (id === 'release' || id === 'use') && jam.count === 0}<span class="text-warning-ink">{jam.reason}</span>{/if}
 				{/if}
 				{#if hasMine}<span class="text-ui-accent-ink flex items-center gap-1 font-semibold"><UserRound class="size-3 shrink-0" aria-hidden="true" />{t('pipelineOverview.mine')}</span>{/if}
 			</span>
@@ -417,6 +495,25 @@
 					</div>
 				{/if}
 			</div>
+		{:else if id === 'release' && versions > 0}
+			<div class="station-preview"><PipelineVersions {releases} {ref} /></div>
+		{:else if id === 'use' && versions > 0}
+			<div class="station-preview">
+				<h3 class="text-muted-foreground mb-1 text-xs font-semibold">{t('pipelineOverview.runsAtYou')}</h3>
+				<PipelineDeployments {deployments} {ref} {me} {landed} />
+			</div>
+		{:else if id === 'merge' && entries.length > 0}
+			<ul class="station-preview">
+				{#each entries.slice(0, 3) as item (item.id)}
+					<li><button type="button" class="preview-entry" onclick={(event) => openItem(item, event.currentTarget)}>
+						{#if item.project}<span class="text-muted-foreground block text-xs">{item.project}</span>{/if}
+						<span class="block font-medium">{title(item)}{#if recentIDs.has(item.id)} <span class="new-dot" role="img" aria-label={t('pipelineOverview.legendNew')}></span>{/if}</span>
+					</button></li>
+				{/each}
+				{#if entries.length > 3}
+					<li><button type="button" class="preview-entry text-ui-accent-ink" onclick={(event) => openStage(id, event.currentTarget)}>{t('pipelineOverview.showMore', { count: entries.length - 3 })}</button></li>
+				{/if}
+			</ul>
 		{:else if id === 'ready' && entries.length > 0}
 			<ul class="station-preview">
 				{#each entries.slice(0, 3) as item (item.id)}
@@ -429,6 +526,7 @@
 							{#if ui.wide && recentIDs.has(item.id)}
 								<span class="preview-new"><span class="new-dot" aria-hidden="true"></span>{t('pipelineOverview.newShort')}</span>
 							{/if}
+							{#if item.rework}<span class="rework-mark">{t('pipelineOverview.rework', { round: item.rework.round })}</span>{/if}
 							{#if item.queue?.wish === 'startNow'}<span class="text-ui-accent-ink block text-xs">{t('pipelineOverview.pendingStart')}</span>{/if}
 						</button>
 					</li>
@@ -474,7 +572,7 @@
 				{/each}
 			</div>
 		{/if}
-		{#if items.length > 0}
+		{#if hasContent}
 			<div class="pipeline-actions">
 				<label class="sr-only" for="pipeline-search">{t('pipelineOverview.search')}</label>
 				<input type="search" id="pipeline-search" bind:value={search} placeholder={t('pipelineOverview.search')} aria-controls="pipeline-search-results" />
@@ -516,7 +614,7 @@
 			<div class="skeleton-track" aria-hidden="true">{#each Array(5) as _}<div></div>{/each}</div>
 		</div>
 	{:else if seats.data}
-		{#if items.length === 0}
+		{#if !hasContent}
 			<div class="bg-card mb-4 flex items-start gap-3 rounded-xl border p-4">
 				<CircleHelp class="text-muted-foreground mt-0.5 size-5 shrink-0" aria-hidden="true" />
 				<div><p class="font-semibold">{t('pipelineOverview.empty')}</p>
@@ -525,8 +623,8 @@
 		{:else}
 			<div id="pipeline-search-results">
 				{#if searchTerm}
-					<p class="search-count" role="status">{t(searchHits.length === 1 ? 'pipelineOverview.oneResult' : 'pipelineOverview.searchResults', { count: searchHits.length })}</p>
-					{#if searchHits.length}
+					<p class="search-count" role="status">{t(hitCount === 1 ? 'pipelineOverview.oneResult' : 'pipelineOverview.searchResults', { count: hitCount })}</p>
+					{#if hitCount}
 						<ul class="search-results">
 							{#each searchHits.slice(0, 5) as item (item.id)}
 								<li><button type="button" class="preview-entry" onclick={(event) => openItem(item, event.currentTarget)}>
@@ -534,12 +632,18 @@
 									<span class="text-muted-foreground text-xs">{stageName(item.stage)}</span>
 								</button></li>
 							{/each}
+							{#each versionHits.slice(0, Math.max(0, 5 - searchHits.length)) as card (card.id)}
+								<li><button type="button" class="preview-entry" onclick={(event) => card.taskID ? cardDetail.open({ type: 'task', id: card.taskID }) : openStage('release', event.currentTarget)}>
+									<span class="block font-semibold">{card.project} · {card.title}</span>
+									<span class="text-muted-foreground text-xs">{stageName('release')} · {t(`pipelineOverview.${card.state}`)} {card.version || t('pipelineOverview.noVersion')}</span>
+								</button></li>
+							{/each}
 						</ul>
-						{#if searchHits.length > 5}<p class="search-count">{t('pipelineOverview.narrowSearch')}</p>{/if}
+						{#if hitCount > 5}<p class="search-count">{t('pipelineOverview.narrowSearch')}</p>{/if}
 					{/if}
 				{/if}
 			</div>
-			<ul class="pipeline-summary">
+			<ul class="pipeline-summary" data-testid="pipeline-summary">
 				<li data-testid="pipeline-count-total" data-count={scopedItems.length}>
 					<strong>{scopedItems.length}</strong><span class="summary-label">{t('pipelineOverview.total')}</span><span class="summary-hint">{breakdown}</span>
 				</li>
@@ -547,9 +651,9 @@
 					<strong>{counts.working}</strong><span class="summary-label">{t('pipelineOverview.running')}</span>
 					{#if workingBreakdown}<span class="summary-hint">{workingBreakdown}</span>{/if}
 				</li>
-				<li class:warn-summary={counts.stuck > 0} data-testid="pipeline-count-stuck" data-count={counts.stuck}>
+				<li class:warn-summary={jams.length > 0} data-testid="pipeline-count-stuck" data-count={counts.stuck}>
 					<strong>{counts.stuck}</strong><span class="summary-label">{t('pipelineOverview.stuck')}</span>
-					{#if counts.stuck > 0}<button type="button" class="summary-link" onclick={jumpToWork}>{stuckStation}</button>{/if}
+					{#if jams.length > 0}<button type="button" class="summary-link" onclick={jumpToJam}>{jamLabel}</button>{/if}
 				</li>
 				<li class:mine-summary={mine.length > 0} data-testid="pipeline-count-mine" data-count={counts.mine}>
 					<strong>{counts.mine}</strong><span class="summary-label">{t('pipelineOverview.mine')}</span>
@@ -561,17 +665,17 @@
 					{#if visitTime}<time class="summary-hint" datetime={visit?.seenAt}>{visitTime}</time>{/if}
 				</li>
 			</ul>
-			{#if counts.stuck > 0}
+			{#if jams.length > 0}
 				<div class="mobile-jam">
 					<span><TriangleAlert class="size-3.5 shrink-0" aria-hidden="true" />{t('pipelineOverview.jamAt')}</span>
-					<Button variant="outline" class="min-h-11 rounded-full" onclick={jumpToWork}>{stuckStation}</Button>
+					<Button variant="outline" class="min-h-11 rounded-full" onclick={jumpToJam}>{jamLabel}</Button>
 				</div>
 			{/if}
 		{/if}
 
 		<div class="pipeline-layout">
 			<div class="pipeline-diagram">
-				{#if items.length > 0}
+				{#if hasContent}
 					<div class="pipeline-key">
 						<span><span class="new-dot" aria-hidden="true"></span>{t('pipelineOverview.legendNew')}</span>
 						<span><TriangleAlert class="text-warning-ink size-3.5" aria-hidden="true" />{t('pipelineOverview.legendStuck')}</span>
@@ -580,26 +684,44 @@
 				{/if}
 				{#if !ui.wide}{@render brainOrders()}{/if}
 				<section class="pipeline-track" aria-label={t('pipelineOverview.diagram')} bind:this={track}>
-					<PipelineConnectors bind:this={connectors} diagram={track} {layoutKey} />
+					<PipelineConnectors bind:this={connectors} diagram={track} {layoutKey} returning={flights.some((flight) => flight.back)} />
 					<div class="track-ready" data-pipeline-node="ready">{@render station('ready')}</div>
 					<div class="track-work">
 						{@render station('work')}
 					</div>
 					<div class="track-test" data-pipeline-node="test">{@render station('test')}</div>
 					<div class="track-review" data-pipeline-node="review">{@render station('review')}</div>
+					{#if reworkItems.length > 0}
+						<div class="track-rework" data-pipeline-node="rework" data-testid="pipeline-rework">
+							<p><Undo2 class="size-3.5 shrink-0" aria-hidden="true" /><strong>{t('pipelineOverview.returnPath')}</strong>
+								{t(reworkItems.length === 1 ? 'pipelineOverview.returnOne' : 'pipelineOverview.returnMany', { count: reworkItems.length })}</p>
+							<ul>
+								{#each reworkItems.slice(0, 3) as item (item.id)}
+									<li><button type="button" class="preview-entry" onclick={(event) => openItem(item, event.currentTarget)}>
+										<span class="block font-semibold">{projectTitle(item)}</span>
+										<span class="text-muted-foreground block text-xs">{t('pipelineOverview.rework', { round: item.rework!.round })}{#if item.rework?.reason}: {item.rework.reason}{/if}</span>
+									</button></li>
+								{/each}
+							</ul>
+						</div>
+					{/if}
 					<div class="track-later">
-						{#each unavailableStages as id (id)}
+						{#each ['merge', 'release', 'use'] as const as id (id)}
 							{@const Icon = stageIcon[id]}
-							<div data-testid={`pipeline-stage-${id}`} data-pipeline-node={id} class="stage-head stage-unavailable">
-								<span class="flex items-center gap-1.5 text-sm font-semibold"><Icon class="size-4 shrink-0" aria-hidden="true" />{stageName(id)}</span>
-								<span class="text-xs">{t('pipelineOverview.noReport')}</span>
-							</div>
+							{#if isReported(snapshot, id) || stageItems(id).length > 0 || jams.some((jam) => jam.stage === id)}
+								<div class="track-station" data-pipeline-node={id}>{@render station(id)}</div>
+							{:else}
+								<div data-testid={`pipeline-stage-${id}`} data-pipeline-node={id} class="stage-head stage-unavailable">
+									<span class="flex items-center gap-1.5 text-sm font-semibold"><Icon class="size-4 shrink-0" aria-hidden="true" />{stageName(id)}</span>
+									<span class="text-xs">{t('pipelineOverview.noReport')}</span>
+								</div>
+							{/if}
 						{/each}
 					</div>
 				</section>
 				{#if ui.wide}{@render brainOrders()}{/if}
 			</div>
-			{#if items.length > 0}
+			{#if hasContent}
 				<aside class="pipeline-aside" aria-labelledby="pipeline-overview-title">
 					<h2 id="pipeline-overview-title">{t('pipelineOverview.overview')}</h2>
 					<section class="pipeline-list">
@@ -648,28 +770,62 @@
 	{/if}
 </div>
 
+{#snippet jamReason(stage: PipelineStage)}
+	{@const jam = jams.find((found) => found.stage === stage)}
+	{#if jam}
+		<p class="text-warning-ink bg-warning-soft mb-3 rounded-xl p-3 text-sm font-semibold [overflow-wrap:anywhere]">
+			{[t('pipelineOverview.jam'), jamAge(jam.since), jam.reason].filter(Boolean).join(' · ')}
+		</p>
+	{/if}
+{/snippet}
+
+{#snippet reworkFacts(list: PipelineItem[])}
+	{#each list.filter((item) => item.rework) as item (item.id)}
+		<div class="mt-3 rounded-xl border p-3 text-sm [overflow-wrap:anywhere]">
+			<p class="font-semibold">{projectTitle(item)}</p>
+			<PipelineEntryFacts {ref} rework={item.rework} trail={item.queue?.trail} />
+		</div>
+	{/each}
+{/snippet}
+
 <Dialog bind:open={detailOpen} title={stageName(detail)} sheet class="pipeline-detail max-sm:min-h-dvh max-sm:rounded-none" testid="pipeline-detail">
 	{#if detail === 'ready' && readySnapshot}
 		<SeatsQueue snapshot={readySnapshot} {ref} assignment={seats.data?.instant} onupdate={updateQueue} />
+		{@render reworkFacts(shownDetail)}
+	{:else if detail === 'release' && releases.length > 0}
+		{@render jamReason('release')}
+		<PipelineVersions {releases} {ref} cards />
+	{:else if detail === 'use' && deployments.length > 0}
+		{@render jamReason('use')}
+		<PipelineDeployments {deployments} {ref} {me} />
 	{:else if shownDetail.length === 0}
+		{@render jamReason(detail)}
 		<p class="text-muted-foreground text-sm">{t('pipelineOverview.emptyStage')}</p>
 	{:else if detail === 'work'}
 		<ul class="grid gap-3">
 			{#each shownDetail as item (item.id)}
-				{#if item.seat}<SeatTile seat={item.seat} {ref} {me} />{/if}
+				{#if item.seat}
+					<SeatTile seat={item.seat} {ref} {me} />
+					{#if item.seat.rework || item.seat.trail?.length}
+						<li class="rounded-xl border p-3 text-sm [overflow-wrap:anywhere]"><PipelineEntryFacts {ref} rework={item.seat.rework} trail={item.seat.trail} /></li>
+					{/if}
+				{/if}
 			{/each}
 		</ul>
-	{:else if detail === 'review'}
+	{:else if detail === 'review' || detail === 'merge' || (detail === 'test' && shownDetail.some((item) => item.queue?.type === 'pruefung'))}
+		{@render jamReason(detail)}
 		<ul class="divide-y rounded-xl border" data-testid="queue-checking">
 			{#each queueEntries(shownDetail) as entry (entry.id)}
 				{@const review = reviewWait(entry, ref)}
-				<li class={['p-3 text-sm [overflow-wrap:anywhere]', review.long && 'bg-warning-soft']} data-testid="queue-check" data-long={review.long || undefined}>
+				<li class={['p-3 text-sm [overflow-wrap:anywhere]', (review.long || entry.stuck) && 'bg-warning-soft']} data-testid="queue-check" data-long={review.long || undefined}>
 					{#if entry.taskID}
 						<button type="button" class="text-ui-accent-ink min-h-11 text-left font-semibold underline underline-offset-2" onclick={() => cardDetail.open({ type: 'task', id: entry.taskID! })}>
-							{#if entry.project}{entry.project} · {/if}{entry.card || t('pipelineOverview.unnamed')}
+							{entry.project ? `${entry.project} · ` : ''}{entry.card || t('pipelineOverview.unnamed')}
 						</button>
-					{:else}<p class="font-semibold">{#if entry.project}{entry.project} · {/if}{entry.card || t('pipelineOverview.unnamed')}</p>{/if}
-					<p class={review.long ? 'text-warning-ink' : 'text-muted-foreground'} data-testid="queue-check-wait">{review.text}</p>
+					{:else}<p class="font-semibold">{entry.project ? `${entry.project} · ` : ''}{entry.card || t('pipelineOverview.unnamed')}</p>{/if}
+					{#if !entry.station}<p class={review.long ? 'text-warning-ink' : 'text-muted-foreground'} data-testid="queue-check-wait">{review.text}</p>
+					{:else if entry.reviewer && entry.station.state === 'running'}<p class="text-muted-foreground" data-testid="queue-check-wait">{review.text}</p>{/if}
+					<PipelineEntryFacts {ref} station={entry.station} stuck={entry.stuck} rework={entry.rework} trail={entry.trail} />
 				</li>
 			{/each}
 		</ul>
@@ -679,14 +835,19 @@
 				<QueueTile {entry} {ref} />
 			{/each}
 		</ul>
+		{@render reworkFacts(shownDetail)}
 	{/if}
 </Dialog>
 
 {#each flights as flight (flight.key)}
+	{#each { length: flight.bundle ?? 0 }, index}
+		<span class="bundle-card" data-testid="pipeline-bundle" aria-hidden="true" style:left={flight.x + 'px'} style:top={flight.y + 'px'}
+			style:--from={(index - ((flight.bundle ?? 1) - 1) / 2) * 3.5 + 'rem'} style:--delay={flight.delay - 500 + index * 110 + 'ms'}></span>
+	{/each}
 	<span class="traveler" data-testid="pipeline-traveler" data-along-wire={flight.alongWire || undefined} aria-hidden="true"
 		style={flight.offsets} style:left={flight.x + 'px'} style:top={flight.y + 'px'}
 		style:--duration={flight.duration + 'ms'} style:--delay={flight.delay + 'ms'} onanimationend={() => arrived(flight)}>
-		{projectTitle(flight.item)}
+		{flight.label}
 	</span>
 {/each}
 
@@ -901,6 +1062,10 @@
 	.station-ready > .stage-head,
 	.station-test > .stage-head,
 	.station-review > .stage-head { border-color: transparent; background: transparent; }
+	/* A jam is yellow at every station, also where the head is otherwise plain. */
+	.station-ready > .stage-head.stage-jam,
+	.station-test > .stage-head.stage-jam,
+	.station-review > .stage-head.stage-jam { border-color: var(--warning); background: var(--warning-soft); }
 	.station-review:has(> .stage-mine) { border-color: var(--ui-accent); }
 	.station-preview { padding: 0 0.35rem 0.45rem; }
 	.station-preview .preview-entry { padding-inline: 0.4rem; }
@@ -955,6 +1120,34 @@
 	.station-waiting .stage-head {
 		border-style: dashed;
 	}
+	.track-station > .station {
+		border: 1px solid var(--border);
+		border-radius: 0.75rem;
+		background: var(--card);
+		gap: 0.1rem;
+	}
+	.track-station > .station > .stage-head { border-color: transparent; background: transparent; }
+	.track-station > .station > .stage-jam { border-color: var(--warning); background: var(--warning-soft); }
+	.track-station > .station > .stage-mine:not(.stage-jam) { border-color: var(--ui-accent); background: var(--ui-accent-soft); }
+	.gate { display: inline-flex; width: 1.1rem; height: 0.75rem; justify-content: space-between; border-block-end: 2px solid currentColor; }
+	.gate i { width: 0.45rem; border-inline: 2px solid currentColor; transform-origin: left; transition: transform 0.3s; }
+	.gate i + i { transform-origin: right; }
+	[data-gate='open'] { color: var(--success); }
+	[data-gate='open'] .gate i { transform: scaleX(0.2); }
+	.rework-mark { display: block; color: var(--warning-ink); font-size: 0.7rem; font-weight: 650; }
+	.track-rework {
+		display: grid;
+		gap: 0.35rem;
+		min-width: 0;
+		padding: 0.55rem 0.65rem;
+		border: 1px dashed var(--muted-foreground);
+		border-radius: 0.75rem;
+		background: var(--card);
+		font-size: 0.8rem;
+		overflow-wrap: anywhere;
+	}
+	.track-rework p { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
+	.track-rework ul { display: grid; gap: 0.35rem; }
 	.stage-unavailable {
 		border-style: dashed;
 		background: var(--muted);
@@ -1102,6 +1295,25 @@
 		border-radius: 0.75rem;
 		background: var(--muted);
 	}
+	.bundle-card {
+		position: fixed;
+		z-index: 30;
+		width: 1.75rem;
+		height: 1.1rem;
+		border: 1px solid var(--ui-accent);
+		border-radius: 0.3rem;
+		background: var(--card);
+		pointer-events: none;
+		animation: card-bundle 0.28s ease-in var(--delay) both;
+	}
+	@keyframes card-bundle {
+		0% { opacity: 0; transform: translate(calc(-50% + var(--from)), -250%); }
+		25% { opacity: 1; }
+		100% { opacity: 0; transform: translate(-50%, -50%); }
+	}
+	[data-stack='1'] { box-shadow: 0 4px 0 -1px var(--warning); }
+	[data-stack='2'] { box-shadow: 0 4px 0 -1px var(--warning), 0 8px 0 -3px var(--warning); }
+	[data-stack='3'] { box-shadow: 0 4px 0 -1px var(--warning), 0 8px 0 -3px var(--warning), 0 12px 0 -5px var(--warning); }
 	.traveler {
 		position: fixed;
 		z-index: 20;
@@ -1169,6 +1381,12 @@
 		}
 		.mobile-jam { margin-block: 0.5rem; }
 		.mobile-jam :global(button) {
+			/* Several jammed stations wrap instead of widening the page. */
+			min-width: 0;
+			max-width: 100%;
+			height: auto;
+			white-space: normal;
+			text-align: left;
 			border-color: var(--warning);
 			background: var(--warning-soft);
 			color: var(--warning-ink);
@@ -1204,15 +1422,20 @@
 		.work-item .work-status { font-size: 0.68rem; }
 		.work-item .work-ring { margin-top: 0; }
 		.track-test { width: 78%; justify-self: center; }
+		/* On the phone the list of rework follows the last station, so it never sits on the way forward; the dashed line
+		   gets a margin of its own. */
+		.track-rework { order: 1; }
+		.pipeline-track:has(.track-rework) { padding-inline-start: 1.25rem; }
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.work-rotor[data-pipeline-motion='working'] { animation: none; }
-		.traveler { display: none; }
+		.gate i { transition: none; }
+		.traveler, .bundle-card { display: none; }
 	}
 	@container pipeline (min-width: 40rem) {
 		.pipeline-head { gap: 10px 14px; margin-bottom: 12px; }
 		.pipeline-title { gap: clamp(7px, calc(100cqw - 990px), 14px); }
-		.pipeline-actions { gap: 14px; margin-inline-start: auto; }
+		.pipeline-actions { gap: clamp(8px, calc(100cqw - 940px), 14px); margin-inline-start: auto; }
 		.pipeline-head:has(.pipeline-actions) :global(.pipeline-places) { margin-inline-start: 0; }
 		.project-filters { gap: 6px; }
 		.pipeline-head :global(.pipeline-chip),
@@ -1220,7 +1443,7 @@
 		.pipeline-head :global(.pipeline-places),
 		.pipeline-actions input { min-height: 2.25rem; }
 		.pipeline-head :global(.pipeline-chip) { min-height: 32px; padding-inline: clamp(6px, calc(100cqw - 960px), 11px); }
-		.pipeline-actions input { flex: none; width: clamp(140px, calc(100cqw - 850px), 170px); }
+		.pipeline-actions input { flex: none; width: clamp(134px, calc(100cqw - 850px), 170px); }
 		.pipeline-summary,
 		.skeleton-summary {
 			grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -1257,7 +1480,10 @@
 			align-items: center;
 		}
 		.pipeline-track { column-gap: 26px; padding-top: 6px; }
-		.track-later { align-self: start; row-gap: 30px; }
+		.track-later { grid-column: 5; grid-row: 1; align-self: start; row-gap: 30px; }
+		.track-rework { order: 0; grid-column: 1 / 5; grid-row: 2; margin-top: 1.6rem; }
+		.pipeline-track:has(.track-rework) { padding-inline-start: 0; }
+		.track-rework ul { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 		.station-work { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
 		.station-work > .stage-head,
 		.station-waiting { flex: 1 1 128px; width: auto; }

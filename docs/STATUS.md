@@ -14,6 +14,23 @@
 - Laufzeit des Spec-Schritts im E2E-Workflow: vorher auf `main` 47,2 bis 56,2 min (vier grüne Läufe 48969185866, 48974568862, 48980411255, 48988853416; Median 51,7), nachher 42,5 und 52,1 min (49016846782, 49016849295). Nicht langsamer; bei dieser Streuung kein gesicherter Gewinn.
 - Nächster Schritt: Der Fix für `pipeline-layout` liegt in PR #159 (`bea365ae`). Nach dessen Merge und neuem Image zwei E2E-Läufe für #158 starten (`gh workflow run e2e.yml --ref <Branch> -f image-tag=sha-<main>`, vorher `origin/main` einmergen), bei Grün mergen.
 
+## 12.12.2026: Pipeline Stufe 2, Server und PWA (`76496935`, f-f083e891)
+
+- Branch `k1/pipeline-stufe2`, PR #159, kein Deploy. Vertrag `contracts/seats.yaml` 1.8.0 (`03ad73ae`, additiv: `station`, `trail`, `rework`, `stuck`, `releases`, `deployments`, `jams`), Server `5a568541`, PWA `bcea11d0` und Folgecommit.
+- PWA: Tor an „Abnahme“, gestrichelter Rückweg mit „Nacharbeit · Runde N“, Stau je Station mit Grund, Versionen als Paket, „Läuft bei dir“ mit nächstem Schritt. Ohne Meldung weiter „Noch keine Meldung“, gemeldet und leer „Leer“.
+- Lokal grün: svelte-check, 1399 Vitest-Fälle, `pipeline-stage-one`, gezielte Swift-Tests und `pipeline-stage-two` (Testlauf über den ganzen Weg: ein in der Test-Instanz angelegter Auftrag, die Meldungen schreibt der Test selbst; 390 px und 1280 px, hell und dunkel). Ein echter Auftrag aus dem Betrieb ist rechts noch nie erschienen, weil der Orchestrator die Felder nicht meldet. Volle Swift-Suite läuft in CI.
+- 13.12.: Sammelt eine Version ohne Nummer, zeigt „Neu seit deinem Besuch“ „ohne Nummer“ statt der veröffentlichten (Abnahme-Befund 3, Vitest in `pipelineRight.test.ts`, E2E in `pipeline-stage-two`).
+- Nacharbeit nach der Abnahme (12./13.12.): Stau auch an Bereit, Test und Abnahme gelb; Karten in einer Version zählen nicht als „nichts unterwegs“ und sind über die Suche auffindbar; Rückweg am Handy hinter „Im Einsatz“ mit eigener Randspur; die CI prüft die Pipeline jetzt im Browser.
+- Offen: Der Orchestrator muss die neuen Felder melden (nicht Teil dieses Repos); bis dahin bleibt die rechte Hälfte grau. Mitgliedersicht ist Stufe 3.
+
+## 13.12.2026: Deploy-Reiter dunkel und Flake „Für mich“ (Karten `2A6C8D83`, `C1A4A15C`)
+
+- `2A6C8D83`: Farbfehler, Messung richtig. Im dunklen Modus stand `dark:text-destructive` auf `red-800` (2,89:1), jetzt weiß (8,36:1). Gilt auch für „synchronisieren“ auf Produktivzielen.
+- `C1A4A15C`: Ursache war das verdrängte Nachladen; behoben auf main durch `c08b02ae` (ein Ladevorgang zur Zeit). Der Test hält das Nachladen jetzt fest: mit dem alten Ladestand 2/2 rot. PR #65 ist damit überholt.
+- Nachforderung f-a17e4411: Nach dem Wiederherstellen stand „zurückgenommen“ und derselbe Schritt wurde erneut angeboten. Jetzt „wiederhergestellt“ und „Rückgängig“, im Verlauf entsprechend (`takesBack` in `lib/deploy.ts`). `deploy-variant-a` führt das Wiederherstellen samt Rückweg wirklich aus (vorher rot).
+- Deploy-E2E auf dem Mac (Colima): `E2E_SFTP_IMAGE=atmoz/sftp:latest`.
+- Offen: `assignment.spec.ts` „the shortcut "Jetzt" counts …“ (Zeile 280) lokal 1 von 20 rot, anderer Test, Ursache nicht untersucht.
+
 ## 12.12.2026: Pipeline Stufe 1, PWA (`B8B5E8F6`, f-a05c103b)
 
 - Lino hat Frage `A52CA658` am 12.12. um 17:06 beantwortet: „Am Computer die Anordnung und Abstände an die Vorlage angleichen“. Review `D8FCC27E` Version 6 wurde mit „ist noch nicht perfekt“ zurückgegeben. Maßabgleich für den Computer mit Spalten, Rändern, Abständen und Kacheln gegen `bc352b6c`, je mit ganzer PWA in Hell und Dunkel. Eine unabhängige Abnahme mit Urteil „ja“ ist vor dem nächsten Review vereinbart. Der Worktree bleibt `t3/pipeline-stage-one-view`.

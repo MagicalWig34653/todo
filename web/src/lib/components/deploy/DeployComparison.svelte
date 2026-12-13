@@ -11,7 +11,7 @@
 	import { t } from '#lib/i18n/index.js';
 	import {
 		blockerText, reproposeRef, canApprove, changedAnywayText, compareChoice, deployErrorText, endpointLabel, isDecidable, isFirstUploadLock, isOpenPlan, isWritable, pendingLockText, planSource, transferFailureText,
-		type CompareFile, type DeployPartialUpload, type DeployCompareResult, type DeployGitHubInfo, type DeployPlan, type DeployTarget
+		type CompareFile, type DeployPartialUpload, type DeployCompareResult, type DeployGitHubInfo, type DeployPlan, type DeployTarget, takesBack
 	} from '#lib/deploy.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { branchPullable, fetchToBranch, type BranchOutcome } from '#lib/deployBranch.js';
@@ -81,7 +81,8 @@
 	let plansMessage = $state('');
 	let plansLoad = 0;
 	const pending = $derived(plans.filter((plan) => plan.state === 'requested'));
-	const warningButton = 'bg-red-800 text-white hover:bg-red-900 dark:bg-red-800 dark:hover:bg-red-900';
+	// dark:text-white too: the destructive variant's dark:text-destructive survives a plain text-white (2.9:1 on red-800).
+	const warningButton = 'bg-red-800 text-white hover:bg-red-900 dark:bg-red-800 dark:text-white dark:hover:bg-red-900';
 	let approvalHeading = $state<HTMLHeadingElement>();
 	let mainButton = $state<HTMLButtonElement | null>(null);
 	let sourceSettings = $state<HTMLDetailsElement | null>(null);
@@ -491,11 +492,11 @@
 			if (fromHistory) {
 				plansMessage = t('deploy.plans.rollbackPlanned');
 				await readPlans();
-				if (previous.kind === 'rollback' && canDeploy) await showApproval(plan, { draft: true, restoresRemoved: true });
+				if (previous.kind === 'rollback' && canDeploy) await showApproval(plan, { draft: true, restoresRemoved: takesBack(plans, previous) });
 			} else if (plan.blocked && !plan.overridable) {
 				transferError = t('deploy.variant.changedSinceCompare');
 			} else if (plan.stage === 'prod' || plan.blocked || previous.kind === 'rollback') {
-				await showApproval(plan, { draft: true, restoresRemoved: previous.kind === 'rollback' });
+				await showApproval(plan, { draft: true, restoresRemoved: takesBack(plans, previous) });
 			} else {
 				await approve(plan, false, fetchChoice([]));
 				await readPlans();
@@ -511,7 +512,7 @@
 {#if approval}
 	{@const plan = approval.plan}
 	{@const undoing = plan.kind === 'rollback'}
-	{@const reapplying = undoing && (approval.restoresRemoved || plans.some((previous) => previous.id === plan.sourcePlanID && previous.kind === 'rollback'))}
+	{@const reapplying = undoing && (approval.restoresRemoved || plans.some((previous) => previous.id === plan.sourcePlanID && takesBack(plans, previous)))}
 	{@const red = plan.stage === 'prod' || plan.summary.delete > 0 || reapplying}
 	{@const mayConfirm = writeEnabled && (approval.draft ? !plan.blocked || plan.overridable : canApprove(plan))}
 	{@const origin = planSource(plan)}
@@ -702,7 +703,7 @@
 				<div class="min-w-0 basis-full text-sm [overflow-wrap:anywhere] sm:flex-1">
 					{#if run.state === 'succeeded'}
 						<p role="status" class="text-success font-semibold">
-							{run.kind === 'rollback' ? t('deploy.variant.restored', { target: run.targetName })
+							{run.kind === 'rollback' ? t(takesBack(plans, run) ? 'deploy.variant.restored' : 'deploy.variant.reapplied', { target: run.targetName })
 								: t('deploy.variant.transferred', { changes: changes(run.written.length), target: run.targetName })}
 							{#if run.healthStatus}{t('deploy.variant.httpOK')}
 							{:else if run.written.length}{t('deploy.variant.missingHealth')}{/if}
@@ -726,7 +727,7 @@
 					<a class="text-ui-accent-ink text-sm font-medium underline underline-offset-2" href={siteLink} target="_blank" rel="noopener noreferrer">{t('deploy.variant.openSite')}</a>
 				{/if}
 				{#if canDeploy && run.canRollback}
-					<Button size="sm" variant="outline" disabled={transferring} onclick={() => run && void undo(run)}>{t(run.kind === 'rollback' ? 'deploy.variant.returnToRemovedVersion' : 'deploy.variant.undo')}</Button>
+					<Button size="sm" variant="outline" disabled={transferring} onclick={() => run && void undo(run)}>{t(takesBack(plans, run) ? 'deploy.variant.returnToRemovedVersion' : 'deploy.variant.undo')}</Button>
 				{/if}
 			</div>
 		{/if}

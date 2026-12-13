@@ -1261,6 +1261,29 @@ export interface Seat {
 	waitingFor?: SeatWaitingFor | null;
 	/** 1.5.0 (Lino 4.12. 14:25): the last steps, oldest first, "HH:MM Schritt", at most 5. */
 	history?: string[] | null;
+	/** 1.8.0 (card 76496935): the time of each station change, and rework after a rejection. */
+	trail?: PipelineStep[] | null;
+	rework?: PipelineRework | null;
+}
+// 1.8.0 (card 76496935, contracts/seats.yaml): the right half of the pipeline as the orchestrator reports it.
+export type PipelineStationName = 'ready' | 'work' | 'waiting' | 'test' | 'review' | 'merge' | 'release' | 'use';
+export interface PipelineStation { id: 'test' | 'review' | 'merge'; state: 'running' | 'passed' | 'failed' | 'waiting'; since?: string | null; round?: number | null; reason?: string | null }
+export interface PipelineStep { station: PipelineStationName; at: string; result?: 'passed' | 'failed' | null }
+export interface PipelineRework { round: number; from?: 'test' | 'review' | null; reason?: string | null; at?: string | null }
+export interface PipelineStuck { since?: string | null; reason: string }
+export interface PipelineJam { station: PipelineStationName; since?: string | null; reason: string; project?: string | null; projectID?: string | null }
+export interface PipelineCard { card: string; taskID?: string | null; mergedAt?: string | null }
+export interface PipelineVersion { version?: string | null; state?: 'collecting' | 'draft' | 'published' | null; since?: string | null; cards?: PipelineCard[] | null; moreCards?: number | null }
+export interface PipelineRelease { project: string; projectID?: string | null; published?: PipelineVersion | null; pending?: PipelineVersion | null; stuck?: PipelineStuck | null }
+export interface PipelineDeployment {
+	project: string;
+	projectID?: string | null;
+	target: string;
+	version?: string | null;
+	since?: string | null;
+	pendingVersion?: string | null;
+	next?: { person: string; personID?: string | null; text?: string | null } | null;
+	stuck?: PipelineStuck | null;
 }
 /** Queue entry (contracts/seats.yaml 1.2.0, card 15E7AF83): `folge` waits for a seat, `wartet` on Lino, `rechenlauf` on a test run, `pruefung` is done. */
 export type QueueType = 'folge' | 'wartet' | 'rechenlauf' | 'pruefung';
@@ -1290,6 +1313,11 @@ export interface QueueEntry {
 	reviewer?: string | null;
 	wish?: QueueWish | null;
 	wishedAt?: string | null;
+	/** 1.8.0: where a finished order stands, its path, rework and why it hangs. */
+	station?: PipelineStation | null;
+	trail?: PipelineStep[] | null;
+	rework?: PipelineRework | null;
+	stuck?: PipelineStuck | null;
 }
 /** `queue` is missing on servers before 1.2.0; the server already sorts it (rank, wishes, priority 1 in front). */
 /** 1.3.0 (card 42EBA1D0): one of Lino's orders to the Brain. */
@@ -1311,7 +1339,7 @@ export interface BrainOrder {
 	questionID?: string | null;
 }
 /** `queue` is missing on servers before 1.2.0, `orders` before 1.3.0; the server already sorts the queue (rank, wishes, priority 1 in front). */
-export interface SeatsSnapshot { updatedAt: string; stale: boolean; header: SeatsHeader; seats: Seat[]; queue?: QueueEntry[]; orders?: BrainOrder[] }
+export interface SeatsSnapshot { updatedAt: string; stale: boolean; header: SeatsHeader; seats: Seat[]; queue?: QueueEntry[]; orders?: BrainOrder[]; releases?: PipelineRelease[]; deployments?: PipelineDeployment[]; jams?: PipelineJam[] }
 /** Fixed word for a blocked shared seat; the Brain's free text never reaches members. */
 export type SeatBlockCategory = 'weeklyGoal' | 'timeWindow' | 'machineLoad' | 'disk' | 'quota' | 'other';
 /** A team the owner belongs to and whether it sees the owner's seats (`isDefault`: no own setting saved yet). */

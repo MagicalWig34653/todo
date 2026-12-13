@@ -81,6 +81,16 @@ jobs:
         run: |
           apt-get update -qq && apt-get install -y -qq python3
           scripts/shutdown-e2e.sh "$RUNNER_TEMP/shutdown-e2e"
+      # Pipeline view in a real browser (cards B8B5E8F6, 76496935) against the binary built above, so a pull request has a
+      # verifiable run; the full browser matrix stays in e2e.yml. Same script as locally.
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Pipeline browser E2E (Chromium)
+        run: |
+          apt-get update -qq && apt-get install -y -qq curl lsof
+          (cd web && npm ci --no-audit --no-fund && npx playwright install --with-deps chromium)
+          E2E_NATIVE=.build/debug/App scripts/web-check.sh pipeline-stage-one pipeline-stage-two pipeline-layout
 
   deploy-scripts:
     name: Deploy scripts (settings.sh, offline)
