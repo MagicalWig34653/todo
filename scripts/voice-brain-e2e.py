@@ -152,7 +152,9 @@ items = list(reversed(page["items"])) if not err else []
 voice_in = [m["text"] for m in items if m["kind"] == "voice_in"]
 check("MCP list_channel_messages shows the transcripts of all three requests", voice_in ==
       ["Wie steht es?", "Lösche Projekt Garten", "Plane morgen den Einkauf für das Beet"], (err, text[:300]))
-check("MCP shows the answers (status, refusal, receipt) as agent text", [m["kind"] for m in items] == ["voice_in", "text"] * 3
+# Card 8727B0D2: the receipt for the brain session ("handed to the brain") is a reaction on the spoken message, not a text message.
+check("MCP shows the answers (status, refusal) as agent text; the forwarded request gets no text of its own",
+      [m["kind"] for m in items] == ["voice_in", "text", "voice_in", "text", "voice_in"]
       and all(m["author"] == "agent" for m in items if m["kind"] == "text"), [(m["kind"], m["author"]) for m in items])
 check("no confirmation request or deletion came from speech", "gelöscht" not in " ".join(m["text"] or "" for m in items), text[:200])
 

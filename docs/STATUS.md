@@ -1,5 +1,15 @@
 # Status
 
+## 13.12.2026: E2E-Skripte in CI oder auf der Ausnahmeliste (Karte `55363CAD`, f-a770d79b)
+
+- CI-Nachtrag: `onboarding-e2e.sh` hatte keinen Standardwert für `E2E_NATIVE` (leerer Befehl, Exit 127 nur in CI, lokal immer gesetzt); jetzt `.build/debug/App` wie bei den anderen Skripten.
+
+- Alle 14 bisher ungelaufenen `scripts/*-e2e.sh` einmal lokal gelaufen (Mac arm64, App-Binary dieses Branches). Grün ohne Änderung: channel-brain, live-session, schedule, session-lifetime, voice-attachments, voice-jobs, pipeline-runner (46 ok, installierter `todo-runner`, Fake-claude), assistant-runner (38 ok, echter Runner und echte claude-CLI).
+- Rot wegen veralteter Skripte, repariert und grün: onboarding (Bindungstabelle `project_repository_bindings`, kompakter Sync im Command Center), reviews-batch (Brain-Empfehlung braucht ein Mandat, jetzt echte OAuth-Verbindung), voice-brain (Weitergabe ans Brain ist eine Reaktion), deploy-upload (Produktion mit `confirmProd`), deploy (`deploy-github-e2e.py` änderte selbst den Serverstand). deploy und deploy-upload auf Apple Silicon nur mit `E2E_SFTP_IMAGE=atmoz/sftp:latest` (jetzt auch in `test-deploy-servers.sh`).
+- deploy-pwa war rot: `web/e2e/deploy-targets.spec.ts` öffnete den Dialog, während die Projektseite noch ihren gespeicherten Reiter anwendete (der Deploy-Reiter stand dann statt des Dialogs), und kannte einen Knopfnamen („Abbrechen“ → `deploy-approval-cancel`) und eine Uhrzeit mit Leerraum am Ende nicht mehr. Auf Anweisung des Brains neu geschrieben statt gelöscht (`openTargets` öffnet wiederholt, bis der Dialog bleibt); jetzt 13 von 13 grün, Skript rc 0. Nichts gelöscht, kein Dubletten-Vergleich mit `deploy-tab.spec.ts`.
+- Neun Skripte laufen jetzt im Backend-Job (`ci.yml`), auch unter Linux belegt (Ubuntu-Container mit dem Backend-Image, alle 9 grün). `shasum -a 256` durch `openssl dgst -sha256 -r` ersetzt (Linux). Wächter `scripts/test-e2e-registered.sh` zuerst rot (14 Skripte), dann grün; Ausnahmen in `scripts/e2e-ausnahmen.txt`.
+- Offen: deploy, deploy-upload und deploy-pwa bräuchten einen Docker-Job in CI (Karte folgt, wenn Lino es will). Ob die Race „Dialog Deploy-Ziele öffnet, Projektseite wechselt darunter auf den Reiter Deploy“ auch eine Person trifft, ist nicht untersucht (nur im Test abgefangen).
+
 ## 12.12.2026 – Playwright-Wartezeiten (Karte `3A49755F`, f-cf6e78cf)
 
 - Auftrag im Backend-/PWA-Repository auf `t3/auftrag-f-cf6e78cf` ab `6e9b83db`. Der Ausgangsstand enthält 166 feste Playwright-Warteaufrufe in `web/e2e` und 40 in `design/ux-konzept`. Die statische Prüfung schlägt daran wie erwartet fehl. Der PWA-Produktionsbuild ist grün.

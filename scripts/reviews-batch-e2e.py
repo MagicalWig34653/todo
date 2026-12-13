@@ -2,10 +2,10 @@
 """End-to-end check of the review bulk decision (POST /v1/reviews/decisions) against a running backend.
 
 Real HTTP, three accounts (owner A, stranger B, read-only collaborator C), 12 reviews, partial results, idempotency, the ceiling of 50,
-the rate limit, and the derived brainRecommended field (the agent comment is inserted into the scratch SQLite, as the MCP path would).
+the rate limit, and the derived brainRecommended field (a real mandated OAuth connection comments over MCP; ADR 0032 addendum).
 Usage: reviews-batch-e2e.py BASE_URL SESSION_A SESSION_B SESSION_C USER_ID_C SQLITE_PATH
 """
-import json, subprocess, sys, time, urllib.error, urllib.request, uuid
+import base64, hashlib, json, subprocess, sys, urllib.error, urllib.parse, urllib.request, uuid
 
 base, tok_a, tok_b, tok_c, uid_c, db = sys.argv[1:7]
 failures = []
@@ -92,11 +92,35 @@ st, t, _ = http("GET", f"/v1/tasks/{tasks[5]}/context", token=tok_a)
 check("task back in progress", t["task"]["status"] == "in_progress", t["task"]["status"])
 check("3 review.changes_requested events", events("review.changes_requested") == 3, events("review.changes_requested"))
 
-# brainRecommended: an agent comment labelled brain in the chat of the review (inserted like the MCP add_comment path stores it)
+# brainRecommended: only a comment of a connection with a brain mandate counts (ADR 0032 addendum). Real OAuth connection, mandate
+# given by the person over REST, comment written over MCP add_comment into the chat of the review.
 rid, tid = reviews[8], tasks[8]
-subprocess.check_call(["sqlite3", db,
-    f"INSERT INTO comments (id, task_id, author_id, body, version, review_id, author_kind, author_label, created_at) "
-    f"VALUES ('{str(uuid.uuid4()).upper()}', '{tid.upper()}', (SELECT user_id FROM sessions LIMIT 1), 'Empfehlung: annehmen', 1, '{rid.upper()}', 'agent', 'brain', {int(time.time())})"])
+SCOPES = "projects:read tasks:read comments:write"
+resource = http("GET", "/.well-known/oauth-protected-resource/mcp")[1]["resource"]
+
+def connect(session, name, project_ids):
+    """Real OAuth: register, authorize, consent (with the connection name), PKCE token. Returns (access token, grant id)."""
+    st, b, _ = http("POST", "/oauth/register", {"client_name": "Reviews Batch E2E", "redirect_uris": ["http://127.0.0.1:54321/callback"]})
+    client = b["client_id"]
+    verifier = "a" * 64
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
+    q = urllib.parse.urlencode({"response_type": "code", "client_id": client, "redirect_uri": "http://127.0.0.1:54321/callback", "scope": SCOPES,
+        "state": "s", "resource": resource, "code_challenge": challenge, "code_challenge_method": "S256"})
+    st, b, _ = http("GET", "/oauth/authorize?" + q, token=session)
+    st, b, _ = http("POST", "/oauth/consent", {"consent_token": b["consent_token"], "approve": True, "project_ids": project_ids, "connection_name": name}, session)
+    code = urllib.parse.parse_qs(urllib.parse.urlparse(b["redirect_uri"]).query)["code"][0]
+    st, b, _ = http("POST", "/oauth/token", {"grant_type": "authorization_code", "client_id": client, "resource": resource, "code": code,
+        "redirect_uri": "http://127.0.0.1:54321/callback", "code_verifier": verifier})
+    token = b["access_token"]
+    st, b, _ = http("GET", "/oauth/grants", token=session)
+    return token, next(g["id"] for g in b if g.get("name") == name)
+
+brain, brain_grant = connect(tok_a, "Brain", [project])
+st, b, _ = http("PUT", "/v1/settings/brain-mandate", {"grantID": brain_grant, "projectIDs": [project]}, tok_a)
+check("person gives the brain mandate", st == 200, (st, b))
+st, b, _ = http("POST", "/mcp", {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "add_comment",
+    "arguments": {"taskID": tid, "reviewID": rid, "body": "Empfehlung: annehmen"}}}, brain)
+check("brain comments in the review chat", st == 200 and not b["result"].get("isError"), (st, b))
 st, lst, _ = http("GET", "/v1/reviews", token=tok_a)
 flags = {r["id"]: r["brainRecommended"] for r in lst}
 check("brainRecommended true only for the brain review", flags.get(rid) is True and sum(flags.values()) == 1, flags)

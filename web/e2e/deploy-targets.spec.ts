@@ -53,9 +53,15 @@ async function createProject(name: string) {
 async function openTargets(name: string) {
 	await page.goto('/');
 	await page.getByTestId('project-item').getByRole('button', { name, exact: true }).first().click();
-	await page.getByTestId('project-more').click();
-	await page.getByTestId('deploy-targets-open').click();
-	await expect(page.getByTestId('deploy-targets-dialog')).toBeVisible();
+	// The project page applies its stored tab once the first reads are done (the long polls keep the network from ever being idle), and
+	// the dialog can be switched away under the test (the Deploy tab shows instead). So: open, check that it stays, otherwise open again.
+	await expect(async () => {
+		await page.getByTestId('project-more').click();
+		await page.getByTestId('deploy-targets-open').click();
+		await expect(page.getByTestId('deploy-targets-dialog')).toBeVisible({ timeout: 2000 });
+		await page.waitForTimeout(500);
+		await expect(page.getByTestId('deploy-targets-dialog')).toBeVisible({ timeout: 1000 });
+	}).toPass({ timeout: 20_000 });
 }
 
 const dialog = () => page.getByTestId('deploy-targets-dialog');
@@ -480,14 +486,14 @@ test('real SFTP server: a person sees the request, overrides the lock, uploads, 
 	await expect(planCard(unasked).getByTestId('deploy-plan-unasked')).toBeVisible();
 	await reviewPlan(unasked);
 	await expect(confirmPlan()).toHaveCount(0);
-	await approval().getByRole('button', { name: 'Vorschlag zurückziehen' }).click();
+	await approval().getByTestId('deploy-approval-cancel').click();
 	await expect(planCard(unasked).getByTestId('deploy-plan-state')).toHaveText('abgebrochen');
 
 	// A second request is rejected: nothing changes.
 	const second = await planUpload(target, { ...files, 'about.php': 'unerwünscht\n' }, 'Bitte nicht');
 	await plans().getByTestId('deploy-plans-reload').click();
 	await reviewPlan(second);
-	await approval().getByRole('button', { name: 'Abbrechen' }).click();
+	await approval().getByTestId('deploy-approval-cancel').click();
 	await expect(planCard(second).getByTestId('deploy-plan-state')).toHaveText('abgebrochen');
 	await expect(planCard(second).getByTestId('deploy-plan-review')).toHaveCount(0);
 	expect(onServer('about.php')).toBe('neu aus dem Repo\n');
@@ -620,7 +626,7 @@ test('real SFTP server and GitHub: a first upload over files PhpStorm put there 
 	await expect(card.getByTestId('deploy-plan-file').filter({ hasText: 'index.php' })).toContainText('Ersetzt alten Stand');
 	await expect(card.getByTestId('deploy-plan-file').filter({ hasText: 'about.php' })).toContainText('überschreibt die Server-Änderung');
 	await expect(card.getByTestId('deploy-plan-blocker')).toHaveCount(1);
-	await expect(card.getByTestId('deploy-plan-blocker')).toHaveText(/^about\.php: auf dem Server neuer als der Stand im Repo \(01\.01\.2099, \d{2}:00\)$/);
+	await expect(card.getByTestId('deploy-plan-blocker')).toHaveText(/^about\.php: auf dem Server neuer als der Stand im Repo \(01\.01\.2099, \d{2}:00\)\s*$/);
 	await expect(card.getByTestId('deploy-plan-locked')).toContainText('nach dem Stand im Repo geändert');
 	await reviewPlan(id);
 	await expect(approval().getByText('Ist mein alter Stand, überschreiben')).toBeVisible();

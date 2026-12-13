@@ -675,3 +675,11 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 
 - Entscheidung: Ob ein `rollback`-Plan Änderungen zurücknimmt oder wieder einspielt, entscheidet die Oberfläche nur über `takesBack` (Kette der `sourcePlanID`), nicht über `kind`.
 - Grund: `kind` ist in beiden Fällen `rollback`; die Seite meldete nach dem Wiederherstellen „zurückgenommen“. Kein neues Feld im Server.
+
+## Jedes E2E-Skript läuft in CI oder steht mit Grund auf der Ausnahmeliste (13.12.2026, Karte 55363CAD)
+
+- Entscheidung:
+  - `scripts/test-e2e-registered.sh` (Job „Deploy scripts“) prüft, dass jedes `scripts/*-e2e.sh` in einem Workflow steht oder in `scripts/e2e-ausnahmen.txt` mit Begründung. Tote und doppelte Einträge sind ein Fehler.
+  - Neun Skripte (channel-brain, live-session, reviews-batch, schedule, session-lifetime, voice-attachments, voice-jobs, voice-brain, onboarding) laufen im Backend-Job. Ausnahmen: assistant-runner und pipeline-runner (echter Mac-Runner), deploy, deploy-upload und deploy-pwa (Docker-Testserver).
+  - Kein Skript und kein Test wurde gelöscht. `deploy-targets.spec.ts` ist auf Anweisung des Brains neu geschrieben statt gelöscht, weil die echten SFTP/GitHub-Tests nur dort stehen; Löschen von Dubletten nur nach Rückfrage an Lino.
+- Grund: 14 Skripte liefen in keinem Workflow; fünf davon waren unbemerkt rot, weil ihre Erwartungen hinter späteren Entscheidungen (Mandat für Brain-Empfehlung, Reaktion statt Quittungstext, Produktion mit `confirmProd`, mehrere Repository-Bindungen) zurückgeblieben waren. Ein Skript, das nie läuft, belegt nichts.
