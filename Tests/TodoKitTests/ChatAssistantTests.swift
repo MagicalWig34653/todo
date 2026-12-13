@@ -193,6 +193,64 @@ final class ChatAssistantTests: XCTestCase, @unchecked Sendable {
         XCTAssertFalse(input.contains("abc1234f"))
     }
 
+    /// Abnahme f-bf2c2548, finding 1: the freshly created empty card one asks on is not project activity.
+    func testTheNewEmptyCardAskedOnIsNeitherLastActivityNorCounted() async throws {
+        let (f, _) = try await fixture()
+        defer { Task { await f.test.shutdown() } }
+        let (_, fake) = try await ask(f, card: try await emptyCard(f))
+        let status = try projectStatus(fake)
+        XCTAssertEqual((status["anzahl_karten"] as? [String: Any])?["offen"] as? Int, 1)
+        XCTAssertEqual(status["offen"] as? [String], ["Login-Seite"])
+        let activity = try XCTUnwrap(status["letzte_aktivitaet"] as? [[String: Any]])
+        XCTAssertEqual(activity.first?["karte"] as? String, "Login-Seite")
+    }
+
+    /// A card with content is real work of the project, also when the question is asked on it.
+    func testTheCardAskedOnCountsWhenItHasContent() async throws {
+        let (f, _) = try await fixture()
+        defer { Task { await f.test.shutdown() } }
+        let (_, fake) = try await ask(f, card: f.taskID)
+        XCTAssertEqual(try projectStatus(fake)["offen"] as? [String], ["Login-Seite"])
+    }
+
+    /// Abnahme f-bf2c2548, finding 2: links and paths leave the texts whole, not just their beginning.
+    func testLinksAndPathsAreRemovedWholeFromTheProjectStatus() async throws {
+        let (f, _) = try await fixture()
+        defer { Task { await f.test.shutdown() } }
+        let title = "Siehe https://intern.example.com/freigabe?token=geheim123 und www.beispiel.de/kunde-77 und "
+            + "/Users/anna/Kunden/angebot.pdf und ~/Notizen/plan.txt und /etc/todo/geheim.env und docs/intern/vertrag.md "
+            + "und intern.example.org/akte-9 und [Akte](ablage-3) und anna@example.com, und/oder später"
+        try await TodoTask(ownerID: f.userID, projectID: f.projectID, title: title, status: "in_progress").save(on: f.app.db)
+        let (_, fake) = try await ask(f, card: f.taskID)
+        let sent = try XCTUnwrap((try projectStatus(fake)["in_arbeit"] as? [String])?.first)
+        for rest in ["intern.example", "geheim", "beispiel.de", "kunde-77", "anna", "angebot", "Notizen", "plan.txt", "/etc",
+                     "vertrag", "akte-9", "ablage-3"] {
+            XCTAssertFalse(sent.contains(rest), "left over: \(rest) in \(sent)")
+        }
+        XCTAssertTrue(sent.hasPrefix("Siehe … und … und"))
+        XCTAssertTrue(sent.hasSuffix("und/oder später"))
+    }
+
+    /// Nit 4: dates are German local time, so a note shortly after midnight carries today's date.
+    func testActivityDatesAreGermanLocalTime() async throws {
+        let (f, _) = try await fixture()
+        defer { Task { await f.test.shutdown() } }
+        let note = TaskProgressNote()
+        note.taskID = f.taskID; note.note = "Nachts fertig."; note.actorType = .run; note.actorID = UUID()
+        try await note.save(on: f.app.db)
+        note.createdAt = ISO8601DateFormatter().date(from: "2030-01-05T23:30:00Z")
+        try await note.update(on: f.app.db)
+        let (_, fake) = try await ask(f, card: f.taskID)
+        let activity = try XCTUnwrap(try projectStatus(fake)["letzte_aktivitaet"] as? [[String: Any]])
+        XCTAssertEqual(activity.first?["datum"] as? String, "2030-01-06T00:30:00+01:00")
+    }
+
+    private func projectStatus(_ fake: StatusFake) throws -> [String: Any] {
+        let input = try XCTUnwrap(fake.inputs.first)
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(input.utf8)) as? [String: Any])
+        return try XCTUnwrap(object["projektstand"] as? [String: Any])
+    }
+
     func testAskerWithoutAccessToTheProjectGetsNoProjectStatus() async throws {
         let (f, _) = try await fixture()
         defer { Task { await f.test.shutdown() } }
