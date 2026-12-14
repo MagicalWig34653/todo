@@ -436,8 +436,7 @@ struct PlanningController: RouteCollection {
             // Claims of the readable tasks only; sign-of-life lookups are batched (ClaimLiveness).
             var claims: [UUID: Date?] = [:]
             let candidateIDs = try tasks.filter { $0.status == "in_progress" }.map { try $0.requireID() }
-            for start in stride(from: 0, to: candidateIDs.count, by: 400) {
-                let chunk = Array(candidateIDs[start..<min(start + 400, candidateIDs.count)])
+            for chunk in candidateIDs.chunked(into: 400) {
                 for wf in try await TaskWorkflow.query(on: db).filter(\.$id ~~ chunk).filter(\.$claimedByID != nil).all() { claims[try wf.requireID()] = wf.claimedAt }
             }
             let signs = try await ClaimLiveness.lastSignOfLife(claims: claims, on: db)
@@ -446,8 +445,7 @@ struct PlanningController: RouteCollection {
         }
         let ids = try tasks.map { try $0.requireID() }
         var planning: [UUID: TaskPlanning] = [:]
-        for start in stride(from: 0, to: ids.count, by: 400) {
-            let chunk = Array(ids[start..<min(start + 400, ids.count)])
+        for chunk in ids.chunked(into: 400) {
             for row in try await TaskPlanning.query(on: db).filter(\.$id ~~ chunk).all() { planning[try row.requireID()] = row }
         }
         return try tasks.map {

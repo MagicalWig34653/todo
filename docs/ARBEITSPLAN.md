@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 14.12.2026 – Doppelte Helfer, Rest (`090F504D`, f-583b8236)
+
+- Stand: Restpunkte auf `k6/parser-zusammenfuehren` erledigt (STATUS Nachtrag 14.12.).
+- Nächstes: PR, CI, Merge. Kein Deploy.
+
 ## Checkpoint 12.12.2026 – Playwright-Wartezeiten (Karte `3A49755F`, f-cf6e78cf)
 
 - Ausgangsstand `6e9b83db` erfasst. Teil-Commits und gemeinsame Helfer sind in `ee2264ce` integriert. PWA 166 → 31 begründete Aufrufe, UX-Konzept 40 → 0. Die Pipeline-Stufe-1-Specs bleiben bei f-a05c103b.

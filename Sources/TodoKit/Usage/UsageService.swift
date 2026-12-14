@@ -188,16 +188,16 @@ struct UsageService: Sendable {
                     fresh.append(row); result.append(row)
                 }
             }
-            for start in stride(from: 0, to: fresh.count, by: 100) {
-                try await Array(fresh[start..<min(start + 100, fresh.count)]).create(on: tx)
+            for chunk in fresh.chunked(into: 100) {
+                try await chunk.create(on: tx)
             }
             // Over the cap the oldest days go first, so the collector is never blocked.
             let excess = fresh.isEmpty ? 0 : try await UsageDaily.query(on: tx).filter(\.$userID == uid).count() - cap
             if excess > 0 {
                 let oldest = try await UsageDaily.query(on: tx).filter(\.$userID == uid)
                     .sort(\.$day).sort(\.$id).limit(excess).all(\.$id)
-                for start in stride(from: 0, to: oldest.count, by: 500) {
-                    try await UsageDaily.query(on: tx).filter(\.$id ~~ Array(oldest[start..<min(start + 500, oldest.count)])).delete()
+                for chunk in oldest.chunked(into: 500) {
+                    try await UsageDaily.query(on: tx).filter(\.$id ~~ chunk).delete()
                 }
             }
             return (result, updated)

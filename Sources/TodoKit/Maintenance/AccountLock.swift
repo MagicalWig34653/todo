@@ -285,8 +285,8 @@ struct AccountLockController: RouteCollection {
         let ownTaskComments = try await TaskComment.query(on: db).filter(\.$authorID == uid).sort(\.$id).all()
         var projectOfTask: [UUID: UUID] = [:]
         let taskIDs = Array(Set(ownTaskComments.map(\.taskID)))
-        for start in stride(from: 0, to: taskIDs.count, by: 500) {
-            for task in try await TodoTask.query(on: db).filter(\.$id ~~ Array(taskIDs[start..<min(start + 500, taskIDs.count)])).all() {
+        for chunk in taskIDs.chunked(into: 500) {
+            for task in try await TodoTask.query(on: db).filter(\.$id ~~ chunk).all() {
                 projectOfTask[try task.requireID()] = task.projectID
             }
         }
