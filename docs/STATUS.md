@@ -549,6 +549,13 @@
 - Befund 2: neue Filmstreifen der geöffneten Karte `design/flackern/karte.spec.ts` → `design/flackern/<vorher|nachher>-karte-<frage|review>-<hell|dunkel>.png`. Die Video-Bildbögen an der Karte sind überholt.
 - Befund 4: Der Schritt „Deploy tab against disposable SFTP and PHP servers“ war auf ea47ddbe und cc5078c6 rot, auf 99e1e25a ohne Änderung am Deploy grün (lastabhängig). Auf 99e1e25a ist stattdessen `assistant-chat.spec.ts:349` rot (Karte 8727B0D2, eigener Auftrag, nicht diese Karte).
 
+## Nachtrag 14.12.2026 – Doppelte Helfer, Rest (Karte `090F504D`, f-583b8236; Branch `k6/parser-zusammenfuehren`, kein Deploy)
+
+- Stand geprüft: IP-Parser, Tabellentest und Helfer sind seit `cb562a0c` (PR #55) auf main; seither keine neuen Doppel.
+- Rest erledigt: `SettingsRuntime` nutzt `APNsSender.configured`; die sieben handgeschriebenen `stride`-Teillisten nutzen `chunked(into:)`. Reiner Umbau, Verhalten unverändert (deshalb kein eigener roter Test).
+- Tests: gezielte Auswahl 318, 14 übersprungen, 0 Fehler. security-auditor (Sonnet): kein neuer Befund.
+- Offen, vorbestehend, nicht geändert: Parser schneidet bei eingebettetem NUL ab und verwirft jede `%`-Zone ungeprüft; führende Nullen ungeprüft.
+
 ## Nachtrag 05.12.2026 (27): Telefon T2-U, PWA-Gesprächsbildschirm (Karte `C40D42B2`, f-c154d42a; Branch `t3/telefon-t2u-anzeige-pwa`, PR #42 auf PR #35, kein Deploy)
 
 - Neu: Knopf „Gespräch“ im Kopf von #brain. Einwilligung einmal je Konto und Gerät. Gesprächsbildschirm Variante A: Kapsel mit Weg aus `route` und Verbrauch (`label` vom Server), ab 80 % orange mit Hinweis, an der Grenze Ende mit Text (Z8) und Zusammenfassung. Fragen-Karte mit Optionen, Empfehlung, Vorschlag und „Ja, speichern“ (REST `propose`/`confirm`), Weiter/Später/Erklär genauer über den WebSocket. Z0–Z11 aus `state`, Barge-in über `stop`, Z10 mit 10 s Wiederverbinden. Mikrofon PCM16 24 kHz. Texte wie Apple 48BD0E19.
