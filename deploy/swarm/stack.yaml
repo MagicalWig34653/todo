@@ -3,7 +3,7 @@ version: '3.8'
 # MariaDB is EXTERNAL (not part of this stack). Attachments are stored in the database by default;
 # optional S3-compatible storage is added with the overlay file stack.s3.yaml (see scripts/swarm-deploy.sh).
 # The optional service backend-pinned lives only in the overlay stack.pinned.yaml (added when PINNED_NODE is set).
-# Configure via deploy/swarm/stack.env.example (copy, fill, `set -a; . file; set +a`)
+# Configure via .env.example (setup.sh writes the .env)
 # and the external Swarm secrets referenced at the bottom.
 x-backend: &backend
   image: ghcr.io/magicalwig34653/todo-backend:${TODO_IMAGE_TAG:-edge}
