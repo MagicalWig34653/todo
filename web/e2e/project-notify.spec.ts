@@ -108,6 +108,10 @@ test('long names wrap, nothing scrolls sideways; pictures', async () => {
 		for (const mode of ['light', 'dark'] as const) {
 			await page.setViewportSize({ width, height });
 			await page.emulateMedia({ colorScheme: mode, reducedMotion: 'reduce' });
+			// The colour scheme belongs to the account: set it there, otherwise the stored choice wins over the emulated one.
+			const prefs = await (await page.request.get('/v1/me/preferences')).json();
+			const put = await page.request.put('/v1/me/preferences', { ...json, data: { version: 1, appearance: { ...prefs.appearance, colorScheme: mode } } });
+			expect(put.ok(), await put.text()).toBeTruthy();
 			await page.evaluate((m) => localStorage.setItem('todo.theme', m), mode);
 			const tag = `${width}-${mode}`;
 
@@ -141,7 +145,10 @@ test('long names wrap, nothing scrolls sideways; pictures', async () => {
 			await openSettings();
 			await row(childID).getByRole('button').click();
 			await expect(page.getByTestId('notify-status')).toBeVisible();
-			await page.getByTestId('project-notify-list').evaluate((el) => el.scrollIntoView({ block: 'start' }));
+			await page.getByTestId('project-notify-list').evaluate((el) => {
+				el.style.scrollMarginTop = '84px'; // keep the heading below the sticky bar
+				el.scrollIntoView({ block: 'start' });
+			});
 			await waitForStableVisuals(page);
 			await noOverflow(`settings ${tag}`);
 			const name = page.getByTestId('project-notify-name').filter({ hasText: 'Kundenportal' });
