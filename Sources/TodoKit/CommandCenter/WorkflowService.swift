@@ -160,6 +160,9 @@ struct WorkflowService: Sendable {
         try await ColumnService.reconcile(task, on: db)
         try await appendActivity(taskID: task.requireID(), actorType: actor.type, actorID: actor.id,
             kind: "task.status_changed", subjectID: nil, on: db)
+        if status == "done" {
+            try await WorkflowMirror.withdrawOpenQuestions(taskID: task.requireID(), actorType: actor.type, actorID: actor.id, on: db)
+        }
     }
 
     static func commit(_ task: TodoTask, owner: User, on db: any Database) async throws {
@@ -670,6 +673,16 @@ struct WorkflowService: Sendable {
             r.state = "pending"; r.decidedBy = nil; r.decidedAt = nil; r.decisionNote = nil; r.chosenVariantID = nil
             r.undoStatus = nil; r.undoColumnID = nil; r.undoTaskVersion = nil; r.version += 1
             try await r.save(on: tx)
+            // The questions this acceptance withdrew (logged between its status change and the decision) are open again.
+            if wasAccepted, let finished = try await ActivityEvent.query(on: tx).filter(\.$taskID == id).filter(\.$kind == "task.status_changed")
+                .filter(\.$sequence < decisionSequence).sort(\.$sequence, .descending).first()?.sequence {
+                let ids = try await ActivityEvent.query(on: tx).filter(\.$taskID == id).filter(\.$kind == "question.withdrawn")
+                    .filter(\.$sequence > finished).filter(\.$sequence < decisionSequence).all().compactMap(\.subjectID)
+                for q in try await TaskQuestion.query(on: tx).filter(\.$id ~~ ids).filter(\.$state == "withdrawn").all() {
+                    q.state = "open"; q.version += 1
+                    try await q.save(on: tx)
+                }
+            }
             try await appendActivity(taskID: id, actorType: actor.type, actorID: actor.id, kind: "task.status_changed", subjectID: nil, on: tx)
             try await appendActivity(taskID: id, actorType: actor.type, actorID: actor.id, kind: "review.undone", subjectID: r.id, on: tx)
             _ = try await CommentService.create(taskID: id, user: owner, body: wasAccepted ? "Freigabe zurückgenommen." : "Änderungswunsch zurückgenommen.",
@@ -1006,6 +1019,17 @@ enum WorkflowMirror {
             r.state = "withdrawn"; r.decidedAt = Date(); r.decisionNote = "Karte auf erledigt gesetzt"; r.version += 1
             try await r.save(on: db)
             try await appendActivity(taskID: taskID, actorType: actorType, actorID: actorID, kind: "review.withdrawn", subjectID: r.id, on: db)
+        }
+    }
+
+    /// Finishing a card leaves no open question behind (card 8250F06C): state `withdrawn`, the history stays.
+    /// Runner-backed questions stay, like runner-backed reviews. Call after the `task.status_changed` entry: the review
+    /// undo finds the questions its acceptance withdrew by that order.
+    static func withdrawOpenQuestions(taskID: UUID, actorType: ActivityActorType, actorID: UUID, on db: any Database) async throws {
+        for q in try await TaskQuestion.query(on: db).filter(\.$taskID == taskID).filter(\.$state == "open").filter(\.$agentQuestionID == .null).all() {
+            q.state = "withdrawn"; q.version += 1
+            try await q.save(on: db)
+            try await appendActivity(taskID: taskID, actorType: actorType, actorID: actorID, kind: "question.withdrawn", subjectID: q.id, on: db)
         }
     }
 

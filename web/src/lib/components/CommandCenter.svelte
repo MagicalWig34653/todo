@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { MAX_LIST_LIMIT } from '#lib/assignment.js';
 	import Timestamp from './Timestamp.svelte';
 	import { onMount, untrack } from 'svelte';
 	import { rememberView, seenView, viewStamp } from '#lib/viewCache.js';
@@ -106,15 +107,12 @@
 	);
 	const items = $derived((cc?.items ?? []).filter((c) => shown(c.project.id)));
 	const updates = $derived(sortUpdates((moreUpdates ?? cc?.updates ?? []).filter((u) => shown(u.projectID))));
-	/** One visible list per section drives cards, counters and empty states (management projects only in account scope). */
-	const visibleQuestions = $derived(questions.filter((q) => shown(q.projectID)));
-	const visibleReviews = $derived(reviews.filter((r) => shown(r.projectID)));
 	/**
 	 * An answered question or decided review leaves the list at once (settle) but the server counts only change with the next
 	 * reload: the counters subtract those entries meanwhile, so list and numbers agree (card 82DC34E0).
 	 */
-	const doneQuestions = $derived(visibleQuestions.filter((q) => settle.gone([settleKey.question(q.id)])).length);
-	const doneReviews = $derived(visibleReviews.filter((r) => settle.gone([settleKey.review(r.taskID)])).length);
+	const doneQuestions = $derived(questions.filter((q) => settle.gone([settleKey.question(q.id)])).length);
+	const doneReviews = $derived(reviews.filter((r) => settle.gone([settleKey.review(r.taskID)])).length);
 	const boardEmpty = $derived(lanes.every((l) => l.cards.length === 0) && updates.length === 0);
 	const summary = $derived(
 		cc?.summary && {
@@ -214,7 +212,7 @@
 	async function fetchQuestions() {
 		const my = ++seqQuestions;
 		const stamp = viewStamp();
-		const qs = await api.listQuestions({ projectID, includeSubprojects: true, state: 'open' });
+		const qs = await api.listQuestions({ projectID, includeSubprojects: true, state: 'open', limit: MAX_LIST_LIMIT });
 		if (my !== seqQuestions) return;
 		if (!sameList(questions, qs)) questions = qs;
 		questionsLoaded = true;
@@ -223,7 +221,7 @@
 	async function fetchReviews() {
 		const my = ++seqReviews;
 		const stamp = viewStamp();
-		const rs = await api.listReviews({ projectID, state: 'pending' });
+		const rs = await api.listReviews({ projectID, state: 'pending', limit: MAX_LIST_LIMIT });
 		if (my !== seqReviews) return;
 		if (!sameList(reviews, rs)) reviews = rs;
 		reviewsLoaded = true;
@@ -346,16 +344,11 @@
 		{ id: 'reviews', key: 'cc.section.reviews' },
 		{ id: 'updates', key: 'cc.section.updates' }
 	];
-	const countOf = (id: OverviewSection) =>
-		id === 'questions'
-			? questionsLoaded && section === 'questions'
-				? visibleQuestions.length - doneQuestions
-				: summary?.openQuestions
-			: id === 'reviews'
-				? reviewsLoaded && section === 'reviews'
-					? visibleReviews.length - doneReviews
-					: summary?.pendingReviews
-				: undefined;
+	/**
+	 * Tab badges use the same numbers as the summary line: the server counts every open question and pending review of the
+	 * scope, so the lists below are not narrowed by the view mode either (card 8250F06C).
+	 */
+	const countOf = (id: OverviewSection) => (id === 'questions' ? summary?.openQuestions : id === 'reviews' ? summary?.pendingReviews : undefined);
 	/** Arrow keys, Home and End move between the tabs (roving tabindex); the focused tab is activated at once. */
 	function tabKey(e: KeyboardEvent) {
 		const i = sections.findIndex((s) => s.id === section);
@@ -460,7 +453,7 @@
 		{/if}
 	</div>
 
-	{#if scope === 'account'}
+	{#if scope === 'account' && (section === 'board' || section === 'updates')}
 		<p class="text-muted-foreground text-xs" data-testid="cc-mode-filter">{t('mode.overviewFilter')}</p>
 	{/if}
 
@@ -578,11 +571,11 @@
 	{:else if section === 'reviews' && !reviewsLoaded}
 		{@render skeleton(false)}
 	{:else if section === 'questions'}
-		{#if visibleQuestions.length === 0}
+		{#if questions.length === 0}
 			<EmptyState title={t('cc.question.empty')} icon={Gauge}><p>{t('cc.question.emptyHint')}</p></EmptyState>
 		{/if}
 		<ul class="flex max-w-3xl flex-col gap-3" data-testid="cc-questions">
-			{#each visibleQuestions as q (q.id)}
+			{#each questions as q (q.id)}
 				<SettleSlot as="li" keys={[settleKey.question(q.id)]}>
 					<QuestionAnswer
 						createdAt={q.createdAt}
@@ -604,7 +597,7 @@
 			{/each}
 		</ul>
 	{:else if section === 'reviews'}
-		<ReviewList reviews={visibleReviews} onopen={openTask} onrefresh={refresh} />
+		<ReviewList reviews={reviews} onopen={openTask} onrefresh={refresh} />
 	{:else if section === 'updates'}
 		{#if updates.length === 0}
 			<EmptyState title={t('cc.updates.empty')} icon={Gauge}><p>{t('cc.updates.emptyHint')}</p></EmptyState>

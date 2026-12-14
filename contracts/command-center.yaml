@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Todolino – Steuerzentrale, Agentenhandbuch, Fragen, Reviews, Fortschritt, Build-Screenshots
-  version: 1.18.0
+  version: 1.19.0
   description: 'Seit 1.13.0 (ADR 0046) trägt card.task zusätzlich createdVia (app|web|mcp) und bei mcp createdViaName; fehlt bei Altdaten.
 
     ADR 0014. Alle Pfade außer /v1/manual verlangen Sitzung oder Bearer. Unsichtbare/fremde Objekte: 404, zu geringe Rolle: 403,
@@ -26,6 +26,11 @@ info:
     optional assigneeID und assigneeName, pendingReview optional assigneeID (= reviewerID) und assigneeName. assigneeName steht außerdem in
     den REST-Antworten mit TaskDTO, QuestionDTO und ReviewDTO laut assignments.yaml; nicht bei MCP, außer in den neuen Feldern von
     get_command_center (die drei Zähler und die Kurzfassungen der Karten).
+
+    1.19.0 (Karte 8250F06C): summary.openQuestions, pendingReviews, concerningQuestions, concerningReviews und
+    concerningByProject zählen jede offene Frage und Review des Bereichs, auch an Karten, die vor dem done-Fenster fertig
+    wurden (dieselbe Menge wie GET /v1/questions und /v1/reviews). Auf done gesetzte Karten ziehen ihre offenen Fragen zurück
+    (state withdrawn; Runner-Fragen bleiben beim Job); POST .../review/undo öffnet die von der Abnahme zurückgezogenen wieder.
 
     1.18.0 (Chat 10b, additiv): summary.pendingAssistantRequests (integer) zählt offene Anfragen auf den Assistenten; nur für
     Verwalter, sonst fehlt das Feld.
