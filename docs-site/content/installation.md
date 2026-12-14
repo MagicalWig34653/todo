@@ -17,7 +17,7 @@ deploy/swarm/setup.sh --dry-run     # zeigt, was passieren würde
 deploy/swarm/setup.sh               # interaktiv; auch --non-interactive --answers-file
 ```
 
-`setup.sh` fragt Stack-Name, Image-Tag (Vorschlag: neuestes `sha-<commit>`), Domain und Datenbank ab, schreibt `deploy/swarm/stack.env` (Modus 600, nicht im Git), legt die Swarm-Secrets an, deployt (Migration zuerst, dann Rolling Update der Replikate) und prüft Health und den AASA-Endpunkt. Wiederholter Aufruf ist idempotent.
+`setup.sh` fragt Stack-Name, Image-Tag (Vorschlag: neuestes `sha-<commit>`), Domain und Datenbank ab, schreibt `.env` (Modus 600, nicht im Git), legt die Swarm-Secrets an, deployt (Migration zuerst, dann Rolling Update der Replikate) und prüft Health und den AASA-Endpunkt. Wiederholter Aufruf ist idempotent.
 
 ## Update
 

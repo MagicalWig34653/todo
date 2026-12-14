@@ -12,7 +12,8 @@ LOC="$(locale -a 2>/dev/null | grep -iE '^(de_DE|en_US|C)\.utf-?8$' | head -1)";
 BASH_BIN="$(command -v bash)"; [ -x /opt/homebrew/bin/bash ] && BASH_BIN=/opt/homebrew/bin/bash
 WORK="$(mktemp -d)"; SESS="tty$$"; trap 'tmux kill-session -t "$SESS" 2>/dev/null; rm -rf "$WORK"' EXIT
 DIR="$WORK/repo/deploy/swarm"; mkdir -p "$DIR" "$WORK/repo/scripts" "$WORK/bin" "$WORK/secrets" "$WORK/envdir"
-cp "$SRC"/settings.sh "$SRC"/secrets.sh "$SRC"/config-registry.tsv "$SRC"/config-extra.tsv "$SRC"/stack.env.example "$SRC"/placement.sh "$SRC"/stack*.yaml "$DIR/"
+cp "$SRC"/settings.sh "$SRC"/secrets.sh "$SRC"/config-registry.tsv "$SRC"/config-extra.tsv "$SRC"/placement.sh "$SRC"/stack*.yaml "$DIR/"
+cp "$ROOT/.env.example" "$WORK/repo/.env.example"
 [ -f "$SRC/config-help.tsv" ] && cp "$SRC/config-help.tsv" "$DIR/"
 printf '#!/usr/bin/env bash\nexit 0\n' > "$DIR/update.sh"; cp "$DIR/update.sh" "$WORK/repo/scripts/swarm-deploy.sh"; chmod +x "$DIR"/*.sh "$WORK/repo/scripts/swarm-deploy.sh"
 cat > "$WORK/bin/docker" <<'DEOF'

@@ -1,6 +1,6 @@
 # Handgepflegt: Deploy-Variablen, die der Server selbst nicht liest (Stack-Dateien und Skripte). Gleiches Format wie config-registry.tsv.
 # Nicht hier eintragen, was SettingsRegistry.definitions als ENV-Namen kennt; deren Tabelle erzeugt SettingsRegistryTSVTests.
-# Typen: int, number, bool, choice, secret, text:<Regel> (Regel mit ? am Ende = leer erlaubt). Default einer in stack.env.example aktiven Zeile: der Wert der Vorlage.
+# Typen: int, number, bool, choice, secret, text:<Regel> (Regel mit ? am Ende = leer erlaubt). Default einer in .env.example aktiven Zeile: der Wert der Vorlage.
 #key	group	type	default	unit	min	max	choices	apply	secret	summary
 TODO_IMAGE_TAG	Image und Replikate	text:imagetag	edge			128		envOnly	0	Tag des Backend-Images (ghcr.io/magicalwig34653/todo-backend). Besser ein fester Tag (sha-<Commit>) als edge; update.sh setzt ihn.
 BACKEND_REPLICAS	Image und Replikate	int	3		1	50		envOnly	0	Anzahl der API-Replikate (stack.yaml).

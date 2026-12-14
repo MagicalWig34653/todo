@@ -14,7 +14,7 @@ cd todo
 deploy/swarm/setup.sh            # interaktiv; zuerst: deploy/swarm/setup.sh --dry-run
 ```
 
-`setup.sh` fragt die Konfiguration ab, schreibt `deploy/swarm/stack.env` (Modus 600, nicht im Git), legt die Swarm-Secrets an, deployt und prüft Health und AASA-Endpunkt. Optionen: `setup.sh --help`.
+`setup.sh` fragt die Konfiguration ab, schreibt `.env` (Modus 600, nicht im Git), legt die Swarm-Secrets an, deployt und prüft Health und AASA-Endpunkt. Optionen: `setup.sh --help`.
 
 ## Update
 
@@ -32,10 +32,10 @@ Das Update führt zuerst die Migration mit dem neuen Image aus und startet danac
 deploy/swarm/settings.sh                      # Menü (braucht whiptail oder dialog und Bash 4.4+)
 deploy/swarm/settings.sh --list               # alle Variablen mit Wert, Default und Quelle
 deploy/swarm/settings.sh --set KEY=VALUE      # prüft und speichert (mit Sicherung), rollt nie aus
-deploy/swarm/settings.sh --check              # gesamte stack.env prüfen
+deploy/swarm/settings.sh --check              # gesamte .env prüfen
 ```
 
-`settings.sh` liest `config-registry.tsv`, `config-extra.tsv`, `config-help.tsv` und `stack.env.example` aus demselben Verzeichnis. Ausgerollt wird nur im Menü ("Anwenden") nach Bestätigung oder mit `update.sh`. Optionen: `settings.sh --help`.
+`settings.sh` liest `config-registry.tsv`, `config-extra.tsv`, `config-help.tsv` und `.env.example` aus demselben Verzeichnis. Ausgerollt wird nur im Menü ("Anwenden") nach Bestätigung oder mit `update.sh`. Optionen: `settings.sh --help`.
 
 ## Backup und Restore
 
