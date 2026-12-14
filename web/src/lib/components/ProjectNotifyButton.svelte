@@ -3,7 +3,6 @@
 	import { api, type ProjectNotify } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
 	import { chipText, NOTIFY_CHANGED } from '#lib/projectNotify.js';
-	import { workspace } from '#lib/workspace.svelte.js';
 	import Dialog from './app/Dialog.svelte';
 	import ProjectNotifyPicker from './ProjectNotifyPicker.svelte';
 
@@ -20,12 +19,12 @@
 		let live = true;
 		const load = () =>
 			api
-				.projectNotify(id)
+				.projectNotify(id, { background: true })
 				.then((n) => live && (item = n))
 				.catch(() => undefined);
-		// Not needed for the first content (cold-start budget, card 2DAB7BBE): read once the first screen's reads and the other
-		// deferred reads (teams, labels, badge) are done, so this one cannot shift their start.
-		void api.whenQuiet().then(() => workspace.deferredDone()).then(() => live && load());
+		// Not needed for the first content (cold-start budget, card 2DAB7BBE): read once the first screen's reads are done, as a
+		// background read that does not hold up the other deferred reads or the live refresh.
+		void api.whenQuiet().then(() => live && load());
 		const changed = (e: Event) => {
 			const next = (e as CustomEvent<ProjectNotify>).detail;
 			if (next.projectID === id) item = next;

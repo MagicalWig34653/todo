@@ -1635,7 +1635,12 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		markChatRead: (projectID: string, key: string) =>
 			request<void>('POST', `/projects/${projectID}/chat/threads/${encodeURIComponent(key).replaceAll('%3A', ':')}/read`),
 		projectNotifications: () => request<{ projects: ProjectNotify[] }>('GET', '/me/project-notifications'),
-		projectNotify: (projectID: string) => request<ProjectNotify>('GET', `/projects/${projectID}/notifications`),
+		/**
+		 * `background`: a read the first screen does not wait for (the chip in the project header). It does not count as an
+		 * outstanding request, so `whenQuiet` waiters (deferred reads, live refresh) do not start later because of it.
+		 */
+		projectNotify: (projectID: string, opts?: { background?: boolean }) =>
+			opts?.background ? sendNow<ProjectNotify>('GET', `/projects/${projectID}/notifications`) : request<ProjectNotify>('GET', `/projects/${projectID}/notifications`),
 		setProjectNotify: (projectID: string, body: ProjectNotifyBody) => request<ProjectNotify>('PUT', `/projects/${projectID}/notifications`, body),
 		/** Deletes the own choice; the inherited one (or the account setting) applies again. */
 		resetProjectNotify: (projectID: string) => request<ProjectNotify>('DELETE', `/projects/${projectID}/notifications`),
