@@ -684,6 +684,12 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Kein Skript und kein Test wurde gelöscht. `deploy-targets.spec.ts` ist auf Anweisung des Brains neu geschrieben statt gelöscht, weil die echten SFTP/GitHub-Tests nur dort stehen; Löschen von Dubletten nur nach Rückfrage an Lino.
 - Grund: 14 Skripte liefen in keinem Workflow; fünf davon waren unbemerkt rot, weil ihre Erwartungen hinter späteren Entscheidungen (Mandat für Brain-Empfehlung, Reaktion statt Quittungstext, Produktion mit `confirmProd`, mehrere Repository-Bindungen) zurückgeblieben waren. Ein Skript, das nie läuft, belegt nichts.
 
+## 13.12.2026: Server-Assistent bekommt den Projektstand des eigenen Projekts (Karte ED91263D, ADR 0049)
+
+- Entscheidung: Zum Kartenkontext kommt der Stand genau dieses freigegebenen Projekts (ohne Unterprojekte), nur wenn die fragende Person es lesen darf. Die Verwaltung zeigt Zeit, Projekt und Grund nicht selbst beantworteter Nachrichten.
+- Grund: „Wie läuft das Projekt?“ auf einer leeren Karte wurde weitergegeben, weil die Eingabe nur die Karte enthielt. Kein zweiter Antwortweg, nur mehr Kontext im bestehenden.
+- Nachtrag 14.12.: Was das Ausgabefilter-Muster durchsucht, ist in Unicode-Scalars begrenzt, nicht in Zeichen (ein Zeichen trägt beliebig viele Akzente; 1000 davon liefen 227 s). Antworten über 4000 Scalars gelten als unsauber und gehen ans Brain.
+
 ## Überblick-Filter der PWA filtert im Browser über geladene Karten (13.12.2026, Karte CAD98EE8)
 
 - Entscheidung:

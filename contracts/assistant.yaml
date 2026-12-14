@@ -61,7 +61,7 @@ components:
         released: {type: boolean}
     AssistantStatus:
       type: object
-      required: [enabled, keyConfigured, month, costUSD, limitUSD, percent, warnPercent, warning, limitReached, projectIDs, projects, answered, forwarded, models]
+      required: [enabled, keyConfigured, month, costUSD, limitUSD, percent, warnPercent, warning, limitReached, projectIDs, projects, answered, forwarded, recentForwarded, models]
       properties:
         enabled:
           type: boolean
@@ -103,6 +103,19 @@ components:
         forwarded:
           type: integer
           description: Nachrichten dieses Monats, die der Server nicht selbst beantwortet hat (Zustand brain; ohne nicht freigegebene Projekte). PWA „Nicht selbst beantwortet“.
+        recentForwarded:
+          type: array
+          maxItems: 10
+          description: Die neuesten davon mit Grund, neueste zuerst. Ohne Nachrichtentext und Kartentitel.
+          items:
+            type: object
+            required: [at, reason]
+            properties:
+              at: {type: string, format: date-time}
+              project: {type: string, nullable: true, description: Projektname; null, wenn das Projekt nicht mehr existiert.}
+              reason:
+                type: string
+                description: model (nicht belegt, Wunsch oder unsicher), limit_reached, filter, api_error, refusal, incomplete, parse, not_found oder error.
         models:
           type: array
           items: {type: string}
