@@ -184,9 +184,6 @@ export interface ChatThreads {
 	canWriteProjectChat: boolean;
 	canWriteCards: boolean;
 	unreadTotal: number;
-	notifyProjectChat?: boolean;
-	notifyMentions?: boolean;
-	notifyReplies?: boolean;
 	/** The role the person asked for and nobody granted yet. */
 	roleRequest?: 'comment' | 'edit' | null;
 	/** Number of people who can read the project (all of them read the project chat). */
@@ -281,10 +278,27 @@ export interface RoleAsk {
 	role: ChatRoleAsk;
 	createdAt?: string | null;
 }
-export interface ChatPrefs {
-	notifyProjectChat: boolean;
-	notifyMentions: boolean;
-	notifyReplies: boolean;
+export type NotifyKey = 'reminders' | 'agent_questions' | 'agent_reviews' | 'assignments' | 'comments' | 'mentions' | 'project_chat';
+export type NotifyMode = 'all' | 'mine' | 'muted' | 'custom';
+export interface NotifyChoice {
+	mode: NotifyMode;
+	categories: Record<NotifyKey, boolean>;
+	agentComments: boolean;
+}
+/** Notification choice of one project: `own` is the person's own, `effective` what applies (own, else the nearest inherited); null = account setting. */
+export interface ProjectNotify {
+	projectID: string;
+	name: string;
+	parentID: string | null;
+	own: NotifyChoice | null;
+	effective: NotifyChoice | null;
+	/** Only set when `effective` is inherited. */
+	inheritedFrom: { projectID: string; name: string } | null;
+}
+export interface ProjectNotifyBody {
+	mode: NotifyMode;
+	categories?: Partial<Record<NotifyKey, boolean>>;
+	agentComments?: boolean;
 }
 export interface ChatForYouEntry {
 	projectID: string;
@@ -1620,9 +1634,11 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		/** Sets the read state of the own account to now; the key (`project`, `task:<id>`) keeps its colon. */
 		markChatRead: (projectID: string, key: string) =>
 			request<void>('POST', `/projects/${projectID}/chat/threads/${encodeURIComponent(key).replaceAll('%3A', ':')}/read`),
-		chatPrefs: (projectID: string) => request<ChatPrefs>('GET', `/projects/${projectID}/chat/prefs`),
-		/** Only the sent switches change. */
-		setChatPrefs: (projectID: string, patch: Partial<ChatPrefs>) => request<ChatPrefs>('PUT', `/projects/${projectID}/chat/prefs`, patch),
+		projectNotifications: () => request<{ projects: ProjectNotify[] }>('GET', '/me/project-notifications'),
+		projectNotify: (projectID: string) => request<ProjectNotify>('GET', `/projects/${projectID}/notifications`),
+		setProjectNotify: (projectID: string, body: ProjectNotifyBody) => request<ProjectNotify>('PUT', `/projects/${projectID}/notifications`, body),
+		/** Deletes the own choice; the inherited one (or the account setting) applies again. */
+		resetProjectNotify: (projectID: string) => request<ProjectNotify>('DELETE', `/projects/${projectID}/notifications`),
 		chatRoleRequest: (projectID: string) => request<{ role?: ChatRoleAsk | null }>('GET', `/projects/${projectID}/chat/role-request`),
 		requestChatRole: (projectID: string, role: ChatRoleAsk) => request<{ role?: ChatRoleAsk | null }>('POST', `/projects/${projectID}/chat/role-request`, { role }),
 		roleAsks: () => request<RoleAsk[]>('GET', '/me/role-requests'),

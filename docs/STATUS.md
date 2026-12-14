@@ -1,5 +1,15 @@
 # Status
 
+## 14.12.2026: Mitteilungen je Projekt einstellen (Karte `A2D9D40E`, f-f50f6e7e, Wunsch von Vaty)
+
+- Neu: je Konto und Projekt die Wahl **Alles · Nur was mich betrifft · Stumm · Angepasst** (Tabelle `project_notify_prefs`, `GET /v1/me/project-notifications`, `GET|PUT|DELETE /v1/projects/{id}/notifications`, Vertrag `contracts/project-notify.yaml`, ADR 0053). Unterprojekte erben von der nächsten Wahl nach oben und lassen sich einzeln ändern; ohne Wahl gilt wie bisher die Kontoeinstellung. „Für dich“ und die Karten bleiben bei Stumm vollständig.
+- Prüfung beim Einreihen (`PushTriggers.allowed`) und beim Senden (`PushDelivery`, auch für die iPhone-App), beide über `NotifyPolicy.allows`. E-Mail-Ereignismeldungen gibt es nicht, dort nichts geändert.
+- Die drei alten Chat-Schalter sind in die Wahl eingegangen (Migration `FoldChatPrefsIntoProjectNotify`: abweichende Zeilen werden „Angepasst“, `chat_prefs` entfällt). `GET/PUT /v1/projects/{id}/chat/prefs` bleibt als Sicht für die Apple-App.
+- PWA: Knopf „Mitteilungen: …“ im Projektkopf (Dialog), dieselbe Wahl im Chat-Reiter und in Einstellungen › Darstellung & Mitteilungen › „Mitteilungen je Projekt“ (Baum aller Projekte, Zeile klappt auf). Bilder (390/1280, hell/dunkel): `docs/screenshots/mitteilungen-projekt-a2d9d40e/`.
+- Entscheidung: „Alles“ und „Angepasst“ gehen vor dem Kontoschalter der Projektarten, sonst wäre „Nur was mich betrifft“ bei ausgeschalteten Kontozuweisungen wirkungslos; „Stumm“ stummt auch @-Erwähnungen und an die Person gerichtete Fragen. Tagesüberblick, Bestätigungen und Assistent bleiben auf Kontoebene.
+- Tests: `ProjectNotifyTests` 10/10 mit zwei Personen und einem Agenten über MCP (zuerst 12 Fehler, `docs/belege/mitteilungen-projekt-rot.md`), verwandte Suiten 393 grün, vitest 1452, svelte-check 0 Fehler, E2E `project-notify` 5/5 und `project-chat` 14/14.
+- Nicht möglich: die 7-Tage-Auswertung von Vatys Mitteilungen (kein Zugriff auf das Live-System, die Outbox wird nach 3 Tagen geleert). „Projekt ruhen lassen“ (`3C50337B`) und Deploy-Meldungen (`70A95700`, `6F74579B`) gibt es auf `main` noch nicht; sie müssen die Wahl beim Einbau beachten (ADR 0053).
+
 ## 14.12.2026: Deploy-Vorlage Env-Datei (Karte `7F49288E`, f-d3d4143b)
 
 - Neu: eine Vorlage `.env.example` im Wurzelordner statt `deploy/swarm/stack.env.example`; echte Datei `.env` ebenda (Standard von `setup.sh`, `settings.sh`, `update.sh`). Alte `deploy/swarm/stack.env` wird weiter gelesen und mit Umzugsbefehl gemeldet. Aktiv nur Startwerte, keine festen Passwörter (Entwicklungswerte nur in `compose.yaml`). Details und Übernahmeliste: `docs/DEPLOY-SECRETS.md` „Env-Datei“, ADR in `docs/ENTSCHEIDUNGEN.md`.

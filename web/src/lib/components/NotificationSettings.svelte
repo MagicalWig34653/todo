@@ -6,6 +6,7 @@
 	import { PUSH_CATEGORIES, PUSH_DEFAULTS, summarizeTest } from '#lib/notify.js';
 	import { formatWhen } from '#lib/planning.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import ProjectNotifyList from './ProjectNotifyList.svelte';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 
 	// A settings page already heads the section: the card with the same title does not say it again.
@@ -140,4 +141,6 @@
 			{/if}
 		</div>
 	</div>
+
+	<ProjectNotifyList />
 </div>

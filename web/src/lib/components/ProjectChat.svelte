@@ -5,12 +5,11 @@
 	import { auth } from '#lib/auth.svelte.js';
 	import { t } from '#lib/i18n/index.js';
 	import { sameList, startLiveRefresh } from '#lib/liveRefresh.js';
-	import { attempt } from '#lib/notice.svelte.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
-	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import ChatConversation from './chat/ChatConversation.svelte';
 	import ChatThreadList from './chat/ChatThreadList.svelte';
+	import ProjectNotifyPicker from './ProjectNotifyPicker.svelte';
 
 	/** Tab "Chat" of a project (concept 10.3): conversation list left, the chosen conversation right; on the phone one after the other. */
 	let { project, thread: wanted }: { project: Project; thread?: string } = $props();
@@ -27,6 +26,7 @@
 	let visible = $state(typeof document === 'undefined' ? true : document.visibilityState === 'visible');
 	const twoPane = $derived(width >= 640);
 	const projectID = $derived(project.id);
+	let notifyOpen = $state(false);
 
 	const selected = $derived(data ? (data.threads.find((x) => x.key === selectedKey) ?? pickThread(data.threads, wanted)) : null);
 	/** The conversation is on screen right now. */
@@ -102,22 +102,6 @@
 		window.addEventListener('popstate', pop);
 		return () => window.removeEventListener('popstate', pop);
 	});
-
-	// ---- notifications of this project: all messages of the project chat, @ mentions, replies -----------------------------
-	type Switch = 'notifyProjectChat' | 'notifyMentions' | 'notifyReplies';
-	let override = $state<Partial<Record<Switch, boolean>>>({});
-	const switches = [
-		{ key: 'notifyMentions', label: 'chat.prefs.mentions', id: 'chat-notify-mentions' },
-		{ key: 'notifyReplies', label: 'chat.prefs.replies', id: 'chat-notify-replies' },
-		{ key: 'notifyProjectChat', label: 'chat.prefs.label', id: 'chat-notify' }
-	] as const;
-	const isOn = (key: Switch): boolean => override[key] ?? data?.[key] ?? key !== 'notifyProjectChat';
-	async function setSwitch(key: Switch, on: boolean) {
-		const before = isOn(key);
-		override = { ...override, [key]: on };
-		const ok = await attempt(() => api.setChatPrefs(projectID, { [key]: on }));
-		if (!ok) override = { ...override, [key]: before };
-	}
 </script>
 
 <div bind:clientWidth={width} class="flex flex-col gap-2" data-testid="project-chat">
@@ -141,16 +125,10 @@
 					<div class={['flex flex-col gap-3', twoPane && 'chat-scroll min-h-0 flex-1 overflow-y-auto']} data-testid="chat-thread-scroll">
 					<ChatThreadList threads={data.threads} selectedKey={selected.key} {filter} selfName={auth.user?.displayName} onfilter={(f) => (filter = f)} onpick={pick} />
 					</div>
-					<fieldset class="mt-auto shrink-0 flex flex-col gap-1 px-2.5 py-2 text-sm">
-						<legend class="sr-only">{t('chat.prefs.group')}</legend>
-						{#each switches as sw (sw.key)}
-							<label class="flex items-start gap-2 py-1">
-								<Checkbox checked={isOn(sw.key)} onchange={(e) => setSwitch(sw.key, e.currentTarget.checked)} data-testid={sw.id} />
-								<span>{t(sw.label)}</span>
-							</label>
-						{/each}
-						<p class="text-muted-foreground text-xs">{t('chat.prefs.hint')}</p>
-					</fieldset>
+					<details bind:open={notifyOpen} class="mt-auto shrink-0 px-2.5 py-1" data-testid="chat-notify-details">
+						<summary class="focus-visible:ring-ring/40 flex min-h-11 cursor-pointer items-center rounded-lg text-sm font-medium focus-visible:ring-2 focus-visible:outline-none sm:min-h-9">{t('pnotify.group')}</summary>
+						{#if notifyOpen}<ProjectNotifyPicker {projectID} compact />{/if}
+					</details>
 				</aside>
 			{/if}
 			{#if twoPane || opened}

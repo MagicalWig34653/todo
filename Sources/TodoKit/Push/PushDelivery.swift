@@ -118,7 +118,7 @@ struct PushDelivery: Sendable {
     }
 
     /// nil when the event must no longer be delivered.
-    func resolve(_ event: PushEvent, user: User) async throws -> (task: TodoTask, detail: String?)? {
+    func resolve(_ event: PushEvent, user: User, policy: NotifyPolicy? = nil) async throws -> (task: TodoTask, detail: String?)? {
         guard let task = try? await ProjectAccess(user: user, db: db).task(event.taskID, role: Self.requiredRole(event.kind)),
               task.projectID == event.projectID || event.kind == "reminder" else { return nil }
         // Responsibility may have changed since the row was queued (ADR 0043).
@@ -129,32 +129,38 @@ struct PushDelivery: Sendable {
         }
         switch event.kind {
         case "assignment":
-            guard task.status != "done", task.assigneeID == userID,
+            guard task.status != "done", task.assigneeID == userID, policy?.allows(.assignments) ?? true,
                   try await resolver.isAssignable(userID, to: .task, projectID: task.projectID) else { return nil }
             return (task, nil)
         case "reminder":
-            guard task.status != "done", try await resolver.reminderRecipient(task) == userID,
+            guard task.status != "done", policy?.allows(.reminders) ?? true, try await resolver.reminderRecipient(task) == userID,
                   let p = try await TaskPlanning.find(event.taskID, on: db),
                   p.reminders.contains(where: { Int($0.timeIntervalSince1970.rounded(.down)) == event.at }) else { return nil }
             return (task, nil)
         case "question":
-            guard let id = event.subjectID, let q = try await TaskQuestion.find(id, on: db), q.state == "open",
-                  try await concerns(resolver.audience(of: q, task: task)) else { return nil }
+            guard let id = event.subjectID, let q = try await TaskQuestion.find(id, on: db), q.state == "open" else { return nil }
+            let audience = try await resolver.audience(of: q, task: task)
+            guard try await concerns(audience), policy?.allows(.agentQuestions, direct: audience == .only(userID)) ?? true else { return nil }
             return (task, q.prompt)
         case "review":
-            guard let id = event.subjectID, let r = try await TaskReview.find(id, on: db), r.state == "pending",
-                  try await concerns(resolver.audience(of: r, task: task)) else { return nil }
+            guard let id = event.subjectID, let r = try await TaskReview.find(id, on: db), r.state == "pending" else { return nil }
+            let audience = try await resolver.audience(of: r, task: task)
+            guard try await concerns(audience), policy?.allows(.agentReviews, direct: audience == .only(userID)) ?? true else { return nil }
             return (task, r.summary)
         case "plan":
             // Decided, replaced by a newer version or switched off in the meantime: nothing to announce any more.
             guard let id = event.subjectID, let plan = try await TaskPlan.find(id, on: db), plan.taskID == task.id, plan.state == PlanState.proposed,
-                  plan.version == event.version, try await PipelineSettingsStore.values(task.projectID, on: db).announcesWaitingPlans,
-                  try await concerns(resolver.audience(of: plan, task: task)) else { return nil }
+                  plan.version == event.version, try await PipelineSettingsStore.values(task.projectID, on: db).announcesWaitingPlans else { return nil }
+            let audience = try await resolver.audience(of: plan, task: task)
+            guard try await concerns(audience), policy?.allows(.agentReviews, direct: audience == .only(userID)) ?? true else { return nil }
             return (task, nil)
         case "comment":
+            var byAgent = false
+            if let id = event.subjectID, let comment = try await TaskComment.find(id, on: db) { byAgent = comment.authorKind == "agent" }
+            guard policy?.allows(.comments, byAgent: byAgent) ?? true else { return nil }
             return (task, nil)
         case "mention":
-            guard let id = event.subjectID, try await TaskComment.find(id, on: db) != nil else { return nil }
+            guard let id = event.subjectID, try await TaskComment.find(id, on: db) != nil, policy?.allows(.mentions) ?? true else { return nil }
             return (task, nil)
         default:
             return nil
@@ -245,17 +251,12 @@ struct PushDelivery: Sendable {
 
     /// Project chat message (`PushChatEvent`): rights, the comment and (without a mention) the opt-in are checked again.
     /// Text without the content opt-in is generic; with it the project name, never the message.
-    private func deliverChat(_ row: PushOutbox, event: PushChatEvent, user: User, prefs: PushPrefsDTO) async throws -> Result {
+    private func deliverChat(_ row: PushOutbox, event: PushChatEvent, user: User, prefs: PushPrefsDTO, policy: NotifyPolicy?) async throws -> Result {
         guard let project = try? await ProjectAccess(user: user, db: db).project(event.projectID, role: .read),
               try await ProjectComment.find(event.subjectID, on: db) != nil else { return Result(state: "skipped", error: "no_longer_relevant") }
-        if event.mention {
-            let off = try await ChatPref.query(on: db).filter(\.$userID == row.userID).filter(\.$projectID == event.projectID)
-                .filter(\.$notifyMentions == false).count() > 0
-            guard !off else { return Result(state: "skipped", error: "no_longer_relevant") }
-        } else {
-            let on = try await ChatPref.query(on: db).filter(\.$userID == row.userID).filter(\.$projectID == event.projectID)
-                .filter(\.$notifyProjectChat == true).count() > 0
-            guard on else { return Result(state: "skipped", error: "no_longer_relevant") }
+        // A mention needs no opt-in; the rest of the chat only comes with the project chat switched on in the project choice.
+        guard event.mention ? (policy?.allows(.mentions) ?? true) : (policy?.allows(.projectChat) ?? false) else {
+            return Result(state: "skipped", error: "no_longer_relevant")
         }
         let devices = try await PushDevice.query(on: db).filter(\.$userID == row.userID).filter(\.$revokedAt == nil).sort(\.$id).all()
         guard !devices.isEmpty else { return Result(state: "skipped", error: "no_device") }
@@ -366,10 +367,24 @@ struct PushDelivery: Sendable {
         }
     }
 
+    /// The project of a project-bound row (all payloads that name one) and the choice that applies in it.
+    static func projectPolicy(_ row: PushOutbox, user: UUID, on db: any Database) async throws -> NotifyPolicy? {
+        struct Ref: Decodable { var projectID: UUID? }
+        guard let data = row.payload.data(using: .utf8), let project = (try? JSONDecoder().decode(Ref.self, from: data))?.projectID else { return nil }
+        return try await ProjectNotifyStore.policy(user: user, project: project, on: db)
+    }
+
     func deliver(_ row: PushOutbox) async throws -> Result {
         guard let user = try await User.find(row.userID, on: db) else { return Result(state: "skipped", error: "account_gone") }
         let prefs = try await PushService.prefs(of: row.userID, on: db)
-        guard prefs.categories[row.category] == true else { return Result(state: "skipped", error: "category_disabled") }
+        // The project choice (own or inherited) counts when sending as well, not only when queued. It stands in for the account
+        // switch of the kinds a project can set; the other kinds (brief, confirmations, assistant) stay with the account.
+        let policy = try await Self.projectPolicy(row, user: row.userID, on: db)
+        if policy?.mode == .muted { return Result(state: "skipped", error: "muted") }
+        let ownKinds: Set<String> = [PushCategory.confirmations.rawValue, PushCategory.dailyBrief.rawValue, PushCategory.assistant.rawValue]
+        guard (policy != nil && !ownKinds.contains(row.category)) || prefs.categories[row.category] == true else {
+            return Result(state: "skipped", error: "category_disabled")
+        }
         if row.category == PushCategory.dailyBrief.rawValue { return try await deliverDailyBrief(row, user: user, prefs: prefs) }
         if let data = row.payload.data(using: .utf8), let ask = try? JSONDecoder().decode(PushRoleEvent.self, from: data), ask.kind == "role_request" {
             return try await deliverRoleRequest(row, event: ask, user: user, prefs: prefs)
@@ -381,12 +396,12 @@ struct PushDelivery: Sendable {
             return try await deliverAssistant(row, event: event, user: user, prefs: prefs)
         }
         if let data = row.payload.data(using: .utf8), let chat = try? JSONDecoder().decode(PushChatEvent.self, from: data), chat.kind == "chat" {
-            return try await deliverChat(row, event: chat, user: user, prefs: prefs)
+            return try await deliverChat(row, event: chat, user: user, prefs: prefs, policy: policy)
         }
         guard let data = row.payload.data(using: .utf8), let event = try? JSONDecoder().decode(PushEvent.self, from: data) else {
             return Result(state: "failed", error: "invalid_payload")
         }
-        guard let (task, detail) = try await resolve(event, user: user) else { return Result(state: "skipped", error: "no_longer_relevant") }
+        guard let (task, detail) = try await resolve(event, user: user, policy: policy) else { return Result(state: "skipped", error: "no_longer_relevant") }
         let devices = try await PushDevice.query(on: db).filter(\.$userID == row.userID).filter(\.$revokedAt == nil).sort(\.$id).all()
         guard !devices.isEmpty else { return Result(state: "skipped", error: "no_device") }
         let badge = prefs.badge ? await badge(for: user) : nil

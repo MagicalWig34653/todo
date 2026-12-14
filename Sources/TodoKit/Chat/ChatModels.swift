@@ -15,25 +15,6 @@ final class ChatRead: Model, @unchecked Sendable {
     }
 }
 
-/// Per-account, per-project chat settings. Absent row = defaults (project chat notifications off).
-final class ChatPref: Model, @unchecked Sendable {
-    static let schema = "chat_prefs"
-    @ID(key: .id) var id: UUID?
-    @Field(key: "user_id") var userID: UUID
-    @Field(key: "project_id") var projectID: UUID
-    @Field(key: "notify_project_chat") var notifyProjectChat: Bool
-    /// "@" mentions of me in this project (chat and cards) and replies in my card conversations; both on by default (Nachforderung f-5270e5cd).
-    @Field(key: "notify_mentions") var notifyMentions: Bool
-    @Field(key: "notify_replies") var notifyReplies: Bool
-    /// When the flag was last written: switching on does not announce messages from before.
-    @Field(key: "changed_at") var changedAt: Date
-    init() {}
-    init(userID: UUID, projectID: UUID, notifyProjectChat: Bool = false, notifyMentions: Bool = true, notifyReplies: Bool = true) {
-        self.userID = userID; self.projectID = projectID; self.notifyProjectChat = notifyProjectChat
-        self.notifyMentions = notifyMentions; self.notifyReplies = notifyReplies; changedAt = Date()
-    }
-}
-
 /// Open request of a person for a higher role in a project (concept 10.3): at most one per person and project.
 /// It is answered by granting the role (the row then no longer counts); there is no separate approval screen.
 final class RoleRequest: Model, @unchecked Sendable {
@@ -66,7 +47,7 @@ struct CreateChat: AsyncMigration {
             .field("last_read_at", .datetime, .required)
             .unique(on: "user_id", "project_id", "thread_key")
             .create()
-        try await db.schema(ChatPref.schema).id()
+        try await db.schema(ChatPrefLegacy.schema).id()
             .field("user_id", .uuid, .required, .references("users", "id", onDelete: .cascade))
             .field("project_id", .uuid, .required, .references("projects", "id", onDelete: .cascade))
             .field("notify_project_chat", .bool, .required, .sql(.default(false)))
@@ -77,15 +58,15 @@ struct CreateChat: AsyncMigration {
         try await ChatBaseline(at: Date()).save(on: db)
     }
     func revert(on db: any Database) async throws {
-        for table in [ChatBaseline.schema, ChatPref.schema, ChatRead.schema] { try await db.schema(table).delete() }
+        for table in [ChatBaseline.schema, ChatPrefLegacy.schema, ChatRead.schema] { try await db.schema(table).delete() }
     }
 }
 
 /// Switches for @ and replies per project, and the role requests (Nachforderung f-5270e5cd, ADR 0050 Nachtrag).
 struct AddChatPrefsAndRoleRequests: AsyncMigration {
     func prepare(on db: any Database) async throws {
-        try await db.schema(ChatPref.schema).field("notify_mentions", .bool, .required, .sql(.default(true))).update()
-        try await db.schema(ChatPref.schema).field("notify_replies", .bool, .required, .sql(.default(true))).update()
+        try await db.schema(ChatPrefLegacy.schema).field("notify_mentions", .bool, .required, .sql(.default(true))).update()
+        try await db.schema(ChatPrefLegacy.schema).field("notify_replies", .bool, .required, .sql(.default(true))).update()
         try await db.schema(RoleRequest.schema).id()
             .field("user_id", .uuid, .required, .references("users", "id", onDelete: .cascade))
             .field("project_id", .uuid, .required, .references("projects", "id", onDelete: .cascade))
@@ -96,8 +77,8 @@ struct AddChatPrefsAndRoleRequests: AsyncMigration {
     }
     func revert(on db: any Database) async throws {
         try await db.schema(RoleRequest.schema).delete()
-        try await db.schema(ChatPref.schema).deleteField("notify_replies").update()
-        try await db.schema(ChatPref.schema).deleteField("notify_mentions").update()
+        try await db.schema(ChatPrefLegacy.schema).deleteField("notify_replies").update()
+        try await db.schema(ChatPrefLegacy.schema).deleteField("notify_mentions").update()
     }
 }
 
