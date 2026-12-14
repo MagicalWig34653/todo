@@ -81,6 +81,9 @@ test('a cold project open defers everything the first content does not need', as
 	expect(early.length, `API calls before the first content: ${early.join(' ')}`).toBeLessThanOrEqual(FIRST_PAINT_LIMIT);
 	for (const path of DEFERRED) expect(log, `${path} is still loaded afterwards: ${log.join(' ')}`).toContain(path);
 	expect(log.some((p) => p.endsWith('/deploy-targets')), `deploy targets are still loaded afterwards: ${log.join(' ')}`).toBe(true);
+	// The chip "Mitteilungen" (card A2D9D40E) needs its read only after the first content, too.
+	expect(early.some((p) => p.endsWith('/notifications')), `notification choice read before the first content: ${early.join(' ')}`).toBe(false);
+	expect(log.some((p) => p.endsWith('/notifications')), `notification choice is still loaded afterwards: ${log.join(' ')}`).toBe(true);
 });
 
 // Card 73582398 (flake, 11 calls): with slow projects the prefs answer arrives before the project page mounts, so the page asked
