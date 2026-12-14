@@ -729,3 +729,8 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Die drei Chat-Schalter je Projekt (`chat_prefs`) gehen darin auf; `chat/prefs` bleibt nur als Sicht für die Apple-App.
   - „Alles“ und „Angepasst“ überstimmen den Konto-Schalter der Art, „Stumm“ schweigt auch bei @-Erwähnung und an die Person gerichteter Frage.
 - Grund: Vaty bekam zu viele irrelevante Mitteilungen (Agenten-Kommentare an alle, die je auf der Karte geschrieben haben, Fragen ohne Namen an alle mit Recht). Eine Obergrenze durch das Konto hätte „Nur was mich betrifft“ bei ausgeschalteten Zuweisungen unbrauchbar gemacht.
+
+## Eine Zählregel für offene Fragen und Reviews; fertige Karte lässt keine Frage offen (14.12.2026, Karte 8250F06C)
+- Entscheidung: Die Zähler der Steuerzentrale zählen jede offene Frage und Review des Bereichs, unabhängig vom 7-Tage-Fenster (die Karten dazu erscheinen nicht neu). PWA: Tab-Zahl und Zeile kommen beide aus `summary`; die Listen „Offene Fragen“ und „Reviews“ filtern nicht mehr nach der Ansicht „Projektmanagement“ (Board und Updates weiterhin).
+- Grund: Zwei Quellen (Serverzähler und gefilterte Liste) ließen die Zahl beim Tabwechsel springen. Eine Frage, die auf eine Antwort wartet, darf nicht ausgeblendet sein.
+- Entscheidung: Karte auf „erledigt“ zieht ihre offenen Fragen zurück, egal wer sie gestellt hat (wie bei Reviews; Runner-Fragen bleiben beim Job). Rückgängig einer Abnahme öffnet die dabei zurückgezogenen wieder. Altbestand wird nicht automatisch aufgeräumt. „Agent zieht eigene Anfragen zurück“ gilt weiter für das gezielte Zurückziehen.

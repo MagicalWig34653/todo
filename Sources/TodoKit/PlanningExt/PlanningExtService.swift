@@ -256,6 +256,7 @@ struct PlanningService: Sendable {
         }
         if t.status == "done", before.status != "done" {
             try await WorkflowMirror.withdrawPendingReviews(taskID: id, actorType: actorType, actorID: actorID, on: db)
+            try await WorkflowMirror.withdrawOpenQuestions(taskID: id, actorType: actorType, actorID: actorID, on: db)
         }
         if t.status == "done", let p = try await TaskPlanning.find(id, on: db) { try await spawnNext(t, planning: p) }
         return try TaskDTO(t)

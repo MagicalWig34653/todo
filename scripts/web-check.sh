@@ -38,6 +38,7 @@ export E2E_REALTIME_CONTROL="http://127.0.0.1:$((rt + 1))"
 failed=
 for spec in "$@"; do
   export DB_NAME="$scratch/$spec.sqlite"; rm -f "$DB_NAME"
+  export E2E_SQLITE="$DB_NAME"   # for specs that age rows the API cannot backdate
   unset OPENAI_API_KEY TODO_OPENAI_BASE_URL
   # phone-call and phone-entry need the OpenAI Realtime stand-in (never a real call): WebSocket $rt for the backend, control $rt+1 for the spec.
   if [ "$spec" = phone-call ] || [ "$spec" = phone-entry ]; then

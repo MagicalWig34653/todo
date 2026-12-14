@@ -382,8 +382,13 @@ struct CommandCenterService: Sendable {
         for key in Array(childrenOf.keys) { childrenOf[key]?.sort { ($0.createdAt ?? .distantPast, $0.id!.uuidString) < ($1.createdAt ?? .distantPast, $1.id!.uuidString) } }
         let allTaskIDs = Array(Set(byID.keys).union(childTasks.compactMap(\.id)))
 
-        let questions = try await batched(allTaskIDs, { try await TaskQuestion.query(on: db).filter(\.$taskID ~~ $0).filter(\.$state == "open").sort(\.$createdAt).all() })
-        let reviews = try await batched(allTaskIDs, { try await TaskReview.query(on: db).filter(\.$taskID ~~ $0).filter(\.$state == "pending").sort(\.$createdAt).all() })
+        // One counting rule with the lists (card 8250F06C): every open question and pending review of the scope, also on
+        // cards finished before the done window. Those are counted but do not become cards again.
+        let questions = projectIDs.isEmpty ? [] : try await TaskQuestion.query(on: db).join(TodoTask.self, on: \TaskQuestion.$taskID == \TodoTask.$id)
+            .filter(TodoTask.self, \.$projectID ~~ projectIDs).filter(\.$state == "open").sort(\.$createdAt).all()
+        let reviews = projectIDs.isEmpty ? [] : try await TaskReview.query(on: db).join(TodoTask.self, on: \TaskReview.$taskID == \TodoTask.$id)
+            .filter(TodoTask.self, \.$projectID ~~ projectIDs).filter(\.$state == "pending").sort(\.$createdAt).all()
+        let requestTasks = try questions.map { try $0.joined(TodoTask.self) } + reviews.map { try $0.joined(TodoTask.self) }
         let waitingPlans = try await PipelineSettingsStore.waitingPlans(taskIDs: allTaskIDs, projectOf: taskProject, on: db)
         let planWaitingIDs = Set(waitingPlans.map(\.taskID))
         let noteCutoff = now.addingTimeInterval(-30 * 86_400)
@@ -461,7 +466,7 @@ struct CommandCenterService: Sendable {
         // Responsibility (ADR 0043): one resolver for the whole answer, so each account and project is read once.
         let resolver = ResponsibilityResolver(db: db)
         let me = try user.requireID()
-        let tasksByID = Dictionary((loaded + childTasks).map { ($0.id!, $0) }, uniquingKeysWith: { first, _ in first })
+        let tasksByID = Dictionary((loaded + childTasks + requestTasks).map { ($0.id!, $0) }, uniquingKeysWith: { first, _ in first })
         let responsibleTaskIDs = questions.map(\.taskID) + reviews.map(\.taskID) + waitingPlans.map(\.taskID)
         try await resolver.load(projects: Set(responsibleTaskIDs.compactMap { tasksByID[$0]?.projectID }))
         var questionNames: [UUID: String] = [:]
