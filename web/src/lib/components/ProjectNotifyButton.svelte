@@ -22,7 +22,8 @@
 				.projectNotify(id)
 				.then((n) => live && (item = n))
 				.catch(() => undefined);
-		void load();
+		// Not needed for the first content (cold-start budget, card 2DAB7BBE): read once the first screen's reads are done.
+		void api.whenQuiet().then(() => live && load());
 		const changed = (e: Event) => {
 			const next = (e as CustomEvent<ProjectNotify>).detail;
 			if (next.projectID === id) item = next;
