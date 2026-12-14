@@ -13,3 +13,8 @@ Tagesüberblick, Webhook, Zuständigkeit und Migration (393 Tests, 0 Fehler).
 Rot auf dem alten Stand (`Sources` zurückgestellt, neue Tests dagegen): `swift test --filter "ProjectNotifyTests/(testTheOldChatSwitch|testTheMigrationKeeps)"` ergab 3 Tests, 9 Fehler (Migration Zeilen 346/347, alter Chat-Schalter Zeilen 289, 292, 297, 300, 310).
 E2E `project-notify` mit altem `web/src`: der Test „taps while a save is running are all kept (Abnahme B1)“ rot (`toHaveText`), nach der Änderung 8/8 grün.
 Grün danach: `ProjectNotifyTests` 13/13.
+
+## Runde 3 (Befund N1, 14.12.2026)
+
+E2E `project-notify` auf dem alten `ProjectNotifyPicker.svelte` mit den zwei neuen Tests: Fall 1 (Antwort verloren, Blick auf den Projektkopf) rot, `toContainText` erwartet „Nur was mich betrifft“, bekommt „Mitteilungen: Stumm“; Fall 2 (zweiter von zwei Tipps scheitert, Blick auf die Marke der Zeile) rot, `toHaveText` erwartet „Alles“, bekommt „Stumm“. Nach der Änderung 10/10 grün.
+

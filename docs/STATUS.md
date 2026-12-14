@@ -1,5 +1,11 @@
 # Status
 
+## 14.12.2026: Mitteilungen je Projekt, Fehlerstand an Kopf und Liste (Karte `A2D9D40E`, f-f50f6e7e Runde 3, Befund N1)
+
+- N1: Nach einem gescheiterten Speichern las der Dialog zwar den Serverstand, gab ihn aber nicht an den Chip im Projektkopf und die Marke in der Einstellungsliste weiter (`ProjectNotifyPicker.svelte`, Zweig `errored`). Jetzt meldet der Dialog den gelesenen Stand wie bei einem Erfolg (`announce`: `onchange` + `NOTIFY_CHANGED`), nur ohne „Gespeichert.“. Kann der Stand nicht gelesen werden, bleibt die Anzeige unverändert.
+- Tests: `web/e2e/project-notify.spec.ts` neu je Fall (Antwort verloren: Kopf; zweiter von zwei Tipps scheitert: Marke der Liste), beide zuerst rot auf dem alten Picker (Kopf „Stumm“ statt „Nur was mich betrifft“; Marke „Stumm“ statt „Alles“), danach `project-notify` 10/10, `project-chat` 14/14, `cold-start-requests`, `overview-filter`, `notice-stability`, `live-refresh`, `sidebar-attention` grün, vitest 1453, svelte-check 0 Fehler. Bilder `docs/screenshots/mitteilungen-projekt-a2d9d40e/8a-*`, `8b-*` (390/1280, hell/dunkel).
+- Offen: nichts zu N1; kein Deploy. Nächster Schritt: CI und E2E auf main nach dem Merge prüfen.
+
 ## Checkpoint 14.12.2026 – Eine Zählregel für offene Fragen/Reviews (`8250F06C`, f-a39097b3)
 - Server: `CommandCenterService.build` zählt alle offenen Fragen/Reviews; `done` zieht offene Fragen zurück (`withdrawOpenQuestions`), Review-Rückgängig öffnet sie wieder. PWA: Tab-Zahl = `summary`, Frage-/Review-Liste ohne Ansichtsfilter. Apple: keine Änderung nötig (nimmt `summary`, Liste ungefiltert).
 - Tests: `FinishedCardRequestsTests`, `web/e2e/open-counts.spec.ts` (Alterung nur mit `E2E_SQLITE`, setzt `scripts/web-check.sh`; in CI ungealtert).

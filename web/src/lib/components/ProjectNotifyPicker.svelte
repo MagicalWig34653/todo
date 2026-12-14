@@ -33,12 +33,14 @@
 	let last: ProjectNotify | null = null;
 	let tail: Promise<void> = Promise.resolve();
 
-	async function load() {
+	/** Reads what the server holds; null when it could not be read (the screen then keeps what it shows). */
+	async function load(): Promise<ProjectNotify | null> {
 		failed = false;
 		try {
-			item = await api.projectNotify(projectID);
+			return (item = await api.projectNotify(projectID));
 		} catch {
 			if (!item) failed = true;
+			return null;
 		}
 	}
 	onMount(() => {
@@ -50,11 +52,15 @@
 		if (initial && pending === 0) item = initial;
 	});
 
-	function publish(next: ProjectNotify) {
+	/** Tells the header chip and the settings list what the server holds, so they never show an older state than this dialog. */
+	function announce(next: ProjectNotify) {
 		item = next;
-		saved = true;
 		onchange?.(next);
 		window.dispatchEvent(new CustomEvent<ProjectNotify>(NOTIFY_CHANGED, { detail: next }));
+	}
+	function publish(next: ProjectNotify) {
+		saved = true;
+		announce(next);
 	}
 	function submit(action: () => Promise<ProjectNotify>, tap: () => void) {
 		if (pending === 0) notice.clear();
@@ -70,7 +76,10 @@
 			switchTap = {};
 			if (errored) {
 				errored = false;
-				await load(); // what the server holds, not what was tapped
+				// What the server holds, not what was tapped; the header and the list get it too (a save may have gone through
+				// although its answer was lost, or the first of two taps may have been saved while the second failed).
+				const held = await load();
+				if (held) announce(held);
 			} else if (last) publish(last);
 		});
 	}

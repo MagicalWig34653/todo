@@ -24,3 +24,8 @@ Status: angenommen (Karte A2D9D40E, Wunsch von Vaty über Lino 14.12.2026). Vert
 - **Migration friert Unterprojekte ein (B4):** Vorher galt der Chat-Schalter nur für das eine Projekt, Unterprojekte hatten den Standard (Projekt-Chat aus, Erwähnungen an). Damit eine angepasste Zeile am Elternprojekt nicht erstmals auf Unterprojekte durchschlägt, bekommt jedes Unterprojekt (alle Ebenen) ohne eigene Zeile bei der Migration eine eigene `custom`-Zeile mit den damaligen Konto-Werten und `project_chat = false`.
 - **Gleichzeitiges Speichern (B1, B5):** Der Dialog reiht jede Änderung hintereinander ein (nichts geht beim Speichern verloren, Pfeiltasten eingeschlossen); die Anzeige folgt sofort der Eingabe und nach einem Fehler dem Stand des Servers. Die Liste in den Einstellungen lädt nach jeder Änderung neu, damit auch Unterprojekte stimmen (B2).
 - **Eine Stelle (B6):** Die Wahl steht nur im Projektkopf (Chip), nicht mehr zusätzlich im Chat-Reiter.
+
+## Nachtrag 2 (Abnahme f-f50f6e7e Runde 3, Befund N1, 14.12.2026)
+
+Nach einem gescheiterten Speichern liest der Dialog den Serverstand neu (Nachtrag 1, B5) und gibt ihn jetzt genauso an die anderen Anzeigen weiter wie nach einem Erfolg: Chip im Projektkopf und Marke in der Liste folgen dem Server, auch wenn die Antwort verloren ging (die Änderung kann trotzdem gespeichert sein) oder der erste von zwei Tipps durchkam. Die Meldung „Gespeichert.“ erscheint dabei nicht. Gelingt auch das Lesen nicht, bleibt alles unverändert.
+
