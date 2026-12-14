@@ -140,6 +140,8 @@ jobs:
         run: scripts/test-update.sh
       - name: Deploy secrets (typed in, rotation, random keys, incomplete setup)
         run: scripts/test-secrets.sh
+      - name: Env template (.env.example in the root, only start values, legacy stack.env)
+        run: scripts/test-env-vorlage.sh
       - name: Key paste in a real terminal (tmux, real whiptail, 27-line RSA key)
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq tmux whiptail

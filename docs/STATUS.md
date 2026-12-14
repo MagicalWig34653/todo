@@ -1,5 +1,12 @@
 # Status
 
+## 14.12.2026: Deploy-Vorlage Env-Datei (Karte `7F49288E`, f-d3d4143b)
+
+- Neu: eine Vorlage `.env.example` im Wurzelordner statt `deploy/swarm/stack.env.example`; echte Datei `.env` ebenda (Standard von `setup.sh`, `settings.sh`, `update.sh`). Alte `deploy/swarm/stack.env` wird weiter gelesen und mit Umzugsbefehl gemeldet. Aktiv nur Startwerte, keine festen Passwörter (Entwicklungswerte nur in `compose.yaml`). Details und Übernahmeliste: `docs/DEPLOY-SECRETS.md` „Env-Datei“, ADR in `docs/ENTSCHEIDUNGEN.md`.
+- Kriterium Inventur: in `docs/DEPLOY-SECRETS.md` „Inventur“ (unverändert gültig) plus Vorlage-Umbau; Kriterium Startadresse: `GET /` liefert die PWA (`WebRootTests.testIndexAtRootWithNoCache`), `setup.sh` prüft es am Ende; keine Lücke.
+- Tests lokal: `test-env-vorlage` 12/12 (zuerst 4/12, `docs/belege/env-vorlage-rot.md`), `test-settings` 272, `test-secrets` 62, `test-update`, `test-deploy-branch`, `test-secrets-tty` 32/32, `SettingsRegistryTSVTests` 5/5. Regelprüfung des Arbeitsbaums: ENV-ZAHL/ENV-ORT/FESTE-SCHLUESSEL weg.
+- Offen: Abnahme im Wegwerf-Swarm mit neuem Pfad nicht neu gefahren (Skriptlogik unverändert, nur Standardpfad); Übernahme in die anderen Projekte je eigene Karte.
+
 ## 14.12.2026: Überblick-Filter, Nachforderung der Abnahme f-14b393b3 (Karte `CAD98EE8`)
 
 - Menü „Zuständig“: die Personenliste meldet Laden („Personen werden geladen …“ im Menü) und Scheitern (Zeile mit „Erneut versuchen“); `directory.stateOf` (`assignees.svelte.ts`) ist `null` für Konten ohne Zuweisungsrecht, die bekommen weiter keine Zeile.

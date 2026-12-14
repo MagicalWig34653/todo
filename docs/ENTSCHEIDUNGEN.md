@@ -708,3 +708,10 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 
 - Entscheidung: `playwright-test-results` wird nur bei rotem Lauf hochgeladen, 3 Tage aufbewahrt, der Upload darf den Lauf nicht färben (`continue-on-error: true`).
 - Grund: GitHub-Actions-Speicher war voll (Brain, 9.12.).
+
+## Deploy-Vorlage: eine Env-Vorlage im Wurzelordner, nur Startwerte (14.12.2026, Karte 7F49288E)
+
+- Entscheidung:
+  - `deploy/swarm/stack.env.example` entfällt; die Vorlage ist `.env.example` im Wurzelordner, die echte Datei `.env` ebenda. `setup.sh`, `settings.sh`, `update.sh` nehmen sie als Standard. Eine vorhandene `deploy/swarm/stack.env` wird weiter gelesen und mit dem Umzugsbefehl gemeldet (kein stilles Verschieben).
+  - Aktiv in der Vorlage nur Startwerte (Image-Tag, Port, Datenbank-Adresse); `RP_ID`, `RP_ORIGIN`, `OAUTH_ISSUER`, `AASA_APP_IDS`, `BACKEND_REPLICAS` auskommentiert, `setup.sh` schreibt sie. Keine festen Passwörter/Schlüssel; die Entwicklungswerte stehen nur in `compose.yaml`.
+- Grund: Regelwerk ENV-ORT/ENV-ZAHL/FESTE-SCHLUESSEL (Lino 3.12., 9.12.), Todolino ist die Vorlage für alle Projekte. Keine zweite Lösung: dieselbe Vorlage, nur am Ort der Regel. ADR 0016 nennt noch den alten Dateinamen (historisch).
