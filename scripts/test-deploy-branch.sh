@@ -57,6 +57,31 @@ done
 # Jede gelistete Datei existiert in main (sonst bricht cp im Workflow ab).
 for f in $listed; do [ -f "$f" ] || bad "gelistete Datei fehlt in main: $f"; done
 
+# Ausloeser (paths:) und Kopierliste bleiben gleich (Karte 4A5F7436): GitHub liest paths statisch und kann es nicht aus der Liste
+# ableiten, also erzwingt dieser Test die Gleichheit. Quellen des Workflows: files="..." (auch spaetere files="$files X"-Zeilen)
+# und die cp-Zeilen fuer README und .gitignore des Branches.
+wf_paths="$(awk '/^    paths:/ { on = 1; next } on && /^ *- / { l = $0; gsub(/^ *- *[\x27"]?|[\x27"]? *$/, "", l); print l; next } on { exit }' "$WF")"
+[ -n "$wf_paths" ] || bad "paths: in $WF nicht gefunden"
+extra_files="$(sed -nE 's/^ *\[ ! -f ([^ ]+) \] \|\| files="\$files [^"]+"$/\1/p' "$WF")"
+copy_srcs="$(sed -nE 's/^ *cp (deploy\/branch\/[^ ]+) \.\.\/deploy\/.*$/\1/p' "$WF")"
+[ -n "$copy_srcs" ] || bad "keine cp-Zeilen fuer deploy/branch/ im Workflow gefunden"
+path_matches() { # $1 Datei, $2 paths-Muster ("dir/**" oder genauer Pfad)
+  case "$2" in *'/**') case "$1" in "${2%\*\*}"*) return 0 ;; esac ;; *) [ "$1" = "$2" ] && return 0 ;; esac
+  return 1
+}
+covered() { local p; while IFS= read -r p; do path_matches "$1" "$p" && return 0; done <<<"$wf_paths"; return 1; }
+for f in $listed $extra_files $copy_srcs; do
+  if covered "$f"; then ok "Datei steht in paths: $f"; else bad "kopierte Datei fehlt in paths: $f"; fi
+done
+# Umgekehrt: jeder genaue Pfad in paths ist eine kopierte Datei (oder der Workflow selbst); Muster "dir/**" muss etwas treffen.
+while IFS= read -r p; do
+  case "$p" in
+    *'/**') [ -n "$(git ls-files -- "${p%\*\*}" | head -n 1)" ] && ok "paths-Muster trifft Dateien: $p" || bad "paths-Muster ohne Datei (toter Pfad): $p" ;;
+    .github/workflows/deploy-branch.yml) ok "paths enthaelt den Workflow selbst" ;;
+    *) case " $listed $extra_files " in *" $p "*) ok "paths-Eintrag ist kopiert: $p" ;; *) bad "paths-Eintrag wird nicht kopiert (toter Pfad): $p" ;; esac ;;
+  esac
+done <<<"$wf_paths"
+
 # Frischer Baum nur aus der Liste, wie der Workflow ihn schreibt.
 FRESH="$WORK/deploy-clone"; mkdir -p "$FRESH"
 for f in $listed; do mkdir -p "$FRESH/$(dirname "$f")"; cp -p "$f" "$FRESH/$f"; done

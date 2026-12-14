@@ -2,6 +2,8 @@ name: Deploy branch
 
 # Keeps the source-free `deploy` branch (operations files only) in sync with main.
 # History is appended linearly, one commit per sync, never force-pushed.
+# `paths` below and the `files` list in the sync step must name the same files (GitHub reads `paths` statically, so it cannot be
+# derived from the list); scripts/test-deploy-branch.sh (CI job "Deploy scripts") fails when they differ.
 on:
   push:
     branches: [main]
@@ -13,6 +15,8 @@ on:
       - 'scripts/restore-db.sh'
       - 'scripts/db-common.sh'
       - 'docs/BETRIEB.md'
+      - '.env.example'
+      - 'docs/GITHUB-APP-EINRICHTUNG.md'
       - 'LICENSE'
       - '.github/workflows/deploy-branch.yml'
   workflow_dispatch:
