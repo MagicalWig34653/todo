@@ -162,6 +162,59 @@ test('a failed save shows what the server holds, not what was tapped (Abnahme B5
 	await expect(page.getByTestId('project-notify-open')).toContainText('Mitteilungen: Stumm');
 });
 
+test('response lost: the header shows what the server holds, like the dialog (Abnahme N1, case 1)', async () => {
+	// The server applies the change, the answer never arrives (connection drops).
+	await page.goto(`/project/${parentID}`);
+	await expect(page.getByTestId('project-notify-open')).toContainText('Mitteilungen: Stumm');
+	await page.route('**/v1/projects/*/notifications', async (route) => {
+		if (route.request().method() === 'PUT') {
+			await route.fetch();
+			await route.abort('connectionreset');
+		} else await route.continue();
+	});
+	await page.getByTestId('project-notify-open').click();
+	await page.getByTestId('notify-mode-mine').click();
+	await expect(page.getByTestId('notice')).toBeVisible();
+	await expect(page.getByTestId('notify-mode-mine')).toBeChecked(); // dialog: what the server holds
+	const server = ((await (await page.request.get(`/v1/projects/${parentID}/notifications`)).json()) as { own: { mode: string } }).own.mode;
+	expect(server).toBe('mine');
+	await page.keyboard.press('Escape');
+	await expect(page.getByTestId('project-notify-open')).toContainText('Nur was mich betrifft'); // header: the same
+	await page.unroute('**/v1/projects/*/notifications');
+	// Back to muted for the following steps.
+	await page.getByTestId('project-notify-open').click();
+	await page.getByTestId('notify-mode-muted').click();
+	await expect(page.getByTestId('notify-saved')).toHaveText('Gespeichert.');
+	await page.keyboard.press('Escape');
+	await expect(page.getByTestId('project-notify-open')).toContainText('Mitteilungen: Stumm');
+});
+
+test('two quick taps, the second fails: the list badge shows what the server holds (Abnahme N1, case 2)', async () => {
+	await openSettings();
+	await expect(chip(parentID)).toHaveText('Stumm');
+	let puts = 0;
+	await page.route('**/v1/projects/*/notifications', async (route) => {
+		if (route.request().method() !== 'PUT') return route.continue();
+		puts++;
+		if (puts === 1) {
+			await new Promise((r) => setTimeout(r, 300)); // the second tap comes while this one is running
+			return route.continue();
+		}
+		return route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: true, reason: 'boom' }) });
+	});
+	await row(parentID).getByRole('button').click();
+	await page.getByTestId('notify-mode-all').click();
+	await page.getByTestId('notify-mode-mine').click(); // fails
+	await expect(page.getByTestId('notice')).toBeVisible();
+	const server = ((await (await page.request.get(`/v1/projects/${parentID}/notifications`)).json()) as { own: { mode: string } }).own.mode;
+	expect(server).toBe('all');
+	await expect(page.getByTestId('notify-mode-all')).toBeChecked(); // open choice: the server
+	await expect(chip(parentID)).toHaveText('Alles'); // badge of the same row: the same
+	await page.unroute('**/v1/projects/*/notifications');
+	await page.getByTestId('notify-mode-muted').click();
+	await expect(chip(parentID)).toHaveText('Stumm');
+});
+
 test('long names wrap, nothing scrolls sideways; pictures', async () => {
 	// A project with a real card, so the header and the chip are seen in their place.
 	const card = await page.request.post('/v1/tasks', { ...json, data: { projectID: parentID, title: 'Webseite überarbeiten' } });
@@ -253,6 +306,56 @@ test('long names wrap, nothing scrolls sideways; pictures', async () => {
 			await waitForStableVisuals(page);
 			await shot(`7-speicherfehler-${tag}.png`);
 			await page.unroute('**/v1/projects/*/notifications');
+
+			// 8a. The answer of a save is lost: the dialog is closed, the header shows what the server holds.
+			await page.goto(`/project/${parentID}`);
+			await expect(page.getByTestId('project-notify-open')).toContainText('Mitteilungen: Stumm');
+			await page.route('**/v1/projects/*/notifications', async (route) => {
+				if (route.request().method() === 'PUT') {
+					await route.fetch();
+					await route.abort('connectionreset');
+				} else await route.continue();
+			});
+			await page.getByTestId('project-notify-open').click();
+			await page.getByTestId('notify-mode-mine').click();
+			await expect(page.getByTestId('notice')).toBeVisible();
+			await expect(page.getByTestId('notify-mode-mine')).toBeChecked();
+			await page.unroute('**/v1/projects/*/notifications');
+			await page.keyboard.press('Escape');
+			await expect(page.getByTestId('project-notify-open')).toContainText('Nur was mich betrifft');
+			await waitForStableVisuals(page);
+			await noOverflow(`head after lost answer ${tag}`);
+			await shot(`8a-kopf-nach-verlorener-antwort-${tag}.png`);
+			await page.getByTestId('project-notify-open').click();
+			await page.getByTestId('notify-mode-muted').click();
+			await expect(page.getByTestId('notify-saved')).toHaveText('Gespeichert.');
+			await page.keyboard.press('Escape');
+
+			// 8b. Two quick taps, the second fails: the badge of the row shows what the server holds, like the open choice.
+			await openSettings();
+			let puts = 0;
+			await page.route('**/v1/projects/*/notifications', async (route) => {
+				if (route.request().method() !== 'PUT') return route.continue();
+				if (++puts === 1) {
+					await new Promise((r) => setTimeout(r, 300));
+					return route.continue();
+				}
+				return route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: true, reason: 'boom' }) });
+			});
+			await row(parentID).getByRole('button').click();
+			await page.getByTestId('notify-mode-all').click();
+			await page.getByTestId('notify-mode-mine').click();
+			await expect(page.getByTestId('notice')).toBeVisible();
+			await expect(page.getByTestId('notify-mode-all')).toBeChecked();
+			await expect(chip(parentID)).toHaveText('Alles');
+			await page.unroute('**/v1/projects/*/notifications');
+			await page.mouse.move(0, 0); // no hover highlight on the option that was tapped second
+			await row(parentID).scrollIntoViewIfNeeded();
+			await waitForStableVisuals(page);
+			await noOverflow(`list after failed second tap ${tag}`);
+			await shot(`8b-liste-nach-gescheitertem-tipp-${tag}.png`);
+			await page.getByTestId('notify-mode-muted').click();
+			await expect(chip(parentID)).toHaveText('Stumm');
 		}
 	}
 });
