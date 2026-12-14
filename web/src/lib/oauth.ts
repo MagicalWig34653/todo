@@ -2,6 +2,7 @@ import type { BrainChange, OAuthGrant, Project, ProjectConnection, Role } from '
 import type { ActionRequest, ForYouConfirmation } from './forYou.js';
 import { de } from './i18n/de.js';
 import { formatWhen } from './planning.js';
+import { clockTime } from './clockTime.js';
 
 /** Localized label of an OAuth scope; unknown scopes are shown verbatim. */
 export function scopeLabel(scope: string): string {
@@ -191,10 +192,7 @@ export function signInNotice(g: OAuthGrant): SignInNotice | null {
 
 /** A deadline: only the time on the same day ("22:40"), else date and time; empty for an unreadable value. */
 export function untilLabel(iso: string, now = new Date()): string {
-	const d = new Date(iso);
-	if (Number.isNaN(d.getTime())) return '';
-	const sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
-	return sameDay ? new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit' }).format(d) : formatWhen(iso);
+	return clockTime(iso, now, () => formatWhen(iso));
 }
 
 const lower = (id: string) => id.toLowerCase();

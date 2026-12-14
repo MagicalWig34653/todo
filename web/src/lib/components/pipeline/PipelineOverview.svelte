@@ -11,7 +11,7 @@
 		type PipelineItem, type PipelineStage, type PipelineVisit
 	} from '#lib/pipelineOverview.js';
 	import { isReported, stackLevel, stationJam, versionCards } from '#lib/pipelineRight.js';
-	import { clockTime as timeAt } from '#lib/pipelineTime.js';
+	import { clockTime } from '#lib/clockTime.js';
 	import { isStale, seatCounts, seatName, sinceText } from '#lib/seats.js';
 	import { ordersView, reviewWait, waitingForInfo, waitsForMe } from '#lib/seatsSituation.js';
 	import { useSeatsData } from '#lib/seatsData.svelte.js';
@@ -187,9 +187,8 @@
 		partition('partsStuck', counts.stuck, counts.mineStuck),
 		counts.unknown > 0 ? t('pipelineOverview.partsUnknown', { count: counts.unknown }) : ''
 	].filter(Boolean).join(' + '));
-	const clockTime = (at: string | null | undefined) => timeAt(at, ref);
-	const reportTime = $derived(clockTime(snapshot?.updatedAt));
-	const visitTime = $derived(clockTime(visit?.seenAt));
+	const reportTime = $derived(clockTime(snapshot?.updatedAt, ref));
+	const visitTime = $derived(clockTime(visit?.seenAt, ref));
 	const waitingSince = (item: PipelineItem) => item.seat?.waitingFor?.since ?? item.at ?? factsFor(cardID(item))?.reviewAt;
 
 	async function jumpToJam() {

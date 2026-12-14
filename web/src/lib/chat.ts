@@ -1,5 +1,6 @@
 import { ApiError, type ChatThread, type ChatThreads, type ChatUnread, type Comment, type FeedItem, type ProjectComment, type Question, type Role } from './api.js';
 import { plainText } from './chatRefs.js';
+import { clockTime } from './clockTime.js';
 import { t } from './i18n/index.js';
 
 /** Reiter „Chat“ im Projekt (Konzept 10.3): pure rules, wording and counters; the components only render them. */
@@ -79,23 +80,16 @@ export function senderLine(m: { authorName?: string | null; authorKind?: 'person
 }
 
 const WEEKDAYS = ['So.', 'Mo.', 'Di.', 'Mi.', 'Do.', 'Fr.', 'Sa.'];
-const clock = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 const dayStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 /** "Heute, 18:52", "Gestern, 16:05", "Mo., 30.11." in the local time zone; empty for a missing or broken value. */
 export function chatTime(iso: string | null | undefined, now = new Date()): string {
 	const d = iso ? new Date(iso) : null;
 	if (!d || Number.isNaN(d.getTime())) return '';
 	const days = Math.round((dayStart(now) - dayStart(d)) / 86_400_000);
-	if (days === 0) return t('chat.time.today', { time: clock(d) });
-	if (days === 1) return t('chat.time.yesterday', { time: clock(d) });
+	if (days === 0) return t('chat.time.today', { time: clockTime(iso) });
+	if (days === 1) return t('chat.time.yesterday', { time: clockTime(iso) });
 	return `${WEEKDAYS[d.getDay()]}, ${d.getDate()}.${d.getMonth() + 1}.`;
 }
-/** Just the clock time for "Gesendet 19:42". */
-export const clockTime = (iso: string | null | undefined): string => {
-	const d = iso ? new Date(iso) : null;
-	return d && !Number.isNaN(d.getTime()) ? clock(d) : '';
-};
-
 // ---- event lines in the project chat (concept 10.3) -----------------------------------------------------------------
 export const NO_CARD_ACCESS = () => t('chat.cardNoAccess');
 /** One calm line for review asked, question asked and card done; every other kind is not a chat event. `done`: the card is done now. */

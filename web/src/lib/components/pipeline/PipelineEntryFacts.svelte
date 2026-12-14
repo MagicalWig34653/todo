@@ -2,7 +2,7 @@
 	import type { PipelineRework, PipelineStation, PipelineStep, PipelineStuck } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
 	import { trailSteps } from '#lib/pipelineRight.js';
-	import { clockTime } from '#lib/pipelineTime.js';
+	import { clockTime } from '#lib/clockTime.js';
 
 	/** What the orchestrator reported for one entry: verdict, why it hangs, rework and the time of each station change. */
 	let { ref, station, stuck, rework, trail }: {

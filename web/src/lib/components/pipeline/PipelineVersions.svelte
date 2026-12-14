@@ -2,7 +2,7 @@
 	import type { PipelineRelease, PipelineVersion } from '#lib/api.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { t } from '#lib/i18n/index.js';
-	import { clockTime } from '#lib/pipelineTime.js';
+	import { clockTime } from '#lib/clockTime.js';
 	import Archive from '@lucide/svelte/icons/archive';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 

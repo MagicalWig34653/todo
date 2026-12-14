@@ -1,6 +1,7 @@
 import type { RunnerDevice, AssistantAdminOverview, AssistantChatAction, AssistantChatMessage, AssistantChatStatus, AssistantConversationSummary, AssistantSendBody, AssistantSource } from './api.js';
 import type { AdminUser } from './adminSettings.js';
-import { chatTime, clockTime } from './chat.js';
+import { chatTime } from './chat.js';
+import { clockTime } from './clockTime.js';
 import { parseRefs } from './chatRefs.js';
 import { t } from './i18n/index.js';
 
