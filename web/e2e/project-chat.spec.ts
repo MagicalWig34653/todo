@@ -178,30 +178,25 @@ test('roles: read, comment, edit', async () => {
 	await expect(b.getByTestId('chat-message').filter({ hasText: 'Danke, passt' })).toBeVisible();
 });
 
-test('notification switches per project: all messages, @ and replies (B5)', async () => {
+test('the shared notification picker sits in the chat tab and keeps its choice per project', async () => {
 	await openChatTab(a);
-	const all = a.getByTestId('chat-notify'), mentions = a.getByTestId('chat-notify-mentions'), replies = a.getByTestId('chat-notify-replies');
-	await expect(all).not.toBeChecked();
-	await expect(mentions).toBeChecked();
-	await expect(replies).toBeChecked();
-	await expect(a.getByText('kommen immer')).toHaveCount(0);
-	await all.check();
-	await mentions.uncheck();
-	await replies.uncheck();
+	await a.getByTestId('chat-notify-details').locator('summary').click();
+	await expect(a.getByTestId('notify-status')).toContainText('wie bei deinem Konto');
+	await a.getByTestId('notify-mode-mine').check();
+	await expect(a.getByTestId('notify-status')).toContainText('Eigene Wahl');
 	await a.reload();
-	await expect(a.getByTestId('chat-notify')).toBeChecked();
-	await expect(a.getByTestId('chat-notify-mentions')).not.toBeChecked();
-	await expect(a.getByTestId('chat-notify-replies')).not.toBeChecked();
-	// Per project: another project of the same person keeps the defaults.
+	await a.getByTestId('chat-notify-details').locator('summary').click();
+	await expect(a.getByTestId('notify-mode-mine')).toBeChecked();
+	// Per project: another project of the same person keeps the account setting.
 	const otherID = ((await api(a, 'post', '/v1/projects', { name: 'Zweitraum' })) as { id: string }).id;
 	await a.goto(`/project/${otherID}/chat`);
-	await expect(a.getByTestId('chat-notify-mentions')).toBeChecked();
-	await expect(a.getByTestId('chat-notify-replies')).toBeChecked();
-	// Back to the defaults for the following steps.
+	await a.getByTestId('chat-notify-details').locator('summary').click();
+	await expect(a.getByTestId('notify-status')).toContainText('wie bei deinem Konto');
+	// Back to the account setting for the following steps.
 	await openChatTab(a);
-	await a.getByTestId('chat-notify-mentions').check();
-	await a.getByTestId('chat-notify-replies').check();
-	await a.getByTestId('chat-notify').uncheck();
+	await a.getByTestId('chat-notify-details').locator('summary').click();
+	await a.getByTestId('notify-reset').click();
+	await expect(a.getByTestId('notify-status')).toContainText('wie bei deinem Konto');
 });
 
 test('message header has a blank before the dot, the project chat names who reads along (B8, B9)', async () => {

@@ -9,6 +9,7 @@
 	import { can, isOwner, missingRole, roleOf } from '#lib/access.js';
 	import RoleChip from './RoleChip.svelte';
 	import ShareButton from './ShareButton.svelte';
+	import ProjectNotifyButton from './ProjectNotifyButton.svelte';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { attempt, attemptLoad, notice } from '#lib/notice.svelte.js';
 	import type { ProjectSub } from '#lib/routing.js';
@@ -457,6 +458,7 @@
 		<div class="mt-2 flex flex-wrap items-center gap-2" data-testid="project-access">
 			<ShareButton {project} onshare={onshare} />
 			<RoleChip {project} />
+			<ProjectNotifyButton projectID={project.id} name={project.name} />
 		</div>
 	</header>
 
