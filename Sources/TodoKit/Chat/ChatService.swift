@@ -199,11 +199,8 @@ struct ChatService: Sendable {
 
     // MARK: Prefs
 
-    private func prefsDTO(_ projectID: UUID) async throws -> ChatPrefsDTO {
-        let me = try user.requireID()
-        let row = try await ChatPref.query(on: db).filter(\.$userID == me).filter(\.$projectID == projectID).first()
-        return ChatPrefsDTO(notifyProjectChat: row?.notifyProjectChat ?? false, notifyMentions: row?.notifyMentions ?? true, notifyReplies: row?.notifyReplies ?? true)
-    }
+    // The three switches are a view of the project notification choice (`ProjectNotifyService`), kept for the Apple app.
+    private func prefsDTO(_ projectID: UUID) async throws -> ChatPrefsDTO { try await ProjectNotifyService(user: user, db: db).chatView(projectID) }
 
     func prefs(_ projectID: UUID) async throws -> ChatPrefsDTO {
         _ = try await access.project(projectID)
@@ -212,27 +209,7 @@ struct ChatService: Sendable {
 
     func setPrefs(_ projectID: UUID, _ patch: ChatPrefsPatch) async throws -> ChatPrefsDTO {
         guard patch.notifyProjectChat != nil || patch.notifyMentions != nil || patch.notifyReplies != nil else { throw Abort(.badRequest, reason: "invalid_chat_prefs") }
-        _ = try await access.project(projectID)
-        let me = try user.requireID()
-        func apply(_ row: ChatPref) {
-            if let on = patch.notifyProjectChat, on != row.notifyProjectChat { row.notifyProjectChat = on; row.changedAt = Date() }
-            if let on = patch.notifyMentions { row.notifyMentions = on }
-            if let on = patch.notifyReplies { row.notifyReplies = on }
-        }
-        func update() async throws -> Bool {
-            guard let row = try await ChatPref.query(on: db).filter(\.$userID == me).filter(\.$projectID == projectID).first() else { return false }
-            apply(row)
-            try await row.save(on: db)
-            return true
-        }
-        if try await !update() {
-            let row = ChatPref(userID: me, projectID: projectID)
-            apply(row)
-            if patch.notifyProjectChat != nil { row.changedAt = Date() }
-            do { try await row.save(on: db) }
-            catch { guard try await update() else { throw error } }
-        }
-        return try await prefsDTO(projectID)
+        return try await ProjectNotifyService(user: user, db: db).setChatView(projectID, patch)
     }
 
     // MARK: Role request

@@ -198,6 +198,18 @@ struct Candidate: Sendable {
     }
 }
 
+/// Project choices read once per project (and run) for all accounts that can receive something.
+actor NotifyPolicyCache {
+    private var byProject: [UUID: [UUID: NotifyPolicy]] = [:]
+
+    func policy(user: UUID, project: UUID, users: [UUID], db: any Database) async throws -> NotifyPolicy? {
+        if let known = byProject[project] { return known[user] }
+        let loaded = try await ProjectNotifyStore.policies(users: users, project: project, on: db)
+        byProject[project] = loaded
+        return loaded[user]
+    }
+}
+
 /// Finds trigger events and writes outbox rows. Rights and responsibility (ADR 0043) are checked per recipient; the same
 /// check is repeated when sending.
 struct PushTriggers: Sendable {
@@ -207,6 +219,21 @@ struct PushTriggers: Sendable {
     let now: Date
 
     func enabled(_ category: PushCategory) -> [Candidate] { candidates.filter { $0.prefs.categories[category.rawValue] == true } }
+
+    /// Choices per project and account, read once per project and run (ADR 0053).
+    private let choices = NotifyPolicyCache()
+
+    /// The project choice that applies to this account (own or inherited); nil = the account settings decide.
+    func policy(_ c: Candidate, _ projectID: UUID) async throws -> NotifyPolicy? {
+        try await choices.policy(user: c.id, project: projectID, users: candidates.map(\.id), db: db)
+    }
+
+    /// Whether this account hears about a message of the category in the project: its project choice, else its account
+    /// switch as before. `direct`: a question, review or plan is named for this person; `byAgent`: an agent wrote the comment.
+    func allowed(_ c: Candidate, _ category: PushCategory, project: UUID, direct: Bool = true, byAgent: Bool = false) async throws -> Bool {
+        if let policy = try await policy(c, project) { return policy.allows(NotifyKey(category), direct: direct, byAgent: byAgent) }
+        return c.prefs.categories[category.rawValue] == true
+    }
 
     /// An item handed to somebody later gets its own key per person: that person hears about it even if the account was
     /// told about the item before, and handing it back and forth announces it only once to each.
@@ -279,8 +306,7 @@ struct PushTriggers: Sendable {
     }
 
     private func reminders() async throws -> Int {
-        let who = enabled(.reminders)
-        guard !who.isEmpty, let sql = db as? any SQLDatabase else { return 0 }
+        guard !candidates.isEmpty, let sql = db as? any SQLDatabase else { return 0 }
         let ids = try await sql.raw("""
             SELECT p.id AS id FROM task_planning p JOIN tasks t ON t.id = p.id
             WHERE t.status <> 'done' AND p.reminders IS NOT NULL AND p.reminders <> '[]' LIMIT 5000
@@ -292,8 +318,9 @@ struct PushTriggers: Sendable {
                 let due = planning.reminders.filter { $0 <= now && $0 > since }
                 guard !due.isEmpty, let taskID = planning.id, let task = try await TodoTask.find(taskID, on: db) else { continue }
                 let recipient = try await resolver.reminderRecipient(task)
-                guard let owner = who.first(where: { $0.id == recipient }),
-                      await canRead(owner.user, taskID, role: .read) != nil else { continue }
+                guard let owner = candidates.first(where: { $0.id == recipient }),
+                      await canRead(owner.user, taskID, role: .read) != nil,
+                      try await allowed(owner, .reminders, project: task.projectID) else { continue }
                 for at in due {
                     let secs = Int(at.timeIntervalSince1970.rounded(.down))
                     let event = PushEvent(kind: "reminder", taskID: taskID, projectID: task.projectID, subjectID: nil, at: secs)
@@ -311,11 +338,10 @@ struct PushTriggers: Sendable {
     /// event of a card tells who set the current person; a connection is not that person, so an agent handing work to its
     /// owner is announced.
     private func assignments() async throws -> Int {
-        let who = enabled(.assignments)
-        guard !who.isEmpty else { return 0 }
+        guard !candidates.isEmpty else { return 0 }
         var count = 0
         let resolver = ResponsibilityResolver(db: db)
-        let recipients = who.map { Optional($0.id) }
+        let recipients = candidates.map { Optional($0.id) }
         var seen = Set<UUID>()
         var offset = 0
         // Only open cards of possible recipients, read to the end page by page: events that concern nobody here, or cards
@@ -332,8 +358,9 @@ struct PushTriggers: Sendable {
             try await resolver.load(projects: Set(newest.map(\.task.projectID)))
             for (e, task) in newest {
                 guard let assignee = task.assigneeID, !(e.actorType == .person && e.actorID == assignee),
-                      let c = who.first(where: { $0.id == assignee }),
-                      try await resolver.isAssignable(assignee, to: .task, projectID: task.projectID) else { continue }
+                      let c = candidates.first(where: { $0.id == assignee }),
+                      try await resolver.isAssignable(assignee, to: .task, projectID: task.projectID),
+                      try await allowed(c, .assignments, project: task.projectID) else { continue }
                 let event = PushEvent(kind: "assignment", taskID: e.taskID, projectID: task.projectID, subjectID: nil, at: nil)
                 if try await enqueue(c.id, .assignments, event, key: "assignment:\(e.taskID):to:\(assignee)", revive: true) { count += 1 }
             }
@@ -343,8 +370,7 @@ struct PushTriggers: Sendable {
     }
 
     private func questions() async throws -> Int {
-        let who = enabled(.agentQuestions)
-        guard !who.isEmpty else { return 0 }
+        guard !candidates.isEmpty else { return 0 }
         var count = 0
         let resolver = ResponsibilityResolver(db: db)
         let recent = try await TaskQuestion.query(on: db).filter(\.$state == "open")
@@ -352,9 +378,10 @@ struct PushTriggers: Sendable {
         for q in recent {
             guard let qid = q.id, let task = try await TodoTask.find(q.taskID, on: db), let taskID = task.id else { continue }
             let audience = try await resolver.audience(of: q, task: task)
-            for c in who where !(q.askedByType == .person && q.askedByID == c.id) {
+            for c in candidates where !(q.askedByType == .person && q.askedByID == c.id) {
                 guard await canRead(c.user, taskID, role: .comment) != nil,
-                      try await resolver.concerns(audience, userID: c.id, projectID: task.projectID) else { continue }
+                      try await resolver.concerns(audience, userID: c.id, projectID: task.projectID),
+                      try await allowed(c, .agentQuestions, project: task.projectID, direct: audience == .only(c.id)) else { continue }
                 let event = PushEvent(kind: "question", taskID: taskID, projectID: task.projectID, subjectID: qid, at: nil)
                 if try await enqueue(c.id, .agentQuestions, event, key: Self.key("question:\(qid)", assignedAt: q.assignedAt, to: q.assigneeID), revive: true) { count += 1 }
             }
@@ -363,8 +390,7 @@ struct PushTriggers: Sendable {
     }
 
     private func reviews() async throws -> Int {
-        let who = enabled(.agentReviews)
-        guard !who.isEmpty else { return 0 }
+        guard !candidates.isEmpty else { return 0 }
         var count = 0
         let resolver = ResponsibilityResolver(db: db)
         let recent = try await TaskReview.query(on: db).filter(\.$state == "pending")
@@ -373,10 +399,11 @@ struct PushTriggers: Sendable {
             guard let rid = r.id, let task = try await TodoTask.find(r.taskID, on: db), let taskID = task.id else { continue }
             // The responsible person is the only recipient; otherwise everybody who may decide (edit rights).
             let audience = try await resolver.audience(of: r, task: task)
-            for c in who {
+            for c in candidates {
                 if r.requestedByType == .person && r.requestedByID == c.id { continue }
                 guard await canRead(c.user, taskID, role: .edit) != nil,
-                      try await resolver.concerns(audience, userID: c.id, projectID: task.projectID) else { continue }
+                      try await resolver.concerns(audience, userID: c.id, projectID: task.projectID),
+                      try await allowed(c, .agentReviews, project: task.projectID, direct: audience == .only(c.id)) else { continue }
                 let event = PushEvent(kind: "review", taskID: taskID, projectID: task.projectID, subjectID: rid, at: nil)
                 if try await enqueue(c.id, .agentReviews, event, key: Self.key("review:\(rid)", assignedAt: r.assignedAt, to: r.reviewerID), revive: true) { count += 1 }
             }
@@ -387,8 +414,7 @@ struct PushTriggers: Sendable {
     /// Plans waiting for approval (pipeline stage 2), category `agent_reviews`: everybody who may decide them (edit rights) in a
     /// project with an approval step that notifies, except the person who wrote the plan. One row per plan version.
     private func plans() async throws -> Int {
-        let who = enabled(.agentReviews)
-        guard !who.isEmpty else { return 0 }
+        guard !candidates.isEmpty else { return 0 }
         var count = 0
         let waiting = try await TaskPlan.query(on: db).filter(\.$state == PlanState.proposed).filter(\.$writtenAt >= since).limit(200).all()
         let resolver = ResponsibilityResolver(db: db)
@@ -396,9 +422,10 @@ struct PushTriggers: Sendable {
             guard let planID = p.id, let task = try await TodoTask.find(p.taskID, on: db), let taskID = task.id,
                   try await PipelineSettingsStore.values(task.projectID, on: db).announcesWaitingPlans else { continue }
             let audience = try await resolver.audience(of: p, task: task)
-            for c in who where !(p.authorType == .person && p.authorID == c.id) {
+            for c in candidates where !(p.authorType == .person && p.authorID == c.id) {
                 guard await canRead(c.user, taskID, role: .edit) != nil,
-                      try await resolver.concerns(audience, userID: c.id, projectID: task.projectID) else { continue }
+                      try await resolver.concerns(audience, userID: c.id, projectID: task.projectID),
+                      try await allowed(c, .agentReviews, project: task.projectID, direct: audience == .only(c.id)) else { continue }
                 let event = PushEvent(kind: "plan", taskID: taskID, projectID: task.projectID, subjectID: planID, at: nil, version: p.version)
                 if try await enqueue(c.id, .agentReviews, event, key: "plan:\(planID):\(p.version)") { count += 1 }
             }
@@ -439,18 +466,10 @@ struct PushTriggers: Sendable {
         return count
     }
 
-    /// People who switched mentions (or, with `mentions: false`, replies) off for this project in the chat settings.
-    private func muted(_ projectID: UUID, mentions: Bool) async throws -> Set<UUID> {
-        let query = ChatPref.query(on: db).filter(\.$projectID == projectID)
-        if mentions { query.filter(\.$notifyMentions == false) } else { query.filter(\.$notifyReplies == false) }
-        return Set(try await query.all(\.$userID))
-    }
-
     /// New card comments: people named with `@[Name](user:<id>)` (category `mentions`), then the task owner and everybody who
     /// commented on the task before (category `comments`). Never the author; a named person is told once, by the mention.
     private func comments() async throws -> Int {
-        let named = enabled(.mentions), who = enabled(.comments)
-        guard !named.isEmpty || !who.isEmpty else { return 0 }
+        guard !candidates.isEmpty else { return 0 }
         var count = 0
         let recent = try await ActivityEvent.query(on: db).filter(\.$kind == "comment.created").filter(\.$createdAt >= max(since, now.addingTimeInterval(-3600)))
             .limit(100).all()
@@ -458,20 +477,22 @@ struct PushTriggers: Sendable {
             guard let commentID = e.subjectID, let task = try await TodoTask.find(e.taskID, on: db), let taskID = task.id else { continue }
             func isAuthor(_ c: Candidate) -> Bool { e.actorType == .person && e.actorID == c.id }
             var told = Set<UUID>()
-            let mentioned = try await TaskComment.find(commentID, on: db).map { ChatMentions.userIDs(in: $0.body) } ?? []
-            let noMentions = try await muted(task.projectID, mentions: true), noReplies = try await muted(task.projectID, mentions: false)
-            for c in named where mentioned.contains(c.id) && !isAuthor(c) && !noMentions.contains(c.id) {
-                guard await canRead(c.user, taskID, role: .read) != nil else { continue }
+            let comment = try await TaskComment.find(commentID, on: db)
+            let mentioned = comment.map { ChatMentions.userIDs(in: $0.body) } ?? []
+            let byAgent = comment?.authorKind == "agent"
+            for c in candidates where mentioned.contains(c.id) && !isAuthor(c) {
+                guard await canRead(c.user, taskID, role: .read) != nil,
+                      try await allowed(c, .mentions, project: task.projectID) else { continue }
                 told.insert(c.id)
                 let event = PushEvent(kind: "mention", taskID: taskID, projectID: task.projectID, subjectID: commentID, at: nil)
                 if try await enqueue(c.id, .mentions, event, key: "mention:\(commentID)") { count += 1 }
             }
-            guard !who.isEmpty else { continue }
             var participants: Set<UUID> = [task.ownerID]
             for prior in try await ActivityEvent.query(on: db).filter(\.$taskID == taskID).filter(\.$kind == "comment.created")
                 .filter(\.$actorType == .person).all() { participants.insert(prior.actorID) }
-            for c in who where participants.contains(c.id) && !isAuthor(c) && !told.contains(c.id) && !noReplies.contains(c.id) {
-                guard await canRead(c.user, taskID, role: .read) != nil else { continue }
+            for c in candidates where participants.contains(c.id) && !isAuthor(c) && !told.contains(c.id) {
+                guard await canRead(c.user, taskID, role: .read) != nil,
+                      try await allowed(c, .comments, project: task.projectID, byAgent: byAgent) else { continue }
                 let event = PushEvent(kind: "comment", taskID: taskID, projectID: task.projectID, subjectID: commentID, at: nil)
                 if try await enqueue(c.id, .comments, event, key: "comment:\(commentID)") { count += 1 }
             }
@@ -482,8 +503,7 @@ struct PushTriggers: Sendable {
     /// New project chat messages: named people always (category `mentions`), everybody else only when they switched the
     /// project chat on in `chat_prefs` (category `comments`). Never the author, never without read rights.
     private func projectChat() async throws -> Int {
-        let named = enabled(.mentions), who = enabled(.comments)
-        guard !named.isEmpty || !who.isEmpty else { return 0 }
+        guard !candidates.isEmpty else { return 0 }
         var count = 0
         let recent = try await ProjectActivityEvent.query(on: db).filter(\.$kind == "comment.created")
             .filter(\.$createdAt >= max(since, now.addingTimeInterval(-3600))).limit(100).all()
@@ -494,18 +514,15 @@ struct PushTriggers: Sendable {
             func mayRead(_ c: Candidate) async -> Bool { (try? await ProjectAccess(user: c.user, db: db).project(projectID, role: .read)) != nil }
             let mentioned = ChatMentions.userIDs(in: comment.body)
             var told = Set<UUID>()
-            let noMentions = try await muted(projectID, mentions: true)
-            for c in named where mentioned.contains(c.id) && !isAuthor(c) && !noMentions.contains(c.id) {
-                guard await mayRead(c) else { continue }
+            for c in candidates where mentioned.contains(c.id) && !isAuthor(c) {
+                guard try await allowed(c, .mentions, project: projectID), await mayRead(c) else { continue }
                 told.insert(c.id)
                 let payload = String(decoding: try JSONEncoder().encode(PushChatEvent(projectID: projectID, subjectID: commentID, mention: true)), as: UTF8.self)
                 if try await enqueueRaw(c.id, .mentions, payload, key: "mention:\(commentID)") { count += 1 }
             }
             // Switching the project chat on does not announce the messages written before.
-            let optedIn = Dictionary(try await ChatPref.query(on: db).filter(\.$projectID == projectID).filter(\.$notifyProjectChat == true).all()
-                .map { ($0.userID, $0.changedAt) }, uniquingKeysWith: { a, _ in a })
-            for c in who where !isAuthor(c) && !told.contains(c.id) {
-                guard let since = optedIn[c.id], (e.createdAt ?? now) >= since else { continue }
+            for c in candidates where !isAuthor(c) && !told.contains(c.id) {
+                guard let choice = try await policy(c, projectID), choice.allows(.projectChat), (e.createdAt ?? now) >= choice.changedAt else { continue }
                 guard await mayRead(c) else { continue }
                 let payload = String(decoding: try JSONEncoder().encode(PushChatEvent(projectID: projectID, subjectID: commentID, mention: false)), as: UTF8.self)
                 if try await enqueueRaw(c.id, .comments, payload, key: "chat:\(commentID)") { count += 1 }
@@ -529,6 +546,7 @@ struct PushTriggers: Sendable {
             let payload = String(decoding: try JSONEncoder().encode(PushRoleEvent(projectID: e.projectID, subjectID: askID, role: ask.role)), as: UTF8.self)
             for c in who where c.id != ask.userID {
                 guard try await ChatService.manages(c.user, project, on: db) else { continue }
+                if try await policy(c, e.projectID)?.mode == .muted { continue }
                 if try await enqueueRaw(c.id, .confirmations, payload, key: "role_request:\(askID):\(ask.role)") { count += 1 }
             }
         }

@@ -119,6 +119,8 @@ public func configureMigrations(_ app: Application) {
     configureCommandCenter(app)
     configureProjectSync(app)
     configurePush(app)
+    // After chat and push: it folds `chat_prefs` into its own table and reads the account settings.
+    configureProjectNotify(app)
     configureMail(app)
     configureServerSettings(app)
     app.migrations.add(WidenServerSettingsValue())

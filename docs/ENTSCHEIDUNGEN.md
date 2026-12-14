@@ -721,3 +721,11 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - `deploy/swarm/stack.env.example` entfällt; die Vorlage ist `.env.example` im Wurzelordner, die echte Datei `.env` ebenda. `setup.sh`, `settings.sh`, `update.sh` nehmen sie als Standard. Eine vorhandene `deploy/swarm/stack.env` wird weiter gelesen und mit dem Umzugsbefehl gemeldet (kein stilles Verschieben).
   - Aktiv in der Vorlage nur Startwerte (Image-Tag, Port, Datenbank-Adresse); `RP_ID`, `RP_ORIGIN`, `OAUTH_ISSUER`, `AASA_APP_IDS`, `BACKEND_REPLICAS` auskommentiert, `setup.sh` schreibt sie. Keine festen Passwörter/Schlüssel; die Entwicklungswerte stehen nur in `compose.yaml`.
 - Grund: Regelwerk ENV-ORT/ENV-ZAHL/FESTE-SCHLUESSEL (Lino 3.12., 9.12.), Todolino ist die Vorlage für alle Projekte. Keine zweite Lösung: dieselbe Vorlage, nur am Ort der Regel. ADR 0016 nennt noch den alten Dateinamen (historisch).
+
+## Mitteilungen je Projekt: eine Wahl je Konto und Projekt, Erbe vom Elternprojekt (14.12.2026, Karte A2D9D40E, ADR 0053)
+
+- Entscheidung:
+  - Je Projekt Alles · Nur was mich betrifft · Stumm · Angepasst (`project_notify_prefs`); ohne Wahl erbt das Projekt vom Elternprojekt, sonst gilt das Konto wie bisher. Dieselbe Regel beim Einreihen und beim Senden.
+  - Die drei Chat-Schalter je Projekt (`chat_prefs`) gehen darin auf; `chat/prefs` bleibt nur als Sicht für die Apple-App.
+  - „Alles“ und „Angepasst“ überstimmen den Konto-Schalter der Art, „Stumm“ schweigt auch bei @-Erwähnung und an die Person gerichteter Frage.
+- Grund: Vaty bekam zu viele irrelevante Mitteilungen (Agenten-Kommentare an alle, die je auf der Karte geschrieben haben, Fragen ohne Namen an alle mit Recht). Eine Obergrenze durch das Konto hätte „Nur was mich betrifft“ bei ausgeschalteten Zuweisungen unbrauchbar gemacht.
