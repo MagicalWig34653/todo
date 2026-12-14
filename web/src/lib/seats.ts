@@ -4,6 +4,7 @@ import type {
 } from './api.js';
 import type { ApiError } from './api.js';
 import type { CardRef } from './cardRef.js';
+import { clockTime } from './clockTime.js';
 import type { MessageKey } from './i18n/de.js';
 import { t } from './i18n/index.js';
 import { durationText } from './now.js';
@@ -180,15 +181,10 @@ export function sinceText(s: Pick<Seat, 'since'>, ref: Date): string {
 	return age === null ? '' : t('now.block.since', { duration: durationText(age) });
 }
 
-const clock = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit' });
-const dayClock = new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-
 /** "zuletzt aktiv 14:16" (another day: "zuletzt aktiv 03.12., 14:16") or ''. A clock time, not "vor 30 Min." (Lino 4.12. 14:25). */
 export function lastSignText(s: Pick<Seat, 'lastSign'>, ref: Date): string {
-	const ms = msOf(s.lastSign);
-	if (Number.isNaN(ms)) return '';
-	const at = new Date(ms);
-	return t('seats.lastActive', { time: at.toDateString() === ref.toDateString() ? clock.format(at) : dayClock.format(at) });
+	const time = clockTime(s.lastSign, ref);
+	return time && t('seats.lastActive', { time });
 }
 
 /** "Frist 03.12., 10:30" or "Überfällig seit 2 Std."; null without a valid deadline. */

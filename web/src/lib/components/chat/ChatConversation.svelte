@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { api, ApiError, type ChatRoleAsk, type ChatThread, type FeedItem, type Project, type Question, type Role } from '#lib/api.js';
-	import { announceNew, chatTime, clockTime, classifySendError, fromProjectComment, fromTaskComment, questionForMe, roleRequestFor, senderLine, taskIDOfKey, threadHint, timeline, type ChatMessage, type Outgoing } from '#lib/chat.js';
+	import { announceNew, chatTime, classifySendError, fromProjectComment, fromTaskComment, questionForMe, roleRequestFor, senderLine, taskIDOfKey, threadHint, timeline, type ChatMessage, type Outgoing } from '#lib/chat.js';
+	import { clockTime } from '#lib/clockTime.js';
 	import { auth } from '#lib/auth.svelte.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { can } from '#lib/access.js';

@@ -7,6 +7,11 @@
 - Tests lokal: `test-env-vorlage` 12/12 (zuerst 4/12, `docs/belege/env-vorlage-rot.md`), `test-settings` 272, `test-secrets` 62, `test-update`, `test-deploy-branch`, `test-secrets-tty` 32/32, `SettingsRegistryTSVTests` 5/5. Regelprüfung des Arbeitsbaums: ENV-ZAHL/ENV-ORT/FESTE-SCHLUESSEL weg.
 - Offen: Abnahme im Wegwerf-Swarm mit neuem Pfad nicht neu gefahren (Skriptlogik unverändert, nur Standardpfad); Übernahme in die anderen Projekte je eigene Karte.
 
+## 14.12.2026: Uhrzeit mit Datum in der PWA nur einmal (Karte `02D3A49C`, f-8f371734)
+
+- Neu: `web/src/lib/clockTime.ts` (ersetzt `pipelineTime.ts`); Chat, Plätze, Pipeline, Live-Ansicht, OAuth-Fristen und Server-Assistent nutzen sie. Angezeigte Texte unverändert.
+- Tests: `tests/clockTimeCallers.test.ts` (Texte je Ansicht, schon auf dem alten Stand grün) und `tests/clockTime.test.ts` (nur eine Definition, zuerst rot); vitest 1444/1444, svelte-check 0 Fehler.
+
 ## 14.12.2026: Überblick-Filter, Nachforderung der Abnahme f-14b393b3 (Karte `CAD98EE8`)
 
 - Menü „Zuständig“: die Personenliste meldet Laden („Personen werden geladen …“ im Menü) und Scheitern (Zeile mit „Erneut versuchen“); `directory.stateOf` (`assignees.svelte.ts`) ist `null` für Konten ohne Zuweisungsrecht, die bekommen weiter keine Zeile.
