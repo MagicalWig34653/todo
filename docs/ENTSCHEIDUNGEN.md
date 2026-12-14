@@ -704,9 +704,13 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Entscheidung: Unter `sm` zeigt die Leiste Suchfeld und Knopf „Filter“ (mit Zahl der gesetzten Menüs), darunter Trefferzahl und „Alle zurücksetzen“; die fünf Menüs klappen darunter auf. Ab `sm` stehen sie wie bisher immer da. Die Personenliste bekommt Lade- und Fehlerzustand nur für Konten, die zuweisen dürfen.
 - Grund: Die Leiste war auf 390 × 844 272 px hoch und schob Trefferzahl und Karten unter den ersten Bildschirm (Abnahme f-14b393b3, Befund 5). Ein Drittel der Höhe zu streichen reichte nicht, weil die Leiste erst bei y = 620 beginnt.
 
-
 ## 14.12.2026: Eine Uhrzeit-Regel in der PWA (`clockTime`, Karte 02D3A49C)
 
 - Entscheidung: „Heute nur die Uhrzeit, sonst mit Datum“ steht nur in `web/src/lib/clockTime.ts`: `clockTime(at, ref?, otherDay?)`. Ohne `ref` nur die Uhrzeit (Chat). Wie ein anderer Tag aussieht, gibt nur an, wer abweicht: OAuth-Frist (`formatWhen`) und Live-Ansicht (mit Jahr).
 - Grund: Die Regel war viermal gebaut und `clockTime` zweimal mit verschiedener Bedeutung definiert. Die Texte bleiben je Ansicht wie vorher (kein sichtbarer Unterschied; ob das Jahr in der Live-Ansicht bleiben soll, ist damit nicht entschieden).
 - Nicht gemeint: Anzeigen, die immer Datum und Uhrzeit zeigen (Brain-Telefonate, Fristen in „Jetzt“ und „Plätze“).
+
+## 13.12.2026: Playwright-Belege nur 3 Tage (Pflege-Lauf f-5ae1d438)
+
+- Entscheidung: `playwright-test-results` wird nur bei rotem Lauf hochgeladen, 3 Tage aufbewahrt, der Upload darf den Lauf nicht färben (`continue-on-error: true`).
+- Grund: GitHub-Actions-Speicher war voll (Brain, 9.12.).

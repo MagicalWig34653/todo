@@ -79,9 +79,10 @@ jobs:
         run: E2E_IMAGE="$IMAGE" scripts/deploy-variant-a-e2e.sh
       - name: Keep traces and screenshots of failed tests
         if: failure()
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: playwright-test-results
           path: web/test-results
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 3
