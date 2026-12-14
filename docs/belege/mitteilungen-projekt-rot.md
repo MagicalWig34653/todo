@@ -7,3 +7,9 @@ keine Wahl je Projekt): **10 Tests, 12 Fehler**. Rot waren sechs Tests: Wahl im 
 vollständig) und die zweite Prüfung beim Senden.
 Danach grün: 10/10 auf SQLite (`ProjectNotifyTests`), dazu die verwandten Suiten Push, Chat, Zuweisung, Rollenanfrage, Pipeline,
 Tagesüberblick, Webhook, Zuständigkeit und Migration (393 Tests, 0 Fehler).
+
+## Runde 2 (Nachforderung der Abnahme, 14.12.2026)
+
+Rot auf dem alten Stand (`Sources` zurückgestellt, neue Tests dagegen): `swift test --filter "ProjectNotifyTests/(testTheOldChatSwitch|testTheMigrationKeeps)"` ergab 3 Tests, 9 Fehler (Migration Zeilen 346/347, alter Chat-Schalter Zeilen 289, 292, 297, 300, 310).
+E2E `project-notify` mit altem `web/src`: der Test „taps while a save is running are all kept (Abnahme B1)“ rot (`toHaveText`), nach der Änderung 8/8 grün.
+Grün danach: `ProjectNotifyTests` 13/13.

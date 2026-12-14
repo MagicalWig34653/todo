@@ -23,12 +23,17 @@
 		}
 	}
 	onMount(() => void load());
-	function changed(next: ProjectNotify) {
-		if (items) items = items.map((p) => (p.projectID === next.projectID ? next : p));
+	// A change at a parent also changes what its subprojects inherit: take the whole list again, not only the changed row.
+	async function changed() {
+		try {
+			items = (await api.projectNotifications()).projects;
+		} catch {
+			/* the row keeps the picker's own state; the next visit loads the list again */
+		}
 	}
 	const chipClass = (i: ProjectNotify) => {
 		const c = chipKey(i);
-		return c.label === 'account' ? 'bg-muted text-muted-foreground' : c.label === 'muted' ? 'bg-warning-soft text-warning' : 'bg-ui-accent-soft text-ui-accent-ink';
+		return c.label === 'account' ? 'bg-muted text-muted-foreground' : c.label === 'muted' ? 'bg-warning-soft text-warning-ink' : 'bg-ui-accent-soft text-ui-accent-ink';
 	};
 </script>
 

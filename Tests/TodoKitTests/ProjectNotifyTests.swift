@@ -2,7 +2,7 @@ import Fluent
 import XCTVapor
 @testable import TodoKit
 
-/// Card A2D9D40E (ADR 0094): notifications are chosen per project (Alles, Nur was mich betrifft, Stumm, Angepasst), children
+/// Card A2D9D40E (ADR 0053): notifications are chosen per project (Alles, Nur was mich betrifft, Stumm, Angepasst), children
 /// inherit, and the choice counts when a trigger is queued and again when the row is sent. Two real people (Vaty and Olga),
 /// an agent over MCP (a connection of the project owner), the real database of the test run (SQLite, MariaDB with
 /// `TODO_TEST_MARIADB=1`), the APNs transport mocked at the wire only.
@@ -269,5 +269,92 @@ final class ProjectNotifyTests: XCTestCase {
         let muted = try await f.t.json(.GET, "/v1/projects/\(f.project)/chat/prefs", token: f.vaty.token)
         XCTAssertEqual(muted.body?["notifyProjectChat"] as? Bool, false)
         XCTAssertEqual(muted.body?["notifyMentions"] as? Bool, false)
+    }
+
+    /// Abnahme B3: the Apple app still shows the old project chat switch; it must not undo a choice made on purpose.
+    func testTheOldChatSwitchNeverLiftsStummOrNurWasMichBetrifft() async throws {
+        let f = try await fixture(); defer { Task { await f.t.shutdown() } }
+        func mode() async throws -> String? {
+            let one = try await f.t.json(.GET, "/v1/projects/\(f.project)/notifications", token: f.vaty.token)
+            return (one.body?["own"] as? [String: Any])?["mode"] as? String
+        }
+        func oldSwitch(_ body: [String: Bool]) async throws {
+            let put = try await f.t.json(.PUT, "/v1/projects/\(f.project)/chat/prefs", body, token: f.vaty.token)
+            XCTAssertEqual(put.status, .ok, "\(put.body ?? [:])")
+        }
+
+        _ = try await choose(f, f.vaty, f.project, ["mode": "muted"])
+        try await oldSwitch(["notifyProjectChat": true, "notifyReplies": true])
+        let stayedMuted = try await mode()
+        XCTAssertEqual(stayedMuted, "muted")
+        try await agentComment(f)
+        let none = try await run(f)
+        XCTAssertEqual(none, [], "still muted after the old switch")
+
+        _ = try await choose(f, f.vaty, f.project, ["mode": "mine"])
+        try await oldSwitch(["notifyProjectChat": true, "notifyReplies": true])
+        let stayedMine = try await mode()
+        XCTAssertEqual(stayedMine, "mine")
+        try await agentComment(f, "Another status")
+        let stillNone = try await run(f)
+        XCTAssertEqual(stillNone, [], "an agent comment is still not for me")
+
+    }
+
+    /// Abnahme B3, third case: "Alles" with the old chat switch off becomes "Angepasst" with everything else on.
+    func testTheOldChatSwitchOffTurnsAllIntoCustomWithEverythingElseOn() async throws {
+        let f = try await fixture(); defer { Task { await f.t.shutdown() } }
+        func oldSwitch(_ body: [String: Bool]) async throws {
+            let put = try await f.t.json(.PUT, "/v1/projects/\(f.project)/chat/prefs", body, token: f.vaty.token)
+            XCTAssertEqual(put.status, .ok, "\(put.body ?? [:])")
+        }
+        _ = try await choose(f, f.vaty, f.project, ["mode": "all"])
+        try await oldSwitch(["notifyProjectChat": false])
+        let own = try await f.t.json(.GET, "/v1/projects/\(f.project)/notifications", token: f.vaty.token)
+        let choice = try XCTUnwrap(own.body?["own"] as? [String: Any])
+        XCTAssertEqual(choice["mode"] as? String, "custom")
+        let categories = try XCTUnwrap(choice["categories"] as? [String: Bool])
+        XCTAssertEqual(categories["project_chat"], false)
+        XCTAssertEqual(categories.filter { $0.key != "project_chat" }.values.contains(false), false)
+        XCTAssertEqual(choice["agentComments"] as? Bool, true)
+        try await agentComment(f, "Third status")
+        let reaches = try await run(f)
+        XCTAssertEqual(reaches, [vatyToken])
+    }
+
+    /// Abnahme B4: the old chat switches counted for one project; after the update a subproject must have what it had before.
+    func testTheMigrationKeepsSubprojectsWithoutAChoiceAsTheyWere() async throws {
+        let f = try await fixture(); defer { Task { await f.t.shutdown() } }
+        let db = f.t.app.db
+        let child = try await f.t.json(.POST, "/v1/projects", ["name": "Sub", "parentID": f.project], token: f.o.session)
+        let cid = try XCTUnwrap(child.body?["id"] as? String)
+        let grand = try await f.t.json(.POST, "/v1/projects", ["name": "Subsub", "parentID": cid], token: f.o.session)
+        let gid = try XCTUnwrap(grand.body?["id"] as? String)
+        // Back to the state before the update: the table of the old switches, no new rows.
+        try await ProjectNotifyPref.query(on: db).delete()
+        try await FoldChatPrefsIntoProjectNotify().revert(on: db)
+        let old = ChatPrefLegacy()
+        old.userID = f.vaty.id; old.projectID = try UUID(uuidString: f.project).unsafelyUnwrapped
+        old.notifyProjectChat = true; old.notifyMentions = false; old.notifyReplies = true; old.changedAt = Date()
+        try await old.save(on: db)
+
+        try await FoldChatPrefsIntoProjectNotify().prepare(on: db)
+
+        func effective(_ project: String, _ who: PushTests.Account) async throws -> [String: Any]? {
+            let r = try await f.t.json(.GET, "/v1/projects/\(project)/notifications", token: who.token)
+            XCTAssertEqual(r.status, .ok, "\(r.body ?? [:])")
+            return r.body?["effective"] as? [String: Any]
+        }
+        let parent = try await effective(f.project, f.vaty)
+        XCTAssertEqual((parent?["categories"] as? [String: Bool])?["project_chat"], true)
+        XCTAssertEqual((parent?["categories"] as? [String: Bool])?["mentions"], false)
+        for sub in [cid, gid] {
+            let kept = try await effective(sub, f.vaty)
+            let categories = try XCTUnwrap(kept?["categories"] as? [String: Bool], "subproject \(sub) has a choice that keeps its old state")
+            XCTAssertEqual(categories["project_chat"], false, "the project chat of a subproject stayed off")
+            XCTAssertNotEqual(categories["mentions"], false, "mentions of a subproject stayed on")
+        }
+        let someoneElse = try await effective(cid, f.olga)
+        XCTAssertNil(someoneElse, "a person without an old row gets nothing")
     }
 }

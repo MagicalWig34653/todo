@@ -1,7 +1,7 @@
 import Fluent
 import Vapor
 
-// Per-project notification choice of one account (card A2D9D40E, ADR 0094). One row per account and project; no row means
+// Per-project notification choice of one account (card A2D9D40E, ADR 0053). One row per account and project; no row means
 // "inherit from the parent project, else the account settings as before". The same rule runs when a trigger is queued and
 // again when the row is sent (`PushTriggers`, `PushDelivery`).
 
@@ -67,6 +67,7 @@ struct FoldChatPrefsIntoProjectNotify: AsyncMigration {
     func prepare(on db: any Database) async throws {
         let rows = try await ChatPrefLegacy.query(on: db).all()
         var accounts: [UUID: [String: Bool]] = [:]
+        var migrated: [ProjectNotifyPref] = []
         for old in rows where old.notifyProjectChat || !old.notifyMentions || !old.notifyReplies {
             var base = accounts[old.userID]
             if base == nil { base = try await PushService.prefs(of: old.userID, on: db).categories; accounts[old.userID] = base }
@@ -78,9 +79,38 @@ struct FoldChatPrefsIntoProjectNotify: AsyncMigration {
             row.userID = old.userID; row.projectID = old.projectID; row.mode = NotifyMode.custom.rawValue
             row.categories = categories; row.agentComments = true; row.changedAt = old.changedAt
             try await row.save(on: db)
+            migrated.append(row)
         }
+        try await giveSubprojectsTheirOldDefaults(migrated, accounts: accounts, on: db)
         try await db.schema(ChatPrefLegacy.schema).delete()
     }
+    /// The old switches counted for one project only; a choice now reaches its subprojects. A subproject without a row of its own
+    /// therefore gets one that holds what it had before (project chat off, mentions on, the account's values otherwise).
+    private func giveSubprojectsTheirOldDefaults(_ migrated: [ProjectNotifyPref], accounts: [UUID: [String: Bool]], on db: any Database) async throws {
+        guard !migrated.isEmpty else { return }
+        var children: [UUID: [UUID]] = [:]
+        for project in try await Project.query(on: db).all() {
+            if let parent = project.parentID, let id = project.id { children[parent, default: []].append(id) }
+        }
+        for (user, mine) in Dictionary(grouping: migrated, by: \.userID) {
+            var has = Set(mine.map(\.projectID))
+            var queue = Array(has)
+            var visited = Set(queue)
+            while let next = queue.popLast() {
+                for child in children[next] ?? [] where visited.insert(child).inserted {
+                    queue.append(child)
+                    guard has.insert(child).inserted else { continue }
+                    var categories = NotifyChoice.accountValues(accounts[user] ?? PushCategory.defaults)
+                    categories[NotifyKey.projectChat.rawValue] = false
+                    let row = ProjectNotifyPref()
+                    row.userID = user; row.projectID = child; row.mode = NotifyMode.custom.rawValue
+                    row.categories = categories; row.agentComments = true; row.changedAt = Date()
+                    try await row.save(on: db)
+                }
+            }
+        }
+    }
+
     func revert(on db: any Database) async throws {
         try await db.schema(ChatPrefLegacy.schema).id()
             .field("user_id", .uuid, .required, .references("users", "id", onDelete: .cascade))
@@ -250,13 +280,14 @@ struct ProjectNotifyService: Sendable {
         return try await dtos([project], visible: visible)[0]
     }
 
-    func set(_ projectID: UUID, _ patch: NotifyChoicePatch) async throws -> ProjectNotifyDTO {
+    func set(_ projectID: UUID, _ patch: NotifyChoicePatch, seed: [String: Bool]? = nil) async throws -> ProjectNotifyDTO {
         _ = try await ProjectAccess(user: user, db: db).project(projectID)
         let me = try me()
         if let given = patch.categories, given.keys.contains(where: { NotifyKey(rawValue: $0) == nil }) { throw Abort(.badRequest, reason: "invalid_notify_category") }
         let existing = try await ProjectNotifyPref.query(on: db).filter(\.$userID == me).filter(\.$projectID == projectID).first()
         // `custom` starts from what applies now (own, inherited or the account), so switching to it changes nothing at first.
-        var start = existing.map(ProjectNotifyStore.policy)?.categories
+        // A row in mode `all` keeps no meaningful categories (everything counts), so only a seed describes it.
+        var start = existing.flatMap { $0.mode == NotifyMode.all.rawValue ? seed : ProjectNotifyStore.policy($0).categories } ?? seed
         var startAgent = existing?.agentComments
         if start == nil {
             if let now = try await ProjectNotifyStore.policy(user: me, project: projectID, on: db), now.mode == .custom {
@@ -296,12 +327,25 @@ struct ProjectNotifyService: Sendable {
         return ChatPrefsDTO(notifyProjectChat: policy.allows(.projectChat), notifyMentions: policy.allows(.mentions), notifyReplies: policy.allows(.comments))
     }
 
+    /// A write of the old chat switches (the Apple app). It never lifts a choice the person made on purpose: "Nur was mich
+    /// betrifft" and "Stumm" stay as they are (the app shows the unchanged state again), "Alles" becomes "Angepasst" with
+    /// everything on except what was switched off, and no choice or "Angepasst" changes the switches as before.
     func setChatView(_ projectID: UUID, _ patch: ChatPrefsPatch) async throws -> ChatPrefsDTO {
         var changes: [String: Bool] = [:]
         if let on = patch.notifyProjectChat { changes[NotifyKey.projectChat.rawValue] = on }
         if let on = patch.notifyMentions { changes[NotifyKey.mentions.rawValue] = on }
         if let on = patch.notifyReplies { changes[NotifyKey.comments.rawValue] = on }
-        _ = try await set(projectID, NotifyChoicePatch(mode: .custom, categories: changes, agentComments: nil))
+        let now = try await ProjectNotifyStore.policy(user: me(), project: projectID, on: db)
+        switch now?.mode {
+        case .muted?, .mine?: break
+        case .all?:
+            if changes.values.contains(false) {
+                let everything = Dictionary(uniqueKeysWithValues: NotifyKey.allCases.map { ($0.rawValue, true) })
+                _ = try await set(projectID, NotifyChoicePatch(mode: .custom, categories: changes, agentComments: true), seed: everything)
+            }
+        case .custom?, nil:
+            _ = try await set(projectID, NotifyChoicePatch(mode: .custom, categories: changes, agentComments: nil))
+        }
         return try await chatView(projectID)
     }
 }
