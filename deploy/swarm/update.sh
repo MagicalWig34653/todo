@@ -9,7 +9,7 @@
 # If swarm-deploy.sh fails, the env file is restored from its .bak copy.
 #
 # Usage: deploy/swarm/update.sh [options]
-#   --env-file FILE   stack variables (default: ./.env, else stack.env next to this script)
+#   --env-file FILE   stack variables (default: .env in the repository root)
 #   --tag TAG         use this tag (e.g. sha-6c074f7 or 0.1.0) instead of looking up the newest sha- tag
 #   --stack NAME      stack name (default: todo)
 #   --dry-run         only show what would happen and what is new (no file change, no docker calls)
@@ -24,6 +24,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 STACK=todo
 STACK_SET=0
 ENV_FILE=""
@@ -63,11 +64,9 @@ need curl
 [ "$DRY" = 1 ] || need docker
 
 if [ -z "$ENV_FILE" ]; then
-  if [ -f ./.env ]; then ENV_FILE=./.env
-  elif [ -f "$SCRIPT_DIR/stack.env" ]; then ENV_FILE="$SCRIPT_DIR/stack.env"
-  else die "Keine .env oder stack.env gefunden; --env-file angeben"; fi
+  ENV_FILE="$(env_default_file "$REPO_ROOT")"; env_default_note "$REPO_ROOT" "$ENV_FILE"
 fi
-[ -f "$ENV_FILE" ] || die "Env-Datei nicht gefunden: $ENV_FILE"
+[ -f "$ENV_FILE" ] || die "Einrichtung unvollständig (Env-Datei $ENV_FILE fehlt): zuerst deploy/swarm/setup.sh ausführen, es legt die .env an"
 # Halb fertige Einrichtung vor dem ersten Fehler melden (deutscher Klartext, ohne Bash-Meldung "parameter null or not set").
 env_incomplete_report "$ENV_FILE" || exit 1
 [ "$DRY" = 1 ] || env_missing_secrets_report "$ENV_FILE" || exit 1

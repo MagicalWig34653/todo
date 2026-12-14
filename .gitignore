@@ -10,7 +10,6 @@ DerivedData/
 xcuserdata/
 build/
 .swiftpm/
-deploy/swarm/stack.env
-deploy/swarm/stack.env.bak
-deploy/swarm/stack.env.bak.*
 __pycache__/
+deploy/swarm/stack.env
+deploy/swarm/stack.env.bak*

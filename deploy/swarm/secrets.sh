@@ -6,6 +6,17 @@
 
 _sec_say() { if declare -F say >/dev/null 2>&1; then say "$*"; else printf '%s\n' "$*"; fi; }
 
+# Standard-Env-Datei (Lino 3.12.: .env im Wurzelordner). Eine alte deploy/swarm/stack.env wird weiter gelesen, solange es keine
+# .env gibt; env_default_note sagt dann, wie sie umzieht. Ausgabe: der Pfad.
+env_default_file() { # WURZEL
+  if [ ! -f "$1/.env" ] && [ -f "$1/deploy/swarm/stack.env" ]; then printf '%s' "$1/deploy/swarm/stack.env"; else printf '%s' "$1/.env"; fi
+}
+env_default_note() { # WURZEL DATEI -> Hinweis auf stderr, wenn DATEI die alte stack.env ist
+  [ "$2" = "$1/deploy/swarm/stack.env" ] || return 0
+  [ ! -f "$1/.env" ] || return 0
+  printf '%s\n' "Hinweis: Alte Env-Datei $2 wird gelesen. Bitte umziehen: mv $2 $1/.env (Vorlage: $1/.env.example)." >&2
+}
+
 # Nächster freier versionierter Name: todo_db_password -> todo_db_password_v2 -> todo_db_password_v3.
 sec_next_name() {
   local n="$1" base ver

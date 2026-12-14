@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Setup wizard for a production Docker Swarm: asks for (or reads) all settings of the todo stack, validates them,
-# writes the env file (deploy/swarm/stack.env, mode 600, gitignored), creates the Swarm secrets, deploys
+# writes the env file (.env in the repository root, mode 600, gitignored), creates the Swarm secrets, deploys
 # (migration first, then rollout via scripts/swarm-deploy.sh) and verifies health and the AASA endpoint.
 #
 # Usage: deploy/swarm/setup.sh [options]
-#   --env-file FILE      env file to write and, when it exists, to read as defaults (default: deploy/swarm/stack.env)
+#   --env-file FILE      env file to write and, when it exists, to read as defaults (default: .env in the repository root)
 #   --answers-file FILE  KEY=VALUE answers (same names as in the env file, plus the secret values DB_PASSWORD,
 #                        BOOTSTRAP_TOKEN, only with ATTACHMENT_STORAGE=s3 also S3_ACCESS_KEY and S3_SECRET_KEY,
 #                        optionally APPLE_TEAM_ID/APPLE_BUNDLE_IDS, push: APNS_ENABLED=true, APNS_KEY_ID, APNS_TEAM_ID,
@@ -29,7 +29,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
-ENV_FILE="$SCRIPT_DIR/stack.env"
+ENV_FILE=""  # Standard: <Wurzel>/.env (siehe env_default_file)
 ANSWERS_FILE=""
 NONINTERACTIVE=0
 RECONFIGURE=0
@@ -61,6 +61,7 @@ while [ $# -gt 0 ]; do
     *) echo "unbekannte Option: $1 (siehe --help)" >&2; exit 64 ;;
   esac
 done
+if [ -z "$ENV_FILE" ]; then ENV_FILE="$(env_default_file "$REPO_ROOT")"; env_default_note "$REPO_ROOT" "$ENV_FILE"; fi
 
 START_TIME=$(date +%s)
 elapsed() { local t=$(( $(date +%s) - START_TIME )); printf '%02d:%02d' $((t / 60)) $((t % 60)); }
@@ -561,7 +562,7 @@ fi
 # ---------------------------------------------------------------- Step 9: summary and confirmation
 step "Zusammenfassung"
 if [ "$DRY" = 1 ]; then
-  OUT_ENV="$(mktemp -d)/stack.env"
+  OUT_ENV="$(mktemp -d)/.env"
 else
   OUT_ENV="$ENV_FILE"
 fi
