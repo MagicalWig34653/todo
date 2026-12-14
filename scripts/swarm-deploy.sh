@@ -78,7 +78,7 @@ if [[ -n "${PINNED_NODE:-}" ]]; then compose_args+=(-c stack.pinned.yaml); else 
 pinned_replicas=$BACKEND_PINNED_EFFECTIVE_REPLICAS
 for f in ${STACK_EXTRA_FILES:-}; do compose_args+=(-c "$f"); done
 # The DB is external: the one-shot migration below fails (without retry) if the DB is unreachable.
-# Required: DB_HOST and the external secrets (see deploy/swarm/stack.env.example). S3 is optional.
+# Required: DB_HOST and the external secrets (see .env.example). S3 is optional.
 replicas=${BACKEND_REPLICAS:-3}
 # True when an env variable names a secret (*_SECRET) that the migrate service does not carry yet: after a rotation the migration
 # would otherwise still log in with the old password, because the stack deploy only follows after it.

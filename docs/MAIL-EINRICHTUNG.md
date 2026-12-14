@@ -36,7 +36,7 @@ Der Client unterstützt STARTTLS und implizites TLS (mindestens TLS 1.2, Zertifi
 printf '%s' 'DAS-SMTP-PASSWORT' | docker secret create todo_smtp_password -
 ```
 
-2. In `deploy/swarm/stack.env` ergänzen (Beispiel in `stack.env.example`):
+2. In `.env` ergänzen (Beispiel in `.env.example`):
 
 ```sh
 MAIL_ENABLED=true

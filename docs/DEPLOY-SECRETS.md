@@ -76,6 +76,20 @@ Startadresse `/`: das Image setzt `WEB_ROOT=/srv/web`, die Middleware liefert do
 bliebe `/` 404, `testWithoutWebRootBehavesAsAPIOnly`). `setup.sh` prüft am Ende zusätzlich `GET /` auf HTTP 200 mit Seite. API- und Agenten-Clients bleiben
 unverändert (reservierte Präfixe `v1`, `mcp`, `oauth`, `.well-known`, `health`, `docs`, `openapi`).
 
+## Env-Datei: eine Vorlage, ein Ort (Lino 3.12./9.12., Karte 7F49288E)
+
+- **Vorlage** `.env.example` im Wurzelordner (vorher `deploy/swarm/stack.env.example`). Aktiv stehen nur Werte, die vor dem Start feststehen müssen:
+  `TODO_IMAGE_TAG`, `BACKEND_PORT`, `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`. Alles andere ist auskommentiert; ein Wert mit festem Passwort oder
+  Schlüssel steht nie darin. `RP_ID`, `RP_ORIGIN`, `OAUTH_ISSUER`, `AASA_APP_IDS` und `BACKEND_REPLICAS` schreibt `setup.sh` in die echte Datei
+  (Einordnung wie in der Inventur), die Vorlage zeigt sie nur als Beispiel.
+- **Echte Datei** `.env` im Wurzelordner (Modus 600, nicht im Git). `setup.sh`, `settings.sh` und `update.sh` nehmen sie ohne `--env`/`--env-file`.
+- **Bestand:** gibt es keine `.env`, aber `deploy/swarm/stack.env`, wird sie weiter gelesen und geschrieben; jedes Skript nennt dann
+  `mv <alt> <Wurzel>/.env`. Gibt es beide, gilt die `.env`. Nichts wird ungefragt verschoben.
+- **Entwicklung** mit `compose.yaml` braucht keine `.env`: die Standardwerte stehen in `compose.yaml`. Die früheren Entwicklungs-Passwörter der Vorlage entfallen.
+- Test: `scripts/test-env-vorlage.sh` (zuerst rot: `docs/belege/env-vorlage-rot.txt`), Regelprüfung `regelwerk_pruefen.py --arbeitsbaum`.
+- Übernahme: `.env.example` (aus eurer Vorlage ableiten, nur Startwerte aktiv), `deploy/swarm/secrets.sh` (`env_default_file`, `env_default_note`), die drei Skripte
+  (Standardpfad, `REPO_ROOT`), `.gitignore` und `deploy/branch/gitignore`, die Dateiliste in `deploy-branch.yml`, `scripts/test-env-vorlage.sh` samt CI-Schritt.
+
 ## Dateien für die Übernahme in die anderen Projekte
 
 Stand: Diff `1454d55d~1..b9a89ca4` (alle Änderungen der Vorlage, auch der Nachbesserung), danach Nachbesserung 2 und 3 (Menü: Echo für die ganze Eingabe aus, `read_pem_input` in `secrets.sh`, Hinweis nach DB-Passwort, deutsche `update.sh`). Jede Datei einzeln übernehmen; ohne `scripts/swarm-deploy.sh` scheitert
@@ -90,7 +104,7 @@ Geändert:
 - `deploy/swarm/setup.sh`, `deploy/swarm/settings.sh`, `deploy/swarm/update.sh`
 - `scripts/swarm-deploy.sh` (rotierte Secrets vor der Migration an den Migrationsdienst; deutsche Fehlermeldung bei gescheiterter Migration)
 - `deploy/swarm/stack.yaml`, `stack.github.yaml`, `stack.mail.yaml`, `stack.pinned.yaml`, `stack.push.yaml`, `stack.s3.yaml`, `stack.settings-previous.yaml` (deutsche `:?`-Texte)
-- `deploy/swarm/stack.env.example` (Kommentare)
+- `deploy/swarm/stack.env.example` → **entfällt**, ersetzt durch `.env.example` im Wurzelordner (siehe „Env-Datei“)
 - `.github/workflows/ci.yml` (Test-Schritt), `.github/workflows/deploy-branch.yml` (Dateiliste enthält `secrets.sh`)
 - `scripts/test-settings.sh`, `scripts/test-update.sh` (Fixtures: vollständige Env-Datei; Rotation; gescheiterte Migration)
 - `docs/ENTSCHEIDUNGEN.md`, `docs/STATUS.md` (nur Todolino-eigene Doku, nicht übernehmen)

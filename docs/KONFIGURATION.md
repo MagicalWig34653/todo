@@ -10,7 +10,7 @@ Für jede Einstellung gilt: **Umgebungsvariable (falls gesetzt und nicht leer) >
 - Ohne Umgebungsvariable ist die Einstellung in der PWA änderbar. Herkunft „Datenbank“, wenn ein Wert gespeichert ist, sonst „Standard“.
 - Entfernst du später die Variable, greift ein in der PWA gespeicherter Wert (er bleibt erhalten).
 - Eine **leere** Variable (`SMTP_PORT=`) zählt als nicht gesetzt. Deshalb nutzen die Stack-Dateien `${X:-}` und kein `${X:-standard}`: Standardwerte stehen im Programm, nicht in der Env-Datei, sonst wäre die Einstellung dauerhaft gesperrt.
-- Bestehende Installationen laufen unverändert weiter; ihre Env-Werte sind einfach gesperrt. Wer eine Einstellung in die PWA „abgeben“ will, entfernt die Variable (und `stack.env`-Zeile) und rollt neu aus.
+- Bestehende Installationen laufen unverändert weiter; ihre Env-Werte sind einfach gesperrt. Wer eine Einstellung in die PWA „abgeben“ will, entfernt die Variable (und `.env`-Zeile) und rollt neu aus.
 
 ## Was wo einstellbar ist
 
@@ -58,12 +58,12 @@ openssl rand -base64 32 | tr -d '\n' | docker secret create todo_settings_key -
 
 Oder mit dem Einstellungsprogramm (legt das Secret nur an, wenn es fehlt, und setzt das Flag; siehe [unten](#einstellungsprogramm-settingssh-env-datei-per-menü-oder-kommandozeile)): `deploy/swarm/settings.sh --generate SETTINGS_ENCRYPTION_KEY`.
 
-In `stack.env`: `SETTINGS_KEY_ENABLED=true` (optional `SETTINGS_KEY_SECRET=<anderer Name>`). `scripts/swarm-deploy.sh` bindet dann das Overlay `stack.settings.yaml` ein (`SETTINGS_ENCRYPTION_KEY_FILE=/run/secrets/settings_key`). Lokal/Entwicklung: `SETTINGS_ENCRYPTION_KEY` in `.env` (siehe `.env.example`). Format: 32 Zufallsbytes als Base64 (44 Zeichen) oder 64 Hex-Zeichen. Ein falsch geformter Schlüssel verhindert den Start (mit klarer Meldung).
+In `.env`: `SETTINGS_KEY_ENABLED=true` (optional `SETTINGS_KEY_SECRET=<anderer Name>`). `scripts/swarm-deploy.sh` bindet dann das Overlay `stack.settings.yaml` ein (`SETTINGS_ENCRYPTION_KEY_FILE=/run/secrets/settings_key`). Lokal/Entwicklung: `SETTINGS_ENCRYPTION_KEY` in `.env` (siehe `.env.example`). Format: 32 Zufallsbytes als Base64 (44 Zeichen) oder 64 Hex-Zeichen. Ein falsch geformter Schlüssel verhindert den Start (mit klarer Meldung).
 
 **Rotieren:**
 
 1. Neues Secret anlegen (`openssl rand -base64 32 | tr -d '\n' | docker secret create todo_settings_key_2 -`).
-2. In `stack.env`: `SETTINGS_KEY_SECRET=todo_settings_key_2` und `SETTINGS_KEY_PREVIOUS_SECRET=todo_settings_key`. Deployen (Overlay `stack.settings-previous.yaml` macht den alten Schlüssel zusätzlich lesbar).
+2. In `.env`: `SETTINGS_KEY_SECRET=todo_settings_key_2` und `SETTINGS_KEY_PREVIOUS_SECRET=todo_settings_key`. Deployen (Overlay `stack.settings-previous.yaml` macht den alten Schlüssel zusätzlich lesbar).
 3. Einmalig neu verschlüsseln: in einem Backend-Container `todo-app settings rotate-key --yes` (auch `-y`; meldet die Anzahl; wiederholbar; ohne `--yes` bricht der Befehl mit `confirmation_required` ab).
 4. `SETTINGS_KEY_PREVIOUS_SECRET` entfernen, deployen, altes Secret löschen.
 
@@ -84,7 +84,7 @@ In `stack.env`: `SETTINGS_KEY_ENABLED=true` (optional `SETTINGS_KEY_SECRET=<ande
 - **Aus, solange kein Schlüssel da ist.** Der Server liest den Schlüssel nur aus `ANTHROPIC_API_KEY` oder `ANTHROPIC_API_KEY_FILE` (Docker-Secret). Er steht nie in der Datenbank, der PWA, Logs oder Git.
 - **Swarm:**
   1. Secret anlegen: `printf '%s' '<Schlüssel>' | docker secret create todo_anthropic_key -`
-  2. In `stack.env` `ANTHROPIC_KEY_ENABLED=true` setzen; optional `ANTHROPIC_KEY_SECRET=<anderer Name>`. `scripts/swarm-deploy.sh` bindet dann `stack.anthropic.yaml` ein.
+  2. In `.env` `ANTHROPIC_KEY_ENABLED=true` setzen; optional `ANTHROPIC_KEY_SECRET=<anderer Name>`. `scripts/swarm-deploy.sh` bindet dann `stack.anthropic.yaml` ein.
 - **Freigabe je Projekt (Pflicht):** Auch mit Schlüssel geht nur an die API, was unter „Verwaltung > Claude-API > Freigabe und Limit“ angehakt ist (Liste mit Projektnamen, Pfad und Besitzer). Gesendet werden Karte, Thread und Fortschritt. Nur Projekte freigeben, die eigene Agenten über den Mac-Wächter betreuen; Kundenprojekte nicht freigeben. Sonst bleibt dort unbeantwortet, was der Server nicht selbst klärt. Diese Vorgabe gilt bis zur Entscheidung über das Berechtigungskonzept.
 - **Limit:** Das Monatslimit (Standard 200 $) steht auf derselben Seite. Ab 80 % warnt die Verbrauchsanzeige. Ab 100 % fragt der Server bis Monatsende (UTC) nicht mehr und beantwortet nichts selbst; die Person sieht das am Beitrag. Die Kosten sind eine Schätzung aus den Tokens, deshalb zusätzlich ein Limit in der Anthropic Console setzen.
 - **Was der Server nicht selbst beantwortet:** Kann der Server eine Nachricht nicht beantworten, schreibt er nichts; am Beitrag steht „Der Assistent hat das nicht selbst beantwortet. Die Nachricht wartet hier, bis jemand aus dem Projekt antwortet.“ In der Verbrauchsanzeige zählt das als „Nicht selbst beantwortet“. Der Mac-Wächter behandelt sie dann wie bisher und sagt mit seiner Eingangsbestätigung selbst die Antwort zu. Nachrichten, die der Server gerade beantwortet (`pending`) oder beantwortet hat (`answered`), überspringt der Wächter.
@@ -93,7 +93,7 @@ In `stack.env`: `SETTINGS_KEY_ENABLED=true` (optional `SETTINGS_KEY_SECRET=<ande
 
 ## Einstellungsprogramm `settings.sh` (Env-Datei per Menü oder Kommandozeile)
 
-`deploy/swarm/settings.sh` bearbeitet die Env-Datei (`deploy/swarm/stack.env`) geprüft statt von Hand: mit Menü (`whiptail` oder `dialog`, wie `raspi-config`) oder per Kommandozeile. Es braucht Bash 4.4 oder neuer (Linux-Server: Bash 5; macOS liefert 3.2, dort `brew install bash`). Es ändert **nur die Datei**; ausgerollt wird nichts, außer du bestätigst im Menü „Anwenden“.
+`deploy/swarm/settings.sh` bearbeitet die Env-Datei (`.env`) geprüft statt von Hand: mit Menü (`whiptail` oder `dialog`, wie `raspi-config`) oder per Kommandozeile. Es braucht Bash 4.4 oder neuer (Linux-Server: Bash 5; macOS liefert 3.2, dort `brew install bash`). Es ändert **nur die Datei**; ausgerollt wird nichts, außer du bestätigst im Menü „Anwenden“.
 
 ```sh
 deploy/swarm/settings.sh                          # Menü
@@ -113,7 +113,7 @@ deploy/swarm/settings.sh --env /secure/path/todo.env --check  # andere Datei
 - *Wert setzen:* `settings.sh --set LIVE_POLL_MS=2000`. Ein Wert in der Datei **sperrt** die Einstellung in der PWA (siehe oben); wer sie in der PWA ändern lassen will, nimmt sie mit `--unset` heraus. Zusammengehörige Werte in **einem** Aufruf setzen (`--set MAIL_ENABLED=true --set SMTP_HOST=... --set SMTP_USER=... --set MAIL_FROM=...`): eine Änderung, die allein einen Fehler erzeugen würde, wird nicht gespeichert.
 - *Anwenden:* im Menü „Anwenden“. Es ruft nach einer Bestätigung (mit Hinweis auf die Datenbanksicherung) `deploy/swarm/update.sh --env-file <Datei> --tag <aktueller TODO_IMAGE_TAG> --force --yes` auf. Das ist derselbe Weg wie beim normalen Update (Migration, dann Rolling Update über `scripts/swarm-deploy.sh`, Warten auf den Rollout, Health-Check); nur der Image-Tag bleibt, es wird die Konfiguration ausgerollt. Ohne `TODO_IMAGE_TAG` in der Datei gilt der Stack-Standard `edge`. „Trockenlauf“ zeigt dasselbe mit `--dry-run`. Von Hand geht es genauso mit `deploy/swarm/update.sh --tag <Tag> --force`.
 
-**Woher die Angaben kommen:** `config-registry.tsv` wird aus `SettingsRegistry` erzeugt (Typen, Grenzen, Auswahl, Standardwerte der Server-Einstellungen); `SettingsRegistryTSVTests` schlägt fehl, wenn sie veraltet ist, neu erzeugen mit `UPDATE_CONFIG_TSV=1 swift test --filter SettingsRegistryTSV`. `config-extra.tsv` ist handgepflegt (Deploy-Variablen, die der Server nicht liest: Image-Tag, Replikate, Datenbank, Secret-Namen, Platzierung, `RP_ID`/`RP_ORIGIN`/`OAUTH_ISSUER`); der Test prüft, dass jede `${VARIABLE}` der Stack-Dateien dort oder im Register steht. `config-help.tsv` (optional) enthält ausführliche Erklärungen, `stack.env.example` liefert die Vorlagenwerte als Default der Deploy-Variablen. Die Gruppen des Menüs ergeben sich aus den Tabellen.
+**Woher die Angaben kommen:** `config-registry.tsv` wird aus `SettingsRegistry` erzeugt (Typen, Grenzen, Auswahl, Standardwerte der Server-Einstellungen); `SettingsRegistryTSVTests` schlägt fehl, wenn sie veraltet ist, neu erzeugen mit `UPDATE_CONFIG_TSV=1 swift test --filter SettingsRegistryTSV`. `config-extra.tsv` ist handgepflegt (Deploy-Variablen, die der Server nicht liest: Image-Tag, Replikate, Datenbank, Secret-Namen, Platzierung, `RP_ID`/`RP_ORIGIN`/`OAUTH_ISSUER`); der Test prüft, dass jede `${VARIABLE}` der Stack-Dateien dort oder im Register steht. `config-help.tsv` (optional) enthält ausführliche Erklärungen, `.env.example` liefert die Vorlagenwerte als Default der Deploy-Variablen. Die Gruppen des Menüs ergeben sich aus den Tabellen.
 
 **Sicherheitsregeln**
 
@@ -167,7 +167,7 @@ Gespräche „Fragen klären“ (T2, `contracts/voice.yaml` 1.6.0) nutzen densel
 
 Kurs wie `TODO_TTS_EUR_PER_USD`. Ein ungültiger Realtime-Wert: Standardwerte, Fehler im Log. Preise sind Recherche (Konzept A14), nicht nachgemessen.
 
-Ein ungültiger Wert schaltet die OpenAI-Stimme ab (Fehler im Log). Swarm: `OPENAI_TTS_ENABLED=true` in `stack.env` bindet `stack.openai.yaml` ein (die drei Zusatzwerte außer der Grenze dort bei Bedarf ergänzen). Secret anlegen:
+Ein ungültiger Wert schaltet die OpenAI-Stimme ab (Fehler im Log). Swarm: `OPENAI_TTS_ENABLED=true` in `.env` bindet `stack.openai.yaml` ein (die drei Zusatzwerte außer der Grenze dort bei Bedarf ergänzen). Secret anlegen:
 ```sh
 read -rs KEY && printf '%s' "$KEY" | docker secret create todo_openai_key - && unset KEY
 ```

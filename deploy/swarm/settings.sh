@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Einstellungen der Todolino-Env-Datei (stack.env) per Menü (whiptail/dialog) oder Kommandozeile bearbeiten.
+# Einstellungen der Todolino-Env-Datei (.env im Wurzelordner) per Menü (whiptail/dialog) oder Kommandozeile bearbeiten.
 #
 # Aufruf: deploy/swarm/settings.sh [Optionen]
 #   (ohne Aktion)     Menü starten (braucht whiptail oder dialog)
-#   --env PFAD        Env-Datei (Standard: deploy/swarm/stack.env)
+#   --env PFAD        Env-Datei (Standard: .env im Wurzelordner des Repositories)
 #   --list            alle Variablen mit Wert, Default und Quelle
 #   --get KEY         Wert einer Variablen ausgeben (Geheimnisse nie)
 #   --set KEY=VALUE   Wert prüfen und speichern (mit Sicherung); mehrfach möglich
@@ -21,7 +21,7 @@
 #   -h, --help        diese Hilfe
 #
 # Metadaten: config-registry.tsv (aus SettingsRegistry erzeugt, SettingsRegistryTSVTests), config-extra.tsv (Deploy-Variablen,
-# die der Server nicht liest), config-help.tsv (ausführliche Erklärungen, optional) und die Vorlage stack.env.example (Vorlagenwerte
+# die der Server nicht liest), config-help.tsv (ausführliche Erklärungen, optional) und die Vorlage .env.example (Wurzelordner) (Vorlagenwerte
 # sind der Default der Deploy-Variablen; Standardwerte der Server-Einstellungen stehen im Programm und kommen aus dem Register).
 # Geheimnisse (DB-Passwort, Bootstrap-Token, Konfigurationsschlüssel, SMTP-/APNs-/S3-Werte) werden nie angezeigt und nie in die
 # Datei geschrieben. Gespeichert wird atomar (temporäre Datei im selben Verzeichnis, dann mv) mit Modus 0600; vorher entsteht eine
@@ -39,8 +39,9 @@ if [ "$BASH_MAJOR" -lt 4 ] || { [ "$BASH_MAJOR" -eq 4 ] && [ "${BASH_MINOR:-0}" 
 fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-TEMPLATE="$SCRIPT_DIR/stack.env.example"
-DEFAULT_ENV="$SCRIPT_DIR/stack.env"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+TEMPLATE="$REPO_ROOT/.env.example"
+DEFAULT_ENV=""  # Standard: <Wurzel>/.env (env_default_file)
 TSV_REGISTRY="${SETTINGS_REGISTRY:-$SCRIPT_DIR/config-registry.tsv}"
 TSV_EXTRA="${SETTINGS_EXTRA:-$SCRIPT_DIR/config-extra.tsv}"
 TSV_HELP="${SETTINGS_HELP:-$SCRIPT_DIR/config-help.tsv}"
@@ -1217,7 +1218,7 @@ main() {
       *) echo "Unbekannte Option: $1 (siehe --help)" >&2; exit 64 ;;
     esac
   done
-  [ -n "$ENV_FILE" ] || ENV_FILE="$DEFAULT_ENV"
+  if [ -z "$ENV_FILE" ]; then ENV_FILE="$(env_default_file "$REPO_ROOT")"; env_default_note "$REPO_ROOT" "$ENV_FILE"; fi
   [[ $ENV_FILE == /* ]] || ENV_FILE="$PWD/$ENV_FILE"
   [ -d "$(dirname "$ENV_FILE")" ] || die "Verzeichnis der Env-Datei fehlt: $(dirname "$ENV_FILE")"
   load_tables

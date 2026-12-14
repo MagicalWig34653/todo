@@ -36,7 +36,7 @@ Du brauchst einen APNs-Authentifizierungsschlüssel (`.p8`). Er ersetzt die alte
 
 ### Variante A: setup.sh (empfohlen für neue Installationen und Änderungen)
 
-`deploy/swarm/setup.sh --reconfigure` fragt am Ende „Push aktivieren?“. Bei **Ja** werden Key-ID, Team-ID (Vorschlag aus der AASA-Konfiguration), Bundle-ID(s), Standard-Umgebung und der **Pfad der `.p8`-Datei** abgefragt; das Skript legt das Docker-Secret `todo_apns_key` aus der Datei an und schreibt die (nicht geheimen) Variablen in `stack.env`. Mit `--dry-run` siehst du vorher den Plan, ohne dass etwas angelegt wird. Bei **Nein** passiert nichts.
+`deploy/swarm/setup.sh --reconfigure` fragt am Ende „Push aktivieren?“. Bei **Ja** werden Key-ID, Team-ID (Vorschlag aus der AASA-Konfiguration), Bundle-ID(s), Standard-Umgebung und der **Pfad der `.p8`-Datei** abgefragt; das Skript legt das Docker-Secret `todo_apns_key` aus der Datei an und schreibt die (nicht geheimen) Variablen in `.env`. Mit `--dry-run` siehst du vorher den Plan, ohne dass etwas angelegt wird. Bei **Nein** passiert nichts.
 
 ### Variante B: von Hand
 
@@ -44,7 +44,7 @@ Du brauchst einen APNs-Authentifizierungsschlüssel (`.p8`). Er ersetzt die alte
 docker secret create todo_apns_key ./AuthKey_XXXXXXXXXX.p8
 ```
 
-Dann in `stack.env` ergänzen (Vorlage: `deploy/swarm/stack.env.example`):
+Dann in `.env` ergänzen (Vorlage: `.env.example`):
 
 ```sh
 APNS_ENABLED=true
@@ -67,7 +67,7 @@ Es gibt keine Migration, die du extra beachten musst: die neuen Tabellen (`push_
 
 ### Danach aufräumen
 
-Die `.p8`-Datei danach **nicht** im Repository, im Downloads-Ordner, in Backup-Ordnern oder im Docker-Build-Kontext liegen lassen. Das Docker-Secret ist die einzige Kopie auf dem Server; die Archivkopie liegt im Tresor. Das Image enthält den Schlüssel nie, er erscheint auch nicht in `stack.env`, Logs oder `/health/ready`.
+Die `.p8`-Datei danach **nicht** im Repository, im Downloads-Ordner, in Backup-Ordnern oder im Docker-Build-Kontext liegen lassen. Das Docker-Secret ist die einzige Kopie auf dem Server; die Archivkopie liegt im Tresor. Das Image enthält den Schlüssel nie, er erscheint auch nicht in `.env`, Logs oder `/health/ready`.
 
 ### Prüfen
 
@@ -115,7 +115,7 @@ Docker-Secrets sind unveränderlich. Rotation ohne Ausfall:
 
 1. Im Portal einen **neuen** Schlüssel anlegen (Schritt 1; höchstens zwei sind erlaubt, notfalls den alten zuerst widerrufen).
 2. `docker secret create todo_apns_key_2 ./AuthKey_NEU.p8`.
-3. In `stack.env`: `APNS_KEY_SECRET=todo_apns_key_2` und die neue `APNS_KEY_ID`; `deploy/swarm/update.sh --force`.
+3. In `.env`: `APNS_KEY_SECRET=todo_apns_key_2` und die neue `APNS_KEY_ID`; `deploy/swarm/update.sh --force`.
 4. Prüfen (Schritt 5), dann das alte Secret entfernen (`docker secret rm todo_apns_key`) und den alten Schlüssel im Portal widerrufen. Neue `.p8` wieder aus dem Arbeitsordner löschen.
 
 Bei Verdacht auf Kompromittierung: Schlüssel sofort im Portal widerrufen (Push stoppt, die Geräteliste bleibt), dann wie oben einen neuen einsetzen.
