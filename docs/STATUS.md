@@ -1,5 +1,10 @@
 # Status
 
+## 14.12.2026: Mitteilungen je Projekt, Lesen nach den aufgeschobenen Lesezugriffen (Karte `A2D9D40E`, E2E auf main wieder rot)
+
+- Nach dem Kaltstart-Fix (#174) war E2E auf main (15497eb6) rot in `overview-filter` (Anfrage `command-center` im Filterfenster) und `notice-stability` (Labelkatalog): die Wahl-Anfrage des Chips verschob als zusätzlicher Wartender auf `api.whenQuiet()` den Start der übrigen aufgeschobenen Lesezugriffe. Jetzt wartet der Chip auf `workspace.deferredDone()` (neu: Versprechen von `loadDeferred`), liest also erst danach.
+- Tests lokal: `overview-filter` auf dem alten Stand rot (1 Fehler), danach grün; `notice-stability`, `cold-start-requests`, `project-notify` 8/8, `project-chat` 14/14 und 14 weitere zeit-/anfragenabhängige Specs grün, vitest 1452, svelte-check 0 Fehler. Lehre: eine neue Anfrage im Projektkopf immer mit den Specs für Anfragezahl und Zeitfenster prüfen (`cold-start-requests`, `overview-filter`, `notice-stability`, `live-refresh`), nicht nur mit den eigenen.
+
 ## 14.12.2026: Mitteilungen je Projekt, Kaltstart-Budget (Karte `A2D9D40E`, E2E auf main rot)
 
 - Der Chip „Mitteilungen“ im Projektkopf las `/v1/projects/{id}/notifications` vor dem ersten Inhalt: E2E `cold-start-requests` auf main (5e89e2cc) rot, 11 statt höchstens 10 Anfragen. Jetzt liest er nach `api.whenQuiet()` (wie Teams und Labels); das Spec prüft zusätzlich, dass die Wahl nicht vor dem ersten Inhalt, aber danach geladen wird.
