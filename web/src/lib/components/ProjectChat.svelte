@@ -9,7 +9,6 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import ChatConversation from './chat/ChatConversation.svelte';
 	import ChatThreadList from './chat/ChatThreadList.svelte';
-	import ProjectNotifyPicker from './ProjectNotifyPicker.svelte';
 
 	/** Tab "Chat" of a project (concept 10.3): conversation list left, the chosen conversation right; on the phone one after the other. */
 	let { project, thread: wanted }: { project: Project; thread?: string } = $props();
@@ -26,7 +25,6 @@
 	let visible = $state(typeof document === 'undefined' ? true : document.visibilityState === 'visible');
 	const twoPane = $derived(width >= 640);
 	const projectID = $derived(project.id);
-	let notifyOpen = $state(false);
 
 	const selected = $derived(data ? (data.threads.find((x) => x.key === selectedKey) ?? pickThread(data.threads, wanted)) : null);
 	/** The conversation is on screen right now. */
@@ -125,10 +123,6 @@
 					<div class={['flex flex-col gap-3', twoPane && 'chat-scroll min-h-0 flex-1 overflow-y-auto']} data-testid="chat-thread-scroll">
 					<ChatThreadList threads={data.threads} selectedKey={selected.key} {filter} selfName={auth.user?.displayName} onfilter={(f) => (filter = f)} onpick={pick} />
 					</div>
-					<details bind:open={notifyOpen} class="mt-auto shrink-0 px-2.5 py-1" data-testid="chat-notify-details">
-						<summary class="focus-visible:ring-ring/40 flex min-h-11 cursor-pointer items-center rounded-lg text-sm font-medium focus-visible:ring-2 focus-visible:outline-none sm:min-h-9">{t('pnotify.group')}</summary>
-						{#if notifyOpen}<ProjectNotifyPicker {projectID} compact />{/if}
-					</details>
 				</aside>
 			{/if}
 			{#if twoPane || opened}

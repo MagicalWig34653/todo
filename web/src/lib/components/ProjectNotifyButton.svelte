@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import Bell from '@lucide/svelte/icons/bell';
 	import { api, type ProjectNotify } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
@@ -12,15 +11,28 @@
 	let item = $state<ProjectNotify | null>(null);
 	let open = $state(false);
 
-	onMount(() => {
-		api.projectNotify(projectID).then((n) => (item = n)).catch(() => undefined);
-		// Another picker (e.g. in the chat tab) changed the same project: the chip follows.
+	// The chip belongs to the project shown: load again when the project changes, and when any choice changes (a parent's choice
+	// reaches this project, too).
+	$effect(() => {
+		const id = projectID;
+		item = null;
+		let live = true;
+		const load = () =>
+			api
+				.projectNotify(id)
+				.then((n) => live && (item = n))
+				.catch(() => undefined);
+		void load();
 		const changed = (e: Event) => {
 			const next = (e as CustomEvent<ProjectNotify>).detail;
-			if (next.projectID === projectID) item = next;
+			if (next.projectID === id) item = next;
+			else void load();
 		};
 		window.addEventListener(NOTIFY_CHANGED, changed);
-		return () => window.removeEventListener(NOTIFY_CHANGED, changed);
+		return () => {
+			live = false;
+			window.removeEventListener(NOTIFY_CHANGED, changed);
+		};
 	});
 	const text = $derived(item ? chipText(item) : '…');
 </script>

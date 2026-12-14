@@ -17,3 +17,10 @@ Status: angenommen (Karte A2D9D40E, Wunsch von Vaty über Lino 14.12.2026). Vert
 - Eine Wahl an einem Elternprojekt, das die Person nicht mehr sehen darf, wirkt beim Versand weiter, wird in der Liste aber nicht als geerbt gezeigt.
 - „Projekt ruhen lassen“ (3C50337B) und Deploy-Mitteilungen (70A95700, 6F74579B) gibt es auf `main` noch nicht; sie sollen später `NotifyPolicy` (Stumm) und einen neuen `NotifyKey` benutzen, keine zweite Einstellung.
 - 7-Tage-Auswertung für Vaty: nicht möglich (kein Zugriff auf das Live-System, der Outbox wird nach 3 Tagen geleert).
+
+## Nachtrag 1 (Nachforderung der Abnahme f-f50f6e7e, 14.12.2026)
+
+- **Alter Chat-Schalter hebt nichts auf (B3):** `PUT /v1/projects/{id}/chat/prefs` ändert bei **Stumm** und **Nur was mich betrifft** nichts (die App zeigt wieder den unveränderten Stand). Bei **Alles** und einem ausgeschalteten Schalter wird die Wahl **Angepasst** mit *allen* Arten an (Kommentare von Agenten eingeschlossen), nur die abgeschalteten aus. Ohne Wahl oder bei Angepasst verhält sich der Schalter wie vorher. Grund: Die App kennt die vier Wahlen nicht und darf eine bewusste Wahl nicht still durch „fast alles an“ ersetzen.
+- **Migration friert Unterprojekte ein (B4):** Vorher galt der Chat-Schalter nur für das eine Projekt, Unterprojekte hatten den Standard (Projekt-Chat aus, Erwähnungen an). Damit eine angepasste Zeile am Elternprojekt nicht erstmals auf Unterprojekte durchschlägt, bekommt jedes Unterprojekt (alle Ebenen) ohne eigene Zeile bei der Migration eine eigene `custom`-Zeile mit den damaligen Konto-Werten und `project_chat = false`.
+- **Gleichzeitiges Speichern (B1, B5):** Der Dialog reiht jede Änderung hintereinander ein (nichts geht beim Speichern verloren, Pfeiltasten eingeschlossen); die Anzeige folgt sofort der Eingabe und nach einem Fehler dem Stand des Servers. Die Liste in den Einstellungen lädt nach jeder Änderung neu, damit auch Unterprojekte stimmen (B2).
+- **Eine Stelle (B6):** Die Wahl steht nur im Projektkopf (Chip), nicht mehr zusätzlich im Chat-Reiter.

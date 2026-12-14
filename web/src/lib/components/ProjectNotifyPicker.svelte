@@ -2,27 +2,36 @@
 	import { onMount } from 'svelte';
 	import { api, type NotifyMode, type ProjectNotify } from '#lib/api.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
-	import { attempt } from '#lib/notice.svelte.js';
+	import { attemptLoad, notice } from '#lib/notice.svelte.js';
 	import { choiceBody, CUSTOM_SWITCHES, NOTIFY_CHANGED, NOTIFY_MODES, shownMode, statusLine, switchOn } from '#lib/projectNotify.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 
 	/**
 	 * Notification choice of one project (all / only what concerns me / muted / custom). The same component sits at the project
-	 * (header, chat) and in the settings list; both read and write the same endpoint, so each shows the current state when it opens.
+	 * (dialog from the header) and in the settings list; both read and write the same endpoint, so each shows the current state when it opens.
+	 *
+	 * Every tap is shown at once and sent in order: nothing typed while an earlier change is still being saved is dropped. When the
+	 * last request is through the screen shows what the server answered; after a failure it shows what the server holds.
 	 */
 	let {
 		projectID,
 		initial,
-		compact = false,
 		onchange
-	}: { projectID: string; initial?: ProjectNotify | null; compact?: boolean; onchange?: (next: ProjectNotify) => void } = $props();
+	}: { projectID: string; initial?: ProjectNotify | null; onchange?: (next: ProjectNotify) => void } = $props();
 
 	const uid = $props.id();
 	let item = $state<ProjectNotify | null>(null);
 	let failed = $state(false);
 	let saving = $state(false);
 	let saved = $state(false);
+	// What was tapped but is not answered yet.
+	let modeTap = $state<NotifyMode | null>(null);
+	let switchTap = $state<Record<string, boolean>>({});
+	let pending = 0;
+	let errored = false;
+	let last: ProjectNotify | null = null;
+	let tail: Promise<void> = Promise.resolve();
 
 	async function load() {
 		failed = false;
@@ -36,30 +45,44 @@
 		if (initial) item = initial;
 		else void load();
 	});
+	// The list reloads after every change (a change at a parent also changes its subprojects): follow it while nothing is in flight.
+	$effect(() => {
+		if (initial && pending === 0) item = initial;
+	});
 
-	function apply(next: ProjectNotify) {
+	function publish(next: ProjectNotify) {
 		item = next;
 		saved = true;
 		onchange?.(next);
 		window.dispatchEvent(new CustomEvent<ProjectNotify>(NOTIFY_CHANGED, { detail: next }));
 	}
-	async function run(action: () => Promise<ProjectNotify>) {
-		if (saving) return;
+	function submit(action: () => Promise<ProjectNotify>, tap: () => void) {
+		if (pending === 0) notice.clear();
+		tap();
+		pending++;
 		saving = true;
 		saved = false;
-		try {
-			await attempt(async () => apply(await action()));
-		} finally {
+		tail = tail.then(async () => {
+			if (!(await attemptLoad(async () => void (last = await action())))) errored = true;
+			if (--pending > 0) return;
 			saving = false;
-		}
+			modeTap = null;
+			switchTap = {};
+			if (errored) {
+				errored = false;
+				await load(); // what the server holds, not what was tapped
+			} else if (last) publish(last);
+		});
 	}
-	const choose = (mode: NotifyMode) => run(() => api.setProjectNotify(projectID, choiceBody(mode)));
-	const flip = (key: (typeof CUSTOM_SWITCHES)[number], on: boolean) => run(() => api.setProjectNotify(projectID, choiceBody('custom', { key, on })));
-	const reset = () => run(() => api.resetProjectNotify(projectID));
+	const choose = (mode: NotifyMode) => submit(() => api.setProjectNotify(projectID, choiceBody(mode)), () => (modeTap = mode));
+	const flip = (key: (typeof CUSTOM_SWITCHES)[number], on: boolean) =>
+		submit(() => api.setProjectNotify(projectID, choiceBody('custom', { key, on })), () => (switchTap = { ...switchTap, [key]: on }));
+	const reset = () => submit(() => api.resetProjectNotify(projectID), () => (modeTap = null));
 
-	const shown = $derived(item ? shownMode(item) : null);
+	const shown = $derived(modeTap ?? (item ? shownMode(item) : null));
 	const status = $derived(item ? statusLine(item) : null);
-	const row = $derived(compact ? 'min-h-11 sm:min-h-9' : 'min-h-11');
+	const isOn = (key: (typeof CUSTOM_SWITCHES)[number]) => (item ? (switchTap[key] ?? switchOn(item, key)) : false);
+	const row = 'min-h-11';
 </script>
 
 <div class="flex flex-col gap-3 text-sm" data-testid="project-notify" aria-busy={!item && !failed}>
@@ -100,7 +123,7 @@
 				<legend class="sr-only">{t('pnotify.custom.group')}</legend>
 				{#each CUSTOM_SWITCHES as key (key)}
 					<label class={['flex cursor-pointer items-center gap-3 py-1', row]}>
-						<Checkbox checked={switchOn(item, key)} onchange={(e) => flip(key, e.currentTarget.checked)} data-testid="notify-switch-{key}" />
+						<Checkbox checked={isOn(key)} onchange={(e) => flip(key, e.currentTarget.checked)} data-testid="notify-switch-{key}" />
 						<span class="min-w-0 [overflow-wrap:anywhere]">{t(`pnotify.switch.${key}` as MessageKey)}</span>
 					</label>
 				{/each}
@@ -118,9 +141,9 @@
 				{/if}
 			</p>
 			{#if status?.kind === 'own'}
-				<Button variant="outline" size="sm" class="min-h-11 sm:min-h-8" disabled={saving} onclick={reset} data-testid="notify-reset">{t('pnotify.reset')}</Button>
+				<Button variant="outline" size="sm" class="min-h-11 sm:min-h-8" onclick={reset} data-testid="notify-reset">{t('pnotify.reset')}</Button>
 			{/if}
-			<span class="sr-only" role="status">{saved ? t('pnotify.saved') : ''}</span>
+			<span class="text-muted-foreground text-xs" role="status" data-testid="notify-saved">{saving ? t('pnotify.saving') : saved ? t('pnotify.saved') : ''}</span>
 		</div>
 	{/if}
 </div>

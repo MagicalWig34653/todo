@@ -97,6 +97,71 @@ test('custom has its own switch for comments of agents; reset returns to the inh
 	await expect(chip(childID)).toHaveText('Stumm (geerbt)');
 });
 
+test('taps while a save is running are all kept; screen and server agree (Abnahme B1)', async () => {
+	// A slow server: every save takes 400 ms, the taps come faster than that.
+	await page.route('**/v1/projects/*/notifications', async (route) => {
+		if (route.request().method() === 'PUT') await new Promise((r) => setTimeout(r, 400));
+		await route.continue();
+	});
+	await page.goto(`/project/${childID}`);
+	await page.getByTestId('project-notify-open').click();
+	await page.getByTestId('notify-mode-custom').click();
+	const keys = ['agent_questions', 'reminders', 'comments', 'mentions'];
+	const sw = (k: string) => page.getByTestId(`notify-switch-${k}`);
+	await expect(sw(keys[0])).toBeVisible();
+	const before = await Promise.all(keys.map((k) => sw(k).isChecked()));
+	for (const k of keys) await sw(k).click(); // no waiting between the taps
+	await expect(page.getByTestId('notify-saved')).toHaveText('Gespeichert.', { timeout: 15000 });
+	const server = (await (await page.request.get(`/v1/projects/${childID}/notifications`)).json()) as { own: { categories: Record<string, boolean> } };
+	for (const [i, k] of keys.entries()) {
+		expect(server.own.categories[k], `server: ${k}`).toBe(!before[i]);
+		await expect(sw(k), `screen: ${k}`).toBeChecked({ checked: !before[i] });
+	}
+	// The arrow keys of the option group take the same way: three moves in a row end on the last one, on screen and at the server.
+	await page.getByTestId('notify-mode-all').focus();
+	for (const key of ['ArrowDown', 'ArrowDown', 'ArrowUp']) await page.keyboard.press(key);
+	await expect(page.getByTestId('notify-saved')).toHaveText('Gespeichert.', { timeout: 15000 });
+	const mode = ((await (await page.request.get(`/v1/projects/${childID}/notifications`)).json()) as { own: { mode: string } }).own.mode;
+	await expect(page.getByTestId(`notify-mode-${mode}`)).toBeChecked();
+	await page.unroute('**/v1/projects/*/notifications');
+	await page.getByTestId('notify-reset').click();
+	await expect(page.getByTestId('notify-reset')).toHaveCount(0);
+	await page.keyboard.press('Escape');
+});
+
+test('a change at the parent shows for the subproject in the list at once (Abnahme B2)', async () => {
+	await openSettings();
+	await expect(chip(childID)).toHaveText('Stumm (geerbt)');
+	await row(parentID).getByRole('button').click();
+	await page.getByTestId('notify-mode-all').click();
+	await expect(chip(parentID)).toHaveText('Alles');
+	await expect(chip(childID)).toHaveText('Alles (geerbt)'); // no reload
+	await row(childID).getByRole('button').click();
+	await expect(page.getByTestId('notify-status')).toContainText('Geerbt von „Eltern“: Alles');
+	await expect(page.getByTestId('notify-mode-all')).toBeChecked();
+	// Back to muted for the following steps; the open subproject follows the parent's change as well.
+	await row(parentID).getByRole('button').click();
+	await page.getByTestId('notify-mode-muted').click();
+	await expect(chip(childID)).toHaveText('Stumm (geerbt)');
+});
+
+test('a failed save shows what the server holds, not what was tapped (Abnahme B5)', async () => {
+	await page.route('**/v1/projects/*/notifications', async (route) => {
+		if (route.request().method() === 'PUT') await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: true, reason: 'boom' }) });
+		else await route.continue();
+	});
+	await page.goto(`/project/${parentID}`);
+	await page.getByTestId('project-notify-open').click();
+	await expect(page.getByTestId('notify-mode-muted')).toBeChecked();
+	await page.getByTestId('notify-mode-all').click();
+	await expect(page.getByTestId('notice')).toBeVisible();
+	await expect(page.getByTestId('notify-mode-muted')).toBeChecked();
+	await expect(page.getByTestId('notify-mode-all')).not.toBeChecked();
+	await page.unroute('**/v1/projects/*/notifications');
+	await page.keyboard.press('Escape');
+	await expect(page.getByTestId('project-notify-open')).toContainText('Mitteilungen: Stumm');
+});
+
 test('long names wrap, nothing scrolls sideways; pictures', async () => {
 	// A project with a real card, so the header and the chip are seen in their place.
 	const card = await page.request.post('/v1/tasks', { ...json, data: { projectID: parentID, title: 'Webseite überarbeiten' } });
@@ -131,13 +196,11 @@ test('long names wrap, nothing scrolls sideways; pictures', async () => {
 			await noOverflow(`project dialog ${tag}`);
 			await shot(`2-projekt-wahl-${tag}.png`);
 
-			// 3. "Angepasst" with the own switch for comments of agents (desktop: the whole list fits).
-			if (width > 400) {
-				await page.getByTestId('notify-mode-custom').check();
-				await expect(page.getByTestId('notify-switch-agentComments')).toBeVisible();
-				await waitForStableVisuals(page);
-				await shot(`3-projekt-angepasst-${tag}.png`);
-			}
+			// 3. "Angepasst" with the own switch for comments of agents (the dialog scrolls on the phone).
+			await page.getByTestId('notify-mode-custom').check();
+			await expect(page.getByTestId('notify-switch-agentComments')).toBeVisible();
+			await waitForStableVisuals(page);
+			await shot(`3-projekt-angepasst-${tag}.png`);
 			await page.getByTestId('notify-reset').click();
 			await page.keyboard.press('Escape');
 
@@ -155,6 +218,41 @@ test('long names wrap, nothing scrolls sideways; pictures', async () => {
 			const box = await name.boundingBox();
 			expect(box!.x + box!.width).toBeLessThanOrEqual(width);
 			await shot(`4-einstellungen-${tag}.png`);
+
+			// 5. The chat tab: the one chip at the top, no second copy of the choice below.
+			await page.goto(`/project/${parentID}/chat`);
+			await expect(page.getByTestId('project-notify-open')).toBeVisible();
+			await waitForStableVisuals(page);
+			await noOverflow(`chat tab ${tag}`);
+			await shot(`5-chat-reiter-${tag}.png`);
+
+			// 6. The list right after a change at the parent: the subproject follows at once.
+			await openSettings();
+			await row(parentID).getByRole('button').click();
+			await page.getByTestId('notify-mode-all').click();
+			await expect(chip(childID)).toHaveText('Alles (geerbt)');
+			await page.getByTestId('project-notify-list').evaluate((el) => {
+				el.style.scrollMarginTop = '84px';
+				el.scrollIntoView({ block: 'start' });
+			});
+			await waitForStableVisuals(page);
+			await shot(`6-liste-nach-aenderung-${tag}.png`);
+			await page.getByTestId('notify-mode-muted').click();
+			await expect(chip(childID)).toHaveText('Stumm (geerbt)');
+
+			// 7. A failed save: the screen shows what the server holds, with the message.
+			await page.route('**/v1/projects/*/notifications', async (route) => {
+				if (route.request().method() === 'PUT') await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: true, reason: 'boom' }) });
+				else await route.continue();
+			});
+			await page.goto(`/project/${parentID}`);
+			await page.getByTestId('project-notify-open').click();
+			await page.getByTestId('notify-mode-all').click();
+			await expect(page.getByTestId('notice')).toBeVisible();
+			await expect(page.getByTestId('notify-mode-muted')).toBeChecked();
+			await waitForStableVisuals(page);
+			await shot(`7-speicherfehler-${tag}.png`);
+			await page.unroute('**/v1/projects/*/notifications');
 		}
 	}
 });

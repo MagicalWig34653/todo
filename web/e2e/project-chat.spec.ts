@@ -178,25 +178,31 @@ test('roles: read, comment, edit', async () => {
 	await expect(b.getByTestId('chat-message').filter({ hasText: 'Danke, passt' })).toBeVisible();
 });
 
-test('the shared notification picker sits in the chat tab and keeps its choice per project', async () => {
+test('the chip in the project header stays at the chat tab and keeps its choice per project', async () => {
 	await openChatTab(a);
-	await a.getByTestId('chat-notify-details').locator('summary').click();
+	// One place only: the chat tab has no second copy of the choice (Abnahme B6).
+	await expect(a.getByTestId('chat-notify-details')).toHaveCount(0);
+	await expect(a.getByTestId('project-notify-open')).toContainText('Mitteilungen: Wie Konto');
+	await a.getByTestId('project-notify-open').click();
 	await expect(a.getByTestId('notify-status')).toContainText('wie bei deinem Konto');
 	await a.getByTestId('notify-mode-mine').check();
 	await expect(a.getByTestId('notify-status')).toContainText('Eigene Wahl');
+	await a.keyboard.press('Escape');
+	await expect(a.getByTestId('project-notify-open')).toContainText('Mitteilungen: Nur was mich betrifft');
 	await a.reload();
-	await a.getByTestId('chat-notify-details').locator('summary').click();
+	await a.getByTestId('project-notify-open').click();
 	await expect(a.getByTestId('notify-mode-mine')).toBeChecked();
+	await a.keyboard.press('Escape');
 	// Per project: another project of the same person keeps the account setting.
 	const otherID = ((await api(a, 'post', '/v1/projects', { name: 'Zweitraum' })) as { id: string }).id;
 	await a.goto(`/project/${otherID}/chat`);
-	await a.getByTestId('chat-notify-details').locator('summary').click();
-	await expect(a.getByTestId('notify-status')).toContainText('wie bei deinem Konto');
+	await expect(a.getByTestId('project-notify-open')).toContainText('Mitteilungen: Wie Konto');
 	// Back to the account setting for the following steps.
 	await openChatTab(a);
-	await a.getByTestId('chat-notify-details').locator('summary').click();
+	await a.getByTestId('project-notify-open').click();
 	await a.getByTestId('notify-reset').click();
 	await expect(a.getByTestId('notify-status')).toContainText('wie bei deinem Konto');
+	await a.keyboard.press('Escape');
 });
 
 test('message header has a blank before the dot, the project chat names who reads along (B8, B9)', async () => {
