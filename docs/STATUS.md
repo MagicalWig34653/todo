@@ -1,5 +1,10 @@
 # Status
 
+## 14.12.2026: Mitteilungen je Projekt, Lesen im Hintergrund (Karte `A2D9D40E`, `overview-filter` auf main noch rot)
+
+- E2E auf main (33440486, #175) war in `overview-filter` weiter rot (Anfrage `command-center` im Filterfenster), `notice-stability` grün. Der Wartende auf `deferredDone` hielt zwar nicht mehr den Start der anderen auf, aber die Anfrage selbst zählte als offen (`pending`) und verschob den Live-Abgleich. Jetzt liest der Chip als Hintergrundlesen (`api.projectNotify(id, { background: true })`, zählt nicht als offen); die Änderung an `workspace.svelte.ts` aus #175 ist zurückgenommen.
+- Tests: vitest `api.test.ts` neu („a background read does not hold up whenQuiet…“, ohne die Änderung rot: 559 ms statt unter 200 ms), vitest 1452+1, svelte-check 0 Fehler; E2E lokal `overview-filter`, `notice-stability`, `cold-start-requests`, `project-notify` 8/8, `project-chat` 14/14, `live-refresh`, `sidebar-attention`, `board-single-fetch` grün. Der CI-Fehler ließ sich lokal auch unter CPU-Last nicht nachstellen (nur auf dem Stand von #174); Beleg ist der CI-Lauf auf main.
+
 ## 14.12.2026: Mitteilungen je Projekt, Lesen nach den aufgeschobenen Lesezugriffen (Karte `A2D9D40E`, E2E auf main wieder rot)
 
 - Nach dem Kaltstart-Fix (#174) war E2E auf main (15497eb6) rot in `overview-filter` (Anfrage `command-center` im Filterfenster) und `notice-stability` (Labelkatalog): die Wahl-Anfrage des Chips verschob als zusätzlicher Wartender auf `api.whenQuiet()` den Start der übrigen aufgeschobenen Lesezugriffe. Jetzt wartet der Chip auf `workspace.deferredDone()` (neu: Versprechen von `loadDeferred`), liest also erst danach.

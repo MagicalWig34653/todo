@@ -281,23 +281,14 @@ class Workspace {
 		void this.loadDeferred();
 	}
 	#deferredAt = -1;
-	#deferredRun: Promise<void> = Promise.resolve();
-	/** Resolves when the deferred reads below have finished (at once if they have not been asked for): later reads queue behind them. */
-	deferredDone(): Promise<void> {
-		return this.#deferredRun;
-	}
 	/** Teams, invitations, labels, filters and the sidebar badge: not needed for the first content, loaded when the page is quiet. */
 	async loadDeferred() {
 		const gen = this.#gen;
 		if (this.#deferredAt === gen) return;
 		this.#deferredAt = gen;
-		const run = (async () => {
-			await api.whenQuiet();
-			if (gen !== this.#gen) return;
-			await Promise.allSettled([this.reloadTeams(), this.ensureMeta(), this.reloadAttention(), this.reloadChatUnread()]);
-		})();
-		this.#deferredRun = run;
-		await run;
+		await api.whenQuiet();
+		if (gen !== this.#gen) return;
+		await Promise.allSettled([this.reloadTeams(), this.ensureMeta(), this.reloadAttention(), this.reloadChatUnread()]);
 	}
 
 	/** Moves values that older PWA versions kept in localStorage to the server, once per start while any remain. */

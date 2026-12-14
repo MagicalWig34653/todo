@@ -12,6 +12,23 @@ function recorder(response: Response) {
 }
 
 describe('api client', () => {
+	it('a background read does not hold up whenQuiet, a normal read does (header chip must not shift the deferred reads)', async () => {
+		let release: () => void = () => undefined;
+		const gate = new Promise<void>((resolve) => (release = resolve));
+		const api = createApi(async () => (await gate, Response.json({ projectID: 'p', own: null, effective: null })));
+		const background = api.projectNotify('p', { background: true });
+		const first = Date.now();
+		await api.whenQuiet(500);
+		expect(Date.now() - first, 'nothing counts as outstanding, so it returns at once').toBeLessThan(200);
+		const normal = api.projectNotify('p');
+		const started = Date.now();
+		const quiet = api.whenQuiet(300);
+		await quiet;
+		expect(Date.now() - started, 'a normal read keeps whenQuiet waiting until its cap').toBeGreaterThanOrEqual(250);
+		release();
+		await Promise.all([background, normal]);
+	});
+
 	it('sends JSON content type and version on PATCH', async () => {
 		const { calls, api } = recorder(Response.json({ id: 'p', parentID: null, name: 'x', version: 2 }));
 		await api.renameProject({ id: 'p', parentID: null, name: 'a', version: 1 }, 'x');
