@@ -6,6 +6,11 @@
 - Tests: Apple E2E `ReviewFilesServerE2E` gegen das lokale Backend (rot vorher, 2/2 grün), `AttachmentViewerUITests` 12/12, `swift test` TodoCore 852 (51 übersprungen) ohne Fehler; PWA `review-variant-pdf` 4/4 mit neuen Bildern 390/1280 hell/dunkel (`docs/screenshots/be8064d1/`), Server `ReviewSupersedeTests` 3/3.
 - Offen: Mac-Unit-Tests der App starten lokal nicht (Testläufer verbindet sich nicht, zweimal; Build und build-for-testing grün). `ReviewVariantsServerE2E` scheitert auch ohne diese Änderung an der Rückgängig-Leiste (eigene Karte nötig).
 
+## 15.12.2026: Mitteilungen je Projekt, „Erneut versuchen“ erreicht Kopf und Liste (Karte `B46A342F`, f-039cab3f, Abnahme-Befund 1)
+
+- Der Knopf „Erneut versuchen“ las nur für den Dialog. Jetzt meldet das Lesen selbst (`load()` in `ProjectNotifyPicker.svelte`) jeden Stand an Kopf und Liste.
+- Test: `project-notify` neu „finding 1“, rot auf 08e07e57 (Knopf „Stumm“ statt „Alles“), dann grün.
+
 ## 15.12.2026: Mitteilungen je Projekt, Stand nach Funkloch und zweitem Gerät (Karte `B46A342F`, f-039cab3f, Befund N2)
 
 - Was der Dialog liest, steht auch im Knopf und in der Liste; Knopf, offener Dialog und Liste lesen beim Zurückkehren in den Tab neu (ADR 0053 Nachtrag 3). Nur Web; die Apple-App hat diese Wahl nicht, daher kein TestFlight-Build.
