@@ -104,13 +104,28 @@ test('a PDF variant shows its file name and page count and opens the PDF with on
 	await expect(tiles.nth(0).getByTestId('review-variant-pages')).toHaveText('2 Seiten');
 	await expect(tiles.nth(1).getByTestId('review-variant-pages')).toHaveText('1 Seite');
 	await expect(row(variantTask.title)).not.toContainText('Vorschau nicht verfügbar');
-	await tiles.nth(0).getByTestId('review-variant-open').click();
-	const viewer = page.getByTestId('file-viewer');
-	await expect(viewer).toContainText('Konzept-A-Windkarte.pdf');
-	await expect(viewer.getByTestId('pdf-page')).toHaveCount(2);
-	await shots('variante-pdf-geoeffnet');
-	await page.keyboard.press('Escape');
-	await expect(viewer).toHaveCount(0);
+	// Lino (15.12.): the PDF opens in a NEW TAB, as the browser's own PDF view of the same-origin preview route.
+	const tile = tiles.nth(0).getByTestId('review-variant-open');
+	await expect(tile).toHaveAttribute('target', '_blank');
+	await expect(tile).toHaveAttribute('rel', /noopener/);
+	const href = (await tile.getAttribute('href'))!;
+	expect(href).toMatch(/\/v1\/attachments\/[0-9a-f-]+\/preview$/i);
+	// Headless Chromium turns a PDF navigation into a download (empty tab URL), so the new tab itself is the proof.
+	const [tab] = await Promise.all([page.waitForEvent('popup'), tile.click()]);
+	await expect(page.getByTestId('file-viewer')).toHaveCount(0);
+	const served = await page.request.get(href);
+	expect(served.status()).toBe(200);
+	expect(served.headers()['content-type']).toBe('application/pdf');
+	expect(served.headers()['content-disposition']).toMatch(/^inline/);
+	expect(served.headers()['content-security-policy'] ?? '').not.toContain('sandbox');
+	await tab.close();
+	await page.bringToFront();
+	await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()); // a focus ring would look like a preselection
+	await shots('variante-pdf-kachel');
+	// Not signed in, the same route gives no file.
+	const anon = await page.context().browser()!.newContext({ baseURL: new URL(page.url()).origin });
+	expect((await anon.request.get(href)).status()).toBeGreaterThanOrEqual(400);
+	await anon.close();
 	// Escape hands the focus back to tile A; its ring would look like a preselection in the picture.
 	await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 	await shots('variante-kacheln', tiles.nth(0));

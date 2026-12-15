@@ -123,7 +123,7 @@ struct AttachmentController: RouteCollection {
         let user: User? = signed ? nil : try await req.requireUser()
         guard let a = try await Attachment.find(id(req), on: req.db), a.status == "complete" else { throw Abort(.notFound) }
         if let user { try await AttachmentService.authorize(a, user: user, db: req.db) }
-        guard !preview || a.mediaType.hasPrefix("image/") else { throw Abort(.unsupportedMediaType) }
+        guard !preview || a.mediaType.hasPrefix("image/") || a.mediaType == "application/pdf" else { throw Abort(.unsupportedMediaType) }
         let service = service(req)
         let data = try await service.store(for: a).get(key: a.objectKey, db: req.db)
         try service.validate(data, for: a)
@@ -134,7 +134,9 @@ struct AttachmentController: RouteCollection {
         headers.replaceOrAdd(name: .cacheControl, value: signed ? "no-store" : "private, no-store")
         if signed { headers.replaceOrAdd(name: "Referrer-Policy", value: "no-referrer") }
         headers.replaceOrAdd(name: "X-Content-Type-Options", value: "nosniff")
-        headers.replaceOrAdd(name: "Content-Security-Policy", value: "default-src 'none'; sandbox")
+        // The sandbox CSP stops the browser's own PDF view; a PDF is no script carrier, nosniff and default-src 'none' stay.
+        let inlinePDF = preview && a.mediaType == "application/pdf"
+        headers.replaceOrAdd(name: "Content-Security-Policy", value: inlinePDF ? "default-src 'none'" : "default-src 'none'; sandbox")
         let filename = a.filename.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "attachment"
         headers.replaceOrAdd(name: .contentDisposition, value: "\(preview ? "inline" : "attachment"); filename*=UTF-8''\(filename)")
         headers.replaceOrAdd(name: .acceptRanges, value: "bytes")

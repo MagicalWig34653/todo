@@ -11,7 +11,7 @@
 
 	/**
 	 * The file of one review variant (card BE8064D1): a picture opens large with a tap, a PDF shows as a tile with its file name and
-	 * page count and a tap opens it in the same viewer as everywhere (FileViewer). Whatever the file is, there is always a way in:
+	 * page count and a tap opens it in a NEW TAB (Lino 15.12., browser PDF view of the same-origin preview route). Whatever the file is, there is always a way in:
 	 * a file that cannot be shown inline gets a plain download link, never only "Vorschau nicht verfügbar".
 	 */
 	let {
@@ -75,18 +75,19 @@
 		/>
 	</button>
 {:else}
-	<button
-		type="button"
+	<a
+		href={api.attachmentPreviewURL(file.id)}
+		target="_blank"
+		rel="noopener"
 		class="bg-muted/60 hover:bg-muted focus-visible:ring-ring flex w-full items-center gap-3 rounded-lg border px-3 py-3 text-start focus-visible:ring-2"
 		aria-label={`${t('files.view')}: ${file.filename}${pagesText ? `, ${pagesText}` : ''}`}
 		data-testid="{prefix}-open"
-		onclick={() => open(file as Attachment)}
 	>
 		<span class="bg-background text-ui-accent-ink flex size-11 shrink-0 items-center justify-center rounded-md border"><FileText class="size-6" aria-hidden="true" /></span>
 		<span class="flex min-w-0 flex-col">
 			<span class="text-sm font-medium [overflow-wrap:anywhere]" data-testid="{prefix}-file">{file.filename}</span>
 			<span class="text-muted-foreground text-xs"><span data-testid="{prefix}-pages">{pagesText}</span>{pagesText ? ' · ' : ''}<span class="text-ui-accent-ink font-semibold">{t('cc.review.variants.openPdf')}</span></span>
 		</span>
-	</button>
+	</a>
 {/if}
 <FileViewer bind:file={viewing} />

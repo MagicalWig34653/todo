@@ -328,11 +328,18 @@ final class AttachmentTests: AttachmentTestBase {
             XCTAssertEqual(res.status, .rangeNotSatisfiable)
             XCTAssertEqual(res.headers.first(name: .contentRange), "bytes */\(data.count)")
         })
-        // Same permission rules as before: foreign accounts get 404, PDFs have no inline preview.
+        // Same permission rules as before: foreign accounts get 404. A PDF opens inline (new tab of the PWA), without the sandbox CSP.
         let other = try await b.json(.GET, "/v1/attachments/\(id)/download", token: foreign)
         XCTAssertEqual(other.status, .notFound)
-        let preview = try await b.json(.GET, "/v1/attachments/\(id)/preview", token: token)
-        XCTAssertEqual(preview.status, .unsupportedMediaType)
+        try await b.app.test(.GET, "/v1/attachments/\(id)/preview", beforeRequest: { $0.headers.bearerAuthorization = .init(token: token) }, afterResponse: { res async in
+            XCTAssertEqual(res.status, .ok)
+            XCTAssertEqual(res.headers.first(name: .contentType), "application/pdf")
+            XCTAssertTrue(res.headers.first(name: .contentDisposition)?.hasPrefix("inline") == true)
+            XCTAssertFalse((res.headers.first(name: .contentSecurityPolicy) ?? "").contains("sandbox"))
+            XCTAssertEqual(res.headers.first(name: "X-Content-Type-Options"), "nosniff")
+        })
+        let foreignPreview = try await b.json(.GET, "/v1/attachments/\(id)/preview", token: foreign)
+        XCTAssertEqual(foreignPreview.status, .notFound)
         let listed = try await b.json(.GET, "/v1/tasks/\(task)/attachments", token: token)
         XCTAssertEqual(listed.list?.count, 1)
     }
