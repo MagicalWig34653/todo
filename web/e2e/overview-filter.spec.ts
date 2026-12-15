@@ -525,7 +525,8 @@ test('pictures: filters set, light and dark, phone and desktop', async () => {
 	const shots = process.env.E2E_SHOTS;
 	test.skip(!shots, 'E2E_SHOTS names the folder for the pictures');
 	await mkdir(shots!, { recursive: true });
-	for (const [device, size] of [['desktop', { width: 1280, height: 860 }], ['handy', { width: 390, height: 844 }]] as const) {
+	for (const [device, size] of [['desktop', { width: 1280, height: 860 }], ['handy', { width: 390, height: 1500 }]] as const) {
+		// The phone window is tall on purpose: project, tab, the set menus and the hit card on one picture
 		await anna.setViewportSize(size);
 		await anna.goto(`/project/${projectID}/overview`);
 		await expect(bar()).toBeVisible();
@@ -534,6 +535,7 @@ test('pictures: filters set, light and dark, phone and desktop', async () => {
 		await select('Label').selectOption({ label: 'Backend' });
 		await select('Frist').selectOption({ label: 'Nächste 7 Tage' });
 		await expectCards(CARDS.invoice);
+		if ((await toggle.isVisible()) && (await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
 		for (const scheme of ['light', 'dark'] as const) {
 			await anna.emulateMedia({ colorScheme: scheme });
 			await anna.evaluate(() => window.scrollTo(0, 0));
@@ -545,7 +547,6 @@ test('pictures: filters set, light and dark, phone and desktop', async () => {
 		await bar().getByRole('searchbox').fill('zzz');
 		await expect(anna.getByTestId('of-empty')).toBeVisible();
 		// Tall phone window: project, tab, menus and the empty message on one picture
-		if (device === 'handy') await anna.setViewportSize({ width: 390, height: 1300 });
 		for (const scheme of ['light', 'dark'] as const) {
 			await anna.emulateMedia({ colorScheme: scheme });
 			await anna.evaluate(() => window.scrollTo(0, 0));
