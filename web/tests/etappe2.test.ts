@@ -68,13 +68,6 @@ describe('attachments', () => {
 });
 
 describe('api requests for new endpoints', () => {
-	it('reorder sends the full column', async () => {
-		const { calls, api } = recorder(new Response(null, { status: 204 }));
-		await api.reorderBoard('p', 'open', ['a', 'b']);
-		expect(calls[0].url).toBe('/v1/planning/board/reorder');
-		expect(calls[0].init?.method).toBe('PUT');
-		expect(JSON.parse(calls[0].init?.body as string)).toEqual({ projectID: 'p', status: 'open', taskIDs: ['a', 'b'] });
-	});
 	it('search builds query from criteria and cursor', async () => {
 		const { calls, api } = recorder(Response.json({ items: [] }));
 		await api.search({ q: 'milch', status: 'open' }, 'cur');

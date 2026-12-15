@@ -175,13 +175,6 @@ describe('api', () => {
 		const some = recorder({ mandates: [mandate(), mandate({ grantID: 'G2' })] });
 		expect((await some.api.listBrainMandates()).map((m) => m.grantID)).toEqual(['G1', 'G2']);
 	});
-	it('puts exactly grantID and projectIDs', async () => {
-		const r = recorder(mandate());
-		await r.api.putBrainMandate('G1', ['P1', 'P2']);
-		expect(r.calls[0].url).toBe('/v1/settings/brain-mandate');
-		expect(r.calls[0].init?.method).toBe('PUT');
-		expect(JSON.parse(r.calls[0].init?.body as string)).toEqual({ grantID: 'G1', projectIDs: ['P1', 'P2'] });
-	});
 	it('revokes exactly one connection with DELETE and reads the audit items', async () => {
 		const del = recorder(null, 204);
 		await del.api.revokeBrainMandate('G 1/x');

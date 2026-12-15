@@ -748,3 +748,8 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Kein neues Server-Feld: „überholt“ bleibt `superseded_at`.
 - Grund: Die App zeigte bei PDF-Varianten nur „Vorschau nicht verfügbar“ und alte Entwürfe gleichberechtigt neben der gültigen Fassung.
 - Rückweg: `named` an `AttachmentsSection` weglassen bzw. `VariantFileTile` durch den früheren Hinweis ersetzen.
+
+## Tote API-Aufrufe der PWA gelöscht, Wächter sucht selbst (15.12.2026, Karte A9CE47CF)
+
+- Entscheidung: Sieben Methoden von `createApi` ohne Aufrufer (`listFavorites`, `reorderBoard`, `renameLabel`, `setPipelineStep`, `getAgentBrief`, `setOAuthGrantProjects`, `putBrainMandate`) und `rolesRule` in `chat.ts` sind gelöscht, samt der Tests, die nur sie prüften. Server-Endpunkte bleiben. `web/tests/deadApi.test.ts` liest `api.ts` und `chat.ts` selbst und verlangt für jede Methode bzw. Exportfunktion einen Aufrufer im Quelltext (Tests zählen nicht); keine feste Namensliste. Löst PR #157 ab (veraltet, neu auf main angewandt).
+- Grund: Zweite, tote Fassung von Aufrufen wird mitgepflegt und durch Tests am Leben gehalten. Verhalten der Oberfläche unverändert.
