@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { openViaMore } from './support/sidebarStep';
+import { waitForStableVisuals } from './support/visuals';
 
 const BOOTSTRAP_TOKEN = process.env.BOOTSTRAP_TOKEN ?? 'dev-bootstrap-only';
 
@@ -13,17 +13,31 @@ let page: Page;
 async function closeDialogs() {
 	while (await page.locator('[aria-modal="true"]').first().isVisible()) await page.keyboard.press('Escape');
 }
+/** Main navigation since UX step 3: areas, task segments, "Weitere Ansichten" and the settings for teams and agents. */
 async function nav(name: string) {
 	await closeDialogs();
-	const rx = new RegExp(`^${name}( \\d+)?$`);
-	const btn = page.getByRole('button', { name: rx });
-	if (!(await btn.first().isVisible())) await page.getByRole('button', { name: 'Mehr', exact: true }).click();
-	await btn.first().click();
+	const area = async (label: string) => {
+		const tab = page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: new RegExp(`^${label}`) });
+		const side = page.locator('#main-nav').getByRole('list', { name: 'Bereiche' }).getByRole('button', { name: new RegExp(`^${label}`) });
+		await side.or(tab).first().click();
+	};
+	if (['Heute', 'Anstehend', 'Als Nächstes', 'Eingang'].includes(name)) {
+		await area('Aufgaben');
+		await page.getByRole('tab', { name: new RegExp(`^${name}( \\d+)?$`) }).click();
+	} else if (name === 'Suche') await area('Suche');
+	else if (name === 'Überblick' || name === 'Aktivität') {
+		await area('Für dich');
+		await page.getByRole('navigation', { name: 'Weitere Ansichten' }).getByRole('link', { name, exact: true }).click();
+	} else if (name === 'Teams' || name === 'Agenten') {
+		await page.getByTestId('account-menu').click();
+		await page.getByTestId(name === 'Teams' ? 'settings-link-teams' : 'settings-link-agenten-zugriff').click();
+	} else throw new Error(`nav: unknown target ${name}`);
 }
 const accountMenu = () => page.getByTestId('account-menu');
 async function logout(p: Page = page) {
 	await p.getByTestId('account-menu').click();
-	await p.getByRole('button', { name: 'Abmelden' }).click();
+	await p.getByTestId('settings-link-konto').click();
+	await p.getByTestId('settings-logout').click();
 }
 /** UX step 2: a card opens in the card window from its title (no inline details); planning lives in its sidebar. */
 const cardWin = (p: Page = page) => p.getByTestId('card-dialog');
@@ -158,7 +172,8 @@ function localToday(hour: number) {
 
 async function openProject(name: string) {
 	await closeDialogs();
-	await page.getByTestId('project-item').getByRole('button', { name, exact: true }).first().click();
+	// A project with unread chat messages is named "<name> n neu" (card 1E22D7E9).
+	await page.getByTestId('project-item').getByRole('button', { name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( \\d+ neu)?$`) }).first().click();
 	await expect(page.getByTestId('task-heading')).toHaveText(name);
 }
 
@@ -219,7 +234,7 @@ test('labels, planning, detail sections and views', async () => {
 	await nav('Als Nächstes');
 	await expect(page.getByTestId('planning-item').filter({ hasText: 'Einkaufen' })).toBeVisible();
 	await nav('Anstehend');
-	await expect(page.getByTestId('view-heading')).toHaveText('Anstehend');
+	await expect(page.getByRole('tab', { name: 'Anstehend' })).toHaveAttribute('aria-selected', 'true');
 	await expect(page.getByTestId('planning-item').filter({ hasText: 'Einkaufen' })).toHaveCount(0);
 });
 
@@ -496,12 +511,12 @@ test('invited person: directory search, team invitation name, author and actor n
 		const row = page.getByTestId('team-member').filter({ hasText: 'Berta Beispiel' });
 		await expect(row).toContainText('Einladung offen');
 
-		// The invitee sees the team name, not just an ID.
-		// "Teams" sits in the main list and carries a badge with the open invitations, so its accessible name is "Teams 1" once the
-		// invitation has arrived: the name must allow the badge (same pattern as `nav`). An exact "Teams" matched only before the
-		// badge appeared and hung 20-90 s otherwise (card 188D611F: 5 of 20 CPU-limited Linux runs, state "targetCount=0" with "Mehr" open).
-		// `openViaMore` still names the page state in its error, see e2e/support/sidebarStep.ts.
-		await openViaMore(guest, guest.getByRole('button', { name: 'Mehr', exact: true }), guest.getByRole('button', { name: /^Teams( \d+)?$/ }));
+		// The invitee sees the team name, not just an ID. Since UX step 3 the invitations are in Einstellungen › Teams (marked
+		// there and on the avatar); wait for the live refresh to bring the invitation (dot on the bell or on the avatar) first.
+		await expect(guest.getByTestId('notifications-dot').or(guest.getByTestId('account-invitations-dot'))).toBeVisible();
+		await guest.getByTestId('account-menu').click();
+		await expect(guest.getByTestId('settings-teams-invitations')).toBeVisible();
+		await guest.getByTestId('settings-link-teams').click();
 		await expect(guest.getByTestId('team-invitation')).toContainText('Einladung zum Team Familie');
 
 		// Now a relation exists: she is found by name and can be shared a project with.
@@ -716,26 +731,21 @@ test('sidebar order: drag and drop, move under a parent, menu alternatives, cycl
 	await expect(page.getByTestId('notice')).toContainText('nicht in sich selbst');
 	// Stop the aborting first: while /v1/projects and the live poll fail, every refresh rebuilds the banner and the click never finds a stable button.
 	await page.unroute(frozen);
-	await page.getByTestId('notice').getByRole('button', { name: 'Abbrechen' }).click({ timeout: 5000 }).catch(() => undefined);
+	await page.getByTestId('notice').getByRole('button', { name: 'Schließen' }).click({ timeout: 5000 }).catch(() => undefined);
 });
 
-test('project comments panel', async () => {
+test('project chat tab (replaces the comment dialog)', async () => {
 	await openProject('Haushalt');
-	await page.getByTestId('project-comments-open').click();
-	const dlg = page.getByTestId('project-comments-dialog');
-	await expect(dlg).toBeVisible();
-	await expect(dlg).toContainText('Noch keine Projektkommentare');
-	await dlg.getByLabel('Kommentar zum Projekt schreiben').fill('Wochenplan bitte bis Freitag');
-	await dlg.getByRole('button', { name: 'Kommentieren' }).click();
-	const c = dlg.getByTestId('project-comment').filter({ hasText: 'Wochenplan bitte bis Freitag' });
+	await page.getByTestId('project-tab-chat').click();
+	await expect(page).toHaveURL(/\/chat$/);
+	await expect(page.getByTestId('chat-empty')).toContainText('Noch keine Nachrichten in diesem Projekt');
+	await page.getByTestId('chat-input').fill('Wochenplan bitte bis Freitag');
+	await page.getByTestId('chat-input').press('Enter');
+	const c = page.getByTestId('chat-message').filter({ hasText: 'Wochenplan bitte bis Freitag' });
 	await expect(c).toBeVisible();
-	await expect(c.getByTestId('comment-author')).toHaveText('Du');
-	await c.getByRole('button', { name: 'Bearbeiten' }).click();
-	await dlg.getByLabel('Bearbeiten', { exact: true }).fill('Wochenplan bitte bis Donnerstag');
-	await dlg.getByRole('button', { name: 'Speichern' }).click();
-	await expect(dlg.getByTestId('project-comment')).toContainText('bis Donnerstag');
+	await expect(c.getByTestId('chat-author')).toContainText('Du');
 
-	// A second account with comment rights: author name for the owner, no delete of foreign comments.
+	// A second account with the comment role reads the project chat but may not write there (writing starts at "Bearbeiten").
 	const invitation = await page.request.post('/v1/invitations', { data: {}, headers: { 'Content-Type': 'application/json' } });
 	const { token } = (await invitation.json()) as { token: string };
 	const guestCtx = await page.context().browser()!.newContext();
@@ -758,31 +768,13 @@ test('project comments panel', async () => {
 		expect(grant.ok(), await grant.text()).toBeTruthy();
 		await guest.reload();
 		await guest.getByTestId('project-item').getByRole('button', { name: /^Haushalt/ }).first().click();
-		await guest.getByTestId('project-comments-open').click();
-		const gd = guest.getByTestId('project-comments-dialog');
-		await expect(gd.getByTestId('comment-author').first()).toHaveText('Test Admin');
-		await expect(gd.getByRole('button', { name: 'Löschen' })).toHaveCount(0);
-		await gd.getByLabel('Kommentar zum Projekt schreiben').fill('Passt, mache ich');
-		await gd.getByRole('button', { name: 'Kommentieren' }).click();
-		await expect(gd.getByTestId('project-comment').filter({ hasText: 'Passt, mache ich' }).getByTestId('comment-author')).toHaveText('Du');
-
-		// The owner sees the guest by name and may delete the foreign comment (manage).
-		await page.reload();
-		// /comments in the URL reopens the dialog after a reload.
-		await expect(page.getByTestId('project-comments-dialog')).toBeVisible();
-		await closeDialogs();
-		await page.getByTestId('project-comments-open').click();
-		const again = page.getByTestId('project-comments-dialog');
-		const foreign = again.getByTestId('project-comment').filter({ hasText: 'Passt, mache ich' });
-		await expect(foreign.getByTestId('comment-author')).toHaveText('Carla Gast');
-		await foreign.getByRole('button', { name: 'Löschen' }).click();
-		await expect(foreign).toHaveCount(0);
-		await again.getByTestId('project-comment').getByRole('button', { name: 'Löschen' }).click();
-		await expect(again).toContainText('Noch keine Projektkommentare');
+		await guest.getByTestId('project-tab-chat').click();
+		await expect(guest.getByTestId('chat-message').first().getByTestId('chat-author')).toContainText('Test Admin');
+		await expect(guest.getByTestId('chat-hint')).toContainText('Im Projekt-Chat liest du mit');
+		await expect(guest.getByTestId('chat-input')).toHaveCount(0);
 	} finally {
 		await guestCtx.close();
 	}
-	await closeDialogs();
 });
 
 /** Drives the infinite list until more than one page (30) is shown: scroll to the end, click "more" when it is offered. */
@@ -863,7 +855,7 @@ test('agents page: pairing, device list with binding and active run, job list wi
 	});
 	expect(job.ok(), await job.text()).toBeTruthy();
 
-	await page.getByRole('button', { name: 'Aktualisieren' }).click();
+	await page.getByTestId('settings-section-agenten').getByRole('button', { name: 'Aktualisieren' }).click();
 	await expect(device.getByTestId('device-status')).toHaveText('Gekoppelt');
 	await expect(device.getByTestId('binding')).toContainText('Küche');
 	await expect(device.getByTestId('binding')).toContainText('todo-repo');
@@ -964,7 +956,7 @@ test('command center: kanban, list, questions, reviews, updates, project scope, 
 		await nav('Überblick');
 		await expect(page.getByTestId('cc-board')).toBeVisible();
 		await expect(page.locator('html')).toHaveClass(/dark/);
-		await page.waitForTimeout(400);
+		await waitForStableVisuals(page);
 		await page.screenshot({ path: `${SHOTS}/ueberblick-kanban-dunkel.png` });
 		await page.evaluate(() => localStorage.removeItem('todo.theme'));
 		await page.reload();
@@ -1088,8 +1080,7 @@ test('command center: kanban, list, questions, reviews, updates, project scope, 
 
 	// ---- phone: no horizontal page overflow, lanes scroll inside the board ---------------------------------------------
 	await page.setViewportSize({ width: 390, height: 844 });
-	await page.getByRole('button', { name: 'Seitenleiste öffnen' }).click();
-	await page.locator('#main-nav').getByRole('button', { name: /^Überblick/ }).click();
+	await nav('Überblick');
 	await expect(page.getByTestId('cc-board')).toBeVisible();
 	await noOverflow('overview kanban');
 	if (SHOTS) await page.screenshot({ path: `${SHOTS}/ueberblick-mobil.png` });
@@ -1204,11 +1195,11 @@ test('account: passkeys, sessions and recovery', async () => {
 	await second.getByRole('button', { name: 'Widerrufen' }).last().click();
 	await expect(second).toContainText('Widerrufen');
 
-	await page.getByTestId('settings-link-sitzungen').click();
+	await page.getByTestId('settings-link-konto').click();
 	await expect(page.getByTestId('session-item').filter({ hasText: 'Diese Sitzung' })).toHaveCount(1);
 
 	// Admin issues a recovery code in the UI (shown once); the user redeems it on /recover.
-	await page.getByTestId('settings-link-profil').click();
+	await page.getByTestId('settings-link-konto').click();
 	const ownAccountID = (await page.getByTestId('account-id').innerText()).trim();
 	await page.getByTestId('settings-link-verwaltung-konten').click();
 	await page.getByLabel('Konto-ID', { exact: true }).fill(ownAccountID);
@@ -1223,11 +1214,12 @@ test('account: passkeys, sessions and recovery', async () => {
 	await expect(page.getByTestId('recovery-done')).toBeVisible();
 });
 
-test('mobile 390px: navigation drawer, board and no horizontal page scroll', async () => {
+test('mobile 390px: tab bar, area "Projekte", board and no horizontal page scroll', async () => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.goto('/');
 	const login = page.getByRole('button', { name: 'Mit Passkey anmelden' });
-	const menu = page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: 'Menü' });
+	const bottom = page.getByRole('navigation', { name: 'Hauptnavigation' });
+	const menu = bottom.getByRole('button', { name: 'Projekte' });
 	await expect(login.or(menu)).toBeVisible();
 	if (await login.isVisible()) await login.click();
 	await expect(menu).toBeVisible();
@@ -1241,17 +1233,17 @@ test('mobile 390px: navigation drawer, board and no horizontal page scroll', asy
 		expect(w.doc, `${label}: documentElement overflows`).toBeLessThanOrEqual(w.inner);
 		expect(w.body, `${label}: body overflows`).toBeLessThanOrEqual(w.inner);
 	};
-	const nav = page.locator('#main-nav');
+	const nav = page.getByTestId('projects-view');
 
-	// Drawer is closed by default and opens via the menu button.
-	await expect(nav).toBeHidden();
+	// No drawer (UX step 3): the tab "Projekte" shows the tree.
+	await expect(page.locator('#main-nav')).toHaveCount(0);
 	await menu.click();
-	await expect(menu).toHaveAttribute('aria-expanded', 'true');
+	await expect(menu).toHaveAttribute('aria-current', 'page');
 	await expect(nav).toBeVisible();
-	await noOverflow('drawer');
+	await noOverflow('projects');
 	await nav.getByTestId('project-item').getByRole('button', { name: 'Küche', exact: true }).first().click();
-	await expect(nav).toBeHidden();
 	await expect(page.getByTestId('task-heading')).toHaveText('Küche');
+	await expect(menu).toHaveAttribute('aria-current', 'page');
 	await expect(page.getByTestId('fab')).toBeVisible();
 
 	// Task rows stay inside the viewport, including the row menu.
@@ -1272,34 +1264,42 @@ test('mobile 390px: navigation drawer, board and no horizontal page scroll', asy
 	await expect(page.getByTestId('board')).toBeVisible();
 	await expect(page.getByTestId('board-lane').first()).toBeVisible();
 	await noOverflow('board');
-	await page.getByTestId('project-comments-open').click();
-	await expect(page.getByTestId('project-comments-dialog')).toBeVisible();
-	await noOverflow('project comments');
-	await closeDialogs();
+	await page.getByTestId('project-tab-chat').click();
+	await expect(page.getByTestId('project-chat')).toBeVisible();
+	await noOverflow('project chat');
+	await page.getByTestId('project-tab-tasks').click();
+	await expect(page.getByTestId('board')).toBeVisible();
 	const scroller = await page.getByTestId('board').evaluate((e) => ({ sw: e.scrollWidth, cw: e.clientWidth, snap: getComputedStyle(e).scrollSnapType }));
 	expect(scroller.sw).toBeGreaterThan(scroller.cw);
 	expect(scroller.snap).toContain('x');
 	if (process.env.BOARD_SHOTS) await page.screenshot({ path: `${process.env.BOARD_SHOTS}/board-mobil.png` });
 	await setView('Liste');
 
-	// Bottom navigation reaches the main views directly.
-	const bottom = page.getByRole('navigation', { name: 'Hauptnavigation' });
+	// The tab bar reaches the areas directly; the task segments sit on "Aufgaben".
 	await expect(bottom).toBeVisible();
-	for (const view of ['Heute', 'Anstehend', 'Suche']) {
-		await bottom.getByRole('button', { name: view, exact: true }).click();
-		await expect(page.getByTestId('view-heading')).toBeVisible();
-		await page.waitForTimeout(300);
+	for (const view of ['Aufgaben', 'Suche', 'Projekte']) {
+		// "Projekte" may carry "n neu" (unread chat messages), the name then starts with the number.
+		await bottom.getByRole('button', { name: new RegExp(`^(\\d+ neu )?${view}$`) }).click();
+		await expect(page.getByTestId('view-heading')).toHaveText(view);
+		await waitForStableVisuals(page);
 		await noOverflow(view);
 	}
-	// Drawer: Teams is a main entry; Agenten, Aktivität and Konto live under "Mehr" (which stays open while one of them is shown).
-	for (const view of ['Teams', 'Agenten', 'Aktivität', 'Einstellungen']) {
-		await menu.click();
-		const target = nav.getByRole('button', { name: view, exact: true });
-		if (!(await target.isVisible())) await nav.getByRole('button', { name: 'Mehr', exact: true }).click();
-		await target.click();
-		await expect(nav).toBeHidden();
-		await expect(page.getByTestId('view-heading')).toBeVisible();
-		await page.waitForTimeout(300);
+	await bottom.getByRole('button', { name: 'Aufgaben', exact: true }).click();
+	for (const segment of ['Anstehend', 'Als Nächstes', 'Eingang']) {
+		await page.getByRole('tab', { name: new RegExp(`^${segment}`) }).click();
+		await expect(page.getByRole('tab', { name: new RegExp(`^${segment}`) })).toHaveAttribute('aria-selected', 'true');
+		await noOverflow(segment);
+	}
+	// Teams, Agenten (settings) and Aktivität ("Weitere Ansichten") are reachable without a drawer.
+	for (const [view, open] of [
+		['Teams & Freigaben', async () => { await page.getByTestId('account-menu').click(); await page.getByTestId('settings-link-teams').click(); }],
+		['Agenten-Zugriff', async () => { await page.getByTestId('account-menu').click(); await page.getByTestId('settings-link-agenten-zugriff').click(); }],
+		['Aktivität', async () => { await bottom.getByRole('button', { name: /^Für dich/ }).click(); await page.getByRole('navigation', { name: 'Weitere Ansichten' }).getByRole('link', { name: 'Aktivität' }).click(); }],
+		['Einstellungen', async () => { await page.getByTestId('account-menu').click(); }]
+	] as const) {
+		await open();
+		await expect(page.getByTestId('view-heading')).toHaveText(view);
+		await waitForStableVisuals(page);
 		await noOverflow(view);
 	}
 	await page.setViewportSize({ width: 1280, height: 720 });

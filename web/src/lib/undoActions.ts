@@ -1,6 +1,7 @@
 import { api, type Question, type Task } from './api.js';
 import type { TaskStatus } from './api.js';
 import { t, type MessageKey } from './i18n/index.js';
+import { bannerUntil } from './reviewUndo.js';
 import { liveRefresh } from './liveRefresh.js';
 import { attempt } from './notice.svelte.js';
 import { undoStack } from './undoStack.svelte.js';
@@ -12,7 +13,7 @@ export function offerReviewUndo(taskID: string, until: string | null | undefined
 	undoStack.offer({
 		key: `review:${taskID}`,
 		message: message ?? t('cc.review.decided'),
-		until,
+		until: bannerUntil(until),
 		inline: true,
 		run: async () => {
 			const ok = await attempt(() => api.undoReviewDecision(taskID));

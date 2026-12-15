@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Todolino Zusammenarbeit
-  version: 1.1.0
+  version: 1.2.0
   description: 'Etappe 2: Kommentare, Verlauf und Abnahmekriterien. Alle Ressourcen werden über ProjectAccess geprüft;
     Fremdes ist 404. Verschachtelte Ressourcen müssen zur Aufgabe gehören. Texte werden außen getrimmt und dürfen
     danach 1–10000 Zeichen enthalten. Jede erfolgreiche Mutation erzeugt atomar ein Ereignis; Konflikte und Idempotenzwiederholungen
@@ -223,6 +223,43 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/Version'
+  /v1/tasks/{taskID}/comments/{resourceID}/reactions/{reaction}:
+    parameters:
+      - {name: taskID, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: resourceID, in: path, required: true, schema: {type: string, format: uuid}, description: Nachricht (Kommentar)}
+      - {name: reaction, in: path, required: true, schema: {type: string, enum: [received, forwarded, working, done]}, description: 'angekommen, weitergegeben (note = an wen, Pflicht), wird bearbeitet, erledigt'}
+    put:
+      summary: Reaktion setzen (Karte 8727B0D2)
+      description: 'Eine reine Eingangsbestätigung ist eine Reaktion an der Nachricht, keine Antwort. Pro Handelnde und Art gibt es eine Reaktion; erneutes Setzen ändert nur den Hinweis. Braucht Kommentarrecht an der Aufgabe. Antwort: alle Reaktionen der Nachricht. Fehler: invalid_reaction, note_required (weitergegeben ohne Hinweis), invalid_note (über 200 Zeichen), comment_not_found.'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note: {type: string, maxLength: 200, description: 'Kurzer Hinweis für die Blase; bei weitergegeben: an wen.'}
+      responses:
+        '200':
+          description: Alle Reaktionen der Nachricht
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Reaction'}
+        '400': {description: invalid_reaction, note_required oder invalid_note, content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '404': {description: Aufgabe oder Nachricht fehlt oder ist fremd, content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+    delete:
+      summary: Eigene Reaktion zurücknehmen
+      responses:
+        '200':
+          description: Verbleibende Reaktionen der Nachricht
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Reaction'}
+        '404': {description: Aufgabe oder Nachricht fehlt oder ist fremd, content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
   /v1/tasks/{taskID}/acceptance-criteria:
     parameters:
     - name: taskID
@@ -476,6 +513,16 @@ components:
       name: todo_session
       description: Schreibzugriffe benötigen JSON und einen erlaubten Origin, falls vorhanden.
   schemas:
+    Reaction:
+      type: object
+      required: [kind, actorKind]
+      properties:
+        kind: {type: string, enum: [received, forwarded, working, done]}
+        actorKind: {type: string, enum: [person, agent, server]}
+        actorID: {type: string, format: uuid, nullable: true, description: 'Nur bei Personen.'}
+        actorName: {type: string, nullable: true, description: 'Anzeigename der Person oder agentName; fehlt beim Server.'}
+        note: {type: string, nullable: true, description: 'Bei forwarded: an wen.'}
+        createdAt: {type: string, format: date-time, nullable: true}
     Comment:
       type: object
       required:
@@ -510,6 +557,11 @@ components:
         createdAt: {type: string, format: date-time, nullable: true, description: 'Fehlt bei Nachrichten vor der Migration.'}
         kind: {type: string, enum: [attachment], nullable: true, description: 'attachment = Eintrag zu einem Upload einer Person (body = Dateiname); sonst fehlt das Feld.'}
         attachmentID: {type: string, format: uuid, nullable: true}
+        reactions:
+          type: array
+          nullable: true
+          description: 'Kleine Marken an der Nachricht (Karte 8727B0D2); fehlt ohne Reaktionen. Die Übergabe des Server-Assistenten an das Brain ist eine Reaktion forwarded (actorKind server, note Brain).'
+          items: {$ref: '#/components/schemas/Reaction'}
         assistantState: {type: string, enum: [pending, answered, brain], nullable: true, description: 'Nur bei Nachrichten von Personen, wenn der Server-Assistent eingerichtet ist (ADR 0049): pending = der Server antwortet gerade (schon in der Antwort auf POST), answered = Server hat geantwortet, brain = weitergegeben (unklar, Monatslimit erreicht oder Fehler). Nur in freigegebenen Projekten; ohne Freigabe fehlt das Feld (f-b9ea9a80 B9). Auch in MCP list_comments. Sonst fehlt das Feld.'}
         attachments:
           type: array

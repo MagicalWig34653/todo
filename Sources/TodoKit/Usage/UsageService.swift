@@ -84,10 +84,6 @@ struct UsageService: Sendable {
             guard let s = o[key]?.string else { throw invalid(key) }
             return s
         }
-        func optionalString(_ key: String) throws -> String? {
-            guard let v = o[key], !v.isNull else { return nil }
-            return try string(key)
-        }
         // Token counts exceed 32 bit: own whole-number check with the contract's limits (not the generic intArgument).
         func optionalCount(_ key: String, max: Double) throws -> Int64? {
             guard let v = o[key], !v.isNull else { return nil }
@@ -114,12 +110,12 @@ struct UsageService: Sendable {
             guard case .bool(let b) = v else { throw invalid("subagent") }
             r.subagent = b
         }
-        r.rawProjectID = try optionalString("projectID")
+        r.rawProjectID = try optionalString(value, "projectID")
         if let raw = r.rawProjectID {
             guard let id = UUID(uuidString: raw) else { throw invalid("projectID") }
             r.projectID = id
         }
-        r.repository = try optionalString("repository")
+        r.repository = try optionalString(value, "repository")
         if let raw = r.repository {
             guard raw.count <= 300 else { throw invalid("repository") }
             r.repositoryKey = try RepositoryKey.normalize(raw)
@@ -192,16 +188,16 @@ struct UsageService: Sendable {
                     fresh.append(row); result.append(row)
                 }
             }
-            for start in stride(from: 0, to: fresh.count, by: 100) {
-                try await Array(fresh[start..<min(start + 100, fresh.count)]).create(on: tx)
+            for chunk in fresh.chunked(into: 100) {
+                try await chunk.create(on: tx)
             }
             // Over the cap the oldest days go first, so the collector is never blocked.
             let excess = fresh.isEmpty ? 0 : try await UsageDaily.query(on: tx).filter(\.$userID == uid).count() - cap
             if excess > 0 {
                 let oldest = try await UsageDaily.query(on: tx).filter(\.$userID == uid)
                     .sort(\.$day).sort(\.$id).limit(excess).all(\.$id)
-                for start in stride(from: 0, to: oldest.count, by: 500) {
-                    try await UsageDaily.query(on: tx).filter(\.$id ~~ Array(oldest[start..<min(start + 500, oldest.count)])).delete()
+                for chunk in oldest.chunked(into: 500) {
+                    try await UsageDaily.query(on: tx).filter(\.$id ~~ chunk).delete()
                 }
             }
             return (result, updated)

@@ -36,12 +36,6 @@ export function markOf(m: Map<string, Mark>, ids: Iterable<string>): Mark {
 	return out;
 }
 
-/** Whole account. */
-export const totalMark = (s: Source): Mark => {
-	const m = attentionByProject(s);
-	return markOf(m, m.keys());
-};
-
 /**
  * What the mark shows: a red part with the blocking ones and a quiet part with the rest, so a red number never stands for
  * more than what blocks (acceptance round 1). The quiet icon says what waits: questions, reviews or both.

@@ -6,7 +6,6 @@ const BOOTSTRAP_TOKEN = process.env.BOOTSTRAP_TOKEN ?? 'dev-bootstrap-only';
 test.describe.configure({ mode: 'serial' });
 let page: Page;
 const json = { headers: { 'Content-Type': 'application/json' } };
-const inNav = () => page.evaluate(() => !!document.activeElement?.closest('#main-nav'));
 
 test.beforeAll(async ({ browser }) => {
 	test.skip(browser.browserType().name() !== 'chromium', 'passkey needs the Chromium CDP virtual authenticator');
@@ -26,24 +25,16 @@ test.afterAll(async () => {
 	await page?.context().close();
 });
 
-test('mobile drawer: focus moves in, is trapped, Escape closes and focus returns', async () => {
-	const opener = page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: 'Menü' });
-	await opener.focus();
+test('phone: no drawer; the tab bar is reachable with the keyboard and marks the area (UX step 3)', async () => {
+	await page.goto('/for-you');
+	await expect(page.locator('#main-nav')).toHaveCount(0);
+	const tabs = page.getByRole('navigation', { name: 'Hauptnavigation' });
+	const projects = tabs.getByRole('button', { name: 'Projekte' });
+	await projects.focus();
 	await page.keyboard.press('Enter');
-	const nav = page.locator('#main-nav');
-	await expect(nav).toHaveAttribute('role', 'dialog');
-	await expect(nav).toHaveAttribute('aria-modal', 'true');
-	await expect.poll(inNav).toBe(true);
-	for (let i = 0; i < 40; i++) {
-		await page.keyboard.press('Tab');
-		expect(await inNav()).toBe(true);
-	}
-	await page.keyboard.press('Shift+Tab');
-	expect(await inNav()).toBe(true);
-	expect(await page.evaluate(() => !!document.querySelector('main')?.closest('[inert]'))).toBe(true);
-	await page.keyboard.press('Escape');
-	await expect(nav).toBeHidden();
-	await expect(opener).toBeFocused();
+	await expect(page).toHaveURL(/\/projects$/);
+	await expect(projects).toHaveAttribute('aria-current', 'page');
+	await expect(tabs.getByRole('button', { name: /Für dich/ })).not.toHaveAttribute('aria-current', 'page');
 });
 
 test('error from a sharing action is visible inside the open dialog', async () => {
@@ -77,15 +68,6 @@ test('reloading a project page shows a skeleton, never "nicht gefunden"', async 
 	await expect(page.getByTestId('project-loading')).toHaveCount(0);
 	await expect(page.getByTestId('not-found')).toHaveCount(0);
 	await page.unroute(/\/v1\/projects(\?.*)?$/);
-});
-
-test('"Mehr" can be closed on its own pages', async () => {
-	await page.setViewportSize({ width: 1200, height: 800 });
-	await page.goto('/agents');
-	const more = page.getByRole('navigation', { name: 'Seitenleiste' }).getByRole('button', { name: 'Mehr' });
-	await expect(more).toHaveAttribute('aria-expanded', 'true');
-	await more.click();
-	await expect(more).toHaveAttribute('aria-expanded', 'false');
 });
 
 test('overview tabs: arrow keys, Home and End move between sections', async () => {

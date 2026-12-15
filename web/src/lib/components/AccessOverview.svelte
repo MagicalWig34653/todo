@@ -9,12 +9,10 @@
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
-	import Avatar from './app/Avatar.svelte';
-	import PageHeader from './app/PageHeader.svelte';
 	import type { ProjectGrant } from '#lib/api.js';
 
 	/** Account > "Berechtigungen & Zugriff": one place for teams, shared projects, invitations, apps/agents and sign-in. */
-	let { onnav }: { onnav: (target: 'teams' | 'agents' | 'general' | 'project', projectID?: string) => void } = $props();
+	let { onopen, onproject }: { onopen: (area: string) => void; onproject: (projectID: string) => void } = $props();
 
 	let oauth = $state<OAuthGrant[]>([]);
 	let devices = $state<RunnerDevice[]>([]);
@@ -68,26 +66,13 @@
 		</div>
 	{/if}
 
-	<div class="bg-card flex flex-col gap-2 rounded-xl border p-4 shadow-card sm:p-5" data-testid="access-teams">
-		<div class="flex items-center gap-2">
-			<h3 class="flex-1 text-base font-semibold">{t('access.teams')}</h3>
-			<Button size="sm" variant="outline" onclick={() => onnav('teams')}>{t('access.teams.manage')}</Button>
-		</div>
-		{#if workspace.teams.length === 0}<p class="text-muted-foreground text-sm">{t('access.teams.empty')}</p>{/if}
-		<ul class="flex flex-col gap-1.5">
-			{#each workspace.teams as team (team.id)}
-				<li class="flex items-center gap-2 text-sm"><Avatar name={team.name} team size="sm" /><span class="flex-1 truncate">{team.name}</span>{#if team.founderID === auth.user?.id}<Badge>{t('teams.founder')}</Badge>{/if}</li>
-			{/each}
-		</ul>
-	</div>
-
 	<div class="bg-card flex flex-col gap-2 rounded-xl border p-4 shadow-card sm:p-5" data-testid="access-shared-with-me">
 		<h3 class="text-base font-semibold">{t('access.sharedWithMe')}</h3>
 		{#if incoming.length === 0}<p class="text-muted-foreground text-sm">{t('access.sharedWithMe.empty')}</p>{/if}
 		<ul class="flex flex-col gap-1.5">
 			{#each incoming as p (p.id)}
 				<li class="flex flex-wrap items-center gap-2 text-sm" data-testid="access-incoming">
-					<button type="button" class="text-ui-accent-ink min-w-0 flex-1 truncate text-left underline underline-offset-2" onclick={() => onnav('project', p.id)}>{p.name}</button>
+					<button type="button" class="text-ui-accent-ink min-w-0 flex-1 truncate text-left underline underline-offset-2" onclick={() => onproject(p.id)}>{p.name}</button>
 					{#if p.ownerName}<span class="text-muted-foreground text-xs">{t('access.sharedWithMe.from', { name: p.ownerName })}</span>{/if}
 					<Badge variant="accent" title={t(`access.roleHelp.${roleOf(p)}` as MessageKey)}>{t(`sharing.role.${roleOf(p)}` as MessageKey)}</Badge>
 				</li>
@@ -102,7 +87,7 @@
 		<ul class="flex flex-col gap-1.5">
 			{#each outgoing as o (o.project.id)}
 				<li class="flex flex-wrap items-center gap-2 text-sm" data-testid="access-outgoing">
-					<button type="button" class="text-ui-accent-ink min-w-0 flex-1 basis-40 truncate text-left underline underline-offset-2" onclick={() => onnav('project', o.project.id)}>{o.project.name}</button>
+					<button type="button" class="text-ui-accent-ink min-w-0 flex-1 basis-40 truncate text-left underline underline-offset-2" onclick={() => onproject(o.project.id)}>{o.project.name}</button>
 					<span class="text-muted-foreground basis-full text-xs sm:basis-auto">{t('access.sharedByMe.who', { names: names(o.grants).join(', ') })}</span>
 				</li>
 			{/each}
@@ -114,11 +99,11 @@
 		<p class="text-muted-foreground text-xs">{t('access.apps.hint')}</p>
 		<div class="flex flex-wrap items-center gap-2 text-sm">
 			<span class="flex-1">{t('access.apps.oauth')}: <strong>{activeOAuth.length === 0 ? t('access.apps.none') : t('access.apps.oauthCount', { count: activeOAuth.length })}</strong></span>
-			<Button size="sm" variant="outline" onclick={() => onnav('general')}>{t('access.apps.manageOauth')}</Button>
+			<Button size="sm" variant="outline" onclick={() => onopen('verbindungen')}>{t('access.apps.manageOauth')}</Button>
 		</div>
 		<div class="flex flex-wrap items-center gap-2 text-sm">
 			<span class="flex-1">{t('access.apps.runners')}: <strong>{activeDevices.length === 0 ? t('access.apps.none') : t('access.apps.runnersCount', { count: activeDevices.length })}</strong></span>
-			<Button size="sm" variant="outline" onclick={() => onnav('agents')}>{t('access.apps.manageRunners')}</Button>
+			<Button size="sm" variant="outline" onclick={() => onopen('agenten')}>{t('access.apps.manageRunners')}</Button>
 		</div>
 	</div>
 
@@ -126,7 +111,7 @@
 		<h3 class="text-base font-semibold">{t('access.security')}</h3>
 		<div class="flex flex-wrap items-center gap-2 text-sm">
 			<span class="flex-1">{t('access.security.passkeys')}: <strong>{activePasskeys.length}</strong> · {t('access.security.sessions')}: <strong>{sessions.length}</strong></span>
-			<Button size="sm" variant="outline" onclick={() => onnav('general')}>{t('access.security.manage')}</Button>
+			<Button size="sm" variant="outline" onclick={() => onopen('anmeldung')}>{t('access.security.manage')}</Button>
 		</div>
 	</div>
 </section>

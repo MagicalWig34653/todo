@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { waitForStableVisuals } from './support/visuals';
 
 // Needs a fresh backend database (bootstrap happens here). Run on its own:
 //   E2E_BASE_URL=... npx playwright test e2e/settings-hub.spec.ts --project=chromium
@@ -25,7 +26,7 @@ const shot = async (page: Page, name: string) => {
 		if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
 		window.scrollTo(0, 0);
 	});
-	await page.waitForTimeout(300);
+	await waitForStableVisuals(page);
 	await page.screenshot({ path: `${SHOTS}/${name}.png` });
 };
 async function noOverflow(page: Page, label: string) {
@@ -59,43 +60,40 @@ test.afterAll(async () => {
 	await member?.context().close();
 });
 
-test('hub: reachable from the user menu, groups and one description per entry', async () => {
+test('hub: the account opens it in one click, groups and one description per entry', async () => {
 	await admin.getByTestId('account-menu').click();
-	await panelInViewport(admin, 'Kontomenü');
-	await shot(admin, 'benutzermenue');
-	await admin.getByTestId('menu-settings').click();
 	await expect(admin).toHaveURL(/\/settings$/);
+	await shot(admin, 'benutzermenue');
 	await expect(admin.getByTestId('view-heading')).toHaveText('Einstellungen');
 	const nav = admin.getByRole('navigation', { name: 'Einstellungsbereiche' });
-	for (const group of ['Profil', 'Sicherheit', 'Darstellung', 'Benachrichtigungen & E-Mail', 'Berechtigungen & Zugriff', 'Verbundene Apps & Agenten', 'Daten & Datenschutz', 'Verwaltung']) {
+	for (const group of ['Dein Konto', 'Verwaltung']) {
 		await expect(nav.getByRole('heading', { name: group, exact: true })).toBeVisible();
 	}
 	// Landing: every visible entry has a card with its description line.
 	const cards = admin.getByTestId('settings-landing').getByRole('link');
 	// One card per navigation entry (the count follows settingsNav instead of a hard-coded number).
 	await expect(cards).toHaveCount(await nav.locator('[data-testid^="settings-link-"]').count());
-	expect(await cards.count()).toBeGreaterThan(20);
-	await expect(admin.getByTestId('settings-card-passkeys')).toContainText('Mit welchen Geräten und Schlüsseln du dich anmeldest.');
+	await expect(cards).toHaveCount(10);
+	await expect(admin.getByTestId('settings-card-anmeldung')).toContainText('Passkeys und Wiederherstellung.');
 	await shot(admin, 'einstellungen');
-	await nav.getByRole('link', { name: 'Passkeys' }).click();
-	await expect(admin).toHaveURL(/\/settings\/passkeys$/);
+	await nav.getByRole('link', { name: 'Anmeldung' }).click();
+	await expect(admin).toHaveURL(/\/settings\/sign-in$/);
 	await expect(admin.getByTestId('passkey-item')).toHaveCount(1);
-	await expect(nav.getByRole('link', { name: 'Passkeys' })).toHaveAttribute('aria-current', 'page');
-	// Own pages still work: appearance, notifications, email, permissions, connected apps.
-	for (const [id, testid] of [['darstellung', 'appearance'], ['benachrichtigungen', 'notify-settings'], ['email', 'email-settings'], ['verbindungen', 'oauth-grants']] as const) {
-		await admin.getByTestId(`settings-link-${id}`).click();
-		await expect(admin.getByTestId(testid)).toBeVisible();
-	}
-	await admin.getByTestId('settings-link-berechtigungen').click();
-	await expect(admin.getByTestId('view-heading')).toHaveText('Berechtigungen & Zugriff');
-	await admin.getByTestId('settings-link-runner').click();
-	await expect(admin.getByTestId('runner-count')).toBeVisible();
+	await expect(nav.getByRole('link', { name: 'Anmeldung' })).toHaveAttribute('aria-current', 'page');
+	// The former pages still work as sections: appearance, notifications, email, connected apps, permissions, runners.
+	await admin.getByTestId('settings-link-darstellung').click();
+	for (const testid of ['appearance', 'notify-settings', 'email-settings']) await expect(admin.getByTestId(testid)).toBeVisible();
+	await admin.getByTestId('settings-link-teams').click();
+	await expect(admin.getByTestId('access-overview')).toBeVisible();
+	await admin.getByTestId('settings-link-agenten-zugriff').click();
+	await expect(admin.getByTestId('oauth-grants')).toBeVisible();
+	await expect(admin.getByRole('heading', { name: 'Runner koppeln' })).toBeVisible();
 });
 
 test('settings search finds entries by keyword', async () => {
 	await admin.goto('/settings');
 	await admin.getByTestId('settings-search').fill('smtp');
-	await expect(admin.getByTestId('settings-search-results').getByRole('link', { name: 'E-Mail-Server' })).toBeVisible();
+	await expect(admin.getByTestId('settings-search-results').getByRole('link', { name: /^E-Mail-Server/ })).toBeVisible();
 	await admin.getByTestId('settings-search').fill('zzzz');
 	await expect(admin.getByTestId('settings-search-results')).toContainText('Keine passende Einstellung');
 });
@@ -104,7 +102,7 @@ test('old /konto paths redirect to the hub', async () => {
 	await admin.goto('/konto');
 	await expect(admin).toHaveURL(/\/settings$/);
 	await admin.goto('/konto/berechtigungen');
-	await expect(admin).toHaveURL(/\/settings\/permissions$/);
+	await expect(admin).toHaveURL(/\/settings\/teams#permissions$/);
 	await admin.goto('/konto/verwaltung');
 	await expect(admin).toHaveURL(/\/settings\/admin-accounts$/);
 	await expect(admin.getByTestId('recovery-issue')).toBeVisible();
@@ -112,42 +110,37 @@ test('old /konto paths redirect to the hub', async () => {
 	await expect(admin.getByTestId('settings-notfound')).toBeVisible();
 });
 
-test('theme switch in the user menu', async () => {
+test('theme switch in Einstellungen › Darstellung (the account popover is gone, UX concept §4)', async () => {
 	await admin.getByTestId('account-menu').click();
-	await admin.getByTestId('theme-dark').click();
+	await admin.getByTestId('settings-link-darstellung').click();
+	await admin.getByTestId('mode-dark').click();
 	await expect(admin.locator('html')).toHaveClass(/dark/);
-	await expect(admin.getByTestId('theme-dark')).toHaveAttribute('aria-pressed', 'true');
+	await expect(admin.getByTestId('mode-dark')).toHaveAttribute('aria-checked', 'true');
 	await shot(admin, 'benutzermenue-dunkel');
-	await admin.keyboard.press('Escape');
 	await admin.goto('/help/claude-code');
 	await expect(admin.getByTestId('claude-origin')).toBeVisible();
 	await shot(admin, 'claude-code-verbinden-dunkel');
-	await admin.getByTestId('account-menu').click();
-	await admin.getByTestId('theme-light').click();
+	await admin.goto('/settings/appearance');
+	await admin.getByTestId('mode-light').click();
 	await expect(admin.locator('html')).not.toHaveClass(/dark/);
-	await admin.keyboard.press('Escape');
 });
 
-test('help menu lists the help pages and external links', async () => {
-	await admin.goto('/today');
-	await admin.getByTestId('help-menu').click();
-	await panelInViewport(admin, 'Hilfemenü');
-	for (const name of ['Erste Schritte', 'Tastaturkürzel', 'Claude Code verbinden', 'Agentenhandbuch', 'Über Todolino']) {
-		await expect(admin.getByRole('dialog', { name: 'Hilfemenü' }).getByRole('button', { name })).toBeVisible();
-	}
-	const dialog = admin.getByRole('dialog', { name: 'Hilfemenü' });
-	await expect(dialog.getByRole('link', { name: 'Problem melden' })).toHaveAttribute('href', 'https://github.com/MagicalWig34653/todo/issues');
-	await expect(dialog.getByRole('link', { name: 'Dokumentation' })).toHaveAttribute('href', 'https://magicalwig34653.github.io/todo/');
-	await shot(admin, 'hilfemenue');
-	await dialog.getByRole('button', { name: 'Erste Schritte' }).click();
-	await expect(admin).toHaveURL(/\/help\/getting-started$/);
+test('help is a group of the settings (UX step 3), reached from the account', async () => {
+	await admin.goto('/tasks');
+	await admin.getByTestId('account-menu').locator('visible=true').first().click();
+	await admin.getByTestId('settings-link-hilfe').click();
+	await expect(admin).toHaveURL(/\/settings\/help$/);
 	await expect(admin.getByTestId('help-start')).toBeVisible();
+	const group = admin.getByTestId('settings-jump');
+	for (const name of ['Erste Schritte', 'Tastaturkürzel', 'Agentenhandbuch', 'Über Todolino']) await expect(group.getByRole('link', { name })).toBeVisible();
+	await shot(admin, 'hilfe-in-einstellungen');
 });
 
 test('keyboard shortcuts page and the ? overlay', async () => {
 	await admin.goto('/help/shortcuts');
+	await expect(admin).toHaveURL(/\/settings\/help#shortcuts$/);
 	await expect(admin.getByTestId('shortcut-list')).toContainText('Aufgabe schnell hinzufügen');
-	await admin.goto('/today');
+	await admin.goto('/tasks');
 	await expect(admin.getByTestId('view-heading')).toBeVisible();
 	await admin.keyboard.press('?');
 	await expect(admin.getByTestId('shortcuts-overlay')).toBeVisible();
@@ -158,6 +151,7 @@ test('keyboard shortcuts page and the ? overlay', async () => {
 
 test('Claude Code page shows the real origin, /mcp and checks the connection', async () => {
 	await admin.goto('/help/claude-code');
+	await expect(admin).toHaveURL(/\/settings\/agent-access#mcp$/);
 	await expect(admin.getByTestId('claude-origin')).toHaveText(origin);
 	await expect(admin.getByTestId('claude-cmd-marketplace')).toHaveText('/plugin marketplace add MagicalWig34653/todo');
 	await expect(admin.getByTestId('claude-cmd-install')).toHaveText('/plugin install todolino@todolino');
@@ -182,10 +176,10 @@ test('agent manual and about page', async () => {
 	await expect(admin.getByTestId('about-origin')).toHaveText(origin);
 	await expect(admin.getByRole('link', { name: 'Problem melden (GitHub)' })).toHaveAttribute('href', /github\.com\/MagicalWig34653\/todo\/issues/);
 	await admin.goto('/help');
-	await expect(admin.getByTestId('help-landing').getByRole('link')).toHaveCount(5);
+	await expect(admin).toHaveURL(/\/settings\/help#getting-started$/);
 	await shot(admin, 'hilfe');
 	await admin.goto('/help/gibt-es-nicht');
-	await expect(admin.getByTestId('help-notfound')).toBeVisible();
+	await expect(admin.getByTestId('settings-notfound')).toBeVisible();
 });
 
 test('administration: invitation, system status, honest gaps', async () => {
@@ -202,13 +196,12 @@ test('administration: invitation, system status, honest gaps', async () => {
 	await admin.locator(`[data-testid=invite-row][data-id="${secondID}"]`).getByTestId('invite-withdraw').click();
 	await expect(admin.getByTestId('invite-info')).toHaveText('Die Einladung wurde zurückgezogen.');
 	await expect(admin.getByTestId('invite-row')).toHaveCount(1);
-	await admin.getByTestId('settings-link-verwaltung-system').click();
+	await admin.getByTestId('settings-link-verwaltung-server').click();
 	await expect(admin.getByTestId('admin-system-status')).toHaveText('bereit');
-	await admin.getByTestId('settings-link-verwaltung-mail').click();
+	await admin.getByTestId('settings-link-verwaltung-zustellung').click();
 	await expect(admin.getByTestId('server-settings-mail')).toBeVisible();
-	await admin.getByTestId('settings-link-verwaltung-push').click();
 	await expect(admin.getByTestId('server-settings-push')).toBeVisible();
-	await admin.getByTestId('settings-link-verwaltung-speicher').click();
+	await admin.getByTestId('settings-link-verwaltung-regeln').click();
 	await expect(admin.getByTestId('server-settings-attachments')).toBeVisible();
 	await shot(admin, 'verwaltung');
 	await admin.getByTestId('settings-link-verwaltung-konten').click();
@@ -229,9 +222,7 @@ test('administration: invitation, system status, honest gaps', async () => {
 
 test('non-admins see no administration, neither in menu, hub nor by URL', async () => {
 	await member.getByTestId('account-menu').click();
-	await expect(member.getByTestId('menu-settings')).toBeVisible();
-	await expect(member.getByTestId('menu-admin')).toHaveCount(0);
-	await member.keyboard.press('Escape');
+	await expect(member).toHaveURL(/\/settings$/);
 	await member.goto('/settings');
 	await expect(member.getByRole('navigation', { name: 'Einstellungsbereiche' }).getByRole('heading', { name: 'Verwaltung' })).toHaveCount(0);
 	// Members get the same cards as the navigation lists for them, and none of the administration entries.
@@ -251,33 +242,30 @@ test('mobile 390px: list then detail, menus inside the viewport, no horizontal s
 	// List screen: entries with descriptions, no content column yet.
 	await expect(member.getByTestId('settings-nav')).toBeVisible();
 	await expect(member.getByTestId('settings-content')).toBeHidden();
-	await expect(member.getByTestId('settings-link-passkeys')).toContainText('Mit welchen Geräten');
+	await expect(member.getByTestId('settings-link-anmeldung')).toContainText('Passkeys und Wiederherstellung');
 	await noOverflow(member, 'settings list');
 	await shot(member, 'einstellungen-mobil');
-	await member.getByTestId('settings-link-passkeys').click();
-	await expect(member).toHaveURL(/\/settings\/passkeys$/);
+	await member.getByTestId('settings-link-anmeldung').click();
+	await expect(member).toHaveURL(/\/settings\/sign-in$/);
 	await expect(member.getByTestId('settings-nav')).toBeHidden();
 	await expect(member.getByTestId('passkey-item')).toHaveCount(1);
-	await noOverflow(member, 'passkeys');
+	await noOverflow(member, 'sign-in');
 	await member.getByTestId('settings-back').click();
 	await expect(member).toHaveURL(/\/settings$/);
-	await member.getByTestId('settings-link-mcp').click();
+	await member.getByTestId('settings-link-agenten-zugriff').click();
 	await expect(member.getByTestId('claude-cmd-mcp')).toBeVisible();
 	await noOverflow(member, 'claude code');
 	await shot(member, 'claude-code-mobil');
+	// Phone: the header keeps "+" and the avatar (UX step 1); the avatar opens the settings, help is a group there (step 3).
 	await member.getByTestId('account-menu').click();
-	await panelInViewport(member, 'Kontomenü');
-	await member.keyboard.press('Escape');
-	// Phone: the header keeps "+" and the avatar (UX step 1); help is in the account menu.
-	await expect(member.getByTestId('help-menu')).toBeHidden();
-	await member.getByTestId('account-menu').click();
-	await member.getByTestId('menu-help').click();
-	await expect(member).toHaveURL(/\/help$/);
-	await member.goto('/help');
-	await expect(member.getByTestId('help-nav')).toBeVisible();
-	await expect(member.getByTestId('help-content')).toBeHidden();
-	await noOverflow(member, 'help list');
-	await member.getByTestId('help-link-ueber').click();
+	await expect(member).toHaveURL(/\/settings$/);
+	await member.getByTestId('settings-link-hilfe').click();
+	await expect(member).toHaveURL(/\/settings\/help$/);
+	await expect(member.getByTestId('help-start')).toBeVisible();
+	await member.goto('/settings');
+	await expect(member.getByTestId('settings-link-hilfe')).toBeVisible();
+	await noOverflow(member, 'settings list with help');
+	await member.getByTestId('settings-link-hilfe').click();
 	await expect(member.getByTestId('about')).toBeVisible();
 	await noOverflow(member, 'about');
 });

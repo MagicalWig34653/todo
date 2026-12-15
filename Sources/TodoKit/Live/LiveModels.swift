@@ -62,7 +62,7 @@ struct LiveEventMiddleware<M: Fluent.Model>: AsyncModelMiddleware {
 
 func registerLiveMiddleware(_ app: Application) {
     func use<M: Fluent.Model>(_ type: M.Type) { app.databases.middleware.use(LiveEventMiddleware<M>()) }
-    use(TaskComment.self); use(ActivityEvent.self); use(AcceptanceCriterion.self)
+    use(TaskComment.self); use(CommentReaction.self); use(ActivityEvent.self); use(AcceptanceCriterion.self)
     use(TaskWorkflow.self); use(TaskQuestion.self); use(TaskReview.self); use(TaskProgressNote.self)
     use(BuildArtifact.self); use(ProjectAgentBrief.self); use(Attachment.self)
     use(AgentJob.self); use(AgentQuestion.self); use(AgentAnswer.self)
@@ -70,10 +70,12 @@ func registerLiveMiddleware(_ app: Application) {
     use(PlanningDependency.self); use(PlanningMilestone.self); use(PlanningMilestoneTask.self)
     use(UserPreferences.self); use(ActionRequest.self); use(SystemStatus.self)
     use(TaskLiveSession.self); use(TaskLiveEvent.self); use(SessionStatus.self)
-    use(SeatSnapshot.self); use(SeatVisibility.self); use(SeatWish.self)
+    use(SeatSnapshot.self); use(SeatVisibility.self); use(SeatAssignment.self); use(SeatWish.self)
     use(TaskPlan.self); use(TaskPipelineStep.self); use(TaskPipelineExecution.self)
     // Sharing: invitations, membership changes, team projects and grants must reach the other account's open views.
     use(Team.self); use(TeamMembership.self); use(ProjectGrant.self)
+    // Assistant over the runner (ADR 0051): questions, answers, job states and the access list refresh the open sidebar.
+    use(AssistantMessage.self); use(AssistantJob.self); use(AssistantAccess.self); use(AssistantAccessRequest.self)
     // Repository bindings and their sync state (bind, unbind, threshold, record_sync): the open repository line and sync chip follow them.
     use(ProjectRepositoryBinding.self)
 }

@@ -81,6 +81,9 @@
 	// What the choice reaches is computed by the server (one resolution for preview and checks).
 	$effect(() => {
 		const wanted = $state.snapshot(selection);
+		// A reloaded group or project list changes what the same choice reaches.
+		void groups;
+		void projects;
 		const current = latest.begin();
 		effective = null;
 		failed = false;

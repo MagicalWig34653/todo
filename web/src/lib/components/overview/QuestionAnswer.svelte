@@ -9,6 +9,7 @@
 	import ChatField from '../card/ChatField.svelte';
 	import Markdown from '../card/Markdown.svelte';
 	import OptionButtons from './OptionButtons.svelte';
+	import PhoneEntryButton from '../PhoneEntryButton.svelte';
 	import Responsibility from '../Responsibility.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -38,8 +39,10 @@
 		runner?: boolean;
 		/** `answered`: false after a refused answer (the card shows again, the notice says why). */
 		onanswered: (answered: boolean) => void | Promise<void>;
+		/** In a personal list the card leaves at once when it is handed to somebody else. */
+		handoverLeaves?: boolean;
 	}
-	let { createdAt, answeredAt, id, prompt, options, blocking = false, askedBy, context, size = 'sm', onopen, bare = false, projectID, assigneeID, assigneeName, runner = false, onanswered }: Props = $props();
+	let { createdAt, answeredAt, id, prompt, options, blocking = false, askedBy, context, size = 'sm', onopen, bare = false, projectID, assigneeID, assigneeName, runner = false, onanswered, handoverLeaves = false }: Props = $props();
 
 	let text = $state('');
 	let busy = $state(false);
@@ -77,12 +80,12 @@
 		<div class="min-w-0 flex-1">
 			{#if context}<p class="text-muted-foreground mb-0.5 text-xs">{context}</p>{/if}
 			{#if askedBy}<p class="text-muted-foreground text-xs">{t('cc.question.title', { who: askedBy })}{blocking ? ` · ${t('cc.question.blocking')}` : ''}</p>{/if}
-			<p class="text-muted-foreground text-xs"><Timestamp value={createdAt} label="time.asked" />{#if answeredAt} · <Timestamp value={answeredAt} label="time.answered" />{/if}</p>
+			<p class="text-muted-foreground text-xs"><Timestamp value={createdAt} label="time.asked" />{#if answeredAt}{' · '}<Timestamp value={answeredAt} label="time.answered" />{/if}</p>
 			<div class="min-w-0" data-testid="question-prompt"><Markdown text={prompt} ordered /></div>
 		</div>
 	</div>
 	{/if}
-	<Responsibility kind="question" {id} {projectID} {assigneeID} {assigneeName} {runner} onchanged={() => onanswered(true)} />
+	<Responsibility kind="question" {id} {projectID} {assigneeID} {assigneeName} {runner} leaveKey={handoverLeaves ? settleKey.question(id) : undefined} onchanged={() => onanswered(true)} />
 	{#if options.length > 0}
 		<OptionButtons {size} items={options.map((o) => ({ key: o, label: o }))} onpick={(o) => send(o)} disabled={busy} label={t('cc.question.pick')} testid="question-option" />
 	{/if}
@@ -95,6 +98,8 @@
 	>
 		<ChatField bind:value={text} enterSends={false} maxlength={10000} busy={busy} canSend={!!valid} onsend={() => send(text, true)} placeholder={options.length > 0 ? t('cc.question.ownAnswer') : t('cc.question.answerPlaceholder')} label={t('cc.question.answerLabel')} sendLabel={t('cc.question.send')} fieldTestid="question-answer" sendTestid="question-send" />
 	</form>
+	<!-- Card 18ADA170: a conversation about exactly this question. -->
+	<PhoneEntryButton variant="card" focus={{ kind: 'question', id }} />
 	{#if onopen}
 		<div class="-mx-2.5 -mb-2.5 flex border-t px-1.5 py-1">
 			<Button variant="ghost" size="sm" class="text-ui-accent-ink ml-auto max-w-full min-w-0 max-sm:w-full max-sm:justify-between" data-testid="card-open" onclick={onopen}><span class="min-w-0 truncate">{t('cc.card.open')}</span><ChevronRight class="size-4 shrink-0" aria-hidden="true" /></Button>

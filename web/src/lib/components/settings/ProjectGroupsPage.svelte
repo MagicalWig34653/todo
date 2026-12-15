@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { onMount, tick } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
+	import { ui } from '#lib/ui.svelte.js';
 	import { api, ApiError, type Project } from '#lib/api.js';
 	import { auth } from '#lib/auth.svelte.js';
 	import { projectLabels } from '#lib/brainMandate.js';
@@ -59,6 +60,16 @@
 	onMount(() => {
 		void init();
 	});
+	// Connections, mandate and groups share one page: what changed next door makes an open question outdated.
+	let seenTick = ui.accessTick;
+	$effect(() => {
+		if (ui.accessTick === seenTick) return;
+		seenTick = ui.accessTick;
+		untrack(() => {
+			pending = null;
+			void load().catch(() => undefined);
+		});
+	});
 
 	/** One request at a time; errors are shown, a vanished group or project reloads the lists. */
 	async function run(action: () => Promise<void>) {
@@ -90,6 +101,7 @@
 			await load();
 			message = t('projectGroups.created', { name: group.name });
 			edit(group);
+			ui.accessTick++;
 		});
 	}
 	function edit(g: ProjectGroup) {
@@ -130,6 +142,7 @@
 		close();
 		await load();
 		message = t('projectGroups.saved');
+		ui.accessTick++;
 		await tick();
 		listEl?.focus();
 	}
@@ -152,6 +165,7 @@
 				close();
 				await load();
 				message = t('projectGroups.deleted');
+				ui.accessTick++;
 				await tick();
 				listEl?.focus();
 			} else await store(g);

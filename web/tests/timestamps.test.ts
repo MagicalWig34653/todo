@@ -25,22 +25,28 @@ describe('audit timestamps', () => {
 
 	it('uses elapsed hours across the spring clock change', () => {
 		expect(relativeWhen('2026-03-29T00:30:00Z', new Date('2026-03-29T01:30:00Z'))).toBe('vor 1 Std.');
-		expect(formatTimestamp('2026-03-29T00:30:00Z')).toContain('01:30:00 GMT+1');
-		expect(formatTimestamp('2026-03-29T01:30:00Z')).toContain('03:30:00 GMT+2');
+		expect(formatTimestamp('2026-03-29T00:30:00Z')).toContain('01:30:00 MEZ');
+		expect(formatTimestamp('2026-03-29T01:30:00Z')).toContain('03:30:00 MESZ');
 	});
 
 	it('distinguishes the two 02:30 instants at the autumn clock change', () => {
 		const summer = formatTimestamp('2026-10-25T00:30:00Z');
 		const winter = formatTimestamp('2026-10-25T01:30:00Z');
 		expect(summer).toContain('25.10.2026');
-		expect(summer).toContain('02:30:00 GMT+2');
-		expect(winter).toContain('02:30:00 GMT+1');
+		expect(summer).toContain('02:30:00 MESZ');
+		expect(winter).toContain('02:30:00 MEZ');
 		expect(relativeWhen('2026-10-25T00:30:00Z', new Date('2026-10-25T01:30:00Z'))).toBe('vor 1 Std.');
+	});
+
+	it('names the Berlin zone in German (MEZ/MESZ), never a technical GMT offset', () => {
+		expect(formatTimestamp('2026-12-04T18:18:39Z')).toBe('04.12.2026, 19:18:39 MEZ');
+		expect(formatTimestamp('2026-07-04T18:18:39Z')).toBe('04.07.2026, 20:18:39 MESZ');
+		expect(formatTimestamp('2026-12-04T18:18:39Z')).not.toContain('GMT');
 	});
 
 	it('keeps midnight and seconds in the exact tooltip, regardless of the browser timezone', () => {
 		expect(formatTimestamp('2026-11-16T23:00:07Z')).toContain('17.11.2026');
-		expect(formatTimestamp('2026-11-16T23:00:07Z')).toContain('00:00:07 GMT+1');
+		expect(formatTimestamp('2026-11-16T23:00:07Z')).toContain('00:00:07 MEZ');
 	});
 
 	it('omits absent or invalid timestamps and clamps future relative times', () => {

@@ -89,7 +89,7 @@ extension ProjectSyncService {
         func add(_ item: PlanItem, parent: String?, depth: Int) throws {
             let key = try Self.cleanKey(item.externalKey)
             guard seen.insert(key).inserted else { throw Abort(.badRequest, reason: "duplicate_external_key") }
-            let title = try PlanningOperations.cleanName(item.title, reason: "invalid_title")
+            let title = try boundedText(item.title, reason: "invalid_title")
             var description: String?
             if let d = item.description {
                 let value = d.trimmingCharacters(in: .whitespacesAndNewlines)

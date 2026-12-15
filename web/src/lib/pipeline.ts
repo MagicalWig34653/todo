@@ -18,7 +18,6 @@ export const PLAN_COMMENT_MAX = 4000;
 /** Roles of the project settings; each belongs to a step (the validation runs without an agent, the approval is a person). */
 export const PIPELINE_ROLES = ['planner', 'developer', 'tester', 'reviewer'] as const;
 export type PipelineRole = (typeof PIPELINE_ROLES)[number];
-export const STEP_OF_ROLE: Record<PipelineRole, PipelineStepName> = { planner: 'planner', developer: 'developer', tester: 'tester', reviewer: 'review' };
 export const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
 export type Effort = (typeof EFFORTS)[number];
 

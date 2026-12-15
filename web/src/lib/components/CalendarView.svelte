@@ -13,7 +13,7 @@
 	import { startLiveRefresh } from '#lib/liveRefresh.js';
 	import { formatTimestamp } from '#lib/planning.js';
 	import { workspace } from '#lib/workspace.svelte.js';
-	import PageHeader from './app/PageHeader.svelte';
+	import Explainer from './app/Explainer.svelte';
 	import Timestamp from './Timestamp.svelte';
 	import CalendarScheduleDialog from './CalendarScheduleDialog.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -259,7 +259,8 @@
 {/snippet}
 
 <section class="flex flex-col gap-3" data-testid="calendar-view">
-	<PageHeader title={t('nav.calendar')} description={t('calendar.hint')} testid="view-heading" />
+	<!-- Display "Kalender" of "Aufgaben" (UX step 3): the page brings the heading. -->
+	<Explainer text={t('calendar.hint')} />
 
 	<div class="flex flex-wrap items-center gap-2" role="toolbar" aria-label={t('calendar.nav')}>
 		<Button variant="outline" size="icon-sm" aria-label={t('calendar.prev')} data-testid="calendar-prev" onclick={() => (anchor = shiftAnchor(view, anchor, -1))}><ChevronLeft aria-hidden="true" /></Button>

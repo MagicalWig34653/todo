@@ -2,7 +2,7 @@
 # Throwaway instance for checking keyboard and focus on the connection screens (card 5DE65616): a native backend on a fresh,
 # temporary SQLite database, filled by the E2E spec connection-requests (duplicates, brain revocation, renewal, undo,
 # rejected and failed requests, protocol) plus one open request. A headed Chromium stays open and signed in; check with Tab,
-# Shift+Tab, Enter and Space under Einstellungen → Verbundene Apps and Einstellungen → Brain-Vollmacht. Ctrl+C ends it and
+# Shift+Tab, Enter and Space under Einstellungen → Agenten-Zugriff → Verbindungen & Vollmacht. Ctrl+C ends it and
 # deletes the database. Nothing touches a real instance.
 # Usage: scripts/verbindungen-wegwerf.sh       (needs: swift build --product App; cd web && npm run build)
 #   E2E_NATIVE  ready App binary (default .build/debug/App)     E2E_PORT  port (default 25198)

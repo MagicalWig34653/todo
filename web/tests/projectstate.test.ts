@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError, createApi, type FetchLike, type Project, type ProjectPrefs } from '../src/lib/api';
-import { buildTree, compareSiblings, planDrop, planMoveTo, planStep, siblingsOf } from '../src/lib/projectTree';
+import { buildTree, compareSiblings, planDrop, planStep, siblingsOf } from '../src/lib/projectTree';
 import { projectColor } from '../src/lib/boardLogic';
 import {
 	displayChangeToPrefs,
@@ -135,12 +135,9 @@ describe('sibling order and drop planning', () => {
 		expect(planDrop(projects, 'a', 'a1', 'into')).toBeNull();
 		expect(planDrop(projects, 'a', 'a2', 'after')).toBeNull();
 	});
-	it('plans menu steps and "move to"', () => {
+	it('plans menu steps', () => {
 		expect(planStep(projects, 'b', -1)).toBeNull();
 		expect(planStep(projects, 'b', 1)).toEqual({ parentID: null, index: 1, reparent: false });
-		expect(planMoveTo(projects, 'c', 'a')).toEqual({ parentID: 'a', index: 2, reparent: true });
-		expect(planMoveTo(projects, 'a1', 'a')).toBeNull();
-		expect(planMoveTo(projects, 'a1', null)).toEqual({ parentID: null, index: 4, reparent: true });
 	});
 });
 

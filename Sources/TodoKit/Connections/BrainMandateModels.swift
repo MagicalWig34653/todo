@@ -16,9 +16,12 @@ final class BrainMandate: Model, @unchecked Sendable {
     @Field(key: "created_at") var createdAt: Date
     @Field(key: "updated_at") var updatedAt: Date
     @OptionalField(key: "revoked_at") var revokedAt: Date?
+    /// Card 23CF1A21: a new project of the person joins this mandate by itself (set by the person only, REST with a session).
+    @Field(key: "auto_include") var autoIncludeNewProjects: Bool
     init() {}
     init(userID: UUID, grantID: UUID, projects: [UUID], now: Date = Date()) {
         self.userID = userID; self.grantID = grantID; explicitProjects = projects; createdAt = now; updatedAt = now
+        autoIncludeNewProjects = false
     }
 }
 
@@ -30,7 +33,7 @@ final class BrainDecisionAudit: Model, @unchecked Sendable {
     @Field(key: "mandate_id") var mandateID: UUID
     @Field(key: "user_id") var userID: UUID
     @Field(key: "grant_id") var grantID: UUID
-    /// `review.accepted` | `review.changes_requested` | `question.answered` | `plan.approved` | `plan.changes_requested`
+    /// `review.accepted` | `review.changes_requested` | `question.answered` | `plan.approved` | `plan.changes_requested` | `deletion.confirmed` | `deletion.rejected`
     @Field(key: "kind") var kind: String
     @Field(key: "task_id") var taskID: UUID
     @Field(key: "project_id") var projectID: UUID
@@ -77,6 +80,16 @@ struct AddBrainConnectionAuditUndo: AsyncMigration {
     func revert(on db: any Database) async throws {
         try await db.schema(BrainConnectionAudit.schema).deleteField("undone_at").update()
         try await db.schema(BrainConnectionAudit.schema).deleteField("detail").update()
+    }
+}
+
+/// Card 23CF1A21: the switch "new projects join automatically"; existing mandates stay off until the person turns it on.
+struct AddBrainMandateAutoInclude: AsyncMigration {
+    func prepare(on db: any Database) async throws {
+        try await db.schema(BrainMandate.schema).field("auto_include", .bool, .required, .sql(.default(false))).update()
+    }
+    func revert(on db: any Database) async throws {
+        try await db.schema(BrainMandate.schema).deleteField("auto_include").update()
     }
 }
 

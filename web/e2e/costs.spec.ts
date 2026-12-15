@@ -116,14 +116,15 @@ test('empty state: no rows yet, the page explains how to set up the collector', 
 });
 
 test('main navigation leads to the page on desktop and phone', async () => {
+	// UX step 3: linked from "Für dich" (desktop and phone) until step 4 merges it there.
+	const more = () => page.getByRole('navigation', { name: 'Weitere Ansichten' }).getByRole('link', { name: 'Kosteneffizienz', exact: true });
 	await page.goto('/for-you');
-	await page.getByRole('navigation', { name: 'Seitenleiste' }).getByRole('button', { name: 'Kosteneffizienz', exact: true }).click();
+	await more().click();
 	await expect(page).toHaveURL(/\/costs$/);
 	await expect(page).toHaveTitle(/Kosteneffizienz/);
 	await page.setViewportSize(PHONE);
 	await page.goto('/for-you');
-	await page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: 'Menü' }).click();
-	await page.locator('#main-nav').getByRole('button', { name: 'Kosteneffizienz', exact: true }).click();
+	await more().click();
 	await expect(page).toHaveURL(/\/costs$/);
 	await expect(page.getByTestId('view-heading')).toHaveText('Kosteneffizienz');
 	await page.setViewportSize(DESKTOP);

@@ -139,6 +139,38 @@ final class DiscoveryTests: XCTestCase {
         XCTAssertEqual(badStatus.status, .badRequest)
     }
 
+    /// The choice without any input (instant seat, card 0812C8D9): what changed last comes first, not the internal ID.
+    func testRecentSortOffersTheLastChangedTasksFirst() async throws {
+        let t = try await TestApp.make()
+        defer { Task { await t.shutdown() } }
+        let (alice, a) = try await account(t, "Alice")
+        let (bob, _) = try await account(t, "Bob")
+        let p = try await project(t, alice, "Match")
+        let hidden = try await project(t, bob, "Hidden")
+        let ids = (1...3).map { UUID(uuidString: String(format: "30000000-0000-0000-0000-%012d", $0))! }
+        var tasks: [TodoTask] = []
+        for id in ids { tasks.append(try await task(t, alice, p, "Match", id: id)) }
+        for index in [0, 2, 1] {
+            try await Task.sleep(nanoseconds: 20_000_000)
+            tasks[index].details = "touched"
+            try await tasks[index].save(on: t.app.db)
+        }
+        _ = try await task(t, bob, hidden, "Match")
+        let newestFirst = [ids[1], ids[2], ids[0]].map(\.uuidString)
+
+        let all = try await t.json(.GET, "/v1/search?status=open&sort=recent", token: a)
+        XCTAssertEqual(all.status, .ok)
+        XCTAssertEqual(items(all.body).map { $0["id"] as! String }, newestFirst)
+        XCTAssertNil(all.body?["nextCursor"])
+        // The limit keeps the newest ones; projects are not part of this order.
+        let two = try await t.json(.GET, "/v1/search?q=Match&sort=recent&limit=2", token: a)
+        XCTAssertEqual(items(two.body).map { $0["id"] as! String }, Array(newestFirst.prefix(2)))
+        for query in ["sort=oldest", "sort=recent&cursor=abc"] {
+            let response = try await t.json(.GET, "/v1/search?\(query)", token: a)
+            XCTAssertEqual(response.status, .badRequest, query)
+        }
+    }
+
     func testLiteralSubstringSearchAndProjectNames() async throws {
         let t = try await TestApp.make()
         defer { Task { await t.shutdown() } }

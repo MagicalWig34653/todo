@@ -1,7 +1,6 @@
 // German strings for GitHub per person (card E51E8B8C): settings page "GitHub", return pages, repositories of a project.
 export const deGitHub = {
 	'settings.github': 'GitHub',
-	'settings.github.description': 'Eigene Repositorys für Pull Requests verbinden',
 
 	'github.intro': 'Verbinde dein GitHub-Konto oder deine Organisation. Du installierst dazu die GitHub-App dieser Todolino-Instanz und wählst selbst aus, welche Repositorys sie erreicht. Todolino legt dort nur neue Branches server/* an und öffnet Pull Requests; nichts wird gemergt, keine Pipeline-Datei geändert.',
 	'github.loading': 'Wird geladen …',
@@ -58,7 +57,7 @@ export const deGitHub = {
 	'github.repos.assign': 'Zuordnen',
 	'github.repos.assigned': 'Repository zugeordnet.',
 	'github.repos.connectFirst': 'Zum Zuordnen zuerst GitHub verbinden:',
-	'github.repos.settingsLink': 'Einstellungen › GitHub',
+	'github.repos.settingsLink': 'Einstellungen › Agenten-Zugriff',
 
 	'github.error.generic': 'Das hat nicht geklappt. Bitte noch einmal versuchen.',
 	'github.error.github_not_configured': 'Auf diesem Server ist die GitHub-App noch nicht eingerichtet.',

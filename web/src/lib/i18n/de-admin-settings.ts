@@ -1,19 +1,12 @@
 // German strings of the server settings administration (lib/adminSettings.ts, components/settings/ServerSettings*.svelte).
 export const deAdminSettings = {
 	'settings.verwaltung-server': 'Server-Überblick',
-	'settings.verwaltung-server.description': 'Schlüssel, nur per Umgebung einstellbare Werte und das Änderungsprotokoll.',
 	'settings.verwaltung-anmeldung': 'Anmeldung (Server)',
-	'settings.verwaltung-anmeldung.description': 'Passwort-Anmeldung zusätzlich zu Passkeys erlauben.',
 	'settings.verwaltung-instanz': 'Instanz',
-	'settings.verwaltung-instanz.description': 'Name dieser Instanz.',
 	'settings.verwaltung-aufraeumen': 'Aufräumen & Sync',
-	'settings.verwaltung-aufraeumen.description': 'Aufräum-Intervall und Aufbewahrung des Sync-Protokolls.',
 	'settings.verwaltung-live': 'Live-Aktualisierung',
-	'settings.verwaltung-live.description': 'Wartezeiten und Grenzen für die sofortige Aktualisierung.',
 	'settings.verwaltung-limits': 'Limits',
-	'settings.verwaltung-limits.description': 'Ratenbegrenzung der Anmeldung und Gültigkeit von Recovery-Codes.',
 	'settings.verwaltung-apple': 'Apple-Apps',
-	'settings.verwaltung-apple.description': 'App-IDs für Passkeys in den nativen Apps.',
 
 	'admin.server.loading': 'Einstellungen werden geladen …',
 	'admin.server.noKey': 'Der Server hat keinen Verschlüsselungsschlüssel. Geheimnisse wie Passwörter und Schlüssel lassen sich hier deshalb nicht speichern; alle anderen Einstellungen funktionieren. Anleitung: Dokumentation „Konfiguration“.',

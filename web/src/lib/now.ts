@@ -12,6 +12,8 @@ export const EXPANDED_KEY = 'todo.nowExpanded';
 
 export interface NowStats { running: number; sessions: number; waiting: number; builds: number }
 export type ExpandedMap = Record<string, boolean>;
+/** The answer of "Jetzt" and the moment it arrived (the server clock keeps running from there). */
+export type NowAnswer = { data: OverviewNow; at: number };
 export interface StorageLike { getItem(key: string): string | null; setItem(key: string, value: string): void }
 
 /** Sentences that start with "Beendet" (case-insensitive, after trim) mean the session is over: never shown as running. */
@@ -294,12 +296,12 @@ export function waitingCard(w: Pick<NowWaiting, 'kind' | 'id' | 'taskID'>): Card
 export interface NowEntry { running: number | null; waiting: number | null }
 /**
  * Counters for the shortcut on the start page; null while unknown (old server, not loaded). "Waiting for you" counts what
- * concerns this account, like the navigation counter, when the command center summary says so (the page itself shows all).
+ * concerns this account, like the navigation counter (open role requests for the management included), when the command center summary says so (the page itself shows all).
  */
-export function nowEntry(block: NowBlock | undefined | null, summary?: Pick<CommandSummary, 'concerningQuestions' | 'concerningReviews'> | null): NowEntry {
+export function nowEntry(block: NowBlock | undefined | null, summary?: Pick<CommandSummary, 'concerningQuestions' | 'concerningReviews'> & Partial<Pick<CommandSummary, 'pendingRoleRequests' | 'pendingAssistantRequests'>> | null): NowEntry {
 	if (!block) return { running: null, waiting: null };
 	const { concerningQuestions: questions, concerningReviews: reviews } = summary ?? {};
-	return { running: block.counts.running, waiting: questions !== undefined && reviews !== undefined ? questions + reviews : block.counts.waiting };
+	return { running: block.counts.running, waiting: questions !== undefined && reviews !== undefined ? questions + reviews + (summary?.pendingRoleRequests ?? 0) + (summary?.pendingAssistantRequests ?? 0) : block.counts.waiting };
 }
 export function nowEntryLabel(e: NowEntry): string {
 	if (e.running === null) return '';

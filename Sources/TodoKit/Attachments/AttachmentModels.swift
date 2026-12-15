@@ -22,6 +22,8 @@ final class Attachment: Model, @unchecked Sendable {
     @Field(key: "storage") var storage: String
     /// Set for attachments created since ADR 0030 step 3 (nil on older rows); used to age out unreferenced voice memos.
     @OptionalField(key: "created_at") var createdAt: Date?
+    /// Set when the file was marked superseded (card 6E62CE6E); nil = valid.
+    @OptionalField(key: "superseded_at") var supersededAt: Date?
     init() { storage = AttachmentStorageKind.database.rawValue }
 }
 
@@ -56,9 +58,14 @@ struct AttachmentDTO: Content {
     let size: Int
     let checksum: String
     let status: String
+    /// Upload time; nil on rows from before the column existed.
+    let createdAt: Date?
+    /// nil = valid; set = superseded by a newer file.
+    let supersededAt: Date?
     init(_ a: Attachment) throws {
         id = try a.requireID(); taskID = a.hasTask ? a.taskID : nil; filename = a.filename
         role = a.role; mediaType = a.mediaType; size = a.size
         checksum = a.checksum; status = a.status
+        createdAt = a.createdAt; supersededAt = a.supersededAt
     }
 }

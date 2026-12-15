@@ -3,6 +3,8 @@
 	import { api, type OverviewNow, type OverviewProject } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
 	import { liveRefresh, startLiveRefresh } from '#lib/liveRefresh.js';
+	import { rememberView, seenView, viewStamp } from '#lib/viewCache.js';
+	import type { NowAnswer } from '#lib/now.js';
 	import { uniqueKeys } from '#lib/keys.js';
 	import { allowRefetch, blockOf, groupProjects, isExpanded, loadExpanded, saveExpanded, serverClock, showEmptyPage, type ExpandedMap } from '#lib/now.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
@@ -13,13 +15,14 @@
 	import NowProject from './now/NowProject.svelte';
 	import Radio from '@lucide/svelte/icons/radio';
 
-	let data = $state<OverviewNow | null>(null);
+	const seen = seenView<NowAnswer>('now');
+	let data = $state<OverviewNow | null>(seen?.data ?? null);
 	let failed = $state(false);
 	let loading = $state(true);
 	let expanded = $state<ExpandedMap>(loadExpanded());
 	/** Re-evaluates relative ages and the quiet boundary without refetching (every 30 s). */
 	let now = $state(new Date());
-	let lastFetchAt: number | null = null;
+	let lastFetchAt: number | null = seen?.at ?? null;
 
 	const groups = $derived(data ? groupProjects(data.projects ?? [], now) : { active: [], quiet: [] });
 	/** Relative texts follow the server clock (kept running between fetches), not the device clock. */
@@ -33,9 +36,11 @@
 	);
 
 	async function load() {
+		const stamp = viewStamp();
 		try {
 			const next = await api.overviewNow();
 			lastFetchAt = Date.now();
+			rememberView('now', { data: next, at: lastFetchAt } satisfies NowAnswer, stamp);
 			data = next;
 			failed = false;
 			now = new Date();

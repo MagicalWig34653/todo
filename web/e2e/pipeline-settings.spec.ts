@@ -4,6 +4,7 @@ import { clearMocks, installMocks, setMocks } from './support/fetchMock';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { waitForStableVisuals } from './support/visuals';
 
 // Needs a fresh backend database. Run on its own:
 //   npx playwright test e2e/pipeline-settings.spec.ts --project=chromium   (also --project=firefox / webkit)
@@ -53,6 +54,7 @@ async function patchesSent(page: Page, action: () => Promise<unknown>): Promise<
 	};
 	page.on('request', listener);
 	await action();
+	// Deliberate negative observation window: also catch delayed or duplicate writes after the action.
 	await page.waitForTimeout(500);
 	page.off('request', listener);
 	return count;
@@ -282,7 +284,7 @@ for (const [label, size] of [['desktop', { width: 1280, height: 900 }], ['mobile
 			await open(owner, projectID);
 			await expect(history(owner)).toBeVisible();
 			await noOverflow(owner, `${label} ${scheme}`);
-			await owner.waitForTimeout(300);
+			await waitForStableVisuals(owner);
 			await owner.screenshot({ path: `${SHOTS}/einstellungen-${label}-${scheme === 'light' ? 'hell' : 'dunkel'}.png` });
 			await save(owner).scrollIntoViewIfNeeded();
 			await expect(save(owner)).toBeInViewport();
@@ -291,7 +293,7 @@ for (const [label, size] of [['desktop', { width: 1280, height: 900 }], ['mobile
 			await noOverflow(guest, `${label} ${scheme} read-only`);
 			await guest.emulateMedia({ colorScheme: scheme });
 			await guest.setViewportSize(size);
-			await guest.waitForTimeout(300);
+			await waitForStableVisuals(guest);
 			await guest.screenshot({ path: `${SHOTS}/einstellungen-nur-lesen-${label}-${scheme === 'light' ? 'hell' : 'dunkel'}.png` });
 		}
 		await owner.emulateMedia({ colorScheme: 'light' });

@@ -53,12 +53,14 @@ Datei danach aus den Downloads.
 
 ### 3. Am Server hinterlegen (Docker Swarm)
 
-Auf dem Manager (die `.pem` und eine Datei mit dem Client-Secret, eine Zeile, dorthin kopieren; danach beide löschen):
+Auf dem Manager, ohne Dateipfad: im Menü `deploy/swarm/settings.sh` → **Geheimnis** → `GITHUB_APP_PRIVATE_KEY` den Text der `.pem`-Datei einfügen
+(Strg-D beendet), danach `GITHUB_APP_CLIENT_SECRET` eintippen (verdeckt, mit Wiederholung). Auf der Kommandozeile geht dasselbe so; danach die
+`.pem` aus den Downloads löschen:
 
 ```bash
-deploy/swarm/settings.sh --secret-file GITHUB_APP_PRIVATE_KEY=./todolino-deploy.private-key.pem
-deploy/swarm/settings.sh --secret-file GITHUB_APP_CLIENT_SECRET=./client-secret.txt
-rm ./todolino-deploy.private-key.pem ./client-secret.txt
+deploy/swarm/settings.sh --secret GITHUB_APP_PRIVATE_KEY < todolino-deploy.private-key.pem
+deploy/swarm/settings.sh --secret GITHUB_APP_CLIENT_SECRET     # fragt verdeckt, mit Wiederholung
+rm ./todolino-deploy.private-key.pem
 
 deploy/swarm/settings.sh \
   --set GITHUB_APP_ENABLED=true \
@@ -70,8 +72,8 @@ deploy/swarm/settings.sh \
 - Pro Nutzer ist **nichts** einzutragen. Danach wie gewohnt ausrollen (`deploy/swarm/update.sh`, siehe [BETRIEB.md](BETRIEB.md)).
   Die Programmdateien auf dem Manager müssen aktuell sein (`stack.github.yaml` hat sich geändert). Läuft `setup.sh` später noch
   einmal, bleiben die `GITHUB_APP_*`-Werte der Env-Datei erhalten.
-- Im Menü von `settings.sh` legt **GitHubSchluessel** dieselben Secrets aus einer Datei an. Ein vorhandenes Secret wird nie
-  ersetzt; Wechsel: neuer Name mit `--set GITHUB_APP_KEY_SECRET=<Name>` im selben Aufruf.
+- Ein vorhandenes Secret wird nie ersetzt: `--secret` legt bei Wiederholung ein neues unter versioniertem Namen an (`_v2`), das alte entfernt
+  `update.sh` erst nach erfolgreichem Rollout.
 - Andere Secret-Namen: zusätzlich `--set GITHUB_APP_KEY_SECRET=<Name>` und `--set GITHUB_APP_CLIENT_SECRET_SECRET=<Name>`.
 - Ohne Swarm: dieselben Variablen als Umgebung, Schlüssel und Client-Secret als Dateien über `GITHUB_APP_PRIVATE_KEY_FILE` und
   `GITHUB_APP_CLIENT_SECRET_FILE`. GitHub Enterprise: `GITHUB_API_URL` (`https://<host>/api/v3`) und `GITHUB_WEB_URL`

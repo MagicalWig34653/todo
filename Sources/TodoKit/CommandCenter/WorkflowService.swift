@@ -60,6 +60,7 @@ enum WorkflowLimits {
     /// Review variants (card 1D9C8B0C): 2 to 4 entries, id `[a-z0-9-]{1,20}`, label up to 60, description up to 500 characters.
     static let reviewVariantsMin = 2
     static let reviewVariantsMax = 4
+    static let reviewAttachmentsMax = 20
     static let reviewVariantIDMax = 20
     static let reviewVariantLabelMax = 60
     static let reviewVariantDescriptionMax = 500
@@ -91,12 +92,15 @@ struct WorkflowService: Sendable {
         return task
     }
 
-    /// Lock order: sharing graph, then the task row, then reads. Rights are checked on the locked state.
-    func mutate<T: Sendable>(_ taskID: UUID, role: ProjectRole,
+    /// Lock order: sharing graph, referenced account and runner device when needed, then the task row.
+    /// Rights are checked on the locked state.
+    func mutate<T: Sendable>(_ taskID: UUID, role: ProjectRole, accountID: UUID? = nil, deviceID: UUID? = nil,
                              _ body: @escaping @Sendable (TodoTask, any Database) async throws -> T) async throws -> T {
         let user = self.user, allowed = allowedProjects
         return try await db.transaction { tx in
             try await lockSharingGraph(on: tx)
+            if let accountID { try await lockReferencedUser(accountID, on: tx) }
+            if let deviceID { try await lockRow(table: RunnerDevice.schema, id: deviceID, on: tx) }
             try await lockRow(table: TodoTask.schema, id: taskID, on: tx)
             let task = try await ProjectAccess(user: user, db: tx).task(taskID, role: role)
             if let allowed, !allowed.contains(task.projectID) { throw Abort(.notFound) }
@@ -158,6 +162,9 @@ struct WorkflowService: Sendable {
         try await ColumnService.reconcile(task, on: db)
         try await appendActivity(taskID: task.requireID(), actorType: actor.type, actorID: actor.id,
             kind: "task.status_changed", subjectID: nil, on: db)
+        if status == "done" {
+            try await WorkflowMirror.withdrawOpenQuestions(taskID: task.requireID(), actorType: actor.type, actorID: actor.id, on: db)
+        }
     }
 
     static func commit(_ task: TodoTask, owner: User, on db: any Database) async throws {
@@ -484,6 +491,8 @@ struct WorkflowService: Sendable {
             let id = try task.requireID()
             guard task.status != "done" else { throw Abort(.conflict, reason: "task_done") }
             let variants = try await Self.validatedVariants(body.variants, taskID: id, on: tx)
+            let attachmentIDs = try await Self.validatedReviewAttachments(body.attachmentIDs, taskID: id, on: tx)
+            try await Self.supersedeOlderResults(named: (attachmentIDs ?? []) + (variants ?? []).compactMap(\.attachmentID), taskID: id, on: tx)
             if let reviewer { try await Self.requireAssignable(reviewer, to: .review, projectID: task.projectID, reason: reviewerError, on: tx) }
             if let pending = try await TaskReview.query(on: tx).filter(\.$taskID == id).filter(\.$state == "pending").first() {
                 guard pending.agentJobID == nil, pending.requestedByID == actor.id else { throw Abort(.conflict, reason: "review_already_pending") }
@@ -492,13 +501,13 @@ struct WorkflowService: Sendable {
                     try await Self.requireReviewHandover(pending.reviewerID, projectID: task.projectID, user: owner, on: tx)
                     pending.reviewerID = reviewer; pending.assignedAt = Date()
                 }
-                pending.summary = summary; pending.variants = variants; pending.version += 1
+                pending.summary = summary; pending.variants = variants; pending.attachmentIDs = attachmentIDs; pending.version += 1
                 try await pending.save(on: tx)
                 return try ReviewDTO(pending)
             }
             let r = TaskReview()
             r.taskID = id; r.state = "pending"; r.requestedByType = actor.type; r.requestedByID = actor.id
-            r.requestedByLabel = label; r.reviewerID = reviewer; r.summary = summary; r.variants = variants; r.version = 1
+            r.requestedByLabel = label; r.reviewerID = reviewer; r.summary = summary; r.variants = variants; r.attachmentIDs = attachmentIDs; r.version = 1
             try await r.save(on: tx)
             try await Self.applyStatus(task, "in_review", actor: actor, on: tx)
             try await Self.place(task, role: .review, on: tx)
@@ -588,6 +597,43 @@ struct WorkflowService: Sendable {
         }
     }
 
+    // MARK: Review attachments (card 4667F414)
+
+    /// 1 to 20 finished attachments of this task, any media type; duplicates dropped, order kept. `nil` means none named.
+    /// 422 `invalid_review_attachments` for everything else.
+    static func validatedReviewAttachments(_ input: [String]?, taskID: UUID, on db: any Database) async throws -> [UUID]? {
+        guard let input else { return nil }
+        let invalid = Abort(.unprocessableEntity, reason: "invalid_review_attachments")
+        guard (1...WorkflowLimits.reviewAttachmentsMax).contains(input.count) else { throw invalid }
+        var result: [UUID] = []
+        for raw in input {
+            guard let id = UUID(uuidString: raw) else { throw invalid }
+            if result.contains(id) { continue }
+            guard let attachment = try await Attachment.find(id, on: db), attachment.taskID == taskID, attachment.status == "complete" else { throw invalid }
+            result.append(id)
+        }
+        return result
+    }
+
+    /// A review names its files (`attachmentIDs` and the pictures/PDFs of its variants, card BE8064D1): those count as valid
+    /// again, and older finished `result` files of the same card that it does not name are marked superseded (`supersededAt`, card 6E62CE6E's field). Files that are
+    /// newer than the newest named one, other roles and anything unfinished stay as they are. No named file, no change.
+    static func supersedeOlderResults(named: [UUID], taskID: UUID, on db: any Database) async throws {
+        guard !named.isEmpty else { return }
+        let all = try await Attachment.query(on: db).filter(\.$taskID == taskID).filter(\.$status == "complete").all()
+        let keep = Set(named)
+        let newest = all.filter { a in a.id.map(keep.contains) ?? false }.compactMap(\.createdAt).max()
+        for a in all {
+            guard let id = a.id else { continue }
+            if keep.contains(id) {
+                if a.supersededAt != nil { a.supersededAt = nil; try await a.update(on: db) }
+            } else if a.role == "result", a.supersededAt == nil, let newest, (a.createdAt ?? .distantPast) < newest {
+                a.supersededAt = Date()
+                try await a.update(on: db)
+            }
+        }
+    }
+
     // MARK: Review variants (card 1D9C8B0C)
 
     /// Checks 2-4 variants and normalises them. `nil` means a review without a choice. 422 `invalid_variants` for the
@@ -662,6 +708,16 @@ struct WorkflowService: Sendable {
             r.state = "pending"; r.decidedBy = nil; r.decidedAt = nil; r.decisionNote = nil; r.chosenVariantID = nil
             r.undoStatus = nil; r.undoColumnID = nil; r.undoTaskVersion = nil; r.version += 1
             try await r.save(on: tx)
+            // The questions this acceptance withdrew (logged between its status change and the decision) are open again.
+            if wasAccepted, let finished = try await ActivityEvent.query(on: tx).filter(\.$taskID == id).filter(\.$kind == "task.status_changed")
+                .filter(\.$sequence < decisionSequence).sort(\.$sequence, .descending).first()?.sequence {
+                let ids = try await ActivityEvent.query(on: tx).filter(\.$taskID == id).filter(\.$kind == "question.withdrawn")
+                    .filter(\.$sequence > finished).filter(\.$sequence < decisionSequence).all().compactMap(\.subjectID)
+                for q in try await TaskQuestion.query(on: tx).filter(\.$id ~~ ids).filter(\.$state == "withdrawn").all() {
+                    q.state = "open"; q.version += 1
+                    try await q.save(on: tx)
+                }
+            }
             try await appendActivity(taskID: id, actorType: actor.type, actorID: actor.id, kind: "task.status_changed", subjectID: nil, on: tx)
             try await appendActivity(taskID: id, actorType: actor.type, actorID: actor.id, kind: "review.undone", subjectID: r.id, on: tx)
             _ = try await CommentService.create(taskID: id, user: owner, body: wasAccepted ? "Freigabe zurückgenommen." : "Änderungswunsch zurückgenommen.",
@@ -862,13 +918,12 @@ struct WorkflowService: Sendable {
     static func builds(of taskIDs: [UUID], on db: any Database, limitPerTask: Int? = nil, chunkSize: Int = 500) async throws -> [UUID: [BuildArtifactDTO]] {
         guard !taskIDs.isEmpty else { return [:] }
         let size = max(1, chunkSize)
-        func chunked<T>(_ values: [T]) -> [[T]] { stride(from: 0, to: values.count, by: size).map { Array(values[$0..<min($0 + size, values.count)]) } }
         var artifacts: [BuildArtifact] = []
-        for chunk in chunked(taskIDs) { artifacts += try await BuildArtifact.query(on: db).filter(\.$taskID ~~ chunk).all() }
+        for chunk in taskIDs.chunked(into: size) { artifacts += try await BuildArtifact.query(on: db).filter(\.$taskID ~~ chunk).all() }
         guard !artifacts.isEmpty else { return [:] }
         artifacts.sort { ($0.createdAt ?? .distantPast, $0.id?.uuidString ?? "") > ($1.createdAt ?? .distantPast, $1.id?.uuidString ?? "") }
         var attachments: [UUID: Attachment] = [:]
-        for chunk in chunked(artifacts.map(\.attachmentID)) {
+        for chunk in artifacts.map(\.attachmentID).chunked(into: size) {
             for a in try await Attachment.query(on: db).filter(\.$id ~~ chunk).filter(\.$status == "complete").all() { attachments[try a.requireID()] = a }
         }
         var result: [UUID: [BuildArtifactDTO]] = [:]
@@ -999,6 +1054,17 @@ enum WorkflowMirror {
             r.state = "withdrawn"; r.decidedAt = Date(); r.decisionNote = "Karte auf erledigt gesetzt"; r.version += 1
             try await r.save(on: db)
             try await appendActivity(taskID: taskID, actorType: actorType, actorID: actorID, kind: "review.withdrawn", subjectID: r.id, on: db)
+        }
+    }
+
+    /// Finishing a card leaves no open question behind (card 8250F06C): state `withdrawn`, the history stays.
+    /// Runner-backed questions stay, like runner-backed reviews. Call after the `task.status_changed` entry: the review
+    /// undo finds the questions its acceptance withdrew by that order.
+    static func withdrawOpenQuestions(taskID: UUID, actorType: ActivityActorType, actorID: UUID, on db: any Database) async throws {
+        for q in try await TaskQuestion.query(on: db).filter(\.$taskID == taskID).filter(\.$state == "open").filter(\.$agentQuestionID == .null).all() {
+            q.state = "withdrawn"; q.version += 1
+            try await q.save(on: db)
+            try await appendActivity(taskID: taskID, actorType: actorType, actorID: actorID, kind: "question.withdrawn", subjectID: q.id, on: db)
         }
     }
 

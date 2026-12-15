@@ -91,6 +91,23 @@ extension DeployService {
         return open
     }
 
+    /// The numbers among `numbers` that are still open. A merged or closed request is dropped from the memory of pulls. When GitHub
+    /// cannot be asked, every number counts as open: the lock then names the request as before.
+    func openPulls(_ numbers: Set<Int>, targetID: UUID, projectID: UUID, repository: String) async -> Set<Int> {
+        guard !numbers.isEmpty else { return [] }
+        do {
+            let config = try githubConfig()
+            let route = try githubRoute(try await githubRoutes(projectID, config: config), wanted: repository)
+            let (client, _) = try await githubOpen(route, config: config, projectID: projectID, readOnly: true)
+            var open = Set<Int>()
+            for number in numbers.sorted() {
+                if try await client.pullRequestIsOpen(number) { open.insert(number) }
+                else { try await DeployPulledFile.query(on: db).filter(\.$targetID == targetID).filter(\.$number == number).delete() }
+            }
+            return open
+        } catch { return numbers }
+    }
+
     /// Marks compare rows whose server state is unchanged since a pull (same size, same modification time when the server tells).
     func markPulled(_ targetID: UUID, files: inout [DeployCompareFile]) async throws {
         let rows = try await DeployPulledFile.query(on: db).filter(\.$targetID == targetID).all()

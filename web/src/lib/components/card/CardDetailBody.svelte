@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount, tick, untrack } from 'svelte';
+	import { forgetView, rememberView, seenView, viewStamp } from '#lib/viewCache.js';
 	import { can, isOwner, roleOf } from '#lib/access.js';
 	import { api, ApiError, type Attachment, type Question, type TaskContext, type TaskStatus } from '#lib/api.js';
 	import { updateStatusUndoable } from '#lib/undoActions.js';
@@ -33,10 +34,12 @@
 	import ConfirmationCard from '../overview/ConfirmationCard.svelte';
 	import { undoStack } from '#lib/undoStack.svelte.js';
 	import QuestionAnswer from '../overview/QuestionAnswer.svelte';
+	import { settleKey } from '#lib/settle.svelte.js';
+	import SettleSlot from '../SettleSlot.svelte';
 	import ReviewDecision from '../overview/ReviewDecision.svelte';
 	import ReviewUndoBar from '../overview/ReviewUndoBar.svelte';
 	import ReviewChosenVariant from '../overview/ReviewChosenVariant.svelte';
-	import { chosenText, chosenVariant, variantName } from '#lib/reviewVariants.js';
+	import { chosenText, chosenVariant, variantName, variantsOf } from '#lib/reviewVariants.js';
 	import TaskActivity from '../TaskActivity.svelte';
 	import TaskLive from './TaskLive.svelte';
 	import TaskAttachments from '../TaskAttachments.svelte';
@@ -82,6 +85,10 @@
 		attachments: Attachment[];
 	}
 	let data = $state<Loaded | null>(null);
+	/** Last answer of each card (`viewCache`, card 0923C344): a card seen before is on screen at once. */
+	const keyOf = (c: CardRef) => `card:${c.type}:${c.id}`;
+	/** What is on screen is from the last visit and no fresh answer has replaced it yet. */
+	let kept = false;
 	let error = $state<{ text: string; missing: boolean } | null>(null);
 	let decided = $state<ActionRequest | null>(null);
 	let seq = 0;
@@ -117,21 +124,35 @@
 	async function load() {
 		const my = ++seq;
 		const c = card;
+		const stamp = viewStamp();
 		try {
 			const next = await fetchAll(c);
 			if (my !== seq) return;
+			rememberView(keyOf(c), next, stamp);
+			kept = false;
 			// Assign only on a real change: an identical live refresh must not re-render fields people are typing into.
 			if (JSON.stringify(next) !== JSON.stringify(untrack(() => data))) data = next;
 			error = null;
 		} catch (e) {
 			if (my !== seq) return;
-			if (untrack(() => data) === null) error = { text: describeError(e), missing: e instanceof ApiError && (e.status === 404 || e.status === 403) };
+			// Deleted or access gone: what was kept from the last visit must not stay on screen.
+			const missing = e instanceof ApiError && (e.status === 404 || e.status === 403);
+			if (missing) forgetView(keyOf(c));
+			if (untrack(() => data) === null || (kept && missing)) {
+				data = null;
+				error = { text: describeError(e), missing };
+			} else if (kept) {
+				// The kept card stays, but not silently: the person is told that it could not be read again.
+				void attempt(() => Promise.reject(e));
+			}
+			kept = false;
 		}
 	}
 	$effect(() => {
 		void card.type;
 		void card.id;
-		data = null;
+		data = untrack(() => seenView<Loaded>(keyOf(card))) ?? null;
+		kept = untrack(() => data) !== null;
 		error = null;
 		decided = null;
 		confirmDelete = false;
@@ -181,6 +202,10 @@
 	const latestNote = $derived(ctx?.progressNotes[0] ?? null);
 	const review = $derived(ctx?.review ?? null);
 	const chosen = $derived(chosenVariant(review));
+	/** A pending review that names its files shows them itself; every other attachment of the card is folded away (card 4667F414). */
+	const named = $derived(
+		review?.state === 'pending' ? [...(review.attachmentIDs ?? []), ...variantsOf(review).flatMap((v) => (v.attachmentID ? [v.attachmentID] : []))] : []
+	);
 	const images = $derived(ctx ? galleryOf(ctx.builds, data?.attachments ?? [], api.attachmentPreviewURL) : []);
 	const pathLabel = $derived(projectChain(workspace.projects, projectID, 2).map((p) => p.name).join(' / '));
 
@@ -504,6 +529,12 @@
 						{#if card.type === 'question' && data.question}<IdChip id={data.question.id} kind="id.kind.question" testid="id-question" />{/if}
 						{#if card.type === 'review' && review}<IdChip id={review.id} kind="id.kind.review" testid="id-review" />{/if}
 					</div>
+					{#if task && isTask && (task.createdAt || task.updatedAt)}
+						<!-- Phone: the times right under the title, "Details" sits behind "Weitere Felder" there (finding B4). Desktop shows them in "Details". -->
+						<p class="text-muted-foreground -mt-2 text-xs md:hidden" data-tabular data-testid="card-times-phone">
+							<Timestamp value={task.createdAt} label="time.created" />{#if task.createdAt && task.updatedAt}{' · '}{/if}<Timestamp value={task.updatedAt} label="time.updated" />
+						</p>
+					{/if}
 				{/if}
 
 				{#if card.type === 'confirmation' && confirmation && request}
@@ -552,14 +583,23 @@
 					{#if openQuestions.length > 0 || (review && review.state === 'pending')}
 						<section class="flex flex-col gap-3" data-testid="card-decide">
 							{#each openQuestions as q (q.id)}
-								<QuestionAnswer createdAt={q.createdAt} id={q.id} prompt={q.prompt} options={q.options} blocking={q.blocking} askedBy={q.askedByLabel} size="default" projectID={task.projectID} assigneeID={q.assigneeID} assigneeName={q.assigneeName} runner={!!q.agentQuestionID} onanswered={changed} />
-								{#if !q.agentQuestionID && ((q.askedByType === 'Person' && q.askedByID === auth.user?.id) || (!!q.assigneeID && q.assigneeID === auth.user?.id))}
-									<Button variant="ghost" size="sm" class="self-start" data-testid="question-withdraw" onclick={() => withdrawQuestion(q.id)}>{t('cc.question.withdraw')}</Button>
-								{/if}
+								<!-- Confirmed at once like in the lists, but kept in place (no collapse): the reload after the server's answer swaps
+								     the block for the answered one at the same spot, so nothing leaves and comes back (card 82DC34E0). -->
+								<SettleSlot keys={[settleKey.question(q.id)]} keep>
+									<QuestionAnswer createdAt={q.createdAt} id={q.id} prompt={q.prompt} options={q.options} blocking={q.blocking} askedBy={q.askedByLabel} size="default" projectID={task.projectID} assigneeID={q.assigneeID} assigneeName={q.assigneeName} runner={!!q.agentQuestionID} onanswered={changed} />
+									{#if !q.agentQuestionID && ((q.askedByType === 'Person' && q.askedByID === auth.user?.id) || (!!q.assigneeID && q.assigneeID === auth.user?.id))}
+										<Button variant="ghost" size="sm" class="self-start" data-testid="question-withdraw" onclick={() => withdrawQuestion(q.id)}>{t('cc.question.withdraw')}</Button>
+									{/if}
+								</SettleSlot>
 								<CardConversation taskID={task.id} readOnlyReason={canComment ? undefined : needCommentText} thread={{ questionID: q.id }} title={t('card.chat.question')} onchanged={() => onchanged?.()} onattached={changed} />
 							{/each}
 							{#if review && review.state === 'pending'}
-								<ReviewDecision createdAt={review.createdAt} decidedAt={review.decidedAt} taskID={task.id} summary={review.summary} requestedBy={review.requestedByLabel} variants={review.variants} markdown reviewID={review.id} projectID={task.projectID} reviewerID={review.reviewerID} assigneeName={review.assigneeName} runner={!!review.agentJobID} ondecided={changed} />
+								<SettleSlot keys={[settleKey.review(task.id)]} keep>
+									{#snippet extra()}
+										{@const offered = undoStack.entries.find((e) => e.key === `review:${task?.id}`)}{#if task && offered}<ReviewUndoBar taskID={task.id} until={offered.until} compact onundone={changed} />{/if}
+									{/snippet}
+									<ReviewDecision createdAt={review.createdAt} decidedAt={review.decidedAt} taskID={task.id} summary={review.summary} requestedBy={review.requestedByLabel} variants={review.variants} attachmentIDs={review.attachmentIDs} markdown reviewID={review.id} projectID={task.projectID} reviewerID={review.reviewerID} assigneeName={review.assigneeName} runner={!!review.agentJobID} ondecided={changed} />
+								</SettleSlot>
 								<CardConversation taskID={task.id} readOnlyReason={canComment ? undefined : needCommentText} thread={{ reviewID: review.id }} title={t('card.chat.review')} onchanged={() => onchanged?.()} onattached={changed} />
 							{/if}
 						</section>
@@ -578,9 +618,9 @@
 								{t(review.state === 'accepted' ? 'card.review.accepted' : review.state === 'changes_requested' ? 'card.review.changes' : 'card.review.withdrawn')}
 								{#if chosen}<Badge variant="success" data-testid="review-chosen-badge">{t('cc.review.variants.chosenBadge', { name: variantName(chosen.id) })}</Badge>{/if}
 							</h3>
-							<p class="text-muted-foreground text-xs">{review.requestedByLabel ?? ''} · <Timestamp value={review.createdAt} label="time.requested" />{#if review.decidedAt} · <Timestamp value={review.decidedAt} label="time.decided" />{/if}</p>
+							<p class="text-muted-foreground text-xs">{review.requestedByLabel ?? ''} · <Timestamp value={review.createdAt} label="time.requested" />{#if review.decidedAt}{' · '}<Timestamp value={review.decidedAt} label="time.decided" />{/if}</p>
 							{#if review.undoUntil}<ReviewUndoBar taskID={task.id} until={review.undoUntil} message={chosenText(review)} onundone={changed} />{/if}
-							{#if chosen}<ReviewChosenVariant {review} {chosen} />{/if}
+							{#if chosen}<ReviewChosenVariant {review} {chosen} taskID={task.id} />{/if}
 							<Markdown text={review.summary} />
 							{#if review.decisionNote}<p class="border-l-2 pl-2 [overflow-wrap:anywhere] whitespace-pre-wrap" data-testid="review-note-shown">{review.decisionNote}</p>{/if}
 							<CardConversation taskID={task.id} readOnlyReason={canComment ? undefined : needCommentText} thread={{ reviewID: review.id }} title={t('card.chat.review')} onchanged={() => onchanged?.()} onattached={changed} />
@@ -596,7 +636,7 @@
 						</section>
 					{/if}
 
-					{#if images.length > 0}
+					{#if images.length > 0 && named.length === 0}
 						<section class="flex flex-col gap-1.5">
 							<h3 class="text-muted-foreground text-xs font-semibold tracking-wide uppercase">{t('card.images')}</h3>
 							<ImageGallery {images} />
@@ -625,10 +665,10 @@
 						</section>
 					{/if}
 
-					{#if isTask}
+					{#if task && (isTask || named.length > 0)}
 						<section class="flex flex-col gap-1.5" aria-label={t('card.attachments')} data-testid="card-attachments">
 							<h3 class="text-muted-foreground text-xs font-semibold tracking-wide uppercase">{t('card.attachments')}</h3>
-							{#key rev}<TaskAttachments taskID={task.id} onchanged={changed} readOnlyReason={canEdit ? undefined : needEditText} />{/key}
+							{#key rev}<TaskAttachments taskID={task.id} folded={named} onchanged={changed} readOnlyReason={canEdit ? undefined : needEditText} />{/key}
 						</section>
 					{/if}
 
@@ -642,7 +682,7 @@
 					{/if}
 
 					<div class="border-t pt-5">
-						<CardConversation taskID={task.id} readOnlyReason={canComment ? undefined : needCommentText} onchanged={() => onchanged?.()} onattached={changed} />
+						<CardConversation taskID={task.id} foldFiles={named} readOnlyReason={canComment ? undefined : needCommentText} onchanged={() => onchanged?.()} onattached={changed} />
 					</div>
 
 					{:else if tab === 'history'}
@@ -726,11 +766,11 @@
 							<dd class="[overflow-wrap:anywhere]" data-testid="card-who">{who}</dd>
 						{/if}
 						{#if at}
-							<dt class="text-muted-foreground">{t(card.type === 'question' ? 'time.asked' : card.type === 'review' ? 'time.requested' : 'time.created')}</dt>
-							<dd data-tabular data-testid="card-time"><Timestamp value={at} /></dd>
+							<dt class={['text-muted-foreground', isTask && 'max-md:hidden']}>{t(card.type === 'question' ? 'time.asked' : card.type === 'review' ? 'time.requested' : 'time.created')}</dt>
+							<dd class={[isTask && 'max-md:hidden']} data-tabular data-testid="card-time"><Timestamp value={at} /></dd>
 						{/if}
 						{#if task?.createdAt && !isTask}
-							<dt class="text-muted-foreground">{t('time.created')}</dt>
+							<dt class="text-muted-foreground">{t('time.taskCreated')}</dt>
 							<dd data-tabular data-testid="card-created"><Timestamp value={task.createdAt} /></dd>
 						{/if}
 						{#if task?.createdVia === 'mcp'}
@@ -740,8 +780,9 @@
 							</dd>
 						{/if}
 						{#if task?.updatedAt}
-							<dt class="text-muted-foreground">{t('time.updated')}</dt>
-							<dd data-tabular data-testid="card-updated"><Timestamp value={task.updatedAt} /></dd>
+							<!-- Phone: a task's times already stand under the title (card-times-phone). -->
+							<dt class={['text-muted-foreground', isTask && 'max-md:hidden']}>{t(isTask ? 'time.updated' : 'time.taskUpdated')}</dt>
+							<dd class={[isTask && 'max-md:hidden']} data-tabular data-testid="card-updated"><Timestamp value={task.updatedAt} /></dd>
 						{/if}
 					</dl>
 					{#if ctx}
@@ -762,7 +803,7 @@
 							<span class="min-w-0 [overflow-wrap:anywhere]">{pathLabel || project?.name || t('card.project')}</span>
 						</button>
 					</SideSection>
-					{#if images.length > 0}
+					{#if images.length > 0 && named.length === 0}
 						<SideSection title={t('card.side.attachments')} testid="side-attachments">
 							<ul class="flex flex-wrap gap-2">
 								{#each images as img (img.id)}

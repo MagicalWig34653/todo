@@ -125,8 +125,10 @@ final class DeployPlan: Model, @unchecked Sendable {
     @Field(key: "target_id") var targetID: UUID
     /// `upload` | `rollback`
     @Field(key: "kind") var kind: String
-    /// `planned` | `requested` | `rejected` | `expired` | `running` | `succeeded` | `failed`
+    /// `planned` | `requested` | `rejected` | `expired` | `superseded` | `running` | `succeeded` | `failed`
     @Field(key: "state") var state: String
+    /// `superseded`: the newer plan of the same target whose request replaced this one (card 6D52838B).
+    @OptionalField(key: "superseded_by") var supersededBy: UUID?
     @OptionalField(key: "source_plan_id") var sourcePlanID: UUID?
     @OptionalField(key: "ref") var ref: String?
     @OptionalField(key: "note") var note: String?
@@ -167,6 +169,16 @@ final class DeployBlob: Model, @unchecked Sendable {
     @Field(key: "key_id") var keyID: String
     @Field(key: "bytes") var bytes: Data
     init() {}
+}
+
+/// Card 6D52838B: one proposal per target; an older open plan points to the request that replaced it.
+struct AddDeployPlanSupersededBy: AsyncMigration {
+    func prepare(on db: any Database) async throws {
+        try await db.schema(DeployPlan.schema).field("superseded_by", .uuid).update()
+    }
+    func revert(on db: any Database) async throws {
+        try await db.schema(DeployPlan.schema).deleteField("superseded_by").update()
+    }
 }
 
 struct CreateDeployPlans: AsyncMigration {

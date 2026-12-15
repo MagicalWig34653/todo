@@ -204,7 +204,8 @@ enum SpeechService {
     }
 
     /// Books under the account row lock, so that parallel calls (several replicas) cannot pass the limit together.
-    private static func book(owner: UUID, month: String, characters: Int, cost: Int, limit: Int?, db: any Database) async throws {
+    /// Also used by the realtime conversations (T2): one counter and one limit per person for all OpenAI use.
+    static func book(owner: UUID, month: String, characters: Int, cost: Int, limit: Int?, db: any Database) async throws {
         try await db.transaction { tx in
             try await lockRow(table: User.schema, id: owner, on: tx)
             let row: VoiceSpeechUsage

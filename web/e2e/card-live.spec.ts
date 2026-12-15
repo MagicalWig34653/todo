@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { waitForStableVisuals } from './support/visuals';
 
 // Needs a fresh backend database (native backend, scratch SQLite) and E2E_SQLITE = absolute path of that SQLite file
 // (used to move last_seen_at back for the "still" hint). Run on its own:
@@ -78,6 +79,7 @@ test.beforeAll(async ({ browser }) => {
 		window.fetch = (input, init) => {
 			const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
 			if (sessionStorage.getItem('failLive') && /\/v1\/tasks\/[^/]+\/live/.test(url)) {
+				sessionStorage.setItem('failedLiveReads', String(Number(sessionStorage.getItem('failedLiveReads') ?? 0) + 1));
 				return Promise.resolve(new Response('{"error":true,"reason":"internal"}', { status: 500, headers: { 'Content-Type': 'application/json' } }));
 			}
 			return original(input, init);
@@ -244,9 +246,11 @@ test('error state: message with retry, recovers without reload, and a later refr
 	await expect(live().getByTestId('live-session-step')).toHaveText('Läuft');
 	await expect(err).toHaveCount(0);
 	// Later failures are silent (the data stays, the next refresh retries).
+	const failedBefore = await page.evaluate(() => Number(sessionStorage.getItem('failedLiveReads') ?? 0));
 	await failLive(true);
 	await step(cards.error, 'Nach dem Fehler');
-	await page.waitForTimeout(2500);
+	await expect.poll(() => page.evaluate(() => Number(sessionStorage.getItem('failedLiveReads') ?? 0)), { timeout: 20_000, message: 'live refresh attempted and failed' }).toBeGreaterThan(failedBefore);
+	await waitForStableVisuals(page);
 	await expect(live().getByTestId('live-session-step')).toHaveText('Läuft');
 	await expect(live().getByTestId('live-error')).toHaveCount(0);
 	await failLive(false);
@@ -262,11 +266,11 @@ for (const [label, size] of [['desktop', { width: 1280, height: 800 }], ['mobile
 			await expect(live().getByTestId('live-session').first()).toBeVisible();
 			await noOverflow(`${label} ${scheme}`);
 			// Long unbroken text wraps inside the card instead of widening it.
-			await page.waitForTimeout(300);
+			await waitForStableVisuals(page);
 			await page.screenshot({ path: `${SHOTS}/${label}-${scheme}-live.png` });
 			await open(cards.empty);
 			await expect(live().getByTestId('live-empty')).toBeVisible();
-			await page.waitForTimeout(300);
+			await waitForStableVisuals(page);
 			await page.screenshot({ path: `${SHOTS}/${label}-${scheme}-leer.png` });
 		}
 		await page.emulateMedia({ colorScheme: 'light' });

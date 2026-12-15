@@ -416,6 +416,31 @@ export interface DeployPlanBlocker {
 	overridable: boolean;
 	/** `server_newer`: when the server file changed (ISO 8601). */
 	serverModified?: string;
+	/** `server_changed`: the open pull request that already holds exactly this server state (abnahme f-84961703 R2, B1). */
+	pullRequest?: { number: number; url: string };
+}
+
+export type PulledRefs = Record<string, { number: number; url: string }>;
+
+/**
+ * Where "Neu vorschlagen" plans from: always the default branch, because "Als Pull Request holen" opens its pull request against it
+ * and that is where the merge lands. A proposal from another branch would not contain the merge (abnahme f-84961703 R3, N1).
+ */
+export function reproposeRef(source: DeploySource): string {
+	return source.defaultBranch;
+}
+
+/** The pull request that holds a blocker's server state: from the plan, or from a pull made in this view (`pulled` by server path). */
+export function blockerPullRequest(b: DeployPlanBlocker, pulled: PulledRefs = {}): { number: number; url: string } | undefined {
+	return b.reason === 'server_changed' ? (b.pullRequest ?? pulled[b.serverPath]) : undefined;
+}
+
+/** Distinct pull requests that hold the server changes of a lock, and whether every server change is in one. */
+function pulledState(blockers: DeployPlanBlocker[], pulled: PulledRefs) {
+	const changed = blockers.filter((b) => b.reason === 'server_changed');
+	const refs = changed.map((b) => blockerPullRequest(b, pulled));
+	const numbers = [...new Set(refs.flatMap((r) => (r ? [r.number] : [])))].sort((a, b) => a - b);
+	return { changed, numbers, all: changed.length > 0 && refs.every(Boolean) };
 }
 
 /** Why one file locks; a file changed on the server after the commit says when (card 2A06456E). */
@@ -424,6 +449,52 @@ export function blockerText(b: DeployPlanBlocker): string {
 	const when = b.serverModified ? new Date(b.serverModified) : null;
 	if (!when || Number.isNaN(when.getTime())) return t('deploy.plans.block.server_newer');
 	return t('deploy.plans.block.server_newerAt', { date: when.toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) });
+}
+
+/**
+ * Card 6D52838B: a change on the server that is nowhere in the repository (the server already checked the git history) in plain
+ * words: what differs, whether it gets lost, what to do. `override` names the way to overwrite where the text stands: `here` in the
+ * approval with its checkbox below, `review` on a plan card whose "Vorschlag prüfen" opens it (abnahme f-84961703, B4). `null`
+ * for every other kind of lock, which keeps its own text.
+ */
+/**
+ * The lock in plain words. Once every server change sits in a pull request the advice becomes the next step and who takes it
+ * (abnahme f-84961703 R2, B1).
+ */
+export function lockExplanation(blockers: DeployPlanBlocker[], overrideWay: 'here' | 'review' | null = null, pulled: PulledRefs = {})
+	: { what: string; loss: string; advice: string; override: string | null; inPr: boolean } | null {
+	const { changed, numbers, all } = pulledState(blockers, pulled);
+	if (changed.length === 0) return null;
+	const advice = all
+		? numbers.length === 1 ? t('deploy.plans.explain.nextInPr', { n: numbers[0] }) : t('deploy.plans.explain.nextInPrs', { list: numbers.map((n) => `#${n}`).join(', ') })
+		: t('deploy.plans.explain.advice');
+	return {
+		what: changed.length === 1 ? t('deploy.plans.explain.whatOne', { path: changed[0].serverPath }) : t('deploy.plans.explain.what', { n: changed.length }),
+		loss: t('deploy.plans.explain.loss'),
+		advice,
+		inPr: all,
+		override: overrideWay === 'here' ? t('deploy.plans.explain.overrideHere') : overrideWay === 'review' ? t('deploy.plans.explain.overrideReview') : null
+	};
+}
+
+/** The one line a waiting proposal shows when it is locked, so the compare view says it before anyone opens it (abnahme f-84961703, B1). */
+export function pendingLockText(plan: DeployPlan, pulled: PulledRefs = {}): string | null {
+	if (!plan.blocked) return null;
+	const { numbers, all } = pulledState(plan.blockers, pulled);
+	const changed = plan.blockers.filter((b) => b.reason === 'server_changed').length;
+	if (changed === 0) return t('deploy.variant.pendingLocked');
+	if (all) return numbers.length === 1 ? t('deploy.variant.pendingInPr', { n: numbers[0] }) : t('deploy.variant.pendingInPrs', { list: numbers.map((n) => `#${n}`).join(', ') });
+	return changed === 1 ? t('deploy.variant.pendingLockedOne') : t('deploy.variant.pendingLockedMany', { n: changed });
+}
+
+/** Where a superseded proposal went: the newer one, by whom and when, if the list still holds it. */
+export function supersededText(plan: DeployPlan, plans: DeployPlan[]): string | null {
+	if (plan.state !== 'superseded') return null;
+	const newer = plans.find((p) => p.id === plan.supersededBy);
+	if (!newer) return t('deploy.plans.supersededUnknown');
+	const when = new Date(newer.requestedAt ?? newer.createdAt).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
+	const by = newer.requestedBy ?? newer.createdBy;
+	return by ? t('deploy.plans.supersededBy', { name: by, date: when }) : t('deploy.plans.supersededAt', { date: when });
 }
 
 /** Every lock is a file Todolino never wrote: a first upload, where the person may say it is their old state. */
@@ -441,8 +512,10 @@ export interface DeployPlan {
 	kind: string;
 	/** For a way back: the run it undoes. */
 	sourcePlanID?: string;
-	/** `planned` | `requested` | `rejected` | `expired` | `running` | `succeeded` | `failed` */
+	/** `planned` | `requested` | `rejected` | `expired` | `superseded` | `running` | `succeeded` | `failed` */
 	state: string;
+	/** `superseded`: the newer proposal of the same target that replaced this one (card 6D52838B). */
+	supersededBy?: string;
 	/** Set when the server read the files from GitHub. */
 	source?: DeploySource | null;
 	ref?: string;
@@ -521,11 +594,12 @@ export const canApprove = (p: DeployPlan): boolean => isDecidable(p) && (!p.bloc
 /** Test targets always; production only encrypted (ADR 0045). */
 export const isWritable = (target: Pick<DeployTarget, 'stage' | 'protocol'>): boolean => target.stage === 'test' || (target.stage === 'prod' && target.protocol !== 'ftp');
 
-/** The one-button way of a target, if it has one. */
-export const uploadLabel = (target: Pick<DeployTarget, 'stage' | 'protocol'>): string | undefined =>
-	isWritable(target) ? t(target.stage === 'prod' ? 'deploy.upload.prod' : 'deploy.upload.test') : undefined;
-
 /** The way back of this run is already waiting for a decision. */
+/** True when this rollback takes changes away; a rollback of such a rollback puts them back (`kind` is „rollback“ for both). */
+export const takesBack = (plans: DeployPlan[], plan: DeployPlan): boolean => {
+	const source = plans.find((p) => p.id === plan.sourcePlanID);
+	return plan.kind === 'rollback' && !(source && takesBack(plans, source));
+};
 export const hasOpenRollback = (plans: DeployPlan[], run: DeployPlan): boolean => plans.some((p) => p.kind === 'rollback' && p.sourcePlanID === run.id && isOpenPlan(p));
 
 /** Requests first (they wait for a person), then everything else newest first as the server sends it. */
@@ -537,13 +611,6 @@ export function sortPlans(plans: DeployPlan[]): DeployPlan[] {
 
 /** What the compare asks for: a typed commit (or a branch that is not listed) wins over the chosen branch. */
 export const compareChoice = (repository: string, branch: string, typed: string): { repository: string; ref: string } => ({ repository, ref: typed.trim() || branch });
-
-/** Which state was compared, with the short commit id. */
-export function sourceText(source: DeploySource): string {
-	const commit = source.commit.slice(0, 7);
-	const byID = source.commit.startsWith(source.ref.toLowerCase());
-	return byID ? t('deploy.sync.source.commit', { repository: source.repository, commit }) : t('deploy.sync.source.branch', { repository: source.repository, ref: source.ref, commit });
-}
 
 /** Where the files of a plan come from, for the person who approves: read from GitHub by the server, or only claimed by the caller. */
 export function planSource(plan: Pick<DeployPlan, 'kind' | 'ref' | 'source' | 'commitTitle'>): { text: string; warning: boolean } | null {
@@ -628,91 +695,8 @@ function sortTree(dir: TreeDir) {
 	for (const c of dir.children) if (c.kind === 'dir') sortTree(c);
 }
 
-/** Counts per status from the summary, falling back to counting the files. */
-export function summaryOf(result: DeployCompareResult): Record<SyncStatus, number> {
-	const out = Object.fromEntries(SYNC_STATUSES.map((s) => [s, 0])) as Record<SyncStatus, number>;
-	if (result.summary) {
-		for (const s of SYNC_STATUSES) out[s] = result.summary[s] ?? 0;
-		return out;
-	}
-	for (const f of result.files ?? []) if (f.status in out) out[f.status] += 1;
-	return out;
-}
-
-/** All files below a folder (for the folder actions). */
-export const treeFiles = (dir: TreeDir): TreeFile[] => dir.children.flatMap((c) => (c.kind === 'dir' ? treeFiles(c) : [c]));
-
-/** The folder action: sets it for every file below it can apply to. */
-export function folderChoice(dir: TreeDir, action: SyncAction): Record<string, SyncAction> {
-	return Object.fromEntries(treeFiles(dir).filter((f) => !f.held && syncActions(f.status).includes(action)).map((f) => [f.path, action]));
-}
-
-/** Folders with more files than this start collapsed (a vendor/ folder would otherwise fill the view). */
-export const OPEN_FOLDER_LIMIT = 50;
-
-export const statusKey = (s: SyncStatus): MessageKey => `deploy.sync.status.${s}` as MessageKey;
-export const countKey = (s: SyncStatus): MessageKey => `deploy.sync.count.${s}` as MessageKey;
-
-// ---- actions per file, like "Diff Between" in PhpStorm (card EABB035C) ----------------------------------------------------
-
-export type SyncAction = 'upload' | 'fetch' | 'delete' | 'skip';
-/** The kinds the toggles above the table show or hide ("nur lokal", "verschieden", "gleich", "nur auf dem Server"). */
-export type SyncKind = 'new' | 'changed' | 'same' | 'serverOnly';
-export const SYNC_KINDS: SyncKind[] = ['new', 'changed', 'same', 'serverOnly'];
-
-/** Possible actions per status; the first one is the proposal. Deleting on the server is never the proposal. */
-export function syncActions(status: SyncStatus): SyncAction[] {
-	switch (status) {
-		case 'new':
-			return ['upload', 'skip'];
-		case 'changed':
-			return ['upload', 'fetch', 'skip'];
-		case 'serverOnly':
-			return ['skip', 'delete', 'fetch'];
-		case 'unverified':
-			return ['skip', 'upload'];
-		default:
-			return ['skip'];
-	}
-}
-
-export const defaultSyncAction = (status: SyncStatus): SyncAction => (status === 'new' || status === 'changed' ? 'upload' : 'skip');
-
-/** The action of a file: the choice when it still fits the status, otherwise the proposal. */
-export function chosenAction(f: CompareFile, chosen: Record<string, SyncAction>): SyncAction {
-	if (f.held) return 'skip';
-	const c = chosen[f.serverPath || f.path];
-	return c && syncActions(f.status).includes(c) ? c : defaultSyncAction(f.status);
-}
-
-/** A click or the space bar: the next possible action. */
-export function nextSyncAction(status: SyncStatus, current: SyncAction): SyncAction {
-	const list = syncActions(status);
-	return list[(Math.max(0, list.indexOf(current)) + 1) % list.length];
-}
-
-/** What "Ausgewählte synchronisieren" sends: server paths to upload and delete, repo paths (server path when there is none) to fetch. */
-export function syncSelection(files: CompareFile[], chosen: Record<string, SyncAction>): { only: string[]; deletes: string[]; fetch: string[] } {
-	const out = { only: [] as string[], deletes: [] as string[], fetch: [] as string[] };
-	for (const f of files) {
-		const server = f.serverPath || f.path;
-		const action = chosenAction(f, chosen);
-		if (action === 'upload') out.only.push(server);
-		else if (action === 'delete') out.deletes.push(server);
-		else if (action === 'fetch') out.fetch.push(f.path || server);
-	}
-	return out;
-}
-
-/** Filter of the table: kinds (unverified files count as "verschieden") and a part of the name. */
-export function syncVisible(kinds: ReadonlySet<SyncKind>, filter: string): (f: CompareFile) => boolean {
-	const needle = filter.trim().toLowerCase();
-	return (f) => kinds.has(f.status === 'unverified' ? 'changed' : f.status) && (!needle || (f.serverPath || f.path).toLowerCase().includes(needle));
-}
-
 /** "Vergleichen nach": the server compares contents; by size, files of equal size on both sides count as equal. */
 export type CompareMode = 'content' | 'size';
-export const COMPARE_MODES: CompareMode[] = ['content', 'size'];
 
 export function compareBy(result: DeployCompareResult, mode: CompareMode): DeployCompareResult {
 	if (mode === 'content' || !result.files) return result;
@@ -723,9 +707,6 @@ export function compareBy(result: DeployCompareResult, mode: CompareMode): Deplo
 	const summary = Object.fromEntries(SYNC_STATUSES.map((s) => [s, files.filter((f) => f.status === s).length]));
 	return { ...result, files, summary };
 }
-
-export const eolLabel = (eol?: string): string =>
-	eol === 'lf' ? 'LF' : eol === 'crlf' ? 'CRLF' : eol === 'mixed' ? 'LF und CRLF gemischt' : eol === 'none' ? 'ohne Zeilenende' : '';
 
 export interface DiffLine {
 	n: number;

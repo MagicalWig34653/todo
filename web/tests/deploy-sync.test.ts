@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { api } from '../src/lib/api.js';
-import { buildTree, compareBy, eolLabel, folderChoice, nextSyncAction, sideBySide, syncActions, syncSelection, syncVisible, type CompareFile } from '../src/lib/deploy.js';
+import { buildTree, compareBy, sideBySide, type CompareFile } from '../src/lib/deploy.js';
 
 /** Card EABB035C: the sync view acts like PhpStorm's "Diff Between" (an action per file, deleting only by a click, a diff). */
 const files: CompareFile[] = [
@@ -10,43 +10,6 @@ const files: CompareFile[] = [
 	{ path: '', serverPath: 'css/terminanfrage.css', status: 'serverOnly', serverSize: 7, serverModified: '2026-11-30T10:00:00Z' },
 	{ path: 'gross.bin', serverPath: 'gross.bin', status: 'unverified', repoSize: 9, serverSize: 9 }
 ];
-
-describe('sync actions (card EABB035C)', () => {
-	it('proposes uploading differences, never deleting; a click goes through the possible actions', () => {
-		expect(syncActions('new')).toEqual(['upload', 'skip']);
-		expect(syncActions('changed')).toEqual(['upload', 'fetch', 'skip']);
-		// Files only on the server stay unless the person picks "delete" (terminanfrage.css stays by default).
-		expect(syncActions('serverOnly')).toEqual(['skip', 'delete', 'fetch']);
-		expect(syncActions('same')).toEqual(['skip']);
-		expect(syncActions('unverified')).toEqual(['skip', 'upload']);
-		expect(nextSyncAction('changed', 'upload')).toBe('fetch');
-		expect(nextSyncAction('changed', 'skip')).toBe('upload');
-		expect(nextSyncAction('serverOnly', 'skip')).toBe('delete');
-		expect(nextSyncAction('same', 'skip')).toBe('skip');
-	});
-
-	it('turns the chosen actions into one plan (server paths) and one pull request (repo paths)', () => {
-		expect(syncSelection(files, {})).toEqual({ only: ['index.php', 'neu.php'], deletes: [], fetch: [] });
-		expect(syncSelection(files, { 'index.php': 'fetch', 'css/terminanfrage.css': 'delete', 'neu.php': 'skip', 'gross.bin': 'upload' })).toEqual({
-			only: ['gross.bin'], deletes: ['css/terminanfrage.css'], fetch: ['index.php']
-		});
-		// A file only on the server is fetched under its repo path (the server path when the compare names none).
-		expect(syncSelection(files, { 'css/terminanfrage.css': 'fetch' }).fetch).toEqual(['css/terminanfrage.css']);
-		// An action that does not fit the status (stale choice after a new compare) counts as the default.
-		expect(syncSelection(files, { 'css/app.css': 'delete' })).toEqual({ only: ['index.php', 'neu.php'], deletes: [], fetch: [] });
-	});
-
-	it('shows only the chosen kinds and names matching the filter', () => {
-		const all = new Set(['new', 'changed', 'same', 'serverOnly'] as const);
-		expect(files.filter(syncVisible(all, '')).length).toBe(5);
-		expect(files.filter(syncVisible(new Set(['serverOnly'] as const), '')).map((f) => f.serverPath)).toEqual(['css/terminanfrage.css']);
-		expect(files.filter(syncVisible(all, 'CSS')).map((f) => f.serverPath)).toEqual(['css/app.css', 'css/terminanfrage.css']);
-		// Unverified files show with "different" (their content may differ).
-		expect(files.filter(syncVisible(new Set(['changed'] as const), '')).map((f) => f.serverPath)).toEqual(['index.php', 'gross.bin']);
-		const tree = buildTree(files, syncVisible(new Set(['serverOnly'] as const), ''));
-		expect(tree.total).toBe(1);
-	});
-});
 
 describe('compare by content or size (card EABB035C)', () => {
 	const result = { ok: true, summary: { same: 1, new: 1, changed: 1, serverOnly: 1, unverified: 1 }, files };
@@ -61,28 +24,18 @@ describe('compare by content or size (card EABB035C)', () => {
 		expect(sized.summary).toEqual({ same: 2, new: 1, changed: 1, serverOnly: 1, unverified: 0 });
 		// A file the contents call different with the same size counts as equal here.
 		const equal = compareBy({ ok: true, files: [{ path: 'a', serverPath: 'a', status: 'changed', repoSize: 4, serverSize: 4 }] }, 'size');
-		expect(syncSelection(equal.files!, {})).toEqual({ only: [], deletes: [], fetch: [] });
+		expect(equal.files?.map((f) => f.status)).toEqual(['same']);
 	});
 });
 
-describe('files that are never transferred (card EABB035C)', () => {
-	it('offers no action for them, not even through a folder or a stale choice', () => {
+describe('file tree (card EABB035C)', () => {
+	it('puts folders before files and keeps the hold of files that are never transferred', () => {
 		const held: CompareFile = { path: 'css/id_rsa', serverPath: 'css/id_rsa', status: 'new', repoSize: 1, held: 'secret_name' };
-		expect(syncSelection([held], { 'css/id_rsa': 'upload' })).toEqual({ only: [], deletes: [], fetch: [] });
-		const css = buildTree([held]).children[0];
+		const tree = buildTree([...files, held]);
+		expect(tree.children.map((c) => c.name)).toEqual(['css', 'gross.bin', 'index.php', 'neu.php']);
+		const css = tree.children[0];
 		if (css.kind !== 'dir') throw new Error('no folder');
-		expect(folderChoice(css, 'upload')).toEqual({});
-		expect(css.children[0]).toMatchObject({ held: 'secret_name' });
-	});
-});
-
-describe('folder actions (card EABB035C)', () => {
-	it('sets an action for every file below the folder it can apply to', () => {
-		const css = buildTree(files).children.find((c) => c.name === 'css');
-		if (css?.kind !== 'dir') throw new Error('no folder');
-		expect(folderChoice(css, 'delete')).toEqual({ 'css/terminanfrage.css': 'delete' });
-		expect(folderChoice(css, 'skip')).toEqual({ 'css/app.css': 'skip', 'css/terminanfrage.css': 'skip' });
-		expect(folderChoice(css, 'upload')).toEqual({});
+		expect(css.children.find((c) => c.name === 'id_rsa')).toMatchObject({ held: 'secret_name' });
 	});
 });
 
@@ -107,14 +60,6 @@ describe('side-by-side diff (card EABB035C)', () => {
 		expect(sideBySide(a, b)).toBeNull();
 		// Large but mostly equal files are fine (common start and end are cut off first).
 		expect(sideBySide(`${a}\nx`, `${a}\ny`)!.blocks).toBe(1);
-	});
-
-	it('names line endings like PhpStorm', () => {
-		expect(eolLabel('lf')).toBe('LF');
-		expect(eolLabel('crlf')).toBe('CRLF');
-		expect(eolLabel('mixed')).toBe('LF und CRLF gemischt');
-		expect(eolLabel('none')).toBe('ohne Zeilenende');
-		expect(eolLabel(undefined)).toBe('');
 	});
 });
 

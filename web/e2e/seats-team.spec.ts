@@ -1,5 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
+import type { SeatsResponse } from '../src/lib/api';
 import { textContrast } from './support/contrast';
 import { recordPageErrors } from './support/pageErrors';
 import { signedInPage } from './support/session';
@@ -34,9 +35,12 @@ async function call<T>(page: Page, method: 'post' | 'put' | 'get', url: string, 
 
 interface Report { header: Record<string, unknown>; seats: Record<string, unknown>[] }
 /** The seats of the target picture: claude-1 in Kubus Website, claude-2 in Formular-Backend, claude-3 free, claude-4 blocked, codex-1 free, the instant seat. */
-function report(over: { claude3Busy?: boolean } = {}): Report {
+function report(over: { claude3Busy?: boolean; hidden?: number } = {}): Report {
 	return {
-		header: { ampel: 'gelb', freeForBrain: 1.52, codexUsedPct: 34, codexAllowedPct: 50, nextReset: at(3 * 60 * MIN), note: 'Nur noch Kubus-Aufträge.' },
+		header: {
+			ampel: 'gelb', freeForBrain: 1.52, codexUsedPct: 34, codexAllowedPct: 50, nextReset: at(3 * 60 * MIN), note: 'Nur noch Kubus-Aufträge.',
+			...(over.hidden ? { hiddenRunning: over.hidden } : {})
+		},
 		seats: [
 			{
 				id: 'claude-1', kind: 'claude', state: 'running', project: kubus.name, projectID: kubus.id, card: kubus.card, taskID: kubus.taskID,
@@ -59,6 +63,7 @@ function report(over: { claude3Busy?: boolean } = {}): Report {
 /** The server accepts one report per 5 s and account: wait from the previous answer. */
 let lastPut = 0;
 async function publish(r: Report) {
+	// Real server rate-limit window; the browser clock cannot advance it.
 	await lino.waitForTimeout(Math.max(0, lastPut + 5_200 - Date.now()));
 	const res = await lino.request.put('/v1/seats', { ...json, data: r });
 	expect(res.status(), await res.text()).toBe(200);
@@ -91,7 +96,8 @@ async function countsMatchTiles(p: Page) {
 	const states = await p.getByTestId('seat-tile').evaluateAll((els) => els.map((e) => e.getAttribute('data-state')));
 	const n = (s: string) => states.filter((x) => x === s).length;
 	const total = states.length;
-	const expected = `${n('free')} von ${total} ${total === 1 ? 'Platz' : 'Plätzen'} frei · ${n('running')} belegt`;
+	// The parts add up to the tiles: free + busy + blocked (Abnahme f-4db85d4a R3 N1).
+	const expected = `${n('free')} von ${total} ${total === 1 ? 'Platz' : 'Plätzen'} frei · ${n('running')} belegt${n('blocked') ? ` · ${n('blocked')} gesperrt` : ''}`;
 	await expect(p.getByTestId('seats-summary')).toHaveText(expected);
 }
 
@@ -156,7 +162,7 @@ test.afterEach(() => {
 
 test('the answer for Vaty carries nothing about the project he may not read', async () => {
 	const raw = await (await vaty.request.get('/v1/seats')).text();
-	for (const secret of [formular.name, formular.card, formular.id, formular.taskID, 'job-47', 'Kubus-Vorrang', 'Nur noch Kubus', 'gelb']) {
+	for (const secret of [formular.name, formular.card, formular.id, formular.taskID, 'job-4712', 'Kubus-Vorrang', 'Nur noch Kubus', 'gelb']) {
 		expect(raw, `raw answer leaks "${secret}"`).not.toContain(secret);
 	}
 	const body = JSON.parse(raw) as { snapshot: unknown; shared: { ownerName: string; teamName: string; seats: { id: string }[] }[] };
@@ -172,7 +178,7 @@ test('Vaty sees whose seats these are, the count line and the tiles, but not the
 	await expect(view(vaty).getByTestId('explainer')).toHaveText('Plätze von Lino · du siehst sie als Mitglied von Team LAB.');
 	await expect(vaty.getByTestId('seats-live')).toBeVisible();
 	await expect(vaty.getByTestId('seats-last-report')).toHaveText(/^Letzte Meldung (gerade eben|vor \d+ (Sek|Min)\.)$/);
-	await expect(vaty.getByTestId('seats-summary')).toHaveText('2 von 5 Plätzen frei · 2 belegt');
+	await expect(vaty.getByTestId('seats-summary')).toHaveText('2 von 5 Plätzen frei · 2 belegt · 1 gesperrt');
 	await countsMatchTiles(vaty);
 	await expect(vaty.getByTestId('seats-owner-only')).toHaveText('Ampel, Kontingent und Codex sieht nur Lino.');
 	await expect(vaty.getByTestId('seats-header')).toHaveCount(0);
@@ -186,15 +192,16 @@ test('Vaty sees whose seats these are, the count line and the tiles, but not the
 	await expect(vaty.getByTestId('seats-group').nth(0).getByRole('heading', { level: 3 })).toContainText('Claude-Plätze');
 	await expect(vaty.getByTestId('seats-group').nth(1).getByRole('heading', { level: 3 })).toContainText('Codex-Platz');
 
-	// Readable project: project, card with link, times; no job, no tags.
+	// Readable project: project, card with link, times and what runs now (Lino 4.12. 14:25, seats.yaml 1.4.0); no tags.
 	const readable = tile(vaty, 'claude-1');
 	await expect(readable.getByTestId('seat-state')).toHaveText('Belegt');
 	await expect(readable.getByTestId('seat-project')).toContainText(kubus.name);
 	await expect(readable.getByRole('button', { name: `Karte „${kubus.card}“ öffnen` })).toBeVisible();
 	await expect(readable.getByTestId('seat-since')).toHaveText(/^seit (39|40|41) Min\.$/);
-	await expect(readable.getByTestId('seat-last-sign')).toHaveText(/^Lebenszeichen vor [234] Min\.$/);
+	await expect(readable.getByTestId('seat-last-sign')).toHaveText(/^zuletzt aktiv (?:\d\d\.\d\d\., )?\d\d:\d\d$/);
 	await expect(readable.getByTestId('seat-deadline')).toContainText('Frist');
 	await expect(readable.getByTestId('seat-job')).toHaveCount(0);
+	await expect(readable.getByTestId('seat-activity')).toHaveText('gerade: job-4711 Startseite');
 	await expect(readable.getByTestId('seat-tags')).toHaveCount(0);
 
 	// Project Vaty may not read: no name, no card, no times, the reason in one sentence, calm look.
@@ -211,9 +218,9 @@ test('Vaty sees whose seats these are, the count line and the tiles, but not the
 	await expect(tile(vaty, 'claude-4').getByTestId('seat-reason')).toHaveText('Grund: Wochenziel');
 	await expect(tile(vaty, 'codex-1')).toHaveAttribute('data-state', 'free');
 
-	// Nothing of the hidden project, the jobs or the head is in the page at all.
+	// Nothing of the hidden project, its job or the head is in the page at all.
 	const html = await vaty.content();
-	for (const secret of [formular.name, formular.card, 'job-47', 'Kubus-Vorrang', 'Nur noch Kubus', 'Kontingent-Ampel', 'Frei für das Brain', 'Nächster Reset']) {
+	for (const secret of [formular.name, formular.card, 'job-4712', 'Kubus-Vorrang', 'Nur noch Kubus', 'Kontingent-Ampel', 'Frei für das Brain', 'Nächster Reset']) {
 		expect(html, `page shows "${secret}"`).not.toContain(secret);
 	}
 	await expect(view(vaty)).not.toContainText('Gelb');
@@ -256,18 +263,39 @@ test('a new report from Lino shows up on Vaty\'s open page without reload', asyn
 	test.setTimeout(90_000);
 	await vaty.setViewportSize({ width: 1280, height: 1000 });
 	await scheme(vaty, 'light');
-	await expect(vaty.getByTestId('seats-summary')).toHaveText('2 von 5 Plätzen frei · 2 belegt');
+	await expect(vaty.getByTestId('seats-summary')).toHaveText('2 von 5 Plätzen frei · 2 belegt · 1 gesperrt');
 	await vaty.evaluate(() => ((window as unknown as { __noReload: boolean }).__noReload = true));
 
 	await publish(report({ claude3Busy: true }));
 	await expect(tile(vaty, 'claude-3')).toHaveAttribute('data-state', 'running', { timeout: 20_000 });
 	await expect(tile(vaty, 'claude-3').getByTestId('seat-project')).toContainText(kubus.name);
-	await expect(vaty.getByTestId('seats-summary')).toHaveText('1 von 5 Plätzen frei · 3 belegt');
+	await expect(vaty.getByTestId('seats-summary')).toHaveText('1 von 5 Plätzen frei · 3 belegt · 1 gesperrt');
 
 	await publish(report());
 	await expect(tile(vaty, 'claude-3')).toHaveAttribute('data-state', 'free', { timeout: 20_000 });
-	await expect(vaty.getByTestId('seats-summary')).toHaveText('2 von 5 Plätzen frei · 2 belegt');
+	await expect(vaty.getByTestId('seats-summary')).toHaveText('2 von 5 Plätzen frei · 2 belegt · 1 gesperrt');
 	expect(await vaty.evaluate(() => (window as unknown as { __noReload?: boolean }).__noReload), 'page was not reloaded').toBe(true);
+});
+
+// Abnahme f-4db85d4a R4 A1: seats Lino's Brain reports only as a number count in Vaty's line too, as numbers, named "ohne Kachel".
+test('Vaty\'s line counts the seats without tile like Lino\'s, without anything about their projects', async () => {
+	test.setTimeout(60_000);
+	await publish(report({ hidden: 19 }));
+	await vaty.setViewportSize({ width: 1280, height: 1000 });
+	await vaty.goto('/seats');
+	await expect(vaty.getByTestId('seats-summary')).toHaveText('2 von 24 Plätzen frei · 21 belegt · 1 gesperrt');
+	await expect(vaty.getByTestId('situation-hidden')).toHaveAttribute('data-count', '19');
+	await expect(vaty.getByTestId('seats-shared-counts')).toContainText(
+		'2 von 24 Plätzen frei · 21 belegt · 1 gesperrt · 19 davon ohne Kachel. 19 Plätze kommen nur als Zahl an, ohne Namen und Karte. Jeder Platz zählt einmal.'
+	);
+	await expect(vaty.getByTestId('seat-tile')).toHaveCount(5);
+	await expect(vaty.getByText(/Nur noch Kubus|Formular-Backend/)).toHaveCount(0);
+	await lino.goto('/seats');
+	await expect(lino.getByTestId('seats-summary')).toHaveText('3 von 25 Plätzen frei · 21 belegt · 1 gesperrt');
+	await publish(report());
+	await vaty.goto('/seats');
+	await expect(vaty.getByTestId('situation-hidden')).toHaveCount(0);
+	await expect(vaty.getByTestId('situation-note')).toHaveCount(0);
 });
 
 /** Vaty's other states, from his account: the server data is real, only delay, failure and age are simulated in the browser. */
@@ -297,16 +325,20 @@ test('Vaty: loading, load error with retry, stale note in plain words', async ()
 	await vaty.getByTestId('seats-error').getByRole('button', { name: 'Erneut versuchen' }).click();
 	await expect(vaty.getByTestId('seat-tile')).toHaveCount(5);
 
-	// Stale: the server marks a report older than 15 minutes; here the answer is aged in the browser.
+	// Age a real server response relative to 00:06 in Vaty's local time to exercise the previous-day timestamp.
+	const serverNow = await vaty.evaluate(() => new Date(2026, 11, 9, 0, 6).getTime());
+	const agedAt = (minutes: number) => new Date(serverNow - minutes * MIN).toISOString();
 	await vaty.route('**/v1/seats', async (route) => {
 		const res = await route.fetch();
-		const body = (await res.json()) as { shared: { updatedAt: string; stale: boolean }[] };
+		const body = (await res.json()) as SeatsResponse;
+		body.serverTime = agedAt(0);
 		// Times inside a 47 minutes old report are older still (Abnahme R2, M2).
-		for (const b of body.shared as { updatedAt: string; stale: boolean; seats: { since?: string; lastSign?: string }[] }[]) {
-			Object.assign(b, { updatedAt: at(-47 * MIN), stale: true });
+		for (const b of body.shared ?? []) {
+			b.updatedAt = agedAt(47);
+			b.stale = true;
 			for (const seat of b.seats) {
-				if (seat.since) seat.since = at(-90 * MIN);
-				if (seat.lastSign) seat.lastSign = at(-49 * MIN);
+				if (seat.since) seat.since = agedAt(90);
+				if (seat.lastSign) seat.lastSign = agedAt(49);
 			}
 		}
 		await route.fulfill({ response: res, json: body });
@@ -322,7 +354,7 @@ test('Vaty: loading, load error with retry, stale note in plain words', async ()
 		await expect(vaty.getByTestId('seats-live')).toHaveCount(0);
 		// The age stands once, in the note, not again right above it (Abnahme R3, N2).
 		await expect(vaty.getByTestId('seats-last-report')).toHaveCount(0);
-		await expect(tile(vaty, 'claude-1').getByTestId('seat-last-sign')).toHaveText(/^Lebenszeichen vor (4[89]|5\d) Min\.$/);
+		await expect(tile(vaty, 'claude-1').getByTestId('seat-last-sign')).toHaveText('zuletzt aktiv 08.12., 23:17');
 		await expect(tile(vaty, 'claude-1').getByTestId('seat-since')).toHaveText(/1 Std\./);
 		expect(await textContrast(note.locator('p')), `stale note ${mode}`).toBeGreaterThanOrEqual(4.5);
 		await noOverflow(vaty, `Vaty stale ${width} px ${mode}`);
@@ -361,19 +393,19 @@ test('Vaty: a failed refresh keeps the data and drops "Live"', async () => {
 	await expect(vaty.getByTestId('seats-live')).toHaveText('Live');
 });
 
-test('Lino sees everything as before plus who sees the seats', async () => {
+test('Lino sees his capacity and which teams see the seats', async () => {
 	await lino.setViewportSize({ width: 1280, height: 1000 });
 	await lino.goto('/seats');
-	await expect(view(lino).getByTestId('explainer')).toContainText('Was gerade läuft');
+	await expect(view(lino).getByTestId('explainer')).toContainText('Welche Plätze belegt, frei oder gesperrt sind');
 	await expect(lino.getByTestId('seats-visible-to-text')).toHaveText('Sichtbar für: Team LAB (1 Mitglied) · Details nur bei Projekten, die sie lesen dürfen.');
 	await expect(lino.getByTestId('seats-ampel')).toContainText('Gelb');
 	// As before EF38C247: the owner's line counts all his tiles, the instant seat included (Abnahme R2, H1).
-	await expect(lino.getByTestId('seats-summary')).toHaveText('3 von 6 Plätzen frei · 2 belegt');
+	await expect(lino.getByTestId('seats-summary')).toHaveText('3 von 6 Plätzen frei · 2 belegt · 1 gesperrt');
 	await countsMatchTiles(lino);
 	await expect(lino.getByTestId('seats-owner-only')).toHaveCount(0);
 	await expect(lino.getByTestId('seats-shared')).toHaveCount(0);
 	await expect(tile(lino, 'claude-2').getByTestId('seat-project')).toContainText(formular.name);
-	await expect(tile(lino, 'claude-2').getByTestId('seat-job')).toContainText('job-4712');
+	await expect(tile(lino, 'claude-2').getByTestId('seat-job')).toHaveCount(0);
 	await expect(tile(lino, 'claude-2')).not.toHaveAttribute('data-other-project', 'true');
 	await expect(tile(lino, 'sofort')).toBeVisible();
 	await noOverflow(lino, 'Lino 1280 px');
@@ -442,7 +474,7 @@ for (const width of [1280, 390]) {
 			await lino.goto('/seats');
 			await scheme(lino, mode);
 			await expect(lino.getByTestId('seats-visible-to-text')).toHaveText('Sichtbar für: Team LAB (1 Mitglied) · Details nur bei Projekten, die sie lesen dürfen.');
-			await expect(lino.getByTestId('seats-summary')).toHaveText('3 von 6 Plätzen frei · 2 belegt');
+			await expect(lino.getByTestId('seats-summary')).toHaveText('3 von 6 Plätzen frei · 2 belegt · 1 gesperrt');
 			await countsMatchTiles(lino);
 			if (width === 390) await evenLines(lino);
 			const blocked = tile(lino, 'claude-4').getByTestId('seat-state');

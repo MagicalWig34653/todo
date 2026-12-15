@@ -68,7 +68,8 @@ struct PlanningExtController: RouteCollection {
         return try await req.db.transaction { db in try await PlanningService(user: s.user, db: db).put(id, data: data) }
     }
     private func list(_ req: Request, mode: String) async throws -> [PlanningTaskDTO] {
-        try await service(req).plannedTasks(mode: mode, timeZone: req.query.get(String?.self, at: "timeZone") ?? "UTC")
+        try await service(req).plannedTasks(mode: mode, timeZone: req.query.get(String?.self, at: "timeZone") ?? "UTC",
+                                            includeOverdue: req.query[Bool.self, at: "includeOverdue"] == true)
     }
     @Sendable func schedule(_ req: Request) async throws -> ScheduleResponse {
         let s = try await service(req)

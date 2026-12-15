@@ -23,8 +23,7 @@ enum SharingOperations {
     }
 
     static func createTeam(_ access: SharingAccess, name raw: String) async throws -> Team {
-        let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty, name.count <= 200 else { throw Abort(.badRequest, reason: "invalid_name") }
+        let name = try boundedText(raw)
         let team = Team(name: name, founderID: try access.user.requireID())
         try await team.save(on: access.db)
         try await TeamMembership(teamID: team.requireID(), userID: access.user.requireID(), isAdmin: true, accepted: true).save(on: access.db)

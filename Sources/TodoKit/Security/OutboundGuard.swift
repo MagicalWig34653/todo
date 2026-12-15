@@ -24,7 +24,7 @@ enum OutboundGuard {
     /// Classifies a numeric address (IPv4 dotted or IPv6 text) against the protection level.
     static func isBlocked(_ ip: String, _ protection: OutboundProtection) -> Bool {
         guard protection != .off else { return false }
-        guard let bytes = octets(ip) else { return true }  // unparseable: fail closed
+        guard let bytes = IPAddress.octets(ip) else { return true }  // unparseable: fail closed
         return isBlocked(bytes: bytes, protection)
     }
 
@@ -51,17 +51,6 @@ enum OutboundGuard {
         if a == 0 || (a == 169 && b == 254) { return true }
         guard protection == .strict else { return false }
         return a == 127 || a == 10 || (a == 172 && (16...31).contains(b)) || (a == 192 && b == 168) || (a == 100 && (64...127).contains(b))
-    }
-
-    private static func octets(_ ip: String) -> [UInt8]? {
-        var host = ip
-        if host.hasPrefix("["), host.hasSuffix("]") { host = String(host.dropFirst().dropLast()) }
-        if let zone = host.firstIndex(of: "%") { host = String(host[..<zone]) }
-        var v4 = in_addr()
-        if inet_pton(AF_INET, host, &v4) == 1 { return withUnsafeBytes(of: &v4) { Array($0) } }
-        var v6 = in6_addr()
-        if inet_pton(AF_INET6, host, &v6) == 1 { return withUnsafeBytes(of: &v6) { Array($0) } }
-        return nil
     }
 
     /// Resolves `host` (A and AAAA) and returns the address to connect to. Blocked addresses are skipped,

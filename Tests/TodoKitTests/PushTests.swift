@@ -146,7 +146,7 @@ final class PushTests: XCTestCase {
     func testPreferencesDefaultsAndPartialUpdates() async throws {
         let f = try await fixture(); defer { Task { await f.t.shutdown() } }
         let d = try await f.t.json(.GET, "/v1/me/push-prefs", token: f.owner.token)
-        XCTAssertEqual(d.body?["categories"] as? [String: Bool], ["reminders": true, "agent_questions": true, "agent_reviews": true, "assignments": false, "comments": false, "confirmations": true, "daily_brief": false])
+        XCTAssertEqual(d.body?["categories"] as? [String: Bool], ["reminders": true, "agent_questions": true, "agent_reviews": true, "assignments": false, "comments": true, "confirmations": true, "daily_brief": false, "mentions": true, "assistant": true])
         XCTAssertEqual(d.body?["showContent"] as? Bool, false)
         let u = try await f.t.json(.POST, "/v1/me/push-prefs", ["categories": ["comments": true, "reminders": false], "showContent": true], token: f.owner.token)
         XCTAssertEqual(u.status, .ok)
@@ -356,14 +356,15 @@ final class PushTests: XCTestCase {
         XCTAssertGreaterThan(late.skipped, 0); XCTAssertTrue(f.mock.requests.isEmpty)
     }
 
-    func testCommentsOnlyWhenEnabledAndNeverToTheAuthor() async throws {
+    func testRepliesAreOnByDefaultSwitchableAndNeverToTheAuthor() async throws {
         let f = try await fixture(); defer { Task { await f.t.shutdown() } }
         try await register(f, f.owner, token: String(repeating: "01", count: 32))
         try await register(f, f.guest, token: String(repeating: "02", count: 32))
         let c1 = try await f.t.json(.POST, "/v1/tasks/\(f.task)/comments", ["body": "private remark"], token: f.guest.token)
         XCTAssertEqual(c1.status, .created, "\(c1.body ?? [:])")
+        _ = try await f.t.json(.POST, "/v1/me/push-prefs", ["categories": ["comments": false]], token: f.owner.token)
         let v10 = try await f.worker.tick().enqueued
-        XCTAssertEqual(v10, 0, "comments are off by default")
+        XCTAssertEqual(v10, 0, "switched off explicitly")
         _ = try await f.t.json(.POST, "/v1/me/push-prefs", ["categories": ["comments": true]], token: f.owner.token)
         let report = try await f.worker.tick()
         XCTAssertEqual(report.enqueued, 1); XCTAssertEqual(report.sent, 1)

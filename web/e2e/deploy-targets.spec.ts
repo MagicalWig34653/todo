@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { waitForStableVisuals } from './support/visuals';
 
 // Deploy targets in the PWA, phase 1b (card 354ADE12, contracts/deploy.yaml): persons create, edit and delete targets, confirm the
 // SFTP host key and look at the read-only sync view (file tree with status). The compared state comes from GitHub (card A291CAB7),
@@ -52,9 +53,15 @@ async function createProject(name: string) {
 async function openTargets(name: string) {
 	await page.goto('/');
 	await page.getByTestId('project-item').getByRole('button', { name, exact: true }).first().click();
-	await page.getByTestId('project-more').click();
-	await page.getByTestId('deploy-targets-open').click();
-	await expect(page.getByTestId('deploy-targets-dialog')).toBeVisible();
+	// The project page applies its stored tab once the first reads are done (the long polls keep the network from ever being idle), and
+	// the dialog can be switched away under the test (the Deploy tab shows instead). So: open, check that it stays, otherwise open again.
+	await expect(async () => {
+		await page.getByTestId('project-more').click();
+		await page.getByTestId('deploy-targets-open').click();
+		await expect(page.getByTestId('deploy-targets-dialog')).toBeVisible({ timeout: 2000 });
+		await page.waitForTimeout(500);
+		await expect(page.getByTestId('deploy-targets-dialog')).toBeVisible({ timeout: 1000 });
+	}).toPass({ timeout: 20_000 });
 }
 
 const dialog = () => page.getByTestId('deploy-targets-dialog');
@@ -69,10 +76,10 @@ async function noOverflow(label: string) {
 /** For a picture of a state that a reload would lose: the theme as `theme`, applied to the open page at once. */
 async function liveTheme(mode: 'dark' | 'light') {
 	await theme(mode);
-	// The emulated media change reaches the app's theme a moment later and re-applies its stored mode; set the class after that.
-	await page.waitForTimeout(400);
+	// Render the media change before overriding the stored mode for this picture.
+	await waitForStableVisuals(page);
 	await page.evaluate((m) => document.documentElement.classList.toggle('dark', m === 'dark'), mode);
-	await page.waitForTimeout(400);
+	await waitForStableVisuals(page);
 	if (mode === 'dark') await expect(page.locator('html')).toHaveClass(/\bdark\b/);
 	else await expect(page.locator('html')).not.toHaveClass(/\bdark\b/);
 }
@@ -454,12 +461,12 @@ test('real SFTP server: a person sees the request, overrides the lock, uploads, 
 	await expect(card.getByTestId('deploy-plan-note')).toHaveText('Kontaktseite ist fertig');
 	await expect(card.getByTestId('deploy-plan-counts')).toHaveText('2 hochladen, 0 löschen, 1 unverändert');
 	await expect(card.getByTestId('deploy-plan-file')).toHaveCount(2);
-	await expect(card.getByTestId('deploy-plan-file').filter({ hasText: 'about.php' })).toContainText('überschreibt Server-Änderung');
+	await expect(card.getByTestId('deploy-plan-file').filter({ hasText: 'about.php' })).toContainText('überschreibt die Server-Änderung');
 	// The server file is not Todolino's: locked until the person says so.
 	await expect(card.getByTestId('deploy-plan-blocker')).toContainText('about.php');
 	await reviewPlan(id);
 	await expect(confirmPlan()).toBeDisabled();
-	await approval().getByRole('button', { name: 'Zurück', exact: true }).click();
+	await approval().getByRole('button', { name: 'Später entscheiden' }).click();
 	expect(onServer('kontakt.php')).toBe('FEHLT\n');
 
 	if (SHOTS) await shotPlans('gesperrt', 'Kubus Echt', id);
@@ -479,14 +486,14 @@ test('real SFTP server: a person sees the request, overrides the lock, uploads, 
 	await expect(planCard(unasked).getByTestId('deploy-plan-unasked')).toBeVisible();
 	await reviewPlan(unasked);
 	await expect(confirmPlan()).toHaveCount(0);
-	await approval().getByRole('button', { name: 'Abbrechen' }).click();
+	await approval().getByTestId('deploy-approval-cancel').click();
 	await expect(planCard(unasked).getByTestId('deploy-plan-state')).toHaveText('abgebrochen');
 
 	// A second request is rejected: nothing changes.
 	const second = await planUpload(target, { ...files, 'about.php': 'unerwünscht\n' }, 'Bitte nicht');
 	await plans().getByTestId('deploy-plans-reload').click();
 	await reviewPlan(second);
-	await approval().getByRole('button', { name: 'Abbrechen' }).click();
+	await approval().getByTestId('deploy-approval-cancel').click();
 	await expect(planCard(second).getByTestId('deploy-plan-state')).toHaveText('abgebrochen');
 	await expect(planCard(second).getByTestId('deploy-plan-review')).toHaveCount(0);
 	expect(onServer('about.php')).toBe('neu aus dem Repo\n');
@@ -616,15 +623,15 @@ test('real SFTP server and GitHub: a first upload over files PhpStorm put there 
 	expect((await page.request.post(`/v1/deploy-plans/${id}/request`, { ...json, data: {} })).ok()).toBe(true);
 	await openPlans('Erstupload');
 	const card = planCard(id);
-	await expect(card.getByTestId('deploy-plan-file').filter({ hasText: 'index.php' })).toContainText('ersetzt alten Stand');
-	await expect(card.getByTestId('deploy-plan-file').filter({ hasText: 'about.php' })).toContainText('überschreibt Server-Änderung');
+	await expect(card.getByTestId('deploy-plan-file').filter({ hasText: 'index.php' })).toContainText('Ersetzt alten Stand');
+	await expect(card.getByTestId('deploy-plan-file').filter({ hasText: 'about.php' })).toContainText('überschreibt die Server-Änderung');
 	await expect(card.getByTestId('deploy-plan-blocker')).toHaveCount(1);
-	await expect(card.getByTestId('deploy-plan-blocker')).toHaveText(/^about\.php: auf dem Server neuer als der Stand im Repo \(01\.01\.2099, \d{2}:00\)$/);
+	await expect(card.getByTestId('deploy-plan-blocker')).toHaveText(/^about\.php: auf dem Server neuer als der Stand im Repo \(01\.01\.2099, \d{2}:00\)\s*$/);
 	await expect(card.getByTestId('deploy-plan-locked')).toContainText('nach dem Stand im Repo geändert');
 	await reviewPlan(id);
 	await expect(approval().getByText('Ist mein alter Stand, überschreiben')).toBeVisible();
 	await expect(confirmPlan()).toBeDisabled();
-	await approval().getByRole('button', { name: 'Zurück', exact: true }).click();
+	await approval().getByRole('button', { name: 'Später entscheiden' }).click();
 	if (SHOTS) await shotPlans('erstupload', 'Erstupload', id);
 
 	await openPlans('Erstupload');
@@ -737,7 +744,7 @@ test('real FTPS server: production uploads only after a person confirms it, and 
 	await expect(approval()).toContainText('Live');
 	expect(sh('ls -A /home/deploy/prod-pwa')).toBe('');
 	if (SHOTS) await shotBoth('prod-bestaetigen', approval());
-	await approval().getByRole('button', { name: 'Zurück', exact: true }).click();
+	await approval().getByRole('button', { name: 'Später entscheiden' }).click();
 	await expect(approval()).toHaveCount(0);
 	expect(sh('ls -A /home/deploy/prod-pwa')).toBe('');
 	await reviewPlan(id);
@@ -766,7 +773,7 @@ async function shotPlans(name: string, project: string, planID: string) {
 		// The project is opened on the desktop layout (the phone layout has no project list), then resized.
 		await page.setViewportSize({ width: 1280, height: 900 });
 		await openPlans(project);
-		await page.waitForTimeout(800); // the tab fades in
+		await waitForStableVisuals(page);
 		for (const [size, width, height] of [['', 1280, 900], ['-mobil', 390, 844]] as const) {
 			await page.setViewportSize({ width, height });
 			await planCard(planID).evaluate((e) => e.scrollIntoView({ block: 'start' }));
@@ -804,7 +811,7 @@ async function shotPage(p: Page, name: string, focus?: Locator) {
 		await p.evaluate((dark) => document.documentElement.classList.toggle('dark', dark), scheme === 'dark');
 		for (const [size, width, height] of [['', 1280, 900], ['-mobil', 390, 844]] as const) {
 			await p.setViewportSize({ width, height });
-			await p.waitForTimeout(400);
+			await waitForStableVisuals(p);
 			await focus?.evaluate((e) => e.scrollIntoView({ block: 'center' }));
 			await p.screenshot({ path: `${SHOTS}/${name}${size}-${mode}.png` });
 			const w = await p.evaluate(() => ({ doc: document.documentElement.scrollWidth, inner: window.innerWidth }));

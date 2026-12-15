@@ -14,7 +14,7 @@ import {
 import { failureKey, outcomeKey, outcomeTone, splitSummary, type ActionRequest } from '../src/lib/forYou';
 import { de } from '../src/lib/i18n/de';
 import { t } from '../src/lib/i18n/index';
-import { brainChangeView, grantProjectEntries, requestSection, signInNotice, splitRevoked, surplusConnectionIDs, untilLabel } from '../src/lib/oauth';
+import { brainChangeView, grantProjectEntries, duplicateInfo, requestSection, signInNotice, splitRevoked, untilLabel } from '../src/lib/oauth';
 
 // Card 5DE65616, acceptance round 1: what the brain did to a connection is visible, with its quote and a way back.
 const grant = (id: string, extra: Partial<OAuthGrant> = {}): OAuthGrant => ({
@@ -36,6 +36,8 @@ describe('connections revoked by the brain', () => {
 		expect(revoked.map((g) => g.id)).toEqual(['b']);
 	});
 });
+
+const surplusConnectionIDs = (grants: OAuthGrant[]) => new Set([...duplicateInfo(grants)].filter(([, d]) => !d.keep).map(([id]) => id));
 
 describe('duplicates', () => {
 	it('marks every duplicate except the most recently used one as probably surplus', () => {
@@ -173,7 +175,7 @@ describe('protocol of connection changes', () => {
 		expect(undoLabelKey('connection.renewed')).toBe('brainMandate.undo');
 		expect(undoLabelKey('connection.revoked')).toBe('brainMandate.undo.restore');
 		expect(t(undoConfirmKey('connection.created')!, { name: 'Chat-Wächter (Mac)' })).toBe(
-			'Neue Verbindung „Chat-Wächter (Mac)“ widerrufen? Der Dienst verliert sofort den Zugriff, alle zugehörigen Tokens werden ungültig. Wiederherstellen lässt sie sich danach nicht; das Brain müsste neu anfragen.'
+			'Neue Verbindung „Chat-Wächter (Mac)“ widerrufen? Der Dienst verliert sofort den Zugriff. Wiederherstellen lässt sie sich danach nicht; das Brain müsste neu anfragen.'
 		);
 		for (const kind of ['connection.renewed', 'connection.revoked', 'connection.project_added', 'connection.project_removed']) expect(undoConfirmKey(kind)).toBeNull();
 	});

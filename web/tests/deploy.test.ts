@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError, api } from '../src/lib/api.js';
-import { applyPhpStorm, phpStormAdded, blockerText, isFirstUploadLock, buildTree, compareChoice, deployErrorText, doneText, changedAnywayText, failureText, testFailureText, transferFailureText, testRights, emptyForm, endpointLabel, formOf, planSource, sourceText, summaryOf, writeBody, canApprove, hasOpenRollback, isOpenPlan, sortPlans, uploadLabel, type DeployPlan, type DeployTarget } from '../src/lib/deploy.js';
+import { reproposeRef, applyPhpStorm, phpStormAdded, blockerText, lockExplanation, pendingLockText, supersededText, isFirstUploadLock, buildTree, compareChoice, deployErrorText, doneText, changedAnywayText, failureText, testFailureText, transferFailureText, testRights, emptyForm, endpointLabel, formOf, planSource, writeBody, canApprove, hasOpenRollback, isOpenPlan, sortPlans, isWritable, type DeployPlan, type DeployTarget } from '../src/lib/deploy.js';
 
 const target: DeployTarget = {
 	id: 't1',
@@ -109,13 +109,6 @@ describe('compare against GitHub (card A291CAB7)', () => {
 		expect(compareChoice('acme/site', 'main', '  0123abc  ')).toEqual({ repository: 'acme/site', ref: '0123abc' });
 	});
 
-	it('names the checked state with repository, branch and short commit', () => {
-		expect(sourceText(source)).toBe('Verglichen mit acme/site, Branch feature/neu, Commit 0123456');
-		expect(sourceText({ ...source, ref: source.commit })).toBe('Verglichen mit acme/site, Commit 0123456');
-		// A typed short or upper case commit id is a commit, not a branch of that name.
-		expect(sourceText({ ...source, ref: '0123456789AB' })).toBe('Verglichen mit acme/site, Commit 0123456');
-	});
-
 	it('tells the person who approves where the files of a plan come from', () => {
 		expect(planSource({ kind: 'upload', ref: source.commit, source: { ...source, onDefaultBranch: true } })).toEqual({
 			text: 'Aus GitHub: acme/site, Branch feature/neu, Commit 0123456', warning: false
@@ -192,7 +185,6 @@ describe('file tree', () => {
 		]);
 		expect(clash.children.map((c) => `${c.kind}:${c.path}`)).toEqual(['dir:a', 'file:a']);
 		expect(clash.total).toBe(2);
-		expect(summaryOf({ ok: true, files })).toEqual({ changed: 1, new: 1, serverOnly: 1, unverified: 0, same: 1 });
 	});
 });
 
@@ -218,7 +210,7 @@ const plan = (over: Partial<DeployPlan> = {}): DeployPlan => ({
 
 describe('deploy upload plans', () => {
 	it('offers approval only for open plans whose locks can be overridden', () => {
-		expect(['planned', 'requested', 'rejected', 'expired', 'running', 'succeeded', 'failed'].filter((state) => isOpenPlan(plan({ state })))).toEqual(['planned', 'requested']);
+		expect(['planned', 'requested', 'rejected', 'expired', 'superseded', 'running', 'succeeded', 'failed'].filter((state) => isOpenPlan(plan({ state })))).toEqual(['planned', 'requested']);
 		expect(canApprove(plan())).toBe(true);
 		// Nobody asked for it yet: only a way back (planned by the person here) may be approved without a request.
 		expect(canApprove(plan({ state: 'planned' }))).toBe(false);
@@ -275,11 +267,11 @@ describe('deploy upload plans', () => {
 });
 
 describe('production (card 682BB5C2, ADR 0045)', () => {
-	it('offers the upload button for test and for encrypted production, never for plain FTP production', () => {
-		expect(uploadLabel({ stage: 'test', protocol: 'sftp' })).toBe('Auf Test hochladen');
-		expect(uploadLabel({ stage: 'test', protocol: 'ftp' })).toBe('Auf Test hochladen');
-		for (const protocol of ['sftp', 'ftps', 'ftps-implicit']) expect(uploadLabel({ stage: 'prod', protocol })).toBe('Auf Prod hochladen');
-		expect(uploadLabel({ stage: 'prod', protocol: 'ftp' })).toBeUndefined();
+	it('allows writing on test and on encrypted production, never on plain FTP production', () => {
+		expect(isWritable({ stage: 'test', protocol: 'sftp' })).toBe(true);
+		expect(isWritable({ stage: 'test', protocol: 'ftp' })).toBe(true);
+		for (const protocol of ['sftp', 'ftps', 'ftps-implicit'] as const) expect(isWritable({ stage: 'prod', protocol })).toBe(true);
+		expect(isWritable({ stage: 'prod', protocol: 'ftp' })).toBe(false);
 	});
 
 });
@@ -405,7 +397,7 @@ describe('first upload over a server PhpStorm filled (card 2A06456E)', () => {
 	it('names when the server file changed', () => {
 		expect(blockerText(newer)).toMatch(/^auf dem Server neuer als der Stand im Repo \(30\.11\.2026, \d{2}:15\)$/);
 		expect(blockerText({ ...newer, serverModified: undefined })).toBe('auf dem Server neuer als der Stand im Repo');
-		expect(blockerText(changed)).toBe('auf dem Server geändert');
+		expect(blockerText(changed)).toBe('Server-Änderung, steht nicht im Repo');
 	});
 
 	it('offers "Ist mein alter Stand" only when Todolino never wrote the locked files', () => {
@@ -431,5 +423,67 @@ describe('result of a finished run (abnahme f-6b118920, Runde 2, Befund 6)', () 
 		expect(changedAnywayText(3)).toBe('3 Dateien wurden trotzdem geändert.');
 		expect(changedAnywayText(1, true)).toBe('1 Datei wurde bereits geändert.');
 		expect(changedAnywayText(2, true)).toBe('2 Dateien wurden bereits geändert.');
+	});
+});
+
+describe('one proposal per target, locks in plain words (card 6D52838B)', () => {
+	const changed = (serverPath: string) => ({ path: serverPath, serverPath, reason: 'server_changed', overridable: true });
+
+	it('says what is different on the server, whether it gets lost and what to do', () => {
+		const one = lockExplanation([changed('index.php')]);
+		expect(one).toEqual({
+			what: 'Jemand hat index.php direkt auf dem Server geändert. Diese Fassung steht nirgends im Repo, auch nicht in älteren Ständen.',
+			loss: 'Geht verloren? Beim Überschreiben ja: Die Änderung ist dann nicht mehr live und fehlt im Repo. Todolino sichert sie vorher, du kannst sie zurückholen.',
+			advice: 'Empfehlung: Hol die Änderung als Pull Request ins Repo, führe ihn zusammen und schlag dann neu vor.',
+			override: null,
+			inPr: false
+		});
+		expect(lockExplanation([changed('index.php'), changed('css/app.css')])?.what).toBe(
+			'Jemand hat 2 Dateien direkt auf dem Server geändert. Diese Fassungen stehen nirgends im Repo, auch nicht in älteren Ständen.'
+		);
+		// The way to overwrite is named where it is reachable (abnahme f-84961703, B4).
+		expect(lockExplanation([changed('index.php')], 'here')?.override).toBe('Soll die Änderung weg: unten „Server-Änderung überschreiben“ anhaken und freigeben.');
+		expect(lockExplanation([changed('index.php')], 'review')?.override).toBe('Soll die Änderung weg: „Vorschlag prüfen“ öffnen, dort „Server-Änderung überschreiben“ anhaken und freigeben.');
+		// Other locks keep their own texts.
+		expect(lockExplanation([{ ...changed('a.php'), reason: 'server_newer' }])).toBeNull();
+		expect(lockExplanation([])).toBeNull();
+	});
+
+	it('names the newer proposal that replaced an old one', () => {
+		const newer = plan({ id: 'neu', createdAt: '2026-12-05T12:10:00Z', requestedBy: 'Claude Code' });
+		const old = plan({ id: 'alt', state: 'superseded', supersededBy: 'neu' });
+		expect(supersededText(old, [old, newer])).toMatch(/^Ersetzt durch den neueren Vorschlag von Claude Code \(05\.12\.26, \d{2}:10\)\.$/);
+		expect(supersededText(old, [old])).toBe('Ersetzt durch einen neueren Vorschlag.');
+		expect(supersededText(newer, [old, newer])).toBeNull();
+		expect(sortPlans([old, newer]).map((p) => p.id)).toEqual(['neu', 'alt']);
+	});
+
+	it('shows on the waiting proposal that it is locked and by what (abnahme f-84961703, B1)', () => {
+		const lock = (serverPath: string, reason = 'server_changed') => ({ path: serverPath, serverPath, reason, overridable: true });
+		expect(pendingLockText(plan({ state: 'requested', blocked: true, blockers: [lock('index.php')] }))).toBe('Gesperrt: 1 Server-Änderung, steht nicht im Repo');
+		expect(pendingLockText(plan({ state: 'requested', blocked: true, blockers: [lock('a.php'), lock('b.php')] }))).toBe('Gesperrt: 2 Server-Änderungen, stehen nicht im Repo');
+		expect(pendingLockText(plan({ state: 'requested', blocked: true, blockers: [lock('a.php', 'server_newer')] }))).toBe('Gesperrt: Vor der Freigabe prüfen, was auf dem Server anders ist');
+		expect(pendingLockText(plan({ state: 'requested' }))).toBeNull();
+	});
+
+	it('plans a new proposal from the default branch: the pull request merges there, whatever branch the old one came from (abnahme f-84961703 R3, N1)', () => {
+		const source = { repository: 'acme/site', ref: 'historie', commit: 'abcdef1', defaultBranch: 'main', onDefaultBranch: false };
+		expect(reproposeRef(source)).toBe('main');
+		expect(reproposeRef({ ...source, ref: 'abcdef1' })).toBe('main');
+		expect(reproposeRef({ ...source, ref: 'main', onDefaultBranch: true })).toBe('main');
+	});
+
+	it('names the open pull request and the next step instead of fetching again (abnahme f-84961703 R2, B1)', () => {
+		const pr1 = { number: 1, url: 'https://github.example/acme/site/pull/1' };
+		const inPr = { ...changed('index.php'), pullRequest: pr1 };
+		const next = lockExplanation([inPr], 'here');
+		expect(next?.inPr).toBe(true);
+		expect(next?.advice).toBe('Nächster Schritt: Pull Request #1 auf GitHub zusammenführen. Das macht, wer im Repo schreiben darf. Danach hier „Neu vorschlagen“ (wer das Projekt bearbeiten darf): Der neue Vorschlag ist dann ohne Sperre.');
+		// A pull made in this view counts too, by server path; several requests are listed.
+		expect(lockExplanation([changed('a.php'), inPr], null, { 'a.php': { number: 3, url: 'u' } })?.advice).toMatch(/^Nächster Schritt: die Pull Requests #1, #3 auf GitHub zusammenführen\./);
+		// One change still outside a pull request: the old advice, fetching stays.
+		expect(lockExplanation([changed('a.php'), inPr])).toMatchObject({ inPr: false, advice: 'Empfehlung: Hol die Änderung als Pull Request ins Repo, führe ihn zusammen und schlag dann neu vor.' });
+		expect(pendingLockText(plan({ state: 'requested', blocked: true, blockers: [inPr] }))).toBe('Gesperrt: Server-Änderung liegt im Pull Request #1. Zusammenführen, dann neu vorschlagen');
+		expect(pendingLockText(plan({ state: 'requested', blocked: true, blockers: [changed('a.php')] }), { 'a.php': pr1 })).toBe('Gesperrt: Server-Änderung liegt im Pull Request #1. Zusammenführen, dann neu vorschlagen');
 	});
 });

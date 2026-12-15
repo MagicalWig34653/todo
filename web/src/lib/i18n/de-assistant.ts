@@ -2,10 +2,9 @@
 // No technical terms here (f-b9ea9a80 B4): people read these, tests/assistantUsage.test.ts checks it.
 export const deAssistant = {
 	'settings.verwaltung-claude-api': 'Claude-API',
-	'settings.verwaltung-claude-api.description': 'Antworten des Servers im Karten-Chat: freigegebene Projekte, Monatslimit und Verbrauch.',
 	'assistant.title': 'Verbrauch diesen Monat',
 	'assistant.hint':
-		'Der Server beantwortet Fragen von Personen im Karten-Chat selbst. Was er nicht selbst beantwortet, übernehmen deine Agenten, aber nur in Projekten, die sie betreuen. Nur Karten aus freigegebenen Projekten gehen dafür an Anthropic.',
+		'Der Server beantwortet Fragen von Personen im Karten-Chat selbst. Was er nicht selbst beantwortet, übernehmen deine Agenten, aber nur in Projekten, die sie betreuen. Nur Daten aus freigegebenen Projekten gehen dafür an Anthropic.',
 	'assistant.loading': 'Verbrauch wird geladen …',
 	'assistant.error': 'Verbrauch und Freigabe konnten nicht geladen werden. Bitte erneut laden.',
 	'assistant.retry': 'Erneut laden',
@@ -19,12 +18,20 @@ export const deAssistant = {
 	'assistant.warn.reached': 'Monatslimit erreicht: Der Server fragt Anthropic diesen Monat nicht mehr.',
 	'assistant.answered': 'Selbst beantwortet',
 	'assistant.forwarded': 'Nicht selbst beantwortet',
+	'assistant.recent.title': 'Zuletzt nicht selbst beantwortet',
+	'assistant.reason.model': 'In Karte und Projektstand stand keine sichere Antwort, oder die Nachricht war ein Wunsch oder eine Entscheidung.',
+	'assistant.reason.limit_reached': 'Das Monatslimit war erreicht.',
+	'assistant.reason.filter': 'Die Antwort enthielt eine Adresse, einen Link oder eine Kennung und wurde zurückgehalten.',
+	'assistant.reason.api_error': 'Anthropic war nicht erreichbar oder hat einen Fehler gemeldet.',
+	'assistant.reason.refusal': 'Claude hat die Antwort abgelehnt.',
+	'assistant.reason.incomplete': 'Von Claude kam keine vollständige Antwort.',
+	'assistant.reason.error': 'Beim Beantworten ist auf dem Server ein Fehler aufgetreten.',
 	'assistant.projects': 'Freigegebene Projekte',
 	'assistant.projects.none': 'keine',
 	'assistant.models': 'Modelle',
 	'assistant.release.title': 'Freigabe und Limit',
 	'assistant.release.hint':
-		'Nur Karten aus angehakten Projekten gehen an Anthropic. Nur Projekte anhaken, die deine Agenten betreuen: Was der Server nicht selbst beantwortet, bleibt sonst ohne Antwort. Kundenprojekte nicht anhaken.',
+		'Nur aus angehakten Projekten geht etwas an Anthropic: die Karte mit ihrem Chat und der Stand des Projekts (Kartentitel, letzte Notizen, offene Fragen). Nur Projekte anhaken, die deine Agenten betreuen: Was der Server nicht selbst beantwortet, bleibt sonst ohne Antwort. Kundenprojekte nicht anhaken.',
 	'assistant.release.current': 'Freigegeben: {projects}',
 	'assistant.release.none': 'Noch kein Projekt freigegeben.',
 	'assistant.release.owner': 'gehört {owner}',
@@ -36,6 +43,5 @@ export const deAssistant = {
 	'assistant.release.saved': 'Gespeichert.',
 	'assistant.release.error': 'Speichern hat nicht geklappt. Bitte erneut versuchen.',
 	'assistant.project.gone': 'Gelöschtes Projekt',
-	'comments.assistant.pending': 'Der Assistent prüft die Nachricht …',
-	'comments.assistant.forwarded': 'Der Assistent hat das nicht selbst beantwortet. Die Nachricht wartet hier, bis jemand aus dem Projekt antwortet.'
+	'comments.assistant.pending': 'Der Assistent prüft die Nachricht …'
 };

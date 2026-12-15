@@ -152,6 +152,16 @@ struct DeployRules: Sendable {
         return false
     }
 
+    /// A PHP prerequisite that is never demanded (card 3B419B1C): a local override (`*.local.php`) or a file the target keeps out
+    /// of uploads, which only a person puts on the server. `candidates` are the server paths PHP would try.
+    func keepsOut(_ candidates: [String]) -> Bool {
+        let paths = candidates.map { repoPath(forServer: $0) ?? $0 }
+        if paths.contains(where: { path in path.lowercased().hasSuffix(".local.php") || excludeRegex.contains { Self.matches($0, path) } }) {
+            return true
+        }
+        return !includeRegex.isEmpty && paths.allSatisfy(isExcluded)
+    }
+
     private static func strip(_ prefix: String, from path: String) -> String? {
         if prefix.isEmpty { return path }
         if path == prefix { return "" }
@@ -296,6 +306,7 @@ func configureDeploy(_ app: Application) {
     app.migrations.add(AddDeployTargetHealthURL())
     app.migrations.add(AddDeployTargetReviewCard())
     app.migrations.add(CreateDeployPulledFiles())
+    app.migrations.add(AddDeployPlanSupersededBy())
     configureGitHubConnect(app)
     // GitHub App for pull requests (ADR 0042, environment or Docker secret only). A wrong configuration switches the write path
     // off and is named here without values; the server starts anyway.

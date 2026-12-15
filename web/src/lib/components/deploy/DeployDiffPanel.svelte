@@ -15,8 +15,10 @@
 		serverLabel = '',
 		selection,
 		onsection,
+		fetchBlocks = [],
+		onfetchblock,
 		onclose
-	}: { targetID: string; serverPath: string; repository: string; commit?: string; serverLabel?: string; selection?: DeployPartialUpload; onsection?: (selection: DeployPartialUpload | null) => void; onclose: () => void } = $props();
+	}: { targetID: string; serverPath: string; repository: string; commit?: string; serverLabel?: string; selection?: DeployPartialUpload; onsection?: (selection: DeployPartialUpload | null) => void; fetchBlocks?: DeployPartialUpload[]; onfetchblock?: (selection: DeployPartialUpload) => void; onclose: () => void } = $props();
 
 	let result = $state<DeployDiffResult | null>(null);
 	let error = $state('');
@@ -71,6 +73,8 @@
 		};
 	});
 
+	const fetching = $derived(!!section && fetchBlocks.some((b) => b.serverStart === section.serverStart && b.repoStart === section.repoStart));
+
 	function next() {
 		if (!diff || diff.blocks === 0) return;
 		current = (current + 1) % diff.blocks;
@@ -92,7 +96,8 @@
 					<Button size="sm" variant={cssMode ? 'secondary' : 'ghost'} aria-pressed={cssMode} onclick={() => { cssMode = true; current = 0; }}>{t('deploy.variant.cssRules')}</Button>
 				</div>
 			{/if}
-			{#if diff && diff.blocks > 0}
+			<!-- Only with something to jump to (abnahme R2, B3): one difference shows at once. -->
+			{#if diff && diff.blocks > 1}
 				<Button size="sm" variant="outline" data-testid="deploy-diff-next" onclick={next}>{t('deploy.sync.diff.next')}</Button>
 			{/if}
 			<Button size="sm" variant="ghost" data-testid="deploy-diff-close" onclick={onclose}>{t('deploy.sync.diff.close')}</Button>
@@ -149,11 +154,12 @@
 					{/each}
 				</div>
 			</div>
-			{#if onsection && section}
+			{#if (onsection || onfetchblock) && section}
 				<div class="flex flex-wrap items-center gap-2 text-sm">
 					<span class="text-muted-foreground">{current + 1} / {diff.blocks}</span>
-					<Button size="sm" variant="outline" onclick={() => onsection?.(section)}>{t('deploy.variant.partialSection')}</Button>
-					{#if selection}<Button size="sm" variant="ghost" onclick={() => onsection?.(null)}>{t('deploy.variant.partialClear')}</Button>{/if}
+					{#if onfetchblock}<Button size="sm" variant={fetching ? 'secondary' : 'outline'} aria-pressed={fetching} data-testid="deploy-diff-fetch-block" onclick={() => onfetchblock(section)}>{t(fetching ? 'deploy.variant.fetchSectionClear' : 'deploy.variant.fetchSection')}</Button>{/if}
+					{#if onsection}<Button size="sm" variant="outline" onclick={() => onsection?.(section)}>{t('deploy.variant.partialSection')}</Button>{/if}
+					{#if selection && onsection}<Button size="sm" variant="ghost" onclick={() => onsection?.(null)}>{t('deploy.variant.partialClear')}</Button>{/if}
 				</div>
 			{/if}
 		{/if}

@@ -34,3 +34,10 @@ indirect enum JSONValue: Content, Equatable {
     }
     func decode<T: Decodable>(_ type: T.Type) throws -> T { try JSONDecoder().decode(type, from: JSONEncoder().encode(self)) }
 }
+
+/// A string argument of a JSON object: absent or null = nil, any other type is refused with `invalid_<key>`.
+func optionalString(_ a: JSONValue, _ key: String) throws -> String? {
+    if a[key].isNull { return nil }
+    guard let s = a[key].string else { throw Abort(.badRequest, reason: "invalid_\(key)") }
+    return s
+}

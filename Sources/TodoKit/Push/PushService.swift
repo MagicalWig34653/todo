@@ -26,11 +26,7 @@ struct PushService: Sendable {
         guard ["ios", "macos"].contains(body.platform) else { throw Abort(.badRequest, reason: "invalid_platform") }
         let env = body.environment ?? settings.environment.rawValue
         guard APNsEnvironment(rawValue: env) != nil else { throw Abort(.badRequest, reason: "invalid_environment") }
-        let bundle = body.bundleId.trimmingCharacters(in: .whitespaces)
-        guard bundle.range(of: "^[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+$", options: .regularExpression) != nil, bundle.count <= 155 else {
-            throw Abort(.badRequest, reason: "invalid_bundle_id")
-        }
-        if settings.enabled, !settings.topics.contains(bundle) { throw Abort(.badRequest, reason: "invalid_bundle_id") }
+        let bundle = try Self.bundleID(body.bundleId, settings: settings)
         let version = try Self.short(body.appVersion, max: 40, reason: "invalid_app_version")
         let locale = try Self.short(body.locale, max: 35, reason: "invalid_locale")
         let userID = try user.requireID(), now = Date(), digest = Self.hash(token)
@@ -51,7 +47,17 @@ struct PushService: Sendable {
         return (device, created)
     }
 
-    private static func short(_ raw: String?, max: Int, reason: String) throws -> String? {
+    /// The app's bundle ID (apns-topic); while push is on it must be one of the configured topics.
+    static func bundleID(_ raw: String, settings: APNsConfig) throws -> String {
+        let bundle = raw.trimmingCharacters(in: .whitespaces)
+        guard bundle.range(of: "^[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+$", options: .regularExpression) != nil, bundle.count <= 155 else {
+            throw Abort(.badRequest, reason: "invalid_bundle_id")
+        }
+        if settings.enabled, !settings.topics.contains(bundle) { throw Abort(.badRequest, reason: "invalid_bundle_id") }
+        return bundle
+    }
+
+    static func short(_ raw: String?, max: Int, reason: String) throws -> String? {
         guard let raw else { return nil }
         let t = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard t.count <= max, !t.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }) else { throw Abort(.badRequest, reason: reason) }

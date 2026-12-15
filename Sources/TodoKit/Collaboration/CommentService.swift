@@ -55,8 +55,7 @@ enum CommentService {
         try scope(try await ProjectAccess(user: user, db: database).task(taskID, role: .comment))
         let body = try text(body)
         let label = try agentLabel.map { raw -> String in
-            let v = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !v.isEmpty, v.count <= 100 else { throw Abort(.badRequest, reason: "invalid_agent_name") }
+            let v = try boundedText(raw, max: 100, reason: "invalid_agent_name")
             // The label of decisions under the brain mandate (ADR 0032) is written by the server only.
             if !allowReservedLabel, v.lowercased().hasPrefix(reservedLabelPrefix.lowercased()) { throw Abort(.badRequest, reason: "invalid_agent_name") }
             return v
@@ -134,6 +133,7 @@ enum CommentService {
             try await ensureMutable(c, integrationGrant: actor?.type == .integration ? actor?.id : nil, on: db)
             if let version, c.version != version { throw Abort(.conflict, reason: "version_conflict") }
             try await c.delete(on: db)
+            try await ReactionService.purge(target: .comment, ids: [commentID], on: db)
             try await appendActivity(taskID: taskID, actorType: actor?.type ?? .person, actorID: actor?.id ?? userID, kind: "comment.deleted", subjectID: c.id, on: db)
         }
     }

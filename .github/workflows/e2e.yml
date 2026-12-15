@@ -15,6 +15,10 @@ on:
         description: Tag of ghcr.io/<repo>-backend to test (for example sha-5e609bd or edge)
         default: edge
         required: true
+      specs:
+        description: Only these entries (spec:browser, space separated; repeat one to loop it), empty for the full list
+        default: ''
+        required: false
 
 permissions:
   contents: read
@@ -65,14 +69,20 @@ jobs:
         working-directory: web
         run: npx playwright install --with-deps chromium firefox webkit
       - name: Run the specs (fresh database per spec and browser)
-        run: scripts/e2e-ci.sh "$IMAGE"
+        env:
+          SPECS: ${{ inputs.specs }}
+        run: |
+          # shellcheck disable=SC2086  # SPECS splits into one entry per word; empty runs the full list
+          scripts/e2e-ci.sh "$IMAGE" $SPECS
       - name: Deploy tab against disposable SFTP and PHP servers
+        if: inputs.specs == ''
         run: E2E_IMAGE="$IMAGE" scripts/deploy-variant-a-e2e.sh
       - name: Keep traces and screenshots of failed tests
         if: failure()
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: playwright-test-results
           path: web/test-results
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 3

@@ -137,14 +137,9 @@ enum DeployNetworkPolicy {
         return DeployRefusal.blocked
     }
 
+    /// Deploy refuses the bracketed spelling: a target is written as a bare address, so "[…]" counts as unreadable.
     static func octets(_ ip: String) -> [UInt8]? {
-        var host = ip
-        if let zone = host.firstIndex(of: "%") { host = String(host[..<zone]) }
-        var v4 = in_addr()
-        if inet_pton(AF_INET, host, &v4) == 1 { return withUnsafeBytes(of: &v4) { Array($0) } }
-        var v6 = in6_addr()
-        if inet_pton(AF_INET6, host, &v6) == 1 { return withUnsafeBytes(of: &v6) { Array($0) } }
-        return nil
+        ip.hasPrefix("[") ? nil : IPAddress.octets(ip)
     }
 }
 

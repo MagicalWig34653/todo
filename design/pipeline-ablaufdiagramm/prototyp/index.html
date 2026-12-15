@@ -1,0 +1,824 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Todolino · Pipeline (Prototyp mit Beispieldaten)</title>
+<!--
+  Prototyp zum Konzept „Pipeline als Ablaufdiagramm“ (Karte A7E53D50, Auftrag f-1232c185).
+  Eine Datei, keine externen Abhängigkeiten, per Doppelklick offline nutzbar. Kein App-Code.
+  Farben und Radien: Tokens aus web/src/routes/layout.css (hell und dunkel, unverändert übernommen).
+  Alle Inhalte sind Beispiele. Parameter für Aufnahmen: ?view=lino|vaty &theme=light|dark &motion=reduced &seats=3|5|14 &demo=1
+-->
+<style>
+:root{--radius:.625rem;--background:oklch(1 0 0);--foreground:oklch(.141 .005 285.823);--card:oklch(1 0 0);--popover:oklch(1 0 0);--secondary:oklch(.967 .001 286.375);--muted:oklch(.967 .001 286.375);--muted-foreground:oklch(.47 .016 285.938);--border:oklch(.92 .004 286.32);--input:oklch(.88 .004 286.32);--ring:oklch(.62 .17 262);--ui-accent:oklch(.546 .215 262.9);--ui-accent-foreground:oklch(1 0 0);--ui-accent-ink:oklch(.488 .215 264);--ui-accent-soft:oklch(.96 .02 262);--success:oklch(.52 .13 150);--success-soft:oklch(.96 .04 150);--warning:oklch(.55 .13 70);--warning-ink:oklch(.46 .12 65);--warning-soft:oklch(.97 .05 85);--shadow-card:0 1px 2px oklch(0 0 0 / 5%);--shadow-pop:0 12px 40px oklch(0 0 0 / 14%);--line:oklch(.62 .02 286);color-scheme:light}
+[data-theme=dark]{--background:oklch(.141 .005 285.823);--foreground:oklch(.985 0 0);--card:oklch(.18 .006 285.885);--popover:oklch(.21 .006 285.885);--secondary:oklch(.274 .006 286.033);--muted:oklch(.255 .006 286.033);--muted-foreground:oklch(.72 .015 286.067);--border:oklch(1 0 0 / 10%);--input:oklch(1 0 0 / 16%);--ring:oklch(.65 .17 262);--ui-accent:oklch(.62 .19 262);--ui-accent-foreground:oklch(.141 .005 285.823);--ui-accent-ink:oklch(.75 .14 262);--ui-accent-soft:oklch(.27 .06 262);--success:oklch(.75 .15 150);--success-soft:oklch(.27 .05 150);--warning:oklch(.8 .14 80);--warning-ink:oklch(.8 .14 80);--warning-soft:oklch(.29 .05 80);--shadow-card:0 1px 2px oklch(0 0 0 / 30%);--shadow-pop:0 12px 40px oklch(0 0 0 / 50%);--line:oklch(.6 .02 286);color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{font-family:'Inter Variable',Inter,ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;font-size:14px;line-height:1.4;background:var(--background);color:var(--foreground);-webkit-text-size-adjust:100%}
+body{margin:0;padding-bottom:120px;overflow-x:hidden}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0;text-align:left}
+:focus-visible{outline:2px solid var(--ring);outline-offset:2px;border-radius:6px}
+svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+svg.i.s{width:14px;height:14px}
+.muted{color:var(--muted-foreground)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+
+/* Kopf der Vorschau (gehört nicht zur App) */
+.top{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:8px 20px;border-bottom:1px solid var(--border);background:var(--muted)}
+.top .brand{font-weight:700;font-size:15px}
+.top .bsp{font-size:12px;font-weight:600;padding:3px 9px;border-radius:99px;background:var(--warning-soft);color:var(--warning-ink);border:1px solid color-mix(in oklch,var(--warning) 40%,transparent)}
+.top .sp{flex:1}
+.seg{display:inline-flex;border:1px solid var(--input);border-radius:9px;overflow:hidden;background:var(--card)}
+.seg button{padding:6px 11px;min-height:34px;font-size:13px;font-weight:550}
+.seg button[aria-pressed=true]{background:var(--foreground);color:var(--background)}
+.seg-l{font-size:12px;color:var(--muted-foreground);margin-right:5px}
+.grp{display:inline-flex;align-items:center}
+
+main{max-width:1500px;margin:0 auto;padding:16px 20px 0}
+.head{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+h1{font-size:28px;line-height:1.1;margin:0;letter-spacing:-.02em}
+.stand{display:inline-flex;gap:6px;align-items:center;font-size:12.5px;font-weight:600;padding:4px 10px;border-radius:99px;background:var(--success-soft);color:var(--success)}
+.stand i{width:7px;height:7px;border-radius:50%;background:currentColor}
+.stand.alt{background:var(--warning-soft);color:var(--warning-ink)}
+.head .sp{flex:1}
+.btn{display:inline-flex;gap:6px;align-items:center;min-height:36px;padding:6px 12px;border:1px solid var(--input);border-radius:9px;background:var(--card);font-weight:550;font-size:13px}
+.btn.pri{background:var(--ui-accent);border-color:var(--ui-accent);color:var(--ui-accent-foreground)}
+.btn[aria-pressed=true]{background:var(--ui-accent-soft);border-color:var(--ui-accent);color:var(--ui-accent-ink)}
+.btn.link{border-color:transparent;background:none;color:var(--ui-accent-ink)}
+.search{min-height:36px;padding:6px 10px;border:1px solid var(--input);border-radius:9px;background:var(--card);width:170px}
+.filter{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chip{min-height:32px;padding:4px 11px;border:1px solid var(--input);border-radius:99px;background:var(--card);font-size:13px}
+.chip[aria-pressed=true]{background:var(--foreground);color:var(--background);border-color:var(--foreground)}
+
+.sum{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:12px}
+.tile{display:flex;flex-direction:column;gap:1px;padding:9px 12px;border:1px solid var(--border);border-radius:var(--radius);background:var(--card);box-shadow:var(--shadow-card);min-height:54px}
+.tile b{font-size:22px;line-height:1.1;letter-spacing:-.02em}
+.tile span{font-size:12.5px;font-weight:600}
+.tile small{font-size:11.5px;color:var(--muted-foreground)}
+.tile i{font-style:normal}
+.tile.w b,.tile.w span{color:var(--warning-ink)}
+.tile.m b,.tile.m span{color:var(--ui-accent-ink)}
+.tile[aria-pressed=true]{outline:2px solid var(--ui-accent);outline-offset:1px}
+
+.work{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;margin-top:14px;align-items:start}
+.note{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;min-height:34px;font-size:12.5px;color:var(--muted-foreground);padding:4px 0}
+.note .k{display:inline-flex;gap:5px;align-items:center}
+.note.act{color:var(--foreground);font-weight:550;background:var(--ui-accent-soft);border-radius:8px;padding:4px 10px}
+.note.act .btn{min-height:30px;padding:3px 10px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ui-accent);display:inline-block;flex:none}
+
+/* Diagramm */
+.stage{position:relative;display:grid;column-gap:26px;align-items:center;padding:6px 0 62px}
+#lines{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.ln{fill:none;stroke:var(--line);stroke-width:1.6}
+.ln.dash{stroke-dasharray:5 5}
+.ln.on{stroke:var(--ui-accent);stroke-width:3}
+.ln.next{stroke:var(--ui-accent);stroke-width:2;stroke-dasharray:2 6;stroke-linecap:round}
+.ln.off{opacity:.25}
+.ln.hot{stroke:var(--warning);stroke-width:2.4;animation:march .5s linear infinite}
+@keyframes march{to{stroke-dashoffset:-10}}
+#mk path{fill:var(--line)} #mkOn path{fill:var(--ui-accent)}
+.col{display:flex;flex-direction:column;gap:12px;min-width:0;position:relative;z-index:1}
+.c-right{gap:30px}
+.node{position:relative;border:1px solid var(--input);border-radius:var(--radius);background:var(--card);box-shadow:var(--shadow-card);min-width:0;transition:opacity .2s}
+.nhead{display:block;width:100%;padding:9px 11px;min-height:56px;border-radius:var(--radius)}
+.nhead .ic{display:inline-grid;place-items:center;color:var(--muted-foreground);margin-right:2px}
+.node{--stk:var(--input);--stb:var(--card)}
+.node.stk1{box-shadow:0 5px 0 -2px var(--stb),0 5px 0 -1px var(--stk)}
+.node.stk2{box-shadow:0 5px 0 -2px var(--stb),0 5px 0 -1px var(--stk),0 10px 0 -5px var(--stb),0 10px 0 -4px var(--stk)}
+.node.stk3{box-shadow:0 5px 0 -2px var(--stb),0 5px 0 -1px var(--stk),0 10px 0 -5px var(--stb),0 10px 0 -4px var(--stk),0 15px 0 -8px var(--stb),0 15px 0 -7px var(--stk)}
+.nm{font-weight:700;font-size:15px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.cnt{font-size:12px;font-weight:700;padding:1px 7px;border-radius:99px;background:var(--muted);color:var(--foreground)}
+.sb{display:block;font-size:12px;color:var(--muted-foreground);overflow-wrap:anywhere}
+.flag{display:flex;gap:4px;align-items:flex-start;font-size:12px;font-weight:650;margin-top:2px;overflow-wrap:anywhere}
+.flag.w{color:var(--warning-ink)} .flag.m{color:var(--ui-accent-ink)}
+.flag svg{margin-top:1px}
+.node.warn{background:var(--warning-soft);border-color:color-mix(in oklch,var(--warning) 55%,transparent);--stb:var(--warning-soft);--stk:color-mix(in oklch,var(--warning) 55%,var(--background))}
+.node.warn .nhead .ic{color:var(--warning-ink)}
+.node.me{border-color:var(--ui-accent)}
+.node.sel,.seat.sel{outline:2px solid var(--ui-accent);outline-offset:2px}
+.dim{opacity:.34}
+.neu{display:inline-flex;gap:4px;align-items:center;font-size:11px;font-weight:700;color:var(--ui-accent-ink)}
+.tb{position:absolute;left:8px;top:-10px;font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:99px;background:var(--ui-accent);color:var(--ui-accent-foreground);white-space:nowrap;z-index:2}
+.cards{display:flex;flex-direction:column;gap:6px;padding:0 9px 10px}
+.card{display:block;width:100%;padding:6px 9px;border:1px solid var(--border);border-radius:8px;background:var(--background);min-height:44px;font-size:12.5px;line-height:1.3}
+.card b{display:block;font-size:11px;color:var(--muted-foreground);font-weight:600}
+.card .tag{font-size:10.5px;font-weight:700;color:var(--warning-ink)}
+.raute{width:20px;height:20px;margin:0 4px 0 3px;transform:rotate(45deg);border-radius:5px;background:var(--muted-foreground);display:grid;place-items:center;color:var(--background)}
+.raute svg{transform:rotate(-45deg);width:12px;height:12px}
+.node.me .raute{background:var(--ui-accent);color:var(--ui-accent-foreground)}
+.colh{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;justify-content:space-between}
+.colh>*{flex:1 1 128px}
+.colh .hbtn{padding:4px 2px;min-height:36px;font-weight:700;font-size:15px}
+.colh .hbtn small{display:block;font-weight:500;font-size:12px;color:var(--muted-foreground)}
+.colh .hbtn{text-align:left;border:1px solid transparent;border-radius:var(--radius)}
+.colh .hbtn.warn{padding:4px 9px;background:var(--warning-soft);border-color:color-mix(in oklch,var(--warning) 55%,transparent)}
+.wo{display:none;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;font-size:12.5px;font-weight:650;color:var(--warning-ink)}
+.wo .chip{min-height:44px;background:var(--warning-soft);border-color:color-mix(in oklch,var(--warning) 55%,transparent);color:var(--warning-ink);font-weight:650}
+.wo .lbl{display:inline-flex;gap:4px;align-items:center}
+.side{border-style:dashed;box-shadow:none;background:transparent}
+.side .nhead{min-height:36px;padding:5px 9px}
+.side .nm{font-size:12.5px}
+.seats{display:flex;flex-direction:column;gap:9px}
+.seats.frame{border:1px solid var(--input);border-radius:calc(var(--radius) + 4px);padding:9px;background:color-mix(in oklch,var(--muted) 55%,transparent)}
+.seat{position:relative;display:grid;grid-template-columns:38px minmax(0,1fr);gap:9px;align-items:center;width:100%;padding:6px 10px;min-height:58px;border:1px solid var(--input);border-radius:var(--radius);background:var(--card);box-shadow:var(--shadow-card);transition:opacity .2s}
+.seat.free{border-style:dashed;box-shadow:none;background:transparent;color:var(--muted-foreground);min-height:44px}
+.seat.haengt{background:var(--warning-soft);border-color:color-mix(in oklch,var(--warning) 55%,transparent)}
+.seat.mewait{border-color:var(--ui-accent)}
+.seat .t1{display:block;font-size:13px;line-height:1.3;overflow-wrap:anywhere}
+.seat .t1 b{font-weight:700}
+.seat .t2{display:block;font-size:12px;line-height:1.3;color:var(--muted-foreground);overflow-wrap:anywhere}
+.seat.haengt .t2{color:var(--warning-ink);font-weight:650}
+.seat.mewait .t2{color:var(--ui-accent-ink);font-weight:650}
+.seat .ndot{position:absolute;right:7px;top:7px}
+.kp{position:relative;width:36px;height:36px;display:grid;place-items:center;color:var(--ui-accent)}
+.kp svg{position:absolute;inset:0;width:36px;height:36px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.kp b{position:relative;font-size:12.5px;font-weight:700;color:var(--foreground)}
+.kp.run svg{animation:spin 7s linear infinite}
+.kp.rest{color:var(--muted-foreground)} .kp.rest svg{stroke-dasharray:3 4}
+.kp.hang{color:var(--warning)} .kp.hang svg{stroke-dasharray:3 4}
+.kp.tick svg{animation:spin 7s linear infinite,tick .7s ease-out}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes tick{0%{opacity:.25}100%{opacity:1}}
+.bar{display:flex;gap:3px;align-items:center;margin-top:4px}
+.bar i{flex:1;height:5px;border-radius:3px;background:var(--border);max-width:26px}
+.bar i.d{background:var(--ui-accent)}
+.bar span{font-size:11px;color:var(--muted-foreground);margin-left:4px;white-space:nowrap}
+.minis{display:grid;grid-template-columns:repeat(auto-fill,minmax(50px,1fr));gap:6px}
+.seat.mini{display:flex;flex-direction:column;align-items:center;gap:0;padding:4px 2px;min-height:58px;text-align:center}
+.seat.mini .t1{font-size:10.5px;max-width:100%}
+.more{font-size:12px;color:var(--muted-foreground)}
+.rueck{position:absolute;z-index:1;font-size:12px;font-weight:600;padding:3px 10px;border:1px dashed var(--input);border-radius:99px;background:var(--background);white-space:nowrap;transform:translate(-50%,-50%)}
+.gate{position:absolute;width:0;height:0;z-index:2}
+.gate i{position:absolute;left:-1.5px;width:3px;height:11px;background:var(--foreground);border-radius:2px;transition:transform .3s}
+.gate i:first-child{top:-12px;transform-origin:50% 0}
+.gate i:last-child{top:1px;transform-origin:50% 100%}
+.gate.open i:first-child{transform:rotate(-78deg)} .gate.open i:last-child{transform:rotate(78deg)}
+.gate.open i{background:var(--success)}
+.gate.v{transform:rotate(90deg)}
+#toks{position:absolute;inset:0;pointer-events:none;z-index:5}
+.tok{position:absolute;left:0;top:0;max-width:170px;padding:3px 9px;border-radius:8px;border:1.5px solid var(--ui-accent);background:var(--popover);box-shadow:var(--shadow-pop);font-size:12px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;will-change:transform,opacity}
+.tok.back{border-color:var(--warning)} .tok.pkt{border-width:2px;border-color:var(--success);display:flex;gap:5px;align-items:center;max-width:210px}
+.tok.minic{padding:0;width:22px;height:14px;border-radius:4px}
+.fx-arr::after{content:'';position:absolute;inset:-3px;border-radius:calc(var(--radius) + 3px);border:2px solid var(--ui-accent);opacity:0;animation:arr .9s ease-out;pointer-events:none}
+@keyframes arr{0%{opacity:.9}100%{opacity:0}}
+.fx-live{border-color:var(--success)!important;background:var(--success-soft)!important}
+.fx-live::after{content:'';position:absolute;inset:0;border-radius:var(--radius);border:2px solid var(--success);opacity:0;animation:live 1.5s ease-out;pointer-events:none}
+@keyframes live{0%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(1.05,1.3)}}
+.fx-live .flag.ok{color:var(--success)}
+
+/* Detail (Stufen 2 und 3) und Übersicht */
+.panel{border:1px solid var(--border);border-radius:calc(var(--radius) + 2px);background:var(--card);box-shadow:var(--shadow-card);padding:14px;min-width:0}
+.panel h2{font-size:17px;margin:0 0 2px;letter-spacing:-.01em;overflow-wrap:anywhere}
+.panel h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted-foreground);margin:16px 0 6px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.crumb{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:12px;color:var(--muted-foreground);margin-bottom:8px}
+.crumb button{min-height:30px;padding:2px 6px;color:var(--ui-accent-ink);font-weight:600;display:inline-flex;gap:3px;align-items:center}
+.lvl{font-size:11px;font-weight:700;padding:1px 7px;border-radius:99px;background:var(--muted);color:var(--muted-foreground)}
+.rows{display:flex;flex-direction:column;gap:7px;margin:0;padding:0;list-style:none}
+.row{display:block;width:100%;padding:7px 10px;border:1px solid var(--border);border-radius:9px;background:var(--background);min-height:44px}
+.row .r1{font-weight:650;font-size:13.5px;overflow-wrap:anywhere}
+.row .r2{display:block;font-size:12.5px;color:var(--muted-foreground);overflow-wrap:anywhere}
+.row .r2.w{color:var(--warning-ink);font-weight:600} .row .r2.m{color:var(--ui-accent-ink);font-weight:600}
+.row.w{border-color:color-mix(in oklch,var(--warning) 55%,transparent);background:var(--warning-soft)}
+.row.plain{cursor:default}
+.kv{display:grid;grid-template-columns:1fr;gap:10px;margin:10px 0 0}
+.kv dt{font-size:12px;font-weight:700;color:var(--muted-foreground);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.kv dd{margin:1px 0 0;font-size:13.5px;overflow-wrap:anywhere}
+.src{display:none;font-size:10.5px;font-weight:700;padding:0 6px;border-radius:99px;border:1px solid var(--input);text-transform:none;letter-spacing:0}
+.src.n{border-color:var(--warning);color:var(--warning-ink)}
+.showsrc .src{display:inline-block}
+.tl{list-style:none;margin:2px 0 0;padding:0 0 0 14px;border-left:2px solid var(--border)}
+.tl li{position:relative;padding:2px 0 7px;font-size:13px}
+.tl li::before{content:'';position:absolute;left:-19px;top:8px;width:8px;height:8px;border-radius:50%;background:var(--muted-foreground)}
+.tl li:last-child::before{background:var(--ui-accent)}
+.tl time{font-weight:650}
+.pts{list-style:none;margin:2px 0 0;padding:0}
+.pts li{display:flex;gap:6px;align-items:flex-start;font-size:13px;padding:1px 0}
+.pts li.d{color:var(--muted-foreground)}
+.pts svg{margin-top:2px;color:var(--success)}
+.pts .o{width:14px;height:14px;border:1.5px solid var(--input);border-radius:50%;margin-top:2px;flex:none}
+.pts li.nx{font-weight:650}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.thumb{width:104px;border:1px solid var(--border);border-radius:8px;overflow:hidden;font-size:10.5px;color:var(--muted-foreground);text-align:center;background:var(--muted)}
+.thumb svg{display:block;width:100%;height:64px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.hint{font-size:12.5px;color:var(--muted-foreground);margin-top:8px}
+.banner{font-size:12.5px;padding:7px 10px;border-radius:8px;background:var(--muted);margin-top:10px}
+.chk{display:flex;gap:7px;align-items:center;font-size:12.5px;color:var(--muted-foreground);margin-top:14px;min-height:32px}
+#detailClose{display:none}
+
+/* Zeitraffer */
+.zr{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:6px;padding:10px 12px;border:1px solid var(--border);border-radius:var(--radius);background:var(--card)}
+.zr label{font-weight:700;font-size:13px}
+.zr input[type=range]{flex:1;min-width:160px;accent-color:var(--ui-accent);min-height:30px}
+.zr output{font-size:12.5px;flex-basis:100%;color:var(--muted-foreground);min-height:18px}
+
+/* Vorführung (nur Prototyp) */
+.demo{position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--popover);border-top:1px solid var(--input);box-shadow:var(--shadow-pop);padding:8px 20px 10px}
+.demo .dr{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+.demo .ttl{font-weight:700;font-size:13px;margin-right:4px}
+.demo .cap{font-size:13.5px;font-weight:550;min-height:38px;margin-top:5px;overflow-wrap:anywhere;max-width:1100px}
+.demo .steps{display:none;flex-wrap:wrap;gap:6px;margin-top:8px}
+.demo.open .steps{display:flex}
+.demo .chip.cur{background:var(--ui-accent-soft);border-color:var(--ui-accent);color:var(--ui-accent-ink);font-weight:650}
+.demo.min .steps,.demo.min .cap,.demo.min .opt{display:none}
+
+/* Handy und schmale Fenster: Strecke von oben nach unten */
+@media (max-width:1099px){
+  body{padding-bottom:130px}
+  .top{padding:8px 14px}
+  main{padding:12px 14px 0;max-width:640px}
+  h1{font-size:25px}
+  .search{flex:1;width:auto;min-width:120px}
+  .sum{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+  .sum .tile{padding:7px 8px;min-height:44px}
+  .sum .tile:first-child{grid-column:span 4;flex-direction:row;align-items:baseline;gap:8px;flex-wrap:wrap}
+  .sum .tile:not(:first-child) small,.tile .lg{display:none}
+  .tile span{font-size:11.5px;line-height:1.2}
+  .wo{display:flex}
+  .top .seg button{min-height:32px;padding:4px 9px}
+  .head{gap:8px}
+  .work{grid-template-columns:minmax(0,1fr);gap:14px}
+  .stage{display:flex;flex-direction:column;align-items:stretch;gap:26px;padding:4px 26px 8px 0}
+  .c-right,.c-mid{gap:26px}
+  .col.c-mid.narrow{width:78%;align-self:center}
+  .c-arbeit{gap:24px}
+  .seats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+  .seats.few{display:flex;flex-direction:row;justify-content:center}
+  .seats.few .seat{width:112px}
+  .seats.frame{padding:9px}
+  .seats .minis{grid-column:1/-1}
+  .seat:not(.mini):not(.free){display:flex;flex-direction:column;align-items:center;text-align:center;gap:3px;padding:8px 5px;min-height:118px}
+  .seat.free{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:118px;text-align:center}
+  .seat .tx{width:100%}
+  .seat .t1{font-size:11.5px;line-height:1.25}
+  .seat .t1 b{display:block;font-size:12.5px}
+  .seat .t1 .sepd{display:none}
+  .colh .hbtn{max-width:42%}
+  .colh .side{max-width:40%}
+  .seat .t2{font-size:10.5px;line-height:1.2}
+  .bar{justify-content:center}.bar span{display:none}.bar i{max-width:14px}
+  .rueck{transform:translate(-50%,-50%) rotate(90deg);font-size:11px;padding:1px 8px}
+  .panel.hasdetail #ovw{display:block}
+  #detail{position:fixed;inset:0;z-index:60;overflow:auto;background:var(--background);padding:14px 14px 40px}
+  #detailClose{display:inline-flex}
+  main .btn,main .chip,.side .nhead,.colh .hbtn{min-height:44px}
+  .demo{padding:8px 14px 10px}
+  .demo .ttl,.demo:not(.open) #dReset,.demo:not(.open) .opt,.demo:not(.open) #dMin{display:none}
+  .demo .cap{min-height:40px;font-size:13px}
+}
+@media (min-width:1100px){
+  .panel{position:sticky;top:10px;max-height:calc(100vh - 170px);overflow:auto}
+  .panel.hasdetail #ovw{display:none}
+}
+/* Reduzierte Bewegung: direkter Wechsel statt Bewegung */
+[data-motion=reduced] *{animation:none!important;transition:none!important}
+[data-motion=reduced] .fx-arr{outline:2px solid var(--ui-accent);outline-offset:2px}
+[data-motion=reduced] .fx-live{outline:2px solid var(--success);outline-offset:2px}
+</style>
+</head>
+<body>
+<div class="top" role="region" aria-label="Einstellungen der Vorschau">
+  <span class="brand">Todolino</span>
+  <span class="bsp">Prototyp · alle Inhalte sind Beispiele</span>
+  <span class="sp"></span>
+  <span class="grp"><span class="seg-l">Sicht</span><span class="seg" id="segView"><button data-v="lino">Lino</button><button data-v="vaty">Vaty</button></span></span>
+  <span class="grp"><span class="seg-l">Farben</span><span class="seg" id="segTheme"><button data-v="light">Hell</button><button data-v="dark">Dunkel</button></span></span>
+  <span class="grp"><span class="seg-l">Bewegung</span><span class="seg" id="segMotion"><button data-v="full">An</button><button data-v="reduced">Reduziert</button></span></span>
+</div>
+<main>
+  <div class="head">
+    <h1>Pipeline</h1>
+    <span class="stand" id="stand"></span>
+    <div class="filter" id="filter" role="group" aria-label="Nach Projekt filtern"></div>
+    <span class="sp"></span>
+    <label class="sr" for="q">Karte suchen</label>
+    <input class="search" id="q" type="search" placeholder="Karte suchen …" autocomplete="off">
+    <button class="btn" id="meBtn" aria-pressed="false"></button>
+    <button class="btn link" id="plBtn">Plätze ↗</button>
+  </div>
+  <div class="sum" id="sum"></div>
+  <div class="wo" id="wo"></div>
+  <div class="work">
+    <div>
+      <div class="note" id="note"></div>
+      <div class="stage" id="stage"></div>
+      <div class="zr" id="zr"></div>
+    </div>
+    <aside class="panel" id="panel" aria-label="Details"><div id="ovw"></div><div id="detail" tabindex="-1"></div></aside>
+  </div>
+</main>
+<div class="demo" id="demo" role="region" aria-label="Vorführung, nur im Prototyp">
+  <div class="dr">
+    <span class="ttl">Vorführung <span class="muted" style="font-weight:500">(nur im Prototyp)</span></span>
+    <button class="btn pri" id="dPlay"></button>
+    <button class="btn" id="dPause" aria-pressed="false"></button>
+    <button class="btn" id="dReset">Zurücksetzen</button>
+    <button class="btn" id="stepsBtn" aria-expanded="false">Einzelne Bewegungen</button>
+    <span class="grp opt" id="seatOpt"><span class="seg-l">Plätze im Beispiel</span><span class="seg" id="segSeats"><button data-v="3">3</button><button data-v="5">5</button><button data-v="14">14</button></span></span>
+    <button class="btn link" id="dMin" aria-expanded="true">Leiste einklappen</button>
+  </div>
+  <div class="steps" id="steps"></div>
+  <div class="cap" id="cap" aria-live="polite"></div>
+</div>
+<script>
+'use strict';
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const P={inbox:'<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',flask:'<path d="M10 2v7.5L4.7 18a2 2 0 0 0 1.7 3h11.2a2 2 0 0 0 1.7-3L14 9.5V2"/><path d="M8.5 2h7"/><path d="M7 16h10"/>',layers:'<path d="m12 2 9 5-9 5-9-5 9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/>',pack:'<path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>',rocket:'<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/>',alert:'<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',user:'<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',pause:'<rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/>',check:'<path d="M20 6 9 17l-5-5"/>',play:'<polygon points="6 3 20 12 6 21 6 3"/>',x:'<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',back:'<path d="m15 18-6-6 6-6"/>',route:'<circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/>',eye:'<path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/>'};
+const I=(n,c='')=>`<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
+const KP='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>';
+
+/* ---------- Zeit: Minuten relativ zu „jetzt“ (Beispiel: Samstag 12.12., 09:00) ---------- */
+const NOW=9*60;
+function T(s){if(typeof s==='number')return s*1440;const g=s[0]==='g';const[h,m]=s.replace('g','').split(':').map(Number);return h*60+m-NOW-(g?1440:0)}
+function fmtT(min,demo){if(demo)return'eben';const a=NOW+min;const hm=x=>{const y=((x%1440)+1440)%1440;return String(Math.floor(y/60)).padStart(2,'0')+':'+String(y%60).padStart(2,'0')};if(a>=0)return hm(a);if(a>=-1440)return'gestern '+hm(a);return(12+Math.floor(a/1440))+'.12.'}
+function fmtDur(min){const m=Math.max(0,-min);if(m<1)return'eben';if(m<60)return'seit '+m+' min';if(m<1440)return'seit '+Math.round(m/60)+' Std.';const d=Math.round(m/1440);return'seit '+d+(d===1?' Tag':' Tagen')}
+
+/* ---------- Beispieldaten ---------- */
+const VIEWS={
+lino:{
+  you:'dich',lastVisit:T('g18:10'),
+  proj:{td:'Todolino',th:'thermoctl',tu:'Turaco',we:'Wetter'},
+  mid:['test','abnahme'],right:['einbau','version','einsatz'],afterGate:'einbau',slots:5,more:337,
+  st:{bereit:{n:'Bereit',ic:'inbox',what:'Fertig beschriebene Karten warten auf einen freien Platz. Das Brain vergibt nach Vorrang.',who:'Brain'},
+      arbeit:{n:'In Arbeit',what:'Je Platz arbeitet eine Session an einer Karte.',who:'Session'},
+      wartet:{n:'Wartet',what:'Diese Arbeiten ruhen ohne Platz, bis eine Antwort oder ein anderer Auftrag da ist.',who:'siehe Eintrag'},
+      test:{n:'Test',ic:'flask',what:'Das Brain lässt die Tests unabhängig noch einmal laufen.',who:'Brain'},
+      abnahme:{n:'Abnahme',gate:1,what:'Ein unabhängiger Prüfer vergleicht das Ergebnis mit der Karte. Sichtbares geht danach als Review an dich. Erst nach der Freigabe öffnet sich das Tor.',who:'Prüfer, dann du'},
+      einbau:{n:'Einbau',ic:'layers',what:'Die geprüfte Änderung kommt in den Hauptstand des Projekts.',who:'Brain'},
+      version:{n:'Version',ic:'pack',what:'Eingebaute Karten werden je Projekt zu einer Version gebündelt und veröffentlicht.',who:'Brain'},
+      einsatz:{n:'Im Einsatz',ic:'rocket',what:'Die Version läuft dort, wo du sie benutzt. Diesen Schritt machst du.',who:'du'},
+      rueck:'Nacharbeit'},
+  who:{arbeit:n=>'Session auf Platz '+n,test:'Brain (Testlauf)',abnahme:'Prüfer',abnahmeMe:'du',einbau:'Brain',version:'Brain',einsatz:'du',bereit:'Brain (Vergabe)',wartet:'niemand, ruht'},
+  works:[
+   ['A1','th','Heizkurve glätten','bereit',{about:'Die Heizung soll morgens sanft hochfahren, statt in Stufen zu springen.',pts:['Kurve berechnen','In die Steuerung einbauen','Tests schreiben','Mit echten Messwerten prüfen','Bild der Kurve für dich'],dl:'heute 11:40'}],
+   ['A2','td','Suche: Tippfehler verzeihen','arbeit',{seat:2,since:T('g15:10'),d:4,act:'prüft die Suche am Handy',about:'Die Suche soll auch bei kleinen Tippfehlern das Richtige finden.',pts:['Ähnliche Wörter erkennen','Treffer sortieren','Tests schreiben','Handy prüfen','Bilder hell und dunkel','Abgabe'],dl:'heute 12:00'}],
+   ['A3','tu','Anmeldung mit Passkey','arbeit',{seat:3,since:T('g16:20'),d:2,verdict:'wartet',me:'frage',reason:'Frage an dich: Soll die Anmeldung per E-Mail-Link als Ersatz bleiben?',about:'Anmelden ohne Passwort, mit Fingerabdruck oder Gesicht.',pts:['Passkey anlegen','Anmelden','Ersatzweg','Tests','Bilder']}],
+   ['A4','we','Sturmwarnung als Mitteilung','bereit',{about:'Bei Sturm kommt eine Mitteilung aufs Handy.',pts:['Warnungen abrufen','Mitteilung bauen','Ruhezeiten beachten','Tests']}],
+   ['A5','td','Export als PDF','arbeit',{seat:5,since:T('g13:30'),d:3,act:'erzeugt Beispiel-PDFs',about:'Eine Aufgabenliste lässt sich als PDF speichern.',pts:['Layout','Seitenumbruch','Beispiel-PDFs','Tests','Abgabe']}],
+   ['W5','we','Dunkelmodus für Karten','arbeit',{seat:4,since:T('g12:00'),d:4,act:'macht Bilder hell und dunkel',about:'Die Wetterkarten sind im Dunkelmodus gut lesbar.',pts:['Farben','Legende','Tests','Bilder'],img:1,route:[['bereit',T('g11:20')],['seat:4',T('g12:00')]]}],
+   ['H6','th','Nachtabsenkung je Raum','arbeit',{seat:1,since:T('g10:00'),d:3,act:'schreibt Tests',about:'Jeder Raum bekommt eine eigene Nachttemperatur.',pts:['Einstellung je Raum','Steuerung','Tests'],route:[['bereit',T('g09:30')],['seat:1',T('g10:00')]]}],
+   ['Q1','we','Standort automatisch erkennen','wartet',{since:T('g14:00'),me:'frage',reason:'Frage an dich: Darf die App den Standort im Hintergrund abfragen?',about:'Das Wetter passt sich dem aktuellen Ort an.',pts:['Standort abfragen','Ort merken','Tests']}],
+   ['Q2','th','Verbrauch je Monat','wartet',{since:T('g11:00'),reason:'Wartet auf „Heizkurve glätten“, weil beide dieselbe Stelle ändern.',about:'Eine Übersicht zeigt den Verbrauch je Monat.',pts:['Daten sammeln','Diagramm','Tests']}],
+   ['T1','td','Erinnerung am Vortag','wartet',{since:T('g17:20'),reason:'Wartet auf einen freien Testlauf.',d:4,about:'Am Abend vorher erinnert Todolino an fällige Aufgaben.',pts:['Zeitpunkt wählen','Mitteilung','Tests','Bilder'],route:[['bereit',T('g13:00')],['seat:2',T('g13:10')],['wartet',T('g17:20')]]}],
+   ['R1','td','Suche: Filter merken','abnahme',{since:T('g16:00'),d:5,img:1,about:'Die Suche merkt sich den zuletzt gewählten Filter.',pts:['Filter speichern','Zurücksetzen','Tests','Handy prüfen','Bilder'],route:[['bereit',T('g09:10')],['seat:2',T('g09:15')],['test',T('g14:40')],['abnahme',T('g16:00')]]}],
+   ['P1','tu','Sprache umschalten','test',{since:T('g17:55'),d:4,img:1,about:'Die Oberfläche gibt es auf Deutsch und Englisch.',pts:['Texte auslagern','Umschalter','Tests','Bilder'],route:[['bereit',T('g10:30')],['seat:3',T('g10:40')],['test',T('g17:55')]]}],
+   ['U7','tu','Startseite schneller','abnahme',{since:T('g15:00'),d:3,about:'Die Startseite lädt in unter einer Sekunde.',pts:['Bilder verkleinern','Vorladen','Messen'],route:[['bereit',T('g08:00')],['seat:5',T('g08:20')],['test',T('g12:10')],['abnahme',T('g15:00')]]}],
+   ['B1','td','Kalender: Wochenansicht','bereit',{about:'Der Kalender zeigt eine ganze Woche auf einmal.',pts:['Raster','Termine einsortieren','Handy','Tests']}],
+   ['B2','we','Regenradar-Kachel','bereit',{about:'Eine Kachel zeigt den Regen der nächsten zwei Stunden.',pts:['Daten','Kachel','Tests']}],
+   ['B3','th','Urlaubsmodus per Datum','bereit',{about:'Die Heizung senkt für einen Zeitraum automatisch ab.',pts:['Zeitraum wählen','Steuerung','Tests']}],
+   ['H7','th','Frostschutz','version',{ver:'v33',since:T(-2),d:3,about:'Unter 5 Grad heizt jeder Raum kurz an.',pts:['Regel','Tests','Abgabe']}],
+   ['H8','th','Fenster-offen-Erkennung','version',{ver:'v33',since:T(-2),d:3,about:'Bei offenem Fenster pausiert die Heizung.',pts:['Erkennen','Pausieren','Tests']}],
+   ['H9','th','Wochenplan kopieren','version',{ver:'v33',since:T(-1.5),d:2,about:'Ein Tagesplan lässt sich auf andere Tage kopieren.',pts:['Kopieren','Tests']}]],
+  vers:[['v33','th','0.33.0','sammelt',T(-2)],['vT','td','0.9.3','entwurf',T(-7),'Der Entwurf liegt seit 5.12. und ist nicht veröffentlicht. Das Brain veröffentlicht selbst.'],['vU','tu','0.4.0','entwurf',T(-7),'Der Entwurf liegt seit 5.12. und ist nicht veröffentlicht. Das Brain veröffentlicht selbst.'],['vW','we','0.2.0','entwurf',T(-7),'Der Entwurf liegt seit 5.12. und ist nicht veröffentlicht. Das Brain veröffentlicht selbst.']],
+  deps:[['th','Add-on in Home Assistant','0.30.0','0.32.0',T(-6),'Veröffentlicht ist 0.32.0, bei dir läuft noch 0.30.0. Das Update ist vorbereitet, einspielen musst du.','einsatz'],['td','TestFlight','0.9.2','0.9.2',T(-9)],['tu','Server','0.3.1','0.3.1',T(-12)],['we','Server','0.1.4','0.1.4',T(-4)]],
+  log:[
+   {t:T('g19:02'),k:'move',w:'W5',to:'test',txt:'fertig gebaut, der Test läuft'},
+   {t:T('g19:20'),k:'move',w:'P1',to:'abnahme',txt:'Test grün, jetzt beim Prüfer'},
+   {t:T('g19:40'),k:'move',w:'W5',to:'abnahme',txt:'Test grün, jetzt beim Prüfer'},
+   {t:T('g20:15'),k:'move',w:'A4',seat:4,patch:{d:1,act:'baut die Mitteilung fürs Handy'},txt:'gestartet auf Platz 4'},
+   {t:T('g21:30'),k:'set',w:'R1',patch:{me:'review',reason:'Der Prüfer ist fertig. Das Review liegt bei dir.'},txt:'Prüfer fertig, das Review liegt bei dir'},
+   {t:T('g22:10'),k:'move',w:'H6',to:'test',txt:'fertig gebaut, der Test läuft'},
+   {t:T('g23:05'),k:'move',w:'H6',to:'abnahme',txt:'Test grün, jetzt beim Prüfer'},
+   {t:T('06:15'),k:'pass',w:'H6',txt:'Abnahme bestanden, wird eingebaut'},
+   {t:T('06:40'),k:'move',w:'H6',to:'version',txt:'eingebaut, kommt mit Version 0.33.0'},
+   {t:T('07:40'),k:'move',w:'A1',seat:1,patch:{d:2,act:'schreibt Tests für die neue Kurve'},txt:'gestartet auf Platz 1'},
+   {t:T('08:05'),k:'reject',w:'U7',reason:'Am Handy fehlt das Titelbild.',txt:'abgelehnt, zurück zur Nacharbeit: Am Handy fehlt das Titelbild.'},
+   {t:T('08:30'),k:'set',w:'A5',patch:{verdict:'haengt',hs:T('08:08'),reason:'Kein Lebenszeichen seit 08:08. Das Brain startet den Auftrag neu, wenn bis 09:10 nichts kommt.'},txt:'hängt: kein Lebenszeichen seit 08:08'},
+   {t:T('08:31'),k:'pass',w:'W5',txt:'Abnahme bestanden, wird eingebaut'},
+   {t:T('08:48'),k:'move',w:'T1',to:'test',txt:'Testlauf frei, der Test läuft'}],
+  roles:{done:'A2',next:'B1',seat:2,tick:'A1',tickTxt:'prüft mit echten Messwerten',rest:'A4',restWhy:'Wartet auf einen freien Testlauf.',restAct:'baut die Mitteilung fürs Handy',
+    par:[{w:'A1',to:'test'},{w:'A4',to:'test'},{w:'T1',to:'abnahme'}],ok:'R1',no:'P1',noPre:w=>{w.st='abnahme'},noWhy:'Am Handy ist der Umschalter abgeschnitten.',
+    jamPre:['A1','A2'],jamIn:['T1','A1','A2'],jamWhy:'Der Prüfer kommt nicht hinterher. Die älteste Arbeit liegt seit 1 Tag.',ver:'v33',live:{dep:'th',name:'0.32.0'},
+    catchup:[{k:'move',w:'A2',to:'test',txt:'fertig gebaut, der Test läuft'},{k:'move',w:'B1',seat:2,patch:{d:0,act:'liest die Karte'},txt:'gestartet auf Platz 2'},{k:'move',w:'T1',to:'abnahme',txt:'Test grün, jetzt beim Prüfer'},{k:'set',w:'A5',patch:{verdict:null,reason:null,act:'erzeugt Beispiel-PDFs'},txt:'läuft wieder (neu gestartet)'},{k:'pass',w:'P1',txt:'Abnahme bestanden, wird eingebaut'},{k:'move',w:'W5',to:'version',txt:'eingebaut, kommt mit der nächsten Version'},{k:'bundle',v:'v33',txt:'veröffentlicht'},{k:'set',w:'Q2',patch:{reason:'Wartet weiter auf „Heizkurve glätten“.'},txt:'wartet weiter'}]}
+},
+vaty:{
+  you:'dich',lastVisit:T('g17:00'),
+  proj:{vs:'Vereinsseite',rz:'Rezeptsammlung'},
+  mid:['test','abnahme'],right:['version','einsatz'],afterGate:'version',slots:0,more:0,
+  st:{bereit:{n:'Als Nächstes',ic:'inbox',what:'Das ist geplant und kommt als Nächstes dran.',who:'Todolino'},
+      arbeit:{n:'Wird gemacht',what:'Daran wird gerade gearbeitet.',who:'Todolino'},
+      wartet:{n:'Wartet auf Antwort',what:'Hier geht es erst weiter, wenn eine Antwort da ist.',who:'siehe Eintrag'},
+      test:{n:'Wird geprüft',ic:'flask',what:'Das Ergebnis wird geprüft, bevor du es siehst.',who:'Todolino'},
+      abnahme:{n:'Dein Blick',gate:1,what:'Hier schaust du dir das Ergebnis an und gibst es frei oder schickst es zurück.',who:'du'},
+      version:{n:'Fertig, gesammelt',ic:'pack',what:'Fertige Dinge werden gesammelt und kommen zusammen als neue Version zu dir.',who:'Todolino'},
+      einsatz:{n:'Bei dir angekommen',ic:'rocket',what:'Diese Version benutzt du gerade.',who:'Lino spielt neue Versionen ein'},
+      rueck:'Noch mal ran'},
+  who:{arbeit:()=>'Todolino',test:'Todolino (Prüfung)',abnahme:'du',abnahmeMe:'du',einbau:'Todolino',version:'Todolino',einsatz:'Lino',bereit:'Todolino',wartet:'niemand, ruht'},
+  works:[
+   ['V1','vs','Fotos vom Herbstfest einbauen','bereit',{about:'Zwölf Fotos vom Herbstfest kommen als Galerie auf die Seite.',pts:['Fotos verkleinern','Galerie anlegen','Am Handy prüfen','Dir zeigen'],dl:'heute 14:00'}],
+   ['V2','rz','Zutaten umrechnen','test',{since:T('g16:30'),d:3,about:'Mengen lassen sich auf mehr oder weniger Portionen umrechnen.',pts:['Portionen wählen','Mengen rechnen','Prüfen'],route:[['bereit',T('g10:00')],['seat:1',T('g10:20')],['test',T('g16:30')]]}],
+   ['V3','rz','Neue Startseite','test',{since:T('g16:40'),d:4,img:1,about:'Die Startseite zeigt die beliebtesten Rezepte zuerst.',pts:['Aufbau','Beliebte Rezepte','Am Handy prüfen','Dir zeigen'],route:[['bereit',T('g09:00')],['seat:1',T('g12:30')],['test',T('g16:40')]]}],
+   ['V4','vs','Öffnungszeiten ändern','abnahme',{since:T('g15:00'),d:2,me:'review',reason:'Bitte ansehen und freigeben.',about:'Die neuen Öffnungszeiten stehen auf der Startseite.',pts:['Zeiten ändern','Dir zeigen'],route:[['bereit',T('g13:00')],['seat:1',T('g13:20')],['test',T('g14:30')],['abnahme',T('g15:00')]]}],
+   ['V5','vs','Kontaktformular kürzer','version',{ver:'v14',since:T(-2),d:2,about:'Das Formular fragt nur noch Name und Nachricht ab.',pts:['Felder entfernen','Prüfen']}],
+   ['V6','vs','Terminliste für den Sommer','bereit',{about:'Alle Termine von Juni bis August als Liste.',pts:['Termine eintragen','Liste gestalten','Dir zeigen']}],
+   ['V7','rz','Einkaufszettel drucken','bereit',{about:'Aus einem Rezept wird ein Einkaufszettel zum Ausdrucken.',pts:['Zettel aufbauen','Druckansicht','Prüfen']}],
+   ['V8','rz','Fotos zu Rezepten','wartet',{since:T('g15:30'),me:'frage',reason:'Frage an dich: Sollen die Fotos quadratisch sein oder im Querformat?',about:'Jedes Rezept bekommt ein Foto.',pts:['Format festlegen','Fotos einbauen','Prüfen']}],
+   ['V9','rz','Suche nach Zutat','version',{ver:'v21',since:T(-3),d:2,about:'Rezepte lassen sich nach einer Zutat suchen.',pts:['Suche','Prüfen']}]],
+  vers:[['v14','vs','1.4','sammelt',T(-2)],['v21','rz','2.1','veroeffentlicht',T(-1)]],
+  deps:[['vs','Internetseite','1.3','1.3',T(-3)],['rz','Internetseite','2.0','2.1',T(-1),null,null]],
+  log:[
+   {t:T('g18:50'),k:'pass',w:'V4',txt:'Lino hat freigegeben, kommt mit Version 1.4'},
+   {t:T('g19:15'),k:'move',w:'V3',to:'abnahme',patch:{me:'review',reason:'Bitte ansehen und freigeben.'},txt:'geprüft, wartet jetzt auf deinen Blick'},
+   {t:T('g20:40'),k:'set',w:'V2',patch:{verdict:'haengt',hs:T('g20:40'),reason:'Die Prüfung ist zweimal fehlgeschlagen. Es wird nachgebessert, du musst nichts tun.'},txt:'hängt: die Prüfung ist zweimal fehlgeschlagen'},
+   {t:T('07:30'),k:'deploy',v:'v21',txt:'Lino hat Version 2.1 eingespielt, sie läuft jetzt bei dir'},
+   {t:T('08:10'),k:'move',w:'V1',seat:1,patch:{d:1,act:'verkleinert die Fotos fürs Handy'},txt:'wird jetzt gemacht'}],
+  roles:{done:'V1',next:'V6',seat:1,tick:'V1',tickTxt:'legt die Galerie an',rest:'V1',restWhy:'Wartet kurz, bis die Bilder geprüft sind.',restAct:'legt die Galerie an',
+    par:[{w:'V1',to:'test'},{w:'V2',to:'abnahme',patch:{verdict:null,reason:null}},{w:'V7',seat:2,patch:{d:0,act:'liest die Aufgabe'}}],ok:'V3',no:'V3',noWhy:'Die Überschrift ist am Handy zu groß.',
+    jamPre:['V1','V6'],jamIn:['V2','V1','V6'],jamWhy:'Drei Dinge warten auf deinen Blick, das älteste seit 1 Tag.',ver:'v14',live:{ver:'v21',pre:S=>{S.vers.push({id:'v21',p:'rz',name:'2.1',state:'veroeffentlicht',since:T(-1)});S.deps.find(d=>d.p==='rz').runs='2.0';S.works.find(w=>w.id==='V9').st='version'}},
+    catchup:[{k:'move',w:'V1',to:'test',txt:'fertig, wird geprüft'},{k:'move',w:'V6',seat:1,patch:{d:0,act:'trägt die Termine ein'},txt:'wird jetzt gemacht'},{k:'set',w:'V2',patch:{verdict:null,reason:null},txt:'läuft wieder, die Prüfung ist jetzt in Ordnung'},{k:'move',w:'V2',to:'abnahme',patch:{me:'review',reason:'Bitte ansehen und freigeben.'},txt:'geprüft, wartet jetzt auf deinen Blick'}]}
+}};
+const EXTRA=[['td','Aufgaben teilen'],['we','Pollenflug'],['tu','Profilbild'],['th','Raum umbenennen'],['td','Wiederholung alle zwei Wochen'],['we','Widget fürs Handy'],['tu','Abmelden überall'],['th','Sommerbetrieb'],['td','Anhänge sortieren']];
+
+/* ---------- Zustand ---------- */
+const CANCEL=Symbol('abbruch');
+const state={view:'lino',seats:5,proj:null,onlyMe:false,nav:[],trace:null,zr:null,run:0,fx:new Map(),gateOpen:false,demo:{running:false,cur:null},showSrc:false,S:null,q:''};
+function build(view,seats){
+  const C=VIEWS[view];const S={cfg:C,view,works:[],vers:[],deps:[],jam:{},neu:new Set(),log:[],more:C.more,slots:C.slots,catchup:0};
+  for(const[id,p,title,st,x]of C.works){const w={id,p,title,st,seat:null,since:null,d:0,act:null,verdict:null,me:null,reason:null,ver:null,nach:0,fly:false,...JSON.parse(JSON.stringify({...x,route:undefined}))};
+    w.hist=(x.route||[['bereit',(w.since??T('g08:00'))-40],...(st!=='bereit'?[[st==='arbeit'?'seat:'+w.seat:st,w.since]]:[])]).map(([key,t])=>({t,key}));
+    if(w.since==null)w.since=w.hist[w.hist.length-1].t;S.works.push(w)}
+  for(const[id,p,name,st,since,haengt]of C.vers)S.vers.push({id,p,name,state:st,since,haengt:haengt||null});
+  for(const[p,target,runs,pub,since,haengt,me]of C.deps)S.deps.push({id:'dep-'+p,p,target,runs,pub,since,haengt:haengt||null,me:me||null});
+  if(view==='lino'){
+    if(seats===3){S.works=S.works.filter(w=>!['A3','A5'].includes(w.id));S.slots=3;for(const w of S.works){if(w.seat===4)w.seat=3;for(const h of w.hist)if(h.key==='seat:4')h.key='seat:3'}}
+    if(seats===14){S.slots=14;EXTRA.forEach(([p,title],i)=>{const n=6+i;const w={id:'X'+n,p,title,st:'arbeit',seat:n,since:T('g'+(10+i)+':05'),d:1+i%3,act:['schreibt Tests','baut die Oberfläche','liest die Karte','prüft am Handy'][i%4],verdict:i===3?'haengt':i===6?'wartet':null,hs:i===3?T('g22:00'):null,me:null,reason:i===3?'Frist seit gestern 22:00 vorbei, kein Ergebnis.':i===6?'Wartet auf einen freien Testlauf.':null,ver:null,nach:0,fly:false,about:'Beispielkarte für die Ansicht mit vielen Plätzen.',pts:['Bauen','Tests','Bilder','Abgabe']};w.hist=[{t:w.since-30,key:'bereit'},{t:w.since,key:'seat:'+n}];S.works.push(w)})}
+  }
+  S.seatMap=view==='lino'&&seats===3?{4:3}:{};
+  return S;
+}
+function applySync(S,ev){const o=state.S;state.S=S;state.silent=true;apply(ev,false);state.silent=false;state.S=o}
+function buildAt(i){const S=build(state.view,state.seats);const log=S.cfg.log;for(let k=0;k<i;k++){const ev=mapEv(S,log[k]);if(ev)applySync(S,ev)}return S}
+function mapEv(S,ev){if(ev.w&&!S.works.find(w=>w.id===ev.w))return null;if(ev.seat&&S.seatMap[ev.seat])return{...ev,seat:S.seatMap[ev.seat],txt:ev.txt.replace('Platz '+ev.seat,'Platz '+S.seatMap[ev.seat])};return ev}
+const logN=()=>VIEWS[state.view].log.length;
+function resetNow(){state.S=buildAt(logN());state.zr=null;state.gateOpen=false;state.fx.clear()}
+const W=id=>state.S.works.find(w=>w.id===id),Vn=id=>state.S.vers.find(v=>v.id===id),Dp=p=>state.S.deps.find(d=>d.p===p);
+const pn=p=>state.S.cfg.proj[p];
+const keyOf=w=>w.st==='arbeit'?'seat:'+w.seat:w.st;
+const stName=key=>{const C=state.S.cfg;if(key.startsWith('seat:'))return state.view==='lino'?'Platz '+key.slice(5):C.st.arbeit.n;return C.st[key]?.n||key};
+function collectFor(p){const S=state.S;let v=S.vers.find(v=>v.p===p&&v.state==='sammelt');if(!v){v={id:'auto-'+p+'-'+S.vers.length,p,name:'nächste Version',state:'sammelt',since:0,haengt:null};S.vers.push(v)}return v}
+
+/* ---------- Ereignisse: jede Änderung läuft hier durch, mit oder ohne Bewegung ---------- */
+function touch(id){state.S.neu.add(id)}
+function note(ev,id,title){state.S.log.push({t:ev.t??0,demo:ev.t==null,id,title,txt:ev.txt||''})}
+async function apply(ev,an){
+  const S=state.S,t=ev.t??0;
+  if(ev.k==='move'){
+    const w=W(ev.w),from=keyOf(w),to=ev.seat?'seat:'+ev.seat:ev.to;
+    if(an&&!RM()){w.fly=true;render();await fly(from,to,pn(w.p)+' · '+w.title)}
+    w.fly=false;w.st=ev.seat?'arbeit':ev.to;w.seat=ev.seat||null;w.since=t;w.verdict=null;w.me=null;w.reason=null;if(w.st!=='arbeit')w.act=null;
+    if(ev.to==='version'){const v=collectFor(w.p);w.ver=v.id;touch(v.id)}
+    Object.assign(w,ev.patch||{});w.hist.push({t,key:to,txt:ev.txt,demo:ev.t==null});touch(w.id);note(ev,w.id,pn(w.p)+' · '+w.title);
+    render();if(an)await arrive(to);
+  }else if(ev.k==='set'){
+    const w=W(ev.w);if(an)follow(keyOf(w),keyOf(w));Object.assign(w,ev.patch);if(ev.patch.me)w.since=t;if(ev.patch.verdict!==undefined||ev.patch.me!==undefined)w.hist.push({t,key:keyOf(w),txt:ev.txt,demo:ev.t==null});touch(w.id);note(ev,w.id,pn(w.p)+' · '+w.title);
+    render();if(an){state.fx.set('tick:'+w.id,1);render();await wait(700);state.fx.delete('tick:'+w.id)}
+  }else if(ev.k==='pass'){
+    const w=W(ev.w),to=S.cfg.afterGate;
+    if(an){follow('abnahme',to);state.gateOpen=true;render();await wait(RM()?500:380)}
+    if(an&&!RM()){w.fly=true;render();await fly('abnahme',to,pn(w.p)+' · '+w.title)}
+    w.fly=false;w.st=to;w.since=t;w.me=null;w.reason=null;w.verdict=null;if(to==='version'){const v=collectFor(w.p);w.ver=v.id;touch(v.id)}
+    w.hist.push({t,key:to,txt:ev.txt,demo:ev.t==null});touch(w.id);note(ev,w.id,pn(w.p)+' · '+w.title);
+    render();if(an){await arrive(to);state.gateOpen=false;render()}
+  }else if(ev.k==='reject'){
+    const w=W(ev.w);
+    if(an&&!RM()){w.fly=true;render();hot(true);try{await fly('abnahme','bereit',pn(w.p)+' · '+w.title,{cls:'back',slow:1.25})}finally{hot(false)}}
+    w.fly=false;w.st='bereit';w.since=t;w.me=null;w.verdict=null;w.reason=ev.reason;w.nach=(w.nach||0)+1;w.hist.push({t,key:'bereit',txt:ev.txt,back:1,demo:ev.t==null});touch(w.id);note(ev,w.id,pn(w.p)+' · '+w.title);
+    render();if(an)await arrive('bereit');
+  }else if(ev.k==='jam'){
+    if(an)follow(ev.st,ev.st);if(ev.on)S.jam[ev.st]={reason:ev.reason,since:ev.since??T(-1)};else delete S.jam[ev.st];render();if(an)await wait(300);
+  }else if(ev.k==='bundle'){
+    const v=Vn(ev.v),cards=S.works.filter(w=>w.ver===v.id&&w.st==='version');
+    if(an)follow('version','einsatz');if(an&&!RM()){const c=rect('version');const offs=[[-78,-34],[-40,-46],[40,-46],[78,-34],[-70,30],[70,30]].slice(0,Math.max(2,Math.min(6,cards.length)));
+      await Promise.all(offs.map(async([dx,dy],i)=>{await wait(i*110);await flyD(`M${c.cx+dx} ${c.cy+dy}L${c.cx} ${c.cy}`,'',{cls:'minic',dur:520})}));}
+    v.state='veroeffentlicht';v.since=t;touch(v.id);note(ev,v.id,pn(v.p)+' '+v.name);render();if(an)await arrive('version');
+  }else if(ev.k==='deploy'){
+    let d,name;
+    if(ev.v){const v=Vn(ev.v);d=Dp(v.p);name=v.name;const n=S.works.filter(w=>w.ver===v.id).length;
+      if(an&&!RM()){v.fly=true;render();await fly('version','einsatz',pn(v.p)+' '+v.name+' · '+n+(n===1?' Karte':' Karten'),{cls:'pkt',slow:1.3,icon:'pack'})}
+      S.vers=S.vers.filter(x=>x!==v);for(const w of S.works)if(w.ver===v.id){w.st='einsatz';w.since=t;w.hist.push({t,key:'einsatz',txt:'läuft bei '+S.cfg.you+' mit Version '+name,demo:ev.t==null})}
+    }else{d=Dp(ev.dep);name=ev.name;if(an)follow('version','einsatz')}
+    d.runs=name;d.pub=name;d.since=t;d.haengt=null;d.me=null;d.live=an?1:0;touch(d.id);note(ev,d.id,pn(d.p)+' '+name);
+    render();if(an){state.fx.set('live',1);render();await wait(1700);state.fx.delete('live');d.live=0;render()}
+  }
+}
+/* ---------- Uhr: eine Schleife für alle Bewegungen; steht bei Pause und im Hintergrund-Tab ---------- */
+const clock={t:0,last:0,paused:false,anims:new Set()};
+function advance(dt){clock.t+=dt;for(const a of[...clock.anims]){const p=a.dur<=0?1:Math.min(1,(clock.t-a.t0)/a.dur);a.fn(p);if(p>=1){clock.anims.delete(a);a.res()}}}
+function frame(ts){const dt=clock.last?Math.min(ts-clock.last,60):0;clock.last=ts;
+  if(!clock.manual&&!clock.paused&&!document.hidden)advance(dt);
+  requestAnimationFrame(frame)}
+function anim(dur,fn=()=>{}){return new Promise((res,rej)=>clock.anims.add({t0:clock.t,dur,fn,res,rej}))}
+const wait=ms=>anim(ms);
+function cancelRun(){state.run++;for(const a of clock.anims)a.rej(CANCEL);clock.anims.clear();$('#toks')&&($('#toks').innerHTML='');$$('#lines .tmp').forEach(p=>p.remove());state.fx.clear();state.gateOpen=false;if(state.S)for(const w of state.S.works)w.fly=false}
+const MQM=matchMedia('(prefers-reduced-motion: reduce)');
+const RM=()=>document.documentElement.dataset.motion==='reduced';
+const ease=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+function hot(on){const p=document.getElementById(lid('abnahme','bereit'));if(p)p.classList.toggle('hot',on);state.hot=on}
+function follow(a,b){if(!MQ.matches)return;const A=rect(a),B=rect(b),top=$('#stage').getBoundingClientRect().top+scrollY;const vh=innerHeight-130;let y=top+(Math.min(A.t,B.t)+Math.max(A.b,B.b))/2-vh/2;if(Math.abs(A.cy-B.cy)>vh-80)y=top+Math.min(A.t,B.t)-70;scrollTo({top:Math.max(0,y),behavior:clock.manual||RM()?'auto':'smooth'})}
+async function fly(a,b,label,o={}){follow(a,b);const B=rect(b),A=rect(a);if(Math.abs(A.cx-B.cx)<30&&!MQ.matches)o.minX=Math.min(A.l,B.l);return flyD(pathFor(a,b),label,o)}
+async function flyD(d,label,o={}){
+  if(RM())return;
+  const svg=$('#lines'),p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d',d);p.setAttribute('class','tmp');p.setAttribute('fill','none');svg.appendChild(p);
+  const len=p.getTotalLength(),el=document.createElement('div');el.className='tok '+(o.cls||'');el.innerHTML=(o.icon?I(o.icon,'s'):'')+'<span>'+esc(label)+'</span>';el.style.opacity=0;$('#toks').appendChild(el);
+  const dur=o.dur||Math.max(560,Math.min(1500,len*1.9))*(o.slow||1);
+  const half=el.offsetWidth/2+2,maxX=$('#stage').offsetWidth-half;
+  try{await anim(dur,t=>{const pt=p.getPointAtLength(len*ease(t));const x=Math.min(maxX,Math.max(half,o.minX!=null?o.minX+half-2:0,pt.x));el.style.transform=`translate(${x}px,${pt.y}px) translate(-50%,-50%)`;el.style.opacity=Math.min(1,t/.1,(1-t)/.1)})}
+  finally{el.remove();p.remove()}
+}
+async function arrive(key){const k=visKey(key);state.fx.set('arr:'+k,1);markFx();await wait(RM()?900:650);state.fx.delete('arr:'+k);markFx()}
+function markFx(){$$('.fx-arr').forEach(e=>e.classList.remove('fx-arr'));for(const k of state.fx.keys())if(k.startsWith('arr:')){const e=nodeEl(k.slice(4));e&&e.classList.add('fx-arr')}}
+
+/* ---------- Einträge je Station ---------- */
+const inProj=p=>!state.proj||state.proj===p;
+function wItem(w){const S=state.S,C=S.cfg;const status=w.st==='bereit'?'bereit':w.verdict==='haengt'?'haengt':(w.verdict==='wartet'||w.me||w.st==='wartet')?'wartet':'laeuft';
+  const who=w.me?C.who.abnahmeMe:w.st==='arbeit'?C.who.arbeit(w.seat):C.who[w.st];
+  let line;if(status==='haengt')line='hängt · '+fmtDur(w.hs??w.since);else if(w.me)line='wartet auf dich · '+fmtDur(w.since);else if(status==='wartet')line='wartet · '+fmtDur(w.since);else if(w.st==='bereit')line=w.nach?'Nacharbeit, Runde '+(w.nach+1):'bereit';else line=(w.act||{test:'Test läuft',abnahme:'beim Prüfer',einbau:'wird eingebaut',version:'eingebaut',einsatz:'läuft bei dir'}[w.st]||'')+' · '+fmtDur(w.since);
+  if(state.view==='vaty'&&w.st==='abnahme'&&!w.me)line='wartet auf deinen Blick · '+fmtDur(w.since);
+  return{id:w.id,kind:'work',p:w.p,title:w.title,status,me:w.me,since:w.since,line,who,reason:w.reason,ref:w}}
+function vItem(v){const S=state.S,n=S.works.filter(w=>w.ver===v.id).length;const status=v.haengt?'haengt':'laeuft';
+  const line=v.haengt?'hängt · Entwurf '+fmtDur(v.since):v.state==='sammelt'?'sammelt · '+n+(n===1?' Karte':' Karten')+' eingebaut':'veröffentlicht · '+n+(n===1?' Karte':' Karten');
+  return{id:v.id,kind:'ver',p:v.p,title:'Version '+v.name,status,me:null,since:v.since,line,who:S.cfg.who.version,reason:v.haengt,ref:v}}
+function dItem(d){const open=d.runs!==d.pub;const status=d.haengt?'haengt':open?'wartet':'fertig';
+  const line=open?(d.haengt?'hängt · ':'')+'bei dir läuft '+d.runs+', veröffentlicht ist '+d.pub+' · '+fmtDur(d.since):'läuft bei dir: '+d.runs+' · '+(d.live?'seit eben':fmtDur(d.since));
+  return{id:d.id,kind:'dep',p:d.p,title:d.target,status,me:d.me,since:d.since,line,who:state.S.cfg.who.einsatz,reason:d.haengt,ref:d}}
+function items(st){const S=state.S;let out=[];
+  if(st==='version')out=S.vers.filter(v=>!v.fly&&inProj(v.p)).map(vItem);
+  else if(st==='einsatz')out=S.deps.filter(d=>inProj(d.p)).map(dItem);
+  else out=S.works.filter(w=>w.st===st&&!w.fly&&inProj(w.p)).map(wItem);
+  return out.sort((a,b)=>a.since-b.since)}
+const ORDER=()=>['arbeit','wartet',...state.S.cfg.mid,...state.S.cfg.right];
+function allItems(){return ORDER().flatMap(st=>items(st).map(x=>({...x,st}))).filter(x=>x.status!=='fertig')}
+function findItem(id){for(const st of['bereit',...ORDER()])for(const x of items(st))if(x.id===id)return{...x,st};const w=W(id);if(w)return{...wItem(w),st:w.st};return null}
+function seatsVis(){const S=state.S;const ws=S.works.filter(w=>w.st==='arbeit'&&!w.fly&&inProj(w.p));const n=Math.max(S.slots,...ws.map(w=>w.seat),0);const out=[];
+  for(let i=1;i<=n;i++){const w=ws.find(w=>w.seat===i);if(w)out.push({n:i,w});else if(S.slots&&!state.proj)out.push({n:i,w:null})}return out}
+
+/* ---------- Zeichnen ---------- */
+let mobile=false;const MQ=matchMedia('(max-width:1099px)');
+function kp(n,cls){return`<span class="kp ${cls}">${KP}<b>${state.view==='lino'?n:''}</b></span>`}
+function seatHTML(s,mode){const w=s.w,lino=state.view==='lino';
+  if(!w)return`<button class="seat free ${mode==='mini'?'mini':''}" data-key="seat:${s.n}" data-seat="${s.n}"><span class="kp rest"><b>${s.n}</b></span><span class="tx"><span class="t1">${mode==='mini'?'frei':'Platz '+s.n+' ist frei'}</span></span></button>`;
+  const it=wItem(w),st=it.status,cls=st==='haengt'?'hang':st==='wartet'?'rest':'run'+(state.fx.has('tick:'+w.id)?' tick':'');
+  const kpx=KP.replace('<svg ',`<svg style="animation-delay:-${((performance.now()/1000+s.n*1.37)%7).toFixed(2)}s,0s" `);
+  const neu=state.S.neu.has(w.id)?'<span class="dot ndot" title="neu seit deinem letzten Besuch"></span>':'';
+  const dim=(state.onlyMe&&!w.me)||(state.trace&&state.trace!==w.id)?'dim':'';
+  const lab=`${lino?'Platz '+s.n+': ':''}${pn(w.p)}, ${w.title}, ${it.line}`;
+  if(mode==='mini')return`<button class="seat mini ${st==='haengt'?'haengt':''} ${w.me?'mewait':''} ${dim} ${selIs('item',w.id)?'sel':''}" data-key="seat:${s.n}" data-seat="${s.n}" aria-label="${esc(lab)}" title="${esc(pn(w.p)+' · '+w.title)}"><span class="kp ${cls}">${kpx}<b>${s.n}</b></span><span class="t1">${esc(pn(w.p))}</span>${neu}</button>`;
+  const t2=st==='haengt'?'hängt · '+fmtDur(w.hs??w.since):w.me?'wartet auf dich':st==='wartet'?'wartet':esc(w.act||'');
+  const bar=`<span class="bar" aria-hidden="true">${w.pts.map((_,i)=>`<i class="${i<w.d?'d':''}"></i>`).join('')}<span>${w.d} von ${w.pts.length}</span></span>`;
+  return`<button class="seat ${st==='haengt'?'haengt':''} ${w.me?'mewait':''} ${dim} ${selIs('seat',s.n)||selIs('item',w.id)?'sel':''}" data-key="seat:${s.n}" data-seat="${s.n}" aria-label="${esc(lab)}"><span class="kp ${cls}">${kpx}<b>${lino?s.n:''}</b></span><span class="tx"><span class="t1"><b>${esc(pn(w.p))}</b><span class="sepd"> · </span>${esc(w.title)}</span><span class="t2">${st==='haengt'?I('alert','s')+' ':''}${t2}</span>${bar}</span>${neu}</button>`}
+function selIs(t,v){const s=state.nav[state.nav.length-1];return s&&s.t===t&&(s.key===v||s.n===v||s.id===v)}
+function stNode(key){const S=state.S,C=S.cfg,c=C.st[key],it=items(key);const h=it.filter(x=>x.status==='haengt'),me=it.filter(x=>x.me),jam=S.jam[key];
+  const neu=it.some(x=>S.neu.has(x.id));let n=it.length,sub='';
+  const lino=state.view==='lino';
+  if(key==='bereit'){n=it.length+(state.proj?0:S.more);sub=lino?(seatsVis().some(s=>!s.w)?'Platz frei':'Kein Platz frei'):(n?'':'Gerade ist nichts geplant')}
+  else if(key==='test')sub=n?(lino?(n===1?'1 Lauf':n+' Läufe')+' · Brain':''):'leer';
+  else if(key==='abnahme'){const pr=it.length-me.length;sub=lino?(n?[pr?pr+' beim Prüfer':'',me.length?me.length+' bei dir':''].filter(Boolean).join(' · '):'leer'):(n?'':'Nichts anzusehen')}
+  else if(key==='einbau')sub=n?(n===1?'1 Karte':n+' Karten')+' · Brain':'leer';
+  else if(key==='version'){const sm=it.filter(x=>x.ref.state==='sammelt').length,en=it.filter(x=>x.ref.state==='entwurf').length,vo=it.filter(x=>x.ref.state==='veroeffentlicht').length;
+    if(lino)sub=[sm?sm+' sammelt':'',en?en+(en===1?' Entwurf':' Entwürfe'):'',vo?vo+' veröffentlicht':''].filter(Boolean).join(' · ')||'leer';
+    else{const k=S.works.filter(w=>w.st==='version'&&inProj(w.p)).length;n=k;sub=k?it.map(x=>pn(x.p)+' '+x.ref.name).join(', '):'Nichts gesammelt'}}
+  else if(key==='einsatz'){const op=it.filter(x=>x.status!=='fertig'),ok=it.length-op.length;n=op.length;const lv=it.find(x=>x.ref.live);
+    sub=lv?'':(lino?[op.length?op.length+(op.length===1?' Update offen':' Updates offen'):'',ok?ok+' aktuell':''].filter(Boolean).join(' · '):it.filter(x=>x.status==='fertig').map(x=>pn(x.p)+' '+x.ref.runs).join(', '));
+    if(lv)sub='<span class="flag ok">'+I('check','s')+esc(pn(lv.p)+' '+lv.ref.runs+' läuft jetzt bei dir')+'</span>'}
+  else if(key==='wartet')sub='';
+  const warn=h.length||jam;const old=warn?Math.min(...(h.length?h:it).map(x=>x.ref.hs??x.since),jam?jam.since:0):0;
+  const dim=(state.onlyMe&&!me.length)||(state.trace&&!traceKeys().has(key))?'dim':'';
+  const fx=key==='einsatz'&&state.fx.has('live')?'fx-live':'';
+  const icon=c.gate?`<span class="raute">${I(me.length?'user':'eye')}</span>`:key==='wartet'?'':I(c.ic);
+  const flags=(warn?`<span class="flag w">${I('alert','s')}<span>Stau · ${h.length?h.length+(h.length===1?' hängt':' hängen'):it.length+' warten'} · ${fmtDur(old)}</span></span>`:'')+(me.length?`<span class="flag m">${I('user','s')}<span>${me.length} ${me.length===1?'wartet':'warten'} auf dich</span></span>`:'');
+  const tb=state.trace&&traceTime(key)?`<span class="tb">${esc(traceTime(key))}</span>`:'';
+  const stk=key==='wartet'||key==='bereit'?'':n>=5?'stk3':n>=3?'stk2':n>=2?'stk1':'';
+  const lab=`${c.n}: ${n} ${warn?', Stau':''}${me.length?', '+me.length+' warten auf dich':''}`;
+  let cards='';
+  if(key==='bereit'&&it.length){const top=[...it].sort((a,b)=>(b.ref.nach||0)-(a.ref.nach||0)).slice(0,mobile?2:3);cards=`<div class="cards">${top.map(x=>`<button class="card ${state.trace&&state.trace!==x.id?'dim':''}" data-item="${x.id}"><b>${esc(pn(x.p))}${S.neu.has(x.id)?' <span class="dot"></span>':''}</b>${esc(x.title)}${x.ref.nach?' <span class="tag">· Nacharbeit</span>':''}</button>`).join('')}${n>top.length?`<span class="more">und ${n-top.length} weitere</span>`:''}</div>`}
+  return`<div class="node ${key==='wartet'?'side':''} ${warn?'warn':''} ${me.length&&!warn?'me':''} ${dim} ${fx} ${stk} ${selIs('st',key)?'sel':''}" data-key="${key}">${tb}<button class="nhead" data-st="${key}" aria-label="${esc(lab)}"><span><span class="nm">${icon?`<span class="ic">${icon}</span>`:''}${esc(c.n)} ${key==='einsatz'&&!n?'':`<span class="cnt">${n}</span>`}${neu?'<span class="neu"><span class="dot"></span>neu</span>':''}</span>${sub?`<span class="sb">${sub.startsWith('<')?sub:esc(sub)}</span>`:''}${flags}</span></button>${cards}</div>`}
+function renderStage(){const S=state.S,C=S.cfg,sv=seatsVis();mobile=MQ.matches;const lino=state.view==='lino';
+  const n=sv.length;let mode='branch';if(n===0)mode='empty';else if(mobile?n>3:n>6)mode='frame';
+  const dense=mobile?n>6:n>6;let seatsH;
+  if(mode==='empty')seatsH=`<div class="seats frame" data-key="group"><span class="more" style="padding:10px">${lino?'Gerade arbeitet keine Session.':'Gerade wird nichts gemacht.'}</span></div>`;
+  else if(dense){const prob=sv.filter(s=>s.w&&(wItem(s.w).status==='haengt'||s.w.me||(state.trace&&state.trace===s.w.id))).slice(0,3),rest=sv.filter(s=>!prob.includes(s));
+    seatsH=`<div class="seats frame" data-key="group">${prob.map(s=>seatHTML(s)).join('')}<div class="minis">${rest.map(s=>seatHTML(s,'mini')).join('')}</div></div>`}
+  else seatsH=`<div class="seats ${mode==='frame'?'frame':''} ${mobile&&n<3?'few':''}" ${mode==='frame'?'data-key="group"':''}>${sv.map(s=>seatHTML(s)).join('')}</div>`;
+  state.seatMode=mode;
+  const run=sv.filter(s=>s.w&&wItem(s.w).status==='laeuft').length,busy=sv.filter(s=>s.w).length;
+  const hsm=lino?`${busy} von ${S.slots} Plätzen belegt · ${run} ${run===1?'arbeitet':'arbeiten'}`:(busy?busy+(busy===1?' Sache':' Sachen'):'');
+  /* Stau-Regel wie an jeder Station: hängt ein Eintrag, wird die Station gelb und nennt Zahl und Dauer. */
+  const hg=sv.filter(s=>s.w&&wItem(s.w).status==='haengt').map(s=>s.w),hgOld=hg.length?Math.min(...hg.map(w=>w.hs??w.since)):0;
+  const hfl=hg.length?`<span class="flag w">${I('alert','s')}<span>Stau · ${hg.length} ${hg.length===1?'hängt':'hängen'} · ${fmtDur(hgOld)}</span></span>`:'';
+  const cols=['minmax(140px,1.05fr)','minmax(214px,1.7fr)',...C.mid.map(k=>k==='test'?'minmax(104px,.8fr)':'minmax(132px,1fr)'),'minmax(150px,1.12fr)'];
+  const st=$('#stage');st.style.gridTemplateColumns=mobile?'':cols.join(' ');
+  st.innerHTML=`<svg id="lines" aria-hidden="true"><defs><marker id="mk" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8z"/></marker><marker id="mkOn" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 8 4 0 8z"/></marker></defs></svg>
+  <div class="col c-bereit">${stNode('bereit')}</div>
+  <div class="col c-arbeit"><div class="colh"><button class="hbtn ${hg.length?'warn':''} ${selIs('st','arbeit')?'sel':''}" data-st="arbeit" data-key="arbeit" aria-label="${esc(C.st.arbeit.n+': '+hsm+(hg.length?', Stau':''))}">${esc(C.st.arbeit.n)}<small>${esc(hsm)}</small>${hfl}</button>${stNode('wartet')}</div>${seatsH}</div>
+  ${C.mid.map(k=>`<div class="col c-mid ${k==='test'?'narrow':''}">${stNode(k)}</div>`).join('')}
+  <div class="col c-right">${C.right.map(stNode).join('')}</div>
+  <span class="rueck" id="rueck">${esc(C.st.rueck)}</span><span class="gate ${mobile?'v':''} ${state.gateOpen?'open':''}" id="gate" aria-hidden="true"><i></i><i></i></span><div id="toks"></div>`.replace('<div id="toks"></div>','')+'';
+  if(!$('#toks',st)){const t=document.createElement('div');t.id='toks';st.appendChild(t)}
+}
+/* Die Marken in Bewegung überleben das Neuzeichnen: #toks und laufende Hilfspfade werden umgehängt. */
+function renderStageKeep(){const st=$('#stage');const toks=$('#toks',st);const tmps=$$('#lines .tmp',st);if(toks)toks.remove();renderStage();if(toks){$('#toks',st).replaceWith(toks)}const svg=$('#lines');tmps.forEach(p=>svg.appendChild(p))}
+function nodeEl(key){return $(`#stage [data-key="${key}"]`)}
+function visKey(key){if(key.startsWith('seat:')&&!nodeEl(key))return'group';if(key.startsWith('seat:')&&state.seatMode!=='branch')return nodeEl(key)?key:'group';return key}
+function rect(key){const e=nodeEl(key)||nodeEl('group')||nodeEl('arbeit');const s=$('#stage').getBoundingClientRect(),r=e.getBoundingClientRect();const o={l:r.left-s.left,t:r.top-s.top,r:r.right-s.left,b:r.bottom-s.top};o.cx=(o.l+o.r)/2;o.cy=(o.t+o.b)/2;return o}
+function orth(pts,r=10){let d=`M${pts[0][0]} ${pts[0][1]}`;for(let i=1;i<pts.length;i++){const[x,y]=pts[i];if(i<pts.length-1){const[px,py]=pts[i-1],[nx,ny]=pts[i+1];const d1=Math.hypot(x-px,y-py),d2=Math.hypot(nx-x,ny-y),rr=Math.min(r,d1/2,d2/2);if(rr<1){d+=`L${x} ${y}`;continue}d+=`L${x-(x-px)/d1*rr} ${y-(y-py)/d1*rr}Q${x} ${y} ${x+(nx-x)/d2*rr} ${y+(ny-y)/d2*rr}`}else d+=`L${x} ${y}`}return d}
+const lid=(a,b)=>'ln-'+(a+'_'+b).replace(/[^a-z0-9_]/gi,'-');
+function chain(){const C=state.S.cfg;return[...C.mid,...C.right]}
+function pathFor(a,b){a=lineKey(a);b=lineKey(b);const p=document.getElementById(lid(a,b));if(p)return p.getAttribute('d');const A=rect(a),B=rect(b);return`M${A.cx} ${A.cy}L${B.cx} ${B.cy}`}
+function lineKey(k){return k.startsWith('seat:')&&state.seatMode!=='branch'?'group':k}
+function layout(){const svg=$('#lines');if(!svg)return;$$('.ln:not(.tmp)',svg).forEach(p=>p.remove());const st=$('#stage');const H=st.offsetHeight,Wd=st.offsetWidth;
+  const add=(a,b,d,cls='')=>{const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d',d);p.id=lid(a,b);p.setAttribute('class','ln '+cls);if(!cls.includes('noarrow'))p.setAttribute('marker-end','url(#mk)');svg.insertBefore(p,svg.querySelector('.tmp'))};
+  const ch=chain(),first=ch[0],B=rect('bereit'),N=rect(first);
+  const hor=(A,Z)=>{const mx=(A.r+Z.l)/2;return`M${A.r} ${A.cy}C${mx} ${A.cy} ${mx} ${Z.cy} ${Z.l-2} ${Z.cy}`};
+  const ver=(A,Z)=>`M${A.cx} ${A.b}L${Z.cx} ${Z.t-2}`;
+  const sv=state.seatMode==='branch'?seatsVis().map(s=>'seat:'+s.n):['group'];
+  if(!mobile){for(const k of sv){const R=rect(k);add('bereit',k,hor(B,R));add(k,first,hor(R,N))}}
+  else{const G=sv.map(rect),top=Math.min(...G.map(g=>g.t)),bot=Math.max(...G.map(g=>g.b)),b1=top-12,b2=bot+12;
+    sv.forEach((k,i)=>{const R=G[i];add('bereit',k,orth([[B.cx,B.b],[B.cx,b1],[R.cx,b1],[R.cx,R.t-2]]));add(k,first,orth([[R.cx,R.b],[R.cx,b2],[N.cx,b2],[N.cx,N.t-2]]))})}
+  for(let i=0;i<ch.length-1;i++){const A=rect(ch[i]),Z=rect(ch[i+1]);add(ch[i],ch[i+1],mobile||Math.abs(A.cx-Z.cx)<30?ver(A,Z):hor(A,Z))}
+  const A=rect('abnahme'),ru=$('#rueck'),g=$('#gate');
+  if(!mobile){const y=H-24;add('abnahme','bereit',orth([[A.cx,A.b],[A.cx,y],[B.cx,y],[B.cx,B.b+3]],14),'dash'+(state.hot?' hot':''));ru.style.left=(A.cx+B.cx)/2+'px';ru.style.top=y+'px';g.style.left=A.r+9+'px';g.style.top=A.cy+'px'}
+  else{const x=Wd-9;add('abnahme','bereit',orth([[A.r,A.cy],[x,A.cy],[x,B.cy],[B.r+3,B.cy]],12),'dash'+(state.hot?' hot':''));ru.style.left=x+'px';ru.style.top=(A.cy+B.cy)/2+'px';g.style.left=A.cx+'px';g.style.top=A.b+9+'px'}
+  if(state.trace){const tr=traceSegs();$$('.ln:not(.tmp)',svg).forEach(p=>{const s=tr.get(p.id);if(s){p.classList.add(s);if(s==='on')p.setAttribute('marker-end','url(#mkOn)')}else p.classList.add('off')})}
+  markFx();
+}
+/* Karte verfolgen */
+function traceKeys(){const w=W(state.trace);const s=new Set(w?w.hist.map(h=>lineKeyN(h.key)):[]);if(w){s.add(w.st==='arbeit'?'arbeit':w.st);for(const k of futureKeys(w))s.add(k)}return s}
+const lineKeyN=k=>k.startsWith('seat:')?'arbeit':k;
+function futureKeys(w){const ch=['bereit','arbeit',...chain()];const i=ch.indexOf(w.st==='wartet'?'arbeit':w.st);return i<0?[]:ch.slice(i+1)}
+function traceTime(key){const w=W(state.trace);if(!w)return'';const hs=w.hist.filter(h=>lineKeyN(h.key)===key||h.key===key);return hs.length?fmtT(hs[hs.length-1].t,hs[hs.length-1].demo):''}
+function traceSegs(){const m=new Map(),w=W(state.trace);if(!w)return m;const hk=w.hist.map(h=>lineKey(h.key));for(let i=0;i<hk.length-1;i++)m.set(lid(hk[i],hk[i+1]),'on');
+  let cur=hk[hk.length-1];const fut=futureKeys(w);if(w.st==='bereit'&&fut.length){fut.shift();const sk=state.seatMode==='branch'?seatsVis().map(s=>'seat:'+s.n):['group'];cur=null;for(const k of sk){m.set(lid('bereit',k),'next');m.set(lid(k,fut[0]),'next')}cur=fut[0];fut.shift()}
+  for(const k of fut){if(cur)m.set(lid(cur,k),m.get(lid(cur,k))||'next');cur=k}return m}
+async function replayTrace(){const w=W(state.trace);if(!w)return;cancelRun();const my=state.run;try{for(let i=0;i<w.hist.length-1;i++){await fly(w.hist[i].key,w.hist[i+1].key,pn(w.p)+' · '+w.title,w.hist[i+1].back?{cls:'back'}:{});await arrive(w.hist[i+1].key)}}catch(e){if(e!==CANCEL)throw e}}
+
+function counts(){const a=allItems();return{l:a.filter(x=>x.status==='laeuft'),w:a.filter(x=>x.status==='wartet'),h:a.filter(x=>x.status==='haengt'),me:[...a,...items('bereit')].filter(x=>x.me),neu:[...a,...items('bereit').map(x=>({...x,st:'bereit'})),...items('einsatz').filter(x=>x.status==='fertig').map(x=>({...x,st:'einsatz'}))].filter(x=>state.S.neu.has(x.id))}}
+function renderHead(){const S=state.S,C=S.cfg,c=counts(),lino=state.view==='lino';
+  $('#stand').className='stand'+(state.zr!=null?' alt':'');$('#stand').innerHTML=state.zr!=null?'Zeitraffer · nicht der aktuelle Stand':'<i></i>Stand 09:00';
+  $('#meBtn').innerHTML=I('user','s')+`Wartet auf mich · ${c.me.length}`;$('#meBtn').setAttribute('aria-pressed',state.onlyMe);
+  $('#plBtn').hidden=!lino;$('#seatOpt').hidden=!lino;
+  $('#filter').innerHTML=`<button class="chip" data-p="" aria-pressed="${!state.proj}">Alle Projekte</button>`+Object.entries(C.proj).map(([k,v])=>`<button class="chip" data-p="${k}" aria-pressed="${state.proj===k}">${esc(v)}</button>`).join('');
+  const hst=[...new Set(c.h.map(x=>x.st))],wm=c.w.filter(x=>x.me).length,hm=c.h.filter(x=>x.me).length,top=state.nav[state.nav.length-1],on=w=>top&&top.t==='list'&&top.which===w;
+  const un=c.l.length+c.w.length+c.h.length;
+  $('#sum').innerHTML=`<div class="tile"><b>${un}</b><span>unterwegs</span><small>${c.l.length} laufen + ${c.w.length} warten${c.w.length?` (${wm} auf dich, ${c.w.length-wm} auf anderes)`:''} + ${c.h.length} ${c.h.length===1?'hängt':'hängen'}${hm?` (${hm} auf dich)`:''}</small></div>
+   <button class="tile" data-list="l" aria-pressed="${on('l')}"><b>${c.l.length}</b><span>Läuft</span><small>${lino?'wird gerade bearbeitet':'daran wird gearbeitet'}</small></button>
+   <button class="tile w" data-list="h" aria-pressed="${on('h')}"><b>${c.h.length}</b><span>Hängt</span><small>${c.h.length?'an '+hst.length+(hst.length===1?' Station: ':' Stationen: ')+hst.map(k=>esc(C.st[k].n)).join(', '):'nichts hängt'}</small></button>
+   <button class="tile m" data-list="me" aria-pressed="${on('me')}"><b>${c.me.length}</b><span>Wartet auf dich</span><small>${c.me.length?`${wm} ${wm===1?'wartet':'warten'}${hm?' + '+hm+(hm===1?' hängt':' hängen'):''} · Fragen, Reviews, Updates`:'du musst nichts tun'}</small></button>
+   <button class="tile" data-list="neu" aria-pressed="${on('neu')}"><b>${S.log.length}</b><span>Neu<i class="lg"> seit deinem Besuch</i></span><small>${fmtT(C.lastVisit)}</small></button>`;
+  $('#wo').innerHTML=hst.length?`<span class="lbl">${I('alert','s')}Hängt an:</span>`+hst.map(k=>`<button class="chip" data-jump="${k}">${esc(C.st[k].n)} · ${c.h.filter(x=>x.st===k).length}</button>`).join(''):'';
+  const nt=$('#note');
+  if(state.trace){const w=W(state.trace);nt.className='note act';nt.innerHTML=`${I('route','s')}<span>Du verfolgst: <b>${esc(pn(w.p)+' · '+w.title)}</b>. Dicke Linie = schon gegangen, Punkte = kommt noch.</span><button class="btn" id="trReplay">Weg nachspielen</button><button class="btn" id="trEnd">Verfolgen beenden</button>`}
+  else if(S.catchup){nt.className='note act';nt.innerHTML=`<span>${S.catchup} Änderungen, während du weg warst. Sie werden nicht nachgespielt, die blauen Punkte zeigen, wo sich etwas getan hat.</span><button class="btn" data-list="neu">Liste ansehen</button>`}
+  else{nt.className='note';nt.innerHTML=`<span class="k"><span class="dot"></span>neu seit deinem letzten Besuch</span><span class="k">${I('alert','s')}Stau: hier hängt etwas</span><span class="k">${I('user','s')}wartet auf dich</span><span class="k"><b aria-hidden="true">❘❘</b> Tor: öffnet sich mit der Freigabe</span><span class="k">- - - ${esc(C.st.rueck)}: abgelehnt, zurück</span>`}
+}
+function rowHTML(x,o={}){const w=x.status==='haengt';return`<li><button class="row ${w?'w':''}" data-item="${x.id}"><span class="r1">${esc(pn(x.p))} · ${esc(x.title)} ${state.S.neu.has(x.id)?'<span class="dot" title="neu"></span>':''}</span><span class="r2 ${w?'w':x.me?'m':''}">${o.where?esc(stName(x.st==='arbeit'?keyOf(x.ref):x.st))+' · ':''}${esc(x.line)}</span>${x.reason?`<span class="r2">${esc(x.reason)}</span>`:''}${o.compact?'':`<span class="r2">dran: ${esc(x.who)}</span>`}</button></li>`}
+const src=(n,t)=>`<span class="src ${n?'n':''}">${n?'muss gemeldet werden: ':'hat Todolino: '}${t}</span>`;
+function logHTML(lim){const S=state.S;const l=[...S.log].reverse().slice(0,lim||99);return l.length?`<ul class="rows">${l.map(e=>`<li><button class="row" data-item="${e.id}"><span class="r2"><b>${fmtT(e.t,e.demo)}</b> · <b style="color:var(--foreground)">${esc(e.title)}</b> · ${esc(e.txt)}</span></button></li>`).join('')}</ul>`:'<p class="hint">Seit deinem letzten Besuch hat sich nichts geändert.</p>'}
+function renderOvw(){const S=state.S,c=counts(),lino=state.view==='lino';
+  $('#ovw').innerHTML=`<h2>Übersicht</h2><p class="hint" style="margin-top:0">Tippe auf eine Station${lino?', einen Platz':''} oder eine Karte für Details.</p>
+  <h3>${I('user','s')}Wartet auf dich (${c.me.length})</h3>${c.me.length?`<ul class="rows">${c.me.map(x=>rowHTML(x,{where:1,compact:1})).join('')}</ul>`:'<p class="hint">Gerade nichts. Du musst nichts tun.</p>'}
+  <h3>Neu seit deinem Besuch (${fmtT(S.cfg.lastVisit)})</h3>${logHTML()}
+  ${S.log.length?'<div class="acts"><button class="btn" id="seen">Alles als gesehen markieren</button></div>':''}`}
+function renderDetail(){const top=state.nav[state.nav.length-1],S=state.S,C=S.cfg,lino=state.view==='lino',d=$('#detail');$('#panel').classList.toggle('hasdetail',!!top);
+  if(!top){d.innerHTML='';d.hidden=true;return}d.hidden=false;
+  const crumbs=`<div class="crumb"><button data-back="all">${I('back','s')}Übersicht</button>${state.nav.slice(0,-1).map((s,i)=>`<span>›</span><button data-back="${i}">${esc(navName(s))}</button>`).join('')}<span>›</span><span>${esc(navName(top))}</span><span class="sp" style="flex:1"></span><button class="btn" id="detailClose" data-back="all">${I('x','s')}Schließen</button></div>`;
+  let h='';
+  if(top.t==='st'){const key=top.key,c=C.st[key];
+    if(key==='arbeit'){const sv=seatsVis();h=`<span class="lvl">Stufe 2 · Station</span><h2>${esc(c.n)}</h2><p class="hint">${esc(c.what)}</p><ul class="rows">${sv.map(s=>s.w?rowHTML({...wItem(s.w),st:'arbeit'},{where:lino}):(`<li><div class="row plain"><span class="r1">Platz ${s.n}</span><span class="r2">frei</span></div></li>`)).join('')||'<li class="hint">Gerade ist hier nichts.</li>'}</ul>`}
+    else{const it=items(key),jam=S.jam[key];h=`<span class="lvl">Stufe 2 · Station</span><h2>${esc(c.n)}</h2><p class="hint">${esc(c.what)} Dran: ${esc(c.who)}.</p>${jam?`<div class="banner"><b>Stau ${fmtDur(jam.since)}:</b> ${esc(jam.reason)}</div>`:''}
+      ${it.length?`<ul class="rows">${it.map(x=>rowHTML({...x,st:key})).join('')}</ul>`:`<p class="hint">Gerade ist hier nichts.</p>`}${key==='bereit'&&S.more&&!state.proj?`<p class="hint">und ${S.more} weitere bereite Karten (im Prototyp nicht einzeln aufgeführt). In der App: ganze Liste mit „Sofort starten“ und „Nach vorn“.</p>`:''}`}}
+  else if(top.t==='seat'){const s=seatsVis().find(s=>s.n===top.n),w=s&&s.w;h=`<span class="lvl">Stufe 2 · Platz</span><h2>Platz ${top.n}</h2>`;
+    if(!w)h+=`<p class="hint">Dieser Platz ist frei. Das Brain vergibt die nächste bereite Karte.</p>`;
+    else{const it=wItem(w);h+=`<dl class="kv"><div><dt>Zustand</dt><dd>${it.status==='haengt'?'hängt '+fmtDur(w.hs??w.since)+' · Platz belegt '+fmtDur(w.since):(it.status==='wartet'?'wartet':'arbeitet')+' · Platz belegt '+fmtDur(w.since)}</dd></div>${w.reason?`<div><dt>Grund</dt><dd>${esc(w.reason)}</dd></div>`:''}<div><dt>Wer ist dran</dt><dd>${esc(it.who)}</dd></div>${w.dl?`<div><dt>Frist</dt><dd>${esc(w.dl)}</dd></div>`:''}</dl><h3>Arbeit auf diesem Platz</h3><ul class="rows">${rowHTML({...it,st:'arbeit'})}</ul><p class="hint">Konto und Kontingent stehen auf der Plätze-Seite.</p>`}}
+  else if(top.t==='list'){const c=counts(),m={l:['Läuft',c.l],h:['Hängt',c.h],me:['Wartet auf dich',c.me],neu:['Neu seit deinem Besuch',null]}[top.which];
+    h=`<span class="lvl">Liste</span><h2>${m[0]}</h2>`+(top.which==='neu'?logHTML():m[1].length?`<ul class="rows">${m[1].map(x=>rowHTML(x,{where:1})).join('')}</ul>`:`<p class="hint">${top.which==='me'?'Gerade nichts. Du musst nichts tun.':'Gerade nichts.'}</p>`)}
+  else if(top.t==='search'){const q=state.q.toLowerCase();const res=S.works.filter(w=>(pn(w.p)+' '+w.title).toLowerCase().includes(q)).slice(0,12);
+    h=`<span class="lvl">Suche</span><h2>Treffer für „${esc(state.q)}“</h2>${res.length?`<ul class="rows">${res.map(w=>rowHTML({...wItem(w),st:w.st},{where:1})).join('')}</ul>`:'<p class="hint">Keine Karte gefunden. Prüfe die Schreibweise oder wähle „Alle Projekte“.</p>'}`}
+  else if(top.t==='plaetze'){h=`<h2>Plätze</h2><p>Die Plätze-Seite bleibt eine eigene, kleine Seite für die Kapazität: Plätze, Konten, Kontingent, nächster Reset, gesperrte Plätze und der Sofort-Platz.</p><p class="hint">Alles zu Aufträgen (läuft, wartet, hängt, wartet auf dich) steht hier in der Pipeline. Im Prototyp ist die Plätze-Seite nicht nachgebaut.</p>`}
+  else if(top.t==='item')h=itemDetail(top.id);
+  d.innerHTML=crumbs+h+(top.t==='item'?`<label class="chk"><input type="checkbox" id="srcT" ${state.showSrc?'checked':''}> Zeigen, woher jede Angabe kommt</label>`:'');
+  d.classList.toggle('showsrc',state.showSrc)}
+function navName(s){return s.t==='st'?state.S.cfg.st[s.key].n:s.t==='seat'?'Platz '+s.n:s.t==='list'?{l:'Läuft',h:'Hängt',me:'Wartet auf dich',neu:'Neu'}[s.which]:s.t==='search'?'Suche':s.t==='plaetze'?'Plätze':(findItem(s.id)||{title:'Eintrag'}).title}
+function itemDetail(id){const S=state.S,C=S.cfg,x=findItem(id),lino=state.view==='lino';if(!x)return'<p class="hint">Dieser Eintrag ist in diesem Stand nicht mehr vorhanden.</p>';
+  const lvl='<span class="lvl">Stufe 3 · einzelne Arbeit</span>';
+  if(x.kind==='work'){const w=x.ref,done=w.pts.slice(0,w.d),next=w.pts[w.d];const v=w.ver&&Vn(w.ver),dep=Dp(w.p);
+    const where=stName(keyOf(w));
+    const verTxt=w.st==='einsatz'?`Läuft bei dir mit Version ${dep.runs}.`:v?`Kommt mit ${pn(w.p)} ${v.name==='nächste Version'?'der nächsten Version':'Version '+v.name}${v.state==='veroeffentlicht'?' (veröffentlicht, noch nicht bei dir)':' (wird noch gesammelt)'}. Bei dir läuft gerade ${dep.runs}.`:`Steht fest, sobald es eingebaut ist. Bei dir läuft gerade ${dep.runs}.`;
+    const act=x.status==='haengt'?'Hängt. '+(w.reason||''):w.me?w.reason:x.status==='wartet'?(w.reason||'Wartet.'):w.st==='bereit'?(w.nach?'Wartet auf die Nacharbeit. Grund der Ablehnung: '+(w.reason||''):lino?'Wartet auf einen freien Platz.':'Ist geplant und noch nicht begonnen.'):w.st==='arbeit'?(w.act?w.act[0].toUpperCase()+w.act.slice(1)+'.':'In Arbeit.'):w.st==='test'?(lino?'Die Tests laufen unabhängig noch einmal.':'Das Ergebnis wird geprüft.'):w.st==='abnahme'?(lino?'Der Prüfer vergleicht das Ergebnis mit der Karte.':'Wartet auf deinen Blick.'):w.st==='einbau'?'Wird in den Hauptstand eingebaut.':w.st==='version'?'Fertig und eingebaut. Wartet auf die nächste Version.':'Fertig und bei dir im Einsatz.';
+    const meBtn=w.me?`<button class="btn pri" data-inert="${w.me==='frage'?'Öffnet in der App die Frage zum Beantworten.':'Öffnet in der App das Review mit „Freigeben“ und „Änderung nötig“.'}">${w.me==='frage'?'Frage beantworten':lino?'Review öffnen':'Ansehen und freigeben'}</button>`:'';
+    return`${lvl}<h2>${esc(pn(w.p))} · ${esc(w.title)}</h2><p class="hint" style="margin-top:0">Steht bei: <b>${esc(where)}</b> · ${fmtDur(w.since)}</p>
+    <dl class="kv">
+     <div><dt>Worum es geht ${src(0,'Beschreibung der Karte')}</dt><dd>${esc(w.about)}</dd></div>
+     <div><dt>Was gerade passiert ${src(0,'Satz aus der Plätze-Meldung')}</dt><dd>${esc(act)}</dd></div>
+     <div><dt>Schon fertig ${src(1,'Session hakt die Punkte der Karte ab')}</dt><dd>${done.length?`<ul class="pts">${done.map(p=>`<li class="d">${I('check','s')}${esc(p)}</li>`).join('')}</ul>`:'Noch nichts.'}</dd></div>
+     ${next&&w.st!=='einsatz'&&w.st!=='version'?`<div><dt>Als Nächstes ${src(1,'nächster offener Punkt der Karte')}</dt><dd><ul class="pts"><li class="nx"><span class="o"></span>${esc(next)}</li>${w.pts.slice(w.d+1).map(p=>`<li><span class="o"></span>${esc(p)}</li>`).join('')}</ul></dd></div>`:''}
+     <div><dt>Wer ist dran, seit wann ${src(0,'Plätze-Meldung; rechts von der Abnahme neu')}</dt><dd>${esc(x.who[0].toUpperCase()+x.who.slice(1))} · ${fmtDur(w.since)} (${fmtT(w.since,w.hist[w.hist.length-1].demo)})</dd></div>
+     ${w.dl&&w.st==='arbeit'?`<div><dt>Frist ${src(0,'Frist des Auftrags')}</dt><dd>${esc(w.dl)} <span class="muted">(gesetzte Frist, keine Schätzung)</span></dd></div>`:''}
+     <div><dt>Bisheriger Weg ${src(1,'Stationswechsel mit Uhrzeit')}</dt><dd><ol class="tl">${w.hist.map(hh=>`<li><time>${fmtT(hh.t,hh.demo)}</time> · ${esc(stName(hh.key))}${hh.txt?' · <span class="muted">'+esc(hh.txt)+'</span>':''}</li>`).join('')}</ol></dd></div>
+     ${w.img&&w.d>=w.pts.length-1?`<div><dt>Bilder ${src(0,'Anhänge der Karte')}</dt><dd><div class="thumbs">${['hell','dunkel'].map(m=>`<div class="thumb"><svg viewBox="0 0 104 64" aria-hidden="true"><rect width="104" height="64" fill="${m==='hell'?'#f4f4f5':'#27272a'}"/><rect x="10" y="10" width="50" height="7" rx="3" fill="${m==='hell'?'#a1a1aa':'#71717a'}"/><rect x="10" y="24" width="84" height="12" rx="3" fill="${m==='hell'?'#d4d4d8':'#3f3f46'}"/><rect x="10" y="42" width="84" height="12" rx="3" fill="${m==='hell'?'#d4d4d8':'#3f3f46'}"/></svg>Beispielbild ${m}</div>`).join('')}</div></dd></div>`:''}
+     <div><dt>In welcher Version es bei dir ankommt ${src(1,'Version je Projekt und was bei dir läuft')}</dt><dd>${esc(verTxt)}</dd></div>
+    </dl>
+    <div class="acts">${meBtn}<button class="btn" data-trace="${w.id}" aria-pressed="${state.trace===w.id}">${I('route','s')}${state.trace===w.id?'Verfolgen beenden':'Auf dem Weg verfolgen'}</button></div><p class="hint" id="inert" hidden></p>`}
+  if(x.kind==='ver'){const v=x.ref,ws=S.works.filter(w=>w.ver===v.id);const dep=Dp(v.p);
+    return`${lvl.replace('einzelne Arbeit','Version')}<h2>${esc(pn(v.p))} · Version ${esc(v.name)}</h2><dl class="kv"><div><dt>Was gerade passiert ${src(1,'Version je Projekt')}</dt><dd>${v.haengt?'Hängt. '+esc(v.haengt):v.state==='sammelt'?'Sammelt eingebaute Karten. Veröffentlicht wird ab 10 Karten oder einer fertigen Funktion.':'Veröffentlicht. Sie läuft noch nicht bei dir.'}</dd></div><div><dt>Wer ist dran, seit wann</dt><dd>${esc(x.who)} · ${fmtDur(v.since)}</dd></div><div><dt>Bei dir läuft gerade ${src(1,'laufende Version je Ziel')}</dt><dd>${esc(dep.runs)} (${esc(dep.target)})</dd></div></dl><h3>Karten in dieser Version (${ws.length})</h3>${ws.length?`<ul class="rows">${ws.map(w=>rowHTML({...wItem(w),st:w.st,line:'eingebaut · '+fmtDur(w.since)})).join('')}</ul>`:'<p class="hint">Im Beispiel sind die Karten dieses Entwurfs nicht aufgeführt.</p>'}`}
+  const d=x.ref,open=d.runs!==d.pub;
+  return`${lvl.replace('einzelne Arbeit','Einsatz')}<h2>${esc(pn(d.p))} · ${esc(d.target)}</h2><dl class="kv"><div><dt>Bei dir läuft ${src(1,'laufende Version je Ziel')}</dt><dd>Version ${esc(d.runs)}${open?'':' · '+(d.live?'seit eben':fmtDur(d.since))}</dd></div><div><dt>Veröffentlicht ist ${src(1,'Version je Projekt')}</dt><dd>Version ${esc(d.pub)}${open?' · '+fmtDur(d.since):''}</dd></div>${d.haengt?`<div><dt>Warum es hängt</dt><dd>${esc(d.haengt)}</dd></div>`:''}<div><dt>Wer ist dran</dt><dd>${open?esc(x.who):'niemand, alles aktuell'}</dd></div></dl>${d.me?`<div class="acts"><button class="btn pri" data-inert="Öffnet in der App die Anleitung zum Einspielen. Den Einsatz löst du selbst aus.">Update ansehen</button></div><p class="hint" id="inert" hidden></p>`:''}`}
+function renderZr(){const log=VIEWS[state.view].log,n=log.length,i=state.zr??n;const ev=i>0?log[i-1]:null;
+  const txt=i===n&&state.zr==null?'Jetzt (09:00). Schieb nach links, um zurückzuschauen.':i===0?'Dein letzter Besuch, '+fmtT(VIEWS[state.view].lastVisit)+'.':`Stand ${fmtT(ev.t)}: ${ev.w?VIEWS[state.view].works.find(w=>w[0]===ev.w)[2]:'Version'} · ${ev.txt}`;
+  $('#zr').innerHTML=`<label for="zrR">Zeitraffer</label><button class="btn" id="zrPlay">${I('play','s')}Abspielen</button><input type="range" id="zrR" min="0" max="${n}" step="1" value="${i}" aria-valuetext="${esc(txt)}"><button class="btn" id="zrNow" ${state.zr==null?'disabled':''}>Zurück zu jetzt</button><output for="zrR">${esc(txt)}</output>`}
+function render(){if(state.silent)return;const f=document.activeElement,fk=f&&(f.dataset.key||f.dataset.st||f.dataset.item||f.dataset.list||f.id);renderHead();renderStageKeep();renderOvw();renderDetail();renderZr();layout();
+  if(fk&&!document.activeElement.matches('input')){const e=$(`#stage [data-key="${fk}"],[data-st="${fk}"],#${CSS.escape(fk)}`);if(e&&f!==e&&!document.body.contains(f))e.focus({preventScroll:true})}}
+function open(sel,reset){if(reset)state.nav=[];const top=state.nav[state.nav.length-1];if(top&&JSON.stringify(top)===JSON.stringify(sel))return;state.nav.push(sel);render();const d=$('#detail');d.scrollTop=0;if(MQ.matches)d.focus({preventScroll:true})}
+function back(to){if(to==='all')state.nav=[];else if(to==null)state.nav.pop();else state.nav=state.nav.slice(0,+to+1);render()}
+
+/* ---------- Vorführung ---------- */
+let say=t=>{$('#cap').textContent=t};
+const STEPS=[
+ {id:'wechsel',n:'Karte wandert',cap:'Eine Karte wechselt die Station: Sie wandert sichtbar die Linie entlang. Die Zahl an der alten Station sinkt beim Losgehen, die an der neuen steigt beim Ankommen.',
+  async run(R){const w=W(R.done);await apply({k:'move',w:R.done,to:'test',txt:'fertig gebaut, der Test läuft'},true);await wait(400);say('Der Platz ist frei, die nächste bereite Karte rückt nach.');await apply({k:'move',w:R.next,seat:R.seat,patch:{d:0,act:'liest die Karte'},txt:'gestartet'},true)}},
+ {id:'leben',n:'Plätze leben',cap:'Der Kreispfeil dreht sich nur, solange dort gearbeitet wird. Meldet eine Session einen neuen Schritt, wechselt der Satz darunter.',
+  async run(R){await apply({k:'set',w:R.tick,patch:{act:R.tickTxt,d:Math.min(W(R.tick).pts.length,W(R.tick).d+1)},txt:'neuer Schritt'},true);await wait(900);say('Wartet eine Arbeit, steht ihr Kreispfeil still und ist gestrichelt.');await apply({k:'set',w:R.rest,patch:{verdict:'wartet',reason:R.restWhy},txt:'wartet'},true);await wait(1800);say('Geht es weiter, dreht er sich wieder.');await apply({k:'set',w:R.rest,patch:{verdict:null,reason:null,act:R.restAct},txt:'läuft wieder'},true)}},
+ {id:'parallel',n:'Mehrere zugleich',cap:'Mehrere Dinge passieren gleichzeitig: Jede Karte läuft für sich, leicht versetzt, höchstens drei auf einmal.',
+  pre(R){for(const m of R.par)if(m.patch)Object.assign(W(m.w),m.patch)},
+  async run(R){await Promise.all(R.par.map(async(m,i)=>{await wait(i*180);await apply({k:'move',w:m.w,to:m.to,seat:m.seat,patch:m.seat?m.patch:undefined,txt:'weiter'},true)}))}},
+ {id:'tor',n:'Tor öffnet sich',cap:'Freigabe: Das Tor hinter der Abnahme öffnet sich, die Karte geht durch, das Tor schließt wieder.',
+  pre(R){const w=W(R.ok);w.st='abnahme';w.me='review';w.fly=false},
+  async run(R){await apply({k:'pass',w:R.ok,txt:'freigegeben'},true)}},
+ {id:'zurueck',n:'Abgelehnt, zurück',cap:'Abgelehnt: Das Tor bleibt zu. Die Karte läuft auf dem gestrichelten Rückweg zurück und steht wieder vorn, mit dem Grund.',
+  pre(R){const w=W(R.no);w.st='abnahme';w.me=null;w.verdict=null},
+  async run(R){await apply({k:'reject',w:R.no,reason:R.noWhy,txt:'abgelehnt, zurück: '+R.noWhy},true)}},
+ {id:'stau',n:'Stau entsteht und löst sich',cap:'Vor dem Tor kommt mehr an, als durchgeht: Der Stapel wächst.',
+  pre(R){for(const id of R.jamPre){const w=W(id);w.st='test';w.seat=null;w.verdict=null;w.me=null}const a=W(R.jamIn[0]);a.st='test';a.verdict=null;a.reason=null},
+  async run(R){for(const id of R.jamIn){await apply({k:'move',w:id,to:'abnahme',txt:'wartet vor dem Tor'},true);await wait(150)}
+   say('Meldet der Orchestrator einen Stau, färbt sich die Station und nennt den Grund.');await apply({k:'jam',st:'abnahme',on:true,reason:R.jamWhy},true);await wait(2000);
+   say('Der Stau löst sich: Eine Karte nach der anderen geht durch, die Farbe verschwindet.');for(const id of R.jamIn){await apply({k:'pass',w:id,txt:'freigegeben'},true)}await apply({k:'jam',st:'abnahme',on:false},true)}},
+ {id:'paket',n:'Version als Paket',cap:'Eine Version bündelt mehrere eingebaute Karten zu einem Paket.',
+  async run(R){await apply({k:'bundle',v:R.ver,txt:'veröffentlicht'},true);await wait(900);say('Das Paket geht als Ganzes in den Einsatz.');await apply({k:'deploy',v:R.ver,txt:'läuft jetzt bei dir'},true)}},
+ {id:'live',n:'Läuft bei dir',cap:'Der eine kurze Moment: Eine Version läuft jetzt wirklich bei dir. Ein Ring, ein Haken, danach ist wieder Ruhe.',
+  pre(R){if(R.live.pre)R.live.pre(state.S)},
+  async run(R){await apply(R.live.ver?{k:'deploy',v:R.live.ver,txt:'läuft jetzt bei dir'}:{k:'deploy',dep:R.live.dep,name:R.live.name,txt:'läuft jetzt bei dir'},true)}},
+ {id:'nachholen',n:'Nach einer Pause',cap:'Du warst weg. Die Ansicht spielt nichts nach, sondern zeigt gleich den neuen Stand. Blaue Punkte und die Liste sagen, was sich geändert hat.',
+  async run(R){await wait(500);const S=state.S;S.neu.clear();S.log=[];state.silent=true;for(const ev of R.catchup){const e=mapEv(S,ev);if(e&&(!e.v||Vn(e.v)))apply(e,false)}state.silent=false;S.catchup=S.log.length;render();await wait(1200)}}];
+async function runSteps(list){cancelRun();const my=state.run;clock.paused=false;state.demo.running=true;demoBar();
+  try{for(const id of list){const s=STEPS.find(x=>x.id===id),R=VIEWS[state.view].roles;resetNow();state.nav=[];state.trace=null;state.onlyMe=false;state.proj=null;s.pre&&s.pre(R);state.demo.cur=id;render();demoBar();say(s.cap);if(MQ.matches)scrollTo({top:$('#stage').getBoundingClientRect().top+scrollY-60,behavior:clock.manual||RM()?'auto':'smooth'});await wait(RM()?900:1100);await s.run(R);await wait(list.length>1?1500:600)}
+    if(list.length>1)say('Ende der Vorführung. Jede Bewegung lässt sich unten einzeln auslösen.')}
+  catch(e){if(e!==CANCEL)throw e}
+  finally{if(state.run===my){state.demo.running=false;state.demo.cur=null;demoBar()}}}
+function demoBar(){const dm=state.demo;$('#dPlay').innerHTML=I('play','s')+(dm.running?'Von vorn':'Vorführung starten');$('#dPause').innerHTML=I(clock.paused?'play':'pause','s')+(clock.paused?'Weiter':'Pause');$('#dPause').setAttribute('aria-pressed',clock.paused);$('#dPause').disabled=!dm.running&&!clock.paused;
+  $('#steps').innerHTML=STEPS.map((s,i)=>`<button class="chip ${dm.cur===s.id?'cur':''}" data-step="${s.id}">${i+1} · ${esc(s.n)}</button>`).join('');const ci=STEPS.findIndex(s=>s.id===dm.cur);$('#stepsBtn').textContent='Einzelne Bewegungen'+(ci>=0?' · '+(ci+1)+' von '+STEPS.length:'')}
+async function zrPlay(){cancelRun();const my=state.run;clock.paused=false;const log=VIEWS[state.view].log;let i=state.zr==null||state.zr>=log.length?0:state.zr;state.S=buildAt(i);state.zr=i;state.nav=[];state.trace=null;render();
+  try{await wait(500);for(;i<log.length;i++){const ev=mapEv(state.S,log[i]);state.zr=i+1;if(ev)await apply(ev,true);else render();await wait(350)}state.zr=null;render()}catch(e){if(e!==CANCEL)throw e}}
+
+/* ---------- Bedienung ---------- */
+function setSeg(id,v){$$('#'+id+' button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===String(v)))}
+function setTheme(t){document.documentElement.dataset.theme=t;setSeg('segTheme',t)}
+function setMotion(m){document.documentElement.dataset.motion=m;setSeg('segMotion',m);if(state.S)render()}
+function setView(v){cancelRun();state.view=v;state.proj=null;state.nav=[];state.trace=null;state.onlyMe=false;state.q='';$('#q').value='';setSeg('segView',v);resetNow();state.demo.running=false;state.demo.cur=null;say(v==='vaty'?'Vatys Sicht: nur freigegebene Projekte, Alltagssprache, keine Plätze, Konten oder Kontingente.':'Linos Sicht: alle Projekte, mit Plätzen.');render();demoBar()}
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;
+  if(t.closest('#segView'))return setView(d.v);if(t.closest('#segTheme'))return setTheme(d.v);if(t.closest('#segMotion'))return setMotion(d.v);
+  if(t.closest('#segSeats')){cancelRun();state.seats=+d.v;setSeg('segSeats',d.v);state.nav=[];state.trace=null;resetNow();return render()}
+  if(d.p!==undefined&&t.closest('#filter')){state.proj=d.p||null;return render()}
+  if(t.id==='meBtn'){state.onlyMe=!state.onlyMe;if(state.onlyMe)return open({t:'list',which:'me'},true);return render()}
+  if(t.id==='plBtn')return open({t:'plaetze'},true);
+  if(d.jump){const el=$('#stage [data-key="'+d.jump+'"]');if(el)el.scrollIntoView({block:'center',behavior:document.documentElement.dataset.motion==='reduced'?'auto':'smooth'});return}
+  if(d.list)return open({t:'list',which:d.list},true);
+  if(d.seat){const s=seatsVis().find(s=>s.n===+d.seat);if(state.view==='lino')return open({t:'seat',n:+d.seat},true);return s&&s.w?open({t:'item',id:s.w.id},true):null}
+  if(d.st)return open({t:'st',key:d.st},true);
+  if(d.item)return open({t:'item',id:d.item},!t.closest('#detail'));
+  if(d.back!==undefined)return back(d.back);
+  if(d.trace){state.trace=state.trace===d.trace?null:d.trace;render();if(state.trace&&MQ.matches){state.nav=[];render()}return}
+  if(t.id==='trEnd'){state.trace=null;return render()}
+  if(t.id==='trReplay')return replayTrace();
+  if(d.inert){const h=$('#inert');h.hidden=false;h.textContent='Im Prototyp ohne Funktion. '+d.inert;return}
+  if(t.id==='seen'){state.S.neu.clear();state.S.log=[];state.S.catchup=0;return render()}
+  if(t.id==='zrPlay')return zrPlay();
+  if(t.id==='zrNow'){cancelRun();resetNow();return render()}
+  if(t.id==='dPlay')return runSteps(STEPS.map(s=>s.id));
+  if(t.id==='dPause'){clock.paused=!clock.paused;return demoBar()}
+  if(t.id==='dReset'){cancelRun();clock.paused=false;resetNow();state.nav=[];state.trace=null;state.demo.running=false;state.demo.cur=null;say('Zurückgesetzt auf den Stand von 09:00.');render();return demoBar()}
+  if(d.step){$('#demo').classList.remove('open');$('#stepsBtn').setAttribute('aria-expanded','false');return runSteps([d.step])}
+  if(t.id==='stepsBtn'){const o=$('#demo').classList.toggle('open');t.setAttribute('aria-expanded',o);return}
+  if(t.id==='dMin'){const m=$('#demo').classList.toggle('min');t.textContent=m?'Leiste ausklappen':'Leiste einklappen';t.setAttribute('aria-expanded',!m);return}
+});
+document.addEventListener('change',e=>{if(e.target.id==='srcT'){state.showSrc=e.target.checked;$('#detail').classList.toggle('showsrc',state.showSrc)}});
+document.addEventListener('input',e=>{if(e.target.id==='zrR'){cancelRun();const i=+e.target.value,n=logN();state.S=buildAt(i);state.zr=i===n?null:i;state.nav=[];state.trace=null;renderHead();renderStageKeep();renderOvw();renderDetail();layout();const ev=i>0?VIEWS[state.view].log[i-1]:null;const o=$('#zr output');o.textContent=i===n?'Jetzt (09:00). Schieb nach links, um zurückzuschauen.':i===0?'Dein letzter Besuch, '+fmtT(VIEWS[state.view].lastVisit)+'.':`Stand ${fmtT(ev.t)}: ${ev.w?VIEWS[state.view].works.find(w=>w[0]===ev.w)[2]:'Version'} · ${ev.txt}`;$('#zrNow').disabled=state.zr==null}
+  if(e.target.id==='q'){state.q=e.target.value.trim();if(state.q.length>1){state.nav=[{t:'search'}];renderDetail()}else if(state.nav[0]&&state.nav[0].t==='search'){state.nav=[];renderDetail()}}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(state.nav.length)back();else if(state.trace){state.trace=null;render()}}});
+let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(MQ.matches!==mobile)render();else layout()},60)});
+MQM.addEventListener('change',()=>setMotion(MQM.matches?'reduced':'full'));
+
+const q=new URLSearchParams(location.search);
+setTheme(q.get('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
+document.documentElement.dataset.motion=q.get('motion')||(MQM.matches?'reduced':'full');setSeg('segMotion',document.documentElement.dataset.motion);
+state.view=q.get('view')==='vaty'?'vaty':'lino';state.seats=[3,5,14].includes(+q.get('seats'))?+q.get('seats'):5;setSeg('segView',state.view);setSeg('segSeats',state.seats);
+resetNow();render();demoBar();say('Nichts bewegt sich von allein. Starte die Vorführung oder tippe auf eine Station.');
+requestAnimationFrame(frame);
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(layout);
+window.proto={state,runSteps,STEPS,counts,clock,items,allItems,advance};
+if(q.get('demo'))setTimeout(()=>runSteps(q.get('demo')==='1'?STEPS.map(s=>s.id):q.get('demo').split(',')),600);
+</script>
+</body>
+</html>

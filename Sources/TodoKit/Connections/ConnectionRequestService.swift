@@ -328,7 +328,7 @@ enum ConnectionRequestService {
                   r.args["clientID"] == clientID.uuidString else { return .invalid }
             switch r.state {
             case "pending", "confirmed": return r.expiresAt > Date() ? .pending : .expired
-            case "rejected", "failed": return .denied
+            case "rejected", "failed", "withdrawn": return .denied
             default: return .expired
             }
         }

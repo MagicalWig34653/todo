@@ -8,7 +8,7 @@ import Foundation
 enum WebhookTarget {
     static func isBlocked(_ ip: String) -> Bool {
         if OutboundGuard.isBlocked(ip, .strict) { return true }
-        guard let bytes = octets(ip) else { return true }  // unparseable: fail closed
+        guard let bytes = IPAddress.octets(ip) else { return true }  // unparseable: fail closed
         if bytes.count == 4 { return isBlockedIPv4(bytes) }
         guard bytes.count == 16 else { return true }
         // The whole IPv4-mapped range ::ffff:0:0/96 is refused, not judged by the embedded address: `OutboundGuard` lets
@@ -41,16 +41,5 @@ enum WebhookTarget {
         if b[0] == 192, b[1] == 0, b[2] == 0 { return true }               // IETF protocol assignments
         if b[0] == 198, (b[1] & 0xfe) == 18 { return true }                // benchmarking 198.18.0.0/15
         return false
-    }
-
-    private static func octets(_ ip: String) -> [UInt8]? {
-        var host = ip
-        if host.hasPrefix("["), host.hasSuffix("]") { host = String(host.dropFirst().dropLast()) }
-        if let zone = host.firstIndex(of: "%") { host = String(host[..<zone]) }
-        var v4 = in_addr()
-        if inet_pton(AF_INET, host, &v4) == 1 { return withUnsafeBytes(of: &v4) { Array($0) } }
-        var v6 = in6_addr()
-        if inet_pton(AF_INET6, host, &v6) == 1 { return withUnsafeBytes(of: &v6) { Array($0) } }
-        return nil
     }
 }

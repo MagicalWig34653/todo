@@ -41,7 +41,9 @@ struct DiscoveryController: RouteCollection {
     }
 
     @Sendable func search(_ req: Request) async throws -> DiscoveryPage<DiscoveryHit> {
-        try await service(req).search(req.query.decode(DiscoveryCriteria.self), page: req.query.decode(DiscoveryPagination.self))
+        let sort = req.query[String.self, at: "sort"]
+        guard sort == nil || sort == "recent" else { throw Abort(.badRequest) }
+        return try await service(req).search(req.query.decode(DiscoveryCriteria.self), page: req.query.decode(DiscoveryPagination.self), recent: sort == "recent")
     }
 
     @Sendable func listLabels(_ req: Request) async throws -> DiscoveryPage<DiscoveryLabelDTO> {

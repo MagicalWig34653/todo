@@ -15,7 +15,7 @@
 	 * Form of one server settings category, generated from GET /v1/admin/settings (ADR 0025). Saving sends only the
 	 * changed fields, each with the version it was loaded with; a conflict reloads and tells the admin.
 	 */
-	let { category }: { category: string } = $props();
+	let { category, lastError = true }: { category: string; lastError?: boolean } = $props();
 
 	let overview = $state<ServerSettingsOverview | null>(null);
 	let drafts = $state<Record<string, SettingValue>>({});
@@ -138,7 +138,7 @@
 		<p class="text-muted-foreground text-sm">{t('admin.server.loading')}</p>
 	{/if}
 	{#if overview}
-		{#if overview.lastError}<p class="bg-warning-soft text-warning rounded-lg px-3 py-2 text-sm" role="status" data-testid="server-last-error">{t('admin.server.lastError')}</p>{/if}
+		{#if lastError && overview.lastError}<p class="bg-warning-soft text-warning rounded-lg px-3 py-2 text-sm" role="status" data-testid="server-last-error">{t('admin.server.lastError')}</p>{/if}
 		{#if hasSecrets && !overview.encryptionKeyConfigured}
 			<p class="bg-warning-soft text-warning rounded-lg px-3 py-2 text-sm" role="status" data-testid="server-no-key">{t('admin.server.noKey')}</p>
 		{/if}

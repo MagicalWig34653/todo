@@ -18,6 +18,8 @@ public struct AppSettings: Sendable {
     public static let defaultOAuthIssuer = "http://localhost:28080"
     /// RFC 8707 resource indicator of the MCP endpoint; also the audience every grant is bound to.
     public var oauthResource: String { oauthIssuer + "/mcp" }
+    /// Card 29C9D538: the voice profile for Dots is its own resource (RFC 8707), so its tokens reach nothing else.
+    public var dotResource: String { oauthIssuer + "/mcp/dot" }
     /// True when the issuer points to a loopback host (only sensible for development).
     public var oauthIssuerIsLoopback: Bool {
         guard let host = URLComponents(string: oauthIssuer)?.host?.lowercased() else { return true }

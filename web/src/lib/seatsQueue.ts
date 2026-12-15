@@ -41,11 +41,12 @@ export function queueCountText(v: Pick<QueueView<unknown>, 'ranked' | 'stuck'>):
 }
 
 /** The instant seat as the Brain reports it; without one the Sofort-Platz is still a target (the Brain decides where it starts). */
-export function instantSlot(s: Pick<SeatsSnapshot, 'seats' | 'queue'>): InstantSlot {
+/** `byHandTitle`: a card the owner handed to the seat by hand (card 0812C8D9) takes it like running work. */
+export function instantSlot(s: Pick<SeatsSnapshot, 'seats' | 'queue'>, byHandTitle?: string): InstantSlot {
 	const seat = s.seats.find((x) => x.kind === 'instant') ?? null;
 	const starting = (s.queue ?? []).find((e) => e.type === 'folge' && e.wish === 'startNow') ?? null;
 	if (starting) return { state: 'starting', seat, starting };
-	return { state: seat && seat.state !== 'free' ? 'busy' : 'free', seat, starting: null };
+	return { state: byHandTitle || (seat && seat.state !== 'free') ? 'busy' : 'free', seat, starting: null };
 }
 
 /** Length of the run of priority-1 entries at the front, without `self`. */

@@ -52,9 +52,7 @@ struct IdentityController: RouteCollection {
         return id
     }
     private func name(_ value: String) throws -> String {
-        let value = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !value.isEmpty, value.count <= 100 else { throw Abort(.badRequest, reason: "invalid_passkey_name") }
-        return value
+        try boundedText(value, max: 100, reason: "invalid_passkey_name")
     }
     private func ownedKey(_ id: UUID, userID: UUID, db: any Database) async throws -> PasskeyCredential {
         guard let key = try await PasskeyCredential.find(id, on: db), key.$user.id == userID else { throw Abort(.notFound) }

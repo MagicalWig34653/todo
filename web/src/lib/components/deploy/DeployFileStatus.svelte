@@ -14,7 +14,7 @@
 		changed: { label: 'deploy.variant.changed', colors: warning },
 		unverified: { label: 'deploy.variant.unverified', colors: warning },
 		conflict: { label: 'deploy.variant.conflict', colors: conflict },
-		drift: { label: 'deploy.variant.conflict', colors: conflict },
+		drift: { label: 'deploy.plans.chip.drift', colors: conflict },
 		serverOnly: { label: 'deploy.variant.serverOnly', colors: accent },
 		older: { label: 'deploy.variant.older', colors: muted },
 		restore: { label: 'deploy.plans.reason.restore', colors: accent },

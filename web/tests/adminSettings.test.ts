@@ -50,15 +50,16 @@ describe('server settings drafts', () => {
 describe('server settings navigation', () => {
 	it('maps every category entry to an admin-only hub entry', () => {
 		const admin = SETTINGS_GROUPS.find((g) => g.id === 'admin')!.entries;
-		for (const id of Object.keys(SERVER_CATEGORY_BY_ENTRY)) expect(admin.find((e) => e.id === id)?.adminOnly, id).toBe(true);
+		const sections = admin.flatMap((p) => p.sections);
+		for (const id of Object.keys(SERVER_CATEGORY_BY_ENTRY)) expect(admin.find((p) => p.sections.some((s) => s.id === id))?.adminOnly, id).toBe(true);
 		expect(new Set(Object.values(SERVER_CATEGORY_BY_ENTRY)).size).toBe(Object.keys(SERVER_CATEGORY_BY_ENTRY).length);
 		// The allow list of internal deploy targets lives in the category "security": it needs its own page.
 		expect(SERVER_CATEGORY_BY_ENTRY['verwaltung-sicherheit']).toBe('security');
 		expect(slugOfEntry('verwaltung-sicherheit')).toBe('admin-security');
-		const entry = admin.find((e) => e.id === 'verwaltung-sicherheit');
+		const entry = sections.find((e) => e.id === 'verwaltung-sicherheit');
 		expect(entry?.keywords).toContain('deploy');
 		expect(de['settings.verwaltung-sicherheit']).toBe('Sicherheit & interne Ziele');
-		expect(admin.find((e) => e.id === 'verwaltung-server')).toBeDefined();
+		expect(sections.find((e) => e.id === 'verwaltung-server')).toBeDefined();
 	});
 	it('offers tests for mail, push and storage only', () => {
 		expect(TEST_FOR_CATEGORY).toEqual({ mail: 'mail', push: 'apns', attachments: 'storage' });

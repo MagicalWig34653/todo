@@ -5,6 +5,7 @@ import { installMocks, sentBodies, setMocks, type MockRule } from './support/fet
 import { textContrast } from './support/contrast';
 import { signedInPage } from './support/session';
 import { connect, mcp, type Connection } from './support/oauth';
+import { waitForStableVisuals } from './support/visuals';
 
 // Browser coverage for the project Deploy tab. The authenticated project and its settings are real. GitHub and SFTP
 // responses are doubled here for three-browser coverage; deploy-variant-a.spec.ts uses a disposable SFTP and PHP server.
@@ -112,7 +113,7 @@ test('a new file is included in the transfer selection on the Deploy tab', async
 	await expect(view()).toContainText('Ob die Seite funktioniert, wird dann nicht geprüft.');
 });
 
-test('with a target Deploy is the third tab and compares without a separate dialog', async () => {
+test('with a target Deploy is the last tab and compares without a separate dialog', async () => {
 	const made = await page.request.post(`/v1/projects/${project.id}/deploy-targets`, {
 		...json,
 		data: { name: 'Beispiel Test', stage: 'test', protocol: 'sftp', host: '203.0.113.10', basePath: 'site',
@@ -123,7 +124,7 @@ test('with a target Deploy is the third tab and compares without a separate dial
 	await mockServer();
 
 	await page.goto(`/project/${project.id}`);
-	await expect(tabs().getByRole('tab')).toHaveText(['Aufgaben', 'Überblick', 'Deploy']);
+	await expect(tabs().getByRole('tab')).toHaveText(['Aufgaben', 'Überblick', 'Chat', 'Deploy']);
 	await deployTab().click();
 	await expect(deployTab()).toHaveAttribute('aria-selected', 'true');
 	await expect(page).toHaveURL(new RegExp(`/project/${project.id}/deploy$`));
@@ -144,7 +145,7 @@ test('with a target Deploy is the third tab and compares without a separate dial
 	await expect(row('index.php')).toHaveAttribute('data-status', 'same');
 
 	await setMode('classic');
-	await expect(tabs().getByRole('tab')).toHaveText(['Aufgaben', 'Deploy']);
+	await expect(tabs().getByRole('tab')).toHaveText(['Aufgaben', 'Chat', 'Deploy']);
 	await page.reload();
 	await expect(view().getByTestId('deploy-sync-file')).toHaveCount(3);
 	await page.getByTestId('project-tab-tasks').click();
@@ -386,6 +387,79 @@ test('fetching together with a preselected upload asks first and can fetch only 
 	expect(await sentBodies(page, `${id}/reject`)).toHaveLength(1);
 });
 
+test('single sections of a file are fetched: only they go into the pull request (Blöcke holen)', async () => {
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await mockServer([
+		pullRequestRule(branchPr),
+		{ url: `/v1/deploy-targets/${targetID}/diff`, json: { ok: true, path: 'about.php', serverPath: 'about.php',
+			repoText: 'eins\nzwei\ndrei\nvier\n', serverText: 'EINS\nzwei\ndrei\nVIER\n', repoSHA: 'r'.repeat(64), serverSHA: 's'.repeat(64),
+			repoEol: 'lf', serverEol: 'lf', binary: false } }
+	]);
+	await page.goto(`/project/${project.id}/deploy`);
+	// Only calls made in this test count (the record log lives for the whole session).
+	const before = (await sentBodies(page, '/pull-request')).length;
+	await row('kontakt.php').getByRole('combobox').selectOption('skip');
+	await row('about.php').getByTestId('deploy-sync-open').click();
+	const diff = view().getByTestId('deploy-diff');
+	const take = diff.getByTestId('deploy-diff-fetch-block');
+	await expect(take).toHaveText('Diesen Abschnitt holen');
+	await take.click();
+	await expect(take).toHaveText('Abschnitt nicht holen');
+	await expect(row('about.php').getByRole('combobox')).toHaveValue('fetch');
+	await expect(row('about.php')).toContainText('1 Abschnitt wird geholt');
+	await diff.getByTestId('deploy-diff-next').click();
+	await take.click();
+	await expect(row('about.php')).toContainText('2 Abschnitte werden geholt');
+	// Taken back again: the first section only.
+	await take.click();
+	await expect(row('about.php')).toContainText('1 Abschnitt wird geholt');
+	await view().getByTestId('deploy-transfer').click();
+	await expect(view().getByTestId('deploy-branch-result')).toContainText('Pull Request #12');
+	expect((await sentBodies(page, '/pull-request')).slice(before)).toEqual([{ repository: 'acme/example-site', paths: ['about.php'], baseCommit: commit,
+		blocks: [{ path: 'about.php', repoSHA: 'r'.repeat(64), serverSHA: 's'.repeat(64), repoStart: 0, repoCount: 1, serverStart: 0, serverCount: 1 }] }]);
+	// Phone and desktop in both themes: the width is set before the page loads, like the other width tests.
+	for (const mode of ['light', 'dark'] as const) {
+		for (const width of [1280, 390]) {
+			await page.setViewportSize({ width, height: 900 });
+			await scheme(mode);
+			await row('kontakt.php').getByRole('combobox').selectOption('skip');
+			await row('about.php').getByTestId('deploy-sync-open').click();
+			await take.click();
+			await expect(take).toHaveText('Abschnitt nicht holen');
+			await noOverflow(`blocks ${mode} ${width}`);
+			if (process.env.BLOCK_SHOTS) await view().screenshot({ path: `${process.env.BLOCK_SHOTS}/abschnitt-${width}-${mode}.png`, animations: 'disabled' });
+		}
+	}
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await scheme('light');
+});
+
+test('chosen sections survive an upload that runs before the fetch (Blöcke holen)', async () => {
+	const id = '5d0b7f0a-3a52-4a0e-9d55-2b1a9f6c1e77';
+	const plan = { id, targetID, targetName: 'Beispiel Test', stage: 'test', kind: 'upload',
+		files: [{ action: 'upload', path: 'kontakt.php', serverPath: 'kontakt.php', reason: 'new' }],
+		written: [], summary: { upload: 1, delete: 0 }, blockers: [], blocked: false };
+	await mockServer([
+		pullRequestRule(branchPr),
+		{ url: `/v1/deploy-targets/${targetID}/plans`, method: 'POST', json: { ok: true, plan } },
+		{ url: `/v1/deploy-plans/${id}/request`, method: 'POST', json: { ...plan, state: 'requested' } },
+		{ url: `/v1/deploy-plans/${id}/approve`, method: 'POST', json: { ...plan, state: 'succeeded', written: ['kontakt.php'] } },
+		{ url: `/v1/deploy-targets/${targetID}/diff`, json: { ok: true, path: 'about.php', serverPath: 'about.php',
+			repoText: 'eins\n', serverText: 'EINS\n', repoSHA: 'r'.repeat(64), serverSHA: 's'.repeat(64), binary: false } }
+	]);
+	await page.goto(`/project/${project.id}/deploy`);
+	const before = (await sentBodies(page, '/pull-request')).length;
+	await row('about.php').getByTestId('deploy-sync-open').click();
+	await view().getByTestId('deploy-diff-fetch-block').click();
+	await view().getByTestId('deploy-transfer').click();
+	const approval = view().getByTestId('deploy-approval');
+	await expect(approval.getByTestId('deploy-approval-fetch')).toContainText('nur einzelne Abschnitte');
+	await approval.getByRole('button', { name: /hochladen.*holen/ }).click();
+	await expect(view().getByTestId('deploy-branch-result')).toContainText('Pull Request #12');
+	expect((await sentBodies(page, '/pull-request')).slice(before)).toEqual([expect.objectContaining({ baseCommit: commit,
+		blocks: [expect.objectContaining({ path: 'about.php' })] })]);
+});
+
 test('on another branch Holen says it works from the default branch only (Befund 7)', async () => {
 	await mockServer([{ url: `/v1/deploy-targets/${targetID}/compare`, json: { ...compared(), source: { ...compared().source, ref: 'feature', onDefaultBranch: false } } }]);
 	await page.goto(`/project/${project.id}/deploy`);
@@ -524,7 +598,7 @@ test('a pending agent proposal opens the same approval from the comparison and h
 	await pending.getByRole('button', { name: 'Vorschlag prüfen' }).click();
 	const approval = view().getByTestId('deploy-approval');
 	await expect(approval.getByRole('button', { name: 'Ablehnen' })).toBeVisible();
-	await approval.getByRole('button', { name: 'Zurück', exact: true }).click();
+	await approval.getByRole('button', { name: 'Später entscheiden' }).click();
 	await view().getByRole('button', { name: 'Verlauf', exact: true }).click();
 	const history = view().getByTestId('deploy-plans');
 	await expect(history).toContainText('wartet auf Freigabe');
@@ -852,7 +926,7 @@ test('evidence: the review card goes to the agent connection (card D784060E), ph
 			await result.getByRole('link', { name: 'Prüfkarte ansehen' }).click();
 			const side = page.getByTestId('side-assignee');
 			await expect(side).toContainText('Agent „Claude Code (Agent)“', { timeout: 15000 });
-			await page.waitForTimeout(400);
+			await waitForStableVisuals(page);
 			await side.scrollIntoViewIfNeeded();
 			await mark('side-assignee');
 			await snap('karte-zustaendig');

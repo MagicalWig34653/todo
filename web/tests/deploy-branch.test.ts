@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { branchPullable, branchSelection, fetchToBranch, pickAgentConnection, reviewCardDraft, type BranchApi } from '../src/lib/deployBranch.js';
+import { branchPullable, fetchToBranch, pickAgentConnection, reviewCardDraft, type BranchApi } from '../src/lib/deployBranch.js';
 import type { CompareFile } from '../src/lib/deploy.js';
 
 /** Card D784060E: server changes go into a branch (pull request); an optional review card follows. */
@@ -18,11 +18,6 @@ describe('which files go into a branch', () => {
 		expect(files.filter(branchPullable).map((f) => f.serverPath)).toEqual(['about.php', 'designer.html', 'gross.bin']);
 	});
 
-	it('sends the repo path (the server path when the repo has none) of the picked files only', () => {
-		expect(branchSelection(files, {})).toEqual([]);
-		expect(branchSelection(files, { 'about.php': true, 'designer.html': true, 'kontakt.php': true, '.env': true, 'index.php': true })).toEqual(['about.php', 'designer.html']);
-		expect(branchSelection(files, { 'about.php': false, 'gross.bin': true })).toEqual(['gross.bin']);
-	});
 });
 
 describe('the review card', () => {
@@ -70,6 +65,15 @@ describe('fetching into a branch', () => {
 		expect(title).toBe('Server-Änderungen prüfen: Beispiel Test');
 		expect(extra.description).toContain('https://github.com/acme/beispiel/pull/12');
 		expect(r).toMatchObject({ ok: true, card: { id: 'card-1' } });
+	});
+
+	it('sends chosen sections with their commit and names them on the card (Blöcke holen)', async () => {
+		const api = make();
+		const blocks = [{ path: 'about.php', repoSHA: 'r', serverSHA: 's', repoStart: 0, repoCount: 1, serverStart: 0, serverCount: 1 }];
+		await fetchToBranch(api, { target, repository: 'acme/beispiel', paths: ['about.php', 'style.css'], blocks, baseCommit: 'abc', reviewCard: true });
+		expect(api.deployPullRequest).toHaveBeenCalledWith('t1', { repository: 'acme/beispiel', paths: ['about.php', 'style.css'], blocks, baseCommit: 'abc' });
+		const [, , extra] = (api.createTask as ReturnType<typeof vi.fn>).mock.calls[0];
+		expect(extra.description).toContain('- about.php (nur einzelne Abschnitte)\n- style.css\n');
 	});
 
 	it('creates no card with the switch off', async () => {

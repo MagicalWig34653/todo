@@ -112,6 +112,7 @@ err, text, r = tool(agent, "open_server_changes_pr", {"targetID": tid, "files": 
 check("agent: the same server state is refused and names the open pull request", not err and r.get("code") == "deploy_pull_already_open"
       and r.get("pullRequest", {}).get("number") == 1 and len(writes()) == count, text)
 on_server('S=/home/deploy/site; printf "a{color:blue}\\r\\nb{}\\r\\n" > $S/css/app.css')
+before = server_sums()  # the test itself changed the server file above; "only read" is measured from here
 err, text, r = tool(agent, "open_server_changes_pr", {"targetID": tid, "files": manifest, "baseCommit": main_sha})
 check("agent opens a second pull request on a new branch", not err and r["ok"] is True and r["branch"] == branch + "-2", text)
 check("the first branch was not moved, main unchanged", refs()["refs/heads/" + branch] == head and refs()["refs/heads/main"] == main_sha)
@@ -125,6 +126,8 @@ check("only creating requests, only server/* refs and pull request heads",
 check("every ref outside server/ is as before", {k: v for k, v in refs().items() if not k.startswith("refs/heads/server/")}
       == {"refs/heads/main": main_sha, "refs/heads/feature/designer": feature_sha}, refs())
 check("the server was only read", server_sums() == before)
+# Back to the state the following pull checks expect (the file the test changed for the second pull request).
+on_server('S=/home/deploy/site; printf "a{color:red}\\r\\nb{}\\r\\n" > $S/css/app.css')
 
 # --- The server reads the repository itself (card A291CAB7) --------------------------------------------------------------
 snapshot, count = refs(), len(journal())
@@ -185,6 +188,24 @@ check("approve the plan: exactly the differing files are written", st == 200 and
 written = run("docker", "exec", SFTP_CONTAINER, "sh", "-c", "cd /home/deploy/site && cat wip.txt css/app.css")
 check("the server holds the bytes of the checked commit", written.replace("\r\n", "\n") == "unfertig\na{}\nb{}\n", written)
 check("main and the foreign branch are still untouched", refs()["refs/heads/main"] == main_sha and refs()["refs/heads/feature/designer"] == feature_sha)
+
+# --- Single sections (card 491F9845 "Blöcke holen") ------------------------------------------------------------------------
+repo_css = gh("show", "main:css/app.css")
+on_server("printf 'a{color:red}\\nb{}\\nc{}\\n' > /home/deploy/site/css/app.css")
+st, d = http("POST", f"/v1/deploy-targets/{tid}/diff", {"serverPath": "css/app.css"}, session)
+check("diff of the changed file", st == 200 and d.get("ok") is True and bool(d.get("repoSHA")) and bool(d.get("serverSHA")), (st, d))
+section = {"path": "css/app.css", "repoSHA": d.get("repoSHA"), "serverSHA": d.get("serverSHA"), "repoStart": 2, "repoCount": 0, "serverStart": 2, "serverCount": 1}
+before = server_sums()
+st, r = http("POST", f"/v1/deploy-targets/{tid}/pull-request", {"blocks": [section], "baseCommit": main_sha}, session)
+check("pull request with one section", st == 200 and r.get("ok") is True, (st, r))
+check("only the chosen section is in the commit", gh("show", r.get("commit", "") + ":css/app.css") == repo_css + "c{}\n"
+      and gh("diff", "--name-only", main_sha, r.get("commit", "")).split() == ["css/app.css"], r)
+err, text, r = tool(agent, "pull_server_changes", {"targetID": tid, "blocks": [section], "baseCommit": main_sha})
+check("agent: pull_server_changes delivers the same section", not err and [f["content"] for f in r.get("files", [])] == [repo_css + "c{}\n"], text)
+on_server("printf 'x{}\\n' > /home/deploy/site/css/app.css")
+st, r = http("POST", f"/v1/deploy-targets/{tid}/pull-request", {"blocks": [section], "baseCommit": main_sha}, session)
+check("a server file that changed since the diff is refused", st == 200 and r.get("code") == "deploy_plan_stale" and "branch" not in r, (st, r))
+check("main is untouched and the server was only read", refs()["refs/heads/main"] == main_sha)
 
 # --- Secrets -------------------------------------------------------------------------------------------------------------
 key_lines = [l for l in open(key_path).read().split("\n") if l and not l.startswith("-----")]

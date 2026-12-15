@@ -227,8 +227,8 @@ test('a newly registered client of the same name is only matched with a clear wa
 
 test('counter-check: a mandate the person revoked does not come back', async () => {
 	await page.goto('/settings/brain-mandate');
-	await expect(page.getByTestId('bm-revoke')).toBeVisible({ timeout: 20_000 });
-	await page.getByTestId('bm-revoke').click();
+	await expect(page.getByTestId('bm-switch')).toHaveAttribute('aria-checked', 'true', { timeout: 20_000 });
+	await page.getByTestId('bm-switch').click();
 	await page.getByTestId('bm-revoke-go').click();
 	await expect(page.getByTestId('bm-status')).toHaveText('Widerrufen');
 	const verifier = await openConsent(client);

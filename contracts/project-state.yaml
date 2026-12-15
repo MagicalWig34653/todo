@@ -128,7 +128,7 @@ paths:
         '404': {description: Projekt unsichtbar}
     post:
       operationId: createProjectComment
-      summary: Kommentar anlegen (comment)
+      summary: Nachricht im Projekt-Chat anlegen (edit; seit Chat-Reiter, ADR 0050; vorher comment)
       description: 'Optionaler Header Idempotency-Key (1..200 sichtbare ASCII-Zeichen) je Konto und Projekt: Wiederholung
         mit gleichem Text liefert den ursprünglichen Kommentar, anderer Text 409 idempotency_conflict. Text getrimmt,
         1..10000 Zeichen (400 invalid_text). Erzeugt das Projektereignis comment.created.'
@@ -138,7 +138,7 @@ paths:
       responses:
         '201': {description: Angelegt, content: {application/json: {schema: {$ref: '#/components/schemas/ProjectComment'}}}}
         '400': {description: invalid_text oder invalid_idempotency_key}
-        '403': {description: Rolle unter comment}
+        '403': {description: Rolle unter edit}
         '404': {description: Projekt unsichtbar}
         '409': {description: idempotency_conflict}
   /v1/projects/{id}/comments/{commentID}:

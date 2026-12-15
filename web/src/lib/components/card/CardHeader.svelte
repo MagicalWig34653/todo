@@ -8,6 +8,8 @@
 	import ChevronUp from '@lucide/svelte/icons/chevron-up';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import X from '@lucide/svelte/icons/x';
+	import Sparkles from '@lucide/svelte/icons/sparkles';
+	import { sideAssistant } from '#lib/sideAssistant.svelte.js';
 	import Popover from '../app/Popover.svelte';
 
 	/**
@@ -73,6 +75,10 @@
 				{#snippet children(close)}{@render menu(close)}{/snippet}
 			</Popover>
 		{/if}
+		<!-- The card window covers the sidebar entry, so the assistant is reached from the card itself (concept 10.4). -->
+		<button type="button" class={btn} aria-label={t('assistantChat.openHint')} title={t('assistantChat.open')} aria-pressed={sideAssistant.open} data-testid="card-assistant" onclick={() => sideAssistant.toggle()}>
+			<Sparkles class="size-5" aria-hidden="true" />
+		</button>
 		<button type="button" class={btn} aria-label={t('common.close')} title={t('common.close')} data-testid="card-close" onclick={() => cardDetail.close()}>
 			<X class="size-5" aria-hidden="true" />
 		</button>

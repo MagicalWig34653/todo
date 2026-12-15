@@ -1,7 +1,6 @@
 // German strings of project groups (ADR 0037, lib/projectGroups.ts, settings/ProjectGroupsPage.svelte, components/ProjectSelectionPicker.svelte).
 export const deProjectGroups = {
 	'settings.projektgruppen': 'Projektgruppen',
-	'settings.projektgruppen.description': 'Projekte bündeln und als Ganzes für Brain-Vollmacht und Verbindungen wählen.',
 
 	'projectGroups.page': 'Projektgruppen verwalten',
 	'projectGroups.intro': 'Eine Gruppe ist eine benannte Auswahl deiner Projekte. Wählst du bei einer Vollmacht oder Verbindung eine Gruppe, gilt sie für alle Projekte der Gruppe, auch für später hinzugefügte. Unterprojekte gehören nicht automatisch dazu. Gruppen kannst nur du ändern, Agenten können sie nur lesen.',
@@ -32,7 +31,7 @@ export const deProjectGroups = {
 	'projectGroups.error.taken': 'Es gibt schon eine Gruppe mit diesem Namen.',
 	'projectGroups.ofProject': 'Projektgruppen',
 	'projectGroups.ofProjectHint': 'In welchen deiner Gruppen ist dieses Projekt? Vollmachten und Verbindungen mit diesen Gruppen gelten sofort auch hier.',
-	'projectGroups.ofProjectNone': 'Lege Gruppen in den Einstellungen unter „Projektgruppen“ an.',
+	'projectGroups.ofProjectNone': 'Lege Gruppen in den Einstellungen unter „Agenten-Zugriff“ an.',
 
 	'projectGroups.selection.own': 'Eigene',
 	'projectGroups.selection.legend': 'Umfang',

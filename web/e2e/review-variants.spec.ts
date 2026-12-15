@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { signedInPage } from './support/session';
+import { waitForStableVisuals } from './support/visuals';
 
 // Card 1D9C8B0C, stage 2 (PWA): review with variants, against the real backend. Needs a fresh backend database
 // (bootstrap happens here). Run on its own, one project at a time:
@@ -65,6 +66,11 @@ async function noOverflow(label: string) {
 async function imagesLoaded(scope: Locator, count: number) {
 	const imgs = scope.getByTestId('review-variant-image');
 	await expect(imgs).toHaveCount(count);
+	// The images load lazily: one far below the window does not load until the person scrolls there. The oldest review stands
+	// last, about 3,400 px below a 900 px window; Chromium sometimes fetches it anyway and sometimes never (CI run 47349899023,
+	// unchanged spec 40 times: 12 red, the request never started, still not loaded after 20 s). Scroll each image into view as
+	// a person would; the check below stays the same: every image has really loaded and has a size.
+	for (const img of await imgs.all()) await img.scrollIntoViewIfNeeded();
 	await expect.poll(() => imgs.evaluateAll((els) => els.filter((e) => (e as HTMLImageElement).complete && (e as HTMLImageElement).naturalWidth > 0).length)).toBe(count);
 }
 /** Result images: Chromium gets the full set (light and dark), the other projects the two that show engine differences most. */
@@ -78,12 +84,12 @@ async function shot(name: string) {
 	const project = test.info().project.name;
 	if (!(WANTED[project] ?? []).includes(name)) return;
 	const prefix = project === 'chromium' ? '' : `${project}-`;
-	await page.waitForTimeout(400);
+	await waitForStableVisuals(page);
 	await page.screenshot({ path: `${SHOTS}/${prefix}${name}-hell.png` });
 	// The real app in the dark colour scheme (system setting emulated; the PWA follows it in the default "System" mode).
 	if (DARK.has(project)) {
 		await page.emulateMedia({ colorScheme: 'dark' });
-		await page.waitForTimeout(400);
+		await waitForStableVisuals(page);
 		await page.screenshot({ path: `${SHOTS}/dunkel/${prefix}${name}-dunkel.png` });
 		await page.emulateMedia({ colorScheme: 'light' });
 	}
@@ -203,31 +209,32 @@ test('the server delivers the variants and the app shows A and B in the overview
 	await expect(dialog()).toHaveCount(0);
 });
 
-test('no empty picture area: a variant without attachment is a compact card; a broken attachment gets a small fallback with the label', async () => {
+test('no empty picture area: a variant without attachment is a compact card; a PDF variant is a small tile that opens the PDF (card BE8064D1)', async () => {
 	await openReviews();
 	const r = row(made.v2);
 	const cards = r.getByTestId('review-variant');
 	await expect(cards).toHaveCount(3);
-	// C has a PDF, whose preview answers 415, so its broken image turns into the fallback (after the failed load; the images load
-	// lazily, so bring the last variant into view first).
+	// C has a PDF: a tile with the file name, never "Vorschau nicht verfügbar" without a way in.
 	await cards.nth(2).scrollIntoViewIfNeeded();
-	await expect(cards.nth(2).getByTestId('review-variant-placeholder')).toBeVisible();
-	// A (image) shows the picture, B (no attachment) has neither picture nor placeholder, C only the fallback.
+	await expect(cards.nth(2).getByTestId('review-variant-open')).toBeVisible();
+	await expect(cards.nth(2).getByTestId('review-variant-file')).toHaveText('skizze.pdf');
+	// A (image) shows the picture, B (no attachment) has neither picture nor tile, C only the PDF tile.
 	await expect(cards.nth(0).getByTestId('review-variant-image')).toBeVisible();
 	await expect(cards.nth(0).getByTestId('review-variant-placeholder')).toHaveCount(0);
 	await expect(cards.nth(1).getByTestId('review-variant-image')).toHaveCount(0);
 	await expect(cards.nth(1).getByTestId('review-variant-placeholder')).toHaveCount(0);
 	await expect(cards.nth(1).locator('img, svg')).toHaveCount(0);
 	await expect(cards.nth(2).getByTestId('review-variant-image')).toHaveCount(0);
-	await expect(cards.nth(2).getByTestId('review-variant-placeholder')).toContainText('Monochrom');
+	await expect(cards.nth(2).getByTestId('review-variant-placeholder')).toHaveCount(0);
+	await expect(cards.nth(2)).toContainText('Monochrom');
 	await expect.poll(() => cards.nth(0).getByTestId('review-variant-image').evaluate((e) => (e as HTMLImageElement).naturalWidth > 0)).toBe(true);
 	// Compact: the card of B is clearly smaller than the picture, the fallback is a small line, not a picture-sized area.
 	const [compact, fallback, imgBox] = await Promise.all([
 		cards.nth(1).boundingBox(),
-		cards.nth(2).getByTestId('review-variant-placeholder').boundingBox(),
+		cards.nth(2).getByTestId('review-variant-open').boundingBox(),
 		cards.nth(0).getByTestId('review-variant-image').boundingBox()
 	]);
-	expect(fallback!.height, 'fallback').toBeLessThan(imgBox!.height / 2);
+	expect(fallback!.height, 'PDF tile').toBeLessThan(imgBox!.height * 0.75);
 	expect(compact!.height, 'card without picture').toBeGreaterThan(0);
 	// Text and choice stay complete and usable.
 	await expect(cards.nth(1)).toContainText('Variante B');
@@ -262,7 +269,7 @@ test('card detail: text-only variants show no picture area; choosing one shows t
 	await page.keyboard.press('Escape');
 });
 
-test('card detail: a chosen variant whose attachment cannot be previewed shows the compact fallback with its label', async () => {
+test('card detail: a chosen PDF variant shows a compact tile with the file name that opens the PDF', async () => {
 	const t = await post<{ id: string }>('/v1/tasks', { projectID, title: 'Skizze als PDF' });
 	const pdf = await upload(t.id, 'skizze.pdf', 'application/pdf', PDF);
 	const rv = await post<{ id: string }>(`/v1/tasks/${t.id}/review`, {
@@ -274,14 +281,16 @@ test('card detail: a chosen variant whose attachment cannot be previewed shows t
 	await row(made.tc).getByTestId('card-open').click();
 	await choose(dialog().getByTestId('card-decide'), 'Wählen: Variante B, Als PDF').click();
 	const chosen = dialog().getByTestId('card-review-result').getByTestId('review-chosen');
-	await expect(chosen.getByTestId('review-chosen-fallback')).toBeVisible();
-	await expect(chosen.getByTestId('review-chosen-fallback')).toContainText('Als PDF');
-	const box = (await chosen.getByTestId('review-chosen-fallback').boundingBox())!;
-	expect(box.height).toBeLessThan(60);
+	await expect(chosen.getByTestId('review-chosen-open')).toBeVisible();
+	await expect(chosen.getByTestId('review-chosen-file')).toHaveText('skizze.pdf');
+	await expect(chosen).toContainText('Als PDF');
+	await expect(chosen.getByTestId('review-chosen-fallback')).toHaveCount(0);
+	const box = (await chosen.getByTestId('review-chosen-open').boundingBox())!;
+	expect(box.height, 'compact PDF tile').toBeLessThan(130);
 	await page.keyboard.press('Escape');
 });
 
-test('one tap on "Wählen" accepts with that variant; the toast names the choice and the real undo window', async () => {
+test('one tap on "Wählen" accepts with that variant; the toast names the choice, the server keeps its undo window', async () => {
 	await openReviews();
 	const r = row(made.v1);
 	await choose(r, 'Wählen: Variante B, Radarkarte').click();
@@ -294,9 +303,9 @@ test('one tap on "Wählen" accepts with that variant; the toast names the choice
 	const toast = page.getByTestId('undo-toast');
 	await expect(toast).toBeVisible();
 	await expect(toast.getByTestId('undo-message')).toHaveText('Variante B gewählt: Radarkarte');
-	const left = await undoSeconds(toast);
-	expect(left).toBeGreaterThan(4 * 60 + 40);
-	expect(left).toBeLessThanOrEqual(5 * 60);
+	// Card 4411DBA1: the banner is one line without countdown and closes after 30 s; the card window keeps the server's
+	// 5 minutes (checked below with the bar in the card detail).
+	await expect(toast.getByTestId('undo-time')).toHaveCount(0);
 	await expect(toast.getByTestId('undo-button')).toBeVisible();
 });
 
@@ -583,7 +592,7 @@ test('dark scheme: texts, badge, variant cards, focus ring and the green choice 
 		await page.keyboard.press('Tab');
 		await page.keyboard.press('Shift+Tab');
 		await expect(btn).toBeFocused();
-		await page.waitForTimeout(600); // the buttons transition their shadow/outline
+		await waitForStableVisuals(page);
 		const ring = await measure(btn, 'ring', baseline);
 		report.push(`focus ring of the button: ${ring.ratio} (${ring.fg} on ${ring.bg})`);
 		const focusedCard = await measure(card, 'border');

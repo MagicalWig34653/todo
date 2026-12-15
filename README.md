@@ -85,7 +85,7 @@ Ports der Entwicklungsumgebung:
 | PWA (Vite-Dev-Server) | 25173 |
 
 ```sh
-cp .env.example .env                      # nur Dev-Platzhalter, keine echten Zugangsdaten
+# keine .env nötig: die Entwicklungswerte stehen als Standard in compose.yaml (.env.example ist die Vorlage für den Swarm-Server)
 docker compose up -d --wait db            # MariaDB (23306); S3 ist nicht nötig (optional: --profile s3)
 docker compose --profile app up -d --wait backend   # Backend im Container (28080)
 # alternativ lokal: swift run App serve --port 28081
@@ -163,7 +163,7 @@ contracts/           OpenAPI-Verträge je Bereich
 docs/                Projektgedächtnis: Status, Arbeitsplan, Konzepte, ADRs
 docs-site/           Statische Projektseite (GitHub Pages): build.mjs, content/, screenshots/
 claude-plugin/       Claude-Code-Plugin (MCP-Server, Skills, Hooks); Marketplace unter .claude-plugin/
-deploy/swarm         Swarm-Stack (externe DB, optional S3, GHCR-Image) und stack.env.example
+deploy/swarm         Swarm-Stack (externe DB, optional S3, GHCR-Image) und .env.example
 scripts/             Test-, Backup- und Deploy-Skripte
 compose.yaml         Entwicklungsstack
 Dockerfile           Backend-Image
@@ -190,6 +190,7 @@ Stand 31.10.2026 (verbindlich und ausführlich: [docs/STATUS.md](docs/STATUS.md)
 - [Identität und Berechtigungen](docs/IDENTITAET-UND-RECHTE.md)
 - [Agenten und MCP](docs/AGENTEN-UND-MCP.md)
 - [Claude Code einrichten (MCP, Plugin, Projekt-Onboarding)](docs/CLAUDE-CODE-EINRICHTUNG.md)
+- [ChatGPT verbinden (MCP-Connector)](docs/CHATGPT-VERBINDEN.md)
 - [Betrieb](docs/BETRIEB.md)
 - [Umsetzungsplan](docs/UMSETZUNGSPLAN.md) und [Arbeitsplan](docs/ARBEITSPLAN.md)
 - [Agentenhandbuch](docs/agent-manual.md) (englisch, auch über MCP `get_manual`)

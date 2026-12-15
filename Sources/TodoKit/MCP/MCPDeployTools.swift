@@ -4,6 +4,23 @@ import Vapor
 /// Deploy targets for agents (ADR 0039, contracts/deploy.yaml, phase 1a): list, connection test and read-only compare. Agents see
 /// target id, name, stage, protocol and results only; there is no tool to create or change a target (persons only, REST).
 extension MCPController {
+    /// Single sections for pull_server_changes and open_server_changes_pr (card 491F9845).
+    private static let deployBlocks: JSONValue = .object([
+        "type": .string("array"), "minItems": .number(1), "maxItems": .number(Double(DeployPullLimits.maxFindings)),
+        "description": .string("Take only these sections of changed text files into the repository file, the rest of it stays. Without files only. path = server path; repoSHA/serverSHA = SHA-256 of both sides as read; start (0-based) and count are line ranges of the two sides, not overlapping, several per file allowed. Without paths only the files named here; with paths each of them must be listed, other paths are taken whole. A side that changed since: deploy_plan_stale; ranges that do not fit: deploy_selection_invalid."),
+        "items": .object(["type": .string("object"), "additionalProperties": .bool(false),
+                          "required": .strings(["path", "repoSHA", "serverSHA", "repoStart", "repoCount", "serverStart", "serverCount"]),
+                          "properties": .object([
+                              "path": Schema.string("Server path relative to the base path.", maxLength: DeployLimits.maxRepoPath),
+                              "repoSHA": Schema.string("SHA-256 of the repository file.", maxLength: 64),
+                              "serverSHA": Schema.string("SHA-256 of the server file.", maxLength: 64),
+                              "repoStart": Schema.integer("First repository line, from 0.", min: 0),
+                              "repoCount": Schema.integer("Repository lines replaced.", min: 0),
+                              "serverStart": Schema.integer("First server line, from 0.", min: 0),
+                              "serverCount": Schema.integer("Server lines taken.", min: 0),
+                          ])]),
+    ])
+
     static let deployTools: [Tool] = [
         Tool(name: "list_deploy_targets", scope: "projects:read",
              description: "List the deploy targets (SFTP, FTP, FTPS servers) of a project: {targets: [{id, name, stage, protocol, hostKeyConfirmed, healthCheckCount}]}. With zero HTTP checks a person can still approve a transfer; Todolino verifies the written files and skips HTTP checks. Never host, user, path or credentials. Targets are created and changed only by persons in the PWA.",
@@ -39,6 +56,7 @@ extension MCPController {
                                                         "sha256": Schema.string("SHA-256 of the file content, 64 hex characters.", maxLength: 64),
                                                         "eol": Schema.string("Line endings in the repo: lf (default), crlf or keep.", maxLength: 4),
                                                     ])])]),
+                "blocks": Self.deployBlocks,
                 "paths": .object(["type": .string("array"), "maxItems": .number(Double(DeployPullLimits.maxSelection)),
                                   "description": .string("Only these repo paths (for example the `remaining` of the last answer)."),
                                   "items": .object(["type": .string("string"), "maxLength": .number(Double(DeployLimits.maxRepoPath))])]),
@@ -61,6 +79,7 @@ extension MCPController {
                                                         "eol": Schema.string("Line endings in the repo: lf (default), crlf or keep.", maxLength: 4),
                                                     ])])]),
                 "baseCommit": Schema.string("Full commit id of the default branch the new branch starts at; required with files (the state they describe).", maxLength: 64),
+                "blocks": Self.deployBlocks,
                 "paths": .object(["type": .string("array"), "maxItems": .number(Double(DeployPullLimits.maxSelection)),
                                   "description": .string("Only these repo paths (for example the `remaining` of the last answer)."),
                                   "items": .object(["type": .string("string"), "maxLength": .number(Double(DeployLimits.maxRepoPath))])]),
@@ -90,11 +109,11 @@ extension MCPController {
                                     "items": .object(["type": .string("string"), "maxLength": .number(36)])]),
              ], required: ["targetID"]),
         Tool(name: "request_deploy", scope: "projects:write",
-             description: "Ask a person to approve a plan (needs edit rights). The request appears in the PWA at the deploy target; only a signed-in person with edit rights (role Bearbeiten) approves and starts it, there is no tool that uploads. Answer: the plan with state requested. Then ask_question or request_review on the card if the person should hear about it, and read the outcome with get_deploy.",
+             description: "Ask a person to approve a plan (needs edit rights). The request appears in the PWA at the deploy target; only a signed-in person with edit rights (role Bearbeiten) approves and starts it, there is no tool that uploads. One proposal per target: the request supersedes every older open plan (planned or requested) of the same target (state superseded with supersededBy); you need not withdraw it yourself. Answer: the plan with state requested and replaced (ids of the plans it superseded). Then ask_question or request_review on the card if the person should hear about it, and read the outcome with get_deploy. Errors: deploy_plan_superseded (a newer request replaced this plan), deploy_plan_decided, deploy_plan_expired.",
              properties: ["planID": Schema.uuid("Plan id from plan_deploy."), "note": Schema.string("Short note for the person who decides.", maxLength: DeployUploadLimits.maxNote)],
              required: ["planID"]),
         Tool(name: "get_deploy", scope: "projects:read",
-             description: "One plan or run with its state (planned | requested | rejected | expired | running | succeeded | failed), files, blockers, written files, code and canRollback (pass planID), or the latest 50 of a target (pass targetID): {items: [...]}. Never host, user, path of the base directory or credentials.",
+             description: "One plan or run with its state (planned | requested | rejected | expired | superseded | running | succeeded | failed; superseded names supersededBy), files, blockers (a server_changed blocker names pullRequest {number, url} when exactly that server state already sits in an open pull request: merge it, then plan again instead of pulling once more), written files, code and canRollback (pass planID), or the latest 50 of a target (pass targetID): {items: [...]}. Never host, user, path of the base directory or credentials.",
              properties: ["planID": Schema.uuid("Plan id."), "targetID": Schema.uuid("Deploy target id, to list its plans.")]),
         Tool(name: "plan_deploy_rollback", scope: "projects:write",
              description: "Plan the way back of the latest run of a target (needs edit rights): files the run overwrote come back from the backup, files it created are removed. Like every plan it writes nothing; request it with request_deploy, a person approves. Answer {ok, code?, plan?}. Errors: deploy_rollback_not_latest, deploy_rollback_nothing_written (the run wrote nothing), deploy_backup_missing (backups of the last 5 runs are kept), deploy_plan_stale (the target was changed), deploy_target_busy, deploy_planning_busy (try again later).",

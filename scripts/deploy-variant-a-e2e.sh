@@ -12,6 +12,8 @@ backend_port="${BACKEND_PORT:-29438}"
 github_port="${E2E_GITHUB_PORT:-29439}"
 native="${E2E_NATIVE:-.build/debug/App}"
 image="${E2E_IMAGE:-}"
+# Apple Silicon with Colima: the sshd of atmoz/sftp:alpine dies under Rosetta (seccomp); use E2E_SFTP_IMAGE=atmoz/sftp:latest.
+sftp_image="${E2E_SFTP_IMAGE:-atmoz/sftp:alpine}"
 if [ -n "$image" ]; then port="$backend_port"; fi
 backend_pid=
 github_pid=
@@ -39,7 +41,7 @@ for own_port in "$port" "$backend_port" "$github_port"; do
 done
 owned_volume="$(docker volume create "$volume")"
 owned_sftp="$(docker run --platform linux/amd64 -d --name "$sftp" -p '127.0.0.1::22' -v "$volume:/home/deploy/site" \
-  atmoz/sftp:alpine 'deploy:local-e2e-password:1001::site')"
+  "$sftp_image" 'deploy:local-e2e-password:1001::site')"
 sftp_port="$(docker port "$sftp" 22/tcp | cut -d: -f2)"
 for _ in $(seq 1 30); do
   ssh-keyscan -T 2 -p "$sftp_port" 127.0.0.1 >/dev/null 2>&1 && break
@@ -52,6 +54,9 @@ docker exec "$sftp" sh -ec '
   printf "<?php echo \"before\";" > "$site/api/status.php"
   printf "<?php echo \"before\";" > "$site/dialog/index.php"
   printf "body { color: red; }\n\nmain { padding: 1px; }\n\nfooter { color: red; }\n" > "$site/style.css"
+  mkdir -p "$site/formular/bewerbung-form"
+  printf "<?php echo \"before\";" > "$site/formular/bewerbung-form/dialog.php"
+  touch -t 202001020304 "$site/formular/bewerbung-form/dialog.php"
   touch -t 202001020304 "$site/index.php" "$site/api/status.php" "$site/dialog/index.php" "$site/style.css"
   chown -R 1001 "$site"
 '
@@ -98,7 +103,7 @@ git("add", "index.php", "z", "api", "dialog", "docs")
 git("commit", "-qm", "Require the new feature")
 git("push", "-q", str(bare), "main")
 git("switch", "-qc", "broken")
-(tree / "index.php").write_text("<?php require_once __DIR__ . '/z/feature.php';\nhttp_response_code(500);\n")
+(tree / "index.php").write_text("<?php require_once __DIR__ . '/z/feature.php';\nif (!file_exists(__DIR__ . '/.ok')) http_response_code(500);\n")
 git("add", "index.php")
 git("commit", "-qm", "Kontaktseite aktualisieren", "-m", "This body is not part of the title.")
 git("push", "-q", str(bare), "broken")
@@ -107,6 +112,16 @@ git("switch", "-qc", "partial", "main")
 git("add", "style.css")
 git("commit", "-qm", "Two independent CSS changes")
 git("push", "-q", str(bare), "partial")
+# Card 3B419B1C: a form that reads a local override only where there is one. Its own root commit, so the branch holds nothing else.
+git("switch", "-q", "--orphan", "formular")
+(tree / "bewerbung-form").mkdir()
+(tree / "bewerbung-form/dialog.php").write_text(
+    "<?php\n$quelle = 'API';\nif (is_file(__DIR__ . '/jobs-quelle.local.php')) {\n"
+    "    $quelle = (string)(include __DIR__ . '/jobs-quelle.local.php');\n}\n"
+    "@include __DIR__ . '/hinweis.php';\necho \"Formular mit $quelle\";\n")
+git("add", "bewerbung-form")
+git("commit", "-qm", "Bewerbungsformular liest die Stellen aus der API")
+git("push", "-q", str(bare), "formular")
 config = {
     "appID": "424242", "slug": "todolino-e2e", "clientID": "Iv23liE2ECLIENT",
     "clientSecret": os.environ["GITHUB_APP_CLIENT_SECRET"], "githubURL": os.environ["GITHUB_API_URL"],
@@ -137,4 +152,4 @@ fi
 for _ in $(seq 1 30); do curl -fs "http://127.0.0.1:$backend_port/health/ready" >/dev/null 2>&1 && break; sleep 1; done
 curl -fs "http://127.0.0.1:$backend_port/health/ready" >/dev/null
 (cd web && E2E_PORT="$port" BACKEND_URL="http://127.0.0.1:$backend_port" E2E_VARIANT_SITE="$site" \
-  E2E_VARIANT_SFTP_PORT="$sftp_port" npx playwright test e2e/deploy-variant-a.spec.ts --project=chromium --reporter=line)
+  E2E_VARIANT_SFTP_PORT="$sftp_port" E2E_VARIANT_SFTP_CONTAINER="$sftp" E2E_VARIANT_BARE="$scratch/site.git" npx playwright test e2e/deploy-variant-a.spec.ts --project=chromium --reporter=line)

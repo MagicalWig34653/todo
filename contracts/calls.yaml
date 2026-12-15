@@ -1,0 +1,160 @@
+openapi: 3.0.3
+info:
+  title: Todolino Anrufe (Telefon T3, Server-Teil)
+  version: 1.1.0
+  description: 'Karte 385ECBD5 (Teilkarte von 18C85554). Das Brain klingelt beim Menschen seines Kontos an: der Server schickt einen
+    VoIP-Push (PushKit, apns-push-type voip, Topic <bundleId>.voip, Priorität 10, apns-expiration 0), das iPhone zeigt den Anruf über
+    CallKit. Jeder Anruf landet in der Anrufliste des Kontos (angenommen, abgelehnt, verpasst). Ein Konto klingelt nur auf seinen eigenen
+    Geräten (Weg pro Nutzer, 18C85554); andere Konten anzurufen ist nicht Teil dieses Schritts. VoIP-Tokens werden getrennt von den
+    Alert-Tokens (contracts/push.yaml) gespeichert, damit nie ein Alert an ein VoIP-Token geht und umgekehrt; das Token wird nie
+    zurückgegeben. Abgelehnte Tokens (410, BadDeviceToken, Unregistered, DeviceTokenNotForTopic) werden widerrufen. Kein Wiederholen:
+    ein später Klingelton nützt nichts. Wird kein Gerät erreicht (keins registriert, Push aus, alle abgelehnt), ist der Anruf sofort
+    missed mit deliveredDevices 0 (das Brain schreibt dann Text). Ohne Antwort innerhalb von 45 s wird ein klingelnder Anruf missed.
+    Höchstens ein klingelnder Anruf je Konto (409 call_in_progress; Prüfen und Anlegen laufen unter der Zeilensperre des Kontos).
+    Nachtruhe (Lino 3.12., Karte 18C85554 „nie in der Nachtruhe“): von 22:00 bis 07:00 Uhr Berliner Zeit klingelt nichts, der Server
+    antwortet 409 quiet_hours und legt keinen Anruf an; das Brain schreibt dann Text. Die App beendet das Klingeln (CallKit
+    reportCall endedAt reason unanswered) spätestens 45 s nach dem Eingang des Pushes; danach gilt der Anruf als missed, ein später
+    gemeldetes answered wird mit 409 call_not_ringing abgelehnt. reason ist einzeilig, höchstens 200 Zeichen, Geheimnisse maskiert
+    ([gefiltert]); er geht nie über APNs, die App liest ihn mit der Sitzung über GET /v1/calls/{id} (callID aus dem Push). Der Push enthält nur {callID, callerName}. Kontosperre
+    widerruft VoIP-Tokens; Anonymisieren löscht Tokens und Anrufliste. MCP: start_call (tasks:write), list_calls (tasks:read).
+    Nach Annehmen startet die App das T2-U-Gespräch selbst und gibt die callID mit (Frage 686E9F8C); eine Verknüpfung callID mit der
+    Gesprächs-ID kann nach dem Merge von PR #35 additiv folgen.'
+security:
+- bearerAuth: []
+- sessionCookie: []
+paths:
+  /v1/push/voip-devices:
+    post:
+      operationId: registerVoIPDevice
+      summary: PushKit-Token registrieren (idempotent je Token; ein Token, das das Konto wechselt, wird umgehängt)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RegisterVoIPDevice'}
+      responses:
+        '201': {description: neu, content: {application/json: {schema: {$ref: '#/components/schemas/VoIPDevice'}}}}
+        '200': {description: bekannt und aufgefrischt, content: {application/json: {schema: {$ref: '#/components/schemas/VoIPDevice'}}}}
+        '400': {description: 'invalid_token, invalid_environment, invalid_bundle_id (nicht unter den APNs-Topics), invalid_app_version'}
+        '401': {description: nicht angemeldet}
+    get:
+      operationId: listVoIPDevices
+      summary: Aktive VoIP-Geräte des Kontos
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/VoIPDevice'}}}}}
+        '401': {description: nicht angemeldet}
+  /v1/push/voip-devices/{id}:
+    delete:
+      operationId: revokeVoIPDevice
+      summary: VoIP-Gerät abmelden
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: abgemeldet}
+        '404': {description: unbekannt, fremd oder schon abgemeldet}
+  /v1/calls:
+    post:
+      operationId: startCall
+      summary: Anruf starten (VoIP-Push an die eigenen iPhones)
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/StartCall'}
+      responses:
+        '201': {description: 'angelegt; status ringing oder sofort missed', content: {application/json: {schema: {$ref: '#/components/schemas/Call'}}}}
+        '400': {description: 'invalid_reason, invalid_caller_name'}
+        '401': {description: nicht angemeldet}
+        '409': {description: 'call_in_progress; quiet_hours (22:00 bis 07:00 Uhr Berliner Zeit, nichts angelegt, nichts gesendet)'}
+    get:
+      operationId: listCalls
+      summary: Anrufliste, neueste zuerst
+      parameters:
+      - {name: status, in: query, required: false, schema: {type: string, enum: [ringing, answered, declined, missed]}}
+      - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/CallList'}}}}
+        '400': {description: invalid_status}
+        '401': {description: nicht angemeldet}
+  /v1/calls/{id}:
+    get:
+      operationId: getCall
+      summary: 'Ein Anruf des eigenen Kontos, mit reason: so liest die App nach dem VoIP-Push (callID) den Grund für die Anzeige'
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/Call'}}}}
+        '401': {description: nicht angemeldet}
+        '404': {description: unbekannt oder fremd}
+  /v1/calls/{id}/outcome:
+    post:
+      operationId: setCallOutcome
+      summary: 'Ausgang melden (nur der Angerufene, aus CallKit): answered, declined oder missed. Die App beendet das Klingeln nach 45 s
+        selbst und meldet dann missed; ein klingelnder Anruf wird nach 45 s auch serverseitig missed.'
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: {type: string, enum: [answered, declined, missed]}
+      responses:
+        '200': {description: 'gespeichert; derselbe Ausgang noch einmal ist idempotent', content: {application/json: {schema: {$ref: '#/components/schemas/Call'}}}}
+        '400': {description: invalid_status}
+        '404': {description: unbekannt oder fremd}
+        '409': {description: 'call_not_ringing (schon anders beendet oder nach 45 s verpasst)'}
+components:
+  schemas:
+    RegisterVoIPDevice:
+      type: object
+      required: [token, bundleId]
+      properties:
+        token: {type: string, description: 'PushKit-Token hex, 32 bis 200 Zeichen'}
+        bundleId: {type: string, description: 'Bundle-ID der App (einer der APNs-Topics); gesendet wird an <bundleId>.voip'}
+        environment: {type: string, enum: [sandbox, production]}
+        appVersion: {type: string, maxLength: 40}
+    VoIPDevice:
+      type: object
+      required: [id, environment, bundleId, lastSeenAt]
+      properties:
+        id: {type: string, format: uuid}
+        environment: {type: string}
+        bundleId: {type: string}
+        appVersion: {type: string, nullable: true}
+        createdAt: {type: string, format: date-time, nullable: true}
+        lastSeenAt: {type: string, format: date-time}
+    StartCall:
+      type: object
+      properties:
+        reason: {type: string, maxLength: 200}
+        callerName: {type: string, maxLength: 60, default: Todolino}
+    Call:
+      type: object
+      required: [id, status, callerName, startedAt, deliveredDevices]
+      properties:
+        id: {type: string, format: uuid}
+        status: {type: string, enum: [ringing, answered, declined, missed]}
+        callerName: {type: string}
+        reason: {type: string, nullable: true}
+        startedAt: {type: string, format: date-time}
+        outcomeAt: {type: string, format: date-time, nullable: true}
+        deliveredDevices: {type: integer, description: 'Geräte, für die APNs den Push angenommen hat'}
+    CallList:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Call'}}
+    VoIPPushPayload:
+      type: object
+      description: Inhalt des VoIP-Pushes an die App
+      required: [callID, callerName]
+      properties:
+        callID: {type: string, format: uuid}
+        callerName: {type: string}
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer}
+    sessionCookie: {type: apiKey, in: cookie, name: todo_session}

@@ -127,7 +127,7 @@ final class SettingsRuntime: LifecycleHandler, @unchecked Sendable {
             try next.applyHot(values, strict: true)
             // Build the new transports first: a failure leaves the running configuration untouched.
             let mailTransport = next.mail != before.mail ? (next.mail.enabled ? try SMTPClient(config: next.mail) : nil) : app.mailTransport
-            let sender = next.apns != before.apns ? (next.apns.enabled ? try APNsSender(config: next.apns, transport: VaporAPNsTransport(client: app.client)) : nil) : app.apnsSender
+            let sender = next.apns != before.apns ? try APNsSender.configured(next.apns, client: app.client) : app.apnsSender
             app.settings = next
             app.mailTransport = mailTransport
             app.apnsSender = sender
@@ -190,11 +190,5 @@ extension Application {
     func reconfigureMail() throws {
         let cfg = settings.mail
         mailTransport = cfg.enabled ? try SMTPClient(config: cfg) : nil
-    }
-
-    /// Rebuilds the APNs sender from `settings.apns`.
-    func reconfigurePush() throws {
-        let cfg = settings.apns
-        apnsSender = cfg.enabled ? try APNsSender(config: cfg, transport: VaporAPNsTransport(client: client)) : nil
     }
 }

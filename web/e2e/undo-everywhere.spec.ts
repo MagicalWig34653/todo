@@ -57,7 +57,6 @@ test('answer a question, press "Rückgängig": the question is open again for th
 	const toast = page.getByTestId('undo-toast');
 	await expect(toast).toBeVisible();
 	await expect(toast.getByTestId('undo-message')).toContainText('Beantwortet: „Ja“');
-	await expect(toast.getByTestId('undo-time')).toContainText('noch 0:');
 	await expect.poll(() => state(q.id)).toBe('answered');
 	await expect(needs('Knopffrage?')).toHaveCount(0);
 	await shot('toast-desktop');

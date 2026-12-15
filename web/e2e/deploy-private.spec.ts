@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signedInPage } from './support/session.js';
+import { waitForStableVisuals } from './support/visuals';
 
 // Internal deploy targets (ADR 0039, addendum "Sperren nur bei echtem Schaden"): every account saves and uses targets on internal
 // addresses (10/8, 172.16/12, 192.168/16 ...) without any release; loopback, link-local, cloud metadata and the Todolino server
@@ -83,7 +84,7 @@ async function shots(p: Page, name: string) {
 		await p.evaluate((m) => document.documentElement.classList.toggle('dark', m === 'dark'), mode);
 		for (const [size, width, height] of [['', 1280, 900], ['-mobil', 390, 844]] as const) {
 			await p.setViewportSize({ width, height });
-			await p.waitForTimeout(300);
+			await waitForStableVisuals(p);
 			// Only when an error is shown; a locator would wait for it until the test times out.
 			await p.evaluate(() => document.querySelector('[data-testid="deploy-form-error"]')?.scrollIntoView({ block: 'center' }));
 			await p.screenshot({ path: `${SHOTS}/${name}${size}-${mode === 'light' ? 'hell' : 'dunkel'}.png`, animations: 'disabled' });

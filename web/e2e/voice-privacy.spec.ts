@@ -4,6 +4,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { signedInPage } from './support/session';
+import { waitForStableVisuals } from './support/visuals';
 
 // Card T1-7 (privacy of voice messages): Settings -> Daten & Datenschutz -> "Sprachnachrichten (Kanal #brain)": consent, periods,
 // keep audio, counters, export, delete the voice history. Needs a fresh backend database (bootstrap happens here). Run on its own:
@@ -56,7 +57,9 @@ async function serverState(): Promise<Privacy> {
 	expect(r.status(), await r.text()).toBe(200);
 	return r.json();
 }
-const noOverflow = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+// Names what sticks out, so a red run says where.
+const noOverflow = async () =>
+	expect(await page.evaluate(() => (document.documentElement.scrollWidth <= window.innerWidth ? [] : [...document.querySelectorAll('body *')].filter((e) => e.getBoundingClientRect().right > window.innerWidth + 1).slice(0, 12).map((e) => `${window.innerWidth}px: ${e.tagName} ${e.getAttribute('data-testid') ?? ''} ${(e.getAttribute('class') ?? '').slice(0, 90)}`)))).toEqual([]);
 const consent = () => page.getByTestId('voice-consent');
 const keepAudio = () => page.getByTestId('voice-keep-audio');
 
@@ -210,7 +213,7 @@ test('screenshots light and dark (1280, 390, 320, 320 at 200 % text) without ove
 	await noOverflow();
 	for (const scheme of ['light', 'dark'] as const) {
 		await page.emulateMedia({ colorScheme: scheme });
-		await page.waitForTimeout(400);
+		await waitForStableVisuals(page);
 		await page.screenshot({ path: join(SHOTS, `voice-privacy-dialog-${scheme}-390.png`) });
 	}
 	await page.getByTestId('voice-delete-cancel').click();

@@ -6,7 +6,7 @@ import { buildPath, type Route } from './routing.js';
  */
 export function navigate(route: Route): void {
 	const path = buildPath(route);
-	if (path === location.pathname + location.search) return;
+	if (path === location.pathname + location.search + location.hash) return;
 	history.pushState(null, '', path);
 	window.dispatchEvent(new PopStateEvent('popstate'));
 }

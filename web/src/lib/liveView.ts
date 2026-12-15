@@ -1,5 +1,6 @@
 import type { LiveEvent, LiveSession } from '#lib/api.js';
 import { newerThan } from '#lib/liveRefresh.js';
+import { clockTime } from './clockTime.js';
 
 /** Live view of a card (ADR 0031, contracts/live-session.yaml): pure helpers, no DOM. */
 
@@ -46,13 +47,10 @@ export function liveKindKey(kind: string): 'live.kind.step' | 'live.kind.tool' |
 }
 
 /** Clock time of today ("14:05") or date and time for older moments; empty for invalid input. */
-export function absoluteWhen(iso: string | null | undefined, now = new Date(), locale = 'de-DE'): string {
-	if (!iso) return '';
-	const d = new Date(iso);
-	if (Number.isNaN(d.getTime())) return '';
-	const sameDay = d.toDateString() === now.toDateString();
-	return new Intl.DateTimeFormat(locale, sameDay ? { timeStyle: 'short' } : { dateStyle: 'medium', timeStyle: 'short' }).format(d);
+export function absoluteWhen(iso: string | null | undefined, now = new Date()): string {
+	return clockTime(iso, now, (d) => withYear.format(d));
 }
+const withYear = new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium', timeStyle: 'short' });
 
 /** An active session without a sign of life for this long counts as silent (same threshold as the server's `stale`). */
 export const STALE_AFTER_MS = 15 * 60_000;

@@ -14,6 +14,18 @@ class Ui {
 	accessTick = $state(0);
 	/** Project being dragged in the sidebar (HTML5 drag data is not readable during dragover). */
 	dragProjectID = $state<string | null>(null);
+	/**
+	 * At least the menu breakpoint (768 px, `menu:`): sidebar instead of the tab bar (UX step 3). Sidebar and the header's
+	 * account menu are rendered only for their width, so each control exists once in the page (screen readers, tests).
+	 */
+	wide = $state(false);
+
+	constructor() {
+		if (typeof window === 'undefined' || !window.matchMedia) return;
+		const q = window.matchMedia('(min-width: 768px)');
+		this.wide = q.matches;
+		q.addEventListener('change', (e) => (this.wide = e.matches));
+	}
 
 	toggleSidebar() {
 		this.sidebarCollapsed = !this.sidebarCollapsed;

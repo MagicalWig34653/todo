@@ -20,7 +20,7 @@ extension DeployTargetTests {
     }
 
     /// A configured server with an FTPS target (no host key step) and a repo whose `main` holds `repo`.
-    private func publishFixture(_ repo: [String: FakeGitHub.File] = ["about.php": .init("alt\n")], _ run: (Fixture, FakeGitHub, String) async throws -> Void) async throws {
+    func publishFixture(_ repo: [String: FakeGitHub.File] = ["about.php": .init("alt\n")], _ run: (Fixture, FakeGitHub, String) async throws -> Void) async throws {
         try await fixture { f in
             let github = FakeGitHub(publicKey: Self.rsa.publicKey, files: repo)
             f.app.githubApp = setup(f.projectID)
@@ -30,7 +30,7 @@ extension DeployTargetTests {
         }
     }
 
-    private func publish(_ f: Fixture, _ id: String, _ body: Obj, token: String? = nil) async throws -> (status: HTTPStatus, body: Obj, text: String) {
+    func publish(_ f: Fixture, _ id: String, _ body: Obj, token: String? = nil) async throws -> (status: HTTPStatus, body: Obj, text: String) {
         let r = try await f.test.json(.POST, "/v1/deploy-targets/\(id)/pull-request", body, token: token ?? f.session)
         let out = r.body ?? [:]
         return (r.status, out, String(decoding: try JSONSerialization.data(withJSONObject: out), as: UTF8.self))
@@ -556,6 +556,17 @@ final class FakeGitHub: GitHubTransport, @unchecked Sendable {
     var pulls: [Pull] { lock.withLock { _pulls } }
     /// Closes pull request `number` (1-based, like GitHub's numbers here).
     func close(_ number: Int) { lock.withLock { _pulls[number - 1].open = false } }
+    /// Merges pull request `number` into its base branch like GitHub: the base gets the files of the head, the request is closed.
+    func merge(_ number: Int) {
+        lock.withLock {
+            let pull = _pulls[number - 1]
+            _pulls[number - 1].open = false
+            guard let head = refs[pull.head], let base = refs[pull.base], let headFiles = commits[head]?.files else { return }
+            var all = commits[base]?.files ?? [:]
+            for (path, file) in headFiles { all[path] = file }
+            refs[pull.base] = store(Commit(files: all, parents: [base, head], message: "Merge pull request #\(number)"))
+        }
+    }
     var jwts: [String] { lock.withLock { _jwts } }
     var claims: [[String: Any]] { lock.withLock { _claims } }
     /// (URL suffix, status) to fail, or ("transport", 0) for a network error.
@@ -704,6 +715,31 @@ final class FakeGitHub: GitHubTransport, @unchecked Sendable {
             let prefix = String(path.dropFirst("/commits/".count))
             guard prefix.count >= 7, let sha = commits.keys.first(where: { $0.hasPrefix(prefix) }) else { return answer(422, ["message": "No commit found"]) }
             return answer(200, ["sha": sha])
+        case ("GET", "/commits"):
+            // The history of one file, newest first, like `GET /commits?sha=&path=&per_page=` (card 6D52838B).
+            var query: [String: String] = [:]
+            for item in URLComponents(string: r.url)?.queryItems ?? [] { query[item.name] = item.value }
+            guard let start = query["sha"].flatMap({ refs[$0] ?? (commits[$0] != nil ? $0 : nil) }) else { return answer(404, ["message": "Not Found"]) }
+            let file = query["path"] ?? ""
+            var seen = Set<String>(), queue = [start], touching: [String] = []
+            while let sha = queue.popLast() {
+                guard seen.insert(sha).inserted, let c = commits[sha] else { continue }
+                let before = c.parents.first.flatMap { commits[$0]?.files[file] }
+                if file.isEmpty || c.files[file] != before { touching.append(sha) }
+                queue += c.parents
+            }
+            touching.sort { (commits[$0]?.date ?? .distantPast) > (commits[$1]?.date ?? .distantPast) }
+            let limit = Int(query["per_page"] ?? "") ?? 30
+            return answer(200, touching.prefix(limit).map { sha -> [String: Any] in
+                ["sha": sha, "commit": ["committer": ["date": ISO8601DateFormatter().string(from: commits[sha]!.date)]]]
+            })
+        case ("GET", _) where path.hasPrefix("/contents/"):
+            let file = String(path.dropFirst("/contents/".count)).removingPercentEncoding ?? ""
+            let ref = URLComponents(string: r.url)?.queryItems?.first { $0.name == "ref" }?.value ?? "main"
+            guard let sha = refs[ref] ?? (commits[ref] != nil ? ref : nil), let data = commits[sha]?.files[file]?.data else {
+                return answer(404, ["message": "Not Found"])
+            }
+            return answer(200, ["type": "file", "path": file, "sha": Self.blobSHA(data), "size": data.count])
         case ("GET", "/branches"):
             return answer(200, refs.sorted { $0.key < $1.key }.map { ["name": $0.key, "commit": ["sha": $0.value]] as [String: Any] })
         case ("GET", _) where path.hasPrefix("/git/blobs/"):

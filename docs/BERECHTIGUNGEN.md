@@ -78,7 +78,7 @@ Ein Team ist eine Gruppe von Personen. Wer ein Projekt mit einem Team teilt, gib
 
 Die Übersicht zeigt nur, was das Backend sicher liefert:
 
-- **Meine Teams** und **offene Einladungen** (annehmen oder ablehnen),
+- **offene Einladungen** (annehmen oder ablehnen; die eigenen Teams stehen auf derselben Seite darüber),
 - **Mit mir geteilt**: Projekt, Eigentümer, meine Rolle,
 - **Von mir geteilt**: Projekte, die ich besitze und an andere freigegeben habe, mit den Personen und Teams,
 - **Verbundene Apps und Agenten**: Zahl der aktiven OAuth-Verbindungen und Runner-Geräte mit Sprung zur Verwaltung,

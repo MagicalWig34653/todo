@@ -232,7 +232,7 @@
 		{#if labels.length === 0}<p class="text-muted-foreground text-sm">{t('labels.empty')}</p>{/if}
 		<ul class="flex flex-wrap gap-1.5">
 			{#each labels as l (l.id)}
-				<li class="bg-secondary flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs" data-testid="label-item">
+				<li class="bg-secondary flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs [overflow-wrap:anywhere]" data-testid="label-item">
 					{l.name}
 					{#if deletingLabelID === l.id}
 						<span>{t('labels.deleteConfirm', { name: l.name })}</span>

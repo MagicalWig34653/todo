@@ -8,6 +8,15 @@ import XCTVapor
 /// survive the migration unchanged. The test brings the schema back to the old state (`revert`), inserts a mandate there and
 /// migrates forward again.
 final class BrainMandateMigrationTests: XCTestCase {
+    /// A row of the old schema (without `auto_include`), like the one a deployed database holds.
+    private func insertOld(user: UUID, grant: UUID, projects: [UUID], created: Date = Date(), revoked: Date? = nil, on db: any Database) async throws -> UUID {
+        let id = UUID()
+        let sql = try XCTUnwrap(db as? any SQLDatabase)
+        let json = String(data: try JSONEncoder().encode(projects), encoding: .utf8) ?? "[]"
+        try await sql.raw("INSERT INTO brain_mandates (id, user_id, grant_id, projects, created_at, updated_at, revoked_at) VALUES (\(bind: id), \(bind: user), \(bind: grant), \(bind: json), \(bind: created), \(bind: created), \(bind: revoked))").run()
+        return id
+    }
+
     private func grant(_ user: User, client: OAuthClient, name: String, on db: any Database) async throws -> OAuthGrant {
         let g = OAuthGrant(userID: try user.requireID(), clientID: try client.requireID(), resource: "r", scopes: [], projects: [], name: name)
         try await g.save(on: db)
@@ -24,21 +33,23 @@ final class BrainMandateMigrationTests: XCTestCase {
         let project = UUID()
 
         // Old state: unique(user_id). A second mandate for the same person is rejected.
+        // Card 23CF1A21: the older state has no `auto_include` column either (SQLite rebuilds the table without it).
+        try await AddBrainMandateAutoInclude().revert(on: db)
         try await BrainMandateGrantUnique().revert(on: db)
         let created = Date(timeIntervalSince1970: 1_700_000_000)
-        let old = BrainMandate(userID: try user.requireID(), grantID: try a.requireID(), projects: [project], now: created)
-        try await old.save(on: db)
+        let oldID = try await insertOld(user: try user.requireID(), grant: try a.requireID(), projects: [project], created: created, on: db)
         do {
-            try await BrainMandate(userID: try user.requireID(), grantID: try b.requireID(), projects: [project]).save(on: db)
+            _ = try await insertOld(user: try user.requireID(), grant: try b.requireID(), projects: [project], on: db)
             XCTFail("the old schema allows one mandate per person")
         } catch {}
 
         // New state: the mandate is unchanged, a second connection may hold its own, the same connection not twice.
         try await BrainMandateGrantUnique().prepare(on: db)
+        try await AddBrainMandateAutoInclude().prepare(on: db)
         let rows = try await BrainMandate.query(on: db).all()
         XCTAssertEqual(rows.count, 1)
         let kept = try XCTUnwrap(rows.first)
-        XCTAssertEqual(kept.id, old.id)
+        XCTAssertEqual(kept.id, oldID)
         XCTAssertEqual(kept.userID, try user.requireID())
         XCTAssertEqual(kept.grantID, try a.requireID())
         XCTAssertEqual(kept.explicitProjects, [project])
@@ -62,13 +73,16 @@ final class BrainMandateMigrationTests: XCTestCase {
         let user = User(displayName: "Lino", isAdmin: true); try await user.save(on: db)
         let client = OAuthClient(name: "Client", redirects: []); try await client.save(on: db)
         let a = try await grant(user, client: client, name: "A", on: db)
+        // Card 23CF1A21: the older state has no `auto_include` column either (SQLite rebuilds the table without it).
+        try await AddBrainMandateAutoInclude().revert(on: db)
         try await BrainMandateGrantUnique().revert(on: db)
-        let m = BrainMandate(userID: try user.requireID(), grantID: try a.requireID(), projects: [UUID(), UUID()])
-        m.revokedAt = Date(); try await m.save(on: db)
+        let projects = [UUID(), UUID()]
+        _ = try await insertOld(user: try user.requireID(), grant: try a.requireID(), projects: projects, revoked: Date(), on: db)
         try await BrainMandateGrantUnique().prepare(on: db)
+        try await AddBrainMandateAutoInclude().prepare(on: db)
         let first = try await BrainMandate.query(on: db).first()
         let kept = try XCTUnwrap(first)
         XCTAssertNotNil(kept.revokedAt)
-        XCTAssertEqual(kept.explicitProjects, m.explicitProjects)
+        XCTAssertEqual(kept.explicitProjects, projects)
     }
 }

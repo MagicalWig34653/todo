@@ -26,7 +26,7 @@ describe('project tab preference', () => {
 
 	it('honors explicit links without replacing the remembered selection', () => {
 		rememberProjectTab(scope, 'overview');
-		for (const sub of ['list', 'board', 'comments', 'pipeline', 'deploy', 'graph'] as const) {
+		for (const sub of ['list', 'board', 'pipeline', 'deploy', 'graph'] as const) {
 			expect(initialProjectTab(scope, true, sub)).toBe('tasks');
 		}
 		expect(initialProjectTab(scope, true)).toBe('overview');
@@ -34,6 +34,14 @@ describe('project tab preference', () => {
 		rememberProjectTab(scope, 'tasks');
 		expect(initialProjectTab(scope, true, 'overview')).toBe('overview');
 		expect(initialProjectTab(scope, true)).toBe('tasks');
+	});
+
+	it('the chat tab exists in every mode, follows the address and is never remembered', () => {
+		expect(initialProjectTab(scope, true, 'chat')).toBe('chat');
+		expect(initialProjectTab(scope, false, 'chat')).toBe('chat');
+		rememberProjectTab(scope, 'overview');
+		rememberProjectTab(scope, 'chat');
+		expect(initialProjectTab(scope, true)).toBe('overview');
 	});
 
 	it('never remembers the deploy tab (it only exists while the project has a target)', () => {

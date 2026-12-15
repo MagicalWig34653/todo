@@ -149,7 +149,7 @@ extension PlanningService {
         var seen = Set<UUID>()
         for p in started + due { if let id = p.id, seen.insert(id).inserted { plans.append(p) } }
         var tasks: [UUID: TodoTask] = [:]
-        for chunk in Self.chunked(Array(seen)) { for t in try await TodoTask.query(on: db).filter(\.$id ~~ chunk).all() { if let id = t.id { tasks[id] = t } } }
+        for chunk in Array(seen).chunked(into: 500) { for t in try await TodoTask.query(on: db).filter(\.$id ~~ chunk).all() { if let id = t.id { tasks[id] = t } } }
         var visible: [(TodoTask, TaskPlanning)] = []
         for p in plans {
             guard let id = p.id, let t = tasks[id], try scope.canRead(t.projectID) else { continue }
@@ -182,23 +182,19 @@ extension PlanningService {
         return ScheduleResponse(from: from, to: to, truncated: truncated, items: entries)
     }
 
-    private static func chunked<T>(_ values: [T], _ size: Int = 500) -> [[T]] {
-        stride(from: 0, to: values.count, by: size).map { Array(values[$0..<min($0 + size, values.count)]) }
-    }
-
     private func entries(for page: [(TodoTask, TaskPlanning)], scope: inout ReadScope) async throws -> [ScheduleEntryDTO] {
         let ids = try page.map { try $0.0.requireID() }
         var edges: [PlanningDependency] = []
-        for chunk in Self.chunked(ids) { edges += try await PlanningDependency.query(on: db).filter(\.$taskID ~~ chunk).all() }
+        for chunk in ids.chunked(into: 500) { edges += try await PlanningDependency.query(on: db).filter(\.$taskID ~~ chunk).all() }
         var prerequisiteTasks: [UUID: TodoTask] = [:], prerequisitePlans: [UUID: TaskPlanning] = [:]
         let prerequisiteIDs = Array(Set(edges.map(\.prerequisiteID)))
-        for chunk in Self.chunked(prerequisiteIDs) {
+        for chunk in prerequisiteIDs.chunked(into: 500) {
             for t in try await TodoTask.query(on: db).filter(\.$id ~~ chunk).all() { if let id = t.id { prerequisiteTasks[id] = t } }
             for p in try await TaskPlanning.query(on: db).filter(\.$id ~~ chunk).all() { if let id = p.id { prerequisitePlans[id] = p } }
         }
         // Newest job per task: highest revision, then the one no other job names as its predecessor.
         var jobs: [UUID: AgentJob] = [:]
-        for chunk in Self.chunked(ids) {
+        for chunk in ids.chunked(into: 500) {
             let rows = try await AgentJob.query(on: db).filter(\.$taskID ~~ chunk).all()
             let replaced = Set(rows.compactMap(\.previousJobID))
             // Jobs of an earlier project (the card was moved) say nothing about the card's repository any more.

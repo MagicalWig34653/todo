@@ -48,6 +48,9 @@ final class ProjectRunnerBinding: Model, @unchecked Sendable {
     @Field(key: "device_id") var deviceID: UUID
     @Field(key: "repository_key") var repositoryKey: String
     @Field(key: "label") var label: String
+    /// Set when the owner revoked this one binding (card 54374037). The row stays for the history of its jobs and runs;
+    /// a revoked binding is never listed or authorized again.
+    @OptionalField(key: "revoked_at") var revokedAt: Date?
     init() {}
     init(projectID: UUID, deviceID: UUID, repositoryKey: String, label: String) {
         self.projectID = projectID

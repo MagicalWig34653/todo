@@ -170,6 +170,24 @@ final class OAuthTakeoverTests: XCTestCase {
         }
     }
 
+    /// Card 23CF1A21: signing in again keeps the person's choice about new projects (the point of "no more signing in anew").
+    func testTakeoverKeepsTheSwitchForNewProjects() async throws {
+        try await run { f in
+            let old = try await login(f, projects: [try pid(f.project)])
+            let put = try await f.test.json(.PUT, "/v1/settings/brain-mandate",
+                ["grantID": old.grant.uuidString, "projectIDs": [try pid(f.project)], "autoIncludeNewProjects": true], token: f.session)
+            XCTAssertEqual(put.status, .ok, "\(put.body ?? [:])")
+            let new = try await login(f, takeOver: true)
+            let found = try await mandate(of: new.grant, f)
+            let m = try XCTUnwrap(found)
+            XCTAssertEqual(m["autoIncludeNewProjects"] as? Bool, true)
+            let made = try await f.test.json(.POST, "/v1/projects", ["name": "Nach Neuanmeldung"], token: f.session)
+            let id = try XCTUnwrap((made.body?["id"] as? String))
+            let after = try await mandate(of: new.grant, f)
+            XCTAssertTrue(ids(after?["explicitProjectIDs"]).contains(id.uppercased()))
+        }
+    }
+
     func testReplayRevokedConnectionIsOfferedAndHandedOver() async throws {
         try await run { f in
             let old = try await login(f, projects: [try pid(f.project)])

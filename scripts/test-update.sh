@@ -70,7 +70,11 @@ case "\$*" in
   *"Spec.Mode.Replicated.Replicas"*) echo 0 ;;
   "service ps --no-trunc --format {{.ID}} todo_migrate") cat "\$S/migrate_ids" 2>/dev/null ;;
   "inspect --format {{.CreatedAt.Unix}} {{.Status.State}} {{.ID}}"*) cat "\$S/migrate_states" 2>/dev/null ;;
+  *"ContainerSpec.Secrets"*) cat "\$S/migrate_secrets" 2>/dev/null ;;
   "service scale"*) [ ! -f "\$S/scale_fail" ] || exit 1 ;;
+  "service update"*) [ ! -f "\$S/mig_new" ] || echo m2 >> "\$S/migrate_ids" ;;
+  "inspect --format {{.Status.State}} m2") cat "\$S/mig_new" ;;
+  "service logs"*) echo "ERROR 1045 (28000): Access denied for user 'todo'@'10.0.1.5' (using password: YES)" ;;
 esac
 exit 0
 DEOF
@@ -80,7 +84,7 @@ chmod +x "$tmp/bin/curl" "$tmp/bin/docker"
 # run NAME EXPECTED_URL ("" = no readiness check) SHELL_VAR ENV_FILE_LINE...
 run() {
   local name="$1" want="$2" shellvar="$3"; shift 3
-  printf '%s\n' "TODO_IMAGE_TAG=sha-old" "$@" > "$tmp/stack.env"; : > "$tmp/curl.log"; rm -rf "$S"; mkdir -p "$S"
+  printf '%s\n' "DB_HOST=db" "DB_NAME=todo" "DB_USER=todo" "RP_ID=todo.example" "TODO_IMAGE_TAG=sha-old" "$@" > "$tmp/stack.env"; : > "$tmp/curl.log"; rm -rf "$S"; mkdir -p "$S"
   local rc=0
   if [ -n "$shellvar" ]; then
     env -i PATH="$tmp/bin:$PATH" "PUBLIC_BASE_URL=$shellvar" bash "$tmp/tree/deploy/swarm/update.sh" --env-file "$tmp/stack.env" --tag sha-new --yes >"$tmp/out" 2>&1 || rc=$?
@@ -149,7 +153,7 @@ publish "sha-${new_rev:0:7}" "$hexb" "$new_rev" "$tmp/changes.label"
 
 # update NAME ARGS... -> rc in $urc, output in $tmp/out (stdin: "n", so a prompt is answered with no)
 update() {
-  printf '%s\n' "TODO_IMAGE_TAG=sha-${old_rev:0:7}" "RP_ORIGIN=https://todo.example" > "$tmp/stack.env"; : > "$tmp/curl.log"; rm -rf "$S"; mkdir -p "$S"
+  printf '%s\n' "DB_HOST=db" "DB_NAME=todo" "DB_USER=todo" "RP_ID=todo.example" "TODO_IMAGE_TAG=sha-${old_rev:0:7}" "RP_ORIGIN=https://todo.example" > "$tmp/stack.env"; : > "$tmp/curl.log"; rm -rf "$S"; mkdir -p "$S"
   urc=0; echo n | env -i PATH="$tmp/bin:$PATH" bash "$tmp/tree/deploy/swarm/update.sh" --env-file "$tmp/stack.env" "$@" >"$tmp/out" 2>&1 || urc=$?
 }
 line_of() { grep -nF -- "$1" "$tmp/out" | head -n 1 | cut -d: -f1; }
@@ -159,11 +163,11 @@ update --tag "sha-${new_rev:0:7}" --dry-run
 out="$(cat "$tmp/out")"
 if [ "$urc" = 0 ] && has "$out" "Was ist neu" && has "$out" "- Export als CSV im Projektmenü" && has "$out" "- Export merkt sich das letzte Format" \
    && has "$out" "- Fix the date parser for leap years" && ! has "$out" "Running image change" && ! has "$out" "Ancient change" \
-   && before "Was ist neu" "Dry run:"; then ok "dry run: new entries since the running revision, before the dry-run summary"
+   && before "Was ist neu" "Trockenlauf:"; then ok "dry run: new entries since the running revision, before the dry-run summary"
 else bad "dry run (rc $urc): $out"; fi
 
 update --tag "sha-${new_rev:0:7}"
-if [ "$urc" != 0 ] && before "- Export als CSV im Projektmenü" "Continue with the update?" && has "$(cat "$tmp/out")" "Aborted."; then
+if [ "$urc" != 0 ] && before "- Export als CSV im Projektmenü" "Mit dem Update fortfahren?" && has "$(cat "$tmp/out")" "Abgebrochen."; then
   ok "interactive: the list comes before the confirmation"
 else bad "interactive (rc $urc): $(cat "$tmp/out")"; fi
 
@@ -185,7 +189,7 @@ else bad "older than the list (rc $urc): $out"; fi
 # New image without a list: hint, the update goes on.
 publish "sha-${new_rev:0:7}" "$hexb" "$new_rev"
 update --tag "sha-${new_rev:0:7}" --dry-run
-if [ "$urc" = 0 ] && has "$(cat "$tmp/out")" "keine Änderungsliste im Image" && has "$(cat "$tmp/out")" "Dry run:"; then ok "no list: hint, dry run goes on"
+if [ "$urc" = 0 ] && has "$(cat "$tmp/out")" "keine Änderungsliste im Image" && has "$(cat "$tmp/out")" "Trockenlauf:"; then ok "no list: hint, dry run goes on"
 else bad "no list, dry run (rc $urc): $(cat "$tmp/out")"; fi
 update --tag "sha-${new_rev:0:7}" --yes
 if [ "$urc" = 0 ] && has "$(cat "$tmp/out")" "keine Änderungsliste im Image" && grep -q "health/ready" "$tmp/curl.log"; then ok "no list: hint, update runs to the end"
@@ -194,10 +198,10 @@ else bad "no list, update (rc $urc): $(cat "$tmp/out")"; fi
 # Registry not reachable for the labels: hint, the update goes on.
 rm -f "$tmp/reg/manifest-sha-${new_rev:0:7}"
 update --tag "sha-${new_rev:0:7}" --dry-run
-if [ "$urc" = 0 ] && has "$(cat "$tmp/out")" "keine Änderungsliste im Image" && has "$(cat "$tmp/out")" "Dry run:"; then ok "new image not readable: hint, dry run goes on"
+if [ "$urc" = 0 ] && has "$(cat "$tmp/out")" "keine Änderungsliste im Image" && has "$(cat "$tmp/out")" "Trockenlauf:"; then ok "new image not readable: hint, dry run goes on"
 else bad "new image not readable (rc $urc): $(cat "$tmp/out")"; fi
 # ---------- 3. deployment lock ----------
-lreset() { rm -rf "$S"; mkdir -p "$S"; printf '%s\n' "TODO_IMAGE_TAG=${1:-sha-old}" "RP_ORIGIN=https://todo.example" > "$tmp/stack.env"; rm -f "$tmp/stack.env.bak"; }
+lreset() { rm -rf "$S"; mkdir -p "$S"; printf '%s\n' "DB_HOST=db" "DB_NAME=todo" "DB_USER=todo" "RP_ID=todo.example" "TODO_IMAGE_TAG=${1:-sha-old}" "RP_ORIGIN=https://todo.example" > "$tmp/stack.env"; rm -f "$tmp/stack.env.bak"; }
 # lockfix AGE_SECONDS [TOOL HOST USER PID TAG]: a lock somebody else holds (without TOOL: an old lock without labels)
 lockfix() { echo "idother|$(( $(date +%s) - $1 ))|${2:-}|${3:-}|${4:-}|${5:-}|${6:-}|${2:+tok-other}" > "$S/config-todo_deployment-lock"; }
 mig() { echo m1 > "$S/migrate_ids"; echo "$(date +%s) $1 m1" > "$S/migrate_states"; }
@@ -209,7 +213,7 @@ lu() { local input="$1"; shift; lrc=0; printf '%b' "$input" | ucall "$@" >"$tmp/
 # lw ACTION ARGS...: like waiting at the confirmation while ACTION happens elsewhere, then "y"
 lw() {
   local action="$1"; shift; lrc=0; : > "$tmp/out"
-  { for _ in $(seq 100); do grep -q "Continue with the update?" "$tmp/out" && break; sleep 0.1; done; eval "$action"; echo y; } \
+  { for _ in $(seq 100); do grep -q "Mit dem Update fortfahren?" "$tmp/out" && break; sleep 0.1; done; eval "$action"; echo y; } \
     | ucall "$@" >>"$tmp/out" 2>&1 || lrc=$?
   lout="$(cat "$tmp/out")"
 }
@@ -221,7 +225,7 @@ lreset; lockfix 300 update.sh build-2 lino 4242 sha-x; mig complete
 lu 'y\n' --tag sha-new
 check "lock held elsewhere: stops before the confirmation, names holder and time" \
   '[ $lrc != 0 ] && has "$lout" "Deploy-Sperre todo_deployment-lock besteht bereits" && has "$lout" "Gesetzt von: update.sh auf build-2 durch lino (PID 4242, Tag sha-x)" \
-   && has "$lout" "Seit:" && has "$lout" "(vor 5 min)" && has "$lout" "Was tun: warten" && ! has "$lout" "Continue with the update?" && ! has "$lout" "freigeben" && haslock && eval "$untouched"'
+   && has "$lout" "Seit:" && has "$lout" "(vor 5 min)" && has "$lout" "Was tun: warten" && ! has "$lout" "Mit dem Update fortfahren?" && ! has "$lout" "freigeben" && haslock && eval "$untouched"'
 
 # 5. Orphaned lock (old, no labels, no migration, no rollout): guided release, then the update runs.
 lreset; lockfix 7200; mig complete
@@ -300,11 +304,11 @@ check "long wait, still the newest tag: update runs" '[ $lrc = 0 ] && [ "$(envta
 lreset; echo "ghcr.io/magicalwig34653/todo-backend:sha-new" > "$S/live_image"
 lu 'y\n' --tag sha-new
 check "target tag already live: report before the confirmation" \
-  '[ $lrc = 0 ] && has "$lout" "läuft bereits mit sha-new" && ! has "$lout" "Continue with the update?" && eval "$untouched"'
+  '[ $lrc = 0 ] && has "$lout" "läuft bereits mit sha-new" && ! has "$lout" "Mit dem Update fortfahren?" && eval "$untouched"'
 lreset sha-new; echo "ghcr.io/magicalwig34653/todo-backend:sha-old@sha256:abc" > "$S/live_image"
 lu 'y\n' --tag sha-new
 check "env file already names the tag but the backend runs another one (aborted update): deploy anyway" \
-  '[ $lrc = 0 ] && ! has "$lout" "Already on the newest tag" && has "$lout" "läuft aber mit sha-old" && [ -f "$S/deploy.log" ]'
+  '[ $lrc = 0 ] && ! has "$lout" "Schon auf dem neuesten Tag" && has "$lout" "läuft aber mit sha-old" && [ -f "$S/deploy.log" ]'
 
 # The real swarm-deploy.sh: takes over the lock of update.sh, or takes its own; stops with the message when it is held.
 sd() { lrc=0; env -i PATH="$tmp/bin:$PATH" STACK=todo TODO_IMAGE_TAG=sha-new "$@" bash "$tmp/tree/scripts/real-swarm-deploy.sh" >"$tmp/out" 2>&1 || lrc=$?; lout="$(cat "$tmp/out")"; }
@@ -324,4 +328,22 @@ lreset; lockfix 300 update.sh build-2 lino 4242 sha-x; mig complete
 sd
 check "swarm-deploy.sh when the lock is held: German message, lock kept, nothing deployed" \
   '[ $lrc != 0 ] && has "$lout" "Deploy-Sperre todo_deployment-lock besteht bereits" && has "$lout" "update.sh auf build-2" && haslock && ! grep -q "service scale" "$S/docker.log"'
+# Rotated secret (settings.sh --secret): the migration service must get the new secret before the migration runs, otherwise the
+# migration still logs in with the old password (found in the throwaway swarm: "Migration failed" after a password change).
+lreset; mig complete
+echo "ghcr.io/magicalwig34653/todo-backend:sha-old" > "$S/live_image"; echo "todo_db_password todo_bootstrap_token " > "$S/migrate_secrets"; touch "$S/scale_fail"
+sd DB_PASSWORD_SECRET=todo_db_password_v2
+check "rotated secret: stack deploy (new secret for migrate) comes before the migration" \
+  'a="$(grep -n "^docker stack deploy" "$S/docker.log" | head -n 1 | cut -d: -f1)"; b="$(grep -n "^docker service scale" "$S/docker.log" | head -n 1 | cut -d: -f1)"; [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ]'
+lreset; mig complete
+echo "ghcr.io/magicalwig34653/todo-backend:sha-old" > "$S/live_image"; echo "todo_db_password_v2 todo_bootstrap_token " > "$S/migrate_secrets"; touch "$S/scale_fail"
+sd DB_PASSWORD_SECRET=todo_db_password_v2
+check "unchanged secrets: no extra stack deploy before the migration" \
+  '! grep -q "^docker stack deploy" "$S/docker.log" || { a="$(grep -n "^docker stack deploy" "$S/docker.log" | head -n 1 | cut -d: -f1)"; b="$(grep -n "^docker service scale" "$S/docker.log" | head -n 1 | cut -d: -f1)"; [ "$a" -gt "$b" ]; }'
+# A failed migration says what happened, why it is probably so and what to do next (German), instead of "Migration failed: <id>".
+lreset; mig complete; echo failed > "$S/mig_new"
+echo "ghcr.io/magicalwig34653/todo-backend:sha-old" > "$S/live_image"
+sd
+check "failed migration: German cause and next step (password, settings.sh, update.sh again), nothing rolled out" \
+  '[ $lrc != 0 ] && has "$lout" "Datenbank-Migration ist fehlgeschlagen" && has "$lout" "nichts ausgerollt" && has "$lout" "Passwort" && has "$lout" "settings.sh --secret DB_PASSWORD" && has "$lout" "update.sh" && ! has "$lout" "Migration failed"'
 exit $fail

@@ -104,7 +104,7 @@ test('consent and connected-app settings select readable projects without extend
 		expect((await mcp(agent, access, 'create_task', createTask(own.id))).title).toBe('Aus MCP angelegt');
 
 		await person.goto('/settings/connections');
-		await person.getByTestId('oauth-grant').filter({ hasText: 'Projekt-Assistent' }).getByRole('button', { name: 'Projekte ändern' }).click();
+		await person.getByTestId('oauth-grant').filter({ hasText: 'Projekt-Assistent' }).getByRole('button', { name: 'Zugriff ändern' }).click();
 		const panel = person.getByTestId('oauth-edit-panel');
 		const ownSetting = panel.getByRole('group', { name: 'Eigene', exact: true }).getByRole('checkbox', { name: 'Meine Planung', exact: true });
 		await expect(ownSetting).toBeChecked();

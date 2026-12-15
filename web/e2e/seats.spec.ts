@@ -47,7 +47,7 @@ const cardID = () => task.id.slice(0, 8).toUpperCase();
 function reportWithoutCardProject(): Report {
 	const r = report();
 	r.seats[0] = { ...r.seats[0], projectID: undefined, card: cardID() };
-	r.seats[1] = { ...r.seats[1], state: 'running', project: project.name, projectID: project.id, taskID: task.id };
+	r.seats[1] = { ...r.seats[1], state: 'running', project: project.name, projectID: project.id, taskID: '00000000-0000-4000-8000-000000000001' };
 	r.seats[3] = { ...r.seats[3], card: 'ABCD1234' };
 	return r;
 }
@@ -59,6 +59,7 @@ async function publish(r: Report | null, over: { stale?: boolean; ageMs?: number
 		await setMocks(page, []);
 		if (r) {
 			// Wait from the previous response so the server always has a full 5 s between reports.
+			// Real server rate-limit window; the browser clock cannot advance it.
 			await page.waitForTimeout(Math.max(0, lastPut + 5_200 - Date.now()));
 			const res = await page.request.put('/v1/seats', { ...json, data: r });
 			expect(res.status(), await res.text()).toBe(200);
@@ -126,15 +127,16 @@ test('without a snapshot the page says what is missing', async () => {
 	await expect(page.getByTestId('seats-stale')).toHaveCount(0);
 });
 
-test('the sidebar entry opens the view with the keyboard', async () => {
+test('the entry on "Für dich" opens the view with the keyboard', async () => {
 	await publish(report());
-	await page.goto('/today');
-	const entry = page.getByRole('navigation').getByRole('button', { name: 'Plätze', exact: true });
+	await page.goto('/for-you');
+	// UX step 3: linked from "Für dich" until step 4; the area "Für dich" stays marked on the page.
+	const entry = page.getByRole('navigation', { name: 'Weitere Ansichten' }).getByRole('link', { name: 'Plätze', exact: true });
 	await entry.focus();
 	await expect(entry).toBeFocused();
 	await page.keyboard.press('Enter');
 	await expect(page).toHaveURL(/\/seats$/);
-	await expect(entry).toHaveAttribute('aria-current', 'page');
+	await expect(page.getByTestId('area-forYou')).toHaveAttribute('aria-current', 'page');
 	await expect(view()).toBeVisible();
 	await page.reload();
 	await expect(page.getByTestId('seat-tile')).toHaveCount(5);
@@ -147,7 +149,7 @@ test('seats the Brain left out still count in the summary', async () => {
 	await publish(r);
 	await page.goto('/seats');
 	await expect(page.getByTestId('seat-tile')).toHaveCount(5);
-	await expect(page.getByTestId('seats-summary')).toHaveText('2 von 14 Plätzen frei · 10 belegt');
+	await expect(page.getByTestId('seats-summary')).toHaveText('2 von 14 Plätzen frei · 10 belegt · 2 gesperrt');
 	// Without a reported reset there is no cell with a dash (card 15E7AF83).
 	await expect(page.getByTestId('seats-reset')).toHaveCount(0);
 	await expect(page.getByTestId('seats-codex')).toBeVisible();
@@ -164,7 +166,7 @@ test('header, groups and tiles show what the Brain reported', async () => {
 	await expect(page.getByTestId('seats-codex')).toContainText('50 % erlaubt');
 	await expect(page.getByTestId('seats-reset')).toContainText(/\d\d\.\d\d\., \d\d:\d\d \(in [23] Std\.\)/);
 	await expect(page.getByTestId('seats-note')).toContainText('Wochenziel-Bremse');
-	await expect(page.getByTestId('seats-summary')).toHaveText('2 von 5 Plätzen frei · 2 belegt');
+	await expect(page.getByTestId('seats-summary')).toHaveText('2 von 5 Plätzen frei · 2 belegt · 1 gesperrt');
 	await expect(page.getByTestId('seats-last-report')).toContainText('Letzte Meldung');
 	await expect(page.getByTestId('seats-stale')).toHaveCount(0);
 
@@ -179,12 +181,9 @@ test('header, groups and tiles show what the Brain reported', async () => {
 	await expect(busy).toHaveAttribute('data-state', 'running');
 	await expect(busy.getByTestId('seat-state')).toHaveText('Belegt');
 	await expect(busy.getByTestId('seat-project')).toContainText(project.name);
-	await expect(busy.getByTestId('seat-card')).toContainText(task.title);
-	await expect(busy.getByTestId('seat-job')).toContainText('Newsletter prüfen');
-	await expect(busy.getByTestId('seat-since')).toHaveText(/^seit (39|40|41) Min\.$/);
-	await expect(busy.getByTestId('seat-last-sign')).toHaveText(/^Lebenszeichen vor [234] Min\.$/);
-	await expect(busy.getByTestId('seat-deadline')).toHaveText(/^\s*Frist \d\d\.\d\d\., \d\d:\d\d\s*$/);
-	await expect(busy.getByTestId('seat-tag')).toHaveText('Vorrang');
+	for (const id of ['seat-card', 'seat-job', 'seat-since', 'seat-last-sign', 'seat-deadline', 'seat-tag']) {
+		await expect(busy.getByTestId(id)).toHaveCount(0);
+	}
 
 	await expect(tile('claude-2')).toHaveAttribute('data-state', 'free');
 	await expect(tile('claude-2').getByTestId('seat-state')).toHaveText('Frei');
@@ -193,16 +192,14 @@ test('header, groups and tiles show what the Brain reported', async () => {
 	await expect(tile('claude-3').getByTestId('seat-state')).toHaveText('Gesperrt');
 	await expect(tile('claude-3').getByTestId('seat-reason')).toHaveText('Grund: Wochenziel');
 	await expect(tile('codex-1').getByTestId('seat-project')).toContainText('Interne Werkzeuge');
-	// A reported title without a task ID is shown with its link status.
-	await expect(tile('codex-1').getByTestId('seat-card')).toContainText('Gemeldete Karte: Lint-Regeln prüfen');
-	await expect(tile('codex-1').getByTestId('seat-card')).toContainText('Die Meldung enthält keinen Link zur Karte.');
 	await expect(tile('codex-1').getByRole('button')).toHaveCount(0);
 	await expect(tile('sofort')).toHaveAttribute('data-kind', 'instant');
 });
 
-test('a seat with card and project opens its card', async () => {
+test('Pipeline opens the card of an occupied seat', async () => {
 	await publish(report());
-	await page.goto('/seats');
+	await page.goto('/pipeline');
+	await page.getByRole('button', { name: 'In Arbeit', exact: true }).click();
 	const open = tile('claude-1').getByRole('button', { name: `Karte „${task.title}“ öffnen` });
 	await expect(open).toHaveText(`Karte „${task.title}“ öffnen`);
 	await open.focus();
@@ -215,10 +212,13 @@ test('a seat with card and project opens its card', async () => {
 
 test('a seat opens its card by task ID without a project ID and omits the action without a card', async () => {
 	await publish(reportWithoutCardProject());
-	await page.goto('/seats');
+	await page.goto('/pipeline');
+	await page.getByRole('button', { name: 'In Arbeit', exact: true }).click();
 	await expect(tile('claude-2').getByTestId('seat-project')).toContainText(project.name);
 	await expect(tile('claude-2').getByTestId('seat-card')).toHaveCount(0);
 	await expect(tile('claude-2').getByRole('link').or(tile('claude-2').getByRole('button'))).toHaveCount(0);
+	await expect(tile('codex-1').getByTestId('seat-card')).toContainText('Gemeldete Karte: ABCD1234');
+	await expect(tile('codex-1').getByTestId('seat-card')).toContainText('Die Meldung enthält keinen Link zur Karte.');
 
 	const open = tile('claude-1').getByRole('button', { name: `Karte „${cardID()}“ öffnen` });
 	await expect(open).toBeVisible();
@@ -269,10 +269,7 @@ for (const width of [320, 390, 1280]) {
 			await expect(page.getByTestId('seat-tile')).toHaveCount(5);
 			await scheme(mode);
 			await expect(page.getByTestId('seat-tile')).toHaveCount(5);
-			const unlinked = tile('codex-1').getByTestId('seat-card');
-			await expect(unlinked).toContainText('Gemeldete Karte: ABCD1234');
-			await expect(unlinked).toContainText('Die Meldung enthält keinen Link zur Karte.');
-			await expect(unlinked.getByRole('link').or(unlinked.getByRole('button'))).toHaveCount(0);
+			await expect(tile('codex-1').getByTestId('seat-card')).toHaveCount(0);
 			await noOverflow(`${width} px ${mode}`);
 			// One column on a phone, two on a wide screen.
 			const a = (await tile('claude-1').boundingBox())!;
@@ -299,8 +296,9 @@ for (const width of [320, 390, 1280]) {
 			}
 			if (WALKTHROUGH && width !== 320 && test.info().project.name === 'chromium') {
 				await publish(reportWithoutCardProject());
-				await page.goto('/seats');
+				await page.goto('/pipeline');
 				await page.setViewportSize({ width, height: 1100 });
+				await page.getByRole('button', { name: 'In Arbeit', exact: true }).click();
 				const open = tile('claude-1').getByRole('button', { name: `Karte „${cardID()}“ öffnen` });
 				await expect(open).toBeVisible();
 				await page.screenshot({ path: `${SHOTS}/aktion-${name}.png` });

@@ -288,8 +288,3 @@ struct RepositoryLookupDTO: Content {
     let outsideGrant: Int
     let hint: String
 }
-
-struct BindingRequest: Content {
-    let repository: String
-    let staleAfterDays: Int?
-}

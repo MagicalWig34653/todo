@@ -71,6 +71,8 @@ struct AgentRunDTO: Content {
     let leaseUntil: Date
     let endedAt: Date?
     let checkpoint: AgentCheckpointInput?
+    /// Only in the answer to the claim: the run's MCP token (`RunMCPToken`), shown once.
+    var mcpToken: String?
     init(_ run: AgentRun, job: AgentJob, on db: any Database) async throws {
         id = try run.requireID(); self.job = try AgentJobDTO(job)
         generation = run.generation; leaseUntil = run.leaseUntil; endedAt = run.endedAt
@@ -90,23 +92,44 @@ struct AgentService {
         guard let project = try await Project.find(projectID, on: db) else { return }
         let bindings = try await ProjectRunnerBinding.query(on: db).filter(\.$projectID == projectID).all()
         for binding in bindings {
-            let bindingID = try binding.requireID()
             if let device = try await RunnerDevice.find(binding.deviceID, on: db), let owner = try await User.find(device.ownerID, on: db),
                try await SharingAccess(user: owner, db: db).visibility(project).canTransferOwnership { continue }
-            let jobs = try await AgentJob.query(on: db).filter(\.$bindingID == bindingID).all()
-            for job in jobs where ["queued", "claimed", "running", "waiting_for_answer"].contains(job.state) {
-                job.state = "cancelled"
-                try await WorkflowMirror.runnerWithdrawn(jobID: job.requireID(), on: db)
-                for run in try await AgentRun.query(on: db).filter(\.$jobID == job.requireID()).filter(\.$endedAt == nil).all() {
-                    run.generation += 1; run.leaseUntil = Date()
-                    try await run.save(on: db)
-                }
-                try await job.save(on: db)
-                try await event(job, kind: "owner_changed", on: db)
-            }
-            try await PipelineExecution.stopAll(bindingIDs: [bindingID], on: db)
-            if jobs.isEmpty, try await AgentRun.query(on: db).filter(\.$bindingID == bindingID).count() == 0 { try await binding.delete(on: db) }
+            try await withdraw(binding, kind: "owner_changed", on: db)
         }
+    }
+
+    /// Revokes one binding of the caller's own device (card 54374037; REST `DELETE /v1/agents/bindings/{id}` and MCP
+    /// `revoke_runner_binding`). `allowed` (MCP grant) limits the projects. Unknown, foreign or already revoked: 404.
+    static func revokeBinding(_ bindingID: UUID, user: User, allowed: Set<UUID>?, on database: any Database) async throws {
+        guard let initial = try await ProjectRunnerBinding.find(bindingID, on: database) else { throw Abort(.notFound) }
+        try await database.transaction { db in
+            try await lockRow(table: RunnerDevice.schema, id: initial.deviceID, on: db)
+            guard let binding = try await ProjectRunnerBinding.find(bindingID, on: db), binding.revokedAt == nil,
+                  allowed?.contains(binding.projectID) ?? true,
+                  let device = try await RunnerDevice.find(binding.deviceID, on: db), device.ownerID == user.id else { throw Abort(.notFound) }
+            binding.revokedAt = Date()
+            try await binding.save(on: db)
+            try await withdraw(binding, kind: "binding_revoked", on: db)
+        }
+    }
+
+    /// Ends what a binding is doing: open jobs are cancelled and their runs fenced (the repository slot stays occupied until
+    /// the runner confirms termination, like a human stop), pipelines are stopped, and a binding nothing refers to is removed.
+    private static func withdraw(_ binding: ProjectRunnerBinding, kind: String, on db: any Database) async throws {
+        let bindingID = try binding.requireID()
+        let jobs = try await AgentJob.query(on: db).filter(\.$bindingID == bindingID).all()
+        for job in jobs where ["queued", "claimed", "running", "waiting_for_answer"].contains(job.state) {
+            job.state = "cancelled"
+            try await WorkflowMirror.runnerWithdrawn(jobID: job.requireID(), on: db)
+            for run in try await AgentRun.query(on: db).filter(\.$jobID == job.requireID()).filter(\.$endedAt == nil).all() {
+                run.generation += 1; run.leaseUntil = Date()
+                try await run.save(on: db)
+            }
+            try await job.save(on: db)
+            try await event(job, kind: kind, on: db)
+        }
+        try await PipelineExecution.stopAll(bindingIDs: [bindingID], on: db)
+        if jobs.isEmpty, try await AgentRun.query(on: db).filter(\.$bindingID == bindingID).count() == 0 { try await binding.delete(on: db) }
     }
 
     static func text(_ value: String, max: Int = 4000) throws -> String {
@@ -121,7 +144,7 @@ struct AgentService {
     }
 
     static func authorized(_ binding: ProjectRunnerBinding, device: RunnerDevice, on db: any Database) async throws {
-        guard binding.deviceID == device.id, device.revokedAt == nil,
+        guard binding.deviceID == device.id, device.revokedAt == nil, binding.revokedAt == nil,
               let user = try await User.find(device.ownerID, on: db) else { throw Abort(.notFound) }
         _ = try await ProjectAccess(user: user, db: db).startAgent(in: binding.projectID)
     }
@@ -136,10 +159,13 @@ struct AgentService {
     /// The device row serializes claims across bindings referring to the same local repository.
     /// An expired run keeps its slot until a runner explicitly confirms that the process stopped.
     /// `pipeline` is true when the runner asked with `?pipeline=1`; only such a runner may take a pipeline job.
-    static func claim(jobID: UUID, deviceID: UUID, pipeline: Bool = false, on database: any Database) async throws -> AgentRunDTO {
+    static func claim(jobID: UUID, device initialDevice: RunnerDevice, pipeline: Bool = false, settings: AppSettings, on database: any Database) async throws -> AgentRunDTO {
+        let deviceID = try initialDevice.requireID()
         // Read outside the transaction: the task lock has to come before the first consistent read.
         let pipelineTask = try await AgentJob.find(jobID, on: database).flatMap { $0.pipelineExecutionID == nil ? nil : $0.taskID }
         let outcome: ClaimOutcome = try await database.transaction { db in
+            // The run's OAuth grant references the owner. Acquire that lock before the device.
+            try await lockReferencedUser(initialDevice.ownerID, on: db)
             try await lockRow(table: RunnerDevice.schema, id: deviceID, on: db)
             if let pipelineTask { try await lockRow(table: TodoTask.schema, id: pipelineTask, on: db) }
             guard let device = try await RunnerDevice.find(deviceID, on: db), device.revokedAt == nil,
@@ -178,7 +204,9 @@ struct AgentService {
                 try await PipelineExecution.changeStep(job.taskID, step, state: PipelineStepState.running, note: nil,
                     actor: PipelineExecution.runActor(run.requireID()), on: db)
             }
-            return .claimed(try await AgentRunDTO(run, job: job, on: db))
+            var dto = try await AgentRunDTO(run, job: job, on: db)
+            dto.mcpToken = try await RunMCPToken.issue(run: run, job: job, device: device, settings: settings, on: db)
+            return .claimed(dto)
         }
         switch outcome {
         case .claimed(let run): return run
@@ -210,12 +238,15 @@ struct AgentService {
         }
     }
 
-    static func command(runID: UUID, deviceID: UUID, action: String, body: AgentRunCommand, on database: any Database) async throws -> AgentRunDTO {
+    static func command(runID: UUID, device initialDevice: RunnerDevice, action: String, body: AgentRunCommand, on database: any Database) async throws -> AgentRunDTO {
+        let deviceID = try initialDevice.requireID()
         var pipelineTask: UUID?
         if let initial = try await AgentRun.find(runID, on: database), initial.deviceID == deviceID,
            let job = try await AgentJob.find(initial.jobID, on: database), job.pipelineExecutionID != nil { pipelineTask = job.taskID }
         let lockedTask = pipelineTask
         return try await database.transaction { db in
+            // A pipeline submission can queue another job for the owner of the device.
+            if action == "submit", lockedTask != nil { try await lockReferencedUser(initialDevice.ownerID, on: db) }
             try await lockRow(table: RunnerDevice.schema, id: deviceID, on: db)
             if let lockedTask { try await lockRow(table: TodoTask.schema, id: lockedTask, on: db) }
             guard let device = try await RunnerDevice.find(deviceID, on: db), device.revokedAt == nil,
@@ -364,11 +395,13 @@ extension AgentService {
         guard ["clarify", "implement"].contains(body.mode) else { throw Abort(.badRequest) }
         guard origin == .manual || integrationGrant != nil else { throw Abort(.forbidden, reason: "scheduler_requires_connection") }
         guard let initialBinding = try await ProjectRunnerBinding.find(body.bindingID, on: database) else { throw Abort(.notFound) }
+        let requestedBy = try user.requireID()
         return try await database.transaction { db in
-            // Serialize with moving the card to another project (the sharing lock is always taken before device and card).
+            // Serialize with moving the card. The job references its requester, so lock them before the device and card.
             try await lockSharingGraph(on: db)
+            try await lockReferencedUser(requestedBy, on: db)
             try await lockRow(table: RunnerDevice.schema, id: initialBinding.deviceID, on: db)
-            guard let binding = try await ProjectRunnerBinding.find(body.bindingID, on: db) else { throw Abort(.notFound) }
+            guard let binding = try await ProjectRunnerBinding.find(body.bindingID, on: db), binding.revokedAt == nil else { throw Abort(.notFound) }
             let access = ProjectAccess(user: user, db: db)
             _ = try await access.startAgent(in: binding.projectID)
             let task = try await access.task(body.taskID)
@@ -393,7 +426,7 @@ extension AgentService {
             try await lockRow(table: TodoTask.schema, id: body.taskID, on: db)
             let planning = try await TaskPlanning.find(body.taskID, on: db)
             if origin == .scheduler {
-                guard try await AutoStartService.accountAllowed(userID: user.requireID(), on: db) else {
+                guard try await AutoStartService.accountAllowed(userID: requestedBy, on: db) else {
                     throw Abort(.forbidden, reason: "auto_start_disabled_for_account")
                 }
                 guard let planning, planning.autoStart, planning.plannedAt != nil, !planning.plannedAllDay else {
@@ -403,7 +436,7 @@ extension AgentService {
                 guard try await !PlanningService(user: user, db: db).blocked(body.taskID) else { throw Abort(.conflict, reason: "task_blocked") }
             }
             let job = try AgentJob(taskID: body.taskID, projectID: binding.projectID, bindingID: body.bindingID,
-                requestedBy: user.requireID(), previousJobID: body.previousJobID, taskRevision: body.taskRevision, mode: body.mode,
+                requestedBy: requestedBy, previousJobID: body.previousJobID, taskRevision: body.taskRevision, mode: body.mode,
                 scope: AgentService.text(body.scope), state: "queued", progress: "", result: nil)
             job.id = body.id
             do {
@@ -470,7 +503,9 @@ extension AgentService {
         guard let question = try await AgentQuestion.find(questionID, on: database) else { throw Abort(.notFound) }
         let initial = try await humanJob(question.jobID, user: user, on: database)
         guard let binding = try await ProjectRunnerBinding.find(initial.bindingID, on: database) else { throw Abort(.notFound) }
+        let authorID = try user.requireID()
         return try await database.transaction { db in
+            try await lockReferencedUser(authorID, on: db)
             try await lockRow(table: RunnerDevice.schema, id: binding.deviceID, on: db)
             let job = try await humanJob(question.jobID, user: user, on: db)
             if let existing = try await AgentAnswer.query(on: db).filter(\.$questionID == questionID).first() {
@@ -478,10 +513,10 @@ extension AgentService {
             } else {
                 guard job.state == "waiting_for_answer" else { throw Abort(.conflict) }
                 if !freeText, !question.options.isEmpty, !question.options.contains(value) { throw Abort(.badRequest, reason: "invalid_answer_option") }
-                try await AgentAnswer(questionID: questionID, authorID: user.requireID(), value: AgentService.text(value)).save(on: db)
-                try await WorkflowMirror.runnerAnswered(agentQuestionID: questionID, value: value, userID: user.requireID(), on: db)
+                try await AgentAnswer(questionID: questionID, authorID: authorID, value: AgentService.text(value)).save(on: db)
+                try await WorkflowMirror.runnerAnswered(agentQuestionID: questionID, value: value, userID: authorID, on: db)
                 try await AgentService.event(job, kind: "answered", detail: questionID.uuidString, on: db)
-                try await appendLockedActivity(taskID: job.taskID, actorType: .person, actorID: user.requireID(), kind: "agent.answered", subjectID: questionID, on: db)
+                try await appendLockedActivity(taskID: job.taskID, actorType: .person, actorID: authorID, kind: "agent.answered", subjectID: questionID, on: db)
             }
             return try await AgentDetail(job, on: db)
         }

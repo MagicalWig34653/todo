@@ -1,6 +1,9 @@
 import type { AuthenticationPayload, CreationOptionsJSON, RegistrationPayload, RequestOptionsJSON } from './webauthn.js';
+import type { Reaction, ReactionKind } from './reactions.js';
 import type { ChannelMessagePage } from './brainChannel.js';
+import type { PhoneConversation, PhoneFocus, PhoneSettings } from './phoneCall.js';
 import type { ActionRequest, ForYouPage } from './forYou.js';
+import type { Decision, DecisionResult } from './deletionBundles.js';
 import type { BatchResponse } from './reviewBulk.js';
 import type { ReviewVariant } from './reviewVariants.js';
 import type { BrainAuditItem, BrainMandate } from './brainMandate.js';
@@ -152,6 +155,166 @@ export interface ProjectComment {
 	version: number;
 	createdAt?: string;
 }
+/** Chat of a project (contracts/chat.yaml, card 1E22D7E9). Thread key: `project` or `task:<taskID>`. */
+export interface ChatMessagePreview {
+	authorName?: string | null;
+	/** `person` or `agent`. */
+	authorKind?: string | null;
+	body: string;
+	createdAt: string;
+}
+export interface ChatThread {
+	key: string;
+	kind: 'project' | 'card';
+	taskID?: string | null;
+	/** Project name for the project chat, else the card title. */
+	title: string;
+	lastMessage?: ChatMessagePreview | null;
+	/** Foreign messages after the read state; own ones do not count. */
+	unread: number;
+	openQuestions: number;
+	/** An open question is addressed to the person (or to nobody). */
+	openQuestionForMe: boolean;
+	/** False = "nur mitlesen". */
+	canWrite: boolean;
+}
+export interface ChatThreads {
+	projectID: string;
+	role: Role;
+	canWriteProjectChat: boolean;
+	canWriteCards: boolean;
+	unreadTotal: number;
+	/** The role the person asked for and nobody granted yet. */
+	roleRequest?: 'comment' | 'edit' | null;
+	/** Number of people who can read the project (all of them read the project chat). */
+	readerCount?: number;
+	threads: ChatThread[];
+}
+export type ChatRoleAsk = 'comment' | 'edit';
+
+/** Assistant in the sidebar (spec 10b, concept 10.4–10.12): answers come from the own or a released runner. Not the Claude API of `assistantUsage.ts`. */
+export interface AssistantChatStatus {
+	available: boolean;
+	runner: 'online' | 'offline';
+	requested: boolean;
+	canAskLino: boolean;
+	declined: boolean;
+	/** A runner answers this account at all (own or released), reachable or not. */
+	paired: boolean;
+	/** A notification about the answer can reach this account. */
+	notify: boolean;
+	/** Client side only (not sent by the server): an own device is paired but cannot answer. */
+	gap?: { name: string; disabled: boolean } | null;
+}
+export interface AssistantSource {
+	kind: 'task' | 'project';
+	id: string;
+	title: string;
+	projectID?: string | null;
+	date?: string | null;
+}
+/** `state` is the state of a question; answers are always `answered`. */
+export interface AssistantChatMessage {
+	id: string;
+	conversationID: string;
+	role: 'user' | 'assistant';
+	text: string;
+	createdAt: string;
+	state: 'sent' | 'waiting' | 'answering' | 'answered' | 'failed';
+	waitReason?: 'runner_offline' | 'limit' | null;
+	retryAt?: string | null;
+	progress?: string | null;
+	error?: 'connection' | 'runner_failed' | null;
+	sources?: AssistantSource[] | null;
+	/** An answer that proposes a comment or an order to the brain (chat 10c); nothing goes out before the person's tap. */
+	action?: AssistantChatAction | null;
+}
+export interface AssistantChatAction {
+	kind: 'comment' | 'brain_order';
+	state: 'proposed' | 'sent' | 'discarded' | 'withdrawn';
+	text: string;
+	taskID: string;
+	taskTitle: string;
+	projectID?: string | null;
+	projectName?: string | null;
+	canSend: boolean;
+}
+export interface AssistantConversationContext {
+	kind: 'project' | 'task' | 'none';
+	id?: string | null;
+	label?: string | null;
+}
+export interface AssistantConversationSummary {
+	id: string;
+	title: string;
+	createdAt: string;
+	updatedAt: string;
+	messageCount: number;
+	context: AssistantConversationContext;
+}
+export interface AssistantConversationDetail {
+	conversation: AssistantConversationSummary;
+	messages: AssistantChatMessage[];
+}
+export interface AssistantSendBody {
+	conversationID?: string;
+	text: string;
+	clientUUID: string;
+	context?: { projectID?: string; taskID?: string; linkedTaskIDs?: string[] };
+}
+export interface AssistantAdminOverview {
+	accounts: { userID: string; name: string }[];
+	requests: { id: string; userID: string; name: string; createdAt: string }[];
+	/** Own runners that can answer the assistant; `shared` = released for every account of the list. */
+	runners: { deviceID: string; name: string; online: boolean; shared: boolean }[];
+}
+
+/** An open role request the caller may answer ("Für dich"). */
+export interface RoleAsk {
+	projectID: string;
+	projectName: string;
+	userID: string;
+	userName: string;
+	role: ChatRoleAsk;
+	createdAt?: string | null;
+}
+export type NotifyKey = 'reminders' | 'agent_questions' | 'agent_reviews' | 'assignments' | 'comments' | 'mentions' | 'project_chat';
+export type NotifyMode = 'all' | 'mine' | 'muted' | 'custom';
+export interface NotifyChoice {
+	mode: NotifyMode;
+	categories: Record<NotifyKey, boolean>;
+	agentComments: boolean;
+}
+/** Notification choice of one project: `own` is the person's own, `effective` what applies (own, else the nearest inherited); null = account setting. */
+export interface ProjectNotify {
+	projectID: string;
+	name: string;
+	parentID: string | null;
+	own: NotifyChoice | null;
+	effective: NotifyChoice | null;
+	/** Only set when `effective` is inherited. */
+	inheritedFrom: { projectID: string; name: string } | null;
+}
+export interface ProjectNotifyBody {
+	mode: NotifyMode;
+	categories?: Partial<Record<NotifyKey, boolean>>;
+	agentComments?: boolean;
+}
+export interface ChatForYouEntry {
+	projectID: string;
+	projectName: string;
+	key: string;
+	taskID?: string | null;
+	title: string;
+	unread: number;
+	reason: 'mention' | 'reply';
+	lastMessage?: ChatMessagePreview | null;
+}
+export interface ChatUnread {
+	total: number;
+	projects: { projectID: string; unread: number }[];
+	forYou: ChatForYouEntry[];
+}
 export interface FeedItem {
 	id: string;
 	source: 'task' | 'project';
@@ -188,6 +351,10 @@ export interface RunnerDevice {
 	revokedAt?: string | null;
 	activeRunCount: number;
 	bindings: RunnerBinding[];
+	/** What the runner on that Mac reports (`sprache`, `assistent`) and what is switched off for the device. */
+	capabilities?: string[];
+	disabledCapabilities?: string[];
+	lastSeenAt?: string | null;
 }
 export type JobState =
 	| 'queued'
@@ -410,6 +577,8 @@ export interface Comment {
 	/** `attachment` = announces an upload (see `attachments`). */
 	kind?: string | null;
 	attachments?: { id: string; filename: string; mediaType: string; size: number }[] | null;
+	/** Small marks on the message (card 8727B0D2); absent when there are none. */
+	reactions?: Reaction[] | null;
 }
 /** Which chat of a task: its own (`task`), or the chat of one question or review. */
 export type CommentThread = { questionID: string } | { reviewID: string } | 'task';
@@ -476,6 +645,10 @@ export interface Attachment {
 	size: number;
 	checksum: string;
 	status: 'complete';
+	/** Upload time (attachments 1.3.0); absent on rows from before the column existed. */
+	createdAt?: string | null;
+	/** Set when someone marked the file superseded (attachments 1.3.0); null = valid. */
+	supersededAt?: string | null;
 }
 export interface UploadCapability {
 	attachmentID: string;
@@ -669,6 +842,8 @@ export interface ReviewBrief {
 	assigneeName?: string | null;
 	agentJobID?: string | null;
 	createdAt?: string | null;
+	/** The attachments to look at (command-center 1.15.0); absent = none named. */
+	attachmentIDs?: string[] | null;
 	/** 2 to 4 offered variants (contract command-center 1.8.0); absent = a plain review. Read it through `variantsOf`. */
 	variants?: ReviewVariant[] | null;
 }
@@ -760,6 +935,10 @@ export interface CommandSummary {
 	pendingConfirmations?: number;
 	/** Connections that asked for a project outside their grant (open notices); absent on older servers. */
 	pendingAccessRequests?: number;
+	/** Open role requests of people in projects this account manages; absent on older servers. */
+	pendingRoleRequests?: number;
+	/** Open requests for the assistant; only administrators get a number. */
+	pendingAssistantRequests?: number;
 	/** Plans waiting for approval (pipeline stage 2); absent on older servers. */
 	plansWaiting?: number;
 	/** Like the counters above, but only what concerns this account (own and not assigned); absent on older servers. */
@@ -904,6 +1083,8 @@ export interface Review {
 	undoUntil?: string | null;
 	/** Derived by the server in lists: a comment of the agent "brain" hangs on this review. */
 	brainRecommended?: boolean;
+	/** The attachments to look at (command-center 1.15.0); absent = none named. */
+	attachmentIDs?: string[] | null;
 	/** 2 to 4 offered variants (contract command-center 1.8.0); absent = a plain review. Read it through `variantsOf`. */
 	variants?: ReviewVariant[] | null;
 	/** The variant chosen with the acceptance; reset by undo. */
@@ -1058,6 +1239,23 @@ export interface SeatsHeader {
 	hiddenRunning?: number | null;
 	hiddenFree?: number | null;
 	hiddenBlocked?: number | null;
+	/** 1.3.0 (card 42EBA1D0): seats lie free although cards are ready, with the Brain's reason (1.6.0: optional, the orchestrator sends none when the round named none). */
+	idleWithWork?: { free: number; ready: number; reason?: string | null } | null;
+	/** 1.5.0 (tools/seats.py): the Brain's head numbers over all seats, hidden ones included; freeDespiteReadyWork > 0 = seats idle with work ready. */
+	verdicts?: { working?: number | null; waiting?: number | null; stuck?: number | null; free?: number | null; freeDespiteReadyWork?: number | null } | null;
+}
+/** 1.3.0: working arbeitet, waiting wartet berechtigt (auf `text`), stuck hängt (seit `since`, `text` = warum), idle wartet grundlos. */
+export type SeatVerdictKind = 'working' | 'waiting' | 'stuck' | 'idle';
+export interface SeatVerdict { kind: SeatVerdictKind; text?: string | null; since?: string | null }
+export type SeatWaitingKind = 'question' | 'review' | 'deploy' | 'deleteConfirm' | 'chat' | 'other';
+/** 1.3.0 (card 382D5679): the seat waits for a person. */
+export interface SeatWaitingFor {
+	person: string;
+	personID?: string | null;
+	kind: SeatWaitingKind;
+	refID?: string | null;
+	since?: string | null;
+	text?: string | null;
 }
 export interface Seat {
 	id: string;
@@ -1073,6 +1271,35 @@ export interface Seat {
 	deadline?: string | null;
 	lastSign?: string | null;
 	tags?: string[];
+	/** 1.3.0: what the order is doing now, one sentence. */
+	activity?: string | null;
+	verdict?: SeatVerdict | null;
+	waitingFor?: SeatWaitingFor | null;
+	/** 1.5.0 (Lino 4.12. 14:25): the last steps, oldest first, "HH:MM Schritt", at most 5. */
+	history?: string[] | null;
+	/** 1.8.0 (card 76496935): the time of each station change, and rework after a rejection. */
+	trail?: PipelineStep[] | null;
+	rework?: PipelineRework | null;
+}
+// 1.8.0 (card 76496935, contracts/seats.yaml): the right half of the pipeline as the orchestrator reports it.
+export type PipelineStationName = 'ready' | 'work' | 'waiting' | 'test' | 'review' | 'merge' | 'release' | 'use';
+export interface PipelineStation { id: 'test' | 'review' | 'merge'; state: 'running' | 'passed' | 'failed' | 'waiting'; since?: string | null; round?: number | null; reason?: string | null }
+export interface PipelineStep { station: PipelineStationName; at: string; result?: 'passed' | 'failed' | null }
+export interface PipelineRework { round: number; from?: 'test' | 'review' | null; reason?: string | null; at?: string | null }
+export interface PipelineStuck { since?: string | null; reason: string }
+export interface PipelineJam { station: PipelineStationName; since?: string | null; reason: string; project?: string | null; projectID?: string | null }
+export interface PipelineCard { card: string; taskID?: string | null; mergedAt?: string | null }
+export interface PipelineVersion { version?: string | null; state?: 'collecting' | 'draft' | 'published' | null; since?: string | null; cards?: PipelineCard[] | null; moreCards?: number | null }
+export interface PipelineRelease { project: string; projectID?: string | null; published?: PipelineVersion | null; pending?: PipelineVersion | null; stuck?: PipelineStuck | null }
+export interface PipelineDeployment {
+	project: string;
+	projectID?: string | null;
+	target: string;
+	version?: string | null;
+	since?: string | null;
+	pendingVersion?: string | null;
+	next?: { person: string; personID?: string | null; text?: string | null } | null;
+	stuck?: PipelineStuck | null;
 }
 /** Queue entry (contracts/seats.yaml 1.2.0, card 15E7AF83): `folge` waits for a seat, `wartet` on Lino, `rechenlauf` on a test run, `pruefung` is done. */
 export type QueueType = 'folge' | 'wartet' | 'rechenlauf' | 'pruefung';
@@ -1098,13 +1325,39 @@ export interface QueueEntry {
 	priority?: number | null;
 	priorityLabel?: string | null;
 	model?: string | null;
+	/** 1.3.0, type pruefung: who checks it (`since` = since when). */
+	reviewer?: string | null;
 	wish?: QueueWish | null;
 	wishedAt?: string | null;
+	/** 1.8.0: where a finished order stands, its path, rework and why it hangs. */
+	station?: PipelineStation | null;
+	trail?: PipelineStep[] | null;
+	rework?: PipelineRework | null;
+	stuck?: PipelineStuck | null;
 }
 /** `queue` is missing on servers before 1.2.0; the server already sorts it (rank, wishes, priority 1 in front). */
-export interface SeatsSnapshot { updatedAt: string; stale: boolean; header: SeatsHeader; seats: Seat[]; queue?: QueueEntry[] }
+/** 1.3.0 (card 42EBA1D0): one of Lino's orders to the Brain. */
+export type BrainOrderStatus = 'open' | 'assigned' | 'done' | 'question';
+export interface BrainOrder {
+	id: string;
+	number?: number | null;
+	text: string;
+	status: BrainOrderStatus;
+	deadline?: string | null;
+	createdAt?: string | null;
+	doneAt?: string | null;
+	job?: string | null;
+	card?: string | null;
+	taskID?: string | null;
+	projectID?: string | null;
+	question?: string | null;
+	/** 1.6.0: the question the Brain waits on, for the jump "Frage beantworten" (resolved by the server from "Frage 7F3A2B1C-0D"). */
+	questionID?: string | null;
+}
+/** `queue` is missing on servers before 1.2.0, `orders` before 1.3.0; the server already sorts the queue (rank, wishes, priority 1 in front). */
+export interface SeatsSnapshot { updatedAt: string; stale: boolean; header: SeatsHeader; seats: Seat[]; queue?: QueueEntry[]; orders?: BrainOrder[]; releases?: PipelineRelease[]; deployments?: PipelineDeployment[]; jams?: PipelineJam[] }
 /** Fixed word for a blocked shared seat; the Brain's free text never reaches members. */
-export type SeatBlockCategory = 'weeklyGoal' | 'timeWindow' | 'machineLoad' | 'disk' | 'other';
+export type SeatBlockCategory = 'weeklyGoal' | 'timeWindow' | 'machineLoad' | 'disk' | 'quota' | 'other';
 /** A team the owner belongs to and whether it sees the owner's seats (`isDefault`: no own setting saved yet). */
 export interface SeatsTeamVisibility { teamID: string; teamName: string; memberCount: number; visible: boolean; isDefault: boolean }
 /** A seat filtered by the server: project, card and times only when the reader may read the project, otherwise `otherProject`. */
@@ -1121,6 +1374,11 @@ export interface SharedSeat {
 	since?: string | null;
 	deadline?: string | null;
 	lastSign?: string | null;
+	/** 1.5.0 (Lino 4.12. 14:25): only in projects the member may read. */
+	activity?: string | null;
+	verdict?: SeatVerdict | null;
+	history?: string[] | null;
+	waitingFor?: SeatWaitingFor | null;
 }
 export interface SharedSeats {
 	ownerID: string;
@@ -1129,7 +1387,8 @@ export interface SharedSeats {
 	teamName: string;
 	updatedAt: string;
 	stale: boolean;
-	counts: { total: number; free: number; running: number; blocked: number };
+	/** total/free/running/blocked count the tiles; 1.7.0: the seats without tile as numbers, left out when zero. */
+	counts: { total: number; free: number; running: number; blocked: number; hiddenRunning?: number; hiddenFree?: number; hiddenBlocked?: number };
 	seats: SharedSeat[];
 	/** 1.2.0: the owner's queue, filtered (no reason, model, wish); finished entries only as the number `checking`. */
 	queue?: SharedQueueEntry[];
@@ -1148,7 +1407,9 @@ export interface SharedQueueEntry {
 	deadline?: string | null;
 }
 /** `visibleTo` and `shared` are missing on servers before 1.1.0. */
-export interface SeatsResponse { serverTime: string; snapshot: SeatsSnapshot | null; visibleTo?: SeatsTeamVisibility[]; shared?: SharedSeats[] }
+export interface SeatsResponse { serverTime: string; snapshot: SeatsSnapshot | null; visibleTo?: SeatsTeamVisibility[]; instant?: SeatInstant | null; shared?: SharedSeats[] }
+/** The card handed to the own instant seat and not started yet. */
+export interface SeatInstant { taskID: string; projectID: string; projectName: string; title: string; assignedAt: string }
 
 export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base = '/v1') {
 	/**
@@ -1158,6 +1419,19 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 	 */
 	const shared = new Map<string, { promise: Promise<unknown>; primed: boolean; expires: number }>();
 	let priming = false;
+	/**
+	 * Counts the start and the end of every write (card 82DC34E0). A read that overlapped a write may carry the state from
+	 * before it; landing after the write it would bring back an entry the action just removed ("weg, wieder da, weg").
+	 */
+	let writes = 0;
+	/** A shared read whose lifetime overlapped a write is asked again (at most twice), so no view gets a state older than the write. */
+	async function freshRead<T>(path: string): Promise<T> {
+		for (let attempt = 0; ; attempt++) {
+			const before = writes;
+			const value = await send<T>('GET', path);
+			if (before === writes || attempt >= 2) return value;
+		}
+	}
 	/** Requests currently on their way; `whenQuiet` waits for this to drop to 0. */
 	let pending = 0;
 	const copy = <T>(v: T): T => (v !== null && typeof v === 'object' ? structuredClone(v) : v);
@@ -1173,7 +1447,11 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 	): Promise<T> {
 		if (method !== 'GET') {
 			shared.clear();
-			return send<T>(method, path, body, bearer, extraHeaders, signal).finally(() => shared.clear());
+			writes++;
+			return send<T>(method, path, body, bearer, extraHeaders, signal).finally(() => {
+				writes++;
+				shared.clear();
+			});
 		}
 		if (bearer || extraHeaders || signal) return send<T>(method, path, body, bearer, extraHeaders, signal);
 		const hit = shared.get(path);
@@ -1183,7 +1461,7 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 			return hit.promise.then((v) => copy(v as T));
 		}
 		const entry = { promise: undefined as unknown as Promise<unknown>, primed: priming, expires: Infinity };
-		entry.promise = send<T>(method, path).finally(() => {
+		entry.promise = freshRead<T>(path).finally(() => {
 			if (shared.get(path) !== entry) return;
 			if (entry.primed) entry.expires = Date.now() + PRIME_TTL_MS;
 			else shared.delete(path);
@@ -1263,6 +1541,8 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		 * Resolves once no API request is outstanding and the browser is idle (or after `maxMs`): the point from which
 		 * reads the first screen does not need (teams, labels, live refresh) may start without competing with it.
 		 */
+		/** Grows with the start and the end of every write; `viewCache` drops answers from before it. */
+		writeStamp: () => writes,
 		whenQuiet: async (maxMs = 3_000) => {
 			const end = Date.now() + maxMs;
 			for (;;) {
@@ -1277,6 +1557,15 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		me: () => request<User>('GET', '/me'),
 		/** contracts/voice.yaml: the own channel #brain, newest first; `cursor` is `nextCursor` of the previous page. */
 		brainMessages: (cursor?: string | null) => request<ChannelMessagePage>('GET', `/channels/brain/messages${query({ limit: 50, cursor })}`),
+		/** contracts/voice.yaml 1.6.0, Fragen klären per Gespräch (card C40D42B2). */
+		startConversation: (focus?: PhoneFocus) => request<PhoneConversation>('POST', '/voice/conversations', { client: 'pwa', network: 'web', ...(focus ? { focus } : {}) }),
+		/** Right, key, monthly amount and Mac state for the entry "Mit dem Brain sprechen" (card 18ADA170). */
+		voiceConversationSettings: () => request<PhoneSettings>('GET', '/me/voice-conversation'),
+		conversationPropose: (id: string, kind: string, itemID: string, body: { option?: string; text?: string }) =>
+			request<{ confirm: string }>('POST', `/voice/conversations/${id}/agenda/${kind}/${itemID}/propose`, body),
+		conversationConfirm: (id: string, kind: string, itemID: string) =>
+			request<{ answer: string }>('POST', `/voice/conversations/${id}/agenda/${kind}/${itemID}/confirm`, {}),
+		endConversation: (id: string, reason: string) => request<PhoneConversation>('POST', `/voice/conversations/${id}/end`, { reason }),
 		registerBegin: (token: string, displayName: string) =>
 			request<{ challengeID: string; options: CreationOptionsJSON }>('POST', '/auth/register/begin', {
 				token,
@@ -1319,7 +1608,6 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 			),
 
 		// Per-account project state (contracts/project-state.yaml)
-		listFavorites: () => request<{ items: { projectID: string; position: number }[] }>('GET', '/me/favorites'),
 		putFavorite: (projectID: string, index?: number) =>
 			request<{ items: { projectID: string; position: number }[] }>(
 				'PUT',
@@ -1342,12 +1630,46 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 				undefined,
 				idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined
 			),
-		updateProjectComment: (c: ProjectComment, body: string) =>
-			request<ProjectComment>('PATCH', `/projects/${c.projectID}/comments/${c.id}`, { body, version: c.version }),
-		deleteProjectComment: (c: ProjectComment) =>
-			request<void>('DELETE', `/projects/${c.projectID}/comments/${c.id}`, { version: c.version }),
+		chatThreads: (projectID: string, unreadOnly = false) =>
+			request<ChatThreads>('GET', `/projects/${projectID}/chat/threads${unreadOnly ? '?unreadOnly=true' : ''}`),
+		/** Sets the read state of the own account to now; the key (`project`, `task:<id>`) keeps its colon. */
+		markChatRead: (projectID: string, key: string) =>
+			request<void>('POST', `/projects/${projectID}/chat/threads/${encodeURIComponent(key).replaceAll('%3A', ':')}/read`),
+		projectNotifications: () => request<{ projects: ProjectNotify[] }>('GET', '/me/project-notifications'),
+		/**
+		 * `background`: a read the first screen does not wait for (the chip in the project header). It does not count as an
+		 * outstanding request, so `whenQuiet` waiters (deferred reads, live refresh) do not start later because of it.
+		 */
+		projectNotify: (projectID: string, opts?: { background?: boolean }) =>
+			opts?.background ? sendNow<ProjectNotify>('GET', `/projects/${projectID}/notifications`) : request<ProjectNotify>('GET', `/projects/${projectID}/notifications`),
+		setProjectNotify: (projectID: string, body: ProjectNotifyBody) => request<ProjectNotify>('PUT', `/projects/${projectID}/notifications`, body),
+		/** Deletes the own choice; the inherited one (or the account setting) applies again. */
+		resetProjectNotify: (projectID: string) => request<ProjectNotify>('DELETE', `/projects/${projectID}/notifications`),
+		chatRoleRequest: (projectID: string) => request<{ role?: ChatRoleAsk | null }>('GET', `/projects/${projectID}/chat/role-request`),
+		requestChatRole: (projectID: string, role: ChatRoleAsk) => request<{ role?: ChatRoleAsk | null }>('POST', `/projects/${projectID}/chat/role-request`, { role }),
+		roleAsks: () => request<RoleAsk[]>('GET', '/me/role-requests'),
+		declineRoleAsk: (projectID: string, userID: string) => request<void>('DELETE', `/projects/${projectID}/role-requests/${userID}`),
+		chatUnread: () => request<ChatUnread>('GET', '/me/chat/unread'),
+		// Assistant in the sidebar (spec 10b): own conversations, questions to the runner, access requests.
+		assistantChatStatus: () => request<AssistantChatStatus>('GET', '/assistant/status'),
+		requestAssistantAccess: () => request<{ requested: boolean }>('POST', '/assistant/access-requests', {}),
+		assistantConversations: () => request<AssistantConversationSummary[]>('GET', '/assistant/conversations'),
+		assistantConversation: (id: string) => request<AssistantConversationDetail>('GET', `/assistant/conversations/${id}`),
+		deleteAssistantConversation: (id: string) => request<void>('DELETE', `/assistant/conversations/${id}`),
+		sendAssistantMessage: (body: AssistantSendBody) => request<{ conversationID: string; message: AssistantChatMessage }>('POST', '/assistant/messages', body),
+		withdrawAssistantMessage: (id: string) => request<AssistantChatMessage>('POST', `/assistant/messages/${id}/withdraw`, {}),
+		retryAssistantMessage: (id: string) => request<AssistantChatMessage>('POST', `/assistant/messages/${id}/retry`, {}),
+		assistantAction: (id: string, verb: 'send' | 'discard' | 'withdraw', text?: string) =>
+			request<AssistantChatMessage>('POST', `/assistant/messages/${id}/action/${verb}`, text === undefined ? {} : { text }),
+		assistantActionTarget: (id: string, taskID: string) => request<AssistantChatMessage>('POST', `/assistant/messages/${id}/action/target`, { taskID }),
+		assistantAdmin: () => request<AssistantAdminOverview>('GET', '/admin/assistant-access'),
+		grantAssistantAccount: (userID: string) => request<unknown>('PUT', `/admin/assistant-access/accounts/${userID}`, {}),
+		revokeAssistantAccount: (userID: string) => request<void>('DELETE', `/admin/assistant-access/accounts/${userID}`),
+		shareAssistantRunner: (deviceID: string, shared: boolean) =>
+			request<unknown>(shared ? 'PUT' : 'DELETE', `/admin/assistant-access/runners/${deviceID}`, shared ? {} : undefined),
+		decideAssistantRequest: (id: string, approve: boolean) => request<unknown>('POST', `/admin/assistant-access/requests/${id}/decide`, { approve }),
 		forYou: (params: { cursor?: string | null; limit?: number; projectID?: string; mode?: string } = {}) =>
-			request<ForYouPage>('GET', `/feed${query(params)}`),
+			request<ForYouPage>('GET', `/feed${query({ ...params, bundled: 'true' })}`),
 		actionRequest: (id: string) => request<ActionRequest>('GET', `/action-requests/${id}`),
 		/** Card 5DE65616: pending connection requests of the brain in "Verbundene Apps". */
 		listActionRequests: (state?: ActionRequest['state']) => request<ActionRequest[]>('GET', `/action-requests${state ? `?state=${state}` : ''}`),
@@ -1355,6 +1677,8 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		confirmActionRequest: (id: string, dropProjectIDs: string[] = []) =>
 			request<ActionRequest>('POST', `/action-requests/${id}/confirm`, dropProjectIDs.length ? { dropProjectIDs } : undefined),
 		rejectActionRequest: (id: string) => request<ActionRequest>('POST', `/action-requests/${id}/reject`),
+		/** Card E0BAE513: one tap decides a bundle of deletion requests. */
+		decideActionRequests: (decision: Decision, ids: string[]) => request<{ results: DecisionResult[] }>('POST', '/action-requests/decide', { decision, ids }),
 		performAction: (method: string, path: string, body: unknown) => request<unknown>(method, path, body),
 		/** contracts/usage.yaml; `until` is the browser's local calendar date. */
 		usageSummary: (days: UsageDays, until: string) => request<UsageSummary>('GET', `/usage/summary?days=${days}&until=${until}`),
@@ -1365,6 +1689,9 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 			request<OverviewNow>('GET', `/overview/now${query({ compact: opts.compact ? 'true' : undefined, limit: opts.compact ? opts.limit : undefined })}`),
 		/** Last snapshot of the Brain's seats; `snapshot` is null before the first report. */
 		seats: () => request<SeatsResponse>('GET', '/seats'),
+		/** Hands one card to the own instant seat (replaces an earlier one). */
+		assignInstantSeat: (taskID: string) => request<{ instant: SeatInstant | null }>('PUT', '/seats/instant', { taskID }),
+		withdrawInstantSeat: () => request<{ instant: SeatInstant | null }>('DELETE', '/seats/instant'),
 		/** Wish for one queue entry (owner only): start on the instant seat or move to the front; the answer is the new snapshot. */
 		seatsWish: (entryID: string, action: QueueWish) =>
 			request<SeatsSnapshot>('POST', `/seats/queue/${encodeURIComponent(entryID)}/wish`, { action }),
@@ -1404,6 +1731,8 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		revokeDevice: (id: string) => request<void>('DELETE', `/agents/devices/${id}`),
 		createBinding: (b: { projectID: string; deviceID: string; repositoryKey: string; label: string }) =>
 			request<RunnerBinding>('POST', '/agents/bindings', b),
+		/** Revokes one project binding; the device and its other bindings stay (card 54374037). */
+		revokeBinding: (id: string) => request<void>('DELETE', `/agents/bindings/${id}`),
 		releaseJob: (j: { id: string; taskID: string; bindingID: string; taskRevision: number; mode: 'clarify' | 'implement'; scope: string }) =>
 			request<AgentJob>('POST', '/agents/jobs', j),
 		jobDetail: (id: string) => request<JobDetail>('GET', `/agents/jobs/${id}`),
@@ -1429,9 +1758,7 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 			request<PlanningTask>('PUT', `/planning/tasks/${taskID}`, data),
 		board: (projectID: string, status: TaskStatus) =>
 			request<PlanningTask[]>('GET', `/planning/board${query({ projectID, status })}`),
-		reorderBoard: (projectID: string, status: TaskStatus, taskIDs: string[]) =>
-			request<void>('PUT', '/planning/board/reorder', { projectID, status, taskIDs }),
-		today: (timeZone: string) => request<PlanningTask[]>('GET', `/planning/today${query({ timeZone })}`),
+		today: (timeZone: string) => request<PlanningTask[]>('GET', `/planning/today${query({ timeZone, includeOverdue: 'true' })}`),
 		upcoming: (timeZone: string) => request<PlanningTask[]>('GET', `/planning/upcoming${query({ timeZone })}`),
 		upNext: (timeZone: string) => request<PlanningTask[]>('GET', `/planning/up-next${query({ timeZone })}`),
 		schedule: (from: string, to: string, projectID?: string) =>
@@ -1463,11 +1790,11 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 			request<void>('DELETE', `/planning/milestones/${milestoneID}/tasks/${taskID}`),
 
 		// Discovery (contracts/discovery.yaml)
-		search: (criteria: Criteria, cursor?: string | null) =>
+		/** `sort: 'recent'`: tasks only, last changed first, one page without a cursor. */
+		search: (criteria: Criteria & { sort?: 'recent' }, cursor?: string | null) =>
 			request<Page<SearchHit>>('GET', `/search${query({ ...criteria, cursor })}`),
 		listLabels: (cursor?: string | null) => request<Page<Label>>('GET', `/labels${query({ cursor, limit: 100 })}`),
 		createLabel: (name: string) => request<Label>('POST', '/labels', { name }),
-		renameLabel: (l: Label, name: string) => request<Label>('PATCH', `/labels/${l.id}`, { name, version: l.version }),
 		deleteLabel: (id: string) => request<void>('DELETE', `/labels/${id}`),
 		listFilters: (cursor?: string | null) =>
 			request<Page<SavedFilter>>('GET', `/filters${query({ cursor, limit: 100 })}`),
@@ -1495,6 +1822,9 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 			request<Comment>('POST', `/tasks/${taskID}/comments`, { body, ...(thread && thread !== 'task' ? thread : {}) }),
 		updateComment: (c: Comment, body: string) =>
 			request<Comment>('PATCH', `/tasks/${c.taskID}/comments/${c.id}`, { body, version: c.version }),
+		reactToComment: (c: Comment, kind: ReactionKind, note?: string) =>
+			request<Reaction[]>('PUT', `/tasks/${c.taskID}/comments/${c.id}/reactions/${kind}`, note ? { note } : undefined),
+		removeReaction: (c: Comment, kind: ReactionKind) => request<Reaction[]>('DELETE', `/tasks/${c.taskID}/comments/${c.id}/reactions/${kind}`),
 		deleteComment: (c: Comment) =>
 			request<void>('DELETE', `/tasks/${c.taskID}/comments/${c.id}`, { version: c.version }),
 		listCriteria: (taskID: string) => request<Criterion[]>('GET', `/tasks/${taskID}/acceptance-criteria`),
@@ -1560,6 +1890,9 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		completeAttachment: (id: string, thread?: { questionID?: string; reviewID?: string }) =>
 			request<Attachment>('POST', `/attachments/${id}/complete`, thread ?? {}),
 		abortAttachment: (id: string) => request<void>('DELETE', `/attachments/${id}`),
+		/** Marks a completed file superseded (greyed out and folded) or valid again. */
+		setAttachmentSuperseded: (id: string, superseded: boolean) =>
+			request<Attachment>('POST', `/attachments/${id}/superseded`, { superseded }),
 		attachmentPreviewURL: (id: string) => `${base}/attachments/${id}/preview`,
 		attachmentDownloadURL: (id: string) => `${base}/attachments/${id}/download`,
 
@@ -1628,14 +1961,11 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		continuePipelineExecution: (taskID: string, { planVersion }: ContinueInput) =>
 			request<TaskPipeline>('POST', `/tasks/${taskID}/pipeline/execution/continue`, { planVersion }),
 		stopPipelineExecution: (taskID: string) => request<TaskPipeline>('POST', `/tasks/${taskID}/pipeline/execution/stop`, {}),
-		setPipelineStep: (taskID: string, step: PipelineStepName, body: { state: string; note?: string; planVersion?: number }) =>
-			request<TaskPipeline>('PUT', `/tasks/${taskID}/pipeline/steps/${step}`, body),
 		pipelineSettings: (projectID: string) => request<PipelineSettings>('GET', `/projects/${projectID}/pipeline-settings`),
 		updatePipelineSettings: (projectID: string, body: SettingsPatch & { revision: number }) =>
 			request<PipelineSettings>('PATCH', `/projects/${projectID}/pipeline-settings`, body),
 		setTaskStructure: (taskID: string, body: { kind?: string; parentTaskID?: string | null }) => request<unknown>('PUT', `/tasks/${taskID}/structure`, body),
 		projectStructure: (projectID: string) => request<ProjectStructure>('GET', `/projects/${projectID}/structure`),
-		getAgentBrief: (projectID: string) => request<AgentBrief>('GET', `/projects/${projectID}/agent-brief`),
 		putAgentBrief: (projectID: string, text: string, version: number) =>
 			request<AgentBrief>('PUT', `/projects/${projectID}/agent-brief`, { text, version }),
 
@@ -1705,8 +2035,6 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		allowAccessRequest: (id: string) => request<void>('POST', `/connection-access-requests/${id}/allow`, {}),
 		ignoreAccessRequest: (id: string) => request<void>('POST', `/connection-access-requests/${id}/ignore`, {}),
 		revokeOAuthGrant: (id: string) => request<void>('DELETE', `/oauth/grants/${id}`),
-		/** Replaces the projects of an existing connection (authorise and deauthorise afterwards); effective immediately. */
-		setOAuthGrantProjects: (id: string, projectIDs: string[]) => request<OAuthGrant>('PUT', `/oauth/grants/${id}/projects`, { project_ids: projectIDs }),
 		/** ADR 0037: explicit projects plus the rule; a plain list is sent without `selection` (replaces a rule). */
 		setOAuthGrantSelection: (id: string, sel: Selection) => {
 			const body = selectionBody(sel);
@@ -1728,10 +2056,10 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		// Brain mandates (contracts/connections.yaml 1.2.0, ADR 0032 addendum): one per connection; person session only, OAuth tokens get 401.
 		/** One entry per connection that ever got a mandate, newest first. After a revocation the entry stays, with `active: false`. */
 		listBrainMandates: async () => (await request<{ mandates: BrainMandate[] }>('GET', '/settings/brain-mandate')).mandates,
-		/** Gives or overwrites the mandate of that connection only (400 invalid_projects, 404 unknown grant/project, 409 grant_revoked). */
-		putBrainMandate: (grantID: string, projectIDs: string[]) => request<BrainMandate>('PUT', '/settings/brain-mandate', { grantID, projectIDs }),
 		/** ADR 0037: mandate with a rule (groups, "all except"). */
-		putBrainMandateSelection: (grantID: string, sel: Selection) => request<BrainMandate>('PUT', '/settings/brain-mandate', { grantID, ...selectionBody(sel) }),
+		/** `autoIncludeNewProjects` (card 23CF1A21): omitted = the stored switch stays. */
+		putBrainMandateSelection: (grantID: string, sel: Selection, autoIncludeNewProjects?: boolean) =>
+			request<BrainMandate>('PUT', '/settings/brain-mandate', { grantID, ...selectionBody(sel), ...(autoIncludeNewProjects === undefined ? {} : { autoIncludeNewProjects }) }),
 		/** Revokes the mandate of one connection at once; the others stay. Idempotent. */
 		revokeBrainMandate: (grantID: string) => request<void>('DELETE', `/settings/brain-mandate/${encodeURIComponent(grantID)}`),
 		/** Decisions made under the mandate, newest first (at most 200). */
@@ -1790,7 +2118,7 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		deployDiff: (targetID: string, body: { serverPath: string; repository?: string; ref?: string }) =>
 			request<DeployDiffResult>('POST', `/deploy-targets/${encodeURIComponent(targetID)}/diff`, body),
 		/** Opens a pull request that takes the server state of these repo paths into the repository ("← holen"). */
-		deployPullRequest: (targetID: string, body: { paths: string[]; repository?: string }) =>
+		deployPullRequest: (targetID: string, body: { paths: string[]; repository?: string; blocks?: DeployPartialUpload[]; baseCommit?: string }) =>
 			request<DeployPullRequestResult>('POST', `/deploy-targets/${encodeURIComponent(targetID)}/pull-request`, body),
 		deployPlans: (targetID: string) => request<{ items: DeployPlan[] }>('GET', `/deploy-targets/${encodeURIComponent(targetID)}/plans`),
 		requestDeployPlan: (id: string) => request<DeployPlan>('POST', `/deploy-plans/${encodeURIComponent(id)}/request`, {}),

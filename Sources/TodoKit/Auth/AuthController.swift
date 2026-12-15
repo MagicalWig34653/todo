@@ -130,8 +130,7 @@ struct AuthController: RouteCollection {
 
     @Sendable func registerBegin(_ req: Request) async throws -> RegisterBeginResponse {
         let body = try req.content.decode(RegisterBeginRequest.self)
-        let name = body.displayName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty, name.count <= 100 else { throw Abort(.badRequest, reason: "invalid_display_name") }
+        let name = try boundedText(body.displayName, max: 100, reason: "invalid_display_name")
 
         var invitationID: UUID?
         if try await bootstrapOpen(req.db) {
@@ -205,6 +204,8 @@ struct AuthController: RouteCollection {
                 throw Abort(.forbidden, reason: "invalid_token")
             }
             do { try await user.save(on: db) } catch { throw Abort(.conflict, reason: "bootstrap_closed") }
+            // The assistant is a list (Verwaltung); on a fresh installation the first account starts it, like the migration does.
+            if first { try await AssistantAccess(userID: userID).save(on: db) }
             try await PasskeyCredential(
                 userID: userID, credentialID: body.credential.rawID.base64URLEncodedString().asString(),
                 publicKey: credential.publicKey.base64URLEncodedString().asString(),

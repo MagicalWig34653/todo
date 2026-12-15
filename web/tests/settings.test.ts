@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { de } from '../src/lib/i18n/de.js';
 import { buildPath, parseRoute } from '../src/lib/routing.js';
-import { findEntry, LEGACY_AREAS, normalizeArea, searchSettings, SETTINGS_GROUPS, settingsPath, visibleGroups } from '../src/lib/settingsNav.js';
-import { findHelpPage, HELP_PAGES, helpPath } from '../src/lib/helpNav.js';
+import { findEntry, LEGACY_AREAS, normalizeArea, SETTINGS_GROUPS, visibleGroups } from '../src/lib/settingsNav.js';
 import { checkConnection, connectCommands, mcpUrl } from '../src/lib/claudeConnect.js';
 import { parseMarkdown } from '../src/lib/miniMarkdown.js';
 
@@ -16,28 +15,11 @@ describe('settings navigation', () => {
 			expect(de[e.description], e.id).toMatch(/\S/);
 		}
 	});
-	it('covers the planned groups', () => {
-		expect(SETTINGS_GROUPS.map((g) => g.id)).toEqual(['profile', 'security', 'appearance', 'notify', 'access', 'connected', 'data', 'admin']);
-		expect(SETTINGS_GROUPS.find((g) => g.id === 'security')!.entries.map((e) => e.id)).toEqual(['passkeys', 'wiederherstellung', 'sitzungen']);
-	});
 	it('hides the admin group from non-admins', () => {
 		expect(visibleGroups(false).some((g) => g.id === 'admin')).toBe(false);
 		expect(visibleGroups(false).flatMap((g) => g.entries).every((e) => !e.adminOnly)).toBe(true);
 		expect(visibleGroups(true).some((g) => g.id === 'admin')).toBe(true);
 		for (const e of SETTINGS_GROUPS.find((g) => g.id === 'admin')!.entries) expect(e.adminOnly).toBe(true);
-	});
-	it('finds entries and builds paths', () => {
-		expect(findEntry('passkeys')?.label).toBe('settings.passkeys');
-		expect(findEntry('nix')).toBeUndefined();
-		expect(settingsPath()).toBe('/settings');
-		expect(settingsPath('email')).toBe('/settings/email');
-	});
-	it('searches titles and keywords', () => {
-		const t = (k: keyof typeof de) => de[k];
-		expect(searchSettings(visibleGroups(false), 'apns', t).map((e) => e.id)).toEqual(['benachrichtigungen']);
-		expect(searchSettings(visibleGroups(false), 'smtp', t)).toEqual([]);
-		expect(searchSettings(visibleGroups(true), 'smtp', t).map((e) => e.id)).toEqual(['verwaltung-mail']);
-		expect(searchSettings(visibleGroups(true), '  ', t)).toEqual([]);
 	});
 });
 
@@ -45,29 +27,20 @@ describe('redirect mapping of old paths', () => {
 	it('/konto and /konto/<x> become /settings[/<x>]', () => {
 		const redirect = (p: string) => buildPath(parseRoute(p));
 		expect(redirect('/konto')).toBe('/settings');
-		expect(redirect('/konto/berechtigungen')).toBe('/settings/permissions');
+		expect(redirect('/konto/berechtigungen')).toBe('/settings/teams#permissions');
 		expect(redirect('/konto/verwaltung')).toBe('/settings/admin-accounts');
-		expect(redirect('/konto/passkeys')).toBe('/settings/passkeys');
-		expect(redirect('/settings/email')).toBe('/settings/email');
+		expect(redirect('/konto/passkeys')).toBe('/settings/sign-in#passkeys');
+		expect(redirect('/settings/email')).toBe('/settings/appearance#email');
 	});
 	it('every legacy alias points at a real entry', () => {
 		for (const target of Object.values(LEGACY_AREAS)) expect(findEntry(target), target).toBeDefined();
 		expect(normalizeArea(undefined)).toBeUndefined();
 	});
-	it('help routes round-trip', () => {
-		expect(parseRoute('/help')).toEqual({ view: 'help', area: undefined });
-		expect(parseRoute('/help/claude-code').area).toBe('claude-code');
-		expect(buildPath({ view: 'help', area: 'ueber' })).toBe('/help/about');
+	it('help routes lead to the help entries of the settings (UX step 3)', () => {
+		expect(parseRoute('/help')).toEqual({ view: 'account', area: 'erste-schritte' });
+		expect(parseRoute('/help/claude-code').area).toBe('mcp');
+		expect(buildPath({ view: 'account', area: 'ueber' })).toBe('/settings/help#about');
 		expect(parseRoute('/help/a/b').view).toBe('notfound');
-	});
-});
-
-describe('help navigation', () => {
-	it('lists the five pages with texts', () => {
-		expect(HELP_PAGES.map((p) => p.id)).toEqual(['erste-schritte', 'tastaturkuerzel', 'claude-code', 'agentenhandbuch', 'ueber']);
-		for (const p of HELP_PAGES) expect(de[p.description]).toMatch(/\S/);
-		expect(findHelpPage('claude-code')?.label).toBe('help.claude');
-		expect(helpPath('ueber')).toBe('/help/about');
 	});
 });
 

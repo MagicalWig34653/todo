@@ -3,7 +3,7 @@ import XCTest
 @testable import TodoKit
 
 /// Keeps `deploy/swarm/config-registry.tsv` (read by `deploy/swarm/settings.sh`) in sync with `SettingsRegistry.definitions`
-/// and checks that the hand-maintained `deploy/swarm/config-extra.tsv`, `stack.env.example` and the stack files agree.
+/// and checks that the hand-maintained `deploy/swarm/config-extra.tsv`, `.env.example` and the stack files agree.
 /// Regenerate the table with: UPDATE_CONFIG_TSV=1 swift test --filter SettingsRegistryTSV
 final class SettingsRegistryTSVTests: XCTestCase {
     static let columns = ["key", "group", "type", "default", "unit", "min", "max", "choices", "apply", "secret", "summary"]
@@ -111,17 +111,17 @@ final class SettingsRegistryTSVTests: XCTestCase {
         }
     }
 
-    /// Every variable of stack.env.example (active or commented) is known to settings.sh, and no secret value is active there.
+    /// Every variable of .env.example (active or commented) is known to settings.sh, and no secret value is active there.
     func testTemplateOnlyNamesKnownVariablesAndNoSecretValues() throws {
         let known = Set(try Self.rows(of: "config-registry.tsv").map { $0[0] } + Self.rows(of: "config-extra.tsv").map { $0[0] })
         let secrets = Set(try (Self.rows(of: "config-registry.tsv") + Self.rows(of: "config-extra.tsv")).filter { $0[9] == "1" }.map { $0[0] })
-        let text = try String(contentsOf: Self.swarmDirectory().appendingPathComponent("stack.env.example"), encoding: .utf8)
+        let text = try String(contentsOf: Self.swarmDirectory().appendingPathComponent("../../.env.example"), encoding: .utf8)
         let pattern = try NSRegularExpression(pattern: "^(#\\s?)?([A-Z][A-Z0-9_]*)=", options: [.anchorsMatchLines])
         let range = NSRange(text.startIndex..., in: text)
         var count = 0
         for m in pattern.matches(in: text, range: range) {
             let name = String(text[Range(m.range(at: 2), in: text)!]); count += 1
-            XCTAssertTrue(known.contains(name), "stack.env.example names \(name), which is in neither config-registry.tsv nor config-extra.tsv")
+            XCTAssertTrue(known.contains(name), ".env.example names \(name), which is in neither config-registry.tsv nor config-extra.tsv")
             if m.range(at: 1).location == NSNotFound { XCTAssertFalse(secrets.contains(name), "\(name) is a secret and must not be active in the template") }
         }
         XCTAssertGreaterThan(count, 10)

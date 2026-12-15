@@ -140,20 +140,15 @@ extension MCPController {
             }
         case "get_timeline":
             func optionalUUID(_ key: String) throws -> UUID? { a[key].isNull ? nil : try uuid(a[key]) }
-            func optionalString(_ key: String) throws -> String? {
-                if a[key].isNull { return nil }
-                guard let text = a[key].string else { throw Abort(.badRequest, reason: "invalid_\(key)") }
-                return text
-            }
             let count = try intArgument(a["limit"], reason: "invalid_limit")
             let allowed = Set(grant.effectiveProjects)
             if case .bool(true) = a["unscheduled"] {
                 return try .encoded(await service.timelineUnscheduled(projectID: optionalUUID("projectID"), groupID: optionalUUID("groupID"),
-                                                                     limit: count, cursor: optionalString("cursor"), allowedProjects: allowed))
+                                                                     limit: count, cursor: optionalString(a, "cursor"), allowedProjects: allowed))
             }
-            guard let from = try optionalString("from"), let to = try optionalString("to") else { throw Abort(.badRequest, reason: "invalid_window") }
-            return try .encoded(await service.timeline(TimelineQuery(from: from, to: to, timeZone: optionalString("timeZone") ?? "UTC",
-                projectID: optionalUUID("projectID"), groupID: optionalUUID("groupID"), limit: count, cursor: optionalString("cursor"), allowedProjects: allowed)))
+            guard let from = try optionalString(a, "from"), let to = try optionalString(a, "to") else { throw Abort(.badRequest, reason: "invalid_window") }
+            return try .encoded(await service.timeline(TimelineQuery(from: from, to: to, timeZone: optionalString(a, "timeZone") ?? "UTC",
+                projectID: optionalUUID("projectID"), groupID: optionalUUID("groupID"), limit: count, cursor: optionalString(a, "cursor"), allowedProjects: allowed)))
         case "delete_milestone":
             let id = try uuid(a["milestoneID"])
             _ = try await grantedMilestone(id, on: db, role: .edit)

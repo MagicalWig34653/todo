@@ -261,12 +261,6 @@ struct ProjectAccess {
 /// Shared write operations for projects and tasks. Callers (REST routes and the sync mutation endpoint) run them
 /// inside a transaction after `lockSharingGraph`; all permission checks live here so neither path can bypass them.
 enum PlanningOperations {
-    static func cleanName(_ raw: String, reason: String) throws -> String {
-        let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty, name.count <= 200 else { throw Abort(.badRequest, reason: reason) }
-        return name
-    }
-
     /// Project description: empty (after trimming) = none, at most 10 000 characters.
     static func cleanDescription(_ raw: String?) throws -> String? {
         guard let raw else { return nil }
@@ -275,15 +269,17 @@ enum PlanningOperations {
         return value.isEmpty ? nil : value
     }
 
-    static func createProject(user: User, db: any Database, id: UUID? = nil, body: CreateProjectRequest) async throws -> Project {
+    static func createProject(user: User, db: any Database, id: UUID? = nil, body: CreateProjectRequest, via: String = "in der App") async throws -> Project {
         let access = ProjectAccess(user: user, db: db)
         if let parent = body.parentID { _ = try await access.project(parent, role: .manage) }
         let project = Project(
-            ownerID: try user.requireID(), parentID: body.parentID, name: try cleanName(body.name, reason: "invalid_name"))
+            ownerID: try user.requireID(), parentID: body.parentID, name: try boundedText(body.name, reason: "invalid_name"))
         project.details = try cleanDescription(body.description)
         project.color = try body.color.flatMap(ColumnService.cleanColor)
         project.id = id
         try await project.save(on: db)
+        // Card 23CF1A21: mandates that switched on "new projects join" take it (callers hold the sharing graph).
+        try await BrainMandateService.autoInclude(project, via: via, on: db)
         return project
     }
 
@@ -292,7 +288,7 @@ enum PlanningOperations {
         try await lockRow(table: Project.schema, id: projectID, on: db)
         let project = try await access.project(projectID, role: .manage)
         guard project.version == body.version else { throw Abort(.conflict, reason: "version_conflict") }
-        if let name = body.name { project.name = try cleanName(name, reason: "invalid_name") }
+        if let name = body.name { project.name = try boundedText(name, reason: "invalid_name") }
         if let description = body.description { project.details = try cleanDescription(description) }
         if let color = body.color { project.color = try ColumnService.cleanColor(color) }
         if body.moveToRoot == true {
@@ -321,7 +317,7 @@ enum PlanningOperations {
         _ = try await ProjectAccess(user: user, db: db).project(body.projectID, role: .edit)
         let task = TodoTask(
             ownerID: try user.requireID(), projectID: body.projectID,
-            title: try cleanName(body.title, reason: "invalid_title"), details: body.description ?? "")
+            title: try boundedText(body.title, reason: "invalid_title"), details: body.description ?? "")
         task.id = id
         if let columnID = body.columnID {
             try await ColumnService(user: user, db: db).initialPlacement(for: task, columnID: columnID)
@@ -440,8 +436,7 @@ struct PlanningController: RouteCollection {
             // Claims of the readable tasks only; sign-of-life lookups are batched (ClaimLiveness).
             var claims: [UUID: Date?] = [:]
             let candidateIDs = try tasks.filter { $0.status == "in_progress" }.map { try $0.requireID() }
-            for start in stride(from: 0, to: candidateIDs.count, by: 400) {
-                let chunk = Array(candidateIDs[start..<min(start + 400, candidateIDs.count)])
+            for chunk in candidateIDs.chunked(into: 400) {
                 for wf in try await TaskWorkflow.query(on: db).filter(\.$id ~~ chunk).filter(\.$claimedByID != nil).all() { claims[try wf.requireID()] = wf.claimedAt }
             }
             let signs = try await ClaimLiveness.lastSignOfLife(claims: claims, on: db)
@@ -450,8 +445,7 @@ struct PlanningController: RouteCollection {
         }
         let ids = try tasks.map { try $0.requireID() }
         var planning: [UUID: TaskPlanning] = [:]
-        for start in stride(from: 0, to: ids.count, by: 400) {
-            let chunk = Array(ids[start..<min(start + 400, ids.count)])
+        for chunk in ids.chunked(into: 400) {
             for row in try await TaskPlanning.query(on: db).filter(\.$id ~~ chunk).all() { planning[try row.requireID()] = row }
         }
         return try tasks.map {

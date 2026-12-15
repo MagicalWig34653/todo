@@ -78,7 +78,7 @@
 		{#if panel === 'empty'}
 			<p class="text-muted-foreground text-xs" data-testid="system-status-empty">
 				{t('lage.none')} {t('lage.setup')}
-				<button type="button" class="text-ui-accent-ink min-h-9 underline underline-offset-2" data-testid="system-status-setup" onclick={() => navigate({ view: 'agents' })}>{t('lage.setupLink')}</button>
+				<button type="button" class="text-ui-accent-ink min-h-9 underline underline-offset-2" data-testid="system-status-setup" onclick={() => navigate({ view: 'account', area: 'agenten' })}>{t('lage.setupLink')}</button>
 			</p>
 		{:else if panel === 'error'}
 			<p class="text-muted-foreground text-xs" data-testid="system-status-error">{t('lage.error')}</p>

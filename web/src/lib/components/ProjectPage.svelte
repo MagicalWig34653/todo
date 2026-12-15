@@ -1,13 +1,15 @@
 <script lang="ts">
-	import { onDestroy, onMount } from 'svelte';
+	import { onDestroy, onMount, untrack } from 'svelte';
 	import { sameList, startLiveRefresh } from '#lib/liveRefresh.js';
-	import { api, type BoardResponse, type Project, type ProjectMode, type Task } from '#lib/api.js';
+	import { forgetView, rememberView, seenView, viewStamp } from '#lib/viewCache.js';
+	import { api, ApiError, type BoardResponse, type Project, type ProjectMode, type Task } from '#lib/api.js';
 	import type { DeployTarget } from '#lib/deploy.js';
 	import { type Display, type Grouping, type Sort } from '#lib/listLogic.js';
 	import { PROJECT_COLORS } from '#lib/boardLogic.js';
 	import { can, isOwner, missingRole, roleOf } from '#lib/access.js';
 	import RoleChip from './RoleChip.svelte';
 	import ShareButton from './ShareButton.svelte';
+	import ProjectNotifyButton from './ProjectNotifyButton.svelte';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { attempt, attemptLoad, notice } from '#lib/notice.svelte.js';
 	import type { ProjectSub } from '#lib/routing.js';
@@ -26,7 +28,8 @@
 	import CardSkeleton from './app/CardSkeleton.svelte';
 	import CommandCenter from './CommandCenter.svelte';
 	import MilestonesPanel from './MilestonesPanel.svelte';
-	import ProjectComments from './ProjectComments.svelte';
+	import ProjectChat from './ProjectChat.svelte';
+	import NewMark from './chat/NewMark.svelte';
 	import ProjectPipelineSettings from './ProjectPipelineSettings.svelte';
 	import ProjectGroupsDialog from './ProjectGroupsDialog.svelte';
 	import ProjectBoard from './ProjectBoard.svelte';
@@ -35,7 +38,6 @@
 	import TaskPanel from './TaskPanel.svelte';
 	import Columns3 from '@lucide/svelte/icons/columns-3';
 	import List from '@lucide/svelte/icons/list';
-	import MessageSquare from '@lucide/svelte/icons/message-square';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import Eye from '@lucide/svelte/icons/eye';
 	import Star from '@lucide/svelte/icons/star';
@@ -44,6 +46,8 @@
 	interface Props {
 		/** URL state (see routing.ts): sub path and open task, reported back through `onroute`. */
 		sub?: ProjectSub;
+		/** `?thread=` of the chat address: the conversation to open. */
+		thread?: string;
 		onroute?: (sub: ProjectSub | undefined) => void;
 		project: Project;
 		/** Names and ids of the ancestors, outermost first. */
@@ -51,9 +55,9 @@
 		onselect: (id: string) => void;
 		onshare: (p: Project) => void;
 	}
-	let { project, trail, onselect, onshare, sub, onroute }: Props = $props();
+	let { project, trail, onselect, onshare, sub, thread, onroute }: Props = $props();
 
-	/** `tasks` = list/board of the project, `overview` = command center of the project (ADR 0014), `deploy` = compare with the server (card E3A96243). */
+	/** `chat` = project chat and card conversations (card 1E22D7E9), `tasks` = list/board of the project, `overview` = command center of the project (ADR 0014), `deploy` = compare with the server (card E3A96243). */
 	let tab = $state<ProjectTab>('tasks');
 	const tabScope = () => ({ accountID: auth.user?.id, projectID: project.id });
 	function selectTab(next: ProjectTab) {
@@ -74,7 +78,8 @@
 	const projectKey = $derived(project.id);
 	$effect(() => {
 		void projectKey;
-		void workspace.refreshPrefs();
+		// Not again right after the cold start read them: that second answer cost two extra reads (card 73582398).
+		void workspace.refreshPrefs(5_000);
 	});
 	$effect(() => {
 		if (!management && tab === 'overview') tab = 'tasks';
@@ -115,7 +120,7 @@
 			void loadDeployTargets();
 		}
 	});
-	const tabs = $derived((['tasks', ...(management ? ['overview'] : []), 'deploy'] as ProjectTab[]));
+	const tabs = $derived((['tasks', ...(management ? ['overview'] : []), 'chat', 'deploy'] as ProjectTab[]));
 
 	// ---- data -------------------------------------------------------------------------------------------------
 	let tasks = $state<Task[]>([]);
@@ -133,13 +138,31 @@
 		const my = ++seq;
 		const id = project.id;
 		const withLabels = wantLabels();
-		const [ts, b] = await Promise.all([api.listTasks(id, withLabels), api.projectBoard(id)]);
+		const stamp = viewStamp();
+		let ts: Task[], b: BoardResponse;
+		try {
+			[ts, b] = await Promise.all([api.listTasks(id, withLabels), api.projectBoard(id)]);
+		} catch (e) {
+			// Access is gone: what was kept from the last visit must not stay on screen.
+			if (my === seq && e instanceof ApiError && (e.status === 403 || e.status === 404)) {
+				forgetView(`project:${id}`);
+				tasks = [];
+				board = null;
+				loaded = false;
+			}
+			throw e;
+		}
 		if (my !== seq) return;
 		tasks = ts;
 		board = b;
 		labelsByTask = withLabels ? labelsOf(ts) : {};
 		loaded = true;
+		keep(id, stamp);
 	}
+	type Shown = { tasks: Task[]; board: BoardResponse; labelsByTask: Record<string, string[]> };
+	const keep = (id: string, stamp: number) => {
+		if (board) rememberView(`project:${id}`, { tasks, board, labelsByTask } satisfies Shown, stamp);
+	};
 
 	/** Live refresh: refetch silently and replace only what changed (no label reload, no flicker, scroll position stays). */
 	async function refreshQuiet() {
@@ -148,6 +171,7 @@
 		const id = project.id;
 		const was = tasks;
 		const withLabels = wantLabels();
+		const stamp = viewStamp();
 		const [ts, b] = await Promise.all([api.listTasks(id, withLabels), api.projectBoard(id)]);
 		if (my !== seq || id !== project.id || tasks !== was) return;
 		if (!sameList(tasks, ts)) {
@@ -155,6 +179,7 @@
 			labelsByTask = withLabels ? labelsOf(ts) : {};
 		}
 		if (JSON.stringify(board) !== JSON.stringify(b)) board = b;
+		keep(id, stamp);
 	}
 	onMount(() => startLiveRefresh(refreshQuiet, { guardEditing: true }));
 	$effect(() => {
@@ -162,17 +187,19 @@
 		void ui.changeTick;
 		void viewMode;
 		// Also runs when data changed behind an open card: a reload must not remove the message of that action (card B48A82D3).
-		attemptLoad(reload).then((ok) => (loadFailed = !ok && !loaded));
+		// Untracked: `reload` reads the display prefs, and a re-read of the same prefs must not load the cards a second time.
+		untrack(() => attemptLoad(reload)).then((ok) => (loadFailed = !ok && !loaded));
 	});
 	$effect(() => {
-		// A different project: start from a clean state (no flash of the previous project's tasks).
-		void projectKey;
+		// A different project: its own last answer if it was seen before (`viewCache`, card 0923C344), otherwise a clean state
+		// (never the previous project's tasks). The load above replaces it.
+		const seen = seenView<Shown>(`project:${projectKey}`);
 		notice.clear();
-		loaded = false;
+		loaded = !!seen;
 		loadFailed = false;
-		tasks = [];
-		board = null;
-		labelsByTask = {};
+		tasks = seen?.tasks ?? [];
+		board = seen?.board ?? null;
+		labelsByTask = seen?.labelsByTask ?? {};
 		editingTitle = false;
 		setOnlyMine(false);
 	});
@@ -256,28 +283,26 @@
 
 	// ---- dialogs ----------------------------------------------------------------------------------------------
 	let milestonesOpen = $state(false);
-	let commentsOpen = $state(false);
 	/** Pipeline settings of the project (card B926E7D8); route `/project/<id>/pipeline`. */
 	let pipelineOpen = $state(false);
 	/** Deploy targets and read-only sync view (card 354ADE12); route `/project/<id>/deploy`. */
 	let deployOpen = $state(false);
 	let colorOpen = $state(false);
 	let groupsOpen = $state(false);
-	// ---- URL state: /project/<id>/<list|board|overview|comments> (cards open in the card window, ?card=) -------------------------------------
+	// ---- URL state: /project/<id>/<list|board|overview|chat> (cards open in the card window, ?card=) -------------------------------------
 	let routeApplied = $state(false);
 	$effect(() => {
 		if (routeApplied || !workspace.prefsLoaded) return;
 		routeApplied = true;
 		tab = initialProjectTab(tabScope(), management, sub);
-		if (sub === 'comments') commentsOpen = true;
-		else if (sub === 'pipeline') pipelineOpen = true;
+		if (sub === 'pipeline') pipelineOpen = true;
 		else if (sub === 'deploy') tab = 'deploy';
 		else if (sub === 'graph') graphOpen = true;
 		else if ((sub === 'board' || sub === 'list') && (sub === 'board') !== (display.view === 'board')) setDisplay({ view: sub === 'board' ? 'board' : 'list' });
 	});
 	$effect(() => {
 		if (!routeApplied) return;
-		const current: ProjectSub = commentsOpen ? 'comments' : pipelineOpen ? 'pipeline' : deployOpen || tab === 'deploy' ? 'deploy' : graphOpen && !(management && tab === 'overview') ? 'graph' : tab === 'overview' ? 'overview' : display.view === 'board' ? 'board' : 'list';
+		const current: ProjectSub = tab === 'chat' ? 'chat' : pipelineOpen ? 'pipeline' : deployOpen || tab === 'deploy' ? 'deploy' : graphOpen && !(management && tab === 'overview') ? 'graph' : tab === 'overview' ? 'overview' : display.view === 'board' ? 'board' : 'list';
 		onroute?.(current);
 	});
 	const fav = $derived(!!project.isFavorite);
@@ -377,9 +402,6 @@
 				</div>
 			{/snippet}
 		</Popover>
-		<Button variant="ghost" size="icon-sm" aria-label={t('project.comments')} data-testid="project-comments-open" onclick={() => (commentsOpen = true)}>
-			<MessageSquare aria-hidden="true" />
-		</Button>
 		<Popover label={t('project.more')} align="end" class="hover:bg-muted inline-flex size-8 items-center justify-center rounded-lg" testid="project-more">
 			{#snippet trigger()}<Ellipsis class="size-4" aria-hidden="true" />{/snippet}
 			{#snippet children(close)}
@@ -436,6 +458,7 @@
 		<div class="mt-2 flex flex-wrap items-center gap-2" data-testid="project-access">
 			<ShareButton {project} onshare={onshare} />
 			<RoleChip {project} />
+			<ProjectNotifyButton projectID={project.id} name={project.name} />
 		</div>
 	</header>
 
@@ -463,15 +486,18 @@
 				]}
 				onclick={() => selectTab(id)}
 			>
-				{t(id === 'tasks' ? 'cc.tab.tasks' : id === 'overview' ? 'cc.tab.overview' : 'cc.tab.deploy')}
+				{t(id === 'tasks' ? 'cc.tab.tasks' : id === 'overview' ? 'cc.tab.overview' : id === 'chat' ? 'chat.tab' : 'cc.tab.deploy')}
+					{#if id === 'chat'}<NewMark class="ml-1.5" count={workspace.chatUnreadOf(project.id)} testid="project-chat-tab-new" />{/if}
 			</button>
 		{/each}
 	</div>
 	{/if}
 
-	{#key `${tab === 'deploy' ? 'deploy' : management && tab === 'overview' ? 'overview' : graphOpen ? 'graph' : display.view}`}
+	{#key `${tab === 'deploy' ? 'deploy' : tab === 'chat' ? 'chat' : management && tab === 'overview' ? 'overview' : graphOpen ? 'graph' : display.view}`}
 	<div class="motion-view" data-testid="project-content">
-	{#if tab === 'deploy'}
+	{#if tab === 'chat'}
+			<ProjectChat {project} {thread} />
+		{:else if tab === 'deploy'}
 		{#await import('./deploy/DeployTab.svelte') then m}<m.default targets={deployTargets} projectName={project.name} targetsFailed={deployTargetsFailed} onretry={loadDeployTargets} bind:historyTarget={deployHistoryTarget} onmanage={() => { createDeployTarget = deployTargets?.length === 0; deployOpen = true; }} canEdit={can(role, 'editTask')} canDeploy={can(role, 'deploy')} canManage={canEditProject} />{/await}
 	{:else if management && tab === 'overview'}
 		<CommandCenter projectID={project.id} />
@@ -490,9 +516,6 @@
 	{/key}
 </div>
 
-<Dialog bind:open={commentsOpen} title={t('project.commentsTitle', { name: project.name })} class="max-w-xl" testid="project-comments-dialog">
-	<ProjectComments {project} />
-</Dialog>
 <Dialog bind:open={pipelineOpen} title={t('pipeline.settings.title')} class="max-w-2xl" testid="pipeline-settings-dialog">
 	<ProjectPipelineSettings {project} />
 </Dialog>
