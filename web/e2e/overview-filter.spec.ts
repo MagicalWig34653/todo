@@ -280,7 +280,10 @@ test('saved filters: save, apply, delete', async () => {
 	await select('Zuständig').selectOption({ label: 'Mir' });
 	await bar().getByTestId('of-saved').click();
 	// Responsibility cannot be stored on the server yet: the dialog says so
-	await expect(anna.getByTestId('of-save-note')).toContainText('Zuständigkeit');
+	await expect(anna.getByTestId('of-save-note')).toContainText('Nicht mitgespeichert: Zuständigkeit');
+	await expect(anna.getByTestId('of-save-note')).not.toContainText(/Server|Link/);
+	await expect(anna.getByText('für alle Projekte')).toBeVisible();
+	await expect(anna.getByText(/ohne Projekt/)).toHaveCount(0);
 	await anna.getByLabel('Name des Filters').fill('Backend offen');
 	await anna.getByRole('button', { name: 'Aktuellen Filter speichern' }).click();
 	await expect(anna.getByTestId('of-saved-item').filter({ hasText: 'Backend offen' })).toBeVisible();
@@ -533,7 +536,7 @@ test('pictures: filters set, light and dark, phone and desktop', async () => {
 		await expectCards(CARDS.invoice);
 		for (const scheme of ['light', 'dark'] as const) {
 			await anna.emulateMedia({ colorScheme: scheme });
-			await bar().evaluate((el) => { el.scrollIntoView({ block: 'start' }); window.scrollBy(0, -76); });
+			await anna.evaluate(() => window.scrollTo(0, 0));
 			await waitForStableVisuals(anna);
 			await anna.screenshot({ animations: 'disabled', path: join(shots!, `ueberblick-filter-${device}-${scheme}.png`) });
 		}
@@ -541,9 +544,11 @@ test('pictures: filters set, light and dark, phone and desktop', async () => {
 		await select('Zuständig').selectOption({ label: 'Mir' });
 		await bar().getByRole('searchbox').fill('zzz');
 		await expect(anna.getByTestId('of-empty')).toBeVisible();
+		// Tall phone window: project, tab, menus and the empty message on one picture
+		if (device === 'handy') await anna.setViewportSize({ width: 390, height: 1300 });
 		for (const scheme of ['light', 'dark'] as const) {
 			await anna.emulateMedia({ colorScheme: scheme });
-			await bar().evaluate((el) => { el.scrollIntoView({ block: 'start' }); window.scrollBy(0, -76); });
+			await anna.evaluate(() => window.scrollTo(0, 0));
 			await waitForStableVisuals(anna);
 			await anna.screenshot({ animations: 'disabled', path: join(shots!, `ueberblick-filter-leer-${device}-${scheme}.png`) });
 		}

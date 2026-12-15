@@ -162,3 +162,21 @@ describe('overview filter: what needs extra data', () => {
 		expect(detailKinds(f({ who: { kind: 'agent', name: 'a' }, status: 'open' }))).toEqual([]);
 	});
 });
+
+describe('overview filter: large project', () => {
+	// Measurement for the finding "no noticeable wait in a big project" (card 5483B935): 5000 loaded cards, all six dimensions at once, 20 rounds.
+	it('filters 5000 cards with every dimension set in well under a frame budget per round', () => {
+		const cards = Array.from({ length: 5000 }, (_, i) =>
+			facts({ taskID: `t${i}`, assigneeID: i % 3 ? ME : OTHER, status: i % 2 ? 'open' : 'in_progress', labelIDs: new Set([`l${i % 7}`]), due: at(1 + (i % 28), 9), text: [`Karte ${i} Überblick`, `Beschreibung mit Passkey ${i}`, 'Projekt'] })
+		);
+		const milestone = new Set(cards.filter((_, i) => i % 5 !== 0).map((c) => c.taskID));
+		const filter = f({ who: { kind: 'me' }, status: 'open', labelID: 'l3', milestoneID: 'm', due: 'overdue', text: 'uberblick' });
+		const started = performance.now();
+		let found = 0;
+		for (let round = 0; round < 20; round++) found = cards.filter((c) => matches(filter, c, { me: ME, milestoneTasks: milestone, now: NOW })).length;
+		const perRound = (performance.now() - started) / 20;
+		console.log(`overview filter: 5000 cards, ${found} hits, ${perRound.toFixed(2)} ms per round`);
+		expect(found).toBeGreaterThan(0);
+		expect(perRound).toBeLessThan(50);
+	});
+});
