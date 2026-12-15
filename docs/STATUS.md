@@ -9,9 +9,9 @@
   - Verweigert wird es, wenn ein Agent nach der Antwort schon gehandelt hat (`already_acted_on`), nach 30 s, bei Runner-Fragen und bei Antworten unter Brain-Vollmacht (die haben ihr eigenes Rückgängig).
   - PWA: ein gemeinsamer Stapel (`undoStack`) und ein Toast (`UndoToast`, im Karten-Fenster ein eigener); Review-Entscheidungen (5 min) laufen im selben Stapel.
   - Cmd+Z (Mac) bzw. Strg+Z nimmt die letzte Aktion zurück, nicht in Textfeldern; dort bleibt das Rückgängig des Browsers. Cmd+Shift+Z (Wiederholen) ist nicht gebaut.
-- **Aktionsliste ja/nein/wie:** als Kommentar an der Karte `0261A61C`. Gebaut sind Fragen und Review-Entscheidungen; Verschieben, Felder, Zuweisung u. a. gehen mit derselben Mechanik (`offer` mit Gegenaufruf) und sind der nächste Schritt. Löschen ist hart (kein Papierkorb), dafür braucht es erst Soft-Delete.
+- **Aktionsliste ja/nein/wie:** als Kommentar an der Karte `0261A61C`. Gebaut sind Fragen, Review-Entscheidungen, Erledigen/Status, Titel/Beschreibung und Board-Verschieben (Gegenaufruf im Browser, 30 s); Zuweisung, Etiketten, Abhängigkeiten, Kriterien, Kommentare und Spaltenumbenennen gehen mit derselben Mechanik (`offer` mit Gegenaufruf) und sind der nächste Schritt. Löschen ist hart (kein Papierkorb), dafür braucht es erst Soft-Delete.
 - **Apple-App:** eigene Folgekarte (Mac: Bearbeiten > Widerrufen, iOS: Schütteln).
-- **Prüfung:** Server `QuestionUndoTests` rot (3 Tests, 25 Fehler, 404) → grün; vitest `undoStack` rot (Modul fehlt) → grün; E2E `undo-everywhere`, `review-undo` (Stand siehe Arbeitsplan).
+- **Prüfung:** Server `QuestionUndoTests` rot (3 Tests, 25 Fehler, 404) → grün; vitest `undoStack` rot (Modul fehlt) → grün; E2E `undo-everywhere` (7), `review-undo`, `review-variants`, `sidebar-attention`, `task-move`, `card-detail`, `card-window`, `live-refresh`, `for-you` grün (Chromium; die E2E für Rückgängig entstanden nach der Umsetzung, kein roter Lauf). Volle Swift-Suite grün bis auf zwei Vertragstests, die noch Version 1.14.0 erwarteten (auf 1.15.0 angepasst, beide grün); vitest 86 Dateien / 1159 Tests; svelte-check 0 Fehler. Bilder: `docs/screenshots/rueckgaengig/` (Toast Desktop/Handy, hell/dunkel).
 
 ## Nachtrag 03.12.2026 – Claude-API Stufe 1, Chat-Antworten des Servers (Karte `A3402FAD`, Branch `t3/claude-api-chat-stufe1`; kein Deploy, kein echter API-Aufruf)
 
