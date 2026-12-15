@@ -1,5 +1,11 @@
 # Status
 
+## 15.12.2026: Review-Varianten auch in der Apple-App (Karte `BE8064D1`, f-0e9a44c1; Branch `k4/review-varianten`, Apple `k4/review-pdf`; kein Deploy)
+
+- Befund: Server und PWA standen seit 05.12. auf main; die Apple-App fehlte. Dort jetzt PDF-Kachel, „Ältere Anhänge (n)“, „Überholt (n)“, gleiche Dateien einmal (Entscheidung in `docs/ENTSCHEIDUNGEN.md`).
+- Tests: Apple E2E `ReviewFilesServerE2E` gegen das lokale Backend (rot vorher, 2/2 grün), `AttachmentViewerUITests` 12/12, `swift test` TodoCore 852 (51 übersprungen) ohne Fehler; PWA `review-variant-pdf` 4/4 mit neuen Bildern 390/1280 hell/dunkel (`docs/screenshots/be8064d1/`), Server `ReviewSupersedeTests` 3/3.
+- Offen: Mac-Unit-Tests der App starten lokal nicht (Testläufer verbindet sich nicht, zweimal; Build und build-for-testing grün). `ReviewVariantsServerE2E` scheitert auch ohne diese Änderung an der Rückgängig-Leiste (eigene Karte nötig).
+
 ## 15.12.2026: Mitteilungen je Projekt, „Erneut versuchen“ erreicht Kopf und Liste (Karte `B46A342F`, f-039cab3f, Abnahme-Befund 1)
 
 - Der Knopf „Erneut versuchen“ las nur für den Dialog. Jetzt meldet das Lesen selbst (`load()` in `ProjectNotifyPicker.svelte`) jeden Stand an Kopf und Liste.
