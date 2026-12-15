@@ -35,7 +35,7 @@
 	/** Entries whose short id was typed (client side: the server search does not know ids). */
 	let idHits = $state<IdHit[]>([]);
 	let labels = $state<Label[]>([]);
-	let filters = $state<SavedFilter[]>([]);
+	const filters = $derived(workspace.filters);
 	let activeFilter = $state<SavedFilter | null>(null);
 	let filterName = $state('');
 	let labelName = $state('');
@@ -52,7 +52,7 @@
 	const hasCriteria = $derived(Object.keys(criteria).length > 0);
 
 	async function loadMeta() {
-		[labels, filters] = await Promise.all([collectAll((c) => api.listLabels(c)), collectAll((c) => api.listFilters(c))]);
+		[labels] = await Promise.all([collectAll((c) => api.listLabels(c)), workspace.reloadMeta()]);
 	}
 	$effect(() => {
 		attempt(async () => {
@@ -114,26 +114,24 @@
 		e.preventDefault();
 		const name = filterName.trim();
 		if (!name || !hasCriteria) return;
-		if (await attempt(async () => (filters = [...filters, await api.createFilter(name, criteria)]))) filterName = '';
+		if (await attempt(async () => (await workspace.saveFilter(name, criteria)))) filterName = '';
 	}
 	const deleteFilter = (f: SavedFilter) =>
 		attempt(async () => {
-			await api.deleteFilter(f.id);
-			filters = filters.filter((x) => x.id !== f.id);
+			await workspace.removeFilter(f.id);
 			if (activeFilter?.id === f.id) activeFilter = null;
 		});
 	const replaceFilter = (u: SavedFilter) => {
-		filters = filters.map((x) => (x.id === u.id ? u : x));
 		if (activeFilter?.id === u.id) activeFilter = u;
 	};
 	async function renameFilter(f: SavedFilter) {
 		const name = renameDraft.trim();
 		if (!name) return;
-		if (await attempt(async () => replaceFilter(await api.updateFilter(f, { name })), loadMeta)) renamingID = null;
+		if (await attempt(async () => replaceFilter(await workspace.changeFilter(f, { name })), loadMeta)) renamingID = null;
 	}
 	/** Overwrites the stored criteria with the ones currently in the form. */
 	const overwriteFilter = (f: SavedFilter) =>
-		attempt(async () => replaceFilter(await api.updateFilter(f, { criteria })), loadMeta);
+		attempt(async () => replaceFilter(await workspace.changeFilter(f, { criteria })), loadMeta);
 	async function addLabel(e: Event) {
 		e.preventDefault();
 		const name = labelName.trim();

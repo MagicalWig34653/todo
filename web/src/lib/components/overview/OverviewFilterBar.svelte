@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { api, type CommandCard, type SavedFilter, type TaskStatus } from '#lib/api.js';
+	import { type CommandCard, type SavedFilter, type TaskStatus } from '#lib/api.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { attempt } from '#lib/notice.svelte.js';
 	import type { OverviewData } from '#lib/overviewData.svelte.js';
@@ -98,15 +98,13 @@
 		const name = savedName.trim();
 		if (!criteria || !name) return;
 		const created = await attempt(async () => {
-			const filterSaved = await api.createFilter(name, criteria);
-			workspace.filters = [...workspace.filters, filterSaved];
+			await workspace.saveFilter(name, criteria);
 		});
 		if (created) savedName = '';
 	}
 	async function removeSaved(f: SavedFilter) {
 		await attempt(async () => {
-			await api.deleteFilter(f.id);
-			workspace.filters = workspace.filters.filter((x) => x.id !== f.id);
+			await workspace.removeFilter(f.id);
 		});
 	}
 </script>
