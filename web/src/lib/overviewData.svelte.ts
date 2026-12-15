@@ -6,9 +6,6 @@ import { workspace } from './workspace.svelte.js';
 
 export type Load = 'loading' | 'ready' | 'error';
 
-/** `GET /tasks` is fetched again at most this often by the live refresh; a manual reload or a retry always asks. */
-const FRESH_MS = 8_000;
-
 /**
  * What the filter of the project tab "Überblick" needs besides the cards (docs/UEBERBLICK-FILTER.md): responsibility,
  * labels and description of the cards (`GET /tasks?projectID=&includeLabels=true`, one call per project named on a card),
@@ -22,8 +19,10 @@ export class OverviewData {
 	meta = $state<Load>('loading');
 	milestones = $state<MilestoneWithTasks[]>([]);
 	milestonesState = $state<Load>('loading');
-	private fetchedAt = new Map<string, number>();
 	private gen = 0;
+	/** Newest request per project: an older answer that arrives late is dropped. */
+	private asked = new Map<string, number>();
+	private seq = 0;
 
 	/**
 	 * State of what the filter needs besides the cards: the card details for responsibility of people, labels and text, and the
@@ -46,26 +45,30 @@ export class OverviewData {
 		this.meta = 'loading';
 		this.milestones = [];
 		this.milestonesState = 'loading';
-		this.fetchedAt.clear();
+		this.asked.clear();
 	}
 
-	async loadTasks(projectIDs: string[], force = false): Promise<void> {
+	/** Loads the cards' details of the projects, every call asks the server; the entries of a project replace the old ones. */
+	async loadTasks(projectIDs: string[]): Promise<void> {
 		const gen = this.gen;
-		const now = Date.now();
-		const want = projectIDs.filter((id) => now - (this.fetchedAt.get(id) ?? 0) > (force ? 0 : this.fetchedAt.has(id) ? FRESH_MS : -1));
+		const want = [...new Set(projectIDs)];
 		if (want.length === 0) return;
-		for (const id of want) this.fetchedAt.set(id, now);
+		const mine = ++this.seq;
+		for (const id of want) this.asked.set(id, mine);
 		if (this.tasksState === 'error') this.tasksState = 'loading';
 		try {
 			const lists = await Promise.all(want.map((id) => api.listTasks(id, true)));
 			if (gen !== this.gen) return;
 			const next = { ...this.tasks };
-			for (const task of lists.flat()) next[task.id] = task;
+			want.forEach((id, i) => {
+				if (this.asked.get(id) !== mine) return;
+				for (const [key, task] of Object.entries(next)) if (task.projectID === id) delete next[key];
+				for (const task of lists[i]) next[task.id] = task;
+			});
 			this.tasks = next;
 			this.tasksState = 'ready';
 		} catch {
 			if (gen !== this.gen) return;
-			for (const id of want) this.fetchedAt.delete(id);
 			if (this.tasksState !== 'ready') this.tasksState = 'error';
 		}
 	}

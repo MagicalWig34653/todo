@@ -521,6 +521,22 @@ test('phone 390 x 844: after a choice the count is on the first screen (Nachford
 	await anna.setViewportSize({ width: 1280, height: 900 });
 });
 
+test('responsibility stays right when it changes twice within 8 seconds, without reload (card 8D442F39)', async () => {
+	await anna.goto(`/project/${projectID}/overview`);
+	await expect(bar()).toBeVisible();
+	await select('Zuständig').selectOption({ label: 'Mir' });
+	await expectCards(CARDS.login);
+	const bens = (await call<{ id: string }[]>('get', `/v1/tasks?projectID=${projectID}`)).find((t: any) => t.title === CARDS.bens)!.id;
+	const annaID = (await call<{ id: string }>('get', '/v1/me')).id;
+	const started = Date.now();
+	await call('put', `/v1/tasks/${bens}/assignee`, { assigneeID: annaID });
+	await expectCards(CARDS.login, CARDS.bens);
+	await call('put', `/v1/tasks/${bens}/assignee`, { assigneeID: benID });
+	await expectCards(CARDS.login);
+	expect(Date.now() - started, 'both changes happened inside the old 8 second limit').toBeLessThan(8_000);
+	await reset();
+});
+
 test('pictures: filters set, light and dark, phone and desktop', async () => {
 	const shots = process.env.E2E_SHOTS;
 	test.skip(!shots, 'E2E_SHOTS names the folder for the pictures');

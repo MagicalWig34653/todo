@@ -157,7 +157,7 @@
 		if (what === 'people') return void directory.load(projectID, true);
 		if (what === 'milestones') void data.loadMilestones(projectID);
 		else if (what === 'meta') void data.loadMeta();
-		else void Promise.all([data.loadMeta(), data.loadTasks(cardProjects(), true)]);
+		else void Promise.all([data.loadMeta(), data.loadTasks(cardProjects())]);
 	}
 	const cardProjects = () => [...new Set([...(projectID ? [projectID] : []), ...filterCards.map((c) => c.project.id)])];
 
@@ -241,7 +241,7 @@
 	function reload() {
 		if (projectID) {
 			void data.loadMilestones(projectID);
-			void data.loadTasks(cardProjects(), true);
+			void data.loadTasks(cardProjects());
 		}
 		return attempt(() => fetchAll());
 	}
@@ -263,8 +263,7 @@
 				do {
 					again = false;
 					try {
-						if (projectID) void data.loadTasks(cardProjects());
-						await fetchAll();
+						await Promise.all([projectID ? data.loadTasks(cardProjects()) : undefined, fetchAll()]);
 					} catch (e) {
 						if (e instanceof ApiError && e.isUnauthorized) auth.user = null;
 					}
