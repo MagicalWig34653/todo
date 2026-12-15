@@ -1,6 +1,6 @@
 import { api, ApiError, type User } from './api.js';
 import { cardDetail } from './cardDetail.svelte.js';
-import { reviewUndo } from './reviewUndo.svelte.js';
+import { undoStack } from './undoStack.svelte.js';
 import { workspace } from './workspace.svelte.js';
 import {
 	passkeysSupported,
@@ -43,7 +43,7 @@ class AuthState {
 	set user(next: User | null) {
 		if ((this.#user?.id ?? null) !== (next?.id ?? null)) {
 			workspace.reset();
-			reviewUndo.clear();
+			undoStack.clear();
 			cardDetail.reset();
 		}
 		this.#user = next;

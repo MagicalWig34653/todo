@@ -5,6 +5,7 @@
 	import { motionMs } from '#lib/settle.svelte.js';
 	import TaskTimes from './TaskTimes.svelte';
 	import { api, type BoardResponse, type ProjectColumn, type Project, type Task, type TaskStatus } from '#lib/api.js';
+	import { moveTaskUndoable, updateStatusUndoable } from '#lib/undoActions.js';
 	import { applyMove, PROJECT_COLORS, reorderKeys, snippet, toLanes, type Lane } from '#lib/boardLogic.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { attempt } from '#lib/notice.svelte.js';
@@ -87,6 +88,7 @@
 		const index = visibleIndex < others.length ? fullOthers.indexOf(others[visibleIndex]) : fullOthers.length;
 		const before = lanes;
 		const task = from.tasks.find((x) => x.id === taskID)!;
+		const back = { columnID: from.id || null, index: from.tasks.findIndex((x) => x.id === taskID) };
 		const next = applyMove(lanes, taskID, toKey, index);
 		if (next === before) return;
 		lanes = next;
@@ -94,7 +96,7 @@
 			() =>
 				enqueue(async () => {
 					const current = lanes.find((l) => l.tasks.some((x) => x.id === taskID))?.tasks.find((x) => x.id === taskID) ?? task;
-					const saved = await api.moveTaskToColumn({ ...current, version: current.version }, to.id, index);
+					const saved = await moveTaskUndoable({ ...current, version: current.version }, { columnID: to.id, index }, back);
 					lanes = lanes.map((l) => ({ ...l, tasks: l.tasks.map((x) => (x.id === saved.id ? { ...x, version: saved.version, status: saved.status, columnID: saved.columnID } : x)) }));
 				}),
 			reload
@@ -207,12 +209,12 @@
 		}
 	}
 	const toggleTask = async (task: Task) => {
-		await attempt(() => api.updateTask(task, { status: task.status === 'done' ? 'open' : 'done' }), reload);
+		await attempt(() => updateStatusUndoable(task, task.status === 'done' ? 'open' : 'done'), reload);
 		await reload();
 		attempt(() => workspace.reloadTasks());
 	};
 	const setStatus = async (task: Task, status: TaskStatus) => {
-		await attempt(() => api.updateTask(task, { status }), reload);
+		await attempt(() => updateStatusUndoable(task, status), reload);
 		await reload();
 		attempt(() => workspace.reloadTasks());
 	};

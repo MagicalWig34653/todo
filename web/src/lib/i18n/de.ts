@@ -1594,6 +1594,7 @@ export const de = {
 	'activity.kind.question.asked': 'Frage gestellt',
 	'activity.kind.question.answered': 'Frage beantwortet',
 	'activity.kind.question.withdrawn': 'Frage zurückgezogen',
+	'activity.kind.question.answer_undone': 'Antwort zurückgenommen',
 	'activity.kind.review.requested': 'Review angefragt',
 	'activity.kind.review.accepted': 'Review angenommen',
 	'activity.kind.review.changes_requested': 'Änderungen angefordert',
@@ -1750,6 +1751,11 @@ export const de = {
 	// Short form of "zuletzt geändert" on board cards: the long form does not fit a narrow column (finding B4, round 3).
 	'time.changed': 'geändert',
 	// Confirmation over an answered card before it collapses (card E6895483).
+	'undo.done': 'Erledigt: „{title}“',
+	'undo.status': 'Status „{status}“: „{title}“',
+	'undo.title': 'Titel geändert',
+	'undo.description': 'Beschreibung geändert',
+	'undo.moved': 'Verschoben: „{title}“',
 	'settle.answered': 'Beantwortet: „{answer}“',
 	'settle.accepted': 'Freigegeben',
 	'settle.changes': 'Änderungen angefordert',

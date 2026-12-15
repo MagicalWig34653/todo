@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 15.12.2026 – Rückgängig überall und Cmd+Z (`0261A61C`, f-ea491374)
+
+- **Stand:** Fragen (Server, 30 s), Review, Erledigen/Status, Titel/Beschreibung und Verschieben sind zurücknehmbar; ein Toast, Cmd+Z/Strg+Z außerhalb von Textfeldern. ADR 0050, Vertrag 1.20.0, Handbuch 1.96.0. Details in STATUS „Nachtrag 15.12.2026“. Kein Deploy.
+- **Nächster Schritt:** Zuweisung, Etiketten, Abhängigkeiten, Kriterien, Kommentare, Spalten umbenennen (gleiche Mechanik); Löschen braucht Soft-Delete; Apple-App als eigene Folgekarte.
+
 ## Checkpoint 14.12.2026 – Doppelte Helfer, Rest (`090F504D`, f-583b8236)
 
 - Stand: Restpunkte auf `k6/parser-zusammenfuehren` erledigt (STATUS Nachtrag 14.12.).

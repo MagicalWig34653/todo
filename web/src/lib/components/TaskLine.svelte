@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { ComponentProps, Snippet } from 'svelte';
 	import { api, type Task, type TaskStatus } from '#lib/api.js';
+	import { updateStatusUndoable } from '#lib/undoActions.js';
 	import { type MessageKey, t } from '#lib/i18n/index.js';
 	import { attempt } from '#lib/notice.svelte.js';
 	import { openProjectRoute } from '#lib/navigate.js';
@@ -62,8 +63,8 @@
 			busy = false;
 		}
 	}
-	const toggle = () => change(() => api.updateTask(task, { status: done ? 'open' : 'done' }));
-	const setStatus = (status: TaskStatus) => change(() => api.updateTask(task, { status }));
+	const toggle = () => change(() => updateStatusUndoable(task, done ? 'open' : 'done'));
+	const setStatus = (status: TaskStatus) => change(() => updateStatusUndoable(task, status));
 	async function remove() {
 		if (await change(() => api.deleteTask(task.id))) confirmDelete = false;
 	}

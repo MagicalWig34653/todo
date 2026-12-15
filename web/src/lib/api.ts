@@ -1058,6 +1058,8 @@ export interface Question {
 	assigneeID?: string | null;
 	assigneeName?: string | null;
 	version: number;
+	/** End of the window in which the answering person can take the answer back; absent when not (or no longer) possible. */
+	undoUntil?: string | null;
 }
 export interface Review {
 	id: string;
@@ -1932,6 +1934,7 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 			),
 		question: (id: string) => request<Question>('GET', `/questions/${id}`),
 		withdrawQuestion: (id: string) => request<Question>('POST', `/questions/${id}/withdraw`),
+		undoQuestionAnswer: (id: string) => request<Question>('POST', `/questions/${id}/undo`),
 		answerQuestion: (id: string, answer: string, freeText?: boolean) => request<Question>('POST', `/questions/${id}/answer`, freeText ? { answer, freeText: true } : { answer }),
 		listReviews: (p: { projectID?: string; state?: Review['state'] | 'all'; limit?: number; brainRecommended?: boolean } = {}) =>
 			request<Review[]>('GET', `/reviews${query({ projectID: p.projectID, state: p.state ?? 'pending', limit: p.limit, brainRecommended: p.brainRecommended === undefined ? undefined : String(p.brainRecommended) })}`),

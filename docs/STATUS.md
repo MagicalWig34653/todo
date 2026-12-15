@@ -1,5 +1,18 @@
 # Status
 
+## Nachtrag 15.12.2026 – Rückgängig für offene Fragen und Cmd+Z / Strg+Z (Karte `0261A61C`, Branch `t3/server-changes-agent-connection`; PWA zuerst, kein Deploy)
+
+- **Wunsch (Lino 15.12.):** „Zurück gilt nicht für offene Fragen. Das soll überall gelten. Und CMD + Z soll auch gehen.“
+- **Was jetzt geht:**
+  - Eine beantwortete Frage lässt sich 30 s zurücknehmen (`POST /v1/questions/{id}/undo`, `contracts/command-center.yaml` 1.20.0). Sie ist wieder offen, die Karte geht zurück in „Frage offen“.
+  - Der wartende Agent sieht es: `get_question`/`list_open_questions` zeigen `open`, Aktivität `question.answer_undone`, Chat-Hinweis „Antwort zurückgenommen.“, Live-Hinweis für `wait_for_events` (Handbuch 1.96.0).
+  - Verweigert wird es, wenn ein Agent nach der Antwort schon gehandelt hat (`already_acted_on`), nach 30 s, bei Runner-Fragen und bei Antworten unter Brain-Vollmacht (die haben ihr eigenes Rückgängig).
+  - PWA: ein gemeinsamer Stapel (`undoStack`) und ein Toast (`UndoToast`, im Karten-Fenster ein eigener); Review-Entscheidungen (5 min) laufen im selben Stapel.
+  - Cmd+Z (Mac) bzw. Strg+Z nimmt die letzte Aktion zurück, nicht in Textfeldern; dort bleibt das Rückgängig des Browsers. Cmd+Shift+Z (Wiederholen) ist nicht gebaut.
+- **Aktionsliste ja/nein/wie:** als Kommentar an der Karte `0261A61C`. Gebaut sind Fragen, Review-Entscheidungen, Erledigen/Status, Titel/Beschreibung und Board-Verschieben (Gegenaufruf im Browser, 30 s); Zuweisung, Etiketten, Abhängigkeiten, Kriterien, Kommentare und Spaltenumbenennen gehen mit derselben Mechanik (`offer` mit Gegenaufruf) und sind der nächste Schritt. Löschen ist hart (kein Papierkorb), dafür braucht es erst Soft-Delete.
+- **Apple-App:** eigene Folgekarte (Mac: Bearbeiten > Widerrufen, iOS: Schütteln).
+- **Prüfung:** Server `QuestionUndoTests` rot (3 Tests, 25 Fehler, 404) → grün; vitest `undoStack` rot (Modul fehlt) → grün; E2E `undo-everywhere` (7), `review-undo`, `review-variants`, `sidebar-attention`, `task-move`, `card-detail`, `card-window`, `live-refresh`, `for-you` grün (Chromium; die E2E für Rückgängig entstanden nach der Umsetzung, kein roter Lauf). Volle Swift-Suite grün bis auf zwei Vertragstests, die noch Version 1.14.0 erwarteten (angepasst); nach dem Zusammenführen mit main (Vertrag 1.20.0, Handbuch 1.96.0, ADR 0054, Toast einzeilig ohne Zähler wie Karte 4411DBA1): Swift 1732 Tests, nur der Handbuch-Versionstest war rot (behoben, grün); vitest 115 Dateien / 1468 Tests; E2E undo-everywhere 7, review-undo 4, review-variants 15, sidebar-attention 6, card-detail 15, card-window 8, task-move 4; svelte-check 0 Fehler. Bilder: `docs/screenshots/rueckgaengig/` (Toast Desktop/Handy, hell/dunkel).
+
 ## 15.12.2026: Review-Varianten auch in der Apple-App (Karte `BE8064D1`, f-0e9a44c1; Branch `k4/review-varianten`, Apple `k4/review-pdf`; kein Deploy)
 
 - Befund: Server und PWA standen seit 05.12. auf main; die Apple-App fehlte. Dort jetzt PDF-Kachel, „Ältere Anhänge (n)“, „Überholt (n)“, gleiche Dateien einmal (Entscheidung in `docs/ENTSCHEIDUNGEN.md`).

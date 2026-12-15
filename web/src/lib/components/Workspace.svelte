@@ -24,7 +24,7 @@
 	import CommandCenter from './CommandCenter.svelte';
 	import ForYouView from './ForYouView.svelte';
 	import CardDetailDialog from './card/CardDetailDialog.svelte';
-	import ReviewUndoToast from './overview/ReviewUndoToast.svelte';
+	import UndoToast from './overview/UndoToast.svelte';
 	import UserMenu from './UserMenu.svelte';
 	import AttentionMark from './AttentionMark.svelte';
 	import NewMark from './chat/NewMark.svelte';
@@ -413,7 +413,7 @@
 
 <QuickAdd currentProjectID={view === 'project' ? selectedID : null} {view} />
 
-<ReviewUndoToast />
+<UndoToast shortcut />
 <CardDetailDialog onopenproject={openProject} currentProjectID={view === 'project' ? selectedID : null} />
 <!-- After the card window: the consent, the explanation and the call (z above the dialogs) come up on top of an open card (card 18ADA170). -->
 <PhoneEntryHost onview={go} />

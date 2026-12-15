@@ -12,7 +12,7 @@
 	import { attempt } from '#lib/notice.svelte.js';
 	import { settle, settleKey } from '#lib/settle.svelte.js';
 	import { decisionLocked, hasReviewText, LOCKED_BUTTON } from '#lib/reviewNoteLock.js';
-	import { reviewUndo } from '#lib/reviewUndo.svelte.js';
+	import { offerReviewUndo } from '#lib/undoActions.js';
 	import { chosenText, variantsOf } from '#lib/reviewVariants.js';
 	import ReviewFiles from './ReviewFiles.svelte';
 	import ReviewVariants from './ReviewVariants.svelte';
@@ -98,7 +98,7 @@
 		choosing = null;
 		if (ok) {
 			note = '';
-			reviewUndo.offer(taskID, decided?.undoUntil, picked ? chosenText({ variants, chosenVariantID: picked.id }) : null);
+			offerReviewUndo(taskID, decided?.undoUntil, picked ? chosenText({ variants, chosenVariantID: picked.id }) : null);
 		}
 		// Also after a conflict (already decided elsewhere): show the real state.
 		await ondecided();

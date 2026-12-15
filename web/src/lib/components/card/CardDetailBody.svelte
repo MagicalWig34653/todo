@@ -3,6 +3,7 @@
 	import { forgetView, rememberView, seenView, viewStamp } from '#lib/viewCache.js';
 	import { can, isOwner, roleOf } from '#lib/access.js';
 	import { api, ApiError, type Attachment, type Question, type TaskContext, type TaskStatus } from '#lib/api.js';
+	import { updateStatusUndoable } from '#lib/undoActions.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { galleryOf, projectChain, type CardRef } from '#lib/cardRef.js';
 	import { buildReport, visibleTabs, type CardTab } from '#lib/cardTabs.js';
@@ -31,12 +32,12 @@
 	import MenuItem from '../app/MenuItem.svelte';
 	import TaskMenuItems from '../TaskMenuItems.svelte';
 	import ConfirmationCard from '../overview/ConfirmationCard.svelte';
+	import { undoStack } from '#lib/undoStack.svelte.js';
 	import QuestionAnswer from '../overview/QuestionAnswer.svelte';
 	import { settleKey } from '#lib/settle.svelte.js';
 	import SettleSlot from '../SettleSlot.svelte';
 	import ReviewDecision from '../overview/ReviewDecision.svelte';
 	import ReviewUndoBar from '../overview/ReviewUndoBar.svelte';
-	import { reviewUndo } from '#lib/reviewUndo.svelte.js';
 	import ReviewChosenVariant from '../overview/ReviewChosenVariant.svelte';
 	import { chosenText, chosenVariant, variantName, variantsOf } from '#lib/reviewVariants.js';
 	import TaskActivity from '../TaskActivity.svelte';
@@ -161,6 +162,8 @@
 		untrack(() => void load());
 	});
 	onMount(() => startLiveRefresh(() => load()));
+	// A live refresh waits while a dialog is open; an undo changes the card now (an answered question is open again).
+	onMount(() => undoStack.onUndone(() => void load()));
 	/** A message of a refused action belongs to its card. Primitive on purpose: a reload must not remove it (card DA09D11A). */
 	const cardKey = $derived(`${card.type}:${card.id}`);
 	$effect(() => {
@@ -331,7 +334,7 @@
 		statusBusy = true;
 		try {
 			await attempt(async () => {
-				await api.updateTask(task, { status: task.status === 'done' ? 'open' : 'done' });
+				await updateStatusUndoable(task, task.status === 'done' ? 'open' : 'done');
 				await changed();
 				await workspace.reloadTasks();
 			}, async () => { await changed(); });
@@ -374,7 +377,7 @@
 		if (!task || task.status === status) return;
 		const current = task;
 		await attempt(async () => {
-			await api.updateTask(current, { status });
+			await updateStatusUndoable(current, status);
 			await changed();
 			void workspace.reloadTasks();
 		}, changed);
@@ -593,7 +596,7 @@
 							{#if review && review.state === 'pending'}
 								<SettleSlot keys={[settleKey.review(task.id)]} keep>
 									{#snippet extra()}
-										{#if reviewUndo.taskID === task?.id && reviewUndo.until}<ReviewUndoBar taskID={reviewUndo.taskID} until={reviewUndo.until} compact onundone={changed} />{/if}
+										{@const offered = undoStack.entries.find((e) => e.key === `review:${task?.id}`)}{#if task && offered}<ReviewUndoBar taskID={task.id} until={offered.until} compact onundone={changed} />{/if}
 									{/snippet}
 									<ReviewDecision createdAt={review.createdAt} decidedAt={review.decidedAt} taskID={task.id} summary={review.summary} requestedBy={review.requestedByLabel} variants={review.variants} attachmentIDs={review.attachmentIDs} markdown reviewID={review.id} projectID={task.projectID} reviewerID={review.reviewerID} assigneeName={review.assigneeName} runner={!!review.agentJobID} ondecided={changed} />
 								</SettleSlot>

@@ -5,7 +5,7 @@
 	import { t } from '#lib/i18n/index.js';
 	import { attempt } from '#lib/notice.svelte.js';
 	import { formatUndoRemaining, undoRemainingMs } from '#lib/reviewUndo.js';
-	import { reviewUndo } from '#lib/reviewUndo.svelte.js';
+	import { undoStack } from '#lib/undoStack.svelte.js';
 	import { settle, settleKey } from '#lib/settle.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import Check from '@lucide/svelte/icons/check';
@@ -35,7 +35,7 @@
 		const ok = await attempt(() => api.undoReviewDecision(taskID));
 		busy = false;
 		if (ok) {
-			reviewUndo.clear();
+			undoStack.drop(`review:${taskID}`);
 			// The review is pending again: it may show at once in every list (no hold of the decided entry).
 			settle.forget(settleKey.review(taskID));
 		}

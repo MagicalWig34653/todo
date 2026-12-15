@@ -50,6 +50,8 @@ enum WorkflowLimits {
     static let inlineAttachmentBytes = 5 * 1024 * 1024
     /// A person may take back a review decision for this long (server-enforced, ADR 0020).
     static let reviewUndoWindow: TimeInterval = 5 * 60
+    /// A person may take back an answer to a question for this long (card 0261A61C); the PWA banner counts the same 30 s.
+    static let questionUndoWindow: TimeInterval = 30
     /// Batch decision (`POST /v1/reviews/decisions`): at most this many review IDs per request ...
     static let reviewBatchMaxItems = 50
     /// ... and at most this many batch requests per account in one rate-limit window.
@@ -382,6 +384,39 @@ struct WorkflowService: Sendable {
                 try await Self.place(task, role: .working, on: tx)
                 if task.columnID != before { try await Self.commit(task, owner: owner, on: tx) }
             }
+            return try QuestionDTO(q)
+        }
+    }
+
+    /// The answering person takes an answer back within `questionUndoWindow` (card 0261A61C): the question is open again, a
+    /// blocking one returns its card to "Frage offen", and the waiting agent sees it (live hint, activity, chat note) instead
+    /// of a silently stale answer. Refused once the agent acted on the card since the answer, for runner questions (they
+    /// belong to their job) and for answers of the brain mandate (those have their own audit undo).
+    func undoAnswer(_ questionID: UUID, actor: WorkflowActor) async throws -> QuestionDTO {
+        guard let initial = try await TaskQuestion.find(questionID, on: db) else { throw Abort(.notFound) }
+        let owner = user, userID = try user.requireID()
+        return try await mutate(initial.taskID, role: .comment) { task, tx in
+            let taskID = try task.requireID()
+            guard let q = try await TaskQuestion.find(questionID, on: tx) else { throw Abort(.notFound) }
+            guard q.state == "answered", let answeredAt = q.answeredAt else { throw Abort(.conflict, reason: "nothing_to_undo") }
+            guard actor.type == .person, q.answeredBy == userID else { throw Abort(.forbidden, reason: "not_answerer") }
+            guard q.agentQuestionID == nil, q.answeredVia == "rest" else { throw Abort(.conflict, reason: "not_undoable") }
+            guard Date().timeIntervalSince(answeredAt) <= WorkflowLimits.questionUndoWindow else { throw Abort(.conflict, reason: "undo_window_expired") }
+            let answerSequence = try await ActivityEvent.query(on: tx).filter(\.$taskID == taskID).filter(\.$subjectID == questionID)
+                .filter(\.$kind == "question.answered").sort(\.$sequence, .descending).first()?.sequence ?? 0
+            let agentActed = try await ActivityEvent.query(on: tx).filter(\.$taskID == taskID).filter(\.$actorType != .person)
+                .filter(\.$sequence > answerSequence).count() > 0
+            guard !agentActed else { throw Abort(.conflict, reason: "already_acted_on") }
+            q.state = "open"; q.answer = nil; q.answeredBy = nil; q.answeredVia = nil; q.answeredAt = nil; q.version += 1
+            try await q.save(on: tx)
+            try await appendActivity(taskID: taskID, actorType: actor.type, actorID: actor.id, kind: "question.answer_undone", subjectID: q.id, on: tx)
+            if q.blocking, task.status != "done" {
+                let before = task.columnID
+                try await Self.place(task, role: .question, on: tx)
+                if task.columnID != before { try await Self.commit(task, owner: owner, on: tx) }
+            }
+            _ = try await CommentService.create(taskID: taskID, user: owner, body: "Antwort zurückgenommen. Die Frage ist wieder offen.",
+                idempotencyKey: nil, actor: (actor.type, actor.id), target: .init(questionID: questionID), on: tx)
             return try QuestionDTO(q)
         }
     }

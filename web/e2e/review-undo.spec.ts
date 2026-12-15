@@ -79,10 +79,10 @@ test('toast after deciding on the card offers undo', async () => {
 	await expect(card.getByRole('alert')).toBeVisible();
 	await card.getByTestId('review-note').fill('Bitte nachbessern');
 	await card.getByTestId('review-changes').click();
-	const toast = page.getByTestId('review-undo-toast');
+	const toast = page.getByTestId('undo-toast');
 	await expect(toast).toBeVisible();
 	expect(await status(ids.toastTask)).toBe('in_progress');
-	await toast.getByTestId('review-undo').click();
+	await toast.getByTestId('undo-button').click();
 	await expect(toast).toHaveCount(0);
 	expect(await status(ids.toastTask)).toBe('in_review');
 	await expect(page.getByTestId('cc-reviews').getByTestId('review').filter({ hasText: 'Toastaufgabe' })).toBeVisible();
@@ -105,10 +105,10 @@ async function requestChanges(title: string) {
 test('phone: the undo banner is one line above the tab bar, without countdown', async () => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await requestChanges('Handyaufgabe');
-	const toast = page.getByTestId('review-undo-toast');
+	const toast = page.getByTestId('undo-toast');
 	await expect(toast).toBeVisible();
 	await expect(toast.getByRole('button', { name: 'Rückgängig' })).toBeVisible();
-	await expect(toast.getByTestId('review-undo-time')).toHaveCount(0);
+	await expect(toast.getByTestId('undo-time')).toHaveCount(0);
 	const box = (await toast.boundingBox())!;
 	expect(box.height, 'one line').toBeLessThanOrEqual(48);
 	const tabbar = (await page.getByRole('navigation', { name: 'Hauptnavigation' }).boundingBox())!;
@@ -121,7 +121,7 @@ test('phone: the undo banner is one line above the tab bar, without countdown', 
 test('the undo banner disappears after 30 seconds', async () => {
 	await page.clock.install();
 	await requestChanges('Zeitaufgabe');
-	const toast = page.getByTestId('review-undo-toast');
+	const toast = page.getByTestId('undo-toast');
 	await expect(toast).toBeVisible();
 	await page.clock.fastForward(25_000);
 	await expect(toast).toBeVisible();
