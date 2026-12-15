@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ApiError, type ChatThread, type ChatThreads, type ChatUnread, type FeedItem, type Question } from '../src/lib/api';
 import {
 	announceNew, applyRead, applyReadToUnread, cardKey, chatTime, classifySendError, filterThreads, forYouTotal, lastLine, orderThreads, pickThread,
-	questionForMe, questionHeadText, questionsOpenText, roleRequestFor, eventLine, timeline, senderLine, rolesRule, taskIDOfKey, threadHint, unreadOf, unreadText, type ChatMessage
+	questionForMe, questionHeadText, questionsOpenText, roleRequestFor, eventLine, timeline, senderLine, taskIDOfKey, threadHint, unreadOf, unreadText, type ChatMessage
 } from '../src/lib/chat';
 import { t } from '../src/lib/i18n/index';
 
@@ -42,12 +42,6 @@ describe('list order and filter', () => {
 });
 
 describe('role rules and hints (concept 10.3)', () => {
-	it('read: both kinds only readable, commenting: project chat readable, cards writable, edit: everything', () => {
-		expect(rolesRule('read')).toEqual({ project: false, cards: false });
-		expect(rolesRule('comment')).toEqual({ project: false, cards: true });
-		expect(rolesRule('edit')).toEqual({ project: true, cards: true });
-		expect(rolesRule('manage')).toEqual({ project: true, cards: true });
-	});
 	it('words per case, verbatim', () => {
 		expect(threadHint(thread({ canWrite: false }), 'read')).toBe('Du kannst hier mitlesen. Zum Schreiben brauchst du die Rolle ‚Bearbeiten‘.');
 		expect(threadHint(thread({ canWrite: false }), 'comment')).toBe('Im Projekt-Chat liest du mit. Hier schreibt, wer die Rolle ‚Bearbeiten‘ hat. In den Gesprächen an Karten kannst du weiterschreiben.');

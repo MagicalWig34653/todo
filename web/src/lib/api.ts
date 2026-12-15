@@ -1606,7 +1606,6 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 			),
 
 		// Per-account project state (contracts/project-state.yaml)
-		listFavorites: () => request<{ items: { projectID: string; position: number }[] }>('GET', '/me/favorites'),
 		putFavorite: (projectID: string, index?: number) =>
 			request<{ items: { projectID: string; position: number }[] }>(
 				'PUT',
@@ -1757,8 +1756,6 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 			request<PlanningTask>('PUT', `/planning/tasks/${taskID}`, data),
 		board: (projectID: string, status: TaskStatus) =>
 			request<PlanningTask[]>('GET', `/planning/board${query({ projectID, status })}`),
-		reorderBoard: (projectID: string, status: TaskStatus, taskIDs: string[]) =>
-			request<void>('PUT', '/planning/board/reorder', { projectID, status, taskIDs }),
 		today: (timeZone: string) => request<PlanningTask[]>('GET', `/planning/today${query({ timeZone, includeOverdue: 'true' })}`),
 		upcoming: (timeZone: string) => request<PlanningTask[]>('GET', `/planning/upcoming${query({ timeZone })}`),
 		upNext: (timeZone: string) => request<PlanningTask[]>('GET', `/planning/up-next${query({ timeZone })}`),
@@ -1796,7 +1793,6 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 			request<Page<SearchHit>>('GET', `/search${query({ ...criteria, cursor })}`),
 		listLabels: (cursor?: string | null) => request<Page<Label>>('GET', `/labels${query({ cursor, limit: 100 })}`),
 		createLabel: (name: string) => request<Label>('POST', '/labels', { name }),
-		renameLabel: (l: Label, name: string) => request<Label>('PATCH', `/labels/${l.id}`, { name, version: l.version }),
 		deleteLabel: (id: string) => request<void>('DELETE', `/labels/${id}`),
 		listFilters: (cursor?: string | null) =>
 			request<Page<SavedFilter>>('GET', `/filters${query({ cursor, limit: 100 })}`),
@@ -1962,14 +1958,11 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		continuePipelineExecution: (taskID: string, { planVersion }: ContinueInput) =>
 			request<TaskPipeline>('POST', `/tasks/${taskID}/pipeline/execution/continue`, { planVersion }),
 		stopPipelineExecution: (taskID: string) => request<TaskPipeline>('POST', `/tasks/${taskID}/pipeline/execution/stop`, {}),
-		setPipelineStep: (taskID: string, step: PipelineStepName, body: { state: string; note?: string; planVersion?: number }) =>
-			request<TaskPipeline>('PUT', `/tasks/${taskID}/pipeline/steps/${step}`, body),
 		pipelineSettings: (projectID: string) => request<PipelineSettings>('GET', `/projects/${projectID}/pipeline-settings`),
 		updatePipelineSettings: (projectID: string, body: SettingsPatch & { revision: number }) =>
 			request<PipelineSettings>('PATCH', `/projects/${projectID}/pipeline-settings`, body),
 		setTaskStructure: (taskID: string, body: { kind?: string; parentTaskID?: string | null }) => request<unknown>('PUT', `/tasks/${taskID}/structure`, body),
 		projectStructure: (projectID: string) => request<ProjectStructure>('GET', `/projects/${projectID}/structure`),
-		getAgentBrief: (projectID: string) => request<AgentBrief>('GET', `/projects/${projectID}/agent-brief`),
 		putAgentBrief: (projectID: string, text: string, version: number) =>
 			request<AgentBrief>('PUT', `/projects/${projectID}/agent-brief`, { text, version }),
 
@@ -2039,8 +2032,6 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		allowAccessRequest: (id: string) => request<void>('POST', `/connection-access-requests/${id}/allow`, {}),
 		ignoreAccessRequest: (id: string) => request<void>('POST', `/connection-access-requests/${id}/ignore`, {}),
 		revokeOAuthGrant: (id: string) => request<void>('DELETE', `/oauth/grants/${id}`),
-		/** Replaces the projects of an existing connection (authorise and deauthorise afterwards); effective immediately. */
-		setOAuthGrantProjects: (id: string, projectIDs: string[]) => request<OAuthGrant>('PUT', `/oauth/grants/${id}/projects`, { project_ids: projectIDs }),
 		/** ADR 0037: explicit projects plus the rule; a plain list is sent without `selection` (replaces a rule). */
 		setOAuthGrantSelection: (id: string, sel: Selection) => {
 			const body = selectionBody(sel);
@@ -2062,8 +2053,6 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		// Brain mandates (contracts/connections.yaml 1.2.0, ADR 0032 addendum): one per connection; person session only, OAuth tokens get 401.
 		/** One entry per connection that ever got a mandate, newest first. After a revocation the entry stays, with `active: false`. */
 		listBrainMandates: async () => (await request<{ mandates: BrainMandate[] }>('GET', '/settings/brain-mandate')).mandates,
-		/** Gives or overwrites the mandate of that connection only (400 invalid_projects, 404 unknown grant/project, 409 grant_revoked). */
-		putBrainMandate: (grantID: string, projectIDs: string[]) => request<BrainMandate>('PUT', '/settings/brain-mandate', { grantID, projectIDs }),
 		/** ADR 0037: mandate with a rule (groups, "all except"). */
 		/** `autoIncludeNewProjects` (card 23CF1A21): omitted = the stored switch stays. */
 		putBrainMandateSelection: (grantID: string, sel: Selection, autoIncludeNewProjects?: boolean) =>

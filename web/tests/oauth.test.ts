@@ -70,16 +70,6 @@ describe('oauth helpers', () => {
 	});
 });
 
-describe('grant project editing', () => {
-	it('sends the replaced list on the unversioned oauth path', async () => {
-		const { calls, api } = recorder({ id: 'g', client_id: 'c', scopes: [], project_ids: ['p1'], revoked: false });
-		await api.setOAuthGrantProjects('g', ['p1']);
-		expect(calls[0].url).toBe('/oauth/grants/g/projects');
-		expect(calls[0].init?.method).toBe('PUT');
-		expect(JSON.parse(calls[0].init?.body as string)).toEqual({ project_ids: ['p1'] });
-	});
-});
-
 describe('connections in the share dialog', () => {
 	const g = (id: string, name: string, projects: string[], over: Partial<OAuthGrant> = {}): OAuthGrant => ({ id, client_id: 'c'.repeat(8) + id, client_name: name, scopes: ['tasks:read'], project_ids: projects, revoked: false, ...over });
 	it('lists active connections, those with access first', () => {
