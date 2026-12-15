@@ -274,7 +274,7 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Die PWA erklärt `server_changed` in drei Sätzen (was, geht es verloren, Empfehlung) und bietet am Plan „Unterschied ansehen“ (vorhandenes Diff-Panel) und „Als Pull Request holen“ (vorhandener Holen-Weg). Keine zweite Diff- oder Holen-Logik.
 - Grund: Lino (5.12.): zwei Vorschläge für dieselbe Datei und eine Sperre für schon heruntergeladene Serveränderungen verwirren. Der Git-Verlauf ist die Quelle, was „bekannt“ ist; die Blob-ID lässt sich aus dem Serverinhalt selbst rechnen, ohne Dateien herunterzuladen.
 
-## Anhänge in der App ansehen: eine Ansicht, PDF mit pdf.js (05.12.2026, Karte 4667F414)
+## Anhänge in der App ansehen: eine Ansicht, PDF mit pdf.js (05.12.2026, Karte 4667F414) — für Review-Varianten überholt am 15.12. (siehe unten)
 
 - Entscheidung:
   - Alle Anhänge öffnen in einer Ansicht in der App (`FileViewer`), nicht mehr in einem neuen Tab. PDFs zeichnet pdf.js (`pdfjs-dist`, genau 4.10.38) Seite für Seite auf Canvas; das Paket lädt erst beim Öffnen.
@@ -758,3 +758,10 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 
 - Entscheidung: Der Überblick-Filter der PWA bleibt wie in den ADRs vom 13./14.12. (#165, #166). Nachgezogen: Text im Popover „Gespeichert“ ohne „Server“, „Link“, „ohne Projekt“ (sagt: was mitgespeichert wird, was nicht, dass man es beim Anwenden neu wählen muss); Bilder zeigen Projektname und Reiter „Überblick“ (Seitenanfang statt Ausschnitt).
 - Grund: Befund 1 und 4 der Abnahme. Große Projekte: Das Filtern selbst kostet bei 5000 Karten mit allen Feldern 0,45 ms (vitest „large project“); die Ladegrenze (200 je Spalte) bleibt, die Leiste sagt bei gesetztem Filter, dass nur unter den geladenen gefiltert wird (`of.incompleteLanes`/`of.incompleteList`). Ob das für Vibecoding reicht, hängt am Live-Stand und braucht Linos Entscheidung (Brain).
+
+## PDF einer Review-Variante öffnet in der PWA im neuen Tab (15.12.2026, Karte BE8064D1, Brain-Entscheidung)
+
+- Entscheidung: Die PDF-Kachel einer Review-Variante (`VariantFile.svelte`) ist ein Link mit `target="_blank"` und `rel="noopener"` auf die neue Route `/v1/attachments/<id>/view`. Sie liefert nur PDFs `inline` (Content-Type `application/pdf`, nosniff, nur angemeldet, gleiche Rechteprüfung wie der Download). Die Vorschau-Route bleibt nur für Bilder (415 bei PDFs), weil die Apple-Apps daran die PDF-Kachel erkennen; ein erster Versuch über `/preview` ließ die Mac-App die erste Seite statt der Kachel zeigen. Für PDFs entfällt `sandbox` in der CSP (sie stoppt die PDF-Ansicht des Browsers), `default-src 'none'` bleibt.
+  - Der Eintrag vom 05.12. (Karte 4667F414) gilt für diese Kachel nicht mehr; die pdf.js-Ansicht (`FileViewer`) bleibt für Anhänge anderer Stellen unverändert.
+- Grund: Lino-Wortlaut „in der PWA im neuen Tab“ geht vor dem Eintrag vom 05.12.; das Brain hat entschieden.
+- Test: `web/e2e/review-variant-pdf.spec.ts` (neuer Tab, Header, ohne Anmeldung kein Zugriff), `AttachmentTests.testDatabaseStoreChunksRangeAndReplicaAccess`.
