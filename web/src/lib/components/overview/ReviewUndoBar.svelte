@@ -5,7 +5,7 @@
 	import { t } from '#lib/i18n/index.js';
 	import { attempt } from '#lib/notice.svelte.js';
 	import { formatUndoRemaining, undoRemainingMs } from '#lib/reviewUndo.js';
-	import { reviewUndo } from '#lib/reviewUndo.svelte.js';
+	import { undoStack } from '#lib/undoStack.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import Check from '@lucide/svelte/icons/check';
 	import Undo2 from '@lucide/svelte/icons/undo-2';
@@ -31,7 +31,7 @@
 		busy = true;
 		const ok = await attempt(() => api.undoReviewDecision(taskID));
 		busy = false;
-		if (ok) reviewUndo.clear();
+		if (ok) undoStack.drop(`review:${taskID}`);
 		liveRefresh.poke();
 		await onundone?.();
 	}

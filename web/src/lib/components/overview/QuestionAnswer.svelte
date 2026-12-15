@@ -1,10 +1,11 @@
 <script lang="ts">
 	import Timestamp from '../Timestamp.svelte';
-	import { api } from '#lib/api.js';
+	import { api, type Question } from '#lib/api.js';
 	import { validateAnswer } from '#lib/commandCenter.js';
 	import { t } from '#lib/i18n/index.js';
 	import { attempt } from '#lib/notice.svelte.js';
 	import { settle, settleKey } from '#lib/settle.svelte.js';
+	import { offerQuestionUndo } from '#lib/undoActions.js';
 	import ChatField from '../card/ChatField.svelte';
 	import Markdown from '../card/Markdown.svelte';
 	import OptionButtons from './OptionButtons.svelte';
@@ -51,9 +52,18 @@
 		busy = true;
 		// Confirmed at once, the card collapses while the server answers; a failure brings it back (card E6895483).
 		const key = settleKey.question(id);
-		const ok = await settle.run(key, t('settle.answered', { answer: value }), () => attempt(() => api.answerQuestion(id, value, own && options.length > 0)));
+		let answered: Question | undefined;
+		const ok = await settle.run(key, t('settle.answered', { answer: value }), () =>
+			attempt(async () => {
+				answered = await api.answerQuestion(id, value, own && options.length > 0);
+			})
+		);
 		busy = false;
-		if (ok) text = '';
+		if (ok) {
+			text = '';
+			// "Rückgängig" in the shared toast and on Cmd+Z; the card is gone by then, so nothing here depends on this component.
+			if (answered) offerQuestionUndo(answered, value);
+		}
 		// Also after a conflict (answered elsewhere first): show the real state.
 		await onanswered(ok);
 		settle.release(key);

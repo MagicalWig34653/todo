@@ -7,6 +7,7 @@
 	import CardDetailBody from './CardDetailBody.svelte';
 	import CardDraft from './CardDraft.svelte';
 	import CardHeader from './CardHeader.svelte';
+	import UndoToast from '../overview/UndoToast.svelte';
 
 	/** The one large, blurred card detail window of the app (rendered by the Workspace). */
 	let {
@@ -57,4 +58,5 @@
 			<p class="text-muted-foreground text-sm">{t('card.invalid.hint')}</p>
 		</div>
 	{/if}
+	<UndoToast inCard />
 </Dialog>

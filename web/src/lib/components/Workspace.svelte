@@ -20,7 +20,7 @@
 	import CommandCenter from './CommandCenter.svelte';
 	import ForYouView from './ForYouView.svelte';
 	import CardDetailDialog from './card/CardDetailDialog.svelte';
-	import ReviewUndoToast from './overview/ReviewUndoToast.svelte';
+	import UndoToast from './overview/UndoToast.svelte';
 	import PlanningView from './PlanningView.svelte';
 	import HelpMenu from './HelpMenu.svelte';
 	import UserMenu from './UserMenu.svelte';
@@ -458,7 +458,7 @@
 
 <QuickAdd currentProjectID={view === 'project' ? selectedID : null} {view} />
 
-<ReviewUndoToast />
+<UndoToast shortcut />
 <CardDetailDialog onopenproject={openProject} currentProjectID={view === 'project' ? selectedID : null} />
 
 <Dialog bind:open={shortcutsOpen} title={t('help.keys.overlay')} testid="shortcuts-overlay">

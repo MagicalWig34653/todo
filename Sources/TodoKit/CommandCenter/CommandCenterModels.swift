@@ -313,8 +313,14 @@ struct QuestionDTO: Content {
     let assigneeID: UUID?
     /// Display name of `assigneeID` while that account sees the project; set for the REST answers (see `AssigneeNames`).
     var assigneeName: String? = nil
+    /// End of the window in which the answering person can take the answer back (card 0261A61C); nil when not (or no longer) possible.
+    let undoUntil: Date?
     init(_ q: TaskQuestion) throws {
         assigneeID = q.assigneeID
+        if q.state == "answered", q.agentQuestionID == nil, let at = q.answeredAt {
+            let until = at.addingTimeInterval(WorkflowLimits.questionUndoWindow)
+            undoUntil = until > Date() ? until : nil
+        } else { undoUntil = nil }
         id = try q.requireID(); taskID = q.taskID; askedByType = q.askedByType; askedByID = q.askedByID
         askedByLabel = q.askedByLabel; prompt = q.prompt; options = q.options; blocking = q.blocking; state = q.state
         answer = q.answer; answeredBy = q.answeredBy; answeredVia = q.answeredVia; answeredAt = q.answeredAt
