@@ -221,6 +221,63 @@ extension DeployTargetTests {
         }
     }
 
+    // MARK: Closed or merged server pull requests (card DE32C0E7)
+
+    /// Server (CRLF) holds a designer line that was pulled into pull request #1; main moved on meanwhile.
+    private func pulledServerChange(_ f: Fixture, _ github: FakeGitHub, _ t: String) async throws {
+        f.transport.files = [:]
+        try await uploadMain(f, t)
+        _ = github.commit(on: "main", files: ["index.php": .init("a\nb\nneu\n")])
+        f.transport.files["index.php"] = Data("a\r\nDesigner\r\nb\r\n".utf8)
+        let pulled = try await proposalCall(f, .POST, "/v1/deploy-targets/\(t)/pull-request",
+                                            ["files": [Self.entry("index.php", "a\nb\nneu\n")], "baseCommit": github.head("main")])
+        XCTAssertEqual(pulled.body["ok"] as? Bool, true, pulled.text)
+    }
+
+    private func file(_ plan: Obj) -> Obj? { (plan["files"] as? [Obj] ?? []).first { $0["serverPath"] as? String == "index.php" } }
+
+    /// Closed, but its change reached main through #2: nothing locks, the upload is proposed and says where it went.
+    func testAClosedPullRequestTakenOverElsewhereNoLongerLocks() async throws {
+        try await historyFixture(["index.php": "a\nb\n"]) { f, github, t in
+            try await pulledServerChange(f, github, t)
+            github.close(1)
+            _ = github.commit(on: "main", files: ["index.php": .init("a\nDesigner\nb\nneu\n")], message: "Serverstand uebernommen (#2)")
+            _ = github.commit(on: "main", files: ["index.php": .init("a\nDesigner\nb\nneu\nspaeter\n")], message: "Spaeteres (#3)")
+            let plan = try await proposal(f, t, [:])
+            XCTAssertEqual(blockers(plan), [:], "\(plan)")
+            XCTAssertEqual(file(plan)?["takenOverIn"] as? Int, 2, "\(plan)")
+        }
+    }
+
+    /// Closed and nowhere taken over: it stays locked and says so instead of naming a request nobody can merge any more.
+    func testAClosedPullRequestWithoutTakeoverSaysSo() async throws {
+        try await historyFixture(["index.php": "a\nb\n"]) { f, github, t in
+            try await pulledServerChange(f, github, t)
+            let before = try await proposal(f, t, [:])
+            github.close(1)
+            for plan in [try await proposal(f, t, [:]), before] {
+                let id = try XCTUnwrap(plan["id"] as? String)
+                let now = try await proposalCall(f, .GET, "/v1/deploy-plans/\(id)")
+                XCTAssertEqual(blockers(now.body), ["index.php": "server_changed"], now.text)
+                let blocker = (now.body["blockers"] as? [Obj])?.first
+                XCTAssertNil(blocker?["pullRequest"], now.text)
+                XCTAssertEqual((blocker?["closedPullRequest"] as? Obj)?["number"] as? Int, 1, now.text)
+            }
+        }
+    }
+
+    /// Open: still locked and named, also when the server has CRLF and the pull wrote LF.
+    func testAnOpenPullRequestStillLocksACRLFServerFile() async throws {
+        try await historyFixture(["index.php": "a\nb\n"]) { f, github, t in
+            try await pulledServerChange(f, github, t)
+            let plan = try await proposal(f, t, [:])
+            XCTAssertEqual(blockers(plan), ["index.php": "server_changed"], "\(plan)")
+            let blocker = (plan["blockers"] as? [Obj])?.first
+            XCTAssertEqual((blocker?["pullRequest"] as? Obj)?["number"] as? Int, 1, "\(plan)")
+            XCTAssertNil(blocker?["closedPullRequest"])
+        }
+    }
+
     /// (c) Pulled into a branch it still locks (main does not hold it yet); once merged into main and worked on further, the
     /// server state is known and the next upload goes through without a lock.
     func testPulledAndMergedServerChangesNoLongerLock() async throws {
