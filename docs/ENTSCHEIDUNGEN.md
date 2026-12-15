@@ -770,3 +770,11 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 
 - Entscheidung: `workspace.saveFilter`, `changeFilter`, `removeFilter` rufen API und Liste gemeinsam; Suche und Überblick-Leiste nutzen nur diese. Die Suche hält keine eigene Filterliste mehr (`workspace.filters`).
 - Grund: Zwei Pfade (Suche mit lokaler Liste, Überblick mit direktem Schreiben in `workspace.filters`) ließen die Listen auseinanderlaufen; ein Filter aus der Suche fehlte im Überblick bis zum Neuladen. Pflege-Bericht 14.12., Fund 2.
+
+## Image-Tags erst nach grünem Stand, :latest dazu (16.12.2026, Karte E1CB7997)
+
+- Entscheidung: `docker-publish.yml` setzt `:sha-<kurzer sha>`, `:edge` und `:latest` (v*-Tags: Versions-Tags) erst, wenn (1) das Image je Architektur (linux/amd64, linux/arm64, nativ gebaut) in einem Kurz-Start besteht (`scripts/image-smoke.sh`: migrate + `/health/live` auf SQLite) und (2) der CI-Lauf desselben Commits grün ist (`scripts/wait-for-ci.sh`). Der Smoke läuft gegen ein lokal geladenes Image; vor dem Smoke geht nichts in die Registry, ein roter Smoke oder rotes CI bricht vor jedem Push ab. Danach Push je Architektur nur per Digest (ohne Tag), das Merge-Job setzt die Tags auf einen Manifest-Index und prüft, dass beide Plattformen drin sind. Ziel bleibt allein `ghcr.io/magicalwig34653/todo-backend`.
+  - `edge` bleibt, solange Stack (`deploy/swarm/stack.yaml`) und `update.sh` darauf zeigen; deren Umstellung auf feste Tags oder `latest` ist Deploy und bleibt bei Lino.
+  - Probelauf ohne Veröffentlichung: `workflow_dispatch` (publish aus; `break-smoke` lässt den Smoke absichtlich rot werden). `e2e.yml` startet nur nach Push-Läufen, nicht nach einem Probelauf.
+- Grund: Bisher stand jeder main-Stand sofort als `edge`/`sha-…`, auch bei rotem CI oder kaputtem Start; `e2e.yml` meldete danach nur „Tag nicht deployen“. Kein zweiter Publish-Weg, derselbe Workflow wurde umgebaut.
+- Test: `scripts/test-image-smoke.sh` (roter Smoke = Exit 1, Reihenfolge Smoke → CI → Push, Tags im Workflow).
