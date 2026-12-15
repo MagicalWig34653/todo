@@ -109,7 +109,7 @@ test('a PDF variant shows its file name and page count and opens the PDF with on
 	await expect(tile).toHaveAttribute('target', '_blank');
 	await expect(tile).toHaveAttribute('rel', /noopener/);
 	const href = (await tile.getAttribute('href'))!;
-	expect(href).toMatch(/\/v1\/attachments\/[0-9a-f-]+\/preview$/i);
+	expect(href).toMatch(/\/v1\/attachments\/[0-9a-f-]+\/view$/i);
 	// Headless Chromium turns a PDF navigation into a download (empty tab URL), so the new tab itself is the proof.
 	const [tab] = await Promise.all([page.waitForEvent('popup'), tile.click()]);
 	await expect(page.getByTestId('file-viewer')).toHaveCount(0);

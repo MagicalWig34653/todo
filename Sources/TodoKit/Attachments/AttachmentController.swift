@@ -33,6 +33,7 @@ struct AttachmentController: RouteCollection {
         v1.delete("attachments", ":id", use: abort)
         v1.get("attachments", ":id", "download", use: download)
         v1.get("attachments", ":id", "preview", use: preview)
+        v1.get("attachments", ":id", "view", use: view)
         v1.get("tasks", ":id", "attachments", use: list)
         v1.post("attachments", ":id", "superseded", use: superseded)
     }
@@ -104,14 +105,17 @@ struct AttachmentController: RouteCollection {
     }
     @Sendable func download(_ req: Request) async throws -> Response { try await file(req, preview: false) }
     @Sendable func preview(_ req: Request) async throws -> Response { try await file(req, preview: true) }
-    private func file(_ req: Request, preview: Bool) async throws -> Response {
-        guard !preview, req.query[String.self, at: "sig"] != nil else { return try await fileCore(req, preview: preview) }
+    /// The PDF for the PWA's new tab (card BE8064D1): inline, PDFs only. The preview route stays images-only, because the Apple apps
+    /// tell a PDF variant (tile) from a picture by its 415.
+    @Sendable func view(_ req: Request) async throws -> Response { try await file(req, preview: false, view: true) }
+    private func file(_ req: Request, preview: Bool, view: Bool = false) async throws -> Response {
+        guard !preview, !view, req.query[String.self, at: "sig"] != nil else { return try await fileCore(req, preview: preview, view: view) }
         // Signed link: Vapor's error logger prints the full URL, and the signature is a credential until it expires.
         // So failures become plain responses here and are never thrown (nothing to log).
         do { return try await fileCore(req, preview: false) }
         catch { return Response(status: (error as? any AbortError)?.status ?? .internalServerError) }
     }
-    private func fileCore(_ req: Request, preview: Bool) async throws -> Response {
+    private func fileCore(_ req: Request, preview: Bool, view: Bool = false) async throws -> Response {
         // Signed agent link (get_attachment_download): no session, valid for this attachment until `exp`, GET only.
         var signed = false
         if !preview, req.query[String.self, at: "sig"] != nil {
@@ -123,7 +127,8 @@ struct AttachmentController: RouteCollection {
         let user: User? = signed ? nil : try await req.requireUser()
         guard let a = try await Attachment.find(id(req), on: req.db), a.status == "complete" else { throw Abort(.notFound) }
         if let user { try await AttachmentService.authorize(a, user: user, db: req.db) }
-        guard !preview || a.mediaType.hasPrefix("image/") || a.mediaType == "application/pdf" else { throw Abort(.unsupportedMediaType) }
+        guard !preview || a.mediaType.hasPrefix("image/") else { throw Abort(.unsupportedMediaType) }
+        guard !view || a.mediaType == "application/pdf" else { throw Abort(.unsupportedMediaType) }
         let service = service(req)
         let data = try await service.store(for: a).get(key: a.objectKey, db: req.db)
         try service.validate(data, for: a)
@@ -135,10 +140,10 @@ struct AttachmentController: RouteCollection {
         if signed { headers.replaceOrAdd(name: "Referrer-Policy", value: "no-referrer") }
         headers.replaceOrAdd(name: "X-Content-Type-Options", value: "nosniff")
         // The sandbox CSP stops the browser's own PDF view; a PDF is no script carrier, nosniff and default-src 'none' stay.
-        let inlinePDF = preview && a.mediaType == "application/pdf"
+        let inlinePDF = view
         headers.replaceOrAdd(name: "Content-Security-Policy", value: inlinePDF ? "default-src 'none'" : "default-src 'none'; sandbox")
         let filename = a.filename.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "attachment"
-        headers.replaceOrAdd(name: .contentDisposition, value: "\(preview ? "inline" : "attachment"); filename*=UTF-8''\(filename)")
+        headers.replaceOrAdd(name: .contentDisposition, value: "\(preview || view ? "inline" : "attachment"); filename*=UTF-8''\(filename)")
         headers.replaceOrAdd(name: .acceptRanges, value: "bytes")
         // Bytes are always verified as a whole (size, magic bytes, SHA-256) before any range is cut out.
         switch ByteRange.parse(req.headers.first(name: .range), size: data.count) {

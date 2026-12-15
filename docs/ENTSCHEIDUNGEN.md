@@ -761,7 +761,7 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 
 ## PDF einer Review-Variante öffnet in der PWA im neuen Tab (15.12.2026, Karte BE8064D1, Brain-Entscheidung)
 
-- Entscheidung: Die PDF-Kachel einer Review-Variante (`VariantFile.svelte`) ist ein Link mit `target="_blank"` und `rel="noopener"` auf die Vorschau-Route `/v1/attachments/<id>/preview`. Die Route liefert jetzt auch PDFs `inline` (Content-Type `application/pdf`, nosniff, nur angemeldet, gleiche Rechteprüfung wie der Download). Für PDFs entfällt `sandbox` in der CSP (sie stoppt die PDF-Ansicht des Browsers), `default-src 'none'` bleibt.
+- Entscheidung: Die PDF-Kachel einer Review-Variante (`VariantFile.svelte`) ist ein Link mit `target="_blank"` und `rel="noopener"` auf die neue Route `/v1/attachments/<id>/view`. Sie liefert nur PDFs `inline` (Content-Type `application/pdf`, nosniff, nur angemeldet, gleiche Rechteprüfung wie der Download). Die Vorschau-Route bleibt nur für Bilder (415 bei PDFs), weil die Apple-Apps daran die PDF-Kachel erkennen; ein erster Versuch über `/preview` ließ die Mac-App die erste Seite statt der Kachel zeigen. Für PDFs entfällt `sandbox` in der CSP (sie stoppt die PDF-Ansicht des Browsers), `default-src 'none'` bleibt.
   - Der Eintrag vom 05.12. (Karte 4667F414) gilt für diese Kachel nicht mehr; die pdf.js-Ansicht (`FileViewer`) bleibt für Anhänge anderer Stellen unverändert.
 - Grund: Lino-Wortlaut „in der PWA im neuen Tab“ geht vor dem Eintrag vom 05.12.; das Brain hat entschieden.
 - Test: `web/e2e/review-variant-pdf.spec.ts` (neuer Tab, Header, ohne Anmeldung kein Zugriff), `AttachmentTests.testDatabaseStoreChunksRangeAndReplicaAccess`.

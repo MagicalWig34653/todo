@@ -1892,6 +1892,7 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		setAttachmentSuperseded: (id: string, superseded: boolean) =>
 			request<Attachment>('POST', `/attachments/${id}/superseded`, { superseded }),
 		attachmentPreviewURL: (id: string) => `${base}/attachments/${id}/preview`,
+		attachmentViewURL: (id: string) => `${base}/attachments/${id}/view`,
 		attachmentDownloadURL: (id: string) => `${base}/attachments/${id}/download`,
 
 		// Repository sync (contracts/project-sync.yaml)
