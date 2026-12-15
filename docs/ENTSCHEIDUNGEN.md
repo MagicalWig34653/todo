@@ -783,3 +783,12 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 
 - Entscheidung: Tests legen Texte nie länger an als die Spalte (Kartentitel 255 Zeichen). `ChatAssistantTests.testLinksAndPathsAreRemovedWholeFromTheProjectStatus` prüft die Länge jetzt selbst, damit ein zu langer Titel auch unter SQLite rot wird.
 - Grund: Der Test lag mit 285 Zeichen über der Spalte. SQLite (GitHub-CI, lokale Läufe) kürzt nicht und ließ ihn grün, MariaDB (`scripts/test-mariadb.sh`, tools/validiere.py) lehnte ihn mit „Data too long for column 'title'“ ab: 4 Validierungsläufe rot bei grünem CI. Ursache war der Test, nicht der Code (`ChatAssistant.scrub`).
+
+## Geschlossene Server-Pull-Requests sperren nicht still (15.12.2026, Karte DE32C0E7)
+- Ursache: Der Lese-Token forderte nur `contents: read`. GitHub lehnt damit die Abfrage des Pull-Request-Zustands ab, jeder geholte PR galt für immer als offen.
+- Entscheidung:
+  - Zustand mit eigenem Token `contents: read` + `pull_requests: read`; die übrigen Lesewege bleiben bei `contents: read`.
+  - Zeilen in `deploy_pulled_files` bleiben nach dem Schließen (ersetzt die Löschzeile vom 06.12.): Sie belegen, wohin der Serverstand ging. Gemerkt wird nur ein neuer PR darüber.
+  - „Übernommen“ heißt: Der geplante Commit hält, was der Server gegenüber der PR-Basis geändert hat (`DeployTakeover`, ohne Zeilenenden; eingefügte Blöcke samt Zeile davor, entfernte Zeilen bleiben weg). Im Zweifel gesperrt, mit Hinweis.
+  - Vergleich und Upload-Plan nutzen dieselbe Funktion (`pulledOutcome`), kein zweiter Weg neben der Verlaufsprüfung: Sie ergänzt deren „bekannt“.
+- Grund: Kubus, #143 geschlossen und durch #144 ersetzt, der Upload blieb mit „Im Pull Request #143“ gesperrt. Stellt ein Ersatz-PR vom Server gelöschte Zeilen wieder her, gilt der Stand absichtlich nicht als übernommen.

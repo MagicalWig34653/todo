@@ -218,6 +218,8 @@ extension DeployTargetTests {
             XCTAssertNil(merged, "merged: not waiting any more")
             let again = try await proposal(f, t, [:])
             XCTAssertNil((again["blockers"] as? [Obj])?.first?["pullRequest"], "nor on a new proposal")
+            let old = try await proposalCall(f, .GET, "/v1/deploy-plans/\(id)")
+            XCTAssertNil((old.body["blockers"] as? [Obj])?.first?["closedPullRequest"], "merged is not closed without takeover: \(old.text)")
         }
     }
 
@@ -246,6 +248,13 @@ extension DeployTargetTests {
             let plan = try await proposal(f, t, [:])
             XCTAssertEqual(blockers(plan), [:], "\(plan)")
             XCTAssertEqual(file(plan)?["takenOverIn"] as? Int, 2, "\(plan)")
+
+            // The compare, where "Hochladen" is chosen, says the same.
+            let compared = try await proposalCall(f, .POST, "/v1/deploy-targets/\(t)/compare", [:])
+            let row = (compared.body["files"] as? [Obj] ?? []).first { $0["serverPath"] as? String == "index.php" }
+            XCTAssertEqual(row?["uploadState"] as? String, "older", compared.text)
+            XCTAssertEqual(row?["takenOverIn"] as? Int, 2, compared.text)
+            XCTAssertNil(row?["pullRequest"], compared.text)
         }
     }
 

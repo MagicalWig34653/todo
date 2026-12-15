@@ -1,5 +1,11 @@
 # Status
 
+## Geschlossene Server-PRs sperren den Upload nicht mehr still (15.12.2026, Karte DE32C0E7)
+
+- Ursache: Lese-Token ohne `pull_requests: read`, jeder geholte PR galt für immer als offen.
+- Übernommen: Datei ist frei, Plan und Vergleich nennen „Übernommen in #N“. Geschlossen ohne Übernahme: Sperre mit Hinweis. Offen: sperrt weiter, auch bei CRLF.
+- Nur Server und PWA; wirkt erst nach Server-Deploy (Lino). Die Mac-/iPhone-App zeigt die neuen Hinweise nicht an.
+
 ## 15.12.2026: Validierung wieder grün, Testfehler in `ChatAssistantTests` (Karte `C3F47D8E`, f-2b601314; kein Deploy)
 
 - Ursache: `testLinksAndPathsAreRemovedWholeFromTheProjectStatus` legte einen Kartentitel mit 285 Zeichen an, die Spalte fasst 255. SQLite (GitHub-CI) nimmt das an, MariaDB (`tools/validiere.py`) nicht („Data too long for column 'title'“). Kein Fehler im Produktcode.

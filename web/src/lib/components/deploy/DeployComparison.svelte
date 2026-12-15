@@ -18,6 +18,7 @@
 	import { buildPath } from '#lib/routing.js';
 	import DeployPlans from './DeployPlans.svelte';
 	import DeployFileStatus from './DeployFileStatus.svelte';
+	import DeployTakenOver from './DeployTakenOver.svelte';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
@@ -545,7 +546,7 @@
 			{#each plan.files as file (file.serverPath)}
 				<!-- The same chips as the history (abnahme R2, B2): "Server-Änderung", "Ersetzt alten Stand". -->
 				<li class="flex flex-wrap justify-between gap-2 px-3 py-2 text-sm [overflow-wrap:anywhere]" data-testid="deploy-approval-file">
-					<span class="min-w-0"><DeployFileStatus status={file.reason} /><span class="font-medium">{file.serverPath}</span></span>
+					<span class="min-w-0"><DeployFileStatus status={file.reason} /><span class="font-medium">{file.serverPath}</span><DeployTakenOver number={file.takenOverIn} /></span>
 					<span class={file.action === 'delete' ? 'text-destructive' : 'text-muted-foreground'}>
 						{t(file.action === 'delete' ? 'deploy.variant.delete' : 'deploy.variant.upload')}
 					</span>
@@ -828,6 +829,7 @@
 							{#if partial[key(file)]}<p class="text-muted-foreground text-xs">{t('deploy.variant.partialSelected')}</p>{/if}
 							{#if sectionsOf(file).length}{@const n = sectionsOf(file).length}<p class="text-muted-foreground text-xs" data-testid="deploy-fetch-sections">{t(n === 1 ? 'deploy.variant.fetchSectionOne' : 'deploy.variant.fetchSectionMany', { n })}</p>{/if}
 							{#if prRef(file)}{@const pr = prRef(file)!}<p class="text-ui-accent-ink text-xs font-medium" data-testid="deploy-in-pr">{#if pr.url}<a class="underline underline-offset-2" href={pr.url} target="_blank" rel="noopener noreferrer">{t('deploy.variant.inPr', { n: pr.number })}</a>{:else}{t('deploy.variant.inPr', { n: pr.number })}{/if}</p>{/if}
+							<DeployTakenOver number={file.takenOverIn} />
 							{#if prOf(file) && action(file) === 'fetch'}<p class="text-muted-foreground text-xs" data-testid="deploy-fetch-again-note">{t('deploy.variant.fetchAgainNote', { n: prOf(file)! })}</p>{/if}
 							{#if file.status !== 'serverOnly'}
 								<p class="text-muted-foreground mt-1 text-xs tabular-nums">
