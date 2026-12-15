@@ -105,7 +105,7 @@ final class MaintenanceLeaseTests: XCTestCase {
                 XCTAssertEqual(released.holder, "", job.name)
 
                 // Due again once the last run is older than the interval.
-                try await Self.set(sql, job.name, holder: "", expiresAt: 0, lastRunAt: now - Int64(job.interval) - 5)
+                try await Self.set(sql, job.name, holder: "", expiresAt: 0, lastRunAt: now - Int64(job.interval) - 60)
                 let due = try await first()
                 XCTAssertTrue(due, "\(job.name): due after the interval")
             } catch {

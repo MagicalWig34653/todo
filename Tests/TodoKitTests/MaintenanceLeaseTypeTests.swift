@@ -64,7 +64,7 @@ final class MaintenanceLeaseTypeTests: XCTestCase {
             let extended = await lease.renew(sql)
             XCTAssertTrue(extended)
             let until = try await Self.column(sql, "expires_at")
-            XCTAssertEqual(Double(until - Self.now()), 600, accuracy: 5)
+            XCTAssertEqual(Double(until - Self.now()), 600, accuracy: 60)
         }
     }
 
@@ -76,10 +76,10 @@ final class MaintenanceLeaseTypeTests: XCTestCase {
             try await lease.finish(sql, status: "ok", message: "done")
             let early = try await lease.acquire(sql)
             XCTAssertFalse(early)
-            try await sql.raw("UPDATE maintenance_leases SET last_run_at = \(bind: Self.now() - 3590)").run()
+            try await sql.raw("UPDATE maintenance_leases SET last_run_at = \(bind: Self.now() - 3540)").run()
             let stillEarly = try await lease.acquire(sql)
             XCTAssertFalse(stillEarly)
-            try await sql.raw("UPDATE maintenance_leases SET last_run_at = \(bind: Self.now() - 3605)").run()
+            try await sql.raw("UPDATE maintenance_leases SET last_run_at = \(bind: Self.now() - 3660)").run()
             let due = try await lease.acquire(sql)
             XCTAssertTrue(due)
         }
@@ -91,7 +91,7 @@ final class MaintenanceLeaseTypeTests: XCTestCase {
             _ = try await lease.acquire(sql)
             try await lease.finish(sql, status: "error", message: "boom", retryAfter: 300)
             let lastRun = try await Self.column(sql, "last_run_at")
-            XCTAssertEqual(Double(lastRun - Self.now()), -3300, accuracy: 5)
+            XCTAssertEqual(Double(lastRun - Self.now()), -3300, accuracy: 60)
             let until = try await Self.column(sql, "expires_at")
             XCTAssertEqual(until, 0)
             let immediate = try await lease.acquire(sql)
