@@ -1,5 +1,11 @@
 # Status
 
+## 15.12.2026: Validierung wieder grün, Testfehler in `ChatAssistantTests` (Karte `C3F47D8E`, f-2b601314; kein Deploy)
+
+- Ursache: `testLinksAndPathsAreRemovedWholeFromTheProjectStatus` legte einen Kartentitel mit 285 Zeichen an, die Spalte fasst 255. SQLite (GitHub-CI) nimmt das an, MariaDB (`tools/validiere.py`) nicht („Data too long for column 'title'“). Kein Fehler im Produktcode.
+- Fix 2ad2f99e: Titel gekürzt (alle Prüfwörter bleiben), der Test prüft die Länge selbst (unter SQLite rot bei 285, dann grün; unter MariaDB vorher rot, dann grün).
+- Nachweise auf 2ad2f99e: GitHub CI, Pages, Docker publish, E2E grün; Validierung auf MariaDB 1729 Tests, 0 Fehlschläge, 21 übersprungen.
+
 ## 15.12.2026: Review-Varianten auch in der Apple-App (Karte `BE8064D1`, f-0e9a44c1; Branch `k4/review-varianten`, Apple `k4/review-pdf`; kein Deploy)
 
 - Befund: Server und PWA standen seit 05.12. auf main; die Apple-App fehlte. Dort jetzt PDF-Kachel, „Ältere Anhänge (n)“, „Überholt (n)“, gleiche Dateien einmal (Entscheidung in `docs/ENTSCHEIDUNGEN.md`).
