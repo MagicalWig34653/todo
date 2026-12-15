@@ -17,7 +17,7 @@
 #   --yes             do not ask for confirmation
 #
 # How the newest tag is found: the Docker workflow pushes `edge` (newest main build) together with `sha-<commit>`
-# on every push to main (and `latest`/semver tags for v* tags). The sha- tag whose digest equals `edge` is the newest
+# on every push to main, after green CI and a start smoke per architecture, plus `latest` (and semver tags for v* tags). The sha- tag whose digest equals `edge` is the newest
 # build. It is found in constant time via the image label org.opencontainers.image.revision (verified against the
 # digest of `edge`); comparing all tags is only a fallback. Needs curl and docker.
 # Back up the database first (scripts/backup-db.sh, docs/BETRIEB.md).
