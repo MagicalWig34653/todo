@@ -739,3 +739,12 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 
 - Entscheidung: Knopf, offener Dialog und Einstellungsliste lesen bei Fokus/Sichtbarwerden im Hintergrund neu; der Dialog meldet jedes Gelesene an die beiden anderen. Kein neues Bedienelement, kein Eingriff in den Live-Abgleich.
 - Grund: Die Wahl ist je Konto und der Sync-Stand meldet sie nicht; ein zweites Gerät oder ein Funkloch ließ sonst zwei Stände sichtbar.
+
+## Review-Dateien in der Apple-App: dieselbe Regel wie in der PWA (15.12.2026, Karte BE8064D1)
+
+- Entscheidung:
+  - Die App gruppiert die Anhänge einer Karte wie die PWA (`TodoCore.AttachmentGroups`): Nennt eine offene Review Dateien (`attachmentIDs`, Varianten), stehen diese offen da, alles andere unter „Ältere Anhänge (n)“, darin „Überholt (n)“. Ohne offene Review nur „Überholt (n)“. Gleiche Prüfsumme erscheint einmal.
+  - Eine PDF-Variante ist eine Kachel mit Dateiname und Seitenzahl; ein Tipp öffnet Quick Look (die vorhandene Vorschau der App, kein eigener PDF-Betrachter). Die PWA bleibt bei der Ansicht in der App (Eintrag 4667F414); der Auftragswortlaut „neuer Tab“ wurde nicht umgesetzt.
+  - Kein neues Server-Feld: „überholt“ bleibt `superseded_at`.
+- Grund: Die App zeigte bei PDF-Varianten nur „Vorschau nicht verfügbar“ und alte Entwürfe gleichberechtigt neben der gültigen Fassung.
+- Rückweg: `named` an `AttachmentsSection` weglassen bzw. `VariantFileTile` durch den früheren Hinweis ersetzen.
