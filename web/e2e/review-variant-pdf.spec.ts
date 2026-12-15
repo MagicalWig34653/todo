@@ -111,6 +111,8 @@ test('a PDF variant shows its file name and page count and opens the PDF with on
 	await shots('variante-pdf-geoeffnet');
 	await page.keyboard.press('Escape');
 	await expect(viewer).toHaveCount(0);
+	// Escape hands the focus back to tile A; its ring would look like a preselection in the picture.
+	await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 	await shots('variante-kacheln', tiles.nth(0));
 });
 
