@@ -35,24 +35,24 @@
 	let last: ProjectNotify | null = null;
 	let tail: Promise<void> = Promise.resolve();
 
-	/** Reads what the server holds; null when it could not be read (the screen then keeps what it shows). */
-	async function load(): Promise<ProjectNotify | null> {
+	/**
+	 * The only way the dialog reads the server, so every read (opening, retry, tab return, after a failed save) also reaches the
+	 * header and the list. When it fails the screen keeps what it shows.
+	 */
+	async function load() {
 		failed = false;
 		const before = taps;
 		try {
 			const next = await api.projectNotify(projectID);
 			// Tapped meanwhile: the answer of that save is newer than this read.
-			return before === taps ? (item = next) : null;
+			if (before === taps) announce(next);
 		} catch {
 			if (!item) failed = true;
-			return null;
 		}
 	}
-	/** Reads the server and passes it on; while a save is on its way that save reports the state. */
+	/** While a save is on its way that save reports the state. */
 	async function refresh() {
-		if (pending > 0) return;
-		const held = await load();
-		if (held) announce(held);
+		if (pending === 0) await load();
 	}
 	onMount(() => {
 		if (initial) item = initial;

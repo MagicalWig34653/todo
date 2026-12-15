@@ -20,3 +20,5 @@ E2E `project-notify` auf dem alten `ProjectNotifyPicker.svelte` mit den zwei neu
 
 
 N2 (15.12.2026): `E2E_GREP='case A'` bzw. `'case B'` mit `scripts/web-check.sh project-notify` auf dem alten Code: beide rot, `toContainText` erwartet „Nur was mich betrifft“, bekommt „Mitteilungen: Stumm“. Nach der Änderung 12/12 grün.
+
+Abnahme f-039cab3f, Befund 1 (15.12.2026): `E2E_GREP='finding 1' scripts/web-check.sh project-notify` auf 08e07e57 rot, `toContainText` erwartet „Alles“, bekommt „Mitteilungen: Stumm“.

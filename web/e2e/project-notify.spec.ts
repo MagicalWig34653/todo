@@ -267,6 +267,24 @@ test('dead spot: what the dialog reads afterwards also shows at the header and i
 	await changeElsewhere('muted');
 });
 
+test('dead spot: reading via „Erneut versuchen“ also reaches the header (Abnahme f-039cab3f, finding 1)', async () => {
+	await changeElsewhere('muted');
+	await page.goto(`/project/${parentID}`);
+	const head = page.getByTestId('project-notify-open');
+	await expect(head).toContainText('Mitteilungen: Stumm');
+	// The dialog is opened while there is no connection; meanwhile the choice has changed on the server.
+	await changeElsewhere('all');
+	await page.route('**/v1/projects/*/notifications', (route) => route.abort('internetdisconnected'));
+	await head.click();
+	await expect(page.getByTestId('project-notify-failed')).toBeVisible();
+	await page.unroute('**/v1/projects/*/notifications');
+	await page.getByTestId('project-notify-failed').getByRole('button').click();
+	await expect(page.getByTestId('notify-mode-all')).toBeChecked();
+	await page.keyboard.press('Escape');
+	await expect(head).toContainText('Alles');
+	await changeElsewhere('muted');
+});
+
 test('second device: header, open dialog and list follow (Abnahme N2, case B)', async () => {
 	await changeElsewhere('muted'); // same start, also when run alone (E2E_GREP)
 	await page.goto(`/project/${parentID}`);
