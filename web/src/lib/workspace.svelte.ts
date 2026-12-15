@@ -1,4 +1,4 @@
-import { api, type ChatUnread, type ProjectMode, type ProjectPrefsChange, type CommandSummary, type Label, type Project, type ProjectPrefs, type SavedFilter, type Task, type Team, type TeamMembership } from './api.js';
+import { api, type ChatUnread, type ProjectMode, type ProjectPrefsChange, type CommandSummary, type Label, type Criteria, type Project, type ProjectPrefs, type SavedFilter, type Task, type Team, type TeamMembership } from './api.js';
 import { directory } from './assignees.svelte.js';
 import { overviewFilters } from './overviewFilters.svelte.js';
 import { applyReadToUnread, forYouTotal, unreadOf } from './chat.js';
@@ -175,6 +175,21 @@ class Workspace {
 		if (gen !== this.#gen) return;
 		[this.labels, this.filters] = [labels, filters];
 		this.#metaLoaded = true;
+	}
+	/** The one way to save, change and delete a saved filter: search and overview both call these, so both lists stay equal. */
+	async saveFilter(name: string, criteria: Criteria): Promise<SavedFilter> {
+		const created = await api.createFilter(name, criteria);
+		this.filters = [...this.filters, created];
+		return created;
+	}
+	async changeFilter(f: SavedFilter, changes: { name?: string; criteria?: Criteria }): Promise<SavedFilter> {
+		const updated = await api.updateFilter(f, changes);
+		this.filters = this.filters.map((x) => (x.id === updated.id ? updated : x));
+		return updated;
+	}
+	async removeFilter(id: string): Promise<void> {
+		await api.deleteFilter(id);
+		this.filters = this.filters.filter((x) => x.id !== id);
 	}
 	#metaLoaded = false;
 	#metaLoading: Promise<void> | null = null;

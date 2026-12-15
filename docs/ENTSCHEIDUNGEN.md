@@ -765,3 +765,8 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Der Eintrag vom 05.12. (Karte 4667F414) gilt für diese Kachel nicht mehr; die pdf.js-Ansicht (`FileViewer`) bleibt für Anhänge anderer Stellen unverändert.
 - Grund: Lino-Wortlaut „in der PWA im neuen Tab“ geht vor dem Eintrag vom 05.12.; das Brain hat entschieden.
 - Test: `web/e2e/review-variant-pdf.spec.ts` (neuer Tab, Header, ohne Anmeldung kein Zugriff), `AttachmentTests.testDatabaseStoreChunksRangeAndReplicaAccess`.
+
+## Gespeicherte Filter: ein Speicher- und Löschweg am workspace (15.12.2026, Karte 7943E900)
+
+- Entscheidung: `workspace.saveFilter`, `changeFilter`, `removeFilter` rufen API und Liste gemeinsam; Suche und Überblick-Leiste nutzen nur diese. Die Suche hält keine eigene Filterliste mehr (`workspace.filters`).
+- Grund: Zwei Pfade (Suche mit lokaler Liste, Überblick mit direktem Schreiben in `workspace.filters`) ließen die Listen auseinanderlaufen; ein Filter aus der Suche fehlte im Überblick bis zum Neuladen. Pflege-Bericht 14.12., Fund 2.
