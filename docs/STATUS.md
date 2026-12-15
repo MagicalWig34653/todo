@@ -1,5 +1,11 @@
 # Status
 
+## 15.12.2026: Mitteilungen je Projekt, Stand nach Funkloch und zweitem Gerät (Karte `B46A342F`, f-039cab3f, Befund N2)
+
+- Was der Dialog liest, steht auch im Knopf und in der Liste; Knopf, offener Dialog und Liste lesen beim Zurückkehren in den Tab neu (ADR 0053 Nachtrag 3). Nur Web; die Apple-App hat diese Wahl nicht, daher kein TestFlight-Build.
+- Tests: `web/e2e/project-notify.spec.ts` neu „case A“ (Funkloch) und „case B“ (zweites Gerät), beide zuerst rot (Knopf „Stumm“ statt „Nur was mich betrifft“), danach Spec 12/12, vitest 1453, svelte-check 0 Fehler.
+- Offen: kein Deploy.
+
 ## 14.12.2026: Mitteilungen je Projekt, Fehlerstand an Kopf und Liste (Karte `A2D9D40E`, f-f50f6e7e Runde 3, Befund N1)
 
 - N1: Nach einem gescheiterten Speichern las der Dialog zwar den Serverstand, gab ihn aber nicht an den Chip im Projektkopf und die Marke in der Einstellungsliste weiter (`ProjectNotifyPicker.svelte`, Zweig `errored`). Jetzt meldet der Dialog den gelesenen Stand wie bei einem Erfolg (`announce`: `onchange` + `NOTIFY_CHANGED`), nur ohne „Gespeichert.“. Kann der Stand nicht gelesen werden, bleibt die Anzeige unverändert.

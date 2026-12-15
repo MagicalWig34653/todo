@@ -3,13 +3,14 @@
 	import { api, type NotifyMode, type ProjectNotify } from '#lib/api.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { attemptLoad, notice } from '#lib/notice.svelte.js';
-	import { choiceBody, CUSTOM_SWITCHES, NOTIFY_CHANGED, NOTIFY_MODES, shownMode, statusLine, switchOn } from '#lib/projectNotify.js';
+	import { choiceBody, CUSTOM_SWITCHES, NOTIFY_CHANGED, NOTIFY_MODES, onTabReturn, shownMode, statusLine, switchOn } from '#lib/projectNotify.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 
 	/**
 	 * Notification choice of one project (all / only what concerns me / muted / custom). The same component sits at the project
-	 * (dialog from the header) and in the settings list; both read and write the same endpoint, so each shows the current state when it opens.
+	 * (dialog from the header) and in the settings list; both read and write the same endpoint. It reads the server when it opens and
+ * tells the header chip and the list what it read.
 	 *
 	 * Every tap is shown at once and sent in order: nothing typed while an earlier change is still being saved is dropped. When the
 	 * last request is through the screen shows what the server answered; after a failure it shows what the server holds.
@@ -30,22 +31,38 @@
 	let switchTap = $state<Record<string, boolean>>({});
 	let pending = 0;
 	let errored = false;
+	let taps = 0;
 	let last: ProjectNotify | null = null;
 	let tail: Promise<void> = Promise.resolve();
 
 	/** Reads what the server holds; null when it could not be read (the screen then keeps what it shows). */
 	async function load(): Promise<ProjectNotify | null> {
 		failed = false;
+		const before = taps;
 		try {
-			return (item = await api.projectNotify(projectID));
+			const next = await api.projectNotify(projectID);
+			// Tapped meanwhile: the answer of that save is newer than this read.
+			return before === taps ? (item = next) : null;
 		} catch {
 			if (!item) failed = true;
 			return null;
 		}
 	}
+	/** Reads the server and passes it on; while a save is on its way that save reports the state. */
+	async function refresh() {
+		if (pending > 0) return;
+		const held = await load();
+		if (held) announce(held);
+	}
 	onMount(() => {
 		if (initial) item = initial;
-		else void load();
+		void refresh();
+		// In the list the row follows the list, which reads again itself.
+		if (!initial)
+			return onTabReturn(() => {
+				saved = false; // "Gespeichert." belonged to what was shown before
+				void refresh();
+			});
 	});
 	// The list reloads after every change (a change at a parent also changes its subprojects): follow it while nothing is in flight.
 	$effect(() => {
@@ -65,6 +82,7 @@
 	function submit(action: () => Promise<ProjectNotify>, tap: () => void) {
 		if (pending === 0) notice.clear();
 		tap();
+		taps++;
 		pending++;
 		saving = true;
 		saved = false;
@@ -78,8 +96,7 @@
 				errored = false;
 				// What the server holds, not what was tapped; the header and the list get it too (a save may have gone through
 				// although its answer was lost, or the first of two taps may have been saved while the second failed).
-				const held = await load();
-				if (held) announce(held);
+				await refresh();
 			} else if (last) publish(last);
 		});
 	}

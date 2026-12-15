@@ -215,6 +215,83 @@ test('two quick taps, the second fails: the list badge shows what the server hol
 	await expect(chip(parentID)).toHaveText('Stumm');
 });
 
+/** The other device: a change that this page does not hear about. */
+async function changeElsewhere(mode: string) {
+	const r = await page.request.put(`/v1/projects/${parentID}/notifications`, { ...json, data: { mode } });
+	expect(r.ok(), await r.text()).toBeTruthy();
+}
+/** Coming back to the tab (headless browsers have no real tab switch): both events a browser fires then. */
+const returnToTab = () =>
+	page.evaluate(() => {
+		document.dispatchEvent(new Event('visibilitychange'));
+		window.dispatchEvent(new Event('focus'));
+	});
+/** Dead spot: the save reaches the server, its answer and the reading afterwards do not come through. */
+const deadSpot = () =>
+	page.route('**/v1/projects/*/notifications', async (route) => {
+		if (route.request().method() === 'PUT') await route.fetch();
+		await route.abort('internetdisconnected');
+	});
+
+test('dead spot: what the dialog reads afterwards also shows at the header and in the list (Abnahme N2, case A)', async () => {
+	await changeElsewhere('muted'); // same start, also when run alone (E2E_GREP)
+	await page.goto(`/project/${parentID}`);
+	const head = page.getByTestId('project-notify-open');
+	await expect(head).toContainText('Mitteilungen: Stumm');
+	await head.click();
+	await expect(page.getByTestId('notify-mode-muted')).toBeChecked();
+	await deadSpot();
+	await page.getByTestId('notify-mode-mine').click();
+	await expect(page.getByTestId('notice')).toBeVisible();
+	await page.keyboard.press('Escape');
+	await page.unroute('**/v1/projects/*/notifications');
+	await head.click(); // back online: the dialog reads again
+	await expect(page.getByTestId('notify-mode-mine')).toBeChecked();
+	await page.keyboard.press('Escape');
+	await expect(head).toContainText('Nur was mich betrifft');
+
+	// The same in the settings list: opening the row again reads the server.
+	await openSettings();
+	await expect(chip(parentID)).toHaveText('Nur was mich betrifft');
+	const toggle = row(parentID).getByRole('button', { expanded: false });
+	await toggle.click();
+	await expect(page.getByTestId('notify-mode-mine')).toBeChecked();
+	await deadSpot();
+	await page.getByTestId('notify-mode-all').click();
+	await expect(page.getByTestId('notice')).toBeVisible();
+	await page.unroute('**/v1/projects/*/notifications');
+	await row(parentID).locator('button[aria-expanded="true"]').click();
+	await toggle.click();
+	await expect(page.getByTestId('notify-mode-all')).toBeChecked();
+	await expect(chip(parentID)).toHaveText('Alles');
+	await changeElsewhere('muted');
+});
+
+test('second device: header, open dialog and list follow (Abnahme N2, case B)', async () => {
+	await changeElsewhere('muted'); // same start, also when run alone (E2E_GREP)
+	await page.goto(`/project/${parentID}`);
+	const head = page.getByTestId('project-notify-open');
+	await expect(head).toContainText('Mitteilungen: Stumm');
+	// Returning to the tab is enough, nothing has to be opened.
+	await changeElsewhere('mine');
+	await returnToTab();
+	await expect(head).toContainText('Nur was mich betrifft');
+	// An open dialog follows too.
+	await head.click();
+	await expect(page.getByTestId('notify-mode-mine')).toBeChecked();
+	await changeElsewhere('all');
+	await returnToTab();
+	await expect(page.getByTestId('notify-mode-all')).toBeChecked();
+	await page.keyboard.press('Escape');
+	await expect(head).toContainText('Alles');
+	// The settings list as well.
+	await openSettings();
+	await expect(chip(parentID)).toHaveText('Alles');
+	await changeElsewhere('muted');
+	await returnToTab();
+	await expect(chip(parentID)).toHaveText('Stumm');
+});
+
 test('long names wrap, nothing scrolls sideways; pictures', async () => {
 	// A project with a real card, so the header and the chip are seen in their place.
 	const card = await page.request.post('/v1/tasks', { ...json, data: { projectID: parentID, title: 'Webseite überarbeiten' } });

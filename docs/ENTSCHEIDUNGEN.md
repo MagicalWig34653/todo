@@ -734,3 +734,8 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Entscheidung: Die Zähler der Steuerzentrale zählen jede offene Frage und Review des Bereichs, unabhängig vom 7-Tage-Fenster (die Karten dazu erscheinen nicht neu). PWA: Tab-Zahl und Zeile kommen beide aus `summary`; die Listen „Offene Fragen“ und „Reviews“ filtern nicht mehr nach der Ansicht „Projektmanagement“ (Board und Updates weiterhin).
 - Grund: Zwei Quellen (Serverzähler und gefilterte Liste) ließen die Zahl beim Tabwechsel springen. Eine Frage, die auf eine Antwort wartet, darf nicht ausgeblendet sein.
 - Entscheidung: Karte auf „erledigt“ zieht ihre offenen Fragen zurück, egal wer sie gestellt hat (wie bei Reviews; Runner-Fragen bleiben beim Job). Rückgängig einer Abnahme öffnet die dabei zurückgezogenen wieder. Altbestand wird nicht automatisch aufgeräumt. „Agent zieht eigene Anfragen zurück“ gilt weiter für das gezielte Zurückziehen.
+
+## 15.12.2026: Mitteilungs-Wahl beim Zurückkehren in den Tab neu lesen (Karte B46A342F, ADR 0053 Nachtrag 3)
+
+- Entscheidung: Knopf, offener Dialog und Einstellungsliste lesen bei Fokus/Sichtbarwerden im Hintergrund neu; der Dialog meldet jedes Gelesene an die beiden anderen. Kein neues Bedienelement, kein Eingriff in den Live-Abgleich.
+- Grund: Die Wahl ist je Konto und der Sync-Stand meldet sie nicht; ein zweites Gerät oder ein Funkloch ließ sonst zwei Stände sichtbar.
