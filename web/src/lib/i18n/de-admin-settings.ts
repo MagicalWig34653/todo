@@ -37,7 +37,6 @@ export const deAdminSettings = {
 	'admin.server.reset.title': 'Gespeicherten Wert entfernen; danach gilt wieder die Umgebung oder der Standard.',
 	'admin.server.resetDone': 'Zurückgesetzt.',
 	'admin.server.conflict': 'Eine Einstellung wurde inzwischen von jemand anderem geändert. Die aktuellen Werte sind neu geladen; bitte prüfen und erneut speichern.',
-	'admin.server.error': 'Das Speichern hat nicht geklappt.',
 	'admin.server.hint.int': 'Bitte eine ganze Zahl eingeben.',
 	'admin.server.hint.min': 'Mindestens {min}.',
 	'admin.server.hint.max': 'Höchstens {max}.',
