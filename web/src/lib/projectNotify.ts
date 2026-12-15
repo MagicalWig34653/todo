@@ -4,6 +4,26 @@ import type { NotifyKey, NotifyMode, ProjectNotify, ProjectNotifyBody } from '#l
 /** Window event after a successful change, so other pickers/chips of the same project follow. */
 export const NOTIFY_CHANGED = 'todo:project-notify';
 
+/**
+ * Calls `fn` when the tab comes back (shown or focused): another device may have changed a choice meanwhile. A browser fires
+ * both events at once, they count as one. Returns the function that stops listening.
+ */
+export function onTabReturn(fn: () => void): () => void {
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const back = () => {
+		if (document.visibilityState !== 'visible') return;
+		clearTimeout(timer);
+		timer = setTimeout(fn, 50);
+	};
+	window.addEventListener('focus', back);
+	document.addEventListener('visibilitychange', back);
+	return () => {
+		clearTimeout(timer);
+		window.removeEventListener('focus', back);
+		document.removeEventListener('visibilitychange', back);
+	};
+}
+
 /** The four choices in display order. */
 export const NOTIFY_MODES: readonly NotifyMode[] = ['all', 'mine', 'muted', 'custom'];
 

@@ -2,7 +2,7 @@
 	import Bell from '@lucide/svelte/icons/bell';
 	import { api, type ProjectNotify } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
-	import { chipText, NOTIFY_CHANGED } from '#lib/projectNotify.js';
+	import { chipText, NOTIFY_CHANGED, onTabReturn } from '#lib/projectNotify.js';
 	import Dialog from './app/Dialog.svelte';
 	import ProjectNotifyPicker from './ProjectNotifyPicker.svelte';
 
@@ -17,22 +17,34 @@
 		const id = projectID;
 		item = null;
 		let live = true;
-		const load = () =>
-			api
+		let started = false;
+		// Only the newest answer counts: an older read must not overwrite what was read or saved after it was sent.
+		let latest = 0;
+		const load = () => {
+			const at = ++latest;
+			return api
 				.projectNotify(id, { background: true })
-				.then((n) => live && (item = n))
+				.then((n) => live && at === latest && (item = n))
 				.catch(() => undefined);
+		};
 		// Not needed for the first content (cold-start budget, card 2DAB7BBE): read once the first screen's reads are done, as a
 		// background read that does not hold up the other deferred reads or the live refresh.
-		void api.whenQuiet().then(() => live && load());
+		void api.whenQuiet().then(() => {
+			started = true;
+			if (live) void load();
+		});
+		// Coming back to the tab: read again, the choice may have been changed on another device.
+		const offReturn = onTabReturn(() => started && void load());
 		const changed = (e: Event) => {
 			const next = (e as CustomEvent<ProjectNotify>).detail;
-			if (next.projectID === id) item = next;
-			else void load();
+			if (next.projectID !== id) return void load();
+			latest++;
+			item = next;
 		};
 		window.addEventListener(NOTIFY_CHANGED, changed);
 		return () => {
 			live = false;
+			offReturn();
 			window.removeEventListener(NOTIFY_CHANGED, changed);
 		};
 	});

@@ -3,7 +3,7 @@
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import { api, type ProjectNotify } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
-	import { buildTree, chipKey, chipText } from '#lib/projectNotify.js';
+	import { buildTree, chipKey, chipText, onTabReturn } from '#lib/projectNotify.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import ProjectNotifyPicker from './ProjectNotifyPicker.svelte';
 
@@ -22,7 +22,10 @@
 			failed = true;
 		}
 	}
-	onMount(() => void load());
+	onMount(() => {
+		void load();
+		return onTabReturn(() => items && void changed());
+	});
 	// A change at a parent also changes what its subprojects inherit: take the whole list again, not only the changed row.
 	async function changed() {
 		try {

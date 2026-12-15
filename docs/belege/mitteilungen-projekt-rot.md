@@ -18,3 +18,5 @@ Grün danach: `ProjectNotifyTests` 13/13.
 
 E2E `project-notify` auf dem alten `ProjectNotifyPicker.svelte` mit den zwei neuen Tests: Fall 1 (Antwort verloren, Blick auf den Projektkopf) rot, `toContainText` erwartet „Nur was mich betrifft“, bekommt „Mitteilungen: Stumm“; Fall 2 (zweiter von zwei Tipps scheitert, Blick auf die Marke der Zeile) rot, `toHaveText` erwartet „Alles“, bekommt „Stumm“. Nach der Änderung 10/10 grün.
 
+
+N2 (15.12.2026): `E2E_GREP='case A'` bzw. `'case B'` mit `scripts/web-check.sh project-notify` auf dem alten Code: beide rot, `toContainText` erwartet „Nur was mich betrifft“, bekommt „Mitteilungen: Stumm“. Nach der Änderung 12/12 grün.

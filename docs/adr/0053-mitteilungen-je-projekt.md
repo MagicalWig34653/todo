@@ -29,3 +29,7 @@ Status: angenommen (Karte A2D9D40E, Wunsch von Vaty über Lino 14.12.2026). Vert
 
 Nach einem gescheiterten Speichern liest der Dialog den Serverstand neu (Nachtrag 1, B5) und gibt ihn jetzt genauso an die anderen Anzeigen weiter wie nach einem Erfolg: Chip im Projektkopf und Marke in der Liste folgen dem Server, auch wenn die Antwort verloren ging (die Änderung kann trotzdem gespeichert sein) oder der erste von zwei Tipps durchkam. Die Meldung „Gespeichert.“ erscheint dabei nicht. Gelingt auch das Lesen nicht, bleibt alles unverändert.
 
+
+## Nachtrag 3 (Befund N2, 15.12.2026)
+
+Jedes Lesen des Dialogs gilt für alle drei Anzeigen: Der Dialog liest beim Öffnen (auch die aufgeklappte Zeile in den Einstellungen) und gibt das Ergebnis an Knopf und Liste weiter. Kommt der Tab zurück (Fokus oder sichtbar), lesen Knopf, offener Dialog und Liste neu (`onTabReturn`), weil ein zweites Gerät die Wahl geändert haben kann; der übrige Live-Abgleich meldet diese Wahl nicht. Eine ältere Lese-Antwort überschreibt nie eine neuere Speicherung.
