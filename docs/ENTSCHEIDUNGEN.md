@@ -783,3 +783,9 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 
 - Entscheidung: Tests legen Texte nie länger an als die Spalte (Kartentitel 255 Zeichen). `ChatAssistantTests.testLinksAndPathsAreRemovedWholeFromTheProjectStatus` prüft die Länge jetzt selbst, damit ein zu langer Titel auch unter SQLite rot wird.
 - Grund: Der Test lag mit 285 Zeichen über der Spalte. SQLite (GitHub-CI, lokale Läufe) kürzt nicht und ließ ihn grün, MariaDB (`scripts/test-mariadb.sh`, tools/validiere.py) lehnte ihn mit „Data too long for column 'title'“ ab: 4 Validierungsläufe rot bei grünem CI. Ursache war der Test, nicht der Code (`ChatAssistant.scrub`).
+
+## Eine Lease für alle Hintergrund-Jobs (15.12.2026, Karte B0DC63E7)
+
+- Entscheidung: `Maintenance/MaintenanceLease` ist der einzige Zugriff auf `maintenance_leases` zum Holen, Verlängern und Freigeben. Webhook-, Mail-, Push-Worker und `CleanupScheduler` halten je eine Instanz (Name, Intervall, Dauer, Halter). Ein neuer periodischer Job nutzt diesen Typ. Der Aufräum-Lauf gibt nach einem Fehler `retryAfter` mit (300 s); die Worker behalten das volle Intervall. Nur die Statusabfragen lesen die Tabelle weiter selbst.
+- Grund: Die vier Kopien waren bis auf den Fehlerfall gleich; ein Sperrfehler hätte viermal behoben werden müssen, eine vergessene Stelle hieße doppelte Mails, Pushes oder Webhooks. Verhalten und Tabelle unverändert, keine Migration.
+- Test: `MaintenanceLeaseTests` (vier Worker, zwei Replikas; schon vor dem Umbau grün) und `MaintenanceLeaseTypeTests` (Übernahme nach Ablauf, `renew`/`finish` des alten Halters, Intervall, Wiederholung nach Fehler).

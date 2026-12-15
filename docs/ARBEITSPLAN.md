@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 15.12.2026 – Lease der Hintergrund-Worker (`B0DC63E7`, f-a3a0f2fe)
+
+- Stand: gemeinsamer Typ `MaintenanceLease` auf `t3/todolino-auftrag-b0dc63e7` (STATUS oben).
+- Nächstes: PR, CI, Merge. Kein Deploy.
+
 ## Checkpoint 14.12.2026 – Doppelte Helfer, Rest (`090F504D`, f-583b8236)
 
 - Stand: Restpunkte auf `k6/parser-zusammenfuehren` erledigt (STATUS Nachtrag 14.12.).
