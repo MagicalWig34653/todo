@@ -778,3 +778,8 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Probelauf ohne Veröffentlichung: `workflow_dispatch` (publish aus; `break-smoke` lässt den Smoke absichtlich rot werden). `e2e.yml` startet nur nach Push-Läufen, nicht nach einem Probelauf.
 - Grund: Bisher stand jeder main-Stand sofort als `edge`/`sha-…`, auch bei rotem CI oder kaputtem Start; `e2e.yml` meldete danach nur „Tag nicht deployen“. Kein zweiter Publish-Weg, derselbe Workflow wurde umgebaut.
 - Test: `scripts/test-image-smoke.sh` (roter Smoke = Exit 1, Reihenfolge Smoke → CI → Push, Tags im Workflow).
+
+## Testdaten höchstens so lang wie die Spalte (15.12.2026, Karte C3F47D8E)
+
+- Entscheidung: Tests legen Texte nie länger an als die Spalte (Kartentitel 255 Zeichen). `ChatAssistantTests.testLinksAndPathsAreRemovedWholeFromTheProjectStatus` prüft die Länge jetzt selbst, damit ein zu langer Titel auch unter SQLite rot wird.
+- Grund: Der Test lag mit 285 Zeichen über der Spalte. SQLite (GitHub-CI, lokale Läufe) kürzt nicht und ließ ihn grün, MariaDB (`scripts/test-mariadb.sh`, tools/validiere.py) lehnte ihn mit „Data too long for column 'title'“ ab: 4 Validierungsläufe rot bei grünem CI. Ursache war der Test, nicht der Code (`ChatAssistant.scrub`).

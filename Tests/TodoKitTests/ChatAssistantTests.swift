@@ -217,9 +217,11 @@ final class ChatAssistantTests: XCTestCase, @unchecked Sendable {
     func testLinksAndPathsAreRemovedWholeFromTheProjectStatus() async throws {
         let (f, _) = try await fixture()
         defer { Task { await f.test.shutdown() } }
-        let title = "Siehe https://intern.example.com/freigabe?token=geheim123 und www.beispiel.de/kunde-77 und "
-            + "/Users/anna/Kunden/angebot.pdf und ~/Notizen/plan.txt und /etc/todo/geheim.env und docs/intern/vertrag.md "
-            + "und intern.example.org/akte-9 und [Akte](ablage-3) und anna@example.com, und/oder später"
+        let title = "Siehe https://intern.example.com/frei?token=geheim123 und www.beispiel.de/kunde-77 und "
+            + "/Users/anna/angebot ; ~/Notizen/plan.txt ; /etc/geheim.env ; docs/intern/vertrag.md "
+            + "; intern.example.org/akte-9 ; [Akte](ablage-3) ; anna@example.com, und/oder später"
+        // The title column holds 255 characters: MariaDB rejects more ("Data too long"), SQLite takes any length and hides it.
+        XCTAssertLessThanOrEqual(title.count, 255, "title longer than the column")
         try await TodoTask(ownerID: f.userID, projectID: f.projectID, title: title, status: "in_progress").save(on: f.app.db)
         let (_, fake) = try await ask(f, card: f.taskID)
         let sent = try XCTUnwrap((try projectStatus(fake)["in_arbeit"] as? [String])?.first)
