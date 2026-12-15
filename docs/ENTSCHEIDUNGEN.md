@@ -753,3 +753,8 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 
 - Entscheidung: Sieben Methoden von `createApi` ohne Aufrufer (`listFavorites`, `reorderBoard`, `renameLabel`, `setPipelineStep`, `getAgentBrief`, `setOAuthGrantProjects`, `putBrainMandate`) und `rolesRule` in `chat.ts` sind gelöscht, samt der Tests, die nur sie prüften. Server-Endpunkte bleiben. `web/tests/deadApi.test.ts` liest `api.ts` und `chat.ts` selbst und verlangt für jede Methode bzw. Exportfunktion einen Aufrufer im Quelltext (Tests zählen nicht); keine feste Namensliste. Löst PR #157 ab (veraltet, neu auf main angewandt).
 - Grund: Zweite, tote Fassung von Aufrufen wird mitgepflegt und durch Tests am Leben gehalten. Verhalten der Oberfläche unverändert.
+
+## 15.12.2026: Karte 5483B935 ist die PWA-Stufe von CAD98EE8, keine zweite Lösung (Abnahme f-98b8d966)
+
+- Entscheidung: Der Überblick-Filter der PWA bleibt wie in den ADRs vom 13./14.12. (#165, #166). Nachgezogen: Text im Popover „Gespeichert“ ohne „Server“, „Link“, „ohne Projekt“ (sagt: was mitgespeichert wird, was nicht, dass man es beim Anwenden neu wählen muss); Bilder zeigen Projektname und Reiter „Überblick“ (Seitenanfang statt Ausschnitt).
+- Grund: Befund 1 und 4 der Abnahme. Große Projekte: Das Filtern selbst kostet bei 5000 Karten mit allen Feldern 0,45 ms (vitest „large project“); die Ladegrenze (200 je Spalte) bleibt, die Leiste sagt bei gesetztem Filter, dass nur unter den geladenen gefiltert wird (`of.incompleteLanes`/`of.incompleteList`). Ob das für Vibecoding reicht, hängt am Live-Stand und braucht Linos Entscheidung (Brain).
