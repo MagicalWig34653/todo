@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Todolino – Steuerzentrale, Agentenhandbuch, Fragen, Reviews, Fortschritt, Build-Screenshots
-  version: 1.14.0
+  version: 1.15.0
   description: 'Seit 1.13.0 (ADR 0046) trägt card.task zusätzlich createdVia (app|web|mcp) und bei mcp createdViaName; fehlt bei Altdaten.
 
     ADR 0014. Alle Pfade außer /v1/manual verlangen Sitzung oder Bearer. Unsichtbare/fremde Objekte: 404, zu geringe Rolle: 403,
@@ -122,6 +122,12 @@ paths:
       operationId: answerQuestion
       summary: 'Antwort {answer, freeText?}; bei Optionen muss answer eine davon sein, außer freeText=true (eigener Text, additiv); Runner-Fragen laufen über AgentService.answer'
       responses: {'200': {description: QuestionDTO}, '400': {description: invalid_answer_option}, '409': {description: question_already_answered}}
+  /v1/questions/{id}/undo:
+    post:
+      operationId: undoQuestionAnswer
+      summary: 'Nimmt die eigene Antwort binnen 30 s zurück (Karte 0261A61C): Frage wieder open, Karte zurück in "Frage offen" (blockierend, nicht done), Aktivität question.answer_undone, Chat-Hinweis "Antwort zurückgenommen."'
+      description: 'Nur Sitzung/Person (kein MCP-Werkzeug). QuestionDTO trägt undoUntil (Ende des Fensters) solange die Antwort einer Person über REST zurücknehmbar ist. Nicht zurücknehmbar: Runner-Fragen, Antworten unter Brain-Vollmacht (eigenes Audit-Rückgängig). Der wartende Agent sieht die Frage wieder offen (get_question, list_open_questions, wait_for_events-Hinweis).'
+      responses: {'200': {description: 'QuestionDTO (open)'}, '403': {description: not_answerer}, '409': {description: 'nothing_to_undo, not_undoable, undo_window_expired, already_acted_on'}}
   /v1/reviews:
     get:
       operationId: listReviews

@@ -26,6 +26,7 @@ class UndoStack {
 	/** Ticks once a second so entries expire and countdowns repaint. */
 	now = $state(Date.now());
 	#next = 1;
+	#listeners = new Set<() => void>();
 	#timer: ReturnType<typeof setInterval> | undefined;
 
 	/** The entry Cmd+Z would take back right now. */
@@ -63,11 +64,20 @@ class UndoStack {
 		this.busy = true;
 		try {
 			const ok = await entry.run();
-			if (ok) this.entries = this.entries.filter((e) => e.id !== entry.id);
+			if (ok) {
+				this.entries = this.entries.filter((e) => e.id !== entry.id);
+				for (const fn of this.#listeners) fn();
+			}
 			return ok;
 		} finally {
 			this.busy = false;
 		}
+	}
+
+	/** Called after every successful undo: views that live-refresh only outside dialogs (the open card) reload at once. */
+	onUndone(fn: () => void): () => void {
+		this.#listeners.add(fn);
+		return () => this.#listeners.delete(fn);
 	}
 
 	/** Drops an entry without running it (the action was undone elsewhere, e.g. by the card's own bar). */

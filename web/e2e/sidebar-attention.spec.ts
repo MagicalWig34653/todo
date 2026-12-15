@@ -484,7 +484,7 @@ test('a failed reload marks the numbers as not current, readable, with "Neu lade
 	await anna.getByTestId('cc-section-reviews').click();
 	const review = anna.getByTestId('cc-reviews').getByTestId('review').filter({ hasText: 'Zaun' });
 	await review.getByTestId('review-accept').click();
-	const toast = anna.getByTestId('review-undo-toast');
+	const toast = anna.getByTestId('undo-toast');
 	await expect(toast).toBeVisible();
 	const over = await toast.evaluate((el) => {
 		const bar = document.querySelector('[data-testid=attention-stale-tab]')!.getBoundingClientRect();

@@ -176,6 +176,6 @@ test('phone: after the choice (text variant), with the undo bar', async () => {
 	await expect(phone.getByTestId('review-toolbar')).toBeVisible();
 	const text = rowOf(phone, PROVIDERS);
 	await text.getByRole('button', { name: 'Wählen: Variante A, Anbieter A' }).click();
-	await expect(phone.getByTestId('review-undo-toast').getByTestId('review-undo-message')).toHaveText('Variante A gewählt: Anbieter A');
+	await expect(phone.getByTestId('undo-toast').getByTestId('undo-message')).toHaveText('Variante A gewählt: Anbieter A');
 	await snap(phone, '07-mobil-nach-wahl-textvariante');
 });

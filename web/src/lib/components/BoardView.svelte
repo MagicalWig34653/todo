@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Timestamp from './Timestamp.svelte';
 	import { api, type PlanningTask, type Project, type TaskStatus } from '#lib/api.js';
+	import { updateStatusUndoable } from '#lib/undoActions.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { attempt } from '#lib/notice.svelte.js';
 	import { STATUSES, moveWithin } from '#lib/planning.js';
@@ -39,7 +40,7 @@
 	}
 
 	async function setStatus(pt: PlanningTask, status: TaskStatus) {
-		if (await attempt(() => api.updateTask(pt.task, { status }), load)) await attempt(load);
+		if (await attempt(() => updateStatusUndoable(pt.task, status), load)) await attempt(load);
 	}
 </script>
 

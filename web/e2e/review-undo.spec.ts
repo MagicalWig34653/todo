@@ -77,10 +77,10 @@ test('toast after deciding on the card offers undo', async () => {
 	await expect(card.getByRole('alert')).toBeVisible();
 	await card.getByTestId('review-note').fill('Bitte nachbessern');
 	await card.getByTestId('review-changes').click();
-	const toast = page.getByTestId('review-undo-toast');
+	const toast = page.getByTestId('undo-toast');
 	await expect(toast).toBeVisible();
 	expect(await status(ids.toastTask)).toBe('in_progress');
-	await toast.getByTestId('review-undo').click();
+	await toast.getByTestId('undo-button').click();
 	await expect(toast).toHaveCount(0);
 	expect(await status(ids.toastTask)).toBe('in_review');
 	await expect(page.getByTestId('cc-reviews').getByTestId('review').filter({ hasText: 'Toastaufgabe' })).toBeVisible();

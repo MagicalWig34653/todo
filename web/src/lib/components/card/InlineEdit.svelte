@@ -9,7 +9,8 @@
 
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
-	import { api, type Task } from '#lib/api.js';
+	import type { Task } from '#lib/api.js';
+	import { updateTaskTextUndoable } from '#lib/undoActions.js';
 	import { t } from '#lib/i18n/index.js';
 	import { attempt } from '#lib/notice.svelte.js';
 	import AlignLeft from '@lucide/svelte/icons/align-left';
@@ -56,7 +57,7 @@
 			const run = (queues.get(id) ?? Promise.resolve()).then(() =>
 				attempt(async () => {
 					// Read the prop now, not before the queue: the save before this one reloaded the task.
-					await api.updateTask(task, field === 'title' ? { title: v } : { description: v });
+					await updateTaskTextUndoable(task, field, v);
 					await onchanged();
 				}, async () => { await onchanged(); })
 			);

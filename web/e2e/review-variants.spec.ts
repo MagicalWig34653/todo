@@ -90,7 +90,7 @@ async function shot(name: string) {
 }
 /** "noch 4:32" -> seconds. */
 async function undoSeconds(scope: Locator): Promise<number> {
-	const text = (await scope.getByTestId('review-undo-time').textContent()) ?? '';
+	const text = (await scope.getByTestId(/^(review-)?undo-time$/).textContent()) ?? '';
 	const m = text.match(/(\d+):(\d{2})/);
 	expect(m, `undo time in "${text}"`).not.toBeNull();
 	return Number(m![1]) * 60 + Number(m![2]);
@@ -291,18 +291,18 @@ test('one tap on "Wählen" accepts with that variant; the toast names the choice
 	expect(server.state).toBe('accepted');
 	expect(server.chosenVariantID).toBe('b');
 	expect(await status(made.v1.taskID)).toBe('done');
-	const toast = page.getByTestId('review-undo-toast');
+	const toast = page.getByTestId('undo-toast');
 	await expect(toast).toBeVisible();
-	await expect(toast.getByTestId('review-undo-message')).toHaveText('Variante B gewählt: Radarkarte');
+	await expect(toast.getByTestId('undo-message')).toHaveText('Variante B gewählt: Radarkarte');
 	const left = await undoSeconds(toast);
 	expect(left).toBeGreaterThan(4 * 60 + 40);
 	expect(left).toBeLessThanOrEqual(5 * 60);
-	await expect(toast.getByTestId('review-undo')).toBeVisible();
+	await expect(toast.getByTestId('undo-button')).toBeVisible();
 });
 
 test('undo puts the review back to pending with all variants; the choice is open again', async () => {
-	await page.getByTestId('review-undo-toast').getByTestId('review-undo').click();
-	await expect(page.getByTestId('review-undo-toast')).toHaveCount(0);
+	await page.getByTestId('undo-toast').getByTestId('undo-button').click();
+	await expect(page.getByTestId('undo-toast')).toHaveCount(0);
 	await expect.poll(async () => (await review(made.v1)).state).toBe('pending');
 	const server = await review(made.v1);
 	expect(server.chosenVariantID ?? null).toBeNull();
@@ -379,7 +379,7 @@ test('keyboard: the variants of a review are one group with one tab stop; ArrowR
 	await page.keyboard.press('Enter');
 	await expect.poll(async () => (await review(made.k2)).state).toBe('accepted');
 	expect((await review(made.k2)).chosenVariantID).toBe('b');
-	await expect(page.getByTestId('review-undo-toast').getByTestId('review-undo-message')).toHaveText('Variante B gewählt: Rechts');
+	await expect(page.getByTestId('undo-toast').getByTestId('undo-message')).toHaveText('Variante B gewählt: Rechts');
 });
 
 test('keyboard: three variants, ArrowRight twice and ArrowLeft once choose the middle one; Tab leaves the group; Shift+Tab returns to the last one', async () => {
@@ -436,7 +436,7 @@ test('keyboard: Tab (Option+Tab in Safari) reaches "Wählen" with one stop per g
 	await page.keyboard.press('Enter');
 	await expect.poll(async () => (await review(made.v2)).state).toBe('accepted');
 	expect((await review(made.v2)).chosenVariantID).toBe('b');
-	await expect(page.getByTestId('review-undo-toast').getByTestId('review-undo-message')).toHaveText('Variante B gewählt: Blau-Orange');
+	await expect(page.getByTestId('undo-toast').getByTestId('undo-message')).toHaveText('Variante B gewählt: Blau-Orange');
 
 	await openReviews();
 	await choose(row(made.v5), 'Wählen: Variante A, Links').focus();
@@ -476,7 +476,7 @@ test('a review without variants is unchanged: "Freigeben", no variant UI, no var
 	const server = await review(made.plain);
 	expect(server.state).toBe('accepted');
 	expect(server.chosenVariantID ?? null).toBeNull();
-	await expect(page.getByTestId('review-undo-toast').getByTestId('review-undo-message')).toHaveText('Entscheidung gespeichert.');
+	await expect(page.getByTestId('undo-toast').getByTestId('undo-message')).toHaveText('Entscheidung gespeichert.');
 });
 
 /** Colour contrast helpers (in the page, so that oklch/color-mix values resolve exactly as the browser paints them). */

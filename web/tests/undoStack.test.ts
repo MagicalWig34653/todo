@@ -91,6 +91,18 @@ describe('undo stack', () => {
 		expect(run).toHaveBeenCalledTimes(1);
 		expect(undoStack.busy).toBe(false);
 	});
+	it('tells listeners after a successful undo only (an open card reloads at once)', async () => {
+		const seen = vi.fn();
+		const off = undoStack.onUndone(seen);
+		let ok = false;
+		undoStack.offer({ message: 'A', until: inSeconds(30), run: async () => ok });
+		await undoStack.undo();
+		expect(seen).not.toHaveBeenCalled();
+		ok = true;
+		await undoStack.undo();
+		expect(seen).toHaveBeenCalledTimes(1);
+		off();
+	});
 	it('hides inline entries from the toast but still takes them back with the shortcut', async () => {
 		undoStack.offer({ message: 'Review', until: inSeconds(30), inline: true, run: async () => true });
 		expect(undoStack.current?.inline).toBe(true);
