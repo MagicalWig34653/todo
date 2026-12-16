@@ -4,7 +4,8 @@
 
 - `GET`/`PUT /v1/me/call-settings` (`contracts/calls.yaml` 1.3.0), nur Personensitzung, kein MCP-Werkzeug; Standard 22:00 bis 07:00 Berlin; additive Tabelle `call_settings` (Migration nötig). Gilt für `start_call` über REST und MCP.
 - PWA: Einstellungen → Konto → Daten & Datenschutz, Panel „Nachtruhe für Anrufe“ unter den Sprachnachrichten.
-- Offen: Frage an Lino, ob auch die iPhone-App die Einstellung bekommt (bis dahin nur Web).
+- Entschieden (Lino 16.12.): nur Web, keine Einstellung in der iPhone-App.
+- Beleg: PR #205 als `600b6c23` auf `main`; CI (Lauf 49832948785) und E2E (Lauf 49843393530, `call-quiet-hours` in Chromium 9/9) grün. MariaDB nicht eigens geprüft.
 
 ## 16.12.2026: E2E auf main, Wettlauf in `deploy-variant-a` behoben (Karte `12180897`; nur Test)
 
