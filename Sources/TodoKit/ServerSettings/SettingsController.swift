@@ -72,6 +72,7 @@ struct SettingDTO: Content {
     var max: Int?
     var options: [String]?
     var placeholder: String?
+    var unit: String?
 }
 
 struct SettingsOverview: Content {
@@ -180,7 +181,7 @@ struct SettingsController: RouteCollection {
             isSet: value != nil || unreadable, unreadable: unreadable,
             fingerprint: d.secret && resolved?.origin == .db ? row?.fingerprint : nil,
             version: row?.version ?? 0, updatedAt: row?.updatedAt, updatedBy: row?.updatedBy.flatMap { names[$0] },
-            min: d.min, max: d.max, options: d.options, placeholder: d.placeholder)
+            min: d.min, max: d.max, options: d.options, placeholder: d.placeholder, unit: d.unit)
     }
 
     private func singleDTO(_ key: String, _ req: Request) async throws -> SettingDTO {
@@ -234,8 +235,12 @@ struct SettingsController: RouteCollection {
         let values = try SettingsResolver.resolve(env: rt.env, stored: after)
         guard values.string("voice.ttsModel") == "tts-1", let voice = values.string("voice.ttsVoice"),
               ["ballad", "verse", "marin", "cedar"].contains(voice) else { return }
-        throw SettingsProblem(code: "setting_dependency", key: key,
-                              message: "Das Modell tts-1 kennt die Stimme \(voice) nicht. Zuerst eine andere Stimme oder ein anderes Modell wählen.")
+        // Never advise changing what the environment has fixed.
+        let locked = SettingsResolver.lockedKeys(env: rt.env)
+        let advice = locked.contains("voice.ttsModel") ? "Bitte eine andere Stimme wählen."
+            : locked.contains("voice.ttsVoice") ? "Bitte ein anderes Modell wählen."
+            : "Zuerst eine andere Stimme oder ein anderes Modell wählen."
+        throw SettingsProblem(code: "setting_dependency", key: key, message: "Das Modell tts-1 kennt die Stimme \(voice) nicht. \(advice)")
     }
 
     /// Stored credentials stay bound to the destination they were saved for: changing the destination requires

@@ -36,6 +36,8 @@ export interface ServerSetting {
 	max?: number;
 	options?: string[];
 	placeholder?: string;
+	/** "cent": an `int` stored in cents, shown and typed in euros. */
+	unit?: 'cent';
 }
 export interface ServerSettingCategory {
 	id: string;
@@ -221,11 +223,21 @@ export async function refreshAfterRoleChange(changedUserID: string, currentUserI
 
 // --- Pure helpers ----------------------------------------------------------------------------------------------
 
+const AMOUNT = /^-?\d+([.,]\d{1,2})?$/;
+
+/** A stored value the way the field shows it: cents become euros ("5", "12,50"), everything else stays. */
+export function shownValue(s: ServerSetting, value: SettingValue): string {
+	if (s.unit !== 'cent') return String(value);
+	const cents = Number(value);
+	return cents % 100 === 0 ? String(cents / 100) : (cents / 100).toFixed(2).replace('.', ',');
+}
+
 /** The editable text of a setting (secrets start empty: their value is never delivered). */
 export function draftOf(s: ServerSetting): SettingValue {
 	if (s.secret) return '';
 	if (s.type === 'bool') return s.value === true;
-	return s.value === undefined ? '' : s.value;
+	if (s.value === undefined) return '';
+	return s.unit === 'cent' ? shownValue(s, s.value) : s.value;
 }
 
 /** Whether the field shows a "Standard: …" line: not for secrets and not for an empty default (it would read "Standard:"). */
@@ -237,12 +249,17 @@ export function showsDefault(s: ServerSetting): boolean {
 export function isDirty(s: ServerSetting, draft: SettingValue | undefined): boolean {
 	if (s.locked || draft === undefined) return false;
 	if (s.secret) return String(draft) !== '';
+	if (s.unit === 'cent') return toValue(s, draft) !== s.value; // "5,00" is the stored 5
 	return String(draft).trim() !== String(draftOf(s)).trim();
 }
 
 /** Typed value for the PUT body. Empty text returns undefined (the field is left alone; use "reset" to remove). */
 export function toValue(s: ServerSetting, draft: SettingValue): SettingValue | undefined {
 	if (s.type === 'bool') return draft === true || draft === 'true';
+	if (s.unit === 'cent') {
+		const text = String(draft).trim();
+		return AMOUNT.test(text) ? Math.round(Number(text.replace(',', '.')) * 100) : undefined;
+	}
 	if (s.type === 'int') {
 		const text = String(draft).trim();
 		return /^-?\d+$/.test(text) ? Number(text) : undefined;
@@ -252,14 +269,16 @@ export function toValue(s: ServerSetting, draft: SettingValue): SettingValue | u
 }
 
 /** Client-side hint before sending (the server validates again): message key plus parameters, or null. */
-export function hintFor(s: ServerSetting, draft: SettingValue): { key: 'admin.server.hint.int' | 'admin.server.hint.min' | 'admin.server.hint.max'; params?: Record<string, number> } | null {
+export function hintFor(
+	s: ServerSetting,
+	draft: SettingValue
+): { key: 'admin.server.hint.int' | 'admin.server.hint.amount' | 'admin.server.hint.min' | 'admin.server.hint.max'; params?: Record<string, string> } | null {
 	if (s.type !== 'int') return null;
-	const text = String(draft).trim();
-	if (text === '') return null;
-	if (!/^-?\d+$/.test(text)) return { key: 'admin.server.hint.int' };
-	const n = Number(text);
-	if (s.min !== undefined && n < s.min) return { key: 'admin.server.hint.min', params: { min: s.min } };
-	if (s.max !== undefined && n > s.max) return { key: 'admin.server.hint.max', params: { max: s.max } };
+	if (String(draft).trim() === '') return null;
+	const n = toValue(s, draft) as number | undefined;
+	if (n === undefined) return { key: s.unit === 'cent' ? 'admin.server.hint.amount' : 'admin.server.hint.int' };
+	if (s.min !== undefined && n < s.min) return { key: 'admin.server.hint.min', params: { min: shownValue(s, s.min) } };
+	if (s.max !== undefined && n > s.max) return { key: 'admin.server.hint.max', params: { max: shownValue(s, s.max) } };
 	return null;
 }
 

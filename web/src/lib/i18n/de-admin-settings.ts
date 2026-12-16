@@ -39,6 +39,7 @@ export const deAdminSettings = {
 	'admin.server.resetDone': 'Zurückgesetzt.',
 	'admin.server.conflict': 'Eine Einstellung wurde inzwischen von jemand anderem geändert. Die aktuellen Werte sind neu geladen; bitte prüfen und erneut speichern.',
 	'admin.server.hint.int': 'Bitte eine ganze Zahl eingeben.',
+	'admin.server.hint.amount': 'Bitte einen Betrag in Euro eingeben, zum Beispiel 5 oder 12,50.',
 	'admin.server.hint.min': 'Mindestens {min}.',
 	'admin.server.hint.max': 'Höchstens {max}.',
 	'admin.server.test.title': 'Prüfen',

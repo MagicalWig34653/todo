@@ -34,6 +34,9 @@ struct SettingDefinition: Sendable {
     /// Stored in lower case (host names).
     var lowercased = false
     var placeholder: String?
+    /// How the PWA shows and takes an `int` value: "cent" is stored in cents and typed in euros. API, database and
+    /// environment variable are unaffected.
+    var unit: String?
 }
 
 /// A problem with a value, reported with the setting key and a German message.
@@ -57,7 +60,7 @@ enum SettingsRegistry {
         .init(id: "apple", label: "Apple-Apps", help: "Eintrag für Passkeys in den nativen Apps."),
         .init(id: "security", label: "Sicherheit", help: "Schutz vor Verbindungen des Servers zu internen Zielen."),
         .init(id: "assistant", label: "Freigabe und Limit", help: "Den Zugangsschlüssel für Anthropic richtet ein, wer den Server betreibt."),
-        .init(id: "voice", label: "OpenAI-Stimme", help: "Antworten auf Sprachnachrichten vorlesen und Telefon-Gespräche, beides über OpenAI. Die Grenze gilt für beides, Modell und Stimme nur für das Vorlesen."),
+        .init(id: "voice", label: "OpenAI-Stimme", help: "Antworten auf Sprachnachrichten vorlesen und Telefon-Gespräche, beides über OpenAI. Das Monatslimit gilt für beides, Modell und Stimme nur für das Vorlesen."),
     ]
 
     static let definitions: [SettingDefinition] = [
@@ -170,9 +173,9 @@ enum SettingsRegistry {
               min: 1, max: 100_000),
         // OpenAI voice of the server (ADR 0030); the key stays environment-only.
         .init(key: "voice.monthlyLimitCents", env: "TODO_TTS_MONTHLY_LIMIT_CENTS", category: "voice", type: .int, defaultValue: "500",
-              label: "Monatsgrenze je Person (in Cent)",
-              help: "500 sind 5 Euro. 0 sperrt jeden Aufruf. Eine für eine einzelne Person gesetzte eigene Grenze hat Vorrang.",
-              min: 0, max: 1_000_000),
+              label: "Monatslimit je Person (Euro)",
+              help: "0 sperrt jeden Aufruf. Ein eigenes Limit für eine einzelne Person hat Vorrang.",
+              min: 0, max: 1_000_000, unit: "cent"),
         .init(key: "voice.ttsModel", env: "TODO_TTS_MODEL", category: "voice", type: .enumeration, defaultValue: "gpt-4o-mini-tts",
               label: "Modell zum Vorlesen", help: "tts-1 kennt die Stimmen ballad, verse, marin und cedar nicht.",
               options: ["gpt-4o-mini-tts", "tts-1"]),

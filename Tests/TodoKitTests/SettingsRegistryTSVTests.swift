@@ -49,8 +49,11 @@ final class SettingsRegistryTSVTests: XCTestCase {
         }
         if d.secret { XCTAssertNil(d.defaultValue, "\(d.key): a secret must not export a default") }
         let category = SettingsRegistry.categories.first { $0.id == d.category }?.label ?? d.category
-        let summary = "\(d.label): \(d.help) (PWA: \(d.key))"
-        let cells = [d.env, category, type, d.secret ? "" : (d.defaultValue ?? ""), "", lo, hi, choices,
+        // settings.sh edits the variable: an amount is in cents there, although the PWA takes euros.
+        let inCent = d.unit == "cent"
+        let label = inCent ? d.label.replacingOccurrences(of: "(Euro)", with: "(in Cent, 500 = 5 Euro)") : d.label
+        let summary = "\(label): \(d.help) (PWA: \(d.key))"
+        let cells = [d.env, category, type, d.secret ? "" : (d.defaultValue ?? ""), inCent ? "Cent" : "", lo, hi, choices,
                      d.hotReload ? "live" : "restart", d.secret ? "1" : "0", summary]
         return cells.map(field).joined(separator: "\t")
     }
@@ -64,6 +67,14 @@ final class SettingsRegistryTSVTests: XCTestCase {
         let text = try String(contentsOf: swarmDirectory().appendingPathComponent(file), encoding: .utf8)
         return text.split(separator: "\n", omittingEmptySubsequences: true).filter { !$0.hasPrefix("#") }
             .map { $0.split(separator: "\t", omittingEmptySubsequences: false).map(String.init) }
+    }
+
+    /// settings.sh edits the variable, which stays in cents: it must not read "Euro" next to a value of 500.
+    func testAnAmountIsDescribedInTheUnitOfTheVariable() throws {
+        let limit = try XCTUnwrap(SettingsRegistry.byKey["voice.monthlyLimitCents"])
+        let cells = Self.row(limit).split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
+        XCTAssertEqual(cells[4], "Cent")
+        XCTAssertTrue(cells[10].hasPrefix("Monatslimit je Person (in Cent, 500 = 5 Euro): "), cells[10])
     }
 
     func testTableMatchesRegistry() throws {

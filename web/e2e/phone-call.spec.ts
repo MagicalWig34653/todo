@@ -265,7 +265,7 @@ test('from 80 % of the monthly limit: orange capsule, hint until tapped, the war
 	await expect(hint).toHaveText('Noch 0,90 € für diesen Monat. Danach geht es mit Text weiter.');
 	await expect.poll(count('response.create')).toBeGreaterThan(creates);
 	const spoken = (await receivedByMock('response.create')).at(-1) as { response: { metadata?: { text?: string } } };
-	expect(spoken.response.metadata?.text).toBe('Kurzer Hinweis: Deine Monatsgrenze für OpenAI ist fast erreicht.');
+	expect(spoken.response.metadata?.text).toBe('Kurzer Hinweis: Dein Monatslimit für OpenAI ist fast erreicht.');
 	await provider({ type: 'response.created', response: {} }, { type: 'response.done', response: {} });
 	await shot('phone-warning');
 	await hint.click();
@@ -276,12 +276,12 @@ test('from 80 % of the monthly limit: orange capsule, hint until tapped, the war
 test('limit reached: the limit sentence is the last one, the call ends with text only (Z8) and a summary', async () => {
 	await provider({ type: 'response.created', response: {} }, usage(60_000));
 	await expect.poll(async () => ((await receivedByMock('response.create')).at(-1) as { response: { metadata?: { text?: string } } }).response.metadata?.text ?? '')
-		.toMatch(/^Deine Monatsgrenze für OpenAI ist erreicht\./);
+		.toMatch(/^Dein Monatslimit für OpenAI ist erreicht\./);
 	await provider({ type: 'response.created', response: {} }, { type: 'response.done', response: {} });
 	const ended = page.getByTestId('phone-ended');
 	await expect(ended).toBeVisible();
 	await expect(ended).toContainText('Gespräch beendet');
-	await expect(ended).toContainText('Deine Monatsgrenze für OpenAI ist erreicht. Schreib mir bis dahin.');
+	await expect(ended).toContainText('Dein Monatslimit für OpenAI ist erreicht. Schreib mir bis dahin.');
 	await expect(ended).toContainText('Gespeichert: 1 · Später: 0');
 	await expect(page.getByTestId('phone-summary')).toContainText('Fragen per Telefon: 1 beantwortet');
 	await expect(capsule()).toHaveCount(0);
@@ -294,7 +294,7 @@ test('limit reached: the limit sentence is the last one, the call ends with text
 test('no route: at the limit the entry explains why instead of starting a call (scene 06, card 18ADA170)', async () => {
 	await page.getByTestId('app-header').getByTestId('phone-entry').click();
 	const explain = page.getByTestId('phone-entry-explain');
-	await expect(explain).toContainText('Monatsgrenze');
+	await expect(explain).toContainText('Monatslimit');
 	await expect(explain).toContainText('Bis dahin kannst du schreiben');
 	await expect(page.getByTestId('phone-call')).toHaveCount(0);
 	await shot('phone-no-route');

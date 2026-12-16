@@ -751,12 +751,12 @@ final class RealtimeProxyTests: XCTestCase {
             await s.open()
             await say(s, "Nimm A")
             await answerAudio(s, inputAudio: 20_000, outputAudio: 40_000)  // about 0.75 EUR, over the 0.10 EUR limit
-            XCTAssertEqual(wire.spoken.last, "Deine Monatsgrenze für OpenAI ist erreicht. Du kannst sie auf dem Server anheben.")
+            XCTAssertEqual(wire.spoken.last, "Dein Monatslimit für OpenAI ist erreicht. Du kannst es auf dem Server anheben.")
             await answerAudio(s, response: "r2")
             do { let v = await s.state; XCTAssertEqual(v, .z8) }
             XCTAssertEqual(wire.client("ended").last?["reason"] as? String, "grenze")
             let status = try await ChannelMessage.query(on: f.app.app.db).filter(\.$kind == "status").all().compactMap(\.text)
-            XCTAssertTrue(status.contains("Monatsgrenze für OpenAI erreicht. Weiter mit Text."), "\(status)")
+            XCTAssertTrue(status.contains("Monatslimit für OpenAI erreicht. Weiter mit Text."), "\(status)")
             // Nothing more goes to OpenAI.
             let before = wire.upstream("response.create").count
             await s.fromClient(event(["type": "control", "action": "next"]))
@@ -771,7 +771,7 @@ final class RealtimeProxyTests: XCTestCase {
             try await row.save(on: f.app.app.db)
         }) { _, s, wire in
             await s.open()
-            XCTAssertEqual(wire.spoken.first, "Kurzer Hinweis: Deine Monatsgrenze für OpenAI ist fast erreicht.")
+            XCTAssertEqual(wire.spoken.first, "Kurzer Hinweis: Dein Monatslimit für OpenAI ist fast erreicht.")
             XCTAssertEqual(wire.client("usage").last?["warning"] as? Bool, true)
             await answerAudio(s)
             await say(s, "Nimm A")

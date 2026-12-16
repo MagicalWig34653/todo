@@ -29,7 +29,7 @@ Für jede Einstellung gilt: **Umgebungsvariable (falls gesetzt und nicht leer) >
 | Sicherheit | Interne Deploy-Ziele `security.deployPrivateTargets` (seit 3.12.2026 ohne Wirkung: interne Adressen sind für jedes Konto mit Deploy-Recht offen, ADR 0039 Nachtrag) | `DEPLOY_PRIVATE_TARGETS` | sofort |
 | Apple-Apps | `apple.appIds` | `AASA_APP_IDS` | sofort |
 | Claude-API | Freigegebene Projekte `assistant.projects` (in der PWA unter Verwaltung › Claude-API nach Projektnamen anhaken; gespeichert als Projekt-IDs, komma-getrennt; leer = keine), Monatslimit `assistant.monthlyLimitUSD` (Standard 200) | `ASSISTANT_PROJECTS`, `ASSISTANT_MONTHLY_LIMIT_USD` | sofort |
-| OpenAI-Stimme | Monatsgrenze je Person `voice.monthlyLimitCents` (in Cent, Standard 500), Modell `voice.ttsModel`, Stimme `voice.ttsVoice` (siehe [OpenAI-Stimme](#openai-stimme-des-servers)) | `TODO_TTS_MONTHLY_LIMIT_CENTS`, `TODO_TTS_MODEL`, `TODO_TTS_VOICE` | sofort |
+| OpenAI-Stimme | Monatslimit je Person `voice.monthlyLimitCents` (in der PWA in Euro, Standard 5), Modell `voice.ttsModel`, Stimme `voice.ttsVoice` (siehe [OpenAI-Stimme](#openai-stimme-des-servers)) | `TODO_TTS_MONTHLY_LIMIT_CENTS`, `TODO_TTS_MODEL`, `TODO_TTS_VOICE` | sofort |
 
 „Sofort“ heißt: auf dem ändernden Replikat gleich, auf den übrigen (Swarm: 3 Replikate) nach höchstens etwa 10 Sekunden. „Nach Neustart“: gespeichert, aber erst beim nächsten Start des Dienstes gelesen (Rolling Update genügt). Die PWA kennzeichnet solche Einstellungen.
 
@@ -159,11 +159,13 @@ Je Admin höchstens 6 Tests je Art in 10 Minuten.
 
 Der Server spricht die Antworten der Sprachaufträge über OpenAI-TTS (`contracts/voice.yaml`), wenn er einen Schlüssel hat. Ohne Schlüssel sprechen die Runner lokal; die PWA sagt das auf der Seite.
 
-**In der PWA** (Verwaltung › Server › OpenAI-Stimme, nur Admins): Monatsgrenze je Person, Modell und Stimme. Gesetzte Umgebungsvariablen sperren das jeweilige Feld.
+**In der PWA** (Verwaltung › Server › OpenAI-Stimme, nur Admins): Monatslimit je Person, Modell und Stimme. Gesetzte Umgebungsvariablen sperren das jeweilige Feld.
+
+Das Monatslimit gibt man in der PWA in **Euro** ein („5“ oder „12,50“). Variable, API und Datenbank bleiben in **Cent**: Vorhandene Werte gelten unverändert weiter, `TODO_TTS_MONTHLY_LIMIT_CENTS=500` erscheint in der PWA als gesperrtes Feld mit „5“.
 
 | Variable | PWA | Standard | Bedeutung |
 |---|---|---|---|
-| `TODO_TTS_MONTHLY_LIMIT_CENTS` | ja | 500 | Grenze je Person und Monat für Vorlesen und Telefon; 0 sperrt jeden Aufruf |
+| `TODO_TTS_MONTHLY_LIMIT_CENTS` | ja | 500 | Monatslimit je Person **in Cent** (500 = 5 Euro) für Vorlesen und Telefon; 0 sperrt jeden Aufruf |
 | `TODO_TTS_MODEL` | ja | gpt-4o-mini-tts | Modell zum Vorlesen; in der PWA `gpt-4o-mini-tts` oder `tts-1` |
 | `TODO_TTS_VOICE` | ja | alloy | Stimme zum Vorlesen; `tts-1` kennt `ballad`, `verse`, `marin`, `cedar` nicht (beim Speichern abgelehnt) |
 | `OPENAI_API_KEY` / `OPENAI_API_KEY_FILE` | nein | leer | API-Schlüssel; Swarm: Secret `todo_openai_key` |
@@ -171,7 +173,7 @@ Der Server spricht die Antworten der Sprachaufträge über OpenAI-TTS (`contract
 | `TODO_TTS_EUR_PER_USD` | nein | 0.92 | fester Kurs |
 | `TODO_OPENAI_BASE_URL` | nein | https://api.openai.com | nur HTTPS oder Loopback (Tests) |
 
-Gespräche „Fragen klären“ (T2, `contracts/voice.yaml` 1.6.0) nutzen denselben Schlüssel, denselben Zähler und dieselbe Grenze je Person (Freigabe „Sprache nutzen“ kann eine eigene Grenze je Person setzen). Weg OpenAI: der Server öffnet `wss://…/v1/realtime` selbst. Optionale Werte, nur bei Bedarf in `stack.openai.yaml` ergänzen:
+Gespräche „Fragen klären“ (T2, `contracts/voice.yaml` 1.6.0) nutzen denselben Schlüssel, denselben Zähler und dasselbe Monatslimit je Person (Freigabe „Sprache nutzen“ kann ein eigenes Limit je Person setzen). Weg OpenAI: der Server öffnet `wss://…/v1/realtime` selbst. Optionale Werte, nur bei Bedarf in `stack.openai.yaml` ergänzen:
 
 | Variable | Standard | Bedeutung |
 |---|---|---|
