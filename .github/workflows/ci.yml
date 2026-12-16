@@ -16,7 +16,8 @@ jobs:
   backend:
     name: Backend (swift build/test, SQLite)
     runs-on: ubuntu-24.04
-    container: swift:6.2-noble
+    # Google's pull-through mirror of Docker Hub (same digest): the runners' Docker Hub login failed for every pull (16.12.2026).
+    container: mirror.gcr.io/library/swift:6.2-noble
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       # security.ubuntu.com answered 404 for packages its own index lists, so the apt steps below failed (16.12.2026).
