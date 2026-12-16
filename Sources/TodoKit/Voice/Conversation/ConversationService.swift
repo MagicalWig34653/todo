@@ -180,13 +180,19 @@ enum ConversationService {
     struct NoRoute: Error { let c: NoRouteCase }
     struct NotAllowed: Error {}
 
+    /// Can this person talk at all? Throws `NotAllowed` or `NoRoute`. Shared by the conversation start and by calls (card
+    /// 08E93117: nothing rings when no conversation could follow).
+    static func requireAvailable(_ user: User, config: SpeechConfig, db: any Database) async throws {
+        guard try await right(user, db: db).allowed else { throw NotAllowed() }
+        guard config.apiKey != nil else { throw NoRoute(c: .openAINotConfigured) }
+        guard !(try await usage(user, config: config, db: db).reached) else { throw NoRoute(c: .limitReached) }
+    }
+
     /// The one route of the first stage: OpenAI Realtime from the server (docs/telefon-t2/FRAGEN-PER-GESPRAECH.md). The agenda
     /// is fixed here, in speaking order, without local-only (Kubus) entries.
     static func start(_ user: User, body: StartConversationRequest, config: SpeechConfig, db: any Database,
                       now: Date = Date()) async throws -> ConversationDTO {
-        guard try await right(user, db: db).allowed else { throw NotAllowed() }
-        guard config.apiKey != nil else { throw NoRoute(c: .openAINotConfigured) }
-        guard !(try await usage(user, config: config, db: db).reached) else { throw NoRoute(c: .limitReached) }
+        try await requireAvailable(user, config: config, db: db)
         let c = VoiceConversation()
         c.callID = try await ownCall(body.callID, user: user, db: db)
         c.ownerID = try user.requireID(); c.route = "openai"; c.startedAt = now; c.localOnlySkipped = 0

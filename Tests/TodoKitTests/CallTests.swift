@@ -18,9 +18,20 @@ final class CallTests: XCTestCase {
         let cfg = PushTests.config()
         t.app.settings.apns = cfg
         t.app.callQuietHours.now = { Self.berlin(14, 0) }
+        try await Self.allowVoice(t.app)
         let mock = MockAPNs()
         if sender { t.app.apnsSender = try APNsSender(config: cfg, transport: mock) }
         return Fixture(t: t, mock: mock, owner: owner, guest: guest)
+    }
+
+    /// A call needs a possible conversation (card 08E93117): server key, and everybody may speak (administrator).
+    static func allowVoice(_ app: Application) async throws {
+        var speech = SpeechConfig()
+        speech.apiKey = "sk-server-test"
+        app.speechConfig = speech
+        for user in try await User.query(on: app.db).all() {
+            user.isAdmin = true; try await user.save(on: app.db)
+        }
     }
 
     @discardableResult
@@ -226,6 +237,40 @@ final class CallTests: XCTestCase {
         await f.t.shutdown()
     }
 
+    // MARK: No ring without a possible conversation (card 08E93117)
+
+    func testNoCallRingsWhenNoConversationIsPossible() async throws {
+        let f = try await fixture()
+        do {
+            try await registerVoIP(f, f.owner)
+            let found = try await User.query(on: f.t.app.db).filter(\.$displayName == "Owner").first()
+            let owner = try XCTUnwrap(found)
+            func refused(_ why: String) async throws {
+                let r = try await f.t.json(.POST, "/v1/calls", ["reason": "Frage"], token: f.owner.token)
+                XCTAssertEqual(r.status, .conflict, why)
+                XCTAssertEqual(r.body?["reason"] as? String, "voice_unavailable", why)
+            }
+            owner.isAdmin = false; try await owner.save(on: f.t.app.db)
+            try await refused("no right to use speech")
+            let grant = VoiceGrant()
+            grant.principalType = "person"; grant.principalID = try owner.requireID(); grant.monthlyLimitCents = 0; grant.grantedBy = try owner.requireID(); grant.createdAt = Date()
+            try await grant.save(on: f.t.app.db)
+            try await refused("monthly limit reached")
+            grant.monthlyLimitCents = 500; try await grant.save(on: f.t.app.db)
+            f.t.app.speechConfig.apiKey = nil
+            try await refused("no OpenAI key on the server")
+            XCTAssertEqual(f.mock.requests.count, 0, "nothing rings")
+            let log = try await f.t.json(.GET, "/v1/calls", token: f.owner.token)
+            XCTAssertEqual((log.body?["items"] as? [Any])?.count, 0, "nothing is logged")
+
+            f.t.app.speechConfig.apiKey = "sk-server-test"
+            let r = try await f.t.json(.POST, "/v1/calls", ["reason": "Frage"], token: f.owner.token)
+            XCTAssertEqual(r.status, .created, "with a grant and room left the call rings")
+            XCTAssertEqual(f.mock.requests.count, 1)
+        } catch { await f.t.shutdown(); throw error }
+        await f.t.shutdown()
+    }
+
     // MARK: Quiet hours (Lino 3.12., card 18C85554: "nie in der Nachtruhe")
 
     /// A wall-clock time in Berlin on a fixed winter day (CET) and a fixed summer day (CEST).
@@ -335,6 +380,7 @@ final class CallTests: XCTestCase {
             let cfg = PushTests.config()
             o.test.app.settings.apns = cfg
             o.test.app.callQuietHours.now = { Self.berlin(14, 0) }
+            try await Self.allowVoice(o.test.app)
             let mock = MockAPNs()
             o.test.app.apnsSender = try APNsSender(config: cfg, transport: mock)
             let session = o.session
@@ -369,6 +415,13 @@ final class CallTests: XCTestCase {
             XCTAssertEqual(nightResult["isError"] as? Bool, true)
             XCTAssertEqual((nightResult["content"] as? [[String: Any]])?.first?["text"] as? String, "quiet_hours")
             XCTAssertEqual(mock.requests.count, 1, "no push during quiet hours")
+            o.test.app.callQuietHours.now = { Self.berlin(14, 0) }
+            o.test.app.speechConfig.apiKey = nil
+            let mute = try await o.rpc("tools/call", ["name": "start_call", "arguments": ["reason": "Ohne Sprache"]], access: tokens.access)
+            let muteResult = try XCTUnwrap(mute.body?["result"] as? [String: Any])
+            XCTAssertEqual(muteResult["isError"] as? Bool, true)
+            XCTAssertEqual((muteResult["content"] as? [[String: Any]])?.first?["text"] as? String, "voice_unavailable")
+            XCTAssertEqual(mock.requests.count, 1, "no push without a possible conversation")
         } catch { await o.test.shutdown(); throw error }
         await o.test.shutdown()
     }

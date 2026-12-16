@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Todolino Anrufe (Telefon T3, Server-Teil)
-  version: 1.1.0
+  version: 1.2.0
   description: 'Karte 385ECBD5 (Teilkarte von 18C85554). Das Brain klingelt beim Menschen seines Kontos an: der Server schickt einen
     VoIP-Push (PushKit, apns-push-type voip, Topic <bundleId>.voip, Priorität 10, apns-expiration 0), das iPhone zeigt den Anruf über
     CallKit. Jeder Anruf landet in der Anrufliste des Kontos (angenommen, abgelehnt, verpasst). Ein Konto klingelt nur auf seinen eigenen
@@ -12,7 +12,9 @@ info:
     missed mit deliveredDevices 0 (das Brain schreibt dann Text). Ohne Antwort innerhalb von 45 s wird ein klingelnder Anruf missed.
     Höchstens ein klingelnder Anruf je Konto (409 call_in_progress; Prüfen und Anlegen laufen unter der Zeilensperre des Kontos).
     Nachtruhe (Lino 3.12., Karte 18C85554 „nie in der Nachtruhe“): von 22:00 bis 07:00 Uhr Berliner Zeit klingelt nichts, der Server
-    antwortet 409 quiet_hours und legt keinen Anruf an; das Brain schreibt dann Text. Die App beendet das Klingeln (CallKit
+    antwortet 409 quiet_hours und legt keinen Anruf an; das Brain schreibt dann Text. Kein Klingeln ohne mögliches Gespräch (Karte 08E93117): es gelten die Prüfungen des Gesprächsstarts
+    (Recht „Sprache nutzen“, OpenAI-Schlüssel auf dem Server, Monatslimit nicht erreicht), sonst 409 voice_unavailable, nichts angelegt,
+    nichts gesendet. Die App beendet das Klingeln (CallKit
     reportCall endedAt reason unanswered) spätestens 45 s nach dem Eingang des Pushes; danach gilt der Anruf als missed, ein später
     gemeldetes answered wird mit 409 call_not_ringing abgelehnt. reason ist einzeilig, höchstens 200 Zeichen, Geheimnisse maskiert
     ([gefiltert]); er geht nie über APNs, die App liest ihn mit der Sitzung über GET /v1/calls/{id} (callID aus dem Push). Der Push enthält nur {callID, callerName}. Kontosperre
@@ -65,7 +67,7 @@ paths:
         '201': {description: 'angelegt; status ringing oder sofort missed', content: {application/json: {schema: {$ref: '#/components/schemas/Call'}}}}
         '400': {description: 'invalid_reason, invalid_caller_name'}
         '401': {description: nicht angemeldet}
-        '409': {description: 'call_in_progress; quiet_hours (22:00 bis 07:00 Uhr Berliner Zeit, nichts angelegt, nichts gesendet)'}
+        '409': {description: 'call_in_progress; quiet_hours (22:00 bis 07:00 Uhr Berliner Zeit, nichts angelegt, nichts gesendet); voice_unavailable (kein Recht „Sprache nutzen“, kein OpenAI-Schlüssel oder Monatslimit erreicht; nichts angelegt, nichts gesendet)'}
     get:
       operationId: listCalls
       summary: Anrufliste, neueste zuerst
