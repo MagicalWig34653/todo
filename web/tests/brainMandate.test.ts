@@ -14,7 +14,9 @@ import {
 	resolveScope,
 	type BrainMandate
 } from '../src/lib/brainMandate';
-import { findEntry, findSection, normalizeArea, settingsPath } from '../src/lib/settingsNav';
+import { findEntry, normalizeArea, settingsPath, SETTINGS_GROUPS } from '../src/lib/settingsNav';
+const findSection = (id: string) => SETTINGS_GROUPS.flatMap((g) => g.entries).flatMap((p) => p.sections).find((s) => s.id === id);
+
 
 const project = (id: string, name: string, parentID: string | null = null): Project => ({ id, name, parentID, version: 1 });
 const grant = (id: string, over: Partial<OAuthGrant> = {}): OAuthGrant => ({ id, client_id: `${id}-client-xyz`, scopes: [], project_ids: [], revoked: false, ...over });
