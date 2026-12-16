@@ -10,7 +10,8 @@ import Vapor
 //     explain_item, propose_answer, confirm_answer, later_item, end_conversation. Saving needs a remembered proposal, so the
 //     assistant repeats and waits for the "Ja". The buttons "Weiter", "Später", "Erklär genauer" do the same on the server.
 //   - Barge-in: speech of the person while the brain speaks cancels the response and tells the phone to drop its playback
-//     (Z3/Z5 -> Z6 -> Z2). A stop word cancels the running answer.
+//     (Z3/Z5 -> Z6 -> Z2). A stop word cancels the running answer. Whenever the phone drops its playback, OpenAI is told how
+//     much of the answer was heard (`dropVoice`, card A7BD2F61).
 //   - Class C is refused by speech (BrainResponder classification, sentence of the concept). Kubus entries never reach this
 //     route (agenda filter); persons with Kubus projects get the fixed notice of scene 02 in the start answer (`kubusNotice`).
 //   - Cost per person with the T1-5 counter (`SpeechService.book`), one monthly limit for all OpenAI use; warning from 80 %,
@@ -313,6 +314,23 @@ actor RealtimeConversation {
         return nil
     }
     private var turnNr = 0
+    /// Voice of an answer of the assistant on its way to the ear: the phone queues the chunks without gaps, so what was heard
+    /// follows from the bytes sent and the time passed (PCM16 24 kHz mono = 48 bytes per ms). `done` = the answer is complete.
+    private struct SentVoice {
+        let item: String
+        let content: Int
+        var start: Date
+        var bytes = 0
+        var done = false
+        var end: Date { start.addingTimeInterval(Double(bytes) / 48_000) }
+    }
+    private var voice: [SentVoice] = []
+    /// When the phone has played all that was sent to it, fixed sentences included.
+    private var playbackEnds = Date.distantPast
+    /// Answers already cut; chunks of them still on their way are not passed on.
+    private var cutItems: Set<String> = []
+    /// Responses with a sentence of the server (they echo `metadata`): their items are not in the conversation.
+    private var fixedResponses: Set<String> = []
     /// What the person said last; nil while the transcript of the latest speech is still on its way, or once it is used up.
     private var heard: String?
     private var latestSpeech: String?
@@ -415,6 +433,42 @@ actor RealtimeConversation {
         return u
     }
 
+    // MARK: Voice on the phone
+
+    /// A chunk goes to the phone. Only the assistant's answers are items of the conversation ("conversation": "none" is not).
+    private func queueVoice(_ delta: String, item: String?, content: Int) {
+        let bytes = Data(base64Encoded: delta)?.count ?? 0
+        let t = now()
+        let from = max(playbackEnds, t)
+        playbackEnds = from.addingTimeInterval(Double(bytes) / 48_000)
+        guard let item, speaking == .assistant else { return }
+        if let i = voice.firstIndex(where: { $0.item == item && $0.content == content }) {
+            // The phone ran dry before this chunk: the pause is no heard voice.
+            voice[i].start += max(0, t.timeIntervalSince(voice[i].end))
+            voice[i].bytes += bytes
+        } else {
+            voice.removeAll { $0.done && $0.end <= t }
+            voice.append(SentVoice(item: item, content: content, start: from, bytes: bytes))
+        }
+    }
+
+    /// Tells the phone to drop its playback, and OpenAI for every answer not yet heard to the end how much was heard, so the
+    /// history holds only that. Never longer than what was sent: OpenAI rejects that.
+    private func dropVoice() async {
+        await client(["type": "stop"])
+        let t = now()
+        let dropped = voice
+        voice = []
+        playbackEnds = t
+        for v in dropped {
+            let sent = v.bytes / 48
+            let heard = min(sent, max(0, Int((t.timeIntervalSince(v.start) * 1000).rounded())))
+            guard !v.done || heard < sent else { continue }
+            cutItems.insert(v.item)
+            await upstream(["type": "conversation.item.truncate", "item_id": v.item, "content_index": v.content, "audio_end_ms": heard])
+        }
+    }
+
     // MARK: Speaking
 
     /// A fixed sentence of the server, outside the conversation of the assistant.
@@ -491,7 +545,7 @@ actor RealtimeConversation {
         case "explain": result = await explainItem()
         default: return
         }
-        if speaking != nil { await upstream(["type": "response.cancel"]); await client(["type": "stop"]); speaking = nil; queue.removeAll() }
+        if speaking != nil { await upstream(["type": "response.cancel"]); await dropVoice(); speaking = nil; queue.removeAll() }
         let label = ["next": "Weiter", "later": "Später", "explain": "Erklär genauer"][action] ?? action
         await upstream(["type": "conversation.item.create", "item": ["type": "message", "role": "user", "content": [
             ["type": "input_text", "text": "Die Person hat „\(label)“ gedrückt. Ergebnis: \(json(result))"]]]])
@@ -676,16 +730,22 @@ actor RealtimeConversation {
             await transcript(String(t.prefix(ChannelService.maxText)), item: item)
         case "response.created":
             guard !ended else { return }
+            if let r = o["response"] as? [String: Any], r["metadata"] is [String: Any], let id = r["id"] as? String { fixedResponses.insert(id) }
             if speaking == nil { speaking = .assistant }
             if speechStoppedAt != nil { firstAudioSent = false }
         case "response.audio.delta", "response.output_audio.delta":
             guard let delta = o["delta"] as? String, !ended else { return }
+            let item = o["item_id"] as? String
+            if let item, cutItems.contains(item) { return }
             if state == .z2 || state == .z3 || state == .z4 { await move(.answerReady) }
             if !firstAudioSent, let stopped = speechStoppedAt {
                 firstAudioSent = true
                 speechStoppedAt = nil
                 await recordFirstAudio(Int(now().timeIntervalSince(stopped) * 1000))
             }
+            // `speaking` alone can name a fixed sentence wrongly: the "response.done" of a cancelled answer may arrive after it.
+            let fixed = (o["response_id"] as? String).map(fixedResponses.contains) ?? false
+            queueVoice(delta, item: fixed ? nil : item, content: o["content_index"] as? Int ?? 0)
             await client(["type": "audio", "audio": delta])
         case "response.output_audio_transcript.done", "response.audio_transcript.done":
             guard speaking == .assistant else { return }
@@ -709,7 +769,7 @@ actor RealtimeConversation {
             guard speaking != nil else { return }
             let where_ = state == .z3 ? "sofort" : "antwort"
             await upstream(["type": "response.cancel"])
-            await client(["type": "stop"])
+            await dropVoice()
             let wasAnswer = state == .z5
             await move(.bargeIn)
             if let c = conversation { c.interruptions += 1 }
@@ -722,8 +782,8 @@ actor RealtimeConversation {
             await move(.personSpeaks)
         case .z2:
             // Z2 means the answer is generated, not heard: the phone may still hold seconds of voice. Nothing runs upstream,
-            // so only the phone is told to drop its playback (card 484EFAA9, Abnahme f-d3f79340 B1).
-            await client(["type": "stop"])
+            // so the phone drops its playback and OpenAI learns where (card 484EFAA9, Abnahme f-d3f79340 B1).
+            await dropVoice()
         default: break
         }
     }
@@ -740,7 +800,7 @@ actor RealtimeConversation {
                                        recommended: currentRecommended) == true ? waiting : nil
         }
         if Self.stopWords.contains(words) {
-            if speaking != nil { await upstream(["type": "response.cancel"]); await client(["type": "stop"]) }
+            if speaking != nil { await upstream(["type": "response.cancel"]); await dropVoice() }
             speaking = nil; queue.removeAll(); continueAfterResponse = false
             if state != .z2, state.isRunning { state = .z2; await client(["type": "state", "state": "Z2"]); await save() }
             await updateTurn { $0.kind = "abgebrochen" }
@@ -748,7 +808,7 @@ actor RealtimeConversation {
         }
         if case .refused = BrainResponder.classify(text) {
             // The assistant's own answer to it is cancelled; the server says the sentence of the concept.
-            if speaking != nil { await upstream(["type": "response.cancel"]); await client(["type": "stop"]) }
+            if speaking != nil { await upstream(["type": "response.cancel"]); await dropVoice() }
             speaking = nil; continueAfterResponse = false
             await updateTurn { $0.kind = "abgelehnt" }
             if state == .z2 { await move(.speechPause) }
@@ -781,6 +841,7 @@ actor RealtimeConversation {
     private func responseDone(_ r: [String: Any]) async {
         let purpose = speaking
         speaking = nil
+        if purpose == .assistant { for i in voice.indices { voice[i].done = true } }
         lastActivity = now()
         if let usage = r["usage"] as? [String: Any] {
             let input = usage["input_token_details"] as? [String: Any] ?? [:]

@@ -186,7 +186,7 @@ test('"Offene Fragen durchgehen": the first agenda entry as question card with o
 });
 
 test('Z5 and barge-in: the brain speaks, the person talks over it, the voice stops at once (Z6 -> Z2)', async () => {
-	await provider({ type: 'response.created', response: {} }, { type: 'response.audio.delta', delta: tone(3) });
+	await provider({ type: 'response.created', response: {} }, { type: 'response.audio.delta', item_id: 'item_live', content_index: 0, delta: tone(3) });
 	await expect(status()).toHaveText('Brain spricht');
 	await expect(screen()).toHaveAttribute('data-playing', 'true');
 	await shot('phone-speaking');
@@ -195,6 +195,22 @@ test('Z5 and barge-in: the brain speaks, the person talks over it, the voice sto
 	await expect(screen()).toHaveAttribute('data-playing', 'false', { timeout: 1_000 });
 	await expect(status()).toHaveText('Ich höre zu');
 	await expect.poll(count('response.cancel')).toBe(cancelsBefore + 1);
+	// OpenAI learns how much was heard (card A7BD2F61), so its history does not hold the rest.
+	const cut = async () => (await receivedByMock('conversation.item.truncate')).at(-1);
+	await expect.poll(cut).toMatchObject({ item_id: 'item_live', content_index: 0 });
+	expect((await cut())?.audio_end_ms).toBeLessThan(3000);
+	// Z2: the answer is generated, the phone still plays it.
+	await provider(
+		{ type: 'response.created', response: {} },
+		{ type: 'response.audio.delta', item_id: 'item_z2', content_index: 0, delta: tone(3) },
+		{ type: 'response.done', response: {} }
+	);
+	await expect(status()).toHaveText('Ich höre zu');
+	await expect(screen()).toHaveAttribute('data-playing', 'true');
+	await provider({ type: 'input_audio_buffer.speech_started' });
+	await expect(screen()).toHaveAttribute('data-playing', 'false', { timeout: 1_000 });
+	await expect.poll(cut).toMatchObject({ item_id: 'item_z2', content_index: 0 });
+	expect((await cut())?.audio_end_ms).toBeLessThan(3000);
 });
 
 test('answer by button: option A, the sentence to repeat, "Ja, speichern" saves with the note "per Telefon"', async () => {

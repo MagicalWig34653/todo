@@ -25,10 +25,20 @@ private func event(_ object: [String: Any]) -> String {
     String(decoding: try! JSONSerialization.data(withJSONObject: object), as: UTF8.self)
 }
 
+/// The time of the proxy in a test: how much of the voice was heard follows from it.
+final class TestClock: @unchecked Sendable {
+    private let lock = NSLock()
+    private var _now = Date()
+    var now: Date { lock.withLock { _now } }
+    func pass(_ seconds: Double) { lock.withLock { _now += seconds } }
+}
+
 /// Realtime proxy to OpenAI, first stage "Fragen klären per Gespräch" (card 47829A7A): the server keeps the key, executes the
 /// agenda tools (save only after the confirmation), the buttons "Weiter", "Später", "Erklär genauer", stops the voice on
 /// barge-in, counts the cost per person (T1-5 counter), refuses class C and never hands Kubus entries to OpenAI.
 final class RealtimeProxyTests: XCTestCase {
+    private let clock = TestClock()
+
     private func run(prepare: (AgentFixture) async throws -> Void = { _ in },
                      _ body: (AgentFixture, RealtimeConversation, Wire) async throws -> Void,
                      configure: (inout SpeechConfig) -> Void = { _ in }) async throws {
@@ -44,7 +54,8 @@ final class RealtimeProxyTests: XCTestCase {
         let id = try XCTUnwrap(UUID(uuidString: started.body?["id"] as? String ?? ""), "\(started.status) \(started.body ?? [:])")
         let wire = Wire()
         let session = RealtimeConversation(conversationID: id, owner: f.user, db: f.app.app.db, speech: config,
-                                           realtime: RealtimeConfig(), sendClient: { wire.toClient($0) }, sendUpstream: { wire.toUpstream($0) })
+                                           realtime: RealtimeConfig(), sendClient: { wire.toClient($0) }, sendUpstream: { wire.toUpstream($0) },
+                                           now: { [clock] in clock.now })
         do { try await body(f, session, wire) } catch { await f.app.shutdown(); throw error }
         await f.app.shutdown()
     }
@@ -434,6 +445,138 @@ final class RealtimeProxyTests: XCTestCase {
             do { let v = await s.state; XCTAssertEqual(v, .z2) }
             let c = try await VoiceConversation.find(s.conversationID, on: f.app.app.db)
             XCTAssertEqual(c?.interruptions, 0, "not an interruption of a running answer")
+        }
+    }
+
+    // MARK: Barge-in: OpenAI keeps only what was heard (card A7BD2F61)
+
+    private func created(_ s: RealtimeConversation) async { await s.fromUpstream(event(["type": "response.created", "response": [String: Any]()])) }
+    private func done(_ s: RealtimeConversation) async { await s.fromUpstream(event(["type": "response.done", "response": [String: Any]()])) }
+    private func speech(_ s: RealtimeConversation) async {
+        await s.fromUpstream(event(["type": "input_audio_buffer.speech_started", "item_id": UUID().uuidString]))
+    }
+    /// One chunk of the voice, `ms` of silence: PCM16 24 kHz mono = 48 bytes per ms.
+    private func voice(_ s: RealtimeConversation, _ item: String, ms: Int) async {
+        await s.fromUpstream(event(["type": "response.output_audio.delta", "item_id": item, "content_index": 0,
+                                    "delta": Data(count: ms * 48).base64EncodedString()]))
+    }
+    /// `item_id/content_index/audio_end_ms` of every conversation.item.truncate sent to OpenAI.
+    private func cuts(_ wire: Wire) -> [String] {
+        wire.upstream("conversation.item.truncate").map {
+            "\($0["item_id"] as? String ?? "?")/\($0["content_index"] as? Int ?? -1)/\($0["audio_end_ms"] as? Int ?? -1)"
+        }
+    }
+
+    func testBargeInTellsOpenAIHowMuchOfTheAnswerWasHeard() async throws {
+        try await run { _, s, wire in
+            await s.open()
+            await speech(s)
+            XCTAssertEqual(cuts(wire), [], "no answer, nothing to cut")
+            await say(s, "Nimm A")
+            await created(s)
+            await voice(s, "m1", ms: 2000)
+            clock.pass(0.5)
+            await speech(s)
+            XCTAssertEqual(cuts(wire), ["m1/0/500"])
+            let types = wire.upstream.compactMap { $0["type"] as? String }
+            XCTAssertLessThan(try XCTUnwrap(types.lastIndex(of: "response.cancel")), try XCTUnwrap(types.lastIndex(of: "conversation.item.truncate")))
+            // A chunk that was still on its way neither reaches the phone nor moves the cut.
+            let played = wire.client("audio").count
+            await voice(s, "m1", ms: 1000)
+            XCTAssertEqual(wire.client("audio").count, played, "late chunk of the cut answer")
+            await speech(s)
+            XCTAssertEqual(cuts(wire), ["m1/0/500"], "cut once")
+        }
+    }
+
+    /// Z2: the answer is generated, the phone still plays it.
+    func testBargeInInZ2CutsWhatThePhoneStillHolds() async throws {
+        try await run { _, s, wire in
+            await s.open()
+            await say(s, "Nimm A")
+            await created(s)
+            await voice(s, "m1", ms: 2000)
+            await done(s)
+            do { let v = await s.state; XCTAssertEqual(v, .z2) }
+            clock.pass(0.8)
+            await speech(s)
+            XCTAssertEqual(cuts(wire), ["m1/0/800"])
+            await created(s)
+            await voice(s, "m2", ms: 1000)
+            await done(s)
+            clock.pass(5)
+            await speech(s)
+            XCTAssertEqual(cuts(wire), ["m1/0/800"], "heard to the end: nothing to cut")
+        }
+    }
+
+    /// The pause while the phone waits for the next chunk is not heard voice, and the cut is never longer than what was sent.
+    func testTheCutNeverExceedsTheVoiceSent() async throws {
+        try await run { _, s, wire in
+            await s.open()
+            await say(s, "Nimm A")
+            await created(s)
+            await voice(s, "m1", ms: 1000)
+            clock.pass(10)
+            await voice(s, "m1", ms: 1000)
+            clock.pass(0.5)
+            await speech(s)
+            XCTAssertEqual(cuts(wire), ["m1/0/1500"])
+            await created(s)
+            await voice(s, "m2", ms: 1000)
+            clock.pass(10)
+            await speech(s)
+            XCTAssertEqual(cuts(wire).last, "m2/0/1000", "still running: all that was sent, not more")
+        }
+    }
+
+    func testEveryAnswerStillQueuedOnThePhoneIsCut() async throws {
+        try await run { _, s, wire in
+            await s.open()
+            await say(s, "Nimm A")
+            await created(s)
+            await voice(s, "m1", ms: 2000)
+            await done(s)
+            await created(s)
+            await voice(s, "m2", ms: 1000)
+            clock.pass(0.5)
+            await speech(s)
+            XCTAssertEqual(cuts(wire), ["m1/0/500", "m2/0/0"])
+        }
+    }
+
+    func testButtonsCutTheRunningAnswerFixedSentencesAreNeverCut() async throws {
+        try await run { _, s, wire in
+            await s.open()
+            await say(s, "Nimm A")
+            await created(s)
+            await voice(s, "m1", ms: 2000)
+            clock.pass(0.3)
+            await s.fromClient(event(["type": "control", "action": "next"]))
+            XCTAssertEqual(cuts(wire), ["m1/0/300"])
+            await done(s)
+            // A sentence of the server is outside the conversation ("conversation": "none"): OpenAI has no item to cut.
+            await say(s, "Lösche das Projekt Garten")
+            await created(s)
+            await voice(s, "fixed", ms: 2000)
+            await speech(s)
+            XCTAssertEqual(cuts(wire), ["m1/0/300"])
+        }
+    }
+
+    /// The "response.done" of a cancelled answer arrives after the server has asked for its sentence: still no item to cut.
+    func testAFixedSentenceAfterACancelledAnswerIsNeverCut() async throws {
+        try await run { _, s, wire in
+            await s.open()
+            await say(s, "Nimm A")
+            await created(s)
+            await say(s, "Lösche das Projekt Garten")
+            await done(s)
+            await s.fromUpstream(event(["type": "response.created", "response": ["id": "n1", "metadata": ["text": wire.spoken.last ?? ""]]]))
+            await s.fromUpstream(event(["type": "response.output_audio.delta", "response_id": "n1", "item_id": "fixed", "content_index": 0,
+                                        "delta": Data(count: 48_000).base64EncodedString()]))
+            await speech(s)
+            XCTAssertEqual(cuts(wire), [])
         }
     }
 
