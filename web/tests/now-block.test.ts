@@ -160,8 +160,8 @@ describe('nowEntry (shortcut from the start page)', () => {
 	it('counts as waiting only what concerns the account when the summary says so', () => {
 		const b = block({ counts: { running: 2, waiting: 4, recentlyDone: 0, silent: 0 } });
 		const summary = { concerningQuestions: 1, concerningReviews: 2 };
-		expect(nowEntry(b, summary)).toEqual({ running: 2, waiting: 3 });
-		expect(nowEntry(b, { concerningQuestions: 0, concerningReviews: 0 })).toEqual({ running: 2, waiting: 0 });
+		expect(nowEntry(b, summary)).toEqual({ running: 2, waiting: 3, parts: { question: 1, review: 2, request: 0 } });
+		expect(nowEntry(b, { concerningQuestions: 0, concerningReviews: 0 })).toEqual({ running: 2, waiting: 0, parts: { question: 0, review: 0, request: 0 } });
 		// Older servers (no such counters, or not loaded yet) keep the number of the block.
 		expect(nowEntry(b, {})).toEqual({ running: 2, waiting: 4 });
 		expect(nowEntry(b, null)).toEqual({ running: 2, waiting: 4 });
@@ -181,10 +181,10 @@ describe('nowEntry (shortcut from the start page)', () => {
 	it('labels running entries, singular and zero', () => {
 		expect(nowEntryLabel({ running: null, waiting: null })).toBe('');
 		expect(nowEntryLabel({ running: 0, waiting: 0 })).toBe('Gerade arbeitet kein Agent');
-		expect(nowEntryLabel({ running: 1, waiting: 0 })).toBe('1 läuft gerade');
-		expect(nowEntryLabel({ running: 3, waiting: 0 })).toBe('3 laufen gerade');
+		expect(nowEntryLabel({ running: 1, waiting: 0 })).toBe('Gerade arbeitet ein Agent');
+		expect(nowEntryLabel({ running: 3, waiting: 0 })).toBe('Gerade arbeiten Agenten');
 	});
-	it('names what waits: questions, reviews, or both as "Dinge"', () => {
+	it('names what waits, each kind by its own word', () => {
 		const b = block({ counts: { running: 0, waiting: 0, recentlyDone: 0, silent: 0 } });
 		const label = (s: Parameters<typeof nowEntry>[1]) => nowEntryWaitingLabel(nowEntry(b, s));
 		expect(label({ concerningQuestions: 0, concerningReviews: 0 })).toBe('');
@@ -192,10 +192,12 @@ describe('nowEntry (shortcut from the start page)', () => {
 		expect(label({ concerningQuestions: 3, concerningReviews: 0 })).toBe('3 Fragen warten auf dich');
 		expect(label({ concerningQuestions: 0, concerningReviews: 1 })).toBe('1 Review wartet auf dich');
 		expect(label({ concerningQuestions: 0, concerningReviews: 2 })).toBe('2 Reviews warten auf dich');
-		expect(label({ concerningQuestions: 1, concerningReviews: 2 })).toBe('3 Dinge warten auf dich');
+		expect(label({ concerningQuestions: 1, concerningReviews: 2 })).toBe('1 Frage und 2 Reviews warten auf dich');
+		expect(label({ concerningQuestions: 2, concerningReviews: 1, pendingRoleRequests: 1 })).toBe('2 Fragen, 1 Review und 1 Anfrage warten auf dich');
 		expect(label({ concerningQuestions: 0, concerningReviews: 0, pendingRoleRequests: 1 })).toBe('1 Anfrage wartet auf dich');
 		// Without the summary (older server) only the total is known.
-		expect(nowEntryWaitingLabel(nowEntry(block({ counts: { running: 0, waiting: 2, recentlyDone: 0, silent: 0 } })))).toBe('2 Dinge warten auf dich');
+		expect(nowEntryWaitingLabel(nowEntry(block({ counts: { running: 0, waiting: 2, recentlyDone: 0, silent: 0 } })))).toBe('2 Fragen oder Reviews warten auf dich');
+		expect(nowEntryWaitingLabel(nowEntry(block({ counts: { running: 0, waiting: 1, recentlyDone: 0, silent: 0 } })))).toBe('1 Frage oder Review wartet auf dich');
 	});
 });
 

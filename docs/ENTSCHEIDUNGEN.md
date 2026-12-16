@@ -850,7 +850,7 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Entscheidung:
   - „Für dich“ ist am Computer eine Spalte mit höchstens 720 px (nur `ForYouView`, die anderen Ansichten bleiben).
   - Antwortknöpfe teilen sich die Kartenbreite und sind mindestens 48 px hoch. Das steht einmal in `OptionButtons`, gilt also überall, wo Optionen stehen (Für dich, Kartenfenster, Überblick, Freigabe-Karten).
-  - Wortlaut: „Nur an mich / Ganzes Team“, „Jemand anderem geben“, „Gerade arbeitet kein Agent · 1 Frage wartet auf dich“. Warten verschiedene Dinge, heißt es „n Dinge warten auf dich“; läuft etwas, „n läuft/laufen gerade“ (der Zähler zählt Karten und Sitzungen, nicht Agenten).
+  - Wortlaut: „Nur an mich / Ganzes Team“, „Jemand anderem geben“, „Gerade arbeitet kein Agent · 1 Frage wartet auf dich“. Läuft etwas, steht dort „Gerade arbeitet ein Agent“ bzw. „Gerade arbeiten Agenten“, ohne Zahl: Der Zähler zählt Karten und Sitzungen, ein Agent kann beides sein (Nachforderung der Abnahme, „n laufen gerade“ sagte nicht, was läuft). Warten verschiedene Dinge, wird jedes benannt („1 Frage und 2 Reviews warten auf dich“); ist nur die Summe bekannt, „n Fragen oder Reviews warten auf dich“.
   - „Recovery-Code“ heißt für Menschen überall „Wiederherstellungscode“ (PWA, Mail, Server-Einstellungen). Technische Namen (API, Env, Datenbank) bleiben.
 - Grund: Lino hat die Skizze angenommen („klein anfangen mit Knöpfen und Texten“); ein Begriff je Sache.
 - Offen: Die Apple-App sagt noch „Für mich“ und „Weitergeben“.
