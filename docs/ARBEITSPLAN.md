@@ -1,5 +1,11 @@
 # Arbeitsplan
 
+## Checkpoint 16.12.2026 – Listen-Verbesserungen (`1409132C`, f-aa9229ec)
+
+- Stand: ①–⑤ auf Branch `k/1409132c-listen`, `list-polish` grün (STATUS 16.12.).
+- Ganze Web-Suite lokal: bis auf die Bewegungsmessung `answer-no-jump` (Prüfkarte) grün, einzeln wiederholt.
+- Nächstes: PR, CI, Merge, Bilder an die Karte. Kein Deploy.
+
 ## Checkpoint 16.12.2026 – Nachtruhe je Konto (`A9A5A6F2`, f-4cfe5e97)
 
 - Stand: auf `main` (PR #205, `600b6c23`), CI und E2E auf `main` grün (STATUS 16.12.).
