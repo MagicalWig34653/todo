@@ -43,6 +43,18 @@ enum VoicePrivacy {
         return blockedTerms.contains { folded.contains($0) }
     }
 
+    /// Free text without a project reference (the reason of a call): local only when it says "kubus" or names a local-only
+    /// project the person sees, word for word.
+    static func namesLocalOnly(_ text: String, user: User, db: any Database) async throws -> Bool {
+        if isBlockedName(text) { return true }
+        let words = " " + BrainResponder.words(text).joined(separator: " ") + " "
+        for project in try await ProjectAccess(user: user, db: db).visibleProjects() {
+            let name = BrainResponder.words(project.name).joined(separator: " ")
+            if !name.isEmpty, words.contains(" \(name) "), try await anyLocalOnly([project.requireID()], db: db) { return true }
+        }
+        return false
+    }
+
     /// True when any of `projectIDs` (nil = content without a project) is local only.
     static func anyLocalOnly(_ projectIDs: [UUID?], db: any Database) async throws -> Bool {
         let configured = configuredIDs()

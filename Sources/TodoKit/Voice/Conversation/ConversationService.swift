@@ -11,6 +11,9 @@ struct StartConversationRequest: Content {
     var network: String?
     /// Card 18ADA170: a conversation about exactly this question or review (button on the card) instead of the whole agenda.
     var focus: Focus?
+    /// Card 77FD6EFF: the answered call this conversation belongs to; the brain then knows why it called. String, so that
+    /// a malformed id is a 404 like a foreign one instead of dropping the whole body.
+    var callID: String?
 
     struct Focus: Content, Equatable {
         let kind: String
@@ -185,6 +188,7 @@ enum ConversationService {
         guard config.apiKey != nil else { throw NoRoute(c: .openAINotConfigured) }
         guard !(try await usage(user, config: config, db: db).reached) else { throw NoRoute(c: .limitReached) }
         let c = VoiceConversation()
+        c.callID = try await ownCall(body.callID, user: user, db: db)
         c.ownerID = try user.requireID(); c.route = "openai"; c.startedAt = now; c.localOnlySkipped = 0
         c.client = clip(body.client, 20); c.appVersion = clip(body.appVersion, 40); c.network = clip(body.network, 20)
         c.secondsOpenAI = 0; c.turns = 0; c.interruptions = 0
@@ -196,6 +200,14 @@ enum ConversationService {
         c.connectMs = Int(Date().timeIntervalSince(now) * 1000)
         try await c.save(on: db)
         return try await dto(c, user: user, config: config, db: db)
+    }
+
+    /// nil without a call; 404 unless it is an own one.
+    private static func ownCall(_ raw: String?, user: User, db: any Database) async throws -> UUID? {
+        guard let raw else { return nil }
+        guard let id = UUID(uuidString: raw), let call = try await Call.find(id, on: db), call.calleeID == (try user.requireID())
+        else { throw Abort(.notFound) }
+        return id
     }
 
     private static func clip(_ s: String?, _ n: Int) -> String? { s.map { String($0.prefix(n)) } }

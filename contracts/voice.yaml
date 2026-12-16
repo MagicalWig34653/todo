@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Todolino Kanal #brain (Sprach- und Textnachrichten) und Sprachaufträge
-  version: 1.8.0
+  version: 1.9.0
   description: 'Telefon T1 (ADR 0030), Schritte 2 und 3 (1.1.0: Sprachaufträge, Runner-Fähigkeit sprache). Jedes Konto hat genau einen Kanal brain (beim ersten Gebrauch angelegt). Nur der Besitzer liest und
     schreibt; kein Teilen, kein Team, kein Projekt- oder Aufgabenbezug. Eine Nachricht hat eine Art (kind: text, voice_in, voice_out, status), einen
     Autor (author: person, agent), Text bzw. Transkript und optional einen Audio-Anhang (Rolle voice, contracts/attachments.yaml 1.1.0; der Anhang
@@ -364,11 +364,12 @@ paths:
     post:
       operationId: startConversation
       summary: Gespräch beginnen (Weg openai), Tagesordnung festlegen (Sitzung)
-      requestBody: {content: {application/json: {schema: {type: object, properties: {client: {type: string, description: 'iphone | mac_app'}, appVersion: {type: string}, network: {type: string, description: 'wlan | mobil'}, focus: {type: object, description: 'Gespräch zu genau einer Frage oder einem Review (Karte 18ADA170): die Tagesordnung hat nur diesen Eintrag; ein nicht sichtbarer Eintrag gibt 404', required: [kind, id], properties: {kind: {type: string, description: 'question | review'}, id: {type: string, format: uuid}}}}}}}}
+      requestBody: {content: {application/json: {schema: {type: object, properties: {client: {type: string, description: 'iphone | mac_app'}, appVersion: {type: string}, network: {type: string, description: 'wlan | mobil'}, focus: {type: object, description: 'Gespräch zu genau einer Frage oder einem Review (Karte 18ADA170): die Tagesordnung hat nur diesen Eintrag; ein nicht sichtbarer Eintrag gibt 404', required: [kind, id], properties: {kind: {type: string, description: 'question | review'}, id: {type: string, format: uuid}}}, callID: {type: string, format: uuid, description: '1.9.0: eigener Anruf (contracts/calls.yaml), aus dem das Gespräch entsteht. Die Stimme kennt damit den Anrufgrund; ein Grund, der "kubus" enthält oder ein lokal-only-Projekt nennt, geht nicht an OpenAI. Fremde, unbekannte oder ungültige Kennung gibt 404, es entsteht nichts'}}}}}}
       responses:
         '201': {description: begonnen, content: {application/json: {schema: {$ref: '#/components/schemas/Conversation'}}}}
         '403': {description: 'voice_not_allowed: title „Gespräche sind für dich nicht freigeschaltet“, text „<Name> kann Gespräche für dich freischalten. Schreiben kannst du dem Brain jederzeit.“'}
         '409': {description: 'no_route mit case, title und text: openai_not_configured („Auf dem Server fehlt der OpenAI-Schlüssel“; text nennt, wer ihn hinterlegt: als Administrator „Du kannst ihn auf dem Server als Secret todo_openai_key hinterlegen. …“, sonst „<Administrator> kann ihn auf dem Server hinterlegen. …“) | limit_reached („Monatsgrenze erreicht“; text wie die Ansage an der Grenze)'}
+        '404': {description: 'focus nicht sichtbar oder callID kein eigener Anruf'}
   /v1/voice/conversations/{id}:
     get:
       operationId: getConversation

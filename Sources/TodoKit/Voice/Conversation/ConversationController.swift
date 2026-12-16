@@ -255,6 +255,7 @@ final class EndFlag: @unchecked Sendable {
 
 func configureVoiceConversations(_ app: Application) {
     app.migrations.add(CreateVoiceConversations())
+    app.migrations.add(AddVoiceConversationCall())
     do { app.realtimeConfig = try RealtimeConfig.fromEnvironment(get: { Environment.get($0) }, eurPerUSD: app.speechConfig.eurPerUSD) }
     catch {
         app.logger.error("OpenAI realtime prices are invalid, defaults apply: \(error)")
