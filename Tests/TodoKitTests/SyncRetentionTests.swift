@@ -252,6 +252,9 @@ final class SyncRetentionTests: XCTestCase {
         XCTAssertEqual(try row?.decode(column: "last_status", as: String.self), "error")
         XCTAssertEqual(try row?.decode(column: "expires_at", as: Int64.self), 0)
         // Retry is due sooner than a full interval (300 s), not immediately.
+        let recorded = try await sql.raw("SELECT last_run_at FROM maintenance_leases").first()
+        let lastRun = try XCTUnwrap(recorded).decode(column: "last_run_at", as: Int64.self)
+        XCTAssertEqual(Double(lastRun) - Date().timeIntervalSince1970, -3300, accuracy: 60, "a failed run is due again after 300 s")
         let immediate = await a.runIfDue()
         XCTAssertEqual(immediate, .skipped)
         try await sql.raw("ALTER TABLE sync_mutations_gone RENAME TO sync_mutations").run()

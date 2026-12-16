@@ -19,14 +19,12 @@ final class MailWorker: LifecycleHandler, @unchecked Sendable {
     }
 
     let app: Application
-    let interval: TimeInterval
-    let leaseDuration: TimeInterval
-    let holder = UUID().uuidString
+    let lease: MaintenanceLease
     private let lock = NSLock()
     private var task: Task<Void, Never>?
 
     init(app: Application, interval: TimeInterval = 10, leaseDuration: TimeInterval = 120) {
-        self.app = app; self.interval = interval; self.leaseDuration = leaseDuration
+        self.app = app; lease = MaintenanceLease(jobName: Self.jobName, interval: interval, duration: leaseDuration)
     }
 
     func didBoot(_ application: Application) throws {
@@ -43,7 +41,7 @@ final class MailWorker: LifecycleHandler, @unchecked Sendable {
         lock.lock(); defer { lock.unlock() }
         guard task == nil else { return }
         let delay = initialDelay ?? Double.random(in: 3...10)
-        let period = max(1, interval / 2)
+        let period = max(1, lease.interval / 2)
         task = Task.detached { [self] in
             try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
             while !Task.isCancelled {
@@ -56,18 +54,18 @@ final class MailWorker: LifecycleHandler, @unchecked Sendable {
     func runIfDue() async -> Outcome {
         // Mail may be switched on and off at runtime; while it is off the outbox stays untouched.
         guard app.settings.mail.enabled, let sql = app.db as? any SQLDatabase else { return .skipped }
-        do { guard try await acquire(sql) else { return .skipped } }
+        do { guard try await lease.acquire(sql) else { return .skipped } }
         catch {
             app.logger.warning("mail worker: lease check failed")
             return .failed("lease")
         }
         do {
-            let report = try await tick(keepLease: { [self] in await renew(sql) })
-            try await finish(sql, status: "ok", message: "sent \(report.sent), retried \(report.retried), failed \(report.failed)")
+            let report = try await tick(keepLease: { [lease] in await lease.renew(sql) })
+            try await lease.finish(sql, status: "ok", message: "sent \(report.sent), retried \(report.retried), failed \(report.failed)")
             return .ran(report)
         } catch {
             app.logger.error("mail worker: run failed (\(type(of: error)))")
-            try? await finish(sql, status: "error", message: String(describing: type(of: error)))
+            try? await lease.finish(sql, status: "error", message: String(describing: type(of: error)))
             return .failed(String(describing: type(of: error)))
         }
     }
@@ -161,52 +159,6 @@ final class MailWorker: LifecycleHandler, @unchecked Sendable {
         if old > 0 { try await MailOutbox.query(on: db).filter(\.$state != "pending").filter(\.$createdAt < cutoff).delete() }
         try await EmailVerification.query(on: db).filter(\.$expiresAt < cutoff).delete()
         return old
-    }
-
-    // MARK: Lease (same pattern as PushWorker / CleanupScheduler)
-
-    private func databaseNow(_ sql: any SQLDatabase) async throws -> Int64 {
-        let query = sql.dialect.name == "sqlite" ? "SELECT CAST(strftime('%s', 'now') AS INTEGER) AS t" : "SELECT UNIX_TIMESTAMP() AS t"
-        guard let row = try await sql.raw(SQLQueryString(query)).first() else { throw Abort(.internalServerError) }
-        return try row.decode(column: "t", as: Int64.self)
-    }
-
-    private func acquire(_ sql: any SQLDatabase) async throws -> Bool {
-        if try await sql.raw("SELECT 1 AS x FROM maintenance_leases WHERE name = \(bind: Self.jobName)").first() == nil {
-            let verb = sql.dialect.name == "sqlite" ? "INSERT OR IGNORE" : "INSERT IGNORE"
-            try await sql.raw("""
-                \(unsafeRaw: verb) INTO maintenance_leases (id, name, holder, expires_at, last_run_at, last_status, last_message)
-                VALUES (\(bind: UUID()), \(bind: Self.jobName), '', 0, 0, 'never', '')
-                """).run()
-        }
-        let now = try await databaseNow(sql)
-        let due = now - Int64(interval)
-        let until = now + Int64(leaseDuration)
-        try await sql.raw("""
-            UPDATE maintenance_leases SET holder = \(bind: holder), expires_at = \(bind: until)
-            WHERE name = \(bind: Self.jobName) AND expires_at < \(bind: now) AND last_run_at <= \(bind: due)
-            """).run()
-        let row = try await sql.raw("SELECT holder FROM maintenance_leases WHERE name = \(bind: Self.jobName)").first()
-        return try row?.decode(column: "holder", as: String.self) == holder
-    }
-
-    /// Extends the lease while this holder still owns it. False once another replica took it over, in which case
-    /// the run must stop before it touches any further row.
-    private func renew(_ sql: any SQLDatabase) async -> Bool {
-        do {
-            let until = try await databaseNow(sql) + Int64(leaseDuration)
-            try await sql.raw("UPDATE maintenance_leases SET expires_at = \(bind: until) WHERE name = \(bind: Self.jobName) AND holder = \(bind: holder)").run()
-            let row = try await sql.raw("SELECT holder FROM maintenance_leases WHERE name = \(bind: Self.jobName)").first()
-            return try row?.decode(column: "holder", as: String.self) == holder
-        } catch { return false }
-    }
-
-    private func finish(_ sql: any SQLDatabase, status: String, message: String) async throws {
-        let now = try await databaseNow(sql)
-        try await sql.raw("""
-            UPDATE maintenance_leases SET holder = '', expires_at = 0, last_run_at = \(bind: now), last_status = \(bind: status),
-            last_message = \(bind: message) WHERE name = \(bind: Self.jobName) AND holder = \(bind: holder)
-            """).run()
     }
 }
 
