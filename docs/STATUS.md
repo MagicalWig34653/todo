@@ -32,6 +32,7 @@
 ## 16.12.2026: Monatslimit der OpenAI-Stimme in Euro (Karte `1D81916E`, Nachforderung f-208958ab; kein Deploy)
 
 - Auf `main` (PR #198, `a2d66435`): CI und Docker publish grün; E2E im zweiten Versuch grün (erster Versuch: `overview-filter` wacklig, Karte `C611B0B3`).
+- Nachzug PR #201 (`bdd6b792`, geleertes Zahlenfeld): CI grün; E2E erst rot durch fremde Wackler, nach PR #204 (`39733f17`) alles grün.
 - Verwaltung › Server › OpenAI-Stimme: „Monatslimit je Person (Euro)“, Eingabe „5“ oder „12,50“. `TODO_TTS_MONTHLY_LIMIT_CENTS`, API und Datenbank bleiben in Cent, bestehende Werte gelten unverändert. Deploy-Assistent zeigt „Cent“.
 - Bei einer Fehleingabe (z. B. „fünf“) oder einem geleerten Zahlenfeld ist „Speichern“ deaktiviert; vorher meldete der Knopf „Gespeichert.“, ohne zu speichern (gilt für alle Zahlenfelder der Server-Einstellungen).
 - `phone-call` ist mit dem Headless-Chromium dieses Macs rot („Verbinde …“), auch mit unveränderter PWA von `main`; mit Browser im Linux-Playwright-Container 17/17 grün.
