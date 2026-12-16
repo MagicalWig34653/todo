@@ -274,8 +274,9 @@ export function hintFor(
 	draft: SettingValue
 ): { key: 'admin.server.hint.int' | 'admin.server.hint.amount' | 'admin.server.hint.min' | 'admin.server.hint.max'; params?: Record<string, string> } | null {
 	if (s.type !== 'int') return null;
-	if (String(draft).trim() === '') return null;
 	const n = toValue(s, draft) as number | undefined;
+	// A field that never had a value may stay empty; a cleared one would not be saved ("Zurücksetzen" removes a value).
+	if (n === undefined && String(draft).trim() === '' && s.value === undefined) return null;
 	if (n === undefined) return { key: s.unit === 'cent' ? 'admin.server.hint.amount' : 'admin.server.hint.int' };
 	if (s.min !== undefined && n < s.min) return { key: 'admin.server.hint.min', params: { min: shownValue(s, s.min) } };
 	if (s.max !== undefined && n > s.max) return { key: 'admin.server.hint.max', params: { max: shownValue(s, s.max) } };

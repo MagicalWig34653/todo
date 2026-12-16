@@ -91,7 +91,7 @@
 	{:else if setting.type === 'text'}
 		<Textarea {id} bind:value={draft as string} rows={4} disabled={busy} data-testid="srv-input-{setting.key}" />
 	{:else if setting.type === 'int'}
-		<Input {id} type="text" inputmode={setting.unit === 'cent' ? 'decimal' : 'numeric'} bind:value={draft as string} disabled={busy} placeholder={setting.defaultValue === undefined ? '' : shownValue(setting, setting.defaultValue)} class="max-w-xs" aria-invalid={hint ? 'true' : undefined} data-testid="srv-input-{setting.key}" />
+		<Input {id} type="text" inputmode={setting.unit === 'cent' ? 'decimal' : 'numeric'} bind:value={draft as string} disabled={busy} placeholder={hint || setting.defaultValue === undefined ? '' : shownValue(setting, setting.defaultValue)} class="max-w-xs" aria-invalid={hint ? 'true' : undefined} data-testid="srv-input-{setting.key}" />
 	{:else}
 		<Input {id} type="text" bind:value={draft as string} disabled={busy} placeholder={setting.placeholder ?? ''} autocomplete="off" aria-invalid={hint ? 'true' : undefined} data-testid="srv-input-{setting.key}" />
 	{/if}

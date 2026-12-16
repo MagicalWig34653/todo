@@ -165,6 +165,12 @@ describe('amounts (unit cent) are shown and typed in euros', () => {
 		expect(de['admin.server.hint.amount']).toBeTruthy();
 	});
 
+	it('asks for a number when a stored one is cleared (nothing would be saved)', () => {
+		expect(hintFor(limit, ' ')).toEqual({ key: 'admin.server.hint.amount' });
+		expect(hintFor({ ...limit, unit: undefined }, '')).toEqual({ key: 'admin.server.hint.int' });
+		expect(hintFor({ ...limit, value: undefined }, '')).toBeNull();
+	});
+
 	it('counts another spelling of the same amount as unchanged', () => {
 		expect(isDirty(limit, '5,00')).toBe(false);
 		expect(isDirty(limit, '6')).toBe(true);

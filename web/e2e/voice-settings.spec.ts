@@ -113,6 +113,14 @@ test('the model is stored; a wrong limit is refused with a hint', async () => {
 	await expect(input(MODEL)).toHaveValue('tts-1');
 	await expect(field(MODEL)).toHaveAttribute('data-origin', 'db');
 
+	// A cleared field is not saved either: it asks for a number instead of answering „Gespeichert.“.
+	await input(LIMIT).fill('');
+	await expect(admin.getByTestId(`srv-hint-${LIMIT}`)).toContainText('Betrag in Euro');
+	await expect(section().getByTestId('srv-save')).toBeDisabled();
+	// No grey „5“ that would look like an amount next to that request.
+	await expect(input(LIMIT)).toHaveAttribute('placeholder', '');
+	await shot('stimme-leer');
+
 	await input(LIMIT).fill('fünf');
 	await expect(admin.getByTestId(`srv-hint-${LIMIT}`)).toContainText('Betrag in Euro');
 	// Nothing would be saved, so there is nothing to press (it used to answer „Gespeichert.“).
