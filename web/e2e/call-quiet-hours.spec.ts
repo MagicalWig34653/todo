@@ -9,6 +9,7 @@ import { waitForStableVisuals } from './support/visuals';
 // Pictures (light and dark, 1280 and 390) go to E2E_SHOTS when it is set.
 const SHOTS = process.env.E2E_SHOTS;
 test.describe.configure({ mode: 'serial' });
+// The time fields follow the language of the browser's own interface: headless Chromium on a Mac shows 12 h despite this.
 test.use({ locale: 'de-DE' });
 const json = { headers: { 'Content-Type': 'application/json' } };
 let page: Page;
@@ -46,14 +47,19 @@ const callReason = async () => {
 	return { status: r.status(), reason: ((await r.json()) as { reason?: string }).reason };
 };
 
-/** The viewport with the page heading at the top edge is what a person sees; the panel is scrolled into it. */
+/** A window tall enough for the page from its heading down to the panel: the fixed bars then stay at the edges. */
 async function shot(name: string) {
 	if (!SHOTS) return;
+	// The panel above grows when its data arrives; measure only after that.
+	await expect(page.getByTestId('voice-count')).toBeVisible();
 	for (const scheme of ['light', 'dark'] as const) {
 		for (const [width, height] of [[1280, 900], [390, 844]] as const) {
 			await page.emulateMedia({ colorScheme: scheme });
 			await page.setViewportSize({ width, height });
-			await panel().evaluate((el) => el.scrollIntoView({ block: 'center' }));
+			const box = (await page.getByTestId('call-quiet').boundingBox())!;
+			const scrolled = await page.evaluate(() => window.scrollY);
+			await page.setViewportSize({ width, height: Math.max(height, Math.ceil(box.y + scrolled + box.height) + 120) });
+			await page.evaluate(() => window.scrollTo(0, 0));
 			await waitForStableVisuals(page);
 			expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 			await page.screenshot({ path: join(SHOTS, `${name}-${scheme}-${width}.png`), animations: 'disabled' });
@@ -75,9 +81,9 @@ test.afterAll(async () => {
 test('the panel sits below the voice messages and shows the defaults 22:00 and 07:00', async () => {
 	await open();
 	await expect(page.getByRole('heading', { name: 'Nachtruhe für Anrufe' })).toBeVisible();
-	await expect(panel()).toContainText('In dieser Zeit klingelt dein Telefon nicht. Das Brain schreibt dir stattdessen. Die Zeiten gelten in Berliner Zeit.');
-	await expect(page.getByLabel('Beginn')).toHaveValue('22:00');
-	await expect(page.getByLabel('Ende')).toHaveValue('07:00');
+	await expect(page.getByText('In dieser Zeit klingelt dein Telefon nicht. Das Brain schreibt dir stattdessen. Die Zeiten gelten in Berliner Zeit.')).toBeVisible();
+	await expect(page.getByLabel('Beginn', { exact: true })).toHaveValue('22:00');
+	await expect(page.getByLabel('Ende', { exact: true })).toHaveValue('07:00');
 	await expect(save()).toHaveText('Speichern');
 	await expect(page.getByTestId('voice-count')).toBeVisible();
 	const voice = (await page.getByTestId('voice-privacy').boundingBox())!;

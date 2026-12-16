@@ -1,4 +1,5 @@
-// German strings of the privacy panel for voice messages (card T1-7, lib/voicePrivacy.ts, settings/VoicePrivacyPanel.svelte).
+// German strings of the voice settings per account: privacy of voice messages (card T1-7, lib/voicePrivacy.ts) and the night's rest
+// for calls (card A9A5A6F2, lib/callSettings.ts).
 export const deVoicePrivacy = {
 	'settings.data.voice.title': 'Sprachnachrichten (Kanal #brain)',
 	'settings.data.voice.text': 'Im Kanal #brain sprichst du per Sprachnachricht mit Todolino. Dafür werden deine Nachrichten gespeichert und verarbeitet. Hier legst du fest, was gespeichert wird und wie lange.',
@@ -38,5 +39,14 @@ export const deVoicePrivacy = {
 	'settings.data.voice.messages.other': '{n} Nachrichten',
 	'settings.data.voice.audio.one': '{n} Audiodatei',
 	'settings.data.voice.audio.other': '{n} Audiodateien',
+	'settings.data.quiet.title': 'Nachtruhe für Anrufe',
+	'settings.data.quiet.text': 'In dieser Zeit klingelt dein Telefon nicht. Das Brain schreibt dir stattdessen. Die Zeiten gelten in Berliner Zeit.',
+	'settings.data.quiet.start': 'Beginn',
+	'settings.data.quiet.end': 'Ende',
+	'settings.data.quiet.save': 'Speichern',
+	'settings.data.quiet.saved': 'Gespeichert: Von {start} bis {end} Uhr klingelt nichts.',
+	'settings.data.quiet.loadFailed': 'Die Nachtruhe konnte nicht geladen werden.',
+	'settings.data.quiet.retry': 'Erneut versuchen',
+	'error.invalid_quiet_hours': 'Beginn und Ende müssen verschieden sein.',
 	'error.consent_required': 'Dafür brauchst du zuerst deine Einwilligung zur Speicherung von Sprachnachrichten.'
 } as const;

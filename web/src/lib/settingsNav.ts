@@ -40,7 +40,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
 			page('konto', 'settings.page.account', [
 				{ id: 'profil', label: 'settings.profil', keywords: 'name konto id benutzername anzeigename' },
 				{ id: 'sitzungen', label: 'settings.sitzungen', keywords: 'sitzung abmelden geräte login' },
-				{ id: 'daten', label: 'settings.daten', keywords: 'export löschen datenschutz dsgvo auskunft download sperren anonymisieren konto' }
+				{ id: 'daten', label: 'settings.daten', keywords: 'export löschen datenschutz dsgvo auskunft download sperren anonymisieren konto nachtruhe anruf telefon sprache ruhezeit' }
 			]),
 			page('anmeldung', 'settings.page.signIn', [
 				{ id: 'passkeys', label: 'settings.passkeys', keywords: 'passkey anmeldung sicherheit schlüssel' },
