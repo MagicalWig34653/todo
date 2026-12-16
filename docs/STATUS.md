@@ -1,5 +1,10 @@
 # Status
 
+## 16.12.2026: Telefon, kein Klingeln ohne mögliches Gespräch (Karte `08E93117`, f-e5499c7a; PR #202, `d0e7c4e0`; kein Deploy)
+
+- `start_call` und `POST /v1/calls` antworten `409 voice_unavailable` ohne Anruf und Push, wenn der Gesprächsstart scheitern würde (Recht, OpenAI-Schlüssel, Monatslimit): `ConversationService.requireAvailable`. Verträge `calls.yaml` 1.2.0, `oauth-mcp.yaml` 1.42.0, Handbuch 1.96.0.
+- Belege: REST- und MCP-Test vorher rot, danach grün; `phone-entry` lokal 10/10; PR-CI grün.
+
 ## 16.12.2026: Telefon, Anruf an das Gespräch gebunden (Karte `77FD6EFF`, f-4f9ecc77; nur Server, kein Deploy)
 
 - `POST /v1/voice/conversations` nimmt `callID` (`contracts/voice.yaml` 1.9.0, Migration `AddVoiceConversationCall`); die Stimme kennt den Anrufgrund, außer er nennt Kubus oder ein lokal-only-Projekt (`docs/entscheidungen.md`).
