@@ -746,6 +746,60 @@ final class RealtimeProxyTests: XCTestCase {
         }
     }
 
+    // MARK: Cancelling the running answer (card BE3D7421)
+
+    /// The cancelled answer still had a tool result to go on with. "Weiter" replaces it: one new response, and no second one
+    /// when the "response.done" of the cancelled answer arrives.
+    func testNextDuringAnAnswerAfterAToolCallAsksForOneResponse() async throws {
+        try await run { _, s, wire in
+            await s.open()
+            await say(s, "Wie steht es?")
+            await created(s)
+            await call(s, "look_up", id: "l1")
+            let before = wire.upstream("response.create").count
+            await s.fromClient(event(["type": "control", "action": "next"]))
+            await done(s)  // the cancelled answer
+            await created(s)
+            await done(s)  // the answer to "Weiter"
+            XCTAssertEqual(wire.upstream("response.create").count - before, 1)
+        }
+    }
+
+    /// The tool of the replaced answer is still running (here it waits for a transcript) when "Weiter" is pressed.
+    func testNextWhileTheToolStillRunsAsksForOneResponse() async throws {
+        try await run { _, s, wire in
+            await s.open()
+            await speech(s)  // its transcript is missing, so the tool waits for it
+            await created(s)
+            let toolCall = event(["type": "response.function_call_arguments.done", "call_id": "l1", "name": "look_up", "arguments": "{}"])
+            let tool = Task { await s.fromUpstream(toolCall) }
+            try await Task.sleep(nanoseconds: 500_000_000)
+            let before = wire.upstream("response.create").count
+            await s.fromClient(event(["type": "control", "action": "next"]))
+            XCTAssertNil(output(wire, "l1")["status"], "the tool is still running")
+            await done(s)  // the cancelled answer
+            await tool.value
+            await created(s)
+            await done(s)  // the answer to "Weiter"
+            XCTAssertNotNil(output(wire, "l1")["status"], "its result still reaches OpenAI")
+            XCTAssertEqual(wire.upstream("response.create").count - before, 1)
+        }
+    }
+
+    /// The server VAD answers the person itself: the tool result of the interrupted answer asks for nothing more.
+    func testBargeInAfterAToolCallAsksForNoResponse() async throws {
+        try await run { _, s, wire in
+            await s.open()
+            await say(s, "Wie steht es?")
+            await created(s)
+            await call(s, "look_up", id: "l1")
+            let before = wire.upstream("response.create").count
+            await speech(s)
+            await done(s)  // the cancelled answer
+            XCTAssertEqual(wire.upstream("response.create").count - before, 0)
+        }
+    }
+
     func testLimitReachedEndsWithTextAfterTheRunningAnswer() async throws {
         try await run({ f, s, wire in
             await s.open()
@@ -783,12 +837,38 @@ final class RealtimeProxyTests: XCTestCase {
 
     // MARK: E2E over real sockets: phone -> server WebSocket -> stand-in for api.openai.com (WebSocket on loopback)
 
+    /// The real server on loopback with a stand-in for api.openai.com; `body` gets the URL of one conversation's stream.
+    private func overSockets(openAI handler: @escaping @Sendable (Request, WebSocket) -> Void,
+                             _ body: (AgentFixture, String) async throws -> Void) async throws {
+        let openAI = try await Application.make(.testing)
+        openAI.webSocket("v1", "realtime", onUpgrade: handler)
+        try await openAI.server.start(address: .hostname("127.0.0.1", port: 0))
+        let openAIPort = try XCTUnwrap(openAI.http.server.shared.localAddress?.port)
+
+        let f = try await AgentFixture.make()
+        f.user.isAdmin = true
+        try await f.user.save(on: f.app.app.db)
+        var config = try SpeechConfig.fromEnvironment(get: ["OPENAI_API_KEY": "sk-env-only", "TODO_OPENAI_BASE_URL": "http://127.0.0.1:\(openAIPort)"].get)
+        config.monthlyLimitCents = 500
+        f.app.app.speechConfig = config
+        do {
+            try await f.app.app.server.start(address: .hostname("127.0.0.1", port: 0))
+            let port = try XCTUnwrap(f.app.app.http.server.shared.localAddress?.port)
+            let started = try await f.app.json(.POST, "/v1/voice/conversations", ["client": "iphone"], token: f.human)
+            let path = try XCTUnwrap(started.body?["streamPath"] as? String, "\(started.body ?? [:])")
+            try await body(f, "ws://127.0.0.1:\(port)\(path)")
+        } catch { await f.app.app.server.shutdown(); await f.app.shutdown(); await openAI.server.shutdown(); try? await openAI.asyncShutdown(); throw error }
+        await f.app.app.server.shutdown()
+        await f.app.shutdown()
+        await openAI.server.shutdown()
+        try await openAI.asyncShutdown()
+    }
+
     func testEndToEndOverRealWebSocketsWithTheKeyFromTheEnvironmentOnly() async throws {
         // Stand-in for OpenAI Realtime: records the handshake headers and answers like the real service.
-        let openAI = try await Application.make(.testing)
         let seen = Wire()
         let headers = HeaderBox()
-        openAI.webSocket("v1", "realtime") { req, ws in
+        try await overSockets(openAI: { req, ws in
             headers.set(req.headers.first(name: .authorization), req.url.string)
             // Like the GA service: the beta header closes the socket (beta_api_shape_disabled).
             if req.headers.first(name: "OpenAI-Beta") != nil { ws.close(code: .unknown(4000), promise: nil); return }
@@ -808,26 +888,12 @@ final class RealtimeProxyTests: XCTestCase {
                         "output_token_details": ["audio_tokens": 200, "text_tokens": 5]]]]))
                 }
             }
-        }
-        try await openAI.server.start(address: .hostname("127.0.0.1", port: 0))
-        let openAIPort = try XCTUnwrap(openAI.http.server.shared.localAddress?.port)
-
-        let f = try await AgentFixture.make()
-        f.user.isAdmin = true
-        try await f.user.save(on: f.app.app.db)
-        var config = try SpeechConfig.fromEnvironment(get: ["OPENAI_API_KEY": "sk-env-only", "TODO_OPENAI_BASE_URL": "http://127.0.0.1:\(openAIPort)"].get)
-        config.monthlyLimitCents = 500
-        f.app.app.speechConfig = config
-        do {
-            try await f.app.app.server.start(address: .hostname("127.0.0.1", port: 0))
-            let port = try XCTUnwrap(f.app.app.http.server.shared.localAddress?.port)
-            let started = try await f.app.json(.POST, "/v1/voice/conversations", ["client": "iphone"], token: f.human)
-            let path = try XCTUnwrap(started.body?["streamPath"] as? String, "\(started.body ?? [:])")
+        }) { f, url in
             let phone = Wire()
             let done = expectation(description: "audio and usage reached the phone")
             done.assertForOverFulfill = false
             var h = HTTPHeaders(); h.bearerAuthorization = .init(token: f.human)
-            try await WebSocket.connect(to: "ws://127.0.0.1:\(port)\(path)", headers: h, on: MultiThreadedEventLoopGroup.singleton) { ws in
+            try await WebSocket.connect(to: url, headers: h, on: MultiThreadedEventLoopGroup.singleton) { ws in
                 ws.onText { ws, text in
                     phone.toClient(text)
                     // The second usage message follows the booking of the answer.
@@ -847,11 +913,48 @@ final class RealtimeProxyTests: XCTestCase {
             XCTAssertEqual(seen.upstream("input_audio_buffer.append").first?["audio"] as? String, "AQID")
             let rows = try await VoiceSpeechUsage.query(on: f.app.app.db).all()
             XCTAssertEqual(rows.count, 1)
-        } catch { await f.app.app.server.shutdown(); await f.app.shutdown(); await openAI.server.shutdown(); try? await openAI.asyncShutdown(); throw error }
-        await f.app.app.server.shutdown()
-        await f.app.shutdown()
-        await openAI.server.shutdown()
-        try await openAI.asyncShutdown()
+        }
+    }
+
+    /// The stand-in holds its first answer open after a tool call, the phone presses "Weiter" (card BE3D7421).
+    func testEndToEndNextDuringAnAnswerAfterAToolCall() async throws {
+        let seen = Wire()
+        try await overSockets(openAI: { _, ws in
+            ws.onText { ws, text in
+                seen.toUpstream(text)
+                let type = Wire.parse(text)["type"] as? String
+                if type == "response.cancel" { ws.send(event(["type": "response.done", "response": ["id": "r1", "status": "cancelled"]])) }
+                guard type == "response.create" else { return }
+                let n = seen.upstream("response.create").count
+                ws.send(event(["type": "response.created", "response": ["id": "r\(n)"]]))
+                if n == 1 {
+                    ws.send(event(["type": "response.function_call_arguments.done", "call_id": "l1", "name": "look_up", "arguments": "{}"]))
+                } else {
+                    ws.send(event(["type": "response.done", "response": ["id": "r\(n)", "status": "completed"]]))
+                }
+            }
+        }) { f, url in
+            let phone = SocketBox()
+            var h = HTTPHeaders(); h.bearerAuthorization = .init(token: f.human)
+            try await WebSocket.connect(to: url, headers: h, on: MultiThreadedEventLoopGroup.singleton) { phone.set($0) }.get()
+            func wait(_ done: () -> Bool) async throws {
+                for _ in 0..<100 where !done() { try await Task.sleep(nanoseconds: 100_000_000) }
+            }
+            func press() async throws {
+                let socket = try XCTUnwrap(phone.get())
+                try await socket.send(event(["type": "control", "action": "next"]))
+            }
+            try await wait { phone.get() != nil }  // the upgrade handler may run after `connect` returns
+            try await press()
+            try await wait { !seen.upstream("conversation.item.create").filter { ($0["item"] as? [String: Any])?["call_id"] != nil }.isEmpty }
+            try await Task.sleep(nanoseconds: 300_000_000)  // the server notes right after sending that it goes on
+            try await press()
+            try await wait { seen.upstream("response.create").count >= 2 }
+            try await Task.sleep(nanoseconds: 1_000_000_000)  // time for one too many
+            XCTAssertEqual(seen.upstream("response.cancel").count, 1)
+            XCTAssertEqual(seen.upstream("response.create").count, 2, "one for each press")
+            try await phone.get()?.close()
+        }
     }
 
     func testStreamRefusesOtherPeopleAndLocalConversations() async throws {

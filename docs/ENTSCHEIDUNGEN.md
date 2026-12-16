@@ -854,3 +854,12 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - „Recovery-Code“ heißt für Menschen überall „Wiederherstellungscode“ (PWA, Mail, Server-Einstellungen). Technische Namen (API, Env, Datenbank) bleiben.
 - Grund: Lino hat die Skizze angenommen („klein anfangen mit Knöpfen und Texten“); ein Begriff je Sache.
 - Offen: Die Apple-App sagt noch „Für mich“ und „Weitergeben“.
+
+## Telefon: eine Stelle bricht die laufende Antwort ab (16.12.2026, Karte BE3D7421)
+- Entscheidung: `response.cancel` geht nur über `RealtimeConversation.cancelAnswer`. Sie setzt immer auch die Fortsetzung nach einem Werkzeugaufruf zurück; die Aufrufer unterscheiden sich nur darin, welche wartenden Server-Sätze sie verwerfen (Knöpfe, „Stopp“, Verbindungsabbruch: alle; Dazwischenreden: Hinweise, Grenze und Auflegen bleiben; abgelehnte Aktion: keine).
+- Ein Werkzeug, das beim Abbruch noch läuft, gibt sein Ergebnis an OpenAI, fordert aber keine gesprochene Antwort mehr an.
+- Grund: Vier Kopien setzten Verschiedenes zurück; „Weiter“ nach einem Werkzeugaufruf erzeugte ein zweites `response.create`.
+
+## CI: Backend-Image über den Google-Spiegel (16.12.2026, Karte BE3D7421)
+- Entscheidung: `ci.yml` zieht `swift:6.2-noble` über `mirror.gcr.io/library/…`, ohne Anmeldung und ohne Digest-Festlegung. `Dockerfile` und Image-Veröffentlichung bleiben bei Docker Hub.
+- Grund: Die GitHub-Runner scheiterten bei jedem Pull am Docker-Hub-Login; der Spiegel lieferte denselben Digest wie Docker Hub.
