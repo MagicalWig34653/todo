@@ -128,13 +128,13 @@ test('email: double opt-in, test mail, recovery mail with link', async () => {
 	await page.getByTestId('recovery-issue').getByRole('button', { name: 'Code ausstellen' }).click();
 	await expect(page.getByTestId('recovery-mail-status')).toContainText('per E-Mail');
 	const code = (await page.getByTestId('recovery-code').textContent())!.trim();
-	const rec = await nextMail('Todolino: Recovery-Code', seen);
+	const rec = await nextMail('Todolino: Wiederherstellungscode', seen);
 	expect(rec.to).toEqual(['tester@example.org']);
 	expect(rec.text).toContain(code);
 	expect(rec.text).toContain('kein sicherer Kanal');
 	const recLink = new URL(rec.text.match(/https?:\/\/\S+\/recover#code=\S+/)![0]);
 	await page.goto(recLink.pathname + recLink.hash);
-	await expect(page.getByLabel('Recovery-Code')).toHaveValue(code);
+	await expect(page.getByLabel('Wiederherstellungscode')).toHaveValue(code);
 });
 
 test('mobile: cards fit at 390 px without horizontal scroll', async () => {

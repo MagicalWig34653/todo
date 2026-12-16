@@ -844,3 +844,13 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 ## Web: Listen in „Aufgaben“ und im Projekt sehen gleich aus (16.12.2026, Karte 1409132C)
 - Entscheidung: Der Status steht in der gemeinsamen Zeile `TaskLine` (ab `sm` direkt hinter dem Titel, darunter schmal unter dem Titel); er gilt damit in Projekt, Planung und Eingang. Die Listen unter „Aufgaben“ nutzen die Projektspalte (`max-w-3xl`), der Kalender bleibt breit. Der aktive Seitenleisten-Eintrag ist nur im Dunkeln kräftiger (`.dark .nav-row[aria-current='page']`); die untere Leiste am Handy bleibt.
 - Grund: Von Lino angenommene Vorschläge ①–⑤ (Review BC2194E8). Ursache zentral beheben statt je Ansicht (05.12.). Der Statustext nutzt dafür `accent-ink`, `accent` erreichte im Dunkeln nur 3,65:1.
+
+## PWA: Rückfrage-Karte und Anmelden in klaren Worten (16.12.2026, Karte 5F92BD16, Review 2A8F520C)
+
+- Entscheidung:
+  - „Für dich“ ist am Computer eine Spalte mit höchstens 720 px (nur `ForYouView`, die anderen Ansichten bleiben).
+  - Antwortknöpfe teilen sich die Kartenbreite und sind mindestens 48 px hoch. Das steht einmal in `OptionButtons`, gilt also überall, wo Optionen stehen (Für dich, Kartenfenster, Überblick, Freigabe-Karten).
+  - Wortlaut: „Nur an mich / Ganzes Team“, „Jemand anderem geben“, „Gerade arbeitet kein Agent · 1 Frage wartet auf dich“. Warten verschiedene Dinge, heißt es „n Dinge warten auf dich“; läuft etwas, „n läuft/laufen gerade“ (der Zähler zählt Karten und Sitzungen, nicht Agenten).
+  - „Recovery-Code“ heißt für Menschen überall „Wiederherstellungscode“ (PWA, Mail, Server-Einstellungen). Technische Namen (API, Env, Datenbank) bleiben.
+- Grund: Lino hat die Skizze angenommen („klein anfangen mit Knöpfen und Texten“); ein Begriff je Sache.
+- Offen: Die Apple-App sagt noch „Für mich“ und „Weitergeben“.

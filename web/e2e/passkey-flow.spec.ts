@@ -1207,7 +1207,7 @@ test('account: passkeys, sessions and recovery', async () => {
 	const token = (await page.getByTestId('recovery-code').innerText()).trim();
 	expect(token.length).toBeGreaterThan(20);
 	await page.goto('/recover');
-	await page.getByLabel('Recovery-Code').fill(token);
+	await page.getByLabel('Wiederherstellungscode').fill(token);
 	await page.getByRole('button', { name: 'Code einlösen' }).click();
 	await page.getByLabel('Name des neuen Passkeys (optional)').fill('Wiederhergestellt');
 	await page.getByRole('button', { name: 'Neuen Passkey erstellen' }).click();

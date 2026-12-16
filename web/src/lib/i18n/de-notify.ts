@@ -44,7 +44,7 @@ export const deNotify = {
 	'notify.test.summary': '{sent} von {total} Geräten erreicht.',
 
 	'email.title': 'E-Mail',
-	'email.intro': 'Mit einer bestätigten Adresse kann dir ein Administrator einen Recovery-Code per E-Mail schicken. Mails enthalten nie Aufgabentitel.',
+	'email.intro': 'Mit einer bestätigten Adresse kann dir ein Administrator einen Wiederherstellungscode per E-Mail schicken. Mails enthalten nie Aufgabentitel.',
 	'email.server.off': 'Auf diesem Server ist der E-Mail-Versand nicht aktiviert (siehe docs/MAIL-EINRICHTUNG.md).',
 	'email.server.on': 'Der Server kann E-Mails senden.',
 	'email.current': 'Bestätigte Adresse',
@@ -62,7 +62,7 @@ export const deNotify = {
 	'email.last': 'Letzte Mail: {kind}, {state}{when}',
 	'email.kind.verify_email': 'Bestätigung',
 	'email.kind.test': 'Test',
-	'email.kind.recovery_code': 'Recovery-Code',
+	'email.kind.recovery_code': 'Wiederherstellungscode',
 	'email.state.pending': 'wird versendet',
 	'email.state.sent': 'gesendet',
 	'email.state.failed': 'fehlgeschlagen',
