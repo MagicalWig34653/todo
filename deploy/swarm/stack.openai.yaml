@@ -7,7 +7,10 @@ version: '3.8'
 x-openai: &openai
   environment:
     OPENAI_API_KEY_FILE: /run/secrets/openai_key
+    # Empty: adjustable in the PWA (Verwaltung > Server > OpenAI-Stimme).
     TODO_TTS_MONTHLY_LIMIT_CENTS: ${TODO_TTS_MONTHLY_LIMIT_CENTS:-}
+    TODO_TTS_MODEL: ${TODO_TTS_MODEL:-}
+    TODO_TTS_VOICE: ${TODO_TTS_VOICE:-}
   secrets: [openai_key]
 services:
   backend: *openai
