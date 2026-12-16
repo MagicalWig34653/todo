@@ -29,6 +29,7 @@ Für jede Einstellung gilt: **Umgebungsvariable (falls gesetzt und nicht leer) >
 | Sicherheit | Interne Deploy-Ziele `security.deployPrivateTargets` (seit 3.12.2026 ohne Wirkung: interne Adressen sind für jedes Konto mit Deploy-Recht offen, ADR 0039 Nachtrag) | `DEPLOY_PRIVATE_TARGETS` | sofort |
 | Apple-Apps | `apple.appIds` | `AASA_APP_IDS` | sofort |
 | Claude-API | Freigegebene Projekte `assistant.projects` (in der PWA unter Verwaltung › Claude-API nach Projektnamen anhaken; gespeichert als Projekt-IDs, komma-getrennt; leer = keine), Monatslimit `assistant.monthlyLimitUSD` (Standard 200) | `ASSISTANT_PROJECTS`, `ASSISTANT_MONTHLY_LIMIT_USD` | sofort |
+| OpenAI-Stimme | Monatsgrenze je Person `voice.monthlyLimitCents` (in Cent, Standard 500), Modell `voice.ttsModel`, Stimme `voice.ttsVoice` (siehe [OpenAI-Stimme](#openai-stimme-des-servers)) | `TODO_TTS_MONTHLY_LIMIT_CENTS`, `TODO_TTS_MODEL`, `TODO_TTS_VOICE` | sofort |
 
 „Sofort“ heißt: auf dem ändernden Replikat gleich, auf den übrigen (Swarm: 3 Replikate) nach höchstens etwa 10 Sekunden. „Nach Neustart“: gespeichert, aber erst beim nächsten Start des Dienstes gelesen (Rolling Update genügt). Die PWA kennzeichnet solche Einstellungen.
 
@@ -78,6 +79,18 @@ In `.env`: `SETTINGS_KEY_ENABLED=true` (optional `SETTINGS_KEY_SECRET=<anderer N
 - **Interne Server als Ziel** (Karte 209CC3F7, seit 3.12.2026 ADR 0039 Nachtrag): Private Adressen (`10/8`, `172.16/12`, `192.168/16`, `100.64/10`, `fc00::/7`) sind für jedes Konto mit Deploy-Recht offen, ohne Freigabe. Das Feld „Interne Deploy-Ziele“ bzw. `DEPLOY_PRIVATE_TARGETS` wird noch angenommen und hat keine Wirkung. Loopback, `169.254.0.0/16`, Cloud-Metadaten und reservierte Bereiche bleiben immer gesperrt, je Grund mit eigenem Code (`deploy_target_loopback`, `deploy_target_metadata`, `deploy_target_link_local`, `deploy_target_blocked`; kein Schalter). Ein Name, der sich nicht auflösen lässt, ist keine Sperre (`deploy_target_unresolvable`, meist ein Tippfehler). Der Todolino-Server muss das Ziel im Netz erreichen. `DEPLOY_ALLOW_PRIVATE_HOSTS` ist nur ein Testschalter und wirkt im Image nicht.
 - **Webseiten auf demselben Server wie Todolino** (Abnahme f-6b118920, ADR 0039 Nachtrag 2): Die eigenen Adressen des Todolino-Servers (Netzwerkschnittstellen und die Namen aus `RP_ORIGIN`/`OAUTH_ISSUER`) sind ab Werk gesperrt (`deploy_target_own_server`). Wer den Server betreibt, öffnet sie mit der Umgebungsvariable `DEPLOY_ALLOW_OWN_SERVER=true` (nur Umgebung, wirkt im Image; Swarm: `settings.sh --set DEPLOY_ALLOW_OWN_SERVER=true`, dann Dienst neu starten). Loopback, Link-Local und Metadaten bleiben auch dann gesperrt.
 - Pull Requests mit Server-Änderungen (ADR 0042 und Nachtrag) brauchen **eine** GitHub-App des Betreibers: `GITHUB_APP_ID`, `GITHUB_APP_SLUG`, `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_PRIVATE_KEY[_FILE]`, `GITHUB_APP_CLIENT_SECRET[_FILE]`, nur Umgebung bzw. Docker-Secret, nicht in der PWA; nichts je Nutzer (jede Person verbindet ihre Installation in der PWA). Übergang: `GITHUB_APP_INSTALLATION_ID` mit `GITHUB_APP_REPOSITORIES` (`<Projekt-ID>=owner/repo`, kommagetrennt) gilt weiter. `GITHUB_WEB_URL` nur für GitHub Enterprise. `GITHUB_API_URL` nur für Tests oder GitHub Enterprise (HTTPS). Ohne Angaben abgeschaltet. Anleitung: [GITHUB-APP-EINRICHTUNG.md](GITHUB-APP-EINRICHTUNG.md).
+
+## Ungenutzte OAuth-Clients aufräumen
+
+MCP-Clients dürfen sich selbst registrieren. Wurde ein so registrierter Client nie von einer Person freigegeben, löscht ihn das Aufräumen (`CLEANUP_INTERVAL_MINUTES`) nach `OAUTH_UNUSED_CLIENT_DAYS` Tagen ab der Registrierung. Clients mit Freigabe (auch widerrufener) bleiben.
+
+| Wert von `OAUTH_UNUSED_CLIENT_DAYS` | Wirkung |
+|---|---|
+| nicht gesetzt | 7 Tage |
+| ganze Zahl über 0 | so viele Tage |
+| `0`, negativ, leer oder keine Zahl | nie löschen |
+
+Nur per Umgebung. Die mitgelieferten Stack- und Compose-Dateien reichen die Variable nicht durch; wer sie ändert, trägt sie in einem eigenen Overlay beim Backend unter `environment` ein.
 
 ## Claude-API: Chat-Antworten des Servers (ADR 0049)
 
@@ -142,18 +155,21 @@ Je Admin höchstens 6 Tests je Art in 10 Minuten.
 - Änderung kommt auf einem Replikat nicht an: `docker service logs <stack>_backend | grep "server settings"`. Meldung „not applied“ heißt, die neue Gesamtkonfiguration war dort ungültig (z. B. fehlt der Schlüssel); `lastError` steht in `GET /v1/admin/settings`.
 - „nicht lesbar“ bei einem Geheimnis: falscher oder fehlender `SETTINGS_ENCRYPTION_KEY` auf diesem Replikat (alle Replikate brauchen dasselbe Secret).
 
-## OpenAI-Stimme des Servers (nur Umgebung)
+## OpenAI-Stimme des Servers
 
-Der Server spricht die Antworten der Sprachaufträge über OpenAI-TTS (`contracts/voice.yaml` 1.5.0), wenn er einen Schlüssel hat. Ohne Schlüssel sprechen die Runner lokal. Nicht über die PWA einstellbar.
+Der Server spricht die Antworten der Sprachaufträge über OpenAI-TTS (`contracts/voice.yaml`), wenn er einen Schlüssel hat. Ohne Schlüssel sprechen die Runner lokal; die PWA sagt das auf der Seite.
 
-| Variable | Standard | Bedeutung |
-|---|---|---|
-| `OPENAI_API_KEY` / `OPENAI_API_KEY_FILE` | leer | API-Schlüssel; Swarm: Secret `todo_openai_key` |
-| `TODO_TTS_MONTHLY_LIMIT_CENTS` | 500 | Grenze je Person und Monat; 0 sperrt jeden Aufruf |
-| `TODO_TTS_USD_PER_MILLION_CHARS` | 15 | Preisschätzung zum Zählen |
-| `TODO_TTS_EUR_PER_USD` | 0.92 | fester Kurs |
-| `TODO_TTS_MODEL`, `TODO_TTS_VOICE` | gpt-4o-mini-tts, alloy | Modell und Stimme |
-| `TODO_OPENAI_BASE_URL` | https://api.openai.com | nur HTTPS oder Loopback (Tests) |
+**In der PWA** (Verwaltung › Server › OpenAI-Stimme, nur Admins): Monatsgrenze je Person, Modell und Stimme. Gesetzte Umgebungsvariablen sperren das jeweilige Feld.
+
+| Variable | PWA | Standard | Bedeutung |
+|---|---|---|---|
+| `TODO_TTS_MONTHLY_LIMIT_CENTS` | ja | 500 | Grenze je Person und Monat für Vorlesen und Telefon; 0 sperrt jeden Aufruf |
+| `TODO_TTS_MODEL` | ja | gpt-4o-mini-tts | Modell zum Vorlesen; in der PWA `gpt-4o-mini-tts` oder `tts-1` |
+| `TODO_TTS_VOICE` | ja | alloy | Stimme zum Vorlesen; `tts-1` kennt `ballad`, `verse`, `marin`, `cedar` nicht (beim Speichern abgelehnt) |
+| `OPENAI_API_KEY` / `OPENAI_API_KEY_FILE` | nein | leer | API-Schlüssel; Swarm: Secret `todo_openai_key` |
+| `TODO_TTS_USD_PER_MILLION_CHARS` | nein | 15 | Preisschätzung zum Zählen |
+| `TODO_TTS_EUR_PER_USD` | nein | 0.92 | fester Kurs |
+| `TODO_OPENAI_BASE_URL` | nein | https://api.openai.com | nur HTTPS oder Loopback (Tests) |
 
 Gespräche „Fragen klären“ (T2, `contracts/voice.yaml` 1.6.0) nutzen denselben Schlüssel, denselben Zähler und dieselbe Grenze je Person (Freigabe „Sprache nutzen“ kann eine eigene Grenze je Person setzen). Weg OpenAI: der Server öffnet `wss://…/v1/realtime` selbst. Optionale Werte, nur bei Bedarf in `stack.openai.yaml` ergänzen:
 
@@ -167,7 +183,7 @@ Gespräche „Fragen klären“ (T2, `contracts/voice.yaml` 1.6.0) nutzen densel
 
 Kurs wie `TODO_TTS_EUR_PER_USD`. Ein ungültiger Realtime-Wert: Standardwerte, Fehler im Log. Preise sind Recherche (Konzept A14), nicht nachgemessen.
 
-Ein ungültiger Wert schaltet die OpenAI-Stimme ab (Fehler im Log). Swarm: `OPENAI_TTS_ENABLED=true` in `.env` bindet `stack.openai.yaml` ein (die drei Zusatzwerte außer der Grenze dort bei Bedarf ergänzen). Secret anlegen:
+Ein ungültiger Wert in der Umgebung schaltet die OpenAI-Stimme ab (Fehler im Log). Swarm: `OPENAI_TTS_ENABLED=true` in `.env` bindet `stack.openai.yaml` ein; die Datei reicht Schlüssel, Grenze, Modell und Stimme durch, Preis, Kurs und Basis-URL bei Bedarf dort ergänzen. Secret anlegen:
 ```sh
 read -rs KEY && printf '%s' "$KEY" | docker secret create todo_openai_key - && unset KEY
 ```

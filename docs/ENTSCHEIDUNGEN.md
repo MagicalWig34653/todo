@@ -789,3 +789,10 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Entscheidung: 209 Schlüssel in `web/src/lib/i18n/de*.ts` ohne Verwendung gelöscht; `web/tests/i18nUnused.test.ts` hält das fest (jeder Schlüssel hat eine Fundstelle als Zeichenkette, passt auf eine Vorlage `a.${x}` oder liegt unter einem eingetragenen dynamischen Präfix). `moveWithin` und `findSection` gelöscht (nur Tests nutzten sie, die Tests nutzen ein eigenes Suchen über `SETTINGS_GROUPS`). `compareBy` bleibt (Entscheidung 5.12.).
 - Grund: Tote Texte und Exporte blieben liegen und machten Suche und Pflege unübersichtlich; ohne Wächter wachsen sie nach. Kein sichtbarer Unterschied.
 - Neue dynamische Präfixe (Schlüssel zur Laufzeit gebaut) in der Liste `DYNAMIC` des Tests eintragen, ungenutzte Schlüssel löschen.
+
+## Stimm-Einstellungen in der PWA (16.12.2026, Karte 1D81916E)
+
+- Entscheidung: Monatsgrenze je Person, TTS-Modell und TTS-Stimme sind Einstellungen der Kategorie `voice` im bestehenden Register (ADR 0025), Umgebung sperrt. Kein eigener Vertrag, keine eigene Seite.
+- Nur per Umgebung bleiben: API-Schlüssel, Preise, Kurs, Basis-URL und die Realtime-Werte der Telefon-Gespräche (`TODO_REALTIME_*`).
+- In der PWA nur `gpt-4o-mini-tts` und `tts-1`: `tts-1-hd` kostet mehr, als die eine Preisschätzung zählt. `tts-1` mit `ballad`, `verse`, `marin`, `cedar` wird beim Speichern abgelehnt, nie beim Start (sonst verwürfe der Start alle gespeicherten Einstellungen).
+- Ein ungültiger Wert in der Umgebung bricht den Start nicht ab; wie bisher ist dann nur die OpenAI-Stimme aus. Grund: bestehende Installationen laufen unverändert weiter.

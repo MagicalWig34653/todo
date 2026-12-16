@@ -57,6 +57,7 @@ enum SettingsRegistry {
         .init(id: "apple", label: "Apple-Apps", help: "Eintrag für Passkeys in den nativen Apps."),
         .init(id: "security", label: "Sicherheit", help: "Schutz vor Verbindungen des Servers zu internen Zielen."),
         .init(id: "assistant", label: "Freigabe und Limit", help: "Den Zugangsschlüssel für Anthropic richtet ein, wer den Server betreibt."),
+        .init(id: "voice", label: "OpenAI-Stimme", help: "Antworten auf Sprachnachrichten vorlesen und Telefon-Gespräche, beides über OpenAI. Die Grenze gilt für beides, Modell und Stimme nur für das Vorlesen."),
     ]
 
     static let definitions: [SettingDefinition] = [
@@ -167,6 +168,17 @@ enum SettingsRegistry {
               label: "Monatslimit (US-Dollar)",
               help: "Ab 80 % warnt die Verbrauchsanzeige, ab 100 % fragt der Server die API in diesem Monat nicht mehr und beantwortet keine Nachricht selbst. Zusätzlich das Limit in der Anthropic Console setzen.",
               min: 1, max: 100_000),
+        // OpenAI voice of the server (ADR 0030); the key stays environment-only.
+        .init(key: "voice.monthlyLimitCents", env: "TODO_TTS_MONTHLY_LIMIT_CENTS", category: "voice", type: .int, defaultValue: "500",
+              label: "Monatsgrenze je Person (in Cent)",
+              help: "500 sind 5 Euro. 0 sperrt jeden Aufruf. Eine für eine einzelne Person gesetzte eigene Grenze hat Vorrang.",
+              min: 0, max: 1_000_000),
+        .init(key: "voice.ttsModel", env: "TODO_TTS_MODEL", category: "voice", type: .enumeration, defaultValue: "gpt-4o-mini-tts",
+              label: "Modell zum Vorlesen", help: "tts-1 kennt die Stimmen ballad, verse, marin und cedar nicht.",
+              options: ["gpt-4o-mini-tts", "tts-1"]),
+        .init(key: "voice.ttsVoice", env: "TODO_TTS_VOICE", category: "voice", type: .enumeration, defaultValue: "alloy",
+              label: "Stimme zum Vorlesen", help: "In dieser Stimme liest der Server seine Antworten vor.",
+              options: ["alloy", "ash", "ballad", "coral", "echo", "fable", "nova", "onyx", "sage", "shimmer", "verse", "marin", "cedar"]),
         // Apple
         .init(key: "apple.appIds", env: "AASA_APP_IDS", category: "apple", type: .stringList,
               label: "App-IDs für Passkeys", help: "TeamID.BundleID, komma-getrennt, ausgeliefert unter /.well-known/apple-app-site-association.",
@@ -188,6 +200,7 @@ enum SettingsRegistry {
         .init(name: "RP_ORIGIN", label: "Browser-Adresse (RP_ORIGIN)", help: "Muss exakt zur Adresse im Browser passen. Nur per Umgebung.", showValue: true),
         .init(name: "OAUTH_ISSUER", label: "OAuth/MCP-Adresse (OAUTH_ISSUER)", help: "Bindet ausgegebene Tokens. Nur per Umgebung.", showValue: true),
         .init(name: "SETTINGS_ENCRYPTION_KEY", label: "Schlüssel für gespeicherte Geheimnisse", help: "Verschlüsselt Geheimnisse in der Datenbank; gehört nicht ins selbe Backup wie die Datenbank. Nur per Docker-Secret.", showValue: false),
+        .init(name: "OPENAI_API_KEY", label: "OpenAI-Schlüssel", help: "Für die OpenAI-Stimme. Nur per Umgebung oder Docker-Secret.", showValue: false),
         .init(name: "BOOTSTRAP_TOKEN", label: "Bootstrap-Token", help: "Erlaubt das Anlegen des ersten Kontos. Nur per Docker-Secret.", showValue: false),
     ]
 }

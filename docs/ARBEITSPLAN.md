@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 16.12.2026 – Stimm-Einstellungen (`1D81916E`, f-208958ab)
+
+- Stand: Register, Server, PWA, Doku und Tests auf `t3/auftrag-f-208958ab` (STATUS 16.12.).
+- Nächstes: PR, CI, Merge, Bild an die Karte. Kein Deploy.
+
 ## Checkpoint 14.12.2026 – Doppelte Helfer, Rest (`090F504D`, f-583b8236)
 
 - Stand: Restpunkte auf `k6/parser-zusammenfuehren` erledigt (STATUS Nachtrag 14.12.).

@@ -32,6 +32,8 @@
 	const dirty = $derived(settings.filter((s) => isDirty(s, drafts[s.key])));
 	const hasSecrets = $derived(settings.some((s) => s.secret && !s.locked));
 	const testKind = $derived(TEST_FOR_CATEGORY[category]);
+	// The OpenAI key is environment-only (ADR 0030): without it the voice settings have no effect yet.
+	const noVoiceKey = $derived(category === 'voice' && overview?.fixed.find((f) => f.name === 'OPENAI_API_KEY')?.isSet === false);
 
 	function fail(e: unknown) {
 		if (e instanceof SettingsApiError && e.isUnauthorized) {
@@ -141,6 +143,9 @@
 		{#if lastError && overview.lastError}<p class="bg-warning-soft text-warning rounded-lg px-3 py-2 text-sm" role="status" data-testid="server-last-error">{t('admin.server.lastError')}</p>{/if}
 		{#if hasSecrets && !overview.encryptionKeyConfigured}
 			<p class="bg-warning-soft text-warning rounded-lg px-3 py-2 text-sm" role="status" data-testid="server-no-key">{t('admin.server.noKey')}</p>
+		{/if}
+		{#if noVoiceKey}
+			<p class="bg-warning-soft text-warning rounded-lg px-3 py-2 text-sm" role="status" data-testid="voice-no-key">{t('admin.server.noVoiceKey')}</p>
 		{/if}
 		<Panel title={meta?.label} description={meta?.help}>
 			<form

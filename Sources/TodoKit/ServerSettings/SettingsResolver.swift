@@ -60,6 +60,10 @@ enum SettingsResolver {
                     item = .init(value: raw == "true" ? "true" : "false", origin: .env, problem: nil)
                 } else if let parsed = d.parseStored(raw) {
                     item = .init(value: parsed, origin: .env, problem: nil)
+                } else if d.category == "voice" {
+                    // Read by SpeechConfig.fromEnvironment: any model or voice name works, an invalid number switches the
+                    // voice off. Never a startup error; shown as written.
+                    item = .init(value: raw, origin: .env, problem: nil)
                 } else if d.lenientEnv {
                     // Historic behaviour: invalid LIVE_* / IDENTITY_* values fall back to the default.
                 } else if d.category == "mail" || d.category == "push", d.key != "mail.enabled", d.key != "push.enabled" {
@@ -250,6 +254,11 @@ extension AppSettings {
         deployPrivateTargets = try v.deployPrivateTargets()
         assistantProjects = try v.assistantProjects()
         assistantMonthlyLimitUSD = v.int("assistant.monthlyLimitUSD") ?? 200
+        // Only stored values: environment and default are already in `speechConfig` (SpeechConfig.fromEnvironment).
+        func stored(_ key: String) -> String? { v.items[key]?.origin == .db ? v.string(key) : nil }
+        voiceMonthlyLimitCents = stored("voice.monthlyLimitCents").flatMap(Int.init)
+        voiceModel = stored("voice.ttsModel")
+        voiceName = stored("voice.ttsVoice")
         if let raw = v.string("attachments.storage"), let kind = AttachmentStorageKind(rawValue: raw) { attachmentStorage = kind }
         if strict, attachmentStorage == .s3, s3 == nil {
             throw SettingsProblem(code: "setting_dependency", key: "attachments.storage",

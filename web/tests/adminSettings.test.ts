@@ -45,6 +45,13 @@ describe('server settings drafts', () => {
 		expect(saveOrder([{ setting: enabled, value: true }, { setting: host, value: 'x' }]).map((c) => c.setting.key)).toEqual(['mail.smtpHost', 'mail.enabled']);
 		expect(saveOrder([{ setting: host, value: 'x' }, { setting: enabled, value: false }]).map((c) => c.setting.key)).toEqual(['mail.enabled', 'mail.smtpHost']);
 	});
+	it('switches to tts-1 after the new voice, and away from it before (the server refuses a voice tts-1 does not know)', () => {
+		const model = s({ key: 'voice.ttsModel', category: 'voice', type: 'enum' });
+		const voice = s({ key: 'voice.ttsVoice', category: 'voice', type: 'enum' });
+		const keys = (m: string) => saveOrder([{ setting: model, value: m }, { setting: voice, value: 'alloy' }]).map((c) => c.setting.key);
+		expect(keys('tts-1')).toEqual(['voice.ttsVoice', 'voice.ttsModel']);
+		expect(keys('gpt-4o-mini-tts')).toEqual(['voice.ttsModel', 'voice.ttsVoice']);
+	});
 });
 
 describe('server settings navigation', () => {

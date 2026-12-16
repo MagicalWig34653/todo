@@ -1,5 +1,12 @@
 # Status
 
+## 16.12.2026: OpenAI-Stimme in der PWA einstellen (Karte `1D81916E`, f-208958ab; kein Deploy)
+
+- Verwaltung › Server › OpenAI-Stimme: Monatsgrenze je Person, Modell, Stimme; gesetzte Umgebungsvariable sperrt das Feld; ohne Server-Schlüssel steht ein Hinweis auf der Seite. Wirkt sofort.
+- `OAUTH_UNUSED_CLIENT_DAYS` in `docs/KONFIGURATION.md` beschrieben.
+- Tests: `web/e2e/voice-settings.spec.ts` (zuerst rot: Seite fehlte), `VoiceSettingsTests` (5, zuerst rot).
+- Offen: Realtime-Modell und -Stimme der Telefon-Gespräche bleiben Umgebung.
+
 ## 15.12.2026: Validierung wieder grün, Testfehler in `ChatAssistantTests` (Karte `C3F47D8E`, f-2b601314; kein Deploy)
 
 - Ursache: `testLinksAndPathsAreRemovedWholeFromTheProjectStatus` legte einen Kartentitel mit 285 Zeichen an, die Spalte fasst 255. SQLite (GitHub-CI) nimmt das an, MariaDB (`tools/validiere.py`) nicht („Data too long for column 'title'“). Kein Fehler im Produktcode.

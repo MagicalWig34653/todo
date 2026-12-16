@@ -9,6 +9,7 @@ export const deAdminSettings = {
 	'settings.verwaltung-apple': 'Apple-Apps',
 
 	'admin.server.loading': 'Einstellungen werden geladen …',
+	'admin.server.noVoiceKey': 'Noch ohne Wirkung: Der Server hat keinen OpenAI-Schlüssel und spricht deshalb nicht selbst. Den Schlüssel richtet ein, wer den Server betreibt.',
 	'admin.server.noKey': 'Der Server hat keinen Verschlüsselungsschlüssel. Geheimnisse wie Passwörter und Schlüssel lassen sich hier deshalb nicht speichern; alle anderen Einstellungen funktionieren. Anleitung: Dokumentation „Konfiguration“.',
 	'admin.server.lastError': 'Die zuletzt gespeicherte Konfiguration konnte auf diesem Replikat nicht angewendet werden; die vorherige bleibt aktiv.',
 	'admin.server.origin.env': 'Umgebung',
