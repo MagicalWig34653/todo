@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { copyText } from '#lib/clipboard.js';
 	import { onMount, tick, untrack } from 'svelte';
 	import { forgetView, rememberView, seenView, viewStamp } from '#lib/viewCache.js';
 	import { can, isOwner, roleOf } from '#lib/access.js';
@@ -380,12 +381,7 @@
 		}, changed);
 	}
 	async function copyLink(close: () => void) {
-		try {
-			await navigator.clipboard.writeText(location.href);
-			copied = true;
-		} catch {
-			copied = false;
-		}
+		copied = await copyText(location.href);
 		setTimeout(() => {
 			copied = false;
 			close();
