@@ -6,6 +6,7 @@
 - `RealtimeProxy.cancelAnswer` ist die eine Stelle für `response.cancel` (Knöpfe, Dazwischenreden, „Stopp“, abgelehnte Aktion, Verbindungsabbruch). Kein Vertrags- oder Schemawechsel.
 - Ein Werkzeug, das beim Abbruch noch läuft, liefert sein Ergebnis an OpenAI, fordert aber keine Antwort mehr an; die Knöpfe brechen auch ab, wenn gerade nichts gesprochen wird (Funde des Gegenlesens).
 - Belege: drei Proxy-Tests und ein E2E über echte Sockets vorher rot, danach `RealtimeProxyTests` 36/36, volle Suite (`swift test --parallel`, SQLite) 1770 ohne Fehlschlag.
+- CI: Das Backend-Image kommt jetzt über `mirror.gcr.io` (gleicher Digest); der Docker-Hub-Login der GitHub-Runner schlug am 16.12. ab 21:21 bei jedem Pull fehl. `Docker publish` (Dockerfile) zieht weiter von Docker Hub.
 - Offen (schon vorher so): Dazwischenreden oder ein Knopf während des gesprochenen Limit-Satzes beendet das Gespräch nicht an der Grenze.
 
 ## 16.12.2026: Fünf Listen-Verbesserungen in der PWA (Karte `1409132C`, f-aa9229ec; kein Deploy)
