@@ -12,8 +12,8 @@ final class VoiceCallBindingTests: XCTestCase {
         var config = SpeechConfig()
         config.apiKey = "sk-server-test"
         f.app.app.speechConfig = config
-        f.app.app.callQuietHours.startHour = 0
-        f.app.app.callQuietHours.endHour = 0
+        f.app.app.callQuietHours.startMinute = 0
+        f.app.app.callQuietHours.endMinute = 0
         do { try await body(f) } catch { await f.app.shutdown(); throw error }
         await f.app.shutdown()
     }

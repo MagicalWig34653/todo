@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Todolino OAuth und MCP
-  version: 1.42.0
+  version: 1.43.0
   description: >-
     OAuth-Zustimmung als Browserseite und JSON-API.
     MCP Streamable HTTP mit Initialize-Profil bis 2025-11-25; keine vollständige
@@ -128,6 +128,8 @@ info:
     Berliner Zeit); dann Fehler quiet_hours, kein Anruf angelegt. Keine neuen Werkzeuge oder Scopes.
     1.42.0 (Karte 08E93117, Handbuch 1.96.0, contracts/calls.yaml 1.2.0): start_call lehnt mit voice_unavailable ab, wenn kein Gespräch zustande
     kommen kann (Recht „Sprache nutzen“, OpenAI-Schlüssel, Monatslimit). Keine neuen Werkzeuge oder Scopes.
+    1.43.0 (Karte A9A5A6F2, Handbuch 1.97.0, contracts/calls.yaml 1.3.0): die Nachtruhe für start_call ist je Konto einstellbar (Standard
+    22:00 bis 07:00 Uhr Berliner Zeit); nur die Person ändert sie, kein Werkzeug. Keine neuen Werkzeuge oder Scopes.
 servers:
   - url: http://localhost:28080
 paths:

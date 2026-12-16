@@ -151,6 +151,7 @@ enum AccountLock {
         try await PushDevice.query(on: db).filter(\.$userID == uid).delete()
         try await VoIPDevice.query(on: db).filter(\.$userID == uid).delete()
         try await Call.query(on: db).filter(\.$calleeID == uid).delete()
+        try await CallSettings.query(on: db).filter(\.$userID == uid).delete()
         try await PushPrefs.query(on: db).filter(\.$userID == uid).delete()
         try await PushOutbox.query(on: db).filter(\.$userID == uid).delete()
         try await UsageDaily.query(on: db).filter(\.$userID == uid).delete()
@@ -242,6 +243,8 @@ struct AccountLockController: RouteCollection {
         let speechUsage: [ExportSpeechUsage]
         /// Conversations with the assistant (ADR 0051): own questions and answers; withdrawn questions are not part of it.
         let assistantConversations: [ExportAssistantConversation]
+        /// Night's rest for calls (card A9A5A6F2); the default with `updatedAt` null while nothing is stored.
+        let callSettings: CallSettingsDTO
     }
     struct ExportAssistantMessage: Content { let id: UUID, role: String, text: String, createdAt: Date; let action: AssistantAction? }
     struct ExportAssistantConversation: Content {
@@ -324,13 +327,14 @@ struct AccountLockController: RouteCollection {
             ExportAssistantConversation(id: try c.requireID(), title: c.title, createdAt: c.createdAt,
                 messages: try (assistantMessages[try c.requireID()] ?? []).map { ExportAssistantMessage(id: try $0.requireID(), role: $0.role, text: $0.text, createdAt: $0.createdAt, action: $0.action) })
         }
+        let callSettings = CallSettingsDTO(try await CallSettings.find(userID: uid, on: db), defaults: req.application.callQuietHours)
         let document = ExportDocument(
             exportedAt: Date(),
             account: ExportAccount(id: uid, displayName: user.displayName, username: user.username, isAdmin: user.isAdmin,
                                    createdAt: user.createdAt, email: email),
             projects: projects, tasks: tasks, comments: comments, labels: labels,
             channelMessages: channelMessages, voicePrivacy: voicePrivacy, usage: usage, usageSettings: usageSettings, speechUsage: speechUsage,
-            assistantConversations: assistantConversations)
+            assistantConversations: assistantConversations, callSettings: callSettings)
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]

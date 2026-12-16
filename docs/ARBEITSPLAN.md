@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 16.12.2026 – Nachtruhe je Konto (`A9A5A6F2`, f-4cfe5e97)
+
+- Stand: Server und PWA umgesetzt (STATUS 16.12.); Beleg für Push und CI an der Karte.
+- Nächstes: Antwort zur iPhone-App abwarten (Frage an der Karte). Kein Deploy.
+
 ## Checkpoint 16.12.2026 – Realtime-Werte im Swarm (`A7C6AAEB`, f-11a7bae5)
 
 - Stand: `TODO_REALTIME_*` im Swarm setzbar, auf `main` (PR #206, `37607daf`), CI auf `main` grün (STATUS 16.12.).
