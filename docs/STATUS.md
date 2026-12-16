@@ -11,7 +11,7 @@
 
 - Auf `main` (PR #198, `a2d66435`): CI und Docker publish grün; E2E im zweiten Versuch grün (erster Versuch: `overview-filter` wacklig, Karte `C611B0B3`).
 - Verwaltung › Server › OpenAI-Stimme: „Monatslimit je Person (Euro)“, Eingabe „5“ oder „12,50“. `TODO_TTS_MONTHLY_LIMIT_CENTS`, API und Datenbank bleiben in Cent, bestehende Werte gelten unverändert. Deploy-Assistent zeigt „Cent“.
-- Bei einer Fehleingabe (z. B. „fünf“) ist „Speichern“ deaktiviert; vorher meldete der Knopf „Gespeichert.“, ohne zu speichern (gilt für alle Zahlenfelder der Server-Einstellungen).
+- Bei einer Fehleingabe (z. B. „fünf“) oder einem geleerten Zahlenfeld ist „Speichern“ deaktiviert; vorher meldete der Knopf „Gespeichert.“, ohne zu speichern (gilt für alle Zahlenfelder der Server-Einstellungen).
 - `phone-call` ist mit dem Headless-Chromium dieses Macs rot („Verbinde …“), auch mit unveränderter PWA von `main`; mit Browser im Linux-Playwright-Container 17/17 grün.
 - Telefon-Texte sagen ebenfalls „Monatslimit“. Bei gesperrtem Modell oder gesperrter Stimme rät die Fehlermeldung nur noch zu dem, was änderbar ist.
 - Tests zuerst rot: 4 Unit-Tests, Playwright `voice-settings`, 2 `VoiceSettingsTests`, 1 `SettingsRegistryTSVTests`.
