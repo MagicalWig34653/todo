@@ -4,6 +4,7 @@
 
 - `Maintenance/MaintenanceLease` ersetzt die vier Kopien von `acquire`/`renew`/`finish`/`databaseNow` (Webhook, Mail, Push, Cleanup). Verhalten unverändert, keine Migration, keine UI.
 - Tests: `MaintenanceLeaseTests` (vier Worker, zwei Replikas) auf dem alten Code grün, `MaintenanceLeaseTypeTests` vorher rot (Typ fehlte).
+- Voll auf SQLite: 1735 Tests, 1 Fehlschlag unter Last (`DeployTargetTests.testALongRunKeepsItsLease`, eigene Deploy-Lease), einzeln grün. MariaDB: alle Klassen, die Worker oder Lease berühren, 431 Tests, 0 Fehlschläge, 11 übersprungen; voller MariaDB-Lauf nicht ausgeführt (Laufzeit ca. 1,5 h unter Last).
 
 ## 15.12.2026: Validierung wieder grün, Testfehler in `ChatAssistantTests` (Karte `C3F47D8E`, f-2b601314; kein Deploy)
 
