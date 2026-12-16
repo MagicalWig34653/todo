@@ -27,6 +27,14 @@ let secondQuestionID = '';
 const entry = (p: Page) => p.getByTestId('phone-entry').filter({ visible: true });
 const note = (p: Page) => p.getByTestId('phone-entry-note').filter({ visible: true });
 const explain = (p: Page) => p.getByTestId('phone-entry-explain');
+/** Card 08E93117: the brain's call is refused whenever this person could not start the conversation; otherwise it is accepted. */
+async function expectCall(p: Page, possible: boolean) {
+	const r = await p.request.post('/v1/calls', { ...json, data: { reason: 'Frage' } });
+	const body = await r.json();
+	// Accepted calls have no VoIP device here (status missed). At night the server answers quiet_hours before anything else.
+	if (body.reason === 'quiet_hours') return;
+	expect({ status: r.status(), reason: possible ? undefined : body.reason }).toEqual(possible ? { status: 201, reason: undefined } : { status: 409, reason: 'voice_unavailable' });
+}
 const noOverflow = async (p: Page) => expect(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
 async function api<T>(p: Page, method: 'post' | 'get' | 'put', url: string, data?: unknown): Promise<T> {
@@ -168,6 +176,7 @@ test('without the right: the entry stays, and says in plain words why and who ca
 	await expect(explain(guest)).toContainText('Gespräche sind für dich nicht freigeschaltet');
 	await explain(guest).getByTestId('phone-entry-close').click();
 	await expect(explain(guest)).toHaveCount(0);
+	await expectCall(guest, false);
 });
 
 test('monthly limit reached: text only, said at the entry and on the question', async () => {
@@ -185,6 +194,7 @@ test('monthly limit reached: text only, said at the entry and on the question', 
 	await explain(guest).getByRole('button', { name: 'Nachricht schreiben' }).click();
 	await expect(guest).toHaveURL(/\/brain$/);
 	await expect(guest.getByTestId('brain-view')).toBeVisible();
+	await expectCall(guest, false);
 });
 
 // The test stack always has an OpenAI key, so only this one status field is replaced; everything else is the real answer.
@@ -233,4 +243,5 @@ test('allowed again with room left: the entry is plain, only the Mac note remain
 	await guest.getByTestId('phone-consent').getByRole('button', { name: 'Einverstanden' }).click();
 	await expect(guest.getByTestId('phone-call')).toBeVisible();
 	await expect(explain(guest)).toHaveCount(0);
+	await expectCall(guest, true);
 });

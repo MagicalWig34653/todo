@@ -6,7 +6,7 @@ import Vapor
 extension MCPController {
     static let callTools: [Tool] = [
         Tool(name: "start_call", scope: "tasks:write",
-             description: "Ring the person of this account on their iPhone (VoIP push, CallKit shows an incoming call). Only for decisions that need the person now; use ask_question otherwise. Never during the night's rest: from 22:00 to 07:00 Berlin time the call is refused with quiet_hours and nothing rings; write the matter as text then (ask_question or the channel). Rings only this account's own devices. Answer: the call {id, status ringing|missed, callerName, reason, startedAt, outcomeAt, deliveredDevices}. status missed with deliveredDevices 0 means no phone could be reached: fall back to text. Without an answer within 45 seconds the call becomes missed. One ringing call at a time (409 call_in_progress).",
+             description: "Ring the person of this account on their iPhone (VoIP push, CallKit shows an incoming call). Only for decisions that need the person now; use ask_question otherwise. Never during the night's rest: from 22:00 to 07:00 Berlin time the call is refused with quiet_hours and nothing rings; write the matter as text then (ask_question or the channel). It is also refused with voice_unavailable, and nothing rings, when the person could not hold the conversation (no right to use speech, no OpenAI key on the server, monthly limit reached): write text then too, retrying does not help. Rings only this account's own devices. Answer: the call {id, status ringing|missed, callerName, reason, startedAt, outcomeAt, deliveredDevices}. status missed with deliveredDevices 0 means no phone could be reached: fall back to text. Without an answer within 45 seconds the call becomes missed. One ringing call at a time (409 call_in_progress).",
              properties: ["reason": .object(["type": .string("string"), "maxLength": .number(Double(CallService.maxReason)),
                                              "description": .string("Why you call, one line (up to 200 characters, secrets are masked). Shown in the app and the call log, never sent over the push channel.")]),
                           "callerName": .object(["type": .string("string"), "maxLength": .number(Double(CallService.maxCallerName)),
@@ -21,7 +21,7 @@ extension MCPController {
 
     func callCalls(_ name: String, _ a: JSONValue, user: User, settings: AppSettings, app: Application?, db: any Database) async throws -> JSONValue {
         let service = CallService(user: user, db: db, settings: settings.apns, sender: app?.apnsSender,
-                                  quietHours: app?.callQuietHours ?? QuietHours())
+                                  quietHours: app?.callQuietHours ?? QuietHours(), speech: app?.speechConfig ?? SpeechConfig())
         switch name {
         case "start_call":
             return try .encoded(try CallDTO(await service.start(StartCallRequest(reason: a["reason"].string, callerName: a["callerName"].string))))

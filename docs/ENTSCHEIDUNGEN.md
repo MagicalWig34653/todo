@@ -820,3 +820,7 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 ## setup.sh behält beim zweiten Lauf alle nicht abgefragten Zeilen (16.12.2026, Karte C880CA18)
 - Entscheidung: `write_env` übernimmt jede weitere Zeile der alten Env-Datei (auch Kommentare, `export`-Zeilen, Kleinbuchstaben-Schlüssel), sofern der Schlüssel nicht schon geschrieben wurde. Ausgenommen sind Schlüssel, die `setup.sh` selbst besitzt und bewusst weglässt (Passwort-Login, Anhänge/S3, APNs, Konfig-Schlüssel, Mail): Sonst käme eine abgeschaltete Funktion zurück. Die Ausgabe nennt diese Schlüssel.
 - Grund: Der zweite Lauf löschte Zeilen still. Test in `scripts/test-secrets.sh`; die feste Liste für Placement und GitHub-App bleibt, ihre Schleifen sind jetzt nur noch Dopplung.
+
+## Anruf nur, wenn ein Gespräch möglich ist (16.12.2026, Karte 08E93117)
+- Entscheidung: `start_call` und `POST /v1/calls` prüfen dieselbe Funktion wie der Gesprächsstart (`ConversationService.requireAvailable`: Recht „Sprache nutzen“, OpenAI-Schlüssel, Monatslimit) und antworten sonst `409 voice_unavailable`, ohne Anruf und ohne Push. Ein Code für alle drei Gründe; die Nachtruhe wird zuerst geprüft.
+- Grund: Ein Klingeln, dem kein Gespräch folgen kann, ist sinnlos. Das Brain schreibt in allen Fällen Text, eine Unterscheidung braucht es dafür nicht; die App nennt die Ursache schon am Gesprächs-Einstieg.
