@@ -795,3 +795,12 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Entscheidung: 209 Schlüssel in `web/src/lib/i18n/de*.ts` ohne Verwendung gelöscht; `web/tests/i18nUnused.test.ts` hält das fest (jeder Schlüssel hat eine Fundstelle als Zeichenkette, passt auf eine Vorlage `a.${x}` oder liegt unter einem eingetragenen dynamischen Präfix). `moveWithin` und `findSection` gelöscht (nur Tests nutzten sie, die Tests nutzen ein eigenes Suchen über `SETTINGS_GROUPS`). `compareBy` bleibt (Entscheidung 5.12.).
 - Grund: Tote Texte und Exporte blieben liegen und machten Suche und Pflege unübersichtlich; ohne Wächter wachsen sie nach. Kein sichtbarer Unterschied.
 - Neue dynamische Präfixe (Schlüssel zur Laufzeit gebaut) in der Liste `DYNAMIC` des Tests eintragen, ungenutzte Schlüssel löschen.
+
+## Geschlossene Server-Pull-Requests sperren nicht still (15.12.2026, Karte DE32C0E7)
+- Ursache: Der Lese-Token forderte nur `contents: read`. GitHub lehnt damit die Abfrage des Pull-Request-Zustands ab, jeder geholte PR galt für immer als offen.
+- Entscheidung:
+  - Zustand mit eigenem Token `contents: read` + `pull_requests: read`; die übrigen Lesewege bleiben bei `contents: read`.
+  - Zeilen in `deploy_pulled_files` bleiben nach dem Schließen (ersetzt die Löschzeile vom 06.12.): Sie belegen, wohin der Serverstand ging. Gemerkt wird nur ein neuer PR darüber.
+  - „Übernommen“ heißt: Der geplante Commit hält, was der Server gegenüber der PR-Basis geändert hat (`DeployTakeover`, ohne Zeilenenden; eingefügte Blöcke samt Zeile davor, entfernte Zeilen bleiben weg). Im Zweifel gesperrt, mit Hinweis.
+  - Vergleich und Upload-Plan nutzen dieselbe Funktion (`pulledOutcome`), kein zweiter Weg neben der Verlaufsprüfung: Sie ergänzt deren „bekannt“.
+- Grund: Kubus, #143 geschlossen und durch #144 ersetzt, der Upload blieb mit „Im Pull Request #143“ gesperrt. Stellt ein Ersatz-PR vom Server gelöschte Zeilen wieder her, gilt der Stand absichtlich nicht als übernommen.

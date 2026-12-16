@@ -12,6 +12,7 @@ import base64, json, os, subprocess, sys, tempfile, time, urllib.parse
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 TOKEN = "ghs_E2EINSTALLATIONTOKENgeheim0123456789"
+CONTENTS_TOKEN = TOKEN + "_contents_only"
 
 
 def git(bare, *args, data=None, env=None, check=True):
@@ -71,6 +72,10 @@ def git_route(bare, repository, pulls, method, rest, body, query=""):
         sha = found.stdout.decode().strip()
         if out(bare, "cat-file", "-t", sha) != "blob": return 404, {"message": "Not Found"}
         return 200, {"type": "file", "path": rest[len("/contents/"):], "sha": sha}
+    if method == "GET" and rest.startswith("/commits/") and rest.endswith("/pulls"):
+        commit = rest.split("/")[2]
+        found = [n for n, p in enumerate(pulls, 1) if commit in out(bare, "rev-list", f"{p['baseSha']}..refs/heads/{p['head']}").split()]
+        return 200, [{"number": n} for n in found]
     if method == "GET" and rest.startswith("/commits/"):
         found = git(bare, "rev-parse", "--verify", "-q", rest.rsplit("/", 1)[1] + "^{commit}", check=False)
         if found.returncode != 0: return 422, {"message": "No commit found"}
@@ -130,10 +135,12 @@ def git_route(bare, repository, pulls, method, rest, body, query=""):
         # Merged like on GitHub: once the head is part of the base branch the request is closed (abnahme f-84961703 R3, N1).
         pull = pulls[n - 1]
         merged = git(bare, "merge-base", "--is-ancestor", "refs/heads/" + pull["head"], "refs/heads/" + pull.get("base", "main"), check=False).returncode == 0
-        return 200, {"number": n, "state": "closed" if merged else "open", "merged": merged}
+        # "refs/closed/<n>": closed by hand without merging (the tests set and remove it).
+        closed = git(bare, "rev-parse", "--verify", "-q", f"refs/closed/{n}", check=False).returncode == 0
+        return 200, {"number": n, "state": "closed" if merged or closed else "open", "merged": merged, "base": {"sha": pull["baseSha"]}}
     if method == "POST" and rest == "/pulls":
         git(bare, "rev-parse", "--verify", "-q", "refs/heads/" + body["head"])
-        pulls.append(body)
+        pulls.append(dict(body, baseSha=out(bare, "rev-parse", "refs/heads/" + body.get("base", "main"))))
         return 201, {"number": len(pulls), "html_url": f"https://github.example/{repository}/pull/{len(pulls)}"}
     return 404, {"message": "Not Found"}
 
@@ -159,8 +166,9 @@ class Handler(BaseHTTPRequestHandler):
         authorization = self.headers.get("Authorization", "")
         if self.command == "POST" and path == f"/app/installations/{installation}/access_tokens":
             if not valid_jwt(authorization.removeprefix("Bearer "), public_key, app_id): return self.answer(401, {"message": "A JSON web token could not be decoded"})
-            return self.answer(201, {"token": TOKEN})
-        if authorization != f"Bearer {TOKEN}": return self.answer(401, {"message": "Bad credentials"})
+            return self.answer(201, {"token": TOKEN if "pull_requests" in (body.get("permissions") or {}) else CONTENTS_TOKEN})
+        if authorization not in (f"Bearer {TOKEN}", f"Bearer {CONTENTS_TOKEN}"): return self.answer(401, {"message": "Bad credentials"})
+        if "/pulls" in path and authorization != f"Bearer {TOKEN}": return self.answer(403, {"message": "Resource not accessible by integration"})
         prefix = f"/repos/{repository}"
         if path != prefix and not path.startswith(prefix + "/"): return self.answer(404, {"message": "Not Found"})
         rest = path[len(prefix):]

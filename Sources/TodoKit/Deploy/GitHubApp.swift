@@ -224,18 +224,21 @@ struct GitHubRepoClient: Sendable {
     }
 
     /// With the operator's own installation (old per-instance variables).
-    static func open(config: GitHubAppConfig, repository: String, transport: any GitHubTransport, readOnly: Bool = false) async throws -> GitHubRepoClient {
+    static func open(config: GitHubAppConfig, repository: String, transport: any GitHubTransport, readOnly: Bool = false,
+                     pulls: Bool = false) async throws -> GitHubRepoClient {
         guard let installationID = config.installationID else { throw GitHubError(code: "deploy_github_not_configured", operation: "token") }
-        return try await open(config: config, installationID: installationID, repository: repository, transport: transport, readOnly: readOnly)
+        return try await open(config: config, installationID: installationID, repository: repository, transport: transport, readOnly: readOnly, pulls: pulls)
     }
 
     /// A token for one installation, limited to this one repository and to the rights the call needs: the write path of a pull
-    /// request, or `contents: read` for compare, pull and upload plan.
+    /// request, or `contents: read` for compare, pull and upload plan. `pulls`: also read pull requests (their state; card DE32C0E7 —
+    /// without it GitHub refuses, and every pull request used to count as open for ever).
     static func open(config: GitHubAppConfig, installationID: String, repository: String, transport: any GitHubTransport,
-                     readOnly: Bool = false) async throws -> GitHubRepoClient {
+                     readOnly: Bool = false, pulls: Bool = false) async throws -> GitHubRepoClient {
         let name = String(repository.split(separator: "/").last ?? "")
         let token = try await installationToken(config: config, installationID: installationID, repositories: [name],
-                                                permissions: readOnly ? ["contents": "read"] : ["contents": "write", "pull_requests": "write"],
+                                                permissions: readOnly ? (pulls ? ["contents": "read", "pull_requests": "read"] : ["contents": "read"])
+                                                    : ["contents": "write", "pull_requests": "write"],
                                                 transport: transport)
         return GitHubRepoClient(apiURL: config.apiURL, repository: repository, token: token, transport: transport)
     }
