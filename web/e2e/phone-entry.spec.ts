@@ -245,3 +245,29 @@ test('allowed again with room left: the entry is plain, only the Mac note remain
 	await expect(explain(guest)).toHaveCount(0);
 	await expectCall(guest, true);
 });
+
+// Card 77FD6EFF (server only, the PWA sends no callID; the apps do after "Annehmen"): API and socket against the real server.
+test('a conversation that follows a call tells the voice why the brain called', async () => {
+	const rang = await admin.request.post('/v1/calls', { ...json, data: { reason: 'Freigabe für das Impressum fehlt' } });
+	// The night's rest (22 to 7 Berlin) is fixed in the server: no call to bind then (covered by VoiceCallBindingTests).
+	test.skip(rang.status() === 409 && (await rang.text()).includes('quiet_hours'), 'quiet hours: no call can be made');
+	expect(rang.status(), await rang.text()).toBe(201);
+	const { id: callID } = (await rang.json()) as { id: string };
+
+	const foreign = await guest.request.post('/v1/voice/conversations', { ...json, data: { callID } });
+	expect([403, 404]).toContain(foreign.status());
+	expect((await admin.request.post('/v1/voice/conversations', { ...json, data: { callID: 'nope' } })).status()).toBe(404);
+
+	const started = await api<{ streamPath: string }>(admin, 'post', '/v1/voice/conversations', { callID });
+	await admin.evaluate((path) => {
+		(window as unknown as { boundCall: WebSocket }).boundCall = new WebSocket(`${location.origin.replace('http', 'ws')}${path}`);
+	}, started.streamPath);
+	const control = process.env.E2E_REALTIME_CONTROL ?? 'http://127.0.0.1:18092';
+	await expect
+		.poll(async () => {
+			const updates = (await (await admin.request.get(`${control}/received?type=session.update`)).json()) as { session: { instructions: string } }[];
+			return updates.at(-1)?.session.instructions ?? '';
+		})
+		.toContain('„Freigabe für das Impressum fehlt“');
+	await admin.evaluate(() => (window as unknown as { boundCall: WebSocket }).boundCall.close());
+});
