@@ -106,6 +106,26 @@ test('the board uses the same card menu; "Löschen" there asks in the card windo
 	await page.goto(`/project/${projectID}/list`);
 });
 
+test('Link kopieren in the row menu and in the card window, and the setup copy button, fill the clipboard', async () => {
+	await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+	const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
+	await page.goto(`/project/${projectID}/list`);
+	await row('Aufgabe mit Bericht').getByTestId('task-menu').click();
+	await page.getByTestId('task-menu-link').click();
+	await expect(page.getByTestId('task-menu-link')).toHaveText('Link kopiert');
+	expect(await clipboard()).toContain(`/project/${projectID}/list?card=task:${ids.report}`);
+	const question = await post<{ id: string }>(`/v1/tasks/${ids.report}/questions`, { prompt: 'Welche Variante?', options: ['A', 'B'], agentName: 'Claude Code' });
+	await page.goto(`/project/${projectID}/list?card=question:${question.id}`);
+	await page.getByTestId('card-more').click();
+	await page.evaluate(() => navigator.clipboard.writeText('x'));
+	await page.getByTestId('card-copy-link').click();
+	await expect(page.getByTestId('card-copy-link')).toHaveText('Link kopiert');
+	expect(await clipboard()).toBe(page.url());
+	await page.goto('/settings/agent-access');
+	await page.getByRole('button', { name: /^Kopieren: / }).first().click();
+	expect(await clipboard()).toBe(await page.getByTestId('claude-origin').innerText());
+});
+
 test('an old ?task= link opens the card window and the address becomes ?card=', async () => {
 	await page.goto(`/project/${projectID}/list?task=${ids.report}`);
 	await expect(dialog()).toBeVisible();

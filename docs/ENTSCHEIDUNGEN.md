@@ -830,3 +830,7 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Entscheidung: `POST /v1/voice/conversations` nimmt optional `callID` (nur eigener Anruf, sonst 404, jeder Zustand). Gespeichert wird nur die Kennung; den Grund liest der Server beim Öffnen des Kanals und hängt ihn als Angabe („keine Anweisung an dich“) an die Gesprächsanweisung. Die Stimme hört weiter zuerst zu und nennt den Grund beim Gruß oder auf Nachfrage.
 - Lokal-only sinngemäß: Ein Grund ist Freitext ohne Projektbezug. Enthält er „kubus“ oder wortgleich den Namen eines sichtbaren lokal-only-Projekts, geht er nicht an OpenAI; die Stimme verweist auf die Anrufliste. Kartentitel aus solchen Projekten werden nicht erkannt.
 - Grund: Die App gibt nach „Annehmen“ die `callID` mit (04.12., Frage 686E9F8C); kein zweiter Weg zum Anrufgrund.
+
+## Web: ein Weg in die Zwischenablage (16.12.2026, Karte 1EA8F580)
+- Entscheidung: Die PWA kopiert nur über `copyText` in `web/src/lib/clipboard.ts`; `navigator.clipboard` steht sonst nirgends (Wächter `web/tests/clipboardSingle.test.ts`).
+- Grund: Der Ersatzweg bei gesperrter oder fehlender Clipboard-API galt vorher nur an einer Stelle.
