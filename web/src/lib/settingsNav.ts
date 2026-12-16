@@ -196,10 +196,6 @@ export function findEntry(id: string | undefined): SettingsEntry | undefined {
 	return pages().find((p) => p.id === id) ?? pages().find((p) => p.sections.some((s) => s.id === id));
 }
 
-export function findSection(id: string | undefined): SettingsSection | undefined {
-	return pages().flatMap((p) => p.sections).find((s) => s.id === id);
-}
-
 /** `/settings/<page>`, with `#<section>` for a section that is not named like its page. */
 export function settingsPath(id?: string): string {
 	if (!id) return '/settings';

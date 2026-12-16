@@ -3,7 +3,9 @@
 import { describe, expect, it } from 'vitest';
 import { de } from '../src/lib/i18n/de.js';
 import { buildPath, parseRoute } from '../src/lib/routing.js';
-import { findEntry, findSection, searchSettings, settingsPath, visibleGroups, SETTINGS_GROUPS } from '../src/lib/settingsNav.js';
+import { findEntry, searchSettings, settingsPath, visibleGroups, SETTINGS_GROUPS } from '../src/lib/settingsNav.js';
+const findSection = (id: string) => SETTINGS_GROUPS.flatMap((g) => g.entries).flatMap((p) => p.sections).find((s) => s.id === id);
+
 
 /** Old address -> new address. */
 const MOVED: [string, string][] = [

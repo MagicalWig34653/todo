@@ -25,7 +25,6 @@ export const deChat = {
 	'chat.agent': '{name} (Agent)',
 	'chat.agentUnnamed': 'Agent',
 	'chat.lastLine': '{who}: {text}',
-	'chat.row': '{title}, {last}, {when}',
 	'chat.placeholder.project': 'Nachricht an das Team …',
 	'chat.placeholder.card': 'Kommentar zu dieser Karte …',
 	'chat.fieldLabel.project': 'Nachricht an das Team',
@@ -61,7 +60,6 @@ export const deChat = {
 	'chat.pick.card': 'Karte wählen',
 	'chat.pick.person': 'Person nennen',
 	'chat.chip.card': '{title}, Karte öffnen',
-	'chat.chip.user': '{name}, genannt',
 	'chat.roleRequest.edit': 'Rolle ‚Bearbeiten‘ anfragen',
 	'chat.roleRequest.comment': 'Rolle ‚Kommentieren‘ anfragen',
 	'chat.roleRequest.sent': 'Angefragt: Rolle ‚{role}‘. Wer das Projekt verwaltet, sieht sie unter „Für dich“ und kann dir die Rolle geben.',
@@ -88,6 +86,5 @@ export const deChat = {
 	'chat.forYou.openNamed': 'Gespräch öffnen: {title} in {project}',
 	'chat.forYou.mention': 'Du wurdest genannt',
 	'chat.forYou.reply': 'Antwort in deinem Gespräch',
-	'chat.forYou.in': 'in {project}',
-	'chat.projectUnread': '{count} neu im Chat'
+	'chat.forYou.in': 'in {project}'
 } as const;

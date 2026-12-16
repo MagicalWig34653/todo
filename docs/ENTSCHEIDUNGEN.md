@@ -789,3 +789,9 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Entscheidung: `Maintenance/MaintenanceLease` ist der einzige Zugriff auf `maintenance_leases` zum Holen, Verlängern und Freigeben. Webhook-, Mail-, Push-Worker und `CleanupScheduler` halten je eine Instanz (Name, Intervall, Dauer, Halter). Ein neuer periodischer Job nutzt diesen Typ. Der Aufräum-Lauf gibt nach einem Fehler `retryAfter` mit (300 s); die Worker behalten das volle Intervall. Nur die Statusabfragen lesen die Tabelle weiter selbst.
 - Grund: Die vier Kopien waren bis auf den Fehlerfall gleich; ein Sperrfehler hätte viermal behoben werden müssen, eine vergessene Stelle hieße doppelte Mails, Pushes oder Webhooks. Verhalten und Tabelle unverändert, keine Migration.
 - Test: `MaintenanceLeaseTests` (vier Worker, zwei Replikas; schon vor dem Umbau grün) und `MaintenanceLeaseTypeTests` (Übernahme nach Ablauf, `renew`/`finish` des alten Halters, Intervall, Wiederholung nach Fehler).
+
+## Tote Textschlüssel und Test-only-Exporte löschen, Wächtertest (16.12.2026, Karte 8715C510)
+
+- Entscheidung: 209 Schlüssel in `web/src/lib/i18n/de*.ts` ohne Verwendung gelöscht; `web/tests/i18nUnused.test.ts` hält das fest (jeder Schlüssel hat eine Fundstelle als Zeichenkette, passt auf eine Vorlage `a.${x}` oder liegt unter einem eingetragenen dynamischen Präfix). `moveWithin` und `findSection` gelöscht (nur Tests nutzten sie, die Tests nutzen ein eigenes Suchen über `SETTINGS_GROUPS`). `compareBy` bleibt (Entscheidung 5.12.).
+- Grund: Tote Texte und Exporte blieben liegen und machten Suche und Pflege unübersichtlich; ohne Wächter wachsen sie nach. Kein sichtbarer Unterschied.
+- Neue dynamische Präfixe (Schlüssel zur Laufzeit gebaut) in der Liste `DYNAMIC` des Tests eintragen, ungenutzte Schlüssel löschen.

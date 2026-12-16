@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createApi, query, type FetchLike } from '../src/lib/api';
 import { checkFile, formatSize, sha256Hex } from '../src/lib/attachments';
-import { collectAll, fromLocalInput, isOverdue, moveWithin, toLocalInput } from '../src/lib/planning';
+import { collectAll, fromLocalInput, isOverdue, toLocalInput } from '../src/lib/planning';
 
 function recorder(response: Response) {
 	const calls: { url: string; init?: RequestInit }[] = [];
@@ -20,12 +20,6 @@ describe('query', () => {
 });
 
 describe('planning helpers', () => {
-	it('moveWithin swaps neighbours and ignores edges', () => {
-		expect(moveWithin(['a', 'b', 'c'], 'b', -1)).toEqual(['b', 'a', 'c']);
-		const same = ['a', 'b'];
-		expect(moveWithin(same, 'a', -1)).toBe(same);
-		expect(moveWithin(same, 'b', 1)).toBe(same);
-	});
 	it('local input round trip', () => {
 		const iso = fromLocalInput('2026-10-27T09:30');
 		expect(iso).not.toBeNull();
