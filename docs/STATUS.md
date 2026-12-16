@@ -6,6 +6,12 @@
 - Übernommen: Datei ist frei, Plan und Vergleich nennen „Übernommen in #N“. Geschlossen ohne Übernahme: Sperre mit Hinweis. Offen: sperrt weiter, auch bei CRLF.
 - Nur Server und PWA; wirkt erst nach Server-Deploy (Lino). Die Mac-/iPhone-App zeigt die neuen Hinweise nicht an.
 
+## 15.12.2026: Lease der Hintergrund-Worker nur einmal (Karte `B0DC63E7`, f-a3a0f2fe; Branch `t3/todolino-auftrag-b0dc63e7`; kein Deploy)
+
+- `Maintenance/MaintenanceLease` ersetzt die vier Kopien von `acquire`/`renew`/`finish`/`databaseNow` (Webhook, Mail, Push, Cleanup). Verhalten unverändert, keine Migration, keine UI.
+- Tests: `MaintenanceLeaseTests` (vier Worker, zwei Replikas) auf dem alten Code grün, `MaintenanceLeaseTypeTests` vorher rot (Typ fehlte).
+- Voll auf SQLite: 1735 Tests, 1 Fehlschlag unter Last (`DeployTargetTests.testALongRunKeepsItsLease`, eigene Deploy-Lease), einzeln grün. MariaDB: alle Klassen, die Worker oder Lease berühren, 431 Tests, 0 Fehlschläge, 11 übersprungen; voller MariaDB-Lauf nicht ausgeführt (Laufzeit ca. 1,5 h unter Last).
+
 ## 15.12.2026: Validierung wieder grün, Testfehler in `ChatAssistantTests` (Karte `C3F47D8E`, f-2b601314; kein Deploy)
 
 - Ursache: `testLinksAndPathsAreRemovedWholeFromTheProjectStatus` legte einen Kartentitel mit 285 Zeichen an, die Spalte fasst 255. SQLite (GitHub-CI) nimmt das an, MariaDB (`tools/validiere.py`) nicht („Data too long for column 'title'“). Kein Fehler im Produktcode.
