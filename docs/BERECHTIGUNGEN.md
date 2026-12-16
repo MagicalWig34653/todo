@@ -21,7 +21,7 @@ Stand 31.10.2026, Chat und Assistent am 16.12.2026 ergänzt. Verständliche Erkl
 | **Seitenleiste, „Teams“** (mit Zähler für offene Einladungen) | Teams anlegen, Mitglieder einladen und verwalten, Einladungen annehmen oder ablehnen, Team verlassen, Projekte des Teams. |
 | **Seitenleiste, „Mit mir geteilt“** | Projekte anderer Personen, mit Symbol und Namen des Eigentümers. Eigene Projekte stehen darüber unter „Meine Projekte“. |
 | **Konto, Reiter „Berechtigungen & Zugriff“** | Eine Übersicht: Meine Teams, offene Einladungen, mit mir geteilte Projekte (mit meiner Rolle), von mir geteilte Projekte (wer hat Zugriff), verbundene Apps und Runner, Anmeldung. |
-| **Konto, Reiter „Verwaltung“** (nur Administration) | Recovery-Code ausstellen, Konto-ID. |
+| **Konto, Reiter „Verwaltung“** (nur Administration) | Wiederherstellungscode ausstellen, Konto-ID. |
 
 Fehlende Rechte werden **erklärt, nicht versteckt**: Wer nur lesen darf, sieht oben einen Hinweis und deaktivierte Eingabefelder, Häkchen, Statuswahl und Bearbeiten-Knöpfe. Der Tooltip sagt, was fehlt („Dafür brauchst du die Rolle Bearbeiten.“). Der Server prüft unabhängig davon jede Anfrage; die Oberfläche ist nur die freundliche Seite derselben Regel.
 
@@ -181,7 +181,7 @@ Befund vom 31.10.2026, bevor die Oberfläche überarbeitet wurde:
 
 ## Verwaltung (Administration)
 
-Vorhanden und im Reiter „Verwaltung“ gebündelt: Recovery-Code für ein Konto ausstellen und die eigene Konto-ID. Der Reiter ist für Nicht-Administratoren sichtbar, erklärt dort aber nur, dass der Bereich Administratoren vorbehalten ist.
+Vorhanden und im Reiter „Verwaltung“ gebündelt: Wiederherstellungscode für ein Konto ausstellen und die eigene Konto-ID. Der Reiter ist für Nicht-Administratoren sichtbar, erklärt dort aber nur, dass der Bereich Administratoren vorbehalten ist.
 
 ## Lücken und Vorschläge
 

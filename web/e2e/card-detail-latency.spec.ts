@@ -217,8 +217,8 @@ test('card window: handing a question over shows the new person at once', async 
 	await realNetwork(anna, log, () => tap);
 	await startTrace(anna, '[data-testid=card-decide] [data-testid=handover-line]', 'Anna Latenz');
 	tap = Date.now();
-	await decide.getByRole('button', { name: 'Weitergeben', exact: true }).click();
-	await decide.getByRole('combobox', { name: 'Weitergeben an' }).selectOption({ label: 'Ben Latenz' });
+	await decide.getByRole('button', { name: 'Jemand anderem geben', exact: true }).click();
+	await decide.getByRole('combobox', { name: 'Wem geben?' }).selectOption({ label: 'Ben Latenz' });
 	await call(other, 'post', '/v1/tasks', { projectID, title: `Woanders ${Date.now()}` });
 	await sleep(7000);
 	const trace = await stopTrace(anna);
@@ -257,8 +257,8 @@ test('list: accepting a review removes it at once', async () => {
 
 test('list: handing a question over removes it at once', async () => {
 	await measure('Liste: Frage weitergeben', 'Hell oder Dunkel?', false, '[data-testid=for-me-card]', 'Hell oder Dunkel?', async (s) => {
-		await s.getByRole('button', { name: 'Weitergeben', exact: true }).click();
-		await s.getByRole('combobox', { name: 'Weitergeben an' }).selectOption({ label: 'Ben Latenz' });
+		await s.getByRole('button', { name: 'Jemand anderem geben', exact: true }).click();
+		await s.getByRole('combobox', { name: 'Wem geben?' }).selectOption({ label: 'Ben Latenz' });
 	});
 });
 
