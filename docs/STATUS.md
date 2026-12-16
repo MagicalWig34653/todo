@@ -1,5 +1,10 @@
 # Status
 
+## 16.12.2026: E2E auf main, Wettlauf in `deploy-variant-a` behoben (Karte `12180897`; nur Test)
+
+- `page.unroute` lief, während der Handler noch in `route.fetch()` steckte; das späte `fulfill` warf „Route is already handled“. Jetzt `page.unrouteAll({ behavior: 'wait' })`.
+- Beleg: Wettlauf erzwungen rot (gleiche Meldung wie in den Läufen 49743463792 und 49762177143). Lokal mit gebauter PWA meist grün; gelegentlich meldet der emulierte SFTP-Testserver beim „Neu vorschlagen“ `deploy_unreachable` (nur lokal gesehen).
+
 ## 16.12.2026: Telefon, Anruf an das Gespräch gebunden (Karte `77FD6EFF`, f-4f9ecc77; nur Server, kein Deploy)
 
 - `POST /v1/voice/conversations` nimmt `callID` (`contracts/voice.yaml` 1.9.0, Migration `AddVoiceConversationCall`); die Stimme kennt den Anrufgrund, außer er nennt Kubus oder ein lokal-only-Projekt (`docs/entscheidungen.md`).
