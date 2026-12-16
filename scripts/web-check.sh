@@ -39,12 +39,14 @@ failed=
 for spec in "$@"; do
   export DB_NAME="$scratch/$spec.sqlite"; rm -f "$DB_NAME"
   export E2E_SQLITE="$DB_NAME"   # for specs that age rows the API cannot backdate
-  unset OPENAI_API_KEY TODO_OPENAI_BASE_URL
+  unset OPENAI_API_KEY TODO_OPENAI_BASE_URL TODO_TTS_VOICE TODO_TTS_MODEL TODO_TTS_MONTHLY_LIMIT_CENTS
   # phone-call and phone-entry need the OpenAI Realtime stand-in (never a real call): WebSocket $rt for the backend, control $rt+1 for the spec.
   if [ "$spec" = phone-call ] || [ "$spec" = phone-entry ]; then
     python3 -I scripts/realtime-mock.py "$rt" "$((rt + 1))" e2e-test-key 2>"$scratch/realtime-mock.log" & mock_pid=$!
     export OPENAI_API_KEY=e2e-test-key TODO_OPENAI_BASE_URL="http://127.0.0.1:$rt"
   fi
+  # voice-settings: a key (OpenAI is never called) and one voice variable, so that one field of the page is locked.
+  [ "$spec" != voice-settings ] || export OPENAI_API_KEY=e2e-test-key TODO_TTS_VOICE=nova
   "$native" migrate --yes >/dev/null
   "$native" serve --hostname 127.0.0.1 --port "$port" >"$scratch/backend.log" 2>&1 & backend_pid=$!
   ready=

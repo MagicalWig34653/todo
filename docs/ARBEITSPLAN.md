@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 16.12.2026 – Stimm-Einstellungen (`1D81916E`, f-208958ab)
+
+- Stand: Register, Server, PWA, Doku und Tests auf `t3/auftrag-f-208958ab` (STATUS 16.12.).
+- Nächstes: PR, CI, Merge, Bild an die Karte. Kein Deploy.
+
 ## Checkpoint 15.12.2026 – Lease der Hintergrund-Worker (`B0DC63E7`, f-a3a0f2fe)
 
 - Stand: gemeinsamer Typ `MaintenanceLease` auf `t3/todolino-auftrag-b0dc63e7` (STATUS oben).

@@ -265,10 +265,12 @@ export function hintFor(s: ServerSetting, draft: SettingValue): { key: 'admin.se
 
 /**
  * Order for saving several changes of one category. Switching a feature on must come last (it validates the whole
- * configuration), switching it off must come first (so the remaining fields can be cleared without errors).
+ * configuration), switching it off must come first (so the remaining fields can be cleared without errors). The model
+ * tts-1 knows fewer voices, so switching to it comes after the voice.
  */
 export function saveOrder(changes: { setting: ServerSetting; value: SettingValue }[]): { setting: ServerSetting; value: SettingValue }[] {
 	const rank = (c: { setting: ServerSetting; value: SettingValue }) => {
+		if (c.setting.key === 'voice.ttsModel' && c.value === 'tts-1') return 2;
 		if (!c.setting.key.endsWith('.enabled')) return 1;
 		return c.value === true ? 2 : 0;
 	};

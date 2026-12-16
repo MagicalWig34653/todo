@@ -88,7 +88,8 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
 				{ id: 'verwaltung-system', label: 'settings.verwaltung-system', keywords: 'system health status bereit datenbank wartung' },
 				{ id: 'verwaltung-instanz', label: 'settings.verwaltung-instanz', keywords: 'instanz name darstellung branding' },
 				{ id: 'verwaltung-apple', label: 'settings.verwaltung-apple', keywords: 'apple app ids passkey aasa' },
-				{ id: 'verwaltung-claude-api', label: 'settings.verwaltung-claude-api', keywords: 'claude api anthropic assistent chat antworten haiku sonnet verbrauch kosten limit' }
+				{ id: 'verwaltung-claude-api', label: 'settings.verwaltung-claude-api', keywords: 'claude api anthropic assistent chat antworten haiku sonnet verbrauch kosten limit' },
+				{ id: 'verwaltung-stimme', label: 'settings.verwaltung-stimme', keywords: 'openai stimme sprache vorlesen telefon gespräch tts modell monatsgrenze limit kosten' }
 			]),
 			page('verwaltung-zustellung', 'settings.page.adminDelivery', true, [
 				{ id: 'verwaltung-mail', label: 'settings.verwaltung-mail', keywords: 'mail smtp server versand passwort absender testmail' },
@@ -118,7 +119,8 @@ export const SERVER_CATEGORY_BY_ENTRY: Record<string, string> = {
 	'verwaltung-aufraeumen': 'maintenance',
 	'verwaltung-instanz': 'branding',
 	'verwaltung-apple': 'apple',
-	'verwaltung-claude-api': 'assistant'
+	'verwaltung-claude-api': 'assistant',
+	'verwaltung-stimme': 'voice'
 };
 
 /** Page or section id -> English URL slug. Ids that are missing here are their own slug. */
@@ -158,6 +160,7 @@ export const SETTINGS_SLUGS: Record<string, string> = {
 	'verwaltung-instanz': 'admin-instance',
 	'verwaltung-apple': 'admin-apple',
 	'verwaltung-claude-api': 'admin-claude-api',
+	'verwaltung-stimme': 'admin-voice',
 	'verwaltung-system': 'admin-system'
 };
 const ID_OF_SLUG: Record<string, string> = Object.fromEntries(Object.entries(SETTINGS_SLUGS).map(([id, slug]) => [slug, id]));

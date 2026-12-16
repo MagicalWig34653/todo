@@ -225,6 +225,19 @@ struct SettingsController: RouteCollection {
         }
     }
 
+    /// tts-1 knows fewer voices than the newer model. Refused when saved, never at startup: a later environment value must
+    /// not make the server drop the stored settings.
+    private func requireVoiceFitsModel(_ rt: SettingsRuntime, current: SettingsRuntime.Loaded, changing key: String, to canonical: String) throws {
+        guard key == "voice.ttsModel" || key == "voice.ttsVoice" else { return }
+        var after = current.values
+        after[key] = canonical
+        let values = try SettingsResolver.resolve(env: rt.env, stored: after)
+        guard values.string("voice.ttsModel") == "tts-1", let voice = values.string("voice.ttsVoice"),
+              ["ballad", "verse", "marin", "cedar"].contains(voice) else { return }
+        throw SettingsProblem(code: "setting_dependency", key: key,
+                              message: "Das Modell tts-1 kennt die Stimme \(voice) nicht. Zuerst eine andere Stimme oder ein anderes Modell wählen.")
+    }
+
     /// Stored credentials stay bound to the destination they were saved for: changing the destination requires
     /// removing the credentials first, so they cannot be sent to a host the admin picks afterwards.
     private func requireCredentialsNotRebound(_ d: SettingDefinition, current: SettingsRuntime.Loaded, to canonical: String?) throws {
@@ -249,6 +262,7 @@ struct SettingsController: RouteCollection {
         let current = try await rt.load(on: req.db)
         try requireCredentialsNotRebound(d, current: current, to: canonical)
         try validate(rt, current: current, changing: d.key, to: canonical, app: req.application)
+        try requireVoiceFitsModel(rt, current: current, changing: d.key, to: canonical)
         let expected = body.version ?? 0
         let adminID = try admin.requireID()
         do {

@@ -12,6 +12,10 @@ public struct AppSettings: Sendable {
     var assistantProjects: [UUID] = []
     /// Monthly limit of the chat assistant in US dollars; the PWA warns from 80 %, at 100 % the server stops asking the API.
     var assistantMonthlyLimitUSD = 200
+    /// OpenAI voice values stored in the PWA; nil: the environment or the default applies (`Application.speechConfig`).
+    var voiceMonthlyLimitCents: Int?
+    var voiceModel: String?
+    var voiceName: String?
     /// Public base URL of this server as seen by OAuth/MCP clients (issuer, endpoints, resource indicator, audience).
     /// OAUTH_ISSUER, else RP_ORIGIN when that is not a loopback address, else the dev default.
     public var oauthIssuer: String = AppSettings.defaultOAuthIssuer

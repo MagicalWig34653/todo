@@ -46,7 +46,8 @@ info:
     Antwort des Servers aus /transcript (höchstens 1200 Zeichen, sonst gekürzt mit „Den Rest findest du im Kanal.“), nie ein Text des Clients und
     nie eine Antwort mit cloudVoice false. Kosten zählt der Server je Person und Kalendermonat (Europe/Berlin), Grenze 5 EUR
     (TODO_TTS_MONTHLY_LIMIT_CENTS, Preisschätzung TODO_TTS_USD_PER_MILLION_CHARS 15, Kurs TODO_TTS_EUR_PER_USD 0,92), gebucht vor dem Aufruf,
-    ohne gelieferte Antwort zurückgenommen. Jeder Fehler heißt für den Runner: lokal sprechen.
+    ohne gelieferte Antwort zurückgenommen. Jeder Fehler heißt für den Runner: lokal sprechen. Grenze, Modell (TODO_TTS_MODEL) und Stimme (TODO_TTS_VOICE)
+    stellen Admins auch in der PWA ein (Einstellungs-Kategorie voice, ADR 0025); eine gesetzte Umgebungsvariable sperrt das Feld.
     Fragen klären per Gespräch (1.6.0, Telefon T2 erster Ausbau, Karte 47829A7A, docs/telefon-t2/FRAGEN-PER-GESPRAECH.md): nur der Weg OpenAI Realtime vom Server
     (Wegwahl, Weg lokal und Rückfrage bei Mac-Ausfall folgen). POST /v1/voice/conversations legt die Tagesordnung fest: offene Fragen und wartende Reviews, die die Person sieht,
     blockierend zuerst, dann nach Projektname, dann älteste zuerst; Einträge aus Kubus-Projekten (lokal-only wie VoicePrivacy) fehlen auf diesem Weg und werden als

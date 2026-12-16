@@ -1,5 +1,12 @@
 # Status
 
+## 16.12.2026: OpenAI-Stimme in der PWA einstellen (Karte `1D81916E`, f-208958ab; kein Deploy)
+
+- Verwaltung › Server › OpenAI-Stimme: Monatsgrenze je Person, Modell, Stimme; gesetzte Umgebungsvariable sperrt das Feld; ohne Server-Schlüssel steht ein Hinweis auf der Seite. Wirkt sofort.
+- `OAUTH_UNUSED_CLIENT_DAYS` in `docs/KONFIGURATION.md` beschrieben.
+- Tests: `web/e2e/voice-settings.spec.ts` (zuerst rot: Seite fehlte), `VoiceSettingsTests` (5, zuerst rot).
+- Offen: Realtime-Modell und -Stimme der Telefon-Gespräche bleiben Umgebung.
+
 ## Geschlossene Server-PRs sperren den Upload nicht mehr still (15.12.2026, Karte DE32C0E7)
 
 - Ursache: Lese-Token ohne `pull_requests: read`, jeder geholte PR galt für immer als offen.
