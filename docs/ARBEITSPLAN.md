@@ -2,8 +2,8 @@
 
 ## Checkpoint 16.12.2026 – Telefon, Dazwischenreden kürzt den Verlauf (`A7BD2F61`, f-f181c2b9)
 
-- Stand: `conversation.item.truncate` im `RealtimeProxy`, Tests und Doku auf `t3/realtime-proxy-truncate-dazwischenreden` (STATUS 16.12.).
-- Nächstes: PR, CI, Merge. Kein Deploy.
+- Stand: `conversation.item.truncate` im `RealtimeProxy` auf `main` (PR #196, `574c63c5`), CI auf `main` grün (STATUS 16.12.).
+- Nächstes: nichts offen; gegen echtes OpenAI und am Gerät nicht gehört. Kein Deploy.
 
 ## Checkpoint 16.12.2026 – Stimm-Einstellungen (`1D81916E`, f-208958ab)
 

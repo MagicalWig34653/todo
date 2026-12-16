@@ -1,6 +1,6 @@
 # Status
 
-## 16.12.2026: Telefon, nach dem Dazwischenreden nur das Gehörte (Karte `A7BD2F61`, f-f181c2b9; kein Deploy)
+## 16.12.2026: Telefon, nach dem Dazwischenreden nur das Gehörte (Karte `A7BD2F61`, f-f181c2b9; PR #196, `574c63c5`, CI auf `main` grün; kein Deploy)
 
 - `RealtimeProxy.dropVoice`: Überall, wo das Telefon die Wiedergabe verwirft (Dazwischenreden auch in Z2, Knöpfe, „Stopp“, Klasse C), geht an OpenAI `conversation.item.truncate` mit der ungefähr gehörten Länge je noch nicht zu Ende gehörter Antwort. Späte Tonstücke der gekürzten Antwort gehen nicht mehr ans Telefon. Kein Vertragswechsel.
 - Belege: `swift test --filter RealtimeProxyTests` vorher 6 Tests rot, danach 32/32, volle Suite (`swift test --parallel`) grün; `phone-call` (OpenAI-Ersatz) vorher rot am neuen Schritt, danach 17/17.
