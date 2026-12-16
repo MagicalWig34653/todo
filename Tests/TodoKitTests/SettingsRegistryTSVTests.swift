@@ -156,4 +156,16 @@ final class SettingsRegistryTSVTests: XCTestCase {
             }
         }
     }
+
+    /// The phone's Realtime values stay environment-only: the Swarm overlay has to hand every one of them to the server.
+    func testOpenAIOverlayPassesEveryRealtimeVariable() throws {
+        var read: [String] = []
+        _ = try RealtimeConfig.fromEnvironment(get: { read.append($0); return nil }, eurPerUSD: 1)
+        XCTAssertGreaterThanOrEqual(read.count, 8)
+        let overlay = try String(contentsOf: Self.swarmDirectory().appendingPathComponent("stack.openai.yaml"), encoding: .utf8)
+        let lines = Set(overlay.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) })
+        for name in read {
+            XCTAssertTrue(lines.contains("\(name): ${\(name):-}"), "stack.openai.yaml does not pass \(name)")
+        }
+    }
 }
