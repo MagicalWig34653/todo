@@ -131,6 +131,8 @@ test('a failed save says so inside the panel, keeps the typed values and can be 
 	await expect(failure).toHaveText('Nicht gespeichert: Etwas ist schiefgelaufen. Bitte versuche es erneut.');
 	await expect(failure).toHaveAttribute('role', 'alert');
 	await expect(failure).toBeInViewport({ ratio: 1 });
+	// Checked here without E2E_SHOTS too: nothing scrolls sideways on a phone.
+	expect(await page.evaluate(() => [window.innerWidth, document.documentElement.scrollWidth <= window.innerWidth])).toEqual([390, true]);
 	// One message for one failure: not the page banner as well.
 	await expect(page.getByTestId('notice')).toHaveCount(0);
 	await expect(start()).toHaveValue('20:10');
@@ -158,6 +160,26 @@ test('a failed save says so inside the panel, keeps the typed values and can be 
 	await save().click();
 	await expect(status()).toContainText('Gespeichert');
 	await expect(failure).toHaveCount(0);
+});
+
+test('while a save runs, the fields are locked so the answer overwrites nothing typed', async () => {
+	await open();
+	let release = () => {};
+	const held = new Promise<void>((resolve) => (release = resolve));
+	await page.route('**/v1/me/call-settings', async (r) => {
+		if (r.request().method() === 'PUT') await held;
+		await r.continue();
+	});
+	await start().fill('19:30');
+	await save().click();
+	await expect(save()).toBeDisabled();
+	await expect(start()).toBeDisabled();
+	await expect(end()).toBeDisabled();
+	release();
+	await expect(status()).toContainText('Gespeichert');
+	await expect(start()).toBeEnabled();
+	await expect(end()).toBeEnabled();
+	await page.unrouteAll({ behavior: 'wait' });
 });
 
 test('the saved window takes effect for calls', async () => {

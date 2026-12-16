@@ -70,11 +70,11 @@
 			<form class="flex flex-wrap items-end gap-3" aria-busy={!loaded} onsubmit={save}>
 				<label class="flex flex-col gap-1.5 font-medium">
 					<span>{t('settings.data.quiet.start')}</span>
-					<Input type="time" class="w-32" bind:value={start} oninput={edited} disabled={!loaded} aria-invalid={problem === 'equal'} data-testid="call-quiet-start" />
+					<Input type="time" class="w-32" bind:value={start} oninput={edited} disabled={!loaded || busy} aria-invalid={problem === 'equal'} data-testid="call-quiet-start" />
 				</label>
 				<label class="flex flex-col gap-1.5 font-medium">
 					<span>{t('settings.data.quiet.end')}</span>
-					<Input type="time" class="w-32" bind:value={end} oninput={edited} disabled={!loaded} aria-invalid={problem === 'equal'} aria-describedby={problem === 'equal' ? 'call-quiet-equal' : undefined} data-testid="call-quiet-end" />
+					<Input type="time" class="w-32" bind:value={end} oninput={edited} disabled={!loaded || busy} aria-invalid={problem === 'equal'} aria-describedby={problem === 'equal' ? 'call-quiet-equal' : undefined} data-testid="call-quiet-end" />
 				</label>
 				<Button type="submit" disabled={!loaded || busy || problem !== null} data-testid="call-quiet-save">{t('settings.data.quiet.save')}</Button>
 			</form>
