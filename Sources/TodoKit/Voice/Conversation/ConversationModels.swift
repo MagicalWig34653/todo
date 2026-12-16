@@ -32,6 +32,7 @@ final class VoiceConversation: Model, @unchecked Sendable {
     @Field(key: "route") var route: String
     /// Agenda entries of local-only projects (Kubus) left out on the OpenAI route.
     @Field(key: "local_only_skipped") var localOnlySkipped: Int
+    @OptionalField(key: "call_id") var callID: UUID?
     /// Since when the phone's socket is gone (Z10).
     @OptionalField(key: "lost_at") var lostAt: Date?
     @OptionalField(key: "client") var client: String?
@@ -171,5 +172,15 @@ struct CreateVoiceConversations: AsyncMigration {
         try await db.schema(VoiceAgendaStep.schema).delete()
         try await db.schema(VoiceConversation.schema).delete()
         try await db.schema(VoiceGrant.schema).delete()
+    }
+}
+
+/// Card 77FD6EFF. No foreign key (SQLite cannot add one later); the proxy checks the owner again when it reads the call.
+struct AddVoiceConversationCall: AsyncMigration {
+    func prepare(on db: any Database) async throws {
+        try await db.schema(VoiceConversation.schema).field("call_id", .uuid).update()
+    }
+    func revert(on db: any Database) async throws {
+        try await db.schema(VoiceConversation.schema).deleteField("call_id").update()
     }
 }

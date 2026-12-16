@@ -1,5 +1,11 @@
 # Status
 
+## 16.12.2026: Telefon, Anruf an das Gespräch gebunden (Karte `77FD6EFF`, f-4f9ecc77; nur Server, kein Deploy)
+
+- `POST /v1/voice/conversations` nimmt `callID` (`contracts/voice.yaml` 1.9.0, Migration `AddVoiceConversationCall`); die Stimme kennt den Anrufgrund, außer er nennt Kubus oder ein lokal-only-Projekt (`docs/entscheidungen.md`).
+- Belege: `VoiceCallBindingTests` vorher 7 Fehlschläge, danach grün; `phone-entry` (neuer Fall mit OpenAI-Ersatz, nachts wegen der Ruhezeit übersprungen) und `phone-call` lokal grün.
+- Offen: Die Apps müssen die `callID` nach „Annehmen“ mitgeben (Teil der Gesamtkarte `18C85554`); die PWA tut es nicht.
+
 ## 16.12.2026: Doku zu Chat und Assistent (Karte `870093AB`, f-1fce4058; nur Doku, kein Deploy)
 
 - Neues Kapitel „Chat und Assistent“ in `docs/BERECHTIGUNGEN.md`, Abschnitt „Kartentexte gehen an Anthropic“ in `docs/PWA-DATENSCHUTZ.md`, jede Aussage am Code geprüft (Runner-Schalter in `todo-apple`).
