@@ -811,3 +811,7 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - „Übernommen“ heißt: Der geplante Commit hält, was der Server gegenüber der PR-Basis geändert hat (`DeployTakeover`, ohne Zeilenenden; eingefügte Blöcke samt Zeile davor, entfernte Zeilen bleiben weg). Im Zweifel gesperrt, mit Hinweis.
   - Vergleich und Upload-Plan nutzen dieselbe Funktion (`pulledOutcome`), kein zweiter Weg neben der Verlaufsprüfung: Sie ergänzt deren „bekannt“.
 - Grund: Kubus, #143 geschlossen und durch #144 ersetzt, der Upload blieb mit „Im Pull Request #143“ gesperrt. Stellt ein Ersatz-PR vom Server gelöschte Zeilen wieder her, gilt der Stand absichtlich nicht als übernommen.
+
+## setup.sh behält beim zweiten Lauf alle nicht abgefragten Zeilen (16.12.2026, Karte C880CA18)
+- Entscheidung: `write_env` übernimmt jede weitere `KEY=Wert`-Zeile der alten Env-Datei (OPENAI_TTS_*, ANTHROPIC_KEY_SECRET, VOICE_*, von Hand ergänzte), sofern der Schlüssel nicht schon geschrieben wurde. Ausgenommen sind Schlüssel, die `setup.sh` selbst besitzt und bewusst weglässt (Passwort-Login, Anhänge/S3, APNs, Konfig-Schlüssel, Mail): Sonst käme eine abgeschaltete Funktion zurück.
+- Grund: Der zweite Lauf löschte OPENAI_TTS_ENABLED, ANTHROPIC_KEY_SECRET und VOICE_MONTHLY_LIMIT_EUR still. Test in `scripts/test-secrets.sh`; die feste Liste für Placement und GitHub-App bleibt, ihre Schleifen sind jetzt nur noch Dopplung.

@@ -207,6 +207,14 @@ before="$(cat "$WORK/secrets/todo_settings_key")"
 out2="$(cd "$DIR" && $TMO ./setup.sh --env-file "$ENVF" --non-interactive --tag sha-abc1234 --skip-checks --no-deploy --yes 2>&1)"; rc=$?
 check "setup: a re-run keeps every secret unchanged" bash -c "[ $rc -eq 0 ] && [ \"\$(cat '$WORK/secrets/todo_settings_key')\" = '$before' ] && [ \"\$(cat '$WORK/secrets/todo_db_password')\" = '$PW1' ]"
 
+# Karte C880CA18: lines setup.sh does not ask for survive a re-run, also one the operator added by hand.
+printf '%s\n' OPENAI_TTS_ENABLED=true ANTHROPIC_KEY_SECRET=todo_anthropic_key VOICE_MONTHLY_LIMIT_EUR=25 \
+  OPENAI_TTS_VOICE=marin MEINE_EIGENE_ZEILE=hallo >> "$ENVF"
+out2="$(cd "$DIR" && $TMO ./setup.sh --env-file "$ENVF" --non-interactive --tag sha-abc1234 --skip-checks --no-deploy --yes 2>&1)"; rc=$?
+check "setup: a second run keeps OPENAI_TTS_ENABLED, ANTHROPIC_KEY_SECRET, VOICE_MONTHLY_LIMIT_EUR and a hand-added line" bash -c "[ $rc -eq 0 ] && grep -qx 'OPENAI_TTS_ENABLED=true' '$ENVF' && grep -qx 'ANTHROPIC_KEY_SECRET=todo_anthropic_key' '$ENVF' && grep -qx 'VOICE_MONTHLY_LIMIT_EUR=25' '$ENVF' && grep -qx 'OPENAI_TTS_VOICE=marin' '$ENVF' && grep -qx 'MEINE_EIGENE_ZEILE=hallo' '$ENVF'"
+out2="$(cd "$DIR" && $TMO ./setup.sh --env-file "$ENVF" --non-interactive --tag sha-abc1234 --skip-checks --no-deploy --yes 2>&1)"; rc=$?
+check "setup: a third run does not duplicate kept lines" bash -c "[ $rc -eq 0 ] && [ \"\$(grep -c '^OPENAI_TTS_ENABLED=' '$ENVF')\" = 1 ] && [ \"\$(grep -c '^TODO_STACK=' '$ENVF')\" = 1 ]"
+
 # half env file: setup adopts what is there and tells in German what is missing
 printf 'TODO_STACK=todo\nDB_USER=todo\n' > "$HALF"
 out="$(cd "$DIR" && $TMO ./setup.sh --env-file "$HALF" --non-interactive --tag sha-abc1234 --skip-checks --no-deploy --yes 2>&1)"; rc=$?
