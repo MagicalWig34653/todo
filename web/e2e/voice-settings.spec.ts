@@ -117,6 +117,9 @@ test('the model is stored; a wrong limit is refused with a hint', async () => {
 	await input(LIMIT).fill('');
 	await expect(admin.getByTestId(`srv-hint-${LIMIT}`)).toContainText('Betrag in Euro');
 	await expect(section().getByTestId('srv-save')).toBeDisabled();
+	// No grey „5“ that would look like an amount next to that request.
+	await expect(input(LIMIT)).toHaveAttribute('placeholder', '');
+	await shot('stimme-leer');
 
 	await input(LIMIT).fill('fünf');
 	await expect(admin.getByTestId(`srv-hint-${LIMIT}`)).toContainText('Betrag in Euro');
