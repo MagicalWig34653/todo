@@ -96,6 +96,7 @@ describe('ten settings pages', () => {
 		const t = (k: keyof typeof de) => de[k];
 		expect(searchSettings(visibleGroups(false), 'vollmacht widerrufen', t).map((s) => s.id)).toEqual(['verbindungen']);
 		expect(searchSettings(visibleGroups(false), 'smtp', t)).toEqual([]);
+		for (const word of ['nachtruhe', 'anruf', 'telefon', 'sprache', 'ruhezeit']) expect(searchSettings(visibleGroups(false), word, t).map((s) => s.id), word).toContain('daten');
 		expect(searchSettings(visibleGroups(true), 'smtp', t).map((s) => s.id)).toEqual(['verwaltung-mail']);
 	});
 });
