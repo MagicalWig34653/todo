@@ -97,8 +97,8 @@ final class VoiceConversationTests: XCTestCase {
             let s = try await start(f)
             XCTAssertEqual(s.status, .conflict)
             XCTAssertEqual(s.body["case"] as? String, "limit_reached")
-            XCTAssertEqual(s.body["title"] as? String, "Monatsgrenze erreicht")
-            XCTAssertEqual(s.body["text"] as? String, "Deine Monatsgrenze für OpenAI ist erreicht. Du kannst sie auf dem Server anheben.")
+            XCTAssertEqual(s.body["title"] as? String, "Monatslimit erreicht")
+            XCTAssertEqual(s.body["text"] as? String, "Dein Monatslimit für OpenAI ist erreicht. Du kannst es auf dem Server anheben.")
         }
     }
 

@@ -3,7 +3,7 @@
 	import { t } from '#lib/i18n/index.js';
 	import { describeError } from '#lib/errors.js';
 	import {
-		adminSettings, draftOf, isDirty, saveOrder, toValue, SettingsApiError, TEST_FOR_CATEGORY,
+		adminSettings, draftOf, hintFor, isDirty, saveOrder, toValue, SettingsApiError, TEST_FOR_CATEGORY,
 		type ServerSettingsOverview, type SettingValue, type TestResult
 	} from '#lib/adminSettings.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -30,6 +30,8 @@
 	const settings = $derived((overview?.settings ?? []).filter((s) => s.category === category));
 	const meta = $derived(overview?.categories.find((c) => c.id === category));
 	const dirty = $derived(settings.filter((s) => isDirty(s, drafts[s.key])));
+	// A field showing a hint would be left out of the save, which then answered „Gespeichert.“.
+	const invalid = $derived(dirty.some((s) => hintFor(s, drafts[s.key])));
 	const hasSecrets = $derived(settings.some((s) => s.secret && !s.locked));
 	const testKind = $derived(TEST_FOR_CATEGORY[category]);
 	// The OpenAI key is environment-only (ADR 0030): without it the voice settings have no effect yet.
@@ -166,7 +168,7 @@
 					/>
 				{/each}
 				<div class="flex flex-wrap items-center gap-3 pt-3">
-					<Button type="submit" size="lg" disabled={busy || dirty.length === 0} data-testid="srv-save">{t('admin.server.save')}</Button>
+					<Button type="submit" size="lg" disabled={busy || invalid || dirty.length === 0} data-testid="srv-save">{t('admin.server.save')}</Button>
 					{#if message}
 						<p
 							class={['text-sm', message.kind === 'ok' ? 'text-success' : 'text-destructive']}

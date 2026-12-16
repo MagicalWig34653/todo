@@ -111,6 +111,27 @@ final class VoiceSettingsTests: XCTestCase {
         XCTAssertEqual(back.status, .unprocessableEntity)
     }
 
+    /// The page shows and takes the limit in euros; the API, the database and the variable stay in cents.
+    func testTheLimitSaysThatItIsAnAmountInCent() async throws {
+        let f = try await fixture(); defer { Task { await f.t.shutdown() } }
+        let limit = try await setting(f, "voice.monthlyLimitCents")
+        XCTAssertEqual(limit["unit"] as? String, "cent")
+        XCTAssertEqual(limit["label"] as? String, "Monatslimit je Person (Euro)")
+        XCTAssertFalse((limit["help"] as? String ?? "Cent").contains("Cent"))
+        let voice = try await setting(f, "voice.ttsVoice")
+        XCTAssertNil(voice["unit"])
+    }
+
+    /// The error names only what can still be changed: a value set by the environment cannot.
+    func testTheRefusalDoesNotAdviseChangingALockedValue() async throws {
+        let model = try await fixture(env: ["TODO_TTS_MODEL": "tts-1"]); defer { Task { await model.t.shutdown() } }
+        let voice = try await put(model, "voice.ttsVoice", "marin")
+        XCTAssertEqual(voice.body?["message"] as? String, "Das Modell tts-1 kennt die Stimme marin nicht. Bitte eine andere Stimme wählen.")
+        let spoken = try await fixture(env: ["TODO_TTS_VOICE": "marin"]); defer { Task { await spoken.t.shutdown() } }
+        let other = try await put(spoken, "voice.ttsModel", "tts-1")
+        XCTAssertEqual(other.body?["message"] as? String, "Das Modell tts-1 kennt die Stimme marin nicht. Bitte ein anderes Modell wählen.")
+    }
+
     func testOverviewSaysWhetherAKeyExistsWithoutShowingIt() async throws {
         for (env, expected) in [([:], false), (["OPENAI_API_KEY": "sk-env"], true)] as [([String: String], Bool)] {
             let f = try await fixture(env: env)

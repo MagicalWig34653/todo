@@ -798,7 +798,8 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 
 ## Stimm-Einstellungen in der PWA (16.12.2026, Karte 1D81916E)
 
-- Entscheidung: Monatsgrenze je Person, TTS-Modell und TTS-Stimme sind Einstellungen der Kategorie `voice` im bestehenden Register (ADR 0025), Umgebung sperrt. Kein eigener Vertrag, keine eigene Seite.
+- Nachtrag (Abnahme „Needs changes“): Die PWA zeigt und nimmt das „Monatslimit“ in Euro. Variable, API und Datenbank bleiben in Cent (bestehende Werte gelten unverändert); die Umrechnung trägt das neue Feld `unit: cent` der Einstellung, kein neuer Typ (ältere Clients zeigen weiter die Zahl). Das Telefon sagt dafür ebenfalls „Monatslimit“ statt „Monatsgrenze“.
+- Entscheidung: Monatslimit je Person, TTS-Modell und TTS-Stimme sind Einstellungen der Kategorie `voice` im bestehenden Register (ADR 0025), Umgebung sperrt. Kein eigener Vertrag, keine eigene Seite.
 - Nur per Umgebung bleiben: API-Schlüssel, Preise, Kurs, Basis-URL und die Realtime-Werte der Telefon-Gespräche (`TODO_REALTIME_*`).
 - In der PWA nur `gpt-4o-mini-tts` und `tts-1`: `tts-1-hd` kostet mehr, als die eine Preisschätzung zählt. `tts-1` mit `ballad`, `verse`, `marin`, `cedar` wird beim Speichern abgelehnt, nie beim Start (sonst verwürfe der Start alle gespeicherten Einstellungen).
 - Ein ungültiger Wert in der Umgebung bricht den Start nicht ab; wie bisher ist dann nur die OpenAI-Stimme aus. Grund: bestehende Installationen laufen unverändert weiter.

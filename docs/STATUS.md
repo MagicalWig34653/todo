@@ -7,6 +7,14 @@
 - Lokal am Mac hängt `getUserMedia` im Playwright-Chromium 158 auch mit Test-Mikrofon („Verbinde …“): E2E lokal mit erzeugtem Ton statt Mikrofon gelaufen (nicht committet), CI nutzt das Test-Mikrofon.
 - Offen: gegen den echten OpenAI-Dienst und am echten Gerät nicht gehört.
 
+## 16.12.2026: Monatslimit der OpenAI-Stimme in Euro (Karte `1D81916E`, Nachforderung f-208958ab; kein Deploy)
+
+- Verwaltung › Server › OpenAI-Stimme: „Monatslimit je Person (Euro)“, Eingabe „5“ oder „12,50“. `TODO_TTS_MONTHLY_LIMIT_CENTS`, API und Datenbank bleiben in Cent, bestehende Werte gelten unverändert. Deploy-Assistent zeigt „Cent“.
+- Bei einer Fehleingabe (z. B. „fünf“) ist „Speichern“ deaktiviert; vorher meldete der Knopf „Gespeichert.“, ohne zu speichern (gilt für alle Zahlenfelder der Server-Einstellungen).
+- `phone-call` ist mit dem Headless-Chromium dieses Macs rot („Verbinde …“), auch mit unveränderter PWA von `main`; mit Browser im Linux-Playwright-Container 17/17 grün.
+- Telefon-Texte sagen ebenfalls „Monatslimit“. Bei gesperrtem Modell oder gesperrter Stimme rät die Fehlermeldung nur noch zu dem, was änderbar ist.
+- Tests zuerst rot: 4 Unit-Tests, Playwright `voice-settings`, 2 `VoiceSettingsTests`, 1 `SettingsRegistryTSVTests`.
+
 ## 16.12.2026: OpenAI-Stimme in der PWA einstellen (Karte `1D81916E`, f-208958ab; kein Deploy)
 
 - Verwaltung › Server › OpenAI-Stimme: Monatsgrenze je Person, Modell, Stimme; gesetzte Umgebungsvariable sperrt das Feld; ohne Server-Schlüssel steht ein Hinweis auf der Seite. Wirkt sofort.

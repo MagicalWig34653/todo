@@ -86,7 +86,7 @@ actor RealtimeConversation {
     /// Class C in a conversation: the sentence of the concept (Vorgaben, 6.3), no confirmation, nothing saved.
     static let refusedText = "Das mache ich nicht per Sprache. Du findest es in der Karte."
     static let interruptedNote = "Du hast hier unterbrochen."
-    static let warningText = "Kurzer Hinweis: Deine Monatsgrenze für OpenAI ist fast erreicht."
+    static let warningText = "Kurzer Hinweis: Dein Monatslimit für OpenAI ist fast erreicht."
     static let silenceText = "Bist du noch da?"
     static let hangUpText = "Ich lege auf. Bis später."
     static let longText = "Wir sprechen schon lange. In fünf Minuten lege ich auf."

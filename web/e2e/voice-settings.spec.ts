@@ -34,7 +34,11 @@ async function shot(name: string) {
 		for (const [w, h] of [[1280, 1000], [390, 1000]] as const) {
 			await admin.setViewportSize({ width: w, height: h });
 			await admin.emulateMedia({ colorScheme: scheme });
-			await admin.getByTestId('settings-section-verwaltung-stimme').evaluate((el) => el.scrollIntoView({ block: 'start' }));
+			await admin.getByTestId('settings-section-verwaltung-stimme').evaluate((el, desktop) => {
+				el.scrollIntoView({ block: 'start' });
+				// Desktop has no header to keep clear: without the scroll margin no button of the section above is cut in.
+				if (desktop) window.scrollBy(0, el.getBoundingClientRect().top - 8);
+			}, w >= 1024);
 			await waitForStableVisuals(admin);
 			expect(await admin.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${name} ${w}: page overflows`).toBe(true);
 			await admin.screenshot({ path: join(SHOTS, `${name}-${scheme}-${w}.png`), animations: 'disabled' });
@@ -57,7 +61,14 @@ test('the voice page shows limit, model and voice; the variable set by the opera
 	await admin.goto('/settings/admin-voice');
 	await expect(section()).toBeVisible();
 	await expect(field(LIMIT)).toHaveAttribute('data-origin', 'default');
-	await expect(input(LIMIT)).toHaveValue('500');
+	// Euro and the same word as the assistant's limit, not the cent of the variable.
+	await expect(field(LIMIT)).toContainText('Monatslimit je Person (Euro)');
+	await expect(field(LIMIT)).toContainText('Standard: 5');
+	await expect(field(LIMIT)).not.toContainText(/cent|500/i);
+	await expect(input(LIMIT)).toHaveValue('5');
+	// The same word above the fields: no „Grenze“ next to „Monatslimit“.
+	await expect(section()).toContainText('Das Monatslimit gilt für beides');
+	await expect(section()).not.toContainText('Grenze');
 	await expect(input(MODEL)).toHaveValue('gpt-4o-mini-tts');
 	await expect(field(VOICE)).toHaveAttribute('data-locked', 'true');
 	await expect(field(VOICE)).toHaveAttribute('data-origin', 'env');
@@ -73,10 +84,11 @@ test('the voice page shows limit, model and voice; the variable set by the opera
 
 test('a limit changed in the PWA applies on the server at once, and can be taken back', async () => {
 	expect(await serverLimit()).toBe(500);
-	await input(LIMIT).fill('1200');
+	await input(LIMIT).fill('12,50');
 	await save();
 	await expect(field(LIMIT)).toHaveAttribute('data-origin', 'db');
-	expect(await serverLimit()).toBe(1200);
+	expect(await serverLimit()).toBe(1250);
+	await expect(input(LIMIT)).toHaveValue('12,50');
 	await shot('stimme-gespeichert');
 
 	// 0 blocks every call: the entry says so instead of opening a conversation.
@@ -85,7 +97,7 @@ test('a limit changed in the PWA applies on the server at once, and can be taken
 	expect(await serverLimit()).toBe(0);
 	await admin.goto('/');
 	await admin.getByTestId('phone-entry').filter({ visible: true }).click();
-	await expect(admin.getByTestId('phone-entry-explain')).toContainText('Monatsgrenze');
+	await expect(admin.getByTestId('phone-entry-explain')).toContainText('Monatslimit');
 
 	await admin.goto('/settings/admin-voice');
 	await expect(input(LIMIT)).toHaveValue('0');
@@ -102,7 +114,9 @@ test('the model is stored; a wrong limit is refused with a hint', async () => {
 	await expect(field(MODEL)).toHaveAttribute('data-origin', 'db');
 
 	await input(LIMIT).fill('fünf');
-	await expect(admin.getByTestId(`srv-hint-${LIMIT}`)).toBeVisible();
+	await expect(admin.getByTestId(`srv-hint-${LIMIT}`)).toContainText('Betrag in Euro');
+	// Nothing would be saved, so there is nothing to press (it used to answer „Gespeichert.“).
+	await expect(section().getByTestId('srv-save')).toBeDisabled();
 	await shot('stimme-fehler');
 	const bad = await admin.request.put(`/v1/admin/settings/${LIMIT}`, { ...json, data: { value: -1, version: 2 } });
 	expect(bad.status()).toBe(422);

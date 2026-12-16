@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { t } from '#lib/i18n/index.js';
-	import { hintFor, showsDefault, type ServerSetting, type SettingValue } from '#lib/adminSettings.js';
+	import { hintFor, showsDefault, shownValue, type ServerSetting, type SettingValue } from '#lib/adminSettings.js';
 	import { formatWhen } from '#lib/planning.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -24,11 +24,11 @@
 
 	const id = $derived(`srv-${setting.key}`);
 	const hint = $derived(hintFor(setting, draft));
-	const effective = $derived(setting.value === undefined ? '' : setting.type === 'bool' ? (setting.value ? t('admin.server.bool.on') : t('admin.server.bool.off')) : String(setting.value));
+	const effective = $derived(setting.value === undefined ? '' : setting.type === 'bool' ? (setting.value ? t('admin.server.bool.on') : t('admin.server.bool.off')) : shownValue(setting, setting.value));
 	const defaultText = $derived(
 		setting.defaultValue === undefined
 			? t('admin.server.default.none')
-			: t('admin.server.default', { value: typeof setting.defaultValue === 'boolean' ? (setting.defaultValue ? t('admin.server.bool.on') : t('admin.server.bool.off')) : String(setting.defaultValue) })
+			: t('admin.server.default', { value: typeof setting.defaultValue === 'boolean' ? (setting.defaultValue ? t('admin.server.bool.on') : t('admin.server.bool.off')) : shownValue(setting, setting.defaultValue) })
 	);
 	const originVariant = $derived(setting.origin === 'env' ? 'warning' : setting.origin === 'db' ? 'accent' : 'default');
 	const originText = $derived(t(`admin.server.origin.${setting.origin}`));
@@ -91,7 +91,7 @@
 	{:else if setting.type === 'text'}
 		<Textarea {id} bind:value={draft as string} rows={4} disabled={busy} data-testid="srv-input-{setting.key}" />
 	{:else if setting.type === 'int'}
-		<Input {id} type="text" inputmode="numeric" bind:value={draft as string} disabled={busy} placeholder={setting.defaultValue === undefined ? '' : String(setting.defaultValue)} class="max-w-xs" aria-invalid={hint ? 'true' : undefined} data-testid="srv-input-{setting.key}" />
+		<Input {id} type="text" inputmode={setting.unit === 'cent' ? 'decimal' : 'numeric'} bind:value={draft as string} disabled={busy} placeholder={setting.defaultValue === undefined ? '' : shownValue(setting, setting.defaultValue)} class="max-w-xs" aria-invalid={hint ? 'true' : undefined} data-testid="srv-input-{setting.key}" />
 	{:else}
 		<Input {id} type="text" bind:value={draft as string} disabled={busy} placeholder={setting.placeholder ?? ''} autocomplete="off" aria-invalid={hint ? 'true' : undefined} data-testid="srv-input-{setting.key}" />
 	{/if}

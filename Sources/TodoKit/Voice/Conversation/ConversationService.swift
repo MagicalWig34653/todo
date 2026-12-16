@@ -99,7 +99,7 @@ struct VoiceConversationSettingsDTO: Content {
 enum ConversationService {
     static let retention: TimeInterval = 90 * 86400
 
-    static let limitStatus = "Monatsgrenze für OpenAI erreicht. Weiter mit Text."
+    static let limitStatus = "Monatslimit für OpenAI erreicht. Weiter mit Text."
 
     // MARK: Right "Sprache nutzen"
 
@@ -140,9 +140,9 @@ enum ConversationService {
     /// The sentence that names who raises the limit (concept 1.5 "Wer hebt die Grenze?").
     static func limitReachedSentence(_ user: User, db: any Database) async throws -> String {
         if let manager = try await limitManager(user, db: db) {
-            return "Deine Monatsgrenze für OpenAI ist erreicht. \(manager) kann sie anheben. Schreib mir bis dahin."
+            return "Dein Monatslimit für OpenAI ist erreicht. \(manager) kann es anheben. Schreib mir bis dahin."
         }
-        return "Deine Monatsgrenze für OpenAI ist erreicht. Du kannst sie auf dem Server anheben."
+        return "Dein Monatslimit für OpenAI ist erreicht. Du kannst es auf dem Server anheben."
     }
 
     /// nil when the person manages the limit (administrator without a person grant from someone else).
@@ -172,7 +172,7 @@ enum ConversationService {
     enum NoRouteCase: String, Sendable {
         case openAINotConfigured = "openai_not_configured"
         case limitReached = "limit_reached"
-        var title: String { self == .limitReached ? "Monatsgrenze erreicht" : "Auf dem Server fehlt der OpenAI-Schlüssel" }
+        var title: String { self == .limitReached ? "Monatslimit erreicht" : "Auf dem Server fehlt der OpenAI-Schlüssel" }
     }
     struct NoRoute: Error { let c: NoRouteCase }
     struct NotAllowed: Error {}
