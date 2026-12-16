@@ -49,12 +49,12 @@ enum MailTemplates {
     }
 
     static func recoveryCode(link: String, code: String, expiresAt: Date) -> RenderedMail {
-        let title = "Recovery-Code für dein Todolino-Konto"
-        let paragraphs = ["Eine Administratorin oder ein Administrator hat für dein Konto einen Recovery-Code ausgestellt, damit du einen neuen Passkey einrichten kannst."]
+        let title = "Wiederherstellungscode für dein Todolino-Konto"
+        let paragraphs = ["Eine Administratorin oder ein Administrator hat für dein Konto einen Wiederherstellungscode ausgestellt, damit du einen neuen Passkey einrichten kannst."]
         let notes = ["Gültig bis \(germanDate(expiresAt)), einmal einlösbar. Ein früherer Code dieses Kontos ist damit ungültig.",
                      "Wichtig: E-Mail ist kein sicherer Kanal. Jeder, der diese Nachricht lesen kann, kann das Konto übernehmen. Löse den Code sofort ein und lösche danach diese Nachricht.",
                      "Hast du keine Wiederherstellung erwartet, melde dich bei deiner Administration und nutze den Link nicht."]
-        return RenderedMail(subject: "Todolino: Recovery-Code",
+        return RenderedMail(subject: "Todolino: Wiederherstellungscode",
                             text: text(title: title, paragraphs: paragraphs + ["Link zum Einlösen (enthält den Code):"], link: link, notes: ["Code im Klartext: \(code)", ""] + notes),
                             html: html(title: title, paragraphs: paragraphs + ["Code im Klartext: \(code)"], link: link, linkLabel: "Code einlösen", notes: notes))
     }

@@ -840,3 +840,13 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 ## Web: ein Weg in die Zwischenablage (16.12.2026, Karte 1EA8F580)
 - Entscheidung: Die PWA kopiert nur über `copyText` in `web/src/lib/clipboard.ts`; `navigator.clipboard` steht sonst nirgends (Wächter `web/tests/clipboardSingle.test.ts`).
 - Grund: Der Ersatzweg bei gesperrter oder fehlender Clipboard-API galt vorher nur an einer Stelle.
+
+## PWA: Rückfrage-Karte und Anmelden in klaren Worten (16.12.2026, Karte 5F92BD16, Review 2A8F520C)
+
+- Entscheidung:
+  - „Für dich“ ist am Computer eine Spalte mit höchstens 720 px (nur `ForYouView`, die anderen Ansichten bleiben).
+  - Antwortknöpfe teilen sich die Kartenbreite und sind mindestens 48 px hoch. Das steht einmal in `OptionButtons`, gilt also überall, wo Optionen stehen (Für dich, Kartenfenster, Überblick, Freigabe-Karten).
+  - Wortlaut: „Nur an mich / Ganzes Team“, „Jemand anderem geben“, „Gerade arbeitet kein Agent · 1 Frage wartet auf dich“. Warten verschiedene Dinge, heißt es „n Dinge warten auf dich“; läuft etwas, „n läuft/laufen gerade“ (der Zähler zählt Karten und Sitzungen, nicht Agenten).
+  - „Recovery-Code“ heißt für Menschen überall „Wiederherstellungscode“ (PWA, Mail, Server-Einstellungen). Technische Namen (API, Env, Datenbank) bleiben.
+- Grund: Lino hat die Skizze angenommen („klein anfangen mit Knöpfen und Texten“); ein Begriff je Sache.
+- Offen: Die Apple-App sagt noch „Für mich“ und „Weitergeben“.

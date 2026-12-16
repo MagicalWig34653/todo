@@ -381,7 +381,8 @@
 	</article>
 {/snippet}
 
-<section class="flex flex-col gap-4" data-testid="for-you">
+<!-- At the computer one column of at most 720 px (card 5F92BD16): long lines and far-apart buttons are hard to read. -->
+<section class="mx-auto flex w-full max-w-[720px] flex-col gap-4" data-testid="for-you">
 	<PageHeader title={t('forYou.title')} description={t('forYou.hint')} testid="view-heading" />
 	{#if onnow}<NowEntry onopen={onnow} />{/if}
 	{#if unsupported}

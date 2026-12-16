@@ -63,7 +63,7 @@ export const deSettings = {
 	'settings.profile.member': 'Mitglied',
 	'settings.profile.hint': 'Name und Rolle lassen sich hier noch nicht ändern.',
 	'settings.recovery.title': 'Wenn alle Passkeys weg sind',
-	'settings.recovery.p1': 'Ein Administrator dieser Instanz stellt dir einen einmaligen Recovery-Code aus. Damit legst du auf der Seite „Konto wiederherstellen“ einen neuen Passkey an.',
+	'settings.recovery.p1': 'Ein Administrator dieser Instanz stellt dir einen einmaligen Wiederherstellungscode aus. Damit legst du auf der Seite „Konto wiederherstellen“ einen neuen Passkey an.',
 	'settings.recovery.p2': 'Hast du eine bestätigte E-Mail-Adresse, kann der Code dorthin geschickt werden. Eine Mail ist kein sicherer Kanal; der Code gilt nur einmal.',
 	'settings.recovery.tip': 'Tipp: Lege mindestens zwei Passkeys auf verschiedenen Geräten an, dann brauchst du den Code selten.',
 	'settings.recovery.passkeys': 'Aktive Passkeys: {count}',
