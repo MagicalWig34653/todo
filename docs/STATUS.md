@@ -31,6 +31,7 @@
 
 ## 16.12.2026: Telefon, Realtime-Werte im Swarm (Karte `A7C6AAEB`, f-11a7bae5; kein Deploy)
 
+- Auf `main` (PR #206, `37607daf`): CI auf PR und `main` grün, Docker publish grün; E2E auf `main` lief bei Redaktionsschluss noch.
 - `stack.openai.yaml` reicht alle acht `TODO_REALTIME_*`-Werte durch; `settings.sh` kennt sie (`config-extra.tsv`), `.env.example` und `docs/KONFIGURATION.md` beschreiben sie. Leer: Standardwerte des Servers.
 - Sie bleiben Umgebung; die PWA-Stimme (#195) gilt nur fürs Vorlesen, die Stimme am Telefon ist `TODO_REALTIME_VOICE`.
 - Tests: `SettingsRegistryTSVTests.testOpenAIOverlayPassesEveryRealtimeVariable` zuerst rot (8 Fehler), dann grün; `docker stack config` zeigt die gesetzten Werte im Backend.

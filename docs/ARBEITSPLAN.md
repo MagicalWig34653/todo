@@ -2,8 +2,8 @@
 
 ## Checkpoint 16.12.2026 – Realtime-Werte im Swarm (`A7C6AAEB`, f-11a7bae5)
 
-- Stand: `TODO_REALTIME_*` im Swarm setzbar (STATUS 16.12.), Branch `k/a7c6aaeb-realtime`.
-- Nächstes: PR, CI, Merge. Kein Deploy.
+- Stand: `TODO_REALTIME_*` im Swarm setzbar, auf `main` (PR #206, `37607daf`), CI auf `main` grün (STATUS 16.12.).
+- Nächstes: nichts offen. Kein Deploy.
 
 ## Checkpoint 16.12.2026 – Telefon, Dazwischenreden kürzt den Verlauf (`A7BD2F61`, f-f181c2b9)
 
