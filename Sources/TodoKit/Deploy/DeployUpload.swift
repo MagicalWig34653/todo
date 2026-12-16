@@ -290,13 +290,9 @@ struct DeployUploadService: Sendable {
         guard t.stage != "prod" || t.protocolName != DeployProtocol.ftp.rawValue else { throw Abort(.badRequest, reason: "deploy_prod_unencrypted") }
     }
 
-    private func requireRoom(_ targetID: UUID) async throws {
+    private func expireOverdue(_ targetID: UUID) async throws {
         let open = try await DeployPlan.query(on: db).filter(\.$targetID == targetID).filter(\.$state ~~ ["planned", "requested"]).all()
-        var waiting = 0
-        for p in open {
-            if Self.isExpired(p) { try await expire(try p.requireID()) } else { waiting += 1 }
-        }
-        guard waiting < DeployUploadLimits.maxOpenPlans else { throw Abort(.conflict, reason: "deploy_plan_limit") }
+        for p in open where Self.isExpired(p) { try await expire(try p.requireID()) }
     }
 
     /// Conditional, so a decision taken at the same moment is never overwritten.
@@ -378,12 +374,13 @@ struct DeployUploadService: Sendable {
         let store = try blobs()
         let targetID = p.targetID
         try await db.transaction { tx in
-            // Counted again under the target's lock: parallel calls read from the server for a while.
+            // Under the target's lock: parallel calls read from the server for a while.
             try await lockRow(table: DeployTarget.schema, id: targetID, on: tx)
-            let waiting = try await DeployPlan.query(on: tx).filter(\.$targetID == targetID).filter(\.$state ~~ ["planned", "requested"])
-                .filter(\.$expiresAt > Date()).count()
-            guard waiting < DeployUploadLimits.maxOpenPlans else { throw Abort(.conflict, reason: "deploy_plan_limit") }
             try await p.create(on: tx)
+            // Card 378144D4: the new plan replaces the older ones that are only planned; a requested one waits for the next request.
+            let planned = try await DeployPlan.query(on: tx).filter(\.$targetID == targetID).filter(\.$state == "planned")
+                .filter(\.$id != p.requireID()).all()
+            try await Self.supersede(planned, by: try p.requireID(), on: tx)
             for (index, bytes) in contents {
                 try await store.put(bytes, plan: try p.requireID(), role: "content", item: index, serverPath: outcome.items[index].serverPath, on: tx)
             }
@@ -408,7 +405,7 @@ struct DeployUploadService: Sendable {
         }
         let rules = try DeployRulesDTO.decode(t.rules).rules()
         guard t.protocolName != DeployProtocol.sftp.rawValue || t.hostKey != nil else { return .failure("deploy_host_key_unconfirmed") }
-        try await requireRoom(targetID)
+        try await expireOverdue(targetID)
         try await closeInterrupted(targetID, on: db)
         return try await withPlanningSlot { try await readAndStore(t, targetID: targetID, request: request, repo: repo, rules: rules,
                                                                      ref: ref, note: note, taskIDs: taskIDs) }
@@ -589,7 +586,7 @@ struct DeployUploadService: Sendable {
         let endpoint = Self.endpointDigest(t)
         guard sourceData.endpointDigest == endpoint else { throw Abort(.conflict, reason: "deploy_plan_stale") }
         guard t.protocolName != DeployProtocol.sftp.rawValue || t.hostKey != nil else { return .failure("deploy_host_key_unconfirmed") }
-        try await requireRoom(targetID)
+        try await expireOverdue(targetID)
         return try await withPlanningSlot { try await readAndStoreRollback(source, current: current, t, targetID: targetID, data: sourceData, endpoint: endpoint) }
     }
 
@@ -617,12 +614,6 @@ struct DeployUploadService: Sendable {
                       DeployService.sha256(bytes) == item.newSha else { throw Abort(.conflict, reason: "deploy_backup_missing") }
                 contents[index] = bytes
             }
-            // One planned way back per run: a newer look at the server replaces the earlier one (a requested one stays).
-            for old in try await DeployPlan.query(on: db).filter(\.$sourcePlanID == planID).filter(\.$state == "planned").all() {
-                let id = try old.requireID()
-                try await DeployPlan.query(on: db).filter(\.$id == id).filter(\.$state == "planned").set(\.$state, to: "rejected").update()
-                if try await DeployPlan.find(id, on: db)?.state == "rejected" { try await DeployBlobStore.delete(plan: id, role: "content", on: db) }
-            }
             let p = try await self.store(t, kind: "rollback", outcome: out, contents: contents, baseRun: baseRun,
                                          source: planID, ref: source.ref, commitTitle: sourceData.commitTitle)
             return DeployPlanResult(ok: true, code: nil, missing: nil, plan: try await dto(p, target: t))
@@ -641,6 +632,15 @@ struct DeployUploadService: Sendable {
             try await lockRow(table: DeployTarget.schema, id: targetID, on: tx)
             guard let p = try await DeployPlan.find(planID, on: tx) else { throw Abort(.notFound) }
             return try await body(p, tx)
+        }
+    }
+
+    /// One proposal per target: the replaced plans are closed and their content is dropped.
+    private static func supersede(_ plans: [DeployPlan], by planID: UUID, on db: any Database) async throws {
+        for p in plans {
+            p.state = "superseded"; p.supersededBy = planID; p.decidedAt = Date()
+            try await p.save(on: db)
+            try await DeployBlobStore.delete(plan: try p.requireID(), role: "content", on: db)
         }
     }
 
@@ -665,11 +665,7 @@ struct DeployUploadService: Sendable {
                 // Card 6D52838B: one proposal per target. The older open ones are replaced by this request; newer ones stay.
                 let older = try await DeployPlan.query(on: tx).filter(\.$targetID == p.targetID).filter(\.$state ~~ ["planned", "requested"])
                     .filter(\.$createdAt < p.createdAt).filter(\.$id != planID).all()
-                for o in older {
-                    o.state = "superseded"; o.supersededBy = planID; o.decidedAt = Date()
-                    try await o.save(on: tx)
-                    try await DeployBlobStore.delete(plan: try o.requireID(), role: "content", on: tx)
-                }
+                try await Self.supersede(older, by: planID, on: tx)
                 return (p, try older.map { try $0.requireID() })
             case "superseded": throw Abort(.conflict, reason: "deploy_plan_superseded")
             default: throw Abort(.conflict, reason: "deploy_plan_decided")

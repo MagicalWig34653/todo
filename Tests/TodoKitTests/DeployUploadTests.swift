@@ -618,8 +618,9 @@ extension DeployTargetTests {
         try await fixture { f in
             let t = try await target(f)
             let a = try await plan(f, t, [Self.upload("a.txt", "a\n")])
-            let b = try await plan(f, t, [Self.upload("b.txt", "b\n")])
             _ = try await call(f, .POST, "/v1/deploy-plans/\(id(a))/request", [:])
+            // Planned after the request: a requested plan stays (card 378144D4).
+            let b = try await plan(f, t, [Self.upload("b.txt", "b\n")])
             let gate = DeployGate()
             f.transport.beforeWrite = { await gate.arrive() }
             let app = f.test, session = f.session, firstPath = "/v1/deploy-plans/\(id(a))/approve"
@@ -787,11 +788,11 @@ extension DeployTargetTests {
         }
     }
 
-    /// M4: parallel planning cannot exceed the limit of waiting plans, and only a few plans are read from servers at once.
-    func testTheLimitOfWaitingPlansHoldsUnderParallelCalls() async throws {
+    /// M4: only a few plans are read from servers at once, and parallel planning does not pile up open plans (card 378144D4).
+    func testParallelPlanningLeavesOnePlannedPlanAndIsBounded() async throws {
         try await fixture { f in
             let t = try await target(f)
-            for i in 0..<9 { _ = try await plan(f, t, [Self.upload("f\(i).txt", "\(i)\n")]) }
+            _ = try await plan(f, t, [Self.upload("f.txt", "f\n")])
             let gate = DeployGate()
             f.transport.beforeLinkCheck = { await gate.arrive() }
             let app = f.test, session = f.session, path = "/v1/deploy-targets/\(t)/plans"
@@ -802,11 +803,12 @@ extension DeployTargetTests {
             let third = try await call(f, .POST, "/v1/deploy-targets/\(t)/plans", ["files": [Self.upload("y.txt", "y\n")]])
             XCTAssertEqual(third.body["reason"] as? String, "deploy_planning_busy", third.text)
             await gate.open()
-            var texts: [String] = []
-            for c in calls { texts.append(try await c.value.text) }
-            XCTAssertEqual(texts.filter { $0.contains("deploy_plan_limit") }.count, 1, "\(texts)")
-            let waiting = try await DeployPlan.query(on: f.app.db).filter(\.$state == "planned").count()
-            XCTAssertEqual(waiting, 10)
+            for c in calls {
+                let text = try await c.value.text
+                XCTAssertTrue(text.contains("\"ok\":true"), text)
+            }
+            let all = try await DeployPlan.query(on: f.app.db).all()
+            XCTAssertEqual(all.map(\.state).sorted(), ["planned", "superseded", "superseded"])
         }
     }
 

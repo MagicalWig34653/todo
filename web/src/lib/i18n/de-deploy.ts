@@ -374,7 +374,6 @@ export const deDeploy = {
 	'deploy.error.deploy_plan_decided': 'Über diesen Plan ist schon entschieden.',
 	'deploy.error.deploy_plan_not_requested': 'Für diesen Plan gibt es noch keinen Antrag.',
 	'deploy.error.deploy_plan_superseded': 'Dieser Vorschlag ist überholt: Ein neuerer Vorschlag für dasselbe Ziel ersetzt ihn.',
-	'deploy.error.deploy_plan_limit': 'Für dieses Ziel warten schon zu viele Pläne. Bitte erst entscheiden oder ablehnen.',
 	'deploy.error.deploy_plan_too_large': 'Der Plan ist zu groß.',
 	'deploy.error.deploy_target_busy': 'Auf dieses Ziel läuft gerade ein Upload. Bitte gleich noch einmal.',
 	'deploy.error.deploy_prod_confirm_required': 'Produktion braucht deine ausdrückliche Bestätigung. Bitte neu laden und erneut freigeben.',
