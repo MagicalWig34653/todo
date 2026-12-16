@@ -1,5 +1,10 @@
 # Status
 
+## 17.12.2026: E2E `list-polish` unter Linux (Karte `D9F9F1E5`; nur Test)
+
+- E2E-Lauf 49927001243 auf `main` `4b47a994`: rot nur `list-polish` (−15 statt 0). Ursache im Test: `documentElement.clientWidth` zählt den per `scrollbar-gutter` reservierten Rollbalken mit (Linux). Gemessen wird jetzt gegen `document.body.clientWidth`.
+- Belege: im Linux-Playwright-Container gegen das Image `sha-4b47a99` vorher rot (−15), danach 7/7 grün.
+
 ## 16.12.2026: Neuer Upload-Plan ersetzt ältere geplante (Karte `378144D4`, f-a4f85327; kein Deploy)
 
 - Schon das Planen (PWA, `plan_deploy`, `plan_deploy_rollback`) setzt ältere nur geplante Pläne desselben Ziels auf `superseded` mit `supersededBy`; beantragte bleiben bis zum nächsten Beantragen (Brain, Variante B, `docs/entscheidungen.md`).

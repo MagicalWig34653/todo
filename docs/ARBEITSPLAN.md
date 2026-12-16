@@ -7,8 +7,8 @@
 
 ## Checkpoint 16.12.2026 – Abbrechen an einer Stelle (`BE3D7421`, f-1b4cd7b7)
 
-- Stand: auf Branch `t3/auftrag-be3d7421`, volle Suite lokal grün (STATUS 16.12.).
-- Nächstes: PR, CI, Merge. Kein Deploy.
+- Stand: gemergt als `4b47a994` (#211), CI auf `main` grün. Kein Deploy.
+- Folge: E2E auf `main` war nur wegen `list-polish` rot (Karte `D9F9F1E5`, siehe STATUS 17.12.).
 
 ## Checkpoint 16.12.2026 – Listen-Verbesserungen (`1409132C`, f-aa9229ec)
 

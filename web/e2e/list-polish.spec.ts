@@ -30,7 +30,8 @@ const textRight = (l: Locator) =>
 		range.selectNodeContents(el);
 		return range.getBoundingClientRect().right;
 	});
-const noSideScroll = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+// Against body, not documentElement.clientWidth: that one counts the reserved scrollbar gutter (classic scrollbars, Linux: -15).
+const noSideScroll = () => page.evaluate(() => document.documentElement.scrollWidth - document.body.clientWidth);
 
 test('empty day without inbox tasks: button only, no inbox hint', async () => {
 	await page.setViewportSize({ width: 1280, height: 800 });
