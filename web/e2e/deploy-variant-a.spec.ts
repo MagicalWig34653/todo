@@ -470,7 +470,8 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 		await view.getByRole('button', { name: 'Verlauf', exact: true }).click();
 		await expect(card.getByTestId('deploy-taken-over').first()).toHaveText('Übernommen in #3');
 		await capture('verlauf-uebernommen');
-		await page.unroute('**/v1/deploy-targets/*/plans*');
+		// Wait for a handler still in route.fetch(): a plain unroute lets its request go on and the late fulfill throws.
+		await page.unrouteAll({ behavior: 'wait' });
 
 		// Pull request #2 is really merged into main (abnahme f-84961703 R3, N1): the request branch goes into main with a merge commit,
 		// and the feature branch "historie" has landed there too. The proposal came from "historie", the merge is only in main.
