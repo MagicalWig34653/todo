@@ -518,6 +518,15 @@ actor RealtimeConversation {
         }
     }
 
+    /// The one place that cancels the running answer. Nothing of it goes on afterwards, also not the continuation after a tool
+    /// result; the callers differ only in which waiting sentences of the server they drop (default: all).
+    private func cancelAnswer(dropQueued: (Purpose) -> Bool = { _ in true }) async {
+        if speaking != nil { await upstream(["type": "response.cancel"]); await dropVoice() }
+        speaking = nil
+        continueAfterResponse = false
+        queue.removeAll { dropQueued($0.1) }
+    }
+
     private func note(_ text: String, kind: String = "text") async {
         _ = try? await ChannelService(user: owner, db: db).appendBrainMessage(kind: kind, text: text)
     }
@@ -557,7 +566,7 @@ actor RealtimeConversation {
         case "explain": result = await explainItem()
         default: return
         }
-        if speaking != nil { await upstream(["type": "response.cancel"]); await dropVoice(); speaking = nil; queue.removeAll() }
+        if speaking != nil { await cancelAnswer() }
         let label = ["next": "Weiter", "later": "Später", "explain": "Erklär genauer"][action] ?? action
         await upstream(["type": "conversation.item.create", "item": ["type": "message", "role": "user", "content": [
             ["type": "input_text", "text": "Die Person hat „\(label)“ gedrückt. Ergebnis: \(json(result))"]]]])
@@ -780,15 +789,13 @@ actor RealtimeConversation {
         case .z3, .z5:
             guard speaking != nil else { return }
             let where_ = state == .z3 ? "sofort" : "antwort"
-            await upstream(["type": "response.cancel"])
-            await dropVoice()
             let wasAnswer = state == .z5
+            // The server VAD answers the person itself; the limit and hang-up sentences still have to come.
+            await cancelAnswer { $0 == .notice }
             await move(.bargeIn)
             if let c = conversation { c.interruptions += 1 }
             await updateTurn { $0.interrupted = true; $0.interruptedIn = where_ }
             if wasAnswer { await note(Self.interruptedNote, kind: "status") }
-            queue.removeAll { $0.1 == .notice }
-            speaking = nil
             await move(.voiceStopped)
         case .z4, .z9:
             await move(.personSpeaks)
@@ -812,16 +819,14 @@ actor RealtimeConversation {
                                        recommended: currentRecommended) == true ? waiting : nil
         }
         if Self.stopWords.contains(words) {
-            if speaking != nil { await upstream(["type": "response.cancel"]); await dropVoice() }
-            speaking = nil; queue.removeAll(); continueAfterResponse = false
+            await cancelAnswer()
             if state != .z2, state.isRunning { state = .z2; await client(["type": "state", "state": "Z2"]); await save() }
             await updateTurn { $0.kind = "abgebrochen" }
             return
         }
         if case .refused = BrainResponder.classify(text) {
             // The assistant's own answer to it is cancelled; the server says the sentence of the concept.
-            if speaking != nil { await upstream(["type": "response.cancel"]); await dropVoice() }
-            speaking = nil; continueAfterResponse = false
+            await cancelAnswer { _ in false }
             await updateTurn { $0.kind = "abgelehnt" }
             if state == .z2 { await move(.speechPause) }
             await note(Self.refusedText)
@@ -920,8 +925,7 @@ actor RealtimeConversation {
     /// The phone's socket closed without "end": Z10, the server waits 10 s for a new socket.
     func connectionLost() async {
         guard !ended, let c = await load() else { return }
-        if speaking != nil { await upstream(["type": "response.cancel"]) }
-        speaking = nil
+        await cancelAnswer()
         c.stateBefore = state.rawValue
         c.lostAt = now()
         state = state.next(.networkLost) ?? state

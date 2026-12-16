@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 16.12.2026 – Abbrechen an einer Stelle (`BE3D7421`, f-1b4cd7b7)
+
+- Stand: auf Branch `t3/auftrag-be3d7421`, volle Suite lokal grün (STATUS 16.12.).
+- Nächstes: PR, CI, Merge. Kein Deploy.
+
 ## Checkpoint 16.12.2026 – Listen-Verbesserungen (`1409132C`, f-aa9229ec)
 
 - Stand: ①–⑤ auf Branch `k/1409132c-listen`, `list-polish` grün (STATUS 16.12.).

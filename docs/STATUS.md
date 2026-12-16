@@ -1,5 +1,12 @@
 # Status
 
+## 16.12.2026: Telefon, eine Stelle bricht die laufende Antwort ab (Karte `BE3D7421`, f-1b4cd7b7; nur Server, kein Deploy)
+
+- Befund nachgestellt: „Weiter“ während einer Antwort nach einem Werkzeugaufruf ergab zwei `response.create`; nach dem Dazwischenreden kam eines zu viel.
+- `RealtimeProxy.cancelAnswer` ist die eine Stelle für `response.cancel` (Knöpfe, Dazwischenreden, „Stopp“, abgelehnte Aktion, Verbindungsabbruch). Kein Vertrags- oder Schemawechsel.
+- Belege: zwei Proxy-Tests und ein E2E über echte Sockets vorher rot, danach `RealtimeProxyTests` 35/35, volle Suite (`swift test --parallel`, SQLite) 1769 ohne Fehlschlag.
+- Offen (schon vorher so): Dazwischenreden oder ein Knopf während des gesprochenen Limit-Satzes beendet das Gespräch nicht an der Grenze.
+
 ## 16.12.2026: Fünf Listen-Verbesserungen in der PWA (Karte `1409132C`, f-aa9229ec; kein Deploy)
 
 - Status am Handy unter, am Computer direkt hinter dem Titel; Hinweis auf den Eingang im leeren „Heute“; „Aufgaben“ in der Projektspalte; aktiver Menüpunkt im Dunkeln kräftiger.
