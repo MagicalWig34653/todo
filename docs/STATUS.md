@@ -1,5 +1,11 @@
 # Status
 
+## 16.12.2026: Nachtruhe für Anrufe je Konto, Server und PWA (Karte `A9A5A6F2`, f-4cfe5e97; kein Deploy)
+
+- `GET`/`PUT /v1/me/call-settings` (`contracts/calls.yaml` 1.3.0), nur Personensitzung, kein MCP-Werkzeug; Standard 22:00 bis 07:00 Berlin; additive Tabelle `call_settings` (Migration nötig). Gilt für `start_call` über REST und MCP.
+- PWA: Einstellungen → Konto → Daten & Datenschutz, Panel „Nachtruhe für Anrufe“ unter den Sprachnachrichten.
+- Offen: Frage an Lino, ob auch die iPhone-App die Einstellung bekommt (bis dahin nur Web).
+
 ## 16.12.2026: E2E auf main, Wettlauf in `deploy-variant-a` behoben (Karte `12180897`; nur Test)
 
 - `page.unroute` lief, während der Handler noch in `route.fetch()` steckte; das späte `fulfill` warf „Route is already handled“. Jetzt `page.unrouteAll({ behavior: 'wait' })`.

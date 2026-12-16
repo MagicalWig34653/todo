@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 16.12.2026 – Nachtruhe je Konto (`A9A5A6F2`, f-4cfe5e97)
+
+- Stand: Server und PWA umgesetzt (STATUS 16.12.); Beleg für Push und CI an der Karte.
+- Nächstes: Antwort zur iPhone-App abwarten (Frage an der Karte). Kein Deploy.
+
 ## Checkpoint 16.12.2026 – Telefon, Dazwischenreden kürzt den Verlauf (`A7BD2F61`, f-f181c2b9)
 
 - Stand: `conversation.item.truncate` im `RealtimeProxy` auf `main` (PR #196, `574c63c5`), CI auf `main` grün (STATUS 16.12.).
