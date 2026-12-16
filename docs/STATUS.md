@@ -1,5 +1,10 @@
 # Status
 
+## 16.12.2026: Fünf Listen-Verbesserungen in der PWA (Karte `1409132C`, f-aa9229ec; kein Deploy)
+
+- Status am Handy unter, am Computer direkt hinter dem Titel; Hinweis auf den Eingang im leeren „Heute“; „Aufgaben“ in der Projektspalte; aktiver Menüpunkt im Dunkeln kräftiger.
+- Belege: `web/e2e/list-polish.spec.ts` vorher rot (alle fünf), danach 7/7 grün.
+
 ## 16.12.2026: Nachtruhe für Anrufe je Konto, Server und PWA (Karte `A9A5A6F2`, f-4cfe5e97; kein Deploy)
 
 - `GET`/`PUT /v1/me/call-settings` (`contracts/calls.yaml` 1.3.0), nur Personensitzung, kein MCP-Werkzeug; Standard 22:00 bis 07:00 Berlin; additive Tabelle `call_settings` (Migration nötig). Gilt für `start_call` über REST und MCP.

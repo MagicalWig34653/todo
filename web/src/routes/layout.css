@@ -326,3 +326,19 @@ input[data-slot='checkbox']:checked {
 		height: max(100%, 44px);
 	}
 }
+
+/* Active sidebar entry in dark: the soft accent fill barely stands out there, so it is filled stronger and marked at its edge. */
+.dark .nav-row[aria-current='page'] {
+	position: relative;
+	background: color-mix(in srgb, var(--ui-accent) 40%, var(--sidebar));
+	color: var(--foreground);
+	font-weight: 600;
+}
+.dark .nav-row[aria-current='page']::before {
+	content: '';
+	position: absolute;
+	inset: 6px auto 6px 0;
+	width: 3px;
+	border-radius: 9999px;
+	background: var(--ui-accent-ink);
+}
