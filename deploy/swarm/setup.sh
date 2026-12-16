@@ -431,7 +431,7 @@ fi
 
 # ---------------------------------------------------------------- Step 6c: outgoing mail (optional)
 step "E-Mail-Versand (optional)"
-echo "E-Mail für Recovery-Codes, Adressbestätigung und Test-Mail. Ohne Mail bleibt alles wie bisher; Anleitung: docs/MAIL-EINRICHTUNG.md."
+echo "E-Mail für Wiederherstellungscodes, Adressbestätigung und Test-Mail. Ohne Mail bleibt alles wie bisher; Anleitung: docs/MAIL-EINRICHTUNG.md."
 MAIL_ENABLED_DEFAULT=n
 [ "$(get MAIL_ENABLED 'false')" != true ] || MAIL_ENABLED_DEFAULT=y
 lookup MAIL_ENABLED ''; mail_src="$SRC"
