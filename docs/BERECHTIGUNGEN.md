@@ -1,6 +1,6 @@
 # Berechtigungen und Teilen
 
-Stand 31.10.2026. Verständliche Erklärung des Rechtemodells von Todolino, wo es in der PWA zu finden ist und welche Lücken bewusst offen sind. Die Entscheidung dahinter steht in [ADR 0005](adr/0005-projektrechte.md), die Leitplanken in [IDENTITAET-UND-RECHTE.md](IDENTITAET-UND-RECHTE.md), der Vertrag in `contracts/sharing.yaml`.
+Stand 31.10.2026, Chat und Assistent am 16.12.2026 ergänzt. Verständliche Erklärung des Rechtemodells von Todolino, wo es in der PWA zu finden ist und welche Lücken bewusst offen sind. Die Entscheidung dahinter steht in [ADR 0005](adr/0005-projektrechte.md), die Leitplanken in [IDENTITAET-UND-RECHTE.md](IDENTITAET-UND-RECHTE.md), der Vertrag in `contracts/sharing.yaml`.
 
 ## Kurzfassung
 
@@ -31,9 +31,9 @@ Fehlende Rechte werden **erklärt, nicht versteckt**: Wer nur lesen darf, sieht 
 
 | Rolle | Darf | Kurz gesagt |
 | --- | --- | --- |
-| **Lesen** | Projekt, Aufgaben, Kommentare und Verlauf ansehen | Zuschauen |
-| **Kommentieren** | zusätzlich Aufgaben und das Projekt kommentieren | Mitreden |
-| **Bearbeiten** | zusätzlich Aufgaben anlegen, ändern, abhaken, verschieben, Planung und Kriterien pflegen | Mitarbeiten |
+| **Lesen** | Projekt, Aufgaben, Kommentare, Projekt-Chat und Verlauf ansehen | Zuschauen |
+| **Kommentieren** | zusätzlich an Karten schreiben (den Projekt-Chat nur mitlesen) | Mitreden |
+| **Bearbeiten** | zusätzlich im Projekt-Chat schreiben, Aufgaben anlegen, ändern, abhaken, verschieben, Planung und Kriterien pflegen | Mitarbeiten |
 | **Verwalten** | zusätzlich Projekt umbenennen, verschieben, Unterprojekte anlegen, Freigaben und Vererbung ändern | Mitverantworten |
 
 Zusätzlich gibt es **Eigentümerfähigkeiten**, die nicht aus der Rolle folgen:
@@ -98,6 +98,56 @@ Menschlicher Login, MCP/OAuth und Runner sind getrennte Rollen. Der wirksame Zug
 Verliert die Person Rechte, verliert der Agent sie sofort; er kann seine Rechte nie selbst erweitern. „Aufgabe bearbeiten“ erlaubt nicht, Code auszuführen; das Starten von Agentenläufen ist eine eigene Fähigkeit und derzeit dem Eigentümer des Projekts vorbehalten. Maßgeblich ist immer das **aktuelle** Eigentum (Eigentümer laut Freigabe-Einstellungen, bei Teamprojekten die Teamadministration), nie das Erstellerfeld des Projekts. Bei einem **Eigentümerwechsel** endet die Runner-Fähigkeit der früheren Eigentümerin sofort: Bindungen und Aufträge werden bei jeder Nutzung neu gegen das aktuelle Eigentum geprüft (Anlegen, Freigeben, Anfordern, Heartbeat usw. scheitern). Im selben Schritt werden offene Aufträge ihrer Geräte (wartend, übernommen, laufend, wartet auf Antwort) abgebrochen und deren Läufe gesperrt (der Repository-Platz bleibt belegt, bis der Runner das Ende bestätigt, wie bei „Stoppen“); Bindungen ohne Verlauf werden gelöscht, solche mit Verlauf bleiben als wirkungslose Zeilen. Begründung: Abbrechen ist sicherer als stilles Neuautorisieren, weil das Gerät der früheren Eigentümerin weiter ihr gehört und die neue Eigentümerin ihre eigenen Geräte bindet. Weitere Folge: Aufgaben, die eine andere Person angelegt hat, dürfen vom Runner des aktuellen Eigentümers bearbeitet werden (die Prüfung „Aufgabe vom Gerätebesitzer erstellt“ entfiel).
  Verbindungen und Geräte sind einzeln widerrufbar (Konto, „Verbundene Anwendungen“, und Seite „Agenten“).
 
+## Chat und Assistent
+
+(Konzept `design/ux-konzept/konzept.md` §10, [ADR 0049](adr/0049-claude-api-anbindung.md) bis [0052](adr/0052-assistent-kommentar-und-auftrag.md). Was dabei an Anthropic geht, steht in [PWA-DATENSCHUTZ.md](PWA-DATENSCHUTZ.md#kartentexte-gehen-an-anthropic).)
+
+Zwei Dinge heißen „Assistent“: der **Assistent in der Seitenleiste** (persönliche Gespräche, läuft über einen Runner) und der **Server-Assistent**, der als „Todolino-Assistent“ auf Kartenkommentare antwortet (läuft über die Claude-API, je Projekt freigegeben).
+
+### Reiter „Chat“ im Projekt
+
+| Rolle | Projekt-Chat | Gespräch an einer Karte |
+| --- | --- | --- |
+| Lesen | mitlesen | mitlesen |
+| Kommentieren | mitlesen | schreiben |
+| Bearbeiten, Verwalten | schreiben | schreiben |
+
+- Der Server erzwingt das, nicht nur die Oberfläche. Ein Gespräch an einer Karte ist derselbe Kartenchat wie an der Karte.
+- Eigene Nachrichten im Projekt-Chat kann auch nach einer Herabstufung auf „Kommentieren“ noch ändern und löschen, wer sie geschrieben hat.
+- Verweist eine Nachricht auf eine Karte, die die lesende Person nicht sehen darf, zeigt die PWA „Karte ohne Zugriff“. Das ist nur die Anzeige: Im gespeicherten Nachrichtentext steht der Titel, den die schreibende Person eingefügt hat.
+
+### Wer den Assistenten in der Seitenleiste hat
+
+- Nur Konten auf der Liste unter Einstellungen › Verwaltung › Assistent. Ein Administratorkonto zählt ohne Eintrag nicht.
+- Administratoren tragen Konten ein und nehmen sie heraus. Wer nicht auf der Liste steht, kann über „Bei Lino anfragen“ anfragen.
+- Vorgabe (4.12.): Lino und Vaty, keine weiteren Nutzer. Das ist eine Regel für die Pflege der Liste; der Server begrenzt die Zahl nicht. Bei der Einrichtung steht das erste Administratorkonto darauf.
+- Ein Verbrauchskontingent gibt es dafür nicht (höchstens 10 offene Fragen je Konto).
+
+### Was der Assistent in der Seitenleiste darf
+
+- Er liest nur, was die fragende Person in dem Moment lesen darf, in dem die Frage bearbeitet wird. Der Server stellt den ganzen Text zusammen, über dieselbe Projektprüfung wie REST und MCP. Kundenprojekte werden nicht gesondert behandelt, einen Schalter je Projekt gibt es nicht.
+- Er hat keine Werkzeuge und ändert selbst nichts. Einen **Kommentar an eine Karte** oder einen **Auftrag ans Brain** schlägt er nur vor; gesendet wird erst, wenn die Person tippt. Dafür braucht sie an der Karte mindestens „Kommentieren“. Der Kommentar steht unter ihrem Namen.
+- Ein Auftrag ans Brain ist ein solcher Kommentar („Auftrag ans Brain: …“) plus eine Zeile in #brain der Konten mit Brain-Vollmacht (ohne Vollmacht: des ältesten Administrators), mit Absender, Projekt, Karte und Wortlaut.
+- Reviews entscheiden, Fragen beantworten, Freigaben ändern, löschen oder deployen kann er nicht: Dafür gibt es keinen Weg.
+- Gibt ein Administrator seinen Runner frei (er muss selbst auf der Liste stehen), beantwortet dieser auch die Fragen der anderen Konten der Liste, jede nur mit den Rechten der fragenden Person.
+
+### Wem die Gespräche gehören
+
+- Jedes Gespräch gehört einem Konto. Über Todolino kann es niemand sonst lesen, auch keine Administration und kein Projekteigentümer (fremde Gespräche sind „nicht gefunden“). Den Text einer Frage bekommt aber der Runner, der sie beantwortet, und wer die Datenbank betreibt, kann ihn dort lesen.
+- Einzeln löschbar („Löschen“ in der Liste der Gespräche). Bereits gesendete Kommentare und Aufträge bleiben an der Karte und in #brain.
+- Im Datenexport enthalten (`GET /v1/me/export`, ohne zurückgezogene Fragen).
+- Beim **Löschen** des Kontos werden sie mitgelöscht. „Konto sperren und anonymisieren“ löscht sie **nicht**; sie bleiben gespeichert, aber niemand kann sich mehr mit dem Konto anmelden.
+- Sie verfallen nicht von selbst.
+- Wer von der Liste genommen wird, sieht frühere Gespräche nicht mehr; sie bleiben gespeichert und stehen im Export.
+- Gespeicherte Antworten werden nicht nachträglich gefiltert: Verliert eine Person den Zugriff auf ein Projekt, stehen frühere Antworten dazu weiter in ihrem Gespräch und gehen bei einer Folgefrage dort als Verlauf mit.
+
+### Server-Assistent (Antworten im Kartenchat)
+
+- Er ist aus, solange kein Anthropic-Schlüssel eingerichtet oder kein Projekt freigegeben ist. Administratoren haken Projekte unter Verwaltung › Claude-API einzeln an (Standard: keines); Kundenprojekte gehören nicht hinein. Unterprojekte sind nicht automatisch dabei.
+- In freigegebenen Projekten löst jeder Kommentar einer Person an einer Karte ihn aus, unabhängig von der Liste oben. Projekt-Chat und Kommentare von Agenten lösen nichts aus.
+- Er ändert nichts außer seiner Antwort im selben Gespräch. Sie erscheint als Agenten-Kommentar „Todolino-Assistent“ (technisch unter dem Konto des Projekteigentümers).
+- Den Projektstand (Titel, Notizen, offene Fragen) bekommt er nur, wenn die fragende Person das Projekt lesen darf.
+
 ## Unteraufgaben und Projektgrenzen
 
 Eine Verknüpfung Unteraufgabe zu übergeordneter Aufgabe gilt nur innerhalb eines Projekts. Beim Verschieben einer Aufgabe in ein anderes Projekt werden ihre Verknüpfung zum Elternteil und die ihrer Unteraufgaben gelöst. Lesepfade (Aufgabenkontext, Command Center, MCP) vertrauen der Verknüpfung nie allein: Unteraufgaben zählen nur im selben Projekt wie ihr Elternteil, damit ein Leser des alten Projekts nichts aus einem verschobenen Kind erfährt. Bestandsdaten bereinigt die Migration `ClearCrossProjectSubtaskLinks`; bis dahin filtern die Leser.
@@ -135,16 +185,12 @@ Vorhanden und im Reiter „Verwaltung“ gebündelt: Recovery-Code für ein Kont
 
 ## Lücken und Vorschläge
 
-Nichts hiervon ist umgesetzt; es sind Vorschläge zur Entscheidung.
+Nichts hiervon ist umgesetzt; es sind Vorschläge zur Entscheidung. Nutzerliste, Sperren, Löschen und Datenexport sind inzwischen gebaut, siehe [VERWALTUNG.md](VERWALTUNG.md).
 
 **Backend fehlt (bewusst nicht gebaut):**
 
 | Lücke | Vorschlag |
 | --- | --- |
-| Nutzerliste für die Administration | `GET /v1/admin/users` (Name, Anlage, letzter Login, Status), nur für Administration, paginiert |
-| Konten sperren und entsperren | `POST /v1/admin/users/{id}/disable` und `/enable`; gesperrte Konten verlieren Sitzungen, OAuth-Grants und Runner |
-| Konten löschen | Löschen mit Übertragung oder Löschen der Projekte (Eigentümerfrage, FK-Kaskade aus ADR 0005 beachten) |
-| Datenexport | Export aller eigenen Projekte, Aufgaben, Kommentare und Anhänge als Archiv, zugleich DSGVO-Auskunft |
 | Freigaben eines Teams einsehen | `GET /v1/teams/{id}/projects` (nur Projekte, die der anfragenden Person sichtbar sind); heute sieht man nur, was man selbst verwaltet |
 | Alle Zugriffe von mir aus einer Hand | `GET /v1/me/access` mit „mit mir geteilt“, „von mir geteilt“ und Rollen in einer Antwort, statt je Projekt Grants zu lesen |
 | Aufgaben löschen nur für Eigentümer | Löschrecht für „Bearbeiten“ prüfen (Papierkorb statt hartem Löschen als Alternative) |
