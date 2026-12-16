@@ -670,6 +670,19 @@ write_env() {
       echo "SMTP_PASSWORD_SECRET=$SMTP_PASSWORD_SECRET"
     fi
   } > "$tmp"
+  # Karte C880CA18: every other line of the old env file (OPENAI_TTS_*, ANTHROPIC_KEY_SECRET, VOICE_*, hand-added lines) is kept.
+  # Keys setup.sh owns are not copied: if it left one out on purpose (feature off, default value) the old line must not come back.
+  if [ -f "$ENV_FILE" ]; then
+    local line key
+    while IFS= read -r line || [ -n "$line" ]; do
+      key="${line%%=*}"
+      [[ "$line" == *=* && "$key" =~ ^[A-Z][A-Z0-9_]*$ ]] || continue
+      case "$key" in
+        PASSWORD_LOGIN_ENABLED|ATTACHMENT_STORAGE|ATTACHMENT_MAX_BYTES|S3_*|APNS_*|SETTINGS_KEY_ENABLED|SETTINGS_KEY_SECRET|MAIL_*|SMTP_*) continue ;;
+      esac
+      grep -q "^${key}=" "$tmp" || echo "$line" >> "$tmp"
+    done < "$ENV_FILE"
+  fi
   chmod 600 "$tmp"
   if [ -f "$target" ]; then
     if cmp -s "$tmp" "$target"; then rm -f "$tmp"; say "Env-Datei unverändert: $target"; return; fi
