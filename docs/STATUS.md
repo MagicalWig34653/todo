@@ -29,6 +29,12 @@
 - Lokal am Mac hängt `getUserMedia` im Playwright-Chromium 158 auch mit Test-Mikrofon („Verbinde …“): E2E lokal mit erzeugtem Ton statt Mikrofon gelaufen (nicht committet), CI nutzt das Test-Mikrofon.
 - Offen: gegen den echten OpenAI-Dienst und am echten Gerät nicht gehört.
 
+## 16.12.2026: Telefon, Realtime-Werte im Swarm (Karte `A7C6AAEB`, f-11a7bae5; kein Deploy)
+
+- `stack.openai.yaml` reicht alle acht `TODO_REALTIME_*`-Werte durch; `settings.sh` kennt sie (`config-extra.tsv`), `.env.example` und `docs/KONFIGURATION.md` beschreiben sie. Leer: Standardwerte des Servers.
+- Sie bleiben Umgebung; die PWA-Stimme (#195) gilt nur fürs Vorlesen, die Stimme am Telefon ist `TODO_REALTIME_VOICE`.
+- Tests: `SettingsRegistryTSVTests.testOpenAIOverlayPassesEveryRealtimeVariable` zuerst rot (8 Fehler), dann grün; `docker stack config` zeigt die gesetzten Werte im Backend.
+
 ## 16.12.2026: Monatslimit der OpenAI-Stimme in Euro (Karte `1D81916E`, Nachforderung f-208958ab; kein Deploy)
 
 - Auf `main` (PR #198, `a2d66435`): CI und Docker publish grün; E2E im zweiten Versuch grün (erster Versuch: `overview-filter` wacklig, Karte `C611B0B3`).
