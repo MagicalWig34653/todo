@@ -765,6 +765,27 @@ final class RealtimeProxyTests: XCTestCase {
         }
     }
 
+    /// The tool of the replaced answer is still running (here it waits for a transcript) when "Weiter" is pressed.
+    func testNextWhileTheToolStillRunsAsksForOneResponse() async throws {
+        try await run { _, s, wire in
+            await s.open()
+            await speech(s)  // its transcript is missing, so the tool waits for it
+            await created(s)
+            let toolCall = event(["type": "response.function_call_arguments.done", "call_id": "l1", "name": "look_up", "arguments": "{}"])
+            let tool = Task { await s.fromUpstream(toolCall) }
+            try await Task.sleep(nanoseconds: 500_000_000)
+            let before = wire.upstream("response.create").count
+            await s.fromClient(event(["type": "control", "action": "next"]))
+            XCTAssertNil(output(wire, "l1")["status"], "the tool is still running")
+            await done(s)  // the cancelled answer
+            await tool.value
+            await created(s)
+            await done(s)  // the answer to "Weiter"
+            XCTAssertNotNil(output(wire, "l1")["status"], "its result still reaches OpenAI")
+            XCTAssertEqual(wire.upstream("response.create").count - before, 1)
+        }
+    }
+
     /// The server VAD answers the person itself: the tool result of the interrupted answer asks for nothing more.
     func testBargeInAfterAToolCallAsksForNoResponse() async throws {
         try await run { _, s, wire in

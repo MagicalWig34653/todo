@@ -4,7 +4,8 @@
 
 - Befund nachgestellt: „Weiter“ während einer Antwort nach einem Werkzeugaufruf ergab zwei `response.create`; nach dem Dazwischenreden kam eines zu viel.
 - `RealtimeProxy.cancelAnswer` ist die eine Stelle für `response.cancel` (Knöpfe, Dazwischenreden, „Stopp“, abgelehnte Aktion, Verbindungsabbruch). Kein Vertrags- oder Schemawechsel.
-- Belege: zwei Proxy-Tests und ein E2E über echte Sockets vorher rot, danach `RealtimeProxyTests` 35/35, volle Suite (`swift test --parallel`, SQLite) 1769 ohne Fehlschlag.
+- Ein Werkzeug, das beim Abbruch noch läuft, liefert sein Ergebnis an OpenAI, fordert aber keine Antwort mehr an; die Knöpfe brechen auch ab, wenn gerade nichts gesprochen wird (Funde des Gegenlesens).
+- Belege: drei Proxy-Tests und ein E2E über echte Sockets vorher rot, danach `RealtimeProxyTests` 36/36, volle Suite (`swift test --parallel`, SQLite) 1770 ohne Fehlschlag.
 - Offen (schon vorher so): Dazwischenreden oder ein Knopf während des gesprochenen Limit-Satzes beendet das Gespräch nicht an der Grenze.
 
 ## 16.12.2026: Fünf Listen-Verbesserungen in der PWA (Karte `1409132C`, f-aa9229ec; kein Deploy)

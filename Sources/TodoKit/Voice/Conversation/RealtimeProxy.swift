@@ -168,6 +168,8 @@ actor RealtimeConversation {
     private var queue: [(String, Purpose)] = []
     /// Tool results handed to OpenAI in the running response; the assistant continues after it.
     private var continueAfterResponse = false
+    /// How often `cancelAnswer` ran: a tool that was still running then asks for no spoken answer of its own.
+    private var cancellations = 0
     private var endAfterResponse = false
     /// The agenda entry the assistant is on.
     private(set) var current: (kind: String, id: UUID, position: Int)?
@@ -521,10 +523,12 @@ actor RealtimeConversation {
     /// The one place that cancels the running answer. Nothing of it goes on afterwards, also not the continuation after a tool
     /// result; the callers differ only in which waiting sentences of the server they drop (default: all).
     private func cancelAnswer(dropQueued: (Purpose) -> Bool = { _ in true }) async {
-        if speaking != nil { await upstream(["type": "response.cancel"]); await dropVoice() }
-        speaking = nil
+        // Before the first suspension: a "response.done" arriving meanwhile must find nothing to go on with.
+        cancellations += 1
         continueAfterResponse = false
         queue.removeAll { dropQueued($0.1) }
+        if speaking != nil { await upstream(["type": "response.cancel"]); await dropVoice() }
+        speaking = nil
     }
 
     private func note(_ text: String, kind: String = "text") async {
@@ -566,7 +570,7 @@ actor RealtimeConversation {
         case "explain": result = await explainItem()
         default: return
         }
-        if speaking != nil { await cancelAnswer() }
+        await cancelAnswer()
         let label = ["next": "Weiter", "later": "Später", "explain": "Erklär genauer"][action] ?? action
         await upstream(["type": "conversation.item.create", "item": ["type": "message", "role": "user", "content": [
             ["type": "input_text", "text": "Die Person hat „\(label)“ gedrückt. Ergebnis: \(json(result))"]]]])
@@ -708,6 +712,7 @@ actor RealtimeConversation {
         guard let callID = o["call_id"] as? String, let name = o["name"] as? String else { return }
         let args = (o["arguments"] as? String).flatMap { (try? JSONSerialization.jsonObject(with: Data($0.utf8))) as? [String: Any] } ?? [:]
         let result: [String: Any]
+        let cancelledBefore = cancellations
         switch name {
         case "next_item": result = await nextItem()
         case "explain_item": result = await explainItem()
@@ -721,7 +726,7 @@ actor RealtimeConversation {
         }
         await upstream(["type": "conversation.item.create",
                         "item": ["type": "function_call_output", "call_id": callID, "output": json(result)]])
-        guard name != "end_conversation" else { return }
+        guard name != "end_conversation", cancellations == cancelledBefore else { return }
         continueAfterResponse = true
         // Events are handled concurrently: if "response.done" overtook this tool, nobody else asks for the spoken answer.
         await speakNext()
