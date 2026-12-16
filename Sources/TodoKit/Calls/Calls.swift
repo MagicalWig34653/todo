@@ -115,19 +115,21 @@ struct VoIPCallPayload: Codable, Equatable { let callID: UUID; let callerName: S
 
 // MARK: - Quiet hours
 
-/// Lino 3.12. (card 18C85554): the brain never calls during the night's rest. The card left the times open; default
-/// 22:00 to 07:00 Berlin wall-clock time (docs/ENTSCHEIDUNGEN.md). A per-account setting can replace it additively later.
+/// Lino 3.12. (card 18C85554): the brain never calls during the night's rest. These are the defaults, 22:00 to 07:00 Berlin
+/// wall-clock time (docs/ENTSCHEIDUNGEN.md); each account can set its own window (`CallSettings`). Start inclusive, end
+/// exclusive, in minutes after midnight.
 struct QuietHours: Sendable {
-    var startHour = 22
-    var endHour = 7
+    var startMinute = 22 * 60
+    var endMinute = 7 * 60
     var timeZone = TimeZone(identifier: "Europe/Berlin")!
     /// Tests pin the clock; production reads the system time.
     var now: @Sendable () -> Date = { Date() }
 
     func contains(_ date: Date) -> Bool {
         var calendar = Calendar(identifier: .gregorian); calendar.timeZone = timeZone
-        let hour = calendar.component(.hour, from: date)
-        return startHour > endHour ? (hour >= startHour || hour < endHour) : (hour >= startHour && hour < endHour)
+        let time = calendar.dateComponents([.hour, .minute], from: date)
+        let minute = time.hour! * 60 + time.minute!
+        return startMinute > endMinute ? (minute >= startMinute || minute < endMinute) : (minute >= startMinute && minute < endMinute)
     }
 
     var isActive: Bool { contains(now()) }
@@ -208,7 +210,8 @@ struct CallService: Sendable {
     func start(_ body: StartCallRequest) async throws -> Call {
         let reason = try LiveSessionService.clean(body.reason, max: Self.maxReason, reason: "invalid_reason").map(Self.flat)
         let name = try LiveSessionService.clean(body.callerName, max: Self.maxCallerName, reason: "invalid_caller_name").map(Self.flat)
-        guard !quietHours.isActive else { throw Abort(.conflict, reason: "quiet_hours") }
+        let night = try await CallSettings.quietHours(userID: user.requireID(), base: quietHours, on: db)
+        guard !night.isActive else { throw Abort(.conflict, reason: "quiet_hours") }
         do { try await ConversationService.requireAvailable(user, config: speech, db: db) }
         catch is ConversationService.NotAllowed { throw Abort(.conflict, reason: "voice_unavailable") }
         catch is ConversationService.NoRoute { throw Abort(.conflict, reason: "voice_unavailable") }

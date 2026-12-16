@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Todolino Anrufe (Telefon T3, Server-Teil)
-  version: 1.2.0
+  version: 1.3.0
   description: 'Karte 385ECBD5 (Teilkarte von 18C85554). Das Brain klingelt beim Menschen seines Kontos an: der Server schickt einen
     VoIP-Push (PushKit, apns-push-type voip, Topic <bundleId>.voip, Priorität 10, apns-expiration 0), das iPhone zeigt den Anruf über
     CallKit. Jeder Anruf landet in der Anrufliste des Kontos (angenommen, abgelehnt, verpasst). Ein Konto klingelt nur auf seinen eigenen
@@ -11,8 +11,11 @@ info:
     ein später Klingelton nützt nichts. Wird kein Gerät erreicht (keins registriert, Push aus, alle abgelehnt), ist der Anruf sofort
     missed mit deliveredDevices 0 (das Brain schreibt dann Text). Ohne Antwort innerhalb von 45 s wird ein klingelnder Anruf missed.
     Höchstens ein klingelnder Anruf je Konto (409 call_in_progress; Prüfen und Anlegen laufen unter der Zeilensperre des Kontos).
-    Nachtruhe (Lino 3.12., Karte 18C85554 „nie in der Nachtruhe“): von 22:00 bis 07:00 Uhr Berliner Zeit klingelt nichts, der Server
-    antwortet 409 quiet_hours und legt keinen Anruf an; das Brain schreibt dann Text. Kein Klingeln ohne mögliches Gespräch (Karte 08E93117): es gelten die Prüfungen des Gesprächsstarts
+    Nachtruhe (Lino 3.12., Karte 18C85554 „nie in der Nachtruhe“): je Konto einstellbar (Karte A9A5A6F2, /v1/me/call-settings), Standard
+    22:00 bis 07:00 Uhr, Berliner Uhrzeit, Beginn eingeschlossen, Ende ausgeschlossen, auch über Mitternacht. Maßgeblich sind die Werte
+    des angerufenen Kontos. In dieser Zeit klingelt nichts, der Server antwortet 409 quiet_hours und legt keinen Anruf an; das Brain
+    schreibt dann Text. Die Einstellung liest und ändert nur die Person mit ihrer Sitzung; es gibt kein MCP-Werkzeug dafür. Anonymisieren
+    löscht sie, der Datenexport enthält sie (callSettings). Kein Klingeln ohne mögliches Gespräch (Karte 08E93117): es gelten die Prüfungen des Gesprächsstarts
     (Recht „Sprache nutzen“, OpenAI-Schlüssel auf dem Server, Monatslimit nicht erreicht), sonst 409 voice_unavailable, nichts angelegt,
     nichts gesendet. Die App beendet das Klingeln (CallKit
     reportCall endedAt reason unanswered) spätestens 45 s nach dem Eingang des Pushes; danach gilt der Anruf als missed, ein später
@@ -25,6 +28,27 @@ security:
 - bearerAuth: []
 - sessionCookie: []
 paths:
+  /v1/me/call-settings:
+    get:
+      operationId: getCallSettings
+      summary: Nachtruhe des Kontos (nur Personensitzung)
+      responses:
+        '200': {description: 'gespeicherte Werte, sonst Standard mit updatedAt null', content: {application/json: {schema: {$ref: '#/components/schemas/CallSettings'}}}}
+        '401': {description: nicht angemeldet}
+        '403': {description: 'session_required (OAuth-/MCP- oder Runner-Token)'}
+    put:
+      operationId: putCallSettings
+      summary: Nachtruhe des Kontos setzen (nur Personensitzung)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PutCallSettings'}
+      responses:
+        '200': {description: gespeichert, content: {application/json: {schema: {$ref: '#/components/schemas/CallSettings'}}}}
+        '400': {description: 'invalid_quiet_hours (fehlt, nicht HH:MM von 00:00 bis 23:59, oder Beginn gleich Ende)'}
+        '401': {description: nicht angemeldet}
+        '403': {description: 'session_required (OAuth-/MCP- oder Runner-Token)'}
   /v1/push/voip-devices:
     post:
       operationId: registerVoIPDevice
@@ -67,7 +91,7 @@ paths:
         '201': {description: 'angelegt; status ringing oder sofort missed', content: {application/json: {schema: {$ref: '#/components/schemas/Call'}}}}
         '400': {description: 'invalid_reason, invalid_caller_name'}
         '401': {description: nicht angemeldet}
-        '409': {description: 'call_in_progress; quiet_hours (22:00 bis 07:00 Uhr Berliner Zeit, nichts angelegt, nichts gesendet); voice_unavailable (kein Recht „Sprache nutzen“, kein OpenAI-Schlüssel oder Monatslimit erreicht; nichts angelegt, nichts gesendet)'}
+        '409': {description: 'call_in_progress; quiet_hours (Nachtruhe des Kontos, Standard 22:00 bis 07:00 Uhr Berliner Zeit; nichts angelegt, nichts gesendet); voice_unavailable (kein Recht „Sprache nutzen“, kein OpenAI-Schlüssel oder Monatslimit erreicht; nichts angelegt, nichts gesendet)'}
     get:
       operationId: listCalls
       summary: Anrufliste, neueste zuerst
@@ -111,6 +135,20 @@ paths:
         '409': {description: 'call_not_ringing (schon anders beendet oder nach 45 s verpasst)'}
 components:
   schemas:
+    CallSettings:
+      type: object
+      required: [quietStart, quietEnd, timeZone, updatedAt]
+      properties:
+        quietStart: {type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', example: '22:00'}
+        quietEnd: {type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', example: '07:00'}
+        timeZone: {type: string, enum: [Europe/Berlin]}
+        updatedAt: {type: string, format: date-time, nullable: true}
+    PutCallSettings:
+      type: object
+      required: [quietStart, quietEnd]
+      properties:
+        quietStart: {type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'}
+        quietEnd: {type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'}
     RegisterVoIPDevice:
       type: object
       required: [token, bundleId]

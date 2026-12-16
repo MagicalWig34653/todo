@@ -167,6 +167,7 @@ func configurePush(_ app: Application) {
     app.migrations.add(CreatePushSchema())
     app.migrations.add(AddPushDailyBriefHour())
     app.migrations.add(CreateCallSchema())
+    app.migrations.add(CreateCallSettings())
     app.asyncCommands.use(PushTestCommand(), as: "push-test")
 }
 

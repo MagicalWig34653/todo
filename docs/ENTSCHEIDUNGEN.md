@@ -160,6 +160,12 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Ein Anruf gehört zum Konto, nicht zu einem Projekt: Er verrät keine Projektdaten über den `reason` hinaus, den der Aufrufer selbst schreibt, und erreicht nur den eigenen Menschen. Ein zusätzliches Projektrecht schützt hier nichts. Die Freigabe ist der OAuth-Scope beim Verbinden; wer der Verbindung `tasks:write` nicht geben will, gibt nur `tasks:read`.
 - Rückweg: `QuietHours` anpassen oder `start_call` eine eigene Scope-Prüfung geben; beides betrifft nur `Calls.swift` und `MCPCallTools.swift`.
 
+### Nachtrag 16.12.2026: Nachtruhe je Konto (Karte A9A5A6F2)
+
+- Entscheidung: Jedes Konto stellt sein Fenster selbst ein (`GET`/`PUT /v1/me/call-settings`, nur Personensitzung), Standard bleibt 22:00 bis 07:00 Uhr. Eigene Tabelle `call_settings` statt des Einstellungs-Dokuments. Gleicher Beginn und Ende wird abgelehnt (`invalid_quiet_hours`). Die Zeitzone bleibt Europe/Berlin. Es gelten die Werte des angerufenen Kontos.
+- Grund: Das Einstellungs-Dokument ist über MCP `update_settings` beschreibbar; wer anruft, darf seine eigene Grenze nicht verschieben. Gleiche Zeiten wären mehrdeutig (nie oder immer Ruhe).
+- Rückweg: Zeile in `CallService.start` entfernen, dann gilt wieder `QuietHours`; Route und Tabelle können stehen bleiben (rein additiv).
+
 ## Telefon T2, erster Ausbau: Fragen klären per Gespräch (04.12.2026, Karte 47829A7A)
 
 - Entscheidung:
