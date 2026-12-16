@@ -45,6 +45,7 @@ export const deVoicePrivacy = {
 	'settings.data.quiet.end': 'Ende',
 	'settings.data.quiet.save': 'Speichern',
 	'settings.data.quiet.saved': 'Gespeichert: Von {start} bis {end} Uhr klingelt nichts.',
+	'settings.data.quiet.saveFailed': 'Nicht gespeichert: {error}',
 	'settings.data.quiet.loadFailed': 'Die Nachtruhe konnte nicht geladen werden.',
 	'settings.data.quiet.retry': 'Erneut versuchen',
 	'error.invalid_quiet_hours': 'Beginn und Ende müssen verschieden sein.',

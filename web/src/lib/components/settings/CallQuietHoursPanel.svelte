@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { fetchCallSettings, quietSavedText, quietWindowProblem, saveCallSettings, type CallSettings } from '#lib/callSettings.js';
 	import { t } from '#lib/i18n/index.js';
-	import { attempt } from '#lib/notice.svelte.js';
+	import { describeError } from '#lib/errors.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import Panel from '../app/Panel.svelte';
@@ -14,6 +14,8 @@
 	let loadFailed = $state(false);
 	let busy = $state(false);
 	let status = $state('');
+	// Said next to the form, not in the page banner: on a phone the banner is out of view here.
+	let saveError = $state('');
 
 	const problem = $derived(quietWindowProblem(start, end));
 
@@ -38,14 +40,21 @@
 		e.preventDefault();
 		if (!loaded || busy || problem) return;
 		busy = true;
-		status = '';
-		// A failed save leaves the typed values in the fields; the notice explains.
-		await attempt(async () => {
+		edited();
+		// A failed save leaves the typed values in the fields.
+		try {
 			const saved = await saveCallSettings({ quietStart: start, quietEnd: end });
 			show(saved);
 			status = quietSavedText(saved);
-		});
-		busy = false;
+		} catch (error) {
+			saveError = t('settings.data.quiet.saveFailed', { error: describeError(error) });
+		} finally {
+			busy = false;
+		}
+	}
+	function edited() {
+		status = '';
+		saveError = '';
 	}
 </script>
 
@@ -61,14 +70,17 @@
 			<form class="flex flex-wrap items-end gap-3" aria-busy={!loaded} onsubmit={save}>
 				<label class="flex flex-col gap-1.5 font-medium">
 					<span>{t('settings.data.quiet.start')}</span>
-					<Input type="time" class="w-32" bind:value={start} oninput={() => (status = '')} disabled={!loaded} aria-invalid={problem === 'equal'} data-testid="call-quiet-start" />
+					<Input type="time" class="w-32" bind:value={start} oninput={edited} disabled={!loaded} aria-invalid={problem === 'equal'} data-testid="call-quiet-start" />
 				</label>
 				<label class="flex flex-col gap-1.5 font-medium">
 					<span>{t('settings.data.quiet.end')}</span>
-					<Input type="time" class="w-32" bind:value={end} oninput={() => (status = '')} disabled={!loaded} aria-invalid={problem === 'equal'} aria-describedby={problem === 'equal' ? 'call-quiet-equal' : undefined} data-testid="call-quiet-end" />
+					<Input type="time" class="w-32" bind:value={end} oninput={edited} disabled={!loaded} aria-invalid={problem === 'equal'} aria-describedby={problem === 'equal' ? 'call-quiet-equal' : undefined} data-testid="call-quiet-end" />
 				</label>
 				<Button type="submit" disabled={!loaded || busy || problem !== null} data-testid="call-quiet-save">{t('settings.data.quiet.save')}</Button>
 			</form>
+			{#if saveError}
+				<p class="text-destructive [overflow-wrap:anywhere]" role="alert" data-testid="call-quiet-save-error">{saveError}</p>
+			{/if}
 			{#if loaded && problem === 'equal'}
 				<p id="call-quiet-equal" class="text-destructive" role="alert" data-testid="call-quiet-equal">{t('error.invalid_quiet_hours')}</p>
 			{/if}

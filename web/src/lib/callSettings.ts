@@ -28,7 +28,7 @@ const browserFetch: FetchFn = (i, init) => fetch(i, init);
 async function call(fetchFn: FetchFn, init: RequestInit): Promise<CallSettings> {
 	let res: Response;
 	try {
-		res = await fetchFn('/v1/me/call-settings', { credentials: 'same-origin', ...init, headers: { Accept: 'application/json', ...(init.body ? { 'Content-Type': 'application/json' } : {}) } });
+		res = await fetchFn('/v1/me/call-settings', { credentials: 'same-origin', signal: AbortSignal.timeout(20_000), ...init, headers: { Accept: 'application/json', ...(init.body ? { 'Content-Type': 'application/json' } : {}) } });
 	} catch {
 		throw new ApiError(0, 'network');
 	}
