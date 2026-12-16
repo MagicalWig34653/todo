@@ -1,9 +1,15 @@
 # Arbeitsplan
 
+## Checkpoint 16.12.2026 – Listen-Verbesserungen (`1409132C`, f-aa9229ec)
+
+- Stand: ①–⑤ auf Branch `k/1409132c-listen`, `list-polish` grün (STATUS 16.12.).
+- Ganze Web-Suite lokal: bis auf die Bewegungsmessung `answer-no-jump` (Prüfkarte) grün, einzeln wiederholt.
+- Nächstes: PR, CI, Merge, Bilder an die Karte. Kein Deploy.
+
 ## Checkpoint 16.12.2026 – Nachtruhe je Konto (`A9A5A6F2`, f-4cfe5e97)
 
-- Stand: Server und PWA umgesetzt (STATUS 16.12.); Beleg für Push und CI an der Karte.
-- Nächstes: Antwort zur iPhone-App abwarten (Frage an der Karte). Kein Deploy.
+- Stand: auf `main` (PR #205, `600b6c23`), CI und E2E auf `main` grün (STATUS 16.12.).
+- Nächstes: nichts offen; Deploy (mit Migration `call_settings`) bleibt bei Lino.
 
 ## Checkpoint 16.12.2026 – Realtime-Werte im Swarm (`A7C6AAEB`, f-11a7bae5)
 

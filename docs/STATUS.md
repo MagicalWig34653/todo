@@ -1,5 +1,10 @@
 # Status
 
+## 16.12.2026: Fünf Listen-Verbesserungen in der PWA (Karte `1409132C`, f-aa9229ec; kein Deploy)
+
+- Status am Handy unter, am Computer direkt hinter dem Titel; Hinweis auf den Eingang im leeren „Heute“; „Aufgaben“ in der Projektspalte; aktiver Menüpunkt im Dunkeln kräftiger.
+- Belege: `web/e2e/list-polish.spec.ts` vorher rot (alle fünf), danach 7/7 grün.
+
 ## 16.12.2026: PWA, Rückfrage-Karte und Anmelden in klaren Worten (Karte `5F92BD16`, f-1c809bb0; kein Deploy)
 
 - Antwortknöpfe mindestens 48 px hoch und über die Breite; „Für dich“ höchstens 720 px; Statuszeile „Gerade arbeitet kein Agent · 1 Frage wartet auf dich“; „Nur an mich / Ganzes Team“, „Jemand anderem geben“.
@@ -11,7 +16,8 @@
 
 - `GET`/`PUT /v1/me/call-settings` (`contracts/calls.yaml` 1.3.0), nur Personensitzung, kein MCP-Werkzeug; Standard 22:00 bis 07:00 Berlin; additive Tabelle `call_settings` (Migration nötig). Gilt für `start_call` über REST und MCP.
 - PWA: Einstellungen → Konto → Daten & Datenschutz, Panel „Nachtruhe für Anrufe“ unter den Sprachnachrichten.
-- Offen: Frage an Lino, ob auch die iPhone-App die Einstellung bekommt (bis dahin nur Web).
+- Entschieden (Lino 16.12.): nur Web, keine Einstellung in der iPhone-App.
+- Beleg: PR #205 als `600b6c23` auf `main`; CI (Lauf 49832948785) und E2E (Lauf 49843393530, `call-quiet-hours` in Chromium 9/9) grün. MariaDB nicht eigens geprüft.
 
 ## 16.12.2026: E2E auf main, Wettlauf in `deploy-variant-a` behoben (Karte `12180897`; nur Test)
 

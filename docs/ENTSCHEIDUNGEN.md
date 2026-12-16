@@ -841,6 +841,10 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Entscheidung: Die PWA kopiert nur über `copyText` in `web/src/lib/clipboard.ts`; `navigator.clipboard` steht sonst nirgends (Wächter `web/tests/clipboardSingle.test.ts`).
 - Grund: Der Ersatzweg bei gesperrter oder fehlender Clipboard-API galt vorher nur an einer Stelle.
 
+## Web: Listen in „Aufgaben“ und im Projekt sehen gleich aus (16.12.2026, Karte 1409132C)
+- Entscheidung: Der Status steht in der gemeinsamen Zeile `TaskLine` (ab `sm` direkt hinter dem Titel, darunter schmal unter dem Titel); er gilt damit in Projekt, Planung und Eingang. Die Listen unter „Aufgaben“ nutzen die Projektspalte (`max-w-3xl`), der Kalender bleibt breit. Der aktive Seitenleisten-Eintrag ist nur im Dunkeln kräftiger (`.dark .nav-row[aria-current='page']`); die untere Leiste am Handy bleibt.
+- Grund: Von Lino angenommene Vorschläge ①–⑤ (Review BC2194E8). Ursache zentral beheben statt je Ansicht (05.12.). Der Statustext nutzt dafür `accent-ink`, `accent` erreichte im Dunkeln nur 3,65:1.
+
 ## PWA: Rückfrage-Karte und Anmelden in klaren Worten (16.12.2026, Karte 5F92BD16, Review 2A8F520C)
 
 - Entscheidung:
