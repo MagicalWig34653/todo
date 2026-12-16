@@ -784,6 +784,12 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Entscheidung: Tests legen Texte nie länger an als die Spalte (Kartentitel 255 Zeichen). `ChatAssistantTests.testLinksAndPathsAreRemovedWholeFromTheProjectStatus` prüft die Länge jetzt selbst, damit ein zu langer Titel auch unter SQLite rot wird.
 - Grund: Der Test lag mit 285 Zeichen über der Spalte. SQLite (GitHub-CI, lokale Läufe) kürzt nicht und ließ ihn grün, MariaDB (`scripts/test-mariadb.sh`, tools/validiere.py) lehnte ihn mit „Data too long for column 'title'“ ab: 4 Validierungsläufe rot bei grünem CI. Ursache war der Test, nicht der Code (`ChatAssistant.scrub`).
 
+## Tote Textschlüssel und Test-only-Exporte löschen, Wächtertest (16.12.2026, Karte 8715C510)
+
+- Entscheidung: 209 Schlüssel in `web/src/lib/i18n/de*.ts` ohne Verwendung gelöscht; `web/tests/i18nUnused.test.ts` hält das fest (jeder Schlüssel hat eine Fundstelle als Zeichenkette, passt auf eine Vorlage `a.${x}` oder liegt unter einem eingetragenen dynamischen Präfix). `moveWithin` und `findSection` gelöscht (nur Tests nutzten sie, die Tests nutzen ein eigenes Suchen über `SETTINGS_GROUPS`). `compareBy` bleibt (Entscheidung 5.12.).
+- Grund: Tote Texte und Exporte blieben liegen und machten Suche und Pflege unübersichtlich; ohne Wächter wachsen sie nach. Kein sichtbarer Unterschied.
+- Neue dynamische Präfixe (Schlüssel zur Laufzeit gebaut) in der Liste `DYNAMIC` des Tests eintragen, ungenutzte Schlüssel löschen.
+
 ## Geschlossene Server-Pull-Requests sperren nicht still (15.12.2026, Karte DE32C0E7)
 - Ursache: Der Lese-Token forderte nur `contents: read`. GitHub lehnt damit die Abfrage des Pull-Request-Zustands ab, jeder geholte PR galt für immer als offen.
 - Entscheidung:

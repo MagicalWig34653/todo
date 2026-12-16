@@ -24,7 +24,9 @@ import {
 	type WebhookDelivery,
 	type WebhookSettings
 } from '../src/lib/webhook';
-import { findEntry, findSection, normalizeArea, searchSettings, settingsPath, visibleGroups } from '../src/lib/settingsNav';
+import { findEntry, normalizeArea, searchSettings, settingsPath, visibleGroups, SETTINGS_GROUPS } from '../src/lib/settingsNav';
+const findSection = (id: string) => SETTINGS_GROUPS.flatMap((g) => g.entries).flatMap((p) => p.sections).find((s) => s.id === id);
+
 import { t } from '../src/lib/i18n/index';
 import { KONFIGURATION_URL } from '../src/lib/helpNav';
 import { readFileSync } from 'node:fs';

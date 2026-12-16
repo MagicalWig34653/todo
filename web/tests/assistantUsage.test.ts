@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { de } from '../src/lib/i18n/de.js';
 import { forwardedReasonKey, usageView, type AssistantStatus } from '../src/lib/assistantUsage.js';
-import { findEntry, findSection, SERVER_CATEGORY_BY_ENTRY, settingsPath } from '../src/lib/settingsNav.js';
+import { findEntry, SERVER_CATEGORY_BY_ENTRY, settingsPath, SETTINGS_GROUPS } from '../src/lib/settingsNav.js';
+const findSection = (id: string) => SETTINGS_GROUPS.flatMap((g) => g.entries).flatMap((p) => p.sections).find((s) => s.id === id);
+
 import { showsDefault, type ServerSetting } from '../src/lib/adminSettings.js';
 import { modelName, releaseValue, releaseView } from '../src/lib/assistantUsage.js';
 import { deAssistant } from '../src/lib/i18n/de-assistant.js';
