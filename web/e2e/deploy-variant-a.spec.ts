@@ -509,6 +509,25 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 		expect(onServer('cat /home/deploy/site/dialog/index.php /home/deploy/site/index.php')).toBe("fremd vom Server\n<?php echo 'Designer und neu';\n");
 		await capture('nach-merge-hochgeladen');
 
+		// Card 378144D4: planning alone replaces the older planned proposal; the requested one waits for the next request.
+		onServer("cd /home/deploy/site && printf \"<?php echo 'Designer';\\n\" > index.php");
+		const planOnly = async (note: string) => {
+			const made = await api.post(`/v1/deploy-targets/${id}/plans`, { data: { repository: 'alice/site', ref: 'historie', note } });
+			expect(made.ok(), await made.text()).toBe(true);
+			return (await made.json()).plan.id as string;
+		};
+		const waiting = await propose('Wartet auf Freigabe');
+		const early = await planOnly('Erster Plan');
+		const late = await planOnly('Zweiter Plan');
+		await page.reload();
+		await view.getByRole('button', { name: 'Verlauf', exact: true }).click();
+		const planCard = (planID: string) => history.locator(`[data-plan-id="${planID}"]`);
+		await expect(planCard(early).getByTestId('deploy-plan-state')).toHaveText('überholt');
+		await expect(planCard(early).getByTestId('deploy-plan-superseded')).toHaveText(/^Ersetzt durch den neueren Vorschlag von Deploy Tester \(\d{2}\.\d{2}\.\d{2}, \d{2}:\d{2}\)\.$/);
+		await expect(planCard(late).getByTestId('deploy-plan-state')).toHaveText('geplant');
+		await expect(planCard(waiting.id).getByTestId('deploy-plan-state')).toHaveText('wartet auf Freigabe');
+		await capture('geplant-ersetzt-beantragt-bleibt');
+
 		// Without edit rights (role "Lesen"): no compare, no proposals, nothing to fetch; the tab names the missing right.
 		const { token } = await (await api.post('/v1/invitations', { data: {} })).json();
 		const reader = await signedInPage(browser, 'Lea Lesen', token);

@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Todolino Deploy-Ziele (SFTP, FTP, FTPS) – Phase 1a bis 3 (Schreiben nur auf Test-Ziele, nur nach Freigabe)
-  version: 1.21.0
+  version: 1.22.0
   description: |
     Karte 354ADE12, ADR 0039, Konzept im Orchestrator docs/konzept-deploy-sftp.md (Abschnitt 8 vor 1–7).
 
@@ -158,6 +158,10 @@ info:
     übernommen: Die Sperre bleibt, der Blocker nennt `closedPullRequest` {number, url} statt `pullRequest`. Den Zustand liest
     der Server mit `pull_requests: read`.
 
+    Neuer Plan ersetzt geplante (1.22.0, Karte 378144D4, additiv): Schon das Anlegen eines Plans (auch Rückweg) setzt ältere Pläne
+    desselben Ziels, die nur `planned` sind, auf `superseded` mit `supersededBy`. Ein beantragter Plan bleibt bis zum nächsten
+    Beantragen. Damit warten höchstens ein beantragter und ein geplanter Plan je Ziel; 409 deploy_plan_limit entfällt.
+
     Ein Vorschlag je Ziel und Sperren aus dem Git-Verlauf (1.19.0, Karte 6D52838B, additiv): Wird ein Plan beantragt (.../request,
     MCP request_deploy, auch die Freigabe in der PWA beantragt zuerst), werden alle älteren offenen Pläne (planned, requested) desselben
     Ziels `superseded` mit `supersededBy` (der neue Plan); ihr Inhalt wird verworfen. Die Antwort von .../request nennt sie in `replaced`.
@@ -266,7 +270,7 @@ paths:
         '401': {description: Keine Personen-Sitzung}
         '403': {description: Nur lesen am Projekt}
         '404': {description: Ziel unbekannt oder nicht sichtbar}
-        '409': {description: 'deploy_plan_limit, deploy_planning_busy'}
+        '409': {description: 'deploy_planning_busy'}
   /v1/deploy-plans/{planID}:
     parameters: [{name: planID, in: path, required: true, schema: {type: string, format: uuid}}]
     get:
@@ -305,9 +309,9 @@ paths:
     post:
       summary: Rückweg des letzten schreibenden Laufs planen (Person, edit); schreibt nichts
       responses:
-        '200': {description: 'Ergebnis; ok=false mit Fehlercode der Verbindung. Ein neuer Rückweg ersetzt den früher geplanten desselben Laufs (nicht einen beantragten).', content: {application/json: {schema: {$ref: '#/components/schemas/DeployPlanResult'}}}}
+        '200': {description: 'Ergebnis; ok=false mit Fehlercode der Verbindung. Ein neuer Rückweg ersetzt wie jeder Plan die nur geplanten Pläne des Ziels (superseded, 1.22.0), nicht einen beantragten.', content: {application/json: {schema: {$ref: '#/components/schemas/DeployPlanResult'}}}}
         '400': {description: 'deploy_prod_unencrypted, deploy_plan_too_large'}
-        '409': {description: 'deploy_rollback_not_latest, deploy_backup_missing, deploy_plan_stale, deploy_plan_limit, deploy_target_busy, deploy_planning_busy'}
+        '409': {description: 'deploy_rollback_not_latest, deploy_backup_missing, deploy_plan_stale, deploy_target_busy, deploy_planning_busy'}
   /v1/projects/{id}/deploy-targets:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     get:

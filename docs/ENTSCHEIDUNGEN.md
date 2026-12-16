@@ -274,7 +274,7 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 
 - Entscheidung:
   - Wird ein Deploy-Plan beantragt (REST `.../request`, MCP `request_deploy`, auch die Freigabe in der PWA beantragt zuerst), werden alle älteren offenen Pläne desselben Ziels `superseded` mit `supersededBy`. Ihr Inhalt wird verworfen; Freigeben antwortet `deploy_plan_superseded`. Später angelegte Pläne bleiben. Kein eigenes Werkzeug zum Zurückziehen: Die Antwort nennt die überholten in `replaced`.
-  - Überholt wird beim Beantragen, nicht beim Planen: Ein Entwurf, den eine Person in der PWA gerade ansieht, oder ein Probeplan eines Agenten verdrängt keinen wartenden Vorschlag.
+  - Ersetzt am 16.12. (Karte 378144D4, siehe unten): Schon ein neuer Plan ersetzt die älteren nur geplanten.
   - Sperren mit Stand aus GitHub prüfen den Git-Verlauf statt nur den letzten Upload: Die Blob-ID des Serverinhalts (roh, LF, CRLF) wird im Verlauf der Datei im geplanten Commit gesucht (`commits?path` und `contents?ref`, je Datei die letzten 10 Fassungen, höchstens 60 Abfragen je Plan oder Abgleich). Treffer = bekannter alter Stand, Grund `older`, keine Sperre. Ohne Treffer, bei GitHub-Fehlern oder über der Grenze bleibt die Sperre (vorsichtig).
   - Gepullt, aber nur in einem Branch, sperrt weiter; erst gemergt (im Verlauf des hochgeladenen Commits) ist der Stand bekannt.
   - Die PWA erklärt `server_changed` in drei Sätzen (was, geht es verloren, Empfehlung) und bietet am Plan „Unterschied ansehen“ (vorhandenes Diff-Panel) und „Als Pull Request holen“ (vorhandener Holen-Weg). Keine zweite Diff- oder Holen-Logik.
@@ -854,6 +854,15 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - „Recovery-Code“ heißt für Menschen überall „Wiederherstellungscode“ (PWA, Mail, Server-Einstellungen). Technische Namen (API, Env, Datenbank) bleiben.
 - Grund: Lino hat die Skizze angenommen („klein anfangen mit Knöpfen und Texten“); ein Begriff je Sache.
 - Offen: Die Apple-App sagt noch „Für mich“ und „Weitergeben“.
+
+## Neuer Plan ersetzt ältere geplante, beantragte erst beim nächsten Beantragen (16.12.2026, Karte 378144D4)
+
+- Entscheidung:
+  - Schon das Anlegen eines Plans (PWA, `plan_deploy`, `plan_deploy_rollback`) setzt ältere Pläne desselben Ziels, die nur `planned` sind, auf `superseded` mit `supersededBy`.
+  - Ein beantragter Plan bleibt stehen, bis ein anderer beantragt wird (Regel aus 6D52838B unverändert). Ein Probeplan verdrängt also keinen wartenden Vorschlag.
+  - Damit warten höchstens ein beantragter und ein geplanter Plan je Ziel. Die Grenze von zehn wartenden Plänen (`deploy_plan_limit`) und der eigene Weg, ältere Rückwege auf `rejected` zu setzen, sind entfallen.
+  - Bewusst in Kauf genommen: Ein Entwurf, den eine Person in der PWA gerade ansieht, kann durch einen neueren Plan überholt werden; Freigeben antwortet dann `deploy_plan_superseded`.
+- Grund: Für WH26 Test standen fünf geplante Pläne gleichzeitig offen, nur der neueste galt, und ein Agent konnte die anderen nicht zurückziehen. Brain-Entscheidung (Variante B) auf die Rückfrage zum Widerspruch mit dem Stand vom 05.12.
 
 ## Telefon: eine Stelle bricht die laufende Antwort ab (16.12.2026, Karte BE3D7421)
 - Entscheidung: `response.cancel` geht nur über `RealtimeConversation.cancelAnswer`. Sie setzt immer auch die Fortsetzung nach einem Werkzeugaufruf zurück; die Aufrufer unterscheiden sich nur darin, welche wartenden Server-Sätze sie verwerfen (Knöpfe, „Stopp“, Verbindungsabbruch: alle; Dazwischenreden: Hinweise, Grenze und Auflegen bleiben; abgelehnte Aktion: keine).

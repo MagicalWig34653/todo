@@ -14,8 +14,6 @@ enum DeployUploadLimits {
     static let maxContent = 16 * 1024 * 1024
     /// Server files one run may have to back up.
     static let maxBackup = 64 * 1024 * 1024
-    /// Plans of a target that still wait (planned or requested): bounds what a caller can store.
-    static let maxOpenPlans = 10
     /// Plans of a target that never ran (rejected, expired, stopped before writing) kept for the history.
     static let keptClosed = 20
     /// Plans a process reads from servers at the same time (each holds up to `DeployLimits.maxReadTotal` in memory).

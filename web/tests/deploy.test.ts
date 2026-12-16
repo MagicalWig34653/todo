@@ -234,7 +234,7 @@ describe('deploy upload plans', () => {
 	});
 
 	it('has a text for every reason a person can meet when deciding', () => {
-		const codes = ['blocked', 'stale', 'expired', 'decided', 'not_requested', 'limit', 'too_large'].map((c) => `deploy_plan_${c}`);
+		const codes = ['blocked', 'stale', 'expired', 'decided', 'not_requested', 'too_large'].map((c) => `deploy_plan_${c}`);
 		codes.push('deploy_target_busy', 'deploy_prod_confirm_required', 'deploy_prod_unencrypted', 'deploy_rollback_not_latest', 'deploy_backup_missing', 'deploy_interrupted', 'deploy_verify_failed', 'deploy_symlink_in_path', 'deploy_content_unreadable', 'deploy_failed');
 		for (const code of codes) expect(deployErrorText(code), code).not.toBe(deployErrorText('something_else'));
 	});
