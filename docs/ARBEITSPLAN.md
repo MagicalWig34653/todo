@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 16.12.2026 – Telefon, Dazwischenreden kürzt den Verlauf (`A7BD2F61`, f-f181c2b9)
+
+- Stand: `conversation.item.truncate` im `RealtimeProxy`, Tests und Doku auf `t3/realtime-proxy-truncate-dazwischenreden` (STATUS 16.12.).
+- Nächstes: PR, CI, Merge. Kein Deploy.
+
 ## Checkpoint 16.12.2026 – Stimm-Einstellungen (`1D81916E`, f-208958ab)
 
 - Stand: Register, Server, PWA, Doku und Tests auf `t3/auftrag-f-208958ab` (STATUS 16.12.).
