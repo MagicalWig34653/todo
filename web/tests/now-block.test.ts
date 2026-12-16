@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createApi, type NowActive, type NowBlock, type NowDone, type NowWaiting, type OverviewNow, type OverviewProject } from '../src/lib/api';
 import {
-	NOW_DONE_LIMIT, blockOf, cleanBlock, dueInfo, durationText, isEmptyNow, isEndedText, isQuiet, lifeSignText, nowEntry, nowEntryLabel, projectStats, recentDone, serverClock,
+	NOW_DONE_LIMIT, blockOf, cleanBlock, dueInfo, durationText, isEmptyNow, isEndedText, isQuiet, lifeSignText, nowEntry, nowEntryLabel, nowEntryWaitingLabel, projectStats, recentDone, serverClock,
 	showEmptyPage, sinceText, visibleSessions, waitingCard
 } from '../src/lib/now';
 import { attentionCount } from '../src/lib/commandCenter';
@@ -180,9 +180,22 @@ describe('nowEntry (shortcut from the start page)', () => {
 	});
 	it('labels running entries, singular and zero', () => {
 		expect(nowEntryLabel({ running: null, waiting: null })).toBe('');
-		expect(nowEntryLabel({ running: 0, waiting: 0 })).toBe('nichts läuft');
-		expect(nowEntryLabel({ running: 1, waiting: 0 })).toBe('1 läuft');
-		expect(nowEntryLabel({ running: 3, waiting: 0 })).toBe('3 laufen');
+		expect(nowEntryLabel({ running: 0, waiting: 0 })).toBe('Gerade arbeitet kein Agent');
+		expect(nowEntryLabel({ running: 1, waiting: 0 })).toBe('1 läuft gerade');
+		expect(nowEntryLabel({ running: 3, waiting: 0 })).toBe('3 laufen gerade');
+	});
+	it('names what waits: questions, reviews, or both as "Dinge"', () => {
+		const b = block({ counts: { running: 0, waiting: 0, recentlyDone: 0, silent: 0 } });
+		const label = (s: Parameters<typeof nowEntry>[1]) => nowEntryWaitingLabel(nowEntry(b, s));
+		expect(label({ concerningQuestions: 0, concerningReviews: 0 })).toBe('');
+		expect(label({ concerningQuestions: 1, concerningReviews: 0 })).toBe('1 Frage wartet auf dich');
+		expect(label({ concerningQuestions: 3, concerningReviews: 0 })).toBe('3 Fragen warten auf dich');
+		expect(label({ concerningQuestions: 0, concerningReviews: 1 })).toBe('1 Review wartet auf dich');
+		expect(label({ concerningQuestions: 0, concerningReviews: 2 })).toBe('2 Reviews warten auf dich');
+		expect(label({ concerningQuestions: 1, concerningReviews: 2 })).toBe('3 Dinge warten auf dich');
+		expect(label({ concerningQuestions: 0, concerningReviews: 0, pendingRoleRequests: 1 })).toBe('1 Anfrage wartet auf dich');
+		// Without the summary (older server) only the total is known.
+		expect(nowEntryWaitingLabel(nowEntry(block({ counts: { running: 0, waiting: 2, recentlyDone: 0, silent: 0 } })))).toBe('2 Dinge warten auf dich');
 	});
 });
 

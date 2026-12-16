@@ -19,8 +19,9 @@
 		class?: string;
 	}
 	let { items, onpick, disabled = false, size = 'default', label, testid, class: className = '' }: Props = $props();
+	// Big and across the width (card 5F92BD16): the choices share the row equally; long ones get a row of their own.
 	const fit = $derived(
-		size === 'sm' ? 'h-auto min-h-8 max-w-full min-w-0 py-1 text-left [overflow-wrap:anywhere] whitespace-normal' : 'h-auto min-h-9 max-w-full min-w-0 py-1.5 text-left [overflow-wrap:anywhere] whitespace-normal'
+		[size === 'sm' ? 'text-sm' : '', 'h-auto min-h-12 max-w-full min-w-0 flex-[1_1_8rem] justify-center py-2 text-center [overflow-wrap:anywhere] whitespace-normal'].join(' ')
 	);
 </script>
 

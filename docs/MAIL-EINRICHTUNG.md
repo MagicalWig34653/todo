@@ -2,9 +2,9 @@
 
 Optional und standardmäßig aus. Entscheidung und Hintergründe: [ADR 0024](adr/0024-mailversand.md), API: `contracts/mail.yaml`. **Alternativ in der PWA:** Admins können alle Mail-Einstellungen samt Passwort auch unter Einstellungen > Verwaltung > Server > E-Mail ändern und testen, solange die Variablen hier nicht gesetzt sind (Umgebung hat Vorrang und sperrt; ADR 0025, `docs/KONFIGURATION.md`).
 
-**Wofür der Server Mail sendet:** (1) Bestätigung einer E-Mail-Adresse (Double-Opt-In), (2) Test-Mail an die eigene bestätigte Adresse, (3) auf Wunsch des Admins der Recovery-Code eines Kontos. Mails enthalten nie Aufgabentitel oder Projektnamen. Keine Zusammenfassungen, keine Benachrichtigungsmails (noch nicht gebaut).
+**Wofür der Server Mail sendet:** (1) Bestätigung einer E-Mail-Adresse (Double-Opt-In), (2) Test-Mail an die eigene bestätigte Adresse, (3) auf Wunsch des Admins der Wiederherstellungscode eines Kontos. Mails enthalten nie Aufgabentitel oder Projektnamen. Keine Zusammenfassungen, keine Benachrichtigungsmails (noch nicht gebaut).
 
-> **Wichtig zu Recovery per Mail:** E-Mail ist kein sicherer Kanal. Wer die Mail des Recovery-Codes lesen kann, kann das Konto übernehmen. Deshalb gilt der Code nur eine Stunde, ist einmalig, wird nach dem Versand aus der Warteschlange gelöscht und geht nur an eine **bestätigte** Adresse. Wer das Risiko nicht will, lässt `sendEmail` aus und gibt den Code wie bisher persönlich weiter.
+> **Wichtig zu Recovery per Mail:** E-Mail ist kein sicherer Kanal. Wer die Mail des Wiederherstellungscodes lesen kann, kann das Konto übernehmen. Deshalb gilt der Code nur eine Stunde, ist einmalig, wird nach dem Versand aus der Warteschlange gelöscht und geht nur an eine **bestätigte** Adresse. Wer das Risiko nicht will, lässt `sendEmail` aus und gibt den Code wie bisher persönlich weiter.
 
 ## 1. SMTP-Zugang besorgen
 
@@ -74,10 +74,10 @@ Das Passwort steht nie im Log und nie in einer API-Antwort. Fehler werden nur al
 - `GET /v1/admin/health` (nur Administratoren, nicht mehr anonym über `/health/ready`) enthält informativ `"mail": {"enabled": true}`. Das beeinflusst den Status nie.
 - **Test-Mail:** In der PWA unter *Konto > Allgemein > E-Mail* die Adresse eintragen, **Bestätigungsmail senden**, den Link in der Mail öffnen (24 Stunden gültig, einmalig). Danach erscheint **Test-Mail senden**. Der Server-Status („Der Server kann E-Mails senden“ oder „nicht aktiviert“) und die letzte Mail mit Ergebnis (gesendet, fehlgeschlagen + Fehlerklasse) stehen auf derselben Karte. Der Versand läuft über die Warteschlange und dauert wenige bis etwa 15 Sekunden.
 
-## 4. Recovery-Code per Mail
+## 4. Wiederherstellungscode per Mail
 
 1. Das Konto, das den Code braucht, hinterlegt und bestätigt seine Adresse (Schritt 3).
-2. Als Admin: *Konto > Verwaltung > Recovery-Code ausstellen*, Konto-ID eintragen, Haken **Zusätzlich per E-Mail senden** setzen. Der Code wird wie bisher einmalig angezeigt; zusätzlich steht darunter, ob eine Mail unterwegs ist (`queued`), das Konto keine bestätigte Adresse hat oder der Versand nicht aktiv ist. Es geht nie eine Mail an unbestätigte Adressen.
+2. Als Admin: *Konto > Verwaltung > Wiederherstellungscode ausstellen*, Konto-ID eintragen, Haken **Zusätzlich per E-Mail senden** setzen. Der Code wird wie bisher einmalig angezeigt; zusätzlich steht darunter, ob eine Mail unterwegs ist (`queued`), das Konto keine bestätigte Adresse hat oder der Versand nicht aktiv ist. Es geht nie eine Mail an unbestätigte Adressen.
 3. Die Mail enthält den Code im Klartext und einen Link (`…/recover#code=…`), der das Eingabefeld ausfüllt; der Code im Fragment gelangt nicht in Server-Logs. Der Link löst den Code **nicht** allein ein, die Person muss den Passkey selbst anlegen.
 4. Gültigkeit eine Stunde, einmalig; eine neue Ausstellung macht ältere Mails wirkungslos (der Server verschickt sie dann nicht mehr).
 
@@ -98,6 +98,6 @@ Landen Mails im Spam: SPF-, DKIM- und DMARC-Einträge der Absenderdomain beim An
 ## 6. Datenschutz
 
 - Adressen sind eindeutig je Konto und werden nie an andere Konten ausgegeben. Die Antwort auf „Adresse hinterlegen“ ist immer gleich, auch wenn die Adresse schon vergeben ist (keine Konto-Aufzählung; an die vergebene Adresse geht keine Mail).
-- Bestätigungslinks und Recovery-Codes stehen nur bis zum Versand (oder Ablauf) in der Warteschlange und werden danach geleert. Erledigte Zeilen verschwinden nach 3 Tagen.
-- Mail-Server des Anbieters sehen Absender, Empfänger und Inhalt (inklusive Recovery-Code, falls genutzt).
+- Bestätigungslinks und Wiederherstellungscodes stehen nur bis zum Versand (oder Ablauf) in der Warteschlange und werden danach geleert. Erledigte Zeilen verschwinden nach 3 Tagen.
+- Mail-Server des Anbieters sehen Absender, Empfänger und Inhalt (inklusive Wiederherstellungscode, falls genutzt).
 - Adresse entfernen: *Konto > E-Mail > Adresse entfernen*.

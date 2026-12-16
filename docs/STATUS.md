@@ -13,6 +13,13 @@
 - Status am Handy unter, am Computer direkt hinter dem Titel; Hinweis auf den Eingang im leeren „Heute“; „Aufgaben“ in der Projektspalte; aktiver Menüpunkt im Dunkeln kräftiger.
 - Belege: `web/e2e/list-polish.spec.ts` vorher rot (alle fünf), danach 7/7 grün.
 
+## 16.12.2026: PWA, Rückfrage-Karte und Anmelden in klaren Worten (Karte `5F92BD16`, f-1c809bb0; kein Deploy)
+
+- Antwortknöpfe mindestens 48 px hoch und über die Breite; „Für dich“ höchstens 720 px; Statuszeile „Gerade arbeitet kein Agent · 1 Frage wartet auf dich“; „Nur an mich / Ganzes Team“, „Jemand anderem geben“.
+- Anmelden: Erklärzeile, größerer Passkey-Knopf, „Mit Wiederherstellungscode anmelden“; auch Server-Texte sagen „Wiederherstellungscode“ (`docs/ENTSCHEIDUNGEN.md`).
+- Belege: `web/e2e/pwa-verstaendlich.spec.ts` gegen den alten Stand rot, jetzt 6 grün; vitest 1463; betroffene E2E grün (bei 200 % Schrift fand `question-overflow` den zu breiten Weitergabe-Knopf, behoben).
+- Offen: Die Apple-App sagt noch „Für mich“ und „Weitergeben“.
+
 ## 16.12.2026: Nachtruhe für Anrufe je Konto, Server und PWA (Karte `A9A5A6F2`, f-4cfe5e97; kein Deploy)
 
 - `GET`/`PUT /v1/me/call-settings` (`contracts/calls.yaml` 1.3.0), nur Personensitzung, kein MCP-Werkzeug; Standard 22:00 bis 07:00 Berlin; additive Tabelle `call_settings` (Migration nötig). Gilt für `start_call` über REST und MCP.
