@@ -173,7 +173,7 @@ Das Monatslimit gibt man in der PWA in **Euro** ein („5“ oder „12,50“). 
 | `TODO_TTS_EUR_PER_USD` | nein | 0.92 | fester Kurs |
 | `TODO_OPENAI_BASE_URL` | nein | https://api.openai.com | nur HTTPS oder Loopback (Tests) |
 
-Gespräche „Fragen klären“ (T2, `contracts/voice.yaml` 1.6.0) nutzen denselben Schlüssel, denselben Zähler und dasselbe Monatslimit je Person (Freigabe „Sprache nutzen“ kann ein eigenes Limit je Person setzen). Weg OpenAI: der Server öffnet `wss://…/v1/realtime` selbst. Optionale Werte, nur bei Bedarf in `stack.openai.yaml` ergänzen:
+Gespräche „Fragen klären“ (T2, `contracts/voice.yaml` 1.6.0) nutzen denselben Schlüssel, denselben Zähler und dasselbe Monatslimit je Person (Freigabe „Sprache nutzen“ kann ein eigenes Limit je Person setzen). Weg OpenAI: der Server öffnet `wss://…/v1/realtime` selbst. Optionale Werte, nur per Umgebung; Swarm: in `.env` setzen (`deploy/swarm/settings.sh --set TODO_REALTIME_MODEL …`), `stack.openai.yaml` reicht sie durch, danach ausrollen. Leer: Standard. `TODO_REALTIME_VOICE` ist die Stimme am Telefon, die PWA-Einstellung „OpenAI-Stimme“ gilt nur fürs Vorlesen.
 
 | Variable | Standard | Bedeutung |
 |---|---|---|
@@ -185,7 +185,7 @@ Gespräche „Fragen klären“ (T2, `contracts/voice.yaml` 1.6.0) nutzen densel
 
 Kurs wie `TODO_TTS_EUR_PER_USD`. Ein ungültiger Realtime-Wert: Standardwerte, Fehler im Log. Preise sind Recherche (Konzept A14), nicht nachgemessen.
 
-Ein ungültiger Wert in der Umgebung schaltet die OpenAI-Stimme ab (Fehler im Log). Swarm: `OPENAI_TTS_ENABLED=true` in `.env` bindet `stack.openai.yaml` ein; die Datei reicht Schlüssel, Grenze, Modell und Stimme durch, Preis, Kurs und Basis-URL bei Bedarf dort ergänzen. Secret anlegen:
+Ein ungültiger Wert in der Umgebung schaltet die OpenAI-Stimme ab (Fehler im Log). Swarm: `OPENAI_TTS_ENABLED=true` in `.env` bindet `stack.openai.yaml` ein; die Datei reicht Schlüssel, Grenze, Modell, Stimme und die `TODO_REALTIME_*`-Werte durch; Vorlese-Preis, Kurs und Basis-URL bei Bedarf dort ergänzen. Secret anlegen:
 ```sh
 read -rs KEY && printf '%s' "$KEY" | docker secret create todo_openai_key - && unset KEY
 ```
