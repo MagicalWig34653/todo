@@ -181,6 +181,23 @@ test('a second account keeps its own defaults', async ({ browser }) => {
 	expect(await serverState()).toMatchObject({ quietStart: '21:00', quietEnd: '08:00' });
 });
 
+test('while loading, the fields are already there but locked', async () => {
+	let release = () => {};
+	const held = new Promise<void>((resolve) => (release = resolve));
+	await page.route('**/v1/me/call-settings', async (r) => {
+		await held;
+		await r.continue();
+	});
+	await page.goto('/settings/data');
+	await expect(start()).toBeDisabled();
+	await expect(save()).toBeDisabled();
+	await shot('laden');
+	release();
+	await expect(start()).toHaveValue('21:00');
+	await expect(save()).toBeEnabled();
+	await page.unrouteAll({ behavior: 'wait' });
+});
+
 test('a failed load says so and can be retried', async () => {
 	await page.route('**/v1/me/call-settings', (r) => r.fulfill({ status: 500, json: { reason: 'internal' } }));
 	await page.goto('/settings/data');
