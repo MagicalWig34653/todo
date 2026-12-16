@@ -1,5 +1,11 @@
 # Status
 
+## 16.12.2026: Doku zu Chat und Assistent (Karte `870093AB`, f-1fce4058; nur Doku, kein Deploy)
+
+- Neues Kapitel „Chat und Assistent“ in `docs/BERECHTIGUNGEN.md`, Abschnitt „Kartentexte gehen an Anthropic“ in `docs/PWA-DATENSCHUTZ.md`, jede Aussage am Code geprüft (Runner-Schalter in `todo-apple`).
+- Abweichung von Konzept §10.8: „Konto sperren und anonymisieren“ löscht Assistenten-Gespräche nicht (`AccountLock.wipe`); nur das Löschen des Kontos. So dokumentiert, Code unverändert.
+- Gespeicherte Antworten bleiben nach Rechteentzug im Gespräch und gehen bei Folgefragen als Verlauf mit. So dokumentiert, Code unverändert.
+
 ## 16.12.2026: Telefon, nach dem Dazwischenreden nur das Gehörte (Karte `A7BD2F61`, f-f181c2b9; PR #196, `574c63c5`, CI auf `main` grün; kein Deploy)
 
 - `RealtimeProxy.dropVoice`: Überall, wo das Telefon die Wiedergabe verwirft (Dazwischenreden auch in Z2, Knöpfe, „Stopp“, Klasse C), geht an OpenAI `conversation.item.truncate` mit der ungefähr gehörten Länge je noch nicht zu Ende gehörter Antwort. Späte Tonstücke der gekürzten Antwort gehen nicht mehr ans Telefon. Kein Vertragswechsel.
