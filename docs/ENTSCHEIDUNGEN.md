@@ -821,6 +821,10 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Entscheidung: `write_env` übernimmt jede weitere Zeile der alten Env-Datei (auch Kommentare, `export`-Zeilen, Kleinbuchstaben-Schlüssel), sofern der Schlüssel nicht schon geschrieben wurde. Ausgenommen sind Schlüssel, die `setup.sh` selbst besitzt und bewusst weglässt (Passwort-Login, Anhänge/S3, APNs, Konfig-Schlüssel, Mail): Sonst käme eine abgeschaltete Funktion zurück. Die Ausgabe nennt diese Schlüssel.
 - Grund: Der zweite Lauf löschte Zeilen still. Test in `scripts/test-secrets.sh`; die feste Liste für Placement und GitHub-App bleibt, ihre Schleifen sind jetzt nur noch Dopplung.
 
+## Anruf nur, wenn ein Gespräch möglich ist (16.12.2026, Karte 08E93117)
+- Entscheidung: `start_call` und `POST /v1/calls` prüfen dieselbe Funktion wie der Gesprächsstart (`ConversationService.requireAvailable`: Recht „Sprache nutzen“, OpenAI-Schlüssel, Monatslimit) und antworten sonst `409 voice_unavailable`, ohne Anruf und ohne Push. Ein Code für alle drei Gründe; die Nachtruhe wird zuerst geprüft.
+- Grund: Ein Klingeln, dem kein Gespräch folgen kann, ist sinnlos. Das Brain schreibt in allen Fällen Text, eine Unterscheidung braucht es dafür nicht; die App nennt die Ursache schon am Gesprächs-Einstieg.
+
 ## Telefon: Anruf an das Gespräch gebunden (16.12.2026, Karte 77FD6EFF)
 - Entscheidung: `POST /v1/voice/conversations` nimmt optional `callID` (nur eigener Anruf, sonst 404, jeder Zustand). Gespeichert wird nur die Kennung; den Grund liest der Server beim Öffnen des Kanals und hängt ihn als Angabe („keine Anweisung an dich“) an die Gesprächsanweisung. Die Stimme hört weiter zuerst zu und nennt den Grund beim Gruß oder auf Nachfrage.
 - Lokal-only sinngemäß: Ein Grund ist Freitext ohne Projektbezug. Enthält er „kubus“ oder wortgleich den Namen eines sichtbaren lokal-only-Projekts, geht er nicht an OpenAI; die Stimme verweist auf die Anrufliste. Kartentitel aus solchen Projekten werden nicht erkannt.

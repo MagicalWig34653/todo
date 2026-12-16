@@ -159,6 +159,7 @@ struct CallService: Sendable {
     let settings: APNsConfig
     let sender: APNsSender?
     let quietHours: QuietHours
+    let speech: SpeechConfig
 
     // MARK: VoIP devices
 
@@ -202,11 +203,15 @@ struct CallService: Sendable {
 
     /// Records the call and rings every active VoIP device of the account once (no retry: a late ring is useless).
     /// Nothing delivered (no device, push off, all tokens rejected) = `missed` at once, so the caller falls back to text.
-    /// During quiet hours nothing rings and nothing is logged (409 `quiet_hours`): the caller writes text instead.
+    /// During quiet hours nothing rings and nothing is logged (409 `quiet_hours`): the caller writes text instead. The same
+    /// holds when the person could not start the conversation at all (409 `voice_unavailable`).
     func start(_ body: StartCallRequest) async throws -> Call {
         let reason = try LiveSessionService.clean(body.reason, max: Self.maxReason, reason: "invalid_reason").map(Self.flat)
         let name = try LiveSessionService.clean(body.callerName, max: Self.maxCallerName, reason: "invalid_caller_name").map(Self.flat)
         guard !quietHours.isActive else { throw Abort(.conflict, reason: "quiet_hours") }
+        do { try await ConversationService.requireAvailable(user, config: speech, db: db) }
+        catch is ConversationService.NotAllowed { throw Abort(.conflict, reason: "voice_unavailable") }
+        catch is ConversationService.NoRoute { throw Abort(.conflict, reason: "voice_unavailable") }
         let userID = try user.requireID(), now = Date()
         let call = Call()
         call.calleeID = userID; call.callerName = name ?? Self.defaultCallerName; call.reason = reason
@@ -298,7 +303,7 @@ struct CallController: RouteCollection {
 
     static func service(_ req: Request) async throws -> CallService {
         CallService(user: try await req.requireUser(), db: req.db, settings: req.application.settings.apns, sender: req.application.apnsSender,
-                    quietHours: req.application.callQuietHours)
+                    quietHours: req.application.callQuietHours, speech: req.application.speechConfig)
     }
 
     @Sendable func register(_ req: Request) async throws -> Response {
