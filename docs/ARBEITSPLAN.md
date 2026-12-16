@@ -7,13 +7,13 @@
 
 ## Checkpoint 16.12.2026 – Monatslimit in Euro (`1D81916E`, Nachforderung f-208958ab)
 
-- Stand: Euro-Anzeige und „Monatslimit“ auf `t3/auftrag-f-208958ab-euro` (STATUS 16.12.).
-- Nächstes: PR, CI, Merge, neue Bilder an die Karte. Kein Deploy.
+- Stand: auf `main` (PR #198, `a2d66435`), CI und E2E grün, Bilder an der Karte (STATUS 16.12.).
+- Nächstes: Abnahme. Wackliger Test `overview-filter` als Karte `C611B0B3`. Kein Deploy.
 
 ## Checkpoint 16.12.2026 – Stimm-Einstellungen (`1D81916E`, f-208958ab)
 
-- Stand: Register, Server, PWA, Doku und Tests auf `t3/auftrag-f-208958ab` (STATUS 16.12.).
-- Nächstes: PR, CI, Merge, Bild an die Karte. Kein Deploy.
+- Stand: auf `main` (PR #195, `cef5317c`); Nachforderung siehe Checkpoint oben.
+- Nächstes: nichts offen. Kein Deploy.
 
 ## Checkpoint 15.12.2026 – Lease der Hintergrund-Worker (`B0DC63E7`, f-a3a0f2fe)
 
