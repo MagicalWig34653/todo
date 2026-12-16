@@ -7,6 +7,12 @@
 - Tests: `web/e2e/voice-settings.spec.ts` (zuerst rot: Seite fehlte), `VoiceSettingsTests` (5, zuerst rot).
 - Offen: Realtime-Modell und -Stimme der Telefon-Gespräche bleiben Umgebung.
 
+## Geschlossene Server-PRs sperren den Upload nicht mehr still (15.12.2026, Karte DE32C0E7)
+
+- Ursache: Lese-Token ohne `pull_requests: read`, jeder geholte PR galt für immer als offen.
+- Übernommen: Datei ist frei, Plan und Vergleich nennen „Übernommen in #N“. Geschlossen ohne Übernahme: Sperre mit Hinweis. Offen: sperrt weiter, auch bei CRLF.
+- Nur Server und PWA; wirkt erst nach Server-Deploy (Lino). Die Mac-/iPhone-App zeigt die neuen Hinweise nicht an.
+
 ## 15.12.2026: Lease der Hintergrund-Worker nur einmal (Karte `B0DC63E7`, f-a3a0f2fe; Branch `t3/todolino-auftrag-b0dc63e7`; kein Deploy)
 
 - `Maintenance/MaintenanceLease` ersetzt die vier Kopien von `acquire`/`renew`/`finish`/`databaseNow` (Webhook, Mail, Push, Cleanup). Verhalten unverändert, keine Migration, keine UI.

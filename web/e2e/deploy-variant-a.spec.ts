@@ -450,6 +450,28 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 		await expect(card.getByTestId('deploy-plan-repropose')).toBeVisible();
 		await capture('verlauf-pr-offen');
 
+		// Card DE32C0E7: closed without merging, the old proposal says so instead of naming a request nobody can merge.
+		execFileSync('git', ['-C', bare, 'update-ref', 'refs/closed/2', 'main']);
+		await page.reload();
+		await view.getByRole('button', { name: 'Verlauf', exact: true }).click();
+		await expect(card.getByTestId('deploy-plan-inpr')).toHaveCount(0);
+		await expect(card.getByTestId('deploy-plan-closed-pr')).toContainText('Pull Request #2 wurde geschlossen');
+		await capture('verlauf-pr-geschlossen');
+		execFileSync('git', ['-C', bare, 'update-ref', '-d', 'refs/closed/2']);
+
+		// Look only (the decision itself is tested against the server in DeployProposalTests): the hint on a taken-over file.
+		await page.route('**/v1/deploy-targets/*/plans*', async (route) => {
+			const response = await route.fetch();
+			const body = await response.json();
+			for (const plan of body.items) for (const file of plan.files) file.takenOverIn = 3;
+			await route.fulfill({ response, json: body });
+		});
+		await page.reload();
+		await view.getByRole('button', { name: 'Verlauf', exact: true }).click();
+		await expect(card.getByTestId('deploy-taken-over').first()).toHaveText('Übernommen in #3');
+		await capture('verlauf-uebernommen');
+		await page.unroute('**/v1/deploy-targets/*/plans*');
+
 		// Pull request #2 is really merged into main (abnahme f-84961703 R3, N1): the request branch goes into main with a merge commit,
 		// and the feature branch "historie" has landed there too. The proposal came from "historie", the merge is only in main.
 		const merge = mkdtempSync(join(tmpdir(), 'merge-'));

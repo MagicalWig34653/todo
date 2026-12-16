@@ -170,7 +170,8 @@ check("pull on the checked commit", st == 200 and r.get("ok") is True and r.get(
       and {f["path"]: (f["encoding"], f["content"]) for f in r.get("files", [])}
       == {"css/app.css": ("utf-8", "a{color:red}\nb{}\n"), "neue seite.html": ("utf-8", "<p>@lino neu</p>\n")}, (st, r))
 tokens = [e for e in journal()[count:] if e["path"].endswith("/access_tokens")]
-check("reading asks for a token with contents: read only", tokens and all(e["permissions"] == {"contents": "read"} and e["repositories"] == ["kubus"] for e in tokens), tokens)
+# The state of a pulled request needs pull_requests: read (card DE32C0E7); nothing here asks to write.
+check("reading asks for read tokens only", tokens and all(e["permissions"] in ({"contents": "read"}, {"contents": "read", "pull_requests": "read"}) and e["repositories"] == ["kubus"] for e in tokens), tokens)
 check("reading wrote nothing to GitHub", refs() == snapshot and all(e["method"] == "GET" or e["path"].endswith("/access_tokens") for e in journal()[count:]), journal()[count:])
 
 st, r = http("POST", f"/v1/deploy-targets/{tid}/pull-request", {}, session)

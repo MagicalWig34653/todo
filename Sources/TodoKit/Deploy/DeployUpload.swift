@@ -47,6 +47,8 @@ struct DeployPlanFileDTO: Content {
     let reason: String
     let oldSize: Int?
     let newSize: Int?
+    /// Card DE32C0E7: the server change of a closed server pull request is in this state; the pull request that brought it (0: not known).
+    var takenOverIn: Int? = nil
 }
 
 struct DeployBlockerDTO: Content {
@@ -59,6 +61,8 @@ struct DeployBlockerDTO: Content {
     /// The pull request that already holds exactly this server state (abnahme f-84961703 R2, B1): merge it, then propose anew;
     /// pulling the same state again is refused (`deploy_pull_already_open`).
     var pullRequest: DeployPullRequestRef?
+    /// Card DE32C0E7: that pull request was closed without being merged and this plan does not hold its change.
+    var closedPullRequest: DeployPullRequestRef? = nil
 }
 
 struct DeployPlanDTO: Content {
@@ -224,10 +228,10 @@ struct DeployUploadService: Sendable {
             decidedAt: p.decidedAt, decidedBy: try await name(p.decidedBy, nil), finishedAt: p.finishedAt, expiresAt: p.expiresAt,
             overrideDrift: p.overrideDrift, summary: data.summary,
             files: data.items.map { DeployPlanFileDTO(path: $0.path, serverPath: $0.serverPath, action: $0.action, reason: $0.reason,
-                                                      oldSize: $0.baseSize, newSize: $0.newSize) },
+                                                      oldSize: $0.baseSize, newSize: $0.newSize, takenOverIn: $0.takenOverIn) },
             blockers: data.blockers.prefix(DeployUploadLimits.maxListed).map {
                 DeployBlockerDTO(path: $0.path, serverPath: $0.serverPath, reason: $0.reason, overridable: $0.overridable, serverModified: $0.serverModified,
-                                 pullRequest: pulled[$0.serverPath]) },
+                                 pullRequest: pulled.open[$0.serverPath], closedPullRequest: pulled.closed[$0.serverPath]) },
             findings: Array(data.findings.prefix(DeployUploadLimits.maxListed)),
             blocked: !data.blockers.isEmpty, overridable: !data.blockers.isEmpty && data.blockers.allSatisfy(\.overridable),
             written: data.written, code: p.code, healthStatus: data.healthStatus, failedHealthURL: label == nil ? data.failedHealthURL : nil,
@@ -239,18 +243,27 @@ struct DeployUploadService: Sendable {
         return out
     }
 
-    /// Server paths of an open locked plan whose observed server state was pulled into a pull request of the plan's repository
-    /// (same content hash as pulled). A converted line ending changes the hash; then the pull itself names the open request.
-    private func pulledBlockers(_ p: DeployPlan, _ data: DeployPlanData, projectID: UUID) async throws -> [String: DeployPullRequestRef] {
-        let paths = data.blockers.filter { $0.reason == "server_changed" }.map(\.serverPath)
-        guard ["planned", "requested"].contains(p.state), !paths.isEmpty, let repository = data.github?.repository else { return [:] }
-        let rows = try await DeployPulledFile.query(on: db).filter(\.$targetID == p.targetID).filter(\.$serverPath ~~ paths).all()
-        let matching = rows.filter { $0.repository.lowercased() == repository.lowercased() && data.observed[$0.serverPath] == $0.sha256 }
-        // Only a request that is still open is waiting: merged or closed ones no longer lock the way on (abnahme f-84961703 R3, N1).
-        let open = await targets.openPulls(Set(matching.map(\.number)), targetID: p.targetID, projectID: projectID, repository: repository)
-        var out: [String: DeployPullRequestRef] = [:]
-        for row in matching where open.contains(row.number) { out[row.serverPath] = DeployPullRequestRef(number: row.number, url: row.url) }
-        return out
+    /// Server paths of an open locked plan whose observed server state was pulled into a pull request of the plan's repository:
+    /// still open (waiting) or closed without being merged.
+    private func pulledBlockers(_ p: DeployPlan, _ data: DeployPlanData, projectID: UUID) async throws
+        -> (open: [String: DeployPullRequestRef], closed: [String: DeployPullRequestRef]) {
+        let changed = data.blockers.filter { $0.reason == "server_changed" }
+        guard ["planned", "requested"].contains(p.state), !changed.isEmpty, let repository = data.github?.repository else { return ([:], [:]) }
+        let rows = try await DeployPulledFile.query(on: db).filter(\.$targetID == p.targetID).filter(\.$serverPath ~~ changed.map(\.serverPath)).all()
+        let held = Dictionary(changed.map { ($0.serverPath, $0.pulledSha ?? data.observed[$0.serverPath]) }, uniquingKeysWith: { a, _ in a })
+        let matching = rows.filter { $0.repository.lowercased() == repository.lowercased() && held[$0.serverPath] == $0.sha256 }
+        // Only a request that is still open is waiting (abnahme f-84961703 R3, N1); a closed one is named as closed.
+        let states = await targets.pullStates(Set(matching.map(\.number)), projectID: projectID, repository: repository)
+        var waiting: [String: DeployPullRequestRef] = [:], closed: [String: DeployPullRequestRef] = [:]
+        for row in matching {
+            let ref = DeployPullRequestRef(number: row.number, url: row.url)
+            switch states[row.number] {
+            case "open": waiting[row.serverPath] = ref
+            case "closed": closed[row.serverPath] = ref   // merged: nothing to say, "Neu vorschlagen" is the way on
+            default: break
+            }
+        }
+        return (waiting, closed)
     }
 
     func get(_ id: UUID) async throws -> DeployPlanDTO {
@@ -455,12 +468,18 @@ struct DeployUploadService: Sendable {
             var out = DeployPlanner.upload(wanted: selected.files, last: checked, states: states, modified: modified, since: source?.committedAt)
             // Card 6D52838B: a locked file whose server content is a version from the history of the commit is known.
             if let source {
-                let known = await DeployHistory.known(DeployHistory.candidates(out.blockers, contents: onServer),
-                                                      client: source.client, commit: source.info.commit)
+                let locked = DeployHistory.candidates(out.blockers, contents: onServer)
+                var known = await DeployHistory.known(locked, client: source.client, commit: source.info.commit)
+                // Card DE32C0E7: a closed or merged server pull request whose change this commit holds locks nothing any more.
+                let pulled = await targets.pulledOutcome(try t.requireID(), projectID: t.projectID, repository: source.info.repository,
+                                                         commit: source.info.commit, uploaded: last, files: locked)
+                known.formUnion(pulled.takenIn.keys)
                 if !known.isEmpty {
                     out = DeployPlanner.upload(wanted: selected.files, last: checked, states: states, modified: modified,
                                                since: source.committedAt, inHistory: known)
                 }
+                for i in out.blockers.indices { out.blockers[i].pulledSha = pulled.held[out.blockers[i].serverPath] }
+                for i in out.items.indices { out.items[i].takenOverIn = pulled.takenIn[out.items[i].serverPath] }
             }
             if request.only != nil { out.manifest = last.filter { checked[$0.key] == nil }.merging(out.manifest) { _, new in new } }
             DeployPlanner.delete(deletes, states: states, rules: rules, into: &out)

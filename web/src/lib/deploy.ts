@@ -139,6 +139,7 @@ export interface CompareFile {
 	held?: string;
 	/** This server state already lies in this open pull request (card D784060E): no second fetch. */
 	pullRequest?: { number: number; url: string };
+	takenOverIn?: number;
 }
 
 export interface DeployCompareResult {
@@ -406,6 +407,8 @@ export interface DeployPlanFile {
 	reason: string;
 	oldSize?: number;
 	newSize?: number;
+	/** The change of a closed server pull request is in this state; the pull request that brought it (0: not known). */
+	takenOverIn?: number;
 }
 
 export interface DeployPlanBlocker {
@@ -418,6 +421,8 @@ export interface DeployPlanBlocker {
 	serverModified?: string;
 	/** `server_changed`: the open pull request that already holds exactly this server state (abnahme f-84961703 R2, B1). */
 	pullRequest?: { number: number; url: string };
+	/** `server_changed`: that pull request is closed and its change is not in this plan. */
+	closedPullRequest?: { number: number; url: string };
 }
 
 export type PulledRefs = Record<string, { number: number; url: string }>;

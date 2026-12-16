@@ -5,6 +5,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import DeployFileStatus from './DeployFileStatus.svelte';
 	import DeployLockBox from './DeployLockBox.svelte';
+	import DeployTakenOver from './DeployTakenOver.svelte';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 
@@ -99,6 +100,7 @@
 									<li class="min-w-0 px-3 py-2.5 text-sm" data-testid="deploy-plan-file">
 										<DeployFileStatus status={f.reason} />
 										<span class="font-medium [overflow-wrap:anywhere]">{f.serverPath}</span>
+										<DeployTakenOver number={f.takenOverIn} />
 										{#if f.reason === 'drift'}
 											<p class="text-muted-foreground mt-1 text-xs">{t('deploy.plans.reason.drift')}</p>
 										{/if}

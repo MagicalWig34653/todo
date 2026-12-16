@@ -133,6 +133,7 @@ class Handler(BaseHTTPRequestHandler):
         if len(parts) == 6 and parts[3] == "collaborators" and parts[5] == "permission":
             if parts[4] not in users: return self.answer(404, {"message": "Not Found"})
             return self.answer(200, {"permission": repo["permissions"].get(parts[4], "none"), "user": {"id": users[parts[4]], "login": parts[4]}})
+        if "/pulls" in url.path and "pull_requests" not in permissions: return self.answer(403, {"message": "Resource not accessible by integration"})
         if self.command != "GET" and permissions.get("contents") != "write": return self.answer(403, {"message": "Resource not accessible"})
         try:
             return self.answer(*api.git_route(repo["bare"], name, pulls.setdefault(name, []), self.command, rest, body, url.query))
