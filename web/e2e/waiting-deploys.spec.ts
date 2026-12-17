@@ -106,7 +106,7 @@ test('a waiting deploy shows up in Für dich, Überblick and Jetzt and in the co
 	const prodTarget = await makeTarget(ids.project, 'WH26 Live', 'prod', 'wh26-live');
 	const lockedTarget = await makeTarget(ids.project, 'WH26 Vorschau', 'test', 'wh26-vorschau');
 	ids.locked = await requestPlan(lockedTarget, { 'about.php': 'neue Fassung der Seite „Über uns“\n' }, 'Über-uns-Seite neu', ids.task);
-	ids.prod = await requestPlan(prodTarget, { 'kontakt.php': '<?php echo 1;\n', 'css/kontakt.css': 'form{}\n' }, 'Kontaktformular für die Live-Seite', ids.task);
+	ids.prod = await requestPlan(prodTarget, { 'kontakt.php': '<?php echo 1;\n', 'css/kontakt.css': 'form{}\n' }, 'Kontaktformular für die Live-Seite');
 	ids.test = await requestPlan(ids.testTarget, { 'kontakt.php': '<?php echo 1;\n', 'css/kontakt.css': 'form{}\n', 'danke.php': 'danke\n' }, 'Kontaktformular zum Ansehen', ids.task);
 
 	// The open page learns of the new requests without a reload.
@@ -119,6 +119,7 @@ test('a waiting deploy shows up in Für dich, Überblick and Jetzt and in the co
 	await expect(entry(ids.locked).getByTestId('waiting-approve')).toHaveCount(0);
 	const row = page.getByTestId('project-item').filter({ hasText: 'Kubus Website' });
 	await expect(row.locator('[data-part="deploy"]')).toContainText('3');
+	expect.soft(await page.evaluate(() => document.activeElement?.closest('[data-testid="waiting-deploys"]') ?? null)).toBeNull();
 
 	for (const [path, view, name] of [['/for-you', 'for-you', 'fuer-dich'], ['/overview', 'command-center', 'ueberblick'], ['/now', 'now-view', 'jetzt']] as const) {
 		await page.goto(path);
@@ -149,6 +150,11 @@ test('approving a test deploy asks once and writes the files onto the server', a
 	await expect(entry(ids.test).getByTestId('waiting-summary')).toContainText('WH26 Test (Test)');
 	await expect(entry(ids.test).getByTestId('waiting-summary')).toContainText('v1.4.0');
 	await expect(entry(ids.test).getByTestId('waiting-summary')).toContainText('3 Dateien hochladen');
+	const summary = entry(ids.test).getByTestId('waiting-summary');
+	await expect.soft(summary).toBeFocused({ timeout: 2000 });
+	await summary.getByTestId('waiting-cancel').click();
+	await expect.soft(entry(ids.test).getByTestId('waiting-approve')).toBeFocused({ timeout: 2000 });
+	await entry(ids.test).getByTestId('waiting-approve').click();
 	await shots('bestaetigen', () => entry(ids.test));
 	expect(await planState(ids.test)).toBe('requested');
 	// The answer is held back, so the running state can be looked at.
@@ -160,11 +166,13 @@ test('approving a test deploy asks once and writes the files onto the server', a
 	});
 	await entry(ids.test).getByTestId('waiting-go').click();
 	await expect(entry(ids.test).getByTestId('waiting-running')).toBeDisabled();
+	await expect.soft(entry(ids.test)).toBeFocused({ timeout: 2000 });
 	await shots('laeuft', () => entry(ids.test));
 	release();
 	await expect(entry(ids.test).getByTestId('waiting-result')).toHaveAttribute('data-result', 'done', { timeout: 60_000 });
 	await expect(entry(ids.test).getByTestId('waiting-result')).toContainText('3 Dateien geschrieben.');
 	await page.unroute('**/v1/deploy-plans/*/approve');
+	await expect.soft(entry(ids.test)).toBeFocused({ timeout: 2000 });
 	expect(onServer('wh26-test/kontakt.php')).toBe('<?php echo 1;\n');
 	expect(onServer('wh26-test/danke.php')).toBe('danke\n');
 	await shots('erfolg', () => entry(ids.test));
@@ -209,6 +217,21 @@ test('a prod deploy asks a second time; cancelling changes nothing', async () =>
 	await entry(ids.prod).getByTestId('waiting-approve').click();
 	await entry(ids.prod).getByTestId('waiting-go').click();
 	await expect(entry(ids.prod).getByTestId('waiting-prod')).toBeVisible();
+	const prodCancel = entry(ids.prod).getByTestId('waiting-prod').getByTestId('waiting-cancel');
+	await expect.soft(prodCancel).toBeFocused({ timeout: 2000 });
+	await page.setViewportSize({ width: 320, height: 700 });
+	await expect(entry(ids.prod).getByTestId('waiting-prod')).toBeVisible();
+	expect(await page.evaluate(() => document.documentElement.scrollWidth), '320 px with the prod question open').toBeLessThanOrEqual(320);
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await prodCancel.click();
+	await expect.soft(entry(ids.prod).getByTestId('waiting-approve')).toBeFocused({ timeout: 2000 });
+	await entry(ids.prod).getByTestId('waiting-reject').click();
+	await expect(entry(ids.prod).getByTestId('waiting-no-card')).toBeVisible();
+	await expect.soft(entry(ids.prod).getByTestId('waiting-reject-form').getByTestId('waiting-cancel')).toBeFocused({ timeout: 2000 });
+	await entry(ids.prod).getByTestId('waiting-reject-form').getByTestId('waiting-cancel').click();
+	await expect.soft(entry(ids.prod).getByTestId('waiting-reject')).toBeFocused({ timeout: 2000 });
+	await entry(ids.prod).getByTestId('waiting-approve').click();
+	await entry(ids.prod).getByTestId('waiting-go').click();
 	await expect(prodGo).toBeEnabled();
 	await shots('prod-rueckfrage', () => entry(ids.prod));
 	await entry(ids.prod).getByTestId('waiting-prod').getByTestId('waiting-cancel').click();
@@ -232,10 +255,15 @@ test('rejecting with a reason leaves a comment on the card and removes the entry
 	test.setTimeout(120_000);
 	await page.goto('/overview');
 	await entry(ids.locked).getByTestId('waiting-reject').click();
+	await expect.soft(entry(ids.locked).getByTestId('waiting-reason')).toBeFocused({ timeout: 2000 });
+	await entry(ids.locked).getByTestId('waiting-reject-form').getByTestId('waiting-cancel').click();
+	await expect.soft(entry(ids.locked).getByTestId('waiting-reject')).toBeFocused({ timeout: 2000 });
+	await entry(ids.locked).getByTestId('waiting-reject').click();
 	await entry(ids.locked).getByTestId('waiting-reason').fill('Die Texte auf „Über uns“ sind noch nicht freigegeben.');
 	await shots('ablehnen', () => entry(ids.locked));
 	await entry(ids.locked).getByTestId('waiting-reject-go').click();
 	await expect(entry(ids.locked).getByTestId('waiting-result')).toHaveAttribute('data-result', 'done');
+	await expect.soft(entry(ids.locked)).toBeFocused({ timeout: 2000 });
 	await entry(ids.locked).getByTestId('waiting-close').click();
 	await expect(entry(ids.locked)).toHaveCount(0);
 	expect(await planState(ids.locked)).not.toBe('requested');
