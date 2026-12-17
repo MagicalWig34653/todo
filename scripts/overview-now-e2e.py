@@ -78,7 +78,7 @@ def session_rows(): return con.execute("SELECT session_name FROM session_statuse
 
 # Empty start: the block is there and empty.
 st, body, _ = now()
-check("fresh overview has the block now with zero counts", st == 200 and body["now"]["counts"] == {"running": 0, "waiting": 0, "recentlyDone": 0, "silent": 0, "runningPeople": 0, "runningAgents": 0} and "projects" in body, body)
+check("fresh overview has the block now with zero counts", st == 200 and body["now"]["counts"] == {"running": 0, "waiting": 0, "recentlyDone": 0, "silent": 0, "runningPeople": 0, "runningAgents": 0, "deploys": 0} and "projects" in body, body)
 st, _, _ = now(tok=None)
 check("anonymous overview is 401", st == 401, st)
 

@@ -5,6 +5,7 @@
 - Fehler: `AgentController.device` prüfte die Kontosperre nicht; ein gesperrtes Konto mit nicht widerrufenem Gerät bekam bei `GET /v1/runner/jobs` 200.
 - `AgentController` und `PUT /v1/system-status` nutzen jetzt `RunnerDevice.authenticated`; es gibt keine zweite Geräteprüfung mehr. Keine Vertrags- oder Migrationsfolge.
 - Reichweite: Die Sperre über die Oberfläche widerruft die Geräte ohnehin; betroffen war nur der Zustand „gesperrt, Gerät nicht widerrufen“.
+- CI: erster Lauf rot in `overview-now-e2e`, weil `6F74579B` dem Block `now` das Feld `deploys` gab (dessen Läufe waren abgebrochen); Erwartung im Skript nachgezogen.
 - Tests: `AgentTests.testRunnerOfLockedAccountIsRejected` zuerst rot (200 statt 401), dann grün; `SystemStatusTests.testDeviceOfLockedAccountIsRejected` hält das bisherige Verhalten fest. Volle Suite 1784 Tests, 0 Fehler (42 übersprungen). E2E: neuer Schritt in `scripts/pipeline-e2e.py` (mit altem Binary rot), dazu `pipeline-runner`, `voice-jobs`, `voice-brain` grün.
 
 ## 17.12.2026: Wartende Deploys sichtbar (Karte `6F74579B`, f-e2a81ec2; Server + PWA + Verträge, kein Deploy)
