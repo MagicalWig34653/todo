@@ -6,6 +6,7 @@
 - Neue Tests: gesperrtes Gerät an Stimme (`VoiceJobTests`) und Chat (`AssistantChatTests`; belegt rot, sobald die Sperre aus der gemeinsamen Funktion fällt), `SharedHelperTests` für Adresse und Teilbaum.
 - Wächter `scripts/test-e2e-registered.sh` prüft auch `scripts/test-*.sh`: zuerst rot (Exit 1, vier Skripte ohne Workflow), dann grün. `test-placement.sh` und `test-image-smoke.sh` stehen in `ci.yml` (Job „Deploy scripts“), `test-deploy-servers.sh` und `test-mariadb.sh` mit Grund auf der Ausnahmeliste.
 - Gelöscht: `setup_repositories.py`, `web/screenshots/capture.mjs` (nicht reparierbar ohne frischen Stack; Begründung im ADR vom 17.12.). Verweis in `docs/BERECHTIGUNGEN.md` angepasst.
+- Stand: `80d29d24` auf `main`; volle Suite lokal 1782 Tests, 0 Fehler (42 übersprungen); CI `50033921523`, Docker publish `50033921509` und E2E `50039614384` grün.
 - Offen, nicht angefasst: `AgentController.device` prüft die Kontosperre nicht (anderes Verhalten, eigene Entscheidung nötig).
 
 ## 17.12.2026: Telefon, Gespräch endet an der Grenze auch nach unterbrochenem Limit-Satz (Karte `CDC7222D`, f-283cab2a; nur Server, kein Deploy)
