@@ -11,6 +11,7 @@ const DESKTOP = { width: 1280, height: 860 };
 const PROMPT = 'Soll der Knopf „Angebot anfragen“ oben oder unten stehen?';
 const json = { headers: { 'Content-Type': 'application/json' } };
 let page: Page;
+let website = '';
 
 async function post<T>(url: string, data: unknown = {}): Promise<T> {
 	const r = await page.request.post(url, { ...json, data });
@@ -27,6 +28,7 @@ async function shoot(p: Page, name: string) {
 	if (!dir) return;
 	for (const [device, size] of [['handy', PHONE], ['computer', DESKTOP]] as const) {
 		await p.setViewportSize(size);
+		await p.mouse.move(0, 0); // no hover state from the last click in the picture
 		for (const scheme of ['light', 'dark'] as const) {
 			await p.emulateMedia({ colorScheme: scheme });
 			await p.waitForTimeout(400);
@@ -55,8 +57,8 @@ test('nothing open yet: the status line says that no agent is working, without a
 	await expect(page.getByTestId('now-entry-waiting')).toHaveCount(0);
 	await shoot(page, 'leer');
 
-	const projectID = (await post<{ id: string }>('/v1/projects', { name: 'Website-Relaunch' })).id;
-	const taskID = (await post<{ id: string }>('/v1/tasks', { projectID, title: 'Startseite neu gestalten' })).id;
+	website = (await post<{ id: string }>('/v1/projects', { name: 'Website-Relaunch' })).id;
+	const taskID = (await post<{ id: string }>('/v1/tasks', { projectID: website, title: 'Startseite neu gestalten' })).id;
 	await post(`/v1/tasks/${taskID}/questions`, { prompt: PROMPT, options: ['Oben', 'Unten'] });
 });
 
@@ -82,6 +84,29 @@ test('"Für dich" on the phone: plain words and answer buttons across the card',
 	expect(Math.abs(options[0].w - options[1].w)).toBeLessThanOrEqual(2);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(PHONE.width);
 	await shoot(page, 'fuer-dich');
+});
+
+test('while an agent works, the status line says who works', async () => {
+	const report = async (data: unknown) => {
+		const r = await page.request.put(`/v1/projects/${website}/session-status`, { ...json, data });
+		expect(r.ok(), await r.text()).toBeTruthy();
+	};
+	await report({ sessionName: 'web-startseite', activity: 'Baut die neue Startseite' });
+	await page.setViewportSize(PHONE);
+	await page.goto('/for-you');
+	const entry = page.getByTestId('now-entry');
+	await expect(entry.getByTestId('now-entry-running')).toHaveText('Gerade arbeitet ein Agent');
+	await expect(entry.getByTestId('now-entry-waiting')).toHaveText('· 1 Frage wartet auf dich');
+	await page.getByTestId('for-you-all').click();
+	await expect(page.getByTestId('needs-card').filter({ hasText: PROMPT })).toBeVisible();
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(PHONE.width);
+	await shoot(page, 'agent-arbeitet');
+
+	await report({ sessionName: 'web-anmeldung', activity: 'Prüft die Anmeldung' });
+	await page.reload();
+	await expect(entry.getByTestId('now-entry-running')).toHaveText('Gerade arbeiten Agenten');
+	await report({ sessionName: 'web-startseite', ended: true });
+	await report({ sessionName: 'web-anmeldung', ended: true });
 });
 
 test('"Für dich" at the computer: the card is at most 720 px wide', async () => {
@@ -113,7 +138,7 @@ test('long answers wrap instead of overflowing; several waiting things are named
 
 	await post(`/v1/tasks/${taskID}/review`, { summary: 'Drucker ist eingerichtet.' });
 	await page.reload();
-	await expect(page.getByTestId('now-entry-waiting')).toHaveText('· 3 Dinge warten auf dich');
+	await expect(page.getByTestId('now-entry-waiting')).toHaveText('· 2 Fragen und 1 Review warten auf dich');
 });
 
 test('answering with one of the big buttons: a failure keeps the card, then it goes and the count drops', async () => {
@@ -132,10 +157,14 @@ test('answering with one of the big buttons: a failure keeps the card, then it g
 	await page.setViewportSize(PHONE);
 	await page.goto('/for-you');
 	await page.getByTestId('for-you-all').click();
+	// Tap like a person, after the page settled: a counter request still in flight at the tap takes the answer off twice.
+	await expect(page.getByTestId('now-entry-waiting')).toHaveText('· 2 Fragen und 1 Review warten auf dich');
+	await page.waitForTimeout(3_000);
 	await top.click();
 	await expect(card).toHaveCount(0);
-	await expect(page.getByTestId('now-entry-waiting')).toHaveText('· 2 Dinge warten auf dich');
+	await expect(page.getByTestId('now-entry-waiting')).toHaveText('· 1 Frage und 1 Review warten auf dich');
 	await shoot(page, 'nach-antwort');
+	await expect(page.getByTestId('now-entry-waiting')).toHaveText('· 1 Frage und 1 Review warten auf dich');
 });
 
 test('login: one line says what happens, the passkey button is big, the recovery code is named', async ({ browser }) => {

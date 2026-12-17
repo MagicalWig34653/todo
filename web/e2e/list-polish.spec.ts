@@ -30,6 +30,7 @@ const textRight = (l: Locator) =>
 		range.selectNodeContents(el);
 		return range.getBoundingClientRect().right;
 	});
+// Never above 0; Linux Chromium reserves the scrollbar and then answers a negative number (-15).
 const noSideScroll = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 test('empty day without inbox tasks: button only, no inbox hint', async () => {
@@ -50,7 +51,7 @@ test('empty day with inbox tasks: hint with link to the inbox, the button stays'
 	await page.goto('/tasks');
 	await expect(hint).toContainText('3 Aufgaben warten im Eingang.');
 	await expect(page.getByTestId('planning-empty-add')).toBeVisible();
-	expect(await noSideScroll()).toBe(0);
+	expect(await noSideScroll()).toBeLessThanOrEqual(0);
 	await page.getByRole('link', { name: 'Eingang öffnen' }).click();
 	await expect(page).toHaveURL(/\/tasks\/inbox$/);
 	await expect(page.getByTestId('tasks-segment-inbox')).toHaveAttribute('aria-selected', 'true');
@@ -69,7 +70,7 @@ test('project on the phone: the status sits under the title', async () => {
 		expect(status.y).toBeGreaterThanOrEqual(title.y + title.height - 1);
 		expect(Math.abs(status.x - title.x)).toBeLessThanOrEqual(1);
 	}
-	expect(await noSideScroll()).toBe(0);
+	expect(await noSideScroll()).toBeLessThanOrEqual(0);
 });
 
 test('project on the computer: the status follows the title directly', async () => {

@@ -24,6 +24,7 @@
 - Antwortknöpfe mindestens 48 px hoch und über die Breite; „Für dich“ höchstens 720 px; Statuszeile „Gerade arbeitet kein Agent · 1 Frage wartet auf dich“; „Nur an mich / Ganzes Team“, „Jemand anderem geben“.
 - Anmelden: Erklärzeile, größerer Passkey-Knopf, „Mit Wiederherstellungscode anmelden“; auch Server-Texte sagen „Wiederherstellungscode“ (`docs/ENTSCHEIDUNGEN.md`).
 - Belege: `web/e2e/pwa-verstaendlich.spec.ts` gegen den alten Stand rot, jetzt 6 grün; vitest 1463; betroffene E2E grün (bei 200 % Schrift fand `question-overflow` den zu breiten Weitergabe-Knopf, behoben).
+- Nachforderung der Abnahme: Läuft etwas, sagt die Statuszeile „Gerade arbeitet ein Agent“ / „Gerade arbeiten Agenten“ (vorher „n laufen gerade“); gemischtes Warten nennt jede Art („1 Frage und 2 Reviews warten auf dich“). E2E mit laufender Sitzung und wartender Frage.
 - Offen: Die Apple-App sagt noch „Für mich“ und „Weitergeben“.
 
 ## 16.12.2026: Nachtruhe für Anrufe je Konto, Server und PWA (Karte `A9A5A6F2`, f-4cfe5e97; kein Deploy)

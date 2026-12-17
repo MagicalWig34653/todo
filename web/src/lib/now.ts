@@ -294,7 +294,7 @@ export function waitingCard(w: Pick<NowWaiting, 'kind' | 'id' | 'taskID'>): Card
 }
 
 /** `of`: set when everything that waits is of one kind, so the shortcut can name it. */
-export interface NowEntry { running: number | null; waiting: number | null; of?: 'question' | 'review' | 'request' }
+export interface NowEntry { running: number | null; waiting: number | null; parts?: Record<'question' | 'review' | 'request', number> }
 /**
  * Counters for the shortcut on the start page; null while unknown (old server, not loaded). "Waiting for you" counts what
  * concerns this account, like the navigation counter (open role requests for the management included), when the command center summary says so (the page itself shows all).
@@ -304,17 +304,19 @@ export function nowEntry(block: NowBlock | undefined | null, summary?: Pick<Comm
 	const { concerningQuestions: questions, concerningReviews: reviews } = summary ?? {};
 	if (questions === undefined || reviews === undefined) return { running: block.counts.running, waiting: block.counts.waiting };
 	const requests = (summary?.pendingRoleRequests ?? 0) + (summary?.pendingAssistantRequests ?? 0);
-	const waiting = questions + reviews + requests;
-	const of = waiting === 0 ? undefined : questions === waiting ? 'question' : reviews === waiting ? 'review' : requests === waiting ? 'request' : undefined;
-	return { running: block.counts.running, waiting, of };
+	return { running: block.counts.running, waiting: questions + reviews + requests, parts: { question: questions, review: reviews, request: requests } };
 }
-export function nowEntryWaitingLabel({ waiting, of }: NowEntry): string {
+export function nowEntryWaitingLabel({ waiting, parts }: NowEntry): string {
 	if (!waiting) return '';
-	const kind = of ?? 'other';
-	return waiting === 1 ? t(`now.entry.waiting.${kind}One`) : t(`now.entry.waiting.${kind}`, { count: waiting });
+	// Without the summary only the total of the block is known, which holds questions and reviews.
+	if (!parts) return waiting === 1 ? t('now.entry.unknownOne') : t('now.entry.unknown', { count: waiting });
+	const list = (['question', 'review', 'request'] as const).filter((kind) => parts[kind])
+		.map((kind) => parts[kind] === 1 ? t(`now.entry.kind.${kind}One`) : t(`now.entry.kind.${kind}`, { count: parts[kind] }));
+	return t(waiting === 1 ? 'now.entry.waitsOne' : 'now.entry.waits', { list: new Intl.ListFormat('de').format(list) });
 }
 export function nowEntryLabel(e: NowEntry): string {
 	if (e.running === null) return '';
 	if (e.running === 0) return t('now.entry.none');
-	return e.running === 1 ? t('now.entry.runningOne') : t('now.entry.running', { count: e.running });
+	// The counter holds cards and sessions, one agent can be both: so no number of agents, only one or several.
+	return e.running === 1 ? t('now.entry.runningOne') : t('now.entry.running');
 }
