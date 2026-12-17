@@ -93,7 +93,7 @@
 			{/if}
 		{/snippet}
 	</PageHeader>
-	<WaitingDeploys />
+	<div class="mb-4 empty:hidden"><WaitingDeploys /></div>
 
 	{#if loading && !data}
 		<p class="text-muted-foreground text-sm" role="status" data-testid="now-loading">{t('now.loading')}</p>

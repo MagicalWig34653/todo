@@ -126,6 +126,23 @@ extension DeployTargetTests {
         }
     }
 
+    func testWaitingDeploysNeedProjectsReadOverMCP() async throws {
+        try await fixture { f in
+            _ = try await Self.waitingPlan(f, try await Self.waitingTarget(f), "neu\n")
+            let token = try await f.o.tokens(scope: "tasks:read").access
+
+            let mine = try await f.mcp(token, "list_for_me", [:])
+            XCTAssertEqual((mine.json?["deploys"] as? [Obj])?.count, 0, mine.text)
+            let overview = try await f.mcp(token, "get_overview_now", [:])
+            let now = try XCTUnwrap(overview.json?["now"] as? Obj, overview.text)
+            XCTAssertEqual((now["deploys"] as? [Obj])?.count, 0, overview.text)
+            XCTAssertEqual((now["counts"] as? Obj)?["deploys"] as? Int, 0, overview.text)
+
+            let tool = try XCTUnwrap(MCPController.tools.first { $0.name == "get_overview_now" })
+            XCTAssertTrue(tool.description.contains("now.deploys"), tool.description)
+        }
+    }
+
     func testARejectionReasonBecomesOneCommentOnEveryCard() async throws {
         try await fixture { f in
             let target = try await Self.waitingTarget(f)

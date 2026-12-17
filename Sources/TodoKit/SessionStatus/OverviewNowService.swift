@@ -146,6 +146,8 @@ struct OverviewNowService: Sendable {
     let user: User
     let db: any Database
     var allowedProjects: Set<UUID>? = nil
+    /// MCP connections without projects:read get no deploy plans (like get_deploy).
+    var includeDeploys = true
 
     /// `compact`: only `serverTime` and `now`, every list cut to `limit` (default 10, 1...50, else 400 `invalid_limit`),
     /// texts shortened to 140 characters. Otherwise the full answer: `projects` as before plus `now` with at most 100 per list.
@@ -288,8 +290,8 @@ struct OverviewNowService: Sendable {
                     worker: a.worker, since: a.since, lastSignAt: a.lastSignAt, ageSeconds: a.ageSeconds, dueAt: a.dueAt, percent: a.percent)
             }
         }
-        let deploys = try await DeployUploadService.waiting(user: user, on: db,
-            projects: Dictionary(uniqueKeysWithValues: try projects.map { (try $0.requireID(), $0) }), now: clock)
+        let deploys = includeDeploys ? try await DeployUploadService.waiting(user: user, on: db,
+            projects: Dictionary(uniqueKeysWithValues: try projects.map { (try $0.requireID(), $0) }), now: clock) : []
         let block = OverviewNow.NowBlock(
             counts: .init(running: nowRunning.count, waiting: questionTotal + reviewTotal, recentlyDone: doneTotal, silent: nowSilent.count,
                            runningPeople: runningPeople, runningAgents: runningAgents, deploys: deploys.count),

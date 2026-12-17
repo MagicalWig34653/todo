@@ -1,4 +1,5 @@
-import type { CommandSummary, WaitingDeploy } from './api.js';
+import { ApiError, type CommandSummary, type WaitingDeploy } from './api.js';
+import { changedAnywayText, deployErrorText, doneText, transferFailureText, type DeployPlan } from './deploy.js';
 import { t } from './i18n/index.js';
 import { buildPath } from './routing.js';
 
@@ -40,3 +41,28 @@ export function descendantsOf(projects: { id: string; parentID?: string | null }
 
 export const planHref = (d: Pick<WaitingDeploy, 'projectID' | 'targetID' | 'planID'>): string =>
 	buildPath({ view: 'project', projectID: d.projectID, sub: 'deploy', deployPlan: { target: d.targetID, plan: d.planID } });
+
+export const countsOf = (d: Pick<WaitingDeploy, 'upload' | 'delete'>): string =>
+	[
+		d.upload === 1 ? t('deploy.waiting.uploadOne') : t('deploy.waiting.upload', { n: d.upload }),
+		d.delete === 0 ? '' : d.delete === 1 ? t('deploy.waiting.deleteOne') : t('deploy.waiting.delete', { n: d.delete })
+	].filter(Boolean).join(' · ');
+
+export type ApprovalResult = { name: 'done' | 'running' | 'failed'; text: string };
+
+/**
+ * What to show after an approval: `plan` is the answer, or the plan read again after `error` (`null` = unreadable).
+ * A lost answer (network, gateway) never claims "not deployed" while the plan does not prove it.
+ */
+export function approvalResult(plan: DeployPlan | null, error?: unknown): ApprovalResult {
+	if (plan?.state === 'succeeded') return { name: 'done', text: doneText(plan) };
+	if (plan?.state === 'running') return { name: 'running', text: t('deploy.waiting.stillRunning') };
+	if (plan?.state === 'failed') {
+		const head = plan.written.length === 0 ? t('deploy.waiting.notDeployed') : t('deploy.waiting.runFailed');
+		const changed = plan.written.length > 0 && plan.failedStep !== 'health' ? ` ${changedAnywayText(plan.written.length)}` : '';
+		return { name: 'failed', text: `${head} ${transferFailureText(plan)}${changed}` };
+	}
+	const lost = error !== undefined && !(error instanceof ApiError && error.status < 500);
+	if (lost && (!plan || plan.state === 'requested')) return { name: 'failed', text: t('deploy.waiting.unknown') };
+	return { name: 'failed', text: `${t('deploy.waiting.notDeployed')} ${deployErrorText(error)}` };
+}

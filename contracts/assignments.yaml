@@ -25,7 +25,7 @@ info:
     Sync-Feed). Nur Personen setzen sie (PUT /v1/tasks/{id}/assignee-connection); MCP list_for_me der Verbindung listet solche Karten
     unter tasks. Kein Push, keine Wirkung auf Fragen, Reviews oder Erinnerungen der Karte.
     1.3.0 (Karte 6F74579B, additiv): MCP list_for_me liefert zusätzlich deploys [WaitingDeploy, deploy.yaml 1.23.0]: wartende
-    Deploys der Projekte der Verbindung, die die Person entscheiden darf. GET /v1/for-me ist unverändert.
+    Deploys der Projekte der Verbindung, die die Person entscheiden darf; leer ohne Scope projects:read (wie get_deploy). GET /v1/for-me ist unverändert.
     MCP (oauth-mcp.yaml 1.19.0): list_assignees, set_assignee (tasks:write), list_for_me
     (tasks:read), assigneeID bei ask_question und request_review. Push: push.yaml 1.4.0. Die Abschnitte x-draft beschreiben geplante,
     noch nicht gebaute Verträge.'

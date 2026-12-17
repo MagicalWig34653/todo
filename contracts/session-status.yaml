@@ -17,7 +17,7 @@ info:
     Sitzungsstatus beenden (`ended: true` löscht die Zeile) und kompakte Antwort (`compact=true`, `limit`). Sitzungen, deren Satz mit "Beendet" beginnt, zählen in `now` nie als laufend.
     Seit 1.5.0 (Karte B0CF5F73): additives Feld `projects[].builds[].id` (UUID des Build-Artefakts, je Eintrag eindeutig; `buildID` wiederholt sich bei mehreren Screenshots eines Builds).
     Seit 1.7.0 (Karte 6F74579B, additiv): `now.deploys` [WaitingDeploy, deploy.yaml 1.23.0] und `now.counts.deploys`, auch bei
-    compact (Texte gekürzt, höchstens `limit`): beantragte Deploys, die die Person entscheiden darf. Nicht in `now.waiting`, dort bleibt
+    compact (Texte gekürzt, höchstens `limit`): beantragte Deploys, die die Person entscheiden darf (MCP ohne Scope projects:read: leer). Nicht in `now.waiting`, dort bleibt
     nur question und review.
 
     Seit 1.6.0 (Karte 5F92BD16, additiv): `now.counts.runningPeople` und `now.counts.runningAgents` teilen `running` nach Arbeitenden: Person = laufende Karte, die eine Person übernommen hat (`claimedByType` Person); Agent = laufende Karte, die eine Integration oder ein Lauf übernommen hat, plus jede laufende Sitzung. Eine laufende Karte ohne Übernahme zählt in keinem von beiden, die Summe kann also kleiner als `running` sein.

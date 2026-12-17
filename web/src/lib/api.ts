@@ -2150,6 +2150,7 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		deployPullRequest: (targetID: string, body: { paths: string[]; repository?: string; blocks?: DeployPartialUpload[]; baseCommit?: string }) =>
 			request<DeployPullRequestResult>('POST', `/deploy-targets/${encodeURIComponent(targetID)}/pull-request`, body),
 		deployPlans: (targetID: string) => request<{ items: DeployPlan[] }>('GET', `/deploy-targets/${encodeURIComponent(targetID)}/plans`),
+		deployPlan: (id: string) => request<DeployPlan>('GET', `/deploy-plans/${encodeURIComponent(id)}`),
 		requestDeployPlan: (id: string) => request<DeployPlan>('POST', `/deploy-plans/${encodeURIComponent(id)}/request`, {}),
 		/** `confirmProd` only when the person confirmed production; the server refuses a production run without it. */
 		approveDeployPlan: (id: string, overrideDrift: boolean, confirmProd = false) =>

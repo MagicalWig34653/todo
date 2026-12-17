@@ -57,13 +57,21 @@ async function theme(mode: 'light' | 'dark') {
 async function shots(name: string, show?: () => ReturnType<typeof entry>) {
 	if (!SHOTS) return;
 	mkdirSync(SHOTS, { recursive: true });
+	const background: Record<string, string> = {};
 	for (const [width, height] of [[1280, 900], [390, 844]] as const) {
 		await page.setViewportSize({ width, height });
 		for (const mode of ['light', 'dark'] as const) {
-			await page.emulateMedia({ colorScheme: mode });
+			// Stored preference first: otherwise the app puts the old theme back over the toggled class.
+			await theme(mode);
+			await waitForStableVisuals(page);
 			await page.evaluate((m) => document.documentElement.classList.toggle('dark', m === 'dark'), mode);
+			await waitForStableVisuals(page);
+			if (mode === 'dark') await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+			else await expect(page.locator('html')).not.toHaveClass(/\bdark\b/);
 			if (show) await show().evaluate((e) => e.scrollIntoView({ block: 'center' }));
 			await waitForStableVisuals(page);
+			background[mode] = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+			if (mode === 'dark') expect(background.dark, `${name} ${width}px: dark theme not applied`).not.toBe(background.light);
 			await page.screenshot({ path: `${SHOTS}/${name}-${width}-${mode === 'light' ? 'hell' : 'dunkel'}.png` });
 			const w = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, inner: window.innerWidth }));
 			expect(w.doc, `${name} ${width}px overflows`).toBeLessThanOrEqual(w.inner);
@@ -104,7 +112,7 @@ test('a waiting deploy shows up in Für dich, Überblick and Jetzt and in the co
 	// The open page learns of the new requests without a reload.
 	await expect(block().getByTestId('waiting-deploy')).toHaveCount(3, { timeout: 30_000 });
 	await expect(entry(ids.test).getByTestId('waiting-stage')).toHaveText('Test');
-	await expect(entry(ids.test).getByTestId('waiting-counts')).toHaveText('3 Dateien hochladen · 0 löschen');
+	await expect(entry(ids.test).getByTestId('waiting-counts')).toHaveText('3 Dateien hochladen');
 	await expect(entry(ids.test).getByTestId('waiting-stand')).toContainText('v1.4.0');
 	await expect(entry(ids.prod).getByTestId('waiting-stage')).toHaveText('Prod');
 	await expect(entry(ids.locked).getByTestId('waiting-locked')).toBeVisible();
@@ -116,6 +124,13 @@ test('a waiting deploy shows up in Für dich, Überblick and Jetzt and in the co
 		await page.goto(path);
 		await expect(page.getByTestId(view)).toBeVisible();
 		await expect(block().getByTestId('waiting-deploy')).toHaveCount(3);
+		// The block keeps its distance to whatever follows it.
+		const gap = await block().evaluate((section) => {
+			let at: Element = section;
+			while (!at.nextElementSibling && at.parentElement) at = at.parentElement;
+			return at.nextElementSibling!.getBoundingClientRect().top - section.getBoundingClientRect().bottom;
+		});
+		expect(gap, `${path}: nothing may touch the block`).toBeGreaterThanOrEqual(12);
 		await shots(name);
 	}
 
@@ -136,9 +151,20 @@ test('approving a test deploy asks once and writes the files onto the server', a
 	await expect(entry(ids.test).getByTestId('waiting-summary')).toContainText('3 Dateien hochladen');
 	await shots('bestaetigen', () => entry(ids.test));
 	expect(await planState(ids.test)).toBe('requested');
+	// The answer is held back, so the running state can be looked at.
+	let release!: () => void;
+	const held = new Promise<void>((resolve) => (release = resolve));
+	await page.route('**/v1/deploy-plans/*/approve', async (route) => {
+		await held;
+		await route.continue();
+	});
 	await entry(ids.test).getByTestId('waiting-go').click();
+	await expect(entry(ids.test).getByTestId('waiting-running')).toBeDisabled();
+	await shots('laeuft', () => entry(ids.test));
+	release();
 	await expect(entry(ids.test).getByTestId('waiting-result')).toHaveAttribute('data-result', 'done', { timeout: 60_000 });
 	await expect(entry(ids.test).getByTestId('waiting-result')).toContainText('3 Dateien geschrieben.');
+	await page.unroute('**/v1/deploy-plans/*/approve');
 	expect(onServer('wh26-test/kontakt.php')).toBe('<?php echo 1;\n');
 	expect(onServer('wh26-test/danke.php')).toBe('danke\n');
 	await shots('erfolg', () => entry(ids.test));
@@ -150,9 +176,40 @@ test('a prod deploy asks a second time; cancelling changes nothing', async () =>
 	test.skip(!SFTP_PORT, 'needs scripts/deploy-pwa-e2e.sh');
 	test.setTimeout(120_000);
 	await page.goto('/for-you');
+
+	// Phone: "Ja, auf Prod deployen" appears under the finger that just pressed "Jetzt deployen". A double click stops at the question.
+	await page.setViewportSize({ width: 390, height: 844 });
+	let approvals = 0;
+	const count = (r: { url(): string }) => void (r.url().endsWith(`/deploy-plans/${ids.prod}/approve`) && approvals++);
+	page.on('request', count);
+	const go = entry(ids.prod).getByTestId('waiting-go');
+	const prodGo = entry(ids.prod).getByTestId('waiting-prod-go');
+	await entry(ids.prod).getByTestId('waiting-approve').click();
+	await go.scrollIntoViewIfNeeded();
+	const first = (await go.boundingBox())!;
+	await go.click();
+	const second = (await prodGo.boundingBox())!;
+	const left = Math.max(first.x, second.x), right = Math.min(first.x + first.width, second.x + second.width);
+	const top = Math.max(first.y, second.y), bottom = Math.min(first.y + first.height, second.y + second.height);
+	expect(right > left && bottom > top, `the two buttons overlap: ${JSON.stringify({ first, second })}`).toBe(true);
+	const dx = (left + right) / 2 - first.x, dy = (top + bottom) / 2 - first.y;
+	await entry(ids.prod).getByTestId('waiting-prod').getByTestId('waiting-cancel').click();
+	await entry(ids.prod).getByTestId('waiting-approve').click();
+	await go.scrollIntoViewIfNeeded();
+	const again = (await go.boundingBox())!;
+	await page.mouse.dblclick(again.x + dx, again.y + dy);
+	await page.waitForTimeout(2000);
+	expect(approvals).toBe(0);
+	expect(await planState(ids.prod)).toBe('requested');
+	await expect(entry(ids.prod).getByTestId('waiting-prod')).toBeVisible();
+	await entry(ids.prod).getByTestId('waiting-prod').getByTestId('waiting-cancel').click();
+	page.off('request', count);
+	await page.setViewportSize({ width: 1280, height: 900 });
+
 	await entry(ids.prod).getByTestId('waiting-approve').click();
 	await entry(ids.prod).getByTestId('waiting-go').click();
 	await expect(entry(ids.prod).getByTestId('waiting-prod')).toBeVisible();
+	await expect(prodGo).toBeEnabled();
 	await shots('prod-rueckfrage', () => entry(ids.prod));
 	await entry(ids.prod).getByTestId('waiting-prod').getByTestId('waiting-cancel').click();
 	await expect(entry(ids.prod).getByTestId('waiting-approve')).toBeVisible();
@@ -165,7 +222,7 @@ test('a prod deploy asks a second time; cancelling changes nothing', async () =>
 	await entry(ids.prod).getByTestId('waiting-go').click();
 	await entry(ids.prod).getByTestId('waiting-prod-go').click();
 	await expect(entry(ids.prod).getByTestId('waiting-result')).toHaveAttribute('data-result', 'failed', { timeout: 60_000 });
-	await expect(entry(ids.prod).getByTestId('waiting-result')).toContainText('veraltet');
+	await expect(entry(ids.prod).getByTestId('waiting-result')).toContainText(/^Nicht deployed\. .*veraltet/);
 	expect(onServer('wh26-live/kontakt.php')).toBe('dazwischen\n');
 	await shots('fehler', () => entry(ids.prod));
 });

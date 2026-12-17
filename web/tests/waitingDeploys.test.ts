@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { attentionCount } from '../src/lib/commandCenter';
 import { attentionByProject, markOf, markParts } from '../src/lib/sidebarAttention';
 import { buildPath, parseRoute } from '../src/lib/routing';
-import { approvalState, planHref, shownDeploys, standOf, waitingOf, type WaitingDeploy } from '../src/lib/waitingDeploys';
+import { ApiError } from '../src/lib/api';
+import type { DeployPlan } from '../src/lib/deploy';
+import { approvalResult, approvalState, countsOf, planHref, shownDeploys, standOf, waitingOf, type WaitingDeploy } from '../src/lib/waitingDeploys';
 
 // Card 6F74579B: waiting deploys on "Für dich", "Überblick" and "Jetzt".
 const now = Date.parse('2026-12-17T12:00:00Z');
@@ -48,7 +50,7 @@ describe('waiting deploys', () => {
 		expect(standOf(deploy({ ref: 'a'.repeat(40) }))).toBe('aaaaaaaa');
 		expect(standOf(deploy({ commitTitle: 'Neue Startseite' }))).toBe('Neue Startseite');
 		expect(standOf(deploy())).toBeNull();
-		expect(standOf(deploy({ ref: 'v2.4.0', refClaimed: true }))).toBe('v2.4.0 (Angabe ungeprüft)');
+		expect(standOf(deploy({ ref: 'v2.4.0', refClaimed: true }))).toBe('v2.4.0 (vom Antragsteller angegeben, nicht geprüft)');
 	});
 	it('offers no approval for a locked plan and a second question for Prod', () => {
 		expect(approvalState(deploy())).toBe('once');
@@ -64,5 +66,33 @@ describe('waiting deploys', () => {
 		expect(buildPath(route)).toBe(href);
 		expect(parseRoute('/project/project1/deploy', '?plan=x').deployPlan).toBeUndefined();
 		expect(parseRoute('/project/project1/list', url.search).deployPlan).toBeUndefined();
+	});
+});
+
+const plan = (over: Partial<DeployPlan>): DeployPlan => ({ state: 'failed', code: 'deploy_plan_stale', written: [], files: [], ...over }) as DeployPlan;
+
+describe('rework after review (card 6F74579B)', () => {
+	it('names deletions only when something is deleted', () => {
+		expect(countsOf(deploy({ upload: 3, delete: 0 }))).toBe('3 Dateien hochladen');
+		expect(countsOf(deploy({ upload: 1, delete: 1 }))).toBe('1 Datei hochladen · 1 Datei löschen');
+		expect(countsOf(deploy({ upload: 2, delete: 2 }))).toBe('2 Dateien hochladen · 2 Dateien löschen');
+	});
+	it('says first whether anything reached the server', () => {
+		expect(approvalResult(plan({})).text).toMatch(/^Nicht deployed\. .*veraltet/);
+		expect(approvalResult(plan({ written: ['a.php'] })).text).toMatch(/^Deploy fehlgeschlagen\. /);
+	});
+	it('reads the plan after a lost answer instead of offering it again', () => {
+		const lost = new TypeError('Failed to fetch');
+		expect(approvalResult(plan({ state: 'running' }), lost)).toMatchObject({ name: 'running', text: expect.stringContaining('läuft noch') });
+		expect(approvalResult(plan({ state: 'succeeded', written: ['a.php'] }), lost).name).toBe('done');
+		expect(approvalResult(plan({ written: ['a.php'] }), lost).name).toBe('failed');
+		// Still "requested", or unreadable: nobody knows yet whether the request arrived.
+		expect(approvalResult(plan({ state: 'requested' }), lost).text).toContain('unklar');
+		expect(approvalResult(null, lost).text).toContain('unklar');
+	});
+	it('says "Nicht deployed." when the server refused the approval', () => {
+		const refused = new ApiError(409, 'deploy_target_busy');
+		expect(approvalResult(plan({ state: 'requested' }), refused).text).toMatch(/^Nicht deployed\. /);
+		expect(approvalResult(null, refused).text).toMatch(/^Nicht deployed\. /);
 	});
 });

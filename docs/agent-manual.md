@@ -488,7 +488,7 @@ Prompts: `setup_project`, `sync_project`, `session_start` (see "Project onboardi
 
 Resources: `todo://manual` (this manual, Markdown), `todo://conventions` (JSON), and the template `todo://projects/{projectID}/structure`.
 
-**Changed in 1.100.0:** waiting deploys are visible (card 6F74579B, `contracts/deploy.yaml` 1.23.0, `session-status.yaml` 1.7.0, `assignments.yaml` 1.3.0, `oauth-mcp.yaml` 1.46.0), additive, no new tool or scope. `list_for_me` answers `deploys`, `get_overview_now` answers `now.deploys` and `now.counts.deploys`; a person who rejects a plan may give a reason, which arrives as their comment on the plan's cards.
+**Changed in 1.100.0:** waiting deploys are visible (card 6F74579B, `contracts/deploy.yaml` 1.23.0, `session-status.yaml` 1.7.0, `assignments.yaml` 1.3.0, `oauth-mcp.yaml` 1.46.0), additive, no new tool or scope. `list_for_me` answers `deploys`, `get_overview_now` answers `now.deploys` and `now.counts.deploys`; a person who rejects a plan may give a reason, which arrives as their comment on the plan's cards. Both `deploys` lists stay empty for a connection without the scope `projects:read` (like `get_deploy`).
 
 **Changed in 1.99.0:** the person's switch "Löschanträge" of the brain mandate (card 0843D13A, ADR 0032 addendum 17.12.2026, `connections.yaml` 1.15.0, `oauth-mcp.yaml` 1.45.0), no new tools or scopes. It is off by default, also for existing mandates, and only the person sets it in the app. Without it `list_deletion_requests` and `decide_deletion_requests` answer `deletion_requests_not_allowed` (403) and decide nothing; reviews, questions and plans under the mandate are unaffected. Ask the person to switch it on in Settings, Agent access, "Löschanträge" of the connection; do not retry.
 

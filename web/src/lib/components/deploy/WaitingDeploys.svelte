@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
 	import { api } from '#lib/api.js';
-	import { changedAnywayText, deployErrorText, doneText, stageLabel, transferFailureText, type DeployPlan } from '#lib/deploy.js';
+	import { deployErrorText, stageLabel, type DeployPlan } from '#lib/deploy.js';
 	import { t } from '#lib/i18n/index.js';
 	import { navigate } from '#lib/navigate.js';
-	import { approvalState, planHref, shownDeploys, standOf, waitingOf, type WaitingDeploy } from '#lib/waitingDeploys.js';
+	import { approvalResult, approvalState, countsOf, planHref, shownDeploys, standOf, waitingOf, type WaitingDeploy } from '#lib/waitingDeploys.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -18,7 +18,15 @@
 	type Step = { name: 'summary' | 'prod' | 'reject' | 'running' | 'done' | 'failed'; text?: string };
 	let now = $state(Date.now());
 	const clock = setInterval(() => (now = Date.now()), 30_000);
-	onDestroy(() => clearInterval(clock));
+	let gone = false;
+	/** "Ja, auf Prod deployen" may sit where "Jetzt deployen" was: it takes no click until the question could be read. */
+	let armed = $state(false);
+	let arming: ReturnType<typeof setTimeout> | undefined;
+	onDestroy(() => {
+		gone = true;
+		clearInterval(clock);
+		clearTimeout(arming);
+	});
 	/** Entries somebody touched stay, also once their plan left the list, so the outcome can be read. */
 	let held = $state<Record<string, WaitingDeploy>>({});
 	let steps = $state<Record<string, Step>>({});
@@ -34,39 +42,54 @@
 		delete held[id];
 		delete steps[id];
 	}
+	function askProd(d: WaitingDeploy) {
+		armed = false;
+		clearTimeout(arming);
+		arming = setTimeout(() => (armed = true), 800);
+		show(d, { name: 'prod' });
+	}
 	/** One request at a time per plan; the server runs an approval while the request is open. */
-	async function send(d: WaitingDeploy, running: string, call: () => Promise<DeployPlan>, done: (p: DeployPlan) => Step) {
+	async function deploy(d: WaitingDeploy) {
 		if (steps[d.planID]?.name === 'running') return;
-		show(d, { name: 'running', text: running });
+		show(d, { name: 'running', text: t('deploy.waiting.running') });
+		let plan: DeployPlan | null = null;
+		let error: unknown;
 		try {
-			show(d, done(await call()));
+			plan = await api.approveDeployPlan(d.planID, false, d.stage === 'prod');
+		} catch (e) {
+			error = e;
+			plan = await api.deployPlan(d.planID).catch(() => null);
+		}
+		let result = approvalResult(plan, error);
+		show(d, result);
+		void workspace.reloadAttention();
+		// The answer was lost while the server still runs: read the plan until it is over.
+		while (result.name === 'running' && !gone) {
+			await new Promise((resolve) => setTimeout(resolve, 3000));
+			const next = await api.deployPlan(d.planID).catch(() => null);
+			if (!next || next.state === 'running') continue;
+			result = approvalResult(next, error);
+			show(d, result);
+			void workspace.reloadAttention();
+		}
+	}
+	async function reject(d: WaitingDeploy) {
+		if (steps[d.planID]?.name === 'running') return;
+		const reason = d.cards.length > 0 ? (reasons[d.planID] ?? '').trim() : '';
+		show(d, { name: 'running', text: t('deploy.waiting.rejecting') });
+		try {
+			await api.rejectDeployPlan(d.planID, reason);
+			show(d, { name: 'done', text: t(reason ? 'deploy.waiting.rejectedWithReason' : 'deploy.waiting.rejected') });
 		} catch (e) {
 			show(d, { name: 'failed', text: deployErrorText(e) });
 		}
 		void workspace.reloadAttention();
 	}
-	const deploy = (d: WaitingDeploy) =>
-		send(d, t('deploy.waiting.running'), () => api.approveDeployPlan(d.planID, false, d.stage === 'prod'), (p) =>
-			p.state === 'succeeded'
-				? { name: 'done', text: doneText(p) }
-				: { name: 'failed', text: `${transferFailureText(p)}${p.written.length > 0 && p.failedStep !== 'health' ? ` ${changedAnywayText(p.written.length)}` : ''}` });
-	const reject = (d: WaitingDeploy) => {
-		const reason = d.cards.length > 0 ? (reasons[d.planID] ?? '').trim() : '';
-		return send(d, t('deploy.waiting.rejecting'), () => api.rejectDeployPlan(d.planID, reason), () => ({
-			name: 'done',
-			text: t(reason ? 'deploy.waiting.rejectedWithReason' : 'deploy.waiting.rejected')
-		}));
-	};
 	function openPlan(event: MouseEvent, d: WaitingDeploy) {
 		if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
 		event.preventDefault();
 		navigate({ view: 'project', projectID: d.projectID, sub: 'deploy', deployPlan: { target: d.targetID, plan: d.planID } });
 	}
-	const counts = (d: WaitingDeploy) =>
-		[
-			d.upload === 1 ? t('deploy.waiting.uploadOne') : t('deploy.waiting.upload', { n: d.upload }),
-			d.delete === 1 ? t('deploy.waiting.deleteOne') : t('deploy.waiting.delete', { n: d.delete })
-		].join(' · ');
 	const touch = 'h-auto min-h-11 whitespace-normal sm:min-h-9';
 </script>
 
@@ -98,7 +121,7 @@
 					</div>
 					<p class="text-muted-foreground min-w-0">{d.projectName}</p>
 					<p class="min-w-0" data-testid="waiting-stand">{t('deploy.waiting.stand', { stand: stand ?? t('deploy.waiting.noStand') })}</p>
-					<p class="font-medium" data-testid="waiting-counts">{counts(d)}</p>
+					<p class="font-medium" data-testid="waiting-counts">{countsOf(d)}</p>
 					<p class="text-muted-foreground flex min-w-0 flex-wrap gap-x-1 text-xs">
 						<span>{d.requestedBy ? t('deploy.plans.requestedBy', { name: d.requestedBy }) : t('deploy.waiting.asked')}</span>
 						{#if d.requestedAt}<span aria-hidden="true">·</span><Timestamp value={d.requestedAt} />{/if}
@@ -122,10 +145,10 @@
 							<dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
 								<dt class="text-muted-foreground">{t('deploy.waiting.target')}</dt><dd>{d.targetName} ({stageLabel(d.stage)})</dd>
 								<dt class="text-muted-foreground">{t('deploy.waiting.standLabel')}</dt><dd>{stand ?? t('deploy.waiting.noStand')}</dd>
-								<dt class="text-muted-foreground">{t('deploy.waiting.files')}</dt><dd>{counts(d)}</dd>
+								<dt class="text-muted-foreground">{t('deploy.waiting.files')}</dt><dd>{countsOf(d)}</dd>
 							</dl>
 							<div class="flex min-w-0 flex-wrap items-center gap-2">
-								<Button class={touch} data-testid="waiting-go" onclick={() => (approvalState(d) === 'twice' ? show(d, { name: 'prod' }) : void deploy(d))}>{t('deploy.waiting.go')}</Button>
+								<Button class={touch} data-testid="waiting-go" onclick={() => (approvalState(d) === 'twice' ? askProd(d) : void deploy(d))}>{t('deploy.waiting.go')}</Button>
 								<Button variant="ghost" class={touch} data-testid="waiting-cancel" onclick={() => close(d.planID)}>{t('deploy.waiting.cancel')}</Button>
 								{@render link(d)}
 							</div>
@@ -134,10 +157,10 @@
 						<div class="border-destructive flex flex-col gap-2 rounded-lg border-2 p-3" data-testid="waiting-prod" role="alert">
 							<p class="text-destructive flex items-start gap-2 font-semibold"><TriangleAlert class="mt-0.5 size-4 shrink-0" aria-hidden="true" />{t('deploy.waiting.prodTitle', { target: d.targetName })}</p>
 							<p>{t('deploy.waiting.prodText')}</p>
-							<!-- "Abbrechen" stands where "Jetzt deployen" was: a double click never reaches production. -->
+							<!-- A double click on "Jetzt deployen" must not reach production: locked for a moment, second clicks ignored. -->
 							<div class="flex min-w-0 flex-wrap gap-2">
 								<Button variant="outline" class={touch} data-testid="waiting-cancel" onclick={() => close(d.planID)}>{t('deploy.waiting.cancel')}</Button>
-								<Button variant="destructive" class={touch} data-testid="waiting-prod-go" onclick={() => void deploy(d)}>{t('deploy.waiting.prodGo')}</Button>
+								<Button variant="destructive" class={touch} data-testid="waiting-prod-go" disabled={!armed} onclick={(e: MouseEvent) => e.detail < 2 && void deploy(d)}>{t('deploy.waiting.prodGo')}</Button>
 							</div>
 						</div>
 					{:else if step.name === 'reject'}
