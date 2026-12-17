@@ -243,13 +243,17 @@ export function cleanBlock(b: NowBlock): NowBlock {
 	const keep = (i: NowActive) => !(i.kind === 'session' && isEndedText(i.text));
 	const running = b.running.filter(keep);
 	const silent = b.silent.filter(keep);
+	// Ended sessions were agents: take them off that count too, so the line keeps adding up.
+	const endedRunning = b.running.length - running.length;
+	const { runningAgents } = b.counts;
 	return {
 		...b,
 		running,
 		silent,
 		counts: {
 			...b.counts,
-			running: Math.max(0, b.counts.running - (b.running.length - running.length)),
+			running: Math.max(0, b.counts.running - endedRunning),
+			...(typeof runningAgents === 'number' ? { runningAgents: Math.max(0, runningAgents - endedRunning) } : {}),
 			silent: Math.max(0, b.counts.silent - (b.silent.length - silent.length))
 		}
 	};
@@ -294,7 +298,7 @@ export function waitingCard(w: Pick<NowWaiting, 'kind' | 'id' | 'taskID'>): Card
 }
 
 /** `of`: set when everything that waits is of one kind, so the shortcut can name it. */
-export interface NowEntry { running: number | null; waiting: number | null; parts?: Record<'question' | 'review' | 'request', number> }
+export interface NowEntry { running: number | null; waiting: number | null; parts?: Record<'question' | 'review' | 'request', number>; who?: { people: number; agents: number } }
 /**
  * Counters for the shortcut on the start page; null while unknown (old server, not loaded). "Waiting for you" counts what
  * concerns this account, like the navigation counter (open role requests for the management included), when the command center summary says so (the page itself shows all).
@@ -302,9 +306,12 @@ export interface NowEntry { running: number | null; waiting: number | null; part
 export function nowEntry(block: NowBlock | undefined | null, summary?: Pick<CommandSummary, 'concerningQuestions' | 'concerningReviews'> & Partial<Pick<CommandSummary, 'pendingRoleRequests' | 'pendingAssistantRequests'>> | null): NowEntry {
 	if (!block) return { running: null, waiting: null };
 	const { concerningQuestions: questions, concerningReviews: reviews } = summary ?? {};
-	if (questions === undefined || reviews === undefined) return { running: block.counts.running, waiting: block.counts.waiting };
+	const { running, runningPeople, runningAgents } = block.counts;
+	// Old servers do not say who works: then the line stays neutral.
+	const who = typeof runningPeople === 'number' && typeof runningAgents === 'number' ? { people: runningPeople, agents: runningAgents } : undefined;
+	if (questions === undefined || reviews === undefined) return { running, waiting: block.counts.waiting, who };
 	const requests = (summary?.pendingRoleRequests ?? 0) + (summary?.pendingAssistantRequests ?? 0);
-	return { running: block.counts.running, waiting: questions + reviews + requests, parts: { question: questions, review: reviews, request: requests } };
+	return { running, waiting: questions + reviews + requests, parts: { question: questions, review: reviews, request: requests }, who };
 }
 export function nowEntryWaitingLabel({ waiting, parts }: NowEntry): string {
 	if (!waiting) return '';
@@ -317,6 +324,12 @@ export function nowEntryWaitingLabel({ waiting, parts }: NowEntry): string {
 export function nowEntryLabel(e: NowEntry): string {
 	if (e.running === null) return '';
 	if (e.running === 0) return t('now.entry.none');
-	// The counter holds cards and sessions, one agent can be both: so no number of agents, only one or several.
-	return e.running === 1 ? t('now.entry.runningOne') : t('now.entry.running');
+	// The counter holds cards and sessions, one agent can be both: so no number of workers, only one or several.
+	// The line names only what the server confirmed: a card nobody claimed is neither person nor agent, then it stays neutral.
+	const one = e.running === 1;
+	const { people = 0, agents = 0 } = e.who ?? {};
+	if (!e.who || people + agents < e.running) return t(one ? 'now.entry.runningOneAny' : 'now.entry.runningAny');
+	if (people > 0 && agents > 0) return t('now.entry.runningBoth');
+	if (people > 0) return t(one ? 'now.entry.runningOnePerson' : 'now.entry.runningPeople');
+	return t(one ? 'now.entry.runningOne' : 'now.entry.running');
 }

@@ -289,7 +289,7 @@ test('shortcut "Jetzt" on the start page shows the running count and leads to th
 	const entry = page.getByTestId('now-entry');
 	await expect(entry).toBeVisible();
 	await expect(entry).toContainText('Jetzt');
-	await expect(entry.getByTestId('now-entry-running')).toHaveText('Gerade arbeiten Agenten');
+	await expect(entry.getByTestId('now-entry-running')).toHaveText('Gerade arbeiten Agenten und Personen');
 	await expect(entry.getByTestId('now-entry-waiting')).toContainText('warten auf dich');
 	await entry.focus();
 	await page.keyboard.press('Enter');

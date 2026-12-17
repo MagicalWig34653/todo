@@ -1212,7 +1212,8 @@ export interface NowActive {
 }
 export interface NowWaiting { kind: 'question' | 'review'; id: string; projectID: string; projectName: string; taskID: string; taskTitle: string; text: string; createdAt: string }
 export interface NowDone { taskID: string; title: string; projectID: string; projectName: string; doneAt: string }
-export interface NowCounts { running: number; waiting: number; recentlyDone: number; silent: number }
+/** `runningPeople` / `runningAgents` (contract 1.6.0, optional on older servers): who works on what `running` counts. */
+export interface NowCounts { running: number; waiting: number; recentlyDone: number; silent: number; runningPeople?: number; runningAgents?: number }
 export interface NowBlock { counts: NowCounts; running: NowActive[]; waiting: NowWaiting[]; recentlyDone: NowDone[]; silent: NowActive[] }
 /** `now` is missing on old servers, `projects` with `compact=true`. */
 export interface OverviewNow { serverTime: string; now?: NowBlock; projects?: OverviewProject[] }
