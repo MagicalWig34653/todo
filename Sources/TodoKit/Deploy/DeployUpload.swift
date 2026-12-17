@@ -137,6 +137,8 @@ struct WaitingDeployDTO: Content {
     let projectID: UUID
     let projectName: String
     let ref: String?
+    /// `ref` is only what the caller of the plan named (files sent by an agent), not a state read from GitHub.
+    let refClaimed: Bool
     let commitTitle: String?
     let upload: Int
     let delete: Int
@@ -152,7 +154,7 @@ struct WaitingDeployDTO: Content {
     /// Compact MCP answers: every free text cut.
     func shortened(_ clip: (String) -> String) -> WaitingDeployDTO {
         WaitingDeployDTO(planID: planID, targetID: targetID, targetName: clip(targetName), stage: stage, kind: kind, projectID: projectID,
-            projectName: clip(projectName), ref: ref.map(clip), commitTitle: commitTitle.map(clip), upload: upload, delete: delete, blocked: blocked,
+            projectName: clip(projectName), ref: ref.map(clip), refClaimed: refClaimed, commitTitle: commitTitle.map(clip), upload: upload, delete: delete, blocked: blocked,
             note: note.map(clip), requestedAt: requestedAt, requestedBy: requestedBy.map(clip), ownProposal: ownProposal, expiresAt: expiresAt,
             cards: cards.map { Card(taskID: $0.taskID, title: clip($0.title)) })
     }
@@ -263,7 +265,8 @@ struct DeployUploadService: Sendable {
         return try zip(rows, data).map { row, data in
             let p = row.plan, t = row.target
             return WaitingDeployDTO(planID: try p.requireID(), targetID: p.targetID, targetName: t.name, stage: t.stage, kind: p.kind,
-                projectID: t.projectID, projectName: projects[t.projectID]?.name ?? "", ref: p.ref, commitTitle: data.commitTitle,
+                projectID: t.projectID, projectName: projects[t.projectID]?.name ?? "", ref: p.ref,
+                refClaimed: p.ref != nil && data.github == nil && p.kind != "rollback", commitTitle: data.commitTitle,
                 upload: data.summary.upload, delete: data.summary.delete, blocked: !data.blockers.isEmpty, note: p.note,
                 requestedAt: p.requestedAt, requestedBy: p.requestedLabel ?? p.requestedBy.flatMap { names[$0] },
                 ownProposal: p.createdBy == me && p.createdLabel == nil && p.requestedLabel == nil && (p.requestedBy == nil || p.requestedBy == me),

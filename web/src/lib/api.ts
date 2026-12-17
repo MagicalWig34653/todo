@@ -918,6 +918,8 @@ export interface CommandLane {
 	cards: CommandCard[];
 }
 export interface WaitingDeploy {
+	/** `ref` is only the caller's claim, not read from GitHub. */
+	refClaimed?: boolean;
 	planID: string;
 	targetID: string;
 	targetName: string;

@@ -48,6 +48,7 @@ describe('waiting deploys', () => {
 		expect(standOf(deploy({ ref: 'a'.repeat(40) }))).toBe('aaaaaaaa');
 		expect(standOf(deploy({ commitTitle: 'Neue Startseite' }))).toBe('Neue Startseite');
 		expect(standOf(deploy())).toBeNull();
+		expect(standOf(deploy({ ref: 'v2.4.0', refClaimed: true }))).toBe('v2.4.0 (Angabe ungeprüft)');
 	});
 	it('offers no approval for a locked plan and a second question for Prod', () => {
 		expect(approvalState(deploy())).toBe('once');

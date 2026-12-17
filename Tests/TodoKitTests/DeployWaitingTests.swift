@@ -21,7 +21,7 @@ extension DeployTargetTests {
 
     private static func waitingPlan(_ f: Fixture, _ target: String, _ text: String, cards: [UUID] = [], request: Bool = true) async throws -> String {
         var file = entry("index.php", text); file["content"] = Data(text.utf8).base64EncodedString()
-        let made = try await send(f, .POST, "/v1/deploy-targets/\(target)/plans", ["files": [file], "taskIDs": cards.map(\.uuidString)])
+        let made = try await send(f, .POST, "/v1/deploy-targets/\(target)/plans", ["files": [file], "ref": "v1.4.0", "taskIDs": cards.map(\.uuidString)])
         let id = try XCTUnwrap((made.body["plan"] as? Obj)?["id"] as? String, "\(made.body)")
         if request {
             let asked = try await send(f, .POST, "/v1/deploy-plans/\(id)/request", ["note": "bitte hochladen"])
@@ -77,6 +77,8 @@ extension DeployTargetTests {
             XCTAssertEqual(row["upload"] as? Int, 1)
             XCTAssertEqual(row["delete"] as? Int, 0)
             XCTAssertEqual(row["blocked"] as? Bool, false)
+            // Files sent by the caller: whatever state they name is only their claim.
+            XCTAssertEqual(row["refClaimed"] as? Bool, true)
             XCTAssertEqual(row["note"] as? String, "bitte hochladen")
             XCTAssertEqual(row["requestedBy"] as? String, "OAuth User")
             XCTAssertEqual(row["ownProposal"] as? Bool, true)

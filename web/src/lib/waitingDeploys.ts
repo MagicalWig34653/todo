@@ -1,4 +1,5 @@
 import type { CommandSummary, WaitingDeploy } from './api.js';
+import { t } from './i18n/index.js';
 import { buildPath } from './routing.js';
 
 export type { WaitingDeploy };
@@ -18,9 +19,10 @@ export function shownDeploys(waiting: WaitingDeploy[], held: Record<string, Wait
 }
 
 /** Tag or branch (a full commit hash shortened) and the commit title; `null` when the plan names neither. */
-export function standOf(d: Pick<WaitingDeploy, 'ref' | 'commitTitle'>): string | null {
+export function standOf(d: Pick<WaitingDeploy, 'ref' | 'commitTitle' | 'refClaimed'>): string | null {
 	const ref = d.ref && /^[0-9a-f]{40}$/.test(d.ref) ? d.ref.slice(0, 8) : d.ref;
-	return [ref, d.commitTitle].filter(Boolean).join(' · ') || null;
+	const stand = [ref, d.commitTitle].filter(Boolean).join(' · ') || null;
+	return stand && d.refClaimed ? t('deploy.waiting.claimed', { stand }) : stand;
 }
 
 /** `locked` = only the full plan can decide (never an override from here); `twice` = Prod asks a second time. */

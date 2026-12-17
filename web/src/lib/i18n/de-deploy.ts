@@ -487,6 +487,7 @@ export const deDeploy = {
 	'deploy.waiting.titleDone': 'Deploys',
 	'deploy.waiting.stand': 'Stand: {stand}',
 	'deploy.waiting.standLabel': 'Stand',
+	'deploy.waiting.claimed': '{stand} (Angabe ungeprüft)',
 	'deploy.waiting.noStand': 'ohne Angabe',
 	'deploy.waiting.upload': '{n} Dateien hochladen',
 	'deploy.waiting.uploadOne': '1 Datei hochladen',

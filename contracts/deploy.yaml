@@ -598,6 +598,7 @@ components:
         projectID: {type: string, format: uuid}
         projectName: {type: string}
         ref: {type: string}
+        refClaimed: {type: boolean, description: "ref is only the caller's claim (files sent with the plan), not read from GitHub"}
         commitTitle: {type: string}
         upload: {type: integer}
         delete: {type: integer}
