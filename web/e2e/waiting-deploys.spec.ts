@@ -272,3 +272,66 @@ test('rejecting with a reason leaves a comment on the card and removes the entry
 	await page.reload();
 	await expect(entry(ids.locked)).toHaveCount(0);
 });
+
+/** Opens "Für dich" and waits for the counters: only then does an absent block say something. Returns the plans the server offers. */
+async function forYou(p: Page) {
+	const loaded = p.waitForResponse((r) => r.url().includes('/v1/command-center') && r.ok());
+	await p.goto('/for-you');
+	const body = (await (await loaded).json()) as { summary: { waitingDeploys?: { planID: string }[] } };
+	await expect(p.getByTestId('for-you')).toBeVisible();
+	await expect(p.getByTestId('project-item').filter({ hasText: 'Kubus Website' })).toBeAttached();
+	await waitForStableVisuals(p);
+	return (body.summary.waitingDeploys ?? []).map((d) => d.planID);
+}
+
+async function nothingWaits(p: Page) {
+	await expect(p.getByTestId('waiting-deploys')).toHaveCount(0);
+	// Sidebar, project rows and phone tab bar: no counter at all (these accounts have nothing else waiting).
+	await expect(p.getByTestId('nav-mark-forYou')).toHaveCount(0);
+	await expect(p.getByTestId('tab-attention')).toHaveCount(0);
+	await expect(p.locator('[data-part="deploy"]')).toHaveCount(0);
+}
+
+test('leer: after every waiting deploy is decided and closed, block and counters are gone', async () => {
+	test.skip(!SFTP_PORT, 'needs scripts/deploy-pwa-e2e.sh');
+	test.setTimeout(120_000);
+	// The prod approval failed above; if the plan still waits, it is rejected here.
+	if ((await planState(ids.prod)) === 'requested') {
+		await forYou(page);
+		await entry(ids.prod).getByTestId('waiting-reject').click();
+		await entry(ids.prod).getByTestId('waiting-reject-go').click();
+		await expect(entry(ids.prod).getByTestId('waiting-result')).toHaveAttribute('data-result', 'done');
+		await entry(ids.prod).getByTestId('waiting-close').click();
+		await expect(block()).toHaveCount(0);
+	}
+	expect(await forYou(page)).toEqual([]);
+	await nothingWaits(page);
+	await shots('leer');
+});
+
+test('ohne-recht: a member who may only read sees no waiting deploy', async ({ browser }) => {
+	test.skip(!SFTP_PORT, 'needs scripts/deploy-pwa-e2e.sh');
+	test.setTimeout(180_000);
+	const invite = (await post<{ token: string }>('/v1/invitations', {})).token;
+	const viewer = await signedInPage(browser, 'Vera Leserin', invite);
+	const owner = page;
+	try {
+		await viewer.setViewportSize({ width: 1280, height: 900 });
+		const viewerID = ((await (await viewer.request.get('/v1/me')).json()) as { id: string }).id;
+		const granted = await page.request.put(`/v1/projects/${ids.project}/grants`, { ...json, data: { principalType: 'person', principalID: viewerID, role: 'read' } });
+		expect(granted.ok(), await granted.text()).toBeTruthy();
+		const waiting = await requestPlan(ids.testTarget, { 'neu.php': 'neu\n' }, 'Wartet auf Bestätigung', ids.task);
+
+		// Control: the deploy does wait, and whoever may deploy sees it.
+		expect(await forYou(owner)).toEqual([waiting]);
+		await expect(entry(waiting)).toBeVisible();
+
+		expect(await forYou(viewer)).toEqual([]);
+		await nothingWaits(viewer);
+		page = viewer;
+		await shots('ohne-recht');
+	} finally {
+		page = owner;
+		await viewer.context().close();
+	}
+});
