@@ -1,5 +1,11 @@
 # Status
 
+## 17.12.2026: Wacklige E2E `overview-filter` und `answer-no-jump` (Karten `C611B0B3`, `7C6E41EA`, f-8ac176f2; nur Doku, kein Deploy)
+
+- `overview-filter` („Filtern lädt nichts nach“): Ursache war die Zähler-Abfrage der Seitenleiste (`scope=account…limit=1`), die ein Live-Hinweis jederzeit auslöst (CI-Lauf `49729714353`, erster Versuch). Behoben seit `5e4b58b8` (#215).
+- `answer-no-jump` („Review annehmen“ springt, CI-Lauf `50092695580`, Schritt 204 px in einem Bild): ein Neuladen während des Einklappens. Behoben seit `6ca9a13b`.
+- Belege (Stand `d567e6f3`): je 13 Läufe lokal grün (PWA von `d567e6f3`, Backend `sha-9407e7b`); Linux je 20 Läufe grün: CI-Lauf `50175010992` (40/40).
+
 ## 17.12.2026: Kopfzeile am Handy und linke Kante in „Für dich“ (Karten `2759A4CB`, `0C5168EA`, f-125e322f; nur PWA, kein Deploy)
 
 - Unter 640 px zeigt die Projekt-Kopfzeile nur einen Pfeil zum übergeordneten Projekt (ab 360 px), keine abgeschnittenen Namen mehr (ENTSCHEIDUNGEN.md).
