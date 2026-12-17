@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Request } from '@playwright/test';
+import { expect, test, type Page, type Request } from './support/systemprotokolle';
 
 // Needs a fresh backend database. Run on its own:
 //   npx playwright test e2e/board-single-fetch.spec.ts --project=chromium

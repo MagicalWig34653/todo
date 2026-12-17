@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, test, type Page, type Route } from './support/systemprotokolle';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { signedInPage } from './support/session';

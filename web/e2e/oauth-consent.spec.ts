@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
-import { expect, test, type Cookie, type Page } from '@playwright/test';
+import { expect, test, type Cookie, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
 
 // Real OAuth run against the running backend: dynamic client registration, logged-out authorize redirects to the

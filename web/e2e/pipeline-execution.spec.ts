@@ -1,4 +1,4 @@
-import { expect, request, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, request, test, type APIRequestContext, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';

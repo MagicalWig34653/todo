@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
 
 // Bug DA09D11A: a multi-line comment with "- " list lines (about 150 characters) could not be written in the card chat

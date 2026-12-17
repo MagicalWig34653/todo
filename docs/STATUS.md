@@ -6,6 +6,12 @@
 - „Weitere Ansichten“ beginnt an derselben linken Kante wie „Braucht dich“.
 - Tests: zwei neue Fälle in `web/e2e/navigation.spec.ts`, zuerst rot (390 px: „Meine Projekte“ abgeschnitten; Kante 26 statt 16), dann `scripts/web-check.sh navigation for-you` grün, Vitest 1487/1487.
 
+## 17.12.2026: E2E lösen nie mailto:/tel:/sms: aus (Karte `999CD341`, f-7e3cf45f; nur Testcode, kein Deploy)
+
+- Fixture `web/e2e/support/systemprotokolle.ts` für jeden Browser-Kontext; 138 E2E-Dateien importieren von dort; Wächter in vitest (`docs/entscheidungen.md`).
+- Tests: Wächter und Probe zuerst rot (`b7de8bbf`), dann grün; vitest 1492 Tests; `regelwerk_pruefen.py` 0 Muss.
+- Voller E2E-Lauf lokal gegen `sha-6ca9a13` (131 Einträge, 176 Läufe in Chromium/Firefox/WebKit) und `deploy-variant-a-e2e.sh` grün; `deploy-private` auf Apple Silicon nur mit `atmoz/sftp:latest` (das `alpine`-Abbild hat kein arm64 und sein sshd stirbt emuliert).
+
 ## 17.12.2026: Telefon – fehlgeschlagene Kostenbuchung im Log (Karte `46BB1215`, f-54051a7b; nur Server, kein Deploy)
 
 - `RealtimeConversation` verschluckte den Fehler von `SpeechService.book` (`try?`); jetzt Warnung `realtime: cost not booked` mit Betrag, Gespräch und Fehlertyp. Die Antwort läuft weiter. Keine Vertrags- oder Migrationsfolge.
@@ -31,6 +37,7 @@
 - Grenzen: Die CI überspringt die neue Spec (kein SFTP-Container). Der Fall „Antwort beim Bestätigen verloren“ ist nur per Vitest belegt.
 - Offen: Push/Erinnerung (`44C2DC50`), iOS (`92516C58`), Server-Deploy bei Lino. Bilder: `~/Development/orchestrator/runtime/nachweise/todolino-wartende-deploys/`; Zustände „leer“ und „ohne Recht“ (`waiting-deploys.spec.ts` 6/6) unter `…/todolino-wartende-deploys-leer/`.
 - Abnahme „Needs changes“ abgearbeitet (nur PWA): Fehlertext ohne Schrittnamen mit Weg zum neuen Plan, Karte am Eintrag, „ohne Recht“ als Bildpaar, kürzere Einträge (bei 390 px bleibt der Inhalt darunter sichtbar), Satz und Link am gesperrten Plan, kein gelber Rahmen bei gewöhnlichen Test-Deploys. Neue Prüfungen zuerst rot; `waiting-deploys.spec.ts` 7/7 gegen echten SFTP-Server, Vitest 1490/1490, `npm run check` 0 Fehler, `deploy-targets.spec.ts` 13/13 (dort eine alte Zeitfalle behoben: der Zähler steht im Namen des Projekt-Knopfs), alle 134 Browser-Specs lokal grün. Auf Apple Silicon braucht der Lauf `E2E_SFTP_IMAGE=atmoz/sftp:latest`.
+- E2E auf `fd096dd2` rot in `answer-no-jump` („Review annehmen“: Karte springt). Ursache lag schon vorher in `ForYouView`: ein Neuladen während des Einklappens entfernte die entschiedene Karte in einem Bild (lokal ohne unsere Änderung 10 von 15 Läufen rot). Fix: das Neuladen wartet auf `settle.collapsed()` (höchstens 0,4 s). Neuer Test hält die Liste gezielt zurück (rot 3/3, grün), danach 12 Läufe ohne Sprung. Überblick und Jetzt sind nicht geprüft.
 
 ## 17.12.2026: Entflechten und Aufräumen (Karten `7BA813D1` und `6F5DEB65`, f-b947a81f; kein Deploy)
 

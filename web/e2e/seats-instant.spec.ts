@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from './support/systemprotokolle';
 import { mkdirSync } from 'node:fs';
 import { textContrast } from './support/contrast';
 import { recordPageErrors } from './support/pageErrors';

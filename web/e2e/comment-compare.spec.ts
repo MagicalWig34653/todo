@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
 
 // Bug DA09D11A, second report (Lino 19.11.): the comment "was not saved", suspected cause: many line breaks and/or "- " dashes.

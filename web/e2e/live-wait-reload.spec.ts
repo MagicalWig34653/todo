@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/systemprotokolle';
 
 // Card A1A4690B: quick page changes must not make /v1/sync/wait answer 429 (limit of 8 waiting requests per account).
 // Every full page load aborts the browser's pending long poll; the server kept each abandoned request as a waiter for up to

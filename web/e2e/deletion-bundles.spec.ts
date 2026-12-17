@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/systemprotokolle';
 import { waitForStableVisuals } from './support/visuals';
 
 // Card E0BAE513. Needs a fresh backend database (bootstrap happens here). Run on its own:

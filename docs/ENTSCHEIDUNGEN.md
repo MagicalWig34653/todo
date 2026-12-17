@@ -890,7 +890,7 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 ## Entflechten und Aufräumen: je eine Funktion, keine toten Pfade (17.12.2026, Karten 7BA813D1 und 6F5DEB65, f-b947a81f)
 
 - Entscheidung:
-  - Runner-Gerät prüfen: `RunnerDevice.authenticated(_:)` (Token, nicht widerrufen, Konto nicht gesperrt, sonst 401) für Stimme und Assistenten-Chat. `AgentController.device` und `SystemStatus` bleiben bewusst eigen (anderes Verhalten: ohne Kontosperre bzw. mit Sitzungs-Rückfall).
+  - Runner-Gerät prüfen: `RunnerDevice.authenticated(_:)` (Token, nicht widerrufen, Konto nicht gesperrt, sonst 401) für Stimme und Assistenten-Chat. `AgentController.device` und `SystemStatus` ~~bleiben bewusst eigen (anderes Verhalten: ohne Kontosperre bzw. mit Sitzungs-Rückfall).~~ **Überholt am selben Tag:** auch sie nutzen die gemeinsame Prüfung, siehe „Runner-Geräteprüfung an einer Stelle“ (Karte 0549D080).
   - Erlaubte API-Adresse (HTTPS, Klartext nur zum eigenen Rechner): `validAPIBaseURL(_:)` für `ANTHROPIC_BASE_URL` und `GITHUB_API_URL`/`GITHUB_WEB_URL`.
   - Projekt samt Unterprojekten: `Project.subtree(of:on:)` für Löschbestätigung und Freigabeprüfungen.
   - `scripts/test-e2e-registered.sh` prüft jetzt auch jedes `scripts/test-*.sh`: Workflow oder Eintrag mit Begründung in `scripts/e2e-ausnahmen.txt`. `test-placement.sh` und `test-image-smoke.sh` laufen im Job „Deploy scripts“; `test-deploy-servers.sh` und `test-mariadb.sh` stehen mit Grund auf der Ausnahmeliste (Docker-Testserver, lokale MariaDB).
@@ -924,3 +924,9 @@ Jede Route, die auf ein Runner-Geräte-Token handelt, nutzt `RunnerDevice.authen
 ## Telefon: Kostenbuchung nach der Antwort (17.12.2026, Karte 46BB1215)
 
 Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; die Antwort läuft weiter. Grund: Eine Antwort wird nie wegen der Grenze oder des Zählers abgebrochen; der Betrag lässt sich aus dem Log nachsehen.
+
+## E2E lösen nie ein Programm aus (17.12.2026, Karte 999CD341)
+
+- Entscheidung: Jede E2E-Datei nimmt `test`/`expect` aus `web/e2e/support/systemprotokolle.ts` (Vorlage des Orchestrators); Wächter `web/tests/e2eSystemProtocols.test.ts`, Probe `web/e2e/system-protocols.spec.ts`. Eine erzeugte Adresse prüft ein Test über die Liste `systemprotokolle` und nimmt sie heraus.
+- Abweichung zur Vorlage: Die Fixture hängt an `browser.newContext` statt nur am Standard-Kontext, weil die meisten Specs ihre Seite selbst öffnen; sie reicht Playwright durch (`export *`), damit Specs nur den Importpfad ändern.
+- Grenze: `location`-Wechsel fängt nur Chromium (Navigation API). Die datierten Aufnahme-Specs unter `design/` laufen in keiner CI und sind nicht umgestellt.

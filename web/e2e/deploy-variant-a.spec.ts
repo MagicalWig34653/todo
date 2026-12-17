@@ -1,4 +1,4 @@
-import { expect as playwrightExpect, test } from '@playwright/test';
+import { expect as playwrightExpect, test } from './support/systemprotokolle';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

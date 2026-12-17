@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/systemprotokolle';
 import { existsSync, readFileSync } from 'node:fs';
 import { waitForStableVisuals } from './support/visuals';
 

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
 
 // Attachment upload in the task card, written for touch/mobile and Safari (board card 8C9D4BB6). Needs a fresh backend

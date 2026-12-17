@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 17.12.2026: E2E-Systemprotokolle (`999CD341`, f-7e3cf45f)
+
+- Stand: umgesetzt (`10c81a74`), nur Testcode. Kein Deploy.
+- Voller E2E-Lauf lokal grün (STATUS). Nächstes: PR auf `main`, bei grüner CI mergen; danach E2E-Workflow auf `main` prüfen.
+
 ## Checkpoint 17.12.2026 – Runner-Gerät nur an einer Stelle (`0549D080`, f-3662f547)
 
 - Stand: umgesetzt und auf `main`, volle Suite lokal grün (STATUS 17.12.). Kein Deploy.

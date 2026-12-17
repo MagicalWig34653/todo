@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/systemprotokolle';
 import { mkdirSync } from 'node:fs';
 
 // The built app served by the real backend: every icon the page and the manifest point to is a real image of the right

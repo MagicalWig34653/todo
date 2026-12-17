@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
 
 // Card E6895483 (step 1): answering a question or deciding a review must not make the cards below jump. The answered card
@@ -125,6 +125,37 @@ test('deciding a review: the card below glides up instead of jumping', async () 
 	await decided.getByRole('button', { name: 'Annehmen' }).click();
 	await expect(page.getByTestId('settle-status')).toBeVisible({ timeout: 300 });
 	const m = await movement();
+	await expect(decided).toHaveCount(0);
+	expect(m.total).toBeGreaterThan(40);
+	expect(m.maxStep).toBeLessThan(m.total * 0.5);
+});
+
+test('a list reload that arrives while a decided card still collapses does not make the card below jump', async () => {
+	await review('Reviewaufgabe C', 'Ergebnis C zum Ansehen.');
+	await review('Reviewaufgabe D', 'Ergebnis D zum Ansehen.');
+	await openAll();
+	const [decided, watched] = await upperAndLower(
+		page.getByTestId('needs-card').filter({ hasText: 'Reviewaufgabe C' }),
+		page.getByTestId('needs-card').filter({ hasText: 'Reviewaufgabe D' })
+	);
+	// Something changes on the server, so the live refresh asks for the list. Its answer is held until the decision is stored.
+	let release!: () => void;
+	const held = new Promise<void>((r) => (release = r));
+	let asked = false;
+	await page.route(/\/v1\/feed\?/, async (route) => {
+		asked = true;
+		await held;
+		await route.continue();
+	});
+	await task('Nebenbei');
+	await expect.poll(() => asked, { timeout: 15_000 }).toBe(true);
+	await record(watched);
+	const saved = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes('/v1/') && r.url().includes('review'));
+	await decided.getByRole('button', { name: 'Annehmen' }).click();
+	await saved;
+	release();
+	const m = await movement();
+	await page.unroute(/\/v1\/feed\?/);
 	await expect(decided).toHaveCount(0);
 	expect(m.total).toBeGreaterThan(40);
 	expect(m.maxStep).toBeLessThan(m.total * 0.5);

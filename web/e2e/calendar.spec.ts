@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from './support/systemprotokolle';
 import { mkdirSync } from 'node:fs';
 
 // Calendar (ADR 0033, stage B). Needs a fresh backend database (bootstrap happens here). Run on its own:

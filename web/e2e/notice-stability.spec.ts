@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/systemprotokolle';
 import { waitForLiveChange, waitForLivePolling } from './support/liveRefresh';
 import { signedInPage } from './support/session';
 
