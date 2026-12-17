@@ -896,3 +896,14 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - `scripts/test-e2e-registered.sh` prüft jetzt auch jedes `scripts/test-*.sh`: Workflow oder Eintrag mit Begründung in `scripts/e2e-ausnahmen.txt`. `test-placement.sh` und `test-image-smoke.sh` laufen im Job „Deploy scripts“; `test-deploy-servers.sh` und `test-mariadb.sh` stehen mit Grund auf der Ausnahmeliste (Docker-Testserver, lokale MariaDB).
   - Gelöscht: `setup_repositories.py` (ruft niemand auf) und `web/screenshots/capture.mjs`. Das Aufnahmeskript wartete auf den Knopf „Abmelden“, der seit dem Einstellungs-Hub nur noch unter Konto steht; eine Reparatur hätte 484 Zeilen Selektoren gegen einen frischen Docker-Stack neu belegen müssen. Die vorhandenen Bilder bleiben, neue Bilder entstehen in den E2E-Specs. Verweis in `docs/BERECHTIGUNGEN.md` angepasst; das Konzeptinventar unter `design/berechtigungskonzept/` ist ein datierter Stand und bleibt unverändert.
 - Grund: Zwei wortgleiche Kopien laufen auseinander (Sperre, Adresse, Teilbaum). Ein Skript, das nie läuft oder nicht mehr funktioniert, belegt nichts. Verhalten unverändert; neu sind nur die Tests (gesperrtes Gerät an Stimme und Chat, Adresse, Teilbaum) und der erweiterte Wächter (zuerst rot: vier Skripte ohne Workflow).
+
+## Wartende Deploys sichtbar (17.12.2026, Karte 6F74579B, f-e2a81ec2)
+
+- Entscheidung:
+  - „Wartend“ ist ein Deploy-Plan mit Zustand `requested`, noch nicht abgelaufen. Sichtbar für alle mit dem Deploy-Recht (Projektrolle „Bearbeiten“, wie beim Freigeben).
+  - Kein eigener Freigabeweg: Web bestätigt und lehnt ab über `POST /v1/deploy-plans/{id}/approve|reject`; kein Überschreiben eines gesperrten Plans aus den neuen Ansichten.
+  - Daten hängen an vorhandenen Antworten (`command-center` `summary.waitingDeploys`, `list_for_me.deploys`, `overview/now` `now.deploys`). `now.deploys` steht neben `now.waiting`, weil die iOS-App dort nur Frage und Review kennt.
+  - MCP sieht wartende Deploys nur lesend und nur mit `projects:read` (wie `get_deploy`).
+  - Keine Migrationszahl: Ein Deploy überträgt nur Dateien, gezeigt werden Hochladen und Löschen.
+  - Push/Erinnerung (`44C2DC50`) und iOS (`92516C58`) sind eigene Karten.
+- Grund: Ein wartender Deploy wurde übersehen, weil er nur im Projekt stand (Lino 5.12.). Ein zweiter Freigabeweg hätte eigene Rechteprüfungen gebraucht.

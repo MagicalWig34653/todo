@@ -1,5 +1,15 @@
 # Status
 
+## 17.12.2026: Wartende Deploys sichtbar (Karte `6F74579B`, f-e2a81ec2; Server + PWA + Verträge, kein Deploy)
+
+- Wartend = angefragter, nicht abgelaufener Deploy-Plan; sichtbar für alle mit Deploy-Recht. Block oben in „Für dich“, „Überblick“ und „Jetzt“, Zähler in Seitenleiste, Tableiste und Projektzeile, Link direkt zum Plan.
+- Bestätigen (Prod mit zweiter Rückfrage, Knopf 800 ms gesperrt gegen Doppelklick) und Ablehnen (Grund wird Kommentar an die Karte) laufen über die vorhandenen `approve`/`reject`-Wege. Gesperrte Pläne nur ablehnen oder im Plan prüfen.
+- Server additiv: `summary.waitingDeploys`, MCP `list_for_me.deploys` und `get_overview_now` `now.deploys` (nur mit `projects:read`); Verträge und Handbuch nachgezogen.
+- Nebenbei: `scripts/fake-github-hub.py` schlägt den Rechnernamen nicht mehr nach (auf dem Mac 35 s bis zum Lauschen, `deploy-targets.spec` hing).
+- Prüfung: zuerst rot (Swift 4 Tests/8 Fehler, Vitest fehlendes Modul), danach volle Swift-Suite exit 0, `npx vitest run` 1487/1487, `npm run check` 0 Fehler, `E2E_SPEC=e2e/waiting-deploys.spec.ts scripts/deploy-pwa-e2e.sh` 4/4 und `deploy-targets.spec.ts` 13/13 gegen echten SFTP-Server.
+- Grenzen: Die CI überspringt die neue Spec (kein SFTP-Container). Der Fall „Antwort beim Bestätigen verloren“ ist nur per Vitest belegt.
+- Offen: Push/Erinnerung (`44C2DC50`), iOS (`92516C58`), Server-Deploy bei Lino. Bilder: `~/Development/orchestrator/runtime/nachweise/todolino-wartende-deploys/`.
+
 ## 17.12.2026: Entflechten und Aufräumen (Karten `7BA813D1` und `6F5DEB65`, f-b947a81f; kein Deploy)
 
 - Je eine Funktion statt zwei Kopien: `RunnerDevice.authenticated` (Stimme, Assistenten-Chat), `validAPIBaseURL` (Anthropic, GitHub-App), `Project.subtree` (Aktionsanfragen, MCP-Freigaben). Verhalten unverändert.

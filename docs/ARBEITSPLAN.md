@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 17.12.2026: Wartende Deploys sichtbar (`6F74579B`, f-e2a81ec2)
+
+- Stand: erster Schnitt Web-App samt Server umgesetzt und lokal grün; Details in STATUS 17.12. Kein Deploy.
+- Nächster Schritt: Abnahme durch das Brain; danach `44C2DC50` (Push/Erinnerung) und `92516C58` (iOS); Server-Deploy bei Lino.
+
 ## Checkpoint 16.12.2026 – Neuer Plan ersetzt ältere geplante (`378144D4`, f-a4f85327)
 
 - Gemergt als `df1e50ec` (#210); Server `DeployUpload.swift`, Tests `DeployProposalTests`, `DeployUploadTests`, E2E-Abschnitt in `web/e2e/deploy-variant-a.spec.ts`.
