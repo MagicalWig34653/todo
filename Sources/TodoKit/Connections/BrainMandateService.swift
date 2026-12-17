@@ -23,6 +23,8 @@ struct BrainMandateDTO: Content {
     let takenOver: BrainTakeoverDTO?
     /// Card 23CF1A21: new projects of the person join this mandate by themselves (unless excluded). Set by the person only.
     let autoIncludeNewProjects: Bool
+    /// Card 0843D13A: the connection may decide the deletion requests of the person's other connections. Set by the person only.
+    let allowDeletionRequests: Bool
 }
 
 struct BrainTakeoverDTO: Content {
@@ -43,6 +45,8 @@ struct BrainMandateRequest: Content {
     var selection: SelectionInput?
     /// Card 23CF1A21: absent keeps the stored switch (new mandates start switched off).
     var autoIncludeNewProjects: Bool?
+    /// Card 0843D13A: absent keeps the stored switch (new mandates start switched off).
+    var allowDeletionRequests: Bool?
 }
 
 struct BrainAuditDTO: Content {
@@ -112,6 +116,8 @@ struct BrainAuditDTO: Content {
         grantID = a.grantID; quote = a.quote; note = nil; createdAt = a.createdAt
         undoneAt = a.undoneAt
         if a.kind.hasPrefix("connection.") { noProject = a.projectID == a.targetGrantID }
+        // Card 0843D13A: the switch of the mandate names no project (the row's project column holds the connection).
+        if a.kind.hasPrefix("mandate.deletions_") { noProject = true }
         // A rejected request keeps the requested name in `detail`; every other kind keeps the added scopes there.
         if a.kind == "connection.request_rejected" { subjectName = a.detail }
         else if let d = a.detail { addedScopes = d.split(separator: " ").map(String.init) }
@@ -144,7 +150,7 @@ enum BrainMandateService {
             selection: SelectionDTO(explicit: m.explicitProjects, rule: rule), active: m.revokedAt == nil && grant?.revoked == false,
             createdAt: m.createdAt, updatedAt: m.updatedAt, revokedAt: m.revokedAt, lastUsedAt: grant?.lastUsedAt,
             grantRevokedReason: grant?.revoked == true ? grant?.revokedReason : nil, takenOver: takenOver,
-            autoIncludeNewProjects: m.autoIncludeNewProjects)
+            autoIncludeNewProjects: m.autoIncludeNewProjects, allowDeletionRequests: m.allowDeletionRequests)
     }
 
     static func list(userID: UUID, db: any Database) async throws -> [BrainMandateDTO] {
@@ -182,7 +188,20 @@ enum BrainMandateService {
             let m = existing ?? BrainMandate(userID: userID, grantID: request.grantID, projects: sorted, now: now)
             m.explicitProjects = sorted; m.revokedAt = nil; m.updatedAt = now
             if let auto = request.autoIncludeNewProjects { m.autoIncludeNewProjects = auto }
+            let hadDeletions = m.allowDeletionRequests
+            if let allow = request.allowDeletionRequests { m.allowDeletionRequests = allow }
             try await m.save(on: tx)
+            // Card 0843D13A: a change of the switch is a line of the mandate's protocol (nothing when the value stays).
+            if m.allowDeletionRequests != hadDeletions {
+                let row = BrainConnectionAudit()
+                row.mandateID = try m.requireID(); row.userID = userID; row.grantID = request.grantID; row.targetGrantID = request.grantID
+                row.kind = m.allowDeletionRequests ? "mandate.deletions_allowed" : "mandate.deletions_blocked"
+                row.projectID = request.grantID; row.createdAt = now
+                row.quote = m.allowDeletionRequests
+                    ? "Erlaubt von dir in der App: Diese Vollmacht darf Löschanträge anderer Verbindungen bestätigen oder ablehnen."
+                    : "Gesperrt von dir in der App: Diese Vollmacht darf keine Löschanträge mehr bestätigen oder ablehnen."
+                try await row.save(on: tx)
+            }
             try await resolver.store(rule, of: m.requireID())
             return m
         }

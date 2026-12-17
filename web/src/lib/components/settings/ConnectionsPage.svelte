@@ -8,6 +8,7 @@
 		MAX_PROJECTS,
 		auditCardParam,
 		isAutoInclude,
+		isDeletionSwitch,
 		isGroupChange,
 		auditKindKey,
 		diffMandate,
@@ -244,8 +245,30 @@
 		const on = !m.autoIncludeNewProjects;
 		const id = m.grantID;
 		try {
-			const saved = await api.putBrainMandateSelection(id, storedSelection(m), on);
+			const saved = await api.putBrainMandateSelection(id, storedSelection(m), { autoIncludeNewProjects: on });
 			message = t(on ? 'brainMandate.auto.saved' : 'brainMandate.auto.savedOff', { name: nameOfGrant(saved.grantID, saved.grantName) });
+			messageAt = errorAt = id.toLowerCase();
+			await Promise.all([api.listBrainMandates().then((r) => (mandates = r)), api.listBrainAudit().then((a) => (audit = a))]).catch(() => undefined);
+		} catch (e) {
+			errorAt = id.toLowerCase();
+			error = t(mandateErrorKey(e) ?? 'brainMandate.error.session');
+		} finally {
+			busy = false;
+			inFlight = false;
+		}
+	}
+	/** Card 0843D13A: the switch "Löschanträge" of an active mandate; saves at once, the project list stays as stored. */
+	async function toggleDeletions(m: BrainMandate) {
+		if (inFlight) return;
+		inFlight = true;
+		busy = true;
+		error = null;
+		message = '';
+		const on = !m.allowDeletionRequests;
+		const id = m.grantID;
+		try {
+			const saved = await api.putBrainMandateSelection(id, storedSelection(m), { allowDeletionRequests: on });
+			message = t(on ? 'brainMandate.deletions.saved' : 'brainMandate.deletions.savedOff', { name: nameOfGrant(saved.grantID, saved.grantName) });
 			messageAt = errorAt = id.toLowerCase();
 			await Promise.all([api.listBrainMandates().then((r) => (mandates = r)), api.listBrainAudit().then((a) => (audit = a))]).catch(() => undefined);
 		} catch (e) {
@@ -269,7 +292,7 @@
 		error = null;
 		message = '';
 		try {
-			const saved = await api.putBrainMandateSelection(grantID, $state.snapshot(selection), k === 'first' ? autoNew : undefined);
+			const saved = await api.putBrainMandateSelection(grantID, $state.snapshot(selection), k === 'first' ? { autoIncludeNewProjects: autoNew } : {});
 			const name = nameOfGrant(saved.grantID, saved.grantName);
 			message = t(k === 'replace' ? 'brainMandate.form.savedChange' : 'brainMandate.form.saved', { name });
 			revokeFor = null;
@@ -462,6 +485,15 @@
 							</span>
 						</label>
 					{/if}
+					{#if st === 'active'}
+						<label class="flex min-h-11 items-start gap-3 sm:min-h-0" data-testid="bm-deletions">
+							<input type="checkbox" class="mt-1 size-5 shrink-0 sm:size-4" checked={m?.allowDeletionRequests === true} disabled={busy} onchange={() => m && toggleDeletions(m)} aria-label={t('brainMandate.deletions.aria', { name })} aria-describedby="bm-deletions-hint-{id}" data-testid="bm-deletions-switch" />
+							<span class="min-w-0">
+								<span class="block font-medium">{t('brainMandate.deletions.label')}</span>
+								<span class="text-muted-foreground block text-xs break-words" id="bm-deletions-hint-{id}">{m?.allowDeletionRequests ? t('brainMandate.deletions.on') : t('brainMandate.deletions.off')}</span>
+							</span>
+						</label>
+					{/if}
 					{#if st === 'active' || st === 'recoverable'}
 						<div>
 							{#if rule}<p class="mb-1 font-medium break-words" data-testid="bm-rule">{t(rule.key, { groups: rule.groups, excluded: rule.excluded })}</p>{/if}
@@ -649,7 +681,7 @@
 							{@const via = nameOfGrant(a.grantID, mandateFor(mandates, a.grantID)?.grantName)}
 							{@const label = takeoverWithoutProject(a) ? null : auditProjectLabel(a, (id) => labels.get(id.toLowerCase()))}
 							{@const project = label === undefined ? projectName(a.projectID) : label}
-							{@const showTarget = !a.taskID && !isGroupChange(a.kind) && !isAutoInclude(a.kind)}
+							{@const showTarget = !a.taskID && !isGroupChange(a.kind) && !isAutoInclude(a.kind) && !isDeletionSwitch(a.kind)}
 							{@const targetKey = isTakeover(a.kind) ? 'brainMandate.audit.from' : a.kind === 'connection.request_rejected' ? 'brainMandate.audit.request' : CONNECTION_KINDS.includes(a.kind) ? 'brainMandate.audit.connection' : 'brainMandate.audit.target'}
 							{@const confirmedKey = auditConfirmedKey(a)}
 							{@const twin = auditTwinLabel(a, audit)}
@@ -659,13 +691,13 @@
 									<strong>{t(auditKindKey(a.kind))}</strong>
 									<span class="text-muted-foreground text-xs">{formatWhen(a.createdAt)}</span>
 									{#if confirmedKey}<span class="text-muted-foreground basis-full text-xs" data-testid="bm-audit-confirmed">{t(confirmedKey, { when: formatWhen(a.createdAt) })}</span>{/if}
-									<span class="text-muted-foreground text-xs" data-testid="bm-audit-via">{t(a.kind === 'connection.request_rejected' ? 'brainMandate.audit.requestedBy' : isAutoInclude(a.kind) ? 'brainMandate.audit.mandateOf' : 'brainMandate.audit.via', { name: via })}</span>
+									<span class="text-muted-foreground text-xs" data-testid="bm-audit-via">{t(a.kind === 'connection.request_rejected' ? 'brainMandate.audit.requestedBy' : isAutoInclude(a.kind) || isDeletionSwitch(a.kind) ? 'brainMandate.audit.mandateOf' : 'brainMandate.audit.via', { name: via })}</span>
 								</div>
 								<p class="text-muted-foreground text-xs break-words" data-testid="bm-audit-where">{#if project}<span data-testid="bm-audit-project">{project}</span>{#if showTarget}{' · '}{/if}{/if}{#if showTarget}<span data-testid="bm-audit-target">{t(targetKey, { name: auditTargetName(a, () => nameOfGrant(a.subjectID)) })}</span>{#if twin}<span data-testid="bm-audit-twin">, {twin}</span>{/if}{/if}</p>
 								{#if a.addedScopes && a.addedScopes.length > 0}
 									<p class="text-xs break-words" data-testid="bm-audit-scopes">{t('brainMandate.audit.addedScopes', { scopes: scopeList(a.addedScopes) })}</p>
 								{/if}
-								{#if isTakeover(a.kind) || isGroupChange(a.kind) || isAutoInclude(a.kind)}
+								{#if isTakeover(a.kind) || isGroupChange(a.kind) || isAutoInclude(a.kind) || isDeletionSwitch(a.kind)}
 									<p class="break-words">{a.quote}</p>
 								{:else}
 									<blockquote class="border-l-2 pl-2 break-words whitespace-pre-wrap" aria-label={t('brainMandate.audit.quote')}>„{a.quote}“</blockquote>

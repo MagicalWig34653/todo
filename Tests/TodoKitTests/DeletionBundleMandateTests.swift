@@ -30,11 +30,100 @@ final class DeletionBundleMandateTests: XCTestCase {
         return Called(isError: result["isError"] as? Bool ?? false, text: text, json: (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any])
     }
 
-    private func mandate(_ e: Env, projects: [Project]? = nil) async throws {
+    /// `deletions`: the person's switch "Löschanträge" (default off); nil leaves the key out, like an older client.
+    @discardableResult
+    private func mandate(_ e: Env, projects: [Project]? = nil, deletions: Bool? = true) async throws -> [String: Any] {
         let ids = try (projects ?? [e.f.project]).map { try $0.requireID().uuidString }
-        let body: [String: Any] = ["grantID": e.brainGrant.uuidString, "projectIDs": ids]
+        var body: [String: Any] = ["grantID": e.brainGrant.uuidString, "projectIDs": ids]
+        if let deletions { body["allowDeletionRequests"] = deletions }
         let r = try await e.f.test.json(.PUT, "/v1/settings/brain-mandate", body, token: e.f.session)
         XCTAssertEqual(r.status, .ok, "\(r.body ?? [:])")
+        return r.body ?? [:]
+    }
+
+    private func decide(_ e: Env, _ ids: [String], _ decision: String = "confirm") async throws -> Called {
+        try await call(e, e.brain, "decide_deletion_requests", ["actionRequestIDs": ids, "decision": decision, "quote": "Lino: ja"])
+    }
+
+    private func switchRows(_ e: Env) async throws -> [(kind: String, quote: String, projectName: Any?)] {
+        let r = try await e.f.test.json(.GET, "/v1/settings/brain-mandate/audit", token: e.f.session)
+        return (r.body?["items"] as? [[String: Any]] ?? []).filter { ($0["kind"] as? String)?.hasPrefix("mandate.deletions_") == true }
+            .map { ($0["kind"] as! String, $0["quote"] as? String ?? "", $0["projectName"]) }
+    }
+
+    /// The switch is off for every new mandate and for an older client that does not send the key; the server enforces it.
+    func testSwitchOffByDefaultRefusesListAndDecisionAndChangesNothing() async throws {
+        try await run { e in
+            let made = try await requested(e, 2)
+            let fresh = try await mandate(e, deletions: nil)
+            XCTAssertEqual(fresh["allowDeletionRequests"] as? Bool, false)
+            for tool in ["list_deletion_requests", "decide_deletion_requests"] {
+                let args: [String: Any] = tool.hasPrefix("list") ? [:] : ["actionRequestIDs": made.requests, "decision": "confirm", "quote": "Lino: ja"]
+                let r = try await call(e, e.brain, tool, args)
+                XCTAssertTrue(r.isError, r.text)
+                XCTAssertTrue(r.text.contains("deletion_requests_not_allowed"), r.text)
+            }
+            let still = try await states(e)
+            XCTAssertEqual(still, ["pending", "pending"])
+            let kept = try await attachmentStatus(e, made.attachments[0])
+            XCTAssertEqual(kept, "complete")
+            let audits = try await BrainDecisionAudit.query(on: e.f.test.app.db).count()
+            XCTAssertEqual(audits, 0)
+            // The person can still decide in the app: the switch only limits the connection.
+            let own = try await e.f.test.json(.GET, "/v1/action-requests", token: e.f.session)
+            XCTAssertEqual(own.status, .ok)
+        }
+    }
+
+    /// Turning it on opens exactly the deletion way; a PUT without the key keeps it; turning it off closes it again at once.
+    func testSwitchOnAllowsAndOffBlocksAgainAndAnOlderClientKeepsIt() async throws {
+        try await run { e in
+            let made = try await requested(e, 3)
+            let on = try await mandate(e, deletions: true)
+            XCTAssertEqual(on["allowDeletionRequests"] as? Bool, true)
+            let listed = try await call(e, e.brain, "list_deletion_requests", [:])
+            XCTAssertFalse(listed.isError, listed.text)
+            let kept = try await mandate(e, deletions: nil)
+            XCTAssertEqual(kept["allowDeletionRequests"] as? Bool, true, "a request without the key keeps the switch")
+            let first = try await decide(e, [made.requests[0]])
+            XCTAssertFalse(first.isError, first.text)
+            let off = try await mandate(e, deletions: false)
+            XCTAssertEqual(off["allowDeletionRequests"] as? Bool, false)
+            let blocked = try await decide(e, [made.requests[1]], "reject")
+            XCTAssertTrue(blocked.isError && blocked.text.contains("deletion_requests_not_allowed"), blocked.text)
+            let now = try await states(e)
+            XCTAssertEqual(now.sorted(), ["executed", "pending", "pending"])
+        }
+    }
+
+    /// The protocol of the mandate shows who changed the switch and to what; a PUT that does not change it adds nothing.
+    func testChangingTheSwitchIsInTheProtocolOnlyWhenItChanges() async throws {
+        try await run { e in
+            try await mandate(e, deletions: nil)
+            let none = try await switchRows(e)
+            XCTAssertTrue(none.isEmpty)
+            try await mandate(e, deletions: true)
+            try await mandate(e, deletions: true)
+            try await mandate(e, deletions: false)
+            let rows = try await switchRows(e)
+            XCTAssertEqual(rows.map(\.kind).sorted(), ["mandate.deletions_allowed", "mandate.deletions_blocked"])
+            let allowed = try XCTUnwrap(rows.first { $0.kind == "mandate.deletions_allowed" })
+            XCTAssertTrue(allowed.quote.contains("Löschanträge"), allowed.quote)
+            XCTAssertTrue(allowed.quote.contains("von dir"), allowed.quote)
+            XCTAssertTrue(allowed.projectName is NSNull, "the row names no project")
+        }
+    }
+
+    /// Only the person's own session can flip the switch: the brain connection's token gets no way to it.
+    func testTheConnectionCannotTurnTheSwitchOnItself() async throws {
+        try await run { e in
+            try await mandate(e, deletions: false)
+            let body: [String: Any] = ["grantID": e.brainGrant.uuidString, "projectIDs": [try e.f.project.requireID().uuidString], "allowDeletionRequests": true]
+            let r = try await e.f.test.json(.PUT, "/v1/settings/brain-mandate", body, token: e.brain)
+            XCTAssertTrue([.unauthorized, .forbidden].contains(r.status), "\(r.status)")
+            let now = try await BrainMandate.query(on: e.f.test.app.db).first()
+            XCTAssertEqual(now?.allowDeletionRequests, false)
+        }
     }
 
     /// `count` attachments on a new card and the deletion requests `token` made for them.
@@ -98,7 +187,8 @@ final class DeletionBundleMandateTests: XCTestCase {
             let gone = try await attachmentStatus(e, made.attachments[0])
             XCTAssertEqual(gone, "deleted")
             let audit = try await e.f.test.json(.GET, "/v1/settings/brain-mandate/audit", token: e.f.session)
-            let rows = try XCTUnwrap(audit.body?["items"] as? [[String: Any]])
+            // The switch change of the setup is a line of the protocol too; this test is about the decisions.
+            let rows = try XCTUnwrap(audit.body?["items"] as? [[String: Any]]).filter { ($0["kind"] as? String)?.hasPrefix("deletion.") == true }
             XCTAssertEqual(rows.compactMap { $0["kind"] as? String }, Array(repeating: "deletion.confirmed", count: 3))
             XCTAssertEqual(rows.first?["quote"] as? String, "Lino: ja, lösch die")
             XCTAssertEqual(Set(rows.compactMap { $0["subjectID"] as? String }), Set(made.requests))

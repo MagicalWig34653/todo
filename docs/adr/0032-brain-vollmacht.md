@@ -170,3 +170,8 @@ Folgen: Vertrag `connections` 1.14.0 (additiv: `autoIncludeNewProjects`, zwei ne
 - **Hilfetext je Zustand.** Ein Satz je Zustand (`brainMandate.auto.on` / `.off`), kein fester Zusatzsatz mehr; „an“ nennt auch den Fall einer Vollmacht mit nur gewählten Projekten. Das Erteilen-Formular nutzt dieselben Sätze nach dem Stand des Häkchens.
 - **Protokollakteur.** Die Zeile `mandate.project_auto_added|skipped` nennt, wer das Projekt angelegt hat („von dir in der App“, „von dir per Sync“, „von einem Agenten per MCP“). Die PWA zeigt darunter „Vollmacht der Verbindung „X““ statt „ausgeführt von der Verbindung“: Die Verbindung hat nichts getan. Gespeichert bleibt `grant_id` der Vollmacht (kein Schemawechsel).
 - **MariaDB.** Endstand (`BrainMandateAutoIncludeTests`, `OAuthTakeoverTests`, `BrainMandateMigrationTests` 31 Tests; Filter BrainMandate|ProjectGroup|ConnectionProjectsByMandate 94 Tests) auf MariaDB 12.3 grün.
+
+### Nachtrag 17.12.2026: Schalter „Löschanträge“ (Karte `0843D13A`)
+
+- Die Vollmacht deckt Löschanträge (Anhänge, Kommentare, Kriterien) nur noch, wenn die Person den Schalter „Löschanträge“ der Vollmacht eingeschaltet hat (Spalte `allow_deletions`, Standard aus, auch für bestehende Vollmachten). Ohne ihn antworten `list_deletion_requests` und `decide_deletion_requests` mit `deletion_requests_not_allowed`; geprüft unter derselben Zeilensperre wie die Vollmacht, sodass Ausschalten sofort wirkt.
+- Nur die Person ändert ihn (REST mit Sitzung); jede Änderung steht im Protokoll (`mandate.deletions_allowed|blocked`). Die Neuanmeldung mit Übernahme behält ihn. Vertrag `connections` 1.15.0, `oauth-mcp` 1.45.0, Handbuch 1.99.0.

@@ -1,5 +1,15 @@
 # Status
 
+## 17.12.2026: Vollmacht: eigener Schalter „Löschanträge“, Standard aus (Karte `0843D13A`, f-95f70950; nur PWA und Server, kein Deploy)
+
+- Stand vor der Arbeit gegen `origin/main` geprüft: Server (`MandatedDeletionService`), MCP-Werkzeuge und Handbuch 1.90.0 waren schon da; es fehlte der Schalter.
+- Neu: Spalte `brain_mandates.allow_deletions` (Standard aus, auch bestehende Vollmachten; Migration `AddBrainMandateAllowDeletions`), `allowDeletionRequests` am DTO und bei `PUT /v1/settings/brain-mandate` (fehlt es, bleibt der Wert; nur Sitzung). `list_deletion_requests` und `decide_deletion_requests` antworten ohne Schalter mit 403 `deletion_requests_not_allowed` und ändern nichts (geprüft unter derselben Sperre wie die Vollmacht). Jede Änderung steht im Protokoll (`mandate.deletions_allowed|blocked`). Neuanmeldung mit Übernahme behält den Schalter.
+- PWA: Schalter „Löschanträge“ unter „Neue Projekte automatisch aufnehmen“ je aktiver Vollmacht, speichert sofort, Hilfetext je Zustand, Screenreader-Name „Löschanträge für „{Verbindung}““, per Leertaste bedienbar.
+- Verträge: `connections.yaml` 1.15.0, `oauth-mcp.yaml` 1.45.0, Handbuch 1.99.0; ADR 0032 Nachtrag 17.12. und `docs/entscheidungen.md`.
+- **Folge für Lino:** Die Karte sagte „Vorgabe an“, der Auftrag „Standard aus“; umgesetzt ist aus. Eine schon erteilte Vollmacht entscheidet erst wieder Löschanträge, wenn der Schalter einmal eingeschaltet ist (Einstellungen › Agenten-Zugriff › Verbindungen & Vollmacht).
+- Tests: rot zuerst (SQLite: `DeletionBundleMandateTests` 3 von 4 neuen Tests rot; Vitest 3 rot; E2E `brain-mandate-deletions` gegen die PWA von `origin/main` rot im Schritt (a)), dann grün: SQLite 118 Tests (Filter BrainMandate|DeletionBundle|OAuthTakeover|AgentManual|CommandCenterTests|ConnectionProjectsByMandate|ProjectGroupSecurity) 0 Fehler; MariaDB 12.3 (`TODO_TEST_DB`, `--no-parallel`, Wegwerf-DB) 68 Tests 0 Fehler; volle Suite SQLite parallel 1774 Tests, nur die zwei an `oauth-mcp` 1.44.0 festgenagelten Vertragstests rot (auf 1.45.0 angepasst, grün); vitest 1473; `svelte-check` 0 Fehler; E2E `brain-mandate-deletions` 4/4, `brain-mandate` 10/10, `brain-mandate-auto` 5/5, `mandate-relogin` 7/7 (Chromium).
+- Bilder: `docs/screenshots/vollmacht-loeschantraege/` (390 und 1280 px, hell und dunkel, Schalter aus und an).
+
 ## 16.12.2026: Neuer Upload-Plan ersetzt ältere geplante (Karte `378144D4`, f-a4f85327; kein Deploy)
 
 - Schon das Planen (PWA, `plan_deploy`, `plan_deploy_rollback`) setzt ältere nur geplante Pläne desselben Ziels auf `superseded` mit `supersededBy`; beantragte bleiben bis zum nächsten Beantragen (Brain, Variante B, `docs/entscheidungen.md`).

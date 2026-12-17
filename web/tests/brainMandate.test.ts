@@ -197,3 +197,48 @@ describe('card 23CF1A21: new projects join the mandate', () => {
 		expect(auditKindKey('mandate.project_auto_skipped')).toBe('brainMandate.audit.kind.autoSkipped');
 	});
 });
+
+describe('card 0843D13A: switch "Löschanträge"', () => {
+	function recorder(body: unknown) {
+		const calls: { url: string; init?: RequestInit }[] = [];
+		const fetchFn: FetchLike = async (url, init) => {
+			calls.push({ url, init });
+			return new Response(JSON.stringify(body), { status: 200 });
+		};
+		return { calls, api: createApi(fetchFn) };
+	}
+	const sent = (r: { calls: { init?: RequestInit }[] }) => JSON.parse(String(r.calls[0].init?.body)) as Record<string, unknown>;
+	const sel = { mode: 'explicit', projectIDs: ['P1'], groupIDs: [], excludedProjectIDs: [], excludedGroupIDs: [] } as unknown as Parameters<ReturnType<typeof createApi>['putBrainMandateSelection']>[1];
+
+	it('sends the switch only when it is given, next to the other switch', async () => {
+		const plain = recorder(mandate());
+		await plain.api.putBrainMandateSelection('G1', sel);
+		expect(sent(plain)).not.toHaveProperty('allowDeletionRequests');
+		const on = recorder(mandate());
+		await on.api.putBrainMandateSelection('G1', sel, { allowDeletionRequests: true });
+		expect(sent(on)).toMatchObject({ grantID: 'G1', allowDeletionRequests: true });
+		expect(sent(on)).not.toHaveProperty('autoIncludeNewProjects');
+		const both = recorder(mandate());
+		await both.api.putBrainMandateSelection('G1', sel, { autoIncludeNewProjects: false, allowDeletionRequests: false });
+		expect(sent(both)).toMatchObject({ autoIncludeNewProjects: false, allowDeletionRequests: false });
+	});
+	it('names the protocol entries of the switch and keeps them out of the "who decided" lines', async () => {
+		const { auditKindKey, isDeletionSwitch } = await import('../src/lib/brainMandate.js');
+		expect(isDeletionSwitch('mandate.deletions_allowed')).toBe(true);
+		expect(isDeletionSwitch('mandate.deletions_blocked')).toBe(true);
+		expect(isDeletionSwitch('deletion.confirmed')).toBe(false);
+		expect(auditKindKey('mandate.deletions_allowed')).toBe('brainMandate.audit.kind.deletionsAllowed');
+		expect(auditKindKey('mandate.deletions_blocked')).toBe('brainMandate.audit.kind.deletionsBlocked');
+		for (const k of ['deletionsAllowed', 'deletionsBlocked'] as const) expect(de[`brainMandate.audit.kind.${k}` as keyof typeof de]).toBeTruthy();
+	});
+	it('explains in plain German what the mandate may and may not do, per state', () => {
+		const text = (k: string) => String(de[k as keyof typeof de] ?? '');
+		expect(text('brainMandate.deletions.label')).toBe('Löschanträge');
+		expect(text('brainMandate.deletions.off')).toMatch(/nicht/);
+		expect(text('brainMandate.deletions.off')).toMatch(/Anhänge, Kommentare und Kriterien/);
+		expect(text('brainMandate.deletions.on')).toMatch(/bestätigen oder ablehnen/);
+		expect(text('brainMandate.deletions.on')).toMatch(/keine eigenen Anträge/);
+		expect(text('brainMandate.deletions.saved')).toContain('{name}');
+		expect(text('brainMandate.deletions.savedOff')).toContain('{name}');
+	});
+});

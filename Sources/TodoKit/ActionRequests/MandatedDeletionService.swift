@@ -5,6 +5,11 @@ import Vapor
 /// requests of the person's OTHER connections. Same requests, same bundles (`DeletionBundles`) and the same confirm/reject
 /// path as the person; on top: mandate for the project, a quote, one audit row per request and one note per card.
 enum MandatedDeletionService {
+    /// The person's switch "Löschanträge" of the mandate (read under lock with it): off by default, only the person sets it.
+    private static func requireSwitch(_ authority: BrainAuthority) throws {
+        guard authority.allowDeletionRequests else { throw Abort(.forbidden, reason: "deletion_requests_not_allowed") }
+    }
+
     struct Listing: Content {
         let bundles: [DeletionBundleDTO]
         let singles: [ActionRequestDTO]
@@ -15,6 +20,7 @@ enum MandatedDeletionService {
         let covered = try await db.transaction { tx -> Set<UUID> in
             // No project and a dummy quote: this only answers "is there a mandate, and for what".
             let authority = try await lockedBrainAuthority(userID: uid, grantID: caller, projectIDs: [], quote: "list", on: tx).authority
+            try requireSwitch(authority)
             return Set(authority.mandateProjects)
         }
         let reach = covered.intersection(grant.effectiveProjects)
@@ -48,8 +54,8 @@ enum MandatedDeletionService {
             tasks[id] = task
         }
         let all = Array(projects)
-        _ = try await db.transaction { tx in
-            try await lockedBrainAuthority(userID: uid, grantID: caller, projectIDs: all, quote: quote, on: tx).authority.mandateID
+        try await db.transaction { tx in
+            try requireSwitch(try await lockedBrainAuthority(userID: uid, grantID: caller, projectIDs: all, quote: quote, on: tx).authority)
         }
         let kind = decision == "confirm" ? "deletion.confirmed" : "deletion.rejected"
         let found = tasks
@@ -59,6 +65,8 @@ enum MandatedDeletionService {
             let requester = request.grantID
             let authority = try await lockedBrainAuthority(userID: uid, grantID: caller, projectIDs: [task.projectID], quote: quote,
                                                            alsoLocking: requester.map { [$0] } ?? [], on: tx).authority
+            // The person may turn the switch off between the check above and this request: the mandate row is read again here.
+            try requireSwitch(authority)
             let taskID = try task.requireID(), projectID = task.projectID, summary = request.summary
             return { tx in
                 let row = BrainDecisionAudit()

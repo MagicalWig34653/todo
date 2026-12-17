@@ -872,3 +872,12 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 ## CI: Backend-Image über den Google-Spiegel (16.12.2026, Karte BE3D7421)
 - Entscheidung: `ci.yml` zieht `swift:6.2-noble` über `mirror.gcr.io/library/…`, ohne Anmeldung und ohne Digest-Festlegung. `Dockerfile` und Image-Veröffentlichung bleiben bei Docker Hub.
 - Grund: Die GitHub-Runner scheiterten bei jedem Pull am Docker-Hub-Login; der Spiegel lieferte denselben Digest wie Docker Hub.
+
+## Vollmacht: eigener Schalter „Löschanträge“, Standard aus (17.12.2026, Karte 0843D13A, f-95f70950)
+
+- Entscheidung:
+  - Spalte `brain_mandates.allow_deletions` (Standard aus, auch für bestehende Vollmachten). Nur die Person setzt den Schalter (PUT `/v1/settings/brain-mandate` mit Sitzung, Feld `allowDeletionRequests`; fehlt es, bleibt der Wert). Kein MCP-Weg dorthin.
+  - Der Server setzt ihn in `MandatedDeletionService` durch, unter derselben Zeilensperre wie die Vollmacht: `list_deletion_requests` und `decide_deletion_requests` antworten ohne Schalter mit 403 `deletion_requests_not_allowed` und ändern nichts. Reviews, Fragen und Pläne unter Vollmacht bleiben unberührt. Kein zweites Datenmodell, keine zweite Entscheidungsstrecke.
+  - Jede Änderung des Werts ist eine Zeile im Vollmacht-Protokoll (`mandate.deletions_allowed|blocked` in `brain_connection_audits`, ohne Projekt, Text „… von dir in der App“). Eine Neuanmeldung mit Übernahme behält den Schalter.
+  - PWA: ein eigener Schalter „Löschanträge“ unter „Neue Projekte automatisch aufnehmen“ in jeder aktiven Vollmacht, speichert sofort, Hilfetext je Zustand in einfacher Sprache, Name für Screenreader „Löschanträge für „{Verbindung}““.
+- Grund: Linos Vorgabe 4.12. („getrennt abschalten“). Die Karte sagte „Vorgabe an“, der Auftrag f-95f70950 verlangt „Standard aus“: aus ist die sichere Seite für etwas, das endgültig löscht. Folge: eine schon erteilte Vollmacht darf erst wieder Löschanträge entscheiden, wenn Lino den Schalter einmal einschaltet.

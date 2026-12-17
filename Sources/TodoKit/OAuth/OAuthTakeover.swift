@@ -124,6 +124,7 @@ enum OAuthTakeover {
             let mandate = BrainMandate(userID: userID, grantID: newID, projects: explicit, now: now)
             // Card 23CF1A21: signing in again keeps the person's choice about new projects.
             mandate.autoIncludeNewProjects = candidate.mandate?.autoIncludeNewProjects ?? false
+            mandate.allowDeletionRequests = candidate.mandate?.allowDeletionRequests ?? false
             try await mandate.save(on: db)
             mandateID = try mandate.requireID()
             if let rule { try await ProjectSelectionResolver(userID: userID, db: db, locking: true).store(rule, of: mandate.requireID()) }

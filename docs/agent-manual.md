@@ -1,4 +1,4 @@
-<!-- manual-version: 1.98.0 -->
+<!-- manual-version: 1.99.0 -->
 # Todolino agent manual
 
 This manual is written for coding agents (Claude Code and others) that work for a person through the Todolino MCP server. It is served by the MCP tool `get_manual`, the MCP resource `todo://manual` and `GET /v1/manual`. Fetch it once at the start of a session and re-read the section you need when unsure. The manual is versioned (see the first line); `get_manual` returns the version and a structured `conventions` object.
@@ -467,8 +467,8 @@ All tool arguments are JSON objects; unknown fields are rejected. Ids are UUID s
 | `get_system_status` | account:read | Latest situation report of the Mac watcher: traffic lights for Claude quota, Codex and disk, per source with `reportedAt` and the server time `now` (older than 30 minutes = stale). |
 | `get_connection` | (none) | Describe this connection: client, name (chosen by the person), scopes, the projects it reaches now, `selection {mode: selected\|all_except, groups, excludedGroups, excludedProjectCount}`, `brainMandate {active, projectIDs, mode?, groups?, …}` (read-only: does this connection hold the person's brain mandate and what it covers now), expiry. No tokens. |
 | `list_project_groups` | projects:read | The person's project groups as far as this connection sees them: `[{id, name, projects}]`, only projects it reaches. Read-only; agents cannot change groups. |
-| `list_deletion_requests` | tasks:read | A | Brain mandate only: open deletion requests (attachments, comments, criteria) of the person's other connections, bundled per card as in "Für dich". |
-| `decide_deletion_requests` | tasks:write | B | Brain mandate only: `actionRequestIDs` (1 to 500), `decision` confirm or reject, `quote` (the person's words, required). All ids are checked first; confirming deletes for good. |
+| `list_deletion_requests` | tasks:read | A | Brain mandate with the person's switch "Löschanträge" on (else `deletion_requests_not_allowed`): open deletion requests (attachments, comments, criteria) of the person's other connections, bundled per card as in "Für dich". |
+| `decide_deletion_requests` | tasks:write | B | Brain mandate with the switch "Löschanträge" on (else `deletion_requests_not_allowed`, nothing is decided): `actionRequestIDs` (1 to 500), `decision` confirm or reject, `quote` (the person's words, required). All ids are checked first; confirming deletes for good. |
 | `list_connections` | projects:read | Brain mandate only: the person's other connections with `grantID`, name, scopes, last use and the projects of YOUR mandate they hold (nothing outside your mandate is shown). |
 | `set_connection_projects` | projects:write | Brain mandate only: add/remove projects (`addProjectIDs`, `removeProjectIDs`, up to 50 each) in another connection of the same person, only projects of your own mandate; needs `quote`; audited. Never your own connection. |
 | `revoke_connection` | projects:write | Brain mandate only: end another connection of the same person right away (for example a duplicate) with `grantID` and `quote`; audited, no confirmation. Never your own connection. |
@@ -487,6 +487,8 @@ All tool arguments are JSON objects; unknown fields are rejected. Ids are UUID s
 Prompts: `setup_project`, `sync_project`, `session_start` (see "Project onboarding and keeping Todolino current").
 
 Resources: `todo://manual` (this manual, Markdown), `todo://conventions` (JSON), and the template `todo://projects/{projectID}/structure`.
+
+**Changed in 1.99.0:** the person's switch "Löschanträge" of the brain mandate (card 0843D13A, ADR 0032 addendum 17.12.2026, `connections.yaml` 1.15.0, `oauth-mcp.yaml` 1.45.0), no new tools or scopes. It is off by default, also for existing mandates, and only the person sets it in the app. Without it `list_deletion_requests` and `decide_deletion_requests` answer `deletion_requests_not_allowed` (403) and decide nothing; reviews, questions and plans under the mandate are unaffected. Ask the person to switch it on in Settings, Agent access, "Löschanträge" of the connection; do not retry.
 
 **Changed in 1.98.0:** a new plan replaces the older planned ones (card 378144D4, `contracts/deploy.yaml` 1.22.0, `oauth-mcp.yaml` 1.44.0), without new tools or scopes. `plan_deploy`, `plan_deploy_rollback` and a proposal from the app supersede every older plan of the same target that is only `planned` (`state` `superseded`, `supersededBy`); a `requested` one stays until the next `request_deploy`. The limit of waiting plans is gone (`deploy_plan_limit` is no longer answered). See Deploy.
 

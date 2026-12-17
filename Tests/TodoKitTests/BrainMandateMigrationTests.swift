@@ -34,6 +34,8 @@ final class BrainMandateMigrationTests: XCTestCase {
 
         // Old state: unique(user_id). A second mandate for the same person is rejected.
         // Card 23CF1A21: the older state has no `auto_include` column either (SQLite rebuilds the table without it).
+        // Card 0843D13A: and no `allow_deletions` column (reverted first, it was added last).
+        try await AddBrainMandateAllowDeletions().revert(on: db)
         try await AddBrainMandateAutoInclude().revert(on: db)
         try await BrainMandateGrantUnique().revert(on: db)
         let created = Date(timeIntervalSince1970: 1_700_000_000)
@@ -46,6 +48,7 @@ final class BrainMandateMigrationTests: XCTestCase {
         // New state: the mandate is unchanged, a second connection may hold its own, the same connection not twice.
         try await BrainMandateGrantUnique().prepare(on: db)
         try await AddBrainMandateAutoInclude().prepare(on: db)
+        try await AddBrainMandateAllowDeletions().prepare(on: db)
         let rows = try await BrainMandate.query(on: db).all()
         XCTAssertEqual(rows.count, 1)
         let kept = try XCTUnwrap(rows.first)
@@ -54,6 +57,7 @@ final class BrainMandateMigrationTests: XCTestCase {
         XCTAssertEqual(kept.grantID, try a.requireID())
         XCTAssertEqual(kept.explicitProjects, [project])
         XCTAssertNil(kept.revokedAt)
+        XCTAssertFalse(kept.allowDeletionRequests, "an existing mandate stays off until the person turns the switch on")
         XCTAssertEqual(kept.createdAt.timeIntervalSince1970, created.timeIntervalSince1970, accuracy: 1)
         try await BrainMandate(userID: try user.requireID(), grantID: try b.requireID(), projects: [project]).save(on: db)
         try await assertEqual(try await BrainMandate.query(on: db).count(), 2)
@@ -74,12 +78,15 @@ final class BrainMandateMigrationTests: XCTestCase {
         let client = OAuthClient(name: "Client", redirects: []); try await client.save(on: db)
         let a = try await grant(user, client: client, name: "A", on: db)
         // Card 23CF1A21: the older state has no `auto_include` column either (SQLite rebuilds the table without it).
+        // Card 0843D13A: and no `allow_deletions` column (reverted first, it was added last).
+        try await AddBrainMandateAllowDeletions().revert(on: db)
         try await AddBrainMandateAutoInclude().revert(on: db)
         try await BrainMandateGrantUnique().revert(on: db)
         let projects = [UUID(), UUID()]
         _ = try await insertOld(user: try user.requireID(), grant: try a.requireID(), projects: projects, revoked: Date(), on: db)
         try await BrainMandateGrantUnique().prepare(on: db)
         try await AddBrainMandateAutoInclude().prepare(on: db)
+        try await AddBrainMandateAllowDeletions().prepare(on: db)
         let first = try await BrainMandate.query(on: db).first()
         let kept = try XCTUnwrap(first)
         XCTAssertNotNil(kept.revokedAt)

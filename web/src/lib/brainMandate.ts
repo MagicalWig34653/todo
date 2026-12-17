@@ -24,6 +24,8 @@ export interface BrainMandate {
 	explicitProjectIDs?: string[];
 	/** Card 23CF1A21: new projects join this mandate by themselves (excluded ones never). Absent on older servers = off. */
 	autoIncludeNewProjects?: boolean;
+	/** Card 0843D13A: the connection may confirm or reject the deletion requests of the person's other connections. Absent on older servers = off. */
+	allowDeletionRequests?: boolean;
 }
 
 /** One row of `GET /v1/settings/brain-mandate/audit`. */
@@ -80,6 +82,9 @@ export const isGroupChange = (kind: string) => kind === 'mandate.group_added' ||
 
 /** Card 23CF1A21: a new project that joined (or could not join) a mandate by itself; the `quote` is the server's reason. */
 export const isAutoInclude = (kind: string) => kind === 'mandate.project_auto_added' || kind === 'mandate.project_auto_skipped';
+
+/** Card 0843D13A: the person turned the switch "Löschanträge" on or off; the `quote` is the server's sentence, the entry names no project. */
+export const isDeletionSwitch = (kind: string) => kind === 'mandate.deletions_allowed' || kind === 'mandate.deletions_blocked';
 
 /** A takeover with no project in common and no mandate: the row names the earlier connection where a project would stand. */
 export const takeoverWithoutProject = (a: Pick<BrainAuditItem, 'kind' | 'projectID' | 'subjectID'>) =>
@@ -212,6 +217,10 @@ export function auditKindKey(kind: string): MessageKey {
 			return 'brainMandate.audit.kind.autoAdded';
 		case 'mandate.project_auto_skipped':
 			return 'brainMandate.audit.kind.autoSkipped';
+		case 'mandate.deletions_allowed':
+			return 'brainMandate.audit.kind.deletionsAllowed';
+		case 'mandate.deletions_blocked':
+			return 'brainMandate.audit.kind.deletionsBlocked';
 		case 'mandate.taken_over':
 			return 'brainMandate.audit.kind.takenOver';
 		case 'connection.taken_over':

@@ -2055,9 +2055,14 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		/** One entry per connection that ever got a mandate, newest first. After a revocation the entry stays, with `active: false`. */
 		listBrainMandates: async () => (await request<{ mandates: BrainMandate[] }>('GET', '/settings/brain-mandate')).mandates,
 		/** ADR 0037: mandate with a rule (groups, "all except"). */
-		/** `autoIncludeNewProjects` (card 23CF1A21): omitted = the stored switch stays. */
-		putBrainMandateSelection: (grantID: string, sel: Selection, autoIncludeNewProjects?: boolean) =>
-			request<BrainMandate>('PUT', '/settings/brain-mandate', { grantID, ...selectionBody(sel), ...(autoIncludeNewProjects === undefined ? {} : { autoIncludeNewProjects }) }),
+		/** `flags` (cards 23CF1A21 and 0843D13A): the person's switches; a switch left out keeps its stored value. */
+		putBrainMandateSelection: (grantID: string, sel: Selection, flags: { autoIncludeNewProjects?: boolean; allowDeletionRequests?: boolean } = {}) =>
+			request<BrainMandate>('PUT', '/settings/brain-mandate', {
+				grantID,
+				...selectionBody(sel),
+				...(flags.autoIncludeNewProjects === undefined ? {} : { autoIncludeNewProjects: flags.autoIncludeNewProjects }),
+				...(flags.allowDeletionRequests === undefined ? {} : { allowDeletionRequests: flags.allowDeletionRequests })
+			}),
 		/** Revokes the mandate of one connection at once; the others stay. Idempotent. */
 		revokeBrainMandate: (grantID: string) => request<void>('DELETE', `/settings/brain-mandate/${encodeURIComponent(grantID)}`),
 		/** Decisions made under the mandate, newest first (at most 200). */
