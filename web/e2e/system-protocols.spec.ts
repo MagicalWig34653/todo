@@ -1,4 +1,4 @@
-import { expect, test } from './support/systemprotokolle';
+import { expect, expectNothingOpen, test } from './support/systemprotokolle';
 import type { Page } from '@playwright/test';
 
 // Probe for the fixture (card 999CD341), needs no backend. Invalid targets, and the page cancels the click itself in the
@@ -39,8 +39,27 @@ test('mailto:, tel: and sms: links in an own browser context are caught', async 
 	systemprotokolle.length = 0;
 });
 
-test('a caught address that the test does not take out of the list fails the test', async ({ page, systemprotokolle }) => {
-	test.fail();
+test('window.open, a form and location are caught too', async ({ page, browserName, headless, systemprotokolle }) => {
+	// No safety net of the page possible here, so only headless (no handler for other programs) and with the Navigation API.
+	test.skip(!headless || browserName !== 'chromium', 'headless Chromium only');
+	await clickAll(page);
+	systemprotokolle.length = 0;
+	await page.evaluate(() => {
+		window.open('mailto:open@example.invalid');
+		const form = document.body.appendChild(document.createElement('form'));
+		form.action = 'mailto:form@example.invalid';
+		form.requestSubmit();
+		location.assign('mailto:assign@example.invalid');
+		location.href = 'tel:+001';
+	});
+	await expect.poll(() => [...systemprotokolle].sort()).toEqual(
+		['mailto:assign@example.invalid', 'mailto:form@example.invalid', 'mailto:open@example.invalid', 'tel:+001']);
+	systemprotokolle.length = 0;
+});
+
+test('a caught address that no test takes out of the list fails it', async ({ page, systemprotokolle }) => {
 	await clickAll(page);
 	await expect.poll(() => systemprotokolle.length).toBe(LINKS.length);
+	// The check the fixture runs after every test.
+	expect(() => expectNothingOpen()).toThrow(/E2E-SYSTEMPROTOKOLLE/);
 });

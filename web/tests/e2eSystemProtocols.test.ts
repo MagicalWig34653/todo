@@ -17,7 +17,7 @@ function importsPlaywrightTest(source: string): boolean {
 		if (clause.replace(/\{[^}]*\}/, '').replace(/[\s,]/g, '') !== '') return true;
 		if (named.split(',').some((s) => /^(test|expect)\b/.test(s.trim()))) return true;
 	}
-	return new RegExp(String.raw`\brequire\(\s*${PLAYWRIGHT}`).test(source);
+	return new RegExp(String.raw`\b(?:require|await\s+import)\(\s*${PLAYWRIGHT}`).test(source);
 }
 
 it('recognises every way of taking test or expect directly from Playwright', () => {
@@ -29,7 +29,8 @@ it('recognises every way of taking test or expect directly from Playwright', () 
 		"import * as pw from '@playwright/test';",
 		"export { test, expect } from '@playwright/test';",
 		"export * from '@playwright/test';",
-		"const { test } = require('@playwright/test');"
+		"const { test } = require('@playwright/test');",
+		"const { test } = await import('@playwright/test');"
 	]) expect(importsPlaywrightTest(direct), direct).toBe(true);
 	for (const fine of [
 		"import type { Page } from '@playwright/test';",

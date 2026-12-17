@@ -52,19 +52,11 @@ export async function guardContext(context: BrowserContext): Promise<void> {
 			if (url !== undefined && forbidden.test(absolute(url))) { report(absolute(url)); return null; }
 			return open(url as any, ...rest);
 		};
-		// location.href = 'mailto:…', location.assign/replace: Navigation API (Chromium), before the system call.
+		// location.href = 'mailto:…', location.assign/replace: only the Navigation API can stop these (location's own methods
+		// cannot be replaced), so in an engine without it they are not caught.
 		(window as any).navigation?.addEventListener('navigate', (e: any) => {
 			if (forbidden.test(e.destination?.url ?? '')) { e.preventDefault(); report(e.destination.url); }
 		});
-		for (const name of ['assign', 'replace'] as const) {
-			const original = Location.prototype[name];
-			try {
-				Location.prototype[name] = function (this: Location, url: string | URL) {
-					if (forbidden.test(absolute(url))) { report(absolute(url)); return; }
-					return original.call(this, url);
-				};
-			} catch { /* not writable in some engines: the Navigation API above applies */ }
-		}
 	}, SYSTEMPROTOKOLLE.source);
 	// Second and third line report what got past the first one.
 	const notice = (url: string) => {
@@ -84,7 +76,8 @@ export async function guardContext(context: BrowserContext): Promise<void> {
 	for (const page of context.pages()) await watch(page);
 }
 
-function expectNothingOpen(): void {
+/** Fails if anything caught has not been taken out of the list; empties the lists. Exported for the probe spec. */
+export function expectNothingOpen(): void {
 	const open = [...caught, ...[...slipped].filter((url) => !seen.has(url))];
 	caught.length = 0;
 	seen.clear();

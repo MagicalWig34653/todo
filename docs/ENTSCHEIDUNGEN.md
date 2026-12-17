@@ -919,3 +919,9 @@ Jede Route, die auf ein Runner-Geräte-Token handelt, nutzt `RunnerDevice.authen
 ## Telefon: Kostenbuchung nach der Antwort (17.12.2026, Karte 46BB1215)
 
 Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; die Antwort läuft weiter. Grund: Eine Antwort wird nie wegen der Grenze oder des Zählers abgebrochen; der Betrag lässt sich aus dem Log nachsehen.
+
+## E2E lösen nie ein Programm aus (17.12.2026, Karte 999CD341)
+
+- Entscheidung: Jede E2E-Datei nimmt `test`/`expect` aus `web/e2e/support/systemprotokolle.ts` (Vorlage des Orchestrators); Wächter `web/tests/e2eSystemProtocols.test.ts`, Probe `web/e2e/system-protocols.spec.ts`. Eine erzeugte Adresse prüft ein Test über die Liste `systemprotokolle` und nimmt sie heraus.
+- Abweichung zur Vorlage: Die Fixture hängt an `browser.newContext` statt nur am Standard-Kontext, weil die meisten Specs ihre Seite selbst öffnen; sie reicht Playwright durch (`export *`), damit Specs nur den Importpfad ändern.
+- Grenze: `location`-Wechsel fängt nur Chromium (Navigation API). Die datierten Aufnahme-Specs unter `design/` laufen in keiner CI und sind nicht umgestellt.
