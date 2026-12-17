@@ -318,12 +318,12 @@
 </script>
 
 {#snippet toolbar()}
-	<nav class="text-muted-foreground flex min-w-0 flex-1 items-center gap-1 overflow-hidden text-sm" aria-label={t('project.breadcrumb')} data-testid="breadcrumb">
+	<nav class="text-muted-foreground @container flex min-w-0 flex-1 items-center gap-1 overflow-hidden text-sm" aria-label={t('project.breadcrumb')} data-testid="breadcrumb">
 		<!-- Phone: about 70 px are left here, every name would be cut off mid-word (card 2759A4CB): only the way up, as an arrow.
-		     Below 360 px not even the arrow fits (about 3 px). -->
+		     Where not even the arrow fits (320 px, wide fonts at 360 px) it goes: it follows the room, not the screen. -->
 		{#if trail.length}
 			{@const parent = trail[trail.length - 1]}
-			<button type="button" class="hit-area hover:bg-muted relative hidden size-8 shrink-0 items-center justify-center rounded-lg min-[360px]:inline-flex sm:hidden" aria-label={t('project.toParent', { name: parent.name })} onclick={() => onselect(parent.id)}>
+			<button type="button" class="hit-area hover:bg-muted relative hidden size-8 shrink-0 items-center justify-center rounded-lg @min-[32px]:max-sm:inline-flex" aria-label={t('project.toParent', { name: parent.name })} onclick={() => onselect(parent.id)}>
 				<ChevronLeft class="size-5" aria-hidden="true" />
 			</button>
 		{/if}

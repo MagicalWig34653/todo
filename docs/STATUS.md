@@ -2,7 +2,7 @@
 
 ## 17.12.2026: Kopfzeile am Handy und linke Kante in „Für dich“ (Karten `2759A4CB`, `0C5168EA`, f-125e322f; nur PWA, kein Deploy)
 
-- Unter 640 px zeigt die Projekt-Kopfzeile nur einen Pfeil zum übergeordneten Projekt (ab 360 px), keine abgeschnittenen Namen mehr (ENTSCHEIDUNGEN.md).
+- Unter 640 px zeigt die Projekt-Kopfzeile nur einen Pfeil zum übergeordneten Projekt (sobald 32 px frei sind; Nachbesserung nach rotem E2E auf main bei 360 px unter Linux), keine abgeschnittenen Namen mehr (ENTSCHEIDUNGEN.md).
 - „Weitere Ansichten“ beginnt an derselben linken Kante wie „Braucht dich“.
 - Tests: zwei neue Fälle in `web/e2e/navigation.spec.ts`, zuerst rot (390 px: „Meine Projekte“ abgeschnitten; Kante 26 statt 16), dann `scripts/web-check.sh navigation for-you` grün, Vitest 1487/1487.
 

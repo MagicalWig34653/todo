@@ -223,11 +223,17 @@ test('phone: the project header shows no label cut off (card 2759A4CB)', async (
 			await page.goto(`/project/${id}`);
 			await expect(page.getByRole('button', { name: id === sub ? 'Beete' : 'Gartenhaus' }).first()).toBeVisible();
 			// The way up stays: an arrow on the phone, the name from 640 px on.
-			if (id === sub && width >= 360) await expect(nav.getByRole('button', { name: width < 640 ? 'Zu Gartenhaus' : 'Gartenhaus', exact: true })).toBeVisible();
+			if (id === sub && width >= 390) await expect(nav.getByRole('button', { name: width < 640 ? 'Zu Gartenhaus' : 'Gartenhaus', exact: true })).toBeVisible();
 			expect(await cut(), `${width} px`).toEqual([]);
+			if (width >= 640) await expect(nav.getByRole('button', { name: 'Zu Gartenhaus' })).toBeHidden();
 			if (width < 640) expect((await nav.innerText()).trim(), `${width} px`).toBe('');
 		}
 	}
+	// Wider system fonts (Linux in CI) leave less than the arrow needs at 360 px: it goes instead of being cut.
+	await page.setViewportSize({ width: 360, height: 844 });
+	await page.goto(`/project/${sub}`);
+	await page.addStyleTag({ content: '[data-testid="assistant-open-phone"] { min-width: 100px !important }' });
+	expect(await cut(), '360 px, wide fonts').toEqual([]);
 	await page.setViewportSize(PHONE);
 	await page.goto(`/project/${sub}`);
 	await nav.getByRole('button', { name: 'Zu Gartenhaus' }).click();
