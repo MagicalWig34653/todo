@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/systemprotokolle';
 import { mkdirSync } from 'node:fs';
 
 // Short ids (first 8 characters of the uuid): visible in card detail and on board cards, click copies the full id, search by short id.

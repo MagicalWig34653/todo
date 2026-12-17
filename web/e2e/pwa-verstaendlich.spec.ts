@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
 
 // Card 5F92BD16: the question card on "Für dich" and the login page say in plain words what to do. Needs a fresh backend

@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Page } from './systemprotokolle';
 
 /** The overview lists only projects of the "Projektmanagement" view: switch to it once through the project page (as reviews-bulk does). */
 export async function showManagementView(page: Page, projectID: string) {

@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from './support/systemprotokolle';
 import { textContrast } from './support/contrast';
 import { signedInPage } from './support/session';
 

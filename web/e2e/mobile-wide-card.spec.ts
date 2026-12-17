@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { devices, expect, test, type Page } from '@playwright/test';
+import { devices, expect, test, type Page } from './support/systemprotokolle';
 import { installMocks, setMocks } from './support/fetchMock.js';
 import { signedInPage } from './support/session.js';
 import { waitForStableVisuals } from './support/visuals';

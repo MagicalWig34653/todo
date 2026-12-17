@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Page } from './support/systemprotokolle';
 import { mkdirSync } from 'node:fs';
 import type { SeatsResponse } from '../src/lib/api';
 import { textContrast } from './support/contrast';

@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Page } from './support/systemprotokolle';
 import { mkdirSync } from 'node:fs';
 import { installMocks, setMocks } from './support/fetchMock';
 import { recordPageErrors } from './support/pageErrors';

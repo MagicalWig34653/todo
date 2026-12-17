@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session.js';
 
 // Card B48A82D3: move a card to another project from the card window, against the real backend.
