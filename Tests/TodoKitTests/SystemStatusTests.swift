@@ -44,6 +44,18 @@ final class SystemStatusTests: XCTestCase {
         XCTAssertEqual(bad.status, .unauthorized)
     }
 
+    func testDeviceOfLockedAccountIsRejected() async throws {
+        let t = try await TestApp.make(); defer { Task { await t.shutdown() } }
+        let a = try await account(t)
+        let device = try await pairedDevice(t, session: a.session)
+        let found = try await User.find(a.id, on: t.app.db)
+        let user = try XCTUnwrap(found)
+        user.disabledAt = Date()
+        try await user.save(on: t.app.db)
+        let put = try await t.json(.PUT, "/v1/system-status", sample, token: device)
+        XCTAssertEqual(put.status, .unauthorized)
+    }
+
     func testDeviceTokenReportsAndOwnerReads() async throws {
         let t = try await TestApp.make(); defer { Task { await t.shutdown() } }
         let a = try await account(t)

@@ -67,6 +67,21 @@ struct AgentFixture {
 }
 
 final class AgentTests: XCTestCase {
+    /// Same device check as voice and assistant chat: a locked account's paired, not revoked device is turned away.
+    func testRunnerOfLockedAccountIsRejected() async throws {
+        let f = try await AgentFixture.make()
+        defer { Task { await f.app.shutdown() } }
+        let job = try await f.release()
+        let before = try await f.app.json(.GET, "/v1/runner/jobs", token: f.runner)
+        XCTAssertEqual(before.status, .ok)
+        f.user.disabledAt = Date()
+        try await f.user.save(on: f.app.app.db)
+        let queued = try await f.app.json(.GET, "/v1/runner/jobs", token: f.runner)
+        XCTAssertEqual(queued.status, .unauthorized, "a locked account's runner must not see queued jobs")
+        let claimed = try await f.app.json(.POST, "/v1/runner/jobs/\(job)/claim", token: f.runner)
+        XCTAssertEqual(claimed.status, .unauthorized, "a locked account's runner must not claim jobs")
+    }
+
     func testQuestionAnswerCheckpointAndHumanReviewKeepTaskStatusSeparate() async throws {
         let f = try await AgentFixture.make()
         defer { Task { await f.app.shutdown() } }

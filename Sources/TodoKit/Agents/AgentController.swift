@@ -120,12 +120,7 @@ struct AgentController: RouteCollection {
         return id
     }
 
-    private func device(_ req: Request) async throws -> RunnerDevice {
-        guard let token = req.headers.bearerAuthorization?.token,
-              let device = try await RunnerDevice.query(on: req.db).filter(\.$tokenHash == AuthSupport.hash(token)).first(),
-              device.revokedAt == nil else { throw Abort(.unauthorized) }
-        return device
-    }
+    private func device(_ req: Request) async throws -> RunnerDevice { try await RunnerDevice.authenticated(req) }
 
     /// Own runner devices with their project bindings. Never exposes tokens, token hashes or pairing codes.
     @Sendable func listDevices(_ req: Request) async throws -> [RunnerDeviceDTO] {

@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 17.12.2026 – Runner-Gerät nur an einer Stelle (`0549D080`, f-3662f547)
+
+- Stand: umgesetzt und auf `main`, volle Suite lokal grün (STATUS 17.12.). Kein Deploy.
+- Nächstes: CI auf `main` prüfen.
+
 ## Checkpoint 17.12.2026: Wartende Deploys sichtbar (`6F74579B`, f-e2a81ec2)
 
 - Stand: erster Schnitt Web-App samt Server umgesetzt und lokal grün; Details in STATUS 17.12. Kein Deploy.

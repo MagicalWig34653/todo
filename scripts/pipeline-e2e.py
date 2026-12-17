@@ -345,6 +345,13 @@ check("stage 3: migration", sql("SELECT count(*) FROM task_pipeline_executions")
       and sql("SELECT count(*) FROM pragma_table_info('agent_jobs') WHERE name LIKE 'pipeline_%'") == "3"
       and sql("SELECT count(*) FROM pragma_table_info('runner_devices') WHERE name = 'pipeline_seen_at'") == "1")
 
+# Card 0549D080: a locked account's paired device is turned away. Locking through the API also revokes the devices,
+# so only the lock itself is set here.
+check("locked account: runner accepted before the lock", rest("GET", "/v1/runner/jobs", token=runner)[0] == 200)
+sql("UPDATE users SET disabled_at = strftime('%s', 'now') WHERE display_name = 'Pipeline Person'")
+locked = rest("GET", "/v1/runner/jobs", token=runner)[0]
+check("locked account: runner turned away", locked == 401, locked)
+
 if failures:
     print(f"\n{len(failures)} check(s) failed"); sys.exit(1)
 print("\nall checks passed")

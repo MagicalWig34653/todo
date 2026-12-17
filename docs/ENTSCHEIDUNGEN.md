@@ -907,3 +907,7 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Keine Migrationszahl: Ein Deploy überträgt nur Dateien, gezeigt werden Hochladen und Löschen.
   - Push/Erinnerung (`44C2DC50`) und iOS (`92516C58`) sind eigene Karten.
 - Grund: Ein wartender Deploy wurde übersehen, weil er nur im Projekt stand (Lino 5.12.). Ein zweiter Freigabeweg hätte eigene Rechteprüfungen gebraucht.
+
+## Runner-Geräteprüfung an einer Stelle (17.12.2026, Karte 0549D080)
+
+Jede Route, die auf ein Runner-Geräte-Token handelt, nutzt `RunnerDevice.authenticated` (gekoppelt, nicht widerrufen, Konto nicht gesperrt, sonst 401). Grund: Die Kopien waren auseinandergelaufen und eine ließ gesperrte Konten durch.

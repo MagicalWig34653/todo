@@ -27,7 +27,7 @@ final class RunnerDevice: Model, @unchecked Sendable {
 
 extension RunnerDevice {
     /// The paired, not revoked device behind the bearer token, of an account that is not locked; otherwise 401.
-    /// The one check for the voice and assistant-chat runner routes.
+    /// The one check for every route that acts on a runner device token.
     static func authenticated(_ req: Request) async throws -> RunnerDevice {
         guard let token = req.headers.bearerAuthorization?.token,
               let device = try await RunnerDevice.query(on: req.db).filter(\.$tokenHash == AuthSupport.hash(token)).first(),
