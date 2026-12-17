@@ -182,6 +182,8 @@
 				needsKind('question') ? api.listQuestions({ state: 'open', limit: MAX_LIST_LIMIT }).catch(() => questions) : [],
 				needsKind('review') ? api.listReviews({ state: 'pending', limit: MAX_LIST_LIMIT }).catch(() => reviews) : []
 			]);
+			// A card decided while this was under way first finishes collapsing, else it vanishes and the next one jumps up.
+			await settle.collapsed();
 			if (!sameList(questions, qs)) questions = qs;
 			if (!sameList(reviews, rs)) reviews = rs;
 			if (own !== undefined && JSON.stringify(own && { ...own, generatedAt: '' }) !== JSON.stringify(mine && { ...mine, generatedAt: '' })) mine = own;

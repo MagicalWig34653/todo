@@ -32,6 +32,15 @@ type Entry = { text: string; gone: boolean; at?: number };
 
 class Settle {
 	#entries = $state<Record<string, Entry>>({});
+	#collapsing = new Set<Promise<unknown>>();
+
+	/**
+	 * Resolves once every card that was just done has collapsed (at once if none is on its way). A list that takes over a
+	 * reload earlier removes such a card in one frame and the cards below jump.
+	 */
+	async collapsed(): Promise<void> {
+		await Promise.all(this.#collapsing);
+	}
 
 	/** The confirmation shown over the first matching slot key, or null. */
 	status(keys: readonly string[]): string | null {
@@ -64,6 +73,9 @@ class Settle {
 		this.#entries[key] = { text, gone: false, at };
 		let result: boolean | undefined;
 		const pending = request().then((ok) => (result = ok));
+		const collapsing = wait(confirmMs + COLLAPSE_MS);
+		this.#collapsing.add(collapsing);
+		void collapsing.then(() => this.#collapsing.delete(collapsing));
 		await wait(confirmMs);
 		if (result !== false && this.#entries[key]) this.#entries[key] = { text, gone: true, at };
 		const ok = await pending;
