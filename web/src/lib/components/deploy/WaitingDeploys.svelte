@@ -4,7 +4,8 @@
 	import { deployErrorText, stageLabel, type DeployPlan } from '#lib/deploy.js';
 	import { t } from '#lib/i18n/index.js';
 	import { navigate } from '#lib/navigate.js';
-	import { approvalResult, approvalState, countsOf, planHref, shownDeploys, standOf, waitingOf, type WaitingDeploy } from '#lib/waitingDeploys.js';
+	import { cardDetail } from '#lib/cardDetail.svelte.js';
+	import { approvalResult, approvalState, countsOf, fromDeployTab, planHref, shownDeploys, standOf, targetHref, waitingOf, type WaitingDeploy } from '#lib/waitingDeploys.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -15,7 +16,7 @@
 	/** Card 6F74579B: the one list of waiting deploys for "Für dich", "Überblick" and "Jetzt". Nothing waits = nothing is drawn. */
 	let { projects }: { projects?: ReadonlySet<string> } = $props();
 
-	type Step = { name: 'summary' | 'prod' | 'reject' | 'running' | 'done' | 'failed'; text?: string };
+	type Step = { name: 'summary' | 'prod' | 'reject' | 'running' | 'done' | 'failed'; text?: string; replan?: true };
 	let now = $state(Date.now());
 	const clock = setInterval(() => (now = Date.now()), 30_000);
 	let gone = false;
@@ -101,16 +102,18 @@
 		}
 		void workspace.reloadAttention();
 	}
-	function openPlan(event: MouseEvent, d: WaitingDeploy) {
+	/** The deploy tab of the entry's project, at its plan or (without `plan`) at its target. */
+	function openDeploy(event: MouseEvent, d: WaitingDeploy, plan?: string) {
 		if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
 		event.preventDefault();
-		navigate({ view: 'project', projectID: d.projectID, sub: 'deploy', deployPlan: { target: d.targetID, plan: d.planID } });
+		navigate({ view: 'project', projectID: d.projectID, sub: 'deploy', deployPlan: { target: d.targetID, plan } });
 	}
+	const openCard = (id: string) => cardDetail.open({ type: 'task', id });
 	const touch = 'h-auto min-h-11 whitespace-normal sm:min-h-9';
 </script>
 
-{#snippet link(d: WaitingDeploy)}
-	<a class="text-ui-accent-ink inline-flex min-h-11 items-center font-medium underline sm:min-h-9" href={planHref(d)} data-testid="waiting-plan-link" onclick={(e) => openPlan(e, d)}>{t('deploy.waiting.plan')}</a>
+{#snippet link(d: WaitingDeploy, label = t('deploy.waiting.plan'))}
+	<a class="text-ui-accent-ink inline-flex min-h-11 items-center font-medium underline sm:min-h-9" href={planHref(d)} data-testid="waiting-plan-link" onclick={(e) => openDeploy(e, d, d.planID)}>{label}</a>
 {/snippet}
 
 {#if items.length > 0}
@@ -124,9 +127,9 @@
 				{@const step = steps[d.planID]}
 				{@const stand = standOf(d)}
 				{@const prod = d.stage === 'prod'}
-				<li class={['bg-card flex min-w-0 flex-col gap-2 rounded-xl border-2 p-3 text-sm [overflow-wrap:anywhere]', prod ? 'border-destructive' : 'border-warning/60']}
+				<li class={['bg-card flex min-w-0 flex-col gap-1 rounded-xl border-2 px-2.5 py-2 text-sm [overflow-wrap:anywhere]', prod ? 'border-destructive' : approvalState(d) === 'locked' ? 'border-warning/60' : 'border-border']}
 					tabindex="-1" data-testid="waiting-deploy" data-plan-id={d.planID} data-stage={d.stage} data-step={step?.name ?? 'idle'}>
-					<div class="flex min-w-0 flex-wrap items-center gap-2">
+					<div class="flex min-w-0 flex-wrap items-center gap-x-2">
 						{#if prod}
 							<span class="bg-destructive text-background inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-bold uppercase" data-testid="waiting-stage"><TriangleAlert class="size-3.5" aria-hidden="true" />{stageLabel(d.stage)}</span>
 						{:else}
@@ -134,15 +137,19 @@
 						{/if}
 						<span class="min-w-0 font-semibold">{d.targetName}</span>
 						{#if d.kind === 'rollback'}<Badge variant="warning">{t('deploy.plans.kind.rollback')}</Badge>{/if}
+						<span class="text-muted-foreground min-w-0 text-xs">{d.projectName}{#if d.requestedAt}<span class="mx-1" aria-hidden="true">·</span><Timestamp value={d.requestedAt} />{/if}</span>
 					</div>
-					<p class="text-muted-foreground min-w-0">{d.projectName}</p>
-					<p class="min-w-0" data-testid="waiting-stand">{t('deploy.waiting.stand', { stand: stand ?? t('deploy.waiting.noStand') })}</p>
-					<p class="font-medium" data-testid="waiting-counts">{countsOf(d)}</p>
-					<p class="text-muted-foreground flex min-w-0 flex-wrap gap-x-1 text-xs">
-						<span>{d.requestedBy ? t('deploy.plans.requestedBy', { name: d.requestedBy }) : t('deploy.waiting.asked')}</span>
-						{#if d.requestedAt}<span aria-hidden="true">·</span><Timestamp value={d.requestedAt} />{/if}
+					<!-- What this deploy belongs to, before anything is decided: its cards, else the plan's note. -->
+					{#if d.cards.length > 0}
+						<p class="min-w-0" data-testid="waiting-card">{t('deploy.waiting.card')}
+							{#each d.cards as c, i (c.taskID)}{i ? ', ' : ''}<button type="button" class="text-ui-accent-ink -my-3 py-3 text-left underline [overflow-wrap:anywhere]" onclick={() => openCard(c.taskID)}>„{c.title}“</button>{/each}
+						</p>
+					{:else if d.note}
+						<p class="min-w-0">{d.note}</p>
+					{/if}
+					<p class="min-w-0">
+						{#if stand}<span data-testid="waiting-stand">{standOf(d, true)}</span><span class="mx-1" aria-hidden="true">·</span>{/if}<span class="font-medium" data-testid="waiting-counts">{countsOf(d)}</span>
 					</p>
-					{#if d.note && !step}<p class="text-muted-foreground min-w-0 text-xs">{d.note}</p>{/if}
 
 					{#if !step}
 						{#if approvalState(d) === 'locked'}
@@ -153,20 +160,20 @@
 								<Button class={touch} data-testid="waiting-approve" onclick={() => openStep(d, 'summary')}>{t('deploy.waiting.approve')}</Button>
 							{/if}
 							<Button variant="outline" class={touch} data-testid="waiting-reject" onclick={() => openStep(d, 'reject')}>{t('deploy.waiting.reject')}</Button>
-							{@render link(d)}
+							{@render link(d, approvalState(d) === 'locked' ? t('deploy.waiting.checkPlan') : undefined)}
 						</div>
 					{:else if step.name === 'summary'}
 						<div class="bg-muted/60 flex flex-col gap-2 rounded-lg border p-3" tabindex="-1" data-testid="waiting-summary" role="group" aria-label={t('deploy.waiting.summaryTitle')}>
-							<p class="font-semibold">{t('deploy.waiting.summaryTitle')}</p>
+							<div class="flex items-center justify-between gap-2"><p class="font-semibold">{t('deploy.waiting.summaryTitle')}</p>{@render link(d)}</div>
 							<dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
 								<dt class="text-muted-foreground">{t('deploy.waiting.target')}</dt><dd>{d.targetName} ({stageLabel(d.stage)})</dd>
 								<dt class="text-muted-foreground">{t('deploy.waiting.standLabel')}</dt><dd>{stand ?? t('deploy.waiting.noStand')}</dd>
 								<dt class="text-muted-foreground">{t('deploy.waiting.files')}</dt><dd>{countsOf(d)}</dd>
+								{#if d.requestedBy}<dt class="text-muted-foreground">{t('deploy.waiting.from')}</dt><dd>{d.requestedBy}</dd>{/if}
 							</dl>
 							<div class="flex min-w-0 flex-wrap items-center gap-2">
 								<Button class={touch} data-testid="waiting-go" onclick={() => (approvalState(d) === 'twice' ? askProd(d) : void deploy(d))}>{t('deploy.waiting.go')}</Button>
 								<Button variant="ghost" class={touch} data-testid="waiting-cancel" onclick={() => close(d.planID)}>{t('deploy.waiting.cancel')}</Button>
-								{@render link(d)}
 							</div>
 						</div>
 					{:else if step.name === 'prod'}
@@ -202,7 +209,16 @@
 						</div>
 					{:else}
 						<p class={['font-medium', step.name === 'done' ? 'text-success' : 'text-destructive']} role={step.name === 'done' ? 'status' : 'alert'} data-testid="waiting-result" data-result={step.name}>{step.text}</p>
+						{#if step.replan}
+							<p data-testid="waiting-replan">{fromDeployTab(d) ? t('deploy.waiting.replanTab')
+								: t(d.cards.length > 0 ? 'deploy.waiting.replanAsk' : 'deploy.waiting.replanAskNoCard', { name: d.requestedBy ?? t('deploy.waiting.requester') })}</p>
+						{/if}
 						<div class="flex flex-wrap items-center gap-2">
+							{#if step.replan && fromDeployTab(d)}
+								<Button class={touch} href={targetHref(d)} data-testid="waiting-replan-tab" onclick={(e: MouseEvent) => openDeploy(e, d)}>{t('deploy.waiting.openTab')}</Button>
+							{:else if step.replan && d.cards.length > 0}
+								<Button class={touch} data-testid="waiting-replan-card" onclick={() => openCard(d.cards[0].taskID)}>{t('deploy.waiting.openCard')}</Button>
+							{/if}
 							<Button variant="outline" class={touch} data-testid="waiting-close" onclick={() => close(d.planID)}>{t('deploy.waiting.close')}</Button>
 							{@render link(d)}
 						</div>

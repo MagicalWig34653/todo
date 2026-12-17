@@ -26,8 +26,8 @@ export interface Route {
 	filterID?: string;
 	/** Filter of the project tab "Überblick" (`/project/<id>/overview?who=…&status=…`) as its query string; absent = no filter. */
 	overviewFilter?: string;
-	/** `?target=<id>&plan=<id>` on `/project/<id>/deploy`: show exactly this deploy plan (card 6F74579B). */
-	deployPlan?: { target: string; plan: string };
+	/** `?target=<id>&plan=<id>` on `/project/<id>/deploy`: show exactly this deploy plan (card 6F74579B); without `plan` the comparison of that target. */
+	deployPlan?: { target: string; plan?: string };
 	/** Settings page or section (`/settings/<page>#<section>`), old addresses included; holds the internal id. */
 	area?: string;
 }
@@ -74,7 +74,7 @@ export function parseRoute(pathname: string, search = '', hash = ''): Route {
 		if (isActive(filterFromQuery(q))) route = { ...route, overviewFilter: filter.toString() };
 	}
 	const target = q.get('target'), plan = q.get('plan');
-	if (route.view === 'project' && route.sub === 'deploy' && target && plan && ID.test(target) && ID.test(plan)) route = { ...route, deployPlan: { target, plan } };
+	if (route.view === 'project' && route.sub === 'deploy' && target && ID.test(target) && (!plan || ID.test(plan))) route = { ...route, deployPlan: plan ? { target, plan } : { target } };
 	const legacyTask = taskID ?? oldTask;
 	const cardParam = q.get('card') ?? (legacyTask ? `task:${legacyTask}` : null);
 	const card = parseCardParam(cardParam);
@@ -118,7 +118,7 @@ export function buildPath(r: Route): string {
 	}
 	else path = PATH_OF[r.view as RouteView] ?? '/tasks';
 	const filter = r.view === 'project' && r.sub === 'overview' ? r.overviewFilter : undefined;
-	const deploy = r.view === 'project' && r.sub === 'deploy' && r.deployPlan ? `target=${r.deployPlan.target}&plan=${r.deployPlan.plan}` : '';
+	const deploy = r.view === 'project' && r.sub === 'deploy' && r.deployPlan ? `target=${r.deployPlan.target}${r.deployPlan.plan ? `&plan=${r.deployPlan.plan}` : ''}` : '';
 	const params = [deploy, filter ? filter.replace(/%3A/gi, ':') : '', r.view === 'project' && r.sub === 'chat' && r.thread ? `thread=${r.thread}` : '', r.card ? `card=${buildCardParam(r.card)}` : '', r.card && r.cardTab && r.cardTab !== DEFAULT_TAB ? `tab=${r.cardTab}` : ''].filter(Boolean);
 	return `${path}${params.length ? `?${params.join('&')}` : ''}${hash}`;
 }

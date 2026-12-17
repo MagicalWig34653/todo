@@ -135,7 +135,7 @@
 			// A tab route can change within the same project. Card-only history keeps the current page mounted.
 			if (
 				route.view === 'project' && view === 'project' && route.projectID === selectedID &&
-				(route.sub !== routeSub || route.deployPlan?.plan !== routeDeployPlan?.plan)
+				(route.sub !== routeSub || route.deployPlan?.plan !== routeDeployPlan?.plan || route.deployPlan?.target !== routeDeployPlan?.target)
 			) projectVisit++;
 			applyRoute(route);
 		};

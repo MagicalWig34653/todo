@@ -52,7 +52,8 @@ async function createProject(name: string) {
 
 async function openTargets(name: string) {
 	await page.goto('/');
-	await page.getByTestId('project-item').getByRole('button', { name, exact: true }).first().click();
+	// A waiting deploy adds its counter to the button's name (card 6F74579B); without it the click waited for good.
+	await page.getByTestId('project-item').getByRole('button', { name: new RegExp(`^${name}( Deploys zur Bestätigung: \\d+)?$`) }).first().click();
 	// The project page applies its stored tab once the first reads are done (the long polls keep the network from ever being idle), and
 	// the dialog can be switched away under the test (the Deploy tab shows instead). So: open, check that it stays, otherwise open again.
 	await expect(async () => {

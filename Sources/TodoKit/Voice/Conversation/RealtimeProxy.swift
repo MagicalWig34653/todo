@@ -882,7 +882,8 @@ actor RealtimeConversation {
                                              audioOut: n(output, "audio_tokens"), textOut: n(output, "text_tokens"))
             if cost > 0 {
                 // Booked after the answer without a limit check: an answer is never cut because of the limit (concept 1.5).
-                try? await SpeechService.book(owner: owner.requireID(), month: SpeechService.month(now()), characters: 0, cost: cost, limit: nil, db: db)
+                do { try await SpeechService.book(owner: owner.requireID(), month: SpeechService.month(now()), characters: 0, cost: cost, limit: nil, db: db) }
+                catch { db.logger.warning("realtime: cost not booked (\(cost) microEUR, conversation \(conversationID), \(type(of: error)))") }
                 if let c = conversation { c.costOpenAIMicroEUR += cost; await save() }
             }
         }

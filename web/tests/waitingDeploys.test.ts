@@ -4,7 +4,7 @@ import { attentionByProject, markOf, markParts } from '../src/lib/sidebarAttenti
 import { buildPath, parseRoute } from '../src/lib/routing';
 import { ApiError } from '../src/lib/api';
 import type { DeployPlan } from '../src/lib/deploy';
-import { approvalResult, approvalState, countsOf, planHref, shownDeploys, standOf, waitingOf, type WaitingDeploy } from '../src/lib/waitingDeploys';
+import { approvalResult, approvalState, countsOf, fromDeployTab, planHref, shownDeploys, standOf, targetHref, waitingOf, type WaitingDeploy } from '../src/lib/waitingDeploys';
 
 // Card 6F74579B: waiting deploys on "Für dich", "Überblick" and "Jetzt".
 const now = Date.parse('2026-12-17T12:00:00Z');
@@ -51,6 +51,8 @@ describe('waiting deploys', () => {
 		expect(standOf(deploy({ commitTitle: 'Neue Startseite' }))).toBe('Neue Startseite');
 		expect(standOf(deploy())).toBeNull();
 		expect(standOf(deploy({ ref: 'v2.4.0', refClaimed: true }))).toBe('v2.4.0 (vom Antragsteller angegeben, nicht geprüft)');
+		// Short form for the entry; the confirmation keeps the long one.
+		expect(standOf(deploy({ ref: 'v2.4.0', refClaimed: true }), true)).toBe('v2.4.0 (ungeprüft)');
 	});
 	it('offers no approval for a locked plan and a second question for Prod', () => {
 		expect(approvalState(deploy())).toBe('once');
@@ -94,5 +96,29 @@ describe('rework after review (card 6F74579B)', () => {
 		const refused = new ApiError(409, 'deploy_target_busy');
 		expect(approvalResult(plan({ state: 'requested' }), refused).text).toMatch(/^Nicht deployed\. /);
 		expect(approvalResult(null, refused).text).toMatch(/^Nicht deployed\. /);
+	});
+});
+
+describe('rework after acceptance (f-e2a81ec2)', () => {
+	it('drops the internal step name and offers a new plan', () => {
+		const stale = approvalResult(plan({ failedStep: 'read' }));
+		expect(stale).toEqual({ name: 'failed', text: 'Nicht deployed. Der Plan ist veraltet: Server oder Ziel haben sich seit dem Plan geändert.', replan: true });
+		expect(approvalResult(plan({ code: 'deploy_write_denied', failedStep: 'write', written: ['a.php'] })).text).not.toContain('Beim Schreiben');
+		expect(approvalResult(plan({ state: 'requested' }), new ApiError(409, 'deploy_plan_stale'))).toEqual(stale);
+		expect(approvalResult(null, new TypeError('Failed to fetch')).replan).toBeUndefined();
+		expect(approvalResult(plan({ state: 'succeeded', written: ['a.php'] })).replan).toBeUndefined();
+	});
+	it('knows where a new plan comes from: the Deploy tab for GitHub plans and rollbacks, otherwise the requester', () => {
+		expect(fromDeployTab(deploy({ kind: 'sync', ref: 'main' }))).toBe(true);
+		expect(fromDeployTab(deploy({ kind: 'rollback' }))).toBe(true);
+		expect(fromDeployTab(deploy({ ref: 'v1', refClaimed: true }))).toBe(false);
+		expect(fromDeployTab(deploy())).toBe(false);
+	});
+	it('links to a target without a plan: the comparison of that target', () => {
+		const href = targetHref(deploy());
+		expect(href).toBe('/project/project1/deploy?target=target01');
+		const route = parseRoute('/project/project1/deploy', '?target=target01');
+		expect(route.deployPlan).toEqual({ target: 'target01' });
+		expect(buildPath(route)).toBe(href);
 	});
 });
