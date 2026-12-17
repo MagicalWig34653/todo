@@ -4,6 +4,7 @@
 
 - Fixture `web/e2e/support/systemprotokolle.ts` für jeden Browser-Kontext; 138 E2E-Dateien importieren von dort; Wächter in vitest (`docs/entscheidungen.md`).
 - Tests: Wächter und Probe zuerst rot (`b7de8bbf`), dann grün; vitest 1492 Tests; `regelwerk_pruefen.py` 0 Muss.
+- Voller E2E-Lauf lokal gegen `sha-6ca9a13` (131 Einträge, 176 Läufe in Chromium/Firefox/WebKit) und `deploy-variant-a-e2e.sh` grün; `deploy-private` auf Apple Silicon nur mit `atmoz/sftp:latest` (das `alpine`-Abbild hat kein arm64 und sein sshd stirbt emuliert).
 
 ## 17.12.2026: Telefon – fehlgeschlagene Kostenbuchung im Log (Karte `46BB1215`, f-54051a7b; nur Server, kein Deploy)
 
