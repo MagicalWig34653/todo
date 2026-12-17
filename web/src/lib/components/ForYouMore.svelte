@@ -29,7 +29,7 @@
 </script>
 
 <nav aria-labelledby="for-you-more-heading" data-testid="for-you-more">
-	<h3 id="for-you-more-heading" class="text-muted-foreground px-2.5 pb-1 text-xs font-semibold tracking-wide uppercase">{t('forYou.more')}</h3>
+	<h3 id="for-you-more-heading" class="text-muted-foreground pb-1 text-xs font-semibold tracking-wide uppercase">{t('forYou.more')}</h3>
 	<ul class="bg-card divide-y rounded-xl border shadow-card">
 		{#each views as v (v)}
 			<li>
