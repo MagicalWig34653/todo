@@ -915,3 +915,7 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 ## Runner-Geräteprüfung an einer Stelle (17.12.2026, Karte 0549D080)
 
 Jede Route, die auf ein Runner-Geräte-Token handelt, nutzt `RunnerDevice.authenticated` (gekoppelt, nicht widerrufen, Konto nicht gesperrt, sonst 401). Grund: Die Kopien waren auseinandergelaufen und eine ließ gesperrte Konten durch.
+
+## Telefon: Kostenbuchung nach der Antwort (17.12.2026, Karte 46BB1215)
+
+Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; die Antwort läuft weiter. Grund: Eine Antwort wird nie wegen der Grenze oder des Zählers abgebrochen; der Betrag lässt sich aus dem Log nachsehen.

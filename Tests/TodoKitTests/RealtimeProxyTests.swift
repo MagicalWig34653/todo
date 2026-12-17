@@ -1,3 +1,5 @@
+import SQLKit
+import MySQLNIO
 import Fluent
 import NIOPosix
 import XCTVapor
@@ -92,6 +94,32 @@ final class RealtimeProxyTests: XCTestCase {
         let q = try await f.app.json(.POST, "/v1/tasks/\(try XCTUnwrap(t.body?["id"] as? String))/questions",
                                      ["prompt": prompt, "options": options], token: f.human)
         return try XCTUnwrap(UUID(uuidString: q.body?["id"] as? String ?? ""))
+    }
+
+    /// Card 46BB1215: a booking that fails is not swallowed; it is logged with the amount and the answer goes on.
+    func testAFailedCostBookingIsLoggedAndTheAnswerGoesOn() async throws {
+        let capture = LogCapture()
+        try await run(prepare: { f in
+            f.app.app.logger = Logger(label: "realtime-booking-test") { _ in CaptureLogHandler(capture: capture) }
+            let db = f.app.app.db
+            if let mysql = db as? any MySQLDatabase {
+                _ = try await mysql.simpleQuery("CREATE TRIGGER broken BEFORE INSERT ON voice_speech_usage FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'broken booking'").get()
+            } else {
+                let sql = try XCTUnwrap(db as? any SQLDatabase)
+                try await sql.raw("CREATE TRIGGER broken BEFORE INSERT ON voice_speech_usage BEGIN SELECT RAISE(ABORT, 'broken booking'); END").run()
+            }
+        }) { f, s, wire in
+            await s.open()
+            await answerAudio(s)
+            let micro = RealtimeConfig().costMicroEUR(audioIn: 1000, textIn: 100, cachedIn: 0, audioOut: 2000, textOut: 50)
+            let booked = try await VoiceSpeechUsage.query(on: f.app.app.db).count()
+            XCTAssertEqual(booked, 0, "the booking did fail")
+            XCTAssertTrue(capture.lines.contains { $0.hasPrefix("warning ") && $0.contains("cost not booked") && $0.contains("\(micro)") },
+                          "\(capture.lines)")
+            let conversation = try await VoiceConversation.query(on: f.app.app.db).first()
+            XCTAssertEqual(conversation?.costOpenAIMicroEUR, micro, "the answer is still processed")
+            XCTAssertNotNil(wire.client("usage").last, "the phone still gets the usage")
+        }
     }
 
     func testSessionUsesTheAgendaToolsAndAudioIsRelayed() async throws {
