@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { signedInPage } from './support/session.js';
 import { waitForStableVisuals } from './support/visuals';
 
@@ -13,12 +13,14 @@ const SHOTS = process.env.E2E_SHOTS;
 const json = { headers: { 'Content-Type': 'application/json' } };
 test.describe.configure({ mode: 'serial' });
 let page: Page;
+/** Who asks for the deploys: a second person with the right to edit, so Lino decides about somebody else's request. */
+let requester: Page;
 
 const sh = (script: string) => execFileSync('docker', ['exec', 'todo-deploy-test-sftp', 'sh', '-c', script]).toString();
 const onServer = (path: string) => sh(`cat "/home/deploy/${path}" 2>/dev/null || echo FEHLT`);
 
-async function post<T>(url: string, data: unknown): Promise<T> {
-	const r = await page.request.post(url, { ...json, data: data as object });
+async function post<T>(url: string, data: unknown, as: Page = page): Promise<T> {
+	const r = await as.request.post(url, { ...json, data: data as object });
 	expect(r.ok(), `${url}: ${await r.text()}`).toBeTruthy();
 	return (await r.json()) as T;
 }
@@ -35,9 +37,9 @@ async function makeTarget(projectID: string, name: string, stage: 'test' | 'prod
 
 async function requestPlan(targetID: string, files: Record<string, string>, note: string, taskID?: string) {
 	const manifest = Object.entries(files).map(([path, text]) => ({ path, size: Buffer.byteLength(text), sha256: createHash('sha256').update(text).digest('hex'), content: Buffer.from(text).toString('base64') }));
-	const made = await post<{ ok: boolean; plan: { id: string } }>(`/v1/deploy-targets/${targetID}/plans`, { files: manifest, note, ref: 'v1.4.0', ...(taskID ? { taskIDs: [taskID] } : {}) });
+	const made = await post<{ ok: boolean; plan: { id: string } }>(`/v1/deploy-targets/${targetID}/plans`, { files: manifest, note, ref: 'v1.4.0', ...(taskID ? { taskIDs: [taskID] } : {}) }, requester);
 	expect(made.ok, JSON.stringify(made)).toBe(true);
-	await post(`/v1/deploy-plans/${made.plan.id}/request`, {});
+	await post(`/v1/deploy-plans/${made.plan.id}/request`, {}, requester);
 	return made.plan.id;
 }
 
@@ -82,7 +84,44 @@ async function shots(name: string, show?: () => ReturnType<typeof entry>) {
 	await page.setViewportSize({ width: 1280, height: 900 });
 }
 
-const ids = { project: '', task: '', test: '', prod: '', locked: '', testTarget: '' };
+/** One picture per size and theme from two sets of shots taken at the same moment, captioned, so the difference is on one page. */
+async function beside(name: string, parts: [caption: string, raw: string][]) {
+	if (!SHOTS) return;
+	const sheet = await page.context().newPage();
+	for (const [width, mode] of [[1280, 'hell'], [1280, 'dunkel'], [390, 'hell'], [390, 'dunkel']] as const) {
+		const stacked = width === 1280;
+		const figures = parts.map(([caption, raw]) => `<figure><figcaption>${caption}</figcaption><img width="${width}" src="data:image/png;base64,${readFileSync(`${SHOTS}/${raw}-${width}-${mode}.png`).toString('base64')}"></figure>`);
+		await sheet.setContent(`<style>body{margin:0;padding:16px;display:inline-flex;flex-direction:${stacked ? 'column' : 'row'};gap:24px;background:#6b7280}figure{margin:0;width:${width}px}figcaption{font:600 ${stacked ? 26 : 18}px/1.3 system-ui;color:#fff;min-height:${stacked ? 36 : 50}px}img{display:block}</style>${figures.join('')}`);
+		await sheet.locator('body').screenshot({ path: `${SHOTS}/${name}-${width}-${mode}.png` });
+		for (const [, raw] of parts) rmSync(`${SHOTS}/${raw}-${width}-${mode}.png`);
+	}
+	await sheet.close();
+}
+
+const ids = { project: '', task: '', about: '', test: '', prod: '', locked: '', testTarget: '', prodTarget: '', lockedTarget: '' };
+
+/** The entry's card (title and way to it); `null` when the plan has none. */
+const cardOf = (id: string) => entry(id).getByTestId('waiting-card');
+
+/** At 390 px the page below the block still shows on the first screen, and no entry wraps its link onto a line of its own. */
+async function phoneFirstScreen(where: string) {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await waitForStableVisuals(page);
+	const at = await block().evaluate((section) => {
+		let el: Element = section;
+		while (!el.nextElementSibling && el.parentElement) el = el.parentElement;
+		const bar = document.querySelector('[data-testid="tab-attention"]')!.closest('nav')!.getBoundingClientRect().top;
+		const rows = [...section.querySelectorAll('[data-testid="waiting-deploy"]')].map((li) => {
+			const reject = li.querySelector('[data-testid="waiting-reject"]')!.getBoundingClientRect();
+			const link = li.querySelector('[data-testid="waiting-plan-link"]')!.getBoundingClientRect();
+			return Math.abs(link.top + link.height / 2 - (reject.top + reject.height / 2));
+		});
+		return { next: el.nextElementSibling!.getBoundingClientRect().top, bar, rows };
+	});
+	expect.soft(at.next, `${where}: content below the block on the first screen (tab bar at ${at.bar})`).toBeLessThanOrEqual(at.bar - 24);
+	for (const off of at.rows) expect.soft(off, `${where}: link and buttons in one row`).toBeLessThan(8);
+	await page.setViewportSize({ width: 1280, height: 900 });
+}
 
 test.beforeAll(async ({ browser }) => {
 	if (!SFTP_PORT) return;
@@ -90,23 +129,29 @@ test.beforeAll(async ({ browser }) => {
 	await page.setViewportSize({ width: 1280, height: 900 });
 });
 test.afterAll(async () => {
+	await requester?.context().close();
 	await page?.context().close();
 });
 
-test('a waiting deploy shows up in Für dich, Überblick and Jetzt and in the counters', async () => {
+test('a waiting deploy shows up in Für dich, Überblick and Jetzt and in the counters', async ({ browser }) => {
 	test.skip(!SFTP_PORT, 'needs scripts/deploy-pwa-e2e.sh (real SFTP container, DEPLOY_ALLOW_PRIVATE_HOSTS=1)');
 	test.setTimeout(180_000);
 	ids.project = (await post<{ id: string }>('/v1/projects', { name: 'Kubus Website' })).id;
 	ids.task = (await post<{ id: string }>('/v1/tasks', { projectID: ids.project, title: 'Kontaktformular online stellen' })).id;
+	ids.about = (await post<{ id: string }>('/v1/tasks', { projectID: ids.project, title: 'Über-uns-Seite überarbeiten' })).id;
 	await page.goto('/for-you');
 	await expect(page.getByTestId('for-you')).toBeVisible();
 	await expect(block()).toHaveCount(0);
+	requester = await signedInPage(browser, 'Jonas Beispiel', (await post<{ token: string }>('/v1/invitations', {})).token);
+	const requesterID = ((await (await requester.request.get('/v1/me')).json()) as { id: string }).id;
+	const may = await page.request.put(`/v1/projects/${ids.project}/grants`, { ...json, data: { principalType: 'person', principalID: requesterID, role: 'edit' } });
+	expect(may.ok(), await may.text()).toBeTruthy();
 
 	ids.testTarget = await makeTarget(ids.project, 'WH26 Test', 'test', 'wh26-test');
-	const prodTarget = await makeTarget(ids.project, 'WH26 Live', 'prod', 'wh26-live');
-	const lockedTarget = await makeTarget(ids.project, 'WH26 Vorschau', 'test', 'wh26-vorschau');
-	ids.locked = await requestPlan(lockedTarget, { 'about.php': 'neue Fassung der Seite „Über uns“\n' }, 'Über-uns-Seite neu', ids.task);
-	ids.prod = await requestPlan(prodTarget, { 'kontakt.php': '<?php echo 1;\n', 'css/kontakt.css': 'form{}\n' }, 'Kontaktformular für die Live-Seite');
+	ids.prodTarget = await makeTarget(ids.project, 'WH26 Live', 'prod', 'wh26-live');
+	ids.lockedTarget = await makeTarget(ids.project, 'WH26 Vorschau', 'test', 'wh26-vorschau');
+	ids.locked = await requestPlan(ids.lockedTarget, { 'about.php': 'neue Fassung der Seite „Über uns“\n' }, 'Neue Texte für „Über uns“', ids.about);
+	ids.prod = await requestPlan(ids.prodTarget, { 'kontakt.php': '<?php echo 1;\n', 'css/kontakt.css': 'form{}\n' }, 'Kontaktformular für die Live-Seite', ids.task);
 	ids.test = await requestPlan(ids.testTarget, { 'kontakt.php': '<?php echo 1;\n', 'css/kontakt.css': 'form{}\n', 'danke.php': 'danke\n' }, 'Kontaktformular zum Ansehen', ids.task);
 
 	// The open page learns of the new requests without a reload.
@@ -117,6 +162,15 @@ test('a waiting deploy shows up in Für dich, Überblick and Jetzt and in the co
 	await expect(entry(ids.prod).getByTestId('waiting-stage')).toHaveText('Prod');
 	await expect(entry(ids.locked).getByTestId('waiting-locked')).toBeVisible();
 	await expect(entry(ids.locked).getByTestId('waiting-approve')).toHaveCount(0);
+	await expect.soft(entry(ids.locked).getByTestId('waiting-locked')).toHaveText('Gesperrt: Server passt nicht zum Plan.', { timeout: 2000 });
+	await expect.soft(entry(ids.locked).getByTestId('waiting-plan-link')).toHaveText('Im Plan prüfen', { timeout: 2000 });
+	// Each entry names its card before anything is decided (abnahme f-e2a81ec2, Befund 2).
+	await expect.soft(cardOf(ids.test)).toHaveText('Karte: „Kontaktformular online stellen“', { timeout: 2000 });
+	await expect.soft(cardOf(ids.locked)).toHaveText('Karte: „Über-uns-Seite überarbeiten“', { timeout: 2000 });
+	// Yellow and red are warnings: an ordinary test deploy has neither (Befund 7).
+	await expect.soft(entry(ids.test)).not.toHaveClass(/border-(warning|destructive)/, { timeout: 2000 });
+	await expect.soft(entry(ids.locked)).toHaveClass(/border-warning/, { timeout: 2000 });
+	await expect.soft(entry(ids.prod)).toHaveClass(/border-destructive/, { timeout: 2000 });
 	const row = page.getByTestId('project-item').filter({ hasText: 'Kubus Website' });
 	await expect(row.locator('[data-part="deploy"]')).toContainText('3');
 	expect.soft(await page.evaluate(() => document.activeElement?.closest('[data-testid="waiting-deploys"]') ?? null)).toBeNull();
@@ -132,10 +186,17 @@ test('a waiting deploy shows up in Für dich, Überblick and Jetzt and in the co
 			return at.nextElementSibling!.getBoundingClientRect().top - section.getBoundingClientRect().bottom;
 		});
 		expect(gap, `${path}: nothing may touch the block`).toBeGreaterThanOrEqual(12);
+		if (path !== '/for-you') await phoneFirstScreen(path);
 		await shots(name);
 	}
 
-	// "Deploy-Plan ansehen" shows exactly this plan.
+	// The card opens where one stands.
+	await page.goto('/for-you');
+	await cardOf(ids.locked).getByRole('button').click({ timeout: 2000 });
+	await expect(page).toHaveURL(new RegExp(`card=task:${ids.about}`));
+	await expect(page.getByRole('dialog').getByTestId('card-title')).toHaveValue('Über-uns-Seite überarbeiten');
+
+	// "Zum Plan" shows exactly this plan.
 	await page.goto('/for-you');
 	await entry(ids.prod).getByTestId('waiting-plan-link').click();
 	await expect(page.locator(`[data-testid="deploy-plan"][data-plan-id="${ids.prod}"]`)).toHaveAttribute('aria-current', 'true', { timeout: 30_000 });
@@ -150,6 +211,7 @@ test('approving a test deploy asks once and writes the files onto the server', a
 	await expect(entry(ids.test).getByTestId('waiting-summary')).toContainText('WH26 Test (Test)');
 	await expect(entry(ids.test).getByTestId('waiting-summary')).toContainText('v1.4.0');
 	await expect(entry(ids.test).getByTestId('waiting-summary')).toContainText('3 Dateien hochladen');
+	await expect(entry(ids.test).getByTestId('waiting-summary')).toContainText('Jonas Beispiel');
 	const summary = entry(ids.test).getByTestId('waiting-summary');
 	await expect.soft(summary).toBeFocused({ timeout: 2000 });
 	await summary.getByTestId('waiting-cancel').click();
@@ -185,32 +247,26 @@ test('a prod deploy asks a second time; cancelling changes nothing', async () =>
 	test.setTimeout(120_000);
 	await page.goto('/for-you');
 
-	// Phone: "Ja, auf Prod deployen" appears under the finger that just pressed "Jetzt deployen". A double click stops at the question.
+	// Phone: "Ja, auf Prod deployen" can appear where the finger just pressed "Jetzt deployen". Whatever the layout: the second
+	// click of a double click right on it, and a hurried single click, both reach nothing.
 	await page.setViewportSize({ width: 390, height: 844 });
 	let approvals = 0;
 	const count = (r: { url(): string }) => void (r.url().endsWith(`/deploy-plans/${ids.prod}/approve`) && approvals++);
 	page.on('request', count);
 	const go = entry(ids.prod).getByTestId('waiting-go');
 	const prodGo = entry(ids.prod).getByTestId('waiting-prod-go');
-	await entry(ids.prod).getByTestId('waiting-approve').click();
-	await go.scrollIntoViewIfNeeded();
-	const first = (await go.boundingBox())!;
-	await go.click();
-	const second = (await prodGo.boundingBox())!;
-	const left = Math.max(first.x, second.x), right = Math.min(first.x + first.width, second.x + second.width);
-	const top = Math.max(first.y, second.y), bottom = Math.min(first.y + first.height, second.y + second.height);
-	expect(right > left && bottom > top, `the two buttons overlap: ${JSON.stringify({ first, second })}`).toBe(true);
-	const dx = (left + right) / 2 - first.x, dy = (top + bottom) / 2 - first.y;
-	await entry(ids.prod).getByTestId('waiting-prod').getByTestId('waiting-cancel').click();
-	await entry(ids.prod).getByTestId('waiting-approve').click();
-	await go.scrollIntoViewIfNeeded();
-	const again = (await go.boundingBox())!;
-	await page.mouse.dblclick(again.x + dx, again.y + dy);
-	await page.waitForTimeout(2000);
+	for (const clickCount of [2, 1]) {
+		await entry(ids.prod).getByTestId('waiting-approve').click();
+		await go.click();
+		await prodGo.scrollIntoViewIfNeeded();
+		const at = (await prodGo.boundingBox())!;
+		await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2, { clickCount });
+		await page.waitForTimeout(1500);
+		await expect(entry(ids.prod).getByTestId('waiting-prod')).toBeVisible();
+		await entry(ids.prod).getByTestId('waiting-prod').getByTestId('waiting-cancel').click();
+	}
 	expect(approvals).toBe(0);
 	expect(await planState(ids.prod)).toBe('requested');
-	await expect(entry(ids.prod).getByTestId('waiting-prod')).toBeVisible();
-	await entry(ids.prod).getByTestId('waiting-prod').getByTestId('waiting-cancel').click();
 	page.off('request', count);
 	await page.setViewportSize({ width: 1280, height: 900 });
 
@@ -226,8 +282,8 @@ test('a prod deploy asks a second time; cancelling changes nothing', async () =>
 	await prodCancel.click();
 	await expect.soft(entry(ids.prod).getByTestId('waiting-approve')).toBeFocused({ timeout: 2000 });
 	await entry(ids.prod).getByTestId('waiting-reject').click();
-	await expect(entry(ids.prod).getByTestId('waiting-no-card')).toBeVisible();
-	await expect.soft(entry(ids.prod).getByTestId('waiting-reject-form').getByTestId('waiting-cancel')).toBeFocused({ timeout: 2000 });
+	await expect(entry(ids.prod).getByTestId('waiting-reason')).toBeVisible();
+	await expect.soft(entry(ids.prod).getByTestId('waiting-reason')).toBeFocused({ timeout: 2000 });
 	await entry(ids.prod).getByTestId('waiting-reject-form').getByTestId('waiting-cancel').click();
 	await expect.soft(entry(ids.prod).getByTestId('waiting-reject')).toBeFocused({ timeout: 2000 });
 	await entry(ids.prod).getByTestId('waiting-approve').click();
@@ -246,8 +302,14 @@ test('a prod deploy asks a second time; cancelling changes nothing', async () =>
 	await entry(ids.prod).getByTestId('waiting-prod-go').click();
 	await expect(entry(ids.prod).getByTestId('waiting-result')).toHaveAttribute('data-result', 'failed', { timeout: 60_000 });
 	await expect(entry(ids.prod).getByTestId('waiting-result')).toContainText(/^Nicht deployed\. .*veraltet/);
+	await expect.soft(entry(ids.prod).getByTestId('waiting-result')).not.toContainText('Beim Lesen', { timeout: 2000 });
 	expect(onServer('wh26-live/kontakt.php')).toBe('dazwischen\n');
+	// The way to a new plan (Befund 1): a plan from uploaded files can only be sent again by who asked for it.
+	await expect.soft(entry(ids.prod).getByTestId('waiting-replan')).toContainText('Neuer Plan nötig: Bitte Jonas Beispiel darum, am besten an der Karte.', { timeout: 2000 });
 	await shots('fehler', () => entry(ids.prod));
+	await entry(ids.prod).getByTestId('waiting-replan-card').click({ timeout: 2000 });
+	await expect(page).toHaveURL(new RegExp(`card=task:${ids.task}`));
+	await expect(page.getByRole('dialog').getByTestId('card-title')).toHaveValue('Kontaktformular online stellen');
 });
 
 test('rejecting with a reason leaves a comment on the card and removes the entry', async () => {
@@ -267,10 +329,47 @@ test('rejecting with a reason leaves a comment on the card and removes the entry
 	await entry(ids.locked).getByTestId('waiting-close').click();
 	await expect(entry(ids.locked)).toHaveCount(0);
 	expect(await planState(ids.locked)).not.toBe('requested');
-	const comments = (await (await page.request.get(`/v1/tasks/${ids.task}/comments`)).text());
+	const comments = (await (await page.request.get(`/v1/tasks/${ids.about}/comments`)).text());
 	expect(comments).toContain('Deploy auf „WH26 Vorschau“ abgelehnt: Die Texte auf „Über uns“ sind noch nicht freigegeben.');
 	await page.reload();
 	await expect(entry(ids.locked)).toHaveCount(0);
+
+	// A plan without a card: the entry shows the note instead, and there is nowhere to keep a reason.
+	const bare = await requestPlan(ids.lockedTarget, { 'impressum.php': 'neu\n' }, 'Impressum mit neuer Anschrift');
+	await expect(entry(bare)).toBeVisible({ timeout: 30_000 });
+	await expect(entry(bare)).toContainText('Impressum mit neuer Anschrift');
+	await expect(cardOf(bare)).toHaveCount(0);
+	await entry(bare).getByTestId('waiting-reject').click();
+	await expect(entry(bare).getByTestId('waiting-no-card')).toBeVisible();
+	await expect.soft(entry(bare).getByTestId('waiting-reject-form').getByTestId('waiting-cancel')).toBeFocused({ timeout: 2000 });
+	await entry(bare).getByTestId('waiting-reject-go').click();
+	await expect(entry(bare).getByTestId('waiting-result')).toHaveAttribute('data-result', 'done');
+	await entry(bare).getByTestId('waiting-close').click();
+	await expect(entry(bare)).toHaveCount(0);
+});
+
+test('a failed GitHub plan leads to the Deploy tab of its target', async () => {
+	test.skip(!SFTP_PORT, 'needs scripts/deploy-pwa-e2e.sh');
+	test.setTimeout(120_000);
+	const made = await requestPlan(ids.testTarget, { 'aktion.php': 'aktion\n' }, 'Aktionsseite');
+	// Only the two facts this run cannot produce without a GitHub App are set here: the plan came from GitHub, and it is stale.
+	await page.route('**/v1/command-center*', async (route) => {
+		const response = await route.fetch();
+		const body = (await response.json()) as { summary: { waitingDeploys?: { planID: string; refClaimed?: boolean; ref?: string }[] } };
+		for (const d of body.summary.waitingDeploys ?? []) if (d.planID === made) Object.assign(d, { ref: 'main', refClaimed: false });
+		await route.fulfill({ response, json: body });
+	});
+	await page.route(`**/v1/deploy-plans/${made}/approve`, (route) => route.fulfill({ status: 409, json: { error: true, reason: 'deploy_plan_stale' } }));
+	await page.goto('/for-you');
+	await entry(made).getByTestId('waiting-approve').click();
+	await entry(made).getByTestId('waiting-go').click();
+	await expect(entry(made).getByTestId('waiting-replan')).toContainText('Neuer Plan nötig: Im Deploy-Reiter neu vergleichen.', { timeout: 10_000 });
+	await entry(made).getByTestId('waiting-replan-tab').click();
+	await expect(page).toHaveURL(new RegExp(`/project/${ids.project}/deploy\\?target=${ids.testTarget}$`));
+	await expect(page.getByTestId('deploy-tab').getByRole('button', { name: 'WH26 Test · Test' })).toHaveAttribute('aria-pressed', 'true', { timeout: 30_000 });
+	await page.unroute('**/v1/command-center*');
+	await page.unroute(`**/v1/deploy-plans/${made}/approve`);
+	await page.request.post(`/v1/deploy-plans/${made}/reject`, { ...json, data: {} });
 });
 
 /** Opens "Für dich" and waits for the counters: only then does an absent block say something. Returns the plans the server offers. */
@@ -328,8 +427,12 @@ test('ohne-recht: a member who may only read sees no waiting deploy', async ({ b
 
 		expect(await forYou(viewer)).toEqual([]);
 		await nothingWaits(viewer);
+		// Both at the same moment: the deploy waits for Lino, the reader sees nothing of it (abnahme f-e2a81ec2, Befund 3).
+		await shots('roh-darf');
 		page = viewer;
-		await shots('ohne-recht');
+		await shots('roh-liest');
+		page = owner;
+		await beside('ohne-recht', [['Lino Beispiel (darf deployen): ein Deploy wartet', 'roh-darf'], ['Vera Leserin (nur Lesen), im selben Moment: kein Deploy und kein Deploy-Zähler', 'roh-liest']]);
 	} finally {
 		page = owner;
 		await viewer.context().close();

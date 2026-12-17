@@ -907,6 +907,10 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Keine Migrationszahl: Ein Deploy überträgt nur Dateien, gezeigt werden Hochladen und Löschen.
   - Push/Erinnerung (`44C2DC50`) und iOS (`92516C58`) sind eigene Karten.
 - Grund: Ein wartender Deploy wurde übersehen, weil er nur im Projekt stand (Lino 5.12.). Ein zweiter Freigabeweg hätte eigene Rechteprüfungen gebraucht.
+- Nachtrag nach der Abnahme (f-e2a81ec2):
+  - Der Eintrag nennt seine Karte(n), sonst die Plan-Notiz. Er ist kurz: Antragsteller steht in der Zusammenfassung vor dem Bestätigen, der ungeprüfte Stand heißt „(ungeprüft)“, gelb und rot bleiben Warnungen (gesperrt, Prod).
+  - Ein gescheiterter Plan sagt, wie ein neuer entsteht: Kommt er aus GitHub oder ist er ein Rückweg, führt ein Knopf in den Deploy-Reiter des Ziels (`?target=<id>` ohne `plan`); hochgeladene Dateien kann nur der Antragsteller neu schicken, dann führt der Knopf zur Karte.
+  - Der interne Schrittname („Beim Lesen: …“) steht hier nicht; der volle Plan zeigt ihn weiter.
 
 ## Runner-Geräteprüfung an einer Stelle (17.12.2026, Karte 0549D080)
 

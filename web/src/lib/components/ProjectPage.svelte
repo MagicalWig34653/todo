@@ -46,7 +46,7 @@
 	interface Props {
 		/** URL state (see routing.ts): sub path and open task, reported back through `onroute`. */
 		sub?: ProjectSub;
-		deployPlan?: { target: string; plan: string };
+		deployPlan?: { target: string; plan?: string };
 		/** `?thread=` of the chat address: the conversation to open. */
 		thread?: string;
 		onroute?: (sub: ProjectSub | undefined) => void;
@@ -107,8 +107,8 @@
 		deployAsked = projectKey;
 		deployTargets = null;
 		deployTargetsFailed = false;
-		// A link to one plan opens that target's history (card 6F74579B).
-		deployHistoryTarget = deployPlan?.target ?? '';
+		// A link to one plan opens that target's history, a link to a target alone its comparison (card 6F74579B).
+		deployHistoryTarget = deployPlan?.plan ? deployPlan.target : '';
 		// On the route `/deploy` at once; otherwise once the first screen's reads are done (card 2DAB7BBE: no extra call before the first content).
 		if (sub === 'deploy') void loadDeployTargets();
 		else void api.whenQuiet().then(() => (projectKey === project.id ? loadDeployTargets() : undefined));
@@ -500,7 +500,7 @@
 	{#if tab === 'chat'}
 			<ProjectChat {project} {thread} />
 		{:else if tab === 'deploy'}
-		{#await import('./deploy/DeployTab.svelte') then m}<m.default targets={deployTargets} projectName={project.name} targetsFailed={deployTargetsFailed} onretry={loadDeployTargets} bind:historyTarget={deployHistoryTarget} focusPlan={deployPlan?.plan} onmanage={() => { createDeployTarget = deployTargets?.length === 0; deployOpen = true; }} canEdit={can(role, 'editTask')} canDeploy={can(role, 'deploy')} canManage={canEditProject} />{/await}
+		{#await import('./deploy/DeployTab.svelte') then m}<m.default targets={deployTargets} projectName={project.name} targetsFailed={deployTargetsFailed} onretry={loadDeployTargets} bind:historyTarget={deployHistoryTarget} focusPlan={deployPlan?.plan} startTarget={deployPlan?.target} onmanage={() => { createDeployTarget = deployTargets?.length === 0; deployOpen = true; }} canEdit={can(role, 'editTask')} canDeploy={can(role, 'deploy')} canManage={canEditProject} />{/await}
 	{:else if management && tab === 'overview'}
 		<CommandCenter projectID={project.id} />
 	{:else if graphOpen}

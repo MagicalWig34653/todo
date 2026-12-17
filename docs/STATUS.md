@@ -19,6 +19,7 @@
 - CI-Nachlauf: `overview-now-e2e.py` erwartete die Zähler ohne `deploys` (rot auf `9da817fe`); angepasst (`d5ef74d3`). `scripts/realtime-mock.py` schlägt den Rechnernamen nicht mehr nach (`phone-call`/`phone-entry` lokal rot). Danach alle Backend-E2E-Skripte der CI (20) und alle 134 Browser-Specs lokal grün.
 - Grenzen: Die CI überspringt die neue Spec (kein SFTP-Container). Der Fall „Antwort beim Bestätigen verloren“ ist nur per Vitest belegt.
 - Offen: Push/Erinnerung (`44C2DC50`), iOS (`92516C58`), Server-Deploy bei Lino. Bilder: `~/Development/orchestrator/runtime/nachweise/todolino-wartende-deploys/`; Zustände „leer“ und „ohne Recht“ (`waiting-deploys.spec.ts` 6/6) unter `…/todolino-wartende-deploys-leer/`.
+- Abnahme „Needs changes“ abgearbeitet (nur PWA): Fehlertext ohne Schrittnamen mit Weg zum neuen Plan, Karte am Eintrag, „ohne Recht“ als Bildpaar, kürzere Einträge (bei 390 px bleibt der Inhalt darunter sichtbar), Satz und Link am gesperrten Plan, kein gelber Rahmen bei gewöhnlichen Test-Deploys. Neue Prüfungen zuerst rot; `waiting-deploys.spec.ts` 7/7 gegen echten SFTP-Server, Vitest 1490/1490, `npm run check` 0 Fehler, `deploy-targets.spec.ts` 13/13 (dort eine alte Zeitfalle behoben: der Zähler steht im Namen des Projekt-Knopfs), alle 134 Browser-Specs lokal grün. Auf Apple Silicon braucht der Lauf `E2E_SFTP_IMAGE=atmoz/sftp:latest`.
 
 ## 17.12.2026: Entflechten und Aufräumen (Karten `7BA813D1` und `6F5DEB65`, f-b947a81f; kein Deploy)
 

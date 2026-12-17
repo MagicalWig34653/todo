@@ -20,10 +20,10 @@ export function shownDeploys(waiting: WaitingDeploy[], held: Record<string, Wait
 }
 
 /** Tag or branch (a full commit hash shortened) and the commit title; `null` when the plan names neither. */
-export function standOf(d: Pick<WaitingDeploy, 'ref' | 'commitTitle' | 'refClaimed'>): string | null {
+export function standOf(d: Pick<WaitingDeploy, 'ref' | 'commitTitle' | 'refClaimed'>, short = false): string | null {
 	const ref = d.ref && /^[0-9a-f]{40}$/.test(d.ref) ? d.ref.slice(0, 8) : d.ref;
 	const stand = [ref, d.commitTitle].filter(Boolean).join(' · ') || null;
-	return stand && d.refClaimed ? t('deploy.waiting.claimed', { stand }) : stand;
+	return stand && d.refClaimed ? t(short ? 'deploy.waiting.claimedShort' : 'deploy.waiting.claimed', { stand }) : stand;
 }
 
 /** `locked` = only the full plan can decide (never an override from here); `twice` = Prod asks a second time. */
@@ -42,13 +42,21 @@ export function descendantsOf(projects: { id: string; parentID?: string | null }
 export const planHref = (d: Pick<WaitingDeploy, 'projectID' | 'targetID' | 'planID'>): string =>
 	buildPath({ view: 'project', projectID: d.projectID, sub: 'deploy', deployPlan: { target: d.targetID, plan: d.planID } });
 
+/** The comparison of that target, where a new plan from GitHub starts. */
+export const targetHref = (d: Pick<WaitingDeploy, 'projectID' | 'targetID'>): string =>
+	buildPath({ view: 'project', projectID: d.projectID, sub: 'deploy', deployPlan: { target: d.targetID } });
+
+/** A GitHub state or a rollback is planned again in the Deploy tab; uploaded files can only be sent again by who asked for it. */
+export const fromDeployTab = (d: Pick<WaitingDeploy, 'ref' | 'refClaimed' | 'kind'>): boolean => d.kind === 'rollback' || (!!d.ref && !d.refClaimed);
+
 export const countsOf = (d: Pick<WaitingDeploy, 'upload' | 'delete'>): string =>
 	[
 		d.upload === 1 ? t('deploy.waiting.uploadOne') : t('deploy.waiting.upload', { n: d.upload }),
 		d.delete === 0 ? '' : d.delete === 1 ? t('deploy.waiting.deleteOne') : t('deploy.waiting.delete', { n: d.delete })
 	].filter(Boolean).join(' · ');
 
-export type ApprovalResult = { name: 'done' | 'running' | 'failed'; text: string };
+/** `replan`: this plan is over, the entry says how a new one is made. */
+export type ApprovalResult = { name: 'done' | 'running' | 'failed'; text: string; replan?: true };
 
 /**
  * What to show after an approval: `plan` is the answer, or the plan read again after `error` (`null` = unreadable).
@@ -60,9 +68,14 @@ export function approvalResult(plan: DeployPlan | null, error?: unknown): Approv
 	if (plan?.state === 'failed') {
 		const head = plan.written.length === 0 ? t('deploy.waiting.notDeployed') : t('deploy.waiting.runFailed');
 		const changed = plan.written.length > 0 && plan.failedStep !== 'health' ? ` ${changedAnywayText(plan.written.length)}` : '';
-		return { name: 'failed', text: `${head} ${transferFailureText(plan)}${changed}` };
+		// Without the internal step ("Beim Lesen: …"): what matters here is whether something reached the server and what to do.
+		const why = plan.code === 'deploy_plan_stale' ? t('deploy.waiting.stale')
+			: transferFailureText({ ...plan, failedStep: undefined, failedFolder: plan.failedStep === 'delete' ? undefined : plan.failedFolder });
+		return { name: 'failed', text: `${head} ${why}${changed}`, replan: true };
 	}
 	const lost = error !== undefined && !(error instanceof ApiError && error.status < 500);
 	if (lost && (!plan || plan.state === 'requested')) return { name: 'failed', text: t('deploy.waiting.unknown') };
-	return { name: 'failed', text: `${t('deploy.waiting.notDeployed')} ${deployErrorText(error)}` };
+	const stale = error instanceof ApiError && error.reason === 'deploy_plan_stale';
+	const why = stale ? t('deploy.waiting.stale') : deployErrorText(error);
+	return { name: 'failed', text: `${t('deploy.waiting.notDeployed')} ${why}`, ...(stale ? { replan: true as const } : {}) };
 }

@@ -5,7 +5,7 @@
 	import { untrack } from 'svelte';
 	import DeployComparison from './DeployComparison.svelte';
 
-	let { targets, projectName, targetsFailed, onretry, historyTarget = $bindable(''), onmanage, canEdit, canDeploy, canManage, focusPlan }: {
+	let { targets, projectName, targetsFailed, onretry, historyTarget = $bindable(''), onmanage, canEdit, canDeploy, canManage, focusPlan, startTarget = '' }: {
 		targets: DeployTarget[] | null;
 		projectName: string;
 		targetsFailed: boolean;
@@ -16,10 +16,12 @@
 		canDeploy: boolean;
 		canManage: boolean;
 		focusPlan?: string;
+		/** The target a link asked for. */
+		startTarget?: string;
 	} = $props();
 
 	// A linked plan's target stays chosen after "back to the comparison".
-	let chosenID = $state(untrack(() => historyTarget));
+	let chosenID = $state(untrack(() => historyTarget || startTarget));
 	const target = $derived(targets?.find((x) => x.id === (historyTarget || chosenID)) ?? targets?.[0]);
 </script>
 
