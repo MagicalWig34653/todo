@@ -886,3 +886,13 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 
 - Entscheidung: Wird der Satz zum Monatslimit durch Dazwischenreden, einen Knopf (Weiter/Später/Erklär genauer) oder ein Stopp-Wort abgebrochen, beendet `cancelAnswer` das Gespräch selbst (Z8, Grund „grenze“, Status „Monatslimit für OpenAI erreicht. Weiter mit Text.“). Der Knopf tut dabei nichts; es geht nichts mehr an OpenAI. Der Satz wird nicht wiederholt.
 - Grund: Der abgebrochene Satz liefert kein `response.done` mit Zweck „Limit“, `limitHandled` war schon gesetzt: das Gespräch lief über der Grenze weiter. Sofort beenden ist billiger und eindeutiger als den Satz erneut sprechen (der Grund steht als Status im Kanal und auf dem Telefon). Dasselbe gilt, wenn ein Netzverlust (Z10) den Limit-Satz abschneidet: das Gespräch endet an der Grenze und wartet nicht auf einen neuen Socket.
+
+## Entflechten und Aufräumen: je eine Funktion, keine toten Pfade (17.12.2026, Karten 7BA813D1 und 6F5DEB65, f-b947a81f)
+
+- Entscheidung:
+  - Runner-Gerät prüfen: `RunnerDevice.authenticated(_:)` (Token, nicht widerrufen, Konto nicht gesperrt, sonst 401) für Stimme und Assistenten-Chat. `AgentController.device` und `SystemStatus` bleiben bewusst eigen (anderes Verhalten: ohne Kontosperre bzw. mit Sitzungs-Rückfall).
+  - Erlaubte API-Adresse (HTTPS, Klartext nur zum eigenen Rechner): `validAPIBaseURL(_:)` für `ANTHROPIC_BASE_URL` und `GITHUB_API_URL`/`GITHUB_WEB_URL`.
+  - Projekt samt Unterprojekten: `Project.subtree(of:on:)` für Löschbestätigung und Freigabeprüfungen.
+  - `scripts/test-e2e-registered.sh` prüft jetzt auch jedes `scripts/test-*.sh`: Workflow oder Eintrag mit Begründung in `scripts/e2e-ausnahmen.txt`. `test-placement.sh` und `test-image-smoke.sh` laufen im Job „Deploy scripts“; `test-deploy-servers.sh` und `test-mariadb.sh` stehen mit Grund auf der Ausnahmeliste (Docker-Testserver, lokale MariaDB).
+  - Gelöscht: `setup_repositories.py` (ruft niemand auf) und `web/screenshots/capture.mjs`. Das Aufnahmeskript wartete auf den Knopf „Abmelden“, der seit dem Einstellungs-Hub nur noch unter Konto steht; eine Reparatur hätte 484 Zeilen Selektoren gegen einen frischen Docker-Stack neu belegen müssen. Die vorhandenen Bilder bleiben, neue Bilder entstehen in den E2E-Specs. Verweis in `docs/BERECHTIGUNGEN.md` angepasst; das Konzeptinventar unter `design/berechtigungskonzept/` ist ein datierter Stand und bleibt unverändert.
+- Grund: Zwei wortgleiche Kopien laufen auseinander (Sperre, Adresse, Teilbaum). Ein Skript, das nie läuft oder nicht mehr funktioniert, belegt nichts. Verhalten unverändert; neu sind nur die Tests (gesperrtes Gerät an Stimme und Chat, Adresse, Teilbaum) und der erweiterte Wächter (zuerst rot: vier Skripte ohne Workflow).

@@ -1,5 +1,13 @@
 # Status
 
+## 17.12.2026: Entflechten und Aufräumen (Karten `7BA813D1` und `6F5DEB65`, f-b947a81f; kein Deploy)
+
+- Je eine Funktion statt zwei Kopien: `RunnerDevice.authenticated` (Stimme, Assistenten-Chat), `validAPIBaseURL` (Anthropic, GitHub-App), `Project.subtree` (Aktionsanfragen, MCP-Freigaben). Verhalten unverändert.
+- Neue Tests: gesperrtes Gerät an Stimme (`VoiceJobTests`) und Chat (`AssistantChatTests`; belegt rot, sobald die Sperre aus der gemeinsamen Funktion fällt), `SharedHelperTests` für Adresse und Teilbaum.
+- Wächter `scripts/test-e2e-registered.sh` prüft auch `scripts/test-*.sh`: zuerst rot (Exit 1, vier Skripte ohne Workflow), dann grün. `test-placement.sh` und `test-image-smoke.sh` stehen in `ci.yml` (Job „Deploy scripts“), `test-deploy-servers.sh` und `test-mariadb.sh` mit Grund auf der Ausnahmeliste.
+- Gelöscht: `setup_repositories.py`, `web/screenshots/capture.mjs` (nicht reparierbar ohne frischen Stack; Begründung im ADR vom 17.12.). Verweis in `docs/BERECHTIGUNGEN.md` angepasst.
+- Offen, nicht angefasst: `AgentController.device` prüft die Kontosperre nicht (anderes Verhalten, eigene Entscheidung nötig).
+
 ## 17.12.2026: Telefon, Gespräch endet an der Grenze auch nach unterbrochenem Limit-Satz (Karte `CDC7222D`, f-283cab2a; nur Server, kein Deploy)
 
 - Fehler: Dazwischenreden, ein Knopf oder „Stopp“ während des Limit-Satzes rief `cancelAnswer`, das `speaking` leerte; das `response.done` hatte keinen Zweck „Limit“ mehr, `limitHandled` war schon gesetzt, das Gespräch lief über der Grenze weiter.

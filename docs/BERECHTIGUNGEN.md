@@ -217,4 +217,4 @@ Offen: Der Vorher/Nachher-Vergleich läuft noch über alle Projekte (je Konto be
 
 ## Screenshots
 
-Alle Aufnahmen erzeugt `web/screenshots/capture.mjs` mit erfundenen Demo-Daten gegen ein frisches Backend, Desktop, Dunkel und Mobil, siehe Seite „Screenshots“ der Dokumentation.
+Die Aufnahmen entstanden mit erfundenen Demo-Daten gegen ein frisches Backend, Desktop, Dunkel und Mobil, siehe Seite „Screenshots“ der Dokumentation. Das alte Aufnahmeskript ist entfernt (ADR „Aufräumen“ vom 17.12.2026); neue Bilder kommen aus den E2E-Specs unter `web/e2e/`.
