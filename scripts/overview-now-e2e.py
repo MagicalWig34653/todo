@@ -78,7 +78,7 @@ def session_rows(): return con.execute("SELECT session_name FROM session_statuse
 
 # Empty start: the block is there and empty.
 st, body, _ = now()
-check("fresh overview has the block now with zero counts", st == 200 and body["now"]["counts"] == {"running": 0, "waiting": 0, "recentlyDone": 0, "silent": 0} and "projects" in body, body)
+check("fresh overview has the block now with zero counts", st == 200 and body["now"]["counts"] == {"running": 0, "waiting": 0, "recentlyDone": 0, "silent": 0, "runningPeople": 0, "runningAgents": 0} and "projects" in body, body)
 st, _, _ = now(tok=None)
 check("anonymous overview is 401", st == 401, st)
 
@@ -92,6 +92,7 @@ row = next((x for x in blk["running"] if x.get("taskID") == t_run["id"]), None)
 check("claimed card with fresh progress is running", row is not None and row["kind"] == "task" and row["projectName"] == "Now E2E", blk)
 check("running row carries one-line text, worker and percent", row is not None and row["text"] == "Baue den Migrationstest" and row["worker"] == "Claude E2E" and row["percent"] == 40, row)
 check("counts match the lists", blk["counts"]["running"] == len(blk["running"]) == 1 and blk["counts"]["silent"] == 0, blk["counts"])
+check("a card claimed over MCP counts as agent work, not as a person", blk["counts"]["runningAgents"] == 1 and blk["counts"]["runningPeople"] == 0, blk["counts"])
 
 # 2. Session report -> running; "Beendet ..." -> neither running nor silent
 err, text, _ = tool(agent, "report_session_status", {"projectID": project, "sessionName": "Mac Studio", "activity": "Schreibe E2E"})
