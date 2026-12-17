@@ -911,3 +911,9 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 ## Runner-Geräteprüfung an einer Stelle (17.12.2026, Karte 0549D080)
 
 Jede Route, die auf ein Runner-Geräte-Token handelt, nutzt `RunnerDevice.authenticated` (gekoppelt, nicht widerrufen, Konto nicht gesperrt, sonst 401). Grund: Die Kopien waren auseinandergelaufen und eine ließ gesperrte Konten durch.
+
+## 17.12.2026: Brotkrumen am Handy nur als Zurück-Pfeil (Karte 2759A4CB)
+
+- Entscheidung: Unter 640 px zeigt die Kopfzeile eines Projekts keine Namen, sondern nur einen Pfeil zum übergeordneten Projekt (ohne Elternprojekt nichts). Ab 640 px unverändert.
+- Grund: Neben Anzeige, Assistent, Brain und „+“ bleiben bei 390 px etwa 70 px; jeder Name wird dort mitten im Wort abgeschnitten. Der Projektname steht groß darunter, „Meine Projekte“ ist über den Reiter „Projekte“ erreichbar.
+

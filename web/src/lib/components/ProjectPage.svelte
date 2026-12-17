@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import { onDestroy, onMount, untrack } from 'svelte';
 	import { sameList, startLiveRefresh } from '#lib/liveRefresh.js';
 	import { forgetView, rememberView, seenView, viewStamp } from '#lib/viewCache.js';
@@ -318,12 +319,19 @@
 
 {#snippet toolbar()}
 	<nav class="text-muted-foreground flex min-w-0 flex-1 items-center gap-1 overflow-hidden text-sm" aria-label={t('project.breadcrumb')} data-testid="breadcrumb">
-		<span class="hidden min-[360px]:inline shrink-0">{isOwner(project) ? t('projects.mine') : t('sidebar.shared')}</span>
+		<!-- Phone: about 70 px are left here, every name would be cut off mid-word (card 2759A4CB): only the way up, as an arrow. -->
+		{#if trail.length}
+			{@const parent = trail[trail.length - 1]}
+			<button type="button" class="hit-area hover:bg-muted relative inline-flex size-8 shrink-0 items-center justify-center rounded-lg sm:hidden" aria-label={t('project.toParent', { name: parent.name })} onclick={() => onselect(parent.id)}>
+				<ChevronLeft class="size-5" aria-hidden="true" />
+			</button>
+		{/if}
+		<span class="hidden sm:inline shrink-0">{isOwner(project) ? t('projects.mine') : t('sidebar.shared')}</span>
 		{#each trail as a (a.id)}
-			<span aria-hidden="true">/</span>
-			<button class="hover:text-foreground truncate" onclick={() => onselect(a.id)}>{a.name}</button>
+			<span class="hidden sm:inline" aria-hidden="true">/</span>
+			<button class="hover:text-foreground hidden truncate sm:block" onclick={() => onselect(a.id)}>{a.name}</button>
 		{/each}
-		<span class="hidden min-[360px]:inline" aria-hidden="true">/</span>
+		<span class="hidden sm:inline" aria-hidden="true">/</span>
 	</nav>
 	<div class="flex shrink-0 items-center gap-0.5">
 		<Popover

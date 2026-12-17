@@ -205,3 +205,49 @@ test('phone: tab bar with the areas, no drawer, "Projekte" shows recent projects
 	await expect(page.getByTestId('settings-link-teams')).toBeVisible();
 	await expect(page.getByTestId('settings-link-hilfe')).toBeVisible();
 });
+
+test('phone: the project header shows no label cut off (card 2759A4CB)', async () => {
+	const sub = (await (await page.request.post('/v1/projects', { ...json, data: { name: 'Beete', parentID: projectID } })).json()).id;
+	const nav = page.getByTestId('breadcrumb');
+	// Every visible part of the breadcrumb is whole: inside the bar and not clipped by its own box.
+	const cut = () =>
+		nav.evaluate((el) => {
+			const right = el.getBoundingClientRect().right;
+			return [...el.querySelectorAll<HTMLElement>('span, button')]
+				.filter((c) => c.offsetParent && (c.getBoundingClientRect().right > right + 0.5 || (c.tagName === 'BUTTON' && c.scrollWidth > c.clientWidth)))
+				.map((c) => c.textContent?.trim());
+		});
+	for (const width of [390, 430, 640, 1280]) {
+		await page.setViewportSize({ width, height: 844 });
+		for (const id of [projectID, sub]) {
+			await page.goto(`/project/${id}`);
+			await expect(page.getByRole('button', { name: id === sub ? 'Beete' : 'Gartenhaus' }).first()).toBeVisible();
+			// The way up stays: an arrow on the phone, the name from 640 px on.
+			if (id === sub) await expect(nav.getByRole('button', { name: width < 640 ? 'Zu Gartenhaus' : 'Gartenhaus', exact: true })).toBeVisible();
+			expect(await cut(), `${width} px`).toEqual([]);
+			if (width < 640) expect((await nav.innerText()).trim(), `${width} px`).toBe('');
+		}
+	}
+	await page.setViewportSize(PHONE);
+	await page.goto(`/project/${sub}`);
+	await nav.getByRole('button', { name: 'Zu Gartenhaus' }).click();
+	await expect(page).toHaveURL(new RegExp(`/project/${projectID}`));
+});
+
+test('"Braucht dich" and "Weitere Ansichten" start at the same left edge (card 0C5168EA)', async () => {
+	const task = await (await page.request.post('/v1/tasks', { ...json, data: { projectID, title: 'Zaun streichen' } })).json();
+	expect((await page.request.post(`/v1/tasks/${task.id}/questions`, { ...json, data: { prompt: 'Welche Farbe für den Zaun?', options: ['Grün', 'Braun'] } })).status()).toBe(201);
+	// Left edge of the letters, not of the box: a padding inside the heading must count.
+	const textLeft = (name: RegExp) =>
+		page.getByRole('heading', { name }).evaluate((el) => {
+			const range = document.createRange();
+			range.selectNodeContents(el);
+			return range.getBoundingClientRect().left;
+		});
+	for (const width of [390, 1280]) {
+		await page.setViewportSize({ width, height: 844 });
+		await page.goto('/for-you');
+		await expect(page.getByRole('heading', { name: /^Braucht dich/ })).toBeVisible();
+		expect(await textLeft(/^Weitere Ansichten$/), `${width} px`).toBeCloseTo(await textLeft(/^Braucht dich/), 0);
+	}
+});

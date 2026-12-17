@@ -766,6 +766,7 @@ export const de = {
 	'activity.project.comment.deleted': 'Projektkommentar gelöscht',
 	'project.share': 'Teilen',
 	'project.breadcrumb': 'Brotkrumen',
+	'project.toParent': 'Zu {name}',
 	'project.color': 'Farbe',
 	'project.colorTitle': 'Projektfarbe',
 	'project.colorAuto': 'Automatisch',

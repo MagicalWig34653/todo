@@ -1,5 +1,11 @@
 # Status
 
+## 17.12.2026: Kopfzeile am Handy und linke Kante in „Für dich“ (Karten `2759A4CB`, `0C5168EA`, f-125e322f; nur PWA, kein Deploy)
+
+- Unter 640 px zeigt die Projekt-Kopfzeile nur einen Pfeil zum übergeordneten Projekt, keine abgeschnittenen Namen mehr (ENTSCHEIDUNGEN.md).
+- „Weitere Ansichten“ beginnt an derselben linken Kante wie „Braucht dich“.
+- Tests: zwei neue Fälle in `web/e2e/navigation.spec.ts`, zuerst rot (390 px: „Meine Projekte“ abgeschnitten; Kante 26 statt 16), dann `scripts/web-check.sh navigation for-you` grün, Vitest 1487/1487.
+
 ## 17.12.2026: Kontosperre gilt auch an den Agenten-Runner-Routen (Karte `0549D080`, f-3662f547; nur Server, kein Deploy)
 
 - Fehler: `AgentController.device` prüfte die Kontosperre nicht; ein gesperrtes Konto mit nicht widerrufenem Gerät bekam bei `GET /v1/runner/jobs` 200.
