@@ -33,20 +33,6 @@ enum ConfirmableActions {
     }
     private static func plural(_ n: Int, _ one: String, _ many: String) -> String { "\(n) \(n == 1 ? one : many)" }
 
-    /// Project plus all descendants.
-    private static func subtree(of root: UUID, on db: any Database) async throws -> Set<UUID> {
-        var children: [UUID: [UUID]] = [:]
-        for p in try await Project.query(on: db).all() {
-            if let parent = p.parentID, let pid = p.id { children[parent, default: []].append(pid) }
-        }
-        var result: Set<UUID> = [root]
-        var queue = [root]
-        while let next = queue.popLast() {
-            for child in children[next] ?? [] where result.insert(child).inserted { queue.append(child) }
-        }
-        return result
-    }
-
     static let deleteProject = ConfirmableAction(
         tool: "delete_project",
         describe: { args, user, db in
@@ -55,7 +41,7 @@ enum ConfirmableActions {
             let project = try await access.project(projectID)
             try await access.requireDeletion(project)
             if let raw = args["version"], let v = Int(raw), v != project.version { throw Abort(.conflict, reason: "version_conflict") }
-            let ids = try await subtree(of: projectID, on: db)
+            let ids = try await Project.subtree(of: projectID, on: db)
             let tasks = try await TodoTask.query(on: db).filter(\.$projectID ~~ Array(ids)).count()
             let subs = ids.count - 1
             var text = "Projekt „\(project.name)“ mit \(plural(tasks, "Aufgabe", "Aufgaben"))"

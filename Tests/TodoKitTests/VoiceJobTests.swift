@@ -360,6 +360,21 @@ final class VoiceJobTests: XCTestCase {
         }
     }
 
+    /// A paired device of a locked account is turned away like an unknown token (shared with the assistant chat).
+    func testRunnerOfLockedAccountIsRejected() async throws {
+        let s = try await make()
+        try await run(s) {
+            _ = try await heartbeat(s, s.runner1)
+            _ = try await speak(s)
+            s.f.user.disabledAt = Date()
+            try await s.f.user.save(on: s.t.app.db)
+            let beat = try await heartbeat(s, s.runner1)
+            XCTAssertEqual(beat.status, .unauthorized, "a locked account's runner must not report capabilities")
+            let claimed = try await claim(s, s.runner1)
+            XCTAssertEqual(claimed.status, .unauthorized, "a locked account's runner must not claim voice jobs")
+        }
+    }
+
     func testOneRunningJobPerAccountAtATime() async throws {
         let s = try await make()
         try await run(s) {

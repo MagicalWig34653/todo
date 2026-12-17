@@ -59,20 +59,6 @@ enum SharingOperations {
         try await grant.delete(on: access.db)
     }
 
-    /// Project plus all descendants (a grant on a project is inherited by its sub-projects).
-    static func subtree(of root: UUID, on db: any Database) async throws -> Set<UUID> {
-        var children: [UUID: [UUID]] = [:]
-        for p in try await Project.query(on: db).all() {
-            if let parent = p.parentID, let pid = p.id { children[parent, default: []].append(pid) }
-        }
-        var result: Set<UUID> = [root]
-        var queue = [root]
-        while let next = queue.popLast() {
-            for child in children[next] ?? [] where result.insert(child).inserted { queue.append(child) }
-        }
-        return result
-    }
-
     /// People the account already works with on this project: itself, the owner, existing grantees and members of its accepted teams.
     /// Everyone else is a stranger; sharing a project with a stranger needs the person's confirmation.
     static func isKnownPerson(_ id: UUID, project: Project, access: SharingAccess) async throws -> Bool {
@@ -94,7 +80,7 @@ enum SharingOperations {
         role: ProjectRole, grantedProjects: Set<UUID>) async throws -> Bool {
         if role == .manage { return true }
         if principalType == "person", !(try await isKnownPerson(principalID, project: project, access: access)) { return true }
-        return !(try await subtree(of: project.requireID(), on: access.db)).isSubset(of: grantedProjects)
+        return !(try await Project.subtree(of: project.requireID(), on: access.db)).isSubset(of: grantedProjects)
     }
 }
 
@@ -124,7 +110,7 @@ extension ConfirmableActions {
             let project = try await ProjectAccess(user: user, db: db).project(projectID, role: .manage)
             try checkVersion(args, project)
             try await SharingAccess(user: user, db: db).validatePrincipal(type: type, id: principalID)
-            let subs = try await SharingOperations.subtree(of: projectID, on: db).count - 1
+            let subs = try await Project.subtree(of: projectID, on: db).count - 1
             let name = try await principalName(type, principalID, on: db)
             var text = "Projekt „\(project.name)“ für \(type == "team" ? "das Team" : "") „\(name)“ mit der Rolle \(role.rawValue) freigeben"
             if subs > 0 { text += " (gilt auch für \(subs) Unterprojekt\(subs == 1 ? "" : "e"))" }

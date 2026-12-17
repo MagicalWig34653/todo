@@ -663,6 +663,23 @@ final class AssistantChatTests: XCTestCase {
         }
     }
 
+    /// A paired device of a locked account (and a revoked device) is turned away like an unknown token (shared with voice).
+    func testRunnerOfLockedAccountIsRejected() async throws {
+        try await run { t in
+            let a = try await ready(t)
+            let runner = try XCTUnwrap(a.runner)
+            _ = try question(try await ask(t, a, "Frage vor der Sperre"))
+            let found = try await User.find(a.id, on: t.app.db)
+            let user = try XCTUnwrap(found)
+            user.disabledAt = Date()
+            try await user.save(on: t.app.db)
+            let claimed = try await claim(t, runner)
+            XCTAssertEqual(claimed.status, .unauthorized, "a locked account's runner must not claim assistant jobs")
+            let beat = try await t.json(.POST, "/v1/runner/voice/heartbeat", ["capabilities": ["assistent"]], token: runner)
+            XCTAssertEqual(beat.status, .unauthorized)
+        }
+    }
+
     func testRunnerNeedsCapabilityAndOwnAccount() async throws {
         try await run { t in
             let a = try await account(t, "Anna", admin: true, runner: true)

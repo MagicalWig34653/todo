@@ -220,14 +220,7 @@ struct AssistantChatController: RouteCollection {
 
     // MARK: Runner
 
-    /// Paired, not revoked device of an account that is not locked.
-    private func device(_ req: Request) async throws -> RunnerDevice {
-        guard let token = req.headers.bearerAuthorization?.token,
-              let device = try await RunnerDevice.query(on: req.db).filter(\.$tokenHash == AuthSupport.hash(token)).first(),
-              device.revokedAt == nil, let owner = try await User.find(device.ownerID, on: req.db), !owner.isLocked
-        else { throw Abort(.unauthorized) }
-        return device
-    }
+    private func device(_ req: Request) async throws -> RunnerDevice { try await RunnerDevice.authenticated(req) }
 
     /// 204 when there is nothing to claim.
     @Sendable func claim(_ req: Request) async throws -> Response {

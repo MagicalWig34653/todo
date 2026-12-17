@@ -92,7 +92,7 @@ enum GitHubAppSetup: Sendable {
             if let list = parseRepositories(value("GITHUB_APP_REPOSITORIES") ?? "") { repositories = list } else { wrong.append("GITHUB_APP_REPOSITORIES") }
         }
         var connect: GitHubConnectConfig?
-        let webURL = validAPIURL(value("GITHUB_WEB_URL") ?? "https://github.com")
+        let webURL = validAPIBaseURL(value("GITHUB_WEB_URL") ?? "https://github.com")
         if webURL == nil { wrong.append("GITHUB_WEB_URL") }
         if connectSet || !oldSet {
             let slug = word("GITHUB_APP_SLUG"), clientID = word("GITHUB_APP_CLIENT_ID", extra: "._")
@@ -100,7 +100,7 @@ enum GitHubAppSetup: Sendable {
             if secret.isEmpty || secret.count > 200 { wrong.append("GITHUB_APP_CLIENT_SECRET") }
             if let webURL, !slug.isEmpty, !clientID.isEmpty, !secret.isEmpty { connect = GitHubConnectConfig(slug: slug, clientID: clientID, clientSecret: secret, webURL: webURL) }
         }
-        let apiURL = validAPIURL(value("GITHUB_API_URL") ?? "https://api.github.com")
+        let apiURL = validAPIBaseURL(value("GITHUB_API_URL") ?? "https://api.github.com")
         if apiURL == nil { wrong.append("GITHUB_API_URL") }
         guard wrong.isEmpty, let key, let apiURL else { return .invalid(wrong) }
         return .enabled(GitHubAppConfig(appID: appID, installationID: installationID, key: key, apiURL: apiURL, repositories: repositories, connect: connect))
@@ -114,16 +114,6 @@ enum GitHubAppSetup: Sendable {
             if !(out[project] ?? []).contains(pair[1]) { out[project, default: []].append(pair[1]) }
         }
         return out.isEmpty ? nil : out
-    }
-
-    /// HTTPS only (the app JWT goes there); plain HTTP just to the own machine, for the tests.
-    private static func validAPIURL(_ s: String) -> String? {
-        guard let c = URLComponents(string: s), let scheme = c.scheme, let host = c.host, !host.isEmpty,
-              c.user == nil, c.password == nil, c.query == nil, c.fragment == nil,
-              scheme == "https" || (scheme == "http" && ["127.0.0.1", "localhost"].contains(host)) else { return nil }
-        var out = s
-        while out.hasSuffix("/") { out.removeLast() }
-        return out
     }
 }
 
