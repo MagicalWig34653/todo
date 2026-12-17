@@ -2,8 +2,8 @@
 
 ## Checkpoint 16.12.2026 – Neuer Plan ersetzt ältere geplante (`378144D4`, f-a4f85327)
 
-- Branch `k/378144d4-superseded`; Server `DeployUpload.swift`, Tests `DeployProposalTests`, `DeployUploadTests`, E2E-Abschnitt in `web/e2e/deploy-variant-a.spec.ts`.
-- Offen: PR, CI und E2E auf `main`.
+- Gemergt als `df1e50ec` (#210); Server `DeployUpload.swift`, Tests `DeployProposalTests`, `DeployUploadTests`, E2E-Abschnitt in `web/e2e/deploy-variant-a.spec.ts`.
+- CI auf `main` grün (`f8a23eea`, `ac0cfb99`). Der Deploy-E2E-Schritt läuft in der CI erst, wenn die Browser-Specs davor grün sind; auf `main` waren zuletzt andere Specs rot (`overview-filter`, ab `ac0cfb99` `card-detail-latency` und `project-chat`, Karte 5F92BD16). Der neue Abschnitt lief lokal grün (`scripts/deploy-variant-a-e2e.sh`, Chromium, hell und dunkel angesehen).
 
 ## Checkpoint 16.12.2026 – Abbrechen an einer Stelle (`BE3D7421`, f-1b4cd7b7)
 

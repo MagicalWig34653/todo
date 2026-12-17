@@ -4,6 +4,7 @@
 
 - Schon das Planen (PWA, `plan_deploy`, `plan_deploy_rollback`) setzt ältere nur geplante Pläne desselben Ziels auf `superseded` mit `supersededBy`; beantragte bleiben bis zum nächsten Beantragen (Brain, Variante B, `docs/entscheidungen.md`).
 - `deploy_plan_limit` entfällt (höchstens ein geplanter und ein beantragter Plan je Ziel). `contracts/deploy.yaml` 1.22.0, `oauth-mcp.yaml` 1.44.0, Handbuch 1.98.0; keine Migration.
+- Gemergt als `df1e50ec` (#210), CI auf `main` grün. E2E: der Deploy-Schritt wurde in der CI wegen roter Fremd-Specs übersprungen, lokal grün (siehe ARBEITSPLAN).
 
 ## 16.12.2026: Telefon, eine Stelle bricht die laufende Antwort ab (Karte `BE3D7421`, f-1b4cd7b7; nur Server, kein Deploy)
 
