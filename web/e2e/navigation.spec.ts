@@ -217,13 +217,13 @@ test('phone: the project header shows no label cut off (card 2759A4CB)', async (
 				.filter((c) => c.offsetParent && (c.getBoundingClientRect().right > right + 0.5 || (c.tagName === 'BUTTON' && c.scrollWidth > c.clientWidth)))
 				.map((c) => c.textContent?.trim());
 		});
-	for (const width of [390, 430, 640, 1280]) {
+	for (const width of [320, 360, 390, 430, 640, 1280]) {
 		await page.setViewportSize({ width, height: 844 });
 		for (const id of [projectID, sub]) {
 			await page.goto(`/project/${id}`);
 			await expect(page.getByRole('button', { name: id === sub ? 'Beete' : 'Gartenhaus' }).first()).toBeVisible();
 			// The way up stays: an arrow on the phone, the name from 640 px on.
-			if (id === sub) await expect(nav.getByRole('button', { name: width < 640 ? 'Zu Gartenhaus' : 'Gartenhaus', exact: true })).toBeVisible();
+			if (id === sub && width >= 360) await expect(nav.getByRole('button', { name: width < 640 ? 'Zu Gartenhaus' : 'Gartenhaus', exact: true })).toBeVisible();
 			expect(await cut(), `${width} px`).toEqual([]);
 			if (width < 640) expect((await nav.innerText()).trim(), `${width} px`).toBe('');
 		}
