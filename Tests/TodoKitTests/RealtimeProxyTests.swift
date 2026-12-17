@@ -818,6 +818,56 @@ final class RealtimeProxyTests: XCTestCase {
         }, configure: { $0.monthlyLimitCents = 10 })
     }
 
+    /// The limit sentence is on its way (the phone plays it, state Z5) when the person cuts in: card CDC7222D.
+    private func limitSentencePlaying(_ s: RealtimeConversation, _ wire: Wire) async {
+        await s.open()
+        await say(s, "Nimm A")
+        await answerAudio(s, inputAudio: 20_000, outputAudio: 40_000)  // over the 0.10 EUR limit
+        XCTAssertEqual(wire.spoken.last, "Dein Monatslimit für OpenAI ist erreicht. Du kannst es auf dem Server anheben.")
+        await s.fromUpstream(event(["type": "response.created", "response": ["id": "limit", "metadata": ["text": "limit"]]]))
+        await s.fromUpstream(event(["type": "response.output_audio.delta", "response_id": "limit", "item_id": "limit-item", "content_index": 0,
+                                    "delta": Data(count: 4800).base64EncodedString()]))
+        do { let v = await s.state; XCTAssertEqual(v, .z5, "the limit sentence is heard") }
+    }
+
+    private func assertEndedAtTheLimit(_ f: AgentFixture, _ s: RealtimeConversation, _ wire: Wire, _ before: Int,
+                                       file: StaticString = #filePath, line: UInt = #line) async throws {
+        do { let v = await s.state; XCTAssertEqual(v, .z8, "the conversation ends at the limit", file: file, line: line) }
+        XCTAssertEqual(wire.client("ended").last?["reason"] as? String, "grenze", file: file, line: line)
+        let status = try await ChannelMessage.query(on: f.app.app.db).filter(\.$kind == "status").all().compactMap(\.text)
+        XCTAssertTrue(status.contains("Monatslimit für OpenAI erreicht. Weiter mit Text."), "\(status)", file: file, line: line)
+        // The cancelled sentence is over; nothing more is asked of OpenAI, not even by the late "response.done".
+        await done(s)
+        XCTAssertEqual(wire.upstream("response.create").count, before, file: file, line: line)
+    }
+
+    func testPersonCuttingInOnTheLimitSentenceStillEndsAtTheLimit() async throws {
+        try await run({ f, s, wire in
+            await limitSentencePlaying(s, wire)
+            let before = wire.upstream("response.create").count
+            await speech(s)
+            try await assertEndedAtTheLimit(f, s, wire, before)
+        }, configure: { $0.monthlyLimitCents = 10 })
+    }
+
+    func testButtonDuringTheLimitSentenceStillEndsAtTheLimit() async throws {
+        try await run({ f, s, wire in
+            await limitSentencePlaying(s, wire)
+            let before = wire.upstream("response.create").count
+            await s.fromClient(event(["type": "control", "action": "next"]))
+            try await assertEndedAtTheLimit(f, s, wire, before)
+        }, configure: { $0.monthlyLimitCents = 10 })
+    }
+
+    func testStopWordDuringTheLimitSentenceStillEndsAtTheLimit() async throws {
+        try await run({ f, s, wire in
+            await limitSentencePlaying(s, wire)
+            let before = wire.upstream("response.create").count
+            await say(s, "Stopp")
+            try await assertEndedAtTheLimit(f, s, wire, before)
+        }, configure: { $0.monthlyLimitCents = 10 })
+    }
+
     func testWarningAt80PercentIsSpokenOncePerConversation() async throws {
         try await run(prepare: { f in
             let row = VoiceSpeechUsage()

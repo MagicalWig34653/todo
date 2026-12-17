@@ -522,13 +522,17 @@ actor RealtimeConversation {
 
     /// The one place that cancels the running answer. Nothing of it goes on afterwards, also not the continuation after a tool
     /// result; the callers differ only in which waiting sentences of the server they drop (default: all).
+    /// The sentence of the monthly limit is the one exception: its "response.done" would end the conversation, and a cancelled
+    /// answer has none that counts, so the conversation ends here instead (card CDC7222D). Callers check `ended` afterwards.
     private func cancelAnswer(dropQueued: (Purpose) -> Bool = { _ in true }) async {
         // Before the first suspension: a "response.done" arriving meanwhile must find nothing to go on with.
         cancellations += 1
         continueAfterResponse = false
         queue.removeAll { dropQueued($0.1) }
+        let limitCut = speaking == .limit
         if speaking != nil { await upstream(["type": "response.cancel"]); await dropVoice() }
         speaking = nil
+        if limitCut { await finish(.z8, reason: "grenze", status: ConversationService.limitStatus) }
     }
 
     private func note(_ text: String, kind: String = "text") async {
@@ -558,6 +562,8 @@ actor RealtimeConversation {
 
     /// Buttons "Weiter", "Später", "Erklär genauer": the server acts, then tells the assistant what happened.
     private func control(_ action: String) async {
+        // At the limit the buttons do nothing: the sentence is cut and the conversation ends.
+        if speaking == .limit { await cancelAnswer(); return }
         let result: [String: Any]
         switch action {
         case "next": result = await nextItem()
@@ -797,6 +803,7 @@ actor RealtimeConversation {
             let wasAnswer = state == .z5
             // The server VAD answers the person itself; the limit and hang-up sentences still have to come.
             await cancelAnswer { $0 == .notice }
+            guard !ended else { return }
             await move(.bargeIn)
             if let c = conversation { c.interruptions += 1 }
             await updateTurn { $0.interrupted = true; $0.interruptedIn = where_ }
@@ -825,6 +832,7 @@ actor RealtimeConversation {
         }
         if Self.stopWords.contains(words) {
             await cancelAnswer()
+            guard !ended else { return }
             if state != .z2, state.isRunning { state = .z2; await client(["type": "state", "state": "Z2"]); await save() }
             await updateTurn { $0.kind = "abgebrochen" }
             return
@@ -832,6 +840,7 @@ actor RealtimeConversation {
         if case .refused = BrainResponder.classify(text) {
             // The assistant's own answer to it is cancelled; the server says the sentence of the concept.
             await cancelAnswer { _ in false }
+            guard !ended else { return }
             await updateTurn { $0.kind = "abgelehnt" }
             if state == .z2 { await move(.speechPause) }
             await note(Self.refusedText)
@@ -931,6 +940,7 @@ actor RealtimeConversation {
     func connectionLost() async {
         guard !ended, let c = await load() else { return }
         await cancelAnswer()
+        guard !ended else { return }
         c.stateBefore = state.rawValue
         c.lostAt = now()
         state = state.next(.networkLost) ?? state

@@ -881,3 +881,8 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Jede Änderung des Werts ist eine Zeile im Vollmacht-Protokoll (`mandate.deletions_allowed|blocked` in `brain_connection_audits`, ohne Projekt, Text „… von dir in der App“). Eine Neuanmeldung mit Übernahme behält den Schalter.
   - PWA: ein eigener Schalter „Löschanträge“ unter „Neue Projekte automatisch aufnehmen“ in jeder aktiven Vollmacht, speichert sofort, Hilfetext je Zustand in einfacher Sprache, Name für Screenreader „Löschanträge für „{Verbindung}““.
 - Grund: Linos Vorgabe 4.12. („getrennt abschalten“). Die Karte sagte „Vorgabe an“, der Auftrag f-95f70950 verlangt „Standard aus“: aus ist die sichere Seite für etwas, das endgültig löscht. Folge: eine schon erteilte Vollmacht darf erst wieder Löschanträge entscheiden, wenn Lino den Schalter einmal einschaltet.
+
+## Telefon: Limit-Satz unterbrochen beendet das Gespräch sofort (17.12.2026, Karte CDC7222D, f-283cab2a)
+
+- Entscheidung: Wird der Satz zum Monatslimit durch Dazwischenreden, einen Knopf (Weiter/Später/Erklär genauer) oder ein Stopp-Wort abgebrochen, beendet `cancelAnswer` das Gespräch selbst (Z8, Grund „grenze“, Status „Monatslimit für OpenAI erreicht. Weiter mit Text.“). Der Knopf tut dabei nichts; es geht nichts mehr an OpenAI. Der Satz wird nicht wiederholt.
+- Grund: Der abgebrochene Satz liefert kein `response.done` mit Zweck „Limit“, `limitHandled` war schon gesetzt: das Gespräch lief über der Grenze weiter. Sofort beenden ist billiger und eindeutiger als den Satz erneut sprechen (der Grund steht als Status im Kanal und auf dem Telefon). Dasselbe gilt, wenn ein Netzverlust (Z10) den Limit-Satz abschneidet: das Gespräch endet an der Grenze und wartet nicht auf einen neuen Socket.

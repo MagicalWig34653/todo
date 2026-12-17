@@ -1,5 +1,12 @@
 # Status
 
+## 17.12.2026: Telefon, Gespräch endet an der Grenze auch nach unterbrochenem Limit-Satz (Karte `CDC7222D`, f-283cab2a; nur Server, kein Deploy)
+
+- Fehler: Dazwischenreden, ein Knopf oder „Stopp“ während des Limit-Satzes rief `cancelAnswer`, das `speaking` leerte; das `response.done` hatte keinen Zweck „Limit“ mehr, `limitHandled` war schon gesetzt, das Gespräch lief über der Grenze weiter.
+- Fix (`RealtimeProxy.cancelAnswer`): Wird der Limit-Satz abgebrochen, beendet `cancelAnswer` das Gespräch selbst (Z8, Grund „grenze“, Status „Monatslimit … Weiter mit Text.“). Aufrufer prüfen danach `ended` (Dazwischenreden, Knöpfe, Stopp-Wort, Klasse C, Netzverlust); ein Knopf tut im Limit-Satz nichts.
+- Tests: rot zuerst (3 neue Tests in `RealtimeProxyTests`: Dazwischenreden, Knopf, Stopp-Wort; Zustand blieb Z2, kein „ended“), dann grün.
+- Offen, nicht geprüft und nicht angefasst: Der Auflege-Satz (`hangUp`, Stille oder Höchstdauer) wird bei Abbruch durch Knopf oder Dazwischenreden vermutlich genauso verworfen.
+
 ## 17.12.2026: Vollmacht: eigener Schalter „Löschanträge“, Standard aus (Karte `0843D13A`, f-95f70950; nur PWA und Server, kein Deploy)
 
 - Stand vor der Arbeit gegen `origin/main` geprüft: Server (`MandatedDeletionService`), MCP-Werkzeuge und Handbuch 1.90.0 waren schon da; es fehlte der Schalter.
