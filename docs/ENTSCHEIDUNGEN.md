@@ -918,7 +918,7 @@ Jede Route, die auf ein Runner-Geräte-Token handelt, nutzt `RunnerDevice.authen
 
 ## 17.12.2026: Brotkrumen am Handy nur als Zurück-Pfeil (Karte 2759A4CB)
 
-- Entscheidung: Unter 640 px zeigt die Kopfzeile eines Projekts keine Namen, sondern nur einen Pfeil zum übergeordneten Projekt (ohne Elternprojekt nichts; unter 360 px auch den nicht, dort bleiben etwa 3 px). Ab 640 px unverändert.
+- Entscheidung: Unter 640 px zeigt die Kopfzeile eines Projekts keine Namen, sondern nur einen Pfeil zum übergeordneten Projekt (ohne Elternprojekt nichts; auch den nicht, wo weniger als 32 px frei sind: bei 320 px und mit breiten Schriften bei 360 px; der Pfeil richtet sich nach dem Platz, nicht nach der Bildschirmbreite). Ab 640 px unverändert.
 - Grund: Neben Anzeige, Assistent, Brain und „+“ bleiben bei 390 px etwa 70 px; jeder Name wird dort mitten im Wort abgeschnitten. Der Projektname steht groß darunter, „Meine Projekte“ ist über den Reiter „Projekte“ erreichbar.
 
 ## Telefon: Kostenbuchung nach der Antwort (17.12.2026, Karte 46BB1215)
