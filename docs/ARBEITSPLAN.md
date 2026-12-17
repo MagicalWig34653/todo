@@ -50,7 +50,7 @@
 
 - Stand: auf `main` (PR #198 `a2d66435`, PR #201 `bdd6b792`), Bilder an der Karte, neue Prüfanfrage gestellt (STATUS 16.12.).
 - E2E auf `main` wieder grün (`39733f17`, PR #204, Karte `12180897`).
-- Nächstes: Abnahme. Wackliger Test `overview-filter` als Karte `C611B0B3`. Kein Deploy.
+- Nächstes: Abnahme. Wackliger Test `overview-filter` (Karte `C611B0B3`) behoben seit `5e4b58b8`, belegt am 17.12. (STATUS). Kein Deploy.
 
 ## Checkpoint 16.12.2026 – Stimm-Einstellungen (`1D81916E`, f-208958ab)
 
